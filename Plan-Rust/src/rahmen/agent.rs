@@ -1,0 +1,892 @@
+//! UX-06 · Agentenpanel in der rechten Spalte. Es ersetzt die schmale
+//! Auftragszeile unter der Zeichnung: Gesprächsverlauf, sichtbarer Bezug zur
+//! Auswahl, Vorschlag als Karte mit Vorher und Nachher und ein klarer Zustand.
+//! Das Panel ruft ausschließlich die vorhandenen Wege auf (`Plan::start_ai`,
+//! `Plan::resolve`). Agent und Hand nutzen damit dieselben Fachoperationen.
+use super::*;
+use crate::kern::Kind;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum Rolle {
+    Nutzer,
+    Agent,
+    Fehler,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum Zustand {
+    Offen,
+    Angenommen,
+    Abgelehnt,
+}
+
+/// Ein geändertes Bauteil in der Karte.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Zeile {
+    pub(crate) titel: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) vorher: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) nachher: Option<String>,
+}
+
+/// Ein Vorschlag im Verlauf. Die Zeilen nennen Bauteil, Vorher und Nachher.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Karte {
+    pub(crate) auftrag: String,
+    pub(crate) zeilen: Vec<Zeile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) hinweis: Option<String>,
+    pub(crate) zustand: Zustand,
+    /// Modellstand vor und nach dem angenommenen Vorschlag. Das ist der
+    /// Vermerk „Agent“, der mit dem Projekt gespeichert wird.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) stand: Option<[u64; 2]>,
+}
+
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Eintrag {
+    pub(crate) rolle: Rolle,
+    pub(crate) text: String,
+    /// Worauf sich der Auftrag bezog, etwa „Wand 1 · EG“.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) kontext: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) karte: Option<Karte>,
+}
+
+/// Das Gespräch mit dem Agenten, wie es im Projekt gespeichert wird. Ältere
+/// Projekte haben den Eintrag nicht und laden mit leerem Gespräch.
+#[derive(Clone, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub(crate) struct Protokoll(pub(crate) Vec<Eintrag>);
+
+impl Protokoll {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// So viele Einträge bleiben im Projekt. Ältere fallen vorn heraus.
+const GRENZE: usize = 200;
+
+type Schnell = (&'static str, &'static str, &'static str);
+
+/// Schnellbefehle. Sie setzen einen fertigen Auftrag ein, den man vor dem
+/// Senden anpasst. Kein Befehl ändert den Plan ohne Vorschlag.
+pub(crate) const SCHNELL: &[Schnell] = &[
+    (
+        "/wand",
+        "Wand zeichnen",
+        "Zeichne eine Wand von X 0 und Y 0 nach X 4 und Y 0. Stärke 24 cm.",
+    ),
+    (
+        "/raum",
+        "Raum aus vier Wänden",
+        "Zeichne vier Wände für einen Raum von 4 × 3 m. Beginne bei X 0 und Y 0.",
+    ),
+    (
+        "/fenster",
+        "Fenster in die gewählte Wand",
+        "Setze in die gewählte Wand mittig ein 1,50 Meter breites Fenster. Brüstung 0,90 m, Höhe 1,35 m. Sonst nichts ändern.",
+    ),
+    (
+        "/tür",
+        "Tür in die gewählte Wand",
+        "Setze in die gewählte Wand mittig eine 0,90 Meter breite Tür. Sonst nichts ändern.",
+    ),
+    ("/verschieben", "Auswahl um ein Maß verschieben", "Verschiebe 40 cm nach rechts"),
+    ("/einrichten", "Haus möblieren", "Richte das ganze Haus ein"),
+];
+
+/// Passende Schnellbefehle zur Eingabe. Leer, solange kein „/“ am Anfang steht.
+pub(crate) fn schnellbefehle(eingabe: &str) -> Vec<&'static Schnell> {
+    let e = eingabe.trim().to_lowercase();
+    if !e.starts_with('/') || e.contains(' ') {
+        return Vec::new();
+    }
+    SCHNELL.iter().filter(|(k, ..)| k.starts_with(&e)).collect()
+}
+
+#[derive(Default)]
+pub(crate) struct Panel {
+    pub(crate) offen: bool,
+    pub(crate) verlauf: Vec<Eintrag>,
+    /// Die Eingabe wird im nächsten Bild gesendet (Befehlssuche).
+    pub(crate) senden: bool,
+    /// Die Eingabe erhält im nächsten Bild den Fokus.
+    fokus: bool,
+    /// Ein Auftrag aus dem Panel ist unterwegs.
+    wartet: bool,
+    /// Zeitpunkt des Hinweises, der beim Senden schon sichtbar war.
+    hinweis: Option<std::time::Instant>,
+    /// Für den aktuellen Vorschlag steht schon eine Karte im Verlauf.
+    vorschlag: bool,
+    /// Nach neuem Inhalt ans Ende rollen.
+    unten: bool,
+    /// Lokales Modell eingerichtet. Einmal je Sitzung geprüft.
+    modell: Option<bool>,
+    /// Zuletzt mit dem Projekt abgeglichenes Gespräch.
+    stand: Protokoll,
+    /// Schnittbild des offenen Vorschlags mit dem Stand, für den es gilt.
+    schnitt: Option<(Schnittstand, std::sync::Arc<crate::papier::Bild>)>,
+}
+
+type Schnittstand = (crate::kern::Doc, [u64; 4], Option<u32>, bool);
+
+impl Panel {
+    pub(crate) fn oeffnen(&mut self) {
+        self.offen = true;
+        self.fokus = true;
+    }
+    /// Der offene Vorschlag wurde angenommen oder abgelehnt, gleich auf
+    /// welchem Weg (Karte, Eigenschaften oder Esc).
+    pub(crate) fn entschieden(&mut self, ja: bool, stand: Option<[u64; 2]>) {
+        if let Some(k) = self
+            .verlauf
+            .iter_mut()
+            .rev()
+            .filter_map(|e| e.karte.as_mut())
+            .find(|k| k.zustand == Zustand::Offen)
+        {
+            k.zustand = if ja { Zustand::Angenommen } else { Zustand::Abgelehnt };
+            k.stand = stand.filter(|_| ja);
+        }
+        self.vorschlag = false;
+        self.unten = true;
+    }
+    fn sagen(&mut self, rolle: Rolle, text: impl Into<String>) {
+        self.verlauf.push(Eintrag { rolle, text: text.into(), kontext: String::new(), karte: None });
+        self.unten = true;
+    }
+}
+
+enum Wahl {
+    Annehmen,
+    Ablehnen,
+    Anpassen,
+    /// Vorschau im Plan zwischen Vorher und Nachher wechseln.
+    Tauschen,
+    Einsetzen(String),
+}
+
+fn knopf(ui: &mut Ui, text: &str, haupt: bool, breite: f32) -> Response {
+    let r = ui.add_sized(
+        [breite, 32.],
+        Button::new(bold(text, 13.).color(if haupt { WHITE } else { INK }))
+            .fill(if haupt { HAUPT } else { WHITE })
+            .stroke(Stroke::new(1f32, if haupt { HAUPT } else { EDGE }))
+            .corner_radius(9),
+    );
+    #[cfg(test)]
+    ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", text.to_owned())), r.rect));
+    r
+}
+
+impl Plan {
+    /// Öffnet das Panel mit der aktuellen Auswahl als Bezug.
+    pub(crate) fn agent_oeffnen(&mut self) {
+        self.rahmen.agent.oeffnen();
+    }
+    pub(crate) fn agent_umschalten(&mut self) {
+        if self.rahmen.agent.offen {
+            self.rahmen.agent.offen = false;
+        } else {
+            self.agent_oeffnen();
+        }
+    }
+    /// Worauf sich der nächste Auftrag bezieht. Folgt der Auswahl.
+    pub(crate) fn agent_kontext(&self) -> String {
+        let geschoss = self.book.level_name(self.book.index());
+        if self.group_active() {
+            return format!("{} Bauteile · {geschoss}", self.highlighted().len());
+        }
+        match self.sel.and_then(|id| find(&self.doc, id)).filter(|_| self.focus_selection) {
+            Some(i) => format!("{} {} · {geschoss}", name(i.kind), i.id),
+            None => format!("Gesamter Plan · {geschoss}"),
+        }
+    }
+    /// Beispielaufträge passend zur Auswahl.
+    fn agent_beispiele(&self) -> Vec<&'static str> {
+        if self.group_active() {
+            return vec![crate::gruppenauftrag::EXAMPLE];
+        }
+        if self.doc.items.is_empty() {
+            return vec!["Zeichne vier Wände für einen Raum von 6 × 4 m. Beginne bei X 0 und Y 0."];
+        }
+        match self.sel.and_then(|id| find(&self.doc, id)).map(|i| i.kind) {
+            Some(Kind::Wall) => vec![
+                "Setze in die gewählte Wand mittig ein 2 Meter breites Fenster. Brüstung 0,90 m, Höhe 1,50 m. Sonst nichts ändern.",
+                "Verschiebe 40 cm nach oben",
+            ],
+            Some(_) => vec!["Verschiebe 40 cm nach rechts"],
+            None => vec![
+                "Ergänze einen Kreis mit Radius 1 m um X 2 und Y 3.",
+                "Richte das ganze Haus ein",
+            ],
+        }
+    }
+    /// Schickt die Eingabe über denselben Weg wie bisher die Auftragszeile.
+    pub(crate) fn agent_senden(&mut self, c: &Context) {
+        let text = self.prompt.trim().to_owned();
+        if text.is_empty() {
+            return;
+        }
+        if let Some((_, _, auftrag)) = schnellbefehle(&text).first() {
+            self.prompt = (*auftrag).to_owned();
+            self.rahmen.agent.fokus = true;
+            return;
+        }
+        if self.proposal.is_some() {
+            self.rahmen
+                .agent
+                .sagen(Rolle::Agent, "Bitte zuerst den offenen Vorschlag annehmen oder ablehnen.");
+            return;
+        }
+        if self.job.is_some() {
+            self.rahmen
+                .agent
+                .sagen(Rolle::Agent, "Ich arbeite noch am vorigen Auftrag. Du kannst ihn oben abbrechen.");
+            return;
+        }
+        let kontext = self.agent_kontext();
+        let hinweis = self.notice.as_ref().map(|n| n.2);
+        let a = &mut self.rahmen.agent;
+        a.verlauf.push(Eintrag { rolle: Rolle::Nutzer, text, kontext, karte: None });
+        a.wartet = true;
+        a.unten = true;
+        a.hinweis = hinweis;
+        self.start_ai(c);
+        // Der Auftrag steht im Verlauf. Die Eingabe ist frei für den nächsten.
+        self.prompt.clear();
+        self.agent_beobachten();
+    }
+    /// Überträgt Ergebnisse in den Verlauf: neuer Vorschlag, Antwort oder
+    /// Fehler. Läuft in jedem Bild nach `Plan::poll`.
+    pub(crate) fn agent_beobachten(&mut self) {
+        self.agent_abgleichen();
+        self.agent_folgen();
+        self.agent_abgleichen();
+    }
+    /// Hält Gespräch und Projekt gleich. Ein geladenes oder neues Projekt
+    /// bringt sein Gespräch mit, Änderungen im Panel gehen ins Projekt.
+    fn agent_abgleichen(&mut self) {
+        let a = &mut self.rahmen.agent;
+        if self.book.agent != a.stand {
+            a.verlauf = self.book.agent.0.clone();
+            if self.proposal.is_none() {
+                // Ein gespeicherter offener Vorschlag existiert nicht mehr.
+                for k in a.verlauf.iter_mut().filter_map(|e| e.karte.as_mut()) {
+                    if k.zustand == Zustand::Offen {
+                        k.zustand = Zustand::Abgelehnt;
+                    }
+                }
+                a.vorschlag = false;
+            }
+            a.wartet = false;
+            a.unten = true;
+            a.stand = self.book.agent.clone();
+        }
+        if a.verlauf.len() > GRENZE {
+            let zu_viel = a.verlauf.len() - GRENZE;
+            a.verlauf.drain(..zu_viel);
+        }
+        if a.verlauf != a.stand.0 {
+            a.stand = Protokoll(a.verlauf.clone());
+            self.book.agent = a.stand.clone();
+        }
+    }
+    fn agent_folgen(&mut self) {
+        if self.proposal.is_none() {
+            self.rahmen.agent.vorschlag = false;
+        } else if !self.rahmen.agent.vorschlag {
+            let pr = self.proposal.as_ref().expect("Vorschlag vorhanden");
+            let zeilen = crate::inspektor::aenderungen(&self.doc, &pr.next)
+                .into_iter()
+                .map(|a| Zeile { titel: a.titel, vorher: a.vorher, nachher: a.nachher })
+                .collect();
+            let karte = Karte {
+                auftrag: pr.request.clone(),
+                zeilen,
+                hinweis: pr.scope_info.clone(),
+                zustand: Zustand::Offen,
+                stand: None,
+            };
+            let auftrag = pr.request.clone();
+            let kontext = self.agent_kontext();
+            let a = &mut self.rahmen.agent;
+            if !a.wartet {
+                // Auftrag kam über Sprache oder einen anderen Einstieg.
+                a.verlauf.push(Eintrag { rolle: Rolle::Nutzer, text: auftrag, kontext, karte: None });
+            }
+            let n = karte.zeilen.len();
+            a.verlauf.push(Eintrag {
+                rolle: Rolle::Agent,
+                text: if n == 1 {
+                    "Ein Bauteil würde sich ändern. Im Plan ist es markiert.".into()
+                } else {
+                    format!("{n} Bauteile würden sich ändern. Im Plan sind sie markiert.")
+                },
+                kontext: String::new(),
+                karte: Some(karte),
+            });
+            a.vorschlag = true;
+            a.wartet = false;
+            a.unten = true;
+            return;
+        }
+        if !self.rahmen.agent.wartet || self.job.is_some() || self.konto.running() {
+            return;
+        }
+        let neu = self
+            .notice
+            .as_ref()
+            .filter(|n| Some(n.2) != self.rahmen.agent.hinweis)
+            .map(|n| (n.0.clone(), n.1));
+        match neu {
+            Some((text, fehler)) => {
+                self.rahmen
+                    .agent
+                    .sagen(if fehler { Rolle::Fehler } else { Rolle::Agent }, text);
+                // Die Antwort steht im Verlauf. Kein zweiter Hinweis im Plan.
+                if self.rahmen.agent.offen {
+                    self.notice = None;
+                }
+            }
+            None if self.konto.showing() => self.rahmen.agent.sagen(
+                Rolle::Agent,
+                "Externer Dienst: Prüfe im Fenster, welche Daten gesendet würden. Ohne deine Freigabe verlässt nichts den Rechner.",
+            ),
+            None => self
+                .rahmen
+                .agent
+                .sagen(Rolle::Agent, "Dafür habe ich das passende Werkzeug geöffnet."),
+        }
+        self.rahmen.agent.wartet = false;
+    }
+
+    fn agent_abbrechen(&mut self) {
+        self.job = None;
+        if self.konto.running() {
+            self.konto.cancel_drawing()
+        } else {
+            self.loading = None;
+            self.server = None;
+        }
+        self.rahmen.agent.wartet = false;
+        self.rahmen
+            .agent
+            .sagen(Rolle::Agent, "Auftrag abgebrochen. Der Plan ist unverändert.");
+    }
+
+    /// Eine Zeile: arbeitet, wartet auf Entscheidung, Fehler oder bereit, dazu
+    /// lokal oder extern.
+    fn agent_zustand(&mut self, ui: &mut Ui) {
+        let fehler = self.rahmen.agent.verlauf.last().is_some_and(|e| e.rolle == Rolle::Fehler);
+        let (farbe, text) = if let Some(job) = &self.job {
+            (TEAL, format!("Arbeitet · {} s", job.since.elapsed().as_secs()))
+        } else if self.proposal.is_some() {
+            (WARNUNG, "Vorschlag wartet auf dich".to_owned())
+        } else if self.dictation.is_some() {
+            (TEAL, "Diktat läuft · sprich jetzt einen Satz".to_owned())
+        } else if fehler {
+            (RED, "Fehler · siehe letzte Antwort".to_owned())
+        } else {
+            (GUT, "Bereit".to_owned())
+        };
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(10., 20.), Sense::hover());
+            ui.painter().circle_filled(r.center(), 4., farbe);
+            ui.label(bold(text, 12.5).color(farbe));
+            if self.job.is_some() {
+                ui.spinner();
+                if ui.small_button("Abbrechen").clicked() {
+                    self.agent_abbrechen();
+                }
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let fern = self.konto.remote;
+                if ui
+                    .add(Button::new(txt(if fern { "Extern · ChatGPT" } else { "Lokal" })).frame(false))
+                    .on_hover_text(if fern {
+                        "Externer Dienst. Vor jedem Senden siehst du den Ausschnitt und gibst ihn frei. Klick öffnet „KI und Konto“."
+                    } else {
+                        "Die KI rechnet auf diesem Rechner. Es wird nichts übertragen. Klick öffnet „KI und Konto“."
+                    })
+                    .clicked()
+                {
+                    self.konto.show()
+                }
+            });
+        });
+        if !self.konto.remote {
+            let da = *self.rahmen.agent.modell.get_or_insert_with(crate::lokal::available);
+            if !da {
+                ui.label(txt(
+                    "Das lokale Sprachmodell ist nicht eingerichtet. Maßbefehle wie „Verschiebe 40 cm nach rechts“ gehen ohne Modell.",
+                ));
+            }
+        }
+    }
+
+    fn agent_karte(&self, ui: &mut Ui, nr: usize, k: &Karte, wahl: &mut Option<Wahl>) {
+        let offen = k.zustand == Zustand::Offen && self.proposal.is_some();
+        Frame::new()
+            .fill(WHITE)
+            .stroke(Stroke::new(1f32, if offen { TEAL } else { EDGE }))
+            .corner_radius(9)
+            .inner_margin(10)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 4.;
+                ui.horizontal(|ui| {
+                    ui.label(bold("Vorschlag", 14.));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let (text, farbe) = match k.zustand {
+                            Zustand::Offen => ("noch nicht im Plan", WARNUNG),
+                            Zustand::Angenommen => ("angenommen", GUT),
+                            Zustand::Abgelehnt => ("abgelehnt", SUB),
+                        };
+                        ui.label(bold(text, 12.).color(farbe));
+                    });
+                });
+                // Drei Bauteile sofort, alle weiteren auf Wunsch.
+                let merker = Id::new(("Agentenkarte", nr));
+                let alle = ui.data(|d| d.get_temp::<bool>(merker)).unwrap_or(false);
+                let kurz = if offen { 3 } else { 2 };
+                let zeigen = if alle { k.zeilen.len() } else { kurz };
+                for z in k.zeilen.iter().take(zeigen) {
+                    ui.label(bold(&z.titel, 12.5).color(TEAL));
+                    if offen || alle {
+                        if let Some(v) = &z.vorher {
+                            ui.label(txt(format!("Vorher   {}", v.replace('\n', " · "))));
+                        }
+                        if let Some(n) = &z.nachher {
+                            ui.label(
+                                RichText::new(format!("Nachher  {}", n.replace('\n', " · ")))
+                                    .size(12.)
+                                    .color(INK),
+                            );
+                        }
+                    }
+                }
+                let mehr = k.zeilen.len().saturating_sub(kurz);
+                if mehr > 0 {
+                    let text = if alle {
+                        "Weniger zeigen".to_owned()
+                    } else if mehr == 1 {
+                        "1 weiteres Bauteil zeigen".to_owned()
+                    } else {
+                        format!("{mehr} weitere Bauteile zeigen")
+                    };
+                    let r = ui.add(Button::new(RichText::new(text).size(12.).color(TEAL)).frame(false));
+                    #[cfg(test)]
+                    ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", "Aufklappen".to_owned())), r.rect));
+                    if r.clicked() {
+                        ui.data_mut(|d| d.insert_temp(merker, !alle));
+                    }
+                }
+                if !offen {
+                    match k.zustand {
+                        Zustand::Angenommen => {
+                            ui.label(txt(match k.stand {
+                                Some(_) => "Vom Agenten übernommen. Der Vermerk wird mit dem Projekt gespeichert, Strg+Z nimmt den Schritt zurück.",
+                                None => "Ein Schritt im Änderungsverlauf, gekennzeichnet mit „Agent“.",
+                            }));
+                        }
+                        Zustand::Abgelehnt => {
+                            ui.horizontal(|ui| {
+                                ui.label(txt("Der Plan blieb unverändert."));
+                                if ui.small_button("Auftrag ändern").clicked() {
+                                    *wahl = Some(Wahl::Einsetzen(k.auftrag.clone()));
+                                }
+                            });
+                        }
+                        Zustand::Offen => {}
+                    }
+                    return;
+                }
+                if let Some(h) = &k.hinweis {
+                    ui.label(txt(h.replace('\n', " · ")));
+                }
+                ui.add_space(2.);
+                ui.horizontal(|ui| {
+                    ui.label(txt("Im Plan zeigen"));
+                    // `swap` schaltet die Zeichnung zwischen Vorschlag und Original.
+                    let vorher = self.swap;
+                    if ui.selectable_label(!vorher, "Nachher").clicked() && vorher {
+                        *wahl = Some(Wahl::Tauschen);
+                    }
+                    if ui.selectable_label(vorher, "Vorher").clicked() && !vorher {
+                        *wahl = Some(Wahl::Tauschen);
+                    }
+                });
+                ui.add_space(2.);
+                let b = ((ui.available_width() - 12.) / 3.).max(60.);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.;
+                    if ui
+                        .add_enabled_ui(!self.swap, |ui| knopf(ui, "Annehmen", true, b))
+                        .inner
+                        .on_hover_text("In den Plan übernehmen. Strg+Z nimmt die Änderung als einen Schritt zurück.")
+                        .clicked()
+                    {
+                        *wahl = Some(Wahl::Annehmen);
+                    }
+                    if knopf(ui, "Ablehnen", false, b)
+                        .on_hover_text("Vorschlag verwerfen. Der Plan bleibt, wie er ist. Esc")
+                        .clicked()
+                    {
+                        *wahl = Some(Wahl::Ablehnen);
+                    }
+                    if knopf(ui, "Anpassen", false, b)
+                        .on_hover_text("Werte des Vorschlags in den Eigenschaften von Hand ändern, dann übernehmen.")
+                        .clicked()
+                    {
+                        *wahl = Some(Wahl::Anpassen);
+                    }
+                });
+            });
+    }
+
+    fn agent_verlauf(&mut self, ui: &mut Ui, wahl: &mut Option<Wahl>) {
+        let verlauf = std::mem::take(&mut self.rahmen.agent.verlauf);
+        if verlauf.is_empty() {
+            ui.label(
+                RichText::new("Beschreibe, was sich ändern soll. Der Agent zeichnet einen Vorschlag in den Plan, du nimmst ihn an oder lehnst ihn ab.")
+                    .size(13.)
+                    .color(SUB),
+            );
+            ui.add_space(6.);
+            ui.label(bold("Zum Ausprobieren", 12.).color(SUB));
+            for b in self.agent_beispiele() {
+                let r = ui.add(
+                    Button::new(RichText::new(b).size(12.5).color(TEAL))
+                        .wrap()
+                        .fill(PAPER)
+                        .stroke(Stroke::new(1f32, EDGE))
+                        .corner_radius(9),
+                );
+                if r.on_hover_text("In die Eingabe übernehmen").clicked() {
+                    *wahl = Some(Wahl::Einsetzen(b.to_owned()));
+                }
+            }
+            ui.add_space(4.);
+            ui.label(txt("Tipp: „/“ zeigt Schnellbefehle. Rechtsklick auf ein Bauteil und „Agent fragen …“ nimmt es als Bezug."));
+        }
+        for (nr, e) in verlauf.iter().enumerate() {
+            match e.rolle {
+                Rolle::Nutzer => {
+                    Frame::new().fill(PAPER).corner_radius(9).inner_margin(8).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = 2.;
+                        ui.label(bold(format!("Du · zu {}", e.kontext), 11.5).color(SUB));
+                        ui.label(RichText::new(&e.text).size(13.).color(INK));
+                    });
+                }
+                Rolle::Agent | Rolle::Fehler => {
+                    let fehler = e.rolle == Rolle::Fehler;
+                    ui.label(
+                        bold(if fehler { "Agent · Fehler" } else { "Agent" }, 11.5)
+                            .color(if fehler { RED } else { TEAL }),
+                    );
+                    ui.label(RichText::new(&e.text).size(13.).color(if fehler { RED } else { INK }));
+                    if let Some(k) = &e.karte {
+                        self.agent_karte(ui, nr, k, wahl);
+                    }
+                }
+            }
+            ui.add_space(4.);
+        }
+        if self.job.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(txt("Der Agent arbeitet. Du kannst von Hand weiterzeichnen."));
+            });
+        }
+        self.rahmen.agent.verlauf = verlauf;
+    }
+
+    fn agent_eingabe(&mut self, ui: &mut Ui) {
+        let c = ui.ctx().clone();
+        ui.spacing_mut().item_spacing.y = 5.;
+        ui.add_space(4.);
+        // Sichtbarer Bezug. Er folgt der Auswahl im Plan.
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.;
+            ui.label(txt("Bezieht sich auf"));
+            ui.label(bold(self.agent_kontext(), 12.5).color(TEAL));
+            if self.sel.is_some() && !self.group_active() {
+                let nur = self.focus_selection;
+                if ui
+                    .small_button(if nur { "ganzer Plan" } else { "nur Auswahl" })
+                    .on_hover_text(if nur {
+                        "Dem Agenten den ganzen Plan zeigen statt nur der Auswahl mit ihren Öffnungen."
+                    } else {
+                        "Dem Agenten nur die Auswahl mit ihren Öffnungen zeigen."
+                    })
+                    .clicked()
+                {
+                    self.focus_selection = !nur;
+                }
+            }
+        });
+        let id = Id::new("agentEingabe");
+        for (kurz, titel, auftrag) in schnellbefehle(&self.prompt).into_iter().copied() {
+            let r = ui.add(
+                Button::new(RichText::new(format!("{kurz}   {titel}")).size(12.5))
+                    .frame(false)
+                    .min_size(vec2(ui.available_width(), 24.)),
+            );
+            if r.on_hover_text(auftrag).clicked() {
+                self.prompt = auftrag.to_owned();
+                self.rahmen.agent.fokus = true;
+            }
+        }
+        // Enter sendet, Umschalt+Enter beginnt eine neue Zeile.
+        let enter = c.memory(|m| m.has_focus(id))
+            && ui.input_mut(|i| !i.modifiers.shift && i.consume_key(Modifiers::NONE, Key::Enter));
+        let frei = self.dictation.is_none();
+        let gruppe = self.group_active();
+        let r = ui.add_enabled(
+            frei,
+            TextEdit::multiline(&mut self.prompt)
+                .id(id)
+                .desired_rows(2)
+                .desired_width(f32::INFINITY)
+                .margin(Margin::symmetric(10, 8))
+                .hint_text(if gruppe {
+                    "Auswahl verschieben oder kopieren …"
+                } else {
+                    "Was soll sich ändern?  „/“ für Schnellbefehle"
+                })
+                .font(FontId::proportional(14.)),
+        );
+        #[cfg(test)]
+        c.data_mut(|d| d.insert_temp(Id::new(("Agent", "Eingabe".to_owned())), r.rect));
+        if std::mem::take(&mut self.rahmen.agent.fokus) {
+            r.request_focus();
+        }
+        ui.horizontal(|ui| {
+            if !self.live.listening()
+                && crate::bedienung::key(ui, 62., 30., "", "Diktat", false, false)
+                    .on_hover_text("Einen Satz am Mikrofon diktieren. Die Erkennung läuft lokal, der Text erscheint zur Prüfung in der Eingabe.")
+                    .clicked()
+            {
+                self.ng.voice = false;
+                self.dictate(&c);
+            }
+            // Sprachbegleitung: fortlaufend sprechen statt einen Satz diktieren.
+            let laeuft = self.live.open;
+            let r = crate::bedienung::key(ui, 84., 30., "", if laeuft { "Gespräch ●" } else { "Gespräch" }, laeuft, false)
+                .on_hover_text(if laeuft {
+                    "Sprachbegleitung beenden"
+                } else {
+                    "Sprachbegleitung: beim Zeichnen mit dem Agenten sprechen. Die Leiste dazu erscheint unter der Zeichnung."
+                });
+            #[cfg(test)]
+            ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", "Gespräch".to_owned())), r.rect));
+            if r.clicked() {
+                self.agent_begleitung();
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let fertig = !self.prompt.trim().is_empty() && self.job.is_none();
+                let direkt = self.direct_hint();
+                let text = if direkt {
+                    "Direkt ausführen"
+                } else if self.konto.remote {
+                    "Daten prüfen"
+                } else {
+                    "Senden"
+                };
+                let klick = ui
+                    .add_enabled_ui(fertig, |ui| knopf(ui, text, fertig, if direkt { 132. } else { 104. }))
+                    .inner
+                    .on_hover_text(if direkt {
+                        "Exakter Maßbefehl ohne Sprachmodell. Du siehst die Änderung zuerst als Vorschlag."
+                    } else if self.konto.remote {
+                        "Zeigt den Ausschnitt, bevor etwas gesendet wird."
+                    } else {
+                        "Lokal berechnen. Geändert wird erst nach deiner Zustimmung."
+                    })
+                    .clicked();
+                let sofort = std::mem::take(&mut self.rahmen.agent.senden);
+                if klick || ((enter || sofort) && fertig) {
+                    self.agent_senden(&c);
+                }
+            });
+        });
+        ui.add_space(2.);
+    }
+
+    /// Schaltet die Sprachbegleitung ein oder aus.
+    pub(crate) fn agent_begleitung(&mut self) {
+        self.live.open = !self.live.open;
+        if !self.live.open {
+            self.live.stop();
+            self.end_talk()
+        }
+    }
+    /// UX-06 · Bild des Schnitts mit dem offenen Vorschlag („Nachher“).
+    /// `None`, wenn kein Vorschlag wartet oder „Vorher“ gewählt ist. Das Bild
+    /// entsteht einmal je Vorschlag, Schnittlinie und Auswahl.
+    pub(crate) fn agent_schnittbild(
+        &mut self,
+        p: &crate::schnitt::Profil,
+        compact: bool,
+    ) -> Option<std::sync::Arc<crate::papier::Bild>> {
+        let Some(pr) = self.proposal.as_ref().filter(|_| !self.swap) else {
+            self.rahmen.agent.schnitt = None;
+            return None;
+        };
+        let linie = [p.a.x.to_bits(), p.a.y.to_bits(), p.b.x.to_bits(), p.b.y.to_bits()];
+        if let Some(((doc, l, sel, c), bild)) = &self.rahmen.agent.schnitt {
+            if *l == linie && *sel == self.sel && *c == compact && *doc == pr.next {
+                return Some(bild.clone());
+            }
+        }
+        let profil = crate::schnitt::berechne(&pr.next, p.a, p.b);
+        let bild = std::sync::Arc::new(
+            crate::schnittbild::working(&pr.next, &self.book, &profil, self.sel, compact, None).0,
+        );
+        self.rahmen.agent.schnitt = Some(((pr.next.clone(), linie, self.sel, compact), bild.clone()));
+        Some(bild)
+    }
+    /// Marke im Schnitt, solange ein Vorschlag wartet.
+    pub(crate) fn agent_schnittmarke(&self, pen: &Painter, r: Rect) {
+        if self.proposal.is_none() {
+            return;
+        }
+        let (text, farbe) = if self.swap {
+            ("Vorher · Bestand", SUB)
+        } else {
+            ("Nachher · Vorschlag", TEAL)
+        };
+        let g = pen.layout_no_wrap(text.to_owned(), sem(12.), WHITE);
+        let feld = Rect::from_min_size(r.min + vec2(10., 10.), g.size() + vec2(16., 10.));
+        pen.rect_filled(feld, 6, farbe);
+        pen.galley(feld.min + vec2(8., 5.), g, WHITE);
+    }
+    /// Inhalt der rechten Spalte, wenn der Agent offen ist.
+    pub(crate) fn agent_panel(&mut self, ui: &mut Ui) {
+        ui.spacing_mut().item_spacing = vec2(6., 6.);
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(22., 24.), Sense::hover());
+            crate::symbol::icon(ui.painter(), r.center(), "ai", TEAL);
+            ui.label(bold("Agent", 17.));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if crate::bedienung::key(ui, 26., 26., "close", "", false, false)
+                    .on_hover_text("Agent schließen   Strg+J")
+                    .clicked()
+                {
+                    self.rahmen.agent.offen = false;
+                }
+                ui.menu_button(bold("…", 14.), |ui| {
+                    ui.set_min_width(214.);
+                    // Früher „KI parallel“ in der Ansichtsleiste.
+                    let mut auto = self.ng.auto;
+                    if ui
+                        .checkbox(&mut auto, "Details beim Zeichnen ausarbeiten")
+                        .on_hover_text("Neue und geänderte Fenster und Wände automatisch zur Detailausarbeitung vormerken. Vor dem Übernehmen prüfst du jeden Entwurf.")
+                        .changed()
+                    {
+                        self.details_automatisch(auto);
+                    }
+                    ui.separator();
+                    if ui.button("KI und Konto …").clicked() {
+                        ui.close_menu();
+                        self.konto.show()
+                    }
+                    if ui.button("Änderungsverlauf …").clicked() {
+                        ui.close_menu();
+                        self.run_entry_action(crate::einstieg::Action::Journal)
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(self.proposal.is_none(), Button::new("Gespräch leeren"))
+                        .clicked()
+                    {
+                        ui.close_menu();
+                        self.rahmen.agent.verlauf.clear();
+                    }
+                })
+                .response
+                .on_hover_text("Weitere Befehle");
+            });
+        });
+        self.agent_zustand(ui);
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.), Sense::hover());
+        ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1f32, EDGE));
+        TopBottomPanel::bottom("agent-eingabe")
+            .frame(Frame::new().fill(WHITE))
+            .show_inside(ui, |ui| self.agent_eingabe(ui));
+        let mut wahl = None;
+        let unten = std::mem::take(&mut self.rahmen.agent.unten);
+        ScrollArea::vertical()
+            .id_salt("agent-verlauf")
+            .auto_shrink([false, false])
+            .stick_to_bottom(true)
+            .show(ui, |ui| {
+                self.agent_verlauf(ui, &mut wahl);
+                if unten {
+                    ui.scroll_to_cursor(Some(Align::BOTTOM));
+                }
+            });
+        match wahl {
+            Some(Wahl::Annehmen) => {
+                if self.update_proposal_item() {
+                    self.resolve(true);
+                }
+            }
+            Some(Wahl::Ablehnen) => self.resolve(false),
+            Some(Wahl::Anpassen) => {
+                // Die Eigenschaften zeigen den Vorschlag zum Bearbeiten.
+                self.rahmen.agent.offen = false;
+                self.workspace.inspector = Some(true);
+            }
+            Some(Wahl::Tauschen) => self.swap = !self.swap,
+            Some(Wahl::Einsetzen(text)) => {
+                self.prompt = text;
+                self.rahmen.agent.fokus = true;
+            }
+            None => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schnellbefehle_erscheinen_nur_nach_dem_schraegstrich() {
+        assert!(schnellbefehle("wand").is_empty());
+        assert_eq!(schnellbefehle("/").len(), SCHNELL.len());
+        assert_eq!(schnellbefehle("/wa")[0].0, "/wand");
+        assert_eq!(schnellbefehle("/Tür")[0].0, "/tür");
+        // Ein ausgeschriebener Auftrag ist kein Schnellbefehl mehr.
+        assert!(schnellbefehle("/wand bitte 5 m").is_empty());
+        let mut kurz: Vec<_> = SCHNELL.iter().map(|s| s.0).collect();
+        kurz.sort();
+        kurz.dedup();
+        assert_eq!(kurz.len(), SCHNELL.len());
+    }
+
+    #[test]
+    fn entscheidung_schliesst_nur_die_offene_karte() {
+        let karte = |zustand| Eintrag {
+            rolle: Rolle::Agent,
+            text: String::new(),
+            kontext: String::new(),
+            karte: Some(Karte { auftrag: "a".into(), zeilen: vec![], hinweis: None, zustand, stand: None }),
+        };
+        let mut p = Panel::default();
+        p.verlauf.push(karte(Zustand::Abgelehnt));
+        p.verlauf.push(karte(Zustand::Offen));
+        p.entschieden(true, Some([4, 5]));
+        assert_eq!(p.verlauf[0].karte.as_ref().unwrap().stand, None);
+        assert_eq!(p.verlauf[1].karte.as_ref().unwrap().stand, Some([4, 5]));
+        let z: Vec<_> = p.verlauf.iter().map(|e| e.karte.as_ref().unwrap().zustand).collect();
+        assert_eq!(z, [Zustand::Abgelehnt, Zustand::Angenommen]);
+    }
+}

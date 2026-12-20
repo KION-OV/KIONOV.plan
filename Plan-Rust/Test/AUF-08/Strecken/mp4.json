@@ -1,0 +1,709 @@
+{
+  "quelle": "26d43e7b5bd80604a1efa7f432f1b78282e21abaae812567f1afd0432b10c6d8",
+  "daten": [
+    {
+      "ends": [
+        503,
+        504
+      ],
+      "purpose": "scale",
+      "laser": false,
+      "mm": 3014.5,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 01"
+    },
+    {
+      "ends": [
+        577,
+        615
+      ],
+      "purpose": "scale",
+      "laser": false,
+      "mm": 3881.1,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 02"
+    },
+    {
+      "ends": [
+        302,
+        195
+      ],
+      "purpose": "scale",
+      "laser": false,
+      "mm": 4620.0,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 03"
+    },
+    {
+      "ends": [
+        443,
+        360
+      ],
+      "purpose": "scale",
+      "laser": false,
+      "mm": 6621.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 04"
+    },
+    {
+      "ends": [
+        83,
+        246
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5154.4,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 05"
+    },
+    {
+      "ends": [
+        81,
+        18
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5112.7,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 06"
+    },
+    {
+      "ends": [
+        299,
+        549
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1637.0,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 07"
+    },
+    {
+      "ends": [
+        47,
+        502
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1569.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 08"
+    },
+    {
+      "ends": [
+        207,
+        71
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3989.1,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 09"
+    },
+    {
+      "ends": [
+        385,
+        73
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2018.5,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 10"
+    },
+    {
+      "ends": [
+        398,
+        626
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6208.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 11"
+    },
+    {
+      "ends": [
+        346,
+        610
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6863.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 12"
+    },
+    {
+      "ends": [
+        154,
+        105
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6466.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 13"
+    },
+    {
+      "ends": [
+        579,
+        149
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 9125.1,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 14"
+    },
+    {
+      "ends": [
+        158,
+        475
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6087.0,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 15"
+    },
+    {
+      "ends": [
+        110,
+        277
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4555.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 16"
+    },
+    {
+      "ends": [
+        178,
+        236
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2152.0,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 17"
+    },
+    {
+      "ends": [
+        431,
+        463
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5362.1,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 18"
+    },
+    {
+      "ends": [
+        157,
+        13
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3772.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 19"
+    },
+    {
+      "ends": [
+        533,
+        501
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4453.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 20"
+    },
+    {
+      "ends": [
+        225,
+        132
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3656.4,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 21"
+    },
+    {
+      "ends": [
+        390,
+        140
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5429.5,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 22"
+    },
+    {
+      "ends": [
+        608,
+        62
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2020.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 23"
+    },
+    {
+      "ends": [
+        216,
+        619
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2907.7,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 24"
+    },
+    {
+      "ends": [
+        20,
+        153
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1761.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 25"
+    },
+    {
+      "ends": [
+        367,
+        439
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3747.7,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 26"
+    },
+    {
+      "ends": [
+        112,
+        422
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4483.8,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 27"
+    },
+    {
+      "ends": [
+        541,
+        24
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4529.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 28"
+    },
+    {
+      "ends": [
+        60,
+        16
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4189.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 29"
+    },
+    {
+      "ends": [
+        138,
+        488
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 716.1,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 30"
+    },
+    {
+      "ends": [
+        395,
+        604
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5811.4,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 31"
+    },
+    {
+      "ends": [
+        271,
+        100
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2785.5,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 32"
+    },
+    {
+      "ends": [
+        620,
+        319
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3257.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 33"
+    },
+    {
+      "ends": [
+        160,
+        336
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6597.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 34"
+    },
+    {
+      "ends": [
+        493,
+        412
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5164.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 35"
+    },
+    {
+      "ends": [
+        191,
+        80
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3634.7,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 36"
+    },
+    {
+      "ends": [
+        621,
+        214
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1494.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 37"
+    },
+    {
+      "ends": [
+        64,
+        584
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5398.0,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 38"
+    },
+    {
+      "ends": [
+        86,
+        219
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2883.4,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 39"
+    },
+    {
+      "ends": [
+        514,
+        324
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1308.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 40"
+    },
+    {
+      "ends": [
+        591,
+        209
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1590.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 41"
+    },
+    {
+      "ends": [
+        484,
+        605
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3268.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 42"
+    },
+    {
+      "ends": [
+        175,
+        348
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1687.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 43"
+    },
+    {
+      "ends": [
+        568,
+        559
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1668.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 44"
+    },
+    {
+      "ends": [
+        46,
+        473
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2761.9,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 45"
+    },
+    {
+      "ends": [
+        1,
+        134
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4061.7,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 46"
+    },
+    {
+      "ends": [
+        524,
+        177
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3600.1,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 47"
+    },
+    {
+      "ends": [
+        317,
+        42
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6134.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 48"
+    },
+    {
+      "ends": [
+        485,
+        517
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6111.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 49"
+    },
+    {
+      "ends": [
+        423,
+        29
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5113.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 50"
+    },
+    {
+      "ends": [
+        334,
+        430
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4819.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 51"
+    },
+    {
+      "ends": [
+        104,
+        221
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2655.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 52"
+    },
+    {
+      "ends": [
+        211,
+        410
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3340.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 53"
+    },
+    {
+      "ends": [
+        557,
+        49
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 6166.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 54"
+    },
+    {
+      "ends": [
+        440,
+        582
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3082.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 55"
+    },
+    {
+      "ends": [
+        519,
+        587
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3708.7,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 56"
+    },
+    {
+      "ends": [
+        224,
+        592
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2019.8,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 57"
+    },
+    {
+      "ends": [
+        596,
+        50
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2272.4,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 58"
+    },
+    {
+      "ends": [
+        129,
+        552
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 5812.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 59"
+    },
+    {
+      "ends": [
+        329,
+        205
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 2348.0,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 60"
+    },
+    {
+      "ends": [
+        257,
+        424
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 3758.3,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 61"
+    },
+    {
+      "ends": [
+        241,
+        126
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 4258.6,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 62"
+    },
+    {
+      "ends": [
+        509,
+        143
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 1030.8,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 63"
+    },
+    {
+      "ends": [
+        362,
+        253
+      ],
+      "purpose": "building",
+      "laser": false,
+      "mm": 7131.2,
+      "sigma": 2.0,
+      "evidence": "Testfeld mp4 · Sollstrecke 64"
+    }
+  ]
+}

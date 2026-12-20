@@ -1,0 +1,44 @@
+{
+  "well": {
+    "open": 12,
+    "closed": 6
+  },
+  "version": "5.1.1",
+  "points": 37686,
+  "projected": 6878,
+  "positioned": true,
+  "triangles": 12562,
+  "geometry_sha256": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+  "roles": [
+    2642,
+    2086,
+    72,
+    1872,
+    276,
+    46,
+    180,
+    736,
+    12,
+    16,
+    88,
+    84,
+    888,
+    0,
+    3564,
+    0,
+    0
+  ],
+  "max_px": 0.00058815510855805,
+  "p95_px": 0.00019615669472444614,
+  "neural": true,
+  "panorama": true,
+  "lamps": 14,
+  "samples": 12,
+  "resolution": [
+    960,
+    600
+  ],
+  "extras": [
+    "Umgebung · nur Darstellung"
+  ]
+}

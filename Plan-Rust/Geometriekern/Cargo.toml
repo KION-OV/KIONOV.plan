@@ -1,0 +1,13 @@
+[package]
+name = "geometriekern"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+earcutr = "=0.5.0"
+serde = {version = "1", features = ["derive"]}
+
+[dev-dependencies]
+serde_json = {version = "1", features = ["float_roundtrip"]}

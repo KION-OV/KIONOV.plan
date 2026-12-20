@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "geometry_sha256": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+  "recipe": {
+    "camera": {
+      "lens": "aerial",
+      "yaw": -136.0,
+      "pitch": 26.0,
+      "eye": 1.6,
+      "mm": 42.0,
+      "zoom": 1.0,
+      "pan": [
+        0.0,
+        0.0
+      ]
+    },
+    "paint": {
+      "plaster": "sand",
+      "roof": "tile",
+      "trim": "oak",
+      "site": "park",
+      "window_warmth": 0.28
+    },
+    "sky": "sunset",
+    "sun": -43.0,
+    "elevation": 12.0,
+    "ev": 0.0,
+    "grade": -0.18,
+    "ratio": [
+      16,
+      10
+    ]
+  },
+  "frame": {
+    "eye": [
+      -16.677643,
+      21.523375,
+      22.095251
+    ],
+    "forward": [
+      0.6243549,
+      -0.64653826,
+      -0.43837115
+    ],
+    "right": [
+      -0.7193397,
+      -0.69465846,
+      0.0
+    ],
+    "up": [
+      0.30451822,
+      -0.31533778,
+      0.89879405
+    ],
+    "width": 0.85714287,
+    "aspect": 1.6,
+    "shift": [
+      0.017933428,
+      -0.036782183
+    ],
+    "orthographic": false
+  },
+  "pixels": [
+    1600,
+    1000
+  ],
+  "quality": "detail",
+  "engine": "gpu",
+  "faces": 12562,
+  "roles": [
+    2642,
+    2086,
+    72,
+    1872,
+    276,
+    46,
+    180,
+    736,
+    12,
+    16,
+    88,
+    84,
+    888,
+    0,
+    3564,
+    0,
+    0
+  ],
+  "skipped": 0,
+  "image_sha256": "4d3d9b92c975bc9fb2bd09c633a0c0c227fc9bf7f05da52f3460e7810d7842fd",
+  "cycles": null
+}

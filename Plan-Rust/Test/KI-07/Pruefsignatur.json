@@ -1,0 +1,16 @@
+{
+  "test": "Synthetic verification over local RSA public key only",
+  "jwt": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImxvY2FsLXFhIn0.eyJpc3MiOiJodHRwczovL2F1dGgub3BlbmFpLmNvbSIsImV4cCI6NDEwMjQ0NDgwMCwiYXVkIjoib2ZmbGluZS1jbGllbnQiLCJzdWIiOiJzeW50aGV0aWMiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5vcmciLCJub25jZSI6Im9ubHktZml4dHVyZSJ9.CuM9gOBmsZGBY1ItGCulhRf4klkLwpCaXDksMraCI7uJ5JIrB89lzcQ-ng4Avw30IFUi4ZcwAebsTBELIxMPJZx4jLJRDfG7l95jfBSghNj51r_7mpwTDBWOBvKxX6qwmB8e1Ul32t3OcTSSXhDKxT3T_Beyz-TzikjMi40nL6LMke8_Ch69dwUrk5B0Qlp9D4yfVMcj2SQeGTfuQRuuX_lgeK85lCgkezhTWsUDux8RjeBgK0lFGTBs-NO-l094k8cPXfxCMyJidh_ZUGCFEQgoH2Kxr9kdBlh9nmH5evqlQAso5sm3PhwlwzssRkJB9x8mVRYd_3XMfFKu3SRv6w",
+  "jwks": {
+    "keys": [
+      {
+        "n": "pji0el7PNNT3UpGvQJFntSAX6QHng598mckDySm3-6JHDIVz1hRyQQGiO7WpugOcvoHpBvI8rntZpghhBDuGu6LjxTJPYxHgZh24FtdC5l06fzEQ1h9yPTXdM7cVsaLPQcMXad7fr5BWsf9eg1TFGF8rf538wGoVBDWeRbUVNTEchNtoB5FVlrSR-RDp5vxXRiAPdUHASsQUlavFff6i2Sxyw1ZFC3NocFA-867glPnTl0XAZeLV0nNjePxaVZlMHUarj3NJXfYKnoRUdgbHTh5qIxkdpqHjqUGZAw9i7dFZNWuOqOe-yq2-YMNoOkJ89_slpfEE_5haKlYyjIS7tQ",
+        "kid": "local-qa",
+        "kty": "RSA",
+        "use": "sig",
+        "e": "AQAB",
+        "alg": "RS256"
+      }
+    ]
+  }
+}

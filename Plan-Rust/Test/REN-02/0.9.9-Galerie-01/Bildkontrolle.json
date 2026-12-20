@@ -1,0 +1,32 @@
+{
+  "folder": "0.9.9-Galerie-01",
+  "files": {
+    "Renderbild-001": {
+      "engine": "neural",
+      "size": [
+        1920,
+        1200
+      ],
+      "sha256": "a4eb8e613b3c8b2fac105240955a98b9a7f8fe9a5d82146fe9a4606c288bde47",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": 0.00025277992244809866
+    },
+    "Renderbild-002": {
+      "engine": "neural",
+      "size": [
+        1920,
+        1200
+      ],
+      "sha256": "cc72d1e081d409fc150bc3ddf748bbfc2e0e0eac460f37324e812795c0b1828e",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": 0.00025277992244809866
+    }
+  },
+  "difference": {
+    "mae": 115.49037268518518,
+    "over3": 2304000,
+    "maximum": 199
+  }
+}

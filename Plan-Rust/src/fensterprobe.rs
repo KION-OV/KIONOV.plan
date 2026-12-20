@@ -1,0 +1,548 @@
+//! Lokaler Fensterlauf ohne Benutzerprofil, bestehende Projekte oder externe Dienste.
+//! Die Bilder stammen aus demselben Renderpass wie die normale Anwendung.
+pub(crate) mod bedienbild;
+use crate::app::Plan;
+use eframe::egui::{self, Context, Event, ViewportCommand};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy)]
+struct Window {
+    width: u32,
+    height: u32,
+    scale: Option<u32>,
+}
+impl Window {
+    fn settings() -> Option<Self> {
+        static PROBE: std::sync::OnceLock<Option<Window>> = std::sync::OnceLock::new();
+        *PROBE.get_or_init(|| {
+            std::env::args_os().skip(1).find_map(|s| {
+                let arg = s.to_str()?.strip_prefix("--fensterprobe=")?;
+                let (width, scale) = if let Some((w, p)) = arg.split_once('-') {
+                    (
+                        w,
+                        Some(match p {
+                            "100" => 100,
+                            "150" => 150,
+                            _ => return None,
+                        }),
+                    )
+                } else {
+                    (arg, None)
+                };
+                let (width, height) = match width {
+                    "1440" => (1440, 900),
+                    "1280" => (1280, 720),
+                    "1024" => (1024, 620),
+                    "720" => (720, 640),
+                    _ => return None,
+                };
+                Some(Self {
+                    width,
+                    height,
+                    scale,
+                })
+            })
+        })
+    }
+    fn check(&self, c: &Context) -> bool {
+        if let Some(scale) = self.scale {
+            let target = scale as f32 * 0.01;
+            if (target - c.pixels_per_point()).abs() > 0.001 {
+                c.set_pixels_per_point(target);
+                return false;
+            }
+            let now = c.screen_rect().size();
+            let desired = egui::vec2(self.width as f32, self.height as f32);
+            if (now - desired).length() > 0.8 {
+                c.send_viewport_cmd(ViewportCommand::InnerSize(desired));
+                return false;
+            }
+        }
+        true
+    }
+}
+pub(crate) fn size() -> Option<[f32; 2]> {
+    Window::settings().map(|w| [w.width as f32, w.height as f32])
+}
+pub(crate) fn scaled() -> bool {
+    Window::settings().is_some_and(|s| s.scale.is_some())
+}
+fn id() -> egui::Id {
+    egui::Id::new("fenster-testlauf")
+}
+struct Run {
+    dir: PathBuf,
+    index: usize,
+    start: Instant,
+    frames: usize,
+    awaiting: bool,
+}
+type State = Arc<Mutex<Run>>;
+pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("Test/Fenster")
+        .join(env!("CARGO_PKG_VERSION"))
+        .join(
+            Window::settings()
+                .and_then(|w| w.scale)
+                .map_or_else(|| width.to_string(), |s| format!("{width}-{s}")),
+        );
+    std::fs::create_dir_all(&dir).expect("Bildbeleg");
+    p.sample_workshop();
+    // UX-05: wie der Startzustand der App.
+    p.beispiel_typen();
+    p.open_entry();
+    p.notice = None;
+    c.data_mut(|d| {
+        d.insert_temp(
+            id(),
+            Arc::new(Mutex::new(Run {
+                dir,
+                index: 0,
+                start: Instant::now(),
+                frames: 0,
+                awaiting: false,
+            })),
+        )
+    });
+}
+impl Plan {
+    pub(crate) fn screen_probe(&mut self, c: &Context) -> bool {
+        let Some(run) = c.data(|d| d.get_temp::<State>(id())) else {
+            return false;
+        };
+        let mut r = run.lock().unwrap();
+        let mut names = vec![
+            "Einstieg",
+            "Konto",
+            "Grundriss",
+            "Modell",
+            "Suche",
+            "Wohnhaus",
+            "Anbau",
+            "Schnitt",
+            "Struktur",
+            "Aufmass",
+            "Mobil",
+            "Beleg",
+            "Zuordnung",
+            "Geschosse",
+            "Hoehenfolge",
+            "Fensterfokus",
+            "Geschossansicht",
+            "Kamera",
+            "Kalibrierung",
+            "Kamerawerte",
+            "Kamerastart",
+            "Vermessung",
+            "Kontrollpunkte",
+            "Bezug",
+            "Scans",
+            "Einpassung",
+            "Passpunkte",
+            "Scanstand",
+            "Bildstart",
+            "Bildpaar",
+            "Bildauswahl",
+            "Bildpruefung",
+            "Punktwolke",
+            "Messflaechen",
+            "Raumtiefe",
+            "Raumpruefung",
+            "Ausgleich",
+            "Massbelege",
+            "Wandtyp",
+            "Aufbau",
+            "Karte",
+            "Kontrollbild",
+            "Uebergaenge",
+            "Unterbrechung",
+            "Quellen",
+            "Materialannahme",
+            "Quellenverlauf",
+            "Messung",
+            "Folgen",
+            "Wandmengen",
+            "Planbezuege",
+            "Neuberechnung",
+            "Masskontrolle",
+            "Fertigung",
+            "Messfreigabe",
+            "Massnachweis",
+            "Bestandsraum",
+            "Wandmessung",
+            "Luecke",
+            "Scanlage",
+            "Bestandsvorschau",
+            "Scanvergleich",
+            "Vergleichswerte",
+            "Verlauf",
+            "Wiederholen",
+            "Bildrahmen",
+            "Ausschnitt",
+            "Kantenbeleg",
+            "Bildkorrektur",
+            "Versatz",
+            "Versatzpruefung",
+            "Profil",
+            "Profilwerte",
+            "Profilpruefung",
+            "Profilfehler",
+            "Profilauftrag",
+            "ProfilImPlan",
+            "Erdarbeiten",
+            "Hoehenlinien",
+            "Teilflaeche",
+            "Gelaendeauftrag",
+            "Gelaendepruefung",
+            "GelaendeImHaus",
+            "Profilplatte",
+            "Profilring",
+            "Profilweg",
+            "Profilquerschnitt",
+            "Profilbauauftrag",
+            "Profilbaufreigabe",
+            "Profilbaufolge",
+            "Profilbau3D",
+            "LaengeWinkel",
+            "Bezugsachse",
+            "Lageauftrag",
+            "Lagepruefung",
+            "Schnittbox",
+            "TuerOffen",
+            "Schnittkante",
+            "Teilpunkt",
+            "Trennung",
+            "Kollision",
+            "Spiegelachse",
+            "Spiegelpruefung",
+            "Streckrahmen",
+            "Mehrlaenge",
+            "Wandauswahl",
+            "Eckradius",
+            "Bogenpruefung",
+            "SplineMass",
+            "Schacht",
+            "Hochschnitt",
+            "Deckenloch",
+            "Werkzeug",
+            "Schachtauftrag",
+            "Schachtpruefung",
+            "Schachtkante",
+            "Schachtlage",
+            "Schachtfehler",
+            "Griff",
+            "Fensteransicht",
+            "Bruestung",
+            "Fensterachse",
+            "Sturzauftrag",
+            "Sturzpruefung",
+            "Masszahl",
+            "Tuergriff",
+            "Hoehenfehler",
+            "Fensterseite",
+            "SchachtImHaus",
+            "SchachtImEG",
+            "Putz",
+            "PutzGeteilt",
+            "PutzFenster",
+            "PutzFensterGeteilt",
+            "Schraeg",
+            "SchraegGeteilt",
+            "Versprung",
+            "Garten",
+            "Hof",
+            "Sued",
+            "Westecke",
+            "Giebelpruefung",
+            "GiebelGarten",
+            "GiebelHof",
+            "GiebelSued",
+            "GiebelWest",
+            "GiebelFehler",
+            "Rendern",
+            "KameraLicht",
+            "Oberflaechen",
+            "Bildauftrag",
+            "Bildvergleich",
+            "Renderpruefung",
+            "Renderkorrektur",
+            "Bildausgabe",
+            "Renderbild",
+            "Dachblick",
+            "Standort",
+            "Grundrissblick",
+            "Wohnung",
+            "Fensterfamilien",
+            "Fensterteilung",
+            "Glaslichte",
+            "Typmasse",
+            "Fensterwahl",
+            "Familienauftrag",
+            "Teilungsvorschlag",
+            "Familienpruefung",
+            "Familienvergleich",
+            "Buerovorlagen",
+            "Fensterfehler",
+            "Familienfenster",
+            "Gruendung",
+            "Gruendungsplan",
+            "Sohlenmasse",
+            "Fundamentquerschnitt",
+            "Fundamentstufen",
+            "Einzelplatte",
+            "Fundamentauftrag",
+            "Fundamentvorschlag",
+            "Gruendungspruefung",
+            "Gruendungsblatt",
+            "Fundamentkollision",
+            "Fundamente",
+            "Wandwaehlen",
+            "Putzkontur",
+            "Massflaeche",
+            "Wandmasse",
+            "AnstrichMaterial",
+            "Anbauholz",
+            "Anstrichauftrag",
+            "Materialvergleich",
+            "Anstrichpruefung",
+            "Fassadenkorrektur",
+            "Wandkorrektur",
+            "Fassadenfreigabe",
+            "Holzfassade",
+        ];
+        names.extend(bedienbild::NAMEN);
+        names.extend(crate::detailauftrag::probe::NAMEN); // DET-01
+        if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
+            let _=std::fs::write(r.dir.join("Fehler.txt"),"Die Fensterprobe enthält doppelte Ausgabenamen.");
+            return true;
+        }
+        if r.index >= names.len() {
+            self.allow_exit = true;
+            c.send_viewport_cmd(ViewportCommand::Close);
+            return true;
+        }
+        let name = names[r.index];
+        if r.start.elapsed().as_secs() > 160 {
+            let _ = std::fs::write(r.dir.join("Fehler.txt"), format!("Zeitlimit in {name}"));
+            std::process::exit(2)
+        }
+        c.request_repaint_after(Duration::from_millis(32));
+        let spec = Window::settings().expect("Messfenster");
+        if !spec.check(c) {
+            r.frames = 0;
+            r.awaiting = false;
+            return true;
+        }
+        if !r.awaiting {
+            r.frames += 1;
+            if r.frames > if r.index >= bedienbild::START { 24 } else { 5 }
+                && (!matches!(r.index,147..=159|184..=196) || self.studio.settled())
+                && (!matches!(
+                    name,
+                    "Modell"
+                        | "Wohnhaus"
+                        | "Fensterfokus"
+                        | "Geschossansicht"
+                        | "GelaendeImHaus"
+                        | "Profilbau3D"
+                        | "Schnittbox"
+                        | "TuerOffen"
+                        | "Schnittkante"
+                        | "SchachtImHaus"
+                        | "SchachtImEG"
+                        | "Putz"
+                        | "PutzGeteilt"
+                        | "PutzFenster"
+                        | "PutzFensterGeteilt"
+                        | "Schraeg"
+                        | "SchraegGeteilt"
+                        | "Versprung"
+                        | "Garten"
+                        | "Hof"
+                        | "Sued"
+                        | "Westecke"
+                        | "GiebelGarten"
+                        | "GiebelHof"
+                        | "GiebelSued"
+                        | "GiebelWest"
+                ) || self.view.renderer.settled())
+            {
+                r.awaiting = true;
+                c.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            }
+            return true;
+        }
+        let img = c.input(|i| {
+            i.events.iter().find_map(|e| {
+                if let Event::Screenshot { image, .. } = e {
+                    Some(image.clone())
+                } else {
+                    None
+                }
+            })
+        });
+        if let Some(img) = img {
+            if let Some(f) = spec.scale {
+                if img.size
+                    != [
+                        (spec.width * f / 100) as usize,
+                        (spec.height * f / 100) as usize,
+                    ]
+                {
+                    r.awaiting = false;
+                    r.frames = 0;
+                    return true;
+                }
+            }
+            if matches!(r.index,147..=159|184..=196) {
+                crate::atelier::record(self, r.index, &r.dir).expect("Bildbeleg");
+            }
+            let file = std::fs::File::create(r.dir.join(format!("{name}.png"))).unwrap();
+            let mut out = png::Encoder::new(
+                std::io::BufWriter::new(file),
+                img.width() as u32,
+                img.height() as u32,
+            );
+            out.set_color(png::ColorType::Rgba);
+            out.set_depth(png::BitDepth::Eight);
+            out.set_compression(png::Compression::Fast);
+            let mut w = out.write_header().unwrap();
+            let pixels: Vec<u8> = img.pixels.iter().flat_map(|x| x.to_array()).collect();
+            w.write_image_data(&pixels).unwrap();
+            w.finish().unwrap();
+            r.frames = 0;
+            r.index += 1;
+            if r.index == 1 {
+                if let Some(first) = std::env::args_os()
+                    .skip(1)
+                    .find_map(|s| {
+                        s.to_str()?
+                            .strip_prefix("--pruefab=")?
+                            .parse::<usize>()
+                            .ok()
+                    })
+                    .filter(|n| {
+                        matches!(*n, 109 | 118 | 128 | 130 | 141 | 147 | 160 | 172 | 184 | bedienbild::START)
+                            || *n == bedienbild::START + bedienbild::NAMEN.len() // DET-01
+                    })
+                {
+                    r.index = first;
+                    self.entry.open = false;
+                }
+            }
+            r.awaiting = false;
+            match r.index {
+                1 => {
+                    self.entry.open = false;
+                    self.konto.offline_screen();
+                }
+                2 => {
+                    self.konto = Default::default();
+                    self.replace(crate::beispiel::haus(), "Haus am Hof");
+                    self.select(Some(21));
+                    self.prompt =
+                        "Verschiebe das ausgewählte Fenster um 125 mm nach rechts.".into();
+                    self.perspective = false;
+                    self.ng.open = false;
+                }
+                3 => {
+                    self.perspective = true;
+                }
+                4 => {
+                    self.open_commands();
+                }
+                5 => {
+                    self.entry.open = false;
+                    let (d, b) = crate::wohnhaus::project().expect("Wohnhaus");
+                    self.show_residence(d, b);
+                }
+                6 => {
+                    self.perspective = false;
+                    self.select(Some(125));
+                    self.fit = true;
+                }
+                7 => {
+                    self.open_section();
+                }
+                8 => {
+                    self.tool(crate::app::Tool::Select);
+                    self.select(Some(125));
+                    self.open_structure();
+                }
+                9 => {
+                    self.structure = Default::default();
+                    self.open_survey();
+                }
+                10..=12 => crate::aufnahme::dialog::probe::screen(self, c, r.index)
+                    .expect("Aufnahmeprüfung"),
+                13..=14 => crate::stapel::dialog::screen(self, r.index).expect("Geschossprüfung"),
+                17..=20 => crate::kamera::dialog::screen(self, r.index).expect("Kameraprüfung"),
+                21..=23 => crate::vermessung::dialog::screen(self, r.index),
+                24..=27 => crate::laserscan::dialog::screen(self, r.index).expect("Laserscan"),
+                28..=31 => crate::bildserie::dialog::screen(self, r.index).expect("Bildfolge"),
+                32 => crate::laserscan::dialog::screen(self, r.index).expect("Punktwolke"),
+                33 => crate::laserscan::dialog::screen(self, r.index).expect("Messflächen"),
+                34..=37 => crate::bildserie::dialog::screen(self, r.index).expect("Raumtiefe"),
+                38..=39 => crate::typen::probe::screen(self, r.index).expect("Wandaufbau"),
+                40..=41 => crate::bildserie::dialog::screen(self, r.index).expect("Tiefenkarte"),
+                42..=43 => crate::uebergaenge::dialog::screen(self, r.index).expect("Anschluss"),
+                48..=51 => crate::folgen::dialog::screen(self, r.index).expect("Änderungsfolgen"),
+                52..=55 => crate::aufmass::kontrollstand::dialog::screen(self, r.index)
+                    .expect("Maßkontrolle"),
+                56..=62 | 65..=68 => {
+                    crate::laserscan::dialog::screen(self, r.index).expect("Bestandsraum")
+                }
+                63..=64 | 69..=70 => crate::journal::screen(self, r.index).expect("Verlauf"),
+                71..=76 => crate::profil::screen(self, r.index).expect("Profil"),
+                83..=90 => crate::profilbau::screen(self, r.index).expect("Profilkörper"),
+                91..=94 => crate::profil::praxis::screen(self, r.index).expect("Punktmaß"),
+                106..=108 => crate::profil::ausformprobe::screen(self, r.index).expect("Rundung"),
+                109..=117 => crate::profilbau::schnitt::screen(self, r.index).expect("Schacht"),
+                128..=129 => crate::profilbau::schnitt::house_view(self, r.index == 129)
+                    .expect("Durchbruch im Haus"),
+                118..=127 => crate::greifen::screen(self, r.index).expect("Griff"),
+                130..=140 => crate::raum::fassade::screen(self, r.index).expect("Fassadenprobe"),
+                141..=146 => crate::baukoerper::giebelprobe::screen(self, r.index).expect("Giebel"),
+                147..=159 | 184..=196 => {
+                    crate::atelier::screen(self, c, r.index).expect("Bildprobe")
+                }
+                160..=171 => crate::typen::familie::screen(self, r.index).expect("Familie"),
+                172..=183 => crate::baukoerper::gruendung::screen(self, r.index).expect("Gründung"),
+                98..=105 => crate::umformen::screen(self, r.index).expect("Umformen"),
+                95..=97 => {
+                    crate::raum::messfenster::sichtprobe::screen(self, r.index).expect("Schnittbox")
+                }
+                77..=82 => {
+                    crate::gelaende::erdarbeit::probe::screen(self, r.index).expect("Gelände")
+                }
+                44..=47 => {
+                    crate::aufmass::belege::dialog::screen(self, r.index).expect("Bauteilquellen")
+                }
+                15 => {
+                    self.bau.order = Default::default();
+                    self.select(Some(124));
+                    self.perspective = true;
+                    self.aim_selection();
+                }
+                16 => {
+                    self.view.overview();
+                    self.view.single = true;
+                    self.view.yaw = -0.65;
+                    self.view.pitch = 0.92;
+                }
+                // DET-01: schließt an die Bedienbilder an.
+                n if n >= bedienbild::START + bedienbild::NAMEN.len() => crate::detailauftrag::probe::screen(
+                    self,
+                    n - bedienbild::START - bedienbild::NAMEN.len(),
+                ),
+                bedienbild::START.. => bedienbild::screen(self, c, r.index),
+                _ => (),
+            }
+            self.notice = None;
+        }
+        true
+    }
+}

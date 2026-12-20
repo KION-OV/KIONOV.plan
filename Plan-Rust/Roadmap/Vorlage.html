@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KIONOV · CAD NG · Roadmap</title>
+<link rel="icon" href="assets/KIONOV-128.png">
+<style>
+@font-face{font-family:Inter;src:url('assets/Inter-Regular.ttf')}@font-face{font-family:Inter;src:url('assets/Inter-SemiBold.ttf');font-weight:600 900}
+*{box-sizing:border-box}body{margin:0;font:14px/1.53 Inter,system-ui;color:#152940;background:#fff;--line:#dce4ec;--teal:#007589;--soft:#e1f6f7;--sub:#516780;--paper:#f5f8fa}button,input,select{font:inherit;color:inherit}button,a,select{cursor:pointer}button{border:none;background:transparent}a{color:var(--teal);text-decoration:none}a:hover{text-decoration:underline}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #0094ae;outline-offset:1px}#system{background:#101b2c;height:62px;color:#fff;padding:0 2.4vw;display:flex;align-items:center;gap:12px}#system img{width:113px}#system b{color:#56d9e8;font-size:16px;white-space:nowrap}#system a{color:white;font-size:13px;font-weight:600;padding:7px}#system span{margin-left:auto;color:#b1c6d9;font-size:12px}#system .nav{border-left:1px solid #43556d;margin-left:10px;padding-left:22px;font-size:15px}main{max-width:1750px;margin:auto;padding:0 2.6vw}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.1vw,36px);line-height:1.24;letter-spacing:-.03em}#intro{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:24px 0 20px}#intro p{font-size:13px;color:var(--sub);margin-top:5px}#intro div:first-child{max-width:730px}#total{width:225px;flex-shrink:0;color:var(--sub);font-size:12px}#total strong{color:var(--teal);font-size:16px;margin-right:6px}.meter{height:5px;background:#dfe9ef;margin-top:8px}.meter i{height:100%;display:block;background:var(--teal)}#filter{display:flex;align-items:center;gap:10px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);flex-wrap:wrap}select,input,.ui{background:white;border:1px solid #c9d6e0;min-height:36px;border-radius:6px;padding:6px 12px;font-size:13px;min-width:0}#q{width:230px}#filter .ui{font-weight:600}.ui:hover{background:#f2f6f9}button[aria-pressed=true],.solid{color:white;background:var(--teal);border-color:var(--teal)}button[aria-pressed=true]:hover,.solid:hover{background:#006377}#clear{color:var(--teal);font-size:13px;font-weight:600}#found{margin-left:auto;color:var(--sub);font-size:12px}.workspace{display:grid;grid-template-columns:clamp(190px,17vw,265px) minmax(0,1fr) clamp(315px,29vw,485px);align-items:start;min-height:540px}#stages{padding:21px 14px 20px 0;position:sticky;top:0;max-height:100vh;overflow:auto}#stages button{width:100%;display:flex;align-items:baseline;text-align:left;gap:10px;padding:11px 9px;border-radius:5px;font-weight:600;font-size:13px;line-height:1.45;margin:2px 0}#stages small{min-width:33px;font-size:12px;font-variant-numeric:tabular-nums;color:#657b93}#stages button:hover,#tasks button:hover{background:#f1f7f9}#stages button.current,#tasks button.current{background:var(--soft);color:#006777}#stages button.current small{color:inherit}.cap{display:block;color:var(--sub);font-weight:600;font-size:11px;letter-spacing:.085em;text-transform:uppercase;margin-bottom:10px}#list{border-left:1px solid var(--line);padding:21px 20px 40px;min-height:78vh}#list h2{font-size:20px;line-height:1.3;letter-spacing:-.014em;margin-bottom:7px}#goal{color:var(--sub);font-size:13px;line-height:1.57;margin-bottom:18px}#tasks button,.labels{display:grid;grid-template-columns:69px minmax(0,1fr) 36px 68px;align-items:center;gap:8px;text-align:left;width:100%;padding:14px 10px;border-bottom:1px solid var(--line)}.labels{color:var(--sub);background:#f4f7fa;padding:9px 10px;font-size:11px}#tasks strong{font-size:13px}#tasks button.current{box-shadow:inset 3px 0 var(--teal)}small{font-size:12px;color:var(--sub)}.id{font-weight:600;font-size:12px;color:var(--teal)}.rank{font-size:12px;font-weight:600}.start{color:#007086;font-weight:600}#details{position:sticky;top:0;background:#f4f8fa;padding:23px 24px 30px;border-left:1px solid var(--line);min-height:72vh;max-height:100vh;overflow:auto}#details h2{font-size:22px;letter-spacing:-.025em;line-height:1.23}#details h3{font-size:13px;margin:17px 0 5px}#details p{font-size:13px;line-height:1.65;color:#344c64}#details .key{color:var(--teal);font-size:13px;font-weight:600;margin-bottom:9px}.meta{margin:13px 0 16px;border-bottom:1px solid #d2e0e8;padding-bottom:14px;color:var(--sub);font-size:12px}#details .links{display:flex;gap:6px;flex-wrap:wrap}.links button{font-size:12px;font-weight:600;color:var(--teal);border-bottom:1px solid #acd9df;padding:2px 0;margin-right:7px}.links button:hover{color:#101b2c}.solid{margin-top:22px;width:100%;font-weight:600}#details.flash{animation:appear .18s ease-out}@keyframes appear{from{transform:translateY(4px);opacity:.4}}button{transition:background .12s}#details textarea{width:100%;height:220px;font:13px/1.45 Inter;resize:vertical;margin-top:10px}.bottom{border-top:1px solid var(--line);font-size:12px;padding:15px 0 25px;color:var(--sub)}#return{display:none}.empty{padding:22px 4px;color:var(--sub)}
+@media(max-width:1180px){main{padding:0 17px}.workspace{grid-template-columns:186px minmax(0,1fr) 305px}#tasks button,.labels{grid-template-columns:57px 1fr 25px 56px;gap:5px;padding:11px 6px}#details{padding:19px 16px}#list{padding:18px 13px}#stages button{font-size:12px;gap:5px}#stages{padding-right:7px}}
+@media(max-width:970px){.workspace{grid-template-columns:minmax(0,1fr) 308px}#stages{display:flex;grid-column:1/-1;position:static;padding:7px 0;overflow:auto;gap:5px;border-bottom:1px solid var(--line)}#stages .cap{display:none}#stages button{flex:none;width:auto;font-size:12px;}#stages small{min-width:0}#list{border:none;padding-left:0}#system .nav{display:none}#intro p{max-width:450px}}
+@media(max-width:720px){#system{gap:7px;height:53px;padding:0 13px}#system img{width:91px}#system b{font-size:13px}#system a{font-size:12px;padding:4px}#system span{font-size:0}#intro{display:block;padding:18px 0 12px}#total{margin-top:12px;width:100%}#q{width:100%}select{flex:1;max-width:100%}#filter{gap:6px;padding:10px 0}#found{width:100%}.workspace{display:block}#list{min-height:200px;padding-right:0}#details{position:static;max-height:none;min-height:0;border-left:0;padding:16px}#return{display:block;font-size:12px;margin-bottom:13px;color:var(--teal);padding:0}.labels,#tasks button{grid-template-columns:53px 1fr 22px 53px}#tasks strong{font-size:12px}.rank,#tasks small,.id{font-size:11px}#list h2{font-size:18px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body><header id="system"><img src="assets/KIONOV-Invers.png" alt="KIONOV"><b>CAD NG</b><strong class="nav">Roadmap</strong><span>12. Dezember 2026</span><a href="Roadmap.md" class="nav">Arbeitsdatei</a><a href="Freigabematrix.md">Abnahme</a><a href="Test/Pilot/Start.md" class="nav">Pilot</a><a href="Pruefung.md">Tests</a></header>
+<main><div id="intro"><div><h1>Entwicklungsroadmap</h1><p id="subtitle"></p></div><div id="total"></div></div>
+<div id="filter">
+<input id="q" type="search" placeholder="Paket oder Begriff suchen" aria-label="Alle Stufen durchsuchen">
+<select id="area" aria-label="Fachbereich"><option value="">Alle Fachbereiche</option></select>
+<select id="state" aria-label="Status"><option value="">Jeder Status</option><option>Geplant</option><option>Aktiv</option><option>In Prüfung</option><option>Blockiert</option><option>Erledigt</option></select>
+<select id="prio" aria-label="Priorität"><option value="">Alle Prioritäten</option><option>P0</option><option>P1</option><option>P2</option></select>
+<button class="ui" id="ready" aria-pressed="false">Startbereit</button><button id="clear">Zurücksetzen</button><span id="found" aria-live="polite"></span>
+</div>
+<div class="workspace"><nav id="stages" aria-label="Ausbaustufen"></nav>
+<section id="list"><span id="mark" class="cap"></span><h2 id="heading"></h2><p id="goal"></p>
+<div class="labels"><span>ID</span><span>Arbeitspaket</span><span>Prio</span><span>Stand</span></div><div id="tasks"></div></section>
+<aside id="details" aria-label="Paketdetails"></aside></div>
+<footer class="bottom">Vorgeschlagene Reihenfolge ohne Terminzusagen. „Startbereit“ bedeutet, dass alle genannten Voraussetzungen erledigt sind. Änderungen am Projektstand in <a href="Roadmap.md">Roadmap.md</a> pflegen.</footer></main>
+<script>
+const {stages,tasks}=/*DATEN*/
+const $=id=>document.getElementById(id)
+const areas={BAS:'Grundlagen',KER:'Modellkern',CAD:'Zeichnen',BIM:'Architektur',ELT:'Elektro',LUE:'Lüftung',TGA:'Technik',HLS:'Heizung und Sanitär',KOD:'Koordination',IFC:'IFC und Austausch',KI:'KI und Sprache',GEO:'Gelände und Freiform',LAND:'Grundstück und Gelände',ENT:'Gebäudeentwurf',EUR:'Regionen',UX:'Bedienung',PLN:'Planunterlagen',MEN:'Mengen und Kosten',SIM:'Simulation',QA:'Praxistest',BAU:'Baustelle',REL:'Freigabe',GPU:'3D und GPU',AUF:'Aufmaß',DET:'Anschlüsse',RECH:'Berechnungen',STR:'Tragwerk',HEI:'Heizung',KUE:'Kühlung',SAN:'Sanitär',REG:'Regenwasser',ENE:'Energie',LIC:'Licht',AKU:'Akustik',BRA:'Brandschutz',BAA:'Barrierefreiheit',AUT:'Gebäudeautomation'}
+const index=new Map(tasks.map(t=>[t.id,t]))
+const mobile=()=>window.matchMedia('(max-width:720px)').matches
+const available=t=>t.status==='Geplant'&&t.deps.every(id=>index.get(id).status==='Erledigt')
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const done=tasks.filter(t=>t.status==='Erledigt').length
+const first=tasks.find(t=>t.status==='Aktiv')?.step||tasks.find(available)?.step||tasks.find(t=>t.status!=='Erledigt')?.step||stages.at(-1).key
+let step=first,active='',ready=false
+$('subtitle').textContent=stages.length+' Ausbaustufen · '+tasks.length+' Arbeitspakete · '+(tasks.some(t=>t.status==='Aktiv'||available(t))?'Nächste Stufe '+first:tasks.filter(t=>t.status==='In Prüfung').length+' in Prüfung')
+$('total').innerHTML='<strong>'+done+' von '+tasks.length+'</strong> Paketen erledigt<div class="meter"><i style="width:'+done/tasks.length*100+'%"></i></div>'
+for(const [id,title] of Object.entries(areas).sort((a,b)=>a[1].localeCompare(b[1],'de')))if(tasks.some(t=>t.area===id))$('area').add(new Option(title,id))
+const fragment=id=>'<button data-id="'+esc(id)+'" title="'+esc(index.get(id).title)+'">'+esc(id)+(index.get(id).status==='Erledigt'?' ✓':'')+'</button>'
+function reset(){for(const id of ['q','area','state','prio'])$(id).value=''; ready=false}
+function go(id,scroll=true){
+ const t=index.get(id)
+ if(!t)return
+ reset();step=t.step;active=id;render()
+ if(scroll)show(id,true)
+}
+function show(id,scroll=false){
+ const t=index.get(id), box=$('details')
+ if(!t){box.innerHTML='<p>Wähle einen anderen Filter.</p>';return}
+ active=id
+ try{history.replaceState(null,'','#'+id)}catch{}
+ for(const node of $('tasks').querySelectorAll('button')){node.classList.toggle('current',node.dataset.id===id);node.setAttribute('aria-pressed',String(node.dataset.id===id))}
+ const follow=tasks.filter(v=>v.deps.includes(id)).map(v=>v.id)
+ const facts=t.priority+' · Aufwand '+t.size+' · '+t.status+(available(t)?' · Startbereit':'')
+ box.innerHTML='<button id="return">← Zur Liste</button><div class="key">'+id+' &nbsp; / &nbsp; '+esc(areas[t.area]||t.area)+' &nbsp; / &nbsp; '+t.step+'</div><h2>'+esc(t.title)+'</h2><div class="meta">'+facts+'</div><h3>Umsetzung</h3><p>'+esc(t.body)+'</p><h3>Abnahme</h3><p>'+esc(t.test)+'</p><h3>Voraussetzungen</h3><div class="links">'+(t.deps.map(fragment).join('')||'<small>Keine</small>')+'</div><h3>Darauf bauen auf</h3><div class="links">'+(follow.map(fragment).join('')||'<small>Keine direkten Folgepakete</small>')+'</div><button id="copy" class="ui solid">'+(t.status==='Erledigt'?'Prüfauftrag kopieren':'Entwicklungsauftrag kopieren')+'</button><div id="copymsg" role="status"></div>'
+ box.classList.remove('flash');void box.offsetHeight;box.classList.add('flash');box.scrollTop=0
+ if(scroll) {
+  if(mobile())box.scrollIntoView({block:'start'})
+  else {const button=$('tasks').querySelector('.current');if(button&&(button.getBoundingClientRect().top<0||button.getBoundingClientRect().bottom>innerHeight))button.scrollIntoView({block:'center'})}
+ }
+ $('return').onclick=()=>$('list').scrollIntoView()
+ $('copy').onclick=async()=>{
+  const text=(t.status==='Erledigt'?'Prüfe erneut ':'Bearbeite ')+id+' · '+t.title+' in KIONOV CAD NG. Lies Roadmap.md und die bestehenden Prüfbelege. Prüfe zuerst die Voraussetzungen ('+(t.deps.join(', ')||'keine')+'). '+t.body+' Abnahme anhand dieser Probe – '+t.test+' Arbeite nur lokal unter AI OS/Bau-Fachapps/Plan-Rust mit synthetischen oder freigegebenen KIONOV-Daten. Keine Änderungen an Core, GRAT oder Solver. Erhalte die manuelle Bedienung und prüfe Übernahme, Abbruch, Konflikte, Rücknahme und Speichern. Baue offline, teste den Einstieg, starte die Version lokal und dokumentiere die Ergebnisse einschließlich offener Punkte unter '+id+' im Arbeitsjournal. Aktualisiere die Übersicht mit node Roadmap/Bauen.cjs.'
+  try{await navigator.clipboard.writeText(text);$('copymsg').textContent='Auftrag kopiert.'}catch{
+   const a=document.createElement('textarea');a.value=text;a.readOnly=true;$('copymsg').textContent='Mit Strg+C kopieren.';$('copymsg').append(a);a.focus();a.select()
+  }
+ }
+}
+function render(){
+ const s=stages.find(x=>x.key===step)
+ const group=(id,label,prefix='')=>'<button data-step="'+esc(id)+'" class="'+(id===step?'current':'')+'">'+(prefix?'<small>'+esc(prefix)+'</small>':'')+esc(label)+'</button>'
+ $('stages').innerHTML='<span class="cap">Ausbaustufen</span>'+group('*','Alle Pakete')+stages.map(x=>group(x.key,x.label,x.key)).join('')
+ $('ready').setAttribute('aria-pressed',String(ready))
+ $('mark').textContent=s?'Stufe '+s.key:'Gesamtübersicht'
+ $('heading').textContent=s?s.label:ready?'Technisch startbereit':'Alle Ausbaustufen'
+ $('goal').textContent=s?s.goal:ready?'Alle Abhängigkeiten dieser Pakete sind erfüllt. Beginne mit P0 der frühesten offenen Stufe.':'Über die Kennung im Detailbereich gelangst du zu den Voraussetzungen und Folgeaufgaben.'
+ const search=$('q').value.trim().toLocaleLowerCase('de')
+ const visible=tasks.filter(t=>(!s||t.step===step)&&(!ready||available(t))&&(!$('state').value||$('state').value===t.status)&&(!$('area').value||$('area').value===t.area)&&(!$('prio').value||$('prio').value===t.priority)&&[t.id,t.title,t.test,t.body,t.step,areas[t.area]].join(' ').toLocaleLowerCase('de').includes(search))
+ $('found').textContent=visible.length+(visible.length===1?' Paket':' Pakete')
+ $('tasks').innerHTML=visible.map(t=>'<button data-id="'+t.id+'"><span class="id">'+t.id+'</span><strong>'+esc(t.title)+'</strong><span class="rank">'+t.priority+'</span><small class="'+(available(t)?'start':'')+'">'+(available(t)?'Bereit':t.status)+'</small></button>').join('')||'<p class="empty">Kein passendes Paket. Filter zurücksetzen oder eine andere Stufe auswählen.</p>'
+ const preferred=visible.find(t=>['Aktiv','In Prüfung'].includes(t.status))
+   ||visible.find(t=>available(t)&&t.priority==='P0')||visible.find(available)||visible[0]
+ show(visible.find(t=>t.id===active)?.id||preferred?.id)
+}
+$('tasks').onclick=e=>{const b=e.target.closest('[data-id]');if(b)show(b.dataset.id,true)}
+$('details').onclick=e=>{const b=e.target.closest('[data-id]');if(b)go(b.dataset.id)}
+$('stages').onclick=e=>{const b=e.target.closest('[data-step]');if(b){reset();step=b.dataset.step;active='';render()}}
+for(const id of ['area','state','prio','q'])$(id).oninput=()=>{step='*';active='';render()}
+$('ready').onclick=()=>{ready=!ready;step='*';active='';render()}
+$('clear').onclick=()=>{reset();step=first;active='';render()}
+if(index.has(location.hash.slice(1)))go(location.hash.slice(1),false);else render()
+</script></body></html>

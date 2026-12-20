@@ -1,0 +1,474 @@
+//! Alle Strecken und Höhen in m, Flächen in m². Eine Fläche je Seite und Nachbar.
+use super::*;
+use crate::{
+    kern::{Item, Kind},
+    platte,
+    raeume::Raum,
+};
+const EPS: f64 = 1e-6;
+
+#[derive(Default, Serialize)]
+pub(super) struct Model {
+    pub shell:crate::library::joints::Shell,
+    #[serde(skip)]
+    pub joints:crate::library::joints::Graph,
+    #[serde(skip)]
+    pub parts:crate::library::components::Bindings,
+    #[serde(skip)]
+    pub explicit_parts:bool,
+    pub revision: String,
+    pub fingerprint: String,
+    #[serde(skip)]
+    pub trace: folgen::Trace,
+    pub zones: Vec<Zone>,
+    pub faces: Vec<Face>,
+    pub horizontal: Vec<Deck>,
+    pub gaps: Vec<Gap>,
+}
+#[derive(Serialize)]
+pub(super) struct Gap {
+    pub floor: usize,
+    pub wall: Option<u32>,
+    pub position: Pt,
+    pub reason: String,
+}
+#[derive(Serialize)]
+pub(super) struct Zone {
+    pub id: String,
+    pub floor: usize,
+    pub name: String,
+    pub usage: String,
+    pub z: f64,
+    pub height: f64,
+    pub area: f64,
+    pub volume: f64,
+    pub center: Pt,
+    pub contour: Vec<Pt>,
+    pub axes: Vec<Pt>,
+    pub inside: bool,
+    pub stair_opening: Option<(Pt, Pt)>,
+}
+#[derive(Serialize)]
+pub(super) struct Face {
+    pub wall: u32,
+    pub token: String,
+    pub from: usize,
+    pub to: Option<usize>,
+    pub a: Pt,
+    pub b: Pt,
+    pub outward: Pt,
+    pub plan_angle_deg: f64,
+    pub thickness: f64,
+    pub gross: f64,
+    pub opaque: f64,
+    pub openings: Vec<Opening>,
+}
+#[derive(Serialize)]
+pub(super) struct Deck {
+    /// Überdeckung durch die Wandzone der Nachbarebene. Keine Außenfläche.
+    pub junction: bool,
+    pub from: usize,
+    pub to: Option<usize>,
+    pub top: bool,
+    pub area: f64,
+}
+#[derive(Serialize)]
+pub(super) struct Opening {
+    pub id: u32,
+    pub token: String,
+    pub kind: Kind,
+    pub a: Pt,
+    pub b: Pt,
+    pub sill: f64,
+    pub height: f64,
+    pub area: f64,
+}
+
+fn cross(a: Pt, b: Pt) -> f64 {
+    a.x * b.y - a.y * b.x
+}
+pub(super) fn dot(a: Pt, b: Pt) -> f64 {
+    a.x * b.x + a.y * b.y
+}
+fn edges(p: &[Pt]) -> impl Iterator<Item = (Pt, Pt)> + '_ {
+    p.iter().copied().zip(p.iter().copied().cycle().skip(1))
+}
+fn interval(a: f64, b: f64, lo: f64, hi: f64) -> Option<(f64, f64)> {
+    let start = a.min(b).max(lo);
+    let end = a.max(b).min(hi);
+    (end - start > EPS).then_some((start, end))
+}
+
+impl Model {
+    pub fn from_plan(doc: &Doc, book: &Book) -> Self {
+        let mut d = doc.clone();
+        let mut house = book.house.clone();
+        if let Some(h) = &mut house {
+            h.switch(&mut d, 0);
+        }
+        let fingerprint = hash(&(
+            &d,
+            &house,
+            &book.meta.revision,
+            &book.meta.uid,
+            &book.walls,
+            &book.windows,
+            &book.volumes,
+            &book.rooms,
+            &book.site,
+            &book.network,
+            book.identity.entries(doc, book),
+        ));
+        let mut m = Self {
+            revision: book.meta.revision.clone(),
+            fingerprint,
+            ..Self::default()
+        };
+        let h = book.house.as_ref();
+        if book.rooms.pending() > 0 {
+            m.gap(0, None, Pt::default(), "Raumzuordnung prüfen.");
+        }
+        for ix in 0..h.map_or(1, |h| h.levels.len()) {
+            let plan = h.map_or(doc, |h| h.doc(doc, ix));
+            let walls: Vec<_> = plan.items.iter().filter(|w| w.kind == Kind::Wall).collect();
+            let height = h.map_or_else(
+                || walls.iter().map(|w| w.height).fold(0., f64::max),
+                |h| h.levels[ix].clear,
+            );
+            let rooms = crate::raeume::mit_oeffnung(plan, h, ix);
+            let labels = crate::raumdaten::stamps(book, ix, &rooms);
+            let start = m.zones.len();
+            if rooms.is_empty() {
+                m.gap(
+                    ix,
+                    None,
+                    walls.first().map_or_else(Pt::default, |w| w.a),
+                    "Keine geschlossene Zone.",
+                );
+            }
+            for (r, label) in rooms.iter().zip(labels) {
+                let label_text = label.info.label();
+                if !r.innen || r.flaeche < EPS {
+                    m.gap(
+                        ix,
+                        None,
+                        r.mitte,
+                        "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen.",
+                    );
+                }
+                m.zones.push(Zone {
+                    id: label.key,
+                    floor: ix,
+                    name: format!("{} · {label_text}", book.level_name(ix)),
+                    usage: label.info.usage,
+                    z: h.map_or(0., |h| h.z(ix)),
+                    height,
+                    area: r.flaeche,
+                    volume: r.flaeche * height,
+                    center: r.mitte,
+                    contour: r.punkte.clone(),
+                    axes: r.achsen.clone(),
+                    inside: r.innen,
+                    stair_opening: ix
+                        .checked_sub(1)
+                        .and_then(|i| h?.stair(i))
+                        .map(|s| s.hole()),
+                });
+            }
+            if walls.len() > 1000 {
+                m.gap(
+                    ix,
+                    None,
+                    Pt::default(),
+                    "Mehr als 1 000 Wände in einer Ebene. Analyse ausgesetzt.",
+                );
+                continue;
+            }
+            for &w in &walls {
+                if (w.height - height).abs() > EPS {
+                    m.gap(
+                        ix,
+                        Some(w.id),
+                        w.a,
+                        "Wand reicht nicht exakt bis zur lichten Geschosshöhe.",
+                    );
+                }
+                for p in [w.a, w.b] {
+                    if !walls.iter().any(|e| {
+                        if e.id == w.id {
+                            return false;
+                        }
+                        let v = e.b - e.a;
+                        (e.a + v * (dot(p - e.a, v) / dot(v, v)).clamp(0., 1.)).dist(p) < EPS
+                    }) {
+                        m.gap(
+                            ix,
+                            Some(w.id),
+                            p,
+                            "Freies Wandende. Hülle oder Teilwand prüfen.",
+                        );
+                    }
+                }
+                m.wall(ix, start, &rooms, w, book, plan);
+            }
+        }
+        m.decks();
+        if let Some(parts)=&book.physics{
+            m.fingerprint=hash(&(&m.fingerprint,parts));
+            m.parts=parts.clone();m.explicit_parts=true;
+        }else{
+            for (&id,s) in &book.walls{
+                if let Some(e)=s.library_entry(){
+                    let k=crate::library::components::wall(id,true);
+                    if m.faces.iter().any(|f|f.wall==id&&f.to.is_none()){
+                        if let Err(reason)=m.parts.set(&k,&crate::library::components::Spec::old(e)){
+                            m.gap(0,Some(id),Pt::default(),&reason);
+                        }
+                    }
+                }
+            }
+        }
+        m.envelope(book);
+        m.trace = folgen::Trace::from_plan(doc, book, &m);
+        m
+    }
+    pub(super) fn gap(&mut self, ix: usize, wall: Option<u32>, position: Pt, reason: &str) {
+        self.gaps.push(Gap {
+            floor: ix,
+            wall,
+            position,
+            reason: reason.into(),
+        });
+    }
+    fn wall(&mut self, ix: usize, start: usize, rooms: &[Raum], w: &Item, book: &Book, plan: &Doc) {
+        let len = w.a.dist(w.b);
+        if len < EPS {
+            return;
+        }
+        let u = (w.b - w.a) * (1. / len);
+        let t = |p: Pt| dot(p - w.a, u);
+        let at = |s: f64| w.a + u * s;
+        let mut ends = vec![0., len];
+        let mut owners = Vec::new();
+        for (i, r) in rooms
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.waende.contains(&w.id))
+        {
+            let sign = edges(&r.achsen)
+                .map(|(a, b)| cross(a - w.a, b - w.a))
+                .sum::<f64>()
+                .signum();
+            for (a, b) in edges(&r.achsen) {
+                if cross(u, a - w.a).abs() > EPS || cross(u, b - w.a).abs() > EPS {
+                    continue;
+                }
+                if let Some((lo, hi)) = interval(t(a), t(b), 0., len) {
+                    ends.extend([lo, hi]);
+                    owners.push((start + i, lo, hi, sign * (t(b) - t(a)).signum()));
+                }
+            }
+        }
+        ends.sort_by(f64::total_cmp);
+        ends.dedup_by(|a, b| (*a - *b).abs() < EPS);
+        for span in ends.windows(2) {
+            let (lo, hi) = (span[0], span[1]);
+            let mid = (lo + hi) / 2.;
+            let sides: Vec<_> = owners.iter().filter(|v| v.1 < mid && v.2 > mid).collect();
+            if sides.is_empty() {
+                self.gap(
+                    ix,
+                    Some(w.id),
+                    at(mid),
+                    "Wandabschnitt ohne geschlossene Zone.",
+                );
+                continue;
+            }
+            if sides.len() > 2
+                || sides.len() == 2 && (sides[0].3 == sides[1].3 || sides[0].0 == sides[1].0)
+            {
+                self.gap(ix, Some(w.id), at(mid), "Mehrdeutige Zonengrenze.");
+                continue;
+            }
+            for &(from, _, _, side) in &sides {
+                let outward = Pt::new(u.y, -u.x) * *side;
+                let openings: Vec<_> = plan
+                    .items
+                    .iter()
+                    .filter(|i| i.kind.is_opening() && i.host == w.id)
+                    .filter_map(|i| {
+                        let (l, r) = interval(t(i.a), t(i.b), lo, hi)?;
+                        Some(Opening {
+                            id: i.id,
+                            token: book.identity.part("item", i.id),
+                            kind: i.kind,
+                            a: at(l),
+                            b: at(r),
+                            sill: i.sill,
+                            height: i.height,
+                            area: (r - l) * i.height,
+                        })
+                    })
+                    .collect();
+                let gross = (hi - lo) * w.height;
+                let opaque = gross - openings.iter().map(|o| o.area).sum::<f64>();
+                if opaque < -EPS {
+                    self.gap(ix, Some(w.id), at(mid), "Öffnungen übersteigen Wandfläche.");
+                }
+                self.faces.push(Face {
+                    wall: w.id,
+                    token: book.identity.part("item", w.id),
+                    from: *from,
+                    to: sides.iter().find(|s| s.0 != *from).map(|s| s.0),
+                    a: at(lo),
+                    b: at(hi),
+                    outward,
+                    plan_angle_deg: outward.x.atan2(-outward.y).to_degrees().rem_euclid(360.),
+                    thickness: w.thick,
+                    gross,
+                    opaque: opaque.max(0.),
+                    openings,
+                });
+            }
+        }
+    }
+
+    fn decks(&mut self) {
+        let tris: Vec<_> = self
+            .zones
+            .iter()
+            .map(|r| platte::dreiecke(&r.contour))
+            .collect();
+        let axes: Vec<_> = self
+            .zones
+            .iter()
+            .map(|r| platte::dreiecke(&r.axes))
+            .collect();
+        let mut above = vec![0.; self.zones.len()];
+        let mut below = above.clone();
+        let mut covered_above = above.clone();
+        let mut covered_below = above.clone();
+        let mut budget = 2_000_000usize;
+        for (i, r) in self.zones.iter().enumerate() {
+            if tris[i].is_empty() || axes[i].is_empty() {
+                self.gaps.push(Gap {
+                    floor: r.floor,
+                    wall: None,
+                    position: r.center,
+                    reason: "Raumkontur nicht aufteilbar.".into(),
+                });
+            }
+            for (j, s) in self
+                .zones
+                .iter()
+                .enumerate()
+                .filter(|(_, z)| z.floor == r.floor + 1)
+            {
+                let work = tris[i].len() * tris[j].len()
+                    + tris[i].len() * axes[j].len()
+                    + axes[i].len() * tris[j].len();
+                let Some(next) = budget.checked_sub(work) else {
+                    self.gap(
+                        0,
+                        None,
+                        Pt::default(),
+                        "Zu viele Deckenfragmente. Analyse ausgesetzt.",
+                    );
+                    return;
+                };
+                budget = next;
+                let area = intersect(&tris[i], &tris[j], s.stair_opening);
+                // Eine anders gesetzte Trennwand über dem Raum ist kein Dach.
+                covered_above[i] += intersect(&tris[i], &axes[j], s.stair_opening);
+                covered_below[j] += intersect(&axes[i], &tris[j], s.stair_opening);
+                above[i] += area;
+                below[j] += area;
+                if area > EPS {
+                    self.horizontal.push(Deck {
+                        from: i,
+                        to: Some(j),
+                        junction: false,
+                        top: true,
+                        area,
+                    });
+                    self.horizontal.push(Deck {
+                        from: j,
+                        to: Some(i),
+                        junction: false,
+                        top: false,
+                        area,
+                    });
+                }
+            }
+        }
+        for (i, r) in self.zones.iter().enumerate() {
+            let hole = (0..self.zones.len()).find_map(|j| {
+                (self.zones[j].floor == r.floor + 1)
+                    .then_some(self.zones[j].stair_opening)
+                    .flatten()
+            });
+            let ceiling = platte::flaeche(&r.contour)
+                - hole.map_or(0., |h| crate::mengen::room_cut(&r.contour, h));
+            for (top, total, covered, shared) in [
+                (true, ceiling, covered_above[i], above[i]),
+                (false, r.area, covered_below[i], below[i]),
+            ] {
+                let protected = covered.max(shared).min(total);
+                let area = total - protected;
+                let joint = protected - shared;
+                if joint > EPS {
+                    self.horizontal.push(Deck {
+                        from: i,
+                        to: None,
+                        junction: true,
+                        top,
+                        area: joint,
+                    });
+                }
+                if area > EPS {
+                    self.horizontal.push(Deck {
+                        from: i,
+                        to: None,
+                        junction: false,
+                        top,
+                        area,
+                    });
+                }
+            }
+        }
+    }
+}
+
+// Sutherland-Hodgman auf disjunkten Dreiecken auch für konkave Raumkonturen.
+pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], hole: Option<(Pt, Pt)>) -> f64 {
+    let mut total = 0.;
+    for a in left {
+        for b in right {
+            let mut p = a.to_vec();
+            let sign = cross(b[1] - b[0], b[2] - b[0]).signum();
+            for (u, v) in edges(b) {
+                let mut out = Vec::with_capacity(6);
+                for (s, t) in edges(&p) {
+                    let h = cross(v - u, s - u) * sign;
+                    let k = cross(v - u, t - u) * sign;
+                    if h >= 0. {
+                        out.push(s);
+                    }
+                    if (h > 0. && k < 0.) || (h < 0. && k > 0.) {
+                        out.push(s + (t - s) * (h / (h - k)));
+                    }
+                }
+                p = out;
+                if p.len() < 3 {
+                    break;
+                }
+            }
+            if p.len() >= 3 {
+                total += (platte::flaeche(&p)
+                    - hole.map_or(0., |h| crate::mengen::room_cut(&p, h)))
+                .max(0.);
+            }
+        }
+    }
+    total
+}

@@ -1,0 +1,18 @@
+{
+  "type": "FeatureCollection",
+  "name": "Synthetisches Kataster ENT-02",
+  "attribution": "Synthetische Testdaten KIONOV, keine amtlichen Daten",
+  "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::25832"}},
+  "features": [
+    {"type": "Feature", "properties": {"kennung": "101/1"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680000,5150000],[680020,5150000],[680020,5150030],[680000,5150030],[680000,5150000]]]}},
+    {"type": "Feature", "properties": {"kennung": "101/2"},
+     "geometry": {"type": "Polygon", "coordinates": [
+       [[680020,5150000],[680045,5150000],[680045,5150030],[680020,5150030],[680020,5150000]],
+       [[680030,5150010],[680030,5150015],[680035,5150015],[680035,5150010],[680030,5150010]]]}},
+    {"type": "Feature", "properties": {"kennung": "101/3"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680030,5150010],[680035,5150010],[680035,5150015],[680030,5150015],[680030,5150010]]]}},
+    {"type": "Feature", "properties": {"kennung": "102"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680045,5150000],[680065,5150000],[680065,5150030],[680045,5150030],[680045,5150000]]]}}
+  ]
+}

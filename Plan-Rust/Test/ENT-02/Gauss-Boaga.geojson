@@ -1,0 +1,9 @@
+{
+  "type": "FeatureCollection",
+  "attribution": "Synthetische Testdaten KIONOV, keine amtlichen Daten",
+  "crs": {"type": "name", "properties": {"name": "EPSG:3003"}},
+  "features": [
+    {"type": "Feature", "properties": {"particella": "55"},
+     "geometry": {"type": "Polygon", "coordinates": [[[1680000,5150000],[1680024,5150000],[1680024,5150018],[1680000,5150018],[1680000,5150000]]]}}
+  ]
+}

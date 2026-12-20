@@ -1,0 +1,290 @@
+{
+  "passed": true,
+  "reader": "0.8.5",
+  "express": true,
+  "seconds": 70.2195987,
+  "agent": "kionov-local",
+  "mapping": [
+    4,
+    1,
+    2,
+    3
+  ],
+  "input": "99b2547b3d2732cb409a32c41c33e80c9aaea75203847bb7b536804e6f4a9f93",
+  "cases": [
+    {
+      "name": "Fundament",
+      "ifc": [
+        {
+          "name": "Tragplatte",
+          "guid": "1kan6nrrHQvg4ENOMEezxP",
+          "lower": -3.21,
+          "concrete": 19.360000000000007
+        },
+        {
+          "name": "Bodenplatte Anbau",
+          "guid": "2Mg4Cc_EDP8hjxnxvQ3sCu",
+          "lower": -0.24,
+          "concrete": 5.759999999999998
+        },
+        {
+          "name": "SF 01 · Keller",
+          "guid": "2JcHym_LDRFPtMS17TLFeJ",
+          "tag": "K-18f0e5bc58d7e098-cfcc-3",
+          "lower": -3.71,
+          "concrete": 3.199999999999999,
+          "ifc_error_mm": 0.0,
+          "model_error_mm": 0.0,
+          "signed_model": 3.1999999999999993,
+          "signed_ifc": 3.2000000000000006
+        },
+        {
+          "name": "SF 02 · Anbau",
+          "guid": "3H_b8Jj3bQJgdq841V46oB",
+          "tag": "K-18f0e5bc58d9197c-cfcc-4",
+          "lower": -0.99,
+          "concrete": 2.3520000000000127,
+          "ifc_error_mm": 0.0,
+          "model_error_mm": 0.0,
+          "signed_model": 2.3520000000000327,
+          "signed_ifc": 2.3520000000000034
+        },
+        {
+          "name": "EF 01 · Anbau",
+          "guid": "1e_u$Rt91OaBrMCQ21bL33",
+          "tag": "K-18f0e5bc58d93f60-cfcc-5",
+          "lower": -0.84,
+          "concrete": 1.0079999999291522,
+          "ifc_error_mm": 4.360860344331898e-08,
+          "model_error_mm": 1.7763568394002505e-12,
+          "signed_model": 1.0080000000000013,
+          "signed_ifc": 1.0079999999291538
+        }
+      ],
+      "sections": 4,
+      "sheets": [
+        {
+          "lang": "DE",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "b35ee89551ac005b6090f6c3378ef1c35cd668cb4176b9e40413433a2537b510",
+          "csv": "4d114056ef1eb34ec563217b2d050299c13ec6f4709874535991d00924c80f71"
+        },
+        {
+          "lang": "IT",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "e3a58b44c5b7349f64d34389b02c3381062a1bcbbc7ae1550908470294374fb8",
+          "csv": "d43650da21ce33af9a4702632531864a5c56731b01f43699ac7a97f102650a1c"
+        },
+        {
+          "lang": "EN",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "f6bf02c3f5cad45d106fddf6392a4eb4861103b2a1e85e8349518c57291f8a54",
+          "csv": "130f5413e0d84c0297f8e3c0aff7bd369d11a1c748d550fb5d4eef44cf8d7839"
+        },
+        {
+          "lang": "FR",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "a8020c1507206dd422cc5a8b912d1ccfaf4b7eca87c04b0236261a2a62913784",
+          "csv": "e6c8d95f9e16139d271e4175eb239e34fcef7a88aad9acf9b63c5715c5c9ff00"
+        }
+      ],
+      "volume": 6.56
+    },
+    {
+      "name": "Stufe",
+      "ifc": [
+        {
+          "name": "Tragplatte",
+          "guid": "1kan6nrrHQvg4ENOMEezxP",
+          "lower": -3.21,
+          "concrete": 19.360000000000007
+        },
+        {
+          "name": "Bodenplatte Anbau",
+          "guid": "2Mg4Cc_EDP8hjxnxvQ3sCu",
+          "lower": -0.24,
+          "concrete": 5.759999999999998
+        },
+        {
+          "name": "SF 01 · Keller",
+          "guid": "2JcHym_LDRFPtMS17TLFeJ",
+          "tag": "K-18f0e5bc58d7e098-cfcc-3",
+          "lower": -3.71,
+          "concrete": 3.199999999999999,
+          "ifc_error_mm": 0.0,
+          "model_error_mm": 0.0,
+          "signed_model": 3.1999999999999993,
+          "signed_ifc": 3.2000000000000006
+        },
+        {
+          "name": "SF 02 · Anbau",
+          "guid": "3H_b8Jj3bQJgdq841V46oB",
+          "tag": "K-18f0e5bc58d9197c-cfcc-4",
+          "lower": -1.02,
+          "concrete": 2.3898000000000033,
+          "ifc_error_mm": 0.0,
+          "model_error_mm": 0.0,
+          "signed_model": 2.389800000000037,
+          "signed_ifc": 2.389800000000022
+        },
+        {
+          "name": "EF 01 · Anbau",
+          "guid": "1e_u$Rt91OaBrMCQ21bL33",
+          "tag": "K-18f0e5bc58d93f60-cfcc-5",
+          "lower": -0.84,
+          "concrete": 1.0079999999291522,
+          "ifc_error_mm": 4.360860344331898e-08,
+          "model_error_mm": 1.7763568394002505e-12,
+          "signed_model": 1.0080000000000013,
+          "signed_ifc": 1.0079999999291538
+        }
+      ],
+      "sections": 4,
+      "sheets": [
+        {
+          "lang": "DE",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "662839a6b6921a89e30e05ac91dcef890613a1041d513d3f25e9e99e3644153a",
+          "csv": "3fcad88cd8135be0d80774d21002ec50e0942170a02d1473027a0d160c53206b"
+        },
+        {
+          "lang": "IT",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "54c46ff3e52b69796677d9acb9c4285ff52af9865f9b665186cc7dcd516120ab",
+          "csv": "964000e5f8cb764bbf4798b65d366447e2df235cf1d27369fe519900aed7abc7"
+        },
+        {
+          "lang": "EN",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "ddcbda86b68ab9c76b9fdf767d0ae01f252154c88f4458eae61ea778ba3f1006",
+          "csv": "0254707bdefbbf620a1484f4c0c4f13f195e70eada64ecb9f3152b179466496e"
+        },
+        {
+          "lang": "FR",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "0bfcb9f5b26263c6e74daadebcbb8e99385581f94ba8ba67c4d2f507825e2a75",
+          "csv": "f0b4fc559087b3a9846b1af464741d05a8de492d99ad358412aaad880a797af2"
+        }
+      ],
+      "volume": 6.5978
+    },
+    {
+      "name": "Keller",
+      "ifc": [
+        {
+          "name": "Tragplatte",
+          "guid": "1kan6nrrHQvg4ENOMEezxP",
+          "lower": -3.27,
+          "concrete": 19.360000000000028
+        },
+        {
+          "name": "Bodenplatte Anbau",
+          "guid": "2Mg4Cc_EDP8hjxnxvQ3sCu",
+          "lower": -0.24,
+          "concrete": 5.759999999999998
+        },
+        {
+          "name": "SF 01 · Keller",
+          "guid": "2JcHym_LDRFPtMS17TLFeJ",
+          "tag": "K-18f0e5bc58d7e098-cfcc-3",
+          "lower": -3.77,
+          "concrete": 3.199999999999999,
+          "ifc_error_mm": 0.0,
+          "model_error_mm": 0.0,
+          "signed_model": 3.1999999999999993,
+          "signed_ifc": 3.2000000000000006
+        },
+        {
+          "name": "SF 02 · Anbau",
+          "guid": "3H_b8Jj3bQJgdq841V46oB",
+          "tag": "K-18f0e5bc58d9197c-cfcc-4",
+          "lower": -1.02,
+          "concrete": 2.3898000000000033,
+          "ifc_error_mm": 0.0,
+          "model_error_mm": 0.0,
+          "signed_model": 2.389800000000037,
+          "signed_ifc": 2.389800000000022
+        },
+        {
+          "name": "EF 01 · Anbau",
+          "guid": "1e_u$Rt91OaBrMCQ21bL33",
+          "tag": "K-18f0e5bc58d93f60-cfcc-5",
+          "lower": -0.84,
+          "concrete": 1.0079999999291522,
+          "ifc_error_mm": 4.360860344331898e-08,
+          "model_error_mm": 1.7763568394002505e-12,
+          "signed_model": 1.0080000000000013,
+          "signed_ifc": 1.0079999999291538
+        }
+      ],
+      "sections": 4,
+      "sheets": [
+        {
+          "lang": "DE",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "d587e1891d8a833c154e84028281088294031ed670364244c8e13c4f8e2c4fdd",
+          "csv": "2b8648bf00808a746f8ef975193ecb6b0c674ea270953df0a8ea39a80dafa24f"
+        },
+        {
+          "lang": "IT",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "67df36cbf4d40dce22a89f3a3cc9c46acd554632df7ed99dda13b2017a93d9d4",
+          "csv": "8c521fe4bdfd0c617a47afd3c3060171b7fa8e3935ad48e26cd7f24265d6364e"
+        },
+        {
+          "lang": "EN",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "b87b0b85d6a73cd08b6e0d97bed68165ba02b249d6c9863c6739b4940d6a6d9f",
+          "csv": "4179a3a21f288ea85de21e4e4fa2aa718b071b6a7185bbe2ed75f9f129612ed5"
+        },
+        {
+          "lang": "FR",
+          "rows": 7,
+          "scale": 75,
+          "vector_fills": 11,
+          "pdf": "c1ca3ef62fa4af9c4d6343c13fe264948fb08c1b003b1ea1d836ba4e31cf87eb",
+          "csv": "d919390de43a501fbc368fd183292677f6d63c5c8a76e190d9fcaf1ebd5e02eb"
+        }
+      ],
+      "volume": 6.5978
+    }
+  ],
+  "guards": [
+    "Das gewählte Fundament wurde verändert.",
+    "Nach der Prüfung wurden Maße oder Zuordnungen geändert. Bitte nochmals prüfen.",
+    "EF 01 · Anbau und SF 02 · Anbau überschneiden sich zwischen -0,740 und -0,240 m. Enden, Breite oder Höhenlage anpassen.",
+    "Plan, Geschoss oder Auswahl geändert. Den Entwurf erneut öffnen."
+  ],
+  "content": [
+    "709b0e8b27d6b5a790efe7e438c50d6a96bb7e7ec495de006c0bf1049d51852b",
+    "d6e8b1c061801f3b0d631320642ce53852629e0ecb43e4f2626188d4e8108329",
+    "70421b2862ef007d1300583cc951be34dede2f04f2bb607d4f08b35e0e34731b",
+    "b78752ef343c6d3b959912d7bc968da43def9ad3f69baa8d30b060ee90dd05bf",
+    "70421b2862ef007d1300583cc951be34dede2f04f2bb607d4f08b35e0e34731b",
+    "d6e8b1c061801f3b0d631320642ce53852629e0ecb43e4f2626188d4e8108329",
+    "709b0e8b27d6b5a790efe7e438c50d6a96bb7e7ec495de006c0bf1049d51852b",
+    "d6e8b1c061801f3b0d631320642ce53852629e0ecb43e4f2626188d4e8108329"
+  ]
+}

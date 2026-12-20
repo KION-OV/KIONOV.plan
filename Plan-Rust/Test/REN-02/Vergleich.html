@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; font-src file:; img-src file:; style-src 'unsafe-inline' file:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Wohnhaus mit Anbau · KIONOV.plan</title>
+<link rel="stylesheet" href="../../../../KIONOV-Design/App.css">
+<style>
+@font-face{font-family:Inter;src:url("../../assets/Inter-Regular.ttf")}@font-face{font-family:Inter;font-weight:600;src:url("../../assets/Inter-SemiBold.ttf")}@font-face{font-family:Montserrat;font-weight:600;src:url("../../assets/Montserrat-SemiBold.ttf")}
+:root{--k-color-white:white;--k-color-line:#d5dfe6;--k-color-ink:#112033;--k-color-nav:#101b2c;--k-color-ice:#43d5e6;--k-color-focus:#00788c;--k-radius-control:6px;--k-fonts-body:Inter;--k-size-focus:2px;--k-motion-quick:.13s;--sub:#50657b;--teal:#00788c}
+*{box-sizing:border-box}body{margin:0;color:var(--k-color-ink);font:14px/1.49 Inter,Arial,sans-serif;font-variant-numeric:tabular-nums}button,a{color:inherit;font:inherit;cursor:pointer}button{background:none;border:0;border-radius:6px;min-height:34px;padding:5px 12px;font-weight:600}a{color:var(--teal);font-weight:600;text-underline-offset:3px;text-decoration:none}a:hover{text-decoration:underline}button:hover{background:#e8f1f3}button[aria-pressed=true]{color:var(--teal);background:#dcf4f6}.k-app{min-height:100dvh;display:grid;grid-template-columns:224px minmax(0,1fr);grid-template-rows:60px minmax(0,1fr) 34px}
+header,footer,.row,.modes,.sources,.brand{display:flex;align-items:center}header,footer{grid-column:1/-1;padding-inline:22px;gap:18px}header{font-weight:600}.brand{font:600 19px/1 Montserrat,sans-serif;color:var(--teal);letter-spacing:-.7px;border-right:1px solid var(--k-color-line);padding-right:23px;margin-right:4px}.brand img{width:128px;height:auto;display:block}.small{color:var(--sub);font-weight:400}.push{margin-left:auto}nav{background:#101b2c;color:white;padding:22px 12px;min-width:0}nav h2{color:#b4c6d6;padding:0 12px;font-size:12px;margin:0 0 15px;letter-spacing:.045em;font-weight:600}nav button{display:flex;align-items:center;width:100%;text-align:left;color:#e3edf6;padding:9px 10px 9px 12px;gap:12px;margin-bottom:5px;font-weight:400;font-size:13px}nav button:hover{background:#203349}nav img{width:51px;height:40px;border-radius:3px;object-fit:cover}nav span{display:block}nav small{display:block;color:#a8bed2;font-size:11.5px;margin-top:3px;font-weight:400}
+main{min-width:0;display:grid;grid-template-rows:auto minmax(280px,1fr) auto;gap:16px;padding:18px 26px;align-self:stretch}.row{justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:21px;font-weight:600;margin:0;line-height:1.24;letter-spacing:-.03em}.modes{gap:4px;font-size:13px}
+#mat{display:flex;align-items:center;justify-content:center;position:relative;background:#eff3f6;overflow:hidden;border-radius:6px;min-height:0}#pic{position:relative;isolation:isolate;width:100%;aspect-ratio:8/5;overflow:hidden;--at:54%}#pic>img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;pointer-events:none;user-select:none}#left{clip-path:inset(0 calc(100% - var(--at)) 0 0)}.tag{position:absolute;top:15px;display:block;font-size:13px;line-height:1.4;border-radius:4px;color:#fff;padding:6px 11px;background:rgba(13,27,42,.83);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}#l{left:15px}#r{right:15px}
+#divider{width:2px;height:100%;position:absolute;left:var(--at);margin-left:-1px;background:white;box-shadow:0 0 2px #11203370;pointer-events:none}#divider b{position:absolute;top:50%;left:50%;width:40px;height:40px;background:white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 6px #10203247;display:grid;place-items:center}#divider svg{width:22px;height:22px}#split{appearance:none;position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}#split::-webkit-slider-thumb{appearance:none;width:1px;height:100%}#pic:focus-within{outline:3px solid #43d5e6;outline-offset:-3px}#pic:focus-within b{box-shadow:0 0 0 3px #00788c}.single #divider{display:none}.single #split{visibility:hidden}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,29%);gap:26px;align-items:start;min-width:0}section h2{font-size:14px;margin:0 0 5px}p{margin:0;color:var(--sub);font-size:13px;max-width:88ch}details{margin-top:7px;font-size:13px}summary{cursor:pointer;color:var(--teal);font-weight:600;width:fit-content}details p{padding:9px 0 6px}details a{display:inline-block;margin:3px 20px 2px 0}.sources{flex-wrap:wrap;justify-content:end;gap:6px 18px;font-size:13px}.sources a{display:flex;align-items:center;gap:6px;white-space:nowrap}.sources a::after{content:"↗";font:15px Arial}.sources span{width:100%;text-align:right;color:var(--sub);font-size:12px;margin-bottom:4px}footer{border-top:1px solid var(--k-color-line);color:var(--sub);font-size:12px;background:white}footer strong{font-weight:600;color:var(--teal)}[hidden]{display:none!important}
+@media(min-width:1001px){.k-app{height:100dvh;min-height:620px}.k-app:has(details[open]){height:auto}.k-app:has(details[open]) #mat{min-height:48dvh}nav{overflow:auto}}
+@media(max-width:1110px){main{padding:16px}.k-app{grid-template-columns:196px minmax(0,1fr)}nav{padding-inline:7px}nav button{gap:9px}}
+@media(max-width:1000px){.k-app{grid-template-columns:minmax(0,1fr);grid-template-rows:58px 54px 1fr 34px}nav{display:flex;align-items:center;gap:4px;padding:6px;overflow-x:auto}nav h2,nav img,nav small{display:none}nav button{padding:8px 12px;white-space:nowrap;margin:0;width:auto}main{grid-template-rows:auto 1fr auto}#mat{min-height:0;max-height:70vh}header .small{display:none}section{gap:14px}h1{font-size:18px}}
+@media(max-width:720px){header,footer{gap:8px;padding-inline:12px}.brand{margin:0;padding-right:10px;font-size:16px}.brand img{width:95px}header{font-size:12px}header .place,footer .meta{display:none}nav{font-size:12px;padding:4px}.k-app{grid-template-rows:54px 49px auto 34px}main{padding:12px;gap:12px;grid-template-rows:auto auto 1fr}.row{gap:9px}#mat{align-self:start}section{display:flex;flex-direction:column;gap:14px}.sources{justify-content:start}.sources span{text-align:left}.tag{top:8px;font-size:11px;padding:4px 7px}#l{left:8px}#r{right:8px}#divider b{width:31px;height:31px}.modes{font-size:12px}.modes button{min-height:32px;padding:5px 10px}footer{font-size:11px}}
+</style></head>
+<body class="k-app">
+<header><div class="brand"><img src="../../assets/KIONOV-Farbe.png" alt="KIONOV">.plan</div><span class="place">Wohnhaus mit Anbau</span><span class="small">Architekturvergleich</span><a class="push" href="Rendern.md">Anleitung</a></header>
+<nav aria-label="Ansichten"><h2>Bildvergleich</h2></nav>
+<main>
+<div class="row"><h1 id="title"></h1><div class="modes" role="group" aria-label="Darstellung"><button data-mode="left">Bisher</button><button data-mode="both" aria-pressed="true">Vergleich</button><button data-mode="right">Variante</button></div></div>
+<div id="mat"><div id="pic"><img id="right" alt=""><img id="left" alt=""><span id="l" class="tag"></span><span id="r" class="tag"></span><div id="divider"><b><svg viewBox="0 0 24 24" fill="none" stroke="#112033" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6l-5 6 5 6M17 6l5 6-5 6M12 4v16"/></svg></b></div><input id="split" type="range" min="0" max="100" step="1" value="54" aria-label="Bildgrenze verschieben"></div></div>
+<section><div><h2 id="story"></h2><p id="desc"></p><details><summary>Prüfweg und Dateien</summary><p id="how"></p><div id="more"></div></details></div><div class="sources"><span id="dims"></span><a id="open1" href="">Linkes Bild</a><a id="open2" href="">Rechtes Bild</a></div></section>
+</main>
+<footer><strong>Lokal</strong><span>Entwurfsstudie</span><span class="meta">Synthetisches Wohnhaus · Fiktive Umgebung</span><span class="push" id="status">Identische Kamera</span></footer>
+<script>
+const $=q=>document.querySelector(q)
+const shots=(dir,i)=>"0.9.9-"+dir+"/Renderbild-00"+i+"/Ansicht.png"
+const proof=(dir,name="Bildkontrolle.json")=>"0.9.9-"+dir+"/"+name
+const config=[
+ ["Aussen","Außen","Tag und Abend","Putz oder Holz","Kalkweiß","Lärchenholz","Dieselbe Fassade in zwei Lichtstimmungen","Ziehe die Trennlinie über das Haus. Links siehst du das verputzte Gebäude bei Tag. Rechts treffen eine senkrechte Holzschalung und dunkle Profile auf warmes Fensterlicht. Die Umgebung ist frei gestaltet.",
+ "Beide Bilder entstanden lokal in Blender Cycles mit 28 Abtastungen pro Pixel und neuronaler Entrauschung. Für beide Varianten ist der Kamerastand gleich. Beim erneuten Öffnen der Blender-Datei stimmten alle 37.686 Eckpunkte mit der CAD-Geometrie überein.",shots("Galerie-01",1),shots("Galerie-01",2),"1.920 × 1.200 · Cycles mit KI",{"Geometriekontrolle":proof("Galerie-01","Blenderkontrolle.json"),"Fassadenprüfung":"../REN-04/0.9.9-Feld-Cycles-01/Blenderkontrolle.json"}],
+ ["Auftrag","KI-Auftrag","Lokales Modell","Vom Auftrag zum Bild","Ausgangsbild","Vorschlag","Der Agent ändert vier Merkmale","Die Sonne ist schon untergegangen, der Himmel tiefblau. Mach aus den hellen Außenwänden senkrechte Holzschalung. Die Fensterrahmen sollen sehr dunkel sein. Hinter dem Glas soll warmes Licht leuchten. Der Bildausschnitt und das Dach bleiben wie sie sind.",
+ "Der Text ist der tatsächliche Auftrag an die lokale KI. Ihre Antwort nach rund 144 Sekunden wählte Holz, Anthrazit, blaue Stunde und 70 % Fensterlicht. Der Bildkern berechnete die Vorschau aus dem Modell. Keines der 12.562 Dreiecke wurde geändert.",shots("KI-03",1),shots("KI-03",2),"960 × 600 · lokaler Agent",{"Auftrag und Vorschlag":proof("KI-03","Vorschlag.json"),"Vergleich":proof("KI-03")}],
+ ["Korrektur","Korrektur","Direkt am Bild","Vom KI-Vorschlag zur Korrektur","Anthrazit · 70 %","Bronze · 48 %","Ein anderer Rahmen, weniger Fensterlicht","Die vorgeschlagene Fassade bleibt. Nur die Fensterprofile und die Helligkeit dahinter ändern sich. Der Blick und das Dach bleiben fixiert.",
+ "Im Test wurde die KI-Variante manuell korrigiert und derselbe Zustand noch einmal direkt von Hand erstellt. Alle 576.000 Bildpunkte sind identisch. Nur ausdrücklich übernommene Werte gelangen in die Bildeinstellungen.",shots("KI-03",2),shots("KI-03",3),"960 × 600 · manuelle Korrektur",{"Von Hand erstellt":shots("KI-03",4),"Pixelkontrolle":proof("KI-03")}],
+ ["Innen","Innenraum","Vom Grundriss","Ein Blick aus dem Erdgeschoss","Vorschau","Lichtstudie","Die Kamera steht 1,55 m über dem Fußboden","Links zeigt die Radeon-Vorschau den Blick durch das Fenster. Rechts kommt indirektes Licht aus Cycles hinzu. Die Lichtstudie verwendet eine wärmere Innenbeleuchtung und höhere Belichtung.",
+ "Die Kamera wurde aus dem Grundriss übernommen. Der Schrittversuch ergab 240,0001 mm in Blickrichtung. Das Zielbild verwendet zwölf Abtastungen mit KI-Entrauschung. Die beiden Bilder haben unterschiedliche Auflösung, aber dieselbe Projektion.",shots("Standort-02",1),shots("Standort-02",4),"1.280 / 960 px · 23 mm",{"Kameraprüfung":proof("Standort-02","Blenderkontrolle.json"),"Freie Sicht":"Sichtachse.md"}],
+ ["Putz","Wandstöße","Flächen prüfen","Ein Wandzug oder drei Segmente","Eine Wand","Drei Wände","An der Teilung soll keine Fuge entstehen","Beide Öffnungen haben dieselben Maße. Rechts liegt der Wandzug als drei Einzelobjekte vor. Die Oberfläche bleibt auch am schrägen Wandzug durchgehend. Den Schieber langsam über die Fensterlaibung ziehen.",
+ "Neun Bildpaare mit je 960 × 600 Pixeln wurden über die vollständige Bildfläche verglichen. An acht einzelnen Pixeln lag die Abweichung über drei Tonwertstufen. Es gab keine zusammenhängende Linie. Für echte Fenster und Versprünge gab es separate Gegenproben.",proof("GPU-03","Fassaden/Ansicht-134-1.png"),proof("GPU-03","Fassaden/Ansicht-135-1.png"),"960 × 600 · Detailstufe",{"Versprung":proof("GPU-03","Fassaden/Ansicht-136-1.png"),"Messwerte":proof("GPU-03","Fassaden/Pixel.json")}],
+ ["Rauschen","Entrauschen","Neuronaler Filter","Sechs Abtastungen pro Pixel","Rohbild","KI-entrauscht","Weniger Rauschen bei gleicher Abtastung","Die linke Hälfte zeigt das Rohbild. Rechts bearbeitet Open Image Denoise die gleichen Abtastungen. Die Glasflächen, Rahmen und Dachkanten eignen sich besonders für den Vergleich.",
+ "Bei gleichem Startwert wurden ein Rohbild und ein entrauschtes Bild berechnet. In den ausgewählten ruhigen Bereichen sank die gemessene Streuung um rund 86 %. Ein drittes Bild mit 64 Abtastungen diente der Gegenprobe. Der Filter kann feine Einzelheiten glätten.",shots("Cycles-01",1),shots("Cycles-01",2),"704 × 440 · Open Image Denoise",{"64 Abtastungen":shots("Cycles-01",3),"Messwerte":proof("Cycles-01")}]
+]
+const put=(q,t)=>{$(q).textContent=t}
+const pic=$("#pic"),split=$("#split"),stage=$("#mat")
+let mode="both",active=0
+function fit(){
+ let h=stage.clientHeight
+ let w=stage.clientWidth
+ pic.style.width=(w>0?Math.min(w,matchMedia("(min-width:1001px)").matches&&h>0?h*1.6:w):0)+"px"
+}
+function paint(){
+ const d=config[active],share=mode==="both"?Number(split.value):mode==="left"?100:0
+ pic.style.setProperty("--at",share+"%")
+ pic.classList.toggle("single",mode!=="both")
+ $("#l").hidden=share<21
+ $("#r").hidden=share>79
+ split.setAttribute("aria-valuetext",share+" Prozent "+d[4])
+ document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode))
+}
+function choose(i){
+ active=i
+ const [hash,label,sub,title,a,b,story,desc,how,l,r,dims,links]=config[i]
+ put("#l",a);put("#r",b);put("#title",title);put("#story",story);put("#desc",i===1?"„"+desc+"“":desc);put("#how",how);put("#dims",dims)
+ document.title=title+" · KIONOV.plan"
+ $("#left").src=$("#open1").href=l;$("#right").src=$("#open2").href=r
+ $("#left").alt=title+" · "+a;$("#right").alt=title+" · "+b
+ $("details").open=false
+ const more=$("#more");more.replaceChildren()
+ const targets={...links}
+ if(!i){targets["Bildeinstellungen"]=r.replace(".png",".kbild")}
+ Object.entries(targets).forEach(([name,file])=>{let a=document.createElement("a");a.textContent=name;a.href=file;more.append(a)})
+ document.querySelectorAll("nav button").forEach((btn,k)=>{if(k===i)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current")})
+ mode="both";split.value=54;paint();fit()
+}
+config.forEach((v,i)=>{
+ let btn=document.createElement("button"),thumb=new Image(),t=document.createElement("span"),sub=document.createElement("small")
+ thumb.src=v[10];thumb.alt="";sub.textContent=v[2];t.textContent=v[1];t.append(sub);btn.append(thumb,t)
+ btn.addEventListener("click",()=>{if(location.hash.slice(1)===v[0])choose(i);else location.hash=v[0]})
+ $("nav").append(btn)
+})
+document.querySelectorAll("[data-mode]").forEach(btn=>btn.addEventListener("click",()=>{mode=btn.dataset.mode;paint()}))
+split.addEventListener("input",paint)
+function route(){choose(Math.max(0,config.findIndex(v=>v[0]===location.hash.slice(1))))}
+addEventListener("hashchange",route)
+new ResizeObserver(fit).observe(stage)
+route()
+</script></body></html>

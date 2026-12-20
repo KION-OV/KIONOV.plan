@@ -1,0 +1,15 @@
+[package]
+name = "aufmasskern"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+las = {version = "=0.11.2", features = ["laz"]}
+e57 = "=0.11.15"
+flate2 = "=1.1.11"
+nalgebra = { version = "=0.35.0", default-features = false, features = ["std"] }
+serde = {version = "1", features = ["derive"]}
+sha2 = "0.10"
+serde_json = {version = "1", features = ["float_roundtrip"]}

@@ -1,0 +1,8 @@
+# Synthetisches Testgrundstück mit einspringender Ecke, lokaler Bezug 35 m
+P;A;100;200;35
+P;B;145;200;35
+P;C;145;220;35
+P;D;132;220;35
+P;E;132;230;35
+P;F;100;230;35
+G;A;B;C;D;E;F

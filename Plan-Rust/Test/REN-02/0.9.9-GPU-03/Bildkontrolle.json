@@ -1,0 +1,128 @@
+{
+  "folder": "0.9.9-GPU-03",
+  "files": {
+    "Renderbild-001": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "0228bae0e3d0b9b5794eec6b145a4f9b99de4cfb7ee3c086487ea45f52dfcc10",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-002": {
+      "engine": "cpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "844eebd931856f714a25b994e2d64dc967d13e5a4cc88e95e6048c4027837214",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-003": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "5a664ece8f671cc369d754a0d077c7e62d8b0ca9cfd9c42071d4435bec668638",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-004": {
+      "engine": "cpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "731e8b63d6a59dc4a5ddad3cc22694ce07647d2fd9704939ddd8e3ea202ff992",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-005": {
+      "engine": "gpu",
+      "size": [
+        1920,
+        1200
+      ],
+      "sha256": "a1bed2ff1023842d33e41855d946f1851228609cfb76ca0bf0dbbdfe3b912d9a",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-006": {
+      "engine": "gpu",
+      "size": [
+        1920,
+        1200
+      ],
+      "sha256": "a9aa7701a1e8740fff2438ff05dd98172ffaf197c6a686f5db544f5d557f0b16",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-007": {
+      "engine": "gpu",
+      "size": [
+        1600,
+        1000
+      ],
+      "sha256": "4d3d9b92c975bc9fb2bd09c633a0c0c227fc9bf7f05da52f3460e7810d7842fd",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-008": {
+      "engine": "gpu",
+      "size": [
+        3840,
+        2160
+      ],
+      "sha256": "093b6169305e7a652b37c2a78ebcbac99fac719adbbdefb9750cc193e0f719be",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    }
+  },
+  "pairs": [
+    {
+      "mae": 0.002998046875,
+      "over3": 5,
+      "maximum": 11
+    },
+    {
+      "mae": 0.0013170572916666667,
+      "over3": 5,
+      "maximum": 25
+    }
+  ],
+  "times": [
+    {
+      "long": 512,
+      "quality": "motion",
+      "n": 60,
+      "median": 15.704150199890137,
+      "p95": 30.736801147460938
+    },
+    {
+      "long": 640,
+      "quality": "motion",
+      "n": 45,
+      "median": 16.03839874267578,
+      "p95": 36.2047004699707
+    },
+    {
+      "long": 1024,
+      "quality": "preview",
+      "n": 10,
+      "median": 64.76725387573242,
+      "p95": 81.12139892578125
+    }
+  ]
+}

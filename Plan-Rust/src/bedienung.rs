@@ -1,0 +1,807 @@
+use crate::{app::*, kern::*, symbol::icon};
+use eframe::egui::*;
+use std::time::Duration;
+pub fn key(ui: &mut Ui, w: f32, h: f32, sym: &str, t: &str, active: bool, dark: bool) -> Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    let p = ui.painter();
+    let color = if !ui.is_enabled() {
+        if dark {
+            WHITE
+        } else {
+            INK
+        }
+    } else if active {
+        if dark {
+            NAVY
+        } else {
+            TEAL
+        }
+    } else if dark {
+        WHITE
+    } else {
+        INK
+    };
+    let bg = if active {
+        if dark {
+            AQUA
+        } else {
+            SOFT
+        }
+    } else if resp.hovered() {
+        if dark {
+            Color32::from_rgb(44, 63, 86)
+        } else {
+            Color32::from_rgb(235, 241, 245)
+        }
+    } else {
+        Color32::TRANSPARENT
+    };
+    p.rect_filled(r, 9, bg);
+    if h > 40. {
+        icon(p, r.center() - vec2(0., 8.), sym, color);
+        p.text(
+            r.center() + vec2(0., 12.),
+            Align2::CENTER_CENTER,
+            t,
+            sem(11.5),
+            color,
+        );
+    } else {
+        let mut pos = r.center();
+        if !sym.is_empty() {
+            let center = if t.is_empty() {
+                pos
+            } else {
+                pos2(r.left() + 18., pos.y)
+            };
+            icon(p, center, sym, color);
+            pos.x += 11.;
+        }
+        if !t.is_empty() {
+            p.text(pos, Align2::CENTER_CENTER, t, sem(12.5), color);
+        }
+    }
+    resp.on_hover_cursor(CursorIcon::PointingHand)
+}
+/// Tastenkürzel der Zeichenwerkzeuge. Die sichtbare Palette steht in
+/// `rahmen::palette` und verwendet dieselben Tasten.
+const TOOLS: [(Tool, Key, &str, &str, &str); 11] = [
+    (
+        Tool::Select,
+        Key::V,
+        "select",
+        "Auswahl",
+        "Bauteil wählen oder ziehen",
+    ),
+    (
+        Tool::Draw(Kind::Wall),
+        Key::W,
+        "wall",
+        "Wand",
+        "Wandzug zeichnen",
+    ),
+    (
+        Tool::Box,
+        Key::R,
+        "rect",
+        "Raum",
+        "Vier Wände über zwei Ecken",
+    ),
+    (
+        Tool::Draw(Kind::Door),
+        Key::T,
+        "door",
+        "Tür",
+        "Tür in eine Wand setzen",
+    ),
+    (
+        Tool::Draw(Kind::Window),
+        Key::F,
+        "window",
+        "Fenster",
+        "Fenster in eine Wand setzen",
+    ),
+    (
+        Tool::Draw(Kind::Line),
+        Key::L,
+        "line",
+        "Linie",
+        "Linienzug zeichnen",
+    ),
+    (
+        Tool::Draw(Kind::Circle),
+        Key::K,
+        "circle",
+        "Kreis",
+        "Mittelpunkt und Radius",
+    ),
+    (
+        Tool::Draw(Kind::Dim),
+        Key::M,
+        "dim",
+        "Maß",
+        "Abstand zwischen zwei Punkten",
+    ),
+    (
+        Tool::Draw(Kind::Light),
+        Key::E,
+        "light",
+        "Leuchte",
+        "Leuchte platzieren",
+    ),
+    (
+        Tool::Draw(Kind::Air),
+        Key::A,
+        "air",
+        "Luft",
+        "Luftauslass platzieren",
+    ),
+    (Tool::Pan, Key::H, "pan", "Hand", "Ausschnitt verschieben"),
+];
+impl Plan {
+    fn shortcuts(&mut self, c: &Context) {
+        if self.masse.offen.is_some() || self.kontext_offen(c) {
+            return;
+        }
+        if crate::bereich::offen(c)
+            && !self.entry.open
+            && c.memory(|m| m.top_modal_layer().is_none())
+            && c.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K))
+        {
+            self.open_commands();
+            return;
+        }
+        // UX-06: Strg+J schaltet das Agentenpanel, auch während die Eingabe
+        // den Fokus hat oder ein Vorschlag wartet. Aus der Eingabe heraus
+        // öffnet Strg+K die Befehlssuche, Esc gibt die Tastatur zurück.
+        if !self.entry.open && c.memory(|m| m.top_modal_layer().is_none()) {
+            if c.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::J)) {
+                self.agent_umschalten();
+                return;
+            }
+            let eingabe = Id::new("agentEingabe");
+            if c.memory(|m| m.has_focus(eingabe)) {
+                if c.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
+                    self.open_commands();
+                    return;
+                }
+                if c.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                    c.memory_mut(|m| m.surrender_focus(eingabe));
+                    return;
+                }
+            }
+        }
+        if self.close_confirm
+            || self.konto.showing()
+            || self.entry.open
+            || self.join.open
+            || self.rooms.open
+            || self.part_dialog.is_some()
+            || self.types.open
+            || self.constraints.open
+            || self.field.open
+            || self.help_open
+            || self.voice.open
+            || self.analysis.open
+            || self.office.open
+            || self.costs.open
+            || self.site.open
+            || self.grading.open
+            || self.survey_frame.open
+            || self.structure.open
+            || self.survey.open
+            || self.camera.open
+            || self.scans.open
+            || self.photos.open
+            || self.bridges.open
+            || self.sources.open
+            || self.impact.open
+            || self.journal.open
+            || self.inspections.open
+            || self.recordings.open
+            || self.sheets.open
+            || self.network.open
+            || self.volumes.open
+            || self.footing.open
+            || self.profiler.open
+            || self.former.open
+            || self.reshape.open
+            || self.cutter.open
+            || self.grips.open
+            || self.families.open
+            || self.furnishing.open
+            || self.studio.open
+            || self.phases.open
+            || self.references.open
+            || self.bau.order.open()
+            || self.remove_floor
+            || self.identity_open
+            || self.out.package_open
+            || self.out.fix.is_some()
+            || self.series.open
+            || self.offset.is_some()
+            || self.campaign.open
+            || c.wants_keyboard_input()
+        {
+            return;
+        }
+        let hit = |k| c.input(|i| i.key_pressed(k));
+        if hit(Key::F1) && self.proposal.is_none() {
+            self.help_open = true;
+            return;
+        }
+        if self.proposal.is_some() {
+            if hit(Key::Escape) {
+                self.resolve(false)
+            }
+            return;
+        }
+        if c.input(|i| i.modifiers.command) && hit(Key::K) {
+            self.open_commands();
+            return;
+        }
+        if self.measure_keys(c) || self.group_keys(c) {
+            return;
+        }
+        if hit(Key::P) {
+            if self.out.open && !c.input(|i| i.modifiers.command) {
+                self.tool(Tool::Select)
+            } else {
+                self.open_output(self.out.tab)
+            }
+            return;
+        }
+        if c.input(|i| i.modifiers.command) {
+            if hit(Key::Z) {
+                self.history(c.input(|i| i.modifiers.shift))
+            }
+            if hit(Key::Y) {
+                self.history(true)
+            }
+            if hit(Key::N) {
+                self.request_empty()
+            }
+            if hit(Key::O) {
+                self.open()
+            }
+            if hit(Key::S) {
+                if c.input(|i| i.modifiers.shift) {
+                    self.save_as("kplan");
+                } else {
+                    self.save("kplan");
+                }
+            }
+            return;
+        }
+        if self.out.open || self.tech.open {
+            if hit(Key::Escape) {
+                self.tool(Tool::Select)
+            }
+            return;
+        }
+        if !self.ng.open && !self.section.open && !self.st.open && !self.perspective {
+            if hit(Key::Z) {
+                self.open_join();
+                return;
+            }
+            if hit(Key::J) {
+                self.open_campaign();
+                return;
+            }
+            if hit(Key::B) {
+                if let Some(id) = self
+                    .sel
+                    .filter(|id| find(&self.doc, *id).is_some_and(|x| x.kind.is_opening()))
+                {
+                    self.open_series(id)
+                } else {
+                    self.note("Bitte zuerst ein Fenster oder eine Tür wählen.", false)
+                }
+                return;
+            }
+            if hit(Key::O) {
+                self.open_offset();
+                return;
+            }
+        }
+        if !self.ng.open && !self.section.open && !self.st.open && !self.perspective {
+            for (k, w) in [
+                (Key::N, crate::rahmen::Werkzeug::Decke),
+                (Key::U, crate::rahmen::Werkzeug::Dach),
+                (Key::C, crate::rahmen::Werkzeug::Stuetze),
+                (Key::X, crate::rahmen::Werkzeug::Text),
+                (Key::Q, crate::rahmen::Werkzeug::Luftraum), // BIM-11
+            ] {
+                if hit(k) {
+                    // UX-05: Die Taste des aktiven Werkzeugs schaltet den Modus weiter.
+                    if k == Key::N && self.decke_aktiv() {
+                        self.decke_modus_weiter();
+                    } else if k == Key::C && self.stuetze_aktiv() {
+                        self.stuetze_modus_weiter();
+                    } else if k == Key::Q && self.teilgeschoss_aktiv() {
+                        self.teilgeschoss_modus_weiter(); // BIM-11
+                    } else {
+                        self.werkzeug(w);
+                    }
+                    return;
+                }
+            }
+        }
+        // UX-05: Bild auf/ab wechselt das Geschoss, Umschalt+Bild auf legt eins an.
+        if !self.ng.open && !self.section.open && !self.st.open && self.geschoss_tasten(c) {
+            return;
+        }
+        if hit(Key::G) {
+            if self.st.open || self.section.open || self.ng.open {self.stair_link()} else {self.draw_stair_in_plan()}
+            return;
+        }
+        if hit(Key::S) {
+            if self.st.open || self.section.open || self.ng.open {self.open_section()} else {self.split_section()}
+            return;
+        }
+        if self.st.open {
+            if hit(Key::Escape) {
+                self.tool(Tool::Select)
+            }
+            return;
+        }
+        if self.section.open && hit(Key::D) {
+            self.section_detail();
+            return;
+        }
+        if self.section.open {
+            if hit(Key::Escape) {
+                if self.section.large || self.section.draw {
+                    self.section.stop_drawing()
+                } else {
+                    self.tool(Tool::Select)
+                }
+            }
+            if hit(Key::Home) {
+                self.section.fit()
+            }
+            for (tool, k, ..) in TOOLS {
+                if hit(k) {
+                    self.tool(tool);
+                    return;
+                }
+            }
+            return;
+        }
+        if hit(Key::D) {
+            self.detail_link();
+            return;
+        }
+        if self.ng.open {
+            if self.ng.numeric.is_some() {
+                return;
+            }
+            if hit(Key::Escape) {
+                self.ng.open = false
+            }
+            if hit(Key::Home) {
+                self.ng.pan = Vec2::ZERO;
+                self.ng.zoom = 1.
+            }
+            for (tool, k, ..) in TOOLS {
+                if hit(k) {
+                    self.tool(tool);
+                    return;
+                }
+            }
+            return;
+        }
+        if hit(Key::Escape) {
+            self.stop();
+            return;
+        }
+        if self.perspective && hit(Key::End) {
+            self.aim_selection();
+            return;
+        }
+        if self.perspective && hit(Key::Home) {
+            self.view.home();
+            return;
+        }
+        if hit(Key::Home) {
+            self.fit = true
+        }
+        if hit(Key::Delete) {
+            if let Some(id) = self.sel {
+                self.execute(&[Op::Delete { id }]);
+            }
+        }
+        if hit(Key::F8) {
+            self.ortho = !self.ortho
+        }
+        for (tool, k, ..) in TOOLS {
+            if hit(k) {
+                self.tool(tool);
+                return;
+            }
+        }
+    }
+    fn header(&mut self, c: &Context) {
+        self.workspace_ui(c);
+        if self.tech.open
+            || self.out.open
+            || self.st.open
+            || self.ng.open
+            || self.section.open
+            || self.house_mode()
+            || self.perspective
+        {
+            return;
+        }
+        // UX-03: Die Werkzeuge stehen links in der Palette. Oben bleibt nur
+        // die Infoleiste des aktiven Werkzeugs. Im niedrigen Fenster schmaler.
+        self.infoleiste(c, c.screen_rect().height() < 760.);
+    }
+    fn side(&mut self, c: &Context) {
+        SidePanel::right("detail")
+            .resizable(false)
+            .exact_width(if c.screen_rect().width() < 920. {
+                300.
+            } else {
+                340.
+            })
+            .frame(
+                Frame::new()
+                    .fill(WHITE)
+                    .stroke(Stroke::new(1.0_f32, EDGE))
+                    .inner_margin(Margin::symmetric(16, 12)),
+            )
+            .show(c, |ui| {
+                // UX-06: Der Agent teilt sich die rechte Spalte mit den Eigenschaften.
+                if self.rahmen.agent.offen {
+                    self.agent_panel(ui);
+                    return;
+                }
+                if self.perspective && self.tool == Tool::Select && self.sel.is_none()
+                    && self.proposal.is_none() && !self.group_active() && !self.ng.agenda
+                    && self.cabinet_inspector(ui) {
+                    return;
+                }
+                if self.stair_selected() {
+                    ScrollArea::vertical().id_salt("Treppenlauf").show(ui, |ui| self.stair_properties(ui));
+                    return;
+                }
+                if self.plate_selected() {
+                    ScrollArea::vertical().id_salt("Deckenaufbau").show(ui, |ui| self.plate_inspector(ui));
+                    return;
+                }
+                if self.sel.is_none() && !self.group_active() && !self.ng.agenda && !self.perspective && !self.section.panes.model_visible() && self.proposal.is_none() && ui.available_height() > 410. {
+                    ui.label(bold("Gebäudemodell", 14.));
+                    let h = (ui.available_height()
+                        * if self.proposal.is_some() { 0.21 } else { 0.29 })
+                    .clamp(104., 205.);
+                    let r = ui.allocate_space(vec2(ui.available_width(), h)).1;
+                    self.model(ui, r, false);
+                    ui.painter()
+                        .rect_stroke(r, 3, Stroke::new(1.0_f32, EDGE), StrokeKind::Inside);
+                    ui.add_space(4.);
+                }
+                if self.group_active() && !self.perspective {
+                    ScrollArea::vertical()
+                        .id_salt("Mehrfach")
+                        .show(ui, |ui| self.group_panel(ui));
+                    return;
+                }
+                if self.ng.agenda {
+                    self.tasks(ui);
+                    return;
+                }
+                // UX-06: Projektaktionen stehen nur ohne Auswahl hier. Die
+                // Befehle zum Bauteil folgen unter seinen Eigenschaften.
+                if self.book.house.is_none() && self.proposal.is_none() && self.sel.is_none() {
+                    ui.horizontal(|ui| {
+                        self.level_picker(ui);
+                        ui.label(txt("aus Wandachsen"));
+                    });
+                }
+                ScrollArea::vertical()
+                    .id_salt((
+                        "inspektor",
+                        self.proposal.is_some(),
+                        self.tool.title(),
+                        self.sel,
+                    ))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| self.inspector(ui));
+            });
+    }
+    pub fn ui(&mut self, c: &Context) {
+        let outside_model = self.konto.showing() || self.land_tools.is_some() || self.concept.open
+            || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open;
+        if outside_model { self.end_talk() }
+        if self.live.listening() && (outside_model || !c.input(|i| i.focused)) { self.live.stop() }
+        if self.land_tools.is_some() {
+            self.terrain_tools_ui(c);
+            self.file_ui(c);
+            return;
+        }
+        if self.concept.open { self.concept_ui(c); return; }
+        if self.opening_ui(c) {
+            self.live.stop();
+            return;
+        }
+        if self.screenshot.stage == 0
+            && std::env::args().any(|a| a == "--bilder" || a == "--ablauf")
+        {
+            self.ng.open = false;
+        }
+        self.poll(c);
+        self.agent_beobachten();
+        self.watch_output(c);
+        self.watch_stair(c);
+        self.watch_details(c);
+        self.watch_threshold(c);
+        crate::oeffnung::bedienung::tasten(c, self); // BIM-14: vor der Typwahl
+        crate::typwahl::tasten(c, self);
+        self.shortcuts(c);
+        crate::raum::messfenster::mark("Ereignisse");
+        self.header(c);
+        self.wechsel_beginnen(c);
+        if self.tech.open
+            || self.out.open
+            || self.st.open
+            || self.house_mode()
+            || self.section.open
+            || self.ng.open
+        {
+            self.workspace.plan_rect = None;
+        }
+        crate::raum::messfenster::mark("Kopfzeile");
+        if !outside_model && self.has_preparation() {
+            self.check_cabinet_preparation(c);
+            if !self.furnishing.open {
+                TopBottomPanel::bottom("Zuschnittstatus")
+                    .frame(Frame::new().fill(WHITE).inner_margin(Margin::symmetric(12, 4)))
+                    .show(c, |ui| self.preparation_row(ui));
+            }
+        }
+        if self.tech.open {
+            self.technik_ui(c)
+        } else if self.out.open {
+            self.output_ui(c)
+        } else if self.st.open && self.book.house.as_ref().is_some_and(|h| h.levels.len() > 1) {
+            self.stair_ui(c)
+        } else if self.house_mode() {
+            self.begin_pointer_frame();
+            self.building_ui(c);
+            self.review_window(c);
+            self.finish_pointer_frame();
+        } else if self.section.open {
+            self.begin_pointer_frame();
+            self.section_ui(c);
+            self.review_window(c);
+            self.finish_pointer_frame();
+        } else if self.ng.open {
+            self.studio_ui(c)
+        } else {
+            // UX-06: Die Auftragszeile unter der Zeichnung entfällt. Der
+            // Agent steht als Panel in der rechten Spalte.
+            self.activity_bar(c);
+            if self.rahmen.agent.offen || self.inspector_open(c) {
+                self.side(c);
+            }
+            CentralPanel::default()
+                .frame(Frame::new().fill(PAPER))
+                .show(c, |ui| {
+                    self.begin_pointer_frame();
+                    self.drawing_area(ui);
+                    self.kette_nachfuehren();
+                    self.review_window(c);
+                    self.finish_pointer_frame();
+                });
+        }
+        if self.rooms.open {
+            self.rooms_ui(c)
+        }
+        if self.part_dialog.is_some(){self.parts_ui(c)}
+        if self.types.open {
+            self.types_ui(c)
+        }
+        crate::typwahl::fenster(c, self);
+        if self.constraints.open {
+            self.constraints_ui(c)
+        }
+        if self.field.open {
+            self.field_ui(c)
+        }
+        if self.help_open {
+            self.help_ui(c)
+        }
+        if self.voice.open {
+            self.voice_ui(c)
+        }
+        if self.analysis.open {
+            self.analysis_ui(c)
+        }
+        if self.office.open {
+            self.office_ui(c)
+        }
+        if self.costs.open {
+            self.costs_ui(c)
+        }
+        if self.journal.open {
+            self.journal_ui(c)
+        } else if self.impact.open {
+            self.impact_ui(c)
+        } else if self.sources.open {
+            self.sources_ui(c)
+        } else if self.bridges.open {
+            self.bridges_ui(c)
+        } else if self.photos.open {
+            self.images_ui(c)
+        } else if self.scans.open {
+            self.scans_ui(c)
+        } else if self.camera.open {
+            self.camera_ui(c)
+        } else if self.recordings.open {
+            self.recordings_ui(c)
+        } else if self.inspections.open {
+            self.checks_ui(c)
+        } else if self.survey.open {
+            self.survey_ui(c)
+        }
+        if self.structure.open {
+            self.structure_ui(c)
+        }
+        if self.survey_frame.open {
+            self.coordinates_ui(c)
+        } else if self.grading.open {
+            self.grading_ui(c)
+        } else if self.site.open {
+            self.site_ui(c)
+        }
+        if self.sheets.open && !self.recordings.open {
+            self.sheets_ui(c)
+        }
+        if self.network.open {
+            self.network_ui(c)
+        }
+        if self.profiler.open {
+            self.profiles_ui(c)
+        }
+        self.atelier_ui(c);
+        self.poll_furniture();
+        if self.furnishing.open {
+            self.furniture_ui(c)
+        }
+        if self.families.open {
+            self.family_ui(c)
+        }
+        if self.grips.open {
+            self.grip_ui(c)
+        }
+        if self.cutter.open {
+            self.cut_ui(c)
+        }
+        if self.reshape.open {
+            self.reshape_ui(c)
+        }
+        if self.former.open {
+            self.former_ui(c)
+        }
+        if self.footing.open {
+            self.footing_ui(c);
+        }
+        if self.volumes.open {
+            self.volumes_ui(c)
+        }
+        if self.phases.open {
+            self.phases_ui(c)
+        }
+        if self.references.open {
+            self.references_ui(c)
+        }
+        if self.join.open {
+            self.join_ui(c)
+        }
+        if self.entry.open {
+            self.entry_ui(c)
+        }
+        if self.bau.order.open() {
+            self.stack_ui(c)
+        }
+        if self.remove_floor {
+            self.floor_removal_ui(c)
+        }
+        if self.identity_open {
+            self.identity_dialog(c)
+        }
+        if self.series.open {
+            self.series_dialog(c)
+        }
+        if self.offset.is_some() {
+            self.offset_dialog(c)
+        }
+        if self.campaign.open {
+            self.campaign_dialog(c)
+        }
+        self.wechsel_beenden(c);
+        self.masszahl_ui(c);
+        self.decke_fenster(c);
+        self.stuetze_fenster(c);
+        self.ausbau_fenster(c); // BIM-17
+        // BIM-11
+        self.teilgeschoss_fenster(c);
+        if let Some((s, err, t)) = &self.notice {
+            if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
+                // UX-06: Über einem geöffneten Bereich oder Dialog wird der
+                // Hinweis nur gemalt und nimmt keine Klicks an. Sonst finge er, seit die
+                // Zeichenfläche bis zur Statuszeile reicht, die Schaltflächen
+                // am unteren Dialogrand ab. Er verschwindet dort von selbst.
+                let verdeckt = crate::bereich::offen(c) || c.memory(|m| m.top_modal_layer().is_some());
+                let pos = self.area.left_bottom() + vec2(12., -12.);
+                let mut close = false;
+                if verdeckt {
+                    // Nur gemalt, ohne Bedienelemente.
+                    let breite = (self.area.width() - 55.).min(690.);
+                    let p = c.layer_painter(LayerId::new(Order::Foreground, Id::new("Hinweis gemalt")));
+                    let g = p.layout(s.clone(), FontId::proportional(13.), WHITE, breite);
+                    let r = Rect::from_min_size(pos - vec2(0., g.size().y + 20.), g.size() + vec2(20., 20.));
+                    p.rect_filled(r, 9, if *err { RED } else { NAVY });
+                    p.galley(r.min + vec2(10., 10.), g, WHITE);
+                } else {
+                Area::new(Id::new("Hinweis"))
+                    .order(Order::Foreground)
+                    .fixed_pos(pos)
+                    .pivot(Align2::LEFT_BOTTOM)
+                    .show(c, |ui| {
+                        Frame::new()
+                            .fill(if *err { RED } else { NAVY })
+                            .corner_radius(9)
+                            .inner_margin(10)
+                            .show(ui, |ui| {
+                                ui.set_max_width((self.area.width() - 55.).min(690.));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(RichText::new(s).size(13.).color(WHITE));
+                                    close = key(ui, 24., 24., "close", "", false, true).clicked();
+                                });
+                            });
+                    });
+                }
+                c.request_repaint_after(Duration::from_secs(1));
+                if close {
+                    self.notice = None
+                }
+            } else {
+                self.notice = None
+            }
+        }
+        self.file_ui(c);
+        self.konto_ui(c);
+    }
+}
+impl eframe::App for Plan {
+    fn raw_input_hook(&mut self, c: &Context, raw: &mut RawInput) {
+        if crate::fensterprobe::size().is_some() {
+            crate::fensterprobe::bedienbild::ereignisse(c, raw);
+        }
+    }
+    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        if crate::laserscan::wolken::probe::enabled() {
+            crate::laserscan::wolken::probe::poll(self, ctx);
+            return;
+        }
+        let probe = crate::raum::messfenster::enabled();
+        if probe {
+            self.gpu_probe(ctx);
+        }
+        let screen = self.screen_probe(ctx);
+        let started = probe.then(std::time::Instant::now);
+        self.ui(ctx);
+        if let Some(t) = started {
+            self.gpu_probe_end(ctx, t.elapsed())
+        }
+        if crate::raum::einstieg::probe::enabled() {
+            crate::raum::einstieg::probe::poll(self, ctx);
+            return;
+        }
+        if !probe && !screen {
+            self.capture(ctx)
+        }
+    }
+}

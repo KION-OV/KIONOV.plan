@@ -1,0 +1,72 @@
+KIONOV.plan · Erdarbeiten
+Hanghaus · Bestand H1 · Modellrevision 0
+Vorschau · Vorentwurf · Fachprüfung offen
+
+B1 · X 6.000 / Y 4.000 m · Synthetisches Bohrprofil H1 · 2026-12-14
+Oberboden bis 0.350 m unter Bestand
+Kies bis 2.100 m unter Bestand
+Schluff bis 5.000 m unter Bestand
+Grundwasser 1.600 m unter Bestand
+
+B2 · X -6.000 / Y -6.000 m · Synthetische Aufnahme B2 · 2026-12-14
+Oberboden bis 0.300 m unter Bestand
+Kies bis 2.300 m unter Bestand
+Schluff bis 6.300 m unter Bestand
+Grundwasser unbekannt
+
+B3 · X 17.000 / Y -6.000 m · Synthetische Aufnahme B3 · 2026-12-14
+Oberboden bis 0.500 m unter Bestand
+Kies bis 2.700 m unter Bestand
+Schluff bis 6.500 m unter Bestand
+Grundwasser unbekannt
+
+B4 · X 17.000 / Y 16.000 m · Synthetische Aufnahme B4 · 2026-12-14
+Oberboden bis 0.420 m unter Bestand
+Kies bis 2.540 m unter Bestand
+Schluff bis 6.420 m unter Bestand
+Grundwasser unbekannt
+
+B5 · X -6.000 / Y 16.000 m · Synthetische Aufnahme B5 · 2026-12-14
+Oberboden bis 0.260 m unter Bestand
+Kies bis 2.220 m unter Bestand
+Schluff bis 6.260 m unter Bestand
+Grundwasser unbekannt
+
+506.00 m² · Schichttiefen zwischen Bohrungen interpoliert
+Materialzuordnung aus interpolierten Schichten. Außerhalb des Modells unbekannt.
+
+Phase 1 · neuer Aushub 429.326 m³
+Oberboden   34.572 m³
+Kies   280.124 m³
+Schluff   109.235 m³
+Unbekannt   5.394 m³
+Wiedereinbau 0.000 · Abfuhr 150.000 · Zufuhr 0.000 m³ · Restvorrat 279.326 m³
+
+Phase 2 · neuer Aushub 89.415 m³
+Oberboden   12.179 m³
+Kies   46.991 m³
+Schluff   18.604 m³
+Unbekannt   11.641 m³
+Wiedereinbau 35.000 · Abfuhr 0.000 · Zufuhr 8.000 m³ · Restvorrat 333.740 m³
+
+Grube 1 · Phase 1 · 6 Ecken · 102.00 m²
+1 (0.000 / 0.000) · 2 (9.000 / 0.000) · 3 (12.000 / 2.000) · 4 (12.000 / 7.000) · 5 (9.000 / 9.000) · 6 (0.000 / 9.000)
+Tiefe 3.400 m · Ausladung 0.650 m/m · Sohle 636.600 m
+Synthetischer Rechenfall · freie Annahmen
+φ′ 30° · c′ 3 kPa · γ 20 kN/m³
+u 2 kPa · z 0,5 m · Ziel 1,3
+Lokale Vorprüfung · Fachnachweis offen
+F = 0.7791 · Ziel 1,3
+Vergleichsziel unterschritten
+Neigung 56.98° · σ 2.970 kPa
+σ′ 0.970 kPa · τ 4.569 kPa
+Scherfestigkeit 3.560 kPa
+F = (c′ + σ′ tan φ′) / τ
+USACE EM 1110-2-1902 · Anhang C
+Unendliche homogene Böschung unter Eigengewicht. Nur gerade Flanken fern von Ecken, Verschneidungen und Phasenübergängen. Keine Prüfung von Schichtwechseln, Auflast, Verbau oder Gesamtstandsicherheit. Keine Freigabe.
+
+Grube 2 · Phase 2 · M (12.000 / 7.000) · 5.000 × 4.000 m
+Tiefe 3.800 m · Ausladung 0.650 m/m · Sohle 636.200 m
+Keine Kennwerte hinterlegt
+
+Keine Prüfung der Gesamtstabilität, des Verbaus oder der Stützmauern. Unabhängige Fachprüfung ausstehend.

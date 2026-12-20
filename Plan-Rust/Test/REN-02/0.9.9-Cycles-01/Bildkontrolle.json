@@ -1,0 +1,57 @@
+{
+  "folder": "0.9.9-Cycles-01",
+  "files": {
+    "Renderbild-001": {
+      "engine": "cycles",
+      "size": [
+        704,
+        440
+      ],
+      "sha256": "ade08940c90cbdad81ddf111150e2a2371823f09e3569c707cf1669328e465c2",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": 9.268597204936668e-05
+    },
+    "Renderbild-002": {
+      "engine": "neural",
+      "size": [
+        704,
+        440
+      ],
+      "sha256": "a2364ef6b1c1783b457ccea6f8d5cc01745dad2eacef03ea212e697a7f28042b",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": 9.268597204936668e-05
+    },
+    "Renderbild-003": {
+      "engine": "cycles",
+      "size": [
+        704,
+        440
+      ],
+      "sha256": "4581f2f5bc632bfb6227a3c3d7ff1e27aa073e759de07d8182e469dd31a7a0dd",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": 9.268597204936668e-05
+    }
+  },
+  "noise": {
+    "area": 221989,
+    "raw": 3.8775458335876465,
+    "neural": 0.5445455312728882,
+    "reduction": 0.8595643856596132,
+    "reference": 0.9569600820541382,
+    "against_reference": [
+      3.988368414256198,
+      1.1302610623278238
+    ],
+    "flat_mae": [
+      1.5792929679698844,
+      0.3917085981737834
+    ],
+    "edge_mae": [
+      16.762362490654706,
+      5.950407632881199
+    ]
+  }
+}

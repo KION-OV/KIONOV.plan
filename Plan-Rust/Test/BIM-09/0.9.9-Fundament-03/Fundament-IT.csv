@@ -1,0 +1,12 @@
+﻿Fondazioni;;;;;;;;;;;;;;;;;
+Progetto;Wohnhaus mit Anbau;Codice;WH-01;Revisione;A;;;;;;;;;;;;
+Autore;–;Data;2026-12-13;;;;;;;;;;;;;;
+Nota;Coordinate e quote assolute di progetto. Le platee sono già nel computo degli elementi. Progetto senza dimensionamento strutturale.;;;;;;;;;;;;;;;;
+ID;Elemento;Tipo;Riferimento;Asse parete;Tratto;Da m;A m;Larghezza m;Altezza m;Estradosso m;Intradosso m;Area m²;Volume m³;A X (m);A Y (m);B X (m);B Y (m)
+k18f0e5aeb5bdefcc0000c5880000000000000070;1. UG · Rohplatte;Platea;1. UG;;;;;;0,220000;'-2,990000;'-3,210000;88,000000;19,360000;;;;
+K-18f0e5aeb5cf05a0-c588-0;Bodenplatte Anbau;Platea;EG;;;;;;0,240000;0,000000;'-0,240000;24,000000;5,760000;;;;
+K-18f0e5aebce11824-c588-3;SF 01 · Keller;Fondazione continua;1. UG · Rohplatte;#78;1;0,000000;8,000000;0,800000;0,500000;'-3,210000;'-3,710000;6,400000;3,200000;0,000000;8,000000;0,000000;0,000000
+K-18f0e5aebce1e4d4-c588-4;SF 02 · Anbau;Fondazione continua;Bodenplatte Anbau;#122;1;0,000000;2,400000;0,700000;0,500000;'-0,240000;'-0,740000;1,680000;0,840000;16,000000;2,000000;16,000000;4,400000
+K-18f0e5aebce1e4d4-c588-4;SF 02 · Anbau;Fondazione continua;Bodenplatte Anbau;#122;2;2,400000;4,200000;0,700000;0,750000;'-0,240000;'-0,990000;1,260000;0,945000;16,000000;4,400000;16,000000;6,200000
+K-18f0e5aebce1e4d4-c588-4;SF 02 · Anbau;Fondazione continua;Bodenplatte Anbau;#122;3;4,200000;6,000000;0,700000;0,450000;'-0,240000;'-0,690000;1,260000;0,567000;16,000000;6,200000;16,000000;8,000000
+K-18f0e5aebce220fc-c588-5;EF 01 · Anbau;Plinto;Bodenplatte Anbau;;1;0,000000;1,400000;1,200000;0,600000;'-0,240000;'-0,840000;1,680000;1,008000;13,334260;3,983688;14,665740;4,416312

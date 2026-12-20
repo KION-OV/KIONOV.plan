@@ -1,0 +1,14 @@
+{
+  "datei": "Raum.kaufnahme",
+  "modell": "Kontrollraum",
+  "punkte": 13824,
+  "abmessungen_m": [
+    4,
+    6,
+    2.8
+  ],
+  "dateilaenge": 209151,
+  "bytes_ply": 207572,
+  "sha256_ply": "4a717f8d6c1b145310472e6be877fcbfe4bd05dd92e85f6c762b3ac8d67368e4",
+  "bloecke": 1
+}

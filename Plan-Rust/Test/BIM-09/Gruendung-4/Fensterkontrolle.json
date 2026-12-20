@@ -1,0 +1,352 @@
+{
+  "720": {
+    "Gruendung": {
+      "bytes": 220073,
+      "sha256": "50e59cdfd3fbff75cb542d26c2bf7058dce1dead63ec8b25c697b3d6424d619c"
+    },
+    "Gruendungsplan": {
+      "bytes": 232844,
+      "sha256": "ab021ba092d96148c4a379b83e9be98634895fe94c1e142e472920fac9b4a544"
+    },
+    "Sohlenmasse": {
+      "bytes": 228181,
+      "sha256": "b04ce36be8bb886c1c9c9b174075c5435ef766c7fe8e833009cb30a74875c108"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 201114,
+      "sha256": "e5689eb2708eae5ef710e583ff77071a752c81134eab3cbcf81b56e5eef0f773"
+    },
+    "Fundamentstufen": {
+      "bytes": 297234,
+      "sha256": "5ba9717661926414a5ff152537f0bdea5b19d2004015e6702534850a1a4f1c8a"
+    },
+    "Einzelplatte": {
+      "bytes": 209652,
+      "sha256": "2612d956af4fadad809750495e6f7edbc1d4eeafdc62ab1006b84be514dbb31e"
+    },
+    "Fundamentauftrag": {
+      "bytes": 247821,
+      "sha256": "d9424c62421c90076d7fc0bbbd6528c0c966fc25827c41b9fc5a57db8c273498"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 231546,
+      "sha256": "a5c9381390edd5016f16828529f388a947a59ff5d911463879bcfd66cb576aee"
+    },
+    "Gruendungspruefung": {
+      "bytes": 229493,
+      "sha256": "7b03704eb80f1978092b12914fffb897665a96a9d2089570f16f096300cb274a"
+    },
+    "Gruendungsblatt": {
+      "bytes": 207535,
+      "sha256": "9dc3d4397f862fa89c86fcd55cc063ee37276f20b32b9eeb5df7a6ace4951163"
+    },
+    "Fundamentkollision": {
+      "bytes": 218571,
+      "sha256": "df2ab9ad1c1cfc00a67125b8d446043d387e4ca9b22690f08669f61efb700117"
+    },
+    "Fundamente": {
+      "bytes": 434736,
+      "sha256": "e5a364f6584c438280db1567fb702aff0f1c3ecb16d8b8d2d59c35292e27da81"
+    }
+  },
+  "1280": {
+    "Gruendung": {
+      "bytes": 329085,
+      "sha256": "3a0cf875ba1a9d8631092c514a5a10a2eb3db5c43d11c3e4a0e6f33efd09595f"
+    },
+    "Gruendungsplan": {
+      "bytes": 416377,
+      "sha256": "6a3d1a122cd0ce790d9db9297e78562558f36d7eb8a05655bc8a2f17c9fcbb40"
+    },
+    "Sohlenmasse": {
+      "bytes": 411775,
+      "sha256": "9195896c0fc803b82eba94df0f1855772827831c065c58e7d993d8398f61e4fc"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 367710,
+      "sha256": "d251ca3e4baace37779a6351947737cb34bb00cc2505696b2d236dc35e12ba89"
+    },
+    "Fundamentstufen": {
+      "bytes": 513048,
+      "sha256": "df853ffd000b5141c140a1fddc72472e8bc6d639d97eed0615b2e2b499670a2d"
+    },
+    "Einzelplatte": {
+      "bytes": 381610,
+      "sha256": "b54463fde384a08f274faf63effeda99e790f83924dbc5e06ea6155a1cba6014"
+    },
+    "Fundamentauftrag": {
+      "bytes": 421026,
+      "sha256": "9ccf5a6b460b3f0e3e89d1a730fcfdf079524df1bdf895fb160c0ac3de83d89d"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 511761,
+      "sha256": "43f344ae046f10e6a17f4d0a62a114499ff9e4e61ae1699d6dd0800e105af29b"
+    },
+    "Gruendungspruefung": {
+      "bytes": 412847,
+      "sha256": "9afcbdd19002d61b718c14b03f41681e17802c75a96b20e757fdcfd83d38186f"
+    },
+    "Gruendungsblatt": {
+      "bytes": 387899,
+      "sha256": "7e1d27d4ec3db47dc22e6632c2fe7bfcca345111bf0680f290cae1b321084542"
+    },
+    "Fundamentkollision": {
+      "bytes": 419047,
+      "sha256": "aea8d7b6d1d35c75d0c95bfeb8bfaf4b301fccc88221922a68f0119a2d6343ac"
+    },
+    "Fundamente": {
+      "bytes": 737721,
+      "sha256": "ccb6f9cc715734da562287f5885ac1b8da6a2f53906f02fd5a1fc3830246c6ba"
+    }
+  },
+  "1440-100": {
+    "Gruendung": {
+      "bytes": 248649,
+      "sha256": "e72932c8355dc9a03130f789cdb15676ad4f114944cc43b42ea3ac90c0c3e2c1"
+    },
+    "Gruendungsplan": {
+      "bytes": 342416,
+      "sha256": "082dcb6e9e69dcb5bf8e829e00535c7305483b905e7828275082804de20cb3bd"
+    },
+    "Sohlenmasse": {
+      "bytes": 340715,
+      "sha256": "57a54c8a6790b97e57cf57d5a61056fc1eeeca70786c91bea40ea40142088295"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 296670,
+      "sha256": "85f5bd66667cb5341a2125d4b2472026b794381a4b16525b52ada032a19be43d"
+    },
+    "Fundamentstufen": {
+      "bytes": 448115,
+      "sha256": "e6dd19537c9e176de7e1f8de0f46309c2ec5e333ba03bbaaf4af01202fc29310"
+    },
+    "Einzelplatte": {
+      "bytes": 303543,
+      "sha256": "8dcf79fab98b025c70f0604011b42dd14bbc301e5ba3d8358741c4291d1ff289"
+    },
+    "Fundamentauftrag": {
+      "bytes": 334905,
+      "sha256": "18822b072cdbe45808b2c46c4badd5d8c08e40c530e1fe465b308e66373a9ca6"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 431270,
+      "sha256": "6b4299ea5d9a5037d7039b262a8fc6f245dd762e891fb2e0ba493e5f4f2501c3"
+    },
+    "Gruendungspruefung": {
+      "bytes": 366220,
+      "sha256": "eb8755d3ea77cb8f1c00c997a0c161fb14157c328cc397a71f81ca41e8b92b4e"
+    },
+    "Gruendungsblatt": {
+      "bytes": 340698,
+      "sha256": "9803d1bfd2c3021a04eab879fa9ffc677d10d47a61a096adcd087d4ef15d3e37"
+    },
+    "Fundamentkollision": {
+      "bytes": 330195,
+      "sha256": "3a7db866d48ab7e9ebc2862ec62758b812135dc4218e94ea7f527266d64350b1"
+    },
+    "Fundamente": {
+      "bytes": 643629,
+      "sha256": "39a566727daed9ae33b743e3fcd2b0c9341176ed1ad532f74bc459b520547010"
+    }
+  },
+  "1440": {
+    "Gruendung": {
+      "bytes": 382931,
+      "sha256": "29814177d2d6b5bb4105fe3cf0bff288be3f4251200ad1e00c26b2c4a89db129"
+    },
+    "Gruendungsplan": {
+      "bytes": 522983,
+      "sha256": "38fa678984988c2cd79fb1f9aaaf8023a72c4ad470af8430c3bc9f2dd8f652b7"
+    },
+    "Sohlenmasse": {
+      "bytes": 523791,
+      "sha256": "af55393204678eccc7b2cf0e12096511f05f28e1e77b0b9a73466a6a729eb41c"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 460944,
+      "sha256": "663211bae2ab921ce0e171d3a298215a70e0447d8cde61d5dadfba182c20fcb0"
+    },
+    "Fundamentstufen": {
+      "bytes": 663538,
+      "sha256": "e598d67aabd2cfaf18f8356f0f5fd7ff64fd90718ca01fb6b8479e6507435cf8"
+    },
+    "Einzelplatte": {
+      "bytes": 469337,
+      "sha256": "6cd77370b419425ffdf8c2c81deaea93989338de4aaf263f6313b4bd2f84d72d"
+    },
+    "Fundamentauftrag": {
+      "bytes": 508230,
+      "sha256": "1699544359dbb50ed94be0c432f9c2745c8d054b4f080e2769a0352b576be011"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 637231,
+      "sha256": "943e2da1213fac93b6164c2e2c192530cb79472653365464ed6da29d6a2ed04d"
+    },
+    "Gruendungspruefung": {
+      "bytes": 545545,
+      "sha256": "f6936b6d7dc7533e5b13a7a3eaea062998d179e756928c1380966a0305a05deb"
+    },
+    "Gruendungsblatt": {
+      "bytes": 505591,
+      "sha256": "e99342cd01666027ec6af110398b896c846ddfceff8ad668fc82fa91c5747702"
+    },
+    "Fundamentkollision": {
+      "bytes": 504469,
+      "sha256": "ea70dc325e47b86cab258b6bd5dfd1a54b82209d682c6a09a819e552b518f950"
+    },
+    "Fundamente": {
+      "bytes": 955318,
+      "sha256": "7ea68468273f8417d186e7fceee8b5902a2906bb75ffdced9f3f5e16e9a411ed"
+    }
+  },
+  "1024": {
+    "Gruendung": {
+      "bytes": 282346,
+      "sha256": "9ca897937f5d05f7c008f09b2ce7f5337f8268afd927ac81763743c8b920fc6a"
+    },
+    "Gruendungsplan": {
+      "bytes": 338189,
+      "sha256": "b97f3e753cc4ec1581b059236f8689366a437426c9647a2d8ecf410a8ca54574"
+    },
+    "Sohlenmasse": {
+      "bytes": 333292,
+      "sha256": "48eb3ebd355a938a3564947573b0ac59febe98412598e9685c72d1da695269f4"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 295136,
+      "sha256": "a99b1e4f7634b4ac00578aebfbae9dbc012056bde78cc6f0bc8c4a82f8e6ca21"
+    },
+    "Fundamentstufen": {
+      "bytes": 366125,
+      "sha256": "ee5c152f4a4ca9701b2ddb139cebe93870ea3049c339e9c3136824117f3c56c4"
+    },
+    "Einzelplatte": {
+      "bytes": 317833,
+      "sha256": "43a09cc5ffe6c7f9300237aa0fc31c53c8e8d22688f0a42d2da028e443b3bb32"
+    },
+    "Fundamentauftrag": {
+      "bytes": 357138,
+      "sha256": "d89b52a85c23a70efe5415b486194c651e720a53211083e520ad1b360b99e2db"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 378599,
+      "sha256": "442e2d0dd372c29363f8061a78b818897a01f8502ddeaf379970df01182e9740"
+    },
+    "Gruendungspruefung": {
+      "bytes": 332925,
+      "sha256": "0642377e46df8c2d51ce13e301fff32452d63457c3a0f72ac7f6339b79e5d38f"
+    },
+    "Gruendungsblatt": {
+      "bytes": 311960,
+      "sha256": "917cd86684e0a27b14fff73a04275c8c9bf9f83f803e1b86cdf55e3e17358c2b"
+    },
+    "Fundamentkollision": {
+      "bytes": 340029,
+      "sha256": "87c5d137b1f8484394f10fc31edf9ead21f3e291aa3fd4e086866f594f570283"
+    },
+    "Fundamente": {
+      "bytes": 460932,
+      "sha256": "9407e52e33d87160a9c8d397170956325893dfe3a8e092988eef8c9200e45026"
+    }
+  },
+  "1280-150": {
+    "Gruendung": {
+      "bytes": 471667,
+      "sha256": "64de15406b4e7a974188871bc813e7e72bd9dd7bcece5f703bee59d43229e1cb"
+    },
+    "Gruendungsplan": {
+      "bytes": 567595,
+      "sha256": "1941318c32ba6053c2e024e3dd08205ab8d6829f77e4dcbb7c62fa78b33278ca"
+    },
+    "Sohlenmasse": {
+      "bytes": 562146,
+      "sha256": "3b5d5db68abee0195a39b101628f8ca11ccf948a65a12ef6a032e635a2b5a956"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 493998,
+      "sha256": "9c9e184c7cbee08fb8bb13c27ff6cf156ff34b25d3ece674916267924e27da7e"
+    },
+    "Fundamentstufen": {
+      "bytes": 686025,
+      "sha256": "a137da70b9b5fb04d619ee566ec6ef19ee6fa9a5a3efe395cba6d1d82f19ff16"
+    },
+    "Einzelplatte": {
+      "bytes": 524295,
+      "sha256": "b60a80dad8fa3bffbbd98a91f9db0104771600bb85d38ade50c09df0c18df073"
+    },
+    "Fundamentauftrag": {
+      "bytes": 571107,
+      "sha256": "1d911b2e07c098256ae2f1670f99648684ecc35f1c2b5d058f1f55a5654e8974"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 686973,
+      "sha256": "c9a159e4e564cc87f7ae914865865605d7316c9ad978369c09dc5df487a16562"
+    },
+    "Gruendungspruefung": {
+      "bytes": 559744,
+      "sha256": "0fccffd891cbb9cf0f17ca5f127b9fc64d4959a65c190e346b3d7d4ff603c8e6"
+    },
+    "Gruendungsblatt": {
+      "bytes": 511379,
+      "sha256": "531bee04f6b6725f99dcc43208a33f52b12bd99ad59f746e50f11e020cfd8870"
+    },
+    "Fundamentkollision": {
+      "bytes": 571153,
+      "sha256": "72b7c68ab70155dfc68a46f7de1a4bd3112d93b16f9ff00a7d26059cfb3f2f55"
+    },
+    "Fundamente": {
+      "bytes": 1008457,
+      "sha256": "05415f466331d24121a4012b1c9932c72487aa5df63bdbe6a1dd44df46b9066f"
+    }
+  },
+  "720-150": {
+    "Gruendung": {
+      "bytes": 289417,
+      "sha256": "7d6fa0b4f596ac15556b425d063ed56d17a17994218ae21020cbacd4acdfc275"
+    },
+    "Gruendungsplan": {
+      "bytes": 316505,
+      "sha256": "4724473257fb56cbbbeea2c73a0f2c2429695ba23e8a9f0a5ee8674e16f7a813"
+    },
+    "Sohlenmasse": {
+      "bytes": 298416,
+      "sha256": "8bae0d366539959708b9f067ff052bf8bf12595aeb3e238a6f67fa93c883080e"
+    },
+    "Fundamentquerschnitt": {
+      "bytes": 271233,
+      "sha256": "b3dfe438fdbfd8dcc31edda184ac77cbd2d08d79ca010b7f8308220148a82074"
+    },
+    "Fundamentstufen": {
+      "bytes": 401916,
+      "sha256": "19eaac8d9ed87dc8c48e6797a69a4f6759ac784b2d12092454426c13dba15109"
+    },
+    "Einzelplatte": {
+      "bytes": 276165,
+      "sha256": "b3459ecb8a17e259e25edcecc20f475665178f189b97749e94e0ce32ba5039d5"
+    },
+    "Fundamentauftrag": {
+      "bytes": 322221,
+      "sha256": "9eeeec2b315c73fb43ad0fd79e5ac2b8219b97d3fc8d5b55808c0c6822fb4096"
+    },
+    "Fundamentvorschlag": {
+      "bytes": 302628,
+      "sha256": "6bba3af75037fafee040b522a41fe1bfc129748ce8dd56466eb3bcbab091d2ae"
+    },
+    "Gruendungspruefung": {
+      "bytes": 299771,
+      "sha256": "3c973bf9619ceb561912ecf3b624cd10c2d1b63607b10cb9ed81668041b0925e"
+    },
+    "Gruendungsblatt": {
+      "bytes": 274301,
+      "sha256": "fb80d7e8cae4a2de520faa1484558be03860dc268986ba753bb224ea0b649a8d"
+    },
+    "Fundamentkollision": {
+      "bytes": 288269,
+      "sha256": "fddc20d0cdfb47408ee472931e1f13666ddfdeeec3ff94b82ef62aaf6aa4c6b5"
+    },
+    "Fundamente": {
+      "bytes": 596890,
+      "sha256": "c6ccdb65c1a50df6491d331422e35d248c8ea892916ff6dace3601b92a5bd77e"
+    }
+  }
+}

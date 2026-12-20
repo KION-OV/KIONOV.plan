@@ -1,0 +1,36 @@
+{
+  "version": "5.1.1",
+  "points": 37686,
+  "triangles": 12562,
+  "geometry_sha256": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+  "roles": [
+    2642,
+    2086,
+    72,
+    1872,
+    276,
+    46,
+    180,
+    736,
+    12,
+    16,
+    88,
+    84,
+    888,
+    0,
+    3564,
+    0,
+    0
+  ],
+  "max_px": 5.880244635008423e-05,
+  "p95_px": 5.0619681107960245e-05,
+  "neural": true,
+  "samples": 6,
+  "resolution": [
+    704,
+    440
+  ],
+  "extras": [
+    "Umgebung · nur Darstellung"
+  ]
+}

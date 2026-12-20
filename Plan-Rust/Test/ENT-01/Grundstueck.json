@@ -1,0 +1,8 @@
+{
+  "type": "Feature",
+  "properties": {"name": "Synthetische Parzelle · 20 m mal 16 m", "units": "m"},
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[410000,5000000],[410020,5000000],[410020,5000016],[410000,5000016],[410000,5000000]]]
+  }
+}

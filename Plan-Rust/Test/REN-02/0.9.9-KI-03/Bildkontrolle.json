@@ -1,0 +1,67 @@
+{
+  "folder": "0.9.9-KI-03",
+  "files": {
+    "Renderbild-001": {
+      "engine": "cpu",
+      "size": [
+        960,
+        600
+      ],
+      "sha256": "54f5953a350dff76cff9c29f9d8f92401c1eeaff9e799327eb86837512d63014",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-002": {
+      "engine": "cpu",
+      "size": [
+        960,
+        600
+      ],
+      "sha256": "3f71c96fd36fcc11aae371f420efb8781a0630f1ce34041a42bb90b81a0c4c16",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-003": {
+      "engine": "cpu",
+      "size": [
+        960,
+        600
+      ],
+      "sha256": "9df2e4f18549338723bb4b5e8b5c0b7878af968b415072cadefc26ffa8db8087",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-004": {
+      "engine": "cpu",
+      "size": [
+        960,
+        600
+      ],
+      "sha256": "9df2e4f18549338723bb4b5e8b5c0b7878af968b415072cadefc26ffa8db8087",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    }
+  },
+  "proposal": {
+    "source": "kionov-local",
+    "agent": {
+      "mae": 105.92277430555555,
+      "over3": 576000,
+      "maximum": 199
+    },
+    "correction": {
+      "mae": 0.7376452546296296,
+      "over3": 30572,
+      "maximum": 26
+    },
+    "manual": {
+      "mae": 0.0,
+      "over3": 0,
+      "maximum": 0
+    }
+  }
+}

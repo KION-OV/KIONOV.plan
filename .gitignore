@@ -1,0 +1,38 @@
+# Lokale Builds und Benutzerstände
+target/
+Lokal/
+.vscode/
+.idea/
+.env
+.env.*
+*.exe
+*.dll
+*.pdb
+*.log
+*.zip
+*.pem
+*.key
+*.kplan
+*.kplan-*
+*.kview
+*.Daten/
+*.kaufnahme
+!Plan-Rust/Test/AUF-02/Referenz/*.kaufnahme
+*.blend*
+*.gguf
+*.safetensors
+*.onnx
+*.sqlite*
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+# Prüfläufe erzeugen große Mengen an Belegen. Referenzen gezielt aufnehmen.
+Plan-Rust/Test/Fenster/
+Plan-Rust/Test/*/0.*/**/*-err.*
+
+# Lokale Browserprüfungen
+Plan-Rust/Test/Roadmap.png
+Plan-Rust/Test/REN-02/Vergleich-*.png
+Plan-Rust/Test/REN-02/Vergleich-Test.json

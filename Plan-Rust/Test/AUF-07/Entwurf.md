@@ -1,0 +1,7 @@
+# Kamerastandorte und gemessene Tiefe unterscheiden
+
+Eine Planerin möchte nach dem Rundgang sehen, ob die Bildfolge einen gemeinsamen Raum erfasst. Ein ähnliches Fenster darf keine falsche Fortsetzung der Kamerabahn erzeugen. Fotos aus reiner Drehung oder fast unverändertem Standpunkt brauchen einen deutlichen Hinweis und die Möglichkeit, andere Bilder auszuwählen.
+
+Im **Aufmaß → Bildfolge → Raumtiefe** bleibt die geprüfte Zuordnung der Ausgangspunkt. **Geometrie berechnen** verwendet das ausgewählte Kameraprofil und die freigegebenen Punktpaare. Eine Ansicht zeigt die Kameras, die zugehörigen Bildnummern und die wiedergefundenen Raumpunkte in derselben Geometrie. Sie lässt sich drehen, vergrößern und von oben betrachten. Zurück im Bildpaar kann die Planerin Fehlzuordnungen verwerfen und den Stand neu berechnen. Änderungen an Optik oder Auswahl entwerten die vorherige Lösung. Das [KIONOV-Design](../../../KIONOV-Design/Standard.md) und die Bedienung der Punktwolke bilden den Rahmen.
+
+Der erste Kamerastandort setzt den Ursprung. Eine Basislänge von eins ist zunächst ein Verhältnis. Ohne bekanntermaßen gemessene Strecke bleiben metrische Ausgaben gesperrt. Die Anzeige trennt räumlichen Schnittwinkel, Abweichung im Bild und Anzahl der beteiligten Kameras. Ein Bericht enthält Originalkennungen, Kameradaten, akzeptierte Punkte und Ausschlussgründe. Automatik und manuelle Bildkorrekturen werden gegen bekannte Standorte und separate Referenzdaten geprüft.

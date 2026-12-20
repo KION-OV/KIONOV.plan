@@ -1,0 +1,88 @@
+# Große 3D-Modelle auf der Radeon 780M
+
+13. Dezember 2026 · Windows, Vulkan und lokale synthetische Projekte · [GPU-Grundlage](../GPU-01/Pruefbericht.md) · [Prüfung der Raumfahrt](Entwurf.md)
+
+## Messbedingungen
+
+Die Anwendung steuert die Kamera im echten eframe-Fenster und speichert das Fensterbild einschließlich Leisten über den Renderpfad. Die Kamerazeit ist der Abstand zwischen Aufrufen im WGPU-Renderpass. Beim CPU-Vergleich wird die Übernahme eines neuen Rasterbilds gemessen. Bildschirmaufnahme, PNG-Codierung und Schreiben liegen außerhalb der Fahrzeit. Die Werte zeigen weder die reine Ausführungszeit der Grafikkarte noch die Zeit vom Mausklick bis zur sichtbaren Reaktion am Monitor.
+
+Die Referenzgröße beträgt 1920 × 1200 Gerätepixel für das vollständige App-Fenster. Der tatsächlich gezeichnete Modellbereich ist im Messprotokoll in Pixelkoordinaten enthalten. Das Prüfsystem ist ein genutzter Bürorechner unter wechselnder Last. Die protokollierten Speicherdaten und die CPU-Gesamtauslastung erlauben keine eindeutige Zuordnung einzelner Ausreißer.
+
+## Zweistündige Dauerlast
+
+Alle 120 Abschnitte (`Dauer/Messung.json`, lokal) · Leistung und Arbeitsspeicher (`Dauer-Last.json`, lokal) · Nach Bewegungsart (`Dauer-Auswertung.json`, lokal) · Lokale Betriebswerte (`Dauer/Rechner.csv`, lokal)
+
+Der optimierte Messstand `0.9.5 · Referenz-3` verwendet dieselbe Zeichnung mit 107.904 Objekten in acht Geschossen während der ganzen Fahrt. Er wechselt jede Minute zwischen Drehung und Annäherung. Parallel erkennt ein eigener Rust-Thread in einem unabhängigen Grundriss fortlaufend Räume. Die Fensteraufnahme zeichnet nur die Anwendung auf. Das Rechnerprotokoll beginnt später und enthält nur die Gesamtlast, freie Ressourcen und Werte des laufenden CAD-Prozesses.
+
+In 7.201,25 s Kameraaktivität entstanden 414.708 GPU-Aufrufe und 8.489 Raumläufe. Bei der Fahrt gab es keine erneute Übertragung der Geometrie. Die erste vereinfachte 3D-Ansicht des Testfalls erschien nach 490,18 ms ab Beginn der Modellerzeugung, die vollständige nach 1.640,52 ms.
+
+| Kennzahl | Ergebnis |
+|---|---:|
+| Mittlere Bildfolge über die gesamte Fahrt | 57,59 je Sekunde |
+| Median der 120 einzelnen Minutenraten | 59,89 je Sekunde |
+| Schwächste Minute nach Bildfolge | 22,68 je Sekunde |
+| Minuten mit p95 der Bildabstände bis 20 ms | 76 von 120 |
+| Median der 120 p95-Werte | 18,88 ms |
+| Größter p95-Wert einer Minute | 131,78 ms |
+| Arbeitsspeicher der Anwendung in 198 Stichproben | 501 bis 541 MiB |
+| Stichproben mit mindestens 95 % CPU-Gesamtauslastung | 94 von 198 |
+
+**Die 20-ms-Vorgabe wurde unter dieser Last wiederholt verfehlt.** Das schnellste Fenster erreichte 17,36 ms als 95. Perzentil. Ein globales Perzentil aller 414.708 Aufrufe lässt sich aus den gespeicherten Minutenwerten nicht rekonstruieren. Die zeitweilige Speicherauslastung des ganzen Rechners war hoch. Das Minimum des freien physischen Speichers lag bei 386 MiB.
+
+## Referenzfahrten und Modellaufbau
+
+Vergleich mit der CPU (`Referenz/Messung.json`, lokal) · Parallel berechnete Räume (`Probelauf/Messung.json`, lokal) · 500.000 Objekte auf 25 Geschossen (`Komplex/Messung.json`, lokal) · Auswertung (`Auswertung.json`, lokal)
+
+Der optimierte Stand **0.9.5 · Referenz-4** entspricht der lokal startbaren Anwendung (`../../KIONOV-plan-0.9.5.exe`, lokal). Jede Vergleichsfahrt läuft acht Sekunden, die Kurzprobe mit paralleler Raumberechnung fünf. Beim Zoom des Komplexmodells endete die Annäherung an der Fassade. Eine gezielte Fahrt bis ins Zimmer braucht eine gesonderte Prüfung.
+
+| Modell und Ansicht | Pfad | Bilder/s im Mittel | Median aus Bildabständen in Bildern/s | p95 in ms | Geometrie erneut übertragen |
+|---|---|---:|---:|---:|---:|
+| Haus am Hof · Übersicht | WGPU | 60,30 | 59,98 | 16,89 | 0 |
+| Haus am Hof · Übersicht | CPU | 59,77 | 60,01 | 17,45 | 0 |
+| Haus am Hof · Annäherung | WGPU | 60,32 | 59,98 | 16,85 | 0 |
+| Haus am Hof · Annäherung | CPU | 39,08 | 30,93 | 33,98 | 0 |
+| Büropark XXL · Übersicht | WGPU | 60,37 | 59,95 | 16,95 | 0 |
+| Büropark XXL · Übersicht | CPU | 31,12 | 30,06 | 34,19 | 0 |
+| Büropark XXL · Annäherung | WGPU | 60,37 | 59,96 | 17,12 | 0 |
+| Büropark XXL · Annäherung | CPU | 29,70 | 30,02 | 49,83 | 0 |
+| Büropark XXL · Übersicht mit Rechenlast | WGPU | 60,46 | 59,95 | 17,52 | 0 |
+| Büropark XXL · Annäherung mit Rechenlast | WGPU | 60,48 | 59,98 | 17,97 | 0 |
+| Komplexmodell · Übersicht | WGPU | 60,32 | 60,04 | 18,48 | 0 |
+| Komplexmodell · Annäherung | WGPU | 60,25 | 59,90 | 18,11 | 0 |
+
+Das Komplexmodell zeigte nach 1.071,35 ms die erste bedienbare Geometrie, nach 4.673,22 ms den vollständigen Stand. Zum Ende der Annäherung gelangten 10.737 von 3.721.475 Körperinstanzen dieser Detaillierungsstufe in 133 Zeichenaufrufen zur Ausgabe. Instanzen beschreiben Teilkörper und dürfen nicht mit der Anzahl von BIM-Objekten gleichgesetzt werden. Der Büropark mit 107.904 Objekten brauchte in der separaten Kurzprobe mit paralleler Raumberechnung 299,01 ms bis zur bedienbaren und 742,18 ms bis zur vollständigen Ansicht.
+
+Übersicht des Komplexmodells (`Komplex/Komplex-GPU-Gesamt-Ruhe.png`, lokal) · Fassadenansicht (`Komplex/Komplex-GPU-Zoom-Bewegung.png`, lokal) · XXL auf der GPU (`Referenz/XXL-GPU-Gesamt-Ruhe.png`, lokal) · XXL auf der CPU (`Referenz/XXL-CPU-Gesamt-Ruhe.png`, lokal)
+
+Die erste bedienbare 3D-Geometrie enthält bei großen Modellen eine schnelle Darstellung der Wände, Öffnungen und Platten. Konstruktive Anschlüsse und Beschläge werden im Hintergrund berechnet. Der erste Aufbau beginnt mit dem Modellwechsel einschließlich Erzeugung des synthetischen Modells im Arbeitsspeicher. Davon zu unterscheiden sind der Programmstart, das Öffnen einer [großen KPLAN-Datei](../KER-09/Pruefbericht.md) und die reine Navigation nach dem Aufbau.
+
+## Sichtbarkeit
+
+Die [räumliche Unterteilung](../../src/raum/gpu/sicht.rs) sortiert Körper nach dreidimensionaler Lage. Für die Sichtprüfung zählt die gesamte Ausdehnung eines Blocks. An Bildrändern bleibt ein Sicherheitsspielraum. Nur vollständig von einer geschlossenen rechteckigen Platte verdeckte Bereiche entfallen. Bei einer schiefen Platte oder einer Treppenöffnung wird diese Abkürzung nicht verwendet. Drehen und Annähern verwenden dieselben Geometriepuffer. Unveränderte Grundrisse ruhender Geschosse werden zwischen den Modellständen geteilt. Das vollständige CPU-Bild steht weiterhin über die Auswahl in der 3D-Fläche zur Verfügung.
+
+## Vom Gesamtmodell ins Zimmer
+
+Zusätzliche Windows-Messung mit dem optimierten Entwicklungsstand 0.9.7 „Geschosse-1“ (SHA-256 `C3D12559A1EF50876718D2F971F8B647549DB31D83F8015759C08391EAA34168`). Beide Läufe bewegen die Kamera aus der Übersicht bis in einen Raum im obersten Geschoss bei geöffnetem Dach. Das echte Fenster misst 1920 × 1200 Pixel einschließlich Werkzeugleisten. Bei der Zielposition entsprechen 88,59 Pixel einem Meter. Die Fahrt beginnt am bereits aufgebauten Modell. Dateizeit, Mausklick bis Monitorbild und Rechnerleistung anderer Systeme sind damit nicht gemessen.
+
+| Synthetisches Modell | Orbitalbewegung, Median | Bildintervall p95 | Annäherung, Median | Bildintervall p95 | Leuchte im Ziel | Lagefehler im Bild |
+|---|---:|---:|---:|---:|---|---:|
+| 107.904 Objekte (`Zimmer-XXL/Messung.json`, lokal) | 59,99/s | 17,35 ms | 59,98/s | 17,20 ms | #106201 im 7. OG (`Zimmer-XXL/XXL-GPU-Zoom-Bewegung.png`, lokal) | 0,51 px |
+| 500.000 Objekte (`Zimmer-Komplex/Messung.json`, lokal) | 59,90/s | 18,49 ms | 60,06/s | 18,76 ms | #498108 im 24. OG (`Zimmer-Komplex/Komplex-GPU-Zoom-Bewegung.png`, lokal) | 0,50 px |
+
+Der größere Fall hat 3.721.475 Zeicheninstanzen. Am Ziel werden noch 1.943 Instanzen berücksichtigt. Bei den vier Kamerafahrten wurde die unveränderte Geometrie kein zweites Mal auf die GPU übertragen. [Zimmer.cjs](Zimmer.cjs) liest Messreihen und PNGs unabhängig, projiziert die tatsächlichen Modellkoordinaten der Leuchte und vergleicht den erwarteten Ort mit dem farbigen Symbol. Die Gegenprobe (`Zimmer-Gegenprobe.json`, lokal) enthält beide Ergebnisse. Ein halber Pixel Abweichung am Schwerpunkt ist plausibel. Das ist eine Kontrolle der Darstellung, keine Vermessungsgenauigkeit.
+
+[Grenzfälle für die Sichtbarkeit](../../src/raum/gpu/sicht.rs) prüfen zusätzlich einen nur teilweise sichtbaren Block am Bildrand, eine darunterliegende Ebene mit Treppenloch, geschlossene Platten und schräg liegende Körper. Die Bewegung in den Raum und die Prüfungen am Rand bilden die Abnahme für GPU-03. Selbst bei erfülltem Kurztest bleibt das unter Dauerlast überschrittene 20-ms-Ziel offen.
+
+Die Aufrufe für diese zwei Fahrten sind `--gpu-raum-xxl` und `--gpu-raum-komplex`. Anschließend im Entwicklungsordner `node Test/GPU-03/Zimmer.cjs` ausführen.
+
+## Nachvollziehen
+
+Aus dem Entwicklungsordner starten die Argumente `--gpu-referenz`, `--gpu-komplex` und `--gpu-dauer-kurz` jeweils einen eigenen Messlauf. Der Langversuch verwendet `--gpu-dauer`. Das Programm schreibt in feste Messordner. Vor einer Wiederholung die vorhandenen Ergebnisse in einen separaten Ordner kopieren. Für den Langversuch wurde zusätzlich [Umgebung.ps1](Umgebung.ps1) verwendet.
+
+```powershell
+node Test/GPU-03/Pruefen.cjs
+node Test/GPU-03/Pruefen.cjs Dauer
+node Test/GPU-03/Last.cjs
+```
+
+[Die Auswertung](Pruefen.cjs) prüft Gerätepfad, reale Bildgrößen, Anzahl der Kamerabewegungen, Kontrast, Bildwechsel und erneute Übertragungen. Für kurze Fahrten wird das 95. Perzentil aus sämtlichen gespeicherten Einzelabständen erneut berechnet. Beim Dauerlauf liefert [Last.cjs](Last.cjs) die Verteilung der Minutenwerte. Vorherige Entwicklungsversuche mit abweichender Auflösung oder unter anderer Last bleiben über separate Ordner im lokalen Prüfarchiv erhalten.

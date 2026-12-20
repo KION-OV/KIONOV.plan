@@ -1,0 +1,21 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.kaufnahme binary
+*.pdf binary
+*.z binary
+*.las binary
+*.laz binary
+*.e57 binary
+*.ply binary
+*.heic binary
+*.mp4 binary
+*.mov binary
+*.ifc -text
+*.json -text
+*.svg -text
+*.csv -text
+*.kbild -text
+*.wgsl text eol=lf

@@ -1,0 +1,443 @@
+//! Verknüpfte Blätter. Papiergrößen, Ausschnitte und Stifte in Millimetern.
+//! Gespeichert sind die Quellen und die Platzierung. Zeichenbefehle entstehen
+//! bei jedem Aufruf aus dem aktuellen Modell und dem zugehörigen Detailbuch.
+use crate::{
+    app::{bold, txt, Plan, RED, TEAL},
+    ausgabe::{Meta, LANG},
+    detail::{Basis, Book, CUTS},
+    kern::{Doc, Kind, Pt},
+    planblatt::{Drawing, Mark, Page, SIZES},
+};
+use eframe::egui::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+mod druck;
+mod editor;
+mod layout;
+mod revision;
+mod sprache;
+pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
+    layout::pdf(doc, book, &book.sheets)
+}
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sheets {
+    pages: Vec<Sheet>,
+    secondary: Option<usize>,
+    ui: usize,
+    terms: Option<usize>,
+    dates: Option<usize>,
+    numbers: Option<usize>,
+    last: Option<revision::Record>,
+    log: Vec<revision::Entry>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sheet {
+    nr: String,
+    name: String,
+    index: String,
+    format: usize,
+    views: Vec<View>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Source {
+    Plan(usize),
+    Section(usize),
+    Elevation(u8),
+    Detail(u32, usize),
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct View {
+    source: Source,
+    token: String,
+    x: f32,
+    y: f32,
+    scale: u32,
+    pen: f32,
+    #[serde(default)]
+    marks: Vec<Addition>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Addition {
+    a: [f32; 2],
+    b: [f32; 2],
+    text: String,
+    author: String,
+    basis: String,
+}
+impl Source {
+    fn token(self, b: &Book) -> String {
+        match self {
+            Self::Detail(id, _) => b.identity.part("item", id),
+            Self::Plan(ix) | Self::Section(ix) => b.identity.part("storey", ix),
+            _ => String::new(),
+        }
+    }
+    fn scales(self) -> &'static [u32] {
+        match self {
+            Self::Detail(..) => &[5, 10],
+            _ => &[20, 50, 100, 200],
+        }
+    }
+    fn label(self, m: &Meta, b: &Book) -> String {
+        match self {
+            Self::Plan(ix) => format!(
+                "{}  ·  {}",
+                m.t("Grundriss", "Pianta", "Floor plan", "Plan"),
+                b.level_label(ix, m.lang, false)
+            ),
+            Self::Section(ix) => format!(
+                "{} A–A  ·  {}",
+                m.t("Schnitt", "Sezione", "Section", "Coupe"),
+                b.level_label(ix, m.lang, false)
+            ),
+            Self::Elevation(dir) => format!(
+                "{}  ·  {}",
+                m.t("Ansicht", "Prospetto", "Elevation", "Façade"),
+                [
+                    m.t("Süd", "Sud", "South", "Sud"),
+                    m.t("West", "Ovest", "West", "Ouest"),
+                    m.t("Nord", "Nord", "North", "Nord"),
+                    m.t("Ost", "Est", "East", "Est")
+                ]
+                .get(dir as usize)
+                .unwrap_or(&"–")
+            ),
+            Self::Detail(id, ix) => {
+                let title = [
+                    m.t("Sohlbank", "Davanzale", "Sill", "Appui"),
+                    m.t("Laibung", "Spalletta", "Jamb", "Tableau"),
+                    m.t("Sturz", "Architrave", "Head", "Linteau"),
+                    m.t("Sockel", "Zoccolo", "Base", "Soubassement"),
+                    m.t("Deckenrand", "Bordo solaio", "Slab edge", "Rive de dalle"),
+                ];
+                format!(
+                    "D{:02}  {}  ·  {}-{id:02}",
+                    ix + 1,
+                    title.get(ix).unwrap_or(&"–"),
+                    if ix < 3 { "F" } else { "W" }
+                )
+            }
+        }
+    }
+}
+impl View {
+    fn new(source: Source, b: &Book, x: f32, y: f32, scale: u32) -> Self {
+        Self {
+            source,
+            token: source.token(b),
+            x,
+            y,
+            scale,
+            pen: 0.25,
+            marks: Vec::new(),
+        }
+    }
+}
+fn valid_text(t: &str, n: usize) -> bool {
+    t.chars().count() <= n && !t.chars().any(|c| c.is_control())
+}
+impl Sheets {
+    pub(crate) fn reorder_levels(
+        &mut self,
+        before: &Book,
+        positions: &[Option<usize>],
+    ) -> (usize, usize) {
+        let (mut moved, mut missing) = (0, 0);
+        for v in self.pages.iter_mut().flat_map(|p| &mut p.views) {
+            if v.source.token(before) != v.token {
+                continue;
+            }
+            if let Source::Plan(ix) | Source::Section(ix) = &mut v.source {
+                if let Some(next) = positions.get(*ix).copied().flatten() {
+                    moved += usize::from(*ix != next);
+                    *ix = next;
+                } else {
+                    missing += 1
+                }
+            }
+        }
+        (moved, missing)
+    }
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        revision::validate(self)?;
+        if self.pages.len() > 48
+            || self.ui > 3
+            || [self.secondary, self.dates, self.terms, self.numbers]
+                .into_iter()
+                .flatten()
+                .any(|l| l > 3)
+        {
+            return Err("Planbuch hat zu viele Blätter oder eine unbekannte Sprache.".into());
+        }
+        let mut ids = BTreeSet::new();
+        for p in &self.pages {
+            if !valid_text(&p.nr, 16)
+                || p.nr.trim().is_empty()
+                || !ids.insert(p.nr.trim().to_lowercase())
+                || !valid_text(&p.name, 64)
+                || p.name.trim().is_empty()
+                || !valid_text(&p.index, 12)
+                || p.format >= SIZES.len()
+                || p.views.len() > 24
+            {
+                return Err(
+                    "Blattnummern müssen eindeutig sein. Blattname, Index und Format prüfen."
+                        .into(),
+                );
+            }
+            for v in &p.views {
+                let ok = match v.source {
+                    Source::Plan(i) | Source::Section(i) => i < crate::gebaeude::MAX_LEVELS,
+                    Source::Elevation(i) => i < 4,
+                    Source::Detail(id, c) => id != 0 && c < CUTS.len(),
+                };
+                if !ok
+                    || !valid_text(&v.token, 140)
+                    || !v.source.scales().contains(&v.scale)
+                    || !(0.1..=1.).contains(&v.pen)
+                    || ![v.x, v.y].iter().all(|t| t.abs() <= 2000.)
+                    || v.marks.len() > 128
+                {
+                    return Err(format!("{} · Ungültiger Ausschnitt.", p.nr));
+                }
+                for n in &v.marks {
+                    if !n.a.iter().chain(n.b.iter()).all(|q| q.abs() < 100_000.)
+                        || !valid_text(&n.text, 80)
+                        || !valid_text(&n.author, 128)
+                        || !valid_text(&n.basis, 128)
+                    {
+                        return Err("Ergänzung am Ausschnitt prüfen.".into());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn first(b: &Book) -> Self {
+        Self {
+            pages: vec![Sheet {
+                nr: "A-01".into(),
+                name: "Übersicht".into(),
+                index: b.meta.revision.clone(),
+                format: b.meta.format.min(2),
+                views: vec![View::new(Source::Plan(b.index()), b, 18., 29., 100)],
+            }],
+            ..Default::default()
+        }
+    }
+    fn demo(b: &Book) -> Self {
+        let view = |s, x, y, scale| View::new(s, b, x, y, scale);
+        let page = |nr: &str, name: &str, format, views| Sheet {
+            nr: nr.into(),
+            name: name.into(),
+            format,
+            index: "A".into(),
+            views,
+        };
+        Self {
+            pages: vec![
+                page(
+                    "A-01",
+                    "Grundriss und Schnitt",
+                    1,
+                    vec![
+                        view(Source::Plan(0), 18., 29., 50),
+                        view(Source::Section(0), 333., 29., 100),
+                        view(Source::Elevation(0), 337., 186., 100),
+                    ],
+                ),
+                page(
+                    "A-02",
+                    "Hof und Obergeschoss",
+                    1,
+                    vec![
+                        view(Source::Plan(1), 18., 29., 50),
+                        view(Source::Elevation(1), 340., 29., 100),
+                        view(Source::Detail(18, 1), 334., 167., 5),
+                    ],
+                ),
+                page(
+                    "D-01",
+                    "Fenster am Hof",
+                    1,
+                    vec![
+                        view(Source::Detail(18, 0), 14., 30., 5),
+                        view(Source::Detail(18, 1), 211., 30., 5),
+                        view(Source::Detail(18, 2), 404., 30., 5),
+                        view(Source::Section(0), 20., 195., 100),
+                        view(Source::Elevation(1), 297., 195., 100),
+                    ],
+                ),
+                page(
+                    "D-02",
+                    "Sockel und Deckenrand",
+                    0,
+                    vec![
+                        view(Source::Detail(6, 3), 18., 31., 10),
+                        view(Source::Detail(42, 4), 218., 31., 10),
+                    ],
+                ),
+            ],
+            ..Default::default()
+        }
+    }
+}
+#[derive(Default)]
+pub struct Editor {
+    pub open: bool,
+    draft: Sheets,
+    start: Sheets,
+    /// Beim Öffnen gezeigter Stand. Ein vorbereitetes erstes Blatt ist noch
+    /// keine eigene Eingabe und darf den Wechsel nicht aufhalten.
+    vorlage: Sheets,
+    page: usize,
+    active: usize,
+    message: String,
+    discard: bool,
+    anchor: Option<Pos2>,
+    addition: bool,
+    first_point: Option<Pos2>,
+    caption: String,
+    review: Option<revision::Release>,
+}
+// Verweise bleiben auch nach einer Umnummerierung an ihre Herkunft gebunden.
+impl Sheets {
+    pub(crate) fn impact_sample(b: &Book) -> Self {
+        let mut a = Self::first(b);
+        a.pages[0]
+            .views
+            .push(View::new(Source::Detail(125, 1), b, 330., 34., 5));
+        a.pages[0].name = "Erdgeschoss und Laibung".into();
+        a.pages[0].format = 1;
+        a.pages.push(Sheet {
+            nr: "A-02".into(),
+            name: "Obergeschoss".into(),
+            index: b.meta.revision.clone(),
+            format: 1,
+            views: vec![View::new(Source::Plan(2), b, 18., 29., 100)],
+        });
+        a.pages.push(Sheet {
+            nr: "A-03".into(),
+            name: "Gebäudeschnitt".into(),
+            index: b.meta.revision.clone(),
+            format: 1,
+            views: vec![View::new(Source::Section(b.index()), b, 18., 29., 100)],
+        });
+        a
+    }
+    pub(crate) fn affected_views(
+        &self,
+        b: &Book,
+        level: usize,
+        wall: u32,
+        openings: &[&crate::kern::Item],
+    ) -> Vec<crate::folgen::Drawing> {
+        let mut found = Vec::new();
+        for (page, p) in self.pages.iter().enumerate() {
+            for (slot, v) in p.views.iter().enumerate() {
+                let (direct, id) = match v.source {
+                    Source::Plan(ix) if ix == level => (true, None),
+                    Source::Detail(id, _) if id == wall || openings.iter().any(|o| o.id == id) => {
+                        (true, Some(id))
+                    }
+                    Source::Section(_) | Source::Elevation(_) => (false, None),
+                    _ => continue,
+                };
+                if v.token != v.source.token(b) {
+                    continue;
+                }
+                let axis = matches!(v.source, Source::Section(_)).then_some(b.section);
+                let layout = crate::folgen::checksum(&(
+                    &p.nr,
+                    &p.index,
+                    p.format,
+                    &p.name,
+                    v,
+                    axis,
+                    id.and_then(|i| b.windows.get(&i)),
+                ))
+                .unwrap_or_default();
+                found.push(crate::folgen::Drawing {
+                    page,
+                    slot,
+                    layout,
+                    direct,
+                    id,
+                    nr: p.nr.clone(),
+                    index: p.index.clone(),
+                    label: v.source.label(&b.meta, b),
+                });
+            }
+        }
+        found
+    }
+}
+impl Plan {
+    pub(crate) fn inspect_view(&mut self, v: &crate::folgen::Drawing) {
+        if self.sheets.pending() {
+            self.note(
+                "Bitte zuerst die Änderungen am Planblatt abschließen.",
+                true,
+            );
+            return;
+        }
+        self.open_sheets();
+        if self
+            .sheets
+            .draft
+            .pages
+            .get(v.page)
+            .and_then(|p| p.views.get(v.slot))
+            .is_some()
+        {
+            self.sheets.page = v.page;
+            self.sheets.active = v.slot;
+        }
+    }
+}
+impl Editor {
+    pub fn pending(&self) -> bool {
+        self.open && self.draft != self.vorlage
+    }
+}
+impl Plan {
+    pub fn open_sheets(&mut self) {
+        if self.sheets.open {
+            return;
+        }
+        let start = self.book.sheets.clone();
+        let draft = if start.pages.is_empty() {
+            Sheets::first(&self.book)
+        } else {
+            start.clone()
+        };
+        self.sheets = Editor {
+            open: true,
+            vorlage: draft.clone(),
+            draft,
+            start,
+            ..Default::default()
+        };
+    }
+    pub fn sample_sheets(&mut self) {
+        self.sample_workshop();
+        self.book.section = Some(crate::querschnitt::Axis {
+            a: Pt::new(-1., 1.4),
+            b: Pt::new(13., 1.4),
+        });
+        self.book.sheets = Sheets::demo(&self.book);
+        self.saved_book = self.book.clone();
+        self.open_sheets();
+    }
+}

@@ -1,0 +1,440 @@
+//! Statische Geräteformate. Keine Kamerakoordinaten, keine Bildpuffer.
+//! Acht Ecken eines Mauerkörpers entstehen aus zwei XY-Paaren je Kante
+//! und vier Höhen. Dadurch passen auch geneigte Treppenwangen hinein.
+use super::*;
+use crate::raum::{mix, Brick, DARK, METAL, WHITE};
+
+pub(super) const INDICES: [u16; 30] = [
+    4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+];
+macro_rules! layout {
+    ($ty:ident,$step:ident,$($n:literal=>$format:ident),+) => {
+        impl $ty {
+            pub(super) fn layout()->w::VertexBufferLayout<'static>{
+                const ATTRIBUTES:&[w::VertexAttribute]=&w::vertex_attr_array![$($n=>$format),+];
+                w::VertexBufferLayout{array_stride:std::mem::size_of::<Self>() as _,step_mode:w::VertexStepMode::$step,attributes:ATTRIBUTES}
+            }
+        }
+    };
+}
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Body {
+    front: [f32; 4],
+    back: [f32; 4],
+    levels: [f32; 4],
+    rgb: [u8; 4],
+    pub owner: u32,
+}
+layout!(Body,Instance,0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Unorm8x4,4=>Uint32);
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Point {
+    pub(super) p: [f32; 3],
+    pub(super) rgb: [u8; 4],
+}
+layout!(Point,Vertex,0=>Float32x3,1=>Unorm8x4);
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Placement {
+    pub xyz: [f32; 3],
+    pub axis: [f32; 2],
+    pub id: u32,
+}
+layout!(Placement,Instance,2=>Float32x3,3=>Float32x2,4=>Uint32);
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Glass {
+    a: [f32; 4],
+    b: [f32; 4],
+    pub owner: u32,
+}
+layout!(Glass,Instance,0=>Float32x4,1=>Float32x4,2=>Uint32);
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub(super) struct Symbol {
+    a: [f32; 4],
+    b: [f32; 3],
+    rgb: [u8; 4],
+    pub owner: u32,
+}
+layout!(Symbol,Instance,0=>Float32x4,1=>Float32x3,2=>Unorm8x4,3=>Uint32);
+
+#[derive(Default)]
+pub(super) struct Mesh {
+    pub links: teil::Links,
+    pub shared: instanzen::Shared,
+    pub index: sicht::Index,
+    pub bodies: Vec<Body>,
+    pub ranges: Vec<(f32, u32)>,
+    pub faces: Vec<Point>,
+    pub glass: Vec<Glass>,
+    pub overlays: Vec<Symbol>,
+    pub strokes_at: [u32; 2],
+}
+fn rgba([r, g, b]: Rgb) -> [u8; 4] {
+    [r, g, b, 255]
+}
+fn pt(v: V) -> [f32; 3] {
+    [v.0, v.1, v.2]
+}
+fn point(v: V, t: f32) -> [f32; 4] {
+    [v.0, v.1, v.2, t]
+}
+impl Mesh {
+    pub(super) fn safe(&self, limit: u64) -> bool {
+        let finite = |v: &[f32]| v.iter().all(|x| x.is_finite() && x.abs() <= 2e7);
+        let mut count = 0;
+        let mut prev = -1.;
+        for &(scale, end) in &self.ranges {
+            if !scale.is_finite()
+                || scale < 0.
+                || scale < prev
+                || scale > 1e6
+                || end < count
+                || end as usize > self.bodies.len()
+            {
+                return false;
+            }
+            prev = scale;
+            count = end;
+        }
+        count as usize == self.bodies.len()
+            && self.shared.safe(limit)
+            && self.faces.len().is_multiple_of(3)
+            && self.strokes_at[0] <= self.strokes_at[1]
+            && self.strokes_at[1] as usize <= self.overlays.len()
+            && [
+                std::mem::size_of_val(self.bodies.as_slice()),
+                std::mem::size_of_val(self.faces.as_slice()),
+                std::mem::size_of_val(self.overlays.as_slice()),
+                std::mem::size_of_val(self.glass.as_slice()),
+            ]
+            .iter()
+            .all(|&n| n as u64 <= limit)
+            && self
+                .bodies
+                .iter()
+                .all(|b| finite(&b.front) && finite(&b.back) && finite(&b.levels))
+            && self.faces.iter().all(|b| finite(&b.p))
+            && self.glass.iter().all(|b| finite(&b.a) && finite(&b.b))
+            && self.overlays.iter().all(|b| finite(&b.a) && finite(&b.b))
+    }
+}
+impl From<&crate::raum::Pane> for Glass {
+    fn from(p: &crate::raum::Pane) -> Self {
+        let [a, _, b, _] = p.corners;
+        Self {
+            a: point(a, if p.selected { 1. } else { 0. }),
+            b: point(b, 0.),
+            owner: p.owner,
+        }
+    }
+}
+impl From<&crate::raum::Segment> for Symbol {
+    fn from(v: &crate::raum::Segment) -> Self {
+        Self {
+            a: point(v.a, v.weight),
+            b: pt(v.b),
+            rgb: rgba(v.color),
+            owner: v.owner,
+        }
+    }
+}
+impl Body {
+    // In älteren Ansichtsdateien stand in der freien vierten Komponente
+    // immer 255. Die damalige Wandpalette ist von Einbauten getrennt.
+    pub(super) fn restore_skin(&mut self, exploded: bool) {
+        // Ein Geschossfarbton hilft bei auseinandergezogenen Ebenen.
+        // Auf einer geschlossenen Fassade hat er keine Materialbedeutung.
+        if self.rgb[..3] == [210, 223, 230] {
+            if !exploded {
+                self.rgb[..3].copy_from_slice(&WHITE)
+            }
+            self.rgb[3] = 0;
+            return;
+        }
+        if let [r, g, b, 255] = self.rgb {
+            if matches!(
+                [r, g, b],
+                WHITE
+                    | [247, 248, 244]
+                    | [164, 180, 189]
+                    | [230, 199, 139]
+                    | [155, 166, 175]
+                    | [212, 184, 139]
+                    | [187, 197, 196]
+            ) {
+                self.rgb[3] = 0;
+            }
+        }
+    }
+}
+impl From<&Brick> for Body {
+    fn from(b: &Brick) -> Self {
+        let [a, b1, c, d] = b.floor;
+        Self {
+            front: [a.0, a.1, b1.0, b1.1],
+            back: [c.0, c.1, d.0, d.1],
+            levels: [a.2, b1.2, b.top - b.rise, b.top],
+            rgb: [
+                b.color[0],
+                b.color[1],
+                b.color[2],
+                if b.skin { 0 } else { 255 },
+            ],
+            owner: b.owner,
+        }
+    }
+}
+// Nur Objekte entfernen, deren zweitgrößte Abmessung einen halben
+// Bildpunkt unterschreitet. Außenhaut, Schichten, Fensterbänke, Auswahl,
+// Türblätter und Treppen bleiben bei jeder Vergrößerung vollständig.
+pub(super) fn bucket(b: &Brick) -> usize {
+    if b.color != METAL && b.color != DARK && b.color != WHITE {
+        return 0;
+    }
+    let [a, f, c, d] = b.floor;
+    let x = (f - a).len().max((c - d).len());
+    let y = (d - a).len().max((c - f).len());
+    let h = b.top - a.2;
+    let side = x.min(y).max(x.max(y).min(h));
+    if side >= 0.15 || b.color == WHITE {
+        0
+    } else if side >= 0.063 {
+        1
+    } else if side >= 0.032 {
+        2
+    } else {
+        3
+    }
+}
+impl Mesh {
+    pub(super) fn new(sc: &Scene, fast: &Preview, limit: u64) -> Option<Self> {
+        // Die Grenzen gelten je Puffer. Übergrößen gehen vor dem ersten
+        // Upload an den bestehenden CPU-Pfad, niemals nur als Teilbild.
+        let mut points = sc.volumes.len().checked_mul(3)?;
+        let mut strokes = sc.markers.len().checked_add(sc.lines.len())?;
+        for deck in &sc.decks {
+            let edges = deck.outline.len() + if deck.well.is_some() { 4 } else { 0 };
+            let count = deck.finish.as_ref().map_or(deck.triangles.len(), |faces| faces.len());
+            points = points.checked_add(count.checked_mul(3)?.checked_add(edges * 12)?)?;
+            strokes = strokes.checked_add(edges)?;
+        }
+        let sizes = [
+            (sc.bricks.len(), std::mem::size_of::<Body>()),
+            (sc.panes.len(), std::mem::size_of::<Glass>()),
+            (points, std::mem::size_of::<Point>()),
+            (strokes, std::mem::size_of::<Symbol>()),
+        ];
+        let mut total = 0_u64;
+        for (len, size) in sizes {
+            let bytes = len.checked_mul(size)? as u64;
+            if bytes > limit || len > u32::MAX as usize {
+                return None;
+            }
+            total = total.checked_add(bytes)?;
+        }
+        if total > 320 * 1024 * 1024 {
+            return None;
+        }
+        let mut m = Self::default();
+        let heavy = sc.bricks.len() > 12_000;
+        let (shared, skip) = instanzen::Shared::classify(sc, heavy, instanzen::enabled());
+        let link = !sc.walls.is_empty();
+        if link {
+            m.links.body = vec![u32::MAX; sc.bricks.len()];
+            m.links.stroke = vec![u32::MAX; sc.lines.len()];
+        }
+        let remaining = sc.bricks.len().checked_sub(shared.original_count())?;
+        if !shared.safe(limit) {
+            return None;
+        }
+        m.shared = shared;
+        m.bodies.try_reserve_exact(remaining).ok()?;
+        let keep = |i: usize| !skip.get(i).copied().unwrap_or(false);
+        m.faces.try_reserve_exact(points).ok()?;
+        m.glass.try_reserve_exact(sc.panes.len()).ok()?;
+        m.overlays.try_reserve_exact(strokes).ok()?;
+        if heavy {
+            m.index = sicht::Index::with_decks(sc);
+            let mut cells: Vec<_> = sc
+                .bricks
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| keep(*i))
+                .map(|(i, b)| {
+                    let cell = sicht::Index::key(b);
+                    let key = if m.shared.groups.is_empty() {
+                        cell
+                    } else {
+                        m.index.around(cell)
+                    };
+                    ((bucket(b), key), i as u32)
+                })
+                .collect();
+            cells.sort_unstable();
+            if link {
+                for (slot, (_, i)) in cells.iter().enumerate() {
+                    m.links.body[*i as usize] = slot as u32
+                }
+            }
+            let mut start = 0;
+            for (ix, s) in [0., 4., 8., 16.].into_iter().enumerate() {
+                let end = cells.partition_point(|((tier, _), _)| *tier <= ix);
+                for block in cells[start..end].chunk_by(|a, b| a.0 == b.0) {
+                    let batch = block.iter().map(|&(_, i)| &sc.bricks[i as usize]);
+                    m.bodies.extend(batch.clone().map(Body::from));
+                    m.index.block(batch.copied(), m.bodies.len() as u32);
+                }
+                start = end;
+                m.ranges.push((s, m.bodies.len() as u32));
+            }
+        } else {
+            for (i, b) in sc.bricks.iter().enumerate().filter(|(i, _)| keep(*i)) {
+                if link {
+                    m.links.body[i] = m.bodies.len() as u32
+                }
+                m.bodies.push(Body::from(b))
+            }
+            m.ranges.push((0., m.bodies.len() as u32));
+        }
+        // Rückwärts beginnen, damit das Dach in der geschlossenen Ansicht
+        // verdeckte Geschosse gleich bei der Tiefenprüfung abweist.
+        for deck in sc.decks.iter().rev() {
+            m.deck(deck);
+        }
+        // CPU-Vorschau enthält bereits Licht. Putz im Shader erhält die
+        // ursprüngliche Farbe und dieselbe Lichtfunktion wie Wandsegmente.
+        for (&(tri, rgb, _), &(_, source)) in fast.volumes.iter().zip(&sc.volumes) {
+            m.tri(
+                tri,
+                if matches!(source, WHITE | [247, 248, 244]) {
+                    source
+                } else {
+                    rgb
+                },
+            );
+        }
+        m.glass.extend(sc.panes.iter().map(Glass::from));
+        for (i, seg) in sc
+            .lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !heavy || l.weight >= 1.)
+        {
+            if link {
+                m.links.stroke[i] = m.overlays.len() as u32
+            }
+            m.overlays.push(Symbol::from(seg))
+        }
+        for selected in [true, false] {
+            for (marker, &(v, kind, picked)) in sc.markers.iter().enumerate() {
+                if picked != selected {
+                    continue;
+                }
+                let light = kind == Kind::Light;
+                let rgb = if picked {
+                    PETROL
+                } else if light {
+                    [165, 85, 11]
+                } else {
+                    [11, 100, 121]
+                };
+                m.overlays.push(Symbol {
+                    owner: sc.marker_ids.get(marker).copied().unwrap_or(0),
+                    a: point(v, if light { -1. } else { -2. }),
+                    b: [if picked { 1. } else { 0. }, 0., 0.],
+                    rgb: rgba(rgb),
+                });
+            }
+            if selected {
+                m.strokes_at[0] = m.overlays.len() as u32;
+            }
+        }
+        m.strokes_at[1] = m.overlays.len() as u32;
+        if heavy {
+            for (i, seg) in sc.lines.iter().enumerate().filter(|(_, l)| l.weight < 1.) {
+                if link {
+                    m.links.stroke[i] = m.overlays.len() as u32
+                }
+                m.overlays.push(Symbol::from(seg))
+            }
+        } else {
+            m.strokes_at[0] = m.strokes_at[1];
+        }
+        Some(m)
+    }
+    fn line(&mut self, a: V, b: V, width: f32, rgb: Rgb) {
+        self.overlays.push(Symbol {
+            owner: 0,
+            a: point(a, width),
+            b: pt(b),
+            rgb: rgba(rgb),
+        });
+    }
+    fn tri(&mut self, t: [V; 3], rgb: Rgb) {
+        self.faces.extend(t.map(|v| Point {
+            p: pt(v),
+            rgb: if matches!(rgb, WHITE | [247, 248, 244]) {
+                [rgb[0], rgb[1], rgb[2], 0]
+            } else {
+                rgba(rgb)
+            },
+        }));
+    }
+    fn deck(&mut self, d: &Deck) {
+        if d.triangles.is_empty() || d.outline.len() < 3 {
+            return;
+        }
+        let (surface, concrete, trim) = if d.roof {
+            ([164, 184, 194], [104, 128, 144], [71, 97, 114])
+        } else if d.active {
+            ([241, 232, 212], [88, 155, 167], PETROL)
+        } else {
+            ([232, 231, 222], [146, 166, 178], [185, 193, 192])
+        };
+        if let Some(faces) = &d.finish {
+            for face in faces.iter() {
+                self.tri(face.triangle, face.color(surface));
+            }
+        } else {
+            for t in &d.triangles {
+                self.tri(t.map(|p| p.z(d.top)), surface);
+            }
+        }
+        for (ring, inside) in [
+            (d.outline.as_slice(), false),
+            (
+                d.well.as_ref().map(|q| q.as_slice()).unwrap_or_default(),
+                true,
+            ),
+        ] {
+            let edges = || {
+                ring.iter()
+                    .copied()
+                    .zip(ring.iter().copied().cycle().skip(1))
+            };
+            let sign = edges().map(|(a, b)| a.side().dot(b)).sum::<f32>().signum()
+                * if inside { -1. } else { 1. };
+            for (a, b) in edges() {
+                let e = b - a;
+                if e.len() < 0.00001 {
+                    continue;
+                }
+                let light = (e.side() * (-sign / e.len())).dot(V(-0.49, 0.81, 0.));
+                for (lo, hi, rgb) in [(d.low, d.joint, concrete), (d.joint, d.trim_top(), trim)] {
+                    if hi <= lo {
+                        continue;
+                    }
+                    let color = mix(rgb, DARK, 0.22 - light * 0.16);
+                    self.tri([a.z(lo), b.z(lo), b.z(hi)], color);
+                    self.tri([a.z(lo), b.z(hi), a.z(hi)], color);
+                }
+                if d.active {
+                    self.line(a.z(d.top), b.z(d.top), 1.55, [0, 125, 144]);
+                }
+            }
+        }
+    }
+}

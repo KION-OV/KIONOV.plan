@@ -1,0 +1,943 @@
+use super::*;
+use crate::{
+    app::{bold, sem, txt, EDGE, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE},
+    detail_ui::button,
+    gebaeude::name,
+};
+use eframe::egui::*;
+use std::io::Write;
+const GOLD: Color32 = Color32::from_rgb(194, 118, 29);
+#[derive(Default)]
+pub struct Editor {
+    pub open: bool,
+    pub tab: usize,
+    base: Option<(Doc, Book)>,
+    floor: usize,
+    choice: usize,
+    joint: usize,
+    pub(super) draft: Settings,
+    model: Model,
+    run: Option<Run>,
+    /// RECH-01. Bleibt über mehrere Rechnungen erhalten, damit nur abhängige
+    /// Ergebnisse neu entstehen und frühere Läufe im Archiv bleiben.
+    stand: crate::rechnung::Rechenstand,
+    review: folgen::Review,
+    message: String,
+    error: String,
+}
+impl Editor {
+    pub fn pending(&self) -> bool {
+        self.open
+            && self
+                .base
+                .as_ref()
+                .is_some_and(|(_, b)| self.draft != b.analysis)
+    }
+    pub(super) fn start(d: &Doc, b: &Book) -> Self {
+        let model = Model::from_plan(d, b);
+        let draft = b.analysis.clone();
+        let run = draft
+            .current(&model)
+            .then(|| Run::new(&model, &draft, d, b));
+        let floor = b.index();
+        let choice = model
+            .zones
+            .iter()
+            .position(|z| z.floor == floor)
+            .unwrap_or(0);
+        Self {
+            open: true,
+            base: Some((d.clone(), b.clone())),
+            floor,
+            choice,
+            draft,
+            model,
+            run,
+            ..Self::default()
+        }
+    }
+    fn current(&self) -> Option<&Run> {
+        self.run
+            .as_ref()
+            .filter(|_| self.draft.current(&self.model))
+    }
+    pub(super) fn calculate(&mut self) -> Result<(), String> {
+        self.draft.validate()?;
+        let (d, b) = self.base.as_ref().ok_or("Kein Modell geladen.")?;
+        let mut run = Run::new(&self.model, &self.draft, d, b);
+        run.rechenstand = rechenstand::fortschreiben(&mut self.stand, &self.model, &self.draft)
+            .map(|_| self.stand.clone());
+        self.draft.history = b.analysis.history.clone();
+        self.draft.mark(&self.model);
+        self.run = Some(run);
+        self.message.clear();
+        self.error.clear();
+        Ok(())
+    }
+    pub(super) fn apply(&self, p: &mut Plan) -> Result<(), String> {
+        let (d, prior) = self.base.as_ref().ok_or("Kein Modell geladen.")?;
+        if !prior.equivalent(d, &p.book, &p.doc) {
+            return Err("Modell wurde geändert. Analyse neu öffnen.".into());
+        }
+        self.draft.validate()?;
+        let mut b = p.book.clone();
+        b.analysis = self.draft.clone();
+        p.try_commit_all(p.doc.clone(), b, false)?;
+        Ok(())
+    }
+    fn save(&self) -> Result<String, String> {
+        let data = report(&self.model, &self.draft, self.current())?;
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("KIONOV-Analyse.json")
+            .add_filter("JSON", &["json"])
+            .save_file()
+        else {
+            return Ok(String::new());
+        };
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    "Datei existiert. Bitte neuen Namen wählen.".to_string()
+                } else {
+                    e.to_string()
+                }
+            })?;
+        f.write_all(data.as_bytes())
+            .and_then(|_| f.sync_all())
+            .map_err(|e| e.to_string())?;
+        Ok("Analysemodell lokal gespeichert.".into())
+    }
+    fn hint(&self) -> (&str, Color32) {
+        if !self.error.is_empty() {
+            return (&self.error, RED);
+        }
+        if !self.message.is_empty() {
+            return (&self.message, TEAL);
+        }
+        if !self.draft.model_hash.is_empty() && !self.draft.current(&self.model) {
+            return (
+                "Ergebnis veraltet. Modell oder Eingaben wurden geändert. Bitte neu berechnen.",
+                RED,
+            );
+        }
+        if self
+            .draft
+            .groups
+            .iter()
+            .any(|g| g.source.starts_with("Synthetisch"))
+        {
+            return ("Synthetische Eingaben aktiv. Vor einer Projektentscheidung Quellen und Randbedingungen ersetzen.",SUB);
+        }
+        (
+            "Entwurf ohne Nachweis. Eingaben gelten für alle Zonen. Fehlende Werte bleiben offen.",
+            SUB,
+        )
+    }
+}
+fn dec(n: f64, d: usize) -> String {
+    format!("{n:.d$}").replace('.', ",")
+}
+fn note(ui: &mut Ui, msg: &str) {
+    ui.label(bold(msg, 13.).color(RED));
+}
+fn numbers(ui: &mut Ui, items: [(&str, String); 3]) {
+    ui.columns(3, |cols| {
+        for (u, (name, v)) in cols.iter_mut().zip(items) {
+            u.label(txt(name));
+            u.label(bold(v, 18.).color(TEAL));
+        }
+    });
+}
+fn group(ui: &mut Ui, s: &mut Settings, k: usize, needed: Option<[bool;8]>) {
+    let (label, fields) = DATA[k];
+    ui.horizontal(|ui| {
+        ui.label(bold(label, 15.).color(NAVY));
+        if s.groups[k].values.is_empty() {
+            if ui.button("Eingeben").clicked() {
+                s.init(k, false);
+            }
+        } else if ui.small_button("Leeren").clicked() {
+            s.groups[k] = Group::default();
+        }
+    });
+    let g = &mut s.groups[k];
+    if g.values.is_empty() {
+        ui.label(txt("Quelle und Werte offen."));
+        ui.separator();
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.add(
+            TextEdit::singleline(&mut g.source)
+                .hint_text("Quelle")
+                .desired_width(214.)
+                .char_limit(90),
+        );
+        ui.add(
+            TextEdit::singleline(&mut g.version)
+                .hint_text("Version")
+                .desired_width(73.)
+                .char_limit(90),
+        );
+    });
+    if k == 3 {
+        ui.horizontal(|ui| {
+            ui.label(txt("Datum"));
+            ui.add(
+                TextEdit::singleline(&mut s.date)
+                    .hint_text("JJJJ-MM-TT")
+                    .desired_width(124.)
+                    .char_limit(10),
+            );
+        });
+    }
+    for (i, (v, &(name, unit, min, max, _))) in g.values.iter_mut().zip(fields).enumerate() {
+        if needed.is_some_and(|mask|!mask[i]){continue;}
+        ui.push_id((k, i), |ui| {
+            ui.horizontal(|ui| {
+                ui.add_sized(vec2(149., 22.), Label::new(txt(name)).wrap());
+                if let Some(n) = &mut v.number {
+                    let step = if matches!(
+                        name,
+                        "Ortzeit inkl. Sommerzeit" | "Minute" | "Betrachtete Tage"
+                    ) {
+                        1.
+                    } else if max > 100. {
+                        0.5
+                    } else {
+                        0.005
+                    };
+                    ui.add_sized(
+                        vec2(64., 22.),
+                        DragValue::new(n)
+                            .speed(step)
+                            .range(min..=max)
+                            .max_decimals(if step == 1. { 0 } else { 4 }),
+                    );
+                    ui.label(txt(unit));
+                    if ui
+                        .small_button("×")
+                        .on_hover_text("Wert offen lassen")
+                        .clicked()
+                    {
+                        v.number = None;
+                    }
+                } else {
+                    if ui.small_button("Wert setzen").clicked() {
+                        v.number = Some(0f64.clamp(min, max));
+                    }
+                    ui.label(txt(unit));
+                }
+            });
+        });
+    }
+    ui.separator();
+}
+fn proof(ui: &mut Ui, e: &Editor) {
+    let d = &e.review.list;
+    ui.label(bold("Bezug und Prüfung", 16.));
+    if !d.baseline.is_empty() {
+        ui.label(txt(format!(
+            "Ausgangslauf {} · Index {}",
+            &d.baseline[..12],
+            if d.revision.is_empty() {
+                "offen"
+            } else {
+                &d.revision
+            }
+        )));
+        ui.label(txt(format!(
+            "Modell {} · Index {}",
+            &d.model[..12],
+            if e.model.revision.is_empty() {
+                "offen"
+            } else {
+                &e.model.revision
+            }
+        )));
+    }
+    if e.pending() {
+        ui.label(bold("Analyseentwurf unbestätigt", 13.).color(RED));
+    }
+    if !d.current && !d.baseline.is_empty() {
+        ui.label(bold("Ergebnis veraltet", 13.).color(RED));
+    }
+    if d.historical {
+        ui.label(txt("Vergleich der beiden letzten Rechenstände."));
+    }
+    ui.separator();
+    ui.label(bold("Offene Prüfschritte", 15.));
+    let mut seen = Vec::new();
+    for rank in &e.review.order {
+        let row = &d.rows[rank.id - 1];
+        if seen.contains(&row.scope) {
+            continue;
+        }
+        seen.push(row.scope);
+        ui.label(bold(format!("{} · #{}", row.scope.title(), rank.id), 13.).color(TEAL));
+        for i in [rank.first - 1, 2 - rank.first] {
+            ui.label(txt(format!("• {}", row.checks[i])));
+        }
+    }
+    ui.separator();
+    ui.label(txt("Die Liste leitet Prüfvorschläge aus den gespeicherten Werten ab. Nur die zuständige Person kann fachlich freigeben."));
+    if e.review.ranked {
+        ui.label(txt("Der lokale Agent hat die Reihenfolge vorgeschlagen. Werte und Prüfschritte stammen aus dem Modellvergleich."));
+    }
+    if d.rows.len() > 24 {
+        ui.label(txt(
+            "Mehr als 24 Unterschiede. Nur die vollständige Regelliste ist verfügbar.",
+        ));
+    }
+    if !e.review.error.is_empty() {
+        note(ui, &e.review.error);
+    }
+}
+fn differences(ui: &mut Ui, e: &Editor) {
+    let d = &e.review.list;
+    ui.label(bold("Folgen der Änderungen", 17.));
+    if d.baseline.is_empty() {
+        ui.label(txt("Zuerst Eingaben und Modell prüfen, berechnen und übernehmen. Der nächste Stand lässt sich danach mit diesem Lauf vergleichen."));
+        return;
+    }
+    if d.rows.is_empty() {
+        ui.label(txt("Keine Änderung gegenüber dem letzten Rechenlauf."));
+        return;
+    }
+    ui.label(txt(format!(
+        "{} Änderungen · {} · fachlich ungeprüft",
+        d.rows.len(),
+        if e.review.ranked {
+            "Lokaler Vorschlag"
+        } else {
+            "Modellvergleich"
+        }
+    )));
+    for rank in &e.review.order {
+        let row = &d.rows[rank.id - 1];
+        ui.add_space(6.);
+        ui.label(bold(format!("#{}   {}", rank.id, row.object), 15.).color(NAVY));
+        ui.label(txt(format!("{} · {}", row.reference, row.scope.title())).color(TEAL));
+        for change in &row.changes {
+            ui.label(RichText::new(change).size(13.));
+        }
+        ui.separator();
+    }
+}
+fn inspector(ui: &mut Ui, e: &mut Editor) {
+    if e.tab==5{return junction_inputs(ui,e);}
+    if e.tab == 4 {
+        return proof(ui, e);
+    }
+    match e.tab {
+        0 => {
+            ui.label(bold("Zonengrenzen", 16.));
+            if e.model.gaps.is_empty() {
+                ui.label(txt(
+                    "Die Wandachsen schließen sich. Raum für Details auswählen.",
+                ));
+            }
+            for q in &e.model.gaps {
+                ui.label(
+                    bold(
+                        format!(
+                            "{} · {} ({:.2} / {:.2}) m",
+                            e.base.as_ref().map_or_else(||name(q.floor),|(_,b)|b.level_name(q.floor)),
+                            q.wall.map_or("Raum".into(), |x| format!("W{x}")),
+                            q.position.x,
+                            q.position.y
+                        ),
+                        12.,
+                    )
+                    .color(RED),
+                );
+                ui.label(txt(&q.reason));
+            }
+            ui.separator();
+            for (i, z) in e
+                .model
+                .zones
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| r.floor == e.floor)
+            {
+                if ui.selectable_label(i == e.choice, &z.name).clicked() {
+                    e.choice = i;
+                }
+                if i != e.choice {
+                    continue;
+                }
+                ui.label(txt(format!(
+                    "{} m² × {} m = {} m³",
+                    dec(z.area, 2),
+                    dec(z.height, 2),
+                    dec(z.volume, 2)
+                )));
+                for f in e.model.faces.iter().filter(|f| f.from == i) {
+                    let to = f.to.map_or("außen", |j| e.model.zones[j].name.as_str());
+                    ui.label(bold(format!("W{} · {to}", f.wall), 12.).color(TEAL));
+                    ui.label(txt(format!(
+                        "{} m² brutto · {} m² opak · {}°",
+                        dec(f.gross, 2),
+                        dec(f.opaque, 2),
+                        dec(f.plan_angle_deg, 0)
+                    )));
+                    for o in &f.openings {
+                        ui.label(txt(format!(
+                            "{} {} · {} m²",
+                            crate::app::name(o.kind),
+                            o.id,
+                            dec(o.area, 2)
+                        )));
+                    }
+                }
+                for f in e.model.horizontal.iter().filter(|f| f.from == i) {
+                    let to = f.to.map_or(
+                        if f.junction {
+                            "Wandanschluss"
+                        } else {
+                            "außen"
+                        },
+                        |j| e.model.zones[j].name.as_str(),
+                    );
+                    ui.label(txt(format!(
+                        "{} · {to} · {} m²",
+                        if f.top { "Decke" } else { "Boden" },
+                        dec(f.area, 2)
+                    )));
+                }
+                ui.separator();
+            }
+            ui.label(txt("Winkel ab Planoben im Uhrzeigersinn. Flächen auf Wandachsen, Böden und Decken auf Innenkanten. Die Höhen folgen dem Geschoss."));
+        }
+        1 => {
+            let mask=(!e.model.parts.is_empty()).then(||e.model.thermal_inputs());
+            if let Some(fields)=mask{
+                ui.label(bold(format!("{} Bauteile zugeordnet",e.model.parts.assignments.len()),15.).color(TEAL));
+                ui.label(txt(if fields.contains(&true){"Nur fehlende Hüllwerte ergänzen."}else{"Die Hüllwerte kommen aus der Bauteilbibliothek."}));
+                ui.separator();
+            }
+            if mask.is_none_or(|fields|fields.contains(&true)){group(ui,&mut e.draft,0,mask);}
+            for k in 1..3 {group(ui, &mut e.draft, k,None);}
+        }
+        2 => {
+            group(ui, &mut e.draft, 3,None);
+            ui.label(txt("Nord 0° liegt oben. Bei 90° liegt Norden rechts. Länge östlich von Greenwich positiv. UTC-Versatz einschließlich Sommerzeit eingeben."));
+        }
+        _ => {
+            group(ui, &mut e.draft, 4,None);
+            ui.label(txt("Nur bestätigte Systemgruppen. Luftkanäle rechteckig, Rohre rund. Für das Rohr zählt die erste Maßangabe als Innendurchmesser."));
+        }
+    }
+}
+fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
+    let m = &e.model;
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
+    let p = ui.painter_at(r);
+    p.rect_filled(r, 8., PAPER);
+    let Some((d, b)) = &e.base else {
+        return;
+    };
+    let d = b.house.as_ref().map_or(d, |x| x.doc(d, e.floor));
+    let walls: Vec<_> = d
+        .items
+        .iter()
+        .filter(|i| i.kind == crate::kern::Kind::Wall)
+        .collect();
+    if walls.is_empty() {
+        p.text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            "Wände zu einer Zone schließen",
+            sem(15.),
+            SUB,
+        );
+        return;
+    }
+    let mut bounds = Rect::NOTHING;
+    for w in &walls {
+        for a in [w.a, w.b] {
+            bounds.extend_with(pos2(a.x as f32, a.y as f32));
+        }
+    }
+    let scale = ((r.width() - 84.) / bounds.width().max(0.1))
+        .min((r.height() - 54.) / bounds.height().max(0.1));
+    let tr = |a: Pt| r.center() + (pos2(a.x as f32, a.y as f32) - bounds.center()) * scale;
+    if let Some(pos) = response.interact_pointer_pos() {
+        if let Some((i, _)) = m
+            .zones
+            .iter()
+            .enumerate()
+            .filter(|(_, z)| z.floor == e.floor)
+            .min_by(|(_, a), (_, b)| {
+                tr(a.center)
+                    .distance(pos)
+                    .total_cmp(&tr(b.center).distance(pos))
+            })
+        {
+            e.choice = i;
+        }
+    }
+    let sun = if e.tab == 2 {
+        e.current().and_then(|r| r.sun.as_ref().ok())
+    } else {
+        None
+    };
+    for (i, z) in m
+        .zones
+        .iter()
+        .enumerate()
+        .filter(|(_, z)| z.floor == e.floor)
+    {
+        let color = if i == e.choice { SOFT } else { WHITE };
+        for tri in crate::platte::dreiecke(&z.contour) {
+            p.add(Shape::convex_polygon(
+                tri.map(tr).to_vec(),
+                color,
+                Stroke::NONE,
+            ));
+        }
+        let a = tr(z.center);
+        if scale > 21. {
+            p.text(
+                a,
+                Align2::CENTER_CENTER,
+                format!("{} m³", dec(z.volume, 1)),
+                sem(if scale < 33. { 11. } else { 13. }),
+                if i == e.choice { TEAL } else { SUB },
+            );
+        }
+    }
+    for w in &walls {
+        p.line_segment(
+            [tr(w.a), tr(w.b)],
+            Stroke::new((w.thick as f32 * scale).clamp(2., 11.), NAVY),
+        );
+    }
+    for f in m.faces.iter().filter(|f| m.zones[f.from].floor == e.floor) {
+        if f.from == e.choice && e.tab == 0 {
+            let offset = vec2(-f.outward.x as f32, -f.outward.y as f32)
+                * (f.thickness as f32 * scale / 2. + 2.);
+            p.line_segment(
+                [tr(f.a) + offset, tr(f.b) + offset],
+                Stroke::new(2f32, TEAL),
+            );
+        }
+        for o in &f.openings {
+            let col = match sun {
+                Some(s) if s.windows.iter().any(|v| v.id == o.id && v.site_m2 > 0.) => GOLD,
+                Some(_) => EDGE,
+                None => Color32::from_rgb(56, 180, 192),
+            };
+            p.line_segment(
+                [tr(o.a), tr(o.b)],
+                Stroke::new((f.thickness as f32 * scale).clamp(3., 11.), col),
+            );
+        }
+    }
+    for g in m.gaps.iter().filter(|g| g.floor == e.floor) {
+        p.circle_filled(tr(g.position), 6., RED);
+        p.circle_filled(tr(g.position), 2.5, WHITE);
+    }
+    if let Some(s) = sun {
+        let at = r.right_top() + vec2(-35., 35.);
+        let north = sonne::rotate(0., 1., s.north_deg);
+        let n = vec2(north.x as f32, north.y as f32);
+        p.arrow(at, n * 19., Stroke::new(2f32, NAVY));
+        p.text(at + n * 28., Align2::CENTER_CENTER, "N", sem(11.), NAVY);
+        let a = r.left_bottom() + vec2(43., -44.);
+        let dir = vec2(s.shadow.x as f32, s.shadow.y as f32);
+        if dir.length() > 1e-6 {
+            p.arrow(a, dir.normalized() * 32., Stroke::new(3f32, GOLD));
+        }
+        p.circle_filled(a, 3., GOLD);
+    }
+}
+// Ergebnisse
+fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
+    if e.tab==5{return junction_list(ui,e);}
+    if e.tab == 4 {
+        return differences(ui, e);
+    }
+    let current = e.current();
+    if e.tab == 0 {
+        let m = &e.model;
+        let rooms = m.zones.iter().filter(|z| z.floor == e.floor).count();
+        let vol = m
+            .zones
+            .iter()
+            .filter(|z| z.floor == e.floor)
+            .map(|z| z.volume)
+            .sum::<f64>();
+        let surface = m
+            .faces
+            .iter()
+            .filter(|f| f.to.is_none() && m.zones[f.from].floor == e.floor)
+            .map(|f| f.gross)
+            .sum::<f64>();
+        numbers(
+            ui,
+            [
+                ("Zonen", rooms.to_string()),
+                ("Raumvolumen", format!("{} m³", dec(vol, 1))),
+                ("Außenwand brutto", format!("{} m²", dec(surface, 1))),
+            ],
+        );
+        ui.add_space(9.);
+        diagram(ui, e, (h - 90.).max(184.));
+        ui.label(txt("Petrol markiert die gewählte Zone. Rote Punkte zeigen offene Stellen. Hüllflächen aus dem Grundriss, freie Körper nur für Schatten."));
+        return;
+    }
+    let Some(run) = current else {
+        let stale = !e.draft.model_hash.is_empty();
+        ui.label(
+            bold(
+                if stale {
+                    "Ergebnis veraltet"
+                } else {
+                    "Eingaben prüfen"
+                },
+                19.,
+            )
+            .color(if stale { RED } else { NAVY }),
+        );
+        ui.label(txt("Quelle, Version und Werte rechts eingeben. Alternativ die synthetischen Beispieldaten laden und danach berechnen."));
+        if e.tab == 2 {
+            diagram(ui, e, h - 102.);
+        }
+        return;
+    };
+    match e.tab {
+        1 => match &run.heat {
+            Err(msg) => note(ui, msg),
+            Ok(q) => {
+                let [a, b] = &q.variants;
+                let delta = a.energy_kwh - b.energy_kwh;
+                ui.label(bold("Transmission im Nutzungszeitraum", 17.));
+                ui.add_space(8.);
+                if q.bound{
+                    numbers(ui,[
+                        ("Mittlerer U-Wert Wand",format!("{} W/(m²K)",dec(a.u_w_m2k,3))),
+                        ("Hülle",format!("{} W/K",dec(a.h_w_k,2))),
+                        ("Verlust",format!("{} kWh",dec(a.energy_kwh,1)))]);
+                    ui.label(txt("Alle Außenwände sind zugeordnet. Die Dämmvarianten A und B sind hier inaktiv."));
+                }else{
+                numbers(
+                    ui,
+                    [
+                        ("Variante A", format!("{} kWh", dec(a.energy_kwh, 0))),
+                        ("Variante B", format!("{} kWh", dec(b.energy_kwh, 0))),
+                        ("Differenz A − B", format!("{} kWh", dec(delta, 0))),
+                    ],
+                );
+                ui.add_space(12.);
+                let max = a.energy_kwh.max(b.energy_kwh).max(0.01);
+                for (n, x, col) in [("A", a, SUB), ("B", b, TEAL)] {
+                    ui.label(
+                        bold(
+                            format!(
+                                "{n}   {} mm Dämmung   ·   U {} W/(m²K)   ·   {} W/K",
+                                dec(x.mm, 1),
+                                dec(x.u_w_m2k, 3),
+                                dec(x.h_w_k, 1)
+                            ),
+                            13.,
+                        )
+                        .color(col),
+                    );
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 17.), Sense::hover());
+                    ui.painter().rect_filled(r, 4., PAPER);
+                    ui.painter().rect_filled(
+                        Rect::from_min_size(
+                            r.min,
+                            vec2(r.width() * (x.energy_kwh / max) as f32, r.height()),
+                        ),
+                        4.,
+                        col,
+                    );
+                    ui.add_space(7.);
+                }
+                }
+                if q.assigned>0{ui.label(txt(format!("{} Zuordnungen · Bauteilwerte haben Vorrang. Offene Werte kommen aus den Hülleneingaben.",q.assigned)));}
+                ui.label(bold(
+                    format!("{} Kelvin-Stunden · alle Geschosse", dec(q.degree_hours, 0)),
+                    14.,
+                ));
+                ui.label(txt(format!(
+                    "Wand netto {} m² · Fenster {} m² · Türen {} m²",
+                    dec(q.wall, 2),
+                    dec(q.window, 2),
+                    dec(q.door, 2)
+                )));
+                ui.label(txt(format!(
+                    "Boden {} m² · Dach {} m²",
+                    dec(q.floor, 2),
+                    dec(q.roof, 2)
+                )));
+                ui.separator();
+                ui.label(txt("Verlust = Summe aus U × Fläche × Temperaturdifferenz × Stunden. Beide Fälle verwenden dasselbe Außenmittel, auch an Boden und Dach."));
+                ui.label(txt("Dachflächen horizontal projiziert. Ohne Lüftung, Speicher, Wärmebrücken oder Gewinne. Kein Heizbedarfsnachweis."));
+            }
+        },
+        2 => {
+            match &run.sun {
+                Err(msg) => {
+                    note(ui, msg);
+                    return;
+                }
+                Ok(s) => {
+                    numbers(
+                        ui,
+                        [
+                            ("Sonnenhöhe", format!("{}°", dec(s.altitude_deg, 1))),
+                            ("Azimut ab Nord", format!("{}°", dec(s.azimuth_deg, 1))),
+                            (
+                                "Stabschatten",
+                                format!("{} m", dec(s.shadow.dist(Pt::default()), 2)),
+                            ),
+                        ],
+                    );
+                    ui.label(
+                        bold(
+                            format!(
+                                "Direkte Sonne am Fenster · {} m² ohne / {} m² mit Umgebung",
+                                dec(s.clear_m2, 2),
+                                dec(s.site_m2, 2)
+                            ),
+                            13.,
+                        )
+                        .color(TEAL),
+                    );
+                    if s.reference_triangles == 0 {
+                        ui.label(txt(
+                            "Keine sichtbare Standortreferenz. Beide Fälle sind identisch.",
+                        ));
+                    }
+                    ui.label(txt("Alle Ebenen. Sonnenstand über Deklination und Zeitgleichung. Je Fensterfeld 3 × 3 Strahlen gegen opake Hüllkörper und sichtbare Standortflächen. Keine Lux-Berechnung."));
+                }
+            }
+            diagram(ui, e, (h - 177.).max(184.));
+            ui.label(txt("Gold markiert direkt besonnte Öffnungen. Der Pfeil links zeigt die Schattenrichtung."));
+            if let Some(Ok(s)) = e.current().map(|r| &r.sun) {
+                for v in s
+                    .windows
+                    .iter()
+                    .filter(|v| e.model.zones[v.zone].floor == e.floor)
+                {
+                    ui.label(txt(format!(
+                        "F{} · {} m² direkt von {} m²",
+                        v.id,
+                        dec(v.site_m2, 2),
+                        dec(v.area_m2, 2)
+                    )));
+                }
+            }
+        }
+        _ => {
+            ui.label(bold("Druckverlust je Flussweg", 17.));
+            ui.label(txt("A mit den gezeichneten Maßen, B mit geänderten Abmessungen. Die Entnahmen bleiben gleich. Wege ab Zentrale, Werte in Pa."));
+            match &run.flow {
+                Err(msg) => note(ui, msg),
+                Ok(groups) => {
+                    for (name, rows) in groups {
+                        ui.add_space(8.);
+                        ui.label(bold(name, 14.).color(TEAL));
+                        match rows {
+                            Err(msg) => note(ui, msg),
+                            Ok(rows) => {
+                                for row in rows {
+                                    let x = &row.model;
+                                    let [a, b] = &row.computed;
+                                    ui.label(bold(
+                                        format!(
+                                            "#{}   {} m   ·   {} {}   ·   {} / {} m/s",
+                                            x.id,
+                                            dec(x.length_m, 2),
+                                            dec(x.design, 1),
+                                            x.unit,
+                                            dec(a.velocity_m_s, 2),
+                                            dec(b.velocity_m_s, 2)
+                                        ),
+                                        13.,
+                                    ));
+                                    ui.label(txt(format!(
+                                        "Strecke {} / {} Pa    ·    Weg {} / {} Pa",
+                                        dec(a.section_pa, 2),
+                                        dec(b.section_pa, 2),
+                                        dec(a.path_pa, 2),
+                                        dec(b.path_pa, 2)
+                                    )));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ui.separator();
+            ui.label(txt("Darcy-Weisbach mit hydraulischem Durchmesser. Re unter 2 300 mit 64/Re, ab 4 000 iterativ nach Colebrook. Übergangsbereich offen. Feste Entnahmen ohne Netzabgleich, geodätischen Druck oder Geräte. Gegenrechnung durch Fachplanung ausstehend."));
+        }
+    }
+}
+impl Plan {
+    pub fn open_analysis(&mut self) {
+        if !self.analysis.open {
+            self.analysis = Editor::start(&self.doc, &self.book);
+        }
+    }
+    pub fn analysis_ui(&mut self, c: &Context) {
+        let mut e = std::mem::take(&mut self.analysis);
+        if !e.open {
+            return;
+        }
+        if e.base.is_none() {
+            e = Editor::start(&self.doc, &self.book);
+        }
+        let mut close = false;
+        let mut parts = false;
+        let mut discard = false;
+        let mut apply = false;
+        let w = crate::bereich::breite(c, 676.);
+        let h = crate::bereich::hoehe(c, eframe::egui::Id::new("lokale_studien"), 246., 308.);
+        let modal=crate::bereich::show(c, eframe::egui::Id::new("lokale_studien"),|ui|{
+            ui.set_width(w);
+            ui.horizontal(|ui|{
+                ui.label(crate::bereich::titel(c, "Analyse").color(NAVY));
+                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();});
+            });
+            ui.horizontal_wrapped(|ui|{
+                for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse"].iter().enumerate(){
+                    if ui.selectable_value(&mut e.tab,i,*t).clicked(){e.error.clear();e.message.clear();}
+                }
+            });
+            ui.separator();
+            if e.tab==4||e.review.busy(){e.review.refresh(c,&e.model,&e.draft);}
+            ui.horizontal(|ui|{
+                let count=self.book.house.as_ref().map_or(1,|b|b.levels.len());
+                if e.tab==0||e.tab==2{
+                    ComboBox::from_id_salt("analyse_geschoss").selected_text(self.book.level_name(e.floor)).width(75.).show_ui(ui,|ui|{
+                        for ix in 0..count{if ui.selectable_value(&mut e.floor,ix,self.book.level_name(ix)).clicked(){e.choice=e.model.zones.iter().position(|v|v.floor==ix).unwrap_or(0);}}
+                    });
+                }
+                ui.label(txt(format!("Modell {} · {} Zonen",&e.model.fingerprint[..8],e.model.zones.len())));
+                if !e.model.gaps.is_empty(){ui.label(bold(format!("{} offen",e.model.gaps.len()),12.).color(RED));}
+                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
+                    if ui.button("JSON exportieren").clicked(){match e.save(){Ok(m)=>{e.message=m;e.error.clear();},Err(msg)=>e.error=msg}}
+                    if e.tab==4{
+                        if e.review.busy(){
+                            ui.spinner();
+                            if ui.button("Vorschlag verwerfen").clicked(){e.review.cancel();}
+                        }else if ui.add_enabled((1..=24).contains(&e.review.list.rows.len()),Button::new("Lokal priorisieren")).on_hover_text("Lokaler Agent ordnet bis zu 24 Änderungen. Keine Modelländerung.").clicked(){
+                            e.review.start(c,self);
+                        }
+                    }else if ui.button("Beispieldaten einsetzen").on_hover_text("Ersetzt alle Eingaben im Entwurf. Das Gebäudemodell bleibt unverändert.").clicked(){
+                        let sample=Settings::example();e.draft.groups=sample.groups;e.draft.date=sample.date;e.error.clear();e.message.clear();if e.tab==0{e.tab=1;}
+                    }
+                    if ui.button("Zurücksetzen").on_hover_text("Eingaben auf den bestätigten Stand zurücksetzen").clicked(){e=Editor::start(&self.doc,&self.book);}
+                });
+            });
+            ui.add_space(6.);
+            ui.horizontal_top(|ui|{
+                for right in [false,true]{
+                    let width=if right{354.}else{w-366.};
+                    ui.allocate_ui_with_layout(vec2(width,h),Layout::top_down(Align::Min),|ui|{
+                        ScrollArea::vertical().id_salt(("studie",e.tab,right)).max_height(h).auto_shrink([false,false]).show(ui,|ui|{
+                            ui.set_width(width-20.);
+                            if right{inspector(ui,&mut e);}else{output(ui,&mut e,h);}
+                        });
+                    });
+                }
+            });
+            ui.separator();
+            let (msg,color)=e.hint();
+            ui.label(txt(msg).color(color));
+            ui.horizontal(|ui|{
+                if e.tab==1{
+                    if ui.add_enabled(!e.pending(),Button::new("Bauteilbibliothek")).on_disabled_hover_text("Zuerst die Eingaben übernehmen oder verwerfen.").clicked(){parts=true;}
+                }else{ui.label(txt("Entwurfsrechnung · kein Nachweis"));}
+                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
+                    apply=ui.add_enabled_ui(e.pending(),|ui|button(ui,134.,"Übernehmen",true)).inner.clicked();
+                    if button(ui,125.,"Berechnen",false).clicked(){if let Err(msg)=e.calculate(){e.error=msg;}}
+                    discard=button(ui,119.,if e.pending(){"Verwerfen"}else{"Schließen"},false).clicked();
+                });
+            });
+        });
+        if parts{self.open_parts();return}
+        if discard {
+            return;
+        }
+        if close || modal.should_close() {
+            if !e.pending() {
+                return;
+            }
+            e.error = "Bitte die Vorschau übernehmen oder verwerfen.".into();
+        } else if apply {
+            match e.apply(self) {
+                Ok(()) => return,
+                Err(msg) => e.error = msg,
+            }
+        }
+        self.analysis = e;
+    }
+}
+
+
+fn junction_list(ui:&mut Ui,e:&mut Editor){
+    let g=&e.model.joints;
+    numbers(ui,[("Anschlüsse",g.lines.len().to_string()),("Länge",format!("{} m",dec(g.length(),2))),("Prüfen",(g.issues.len()+e.model.gaps.len()).to_string())]);
+    note(ui,"Wandachsen und lichte Höhen · Kennwerte und Wärmeverluste in KIONOV.buildingphysics");
+    for q in &g.issues{ui.colored_label(RED,q);}
+    for q in &e.model.gaps{ui.colored_label(RED,&q.reason);}
+    ui.separator();
+    for (i,l) in g.lines.iter().enumerate(){
+        ui.horizontal(|ui|{
+            if ui.selectable_label(i==e.joint,format!("{:03}   {}   ·   {}",i+1,l.kind.name(false),l.label())).clicked(){e.joint=i;}
+            ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
+                ui.label(bold(format!("{} m",dec(l.metres,2)),13.).color(TEAL));
+                if let Some(s)=e.model.shell.levels.get(l.floor){ui.label(txt(&s.name));}
+            });
+        });
+    }
+}
+fn junction_inputs(ui:&mut Ui,e:&mut Editor){
+    let m=&e.model;
+    if let Some(l)=m.joints.lines.get(e.joint){
+        ui.label(bold(format!("{} · {} m",l.kind.name(false),dec(l.metres,2)),16.).color(NAVY));
+        ui.label(&l.label());
+        for p in [l.a,l.b]{ui.monospace(format!("X {:.2}   Y {:.2}   Z {:.2}",p[0],p[1],p[2]));}
+        for &i in &l.zones{ui.label(&m.zones[i].name);}
+        for k in &l.parts{if let Some(v)=m.parts.assignments.get(k){ui.label(txt(v));}}
+    }
+    ui.separator();
+    ui.label(bold("Thermische Hülle",15.).color(NAVY));
+    let old=e.draft.boundary.clone();let b=&mut e.draft.boundary;
+    ui.radio_value(&mut b.insulated_roof,None,"Horizontale Decke");
+    for r in m.shell.bodies.iter().filter(|v|v.kind=="roof"){
+        ui.radio_value(&mut b.insulated_roof,Some(r.id.clone()),format!("{} · {:.1}°",r.name,r.pitch));
+    }
+    note(ui,"Geneigtes Dach nur bei vollständig überdeckten Räumen ohne Durchbrüche. Weitere Volumenkörper bleiben Referenzgeometrie.");
+    ui.collapsing("Unbeheizte Räume",|ui|{
+        for z in &m.zones{
+            let mut active=b.unheated.contains(&z.id);
+            if ui.checkbox(&mut active,&z.name).changed(){if active{b.unheated.insert(z.id.clone());}else{b.unheated.remove(&z.id);}}
+        }
+    });
+    ui.collapsing("Erdberührte Außenwände",|ui|{
+        let mut seen=std::collections::BTreeSet::new();
+        for f in m.faces.iter().filter(|f|f.to.is_none()&&seen.insert(f.wall)){
+            let mut active=b.buried.contains(&f.wall);
+            if ui.checkbox(&mut active,format!("W-{:02} · {}",f.wall,m.zones[f.from].name)).changed(){if active{b.buried.insert(f.wall);}else{b.buried.remove(&f.wall);}}
+        }
+    });
+    note(ui,"Raumtemperaturen und Erdkontakt wirken in der dynamischen Energiebilanz von buildingphysics.");
+    if !b.empty()&&ui.button("Randbedingungen löschen").clicked(){*b=Default::default();}
+    if *b!=old{
+        if let Some((d,prior))=&e.base{
+            let mut book=prior.clone();book.analysis=e.draft.clone();
+            e.model=Model::from_plan(d,&book);e.run=None;e.error.clear();e.message.clear();
+        }
+    }
+}

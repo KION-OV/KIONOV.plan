@@ -1,0 +1,12 @@
+// Optionaler direkter Rechenkerntest. Die Anwendung wird über --bildfolge-test geprüft.
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert')
+const frames=Array.from({length:6},(_,i)=>'Fassade-0'+(i+1)).concat('Unscharf')
+const inputs=frames.map(n=>fs.readFileSync(path.join(__dirname,'Eingang',n+'.png')))
+const image=cp.spawnSync('ffmpeg',['-hide_banner','-nostdin','-loglevel','error','-threads','2','-f','image2pipe','-i','pipe:0','-filter_threads','1','-pix_fmt','gray','-f','rawvideo','pipe:1'],{input:Buffer.concat(inputs),windowsHide:true,maxBuffer:6400000})
+assert.equal(image.status,0,image.stderr.toString())
+assert.equal(image.stdout.length,800*540*7)
+const file=path.resolve(__dirname,'../../target/aufmass/debug/examples/bildreihe.exe')
+const r=cp.spawnSync(file,[],{input:image.stdout,windowsHide:true,maxBuffer:16000000})
+process.stderr.write(r.stderr)
+assert.equal(r.status,0)
+fs.writeFileSync(path.join(__dirname,'../../target/Rohabgleich.json'),r.stdout)

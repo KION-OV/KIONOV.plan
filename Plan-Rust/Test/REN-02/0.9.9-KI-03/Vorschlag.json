@@ -1,0 +1,162 @@
+{
+  "ai_ms": 143966.625,
+  "base": {
+    "camera": {
+      "eye": 1.600000023841858,
+      "lens": "straight",
+      "mm": 42.0,
+      "pan": [
+        0.0,
+        0.0
+      ],
+      "pitch": 20.626482009887695,
+      "yaw": 32.08563232421875,
+      "zoom": 1.0
+    },
+    "elevation": 36.0,
+    "ev": 0.0,
+    "grade": -0.18000000715255737,
+    "paint": {
+      "plaster": "chalk",
+      "roof": "zinc",
+      "site": "grass",
+      "trim": "oak",
+      "window_warmth": 0.0
+    },
+    "ratio": [
+      16,
+      10
+    ],
+    "sky": "day",
+    "sun": -43.0
+  },
+  "camera": {
+    "aspect": 1.600000023841858,
+    "eye": [
+      24.466157913208008,
+      -30.311784744262695,
+      1.4200000762939453
+    ],
+    "forward": [
+      -0.5311861634254456,
+      0.8472551703453064,
+      -0.0
+    ],
+    "orthographic": false,
+    "right": [
+      0.8472551703453064,
+      0.5311861634254456,
+      0.0
+    ],
+    "shift": [
+      0.008431047201156616,
+      0.17078331112861633
+    ],
+    "up": [
+      -0.0,
+      0.0,
+      1.0
+    ],
+    "width": 0.8571428656578064
+  },
+  "counts": [
+    2642,
+    2086,
+    72,
+    1872,
+    276,
+    46,
+    180,
+    736,
+    12,
+    16,
+    88,
+    84,
+    888,
+    0,
+    3564,
+    0,
+    0
+  ],
+  "faces": 12562,
+  "hi": [
+    16.239999771118164,
+    0.30000001192092896,
+    9.759368896484375
+  ],
+  "ignored": 0,
+  "lo": [
+    -0.30000001192092896,
+    -8.300000190734863,
+    -3.2100000381469727
+  ],
+  "model": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+  "offer": {
+    "after": {
+      "camera": {
+        "eye": 1.600000023841858,
+        "lens": "straight",
+        "mm": 42.0,
+        "pan": [
+          0.0,
+          0.0
+        ],
+        "pitch": 20.626482009887695,
+        "yaw": 32.08563232421875,
+        "zoom": 1.0
+      },
+      "elevation": 4.0,
+      "ev": 0.0,
+      "grade": -0.18000000715255737,
+      "paint": {
+        "plaster": "wood",
+        "roof": "zinc",
+        "site": "grass",
+        "trim": "dark",
+        "window_warmth": 0.699999988079071
+      },
+      "ratio": [
+        16,
+        10
+      ],
+      "sky": "blue",
+      "sun": -43.0
+    },
+    "before": {
+      "camera": {
+        "eye": 1.600000023841858,
+        "lens": "straight",
+        "mm": 42.0,
+        "pan": [
+          0.0,
+          0.0
+        ],
+        "pitch": 20.626482009887695,
+        "yaw": 32.08563232421875,
+        "zoom": 1.0
+      },
+      "elevation": 36.0,
+      "ev": 0.0,
+      "grade": -0.18000000715255737,
+      "paint": {
+        "plaster": "chalk",
+        "roof": "zinc",
+        "site": "grass",
+        "trim": "oak",
+        "window_warmth": 0.0
+      },
+      "ratio": [
+        16,
+        10
+      ],
+      "sky": "day",
+      "sun": -43.0
+    },
+    "by": "kionov-local",
+    "fixed": true,
+    "task": "Die Sonne ist schon untergegangen, der Himmel tiefblau. Mach aus den hellen Außenwänden senkrechte Holzschalung. Die Fensterrahmen sollen sehr dunkel sein. Hinter dem Glas soll warmes Licht leuchten. Der Bildausschnitt und das Dach bleiben wie sie sind."
+  },
+  "prep_ms": 33.43709945678711,
+  "scope": "house",
+  "version": "0.9.9"
+}

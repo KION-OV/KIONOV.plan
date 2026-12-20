@@ -1,0 +1,89 @@
+{
+  "folder": "0.9.9-Standort-02",
+  "files": {
+    "Renderbild-001": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "b79e20b34e1ff16389731c7e224400393abceeb0fa54e7786a1585b92e10cba1",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-002": {
+      "engine": "cpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "eefeaa9612a1f37dd108b14961f55340cc3c5e46b91c87111871a424f5c1c05f",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-003": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "a04d287d4865924162a3f183b01390fc6c64b4a400319401070a1a3b1c6f5bb8",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-004": {
+      "engine": "neural",
+      "size": [
+        960,
+        600
+      ],
+      "sha256": "a8ab3a67ee736523eecdafeec37cec206f2226bf6a9e296a4ae0684bf1a037f2",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": 0.0027751922607421875
+    },
+    "Renderbild-005": {
+      "engine": "gpu",
+      "size": [
+        800,
+        500
+      ],
+      "sha256": "10e566a084813ad814dab4870815636bc2f56ed18be3c5b442053bc9fe2a8241",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-006": {
+      "engine": "gpu",
+      "size": [
+        800,
+        500
+      ],
+      "sha256": "8ddb5f260072ee7dd4e4b267ad25e60bafa229e561c7b908b5f2d0aa62b3eb9c",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    }
+  },
+  "viewpoint": {
+    "cpu_gpu": {
+      "mae": 0.00048177083333333335,
+      "over3": 1,
+      "maximum": 21
+    },
+    "step": {
+      "mae": 10.557615559895833,
+      "over3": 415711,
+      "maximum": 227
+    },
+    "mm": 240.00008646055804,
+    "levels": [
+      0.0,
+      3.3299999237060547,
+      -2.880000114440918
+    ]
+  }
+}

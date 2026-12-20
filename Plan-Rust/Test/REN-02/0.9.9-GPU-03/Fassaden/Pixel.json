@@ -1,0 +1,191 @@
+{
+  "comparisons": [
+    {
+      "pixels": 576000,
+      "changed": 2,
+      "over3": 0,
+      "max": 1,
+      "mae": 1.1574074074074074e-06,
+      "groups": 0,
+      "longest": 0,
+      "area": 0,
+      "single": "Ansicht-130-0.png",
+      "split": "Ansicht-131-0.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 2,
+      "over3": 0,
+      "max": 1,
+      "mae": 1.1574074074074074e-06,
+      "groups": 0,
+      "longest": 0,
+      "area": 0,
+      "single": "Ansicht-132-0.png",
+      "split": "Ansicht-133-0.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 10,
+      "over3": 2,
+      "max": 21,
+      "mae": 3.935185185185185e-05,
+      "groups": 2,
+      "longest": 1,
+      "area": 1,
+      "single": "Ansicht-134-0.png",
+      "split": "Ansicht-135-0.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 23,
+      "over3": 0,
+      "max": 3,
+      "mae": 3.298611111111111e-05,
+      "groups": 0,
+      "longest": 0,
+      "area": 0,
+      "single": "Ansicht-130-1.png",
+      "split": "Ansicht-131-1.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 6,
+      "over3": 1,
+      "max": 5,
+      "mae": 1.0416666666666666e-05,
+      "groups": 1,
+      "longest": 1,
+      "area": 1,
+      "single": "Ansicht-132-1.png",
+      "split": "Ansicht-133-1.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 9,
+      "over3": 2,
+      "max": 6,
+      "mae": 1.9097222222222222e-05,
+      "groups": 2,
+      "longest": 1,
+      "area": 1,
+      "single": "Ansicht-134-1.png",
+      "split": "Ansicht-135-1.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 51,
+      "over3": 0,
+      "max": 1,
+      "mae": 2.951388888888889e-05,
+      "groups": 0,
+      "longest": 0,
+      "area": 0,
+      "single": "Ansicht-130-2.png",
+      "split": "Ansicht-131-2.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 18,
+      "over3": 0,
+      "max": 1,
+      "mae": 1.0416666666666666e-05,
+      "groups": 0,
+      "longest": 0,
+      "area": 0,
+      "single": "Ansicht-132-2.png",
+      "split": "Ansicht-133-2.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 33,
+      "over3": 3,
+      "max": 9,
+      "mae": 4.5717592592592594e-05,
+      "groups": 3,
+      "longest": 1,
+      "area": 1,
+      "single": "Ansicht-134-2.png",
+      "split": "Ansicht-135-2.png"
+    }
+  ],
+  "controls": [
+    {
+      "pixels": 576000,
+      "changed": 216261,
+      "over3": 124825,
+      "max": 212,
+      "mae": 5.632299189814815,
+      "groups": 401,
+      "longest": 960,
+      "area": 97036,
+      "first": "Ansicht-130-0.png",
+      "other": "Ansicht-132-0.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 187763,
+      "over3": 125097,
+      "max": 136,
+      "mae": 2.668125,
+      "groups": 119,
+      "longest": 960,
+      "area": 124710,
+      "first": "Ansicht-130-0.png",
+      "other": "Ansicht-136-0.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 120785,
+      "over3": 34427,
+      "max": 208,
+      "mae": 3.0214826388888887,
+      "groups": 2,
+      "longest": 846,
+      "area": 29455,
+      "first": "Ansicht-130-1.png",
+      "other": "Ansicht-132-1.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 232195,
+      "over3": 38075,
+      "max": 87,
+      "mae": 0.9870127314814815,
+      "groups": 46,
+      "longest": 885,
+      "area": 37993,
+      "first": "Ansicht-130-1.png",
+      "other": "Ansicht-136-1.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 230719,
+      "over3": 104773,
+      "max": 191,
+      "mae": 4.164686921296297,
+      "groups": 888,
+      "longest": 846,
+      "area": 92386,
+      "first": "Ansicht-130-2.png",
+      "other": "Ansicht-132-2.png"
+    },
+    {
+      "pixels": 576000,
+      "changed": 254961,
+      "over3": 177433,
+      "max": 206,
+      "mae": 6.830805555555555,
+      "groups": 310,
+      "longest": 903,
+      "area": 163054,
+      "first": "Ansicht-130-2.png",
+      "other": "Ansicht-136-2.png"
+    }
+  ],
+  "pixels": 5184000,
+  "changed": 154,
+  "over3": 8,
+  "span": 1,
+  "max_mae": 4.5717592592592594e-05
+}

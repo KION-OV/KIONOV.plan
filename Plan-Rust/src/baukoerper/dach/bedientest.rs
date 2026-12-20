@@ -1,0 +1,155 @@
+//! Bedientest des Dachwerkzeugs mit echten Zeiger- und Tastaturereignissen
+//! durch das komplette egui-Bild.
+use super::*;
+use crate::app::{Plan, Tool};
+use crate::kontext::Ziel;
+use super::werkzeug::Feld;
+use eframe::egui::{vec2, Context, Event, Id, Key, Modifiers, PointerButton, Pos2, RawInput, Rect};
+
+struct TestUi {
+    ctx: Context,
+    plan: Plan,
+    time: f64,
+}
+impl TestUi {
+    fn haus() -> Self {
+        let ctx = Context::default();
+        let mut plan = Plan::new(&ctx);
+        plan.replace(crate::beispiel::haus(), "Haus");
+        let mut ui = Self { ctx, plan, time: 0. };
+        ui.plan.fit = true;
+        for _ in 0..3 {
+            ui.frame(vec![], Modifiers::NONE);
+        }
+        assert!(ui.plan.area.is_positive() && ui.plan.scale > 0.);
+        ui
+    }
+    fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers) {
+        self.time += 1. / 30.;
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.))),
+            time: Some(self.time),
+            focused: true,
+            modifiers,
+            events,
+            ..Default::default()
+        };
+        let _ = self.ctx.run(input, |ctx| self.plan.ui(ctx));
+    }
+    fn hover(&mut self, x: f64, y: f64) -> Pos2 {
+        let p = &self.plan;
+        let pos = p.area.center() + vec2((x - p.center.x) as f32, (y - p.center.y) as f32) * p.scale;
+        assert!(p.area.contains(pos), "außerhalb der Zeichenfläche bei {x}, {y}");
+        self.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        pos
+    }
+    fn maus(&mut self, pos: Pos2, button: PointerButton) {
+        for pressed in [true, false] {
+            let e = Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
+            self.frame(vec![e], Modifiers::NONE);
+        }
+    }
+    fn click(&mut self, x: f64, y: f64) {
+        let pos = self.hover(x, y);
+        self.maus(pos, PointerButton::Primary);
+    }
+    fn key(&mut self, key: Key, ctrl: bool) {
+        let modifiers = Modifiers { ctrl, command: ctrl, ..Default::default() };
+        for pressed in [true, false] {
+            let e = Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
+            self.frame(vec![e], modifiers);
+        }
+    }
+    fn tippen(&mut self, s: &str) {
+        self.frame(vec![Event::Text(s.into())], Modifiers::NONE);
+    }
+    fn daecher(&self) -> &[Dach] {
+        daecher(&self.plan.book)
+    }
+}
+
+#[test]
+fn u_klick_ins_gebaeude_neigung_tippen_und_zuruecknehmen() {
+    let mut ui = TestUi::haus();
+    let leer = ui.plan.book.clone();
+    ui.key(Key::U, false);
+    assert!(ui.plan.dach_aktiv());
+    assert!(ui.plan.werkzeug_aktiv(crate::rahmen::Werkzeug::Dach));
+    // Ein Klick ins Gebäude übernimmt den Umriss der Außenwände.
+    ui.click(4., 4.);
+    assert_eq!(ui.daecher().len(), 1, "{:?}", ui.plan.notice);
+    let d = ui.daecher()[0].clone();
+    assert_eq!(d.form, Form::Sattel);
+    assert_eq!(d.teile.len(), 2, "L-Haus mit Anbau");
+    assert_eq!(d.neigung(), 35.);
+    // Neigung am Zeiger eintippen, Enter ändert das eben gezeichnete Dach.
+    ui.hover(5., 5.);
+    ui.tippen("4");
+    ui.tippen("2");
+    assert_eq!(ui.plan.rahmen.dach.eingabe, "42");
+    ui.key(Key::Enter, false);
+    assert_eq!(ui.daecher()[0].neigung(), 42.);
+    assert!(ui.plan.dach_aktiv(), "Das Werkzeug bleibt aktiv");
+    // Tab wechselt zur Traufhöhe.
+    ui.key(Key::Tab, false);
+    assert_eq!(ui.plan.rahmen.dach.feld, Feld::Traufe, "Tab wechselt das Feld");
+    ui.tippen("3,4");
+    assert_eq!(ui.plan.rahmen.dach.eingabe, "3,4");
+    ui.key(Key::Enter, false);
+    assert_eq!(ui.daecher()[0].traufe, 3.4);
+    // Strg+Z nimmt Schritt für Schritt zurück.
+    ui.key(Key::Z, true);
+    assert_eq!(ui.daecher()[0].traufe, d.traufe);
+    ui.key(Key::Z, true);
+    assert_eq!(ui.daecher()[0].neigung(), 35.);
+    ui.key(Key::Z, true);
+    assert!(ui.daecher().is_empty());
+    assert_eq!(ui.plan.book, leer);
+    // Esc beendet das Werkzeug.
+    ui.key(Key::Escape, false);
+    assert!(!ui.plan.dach_aktiv());
+}
+
+#[test]
+fn umriss_als_polygon_und_rechtsklick_am_dach() {
+    let mut ui = TestUi::haus();
+    // Weiter herauszoomen, damit der Carport neben dem Haus sichtbar ist.
+    ui.plan.scale *= 0.5;
+    ui.plan.center = Pt::new(9., 3.);
+    ui.frame(vec![], Modifiers::NONE);
+    ui.key(Key::U, false);
+    // Walm als Form vorgeben, dann ein freistehendes Carportdach zeichnen.
+    ui.plan.rahmen.dach.vorgabe.form = Form::Walm;
+    for (x, y) in [(14., 0.), (18., 0.), (18., 5.), (14., 5.)] {
+        ui.click(x, y);
+    }
+    assert!(ui.daecher().is_empty());
+    ui.click(14., 0.);
+    assert_eq!(ui.daecher().len(), 1, "{:?}", ui.plan.notice);
+    let d = ui.daecher()[0].clone();
+    assert_eq!(d.form, Form::Walm);
+    assert_eq!(d.teile.len(), 1);
+    let id = d.id.clone();
+    // Im Auswahlwerkzeug öffnet ein Rechtsklick auf den Überstand das Dachmenü.
+    ui.key(Key::V, false);
+    assert_eq!(ui.plan.tool, Tool::Select);
+    let pos = ui.hover(16., -0.3);
+    ui.maus(pos, PointerButton::Secondary);
+    ui.frame(vec![], Modifiers::NONE);
+    assert_eq!(ui.plan.masse.menue.map(|m| m.ziel), Some(Ziel::Dach(0)));
+    let r: Rect = ui
+        .ctx
+        .data(|d| d.get_temp(Id::new(("Kontext", "Ablauf hier setzen"))))
+        .expect("Menüpunkt fehlt");
+    ui.maus(r.center(), PointerButton::Primary);
+    ui.frame(vec![], Modifiers::NONE);
+    let d = ui.daecher().iter().find(|d| d.id == id).unwrap();
+    assert_eq!(d.ablaeufe.len(), 1);
+    assert!(d.ablaeufe[0].ort.dist(Pt::new(16., -0.3)) < 0.05);
+    // Einziger Ablauf: er erhält das ganze Walmdach, 4 × 5 m mit 0,5 m
+    // Überstand, also 5 × 6 m Grundfläche.
+    let m = d.mengen().unwrap();
+    assert!((m.einzuege[0].grund - 30.).abs() < 1e-6, "{:?}", m.einzuege);
+    ui.key(Key::Z, true);
+    assert!(ui.daecher()[0].ablaeufe.is_empty());
+}

@@ -1,0 +1,163 @@
+{
+  "folder": "0.9.9-Feld-Seite-01",
+  "files": {
+    "Renderbild-001": {
+      "engine": "gpu",
+      "size": [
+        800,
+        500
+      ],
+      "sha256": "a751641d5782258eaacd5b95ae81b472d99b5d1c6b6db61e96e15cde4a901c89",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-002": {
+      "engine": "gpu",
+      "size": [
+        800,
+        500
+      ],
+      "sha256": "9097076b6d0b793479628b408c546774d98d2c76bb6b3c5a8c1a868560d22faf",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-003": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "0228bae0e3d0b9b5794eec6b145a4f9b99de4cfb7ee3c086487ea45f52dfcc10",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-004": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "e41b7e771700ad9a36d5d79e0f5e06a0a55bd008a284d423f2451c604be4077c",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-005": {
+      "engine": "cpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "2b3580f150e90ab48bacc6a75d39eb466e06b539d828f2de5833a64bc775eb67",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-006": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "8d49913dfb3de77f66dbeb91ca098f1d2b9c6b1094a4b12d37814ea425e8322c",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-007": {
+      "engine": "cpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "207b904c612bb7a379af07df155079c4678d2d84e6b599c5aeec0b312a62b2b3",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-008": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "e41b7e771700ad9a36d5d79e0f5e06a0a55bd008a284d423f2451c604be4077c",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    },
+    "Renderbild-009": {
+      "engine": "gpu",
+      "size": [
+        1280,
+        800
+      ],
+      "sha256": "e41b7e771700ad9a36d5d79e0f5e06a0a55bd008a284d423f2451c604be4077c",
+      "faces": 12562,
+      "geometry": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+      "camera_error": null
+    }
+  },
+  "agent": "Beispiel · ohne Modell",
+  "field": 7469,
+  "seconds": 0.00012620000052265823,
+  "band": null,
+  "manual_to_agent": {
+    "mae": 0.0,
+    "over3": 0,
+    "maximum": 0
+  },
+  "wood_gpu_cpu": {
+    "mae": 0.003,
+    "over3": 5,
+    "maximum": 11
+  },
+  "clay_gpu_cpu": {
+    "mae": 0.002998046875,
+    "over3": 5,
+    "maximum": 11
+  },
+  "motion": {
+    "picked": 6489,
+    "shadow_pixels": 0,
+    "shadow_over3": 0,
+    "shadow_max": 0,
+    "radius": 0,
+    "unaffected_pixels": 376237,
+    "changed": 6489,
+    "direct": 6489,
+    "edge": 0,
+    "glass": 0,
+    "other": 0,
+    "other_over3": 0,
+    "outside_wood": 0,
+    "unchanged": 393511,
+    "indirect_by_role": {}
+  },
+  "still": {
+    "picked": 16482,
+    "shadow_pixels": 188,
+    "shadow_over3": 28,
+    "shadow_max": 82,
+    "radius": 7,
+    "unaffected_pixels": 957694,
+    "changed": 17135,
+    "direct": 16482,
+    "edge": 465,
+    "glass": 0,
+    "other": 0,
+    "other_over3": 0,
+    "outside_wood": 0,
+    "unchanged": 1006865,
+    "indirect_by_role": {},
+    "partial": 834,
+    "filled": 16094,
+    "subpixel": 446,
+    "diffuse_only": 207,
+    "diffuse_max": 6,
+    "beyond_filter": 0
+  }
+}

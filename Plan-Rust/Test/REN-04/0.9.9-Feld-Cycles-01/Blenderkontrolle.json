@@ -1,0 +1,76 @@
+{
+  "materials": [
+    {
+      "field": 965,
+      "material": "wood",
+      "band": {
+        "axis": [
+          1.0,
+          0.0
+        ],
+        "span": [
+          12.18,
+          16.18
+        ],
+        "level": [
+          -0.18,
+          3.0
+        ]
+      }
+    },
+    {
+      "field": 7469,
+      "material": "wood"
+    }
+  ],
+  "faces_per_finish": [
+    127,
+    14
+  ],
+  "objects_per_finish": [
+    5,
+    1
+  ],
+  "well": {
+    "open": 12,
+    "closed": 6
+  },
+  "version": "5.1.1",
+  "points": 37686,
+  "projected": 37686,
+  "positioned": false,
+  "triangles": 12562,
+  "geometry_sha256": "56e35b15b0d537e5d6de9dd0e1c7b25a31d7013b1d056fb699edd57cf9bf49da",
+  "roles": [
+    2642,
+    2086,
+    72,
+    1872,
+    276,
+    46,
+    180,
+    736,
+    12,
+    16,
+    88,
+    84,
+    888,
+    0,
+    3564,
+    0,
+    0
+  ],
+  "max_px": 0.00011337713303872543,
+  "p95_px": 0.00010268195192277238,
+  "neural": true,
+  "panorama": true,
+  "lamps": 0,
+  "samples": 18,
+  "resolution": [
+    1440,
+    900
+  ],
+  "extras": [
+    "Umgebung · nur Darstellung"
+  ]
+}

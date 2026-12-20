@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>KIONOV · Baustelle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#14263c;background:#f4f7f9;font:15px/1.48 "Segoe UI",system-ui,sans-serif}
+header{background:#101b2c;color:white}header>div,main{max-width:1160px;margin:auto;padding:0 28px}
+header>div,.row,.heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header>div{height:64px}header b{font-size:20px;letter-spacing:1.5px}header i{display:inline-block;width:20px;height:20px;background:linear-gradient(135deg,#fff 46%,transparent 46% 54%,#43d5e6 54%);border-radius:4px;vertical-align:-2px;margin-right:9px}
+header span{color:#65dfeb;font-weight:600}small,.hint{font-size:13px;color:#51667c}
+.heading{margin:30px 0 22px;flex-wrap:wrap}h1{font-size:30px;letter-spacing:-.7px;line-height:1.18;margin:5px 0}h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:0 0 4px}p{margin:8px 0 12px}
+a{color:#006d80;text-underline-offset:3px}a.primary,button{background:#007488;color:#fff;border:0;border-radius:6px;padding:12px 19px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+button:disabled{background:#70808d;cursor:default}
+.cols{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;align-items:start}
+section{padding:22px;border:1px solid #d5e0e8;background:white;border-radius:10px;margin-bottom:16px;min-width:0}
+.sheet{display:grid;grid-template-columns:65px 1fr 75px;gap:8px;align-items:center;text-decoration:none;padding:12px 0;border-top:1px solid #dde6eb}
+.sheet:hover{background:#f1fafb}.sheet span{color:#24364b}.sheet em{color:#006d80;font:600 13px "Segoe UI",sans-serif;text-align:right}
+label{display:block;color:#33495e;font-weight:600;font-size:13px;margin:0 0 13px}
+input,select,textarea{display:block;width:100%;margin-top:5px;padding:10px;background:#fff;border:1px solid #b8cad7;font:400 15px "Segoe UI",sans-serif;color:#14263c;border-radius:5px;min-width:0}textarea{resize:vertical;min-height:110px}
+:focus-visible{outline:3px solid #34afc2;outline-offset:2px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label.file{background:#edf5f7;display:inline-block;border-radius:6px;padding:9px 13px;margin:0;cursor:pointer;color:#00677b}
+label.file:focus-within{outline:2px solid #007488}label.file input{position:absolute;width:1px;height:1px;opacity:0}
+.tag{color:#006a7a;background:#e2f5f7;font-size:12px;letter-spacing:.5px;padding:5px 9px;border-radius:4px;font-weight:700}
+.note{border-left:3px solid #008398;padding:10px 12px;background:#eff8f9;font-size:14px;margin:0 0 16px}
+.bad{background:#fff1e9;color:#9e3b1a;border-color:#b74721}
+[hidden]{display:none!important}.row{flex-wrap:wrap}.muted{color:#60748a;font-weight:400}
+footer{padding:10px 0 36px;color:#546a7f;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+h1,h3,p,section,a,footer{overflow-wrap:anywhere}details{margin-top:14px}summary{cursor:pointer;color:#006a7a}
+@media(max-width:820px){.cols{grid-template-columns:1fr;gap:2px}main,header>div{padding:0 16px}.heading{margin-top:20px}h1{font-size:24px}section{padding:17px}header>div{height:54px}.pair{grid-template-columns:1fr;gap:0}}
+</style>
+</head>
+<body>
+<header><div><b><i></i>KIONOV</b><span>Baustelle · Offline</span></div></header>
+<main>
+<noscript>Für das Rückmeldeformular bitte JavaScript lokal aktivieren. Das Planbuch liegt als PDF im selben Ordner.</noscript>
+<div class="heading"><div><small id="meta"></small><h1 id="project"></h1></div><a class="primary" href="Planbuch.pdf" target="_blank" rel="noopener">Planbuch öffnen ↗</a></div>
+<div class="cols"><div>
+<section><div class="row"><h2>Planindex</h2><strong id="number" class="tag"></strong></div><div id="pages"></div>
+<p class="hint">Für den aktuellen Stand das zuletzt erhaltene Planindex.json auswählen. Das Paket selbst kennt nur seine eigene Ausgabe.</p>
+<div class="row"><label class="file">Index vergleichen<input id="compare" type="file" accept=".json"></label><label class="file">PDF prüfen<input id="pdf" type="file" accept=".pdf"></label></div>
+<p id="compareResult" role="status" hidden></p><p id="pdfResult" role="status" hidden></p>
+<details><summary>Prüfsummen ansehen</summary><pre id="sha"></pre></details>
+</section>
+<section>
+<h2 id="pointTitle">Offene Prüfpunkte</h2>
+<p class="hint">Ein Prüfpunkt verbindet die Antwort mit dem betreffenden Bauteil. Bei fehlender Blattzuordnung bitte das Blatt selbst wählen.</p>
+<label>Bezug<select id="point"></select></label>
+<div id="pointInfo" class="note" hidden></div>
+<label id="objectLabel" hidden>Bauteilkennung<select id="object"></select></label>
+<a id="bcf" href="Pruefpunkte.bcfzip" download hidden>Offene BCF-Themen sichern</a>
+</section></div>
+<section><h2>Rückmeldung erstellen</h2>
+<form id="form">
+<div class="pair">
+<label>Eintrag<select id="category"><option>Mangel</option><option>Protokoll</option><option>Bautagebuch</option></select></label>
+<label>Datum<input id="date" type="date" required min="1000-01-01" max="9999-12-31"></label>
+</div>
+<label>Blatt und Index<select id="page" required></select></label>
+<div class="pair"><label>Erfasst von<input id="author" maxlength="100" required placeholder="Name oder Kürzel"></label>
+<label>Ort<input id="place" maxlength="160" required placeholder="z. B. EG, Eingang"></label></div>
+<label>Kurzbezeichnung<input id="title" maxlength="160" required></label>
+<label><span id="prompt">Beobachtung</span><textarea id="text" required maxlength="4000" rows="5"></textarea></label>
+<div class="pair"><label>Zuständig <span class="muted">· optional</span><input id="owner" maxlength="100"></label>
+<label>Frist <span class="muted">· optional</span><input id="due" type="date" max="9999-12-31"></label></div>
+<p id="out" class="note" role="status" hidden></p>
+<button type="submit" id="submit">Rückmeldung als Datei sichern</button>
+<p class="hint">Die JSON-Datei lokal an die Planungsstelle weitergeben. Eingaben bleiben bis zum Schließen der Seite im Formular. Kein automatischer Versand.</p>
+</form>
+</section></div>
+<footer>Prüfstand für die Abstimmung · Ausführungsfreigabe gesondert klären. Der Rückkanal ändert keine Pläne oder Prüfpunktzustände.</footer>
+</main>
+<script>
+"use strict";
+const D=/*KIONOV_DATA*/null;
+const x=D.index, get=id=>document.getElementById(id), value=id=>get(id).value.trim();
+const number=n=>String(n).padStart(2,"0");
+const option=(text,id)=>new Option(text,String(id));
+const status=(id,t,bad=false)=>{const item=get(id);item.textContent=t;item.hidden=false;item.className=bad?"note bad":"note"};
+get("project").textContent=x.label;
+get("meta").textContent=x.code+"   ·   "+x.date.split("-").reverse().join(".")+"   ·   "+x.pages.length+" Blätter";
+get("number").textContent="AUSGABE "+number(x.number);
+get("pointTitle").textContent="Offene Prüfpunkte · "+x.points.length;
+get("sha").textContent="SHA-256 · PDF\n"+x.pdf+"\n\nSHA-256 · Planausgabe\n"+x.manifest;
+get("bcf").hidden=!x.bcf;
+x.pages.forEach((p,k)=>{
+ const row=document.createElement("a");row.className="sheet";row.href="Planbuch.pdf#page="+(k+1);row.target="_blank";row.rel="noopener";
+ ["strong","span","em"].forEach((tag,i)=>{const part=document.createElement(tag);part.textContent=[p.nr,p.name,"Index "+p.index+" ↗"][i];row.append(part)});
+ get("pages").append(row);
+ get("page").add(option(p.nr+" · "+p.name+" · "+p.index,k));
+});
+get("point").add(option("Ohne Prüfpunkt",-1));
+x.points.forEach((p,k)=>get("point").add(option(p.title,k)));
+get("point").onchange=()=>{
+ const item=x.points[Number(value("point"))];
+ get("pointInfo").hidden=!item;
+ get("objectLabel").hidden=!item?.objects.length;
+ get("object").replaceChildren();
+ get("page").disabled=!!item?.page;
+ if(!item)return;
+ get("pointInfo").textContent=item.note+(item.objects.length?"":" · Kein Objektbezug angegeben.");
+ if(item.page)get("page").value=String(x.pages.findIndex(p=>p.nr===item.page));
+ item.objects.forEach(id=>get("object").add(option(id,id)));
+};
+get("category").onchange=()=>{
+ const names={Bautagebuch:"Wetter, Personal, Leistungen und Unterbrechungen",Protokoll:"Vereinbarung und nächste Schritte",Mangel:"Feststellung und Klärungsbedarf"};
+ get("prompt").textContent=names[value("category")];
+};
+get("category").onchange();
+const today=new Date();
+get("date").value=[today.getFullYear(),number(today.getMonth()+1),number(today.getDate())].join("-");
+get("date").onchange=()=>get("due").min=value("date");
+get("date").onchange();
+get("compare").onchange=async()=>{
+ const f=get("compare").files[0];if(!f)return;
+ try{
+  if(f.size>8388608)throw Error();
+  const v=JSON.parse(await f.text());
+  if(v.schema!==1||!Number.isInteger(v.number)||v.number<1||!v.project||!(/^[a-f0-9]{64}$/i.test(v.manifest))||!(/^[a-f0-9]{64}$/i.test(v.pdf))||!Array.isArray(v.pages)||!v.pages.length)throw Error();
+  if(v.project!==x.project)return status("compareResult","Der Index gehört zu einem anderen Projekt.",true);
+  if(v.number===x.number&&v.manifest===x.manifest&&v.pdf===x.pdf)return status("compareResult","Beide Indizes nennen denselben Planstand.");
+  const t=v.number>x.number?"Dieses Planbuch ist veraltet.":v.number<x.number?"Der Vergleichsindex ist älter.":"Abweichende Ausgabe mit derselben Nummer.";
+  status("compareResult",t+" Vergleich mit Ausgabe "+number(v.number)+". Vor der Ausführung abgleichen.",true);
+ }catch{status("compareResult","Bitte eine gültige Datei Planindex.json wählen.",true)}
+};
+get("pdf").onchange=async()=>{
+ const file=get("pdf").files[0];if(!file)return;
+ get("submit").disabled=true;
+ try{
+  if(file.size>96*1024*1024)throw Error();
+  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()));
+  const hash=Array.from(bytes,n=>n.toString(16).padStart(2,"0")).join("");
+  if(file!==get("pdf").files[0])return;
+  const ok=hash===x.pdf;
+  status("pdfResult",ok?"PDF und Prüfsumme stimmen überein.":"Diese Zeichnung gehört nicht zur Ausgabe. Bitte die PDF-Datei prüfen.",!ok);
+  get("submit").disabled=!ok;
+ }catch{status("pdfResult","PDF konnte nicht geprüft werden. Datei erneut wählen oder in einem aktuellen Browser öffnen.",true)}
+};
+get("form").onsubmit=event=>{
+ event.preventDefault();
+ const page=x.pages[Number(value("page"))],point=x.points[Number(value("point"))];
+ if(["author","place","title","text"].some(id=>!value(id)))return status("out","Bitte alle Pflichtfelder ausfüllen.",true);
+ try{
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+ const data={schema:1,id,project:x.project,number:x.number,manifest:x.manifest,pdf:x.pdf,package:D.key,page:page.nr,index:page.index,point:point?.key||null,object:value("object")||null};
+ for(const k of ["category","date","author","place","title","text","owner","due"])data[k]=value(k);
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+ a.download="Rueckmeldung-"+number(x.number)+"-"+id.slice(0,8)+".json";
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ status("out","Datei vorbereitet. Bitte im Download-Ordner prüfen und separat weitergeben.");
+ }catch{status("out","Datei konnte nicht erstellt werden. Eingaben bleiben im Formular. Lokales Speichern im Browser prüfen.",true)}
+};
+</script>
+</body></html>
