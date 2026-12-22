@@ -625,7 +625,7 @@ Anschließend sind im selben Modell die Schichtanschlüsse an Wänden, Decken un
 
 ### 17. Dezember 2026 · UX-02 · Wandzüge und mittige Öffnungen
 
-CAD NG · Codex · `feature/ux-02-zeichnen-im-plan` auf Basis von [PR 1](https://github.com/KION-OV/plan/pull/1). UX-02 bleibt in Prüfung.
+CAD NG · Codex · `feature/ux-02-zeichnen-im-plan` baut auf dem damals geprüften [Arbeitsbereich](Test/UX-02/Zeichnen-und-Bereiche.md) auf. UX-02 bleibt in Prüfung.
 
 Der [Inspektor](src/inspektor/zeichnen.rs) zeigt den nächsten Zeichenschritt und aktuelle Maße. Ein Wand- oder Linienzug lässt sich direkt schließen. Im [Kontextmenü](src/kontext.rs) lassen sich Türen und Fenster mittig einsetzen oder nachträglich ausrichten. Referenzfall ist eine 90 cm breite Tür in einer vier Meter langen Innenwand im Wohnhaus am Hang. [Bedienproben](src/interaktion/feldeingabe.rs) und [Prüfstand](Test/UX-02/Zeichnen-und-Bereiche.md).
 
@@ -1194,23 +1194,23 @@ Dieser frühere Stand ist die Grundlage für den oben beschriebenen H1-Ausbau. L
 
 **LAND-01 mit Teilfunktionen aus LAND-06 und LAND-07** · Unter **Wohnhaus am Hang → Gelände in 3D bearbeiten → Bauphasen am Hang** lassen sich eine frei gezeichnete Sohle und der spätere Aushub für einen Anbau im selben Modell untersuchen. Fünf Bohrungen liefern den [Schichtkörper und Profilschnitt](src/gelaende/erdarbeit/hanghaus/formen/boden.rs). Der [Grubenschnitt](src/gelaende/erdarbeit/hanghaus/formen/grube.rs) ermittelt pro Phase nur den zusätzlichen Aushub. Die [Mengenbilanz](src/gelaende/erdarbeit/hanghaus/formen/phasen.rs) führt unbekanntes Material gesondert. Ein lokales Prüfblatt enthält die Quellen und die [Vorprüfung gerader Böschungsflanken](src/gelaende/erdarbeit/hanghaus/formen/nachweis.rs).
 
-[Bedienung, Rechenproben und Grenzen](Test/LAND-07/Bauphasen.md) · [Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/land-06-07-bauphasen). Die Paketabnahme bleibt offen. Weiterzuführen sind insbesondere die fachliche Zuordnung wechselnder Schichten, Grundwassermodell, Verbau, räumliche Hinterfüllung, Gesamtstabilität und unabhängige Prüfung. Die ältere Liste offener Arbeiten unten beschreibt jeweils den Stand des damaligen Versuchs.
+[Bedienung, Rechenproben und Grenzen](Test/LAND-07/Bauphasen.md) · [Geländemodul](src/gelaende/). Die Paketabnahme bleibt offen. Weiterzuführen sind insbesondere die fachliche Zuordnung wechselnder Schichten, Grundwassermodell, Verbau, räumliche Hinterfüllung, Gesamtstabilität und unabhängige Prüfung. Die ältere Liste offener Arbeiten unten beschreibt jeweils den Stand des damaligen Versuchs.
 
 ### 14. Dezember 2026 · Eigene Grundstücke und mehrere Geländeformen
 
-**LAND-01 mit Teilfunktionen aus LAND-02, LAND-06 und LAND-07** · Im [CAD-Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/land-02-06-07-freies-gelaende) erweitert der lokale CAD-Arbeitsbereich den [Geländekern](src/gelaende/erdarbeit/hanghaus/formen.rs), den [Standortimport](src/gelaende/dialog.rs) und die [3D-Bearbeitung](src/gelaende/erdarbeit/hanghaus/formen/ansicht.rs). Messung, Zielnetz und neue Planungspunkte bleiben getrennt. Anwender können Bruchkanten erzwingen, mehrere Böschungen, Mauern und Baugruben bearbeiten und Bohrprofile mit Quelle und Grundwasserstand hinterlegen.
+**LAND-01 mit Teilfunktionen aus LAND-02, LAND-06 und LAND-07** · Im [Geländemodul](src/gelaende/) erweitert der lokale CAD-Arbeitsbereich den [Geländekern](src/gelaende/erdarbeit/hanghaus/formen.rs), den [Standortimport](src/gelaende/dialog.rs) und die [3D-Bearbeitung](src/gelaende/erdarbeit/hanghaus/formen/ansicht.rs). Messung, Zielnetz und neue Planungspunkte bleiben getrennt. Anwender können Bruchkanten erzwingen, mehrere Böschungen, Mauern und Baugruben bearbeiten und Bohrprofile mit Quelle und Grundwasserstand hinterlegen.
 
 Die Referenzfälle sind das **Wohnhaus am Hang → Gelände in 3D bearbeiten → Hof mit zwei Gruben** und ein [L-förmiges Grundstück](Test/LAND-02/L-Hof.csv). Die Mengen für überschneidende Gruben dürfen sich nicht doppelt zählen. [Bedienung, Vergleichsrechnungen und Prüfgrenzen](Test/LAND-02/Freies-Gelaende.md). Der Prototyp bleibt beim laufenden Referenzfall LAND-01. Innere Aussparungen, Bauphasen, Bodenmodelle und die unabhängige Standsicherheitsprüfung bleiben offen.
 
 ### 14. Dezember 2026 · Gelände am Hanghaus direkt bearbeiten
 
-**LAND-01 mit Teilfunktionen aus LAND-02 und LAND-07** · Im [Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/land-02-07-gelaende-3d) bearbeiten wir das synthetische Hanghaus H1 weiter. Die vier Werkzeuge für Höhenpunkte, Böschung, Stützmauer und Baugrube teilen sich eine 3D-Vorschau. Der Prüfstand vergleicht Abtrag und Auftrag mit dem bisherigen Projektstand und weist den Aushub separat aus. Die Freigabe lässt sich als ein Schritt zurücknehmen. [Bedienung, Gegenrechnung und Prüfgrenzen](Test/LAND-02/Pruefbericht.md).
+**LAND-01 mit Teilfunktionen aus LAND-02 und LAND-07** · Im [Geländemodul](src/gelaende/) bearbeiten wir das synthetische Hanghaus H1 weiter. Die vier Werkzeuge für Höhenpunkte, Böschung, Stützmauer und Baugrube teilen sich eine 3D-Vorschau. Der Prüfstand vergleicht Abtrag und Auftrag mit dem bisherigen Projektstand und weist den Aushub separat aus. Die Freigabe lässt sich als ein Schritt zurücknehmen. [Bedienung, Gegenrechnung und Prüfgrenzen](Test/LAND-02/Pruefbericht.md).
 
 Der lokale CAD-Zweig erweitert den Einstieg, die Projektprüfung und [das Geländemodell](src/gelaende/erdarbeit/hanghaus/formen.rs) mit [Editor](src/gelaende/erdarbeit/hanghaus/formen/dialog.rs), [3D-Ansicht](src/gelaende/erdarbeit/hanghaus/formen/ansicht.rs) und [Grubenschnitt](src/gelaende/erdarbeit/hanghaus/formen/grube.rs). Die Arbeit bleibt beim Referenzfall LAND-01. Für LAND-02 fehlen insbesondere freie Bruchkanten und allgemeine Bearbeitungsgrenzen. Für LAND-07 sind unter anderem Bodenarten, Verbau, Hinterfüllung, mehrere Bauphasen und unabhängige Abnahmen offen.
 
 ### 14. Dezember 2026 · Wohnhaus am Hang
 
-**LAND-01** · Im [Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/land-01-wohnhaus-am-hang) entsteht der erste lokale Prüffall für Messbezug und Kontrollpunkte. Das [Hanghaus](Test/LAND-01/Hanghaus.md) arbeitet mit 25 synthetischen Messpunkten, vier getrennten Kontrollpunkten und einer geplanten Oberfläche. Der Anwender prüft den Höhenversatz von 30 cm gegen einen lokalen Vorschlag zum Erdmassenausgleich. Änderungen betreffen den Projekteinstieg, `src/gelaende/erdarbeit/hanghaus.rs`, die 3D-Seitenleiste und die Höhenkontrolle in den Erdarbeiten. [Prüfbericht](Test/LAND-01/Pruefbericht.md).
+**LAND-01** · Im [Geländemodul](src/gelaende/) entsteht der erste lokale Prüffall für Messbezug und Kontrollpunkte. Das [Hanghaus](Test/LAND-01/Hanghaus.md) arbeitet mit 25 synthetischen Messpunkten, vier getrennten Kontrollpunkten und einer geplanten Oberfläche. Der Anwender prüft den Höhenversatz von 30 cm gegen einen lokalen Vorschlag zum Erdmassenausgleich. Änderungen betreffen den Projekteinstieg, `src/gelaende/erdarbeit/hanghaus.rs`, die 3D-Seitenleiste und die Höhenkontrolle in den Erdarbeiten. [Prüfbericht](Test/LAND-01/Pruefbericht.md).
 
 Offen bleiben insbesondere amtliche Höhenbezüge, Achsen- und Einheitenprüfung beim Fremdimport, LandXML, GNSS und die Verknüpfung mit großen Aufnahmen. Das Beispiel nimmt einzelne Funktionen von LAND-05 und LAND-08 vorweg. Es verwendet eine vereinfachte Parzelle mit festen Anschlusspunkten. Die Abnahmen für das vollständige Hanggrundstück bleiben offen.
 
@@ -1218,19 +1218,19 @@ Offen bleiben insbesondere amtliche Höhenbezüge, Achsen- und Einheitenprüfung
 
 **LAND-01 bis LAND-12** · Die Pakete für die allgemeine Grundstücksplanung sind geplant. Die Reihenfolge für den Einstieg ist Messbezug, bearbeitbares Geländemodell und Höhenplanung am Hanghaus. Parallel dazu kann ENT-02 die Flurstücke bereitstellen. BIM-08 behält seine [bisherige Abgrenzung](Test/BIM-08/Pruefbericht.md). Die Offline-Ansicht wurde bei fünf Fensterbreiten mit Fachfiltern und Direktlink in Edge geprüft.
 
-**ENT-01** · Im [Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/ent-01-generativer-entwurf) erproben wir den [Flächenvergleich](Test/ENT-01/Entwurf.md) am 12 × 9 m großen Haus. Die lokale Suche in `src/entwurf/varianten.rs`, der Dialog und `src/raumdaten.rs` führen Wünsche und CAD-Raumbuch zusammen. [Prüfstand und offene Punkte](Test/ENT-01/Pruefbericht.md). Eine echte Tageslichtberechnung, mehrgeschossige Entwürfe und die Prüfung am angemeldeten Astra-Konto bleiben offen.
+**ENT-01** · Im [Entwurfsmodul](src/entwurf/) erproben wir den [Flächenvergleich](Test/ENT-01/Entwurf.md) am 12 × 9 m großen Haus. Die lokale Suche in `src/entwurf/varianten.rs`, der Dialog und `src/raumdaten.rs` führen Wünsche und CAD-Raumbuch zusammen. [Prüfstand und offene Punkte](Test/ENT-01/Pruefbericht.md). Eine echte Tageslichtberechnung, mehrgeschossige Entwürfe und die Prüfung am angemeldeten Astra-Konto bleiben offen.
 
 ### 13. Dezember 2026 · Entwerfen ab der ersten Skizze
 
-**ENT-01** · [Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/ent-01-generativer-entwurf) für den gemeinsamen Entwurf unter `src/entwurf`. Referenzfall ist ein eingeschossiges Wohnhaus. KI-08 und ENT-02 bis ENT-05 bleiben eigenständige Abnahmen. Die vorgezogenen Einstiege werden in ENT-01 erprobt.
+**ENT-01** · [Entwurfsmodul](src/entwurf/) für den gemeinsamen Entwurf unter `src/entwurf`. Referenzfall ist ein eingeschossiges Wohnhaus. KI-08 und ENT-02 bis ENT-05 bleiben eigenständige Abnahmen. Die vorgezogenen Einstiege werden in ENT-01 erprobt.
 
 ### 13. Dezember 2026 · Gemeinsamer Entwicklungsstand
 
 - **Prüfstand** · Die lokale Windows-Regression auf dem Quellstand von `main` umfasst 848 bestandene Rust-Tests. Davon entfallen 734 auf die Anwendung, 46 auf das Aufmaß, 50 auf die Geometrie und 18 auf den Bildkern. Die Anwendungsoptimierung war für diesen Funktionstest deaktiviert. Leistungsziele und externe Abnahmen bleiben separat zu prüfen.
-- **ENE-03** · Im [parallelen Zweig für Bauteilanschlüsse](https://github.com/KION-OV/plan/blob/feature/ene-03-bauteilanschluesse/Plan-Rust/src/analyse/ENE-03.md) wird die Geometrie für die Analyse vorbereitet. Änderungen an `Bibliothek/` und `src/analyse/` vorher abstimmen. ENE-01 und ENE-02 bleiben als Voraussetzungen für die fachliche Umsetzung offen.
+- **ENE-03** · Im [Modul für Bauteilanschlüsse](src/analyse/ENE-03.md) wird die Geometrie für die Analyse vorbereitet. Änderungen an `Bibliothek/` und `src/analyse/` vorher abstimmen. ENE-01 und ENE-02 bleiben als Voraussetzungen für die fachliche Umsetzung offen.
 - **BIM-09** · Gründung im Wohnhaus und Anbau mit Schnitt, Mengen und IFC geprüft. [Ergebnisse und fachliche Grenzen](Test/BIM-09/Pruefbericht.md)
 - **REN-04** · Das Fassadenfeld ist im Renderstudio verfügbar. Die letzte Sichtprüfung der verfeinerten Kontur steht aus. [Vergleich und Bildkontrolle](Test/REN-04/Pruefbericht.md)
-- **BIM-10** · [Eigener Entwicklungszweig](https://github.com/KION-OV/plan/tree/feature/bim-10-wandform) für die Wandgeometrie unter src/baukoerper/wandform. Prüffall ist eine ansteigende, geneigte Wand mit Öffnung. Bedienung und Einbindung in das Gebäudemodell bleiben offen.
+- **BIM-10** · [Wandformen](src/baukoerper/wandform/) für die Wandgeometrie unter src/baukoerper/wandform. Prüffall ist eine ansteigende, geneigte Wand mit Öffnung. Bedienung und Einbindung in das Gebäudemodell bleiben offen.
 - **Parallele Arbeit** · BIM-11 und BIM-12 sind Kandidaten für die nächste Abstimmung. Vor der Übernahme die Abhängigkeiten prüfen und gemeinsame Änderungen am Höhenbezug und an Bauteildaten absprechen. [Ablauf](../CONTRIBUTING.md)
 
 **0.9.9 · Fensterfamilien** · Die [Prüfung am Wohnhaus](Test/CAD-11/Pruefbericht.md) vergleicht zwei Modellstände, eine abweichend breite Öffnung und den Vorschlag der lokalen KI. Getrennte Freigabe und Rücknahme, unabhängige IFC-, SVG-, DXF- und Mengenkontrolle. 830 Rust-Tests und 1.204 Windows-Aufnahmen. Übungsdatei starten (`KIONOV-Fenster.cmd`, lokal) · [Anleitung](Test/CAD-11/Fensterfamilien.md).

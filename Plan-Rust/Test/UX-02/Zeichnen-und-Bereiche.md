@@ -22,7 +22,7 @@ Rechts sind die Bauteilwerkzeuge in „Form ändern“ und „Nachweise“ gegli
 
 ## Ergänzung vom 17. Dezember 2026
 
-Nach [PR 1](https://github.com/KION-OV/plan/pull/1) auf `feature/ux-02-zeichnen-im-plan` geprüft. Der [Inspektor](../../src/inspektor/zeichnen.rs) nennt den nächsten Schritt und zeigt Maße zur aktuellen Mausposition oder zur Zahleneingabe. Beispiele und Einheiten stehen in der aufklappbaren Eingabehilfe.
+Nach dem ersten Pull Request auf `feature/ux-02-zeichnen-im-plan` geprüft. Der [Inspektor](../../src/inspektor/zeichnen.rs) nennt den nächsten Schritt und zeigt Maße zur aktuellen Mausposition oder zur Zahleneingabe. Beispiele und Einheiten stehen in der aufklappbaren Eingabehilfe.
 
 - **Wände und Linien** lassen sich im Inspektor beenden oder zum Anfangspunkt schließen. Die Schlusskante ist ein eigener rückgängig zu machender Schritt. Für die Prüfung auf Überdeckung gilt dieselbe [Geometrieprüfung](../../src/verbinden.rs) wie für das Verbinden.
 - **Türen und Fenster** lassen sich per Rechtsklick auf die Wand mittig einsetzen. Maßgeblich ist die Mitte der gesamten Wandachse. Die Breite stammt aus dem jeweiligen Werkzeug. Bei einer bestehenden Öffnung hält „Mittig ausrichten“ die Breite und bei Türen Band und Öffnungsseite fest. Eine belegte Mitte lässt das Modell unverändert.

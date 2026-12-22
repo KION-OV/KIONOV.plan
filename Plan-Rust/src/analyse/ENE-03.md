@@ -1,6 +1,6 @@
 # ENE-03 · Bauteilanschlüsse aus dem Gebäudemodell
 
-Technischer Zwischenstand vom 13. Dezember 2026 für das Zusammenspiel mit [KIONOV.buildingphysics](https://github.com/KION-OV/buildingphysics/tree/feature/ene-03-bauteilanschluesse). Keine fachliche Freigabe und kein Abschluss der Roadmap-Pakete ENE-01 bis ENE-03.
+Technischer Zwischenstand vom 13. Dezember 2026 für das Zusammenspiel mit [KIONOV.buildingphysics](https://github.com/KION-OV/KIONOV.buildingphysics/blob/main/Buildingphysics-Rust/Anschluesse.md). Keine fachliche Freigabe und kein Abschluss der Roadmap-Pakete ENE-01 bis ENE-03.
 
 ## Arbeitsablauf
 

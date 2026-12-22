@@ -11,15 +11,24 @@ function run(program, ...args) {
 }
 const git = (...args) => run("git", ...args)
 const lines = text => text.split(/\r?\n/).filter(Boolean)
-const origin = "https://github.com/KION-OV/plan.git"
+const repo = "KION-OV/KIONOV.plan"
+const origin = `https://github.com/${repo}.git`
+// Getrennte Push-URLs können auf ein anderes Repository zeigen. Deshalb beide
+// Richtungen und alle zusätzlichen Ziele prüfen, bevor Git das Netz benutzt.
+const allowed = new Set([origin, origin.slice(0, -4), `git@github.com:${repo}.git`,
+  `ssh://git@github.com/${repo}.git`])
 function check() {
-  if (git("remote", "get-url", "--all", "origin") !== origin ||
-      git("remote", "get-url", "--push", "--all", "origin") !== origin ||
-      run("gh", "api", "--hostname", "github.com", "repos/KION-OV/plan", "--jq", ".private") !== "true")
-    throw Error("Privates GitHub-Ziel nicht bestätigt.")
-  const remote = new Map(lines(git("-c", "credential.helper=", "-c",
-    "credential.helper=!gh auth git-credential", "ls-remote", "--heads", "origin"))
+  if (!allowed.has(git("remote", "get-url", "--all", "origin")) ||
+      !allowed.has(git("remote", "get-url", "--push", "--all", "origin")))
+    throw Error(`Bitte Lese- und Schreibziel von origin prüfen. Erwartet wird ${origin}.`)
+  const project = JSON.parse(run("gh", "api", "--hostname", "github.com", `repos/${repo}`))
+  if (project.full_name !== repo || project.private || project.visibility !== "public" ||
+      project.archived || project.default_branch !== "main")
+    throw Error(`${repo} ist als öffentliches, aktives Projekt mit Hauptzweig main nicht bestätigt.`)
+  const remote = new Map(lines(git("-c", "credential.helper=", "-c", "http.extraHeader=",
+    "ls-remote", "--heads", origin))
     .map(row => row.split("\t").reverse()))
+  if (!remote.has("refs/heads/main")) throw Error("Der öffentliche Hauptzweig fehlt.")
   const branch = git("branch", "--show-current")
   if (!branch) throw Error("Der aktuelle Commit liegt auf keinem ausgecheckten Zweig.")
   for (const row of lines(git("for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/"))) {
@@ -28,7 +37,7 @@ function check() {
     if (remote.get(ref) !== sha) {
       console.error(name, "lokal", sha, "GitHub", remote.get(ref) || "Zweig fehlt")
       process.exitCode = 1
-    } else console.log(name, sha, "identisch")
+    } else console.log(repo, name, sha, "identisch")
   }
   const pending = git("status", "--porcelain=v1", "--untracked-files=all")
   if (pending) {
