@@ -562,6 +562,66 @@ fn kopie_uebernimmt_die_ausstattung() {
     assert!(z.iter().all(|z| z.verschattung.starts_with("Rollladen")));
 }
 
+/// Ecken aller Körper einer Farbe: (Punkt, Höhe).
+fn ecken(p: &Plan, farbe: [u8; 3]) -> Vec<(Pt, f64)> {
+    let mut v = Vec::new();
+    flaechen(&p.doc, &p.book, 0., None, |tri, f| {
+        if f == farbe {
+            v.extend(tri);
+        }
+    });
+    assert!(!v.is_empty(), "Keine Körper der Farbe {farbe:?}");
+    v
+}
+
+#[test]
+fn bogenwand_und_anlauf_tragen_die_oeffnung_mit() {
+    use crate::baukoerper::wandform::Profile;
+    const FUGE: [u8; 3] = [72, 76, 80];
+    let ctx = Context::default();
+    let mut p = Plan::new(&ctx);
+    p.replace(raum(), "Raum");
+    voll(1, 3., "fenster_dk", None, Some(rollladen(Kastenlage::Aufsatz))).ausfuehren(&mut p).unwrap();
+    let id = p.doc.items.iter().find(|i| i.kind == Kind::Window).unwrap().id;
+    let gerade = ecken(&p, FUGE);
+    let (y0, y1) = gerade.iter().fold((f64::MAX, f64::MIN), |(a, b), (q, _)| (a.min(q.y), b.max(q.y)));
+    assert!(y0 > -0.3 && y1 < 0.3, "Gerade Wand {y0} … {y1}");
+
+    // Bogen mit 0,4 m Stich nach innen: Die Öffnungsmitte liegt bei y = 0,4.
+    let wand = p.doc.items[0].clone();
+    let mut form = Profile::from_wall(&wand, &p.book);
+    form.bow = 0.4;
+    p.wandform_setzen(1, Some(form.clone()), false).unwrap();
+    let bogen = ecken(&p, FUGE);
+    for (q, _) in &bogen {
+        assert!(q.y > y0 + 0.4 - 0.02 && q.y < y1 + 0.4 + 0.02, "Körper neben dem Bogen: {q:?}");
+    }
+    let kasten = schnitt(&p.doc, &p.book, Pt::new(3., -2.), Pt::new(3., 2.));
+    assert_eq!(kasten.len(), 1, "Der Kasten liegt im Schnitt auf dem Bogen");
+
+    // Ein gerades Element von 3 m Breite passt in einen engen Bogen nicht.
+    form.bow = 2.9;
+    p.wandform_setzen(1, Some(form.clone()), false).unwrap();
+    let vorher = (p.doc.clone(), p.book.clone());
+    let e = Auftrag::Masse { id, bezug: Bezug::Rohbau, breite: Some(3.), hoehe: None, bruestung: None }
+        .ausfuehren(&mut p)
+        .unwrap_err();
+    assert!(e.contains("gekrümmt"), "{e}");
+    assert!(p.doc == vorher.0 && p.book == vorher.1);
+
+    // Anlauf 0,1 m je Meter: Die Körper neigen sich mit der Wand nach innen.
+    form.bow = 0.;
+    form.lean = 0.1;
+    p.wandform_setzen(1, Some(form), false).unwrap();
+    let schraeg = ecken(&p, FUGE);
+    for (q, h) in &schraeg {
+        let y = q.y - 0.1 * h;
+        assert!(y > y0 - 1e-6 && y < y1 + 1e-6, "Körper nicht mit der Wand geneigt: {q:?} in {h} m");
+    }
+    let oben = schraeg.iter().map(|(q, _)| q.y).fold(f64::MIN, f64::max);
+    assert!(oben > y1 + 0.2, "Oben {oben} gegenüber {y1}");
+}
+
 #[test]
 fn wandform_schraege_laibung_und_geneigter_wandkopf() {
     use crate::baukoerper::wandform::{Profile, Splay};

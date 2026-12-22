@@ -84,7 +84,8 @@ pub(crate) fn grundriss(
     gewaehlt: bool,
 ) {
     let m = super::wandform::masse_an(book, item, wand, a);
-    let lage = Lage::neu(item, wand, a.aussen);
+    // Grundriss ohne Anlauf: Der Versatz hängt von der Schnitthöhe ab.
+    let lage = super::wandform::lage(book, item, wand, a.aussen);
     let farbe = if gewaehlt { TEAL } else { INK.gamma_multiply(0.82) };
     let duenn = Stroke::new(0.9f32, farbe);
     let tf = rahmenlage(book, item, wand, a);
@@ -328,7 +329,8 @@ fn quader(lage: &Lage, x: [f64; 2], t: [f64; 2], z: [f64; 2], f: &mut impl FnMut
     if (x[1] - x[0]).abs() < 1e-6 || (t[1] - t[0]).abs() < 1e-6 || (z[1] - z[0]).abs() < 1e-6 {
         return;
     }
-    let e = |i: usize, j: usize, k: usize| (lage.punkt(x[i], t[j]), z[k]);
+    // Bei einer Wand mit Anlauf neigt sich der Körper mit der Wand.
+    let e = |i: usize, j: usize, k: usize| (lage.punkt(x[i], t[j]) + lage.schub * (z[k] - lage.fuss), z[k]);
     let seiten = [
         [e(0, 0, 0), e(1, 0, 0), e(1, 1, 0), e(0, 1, 0)],
         [e(0, 0, 1), e(0, 1, 1), e(1, 1, 1), e(1, 0, 1)],
@@ -353,11 +355,13 @@ const STULP: [u8; 3] = [112, 90, 64];
 
 /// Körper einer ausgestatteten Öffnung: Flügelrahmen, Pfosten, Kasten,
 /// Führungsschienen, Läden, Schiebetürblatt, Einbaufuge und Stulp. Der
-/// Blendrahmen selbst kommt weiterhin aus dem Wandmodell.
+/// Blendrahmen selbst kommt weiterhin aus dem Wandmodell. In einer Bogenwand
+/// stehen die Körper auf dem Bogen, bei Anlauf neigen sie sich mit der Wand.
 pub(crate) fn koerper(book: &Book, e: &Eintrag, dz: f64, f: &mut impl FnMut(Dreieck, [u8; 3])) {
     let (item, a) = (e.item, e.a);
     let m = super::wandform::masse_an(book, item, e.wand, a);
-    let lage = Lage::neu(item, e.wand, a.aussen);
+    let mut lage = super::wandform::lage(book, item, e.wand, a.aussen);
+    lage.fuss = e.z + dz;
     let tf = rahmenlage(book, item, e.wand, a);
     let z = |v: f64| e.z + dz + v;
     let tuer = item.kind == Kind::Door;
@@ -471,7 +475,9 @@ pub(crate) fn schnitt(doc: &Doc, book: &Book, a: Pt, b: Pt) -> Vec<([[f64; 2]; 4
     let mut out = Vec::new();
     for e in alle(doc, book) {
         let m = masse(e.item, e.a);
-        let lage = Lage::neu(e.item, e.wand, e.a.aussen);
+        let mut lage = super::wandform::lage(book, e.item, e.wand, e.a.aussen);
+        // Anlauf: Lage des Kastens auf halber Kastenhöhe.
+        lage.mitte = lage.mitte + lage.schub * ((m.kasten_z[0] + m.kasten_z[1]) / 2.);
         let feld =
             |x: f64, t: [f64; 2]| vec![lage.punkt(-x, t[0]), lage.punkt(x, t[0]), lage.punkt(x, t[1]), lage.punkt(-x, t[1])];
         let mut viereck = |s: (f64, f64), z: [f64; 2], c: u32| {

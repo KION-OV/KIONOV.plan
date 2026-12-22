@@ -776,6 +776,10 @@ pub(crate) struct Lage {
     /// Einheitsvektor nach rechts in der Ansicht von innen.
     pub rechts: Pt,
     pub dicke: f64,
+    /// Waagrechter Versatz je Meter Höhe bei einer Wand mit Anlauf.
+    pub schub: Pt,
+    /// Höhe, ab der `schub` zählt (Fuß der Wand).
+    pub fuss: f64,
 }
 impl Lage {
     pub(crate) fn neu(item: &Item, wand: &Item, seite: Wandseite) -> Self {
@@ -788,6 +792,8 @@ impl Lage {
             // Blick von innen nach außen. Auf dem Bildschirm zeigt y nach unten.
             rechts: Pt::new(-aussen.y, aussen.x),
             dicke: wand.thick,
+            schub: Pt::new(0., 0.),
+            fuss: 0.,
         }
     }
     /// Punkt aus Ansichtskoordinate `x` (ab Mitte nach rechts) und Abstand

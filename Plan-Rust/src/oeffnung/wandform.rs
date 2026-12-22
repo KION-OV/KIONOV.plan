@@ -1,9 +1,44 @@
-//! Bezug zu den Wandformen aus BIM-10: schräge Laibung und geneigter
-//! Wandkopf. Die Wandform bleibt bei der Wand gespeichert, hier wird sie nur
-//! gelesen.
-use super::{kennung, komma, masse, Ausstattung, Kastenlage, Lage, Masse, R};
+//! Bezug zu den Wandformen aus BIM-10: schräge Laibung, geneigter Wandkopf,
+//! Bogenwand und Anlauf. Die Wandform bleibt bei der Wand gespeichert, hier
+//! wird sie nur gelesen.
+use super::{kennung, komma, masse, Ausstattung, Kastenlage, Lage, Masse, Wandseite, R};
+use crate::baukoerper::wandform::Wall;
 use crate::detail::Book;
 use crate::kern::{Doc, Item};
+
+/// Wandkörper für Bogen, Anlauf und veränderliche Dicke. `None` bei einer
+/// geraden, lotrechten Wand gleicher Dicke.
+fn koerper(book: &Book, wand: &Item) -> Option<Wall> {
+    let p = book.volumes.forms.0.get(&wand.id)?;
+    if p.bow == 0. && p.lean == 0. && p.end_depth.is_none() {
+        return None;
+    }
+    // Für die Achse zählen nur Bogen, Anlauf und Dicke.
+    let mut p = p.clone();
+    p.openings.clear();
+    p.head = None;
+    p.change = None;
+    Wall::build(wand, &[], &p, None).ok()
+}
+
+/// Lage der Öffnung in der Wand: bei einer Bogenwand auf dem Bogen und
+/// senkrecht zu ihm, mit der Wanddicke an dieser Stelle und dem Anlauf als
+/// waagrechtem Versatz je Meter Höhe.
+pub(crate) fn lage(book: &Book, item: &Item, wand: &Item, seite: Wandseite) -> Lage {
+    let mut lage = Lage::neu(item, wand, seite);
+    let Some(form) = koerper(book, wand) else {
+        return lage;
+    };
+    let s = (form.axis.fraction((item.a + item.b) * 0.5) * form.length()).clamp(0., form.length());
+    // `n` zeigt wie bei der geraden Wand nach links von der Wandrichtung.
+    let (mitte, n) = form.axis.station(s);
+    lage.mitte = mitte;
+    lage.aussen = n * seite.vorzeichen();
+    lage.rechts = crate::kern::Pt::new(-lage.aussen.y, lage.aussen.x);
+    lage.dicke = form.thickness(s);
+    lage.schub = n * form.profile.lean;
+    lage
+}
 
 /// Aufweitung der Laibung außen gegenüber der Rohbauöffnung, links und
 /// rechts in der Ansicht von innen. Negativ verengt die Öffnung außen.
@@ -75,6 +110,22 @@ pub(crate) fn pruefe(doc: &Doc, book: &Book, item: &Item, wand: &Item, a: &Ausst
             wand.id,
             komma(kopf, 3)
         ));
+    }
+    // Bogenwand: Ein gerades Element weicht in der Mitte um den Stich vom
+    // Bogen ab. Er muss neben dem Rahmen in der Wand Platz haben.
+    if let Some(r) = koerper(book, wand).and_then(|f| f.axis.radius()) {
+        let breite = m.stock[0];
+        let stich = breite * breite / (8. * r);
+        let luft = (lage(book, item, wand, a.aussen).dicke - a.rahmen.tiefe) / 2.;
+        if stich > luft + 1e-9 {
+            return Err(format!(
+                "{wer}: Die Wand {} ist hier zu stark gekrümmt. Ein gerades Element von {} m Breite weicht {} m vom Bogen ab, Platz sind {} m.",
+                wand.id,
+                komma(breite, 3),
+                komma(stich, 3),
+                komma(luft.max(0.), 3)
+            ));
+        }
     }
     if m.kasten.is_some() && m.laibung.iter().any(|l| *l < -1e-9) {
         return Err(format!(
