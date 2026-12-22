@@ -59,7 +59,7 @@ fn geometry(d: &Doc, b: &Book, refpt: Pt, view: View, axis: Option<Axis>) -> Vec
         view.index != 0 || view.roof,
     );
     let mut out = vec![];
-    let shift = V::xy(origin - refpt);
+    let shift = V::from(origin - refpt);
     let (yaw, pitch) = match view.index {
         0 => (view.yaw, view.pitch),
         1..=4 => ((view.index - 1) as f32 * std::f32::consts::FRAC_PI_2, 0.),
@@ -151,7 +151,7 @@ fn geometry(d: &Doc, b: &Book, refpt: Pt, view: View, axis: Option<Axis>) -> Vec
         for f in land.mesh() {
             out.push((
                 f.points
-                    .map(|(p, z)| project(V::xy(p - origin).z(z as f32))),
+                    .map(|(p, z)| project(V::from(p - origin).z(z as f32))),
                 0,
             ))
         }

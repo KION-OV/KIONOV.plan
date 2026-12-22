@@ -5,7 +5,7 @@ const GLASS: Color32 = Color32::from_rgb(212, 240, 247);
 const LIME: Color32 = Color32::from_rgb(239, 234, 216);
 fn shade(q: Lage) -> Color32 {
     match q {
-        Lage::Sturz => Color32::from_rgb(198, 137, 69),
+        Lage::Sturz | Lage::Randholz => Color32::from_rgb(198, 137, 69),
         Lage::Kern | Lage::Massiv | Lage::Randbeton | Lage::Randfuss => Color32::from_rgb(163, 183, 191),
         Lage::Daemmung | Lage::Randdaemmung => Color32::from_rgb(249, 218, 162),
         Lage::Innen => Color32::from_rgb(228, 232, 235),

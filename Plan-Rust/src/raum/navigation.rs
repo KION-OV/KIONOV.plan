@@ -282,6 +282,7 @@ impl Preview {
                 footprints: Vec::new(),
                 finish: d.finish.clone(),
                 luft: d.luft.clone(), // BIM-11
+                holz: d.holz, // BIM-04
             });
         }
         slabs.sort_by(|a, b| a.min.2.total_cmp(&b.min.2));
@@ -400,16 +401,7 @@ impl Preview {
             let rgb = mix([229, 236, 241], [248, 250, 251], y as f32 / h as f32);
             color.resize(color.len() + w, rgb);
         }
-        let mut img = Canvas {
-            clip_overlays: true,
-            w,
-            h,
-            ss: 1,
-            scale: cam.scale,
-            color,
-            depth: vec![f32::NEG_INFINITY; w * h],
-            normal: vec![0; w * h],
-        };
+        let mut img = Canvas::hintergrund(w, h, 1, &cam, color);
         for d in &self.decks {
             img.deck(d, &cam);
         }
@@ -499,7 +491,7 @@ impl Preview {
         }
         ColorImage {
             size: [w, h],
-            pixels: img
+            pixels: img.raster
                 .color
                 .into_iter()
                 .map(|[r, g, b]| Color32::from_rgb(r, g, b))

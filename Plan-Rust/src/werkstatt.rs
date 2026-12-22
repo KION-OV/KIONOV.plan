@@ -205,6 +205,7 @@ impl Plan {
             }
         }
         self.ng.trim_tickets();
+        self.auftraege_einplanen(next, book); // DET-01
         if self.ng.auto {
             let mut scheduled = Vec::new();
             for &id in &self.ng.queue {

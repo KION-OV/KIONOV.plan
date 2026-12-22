@@ -28,24 +28,14 @@ pub(super) struct Config {
     max_bytes: u64,
     pub software: bool,
 }
-fn id() -> egui::Id {
-    egui::Id::new("KIONOV.plan/3D/wgpu")
-}
-pub(crate) fn gpu_init(cc: &eframe::CreationContext<'_>) {
-    if let Some(state) = &cc.wgpu_render_state {
-        let config = Config {
-            format: state.target_format,
-            max_bytes: state.device.limits().max_buffer_size,
-            software: state.adapter.get_info().device_type == w::DeviceType::Cpu,
-        };
-        cc.egui_ctx.data_mut(|d| d.insert_temp(id(), config));
-    }
-}
+pub(crate) use ansicht3d::gpu::gpu_init;
 pub(crate) fn point_target(c: &egui::Context) -> Option<w::TextureFormat> {
     config(c).map(|cfg| cfg.format)
 }
 pub(super) fn config(c: &egui::Context) -> Option<Config> {
-    c.data(|d| d.get_temp(id()))
+    ansicht3d::gpu::config(c).map(|g| Config {
+        format: g.format, max_bytes: g.max_bytes, software: g.software,
+    })
 }
 
 #[derive(Default)]
@@ -124,34 +114,8 @@ impl Stats {
     }
 }
 
-/// Gleicher Bildausschnitt wie im CPU-Pfad. +z der CPU zeigt zum Auge,
-/// +z in WebGPU in die entgegengesetzte Richtung. Reserve für den Linienversatz.
-#[derive(Clone, Copy, Pod, Zeroable)]
-#[repr(C)]
-struct Uniform {
-    right: [f32; 4],
-    up: [f32; 4],
-    depth: [f32; 4],
-    pixels: [f32; 4],
-    lo: [f32; 4],
-    hi: [f32; 4],
-    keys: [u32; 4],
-}
-impl Uniform {
-    fn new(c: &Camera, [w, h]: [usize; 2], radius: f32, srgb: bool) -> Self {
-        let (w, h) = (w.max(1) as f32, h.max(1) as f32);
-        let row = |a: V, k: f32, d: f32| [a.0 * k, a.1 * k, a.2 * k, d];
-        Self {
-            right: row(c.right, 2. * c.scale / w, 2. * c.ox / w - 1.),
-            up: row(c.down, -2. * c.scale / h, 1. - 2. * c.oy / h),
-            depth: row(c.eye, -0.48 / radius.max(1.), 0.5),
-            pixels: [2. / w, 2. / h, c.scale, if srgb { 1. } else { 0. }],
-            lo: [0.; 4],
-            hi: [0.; 4],
-            keys: [0, 0, 0, 3],
-        }
-    }
-}
+// Gemeinsame Projektion und 32-Bit-Tiefenpuffer für alle KIONOV-Ansichten.
+use ansicht3d::gpu::Uniform;
 
 pub(super) struct Model {
     config: Config,
@@ -235,11 +199,7 @@ impl Batch {
         if data.is_empty() {
             return None;
         }
-        let buffer = d.create_buffer_init(&w::util::BufferInitDescriptor {
-            label: Some(label),
-            contents: bytemuck::cast_slice(data),
-            usage: w::BufferUsages::VERTEX | w::BufferUsages::COPY_DST,
-        });
+        let buffer = ansicht3d::gpu::geometriepuffer(d, label, data, true);
         Some(Self {
             buffer,
             count: data.len() as u32,

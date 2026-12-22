@@ -724,7 +724,7 @@ fn layer_wall(p: &Painter, w: &crate::schichten::Wand, v: View, style: Style, ha
             Lage::Daemmung => Col::from_rgb(232, 211, 162),
             Lage::Aussen => Col::from_rgb(219, 214, 199),
             Lage::Innen => Col::from_rgb(230, 232, 231),
-            Lage::Sturz | Lage::Randbeton | Lage::Randfuss | Lage::Randdaemmung | Lage::Randputz => continue,
+            Lage::Sturz | Lage::Randbeton | Lage::Randfuss | Lage::Randholz | Lage::Randdaemmung | Lage::Randputz => continue,
         };
         let color = if half < 3. {
             style.color(INK)

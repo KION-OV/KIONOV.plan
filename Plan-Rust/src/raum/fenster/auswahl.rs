@@ -518,7 +518,7 @@ mod tests {
         let cam = Camera::new(f, 1.05, 0.11, 1300, 800);
         let point =
             crate::kern::Pt::new(12., 4.2) - super::super::super::fokus::origin(&p.doc, &p.book);
-        let at = cam.project(V::xy(point).z(1.04));
+        let at = cam.project(V::from(point).z(1.04));
         let mut v = Visual::default();
         let key = |v| clipped(&p, f, &cam, at.0, at.1, v).map(|p| p.1);
         assert_eq!(key(v), Some(122));

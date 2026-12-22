@@ -53,7 +53,8 @@ fn randbeton_endet_an_ok_rohdecke_und_wandfuss_steht_davor() {
     let plate = &h.levels[1].plate;
     let wand = westwand(&d, &b);
     let m = crate::schichten::modell(h.doc(&d, 1), &b);
-    let teile = &m[&wand.id].teile;
+    // Der Dachrand (BIM-21) liegt über der Wand und zählt hier nicht.
+    let teile: Vec<_> = m[&wand.id].teile.iter().filter(|t| !(matches!(t.lage, Lage::Randbeton | Lage::Randdaemmung | Lage::Randputz) && t.unten > 1e-9)).copied().collect();
     let einzig = |lage| {
         let mut it = teile.iter().filter(move |t| t.lage == lage);
         let s = *it.next().unwrap();
@@ -167,8 +168,10 @@ fn schnitt_ohne_betonsteg_unter_dem_wandkern() {
             && (q.l - kern_l).abs() < EPS));
         // Der Wandkern läuft als ein Baustoff ohne Zwischenzelle aus Beton
         // durch: Am Kernrand reichen Wandzellen von der Wand bis zur Rohdecke.
+        // Der Dachrand (BIM-21) über dem Wandkopf zählt hier nicht.
+        let kopf = eigen().map(|q| q.t).fold(f32::MAX, f32::min);
         let spalte = streifen(z, kern_l + 0.01);
-        assert!(spalte.iter().all(|q| q.art != Art::Beton || q.t >= fuss - EPS));
+        assert!(spalte.iter().all(|q| q.art != Art::Beton || q.t >= fuss - EPS || q.u <= kopf + EPS));
     }
 }
 

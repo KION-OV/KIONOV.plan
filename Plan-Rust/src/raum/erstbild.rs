@@ -28,14 +28,14 @@ pub(super) fn basic(
         }
     }
     for w in doc.items.iter().filter(|w| w.kind == Kind::Wall) {
-        let v = V::xy(w.b - w.a);
+        let v = V::from(w.b - w.a);
         let len = v.len();
         if len <= 0.0001 {
             continue;
         }
         let u = v * (1. / len);
         let ax = Axis {
-            origin: V::xy(w.a - origin),
+            origin: V::from(w.a - origin),
             u,
             v: u.side(),
         };
@@ -48,8 +48,8 @@ pub(super) fn basic(
         };
         let mut start = 0.;
         let dist = |i: &Item| {
-            let a = V::xy(i.a - w.a).dot(u);
-            let b = V::xy(i.b - w.a).dot(u);
+            let a = V::from(i.a - w.a).dot(u);
+            let b = V::from(i.b - w.a).dot(u);
             (a.min(b).clamp(0., len), a.max(b).clamp(0., len))
         };
         if let Some(holes) = by_host.get_mut(&w.id) {

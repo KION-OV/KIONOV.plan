@@ -527,6 +527,12 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
                     m.t("Platte", "Soletta", "Slab", "Dalle")
                 }
             );
+            // BIM-04: Die Holzbalkendecke heißt auch in der Liste so.
+            let id = if f.plate.holz.is_some() {
+                format!("P-{:02} {}", index + 1, m.t("Holzbalkendecke", "Solaio in legno", "Timber joist floor", "Plancher bois"))
+            } else {
+                id
+            };
             let luft = crate::teilgeschoss::platte::abzug(book, index, &f.plate.outline); // BIM-11
             plate_row(&mut quantities, m, &level, id, &f.plate, hole, luft);
         }
@@ -762,6 +768,7 @@ fn material_label(m: &Meta, name: &str) -> &'static str {
             "Plinth render",
             "Enduit de soubassement",
         ),
+        "Randbohle" => m.t("Randbohle", "Tavola di bordo", "Rim board", "Planche de rive"),
         "Deckenrandputz" => m.t(
             "Deckenrandputz",
             "Intonaco sul bordo",
@@ -899,6 +906,7 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
             } else if plate.finish > 0. {
                 t.info.push_str(&format!(" {level} · {}",m.t("Bodenaufbau prüfen","Verificare il pavimento","Check floor layers","Vérifier le sol")));
             }
+            holzdecke(&mut t, m, &level, house, ix, book); // BIM-04
         }
     }
     if h.is_some() {
@@ -918,6 +926,60 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
             metric("Mit gespeichertem Detail", stored),
         ],
     )
+}
+
+/// BIM-04: Rohdecke der Holzbalkendecke als eigene P-Zeilen. Die Balken
+/// stehen mit laufenden Metern und Holzvolumen in der Liste.
+fn holzdecke(t: &mut Table, m: &Meta, level: &str, house: &crate::gebaeude::House, ix: usize, book: &Book) {
+    use crate::platte::balken::Teil;
+    let plate = &house.levels[ix].plate;
+    let Some(h) = &plate.holz else { return };
+    let hole = ix
+        .checked_sub(1)
+        .and_then(|i| house.stair(i))
+        .map_or(0., |s| {
+            let (lo, hi) = s.hole();
+            (hi.x - lo.x) * (hi.y - lo.y)
+        });
+    let luft = crate::teilgeschoss::platte::abzug(book, ix, &plate.outline);
+    let netto = (platte::flaeche(&plate.outline) - hole - luft).max(0.);
+    let verlegung = h.verlegen(&plate.outline, &platte::balken::im_geschoss(house, book, ix));
+    let wechsel = verlegung.wechsel_laufmeter();
+    for (k, p) in h.posten(&verlegung, netto).into_iter().enumerate() {
+        if p.dicke <= 1e-8 || p.flaeche <= 1e-8 {
+            continue;
+        }
+        let (name, source) = match p.teil {
+            Teil::Untersicht => (m.t("Untersicht", "Controsoffitto", "Ceiling lining", "Sous-face").to_string(), String::new()),
+            Teil::Balken => (
+                format!("{} {:.0}/{:.0}", m.t("Holzbalken", "Travi in legno", "Timber joists", "Solives bois"), h.breite * 1000., h.hoehe * 1000.),
+                if wechsel > 1e-9 {
+                    format!(
+                        "{} lfm · e = {} mm · {} {} lfm",
+                        amount(m, p.laufmeter),
+                        number(m, h.abstand * 1000., 0),
+                        m.t("davon Wechsel", "di cui travi di bordo", "incl. trimmers", "dont chevêtres"),
+                        amount(m, wechsel)
+                    )
+                } else {
+                    format!("{} lfm · e = {} mm", amount(m, p.laufmeter), number(m, h.abstand * 1000., 0))
+                },
+            ),
+            Teil::Fuellung => (m.t("Einschub · Dämmung", "Riempimento · isolante", "Infill · insulation", "Remplissage · isolant").to_string(), String::new()),
+            Teil::Beplankung => (m.t("Beplankung", "Tavolato", "Sheathing", "Voligeage").to_string(), String::new()),
+        };
+        let status = m.t("Annahme", "Ipotesi", "Assumption", "Hypothèse");
+        t.add([
+            level.into(),
+            format!("P-{:02}", ix + 1),
+            format!("R{}", k + 1),
+            name,
+            number(m, p.dicke * 1000., 1),
+            amount(m, p.flaeche),
+            amount(m, p.volumen),
+            if source.is_empty() { status.into() } else { format!("{status} · {source}") },
+        ]);
+    }
 }
 
 /// Summen für die Listenansicht. Die Tabellenzellen sind bereits gerundet

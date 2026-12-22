@@ -552,6 +552,10 @@ impl Plan {
         if !changed && item.kind.is_opening() {
             self.oeffnung_eigenschaften(ui, id);
         }
+        // BIM-18: Befund, Nischen und Schäden der Bestandswand.
+        if !changed && item.kind == Kind::Wall {
+            self.bestand_eigenschaften(ui, id);
+        }
         // Die fachlich nächsten Schritte am gespeicherten Bauteil.
         if !changed && matches!(item.kind, Kind::Wall | Kind::Door | Kind::Window) {
             gruppe(ui, "NÄCHSTE SCHRITTE");

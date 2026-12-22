@@ -11,12 +11,14 @@ mod geschosse;
 mod leitungen;
 mod einrichtung;
 mod zellen;
+mod dachschnitt; // BIM-21
 mod ausbau; // BIM-17
 use zellen::{Art, Zellen};
 #[cfg(test)]
 mod wanddecke;
 #[cfg(test)]
 mod randfuss; // BIM-04
+mod holzdecke; // BIM-04
 pub(crate) use geschosse::Prepared;
 const INK: u32 = 0x172b37;
 const SUB: u32 = 0x465f6c;
@@ -1175,6 +1177,7 @@ fn plate_section(
     spans: &[(f64, f64)],
     active: bool,
     feet: &[(f64, f64, bool, u32)],
+    line: &holzdecke::Linie,
 ) -> Vec<(f64, f64, bool, u32)> {
     // v.ff ist immer die Oberkante des Belags, auch auf der Dachplatte.
     let finish = p.finish as f32 * v.k;
@@ -1186,7 +1189,11 @@ fn plate_section(
         if r - l < 0.01 {
             continue;
         }
-        z.add(b, l, r, v.ff + finish, v.ff + finish + core, Art::Beton, None);
+        if let Some(h) = &p.holz {
+            holzdecke::rohdecke(b, z, v, p, h, line, (a, c)); // BIM-04
+        } else {
+            z.add(b, l, r, v.ff + finish, v.ff + finish + core, Art::Beton, None);
+        }
         let mut cursor = a;
         for &(from, to, raised, color) in feet {
             let start = from.max(cursor);
@@ -1664,7 +1671,7 @@ fn stack(
             }
             feet.sort_by(|a,b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
         }
-        let mut later = plate_section(&mut b, &mut zellen, &v, &f.plate, &spans[i], active && !print, &feet);
+        let mut later = plate_section(&mut b, &mut zellen, &v, &f.plate, &spans[i], active && !print, &feet, &holzdecke::Linie::geschoss(house, book, i, p));
         // BIM-04: Vor der Plattenkante steht der Wandkern ebenfalls auf der
         // Rohdecke. Er übernimmt wie der übrige Wandfuß die Schicht darüber.
         later.extend(plattenrand::fuesse(&rims[i]).map(|(a, c)| (a, c, false, CORE)));
@@ -1809,13 +1816,39 @@ fn stack(
         }
     }
     if !roof.is_empty() {
-        plate_section(&mut b, &mut zellen, &cap, &house.roof, &roof, false, &[]);
+        plate_section(&mut b, &mut zellen, &cap, &house.roof, &roof, false, &[], &holzdecke::Linie::dach(p));
         if let Some(view) = model.as_deref_mut() {
             for &(a,c) in &roof {
                 view.add(house.levels.len()-1,Pick::Roof,[cap.x(a),cap.ff],[cap.x(c),cap.y(-house.roof.depth())]);
             }
         }
     }
+    // BIM-21: Die Fassade läuft vor der Dachplatte bis OK Dachplatte durch.
+    let oben = house.levels.len() - 1;
+    let og = Page {
+        left,
+        k,
+        ff: ordinate(house.z(oben)),
+        top: ordinate(house.z(oben) + house.levels[oben].clear),
+    };
+    let dachrand = plattenrand::intersect(&crate::schichten::dachrandkoerper(house.doc(doc, oben), book), p);
+    plattenrand::draw(&mut b, &mut zellen, &og, &dachrand, |x| {
+        profiles[oben]
+            .parts
+            .iter()
+            .find(|t| t.x0 <= x && x <= t.x1)
+            .and_then(|t| book.walls.get(&t.wall))
+            .is_some_and(|s| s.wood)
+    });
+    // BIM-21: Dächer aus BIM-13 in Schichten, zum Dach geführte Wände bis
+    // an die Dachunterseite. Wo die Schnittlinie im Bauteil endet, steht
+    // eine Bruchlinie.
+    let absolut = Page { left, k, ff: ordinate(0.), top: ordinate(peak) };
+    let dach = dachschnitt::spuren(book, p.a, p.b);
+    let platte: Vec<_> = roof.iter().map(|&(a, c)| (cap.x(a), cap.x(c), cap.ff)).collect();
+    dachschnitt::wandkoepfe(&mut b, &mut zellen, &absolut, &dach, book, og.top, &platte);
+    dachschnitt::zeichnen(&mut b, &mut zellen, &absolut, &dach);
+    zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
     if !roof.is_empty() && !compact {
         labels.push((cap.ff, upper, "OK Dach".to_string(), false));
@@ -1828,6 +1861,8 @@ fn stack(
         );
         slash(&mut b, 964., cap.ff);
     }
+    // BIM-21: Dachflächen aus BIM-13 stehen schon als Schichten im Schnitt.
+    let extra: Vec<_> = extra.iter().filter(|s| !dach.iter().any(|d| d.gleich(s))).copied().collect();
     body_spans(
         &mut b,
         &Page {

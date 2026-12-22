@@ -27,11 +27,53 @@ fn si_unit(row: &[Token]) -> Option<Unit> {
     Some(Unit { label, metres })
 }
 
+/// Umrechnungseinheiten nur mit bekanntem Namen und passendem Faktor. Ein
+/// fremder oder widersprüchlicher Faktor bleibt eine Ablehnung.
+fn conversion(name: &str, factor: f64) -> Result<Unit, String> {
+    let (label, metres) = match name.trim().to_ascii_uppercase().as_str() {
+        "FOOT" | "FEET" | "FT" | "INTERNATIONAL FOOT" => ("ft", 0.3048),
+        "INCH" | "IN" => ("in", 0.0254),
+        "YARD" | "YD" => ("yd", 0.9144),
+        "US SURVEY FOOT" => ("US-ft", 1200. / 3937.),
+        _ => {
+            return Err(format!(
+                "Die Längeneinheit {name} ist nicht unterstützt. Für 3D bitte in m, mm, ft oder in exportieren."
+            ))
+        }
+    };
+    if !factor.is_finite() || ((factor - metres) / metres).abs() > 1e-6 {
+        return Err(format!(
+            "Die Längeneinheit {name} hat den Faktor {factor} m statt {metres} m. Der Maßstab ist widersprüchlich."
+        ));
+    }
+    Ok(Unit { label, metres })
+}
+fn number(t: Option<&Token>) -> Option<f64> {
+    match t? {
+        Token::Float(v) => Some(*v),
+        Token::Integer(v) => Some(*v as f64),
+        Token::TypedValue(_, inner) => number(inner.first()),
+        _ => None,
+    }
+}
+fn label(t: Option<&Token>) -> String {
+    match t {
+        Some(Token::String(raw)) => String::from_utf8_lossy(raw).into_owned(),
+        _ => String::new(),
+    }
+}
+enum Length {
+    Si(Option<Unit>),
+    Conversion { name: String, measure: Option<u32> },
+    Other,
+}
+
 #[derive(Default)]
 pub(crate) struct Facts {
     project: Option<u32>,
     units: HashMap<u32, Vec<u32>>,
-    lengths: HashMap<u32, Option<Unit>>,
+    lengths: HashMap<u32, Length>,
+    measures: HashMap<u32, (Option<f64>, Option<u32>)>,
     empty: BTreeMap<u32, String>,
     groups: HashSet<u32>,
 }
@@ -46,6 +88,7 @@ impl Facts {
                 | "IFCCONVERSIONBASEDUNIT"
                 | "IFCCONVERSIONBASEDUNITWITHOFFSET"
                 | "IFCCONTEXTDEPENDENTUNIT"
+                | "IFCMEASUREWITHUNIT"
                 | "IFCRELAGGREGATES"
                 | "IFCRELNESTS"
         )
@@ -76,9 +119,26 @@ impl Facts {
             | "IFCCONVERSIONBASEDUNITWITHOFFSET"
             | "IFCCONTEXTDEPENDENTUNIT" => {
                 if enum_is(t.get(1), b"LENGTHUNIT") {
-                    self.lengths
-                        .insert(id, if k == "IFCSIUNIT" { si_unit(t) } else { None });
+                    let decl = match k {
+                        "IFCSIUNIT" => Length::Si(si_unit(t)),
+                        "IFCCONVERSIONBASEDUNIT" => Length::Conversion {
+                            name: label(t.get(2)),
+                            measure: match t.get(3) {
+                                Some(Token::EntityRef(m)) => Some(*m),
+                                _ => None,
+                            },
+                        },
+                        _ => Length::Other,
+                    };
+                    self.lengths.insert(id, decl);
                 }
+            }
+            "IFCMEASUREWITHUNIT" => {
+                let unit = match t.get(1) {
+                    Some(Token::EntityRef(u)) => Some(*u),
+                    _ => None,
+                };
+                self.measures.insert(id, (number(t.first()), unit));
             }
             "IFCRELAGGREGATES" | "IFCRELNESTS" => {
                 if let (Some(Token::EntityRef(group)), Some(Token::List(children))) =
@@ -112,14 +172,35 @@ impl Facts {
             .and_then(|n| self.units.get(&n))
             .ok_or(missing)?;
         let mut lengths = set.iter().filter_map(|id| self.lengths.get(id));
-        let first = *lengths.next().ok_or(missing)?;
+        let first = lengths.next().ok_or(missing)?;
         if lengths.next().is_some() {
             return Err(
                 "Mehrere Längeneinheiten im IFC-Projekt. Der Maßstab ist nicht eindeutig.".into(),
             );
         }
-        first.ok_or_else(|| {
-            "Die Längeneinheit ist nicht unterstützt. Für 3D bitte in m oder mm exportieren.".into()
-        })
+        let unsupported =
+            "Die Längeneinheit ist nicht unterstützt. Für 3D bitte in m, mm, ft oder in exportieren.";
+        match first {
+            Length::Si(unit) => (*unit).ok_or_else(|| unsupported.into()),
+            Length::Other => Err(unsupported.into()),
+            Length::Conversion { name, measure } => {
+                let (value, base) = measure
+                    .and_then(|m| self.measures.get(&m))
+                    .copied()
+                    .unwrap_or((None, None));
+                let base = match base.and_then(|b| self.lengths.get(&b)) {
+                    Some(Length::Si(Some(u))) => u.metres,
+                    _ => {
+                        return Err(format!(
+                            "Die Längeneinheit {name} verweist auf keine metrische Basiseinheit."
+                        ))
+                    }
+                };
+                let value = value.ok_or_else(|| {
+                    format!("Die Längeneinheit {name} hat keinen lesbaren Umrechnungsfaktor.")
+                })?;
+                conversion(name, value * base)
+            }
+        }
     }
 }

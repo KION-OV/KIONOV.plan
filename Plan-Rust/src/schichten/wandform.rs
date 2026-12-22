@@ -75,7 +75,7 @@ impl Profil {
             !p.laibung
                 && !matches!(
                     p.lage,
-                    Lage::Randbeton | Lage::Randfuss | Lage::Randdaemmung | Lage::Randputz
+                    Lage::Randbeton | Lage::Randfuss | Lage::Randholz | Lage::Randdaemmung | Lage::Randputz
                 )
         }) {
             let [a, b, c, d] = part.polygon;

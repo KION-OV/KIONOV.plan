@@ -526,8 +526,12 @@ impl Plan {
                 pen.circle_stroke(center,12.,Stroke::new(1_f32,TEAL));
                 pen.text(center,Align2::CENTER_CENTER,format!("D{}",refpoint.cut.code()),sem(10.),if active {WHITE} else {TEAL});
             } else {
-                pen.circle_filled(center,3.5,TEAL);
-                pen.circle_stroke(center,4.,Stroke::new(1_f32,WHITE));
+                // BIM-21: Auch im Ruhezustand ein lesbarer Detailhinweis
+                // (Kreis mit Nummer, DIN 1356-1), nur kleiner und leiser.
+                pen.line_segment([point,center], Stroke::new(0.6_f32,TEAL));
+                pen.circle_filled(center,9.,WHITE);
+                pen.circle_stroke(center,9.,Stroke::new(0.8_f32,TEAL));
+                pen.text(center,Align2::CENTER_CENTER,format!("D{}",refpoint.cut.code()),sem(7.5),TEAL);
             }
             if resp
                 .hover_pos()

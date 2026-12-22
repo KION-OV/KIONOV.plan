@@ -511,6 +511,10 @@ impl Plan {
             });
     }
     pub fn ui(&mut self, c: &Context) {
+        if self.fachansicht.is_some() {
+            self.fachansicht_ui(c);
+            return;
+        }
         let outside_model = self.konto.showing() || self.land_tools.is_some() || self.concept.open
             || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open;
         if outside_model { self.end_talk() }
@@ -777,6 +781,9 @@ impl Plan {
 }
 impl eframe::App for Plan {
     fn raw_input_hook(&mut self, c: &Context, raw: &mut RawInput) {
+        if crate::raum::messfenster::qa05() {
+            crate::raum::messfenster::dauerbetrieb::eingabe(self, c, raw);
+        }
         if crate::fensterprobe::size().is_some() {
             crate::fensterprobe::bedienbild::ereignisse(c, raw);
         }
@@ -784,6 +791,9 @@ impl eframe::App for Plan {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         if crate::laserscan::wolken::probe::enabled() {
             crate::laserscan::wolken::probe::poll(self, ctx);
+            return;
+        }
+        if crate::raum::messfenster::qa05() && crate::raum::messfenster::dauerbetrieb::bild(self, ctx) {
             return;
         }
         let probe = crate::raum::messfenster::enabled();

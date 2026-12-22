@@ -374,9 +374,12 @@ mod tests {
         let f = neu.items.iter_mut().find(|i| i.id == 18).unwrap();
         f.a.y += 0.08;
         f.b.y += 0.08;
+        // DET-01: Verschieben entlang der Wand allein ändert keinen Anschluss.
+        // Erst die höhere Brüstung merkt das Fenster vor, das Lagedelta reist mit.
+        f.sill += 0.05;
         p.try_commit_all(neu, p.book.clone(), true).unwrap();
         let auftrag = &p.ng.briefs[&18];
-        for word in ["D01", "D02", "D03", "Δy +80.0", "W-06"] {
+        for word in ["D01", "D02", "D03", "Δy +80.0", "Brüstung", "W-06"] {
             assert!(auftrag.request.contains(word), "{}", auftrag.request);
         }
         assert!(auftrag.ai && p.ng.busy.is_none());

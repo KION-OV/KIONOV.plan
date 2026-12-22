@@ -266,7 +266,7 @@ pub(crate) struct Session {
     stamp: Stamp,
     sequence: i64,
     base: Revision,
-    image: Image,
+    pub(super) image: Image,
     doc: Doc,
     book: Book,
     pub(crate) encoded: usize,
@@ -274,6 +274,9 @@ pub(crate) struct Session {
     pub(crate) reused: bool,
 }
 impl Session {
+    pub(crate) fn revision_fuer_inhalt(&self, inhalt: &str) -> Option<&Revision> {
+        (self.image.content() == inhalt).then_some(&self.base)
+    }
     fn matches(&self, path: &Path, expected: &Revision, db: &Connection) -> bool {
         if self.path != path
             || self.base != *expected

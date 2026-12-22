@@ -121,7 +121,7 @@ Dabei fiel auf: Bei einem zweiflügeligen Fenster war die Bandseite immer „lin
 
 ### Prüfungen im zweiten Lauf
 
-`test --locked --offline --release oeffnung::`: 20 Tests, alle bestanden. Neu:
+`test --locked --offline --release oeffnung::`: 21 Tests, alle bestanden (20 im zweiten Lauf, der Gruppenkopie-Test am 20. Dezember nachgetragen). Neu:
 
 | Test | Ergebnis |
 |---|---|
@@ -130,6 +130,7 @@ Dabei fiel auf: Bei einem zweiflügeligen Fenster war die Bandseite immer „lin
 | Wandform: schräge Laibung 150 / 100 mm mit Läden in 3D und Liste, Wandkopf bei fallender Wand, Sturzkasten passt, höhere Öffnung abgelehnt | bestanden |
 | **Bedientest** Bauart in der Infoleiste und Felder in den Eigenschaften | bestanden |
 | **Bedientest** Tür im Wandmenü mit Bauart und Leertaste | bestanden |
+| **Bedientest** Gruppenkopie: Wand mit ausgestattetem Fenster wählen, Strg+D, Basispunkt und Ziel klicken, Enter. Die Kopie trägt dieselbe Ausstattung, zwei Zeilen in der Bestellliste, ein Schritt im Verlauf, Strg+Z nimmt Kopie und Ausstattung zusammen zurück (nachgetragen am 20. Dezember) | bestanden |
 
 **Gesamtlauf** im Arbeitsbaum mit den uneingecheckten Ständen der parallelen Pakete: 1348 bestanden, 1 fehlgeschlagen, 68 ausgelassen. Der Fehlschlag ist `interaktion::agent::schmale_infoleiste_zeigt_dass_sie_weiterlaeuft` (`interaktion/agent.rs:353`, „Rest 152“). Die Testdatei und `rahmen/infoleiste.rs` werden gerade von einer anderen Sitzung bearbeitet, BIM-14 hat die Infoleiste in diesem Lauf nicht geändert. Eine Gegenprobe ohne BIM-14 ist nicht gelaufen.
 
@@ -140,7 +141,6 @@ Keine Fensterprobe am laufenden Programm. Das Bild der 3D-Fuge und des Stulps is
 - **Abgleich mit DIN 1356-1, Tabelle 10.** Der Normtext lag nicht vor. Die Tabelle oben nennt, was zu vergleichen ist. Der angedeutete Öffnungsbogen an Fenstern mit Brüstung ist die wahrscheinlichste Abweichung.
 - **3D-Blendrahmen.** Den Stock und das Türblatt zeichnet weiter das bestehende Wandmodell aus der Fensterfamilie (CAD-11). Die Ansichtsbreite des Rahmens aus der Ausstattung wirkt in 3D deshalb nur auf Flügel, Pfosten und Fuge.
 - **Wandformen.** Bogenwand und Anlauf sind nicht berücksichtigt, siehe Punkt 5.
-- **Gruppenkopie und Kopie im Wandmenü ohne Bedientest.** Die Gruppenkopie nutzt dieselbe Funktion wie Duplizieren und Geschosskopie, ist aber nicht mit eigenen Eingaben geprüft.
 - **IFC.** `IfcWindow` und `IfcDoor` tragen Anschlag, Teilung und Verschattung noch nicht.
 - **Agentenkanal.** `Auftrag::aus_json` steht bereit, ist an das Agentenpanel (UX-06) aber noch nicht angeschlossen.
 - Verschattung ohne Antrieb, Farbe und Lamellentyp. Rahmenprofil als ein Rechteck ohne Flügelüberschlag und Glasstärke.

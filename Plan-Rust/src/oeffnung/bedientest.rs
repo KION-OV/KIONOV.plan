@@ -279,3 +279,39 @@ fn tuer_im_wandmenue_beachtet_leertaste_und_bauart() {
     assert!(normal.height > 2., "Höhe {}", normal.height);
     assert!(normal.a.dist(gespiegelt.b) < 1e-6 && normal.b.dist(gespiegelt.a) < 1e-6, "Band am anderen Ende");
 }
+
+#[test]
+fn gruppenkopie_mit_strg_d_uebernimmt_die_ausstattung() {
+    let mut ui = Ui::raum();
+    ui.taste(Key::F, Modifiers::NONE);
+    ui.plan.bauart_waehlen(Kind::Window, "fenster_dk");
+    ui.plan.oeffnung.verschattung = Some(Verschattungsart::Rollladen);
+    ui.klick(3., 0.);
+    let f = ui.letzte(Kind::Window);
+    let a = ui.plan.book.oeffnungen.zu(f.id).cloned().expect("Ausstattung fehlt");
+    let schritte = ui.plan.back.len();
+
+    // Wand wählen, Strg+D, Basispunkt und Ziel klicken, Enter.
+    ui.taste(Key::Escape, Modifiers::NONE);
+    ui.taste(Key::V, Modifiers::NONE);
+    ui.klick(1., 0.);
+    assert_eq!(ui.plan.sel, Some(1), "Wand nicht gewählt");
+    ui.taste(Key::D, STRG);
+    ui.klick(1., 0.);
+    ui.klick(1., 2.);
+    ui.taste(Key::Enter, Modifiers::NONE);
+
+    let fenster: Vec<Item> = ui.plan.doc.items.iter().filter(|i| i.kind == Kind::Window).cloned().collect();
+    assert_eq!(fenster.len(), 2, "Die Fenster der Wand werden mitkopiert");
+    let kopie = fenster.iter().find(|i| i.id != f.id).unwrap();
+    assert!((kopie.a.y - f.a.y - 2.).abs() < 1e-6, "Versatz {}", kopie.a.y - f.a.y);
+    assert_eq!(ui.plan.book.oeffnungen.zu(kopie.id), Some(&a), "Die Kopie trägt dieselbe Ausstattung");
+    assert_eq!(super::ansicht::zeilen(&ui.plan.doc, &ui.plan.book).len(), 2, "Zwei Zeilen in der Bestellliste");
+    assert_eq!(ui.plan.back.len(), schritte + 1, "Kopie in einem Schritt");
+
+    // Strg+Z nimmt Kopie und Ausstattung zusammen zurück.
+    ui.taste(Key::Z, STRG);
+    assert_eq!(ui.plan.doc.items.iter().filter(|i| i.kind == Kind::Window).count(), 1);
+    assert!(ui.plan.book.oeffnungen.zu(kopie.id).is_none());
+    assert_eq!(ui.plan.book.oeffnungen.zu(f.id), Some(&a));
+}

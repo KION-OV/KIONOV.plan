@@ -36,7 +36,7 @@ impl Body {
                 Lage::Innen => b.layers[3] += v,
                 Lage::Sturz => b.lintel += v,
                 Lage::Massiv => return None,
-                Lage::Randbeton | Lage::Randfuss | Lage::Randputz | Lage::Randdaemmung => {}
+                Lage::Randbeton | Lage::Randfuss | Lage::Randholz | Lage::Randputz | Lage::Randdaemmung => {}
             }
         }
         (b.layers[2] > 0.).then_some(b)

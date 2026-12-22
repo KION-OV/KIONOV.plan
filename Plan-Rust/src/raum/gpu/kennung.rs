@@ -5,43 +5,7 @@ use super::*;
 use std::sync::{atomic::AtomicUsize, mpsc};
 use std::time::Instant;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::raum) struct Visual {
-    pub lo: [f32; 4],
-    pub hi: [f32; 4],
-    pub keys: [u32; 4],
-}
-impl Default for Visual {
-    fn default() -> Self {
-        Self {
-            lo: [0.; 4],
-            hi: [0.; 4],
-            keys: [0, 0, 0, 3],
-        }
-    }
-}
-impl Uniform {
-    pub(super) fn with(mut self, mode: Visual) -> Self {
-        self.lo = mode.lo;
-        self.hi = mode.hi;
-        self.keys = mode.keys;
-        self
-    }
-    fn point(mut self, normalized: [f32; 2]) -> Self {
-        for (row, size, x) in [
-            (&mut self.right, self.pixels[0], 2. * normalized[0] - 1.),
-            (&mut self.up, self.pixels[1], 1. - 2. * normalized[1]),
-        ] {
-            row[3] -= x;
-            for v in row.iter_mut() {
-                *v *= 2. / size
-            }
-        }
-        self.pixels[0] = 2.;
-        self.pixels[1] = 2.;
-        self
-    }
-}
+pub(in crate::raum) use ansicht3d::gpu::Visual;
 pub(in crate::raum) struct ResultPoint {
     pub id: Option<u32>,
     pub issued: Instant,

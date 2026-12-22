@@ -1,5 +1,7 @@
 # KIONOV.plan · CAD NG
 
+[Fachmodell in 3D öffnen und mit den anderen KIONOV-Anwendungen vergleichen](Plan-Rust/Test/GPU-01/Ansicht3D.md)
+
 Rust-Desktopanwendung für die Gebäudeplanung. Am synthetischen Wohnhaus lassen sich unter anderem Bauteile ändern, die Gründung im Schnitt prüfen und Fassadenvarianten aus derselben Kamera vergleichen.
 
 **[Roadmap und Arbeitsjournal](Plan-Rust/Roadmap.md)** · [Parallel entwickeln](CONTRIBUTING.md) · [App-Standard](KIONOV-Design/Standard.md) · [Bedienung](Plan-Rust/Liesmich.md) · [Abnahmen](Plan-Rust/Freigabematrix.md)

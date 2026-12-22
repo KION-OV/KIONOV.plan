@@ -232,6 +232,10 @@ impl Files {
     pub(crate) fn io_stats(&self) -> Option<(bool, usize)> {
         self.session.as_ref().map(|s| (s.reused, s.rows_read))
     }
+    pub(crate) fn revision_fuer_inhalt(&self, inhalt: &str) -> Option<&Revision> {
+        let basis = self.session.as_ref()?.revision_fuer_inhalt(inhalt)?;
+        self.revision().filter(|r| *r == basis)
+    }
     pub fn revision(&self) -> Option<&Revision> {
         self.native.as_ref().map(|(_, r)| r)
     }
@@ -542,6 +546,9 @@ impl Plan {
                     self.files.imported = Some(path.clone());
                     self.files.location = data.map(|data| (path.clone(), data));
                     self.note("JSON-Projekt importiert. Speichern legt eine neue .kplan-Datei an. Die Quelle bleibt erhalten.",false);
+                }
+                if std::mem::take(&mut self.start_fachansicht) {
+                    self.fachansicht_oeffnen()
                 }
                 if !self.book.media.is_empty() {
                     self.note(format!("Projekt geöffnet · {} Aufnahmestände. Belege vor der Verwendung unter Aufmaß → Aufnahmen prüfen.",self.book.media.len()),false);

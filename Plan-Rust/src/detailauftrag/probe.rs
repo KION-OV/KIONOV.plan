@@ -1,6 +1,8 @@
 //! DET-01 · Bilder aus dem echten Fenster: Liste der offenen Detailaufträge,
 //! geöffnetes Detail mit seinen Aufträgen und ein veralteter Agentenvorschlag.
-//! Die Schritte schließen an die Bedienbilder an.
+//! Die Schritte schließen an die Bedienbilder an, hängen aber nicht von ihnen
+//! ab: Jeder Schritt räumt offene Agentenarbeit weg und stellt seine
+//! Voraussetzungen selbst her, auch wenn die Probe mitten darin beginnt.
 use super::{Anschluss, Befehl};
 use crate::app::Plan;
 use crate::kern::{Kind, Op};
@@ -29,7 +31,29 @@ fn breite(p: &mut Plan, id: u32, plus: f64) {
     assert!(p.execute(&[Op::Set { item: f }]), "{:?}", p.notice);
 }
 
+/// Offene Vorschläge, laufende Aufträge und Eingaben früherer Bilder
+/// sperren sonst das Laden und jede Änderung.
+fn ruhe(p: &mut Plan) {
+    p.proposal = None;
+    p.job = None;
+    p.prompt.clear();
+    p.rahmen.agent.offen = false;
+    p.cancel_detail();
+    p.ng.auto = false;
+    p.ng.clear_queue();
+}
+/// Wohnhaus mit zweimal verbreitertem Fenster und offenem Sturzauftrag.
+fn vorbereiten(p: &mut Plan) -> u32 {
+    let bereit = p.doc.items.iter().any(|i| i.kind == Kind::Window && i.a.dist(i.b) < 1.6)
+        && p.book.detailauftraege.finde(fenster(p), Anschluss::Sturz).is_some();
+    if !bereit {
+        screen(p, 0);
+    }
+    fenster(p)
+}
+
 pub(crate) fn screen(p: &mut Plan, ix: usize) {
+    ruhe(p);
     match ix {
         0 => {
             p.rahmen.agent.offen = false;
@@ -48,13 +72,13 @@ pub(crate) fn screen(p: &mut Plan, ix: usize) {
             p.fit = true;
         }
         1 => {
-            let id = fenster(p);
+            let id = vorbereiten(p);
             p.open_detail(id);
             p.ng.view(Anschluss::Sturz.cut());
             p.ng.agenda = false;
         }
         2 => {
-            let id = fenster(p);
+            let id = vorbereiten(p);
             let stand = p.book.detailauftraege.finde(id, Anschluss::Sturz).expect("Auftrag").stand();
             let json = format!(
                 r#"{{"befehl":"vorschlag","teil":{id},"anschluss":"sturz","stand":"{stand}","text":"Sturz auf neue Spannweite verlängern, Auflager je 17,5 cm","durch":"agent"}}"#
@@ -64,8 +88,14 @@ pub(crate) fn screen(p: &mut Plan, ix: usize) {
             p.ng.agenda = true;
         }
         3 => {
-            let id = fenster(p);
+            let id = vorbereiten(p);
+            let o = p.book.detailauftraege.finde(id, Anschluss::Sturz).expect("Auftrag");
+            if o.vorschlag.is_none() && o.veraltet == 0 {
+                screen(p, 2);
+            }
             breite(p, id, -0.1);
+            p.ng.open = false;
+            p.ng.agenda = true;
         }
         _ => (),
     }

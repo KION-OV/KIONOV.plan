@@ -8,7 +8,7 @@ impl Deck {
         if loecher.is_empty() {
             return;
         }
-        let local = |p: Pt| V::xy(p - origin);
+        let local = |p: Pt| V::from(p - origin);
         let tris = tp::dreiecke(&tp::ringe(&plate.outline, hole, loecher));
         if tris.is_empty() {
             return;

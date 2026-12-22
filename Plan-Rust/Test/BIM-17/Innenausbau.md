@@ -1,6 +1,6 @@
 # BIM-17 · Innenausbau: Fußbodenaufbau, Wand- und Deckenbekleidung
 
-Stand 20. Dezember 2026 · Paket BIM-17, erster Teil · paralleler Lauf auf `main`
+Stand 20. Dezember 2026 · Paket BIM-17, erster Teil mit zweitem Durchgang · paralleler Lauf auf `main`
 
 ## Umfang
 
@@ -97,14 +97,34 @@ Neue Tabelle „Innenausbau“ im Mengenauszug, je Bauteil und Schicht eine Zeil
 
 Mit `BIM17_BILDER=<Ordner>` schreibt der Schnitttest die Bilder dieses Berichts als SVG.
 
+## Zweiter Durchgang
+
+Fünf offene Punkte des ersten Durchgangs sind erledigt. Alle Änderungen laufen weiter über `ausbau::Auftrag`.
+
+- **Freier Bereich als Zeichenwerkzeug.** Im Fenster „Innenausbau“ gibt es für Fußbodenaufbau und Deckenbekleidung „… als freien Bereich zeichnen“, auch ohne Raum am Klickpunkt. Das Polygon wird wie beim Deckenwerkzeug mit Klicks, Maßeingabe, Enter, Rücktaste, Doppelklick oder Rechtsklick gezeichnet (`src/ausbau/bereich.rs`). Der Abschluss ist `Auftrag::Anlegen` mit `Ort::Bereich`. Der Bereich endet an Wänden und Wandbekleidungen. Ein Bereich, der einen vorhandenen Belag überlagert, wird abgewiesen. Ein Werkzeugwechsel beendet das Zeichnen. Wandbekleidungen bleiben an Räume gebunden.
+- **Vorspringende Wandecken ohne Kerbe.** Wo zwei bekleidete Kanten zusammentreffen, ergänzt das Band ein Eckstück bis zum Gehrungspunkt. Die Bekleidung läuft um die Ecke.
+- **Fensterlaibungen.** Die Laibungstiefe ergibt sich aus Wanddicke, Rahmenlage und Rahmentiefe der BIM-14-Ausstattung (ohne Ausstattung die Standardtiefe). Die raumseitige Schicht des Typs bekleidet Seiten, Sturz und Brüstung. Das Wandband ist vor dem Fenster zwischen Brüstung und Sturz ausgespart. Mengen zeigen eine eigene Zeile „Laibung …“, der Schnitt zeigt Sturz und Brüstung, 3D zeigt alle Laibungskörper. Den Schnitt der Öffnung selbst zeichnet weiter BIM-14.
+- **Kein doppelter Putz.** Hat der Wandtyp auf der Raumseite schon Innenputz und beginnt der Bekleidungstyp mit Putz, übernimmt die Bekleidung diese Schicht. Das Band wird um ihre Dicke schmaler, WB-01 entfällt dort ganz. Die Laibung behält dann nur die Brüstung, Seiten und Sturz verputzt das Wandmodell. Dialog und Mengen melden „Putz aus dem Wandtyp übernommen an Wand …, nicht doppelt gezählt.“
+- **Schnitt eingeschossig.** Ein Haus mit nur einem Geschoss zeigt Belag, Estrich, Vorsatzschale und abgehängte Decke. Die lichte Höhe bis UK Gipskarton stimmt, über der Abhängung liegt die Rohdecke oder das Dach.
+
+Neue Tests:
+
+| Test | Prüft |
+| --- | --- |
+| `ausbau::tests::band_ohne_kerbe_an_vorspringender_ecke` | L-Raum mit WB-02 und FB-01: der Eckpunkt vor der vorspringenden Ecke liegt im Band |
+| `ausbau::tests::putz_aus_dem_wandtyp_nicht_doppelt` | WB-01 auf 200-mm-Wänden mit Putz wird übernommen und gemeldet, an einer 100-mm-Wand ohne Putz bleibt das 15-mm-Band |
+| `ausbau::tests::fensterlaibung_mit_abschluss` | Laibungstiefe aus Rahmenlage, vier Körper, Fläche, Aussparung im Band, Mengenzeile, mit übernommenem Putz nur Brüstung |
+| `ausbau::tests::freier_bereich_gezeichnet` | Polygon über die Bedienung quer über eine Wand: Fläche ohne Wand, Überlagerung abgewiesen, Wandtyp abgewiesen, Werkzeugwechsel, Strg+Z |
+| `schnittbild::ausbau::tests::innenausbau_im_schnitt_eingeschossig` | Ein Geschoss: keine Überlappung, Belag und Estrich, Vorsatzschale links und rechts, lichte Höhe, Rohdecke über der Abhängung |
+
+Die bestehenden Tests prüfen jetzt zusätzlich die Laibungszeile in der Tabelle, die Putzübernahme beim Umbau der Trennwand und Sturz und Brüstung im Schnitt.
+
 ## Offene Punkte
 
 - **Möbelkonflikte und Laufwege** nach Umbau, Herstellerdaten, Projektvarianten und Maßküche mit Tischlerei (zweiter Teil von BIM-17).
-- **Freie Bereichskontur zeichnen.** Ein Bereich entsteht in der Oberfläche bisher aus der Raumkontur („Als Bereich festhalten“). Freie Polygone gibt es über den Auftrag, noch nicht als Zeichenwerkzeug.
-- **Schnitt nur im Gebäude mit Geschossen.** Eine Einzelzeichnung ohne Geschossstapel zeigt den Innenausbau im Schnitt noch nicht.
-- **Vorspringende Wandecken** im Raum erhalten im Wandband eine kleine Kerbe. Die Bekleidung läuft nicht um die Ecke.
-- **Fensterlaibungen** werden nicht bekleidet. Der Putz läuft unter der Brüstung durch, der Fensterabzug erfolgt nach Öffnungsmaß.
-- **Wandputz im Wandtyp und Bekleidung** werden nicht gegeneinander geprüft. Wer WB-01 auf einen Wandtyp mit Innenputz legt, erhält Putz doppelt.
 - **Die Geschossplatte reserviert weiterhin ihre Fußbodenzone.** Ein höherer Aufbau verschiebt OK FF nur im Raum. Türhöhen und Schwellen folgen nicht automatisch.
+- **Putzübernahme nur am Wandtyp mit gültigem Schichtaufbau.** Wände ohne passenden Typ gelten als unverputzt. Andere Beschichtungen als Putz werden nicht verglichen.
+- **Laibungen nur an Fenstern.** Türlaibungen und Fensterbänke sind nicht bekleidet. Ein Fensterbrett als Bauteil fehlt.
+- **Freier Bereich:** Bearbeiten der Ecken danach nur über einen neuen Auftrag, noch nicht mit Griffen.
 - **3D:** Der Fußbodenaufbau liegt 3 mm über der Geschossplatte, damit die gleich hohen Flächen nicht flackern.
 - Praxistest am realen Projekt und Abgleich der Bürotypen mit der Bürovorlage.

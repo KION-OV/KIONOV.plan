@@ -184,6 +184,8 @@ pub struct Plan {
     pub(crate) furnishing: crate::moebel::Editor,
     pub(crate) studio: crate::atelier::Editor,
     pub(crate) start_render: bool,
+    pub(crate) start_fachansicht: bool,
+    pub(crate) fachansicht: Option<crate::modellkern::fachansicht::Fachansicht>,
     pub saved: Doc,
     pub tool: Tool,
     pub sel: Option<u32>,
@@ -374,6 +376,8 @@ impl Plan {
             furnishing: Default::default(),
             studio: Default::default(),
             start_render: false,
+            start_fachansicht: false,
+            fachansicht: None,
             tool: Tool::Select,
             sel: Some(18),
             edit,
@@ -490,6 +494,8 @@ impl Plan {
         self.st.zeichnen.aktiv = false;
         self.stuetze.beenden();
         self.text.aktiv = false;
+        self.ausbau.bereich = None; // BIM-17
+        self.ausbau.zeichnen.abbrechen();
     }
     pub fn stop(&mut self) {
         if self.anchor.is_some() || self.drag.is_some() || self.eingabe_aktiv() {
@@ -542,15 +548,17 @@ impl Plan {
         self.check_opening(&d)?;
         // Kein anderes Geschoss hat sich geändert. Die automatische
         // Detaillierung sieht denselben Vorher-/Nachher-Zustand.
+        // DET-01: nur das Register ändert sich, das Projektbuch bleibt unkopiert.
+        let mut auftraege = self.book.detailauftraege.clone();
+        auftraege.nachfuehren(&self.doc, &self.book, &d, &self.book, self.revision.next());
         if self.ng.auto {
-            self.track_details(&d, &self.book.clone());
+            let mut book = self.book.clone();
+            book.detailauftraege = auftraege.clone();
+            self.track_details(&d, &book);
         } else {
             self.ng.changed(&self.doc, &d);
             self.ng.trim_tickets()
         }
-        // DET-01: nur das Register ändert sich, das Projektbuch bleibt unkopiert.
-        let mut auftraege = self.book.detailauftraege.clone();
-        auftraege.nachfuehren(&self.doc, &self.book, &d, &self.book, self.revision.next());
         let mut step = crate::journal::Step::record(
             &self.doc,
             &self.book,
@@ -823,14 +831,15 @@ impl Plan {
         if self.doc == d && self.book == book {
             return;
         }
-        if observe {
-            self.track_details(&d, &book)
-        }
         if record {
-            // DET-01: betroffene Anschlüsse vormerken, bevor der Schritt entsteht.
+            // DET-01: betroffene Anschlüsse vormerken, bevor der Schritt entsteht
+            // und bevor die Hintergrundbearbeitung daraus ihre Arbeit plant.
             let mut auftraege = std::mem::take(&mut book.detailauftraege);
             auftraege.nachfuehren(&self.doc, &self.book, &d, &book, self.revision.next());
             book.detailauftraege = auftraege;
+        }
+        if observe {
+            self.track_details(&d, &book)
         }
         if record {
             let step = crate::journal::Step::record(

@@ -40,7 +40,7 @@ pub(super) fn mesh(
     z: f32,
     parts: Option<Vec<crate::platte::boden::belag::Part>>,
 ) -> Vec<Face> {
-    let point = |p: Pt| V::xy(p - origin);
+    let point = |p: Pt| V::from(p - origin);
     let mut faces = Vec::new();
     if let Some(parts) = parts {
         // Nur die Deckfläche teilen. Keine künstlichen Seitenwände an Materialwechseln.

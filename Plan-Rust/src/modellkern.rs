@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 mod abbild;
+pub(crate) mod fachansicht;
 mod geometrie;
 mod speicher;
 mod transaktion;

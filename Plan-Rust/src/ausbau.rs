@@ -12,7 +12,8 @@
 //! Ein Raum wird über einen Punkt im Raum gefunden. Ändert sich der
 //! Raumzuschnitt, folgen Belagsgrenze, Bänder und Mengen dem neuen Raum. Liegt
 //! der Punkt in keinem Raum mehr, bleibt das Bauteil erhalten und wird als
-//! „Zuordnung prüfen“ gemeldet. Änderungen laufen nur über [`Auftrag`], damit
+//! „Zuordnung prüfen“ gemeldet. Ein freier Bereich wird als Polygon
+//! gezeichnet und endet an Wänden und Bekleidungen. Änderungen laufen nur über [`Auftrag`], damit
 //! Dialog und Agent denselben geprüften und zurücknehmbaren Weg nehmen.
 use crate::kern::Pt;
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,7 @@ use std::sync::OnceLock;
 
 pub(crate) mod ansicht;
 pub(crate) mod auftrag;
+pub(crate) mod bereich;
 pub(crate) mod dialog;
 pub(crate) mod geometrie;
 #[cfg(test)]
@@ -45,13 +47,6 @@ impl Art {
             Self::Boden => "Fußbodenaufbau",
             Self::Wand => "Wandbekleidung",
             Self::Decke => "Deckenbekleidung",
-        }
-    }
-    pub fn kuerzel(self) -> &'static str {
-        match self {
-            Self::Boden => "FB",
-            Self::Wand => "WB",
-            Self::Decke => "DB",
         }
     }
     /// Reihenfolge der Schichten im Typ.
@@ -334,4 +329,8 @@ pub(crate) struct Werkzeug {
     pub fenster: bool,
     /// Raumpunkt, für den das Fenster gilt.
     pub punkt: Option<Pt>,
+    /// Freier Bereich in Arbeit: Typ des neuen Bauteils.
+    pub bereich: Option<String>,
+    /// Ecken des freien Bereichs. Gleiche Eingabe wie das Deckenwerkzeug.
+    pub zeichnen: crate::platte::decke::werkzeug::Werkzeug,
 }

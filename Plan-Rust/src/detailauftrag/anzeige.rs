@@ -10,7 +10,7 @@ enum Wahl {
     Erledigt(u32, String),
 }
 
-fn zeile(ui: &mut Ui, o: &Auftrag, ebene: &str, oeffnen: &str, wahl: &mut Option<Wahl>) {
+fn zeile(ui: &mut Ui, o: &Auftrag, ebene: &str, lage: Option<&str>, oeffnen: &str, wahl: &mut Option<Wahl>) {
     Frame::new()
         .stroke(Stroke::new(1f32, EDGE))
         .corner_radius(9)
@@ -50,6 +50,9 @@ fn zeile(ui: &mut Ui, o: &Auftrag, ebene: &str, oeffnen: &str, wahl: &mut Option
                     );
                 }
                 None => {}
+            }
+            if let Some(l) = lage.filter(|_| o.aktueller_vorschlag().is_none()) {
+                ui.label(txt(l).size(12.).color(TEAL));
             }
             ui.horizontal(|ui| {
                 if crate::detail_ui::button(ui, 140., oeffnen, true).clicked() {
@@ -114,7 +117,7 @@ impl Plan {
             .show(ui, |ui| {
                 for o in &offen {
                     let ebene = self.book.level_name(o.ebene);
-                    zeile(ui, o, &ebene, "Detail öffnen", &mut wahl);
+                    zeile(ui, o, &ebene, self.hintergrund_lage(o.teil), "Detail öffnen", &mut wahl);
                 }
             });
         ui.separator();
@@ -131,7 +134,7 @@ impl Plan {
         let mut wahl = None;
         for o in &liste {
             let ebene = self.book.level_name(o.ebene);
-            zeile(ui, o, &ebene, "Anschluss zeigen", &mut wahl);
+            zeile(ui, o, &ebene, self.hintergrund_lage(o.teil), "Anschluss zeigen", &mut wahl);
         }
         self.detailauftrag_waehlen(wahl);
     }

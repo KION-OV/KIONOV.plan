@@ -184,6 +184,18 @@ Das neue Bild `Agent-Schnitt` der Fensterprobe zeigte einen Mangel des zweiten D
 
 Gesamtlauf `test --workspace --locked --offline --release --no-fail-fast`: 1494 bestanden, 68 ignoriert, 5 fehlgeschlagen. Die fünf liegen in Dateien, an denen andere Pakete gerade arbeiten: `ausbau::tests` (2), `schnittbild::ausbau`, `raum::holzdecke` und `anschlussserie::tests::automatische_lageaenderung…`. Fensterprobe in 1440, 1280, 1024 und 720 px mit Exit 0, Bilder `Kuechenschnitt` und `Agent-Schnitt` angesehen.
 
+## Vierter Durchgang: Karte
+
+Stand 2026-12-20.
+
+- Die Karte zeigt je Bauteil nur noch, was sich ändert: „~~4,00~~ → **4,40** m lang“. Der alte Wert ist durchgestrichen, der neue in Petrol hervorgehoben; gleiche Wörter davor und dahinter stehen nur einmal da. Vorher standen zwei lange Zeilen „Vorher …“ und „Nachher …“ untereinander, die man Wort für Wort vergleichen musste.
+- Was gleich bleibt, steht klein als „unverändert: 0,36 m stark · 3,00 m hoch“ darunter. Neue Bauteile stehen als „neu …“, entfallende durchgestrichen als „entfällt …“.
+- Auf der offenen Karte steht „Auftrag ändern …“. Der Link verwirft den Vorschlag und legt den Auftrag zum Nachschärfen in die Eingabe. Vorher ging das nur über „Ablehnen“ und danach „Auftrag ändern“.
+- Ändern sich in einer Zeile mehrere Zahlen, etwa beide Endpunkte einer Wand, wird Wort für Wort verglichen: „0,00 / ~~0,00~~ → **-0,40** bis 8,00 / ~~0,00~~ → **-0,40** m“. Die erste Fassung hatte den ganzen Abschnitt dazwischen durchgestrichen; das zeigte die Fensterprobe.
+- Tests: `rahmen::agent::tests::karte_hebt_nur_die_geaenderten_merkmale_hervor` und der Bedientest `auftrag_aendern_verwirft_den_vorschlag_und_legt_den_text_zurueck`.
+
+Gesamtlauf `test --workspace --locked --offline --release --no-fail-fast` vor der Wort-für-Wort-Fassung: 1405 bestanden, 68 ignoriert, 8 fehlgeschlagen. Alle acht liegen in Paketen, die gerade bearbeitet werden: `ausbau::tests` (3), `schnittbild::ausbau` (2), `bestand::tests`, `raum::randfuss` und `anschlussserie::tests::automatische_lageaenderung…`. Nach der Wort-für-Wort-Fassung lief der Filter `agent`: 49 bestanden. Die zwei Fehlschläge dort, `detailauftrag::tests::agent_sieht_die_vorgemerkten_anschluesse` und `hand_und_agent_verwenden_dieselbe_fachoperation`, betreffen die neue Anschlussart „Laibung“ aus DET-01. Im Gesamtlauf davor waren beide grün. Fensterprobe in 1440, 1280, 1024 und 720 px mit Exit 0, Bild `Agent-Vorschlag` angesehen.
+
 ## Offene Punkte
 
 - Der Vermerk im Projekt nennt den Modellstand der Sitzung. Die Revisionstabelle der `.kplan`-Datei selbst führt weiterhin keine Herkunft je Revision.
@@ -191,8 +203,7 @@ Gesamtlauf `test --workspace --locked --offline --release --no-fail-fast`: 1494 
 - Die Sprachbegleitung hat weiter ein eigenes Eingabefeld neben dem des Agentenpanels. Zusammengeführt sind die beiden nicht.
 - Im Fenster mit 720 px ist der Grundriss neben Schnitt und Agentenpanel sehr klein.
 - In 3D gibt es keine eigene Marke für den Vorschlag.
-- Die Werte in der Karte sind Textzeilen, keine Tabelle mit hervorgehobener Differenz.
-- „Anpassen“ wechselt zu den Eigenschaften des Vorschlags. Den Auftrag selbst nachzuschärfen geht über „Ablehnen“ und „Auftrag ändern“.
+- „Anpassen“ wechselt zu den Eigenschaften des Vorschlags. Die Werte dort gelten erst mit „Annehmen“.
 - Die Infoleiste bricht nicht um. Verdeckte Angaben erreicht man über den Pfeil.
 - Aus UX-05: „Geschoss darüber“ im Projektbrowser und Kurzbefehle für die Moduswahl von Decke und Stütze sind nicht umgesetzt.
 - Der Hinweis über einem geöffneten Bereich lässt sich dort nicht von Hand schließen. Er verschwindet nach 5 Sekunden, bei Fehlern nach 16.

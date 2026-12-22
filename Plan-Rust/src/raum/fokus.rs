@@ -31,7 +31,7 @@ impl Target {
         let z = p.book.house.as_ref().map_or(0., |h| {
             h.z(h.active) as f32 + p.bau.gap.max(0.) * h.active as f32
         });
-        V::xy(self.point - origin(p.current(), &p.book)).z(z + self.height)
+        V::from(self.point - origin(p.current(), &p.book)).z(z + self.height)
     }
     pub(super) fn frame(self, p: &Plan, projection: &Scene, [w, h]: [usize; 2]) -> (f32, [f32; 2]) {
         let v = &p.view;

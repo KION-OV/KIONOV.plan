@@ -41,6 +41,10 @@ pub struct Plate {
     pub finish: f64,
     pub top: f64,
     pub screed: f64,
+    /// BIM-04: Holzbalkendecke. `slab` ist dann die Summe aus Untersicht,
+    /// Balkenhöhe und Beplankung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holz: Option<platte::balken::Balkenlage>,
 }
 impl Plate {
     pub fn from_outline(outline: Vec<Pt>, roof: bool) -> Self {
@@ -51,6 +55,7 @@ impl Plate {
                 finish: 0.,
                 top: 0.,
                 screed: 0.,
+                holz: None,
             }
         } else {
             Self {
@@ -59,11 +64,19 @@ impl Plate {
                 finish: 0.11,
                 top: 0.015,
                 screed: 0.06,
+                holz: None,
             }
         }
     }
     pub fn depth(&self) -> f64 {
         self.slab + self.finish
+    }
+    /// BIM-04: Setzt oder entfernt die Holzbalkendecke. Die Rohdecke folgt der Balkenlage.
+    pub fn holzbalken(&mut self, b: Option<platte::balken::Balkenlage>) {
+        if let Some(b) = b {
+            self.slab = b.dicke();
+        }
+        self.holz = b;
     }
     pub fn volume(&self) -> f64 {
         platte::flaeche(&self.outline) * self.slab
@@ -76,7 +89,8 @@ impl Plate {
         s.impact = mm(self.finish - self.top - self.screed);
     }
     pub fn assign(&mut self, s: &Spec) {
-        self.slab = s.slab as f64 / 1000.;
+        // Die Holzbalkendecke bestimmt ihre Dicke aus der Balkenlage.
+        self.slab = self.holz.map_or(s.slab as f64 / 1000., |b| b.dicke());
         self.top = s.finish as f64 / 1000.;
         self.screed = s.screed as f64 / 1000.;
         self.finish = (s.finish as f64 + s.screed as f64 + s.impact as f64) / 1000.;
@@ -85,6 +99,15 @@ impl Plate {
         platte::pruefe(&self.outline)?;
         if !(0.12..=0.35).contains(&self.slab) {
             return Err("Plattendicke außerhalb des Zeichenbereichs von 120 bis 350 mm.".into());
+        }
+        if let Some(b) = &self.holz {
+            if roof {
+                return Err("Die Dachplatte ist keine Holzbalkendecke.".into());
+            }
+            b.pruefe()?;
+            if (b.dicke() - self.slab).abs() > 1e-6 {
+                return Err("Rohdecke und Balkenlage passen nicht zusammen.".into());
+            }
         }
         if roof {
             if self.finish != 0. || self.screed != 0. || self.top != 0. {

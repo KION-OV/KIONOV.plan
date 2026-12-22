@@ -3,6 +3,7 @@
 use crate::kern::{Doc, Kind, Pt};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+pub(crate) mod balken; // BIM-04
 pub(crate) mod boden;
 pub(crate) mod decke;
 

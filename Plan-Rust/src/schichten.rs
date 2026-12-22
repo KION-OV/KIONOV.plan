@@ -30,6 +30,8 @@ pub(crate) enum Lage {
     /// BIM-04: Wandkern zwischen OK Rohdecke und OK FFB vor der Plattenkante.
     /// Gehört zur Wand, liegt aber außerhalb des Bodenaufbaus der Platte.
     Randfuss,
+    /// BIM-04: Randbohle der Holzbalkendecke zwischen UK Balken und OK Rohdecke.
+    Randholz,
     Randputz,
     Randdaemmung,
 }
@@ -100,6 +102,9 @@ pub(crate) struct Wand {
     pub rahmen: HashMap<u32, Rahmen>,
     pub sockel: bool,
     pub(crate) lagen: Vec<(Lage, &'static str, f64)>,
+    /// BIM-21: Lagen des Dachrands mit eigener Mengenzeile. Im eingeschossigen
+    /// Haus liegen dort Sockel und Dachrand mit verschiedener Dicke.
+    dachlagen: Vec<(Lage, &'static str, f64)>,
     gespeichert: bool,
     rand: Option<bool>,
 }
@@ -326,6 +331,7 @@ impl Wand {
             rand: None,
             rahmen: HashMap::new(),
             sockel: false,
+            dachlagen: Vec::new(),
         };
         let mut ausschnitte = Vec::new();
         for &item in oeffnungen {
@@ -607,13 +613,25 @@ impl Wand {
                 im_plan: false,
                 laibung: false,
             });
-            self.lagen.push((lage, material, aussen - innen));
+            // Der Wandkern kann unter und über der Randbohle stehen. Eine Lage,
+            // eine Mengenzeile.
+            if !self.lagen.iter().any(|l| l.0 == lage) {
+                self.lagen.push((lage, material, aussen - innen));
+            }
         };
         // Der Randbeton endet an OK Rohdecke. Darüber steht die Wand: Ihr Kern
         // reicht wie innerhalb der Platte bis auf die Rohdecke. Dämmung und
         // Putz laufen bis OK FFB durch.
         let rohdecke = -p.finish;
-        streifen(Lage::Randbeton, "Plattenrand", 0., kern, -p.depth(), rohdecke);
+        if let Some(holz) = &p.holz {
+            // Holzbalkendecke: Die Wand trägt die Balken. Ihr Kern reicht bis
+            // UK Balken, die Randbohle schließt die Balkenlage bis OK Rohdecke.
+            let auflager = holz.uk_balken(p.finish);
+            streifen(Lage::Randfuss, s.core_name(), 0., kern, -p.depth(), auflager);
+            streifen(Lage::Randholz, "Randbohle", 0., kern, auflager, rohdecke);
+        } else {
+            streifen(Lage::Randbeton, "Plattenrand", 0., kern, -p.depth(), rohdecke);
+        }
         streifen(Lage::Randfuss, s.core_name(), 0., kern, rohdecke, 0.);
         streifen(
             Lage::Randdaemmung,
@@ -661,16 +679,64 @@ impl Wand {
         }
         self.rand = Some(true);
     }
+    /// BIM-21: Dachrand über der obersten Wand. Die Dachplatte endet wie
+    /// jede Geschossplatte an der Wandachse. Davor laufen Plattenrand,
+    /// Randdämmung und Putz bis OK Dachplatte, die Fassade schließt bündig.
+    /// `unten` ist UK Dachplatte über OK FFB des Geschosses.
+    fn dachrand(&mut self, w: &Achse<'_>, p: &crate::gebaeude::Plate, unten: f64) {
+        let Some(s) = &w.spec else { return };
+        let (_, slopes) = Self::randlage(w, p, false);
+        let Some((l, r)) = slopes else { return };
+        let half = w.wand.thick * 0.5;
+        let kern = half - (s.outside + s.insulation) as f64 / 1000.;
+        let daemmung = s.insulation as f64 / 1000.;
+        let putz = s.outside as f64 / 1000.;
+        let oben = unten + p.depth();
+        for (lage, material, innen, aussen) in [
+            (Lage::Randbeton, "Dachrand", 0., kern),
+            (
+                Lage::Randdaemmung,
+                if s.wood { "Dachrand · Holzfaser" } else { "Dachrand · Mineralwolle" },
+                kern,
+                kern + daemmung,
+            ),
+            (Lage::Randputz, "Dachrandputz", kern + daemmung, kern + daemmung + putz),
+        ] {
+            let i = innen.max(0.);
+            if aussen <= i + EPS {
+                continue;
+            }
+            let band = |d: f64| [w.pos(-l * d, half - d), w.pos(w.len + r * d, half - d)];
+            let [a, b] = band(aussen);
+            let [d, c] = band(i);
+            self.teile.push(Stueck {
+                tuer: None,
+                polygon: [a, b, c, d],
+                unten,
+                oben,
+                lage,
+                im_plan: false,
+                laibung: false,
+            });
+            if !self.dachlagen.iter().any(|q| q.0 == lage) {
+                self.dachlagen.push((lage, material, aussen - i));
+            }
+        }
+    }
 
     pub(crate) fn mengen(&self, wall: u32) -> Vec<Menge> {
-        let mut result: Vec<Menge> = self.lagen
-            .iter()
-            .filter(|(_, _, t)| *t > EPS)
-            .map(|&(lage, material, t)| {
+        // BIM-21: Der Dachrand liegt über OK FFB, alle übrigen Randkörper darunter.
+        let dachrand = |p: &Stueck| {
+            matches!(p.lage, Lage::Randbeton | Lage::Randdaemmung | Lage::Randputz) && p.unten > EPS
+        };
+        let zeilen = self.lagen.iter().map(|l| (l, false)).chain(self.dachlagen.iter().map(|l| (l, true)));
+        let mut result: Vec<Menge> = zeilen
+            .filter(|((_, _, t), _)| *t > EPS)
+            .map(|(&(lage, material, t), dach)| {
                 let volume = self
                     .teile
                     .iter()
-                    .filter(|p| p.lage == lage)
+                    .filter(|p| p.lage == lage && dachrand(p) == dach)
                     .map(Stueck::volumen)
                     .sum::<f64>();
                 Menge {
@@ -683,7 +749,11 @@ impl Wand {
                     edge: self.rand,
                     edge_band: matches!(
                         lage,
-                        Lage::Randbeton | Lage::Randfuss | Lage::Randputz | Lage::Randdaemmung
+                        Lage::Randbeton
+                            | Lage::Randfuss
+                            | Lage::Randholz
+                            | Lage::Randputz
+                            | Lage::Randdaemmung
                     ),
                 }
             })
@@ -707,6 +777,9 @@ pub(crate) struct Bezug<'a> {
     i: usize,
     pub openings: &'a [&'a Item],
     deck: Option<(&'a crate::gebaeude::Plate, bool)>,
+    /// BIM-21: Dachplatte über dem obersten Geschoss und ihre Unterkante
+    /// über OK FFB des Geschosses.
+    dach: Option<(&'a crate::gebaeude::Plate, f64)>,
     book: &'a Book,
 }
 impl<'a> Bezug<'a> {
@@ -756,6 +829,9 @@ impl<'a> Bezug<'a> {
         if let Some((p, eg)) = self.deck.filter(|_| !self.spec().is_some_and(Spec::partition)) {
             wand.platte(&self.achsen[self.i], p, eg)
         }
+        if let Some((p, unten)) = self.dach.filter(|_| !self.spec().is_some_and(Spec::partition)) {
+            wand.dachrand(&self.achsen[self.i], p, unten)
+        }
         wand
     }
 }
@@ -776,6 +852,7 @@ pub(crate) fn for_each(doc: &Doc, book: &Book, mut visit: impl FnMut(Bezug<'_>))
         let ix = h.position(achsen.first()?.wand.id);
         h.levels.get(ix).map(|f| (&f.plate, ix == 0))
     });
+    let dach = achsen.first().and_then(|a| dachbezug(book, a.wand.id));
     for (i, w) in achsen.iter().enumerate() {
         visit(Bezug {
             achsen: &achsen,
@@ -783,6 +860,7 @@ pub(crate) fn for_each(doc: &Doc, book: &Book, mut visit: impl FnMut(Bezug<'_>))
             knoten: &knoten[i],
             openings: fenster.get(&w.wand.id).map_or(&[], Vec::as_slice),
             deck,
+            dach,
             book,
         });
     }
@@ -826,6 +904,7 @@ pub(crate) fn einzelwand(doc: &Doc, book: &Book, w: &Item, openings: &[&Item]) -
             i: index,
             openings,
             deck,
+            dach: dachbezug(book, w.id),
             book,
         }
         .build(),
@@ -906,6 +985,33 @@ pub(crate) fn randkoerper(
         let Some(axis) = Achse::neu(wall, book) else { continue };
         if axis.spec.as_ref().is_some_and(|s| !s.partition()) {
             rim.platte(&axis, plate, base);
+        }
+    }
+    rim.teile
+}
+
+/// BIM-21: Dachplatte über einer Wand des obersten Geschosses. Eine Wand,
+/// die BIM-10 bis an eine Dachfläche führt, läuft selbst weiter und braucht
+/// keinen Dachrand.
+fn dachbezug(book: &Book, wand: u32) -> Option<(&crate::gebaeude::Plate, f64)> {
+    let h = book.house.as_ref()?;
+    let ix = h.position(wand);
+    if ix + 1 != h.levels.len() || book.volumes.forms.0.get(&wand).is_some_and(|f| f.head.is_some()) {
+        return None;
+    }
+    Some((&h.roof, h.levels[ix].clear))
+}
+
+/// BIM-21: Dachrand des obersten Geschosses, dieselben Prismen wie im
+/// Wandmodell. Höhen über OK FFB des Geschosses.
+pub(crate) fn dachrandkoerper(doc: &Doc, book: &Book) -> Vec<Stueck> {
+    let mut rim = Wand::default();
+    for wall in doc.items.iter().filter(|w| w.kind == Kind::Wall) {
+        let Some(axis) = Achse::neu(wall, book) else { continue };
+        if axis.spec.as_ref().is_some_and(|s| !s.partition()) {
+            if let Some((p, unten)) = dachbezug(book, wall.id) {
+                rim.dachrand(&axis, p, unten);
+            }
         }
     }
     rim.teile

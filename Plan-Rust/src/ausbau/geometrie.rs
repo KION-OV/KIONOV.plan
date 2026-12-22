@@ -3,6 +3,7 @@
 use super::*;
 use crate::detail::Book;
 use crate::kern::{Doc, Item, Kind};
+use std::collections::BTreeMap;
 use crate::platte::decke::{dialog::wand_an, werkzeug::raum_kontur};
 use i_overlay::{
     core::{fill_rule::FillRule, overlay_rule::OverlayRule},
@@ -241,27 +242,130 @@ fn tueren(doc: &Doc) -> Flaeche {
     out
 }
 
-/// Band der Bekleidung von der Wandfläche bis zum Abstand `tiefe`.
-fn band(r: &Raum, waende: &[u32], tiefe: f64, ohne: &Flaeche) -> Flaeche {
-    if tiefe <= EPS {
-        return vec![];
-    }
+/// Grundriss aller Wände der Ebene. Ein freier Bereich endet an ihnen.
+fn wandflaechen(doc: &Doc) -> Flaeche {
     let mut quads: Flaeche = Vec::new();
-    for k in &r.kanten {
-        let gewaehlt = match k.wand {
-            Some(w) => waende.is_empty() || waende.contains(&w),
-            None => false,
-        };
-        if gewaehlt {
-            let n = k.innen * tiefe;
-            quads.push(vec![ring(&[k.a, k.b, k.b + n, k.a + n])]);
+    for w in doc.items.iter().filter(|i| i.kind == Kind::Wall) {
+        let l = w.a.dist(w.b);
+        if l < 1e-6 || w.thick <= EPS {
+            continue;
         }
+        // Halbe Dicke über die Enden hinaus schließt L-Ecken.
+        let u = (w.b - w.a) * l.recip();
+        let (e, n) = (u * (w.thick * 0.5), Pt::new(-u.y, u.x) * (w.thick * 0.5));
+        let (a, b) = (w.a - e, w.b + e);
+        quads.push(vec![ring(&[a - n, b - n, b + n, a + n])]);
+    }
+    vereinigen(&quads, &vec![])
+}
+
+/// Schnittpunkt zweier Geraden durch `p` und `q` mit den Richtungen `u` und `v`.
+fn schnitt(p: Pt, u: Pt, q: Pt, v: Pt) -> Option<Pt> {
+    let det = u.x * v.y - u.y * v.x;
+    if det.abs() < 1e-9 {
+        return None;
+    }
+    let d = q - p;
+    Some(p + u * ((d.x * v.y - d.y * v.x) / det))
+}
+
+/// Band der Bekleidung von der Wandfläche bis zur Tiefe je Kante. Wo zwei
+/// bekleidete Kanten zusammenstoßen, schließt ein Eckstück das Band. So bleibt
+/// auch an vorspringenden Wandecken keine Kerbe.
+fn band(r: &Raum, tiefe: &[f64], ohne: &Flaeche) -> Flaeche {
+    let n = r.kanten.len();
+    let mut quads: Flaeche = Vec::new();
+    for (i, k) in r.kanten.iter().enumerate() {
+        if tiefe[i] <= EPS {
+            continue;
+        }
+        let d = k.innen * tiefe[i];
+        quads.push(vec![ring(&[k.a, k.b, k.b + d, k.a + d])]);
+        let j = (i + 1) % n;
+        let m = &r.kanten[j];
+        if j == i || tiefe[j] <= EPS || k.b.dist(m.a) > 1e-6 {
+            continue;
+        }
+        let (p, q) = (k.b + d, m.a + m.innen * tiefe[j]);
+        // Gehrungspunkt der beiden Bandkanten. Bei fast gestreckten Ecken
+        // genügt das Dreieck.
+        let e = schnitt(p, k.b - k.a, q, m.b - m.a)
+            .filter(|e| e.dist(k.b) <= 4. * tiefe[i].max(tiefe[j]))
+            .unwrap_or((p + q) * 0.5);
+        quads.push(vec![ring(&[k.b, p, e, q])]);
     }
     if quads.is_empty() {
         return vec![];
     }
     let alle = vereinigen(&quads, &vec![]);
     abziehen(&schneiden(&alle, &aus_kontur(&r.kontur)), ohne)
+}
+
+/// Was der Innenausbau vom Rohbau liest: Putz der Wandtypen und Lage der
+/// Fensterrahmen (BIM-14). Seite 0 liegt rechts, Seite 1 links der Wandachse
+/// von A nach B, wie im Wandmodell (außen = Seite 0).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Rohbau {
+    /// Wand → Putzdicke je Seite. Nur Wände mit stimmigem Schichtaufbau.
+    pub putz: BTreeMap<u32, [f64; 2]>,
+    pub fenster: BTreeMap<u32, Rahmenlage>,
+}
+
+/// Fenster in seiner Bezugswand.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Rahmenlage {
+    /// Laibungstiefe von der Wandfläche bis zur Rahmenkante je Seite.
+    pub tiefe: [f64; 2],
+    /// Laibungsputz, den das Wandmodell an Seiten und Sturz schon zeichnet.
+    pub putz: [f64; 2],
+}
+
+pub(crate) fn rohbau(d: &Doc, book: &Book) -> Rohbau {
+    use crate::detail::Spec;
+    let mut out = Rohbau::default();
+    let waende: Vec<&Item> = d.items.iter().filter(|i| i.kind == Kind::Wall).collect();
+    for w in &waende {
+        let mm = (w.thick * 1000.) as f32;
+        let s = book.walls.get(&w.id).cloned().unwrap_or_else(|| Spec::for_wall(mm));
+        // Wie im Wandmodell: nur ein stimmiger Aufbau zeichnet Putz.
+        if (s.total() - mm).abs() < 0.05 && s.range().is_ok() {
+            out.putz.insert(w.id, [s.outside as f64 / 1000., s.inside as f64 / 1000.]);
+        }
+    }
+    let standard = crate::oeffnung::vorlage(crate::oeffnung::standard(Kind::Window)).map_or(0.08, |v| v.rahmen.tiefe);
+    for o in d.items.iter().filter(|i| i.kind == Kind::Window) {
+        let host = if o.host != 0 { Some(o.host) } else { wand_an(d, o.a, o.b) };
+        let Some(w) = waende.iter().find(|w| Some(w.id) == host) else { continue };
+        let rahmen = crate::schichten::rahmen_an(w, book, o);
+        let halb = book
+            .oeffnungen
+            .zu(o.id)
+            .map(|a| a.rahmen.tiefe * 0.5)
+            .or(rahmen.map(|r| r.halb))
+            .unwrap_or(standard * 0.5);
+        // Rahmenmitte quer zur Wand, positiv nach Seite 1.
+        let c = rahmen.map_or(0., |r| r.mitte);
+        let t = w.thick * 0.5;
+        let mut lage = Rahmenlage {
+            tiefe: [(c - halb + t).clamp(0., w.thick), (t - c - halb).clamp(0., w.thick)],
+            putz: [0.; 2],
+        };
+        // Seiten und Sturz verputzt das Wandmodell bis zur Rahmenkante.
+        if let Some(r) = rahmen {
+            let p = out.putz.get(&w.id).copied().unwrap_or([0.; 2]);
+            lage.putz = [p[0].min(r.fuge + 0.010), p[1].min(r.fuge + 0.010)];
+        }
+        out.fenster.insert(o.id, lage);
+    }
+    out
+}
+
+/// Seite der Wand, an der die Raumkante liegt.
+fn seite(d: &Doc, k: &Kante) -> Option<(u32, usize)> {
+    let id = k.wand?;
+    let w = d.items.iter().find(|w| w.id == id)?;
+    let v = Pt::new(-(w.b.y - w.a.y), w.b.x - w.a.x);
+    Some((id, usize::from(k.innen.x * v.x + k.innen.y * v.y > 0.)))
 }
 
 /// Eine Schicht eines Bauteils mit Fläche und Höhenlage.
@@ -274,6 +378,31 @@ pub(crate) struct Teil {
     pub flaeche: Flaeche,
     pub unten: f64,
     pub oben: f64,
+    /// Wandbekleidung: Ansichtsfläche ohne Türen und Fenster in m².
+    pub ansicht: f64,
+}
+
+/// Körper mit Grundriss und Höhenlage, etwa eine Laibung oder eine
+/// Aussparung vor einem Fenster.
+#[derive(Clone, Debug)]
+pub(crate) struct Koerper {
+    pub flaeche: Flaeche,
+    pub unten: f64,
+    pub oben: f64,
+}
+
+/// Laibungsbekleidung eines Fensters mit der raumseitigen Schicht des Typs.
+#[derive(Clone, Debug)]
+pub(crate) struct Laibung {
+    pub stoff: Stoff,
+    pub name: String,
+    pub dicke: f64,
+    /// Seiten, Sturz und Brüstung.
+    pub koerper: Vec<Koerper>,
+    /// Ansichtsfläche aller Laibungsteile in m².
+    pub flaeche: f64,
+    /// Seiten und Sturz liefert schon der Putz des Wandmodells.
+    pub nur_bruestung: bool,
 }
 
 /// Ausgewertetes Bauteil.
@@ -289,6 +418,33 @@ pub(crate) struct Lage {
     pub laenge: f64,
     /// Wandbekleidung: Abzug für Fenster in m².
     pub fenster: f64,
+    /// Wandbekleidung: Band vor den Fenstern zwischen Brüstung und Sturz.
+    pub aussparungen: Vec<Koerper>,
+    pub laibungen: Vec<Laibung>,
+    /// Hinweis zur Bearbeitung, etwa übernommener Wandputz.
+    pub hinweis: String,
+}
+
+impl Lage {
+    /// Grundriss einer Fläche in der Höhe `z`, ohne Aussparungen.
+    pub(crate) fn scheibe(&self, f: &Flaeche, z: f64) -> Flaeche {
+        let weg: Flaeche =
+            self.aussparungen.iter().filter(|a| a.unten < z && a.oben > z).flat_map(|a| a.flaeche.iter().cloned()).collect();
+        abziehen(f, &weg)
+    }
+    /// Die Schicht in Höhenscheiben, damit Fenster frei bleiben.
+    pub(crate) fn scheiben(&self, t: &Teil) -> Vec<Koerper> {
+        let mut z = vec![t.unten, t.oben];
+        for a in &self.aussparungen {
+            z.extend([a.unten, a.oben].into_iter().filter(|v| *v > t.unten && *v < t.oben));
+        }
+        z.sort_by(f64::total_cmp);
+        z.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        z.windows(2)
+            .map(|p| Koerper { flaeche: self.scheibe(&t.flaeche, (p[0] + p[1]) * 0.5), unten: p[0], oben: p[1] })
+            .filter(|k| !k.flaeche.is_empty())
+            .collect()
+    }
 }
 
 /// Fehlerfall einer Zuordnung, etwa nach einem Umbau.
@@ -300,29 +456,52 @@ pub(crate) fn ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<(u32, R<Lage>)> {
     let Some(d) = ebenen_doc(doc, book, ix) else {
         return vec![];
     };
-    auswerten(d, &book.ausbau, ix, hoehen(doc, book, ix))
+    auswerten(d, &book.ausbau, ix, hoehen(doc, book, ix), &rohbau(d, book))
 }
 
-pub(crate) fn auswerten(d: &Doc, alle: &Innenausbau, ix: usize, h: Hoehen) -> Vec<(u32, R<Lage>)> {
+pub(crate) fn auswerten(d: &Doc, alle: &Innenausbau, ix: usize, h: Hoehen, rb: &Rohbau) -> Vec<(u32, R<Lage>)> {
     let ohne = tueren(d);
     let mut out = Vec::new();
     let mut baender: Flaeche = Vec::new();
     for a in alle.auf_ebene(ix).filter(|a| a.art() == Art::Wand) {
-        let r = wand(d, a, h, &ohne);
+        let r = wand(d, a, h, &ohne, rb);
         if let Ok(l) = &r {
             baender.extend(l.umriss.iter().cloned());
         }
         out.push((a.id, r));
     }
     let baender = vereinigen(&baender, &vec![]);
+    let mut waende = None;
     for a in alle.auf_ebene(ix).filter(|a| a.art() != Art::Wand) {
-        out.push((a.id, flaechig(d, a, h, &baender)));
+        let w = waende.get_or_insert_with(|| wandflaechen(d));
+        out.push((a.id, flaechig(d, a, h, &baender, w)));
     }
     out.sort_by_key(|(id, _)| *id);
     out
 }
 
-fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche) -> R<Lage> {
+/// Rechteck an der Kante von `t0` bis `t1` (ab A), von der Wandfläche um
+/// `von` bis `bis` in Richtung Raum versetzt.
+fn an_kante(k: &Kante, t0: f64, t1: f64, von: f64, bis: f64) -> Flaeche {
+    let u = (k.b - k.a) * k.a.dist(k.b).recip();
+    let p = |t: f64, s: f64| k.a + u * t + k.innen * s;
+    if t1 - t0 <= EPS || bis - von <= EPS {
+        return vec![];
+    }
+    vec![vec![ring(&[p(t0, von), p(t1, von), p(t1, bis), p(t0, bis)])]]
+}
+
+/// Lage der Öffnung auf der Kante, als Abstand ab A.
+fn auf_kante(o: &Item, k: &Kante) -> Option<(f64, f64)> {
+    let l = k.a.dist(k.b);
+    let u = (k.b - k.a) * l.recip();
+    let t = |p: Pt| (p - k.a).x * u.x + (p - k.a).y * u.y;
+    let (t0, t1) = (t(o.a).min(t(o.b)), t(o.a).max(t(o.b)));
+    let m = (t0 + t1) * 0.5;
+    (-1e-3..=l + 1e-3).contains(&m).then_some((t0.max(0.), t1.min(l)))
+}
+
+fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> {
     let Ort::Raum { punkt } = &a.ort else {
         return Err("Eine Wandbekleidung gehört zu einem Raum.".into());
     };
@@ -330,13 +509,39 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche) -> R<Lage> {
     if let Some(w) = a.waende.iter().find(|w| !r.kanten.iter().any(|k| k.wand == Some(**w))) {
         return Err(format!("Wand {w} begrenzt den Raum nicht. Zuordnung prüfen."));
     }
+    let gewaehlt: Vec<bool> =
+        r.kanten.iter().map(|k| k.wand.is_some_and(|w| a.waende.is_empty() || a.waende.contains(&w))).collect();
+    let seiten: Vec<Option<(u32, usize)>> = r.kanten.iter().map(|k| seite(d, k)).collect();
+    // Putz an der Wandseite des Typs übernimmt der Wandtyp, wenn er dort
+    // schon Putz hat. Sonst läge der Putz doppelt.
+    let erste = a.typ.schichten.first().map(|s| (s.stoff, s.dicke));
+    let uebernommen: Vec<bool> = (0..r.kanten.len())
+        .map(|i| {
+            gewaehlt[i]
+                && erste.is_some_and(|(s, _)| s == Stoff::Putz)
+                && seiten[i].is_some_and(|(w, s)| rb.putz.get(&w).is_some_and(|p| p[s] > EPS))
+        })
+        .collect();
+    let abzug = |i: usize| if uebernommen[i] { erste.map_or(0., |e| e.1) } else { 0. };
+    let hoehe = h.decke - h.rohdecke;
     let mut teile = Vec::new();
     let mut tiefe = 0.;
     let mut innen: Flaeche = vec![];
+    let mut tiefen = vec![0.; r.kanten.len()];
     for (i, s) in a.typ.schichten.iter().enumerate() {
         tiefe += s.dicke;
-        let aussen = band(&r, &a.waende, tiefe, ohne);
+        tiefen = (0..r.kanten.len()).map(|j| if gewaehlt[j] { (tiefe - abzug(j)).max(0.) } else { 0. }).collect();
+        let aussen = band(&r, &tiefen, ohne);
         let f = abziehen(&aussen, &innen);
+        // Abwicklung dieser Schicht entlang ihrer Kanten.
+        let mut laenge = 0.;
+        let mut fenster = 0.;
+        for (j, k) in r.kanten.iter().enumerate().filter(|(j, _)| tiefen[*j] > EPS) {
+            let mitte = (k.a + k.b) * 0.5 + k.innen * 0.001;
+            let streifen = strecken(&aussen, mitte - (k.b - k.a) * 0.5, mitte + (k.b - k.a) * 0.5);
+            laenge += streifen.iter().map(|(l, r)| r - l).sum::<f64>();
+            fenster += fensterflaeche(d, k, h, seiten[j]);
+        }
         innen = aussen;
         teile.push(Teil {
             schicht: i,
@@ -346,46 +551,113 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche) -> R<Lage> {
             flaeche: f,
             unten: h.rohdecke,
             oben: h.decke,
+            ansicht: (laenge * hoehe - fenster).max(0.),
         });
     }
-    if inhalt(&innen) <= 1e-6 {
+    let n_ueber = uebernommen.iter().filter(|u| **u).count();
+    if inhalt(&innen) <= 1e-6 && n_ueber == 0 {
         return Err("Der Raum hat keine passende Wand für die Bekleidung.".into());
     }
-    // Abwicklung entlang der gewählten Kanten ohne Türbreiten.
     let mut laenge = 0.;
     let mut fenster = 0.;
-    for k in r.kanten.iter().filter(|k| k.wand.is_some_and(|w| a.waende.is_empty() || a.waende.contains(&w))) {
-        let mitte = (k.a + k.b) * 0.5 + k.innen * 0.001;
-        let streifen = strecken(&innen, mitte - (k.b - k.a) * 0.5, mitte + (k.b - k.a) * 0.5);
-        laenge += streifen.iter().map(|(l, r)| r - l).sum::<f64>();
+    let mut aussparungen = Vec::new();
+    let mut laibungen = Vec::new();
+    // Raumseitige Schicht des Typs bekleidet die Laibungen.
+    let abschluss = a.typ.schichten.iter().rev().find(|s| !s.stoff.hohl());
+    for (j, k) in r.kanten.iter().enumerate() {
+        if !gewaehlt[j] {
+            continue;
+        }
+        if tiefen[j] > EPS {
+            let mitte = (k.a + k.b) * 0.5 + k.innen * 0.001;
+            let streifen = strecken(&innen, mitte - (k.b - k.a) * 0.5, mitte + (k.b - k.a) * 0.5);
+            laenge += streifen.iter().map(|(l, r)| r - l).sum::<f64>();
+            fenster += fensterflaeche(d, k, h, seiten[j]);
+        }
+        let Some((wid, sj)) = seiten[j] else { continue };
         for o in d.items.iter().filter(|o| o.kind == Kind::Window) {
             let host = if o.host != 0 { Some(o.host) } else { wand_an(d, o.a, o.b) };
-            if host == k.wand && auf_kante(o, k) {
-                let oben = (o.sill + o.height).min(h.decke - h.ffb);
-                fenster += o.a.dist(o.b) * (oben - o.sill.max(h.rohdecke - h.ffb)).max(0.);
+            if host != Some(wid) {
+                continue;
             }
+            let Some((t0, t1)) = auf_kante(o, k) else { continue };
+            let (z0, z1) = ((h.ffb + o.sill).max(h.rohdecke), (h.ffb + o.sill + o.height).min(h.decke));
+            if z1 - z0 <= EPS {
+                continue;
+            }
+            if tiefen[j] > EPS {
+                aussparungen.push(Koerper { flaeche: an_kante(k, t0, t1, -1e-3, tiefen[j] + 1e-3), unten: z0, oben: z1 });
+            }
+            let Some(s) = abschluss else { continue };
+            let rl = rb.fenster.get(&o.id).copied().unwrap_or_default();
+            let (tf, p) = (rl.tiefe[sj], rl.putz[sj]);
+            if tf <= EPS {
+                continue;
+            }
+            let nur_bruestung = uebernommen[j] && p > EPS;
+            let (b0, b1) = (t0 + p, t1 - p);
+            let mut koerper = Vec::new();
+            let mut flaeche = 0.;
+            if !nur_bruestung {
+                for (x0, x1) in [(b0, b0 + s.dicke), (b1 - s.dicke, b1)] {
+                    koerper.push(Koerper { flaeche: an_kante(k, x0, x1, -tf, 0.), unten: z0, oben: z1 - p });
+                }
+                koerper.push(Koerper {
+                    flaeche: an_kante(k, b0 + s.dicke, b1 - s.dicke, -tf, 0.),
+                    unten: z1 - p - s.dicke,
+                    oben: z1 - p,
+                });
+                flaeche += tf * (2. * (z1 - p - z0) + (b1 - b0 - 2. * s.dicke));
+            }
+            let (x0, x1) = if nur_bruestung { (b0, b1) } else { (b0 + s.dicke, b1 - s.dicke) };
+            koerper.push(Koerper { flaeche: an_kante(k, x0, x1, -tf, 0.), unten: z0, oben: z0 + s.dicke });
+            flaeche += tf * (x1 - x0);
+            koerper.retain(|k| !k.flaeche.is_empty());
+            laibungen.push(Laibung {
+                stoff: s.stoff,
+                name: s.name.clone(),
+                dicke: s.dicke,
+                koerper,
+                flaeche,
+                nur_bruestung,
+            });
         }
     }
-    Ok(Lage { id: a.id, art: Art::Wand, teile, umriss: innen, hoehen: h, laenge, fenster })
-}
-
-/// Liegt die Öffnung an diesem Kantenabschnitt?
-fn auf_kante(o: &Item, k: &Kante) -> bool {
-    let l = k.a.dist(k.b);
-    let u = (k.b - k.a) * l.recip();
-    let m = (o.a + o.b) * 0.5 - k.a;
-    let t = m.x * u.x + m.y * u.y;
-    (-1e-3..=l + 1e-3).contains(&t)
-}
-
-fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche) -> R<Lage> {
-    let kontur = match &a.ort {
-        Ort::Raum { punkt } => raum(d, *punkt).ok_or(VERWAIST)?.kontur,
-        Ort::Bereich { kontur } => kontur.clone(),
+    let hinweis = if n_ueber > 0 {
+        let mut w: Vec<u32> = (0..r.kanten.len()).filter(|i| uebernommen[*i]).filter_map(|i| seiten[i].map(|s| s.0)).collect();
+        w.sort_unstable();
+        w.dedup();
+        let liste = w.iter().map(|w| w.to_string()).collect::<Vec<_>>().join(", ");
+        format!("Putz aus dem Wandtyp übernommen an Wand {liste}, nicht doppelt gezählt.")
+    } else {
+        String::new()
     };
-    let umriss = abziehen(&aus_kontur(&kontur), baender);
+    Ok(Lage { id: a.id, art: Art::Wand, teile, umriss: innen, hoehen: h, laenge, fenster, aussparungen, laibungen, hinweis })
+}
+
+/// Fensterfläche an einer Kante zwischen Rohdecke und Decke.
+fn fensterflaeche(d: &Doc, k: &Kante, h: Hoehen, seite: Option<(u32, usize)>) -> f64 {
+    let Some((wid, _)) = seite else { return 0. };
+    d.items
+        .iter()
+        .filter(|o| o.kind == Kind::Window)
+        .filter(|o| (if o.host != 0 { Some(o.host) } else { wand_an(d, o.a, o.b) }) == Some(wid))
+        .filter_map(|o| auf_kante(o, k).map(|(t0, t1)| (o, t1 - t0)))
+        .map(|(o, b)| {
+            let oben = (o.sill + o.height).min(h.decke - h.ffb);
+            b * (oben - o.sill.max(h.rohdecke - h.ffb)).max(0.)
+        })
+        .sum()
+}
+
+fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche) -> R<Lage> {
+    let umriss = match &a.ort {
+        Ort::Raum { punkt } => abziehen(&aus_kontur(&raum(d, *punkt).ok_or(VERWAIST)?.kontur), baender),
+        // Ein frei gezeichneter Bereich endet an Wänden und Bekleidungen.
+        Ort::Bereich { kontur } => abziehen(&abziehen(&aus_kontur(kontur), waende), baender),
+    };
     if inhalt(&umriss) <= 1e-6 {
-        return Err("Die Fläche ist nach Abzug der Bekleidungen leer.".into());
+        return Err("Die Fläche ist nach Abzug der Wände und Bekleidungen leer.".into());
     }
     let mut teile = Vec::new();
     let mut z = if a.art() == Art::Boden { h.rohdecke } else { h.decke };
@@ -400,9 +672,21 @@ fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche) -> R<Lage> {
             flaeche: umriss.clone(),
             unten,
             oben,
+            ansicht: 0.,
         });
     }
-    Ok(Lage { id: a.id, art: a.art(), teile, umriss, hoehen: h, laenge: 0., fenster: 0. })
+    Ok(Lage {
+        id: a.id,
+        art: a.art(),
+        teile,
+        umriss,
+        hoehen: h,
+        laenge: 0.,
+        fenster: 0.,
+        aussparungen: vec![],
+        laibungen: vec![],
+        hinweis: String::new(),
+    })
 }
 
 /// Prüft eine Ebene: Jedes genannte Bauteil muss sich auflösen lassen,

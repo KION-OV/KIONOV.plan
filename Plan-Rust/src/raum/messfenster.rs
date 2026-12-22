@@ -16,6 +16,7 @@ use std::{
 };
 
 mod aenderung;
+pub(crate) mod dauerbetrieb;
 pub(crate) mod sichtprobe;
 mod stufen;
 const BASE: f32 = -0.65;
@@ -73,6 +74,7 @@ enum TestMode {
     Complex,
     Long,
     Trial,
+    Qa05,
 }
 fn mode() -> Option<TestMode> {
     static RUN: std::sync::OnceLock<Option<TestMode>> = std::sync::OnceLock::new();
@@ -93,6 +95,7 @@ fn mode() -> Option<TestMode> {
                 "--gpu-raum-komplex" => TestMode::RoomComplex,
                 "--gpu-dauer" => TestMode::Long,
                 "--gpu-dauer-kurz" => TestMode::Trial,
+                "--qa05" => TestMode::Qa05,
                 _ => return None,
             })
         })
@@ -100,6 +103,10 @@ fn mode() -> Option<TestMode> {
 }
 pub(crate) fn enabled() -> bool {
     mode().is_some()
+}
+/// QA-05 · Großmodelle und Dauerbetrieb, siehe `dauerbetrieb`.
+pub(crate) fn qa05() -> bool {
+    mode() == Some(TestMode::Qa05)
 }
 fn hits() -> bool {
     matches!(
@@ -126,6 +133,7 @@ pub(crate) fn full() -> bool {
                 | TestMode::RoomComplex
                 | TestMode::Long
                 | TestMode::Trial
+                | TestMode::Qa05
         )
     )
 }
@@ -145,7 +153,7 @@ fn seconds() -> f64 {
     }
 }
 pub(crate) fn work() -> bool {
-    matches!(mode(), Some(TestMode::Long | TestMode::Trial))
+    matches!(mode(), Some(TestMode::Long | TestMode::Trial | TestMode::Qa05))
 }
 fn room() -> bool {
     matches!(mode(), Some(TestMode::Room | TestMode::RoomComplex))
@@ -300,6 +308,9 @@ fn fail(message: &str) -> ! {
     std::process::exit(2)
 }
 pub(crate) fn setup(p: &mut Plan, cc: &CreationContext<'_>) {
+    if qa05() {
+        return dauerbetrieb::setup(p, cc);
+    }
     let start = Instant::now();
     if let Err(e) = fs::create_dir_all(root()) {
         fail(&e.to_string());
@@ -375,6 +386,9 @@ impl Plan {
         }
     }
     pub(crate) fn gpu_probe(&mut self, c: &Context) {
+        if qa05() {
+            return;
+        }
         if hits() {
             if let Err(e) = sichtprobe::tick(self, c) {
                 fail(&e)

@@ -14,6 +14,7 @@ mod dialog;
 mod flaechen;
 mod gpu;
 pub(crate) use dialog::Viewer;
+pub(crate) mod dauer;
 pub(crate) mod probe;
 #[cfg(test)]
 mod tests;

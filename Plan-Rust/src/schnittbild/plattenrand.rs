@@ -33,10 +33,11 @@ pub(super) fn intersect(pieces: &[crate::schichten::Stueck], p: &Profil) -> Vec<
 
 /// BIM-04: Wandfuß vor der Plattenkante zwischen OK Rohdecke und OK FFB.
 /// Er wird mit dem Wandfuß aus dem Bodenaufbau gezeichnet, nicht als Randkörper.
+/// Das Auflager unter einer Holzbalkendecke reicht nicht bis OK FFB.
 pub(super) fn fuesse(bands: &[Band]) -> impl Iterator<Item = (f64, f64)> + '_ {
     bands
         .iter()
-        .filter(|s| s.layer == Lage::Randfuss)
+        .filter(|s| s.layer == Lage::Randfuss && s.top > -1e-6)
         .map(|s| (s.start, s.end))
 }
 
@@ -56,6 +57,18 @@ pub(super) fn draw(
             Lage::Randdaemmung if wood((s.start + s.end) * 0.5) => Art::Holzfaser,
             Lage::Randdaemmung => Art::Daemmung,
             Lage::Randputz => Art::Putz,
+            Lage::Randholz => Art::Holz,
+            // Auflager der Holzbalkendecke: Schicht der Wand darunter.
+            Lage::Randfuss if s.top < -1e-6 => {
+                let (l, r, t) = (v.x(s.start), v.x(s.end), v.y(s.bottom));
+                let (art, wand) = z
+                    .liste
+                    .iter()
+                    .find(|q| q.wand.is_some() && (q.t - t).abs() < 0.1 && q.l < r && q.r > l)
+                    .map_or((Art::Kern(0), None), |q| (q.art, q.wand));
+                z.add(b, l, r, v.y(s.top), t, art, wand);
+                continue;
+            }
             _ => continue,
         };
         z.add(b, v.x(s.start), v.x(s.end), v.y(s.top), v.y(s.bottom), art, None);

@@ -1663,6 +1663,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "kionov-ansicht3d"
+version = "0.2.1"
+dependencies = [
+ "bytemuck",
+ "earcutr",
+ "eframe",
+ "egui",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "kionov-plan"
 version = "0.9.9"
 dependencies = [
@@ -1679,6 +1692,7 @@ dependencies = [
  "ifc-lite-core",
  "ifc-lite-geometry",
  "image",
+ "kionov-ansicht3d",
  "nalgebra",
  "png",
  "rfd",

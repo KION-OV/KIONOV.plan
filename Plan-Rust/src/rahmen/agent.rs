@@ -168,6 +168,109 @@ enum Wahl {
     /// Vorschau im Plan zwischen Vorher und Nachher wechseln.
     Tauschen,
     Einsetzen(String),
+    /// Vorschlag verwerfen und den Auftrag zum Nachschärfen in die Eingabe legen.
+    Nachschaerfen(String),
+}
+
+/// Ein Merkmal eines Bauteils vor und nach dem Vorschlag, etwa
+/// „4,00 m lang“ → „4,40 m lang“. Gleiche Wörter stehen nur einmal da,
+/// nur die geänderten Wörter werden hervorgehoben.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Differenz(pub(crate) Vec<Teil>);
+
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Teil {
+    Gleich(String),
+    Wechsel(String, String),
+}
+
+/// Zerlegt die Beschreibung eines Bauteils in Merkmale. Die Inspektorzeilen
+/// trennen sie mit „ · “ oder Zeilenumbruch.
+fn merkmale(text: &str) -> Vec<&str> {
+    text.split(['\n', '·']).map(str::trim).filter(|t| !t.is_empty()).collect()
+}
+
+/// Vergleicht Vorher und Nachher Merkmal für Merkmal. Liefert die geänderten
+/// Merkmale und die unveränderten. Passen die Merkmale nicht zueinander
+/// (andere Anzahl), gilt die ganze Zeile als ein geändertes Merkmal.
+pub(crate) fn unterschiede(vorher: &str, nachher: &str) -> (Vec<Differenz>, Vec<String>) {
+    let (a, b) = (merkmale(vorher), merkmale(nachher));
+    if a.len() != b.len() {
+        return (vec![differenz(&a.join(" · "), &b.join(" · "))], vec![]);
+    }
+    let mut geaendert = vec![];
+    let mut gleich = vec![];
+    for (x, y) in a.iter().zip(&b) {
+        if x == y {
+            gleich.push((*x).to_owned())
+        } else {
+            geaendert.push(differenz(x, y))
+        }
+    }
+    (geaendert, gleich)
+}
+
+fn differenz(alt: &str, neu: &str) -> Differenz {
+    let a: Vec<&str> = alt.split(' ').collect();
+    let b: Vec<&str> = neu.split(' ').collect();
+    let mut teile = vec![];
+    if a.len() == b.len() {
+        // Gleich gegliedert: Wort für Wort, etwa bei Koordinaten, in denen
+        // sich mehrere Zahlen ändern.
+        let mut i = 0;
+        while i < a.len() {
+            let gleich = a[i] == b[i];
+            let start = i;
+            while i < a.len() && (a[i] == b[i]) == gleich {
+                i += 1;
+            }
+            teile.push(if gleich {
+                Teil::Gleich(a[start..i].join(" "))
+            } else {
+                Teil::Wechsel(a[start..i].join(" "), b[start..i].join(" "))
+            });
+        }
+        return Differenz(teile);
+    }
+    let mut vorn = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let rest = a.len().min(b.len()) - vorn;
+    let hinten = a.iter().rev().zip(b.iter().rev()).take(rest).take_while(|(x, y)| x == y).count();
+    // Mindestens ein Wort bleibt auf jeder Seite der Differenz stehen.
+    if vorn == a.len() || vorn == b.len() {
+        vorn = vorn.saturating_sub(1);
+    }
+    if vorn > 0 {
+        teile.push(Teil::Gleich(a[..vorn].join(" ")));
+    }
+    teile.push(Teil::Wechsel(a[vorn..a.len() - hinten].join(" "), b[vorn..b.len() - hinten].join(" ")));
+    if hinten > 0 {
+        teile.push(Teil::Gleich(a[a.len() - hinten..].join(" ")));
+    }
+    Differenz(teile)
+}
+
+/// Eine Zeile „gleich alt → neu gleich …“, die geänderten Wörter hervorgehoben.
+fn differenz_zeile(ui: &mut Ui, d: &Differenz) {
+    let mut job = text::LayoutJob::default();
+    let normal = TextFormat { font_id: FontId::proportional(12.), color: INK, ..Default::default() };
+    for (i, t) in d.0.iter().enumerate() {
+        if i > 0 {
+            job.append(" ", 0., normal.clone());
+        }
+        match t {
+            Teil::Gleich(s) => job.append(s, 0., normal.clone()),
+            Teil::Wechsel(alt, neu) => {
+                job.append(
+                    alt,
+                    0.,
+                    TextFormat { color: SUB, strikethrough: Stroke::new(1f32, SUB), ..normal.clone() },
+                );
+                job.append(" → ", 0., TextFormat { color: SUB, ..normal.clone() });
+                job.append(neu, 0., TextFormat { font_id: sem(12.), color: TEAL, ..normal.clone() });
+            }
+        }
+    }
+    ui.label(job);
 }
 
 fn knopf(ui: &mut Ui, text: &str, haupt: bool, breite: f32) -> Response {
@@ -458,15 +561,33 @@ impl Plan {
                 for z in k.zeilen.iter().take(zeigen) {
                     ui.label(bold(&z.titel, 12.5).color(TEAL));
                     if offen || alle {
-                        if let Some(v) = &z.vorher {
-                            ui.label(txt(format!("Vorher   {}", v.replace('\n', " · "))));
-                        }
-                        if let Some(n) = &z.nachher {
-                            ui.label(
-                                RichText::new(format!("Nachher  {}", n.replace('\n', " · ")))
-                                    .size(12.)
-                                    .color(INK),
-                            );
+                        match (&z.vorher, &z.nachher) {
+                            // Nur was sich ändert, steht hervorgehoben da.
+                            (Some(v), Some(n)) => {
+                                let (geaendert, gleich) = unterschiede(v, n);
+                                for d in &geaendert {
+                                    differenz_zeile(ui, d);
+                                }
+                                if !gleich.is_empty() {
+                                    ui.label(
+                                        RichText::new(format!("unverändert: {}", gleich.join(" · ")))
+                                            .size(11.)
+                                            .color(SUB),
+                                    );
+                                }
+                            }
+                            (None, Some(n)) => {
+                                ui.label(RichText::new(format!("neu  {}", n.replace('\n', " · "))).size(12.).color(INK));
+                            }
+                            (Some(v), None) => {
+                                ui.label(
+                                    RichText::new(format!("entfällt  {}", v.replace('\n', " · ")))
+                                        .size(12.)
+                                        .color(SUB)
+                                        .strikethrough(),
+                                );
+                            }
+                            (None, None) => {}
                         }
                     }
                 }
@@ -546,6 +667,15 @@ impl Plan {
                         *wahl = Some(Wahl::Anpassen);
                     }
                 });
+                // Den Auftrag selbst ändern, ohne erst abzulehnen.
+                let r = ui
+                    .add(Button::new(RichText::new("Auftrag ändern …").size(12.).color(TEAL)).frame(false))
+                    .on_hover_text("Vorschlag verwerfen und den Auftrag zum Ändern in die Eingabe legen");
+                #[cfg(test)]
+                ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", "Auftrag ändern".to_owned())), r.rect));
+                if r.clicked() {
+                    *wahl = Some(Wahl::Nachschaerfen(k.auftrag.clone()));
+                }
             });
     }
 
@@ -849,6 +979,11 @@ impl Plan {
                 self.prompt = text;
                 self.rahmen.agent.fokus = true;
             }
+            Some(Wahl::Nachschaerfen(text)) => {
+                self.resolve(false);
+                self.prompt = text;
+                self.rahmen.agent.fokus = true;
+            }
             None => {}
         }
     }
@@ -857,6 +992,36 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn karte_hebt_nur_die_geaenderten_merkmale_hervor() {
+        let vorher = "8,00 / 2,00 bis 12,00 / 2,00 m · 4,00 m lang · 0,36 m stark · 3,00 m hoch";
+        let nachher = "8,00 / 2,00 bis 12,40 / 2,00 m · 4,40 m lang · 0,36 m stark · 3,00 m hoch";
+        // Kurzschrift für die Prüfung: Wechsel als [alt→neu].
+        fn kurz(d: &Differenz) -> String {
+            d.0.iter()
+                .map(|t| match t {
+                    Teil::Gleich(s) => s.clone(),
+                    Teil::Wechsel(a, n) => format!("[{a}→{n}]"),
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+        let (geaendert, gleich) = unterschiede(vorher, nachher);
+        assert_eq!(gleich, ["0,36 m stark", "3,00 m hoch"]);
+        let zeilen: Vec<String> = geaendert.iter().map(kurz).collect();
+        assert_eq!(zeilen, ["8,00 / 2,00 bis [12,00→12,40] / 2,00 m", "[4,00→4,40] m lang"]);
+        // Mehrere Zahlen ändern sich: nur diese sind markiert.
+        let d = differenz("0,00 / 0,00 bis 8,00 / 0,00 m", "0,00 / -0,40 bis 8,00 / -0,40 m");
+        assert_eq!(kurz(&d), "0,00 / [0,00→-0,40] bis 8,00 / [0,00→-0,40] m");
+        // Andere Gliederung: die ganze Zeile als eine Änderung.
+        let (geaendert, gleich) = unterschiede("Fenster · 1,20 m breit", "Tür");
+        assert!(gleich.is_empty());
+        assert_eq!(geaendert.iter().map(kurz).collect::<Vec<_>>(), ["[Fenster · 1,20 m breit→Tür]"]);
+        // Ein Wort mehr: gleicher Anfang bleibt stehen.
+        let d = differenz("Typ Außenwand", "Typ Außenwand Holz");
+        assert_eq!(kurz(&d), "Typ [Außenwand→Außenwand Holz]");
+    }
 
     #[test]
     fn schnellbefehle_erscheinen_nur_nach_dem_schraegstrich() {

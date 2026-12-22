@@ -1,0 +1,315 @@
+{
+  "paket": "QA-05",
+  "lauf": "0.9.9-1797781087",
+  "version": "0.9.9",
+  "stand": "läuft",
+  "fehler": null,
+  "laufzeit_h": 1.13,
+  "runden": 4,
+  "navigation_s_je_abschnitt": 60,
+  "geraet": {
+    "adapter": {
+      "backend": "Vulkan",
+      "format": "Rgba8Unorm",
+      "name": "AMD Radeon 780M Graphics",
+      "treiber": "AMD proprietary driver",
+      "treiberinfo": "26.12.1 (LLPC)",
+      "typ": "IntegratedGpu"
+    },
+    "programm_sha256": "04BC97F896D068B363961D98C23275793B6943FEBB52AC4FB22F8CF2F4148850",
+    "argumente": [
+      "--qa05",
+      "--qa05-minuten=180",
+      "--qa05-sekunden=60",
+      "--qa05-ablage=<Ablage>"
+    ],
+    "beginn": "2026-12-20T16:38:01.1926200+01:00",
+    "prozessor": "AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics",
+    "logische_kerne": 16,
+    "arbeitsspeicher_gib": 30.7,
+    "windows": "10.0.26300",
+    "grafik": [
+      "AMD Radeon 780M Graphics · Treiber 32.0.32031.5009 · 60 Hz · 1920 × 1200"
+    ]
+  },
+  "ki": {
+    "antworten": 21,
+    "fehler": 3,
+    "stand": "Letzter Fehler: Das lokale Modell antwortet zu langsam. Bitte erneut versuchen.",
+    "summe_ms": 2735325
+  },
+  "rekonstruktion": {
+    "fehler": 0,
+    "laeufe": 2676,
+    "stand": "Rekonstruktion aktiv",
+    "summe_ms": 3271528
+  },
+  "abnahme": {
+    "bilder_pro_s_median": {
+      "wert": 60.24,
+      "ziel": "≥ 60 (gewertet ab 59,5 bei 60-Hz-Anzeige)",
+      "erfuellt": true
+    },
+    "bild_p95_ms": {
+      "wert": 25.35,
+      "ziel": "≤ 20",
+      "erfuellt": false
+    },
+    "eingabe_p95_ms": {
+      "wert": 39.9,
+      "ziel": "≤ 50",
+      "erfuellt": true
+    },
+    "ansichtenwechsel_max_ms": {
+      "wert": null,
+      "p95": 5012.71,
+      "ziel": "≤ 100 je Wechsel",
+      "erfuellt": false
+    }
+  },
+  "szenarien": {
+    "Wohnhaus": {
+      "abschnitte": 5,
+      "bilder": 17548,
+      "bilder_pro_s_median": 60.24,
+      "bild_p95_ms": 25.2,
+      "bild_p99_ms": 55.25,
+      "bild_max_ms": 235.9,
+      "eingaben": 36199,
+      "eingabe_p50_ms": 25.4,
+      "eingabe_p95_ms": 44.35,
+      "eingabe_max_ms": 362.45,
+      "ohne_wirkung": 1,
+      "bild_p95_beim_wechsel_ms": 27.7,
+      "abschnitte_bild_p95_bis_20": 1,
+      "abschnitte_eingabe_p95_bis_50": 4,
+      "schlechtester_abschnitt_bild_p95_ms": 53.26,
+      "laden_voll_ms_median": 334.07
+    },
+    "Büropark": {
+      "abschnitte": 5,
+      "bilder": 17742,
+      "bilder_pro_s_median": 60.42,
+      "bild_p95_ms": 28.3,
+      "bild_p99_ms": 44.7,
+      "bild_max_ms": 143.85,
+      "eingaben": 36450,
+      "eingabe_p50_ms": 25.2,
+      "eingabe_p95_ms": 40.65,
+      "eingabe_max_ms": 147.85,
+      "ohne_wirkung": 0,
+      "bild_p95_beim_wechsel_ms": 37.45,
+      "abschnitte_bild_p95_bis_20": 0,
+      "abschnitte_eingabe_p95_bis_50": 4,
+      "schlechtester_abschnitt_bild_p95_ms": 37.02,
+      "laden_voll_ms_median": 9699.49
+    },
+    "Komplex": {
+      "abschnitte": 4,
+      "bilder": 14300,
+      "bilder_pro_s_median": 60.06,
+      "bild_p95_ms": 23.4,
+      "bild_p99_ms": 39.55,
+      "bild_max_ms": 212.3,
+      "eingaben": 29444,
+      "eingabe_p50_ms": 25.15,
+      "eingabe_p95_ms": 36.3,
+      "eingabe_max_ms": 215.75,
+      "ohne_wirkung": 0,
+      "bild_p95_beim_wechsel_ms": 26.75,
+      "abschnitte_bild_p95_bis_20": 1,
+      "abschnitte_eingabe_p95_bis_50": 4,
+      "schlechtester_abschnitt_bild_p95_ms": 34.07,
+      "laden_voll_ms_median": null
+    },
+    "Punktwolke": {
+      "abschnitte": 4,
+      "bilder": 14225,
+      "bilder_pro_s_median": 60.06,
+      "bild_p95_ms": 23.05,
+      "bild_p99_ms": 44.75,
+      "bild_max_ms": 198.4,
+      "eingaben": 29746,
+      "eingabe_p50_ms": 25.35,
+      "eingabe_p95_ms": 38.75,
+      "eingabe_max_ms": 201.05,
+      "ohne_wirkung": 0,
+      "bild_p95_beim_wechsel_ms": 21.3,
+      "abschnitte_bild_p95_bis_20": 1,
+      "abschnitte_eingabe_p95_bis_50": 3,
+      "schlechtester_abschnitt_bild_p95_ms": 38.52,
+      "laden_voll_ms_median": 322.89
+    },
+    "Gesamt": {
+      "abschnitte": 18,
+      "bilder": 63815,
+      "bilder_pro_s_median": 60.24,
+      "bild_p95_ms": 25.35,
+      "bild_p99_ms": 46.55,
+      "bild_max_ms": 235.9,
+      "eingaben": 131839,
+      "eingabe_p50_ms": 25.25,
+      "eingabe_p95_ms": 39.9,
+      "eingabe_max_ms": 362.45,
+      "ohne_wirkung": 1,
+      "bild_p95_beim_wechsel_ms": 27.8,
+      "abschnitte_bild_p95_bis_20": 3,
+      "abschnitte_eingabe_p95_bis_50": 15,
+      "schlechtester_abschnitt_bild_p95_ms": 53.26,
+      "laden_voll_ms_median": 518.69
+    }
+  },
+  "wechsel": {
+    "Wohnhaus · 3D zu Grundriss": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 57.28,
+      "vollstaendig_p50_ms": 40.28,
+      "vollstaendig_p95_ms": 57.28,
+      "vollstaendig_max_ms": 57.28,
+      "bis_100_ms": 10
+    },
+    "Wohnhaus · Geschoss im Grundriss": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 107.87,
+      "vollstaendig_p50_ms": 39.1,
+      "vollstaendig_p95_ms": 107.87,
+      "vollstaendig_max_ms": 107.87,
+      "bis_100_ms": 9
+    },
+    "Wohnhaus · Grundriss zu 3D": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 95.89,
+      "vollstaendig_p50_ms": 33.72,
+      "vollstaendig_p95_ms": 95.89,
+      "vollstaendig_max_ms": 95.89,
+      "bis_100_ms": 10
+    },
+    "Wohnhaus · Startansicht 3D (Pos1)": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 64.48,
+      "vollstaendig_p50_ms": 45.16,
+      "vollstaendig_p95_ms": 64.48,
+      "vollstaendig_max_ms": 64.48,
+      "bis_100_ms": 10
+    },
+    "Büropark · 3D zu Grundriss": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 807.12,
+      "vollstaendig_p50_ms": 289.63,
+      "vollstaendig_p95_ms": 807.12,
+      "vollstaendig_max_ms": 807.12,
+      "bis_100_ms": 0
+    },
+    "Büropark · Geschoss im Grundriss": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 5012.71,
+      "vollstaendig_p50_ms": 424.66,
+      "vollstaendig_p95_ms": 5012.71,
+      "vollstaendig_max_ms": 5012.71,
+      "bis_100_ms": 0
+    },
+    "Büropark · Grundriss zu 3D": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 416.19,
+      "vollstaendig_p50_ms": 162.64,
+      "vollstaendig_p95_ms": 14953.53,
+      "vollstaendig_max_ms": 14953.53,
+      "bis_100_ms": 3
+    },
+    "Büropark · Startansicht 3D (Pos1)": {
+      "anzahl": 10,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 49.54,
+      "vollstaendig_p50_ms": 38.75,
+      "vollstaendig_p95_ms": 49.54,
+      "vollstaendig_max_ms": 49.54,
+      "bis_100_ms": 10
+    },
+    "Komplex · 3D zu Grundriss": {
+      "anzahl": 8,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 1599.94,
+      "vollstaendig_p50_ms": 605.6,
+      "vollstaendig_p95_ms": 1599.94,
+      "vollstaendig_max_ms": 1599.94,
+      "bis_100_ms": 0
+    },
+    "Komplex · Geschoss im Grundriss": {
+      "anzahl": 8,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 958.1,
+      "vollstaendig_p50_ms": 713.62,
+      "vollstaendig_p95_ms": 958.1,
+      "vollstaendig_max_ms": 958.1,
+      "bis_100_ms": 0
+    },
+    "Komplex · Grundriss zu 3D": {
+      "anzahl": 8,
+      "ohne_abschluss": 8,
+      "erstbild_p95_ms": 1660.04,
+      "vollstaendig_p50_ms": null,
+      "vollstaendig_p95_ms": null,
+      "vollstaendig_max_ms": null,
+      "bis_100_ms": 0
+    },
+    "Komplex · Startansicht 3D (Pos1)": {
+      "anzahl": 8,
+      "ohne_abschluss": 8,
+      "erstbild_p95_ms": 60.01,
+      "vollstaendig_p50_ms": null,
+      "vollstaendig_p95_ms": null,
+      "vollstaendig_max_ms": null,
+      "bis_100_ms": 0
+    },
+    "Punktwolke · Punktwolke Fassade nah": {
+      "anzahl": 8,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 32.72,
+      "vollstaendig_p50_ms": 301.49,
+      "vollstaendig_p95_ms": 620.18,
+      "vollstaendig_max_ms": 620.18,
+      "bis_100_ms": 0
+    },
+    "Punktwolke · Punktwolke Übersicht": {
+      "anzahl": 8,
+      "ohne_abschluss": 0,
+      "erstbild_p95_ms": 32.05,
+      "vollstaendig_p50_ms": 148.49,
+      "vollstaendig_p95_ms": 166.57,
+      "vollstaendig_max_ms": 166.57,
+      "bis_100_ms": 0
+    }
+  },
+  "rechner": {
+    "proben": 124,
+    "cpu_gesamt_prozent": {
+      "median": 100,
+      "max": 100
+    },
+    "frei_mib_min": 134,
+    "cad_arbeitssatz_mib": {
+      "min": 195,
+      "max": 1202,
+      "letzte": 938
+    },
+    "cad_privat_mib": {
+      "erste": 684,
+      "max": 1611,
+      "letzte": 1474
+    },
+    "ki_arbeitssatz_mib_max": 8166
+  },
+  "hinweise": [
+    "Bildzeit: Abstand zweier Bildbeginne in der Anwendung während der Navigation.",
+    "Eingabe: Zeitstempel der Mausbewegung bis zum Beginn des Bildes nach dem Bild, das die Kamera verändert hat.",
+    "Ansichtenwechsel: vom fälligen Befehl bis zum vollständigen Bild. 3D: alle Details gezeichnet. Punktwolke: alle Kacheln der neuen Ansicht geladen.",
+    "Monitorlatenz, Abtastung und Maushardware sind nicht enthalten."
+  ]
+}

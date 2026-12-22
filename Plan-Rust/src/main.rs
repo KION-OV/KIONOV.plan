@@ -12,6 +12,7 @@ mod assistenz;
 mod aufmass;
 mod aufnahme;
 mod ausbau; // BIM-17
+mod bestand; // BIM-18
 mod auftraege;
 mod ausgabe;
 mod ausgabe_ki;
@@ -144,6 +145,13 @@ fn interactive_design_does_not_run_capture() {
 }
 
 fn main() {
+    if std::env::args_os().any(|a| a == "--plan-3d") && std::env::args_os().any(|a| a == "--check") {
+        if let Err(e) = modellkern::fachansicht::start(std::env::args_os().skip(1)) {
+            eprintln!("{e}");
+            std::process::exit(2)
+        }
+        return;
+    }
     if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--bp-components-test")){
         if let Err(e)=analyse::bauphysik::assembly_test(){eprintln!("{e}");std::process::exit(2);}
         return;
@@ -496,6 +504,17 @@ fn main() {
     }
     let icon =
         eframe::icon_data::from_png_bytes(include_bytes!("../assets/KIONOV-128.png")).unwrap();
+    let aufnahme3d = std::env::args_os().any(|a| a == "--plan-3d")
+        .then(|| std::env::args_os().skip_while(|a| a != "--capture").nth(1))
+        .flatten().map(std::path::PathBuf::from);
+    let groesse = if aufnahme3d.is_some() {
+        modellkern::fachansicht::probe::groesse().unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(2)
+        })
+    } else {
+        fensterprobe::size().unwrap_or([1440., 900.])
+    };
     let settings = eframe::NativeOptions {
         renderer: if std::env::args_os().any(|arg| arg == "--cpu") {
             eframe::Renderer::Glow
@@ -505,7 +524,7 @@ fn main() {
         depth_buffer: 32,
         stencil_buffer: 0,
         multisampling: 0,
-        viewport: if raum::einstieg::probe::enabled()
+        viewport: if aufnahme3d.is_some() || raum::einstieg::probe::enabled()
             || laserscan::wolken::probe::enabled()
             || raum::messfenster::work()
             || raum::messfenster::changes()
@@ -520,7 +539,7 @@ fn main() {
         }
         .with_icon(icon)
         .with_maximized(std::env::args_os().any(|a| a == "--geteilt"))
-        .with_inner_size(fensterprobe::size().unwrap_or([1440., 900.]))
+        .with_inner_size(groesse)
         .with_decorations(
             !raum::einstieg::probe::enabled()
                 && !laserscan::wolken::probe::enabled()
@@ -534,10 +553,10 @@ fn main() {
     if let Err(e) = eframe::run_native(
         concat!("KIONOV.plan  ·  CAD NG  ·  ", env!("CARGO_PKG_VERSION")),
         settings,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             crate::raum::gpu_init(cc);
             crate::atelier::install(cc);
-            let mut p = app::Plan::new(&cc.egui_ctx);
+            let mut p = Box::new(app::Plan::new(&cc.egui_ctx));
             let entry = std::env::args_os()
                 .skip(1)
                 .map(std::path::PathBuf::from)
@@ -546,6 +565,11 @@ fn main() {
                         s.eq_ignore_ascii_case("json") || s.eq_ignore_ascii_case("kplan")
                     })
                 });
+            if let Some(png) = aufnahme3d {
+                let projekt = entry.ok_or("Bitte eine .kplan-Datei angeben.")?;
+                let probe = modellkern::fachansicht::probe::Probe::starten(p, projekt, png)?;
+                return Ok(Box::new(probe));
+            }
             if let Some([width, _]) = fensterprobe::size() {
                 fensterprobe::setup(&mut p, &cc.egui_ctx, width as u32);
             } else if laserscan::wolken::probe::enabled() {
@@ -666,6 +690,7 @@ fn main() {
                 p.open_entry();
                 p.start_render = std::env::args_os().any(|a| a == "--rendern");
                 if let Some(path) = entry {
+                    p.start_fachansicht = std::env::args_os().any(|a| a == "--plan-3d");
                     p.request_path(path);
                 } else if std::env::args_os().any(|a| a == "--entwurf") {
                     p.request_concept();
@@ -690,9 +715,13 @@ fn main() {
             if std::env::args_os().any(|a| a == "--konto") {
                 p.konto.show();
             }
-            Ok(Box::new(p))
+            Ok(p)
         }),
     ) {
+        if std::env::args_os().any(|a| a == "--plan-3d") && std::env::args_os().any(|a| a == "--capture") {
+            eprintln!("{e}");
+            std::process::exit(2)
+        }
         rfd::MessageDialog::new()
             .set_title("KIONOV.plan")
             .set_description(e.to_string())

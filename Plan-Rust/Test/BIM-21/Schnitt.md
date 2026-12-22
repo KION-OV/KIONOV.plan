@@ -71,13 +71,75 @@ Gesamter Schnitt im Druck: [Nachher-Druck.png](Nachher-Druck.png), vorher in der
 
 Gesamtlauf `cargo test --workspace --locked --offline --release --no-fail-fast`: 1351 bestanden, 68 ignoriert, 0 Fehler (Hauptprogramm), alle Nebenpakete grün. Die Bilder sind mit Edge ohne Kopfzeile aus den SVG-Ausgaben gerastert und angesehen. Keine Fensterprobe am laufenden Programm. Die Arbeitsansicht kommt aus derselben Zeichenfunktion (`working`) wie im Programm, die egui-Malschicht darüber ist nicht geprüft.
 
+## Zweiter Durchgang: Dachrand, Dach und Bruchlinie
+
+Stand 20. Dezember 2026. Auftrag der Koordination: Dachrand mit Abschluss, Anschluss der Wand- und Dämmschichten an das Dach, Bruchlinie am Schnittende, wenn passend die Detailverweise der Arbeitsansicht. Den Randbeton-Steg aus Punkt 1 des ersten Durchgangs hat BIM-04 beseitigt (8669d99).
+
+### Befund
+
+| Befund im Bild | Ursache |
+| --- | --- |
+| Die Dachplatte liegt wie ein Deckel auf der Wand, außen endet die Wand oben offen | Die Dachplatte endet wie jede Geschossplatte an der Wandachse. Für sie legte niemand Randkörper an. `schichten::Wand::platte` kennt nur die Platte des eigenen Geschosses. |
+| BIM-13-Dach als einfarbiger, dünn umrandeter Block | `body_spans` zeichnete jeden Körperschnitt als Viereck ohne den Schichtaufbau des Dachtyps. |
+| Wände unter einem BIM-13-Dach enden an der Geschosshöhe, das Dach schwebt darüber | Der Schnitt kannte den Wandkopf aus BIM-10 (`Profile.head`) nicht. |
+| An der Traufe durchdringen sich Dach, Wandkrone, Dachplatte und Dachrand | BIM-13 misst die Traufhöhe an der Dachhaut in der Wandflucht. Die ganze Dachdicke liegt darunter. |
+| Die Schnittlinie endet mitten in der Decke mit kräftiger Kante | Jede Zelle gegen Luft wurde als Schnittkante gezeichnet. |
+
+### Umsetzung
+
+- **Dachrand im Modell** (`schichten.rs`): Wände des obersten Geschosses bekommen vor der Dachplatte Plattenrand, Randdämmung und Putz bis OK Dachplatte (`Wand::dachrand`). Die Fassade schließt bündig mit der Dachoberkante ab.
+  - Dieselbe Quelle dient dem Schnitt (`dachrandkoerper`), 3D (Randkörper des Wandmodells) und den Mengen.
+  - Die Mengen haben eigene Zeilen „Dachrand“, „Dachrand · Mineralwolle“ oder „· Holzfaser“ und „Dachrandputz“, getrennt von Sockel und Deckenrand.
+  - Wände, die BIM-10 bis ans Dach führt, laufen selbst weiter und bekommen keinen Dachrand.
+- **Dach aus BIM-13 in Schichten** (neu `schnittbild/dachschnitt.rs`): Jede geschnittene Dachfläche wird nach dem Dachtyp in geneigte Zellen zerlegt. Die Zellen haben senkrechte Seiten und geneigte Ober- und Unterkanten. Traufe und Ortgang enden damit lotrecht wie im Modell. Die Baustoffklasse folgt aus dem Schichtnamen: Deckung, belüftete Ebene, Holzfaser, Dämmung, Abdichtung und Dampfsperre, Stahlbeton, Brettsperrholz, Schalung, Gipskarton.
+- **Gemeinsames Kantensystem** (`zellen.rs`): Geneigte Zellen nehmen an der Nachbarschaftsprüfung teil.
+  - Es gelten dieselben Regeln wie bei Wand und Decke: kräftige Kante gegen Luft, dünne Schichtgrenze gegen andere Baustoffe, gleiche Dämmung ohne Fuge.
+  - Die Schraffur bleibt in Blattphase und wird an die Neigung gekappt. Die Dämmsignatur läuft entlang der Neigung, im Wandkopf senkrecht.
+- **Vorrang des Dachs:** Das Dach schneidet die darunterliegenden Schichten von Wand, Dachrand und Dachplatte ab (`Zellen::ausschneiden`). Die Wandschichten enden damit ohne Luft an der Dachunterseite.
+- **Wandköpfe nach BIM-10:** Zum Dach geführte Wände laufen mit allen Schichten bis an die Dachunterseite, abzüglich der Fuge. Über der Dachplatte beginnt die Verlängerung auf OK Dachplatte, außerhalb davon direkt auf der Wandkrone.
+- **Bruchlinie** nach DIN ISO 128-2: Wo die Schnittlinie in einem Bauteil endet, steht statt der Schnittkante eine schmale Linie (0,35) mit Knick. Sie ragt etwas über die Bauteilkanten hinaus, je Platte eine Bruchlinie.
+- **Ecken der Schnittkante** sind geschlossen. Kräftige Kanten stehen eine halbe Strichbreite über.
+- **Detailverweise in der Arbeitsansicht** (`schnitt_ui.rs`): Auch im Ruhezustand erscheint ein kleiner Kreis mit Nummer (D01 usw.) an einer feinen Hinweislinie statt eines Punkts. Beim Überfahren, bei Auswahl und im Detailmodus bleibt der große Kreis.
+  - Begründung: Ein Punkt neben der Kontur liest sich wie ein Zeichenfehler oder Fangpunkt. Er sagt nicht, dass dort ein Detail hinterlegt ist.
+  - DIN 1356-1 kennt den Detailhinweis als Kreis mit Nummer.
+  - Kleiner, dünner und ohne Füllfarbe tritt er hinter die Bauteile zurück. Klickfläche und Verhalten sind unverändert.
+
+### Abnahme
+
+| Fall | Prüfung | Ergebnis |
+| --- | --- | --- |
+| Außenwand WDVS über zwei Geschosse, Hausdachplatte | Dämmstreifen von OK Dachplatte bis OK FFB EG durchgehend. Randputz bis OK Dachplatte. Mengenzeilen „Dachrand…“ im OG mit Volumen, im EG keine. Am Schnittende rechts keine kräftige Kante, mindestens drei Bruchlinien | bestanden |
+| Satteldach 35° aus BIM-13, Ziegel auf Sparren, Traufe 3,20 m über OG, Überstand 0,50 m | Kein einfarbiger Dachblock. Je Dachfläche sechs Schichten: Deckung, zwei belüftete Ebenen, Holzfaser, Dämmung, Gipskarton. Wände über BIM-10 geführt, jeder Wandkopf schließt ohne Luft an die unterste Dachschicht an. Keine Überlappung, auch nicht an der Traufe | bestanden |
+| Flachdach aus BIM-13, Beton Warmdach | Deckung, Abdichtung, Dämmung und Stahlbeton als Schichten | bestanden |
+| Bisherige Fälle WDVS, Holzrahmen, Innenwand | unverändert | bestanden |
+
+| Vorher (Stand nach dem ersten Durchgang) | Nachher |
+| --- | --- |
+| ![Vorher Dachrand](Vorher-Dachrand.png) | ![Nachher Dachrand](Nachher-Dachrand.png) |
+
+Satteldach im Gesamtschnitt:
+
+![Satteldach](Nachher-Satteldach.png)
+
+| Traufe links (Wand über dem Fenster, nicht geführt) | Wandkopf rechts (geführt) | Flachdach |
+| --- | --- | --- |
+| ![Traufe](Nachher-Traufe.png) | ![Wandkopf](Nachher-Wandkopf.png) | ![Flachdach](Nachher-Flachdach.png) |
+
+Vorher zeigte der Gesamtschnitt das Satteldach als hellbraunen Block über der Dachplatte. Die Wände endeten an der Geschosshöhe. Ein Vorher-Bild dieses Falls liegt nicht bei, weil der Fall erst in diesem Durchgang als Test entstanden ist. Das Vorher-Bild zum Dachrand ist ein Ausschnitt aus dem Druckbild des ersten Durchgangs.
+
+Gesamtlauf `cargo test --workspace --locked --offline --release --no-fail-fast` am gemeinsamen Arbeitsbaum: 1406 bestanden, 68 ignoriert, 7 Fehler im Hauptprogramm, alle Nebenpakete grün. Zwei der Fehler kamen vom neuen Dachrand: `raum::randfuss` und `schnittbild::randfuss` zählten im obersten Geschoss einen zweiten Randbetonkörper. Beide Prüfungen klammern den Dachrand über der Wand jetzt aus. Im Nachlauf sind `randfuss` und `wanddecke` grün. Die übrigen fünf Fehler gehören zu laufender, nicht committeter Arbeit anderer Pakete: vier im Innenausbau (BIM-17, `ausbau::tests`, `schnittbild::ausbau`) und einer im Detailauftrag (`anschlussserie`, DET-01). Beide Pakete sind informiert. Die Bilder sind mit Edge aus den SVG-Ausgaben gerastert und angesehen. Den Detailverweis der Arbeitsansicht zeichnet egui direkt, ohne Probebild.
+
 ## Offene Punkte
 
-1. **Randbeton bis OK FFB.** Das Modell führt den Randbeton zwischen Wandachse und Dämmung bis OK FFB. Unter dem äußeren Streifen des Wandkerns steht deshalb ein schmaler Betonsteg im Fußbodenaufbau (bei 36,5 cm Wand rund 1 cm breit), sichtbar als kleine Schichtgrenze. Richtig wäre: Randbeton bis OK Rohdecke, darüber Wandfuß. Das ändert Wandmodell, 3D und Mengen gemeinsam und braucht eine Regel zur Zuordnung dieses Wandfußes (Wand oder Platte). Nachzuziehen in BIM-04.
-2. **Holzbalkendecke.** Die Geschossplatte kennt nur Stahlbeton (`Plate` ohne Bauart). Eine Holzbalkendecke als Geschossplatte ist nicht modellierbar. Die Decken aus BIM-12 liegen getrennt darüber. Der Holzfall prüft deshalb Holzrahmenwand mit Stahlbetondecke. Fehlende Regel, kein Schnittthema.
-3. **Dachrand.** Die Dachplatte endet an der Wandachse. Über dem äußeren Wandstreifen fehlt ein Abschluss (Attika, Ringbalken oder Traufe). Im Schnitt endet die Wand oben offen gegen Luft. Regel gehört zu BIM-13 Dach.
-4. **Fensterprofile und Fensterbank** (`window`, BIM-14). Rahmenprofile mit 0,9–0,95 dunklem Umriss wirken im Zoom als dunkle Klötzchen. Die Außenfensterbank mit Tropfkante wirkt wie eine Fahne. Beides ist fachlich vorhanden, die Linienstärke sollte der neuen Hierarchie folgen (Profilschnitt mittel, keine doppelte Zeichnung aus `window` und `oeffnung::ansicht::schnitt`). An BIM-14 gemeldet.
-5. **Detailverweise in der Arbeitsansicht.** Eingeklappte Verweise erscheinen als kleiner Punkt neben der Kontur (`schnitt_ui.rs`). Im Druck sind sie vollständige Verweise mit Kreis und gehören dorthin. In der Arbeitsansicht wäre ein Punkt am Bauteil oder nur beim Überfahren klarer. Nicht geändert, Bedienentscheidung für UX.
-6. **Abbruchkante.** Wo die Schnittlinie mitten in der Decke endet, zeigt die Platte eine kräftige Schnittkante statt einer Bruchlinie.
-7. **Stahlbetonsignatur.** Kreuzschraffur für Stahlbeton als Bürokonvention gewählt. Bitte mit der Vorlage des Büros abgleichen. Die Zuordnung liegt zentral in `zellen.rs`.
-8. **Praxistest** am laufenden Programm durch den Nutzer steht aus.
+Stand nach dem zweiten Durchgang. Erledigt sind Randbeton bis OK FFB (BIM-04), Dachrand, Abbruchkante und Detailverweise der Arbeitsansicht.
+
+1. **Holzbalkendecke.** BIM-04 baut sie gerade auf Grundlage der Schichtzellen. Der Holzfall dieses Pakets prüft weiter eine Holzrahmenwand mit Stahlbetondecke.
+2. **Fensterprofile und Fensterbank** (BIM-14). BIM-14 hat sie in 4611919 und 28d7582 nachgezogen. Hier ist das nicht erneut geprüft.
+3. **Hausdachplatte unter einem BIM-13-Dach.** 3D, Mengen und IFC führen die flache Dachplatte des Hausausbaus immer, auch unter einem geneigten BIM-13-Dach. Der Schnitt folgt dem Modell und zeigt beide. Beim Flachdachtyp „Beton, Warmdach“ liegt die Stahlbetonschicht dann doppelt vor. Es fehlt eine Regel, ob die Dachplatte unter einem BIM-13-Dach entfällt oder als oberste Geschossdecke gilt. Zuständig sind BIM-13 und der Hausausbau.
+4. **Traufe und Attika ohne Regel.** Das Modell setzt den Dachkörper an der Traufe über die volle Wand. Die Dämmebene des Dachs liegt über Lattung und Gipskarton. Die Wanddämmung stößt deshalb an die Dachunterseite und nicht an die Sparrendämmung. Eine fachliche Traufe mit Fußpfette, Dämmanschluss, Traufbrett und Rinne braucht eine Regel im Dachmodell. Ebenso fehlt eine Attika für Flachdächer. Zuständig ist BIM-13.
+5. **Dachdicke lotrecht gemessen.** Der Dachkörper trägt die Dachtypdicke lotrecht, nicht senkrecht zur Dachfläche. Bei 35° sind die gezeichneten Schichten deshalb rund 18 % zu dünn. Der Schnitt folgt dem Körper, damit 3D und Mengen gleich bleiben. Zuständig ist BIM-13.
+6. **Sparren und Dämmung in einer Schicht.** „Sparren mit Mineralwolle“ ist als Dämmung gezeichnet. Quer geschnittene Sparren wären eigene Holzquerschnitte. Es fehlt eine Regel zum Sparrenabstand.
+7. **Giebelwände unter dem First** führt BIM-10 nicht ans Dach, BIM-13 meldet „Wand am Wechsel teilen“. Im Schnitt längs zum First schwebt das Dach dort weiterhin über diesen Wänden. Das ist der Modellstand, nicht die Zeichnung.
+8. **Wandform im Schnitt.** Übernommen wird nur der Wandkopf aus BIM-10. Bogen, Neigung und Laibungsaufweitung der Wandform erscheinen im Gebäudeschnitt nicht.
+9. **Stahlbetonsignatur.** Die Kreuzschraffur bleibt, bis die Bürovorlage da ist. Die Zuordnung liegt zentral in `zellen.rs`.
+10. **Praxistest** am laufenden Programm durch den Nutzer steht aus. Auch die Detailverweise der Arbeitsansicht sind nur im Code und an der Zeichenfunktion geprüft, nicht im Fenster.

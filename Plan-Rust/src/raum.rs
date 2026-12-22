@@ -3,7 +3,7 @@
 use crate::kern::{Doc, Item, Kind, Pt};
 use eframe::egui::ColorImage;
 use std::collections::HashMap;
-use std::ops::{Add, Mul, Sub};
+use ansicht3d::{mix, spans, Rgb, V};
 mod aenderung;
 mod boden;
 pub(crate) mod umbau;
@@ -14,6 +14,7 @@ mod fenster;
 pub(crate) mod studio;
 mod fokus;
 mod luftraum; // BIM-11
+mod holzdecke; // BIM-04
 #[cfg(test)]
 mod randfuss; // BIM-04
 pub(crate) use fokus::Target;
@@ -29,7 +30,6 @@ pub(crate) use gpu::gpu_init;
 pub(crate) use gpu::point_target;
 pub(crate) mod profil;
 
-type Rgb = [u8; 3];
 const DARK: Rgb = [46, 67, 82];
 const PETROL: Rgb = [0, 159, 179];
 const WHITE: Rgb = [250, 249, 242];
@@ -39,46 +39,10 @@ const STEP: Rgb = [226, 179, 120];
 const RISER: Rgb = [176, 122, 76];
 const STRINGER: Rgb = [100, 79, 63];
 
-#[derive(Default, Clone, Copy)]
-struct V(f32, f32, f32);
-impl V {
-    fn xy(p: Pt) -> Self {
+impl From<Pt> for V {
+    fn from(p: Pt) -> Self {
         Self(p.x as f32, p.y as f32, 0.)
     }
-    fn dot(self, b: Self) -> f32 {
-        self.0 * b.0 + self.1 * b.1 + self.2 * b.2
-    }
-    fn len(self) -> f32 {
-        self.dot(self).sqrt()
-    }
-    fn side(self) -> Self {
-        Self(-self.1, self.0, 0.)
-    }
-    fn z(self, h: f32) -> Self {
-        Self(self.0, self.1, h)
-    }
-}
-impl Add for V {
-    type Output = Self;
-    fn add(self, b: Self) -> Self {
-        Self(self.0 + b.0, self.1 + b.1, self.2 + b.2)
-    }
-}
-impl Sub for V {
-    type Output = Self;
-    fn sub(self, b: Self) -> Self {
-        Self(self.0 - b.0, self.1 - b.1, self.2 - b.2)
-    }
-}
-impl Mul<f32> for V {
-    type Output = Self;
-    fn mul(self, k: f32) -> Self {
-        Self(self.0 * k, self.1 * k, self.2 * k)
-    }
-}
-fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    let t = t.clamp(0., 1.);
-    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t + 0.5) as u8)
 }
 #[derive(Clone, Copy)]
 struct Brick {
@@ -136,7 +100,7 @@ struct Scene {
 impl Scene {
     fn add_pipes(&mut self, book:&crate::detail::Book, origin:Pt, gap:f32, single:Option<usize>){
         book.network.pipe_faces(book,single,gap as f64,None,|face,ink|{
-            self.volumes.push((face.map(|(p,z)| V::xy(p-origin).z(z as f32)),ink));
+            self.volumes.push((face.map(|(p,z)| V::from(p-origin).z(z as f32)),ink));
         });
     }
     fn add_volumes(&mut self, book: &crate::detail::Book, origin: Pt, explode: f32, cap: bool) {
@@ -151,7 +115,7 @@ impl Scene {
             .chain(book.site.mesh())
             .chain(book.solids.mesh(book, explode.max(0.) as f64, None))
         {
-            let tri = face.points.map(|(p, z)| V::xy(p - origin).z(z as f32));
+            let tri = face.points.map(|(p, z)| V::from(p - origin).z(z as f32));
             self.volumes.push((tri, face.color));
         }
         self.add_decken(book, origin, explode, None);
@@ -160,25 +124,25 @@ impl Scene {
     /// BIM-14: Flügel, Pfosten, Kasten, Schienen und Läden ausgestatteter Öffnungen.
     fn add_oeffnungen(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::oeffnung::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
-            self.volumes.push((tri.map(|(p, z)| V::xy(p - origin).z(z as f32)), farbe));
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
     /// CAD-13: Stützen und Träger.
     fn add_tragwerk(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::stuetze::ansicht::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
-            self.volumes.push((tri.map(|(p, z)| V::xy(p - origin).z(z as f32)), farbe));
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
     /// BIM-17: Fußbodenaufbauten, Wand- und Deckenbekleidungen.
     fn add_ausbau(&mut self, doc: &crate::kern::Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::ausbau::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
-            self.volumes.push((tri.map(|(p, z)| V::xy(p - origin).z(z as f32)), farbe));
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
     /// BIM-12: Schichten der mehrschichtigen Decken.
     fn add_decken(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::platte::decke::ansicht::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
-            self.volumes.push((tri.map(|(p, z)| V::xy(p - origin).z(z as f32)), farbe));
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
 }
@@ -197,6 +161,8 @@ struct Deck {
     finish: Option<std::sync::Arc<Vec<boden::Face>>>,
     /// BIM-11: Ränder an Lufträumen und Rücksprüngen. `true` zeigt in die Öffnung.
     luft: Vec<(Vec<V>, bool)>,
+    /// BIM-04: Stirnbänder der Holzbalkendecke.
+    holz: Option<[(f32, f32, Rgb); 3]>,
 }
 
 impl Deck {
@@ -217,7 +183,7 @@ impl Deck {
         };
         let low = if roof { elevation } else { joint - structural };
         let top = if roof { joint + finish } else { elevation };
-        let local = |p: Pt| V::xy(p - origin);
+        let local = |p: Pt| V::from(p - origin);
         let triangles = match hole {
             Some((lo, hi)) => crate::platte::mit_loch(&plate.outline, lo, hi),
             None => crate::platte::dreiecke(&plate.outline),
@@ -235,6 +201,7 @@ impl Deck {
             footprints: Vec::new(),
             finish: None,
             luft: Vec::new(),
+            holz: if roof { None } else { holzdecke::stirn(plate, joint) },
         }
     }
 }
@@ -314,7 +281,7 @@ fn form_stairs(sc: &mut Scene, s: &crate::treppe::Stair, origin: Pt, height: f64
     }
     let rise = (height / s.rises as f64) as f32;
     let timber = 0.04_f32.min(rise * 0.48);
-    let lage = |p: Pt| V::xy(p - origin);
+    let lage = |p: Pt| V::from(p - origin);
     // Senkrechte auf die Kante a→b, zur Stufenmitte m hin.
     let innen = |a: V, b: V, m: V| {
         let e = b - a;
@@ -428,14 +395,14 @@ fn stairs(sc: &mut Scene, s: &crate::treppe::Stair, origin: Pt, height: f64) {
         form_stairs(sc, s, origin, height);
         return;
     }
-    let path = V::xy(s.end - s.start);
+    let path = V::from(s.end - s.start);
     let length = path.len();
     if s.rises < 2 || length < 0.001 || height <= 0. {
         return;
     }
     let u = path * (1. / length);
     let ax = Axis {
-        origin: V::xy(s.start - origin),
+        origin: V::from(s.start - origin),
         u,
         v: u.side(),
     };
@@ -450,7 +417,7 @@ fn stairs(sc: &mut Scene, s: &crate::treppe::Stair, origin: Pt, height: f64) {
     };
     for j in 0..s.rises - 1 {
         let (lo, hi) = s.tread(j);
-        let (lo, hi) = (V::xy(lo - origin), V::xy(hi - origin));
+        let (lo, hi) = (V::from(lo - origin), V::from(hi - origin));
         let z = (height * (j + 1) as f64 / s.rises as f64) as f32;
         let x = run * j as f32;
         xy.brick(sc, [lo.0, hi.0], [lo.1, hi.1], [z - timber, z], STEP);
@@ -678,8 +645,8 @@ fn wall(
     schichten: &crate::schichten::Wand,
 ) {
     use crate::schichten::Lage;
-    let a = V::xy(wall.a - origin);
-    let b = V::xy(wall.b - origin);
+    let a = V::from(wall.a - origin);
+    let b = V::from(wall.b - origin);
     let length = (b - a).len();
     let begin = sc.clock();
     if length < 0.0001 {
@@ -702,6 +669,7 @@ fn wall(
             Lage::Sturz => [198, 137, 69],
             Lage::Daemmung => [230, 199, 139],
             Lage::Randbeton => [155, 166, 175],
+            Lage::Randholz => holzdecke::HOLZ, // BIM-04
             Lage::Randdaemmung => [212, 184, 139],
             Lage::Randputz => {
                 if schichten.sockel {
@@ -714,7 +682,7 @@ fn wall(
         sc.bricks.push(Brick {
             owner: wall.id,
             skin: true,
-            floor: t.polygon.map(|p| V::xy(p - origin).z(t.unten as f32)),
+            floor: t.polygon.map(|p| V::from(p - origin).z(t.unten as f32)),
             top: t.oben as f32,
             rise: 0.,
             color: if selected == Some(wall.id) {
@@ -725,8 +693,8 @@ fn wall(
         });
     }
     for o in openings {
-        let x = V::xy(o.a - wall.a).dot(u);
-        let y = V::xy(o.b - wall.a).dot(u);
+        let x = V::from(o.a - wall.a).dot(u);
+        let y = V::from(o.b - wall.a).dot(u);
         let lo = x.min(y).max(0.);
         let hi = x.max(y).min(length);
         let base = (o.sill as f32).max(0.);
@@ -813,8 +781,8 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
         let picked = Some(o.id) == selected;
         let color = if picked { PETROL } else { DARK };
         let weight = if picked { 3. } else { 1.65 };
-        let a = V::xy(o.a - origin).z(0.008);
-        let b = V::xy(o.b - origin).z(0.008);
+        let a = V::from(o.a - origin).z(0.008);
+        let b = V::from(o.b - origin).z(0.008);
         match o.kind {
             Kind::Wall => {
                 if let Some(w) = layers.get(&o.id) {
@@ -963,13 +931,13 @@ fn storey_scene(
         for (index,item) in book.volumes.furniture.iter().enumerate().filter(|(_,v)| v.ix(book) == Some(ix)) {
             let first=result.volumes.len();
             for face in item.mesh(z) {
-                let tri = face.points.map(|(p, z)| V::xy(p - origin).z(z as f32));
+                let tri = face.points.map(|(p, z)| V::from(p - origin).z(z as f32));
                 result.volumes.push((tri, face.color));
             }
             if item.library_item(){result.cabinets.push((index,first..result.volumes.len()));}
         }
         for face in book.solids.mesh(book, gap as f64, Some(house.active)) {
-            let tri = face.points.map(|(p, z)| V::xy(p - origin).z(z as f32));
+            let tri = face.points.map(|(p, z)| V::from(p - origin).z(z as f32));
             result.volumes.push((tri, face.color))
         }
         result.add_decken(book, origin, gap, Some(ix));
@@ -989,6 +957,7 @@ fn storey_scene(
             .map(|s| s.hole());
         let mut deck = Deck::new(&floor.plate, origin, z, ix == house.active, false, hole);
         let mut content = content_at(house.doc(doc, ix), selected, origin, book);
+        holzdecke::balken(&mut content, &floor.plate, origin, &crate::platte::balken::im_geschoss(house, book, ix)); // BIM-04
         // Das grobe Erstbild enthält noch keine Schichtstöße.
         if !content.plans.is_empty() {
             deck.finish = crate::platte::boden::layout(house.doc(doc, ix), book, &floor.plate, hole)
@@ -1017,112 +986,26 @@ fn storey_scene(
     result
 }
 
-struct Camera {
-    right: V,
-    down: V,
-    eye: V,
-    ox: f32,
-    oy: f32,
-    scale: f32,
+// CAD lässt die Y-Achse nach unten zeigen. Die vorhandenen Blickwinkel und
+// gespeicherten Ansichten bleiben erhalten. Nur die Kamerabasis spiegelt Y.
+struct Camera(ansicht3d::Camera);
+impl std::ops::Deref for Camera {
+    type Target = ansicht3d::Camera;
+    fn deref(&self) -> &Self::Target { &self.0 }
+}
+impl std::ops::DerefMut for Camera {
+    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.0 }
 }
 impl Camera {
     fn new(sc: &Scene, yaw: f32, pitch: f32, w: usize, h: usize) -> Self {
-        let (s, c) = yaw.sin_cos();
-        let (up, flat) = pitch.clamp(0.06, std::f32::consts::FRAC_PI_2).sin_cos();
-        let mut cam = Self {
-            right: V(c, -s, 0.),
-            down: V(s * up, c * up, -flat),
-            eye: V(s * flat, c * flat, up),
-            ox: 0.,
-            oy: 0.,
-            scale: 1.,
-        };
-        let (mut l, mut r, mut t, mut b) = (
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-        );
-        let mut include = |p: V| {
-            let p = cam.project(p);
-            l = l.min(p.0);
-            r = r.max(p.0);
-            t = t.min(p.1);
-            b = b.max(p.1);
-        };
-        for &(tri, _) in &sc.volumes {
-            for p in tri {
-                include(p);
-            }
-        }
-        for brick in &sc.bricks {
-            for p in brick.floor.into_iter().chain(brick.upper()) {
-                include(p);
-            }
-        }
-        for deck in &sc.decks {
-            for p in &deck.outline {
-                include(p.z(deck.low));
-                include(p.z(deck.top));
-            }
-        }
-        for seg in &sc.lines {
-            include(seg.a);
-            include(seg.b);
-        }
-        for (p, _, _) in &sc.markers {
-            include(*p);
-        }
-        if !l.is_finite() {
-            l = -5.;
-            r = 5.;
-            t = -3.;
-            b = 3.;
-        }
-        cam.scale = (w as f32 / (r - l).max(0.001)).min(h as f32 / (b - t).max(0.001)) * 0.85;
-        cam.ox = (w as f32 - cam.scale * (l + r)) * 0.5;
-        cam.oy = (h as f32 - cam.scale * (t + b)) * 0.5;
-        cam
-    }
-    fn adjust(&mut self, w: usize, h: usize, zoom: f32, pan: [f32; 2]) {
-        if zoom == 1. && pan == [0., 0.] {
-            return;
-        }
-        let (w, h) = (w as f32, h as f32);
-        self.ox = w * 0.5 + (self.ox - w * 0.5) * zoom + pan[0] * w;
-        self.oy = h * 0.5 + (self.oy - h * 0.5) * zoom + pan[1] * h;
-        self.scale *= zoom;
-    }
-    fn project(&self, p: V) -> V {
-        V(
-            self.ox + p.dot(self.right) * self.scale,
-            self.oy + p.dot(self.down) * self.scale,
-            p.dot(self.eye),
-        )
-    }
-}
-/// Horizontale Pixelintervalle eines konvexen Vierecks. Gemeinsame Kanten
-/// benutzen dieselbe halboffene Abtastregel, damit im Modell keine Risse entstehen.
-fn spans(q: [V; 4], w: usize, h: usize, mut emit: impl FnMut(usize, usize, usize)) {
-    let y0 = q.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
-    let y1 = q.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
-    for y in ((y0 - 0.5).ceil() as usize)..((y1 - 0.5).ceil() as usize).min(h) {
-        let v = y as f32 + 0.5;
-        let (mut l, mut r) = (f32::INFINITY, f32::NEG_INFINITY);
-        for k in 0..4 {
-            let a = q[k];
-            let b = q[(k + 1) % 4];
-            if (a.1 > v) != (b.1 > v) {
-                let x = a.0 + (b.0 - a.0) * (v - a.1) / (b.1 - a.1);
-                l = l.min(x);
-                r = r.max(x);
-            }
-        }
-        let a = (l - 0.5).ceil() as usize;
-        let b = ((r - 0.5).ceil() as usize).min(w);
-        if a < b {
-            emit(y, a, b);
-        }
+        let punkte = sc.volumes.iter().flat_map(|(tri, _)| *tri)
+            .chain(sc.bricks.iter().flat_map(|b| b.floor.into_iter().chain(b.upper())))
+            .chain(sc.decks.iter().flat_map(|d|
+                d.outline.iter().flat_map(|p| [p.z(d.low),p.z(d.top)])))
+            .chain(sc.lines.iter().flat_map(|s| [s.a, s.b]))
+            .chain(sc.markers.iter().map(|(p, _, _)| *p));
+        Self(ansicht3d::Camera::aus_punkten(punkte, -yaw, pitch.clamp(0.06, std::f32::consts::FRAC_PI_2),
+            w, h, ansicht3d::Herkunft::PlanYAbwaerts))
     }
 }
 // Nur Boden und Schatten benötigen eine weiche Abtastung. Ihre Karten werden
@@ -1286,13 +1169,14 @@ impl Ground {
 
 struct Canvas {
     clip_overlays: bool,
-    w: usize,
-    h: usize,
-    ss: usize,
-    scale: f32,
-    color: Vec<Rgb>,
-    depth: Vec<f32>,
-    normal: Vec<u8>,
+    raster: ansicht3d::Canvas,
+}
+impl std::ops::Deref for Canvas {
+    type Target = ansicht3d::Canvas;
+    fn deref(&self) -> &Self::Target { &self.raster }
+}
+impl std::ops::DerefMut for Canvas {
+    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.raster }
 }
 impl Canvas {
     fn new(w: usize, h: usize, ss: usize, cam: &Camera, ground: &Ground) -> Self {
@@ -1309,55 +1193,20 @@ impl Canvas {
                 color.extend_from_within(color.len() - w..);
             }
         }
+        Self::hintergrund(w, h, ss, cam, color)
+    }
+    fn hintergrund(w: usize, h: usize, ss: usize, cam: &Camera, color: Vec<Rgb>) -> Self {
         Self {
             clip_overlays: true,
-            w,
-            h,
-            ss,
-            scale: cam.scale,
-            color,
-            depth: vec![f32::NEG_INFINITY; w * h],
-            normal: vec![0; w * h],
+            raster: ansicht3d::Canvas::mit_hintergrund(w, h, ss, cam, color),
         }
     }
     fn face(&mut self, q: [V; 4], color: Rgb, normal: u8, glass: bool) {
-        let a = q[0];
-        let b = q[1] - a;
-        let c = q[3] - a;
-        let det = b.0 * c.1 - c.0 * b.1;
-        if det.abs() < 0.00001 {
-            return;
+        if glass {
+            self.raster.glas(q, color);
+        } else {
+            self.raster.face(q, color, normal, 0);
         }
-        let dx = (b.2 * c.1 - c.2 * b.1) / det;
-        let dy = (b.0 * c.2 - c.0 * b.2) / det;
-        let w = self.w;
-        spans(q, w, self.h, |y, x0, x1| {
-            let sy = y as f32 + 0.5 - a.1;
-            let mut z = a.2 + dy * sy + dx * (x0 as f32 + 0.5 - a.0);
-            for x in x0..x1 {
-                let i = y * w + x;
-                if z >= self.depth[i] {
-                    if glass {
-                        let sx = x as f32 + 0.5 - a.0;
-                        let u = (sx * c.1 - sy * c.0) / det;
-                        let v = (b.0 * sy - b.1 * sx) / det;
-                        let band = (u * 2.7 - v * 0.68).rem_euclid(1.);
-                        let glint = if band < 0.145 || (0.18..0.205).contains(&band) {
-                            0.36
-                        } else {
-                            0.
-                        };
-                        let c = mix(color, [232, 250, 255], v * 0.22 + glint);
-                        self.color[i] = mix(self.color[i], c, 0.68);
-                    } else {
-                        self.depth[i] = z;
-                        self.color[i] = color;
-                        self.normal[i] = normal;
-                    }
-                }
-                z += dx;
-            }
-        })
     }
     fn deck(&mut self, d: &Deck, cam: &Camera) {
         if d.triangles.is_empty() || d.outline.len() < 3 {
@@ -1437,7 +1286,8 @@ impl Canvas {
                 }
                 let key = (128. + normal.1.atan2(normal.0) * 39.) as u8;
                 let light = normal.dot(V(-0.49, 0.81, 0.));
-                for (lo, hi, rgb) in [(d.low, d.joint, concrete), (d.joint, d.trim_top(), trim)] {
+                let rohdecke = d.holz.unwrap_or([(d.low, d.joint, concrete), (d.joint, d.joint, concrete), (d.joint, d.joint, concrete)]); // BIM-04
+                for (lo, hi, rgb) in rohdecke.into_iter().chain([(d.joint, d.trim_top(), trim)]) {
                     if hi <= lo {
                         continue;
                     }
@@ -1495,33 +1345,6 @@ impl Canvas {
                 },
                 cam,
             );
-        }
-    }
-    fn edges(&mut self) {
-        if self.w < 3 || self.h < 3 {
-            return;
-        }
-        let threshold = 3.7 / self.scale;
-        for y in 1..self.h - 1 {
-            for x in 1..self.w - 1 {
-                let i = y * self.w + x;
-                let n = self.normal[i];
-                if n == 0 {
-                    continue;
-                }
-                let mut ink = 0.0_f32;
-                for j in [i - 1, i + 1, i - self.w, i + self.w] {
-                    let step = self.depth[i] - self.depth[j];
-                    if step > threshold {
-                        ink = ink.max(if self.normal[j] == 0 { 0.95 } else { 0.66 });
-                    } else if n != self.normal[j] && step.abs() < threshold {
-                        ink = ink.max(if n == 255 { 0.62 } else { 0.38 });
-                    }
-                }
-                if ink > 0. {
-                    self.color[i] = mix(self.color[i], DARK, ink * (self.ss as f32 * 0.48));
-                }
-            }
         }
     }
     fn segment(&mut self, line: &Segment, cam: &Camera) {
@@ -1627,32 +1450,7 @@ impl Canvas {
             }
         }
     }
-    fn image(self) -> ColorImage {
-        let w = self.w / self.ss;
-        let h = self.h / self.ss;
-        let mut rgb = Vec::with_capacity(w * h * 3);
-        if self.ss == 2 {
-            for y in 0..h {
-                for x in 0..w {
-                    let i = 2 * (y * self.w + x);
-                    let a = self.color[i];
-                    let b = self.color[i + 1];
-                    let c = self.color[i + self.w];
-                    let d = self.color[i + self.w + 1];
-                    for j in 0..3 {
-                        rgb.push(
-                            ((a[j] as u16 + b[j] as u16 + c[j] as u16 + d[j] as u16 + 2) / 4) as u8,
-                        );
-                    }
-                }
-            }
-        } else {
-            for c in self.color {
-                rgb.extend(c);
-            }
-        }
-        ColorImage::from_rgb([w, h], &rgb)
-    }
+
 }
 
 /// Blickrichtung und Neigung in Radiant. Null bei der Drehung blickt von Süden
@@ -1848,8 +1646,8 @@ mod tests {
             assert_eq!(steps.len(), s.rises - 1);
             for (j, step) in steps.iter().enumerate() {
                 let (lo, hi) = s.tread(j);
-                assert!((step.floor[0].z(0.) - V::xy(lo - origin)).len() < 1e-5);
-                assert!((step.floor[2].z(0.) - V::xy(hi - origin)).len() < 1e-5);
+                assert!((step.floor[0].z(0.) - V::from(lo - origin)).len() < 1e-5);
+                assert!((step.floor[2].z(0.) - V::from(hi - origin)).len() < 1e-5);
                 assert!((step.top - 3.33 * (j + 1) as f32 / s.rises as f32).abs() < 1e-5);
             }
             assert!(sc.bricks.iter().any(|b| b.color == STRINGER && b.rise > 0.));

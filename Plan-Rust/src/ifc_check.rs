@@ -4,6 +4,7 @@ use ifc_lite_core::{
     is_subtype_of_for_schema, parse_entity, EntityScanner, Token,
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
+pub(crate) mod lesebericht;
 pub(crate) mod referenz;
 
 const MAX_ENTRIES: usize = 700_000;

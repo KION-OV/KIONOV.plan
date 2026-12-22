@@ -518,6 +518,10 @@ impl Plan {
                 self.save_as("kplan");
             }
             ui.separator();
+            if ui.button("Fachmodell in 3D").on_hover_text("Modell so ansehen wie in den anderen KIONOV-Programmen").clicked() {
+                ui.close_menu();
+                self.fachansicht_oeffnen();
+            }
             if ui.button("PDF, IFC und Listen …").clicked() {
                 ui.close_menu();
                 self.out.tab = 0;

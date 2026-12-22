@@ -387,3 +387,22 @@ fn schmale_infoleiste_zeigt_dass_sie_weiterlaeuft() {
     }
     assert!(rest(&ui) < vorher - 40., "{} → {}", vorher, rest(&ui));
 }
+
+#[test]
+fn auftrag_aendern_verwirft_den_vorschlag_und_legt_den_text_zurueck() {
+    let mut ui = TestUi::vorschlag();
+    let original = ui.plan.doc.clone();
+    let k = ui.agent("Auftrag ändern").center();
+    ui.druecken(k);
+    ui.ruhe();
+    assert!(ui.plan.proposal.is_none());
+    assert_eq!(ui.plan.doc, original);
+    assert_eq!(ui.plan.prompt, AUFTRAG);
+    let karte = ui.plan.rahmen.agent.verlauf[1].karte.as_ref().unwrap();
+    assert_eq!(karte.zustand, Zustand::Abgelehnt);
+    // Geändert und erneut gesendet entsteht ein neuer Vorschlag.
+    ui.plan.prompt = "Verschiebe 20 cm nach oben".into();
+    ui.key(Key::Enter, false);
+    ui.ruhe();
+    assert!(ui.plan.proposal.is_some(), "{:?}", ui.plan.notice);
+}

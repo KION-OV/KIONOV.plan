@@ -71,9 +71,15 @@ fn ablegen(name: &str, b: &Bild, view: [f32; 4], scale: f32) {
 fn ohne_ueberlappung(z: &[Zelle]) {
     for (i, a) in z.iter().enumerate() {
         for c in &z[i + 1..] {
-            let w = a.r.min(c.r) - a.l.max(c.l);
-            let h = a.u.min(c.u) - a.t.max(c.t);
-            assert!(w <= EPS || h <= EPS, "Überlappung {a:?} / {c:?}");
+            let (l, r) = (a.l.max(c.l), a.r.min(c.r));
+            if r - l <= EPS {
+                continue;
+            }
+            // Geneigte Zellen an drei Stellen des gemeinsamen Bereichs prüfen.
+            for x in [l + EPS, (l + r) * 0.5, r - EPS] {
+                let h = a.unten(x).min(c.unten(x)) - a.oben(x).max(c.oben(x));
+                assert!(h <= EPS, "Überlappung bei {x}: {a:?} / {c:?}");
+            }
         }
     }
 }
@@ -226,4 +232,116 @@ fn innenwand_unter_decke() {
     assert!(estrich.iter().any(|q| (q.r - l).abs() < EPS));
     assert!(estrich.iter().any(|q| (q.l - r).abs() < EPS));
     assert!(!estrich.iter().any(|q| q.l < r - EPS && q.r > l + EPS));
+}
+
+/// Satteldach oder Flachdach aus BIM-13 über dem Obergeschoss, Umriss in der
+/// Außenwandflucht. Die Wände werden über BIM-10 an das Dach geführt.
+fn mit_dach(d: &Doc, b: &Book, flach: bool, traufe: f64) -> (Doc, Book, String) {
+    use crate::baukoerper::dach::{Aenderung, Dach, Form, Kante, Teil, FLACH, TYPEN};
+    let h = b.house.as_ref().unwrap();
+    let o = &h.levels[0].plate.outline;
+    let (x0, x1) = o.iter().fold((f64::MAX, f64::MIN), |(a, c), p| (a.min(p.x), c.max(p.x)));
+    let (y0, y1) = o.iter().fold((f64::MAX, f64::MIN), |(a, c), p| (a.min(p.y), c.max(p.y)));
+    let ring = vec![
+        Pt::new(x0 - 0.18, y0 - 0.18),
+        Pt::new(x1 + 0.18, y0 - 0.18),
+        Pt::new(x1 + 0.18, y1 + 0.18),
+        Pt::new(x0 - 0.18, y1 + 0.18),
+    ];
+    let (typ, form, kanten, neigung) = if flach {
+        (2, Form::Flach, vec![Kante::Traufe, Kante::Giebel, Kante::Giebel, Kante::Giebel], FLACH)
+    } else {
+        (0, Form::Sattel, vec![Kante::Giebel, Kante::Traufe, Kante::Giebel, Kante::Traufe], 35.)
+    };
+    let dach = Dach {
+        id: "dach-bim21".into(),
+        name: "Dach 1".into(),
+        level: b.identity.part("storey", 1),
+        traufe,
+        ueberstand: if flach { 0. } else { 0.5 },
+        typ: TYPEN[typ].key.into(),
+        form,
+        umriss: ring.clone(),
+        teile: vec![Teil { ring, kanten, neigung }],
+        gauben: Vec::new(),
+        ablaeufe: Vec::new(),
+        flaechen: Vec::new(),
+    };
+    let mut p = crate::app::Plan::new(&Default::default());
+    p.doc = d.clone();
+    p.book = b.clone();
+    p.dach_setzen(Aenderung::Neu(dach)).unwrap();
+    let msg = p.dach_waende_fuehren("dach-bim21").unwrap();
+    (p.doc, p.book, msg)
+}
+
+/// Senkrechte Striche bei x mit gegebener Breite.
+fn senkrecht(bild: &Bild, x: f32, w: f32) -> usize {
+    bild.marks
+        .iter()
+        .filter(|m| matches!(m, Mark::Line(a, e, b, _) if (a[0] - x).abs() < 0.05 && (e[0] - x).abs() < 0.05 && (b - w).abs() < 1e-3 && (a[1] - e[1]).abs() > 0.5))
+        .count()
+}
+
+#[test]
+fn dachrand_buendig_und_bruchlinie_am_schnittende() {
+    let (d, b) = zwei_geschosse(wdvs);
+    let (a, e) = (Pt::new(-1.5, 0.3), Pt::new(2.5, 0.3));
+    let (bild, z) = schnitt(&d, &b, a, e, "dachrand", [410., 20., 170., 70.]);
+    // Die Fassade läuft bis OK Dachplatte: Wanddämmung, Randdämmung der
+    // Decke und Dachranddämmung bilden einen Streifen bis zur Dachoberkante.
+    let dach = z.iter().filter(|q| q.art == Art::Beton).map(|q| q.t).fold(f32::MAX, f32::min);
+    let d0 = z.iter().filter(|q| q.art == Art::Daemmung && q.wand.is_some()).min_by(|p, q| p.t.total_cmp(&q.t)).copied().unwrap();
+    let durch = streifen(&z, d0.l, d0.r, |x| x == Art::Daemmung);
+    assert!((durch[0].0 - dach).abs() < EPS, "Dämmung endet bei {}, Dach oben {dach}", durch[0].0);
+    assert!(z.iter().any(|q| q.art == Art::Putz && q.wand.is_none() && (q.t - dach).abs() < EPS));
+    // Der Dachrand steht im Wandmodell mit eigener Mengenzeile.
+    let h = b.house.as_ref().unwrap();
+    let og = h.doc(&d, 1);
+    let mengen = crate::schichten::mengen(og, &b);
+    let rand: f64 = mengen.iter().filter(|m| m.material.starts_with("Dachrand")).map(|m| m.volume).sum();
+    assert!(rand > 0.1, "{rand}");
+    assert!(crate::schichten::mengen(h.doc(&d, 0), &b).iter().all(|m| !m.material.starts_with("Dachrand")));
+    // Rechts endet die Schnittlinie im Raum: Decken und Dachplatte enden
+    // dort mit Bruchlinie statt mit Schnittkante.
+    let rechts = z.iter().map(|q| q.r).fold(f32::MIN, f32::max);
+    assert_eq!(senkrecht(&bild, rechts, super::zellen::KANTE), 0, "Schnittkante am Schnittende");
+    assert!(senkrecht(&bild, rechts, 0.35) >= 3, "Bruchlinien fehlen");
+}
+
+#[test]
+fn satteldach_in_schichten_mit_waenden_bis_unters_dach() {
+    let (d0, b0) = zwei_geschosse(wdvs);
+    // Traufhöhe an der Dachhaut in der Wandflucht, wie in BIM-13.
+    let (d, b, msg) = mit_dach(&d0, &b0, false, 3.2);
+    let (a, e) = (Pt::new(-1.5, 1.6), Pt::new(13.5, 1.6));
+    let (bild, z) = schnitt(&d, &b, a, e, "sattel", [270., 40., 330., 170.]);
+    // Keine Dachfläche als einfarbiger Block, sondern sechs geneigte Schichten
+    // je geschnittener Dachfläche.
+    assert!(!bild.marks.iter().any(|m| matches!(m, Mark::Poly(_, 0xe8caaa, ..))));
+    let schraeg: Vec<_> = z.iter().filter(|q| q.schraeg() && q.wand.is_none()).collect();
+    let zahl = |art: Art| schraeg.iter().filter(|q| q.art == art).count();
+    // Ziegel, Lattung, Unterdeckplatte, Sparrendämmung, Lattung, Gipskarton.
+    assert!(zahl(Art::Deckung) >= 2);
+    assert_eq!(zahl(Art::Platte), zahl(Art::Deckung));
+    assert_eq!(zahl(Art::Holzfaser), zahl(Art::Deckung));
+    assert_eq!(zahl(Art::Luft), 2 * zahl(Art::Deckung));
+    assert!(zahl(Art::Daemmung) >= zahl(Art::Deckung));
+    // Geführte Wände reichen bis an die Dachunterseite. Ihr Kopf folgt der
+    // Neigung und schließt ohne Luft an die unterste Dachschicht an.
+    assert!(msg.contains("geführt"), "{msg}");
+    let koepfe: Vec<_> = z.iter().filter(|q| q.schraeg() && q.wand.is_some()).collect();
+    assert!(!koepfe.is_empty());
+    for k in &koepfe {
+        let m = (k.l + k.r) * 0.5;
+        let darueber = z.iter().find(|q| q.wand.is_none() && q.schraeg() && q.l <= m && m <= q.r && (q.unten(m) - k.oben(m)).abs() < EPS);
+        assert!(darueber.is_some(), "Wandkopf ohne Dach darüber: {k:?}");
+    }
+    // Flachdach mit Warmdachaufbau: Abdichtung und Dämmung liegen als Schichten.
+    let (d, b, _) = mit_dach(&d0, &b0, true, 3.62);
+    let (a, e) = (Pt::new(-1.5, 1.6), Pt::new(2.5, 1.6));
+    let (_, z) = schnitt(&d, &b, a, e, "flach", [395., 0., 120., 90.]);
+    for art in [Art::Abdichtung, Art::Daemmung, Art::Beton, Art::Deckung] {
+        assert!(z.iter().any(|q| q.art == art && q.wand.is_none()), "{art:?}");
+    }
 }

@@ -56,10 +56,22 @@ pub(super) fn draw(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book: &Boo
     }
     for l in &ok {
         let h = l.hoehen;
+        let mut zelle = |b: &mut Bild, k: &geometrie::Koerper, art| {
+            for (s0, s1) in geometrie::strecken(&k.flaeche, a, e) {
+                z.add(b, v.x(s0), v.x(s1), v.y(k.oben - h.ffb), v.y(k.unten - h.ffb), art, None);
+            }
+        };
         for t in &l.teile {
             let Some(art) = zellart(t.stoff) else { continue };
-            for (s0, s1) in geometrie::strecken(&t.flaeche, a, e) {
-                z.add(b, v.x(s0), v.x(s1), v.y(t.oben - h.ffb), v.y(t.unten - h.ffb), art, None);
+            // Vor Fenstern bleibt die Wandbekleidung zwischen Brüstung und Sturz offen.
+            for k in l.scheiben(t) {
+                zelle(b, &k, art);
+            }
+        }
+        for lb in &l.laibungen {
+            let Some(art) = zellart(lb.stoff) else { continue };
+            for k in &lb.koerper {
+                zelle(b, k, art);
             }
         }
     }
@@ -144,7 +156,11 @@ mod tests {
         ohne_ueberlappung(&z);
         let k = bild.units_per_mm * 1000.;
         // Vorsatzschale: Dämmung 50 mm und Platte 25 mm, stehend über die Geschosshöhe.
-        let platten: Vec<_> = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t > 30.).collect();
+        // Vor einem Fenster bleibt die Bekleidung zwischen Brüstung und Sturz
+        // offen. Eine Wandseite kann daher aus mehreren Zellen bestehen.
+        let mut platten: Vec<_> = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t > 30.).collect();
+        platten.sort_by(|p, q| p.l.total_cmp(&q.l));
+        platten.dedup_by(|p, q| (p.l - q.l).abs() < 0.02 && (p.r - q.r).abs() < 0.02);
         assert_eq!(platten.len(), 2, "Platte links und rechts: {platten:?}");
         for p in &platten {
             assert!(((p.r - p.l) / k - 0.025).abs() < 2e-3, "Plattendicke {}", (p.r - p.l) / k);
@@ -164,8 +180,11 @@ mod tests {
         assert!(z.iter().any(|q| q.art == Zart::Beton && (q.t - unten).abs() < 0.02 && q.l <= fb.l && q.r >= fb.r));
         assert!(!z.iter().any(|q| q.art == Zart::Belag(0xd7b485) && q.l < fb.r - 0.05 && q.r > fb.l + 0.05 && q.u > oben && q.t < unten));
         // Abgehängte Decke 200 + 12,5 mm unter der Rohdecke des Dachs bzw. darüber.
-        let decke: Vec<_> = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t < 5.).collect();
+        // Kurze liegende Platten sind Sturz und Brüstung der Fensterlaibung.
+        let decke: Vec<_> = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t < 5. && q.r - q.l > 0.5 * k).collect();
         assert_eq!(decke.len(), 1, "{decke:?}");
+        let laibung = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t < 5. && q.r - q.l < 0.3 * k).count();
+        assert!(laibung % 2 == 0, "Sturz und Brüstung paarweise: {laibung}");
         let roh = z
             .iter()
             .filter(|q| q.art == Zart::Beton && q.u <= decke[0].t && q.l <= decke[0].l + 0.02 && q.r >= decke[0].r - 0.02)
@@ -174,5 +193,58 @@ mod tests {
         assert!(((decke[0].t - roh) / k - 0.2).abs() < 2e-3, "Abhängung {}", (decke[0].t - roh) / k);
         ERSTER.with(|n| n.set([links, fb.t]));
         let _ = zellen(&d, &b, a, e);
+    }
+
+    /// Eingeschossiges Haus am Hof: Aufbau auf der Bodenplatte, Bekleidung
+    /// und abgehängte Decke unter der obersten Rohdecke.
+    #[test]
+    fn innenausbau_im_schnitt_eingeschossig() {
+        let d = crate::beispiel::haus();
+        let h = crate::gebaeude::House::new(&d).unwrap();
+        assert_eq!(h.levels.len(), 1);
+        let mut b = Book { house: Some(h), ..Default::default() };
+        let eg = b.house.as_ref().unwrap().doc(&d, 0).clone();
+        let raum = crate::raeume::erkennen(&eg)
+            .into_iter()
+            .filter(|r| r.innen)
+            .max_by(|p, q| p.flaeche.total_cmp(&q.flaeche))
+            .unwrap();
+        let m = raum.mitte;
+        anlegen(&d, &mut b, 0, "FB-01", m);
+        anlegen(&d, &mut b, 0, "WB-02", m);
+        anlegen(&d, &mut b, 0, "DB-02", m);
+        let hh = crate::ausbau::geometrie::hoehen(&d, &b, 0);
+        let r = crate::ausbau::geometrie::raum(&eg, m).unwrap();
+        let xs = r.kontur.iter().map(|p| p.x);
+        let (x0, x1) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
+        let (a, e) = (Pt::new(x0 - 1.5, m.y), Pt::new(x1 + 1.5, m.y));
+        let (bild, z) = zellen(&d, &b, a, e);
+        ohne_ueberlappung(&z);
+        let k = bild.units_per_mm * 1000.;
+        // FB-01 mit drei Schichten, 110 mm, Oberkante FFB.
+        let belag: Vec<_> = z.iter().filter(|q| q.art == Zart::Belag(0xc19460)).collect();
+        assert_eq!(belag.len(), 1, "{belag:?}");
+        let fb = belag[0];
+        let estrich = z.iter().filter(|q| q.art == Zart::Estrich && q.wand.is_none() && (q.l - fb.l).abs() < 0.02).count();
+        assert_eq!(estrich, 1);
+        // Vorsatzschale links und rechts über die Geschosshöhe.
+        let mut platten: Vec<_> = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t > 30.).collect();
+        platten.sort_by(|p, q| p.l.total_cmp(&q.l));
+        platten.dedup_by(|p, q| (p.l - q.l).abs() < 0.02 && (p.r - q.r).abs() < 0.02);
+        assert_eq!(platten.len(), 2, "{platten:?}");
+        // Abgehängte Decke: lichte Höhe bis UK Gipskarton.
+        // Kurze liegende Platten sind Sturz und Brüstung der Fensterlaibung.
+        let decke: Vec<_> = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t < 5. && q.r - q.l > 0.5 * k).collect();
+        assert_eq!(decke.len(), 1, "{decke:?}");
+        let laibung = z.iter().filter(|q| q.art == Zart::Platte && q.u - q.t < 5. && q.r - q.l < 0.3 * k).count();
+        assert!(laibung % 2 == 0, "Sturz und Brüstung paarweise: {laibung}");
+        let frei = (fb.t - decke[0].u) / k;
+        let soll = hh.decke - hh.ffb - 0.2125;
+        assert!((frei as f64 - soll).abs() < 3e-3, "lichte Höhe {frei} statt {soll}");
+        // Darüber liegt eine Rohdecke oder das Dach, nicht der leere Himmel.
+        assert!(
+            z.iter().any(|q| q.art != Zart::Platte && q.u <= decke[0].t + 0.02 && q.u >= decke[0].t - 0.2 * k && q.l <= decke[0].l + 0.02 && q.r >= decke[0].r - 0.02),
+            "Über der Abhängung fehlt die Rohdecke"
+        );
     }
 }

@@ -13,7 +13,7 @@ type Ebene = Vec<(u32, R<Lage>)>;
 
 thread_local! {
     /// Letzte Auswertung je Ebene für den Grundriss, der in jedem Bild zeichnet.
-    static ZULETZT: RefCell<Option<(usize, Vec<Item>, Innenausbau, geometrie::Hoehen, Ebene)>> = const { RefCell::new(None) };
+    static ZULETZT: RefCell<Option<(usize, Vec<Item>, Innenausbau, geometrie::Hoehen, geometrie::Rohbau, Ebene)>> = const { RefCell::new(None) };
 }
 
 /// Auswertung der Ebene mit Zwischenspeicher. Gleiche Wände, gleicher
@@ -23,14 +23,15 @@ pub(crate) fn ebene(doc: &Doc, book: &Book, ix: usize) -> Ebene {
         return vec![];
     };
     let h = geometrie::hoehen(doc, book, ix);
+    let rb = geometrie::rohbau(d, book);
     ZULETZT.with(|z| {
-        if let Some((i, items, a, hh, e)) = &*z.borrow() {
-            if *i == ix && *hh == h && *a == book.ausbau && *items == d.items {
+        if let Some((i, items, a, hh, r, e)) = &*z.borrow() {
+            if *i == ix && *hh == h && *a == book.ausbau && *items == d.items && *r == rb {
                 return e.clone();
             }
         }
-        let e = geometrie::auswerten(d, &book.ausbau, ix, h);
-        *z.borrow_mut() = Some((ix, d.items.clone(), book.ausbau.clone(), h, e.clone()));
+        let e = geometrie::auswerten(d, &book.ausbau, ix, h, &rb);
+        *z.borrow_mut() = Some((ix, d.items.clone(), book.ausbau.clone(), h, rb, e.clone()));
         e
     })
 }
@@ -76,7 +77,7 @@ fn ort_text(doc: &Doc, book: &Book, a: &Ausbau) -> String {
 /// Fläche einer Schicht für Mengen. Wandbekleidung als Ansichtsfläche.
 pub(crate) fn schichtflaeche(l: &Lage, t: &geometrie::Teil) -> f64 {
     match l.art {
-        Art::Wand => (l.laenge * (t.oben - t.unten) - l.fenster).max(0.),
+        Art::Wand => t.ansicht,
         _ => inhalt(&t.flaeche),
     }
 }
@@ -93,19 +94,31 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
             let Ok(l) = l else { continue };
             let dz = gap * ix as f64 + if l.art == Art::Boden { ANZEIGE_VERSATZ } else { 0. };
             for t in l.teile.iter().filter(|t| !t.stoff.hohl()) {
-                let farbe = t.stoff.rgb();
-                let (u, o) = (t.unten + dz, t.oben + dz);
-                for tri in dreiecke(&t.flaeche) {
-                    f(tri.map(|p| (p, o)), farbe);
-                    f([(tri[0], u), (tri[2], u), (tri[1], u)], farbe);
+                // Wandbekleidung in Höhenscheiben, damit Fenster frei bleiben.
+                for k in l.scheiben(t) {
+                    koerper(&mut f, &k, t.stoff.rgb(), dz);
                 }
-                let seite = farbe.map(|c| (c as f32 * 0.84) as u8);
-                for (a, b) in raender(&t.flaeche) {
-                    f([(a, u), (b, u), (b, o)], seite);
-                    f([(a, u), (b, o), (a, o)], seite);
+            }
+            for b in &l.laibungen {
+                for k in &b.koerper {
+                    koerper(&mut f, k, b.stoff.rgb(), dz);
                 }
             }
         }
+    }
+}
+
+/// Prisma mit Deckel, Boden und Mantel.
+fn koerper(f: &mut impl FnMut([(Pt, f64); 3], [u8; 3]), k: &geometrie::Koerper, farbe: [u8; 3], dz: f64) {
+    let (u, o) = (k.unten + dz, k.oben + dz);
+    for tri in dreiecke(&k.flaeche) {
+        f(tri.map(|p| (p, o)), farbe);
+        f([(tri[0], u), (tri[2], u), (tri[1], u)], farbe);
+    }
+    let seite = farbe.map(|c| (c as f32 * 0.84) as u8);
+    for (a, b) in raender(&k.flaeche) {
+        f([(a, u), (b, u), (b, o)], seite);
+        f([(a, u), (b, o), (a, o)], seite);
     }
 }
 
@@ -153,6 +166,9 @@ pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
                     if l.fenster > 0. {
                         t.push_str(&format!(" · Fenster −{} m²", komma(l.fenster, 2)));
                     }
+                    if !l.hinweis.is_empty() {
+                        t.push_str(&format!(" · {}", l.hinweis));
+                    }
                     t
                 }
                 (_, Ort::Raum { punkt }) => {
@@ -177,6 +193,26 @@ pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
                     dicke: t.dicke,
                     volumen: (!t.stoff.hohl()).then_some(fl * t.dicke),
                     hinweis: hinweis.clone(),
+                });
+            }
+            // Laibungen je Material in einer Zeile.
+            if !l.laibungen.is_empty() {
+                let b = &l.laibungen[0];
+                let flaeche: f64 = l.laibungen.iter().map(|b| b.flaeche).sum();
+                let nur = l.laibungen.iter().filter(|b| b.nur_bruestung).count();
+                let mut text = format!("{} Fensterlaibungen", l.laibungen.len());
+                if nur > 0 {
+                    text.push_str(&format!(" · {nur} nur Brüstung, Seiten und Sturz verputzt die Wand"));
+                }
+                out.push(Zeile {
+                    ebene: ix,
+                    bauteil: bauteil.clone(),
+                    schicht: format!("Laibung {}", b.name),
+                    stoff: b.stoff,
+                    flaeche,
+                    dicke: b.dicke,
+                    volumen: Some(flaeche * b.dicke),
+                    hinweis: text,
                 });
             }
         }
@@ -276,10 +312,20 @@ pub(crate) fn grundriss(
                 let rand = if an { TEAL } else { SUB };
                 match l.art {
                     Art::Wand => {
+                        // Schnitthöhe 1 m über FFB: Fenster unterbrechen das Band.
+                        let z = l.hoehen.ffb + 1.0;
                         for t in l.teile.iter().filter(|t| !t.stoff.hohl()) {
-                            fuellen(&t.flaeche, farbe(t.stoff.rgb(), 0.95));
+                            fuellen(&l.scheibe(&t.flaeche, z), farbe(t.stoff.rgb(), 0.95));
                         }
-                        for (x, y) in raender(&l.umriss) {
+                        for b in &l.laibungen {
+                            for k in b.koerper.iter().filter(|k| k.unten < z && k.oben > z) {
+                                fuellen(&k.flaeche, farbe(b.stoff.rgb(), 0.95));
+                                for (x, y) in raender(&k.flaeche) {
+                                    p.line_segment([map(x), map(y)], Stroke::new(0.6_f32, SUB));
+                                }
+                            }
+                        }
+                        for (x, y) in raender(&l.scheibe(&l.umriss, z)) {
                             p.line_segment([map(x), map(y)], Stroke::new(if an { 1.4_f32 } else { 0.8 }, rand));
                         }
                     }

@@ -864,7 +864,7 @@ impl Plan {
             && !self.text_vorrang(ui, o)
             && self.group_pointer(ui, &resp, raw, q, hit, o);
         // BIM-12: Deckenwerkzeug und Wahl einer Decke.
-        let decke = can && !grouped && self.decke_eingabe(ui, &resp, raw, q, hit);
+        let decke = can && !grouped && (self.ausbau_bereich_eingabe(ui, &resp, q) || self.decke_eingabe(ui, &resp, raw, q, hit)); // BIM-17: freier Ausbaubereich
         // CAD-14: Textwerkzeug, Wahl, Verschieben und Inline-Bearbeitung.
         let text = can && !grouped && !decke && self.text_eingabe(ui, &resp, raw, q, hit, o);
         // CAD-13: Stützen und Träger setzen und wählen.
@@ -1042,6 +1042,7 @@ impl Plan {
         self.oeffnungen_zeichnen(&p, o, scale, inside.then_some(q));
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.texte_zeichnen(&p, o, scale);
+        self.bestand_zeichnen(&p, o, scale); // BIM-18
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
             self.furniture_marks(&p, self.book.index(), o, scale);
@@ -1153,7 +1154,7 @@ impl Plan {
         if inside {
             let icon = if self.group.drawing() {
                 CursorIcon::Crosshair
-            } else if self.tool == Tool::Pan && !self.decke_aktiv() && !self.stuetze_aktiv() && !self.treppe_aktiv() && !self.dach_aktiv() && !self.text_aktiv() && !self.teilgeschoss_aktiv() {
+            } else if self.tool == Tool::Pan && !self.decke_aktiv() && !self.ausbau_bereich_aktiv() && !self.stuetze_aktiv() && !self.treppe_aktiv() && !self.dach_aktiv() && !self.text_aktiv() && !self.teilgeschoss_aktiv() {
                 CursorIcon::Grab
             } else if self.tool != Tool::Select {
                 CursorIcon::Crosshair

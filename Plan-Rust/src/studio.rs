@@ -97,38 +97,8 @@ impl Studio {
         self.queue
             .retain(|id| find(old, *id).is_none() || Basis::read(d, *id).is_some());
         self.briefs.retain(|id, _| self.queue.contains(id));
-        if !self.auto {
-            return;
-        }
-        let old_index: std::collections::HashMap<_, _> =
-            old.items.iter().map(|i| (i.id, i)).collect();
-        let windows: std::collections::HashSet<_> = d
-            .items
-            .iter()
-            .filter(|i| i.kind == Kind::Window)
-            .map(|i| i.host)
-            .collect();
-        for i in d.items.iter().filter(|i| {
-            matches!(i.kind, Kind::Wall | Kind::Window) && old_index.get(&i.id).copied() != Some(i)
-        }) {
-            if i.kind == Kind::Wall && (i.thick < 0.165 || windows.contains(&i.id)) {
-                continue;
-            }
-            if i.kind == Kind::Window {
-                self.queue.retain(|id| {
-                    *id != i.host
-                        || self.briefs.contains_key(id)
-                            && !self.tickets.get(id).is_some_and(|t| t.automatic)
-                })
-            }
-            if !self.queue.contains(&i.id)
-                && !self.drafts.contains_key(&i.id)
-                && self.busy.as_ref().is_none_or(|x| x.id != i.id)
-            {
-                self.queue.push_back(i.id);
-            }
-        }
-        self.last = Instant::now()
+        // DET-01: Was automatisch bearbeitet wird, plant das Register der
+        // Detailaufträge (`Plan::auftraege_einplanen`), nicht der Zeichnungsvergleich.
     }
     pub fn view(&mut self, cut: Cut) {
         self.picked = None;
@@ -261,6 +231,9 @@ impl Plan {
         } else {
             text.trim().chars().take(1700).collect()
         };
+        if plate_order.is_none() {
+            d.request = self.auftrag_mit_anschluessen(id, std::mem::take(&mut d.request)); // DET-01
+        }
         let (tx, rx) = mpsc::channel();
         let (ready, out) = mpsc::sync_channel(1);
         let progress = self.ng.tickets.entry(id).or_default();
@@ -339,10 +312,12 @@ impl Plan {
                 )
             } else {
                 let title = draft.base.title();
-                let failed = !draft.error.is_empty();
                 if self.ng.drafts.contains_key(&id) {
                     self.note("Dein manueller Entwurf bleibt bestehen. Den parallelen Vorschlag habe ich nicht eingespielt.",false)
+                } else if !self.vorschlag_binden(&mut draft) {
+                    // DET-01: veralteter automatischer Vorschlag, neu vorgemerkt.
                 } else {
+                    let failed = !draft.error.is_empty();
                     self.ng.drafts.insert(id, draft);
                     if self.ng.open && self.ng.id == id {
                         self.ng.tab = 1;
@@ -595,14 +570,8 @@ mod tests {
         p.history(true);
         assert_eq!(p.book.history.len(), 1);
     }
-    #[test]
-    fn linked_changes_auto_schedule() {
-        let mut ng = Studio::new();
-        ng.auto = true;
-        let d = crate::beispiel::haus();
-        ng.changed(&d, &kern_change(&d, 6));
-        assert_eq!(ng.queue, [18, 19]);
-    }
+    // DET-01: Die automatische Einplanung prüft jetzt
+    // `detailauftrag::tests::hintergrund_*` über das Register.
     #[test]
     fn compatibility() {
         let d = crate::beispiel::haus();

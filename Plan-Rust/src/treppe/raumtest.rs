@@ -47,7 +47,7 @@ fn formtreppen_folgen_der_lauflinie_bis_zum_austritt() {
             .filter(|b| b.color == RISER && (b.top - probe::HOEHE as f32).abs() < 1e-4)
             .collect::<Vec<_>>();
         assert_eq!(austritt.len(), 1, "{f:?}");
-        assert!((mitte(austritt[0]) - V::xy(s.end)).len() < 0.03, "{f:?} Austritt");
+        assert!((mitte(austritt[0]) - V::from(s.end)).len() < 0.03, "{f:?} Austritt");
         assert!(sc.bricks.iter().filter(|b| b.color == STEP).all(|b| b.top < probe::HOEHE as f32));
         // Wangen steigen bis zur Oberkante des Austritts.
         let wangen = sc.bricks.iter().filter(|b| b.color == STRINGER && b.rise > 0.);
@@ -95,7 +95,7 @@ fn gewendelte_treppen_haben_pfosten_und_keine_innenwange() {
                 sc.bricks.iter().any(|b| b.color == STRINGER
                     && b.rise == 0.
                     && b.floor[0].2 == 0.
-                    && (mitte(b) - V::xy(*c)).len() < 1e-3),
+                    && (mitte(b) - V::from(*c)).len() < 1e-3),
                 "{f:?} Pfosten"
             );
         }

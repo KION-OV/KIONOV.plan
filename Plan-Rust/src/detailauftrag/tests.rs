@@ -270,3 +270,181 @@ fn uebernommenes_detail_erledigt_die_auftraege_des_bauteils() {
     assert!(offen(&p).is_empty());
     assert_eq!(p.book.detailauftraege.erledigt.len(), 2);
 }
+
+// Zweiter Durchgang: Hintergrundbearbeitung und Agentenkanal.
+
+fn mitarbeiten() -> Plan {
+    let mut p = plan();
+    p.ng.auto = true;
+    p
+}
+
+/// Startet für ein Bauteil einen Agentenauftrag auf dem aktuellen Stand,
+/// ohne lokales Sprachmodell. Der Sender liefert später die Antwort.
+fn agent_starten(p: &mut Plan, id: u32) -> std::sync::mpsc::Sender<Result<crate::detail::Draft, String>> {
+    let b = crate::detail::Basis::read(p.book.plan(&p.doc, id), id).unwrap();
+    let mut d = crate::detail::Draft::new(&p.book, b);
+    d.ai = true;
+    d.request = p.auftrag_mit_anschluessen(id, "Fensteranschlüsse auf die neue Breite abstimmen.".into());
+    let (tx, rx) = std::sync::mpsc::channel();
+    p.ng.queue.retain(|v| *v != id);
+    p.ng.briefs.remove(&id);
+    if p.ng.auto {
+        p.ng.assign_groups(&[id], true);
+    }
+    p.ng.busy = Some(crate::studio::Work { id, start: std::time::Instant::now(), rx, original: d });
+    tx
+}
+/// Antwort des Agenten: geänderte Überdämmung mit Begründung und Prüfpunkt.
+fn antwort(p: &Plan) -> crate::detail::Draft {
+    let mut d = p.ng.busy.as_ref().unwrap().original.clone();
+    d.spec.overlap = (d.spec.overlap + 20.).min(60.);
+    d.suggested = Some(d.spec.clone());
+    d.reason = "Überdämmung an die breitere Öffnung angepasst.".into();
+    d.check = "Wie schließt die Überdämmung an den Sturz an?".into();
+    d
+}
+fn ankommen(p: &mut Plan, tx: std::sync::mpsc::Sender<Result<crate::detail::Draft, String>>, d: crate::detail::Draft) {
+    // Keinen weiteren Auftrag starten: ohne Modell bleibt die Warteschlange stehen.
+    p.ng.paused = true;
+    tx.send(Ok(d)).unwrap();
+    p.watch_details(&Context::default());
+    assert!(p.ng.busy.is_none());
+}
+
+#[test]
+fn hintergrund_plant_nur_geaenderte_anschluesse() {
+    let mut p = mitarbeiten();
+    // Lage ändern: kein Anschluss betroffen, nichts zu bearbeiten.
+    assert!(p.execute(&[Op::Move { id: 11, dx: 0.5, dy: 0. }]));
+    assert!(p.ng.queue.is_empty(), "{:?}", p.ng.queue);
+    breite(&mut p, 10, 1.4);
+    assert_eq!(p.ng.queue, [10]);
+    assert!(p.ng.tickets.get(&10).is_some_and(|t| t.automatic));
+    // Eine zweite rasche Änderung reiht nicht doppelt ein.
+    breite(&mut p, 10, 1.5);
+    assert_eq!(p.ng.queue, [10]);
+    // Rücknahme durch Eingabe der alten Breite: kein Auftrag, kein Eintrag.
+    breite(&mut p, 10, 1.2);
+    assert!(offen(&p).is_empty());
+    assert!(p.ng.queue.is_empty() && p.ng.briefs.is_empty(), "{:?}", p.ng.queue);
+}
+
+#[test]
+fn hintergrund_folgt_rueckgaengig_und_geprueftem_anschluss() {
+    let mut p = mitarbeiten();
+    breite(&mut p, 10, 1.4);
+    assert_eq!(p.ng.queue, [10]);
+    p.history(false);
+    assert!(offen(&p).is_empty() && p.ng.queue.is_empty());
+    p.history(true);
+    assert_eq!(offen(&p).len(), 2);
+    // Neu zu planen ist nur, was sich danach ändert.
+    let mut f = item(&p, 11);
+    f.height = 1.5;
+    assert!(p.execute(&[Op::Set { item: f }]));
+    assert_eq!(p.ng.queue, [11]);
+    for a in ["laibung", "sturz"] {
+        let b = Befehl::Erledigt { teil: 11, anschluss: a.into(), durch: Durch::Hand };
+        p.detailauftrag(&b).unwrap();
+    }
+    assert!(p.ng.queue.is_empty(), "Geprüfte Anschlüsse brauchen keinen Agentenlauf");
+}
+
+#[test]
+fn ausdruecklicher_auftrag_bleibt_bei_ruecknahme_erhalten() {
+    let mut p = mitarbeiten();
+    breite(&mut p, 10, 1.4);
+    // Von Hand beauftragt: mit eigenem Text und ohne Automatik.
+    let mut d = crate::detail::Draft::new(&p.book, crate::detail::Basis::read(&p.doc, 10).unwrap());
+    d.request = "Fensterbank mit 50 mm Überstand.".into();
+    p.ng.briefs.insert(10, d);
+    p.ng.assign_groups(&[10], false);
+    breite(&mut p, 10, 1.2);
+    assert!(offen(&p).is_empty());
+    assert_eq!(p.ng.queue, [10]);
+}
+
+#[test]
+fn agent_sieht_die_vorgemerkten_anschluesse() {
+    let mut p = mitarbeiten();
+    assert_eq!(p.auftrag_mit_anschluessen(10, "Prüfen.".into()), "Prüfen.");
+    breite(&mut p, 10, 1.4);
+    let text = p.auftrag_mit_anschluessen(10, "Prüfen.".into());
+    let stand = p.book.detailauftraege.finde(10, Anschluss::Sturz).unwrap().stand();
+    assert!(text.starts_with("Prüfen.\n"), "{text}");
+    for teil in ["Fensterbank", "Sturz", "Fensterbreite 1,200 m → 1,400 m", &stand[..8]] {
+        assert!(text.contains(teil), "{teil} fehlt in {text}");
+    }
+    assert!(!text.contains("Laibung"));
+    // Nicht doppelt anhängen, wenn der Auftrag erneut gestartet wird.
+    assert_eq!(p.auftrag_mit_anschluessen(10, text.clone()), text);
+}
+
+#[test]
+fn agentenvorschlag_wird_an_den_ausgangsstand_gebunden_und_nicht_uebernommen() {
+    let mut p = mitarbeiten();
+    breite(&mut p, 10, 1.4);
+    let vorher = (p.doc.clone(), p.book.windows.clone(), p.book.walls.clone());
+    let schritte = p.back.len();
+    let tx = agent_starten(&mut p, 10);
+    let d = antwort(&p);
+    ankommen(&mut p, tx, d);
+    for a in [Anschluss::Fensterbank, Anschluss::Sturz] {
+        let o = p.book.detailauftraege.finde(10, a).unwrap();
+        let v = o.aktueller_vorschlag().expect("Vorschlag am aktuellen Stand");
+        assert_eq!(v.durch, Durch::Agent);
+        assert!(v.text.contains("Prüfpunkt: Wie schließt"), "{}", v.text);
+    }
+    // Keine automatische Übernahme: Modell unverändert, Entwurf wartet auf Prüfung.
+    assert_eq!((p.doc.clone(), p.book.windows.clone(), p.book.walls.clone()), vorher);
+    assert!(p.ng.drafts.get(&10).is_some_and(|d| d.error.is_empty()));
+    assert_eq!(p.back.len(), schritte, "Die Antwort verdrängt kein Rückgängig");
+    assert_eq!(p.hintergrund_lage(10), Some("Entwurf des Agenten wartet in der Detailprüfung"));
+}
+
+#[test]
+fn veralteter_agentenvorschlag_wird_verworfen_und_neu_vorgemerkt() {
+    let mut p = mitarbeiten();
+    breite(&mut p, 10, 1.4);
+    let tx = agent_starten(&mut p, 10);
+    assert_eq!(p.hintergrund_lage(10), Some("Agent arbeitet am aktuellen Stand"));
+    let d = antwort(&p);
+    // Während der Agent rechnet, ändert die Hand das Fenster erneut.
+    breite(&mut p, 10, 1.5);
+    ankommen(&mut p, tx, d);
+    assert!(p.book.detailauftraege.offen.iter().all(|o| o.vorschlag.is_none()));
+    assert!(!p.ng.drafts.contains_key(&10), "Kein veralteter Entwurf zur Prüfung");
+    assert_eq!(p.ng.queue, [10], "Neu für den aktuellen Stand vorgemerkt");
+    assert_eq!(p.hintergrund_lage(10), Some("Für den Agenten vorgemerkt"));
+}
+
+#[test]
+fn veralteter_ausdruecklicher_auftrag_ist_nicht_freigabefaehig() {
+    let mut p = plan();
+    breite(&mut p, 10, 1.4);
+    let tx = agent_starten(&mut p, 10);
+    let d = antwort(&p);
+    breite(&mut p, 10, 1.5);
+    ankommen(&mut p, tx, d);
+    assert!(p.book.detailauftraege.offen.iter().all(|o| o.vorschlag.is_none()));
+    let e = &p.ng.drafts[&10];
+    assert_eq!(e.error, hintergrund::VERALTET);
+    assert!(!e.fresh(&p.doc, &p.book));
+}
+
+#[test]
+fn bildprobe_haengt_nicht_vom_vorigen_schritt_ab() {
+    for start in 0..probe::NAMEN.len() {
+        let mut p = Plan::new(&Context::default());
+        // Ein offener Agentenauftrag aus einem früheren Bild darf nicht stören.
+        p.ng.auto = true;
+        p.prompt = "Verschiebe 40 cm nach oben".into();
+        for ix in start..probe::NAMEN.len() {
+            probe::screen(&mut p, ix);
+        }
+        assert!(p.proposal.is_none() && p.job.is_none());
+        let id = p.book.detailauftraege.offen[0].teil;
+        assert!(p.book.detailauftraege.fuer(id).count() >= 2, "Start bei {start}");
+    }
+}

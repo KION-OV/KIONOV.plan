@@ -207,3 +207,25 @@ pub(crate) fn run(track: bool) -> Result<()> {
     .map_err(io)?;
     Ok(())
 }
+
+/// QA-05: Eine vollständige Rekonstruktion aus den sieben freigegebenen
+/// Fassadenbildern als Hintergrundlast. Liefert die Zahl der Raumpunkte.
+pub(crate) fn rekonstruktion(stop: &std::sync::atomic::AtomicBool) -> Result<usize> {
+    let pr = Progress::default();
+    let mut batch = Batch::demo(&pr)?;
+    let s = &mut batch.choice;
+    if s.lens.is_none() {
+        let mut lens = Lens::pinhole([800, 540]);
+        lens.fx = 700.;
+        lens.fy = 700.;
+        s.lens = Some(lens);
+    }
+    if stop.load(std::sync::atomic::Ordering::Acquire) {
+        return Ok(0);
+    }
+    let r = s.compute(&pr)?;
+    if r.model.points.is_empty() {
+        return Err("Rekonstruktion ohne Raumpunkte.".into());
+    }
+    Ok(r.model.points.len())
+}

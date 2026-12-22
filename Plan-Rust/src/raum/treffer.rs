@@ -69,14 +69,14 @@ impl Ray {
         z: f32,
         (mut start, mut stop): (f32, f32),
     ) -> Option<(f32, Pt, f32)> {
-        let d = V::xy(i.b - i.a);
+        let d = V::from(i.b - i.a);
         let len = d.len();
         if len <= 0.0001 {
             return None;
         }
         let u = d * (1. / len);
         let v = u.side();
-        let a = V::xy(i.a - origin).z(z);
+        let a = V::from(i.a - origin).z(z);
         let p = self.origin - a;
         let half = i.thick as f32 * 0.5;
         for (dir, lo, hi) in [
@@ -227,7 +227,7 @@ pub(super) fn surface(
             .iter()
             .filter(|i| matches!(i.kind, Kind::Light | Kind::Air))
         {
-            let pos = cam.project(V::xy(i.a - origin).z(z + (ceiling - 0.08).max(0.06)));
+            let pos = cam.project(V::from(i.a - origin).z(z + (ceiling - 0.08).max(0.06)));
             if i.id != view.keys[1]
                 && inside(&pos.2)
                 && (pos.0 - x).hypot(pos.1 - y) < 6.
@@ -305,7 +305,7 @@ mod tests {
         p.bau.gap = 0.45;
         let ix = p.book.index();
         let z = p.book.house.as_ref().unwrap().z(ix) as f32 + p.bau.gap * ix as f32;
-        let pt = V::xy(a - fokus::origin(&p.doc, &p.book))
+        let pt = V::from(a - fokus::origin(&p.doc, &p.book))
             .z(z + p.book.volumes.furniture[slot].size[2] as f32);
         let mut sc = prepare(&p.doc, &p.book, None, p.bau.gap, true);
         let cam = Camera::new(&sc, 0.17, std::f32::consts::FRAC_PI_2, 1280, 720);
@@ -369,7 +369,7 @@ mod tests {
         let origin = fokus::origin(&p.doc, &p.book);
         let sc = storey_scene(&p.doc, h, None, 0., false, &p.book, true, scene_at);
         let cam = Camera::new(&sc, 0., 0.12, 1024, 720);
-        let pt = cam.project(V::xy(a - origin).z(h.z(h.active) as f32 + 1.));
+        let pt = cam.project(V::from(a - origin).z(h.z(h.active) as f32 + 1.));
         let mut cut = gpu::kennung::Visual::default();
         let cast = |v| surface(&p, &sc, &cam, pt.0, pt.1, v);
         assert_eq!(cast(cut), Some(Hit3d::Element(h.active, 719)));

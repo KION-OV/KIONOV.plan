@@ -31,7 +31,8 @@ fn randbeton_im_3d_bis_ok_rohdecke() {
     let scene = prepare(&d, &b, None, 0., true);
     let eigen = || scene.bricks.iter().filter(|v| v.owner == wand);
     let close = |a: f32, b: f64| (a as f64 - b).abs() < 1e-4;
-    let beton: Vec<_> = eigen().filter(|v| v.color == [155, 166, 175]).collect();
+    // Der Dachrand (BIM-21) über der Wand zählt hier nicht.
+    let beton: Vec<_> = eigen().filter(|v| v.color == [155, 166, 175] && (v.top as f64) < ffb + 1e-4).collect();
     assert_eq!(beton.len(), 1, "ein Randbetonkörper");
     assert!(close(beton[0].top, rohdecke), "Randbeton bis {} statt {rohdecke}", beton[0].top);
     assert!(close(beton[0].floor[0].2, ffb - plate.depth()));

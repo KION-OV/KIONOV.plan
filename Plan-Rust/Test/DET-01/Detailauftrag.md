@@ -107,11 +107,42 @@ Die Bilder liegen hier im Ordner. Die Läufe mit 1280 × 720 und 1024 × 620 lie
 - 720 px: Die Leiste bleibt bedienbar, die Liste scrollt innerhalb von 260 px. In der Detailansicht schieben zwei Aufträge die Aufbaufelder nach unten. Sie bleiben über die Leiste erreichbar.
 - Nicht von DET-01: Bei 720 px überlagern sich unter dem Detail „Maße in mm“ und „Entwurfsstudie“.
 
+## Zweiter Durchgang: Agentenkanal und Hintergrundbearbeitung
+
+**Agentenkanal.** Fragt der Agent ein Detail an, enthält seine Anfrage die vorgemerkten Anschlüsse des Bauteils mit Name, Stand und Grund (`Register::fuer_agent`). Seine Antwort läuft über dieselbe Fachoperation wie eine Handeingabe: Je offenem Anschluss entsteht ein `Befehl::Vorschlag` mit dem Stand, den Bauteil und Aufbau beim Start der Anfrage hatten (`stand_fuer`). Der Vorschlag wird nur hinterlegt. Modell, Aufbau und Detailverlauf bleiben unverändert, bis jemand ihn in der Detailprüfung übernimmt.
+
+**Ausgangsstand.** Kommt die Antwort erst nach einer weiteren Änderung zurück, gilt sie als veraltet. Bei einem automatisch vorgemerkten Bauteil wird sie verworfen und das Bauteil neu vorgemerkt. Bei einer ausdrücklichen Anfrage bleibt der Entwurf sichtbar, trägt aber den Hinweis „Der Vorschlag gehört zu einem älteren Modellstand“ und ist nicht freigabefähig.
+
+**Hintergrundbearbeitung.** „Beim Zeichnen mitarbeiten“ liest jetzt das Register statt eines eigenen Bauteilvergleichs. Vorgemerkt wird nur ein Bauteil mit neuem oder geändertem Auftrag. Ein Fenster verdrängt den automatischen Eintrag seiner Wand. Rückgängig, ein geprüfter Anschluss oder eine Rücknahme der Änderung entfernen automatische Einträge ohne offenen Auftrag. Ausdrückliche Anfragen bleiben erhalten. Die Leiste zeigt je Auftrag, ob der Agent gerade daran arbeitet, ob er vorgemerkt ist oder ob ein Entwurf in der Detailprüfung wartet.
+
+**Kein Journalschritt im Hintergrund.** Ein Vorschlag aus dem Hintergrund wird direkt im Register hinterlegt und nicht als eigener Schritt ins Journal geschrieben. Sonst würde eine Agentenantwort die Handschritte der Person aus Rückgängig und Wiederholen verdrängen. Die Handaktionen „Geprüft“ und „Übernehmen“ bleiben Journalschritte.
+
+**Fensterprobe.** Jeder Probeschritt setzt Agentenpanel, offenen Vorschlag, Warteschlange und Hintergrundbearbeitung selbst zurück und baut den benötigten Zustand bei Bedarf neu auf. Die Probe hängt damit nicht mehr davon ab, dass ein vorheriger Bildschritt (BIM-17, UX-06) aufräumt. Ein Test lässt die Probe von jedem Startschritt aus laufen.
+
+Neue Tests in `src/detailauftrag/tests.rs`:
+
+| Test | Prüft |
+| --- | --- |
+| `hintergrund_plant_nur_geaenderte_anschluesse` | Nur das geänderte Fenster wird vorgemerkt, nicht seine Wand und nicht das andere Fenster |
+| `hintergrund_folgt_rueckgaengig_und_geprueftem_anschluss` | Rückgängig und „Geprüft“ entfernen den automatischen Eintrag |
+| `ausdruecklicher_auftrag_bleibt_bei_ruecknahme_erhalten` | Eine ausdrückliche Anfrage bleibt bei einer Rücknahme in der Warteschlange |
+| `agent_sieht_die_vorgemerkten_anschluesse` | Die Anfrage nennt Anschluss, Stand und Grund |
+| `agentenvorschlag_wird_an_den_ausgangsstand_gebunden_und_nicht_uebernommen` | Vorschlag mit Ausgangsstand hinterlegt, Modell, Aufbau und Journal unverändert |
+| `veralteter_agentenvorschlag_wird_verworfen_und_neu_vorgemerkt` | Verspätete automatische Antwort wird verworfen, das Bauteil neu vorgemerkt |
+| `veralteter_ausdruecklicher_auftrag_ist_nicht_freigabefaehig` | Verspätete ausdrückliche Antwort trägt den Veraltet-Hinweis |
+| `bildprobe_haengt_nicht_vom_vorigen_schritt_ab` | Probe läuft von jedem Startschritt aus, auch mit offenem Agentenzustand |
+
+**Einbaulage.** Fensteranschlüsse tragen zusätzlich die Merkmale „Wand“ und „Versatz zur Wandachse“. Ein Wechsel der Wand oder ein Versatz quer zur Wand ändert den Schnitt und erzeugt einen Auftrag. Ein Verschieben entlang der Wand bleibt wie im ersten Durchgang ohne Auftrag.
+
+Der Test `linked_changes_auto_schedule` in `studio.rs` prüfte die alte bauteilweise Vormerkung und ist durch diese Tests ersetzt. Der Test `anschlussserie::tests::automatische_lageaenderung_uebergibt_delta_an_echten_auftragsweg` verschob ein Fenster nur entlang der Wand. Er hebt jetzt zusätzlich die Brüstung um 5 cm und prüft weiter, dass das Lagedelta „Δy +80.0“ im Auftrag des Agenten ankommt.
+
+Gesamtlauf `cargo test --workspace --locked --offline --release` im gemeinsamen Arbeitsbaum am 20. Dezember: Hilfsbibliotheken 46, 18 und 50 bestanden. Anwendung 1.414 bestanden, 0 fehlgeschlagen, 68 ignoriert. DET-01 mit 18 Tests grün. Die Fensterbilder wurden in diesem Durchgang nicht neu aufgenommen. Die Bilder oben zeigen den Stand des ersten Durchgangs. Der Startschritt der Probe liegt nach dem neuen UX-06-Bild jetzt bei 227.
+
 ## Offene Punkte
 
 - **Praxistest** mit einem Architekten steht aus. Deshalb „In Prüfung“.
-- **Agentenkanal**: `Befehl::aus_json` steht bereit und ist getestet. Das Agentenpanel (UX-06) ruft ihn noch nicht auf. Der Anschluss gehört zu KI-10.
-- **Hintergrundbearbeitung**: Die bestehende Warteschlange „Beim Zeichnen mitarbeiten“ (`studio.rs`) liest das Register noch nicht. Sie merkt weiterhin ganze Bauteile vor. Die Umstellung auf einzelne Anschlüsse ist ein eigener Schritt.
+- **Externer Agentenkanal**: Der lokale Detailagent ist angeschlossen. Ein externer Agent über JSON (`Befehl::aus_json`) ist getestet, aber noch nicht im Agentenpanel (UX-06) angebunden. Das gehört zu KI-10.
+- **Fensterprobe UX-06**: Die Zeile `p.proposal = None` im ersten Probeschritt ist durch das neue Zurücksetzen überflüssig. Sie gehört zu UX-06 und bleibt bis zu deren Abstimmung stehen.
 - **Weitere Auslöser**: Dach, Treppe, Innenausbau (BIM-17), Stützen und Verschattung lösen noch keine Detailaufträge aus. Bei Türen gibt es keine Anschlüsse. Die Merkmalsliste je Anschluss lässt sich dafür erweitern.
 - **Stand-Kennung**: Die achtstellige Prüfsumme ist eindeutig, aber für Menschen wenig sprechend. Sie dient vor allem dem Agenten.
 - **Planblätter**: Freigegebene Detailblätter werden nicht automatisch als geändert markiert. Das bleibt beim Planbuch (PLN-01) und den Revisionen.

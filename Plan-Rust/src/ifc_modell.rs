@@ -2,7 +2,10 @@
 //! dem aktuellen Grundriss. Vorausgesetzt ist die Inventur in ifc_check.
 use crate::{
     app::{bold, txt, Plan, EDGE, INK, RED, SUB, TEAL, WHITE},
-    ifc_check::referenz::{Facts, Unit},
+    ifc_check::{
+        lesebericht::{Lesebericht, ZEILEN},
+        referenz::{Facts, Unit},
+    },
     kern::{self, Item, Kind, Op, Pt},
 };
 use eframe::egui::*;
@@ -250,10 +253,14 @@ struct Scene {
     misses: Vec<String>,
     unit: Unit,
     suspect: Option<String>,
+    bericht: Option<Lesebericht>,
 }
 impl Scene {
     fn skip(&mut self, step: u32, class: &str, reason: &str) {
         self.skipped += 1;
+        if let Some(b) = &mut self.bericht {
+            b.nicht_darstellbar(step, class, reason);
+        }
         if self.misses.len() < 8 {
             self.misses.push(format!("#{step} {class} · {reason}"));
         }
@@ -367,6 +374,7 @@ fn decode(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Scene, String> {
         misses: Vec::new(),
         unit,
         suspect: None,
+        bericht: Some(Lesebericht::lesen(data)),
     };
     for (id, class) in facts.missing() {
         scene.skip(id, class, "Geometrie fehlt");
@@ -598,6 +606,28 @@ fn paint_tinted(
     }
 }
 
+/// IFC-08 · Abschnitte des Leseberichts, eingeklappt unter der Werkzeugleiste.
+fn lesebericht(ui: &mut Ui, b: &Lesebericht) {
+    CollapsingHeader::new(bold(format!("Lesebericht {}", b.schema), 12.))
+        .id_salt("ifc-lesebericht")
+        .default_open(false)
+        .show(ui, |ui| {
+            for (title, lines) in b.abschnitte() {
+                let color = if title == "Nicht unterstützt" && !lines.is_empty() {
+                    RED
+                } else {
+                    INK
+                };
+                ui.label(bold(format!("{title} · {}", lines.len()), 12.).color(color));
+                for line in lines.iter().take(ZEILEN) {
+                    ui.label(txt(line).color(SUB));
+                }
+                if lines.len() > ZEILEN {
+                    ui.label(txt(format!("… {} weitere", lines.len() - ZEILEN)).color(SUB));
+                }
+            }
+        });
+}
 /// Die Inventur prüft das STEP-Dokument vor dem Zugriff auf die Geometrie.
 pub(crate) struct ReferenceMesh {
     pub unit: Unit,
@@ -642,6 +672,7 @@ pub(crate) fn reference_image(
             metres: 1.,
         },
         suspect: None,
+        bericht: None,
     };
     let mut colors = Vec::new();
     for (tri, color) in layers {
@@ -781,6 +812,9 @@ impl Viewer {
             }
             if let Some(note) = &scene.suspect {
                 ui.label(txt(note).color(RED));
+            }
+            if let Some(b) = &scene.bericht {
+                lesebericht(ui, b);
             }
         }
     }
@@ -1155,6 +1189,8 @@ impl Viewer {
 
 #[cfg(test)]
 mod ifc_02;
+#[cfg(test)]
+mod ifc_08;
 #[cfg(test)]
 mod tests {
     use super::*;

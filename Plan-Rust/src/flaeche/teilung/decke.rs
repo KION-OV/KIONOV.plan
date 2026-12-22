@@ -3,14 +3,16 @@ use super::*;
 use crate::{
     ebenen::{revise_layers, Edit, Revision},
     gebaeude::{elevation, House, Plate},
+    platte::balken::Balkenlage,
     schnittbild::Pick,
 };
 
+/// Schichtmaße in mm. BIM-04: dazu die Balkenlage einer Holzbalkendecke.
 #[derive(Clone, Copy, PartialEq)]
-struct Layers([f64; 4]);
+struct Layers([f64; 4], Option<Balkenlage>);
 impl Layers {
     fn read(p: &Plate) -> Self {
-        Self([p.top, p.screed, p.finish - p.top - p.screed, p.slab].map(|v| v * 1000.))
+        Self([p.top, p.screed, p.finish - p.top - p.screed, p.slab].map(|v| v * 1000.), p.holz)
     }
     fn depth(self) -> f64 {
         self.0.iter().sum::<f64>() / 1000.
@@ -55,6 +57,8 @@ impl Draft {
             None
         } else {
             edit.thick = slab;
+            // BIM-04: Die Balkenlage bestimmt die Dicke der Rohdecke.
+            edit.holz = self.next.1;
             Some([top, screed, impact])
         };
         let r = revise_layers(&p.doc, &p.book, &edit, layers, self.fixed_floor)?;
@@ -185,8 +189,10 @@ impl Plan {
                 {
                     let (r, _) = ui.allocate_exact_size(vec2(9., 14.), Sense::hover());
                     ui.painter().rect_filled(r, 1, colors[i]);
-                    ui.label(label);
-                    ui.add(
+                    let holz = i == 3 && d.next.1.is_some();
+                    ui.label(if holz { "Rohdecke aus Balkenlage" } else { label });
+                    ui.add_enabled(
+                        !holz,
                         DragValue::new(&mut d.next.0[i])
                             .range(min..=max)
                             .speed(1.)
@@ -195,6 +201,9 @@ impl Plan {
                     ui.end_row();
                 }
             });
+            if !d.roof {
+                holzbalken(ui, &mut d.next);
+            }
         });
         let was_fixed = d.fixed_floor;
         if !d.roof && d.ix > 0 {
@@ -209,11 +218,21 @@ impl Plan {
             format!("{:.1} mm   ·   {area:.2} m² netto", 1000. * d.next.depth()).replace('.', ","),
             14.,
         ));
-        ui.label(txt(format!(
-            "Rohplatte {:.3} m³",
-            area * d.next.0[3] / 1000.
-        )
-        .replace('.', ",")));
+        if let Some(b) = &d.next.1 {
+            // Mit Wechseln an Treppenloch und Luftraum.
+            let lfm = b.verlegen(&p.outline, &crate::platte::balken::im_geschoss(h, &self.book, d.ix)).laufmeter();
+            ui.label(txt(format!(
+                "Holzbalken {lfm:.2} lfm · {:.3} m³",
+                lfm * b.breite * b.hoehe
+            )
+            .replace('.', ",")));
+        } else {
+            ui.label(txt(format!(
+                "Rohplatte {:.3} m³",
+                area * d.next.0[3] / 1000.
+            )
+            .replace('.', ",")));
+        }
         if d.next != d.original {
             match &d.effects {
                 Ok(lines) => {
@@ -252,6 +271,43 @@ impl Plan {
         }
         self.section.panes.slab = Some(d);
     }
+}
+
+/// BIM-04: Holzbalkendecke ein- und ausschalten und die Balkenlage bemessen.
+fn holzbalken(ui: &mut Ui, next: &mut Layers) {
+    let mut an = next.1.is_some();
+    ui.add_space(4.);
+    if ui
+        .checkbox(&mut an, "Holzbalkendecke")
+        .on_hover_text("Untersicht, Balkenlage mit Einschub und Beplankung statt Stahlbetonplatte.")
+        .changed()
+    {
+        next.1 = an.then(Balkenlage::default);
+    }
+    let Some(b) = &mut next.1 else { return };
+    Grid::new("Balkenlage").spacing(vec2(7., 6.)).show(ui, |ui| {
+        let mm = |ui: &mut Ui, label: &str, v: &mut f64, lo: f64, hi: f64| {
+            let mut x = *v * 1000.;
+            ui.label(label);
+            if ui.add(DragValue::new(&mut x).range(lo..=hi).speed(1.).suffix(" mm")).changed() {
+                *v = x / 1000.;
+            }
+            ui.end_row();
+        };
+        mm(ui, "Balkenbreite", &mut b.breite, 60., 300.);
+        mm(ui, "Balkenhöhe", &mut b.hoehe, 100., 320.);
+        mm(ui, "Achsabstand", &mut b.abstand, 210., 1250.);
+        mm(ui, "Einschub · Dämmung", &mut b.fuellung, 0., 320.);
+        mm(ui, "Beplankung", &mut b.beplankung, 12., 60.);
+        mm(ui, "Untersicht", &mut b.untersicht, 0., 80.);
+        ui.label("Balkenrichtung");
+        ui.add(DragValue::new(&mut b.richtung).range(-180.0..=180.).speed(1.).suffix(" °"));
+        ui.end_row();
+    });
+    if let Err(e) = b.pruefe() {
+        ui.colored_label(RED, e);
+    }
+    next.0[3] = b.dicke() * 1000.;
 }
 
 #[cfg(test)]

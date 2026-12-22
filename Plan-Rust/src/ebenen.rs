@@ -46,6 +46,8 @@ pub struct Edit {
     pub roof: f64,
     pub ring: Vec<Pt>,
     pub cap: Vec<Pt>,
+    /// BIM-04: Holzbalkendecke der aktiven Geschossplatte.
+    pub holz: Option<crate::platte::balken::Balkenlage>,
 }
 impl Edit {
     pub fn from(h: &House) -> Self {
@@ -57,6 +59,7 @@ impl Edit {
             roof: h.roof.slab,
             ring: f.plate.outline.clone(),
             cap: h.roof.outline.clone(),
+            holz: f.plate.holz,
         }
     }
 }
@@ -97,6 +100,7 @@ pub(crate) fn revise_layers(doc:&Doc, book:&Book,e:&Edit,layers:Option<[f64;3]>,
         plate.finish = finish + screed + impact;
     }
     h.levels[ix].plate.slab = e.thick;
+    h.levels[ix].plate.holzbalken(e.holz); // BIM-04
     h.levels[ix].plate.outline = e.ring.clone();
     h.roof.slab = e.roof;
     h.roof.outline = e.cap.clone();

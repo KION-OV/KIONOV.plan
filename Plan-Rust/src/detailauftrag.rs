@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod anzeige;
+mod hintergrund;
 pub(crate) mod probe;
 #[cfg(test)]
 mod tests;
@@ -49,6 +50,16 @@ impl Anschluss {
     }
     pub(crate) fn name(self) -> &'static str {
         self.cut().name()
+    }
+    /// Schlüssel der JSON-Form, den auch [`Anschluss::aus_text`] liest.
+    pub(crate) fn schluessel(self) -> &'static str {
+        match self {
+            Self::Fensterbank => "fensterbank",
+            Self::Laibung => "laibung",
+            Self::Sturz => "sturz",
+            Self::Sockel => "sockel",
+            Self::Deckenrand => "deckenrand",
+        }
     }
     fn aus_text(s: &str) -> Option<Self> {
         Some(match s.trim().to_lowercase().as_str() {
@@ -94,6 +105,12 @@ fn stand(m: &[Merkmal]) -> String {
         .collect::<Vec<_>>()
         .join("\n");
     crate::aufnahme::depot::digest(text.as_bytes())[..16].to_string()
+}
+
+/// Stand eines Anschlusses für einen gegebenen Wandausschnitt und Aufbau,
+/// zum Beispiel den Ausgangszustand eines Hintergrundauftrags.
+pub(crate) fn stand_fuer(a: Anschluss, b: &Basis, s: &Spec, book: &Book) -> String {
+    stand(&merkmale(a, b, s, book))
 }
 
 /// Ein an den Auftragsstand gebundener Vorschlag.
@@ -244,8 +261,27 @@ fn m(v: f32) -> String {
     format!("{:.3} m", v / 1000.).replace('.', ",")
 }
 
+/// Einbaulage des Fensters quer zur Wand: Versatz der Fenstermitte zur
+/// Wandachse in mm. Ein Versatz ändert den Schnitt aller Fensteranschlüsse,
+/// ein Verschieben entlang der Wand nicht.
+fn einbaulage(b: &Basis) -> Option<f32> {
+    let f = b.members.iter().find(|i| i.id == b.id && i.id != b.wall)?;
+    let w = b.members.iter().find(|i| i.id == b.wall)?;
+    let (ax, ay) = (w.b.x - w.a.x, w.b.y - w.a.y);
+    let l = ax.hypot(ay);
+    if l < 1e-9 {
+        return None;
+    }
+    let (ux, uy) = (ax / l, ay / l);
+    let (mx, my) = ((f.a.x + f.b.x) / 2. - w.a.x, (f.a.y + f.b.y) / 2. - w.a.y);
+    let versatz = my * ux - mx * uy;
+    // Auf ganze mm gerundet, damit Rechenrauschen und −0 keinen Auftrag auslösen.
+    Some((versatz * 1000.).round() as f32 + 0.)
+}
+
 /// Nur was den Schnitt des jeweiligen Anschlusses bestimmt. Die Lage eines
-/// Fensters in der Wand gehört nicht dazu.
+/// Fensters entlang der Wand gehört nicht dazu, ein Versatz quer zur Wand
+/// und ein Wechsel der Wand schon.
 fn merkmale(a: Anschluss, b: &Basis, s: &Spec, book: &Book) -> Merkmale {
     let mut out = Vec::new();
     let mut add = |name: &str, wert: String| {
@@ -263,6 +299,10 @@ fn merkmale(a: Anschluss, b: &Basis, s: &Spec, book: &Book) -> Merkmale {
         add("Einbautiefe", mm(s.recess));
         add("Montagefuge", mm(s.gap));
         add("Überdämmung", mm(s.overlap));
+        add("Wand", format!("W-{:02}", b.wall));
+        if let Some(versatz) = einbaulage(b) {
+            add("Versatz zur Wandachse", mm(versatz));
+        }
     };
     match a {
         Anschluss::Fensterbank => {
@@ -381,6 +421,28 @@ impl Register {
     }
     pub(crate) fn fuer(&self, teil: u32) -> impl Iterator<Item = &Auftrag> + '_ {
         self.offen.iter().filter(move |o| o.teil == teil)
+    }
+
+    /// Was der Agent über die vorgemerkten Anschlüsse eines Bauteils erfährt:
+    /// Anschluss, Stand und die geänderten Merkmale. `None` ohne offenen Auftrag.
+    pub(crate) fn fuer_agent(&self, teil: u32) -> Option<String> {
+        let zeilen: Vec<_> = self
+            .fuer(teil)
+            .map(|o| {
+                let gruende = o.gruende();
+                let mut g = gruende.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
+                if gruende.len() > 4 {
+                    g.push_str(", …");
+                }
+                format!("{} (Stand {}): {}", o.anschluss.name(), &o.stand()[..8], g)
+            })
+            .collect();
+        (!zeilen.is_empty()).then(|| {
+            format!(
+                "Nach der letzten Modelländerung vorgemerkte Anschlüsse. Den Vorschlag auf diese Anschlüsse ausrichten. {}.",
+                zeilen.join("; ")
+            )
+        })
     }
 
     /// Gleicht das Register nach einer Modelländerung ab.
@@ -531,6 +593,7 @@ impl Plan {
             .detailauftraege
             .ausfuehren(befehl, self.revision.next())?;
         self.commit_identified(self.doc.clone(), book, false)?;
+        self.auftraege_abgleichen();
         Ok(text)
     }
 }
