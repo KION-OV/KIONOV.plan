@@ -307,7 +307,7 @@ fn hanghaus_versatz_ohne_eindeutiges_ziel_bleibt_unveraendert() -> R<()> {
 
 #[test]
 #[cfg(windows)]
-#[ignore = "GPT-Live 1.1 + parallele Astra-Prüfung, nur synthetischer H1-Entwurf"]
+#[ignore = "GPT-Live 1.1 + parallele KI-Prüfung, nur synthetischer H1-Entwurf"]
 fn room_design_astra_voice() -> R<()> {
     let (c, mut p) = sample()?;
     let account = p.konto.astra_account()?;
@@ -349,7 +349,7 @@ fn room_design_astra_voice() -> R<()> {
     while p.live.talk.job.is_some() {
         p.tick_talk(&c)?;
         if timer.elapsed().as_secs() > 120 {
-            return Err("Astra-Zeitlimit".into());
+            return Err("KI-Zeitlimit".into());
         }
         std::thread::sleep(std::time::Duration::from_millis(40));
     }

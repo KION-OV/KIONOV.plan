@@ -39,7 +39,8 @@ pub(super) fn check_test(answer: &str) -> Resultat<()> {
     Ok(())
 }
 pub(super) struct Pending {
-    pub key: Key,
+    pub key: Option<Key>,
+    pub server:Option<super::anbieter::Provider>,
     pub model: netz::Model,
     pub rules: String,
     pub payload: String,
@@ -88,13 +89,14 @@ impl Plan {
         {
             return Err("Bitte zuerst den laufenden Auftrag beenden.".into());
         }
-        let (key, model) = self
-            .konto
-            .verified()
-            .ok_or("Bitte zuerst das Modell in „KI und Konto“ prüfen.")?;
-        if !self.konto.remote {
-            return Err("Für die Planauswahl ist lokale KI aktiv.".into());
-        }
+        let server=self.konto.endpoint_provider().cloned();
+        let (key,model)=if let Some(provider)=&server{
+            (None,netz::Model{slug:provider.model.clone(),name:provider.model.clone()})
+        }else{
+            if !self.konto.remote || self.konto.manual(){return Err("Unter KI und Konto ein Modell wählen und für die Planung aktivieren.".into())}
+            let (key,m)=self.konto.verified().ok_or("Bitte zuerst das Modell in „KI und Konto“ prüfen.")?;
+            (Some(key),m)
+        };
         if request.chars().count() > 4000 || request.trim().is_empty() {
             return Err("Auftrag bitte auf 1 bis 4000 Zeichen begrenzen.".into());
         }
@@ -112,6 +114,7 @@ impl Plan {
             vec![]
         };
         self.konto.pending = Some(Pending {
+            server,
             key,
             model,
             rules,
@@ -130,8 +133,8 @@ impl Plan {
         Ok(())
     }
     pub(super) fn check_consent(&self, p: &Pending) -> Resultat<()> {
-        if !self.konto.remote
-            || self.konto.verified() != Some((p.key.clone(), p.model.clone()))
+        if self.konto.manual() || self.konto.endpoint_provider()!=p.server.as_ref()
+            || (p.server.is_none() && (!self.konto.remote || p.key.is_none() || self.konto.verified() != p.key.clone().map(|k|(k,p.model.clone()))))
             || self.konto.work.is_some()
             || self.konto.running()
             || self.job.is_some()
@@ -175,8 +178,12 @@ impl Plan {
         let ctx = c.clone();
         std::thread::spawn(move || {
             let result = (|| {
-                let token = sitzung::access(&p.key, &cancel)?;
-                let answer = netz::stream(&token, &p.model.slug, &p.rules, &p.payload, &cancel)?;
+                let answer=if let Some(provider)=p.server{
+                    provider.ask(&p.rules,&p.payload,&cancel)?.text
+                }else{
+                    let token=sitzung::access(p.key.as_ref().ok_or("Konto fehlt.")?,&cancel)?;
+                    netz::stream(&token,&p.model.slug,&p.rules,&p.payload,&cancel)?
+                };
                 cancel.check()?;
                 if let Some(g) = p.group {
                     return g.parse(&answer).map(ResponsePlan::Selection);

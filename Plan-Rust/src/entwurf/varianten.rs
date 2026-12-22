@@ -162,7 +162,7 @@ impl Brief {
             let (label, weight) = space(name).unwrap();
             let prev = if start > 0 { words[start - 1] } else { "" };
             if matches!(prev, "kein" | "keine" | "ohne") {
-                return Err("Lokal nur gewünschte Räume auflisten. Für Ausschlüsse den Astra-Auftrag prüfen.".into());
+                return Err("Lokal nur gewünschte Räume auflisten. Für Ausschlüsse den KI-Auftrag prüfen.".into());
             }
             let count = match prev {
                 "zwei" => 2,

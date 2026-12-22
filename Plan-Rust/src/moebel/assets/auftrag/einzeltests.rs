@@ -75,7 +75,7 @@ fn schrank_rueckwand_dialog() -> R<()> {
     assert!(serde_json::to_value(&orig).unwrap()["asset"]
         .get("back")
         .is_none());
-    let Some(Task::Astra(target)) = p.cabinet_task("Teile die Rückwand nach Spalte 1 und 2.", true)
+    let Some(Task::Agent(target)) = p.cabinet_task("Teile die Rückwand nach Spalte 1 und 2.", true)
     else {
         panic!()
     };
@@ -125,7 +125,7 @@ fn schrank_platten_im_haus() -> R<()> {
     assert!(!serde_json::to_string(&orig).unwrap().contains("\"boards\""));
     let order =
         "Plattenstärken Korpus 22 mm und Front 20 mm und Rückwand 8 mm und Regalböden 25 mm";
-    let Some(Task::Astra(target)) = p.cabinet_task(order, true) else {
+    let Some(Task::Agent(target)) = p.cabinet_task(order, true) else {
         panic!()
     };
     let payload: serde_json::Value = serde_json::from_str(&target.payload()).unwrap();
@@ -192,7 +192,7 @@ fn schrank_reihen_zeigen_und_zuordnung() -> R<()> {
     let pick = p.drawer_pick(2).unwrap();
     let text = "Kopiere diese Schublade nach oben.";
     assert!(pointed(text));
-    let Some(Task::Astra(t)) = p.cabinet_task_at(text, true, Some(pick.clone())) else {
+    let Some(Task::Agent(t)) = p.cabinet_task_at(text, true, Some(pick.clone())) else {
         panic!()
     };
     assert_eq!(
@@ -421,7 +421,7 @@ fn schrank_einzel_keine_verwechslung() -> R<()> {
         assert!(p.book.volumes.furniture.contains(&before));
         assert_eq!(p.cabinet_step(), undo);
     }
-    let Some(Task::Astra(t)) = p.cabinet_task(
+    let Some(Task::Agent(t)) = p.cabinet_task(
         "Schrank im EG Schlafen eins Spalte zwei Schublade zwei Griff senkrecht",
         true,
     ) else {

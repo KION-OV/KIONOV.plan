@@ -11,7 +11,7 @@ fn schrank_spaltenfolge_de_it() -> R<()> {
 }
 #[cfg(windows)]
 #[test]
-#[ignore = "Verbraucht ChatGPT-Kontingent. Synthetisches H1, zwei serielle Aufträge mit je zwei parallelen Astra-Rollen."]
+#[ignore = "Verbraucht ChatGPT-Kontingent. Synthetisches H1, zwei serielle Aufträge mit je zwei parallelen Agentenrollen."]
 fn schrank_spaltenfolge_astra_live() -> R<()> {
     sequence(true, Case::Columns)
 }
@@ -21,7 +21,7 @@ fn schrank_stellplatz_de_it() -> R<()> {
 }
 #[cfg(windows)]
 #[test]
-#[ignore = "Verbraucht ChatGPT-Kontingent. Synthetisches H1, zwei serielle Aufträge mit je zwei parallelen Astra-Rollen."]
+#[ignore = "Verbraucht ChatGPT-Kontingent. Synthetisches H1, zwei serielle Aufträge mit je zwei parallelen Agentenrollen."]
 fn schrank_stellplatz_astra_live() -> R<()> {
     sequence(true, Case::Placement)
 }
@@ -453,7 +453,7 @@ fn sequence(astra: bool, case: Case) -> R<()> {
         last = Instant::now();
         if astra {
             assert!(
-                log.starts_with("Astra") && log.contains("Tokens") && !log.contains(" · 0 Tokens")
+                log.starts_with("KI-Agent") && log.contains("Tokens") && !log.contains(" · 0 Tokens")
             );
             if i == 0 {
                 assert!(running(&p));

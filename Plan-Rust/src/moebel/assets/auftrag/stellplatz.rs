@@ -397,7 +397,7 @@ mod tests {
                 "{line}"
             );
         }
-        let Some(Task::Astra(t)) = p.cabinet_task_at(
+        let Some(Task::Agent(t)) = p.cabinet_task_at(
             "Schiebe diesen Sessel um 10 cm nach vorne.",
             true,
             Some(pick.clone()),

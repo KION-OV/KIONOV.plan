@@ -52,7 +52,7 @@ pub(super) fn plan() -> (Plan, Context) {
                 },
                 netz::Model {
                     slug: "gpt-6.3-astra".into(),
-                    name: "Astra – Test".into(),
+                    name: "KI-Agent – Test".into(),
                 },
             ],
         ))
@@ -198,12 +198,12 @@ fn astra_auswahl_veraendert_keine_modellfreigabe() {
         labels
     };
     p.konto.profiles=profiles.clone();
-    assert!(render(&mut p).iter().any(|s|s=="Konto 1 für Astra merken"));
+    assert!(render(&mut p).iter().any(|s|s=="Konto 1 für den KI-Agenten merken"));
     profiles[0].astra=true;
-    p.konto.apply_event(Event::AstraChoice(profiles.clone(),0,String::new())).unwrap();
+    p.konto.apply_event(Event::AgentChoice(profiles.clone(),0,String::new())).unwrap();
     assert!(render(&mut p).iter().any(|s|s=="Auswahl aufheben"));
     assert_eq!(p.konto.verified().unwrap().1.slug,was);
-    p.konto.apply_event(Event::AstraChoice(profiles,1,String::new())).unwrap();
+    p.konto.apply_event(Event::AgentChoice(profiles,1,String::new())).unwrap();
     assert!(p.konto.verified().is_none());
     assert!(!p.konto.remote);
 }
@@ -242,6 +242,6 @@ fn astra_auswahl_ersetzt_hinweis_nach_profilladen() {
     konto.astra_notice("Konto wählen".into());
     konto.apply_event(Event::Accounts(vec![], 0, String::new())).unwrap();
     assert_eq!(konto.note, Some(("Konto wählen".into(), true)));
-    konto.apply_event(Event::AstraChoice(vec![], 0, "Auswahl aufgehoben".into())).unwrap();
+    konto.apply_event(Event::AgentChoice(vec![], 0, "Auswahl aufgehoben".into())).unwrap();
     assert_eq!(konto.note, Some(("Auswahl aufgehoben".into(), false)));
 }

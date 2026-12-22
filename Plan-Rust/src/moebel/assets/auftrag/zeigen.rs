@@ -71,7 +71,7 @@ fn schrank_zeigen_drehung_trennwand_und_konflikt() -> R<()> {
     );
     assert!(trail.resolve(start, &[0]).is_none());
     let line = "Dieser Schrank, vier Regalböden";
-    let Some(Task::Astra(target)) = p.cabinet_task_at(line, true, Some(pick.clone())) else {
+    let Some(Task::Agent(target)) = p.cabinet_task_at(line, true, Some(pick.clone())) else {
         panic!()
     };
     let payload = target.payload();

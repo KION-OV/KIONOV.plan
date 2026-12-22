@@ -2,6 +2,7 @@
 //! Projektdateien. Ein Fernauftrag braucht eine aktuelle Freigabe und durchläuft
 //! denselben CAD-Prüfpfad wie der lokale Agent.
 mod auftrag;
+mod anbieter;
 pub(crate) mod astra;
 pub(crate) mod bild;
 mod dialog;
@@ -40,7 +41,7 @@ impl Abbruch {
 }
 enum Event {
     Accounts(Vec<Profile>, usize, String),
-    AstraChoice(Vec<Profile>, usize, String),
+    AgentChoice(Vec<Profile>, usize, String),
     Models(Key, Vec<netz::Model>),
     Test(Key, String, netz::Receipt),
 }
@@ -52,6 +53,9 @@ struct Work {
 }
 #[derive(Default)]
 pub(crate) struct Konto {
+    provider:Option<anbieter::Provider>,
+    draft:anbieter::Provider,
+    first:bool,
     open: bool,
     loaded: bool,
     profiles: Vec<Profile>,
@@ -152,6 +156,7 @@ impl Konto {
         self.note = Some((message, true));
     }
     pub(crate) fn show(&mut self) {
+        self.draft=self.provider.clone().unwrap_or_default();
         self.open = true;
         if !self.loaded && self.work.is_none() && self.active.is_none() {
             self.reload();
@@ -174,14 +179,14 @@ impl Konto {
         );
     }
     fn choose_astra(&mut self, key: Key, remember: bool) {
-        self.start("Astra-Kontowahl wird gespeichert …", false, move |_| {
+        self.start("Kontowahl wird gespeichert …", false, move |_| {
             let (profiles, idx) = sitzung::choose_astra(key, remember)?;
             let info = if remember {
-                format!("Astra verwendet Konto {} auf diesem Gerät.", idx + 1)
+                format!("Der KI-Agent verwendet Konto {} auf diesem Gerät.", idx + 1)
             } else {
-                "Astra-Kontowahl aufgehoben.".into()
+                "Kontowahl aufgehoben.".into()
             };
-            Ok(Event::AstraChoice(profiles, idx, info))
+            Ok(Event::AgentChoice(profiles, idx, info))
         });
     }
     fn signout(&mut self, key: Key) {
@@ -231,7 +236,7 @@ impl Konto {
                     self.note = Some((msg, false))
                 }
             }
-            Event::AstraChoice(accounts, idx, msg) => {
+            Event::AgentChoice(accounts, idx, msg) => {
                 if !self.profile().is_some_and(|old| {
                     accounts.get(idx).is_some_and(|p| p.key == old.key && p.allowed && p.logged_in)
                 }) {

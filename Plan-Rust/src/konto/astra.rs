@@ -2,8 +2,9 @@
 use super::{netz, sitzung, Abbruch, Key, Konto, Resultat};
 const MODEL: &str = "gpt-6.3-astra";
 #[derive(Clone)]
-pub(crate) struct Account(Key, usize);
+pub(crate) struct Account(Option<Key>, usize, Option<super::anbieter::Provider>);
 impl Account {
+    pub(crate) fn endpoint_label(&self)->Option<String>{self.2.as_ref().map(|p|format!("{} · {}",p.label(),p.model))}
     pub(crate) fn number(&self) -> usize { self.1 + 1 }
 }
 impl Konto {
@@ -11,11 +12,13 @@ impl Konto {
         if self.showing() || self.work.is_some() || self.running() {
             return Err("Kontovorgang läuft.".into());
         }
+        if self.manual(){return Err("KI ist ausgeschaltet.".into())}
+        if let Some(p)=self.endpoint_provider(){return Ok(Account(None,0,Some(p.clone())))}
         let (key, index) = sitzung::astra_choice()?;
         if self.loaded && !self.profile().is_some_and(|p| p.key == key && p.allowed && p.logged_in) {
-            return Err("Für Astra das gewünschte Konto wählen oder Konten neu laden.".into());
+            return Err("Für den KI-Agenten das gewünschte Konto wählen oder Konten neu laden.".into());
         }
-        Ok(Account(key, index))
+        Ok(Account(Some(key), index,None))
     }
 }
 #[cfg(test)]
@@ -33,7 +36,7 @@ pub(crate) fn test_account(k: &Konto) -> Resultat<Account> {
         .get(n)
         .filter(|p| p.allowed && p.logged_in)
         .ok_or("Kein aktives Konto an dieser Position.")?;
-    Ok(Account(p.key.clone(), n))
+    Ok(Account(Some(p.key.clone()), n,None))
 }
 #[derive(Default)]
 pub(crate) struct Cancel(Abbruch);
@@ -52,8 +55,8 @@ impl Account {
     #[cfg(test)]
     pub(crate) fn test_layout(&self,rules:&str,instruction:&str)->Resultat<Reply>{
         let cancel=Abbruch::default();
-        let token=sitzung::access(&self.0,&cancel)?;
-        if !netz::models(&token)?.iter().any(|m|m.slug==MODEL) {return Err("Astra nicht verfügbar.".into())}
+        let token=sitzung::access(self.0.as_ref().ok_or("Konto fehlt.")?,&cancel)?;
+        if !netz::models(&token)?.iter().any(|m|m.slug==MODEL) {return Err("GPT-6.3 Astra nicht verfügbar.".into())}
         let (text,r)=netz::measured(&token,MODEL,rules,instruction,&cancel)?;
         if !r.model.as_deref().is_some_and(|m|m.starts_with(MODEL)){return Err("Antwortmodell nicht bestätigt.".into())}
         Ok(Reply{text,tokens:r.tokens.map_or(0,|(a,b)|a.saturating_add(b))})
@@ -67,10 +70,12 @@ impl Account {
         done: impl Fn(usize, Resultat<Reply>) + Sync,
     ) -> Resultat<()> {
         let cancel = stop.0.clone();
-        let token = sitzung::astra_access(&self.0, &cancel)?;
+        let token = if let Some(key)=&self.0{
+        let token = sitzung::astra_access(key, &cancel)?;
         if !netz::models(&token)?.iter().any(|m| m.slug == MODEL) {
-            return Err("Astra ist für dieses Konto nicht verfügbar.".into());
+            return Err("GPT-6.3 Astra ist für dieses Konto nicht verfügbar.".into());
         }
+        Some(token)}else{None};
         cancel.check()?;
         std::thread::scope(|s| {
             for index in 0..if parallel { 2 } else { 1 } {
@@ -80,7 +85,8 @@ impl Account {
  let res=(||{
  cancel.check()?;
  let rules=match subject{Subject::Wall=>RULES,Subject::Slab=>SLAB_RULES,Subject::Kitchen=>crate::moebel::kueche::RULES,Subject::Cabinet=>crate::moebel::schrank::RULES};
- let (text,r)=netz::measured(token,MODEL,&format!("{role}\n{rules}"),data,cancel)?;
+ if let Some(server)=&self.2{return server.ask(&format!("{role}\n{rules}"),data,cancel)}
+ let (text,r)=netz::measured(token.as_ref().ok_or("Konto fehlt.")?,MODEL,&format!("{role}\n{rules}"),data,cancel)?;
  cancel.check()?;
  if matches!(subject,Subject::Kitchen|Subject::Cabinet) && r.model.is_none(){return Err("Antwortmodell nicht bestätigt.".into())}
  if r.model.as_deref().is_some_and(|m|!m.starts_with(MODEL)){return Err("Abweichendes Antwortmodell.".into())}

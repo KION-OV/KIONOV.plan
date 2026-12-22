@@ -31,7 +31,7 @@ impl Konto {
     ) -> Resultat<Approval> {
         let (key, model) = self.external_target()?;
         if !model.slug.to_lowercase().contains("astra") {
-            return Err("Für den Entwurf unter KI und Konto Astra wählen und testen.".into());
+            return Err("Für den Entwurf unter KI und Konto GPT-6.3 Astra wählen und testen.".into());
         }
         if task.trim().is_empty() || task.len() > 1600 {
             return Err(

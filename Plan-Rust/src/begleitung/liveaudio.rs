@@ -437,7 +437,7 @@ pub(super) fn run_probe(
             result = Some(work);
         }
         // Wie in der Mikrofonverbindung weiter Audio in Echtzeit senden,
-        // während Astra, Kontrolle und Trassensuche an der Wand arbeiten.
+        // während KI-Agent, Kontrolle und Trassensuche an der Wand arbeiten.
         if let (Some((_,rx)),Some(expected))=(&channels,&pending) {
             match rx.try_recv(){
                 Ok((id,report)) if &id==expected=>{

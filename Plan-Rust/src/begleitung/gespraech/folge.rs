@@ -1,5 +1,5 @@
 //! Wandauftrag, Elektrokoordination und optionale Küchenplanung. Nur die
-//! Wandaufgabe geht an Astra. Die Folgeschritte verwenden lokale Modelldaten.
+//! Wandaufgabe geht an den KI-Agenten. Die Folgeschritte verwenden lokale Modelldaten.
 use super::*;
 
 #[cfg(test)]

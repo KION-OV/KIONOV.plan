@@ -9,7 +9,7 @@
 > Mach aus der Wand zwischen Küche und Wohnen im EG eine tragende Innenwand mit 25 cm Ziegel und Tür mittig 90 cm und prüfe den Anschluss an die Decke, dann verlege die Leitung neben den Sturz, danach Küche im EG Modul drei mit vier Holzschubkästen und Kastentiefe 45 cm und Front U702 und Rahmen WISA-Birch Premium 15 mm und Boden Garnica Efficiency Poplar 8 mm.
 
 1. Der [Raumbezug](../../src/begleitung/gespraech/raumbezug.rs) braucht eine eindeutige gemeinsame Trennwand und eine modulare Küchenzeile auf demselben Geschoss. Vor der ersten Änderung baut CAD die gewünschten Küchenteile probeweise im Speicher auf. Ungültige Plattendicken, fehlende Geschosse und doppelte Modulaufträge stoppen den gesamten Ablauf.
-2. Der Monitor zeigt den Elektroschritt und das anschließende Küchenmodul. Beim Wechsel ins OG bleibt das EG gebunden. Im Astra-Modus erhält die Wandplanung den Wandteil mit seinem Modellkontext. Die Zuordnung der Räume, die Elektrokoordination und die Auslegung der Küchenteile bleiben lokal.
+2. Der Monitor zeigt den Elektroschritt und das anschließende Küchenmodul. Beim Wechsel ins OG bleibt das EG gebunden. Im KI-Modus erhält die Wandplanung den Wandteil mit seinem Modellkontext. Die Zuordnung der Räume, die Elektrokoordination und die Auslegung der Küchenteile bleiben lokal.
 3. Die [Auftragsfolge](../../src/begleitung/gespraech/folge.rs) akzeptiert eine mitverschobene Küche nur mit dem dokumentierten Vorher-Nachher-Paar der Wandänderung. Manuelle Änderungen während der Umleitung stoppen die ausstehenden Schritte. Bereits übernommene Schritte bleiben erhalten. Am neuen Stellplatz prüft die Werkstatt nochmals den Auszugsraum. Wenn dieser fehlt, bleiben Wand und Leitung bearbeitet und die Schubkästen unverändert.
 4. „Und dort wie viel Stauraum?“ fragt die Innenmaße von M03 ab. „Küche zurück“ nimmt nur den Küchenschritt zurück. „Letzten KI-Schritt zurück“ arbeitet die hier ausgeführten Änderungen in umgekehrter Reihenfolge ab. Nach jeder Rücknahme bleibt die Zeichnung im OG bestehen.
 
@@ -26,7 +26,7 @@ Die drei Gewerke werden nacheinander übernommen. Eine Durchbruchsanfrage bleibt
 
 Der [Katalog](../../src/moebel/werkstatt/lieferanten.rs) enthält eine Auswahl ganzzahliger Nenndicken bis 30 mm. Die Materialwahl ändert keine Maße von selbst. So bleibt ein 8-mm-Boden nach dem Wechsel auf WISA bis zur Wahl einer passenden Dicke gesperrt. Die Quellen in Teile.csv verweisen auf die Produktangaben. Lieferbarkeit, tatsächliche Dicke, Faserrichtung, Belastbarkeit und Eignung für den Einbauort im Betrieb prüfen. Die Produktauswahl weist keine Herstellerfreigabe nach.
 
-Im Zeichendialog nach dem Einsetzen der Holzkästen funktioniert „Küche im EG Modul drei Rahmen WISA-Birch Premium 15 mm und Boden Garnica Efficiency Poplar 8 mm“. Italienisch „Cucina al piano terra modulo tre telaio WISA Birch Premium 15 mm e fondo Garnica Efficiency Poplar 8 mm“. Beide Teile des Auftrags werden gemeinsam übernommen oder verworfen. Auch bei ausgewähltem Astra verarbeitet der lokale Katalog diese festen Produktangaben. Die Herstellerbezeichnungen wurden als Text getestet.
+Im Zeichendialog nach dem Einsetzen der Holzkästen funktioniert „Küche im EG Modul drei Rahmen WISA-Birch Premium 15 mm und Boden Garnica Efficiency Poplar 8 mm“. Italienisch „Cucina al piano terra modulo tre telaio WISA Birch Premium 15 mm e fondo Garnica Efficiency Poplar 8 mm“. Beide Teile des Auftrags werden gemeinsam übernommen oder verworfen. Auch bei ausgewähltem KI-Agenten verarbeitet der lokale Katalog diese festen Produktangaben. Die Herstellerbezeichnungen wurden als Text getestet.
 
 ## Holzschubkästen
 
@@ -44,7 +44,7 @@ Sechs zusätzliche Varianten enthalten die Holzbaugruppe bereits beim Einsetzen.
 | Und dort nur Fronten | Die Kastenbaugruppen von M03 entfernen. Die Fronten bleiben erhalten. |
 | Letzte Küchenänderung zurück | Die letzte Änderung an der Küche zurücknehmen. |
 
-Italienisch etwa „Cucina al piano terra modulo tre con quattro cassetti in legno e profondità cassetti 45 cm e frontale U702“ und „E nello stesso modulo misure interne?“. Die Maße werden lokal aus den Platten berechnet. Für die Textaufträge mit Astra wertet der Rust-Kern nur die vorgesehenen Datenfelder aus.
+Italienisch etwa „Cucina al piano terra modulo tre con quattro cassetti in legno e profondità cassetti 45 cm e frontale U702“ und „E nello stesso modulo misure interne?“. Die Maße werden lokal aus den Platten berechnet. Für die Textaufträge mit dem KI-Agenten wertet der Rust-Kern nur die vorgesehenen Datenfelder aus.
 
 **Rechenbeispiel** für M03 mit 900 mm Breite und 630 mm Tiefe. Die beiden 19-mm-Korpusseiten und je 15 mm seitlicher Freiraum ergeben 832 mm Kastenbreite. Nach Abzug von je 15 mm für die beiden Kastenseiten bleiben innen 802 mm. Die 450 mm Kastentiefe ergeben 420 mm innen. Die lichten Höhen betragen 135, 153, 152 und 136 mm. Die 194,0 Liter sind das geometrische Volumen vor Beschlägen und Einsätzen.
 
@@ -93,11 +93,11 @@ Im geöffneten Editor unter **Konstruktion** das Modul auswählen. **Eigenes Fro
 | Und dort 80 cm breit. | Breite von 900 auf 800 mm ändern. Die ganze Zeile wird um 100 mm kürzer und behält ihren Mittelpunkt. Anschlüsse erneut prüfen. |
 | Letzte Küchenänderung zurück. | Nur die letzte Änderung dieser Folge zurücknehmen. Ein zweiter Aufruf stellt den Ausgangszustand wieder her. |
 
-Italienisch funktioniert zum Beispiel mit „Cucina al piano terra, modulo tre con quattro cassetti e frontale U702.“ und „E nello stesso modulo largo 80 cm.“. Zurück mit „Annulla l'ultima modifica della cucina.“. Lokal funktionieren diese festen Formulierungen mit ganzzahligen cm oder mm. Für andere Formulierungen nach Geschoss und Modulnummer das Astra-Gespräch verwenden.
+Italienisch funktioniert zum Beispiel mit „Cucina al piano terra, modulo tre con quattro cassetti e frontale U702.“ und „E nello stesso modulo largo 80 cm.“. Zurück mit „Annulla l'ultima modifica della cucina.“. Lokal funktionieren diese festen Formulierungen mit ganzzahligen cm oder mm. Für andere Formulierungen nach Geschoss und Modulnummer das KI-Gespräch verwenden.
 
 Das Geschoss kann entfallen, wenn die Küche im sichtbaren Geschoss liegt. Der [Dialog](../../src/moebel/werkstatt/kueche.rs) braucht dort genau eine modulare Küchenzeile. Pro Auftrag ist ein Modul möglich. Gerätenischen und Kaufkorpusse sind ausgenommen. Fachböden sind nur für dafür vorgesehene Korpusse verfügbar. Das gezielte Rückgängigmachen merkt sich höchstens 24 Schritte in der aktuellen Sitzung und prüft erneut die Möbelfassung und den Stellplatz.
 
-Bei aktivem Astra gehen der Änderungstext hinter der Modulnummer, Sprache, Modulnummer, Typ, Breite, Anzahl und die Dekorauswahl an das im CAD gewählte Konto. Keine Pläne oder Projektdateien. Im Parallelmodus müssen Planung und Kontrolle übereinstimmen. Die Anwendung prüft erkennbare lokale Befehle zusätzlich gegen den Modellvorschlag. Die [Dialogtests](../../src/begleitung/gespraech/kuechenprobe.rs) prüfen auch widersprüchliche Antworten und nachträglich geänderte Möbel. Der über das CAD-Konto separat gestartete Test `kueche_live_astra_h1` prüft den Textweg mit einem synthetischen Auftrag.
+Bei aktivem KI-Agenten gehen der Änderungstext hinter der Modulnummer, Sprache, Modulnummer, Typ, Breite, Anzahl und die Dekorauswahl an das im CAD gewählte Konto. Keine Pläne oder Projektdateien. Im Parallelmodus müssen Planung und Kontrolle übereinstimmen. Die Anwendung prüft erkennbare lokale Befehle zusätzlich gegen den Modellvorschlag. Die [Dialogtests](../../src/begleitung/gespraech/kuechenprobe.rs) prüfen auch widersprüchliche Antworten und nachträglich geänderte Möbel. Der über das CAD-Konto separat gestartete Test `kueche_live_astra_h1` prüft den Textweg mit einem synthetischen Auftrag.
 
 ## Zuschnitt vorbereiten
 

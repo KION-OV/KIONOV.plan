@@ -435,14 +435,14 @@ fn gpt_live_unrecognized_target_blocks_followups() -> R<()> {
 
 #[test]
 #[cfg(windows)]
-#[ignore = "GPT-Live 1.1 + zwei Astra-Anfragen am synthetischen Hanghaus"]
+#[ignore = "GPT-Live 1.1 + zwei Modellanfragen am synthetischen Hanghaus"]
 fn gpt_live_astra_hanghaus() -> R<()> {
     gpt_live_astra_order(false)
 }
 
 #[test]
 #[cfg(windows)]
-#[ignore = "GPT-Live 1.1 + zwei Astra-Anfragen · italienischer Wandauftrag"]
+#[ignore = "GPT-Live 1.1 + zwei Modellanfragen · italienischer Wandauftrag"]
 fn gpt_live_astra_hanghaus_it() -> R<()> {
     gpt_live_astra_order(true)
 }
@@ -505,7 +505,7 @@ fn gpt_live_astra_order(it:bool) -> R<()> {
     let timer=Instant::now();
     while p.live.talk.job.is_some() {
         p.tick_talk(&c)?;
-        if timer.elapsed()>Duration::from_secs(120){return Err("Astra-Zeitlimit".into());}
+        if timer.elapsed()>Duration::from_secs(120){return Err("KI-Zeitlimit".into());}
         std::thread::sleep(Duration::from_millis(30));
     }
     println!("{:?}",p.live.talk.log);
@@ -1323,14 +1323,14 @@ fn pointer_question_preserves_agent_and_drawing() -> R<()> {
 
 #[cfg(windows)]
 #[test]
-#[ignore = "Gespeichertes Astra-Konto, synthetisches Audio und Hanghaus, keine Mikrofonaufnahme"]
+#[ignore = "Gespeichertes KI-Konto, synthetisches Audio und Hanghaus, keine Mikrofonaufnahme"]
 fn live_spoken_hanghaus_parallel() -> R<()> {
     parallel_hanghaus(false)
 }
 
 #[cfg(windows)]
 #[test]
-#[ignore = "Kostenpflichtige OpenAI API und gespeichertes Astra-Konto, nur synthetisches Hanghaus"]
+#[ignore = "Kostenpflichtige OpenAI API und gespeichertes KI-Konto, nur synthetisches Hanghaus"]
 fn live_transcribe_and_astra_parallel() -> R<()> {
     parallel_hanghaus(true)
 }

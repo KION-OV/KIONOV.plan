@@ -113,7 +113,7 @@ fn door_width_question_while_drawing() -> R<()> {
         let (c, mut p) = ready(it)?;
         let before = door(&p);
         let eg = p.book.plan(&p.doc, before.host).clone();
-        p.live.talk.local = false; // Dieselbe Maßprüfung auch bei aktiver Astra-Bearbeitung.
+        p.live.talk.local = false; // Dieselbe Maßprüfung auch bei aktiver KI-Bearbeitung.
         send(
             &c,
             &mut p,

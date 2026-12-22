@@ -508,11 +508,11 @@ impl Plan {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let fern = self.konto.remote;
+                let fern = self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual());
                 if ui
-                    .add(Button::new(txt(if fern { "Extern · ChatGPT" } else { "Lokal" })).frame(false))
+                    .add(Button::new(txt(self.konto.provider_label())).frame(false))
                     .on_hover_text(if fern {
-                        "Externer Dienst. Vor jedem Senden siehst du den Ausschnitt und gibst ihn frei. Klick öffnet „KI und Konto“."
+                        "Anbieter für Planaufträge auswählen. Klick öffnet „KI und Konto“."
                     } else {
                         "Die KI rechnet auf diesem Rechner. Es wird nichts übertragen. Klick öffnet „KI und Konto“."
                     })
@@ -522,7 +522,7 @@ impl Plan {
                 }
             });
         });
-        if !self.konto.remote {
+        if !self.konto.remote && !self.konto.configured() {
             let da = *self.rahmen.agent.modell.get_or_insert_with(crate::lokal::available);
             if !da {
                 ui.label(txt(
@@ -824,7 +824,7 @@ impl Plan {
                 let direkt = self.direct_hint();
                 let text = if direkt {
                     "Direkt ausführen"
-                } else if self.konto.remote {
+                } else if self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual()) {
                     "Daten prüfen"
                 } else {
                     "Senden"
@@ -834,7 +834,7 @@ impl Plan {
                     .inner
                     .on_hover_text(if direkt {
                         "Exakter Maßbefehl ohne Sprachmodell. Du siehst die Änderung zuerst als Vorschlag."
-                    } else if self.konto.remote {
+                    } else if self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual()) {
                         "Zeigt den Ausschnitt, bevor etwas gesendet wird."
                     } else {
                         "Lokal berechnen. Geändert wird erst nach deiner Zustimmung."

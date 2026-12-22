@@ -258,7 +258,7 @@ impl Plan {
                 )
                 .clicked();
         });
-        if !self.talking() && ui.add_enabled(d.next==d.original,Button::new("Mit Astra bearbeiten"))
+        if !self.talking() && ui.add_enabled(d.next==d.original,Button::new("Mit dem KI-Agenten bearbeiten"))
             .on_hover_text("ChatGPT-Plan · Schichtmaße und letzte fünf Dialoge · direkte Änderungen mit Rücknahme")
             .clicked() {
             if let Err(e)=self.start_slab_talk(d.roof, d.fixed_floor) {self.note(e,true);}

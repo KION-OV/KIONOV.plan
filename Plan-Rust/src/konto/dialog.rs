@@ -54,11 +54,11 @@ fn policy(ui: &mut Ui) {
     }
 }
 impl Konto {
-    fn details(&mut self, ui: &mut Ui) {
+    pub(super) fn details(&mut self, ui: &mut Ui) {
         ui.label(bold("Planungsassistent", 15.));
         ui.horizontal(|ui| {
             if ui
-                .selectable_label(!self.remote, "Auf diesem Gerät")
+                .selectable_label(!self.remote, "Planungs-KI aus")
                 .clicked()
             {
                 self.remote = false
@@ -73,7 +73,7 @@ impl Konto {
             }
         });
         ui.label(txt(if self.remote{"Vor jeder Übermittlung prüfst du den Ausschnitt. Die Modelländerung braucht eine eigene Freigabe."}
-            else{"Lokale KI und Maßbefehle bleiben auf dem Gerät. Die Zeichnung lässt sich jederzeit von Hand bearbeiten."}));
+            else{"Maßbefehle bleiben auf dem Gerät. Die Zeichnung lässt sich jederzeit von Hand bearbeiten."}));
         ui.add_space(5.);
         ui.separator();
         ui.add_space(4.);
@@ -134,11 +134,11 @@ impl Konto {
                 ui.horizontal_wrapped(|ui| {
                     let n = self.index + 1;
                     if profile.astra {
-                        ui.colored_label(TEAL, format!("Astra · Konto {n}"));
+                        ui.colored_label(TEAL, format!("KI-Agent · Konto {n}"));
                         if ui.button("Auswahl aufheben").clicked() {
                             self.choose_astra(profile.key.clone(), false);
                         }
-                    } else if ui.button(format!("Konto {n} für Astra merken"))
+                    } else if ui.button(format!("Konto {n} für den KI-Agenten merken"))
                         .on_hover_text("Nur auf diesem Gerät. Das Gespräch startet separat.")
                         .clicked()
                     {
@@ -252,7 +252,7 @@ impl Konto {
                 .max_height((size.y - 245.).max(176.))
                 .show(ui, |ui| {
                     ui.add_enabled_ui(self.work.is_none() && !self.running(), |ui| {
-                        self.details(ui)
+                        if self.configured(){self.settings(ui)}else{self.details(ui)}
                     });
                 });
             if let Some(t) = &self.work {
@@ -287,20 +287,20 @@ impl Plan {
         let resp=modal("einmalige-chatgpt-freigabe").show(c,|ui|{
             ui.set_width((size.x-76.).clamp(280.,630.));
             ui.spacing_mut().item_spacing.y=7.;
-            ui.label(txt(format!("ChatGPT   ·   {}   ·   {}",self.konto.profile().map_or("",|p|&p.name),p.model.name)));
+            if let Some(server)=&p.server{ui.label(format!("{} · {} · {}",server.label(),server.base,server.model));}else{ui.label(txt(format!("ChatGPT   ·   {}   ·   {}",self.konto.profile().map_or("",|p|&p.name),p.model.name)));}
             let mut close=head(ui,"Übermittlung prüfen");
             let info=if p.group.is_some(){"Nur Anzahl und Auftrag"}else if p.source.is_some() && p.focus{"Ausgewählter Ausschnitt"}else{"CAD-Kontext und Auftrag"};
             ui.label(bold(format!("{info}   ·   {} Byte Nutzdaten",p.payload.len()),14.));
             ScrollArea::vertical().id_salt("chatgpt-ausschnitt").max_height((size.y-330.).max(120.)).show(ui,|ui|{
-                ui.label("Dieser Inhalt geht einmalig an OpenAI. Bitte prüfe auch eigene Texte und Maße.");
+                ui.label("Dieser Inhalt geht einmalig an den angezeigten Anbieter. Bitte prüfe auch eigene Texte und Maße.");
                 code(ui,&p.payload);
                 ui.collapsing("Mitgesendete Werkzeuganweisung",|ui|code(ui,&p.rules));
-                ui.label(txt(format!("Modell {}   ·   Streaming   ·   store = false",p.model.slug)));
+                if p.server.is_none(){ui.label(txt(format!("Modell {}   ·   Streaming   ·   store = false",p.model.slug)));}
             });
-            ui.separator();policy(ui);
+            ui.separator();if p.server.is_none(){policy(ui);}
             ui.add_space(6.);
             ui.horizontal_wrapped(|ui|{
-                send=primary(ui,"Einmal an ChatGPT senden");
+                send=primary(ui,if p.server.is_some(){"Einmal an Modell senden"}else{"Einmal an ChatGPT senden"});
                 close|=ui.button("Zurück zum Bearbeiten").clicked();
             });
             close

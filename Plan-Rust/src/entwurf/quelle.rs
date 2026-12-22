@@ -243,7 +243,7 @@ impl Photo {
             let (a, b) = if i < 2 { (y0, y1) } else { (x0, x1) };
             if lo > a + (b - a) * 0.12 || hi < b - (b - a) * 0.12 {
                 return Err(
-                    "Rechteckige Außenkanten nicht eindeutig. Bild prüfen oder Astra verwenden."
+                    "Rechteckige Außenkanten nicht eindeutig. Bild prüfen oder den KI-Agenten verwenden."
                         .into(),
                 );
             }

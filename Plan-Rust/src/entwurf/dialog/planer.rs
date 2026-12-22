@@ -1,4 +1,4 @@
-//! Astra erhält nur den Auftragstext. Die Geometrie entsteht im lokalen CAD-Kern.
+//! Der KI-Agent erhält nur den Auftragstext. Die Geometrie entsteht im lokalen CAD-Kern.
 use super::*;
 use varianten::{Brief, Review};
 
@@ -141,7 +141,7 @@ impl Studio {
         let stated = crate::gelaende::erdarbeit::entwurfsort::window_minimum(&self.brief)?;
         let extracted = Brief::parse(&brief)?.clearance;
         if stated != extracted && !stated.zip(extracted).is_some_and(|(a,b)| (a-b).abs() < 1e-9) {
-            return Err("Geländeabstand im Auftrag und in der Astra-Antwort abgleichen. Bitte z. B. „Geländeabstand 90 cm“ angeben.".into());
+            return Err("Geländeabstand im Auftrag und in der KI-Antwort abgleichen. Bitte z. B. „Geländeabstand 90 cm“ angeben.".into());
         }
         if goal == Goal::Auto {
             goal = self.objective;
@@ -160,7 +160,7 @@ impl Studio {
     pub(super) fn planner_ui(&mut self, ui: &mut Ui, p: &Plan) -> R<bool> {
         ui.separator();
         if let Some(original) = &self.original {
-            ui.collapsing("Astra · ursprünglicher Auftrag", |ui| {
+            ui.collapsing("KI-Agent · ursprünglicher Auftrag", |ui| {
                 ui.label(original);
             });
         }
@@ -192,8 +192,8 @@ impl Studio {
             self.compare = true;
             return Ok(true);
         }
-        ui.small("Astra liest das Ziel aus dem Text. Ohne Ziel im Text gilt die Auswahl oben.");
-        if ui.button("Astra · Varianten aus Text").on_hover_text("Nur den Text mit dem gewünschten Planungsziel senden. Grundrisse und Vergleich entstehen lokal.").clicked(){
+        ui.small("Der KI-Agent liest das Ziel aus dem Text. Ohne Ziel im Text gilt die Auswahl oben.");
+        if ui.button("KI-Agent · Varianten aus Text").on_hover_text("Nur den Text mit dem gewünschten Planungsziel senden. Grundrisse und Vergleich entstehen lokal.").clicked(){
             self.dimensions()?;
             let payload:Arc<[u8]>=Arc::default();
             let a=p.konto.stage_concept(RULES,self.brief.clone(),Arc::clone(&payload))?;
@@ -265,12 +265,12 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Astra · synthetischer italienischer Raumauftrag, gespeichertes CAD-Konto"]
+    #[ignore = "KI-Agent · synthetischer italienischer Raumauftrag, gespeichertes CAD-Konto"]
     fn live_terrain_window_variants() -> R<()> {
         let (mut p,mut s) = scene();
         s.brief = format!("{WISH} Finestre almeno 95 cm sopra il terreno.");
         let response = p.konto.astra_account()?.test_layout(RULES,&s.brief)?;
-        println!("Astra · {} Tokens · {}",response.tokens,response.text);
+        println!("KI-Agent · {} Tokens · {}",response.tokens,response.text);
         s.plan_response(&p,&response.text)?;
         assert_eq!(s.variants.len(),3);
         for variant in &s.variants {
@@ -455,11 +455,11 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "Echte Astra-Anfrage mit synthetischem italienischen Raumprogramm"]
+    #[ignore = "Echte Modellanfrage mit synthetischem italienischen Raumprogramm"]
     fn live_variants() -> R<()> {
         let (p, s) = scene();
         let reply = crate::konto::astra::test_account(&p.konto)?.test_layout(RULES, WISH)?;
-        println!("Astra · {} Tokens", reply.tokens);
+        println!("KI-Agent · {} Tokens", reply.tokens);
         compare(p, s, &reply.text)
     }
 }

@@ -1002,7 +1002,7 @@ impl Plan {
                 return Some(Task::Done(Err(stellplatz::hint(it))));
             }
             return Some(if astra {
-                Task::Astra(Box::new(target))
+                Task::Agent(Box::new(target))
             } else {
                 Task::Done(target.apply(self, stellplatz::change(delta)))
             });
@@ -1030,7 +1030,7 @@ impl Plan {
                 return Some(Task::Done(Err(error(it))));
             };
             return Some(if astra {
-                Task::Astra(Box::new(target))
+                Task::Agent(Box::new(target))
             } else {
                 Task::Done(target.apply(self, c))
             });
@@ -1048,7 +1048,7 @@ impl Plan {
                         || c.sichtkante_mm.is_some()
                         || c.offene_traeger.is_some())
                 {
-                    Task::Astra(Box::new(target))
+                    Task::Agent(Box::new(target))
                 } else {
                     Task::Done(target.apply(self, c))
                 },
@@ -1072,7 +1072,7 @@ impl Plan {
                 return Some(Task::Done(Err(error(it))));
             };
             return Some(if astra {
-                Task::Astra(Box::new(target))
+                Task::Agent(Box::new(target))
             } else {
                 Task::Done(target.apply(self, c))
             });
@@ -1083,7 +1083,7 @@ impl Plan {
                 return Some(Task::Done(Err(error(it))));
             };
             return Some(if astra {
-                Task::Astra(Box::new(target))
+                Task::Agent(Box::new(target))
             } else {
                 Task::Done(target.apply(self, c))
             });
@@ -1219,7 +1219,7 @@ impl Plan {
             return Some(Task::Done(Err(error(it))));
         }
         if astra {
-            return Some(Task::Astra(Box::new(target)));
+            return Some(Task::Agent(Box::new(target)));
         }
         Some(Task::Done(
             local(action, target.bay())

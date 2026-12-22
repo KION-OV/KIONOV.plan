@@ -43,7 +43,7 @@ fn schrank_breite_speichern_und_dialog() -> R<()> {
     let base = p.book.volumes.furniture.clone();
     assert!(!serde_json::to_string(&base).unwrap().contains("fixed_mm"));
     let cmd = "Mach diese Spalte 48 cm breit.";
-    let Some(Task::Astra(a)) = p.cabinet_task(cmd, true) else {
+    let Some(Task::Agent(a)) = p.cabinet_task(cmd, true) else {
         panic!()
     };
     for json in [

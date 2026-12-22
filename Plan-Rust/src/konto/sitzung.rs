@@ -176,7 +176,7 @@ impl Records {
 }
 // Die Nummer ist ausschließlich eine Anzeige. Eine neue Anmeldung oder ein
 // Widerruf entwertet den alten Schlüssel, auch bei gleicher E-Mail-Adresse.
-const PICK: &str = "Bitte das gewünschte Konto für Astra festlegen.";
+const PICK: &str = "Bitte das gewünschte Konto für den KI-Agenten festlegen.";
 impl Records {
     fn grant(&self, idx: usize) -> Resultat<Key> {
         let row = self.accounts.get(idx).ok_or(LOGIN)?;

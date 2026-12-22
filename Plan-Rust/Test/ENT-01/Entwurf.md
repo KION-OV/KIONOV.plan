@@ -19,13 +19,13 @@ Mit **Lokal entwerfen** das Raumprogramm auswerten. Alternativ eine kontrastreic
 
 **Ins Modell übernehmen** überträgt das Grundstück mit den originalen Geländepunkten, das Erdgeschoss und die Bodenplatte gemeinsam in die 3D-Ansicht. Strg+Z nimmt die Übernahme zurück. Die Kontrolldatei und eingestellte Toleranz gehören zum Importdialog und werden nicht als Gutachten im Modell abgelegt. Die Arbeitsweise ersetzt weder die Planung der Gründung noch die Berechnung des Aushubs.
 
-### Varianten mit Astra und von Hand
+### Varianten mit dem KI-Agenten und von Hand
 
-Im Textentwurf oder bei einem fixierten rechteckigen Skizzenumriss **Variantenplanung** öffnen. Unter **Astra · Varianten aus Text** gehen nur der angezeigte Text und die Fachanweisung an das gewählte, getestete Astra-Modell. Die Vorschau der Übertragung zeigt den vollständigen Auftrag. Keine vertraulichen Angaben in den Text aufnehmen. Grundstück, Höhen und Bild werden bei diesem Befehl nicht automatisch mitgesendet.
+Im Textentwurf oder bei einem fixierten rechteckigen Skizzenumriss **Variantenplanung** öffnen. Unter **KI-Agent · Varianten aus Text** gehen nur der angezeigte Text und die Fachanweisung an das gewählte, getestete KI-Modell. Die Vorschau der Übertragung zeigt den vollständigen Auftrag. Keine vertraulichen Angaben in den Text aufnehmen. Grundstück, Höhen und Bild werden bei diesem Befehl nicht automatisch mitgesendet.
 
 > Voglio un soggiorno di 24 m², una cucina di 12 m², una camera da letto di 16 m² e un bagno di 8 m². Ingresso a ovest. Riduci al minimo il dislivello tra ingresso e terreno.
 
-Astra übersetzt den Wunsch in ein deutsches Raumprogramm und ein Ziel. Ein ausdrücklich genanntes Ziel hat Vorrang vor der Auswahl im Dialog. Das interpretierte Programm lässt sich direkt bearbeiten. Der ursprüngliche Text ist nach erfolgreicher Auswertung bis zur Bearbeitung aufklappbar. Wenn die Auswertung scheitert, bleiben Eingabe und bisherige Variante erhalten.
+Der KI-Agent übersetzt den Wunsch in ein deutsches Raumprogramm und ein Ziel. Ein ausdrücklich genanntes Ziel hat Vorrang vor der Auswahl im Dialog. Das interpretierte Programm lässt sich direkt bearbeiten. Der ursprüngliche Text ist nach erfolgreicher Auswertung bis zur Bearbeitung aufklappbar. Wenn die Auswertung scheitert, bleiben Eingabe und bisherige Variante erhalten.
 
 Für denselben Versuch ohne Konto **Wohnen 24 m², Küche 12 m², Schlafen 16 m², Bad 8 m², Eingang West** eingeben, **Eingang am Gelände** wählen und **Varianten lokal berechnen** drücken. Das ersetzt die bisherigen Vorschauen. Das aktive Projekt bleibt bis zur Übernahme unverändert. **Ins Modell übernehmen** überträgt die ausgewählte Variante als rücknehmbaren Schritt.
 
@@ -35,7 +35,7 @@ Die gewünschte Eingangsseite hat Vorrang. **Wenig Flurfläche** vergleicht die 
 
 Bei geprüfter Lage und Höhe sucht der lokale Entwurf in bis zu acht Grundrissen mit zwei Flurtypen und vier Orientierungen. Zuerst zählt die ausdrücklich gewünschte Eingangsseite, dann der kleinste maximale Höhenunterschied an den Außentüren in gerundeten Millimetern. Bei Gleichstand entscheidet die bisherige Grundrissbewertung. Bis zu drei gültige Varianten stehen zur Auswahl. Die Suche optimiert weder die gesamte Erschließung noch den Aushub.
 
-**Flächenvergleich** zeigt unter **Max. |Δ|** den größten absoluten Abstand zwischen OK EG und Gelände. **Eingang am Hang** zeigt Minimum und Maximum über die gesamte Außenkante sowie die Werte an den Pfosten und die Geländehöhe in der Mitte. Die Auswertung gilt auch bei manueller Korrektur oder einem Entwurf aus einer Skizze oder von Astra. Die Höhenberechnung bleibt lokal. Fehlt ein Geländewert oder eine Außentür, bleibt der Vergleichswert offen. Ohne Lagekontrolle bleibt die Grundrissreihenfolge unverändert.
+**Flächenvergleich** zeigt unter **Max. |Δ|** den größten absoluten Abstand zwischen OK EG und Gelände. **Eingang am Hang** zeigt Minimum und Maximum über die gesamte Außenkante sowie die Werte an den Pfosten und die Geländehöhe in der Mitte. Die Auswertung gilt auch bei manueller Korrektur oder einem Entwurf aus einer Skizze oder vom KI-Agenten. Die Höhenberechnung bleibt lokal. Fehlt ein Geländewert oder eine Außentür, bleibt der Vergleichswert offen. Ohne Lagekontrolle bleibt die Grundrissreihenfolge unverändert.
 
 Der Vorschlag **OK EG auf … m setzen** verwendet die Mitte zwischen der höchsten und tiefsten der ausgewerteten Geländehöhen. Er erscheint bei geprüfter Lage und einer Verbesserung auf ganze Millimeter. Die Wahl verschiebt den Höhenbezug für den gesamten Entwurf. Nach Änderungen von Lage oder Höhe werden die Vergleichswerte neu berechnet. Die Buchstaben der Varianten bleiben dabei erhalten. Podest, Türschwelle, Gefälle der Zuwegung und Entwässerung müssen separat geplant werden.
 
@@ -51,7 +51,7 @@ Nach der Übernahme sind die einzelnen Wandstücke im CAD editierbar. Der Bogen 
 
 ## Lokale Spracheingabe
 
-**Raumwünsche diktieren** startet die kurze lokale Aufnahme. Der erkannte Text lässt sich berichtigen, verwerfen, ergänzen oder als neuer Auftrag einsetzen. Bei **Ergebnis verwerfen** endet die bereits gestartete Aufnahme regulär. Die Anwendung ignoriert das Resultat. Ein Diktat löst keine Übermittlung an Astra aus. Whisper benötigt die lokalen Bibliotheken und das Sprachmodell. Ohne diese Komponenten bleibt die Texteingabe verfügbar.
+**Raumwünsche diktieren** startet die kurze lokale Aufnahme. Der erkannte Text lässt sich berichtigen, verwerfen, ergänzen oder als neuer Auftrag einsetzen. Bei **Ergebnis verwerfen** endet die bereits gestartete Aufnahme regulär. Die Anwendung ignoriert das Resultat. Ein Diktat löst keine Übermittlung an den KI-Agenten aus. Whisper benötigt die lokalen Bibliotheken und das Sprachmodell. Ohne diese Komponenten bleibt die Texteingabe verfügbar.
 
 ## Freitext mit dem lokalen Agenten auswerten
 
@@ -86,19 +86,19 @@ Die lokale Suche liest eine Liste von zwei bis acht Räumen. Sie kennt Wohnen, K
 
 Für eine rechteckige Hülle mit 6–50 m Achsbreite und 6–40 m Achstiefe prüft der lokale Entwurf vier Drehungen, verschiedene Raumverteilungen sowie Mittel- und Seitenflur. Er gewichtet Ausrichtung, Nachbarschaft, Raumproportionen und Flächen. Bis zu drei unterschiedliche Vorschläge werden im CAD-Modell aufgebaut. Ein enger Zuschnitt kann die Auswahl einschränken. Geänderte Eingaben erzeugen beim nächsten Entwurf neue Varianten.
 
-**Flächenvergleich lesen** · Die Innenfläche stammt aus dem erzeugten Raum. Δ entspricht Ist minus Soll in m². Bei mehr als 10 % Abweichung erscheint ein Hinweis. Gesamt enthält den Flur. Der Fensteranteil setzt die Fläche der Außenfensteröffnungen zur Bodenfläche ins Verhältnis. Für eine Tageslichtberechnung fehlen unter anderem Rahmen, Verschattung und Umgebung. Die Türprüfung sucht eine Verbindung nach draußen. Sie prüft weder Bewegungsflächen noch Fluchtweganforderungen. Diese Auswertung läuft auch bei korrigierter Geometrie und bei Astra-Vorschlägen. Sollwerte werden anhand gleicher Raumnamen zugeordnet. Bei unlesbarem Raumprogramm bleiben die geometrischen Prüfungen möglich.
+**Flächenvergleich lesen** · Die Innenfläche stammt aus dem erzeugten Raum. Δ entspricht Ist minus Soll in m². Bei mehr als 10 % Abweichung erscheint ein Hinweis. Gesamt enthält den Flur. Der Fensteranteil setzt die Fläche der Außenfensteröffnungen zur Bodenfläche ins Verhältnis. Für eine Tageslichtberechnung fehlen unter anderem Rahmen, Verschattung und Umgebung. Die Türprüfung sucht eine Verbindung nach draußen. Sie prüft weder Bewegungsflächen noch Fluchtweganforderungen. Diese Auswertung läuft auch bei korrigierter Geometrie und bei KI-Vorschlägen. Sollwerte werden anhand gleicher Raumnamen zugeordnet. Bei unlesbarem Raumprogramm bleiben die geometrischen Prüfungen möglich.
 
 ## Skizze und Bestandsplan
 
 Ein eng zugeschnittenes, gerade ausgerichtetes JPEG oder PNG auswählen. Die tatsächliche Breite zwischen den äußersten Wandachsen als Kontrollmaß angeben. Das Bild wird auf dem Gerät auf höchstens 1440 Pixel Kantenlänge verkleinert und als Graustufenbild neu kodiert.
 
-Im Modus **Handskizze** kann die lokale Erkennung eine rechteckige Hülle aus dunklen Linien vorbereiten. **Außenkontur fixieren** wählen, die Räume beschreiben und **Räume lokal einteilen** oder einen Astra-Auftrag prüfen. Die lokale Einteilung ist für eine leere rechteckige Hülle gedacht.
+Im Modus **Handskizze** kann die lokale Erkennung eine rechteckige Hülle aus dunklen Linien vorbereiten. **Außenkontur fixieren** wählen, die Räume beschreiben und **Räume lokal einteilen** oder einen KI-Auftrag prüfen. Die lokale Einteilung ist für eine leere rechteckige Hülle gedacht.
 
 Im Modus **Bestandsplan** sucht der lokale Pfad zusätzlich nach geraden Innenachsen. Die Kalibrierung ist bei perspektivisch verzerrten Fotos unzuverlässig. Kontrolliere die Tiefe mit einem zweiten unabhängigen Maß. Öffnungen und verdeckte Bauteile werden lokal nicht ergänzt. Maßlinien, Doppellinien und Beschriftungen können als Wand fehlinterpretiert werden.
 
-## Astra
+## KI-Agent
 
-Unter **KI und Konto** anmelden, ein verfügbares Astra-Modell auswählen und den Testauftrag abschließen. Erst **Astra-Auftrag prüfen** zeigt das Zielkonto, die Fachanweisung und die tatsächlich vorgesehenen Daten. **An Astra senden** überträgt den Auftrag. **Nicht senden** verwirft die Freigabe. Ein Abbruch nach dem Senden kann bereits übertragene Daten nicht zurückholen.
+Unter **KI und Konto** bei ChatGPT anmelden, das für den Entwurf vorgesehene Modell auswählen und den Testauftrag abschließen. Erst **KI-Auftrag prüfen** zeigt das Zielkonto, die Fachanweisung und die tatsächlich vorgesehenen Daten. **An den KI-Agenten senden** überträgt den Auftrag. **Nicht senden** verwirft die Freigabe. Ein Abbruch nach dem Senden kann bereits übertragene Daten nicht zurückholen.
 
 Bei Textaufträgen wird kein Bild versendet. Im Bildmodus wird die gesamte angezeigte Graustufenfassung übertragen. Persönliche Angaben und Planköpfe vorher entfernen. Bei geladenem Grundstück enthält die Anfrage die lokale Kontur und den Versatz. Die Antwort muss als prüfbare Geometrie vorliegen. Eine fixierte Kontur wird bei Änderung abgelehnt. Die Geometrie wird erst nach gesonderter Übernahme zum Projekt.
 
@@ -112,7 +112,7 @@ Bei Textaufträgen wird kein Bild versendet. Im Bildmodus wird die gesamte angez
 
 ## Fenster über Gelände
 
-Unter „Hanggrundstück · Vermessung“ die Hanghaus-Messung laden. In der Variantenplanung „Fenster über Gelände“ wählen und „Varianten lokal berechnen“ drücken. Eine geprüfte Lage und vollständige Messabdeckung der Außenfenster sind erforderlich. Als freier Auftrag für Astra eignet sich beispielsweise „Plane Wohnen, Küche, Bad und zwei Schlafzimmer mit Eingang West. Halte die Unterkanten der Fenster möglichst weit über dem Bestandsgelände.“
+Unter „Hanggrundstück · Vermessung“ die Hanghaus-Messung laden. In der Variantenplanung „Fenster über Gelände“ wählen und „Varianten lokal berechnen“ drücken. Eine geprüfte Lage und vollständige Messabdeckung der Außenfenster sind erforderlich. Als freier Auftrag für den KI-Agenten eignet sich beispielsweise „Plane Wohnen, Küche, Bad und zwei Schlafzimmer mit Eingang West. Halte die Unterkanten der Fenster möglichst weit über dem Bestandsgelände.“
 
 Für jedes Fenster wird die Unterkante der Öffnung aus OK EG und Brüstung ermittelt. Die Geländehöhe an der Wandaußenseite wird davon abgezogen. „Fenster min.“ im Vergleich zeigt den ungünstigsten Abstand aller Fenster. Unter der aufklappbaren Zusammenfassung stehen die Einzelwerte je Fenster mit Nummer und Himmelsrichtung. Ein negativer Abstand bedeutet, dass das Gelände an mindestens einer Stelle über die Öffnungsunterkante reicht.
 
@@ -122,7 +122,7 @@ An Türen und Fenstern wird jede Strecke mit den Dreiecken des Messnetzes geschn
 
 ## Fester Mindestabstand
 
-Die Hanghaus-Vermessung mit Lagekontrollen laden und im Raumprogramm zum Beispiel „, Geländeabstand 95 cm“ ergänzen. Für Astra ist auch „Finestre almeno 95 cm sopra il terreno“ möglich. Übermittelt wird beim Textauftrag das Raumprogramm. Den Vergleich mit den Messpunkten erledigt CAD lokal. Stimmen der erkannte Zahlenwert und die Antwort von Astra nicht überein, bleibt die Übernahme des Auftrags gesperrt.
+Die Hanghaus-Vermessung mit Lagekontrollen laden und im Raumprogramm zum Beispiel „, Geländeabstand 95 cm“ ergänzen. Für den KI-Agenten ist auch „Finestre almeno 95 cm sopra il terreno“ möglich. Übermittelt wird beim Textauftrag das Raumprogramm. Den Vergleich mit den Messpunkten erledigt CAD lokal. Stimmen der erkannte Zahlenwert und die Antwort vom KI-Agenten nicht überein, bleibt die Übernahme des Auftrags gesperrt.
 
 Bei der Erzeugung jeder Variante prüft CAD die gesamte Außenkante jedes Außenfensters. Nur bei zu geringem Abstand hebt CAD die Brüstung auf den nächsten ausreichenden Millimeter an. Ein ausreichend hoch liegendes Fenster bleibt unverändert. Die Fensterhöhe bleibt in beiden Fällen gleich. Bei vorgegebener Brüstung, zu niedriger Wand oder fehlender Messabdeckung kann eine Variante ausscheiden. Die gewählte Rangfolge gilt für die verbleibenden Varianten. Bei manuellen Korrekturen und Lageänderungen prüft CAD das Maß erneut, ohne das Fenster selbsttätig zu verschieben.
 
@@ -142,7 +142,7 @@ Auf Italienisch funktioniert der Auftrag mit den übersetzten Raumnamen des H1-B
 
 > Trasforma la parete tra cucina e soggiorno al piano terra in una parete interna portante in laterizio da 25 cm e porta centrale da 90 cm e verifica il raccordo della parete
 
-Für die [Sprachsteuerung](../UX-02/Modellarbeitsplatz.md#gpt-live-11-unter-windows) kannst du das Beispiel aus dem Eingabefeld löschen und selbst sprechen. „Audio an OpenAI · API“ und „GPT-Live 1.1 · kostenpflichtig“ starten die laufende Übertragung des Mikrofontons einschließlich gesprochener Raumnamen und Pausen. „CAD-Befunde an GPT-Live“ ist eine eigene Option vor Sitzungsbeginn. Die Auswahl der CAD-Bearbeitung über lokale Befehle oder Astra ist unabhängig davon. Die lokale Raumsuche übergibt den verbleibenden Änderungsauftrag an die Bearbeitung. Der Raumplan wird dafür nicht hochgeladen.
+Für die [Sprachsteuerung](../UX-02/Modellarbeitsplatz.md#gpt-live-11-unter-windows) kannst du das Beispiel aus dem Eingabefeld löschen und selbst sprechen. „Audio an OpenAI · API“ und „GPT-Live 1.1 · kostenpflichtig“ starten die laufende Übertragung des Mikrofontons einschließlich gesprochener Raumnamen und Pausen. „CAD-Befunde an GPT-Live“ ist eine eigene Option vor Sitzungsbeginn. Die Auswahl der CAD-Bearbeitung über lokale Befehle oder den KI-Agenten ist unabhängig davon. Die lokale Raumsuche übergibt den verbleibenden Änderungsauftrag an die Bearbeitung. Der Raumplan wird dafür nicht hochgeladen.
 
 ### Was CAD vor der Änderung prüft
 
@@ -211,7 +211,7 @@ Im H1-Fall wächst der Verlauf von 1,40 auf 1,75 m. Für die modellierte Leitung
 
 Die [Tests](../../src/begleitung/gespraech/trasse/tests.rs) prüfen die aufeinanderfolgenden Schritte auf Deutsch und Italienisch, das Fortsetzen einer angehaltenen Suche, Änderungen während der Berechnung, Rücknahme und Weiterzeichnen im OG. Ein lokaler Test legt die Aufträge in die Sprachwarteschlange und prüft die Antworten auf Maß- und Freigabefragen ohne Geschossbezeichnung oder Objektkennung. Der egui-Test betätigt beide Schaltflächen bei 1440 × 900, 1280 × 720 und 1024 × 620.
 
-Der separat ausgeführte API-Test `lintel_crossing_live_speech` übergab den synthetisch gesprochenen deutschen Doppelauftrag über GPT-Live 1.1 an CAD. Der Dienst meldete neun Sekunden. Die Sprachausgabe bestätigte die Übergabe. Die eigentliche Breitenänderung, die lokale Wegsuche und den offenen Antrag prüfte der Test danach am Modell. Der Versuch enthielt keine reale Mikrofonaufnahme, keine gesprochene Befundrückgabe und keinen Astra-Aufruf.
+Der separat ausgeführte API-Test `lintel_crossing_live_speech` übergab den synthetisch gesprochenen deutschen Doppelauftrag über GPT-Live 1.1 an CAD. Der Dienst meldete neun Sekunden. Die Sprachausgabe bestätigte die Übergabe. Die eigentliche Breitenänderung, die lokale Wegsuche und den offenen Antrag prüfte der Test danach am Modell. Der Versuch enthielt keine reale Mikrofonaufnahme, keine gesprochene Befundrückgabe und keinen Modellaufruf.
 
 Am 15. Dezember 2026 bestanden mit dem Quellstand `7f14904` unter Windows in Debug und Release jeweils 1.085 Tests. Davon entfielen 971 auf CAD, 46 auf Aufmaß, 18 auf Bildverarbeitung und 50 auf Geometrie. In beiden Standardläufen waren 39 Tests ausgenommen, darunter der separat ausgeführte Live-Test. Nach dem Wiederöffnen der temporären `.kplan`-Datei konnte CAD die Wandquerung weiterhin ihrer Wand zuordnen. Der lokale Start über `KIONOV-Sturzprobe.cmd` öffnete ein reagierendes Fenster von KIONOV.plan 0.9.9 mit `--raumentwurf --geteilt --sturz`. Die beiden vorherigen Fenster blieben beim Start geöffnet. Die Prüfung der Schaltflächen lief in egui. Eine visuelle Prüfung am Bildschirm und ein Gespräch über das reale Mikrofon stehen aus.
 
@@ -220,8 +220,8 @@ Am 15. Dezember 2026 bestanden mit dem Quellstand `7f14904` unter Windows in Deb
 [H1-Koordination](../../KIONOV-H1-Koordination.cmd) startet unter Windows mit lokalem Dialog, ausgeschaltetem Mikrofon und zwei Zeichenflächen. Für Italienisch `KIONOV-H1-Koordination.cmd --italiano` aufrufen oder im Dialog „Italiano“ wählen. Das unveränderte Beispiel wechselt die Sprache mit. Die vorhandene [Sturzprobe](../../KIONOV-Sturzprobe.cmd) bleibt separat nutzbar.
 
 1. Das Entwurfsstudio erzeugt den Grundriss aus dem Raumprogramm und der synthetischen H1-Aufnahme mit Kontrollpunkten. In der Probe quert eine Elektroleitung die Trennwand in 2,20 m Höhe und 550 mm neben der Wandmitte.
-2. Mit „Senden“ oder „Invia“ den vorbereiteten Auftrag lokal ausführen. Für die mündliche Variante zuerst den lokalen Dialog mit „Stopp“ schließen. In „Astra direkt“ die parallele Prüfung, „Audio an OpenAI · API“ und für die Sprachantwort „CAD-Befunde an GPT-Live“ wählen. Die kostenpflichtige Live-Sitzung separat starten und nach der Probe beenden.
-3. „Mach aus der Wand zwischen Küche und Wohnen im Erdgeschoss eine tragende Innenwand mit 25 Zentimeter Ziegel und Tür mittig 90 Zentimeter und prüfe den Anschluss an die Decke und dann verlege die Leitung neben den Sturz.“ Währenddessen im OG weiterzeichnen. Die Sprachverbindung erhält den gesprochenen Satz. CAD ermittelt die Trennwand lokal. Astra erhält für die Wandaktion den abgetrennten Wandauftrag mit Bauteilkontext. Die Leitungswahl, die Suche des neuen Wegs und die Ermittlung des Sturzabstands erfolgen lokal.
+2. Mit „Senden“ oder „Invia“ den vorbereiteten Auftrag lokal ausführen. Für die mündliche Variante zuerst den lokalen Dialog mit „Stopp“ schließen. In „KI-Agent direkt“ die parallele Prüfung, „Audio an OpenAI · API“ und für die Sprachantwort „CAD-Befunde an GPT-Live“ wählen. Die kostenpflichtige Live-Sitzung separat starten und nach der Probe beenden.
+3. „Mach aus der Wand zwischen Küche und Wohnen im Erdgeschoss eine tragende Innenwand mit 25 Zentimeter Ziegel und Tür mittig 90 Zentimeter und prüfe den Anschluss an die Decke und dann verlege die Leitung neben den Sturz.“ Währenddessen im OG weiterzeichnen. Die Sprachverbindung erhält den gesprochenen Satz. CAD ermittelt die Trennwand lokal. Der KI-Agent erhält für die Wandaktion den abgetrennten Wandauftrag mit Bauteilkontext. Die Leitungswahl, die Suche des neuen Wegs und die Ermittlung des Sturzabstands erfolgen lokal.
 4. „Wie weit ist der Durchbruch vom Sturz entfernt?“ oder „Quanto dista il foro dall’architrave?“ öffnet die aktuelle Anfrage mit Grundriss und Schnitt. Bei mehreren Anfragen zuerst eine auswählen. Die seitliche Distanz wird ab dem Rand der Anfrage einschließlich Reserve bis zur nächstgelegenen Sturzkante in derselben Höhe gemessen. Ohne passenden Sturz gibt CAD keinen Abstand aus. Eine ungültig gewordene Anfrage zeigt keinen alten Wert.
 5. Die Umleitung und die Wandänderung lassen sich einzeln zurücknehmen. Eine geänderte Raumzuordnung oder ein abweichender Netzstand vor Abschluss der Suche stoppt die Elektroarbeit. Eine bereits übernommene Wand bleibt erhalten. Bei einem missverständlichen oder negierten zweiten Auftrag bleibt auch die Wand unverändert.
 

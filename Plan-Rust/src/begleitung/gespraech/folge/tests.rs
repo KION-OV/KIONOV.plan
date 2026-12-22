@@ -95,21 +95,21 @@ fn desktop_entry(it: bool, named: bool, kitchen: bool) -> R<()> {
 
 #[test]
 #[cfg(windows)]
-#[ignore = "GPT-Live 1.1 + Astra · API und Kontingent, ausschließlich synthetische Sprache und Geometrie"]
+#[ignore = "GPT-Live 1.1 + KI-Agent · API und Kontingent, ausschließlich synthetische Sprache und Geometrie"]
 fn fachfolge_astra_live() -> R<()> {
     test_live(false, false)
 }
 
 #[test]
 #[cfg(windows)]
-#[ignore = "GPT-Live 1.1 + Astra · API und Kontingent, ausschließlich synthetische Sprache und Geometrie"]
+#[ignore = "GPT-Live 1.1 + KI-Agent · API und Kontingent, ausschließlich synthetische Sprache und Geometrie"]
 fn fachfolge_astra_live_it() -> R<()> {
     test_live(true, false)
 }
 
 #[test]
 #[cfg(windows)]
-#[ignore = "GPT-Live 1.1 + Astra · API und Kontingent, ausschließlich synthetischer H1-Entwurf"]
+#[ignore = "GPT-Live 1.1 + KI-Agent · API und Kontingent, ausschließlich synthetischer H1-Entwurf"]
 fn fachfolge_design_live() -> R<()> {
     test_live(false, true)
 }
@@ -421,7 +421,7 @@ fn fachfolge_werkstatt_sprache() -> R<()> {
 
 #[test]
 #[cfg(windows)]
-#[ignore = "Lokale Audioprobe DE/IT, parallele Astra-Auswertung nur des synthetischen Wandteils"]
+#[ignore = "Lokale Audioprobe DE/IT, parallele KI-Auswertung nur des synthetischen Wandteils"]
 fn fachfolge_werkstatt_whisper_astra() -> R<()> {
     voice_joinery(true)
 }
@@ -463,7 +463,7 @@ fn voice_joinery(online: bool) -> R<()> {
                 direkt::parse(&decoded.wall, it)?.action
             );
             let account = p.konto.astra_account()?;
-            println!("Astra · CAD-Konto {}", account.number());
+            println!("KI-Agent · CAD-Konto {}", account.number());
             p.live.talk.account = Some(account);
             p.live.talk.local = false;
             p.live.talk.parallel = true;
@@ -501,7 +501,7 @@ fn voice_joinery(online: bool) -> R<()> {
                 .iter()
                 .find(|line| line.contains("Tokens"))
                 .unwrap();
-            println!("Astra · {}", line.rsplit('·').next().unwrap());
+            println!("KI-Agent · {}", line.rsplit('·').next().unwrap());
         }
         let answer = sample(&reply.0);
         if let Some(dir) = std::env::var_os("KIONOV_ENT01_AUDIO_DIR") {
@@ -530,7 +530,7 @@ fn fachfolge_werkstatt_de_it() -> R<()> {
     Ok(())
 }
 #[test]
-#[ignore = "Zwei Astra-Antworten zum synthetischen Wandteil über das gewählte CAD-Konto"]
+#[ignore = "Zwei KI-Antworten zum synthetischen Wandteil über das gewählte CAD-Konto"]
 fn fachfolge_werkstatt_astra() -> R<()> {
     complete_joinery(false, true)
 }

@@ -387,7 +387,7 @@ impl Plan {
                 id,
                 wall: id,
                 changes: changes.clone(),
-                request: if local { "Lokaler Wandbefehl" } else { "Wandgruppe im Astra-Gespräch" }.into(),
+                request: if local { "Lokaler Wandbefehl" } else { "Wandgruppe im KI-Gespräch" }.into(),
                 reason: "Planungsabsicht und geometrische Prüfung".into(),
                 check: "Tragfähigkeit und konstruktive Details fachlich prüfen.".into(),
                 ai: !local,

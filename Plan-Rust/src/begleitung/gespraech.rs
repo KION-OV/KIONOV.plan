@@ -416,7 +416,7 @@ impl Talk {
                     }
                 }
                 Err(mpsc::TryRecvError::Empty) => return Ok(None),
-                Err(_) => return Err("Astra-Verbindung abgebrochen.".into()),
+                Err(_) => return Err("KI-Verbindung abgebrochen.".into()),
             }
         }
     }
@@ -557,7 +557,7 @@ impl Plan {
                 (false,true)=>"Planung + Kontrolle",(false,false)=>"Planung",
             };
             let result=k.apply(self,msg.action.cabinet.ok_or("Schrankantwort fehlt.")?);
-            self.furniture_report(j.line,result,format!("Astra · {roles} · {} Tokens",j.tokens));
+            self.furniture_report(j.line,result,format!("KI-Agent · {roles} · {} Tokens",j.tokens));
             return Ok(())
         }
         if let Some(k)=j.kitchen{
@@ -566,7 +566,7 @@ impl Plan {
                 (false,true)=>"Planung + Kontrolle",(false,false)=>"Planung",
             };
             let result=k.apply(self,msg.action.kitchen.ok_or("Küchenantwort fehlt.")?);
-            self.furniture_report(j.line,result,format!("Astra · {roles} · {} Tokens",j.tokens));
+            self.furniture_report(j.line,result,format!("KI-Agent · {roles} · {} Tokens",j.tokens));
             return Ok(())
         }
         let roles = if j.parallel { "Planung + Kontrolle" } else { "Planung" };
@@ -748,7 +748,7 @@ impl Plan {
                             let line=self.live.talk.queue.pop_front().unwrap();
                             self.furniture_report(line,result,"CAD".into());
                         }
-                        schrank::Task::Astra(k)=>self.live.talk.launch(c,None,None,None,Some(k))
+                        schrank::Task::Agent(k)=>self.live.talk.launch(c,None,None,None,Some(k))
                     }
                     c.request_repaint();
                     return Ok(())
@@ -759,7 +759,7 @@ impl Plan {
                             let line=self.live.talk.queue.pop_front().unwrap();
                             self.furniture_report(line,result,"CAD".into());
                         }
-                        kueche::Task::Astra(k)=>self.live.talk.launch(c,None,None,Some(k),None)
+                        kueche::Task::Agent(k)=>self.live.talk.launch(c,None,None,Some(k),None)
                     }
                     c.request_repaint();
                     return Ok(())
@@ -1013,12 +1013,12 @@ impl Plan {
         let t = &mut l.talk;
         ui.horizontal_wrapped(|ui| {
             ui.colored_label(TEAL, match (t.italian,t.local,t.general) {
-                (true,true,_) => "CAD · locale", (true,false,true) => "Astra · domande", (true,false,false) => "Astra · diretto",
-                (false,true,_) => "CAD · lokal", (false,false,true) => "Astra · Fragen", (false,false,false) => "Astra · direkt",
+                (true,true,_) => "CAD · locale", (true,false,true) => "Agente IA · domande", (true,false,false) => "Agente IA · diretto",
+                (false,true,_) => "CAD · lokal", (false,false,true) => "KI-Agent · Fragen", (false,false,false) => "KI-Agent · direkt",
             });
             if let Some(account) = &t.account {
                 let label = if t.italian { "Account" } else { "Konto" };
-                ui.small(format!("{label} {}", account.number()));
+                ui.small(account.endpoint_label().unwrap_or_else(||format!("{label} {}", account.number())));
             }
             ui.strong(if let Some(s)=&t.slab {
                 s.label()
@@ -1210,7 +1210,7 @@ impl Plan {
                 });
             } else {
                 ui.add_enabled(t.job.is_none(), Checkbox::new(&mut t.parallel, "Parallel prüfen"))
-                    .on_hover_text("Zweiter Astra-Aufruf je Satz. Nur übereinstimmende Aktionen werden ausgeführt.");
+                    .on_hover_text("Zweiter Modellaufruf je Satz. Nur übereinstimmende Aktionen werden ausgeführt.");
             }
             if !t.paused && ui.button(if t.italian {"Pausa"} else {"Anhalten"}).on_hover_text("Laufenden Auftrag abbrechen und mit allen Folgesätzen zur Korrektur behalten.").clicked() {
                 t.hold();
@@ -1269,7 +1269,7 @@ impl Plan {
                 .on_hover_text(if l.api_speech {
                     if t.italian {"Ogni frase registrata viene inviata a OpenAI fino allo stop."}
                     else {"Jeder aufgenommene Satz geht bis Stopp an OpenAI. Die Mausspur bleibt lokal."}
-                } else if t.local { "Whisper und CAD-Regeln auf diesem Gerät · direkte Änderungen" } else { "Whisper lokal · erkannte Sätze an Astra · direkte CAD-Änderungen" })
+                } else if t.local { "Whisper und CAD-Regeln auf diesem Gerät · direkte Änderungen" } else { "Whisper lokal · erkannte Sätze an den KI-Agenten · direkte CAD-Änderungen" })
                 .clicked()
             {
                 t.voice = None;
@@ -3147,12 +3147,12 @@ mod tests {
         hill_flow(false,false)
     }
     #[test]
-    #[ignore = "Echte Astra-Planung und Gegenprüfung am synthetischen Hanghaus"]
+    #[ignore = "Echte KI-Planung und Gegenprüfung am synthetischen Hanghaus"]
     fn live_hill() -> R<()> {
         hill_flow(true,false)
     }
     #[test]
-    #[ignore = "Astra-Planung und Gegenprüfung mit lokaler Folgeaufgabe im synthetischen Netz"]
+    #[ignore = "KI-Planung und Gegenprüfung mit lokaler Folgeaufgabe im synthetischen Netz"]
     fn live_hill_with_route() -> R<()> {
         hill_flow(true,true)
     }

@@ -712,6 +712,7 @@ fn main() {
                     p.open_entry();
                 }
             }
+            p.konto.init_provider();
             if std::env::args_os().any(|a| a == "--konto") {
                 p.konto.show();
             }

@@ -1,5 +1,5 @@
 //! Wandbegleitung im Grundriss. Der Versand eines Sprachabschnitts an
-//! die OpenAI API ist unabhängig vom Astra-Gespräch separat wählbar.
+//! die OpenAI API ist unabhängig vom KI-Gespräch separat wählbar.
 use crate::{
     app::*,
     detail::{Basis, Spec},
@@ -631,7 +631,7 @@ impl Plan {
             });
             let main = if self.job.is_some() {
                 if self.konto.running() {
-                    "ChatGPT arbeitet"
+                    "KI-Agent arbeitet"
                 } else {
                     "Lokales Modell arbeitet"
                 }
@@ -704,7 +704,7 @@ impl Plan {
                 self.live.open=false;
                 return;
             }
-            let start=ui.add_enabled(free,Button::new(RichText::new("Astra direkt").color(WHITE)).fill(crate::app::HAUPT)).clicked();
+            let start=ui.add_enabled(free,Button::new(RichText::new("KI-Agent direkt").color(WHITE)).fill(crate::app::HAUPT)).clicked();
             let general=ui.add_enabled(free,Button::new("Nur Gespräch")).clicked();
             if ui.add_enabled(free,Button::new("Lokal direkt"))
                 .on_hover_text("Feste Wandbefehle auf diesem Gerät. Direkte Änderungen mit Rücknahme.").clicked() {
@@ -712,7 +712,7 @@ impl Plan {
                 self.live.talk.use_local();
                 self.live.error.clear();
             }
-            ui.label("ChatGPT-Plan · Text, letzte 5 Dialoge und ggf. Wand- und Öffnungsmaße · direkte Änderungen, Strg+Z zurück");
+            ui.label(format!("{} · Text, letzte 5 Dialoge und ggf. Wand- und Öffnungsmaße · direkte Änderungen, Strg+Z zurück",self.konto.provider_label()));
             if start || general {
                 self.begin_talk(general);
                 if !self.talking() {

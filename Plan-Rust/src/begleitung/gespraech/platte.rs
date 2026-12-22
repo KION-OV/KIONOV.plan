@@ -614,7 +614,7 @@ mod tests {
         flow(false)
     }
     #[test]
-    #[ignore = "Echter paralleler Astra-Auftrag mit synthetischen Plattenmaßen"]
+    #[ignore = "Echter paralleler KI-Auftrag mit synthetischen Plattenmaßen"]
     fn live_platte_hang() -> R<()> {
         flow(true)
     }

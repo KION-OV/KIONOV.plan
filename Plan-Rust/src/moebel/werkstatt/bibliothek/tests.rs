@@ -211,7 +211,7 @@ fn schrank_vorbereitung_konflikt_und_verwerfen() -> R<()> {
         }
     };
     let line = "Werkstattkopie mit Korpus Garnica und Sichtkanten 1 mm vorbereiten";
-    let Some(Task::Astra(t)) = p.cabinet_task(line, true) else {
+    let Some(Task::Agent(t)) = p.cabinet_task(line, true) else {
         panic!()
     };
     let bad = serde_json::from_str(
@@ -272,7 +272,7 @@ fn schrank_werkstattkopie_auftrag() -> R<()> {
         assert!(matches!(p.cabinet_task(s, false), Some(Task::Done(Err(_)))));
         assert!(!p.furnishing.open);
     }
-    let Some(Task::Astra(t)) = p.cabinet_task(
+    let Some(Task::Agent(t)) = p.cabinet_task(
         "Copia in falegnameria con scocca Garnica e bordi a vista 1 mm",
         true,
     ) else {

@@ -515,6 +515,10 @@ impl Plan {
             self.fachansicht_ui(c);
             return;
         }
+        if self.entry.open && self.konto.showing() {
+            self.konto_ui(c);
+            return;
+        }
         let outside_model = self.konto.showing() || self.land_tools.is_some() || self.concept.open
             || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open;
         if outside_model { self.end_talk() }

@@ -1,16 +1,30 @@
-# KI-05 und KI-07 · Mit Astra weiterzeichnen
+# KI-05 und KI-07 · Mit dem KI-Agenten weiterzeichnen
+
+## KI beim ersten Start auswählen
+
+Unter **Einstellungen → KI und Konto** lässt sich die Auswahl ändern. **Später** lässt beim ersten Start die KI aus und fragt beim nächsten Start erneut. **Ohne KI weiter** speichert diese Wahl. Manuelles Zeichnen und feste Maßbefehle bleiben verfügbar.
+
+- **ChatGPT** nutzt die vorhandene Anmeldung oder öffnet auf ausdrücklichen Klick die Anmeldung im Browser. Für Planaufträge das Kontomodell prüfen und aktivieren.
+- **Lokales CAD-Modell** verwendet die eingerichtete CAD-Laufzeit. **Lokale Adresse** erwartet einen laufenden Dienst auf diesem Rechner, zum Beispiel unter `http://127.0.0.1:11434/v1`, und seine exakte Modellkennung.
+- **Modellserver** erwartet eine HTTPS-Basis-URL und eine Modellkennung. Verwende nur einen für die Daten freigegebenen Dienst ohne Anmeldedaten in der URL. Der Dienst muss Chat Completions mit nicht gestreamter Textantwort, passender Modellkennung und abschließendem Status `stop` unterstützen. Es gibt keinen automatischen Anbieterwechsel.
+
+Die Auswahl liegt im Benutzerverzeichnis unter `KIONOV/Plan/ki.json`. Kontodaten verbleiben im geschützten Kontospeicher. Für eigene Adressen zeigt die Planprüfung vor dem Versand den Zielort und den Ausschnitt. Beim laufenden Zeichengespräch gehen nach dem Start die Aufträge und der benötigte Kontext direkt an den gewählten Dienst. Das gilt auch für parallele Prüfungen. Die gesonderten Funktionen für Bilder, Sprachdienste und Fachberechnungen behalten ihre eigenen Freigaben.
+
+### Prüfstand der Anbieterwahl
+
+Zwei gezielte Rust-Tests und acht vorhandene Kontotests bestanden unter Windows. Ein simulierter Dienst auf Loopback erhielt den synthetischen Auftrag „Testwand“ ohne Autorisierungsheader. Der Wechsel der Modellkennung sperrte die alte Freigabe. Die Tests nutzten weder ein echtes Sprachmodell noch eine echte Anmeldung. Der erste Desktop-Start, die lokale CAD-Laufzeit im Zeichengespräch und ein externer HTTPS-Dienst bleiben praktisch zu prüfen.
 
 ## Einstieg
 
 1. Im Grundriss **Agenten** öffnen. Bei einer vorhandenen Wand **Auswahl binden** drücken. Für eine neue Wand **Nächste Wand** verwenden.
-2. **Astra direkt** startet eine Sitzung mit direkten Wandänderungen. Bei **Nur Gespräch** bleiben CAD-Aktionen gesperrt. Wenn das Konto fehlt, zuerst über **KI und Konto** anmelden. Bei mehreren Konten zuerst das richtige auswählen.
-3. Über **Zuhören** das lokale Diktat einschalten oder Text mit Enter abschicken. Die Aufnahme bleibt freiwillig. Erst nach dem Endpunkt kann Astra die Maße der neuen Wand erhalten. Folgeaufträge bleiben auf die fixierte Wand bezogen. Die Auswahl im Grundriss darf sich inzwischen ändern.
+2. **KI-Agent direkt** startet eine Sitzung mit direkten Wandänderungen. Bei **Nur Gespräch** bleiben CAD-Aktionen gesperrt. Für ChatGPT bei Bedarf unter **KI und Konto** anmelden. Bei mehreren Konten zuerst das richtige auswählen.
+3. Über **Zuhören** das lokale Diktat einschalten oder Text mit Enter abschicken. Die Aufnahme bleibt freiwillig. Erst nach dem Endpunkt kann der KI-Agent die Maße der neuen Wand erhalten. Folgeaufträge bleiben auf die fixierte Wand bezogen. Die Auswahl im Grundriss darf sich inzwischen ändern.
 4. Zum Beispiel „Mach daraus eine Innenwand“, danach „Spiegle ihre Bezugslinie“ und „Wie viel Putz brauche ich auf beiden Seiten?“. **Gespräch und Aktionen** zeigt Antworten, die ausgeführten Änderungen und den gemeldeten Tokenverbrauch.
 5. Mit **Stopp** die laufende Sitzung und wartende Sätze verwerfen. Bereits ausgeführte Aktionen bleiben. **Strg+Z** beendet bei erfolgreicher Rücknahme den Dialog und nimmt den letzten Planschritt zurück. Dabei gilt die Reihenfolge aller manuellen und automatischen Schritte. Mit **Strg+Y** lässt sich ein Schritt wiederherstellen.
 
 ## Wand und Tür im Erdgeschoss, weiterzeichnen im Obergeschoss
 
-**Astra direkt** bindet die gewählte Wand an ihr ursprüngliches Geschoss. Bei aktiver Sitzung ist folgender Auftrag möglich.
+**KI-Agent direkt** bindet die gewählte Wand an ihr ursprüngliches Geschoss. Bei aktiver Sitzung ist folgender Auftrag möglich.
 
 > Mach daraus eine tragende Innenwand mit 25 Zentimetern Ziegel. Setze mittig eine 90er-Tür ein. Prüfe den Anschluss an die Decke und arbeite die Details aus. Ich mache inzwischen im Obergeschoss weiter.
 
@@ -24,15 +38,15 @@ Eine neue Tür setzt eine Wand ohne Öffnungen voraus. Die 90 cm sind die modell
 
 ## Was gleichzeitig läuft
 
-Bis zu sechs Sätze warten auf die laufende Antwort. Jeder Auftrag verwendet den Wandstand nach dem vorigen Schritt. **Parallel prüfen** startet für denselben Satz zwei getrennte Astra-Aufrufe mit unterschiedlichen Rollen. Beide müssen dieselben Aktionsfelder liefern. Das verbraucht zusätzliches Kontingent. Die zweite Interpretation ist keine unabhängige fachliche Freigabe. Bei Abweichung, ungültigen Werten, geändertem Ziel oder Dienstfehler wird die Folge abgebrochen. Bereits übermittelte Anfragen können auch nach Stopp zum Verbrauch zählen.
+Bis zu sechs Sätze warten auf die laufende Antwort. Jeder Auftrag verwendet den Wandstand nach dem vorigen Schritt. **Parallel prüfen** startet für denselben Satz zwei getrennte Modellaufrufe mit unterschiedlichen Rollen. Beide müssen dieselben Aktionsfelder liefern. Das verbraucht zusätzliches Kontingent. Die zweite Interpretation ist keine unabhängige fachliche Freigabe. Bei Abweichung, ungültigen Werten, geändertem Ziel oder Dienstfehler wird die Folge abgebrochen. Bereits übermittelte Anfragen können auch nach Stopp zum Verbrauch zählen.
 
-Im Anschluss an die Astra-Auswertung laufen die lokale Anschlussprüfung und die Mengenermittlung parallel auf der vorgeschlagenen Geometrie. Danach entstehen die Maßkette und der gemeinsame Bericht. Das sind deterministische Rust-Berechnungen. Sie benötigen keine zusätzlichen Kontingentaufrufe.
+Im Anschluss an die KI-Auswertung laufen die lokale Anschlussprüfung und die Mengenermittlung parallel auf der vorgeschlagenen Geometrie. Danach entstehen die Maßkette und der gemeinsame Bericht. Das sind deterministische Rust-Berechnungen. Sie benötigen keine zusätzlichen Kontingentaufrufe.
 
 ## Umfang und Daten
 
 Unterstützt werden einzelne untypisierte Wände ohne Öffnungen oder mit Türen. Der Richtungswechsel bleibt auf Wände ohne Öffnungen begrenzt. Möglich sind der Wechsel zu einer Innenwand aus Mauerwerk mit beidseitigem Putz, Änderung der Kern- und Putzdicke, Wandhöhe, Nettomengen und Umkehrung der mittigen Achsrichtung. Die Achse bleibt mittig. Andere Objekttypen, freier Bezugskantenversatz und das gezielte Zurücknehmen beliebiger früherer Schritte sind offen. Die vorhandene Einzelvorschau bleibt separat verfügbar.
 
-Im Direktmodus gehen der Satz, höchstens fünf vorherige Frage-Antwort-Paare sowie Wandmaße, Türanzahl und gegebenenfalls die lichte Geschosshöhe über den ChatGPT-Plan an Astra. Im reinen Gespräch entfällt die Wand. Im Freitext können selbst eingegebene oder diktierte Projektdaten enthalten sein. Kein Versand von Rohaufnahmen, Dateien oder vollständigen Plänen. Der Verlauf der Sitzung bleibt im Arbeitsspeicher. Bei Fokusverlust stoppt das Mikrofon. Zum Beenden laufender Aufträge **Stopp** verwenden.
+Im Direktmodus gehen der Satz, höchstens fünf vorherige Frage-Antwort-Paare sowie Wandmaße, Türanzahl und gegebenenfalls die lichte Geschosshöhe an den ausgewählten Anbieter. Im reinen Gespräch entfällt die Wand. Im Freitext können selbst eingegebene oder diktierte Projektdaten enthalten sein. Kein Versand von Rohaufnahmen, Dateien oder vollständigen Plänen. Der Verlauf der Sitzung bleibt im Arbeitsspeicher. Bei Fokusverlust stoppt das Mikrofon. Zum Beenden laufender Aufträge **Stopp** verwenden.
 
 ## Tests
 

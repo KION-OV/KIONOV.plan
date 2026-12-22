@@ -438,7 +438,7 @@ impl Studio {
         })?;
         if self.mode != Mode::Text && (floor.extent()[0] - self.width).abs() > 0.02 {
             return Err(
-                "Astra hat das Kontrollmaß nicht eingehalten. Bitte Auftrag präzisieren.".into(),
+                "Der KI-Agent hat das Kontrollmaß nicht eingehalten. Bitte Auftrag präzisieren.".into(),
             );
         }
         let mut floor = floor;
@@ -447,7 +447,7 @@ impl Studio {
             floor.center_delta = old.center_delta;
             floor.wall_widths_m = old.wall_widths_m;
         }
-        self.accept(p, floor, "Astra · ungeprüfter Vorschlag")?;
+        self.accept(p, floor, "KI-Agent · ungeprüfter Vorschlag")?;
         self.evaluated=0;
         self.original=None;
         Ok(())
@@ -591,7 +591,7 @@ impl Studio {
         egui::TopBottomPanel::bottom("Konzeptstatus").min_height(34.).frame(egui::Frame::NONE.fill(WHITE).inner_margin(8.)).show(c,|ui|{
         if !self.error.is_empty(){ui.colored_label(RED,&self.error);}
         else if !p.doc.items.is_empty(){ui.colored_label(RED,"Vorschau möglich. Für die Übernahme zuerst ein leeres Blatt öffnen.");}
-        else if self.flight.is_some(){ui.label("Astra bearbeitet die freigegebenen Daten …");}
+        else if self.flight.is_some(){ui.label("Der KI-Agent bearbeitet die freigegebenen Daten …");}
         else{ui.colored_label(SUB,"Achsen in m   ·   Vorentwurf ohne Fachnachweis   ·   Übernahme als ein rücknehmbarer Schritt");}
     });
         let recording = self.voice.is_some() || self.transcript.is_some();
@@ -705,7 +705,7 @@ impl Studio {
     }
     fn permission(&mut self, p: &Plan, c: &Context, ui: &mut Ui) {
         if self.flight.is_some() {
-            ui.heading(if self.plan_request {"Astra strukturiert Raumwünsche"}else{"Astra arbeitet"});
+            ui.heading(if self.plan_request {"Der KI-Agent strukturiert Raumwünsche"}else{"Der KI-Agent arbeitet"});
             if self.plan_request {ui.label("Danach lokal · Grundrisse berechnen, Türen und Räume prüfen, Varianten vergleichen.");}
             ui.spinner();
             if ui.button("Auftrag abbrechen").clicked() {
@@ -730,7 +730,7 @@ impl Studio {
         ui.collapsing("Fachanweisung", |ui| {
             ui.label(a.details().0);
         });
-        if primary(ui, "An Astra senden") {
+        if primary(ui, "An den KI-Agenten senden") {
             let approval = self.approval.take().unwrap();
             let task = if self.plan_request {self.brief.clone()} else {self.task()};
             match approval.send(&p.konto, &task, &self.payload, c) {
@@ -984,7 +984,7 @@ impl Studio {
         if self.floor.is_some() {
             ui.checkbox(&mut self.lock, "Außenkontur fixieren");
         }
-        if primary(ui, "Astra-Auftrag prüfen") {
+        if primary(ui, "KI-Auftrag prüfen") {
             self.stage(p)?;
             return Ok(());
         }
@@ -1041,7 +1041,7 @@ impl Studio {
             }
         }
         let Some(f) = &self.floor else {
-            ui.colored_label(SUB,"Lokal ohne Konto arbeiten oder Astra vorher unter KI und Konto testen. Es wird nichts automatisch gesendet.");
+            ui.colored_label(SUB,"Lokal ohne Konto arbeiten oder den KI-Agenten vorher unter KI und Konto testen. Es wird nichts automatisch gesendet.");
             return Ok(());
         };
         ui.separator();

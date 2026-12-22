@@ -43,7 +43,7 @@ fn schrank_3d_freiraum_und_sprache() -> R<()> {
     p.undo_cabinet(false)?;
     assert_eq!(p.book.volumes.furniture, base);
     let italian="In questa colonna angolo di apertura a 60 gradi e tre cassetti in basso e estrazione al 75 %";
-    let Some(Task::Astra(a)) = p.cabinet_task(italian, true) else {
+    let Some(Task::Agent(a)) = p.cabinet_task(italian, true) else {
         panic!()
     };
     assert!(a

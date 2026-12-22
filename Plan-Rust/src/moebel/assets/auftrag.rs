@@ -70,7 +70,7 @@ pub(crate) struct Change {
 }
 pub(crate) enum Task {
     Done(R<String>),
-    Astra(Box<Target>),
+    Agent(Box<Target>),
 }
 pub(crate) const RULES: &str = r#"Plane ausschließlich die ausdrücklich verlangten Änderungen. Ein JSON-Objekt, kein Markdown.
 Nur bei art "reihe" ausschließlich {"reihe":{"teil":"schublade","nr":2,"aktion":"kopie_oben"}}. teil ist "schublade" für Schublade/cassetto oder "boden" für Regalboden/ripiano. nr ist die genannte Nummer. Darüber einfügen / inserisci sopra = "oben", darunter einfügen / inserisci sotto = "unten", darüber kopieren / copia sopra = "kopie_oben", darunter kopieren / copia sotto = "kopie_unten", entfernen / elimina = "entfernen". Bei Unklarheit {}.

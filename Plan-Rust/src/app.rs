@@ -1173,7 +1173,8 @@ impl Plan {
         } else {
             None
         };
-        if self.konto.remote {
+        if self.konto.manual(){self.note("KI ist ausgeschaltet. Unter KI und Konto einrichten.",true);return;}
+        if (self.konto.configured() && !self.konto.builtin()) || self.konto.remote {
             if let Err(e) = self.stage_cloud(context, scope, text) {
                 self.note(e, true);
             }

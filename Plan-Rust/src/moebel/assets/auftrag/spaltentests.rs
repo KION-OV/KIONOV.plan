@@ -33,7 +33,7 @@ fn schrank_spiegel_griffe_und_anschlag() -> R<()> {
     assert_eq!(current(&p).column, 1);
     assert_eq!(current(&p).bay(), &expected);
     let before = current(&p).piece.clone();
-    let Some(Task::Astra(a)) = p.cabinet_task("Spiegle den ganzen Schrank", true) else {
+    let Some(Task::Agent(a)) = p.cabinet_task("Spiegle den ganzen Schrank", true) else {
         panic!()
     };
     for bad in [
@@ -205,7 +205,7 @@ fn schrank_spalten_grenzen_und_falsche_richtung() -> R<()> {
     let mut p = Box::new(Plan::new(&c));
     p.cabinet_perspective(false)?;
     let before = p.book.volumes.furniture.clone();
-    let Some(Task::Astra(a)) = p.cabinet_task("Dupliziere diese Spalte rechts", true) else {
+    let Some(Task::Agent(a)) = p.cabinet_task("Dupliziere diese Spalte rechts", true) else {
         panic!()
     };
     for json in [

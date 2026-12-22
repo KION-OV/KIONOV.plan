@@ -227,7 +227,7 @@ fn schrank_wandregal_fremdaenderung_bleibt_konflikt() -> R<()> {
         .zip(&p.book.volumes.furniture)
         .position(|(a, b)| a != b)
         .unwrap();
-    let Some(schrank::Task::Astra(stale)) = p.cabinet_task(MORE, true) else {
+    let Some(schrank::Task::Agent(stale)) = p.cabinet_task(MORE, true) else {
         panic!()
     };
     say(&mut p, &c, "Regal im EG Spalte zwei Maße?")?;

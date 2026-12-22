@@ -73,7 +73,7 @@ impl Trace {
 
     pub(in crate::begleitung) fn lost_target(&mut self, start: Instant) {
         // Die Aufnahme meldet Fehler auch für spätere Sätze, während ein
-        // früherer Zielwechsel auf Astra wartet. Pro Lücke zwischen zwei
+        // früherer Zielwechsel auf den KI-Agenten wartet. Pro Lücke zwischen zwei
         // gepufferten Sätzen genügt der erste Fehler (höchstens 7 Zeiten).
         self.lost.push(start);
         self.lost.sort_unstable();

@@ -219,13 +219,13 @@ fn schrank_oberkante_und_richtung() -> R<()> {
 }
 #[cfg(windows)]
 #[test]
-#[ignore = "Verbraucht ChatGPT-Kontingent für H1, zwei Astra-Rollen"]
+#[ignore = "Verbraucht ChatGPT-Kontingent für H1, zwei Agentenrollen"]
 fn schrank_live_astra_de() -> R<()> {
     live_cabinet(false)
 }
 #[cfg(windows)]
 #[test]
-#[ignore = "Verbraucht ChatGPT-Kontingent für H1, zwei Astra-Rollen"]
+#[ignore = "Verbraucht ChatGPT-Kontingent für H1, zwei Agentenrollen"]
 fn schrank_live_astra_it() -> R<()> {
     live_cabinet(true)
 }
@@ -258,7 +258,7 @@ fn live_cabinet(it: bool) -> R<()> {
     let (text, _) = input.hear(wav, &std::sync::atomic::AtomicBool::new(false))?;
     drop(input);
     let account = p.konto.astra_account()?;
-    println!("Astra · CAD-Konto {} · {text}", account.number());
+    println!("KI-Agent · CAD-Konto {} · {text}", account.number());
     p.live.talk.active = true;
     p.live.talk.parallel = true;
     p.live.talk.account = Some(account);
@@ -303,7 +303,7 @@ fn live_cabinet(it: bool) -> R<()> {
         let (_, reply) = rx.try_recv().map_err(|e| e.to_string())?;
         let log = p.live.talk.log.back().unwrap();
         println!("{log} · {:?}", now.elapsed());
-        assert!(log.starts_with("Astra") && log.contains("Tokens"));
+        assert!(log.starts_with("KI-Agent") && log.contains("Tokens"));
         assert_eq!(reply.0, report);
         assert_eq!(p.book.volumes.furniture, reference.book.volumes.furniture);
         assert_eq!(
@@ -341,7 +341,7 @@ fn schrank_keine_verwechslung_nach_rueckfrage() -> R<()> {
     .contains("Schlafen 1"));
     assert!(say(&mut p, &c, "Schrank im EG Spalte eins Anschlag links")?.contains("Mehrere"));
     assert!(say(&mut p, &c, "Und in dieser Spalte zwei Schubladen")?.contains("neu benennen"));
-    let Some(schrank::Task::Astra(free)) = p.cabinet_task(
+    let Some(schrank::Task::Agent(free)) = p.cabinet_task(
         "Schrank im EG Schlafen 1 Spalte zwei bitte mit einem zusätzlichen Regalboden ausstatten",
         true,
     ) else {
@@ -435,7 +435,7 @@ fn schrank_konflikt_und_steuerung() -> R<()> {
         assert!(p.cabinet_step().is_none());
     }
     let line = "Regal im EG Spalte 2 mit 3 Regalböden und unten 2 Schubladen";
-    let Some(schrank::Task::Astra(stale)) = p.cabinet_task(line, true) else {
+    let Some(schrank::Task::Agent(stale)) = p.cabinet_task(line, true) else {
         panic!()
     };
     let payload = stale.payload();
@@ -476,7 +476,7 @@ fn schrank_astra_rollen_und_og() -> R<()> {
     for (parallel, agree) in [(true, true), (true, false), (false, true)] {
         let mut p = demo(&c)?;
         let line = "Schrank im EG Schlafen 1 Spalte 3 mit 4 Regalböden";
-        let Some(schrank::Task::Astra(k)) = p.cabinet_task(line, true) else {
+        let Some(schrank::Task::Agent(k)) = p.cabinet_task(line, true) else {
             panic!()
         };
         let before = p.book.volumes.furniture.clone();
@@ -851,7 +851,7 @@ fn kueche_zwei_agenten_und_konflikt() -> R<()> {
     for (second, ok) in [(4, true), (2, false)] {
         let mut p = demo(&c)?;
         let before = p.book.volumes.furniture.clone();
-        let Some(kueche::Task::Astra(k)) = p.kitchen_task(DE, true) else {
+        let Some(kueche::Task::Agent(k)) = p.kitchen_task(DE, true) else {
             panic!()
         };
         let data = k.payload();
@@ -919,7 +919,7 @@ fn kueche_keine_fremden_felder_oder_veralteten_auftraege() -> R<()> {
         say(&mut p, &c, &format!("Küche im EG {request}"))?;
         assert_eq!(before, p.book.volumes.furniture);
     }
-    let Some(kueche::Task::Astra(k)) = p.kitchen_task(DE, true) else {
+    let Some(kueche::Task::Agent(k)) = p.kitchen_task(DE, true) else {
         panic!()
     };
     assert!(kueche::Change::decode(r#"{"modul":1}"#).is_err());
@@ -958,7 +958,7 @@ fn live_kitchen(line: &str, change: &str) -> R<()> {
     let c = Context::default();
     let mut p = demo(&c)?;
     let account = p.konto.astra_account()?;
-    println!("Astra · CAD-Konto {}", account.number());
+    println!("KI-Agent · CAD-Konto {}", account.number());
     p.live.talk.account = Some(account);
     p.live.talk.local = false;
     let before = p.book.volumes.furniture.clone();

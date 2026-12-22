@@ -33,7 +33,7 @@ pub(crate) struct Change {
 }
 pub(crate) enum Task {
     Done(R<String>),
-    Astra(Box<Target>),
+    Agent(Box<Target>),
 }
 pub(crate) const RULES: &str = r#"Interpretiere ausschließlich den Auftrag zum gebundenen Küchenmodul. Das Ziel und der Typ sind fest. Gib exakt ein JSON-Objekt ohne Markdown aus.
 {"breite_mm":null,"auszuege":null,"fachboeden":null,"dekor":null,"holzkasten":null,"kastentiefe_mm":null}
@@ -909,7 +909,7 @@ impl Plan {
             .into())));
         }
         // Keine freie Interpretation von Fabrikaten oder Dicken über den
-        // Auftrag für Frontdekore. Auch mit Astra den exakten Katalog benutzen.
+        // Auftrag für Frontdekore. Auch mit dem KI-Agenten den exakten Katalog benutzen.
         let material = target.instruction.split_whitespace().any(|w| {
             matches!(
                 w,
@@ -925,7 +925,7 @@ impl Plan {
             )
         });
         if astra && !material {
-            return Some(Task::Astra(Box::new(target)));
+            return Some(Task::Agent(Box::new(target)));
         }
         Some(Task::Done(match Change::parse(&target.instruction) {
             Some(c) => target.apply(self, c),

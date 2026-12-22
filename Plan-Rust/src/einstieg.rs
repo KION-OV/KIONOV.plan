@@ -644,7 +644,7 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Gebäude entwerfen",
         "",
         "cube",
-        "Skizze, Grundstück, Kataster, Grundrissfoto oder Text mit Astra"
+        "Skizze, Grundstück, Kataster, Grundrissfoto oder Text mit dem KI-Agenten"
     ),
     cmd!(
         Action::RenderAI,

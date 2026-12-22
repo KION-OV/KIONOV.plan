@@ -41,9 +41,9 @@ Am Hanghaus im 1442 × 930 Pixel großen Fenster wechselte die Auswahl der Wand 
 
 Die Werte beschreiben die Geometrie im Modell. Die Tragfähigkeit und die bauphysikalische Eignung des Aufbaus bleiben fachlich zu prüfen. Der Aufbau gilt für die gesamte Platte. Die Vorschau entfällt bei einem Auswahlwechsel.
 
-### Mit Astra bearbeiten
+### Mit dem KI-Agenten bearbeiten
 
-Im geteilten Schnitt die Platte auswählen. Offene manuelle Schichtänderungen zuerst anwenden oder verwerfen. **Mit Astra bearbeiten** bindet die gewählte Platte an ein eigenes Gespräch. Übermittelt werden mit dem Absenden die vier Schichtmaße, das Merkmal Dachplatte, die Sprache, der Auftrag und höchstens fünf Dialogpaare. Kennungen, Umrisse und Treppengeometrie bleiben lokal. **Parallel prüfen** verlangt übereinstimmende Schichtwerte aus Planung und Gegenprüfung.
+Im geteilten Schnitt die Platte auswählen. Offene manuelle Schichtänderungen zuerst anwenden oder verwerfen. **Mit dem KI-Agenten bearbeiten** bindet die gewählte Platte an ein eigenes Gespräch. Übermittelt werden mit dem Absenden die vier Schichtmaße, das Merkmal Dachplatte, die Sprache, der Auftrag und höchstens fünf Dialogpaare. Kennungen, Umrisse und Treppengeometrie bleiben lokal. **Parallel prüfen** verlangt übereinstimmende Schichtwerte aus Planung und Gegenprüfung.
 
 Zum Beispiel „Stelle die Rohplatte auf 24 cm und den Estrich auf 65 mm. Alles andere bleibt gleich.“ Währenddessen darf der Grundriss gewechselt werden. Der Agent protokolliert die Änderung und ihre Höhenfolgen. **KI-Aufbau zurück** oder „Annulla l’ultima modifica IA“ nimmt innerhalb dieser Sitzung den letzten Plattenauftrag zurück. Zwischenzeitliche Linien bleiben erhalten. Bei einem Konflikt die betroffene Platte neu auswählen und das Gespräch neu starten. Der Kontotest `live_platte_hang` verwendet ausschließlich synthetische Maße und Texte. Die italienische Rücknahme wird lokal als Text ausgewertet.
 
@@ -104,13 +104,13 @@ Im Schnitt die Decke am Treppenaustritt im 1. OG wählen. **OK Fertigfußboden h
 
 Die Änderung betrifft die gesamte Geschossdecke. Raumhohe Wände im Geschoss darunter folgen der neuen Unterkante, auch wenn sie zu einem Wandtyp gehören. Ihre Höhe wird dann lokal geführt. Niedrigere Wände bleiben unverändert. Würde die Decke eine niedrigere Wand erreichen, muss deren Höhe zuerst geklärt werden. Die Vorschau ersetzt keine Prüfung von Lastabtrag oder Kopfhöhe durch den Planer.
 
-Für die Sprachbedienung die Höhenwahl vor **Mit Astra bearbeiten** treffen. **OK FFB fest** kennzeichnet den gebundenen Auftrag. Änderungen an Wänden darunter stoppen einen veralteten Auftrag. **KI-Aufbau zurück** nimmt die Anpassung einschließlich der Höhenbindung zurück. Eine neue Linie im EG bleibt erhalten.
+Für die Sprachbedienung die Höhenwahl vor **Mit dem KI-Agenten bearbeiten** treffen. **OK FFB fest** kennzeichnet den gebundenen Auftrag. Änderungen an Wänden darunter stoppen einen veralteten Auftrag. **KI-Aufbau zurück** nimmt die Anpassung einschließlich der Höhenbindung zurück. Eine neue Linie im EG bleibt erhalten.
 
 ## Wandfuß ändern
 
 Im Grundriss eine Wand wählen und **Eigenschaften → Wandfuß** öffnen. **Rohdecke · Auto** übernimmt die bisherige Annahme. **Rohdecke** legt den Aufstand ausdrücklich fest. **Estrich** lässt den Unterbau durchlaufen. **Rohdecke · tragend geplant** hält die Planungsabsicht am Bauteil fest. Vor dem Wechsel auf Estrich die Tragabsicht durch Wahl von **Rohdecke** aufheben.
 
-Mit **Querschnitt** die Wandmitte prüfen. Bei einer mittigen Tür die Schnittlinie neben die Öffnung verschieben, um den Wandfuß zu sehen. Strg+Z nimmt jeweils den letzten Schritt zurück. Für eine gebundene Innenwand kann auch Astra „Stell diese Wand auf den Estrich“ ausführen. Eine zwischenzeitliche Änderung am Aufstand stoppt die veraltete Antwort.
+Mit **Querschnitt** die Wandmitte prüfen. Bei einer mittigen Tür die Schnittlinie neben die Öffnung verschieben, um den Wandfuß zu sehen. Strg+Z nimmt jeweils den letzten Schritt zurück. Für eine gebundene Innenwand kann auch der KI-Agent „Stell diese Wand auf den Estrich“ ausführen. Eine zwischenzeitliche Änderung am Aufstand stoppt die veraltete Antwort.
 
 ## Prüfstand am 14. Dezember 2026
 
@@ -166,7 +166,7 @@ Die Rust-Tests mit den Filtern `deckenauftrag` und `tuerkorrektur` speisen struk
 
 ### 15. Dezember 2026 · Mehrere Türen in einer Wand
 
-Im Grundriss eine Tür wählen und im Agentenbereich über „Auswahl binden“ fixieren. In „Astra direkt“ lässt sich die Bindung über „Tür #… binden“ wechseln. Bei laufendem Auftrag, Warteschlange, offener Texteingabe oder aktivem Mikrofon ist der Wechsel gesperrt.
+Im Grundriss eine Tür wählen und im Agentenbereich über „Auswahl binden“ fixieren. In „KI-Agent direkt“ lässt sich die Bindung über „Tür #… binden“ wechseln. Bei laufendem Auftrag, Warteschlange, offener Texteingabe oder aktivem Mikrofon ist der Wechsel gesperrt.
 
 Der Rust-Test `tuerkorrektur_auswahl_bei_zwei_tueren` legt zwei 900-mm-Türen mit Achsen bei 1 und 3 m in einer 4-m-Wand an. Ohne eindeutige Bindung wird die Änderung abgelehnt. Nach dem Wechsel zur zweiten Tür darf eine alte Antwort für die erste Tür keine Änderung bewirken. Ein einfacher Auswahlklick auf Tür eins lässt den Auftrag für Tür zwei bestehen. Diese wird auf 1000 und dann 1100 mm verbreitert. Eine überlappende Position bei 1200 mm wird verworfen. Nach erneuter Bindung der ersten Tür stellt zweimaliges Rückgängigmachen jeweils den vollständigen vorherigen Plan wieder her. Die erste Tür bleibt gebunden. Der geschossübergreifende Test bindet die EG-Tür aus dem OG über ihre Kennung. Beide Tests verwenden synthetische Antworten.
 
@@ -174,7 +174,7 @@ Im lokalen Windows-Einstieg `--hanghaus --geteilt` bei 1536 × 912 geprüft. In 
 
 ### 15. Dezember 2026 · Fenster und Türen in einer Wand
 
-Im Agentenbereich ein vorhandenes Fenster über „Auswahl binden“ fixieren. In „Astra direkt“ lässt sich ein anderes Fenster oder eine Tür gezielt übernehmen. Der Hinweis zur Datenübertragung umfasst Wand- und Öffnungsmaße.
+Im Agentenbereich ein vorhandenes Fenster über „Auswahl binden“ fixieren. In „KI-Agent direkt“ lässt sich ein anderes Fenster oder eine Tür gezielt übernehmen. Der Hinweis zur Datenübertragung umfasst Wand- und Öffnungsmaße.
 
 Der Test `fensterauftrag_gemischte_wand` setzt ein Fenster zuerst und danach eine Tür links davon. Für den Auftrag „Ändere das Fenster auf 120 × 125 cm und setze die Brüstung auf 85 cm“ erhält der Kern synthetische Millimeterwerte. Die 4 m lange Wand muss ab A die Maßkette 550 / 900 / 950 / 1200 / 400 ergeben. Die beiden Öffnungen belegen zusammen 3,390 m². Die Auswertung nennt die Tür vor dem Fenster und behält die jeweiligen Kennungen. Für das Fenster liegt die Oberkante bei 2100 mm über Wandfuß. Nach Speicherung und erneutem Einlesen muss die Geometrie übereinstimmen. Die gezielte Rücknahme stellt die Ausgangsgeometrie wieder her.
 
@@ -274,7 +274,7 @@ Der lokale Modus erkennt feste Formulierungen und ganzzahlige Maße mit Einheit.
 - `conflicting_door_sizes_show_both_values` liefert die Kontrolle vor der Planung. Bei 900 mm / 850 mm bleibt die Wand unverändert. `platte_weiterzeichnen_und_gezielt_zurueck` prüft dieselbe Reihenfolge für die Rohplatte mit 245 mm / 240 mm. Die Werte stammen aus den strukturierten Aktionen.
 - Der Monitor prüft beim ersten Verarbeitungsschritt, beim Wechsel der Bearbeitungsrevision und vor der Auswertung einer vollständigen Antwort. Das lokale Abbrechen trennt den Antwortkanal. Bereits übertragene Anfragen können weiterhin Kontingent verbrauchen.
 
-## Astra am Hanghaus
+## KI-Agent am Hanghaus
 
 Am 15. Dezember 2026 lief `begleitung::gespraech::tests::live_hill` mit einem synthetischen EG-Wandauftrag über den ChatGPT-Plan. Angefordert wurde `gpt-6.3-astra`. Planung und Kontrolle lieferten übereinstimmende strukturierte Aktionen. Der erfolgreiche Testlauf dauerte einschließlich Modellprüfung und Rücknahme 8,22 s und meldete insgesamt 4094 Tokens. Daraus lässt sich das verbleibende Kontingent nicht ableiten.
 
@@ -425,7 +425,7 @@ Die Leitungsprobe öffnet den Schnitt durch die neue Tür. Start mit `kionov-pla
 
 Die voreingestellten 200 mm Höhe und 150 mm seitliche Überdeckung sind frei gewählte Platzhalter. Sie erlauben keine Aussage über Tragfähigkeit oder Ausführbarkeit. Der Bereich gehört zu einer Innenwand mit einer einzelnen Tür. Eine eigene IFC-Identität und eine statische Bemessung fehlen.
 
-## Mehrere Türen und Astra
+## Mehrere Türen und KI-Agent
 
 15. Dezember 2026 · BIM-10 · Erweiterung des vorigen Versuchs
 
@@ -433,7 +433,7 @@ Die Beschränkung auf eine einzelne Tür entfällt für getrennte Sturzbereiche.
 
 - **Direkt am Objekt** die gewünschte Tür wählen und im Menü **Sturz** die Höhe und das Auflager je Seite setzen oder den Bereich entfernen.
 - **Lokaler Auftrag** bei gebundener Wand mit mehreren Türen beispielsweise „Sturz Tür 209 240 mm Auflager 180 mm“ oder „Architrave porta 209 240 mm appoggio 180 mm“. Bei fixierter Tür genügt die Kurzform ohne Nummer. Bei unklarem Ziel oder widersprüchlicher Nummer bleibt das Modell unverändert.
-- **Astra** erhält bei einer eindeutigen Tür deren bisherige Maße. Der bestehende Dialog prüft die Antwort der parallelen Kontrolle und wendet den Auftrag auf die gebundene Tür an. Ein anderer Modellstand verhindert die Übernahme.
+- Der **KI-Agent** erhält bei einer eindeutigen Tür deren bisherige Maße. Der bestehende Dialog prüft die Antwort der parallelen Kontrolle und wendet den Auftrag auf die gebundene Tür an. Ein anderer Modellstand verhindert die Übernahme.
 
 Der Test `lintel_two_doors_independent_overrides_and_undo` setzt zwei unterschiedlich hohe Türen in eine 4 m lange Wand. Er prüft unabhängige Maße, unveränderte Nettomenge, überlappende Auflager, uneindeutige Aufträge, gezieltes Entfernen, Speichern und Rücknahme bei aktivem OG. Die Agentenantwort mit zwei Türen wird in diesem Test simuliert.
 
@@ -467,7 +467,7 @@ Im lokal gestarteten Windows-Fenster mit Grundriss und Schnitt führte die Auswa
 
 15. Dezember 2026 · BIM-10 · Windows
 
-1. Im Grundriss zwei gerade Wände mit einer Lücke zeichnen. **Lokal direkt** oder **Astra direkt** wählen und einmal **Zuhören** drücken. Das Mikrofon bleibt bis zum Stopp aktiv. Beim Vorlesen pausiert es gegen Rückkopplung.
+1. Im Grundriss zwei gerade Wände mit einer Lücke zeichnen. **Lokal direkt** oder **KI-Agent direkt** wählen und einmal **Zuhören** drücken. Das Mikrofon bleibt bis zum Stopp aktiv. Beim Vorlesen pausiert es gegen Rückkopplung.
 2. „Diese Wand“ sprechen und dabei auf die erste Wand zeigen. Beim zweiten „Wand“ auf die Zielwand zeigen und „mit dieser Wand verbinden“ sagen. Das geht in einem Satz oder in zwei Teilen innerhalb von zwölf Sekunden. Beispiel auf Italienisch „Collega questa parete con questa parete.“ Bei einem freien Zeiger im aktiven Grundriss dient die aktuelle Einzelauswahl als Ersatz.
 3. Die Verbindung wird lokal ausgeführt. „Verbindung zurück“ oder „Annulla collegamento“ stellt die vorherigen Wandenden wieder her. Eine zwischenzeitlich gezeichnete unabhängige Linie bleibt erhalten.
 
@@ -477,7 +477,7 @@ Der Zeigerverlauf bleibt während der Sitzung im Arbeitsspeicher, höchstens 90 
 
 Der Windows-Eingang nutzt einen wiederverwendbaren Puffer mit 16 kHz, Vorlauf und einer Sprechpause von etwa 700 ms. Die Aufnahme setzt nach einem Satz selbstständig fort. Ein Abschnitt ist auf 24 Sekunden begrenzt. Ein Erkennungswiderspruch verwirft den Satz. Ein Gerätefehler oder ein Konflikt bei einem laufenden Agentenauftrag kann die Sitzung weiterhin anhalten.
 
-Die bestehende lokale Faster-Whisper-Laufzeit verwendet CPU-INT8. `./Sprachmodell.ps1 -Modell turbo` prüft und installiert die separat bezogenen Modelldateien unter `target/debug/Lokal/Whisper-turbo`. Die Umgebungsvariable `KIONOV_WHISPER_MODELL` hat Vorrang. Ein vorhandenes Tiny-Modell kann kurze deutsche Zeigebefehle vorab erkennen. Andere Aufträge laufen über das gewählte Hauptmodell. Das [ChatGPT-Kontingent](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) unterstützt an dieser Schnittstelle keine Audiotranskription. Nur ein gestarteter Astra-Dialog kann Text und den freigegebenen Bauteilkontext an das Konto senden.
+Die bestehende lokale Faster-Whisper-Laufzeit verwendet CPU-INT8. `./Sprachmodell.ps1 -Modell turbo` prüft und installiert die separat bezogenen Modelldateien unter `target/debug/Lokal/Whisper-turbo`. Die Umgebungsvariable `KIONOV_WHISPER_MODELL` hat Vorrang. Ein vorhandenes Tiny-Modell kann kurze deutsche Zeigebefehle vorab erkennen. Andere Aufträge laufen über das gewählte Hauptmodell. Das [ChatGPT-Kontingent](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) unterstützt an dieser Schnittstelle keine Audiotranskription. Nur ein gestarteter KI-Dialog kann Text und den freigegebenen Bauteilkontext an das Konto senden.
 
 Auf dem geprüften Rechner meldet Windows den NPU Compute Accelerator als betriebsbereit. Die eingebundene ONNX Runtime bietet CPU und Azure an, keinen AMD-NPU-Anbieter. Der Sprachpfad nutzt CTranslate2. Die [AMD-Kompatibilitätsübersicht](https://ryzenai.docs.amd.com/en/latest/relnotes.html) schränkt die Modelltypen für Hawk Point ein. Eine Ausführung von Whisper auf dieser NPU wurde nicht nachgewiesen.
 ### Beobachtete Ergebnisse
@@ -498,7 +498,7 @@ Der zweite Satzbestandteil beschreibt die neue Tür. Er bindet kein anderes Baut
 
 - **Zeigegeste und Modell**. In `pointer_hanghaus_assembly_while_drawing_upstairs` bindet die zweite gezeichnete Wand bereits den OG-Dialog. Nach der laufenden Wandprüfung wechselt der Sprachauftrag anhand der Wortzeit wieder zum EG. Der Test prüft 280 mm Gesamtstärke, Tragabsicht, die mittige 900-mm-Öffnung, 4 m geometrische Überdeckung am Wandkopf und den Erhalt der OG-Zeichnung samt Zeichenanker. Nach der Rücknahme ist das EG wieder im Ausgangszustand.
 - **Lokale Erkennung**. `pointer_audio_assembly_de_it` verwendet dieselbe Modellprobe mit eSpeak NG bei Tempo 135 und Whisper Turbo. Während der ersten 1,6 Sekunden liegt der simulierte Zeiger auf der Wand. Der Decoder erkannte das Zielwort bei 1020 ms auf Deutsch und 1370 ms auf Italienisch. Die überprüfte italienische Fehlhörung „atterrizio“ darf nur nach zwei zusätzlichen Auswertungen mit Fachwortschatz zu „laterizio“ werden. Die Gegenprobe mit „legno“ blieb Holz. Für Holz prüft dieser Test nur das Transkript. `pointer_audio_real_decoder` verband die Wände in zwei Durchläufen mit 8,58 s und 0,74 s reiner Erkennungszeit. Beide Tests liefen separat mit lokalem Modell und ohne Mikrofon.
-- **Astra und Folgeauftrag**. Die ursprünglich gesetzte Testnummer stimmte nicht mit der gespeicherten Zuordnung überein. Nach Wahl der aktuellen CAD-Zuordnung liefen in `live_hill_with_route` zwei parallele Aufrufe über das gespeicherte Konto mit synthetischen Wanddaten und Text. Das Protokoll meldete 4403 Tokens und 10,44 s für die gesamte Probe. Die lokale Folgeaktion verlegte Leitung 140 von 1,20 auf 5,84 m. Die Türöffnung war frei, Sturzkonflikt 30 blieb gemeldet. Beide Aktionen wurden bei erhaltener OG-Arbeit zurückgenommen.
+- **KI-Agent und Folgeauftrag**. Die ursprünglich gesetzte Testnummer stimmte nicht mit der gespeicherten Zuordnung überein. Nach Wahl der aktuellen CAD-Zuordnung liefen in `live_hill_with_route` zwei parallele Aufrufe über das gespeicherte Konto mit synthetischen Wanddaten und Text. Das Protokoll meldete 4403 Tokens und 10,44 s für die gesamte Probe. Die lokale Folgeaktion verlegte Leitung 140 von 1,20 auf 5,84 m. Die Türöffnung war frei, Sturzkonflikt 30 blieb gemeldet. Beide Aktionen wurden bei erhaltener OG-Arbeit zurückgenommen.
 - **Blockierter Anschluss**. Im separaten lokalen Wandversuch fordert „Sturzleitung umlegen“ oder „Devia linea architrave“ eine Lösung für Leitung 30 an. Anschluss 7 kollidiert mit W-208 im EG. Ohne Verschieben des Anschlusses wurde kein freier Weg gefunden. Der Test prüft die lokalisierte Rückmeldung, Bereitschaft zum Vorlesen, fortgesetztes Zuhören und das unveränderte Netz. Ein einzelner fehlgeschlagener Suchauftrag ohne wartende Folgeaufträge blockiert die Sitzung nicht.
 
 Für die Audiotests im Projektverzeichnis nach Installation von Modell und Sprachausgabe in PowerShell ausführen.
@@ -545,7 +545,7 @@ Am Windows-Einstieg `--leitungsprobe --geteilt --cpu` startete der vorbereitete 
 
 ## Maßfragen während der Planung
 
-Im Grundriss über **Agenten** entweder **Lokal direkt** oder **Astra direkt** öffnen. **Zuhören** einmal einschalten. **Antworten hören** aktiviert die lokale Sprachausgabe. Für den Astra-Versuch zusätzlich **Parallel prüfen** wählen.
+Im Grundriss über **Agenten** entweder **Lokal direkt** oder **KI-Agent direkt** öffnen. **Zuhören** einmal einschalten. **Antworten hören** aktiviert die lokale Sprachausgabe. Für den KI-Versuch zusätzlich **Parallel prüfen** wählen.
 
 Während eine Wand bearbeitet wird, auf ein anderes Bauteil zeigen und eine der folgenden Fragen stellen. Die gesprochene Frage bezieht sich auf den Zeitpunkt des Bauteilworts. Fehlt dort ein Treffer, verwendet CAD die damalige Auswahl im aktiven Grundriss. Ohne eindeutige Wortzeit oder bei einem inzwischen geänderten Objekt fordert CAD eine neue Angabe an. Im direkten Dialog beziehen sich getippte Fragen auf das fixierte Objekt. Im Modus **Nur Gespräch** sind die gesprochenen Zeigefragen ebenfalls lokal möglich.
 
@@ -558,11 +558,11 @@ Während eine Wand bearbeitet wird, auf ein anderes Bauteil zeigen und eine der 
 | Wie breit ist diese Tür? | Quanto è larga questa porta? | Modellierte Öffnungsbreite |
 | Wie hoch ist dieses Fenster? | Quanto è alta questa finestra? | Modellierte Öffnungshöhe |
 
-Bei Türen und Fenstern sind Breite und Höhe abrufbar. Die Antwort nennt das Bauteil, sein Geschoss und das auf ganze Millimeter gerundete Modellmaß. Die Öffnungsbreite erlaubt keine Aussage zur lichten Durchgangsbreite. Die feste Liste kurzer Modellfragen bleibt lokal. Die Antwort ändert keine Auswahl, bindet kein neues Ziel und landet nicht im an Astra übergebenen Verlauf. Bis zu vier Antworten warten auf die Sprachausgabe. Beim Ausschalten werden wartende Antworten verworfen.
+Bei Türen und Fenstern sind Breite und Höhe abrufbar. Die Antwort nennt das Bauteil, sein Geschoss und das auf ganze Millimeter gerundete Modellmaß. Die Öffnungsbreite erlaubt keine Aussage zur lichten Durchgangsbreite. Die feste Liste kurzer Modellfragen bleibt lokal. Die Antwort ändert keine Auswahl, bindet kein neues Ziel und landet nicht im an den KI-Agenten übergebenen Verlauf. Bis zu vier Antworten warten auf die Sprachausgabe. Beim Ausschalten werden wartende Antworten verworfen.
 
 ### Kombinierter Versuch am Wohnhaus am Hang
 
-Der gesonderte Windows-Test `live_spoken_hanghaus_parallel` verwendet das aktuell in CAD für Astra gespeicherte Konto. Er verbraucht ChatGPT-Kontingent. Nur der erkannte synthetische Wandauftrag und der zugehörige CAD-Kontext werden für zwei parallele Modellaufrufe verwendet. Sprachdaten, Zeigerverlauf und Messfrage bleiben lokal. Für die Wiederholung sind das installierte Whisper-Modell und die lokale Sprachausgabe erforderlich.
+Der gesonderte Windows-Test `live_spoken_hanghaus_parallel` verwendet das aktuell in CAD für den KI-Agenten gespeicherte Konto. Er verbraucht ChatGPT-Kontingent. Nur der erkannte synthetische Wandauftrag und der zugehörige CAD-Kontext werden für zwei parallele Modellaufrufe verwendet. Sprachdaten, Zeigerverlauf und Messfrage bleiben lokal. Für die Wiederholung sind das installierte Whisper-Modell und die lokale Sprachausgabe erforderlich.
 
 ```powershell
 $env:KIONOV_WHISPER_MODELL = (Resolve-Path target/debug/Lokal/Whisper-turbo).Path
@@ -622,7 +622,7 @@ Wenn Turbo die Zeigezeiten verliert und Tiny zwei Wandbezüge meldet, müssen zw
 
 Beim zweiten Versuch stimmten elf Transkripte nach Normalisierung der Zeichensetzung und Großschreibung. Die letzte Gegenprobe wurde als unsicher zurückgewiesen. Beim schnellen Verbindungsauftrag mit Rauschen lagen die Wortmitten bei 290 und 1160 ms. Die zwölf Einzelfälle verwenden dieselbe synthetische Stimme. Sie erlauben keine Aussage zur Erkennungsquote in einem Büro. Die Zeitwerte umfassen die Verarbeitung ab Übergabe des vollständigen Audiosignals, einschließlich eines etwaigen Nachladens lokaler Modelle. Mikrofon, natürliche Stimme, Nachhall, echte Zeigerbewegung und hörbare Ausgabe sind separat zu prüfen.
 
-Auf `9484b38` bestanden im vollständigen Release-Lauf 46 Tests des Aufmaßkerns, 18 des Bildkerns, 50 des Geometriekerns und 914 der CAD-Anwendung. Das ergibt 1028 bestandene und 19 ausgenommene Tests. Sieben gesonderte Windows-Sprachproben bestanden im Debug-Build. Darunter waren die deutsche Zweiteilung, der italienische Wandanschluss, eine anschließende italienische Maßfrage und der geschossübergreifende Hanghausauftrag in beiden Sprachen. Bei parallel laufenden Builds benötigte die langsamere deutsche Verbindung 9,03 und 5,39 s, die schnellere nach Vorbereitung 0,87 s. Der letzte lokale Einstieg mit `--leitungsprobe --geteilt --cpu` ergab ein reagierendes Fenster und ein leeres Fehlerprotokoll. Kein zusätzlicher Astra-Aufruf für diese lokale Änderung.
+Auf `9484b38` bestanden im vollständigen Release-Lauf 46 Tests des Aufmaßkerns, 18 des Bildkerns, 50 des Geometriekerns und 914 der CAD-Anwendung. Das ergibt 1028 bestandene und 19 ausgenommene Tests. Sieben gesonderte Windows-Sprachproben bestanden im Debug-Build. Darunter waren die deutsche Zweiteilung, der italienische Wandanschluss, eine anschließende italienische Maßfrage und der geschossübergreifende Hanghausauftrag in beiden Sprachen. Bei parallel laufenden Builds benötigte die langsamere deutsche Verbindung 9,03 und 5,39 s, die schnellere nach Vorbereitung 0,87 s. Der letzte lokale Einstieg mit `--leitungsprobe --geteilt --cpu` ergab ein reagierendes Fenster und ein leeres Fehlerprotokoll. Kein zusätzlicher Modellaufruf für diese lokale Änderung.
 
 In einer separaten Gegenprobe mit 175 Wörtern pro Minute und 20 dB wurde keine der Formulierungen „vergleichen“, „trennen“, „verbinden ohne Verschieben“ und „nicht verbinden“ als einfacher Verbindungsauftrag erkannt. Beim Vergleich war der Bauteilname falsch, die drei anderen Fälle wurden als unklar eingestuft. Das Verfahren ist für freie Aufträge bei Hintergrundgeräuschen noch nicht abgenommen.
 
@@ -630,9 +630,9 @@ In einer separaten Gegenprobe mit 175 Wörtern pro Minute und 20 dB wurde keine 
 
 Stand 15. Dezember 2026 · BIM-10
 
-Im gestarteten Beispiel `--leitungsprobe --geteilt --cpu` ist der lokale Dialog bereits offen. Im normalen Projekt unter **Agenten** entweder **Lokal direkt** für CAD-Befehle oder **Astra direkt** für das Gespräch mit dem in CAD gewählten Konto starten. Bei Bedarf **Italiano** wählen. Dann **Audio an OpenAI · API** ankreuzen und **Zuhören · API kostenpflichtig** drücken. Die Wahl allein öffnet kein Mikrofon. Bis zum Stopp gehen abgesetzte Sprachabschnitte automatisch an den Dienst, einschließlich eventuell mitaufgenommener Hintergrundstimmen. Über die rote Schaltfläche das Zuhören beenden. Ohne Häkchen läuft die Erkennung lokal. Das einzelne Diktat bleibt lokal.
+Im gestarteten Beispiel `--leitungsprobe --geteilt --cpu` ist der lokale Dialog bereits offen. Im normalen Projekt unter **Agenten** entweder **Lokal direkt** für CAD-Befehle oder **KI-Agent direkt** für das Gespräch mit dem in CAD gewählten Konto starten. Bei Bedarf **Italiano** wählen. Dann **Audio an OpenAI · API** ankreuzen und **Zuhören · API kostenpflichtig** drücken. Die Wahl allein öffnet kein Mikrofon. Bis zum Stopp gehen abgesetzte Sprachabschnitte automatisch an den Dienst, einschließlich eventuell mitaufgenommener Hintergrundstimmen. Über die rote Schaltfläche das Zuhören beenden. Ohne Häkchen läuft die Erkennung lokal. Das einzelne Diktat bleibt lokal.
 
-CAD liest `OPENAI_API_KEY` aus der Prozessumgebung. Fehlt der Schlüssel, ist die Option gesperrt. Kein Schlüssel gehört in das Projekt. Das Mikrofon erkennt die Sprechpausen lokal, normalerweise nach 700 ms Ruhe, und schließt einen Abschnitt spätestens nach 24 Sekunden ab. Es gibt keine laufende Übertragung einzelner Wörter. Der [Transkriptionsdienst](https://developers.openai.com/api/docs/guides/speech-to-text) erhält pro Abschnitt eine WAV-Datei, Sprachwahl, Modellname und statische Fachbegriffe. Die Zuordnung zu Mausspur und Auswahl erfolgt anschließend auf dem Gerät. Bei Zeigebefehlen bestimmt die installierte lokale Whisper-Laufzeit die Wortzeiten. Ohne eindeutige Zeiten wird der Zeigebefehl verworfen. Ein erkannter Text und der für den Auftrag vorgesehene Bauteilkontext können im Astra-Modus anschließend separat an Astra gehen.
+CAD liest `OPENAI_API_KEY` aus der Prozessumgebung. Fehlt der Schlüssel, ist die Option gesperrt. Kein Schlüssel gehört in das Projekt. Das Mikrofon erkennt die Sprechpausen lokal, normalerweise nach 700 ms Ruhe, und schließt einen Abschnitt spätestens nach 24 Sekunden ab. Es gibt keine laufende Übertragung einzelner Wörter. Der [Transkriptionsdienst](https://developers.openai.com/api/docs/guides/speech-to-text) erhält pro Abschnitt eine WAV-Datei, Sprachwahl, Modellname und statische Fachbegriffe. Die Zuordnung zu Mausspur und Auswahl erfolgt anschließend auf dem Gerät. Bei Zeigebefehlen bestimmt die installierte lokale Whisper-Laufzeit die Wortzeiten. Ohne eindeutige Zeiten wird der Zeigebefehl verworfen. Ein erkannter Text und der für den Auftrag vorgesehene Bauteilkontext können im KI-Modus anschließend separat an den KI-Agenten gehen.
 
 Ein Fehler des Dienstes beendet das Zuhören. CAD wiederholt die Anfrage nicht automatisch. Ein Stopp verwirft ausstehende Resultate, kann bereits versendetes Audio aber nicht zurückholen. Die [Abrechnung der API](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) läuft getrennt vom ChatGPT-Konto. Die [Gutschrift für berechtigte Abonnements](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) muss für die richtige API-Organisation verfügbar sein. Der Listenpreis von [GPT Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) lag beim Test bei 0,0045 USD je übermittelter Audiominute.
 
@@ -647,7 +647,7 @@ Die gesondert aktivierten Windows-Tests verwenden eSpeak NG und simulierte Mausp
 
 Offen bleiben natürliche Stimmen, reale Mausbewegungen, Akustik im Büro, Hintergrundgespräche, Erkennungsqualität bei längerer Nutzung und die Mikrofonprüfung am Gerät. Aus den Einzelfällen lässt sich keine allgemeine Erkennungsquote ableiten.
 
-### Sprache und Astra im selben Auftrag
+### Sprache und KI-Agent im selben Auftrag
 
 `live_transcribe_and_astra_parallel` lief mit der separaten Speech-API und dem aktuell in CAD für Astra gespeicherten ChatGPT-Konto. Die beiden Sprachabschnitte waren synthetisch. Der erkannte EG-Auftrag wurde vor dem Versand in der Probe auf 250 mm Ziegel, 900 mm Tür, Tragabsicht und Anschlussprüfung geprüft. Astra erhielt Text und synthetischen Modellkontext. Die beiden parallelen Modellaufrufe für Planung und Kontrolle meldeten zusammen 4332 Tokens. Das belegt den erfolgreichen Auftrag über diese Sitzung. Das verfügbare Guthaben und die tatsächliche Abrechnung wurden nicht ausgelesen.
 
@@ -655,7 +655,7 @@ Die Maßfrage zur OG-Wand wurde nach 1,05 s transkribiert. CAD antwortete lokal 
 
 ### Lokaler Einstieg und Offline-Proben
 
-[KIONOV-Sprachprobe.cmd](../../KIONOV-Sprachprobe.cmd) startete unter Windows die lokale Debug-Version 0.9.9 mit `--leitungsprobe --geteilt --cpu`. Das Fenster reagierte. Die Probe öffnet eine synthetische Zeichnung im Modus **CAD · lokal**. Für den Kontodialog zuerst **Stopp**, dann **Astra direkt** wählen. Optional **Parallel prüfen** für einen zweiten Astra-Aufruf aktivieren. Dann **Audio an OpenAI · API** und **Zuhören · API kostenpflichtig** wählen. Die Probe aktiviert weder Mikrofon noch Versand von selbst. Der Startmodus mit `--cpu` ist kein Leistungstest des GPU-Renderers.
+[KIONOV-Sprachprobe.cmd](../../KIONOV-Sprachprobe.cmd) startete unter Windows die lokale Debug-Version 0.9.9 mit `--leitungsprobe --geteilt --cpu`. Das Fenster reagierte. Die Probe öffnet eine synthetische Zeichnung im Modus **CAD · lokal**. Für den Kontodialog zuerst **Stopp**, dann **KI-Agent direkt** wählen. Optional **Parallel prüfen** für einen zweiten Modellaufruf aktivieren. Dann **Audio an OpenAI · API** und **Zuhören · API kostenpflichtig** wählen. Die Probe aktiviert weder Mikrofon noch Versand von selbst. Der Startmodus mit `--cpu` ist kein Leistungstest des GPU-Renderers.
 
 Vier weitere Windows-Tests mit leerer API-Schlüsselvariable im Testprozess funktionierten vollständig lokal. `pointer_audio_assembly_de_it`, `pointer_audio_real_decoder`, `prepared_first_sentence` und `spoken_pair_with_pause_and_italian_join` prüften unter anderem die getrennte Nennung beider Wände, die Verneinung und die italienische Maßfrage. Parallel zum Release-Build dauerte der vorbereitete kurze Befehl 0,49 Sekunden und eine andere lokale Verbindung 8,09 Sekunden. Die Laufzeit hängt von Modell, Aufwärmzustand und Systemlast ab.
 
@@ -704,7 +704,7 @@ Die vollständige Offline-Prüfung mit `cargo test --workspace --locked --offlin
 ### Selbst ausprobieren
 
 1. [Sprachprobe öffnen](../../KIONOV-Sprachprobe.cmd). Die synthetische EG-Wand ist im geteilten Hanghaus bereits gebunden. Mikrofon und Versand bleiben beim Start ausgeschaltet.
-2. Unter **Befehle** den Auftrag „Leitungen umlegen und Leuchte versetzen“ wählen und absenden. Im laufenden deutschen oder italienischen Wanddialog kann man ihn auch aussprechen. Die italienische Formulierung ist „Sposta la lampada e le linee elettriche“. Bei „Astra direkt“ führt CAD diese Koordination ebenfalls lokal aus. Die eingeschaltete OpenAI-Spracherkennung überträgt den gesprochenen Satz wie bisher an die kostenpflichtige API.
+2. Unter **Befehle** den Auftrag „Leitungen umlegen und Leuchte versetzen“ wählen und absenden. Im laufenden deutschen oder italienischen Wanddialog kann man ihn auch aussprechen. Die italienische Formulierung ist „Sposta la lampada e le linee elettriche“. Bei „KI-Agent direkt“ führt CAD diese Koordination ebenfalls lokal aus. Die eingeschaltete OpenAI-Spracherkennung überträgt den gesprochenen Satz wie bisher an die kostenpflichtige API.
 3. Im OG weiterzeichnen. In der Auftragsliste stehen erst die Elektroleitungen an den Öffnungen und am Sturz, zuletzt die Leitung zur Leuchte. Nach jedem Schritt aktualisiert CAD den Konfliktbericht. Das System übernimmt jeden erfolgreichen Schritt einzeln. Falls ein späterer Schritt scheitert, bleiben frühere Schritte im Modell und können gezielt zurückgenommen werden.
 4. Über „Umleitung 30 zurück“ oder „Annulla deviazione 30“ lassen sich Leuchte, zugehörige Trasse und Durchbruchsanfrage zusammen zurücknehmen. Mit „Letzten KI Schritt zurück“ lässt sich jeweils der zuletzt ausgeführte Agentenschritt zurücknehmen.
 
@@ -809,7 +809,7 @@ Windows liefert Audioblöcke von 100 ms. Der Dialog berechnet die Zeit ab Gerät
 
 ### OpenAI-Sprachtest und Gegenprobe
 
-Die drei ausdrücklich aktivierten API-Tests liefen mit synthetischer Stimme und simulierten Mauspositionen. Die Audiodaten gingen an GPT-Transcribe. Die [Hinweise für die Transkription](https://developers.openai.com/api/docs/guides/speech-to-text#add-transcription-context) enthalten fest hinterlegte CAD-Begriffe. Es werden keine Wandnummern oder Pläne aus dem Modell hinzugefügt. Die Bearbeitung selbst lief lokal über dieselben CAD-Operationen wie im Dialog. Diese Tests verbrauchten API-Kontingent. Sie enthalten keinen weiteren Astra-Aufruf.
+Die drei ausdrücklich aktivierten API-Tests liefen mit synthetischer Stimme und simulierten Mauspositionen. Die Audiodaten gingen an GPT-Transcribe. Die [Hinweise für die Transkription](https://developers.openai.com/api/docs/guides/speech-to-text#add-transcription-context) enthalten fest hinterlegte CAD-Begriffe. Es werden keine Wandnummern oder Pläne aus dem Modell hinzugefügt. Die Bearbeitung selbst lief lokal über dieselben CAD-Operationen wie im Dialog. Diese Tests verbrauchten API-Kontingent. Sie enthalten keinen weiteren Modellaufruf.
 
 In den Vorversuchen hörte GPT-Transcribe anstelle von „Verbinde“ unter anderem „Erinnere“, „Erneuere“ und „Ergänze“. Diese Texte lösten keine Verbindung aus. Mit einem einseitigen Hinweis auf „Verbinde“ erkannte der Dienst auch das Gegenbeispiel „verhindern“ fälschlich als „verbinden“. Der Test zeigte eine falsche Verbindung im synthetischen Testmodell. Das Vokabular nennt jetzt beide Verben. Zusätzlich prüft CAD jeden erkannten deutschen Verbindungsauftrag im API-Modus mit einem unabhängigen lokalen Sprachdurchlauf. Das lokale Modell bekommt das Verb aus dem API-Ergebnis nicht vorgegeben. Stimmen die Verbindungswörter nach Normalisierung nicht überein, bleibt das Modell unverändert. Beim Folgesatz „setze die Tür …“ toleriert der Vergleich einen abweichenden ersten Buchstaben, wenn der übrige Wortlaut identisch ist. Das Programm ersetzt keine Wörter im Transkript.
 
@@ -831,7 +831,7 @@ Quellstand `8663095` bestand unter Windows in Debug und Release jeweils 1.051 Te
 
 **Einstieg** über [KIONOV-Sprachprobe.cmd](../../KIONOV-Sprachprobe.cmd) im geteilten Hanghaus. Im Dialog „Audio an OpenAI · API“ wählen und „Zuhören · API kostenpflichtig“ einmal einschalten. Das Mikrofon bleibt bis zum Stopp aktiv und pausiert beim Vorlesen. Nach jedem abgeschlossenen Satz erscheinen im selben Bereich der aktuelle Schritt und anschließend die gesamte Erkennungszeit. Mit dem Mauszeiger über der Zeit erscheinen die Einzelwerte. Die Uhr läuft ab Beginn der Erkennung im Hintergrund. Aufnahme, Sprechpause, Warteschlange und anschließende Modelloperationen sind darin nicht enthalten.
 
-[GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) erhält pro Satz die Aufnahme und ein festes Vokabular. Mausspur und Auswahl werden in CAD zugeordnet. Der API-Modus erfordert einen eigenen Schlüssel und ein [verfügbares API-Guthaben oder eine aktive API-Abrechnung](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). Der Astra-Dialog und die lokale Erkennung sind separat wählbar.
+[GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) erhält pro Satz die Aufnahme und ein festes Vokabular. Mausspur und Auswahl werden in CAD zugeordnet. Der API-Modus erfordert einen eigenen Schlüssel und ein [verfügbares API-Guthaben oder eine aktive API-Abrechnung](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). Der KI-Dialog und die lokale Erkennung sind separat wählbar.
 
 Die lokale Zeitzuordnung arbeitet jetzt mit mindestens acht Sekunden, die unabhängige deutsche Gegenprobe mit mindestens zwölf Sekunden. Längere Aufnahmen behalten die gesamte Sprachspur. Die Verarbeitung reserviert eine zusätzliche Sekunde und rundet auf volle zwei Sekunden auf. Eine Engine, die das gekürzte Fenster beim Kodieren ablehnt, erhält lokal das volle Fenster. Das löst keinen erneuten Versand aus. Beim deutschen API-Diktat kann das lokal vorhandene Small-Modell während der ersten Aufnahme laden.
 
@@ -919,11 +919,11 @@ Bei getrennten Gebäuden prüft CAD die Hülle der gezeigten Öffnung. Ein gesch
 | „Zuhören · API kostenpflichtig“ | GPT Transcribe erhält die abgeschlossenen Sätze einzeln | Text und optionale lokale Stimme |
 | „GPT-Live 1.1 · kostenpflichtig“ | Durchgehender Mikrofonton einschließlich Pausen über eine WebSocket-Sitzung | Direkte Sprachausgabe und getrennte Untertitel während der Aufnahme |
 
-GPT-Live und die Auswahl „CAD · lokal“ oder „Astra · direkt“ sind unabhängig. Der [Sprachdienst](https://developers.openai.com/api/docs/models/gpt-live-1.1) wird über das API-Projekt [nach Zeit abgerechnet](https://developers.openai.com/api/docs/pricing#live-session-duration). Auch während der Pausen bleibt diese Verbindung aktiv. Ein Headset reduziert die Rückkopplung der Modellausgabe ins Mikrofon. Der rote Stoppknopf beendet Aufnahme und Wiedergabe. Bei Verbindungsfehlern gibt es keinen automatischen Neustart.
+GPT-Live und die Auswahl „CAD · lokal“ oder „KI-Agent · direkt“ sind unabhängig. Der [Sprachdienst](https://developers.openai.com/api/docs/models/gpt-live-1.1) wird über das API-Projekt [nach Zeit abgerechnet](https://developers.openai.com/api/docs/pricing#live-session-duration). Auch während der Pausen bleibt diese Verbindung aktiv. Ein Headset reduziert die Rückkopplung der Modellausgabe ins Mikrofon. Der rote Stoppknopf beendet Aufnahme und Wiedergabe. Bei Verbindungsfehlern gibt es keinen automatischen Neustart.
 
 Die Verbindung nutzt [Client-Delegation](https://developers.openai.com/api/docs/guides/live-delegation), PCM16 mit 16 kHz und die Stimme Marin. Die Anwendung fordert keine Speicherung der Sitzung an. Der Client übergibt nur den Text der Nutzerspur bei einem Delegationsereignis. Eine reine Gesprächsantwort führt keinen CAD-Befehl aus. Für Zeigewörter und Wandverbindungen gelten dieselben lokalen Zeit- und Plausibilitätsprüfungen wie bei GPT Transcribe. Eine fehlende Zuordnung kann deshalb auch bei klar verständlichem Ton eine Wiederholung erfordern.
 
-Standardmäßig erhält GPT-Live nur eine knappe Rückmeldung zur Übergabe. Für gesprochene Ergebnisse vor dem Start „CAD-Befunde an GPT-Live“ wählen. CAD zeigt Prüfung und Rücknahme weiterhin im Fenster. Die Live-Verbindung überträgt weder die Modelldatei noch die Zeigerspur oder den vollständigen Prüfbericht. Bei getrennt aktiviertem Astra-Dialog gelten dessen eigene Übertragungsregeln.
+Standardmäßig erhält GPT-Live nur eine knappe Rückmeldung zur Übergabe. Für gesprochene Ergebnisse vor dem Start „CAD-Befunde an GPT-Live“ wählen. CAD zeigt Prüfung und Rücknahme weiterhin im Fenster. Die Live-Verbindung überträgt weder die Modelldatei noch die Zeigerspur oder den vollständigen Prüfbericht. Bei getrennt aktiviertem KI-Dialog gelten dessen eigene Übertragungsregeln.
 
 ### Live-Prüfung mit synthetischer Stimme am Hanghaus
 
@@ -981,7 +981,7 @@ Der Quellstand `65df6b9` bestand unter Windows in Debug und Release jeweils 1.07
 
 [KIONOV-Wand-und-Elektro.cmd](../../KIONOV-Wand-und-Elektro.cmd) öffnet das Hanghaus mit fixierter EG-Wand, Grundriss und Schnitt. Der vorbereitete Auftrag steht im Eingabefeld. **Senden** führt ihn lokal aus. Beim Start sind Mikrofon und kostenpflichtige Dienste aus. Die bisherige [Sprachprobe](../../KIONOV-Sprachprobe.cmd) bleibt der Einstieg für das Beispiel mit bereits angelegter Tür.
 
-Für eine Sprachprobe das Eingabefeld leeren. Bei Bedarf vor der Aufnahme die [Live-Verbindung mit Befundrückgabe](#cad-befunde-im-live-gespräch) wählen. Im Gespräch mit Astra bei Bedarf die parallele Kontrolle aktivieren. Wer während des ersten Satzteils auf die EG-Wand zeigt, kann bei der weiteren Bearbeitung schon ins OG wechseln.
+Für eine Sprachprobe das Eingabefeld leeren. Bei Bedarf vor der Aufnahme die [Live-Verbindung mit Befundrückgabe](#cad-befunde-im-live-gespräch) wählen. Im Gespräch mit dem KI-Agenten bei Bedarf die parallele Kontrolle aktivieren. Wer während des ersten Satzteils auf die EG-Wand zeigt, kann bei der weiteren Bearbeitung schon ins OG wechseln.
 
 > Mach aus dieser Wand eine tragende Innenwand mit 25 cm Ziegel und Tür mittig 90 cm und prüfe den Anschluss an die Decke und dann lege die Leitungen um und versetze die Leuchte.
 
@@ -989,7 +989,7 @@ Für eine Sprachprobe das Eingabefeld leeren. Bei Bedarf vor der Aufnahme die [L
 
 ### Erweiterung am 16. Dezember 2026 · Wand, Elektro und Küche
 
-Der [Einstieg mit möbliertem Hanghaus](../../KIONOV-Hanghaus-Werkstatt.cmd) zeigt die [komplette Aufgabenfolge](../ENT-01/Tischlerei.md). Im geöffneten Gespräch **Senden** wählen und ins OG wechseln. Der Monitor zeigt bei aktiver Astra-Planung die beiden Rollen, das anschließende Leitungsziel und das Küchenmodul. Beim Wechsel in die Leitungsplanung bleibt M03 als Folgeschritt sichtbar. Die Küche hat eine eigene Rücknahme. Bei der allgemeinen Rücknahme entscheidet die Reihenfolge der Modelländerungen.
+Der [Einstieg mit möbliertem Hanghaus](../../KIONOV-Hanghaus-Werkstatt.cmd) zeigt die [komplette Aufgabenfolge](../ENT-01/Tischlerei.md). Im geöffneten Gespräch **Senden** wählen und ins OG wechseln. Der Monitor zeigt bei aktiver KI-Planung die beiden Rollen, das anschließende Leitungsziel und das Küchenmodul. Beim Wechsel in die Leitungsplanung bleibt M03 als Folgeschritt sichtbar. Die Küche hat eine eigene Rücknahme. Bei der allgemeinen Rücknahme entscheidet die Reihenfolge der Modelländerungen.
 
 Die [Tests](../../src/begleitung/gespraech/folge/tests.rs) bedienen die lokale Fassung auf Deutsch und Italienisch über **Senden** bei 1440 × 900, 1280 × 720 und 1024 × 620. Sie vergleichen nach dem Speichern und Wiederöffnen Möbel, Türlage, Kern, Tragabsicht, Sturz und Leitungsnetz. Die Rücknahme im laufenden Modell prüft zusätzlich die Zeichnung, Auswahl und den Zeichenpunkt im OG. Bei einer manuellen Änderung des Küchenmoduls vor der Leitungssuche blieb die eigene Küchenfassung erhalten.
 
@@ -1011,7 +1011,7 @@ Die Tests erfassen keinen Raumton und prüfen keine Mikrofonsegmentierung, Lauts
 
 ### Reihenfolge und Rücknahme
 
-1. CAD bindet den Wandteil an die gezeigte Wand. Bei paralleler Planung müssen beide Astra-Antworten fachlich übereinstimmen. CAD gleicht die strukturierte Änderung zusätzlich mit dem ausgesprochenen Wandauftrag ab. Das Leitungsnetz bleibt lokal.
+1. CAD bindet den Wandteil an die gezeigte Wand. Bei paralleler Planung müssen beide KI-Antworten fachlich übereinstimmen. CAD gleicht die strukturierte Änderung zusätzlich mit dem ausgesprochenen Wandauftrag ab. Das Leitungsnetz bleibt lokal.
 2. Aus der übernommenen Wand entstehen Türöffnung und Sturzbereich. Die Tragabsicht wird am Wandfuß vermerkt. Der geometrische Deckenanschluss und die Konflikte an Öffnung und Sturz werden am Modell geprüft.
 3. Der Monitor zeigt die laufende Umleitung und den Fortschritt. Die Suchaufträge verwenden die betroffenen elektrischen Strecken aus der Wandprüfung. CAD verlegt zunächst die Leitungen und versetzt die Leuchte mit ihrer Zuleitung zuletzt. Nach jedem Schritt aktualisiert es den Befund.
 4. Eine Pause hält den ausstehenden Elektroschritt fest. Bei geänderter Wandbindung oder einem zwischenzeitlich geänderten Leitungsnetz stoppt die Folge. Bereits ausgeführte Schritte bleiben einzeln rücknehmbar. Die Meldung nennt die Zahl der erledigten Elektroschritte.
@@ -1019,7 +1019,7 @@ Die Tests erfassen keinen Raumton und prüfen keine Mikrofonsegmentierung, Lauts
 
 Die [Auftragsfolge](../../src/begleitung/gespraech/folge.rs) setzt eine eindeutige Innenwand mit Ziegelkern, mittiger neuer Tür, Anschlussprüfung und ausdrücklichem Auftrag für Leitungen und Leuchte voraus. Ohne eindeutige Leuchtenleitung am Sturz bleibt der geprüfte Wandschritt bestehen. Der Elektroauftrag wird dann nicht ausgeführt. Die Formulierungen sind begrenzt. Ein allgemeiner Planer für beliebige Gewerke und eine fachliche Bemessung des Sturzes sind offen.
 
-### Prüffall mit GPT-Live und paralleler Astra-Kontrolle
+### Prüffall mit GPT-Live und paralleler KI-Kontrolle
 
 Die [Tests](../../src/begleitung/gespraech/folge/tests.rs) verwenden ausschließlich das synthetische Hanghaus. Der Einstiegstest klickt in der Anwendung bei 1440 × 900, 1280 × 720 und 1024 × 620 auf „Senden“. Deutsch und Italienisch werden mit lokalen Testantworten geprüft. Die Kontrolle darf zuerst eintreffen. Der erste Wandauftrag muss vor Beginn der Trassensuche abgeschlossen sein. Ein verändertes Leitungsnetz nach dem ersten Schritt bricht die verbleibende Folge ab. Die Prüfung umfasst auch zwei fachlich abweichende Antworten, zwei übereinstimmende, aber falsche Türbreiten und eine abweichende Laibungsposition.
 
@@ -1043,9 +1043,9 @@ Der Start über `KIONOV-Wand-und-Elektro.cmd` öffnete KIONOV.plan 0.9.9 mit `--
 
 Am 15. Dezember 2026 startete die [italienische Probe](../../KIONOV-Parete-e-impianti.cmd) mit der gleichen synthetischen EG-Wand wie [Wand und Elektro](../../KIONOV-Wand-und-Elektro.cmd). Bei beiden bleibt der erste Auftrag zur Bearbeitung im Eingabefeld. „Invia“ oder „Senden“ führt ihn lokal aus. Das Umschalten der Sprache ersetzt nur den unveränderten Beispieltext. „Stopp“ beendet das Gespräch. Die Sprache bleibt für das nächste Gespräch im selben Arbeitsbereich erhalten. Die übrige CAD-Oberfläche ist nur teilweise übersetzt.
 
-**Gespräch mit GPT-Live 1.1** Für Astra die lokale Probe mit „Stopp“ beenden, „Astra direkt“ und bei Bedarf „Parallel prüfen“ wählen. Unter Windows im Gespräch „Audio an OpenAI · API“ einschalten. Für gesprochene Ergebnisse zusätzlich „CAD-Befunde an GPT-Live“ auswählen. Anschließend „GPT-Live 1.1 · kostenpflichtig“ starten. Auf Italienisch heißen die Optionen „Audio a OpenAI · API“, „Risultati CAD a GPT-Live“ und „GPT-Live 1.1 · a pagamento“. Die Audiositzung wird über die OpenAI-API abgerechnet und läuft bis zum Stopp. Der Astra-Auftrag nutzt das ausgewählte ChatGPT-Konto. Die beiden Startdateien aktivieren weder Mikrofon noch externe Dienste.
+**Gespräch mit GPT-Live 1.1** Für den KI-Agenten die lokale Probe mit „Stopp“ beenden, „KI-Agent direkt“ und bei Bedarf „Parallel prüfen“ wählen. Unter Windows im Gespräch „Audio an OpenAI · API“ einschalten. Für gesprochene Ergebnisse zusätzlich „CAD-Befunde an GPT-Live“ auswählen. Anschließend „GPT-Live 1.1 · kostenpflichtig“ starten. Auf Italienisch heißen die Optionen „Audio a OpenAI · API“, „Risultati CAD a GPT-Live“ und „GPT-Live 1.1 · a pagamento“. Die Audiositzung wird über die OpenAI-API abgerechnet und läuft bis zum Stopp. Der KI-Auftrag nutzt das ausgewählte ChatGPT-Konto. Die beiden Startdateien aktivieren weder Mikrofon noch externe Dienste.
 
-Der Klicktest `fachfolge_language_persists_but_session_is_closed` prüft die Beispieltexte und eine eigene Eingabe beim Sprachwechsel, dann „Stopp“ und „Lokal direkt“. Er kontrolliert die gewählte Sprache, den leeren bisherigen Verlauf und die zurückgesetzten Audio- und Befundoptionen. Die Anmeldung bei Astra läuft nicht als Teil dieses lokalen Tests.
+Der Klicktest `fachfolge_language_persists_but_session_is_closed` prüft die Beispieltexte und eine eigene Eingabe beim Sprachwechsel, dann „Stopp“ und „Lokal direkt“. Er kontrolliert die gewählte Sprache, den leeren bisherigen Verlauf und die zurückgesetzten Audio- und Befundoptionen. Die Anmeldung bei ChatGPT läuft nicht als Teil dieses lokalen Tests.
 
 **Reproduzierbare lokale Prüfung** Die sieben regulären Tests unter `fachfolge_` liefen erfolgreich. Die Prüfung in egui bediente „Invia“ und „Senden“ in 1440 × 900, 1280 × 720 und 1024 × 620. Für „Diese Wand“, unklare Tragabsicht und einen unverständlichen Leitungsauftrag prüft der Test jeweils eine Rückmeldung ohne Modelländerung. Der absichtlich eingestreute private Testbegriff blieb lokal. Der Test für die italienische Antwort verwirft auch ein falsches Türmaß und eine unzutreffende Freigabe.
 
