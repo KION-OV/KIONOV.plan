@@ -1,7 +1,7 @@
 //! REG-01 · Abnahme am L-Haus aus BIM-13. Die Sollwerte sind von Hand
 //! gerechnet, siehe Plan-Rust/Test/REG-01/Dachentwaesserung.md. Regenspende
 //! und Abflussbeiwerte sind frei gewählte Prüfwerte ohne Normbezug.
-use super::rechenstand::{auswerten, liter_je_sekunde, Auswertung, VERFAHREN};
+use super::rechenstand::{auswerten, Auswertung, VERFAHREN};
 use super::*;
 use crate::baukoerper::dach::{Ablauf, Dach, Form, Kante, Teil, FLACH, TYPEN};
 use crate::detail::Book;
@@ -314,13 +314,17 @@ fn teilung_ist_fuer_beliebige_ablaeufe_lueckenlos() {
 }
 
 #[test]
-fn regenspende_wird_ueber_hoehe_und_dauer_umgerechnet() {
-    let r = regen(300.);
-    near(r.hoehe(), 9., 1e-12);
-    // Ein Hektar ohne Abminderung gibt genau die Regenspende ab.
-    let menge = 10_000. * r.hoehe() / 1000.;
-    near(menge, 90., 1e-9);
-    near(liter_je_sekunde(menge, r.dauer), 300., 1e-9);
+fn abfluss_folgt_aus_regenspende_und_wirksamer_flaeche() {
+    let (_, s) = frisch(&l_haus());
+    let lauf = s.ergebnisse["abfluss/rohr-so"].gueltig().unwrap();
+    let e = &lauf.eingaben["regen/spende"];
+    assert_eq!((e.wert, e.einheit.as_str()), (300., "l/(s·ha)"));
+    // Die Dauerstufe rechnet nicht mit, bleibt aber nachvollziehbar.
+    assert!(e.herkunft.objekt.contains("über 5 min"));
+    let (wert, einheit) = &lauf.werte["abfluss"];
+    // 28,125 m² × 0,9 = 25,3125 m² und 300 l/(s·ha) = 0,03 l/(s·m²).
+    near(*wert, 0.759375, 1e-6);
+    assert_eq!(einheit, "l/s");
 }
 
 #[test]
@@ -331,7 +335,7 @@ fn ohne_belegte_werte_bleibt_der_abfluss_ungeklaert() {
     for (f, soll) in a.fallrohre.iter().zip(SOLL) {
         near(f.grund.unwrap(), soll, 1e-6);
         near(f.wirksam.unwrap(), soll * 0.9, 1e-6);
-        assert_eq!((f.menge, f.abfluss), (None, None));
+        assert_eq!(f.abfluss, None);
         assert!(f.meldung.as_ref().unwrap().contains("Regenspende"));
     }
     let mut b = l_haus();
@@ -360,30 +364,30 @@ fn geaenderte_eingabe_rechnet_nur_abhaengige_schritte_neu() {
     let mut b = l_haus();
     let (_, mut s) = frisch(&b);
     assert!(auswerten(&b, &mut s).unwrap().gerechnet.is_empty());
-    let alt = s.ergebnisse["menge/rohr-so"].lauf.clone().unwrap();
-    assert_eq!(alt.eingaben["regen/hoehe"].wert, 9.);
+    let alt = s.ergebnisse["abfluss/rohr-so"].lauf.clone().unwrap();
+    assert_eq!(alt.eingaben["regen/spende"].wert, 300.);
 
-    // Regenspende: nur die Regenmengen.
+    // Regenspende: nur die Abflüsse.
     b.regenwasser.regen = Some(regen(400.));
     let a = auswerten(&b, &mut s).unwrap();
     assert_eq!(a.gerechnet.len(), 4);
-    assert!(a.gerechnet.iter().all(|k| k.starts_with("menge/")));
+    assert!(a.gerechnet.iter().all(|k| k.starts_with("abfluss/")));
     near(a.fallrohre[1].abfluss.unwrap(), 28.125 * 0.9 * 0.04, 1e-6);
 
-    // Abflussbeiwert: wirksame Flächen und Mengen, keine Grundflächen.
+    // Abflussbeiwert: wirksame Flächen und Abflüsse, keine Grundflächen.
     b.regenwasser.beiwerte.get_mut("dach-l").unwrap().wert = 0.8;
     let a = auswerten(&b, &mut s).unwrap();
     assert_eq!(a.gerechnet.len(), 12);
     assert!(a
         .gerechnet
         .iter()
-        .all(|k| k.starts_with("wirksam-") || k.starts_with("menge/")));
+        .all(|k| k.starts_with("wirksam-") || k.starts_with("abfluss/")));
 
     // Der alte Lauf bleibt im Archiv und lässt sich bitgleich wiederholen.
     let archiv = s.archiv.iter().find(|l| l.id == alt.id).unwrap();
     assert!(crate::rechnung::reproduziere(archiv, VERFAHREN)
         .unwrap()
         .is_empty());
-    assert_eq!(archiv.wert("menge"), alt.wert("menge"));
+    assert_eq!(archiv.wert("abfluss"), alt.wert("abfluss"));
     s.pruefe().unwrap();
 }

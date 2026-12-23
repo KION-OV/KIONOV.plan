@@ -21,12 +21,11 @@ Gespeichert werden die Angaben im neuen Projektteil `book.regenwasser`. Dateien 
 2. Das Wasser läuft senkrecht zur Traufe in deren Rinne und dort zum nächstgelegenen Ablauf der Rinne. Wasser aus einer Kehle kommt am Ende des sichtbaren Traufabschnitts an.
 3. Flache Dachflächen (bis 5°, wie in BIM-13) ohne Rinne teilen sich nach dem nächstgelegenen Ablauf in der Fläche auf.
 4. Abflusswirksame Fläche = Σ Teilfläche × Abflussbeiwert des Dachs, auf dem der Regen fällt.
-5. Regenhöhe in mm = Regenspende in l/(s·ha) × Dauer in min × 0,006.
-6. Regenmenge in m³ = abflusswirksame Fläche × Regenhöhe / 1000. Abfluss in l/s = Regenmenge × 1000 / (Dauer × 60).
+5. Abfluss in l/s = abflusswirksame Fläche in m² × Regenspende in l/(s·ha) / 10 000.
 
 Regenspende und Abflussbeiwert brauchen Quelle und Stand der Quelle. Das Programm liefert keine Vorgabewerte. Fehlt ein Wert, bleiben die Flächensummen gültig, und der Abfluss steht als „ungeklärt“ mit Grund im Bericht.
 
-Der Rechenstand kennt die Einheiten l/s und l/(s·ha) nicht. Im Protokoll stehen deshalb Regenhöhe, Dauer und Regenmenge. Die eingegebene Regenspende steht in der Herkunft der Eingabe.
+Der Schritt nutzt zwei neue Einheiten des Rechenstands: `l/(s·ha)` für die Regenspende und `l/s` für den Abfluss. Beide müssen in `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs) stehen. Die Dauerstufe geht nicht in die Rechnung ein und steht in der Herkunft der Regenspende.
 
 Ein Fallrohr darf nur auf ein Dach entwässern, das am Auslauf tiefer liegt als die tiefste angeschlossene Traufe. Damit ist auch ein Kreislauf ausgeschlossen.
 
@@ -59,7 +58,7 @@ Satteldach 10 × 6 m auf 6 m Höhe (Beiwert 1,0), daneben Flachdach 4 × 6 m auf
 | Flachdach 1 | 12 + 30 = 42 m² | 6 + 30 = 36 m² | 1,08 l/s |
 | Flachdach 2 | 12 m² | 6 m² | 0,18 l/s |
 
-Gegenprobe über die drei Endpunkte: 30 + 42 + 12 = 84 m² = 60 + 24 m². Regenmenge 9 mm × (60 × 1,0 + 24 × 0,5) m² = 0,648 m³.
+Gegenprobe über die drei Endpunkte: 30 + 42 + 12 = 84 m² = 60 + 24 m². Abfluss 0,90 + 1,08 + 0,18 = 2,16 l/s = 0,03 l/(s·m²) × (60 × 1,0 + 24 × 0,5) m².
 
 ## Tests
 
@@ -70,7 +69,7 @@ Geschrieben, noch nicht ausgeführt. Filter `regenwasser::`, 15 Tests.
 | Teilflächen und Abflüsse bis zum Fallrohr, Summe gleich Dachfläche | `teilflaechen_und_abfluesse_summieren_sich_bis_zum_fallrohr` |
 | Unabhängige Gegenrechnung | `tropfenraster_bestaetigt_die_flaechen_je_ablauf` |
 | Fließrichtung, Kehlen, Teilung ohne Lücke | `fliessrichtung_und_kehle_je_teilflaeche`, `teilung_ist_fuer_beliebige_ablaeufe_lueckenlos` |
-| Einheiten, fehlende Werte und Quellen | `regenspende_wird_ueber_hoehe_und_dauer_umgerechnet`, `ohne_belegte_werte_bleibt_der_abfluss_ungeklaert` |
+| Einheiten, fehlende Werte und Quellen | `abfluss_folgt_aus_regenspende_und_wirksamer_flaeche`, `ohne_belegte_werte_bleibt_der_abfluss_ungeklaert` |
 | Nur abhängige Schritte neu, alter Lauf wiederholbar | `geaenderte_eingabe_rechnet_nur_abhaengige_schritte_neu` |
 | Höheres Dach auf tieferem, kein Wasser bergauf | `hoeheres_dach_entwaessert_auf_das_tiefere`, `wasser_laeuft_nicht_bergauf` |
 | Flächen und Abläufe ohne Weg mit Ort | `flaechen_ohne_ablauf_sind_verortet`, `freie_traufe_nennt_das_dach_darunter` |
@@ -90,8 +89,7 @@ Geschrieben, noch nicht ausgeführt. Filter `regenwasser::`, 15 Tests.
 
 ## Offen
 
-- Übersetzen, Tests ausführen und Befunde nachziehen.
+- `l/s` und `l/(s·ha)` fehlen in diesem Stand noch in der Einheitenliste des Rechenstands. Erst ergänzen, dann übersetzen, Tests ausführen und Befunde nachziehen.
 - Eine Oberfläche fehlt. Auswertung, Vorschau und Vorgänge sind bisher nur über die Schnittstelle erreichbar.
 - Der Rechenstand wird wie bei RECH-01 nicht im Projekt gespeichert, sondern aus den gespeicherten Angaben neu gebildet.
-- Mit den Einheiten l/s und l/(s·ha) im Rechenstand könnte der Abfluss selbst Teil des Laufprotokolls werden.
 - Die fachliche Gegenprobe durch eine Person steht aus. Eine Freigabe ist nicht erteilt.

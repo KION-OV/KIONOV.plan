@@ -58,11 +58,6 @@ pub(crate) struct Regen {
     pub beleg: Beleg,
 }
 impl Regen {
-    /// Regenhöhe in Millimetern während der Regendauer.
-    /// 1 l/(s·ha) über 1 min sind 60 l auf 10 000 m², also 0,006 mm.
-    pub fn hoehe(&self) -> f64 {
-        self.spende * self.dauer * 60. / 10_000.
-    }
     fn pruefe(&self) -> R<()> {
         if !(self.spende > 0. && self.spende <= 5000.) {
             return Err("Die Regenspende muss über 0 und höchstens 5000 l/(s·ha) sein.".into());

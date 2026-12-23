@@ -1,13 +1,12 @@
 //! Dachentwässerung als Verbraucher des gemeinsamen Rechenstands (RECH-01).
 //!
 //! Schritte: Grundfläche je Ablauf und Fallrohr, abflusswirksame Fläche,
-//! Regenmenge je Fallrohr, dazu eine Bilanz je Dach und für das Projekt.
+//! Abfluss je Fallrohr, dazu eine Bilanz je Dach und für das Projekt.
 //! Flächensummen stehen auch ohne Regenspende und Beiwerte. Die abhängigen
 //! Schritte bleiben dann mit einer Meldung im Fehlerzustand.
 //!
-//! Der Rechenstand kennt keine Einheit für Volumenströme. Deshalb gehen
-//! Regenhöhe (mm) und Regendauer (min) ein, das Ergebnis ist die Regenmenge
-//! in m³. Der Abfluss in l/s folgt daraus in [`liter_je_sekunde`].
+//! Die Regenspende geht in l/(s·ha) ein, der Abfluss steht in l/s. Die
+//! Dauerstufe beeinflusst die Rechnung nicht und steht in der Herkunft.
 use super::netz::{ermitteln, Netz};
 use super::*;
 use crate::baukoerper::dach::daecher;
@@ -24,7 +23,7 @@ const REGEL: (&str, &str) = (
 const GRUND: (&str, u32) = ("Angeschlossene Grundfläche", 1);
 const WIRKSAM: (&str, u32) = ("Abflusswirksame Fläche je Ablauf", 1);
 const WIRKSAM_SUMME: (&str, u32) = ("Abflusswirksame Fläche je Fallrohr", 1);
-const MENGE: (&str, u32) = ("Regenmenge je Fallrohr", 1);
+const ABFLUSS: (&str, u32) = ("Abfluss je Fallrohr", 1);
 const BILANZ: (&str, u32) = ("Flächenbilanz", 1);
 
 pub(super) const VERFAHREN: &[Verfahren] = &[
@@ -44,9 +43,9 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         rechne: wirksam_summe,
     },
     Verfahren {
-        name: MENGE.0,
-        version: MENGE.1,
-        rechne: menge,
+        name: ABFLUSS.0,
+        version: ABFLUSS.1,
+        rechne: abfluss,
     },
     Verfahren {
         name: BILANZ.0,
@@ -54,11 +53,6 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         rechne: bilanz,
     },
 ];
-
-/// Abfluss aus Regenmenge (m³) und Regendauer (min).
-pub(crate) fn liter_je_sekunde(menge: f64, dauer: f64) -> f64 {
-    menge * 1000. / (dauer * 60.)
-}
 
 fn stand(daten: &impl Serialize) -> String {
     pruefsumme(daten)[..16].to_string()
@@ -87,15 +81,16 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
             "{} · {} l/(s·ha) über {} min",
             g.beleg.quelle, g.spende, g.dauer
         );
-        for (key, wert, einheit) in [
-            ("regen/hoehe", g.hoehe(), "mm"),
-            ("regen/dauer", g.dauer, "min"),
-        ] {
-            r.eingabe(
-                key,
-                Eingabe::neu(Art::Randbedingung, wert, einheit, &quelle, &g.beleg.stand),
-            );
-        }
+        r.eingabe(
+            "regen/spende",
+            Eingabe::neu(
+                Art::Randbedingung,
+                g.spende,
+                "l/(s·ha)",
+                &quelle,
+                &g.beleg.stand,
+            ),
+        );
     }
     for (dach, w) in &e.beiwerte {
         r.eingabe(
@@ -215,14 +210,14 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
         );
         let mut eingaben = vec![format!("wirksam-fallrohr/{}.wirksam", f.id)];
         if e.regen.is_some() {
-            eingaben.extend(["regen/hoehe".to_string(), "regen/dauer".to_string()]);
+            eingaben.push("regen/spende".to_string());
         }
         r.schritt(
-            &format!("menge/{}", f.id),
-            MENGE,
+            &format!("abfluss/{}", f.id),
+            ABFLUSS,
             REGEL,
             eingaben,
-            &[("menge", "m³")],
+            &[("abfluss", "l/s")],
         );
         // Enden des Netzes. Weitergeleitetes Wasser zählt erst am letzten Rohr.
         if !n.weiter.iter().any(|w| w.fallrohr == i) {
@@ -291,21 +286,21 @@ fn wirksam_summe(w: &Werte) -> R<Ausgabe> {
     Ok(out)
 }
 
-fn menge(w: &Werte) -> R<Ausgabe> {
+/// 1 ha sind 10 000 m².
+fn abfluss(w: &Werte) -> R<Ausgabe> {
     let k = w
         .schluessel()
         .find(|k| k.starts_with("wirksam-fallrohr/"))
         .ok_or("Die abflusswirksame Fläche fehlt.")?
         .to_string();
     let a = w.get(&k, "m²")?;
-    let fehlt = "Die Regenspende fehlt. Wert mit Dauer und Quelle eintragen.";
-    let hoehe = w.optional("regen/hoehe", "mm")?.ok_or(fehlt)?;
-    let dauer = w.optional("regen/dauer", "min")?.ok_or(fehlt)?;
+    let spende = w
+        .optional("regen/spende", "l/(s·ha)")?
+        .ok_or("Die Regenspende fehlt. Wert mit Dauer und Quelle eintragen.")?;
     let mut out = Ausgabe::default();
-    out.wert("menge", a * hoehe / 1000.)
+    out.wert("abfluss", a * spende / 10_000.)
         .zwischenwert("abflusswirksame Fläche", a, "m²")
-        .zwischenwert("Regenhöhe", hoehe, "mm")
-        .zwischenwert("Regendauer", dauer, "min");
+        .zwischenwert("Regenspende", spende, "l/(s·ha)");
     Ok(out)
 }
 
@@ -352,8 +347,6 @@ pub(crate) struct Summe {
     pub grund: Option<f64>,
     /// Abflusswirksame Fläche in m².
     pub wirksam: Option<f64>,
-    /// Regenmenge in m³ während der Regendauer.
-    pub menge: Option<f64>,
     /// Abfluss in l/s.
     pub abfluss: Option<f64>,
     /// Ablauf auf dem tieferen Dach, in den das Fallrohr entwässert.
@@ -381,24 +374,18 @@ pub(crate) fn auswerten(b: &Book, s: &mut Rechenstand) -> R<Auswertung> {
         .fallrohre
         .iter()
         .enumerate()
-        .map(|(i, f)| {
-            let menge = s.wert(&format!("menge/{}.menge", f.id));
-            Summe {
-                id: f.id.clone(),
-                name: f.name.clone(),
-                grund: s.wert(&format!("fallrohr/{}.grund", f.id)),
-                wirksam: s.wert(&format!("wirksam-fallrohr/{}.wirksam", f.id)),
-                menge,
-                abfluss: menge
-                    .zip(e.regen.as_ref())
-                    .map(|(m, r)| liter_je_sekunde(m, r.dauer)),
-                weiter: netz
-                    .weiter
-                    .iter()
-                    .find(|w| w.fallrohr == i)
-                    .map(|w| netz.ablaeufe[w.ablauf].name.clone()),
-                meldung: meldung(s, &netz, i, &f.id),
-            }
+        .map(|(i, f)| Summe {
+            id: f.id.clone(),
+            name: f.name.clone(),
+            grund: s.wert(&format!("fallrohr/{}.grund", f.id)),
+            wirksam: s.wert(&format!("wirksam-fallrohr/{}.wirksam", f.id)),
+            abfluss: s.wert(&format!("abfluss/{}.abfluss", f.id)),
+            weiter: netz
+                .weiter
+                .iter()
+                .find(|w| w.fallrohr == i)
+                .map(|w| netz.ablaeufe[w.ablauf].name.clone()),
+            meldung: meldung(s, &netz, i, &f.id),
         })
         .collect();
     Ok(Auswertung {
@@ -408,7 +395,7 @@ pub(crate) fn auswerten(b: &Book, s: &mut Rechenstand) -> R<Auswertung> {
     })
 }
 
-/// Erste Ursache eines fehlenden Werts, vom Ablauf bis zur Regenmenge.
+/// Erste Ursache eines fehlenden Werts, vom Ablauf bis zum Abfluss.
 fn meldung(s: &Rechenstand, n: &Netz, i: usize, id: &str) -> Option<String> {
     let fehler = |k: String| match s.zustand(&k) {
         Some(Zustand::Fehler { meldung }) if meldung.starts_with("Vorstufe") => {
@@ -420,5 +407,5 @@ fn meldung(s: &Rechenstand, n: &Netz, i: usize, id: &str) -> Option<String> {
     n.fallrohre[i]
         .iter()
         .find_map(|&a| fehler(format!("wirksam-ablauf/{}", n.ablaeufe[a].id)))
-        .or_else(|| fehler(format!("menge/{id}")))
+        .or_else(|| fehler(format!("abfluss/{id}")))
 }

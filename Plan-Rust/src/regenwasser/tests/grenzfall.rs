@@ -92,14 +92,14 @@ fn hoeheres_dach_entwaessert_auf_das_tiefere() {
         near(f.abfluss.unwrap(), wirksam[i] * 0.03, 1e-6);
     }
     assert_eq!(a.fallrohre[0].weiter.as_deref(), Some("Ablauf u-1"));
-    // Gegenrechnung über die Regenmenge: 9 mm auf 60 m² × 1,0 und 24 m² × 0,5.
+    // Gegenrechnung über die Dächer: 0,03 l/(s·m²) auf 60 m² × 1,0 und 24 m² × 0,5.
     let enden: f64 = a
         .fallrohre
         .iter()
         .filter(|f| f.weiter.is_none())
-        .map(|f| f.menge.unwrap())
+        .map(|f| f.abfluss.unwrap())
         .sum();
-    near(enden, 0.009 * (60. + 12.), 1e-9);
+    near(enden, 0.03 * (60. + 12.), 1e-6);
     near(s.wert("bilanz.grund").unwrap(), 84., 1e-6);
     near(s.wert("bilanz.zugeordnet").unwrap(), 84., 1e-6);
     // Die Höhe allein ändert keine Summe, also rechnet kein Schritt neu.
