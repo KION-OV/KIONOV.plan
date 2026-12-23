@@ -47,6 +47,7 @@ fields! {
     Bestand(bestand : crate::bestand::Bestand) => "Bestand und Schäden", // BIM-18
     Kandidaten(kandidaten : crate::laserscan::kandidaten::Kandidaten) => "Scankandidaten", // AUF-15
     Blender(blender : crate::blender::Austausch) => "Blender-Varianten", // CAD-12
+    Regelwerk(regelwerk : crate::regelwerk::Regelwerk) => "Regelprofile", // EUR-03
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",
     Scans(scans : crate::laserscan::Register) => "Scanstandorte",

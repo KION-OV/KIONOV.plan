@@ -105,6 +105,7 @@ mod raumdaten;
 mod raumstempel;
 mod rechnung;
 mod referenzen;
+mod regelwerk; // EUR-03
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

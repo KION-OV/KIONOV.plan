@@ -250,6 +250,8 @@ pub(crate) enum Action {
     Account,
     Analysis,
     Office,
+    /// EUR-03 · Regelprofile und eingefrorene Regelstände.
+    Regeln,
     Costs,
     Impact,
     Checks,
@@ -488,6 +490,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Projektziele und Vorlagen für Südtirol prüfen"
+    ),
+    cmd!(
+        Action::Regeln,
+        "Regelprofile",
+        "",
+        "rect",
+        "Regelwerke mit Quelle, Lizenz und Gültigkeit wählen und als Regelstand einfrieren"
     ),
     cmd!(
         Action::Checks,
@@ -1066,6 +1075,7 @@ impl Plan {
             Action::Account => self.konto.show(),
             Action::Analysis => self.open_analysis(),
             Action::Office => self.open_office(),
+            Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
             Action::Impact => self.open_impact(),
             Action::Checks => self.open_checks(None),
