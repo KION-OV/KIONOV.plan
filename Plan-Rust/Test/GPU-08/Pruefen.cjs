@@ -52,7 +52,7 @@ const collect=(folder)=>{
  const packed=read('.kview'),pose=read('.blick')
  for(const v of [packed,pose])assert(sha(v.subarray(0,-32)).equals(v.subarray(-32)))
  const magic=packed.toString('ascii',0,8)
- assert(['KPLVIEW2','KPLVIEW3','KPLVIEW4'].includes(magic))
+ assert(['KPLVIEW2','KPLVIEW3','KPLVIEW4','KPLVIEW5'].includes(magic))
  const end=12+packed.readUInt32LE(8),head=JSON.parse(packed.toString('utf8',12,end))
  assert.equal(head.revision.digest,rev.digest)
  assert.equal(head.revision.number,rev.number)
@@ -62,7 +62,25 @@ const collect=(folder)=>{
  const count=width=>{
    const len=data.readUInt32LE(i);i+=4+len*width;counts.push(len);assert(i<=data.length);return len
  }
- for(const k of (head.schema>=4?[12,56,16,36,36,24,28]:[12,52,16,32,32,24,28]))count(k)
+ const breiten=head.schema>=4?[12,56,16,36,36,24,28]:[12,52,16,32,32,24,28]
+ for(const [n,k] of breiten.entries()){
+   const start=i+4,anzahl=count(k)
+   // Ab Schema 5 folgen auf die Ecken der Flächen die Indizes und Abschnitte.
+   if(n===2&&head.schema>=5){
+     const j=i+4,indizes=data.readUInt32LE(i);i=j+2*indizes
+     const t=i+4,abschnitte=data.readUInt32LE(i);i=t+12*abschnitte
+     assert(i<=data.length&&indizes%3===0&&anzahl<=indizes&&start<j)
+     let ecke=0,erster=0
+     for(let q=0;q<abschnitte;q++){
+       const [v,first,menge]=[0,4,8].map(x=>data.readUInt32LE(t+12*q+x))
+       const ende=q+1<abschnitte?data.readUInt32LE(t+12*(q+1)):anzahl
+       assert(v===ecke&&first===erster&&menge>0&&menge%3===0&&ende>v&&ende-v<=65536&&first+menge<=indizes)
+       for(let z=first;z<first+menge;z++)assert(v+data.readUInt16LE(j+2*z)<ende)
+       ecke=ende;erster+=menge
+     }
+     assert.equal(ecke,anzahl);assert.equal(erster,indizes)
+   }
+ }
  assert.equal(head.schema,+magic.at(-1))
  let instanzen=0,netze=0
  if(head.schema>=3){

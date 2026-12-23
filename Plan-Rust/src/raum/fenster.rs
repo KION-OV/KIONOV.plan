@@ -360,7 +360,7 @@ impl Viewport {
             .complete
             .store(full, std::sync::atomic::Ordering::Relaxed)
     }
-    pub(super) fn amounts(&self) -> [u64; 7] {
+    pub(super) fn amounts(&self) -> [u64; 9] {
         self.stats.amounts()
     }
     pub(super) fn submission(&self) -> [u64; 3] {

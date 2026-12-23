@@ -60,7 +60,7 @@ fn gpu_covers_stairs_openings_and_decks_and_rejects_small_buffers() {
         let top = d.finish.as_ref().map_or(d.triangles.len(), |f| f.len());
         count += 3 * top + edges * 6 * (1 + usize::from(d.trim_top() > d.joint));
     }
-    assert_eq!(m.faces.len(), count);
+    assert_eq!(m.faces.indices.len(), count);
     assert!(m.overlays.len() >= sc.markers.len() + sc.lines.len());
     assert_eq!(m.ranges.last().unwrap().1 as usize, sc.bricks.len());
     assert_eq!(std::mem::size_of::<Uniform>(), 112);

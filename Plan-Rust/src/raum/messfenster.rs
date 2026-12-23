@@ -740,8 +740,8 @@ impl Probe {
                     self.meta["erstansicht"] = json!("Vollständig");
                 }
                 self.meta["gpu_uploads_bis_start"] = json!(v.gpu_uploads());
-                let [before, after, types, parts, solids, former, changed] = v.amounts();
-                self.meta["puffer"] = json!({"einzeln_stride":super::gpu::BODY_STRIDE,"vorher_bytes":before,"jetzt_bytes":after,"typen":types,"einbauten":parts,"teilkoerper":solids,"einzeln_bytes":former,"geteilt_bytes":changed,"index_bytes":64*30*2,"alter_index_bytes":30*2});
+                let [before, after, types, parts, solids, former, changed, corners, surface] = v.amounts();
+                self.meta["puffer"] = json!({"einzeln_stride":super::gpu::BODY_STRIDE,"vorher_bytes":before,"jetzt_bytes":after,"typen":types,"einbauten":parts,"teilkoerper":solids,"einzeln_bytes":former,"geteilt_bytes":changed,"flaechen_ecken":corners,"flaechen_bytes":surface,"index_bytes":64*30*2,"alter_index_bytes":30*2});
                 self.stage = Stage::Still;
                 c.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
             }
