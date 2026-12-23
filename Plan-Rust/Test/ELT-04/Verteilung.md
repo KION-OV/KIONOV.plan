@@ -2,7 +2,7 @@
 
 Bericht vom 23. Dezember 2026. Umsetzung und Tests sind geschrieben, noch nicht ausgeführt. Dieser Bericht nennt deshalb Sollwerte und keine Ergebnisse. Übersetzung und Testlauf folgen im gemeinsamen Gesamttest.
 
-**Voraussetzung für den Testlauf.** Der gemeinsame Rechenstand kennt die Einheit Watt noch nicht. In [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs) muss die Liste `EINHEITEN` um `"W"` ergänzt werden. Das Paket ändert diese Datei nicht. Ohne die Ergänzung lehnt der Rechenstand jede Leistung ab. Die Übersicht zeigt dann eine Fehlermeldung, und die meisten Rechenproben schlagen fehl.
+**Einheiten.** Neu benutzt das Paket nur `"W"`. Dazu kommt die vorhandene Einheit `"1"` für Faktoren und Anzahlen. `"W"` wird beim Zusammenführen in die Liste `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs) aufgenommen. Dieser Zweig ändert die Datei nicht. Auf ihm allein lehnt der Rechenstand deshalb jede Leistung ab, und die meisten Rechenproben schlagen fehl.
 
 ## Umfang
 
@@ -78,7 +78,7 @@ Alle 15 Tests stehen in [`src/elektro/tests.rs`](../../src/elektro/tests.rs).
 
 ## Offene Punkte
 
-1. `"W"` in `EINHEITEN` ergänzen, siehe oben.
+1. `"W"` beim Zusammenführen in `EINHEITEN` aufnehmen, siehe oben.
 2. Übersetzen, Tests ausführen und die Oberfläche im Fenster ansehen.
 3. Der JSON-Eingang für Vorgänge des Agenten ist vorhanden und mit Tests versehen. Er ist noch nicht mit den Werkzeugen des Agenten in der Oberfläche verbunden.
 4. Ausgabe der Verteilung als Planblatt oder Liste.
