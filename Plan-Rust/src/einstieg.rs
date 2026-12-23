@@ -289,6 +289,8 @@ pub(crate) enum Action {
     Phases,
     /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
     FireSections,
+    /// STR-01 · Lastpfade verfolgen, tragende Wände belegen.
+    LoadPaths,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -751,6 +753,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
     ),
     cmd!(
+        Action::LoadPaths,
+        "Lastpfade",
+        "",
+        "rect",
+        "Tragende Wände belegen, Auflager bis zur Gründung und Tragachsen prüfen"
+    ),
+    cmd!(
         Action::References,
         "IFC überlagern",
         "",
@@ -1150,6 +1159,11 @@ impl Plan {
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
+            Action::LoadPaths => {
+                // Das Fenster gehört zum Grundriss. STR-01
+                self.run_entry_action(Action::Plan);
+                self.lastpfad.fenster = true
+            }
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),

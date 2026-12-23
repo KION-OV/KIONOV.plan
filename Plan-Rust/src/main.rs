@@ -80,6 +80,7 @@ mod korrektur;
 mod korrektur_ui;
 mod kosten;
 mod laserscan;
+mod lastpfad; // STR-01
 mod lokal;
 mod lueftung; // LUE-03
 mod masszahl;
