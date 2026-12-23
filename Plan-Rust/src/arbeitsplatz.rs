@@ -522,6 +522,10 @@ impl Plan {
                 ui.close_menu();
                 self.fachansicht_oeffnen();
             }
+            if ui.button("Fachmodelle …").on_hover_text("Schreibrechte und Veröffentlichung je Fachmodell").clicked() {
+                ui.close_menu();
+                self.open_fachmodelle();
+            }
             if ui.button("PDF, IFC und Listen …").clicked() {
                 ui.close_menu();
                 self.out.tab = 0;

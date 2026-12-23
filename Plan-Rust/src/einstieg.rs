@@ -257,6 +257,7 @@ pub(crate) enum Action {
     Grading,
     Structure,
     Journal,
+    Fachmodelle, // KOD-02
     ShiftOpenings,
     Survey,
     Sources,
@@ -542,6 +543,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "cube",
         "Schritte dieser Sitzung, geänderte Felder, Rückgängig und Wiederholen"
+    ),
+    cmd!(
+        Action::Fachmodelle,
+        "Fachmodelle",
+        "",
+        "cube",
+        "Schreibrecht und Veröffentlichung für Architektur, Tragwerk, Elektro, Gebäudetechnik"
     ),
     cmd!(
         Action::Structure,
@@ -1057,6 +1065,7 @@ impl Plan {
             Action::Grading => self.open_earthwork(""),
             Action::Structure => self.open_structure(),
             Action::Journal => self.open_journal(),
+            Action::Fachmodelle => self.open_fachmodelle(),
             Action::ShiftOpenings => self.open_moves(""),
             Action::Survey => self.open_survey(),
             Action::Sources => self.open_sources(self.sel),

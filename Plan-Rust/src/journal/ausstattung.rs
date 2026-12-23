@@ -27,6 +27,9 @@ macro_rules! fields {
             fn label(&self)->&'static str{
                 match self {$(Self::$tag(_)=>$title,)*}
             }
+            fn feld(&self)->&'static str{
+                match self {$(Self::$tag(_)=>stringify!($key),)*}
+            }
         }
     }
 }
@@ -257,6 +260,27 @@ impl Meta {
         self.notes.set(&mut b.history, i);
         self.profiles.set(&mut b.profiles, i);
         self.releases.set(&mut b.releases, i)
+    }
+    /// KOD-02: Namen der geänderten Felder in `Book`.
+    pub fn felder(&self) -> Vec<&'static str> {
+        let mut out = self.fields.iter().map(|f| f.feld()).collect::<Vec<_>>();
+        for (yes, name) in [
+            (self.storeys.is_some(), "house"),
+            (!self.feet.is_empty(), "feet"),
+            (!self.walls.is_empty(), "walls"),
+            (!self.windows.is_empty(), "windows"),
+            (!self.sketches.is_empty(), "sketches"),
+            (!self.solids.is_empty(), "solids"),
+            (!self.cuts.is_empty(), "cuts"),
+            (self.notes.changed(), "history"),
+            (self.profiles.changed(), "profiles"),
+            (self.releases.changed(), "releases"),
+        ] {
+            if yes {
+                out.push(name)
+            }
+        }
+        out
     }
     pub fn labels(&self) -> Vec<&'static str> {
         let mut out = self.fields.iter().map(|f| f.label()).collect::<Vec<_>>();

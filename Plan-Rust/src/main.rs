@@ -41,6 +41,7 @@ mod einstieg;
 mod entwurf;
 mod export;
 mod fassade; // BIM-15
+mod fachmodelle; // KOD-02
 mod fensterprobe;
 mod flaeche;
 mod folgen;

@@ -197,6 +197,7 @@ impl Plan {
             || self.sources.open
             || self.impact.open
             || self.journal.open
+            || self.files.fachmodelle_offen()
             || self.inspections.open
             || self.recordings.open
             || self.sheets.open

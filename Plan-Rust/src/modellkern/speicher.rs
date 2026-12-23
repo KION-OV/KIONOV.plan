@@ -16,9 +16,11 @@ use std::{
 
 const APP: u32 = 0x4b50_4c4e;
 const VERSION: u32 = 2;
+/// KOD-02: Format 2 mit den zusätzlichen Tabellen der getrennten Fachmodelle.
+pub(super) const FACHVERSION: u32 = 3;
 const LIMIT: u64 = 512 * 1024 * 1024;
 const MAX_REVISIONS: u64 = 1_000_000;
-const CONFLICT:&str="Revisionskonflikt. Die Projektdatei wurde inzwischen geändert. Bitte separat speichern oder den aktuellen Stand öffnen.";
+pub(super) const CONFLICT:&str="Revisionskonflikt. Die Projektdatei wurde inzwischen geändert. Bitte separat speichern oder den aktuellen Stand öffnen.";
 const DAMAGED: &str =
     "Der Prüfwert der Projektdatei stimmt nicht. Bitte eine intakte Kopie öffnen.";
 const SCHEMA:[&str;3]=[
@@ -26,7 +28,7 @@ const SCHEMA:[&str;3]=[
     "CREATE TABLE objects (token TEXT PRIMARY KEY, storey INTEGER NOT NULL, local_id INTEGER NOT NULL, kind TEXT NOT NULL, host TEXT, body BLOB NOT NULL) WITHOUT ROWID, STRICT",
     "CREATE TABLE revisions (number INTEGER PRIMARY KEY, parent TEXT NOT NULL, content TEXT NOT NULL, digest TEXT NOT NULL, objects INTEGER NOT NULL, written INTEGER NOT NULL, removed INTEGER NOT NULL) STRICT",
 ];
-fn sql(e: rusqlite::Error) -> String {
+pub(super) fn sql(e: rusqlite::Error) -> String {
     format!("Die lokale Projektdatei konnte nicht verarbeitet werden. {e}")
 }
 fn regular(path: &Path, write: bool) -> Result<u64> {
@@ -42,7 +44,7 @@ fn regular(path: &Path, write: bool) -> Result<u64> {
     }
     Ok(m.len())
 }
-fn connect(path: &Path, write: bool) -> Result<Connection> {
+pub(super) fn connect(path: &Path, write: bool) -> Result<Connection> {
     regular(path, write)?;
     let flags = if write {
         OpenFlags::SQLITE_OPEN_READ_WRITE
@@ -73,6 +75,10 @@ fn setup(db: &Connection) -> Result<()> {
     }
     Ok(())
 }
+pub(super) fn formatversion(db: &Connection) -> Result<u32> {
+    db.query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(sql)
+}
 fn schema_header(db: &Connection) -> Result<()> {
     let app: u32 = db
         .query_row("PRAGMA application_id", [], |r| r.get(0))
@@ -80,26 +86,29 @@ fn schema_header(db: &Connection) -> Result<()> {
     if app != APP {
         return Err("Diese Datei ist kein KIONOV.plan-Projekt.".into());
     }
-    let version: u32 = db
-        .query_row("PRAGMA user_version", [], |r| r.get(0))
-        .map_err(sql)?;
-    if version != VERSION {
+    let version = formatversion(db)?;
+    if version != VERSION && version != FACHVERSION {
         return Err(format!(
-            "Projektformat {version} wird nicht unterstützt. Erwartet wird .kplan {VERSION}."
+            "Projektformat {version} wird nicht unterstützt. Erwartet wird .kplan {VERSION} oder {FACHVERSION}."
         ));
     }
     let mut stmt = db
         .prepare(
-            "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY rowid LIMIT 4",
+            "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY rowid LIMIT 8",
         )
         .map_err(sql)?;
     let mut rows = stmt.query([]).map_err(sql)?;
-    for ddl in SCHEMA {
+    let zusatz: &[&str] = if version == FACHVERSION {
+        &super::fachstand::SCHEMA
+    } else {
+        &[]
+    };
+    for ddl in SCHEMA.iter().chain(zusatz) {
         let row = rows
             .next()
             .map_err(sql)?
             .ok_or("Das Projektschema ist unvollständig.")?;
-        if row.get::<_, String>(0).map_err(sql)? != ddl {
+        if row.get::<_, String>(0).map_err(sql)? != *ddl {
             return Err("Das Schema der Projektdatei wurde verändert.".into());
         }
     }
@@ -178,7 +187,7 @@ fn verify_chain(db: &Connection, objects: usize, content: &str) -> Result<Revisi
     }
     Ok(last)
 }
-fn read_checked(db: &Connection) -> Result<(Image, Revision)> {
+pub(super) fn read_checked(db: &Connection) -> Result<(Image, Revision)> {
     read_with_cancel(db, &Flag::new(false))
 }
 fn read_with_cancel(db: &Connection, stop: &Flag) -> Result<(Image, Revision)> {
@@ -521,11 +530,24 @@ fn check_writes(
     }
     Ok(())
 }
-struct Write {
-    report: Report,
+pub(super) struct Write {
+    pub(super) report: Report,
     generation: i64,
     read: usize,
     reused: bool,
+}
+pub(super) fn groesse_pruefen(db: &Connection) -> Result<()> {
+    let size: u64 = db
+        .query_row(
+            "SELECT page_size*page_count FROM pragma_page_size(),pragma_page_count()",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(sql)?;
+    if size > LIMIT {
+        return Err("Das Projekt überschreitet 512 MiB. Bitte separat speichern.".into());
+    }
+    Ok(())
 }
 fn write(
     db: &mut Connection,
@@ -538,20 +560,37 @@ fn write(
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql)?;
+    if expected.is_some() {
+        super::fachstand::einzelmodell(&tx)?;
+    }
+    let result = write_in(&tx, path, image, expected, cache, replacements)?;
+    tx.commit().map_err(sql)?;
+    Ok(result)
+}
+/// Schreibt innerhalb einer bereits geöffneten Transaktion. Der Aufrufer
+/// besitzt das Schreibrecht und schließt die Transaktion selbst ab.
+pub(super) fn write_in(
+    tx: &Connection,
+    path: &Path,
+    image: &Image,
+    expected: Option<&Revision>,
+    cache: Option<&Session>,
+    replacements: Option<&[String]>,
+) -> Result<Write> {
     // Erst nach Erwerb der Schreibsperre entscheiden, ob der Stand verwendbar ist.
-    let verified = cache.filter(|s| expected.is_some_and(|r| s.matches(path, r, &tx)));
+    let verified = cache.filter(|s| expected.is_some_and(|r| s.matches(path, r, tx)));
     let full;
     let (old, base) = if let Some(session) = verified {
         (&session.image, session.base.clone())
     } else if let Some(expected) = expected {
-        let (source, revision) = read_checked(&tx)?;
+        let (source, revision) = read_checked(tx)?;
         if *expected != revision {
             return Err(CONFLICT.into());
         }
         full = source;
         (&full, revision)
     } else {
-        setup(&tx)?;
+        setup(tx)?;
         full = Image {
             project: Vec::new(),
             rows: Default::default(),
@@ -615,7 +654,7 @@ fn write(
     let objects = image.rows.len();
     let written = changed.len();
     let removed = deleted.len();
-    let seq = generation(&tx)?;
+    let seq = generation(tx)?;
     let update = changed_header || written > 0 || removed > 0;
     let revision = if !update {
         base
@@ -634,7 +673,7 @@ fn write(
         }
         if verified.is_some() {
             check_writes(
-                &tx,
+                tx,
                 image,
                 old,
                 changed_header,
@@ -644,24 +683,14 @@ fn write(
                 &deleted,
             )?;
         } else {
-            let (_, actual) = read_checked(&tx)?;
+            let (_, actual) = read_checked(tx)?;
             if actual != revision {
                 return Err(DAMAGED.into());
             }
         }
-        let size: u64 = tx
-            .query_row(
-                "SELECT page_size*page_count FROM pragma_page_size(),pragma_page_count()",
-                [],
-                |r| r.get(0),
-            )
-            .map_err(sql)?;
-        if size > LIMIT {
-            return Err("Das Projekt überschreitet 512 MiB. Bitte separat speichern.".into());
-        }
+        groesse_pruefen(tx)?;
         revision
     };
-    tx.commit().map_err(sql)?;
     Ok(Write {
         report: Report {
             revision,
