@@ -4,6 +4,7 @@ use crate::{
     ausgabe::Meta,
     detail::{Book, Spec},
     gebaeude::House,
+    ifc_schema::Schema,
     kern::{self, Doc, Item, Kind, Pt},
     platte, raeume,
 };
@@ -156,6 +157,7 @@ const SPACE: u32 = 0xe0f3f5;
 mod netz;
 #[derive(Default)]
 struct File {
+    schema: Schema,
     systems: BTreeMap<String, Vec<Id>>,
     data: String,
     next: Id,
@@ -384,8 +386,10 @@ impl File {
         let model = self.entity(format!(
             "IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-7,#{origin},{north})"
         ));
-        if let Some(g) = geo.filter(|g| g.exact_ifc()) {
-            // IfcMapConversion setzt eine einheitliche Skalierung voraus.
+        // IfcMapConversion setzt eine einheitliche Skalierung voraus. Einen
+        // Faktor nur für X und Y kennt erst IfcMapConversionScaled in IFC4.3.
+        let scaled = self.schema == Schema::Ifc4x3;
+        if let Some(g) = geo.filter(|g| g.exact_ifc() || scaled) {
             // Das lokale Modell ist bereits in Metern und rechtshändig.
             let crs = self.entity(format!(
                 "IFCPROJECTEDCRS({},$,$,{},$,$,#{})",
@@ -395,14 +399,20 @@ impl File {
             ));
             let [e, n, h] = g.placement.map([0.; 3]);
             let [x, y] = g.placement.axes();
-            self.entity(format!(
-                "IFCMAPCONVERSION(#{model},#{crs},{},{},{},{},{},1.)",
+            let base = format!(
+                "#{model},#{crs},{},{},{},{},{},1.",
                 real(e),
                 real(n),
                 real(h),
                 real(x),
                 real(y)
-            ));
+            );
+            self.entity(if g.exact_ifc() {
+                format!("IFCMAPCONVERSION({base})")
+            } else {
+                let k = real(g.placement.scale);
+                format!("IFCMAPCONVERSIONSCALED({base},{k},{k},1.)")
+            });
         }
         self.body=self.entity(format!("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,#{model},$,.MODEL_VIEW.,$)"));
         self.axis_view=self.entity(format!("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Axis','Model',*,*,*,*,#{model},$,.GRAPH_VIEW.,$)"));
@@ -444,6 +454,8 @@ impl File {
                     "KIONOV_MapTransform",
                     identifier(if g.exact_ifc() {
                         "IfcMapConversion"
+                    } else if scaled {
+                        "IfcMapConversionScaled"
                     } else {
                         "LOCAL_ONLY_XY_SCALE"
                     }),
@@ -1248,6 +1260,14 @@ impl File {
         );
         id
     }
+    /// IFC4.3 ergänzt die Punktliste um das freigestellte Attribut TagList.
+    fn point_list(&mut self, points: &str) -> Id {
+        let tags = match self.schema {
+            Schema::Ifc4 => "",
+            Schema::Ifc4x3 => ",$",
+        };
+        self.entity(format!("IFCCARTESIANPOINTLIST3D(({points}){tags})"))
+    }
     fn triangulated(&mut self, triangles: &[crate::baukoerper::Face], rgb: u32) -> Id {
         let mut points = Vec::new();
         let mut index = HashMap::new();
@@ -1265,7 +1285,7 @@ impl File {
                 faces.push(format!("({a},{c},{b})"));
             }
         }
-        let vertices = self.entity(format!("IFCCARTESIANPOINTLIST3D(({}))", points.join(",")));
+        let vertices = self.point_list(&points.join(","));
         let surface = self.entity(format!(
             "IFCTRIANGULATEDFACESET(#{vertices},$,$,({}),$)",
             faces.join(",")
@@ -1629,6 +1649,16 @@ pub fn global_id(uid: &str, kind: &str, key: &str) -> String {
     )))
 }
 pub fn write(doc: &Doc, book: &Book, meta: &Meta) -> Result<String, String> {
+    write_schema(doc, book, meta, Schema::Ifc4)
+}
+/// IFC-09: derselbe Modellstand in IFC4 oder IFC4.3. Die GlobalIds hängen
+/// nicht vom Schema ab.
+pub fn write_schema(
+    doc: &Doc,
+    book: &Book,
+    meta: &Meta,
+    schema: Schema,
+) -> Result<String, String> {
     meta.validate()?;
     book.types.validate(doc, book.house.as_ref())?;
     book.types.validate_assemblies(&book.walls)?;
@@ -1668,6 +1698,7 @@ pub fn write(doc: &Doc, book: &Book, meta: &Meta) -> Result<String, String> {
         }
     }
     let mut file = File {
+        schema,
         uid: meta.uid.clone(),
         identity: book.identity.clone(),
         ..Default::default()
@@ -1713,8 +1744,10 @@ pub fn write(doc: &Doc, book: &Book, meta: &Meta) -> Result<String, String> {
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());
     }
-    let mut out =
-        String::from("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('KIONOV CAD NG IFC4'),'2;1');\n");
+    let mut out = format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('KIONOV CAD NG {}'),'2;1');\n",
+        schema.kennung()
+    );
     writeln!(
         out,
         "FILE_NAME({},'{}',({}),('KIONOV'),'KIONOV CAD NG','KIONOV CAD NG','');",
@@ -1723,7 +1756,7 @@ pub fn write(doc: &Doc, book: &Book, meta: &Meta) -> Result<String, String> {
         text(&meta.author)
     )
     .unwrap();
-    out.push_str("FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n");
+    writeln!(out, "FILE_SCHEMA(('{}'));\nENDSEC;\nDATA;", schema.kennung()).unwrap();
     out.push_str(&file.data);
     out.push_str("ENDSEC;\nEND-ISO-10303-21;\n");
     Ok(out)

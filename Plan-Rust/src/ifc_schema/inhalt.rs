@@ -1,0 +1,245 @@
+//! IFC-09 · Modellinhalte, die der IFC-Export vereinfacht oder auslässt.
+//! Jede Zeile zählt im aktuellen Modell. Der Export bleibt davon unberührt,
+//! er verschweigt die Auslassung nur nicht mehr.
+use super::{
+    tabelle::Umfang::{self, Nein as N, Teil as T, Voll as V},
+    Schema,
+};
+use crate::{
+    detail::Book,
+    kern::{Doc, Item, Kind},
+};
+
+pub struct Inhalt {
+    pub titel: &'static str,
+    /// Spalte 0 ist IFC4, Spalte 1 ist IFC4.3.
+    pub stand: [Umfang; 2],
+    pub hinweis: &'static str,
+    zaehlen: fn(&Doc, &Book) -> usize,
+}
+
+/// Ein im Modell vorhandener Inhalt, der nicht vollständig übertragen wird.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Auslassung {
+    pub titel: &'static str,
+    pub anzahl: usize,
+    pub stand: Umfang,
+    pub hinweis: &'static str,
+}
+impl Auslassung {
+    pub fn text(&self) -> String {
+        let art = match self.stand {
+            Umfang::Teil => "vereinfacht",
+            _ => "nicht übertragen",
+        };
+        format!(
+            "{} · {} · {art} · {}",
+            self.titel, self.anzahl, self.hinweis
+        )
+    }
+}
+
+pub fn auslassungen(doc: &Doc, book: &Book, schema: Schema) -> Vec<Auslassung> {
+    INHALTE
+        .iter()
+        .filter_map(|i| {
+            let stand = i.stand[schema.spalte()];
+            if stand == Umfang::Voll {
+                return None;
+            }
+            let anzahl = (i.zaehlen)(doc, book);
+            (anzahl > 0).then_some(Auslassung {
+                titel: i.titel,
+                anzahl,
+                stand,
+                hinweis: i.hinweis,
+            })
+        })
+        .collect()
+}
+
+/// Alle Geschosspläne wie im Export. Ohne Gebäude zählt der offene Plan.
+fn plaene<'a>(doc: &'a Doc, book: &'a Book) -> Vec<&'a Doc> {
+    match &book.house {
+        Some(h) => (0..h.levels.len()).map(|i| h.doc(doc, i)).collect(),
+        None => vec![doc],
+    }
+}
+fn bauteile(doc: &Doc, book: &Book, wahl: impl Fn(&Item) -> bool) -> usize {
+    plaene(doc, book)
+        .into_iter()
+        .map(|d| d.items.iter().filter(|i| wahl(i)).count())
+        .sum()
+}
+fn geschosse(book: &Book) -> usize {
+    book.house.as_ref().map_or(1, |h| h.levels.len())
+}
+
+fn decken(_: &Doc, b: &Book) -> usize {
+    b.decken.liste.len()
+}
+fn holzdecken(_: &Doc, b: &Book) -> usize {
+    b.house.as_ref().map_or(0, |h| {
+        h.levels
+            .iter()
+            .map(|l| &l.plate)
+            .chain([&h.roof])
+            .filter(|p| p.holz.is_some())
+            .count()
+    })
+}
+fn wandformen(_: &Doc, b: &Book) -> usize {
+    b.volumes.forms.0.len()
+}
+fn treppen(_: &Doc, b: &Book) -> usize {
+    b.house.as_ref().map_or(0, |h| {
+        h.stairs.iter().filter(|s| !s.art.is_default()).count()
+    })
+}
+fn oeffnungen(_: &Doc, b: &Book) -> usize {
+    b.oeffnungen.0.len()
+}
+fn teilgeschosse(_: &Doc, b: &Book) -> usize {
+    b.teilebenen.teile.len() + b.teilebenen.bereiche.len()
+}
+fn ausbau(_: &Doc, b: &Book) -> usize {
+    b.ausbau.liste.len()
+}
+/// Podeste, Dachausbau und Dachschichten. Die Dachflächen aus BIM-13 stehen
+/// als freie Körper im Modell und werden übertragen.
+fn ausbauteile(_: &Doc, b: &Book) -> usize {
+    b.volumes.fit.as_ref().map_or(0, |f| {
+        let mut rest = f.as_ref().clone();
+        rest.daecher.clear();
+        usize::from(rest != Default::default())
+    })
+}
+fn tuerprofile(_: &Doc, b: &Book) -> usize {
+    b.thresholds.len()
+}
+fn schichten(d: &Doc, b: &Book) -> usize {
+    bauteile(d, b, |i| {
+        i.kind == Kind::Wall
+            && b.walls
+                .get(&i.id)
+                .is_some_and(|s| (s.total() as f64 / 1000. - i.thick).abs() >= 0.00001)
+    })
+}
+fn typen_ohne_objekt(d: &Doc, b: &Book) -> usize {
+    bauteile(d, b, |i| {
+        b.types.label(i.id).is_some()
+            && b.types.typed_wall(i.id).is_none()
+            && b.types.opening_family(i.id).is_none()
+    })
+}
+fn typen_mit_abweichung(d: &Doc, b: &Book) -> usize {
+    bauteile(d, b, |i| {
+        b.types.typed_wall(i.id).is_some_and(|(_, _, lokal)| lokal)
+    })
+}
+fn bestand(_: &Doc, b: &Book) -> usize {
+    b.bestand.waende.len() + b.bestand.schaeden.len()
+}
+fn umbau(_: &Doc, b: &Book) -> usize {
+    usize::from(!b.phases.is_empty() || b.renovation.is_some())
+}
+fn gelaende(_: &Doc, b: &Book) -> usize {
+    usize::from(!b.site.is_empty())
+}
+fn gliederung(_: &Doc, b: &Book) -> usize {
+    usize::from(!b.structure.is_empty())
+}
+fn skizzen(_: &Doc, b: &Book) -> usize {
+    b.sketches
+        .0
+        .keys()
+        .filter(|k| !b.solids.0.values().any(|v| &v.sketch == *k))
+        .count()
+}
+fn zeichnung(d: &Doc, b: &Book) -> usize {
+    bauteile(d, b, |i| {
+        matches!(i.kind, Kind::Line | Kind::Circle | Kind::Dim)
+    })
+}
+fn texte(_: &Doc, b: &Book) -> usize {
+    b.texte.liste.len()
+}
+fn alte_technik(_: &Doc, b: &Book) -> usize {
+    usize::from(b.tech != Default::default())
+}
+fn kartenfaktor(_: &Doc, b: &Book) -> usize {
+    usize::from(b.coordinates.as_ref().is_some_and(|g| !g.exact_ifc()))
+}
+/// Der Export überspringt Bauteile, deren Bezug sich nicht auflösen lässt.
+fn ohne_bezug(_: &Doc, b: &Book) -> usize {
+    let n = geschosse(b);
+    let fundamente = b
+        .volumes
+        .footings
+        .items
+        .iter()
+        .filter(|f| f.base.resolve(b).is_err())
+        .count();
+    let treppen = b
+        .volumes
+        .turns
+        .iter()
+        .filter(|t| t.layout(&b.volumes, b).is_err())
+        .count();
+    let giebel = b
+        .volumes
+        .bodies
+        .iter()
+        .filter(|v| v.gable(b).is_err())
+        .count();
+    let stuetzen = b.tragwerk.stuetzen.values().filter(|s| s.ebene >= n);
+    let traeger = b.tragwerk.traeger.values().filter(|t| t.ebene >= n);
+    fundamente + treppen + giebel + stuetzen.count() + traeger.count()
+}
+#[rustfmt::skip]
+pub const INHALTE: &[Inhalt] = &[
+    Inhalt { titel: "Horizontaler Kartenfaktor ungleich 1", stand: [T, V], zaehlen: kartenfaktor,
+        hinweis: "IfcMapConversion erlaubt nur einen gemeinsamen Faktor; der Bezug steht im Eigenschaftssatz KIONOV, das Modell bleibt lokal" },
+    Inhalt { titel: "Bauteile mit unauflösbarem Bezug", stand: [N, N], zaehlen: ohne_bezug,
+        hinweis: "Fundament, Podesttreppe, Giebel, Stütze oder Träger ohne gültiges Geschoss; Bezug im Modell prüfen" },
+    Inhalt { titel: "Lokale Wandformen", stand: [T, T], zaehlen: wandformen,
+        hinweis: "Bogen, Neigung und abweichende Enden werden als gerade Wand geschrieben" },
+    Inhalt { titel: "Wände mit abweichender Schichtsumme", stand: [T, T], zaehlen: schichten,
+        hinweis: "Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben" },
+    Inhalt { titel: "Bauteile mit Typ ohne Typobjekt", stand: [N, N], zaehlen: typen_ohne_objekt,
+        hinweis: "Nur Wandtypen mit gemeinsamem Aufbau und Fensterfamilien ergeben ein IFC-Typobjekt; Maße bleiben am Bauteil" },
+    Inhalt { titel: "Wände mit lokaler Abweichung vom Typ", stand: [T, T], zaehlen: typen_mit_abweichung,
+        hinweis: "Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug" },
+    Inhalt { titel: "Ausstattung von Türen und Fenstern", stand: [N, N], zaehlen: oeffnungen,
+        hinweis: "Teilung, Beschlag und Verschattung fehlen; Öffnung, Rahmen und Blatt werden geschrieben" },
+    Inhalt { titel: "Türübergänge und Schwellen", stand: [N, N], zaehlen: tuerprofile,
+        hinweis: "Profile fehlen" },
+    Inhalt { titel: "Mehrschichtige Decken", stand: [T, T], zaehlen: decken,
+        hinweis: "Rohplatte und Bodenaufbau werden als je ein Körper geschrieben, ohne Schichten, Gefälle und Schichtränder" },
+    Inhalt { titel: "Holzbalkendecken", stand: [T, T], zaehlen: holzdecken,
+        hinweis: "Balken und Beplankung werden als eine Platte geschrieben" },
+    Inhalt { titel: "Teilgeschosse, Lufträume und Rücksprünge", stand: [N, N], zaehlen: teilgeschosse,
+        hinweis: "Die Geschossplatte bleibt ungeteilt" },
+    Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
+        hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
+    Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
+        hinweis: "Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen" },
+    Inhalt { titel: "Podeste, Dachausbau und Dachschichten", stand: [N, N], zaehlen: ausbauteile,
+        hinweis: "Die Dachflächen selbst werden geschrieben" },
+    Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
+        hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
+    Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,
+        hinweis: "Bestand, Abbruch und Neubau werden nicht unterschieden" },
+    Inhalt { titel: "Gelände und Grundstück", stand: [N, N], zaehlen: gelaende,
+        hinweis: "IfcSite bleibt ohne Form" },
+    Inhalt { titel: "Projektgliederung", stand: [N, N], zaehlen: gliederung,
+        hinweis: "Eigene Gliederung und Zuordnungen fehlen" },
+    Inhalt { titel: "Profilskizzen ohne Körper", stand: [N, N], zaehlen: skizzen,
+        hinweis: "Nur fertige Profilkörper werden geschrieben" },
+    Inhalt { titel: "Technikstrecken im früheren Format", stand: [N, N], zaehlen: alte_technik,
+        hinweis: "Nur das Leitungsnetz wird geschrieben" },
+    Inhalt { titel: "Linien, Kreise und Maße", stand: [N, N], zaehlen: zeichnung,
+        hinweis: "Zeichnungsinhalte stehen in den Plänen" },
+    Inhalt { titel: "Texte", stand: [N, N], zaehlen: texte,
+        hinweis: "Zeichnungsinhalte stehen in den Plänen" },
+];

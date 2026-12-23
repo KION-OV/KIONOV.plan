@@ -5,7 +5,9 @@ use crate::{
     ausgabe_ki::BRIEF,
     bedienung::key,
     detail_ui::button,
-    ifc_check, mengen, planblatt, prueflauf,
+    ifc_check,
+    ifc_schema::{bericht, inhalt::auslassungen, Schema},
+    mengen, planblatt, prueflauf,
     symbol::icon,
 };
 use eframe::egui::*;
@@ -184,6 +186,19 @@ impl Plan {
                 "ifc",
                 ifc_check::checked(&self.doc, &self.book, m)?.0.into_bytes(),
             ),
+            // IFC-09: IFC4.3 und der Begleitbericht zu beiden Schemata.
+            8 => (
+                "Modell-IFC43".into(),
+                "ifc",
+                ifc_check::checked_schema(&self.doc, &self.book, m, Schema::Ifc4x3)?
+                    .0
+                    .into_bytes(),
+            ),
+            9 => (
+                "IFC-Bericht".into(),
+                "md",
+                bericht::export(&self.doc, &self.book, m).into_bytes(),
+            ),
             7 => (
                 "Layers".into(),
                 "csv",
@@ -247,11 +262,31 @@ impl Plan {
         ));
         Ok(())
     }
+    /// IFC-09 · Modellinhalte, die der Export vereinfacht oder auslässt.
+    fn ifc_omissions(&mut self, ui: &mut Ui) {
+        CollapsingHeader::new(bold("Nicht vollständig übertragen", 13.))
+            .id_salt("ifc-auslassungen")
+            .default_open(false)
+            .show(ui, |ui| {
+                for s in Schema::ALLE {
+                    let liste = auslassungen(&self.doc, &self.book, s);
+                    ui.label(bold(format!("{} · {}", s.titel(), liste.len()), 13.));
+                    if liste.is_empty() {
+                        ui.label(txt("Keine bekannte Auslassung."));
+                    }
+                    for a in liste {
+                        ui.label(txt(a.text()).color(SUB));
+                    }
+                }
+                self.save_button(ui, 131., "Bericht speichern", 9);
+            });
+    }
     fn show_ifc(&mut self, ui: &mut Ui, m: &Meta) {
         ui.horizontal(|ui| {
             ui.label(bold("IFC-Abgleich", 19.));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 self.save_button(ui, 121., "IFC4 speichern", 5);
+                self.save_button(ui, 131., "IFC4.3 speichern", 8);
                 if button(ui, 144., "Referenz öffnen …", true).clicked() {
                     if let Err(e) = self.load_reference() {
                         self.note(e, true)
@@ -288,6 +323,7 @@ impl Plan {
                 Err(s) => self.note(s, true),
             }
         }
+        self.ifc_omissions(ui);
         ui.label(txt("Verglichen werden Objektkennungen und Stückzahlen. Geometrie und Eigenschaften können trotz gleicher ID abweichen."));
         ui.add_space(12.);
         if !self
