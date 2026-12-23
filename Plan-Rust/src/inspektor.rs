@@ -555,6 +555,11 @@ impl Plan {
         // BIM-18: Befund, Nischen und Schäden der Bestandswand.
         if !changed && item.kind == Kind::Wall {
             self.bestand_eigenschaften(ui, id);
+            // STR-01: Tragfunktion mit Quelle.
+            let key = crate::tragangaben::wand(&self.book, id);
+            if let Some(a) = crate::tragangaben::eigenschaften(ui, &self.book, &key) {
+                self.tragangabe_auftrag(&a);
+            }
         }
         // KI-09: Abgleich mit Messungen und offene Lücken im Bestand.
         if !changed {

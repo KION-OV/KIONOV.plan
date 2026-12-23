@@ -91,6 +91,7 @@ const FELDER: &[(&str, Fachbereich)] = &[
     ("sanitaer", Fachbereich::Sanitaer),
     ("trinkwasser", Fachbereich::Sanitaer),
     ("regenwasser", Fachbereich::Regenwasser),
+    ("tragangaben", Fachbereich::Tragwerk), // STR-01
 ];
 
 /// Protokolle, die jede Bearbeitung mitführt. Sie brauchen kein eigenes

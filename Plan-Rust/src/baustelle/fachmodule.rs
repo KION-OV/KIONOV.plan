@@ -38,7 +38,7 @@ fn open() -> Res<Connection> {
 
 #[derive(Default)]
 pub(super) struct Panel {
-    app: usize,
+    pub(super) app: usize,
     model: String,
     focus: String,
     current_storey: bool,
@@ -46,6 +46,7 @@ pub(super) struct Panel {
     preview: Option<Value>,
     lines: Vec<String>,
     confirm: Option<String>,
+    pub(super) tragangaben: crate::tragangaben::Liste, // STR-01
 }
 
 struct Entry {
@@ -67,6 +68,8 @@ pub(super) enum Command {
     Store,
     Show(String),
     Revoke(String),
+    /// STR-01 · Behandelt der Dialog selbst.
+    Tragangabe(crate::tragangaben::Wunsch),
 }
 
 struct Source {
@@ -255,6 +258,7 @@ impl Panel {
                 "Import zurückgenommen. Korrigierte Objekte sind wiederhergestellt. Bitte speichern.".into()
             }
             Command::Refresh => "Aufträge aktualisiert.".to_owned(),
+            Command::Tragangabe(_) => return Ok(String::new()), // STR-01
             Command::Grant => {
                 let source = Source::current(p)?;
                 let mut focus = Vec::new();
@@ -339,7 +343,13 @@ impl Panel {
         Ok(msg)
     }
 
-    pub(super) fn show(&mut self, ui: &mut Ui, b: &Book, h: f32) -> Option<Command> {
+    pub(super) fn show(
+        &mut self,
+        ui: &mut Ui,
+        d: &crate::kern::Doc,
+        b: &Book,
+        h: f32,
+    ) -> Option<Command> {
         let mut action = None;
         ScrollArea::vertical().id_salt("bau.fach").max_height(h).auto_shrink([false,false]).show(ui,|ui|{
             ui.heading("Lokale Fachaufträge");
@@ -361,6 +371,10 @@ impl Panel {
                     action=Some(Command::Refresh);
                 }
             });
+            // STR-01: Offene Tragangaben vor dem Auftrag klären.
+            if api::APPS[self.app].0=="struct" {
+                if let Some(w)=self.tragangaben.zeigen(ui,d,b){action=Some(Command::Tragangabe(w))}
+            }
             ui.horizontal_wrapped(|ui|{
                 ui.label("Modellkennung");
                 ui.add(TextEdit::singleline(&mut self.model).hint_text("Stabile Kennung des Modells"));

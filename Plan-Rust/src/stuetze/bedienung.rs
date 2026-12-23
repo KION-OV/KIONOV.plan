@@ -223,6 +223,7 @@ impl Plan {
         let h = Hoehen::aus(&self.book);
         let mut offen = true;
         let mut auftraege = Vec::new();
+        let mut tragangabe = None; // STR-01
         let tw = self.book.tragwerk.clone();
         Window::new(format!("Eigenschaften {}", teil.kennung()))
             .id(Id::new("stuetze-eigenschaften"))
@@ -231,23 +232,34 @@ impl Plan {
             .default_width(300.)
             .resizable(false)
             .collapsible(false)
-            .show(c, |ui| match teil {
-                Teil::Stuetze(id) => {
-                    if let Some(s) = tw.stuetzen.get(&id) {
-                        stuetze_inhalt(ui, s, &h, &mut auftraege)
+            .show(c, |ui| {
+                // Mit der Tragfunktion bleibt das Fenster auch im niedrigen Feld erreichbar.
+                let hoch = (c.screen_rect().height() - 170.).max(240.);
+                ScrollArea::vertical().max_height(hoch).show(ui, |ui| {
+                    match teil {
+                        Teil::Stuetze(id) => {
+                            if let Some(s) = tw.stuetzen.get(&id) {
+                                stuetze_inhalt(ui, s, &h, &mut auftraege)
+                            }
+                        }
+                        Teil::Traeger(id) => {
+                            if let Some(t) = tw.traeger.get(&id) {
+                                traeger_inhalt(ui, t, &h, &mut auftraege)
+                            }
+                        }
                     }
-                }
-                Teil::Traeger(id) => {
-                    if let Some(t) = tw.traeger.get(&id) {
-                        traeger_inhalt(ui, t, &h, &mut auftraege)
-                    }
-                }
+                    let key = crate::tragangaben::stab(teil);
+                    tragangabe = crate::tragangaben::eigenschaften(ui, &self.book, &key);
+                });
             });
         if !offen {
             self.stuetze.fenster = false;
         }
         for a in auftraege {
             self.tragwerk_auftrag(a);
+        }
+        if let Some(a) = tragangabe {
+            self.tragangabe_auftrag(&a);
         }
     }
 
