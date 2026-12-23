@@ -523,6 +523,9 @@ pub struct Book {
     // BIM-18: Befund der Bestandswände und Schäden.
     #[serde(default, skip_serializing_if = "crate::bestand::Bestand::is_empty")]
     pub(crate) bestand: crate::bestand::Bestand,
+    // AUF-15: Bauteilkandidaten aus dem Laserscan.
+    #[serde(default, skip_serializing_if = "crate::laserscan::kandidaten::Kandidaten::is_empty")]
+    pub(crate) kandidaten: crate::laserscan::kandidaten::Kandidaten,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -796,6 +799,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.media.validate()?;
     book.survey.validate_media(&book.media)?;
     book.scans.validate(&book.media)?;
+    book.kandidaten.pruefe(&book.scans)?; // AUF-15
     book.stock.validate(&book.media)?;
     book.images.validate(&book.media)?;
     book.bridges.validate()?;

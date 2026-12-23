@@ -739,6 +739,11 @@ impl Plan {
                     if viewer.show(ui, w, h, &e.scene, self) {
                         e.cloud = None;
                     } else {
+                        // AUF-15
+                        if let Some(v) = viewer.take_vorgang() {
+                            let r = v.ausfuehren(self);
+                            viewer.melden(r);
+                        }
                         e.room = viewer.take_room(c, &e.scene);
                     }
                     return;
