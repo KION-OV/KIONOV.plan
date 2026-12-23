@@ -14,6 +14,8 @@ pub(super) struct Basis {
     pub reverse: bool,
     pub neighbours: Vec<Item>,
     pub gap: f64,
+    /// DET-05: Abstand des Stocks unten und oben.
+    pub gaps: [f64; 2],
     pub recess: f64,
     pub frame: f64,
     pub family: Option<crate::typen::familie::Release>,
@@ -59,6 +61,7 @@ impl Basis {
             .ok_or("Wandaufbau unklar.")?;
         let frame = mesh.rahmen.get(&id);
         let gap = frame.map_or(0., |f| f.fuge);
+        let gaps = frame.map_or([0., 0.], |f| [f.unten, f.oben]);
         let recess = frame.map_or(0., |f| f.mitte);
         let frame = frame.map_or((wall.thick * 0.5).min(0.055), |f| f.halb);
         let floor = b.index();
@@ -78,6 +81,7 @@ impl Basis {
             reverse: x > y,
             neighbours,
             gap,
+            gaps,
             recess,
             frame,
             family: b.types.opening_family(id).map(|(_, q, _)| q.clone()),
@@ -122,7 +126,8 @@ impl Basis {
                 mm(s.head() - self.wall.height)
             ));
         }
-        if s.width <= 2. * self.gap || s.height <= 2. * self.gap {
+        let hoch = self.gaps[0] + self.gaps[1];
+        if s.width <= 2. * self.gap || s.height <= hoch {
             return Err(format!(
                 "Die Montagefugen von je {} lassen keinen Platz für den Rahmen.",
                 mm(self.gap)
@@ -132,7 +137,7 @@ impl Basis {
             q.dimension(s.width, s.height, s.sill, self.gap)?;
         }
         if self.gap > 0.
-            && (s.width <= 2. * (self.gap + 0.065) || s.height <= 2. * (self.gap + 0.065))
+            && (s.width <= 2. * (self.gap + 0.065) || s.height <= hoch + 0.13)
         {
             return Err(
                 "Für Fuge und Rahmen bleibt zu wenig Platz. Rohbauöffnung vergrößern.".into(),

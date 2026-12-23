@@ -485,7 +485,7 @@ impl Plan {
             }
         }
         let cuts = self.book.menus(&b);
-        let data = crate::papier::sheet(
+        let data = crate::papier::sheet_mit(
             &format!(
                 "{} · {}",
                 self.title,
@@ -495,6 +495,7 @@ impl Plan {
             &s,
             &state,
             &cuts,
+            |cut| crate::anschlusskante::bild(cut, &s, &b, &self.book), // DET-05
         );
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("Detailserie", &["svg"])

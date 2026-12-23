@@ -581,12 +581,17 @@ impl Ausstattung {
 /// Stockmaß, lichtes Maß, Flügel, Kasten und Behang aus Rohbauöffnung und
 /// Ausstattung. Reine Funktion ohne Prüfung.
 pub(crate) fn masse(item: &Item, a: &Ausstattung) -> Masse {
+    masse_mit(item, a, [a.rahmen.fuge, a.rahmen.fuge, a.rahmen.fuge_unten])
+}
+
+/// Wie [`masse`] mit eigenen Fugen `[seitlich, oben, unten]` (DET-05).
+pub(crate) fn masse_mit(item: &Item, a: &Ausstattung, [seitlich, oben, unten]: [f64; 3]) -> Masse {
     let r = &a.rahmen;
     let rohbau = [item.a.dist(item.b), item.height];
     let aufsatz = a.aufsatz();
-    let stock = [rohbau[0] - 2. * r.fuge, rohbau[1] - r.fuge - r.fuge_unten - aufsatz];
+    let stock = [rohbau[0] - 2. * seitlich, rohbau[1] - oben - unten - aufsatz];
     let licht = [stock[0] - 2. * r.ansicht, stock[1] - a.rahmen_hoch(item.kind)];
-    let stock_unten = item.sill + r.fuge_unten;
+    let stock_unten = item.sill + unten;
     let sturz = item.sill + item.height;
     // Zwischen zwei Flügeln steht ein Pfosten, außer einer von beiden schiebt.
     let n = a.fluegel.len();
@@ -627,7 +632,7 @@ pub(crate) fn masse(item: &Item, a: &Ausstattung) -> Masse {
             Some(k) => {
                 let (laenge, z, behang_h) = match k.lage {
                     Kastenlage::Aufsatz => (stock[0], m.stock_z[1], stock[1]),
-                    Kastenlage::Vorbau => (stock[0], sturz - r.fuge - k.hoehe, stock[1] - k.hoehe),
+                    Kastenlage::Vorbau => (stock[0], sturz - oben - k.hoehe, stock[1] - k.hoehe),
                     Kastenlage::Sturz => (rohbau[0], sturz, stock[1]),
                 };
                 m.kasten = Some([laenge, k.hoehe, k.tiefe]);

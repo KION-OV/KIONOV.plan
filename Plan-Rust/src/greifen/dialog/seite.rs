@@ -59,7 +59,7 @@ impl Pad {
         if b.gap > 0. {
             fact(ui, "Fuge je Seite", mm(b.gap), INK);
             fact(ui, "Rahmenbreite außen", mm(s.width - 2. * b.gap), INK);
-            fact(ui, "Rahmenhöhe außen", mm(s.height - 2. * b.gap), INK);
+            fact(ui, "Rahmenhöhe außen", mm(s.height - b.gaps[0] - b.gaps[1]), INK);
             fact(ui, "Rahmentiefe", mm(b.frame * 2.), INK);
             fact(
                 ui,

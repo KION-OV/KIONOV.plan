@@ -619,7 +619,7 @@ impl Plan {
                                                     ui.label(bold(format!("W-{:02} oder Geschossplatte gemeinsam geändert. Nur im Einzelanschluss freigeben.",v.base.wall),12.).color(RED));
                                                 }
                                                 if self.campaign.expanded==Some(id) && v.spec.validate(&v.base).is_ok(){
-                                                    if let Some(which)=serie::vergleich(ui,v,&preset) {
+                                                    if let Some(which)=serie::vergleich(ui,v,&preset,&self.book) {
                                                         edit=Some(id);
                                                         cut=Some(which);
                                                     }

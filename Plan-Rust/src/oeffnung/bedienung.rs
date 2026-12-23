@@ -4,7 +4,7 @@
 //! Werkzeugen T und F entsteht die Ausstattung im selben Schritt wie die
 //! Öffnung.
 use super::{
-    anschlag, ansicht, aussenseite, bauarten, masse, pruefe, vorlage, Auftrag, Bezug, Fluegel, Fluegelart, Kastenlage,
+    anschlag, ansicht, aussenseite, bauarten, pruefe, vorlage, Auftrag, Bezug, Fluegel, Fluegelart, Kastenlage,
     Richtung, Seite, Verschattung, Verschattungsart, R,
 };
 use crate::app::{bold, find, txt, Plan, Tool, EDGE, RED, TEAL, WHITE};
@@ -205,10 +205,11 @@ pub(crate) fn setzen(p: &mut Plan, ops: &[Op]) -> bool {
 }
 
 /// Duplizieren aus den Eigenschaften: Zeichnung und Ausstattung in einem
-/// Schritt. Ohne Ausstattung unverändert `Plan::execute`.
+/// Schritt. Ohne Ausstattung und Freiräume unverändert `Plan::execute`.
 fn duplizieren(p: &mut Plan, quelle: u32, item: Item) -> bool {
     let ops = [Op::Add { item }];
-    if p.book.oeffnungen.zu(quelle).is_none() || p.proposal.is_some() {
+    let ohne = p.book.oeffnungen.zu(quelle).is_none() && p.book.freiraeume.zu(quelle).is_none();
+    if ohne || p.proposal.is_some() {
         return p.execute(&ops);
     }
     let ergebnis = crate::anschluss::apply(&p.doc, &ops, p.linked).and_then(|d| p.checked_plan(d)).and_then(|d| {
@@ -216,6 +217,7 @@ fn duplizieren(p: &mut Plan, quelle: u32, item: Item) -> bool {
         book.sync(&d);
         for neu in d.items.iter().filter(|i| i.kind.is_opening() && find(&p.doc, i.id).is_none()) {
             book.oeffnungen.kopieren(quelle, neu.id);
+            book.freiraeume.kopieren(quelle, neu.id); // DET-05
         }
         p.commit_floor_drawing(d, book, p.book.index(), None).map(|_| ())
     });
@@ -462,7 +464,7 @@ impl Plan {
             }
             return;
         };
-        let m = masse(&item, &a);
+        let m = super::wandform::masse_an(&self.book, &item, &wand, &a);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 156.), Sense::hover());
         ui.painter().rect(r, 6, WHITE, Stroke::new(1f32, EDGE), StrokeKind::Inside);
         ansicht::ansicht(&ui.painter_at(r), r, &item, &wand, &a);

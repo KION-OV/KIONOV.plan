@@ -189,7 +189,7 @@ pub(crate) fn bereit(doc: &Doc, book: &Book, d: &Draft) -> bool {
         && (d.spec.total() - d.base.thickness).abs() < 0.05
 }
 
-pub(crate) fn vergleich(ui: &mut Ui, d: &Draft, v: &Vorlage) -> Option<Cut> {
+pub(crate) fn vergleich(ui: &mut Ui, d: &Draft, v: &Vorlage, book: &Book) -> Option<Cut> {
     let mut chosen = None;
     ui.columns(3, |cols| {
         for (ui, cut) in cols.iter_mut().zip([Cut::Sill, Cut::Jamb, Cut::Head]) {
@@ -198,7 +198,7 @@ pub(crate) fn vergleich(ui: &mut Ui, d: &Draft, v: &Vorlage) -> Option<Cut> {
             if ui.is_rect_visible(r) {
                 ui.painter().rect_filled(r, 4, WHITE);
                 let pen = ui.painter_at(r);
-                Bild::build(cut, &d.spec, &d.base).paint(&pen, r, true);
+                crate::anschlusskante::bild(cut, &d.spec, &d.base, book).paint(&pen, r, true); // DET-05
             }
             if response
                 .on_hover_cursor(CursorIcon::PointingHand)

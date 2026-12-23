@@ -117,6 +117,7 @@ impl Source {
             fassaden: b.fassaden.clone(), // BIM-15
             blender: b.blender.sichtbare(), // CAD-12
             oeffnungen: b.oeffnungen.clone(),
+            freiraeume: b.freiraeume.clone(), // DET-05
             ausbau: b.ausbau.clone(),
             tragwerk: b.tragwerk.clone(),
             teilebenen: b.teilebenen.clone(),
@@ -167,6 +168,7 @@ impl Source {
             && self.book.fassaden == p.book.fassaden // BIM-15
             && self.book.blender.gleiche_ansicht(&p.book.blender) // CAD-12
             && self.book.oeffnungen == p.book.oeffnungen
+            && self.book.freiraeume == p.book.freiraeume // DET-05
             && self.book.ausbau == p.book.ausbau
             && self.book.tragwerk == p.book.tragwerk
             && self.book.teilebenen == p.book.teilebenen

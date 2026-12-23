@@ -230,9 +230,12 @@ fn eingabe_geht_vor_fenstertyp_und_dieser_vor_dem_aufbau() {
     assert_eq!(d.einbau.fuge_unten, Wert { mm: 30., herkunft: Herkunft::Fenstertyp });
     assert_eq!(d.einbau.rahmentiefe, Wert { mm: 80., herkunft: Herkunft::Fenstertyp });
     assert_eq!(d.stock, [1170., 1255.]);
-    // Bis zur Eingabe bleibt die Fuge offen, die abweichende Zeichnung wird benannt.
+    // Bis zur Eingabe bleibt die Fuge offen. Die Zeichnung zeigt sie schon (DET-05).
     assert!(texte(&d, Anschluss::Laibung, Befundart::Ungeklaert).iter().any(|t| t.starts_with("Fuge seitlich")));
-    assert!(texte(&d, Anschluss::Laibung, Befundart::Hinweis).iter().any(|t| t.contains("noch 12 statt 15 mm")));
+    assert!(ALLE.iter().all(|a| texte(&d, *a, Befundart::Hinweis).iter().all(|t| !t.contains("Detailzeichnung"))));
+    let b = Basis::read(&doc, 10).unwrap();
+    let (s, _) = gezeichnet(crate::detail::Cut::Jamb, &book.spec(&b), &b, &book);
+    assert_eq!((s.gap, s.frame), (15., 80.));
 
     let freiraum = Freiraum { fuge_seitlich: Some(20.), ..Freiraum::default() };
     let (_, d, _) = Befehl::Setzen { teil: 10, freiraum }.anwenden(&doc, &book).unwrap();
@@ -379,6 +382,23 @@ fn fuge_oben(mm: f64) -> Befehl {
         teil: 10,
         freiraum: Freiraum { fuge_oben: Some(mm), quelle: "Aufmaß".into(), ..Freiraum::default() },
     }
+}
+
+/// DET-05: Die Kopie eines Fensters behält die Freiräume, auch ohne
+/// Ausstattung, und das Rückgängigmachen nimmt beides zusammen zurück.
+#[test]
+fn duplizieren_nimmt_die_freiraeume_mit() {
+    let mut p = plan();
+    p.freiraum(&fuge_oben(20.)).unwrap();
+    let mut kopie = p.doc.items[4].clone();
+    kopie.id = 0;
+    kopie.set_opening_span(&p.doc.items[0].clone(), 5., 1.);
+    assert!(p.oeffnung_duplizieren(10, kopie), "{:?}", p.notice);
+    let neu = p.doc.items.iter().find(|i| i.kind == Kind::Window && i.id != 10).unwrap().id;
+    assert_eq!(p.book.freiraeume.zu(neu), p.book.freiraeume.zu(10));
+    assert_eq!(ableiten(&p.doc, &p.book, neu).unwrap().einbau.fuge_oben.mm, 20.);
+    p.history(false);
+    assert!(p.book.freiraeume.zu(neu).is_none() && p.book.freiraeume.zu(10).is_some());
 }
 
 #[test]

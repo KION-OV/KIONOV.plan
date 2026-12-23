@@ -336,6 +336,10 @@ fn fenster_ausstatten(p: &mut Plan) {
     let bauart = crate::oeffnung::standard(crate::kern::Kind::Window);
     let a = crate::oeffnung::vorlage(bauart).unwrap().ausstattung();
     p.book.oeffnungen.0.insert(21, a);
+    // DET-05: abweichende Fuge am Sturz.
+    let freiraum = crate::anschlusskante::Freiraum { fuge_oben: Some(35.), ..Default::default() };
+    let setzen = crate::anschlusskante::Befehl::Setzen { teil: 21, freiraum };
+    p.book = setzen.anwenden(&p.doc, &p.book).unwrap().0;
 }
 fn fussboden(p: &mut Plan) {
     crate::ausbau::Auftrag::Anlegen {
@@ -427,8 +431,9 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 5] = [
+    let felder: [(&str, fn(&mut Book)); 6] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
+        ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
         ("tragwerk", |b| b.tragwerk = Default::default()),
         ("teilebenen", |b| b.teilebenen = Default::default()),

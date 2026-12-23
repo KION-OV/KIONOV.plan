@@ -1,6 +1,6 @@
 //! Ansicht, Schnittführung und beauftragte Baugruppen teilen dasselbe Dokument.
 use crate::{
-    app::*, bedienung::key, detail::*, detail_ui::button, inspektor::field, kern::*, papier::Bild,
+    app::*, bedienung::key, detail::*, detail_ui::button, inspektor::field, kern::*,
     querschnitt::*, schnitt::Profil, schnittbild, schnittplan, symbol::icon,
 };
 use eframe::egui::*;
@@ -644,7 +644,7 @@ impl Plan {
                         pos2(r.left() + 6. + v / 2., r.center().y),
                         vec2(v, v * 0.66),
                     );
-                    Bild::build(cut, &s, &b).paint(&pen, pic, true);
+                    crate::anschlusskante::bild(cut, &s, &b, &self.book).paint(&pen, pic, true);
                     let x = pic.right() + 5.;
                     pen.text(
                         pos2(x, r.center().y - 10.),

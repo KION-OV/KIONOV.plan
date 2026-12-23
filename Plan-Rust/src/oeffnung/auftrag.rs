@@ -7,7 +7,7 @@
 //! Flügel, Kasten, Behang und Bestellliste daraus berechnet werden, stimmen
 //! danach alle Darstellungen überein.
 use super::{
-    anschlag, anschlag_setzen, aussenseite, kennung, komma, masse, pruefe, standard, vorlage, Ausstattung, Bezug,
+    anschlag, anschlag_setzen, aussenseite, kennung, komma, pruefe, standard, vorlage, Ausstattung, Bezug,
     Fluegel, Oeffnungen, Rahmen, Richtung, Seite, Verschattung, Wandseite, R,
 };
 use crate::detail::Book;
@@ -332,7 +332,8 @@ impl Auftrag {
         let zusatz = id
             .and_then(|id| {
                 let item = p.doc.items.iter().find(|i| i.id == id)?;
-                let m = masse(item, p.book.oeffnungen.zu(id)?);
+                let wand = p.doc.items.iter().find(|w| w.id == item.host)?;
+                let m = super::wandform::masse_an(&p.book, item, wand, p.book.oeffnungen.zu(id)?);
                 Some(format!(" · Stock {} × {} mm", super::mm(m.stock[0]), super::mm(m.stock[1])))
             })
             .unwrap_or_default();

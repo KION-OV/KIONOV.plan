@@ -239,7 +239,15 @@ fn source(
             if (s.total() - basis.thickness).abs() > 0.05 {
                 return Err("Detailstärke weicht vom Modell ab.".into());
             }
-            from_image(Bild::build(cut, &s, &basis), v.scale, m.lang, numbers)?.0
+            // DET-05: Alle Maßstäbe lesen dieselben Fachdaten des Fensters.
+            let bild = if cut.opening() {
+                let stufe = crate::detailstufe::Stufe::neu(v.scale).ok_or("Unbekannter Maßstab.")?;
+                let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
+                crate::detailstufe::zeichne(&daten, &s, cut, stufe)?
+            } else {
+                Bild::build(cut, &s, &basis)
+            };
+            from_image(bild, v.scale, m.lang, numbers)?.0
         }
     };
     for mark in &mut d.marks {
@@ -315,7 +323,9 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     let y = h - 38.;
     d.line(pos2(8., y), pos2(w - 8., y), 0.3, BLACK);
     let bar = p.views.first().map_or(50, |v| v.scale);
-    let len = if bar < 20 {
+    let len = if bar == 1 {
+        50.
+    } else if bar < 20 {
         200.
     } else if bar == 20 {
         1000.

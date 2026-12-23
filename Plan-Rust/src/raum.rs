@@ -520,8 +520,9 @@ impl Cutout {
         let (lo, hi, z, h) = (
             self.lo + gap,
             self.hi - gap,
-            self.base + gap,
-            self.head - gap,
+            // DET-05: unten und oben mit ihrer eigenen Fuge.
+            self.base + position.map_or(0., |p| p.unten as f32),
+            self.head - position.map_or(0., |p| p.oben as f32),
         );
         let win = self.kind == Kind::Window;
         let frame = if self.picked {
@@ -546,7 +547,7 @@ impl Cutout {
         ax.brick(sc, [a, b], [-y, y], [d, h], frame);
         if win {
             ax.brick(sc, [a, b], [-y, y], [z, c], frame);
-            if z > 0.04 && position.is_some() {
+            if self.base + gap > 0.04 && z > self.base && position.is_some() {
                 let edge = position.map_or(gap, |p| p.abschluss as f32);
                 ax.brick(
                     sc,
@@ -555,7 +556,7 @@ impl Cutout {
                     [self.base, z],
                     [218, 223, 224],
                 );
-            } else if z > 0.04 {
+            } else if z > 0.04 && position.is_none() {
                 ax.brick(
                     sc,
                     [lo, hi],

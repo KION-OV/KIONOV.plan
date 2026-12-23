@@ -136,6 +136,8 @@ type Specs = BTreeMap<u32, crate::detail::Spec>;
 struct Model {
     parts: Doc,
     specs: Option<(Specs, Specs, crate::typen::TypeBook)>,
+    /// DET-05: Fenstertyp und Freiräume bestimmen Fuge und Rahmentiefe.
+    einbau: Option<(crate::oeffnung::Oeffnungen, crate::anschlusskante::Freiraeume)>,
     layers: BTreeMap<u32, crate::schichten::Wand>,
     walls: HashMap<u32, usize>,
     nodes: HashMap<Corner, Vec<usize>>,
@@ -150,7 +152,13 @@ impl Model {
         let current = match (book, &self.specs) {
             (None, None) => true,
             (Some(b), Some((walls, windows, types))) => {
-                b.walls == *walls && b.windows == *windows && b.types == *types
+                b.walls == *walls
+                    && b.windows == *windows
+                    && b.types == *types
+                    && self
+                        .einbau
+                        .as_ref()
+                        .is_some_and(|(o, f)| b.oeffnungen == *o && b.freiraeume == *f)
             }
             _ => false,
         };
@@ -173,6 +181,8 @@ impl Model {
                 walls: b.walls.clone(),
                 windows: b.windows.clone(),
                 types: b.types.clone(),
+                oeffnungen: b.oeffnungen.clone(),
+                freiraeume: b.freiraeume.clone(),
                 ..Default::default()
             };
             layers = crate::schichten::modell(&parts, &input);
@@ -182,6 +192,7 @@ impl Model {
             }
             (input.walls, input.windows, input.types)
         });
+        let einbau = book.map(|b| (b.oeffnungen.clone(), b.freiraeume.clone()));
         let mut walls = HashMap::new();
         let mut nodes = HashMap::<Corner, Vec<usize>>::new();
         let mut next = Vec::new();
@@ -213,6 +224,7 @@ impl Model {
         Self {
             parts,
             specs,
+            einbau,
             layers,
             walls,
             nodes,

@@ -12,6 +12,7 @@ use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+mod detailreihe; // DET-05
 mod druck;
 mod editor;
 mod layout;
@@ -82,6 +83,8 @@ impl Source {
     }
     fn scales(self) -> &'static [u32] {
         match self {
+            // DET-05: Fensteranschlüsse gibt es in sechs Detailstufen.
+            Self::Detail(..) if self.fensteranschluss() => &crate::detailstufe::MASSSTAEBE,
             Self::Detail(..) => &[5, 10],
             _ => &[20, 50, 100, 200],
         }

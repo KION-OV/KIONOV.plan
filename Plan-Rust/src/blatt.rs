@@ -137,6 +137,8 @@ struct Drawing<'a> {
     k: f32,
     wall: f32,
     end: f32,
+    /// Profilkammern zeichnen.
+    fein: bool,
 }
 impl Drawing<'_> {
     fn p(&self, x: f32, z: f32) -> P {
@@ -182,7 +184,7 @@ impl Drawing<'_> {
         }
     }
     fn hole(&mut self, x: f32, z: f32, x1: f32, z1: f32) {
-        if x1 > x && z1 > z {
+        if self.fein && x1 > x && z1 > z {
             self.rect(x, z, x1, z1, PAPER, INK, 0.8);
         }
     }
@@ -701,7 +703,7 @@ fn profile(d: &mut Drawing, s: &Spec) {
     d.trace(&cut, 2.4, PAPER);
     d.trace(&cut, 0.88, INK);
 }
-fn wings(s: &Spec) -> (f32, f32, f32, f32) {
+pub(crate) fn wings(s: &Spec) -> (f32, f32, f32, f32) {
     let a = s.recess + 0.20 * s.frame;
     let b = (s.recess + s.frame + 10.).max(a + s.glass + 22.);
     let ga = (a + b - s.glass) * 0.5;
@@ -1227,6 +1229,7 @@ pub fn draw(b: &mut Bild, cut: Cut, s: &Spec, base: &Basis) {
         k,
         wall,
         end,
+        fein: true,
     };
     layers(&mut d, s);
     seal(&mut d, s);
@@ -1234,5 +1237,51 @@ pub fn draw(b: &mut Bild, cut: Cut, s: &Spec, base: &Basis) {
     match view {
         View::Jamb => jamb(&mut d, s, base),
         _ => elevation(&mut d, s, base),
+    }
+}
+
+/// DET-05: Ausschnitt um eine Rohbaukante, die im Ursprung der Zeichnung liegt.
+pub(crate) struct Ausschnitt {
+    /// Zeicheneinheiten je Millimeter im Modell.
+    pub k: f32,
+    /// Sichtbare Länge der Wand ab Rohbaukante und des Fensters in die Öffnung.
+    pub wand: f32,
+    pub ende: f32,
+    /// Höhe eines Kastens zwischen Fuge und Stock.
+    pub kasten: f32,
+}
+/// Zeichnungstiefe des Körpers. Die Kanten sind in jeder Tiefe dieselben.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Tiefe {
+    /// Nur die Wandschichten bis zur Rohbaukante.
+    Schichten,
+    /// Dazu das Rahmenprofil ohne Kammern.
+    Profil { kammern: bool },
+    /// Dazu Bänder, Dämmung der Fuge, Putzkanten und Fensterbänke.
+    Anschluss { kammern: bool },
+}
+/// Körper eines Fensteranschlusses ohne Maße und Beschriftung.
+pub(crate) fn koerper(b: &mut Bild, cut: Cut, s: &Spec, a: &Ausschnitt, tiefe: Tiefe) {
+    let view = match cut {
+        Cut::Sill => View::Sill,
+        Cut::Head => View::Head,
+        Cut::Jamb => View::Jamb,
+        _ => return,
+    };
+    let (profil, anschluss, fein) = match tiefe {
+        Tiefe::Schichten => (false, false, false),
+        Tiefe::Profil { kammern } => (true, false, kammern),
+        Tiefe::Anschluss { kammern } => (true, true, kammern),
+    };
+    let mut d = Drawing { b, view, ox: 0., oy: 0., k: a.k, wall: a.wand, end: a.ende, fein };
+    layers(&mut d, s);
+    if anschluss {
+        seal(&mut d, s);
+    }
+    if profil {
+        // Unter einem Aufsatzkasten beginnt der Stock entsprechend tiefer.
+        let mut rahmen = s.clone();
+        rahmen.gap += a.kasten;
+        profile(&mut d, &rahmen);
     }
 }
