@@ -203,6 +203,7 @@ impl Plan {
             || self.recordings.open
             || self.sheets.open
             || self.network.open
+            || self.elektro.open
             || self.volumes.open
             || self.footing.open
             || self.profiler.open
@@ -673,6 +674,9 @@ impl Plan {
         }
         if self.network.open {
             self.network_ui(c)
+        }
+        if self.elektro.open {
+            self.elektro_ui(c)
         }
         if self.profiler.open {
             self.profiles_ui(c)

@@ -538,6 +538,9 @@ pub struct Book {
     // EUR-03: Regelprofile, Auswahl und eingefrorene Regelstände.
     #[serde(default, skip_serializing_if = "crate::regelwerk::Regelwerk::is_empty")]
     pub(crate) regelwerk: crate::regelwerk::Regelwerk,
+    // ELT-04: Stromkreise, Phasen und belegte Gleichzeitigkeiten.
+    #[serde(default, skip_serializing_if = "crate::elektro::Elektro::is_empty")]
+    pub(crate) elektro: crate::elektro::Elektro,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -803,6 +806,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
     book.blender.pruefe()?; // CAD-12
     book.regelwerk.pruefe()?; // EUR-03
+    book.elektro.pruefe()?; // ELT-04
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;
