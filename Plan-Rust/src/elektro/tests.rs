@@ -15,7 +15,7 @@ use eframe::egui;
 const QUELLE: &str = "Synthetische Leuchtenliste";
 const STAND: &str = "Probe 1";
 
-fn haus() -> (Doc, Book) {
+pub(super) fn haus() -> (Doc, Book) {
     crate::wohnhaus::project().expect("Wohnhaus")
 }
 fn beleg(wert: f64) -> Beleg {
@@ -25,7 +25,7 @@ fn beleg(wert: f64) -> Beleg {
         stand: STAND.into(),
     }
 }
-fn leuchten(m: &Modellstand, ebene: usize) -> Vec<String> {
+pub(super) fn leuchten(m: &Modellstand, ebene: usize) -> Vec<String> {
     m.verbraucher
         .iter()
         .filter(|(_, v)| v.ebene == ebene && matches!(v.ziel, Ziel::Bauteil(..)))
@@ -49,7 +49,7 @@ fn zuordnen(verbraucher: Vec<String>, kreis: u16, phase: Option<Phase>) -> Vorga
 }
 /// Je Geschoss ein Lichtkreis mit belegten Werten. Gleichzeitigkeit
 /// 0,5 / 0,8 / 0,5 und am Verteiler 0,75.
-fn vorgaenge(m: &Modellstand, phasen: [Phase; 3]) -> Vec<Vorgang> {
+pub(super) fn vorgaenge(m: &Modellstand, phasen: [Phase; 3]) -> Vec<Vorgang> {
     let mut out = vec![Vorgang::VerteilerSetzen {
         verteiler: 1,
         name: "Unterverteilung".into(),
@@ -79,9 +79,9 @@ fn vorgaenge(m: &Modellstand, phasen: [Phase; 3]) -> Vec<Vorgang> {
     });
     out
 }
-const REIHUM: [Phase; 3] = [Phase::L1, Phase::L2, Phase::L3];
+pub(super) const REIHUM: [Phase; 3] = [Phase::L1, Phase::L2, Phase::L3];
 
-fn referenz(m: &Modellstand, phasen: [Phase; 3]) -> Elektro {
+pub(super) fn referenz(m: &Modellstand, phasen: [Phase; 3]) -> Elektro {
     Vorgang::alle(&vorgaenge(m, phasen), &Elektro::default(), m)
         .expect("Referenzverteilung")
         .0
@@ -97,7 +97,7 @@ fn rechne(e: &Elektro, m: &Modellstand) -> Rechenstand {
 fn bilanz(s: &Rechenstand, schritt: &str) -> Bilanz {
     Bilanz::lies(s, schritt).unwrap_or_else(|| panic!("{schritt} ohne gültiges Ergebnis"))
 }
-fn nah(ist: f64, soll: f64) {
+pub(super) fn nah(ist: f64, soll: f64) {
     assert!((ist - soll).abs() < 1e-9, "{ist} statt {soll}");
 }
 fn nah4(ist: [f64; 4], soll: [f64; 4]) {
@@ -560,7 +560,12 @@ fn bild(
     )
 }
 /// Mitte eines vollständig sichtbaren Textes.
-fn ort(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &str) -> Option<egui::Pos2> {
+pub(super) fn ort(
+    c: &egui::Context,
+    p: &mut Plan,
+    size: egui::Vec2,
+    text: &str,
+) -> Option<egui::Pos2> {
     for _ in 0..4 {
         bild(c, p, size, vec![]);
     }
@@ -575,7 +580,7 @@ fn ort(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &str) -> Option<
         .then_some(r.center())
     })
 }
-fn klick(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &str) {
+pub(super) fn klick(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &str) {
     let pos = ort(c, p, size, text).unwrap_or_else(|| panic!("Nicht sichtbar · {text}"));
     bild(c, p, size, vec![egui::Event::PointerMoved(pos)]);
     for pressed in [true, false] {

@@ -2,7 +2,9 @@
 
 Bericht vom 23. Dezember 2026. Übersetzt. 15 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Zahlen unten sind Sollwerte aus der Handrechnung.
 
-**Einheiten.** Neu benutzt das Paket nur `"W"`. Dazu kommt die vorhandene Einheit `"1"` für Faktoren und Anzahlen. `"W"` wird beim Zusammenführen in die Liste `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs) aufgenommen. Dieser Zweig ändert die Datei nicht. Auf ihm allein lehnt der Rechenstand deshalb jede Leistung ab, und die meisten Rechenproben schlagen fehl.
+**Einheiten.** Das Paket benutzt `"W"` und die Einheit `"1"` für Faktoren und Anzahlen. Beide stehen in `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs).
+
+Leitungslängen und Angaben zur Leitung kamen später dazu, siehe [ELT-05](../ELT-05/Verlegeweg.md). Das Testergebnis oben gilt für den Stand vor dieser Erweiterung.
 
 ## Umfang
 
@@ -78,7 +80,6 @@ Alle 15 Tests stehen in [`src/elektro/tests.rs`](../../src/elektro/tests.rs).
 
 ## Offene Punkte
 
-1. `"W"` beim Zusammenführen in `EINHEITEN` aufnehmen, siehe oben.
-2. Übersetzen, Tests ausführen und die Oberfläche im Fenster ansehen.
-3. Der JSON-Eingang für Vorgänge des Agenten ist vorhanden und mit Tests versehen. Er ist noch nicht mit den Werkzeugen des Agenten in der Oberfläche verbunden.
-4. Ausgabe der Verteilung als Planblatt oder Liste.
+1. Die Oberfläche im Fenster ansehen.
+2. Der JSON-Eingang für Vorgänge des Agenten ist vorhanden und mit Tests versehen. Er ist noch nicht mit den Werkzeugen des Agenten in der Oberfläche verbunden.
+3. Ausgabe der Verteilung als Planblatt oder Liste.

@@ -1,6 +1,6 @@
 //! Eigenschaften der Auswahl. Jede Eingabe wird ein [`Vorgang`] auf der
 //! Vorschau. Texte und Belege wirken erst mit ihrer Schaltfläche.
-use super::ansicht::{Auswahl, Editor};
+use super::ansicht::{Ansicht, Auswahl, Editor};
 use super::eingaben::*;
 use super::rechnung::{kreis_schritt, verteiler_schritt, Bilanz};
 use super::tabellen::watt;
@@ -19,6 +19,9 @@ pub(super) fn eigenschaften(e: &mut Editor, ui: &mut Ui) -> Folge {
     match e.auswahl.clone() {
         Auswahl::Nichts => anlegen(e, ui),
         Auswahl::Verteiler(id) => verteiler(e, ui, id),
+        Auswahl::Kreis(nr) if e.ansicht == Ansicht::Leitungen => {
+            super::leitungsansicht::kreis(e, ui, nr)
+        }
         Auswahl::Kreis(nr) => kreis(e, ui, nr),
         Auswahl::Verbraucher(key) => verbraucher(e, ui, &key),
     }

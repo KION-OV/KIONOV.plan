@@ -2,8 +2,10 @@
 //! Vorschau mit eigener Rechnung und kommen als ein Schritt in den Plan.
 use super::eingaben::{Felder, Folge};
 use super::felder::eigenschaften;
+use super::leitungsansicht::leitungen;
 use super::rechnung::{aktualisiere, verteiler_schritt, Bilanz};
 use super::tabellen::{verbraucherliste, verteilung, watt};
+use super::wege::{verlege, Verlegung};
 use super::*;
 use crate::{
     app::{bold, txt, Plan, RED, SUB, TEAL, WARNUNG},
@@ -23,6 +25,14 @@ pub(super) enum Auswahl {
     Verbraucher(String),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) enum Ansicht {
+    #[default]
+    Verteilung,
+    Leitungen,
+    Verbraucher,
+}
+
 #[derive(Default)]
 pub(crate) struct Editor {
     pub open: bool,
@@ -32,9 +42,12 @@ pub(crate) struct Editor {
     /// Bleibt beim Schließen erhalten. Frühere Läufe sind so in der Sitzung
     /// weiter nachvollziehbar.
     pub(super) stand: Rechenstand,
+    /// ELT-05: Wege des Entwurfs und eigener Rechenstand der Längen.
+    pub(super) verlegung: Verlegung,
+    pub(super) wegstand: Rechenstand,
     pub(super) auswahl: Auswahl,
     pub(super) felder: Felder,
-    liste: bool,
+    pub(super) ansicht: Ansicht,
     pub(super) suche: String,
     notiz: String,
     fehler: bool,
@@ -55,7 +68,15 @@ impl Editor {
         self.notiz = r.unwrap_or_else(|e| e);
     }
     fn rechne(&mut self) -> R<()> {
-        aktualisiere(&mut self.stand, &self.entwurf, &self.modell).map(|_| ())
+        aktualisiere(&mut self.stand, &self.entwurf, &self.modell)?;
+        self.verlegung = verlege(&self.entwurf, &self.modell);
+        super::laengen::aktualisiere(
+            &mut self.wegstand,
+            &self.entwurf,
+            &self.modell,
+            &self.verlegung,
+        )?;
+        Ok(())
     }
     /// Vorgänge auf die Vorschau anwenden und nur Betroffenes neu rechnen.
     pub(super) fn vorschau(&mut self, liste: &[Vorgang]) -> R<String> {
@@ -63,6 +84,8 @@ impl Editor {
         let alt = std::mem::replace(&mut self.entwurf, neu);
         if let Err(e) = self.rechne() {
             self.entwurf = alt;
+            // Beide Rechenstände gehören wieder zum bisherigen Entwurf.
+            self.rechne()?;
             return Err(e);
         }
         let vorhanden = match &self.auswahl {
@@ -107,12 +130,14 @@ impl Plan {
             return;
         }
         let stand = std::mem::take(&mut self.elektro.stand);
+        let wegstand = std::mem::take(&mut self.elektro.wegstand);
         self.elektro = Editor {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
             entwurf: self.book.elektro.clone(),
             modell: Modellstand::lies(&self.doc, &self.book),
             stand,
+            wegstand,
             ..Default::default()
         };
         if let Err(e) = self.elektro.rechne() {
@@ -121,8 +146,10 @@ impl Plan {
     }
     fn close_elektro(&mut self) {
         let stand = std::mem::take(&mut self.elektro.stand);
+        let wegstand = std::mem::take(&mut self.elektro.wegstand);
         self.elektro = Editor {
             stand,
+            wegstand,
             ..Default::default()
         };
     }
@@ -170,6 +197,7 @@ impl Plan {
                 Ok(())
             }
             Ziel::Netzpunkt(id) => self.netzpunkt_zeigen(id),
+            Ziel::Strecke(id) => self.netzstrecke_zeigen(id),
         }
     }
 
@@ -194,18 +222,25 @@ impl Plan {
         let h = crate::bereich::hoehe(c, id, 210., 265.);
         let (mut uebernehmen, mut schliessen) = (false, false);
         let mut folge = Folge::default();
+        let mut stelle = None;
         let bereich = crate::bereich::show(c, id, |ui| {
             ui.set_width(breite);
             ui.horizontal(|ui| {
                 ui.label(crate::bereich::titel(c, "Verbraucher und Verteilung"));
                 ui.separator();
-                ui.selectable_value(&mut e.liste, false, "Verteilung");
-                ui.selectable_value(&mut e.liste, true, "Verbraucher");
-                if e.liste {
+                for (a, text) in [
+                    (Ansicht::Verteilung, "Verteilung"),
+                    (Ansicht::Leitungen, "Leitungen"),
+                    (Ansicht::Verbraucher, "Verbraucher"),
+                ] {
+                    ui.selectable_value(&mut e.ansicht, a, text);
+                }
+                if e.ansicht == Ansicht::Verbraucher {
+                    let platz = ui.available_width().clamp(60., 170.);
                     ui.add(
                         TextEdit::singleline(&mut e.suche)
                             .char_limit(64)
-                            .desired_width(170.)
+                            .desired_width(platz)
                             .hint_text("Name, Raum, Stromkreis"),
                     );
                 }
@@ -249,14 +284,14 @@ impl Plan {
                     Layout::top_down(Align::Min),
                     |ui| {
                         ScrollArea::both()
-                            .id_salt(("elektro.liste", e.liste))
+                            .id_salt(("elektro.liste", e.ansicht))
                             .max_height(h)
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                let wahl = if e.liste {
-                                    verbraucherliste(&e, ui)
-                                } else {
-                                    verteilung(&e, ui)
+                                let wahl = match e.ansicht {
+                                    Ansicht::Verteilung => verteilung(&e, ui),
+                                    Ansicht::Leitungen => leitungen(&e, ui, &mut stelle),
+                                    Ansicht::Verbraucher => verbraucherliste(&e, ui),
                                 };
                                 if let Some(a) = wahl {
                                     e.waehle(a);
@@ -273,7 +308,9 @@ impl Plan {
                 });
             });
             ui.separator();
-            let hinweis = if e.notiz.is_empty() {
+            let hinweis = if e.notiz.is_empty() && e.ansicht == Ansicht::Leitungen {
+                "Längen folgen den gezeichneten Strecken. Jede Strecke zählt je Stromkreis einmal, ohne Zuschlag für Anschluss und Verschnitt. Keine Bemessung."
+            } else if e.notiz.is_empty() {
                 "Leistungssummen im Entwurf. Drehstrom zählt zu je einem Drittel. Keine Leitungsbemessung und keine Schutzauslegung."
             } else {
                 e.notiz.as_str()
@@ -330,7 +367,7 @@ impl Plan {
                 }
                 Err(f) => self.elektro.melde(Err(f)),
             }
-        } else if let Some(ziel) = folge.ziel {
+        } else if let Some(ziel) = folge.ziel.or(stelle) {
             if let Err(f) = self.elektro_zeigen(ziel) {
                 self.note(f, true);
             }
