@@ -1,26 +1,25 @@
-//! KOD-03 · Referenzstand eines Fachmodells. Er verknüpft eine freigegebene
-//! Revision mit dem Vermessungsbezug und dem Fingerabdruck ihrer lokalen Quelle.
+//! KOD-03 · Referenzstand eines eigenen Fachmodells. Er hält zu einer
+//! freigegebenen Revision ihren Fingerabdruck und den Lagebezug fest, der im
+//! Projekt galt. Fremde Modelle und ihr Einpassen gehören zu KIONOV.coordinate.
 //!
 //! Die Einträge stehen als fortlaufende Kette neben den Freigaben. Ein neuer
 //! Eintrag ersetzt den vorigen, ohne ihn zu löschen. Modell und Dateirevision
 //! ändern sich dabei nicht. Die Tabelle entsteht erst mit dem ersten Eintrag.
 use super::{
     ablage::{self, BESCHAEDIGT},
-    ausrichtung::{ausrichten, Ausrichtung},
-    connect, groesse_pruefen, read_checked, sql,
-    teile::{hash, json, pruefwert, Stand},
+    connect, groesse_pruefen,
+    lagebezug::{abweichungen, verwendbar},
+    read_checked, sql,
+    teile::{hash, json, Stand},
     Fachmodell, Lage, Result, Zugriff,
 };
 use crate::vermessung::System;
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-mod quelle;
-pub(crate) use quelle::{ist_projekt, quelle_pruefen, Quelle, Quellzustand};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::modellkern) const SCHEMA: &str = "CREATE TABLE fachreferenzen (fach TEXT NOT NULL, folge INTEGER NOT NULL, parent TEXT NOT NULL, inhalt BLOB, pruefwert TEXT NOT NULL, PRIMARY KEY(fach,folge)) WITHOUT ROWID, STRICT";
-const MAX_EINTRAG: usize = 4 * 1024 * 1024;
+pub(in crate::modellkern) const SCHEMA: &str = "CREATE TABLE fachreferenzen (fach TEXT NOT NULL, folge INTEGER NOT NULL, parent TEXT NOT NULL, inhalt BLOB NOT NULL, pruefwert TEXT NOT NULL, PRIMARY KEY(fach,folge)) WITHOUT ROWID, STRICT";
 pub(crate) const OHNE_BEZUG: &str = "Dem Projekt fehlt der Vermessungsbezug. Unter Grundstück → Vermessung festlegen und mit der Architektur veröffentlichen.";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -29,28 +28,16 @@ pub(crate) struct Referenzstand {
     pub freigabe: u64,
     pub freigabestand: String,
     pub projektstand: u64,
-    /// Prüfwert des Fachmodells in dieser Freigabe. Ohne externe Quelle ist
-    /// das der Quellfingerabdruck.
-    pub inhalt: String,
-    /// Prüfwert des Vermessungsbezugs, der im Projekt galt.
-    pub projektbezug: String,
-    /// `None`, wenn das Fachmodell direkt in diesem Projekt geführt wird.
-    pub quelle: Option<Quelle>,
-}
-impl Referenzstand {
-    pub fn fingerabdruck(&self) -> &str {
-        match &self.quelle {
-            Some(q) => &q.datei.fingerabdruck,
-            None => &self.inhalt,
-        }
-    }
+    /// Prüfwert des Fachmodells in dieser Freigabe.
+    pub fingerabdruck: String,
+    /// Vermessungsbezug des Projekts beim Festhalten.
+    pub bezug: System,
 }
 
 /// Geordnet nach Dringlichkeit. Der schwerste Befund bestimmt die Anzeige.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Zustand {
     Aktuell,
-    Ungeprueft,
     Veraltet,
     Blockiert,
 }
@@ -58,75 +45,51 @@ pub(crate) enum Zustand {
 pub(crate) struct Bewertung {
     pub zustand: Zustand,
     pub gruende: Vec<String>,
-    /// Nur vorhanden, wenn Nullpunkt und Kontrollpunkte zusammenpassen.
-    pub ausrichtung: Option<Ausrichtung>,
 }
-/// Hält einen Referenzstand gegen den heutigen freigegebenen Stand. `quelle`
-/// ist leer, solange die Dateien noch nicht verglichen wurden.
-pub(crate) fn bewerten(
-    r: &Referenzstand,
-    lage: &Lage,
-    bezug: Option<&System>,
-    quelle: Option<&Quellzustand>,
-) -> Bewertung {
+/// Hält einen Referenzstand gegen den heutigen freigegebenen Stand.
+pub(crate) fn bewerten(r: &Referenzstand, lage: &Lage, bezug: Option<&System>) -> Bewertung {
     let mut b = Bewertung {
         zustand: Zustand::Aktuell,
         gruende: Vec::new(),
-        ausrichtung: None,
     };
     let mut melden = |zustand: Zustand, grund: String| {
         b.zustand = b.zustand.max(zustand);
         b.gruende.push(grund);
     };
-    if r.freigabestand != lage.freigabestand {
+    if r.fingerabdruck != lage.fingerabdruck {
         melden(
             Zustand::Veraltet,
             format!(
-                "Verknüpft ist Stand {}, freigegeben ist inzwischen Stand {}.",
+                "Der Fingerabdruck stimmt nicht mehr. Festgehalten ist Stand {}, freigegeben ist Stand {}.",
+                r.freigabe, lage.freigabe
+            ),
+        );
+    } else if r.freigabestand != lage.freigabestand {
+        melden(
+            Zustand::Veraltet,
+            format!(
+                "Festgehalten ist Stand {}, freigegeben ist Stand {} mit gleichem Inhalt.",
                 r.freigabe, lage.freigabe
             ),
         );
     }
-    if r.projektbezug != bezugswert(bezug) {
-        melden(
-            Zustand::Veraltet,
-            "Der Vermessungsbezug des Projekts wurde seit der Verknüpfung geändert.".into(),
-        );
-    }
-    let Some(q) = &r.quelle else {
+    let Some(heute) = bezug else {
+        melden(Zustand::Blockiert, OHNE_BEZUG.into());
         return b;
     };
-    match quelle {
-        Some(Quellzustand::Gleich) => {}
-        Some(Quellzustand::Abweichend(name)) => melden(
+    let gruende = abweichungen(&r.bezug, heute);
+    if gruende.is_empty() && r.bezug != *heute {
+        melden(
             Zustand::Veraltet,
-            format!("„{name}“ wurde geändert. Der Fingerabdruck stimmt nicht mehr."),
-        ),
-        Some(Quellzustand::NichtLesbar(e)) => melden(Zustand::Ungeprueft, e.clone()),
-        None => melden(
-            Zustand::Ungeprueft,
-            "Die Quelle wurde noch nicht verglichen.".into(),
-        ),
+            "Angaben zur Vermessung wurden geändert. Die Lage ist gleich geblieben.".into(),
+        );
     }
-    let ergebnis = match bezug {
-        Some(p) => ausrichten(&q.bezug, p, &q.toleranz),
-        None => Err(vec![OHNE_BEZUG.into()]),
-    };
-    match ergebnis {
-        Ok(a) => b.ausrichtung = Some(a),
-        Err(gruende) => {
-            for g in gruende {
-                melden(Zustand::Blockiert, g);
-            }
-        }
+    for g in gruende {
+        melden(Zustand::Blockiert, g);
     }
     b
 }
 
-fn bezugswert(bezug: Option<&System>) -> String {
-    let bytes = bezug.and_then(|b| serde_json::to_vec(b).ok());
-    pruefwert(bytes.as_deref())
-}
 /// Freigegebener Vermessungsbezug ohne das übrige Projekt.
 pub(super) fn projektbezug(db: &Connection) -> Result<Option<System>> {
     #[derive(Deserialize)]
@@ -150,14 +113,14 @@ struct Kette {
     wert: String,
     stand: Option<Referenzstand>,
 }
-fn eintragswert(fach: Fachmodell, folge: u64, parent: &str, inhalt: Option<&[u8]>) -> String {
+fn eintragswert(fach: Fachmodell, folge: u64, parent: &str, inhalt: &[u8]) -> String {
     hash(
         "referenz",
         &[
             fach.kennung().as_bytes(),
             folge.to_le_bytes().as_slice(),
             parent.as_bytes(),
-            pruefwert(inhalt).as_bytes(),
+            inhalt,
         ],
     )
 }
@@ -188,23 +151,24 @@ fn kette(db: &Connection, fach: Fachmodell) -> Result<Kette> {
     while let Some(r) = rows.next().map_err(sql)? {
         let folge: u64 = r.get(0).map_err(sql)?;
         let parent: String = r.get(1).map_err(sql)?;
-        letzter = r.get(2).map_err(sql)?;
+        let inhalt: Vec<u8> = r.get(2).map_err(sql)?;
         let wert: String = r.get(3).map_err(sql)?;
         if folge != k.folge + 1
             || parent != k.wert
-            || wert != eintragswert(fach, folge, &parent, letzter.as_deref())
+            || wert != eintragswert(fach, folge, &parent, &inhalt)
         {
             return Err(BESCHAEDIGT.into());
         }
         k.folge = folge;
         k.wert = wert;
+        letzter = Some(inhalt);
     }
     if let Some(b) = letzter {
         let r: Referenzstand = serde_json::from_slice(&b).map_err(|_| BESCHAEDIGT)?;
         let treffer: u64 = db
             .query_row(
                 "SELECT count(*) FROM fachfreigaben WHERE fach=?1 AND nummer=?2 AND stand=?3 AND inhalt=?4 AND projektstand=?5",
-                params![fach.kennung(), r.freigabe, r.freigabestand, r.inhalt, r.projektstand],
+                params![fach.kennung(), r.freigabe, r.freigabestand, r.fingerabdruck, r.projektstand],
                 |r| r.get(0),
             )
             .map_err(sql)?;
@@ -218,90 +182,65 @@ fn kette(db: &Connection, fach: Fachmodell) -> Result<Kette> {
 pub(super) fn referenz(db: &Connection, fach: Fachmodell) -> Result<Option<Referenzstand>> {
     Ok(kette(db, fach)?.stand)
 }
-fn anhaengen(db: &Connection, fach: Fachmodell, stand: Option<&Referenzstand>) -> Result<()> {
+fn anhaengen(db: &Connection, fach: Fachmodell, k: &Kette, stand: &Referenzstand) -> Result<()> {
     if !vorhanden(db)? {
         db.execute_batch(SCHEMA).map_err(sql)?;
     }
-    let k = kette(db, fach)?;
     let folge = k.folge + 1;
-    let inhalt = stand.map(json).transpose()?;
-    if inhalt.as_ref().is_some_and(|b| b.len() > MAX_EINTRAG) {
-        return Err("Der Vermessungsbezug der Quelle ist zu umfangreich.".into());
-    }
-    let wert = eintragswert(fach, folge, &k.wert, inhalt.as_deref());
+    let inhalt = json(stand)?;
+    let wert = eintragswert(fach, folge, &k.wert, &inhalt);
     db.execute(
         "INSERT INTO fachreferenzen(fach,folge,parent,inhalt,pruefwert) VALUES(?1,?2,?3,?4,?5)",
         params![fach.kennung(), folge, k.wert, inhalt, wert],
     )
     .map_err(sql)?;
     // Gelesen wird derselbe Weg wie beim Öffnen.
-    if kette(db, fach)?.stand.as_ref() != stand {
+    if kette(db, fach)?.stand.as_ref() != Some(stand) {
         return Err("Der Referenzstand ließ sich nicht unverändert ablegen.".into());
     }
     groesse_pruefen(db)
 }
 impl Zugriff {
-    /// Verknüpft die letzte Freigabe mit ihrer Quelle. Ohne `quelle` gilt das
-    /// Fachmodell in diesem Projekt als Quelle. Passt die Ausrichtung nicht,
-    /// entsteht kein Eintrag.
-    pub fn referenz_setzen(&mut self, quelle: Option<Quelle>) -> Result<Referenzstand> {
+    /// Hält die letzte Freigabe mit Fingerabdruck und Lagebezug fest. Passt der
+    /// heutige Bezug nicht zum vorigen Referenzstand, bleibt das gesperrt, bis
+    /// genau der angezeigte Bezug in `bestaetigt` übergeben wird.
+    pub fn referenz_setzen(&mut self, bestaetigt: Option<&System>) -> Result<Referenzstand> {
         let fach = self.fach();
         if self.offen() {
             return Err(format!(
-                "Nicht verknüpft. {} hat unveröffentlichte Änderungen. Ein Referenzstand gilt nur für einen freigegebenen Stand.",
+                "Nicht festgehalten. {} hat unveröffentlichte Änderungen. Ein Referenzstand gilt nur für einen freigegebenen Stand.",
                 fach.titel()
             ));
         }
-        let path = self.recht.projekt.clone();
-        if let Some(q) = &quelle {
-            match quelle_pruefen(&path, q) {
-                Quellzustand::Gleich => {}
-                Quellzustand::Abweichend(name) => {
-                    return Err(format!(
-                    "Nicht verknüpft. „{name}“ wurde seit der Prüfung geändert. Bitte neu prüfen."
-                ))
-                }
-                Quellzustand::NichtLesbar(e) => return Err(format!("Nicht verknüpft. {e}")),
-            }
-        }
-        let mut db = connect(&path, true)?;
+        let mut db = connect(&self.recht.projekt, true)?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(sql)?;
         self.pruefen(&tx)?;
         let (bild, _) = read_checked(&tx)?;
         ablage::freigaben_pruefen(&tx, &Stand::aus(bild)?, &ablage::zuordnung(&tx)?)?;
-        let bezug = projektbezug(&tx)?;
-        if let Some(q) = &quelle {
-            let p = bezug.as_ref().ok_or(OHNE_BEZUG)?;
-            ausrichten(&q.bezug, p, &q.toleranz)
-                .map_err(|g| format!("Nicht verknüpft. {}", g.join(" ")))?;
+        let bezug = projektbezug(&tx)?.ok_or(OHNE_BEZUG)?;
+        verwendbar(&bezug)?;
+        let k = kette(&tx, fach)?;
+        if let Some(alt) = &k.stand {
+            let gruende = abweichungen(&alt.bezug, &bezug);
+            if !gruende.is_empty() && bestaetigt != Some(&bezug) {
+                return Err(format!(
+                    "Nicht festgehalten. Der Lagebezug weicht ab. {}",
+                    gruende.join(" ")
+                ));
+            }
         }
         let f = ablage::letzte_freigabe(&tx, fach)?;
         let r = Referenzstand {
             freigabe: f.nummer,
             freigabestand: f.stand,
             projektstand: f.projektstand,
-            inhalt: f.inhalt,
-            projektbezug: bezugswert(bezug.as_ref()),
-            quelle,
+            fingerabdruck: f.inhalt,
+            bezug,
         };
-        anhaengen(&tx, fach, Some(&r))?;
+        anhaengen(&tx, fach, &k, &r)?;
         tx.commit().map_err(sql)?;
         Ok(r)
-    }
-    /// Beendet die Verknüpfung. Die früheren Einträge bleiben nachweisbar.
-    pub fn referenz_loesen(&mut self) -> Result<()> {
-        let fach = self.fach();
-        let mut db = connect(&self.recht.projekt, true)?;
-        let tx = db
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(sql)?;
-        self.pruefen(&tx)?;
-        if referenz(&tx, fach)?.is_none() {
-            return Err("Für dieses Fachmodell ist kein Referenzstand verknüpft.".into());
-        }
-        anhaengen(&tx, fach, None)?;
-        tx.commit().map_err(sql)
     }
 }

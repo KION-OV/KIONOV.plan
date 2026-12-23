@@ -1,34 +1,34 @@
-# KOD-03 · Referenzstände und Ausrichtung
+# KOD-03 · Referenzstände der eigenen Fachmodelle
 
 Stand 23. Dezember 2026
 
 ## Prüfstand
 
-Der Code und 17 neue Tests sind geschrieben, aber noch nicht übersetzt und noch nicht ausgeführt. Die Tabellen unten nennen deshalb die vorgesehene Prüfung, kein Ergebnis. Die bestandenen Prüfungen aus KOD-02 stehen in [Fachmodelle.md](../KOD-02/Fachmodelle.md) und gelten für den Stand vor dieser Änderung.
+Der Code und 15 neue Tests sind geschrieben, aber noch nicht übersetzt und noch nicht ausgeführt. Die Tabellen unten nennen deshalb die vorgesehene Prüfung, kein Ergebnis. Die bestandenen Prüfungen aus KOD-02 stehen in [Fachmodelle.md](../KOD-02/Fachmodelle.md) und gelten für den Stand vor dieser Änderung.
+
+## Abgrenzung
+
+PLAN führt Referenzstände nur für seine vier eigenen Fachmodelle Architektur, Tragwerk, Elektro und Gebäudetechnik. Fremde Modelle einpassen, ihre Revisionen vergleichen und Kollisionen prüfen leistet KIONOV.coordinate. PLAN rechnet hier keine Lage um und verschiebt kein Modell.
 
 ## Umfang
 
-Ein Referenzstand verknüpft die letzte Freigabe eines Fachmodells mit ihrer Quelle, deren Fingerabdruck und deren Lage im Projekt. Er steht im Dialog Datei → Fachmodelle unter dem jeweiligen Fachmodell.
+Ein Referenzstand hält zur letzten Freigabe eines Fachmodells fest, welchen Inhalt sie hatte und welcher Lagebezug dabei galt. Er steht im Dialog Datei → Fachmodelle unter dem jeweiligen Fachmodell.
 
 | Teil | Verhalten |
 | --- | --- |
-| Freigegebene Revision | Nummer und unveränderliche Kennung der Freigabe. Unveröffentlichte Änderungen lassen sich nicht verknüpfen |
-| Quelle | Das Fachmodell in diesem Projekt oder eine externe Datei |
-| Fingerabdruck | SHA-256 der Datei. Bei einer `.kplan`-Quelle der Prüfwert der freigegebenen Dateirevision, weil ein vergebenes Schreibrecht nur die Bytes ändert |
-| Transformation | Quelle → Landeskoordinaten → Projekt, mit den Vermessungsbezügen aus KER-08 auf beiden Seiten |
-| Bezug der Quelle | Aus der `.kplan`-Quelle selbst, sonst aus `Vermessung.json` (Grundstück → Vermessung → Bericht sichern). Der Bericht wird mit eigenem Fingerabdruck verknüpft |
-| Zulässige Abweichung | Eingabe für Lage und Höhe in Millimetern mit Herkunftsangabe. Es gibt keine Vorgabewerte |
-
-Vor dem Verknüpfen zeigt der Dialog Nullpunkt, Drehung, Maßstab, Zahl der Kontrollpunkte und größte Abweichung. Passt die Ausrichtung nicht, nennt er die Gründe und bietet kein Verknüpfen an.
+| Freigegebene Revision | Nummer und unveränderliche Kennung der Freigabe. Unveröffentlichte Änderungen lassen sich nicht festhalten |
+| Fingerabdruck | Prüfwert des freigegebenen Fachinhalts aus der Freigabekette |
+| Lagebezug | Vollständiger Vermessungsbezug des Projekts aus KER-08 mit Transformation, Pass- und Kontrollpunkten. Mindestens ein Kontrollpunkt ist nötig |
 
 | Anzeige | Bedeutung |
 | --- | --- |
-| Aktuell | Freigabe, Projektbezug und Fingerabdruck stimmen, die Kontrollpunkte passen |
-| Nicht geprüft | Die Quelle fehlt, ist nicht lesbar oder wurde noch nicht verglichen |
-| Veraltet | Fingerabdruck, Freigabe oder Vermessungsbezug des Projekts haben sich geändert |
-| Blockiert | Die Ausrichtung ist nicht belegt oder ein Punkt liegt außerhalb der zulässigen Abweichung |
+| Aktuell | Freigabe, Fingerabdruck und Lagebezug stimmen überein |
+| Veraltet | Der Fingerabdruck weicht ab, es gibt eine neue Freigabe oder Angaben zur Vermessung wurden ohne Lageänderung bearbeitet |
+| Blockiert | Koordinatensystem, Höhenbezug, Nullpunkt, Drehung oder Maßstab weichen ab, ein Punkt wurde verschoben oder ein Kontrollpunkt fehlt |
 
-Blockiert wird bei verschiedenem Koordinatensystem oder Höhenbezug, ungültigem Vermessungsbezug, fehlendem gemeinsamem Kontrollpunkt, verschobenem Punkt und einem Maßstab, der das Modell messbar verzerrt. Gemeinsame Punkte werden über ihre Bezeichnung gefunden. Verglichen werden ihre Landeskoordinaten und ihre Lage im Projekt.
+Bei „blockiert“ nennt der Dialog jede Abweichung mit Betrag. Ein neuer Referenzstand ist dann gesperrt, bis der Inhaber des Schreibrechts genau den angezeigten Bezug bestätigt. Die Bestätigung gilt nur für dieses eine Fachmodell und verschiebt nichts.
+
+Es gibt keine zulässige Abweichung. Jede Änderung über einem Tausendstel Millimeter wird gemeldet. Kleinere Unterschiede sind Rechenrauschen bei großen Landeskoordinaten.
 
 ### Hinweis zum Projektformat
 
@@ -36,7 +36,7 @@ Der Hinweis auf ältere Programmversionen war in KOD-02 schon vorhanden, aber al
 
 ### Ablage
 
-Die Einträge stehen in der Tabelle `fachreferenzen` als fortlaufende Kette mit Prüfwerten. Sie entsteht erst mit dem ersten Referenzstand. Dateien im Format 3 ohne diese Tabelle bleiben lesbar. Modellinhalt und Dateirevision ändern sich beim Verknüpfen nicht.
+Die Einträge stehen in der Tabelle `fachreferenzen` als fortlaufende Kette mit Prüfwerten. Sie entsteht erst mit dem ersten Referenzstand. Dateien im Format 3 ohne diese Tabelle bleiben lesbar. Modellinhalt und Dateirevision ändern sich beim Festhalten nicht.
 
 ## Prüffälle
 
@@ -44,28 +44,24 @@ Alle Daten sind synthetisch. Noch nicht ausgeführt.
 
 | Abnahme | Test |
 | --- | --- |
-| Zwei Nullpunkte mit Versatz, Drehung und Höhe, von Hand nachrechenbar | `handrechnung_mit_versatz_drehung_und_hoehe` |
-| Zwei Nullpunkte im Landessystem, Gegenrechnung ohne die KER-08-Funktionen | `zwei_nullpunkte_im_landessystem_werden_aufgeloest` |
-| Verschobener Kontrollpunkt in Quelle, Projekt, Lage und Höhe | `verschobener_kontrollpunkt_blockiert_in_quelle_und_projekt` |
-| Derselbe Fall nach Veröffentlichung im Projekt | `verschobener_kontrollpunkt_im_projekt_blockiert_den_referenzstand` |
-| Geänderter Fingerabdruck gilt als veraltet | `abweichender_fingerabdruck_gilt_als_veraltet` |
-| Formathinweis bei 1440, 1280, 1024 und 720 px vor dem Einrichten | `formatwechsel_wird_vor_dem_einrichten_angekuendigt` |
+| Zwei Nullpunkte, von Hand gerechnet | `abweichender_nullpunkt_von_hand_gerechnet` |
+| Zwei Nullpunkte, Gegenrechnung ohne die KER-08-Funktionen | `abweichender_nullpunkt_gegen_drehmatrix` |
+| Abweichender Nullpunkt sperrt bis zur Bestätigung | `anderer_nullpunkt_blockiert_bis_zur_bestaetigung` |
+| Verschobener Kontrollpunkt, auch bei zwei Fachmodellen | `verschobener_oder_fehlender_kontrollpunkt`, `verschobener_kontrollpunkt_blockiert_jedes_betroffene_fachmodell` |
+| Abweichender Fingerabdruck gilt als veraltet | `abweichender_fingerabdruck_gilt_als_veraltet` |
+| Formathinweis vor dem Einrichten bei 1440, 1280, 1024 und 720 px | `formatwechsel_wird_vor_dem_einrichten_angekuendigt` |
 
-Handrechnung: Projektnullpunkt E 1000, N 2000, H 100 ohne Drehung. Quellnullpunkt E 1010, N 2000, H 102, X-Achse nach Norden. Der Punkt K1 liegt bei E 1010, N 2004, H 103. In der Quelle ist das X 4, Y 0, Z 1, im Projekt X 10, Y −4, Z 3. Y zeigt im Plan nach unten. Der Quellnullpunkt liegt damit im Projekt bei X 10, Y 0, Z 2, gedreht um 90°.
+Handrechnung: Festgehalten ist ein Nullpunkt bei E 1000, N 2000, H 100 ohne Drehung. Heute liegt er bei E 1010, N 2000, H 102 mit 90° Drehung. Gemeldet werden Ost 10 m, Nord 0, Höhe 2 m und 90°.
 
 | Weitere Prüfung | Test |
 | --- | --- |
-| Genau an der zulässigen Abweichung und knapp darüber | `grenze_der_zulaessigen_abweichung` |
-| Anderes System, fehlender Kontrollpunkt, fehlende Herkunft der Abweichung | `fehlende_grundlagen_blockieren_mit_grund` |
-| Maßstab mit und ohne messbare Wirkung | `anderer_massstab_blockiert_erst_bei_messbarer_wirkung` |
-| Zahlendarstellung | `zahlen_ohne_negative_null` |
-| Verknüpfen ändert weder Modell noch Dateirevision | `freigabe_bezug_und_fingerabdruck_werden_verknuepft` |
-| Neue Freigabe, offener Arbeitsstand, Führung im Projekt | `neue_freigabe_macht_den_referenzstand_veraltet` |
-| Quelle nach der Prüfung geändert, Projekt ohne Vermessungsbezug | `ohne_passende_grundlage_entsteht_kein_eintrag` |
-| `.kplan`-Quelle mit eigenem Bezug und fremdem Schreibrecht | `kplan_quelle_bringt_ihren_bezug_mit` |
-| Dateien außerhalb des Projektordners | `nur_dateien_im_projektordner_werden_ohne_zutun_geoeffnet` |
-| Verknüpfung lösen, veränderte Einträge und fremde Tabellen | `kette_loesen_und_veraenderte_eintraege` |
-| Dialog mit aktuellem und veraltetem Stand in vier Breiten | `dialog_zeigt_aktuellen_und_veralteten_referenzstand` |
+| Gleiche Lage bei anderem Ankerpunkt ergibt keinen Befund | `unveraenderter_bezug_ist_ohne_befund` |
+| Knapp unter und über dem Rechenrauschen | `grenze_zwischen_rauschen_und_messbarer_verschiebung` |
+| Anderes Koordinatensystem oder anderer Höhenbezug | `anderes_system_wird_nicht_in_zahlen_verglichen` |
+| Bezug ohne Kontrollpunkt, fehlender Bezug, geänderter Beleg | `bezug_ohne_kontrollpunkt_ist_nicht_verwendbar`, `fehlender_bezug_und_reine_angaben` |
+| Festhalten ändert weder Modell noch Dateirevision | `freigabe_fingerabdruck_und_bezug_werden_festgehalten` |
+| Veränderte Einträge und fremde Tabellen | `veraenderte_eintraege_werden_erkannt` |
+| Dialog aktuell, blockiert und bestätigt in vier Breiten | `dialog_zeigt_aktuellen_und_blockierten_referenzstand` |
 
 ```sh
 cargo test --locked --offline --release -p kionov-plan fachstand::
@@ -74,18 +70,14 @@ cargo test --locked --offline --release -p kionov-plan dateien::fachmodelle::
 
 ## Grenzen
 
-- Der Referenzstand prüft Lage und Unverändertheit. Er übernimmt keine Geometrie aus der Quelle und vergleicht sie nicht mit dem Fachmodell.
-- Die Prüfung ersetzt keine Freigabe der Vermessung.
-- Zwischen Koordinatensystemen oder Höhenbezügen wird nicht umgerechnet.
-- Einen Bezug, der nur in einer IFC-Datei steht, liest dieses Paket nicht. Dafür ist der Vermessungsbericht nötig. Ob er wirklich zum Nullpunkt der Datei gehört, kann das Programm nicht erkennen.
-- Quellen außerhalb des Projektordners werden erst nach „Quelle vergleichen“ geöffnet. Bis dahin steht dort „nicht geprüft“.
-- Quelldateien sind auf 2 GiB begrenzt.
+- Die Prüfung ersetzt keine Freigabe der Vermessung. Ob ein geänderter Bezug richtig ist, entscheidet der Mensch bei der Bestätigung.
+- „Blockiert“ sperrt den neuen Referenzstand. Speichern und Veröffentlichen des Fachmodells bleiben möglich.
+- Ohne Vermessungsbezug mit Kontrollpunkt gibt es keinen Referenzstand.
 - „Speichern unter“ erzeugt eine Kopie im Format 2 ohne Fachmodelle und ohne Referenzstände.
 - Programmstände, die nur KOD-02 enthalten, weisen eine Datei mit `fachreferenzen` ab.
 
 ## Offene Punkte
 
-- Übersetzen, Tests ausführen und den Dialog am laufenden Programm ansehen, auch bei 720 px mit geöffnetem Formular.
-- Verknüpfen ist nur im Dialog möglich. Der KI-Agent hat dafür noch keine Aktion.
-- Verknüpfen und Lösen laufen nicht über Rückgängig. Frühere Einträge bleiben in der Kette, lassen sich im Dialog aber nicht ansehen.
-- Zeit für das Vergleichen großer Quelldateien messen.
+- Übersetzen, Tests ausführen und den Dialog am laufenden Programm ansehen, auch bei 720 px.
+- Festhalten ist nur im Dialog möglich. Der KI-Agent hat dafür noch keine Aktion.
+- Festhalten und Bestätigen laufen nicht über Rückgängig. Frühere Einträge bleiben in der Kette, lassen sich im Dialog aber nicht ansehen.

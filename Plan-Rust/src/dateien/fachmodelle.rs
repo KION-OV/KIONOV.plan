@@ -23,7 +23,6 @@ pub(crate) struct Buehne {
     geprueft: u64,
     /// Zweite Bestätigung für das Verwerfen.
     sicher: bool,
-    referenz: referenz::Referenzen,
 }
 impl Buehne {
     /// Gibt ein Schreibrecht frei. Gespeicherte Arbeitsstände bleiben liegen.
@@ -32,7 +31,6 @@ impl Buehne {
         self.lage = None;
         self.meldung = None;
         self.sicher = false;
-        self.referenz = Default::default();
     }
     pub(super) fn unveroeffentlicht(&self) -> bool {
         self.zugriff.as_ref().is_some_and(Zugriff::offen)
@@ -51,7 +49,8 @@ enum Wunsch {
     Abgeben,
     Verwerfen,
     Uebergeben(String),
-    Referenz(referenz::Wunsch),
+    /// Referenzstand festhalten, bei `true` mit bestätigtem neuem Lagebezug.
+    Referenz(bool),
 }
 fn arbeitsplatz() -> String {
     let name = ["COMPUTERNAME", "HOSTNAME"]
@@ -114,7 +113,6 @@ impl Plan {
     }
     fn fachmodelle_lesen(&mut self) {
         self.files.fach.lage = self.files.project_path().map(fachstand::uebersicht);
-        self.quellen_vergleichen(false);
     }
     /// Hinweis nach dem Öffnen eines Projekts mit getrennten Fachmodellen.
     pub(super) fn fachmodelle_hinweis(&mut self) {
@@ -363,8 +361,6 @@ impl Plan {
         if !self.files.fach.offen || self.close_confirm {
             return;
         }
-        self.quellen_abholen(c);
-        let mut formular = self.files.fach.referenz.formular.take();
         let mut wunsch = None;
         let breite = (c.screen_rect().width() - 80.).clamp(280., 620.);
         let hoehe = (c.screen_rect().height() - 250.).max(150.);
@@ -393,7 +389,7 @@ impl Plan {
                             ui.label(bold(e, 13.).color(RED));
                         }
                         Some(Ok(None)) => einrichten_ui(ui, &mut wunsch),
-                        Some(Ok(Some(u))) => self.fachliste_ui(ui, u, &mut formular, &mut wunsch),
+                        Some(Ok(Some(u))) => self.fachliste_ui(ui, u, &mut wunsch),
                     }
                 });
                 if !self.files.fach.fehler.is_empty() {
@@ -401,7 +397,6 @@ impl Plan {
                     ui.label(bold(&self.files.fach.fehler, 13.).color(RED));
                 }
             });
-        self.files.fach.referenz.formular = formular;
         if modal.should_close() {
             wunsch = Some(Wunsch::Schliessen)
         }
@@ -429,7 +424,7 @@ impl Plan {
                 return;
             }
             Wunsch::Verwerfen => self.fachmodell_verwerfen(),
-            Wunsch::Referenz(r) => return self.referenz_ausfuehren(r),
+            Wunsch::Referenz(bestaetigt) => self.referenz_festhalten(bestaetigt),
             Wunsch::Uebergeben(feld) => self
                 .projektpfad()
                 .and_then(|p| fachstand::uebergeben(&p, &feld))
@@ -438,13 +433,7 @@ impl Plan {
         self.files.fach.fehler = ergebnis.err().unwrap_or_default();
         self.fachmodelle_lesen();
     }
-    fn fachliste_ui(
-        &self,
-        ui: &mut Ui,
-        u: &Uebersicht,
-        formular: &mut Option<referenz::Formular>,
-        wunsch: &mut Option<Wunsch>,
-    ) {
+    fn fachliste_ui(&self, ui: &mut Ui, u: &Uebersicht, wunsch: &mut Option<Wunsch>) {
         let z = self.files.fach.zugriff.as_ref();
         ui.label(txt(format!(
             "Andere sehen Dateirevision {} mit allen freigegebenen Ständen.",
@@ -475,7 +464,7 @@ impl Plan {
                     }
                 });
             });
-            self.referenz_ui(ui, u, l, eigen, formular, wunsch);
+            self.referenz_ui(ui, u, l, eigen, wunsch);
         }
         ui.separator();
         if let Some(z) = z {

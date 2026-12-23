@@ -21,7 +21,7 @@ use std::{
     path::Path,
 };
 mod ablage;
-pub(crate) mod ausrichtung; // KOD-03
+mod lagebezug; // KOD-03
 mod recht;
 pub(crate) mod referenz; // KOD-03
 mod teile;
@@ -77,6 +77,7 @@ pub(crate) fn uebersicht(path: &Path) -> Result<Option<Uebersicht>> {
             nummer: k.nummer,
             freigabe: f.nummer,
             freigabestand: f.stand,
+            fingerabdruck: f.inhalt,
             projektstand: f.projektstand,
             offen: k.offen(),
             inhaber: (!k.inhaber.is_empty()).then_some(k.inhaber),
@@ -106,6 +107,8 @@ pub(crate) struct Lage {
     pub freigabe: u64,
     /// Unveränderliche Kennung der letzten Veröffentlichung.
     pub freigabestand: String,
+    /// Prüfwert des Inhalts in dieser Veröffentlichung.
+    pub fingerabdruck: String,
     /// Dateirevision, in der diese Veröffentlichung steht.
     pub projektstand: u64,
     /// Es gibt gespeicherte, noch nicht veröffentlichte Änderungen.

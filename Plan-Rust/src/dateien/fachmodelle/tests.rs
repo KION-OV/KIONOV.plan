@@ -1,6 +1,5 @@
 use super::*;
 use crate::kern::Pt;
-use crate::modellkern::fachstand::{ausrichtung::Toleranz, referenz::Quelle};
 use crate::stuetze::Auftrag;
 use crate::vermessung::System;
 use eframe::egui::epaint::Shape;
@@ -175,47 +174,49 @@ fn formatwechsel_wird_vor_dem_einrichten_angekuendigt() {
     assert!(!fachstand::eingerichtet(&path));
 }
 #[test]
-fn dialog_zeigt_aktuellen_und_veralteten_referenzstand() {
-    let (dir, path, mut p) = projekt();
-    let bezug = System::example();
+fn dialog_zeigt_aktuellen_und_blockierten_referenzstand() {
+    let (_dir, path, mut p) = projekt();
     let mut b = p.book.clone();
-    b.coordinates = Some(bezug.clone());
+    b.coordinates = Some(System::example());
     p.commit_all(p.doc.clone(), b, false);
     p.save_to(&path, "kplan").unwrap();
-    let quelle = dir.0.join("Architektur.ifc");
-    let bericht = dir.0.join("Vermessung.json");
-    fs::write(&quelle, b"synthetisch 1").unwrap();
-    fs::write(&bericht, &bezug.report().unwrap()[0].1).unwrap();
     let ctx = Context::default();
     let mut p = Plan::new(&ctx);
-    p.transition(Next::Open(path.clone()), false).unwrap();
+    p.transition(Next::Open(path), false).unwrap();
     p.fachmodelle_einrichten().unwrap();
     p.fachmodell_uebernehmen(Fachmodell::Architektur, false)
         .unwrap();
-    let toleranz = Toleranz {
-        lage_mm: 6.,
-        hoehe_mm: 3.,
-        beleg: "Synthetische Vorgabe".into(),
-    };
-    let q = Quelle::lesen(&path, &quelle, Some(&bericht), toleranz).unwrap();
-    let z = p.files.fach.zugriff.as_mut().unwrap();
-    z.referenz_setzen(Some(q)).unwrap();
-    for (inhalt, erwartet) in [
-        (b"synthetisch 1", "Referenzstand aktuell"),
-        (b"synthetisch 2", "Referenzstand veraltet"),
-    ] {
-        fs::write(&quelle, inhalt).unwrap();
-        p.open_fachmodelle();
-        let ende = Instant::now() + Duration::from_secs(20);
-        while bild(&ctx, &mut p, 1440.).contains("Referenzstand wird geprüft") {
-            assert!(Instant::now() < ende, "Der Vergleich endet nicht.");
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        for breite in BREITEN {
-            let t = bild(&ctx, &mut p, breite);
-            assert!(t.contains(erwartet), "{erwartet} fehlt bei {breite} in {t}");
-            assert!(t.contains("Quelle „Architektur.ifc“"));
-            assert!(t.contains("Mit externer Quelle verknüpfen …"));
+    p.open_fachmodelle();
+    for breite in BREITEN {
+        let t = bild(&ctx, &mut p, breite);
+        assert!(t.contains("Kein Referenzstand festgehalten."));
+        assert!(t.contains("Referenzstand festhalten"), "{breite}: {t}");
+    }
+    p.fachmodelle_ausfuehren(Wunsch::Referenz(false));
+    assert_eq!(p.files.fach.fehler, "");
+    for breite in BREITEN {
+        assert!(bild(&ctx, &mut p, breite).contains("Referenzstand aktuell"));
+    }
+    // K1 wird im Projekt um 60 mm verschoben und veröffentlicht.
+    let mut b = p.book.clone();
+    b.coordinates.as_mut().unwrap().pairs[3].grid[1] += 0.06;
+    p.commit_all(p.doc.clone(), b, false);
+    p.fachmodell_veroeffentlichen().unwrap();
+    p.open_fachmodelle();
+    for breite in BREITEN {
+        let t = bild(&ctx, &mut p, breite);
+        for s in [
+            "Referenzstand blockiert",
+            "Kontrollpunkt „K1“ verschoben",
+            "Geänderten Lagebezug bestätigen",
+        ] {
+            assert!(t.contains(s), "„{s}“ fehlt bei {breite} in {t}");
         }
     }
+    // Ohne Bestätigung bleibt der Stand gesperrt.
+    p.fachmodelle_ausfuehren(Wunsch::Referenz(false));
+    assert!(p.files.fach.fehler.contains("weicht ab"));
+    p.fachmodelle_ausfuehren(Wunsch::Referenz(true));
+    assert_eq!(p.files.fach.fehler, "");
+    assert!(bild(&ctx, &mut p, 720.).contains("Referenzstand aktuell"));
 }
