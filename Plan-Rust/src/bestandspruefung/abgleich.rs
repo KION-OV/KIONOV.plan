@@ -1,5 +1,6 @@
 //! Abgleich der Kandidaten mit den Messungen.
 use super::{
+    bauteilscan,
     kandidat::{Offen, Scan, Scans},
     rangfolge::luecken,
     *,
@@ -11,16 +12,16 @@ use crate::{
 };
 
 /// Rechenrest beim Vergleich von Millimetern, wie bei den Bauteilquellen.
-const REST: f64 = 0.0005;
+pub(super) const REST: f64 = 0.0005;
 /// Messpunkte beider Wandseiten gelten bis zu diesem Abstand als Paar.
 const PAAR: f64 = 0.010;
 
 /// Zwischenergebnis für ein Merkmal, noch ohne Bauteilbezug.
-struct Urteil {
-    stand: Stand,
-    ziel: Option<f64>,
-    grund: String,
-    belege: Vec<String>,
+pub(super) struct Urteil {
+    pub stand: Stand,
+    pub ziel: Option<f64>,
+    pub grund: String,
+    pub belege: Vec<String>,
 }
 
 pub(super) fn bericht(d: &Doc, b: &Book, scans: &Scans, bauteile: &[u32]) -> R<Bericht> {
@@ -58,6 +59,7 @@ pub(super) fn bericht(d: &Doc, b: &Book, scans: &Scans, bauteile: &[u32]) -> R<B
             vorschlaege.push(einordnen(b, doc, item, scan, o)?);
         }
     }
+    vorschlaege.extend(bauteilscan::vorschlaege(b)?);
     vorschlaege.sort_by(|a, b| a.stelle.cmp(&b.stelle));
     let marken: Vec<_> = vorschlaege.iter().map(|v| (&v.stelle, &v.marke)).collect();
     let stand = checksum(&marken)?;

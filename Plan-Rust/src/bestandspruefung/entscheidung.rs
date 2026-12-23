@@ -3,7 +3,7 @@
 //! Gezählt wird nur, was im Projekt tatsächlich angelegt ist. Jeder Eintrag
 //! nennt die Stelle beim Namen, damit sich die Reihenfolge nachprüfen lässt.
 use super::*;
-use crate::{aufmass::belege::auskunft::fertigungsmass, bestand};
+use crate::{aufmass::belege::auskunft::fertigungsmass, bestand, stuetze::Teil};
 
 /// Auswertungen, die für alle Lücken nur einmal nötig sind.
 pub(super) struct Kontext {
@@ -19,6 +19,43 @@ impl Kontext {
                 .collect(),
         }
     }
+}
+
+/// Entscheidungen an einem Scankandidaten. Erst ein daraus angelegtes
+/// Bauteil trägt welche, ein offener Kandidat noch keine.
+pub(super) fn am_kandidaten(b: &Book, kandidat: u32) -> Vec<Entscheidung> {
+    let eintrag = b.kandidaten.eintraege.get(&kandidat);
+    let Some(teil) = eintrag.and_then(|e| bauteilscan::lesen(e).teil) else {
+        return Vec::new();
+    };
+    let t = &b.tragwerk;
+    let auflager = |traeger: u32, stuetze: u32| Entscheidung {
+        stufe: Stufe::Detail,
+        text: format!("Auflager von T-{traeger:02} auf S-{stuetze:02}"),
+    };
+    let mut out: Vec<Entscheidung> = match teil {
+        Teil::Stuetze(id) if t.stuetzen.contains_key(&id) => t
+            .traeger
+            .values()
+            .filter(|x| x.von == Some(id) || x.bis == Some(id))
+            .map(|x| auflager(x.id, id))
+            .collect(),
+        Teil::Stuetze(_) => return Vec::new(),
+        Teil::Traeger(id) => match t.traeger.get(&id) {
+            Some(x) => x
+                .von
+                .into_iter()
+                .chain(x.bis)
+                .map(|s| auflager(id, s))
+                .collect(),
+            None => return Vec::new(),
+        },
+    };
+    out.push(Entscheidung {
+        stufe: Stufe::Unterlagen,
+        text: format!("Grundriss und IFC-Übergabe von {}", teil.kennung()),
+    });
+    out
 }
 
 pub(super) fn betroffen(

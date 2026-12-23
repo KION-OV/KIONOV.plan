@@ -146,6 +146,7 @@ pub struct Plan {
     pub(crate) survey: crate::aufmass::Editor,
     pub(crate) sources: crate::aufmass::belege::dialog::Editor,
     pub(crate) impact: crate::folgen::dialog::Editor,
+    pub(crate) bestandsluecken: crate::bestandspruefung::Uebersicht, // KI-09
     pub(crate) inspections: crate::aufmass::kontrollstand::dialog::Panel,
     pub(crate) recordings: crate::aufnahme::Panel,
     pub(crate) camera: crate::kamera::dialog::Editor,
@@ -345,6 +346,7 @@ impl Plan {
             survey: Default::default(),
             sources: Default::default(),
             impact: Default::default(),
+            bestandsluecken: Default::default(), // KI-09
             inspections: Default::default(),
             recordings: Default::default(),
             camera: Default::default(),
@@ -1021,6 +1023,7 @@ impl Plan {
         self.survey = Default::default();
         self.sources = Default::default();
         self.impact = Default::default();
+        self.bestandsluecken = Default::default(); // KI-09
         self.inspections = Default::default();
         self.recordings = Default::default();
         self.camera = Default::default();
