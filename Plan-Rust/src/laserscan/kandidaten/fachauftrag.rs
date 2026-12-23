@@ -11,8 +11,8 @@ use serde_json::{json, Value};
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "scan_kandidaten",
     titel: "Scan-Kandidaten",
-    beschreibung: "Gefundene Stützen, Unterzüge und Leitungen aus dem Laserscan bestätigen, verwerfen oder wieder öffnen.",
-    anleitung: "Fachauftrag Scan-Kandidaten. „bestaetigen“ übernimmt einen offenen Kandidaten. Stütze und Unterzug brauchen einen „typ“ aus „daten“, weil der Baustoff nicht messbar ist. Nennt der Auftrag keinen Baustoff oder Typ, frage nach. Leitungen haben keinen Typ. „verwerfen“ braucht einen kurzen „grund“ aus dem Auftrag. „oeffnen“ setzt einen entschiedenen Kandidaten zurück. Nenne verdeckte und angenommene Abschnitte unter „unsicherheiten“. Neue Kandidaten entstehen nur bei der Suche im Scan.",
+    beschreibung: "Gefundene Stützen, Unterzüge und Leitungen aus dem Laserscan bestätigen und ins Modell übernehmen. Neue Bauteile im Scan erkennt KIONOV.survey.",
+    anleitung: "Fachauftrag Scan-Kandidaten. „bestaetigen“ übernimmt einen offenen Kandidaten. Stütze und Unterzug brauchen einen „typ“ aus „daten“, weil der Baustoff nicht messbar ist. Nennt der Auftrag keinen Baustoff oder Typ, frage nach. Leitungen haben keinen Typ. Nenne verdeckte und angenommene Abschnitte unter „unsicherheiten“. Verwerfen und Wiederöffnen macht der Mensch im Scanbereich. Neue Bauteile erkennst du nicht, antworte dann mit „fachmodul“ „scan“.",
     schema,
     auszug,
     vorschau,
@@ -23,19 +23,17 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
 
 fn schema() -> Value {
     let (nr, text) = (json!({"type": "integer"}), json!({"type": "string"}));
-    json!({"anyOf": [
-        variante("vorgang", "bestaetigen", &["kandidat"], json!({"kandidat": nr, "typ": text})),
-        variante("vorgang", "verwerfen", &["kandidat", "grund"], json!({"kandidat": nr, "grund": text})),
-        variante("vorgang", "oeffnen", &["kandidat"], json!({"kandidat": nr})),
-    ]})
+    variante(
+        "vorgang",
+        "bestaetigen",
+        &["kandidat"],
+        json!({"kandidat": nr, "typ": text}),
+    )
 }
 
 fn stand(s: &Stand) -> String {
     if *s == Stand::Offen {
         return "offen".into();
-    }
-    if let Stand::Verworfen { grund } = s {
-        return format!("verworfen: {grund}");
     }
     if let Stand::Bestaetigt { teil: Some(t) } = s {
         return format!("bestätigt als {}", t.kennung());
@@ -48,7 +46,7 @@ fn stand(s: &Stand) -> String {
 fn auszug(p: &Plan) -> R<Value> {
     let eintraege = p.book.kandidaten.eintraege.values();
     if p.book.kandidaten.is_empty() {
-        return Err("Im Projekt sind keine Scan-Kandidaten vorgemerkt.".into());
+        return Err("Im Projekt sind keine Scan-Kandidaten vorgemerkt. Bauteile im Scan erkennt KIONOV.survey, der Weg dorthin ist „Baustelle → Fachmodule“.".into());
     }
     let kandidaten = eintraege.map(|e| {
         json!({"kandidat": e.id, "befund": beschreibung(&e.kandidat),
@@ -68,8 +66,18 @@ fn auszug(p: &Plan) -> R<Value> {
 
 type R<T> = std::result::Result<T, String>;
 
+/// Der Agent bestätigt nur vorhandene Kandidaten.
+fn lesen(text: &str) -> R<Vorgang> {
+    let v = Vorgang::aus_json(text)?;
+    if matches!(v, Vorgang::Bestaetigen { .. }) {
+        Ok(v)
+    } else {
+        Err("Der Agent kann vorhandene Kandidaten nur bestätigen. Verwerfen und Wiederöffnen geht im Scanbereich.".into())
+    }
+}
+
 fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
-    let (neu, _, teil) = Vorgang::aus_json(text)?.anwenden(&p.book)?;
+    let (neu, _, teil) = lesen(text)?.anwenden(&p.book)?;
     let mut v = Vorschau::default();
     let alt = &p.book.kandidaten.eintraege;
     let geaendert = neu
@@ -120,5 +128,5 @@ fn unsicherheiten(e: &Eintrag, bauteil: bool, out: &mut Vec<String>) {
 }
 
 fn ausfuehren(p: &mut Plan, text: &str) -> R<String> {
-    Vorgang::aus_json(text)?.ausfuehren(p)
+    lesen(text)?.ausfuehren(p)
 }

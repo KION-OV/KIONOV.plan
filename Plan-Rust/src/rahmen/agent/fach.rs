@@ -7,7 +7,7 @@
 //! Darstellung in [`karte`].
 use super::*;
 use crate::agent::fachauftraege::{
-    antworttext,
+    antworttext, grenze,
     lauf::{Einstellung, Lauf, Weg},
     pruefen, Anfrage, Antwort, Fachauftrag, Ruecknahme, Stand, Vorschau, R,
 };
@@ -171,6 +171,29 @@ impl Plan {
         }
         self.agent_abgleichen();
     }
+    /// Fragt der Auftrag nach etwas, das ein anderes KIONOV-Modul leistet,
+    /// nennt der Agent es sofort. Dann wird nichts gesendet.
+    pub(super) fn fach_verweisen(&mut self) -> bool {
+        let text = self.prompt.trim().to_owned();
+        if text.starts_with('{') {
+            return false;
+        }
+        let Some(thema) = grenze::vorab(self.rahmen.agent.fach.gewaehlt, &text) else {
+            return false;
+        };
+        let kontext = self.agent_kontext();
+        let a = &mut self.rahmen.agent;
+        a.verlauf.push(Eintrag {
+            rolle: Rolle::Nutzer,
+            text,
+            kontext,
+            karte: None,
+        });
+        a.sagen(Rolle::Agent, thema.verweis());
+        self.prompt.clear();
+        self.agent_abgleichen();
+        true
+    }
     fn fach_starten(&mut self, f: &'static Fachauftrag, auftrag: &str, c: &Context) -> R<()> {
         let weg = Einstellung::aus(&self.konto).weg(crate::lokal::available)?;
         let anfrage = Anfrage::neu(self, f, auftrag)?;
@@ -260,6 +283,10 @@ impl Plan {
             Antwort::Frage(t) => {
                 self.rahmen.agent.sagen(Rolle::Agent, t);
                 self.fach_eingabe_zurueck(auftrag.unwrap_or_default());
+                return Ok(());
+            }
+            Antwort::Verweis(t) => {
+                self.rahmen.agent.sagen(Rolle::Agent, t.verweis());
                 return Ok(());
             }
             Antwort::Vorschlag(v) => v,

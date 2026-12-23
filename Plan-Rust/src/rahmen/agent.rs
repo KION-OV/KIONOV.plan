@@ -398,6 +398,9 @@ impl Plan {
                 .sagen(Rolle::Agent, "Ich arbeite noch am vorigen Auftrag. Du kannst ihn oben abbrechen.");
             return;
         }
+        if self.fach_verweisen() {
+            return;
+        }
         if self.rahmen.agent.fach.gewaehlt().is_some() {
             self.fach_senden(c);
             return;

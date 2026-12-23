@@ -12,13 +12,31 @@ Sieben Fachmodule stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fach
 | --- | --- | --- |
 | [Bewegungsflächen](../../src/barrierefrei/fachauftrag.rs) | anlegen, ändern, verschieben, entfernen | Strg+Z |
 | [Bestand prüfen](../../src/bestandspruefung/fachauftrag.rs) | Übersicht als Auskunft, Kontrollmessung als Beleg | Strg+Z |
-| [Scan-Kandidaten](../../src/laserscan/kandidaten/fachauftrag.rs) | bestätigen, verwerfen, wieder öffnen | Strg+Z |
+| [Scan-Kandidaten](../../src/laserscan/kandidaten/fachauftrag.rs) | vorhandene Kandidaten bestätigen und übernehmen | Strg+Z |
 | [Trinkwasser](../../src/trinkwasser/fachauftrag.rs) | Kennwerte mit Quelle, Objekte zuordnen und anschließen | Strg+Z |
 | [Regelprofile](../../src/regelwerk/fachauftrag.rs) | Projektbezug, Katalog, Auswahl, Regelstand einfrieren | Strg+Z |
 | [Blender-Rückgabe](../../src/blender/fachauftrag.rs) | geprüfte Teile übernehmen, Varianten verwalten | Strg+Z |
 | [BCF-Aufgaben](../../src/bcf/fenster/fachauftrag.rs) | Status, Kommentar, neues Thema im geöffneten Paket | eigener Schritt im BCF-Bereich |
 
 Prüfen, Freigeben und Widerrufen von Regelprofilen bleibt Personen vorbehalten.
+
+## Grenze zu den spezialisierten Modulen
+
+PLAN führt das Modell und übernimmt geprüfte Rückgaben. Fragt jemand nach einer Leistung eines anderen KIONOV-Moduls, nennt der Agent dieses Modul und den Weg über „Baustelle → Fachmodule“ ([grenze.rs](../../src/agent/fachauftraege/grenze.rs)).
+
+| Frage nach | Fachmodul |
+| --- | --- |
+| Statik, Tragfähigkeit, Bewehrung | KIONOV.struct |
+| Energiebedarf, thermische Zonen | KIONOV.energy |
+| Wärmebrücken, Feuchte, Wärmeverluste | KIONOV.buildingphysics, unter „Fachmodule“ noch nicht aufgeführt |
+| Bauteile in Scans oder Fotos erkennen | KIONOV.survey |
+| Kollisionen | KIONOV.coordinate |
+
+- Eindeutige Fragen erkennt das Programm vor dem Senden, auch ohne KI. Es wird nichts übertragen, gerechnet oder geändert.
+- Zeichenaufträge, die zum Beispiel die Statik nur erwähnen, laufen weiter wie bisher.
+- In den Fachaufträgen kann auch das Sprachmodell auf ein Fachmodul verweisen. Den Text dazu schreibt das Programm.
+- Bei den Scan-Kandidaten bestätigt der Agent nur, was schon im Projekt steht. Verwerfen und Wiederöffnen bleibt im Scanbereich.
+- Für die raumweise Heizlast ist noch kein Modul festgelegt. Der Agent nennt dafür keines.
 
 ## Ablauf im Agentenpanel
 
@@ -76,6 +94,8 @@ Alle Tests sind geschrieben und noch nicht ausgeführt. Sie verwenden kein Sprac
 
 **Gemeinsam** ([tests.rs](../../src/agent/fachauftraege/tests.rs)): vollständiges Verzeichnis, Wege ohne KI und ohne Konto, Form der Antwort, Rückfrage, erneute Prüfung, Projektwechsel, Speichern der Karte, gekürzte Listen.
 
+**Modulgrenze** ([grenze.rs](../../src/agent/fachauftraege/grenze.rs)): Fragen an Fachmodule, eigene Aufträge ohne falschen Verweis, Verweis ohne Übertragung und Änderung, Verweis in der Antwort des Agenten, keine anderen Vorgänge bei Scan-Kandidaten.
+
 **Bedienung** ([fach.rs](../../src/interaktion/agent/fach.rs)): prüfen, annehmen und zurücknehmen bei 1440, 1280, 1024 und 720 Pixeln Breite. Eine veraltete Karte bietet kein Annehmen an.
 
 ## Grenzen
@@ -88,6 +108,8 @@ Alle Tests sind geschrieben und noch nicht ausgeführt. Sie verwenden kein Sprac
 
 ## Offene Punkte
 
+- KIONOV.buildingphysics unter „Baustelle → Fachmodule“ aufnehmen oder den Weg dorthin festlegen.
+- Die Erkennung einer Frage an ein Fachmodul folgt festen Wörtern. Ungewöhnlich formulierte Fragen gehen weiter an das Sprachmodell.
 - Übersetzen, alle Tests ausführen und die Oberfläche am tatsächlichen Einstieg prüfen.
 - Antwortqualität mit dem eingebauten Sprachmodell und mit ChatGPT messen.
 - Eigene Modellserver anschließen. Bis dahin erscheint eine Meldung und es wird nichts gesendet.

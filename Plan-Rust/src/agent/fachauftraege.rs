@@ -16,11 +16,14 @@
 //! ```
 //!
 //! Fehlt eine Angabe, fragt der Agent mit `{"fachauftrag":"…","frage":"…"}` nach.
+//! Was ein spezialisiertes Modul leistet, bietet PLAN nicht an. Der Agent nennt
+//! es mit `{"fachauftrag":"…","fachmodul":"tragwerk"}`, siehe [`grenze`].
 use crate::{app::Plan, rahmen::agent::Zeile};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 mod anfrage;
+pub(crate) mod grenze;
 pub(crate) mod lauf;
 #[cfg(test)]
 pub(crate) mod probe;
@@ -143,6 +146,8 @@ impl Stand {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Antwort {
     Frage(String),
+    /// Dafür ist ein anderes KIONOV-Modul zuständig.
+    Verweis(grenze::Thema),
     Vorschlag(Vorschlag),
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -163,6 +168,7 @@ struct Umschlag {
     unsicherheiten: Option<Vec<String>>,
     auftrag: Option<Value>,
     frage: Option<String>,
+    fachmodul: Option<grenze::Thema>,
 }
 
 /// Einzeiliger, nicht leerer Text bis `max` Zeichen.
@@ -192,6 +198,12 @@ pub(crate) fn pruefen(p: &Plan, f: &Fachauftrag, text: &str) -> R<Antwort> {
             "Die Antwort gehört zu {gemeint}, gewählt ist {}.",
             f.titel
         ));
+    }
+    if let Some(thema) = u.fachmodul {
+        if u.auftrag.is_some() || u.frage.is_some() {
+            return Err("Die Antwort verweist auf ein Fachmodul und enthält zugleich einen Auftrag oder eine Rückfrage.".into());
+        }
+        return Ok(Antwort::Verweis(thema));
     }
     if let Some(frage) = u.frage {
         if u.auftrag.is_some() {
@@ -240,6 +252,7 @@ fn antwortschema(f: &Fachauftrag) -> Value {
             "unsicherheiten": {"type": "array", "items": {"type": "string"}},
             "auftrag": (f.schema)(),
             "frage": {"type": "string"},
+            "fachmodul": {"type": "string", "enum": grenze::THEMEN},
         }
     })
 }

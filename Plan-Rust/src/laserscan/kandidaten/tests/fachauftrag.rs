@@ -46,3 +46,19 @@ fn verdeckter_abschnitt_steht_bei_den_unsicherheiten() {
     let typen = typen["typen_stuetze"].as_array().unwrap();
     assert!(typen.iter().any(|t| t["typ"] == TYP_STUETZE));
 }
+
+#[test]
+fn agent_bestaetigt_nur_vorhandene_kandidaten() {
+    let mut q = projekt("Agent-Grenze", lage(0.));
+    q.vormerken();
+    let id = q.finde(eckig).id;
+    let stand = q.p.revision.current();
+    for v in [
+        json!({"vorgang": "verwerfen", "kandidat": id, "grund": "Prüffall"}),
+        json!({"vorgang": "oeffnen", "kandidat": id}),
+    ] {
+        assert!((FACH.vorschau)(&q.p, &v.to_string()).is_err());
+        assert!((FACH.ausfuehren)(&mut q.p, &v.to_string()).is_err());
+    }
+    assert_eq!(q.p.revision.current(), stand);
+}
