@@ -136,6 +136,7 @@ pub struct Plan {
     pub office: crate::buero::Editor,
     pub costs: crate::kosten::Editor,
     pub site: crate::gelaende::Editor,
+    pub(crate) blender: crate::blender::Editor, // CAD-12
     pub(crate) grading: crate::gelaende::erdarbeit::Editor,
     pub(crate) land_tools: Option<Box<crate::gelaende::erdarbeit::hanghaus::formen::Editor>>,
     pub(crate) survey_frame: crate::vermessung::dialog::Editor,
@@ -338,6 +339,7 @@ impl Plan {
             camera: Default::default(),
             scans: Default::default(),
             photos: Default::default(),
+            blender: Default::default(), // CAD-12
             bridges: Default::default(),
             sheets: Default::default(),
             network: Default::default(),
@@ -771,6 +773,9 @@ impl Plan {
                 g.validate()?
             }
         }
+        if book.blender != before.blender {
+            book.blender.pruefe()?; // CAD-12
+        }
         if book.cameras != before.cameras {
             book.cameras.validate()?;
         }
@@ -1037,6 +1042,7 @@ impl Plan {
         self.former = Default::default();
         self.reshape = Default::default();
         self.cutter = Default::default();
+        self.blender = Default::default(); // CAD-12
         self.grips = Default::default();
         self.families = Default::default();
         self.furnishing = Default::default();

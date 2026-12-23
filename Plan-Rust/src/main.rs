@@ -28,6 +28,7 @@ mod bereich;
 mod bildserie;
 mod bindungen;
 mod blatt;
+mod blender; // CAD-12
 mod buero;
 mod dateien;
 mod detail;

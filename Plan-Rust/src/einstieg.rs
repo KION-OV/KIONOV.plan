@@ -274,6 +274,7 @@ pub(crate) enum Action {
     FormSolid,
     Reshape,
     CutSolids,
+    Blender, // CAD-12
     EditGrips,
     WindowFamilies,
     Furniture,
@@ -617,6 +618,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Schacht, Durchbruch, Abziehen, Vereinigen und Schnittmenge"
+    ),
+    cmd!(
+        Action::Blender,
+        "Blender-Austausch",
+        "",
+        "cube",
+        "Freiformteile als OBJ abgeben, Rückgabe prüfen und als Variante übernehmen"
     ),
     cmd!(
         Action::Reshape,
@@ -1065,6 +1073,7 @@ impl Plan {
             Action::FormSolid => self.open_former(""),
             Action::Reshape => self.open_reshape(""),
             Action::CutSolids => self.open_cut(""),
+            Action::Blender => self.open_blender(), // CAD-12
             Action::EditGrips => self.open_grips(""),
             Action::WindowFamilies => self.open_families(""),
             Action::Furniture => self.open_furniture(),

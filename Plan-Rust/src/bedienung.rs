@@ -207,6 +207,7 @@ impl Plan {
             || self.former.open
             || self.reshape.open
             || self.cutter.open
+            || self.blender.open // CAD-12
             || self.grips.open
             || self.families.open
             || self.furnishing.open
@@ -685,6 +686,9 @@ impl Plan {
         }
         if self.cutter.open {
             self.cut_ui(c)
+        }
+        if self.blender.open {
+            self.blender_ui(c) // CAD-12
         }
         if self.reshape.open {
             self.reshape_ui(c)
