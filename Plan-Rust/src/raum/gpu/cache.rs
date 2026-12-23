@@ -2,7 +2,10 @@
 //! lokale Einbaunummern zum Zeichnen, keine dauerhaften Kennungen,
 //! Messwerte, Texte oder Bilder. Die SQLite-Prüfung bleibt unabhängig.
 //! Ab Schema 5 teilen sich die Dreiecke der Flächen gemeinsame Ecken. Ältere
-//! Dateien bleiben lesbar und werden beim Laden umgestellt.
+//! Dateien bleiben lesbar und werden beim Laden umgestellt. Ab Schema 6 sind
+//! Laibungen an Lufträumen und die Stirnbänder der Holzbalkendecke enthalten.
+//! Älteren Dateien fehlen sie. Solche Dateien gelten als veraltet: Sie dienen
+//! noch einmal als Vorschau und werden nach dem Öffnen neu geschrieben.
 use super::{
     flaechen::{Faces, Patch},
     mesh::{Body, Glass, Point, Symbol},
@@ -14,7 +17,8 @@ use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
-const MAGIC: &[u8; 8] = b"KPLVIEW5";
+const MAGIC: &[u8; 8] = b"KPLVIEW6";
+const SCHEMA: u32 = 6;
 const RAW: usize = 96 * 1024 * 1024;
 pub(in crate::raum) const PACKED: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
@@ -34,6 +38,8 @@ pub(in crate::raum) struct Ready {
     pub(in crate::raum) view: View,
     pub(in crate::raum) frame: Scene,
     mesh: Mesh,
+    /// Aus einer Datei mit älterem Schema gelesen.
+    pub(in crate::raum) outdated: bool,
 }
 pub(super) fn push<T: Pod>(out: &mut Vec<u8>, data: &[T]) -> Option<()> {
     let b = bytemuck::cast_slice(data);
@@ -93,6 +99,7 @@ impl Ready {
             view,
             frame: p.camera_points,
             mesh,
+            outdated: false,
         })
     }
     pub(in crate::raum) fn encode(&self, revision: &Revision) -> Option<Vec<u8>> {
@@ -118,7 +125,7 @@ impl Ready {
         push(&mut data, &blocks)?;
         self.mesh.shared.encode(&mut data)?;
         let header = Header {
-            schema: 5,
+            schema: SCHEMA,
             revision: revision.clone(),
             view: self.view,
             ranges: self.mesh.ranges.clone(),
@@ -147,6 +154,7 @@ impl Ready {
             || bytes.len() < 50
             || bytes.len() > PACKED
             || (!bytes.starts_with(MAGIC)
+                && !bytes.starts_with(b"KPLVIEW5")
                 && !bytes.starts_with(b"KPLVIEW4")
                 && !bytes.starts_with(b"KPLVIEW3")
                 && !bytes.starts_with(b"KPLVIEW2"))
@@ -165,6 +173,8 @@ impl Ready {
         let h: Header = serde_json::from_slice(head).ok()?;
         if h.schema
             != if bytes.starts_with(MAGIC) {
+                SCHEMA
+            } else if bytes.starts_with(b"KPLVIEW5") {
                 5
             } else if bytes.starts_with(b"KPLVIEW4") {
                 4
@@ -249,6 +259,7 @@ impl Ready {
             view: h.view,
             frame,
             mesh,
+            outdated: h.schema < SCHEMA,
         })
     }
     pub(in crate::raum) fn into_gpu(self, config: Config) -> Option<(Scene, Arc<Model>)> {

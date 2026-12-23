@@ -816,7 +816,7 @@ impl Plan {
         {
             Ok(()) => {
                 pending.install(self, c);
-                if pending.timing.disk {
+                if pending.timing.disk && !pending.renew {
                     let mut composer = std::mem::take(&mut self.files.composer);
                     pending.restore_pose(&mut composer, self);
                     self.files.composer = composer;

@@ -42,8 +42,15 @@ fn former(sc: &Scene, fast: &Preview) -> Vec<Point> {
                 .iter()
                 .for_each(|t| tri(t.map(|p| p.z(d.top)), surface)),
         }
-        let well = d.well.as_ref().map(|q| q.as_slice()).unwrap_or_default();
-        for (ring, inside) in [(d.outline.as_slice(), false), (well, true)] {
+        let well = d.well.as_ref().map(|q| q.to_vec()).unwrap_or_default();
+        let mut rings = vec![(d.outline.clone(), false), (well, true)];
+        rings.extend(d.luft.iter().cloned());
+        let mut bands = match d.holz {
+            Some(layers) => layers.to_vec(),
+            None => vec![(d.low, d.joint, concrete)],
+        };
+        bands.push((d.joint, d.trim_top(), trim));
+        for (ring, inside) in rings {
             let n = ring.len();
             let sum: f32 = (0..n).map(|i| ring[i].side().dot(ring[(i + 1) % n])).sum();
             let sign = sum.signum() * if inside { -1. } else { 1. };
@@ -54,7 +61,7 @@ fn former(sc: &Scene, fast: &Preview) -> Vec<Point> {
                     continue;
                 }
                 let light = (e.side() * (-sign / e.len())).dot(V(-0.49, 0.81, 0.));
-                for (lo, hi, rgb) in [(d.low, d.joint, concrete), (d.joint, d.trim_top(), trim)] {
+                for &(lo, hi, rgb) in &bands {
                     if hi > lo {
                         let color = mix(rgb, DARK, 0.22 - light * 0.16);
                         tri([a.z(lo), b.z(lo), b.z(hi)], color);
@@ -72,10 +79,11 @@ fn former(sc: &Scene, fast: &Preview) -> Vec<Point> {
 }
 /// Bedarf der bisherigen Prüfung vor dem Zusammenfassen gleicher Bauteile.
 fn former_need(sc: &Scene, corners: usize) -> u64 {
+    let luft = |d: &Deck| d.luft.iter().map(|(ring, _)| ring.len()).sum::<usize>();
     let edges: usize = sc
         .decks
         .iter()
-        .map(|d| d.outline.len() + if d.well.is_some() { 4 } else { 0 })
+        .map(|d| d.outline.len() + if d.well.is_some() { 4 } else { 0 } + luft(d))
         .sum();
     let strokes = sc.markers.len() + sc.lines.len() + edges;
     (sc.bricks.len() * 56 + corners * 16 + sc.panes.len() * 36 + strokes * 36) as u64
@@ -163,6 +171,188 @@ fn rechteckplatte_von_hand_gerechnet() {
     let need = compare(&sc).need();
     assert_eq!((need.points, need.indices), (576, 108));
     assert_eq!(need.total(), 684);
+}
+
+/// Platte 4 × 6 m ohne Bodenaufbau, Rohdecke 3,00 bis 3,10, Belag bis 3,30.
+fn plate(luft: Vec<(Vec<V>, bool)>, holz: Option<[(f32, f32, Rgb); 3]>) -> Deck {
+    let v = square([0., 0.], [4., 6.]);
+    Deck {
+        triangles: vec![[v[0], v[1], v[2]], [v[2], v[3], v[0]]],
+        outline: v,
+        well: None,
+        low: 3.,
+        joint: 3.1,
+        top: 3.3,
+        active: false,
+        roof: false,
+        footprints: vec![],
+        finish: None,
+        luft,
+        holz,
+    }
+}
+fn square([x, y]: [f32; 2], [u, v]: [f32; 2]) -> Vec<V> {
+    vec![V(x, y, 0.), V(u, y, 0.), V(u, v, 0.), V(x, v, 0.)]
+}
+fn only(deck: Deck) -> Scene {
+    let mut sc = Scene::default();
+    sc.decks.push(deck);
+    sc
+}
+/// Farbe des ersten Dreiecks, dessen Ecken alle auf y liegen und ab lo beginnen.
+fn side(mesh: &Mesh, y: f32, lo: f32) -> Rgb {
+    let list = mesh.faces.corners();
+    let t = list
+        .chunks_exact(3)
+        .find(|t| t.iter().all(|q| q.p[1] == y) && t[0].p[2] == lo)
+        .expect("Stirnfläche fehlt");
+    [t[0].rgb[0], t[0].rgb[1], t[0].rgb[2]]
+}
+
+// Referenzfall zum Nachrechnen. Der Ring um den Luftraum hat 8 Deckdreiecke
+// auf 8 Ecken. Außen und innen liegen je 4 Kanten mit 2 Bändern, das sind 16
+// Rechtecke mit je 2 Dreiecken und 4 Ecken. Zusammen 40 Dreiecke, also
+// 120 Indizes zu 2 Byte = 240 Byte, und 8 + 64 = 72 Ecken zu 16 Byte = 1.152.
+// Die Laibung bei y = 2 zeigt nach +y zur Sonne: 0,22 - 0,81 · 0,16 = 0,0904
+// Dunkelanteil. Die Außenkante bei y = 0 zeigt nach -y und erhält 0,3496.
+#[test]
+fn luftraum_laibung_von_hand_gerechnet() {
+    let hole = square([1., 2.], [3., 4.]);
+    let build = |ring: Vec<V>, active| {
+        let mut d = plate(vec![(ring, true)], None);
+        let (o, i) = (d.outline.clone(), hole.clone());
+        d.triangles = (0..4)
+            .flat_map(|k| {
+                let n = (k + 1) % 4;
+                [[o[k], o[n], i[n]], [o[k], i[n], i[k]]]
+            })
+            .collect();
+        d.active = active;
+        compare(&only(d))
+    };
+    let mesh = build(hole.clone(), false);
+    let need = mesh.need();
+    assert_eq!((need.points, need.indices), (1_152, 240));
+    assert!(mesh.overlays.is_empty());
+    assert_eq!(side(&mesh, 2., 3.), [137, 157, 169]);
+    assert_eq!(side(&mesh, 0., 3.), [111, 131, 144]);
+    // Der Umlaufsinn der Kontur ändert die Richtung der Laibung nicht.
+    let turned = build(hole.iter().rev().copied().collect(), false);
+    assert_eq!(side(&turned, 2., 3.), [137, 157, 169]);
+    // Am aktiven Geschoss erhält auch der Luftraum seine vier Randlinien.
+    assert_eq!(build(hole.clone(), true).overlays.len(), 8);
+}
+
+// Referenzfall zum Nachrechnen. Eine Holzbalkendecke hat an jeder der 4 Kanten
+// Untersicht, Balkenlage, Beplankung und Belagsrand. Das sind 16 Rechtecke und
+// 2 Deckdreiecke, zusammen 34 Dreiecke mit 102 Indizes und 4 + 64 = 68 Ecken.
+// An der Kante y = 0 bleiben mit 0,3496 Dunkelanteil von [196, 150, 96]
+// noch [144, 121, 91].
+#[test]
+fn stirnbaender_der_holzbalkendecke_von_hand_gerechnet() {
+    let bands = |low: f32| {
+        Some([
+            (low, 3.02, [226, 224, 216]),
+            (3.02, 3.08, [196, 150, 96]),
+            (3.08, 3.1, [214, 182, 128]),
+        ])
+    };
+    let mesh = compare(&only(plate(vec![], bands(3.))));
+    let need = mesh.need();
+    assert_eq!((need.points, need.indices), (68 * 16, 102 * 2));
+    assert_eq!(side(&mesh, 0., 3.02), [144, 121, 91]);
+    // Randfall ohne Untersicht: Das Band ohne Höhe entfällt an allen Kanten.
+    let bare = compare(&only(plate(vec![], bands(3.02))));
+    assert_eq!(bare.faces.indices.len(), 102 - 4 * 6);
+}
+
+#[test]
+fn abgetrennter_plattenteil_und_doppelte_ecke_am_rand() {
+    // Ein Rücksprung kann die Platte teilen. Der zweite Teil ist ein weiterer
+    // Außenrand und zeigt nach außen, also an y = 8 wie die Kante y = 0.
+    let mut ring = square([0., 8.], [4., 9.]);
+    ring.insert(1, ring[0]);
+    let mesh = compare(&only(plate(vec![(ring, false)], None)));
+    assert_eq!(side(&mesh, 8., 3.), side(&mesh, 0., 3.));
+    // Die Kante ohne Länge zeichnet nichts: 2 + 8 · 2 · 2 = 34 Dreiecke.
+    assert_eq!(mesh.faces.indices.len(), 102);
+    // Eine leere Kontur bleibt ohne Wirkung.
+    let mesh = compare(&only(plate(vec![(vec![], true)], None)));
+    assert_eq!(mesh.faces.indices.len(), 54);
+}
+
+/// Haus mit Luftraum und Holzbalkendecke im Obergeschoss, nur die Platten.
+fn timber_and_void() -> Scene {
+    use crate::teilgeschoss::{Art, Auftrag};
+    let mut p = crate::teilgeschoss::plattentest::haus_ohne_decken();
+    let kontur = [(0.5, 0.5), (4., 0.5), (4., 2.5), (0.5, 2.5)];
+    Auftrag::Bereich {
+        art: Art::Luftraum,
+        ebene: 0,
+        bis: None,
+        kontur: kontur.map(|(x, y)| crate::kern::Pt::new(x, y)).to_vec(),
+    }
+    .ausfuehren(&mut p)
+    .unwrap();
+    p.book.house.as_mut().unwrap().levels[1]
+        .plate
+        .holzbalken(Some(Default::default()));
+    let mut sc = raum::prepare(&p.doc, &p.book, None, 0., false);
+    assert!(sc
+        .decks
+        .iter()
+        .any(|d| !d.luft.is_empty() && d.holz.is_some()));
+    compare(&sc);
+    // Der Kontaktschatten unter Wänden und die Randlinien gehören nicht zu
+    // den Flächen.
+    for d in &mut sc.decks {
+        d.footprints.clear();
+        d.active = false;
+    }
+    Scene {
+        decks: sc.decks,
+        ..Scene::default()
+    }
+}
+/// Abweichende Bildpunkte zwischen der CPU-Zeichnung der Platten und den
+/// Dreiecken der GPU. Beide laufen durch denselben Tiefenpuffer.
+fn differing(sc: &Scene, mesh: &Mesh, yaw: f32, pitch: f32) -> usize {
+    const BACK: Rgb = [255, 0, 255];
+    let (w, h) = (960, 640);
+    let cam = Camera::new(sc, yaw, pitch, w, h);
+    let empty = || raum::Canvas::hintergrund(w, h, 1, &cam, vec![BACK; w * h]);
+    let (mut cpu, mut gpu) = (empty(), empty());
+    for d in sc.decks.iter().rev() {
+        cpu.deck(d, &cam);
+    }
+    for t in mesh.faces.corners().chunks_exact(3) {
+        let q = [t[0], t[1], t[2], t[2]].map(|v| cam.project(V(v.p[0], v.p[1], v.p[2])));
+        gpu.face(q, [t[0].rgb[0], t[0].rgb[1], t[0].rgb[2]], 255, false);
+    }
+    assert!(cpu.color.iter().filter(|c| **c != BACK).count() > w * h / 10);
+    let pairs = cpu.color.iter().zip(&gpu.color);
+    pairs.filter(|(a, b)| a != b).count()
+}
+#[test]
+fn luftraum_und_holzbalkendecke_sehen_auf_cpu_und_gpu_gleich_aus() {
+    let mut sc = timber_and_void();
+    let mesh = compare(&sc);
+    let views = [(-0.65, 0.69), (0.9, 0.4), (2.4, 1.1), (4., 0.25)];
+    let same = views.map(|(yaw, pitch)| differing(&sc, &mesh, yaw, pitch));
+    // Gegenprobe: Ohne Laibungen und Stirnbänder fällt der Unterschied auf.
+    let (mut voids, mut layers) = (vec![], vec![]);
+    for d in &mut sc.decks {
+        voids.push(std::mem::take(&mut d.luft));
+        layers.push(d.holz.take());
+    }
+    let former = compare(&sc);
+    for ((d, luft), holz) in sc.decks.iter_mut().zip(voids).zip(layers) {
+        (d.luft, d.holz) = (luft, holz);
+    }
+    let before = views.map(|(yaw, pitch)| differing(&sc, &former, yaw, pitch));
+    println!("Abweichende Bildpunkte jetzt {same:?}, vorher {before:?}");
+    assert!(same.iter().all(|&n| n <= 20), "{same:?}");
+    assert!(before.iter().all(|&n| n > 1_000), "{before:?}");
 }
 
 #[test]

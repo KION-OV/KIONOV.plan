@@ -52,7 +52,7 @@ const collect=(folder)=>{
  const packed=read('.kview'),pose=read('.blick')
  for(const v of [packed,pose])assert(sha(v.subarray(0,-32)).equals(v.subarray(-32)))
  const magic=packed.toString('ascii',0,8)
- assert(['KPLVIEW2','KPLVIEW3','KPLVIEW4','KPLVIEW5'].includes(magic))
+ assert(['KPLVIEW2','KPLVIEW3','KPLVIEW4','KPLVIEW5','KPLVIEW6'].includes(magic))
  const end=12+packed.readUInt32LE(8),head=JSON.parse(packed.toString('utf8',12,end))
  assert.equal(head.revision.digest,rev.digest)
  assert.equal(head.revision.number,rev.number)
