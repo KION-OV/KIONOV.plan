@@ -54,6 +54,7 @@ mod gruppenauftrag;
 #[cfg(test)]
 mod haustest;
 mod identitaet;
+mod ids;
 mod ifc;
 mod ifc_check;
 mod ifc_modell;
