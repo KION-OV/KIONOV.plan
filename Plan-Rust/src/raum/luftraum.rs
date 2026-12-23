@@ -3,13 +3,58 @@
 use super::*;
 use crate::teilgeschoss::platte as tp;
 
+/// Abstand, mit dem neben einer Kante geprüft wird, auf welcher Seite die Platte liegt.
+const NEBEN: f64 = 1e-4;
+
+/// Kanten der Platte an Lufträumen und Rücksprüngen, jeweils mit der Richtung
+/// zur Platte. Außenrand und Treppenloch gehören nicht dazu.
+fn kanten(teile: &[tp::Teil], loecher: &[Vec<Pt>]) -> Vec<(Pt, Pt, Pt)> {
+    let offen = |p: Pt| loecher.iter().any(|l| crate::teilgeschoss::innen(l, p));
+    let mut out = Vec::new();
+    for r in teile.iter().flatten() {
+        for (&a, &b) in r.iter().zip(r.iter().cycle().skip(1)) {
+            let l = a.dist(b);
+            if l < 1e-5 {
+                continue;
+            }
+            let n = Pt::new((a.y - b.y) / l * NEBEN, (b.x - a.x) / l * NEBEN);
+            let m = (a + b) * 0.5;
+            match (offen(m + n), offen(m - n)) {
+                (true, false) => out.push((a, b, Pt::new(-n.x, -n.y))),
+                (false, true) => out.push((a, b, n)),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+/// Teil der Strecke a–b innerhalb eines Dreiecks, als Anteile von 0 bis 1.
+fn im_dreieck([p, q, r]: [Pt; 3], a: Pt, b: Pt) -> Option<(f64, f64)> {
+    let kreuz = |u: Pt, v: Pt, w: Pt| (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x);
+    let sinn = kreuz(p, q, r).signum();
+    let (mut von, mut bis) = (0f64, 1f64);
+    for (u, v) in [(p, q), (q, r), (r, p)] {
+        let (da, db) = (kreuz(u, v, a) * sinn, kreuz(u, v, b) * sinn);
+        if da < 0. && db < 0. {
+            return None;
+        }
+        if da < 0. {
+            von = von.max(da / (da - db));
+        } else if db < 0. {
+            bis = bis.min(da / (da - db));
+        }
+    }
+    ((bis - von) * a.dist(b) > 1e-5).then_some((von, bis))
+}
+
 impl Deck {
     pub(super) fn oeffnen(&mut self, plate: &crate::gebaeude::Plate, origin: Pt, hole: Option<(Pt, Pt)>, loecher: &[Vec<Pt>]) {
         if loecher.is_empty() {
             return;
         }
         let local = |p: Pt| V::from(p - origin);
-        let tris = tp::dreiecke(&tp::ringe(&plate.outline, hole, loecher));
+        let teile = tp::ringe(&plate.outline, hole, loecher);
+        let tris = tp::dreiecke(&teile);
         if tris.is_empty() {
             return;
         }
@@ -28,11 +73,19 @@ impl Deck {
         }
         if let Some(faces) = self.finish.take() {
             let mut neu = Vec::with_capacity(faces.len());
+            let kanten = kanten(&teile, loecher);
             for f in faces.iter() {
                 let p = f.triangle.map(|v| Pt::new(v.0 as f64 + origin.x, v.1 as f64 + origin.y));
                 if f.horizontal {
                     let z = f.triangle[0].2;
                     neu.extend(tp::schneiden(p, loecher).into_iter().map(|t| f.mit(t.map(|q| local(q).z(z)))));
+                    // Ohne diese Seiten sähe man an der Kante in den Bodenaufbau.
+                    for &(a, b, n) in &kanten {
+                        if let Some((von, bis)) = im_dreieck(p, a + n, b + n) {
+                            let ort = |t: f64| local(a + (b - a) * t);
+                            neu.extend(f.seite(ort(von), ort(bis), plate));
+                        }
+                    }
                 } else {
                     let m = Pt::new((p[0].x + p[1].x + p[2].x) / 3., (p[0].y + p[1].y + p[2].y) / 3.);
                     if !loecher.iter().any(|l| crate::teilgeschoss::innen(l, m)) {
@@ -88,6 +141,26 @@ mod tests {
         assert!(d.triangles.iter().all(|t| !drin(mitte(t))));
         if let Some(f) = &d.finish {
             assert!(f.iter().filter(|f| f.horizontal).all(|f| !drin(mitte(&f.triangle))));
+            // Der Bodenaufbau ist am Luftraum seitlich geschlossen: Umfang 11 m
+            // mal Aufbauhöhe. Der Luftraum liegt frei im Zimmer, ohne Wandfuß.
+            let rand = |v: &V| {
+                let (x, y) = (v.0 as f64 + origin.x, v.1 as f64 + origin.y);
+                let nah = |a: f64, b: f64| (a - b).abs() < 1e-3;
+                ((nah(x, 0.5) || nah(x, 4.)) && y > 0.499 && y < 2.501)
+                    || ((nah(y, 0.5) || nah(y, 2.5)) && x > 0.499 && x < 4.001)
+            };
+            let seiten: f32 = f
+                .iter()
+                .filter(|f| !f.horizontal && f.triangle.iter().all(rand))
+                .map(|f| {
+                    let [a, b, c] = f.triangle;
+                    let (u, v) = (b - a, c - a);
+                    let k = V(u.1 * v.2 - u.2 * v.1, u.2 * v.0 - u.0 * v.2, u.0 * v.1 - u.1 * v.0);
+                    k.dot(k).sqrt() / 2.
+                })
+                .sum();
+            let hoehe = p.book.house.as_ref().unwrap().levels[1].plate.finish as f32;
+            assert!((seiten - 11. * hoehe).abs() < 1e-3, "{seiten} m² statt {}", 11. * hoehe);
         }
         // Rücksprung über die Ecke: Der Außenrand der Platte springt zurück.
         Auftrag::Bereich { art: Art::Ruecksprung, ebene: 0, bis: None, kontur: rechteck(-1., 6., 3., 9.) }
