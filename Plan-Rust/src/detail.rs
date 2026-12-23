@@ -553,6 +553,9 @@ pub struct Book {
     // BRA-01: Brandabschnitte und Belege zum Feuerwiderstand.
     #[serde(default, skip_serializing_if = "crate::brandschutz::Brandschutz::is_empty")]
     pub(crate) brandschutz: crate::brandschutz::Brandschutz,
+    // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
+    #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
+    pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -823,6 +826,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.trinkwasser.pruefe()?; // SAN-01
     book.regenwasser.pruefe()?; // REG-01
     book.brandschutz.pruefe()?; // BRA-01
+    book.barrierefrei.pruefe()?; // BAA-01
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;

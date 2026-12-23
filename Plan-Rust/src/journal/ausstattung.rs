@@ -52,6 +52,7 @@ fields! {
     Trinkwasser(trinkwasser : crate::trinkwasser::Kennwerte) => "Trinkwasser", // SAN-01
     Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
+    Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",
     Scans(scans : crate::laserscan::Register) => "Scanstandorte",

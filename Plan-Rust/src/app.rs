@@ -204,6 +204,7 @@ pub struct Plan {
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
+    pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
@@ -402,6 +403,7 @@ impl Plan {
             ausbau: Default::default(),
             fassade: Default::default(), // BIM-15
             luft: Default::default(),
+            barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
@@ -993,6 +995,7 @@ impl Plan {
         self.files.reset_project();
         self.entry = Default::default();
         self.join = Default::default();
+        self.barrierefrei = Default::default(); // BAA-01
         self.rooms = Default::default();
         self.types = Default::default();
         self.fassade = Default::default(); // BIM-15

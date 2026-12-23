@@ -750,6 +750,7 @@ impl Plan {
         self.ausbau_fenster(c); // BIM-17
         self.fassade_fenster(c); // BIM-15
         self.luft_fenster(c); // LUE-03
+        self.bewegung_fenster(c); // BAA-01
         // BIM-11
         self.teilgeschoss_fenster(c);
         self.brandschutz_fenster(c); // BRA-01

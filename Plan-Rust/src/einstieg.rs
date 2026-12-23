@@ -242,6 +242,8 @@ pub(crate) enum Action {
     Ortho,
     Join,
     Rooms,
+    /// BAA-01 · Bewegungsflächen anlegen und prüfen.
+    Bewegungsflaechen,
     Types,
     Assemblies,
     Constraints,
@@ -445,6 +447,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Nummer, Nutzung und Bodenbelag zuordnen"
+    ),
+    // BAA-01
+    cmd!(
+        Action::Bewegungsflaechen,
+        "Bewegungsflächen",
+        "",
+        "rect",
+        "Bewegungsflächen mit eigenem Maß an Tür, Möbel oder frei im Raum prüfen"
     ),
     cmd!(
         Action::Constraints,
@@ -1092,6 +1102,7 @@ impl Plan {
                 self.fit = false;
             }
             Action::Rooms => self.open_rooms(),
+            Action::Bewegungsflaechen => self.bewegung_oeffnen(), // BAA-01
             Action::Types => self.open_types(),
             Action::Assemblies => self.open_parts(),
             Action::Constraints => self.open_constraints(),

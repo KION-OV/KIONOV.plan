@@ -13,6 +13,7 @@ mod assistenz;
 mod aufmass;
 mod aufnahme;
 mod ausbau; // BIM-17
+mod barrierefrei; // BAA-01
 mod bestand; // BIM-18
 mod bestandspruefung; // KI-09
 mod brandschutz; // BRA-01
