@@ -213,6 +213,7 @@ impl Plan {
             || self.studio.open
             || self.phases.open
             || self.references.open
+            || self.bcf.open
             || self.bau.order.open()
             || self.remove_floor
             || self.identity_open
@@ -703,6 +704,9 @@ impl Plan {
         }
         if self.references.open {
             self.references_ui(c)
+        }
+        if self.bcf.open {
+            self.bcf_ui(c)
         }
         if self.join.open {
             self.join_ui(c)

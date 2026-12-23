@@ -280,6 +280,8 @@ pub(crate) enum Action {
     WallMaterials,
     Phases,
     References,
+    /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
+    Bcf,
     Offset,
     Series,
     Workshop,
@@ -696,6 +698,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Referenzen ausrichten und vergleichen"
     ),
     cmd!(
+        Action::Bcf,
+        "BCF-Aufgaben",
+        "",
+        "rect",
+        "Aufgaben, Blickpunkte und Kommentare in BCF 2.1 und 3.0"
+    ),
+    cmd!(
         Action::Offset,
         "Parallelversatz",
         "O",
@@ -1071,6 +1080,7 @@ impl Plan {
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
             Action::References => self.open_references(),
+            Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {
                 self.request_empty();
