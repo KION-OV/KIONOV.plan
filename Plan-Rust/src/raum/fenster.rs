@@ -105,6 +105,7 @@ impl Source {
             site: b.site.clone(),
             decken: b.decken.clone(),
             fassaden: b.fassaden.clone(), // BIM-15
+            blender: b.blender.sichtbare(), // CAD-12
             ..Book::default()
         };
         Self {
@@ -141,7 +142,7 @@ impl Source {
             && self.book.solids == p.book.solids
             && self.book.cuts == p.book.cuts
             && (self.book.solids.is_empty() || self.book.sketches == p.book.sketches)
-            && ((self.book.volumes.is_empty() && self.book.solids.is_empty() && !self.book.network.has_pipes())
+            && ((self.book.volumes.is_empty() && self.book.solids.is_empty() && self.book.blender.is_empty() && !self.book.network.has_pipes())
                 || self.book.identity.same_levels(
                     &p.book.identity,
                     p.book.house.as_ref().map_or(1, |h| h.levels.len()),
@@ -149,6 +150,7 @@ impl Source {
             && self.book.site == p.book.site
             && self.book.decken == p.book.decken
             && self.book.fassaden == p.book.fassaden // BIM-15
+            && self.book.blender.gleiche_ansicht(&p.book.blender) // CAD-12
     }
     fn preview_worthwhile(&self) -> bool {
         if self.single {

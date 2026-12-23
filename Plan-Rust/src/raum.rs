@@ -114,6 +114,7 @@ impl Scene {
             .into_iter()
             .chain(book.site.mesh())
             .chain(book.solids.mesh(book, explode.max(0.) as f64, None))
+            .chain(book.blender.flaechen(book, explode.max(0.) as f64, None)) // CAD-12
         {
             let tri = face.points.map(|(p, z)| V::from(p - origin).z(z as f32));
             self.volumes.push((tri, face.color));
@@ -943,7 +944,8 @@ fn storey_scene(
             }
             if item.library_item(){result.cabinets.push((index,first..result.volumes.len()));}
         }
-        for face in book.solids.mesh(book, gap as f64, Some(house.active)) {
+        let varianten = book.blender.flaechen(book, gap as f64, Some(house.active)); // CAD-12
+        for face in book.solids.mesh(book, gap as f64, Some(house.active)).into_iter().chain(varianten) {
             let tri = face.points.map(|(p, z)| V::from(p - origin).z(z as f32));
             result.volumes.push((tri, face.color))
         }
@@ -1503,6 +1505,7 @@ fn prepare(
             && book.windows.is_empty()
             && book.volumes.is_empty()
             && book.solids.is_empty()
+            && book.blender.is_empty() // CAD-12
             && book.site.is_empty()
             && !book.network.has_pipes()
             && book.decken.is_empty()

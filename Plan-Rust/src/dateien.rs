@@ -382,6 +382,7 @@ impl Plan {
             || self.former.pending()
             || self.reshape.pending()
             || self.cutter.pending()
+            || self.blender.pending() // CAD-12
             || self.grips.pending()
             || self.families.pending()
             || self.studio.pending()
