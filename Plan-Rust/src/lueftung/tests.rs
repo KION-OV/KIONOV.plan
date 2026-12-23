@@ -229,8 +229,9 @@ fn referenzgeschoss_mit_vorschau_uebernahme_und_ruecknahme() {
         .unwrap();
     assert_eq!(lauf.zwischenwerte["hinaus_w00001"].0, -30.);
     assert_eq!(lauf.zwischenwerte["hinaus_w00004"].0, 130.);
-    assert_eq!(lauf.eingaben["zeit/bezug"].wert, 1.);
+    assert_eq!(lauf.werte["aus"], (130., "m³/h".to_string()));
     let zu = format!("raum/{}/zu", kurz(&key(&m, "Wohnen")));
+    assert_eq!(lauf.eingaben[&zu].einheit, "m³/h");
     assert_eq!(
         lauf.eingaben[&zu].herkunft.stand,
         "Beispielkonzept · Index A · Eingabe 1"

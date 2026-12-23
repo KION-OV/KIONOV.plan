@@ -8,19 +8,15 @@
 //! | `raum_<raum>` | Zu, Ab, Über ein, Über aus und Saldo |
 //! | `geschoss_<nr>` | dieselbe Bilanz über alle Räume des Geschosses |
 //!
-//! Der Rechenstand kennt die Einheit m³/h nicht. Alle Luftmengen stehen dort
-//! als Luftvolumen in m³ innerhalb der Bezugszeit von genau einer Stunde. Die
-//! Bezugszeit ist eine eigene Eingabe und wird in jedem Schritt geprüft.
-//!
-//! Welche Eingaben ein Schritt liest, legt `aufbau` fest.
+//! Alle Luftmengen stehen in m³/h. Welche Eingaben ein Schritt liest, legt
+//! `aufbau` fest.
 use super::*;
 use crate::rechnung::{Ausgabe, Verfahren, Werte};
 use std::collections::BTreeSet;
 
 /// Beginn jeder Meldung über fehlende Raumwerte.
 pub(super) const OFFEN: &str = "Eingaben offen";
-pub(super) const LUFT: &str = "m³";
-pub(super) const ZEIT: &str = "zeit/bezug";
+pub(super) const LUFT: &str = "m³/h";
 pub(super) const FELD: (&str, u32) = ("Luftbilanz im Überströmfeld", 1);
 pub(super) const WEGE: (&str, u32) = ("Überströmung aus Raumbilanzen", 1);
 pub(super) const RING: (&str, u32) = ("Ringströmung im Raumverbund", 1);
@@ -55,13 +51,6 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
     },
 ];
 
-fn bezug(w: &Werte) -> R<()> {
-    if w.get(ZEIT, "h")? == 1. {
-        Ok(())
-    } else {
-        Err("Bezugszeit der Luftmengen muss eine Stunde sein.".into())
-    }
-}
 /// Zu- und Abluft aller Räume der Eingabeliste. Nennt alle offenen Werte.
 fn raumwerte(w: &Werte) -> R<BTreeMap<String, (f64, f64)>> {
     let mut out = BTreeMap::new();
@@ -168,7 +157,6 @@ fn quellen(raeume: &BTreeMap<String, (f64, f64)>, wege: &[Kante]) -> (BTreeMap<S
 /// Räume, die über Wege mit offener Menge verbunden sind. Überströmung kann
 /// Luft darin nur verteilen. Zu- und Abluft müssen sich insgesamt ausgleichen.
 fn feld(w: &Werte) -> R<Ausgabe> {
-    bezug(w)?;
     let raeume = raumwerte(w)?;
     let (q, rand) = quellen(&raeume, &kanten(w)?);
     let zu: f64 = raeume.values().map(|v| v.0).sum();
@@ -192,7 +180,6 @@ fn feld(w: &Werte) -> R<Ausgabe> {
 /// Weg gibt über ihn genau seinen Überschuss ab. Bleiben Wege übrig, bilden
 /// sie einen Ring und ihre Mengen sind nicht eindeutig.
 fn ueberstroemung(w: &Werte) -> R<Ausgabe> {
-    bezug(w)?;
     let raeume = raumwerte(w)?;
     let alle = kanten(w)?;
     let unwucht = w
@@ -277,7 +264,6 @@ fn kreis(k: &[(String, String, String, f64)]) -> Option<Vec<usize>> {
 /// Luft, die im Kreis strömt. Jede Raumbilanz geht damit auf, trotzdem kommt
 /// über diesen Anteil keine Außenluft in die Räume.
 fn ring(w: &Werte) -> R<Ausgabe> {
-    bezug(w)?;
     let mut k = Vec::new();
     for e in kanten(w)? {
         let v = e.menge.ok_or_else(|| format!("{} ohne Menge.", e.weg))?;
@@ -344,7 +330,6 @@ fn bilanz(w: &Werte, raeume: &BTreeMap<String, (f64, f64)>) -> R<Ausgabe> {
 }
 
 fn raum(w: &Werte) -> R<Ausgabe> {
-    bezug(w)?;
     let raeume = raumwerte(w)?;
     let mut out = bilanz(w, &raeume)?;
     let n = raeume.keys().next().ok_or("Raumwerte fehlen.")?;
@@ -365,7 +350,6 @@ fn raum(w: &Werte) -> R<Ausgabe> {
 }
 
 fn geschoss(w: &Werte) -> R<Ausgabe> {
-    bezug(w)?;
     let raeume = raumwerte(w)?;
     bilanz(w, &raeume)
 }

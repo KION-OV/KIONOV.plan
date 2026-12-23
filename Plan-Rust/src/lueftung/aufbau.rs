@@ -1,7 +1,7 @@
 //! Rechenmodell aus Raumbuch, Türen und Luftmengen. Jede Eingabe trägt Art,
 //! Einheit und Herkunft. Hier wird nichts gerechnet, siehe `rechnen`.
 use super::grundlage::{kurz, Modell};
-use super::rechnen::{FELD, GESCHOSS, LUFT, RAUM, RING, WEGE, ZEIT};
+use super::rechnen::{FELD, GESCHOSS, LUFT, RAUM, RING, WEGE};
 use super::*;
 use crate::rechnung::{pruefsumme, Art, Eingabe, Herkunft, Rechenmodell};
 use std::collections::BTreeSet;
@@ -129,16 +129,6 @@ pub(super) fn aufbau(m: &Modell, l: &Lueftung) -> Aufbau {
         }),
         ..Default::default()
     };
-    r.eingabe(
-        ZEIT,
-        Eingabe::neu(
-            Art::Randbedingung,
-            1.,
-            "h",
-            "Bezugszeit der Luftmengen",
-            "m³/h als m³ je Stunde",
-        ),
-    );
     for (key, k) in &knoten {
         if !k.erfasst && k.ix.is_none_or(|ix| !belegt.contains(&ix)) {
             continue;
@@ -244,7 +234,7 @@ pub(super) fn aufbau(m: &Modell, l: &Lueftung) -> Aufbau {
         let erster = raeume.first().map(|k| knoten[*k].kurz.clone());
         let erster = erster.unwrap_or_default();
         let schritt = format!("wege_{erster}");
-        let mut eingaben = vec![ZEIT.to_string()];
+        let mut eingaben: Vec<String> = Vec::new();
         for key in &raeume {
             eingaben.extend(raumwerte(&r, key));
         }
@@ -302,7 +292,7 @@ pub(super) fn aufbau(m: &Modell, l: &Lueftung) -> Aufbau {
         }
         let erster = raeume.first().map(|k| knoten[*k].kurz.clone());
         let schritt = format!("ring_{}", erster.unwrap_or_default());
-        let mut eingaben = vec![ZEIT.to_string()];
+        let mut eingaben: Vec<String> = Vec::new();
         for id in &ids {
             eingaben.extend(mit_menge(&l.wege[id]));
         }
@@ -322,7 +312,7 @@ pub(super) fn aufbau(m: &Modell, l: &Lueftung) -> Aufbau {
         ("saldo", LUFT),
     ];
     for (key, k) in knoten.iter().filter(|(_, k)| k.erfasst) {
-        let mut eingaben = vec![ZEIT.to_string()];
+        let mut eingaben: Vec<String> = Vec::new();
         eingaben.extend(raumwerte(&r, key));
         eingaben.extend(
             ["flaeche", "flaeche_zu", "flaeche_ab"]
@@ -336,7 +326,7 @@ pub(super) fn aufbau(m: &Modell, l: &Lueftung) -> Aufbau {
         r.schritt(&raumschritt(&k.kurz), RAUM, REGEL, eingaben, &BILANZ);
     }
     for ix in belegt {
-        let mut eingaben = vec![ZEIT.to_string()];
+        let mut eingaben: Vec<String> = Vec::new();
         for (key, _) in knoten.iter().filter(|(_, k)| k.ix == Some(ix)) {
             eingaben.extend(raumwerte(&r, key));
         }

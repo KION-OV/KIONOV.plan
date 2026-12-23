@@ -29,7 +29,7 @@ Das Modul nutzt den gemeinsamen Rechenstand ([RECH-01](../RECH-01/Rechenstand.md
 | `raum_…` | Raumluftbilanz | Zu + Über ein − Ab − Über aus = Saldo |
 | `geschoss_…` | Luftbilanz am Geschoss | Dieselbe Bilanz über alle Räume. Wege innerhalb des Geschosses heben sich auf. |
 
-**Einheit.** Der Rechenstand kennt „m³/h“ nicht. Die Mengen stehen dort als m³ innerhalb einer Bezugszeit von genau einer Stunde. Die Bezugszeit ist eine eigene Eingabe (`zeit/bezug`, 1 h), die jeder Schritt prüft. Oberfläche und Ausgabe zeigen m³/h.
+**Einheiten.** Eingaben, Zwischenwerte und Ergebnisse stehen durchgehend in m³/h, ohne Umrechnung. Benutzt werden „m³/h“, „m²“ (Raumfläche) und „1“ (Raum und Weg im Modell vorhanden). „m³/h“ ist in der Einheitenliste des Rechenstands (`EINHEITEN`) neu und kommt beim Zusammenführen dazu. Ohne diesen Eintrag weist der Rechenstand die Luftmengen ab. Weitere neue Einheiten braucht LUE-03 nicht.
 
 **Unwucht.** Sie wird dort gemeldet, wo sie entsteht:
 
@@ -104,7 +104,6 @@ cargo test --locked --offline --release -p kionov-plan lueftung::
 - Kein Nachweis nach einer Norm und keine fachliche Freigabe. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus. Die Gegenrechnung im Test ersetzt sie nicht.
 - Ob der Platz für eine offene Verbindung im Modell vorhanden ist, prüft das Programm nicht.
 - Die Auslässe und Netze aus LUE-01 und LUE-02 werden noch nicht mit den Sollwerten verglichen.
-- „m³/h“ sollte als Einheit in den gemeinsamen Rechenstand aufgenommen werden. Danach entfällt die Bezugszeit.
 - Gespeichert werden die Eingaben. Den Rechenstand bildet das Fenster nach dem Öffnen neu, sein Archiv fasst höchstens 400 Läufe.
 - Der Raumschlüssel eines nicht benannten Raums hängt an seinen Wänden. Nach einem Umbau kann deshalb eine Zuordnung von Hand nötig sein.
 - Planblatt, PDF und IFC enthalten die Luftmengen noch nicht.

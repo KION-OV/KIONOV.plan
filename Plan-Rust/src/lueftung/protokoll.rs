@@ -33,7 +33,6 @@ pub(super) fn rechenstand(ui: &mut Ui, b: &Bild, key: &str) {
                 l.programmversion,
                 l.id.chars().take(12).collect::<String>()
             )));
-            ui.label(txt("Mengen stehen hier als m³ je Stunde Bezugszeit."));
             Grid::new("luft-eingaben")
                 .striped(true)
                 .num_columns(3)
@@ -65,7 +64,6 @@ fn bezeichnung(key: &str) -> String {
             .ok()
     });
     let raum = match key.rsplit('/').next().unwrap_or(key) {
-        "bezug" => "Bezugszeit",
         "da" => "Raum im Modell",
         "zu" => "Zuluft",
         "ab" => "Abluft",
