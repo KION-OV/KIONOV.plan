@@ -314,12 +314,14 @@ fn moebel_nur_aktives_geschoss() -> Result<(), String> {
     Ok(())
 }
 
-/// Haus am Hof mit ausgestattetem Fenster, Fußbodenaufbau, Stütze und Luftraum.
+/// Haus am Hof mit ausgestattetem Fenster, Fußbodenaufbau, Stütze, Fassade und
+/// Luftraum.
 fn ausgestattet() -> Plan {
     let mut p = crate::teilgeschoss::plattentest::haus_ohne_decken();
     fenster_ausstatten(&mut p);
     fussboden(&mut p);
     stuetze(&mut p);
+    fassade(&mut p);
     crate::teilgeschoss::Auftrag::Bereich {
         art: crate::teilgeschoss::Art::Luftraum,
         ebene: 0,
@@ -354,6 +356,13 @@ fn stuetze(p: &mut Plan) {
     }
     .ausfuehren(p)
     .unwrap();
+}
+/// BIM-15: Bekleidung vor der Wand mit dem ausgestatteten Fenster.
+fn fassade(p: &mut Plan) {
+    let wand = p.doc.items.iter().find(|i| i.id == 21).unwrap().host;
+    crate::fassade::auftrag::Auftrag::Anlegen { wand, typ: "FA-01".into(), seite: None }
+        .ausfuehren(p)
+        .unwrap();
 }
 /// Körper, Scheiben, freie Dreiecke, Platten und Bodenflächen als Zahlenfolge.
 fn abdruck(s: &Scene) -> Vec<u32> {
@@ -418,11 +427,12 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 4] = [
+    let felder: [(&str, fn(&mut Book)); 5] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
         ("tragwerk", |b| b.tragwerk = Default::default()),
         ("teilebenen", |b| b.teilebenen = Default::default()),
+        ("fassaden", |b| b.fassaden = Default::default()),
     ];
     for single in [false, true] {
         p.view.single = single;
