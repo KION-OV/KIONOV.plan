@@ -10,8 +10,10 @@ use zeroize::Zeroizing;
 const ENDPOINT: &str = "https://api.openai.com/v1/audio/transcriptions";
 const LIMIT: usize = 32768;
 
+/// Die Fensterprobe zeigt den Dienst immer als nicht eingerichtet. Ihre Bilder
+/// hängen dann nicht vom Schlüssel dieses Rechners ab.
 pub(crate) fn available() -> bool {
-    key().is_ok()
+    crate::fensterprobe::size().is_none() && key().is_ok()
 }
 
 pub(super) fn key() -> Result<Zeroizing<String>, String> {

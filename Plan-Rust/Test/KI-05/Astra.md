@@ -12,7 +12,24 @@ Die Auswahl liegt im Benutzerverzeichnis unter `KIONOV/Plan/ki.json`. Kontodaten
 
 ### Prüfstand der Anbieterwahl
 
-Zwei gezielte Rust-Tests und acht vorhandene Kontotests bestanden unter Windows. Ein simulierter Dienst auf Loopback erhielt den synthetischen Auftrag „Testwand“ ohne Autorisierungsheader. Der Wechsel der Modellkennung sperrte die alte Freigabe. Die Tests nutzten weder ein echtes Sprachmodell noch eine echte Anmeldung. Der erste Desktop-Start, die lokale CAD-Laufzeit im Zeichengespräch und ein externer HTTPS-Dienst bleiben praktisch zu prüfen.
+Zwei gezielte Rust-Tests und acht vorhandene Kontotests bestanden unter Windows. Ein simulierter Dienst auf Loopback erhielt den synthetischen Auftrag „Testwand“ ohne Autorisierungsheader. Der Wechsel der Modellkennung sperrte die alte Freigabe. Die Tests nutzten weder ein echtes Sprachmodell noch eine echte Anmeldung. Die lokale CAD-Laufzeit im Zeichengespräch und ein externer HTTPS-Dienst bleiben praktisch zu prüfen.
+
+### Erster Start und Fensterprobe am 23. Dezember 2026
+
+Ohne `ki.json` öffnet das Programm beim Start **KI und Konto**. Bisher blieb das Fenster dahinter schwarz. Jetzt steht dort der Einstieg mit Navigation, Kopf- und Statuszeile unter der üblichen Abdunklung. Tasten und Text erreichen nur den Dialog. Ein Klick neben den Dialog oder **Esc** schließt ihn, ohne im Einstieg etwas auszulösen. Danach ist der Einstieg bedienbar.
+
+Die [Fensterprobe](../../src/fensterprobe.rs) läuft immer ohne KI. Sie liest weder `ki.json` noch den Kontospeicher und zeigt die API-Transkription unabhängig von `OPENAI_API_KEY` als nicht eingerichtet. Der Dialog des ersten Starts ist als letzte Ansicht **Erststart** enthalten. Liegt **KI und Konto** über einer anderen Ansicht, endet die Probe mit Code 2 und einem Eintrag in `Fehler.txt`. Vorher endete sie auch mit verdeckten Bildern mit Code 0.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `erststart_zeigt_den_einstieg_hinter_dem_dialog_und_sperrt_ihn` in [Kontotests](../../src/konto/tests.rs) | Bestanden bei 1440 × 900, 1280 × 720, 1024 × 620 und 720 × 640. Geprüft sind der sichtbare Einstieg, Strg+K, Strg+J, Strg+N, W, Tab, Texteingabe, Klick und Esc |
+| `probe_laeuft_ohne_ki_und_ohne_konten` in der [Fensterprobe](../../src/fensterprobe.rs) | Bestanden. Auch ein geöffneter Kontodialog startet keinen Zugriff auf Konten |
+| Gesamtlauf im Release-Profil | kionov-plan 1716 bestanden, kein Fehler, 70 übersprungen. Dazu aufmasskern 56, bildkern 18 und geometriekern 50 |
+| Programmstart unter Windows mit leerem Benutzerordner | Der Einstieg ist hinter dem Dialog sichtbar |
+| `--fensterprobe=<Breite> --pruefab=197` mit 1440, 1280, 1024 und 720 | Je 36 Ansichten, Code 0, alle Bilder gesichtet. Zwei Läufe ohne `ki.json`, zwei mit einer gespeicherten Wahl für ChatGPT und Modellserver. Im Benutzerordner entstand keine Datei |
+| `--fensterprobe=1440` ohne Einstiegspunkt | 232 Ansichten, Code 0 |
+
+Die Bilder liegen lokal unter `Test/Fenster` und werden nicht eingecheckt. Eine neue Anmeldung bei ChatGPT aus dem Erststart heraus bleibt eine persönliche Prüfung.
 
 ## Einstieg
 
