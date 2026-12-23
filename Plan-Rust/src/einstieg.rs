@@ -272,6 +272,7 @@ pub(crate) enum Action {
     Luftmengen, // LUE-03
     Luftkanaele, // LUE-04
     Trinkwassernetz, // SAN-01
+    Entwaesserung, // REG-01
     Volumes,
     Gable,
     Turns,
@@ -639,6 +640,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Druckverlust je Strecke, Fließweg und ungünstigste Entnahmestelle"
+        ),
+        cmd!(
+        Action::Entwaesserung,
+        "Dachentwässerung",
+        "",
+        "rect",
+        "Rinnen, Abläufe, Fallrohre, Regenspende und Summen je Fallrohr"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1157,6 +1165,7 @@ impl Plan {
                 self.run_entry_action(Action::Plan);
                 self.trinkwasser_oeffnen()
             }
+            Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
             Action::Turns => self.open_turns(),

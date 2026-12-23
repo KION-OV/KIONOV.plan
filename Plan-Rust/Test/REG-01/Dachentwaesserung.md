@@ -1,6 +1,11 @@
 # REG-01 · Dachentwässerung
 
-Stand 23. Dezember 2026 · nur synthetische Daten · **Übersetzt und getestet.** 15 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler.
+Stand 23. Dezember 2026 · nur synthetische Daten
+
+| Teil | Stand |
+| --- | --- |
+| Rechenkern | **Übersetzt und getestet.** 15 Tests bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. |
+| Bedienoberfläche mit 9 weiteren Tests | **Geschrieben, noch nicht ausgeführt.** Weder übersetzt noch am Bildschirm geprüft. |
 
 ## Umfang
 
@@ -25,9 +30,24 @@ Gespeichert werden die Angaben im neuen Projektteil `book.regenwasser`. Dateien 
 
 Regenspende und Abflussbeiwert brauchen Quelle und Stand der Quelle. Das Programm liefert keine Vorgabewerte. Fehlt ein Wert, bleiben die Flächensummen gültig, und der Abfluss steht als „ungeklärt“ mit Grund im Bericht.
 
-Der Schritt nutzt zwei neue Einheiten des Rechenstands: `l/(s·ha)` für die Regenspende und `l/s` für den Abfluss. Beide müssen in `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs) stehen. Die Dauerstufe geht nicht in die Rechnung ein und steht in der Herkunft der Regenspende.
+Der Schritt nutzt zwei neue Einheiten des Rechenstands: `l/(s·ha)` für die Regenspende und `l/s` für den Abfluss. Beide stehen in `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs). Die Dauerstufe geht nicht in die Rechnung ein und steht in der Herkunft der Regenspende.
 
 Ein Fallrohr darf nur auf ein Dach entwässern, das am Auslauf tiefer liegt als die tiefste angeschlossene Traufe. Damit ist auch ein Kreislauf ausgeschlossen.
+
+## Bedienung
+
+Der Arbeitsbereich „Dachentwässerung“ ist über die Befehlssuche (Strg+K), im Projektbrowser unter „Listen“ und mit Rechtsklick auf ein Dach erreichbar. Er belegt die Fläche neben der Navigation, weil ein schwebendes Fenster den Plan in schmalen Fenstern verdecken würde.
+
+| Teil | Inhalt |
+| --- | --- |
+| [Kopf und Listen](../../src/regenwasser/fenster/uebersicht.rs) | Dachfläche, Fläche ohne Ablauf und Abfluss aller Fallrohre, der nächste sinnvolle Schritt, Summen je Fallrohr, Regenspende und Abflussbeiwerte mit Quelle, offene Stellen und Hinweise |
+| [Zuordnung](../../src/regenwasser/fenster/uebersicht/zuordnung.rs) | Weg jeder Teilfläche bis zum Fallrohr, Rinnen und Abläufe |
+| [Grundriss](../../src/regenwasser/fenster/grundriss.rs) | Teilflächen in der Farbe ihres Fallrohrs, Pfeil in Fließrichtung, Rinnen, Abläufe und Ausläufe. Flächen ohne Ablauf sind rot und beschriftet. Das aktive Geschoss liegt blass darunter. |
+| [Formulare](../../src/regenwasser/fenster/formular.rs) | Eine Änderung nach der anderen. Mit offenem Formular ordnet ein Klick im Grundriss Teilflächen und Abläufe zu oder setzt einen Punkt. |
+
+Jede Änderung ist ein vorhandener Vorgang dieses Moduls oder, beim Ablauf, eine Änderung des Dachmodells. Grundriss und Summen zeigen sie zuerst als Vorschau, der bisherige Wert steht daneben. „Übernehmen“ schreibt genau diese Vorschau als einen Schritt. „Rückgängig“ und Strg+Z nehmen den letzten Schritt aus dem Bereich zurück. Ohne Quelle, Stand oder gültige Zahl bleibt „Übernehmen“ gesperrt, und der Grund steht daneben. Unfertige Eingaben gehen beim Schließen nicht ungefragt verloren.
+
+Beim Bau der Oberfläche fiel ein Fehler im Bericht des Rechenkerns auf: „Gefälle nach oben“ und „unten“ waren vertauscht, weil y im Planblatt nach unten zählt. Er ist behoben und hat einen eigenen Test. Flächen und Abflüsse waren nicht betroffen.
 
 ## Referenzfall von Hand
 
@@ -62,7 +82,7 @@ Gegenprobe über die drei Endpunkte: 30 + 42 + 12 = 84 m² = 60 + 24 m². Abflus
 
 ## Tests
 
-Filter `regenwasser::`, 15 Tests, alle bestanden.
+Filter `regenwasser::`. Diese 15 Tests des Rechenkerns sind bestanden:
 
 | Prüfung | Test |
 | --- | --- |
@@ -78,6 +98,20 @@ Filter `regenwasser::`, 15 Tests, alle bestanden.
 | Vorschau, Rücknahme, Agenteneingang | `vorgang_mit_vorschau_ruecknahme_und_agenteneingang` |
 | Speichern und alte Dateien | `angaben_ueberstehen_speichern_und_alte_dateien_bleiben_lesbar` |
 
+Diese 9 Tests sind geschrieben, noch nicht ausgeführt. Die Bedientests arbeiten mit Zeiger, Mausrad und Tastatur im ganzen Fenster:
+
+| Prüfung | Test |
+| --- | --- |
+| Vorschlag, Regenspende und Beiwert mit Quelle, 2,943 l/s, Vorschau und Rücknahme | `vom_vorschlag_bis_zum_abfluss_mit_vorschau_und_ruecknahme` |
+| Teilfläche und Ablauf im Grundriss zuordnen, Strg+Z | `zuordnung_im_grundriss_mit_strg_z` |
+| Fläche ohne Ablauf sichtbar und anschließbar | `flaeche_ohne_ablauf_ist_sichtbar_und_laesst_sich_anschliessen` |
+| Neuer Ablauf im Dachmodell als ein Schritt | `neuer_ablauf_entsteht_im_dachmodell_und_ist_ein_schritt` |
+| Rückfrage bei unfertigen Eingaben, Zahl mit Tausenderpunkt | `ungesicherte_eingaben_halten_den_bereich_offen` |
+| 1440, 1280, 1024 und 720 Pixel Breite | `bedienung_ist_in_jeder_fenstergroesse_erreichbar` |
+| Projekt ohne Dach | `ohne_dach_fuehrt_der_bereich_zum_dachwerkzeug` |
+| Rechtsklick am Dach | `rechtsklick_am_dach_oeffnet_den_bereich_an_dieser_flaeche` |
+| Himmelsrichtung im Bericht | `fliessrichtung_heisst_wie_im_grundriss_sichtbar` |
+
 ## Grenzen
 
 - Das Wasser höherer Dächer wird ohne Laufzeit und Verzögerung addiert.
@@ -89,7 +123,9 @@ Filter `regenwasser::`, 15 Tests, alle bestanden.
 
 ## Offen
 
-- `l/s` und `l/(s·ha)` fehlen in diesem Stand noch in der Einheitenliste des Rechenstands. Erst ergänzen, dann übersetzen, Tests ausführen und Befunde nachziehen.
-- Eine Oberfläche fehlt. Auswertung, Vorschau und Vorgänge sind bisher nur über die Schnittstelle erreichbar.
+- Die Oberfläche übersetzen, ihre Tests ausführen und die vier Fensterbreiten am Bildschirm ansehen.
+- „Rückgängig“ reicht im Bereich genau einen Schritt zurück. Ältere Schritte nimmt Strg+Z nach dem Schließen zurück.
+- Das Ziel eines Fallrohrs auf ein tieferes Dach hat noch keinen eigenen Bedientest.
+- Der KI-Agent kann die Vorgänge noch nicht aufrufen. Der JSON-Eingang ist vorhanden, aber nicht angebunden.
 - Der Rechenstand wird wie bei RECH-01 nicht im Projekt gespeichert, sondern aus den gespeicherten Angaben neu gebildet.
 - Die fachliche Gegenprobe durch eine Person steht aus. Eine Freigabe ist nicht erteilt.

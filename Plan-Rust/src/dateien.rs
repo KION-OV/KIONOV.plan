@@ -360,6 +360,7 @@ impl Plan {
             || self.analysis.pending()
             || self.office.pending()
             || self.regeln.pending() // EUR-03
+            || self.entwaesserung.pending() // REG-01
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()
