@@ -49,6 +49,7 @@ fields! {
     Blender(blender : crate::blender::Austausch) => "Blender-Varianten", // CAD-12
     Regelwerk(regelwerk : crate::regelwerk::Regelwerk) => "Regelprofile", // EUR-03
     Lueftung(lueftung : crate::lueftung::Lueftung) => "Luftmengen", // LUE-03
+    Trinkwasser(trinkwasser : crate::trinkwasser::Kennwerte) => "Trinkwasser", // SAN-01
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",
     Scans(scans : crate::laserscan::Register) => "Scanstandorte",
