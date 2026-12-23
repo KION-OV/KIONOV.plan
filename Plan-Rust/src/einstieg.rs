@@ -642,15 +642,15 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Lüftung: freier Querschnitt, Einzelwiderstände, Geschwindigkeit und Druckverlust je Strang"
-        ),
-        cmd!(
+    ),
+    cmd!(
         Action::Trinkwassernetz,
         "Trinkwassernetz",
         "",
         "rect",
         "Druckverlust je Strecke, Fließweg und ungünstigste Entnahmestelle"
-        ),
-        cmd!(
+    ),
+    cmd!(
         Action::Entwaesserung,
         "Dachentwässerung",
         "",
