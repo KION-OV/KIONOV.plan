@@ -12,6 +12,9 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
+mod bezug;
+pub(super) use bezug::Weg;
+
 const MAX_ZUORDNUNGEN: usize = 2_000_000;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +73,7 @@ pub(super) struct Objekt {
     felder: Vec<Feld>,
     saetze: Vec<u32>,
     typ: Option<usize>,
+    bezug: bezug::Bezug,
 }
 /// Ein zutreffender Eigenschaftssatz mit den Angaben, die für das Bauteil gelten.
 pub(super) struct Fund<'a> {
@@ -86,6 +90,7 @@ pub(crate) struct Modell {
     pub(super) einheiten: Einheiten,
     saetze: HashMap<u32, Satz>,
     eigenschaften: HashMap<u32, Eigenschaft>,
+    bezuege: bezug::Bezuege,
 }
 
 #[derive(Clone, Copy)]
@@ -95,6 +100,8 @@ enum Rolle {
     FremderSatz,
     Eigenschaft,
     Beziehung,
+    /// Material, Klassifikation und Zugehörigkeit, siehe [`bezug`].
+    Bezug,
     Einheit,
     Sonst,
 }
@@ -114,6 +121,7 @@ fn rolle(schema: &str, klasse: &str) -> Rolle {
         | "IFCMEASUREWITHUNIT"
         | "IFCDERIVEDUNIT"
         | "IFCDERIVEDUNITELEMENT" => Rolle::Einheit,
+        _ if bezug::gemeint(klasse) => Rolle::Bezug,
         _ if ist("IfcObjectDefinition") => attribute_names_for_schema(schema, klasse)
             .map_or(Rolle::Sonst, |n| Rolle::Objekt(n, ist("IfcTypeObject"))),
         _ if ist("IfcPropertySetDefinition") => Rolle::FremderSatz,
@@ -289,6 +297,7 @@ impl Modell {
             einheiten: Einheiten::default(),
             saetze: HashMap::new(),
             eigenschaften: HashMap::new(),
+            bezuege: bezug::Bezuege::default(),
         };
         let mut rollen = HashMap::<&str, (Rolle, String)>::new();
         let mut schritte = HashMap::<u32, usize>::new();
@@ -331,6 +340,7 @@ impl Modell {
                         felder: t.iter().take(namen.len()).map(feld).collect(),
                         saetze,
                         typ: None,
+                        bezug: bezug::Bezug::default(),
                     });
                 }
                 Rolle::Satz => {
@@ -381,6 +391,7 @@ impl Modell {
                         angaben.push((teile, saetze));
                     }
                 }
+                Rolle::Bezug => m.bezuege.merken(&m.schema, id, klasse, &t),
                 Rolle::Einheit if klasse == "IFCPROPERTYENUMERATION" => {
                     if let Some(einheit) = verweis(t.get(2)) {
                         auswahl_einheiten.insert(id, einheit);
@@ -391,6 +402,7 @@ impl Modell {
             }
         }
         m.einheiten.abschliessen();
+        m.bezuege.abschliessen(&schritte, &mut m.objekte, stop)?;
         let mut zuordnungen = 0usize;
         for (teile, saetze) in angaben {
             zuordnungen = zuordnungen.saturating_add(teile.len().saturating_mul(saetze.len()));

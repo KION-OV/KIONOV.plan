@@ -29,8 +29,30 @@ pub(super) fn reply(bytes: &[u8]) -> Result<Reply, String> {
     }
     serde_json::from_slice(bytes).map_err(|e| format!("Keine gültige Rückmeldung. {e}"))
 }
-fn door_id(b: &Book, id: u32, kind: &str) -> String {
-    crate::ifc::global_id(&b.meta.uid, kind, &b.identity.part("item", id))
+/// Dieselbe GlobalId wie im IFC-Export. Nur damit finden BCF-Themen ihr Blatt.
+pub(super) fn bauteil_id(b: &Book, id: u32, kind: &str) -> String {
+    crate::ifc::global_id(&b.meta.uid, kind, &b.identity.key(&format!("item/{id}")))
+}
+/// Ältere Pakete nennen zu BCF-Themen kein Blatt. Eine bereits übergebene
+/// Fassung bleibt unverändert, weil sich Rückmeldungen auf sie beziehen.
+fn uebergeben(index: Index, b: &Book) -> Index {
+    let alt = b
+        .field
+        .deliveries
+        .iter()
+        .find(|i| i.manifest == index.manifest);
+    let Some(alt) = alt else { return index };
+    let mut ohne = index.clone();
+    for (p, q) in ohne.points.iter_mut().zip(&alt.points) {
+        if q.page.is_none() && p.key.starts_with("BCF/") {
+            p.page = None;
+        }
+    }
+    if ohne == *alt {
+        ohne
+    } else {
+        index
+    }
 }
 fn points(d: &Doc, b: &Book) -> Result<(Vec<Point>, Option<Vec<u8>>), String> {
     let (topics, bcf) = b.references.site_bcf()?;
@@ -44,7 +66,7 @@ fn points(d: &Doc, b: &Book) -> Result<(Vec<Point>, Option<Vec<u8>>), String> {
                 crate::kern::Kind::Window => "WINDOW",
                 _ => continue,
             };
-            lookup.insert(door_id(b, w.id, kind), (ix, w.id));
+            lookup.insert(bauteil_id(b, w.id, kind), (ix, w.id));
         }
     }
     let mut pts = vec![];
@@ -124,6 +146,7 @@ impl Prepared {
             pages,
             points,
         };
+        let index = uebergeben(index, b);
         index.validate()?;
         if let Some(reason) = index.stale(d, b) {
             return Err(format!(
@@ -212,7 +235,7 @@ impl Plan {
         self.sheets = Default::default();
         self.book.meta.door_mm = 950;
         self.book.meta.date = "2026-12-10".into();
-        let object = door_id(&self.book, 13, "DOOR");
+        let object = bauteil_id(&self.book, 13, "DOOR");
         self.book.references.site_sample(object);
         let (base, files) = self.book.sheets.site_frozen(&self.doc, &self.book)?;
         self.book.sheets = base;

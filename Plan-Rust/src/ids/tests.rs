@@ -6,6 +6,7 @@ use super::{
 };
 use std::sync::atomic::AtomicBool;
 
+mod bezuege;
 mod einheiten;
 mod lesen;
 mod regeln;
@@ -197,7 +198,7 @@ fn fuenf_zustaende_bleiben_unterscheidbar() {
         eigenschaft(label, "Probe", "FireRating", &wert("R60")),
         eigenschaft(label, "Probe", "FireRating", &wert("R90")),
         eigenschaft(label, "Probe", "Hersteller", ""),
-        "<ids:material/>".into(),
+        r#"<ids:material cardinality="optional"/>"#.into(),
         eigenschaft(
             r#"dataType="IFCPOWERMEASURE""#,
             "Probe",
@@ -243,7 +244,12 @@ fn nicht_unterstuetzt_und_ungeklaert_zaehlen_nie_als_erfuellt() {
     let spec =
         |regeln: &str| pruefe(&d, &spezifikation("", &klasse("IFCWALL"), regeln)).specs[0].gesamt;
     assert_eq!(spec(&gut), Gesamt::Erfuellt);
-    for teil in ["material", "classification", "partOf", "unbekannt"] {
+    for teil in [
+        r#"material cardinality="optional""#,
+        "classification",
+        "partOf",
+        "unbekannt",
+    ] {
         assert_eq!(
             spec(&format!("{gut}<ids:{teil}/>")),
             Gesamt::Unvollstaendig,

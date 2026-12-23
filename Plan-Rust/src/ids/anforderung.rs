@@ -4,9 +4,12 @@
 use super::{
     kurz,
     leser::{Knoten, Raum},
+    modell::Weg,
     muster::Muster,
     wert::{beispiel, Einschraenkung, Grenze, Ist, Vorgabe},
 };
+
+mod bezuege;
 
 const MAX_SPEZIFIKATIONEN: usize = 256;
 const MAX_FORDERUNGEN: usize = 64;
@@ -45,6 +48,20 @@ pub(super) enum Forderung {
         name: Vorgabe,
         wert: Option<Vorgabe>,
     },
+    /// Klassifikation. Der Wert ist der Code innerhalb des Systems.
+    Einordnung {
+        system: Vorgabe,
+        wert: Option<Vorgabe>,
+    },
+    Material {
+        wert: Option<Vorgabe>,
+    },
+    /// `partOf`. Ohne Weg zählen alle Beziehungen, die IDS dafür vorsieht.
+    TeilVon {
+        klasse: Vorgabe,
+        typ: Option<Vorgabe>,
+        weg: Option<Weg>,
+    },
     NichtUnterstuetzt {
         art: String,
         grund: String,
@@ -62,15 +79,28 @@ impl Forderung {
             v.as_ref()
                 .map_or_else(String::new, |v| format!(" = {}", v.anzeige()))
         };
+        let klasse = |name: &Vorgabe, typ: &Option<Vorgabe>| match typ {
+            Some(t) => format!("{} · Typ {}", name.anzeige(), t.anzeige()),
+            None => name.anzeige(),
+        };
         match self {
-            Self::Klasse { name, typ } => match typ {
-                Some(t) => format!("{} · Typ {}", name.anzeige(), t.anzeige()),
-                None => name.anzeige(),
-            },
+            Self::Klasse { name, typ } => klasse(name, typ),
             Self::Eigenschaft {
                 satz, name, wert, ..
             } => format!("{}.{}{}", satz.anzeige(), name.anzeige(), soll(wert)),
             Self::Attribut { name, wert } => format!("Attribut {}{}", name.anzeige(), soll(wert)),
+            Self::Einordnung { system, wert } => {
+                format!("Klassifikation {}{}", system.anzeige(), soll(wert))
+            }
+            Self::Material { wert } => format!("Material{}", soll(wert)),
+            Self::TeilVon {
+                klasse: name,
+                typ,
+                weg,
+            } => {
+                let weg = weg.map_or_else(String::new, |w| format!(" ({})", w.text()));
+                format!("Teil von {}{weg}", klasse(name, typ))
+            }
             Self::NichtUnterstuetzt { art, .. } => art.clone(),
         }
     }
@@ -273,9 +303,14 @@ fn regel(k: &Knoten) -> Regel {
             Some("IDS 1.0 verbietet Eigenschaften nur im Ganzen, ohne Datentyp und Wert.".into())
         }
         (Forderung::Eigenschaft { datentyp: None, .. }, Anzahl::Optional)
-        | (Forderung::Attribut { wert: None, .. }, Anzahl::Optional) => Some(
+        | (Forderung::Attribut { wert: None, .. }, Anzahl::Optional)
+        | (Forderung::Einordnung { wert: None, .. }, Anzahl::Optional)
+        | (Forderung::Material { wert: None }, Anzahl::Optional) => Some(
             "Eine optionale Angabe ohne Datentyp oder Sollwert enthält nichts Prüfbares.".into(),
         ),
+        (Forderung::TeilVon { .. }, Anzahl::Optional) => {
+            Some("IDS 1.0 sieht für Beziehungen (partOf) keine optionale Vorgabe vor.".into())
+        }
         _ => None,
     });
     if let Some(grund) = grund {
@@ -309,18 +344,9 @@ fn forderung(k: &Knoten, regel: bool) -> Forderung {
         "entity" => ("Klasse", klasse(k, regel)),
         "property" => ("Eigenschaft", eigenschaft(k, regel)),
         "attribute" => ("Attribut", attribut(k, regel)),
-        "classification" => (
-            "Klassifikation",
-            Err("Klassifikationen werden hier nicht geprüft.".into()),
-        ),
-        "material" => (
-            "Material",
-            Err("Materialien werden hier nicht geprüft.".into()),
-        ),
-        "partOf" => (
-            "Beziehung zu einem Ganzen",
-            Err("Beziehungen (partOf) werden hier nicht geprüft.".into()),
-        ),
+        "classification" => ("Klassifikation", bezuege::einordnung(k, regel)),
+        "material" => ("Material", bezuege::material(k, regel)),
+        "partOf" => ("Beziehung zu einem Ganzen", bezuege::teil_von(k, regel)),
         _ => return fremd(),
     };
     ergebnis.unwrap_or_else(|grund| {
