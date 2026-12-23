@@ -5,7 +5,40 @@ use super::*;
 const RAUMFLAECHE: f64 = 1.3;
 /// Kleinster Abstand zwischen Boden und Decke eines Raums.
 const RAUMHOEHE: f64 = 1.8;
+/// Anteil der Punkte, der je Rand nicht zur Größe einer Fläche zählt.
+const RANDANTEIL: f64 = 0.02;
 
+/// Breite, auf der die Punkte einer Messfläche tatsächlich liegen, quer zu ihrer
+/// längsten Richtung. Das umschließende Rechteck der Fläche taugt dafür nicht:
+/// Es folgt den Achsen des Scans. In einem schräg stehenden Raum wäre ein
+/// schmaler Balken fast so breit wie das Zimmer, und schon wenige Streupunkte
+/// machten aus zwei Rohren eine Wand.
+fn schmale_seite(f: &Face, punkte: &[V]) -> f64 {
+    let (u, v) = (V::from(f.u), V::from(f.v));
+    let q = punkte
+        .iter()
+        .map(|p| [p.dot(&u), p.dot(&v)])
+        .collect::<Vec<_>>();
+    let n = q.len().max(1) as f64;
+    let m = [0, 1].map(|k| q.iter().map(|p| p[k]).sum::<f64>() / n);
+    let summe = |i: usize, j: usize| q.iter().map(|p| (p[i] - m[i]) * (p[j] - m[j])).sum::<f64>();
+    let winkel = (2. * summe(0, 1)).atan2(summe(0, 0) - summe(1, 1)) / 2.;
+    let (s, c) = winkel.sin_cos();
+    let breite = |x: f64, y: f64| {
+        let mut l = q
+            .iter()
+            .map(|p| (p[0] - m[0]) * x + (p[1] - m[1]) * y)
+            .collect::<Vec<_>>();
+        l.sort_unstable_by(f64::total_cmp);
+        let k = (l.len() as f64 * RANDANTEIL) as usize;
+        let (Some(a), Some(b)) = (l.get(k), l.len().checked_sub(k + 1).and_then(|i| l.get(i)))
+        else {
+            return 0.;
+        };
+        (b - a) / (1. - 2. * RANDANTEIL)
+    };
+    breite(c, s).min(breite(-s, c))
+}
 /// Messfläche in Koordinaten relativ zum Rechenursprung.
 #[derive(Clone)]
 pub(super) struct Ebene {
@@ -16,14 +49,17 @@ pub(super) struct Ebene {
     min: [f64; 2],
     max: [f64; 2],
     pub(super) rms: f64,
+    /// Belegte Breite quer zur längsten Richtung.
+    pub(super) schmal: f64,
     pub(super) gross: bool,
     pub(super) flach: bool,
     pub(super) stehend: bool,
 }
 type Rahmen = [[f64; 2]; 2];
 impl Ebene {
-    pub(super) fn neu(f: &Face, ursprung: V) -> Self {
-        let g = f.size();
+    /// `punkte` sind die Messpunkte der Fläche relativ zum Rechenursprung.
+    pub(super) fn neu(f: &Face, ursprung: V, punkte: &[V]) -> Self {
+        let schmal = schmale_seite(f, punkte);
         Self {
             o: V::from(f.origin) - ursprung,
             n: V::from(f.normal),
@@ -32,7 +68,8 @@ impl Ebene {
             min: f.min,
             max: f.max,
             rms: f.rms,
-            gross: g[0] >= RAUMFLAECHE && g[1] >= RAUMFLAECHE,
+            schmal,
+            gross: schmal >= RAUMFLAECHE,
             flach: f.slope() <= 5.,
             stehend: f.slope() >= 80.,
         }

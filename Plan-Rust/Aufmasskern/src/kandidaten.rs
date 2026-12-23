@@ -382,14 +382,18 @@ pub fn suche(
     let mut ebenen = Vec::new();
     for f in faces {
         f.validate()?;
-        let e = Ebene::neu(f, ursprung);
-        let g = f.size();
-        for row in &f.rows {
-            let i = *index
-                .get(row)
-                .ok_or("Messpunkt der Fläche fehlt im Ausgangsscan.")?;
-            // Schmale Streifen können auf einem Rohr liegen und bleiben im Spiel.
-            eben[i] |= !e.gross && g[0].min(g[1]) >= 0.15;
+        let ids = f
+            .rows
+            .iter()
+            .map(|row| index.get(row).copied())
+            .collect::<Option<Vec<_>>>()
+            .ok_or("Messpunkt der Fläche fehlt im Ausgangsscan.")?;
+        let e = Ebene::neu(f, ursprung, &ids.iter().map(|&i| p[i]).collect::<Vec<_>>());
+        // Schmale Streifen können auf einem Rohr liegen und bleiben im Spiel.
+        if !e.gross && e.schmal >= 0.15 {
+            for i in ids {
+                eben[i] = true;
+            }
         }
         ebenen.push(e);
     }
