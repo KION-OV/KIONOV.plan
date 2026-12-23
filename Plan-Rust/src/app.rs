@@ -850,6 +850,7 @@ impl Plan {
         record: bool,
     ) {
         crate::querschnitt::follow_links(&d, &mut book);
+        crate::tragangaben::abgleichen(&mut book); // STR-01
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
