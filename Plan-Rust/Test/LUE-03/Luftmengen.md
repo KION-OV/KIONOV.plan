@@ -29,7 +29,7 @@ Das Modul nutzt den gemeinsamen Rechenstand ([RECH-01](../RECH-01/Rechenstand.md
 | `raum_…` | Raumluftbilanz | Zu + Über ein − Ab − Über aus = Saldo |
 | `geschoss_…` | Luftbilanz am Geschoss | Dieselbe Bilanz über alle Räume. Wege innerhalb des Geschosses heben sich auf. |
 
-**Einheiten.** Eingaben, Zwischenwerte und Ergebnisse stehen durchgehend in m³/h, ohne Umrechnung. Benutzt werden „m³/h“, „m²“ (Raumfläche) und „1“ (Raum und Weg im Modell vorhanden). „m³/h“ ist in der Einheitenliste des Rechenstands (`EINHEITEN`) neu und kommt beim Zusammenführen dazu. Ohne diesen Eintrag weist der Rechenstand die Luftmengen ab. Weitere neue Einheiten braucht LUE-03 nicht.
+**Einheiten.** Eingaben, Zwischenwerte und Ergebnisse stehen durchgehend in m³/h, ohne Umrechnung. Benutzt werden „m³/h“, „m²“ (Raumfläche) und „1“ (Raum und Weg im Modell vorhanden).
 
 **Unwucht.** Sie wird dort gemeldet, wo sie entsteht:
 
@@ -81,22 +81,22 @@ cargo test --locked --offline --release -p kionov-plan lueftung::
 
 | Test | Prüft | Ergebnis |
 | --- | --- | --- |
-| `referenzgeschoss_mit_vorschau_uebernahme_und_ruecknahme` | **Abnahme.** Referenzfall oben, Vorschau ohne Planänderung, eine Eingaberevision je Schritt, Herkunft und Zwischenwerte im Lauf, Rücknahme, Wiederholung, Speichern und Laden | offen |
-| `gegenrechnung_mit_gleichungssystem` | **Unabhängige Gegenrechnung.** 20 wiederholbar erzeugte Fälle mit 4 bis 19 Räumen auf zwei Geschossen und einem belegten Zusatzweg. Die Wegmengen löst ein Gaußverfahren im Test, Raum- und Geschosswerte entstehen direkt aus den Eingaben. Zulässige Abweichung 0,000001 m³/h. | offen |
-| `raum_ohne_ueberstroemweg_traegt_die_unwucht` | **Grenzfall.** 25 m³/h Zuluft ohne Überströmweg erscheinen am Raum und am Geschoss, nicht an den ausgeglichenen Nachbarn. | offen |
-| `ringstroemung_bleibt_ohne_belegte_menge_offen` | **Grenzfall.** Vier Räume im Kreis: offen, mit 20 m³/h eindeutig ohne Umlauf, mit 70 m³/h Umlauf 20 m³/h | offen |
-| `unwucht_im_verbund_wird_verortet` | 10 m³/h Überschuss in einem von zwei Verbünden | offen |
-| `belegte_menge_die_nicht_passt_zeigt_beide_raeume` | +7,5 und −7,5 m³/h an den Räumen bei ausgeglichenem Geschoss | offen |
-| `fehlende_werte_bleiben_offen` | Fehlende Abluft, Raum ohne Angaben, belegte Null, Eingaberevision je Wert | offen |
-| `geschosswechsel_zaehlt_an_beiden_geschossen` | 60 m³/h über ein Treppenauge | offen |
-| `aenderung_rechnet_nur_betroffene_schritte_neu` | Unbeteiligte Räume und Geschosse bleiben gültig. Jeder gespeicherte Lauf lässt sich bitgleich wiederholen. | offen |
-| `geaendertes_modell_loescht_keine_eingaben` | Geänderte Raumfläche, fehlender Raum und Zuordnung | offen |
-| `geloeschte_tuer_wird_am_weg_gemeldet` | Gelöschte Tür und ihre Rücknahme | offen |
-| `eingaben_werden_geprueft` | Negative und ungültige Werte, fehlende Quelle, doppelte Tür, Haustür | offen |
-| `agent_und_fenster_nutzen_denselben_entwurf` | JSON-Auftrag bleibt bis zur Übernahme Vorschau. Unbekannte Aufträge werden abgewiesen. | offen |
-| `felder_uebernehmen_nur_geaenderte_mengen` | Zahleneingabe und Zuordnung der Quelle | offen |
-| `alte_dateien_ohne_luftmengen_bleiben_lesbar` | Projektdatei ohne das neue Feld | offen |
-| `zahlen_und_namen_sind_lesbar` | Anzeige mit Komma, Vorzeichen und Raumnamen | offen |
+| `referenzgeschoss_mit_vorschau_uebernahme_und_ruecknahme` | **Abnahme.** Referenzfall oben, Vorschau ohne Planänderung, eine Eingaberevision je Schritt, Herkunft und Zwischenwerte im Lauf, Rücknahme, Wiederholung, Speichern und Laden | bestanden |
+| `gegenrechnung_mit_gleichungssystem` | **Unabhängige Gegenrechnung.** 20 wiederholbar erzeugte Fälle mit 4 bis 19 Räumen auf zwei Geschossen und einem belegten Zusatzweg. Die Wegmengen löst ein Gaußverfahren im Test, Raum- und Geschosswerte entstehen direkt aus den Eingaben. Zulässige Abweichung 0,000001 m³/h. | bestanden |
+| `raum_ohne_ueberstroemweg_traegt_die_unwucht` | **Grenzfall.** 25 m³/h Zuluft ohne Überströmweg erscheinen am Raum und am Geschoss, nicht an den ausgeglichenen Nachbarn. | bestanden |
+| `ringstroemung_bleibt_ohne_belegte_menge_offen` | **Grenzfall.** Vier Räume im Kreis: offen, mit 20 m³/h eindeutig ohne Umlauf, mit 70 m³/h Umlauf 20 m³/h | bestanden |
+| `unwucht_im_verbund_wird_verortet` | 10 m³/h Überschuss in einem von zwei Verbünden | bestanden |
+| `belegte_menge_die_nicht_passt_zeigt_beide_raeume` | +7,5 und −7,5 m³/h an den Räumen bei ausgeglichenem Geschoss | bestanden |
+| `fehlende_werte_bleiben_offen` | Fehlende Abluft, Raum ohne Angaben, belegte Null, Eingaberevision je Wert | bestanden |
+| `geschosswechsel_zaehlt_an_beiden_geschossen` | 60 m³/h über ein Treppenauge | bestanden |
+| `aenderung_rechnet_nur_betroffene_schritte_neu` | Unbeteiligte Räume und Geschosse bleiben gültig. Jeder gespeicherte Lauf lässt sich bitgleich wiederholen. | bestanden |
+| `geaendertes_modell_loescht_keine_eingaben` | Geänderte Raumfläche, fehlender Raum und Zuordnung | bestanden |
+| `geloeschte_tuer_wird_am_weg_gemeldet` | Gelöschte Tür und ihre Rücknahme | bestanden |
+| `eingaben_werden_geprueft` | Negative und ungültige Werte, fehlende Quelle, doppelte Tür, Haustür | bestanden |
+| `agent_und_fenster_nutzen_denselben_entwurf` | JSON-Auftrag bleibt bis zur Übernahme Vorschau. Unbekannte Aufträge werden abgewiesen. | bestanden |
+| `felder_uebernehmen_nur_geaenderte_mengen` | Zahleneingabe und Zuordnung der Quelle | bestanden |
+| `alte_dateien_ohne_luftmengen_bleiben_lesbar` | Projektdatei ohne das neue Feld | bestanden |
+| `zahlen_und_namen_sind_lesbar` | Anzeige mit Komma, Vorzeichen und Raumnamen | bestanden |
 
 ## Grenzen und offene Punkte
 
