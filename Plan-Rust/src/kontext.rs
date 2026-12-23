@@ -407,6 +407,7 @@ impl Plan {
             }
             self.kontext_ausbau(ui, p); // BIM-17
             self.kontext_luft(ui, p); // LUE-03
+            self.kontext_heizlast(ui, p); // HEI-01
             self.kontext_bewegung_raum(ui, p); // BAA-01
         }
         // BIM-11: Raum als Luftraum oder Teilgeschoss, vorhandene Bereiche ändern.

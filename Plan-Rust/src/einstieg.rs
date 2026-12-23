@@ -276,6 +276,7 @@ pub(crate) enum Action {
     Trinkwassernetz, // SAN-01
     Tragwerkslauf, // STR-10
     Entwaesserung, // REG-01
+    Heizlast, // HEI-01
     Volumes,
     Gable,
     Turns,
@@ -636,6 +637,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Zu-, Ab- und Überströmung je Raum und Geschoss bilanzieren"
+    ),
+    // HEI-01
+    cmd!(
+        Action::Heizlast,
+        "Heizlast",
+        "",
+        "rect",
+        "Wärmeströme je Raum durch Hülle und Luftwechsel bilanzieren"
     ),
     cmd!(
         Action::Luftkanaele,
@@ -1189,6 +1198,11 @@ impl Plan {
                 self.trinkwasser_oeffnen()
             }
             Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
+            // HEI-01
+            Action::Heizlast => {
+                self.run_entry_action(Action::Plan);
+                self.heizlast_oeffnen(None)
+            }
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
             Action::Turns => self.open_turns(),

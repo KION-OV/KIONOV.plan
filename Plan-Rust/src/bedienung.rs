@@ -768,6 +768,7 @@ impl Plan {
         self.luft_fenster(c); // LUE-03
         self.trinkwasser_fenster(c); // SAN-01
         self.tragwerkslauf_fenster(c); // STR-10
+        self.heizlast_fenster(c); // HEI-01
         self.bewegung_fenster(c); // BAA-01
         // BIM-11
         self.teilgeschoss_fenster(c);
