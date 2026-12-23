@@ -198,6 +198,7 @@ pub struct Plan {
     pub(crate) decke: crate::platte::decke::werkzeug::Werkzeug,
     pub(crate) stuetze: crate::stuetze::werkzeug::Werkzeug,
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
+    pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
@@ -389,6 +390,7 @@ impl Plan {
             decke: Default::default(),
             stuetze: Default::default(),
             ausbau: Default::default(),
+            barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
             text: Default::default(),
@@ -976,6 +978,7 @@ impl Plan {
         self.files.reset_project();
         self.entry = Default::default();
         self.join = Default::default();
+        self.barrierefrei = Default::default(); // BAA-01
         self.rooms = Default::default();
         self.types = Default::default();
         self.constraints = Default::default();

@@ -400,3 +400,14 @@ pub(crate) fn validate(items: &[Piece], b: Option<&Book>) -> Result<(), String> 
     }
     Ok(())
 }
+
+// BAA-01: Stellfläche und Zuordnung für Bewegungsflächen.
+impl Piece {
+    /// Grundriss des Stücks. Die Kante vom dritten zum vierten Punkt ist die Vorderseite.
+    pub(crate) fn stellflaeche(&self) -> [Pt; 4] {
+        self.ring()
+    }
+    pub(crate) fn sanitaer(&self) -> bool {
+        matches!(self.family, Family::Basin | Family::Toilet | Family::Shower)
+    }
+}
