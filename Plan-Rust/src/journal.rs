@@ -115,6 +115,10 @@ impl Step {
         self.apply(&mut d, &mut b, 0);
         Some((d, b))
     }
+    /// KOD-02: geänderte Felder in `Book`, ohne Zeichnungsobjekte.
+    pub(crate) fn felder(&self) -> Vec<&'static str> {
+        self.meta.felder()
+    }
     pub fn row_count(&self) -> usize {
         self.levels
             .iter()

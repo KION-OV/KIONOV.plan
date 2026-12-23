@@ -38,6 +38,7 @@ mod ebenen;
 mod einstieg;
 mod entwurf;
 mod export;
+mod fachmodelle; // KOD-02
 mod fensterprobe;
 mod flaeche;
 mod folgen;
