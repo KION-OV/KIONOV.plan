@@ -73,6 +73,11 @@ pub(crate) fn check_cut_scene(p: &Plan) -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({"haus":count(false)?,"geschoss":count(true)?}))
 }
 pub(super) fn render_source(p:&Plan)->(Doc,Book){let s=Source::new(p);(s.doc,s.book)}
+/// Zeigt ein Raum im Raumbuch seinen Belag? Nur dann teilt die Szene die Böden
+/// nach Räumen und braucht Raumbuch, Bodenprofile und Bauteilkennungen.
+fn raumbelag(b: &Book) -> bool {
+    b.rooms.linked_labels().any(|(_, _, r)| !r.finish.is_empty())
+}
 struct Source {
     doc: Doc,
     book: Book,
@@ -85,10 +90,15 @@ struct Source {
 impl Source {
     fn new(p: &Plan) -> Self {
         let b = &p.book;
+        let belag = raumbelag(b);
         // Nur die für scene_at und building_scene_with_book benötigten Daten behalten.
+        // Jedes Feld hier gehört auch in `matches`. Neue Bauteile mit 3D-Körper
+        // zusätzlich in den Test `jedes_feld_der_szene_steht_im_auftrag`.
         let book = Book {
             house: b.house.clone(),
-            identity: b.identity.for_levels(),
+            identity: if belag { b.identity.clone() } else { b.identity.for_levels() },
+            rooms: if belag { b.rooms.clone() } else { Default::default() },
+            thresholds: if belag { b.thresholds.clone() } else { Default::default() },
             feet: b.feet.clone(),
             walls: b.walls.clone(),
             windows: b.windows.clone(),
@@ -104,6 +114,10 @@ impl Source {
             cuts: b.cuts.clone(),
             site: b.site.clone(),
             decken: b.decken.clone(),
+            oeffnungen: b.oeffnungen.clone(),
+            ausbau: b.ausbau.clone(),
+            tragwerk: b.tragwerk.clone(),
+            teilebenen: b.teilebenen.clone(),
             ..Book::default()
         };
         Self {
@@ -125,6 +139,7 @@ impl Source {
         result
     }
     fn matches(&self, p: &Plan) -> bool {
+        let belag = raumbelag(&p.book);
         (self.shader_selection || self.sel == p.sel)
             && self.single == (p.view.single && p.book.house.is_some())
             && self.cap == p.bau.cap
@@ -147,6 +162,15 @@ impl Source {
                 ))
             && self.book.site == p.book.site
             && self.book.decken == p.book.decken
+            && self.book.oeffnungen == p.book.oeffnungen
+            && self.book.ausbau == p.book.ausbau
+            && self.book.tragwerk == p.book.tragwerk
+            && self.book.teilebenen == p.book.teilebenen
+            && raumbelag(&self.book) == belag
+            && (!belag
+                || (self.book.rooms == p.book.rooms
+                    && self.book.thresholds == p.book.thresholds
+                    && self.book.identity == p.book.identity))
     }
     fn preview_worthwhile(&self) -> bool {
         if self.single {

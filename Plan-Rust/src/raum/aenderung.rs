@@ -78,6 +78,12 @@ impl Change {
         {
             return None;
         }
+        // Flügel, Kasten und Läden der Öffnung sowie Bekleidung, Laibung und
+        // Fußboden des Geschosses liegen als freie Dreiecke außerhalb der Wand.
+        // Ihre Zahl kann sich ändern, deshalb die Szene neu aufbauen.
+        if b.oeffnungen.zu(edit.after.id).is_some() || b.ausbau.auf_ebene(edit.floor).next().is_some() {
+            return None;
+        }
         let id = edit.wall;
         let h = b.house.as_ref()?;
         if h.active != edit.floor {
