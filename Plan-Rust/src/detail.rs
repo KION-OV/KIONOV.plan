@@ -520,6 +520,9 @@ pub struct Book {
     // DET-01: offene Detailaufträge nach Modelländerungen.
     #[serde(default, skip_serializing_if = "crate::detailauftrag::Register::is_empty")]
     pub(crate) detailauftraege: crate::detailauftrag::Register,
+    // DET-02: eingegebene Freiräume je Fenster. Die Kanten daraus werden berechnet.
+    #[serde(default, skip_serializing_if = "crate::anschlusskante::Freiraeume::is_empty")]
+    pub(crate) freiraeume: crate::anschlusskante::Freiraeume,
     // BIM-18: Befund der Bestandswände und Schäden.
     #[serde(default, skip_serializing_if = "crate::bestand::Bestand::is_empty")]
     pub(crate) bestand: crate::bestand::Bestand,
@@ -584,6 +587,7 @@ impl Book {
         self.feet.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.thresholds.retain(|id,_| all.get(id)==Some(&Kind::Door));
         self.oeffnungen.abgleichen(&all); // BIM-14
+        self.freiraeume.abgleichen(&all); // DET-02
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.windows
             .retain(|id, _| all.get(id) == Some(&Kind::Window));
@@ -603,6 +607,14 @@ impl Book {
             if let Some(v) = self.windows.get(&i.id) {
                 out.windows.insert(i.id, v.clone());
             }
+            // DET-02: Fenstertyp und Freiräume bestimmen die Anschlusskanten mit.
+            if let Some(v) = self.oeffnungen.zu(i.id) {
+                out.oeffnungen.0.insert(i.id, v.clone());
+            }
+        }
+        out.freiraeume = self.freiraeume.auszug(b.members.iter().map(|i| i.id));
+        if let Some(form) = self.volumes.forms.0.get(&b.wall) {
+            out.volumes.forms.0.insert(b.wall, form.clone());
         }
         out
     }
@@ -774,6 +786,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.detailauftraege.pruefe()?; // DET-01
+    book.freiraeume.pruefe()?; // DET-02
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
