@@ -268,7 +268,10 @@ impl Mesh {
     /// Übergrößen gehen vor dem ersten Upload an den bestehenden CPU-Pfad,
     /// niemals nur als Teilbild.
     pub(super) fn within(sc: &Scene, fast: &Preview, limit: u64, budget: u64) -> Option<Self> {
-        let edges = |d: &Deck| d.outline.len() + if d.well.is_some() { 4 } else { 0 };
+        let edges = |d: &Deck| {
+            let luft: usize = d.luft.iter().map(|(ring, _)| ring.len()).sum();
+            d.outline.len() + if d.well.is_some() { 4 } else { 0 } + luft
+        };
         let mut strokes = sc.markers.len().checked_add(sc.lines.len())?;
         // Untere Schranke vor der teureren Zuordnung. Mehr als alle Teile
         // der Öffnungen kann das Zusammenfassen nicht einsparen.
@@ -371,7 +374,10 @@ impl Mesh {
                 .finish
                 .as_ref()
                 .map_or(deck.triangles.len(), |f| f.len());
-            m.faces.reserve(faces * 3 + edges(deck) * 12)?;
+            // Zwei Dreiecke je Kante und Band: Rohdecke und Belagsrand, bei
+            // einer Holzbalkendecke drei Schichten und der Belagsrand.
+            let bands = if deck.holz.is_some() { 4 } else { 2 };
+            m.faces.reserve(faces * 3 + edges(deck) * bands * 6)?;
             m.deck(deck);
             if !fits(&m) {
                 return None;
@@ -481,13 +487,22 @@ impl Mesh {
                 self.tri(t.map(|p| p.z(d.top)), surface);
             }
         }
+        let plain = (d.joint, d.joint, concrete);
+        let slab = d.holz.unwrap_or([(d.low, d.joint, concrete), plain, plain]); // BIM-04
         for (ring, inside) in [
             (d.outline.as_slice(), false),
             (
                 d.well.as_ref().map(|q| q.as_slice()).unwrap_or_default(),
                 true,
             ),
-        ] {
+        ]
+        .into_iter()
+        // BIM-11: Lufträume und Rücksprünge
+        .chain(
+            d.luft
+                .iter()
+                .map(|(ring, inside)| (ring.as_slice(), *inside)),
+        ) {
             let edges = || {
                 ring.iter()
                     .copied()
@@ -501,7 +516,7 @@ impl Mesh {
                     continue;
                 }
                 let light = (e.side() * (-sign / e.len())).dot(V(-0.49, 0.81, 0.));
-                for (lo, hi, rgb) in [(d.low, d.joint, concrete), (d.joint, d.trim_top(), trim)] {
+                for (lo, hi, rgb) in slab.into_iter().chain([(d.joint, d.trim_top(), trim)]) {
                     if hi <= lo {
                         continue;
                     }

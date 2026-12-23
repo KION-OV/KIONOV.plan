@@ -93,7 +93,7 @@ Zwei Dinge trieben den Wert hoch. Jedes Dreieck der Flächen führte seine drei 
 | Reihenfolge | Die Dreiecke bleiben in der bisherigen Reihenfolge. Bei gleicher Tiefe liegt weiter dieselbe Fläche oben. |
 | Prüfung | [Der Bedarf](../../src/raum/gpu/mesh.rs) wird nach dem Zusammenfassen gleicher Bauteile und Ecken bestimmt. Eine untere Schranke weist aussichtslose Szenen vorher ab, der Aufbau bricht bei Überschreitung ab. |
 | Grenze | 320 MiB für die ganze Szene bleiben unverändert, ebenso die Gerätegrenze je Puffer. |
-| Ansichtsdatei | `.kview` erhält Schema 5 mit Ecken, Indizes und Abschnitten. Dateien der Schemata 2 bis 4 bleiben lesbar und werden beim Laden umgestellt. |
+| Ansichtsdatei | `.kview` erhält Schema 5 mit Ecken, Indizes und Abschnitten. Dateien der Schemata 2 bis 4 bleiben lesbar und werden beim Laden umgestellt. Inzwischen gilt [Schema 6](#laibungen-an-lufträumen-und-stirnbänder-der-holzbalkendecke). |
 | Teilaktualisierung | Unverändert. Änderungen an Platten führen wie bisher zum vollständigen Aufbau. |
 
 Kantenkörper, Farben, Auswahl, Maße und Fangpunkte verwenden weiter ihre bisherigen Daten. Der Messmodus schreibt zusätzlich `flaechen_ecken` und `flaechen_bytes`.
@@ -152,7 +152,77 @@ cargo test --release --locked --offline komplex_500000 -- --ignored --nocapture
 - Tatsächlicher Bedarf und Aufbauzeit des Komplexmodells. Das Zusammenlegen kostet beim Aufbau zusätzliche Rechenzeit und vorübergehend Arbeitsspeicher.
 - Zeit bis zur vollständigen Ansicht und p95 der Bildzeit auf der Radeon 780M, am besten mit `--gpu-komplex` und dem Komplexabschnitt aus QA-05.
 - Bildvergleich vor und nach der Änderung für Haus, Büropark und Wohnhaus.
-- Die GPU-Ansicht zeichnet Laibungen an Lufträumen und die Stirnbänder von Holzbalkendecken nicht, die CPU-Ansicht zeichnet sie. Der Unterschied bestand schon vorher und ist hier nicht verändert.
+
+## Laibungen an Lufträumen und Stirnbänder der Holzbalkendecke
+
+23. Dezember 2026 · Die App übersetzt mit allen Tests fehlerfrei. Die Rechenfälle und ein Bildvergleich liefen mit den unveränderten Funktionen in einem kleinen Prüfprogramm. **Der Testlauf der vollständigen App steht aus**, weil auf dem Prüfrechner der Speicherplatz für das Testprogramm fehlte.
+
+### Ursache und Änderung
+
+Die GPU-Ansicht zeichnete nur den Außenrand und das Treppenloch einer Platte, beide in der Betonfarbe. An Lufträumen und Rücksprüngen (BIM-11) fehlten die senkrechten Flächen. Die Stirn einer Holzbalkendecke (BIM-04) erschien als graues Betonband.
+
+| Thema | Umsetzung |
+|---|---|
+| Ränder | [Mesh::deck](../../src/raum/gpu/mesh.rs) zeichnet wie die [CPU-Ansicht](../../src/raum.rs) nacheinander Außenrand, Treppenloch, Lufträume und Rücksprünge. Ein Luftraum zeigt in die Öffnung, ein abgetrennter Plattenteil nach außen. |
+| Schichten | Untersicht, Balkenlage und Beplankung erhalten je ein Band in ihrer Farbe, darüber folgt der Belagsrand. Bänder ohne Höhe entfallen. |
+| Randlinien | Am aktiven Geschoss erhalten auch Lufträume ihre Randlinien. |
+| Bedarf | Die Reservierung zählt die zusätzlichen Kanten und Bänder mit. Die Grenze von 320 MiB bleibt. |
+
+### Gespeicherte Ansichten
+
+Ältere `.kview`-Dateien gelten als veraltet. Die Revision des Projekts ändert sich durch das Programm nicht, und eine passende Datei wurde nach dem Öffnen bisher nicht neu geschrieben. Die fehlenden Flächen wären also bis zum nächsten Speichern geblieben.
+
+- Neue Dateien tragen **Schema 6**. Der Aufbau entspricht Schema 5.
+- Dateien der Schemata 2 bis 5 dienen noch einmal als gesperrte Vorschau. Nach dem Öffnen schreibt die App sie neu. Verworfen werden sie nicht, denn der Ersatz direkt aus der Projektdatei zeigt weniger Geschosse.
+- Beim Speichern der Ansicht fehlten die Bereiche der Lufträume. Die Platte war dort in der Vorschau geschlossen. [Sie werden jetzt übergeben.](../../src/raum/einstieg.rs)
+
+### Referenzfälle von Hand
+
+Rechteckplatte 4 × 6 m ohne Bodenaufbau, Rohdecke von 3,00 bis 3,10 m, Belag bis 3,30 m.
+
+| Fall | Rechnung | Ergebnis |
+|---|---|---:|
+| Luftraum 2 × 2 m, Dreiecke | 8 oben + 8 Kanten · 2 Bänder · 2 | 40 |
+| Luftraum, Speicher | (8 + 16 · 4) · 16 + 120 · 2 Byte | 1.152 + 240 Byte |
+| Laibung mit Normale +y, Beton [146, 166, 178] | Dunkelanteil 0,22 − 0,81 · 0,16 = 0,0904 | [137, 157, 169] |
+| Außenkante mit Normale −y, Beton | Dunkelanteil 0,22 + 0,81 · 0,16 = 0,3496 | [111, 131, 144] |
+| Holzbalkendecke, Dreiecke | 2 oben + 4 Kanten · 4 Bänder · 2 | 34 |
+| Balkenlage an der Kante −y, Holz [196, 150, 96] | Dunkelanteil 0,3496 | [144, 121, 91] |
+| Randfall ohne Untersicht | 34 − 4 · 2 Dreiecke | 26 |
+
+### Tests
+
+| Test | Prüfung |
+|---|---|
+| `luftraum_laibung_von_hand_gerechnet` | Referenzfall, umgekehrter Umlaufsinn, Randlinien am aktiven Geschoss |
+| `stirnbaender_der_holzbalkendecke_von_hand_gerechnet` | Referenzfall und Decke ohne Untersicht |
+| `abgetrennter_plattenteil_und_doppelte_ecke_am_rand` | Außenrand eines zweiten Plattenteils, Kante ohne Länge, leere Kontur |
+| `luftraum_und_holzbalkendecke_sehen_auf_cpu_und_gpu_gleich_aus` | Haus mit Luftraum und Holzbalkendecke. CPU-Zeichnung und GPU-Dreiecke laufen aus vier Blickrichtungen durch denselben Tiefenpuffer |
+| `kview_vier_und_fuenf_sind_lesbar_und_gelten_als_veraltet` | Alte Dateien ergeben dieselben Dreiecke und werden zum Neuschreiben vorgemerkt |
+| `gespeicherte_ansicht_enthaelt_den_luftraum` | Die gespeicherte Datei entspricht der Ansicht aus dem vollständigen Projekt |
+
+### Ergebnis
+
+- `cargo check --tests` für die ganze App: fehlerfrei. Damit ist auch der Umbau zum Speicherbudget erstmals übersetzt, seine Tests sind weiter nicht ausgeführt.
+- Prüfprogramm mit `Mesh::deck`, `Faces` und der CPU-Zeichnung `Canvas::deck`: Beide Referenzfälle, der Fall mit abgetrenntem Plattenteil und die bisherige Rechteckplatte bestanden.
+- Bildvergleich im Prüfprogramm an einer Platte 4 × 6 m mit Luftraum 2 × 2 m und Holzbalkendecke, 960 × 640 Bildpunkte:
+
+| Blickrichtung (Drehung, Neigung in rad) | Abweichende Bildpunkte jetzt | Ohne die neuen Flächen |
+|---|---:|---:|
+| −0,65 · 0,69 | 0 | 14.478 |
+| 0,90 · 0,40 | 0 | 17.310 |
+| 2,40 · 1,10 | 0 | 4.863 |
+| 4,00 · 0,25 | 0 | 17.485 |
+
+Der Vergleich prüft Flächen, Farben und Tiefenreihenfolge. Er ist keine Aufnahme von der Grafikkarte.
+
+**Speicherbedarf des Komplexmodells:** Das Referenzmodell enthält weder Lufträume noch Holzbalkendecken. Diese Änderung fügt dort kein Dreieck hinzu, der Überschlag von 276 bis 288 MiB bleibt also gültig. Gemessen ist er noch nicht. Das übernehmen `komplex_passt_hochgerechnet_in_das_budget` und der Lasttest.
+
+### Offen
+
+- Testlauf der vollständigen App mit `raum::gpu` und `raum::einstieg`, darin die Fälle mit dem ganzen Haus und den gespeicherten Ansichten.
+- Vergleich im echten Fenster an einem Projekt mit Luftraum und Holzbalkendecke.
+- Beim ersten Öffnen ohne gespeicherte Ansicht liest die App nur einen Ausschnitt der Projektdatei. Lufträume sind darin nicht enthalten, die Platte erscheint bis zum vollständigen Aufbau geschlossen.
 
 ## Nachvollziehen
 

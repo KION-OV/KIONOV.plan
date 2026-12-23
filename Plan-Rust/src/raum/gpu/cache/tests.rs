@@ -35,7 +35,13 @@ fn legacy(src: &Ready, r: &Revision, ver: u32) -> Vec<u8> {
         .collect();
     push(&mut data, &points).unwrap();
     bytes(&mut data, &m.bodies, ver);
-    push(&mut data, &m.faces.corners()).unwrap();
+    if ver >= 5 {
+        push(&mut data, &m.faces.points).unwrap();
+        push(&mut data, &m.faces.indices).unwrap();
+        push(&mut data, &m.faces.patches).unwrap();
+    } else {
+        push(&mut data, &m.faces.corners()).unwrap();
+    }
     bytes(&mut data, &m.glass, ver);
     bytes(&mut data, &m.overlays, ver);
     let (covers, blocks) = m.index.packed();
@@ -88,21 +94,26 @@ fn same_faces(a: &Ready, b: &Ready) -> bool {
     raw(a) == raw(b)
 }
 #[test]
-fn kview_vier_wird_beim_laden_auf_gemeinsame_ecken_umgestellt() {
+fn kview_vier_und_fuenf_sind_lesbar_und_gelten_als_veraltet() {
     let (a, r) = original();
-    let old = legacy(&a, &r, 4);
-    let b = Ready::decode(&old, &r).unwrap();
-    assert!(same_faces(&a, &b));
-    assert_eq!(a.mesh.need(), b.mesh.need());
-    assert!(b.mesh.bodies.iter().any(|q| q.owner != 0));
-    // Neu gespeichert entsteht dieselbe Datei wie direkt aus dem Modell.
-    assert_eq!(b.encode(&r).unwrap(), a.encode(&r).unwrap());
+    assert!(!a.outdated);
+    for ver in [4, 5] {
+        let b = Ready::decode(&legacy(&a, &r, ver), &r).unwrap();
+        assert!(b.outdated, "Schema {ver}");
+        assert!(same_faces(&a, &b));
+        assert_eq!(a.mesh.need(), b.mesh.need());
+        assert!(b.mesh.bodies.iter().any(|q| q.owner != 0));
+        // Neu gespeichert entsteht dieselbe Datei wie direkt aus dem Modell.
+        let new = b.encode(&r).unwrap();
+        assert!(!Ready::decode(&new, &r).unwrap().outdated);
+        assert_eq!(new, a.encode(&r).unwrap());
+    }
 }
 #[test]
-fn kview_fuenf_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
+fn kview_sechs_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
     let (a, r) = original();
     let mut file = a.encode(&r).unwrap();
-    assert_eq!(&file[..8], b"KPLVIEW5");
+    assert_eq!(&file[..8], b"KPLVIEW6");
     let b = Ready::decode(&file, &r).unwrap();
     assert!(same_faces(&a, &b));
     assert_eq!(a.mesh.faces.patches, b.mesh.faces.patches);
