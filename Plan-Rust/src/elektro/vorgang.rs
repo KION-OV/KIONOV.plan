@@ -65,6 +65,24 @@ pub(crate) enum Vorgang {
         #[serde(default)]
         beleg: Option<Beleg>,
     },
+    /// ELT-05: Angaben zur Leitung eines Stromkreises. Ohne Angabe wird die
+    /// bisherige zurückgenommen.
+    LeitungstypSetzen {
+        kreis: u16,
+        #[serde(default)]
+        angabe: Option<Angabe>,
+    },
+    /// Leiterquerschnitt in mm². Eingabe, keine Bemessung.
+    QuerschnittSetzen {
+        kreis: u16,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
+    VerlegeartSetzen {
+        kreis: u16,
+        #[serde(default)]
+        angabe: Option<Angabe>,
+    },
 }
 
 fn anteil(b: &Option<Beleg>) -> String {
@@ -150,6 +168,7 @@ impl Vorgang {
                         verteiler: *verteiler,
                         phase: *phase,
                         gleichzeitigkeit: bisher.and_then(|k| k.gleichzeitigkeit.clone()),
+                        leitung: bisher.map(|k| k.leitung.clone()).unwrap_or_default(),
                     },
                 );
                 format!(
@@ -255,6 +274,22 @@ impl Vorgang {
                 v.gleichzeitigkeit = beleg.clone();
                 format!("{} · {}", v.name, anteil(beleg))
             }
+            Self::LeitungstypSetzen { kreis, angabe } => {
+                leitung_von(&mut neu, *kreis)?.typ = angabe.clone();
+                format!("{} · Leitungstyp {}", kreisname(*kreis), benannt(angabe))
+            }
+            Self::QuerschnittSetzen { kreis, beleg } => {
+                leitung_von(&mut neu, *kreis)?.querschnitt = beleg.clone();
+                let text = beleg.as_ref().map_or_else(
+                    || "offen".to_string(),
+                    |b| format!("{} mm² aus {}", komma(b.wert, 2), b.text()),
+                );
+                format!("{} · Querschnitt {text}", kreisname(*kreis))
+            }
+            Self::VerlegeartSetzen { kreis, angabe } => {
+                leitung_von(&mut neu, *kreis)?.verlegeart = angabe.clone();
+                format!("{} · Verlegeart {}", kreisname(*kreis), benannt(angabe))
+            }
         };
         if neu == *alt {
             return Err("Die Elektroverteilung ist unverändert.".into());
@@ -277,6 +312,19 @@ impl Vorgang {
         }
         Ok((stand, texte.join(" · ")))
     }
+}
+
+fn benannt(a: &Option<Angabe>) -> String {
+    a.as_ref().map_or_else(
+        || "offen".into(),
+        |a| format!("{} aus {}", a.text.trim(), a.herkunft()),
+    )
+}
+fn leitung_von(e: &mut Elektro, nr: u16) -> R<&mut Leitung> {
+    e.kreise
+        .get_mut(&nr)
+        .map(|k| &mut k.leitung)
+        .ok_or_else(|| format!("{} gibt es nicht.", kreisname(nr)))
 }
 
 fn beleg(wert: f64, quelle: &str, stand: &str) -> Beleg {
@@ -433,6 +481,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                     verteiler,
                     phase: None,
                     gleichzeitigkeit: None,
+                    leitung: Leitung::default(),
                 },
             );
         }

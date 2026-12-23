@@ -2,6 +2,7 @@
 //! Die Verteilung (`crate::elektro`) rechnet mit diesen Werten. Das Netz
 //! bleibt die einzige Stelle, an der Punkte, Lasten und Wege geändert werden.
 use super::*;
+use crate::elektro::{Leitungsnetz, Netzpunkt, Strecke};
 
 /// Verteiler oder Verbraucher aus dem Strang Elektro.
 #[derive(Clone, Debug)]
@@ -24,14 +25,17 @@ pub(crate) struct Elektropunkt {
 }
 
 impl Network {
-    /// Verteiler und Verbraucher. Abzweige, Schalter und offene Enden
-    /// ohne Anschlusswert fehlen.
-    pub(crate) fn elektropunkte(&self, d: &Doc, b: &Book) -> Vec<Elektropunkt> {
+    /// Verteiler und Verbraucher, dazu das Leitungsnetz mit allen Punkten.
+    /// In der Liste fehlen Abzweige, Schalter und offene Enden ohne
+    /// Anschlusswert.
+    pub(crate) fn elektronetz(&self, d: &Doc, b: &Book) -> (Vec<Elektropunkt>, Leitungsnetz) {
         if !self.points.values().any(|n| n.s == Power) {
-            return vec![];
+            return Default::default();
         }
         let q = self.analyze(d, b);
-        self.points
+        let netz = self.elektrostrecken(b, &q);
+        let punkte = self
+            .points
             .values()
             .filter(|n| n.s == Power && (n.role == Source || n.role.demand()))
             .filter(|n| n.role != End || n.load.is_some())
@@ -63,7 +67,48 @@ impl Network {
                     hinweis: q.errors.get(&n.id).map(|v| v.join(" ")),
                 }
             })
-            .collect()
+            .collect();
+        (punkte, netz)
+    }
+    /// ELT-05: Punkte und Strecken in Fließrichtung, mit Höhen über alle
+    /// Geschosse. Die Länge entspricht der im Leitungsnetz angezeigten.
+    fn elektrostrecken(&self, b: &Book, q: &Analysis) -> Leitungsnetz {
+        let punkte = self
+            .points
+            .iter()
+            .filter(|(_, n)| n.s == Power)
+            .map(|(&id, n)| {
+                let punkt = Netzpunkt {
+                    name: n.name.clone(),
+                    ebenenname: b.level_name(n.ix),
+                    raum: q.rooms.get(&id).cloned(),
+                    ort: n.p,
+                    hoehe: n.z,
+                    zentrale: n.role == Source,
+                    offenes_ende: n.role == Open,
+                    fehler: (!n.level_ok(b)).then(|| "Das Geschoss des Punkts fehlt.".into()),
+                };
+                (id, punkt)
+            })
+            .collect();
+        let strecken = self
+            .links
+            .iter()
+            .filter(|(_, l)| self.points[&l.a].s == Power)
+            .map(|(&id, l)| {
+                let (von, nach) = self.ends(l);
+                let (a, t) = (&self.points[&von], &self.points[&nach]);
+                let strecke = Strecke {
+                    von,
+                    nach,
+                    waagerecht: a.p.dist(t.p),
+                    hoehe: t.height(b) - a.height(b),
+                    geschosse: a.ix.abs_diff(t.ix),
+                };
+                (id, strecke)
+            })
+            .collect();
+        Leitungsnetz { punkte, strecken }
     }
     /// Raum je Punkt einer Ebene, wie im Netz ermittelt.
     pub(crate) fn raumnamen(d: &Doc, b: &Book, ix: usize, punkte: &[Pt]) -> Vec<Option<String>> {
@@ -101,6 +146,31 @@ impl Network {
         n.factor = faktor;
         id
     }
+    /// Punkt eines synthetischen Prüfnetzes, Strang 1.
+    #[cfg(test)]
+    pub(crate) fn probe_punkt(
+        &mut self,
+        b: &Book,
+        rolle: &str,
+        (ix, x, y, z): (usize, f64, f64, f64),
+    ) -> u32 {
+        let rolle = match rolle {
+            "Zentrale" => Source,
+            "Steigzone" => Riser,
+            "Verbraucher" => Load,
+            "Offenes Ende" => Open,
+            _ => Junction,
+        };
+        self.add(Power, 1, rolle, ix, b, Pt::new(x, y), z)
+    }
+    #[cfg(test)]
+    pub(crate) fn probe_strecke(&mut self, b: &Book, von: u32, nach: u32) -> u32 {
+        self.connect(von, nach, b).unwrap()
+    }
+    #[cfg(test)]
+    pub(crate) fn probe_trennen(&mut self, strecke: u32) {
+        assert!(self.links.remove(&strecke).is_some());
+    }
     #[cfg(test)]
     pub(crate) fn probe_last(&mut self, id: u32, last: Option<f64>) {
         self.points.get_mut(&id).unwrap().load = last;
@@ -120,5 +190,24 @@ impl Plan {
         self.network.select(id);
         self.network.view = 0;
         Ok(())
+    }
+    /// ELT-05: Strecke im Leitungsnetz auswählen, im Geschoss ihres Endes.
+    pub(crate) fn netzstrecke_zeigen(&mut self, id: u32) -> Result<(), String> {
+        let g = &self.book.network;
+        let nach = g
+            .links
+            .get(&id)
+            .map(|l| g.ends(l).1)
+            .ok_or_else(|| format!("Strecke {id} ist nicht mehr vorhanden."))?;
+        self.netzpunkt_zeigen(nach)?;
+        self.network.selected = Some(id);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl Editor {
+    pub(crate) fn probe_auswahl(&self) -> Option<u32> {
+        self.selected
     }
 }

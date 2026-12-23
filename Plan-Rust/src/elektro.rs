@@ -8,6 +8,9 @@
 //! Gerechnet wird über den gemeinsamen Rechenstand (RECH-01). Fehlt eine
 //! Leistung, eine Phase oder eine Quelle, bleibt das Ergebnis ungeklärt.
 //! Das Modul bemisst keine Leitungen und legt keine Schutzorgane aus.
+//!
+//! ELT-05 leitet dazu die Verlegewege aus dem Leitungsnetz ab. Längen kommen
+//! aus dem Modell, Leitungstyp, Querschnitt und Verlegeart sind Eingaben.
 //! Änderungen laufen ausschließlich über [`Vorgang`].
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,15 +19,23 @@ mod ansicht;
 mod bestand;
 mod eingaben;
 mod felder;
+mod laengen;
+mod leitung;
+mod leitungsansicht;
 mod rechnung;
 mod tabellen;
 #[cfg(test)]
 mod tests;
 mod vorgang;
+mod wege;
+#[cfg(test)]
+mod wegtests;
 
 pub(crate) use ansicht::Editor;
 pub(crate) use bestand::{Modellstand, Ziel};
+pub(crate) use leitung::{Angabe, Leitung};
 pub(crate) use vorgang::Vorgang;
+pub(crate) use wege::{Leitungsnetz, Netzpunkt, Strecke};
 
 type R<T> = Result<T, String>;
 
@@ -71,22 +82,24 @@ impl Beleg {
         if !(0.0..=max).contains(&self.wert) {
             return Err(format!("{was} · Wert außerhalb von 0 bis {max}."));
         }
-        if !text_ok(&self.quelle, 120) || !text_ok(&self.stand, 40) {
-            return Err(format!("{was} · Quelle und Stand angeben."));
-        }
-        if self
-            .quelle
-            .trim()
-            .to_lowercase()
-            .starts_with(&OHNE_QUELLE.to_lowercase())
-        {
-            return Err(format!("{was} · Eine nachvollziehbare Quelle angeben."));
-        }
-        Ok(())
+        quelle_pruefen(&self.quelle, &self.stand, was)
     }
     fn text(&self) -> String {
         format!("{} · {}", self.quelle.trim(), self.stand.trim())
     }
+}
+fn quelle_pruefen(quelle: &str, stand: &str, was: &str) -> R<()> {
+    if !text_ok(quelle, 120) || !text_ok(stand, 40) {
+        return Err(format!("{was} · Quelle und Stand angeben."));
+    }
+    if quelle
+        .trim()
+        .to_lowercase()
+        .starts_with(&OHNE_QUELLE.to_lowercase())
+    {
+        return Err(format!("{was} · Eine nachvollziehbare Quelle angeben."));
+    }
+    Ok(())
 }
 fn anteil_ok(b: &Option<Beleg>, was: &str) -> R<()> {
     b.as_ref().map_or(Ok(()), |b| b.pruefe(1., was))
@@ -116,6 +129,9 @@ pub(crate) struct Stromkreis {
     pub phase: Option<Phase>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gleichzeitigkeit: Option<Beleg>,
+    /// ELT-05: Leitungstyp, Querschnitt und Verlegeart.
+    #[serde(default, skip_serializing_if = "Leitung::is_empty")]
+    pub leitung: Leitung,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -191,6 +207,7 @@ impl Elektro {
                 return Err(format!("Stromkreis {nr} · Verteiler fehlt."));
             }
             anteil_ok(&k.gleichzeitigkeit, &format!("Stromkreis {nr}"))?;
+            k.leitung.pruefe(&format!("Stromkreis {nr}"))?;
         }
         for (key, z) in &self.verbraucher {
             if !text_ok(key, 128) {

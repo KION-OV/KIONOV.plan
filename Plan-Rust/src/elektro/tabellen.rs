@@ -7,10 +7,10 @@ use crate::app::{bold, txt, GUT, INK, RED, SUB, TEAL, WARNUNG};
 use eframe::egui::*;
 
 /// Mehr Zeilen zeigt die Liste erst nach dem Filtern.
-const ZEILEN: usize = 300;
+pub(super) const ZEILEN: usize = 300;
 
 /// Rechtsbündiger Zahlenwert in fester Spaltenbreite.
-fn zahl(ui: &mut Ui, breite: f32, text: String, farbe: Color32) {
+pub(super) fn zahl(ui: &mut Ui, breite: f32, text: String, farbe: Color32) {
     let (r, a) = ui.allocate_exact_size(vec2(breite, 20.), Sense::hover());
     ui.painter().text(
         r.right_center(),

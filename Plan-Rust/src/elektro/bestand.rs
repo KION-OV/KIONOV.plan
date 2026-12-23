@@ -1,5 +1,6 @@
 //! Verbraucher und Zentralen aus dem Modell. Eine Leuchte der Zeichnung und
 //! ihr gebundener Netzpunkt sind derselbe Verbraucher.
+use super::Leitungsnetz;
 use crate::{
     detail::Book,
     kern::{Doc, Kind},
@@ -15,6 +16,8 @@ pub(crate) enum Ziel {
     Bauteil(usize, u32),
     /// Punkt im Leitungsnetz.
     Netzpunkt(u32),
+    /// Strecke im Leitungsnetz.
+    Strecke(u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -28,6 +31,8 @@ pub(crate) struct Verbraucher {
     /// Faktor des Verbrauchers aus dem Leitungsnetz.
     pub faktor: f64,
     pub ziel: Ziel,
+    /// Punkt im Leitungsnetz. Dort beginnt der Verlegeweg.
+    pub netzpunkt: Option<u32>,
     /// Gruppe aus Technik oder Netz. Vorschlag für den Stromkreis.
     pub strang: Option<u16>,
     pub zentrale: Option<u32>,
@@ -56,6 +61,8 @@ pub(crate) struct Modellstand {
     /// Schlüssel ist die dauerhafte Objektkennung.
     pub verbraucher: BTreeMap<String, Verbraucher>,
     pub zentralen: BTreeMap<u32, Zentrale>,
+    /// ELT-05: Punkte und Strecken des Gewerks Elektro.
+    pub netz: Leitungsnetz,
 }
 
 impl Modellstand {
@@ -87,6 +94,7 @@ impl Modellstand {
                         leistung: technik.map(|t| t.1),
                         faktor: 1.,
                         ziel: Ziel::Bauteil(ix, i.id),
+                        netzpunkt: None,
                         strang: technik.map(|t| u16::from(t.0)),
                         zentrale: None,
                         hinweis: None,
@@ -94,7 +102,9 @@ impl Modellstand {
                 );
             }
         }
-        for p in b.network.elektropunkte(d, b) {
+        let (punkte, netz) = b.network.elektronetz(d, b);
+        out.netz = netz;
+        for p in punkte {
             if p.verteiler {
                 out.zentralen.insert(
                     p.id,
@@ -125,6 +135,7 @@ impl Modellstand {
                 v.faktor = p.faktor;
                 v.strang = Some(p.strang);
                 v.zentrale = p.zentrale;
+                v.netzpunkt = Some(p.id);
                 v.hinweis = (!hinweise.is_empty()).then(|| hinweise.join(" "));
                 continue;
             }
@@ -142,6 +153,7 @@ impl Modellstand {
                     leistung: p.last,
                     faktor: p.faktor,
                     ziel: Ziel::Netzpunkt(p.id),
+                    netzpunkt: Some(p.id),
                     strang: Some(p.strang),
                     zentrale: p.zentrale,
                     hinweis: p.hinweis,
