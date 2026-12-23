@@ -7,6 +7,7 @@ use crate::baukoerper::dach::{Ablauf, Dach, Form, Kante, Teil, FLACH, TYPEN};
 use crate::detail::Book;
 use crate::rechnung::{Rechenstand, Zustand};
 
+mod bedienung;
 mod grenzfall;
 
 fn pt(x: f64, y: f64) -> Pt {
@@ -151,6 +152,22 @@ fn frisch(b: &Book) -> (Auswertung, Rechenstand) {
 }
 /// Sollflächen je Ablauf in der Reihenfolge sw, so, nw, no.
 const SOLL: [f64; 4] = [20.25, 28.125, 37.875, 22.75];
+
+/// Im Planblatt zählt y nach unten, Norden liegt oben.
+#[test]
+fn fliessrichtung_heisst_wie_im_grundriss_sichtbar() {
+    use super::vorgang::planrichtung;
+    for (x, y, name) in [
+        (0., -1., "oben"),
+        (0., 1., "unten"),
+        (1., 0., "rechts"),
+        (-1., 0., "links"),
+        (1., -1., "rechts oben"),
+        (-1., 1., "links unten"),
+    ] {
+        assert_eq!(planrichtung(pt(x, y)), name);
+    }
+}
 
 #[test]
 fn teilflaechen_und_abfluesse_summieren_sich_bis_zum_fallrohr() {

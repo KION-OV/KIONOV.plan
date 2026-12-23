@@ -148,7 +148,10 @@ impl Plan {
             }
             Ziel::Text(id) => self.kontext_text(ui, id),
             Ziel::Tragwerk(t) => self.kontext_tragwerk(ui, t),
-            Ziel::Dach(ix) => self.kontext_dach(ui, ix, m.punkt),
+            Ziel::Dach(ix) => {
+                self.kontext_dach(ui, ix, m.punkt);
+                self.kontext_entwaesserung(ui, m.punkt); // REG-01
+            }
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),
         }

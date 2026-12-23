@@ -328,8 +328,8 @@ pub(crate) fn bericht(b: &Book, a: &Auswertung) -> String {
     s
 }
 
-/// Richtung im Grundriss, bezogen auf das Planblatt.
-fn planrichtung(p: Pt) -> &'static str {
+/// Richtung im Grundriss, bezogen auf das Planblatt. Dort zählt y nach unten.
+pub(super) fn planrichtung(p: Pt) -> &'static str {
     const NAMEN: [&str; 8] = [
         "rechts",
         "rechts oben",
@@ -340,7 +340,7 @@ fn planrichtung(p: Pt) -> &'static str {
         "unten",
         "rechts unten",
     ];
-    let acht = (p.y.atan2(p.x) / std::f64::consts::FRAC_PI_4).round() as i32;
+    let acht = ((-p.y).atan2(p.x) / std::f64::consts::FRAC_PI_4).round() as i32;
     NAMEN[acht.rem_euclid(8) as usize]
 }
 
@@ -350,6 +350,8 @@ pub(crate) struct Wechsel {
     pub text: String,
     /// Ergebnis nach der Änderung oder der Grund, warum noch keines vorliegt.
     pub vorschau: String,
+    /// Dasselbe Ergebnis für die Anzeige.
+    pub ergebnis: R<Auswertung>,
     epoch: u64,
 }
 
@@ -366,14 +368,16 @@ impl Plan {
             book = neu;
             texte.push(text);
         }
-        let vorschau = match auswerten(&book, &mut Rechenstand::default()) {
-            Ok(a) => bericht(&book, &a),
+        let ergebnis = auswerten(&book, &mut Rechenstand::default());
+        let vorschau = match &ergebnis {
+            Ok(a) => bericht(&book, a),
             Err(e) => format!("Noch kein Ergebnis. {e}"),
         };
         Ok(Wechsel {
             book,
             text: texte.join(" · "),
             vorschau,
+            ergebnis,
             epoch: self.revision.epoch(),
         })
     }
