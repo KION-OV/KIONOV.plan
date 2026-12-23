@@ -40,6 +40,7 @@ fields! {
     Teilebenen(teilebenen : crate::teilgeschoss::Teilebenen) => "Teilgeschosse und Lufträume",
     Detailauftraege(detailauftraege : crate::detailauftrag::Register) => "Detailaufträge", // DET-01
     Bestand(bestand : crate::bestand::Bestand) => "Bestand und Schäden", // BIM-18
+    Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",
     Scans(scans : crate::laserscan::Register) => "Scanstandorte",
