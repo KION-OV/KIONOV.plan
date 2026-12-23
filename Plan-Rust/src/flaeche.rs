@@ -1050,7 +1050,6 @@ impl Plan {
         self.luft_zeichnen(&p, o, scale); // LUE-03
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
-        self.lastpfad_zeichnen(&p, o, scale); // STR-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
             self.furniture_marks(&p, self.book.index(), o, scale);

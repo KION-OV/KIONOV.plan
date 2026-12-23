@@ -556,9 +556,6 @@ pub struct Book {
     // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
     #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
     pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
-    // STR-01: Angaben zu tragenden Wänden mit Quelle.
-    #[serde(default, skip_serializing_if = "crate::lastpfad::Lastpfade::is_empty")]
-    pub(crate) lastpfade: crate::lastpfad::Lastpfade,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -830,7 +827,6 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.regenwasser.pruefe()?; // REG-01
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01
-    book.lastpfade.pruefe()?; // STR-01
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;
