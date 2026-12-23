@@ -78,6 +78,7 @@ impl Plan {
                 }
                 // BIM-11: Teilgeschosse des aktiven Geschosses und Einstieg für Lufträume.
                 self.teilgeschoss_browser(ui, frei);
+                self.brandschutz_browser(ui, frei); // BRA-01
                 // Umbrechen statt die Spalte zu verbreitern.
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(6.);

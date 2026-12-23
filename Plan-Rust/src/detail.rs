@@ -523,6 +523,9 @@ pub struct Book {
     // BIM-18: Befund der Bestandswände und Schäden.
     #[serde(default, skip_serializing_if = "crate::bestand::Bestand::is_empty")]
     pub(crate) bestand: crate::bestand::Bestand,
+    // BRA-01: Brandabschnitte und Belege zum Feuerwiderstand.
+    #[serde(default, skip_serializing_if = "crate::brandschutz::Brandschutz::is_empty")]
+    pub(crate) brandschutz: crate::brandschutz::Brandschutz,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -775,6 +778,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.detailauftraege.pruefe()?; // DET-01
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
+    book.brandschutz.pruefe()?; // BRA-01
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;

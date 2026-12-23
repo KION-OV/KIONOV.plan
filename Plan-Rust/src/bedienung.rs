@@ -735,6 +735,7 @@ impl Plan {
         self.ausbau_fenster(c); // BIM-17
         // BIM-11
         self.teilgeschoss_fenster(c);
+        self.brandschutz_fenster(c); // BRA-01
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
                 // UX-06: Über einem geöffneten Bereich oder Dialog wird der

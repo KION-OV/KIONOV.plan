@@ -13,6 +13,7 @@ mod aufmass;
 mod aufnahme;
 mod ausbau; // BIM-17
 mod bestand; // BIM-18
+mod brandschutz; // BRA-01
 mod auftraege;
 mod ausgabe;
 mod ausgabe_ki;
