@@ -761,6 +761,7 @@ impl Plan {
         self.ausbau_fenster(c); // BIM-17
         self.fassade_fenster(c); // BIM-15
         self.luft_fenster(c); // LUE-03
+        self.trinkwasser_fenster(c); // SAN-01
         self.bewegung_fenster(c); // BAA-01
         // BIM-11
         self.teilgeschoss_fenster(c);

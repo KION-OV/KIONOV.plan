@@ -9,6 +9,8 @@ use super::{
     *,
 };
 
+mod anzeige;
+mod bedienung;
 mod eingaben;
 mod gegenrechnung;
 mod modell;

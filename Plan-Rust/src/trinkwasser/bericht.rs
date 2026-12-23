@@ -18,7 +18,7 @@ pub(super) fn zahl(v: f64, stellen: usize) -> String {
 fn feld(t: &str) -> String {
     t.replace(';', ",").replace(['\r', '\n'], " ")
 }
-fn kette(v: &[u32]) -> String {
+pub(super) fn kette(v: &[u32]) -> String {
     v.iter()
         .map(|n| n.to_string())
         .collect::<Vec<_>>()
