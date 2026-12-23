@@ -1511,6 +1511,8 @@ fn prepare(
             && book.decken.is_empty()
             && book.oeffnungen.is_empty()
             && book.fassaden.is_empty() // BIM-15
+            && book.ausbau.is_empty()
+            && book.tragwerk.is_empty()
         {
             return scene(doc, selected);
         }
@@ -1519,6 +1521,7 @@ fn prepare(
         sc.add_volumes(book, origin, 0., cap);
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
+        sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
         return sc;
     };
     building_scene_with_book(doc, house, selected, explode, cap, book)
