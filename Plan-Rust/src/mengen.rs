@@ -693,6 +693,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::teilgeschoss::ansicht::tabelle(doc, book, m));
     // BIM-17: Fußbodenaufbauten, Wand- und Deckenbekleidungen je Schicht.
     out.extend(crate::ausbau::ansicht::tabelle(doc, book, m));
+    // BIM-15: Platten, Füllungen und Profile je Geschoss und Maß.
+    out.extend(crate::fassade::mengen::tabelle(doc, book, m));
     out
 }
 

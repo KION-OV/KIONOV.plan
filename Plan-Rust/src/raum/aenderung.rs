@@ -78,6 +78,10 @@ impl Change {
         {
             return None;
         }
+        // BIM-15: Eine versetzte Öffnung ändert auch das Fassadenraster.
+        if !b.fassaden.is_empty() {
+            return None;
+        }
         let id = edit.wall;
         let h = b.house.as_ref()?;
         if h.active != edit.floor {

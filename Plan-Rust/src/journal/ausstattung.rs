@@ -34,6 +34,7 @@ fields! {
     Thresholds(thresholds : BTreeMap<u32,crate::platte::boden::schwelle::Record>) => "Türübergänge",
     Decken(decken : crate::platte::decke::Decken) => "Mehrschichtige Decken",
     Ausbau(ausbau : crate::ausbau::Innenausbau) => "Innenausbau", // BIM-17
+    Fassaden(fassaden : crate::fassade::Fassaden) => "Fassaden", // BIM-15
     Texte(texte : crate::text::Texte) => "Texte",
     Tragwerk(tragwerk : crate::stuetze::Tragwerk) => "Stützen und Träger",
     Oeffnungen(oeffnungen : crate::oeffnung::Oeffnungen) => "Öffnung und Verschattung",

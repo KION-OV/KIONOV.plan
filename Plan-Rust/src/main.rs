@@ -38,6 +38,7 @@ mod ebenen;
 mod einstieg;
 mod entwurf;
 mod export;
+mod fassade; // BIM-15
 mod fensterprobe;
 mod flaeche;
 mod folgen;

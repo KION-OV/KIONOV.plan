@@ -139,6 +139,12 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
+    fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::fassade::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-12: Schichten der mehrschichtigen Decken.
     fn add_decken(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::platte::decke::ansicht::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -924,6 +930,7 @@ fn storey_scene(
         result.add_volumes(book, origin, gap, cap);
         result.add_oeffnungen(doc, book, origin, gap, None); // BIM-14
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
+        result.add_fassaden(doc, book, origin, gap, None); // BIM-15
     } else {
         let ix = house.active;
         result.add_pipes(book,origin,gap,Some(ix));
@@ -944,6 +951,7 @@ fn storey_scene(
         result.add_tragwerk(book, origin, gap, Some(ix));
         result.add_oeffnungen(doc, book, origin, gap, Some(ix)); // BIM-14
         result.add_ausbau(doc, book, origin, gap, Some(ix)); // BIM-17
+        result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1499,6 +1507,7 @@ fn prepare(
             && !book.network.has_pipes()
             && book.decken.is_empty()
             && book.oeffnungen.is_empty()
+            && book.fassaden.is_empty() // BIM-15
         {
             return scene(doc, selected);
         }
@@ -1506,6 +1515,7 @@ fn prepare(
         let mut sc = scene_at(doc, selected, origin, book);
         sc.add_volumes(book, origin, 0., cap);
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
+        sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         return sc;
     };
     building_scene_with_book(doc, house, selected, explode, cap, book)

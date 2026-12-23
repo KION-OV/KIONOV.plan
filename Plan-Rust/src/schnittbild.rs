@@ -938,6 +938,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
     }
+    // BIM-15: geschnittene Bekleidung, Tragprofile, Pfosten und Riegel.
+    for (q, farbe) in crate::fassade::ansicht::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
+    }
     leitungen::draw(&mut b,book,p,&v,[lo,hi],targets);
     let marks = b.marks.len();
     let hits = references(&mut b, refs, selected, &v);
@@ -1890,6 +1894,10 @@ fn stack(
     }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
+    }
+    // BIM-15: geschnittene Bekleidung, Tragprofile, Pfosten und Riegel.
+    for (q, farbe) in crate::fassade::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
     }
     leitungen::draw(&mut b, book, p, &view, [lo, hi], model);
