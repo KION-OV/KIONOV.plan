@@ -1043,6 +1043,7 @@ impl Plan {
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
+        self.luft_zeichnen(&p, o, scale); // LUE-03
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
             self.furniture_marks(&p, self.book.index(), o, scale);

@@ -733,6 +733,7 @@ impl Plan {
         self.decke_fenster(c);
         self.stuetze_fenster(c);
         self.ausbau_fenster(c); // BIM-17
+        self.luft_fenster(c); // LUE-03
         // BIM-11
         self.teilgeschoss_fenster(c);
         if let Some((s, err, t)) = &self.notice {
