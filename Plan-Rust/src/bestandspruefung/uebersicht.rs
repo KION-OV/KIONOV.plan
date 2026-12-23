@@ -6,7 +6,6 @@
 use super::{
     ansicht::{farbe, messen},
     bauteilscan::lesen,
-    befehl::Ablehnung,
     *,
 };
 use crate::{
@@ -29,20 +28,12 @@ pub(crate) struct Uebersicht {
     /// Im schmalen Fenster sind die Details statt der Liste sichtbar.
     details: bool,
     nur_kritisch: bool,
-    ablehnung: Option<Entwurf>,
-}
-/// Begonnenes Verwerfen einer Kontrollmessung.
-struct Entwurf {
-    ablehnung: Ablehnung,
-    vorschau: Option<Vorschau>,
-    fehler: String,
 }
 enum Wunsch {
     Schliessen,
     Zeigen(Stelle),
     Scan,
     Messen(Stelle, Kontrollmessung),
-    Verwerfen(Ablehnung),
 }
 
 impl Uebersicht {
@@ -115,14 +106,13 @@ impl Uebersicht {
                     let an = self.auswahl.as_ref() == Some(&l.stelle);
                     if zeile(ui, l, geschoss(b, l), an).clicked() {
                         self.auswahl = Some(l.stelle.clone());
-                        self.ablehnung = None;
                         self.details = true;
                     }
                 }
             });
     }
 
-    fn angaben(&mut self, ui: &mut Ui, p: &Plan, b: &Bericht, l: &Luecke) -> Option<Wunsch> {
+    fn angaben(&self, ui: &mut Ui, p: &Plan, b: &Bericht, l: &Luecke) -> Option<Wunsch> {
         let v = b.vorschlaege.iter().find(|v| v.stelle == l.stelle)?;
         let mut wunsch = None;
         ScrollArea::vertical()
@@ -166,94 +156,35 @@ impl Uebersicht {
                 }
                 absatz(ui, "Belege", v.belege.iter().map(String::as_str));
                 absatz(ui, "Warum an dieser Stelle", [l.warum.as_str()]);
-                if let Some(k) = self.messung(ui, p, &l.stelle) {
+                if let Some(k) = kontrolle(ui, p, &l.stelle) {
                     wunsch = Some(Wunsch::Messen(l.stelle.clone(), k));
-                }
-                if let Some(a) = self.verwerfen(ui, p, &l.stelle) {
-                    wunsch = Some(Wunsch::Verwerfen(a));
                 }
             });
         wunsch
     }
+}
 
-    fn messung(&self, ui: &mut Ui, p: &Plan, s: &Stelle) -> Option<Kontrollmessung> {
-        let auswahl: Vec<Merkmal> = match s.kandidat {
-            Some(k) => {
-                let k = lesen(p.book.kandidaten.eintraege.get(&k)?);
-                k.masse.iter().map(|m| m.merkmal).collect()
-            }
-            None => match find(&p.doc, s.bauteil) {
-                Some(i) => Merkmal::an(i.kind).to_vec(),
-                None => {
-                    ui.add_space(8.);
-                    ui.label(txt(
-                        "Zum Messen das Bauteil zuerst im Plan zeigen. Es liegt in einem anderen Geschoss.",
-                    ));
-                    return None;
-                }
-            },
-        };
-        // Klasse, Lücke und verdeckter Verlauf lassen sich nicht messen.
-        if !auswahl.contains(&s.merkmal) {
-            return None;
-        }
-        ui.add_space(8.);
-        ui.separator();
-        messen(p, ui, s, &auswahl)
+/// Kontrollmessung an Wand, Fenster und Tür. An Scankandidaten führt PLAN
+/// keine Messungen, dort steht nur der nächste Schritt.
+fn kontrolle(ui: &mut Ui, p: &Plan, s: &Stelle) -> Option<Kontrollmessung> {
+    if s.kandidat.is_some() {
+        return None;
     }
-
-    /// Gültige Kontrollmessungen am Scankandidaten einzeln verwerfen. Bei
-    /// Wand, Fenster und Tür geht das über „Quellen am Bauteil“.
-    fn verwerfen(&mut self, ui: &mut Ui, p: &Plan, s: &Stelle) -> Option<Ablehnung> {
-        let scan = &p.book.kandidaten.eintraege.get(&s.kandidat?)?.scan;
-        let messungen = p.book.kontrollen.gueltig(s.kandidat?, scan, s.merkmal);
-        if messungen.is_empty() {
-            return None;
-        }
+    let Some(item) = find(&p.doc, s.bauteil) else {
         ui.add_space(8.);
-        ui.label(bold("Messung verwerfen", 12.));
-        for m in &messungen {
-            let an = self
-                .ablehnung
-                .as_ref()
-                .is_some_and(|e| e.ablehnung.messung == m.id);
-            if ui.selectable_label(an, m.text()).clicked() {
-                self.ablehnung = (!an).then(|| Entwurf {
-                    ablehnung: Ablehnung {
-                        messung: m.id,
-                        grund: String::new(),
-                        marke: None,
-                    },
-                    vorschau: None,
-                    fehler: String::new(),
-                });
-            }
-        }
-        let e = self
-            .ablehnung
-            .as_mut()
-            .filter(|e| messungen.iter().any(|m| m.id == e.ablehnung.messung))?;
-        let feld = TextEdit::singleline(&mut e.ablehnung.grund).hint_text("Grund");
-        if ui.add(feld).changed() {
-            e.vorschau = None;
-            e.fehler.clear();
-        }
-        if ui.button("Vorschau zum Verwerfen").clicked() {
-            match p.messung_verwerfen_vorschau(&e.ablehnung) {
-                Ok(v) => e.vorschau = Some(v),
-                Err(t) => e.fehler = t,
-            }
-        }
-        if !e.fehler.is_empty() {
-            ui.label(txt(&e.fehler).color(RED));
-        }
-        let v = e.vorschau.as_ref()?;
-        ui.label(txt(v.text()));
-        ui.button("Messung verwerfen").clicked().then(|| Ablehnung {
-            marke: Some(v.marke.clone()),
-            ..e.ablehnung.clone()
-        })
+        ui.label(txt(
+            "Zum Messen das Bauteil zuerst im Plan zeigen. Es liegt in einem anderen Geschoss.",
+        ));
+        return None;
+    };
+    let auswahl = Merkmal::an(item.kind);
+    // Eine nicht eingeordnete Lücke lässt sich nicht messen.
+    if !auswahl.contains(&s.merkmal) {
+        return None;
     }
+    ui.add_space(8.);
+    ui.separator();
+    messen(p, ui, s, auswahl)
 }
 
 fn leer(b: &Bericht) -> &'static str {
@@ -337,7 +268,6 @@ impl Plan {
     pub(crate) fn bestandsluecken_oeffnen(&mut self, stelle: Option<Stelle>) {
         let u = &mut self.bestandsluecken;
         u.open = true;
-        u.ablehnung = None;
         u.details = stelle.is_some();
         if stelle.is_some() {
             u.nur_kritisch = false;
@@ -384,19 +314,6 @@ impl Plan {
                 self.open_scans(c);
             }
             Some(Wunsch::Messen(s, k)) => self.messung_eintragen(c, &s, &k),
-            Some(Wunsch::Verwerfen(a)) => match self.messung_verwerfen(&a) {
-                Ok(v) => {
-                    self.bestandsluecken.ablehnung = None;
-                    self.note(
-                        format!(
-                            "Messung verworfen. {} Vorschläge geändert. Strg+Z nimmt es zurück.",
-                            v.aenderungen.len()
-                        ),
-                        false,
-                    )
-                }
-                Err(e) => self.note(e, true),
-            },
         }
     }
 

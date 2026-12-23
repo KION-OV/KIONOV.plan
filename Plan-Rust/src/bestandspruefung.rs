@@ -9,8 +9,8 @@
 //!   Bestätigung von Hand oder ein Agentenvorschlag ersetzt sie nicht.
 //! - Die Reihenfolge der Lücken folgt aus den aufgezählten Entscheidungen,
 //!   siehe [`rangfolge`]. Es gibt keine Punktzahl.
-//! - Stützen, Unterzüge und Leitungen aus dem Scan prüft [`bauteilscan`].
-//!   Ihre Kontrollmessungen stehen in [`kontrolle`].
+//! - Übernommene Stützen, Unterzüge und Leitungen aus dem Scan prüft
+//!   [`bauteilscan`]. Erkannt wird hier nichts.
 //! - Hand und Agent verwenden dieselbe Fachoperation, siehe [`befehl`].
 use crate::{
     app::{find, name, Plan},
@@ -27,14 +27,12 @@ mod bauteilscan;
 mod befehl;
 mod entscheidung;
 mod kandidat;
-mod kontrolle;
 mod rangfolge;
 #[cfg(test)]
 mod tests;
 mod uebersicht;
 
 pub(crate) use befehl::{Kontrollmessung, Vorschau};
-pub(crate) use kontrolle::Kontrollen;
 pub(crate) use uebersicht::Uebersicht;
 
 type R<T> = Result<T, String>;

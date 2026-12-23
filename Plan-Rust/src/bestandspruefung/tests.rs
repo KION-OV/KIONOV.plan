@@ -114,7 +114,6 @@ fn vorschlag(b: &Bericht, id: u32, m: Merkmal) -> &Vorschlag {
 fn messung(id: u32, m: Merkmal, mm: f64, sigma: f64) -> Kontrollmessung {
     Kontrollmessung {
         bauteil: id,
-        kandidat: None,
         merkmal: m,
         mm,
         unsicherheit_mm: sigma,

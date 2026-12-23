@@ -46,7 +46,6 @@ fields! {
     Freiraeume(freiraeume : crate::anschlusskante::Freiraeume) => "Freiräume am Fenster", // DET-02
     Bestand(bestand : crate::bestand::Bestand) => "Bestand und Schäden", // BIM-18
     Kandidaten(kandidaten : crate::laserscan::kandidaten::Kandidaten) => "Scankandidaten", // AUF-15
-    Kontrollen(kontrollen : crate::bestandspruefung::Kontrollen) => "Kontrollmessungen am Scan", // KI-09
     Blender(blender : crate::blender::Austausch) => "Blender-Varianten", // CAD-12
     Regelwerk(regelwerk : crate::regelwerk::Regelwerk) => "Regelprofile", // EUR-03
     Lueftung(lueftung : crate::lueftung::Lueftung) => "Luftmengen", // LUE-03

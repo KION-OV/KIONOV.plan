@@ -532,9 +532,6 @@ pub struct Book {
     // AUF-15: Bauteilkandidaten aus dem Laserscan.
     #[serde(default, skip_serializing_if = "crate::laserscan::kandidaten::Kandidaten::is_empty")]
     pub(crate) kandidaten: crate::laserscan::kandidaten::Kandidaten,
-    // KI-09: Kontrollmessungen an Scankandidaten.
-    #[serde(default, skip_serializing_if = "crate::bestandspruefung::Kontrollen::is_empty")]
-    pub(crate) kontrollen: crate::bestandspruefung::Kontrollen,
     // CAD-12: Abgaben an Blender und zurückgenommene Varianten.
     #[serde(default, skip_serializing_if = "crate::blender::Austausch::is_empty")]
     pub(crate) blender: crate::blender::Austausch,
@@ -852,7 +849,6 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.survey.validate_media(&book.media)?;
     book.scans.validate(&book.media)?;
     book.kandidaten.pruefe(&book.scans)?; // AUF-15
-    book.kontrollen.pruefe()?; // KI-09
     book.stock.validate(&book.media)?;
     book.images.validate(&book.media)?;
     book.bridges.validate()?;

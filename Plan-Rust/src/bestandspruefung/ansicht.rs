@@ -180,7 +180,7 @@ impl Plan {
     }
 }
 
-/// Eingabe einer Kontrollmessung an einem Bauteil oder Scankandidaten.
+/// Eingabe einer Kontrollmessung an Wand, Fenster oder Tür.
 /// Liefert sie erst nach „Messung übernehmen“.
 pub(super) fn messen(
     p: &Plan,
@@ -195,7 +195,6 @@ pub(super) fn messen(
             // Messwert und Unsicherheit bleiben leer, nie mit dem Planwert vorbelegt.
             messung: Kontrollmessung {
                 bauteil: stelle.bauteil,
-                kandidat: stelle.kandidat,
                 merkmal: stelle.merkmal,
                 mm: 0.,
                 unsicherheit_mm: 0.,

@@ -214,7 +214,7 @@ fn am(p: &Plan, kandidat: u32, m: Merkmal) -> Vorschlag {
 }
 
 #[test]
-fn echte_stuetze_von_der_suche_bis_zur_kontrolle() {
+fn echte_stuetze_von_der_suche_bis_ins_modell() {
     let mut p = technikraum("Stuetze");
     let k = finde(&p, |k| {
         k.klasse == bauteilscan::Klasse::Stuetze && k.masse.len() == 2
@@ -239,36 +239,28 @@ fn echte_stuetze_von_der_suche_bis_zur_kontrolle() {
     let tiefe = am(&p, k.id, Merkmal::Tiefe);
     assert_eq!(tiefe.stand, Stand::Angenommen);
 
-    let gemessen = tiefe.plan_mm.unwrap() + 60.;
-    let kontrolle = Kontrollmessung {
-        kandidat: Some(k.id),
-        ..messung(0, Merkmal::Tiefe, gemessen, 2.)
-    };
-    let v = messen(&mut p, kontrolle.clone());
-    assert_eq!(
-        stellen(&v.aenderungen),
-        vec![Stelle::am_kandidaten(k.id, Merkmal::Tiefe)]
-    );
-    assert_eq!(am(&p, k.id, Merkmal::Tiefe).stand, Stand::Widerspruch);
+    // Breite im Modell von Hand geändert: Der Scan widerspricht.
     let teil = Teil::Stuetze(1);
-    let breite = p.book.tragwerk.stuetzen[&1].querschnitt.breite();
+    let gemessen = p.book.tragwerk.stuetzen[&1].querschnitt.clone();
     Auftrag::Querschnitt {
         teil,
         querschnitt: Querschnitt::Rechteck {
-            breite,
-            tiefe: gemessen / 1000.,
+            breite: gemessen.breite() + 0.06,
+            tiefe: gemessen.tiefe(),
         },
     }
     .ausfuehren(&mut p)
     .unwrap();
-    assert_eq!(am(&p, k.id, Merkmal::Tiefe).stand, Stand::Gestuetzt);
-    messen(&mut p, kontrolle);
-    assert_eq!(am(&p, k.id, Merkmal::Tiefe).stand, Stand::Belegt);
-    // Speichern und Öffnen behalten Messungen und Bericht.
+    let v = am(&p, k.id, Merkmal::Breite);
+    assert_eq!(v.stand, Stand::Widerspruch);
+    assert_eq!(v.ziel_mm, Some(k.masse[0].mm));
+    p.history(false);
+    assert_eq!(p.book.tragwerk.stuetzen[&1].querschnitt, gemessen);
+    assert_eq!(am(&p, k.id, Merkmal::Breite).stand, Stand::Gestuetzt);
+    // Speichern und Öffnen ändern den Bericht nicht.
     let pfad = datei("Stuetze");
     p.save_to(&pfad, "kplan").unwrap();
     let (d, b, _) = crate::modellkern::load(&pfad).unwrap();
-    assert_eq!(b.kontrollen, p.book.kontrollen);
     assert_eq!(
         pruefen(&d, &b, &[]).unwrap(),
         pruefen(&p.doc, &p.book, &[]).unwrap()

@@ -5,10 +5,13 @@
 //! nicht eingeordneter Kandidat sichtbar.
 //!
 //! Ein verdeckter Abschnitt bleibt immer eine Annahme. Weder die Bestätigung
-//! als Bestand noch eine Messung am sichtbaren Teil ändert daran etwas.
+//! als Bestand noch ein gemessener Querschnitt ändert daran etwas.
+//!
+//! Verglichen wird der Scanbefund mit dem Modell. Kontrollmessungen von Hand
+//! führt PLAN nur an Wand, Fenster und Tür. Hier entsteht kein eigenes
+//! Messbuch, ein Maß am Kandidaten wird deshalb nie „Belegt“.
 use super::{
     abgleich::{Urteil, REST},
-    kontrolle::Kontrolle,
     *,
 };
 use crate::{
@@ -202,37 +205,6 @@ fn modellmass(q: &Querschnitt, m: Merkmal) -> Option<f64> {
     Some((v * 1e6).round() / 1e3)
 }
 
-/// Wert, mit dem eine neue Kontrollmessung verglichen wird: das Maß im Modell
-/// oder, ohne Bauteil, das Maß aus dem Scan.
-pub(super) fn vergleichswert(b: &Book, k: &Messkandidat, m: Merkmal) -> R<f64> {
-    match m {
-        Merkmal::Einordnung => {
-            return Err(
-                "Die Klasse lässt sich nicht messen. Bitte den Kandidaten im Scan bestätigen oder verwerfen.".into(),
-            )
-        }
-        Merkmal::Verlauf => {
-            return Err(
-                "Ein verdeckter Verlauf lässt sich so nicht belegen. Bitte freilegen und neu aufnehmen.".into(),
-            )
-        }
-        _ => {}
-    }
-    let Some(s) = k.masse.iter().find(|s| s.merkmal == m) else {
-        return Err(format!("{} gibt es an {} nicht.", m.name(), k.titel()));
-    };
-    match k.teil.and_then(|t| im_modell(&b.tragwerk, t)) {
-        None => Ok(s.mm),
-        Some((q, _)) => modellmass(q, m).ok_or_else(|| {
-            format!(
-                "Im Modell hat {} den Querschnitt {}. Zuerst die Querschnittsform klären.",
-                k.titel(),
-                q.text()
-            )
-        }),
-    }
-}
-
 /// Vorschläge zu allen Kandidaten, die nicht verworfen sind.
 pub(super) fn vorschlaege(b: &Book) -> R<Vec<Vorschlag>> {
     let mut out = Vec::new();
@@ -269,9 +241,7 @@ pub(super) fn am_kandidaten(b: &Book, k: &Messkandidat, out: &mut Vec<Vorschlag>
     dazu(Merkmal::Einordnung, None, u, danach)?;
     for s in &k.masse {
         let plan = modell.map(|(q, _)| (modellmass(q, s.merkmal), q.text()));
-        let kontrollen = b.kontrollen.gueltig(k.id, &k.scan, s.merkmal);
-        let mut u = urteilen(s, plan.as_ref(), &kontrollen);
-        u.belege = kontrollen.iter().map(|x| x.text()).collect();
+        let mut u = urteilen(s, plan.as_ref());
         u.belege.push(k.quelle());
         let danach = schritt(k, s, &u, plan.as_ref().map(|p| p.0.is_some()));
         dazu(s.merkmal, plan.and_then(|p| p.0), u, danach)?;
@@ -336,100 +306,30 @@ fn einordnung(k: &Messkandidat, im_modell: bool) -> (Urteil, String) {
 
 /// `plan` fehlt ohne Bauteil im Modell. Das Maß darin fehlt, wenn das Bauteil
 /// eine andere Querschnittsform hat.
-fn urteilen(
-    s: &Scanmass,
-    plan: Option<&(Option<f64>, String)>,
-    kontrollen: &[&Kontrolle],
-) -> Urteil {
+fn urteilen(s: &Scanmass, plan: Option<&(Option<f64>, String)>) -> Urteil {
     let urteil = |stand, ziel, grund| Urteil {
         stand,
         ziel,
         grund,
         belege: Vec::new(),
     };
-    let plan_mm = match plan {
+    let (plan_mm, wo) = match plan {
         Some((None, form)) => {
-            return urteil(
-                Stand::Widerspruch,
-                None,
-                format!(
+            let grund = format!(
                 "Im Modell steht {form}. Die gemessene Form ist eine andere, am Scan sind es {}.",
                 s.text()
-            ),
-            )
+            );
+            return urteil(Stand::Widerspruch, None, grund);
         }
-        Some((Some(mm), _)) => Some(*mm),
-        None => None,
+        Some((Some(mm), _)) => (Some(*mm), format!("Im Modell stehen {} mm", zahl(*mm))),
+        None => (None, format!("Der Scan ergibt {}", s.text())),
     };
-    // Ohne Bauteil wird mit dem Scanmaß und dessen Unsicherheit verglichen.
-    let (soll, spiel, wo) = match plan_mm {
-        Some(mm) => (mm, 0., format!("Im Modell stehen {} mm", zahl(mm))),
-        None => (s.mm, s.sigma_mm, format!("Der Scan ergibt {}", s.text())),
-    };
-    let uneins = kontrollen.iter().enumerate().find_map(|(i, x)| {
-        kontrollen[i + 1..]
-            .iter()
-            .find(|y| !x.passt(y.mm, y.unsicherheit_mm))
-            .map(|y| (*x, *y))
-    });
-    if let Some((x, y)) = uneins {
-        return urteil(
-            Stand::Widerspruch,
-            None,
-            format!(
-                "Zwei Messungen passen nicht zusammen: {} und {}. {wo}.",
-                x.messwert(),
-                y.messwert()
-            ),
-        );
-    }
-    if let Some(x) = kontrollen.iter().find(|x| !x.passt(soll, spiel)) {
-        return urteil(
-            Stand::Widerspruch,
-            Some(x.mm),
-            format!(
-                "{wo}, die Kontrollmessung ergibt {}. Die Abweichung ist größer als die Messunsicherheit.",
-                x.messwert()
-            ),
-        );
-    }
-    let unabhaengig = kontrollen
-        .iter()
-        .find(|x| (x.vergleich_mm - soll).abs() <= REST);
-    if let Some(x) = unabhaengig {
-        return urteil(
-            Stand::Belegt,
-            Some(plan_mm.unwrap_or(x.mm)),
-            format!("{wo}, die Kontrollmessung {} passt dazu.", x.messwert()),
-        );
-    }
-    if let Some(x) = kontrollen.first() {
-        return urteil(
-            Stand::Gestuetzt,
-            Some(soll),
-            format!(
-                "{wo}. Der Wert folgt der Messung {}. Eine unabhängige Kontrolle fehlt.",
-                x.messwert()
-            ),
-        );
-    }
-    aus_scan(s, plan_mm, wo, urteil)
-}
-fn aus_scan(
-    s: &Scanmass,
-    plan_mm: Option<f64>,
-    wo: String,
-    urteil: impl Fn(Stand, Option<f64>, String) -> Urteil,
-) -> Urteil {
     if !s.gemessen {
-        return urteil(
-            Stand::Angenommen,
-            None,
-            format!(
-                "{wo}. Diese Seite war verdeckt, {} sind aus der Umgebung abgeleitet und nicht gemessen.",
-                s.text()
-            ),
+        let grund = format!(
+            "{wo}. Diese Seite war verdeckt, {} sind aus der Umgebung abgeleitet und nicht gemessen.",
+            s.text()
         );
+        return urteil(Stand::Angenommen, None, grund);
     }
     match plan_mm {
         Some(mm) if (mm - s.mm).abs() > s.sigma_mm + REST => urteil(
@@ -444,7 +344,7 @@ fn aus_scan(
             Stand::Gestuetzt,
             Some(mm),
             format!(
-                "{wo} nach dem Scan mit {}. Eine unabhängige Kontrolle fehlt.",
+                "{wo}, der Scan mit {} passt dazu. Eine unabhängige Kontrolle fehlt.",
                 s.text()
             ),
         ),
@@ -461,23 +361,15 @@ fn schritt(k: &Messkandidat, s: &Scanmass, u: &Urteil, form: Option<bool>) -> St
     let ort = k.titel();
     let was = s.merkmal.name();
     match (u.stand, u.ziel) {
-        (Stand::Belegt, _) => "Kein weiterer Schritt nötig.".into(),
         (Stand::Gestuetzt, _) => format!("{was} an {ort} bei Gelegenheit unabhängig nachmessen."),
-        (Stand::Widerspruch, Some(z)) if form.is_some() => format!(
-            "{} mm für {was} an {ort} prüfen. Danach den Querschnitt anpassen oder die Messung verwerfen.",
-            zahl(z)
-        ),
         (Stand::Widerspruch, Some(z)) => format!(
-            "{} mm für {was} an {ort} prüfen. Danach den Kandidaten oder die Messung verwerfen.",
+            "{} mm für {was} an {ort} vor Ort prüfen. Danach den Querschnitt im Modell anpassen.",
             zahl(z)
         ),
         (Stand::Widerspruch, None) if form == Some(false) => {
             format!("Querschnittsform an {ort} vor Ort prüfen und im Modell anpassen.")
         }
-        (Stand::Widerspruch, None) => {
-            format!("{was} an {ort} erneut messen und die falsche Messung verwerfen.")
-        }
-        _ => format!("{was} an {ort} vor Ort messen."),
+        _ => format!("{was} an {ort} vor Ort messen oder die verdeckte Seite neu aufnehmen."),
     }
 }
 
