@@ -203,6 +203,7 @@ pub struct Plan {
     pub(crate) stuetze: crate::stuetze::werkzeug::Werkzeug,
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
+    pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
@@ -399,6 +400,7 @@ impl Plan {
             stuetze: Default::default(),
             ausbau: Default::default(),
             fassade: Default::default(), // BIM-15
+            luft: Default::default(),
             oeffnung: Default::default(),
             teilg: Default::default(),
             text: Default::default(),
@@ -1023,6 +1025,7 @@ impl Plan {
         self.phases = Default::default();
         self.references = Default::default();
         self.bcf = Default::default();
+        self.luft = Default::default(); // LUE-03
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {

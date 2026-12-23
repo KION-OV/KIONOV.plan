@@ -378,6 +378,7 @@ impl Plan {
             || self.sheets.pending()
             || self.network.pending()
             || self.elektro.pending()
+            || self.luft.pending()
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()

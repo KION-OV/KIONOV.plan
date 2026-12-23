@@ -267,6 +267,7 @@ pub(crate) enum Action {
     Sheets,
     Network,
     Verteilung,
+    Luftmengen, // LUE-03
     Volumes,
     Gable,
     Turns,
@@ -603,6 +604,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "light",
         "Verbraucher, Stromkreise, Phasen und Leistungssummen"
+    ),
+    cmd!(
+        Action::Luftmengen,
+        "Luftmengen",
+        "",
+        "rect",
+        "Zu-, Ab- und Überströmung je Raum und Geschoss bilanzieren"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1099,6 +1107,11 @@ impl Plan {
             Action::Sheets => self.open_sheets(),
             Action::Network => self.open_network(),
             Action::Verteilung => self.open_elektro(),
+            Action::Luftmengen => {
+                // Das Fenster gehört zum Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.luft_oeffnen(None)
+            }
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
             Action::Turns => self.open_turns(),

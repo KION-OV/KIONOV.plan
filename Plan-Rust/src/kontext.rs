@@ -398,6 +398,7 @@ impl Plan {
                 self.open_rooms()
             }
             self.kontext_ausbau(ui, p); // BIM-17
+            self.kontext_luft(ui, p); // LUE-03
         }
         // BIM-11: Raum als Luftraum oder Teilgeschoss, vorhandene Bereiche ändern.
         let kontur = raum.map(|r| r.punkte.clone());

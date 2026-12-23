@@ -48,6 +48,7 @@ fields! {
     Kandidaten(kandidaten : crate::laserscan::kandidaten::Kandidaten) => "Scankandidaten", // AUF-15
     Blender(blender : crate::blender::Austausch) => "Blender-Varianten", // CAD-12
     Regelwerk(regelwerk : crate::regelwerk::Regelwerk) => "Regelprofile", // EUR-03
+    Lueftung(lueftung : crate::lueftung::Lueftung) => "Luftmengen", // LUE-03
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",
     Scans(scans : crate::laserscan::Register) => "Scanstandorte",
