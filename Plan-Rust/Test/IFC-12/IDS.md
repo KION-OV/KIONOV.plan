@@ -4,6 +4,8 @@
 
 KIONOV.plan liest Anforderungen nach IDS 1.0 und vergleicht sie mit einer IFC-Datei. Die Prüfung steht unter **IFC überlagern → IDS**. Sie betrachtet Klassen, Attribute, Eigenschaften, Mengen, Einheiten, Klassifikationen, Materialien und die Zugehörigkeit zu einem Ganzen. Sie ist kein zertifiziertes IDS-Prüfwerkzeug und ersetzt keine fachliche Freigabe.
 
+Geprüft wird immer genau ein Modell, entweder das eigene oder eine einzelne geöffnete Referenz. Prüfungen über mehrere Fachmodelle hinweg gehören zu KIONOV.coordinate.
+
 ## Fünf Ergebnisse
 
 | Ergebnis | Bedeutung |
