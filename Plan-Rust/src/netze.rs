@@ -16,6 +16,7 @@ pub(crate) mod analyse;
 mod beispiel;
 mod rohr;
 mod dialog;
+mod elektro; // ELT-04
 pub(crate) mod schnitt;
 mod wand;
 pub(crate) use wand::sample_wall_socket;

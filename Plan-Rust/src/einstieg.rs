@@ -263,6 +263,7 @@ pub(crate) enum Action {
     Bridges,
     Sheets,
     Network,
+    Verteilung,
     Volumes,
     Gable,
     Turns,
@@ -575,6 +576,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Elektro, Lüftung, Heizung, Kühlung und Sanitär in 3D bearbeiten"
+    ),
+    cmd!(
+        Action::Verteilung,
+        "Elektroverteilung",
+        "",
+        "light",
+        "Verbraucher, Stromkreise, Phasen und Leistungssummen"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1054,6 +1062,7 @@ impl Plan {
             Action::Bridges => self.open_bridges(),
             Action::Sheets => self.open_sheets(),
             Action::Network => self.open_network(),
+            Action::Verteilung => self.open_elektro(),
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
             Action::Turns => self.open_turns(),

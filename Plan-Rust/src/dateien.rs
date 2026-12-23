@@ -370,6 +370,7 @@ impl Plan {
             || self.recordings.pending()
             || self.sheets.pending()
             || self.network.pending()
+            || self.elektro.pending()
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()

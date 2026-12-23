@@ -151,6 +151,7 @@ pub struct Plan {
     pub(crate) bridges: crate::uebergaenge::dialog::Editor,
     pub sheets: crate::planbuch::Editor,
     pub network: crate::netze::Editor,
+    pub(crate) elektro: crate::elektro::Editor, // ELT-04
     pub volumes: crate::baukoerper::Editor,
     pub(crate) footing: crate::baukoerper::gruendung::Editor,
     pub phases: crate::phasen::Editor,
@@ -341,6 +342,7 @@ impl Plan {
             bridges: Default::default(),
             sheets: Default::default(),
             network: Default::default(),
+            elektro: Default::default(), // ELT-04
             volumes: Default::default(),
             footing: Default::default(),
             phases: Default::default(),
@@ -1002,6 +1004,7 @@ impl Plan {
         self.bridges = Default::default();
         self.sheets = Default::default();
         self.network = Default::default();
+        self.elektro = Default::default(); // ELT-04
         self.volumes = Default::default();
         self.footing = Default::default();
         self.phases = Default::default();

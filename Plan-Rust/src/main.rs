@@ -36,6 +36,7 @@ mod detail_ui;
 mod direkt;
 mod ebenen;
 mod einstieg;
+mod elektro; // ELT-04
 mod entwurf;
 mod export;
 mod fensterprobe;

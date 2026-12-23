@@ -1,0 +1,455 @@
+//! Gemeinsame Fachoperation für die Elektroverteilung. Oberfläche und Agent
+//! übergeben denselben Vorgang, auch als JSON mit `"vorgang"`. Das Ergebnis
+//! steht zuerst in der Vorschau und wird als ein Schritt übernommen.
+use super::*;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "vorgang", deny_unknown_fields)]
+pub(crate) enum Vorgang {
+    /// Zentralen und Gruppen des Modells als Verteiler und Stromkreise
+    /// anlegen und noch freie Verbraucher zuordnen. Die Phase bleibt offen.
+    AusModell {},
+    /// Anlegen oder ändern. Die Gleichzeitigkeit bleibt erhalten.
+    VerteilerSetzen {
+        verteiler: u32,
+        name: String,
+        #[serde(default)]
+        netzpunkt: Option<u32>,
+        #[serde(default)]
+        einspeisung: Option<u32>,
+    },
+    VerteilerEntfernen {
+        verteiler: u32,
+    },
+    KreisSetzen {
+        kreis: u16,
+        name: String,
+        verteiler: u32,
+        #[serde(default)]
+        phase: Option<Phase>,
+    },
+    KreisEntfernen {
+        kreis: u16,
+    },
+    /// Verbraucher einem Stromkreis zuordnen. Eine eigene Phase gibt es nur
+    /// im Drehstromkreis.
+    Zuordnen {
+        verbraucher: Vec<String>,
+        kreis: u16,
+        #[serde(default)]
+        phase: Option<Phase>,
+    },
+    Loesen {
+        verbraucher: Vec<String>,
+    },
+    /// Quelle zur Leistung im Modell. Der Wert selbst bleibt im Modell.
+    LeistungBelegen {
+        verbraucher: Vec<String>,
+        quelle: String,
+        stand: String,
+    },
+    /// Quelle zum Faktor des Verbrauchers im Leitungsnetz.
+    FaktorBelegen {
+        verbraucher: Vec<String>,
+        quelle: String,
+        stand: String,
+    },
+    /// Belegte Gleichzeitigkeit eines Stromkreises. `None` nimmt sie zurück.
+    KreisGleichzeitigkeit {
+        kreis: u16,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
+    VerteilerGleichzeitigkeit {
+        verteiler: u32,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
+}
+
+fn anteil(b: &Option<Beleg>) -> String {
+    b.as_ref().map_or_else(
+        || "Gleichzeitigkeit offen".into(),
+        |b| format!("Gleichzeitigkeit {} aus {}", komma(b.wert, 2), b.text()),
+    )
+}
+fn anzahl(liste: &[String]) -> String {
+    match liste.len() {
+        1 => "1 Verbraucher".into(),
+        n => format!("{n} Verbraucher"),
+    }
+}
+fn name_von<'a>(m: &'a Modellstand, key: &'a str) -> &'a str {
+    m.verbraucher.get(key).map_or(key, |v| v.name.as_str())
+}
+
+impl Vorgang {
+    /// Ein Vorgang oder eine Liste von Vorgängen.
+    pub fn aus_json(text: &str) -> R<Vec<Self>> {
+        serde_json::from_str::<Vec<Self>>(text)
+            .or_else(|_| serde_json::from_str::<Self>(text).map(|v| vec![v]))
+            .map_err(|e| format!("Vorgang der Elektroverteilung unlesbar: {e}"))
+    }
+
+    /// Reine Fachoperation ohne Seiteneffekt. Bei einem Fehler bleibt der
+    /// bisherige Stand gültig.
+    pub fn anwenden(&self, alt: &Elektro, m: &Modellstand) -> R<(Elektro, String)> {
+        let mut neu = alt.clone();
+        let text = match self {
+            Self::AusModell {} => aus_modell(&mut neu, m),
+            Self::VerteilerSetzen {
+                verteiler,
+                name,
+                netzpunkt,
+                einspeisung,
+            } => {
+                if let Some(n) = netzpunkt.filter(|n| !m.zentralen.contains_key(n)) {
+                    return Err(format!("Zentrale {n} fehlt im Leitungsnetz."));
+                }
+                let bisher = alt.verteiler.get(verteiler);
+                neu.verteiler.insert(
+                    *verteiler,
+                    Verteiler {
+                        name: name.trim().into(),
+                        netzpunkt: *netzpunkt,
+                        einspeisung: *einspeisung,
+                        gleichzeitigkeit: bisher.and_then(|v| v.gleichzeitigkeit.clone()),
+                    },
+                );
+                format!("Verteiler {}", name.trim())
+            }
+            Self::VerteilerEntfernen { verteiler } => {
+                if alt.kreise.values().any(|k| k.verteiler == *verteiler)
+                    || alt
+                        .verteiler
+                        .values()
+                        .any(|v| v.einspeisung == Some(*verteiler))
+                {
+                    return Err(
+                        "Am Verteiler hängen noch Stromkreise oder weitere Verteiler.".into(),
+                    );
+                }
+                let v = neu
+                    .verteiler
+                    .remove(verteiler)
+                    .ok_or_else(|| format!("Verteiler {verteiler} gibt es nicht."))?;
+                format!("Verteiler {} entfernt", v.name)
+            }
+            Self::KreisSetzen {
+                kreis,
+                name,
+                verteiler,
+                phase,
+            } => {
+                let bisher = alt.kreise.get(kreis);
+                phase_wechseln(&mut neu, m, *kreis, bisher.and_then(|k| k.phase), *phase)?;
+                neu.kreise.insert(
+                    *kreis,
+                    Stromkreis {
+                        name: name.trim().into(),
+                        verteiler: *verteiler,
+                        phase: *phase,
+                        gleichzeitigkeit: bisher.and_then(|k| k.gleichzeitigkeit.clone()),
+                    },
+                );
+                format!(
+                    "{} {} · {}",
+                    kreisname(*kreis),
+                    name.trim(),
+                    phase.map_or("Phase offen", Phase::titel)
+                )
+            }
+            Self::KreisEntfernen { kreis } => {
+                if alt.verbraucher.values().any(|z| z.kreis == *kreis) {
+                    return Err(format!(
+                        "{} hat noch zugeordnete Verbraucher.",
+                        kreisname(*kreis)
+                    ));
+                }
+                neu.kreise
+                    .remove(kreis)
+                    .ok_or_else(|| format!("{} gibt es nicht.", kreisname(*kreis)))?;
+                format!("{} entfernt", kreisname(*kreis))
+            }
+            Self::Zuordnen {
+                verbraucher,
+                kreis,
+                phase,
+            } => {
+                let k = alt
+                    .kreise
+                    .get(kreis)
+                    .ok_or_else(|| format!("{} gibt es nicht.", kreisname(*kreis)))?;
+                let eigene = eigene_phase(*kreis, k.phase, *phase)?;
+                for key in nicht_leer(verbraucher)? {
+                    if !m.verbraucher.contains_key(key) {
+                        return Err(format!("Verbraucher {key} fehlt im Modell."));
+                    }
+                    let z = neu.verbraucher.entry(key.clone()).or_insert(Zuordnung {
+                        kreis: *kreis,
+                        phase: None,
+                        leistung: None,
+                        faktor: None,
+                    });
+                    z.kreis = *kreis;
+                    z.phase = eigene;
+                }
+                format!("{} an {}", anzahl(verbraucher), kreisname(*kreis))
+            }
+            Self::Loesen { verbraucher } => {
+                for key in nicht_leer(verbraucher)? {
+                    neu.verbraucher
+                        .remove(key)
+                        .ok_or_else(|| format!("{} ist nicht zugeordnet.", name_von(m, key)))?;
+                }
+                format!("{} gelöst", anzahl(verbraucher))
+            }
+            Self::LeistungBelegen {
+                verbraucher,
+                quelle,
+                stand,
+            } => {
+                for key in nicht_leer(verbraucher)? {
+                    let wert = m
+                        .verbraucher
+                        .get(key)
+                        .ok_or_else(|| format!("Verbraucher {key} fehlt im Modell."))?
+                        .leistung
+                        .ok_or_else(|| {
+                            format!(
+                                "{} · Zuerst die Leistung in der Technik eingeben.",
+                                name_von(m, key)
+                            )
+                        })?;
+                    zuordnung(&mut neu, m, key)?.leistung = Some(beleg(wert, quelle, stand));
+                }
+                format!("Leistung belegt für {}", anzahl(verbraucher))
+            }
+            Self::FaktorBelegen {
+                verbraucher,
+                quelle,
+                stand,
+            } => {
+                for key in nicht_leer(verbraucher)? {
+                    let wert = m
+                        .verbraucher
+                        .get(key)
+                        .ok_or_else(|| format!("Verbraucher {key} fehlt im Modell."))?
+                        .faktor;
+                    zuordnung(&mut neu, m, key)?.faktor = Some(beleg(wert, quelle, stand));
+                }
+                format!("Faktor belegt für {}", anzahl(verbraucher))
+            }
+            Self::KreisGleichzeitigkeit { kreis, beleg } => {
+                neu.kreise
+                    .get_mut(kreis)
+                    .ok_or_else(|| format!("{} gibt es nicht.", kreisname(*kreis)))?
+                    .gleichzeitigkeit = beleg.clone();
+                format!("{} · {}", kreisname(*kreis), anteil(beleg))
+            }
+            Self::VerteilerGleichzeitigkeit { verteiler, beleg } => {
+                let v = neu
+                    .verteiler
+                    .get_mut(verteiler)
+                    .ok_or_else(|| format!("Verteiler {verteiler} gibt es nicht."))?;
+                v.gleichzeitigkeit = beleg.clone();
+                format!("{} · {}", v.name, anteil(beleg))
+            }
+        };
+        if neu == *alt {
+            return Err("Die Elektroverteilung ist unverändert.".into());
+        }
+        neu.pruefe()?;
+        Ok((neu, text))
+    }
+
+    /// Mehrere Vorgänge nacheinander. Scheitert einer, gilt keiner.
+    pub fn alle(liste: &[Self], alt: &Elektro, m: &Modellstand) -> R<(Elektro, String)> {
+        if liste.is_empty() {
+            return Err("Kein Vorgang der Elektroverteilung.".into());
+        }
+        let mut stand = alt.clone();
+        let mut texte = Vec::new();
+        for v in liste {
+            let (neu, text) = v.anwenden(&stand, m)?;
+            stand = neu;
+            texte.push(text);
+        }
+        Ok((stand, texte.join(" · ")))
+    }
+}
+
+fn beleg(wert: f64, quelle: &str, stand: &str) -> Beleg {
+    Beleg {
+        wert,
+        quelle: quelle.trim().into(),
+        stand: stand.trim().into(),
+    }
+}
+fn nicht_leer(liste: &[String]) -> R<&[String]> {
+    if liste.is_empty() {
+        return Err("Mindestens einen Verbraucher wählen.".into());
+    }
+    Ok(liste)
+}
+fn zuordnung<'a>(e: &'a mut Elektro, m: &Modellstand, key: &str) -> R<&'a mut Zuordnung> {
+    e.verbraucher
+        .get_mut(key)
+        .ok_or_else(|| format!("{} · Zuerst einem Stromkreis zuordnen.", name_von(m, key)))
+}
+
+/// Zulässige eigene Phase eines Verbrauchers im Stromkreis.
+fn eigene_phase(nr: u16, kreis: Option<Phase>, wunsch: Option<Phase>) -> R<Option<Phase>> {
+    match (kreis, wunsch) {
+        (Some(Phase::Drehstrom), w) => Ok(w),
+        (_, None) => Ok(None),
+        (Some(p), Some(w)) if p == w => Ok(None),
+        (Some(p), Some(Phase::Drehstrom)) => Err(format!(
+            "{} liegt nur an {}. Ein Drehstromverbraucher braucht einen Drehstromkreis.",
+            kreisname(nr),
+            p.titel()
+        )),
+        (Some(p), Some(w)) => Err(format!(
+            "{} liegt an {}, nicht an {}.",
+            kreisname(nr),
+            p.titel(),
+            w.titel()
+        )),
+        (None, Some(_)) => Err(format!("Zuerst die Phase von {} festlegen.", kreisname(nr))),
+    }
+}
+
+/// Eigene Phasen beim Wechsel der Kreisphase nachführen. Widersprüche werden
+/// abgelehnt, damit keine Last stillschweigend die Phase wechselt.
+fn phase_wechseln(
+    e: &mut Elektro,
+    m: &Modellstand,
+    nr: u16,
+    alt: Option<Phase>,
+    neu: Option<Phase>,
+) -> R<()> {
+    if alt == neu {
+        return Ok(());
+    }
+    let mut widerspruch = Vec::new();
+    for (key, z) in e.verbraucher.iter_mut().filter(|(_, z)| z.kreis == nr) {
+        if neu == Some(Phase::Drehstrom) {
+            // Bisherige Kreisphase als eigene Phase erhalten.
+            z.phase = alt;
+        } else if z.phase.is_some() && z.phase != neu {
+            widerspruch.push(name_von(m, key).to_string());
+        } else {
+            z.phase = None;
+        }
+    }
+    if widerspruch.is_empty() {
+        return Ok(());
+    }
+    let rest = widerspruch.len().saturating_sub(3);
+    widerspruch.truncate(3);
+    Err(format!(
+        "{} · Zuerst die Phase ändern bei {}{}.",
+        kreisname(nr),
+        widerspruch.join(", "),
+        if rest > 0 {
+            format!(" und {rest} weiteren")
+        } else {
+            String::new()
+        }
+    ))
+}
+
+fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
+    let vorher = (e.verteiler.len(), e.kreise.len());
+    let naechste = |e: &Elektro| e.verteiler.keys().next_back().map_or(1, |k| k + 1);
+    for (&punkt, z) in &m.zentralen {
+        if e.verteiler.values().any(|v| v.netzpunkt == Some(punkt)) {
+            continue;
+        }
+        let id = naechste(e);
+        let name = if text_ok(&z.name, 64) {
+            z.name.trim().to_string()
+        } else {
+            format!("Verteiler {id}")
+        };
+        e.verteiler.insert(
+            id,
+            Verteiler {
+                name,
+                netzpunkt: Some(punkt),
+                einspeisung: None,
+                gleichzeitigkeit: None,
+            },
+        );
+    }
+    let mut neu = 0;
+    let mut frei = 0;
+    for (key, v) in &m.verbraucher {
+        if e.verbraucher.contains_key(key) {
+            continue;
+        }
+        let Some(nr) = v.strang.filter(|n| (1..=999).contains(n)) else {
+            frei += 1;
+            continue;
+        };
+        // Der Weg im Netz bestimmt den Verteiler. Ohne Weg ist er nur bei
+        // einem einzigen Verteiler eindeutig.
+        let am_weg = v.zentrale.and_then(|p| {
+            e.verteiler
+                .iter()
+                .find(|(_, x)| x.netzpunkt == Some(p))
+                .map(|(&id, _)| id)
+        });
+        if let Some(k) = e.kreise.get(&nr) {
+            if am_weg.is_some_and(|id| id != k.verteiler) {
+                frei += 1;
+                continue;
+            }
+        } else {
+            let verteiler = match am_weg {
+                Some(id) => id,
+                None if e.verteiler.is_empty() => {
+                    e.verteiler.insert(
+                        1,
+                        Verteiler {
+                            name: "Verteiler 1".into(),
+                            netzpunkt: None,
+                            einspeisung: None,
+                            gleichzeitigkeit: None,
+                        },
+                    );
+                    1
+                }
+                None if e.verteiler.len() == 1 => *e.verteiler.keys().next().unwrap(),
+                None => {
+                    frei += 1;
+                    continue;
+                }
+            };
+            e.kreise.insert(
+                nr,
+                Stromkreis {
+                    name: format!("Stromkreis {nr:02}"),
+                    verteiler,
+                    phase: None,
+                    gleichzeitigkeit: None,
+                },
+            );
+        }
+        e.verbraucher.insert(
+            key.clone(),
+            Zuordnung {
+                kreis: nr,
+                phase: None,
+                leistung: None,
+                faktor: None,
+            },
+        );
+        neu += 1;
+    }
+    format!(
+        "Aus dem Modell: {} Verteiler, {} Stromkreise und {neu} Verbraucher ergänzt, {frei} ohne eindeutigen Stromkreis",
+        e.verteiler.len() - vorher.0,
+        e.kreise.len() - vorher.1
+    )
+}

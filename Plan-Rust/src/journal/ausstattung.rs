@@ -63,6 +63,7 @@ fields! {
     Site(site : crate::gelaende::Site) => "Gelände",
     Sheets(sheets : crate::planbuch::Sheets) => "Planblätter",
     Network(network : crate::netze::Network) => "Leitungsnetz",
+    Elektro(elektro : crate::elektro::Elektro) => "Elektroverteilung", // ELT-04
     Volumes(volumes : crate::baukoerper::Volumes) => "Baukörper",
     Phases(phases : crate::phasen::Baseline) => "Bauphasen",
     Renovation(renovation : Option<Box<crate::phasen::Register>>) => "Umbaustände",

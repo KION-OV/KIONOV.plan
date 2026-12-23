@@ -365,7 +365,7 @@ impl Plan {
             "baustelle"
         } else if self.sheets.open {
             "ausgabe"
-        } else if self.tech.open || self.network.open {
+        } else if self.tech.open || self.network.open || self.elektro.open {
             "ausbau"
         } else if self.out.open {
             "ausgabe"

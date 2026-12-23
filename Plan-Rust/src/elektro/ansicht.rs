@@ -1,0 +1,339 @@
+//! Arbeitsbereich „Verbraucher und Verteilung“. Änderungen stehen in einer
+//! Vorschau mit eigener Rechnung und kommen als ein Schritt in den Plan.
+use super::eingaben::{Felder, Folge};
+use super::felder::eigenschaften;
+use super::rechnung::{aktualisiere, verteiler_schritt, Bilanz};
+use super::tabellen::{verbraucherliste, verteilung, watt};
+use super::*;
+use crate::{
+    app::{bold, txt, Plan, RED, SUB, TEAL, WARNUNG},
+    detail::Book,
+    detail_ui::button,
+    kern::Doc,
+    rechnung::Rechenstand,
+};
+use eframe::egui::*;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) enum Auswahl {
+    #[default]
+    Nichts,
+    Verteiler(u32),
+    Kreis(u16),
+    Verbraucher(String),
+}
+
+#[derive(Default)]
+pub(crate) struct Editor {
+    pub open: bool,
+    pub(super) base: Option<(Doc, Book)>,
+    pub(super) entwurf: Elektro,
+    pub(super) modell: Modellstand,
+    /// Bleibt beim Schließen erhalten. Frühere Läufe sind so in der Sitzung
+    /// weiter nachvollziehbar.
+    pub(super) stand: Rechenstand,
+    pub(super) auswahl: Auswahl,
+    pub(super) felder: Felder,
+    liste: bool,
+    pub(super) suche: String,
+    notiz: String,
+    fehler: bool,
+}
+
+impl Editor {
+    pub fn pending(&self) -> bool {
+        self.base
+            .as_ref()
+            .is_some_and(|(_, b)| self.entwurf != b.elektro)
+    }
+    pub(super) fn waehle(&mut self, a: Auswahl) {
+        self.felder = Felder::fuer(&a, &self.entwurf);
+        self.auswahl = a;
+    }
+    fn melde(&mut self, r: R<String>) {
+        self.fehler = r.is_err();
+        self.notiz = r.unwrap_or_else(|e| e);
+    }
+    fn rechne(&mut self) -> R<()> {
+        aktualisiere(&mut self.stand, &self.entwurf, &self.modell).map(|_| ())
+    }
+    /// Vorgänge auf die Vorschau anwenden und nur Betroffenes neu rechnen.
+    pub(super) fn vorschau(&mut self, liste: &[Vorgang]) -> R<String> {
+        let (neu, text) = Vorgang::alle(liste, &self.entwurf, &self.modell)?;
+        let alt = std::mem::replace(&mut self.entwurf, neu);
+        if let Err(e) = self.rechne() {
+            self.entwurf = alt;
+            return Err(e);
+        }
+        let vorhanden = match &self.auswahl {
+            Auswahl::Nichts => true,
+            Auswahl::Verteiler(id) => self.entwurf.verteiler.contains_key(id),
+            Auswahl::Kreis(nr) => self.entwurf.kreise.contains_key(nr),
+            Auswahl::Verbraucher(k) => {
+                self.modell.verbraucher.contains_key(k) || self.entwurf.verbraucher.contains_key(k)
+            }
+        };
+        // Begonnene Eingaben zur gleichen Auswahl bleiben stehen.
+        if !vorhanden {
+            self.waehle(Auswahl::Nichts);
+        }
+        Ok(text)
+    }
+    /// Bilanzen der Verteiler ohne vorgelagerten Verteiler.
+    fn spitzen(&self) -> Vec<Bilanz> {
+        self.entwurf
+            .verteiler
+            .iter()
+            .filter(|(_, v)| v.einspeisung.is_none())
+            .filter_map(|(&id, _)| Bilanz::lies(&self.stand, &verteiler_schritt(id)))
+            .collect()
+    }
+    fn frei(&self) -> usize {
+        self.modell
+            .verbraucher
+            .keys()
+            .filter(|k| !self.entwurf.verbraucher.contains_key(*k))
+            .count()
+    }
+}
+
+impl Plan {
+    pub(crate) fn open_elektro(&mut self) {
+        if self.elektro.open {
+            return;
+        }
+        if self.tech.pending() || self.proposal.is_some() {
+            self.note("Zuerst die Planvorschau abschließen.", true);
+            return;
+        }
+        let stand = std::mem::take(&mut self.elektro.stand);
+        self.elektro = Editor {
+            open: true,
+            base: Some((self.doc.clone(), self.book.clone())),
+            entwurf: self.book.elektro.clone(),
+            modell: Modellstand::lies(&self.doc, &self.book),
+            stand,
+            ..Default::default()
+        };
+        if let Err(e) = self.elektro.rechne() {
+            self.elektro.melde(Err(e));
+        }
+    }
+    fn close_elektro(&mut self) {
+        let stand = std::mem::take(&mut self.elektro.stand);
+        self.elektro = Editor {
+            stand,
+            ..Default::default()
+        };
+    }
+    /// Eingang für den Agenten: dieselben Vorgänge als JSON. Sie erscheinen in
+    /// der Vorschau, übernommen wird erst nach Bestätigung.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn elektro_vorschlag(&mut self, json: &str) -> R<String> {
+        let liste = Vorgang::aus_json(json)?;
+        self.open_elektro();
+        if !self.elektro.open {
+            return Err("Zuerst die offene Planvorschau abschließen.".into());
+        }
+        let r = self.elektro.vorschau(&liste);
+        self.elektro.melde(r.clone());
+        r
+    }
+    /// Vorschau als ein Schritt in den Plan übernehmen.
+    pub(crate) fn elektro_uebernehmen(&mut self) -> R<()> {
+        if !self
+            .elektro
+            .base
+            .as_ref()
+            .is_some_and(|(d, b)| d == &self.doc && b == &self.book)
+        {
+            return Err(
+                "Der Plan hat sich geändert. Vorschau verwerfen und den Bereich neu öffnen.".into(),
+            );
+        }
+        self.elektro.entwurf.pruefe()?;
+        let mut b = self.book.clone();
+        b.elektro = self.elektro.entwurf.clone();
+        self.try_commit_all(self.doc.clone(), b, false)?;
+        self.elektro.base = Some((self.doc.clone(), self.book.clone()));
+        Ok(())
+    }
+    /// Zum Objekt im Grundriss oder im Leitungsnetz springen.
+    pub(crate) fn elektro_zeigen(&mut self, ziel: Ziel) -> R<()> {
+        if self.elektro.pending() {
+            return Err("Zuerst die Vorschau übernehmen oder verwerfen.".into());
+        }
+        self.close_elektro();
+        match ziel {
+            Ziel::Bauteil(ebene, id) => {
+                self.run_entry_action(crate::einstieg::Action::Focus(ebene, id));
+                Ok(())
+            }
+            Ziel::Netzpunkt(id) => self.netzpunkt_zeigen(id),
+        }
+    }
+
+    pub(crate) fn elektro_ui(&mut self, c: &Context) {
+        // Rückgängig über die Befehlssuche ändert den Plan auch bei offenem Bereich.
+        if !self.elektro.pending()
+            && self
+                .elektro
+                .base
+                .as_ref()
+                .is_some_and(|(_, b)| b.elektro != self.book.elektro)
+        {
+            self.close_elektro();
+            self.open_elektro();
+            if !self.elektro.open {
+                return;
+            }
+        }
+        let mut e = std::mem::take(&mut self.elektro);
+        let id = Id::new("elektro.bereich");
+        let breite = crate::bereich::breite(c, 676.);
+        let h = crate::bereich::hoehe(c, id, 210., 265.);
+        let (mut uebernehmen, mut schliessen) = (false, false);
+        let mut folge = Folge::default();
+        let bereich = crate::bereich::show(c, id, |ui| {
+            ui.set_width(breite);
+            ui.horizontal(|ui| {
+                ui.label(crate::bereich::titel(c, "Verbraucher und Verteilung"));
+                ui.separator();
+                ui.selectable_value(&mut e.liste, false, "Verteilung");
+                ui.selectable_value(&mut e.liste, true, "Verbraucher");
+                if e.liste {
+                    ui.add(
+                        TextEdit::singleline(&mut e.suche)
+                            .char_limit(64)
+                            .desired_width(170.)
+                            .hint_text("Name, Raum, Stromkreis"),
+                    );
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                let spitzen = e.spitzen();
+                let summe: f64 = spitzen.iter().map(|b| b.summe).sum();
+                let luecken: usize = spitzen.iter().flat_map(|b| b.luecken).sum();
+                let frei = e.frei();
+                ui.label(bold(
+                    format!("{} Verbraucher", e.modell.verbraucher.len()),
+                    14.,
+                ));
+                ui.separator();
+                ui.label(bold(format!("Summe {}", watt(summe)), 14.).color(TEAL));
+                ui.separator();
+                ui.label(
+                    bold(format!("{frei} ohne Stromkreis"), 14.).color(if frei > 0 {
+                        WARNUNG
+                    } else {
+                        SUB
+                    }),
+                );
+                ui.separator();
+                ui.label(
+                    bold(format!("{luecken} ungeklärte Eingaben"), 14.).color(if luecken > 0 {
+                        WARNUNG
+                    } else {
+                        SUB
+                    }),
+                );
+                if e.pending() {
+                    ui.separator();
+                    ui.label(bold("Vorschau", 14.).color(WARNUNG));
+                }
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(breite - 338., h),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        ScrollArea::both()
+                            .id_salt(("elektro.liste", e.liste))
+                            .max_height(h)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                let wahl = if e.liste {
+                                    verbraucherliste(&e, ui)
+                                } else {
+                                    verteilung(&e, ui)
+                                };
+                                if let Some(a) = wahl {
+                                    e.waehle(a);
+                                }
+                            });
+                    },
+                );
+                ui.allocate_ui_with_layout(vec2(324., h), Layout::top_down(Align::Min), |ui| {
+                    ScrollArea::vertical()
+                        .id_salt("elektro.eigenschaften")
+                        .max_height(h)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| folge = eigenschaften(&mut e, ui));
+                });
+            });
+            ui.separator();
+            let hinweis = if e.notiz.is_empty() {
+                "Leistungssummen im Entwurf. Drehstrom zählt zu je einem Drittel. Keine Leitungsbemessung und keine Schutzauslegung."
+            } else {
+                e.notiz.as_str()
+            };
+            ui.add(Label::new(txt(hinweis).color(if e.fehler { RED } else { SUB })).truncate())
+                .on_hover_text(hinweis);
+            ui.horizontal(|ui| {
+                if button(ui, 190., "Aus dem Modell ergänzen", false)
+                    .on_hover_text("Zentralen, Gruppen und freie Verbraucher übernehmen. Vorhandene Zuordnungen bleiben.")
+                    .clicked()
+                {
+                    folge.vorgaenge.push(Vorgang::AusModell {});
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    uebernehmen = ui
+                        .add_enabled_ui(e.pending(), |ui| button(ui, 138., "Übernehmen", true))
+                        .inner
+                        .clicked();
+                    schliessen = button(
+                        ui,
+                        125.,
+                        if e.pending() { "Verwerfen" } else { "Schließen" },
+                        false,
+                    )
+                    .clicked();
+                });
+            });
+        });
+        if let Some(a) = folge.auswahl.take() {
+            e.waehle(a);
+        }
+        if !folge.vorgaenge.is_empty() {
+            let r = e.vorschau(&folge.vorgaenge);
+            e.melde(r);
+            if let Some(a) = folge.danach.take().filter(|_| !e.fehler) {
+                e.waehle(a);
+            }
+        }
+        let offen = !schliessen && (!bereich.should_close() || e.pending());
+        self.elektro = e;
+        if !offen {
+            self.close_elektro();
+            return;
+        }
+        if uebernehmen {
+            match self.elektro_uebernehmen() {
+                Ok(()) => {
+                    self.elektro
+                        .melde(Ok("Elektroverteilung in den Plan übernommen.".into()));
+                    self.note(
+                        "Elektroverteilung übernommen. Strg+Z nimmt den Schritt zurück.",
+                        false,
+                    );
+                }
+                Err(f) => self.elektro.melde(Err(f)),
+            }
+        } else if let Some(ziel) = folge.ziel {
+            if let Err(f) = self.elektro_zeigen(ziel) {
+                self.note(f, true);
+            }
+        }
+    }
+}

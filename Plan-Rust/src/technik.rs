@@ -664,6 +664,15 @@ impl Plan {
                     ui.label(bold(format!("Luft   {}", value(sums[1], true)), 13.).color(COPPER));
                     ui.separator();
                     ui.label(txt(format!("{} / {count} zugeordnet", d.data.nodes.len())));
+                    // ELT-04
+                    if ui.available_width() > 420.
+                        && ui
+                            .add_enabled(!changed, Button::new("Verteilung"))
+                            .on_hover_text("Stromkreise, Phasen und Leistungssummen")
+                            .clicked()
+                    {
+                        self.open_elektro();
+                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         save = ui
                             .add_enabled_ui(!changed && count > 0, |ui| {
