@@ -110,10 +110,13 @@ pub(super) fn issue(
     let mut original = g.bodies.as_ref().map_or(0, |v| v.count) as u64;
     let mut instances = [0u64; 4];
     pass.set_bind_group(0, &g.camera[slot].group, &[]);
-    if let Some(f) = &g.mesh {
+    if let (Some(f), Some(corners)) = (&g.mesh, &g.corners) {
         pass.set_pipeline(&pipes.mesh);
         pass.set_vertex_buffer(0, f.buffer.slice(..));
-        pass.draw(0..f.count, 0..1);
+        pass.set_index_buffer(corners.slice(..), w::IndexFormat::Uint16);
+        for q in &g.patches {
+            pass.draw_indexed(q.first..q.first + q.count, q.vertex as i32, 0..1);
+        }
     }
     let (mut total, mut visible, mut batches) = (0u64, 0u64, 0u64);
     if let Some(b) = &g.bodies {

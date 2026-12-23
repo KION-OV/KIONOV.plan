@@ -1,7 +1,10 @@
 //! Ein lokales, verwerfbares Darstellungsformat. Ab Schema 3 enthält es
 //! lokale Einbaunummern zum Zeichnen, keine dauerhaften Kennungen,
 //! Messwerte, Texte oder Bilder. Die SQLite-Prüfung bleibt unabhängig.
+//! Ab Schema 5 teilen sich die Dreiecke der Flächen gemeinsame Ecken. Ältere
+//! Dateien bleiben lesbar und werden beim Laden umgestellt.
 use super::{
+    flaechen::{Faces, Patch},
     mesh::{Body, Glass, Point, Symbol},
     *,
 };
@@ -11,7 +14,7 @@ use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
-const MAGIC: &[u8; 8] = b"KPLVIEW4";
+const MAGIC: &[u8; 8] = b"KPLVIEW5";
 const RAW: usize = 96 * 1024 * 1024;
 pub(in crate::raum) const PACKED: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
@@ -84,7 +87,8 @@ impl Ready {
         if p.camera_points.markers.is_empty() {
             return None;
         }
-        let mesh = Mesh::new(sc, &p, RAW as u64)?;
+        // Größere Szenen passen ohnehin nicht in die Datei.
+        let mesh = Mesh::within(sc, &p, RAW as u64, RAW as u64)?;
         Some(Self {
             view,
             frame: p.camera_points,
@@ -105,14 +109,16 @@ impl Ready {
         let (covers, blocks) = self.mesh.index.packed();
         push(&mut data, &points)?;
         push(&mut data, &self.mesh.bodies)?;
-        push(&mut data, &self.mesh.faces)?;
+        push(&mut data, &self.mesh.faces.points)?;
+        push(&mut data, &self.mesh.faces.indices)?;
+        push(&mut data, &self.mesh.faces.patches)?;
         push(&mut data, &self.mesh.glass)?;
         push(&mut data, &self.mesh.overlays)?;
         push(&mut data, &covers)?;
         push(&mut data, &blocks)?;
         self.mesh.shared.encode(&mut data)?;
         let header = Header {
-            schema: 4,
+            schema: 5,
             revision: revision.clone(),
             view: self.view,
             ranges: self.mesh.ranges.clone(),
@@ -141,6 +147,7 @@ impl Ready {
             || bytes.len() < 50
             || bytes.len() > PACKED
             || (!bytes.starts_with(MAGIC)
+                && !bytes.starts_with(b"KPLVIEW4")
                 && !bytes.starts_with(b"KPLVIEW3")
                 && !bytes.starts_with(b"KPLVIEW2"))
         {
@@ -158,6 +165,8 @@ impl Ready {
         let h: Header = serde_json::from_slice(head).ok()?;
         if h.schema
             != if bytes.starts_with(MAGIC) {
+                5
+            } else if bytes.starts_with(b"KPLVIEW4") {
                 4
             } else if bytes.starts_with(b"KPLVIEW3") {
                 3
@@ -196,7 +205,14 @@ impl Ready {
         for b in &mut bodies {
             b.restore_skin(h.view.gap > 0.)
         }
-        let faces = pop::<Point>(&mut d, 3_000_000)?;
+        let faces = if h.schema >= 5 {
+            // Der Umfang ist bereits durch RAW begrenzt.
+            let points = pop::<Point>(&mut d, RAW)?;
+            let indices = pop::<u16>(&mut d, RAW)?;
+            Faces::unpack(points, indices, pop::<Patch>(&mut d, RAW)?)
+        } else {
+            Faces::from_corners(&pop::<Point>(&mut d, 3_000_000)?)?
+        };
         let glass = owners::<Glass, 8>(&mut d, 1_000_000, h.schema)?;
         let overlays = owners::<Symbol, 8>(&mut d, 1_000_000, h.schema)?;
         let covers = pop(&mut d, 1024)?;

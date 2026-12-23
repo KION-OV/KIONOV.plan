@@ -67,10 +67,51 @@ pub(super) struct Mesh {
     pub index: sicht::Index,
     pub bodies: Vec<Body>,
     pub ranges: Vec<(f32, u32)>,
-    pub faces: Vec<Point>,
+    pub faces: flaechen::Faces,
     pub glass: Vec<Glass>,
     pub overlays: Vec<Symbol>,
     pub strokes_at: [u32; 2],
+}
+/// Obergrenze für die ganze Szene auf dem Gerät. Maßgeblich ist der Bedarf
+/// nach dem Zusammenfassen gleicher Bauteile und gemeinsamer Ecken.
+pub(super) const BUDGET: u64 = 320 * 1024 * 1024;
+// Dreiecke zwischen zwei Prüfungen des Bedarfs bei freien Körpern.
+const STEP: usize = 1 << 16;
+
+/// Bedarf der Geometriepuffer in Byte. Die Kamerablöcke und der gemeinsame
+/// Quaderindex sind zusammen kleiner als fünf Kibibyte und nicht enthalten.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Need {
+    pub bodies: u64,
+    pub placed: u64,
+    pub shapes: u64,
+    pub points: u64,
+    pub indices: u64,
+    pub glass: u64,
+    pub overlays: u64,
+}
+impl Need {
+    fn buffers(self) -> [u64; 7] {
+        [
+            self.bodies,
+            self.placed,
+            self.shapes,
+            self.points,
+            self.indices,
+            self.glass,
+            self.overlays,
+        ]
+    }
+    pub fn total(self) -> u64 {
+        self.buffers().into_iter().fold(0, u64::saturating_add)
+    }
+    /// `limit` gilt für jeden Puffer einzeln, `budget` für die ganze Szene.
+    pub fn fits(self, limit: u64, budget: u64) -> bool {
+        self.buffers().iter().all(|&n| n <= limit) && self.total() <= budget
+    }
+}
+fn bytes<T>(count: usize) -> u64 {
+    (count as u64).saturating_mul(std::mem::size_of::<T>() as u64)
 }
 fn rgba([r, g, b]: Rgb) -> [u8; 4] {
     [r, g, b, 255]
@@ -82,6 +123,18 @@ fn point(v: V, t: f32) -> [f32; 4] {
     [v.0, v.1, v.2, t]
 }
 impl Mesh {
+    pub(super) fn need(&self) -> Need {
+        let [points, indices] = self.faces.bytes();
+        Need {
+            bodies: bytes::<Body>(self.bodies.len()),
+            placed: bytes::<Placement>(self.shared.placed.len()),
+            shapes: bytes::<Point>(self.shared.points.len()),
+            points,
+            indices,
+            glass: bytes::<Glass>(self.glass.len()),
+            overlays: bytes::<Symbol>(self.overlays.len()),
+        }
+    }
     pub(super) fn safe(&self, limit: u64) -> bool {
         let finite = |v: &[f32]| v.iter().all(|x| x.is_finite() && x.abs() <= 2e7);
         let mut count = 0;
@@ -101,12 +154,11 @@ impl Mesh {
         }
         count as usize == self.bodies.len()
             && self.shared.safe(limit)
-            && self.faces.len().is_multiple_of(3)
+            && self.faces.safe(limit)
             && self.strokes_at[0] <= self.strokes_at[1]
             && self.strokes_at[1] as usize <= self.overlays.len()
             && [
                 std::mem::size_of_val(self.bodies.as_slice()),
-                std::mem::size_of_val(self.faces.as_slice()),
                 std::mem::size_of_val(self.overlays.as_slice()),
                 std::mem::size_of_val(self.glass.as_slice()),
             ]
@@ -116,7 +168,6 @@ impl Mesh {
                 .bodies
                 .iter()
                 .all(|b| finite(&b.front) && finite(&b.back) && finite(&b.levels))
-            && self.faces.iter().all(|b| finite(&b.p))
             && self.glass.iter().all(|b| finite(&b.a) && finite(&b.b))
             && self.overlays.iter().all(|b| finite(&b.a) && finite(&b.b))
     }
@@ -211,33 +262,31 @@ pub(super) fn bucket(b: &Brick) -> usize {
 }
 impl Mesh {
     pub(super) fn new(sc: &Scene, fast: &Preview, limit: u64) -> Option<Self> {
-        // Die Grenzen gelten je Puffer. Übergrößen gehen vor dem ersten
-        // Upload an den bestehenden CPU-Pfad, niemals nur als Teilbild.
-        let mut points = sc.volumes.len().checked_mul(3)?;
+        Self::within(sc, fast, limit, BUDGET)
+    }
+    /// Baut die Gerätedaten auf, solange der tatsächliche Bedarf passt.
+    /// Übergrößen gehen vor dem ersten Upload an den bestehenden CPU-Pfad,
+    /// niemals nur als Teilbild.
+    pub(super) fn within(sc: &Scene, fast: &Preview, limit: u64, budget: u64) -> Option<Self> {
+        let edges = |d: &Deck| d.outline.len() + if d.well.is_some() { 4 } else { 0 };
         let mut strokes = sc.markers.len().checked_add(sc.lines.len())?;
-        for deck in &sc.decks {
-            let edges = deck.outline.len() + if deck.well.is_some() { 4 } else { 0 };
-            let count = deck.finish.as_ref().map_or(deck.triangles.len(), |faces| faces.len());
-            points = points.checked_add(count.checked_mul(3)?.checked_add(edges * 12)?)?;
-            strokes = strokes.checked_add(edges)?;
-        }
-        let sizes = [
-            (sc.bricks.len(), std::mem::size_of::<Body>()),
-            (sc.panes.len(), std::mem::size_of::<Glass>()),
-            (points, std::mem::size_of::<Point>()),
-            (strokes, std::mem::size_of::<Symbol>()),
-        ];
-        let mut total = 0_u64;
-        for (len, size) in sizes {
-            let bytes = len.checked_mul(size)? as u64;
-            if bytes > limit || len > u32::MAX as usize {
-                return None;
-            }
-            total = total.checked_add(bytes)?;
-        }
-        if total > 320 * 1024 * 1024 {
+        // Untere Schranke vor der teureren Zuordnung. Mehr als alle Teile
+        // der Öffnungen kann das Zusammenfassen nicht einsparen.
+        let parts: usize = sc
+            .parts
+            .iter()
+            .map(|q| q.to.saturating_sub(q.from) as usize)
+            .sum();
+        let mut least = Need {
+            bodies: bytes::<Body>(sc.bricks.len().saturating_sub(parts)),
+            glass: bytes::<Glass>(sc.panes.len()),
+            overlays: bytes::<Symbol>(strokes),
+            ..Need::default()
+        };
+        if !least.fits(limit, budget) || sc.bricks.len() > u32::MAX as usize {
             return None;
         }
+        strokes = strokes.checked_add(sc.decks.iter().map(edges).sum::<usize>())?;
         let mut m = Self::default();
         let heavy = sc.bricks.len() > 12_000;
         let (shared, skip) = instanzen::Shared::classify(sc, heavy, instanzen::enabled());
@@ -250,10 +299,15 @@ impl Mesh {
         if !shared.safe(limit) {
             return None;
         }
+        least.bodies = bytes::<Body>(remaining);
+        least.placed = bytes::<Placement>(shared.placed.len());
+        least.shapes = bytes::<Point>(shared.points.len());
+        if !least.fits(limit, budget) {
+            return None;
+        }
         m.shared = shared;
         m.bodies.try_reserve_exact(remaining).ok()?;
         let keep = |i: usize| !skip.get(i).copied().unwrap_or(false);
-        m.faces.try_reserve_exact(points).ok()?;
         m.glass.try_reserve_exact(sc.panes.len()).ok()?;
         m.overlays.try_reserve_exact(strokes).ok()?;
         if heavy {
@@ -301,21 +355,47 @@ impl Mesh {
         }
         // Rückwärts beginnen, damit das Dach in der geschlossenen Ansicht
         // verdeckte Geschosse gleich bei der Tiefenprüfung abweist.
+        // Der Bedarf der Flächen steht erst nach dem Zusammenlegen der Ecken
+        // fest. Deshalb nach jeder Platte prüfen und früh abbrechen.
+        let fits = |m: &Self| {
+            let [points, indices] = m.faces.bytes();
+            Need {
+                points,
+                indices,
+                ..least
+            }
+            .fits(limit, budget)
+        };
         for deck in sc.decks.iter().rev() {
+            let faces = deck
+                .finish
+                .as_ref()
+                .map_or(deck.triangles.len(), |f| f.len());
+            m.faces.reserve(faces * 3 + edges(deck) * 12)?;
             m.deck(deck);
+            if !fits(&m) {
+                return None;
+            }
         }
         // CPU-Vorschau enthält bereits Licht. Putz im Shader erhält die
         // ursprüngliche Farbe und dieselbe Lichtfunktion wie Wandsegmente.
-        for (&(tri, rgb, _), &(_, source)) in fast.volumes.iter().zip(&sc.volumes) {
-            m.tri(
-                tri,
-                if matches!(source, WHITE | [247, 248, 244]) {
-                    source
-                } else {
-                    rgb
-                },
-            );
+        for (lit, plain) in fast.volumes.chunks(STEP).zip(sc.volumes.chunks(STEP)) {
+            m.faces.reserve(lit.len() * 3)?;
+            for (&(tri, rgb, _), &(_, source)) in lit.iter().zip(plain) {
+                m.tri(
+                    tri,
+                    if matches!(source, WHITE | [247, 248, 244]) {
+                        source
+                    } else {
+                        rgb
+                    },
+                );
+            }
+            if !fits(&m) {
+                return None;
+            }
         }
+        m.faces.seal();
         m.glass.extend(sc.panes.iter().map(Glass::from));
         for (i, seg) in sc
             .lines
@@ -363,7 +443,7 @@ impl Mesh {
         } else {
             m.strokes_at[0] = m.strokes_at[1];
         }
-        Some(m)
+        m.need().fits(limit, budget).then_some(m)
     }
     fn line(&mut self, a: V, b: V, width: f32, rgb: Rgb) {
         self.overlays.push(Symbol {
@@ -374,14 +454,12 @@ impl Mesh {
         });
     }
     fn tri(&mut self, t: [V; 3], rgb: Rgb) {
-        self.faces.extend(t.map(|v| Point {
-            p: pt(v),
-            rgb: if matches!(rgb, WHITE | [247, 248, 244]) {
-                [rgb[0], rgb[1], rgb[2], 0]
-            } else {
-                rgba(rgb)
-            },
-        }));
+        let rgb = if matches!(rgb, WHITE | [247, 248, 244]) {
+            [rgb[0], rgb[1], rgb[2], 0]
+        } else {
+            rgba(rgb)
+        };
+        self.faces.tri(t.map(|v| Point { p: pt(v), rgb }));
     }
     fn deck(&mut self, d: &Deck) {
         if d.triangles.is_empty() || d.outline.len() < 3 {

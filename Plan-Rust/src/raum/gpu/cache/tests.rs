@@ -16,11 +16,13 @@ fn original() -> (Ready, Revision) {
 }
 /// Eine alte Anzeige unabhängig vom aktuellen Schreiber herstellen.
 fn legacy(src: &Ready, r: &Revision, ver: u32) -> Vec<u8> {
-    fn bytes<T: Pod>(d: &mut Vec<u8>, fields: &[T]) {
+    // Bis Schema 3 fehlte die Objektkennung am Ende jedes Eintrags.
+    fn bytes<T: Pod>(d: &mut Vec<u8>, fields: &[T], ver: u32) {
+        let cut = if ver < 4 { 4 } else { 0 };
         d.extend_from_slice(&(fields.len() as u32).to_le_bytes());
         for t in fields {
             let raw = bytemuck::bytes_of(t);
-            d.extend_from_slice(&raw[..raw.len() - 4])
+            d.extend_from_slice(&raw[..raw.len() - cut])
         }
     }
     let m = &src.mesh;
@@ -32,14 +34,14 @@ fn legacy(src: &Ready, r: &Revision, ver: u32) -> Vec<u8> {
         .map(|(p, _, _)| [p.0, p.1, p.2])
         .collect();
     push(&mut data, &points).unwrap();
-    bytes(&mut data, &m.bodies);
-    push(&mut data, &m.faces).unwrap();
-    bytes(&mut data, &m.glass);
-    bytes(&mut data, &m.overlays);
+    bytes(&mut data, &m.bodies, ver);
+    push(&mut data, &m.faces.corners()).unwrap();
+    bytes(&mut data, &m.glass, ver);
+    bytes(&mut data, &m.overlays, ver);
     let (covers, blocks) = m.index.packed();
     push(&mut data, &covers).unwrap();
     push(&mut data, &blocks).unwrap();
-    if ver == 3 {
+    if ver >= 3 {
         m.shared.encode(&mut data).unwrap()
     }
     let h = Header {
@@ -76,16 +78,34 @@ fn kview_zwei_und_drei_erhalten_geometrie_aber_keine_geratenen_kennungen() {
         }
         assert!(b.mesh.glass.iter().all(|q| q.owner == 0));
         assert!(b.mesh.overlays.iter().all(|q| q.owner == 0));
+        assert!(same_faces(&a, &b));
         bytes[7] = b'4';
         assert!(Ready::decode(&bytes, &r).is_none());
     }
 }
+fn same_faces(a: &Ready, b: &Ready) -> bool {
+    let raw = |r: &Ready| bytemuck::cast_slice::<_, u8>(&r.mesh.faces.corners()).to_vec();
+    raw(a) == raw(b)
+}
 #[test]
-fn kview_vier_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
+fn kview_vier_wird_beim_laden_auf_gemeinsame_ecken_umgestellt() {
+    let (a, r) = original();
+    let old = legacy(&a, &r, 4);
+    let b = Ready::decode(&old, &r).unwrap();
+    assert!(same_faces(&a, &b));
+    assert_eq!(a.mesh.need(), b.mesh.need());
+    assert!(b.mesh.bodies.iter().any(|q| q.owner != 0));
+    // Neu gespeichert entsteht dieselbe Datei wie direkt aus dem Modell.
+    assert_eq!(b.encode(&r).unwrap(), a.encode(&r).unwrap());
+}
+#[test]
+fn kview_fuenf_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
     let (a, r) = original();
     let mut file = a.encode(&r).unwrap();
-    assert_eq!(&file[..8], b"KPLVIEW4");
+    assert_eq!(&file[..8], b"KPLVIEW5");
     let b = Ready::decode(&file, &r).unwrap();
+    assert!(same_faces(&a, &b));
+    assert_eq!(a.mesh.faces.patches, b.mesh.faces.patches);
     let m = &b.mesh;
     for n in [4, 122, 127] {
         assert!(m.bodies.iter().any(|q| q.owner == n))
