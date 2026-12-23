@@ -208,6 +208,7 @@ pub struct Plan {
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
+    pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -403,6 +404,7 @@ impl Plan {
             luft: Default::default(),
             oeffnung: Default::default(),
             teilg: Default::default(),
+            brandschutz: Default::default(), // BRA-01
             text: Default::default(),
             drag: None,
             grid: 0.1,

@@ -550,6 +550,9 @@ pub struct Book {
     // REG-01: Regenspende, Abflussbeiwerte, Rinnen und Fallrohre.
     #[serde(default, skip_serializing_if = "crate::regenwasser::Entwaesserung::is_empty")]
     pub(crate) regenwasser: crate::regenwasser::Entwaesserung,
+    // BRA-01: Brandabschnitte und Belege zum Feuerwiderstand.
+    #[serde(default, skip_serializing_if = "crate::brandschutz::Brandschutz::is_empty")]
+    pub(crate) brandschutz: crate::brandschutz::Brandschutz,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -819,6 +822,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.lueftung.pruefe()?; // LUE-03
     book.trinkwasser.pruefe()?; // SAN-01
     book.regenwasser.pruefe()?; // REG-01
+    book.brandschutz.pruefe()?; // BRA-01
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;

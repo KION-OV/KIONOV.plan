@@ -285,6 +285,8 @@ pub(crate) enum Action {
     Furniture,
     WallMaterials,
     Phases,
+    /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
+    FireSections,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -732,6 +734,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Bestand, Rückbau und Neubau mit Mengen vergleichen"
     ),
     cmd!(
+        Action::FireSections,
+        "Brandabschnitte",
+        "",
+        "rect",
+        "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
+    ),
+    cmd!(
         Action::References,
         "IFC überlagern",
         "",
@@ -1129,6 +1138,7 @@ impl Plan {
             Action::Furniture => self.open_furniture(),
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
+            Action::FireSections => self.brandschutz.fenster = true, // BRA-01
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
