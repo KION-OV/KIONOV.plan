@@ -21,7 +21,7 @@ Stand 23. Dezember 2026 · Entwicklungsstand 0.9.9 · [Interaktive Ansicht](Road
 
 ## KI-07 · Anbieterwahl im lokalen Entwicklungszweig
 
-Die [Einrichtung](Test/KI-05/Astra.md) verbindet den Planauftrag und das Zeichengespräch mit ChatGPT, der lokalen CAD-Laufzeit oder einem selbst gewählten Modell über eine Basis-URL. Manuelles Arbeiten bleibt möglich. Die Prüfung mit einem echten Modellserver, eine neue Anmeldung und der Desktop-Erststart stehen aus.
+Die [Einrichtung](Test/KI-05/Astra.md) verbindet den Planauftrag und das Zeichengespräch mit ChatGPT, der lokalen CAD-Laufzeit oder einem selbst gewählten Modell über eine Basis-URL. Manuelles Arbeiten bleibt möglich. Beim ersten Start liegt die Auswahl über dem sichtbaren Einstieg. Die Prüfung mit einem echten Modellserver und eine neue Anmeldung stehen aus.
 
 ## Entwerfen mit dem KI-Agenten · P0
 
@@ -456,7 +456,11 @@ Die Pakete entstanden in getrennten Zweigen auf Basis des öffentlichen `main` u
 
 Der gemeinsame Lauf fand zwei Programmfehler. Im schräg stehenden Raum hielt die Scan-Suche Balken und Rohre für Raumflächen. An der Kante von Lufträumen fehlten in 3D die Seiten des Bodenaufbaus. Beide sind behoben und durch Tests abgedeckt.
 
-Offen aus der Fensterprobe: Beim ersten Start ohne gespeicherte KI-Einstellung liegt „KI und Konto“ vor einem schwarzen Fenster, weil dahinter nichts gezeichnet wird. Die Fensterprobe muss diese Einstellung selbst setzen, sonst verdeckt der Dialog alle Bilder. Für diesen Lauf erhielt sie einen eigenen Einstellungsordner.
+Die Fensterprobe zeigte zwei Mängel der KI-Auswahl: Beim ersten Start blieb das Fenster hinter „KI und Konto“ schwarz, und ohne gespeicherte Einstellung verdeckte der Dialog alle Probebilder. Dieser Lauf verwendete dafür einen eigenen Einstellungsordner. Beides ist im folgenden Eintrag zu KI-07 behoben.
+
+### 23. Dezember 2026 · KI-07 · Erster Start und Fensterprobe
+
+Auf dem Zweig `dietnar/charming-morse-432896`, zusammengeführt mit `1647dc5`. Betroffen sind `src/bedienung.rs`, `src/fensterprobe.rs`, `src/main.rs` und `src/konto`. Hinter dem Dialog des ersten Starts steht jetzt der Einstieg, Eingaben erreichen nur den Dialog. Die Fensterprobe läuft ohne KI und ohne Zugriff auf Einstellungen oder Konten des Rechners. Sie enthält die neue Ansicht „Erststart“ und meldet einen Fehler, wenn der Kontodialog ein anderes Bild verdeckt. Tests, Programmstart und Fensterprobe in vier Breiten stehen im [Prüfstand](Test/KI-05/Astra.md#erster-start-und-fensterprobe-am-23-dezember-2026). KI-07 bleibt in Prüfung, weil die persönliche Anmeldung und ein echter Modellserver offen sind.
 
 ### 21. Dezember 2026 · GPU-01 und GPU-03 · Gemeinsame 3D-Ansicht
 

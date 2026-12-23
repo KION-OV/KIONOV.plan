@@ -85,6 +85,11 @@ impl Konto {
         self.loaded = true;
         self.open = true;
     }
+    /// Es läuft kein Auftrag und es liegen keine Kontodaten vor.
+    #[cfg(test)]
+    pub(crate) fn ohne_zugriff(&self) -> bool {
+        self.work.is_none() && self.active.is_none() && self.profiles.is_empty()
+    }
     pub(crate) fn showing(&self) -> bool {
         self.open || self.pending.is_some()
     }

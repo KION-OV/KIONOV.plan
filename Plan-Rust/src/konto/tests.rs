@@ -245,3 +245,122 @@ fn astra_auswahl_ersetzt_hinweis_nach_profilladen() {
     konto.apply_event(Event::AgentChoice(vec![], 0, "Auswahl aufgehoben".into())).unwrap();
     assert_eq!(konto.note, Some(("Auswahl aufgehoben".into(), false)));
 }
+
+/// Oberfläche mit Einstieg, wie sie `main` beim Start aufbaut.
+struct Erststart {
+    p: Plan,
+    c: Context,
+    size: eframe::egui::Vec2,
+}
+impl Erststart {
+    fn bild(&mut self, events: Vec<eframe::egui::Event>) -> Vec<(String, Rect)> {
+        let modifiers = events
+            .iter()
+            .find_map(|e| match e {
+                eframe::egui::Event::Key { modifiers, .. } => Some(*modifiers),
+                _ => None,
+            })
+            .unwrap_or_default();
+        self.c
+            .run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+                    events,
+                    modifiers,
+                    focused: true,
+                    ..Default::default()
+                },
+                |c| self.p.ui(c),
+            )
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                eframe::egui::Shape::Text(t) => Some((
+                    t.galley.text().to_owned(),
+                    Rect::from_min_size(t.pos, t.galley.size()),
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+    fn taste(&mut self, key: eframe::egui::Key, command: bool) {
+        let modifiers = eframe::egui::Modifiers {
+            ctrl: command,
+            command,
+            ..Default::default()
+        };
+        for pressed in [true, false] {
+            self.bild(vec![eframe::egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers,
+            }]);
+        }
+    }
+    fn klick(&mut self, pos: Pos2) {
+        self.bild(vec![eframe::egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.bild(vec![eframe::egui::Event::PointerButton {
+                pos,
+                button: eframe::egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            }]);
+        }
+        self.bild(vec![]);
+    }
+}
+#[test]
+fn erststart_zeigt_den_einstieg_hinter_dem_dialog_und_sperrt_ihn() {
+    use eframe::egui::{Event as Eingabe, Key as Taste};
+    for size in [vec2(1440., 900.), vec2(1280., 720.), vec2(1024., 620.), vec2(720., 640.)] {
+        let c = Context::default();
+        let mut p = Plan::new(&c);
+        p.sample_workshop();
+        p.beispiel_typen();
+        p.open_entry();
+        p.konto.erststart_ansicht();
+        let doc = p.doc.clone();
+        let mut d = Erststart { p, c, size };
+        for _ in 0..3 {
+            d.bild(vec![]);
+        }
+        let texte = d.bild(vec![]);
+        let hat = |s: &str| texte.iter().any(|(t, _)| t == s);
+        assert!(hat("Wie möchtest du planen?"), "{size:?}");
+        assert!(hat("Projekt starten"), "Hintergrund leer bei {size:?}");
+        let leer = texte
+            .iter()
+            .find(|(t, _)| t == "Mit W eine Wand oder mit R einen Raum zeichnen")
+            .map(|(_, r)| r.center())
+            .expect("Einstieg für ein leeres Projekt");
+
+        // Tasten und Text erreichen weder den Einstieg noch den Plan.
+        d.taste(Taste::K, true);
+        d.taste(Taste::J, true);
+        d.taste(Taste::N, true);
+        d.taste(Taste::W, false);
+        d.taste(Taste::Tab, false);
+        d.bild(vec![Eingabe::Text("w".into())]);
+        // Strg+K hätte den Einstieg durch die Befehlssuche ersetzt.
+        let texte = d.bild(vec![]);
+        assert!(d.p.entry.open && texte.iter().any(|(t, _)| t == "Projekt starten"), "{size:?}");
+        assert!(d.p.konto.open && !d.p.rahmen.agent.offen, "{size:?}");
+        assert!(d.p.doc == doc, "{size:?}");
+
+        // Ein Klick auf den Einstieg schließt höchstens den Dialog.
+        d.klick(leer);
+        assert!(d.p.entry.open && d.p.doc == doc, "{size:?}");
+
+        // Esc gilt dem Dialog. Danach ist der Einstieg bedienbar.
+        d.p.konto.erststart_ansicht();
+        d.bild(vec![]);
+        d.taste(Taste::Escape, false);
+        assert!(!d.p.konto.showing() && d.p.entry.open, "{size:?}");
+        d.bild(vec![]);
+        d.klick(leer);
+        assert!(!d.p.entry.open && d.p.doc.items.is_empty(), "{size:?}");
+    }
+}
