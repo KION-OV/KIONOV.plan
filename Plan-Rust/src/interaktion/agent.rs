@@ -6,6 +6,9 @@ use super::*;
 use crate::rahmen::agent::{Rolle, Zustand};
 use eframe::egui::Id;
 
+// KI-10 · Fachaufträge im Panel.
+mod fach;
+
 const AUFTRAG: &str = "Verschiebe 40 cm nach oben";
 
 impl TestUi {

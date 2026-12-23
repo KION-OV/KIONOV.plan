@@ -21,6 +21,7 @@ mod ergebnis;
 mod felder;
 mod fenster;
 mod inhalt;
+mod fachauftrag; // KI-10
 mod netz;
 mod objekte;
 mod schritte;
@@ -30,6 +31,7 @@ mod vorgang;
 pub(crate) use auswertung::Auswertung;
 pub(crate) use bericht::dateien;
 pub(crate) use fenster::Fenster;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use netz::{Netz, Punkt, Punktart, Strecke};
 // Schnittstelle für den Agenten.
 #[allow(unused_imports)]

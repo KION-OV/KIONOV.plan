@@ -1,0 +1,178 @@
+//! KI-10 · Darstellung im Agentenpanel: Karte eines Fachauftrags, Auswahl des
+//! Fachauftrags und die Freigabe vor dem Senden.
+use super::*;
+use crate::agent::fachauftraege::VERZEICHNIS;
+
+impl Plan {
+    /// Karte mit Anlass, Betroffenem, Änderungen, Unsicherheiten und
+    /// Entscheidung.
+    pub(in crate::rahmen::agent) fn fach_karte(
+        &self,
+        ui: &mut Ui,
+        k: &Karte,
+        f: &Fachkarte,
+        wahl: &mut Option<Wahl>,
+    ) {
+        let offen = k.zustand == Zustand::Offen && self.rahmen.agent.fach.offen.is_some();
+        let aktuell = offen && self.fach_aktuell();
+        let letzte = self.fach_ruecknehmbar().filter(|l| l.karte == *k);
+        let (status, farbe) = if f.auskunft {
+            ("Auskunft", SUB)
+        } else if offen && !aktuell {
+            ("veraltet", RED)
+        } else if offen {
+            ("noch nicht übernommen", WARNUNG)
+        } else if k.zustand != Zustand::Angenommen {
+            ("abgelehnt", SUB)
+        } else if f.zurueck && letzte.is_none() {
+            ("zurückgenommen", SUB)
+        } else {
+            ("angenommen", GUT)
+        };
+        Frame::new()
+            .fill(WHITE)
+            .stroke(Stroke::new(1f32, if aktuell { TEAL } else { EDGE }))
+            .corner_radius(9)
+            .inner_margin(10)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 4.;
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(bold(&f.titel, 14.));
+                    ui.label(bold(status, 12.).color(farbe));
+                });
+                inhalt(ui, k, f);
+                ui.add_space(2.);
+                if offen {
+                    entscheidung(ui, aktuell, wahl);
+                } else if let Some(l) = letzte {
+                    let hinweis = match l.fach.ruecknahme {
+                        Ruecknahme::Verlauf => "Nimmt diesen Schritt zurück, wie Strg+Z.",
+                        Ruecknahme::Eigen(_) => {
+                            "Nimmt den Schritt im Fachbereich zurück. Strg+Z gilt hier nicht."
+                        }
+                    };
+                    if knopf(ui, "Zurücknehmen", false, 130.)
+                        .on_hover_text(hinweis)
+                        .clicked()
+                    {
+                        *wahl = Some(Wahl::Fach(Fachwahl::Zuruecknehmen));
+                    }
+                }
+            });
+    }
+
+    /// Auswahl des Fachauftrags und die Freigabe, beides über der Eingabe.
+    pub(in crate::rahmen::agent) fn fach_eingabe(&mut self, ui: &mut Ui) {
+        if let Some(a) = self.rahmen.agent.fach.anfrage.clone() {
+            let paket = self.fach_paket(&a);
+            let ergebnis = ScrollArea::vertical()
+                .id_salt("fachauftrag-freigabe")
+                .max_height(260.)
+                .show(ui, |ui| {
+                    let z = &mut self.rahmen.agent.fach;
+                    z.freigabe.show(ui, &self.konto, paket)
+                })
+                .inner;
+            if let Err(e) = ergebnis {
+                let agent = &mut self.rahmen.agent;
+                agent.fach.freigabe.cancel();
+                agent.fach.anfrage = None;
+                agent.sagen(Rolle::Fehler, e);
+                self.fach_eingabe_zurueck(&a.auftrag);
+            }
+            ui.separator();
+        }
+        let gewaehlt = self.rahmen.agent.fach.gewaehlt;
+        let mut neu: Option<Option<&'static Fachauftrag>> = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.;
+            let titel = gewaehlt.map_or("Fachauftrag …", |f| f.titel);
+            let r = ui.menu_button(bold(titel, 12.5).color(TEAL), |ui| {
+                ui.set_min_width(200.);
+                for f in VERZEICHNIS.iter().copied() {
+                    if ui
+                        .button(f.titel)
+                        .on_hover_text(f.beschreibung)
+                        .clicked()
+                    {
+                        neu = Some(Some(f));
+                        ui.close_menu();
+                    }
+                }
+            });
+            #[cfg(test)]
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(
+                    Id::new(("Agent", "Fachauftrag".to_owned())),
+                    r.response.rect,
+                )
+            });
+            r.response.on_hover_text(
+                "Einen Fachauftrag wählen, zum Beispiel Trinkwasser oder BCF-Aufgaben. Ohne KI lässt sich ein fertiger Auftrag als JSON einfügen.",
+            );
+            if gewaehlt.is_some() && ui.small_button("Zurück zum Zeichnen").clicked() {
+                neu = Some(None);
+            }
+        });
+        if let Some(f) = neu {
+            self.fach_waehlen(f);
+        }
+    }
+}
+
+fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte) {
+    let kopf = |ui: &mut Ui, t: &str| ui.label(bold(t, 12.).color(SUB));
+    kopf(ui, "Anlass");
+    ui.label(RichText::new(&f.anlass).size(12.5).color(INK));
+    if !f.betroffen.is_empty() {
+        kopf(ui, "Betroffen");
+        ui.label(RichText::new(f.betroffen.join(" · ")).size(12.5).color(INK));
+    }
+    if !k.zeilen.is_empty() {
+        kopf(
+            ui,
+            if f.auskunft {
+                "Ergebnis"
+            } else {
+                "Änderungen"
+            },
+        );
+        for z in &k.zeilen {
+            ui.label(bold(&z.titel, 12.5).color(TEAL));
+            karte_zeile(ui, z);
+        }
+    }
+    if let Some(h) = &k.hinweis {
+        ui.label(txt(h));
+    }
+    kopf(ui, "Unsicherheiten");
+    if f.unsicher.is_empty() {
+        ui.label(txt("Der Agent nennt keine. Bitte trotzdem prüfen."));
+    }
+    for t in &f.unsicher {
+        ui.label(RichText::new(t).size(12.5).color(WARNUNG));
+    }
+}
+
+/// Annehmen gibt es nur auf dem Stand der Vorschau.
+fn entscheidung(ui: &mut Ui, aktuell: bool, wahl: &mut Option<Wahl>) {
+    if !aktuell {
+        ui.label(txt("Das Projekt hat sich seit der Vorschau geändert. Dieser Vorschlag lässt sich nicht mehr übernehmen."));
+    }
+    let b = ((ui.available_width() - 6.) / 2.).max(60.);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.;
+        let (text, w) = if aktuell {
+            ("Annehmen", Fachwahl::Uebernehmen)
+        } else {
+            ("Erneut prüfen", Fachwahl::Erneut)
+        };
+        if knopf(ui, text, true, b).clicked() {
+            *wahl = Some(Wahl::Fach(w));
+        }
+        if knopf(ui, "Ablehnen", false, b).clicked() {
+            *wahl = Some(Wahl::Fach(Fachwahl::Verwerfen));
+        }
+    });
+}

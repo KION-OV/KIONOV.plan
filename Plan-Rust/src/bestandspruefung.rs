@@ -26,6 +26,7 @@ mod ansicht;
 mod bauteilscan;
 mod befehl;
 mod entscheidung;
+mod fachauftrag; // KI-10
 mod kandidat;
 mod rangfolge;
 #[cfg(test)]
@@ -34,6 +35,7 @@ mod uebersicht;
 
 pub(crate) use befehl::{Kontrollmessung, Vorschau};
 pub(crate) use uebersicht::Uebersicht;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 type R<T> = Result<T, String>;
 

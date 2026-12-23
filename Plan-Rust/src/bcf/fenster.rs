@@ -2,6 +2,7 @@
 //! Thema mit Status, Bauteilen, Blickpunkten und Kommentaren. Änderungen
 //! stehen als Liste bereit, bis das Paket gespeichert wird, und lassen sich
 //! einzeln zurücknehmen. Projekt und Modell bleiben unverändert.
+mod fachauftrag; // KI-10
 #[cfg(test)]
 mod tests;
 mod zeichnen;
@@ -17,6 +18,8 @@ use std::{
     io::Read,
     path::Path,
 };
+
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 const MAX_DATEI: u64 = 32 * 1024 * 1024;
 const MAX_SCHRITTE: usize = 50;

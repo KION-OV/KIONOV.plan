@@ -6,6 +6,9 @@
 use super::*;
 use crate::kern::Kind;
 
+// KI-10 · Fachaufträge der Module.
+mod fach;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Rolle {
     Nutzer,
@@ -42,6 +45,9 @@ pub(crate) struct Karte {
     /// Vermerk „Agent“, der mit dem Projekt gespeichert wird.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) stand: Option<[u64; 2]>,
+    /// KI-10 · Anlass, Betroffenes und Unsicherheiten eines Fachauftrags.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) fach: Option<fach::Fachkarte>,
 }
 
 #[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
@@ -130,6 +136,8 @@ pub(crate) struct Panel {
     stand: Protokoll,
     /// Schnittbild des offenen Vorschlags mit dem Stand, für den es gilt.
     schnitt: Option<(Schnittstand, std::sync::Arc<crate::papier::Bild>)>,
+    /// KI-10 · Gewählter, laufender und offener Fachauftrag.
+    pub(crate) fach: fach::Fachzustand,
 }
 
 type Schnittstand = (crate::kern::Doc, [u64; 4], Option<u32>, bool);
@@ -147,7 +155,7 @@ impl Panel {
             .iter_mut()
             .rev()
             .filter_map(|e| e.karte.as_mut())
-            .find(|k| k.zustand == Zustand::Offen)
+            .find(|k| k.zustand == Zustand::Offen && k.fach.is_none())
         {
             k.zustand = if ja { Zustand::Angenommen } else { Zustand::Abgelehnt };
             k.stand = stand.filter(|_| ja);
@@ -170,6 +178,8 @@ enum Wahl {
     Einsetzen(String),
     /// Vorschlag verwerfen und den Auftrag zum Nachschärfen in die Eingabe legen.
     Nachschaerfen(String),
+    /// KI-10 · Entscheidung über einen Fachvorschlag.
+    Fach(fach::Fachwahl),
 }
 
 /// Ein Merkmal eines Bauteils vor und nach dem Vorschlag, etwa
@@ -273,6 +283,38 @@ fn differenz_zeile(ui: &mut Ui, d: &Differenz) {
     ui.label(job);
 }
 
+/// Vorher und Nachher einer Zeile. Nur was sich ändert, ist hervorgehoben.
+fn karte_zeile(ui: &mut Ui, z: &Zeile) {
+    match (&z.vorher, &z.nachher) {
+        // Nur was sich ändert, steht hervorgehoben da.
+        (Some(v), Some(n)) => {
+            let (geaendert, gleich) = unterschiede(v, n);
+            for d in &geaendert {
+                differenz_zeile(ui, d);
+            }
+            if !gleich.is_empty() {
+                ui.label(
+                    RichText::new(format!("unverändert: {}", gleich.join(" · ")))
+                        .size(11.)
+                        .color(SUB),
+                );
+            }
+        }
+        (None, Some(n)) => {
+            ui.label(RichText::new(format!("neu  {}", n.replace('\n', " · "))).size(12.).color(INK));
+        }
+        (Some(v), None) => {
+            ui.label(
+                RichText::new(format!("entfällt  {}", v.replace('\n', " · ")))
+                    .size(12.)
+                    .color(SUB)
+                    .strikethrough(),
+            );
+        }
+        (None, None) => {}
+    }
+}
+
 fn knopf(ui: &mut Ui, text: &str, haupt: bool, breite: f32) -> Response {
     let r = ui.add_sized(
         [breite, 32.],
@@ -340,6 +382,10 @@ impl Plan {
             self.rahmen.agent.fokus = true;
             return;
         }
+        if let Some(grund) = self.rahmen.agent.fach.gesperrt() {
+            self.rahmen.agent.sagen(Rolle::Agent, grund);
+            return;
+        }
         if self.proposal.is_some() {
             self.rahmen
                 .agent
@@ -350,6 +396,13 @@ impl Plan {
             self.rahmen
                 .agent
                 .sagen(Rolle::Agent, "Ich arbeite noch am vorigen Auftrag. Du kannst ihn oben abbrechen.");
+            return;
+        }
+        if self.fach_verweisen() {
+            return;
+        }
+        if self.rahmen.agent.fach.gewaehlt().is_some() {
+            self.fach_senden(c);
             return;
         }
         let kontext = self.agent_kontext();
@@ -368,6 +421,7 @@ impl Plan {
     /// Fehler. Läuft in jedem Bild nach `Plan::poll`.
     pub(crate) fn agent_beobachten(&mut self) {
         self.agent_abgleichen();
+        self.fach_beobachten();
         self.agent_folgen();
         self.agent_abgleichen();
     }
@@ -377,6 +431,7 @@ impl Plan {
         let a = &mut self.rahmen.agent;
         if self.book.agent != a.stand {
             a.verlauf = self.book.agent.0.clone();
+            a.fach_zuruecksetzen();
             if self.proposal.is_none() {
                 // Ein gespeicherter offener Vorschlag existiert nicht mehr.
                 for k in a.verlauf.iter_mut().filter_map(|e| e.karte.as_mut()) {
@@ -414,6 +469,7 @@ impl Plan {
                 hinweis: pr.scope_info.clone(),
                 zustand: Zustand::Offen,
                 stand: None,
+                fach: None,
             };
             let auftrag = pr.request.clone();
             let kontext = self.agent_kontext();
@@ -469,6 +525,9 @@ impl Plan {
     }
 
     fn agent_abbrechen(&mut self) {
+        if self.job.is_none() && self.fach_abbrechen() {
+            return;
+        }
         self.job = None;
         if self.konto.running() {
             self.konto.cancel_drawing()
@@ -490,6 +549,8 @@ impl Plan {
             (TEAL, format!("Arbeitet · {} s", job.since.elapsed().as_secs()))
         } else if self.proposal.is_some() {
             (WARNUNG, "Vorschlag wartet auf dich".to_owned())
+        } else if let Some(z) = self.rahmen.agent.fach.zustand() {
+            z
         } else if self.dictation.is_some() {
             (TEAL, "Diktat läuft · sprich jetzt einen Satz".to_owned())
         } else if fehler {
@@ -501,7 +562,7 @@ impl Plan {
             let (r, _) = ui.allocate_exact_size(vec2(10., 20.), Sense::hover());
             ui.painter().circle_filled(r.center(), 4., farbe);
             ui.label(bold(text, 12.5).color(farbe));
-            if self.job.is_some() {
+            if self.job.is_some() || self.rahmen.agent.fach.arbeitet() {
                 ui.spinner();
                 if ui.small_button("Abbrechen").clicked() {
                     self.agent_abbrechen();
@@ -533,6 +594,10 @@ impl Plan {
     }
 
     fn agent_karte(&self, ui: &mut Ui, nr: usize, k: &Karte, wahl: &mut Option<Wahl>) {
+        if let Some(f) = &k.fach {
+            self.fach_karte(ui, k, f, wahl);
+            return;
+        }
         let offen = k.zustand == Zustand::Offen && self.proposal.is_some();
         Frame::new()
             .fill(WHITE)
@@ -561,34 +626,7 @@ impl Plan {
                 for z in k.zeilen.iter().take(zeigen) {
                     ui.label(bold(&z.titel, 12.5).color(TEAL));
                     if offen || alle {
-                        match (&z.vorher, &z.nachher) {
-                            // Nur was sich ändert, steht hervorgehoben da.
-                            (Some(v), Some(n)) => {
-                                let (geaendert, gleich) = unterschiede(v, n);
-                                for d in &geaendert {
-                                    differenz_zeile(ui, d);
-                                }
-                                if !gleich.is_empty() {
-                                    ui.label(
-                                        RichText::new(format!("unverändert: {}", gleich.join(" · ")))
-                                            .size(11.)
-                                            .color(SUB),
-                                    );
-                                }
-                            }
-                            (None, Some(n)) => {
-                                ui.label(RichText::new(format!("neu  {}", n.replace('\n', " · "))).size(12.).color(INK));
-                            }
-                            (Some(v), None) => {
-                                ui.label(
-                                    RichText::new(format!("entfällt  {}", v.replace('\n', " · ")))
-                                        .size(12.)
-                                        .color(SUB)
-                                        .strikethrough(),
-                                );
-                            }
-                            (None, None) => {}
-                        }
+                        karte_zeile(ui, z);
                     }
                 }
                 let mehr = k.zeilen.len().saturating_sub(kurz);
@@ -761,6 +799,7 @@ impl Plan {
                 }
             }
         });
+        self.fach_eingabe(ui);
         let id = Id::new("agentEingabe");
         for (kurz, titel, auftrag) in schnellbefehle(&self.prompt).into_iter().copied() {
             let r = ui.add(
@@ -778,6 +817,7 @@ impl Plan {
             && ui.input_mut(|i| !i.modifiers.shift && i.consume_key(Modifiers::NONE, Key::Enter));
         let frei = self.dictation.is_none();
         let gruppe = self.group_active();
+        let fach = self.rahmen.agent.fach.gewaehlt().is_some();
         let r = ui.add_enabled(
             frei,
             TextEdit::multiline(&mut self.prompt)
@@ -785,7 +825,9 @@ impl Plan {
                 .desired_rows(2)
                 .desired_width(f32::INFINITY)
                 .margin(Margin::symmetric(10, 8))
-                .hint_text(if gruppe {
+                .hint_text(if fach {
+                    "Was soll der Fachauftrag ändern?"
+                } else if gruppe {
                     "Auswahl verschieben oder kopieren …"
                 } else {
                     "Was soll sich ändern?  „/“ für Schnellbefehle"
@@ -820,10 +862,16 @@ impl Plan {
                 self.agent_begleitung();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let fertig = !self.prompt.trim().is_empty() && self.job.is_none();
-                let direkt = self.direct_hint();
+                let fertig = !self.prompt.trim().is_empty()
+                    && self.job.is_none()
+                    && self.rahmen.agent.fach.gesperrt().is_none();
+                let direkt = !fach && self.direct_hint();
+                // KI-10: Ein eingefügter Auftrag wird ohne Sprachmodell geprüft.
+                let eingefuegt = fach && self.prompt.trim_start().starts_with('{');
                 let text = if direkt {
                     "Direkt ausführen"
+                } else if eingefuegt {
+                    "Prüfen"
                 } else if self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual()) {
                     "Daten prüfen"
                 } else {
@@ -834,6 +882,8 @@ impl Plan {
                     .inner
                     .on_hover_text(if direkt {
                         "Exakter Maßbefehl ohne Sprachmodell. Du siehst die Änderung zuerst als Vorschlag."
+                    } else if eingefuegt {
+                        "Prüft den Auftrag auf diesem Rechner. Geändert wird erst nach deiner Zustimmung."
                     } else if self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual()) {
                         "Zeigt den Ausschnitt, bevor etwas gesendet wird."
                     } else {
@@ -933,7 +983,10 @@ impl Plan {
                     }
                     ui.separator();
                     if ui
-                        .add_enabled(self.proposal.is_none(), Button::new("Gespräch leeren"))
+                        .add_enabled(
+                            self.proposal.is_none() && self.rahmen.agent.fach.gesperrt().is_none(),
+                            Button::new("Gespräch leeren"),
+                        )
                         .clicked()
                     {
                         ui.close_menu();
@@ -974,6 +1027,7 @@ impl Plan {
                 self.rahmen.agent.offen = false;
                 self.workspace.inspector = Some(true);
             }
+            Some(Wahl::Fach(w)) => self.fach_entscheiden(w),
             Some(Wahl::Tauschen) => self.swap = !self.swap,
             Some(Wahl::Einsetzen(text)) => {
                 self.prompt = text;
@@ -1043,7 +1097,7 @@ mod tests {
             rolle: Rolle::Agent,
             text: String::new(),
             kontext: String::new(),
-            karte: Some(Karte { auftrag: "a".into(), zeilen: vec![], hinweis: None, zustand, stand: None }),
+            karte: Some(Karte { auftrag: "a".into(), zeilen: vec![], hinweis: None, zustand, stand: None, fach: None }),
         };
         let mut p = Panel::default();
         p.verlauf.push(karte(Zustand::Abgelehnt));
