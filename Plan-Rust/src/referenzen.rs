@@ -110,6 +110,9 @@ impl Alignment {
         }
     }
 }
+/// Längeneinheiten, die `ifc_check` aus einer IFC-Datei liest. Die Geometrie ist
+/// danach immer in Metern, gespeichert wird nur die Bezeichnung der Quelle.
+const EINHEITEN: [&str; 9] = ["m", "mm", "cm", "dm", "km", "ft", "in", "yd", "US-ft"];
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Source {
@@ -235,7 +238,7 @@ impl References {
                 || src.path.chars().any(char::is_control)
                 || src.fingerprint.len() != 64
                 || !src.fingerprint.bytes().all(|c| c.is_ascii_hexdigit())
-                || !matches!(src.unit.as_str(), "m" | "mm" | "dm" | "cm" | "km")
+                || !EINHEITEN.contains(&src.unit.as_str())
             {
                 return Err("Ungültiger IFC-Dateiverweis.".into());
             }

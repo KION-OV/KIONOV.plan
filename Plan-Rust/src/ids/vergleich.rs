@@ -7,6 +7,8 @@ use super::{
     wert::{ganzzahlig, gleich, numerisch, zahl, Ist, Vorgabe},
 };
 
+mod bezuege;
+
 /// Attribute der geprüften Klassen, die im Schema IfcLengthMeasure sind. Andere
 /// Zahlen in Attributen tragen ihren Datentyp nicht in der Datei.
 const LAENGEN: [&str; 6] = [
@@ -38,6 +40,15 @@ pub(super) fn forderung(modell: &Modell, o: &Objekt, f: &Forderung, anzahl: Anza
             anzahl,
         ),
         Forderung::Attribut { name, wert } => attribut(modell, o, name, wert.as_ref(), anzahl),
+        Forderung::Einordnung { system, wert } => {
+            bezuege::einordnung(modell, o, system, wert.as_ref(), anzahl)
+        }
+        Forderung::Material { wert } => bezuege::material(modell, o, wert.as_ref(), anzahl),
+        Forderung::TeilVon {
+            klasse: name,
+            typ,
+            weg,
+        } => bezuege::teil_von(modell, o, (name, typ.as_ref()), *weg, anzahl),
         Forderung::NichtUnterstuetzt { grund, .. } => (Stand::NichtUnterstuetzt, grund.clone()),
     }
 }

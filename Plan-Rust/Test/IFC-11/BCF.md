@@ -54,6 +54,16 @@ Alle Fälle bestanden. Sie stehen in [tests.rs](../../src/bcf/tests.rs) und [fen
 | GlobalId | Wände und Fenster beider Geschosse gegen die Zeilen des IFC-Exports |
 | Oberfläche | Zeichnen in zwei Größen, Zurücknehmen, Speichern und erneutes Öffnen |
 
+### BCF-Themen im Baustellenpaket
+
+**Geschrieben, noch nicht ausgeführt.** Das Baustellenpaket bildete die GlobalId eines Bauteils anders als der IFC-Export. BCF-Themen fanden deshalb ihr Blatt nicht. Paket und Export verwenden jetzt dieselbe Kennung. Ein Paket, das schon übergeben und registriert ist, behält seine bisherige Zuordnung, damit Rückmeldungen dazu weiter passen.
+
+| Prüffall in [tests.rs](../../src/baustelle/tests.rs) | Erwartung |
+|---|---|
+| `bauteile_im_paket_tragen_die_globalid_des_ifc_exports` | Alle Wände, Türen und Fenster des Beispielprojekts gegen die Zeilen des IFC-Exports, auch mit neu vergebener Kennung |
+| `paket_mit_drei_eintragstypen_und_zwei_ausgaben` | Das Thema zur Tür liegt auf dem richtigen Blatt. Die Kennung stammt aus dem Export |
+| `schon_uebergebenes_paket_bleibt_unveraendert` | Erneutes Erstellen ergibt dasselbe Paket. Jede andere Abweichung bleibt ein Widerspruch |
+
 ## Grenzen
 
 | Bereich | Grenze |
