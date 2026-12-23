@@ -12,6 +12,10 @@ mod assets;
 pub(crate) use assets::auftrag as schrank;
 mod katalog;
 mod planung;
+mod sanitaer; // SAN-01
+#[cfg(test)]
+pub(crate) use sanitaer::probe_waschtisch;
+pub(crate) use sanitaer::{objekte as sanitaerobjekte, Sanitaerobjekt};
 #[cfg(test)]
 pub(crate) use planung::wohnhaus::audit_house;
 mod werkstatt;

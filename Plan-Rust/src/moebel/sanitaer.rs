@@ -1,0 +1,71 @@
+//! SAN-01 · Sanitärobjekte der Möblierung, die einen Trinkwasseranschluss
+//! brauchen. Küchenzeilen zählen nur mit eindeutigem Spülenschrank.
+use super::*;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Sanitaerobjekt {
+    pub id: String,
+    pub art: &'static str,
+    pub ix: usize,
+    /// Mitte der Rückseite. Ausgangslage für eine neue Entnahmestelle.
+    pub anschluss: Pt,
+    mitte: Pt,
+    achse: Pt,
+    halb: [f64; 2],
+}
+impl Sanitaerobjekt {
+    /// Abstand eines Punkts zum Umriss im Grundriss, innerhalb 0.
+    pub fn abstand(&self, p: Pt) -> f64 {
+        let v = p - self.mitte;
+        let x = (dot(self.achse, v).abs() - self.halb[0]).max(0.);
+        let y = (dot(normal(self.achse), v).abs() - self.halb[1]).max(0.);
+        x.hypot(y)
+    }
+}
+
+pub(crate) fn objekte(b: &Book) -> Vec<Sanitaerobjekt> {
+    b.volumes
+        .furniture
+        .iter()
+        .filter_map(|f| {
+            let art = match f.family {
+                Family::Basin => "Waschtisch",
+                Family::Toilet => "WC",
+                Family::Shower => "Dusche",
+                Family::Washer => "Waschmaschine",
+                Family::Kitchen => "Spüle",
+                _ => return None,
+            };
+            let ix = f.ix(b)?;
+            let achse = f.axis();
+            let (anschluss, mitte, halb) = if f.family == Family::Kitchen {
+                let (at, _, breite, _, _) = f.sink_zone()?;
+                (at, at, [breite, 0.])
+            } else {
+                (
+                    f.centre - normal(achse) * (f.size[1] * 0.5),
+                    f.centre,
+                    [f.size[0] * 0.5, f.size[1] * 0.5],
+                )
+            };
+            Some(Sanitaerobjekt {
+                id: f.id.clone(),
+                art,
+                ix,
+                anschluss,
+                mitte,
+                achse,
+                halb,
+            })
+        })
+        .collect()
+}
+
+/// Waschtisch für Prüffälle an einer festen Stelle.
+#[cfg(test)]
+pub(crate) fn probe_waschtisch(b: &Book, ix: usize, mitte: Pt) -> Piece {
+    Piece {
+        centre: mitte,
+        ..Piece::new(Family::Basin, b.identity.part("storey", ix))
+    }
+}

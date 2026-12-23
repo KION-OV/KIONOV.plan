@@ -33,6 +33,10 @@ impl Mount {
     fn supported(n: &Node) -> bool {
         matches!((n.s, n.role), (Power, Socket | Switch | Elbow) | (Water | Drain, Tap | Elbow))
     }
+    /// SAN-01: Küchenmöbel, an dessen Spüle dieser Anschluss gebunden ist.
+    pub(super) fn spuelenkennung(&self) -> Option<&str> {
+        self.sink.as_deref()
+    }
     pub(super) fn valid(&self, n: &Node) -> bool {
         self.id > 0
             && !self.key.is_empty()
