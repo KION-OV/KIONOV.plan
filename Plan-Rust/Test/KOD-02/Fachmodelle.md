@@ -97,4 +97,4 @@ cargo test --locked --offline --release -p kionov-plan fachstand::
 - Leitungsnetz nach dem Umordnen von Geschossen mit anschließendem Abgleich prüfen.
 - Speicherzeit im Format 3 am Büropark messen.
 - Fachbezogene Kennungen für Leuchten und Luftauslässe, damit Elektro und Gebäudetechnik sie selbst führen können.
-- KOD-03 kann auf der Freigabekette in `fachfreigaben` aufbauen. Ältere Freigaben sind darin nachgewiesen, ihr Inhalt wird aber nicht aufbewahrt.
+- Referenzstände auf der Freigabekette in `fachfreigaben` ergänzt [KOD-03](../KOD-03/Referenzstaende.md). Ältere Freigaben sind darin nachgewiesen, ihr Inhalt wird aber nicht aufbewahrt.

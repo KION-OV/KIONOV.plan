@@ -4,14 +4,14 @@ use crate::kern::{self, Item, Kind, Pt};
 use crate::stuetze::{Auftrag, Hoehen};
 use std::{fs, path::PathBuf, process::Command};
 
-struct Ordner(PathBuf);
+pub(super) struct Ordner(PathBuf);
 impl Ordner {
-    fn neu() -> Self {
+    pub(super) fn neu() -> Self {
         let dir = std::env::temp_dir().join(format!("Fachmodelle-{}", crate::ausgabe::uid()));
         fs::create_dir(&dir).unwrap();
         Self(dir)
     }
-    fn pfad(&self, name: &str) -> PathBuf {
+    pub(super) fn pfad(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
     /// Projekt mit eingerichteten Fachmodellen.
@@ -28,7 +28,7 @@ impl Drop for Ordner {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
-fn wand() -> (Doc, Book) {
+pub(super) fn wand() -> (Doc, Book) {
     let w = Item {
         id: 1,
         kind: Kind::Wall,
@@ -43,7 +43,7 @@ fn wand() -> (Doc, Book) {
     doc.items.push(fenster);
     (doc, Book::default())
 }
-fn stuetze(b: &Book, x: f64) -> Book {
+pub(super) fn stuetze(b: &Book, x: f64) -> Book {
     let mut b = b.clone();
     let auftrag = Auftrag::Stuetzen {
         ebene: 0,
@@ -60,16 +60,16 @@ fn laenger(d: &Doc) -> Doc {
     d.items[0].a = Pt::new(0.4, 1.2);
     d
 }
-fn holen(path: &Path, fach: Fachmodell) -> Geladen {
+pub(super) fn holen(path: &Path, fach: Fachmodell) -> Geladen {
     uebernehmen(path, fach, "Prüfplatz").unwrap()
 }
-fn fehler<T>(r: Result<T>) -> String {
+pub(super) fn fehler<T>(r: Result<T>) -> String {
     match r {
         Ok(_) => panic!("Der Zugriff hätte abgewiesen werden müssen."),
         Err(e) => e,
     }
 }
-fn lage(path: &Path, fach: Fachmodell) -> Lage {
+pub(super) fn lage(path: &Path, fach: Fachmodell) -> Lage {
     uebersicht(path)
         .unwrap()
         .unwrap()
