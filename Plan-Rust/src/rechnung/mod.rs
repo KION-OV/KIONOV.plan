@@ -34,6 +34,8 @@ pub(crate) const PROGRAMMVERSION: &str = concat!("KIONOV.plan ", env!("CARGO_PKG
 pub(crate) const EINHEITEN: &[&str] = &[
     "1", "m", "mm", "m²", "m³", "W/(m·K)", "m²K/W", "W/(m²K)", "W/K", "°C", "K", "Kh", "h", "h/d",
     "d", "min", "°", "kWh", "kg/m³", "mm²/s", "%", "Pa",
+    // Elektro, Lüftung, Trinkwasser und Regenwasser
+    "W", "VA", "V", "A", "m³/h", "1/h", "m/s", "l/s", "l/(s·ha)", "Pa/m",
 ];
 
 pub(crate) fn pruefsumme(data: &impl Serialize) -> String {
