@@ -2,11 +2,15 @@
 
 Stand 23. Dezember 2026 · Paket KI-09 · nur synthetische Daten
 
-**Prüfstand:** Übersetzt. 12 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Der Praxistest mit echten Scanbelegen fehlt.
+**Prüfstand**
+
+- **Erste Fassung:** Übersetzt. 12 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler.
+- **Erweiterung** um Scankandidaten, Fenster „Bestandslücken“ und Tests mit Belegen aus der Übernahme: geschrieben, noch nicht übersetzt und nicht ausgeführt. Auch die 12 früheren Tests liefen mit dem erweiterten Code noch nicht.
+- Der Praxistest an einem echten Aufmaß fehlt.
 
 ## Umfang
 
-Die Bestandsprüfung vergleicht übernommene Bauteile mit den belegten Messungen. Sie nennt zuerst die Lücken, an denen weitere Entscheidungen hängen. Das Modul [`src/bestandspruefung/`](../../src/bestandspruefung.rs) rechnet ohne Modellaufruf, ändert keinen Planwert und erteilt keine Freigabe. Im Projekt entsteht kein neues Datenfeld.
+Die Bestandsprüfung vergleicht übernommene Bauteile mit den belegten Messungen. Sie nennt zuerst die Lücken, an denen weitere Entscheidungen hängen. Das Modul [`src/bestandspruefung/`](../../src/bestandspruefung.rs) rechnet ohne Modellaufruf, ändert keinen Planwert und erteilt keine Freigabe. Kontrollmessungen an Scankandidaten stehen im Projektfeld `kontrollen`. In älteren Projekten fehlt es und gilt dann als leer.
 
 | Kandidat | Geprüfte Merkmale |
 | --- | --- |
@@ -15,6 +19,28 @@ Die Bestandsprüfung vergleicht übernommene Bauteile mit den belegten Messungen
 | Wand mit Befund (BIM-18) | Wandstärke, Länge und Höhe |
 | Bauteil mit Messung im Feldbuch oder Belegverlauf (AUF-01, AUF-12) | nur das gemessene Merkmal |
 | Öffnung in einer Wand, deren Wandstärke geprüft wird | Laibungstiefe, folgt der Wandstärke |
+| Stütze aus dem Scan (AUF-15) | Einordnung, Breite und Tiefe oder Durchmesser |
+| Unterzug aus dem Scan (AUF-15) | Einordnung, Breite und Höhe |
+| Leitung aus dem Scan (AUF-15) | Einordnung, Durchmesser und Verlauf |
+
+## Scankandidaten
+
+Verglichen wird mit dem Querschnitt im Modell, sobald der Kandidat als Bauteil bestätigt ist. Vorher gilt das Maß aus dem Scan ([bauteilscan.rs](../../src/bestandspruefung/bauteilscan.rs)).
+
+- Ohne Bauteil zählen beide Unsicherheiten: `|Scan − Messung| > Unsicherheit Scan + Unsicherheit Messung + 0,0005 mm` ist ein Widerspruch. Mit Bauteil zählt nur die Unsicherheit der Messung.
+- Ein am Scan gemessenes Maß gilt als „Aus Messung, ohne Kontrolle“. Ein aus der Umgebung abgeleitetes Maß bleibt eine Annahme.
+- **Verdeckte Abschnitte bleiben Annahme.** Weder die Bestätigung als Bestand noch eine Messung am sichtbaren Teil ändert daran etwas. Eine Messung am Verlauf wird abgewiesen.
+- Eine unbekannte Klasse erscheint als „Nicht eingeordnet“, ohne geprüfte Maße. Ein unbekannter Bearbeitungsstand lässt den Kandidaten ebenfalls offen.
+- Verworfene Kandidaten erscheinen nicht. Ein offener Kandidat trägt noch keine Entscheidungen. Nach der Bestätigung zählen Auflager zwischen Träger und Stütze zur Detailplanung, Grundriss und IFC-Übergabe zu den Unterlagen.
+
+## Fenster „Bestandslücken“
+
+Der Befehl „Bestandslücken“ und der Knopf „Alle Lücken …“ in den Eigenschaften öffnen die Liste aller offenen Stellen in der Reihenfolge unten ([uebersicht.rs](../../src/bestandspruefung/uebersicht.rs)). Zu jeder Lücke stehen dort Grund, nächster Schritt, betroffene Entscheidungen, Belege und die Begründung für ihren Platz.
+
+- „Im Plan zeigen“ wechselt bei Bedarf das Geschoss und wählt das Bauteil. Ein Kandidat ohne Bauteil wird an seiner Lage im Plan gezeigt. Ist die Lage des Scans offen, öffnet sich der Scan.
+- Kontrollmessungen lassen sich dort eintragen, bei Wand, Fenster und Tür nur im aktiven Geschoss. Messungen an Scankandidaten lassen sich mit Grund verwerfen.
+- Ein Filter zeigt nur Lücken mit Folgen für Ausführung oder Detail.
+- Unter 861 px Breite wechseln sich Liste und Details ab.
 
 ## Stand eines Merkmals
 
@@ -42,7 +68,7 @@ Es gibt keine Punktzahl. Zwei Lücken werden der Reihe nach verglichen, das erst
 3. **Pläne, Mengen und Kosten**: Planblatt, bepreiste Position, Mengen
 4. Stand in der Reihenfolge der Tabelle oben
 5. Zahl der weiteren Vorschläge, die dieselbe Messung klärt
-6. Bauteilnummer und Merkmal, nur für eine feste Reihenfolge
+6. Bauteil- oder Kandidatennummer und Merkmal, nur für eine feste Reihenfolge
 
 Verglichen wird je Stufe die Anzahl. Eine einzige Entscheidung zur Fertigung geht deshalb beliebig vielen Planblättern vor. Jede Lücke zählt ihre Entscheidungen namentlich auf und nennt in einem Satz, warum sie vor der nächsten steht. Als kritisch gilt eine Lücke mit mindestens einer Entscheidung aus Stufe 1 oder 2.
 
@@ -55,12 +81,15 @@ Hand und Agent verwenden dieselben Operationen ([befehl.rs](../../src/bestandspr
 | `pruefen` | Liefert Lücken, Vorschläge und Hinweise. `bauteile` nimmt weitere Wände, Fenster und Türen auf. |
 | `kontrollmessung` ohne `marke` | Vorschau: welche Vorschläge sich ändern und welche Lücken bleiben |
 | `kontrollmessung` mit `marke` | Übernimmt genau diese Vorschau als Messbeleg, in einem Schritt. Strg+Z nimmt ihn zurück. |
+| `messung_verwerfen` | Nimmt eine Kontrollmessung an einem Scankandidaten mit Grund aus der Wertung, ebenfalls mit Vorschau und `marke`. Sie bleibt im Projekt stehen. |
 
 ```json
 {"befehl":"kontrollmessung","bauteil":101,"merkmal":"wandstaerke","mm":300,"unsicherheit_mm":2,"geraet":"laser","beleg":"Blatt 4"}
+{"befehl":"kontrollmessung","kandidat":3,"merkmal":"tiefe","mm":240,"unsicherheit_mm":2,"geraet":"bandmass","beleg":"Blatt 5"}
+{"befehl":"messung_verwerfen","messung":1,"grund":"Putz mitgemessen"}
 ```
 
-Die Messung geht denselben Weg wie „Messung ergänzen“ im Quellenfenster. Hat sich das Projekt seit der Vorschau geändert, wird die Übernahme abgewiesen. Trägt der Agent eine Messung ein, steht das im Beleg.
+Die Messung an Wand, Fenster und Tür geht denselben Weg wie „Messung ergänzen“ im Quellenfenster. Hat sich das Projekt seit der Vorschau geändert, wird die Übernahme abgewiesen. Trägt der Agent eine Messung ein, steht das im Beleg.
 
 In den Eigenschaften von Wand, Fenster und Tür gibt es dafür den Abschnitt „Bestandsprüfung“. Er zeigt den Stand der Merkmale, die wichtigste Lücke im Projekt mit ihren Entscheidungen und die Eingabe der Kontrollmessung. Der Messwert ist nie mit dem Planwert vorbelegt.
 
@@ -75,13 +104,22 @@ Von Hand gerechnet:
 - 240 gegen 242,1 ± 2 mm: 2,1 mm Abweichung, Widerspruch
 - 15 Vorschläge im Ganzen: Wand 101 fünf, Fenster vier, Tür drei, Wand 102 drei. Nach der Messung an Wand 101 ändern sich drei davon, die Wandstärke und die beiden Laibungstiefen.
 
+Stütze K-01 mit 300 ± 3 mm Breite aus dem Scan, Kontrollmessung mit ± 2 mm:
+
+- Ohne Bauteil: 305 mm weicht 5 mm ab, erlaubt sind 3 + 2 mm, also belegt. 305,1 mm ist ein Widerspruch.
+- Mit 300 mm im Modell: 302 mm ist belegt, 302,1 mm ein Widerspruch.
+
+Der Test rechnet diese Grenzen zusätzlich in ganzen Mikrometern nach, unabhängig vom Programm.
+
 ## Tests
 
 ```sh
 cargo test --locked --offline --release -p kionov-plan bestandspruefung::
 ```
 
-Alle Tests bestanden.
+### Erste Fassung
+
+Alle 12 Tests bestanden im gemeinsamen Lauf.
 
 | Test | Soll prüfen |
 | --- | --- |
@@ -98,13 +136,39 @@ Alle Tests bestanden.
 | `veraltete_vorschau_und_falsche_eingaben_ohne_nebenwirkung` | Veraltete Marke, ungültige Werte und unbekannte Befehle |
 | `feldbuch_und_projekt_ohne_aufmass` | Musterhaus mit 5973 ± 2 mm bei 6000 mm im Plan. Projekt ohne Aufmaß ohne Lücken. |
 
+### Erweiterung
+
+Geschrieben, noch nicht ausgeführt.
+
+| Test | Soll prüfen |
+| --- | --- |
+| `echter_scanbeleg_wird_vollstaendig_gelesen` | Beleg aus der AUF-14-Übernahme der künstlichen Wohnung: 15 Bauteile, Höhen, Öffnungen und die verdeckte Stelle gegen den Bauplan des Scans. Umbenannte Felder fallen hier auf. |
+| `neue_klasse_im_echten_beleg_bleibt_nicht_eingeordnet` | Derselbe Beleg mit einer neuen Klasse |
+| `kontrollmessung_an_einer_wand_aus_dem_scan` | Nur Wandstärke und Laibungen dieser Wand ändern sich, Rücknahme |
+| `echte_stuetze_von_der_suche_bis_zur_kontrolle` | AUF-15-Suche, Bestätigung, Messung, Korrektur, neue Kontrolle, Speichern und Öffnen |
+| `echte_leitung_behaelt_ihren_verdeckten_abschnitt` | **Abnahme.** Verdeckter Abschnitt bleibt nach der Bestätigung eine Annahme |
+| `scankandidaten_zeigen_was_gemessen_abgeleitet_und_verdeckt_ist` | Stand je Merkmal, verworfene Kandidaten |
+| `grenzfall_am_scankandidaten_mit_gegenrechnung` | Grenzen aus dem Referenzfall mit unabhängiger Rechnung |
+| `kontrollmessung_am_kandidaten_aendert_nur_dieses_mass` | Eine Messung ändert genau ein Merkmal, Rücknahme |
+| `ueberdeckte_leitung_bleibt_in_der_pruefung_annahme` | Bestätigung und Messung am sichtbaren Teil belegen den Verlauf nicht |
+| `unbekannte_klasse_bleibt_nicht_eingeordnet` | Neue Klassen, Formen und Bearbeitungsstände |
+| `andere_form_und_geloeschtes_bauteil_bleiben_offen` | Runde statt rechteckige Stütze, gelöschtes Bauteil |
+| `auflager_bestimmt_die_reihenfolge_der_stuetzen` | Stütze unter einem Träger vor gleicher Stütze ohne Last |
+| `messung_verwerfen_json_und_speicherform` | JSON-Weg, Speicherform, unzulässige Aufträge |
+| `alle_luecken_in_vier_breiten_mit_sprung_zum_bauteil` | Fenster bei 1440, 1280, 1024 und 720 px, Sprung zur Wand |
+| `sprung_wechselt_das_geschoss` | Bauteil in einem anderen Geschoss, gelöschtes Bauteil |
+| `sprung_zu_kandidaten_mit_und_ohne_lage` | Bildmitte am Kandidaten, Scan bei offener Lage |
+
+Die Scans sind künstlich. Echt ist der Weg von der Punktwolke über die Übernahme bis in das Projekt.
+
 ## Offen
 
-- **Echte Scanbelege.** Die Tests bauen den Bestandsbeleg als JSON nach. Ein Lauf mit einem Beleg aus der AUF-14-Übernahme fehlt, ebenso der Abgleich mit den neuen Kandidatenklassen aus AUF-15.
+- **Erweiterung übersetzen und testen.** Alle Tests des Pakets müssen mit dem erweiterten Code laufen.
 - **Wandstärke ins Modell übernehmen.** Die Prüfung nennt den Zielwert. Geändert wird die Wandstärke weiter in den Eigenschaften der Wand.
 - **Achslängen nach geänderter Wandstärke.** Die Achslänge einer Scanwand hängt auch an den angesetzten Stärken der Nachbarwände. Sie wird nach einer Korrektur nicht neu aus der Innenkante gerechnet. Der Vorschlag weist darauf hin.
 - **Wandbefund ohne dauerhafte Kennung.** BIM-18 verweist über die Bauteilnummer auf die Wand. Eine neue Wand mit derselben Nummer würde den Befund übernehmen.
-- **Weitere Merkmale.** Schichtaufbau, Neigung, Nischen, Decken, Stützen und Treppen sind nicht enthalten.
-- **Oberfläche.** Der neue Abschnitt ist noch nicht am Bildschirm geprüft. Eine Übersicht aller Lücken als eigenes Fenster fehlt.
+- **Weitere Merkmale.** Schichtaufbau, Neigung, Nischen, Decken und Treppen sind nicht enthalten. Bei Scankandidaten fehlen Lage und Länge der Achse, Baustoff, Medium und Nennweite.
+- **Neue Nummer nach dem Löschen.** Ein neues Bauteil kann die Nummer einer gelöschten Stütze erhalten. Der Kandidat würde dann mit diesem Bauteil verglichen.
+- **Oberfläche.** Der Abschnitt in den Eigenschaften und das Fenster „Bestandslücken“ sind noch nicht am Bildschirm geprüft.
 - **Agentenkanal.** Die JSON-Operation ist vorhanden, aber noch nicht mit dem Agentenpanel verbunden.
 - **Praxistest** an einem echten Aufmaß durch den Nutzer.

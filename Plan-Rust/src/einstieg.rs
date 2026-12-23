@@ -256,6 +256,8 @@ pub(crate) enum Action {
     Regeln,
     Costs,
     Impact,
+    /// KI-09 · Offene Lücken im Bestand nach Dringlichkeit.
+    Bestandsluecken,
     Checks,
     Site,
     Grading,
@@ -525,6 +527,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Wand, Öffnungen, Mengen, Kosten und betroffene Pläne vergleichen"
+    ),
+    cmd!(
+        Action::Bestandsluecken,
+        "Bestandslücken",
+        "",
+        "dim",
+        "Ungeklärte Maße und Bauteile im Bestand nach Dringlichkeit prüfen und im Plan zeigen"
     ),
     cmd!(
         Action::Costs,
@@ -1114,6 +1123,7 @@ impl Plan {
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
             Action::Impact => self.open_impact(),
+            Action::Bestandsluecken => self.bestandsluecken_oeffnen(None),
             Action::Checks => self.open_checks(None),
             Action::Site => self.open_site(),
             Action::Grading => self.open_earthwork(""),

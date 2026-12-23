@@ -1,6 +1,7 @@
 //! Abschnitt „Bestandsprüfung“ in den Eigenschaften von Wand, Fenster und
 //! Tür. Die Eingabe wird zu einer [`Kontrollmessung`] und geht denselben Weg
-//! wie beim Agenten: erst Vorschau, dann Übernahme.
+//! wie beim Agenten: erst Vorschau, dann Übernahme. Das Fenster mit allen
+//! Lücken steht in [`uebersicht`](super::uebersicht).
 use super::{befehl::Geraet, *};
 use crate::{
     app::{bold, txt, GUT, RED, SUB, WARNUNG},
@@ -30,11 +31,12 @@ struct Eingabe {
 }
 
 enum Wunsch {
-    Zeigen(u32),
+    Zeigen(Stelle),
+    Alle(Stelle),
     Uebernehmen(Kontrollmessung),
 }
 
-fn farbe(s: Stand) -> Color32 {
+pub(super) fn farbe(s: Stand) -> Color32 {
     match s {
         Stand::Widerspruch => RED,
         Stand::Veraltet | Stand::Unklar | Stand::Angenommen => WARNUNG,
@@ -42,8 +44,8 @@ fn farbe(s: Stand) -> Color32 {
         Stand::Belegt => GUT,
     }
 }
-fn eingabe_id(id: u32) -> Id {
-    Id::new(("bestandspruefung-eingabe", id))
+fn eingabe_id(s: &Stelle) -> Id {
+    Id::new(("bestandspruefung-eingabe", format!("{s:?}")))
 }
 
 impl Plan {
@@ -51,9 +53,11 @@ impl Plan {
         let Some(kind) = find(&self.doc, id).map(|i| i.kind) else {
             return;
         };
-        if Merkmal::an(kind).is_empty() {
+        let auswahl = Merkmal::an(kind);
+        let Some(erstes) = auswahl.first() else {
             return;
-        }
+        };
+        let stelle = Stelle::neu(id, *erstes);
         let mut wunsch = None;
         ui.add_space(4.);
         CollapsingHeader::new("Bestandsprüfung")
@@ -66,30 +70,38 @@ impl Plan {
                         ui.label(txt(e.clone()).color(RED));
                     }
                 }
-                if let Some(k) = messen(self, ui, id, kind) {
+                if let Some(k) = messen(self, ui, &stelle, auswahl) {
                     wunsch = Some(Wunsch::Uebernehmen(k));
                 }
             });
         match wunsch {
-            Some(Wunsch::Zeigen(id)) => self.select(Some(id)),
-            Some(Wunsch::Uebernehmen(k)) => match self.kontrollmessung_uebernehmen(&k) {
-                Ok(v) => {
-                    ui.data_mut(|d| d.remove::<Eingabe>(eingabe_id(id)));
-                    self.note(
-                        format!(
-                            "Messung ergänzt. {} Vorschläge geändert.",
-                            v.aenderungen.len()
-                        ),
-                        false,
-                    )
-                }
-                Err(e) => self.note(e, true),
-            },
+            Some(Wunsch::Zeigen(s)) => {
+                self.stelle_zeigen(ui.ctx(), &s);
+            }
+            Some(Wunsch::Alle(s)) => self.bestandsluecken_oeffnen(Some(s)),
+            Some(Wunsch::Uebernehmen(k)) => self.messung_eintragen(ui.ctx(), &stelle, &k),
             None => {}
         }
     }
 
-    fn bestandsbericht(&self, c: &Context) -> Arc<R<Bericht>> {
+    /// Übernimmt eine Eingabe aus [`messen`] und leert sie danach.
+    pub(super) fn messung_eintragen(&mut self, c: &Context, s: &Stelle, k: &Kontrollmessung) {
+        match self.kontrollmessung_uebernehmen(k) {
+            Ok(v) => {
+                c.data_mut(|d| d.remove::<Eingabe>(eingabe_id(s)));
+                self.note(
+                    format!(
+                        "Messung ergänzt. {} Vorschläge geändert. Strg+Z nimmt sie zurück.",
+                        v.aenderungen.len()
+                    ),
+                    false,
+                )
+            }
+            Err(e) => self.note(e, true),
+        }
+    }
+
+    pub(super) fn bestandsbericht(&self, c: &Context) -> Arc<R<Bericht>> {
         let ort = Id::new("bestandspruefung-bericht");
         let projekt = (
             self.book.meta.uid.clone(),
@@ -151,10 +163,14 @@ impl Plan {
             for e in &l.entscheidungen {
                 ui.label(txt(format!("{}: {}", e.stufe.titel(), e.text)));
             }
-            let hier = find(&self.doc, l.stelle.bauteil).is_some();
-            if l.stelle.bauteil != id && hier && ui.button("Bauteil zeigen").clicked() {
-                wunsch = Some(Wunsch::Zeigen(l.stelle.bauteil));
-            }
+            ui.horizontal_wrapped(|ui| {
+                if l.stelle.bauteil != id && ui.button("Bauteil zeigen").clicked() {
+                    wunsch = Some(Wunsch::Zeigen(l.stelle.clone()));
+                }
+                if ui.button("Alle Lücken …").clicked() {
+                    wunsch = Some(Wunsch::Alle(l.stelle.clone()));
+                }
+            });
             ui.label(txt(b.text()));
         }
         for h in &b.hinweise {
@@ -164,17 +180,23 @@ impl Plan {
     }
 }
 
-/// Eingabe einer Kontrollmessung. Liefert sie erst nach „Messung übernehmen“.
-fn messen(p: &Plan, ui: &mut Ui, id: u32, kind: Kind) -> Option<Kontrollmessung> {
-    let ort = eingabe_id(id);
-    let erstes = *Merkmal::an(kind).first()?;
+/// Eingabe einer Kontrollmessung an einem Bauteil oder Scankandidaten.
+/// Liefert sie erst nach „Messung übernehmen“.
+pub(super) fn messen(
+    p: &Plan,
+    ui: &mut Ui,
+    stelle: &Stelle,
+    auswahl: &[Merkmal],
+) -> Option<Kontrollmessung> {
+    let ort = eingabe_id(stelle);
     let mut e = ui
         .data(|d| d.get_temp::<Eingabe>(ort))
         .unwrap_or_else(|| Eingabe {
             // Messwert und Unsicherheit bleiben leer, nie mit dem Planwert vorbelegt.
             messung: Kontrollmessung {
-                bauteil: id,
-                merkmal: erstes,
+                bauteil: stelle.bauteil,
+                kandidat: stelle.kandidat,
+                merkmal: stelle.merkmal,
                 mm: 0.,
                 unsicherheit_mm: 0.,
                 geraet: Geraet::default(),
@@ -194,7 +216,7 @@ fn messen(p: &Plan, ui: &mut Ui, id: u32, kind: Kind) -> Option<Kontrollmessung>
         ComboBox::from_id_salt(ort.with("merkmal"))
             .selected_text(k.merkmal.name())
             .show_ui(ui, |ui| {
-                for m in Merkmal::an(kind) {
+                for m in auswahl {
                     ui.selectable_value(&mut k.merkmal, *m, m.name());
                 }
             });

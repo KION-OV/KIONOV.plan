@@ -103,6 +103,33 @@ fn insert(p: &mut Plan, path: &Path, s: &Scene, st: &Study, pr: &Progress) -> Re
     }
     Ok(keys)
 }
+/// KI-09: Projekt mit der echten Übernahme der künstlichen Wohnung. Liefert
+/// zusätzlich das Atelierfenster und seine Wand.
+#[cfg(test)]
+pub(crate) fn uebernommen(path: &Path) -> Result<(Plan, u32, u32)> {
+    let pr = Progress::default();
+    let s = befund::apartment(&pr)?;
+    let st = study(&s, 0.008, &pr)?;
+    let mut p = Plan::new(&Context::default());
+    let (d, b) = crate::wohnhaus::project()?;
+    p.show_residence(d, b);
+    p.save_to(path, "kplan")?;
+    let (fenster, wand) = insert(&mut p, path, &s, &st, &pr)?;
+    Ok((p, fenster, wand))
+}
+/// KI-09: Den künstlichen Technikraum aus AUF-15 als Scan ins gespeicherte
+/// Projekt aufnehmen. Liefert die Prüfsumme des Scans.
+#[cfg(test)]
+pub(crate) fn technikraum(p: &mut Plan, path: &Path, bezug: Frame) -> Result<String> {
+    let pr = Progress::default();
+    let mut scene = befund::tragwerk(&pr)?;
+    scene.frame = bezug;
+    let bereit = lokal::prepare(path, &p.book.media, &scene.originals(), "Technik", &pr)?;
+    let record = scene.record()?;
+    let scan = record.reference.hash.clone();
+    p.commit_scans(&Register::default(), record, bereit)?;
+    Ok(scan)
+}
 fn trial(dir: &Path) -> Result<()> {
     let pr = Progress::default();
     let s = befund::apartment(&pr)?;

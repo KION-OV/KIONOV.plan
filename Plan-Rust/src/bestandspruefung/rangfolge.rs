@@ -8,11 +8,11 @@
 //! 3. Planblätter, Mengen und Kosten
 //! 4. Stand: Widerspruch, veraltet, nicht eingeordnet, angenommen
 //! 5. weitere Vorschläge, die dieselbe Messung klärt
-//! 6. Bauteilnummer und Merkmal, nur für eine feste Reihenfolge
+//! 6. Bauteil- oder Kandidatennummer und Merkmal, nur für eine feste Reihenfolge
 //!
 //! [`Luecke::warum`] nennt dieses Kriterium im Klartext.
 use super::{
-    entscheidung::{betroffen, Kontext},
+    entscheidung::{am_kandidaten, betroffen, Kontext},
     *,
 };
 use std::cmp::Ordering;
@@ -23,9 +23,14 @@ pub(super) fn luecken(d: &Doc, b: &Book, alle: &[Vorschlag]) -> Vec<Luecke> {
         .iter()
         .filter(|v| v.stand.ungeklaert() && v.folgt_aus.is_none())
         .filter_map(|v| {
-            let doc = b.plan(d, v.stelle.bauteil);
-            let item = find(doc, v.stelle.bauteil)?;
-            let entscheidungen = betroffen(b, doc, &kontext, item, v.stelle.merkmal);
+            let entscheidungen = match v.stelle.kandidat {
+                Some(k) => am_kandidaten(b, k),
+                None => {
+                    let doc = b.plan(d, v.stelle.bauteil);
+                    let item = find(doc, v.stelle.bauteil)?;
+                    betroffen(b, doc, &kontext, item, v.stelle.merkmal)
+                }
+            };
             Some(Luecke {
                 rang: 0,
                 stelle: v.stelle.clone(),
@@ -100,6 +105,6 @@ pub(super) fn reihenfolge(a: &Luecke, b: &Luecke) -> (Ordering, String) {
     }
     (
         a.stelle.cmp(&b.stelle),
-        format!("Gleichrangig mit {}, geordnet nach Bauteilnummer.", b.titel),
+        format!("Gleichrangig mit {}, geordnet nach Nummer.", b.titel),
     )
 }

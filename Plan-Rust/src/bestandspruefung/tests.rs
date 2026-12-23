@@ -11,6 +11,9 @@ use crate::{
 };
 use eframe::egui::Context;
 use serde_json::{json, Value};
+mod bauteile;
+mod echt;
+mod fenster;
 mod kandidaten;
 
 /// Wand mit Fenster und Tür. Tatsächlich 300 mm stark, im Plan 240 mm.
@@ -111,6 +114,7 @@ fn vorschlag(b: &Bericht, id: u32, m: Merkmal) -> &Vorschlag {
 fn messung(id: u32, m: Merkmal, mm: f64, sigma: f64) -> Kontrollmessung {
     Kontrollmessung {
         bauteil: id,
+        kandidat: None,
         merkmal: m,
         mm,
         unsicherheit_mm: sigma,

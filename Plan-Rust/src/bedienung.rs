@@ -197,6 +197,7 @@ impl Plan {
             || self.bridges.open
             || self.sources.open
             || self.impact.open
+            || self.bestandsluecken.open // KI-09
             || self.journal.open
             || self.files.fachmodelle_offen()
             || self.inspections.open
@@ -642,6 +643,8 @@ impl Plan {
             self.journal_ui(c)
         } else if self.impact.open {
             self.impact_ui(c)
+        } else if self.bestandsluecken.open {
+            self.bestandsluecken_ui(c) // KI-09
         } else if self.sources.open {
             self.sources_ui(c)
         } else if self.bridges.open {
