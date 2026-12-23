@@ -420,17 +420,20 @@ fn scene(ui: &mut Ui, s: &mut Editor, h: f32) {
         );
     }
     if caption.is_empty() {
-        p.text(
-            r.center(),
-            Align2::CENTER_CENTER,
+        let mut job = eframe::egui::text::LayoutJob::simple(
             if s.free {
                 "OBJ öffnen oder das asymmetrische Dach als Beispiel laden."
             } else {
                 "Gelände-CSV öffnen oder die drei Hofvarianten laden."
-            },
+            }
+            .into(),
             sem(13.),
             SUB,
+            (r.width() - 32.).max(80.),
         );
+        job.halign = Align::Center;
+        let g = p.layout_job(job);
+        p.galley(pos2(r.center().x, r.center().y - g.size().y / 2.), g, SUB);
     } else {
         p.text(
             r.min + vec2(13., 10.),

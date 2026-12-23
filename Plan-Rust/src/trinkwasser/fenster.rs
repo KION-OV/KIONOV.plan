@@ -358,15 +358,21 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, ix: usize, hoehe: f32, taten: &mut Vec<T
     ui.separator();
     // Kopf und Vorschau bleiben stehen, darunter scrollt der Inhalt.
     let kopf = ui.cursor().top() - ui.min_rect().top();
+    let maske = f.reiter != Reiter::Ergebnis;
+    let fuss = match (maske, &f.felder.fehler) {
+        (false, _) => 0.,
+        (true, None) => 46.,
+        (true, Some(_)) => 86.,
+    };
     ScrollArea::both()
         .id_salt(("trinkwasser.inhalt", f.reiter as u8))
-        .max_height((hoehe - kopf - 76.).clamp(110., 600.))
+        .max_height((hoehe - kopf - fuss - 76.).clamp(110., 600.))
         .auto_shrink([false, true])
         .show(ui, |ui| match f.reiter {
             Reiter::Ergebnis => ergebnis(ui, f, &b, a, ix, taten),
             Reiter::Strecken => {
                 inhalt::strecken(ui, f, &b, a, taten);
-                editor::strecke(ui, f, &b, a, taten);
+                editor::strecke(ui, f, &b, a);
             }
             Reiter::Entnahmen => {
                 inhalt::entnahmen(ui, f, &b, a, taten);
@@ -376,6 +382,10 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, ix: usize, hoehe: f32, taten: &mut Vec<T
                 inhalt::rohre(ui, f, &b, taten);
                 editor::rohr(ui, f, &b, a, taten);
             }
-            Reiter::Versorgung => editor::versorgung(ui, f, &b, a, taten),
+            Reiter::Versorgung => editor::versorgung(ui, f, &b, a),
         });
+    if maske {
+        ui.separator();
+        editor::abschluss(ui, f, &b, a, taten);
+    }
 }

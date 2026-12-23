@@ -1179,7 +1179,7 @@ impl Plan {
                 p.rect_stroke(rect, 6, Stroke::new(1f32, EDGE), StrokeKind::Inside);
                 let p = ui.painter();
                 let y = rect.bottom() + 15.;
-                p.text(
+                let links = p.text(
                     pos2(rect.left(), y),
                     Align2::LEFT_CENTER,
                     format!(
@@ -1198,17 +1198,21 @@ impl Plan {
                     FontId::proportional(11.5),
                     SUB,
                 );
-                p.text(
-                    pos2(rect.right(), y),
-                    Align2::RIGHT_CENTER,
-                    if rect.width() > 800. {
-                        "Maße anklicken oder ziehen   ·   Entwurfsstudie ohne festen Maßstab"
-                    } else {
-                        "Entwurfsstudie   /   ohne festen Maßstab"
-                    },
-                    FontId::proportional(11.5),
-                    SUB,
-                );
+                // Der längste Hinweis, der neben die linke Angabe passt.
+                let frei = rect.right() - links.right() - 16.;
+                let hinweis = [
+                    "Maße anklicken oder ziehen   ·   Entwurfsstudie ohne festen Maßstab",
+                    "Entwurfsstudie   /   ohne festen Maßstab",
+                    "Entwurf ohne festen Maßstab",
+                    "Ohne festen Maßstab",
+                ]
+                .into_iter()
+                .skip(usize::from(rect.width() <= 800.))
+                .map(|t| p.layout_no_wrap(t.into(), FontId::proportional(11.5), SUB))
+                .find(|g| g.size().x <= frei);
+                if let Some(g) = hinweis {
+                    p.galley(pos2(rect.right() - g.size().x, y - g.size().y / 2.), g, SUB);
+                }
             });
     }
     pub fn studio_ui(&mut self, c: &Context) {

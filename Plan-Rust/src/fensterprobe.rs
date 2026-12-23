@@ -1,6 +1,7 @@
 //! Lokaler Fensterlauf ohne Benutzerprofil, bestehende Projekte oder externe Dienste.
 //! Die Bilder stammen aus demselben Renderpass wie die normale Anwendung.
 pub(crate) mod bedienbild;
+mod fachbild;
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -82,6 +83,9 @@ struct Run {
 type State = Arc<Mutex<Run>>;
 /// KI-07: Der Dialog beim ersten Start, wenn noch keine KI-Wahl gespeichert ist.
 const ERSTSTART: &str = "Erststart";
+/// Erstes Fachbild. Danach folgt nur noch „Erststart“.
+const FACHBILD: usize =
+    bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
 /// Beispielprojekt und Einstieg wie beim Start der App, immer ohne KI.
 fn startzustand(p: &mut Plan) {
     p.konto.starten(true);
@@ -327,6 +331,7 @@ impl Plan {
         ];
         names.extend(bedienbild::NAMEN);
         names.extend(crate::detailauftrag::probe::NAMEN); // DET-01
+        names.extend(fachbild::NAMEN);
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -447,6 +452,7 @@ impl Plan {
                     .filter(|n| {
                         matches!(*n, 109 | 118 | 128 | 130 | 141 | 147 | 160 | 172 | 184 | bedienbild::START)
                             || *n == bedienbild::START + bedienbild::NAMEN.len() // DET-01
+                            || *n == FACHBILD
                     })
                 {
                     r.index = first;
@@ -559,6 +565,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= FACHBILD => fachbild::screen(self, n - FACHBILD),
                 // DET-01: schließt an die Bedienbilder an.
                 n if n >= bedienbild::START + bedienbild::NAMEN.len() => crate::detailauftrag::probe::screen(
                     self,

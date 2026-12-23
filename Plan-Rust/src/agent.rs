@@ -9,7 +9,6 @@ mod kontext;
 mod versatz;
 #[cfg(test)]
 mod versatztest;
-pub(crate) use kontext::FULL_ITEMS;
 #[cfg(test)]
 mod kontexttest;
 use kontext::Kontext;

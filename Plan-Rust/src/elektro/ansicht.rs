@@ -59,6 +59,11 @@ impl Editor {
             .as_ref()
             .is_some_and(|(_, b)| self.entwurf != b.elektro)
     }
+    /// Ansicht „Leitungen“ mit gewähltem Stromkreis, für die Fensterprobe.
+    pub(crate) fn leitungen_zeigen(&mut self, kreis: u16) {
+        self.ansicht = Ansicht::Leitungen;
+        self.waehle(Auswahl::Kreis(kreis));
+    }
     pub(super) fn waehle(&mut self, a: Auswahl) {
         self.felder = Felder::fuer(&a, &self.entwurf);
         self.auswahl = a;

@@ -1,7 +1,7 @@
 //! Eingabemasken für Versorgung, Teilstrecke, Entnahmestelle und Rohr. Jeder
 //! Kennwert steht mit Einheit neben seiner Quelle.
 use super::ergebnis::netzsprung;
-use super::felder::{Felder, Quellfelder, Teil, Wertfeld, Ziel};
+use super::felder::{Quellfelder, Teil, Wertfeld, Ziel};
 use super::fenster::{Bild, Fenster, Tat};
 use super::*;
 use crate::app::{bold, txt, RED, WARNUNG};
@@ -37,8 +37,10 @@ fn wertzeile(ui: &mut Ui, name: &str, einheit: &str, w: &mut Wertfeld, letzte: O
     ui.add_space(4.);
 }
 
-/// Fehlermeldung, „Vormerken“ und „Zurücksetzen“ unter jeder Maske.
-fn abschluss(ui: &mut Ui, f: &mut Felder, b: &Bild, a: &Auswertung, taten: &mut Vec<Tat>) {
+/// Fehlermeldung, „Vormerken“ und „Zurücksetzen“ zu jeder Maske. Steht unter
+/// dem scrollenden Inhalt und bleibt damit immer sichtbar.
+pub(super) fn abschluss(ui: &mut Ui, f: &mut Fenster, b: &Bild, a: &Auswertung, taten: &mut Vec<Tat>) {
+    let f = &mut f.felder;
     if let Some(e) = &f.fehler {
         ui.label(txt(e).color(RED));
     }
@@ -61,13 +63,7 @@ fn abschluss(ui: &mut Ui, f: &mut Felder, b: &Bild, a: &Auswertung, taten: &mut 
     });
 }
 
-pub(super) fn versorgung(
-    ui: &mut Ui,
-    f: &mut Fenster,
-    b: &Bild,
-    a: &Auswertung,
-    taten: &mut Vec<Tat>,
-) {
+pub(super) fn versorgung(ui: &mut Ui, f: &mut Fenster, b: &Bild, a: &Auswertung) {
     let f = &mut f.felder;
     f.laden(&Ziel::Versorgung(a.netz.strang), &b.kennwerte, &a.netz);
     ui.label(txt(match a.ordnung.uebergabe {
@@ -78,7 +74,6 @@ pub(super) fn versorgung(
     let i = &mut f.inhalt;
     wertzeile(ui, "Versorgungsdruck", "kPa", &mut i.druck, letzte.as_ref());
     wertzeile(ui, "Dichte", "kg/m³", &mut i.dichte, letzte.as_ref());
-    abschluss(ui, f, b, a, taten);
 }
 
 pub(super) fn entnahme(
@@ -168,16 +163,9 @@ pub(super) fn entnahme(
                 });
         });
     }
-    abschluss(ui, f, b, a, taten);
 }
 
-pub(super) fn strecke(
-    ui: &mut Ui,
-    f: &mut Fenster,
-    b: &Bild,
-    a: &Auswertung,
-    taten: &mut Vec<Tat>,
-) {
+pub(super) fn strecke(ui: &mut Ui, f: &mut Fenster, b: &Bild, a: &Auswertung) {
     let gewaehlt = f
         .strecke
         .and_then(|id| a.netz.strecken.get(&id).map(|s| (id, s)));
@@ -228,7 +216,6 @@ pub(super) fn strecke(
         &mut i.geraete,
         letzte.as_ref(),
     );
-    abschluss(ui, f, b, a, taten);
 }
 
 /// Liste aus Bezeichnung, zwei Werten und eigener Quelle.
@@ -333,5 +320,4 @@ pub(super) fn rohr(ui: &mut Ui, f: &mut Fenster, b: &Bild, a: &Auswertung, taten
         "Zwischen den Punkten wird linear interpoliert, außerhalb nie gerechnet.",
     ));
     quellenfelder(ui, &mut i.quelle, letzte.as_ref());
-    abschluss(ui, f, b, a, taten);
 }

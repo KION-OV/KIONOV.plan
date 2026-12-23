@@ -278,6 +278,6 @@ mod pruefung {
         assert!(!text.contains("Probe.bcfzip"));
         p.bcf = Default::default();
         assert_eq!(auszug(&p).unwrap_err(), OHNE_PAKET);
-        assert_eq!(vorschau(&p, &status(A)).unwrap_err(), OHNE_PAKET);
+        assert_eq!(vorschau(&p, &status(A).to_string()).unwrap_err(), OHNE_PAKET);
     }
 }

@@ -52,3 +52,14 @@ impl Sheets {
         Ok(erstes)
     }
 }
+impl crate::app::Plan {
+    /// Sechs Blätter zu einem Anschluss im Entwurf anlegen und eines davon
+    /// zeigen, für die Fensterprobe.
+    pub(crate) fn detailreihe_zeigen(&mut self, fenster: u32, schnitt: usize, blatt: usize) -> Result<(), String> {
+        let quelle = Source::Detail(fenster, schnitt);
+        let ix = self.sheets.draft.detailreihe(&self.doc, &self.book, quelle)?;
+        self.sheets.page = ix + blatt;
+        self.sheets.active = 0;
+        Ok(())
+    }
+}

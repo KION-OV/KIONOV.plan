@@ -361,7 +361,7 @@ fn schmale_infoleiste_zeigt_dass_sie_weiterlaeuft() {
     let mut ui = TestUi::haus();
     ui.plan.tool(Tool::Draw(Kind::Wall));
     ui.ruhe();
-    let mut bild = |ui: &mut TestUi, events: Vec<Event>| {
+    let bild = |ui: &mut TestUi, events: Vec<Event>| {
         ui.time += 1.0 / 30.0;
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(720.0, 640.0))),

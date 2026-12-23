@@ -23,12 +23,9 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
 
 fn schema() -> Value {
     let (nr, text) = (json!({"type": "integer"}), json!({"type": "string"}));
-    variante(
-        "vorgang",
-        "bestaetigen",
-        &["kandidat"],
-        json!({"kandidat": nr, "typ": text}),
-    )
+    json!({"anyOf": [
+        variante("vorgang", "bestaetigen", &["kandidat"], json!({"kandidat": nr, "typ": text})),
+    ]})
 }
 
 fn stand(s: &Stand) -> String {

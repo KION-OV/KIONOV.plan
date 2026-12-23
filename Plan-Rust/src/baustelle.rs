@@ -119,6 +119,13 @@ pub struct Editor {
     weiter: bool,
 }
 impl Editor {
+    /// Reiter „Fachmodule“ mit gewähltem Modul, für die Fensterprobe.
+    pub(crate) fn fachmodul_zeigen(&mut self, app: &str) {
+        self.tab = 3;
+        if let Some(i) = planauftrag::APPS.iter().position(|a| a.0 == app) {
+            self.module.app = i;
+        }
+    }
     pub fn pending(&self) -> bool {
         self.open && self.incoming.is_some()
     }
