@@ -231,6 +231,8 @@ impl Composer {
             identity: p.book.identity.for_levels(),
             volumes: p.book.volumes.clone(),
             site: p.book.site.clone(),
+            // BIM-11: Ohne die Bereiche wäre die Platte am Luftraum geschlossen.
+            teilebenen: p.book.teilebenen.clone(),
             ..Default::default()
         };
         let v = View::take(p);
@@ -449,6 +451,8 @@ pub(crate) struct Open {
     startup: Option<View>,
     first: Option<Revision>,
     pub(crate) timing: Timing,
+    /// Die gespeicherte Ansicht stammt aus einem älteren Schema.
+    pub(crate) renew: bool,
     sequence: u64,
     rotate_at: Option<u64>,
     done: Option<Box<Result<Loaded>>>,
@@ -520,6 +524,7 @@ impl Open {
             sequence: 0,
             rotate_at: None,
             timing: Default::default(),
+            renew: false,
             done: None,
             cancel: false,
         })
@@ -538,6 +543,7 @@ impl Open {
                     self.timing.revision = v.revision.number;
                     self.timing.objects = v.count;
                     self.timing.decode_ms = v.read_ms;
+                    self.renew = v.view.as_ref().is_some_and(|r| r.outdated);
                     self.first = Some(v.revision);
                     self.draw = v.view.and_then(|m| Draw::connect(m, c));
                     self.startup = self.draw.as_ref().map(|d| d.view);

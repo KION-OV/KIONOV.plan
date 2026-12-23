@@ -15,6 +15,29 @@ impl Face {
     pub fn mit(&self, triangle: [V; 3]) -> Self {
         Self { triangle, horizontal: self.horizontal, wall: self.wall, rgb: self.rgb, finish: self.finish }
     }
+    /// Lotrechte Seite unter dieser Deckfläche, etwa am Rand eines Luftraums.
+    pub fn seite(&self, a: V, b: V, plate: &Plate) -> Vec<Self> {
+        let z = self.triangle[0].2;
+        let schichten = schichten(plate, z);
+        let baender = if self.wall {
+            vec![(schichten[2].0, z, self.rgb)]
+        } else {
+            schichten.to_vec()
+        };
+        baender
+            .into_iter()
+            .filter(|(lo, hi, _)| hi > lo)
+            .flat_map(|(lo, hi, rgb)| {
+                [[a.z(lo), b.z(lo), b.z(hi)], [a.z(lo), b.z(hi), a.z(hi)]].map(|triangle| Self {
+                    triangle,
+                    horizontal: false,
+                    wall: self.wall,
+                    rgb,
+                    finish: None,
+                })
+            })
+            .collect()
+    }
     pub fn color(&self, surface: Rgb) -> Rgb {
         if self.horizontal && !self.wall {
             self.finish.unwrap_or(surface)
@@ -31,6 +54,18 @@ impl Deck {
             self.top
         }
     }
+}
+
+/// Belag, Estrich und Dämmung unter der Oberfläche z mit Unter- und Oberkante.
+fn schichten(plate: &Plate, z: f32) -> [(f32, f32, Rgb); 3] {
+    let top = z - plate.top as f32;
+    let screed = top - plate.screed as f32;
+    let joint = z - plate.finish as f32;
+    [
+        (top, z, [211, 177, 128]),
+        (screed, top, [203, 205, 202]),
+        (joint, screed, [217, 190, 144]),
+    ]
 }
 
 pub(super) fn mesh(
@@ -58,9 +93,8 @@ pub(super) fn mesh(
             }
         }
     }
-    let top = z - plate.top as f32;
-    let screed = top - plate.screed as f32;
-    let joint = z - plate.finish as f32;
+    let [belag, estrich, daemmung] = schichten(plate, z);
+    let joint = daemmung.0;
     let separate = layout.lower_edges.is_some();
     let lower = crate::platte::boden::Field {
         faces: Vec::new(),
@@ -123,11 +157,11 @@ pub(super) fn mesh(
                 }
             } else {
                 if !under {
-                    side(top, z, [211, 177, 128]);
+                    side(belag.0, belag.1, belag.2);
                 }
                 if under || !separate {
-                    side(screed, top, [203, 205, 202]);
-                    side(joint, screed, [217, 190, 144]);
+                    side(estrich.0, estrich.1, estrich.2);
+                    side(daemmung.0, daemmung.1, daemmung.2);
                 }
             }
         }

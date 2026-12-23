@@ -16,10 +16,12 @@ pub(crate) mod analyse;
 mod beispiel;
 mod rohr;
 mod dialog;
+mod elektro; // ELT-04
 pub(crate) mod schnitt;
 mod wand;
 pub(crate) use wand::sample_wall_socket;
 pub(crate) mod fachmodell;
+pub(crate) mod trinkwasser; // SAN-01
 mod koordination;
 pub(crate) use koordination::{durchbruch::WallRequest, Inquiry};
 pub(crate) use koordination::umleitung::{Diversion, RouteUndo};

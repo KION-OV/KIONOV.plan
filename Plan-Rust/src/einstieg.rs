@@ -242,6 +242,8 @@ pub(crate) enum Action {
     Ortho,
     Join,
     Rooms,
+    /// BAA-01 · Bewegungsflächen anlegen und prüfen.
+    Bewegungsflaechen,
     Types,
     Assemblies,
     Constraints,
@@ -250,6 +252,8 @@ pub(crate) enum Action {
     Account,
     Analysis,
     Office,
+    /// EUR-03 · Regelprofile und eingefrorene Regelstände.
+    Regeln,
     Costs,
     Impact,
     Checks,
@@ -257,12 +261,15 @@ pub(crate) enum Action {
     Grading,
     Structure,
     Journal,
+    Fachmodelle, // KOD-02
     ShiftOpenings,
     Survey,
     Sources,
     Bridges,
     Sheets,
     Network,
+    Verteilung,
+    Luftmengen, // LUE-03
     Volumes,
     Gable,
     Turns,
@@ -274,12 +281,17 @@ pub(crate) enum Action {
     FormSolid,
     Reshape,
     CutSolids,
+    Blender, // CAD-12
     EditGrips,
     WindowFamilies,
     Furniture,
     WallMaterials,
     Phases,
+    /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
+    FireSections,
     References,
+    /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
+    Bcf,
     Offset,
     Series,
     Workshop,
@@ -436,6 +448,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Nummer, Nutzung und Bodenbelag zuordnen"
     ),
+    // BAA-01
+    cmd!(
+        Action::Bewegungsflaechen,
+        "Bewegungsflächen",
+        "",
+        "rect",
+        "Bewegungsflächen mit eigenem Maß an Tür, Möbel oder frei im Raum prüfen"
+    ),
     cmd!(
         Action::Constraints,
         "Maßbindungen",
@@ -484,6 +504,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Projektziele und Vorlagen für Südtirol prüfen"
+    ),
+    cmd!(
+        Action::Regeln,
+        "Regelprofile",
+        "",
+        "rect",
+        "Regelwerke mit Quelle, Lizenz und Gültigkeit wählen und als Regelstand einfrieren"
     ),
     cmd!(
         Action::Checks,
@@ -542,6 +569,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Schritte dieser Sitzung, geänderte Felder, Rückgängig und Wiederholen"
     ),
     cmd!(
+        Action::Fachmodelle,
+        "Fachmodelle",
+        "",
+        "cube",
+        "Schreibrecht und Veröffentlichung für Architektur, Tragwerk, Elektro, Gebäudetechnik"
+    ),
+    cmd!(
         Action::Structure,
         "Projektstruktur",
         "",
@@ -575,6 +609,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Elektro, Lüftung, Heizung, Kühlung und Sanitär in 3D bearbeiten"
+    ),
+    cmd!(
+        Action::Verteilung,
+        "Elektroverteilung",
+        "",
+        "light",
+        "Verbraucher, Stromkreise, Phasen und Leistungssummen"
+    ),
+    cmd!(
+        Action::Luftmengen,
+        "Luftmengen",
+        "",
+        "rect",
+        "Zu-, Ab- und Überströmung je Raum und Geschoss bilanzieren"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -617,6 +665,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Schacht, Durchbruch, Abziehen, Vereinigen und Schnittmenge"
+    ),
+    cmd!(
+        Action::Blender,
+        "Blender-Austausch",
+        "",
+        "cube",
+        "Freiformteile als OBJ abgeben, Rückgabe prüfen und als Variante übernehmen"
     ),
     cmd!(
         Action::Reshape,
@@ -689,11 +744,25 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Bestand, Rückbau und Neubau mit Mengen vergleichen"
     ),
     cmd!(
+        Action::FireSections,
+        "Brandabschnitte",
+        "",
+        "rect",
+        "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
+    ),
+    cmd!(
         Action::References,
         "IFC überlagern",
         "",
         "rect",
         "Referenzen ausrichten und vergleichen"
+    ),
+    cmd!(
+        Action::Bcf,
+        "BCF-Aufgaben",
+        "",
+        "rect",
+        "Aufgaben, Blickpunkte und Kommentare in BCF 2.1 und 3.0"
     ),
     cmd!(
         Action::Offset,
@@ -1033,6 +1102,7 @@ impl Plan {
                 self.fit = false;
             }
             Action::Rooms => self.open_rooms(),
+            Action::Bewegungsflaechen => self.bewegung_oeffnen(), // BAA-01
             Action::Types => self.open_types(),
             Action::Assemblies => self.open_parts(),
             Action::Constraints => self.open_constraints(),
@@ -1041,6 +1111,7 @@ impl Plan {
             Action::Account => self.konto.show(),
             Action::Analysis => self.open_analysis(),
             Action::Office => self.open_office(),
+            Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
             Action::Impact => self.open_impact(),
             Action::Checks => self.open_checks(None),
@@ -1048,12 +1119,19 @@ impl Plan {
             Action::Grading => self.open_earthwork(""),
             Action::Structure => self.open_structure(),
             Action::Journal => self.open_journal(),
+            Action::Fachmodelle => self.open_fachmodelle(),
             Action::ShiftOpenings => self.open_moves(""),
             Action::Survey => self.open_survey(),
             Action::Sources => self.open_sources(self.sel),
             Action::Bridges => self.open_bridges(),
             Action::Sheets => self.open_sheets(),
             Action::Network => self.open_network(),
+            Action::Verteilung => self.open_elektro(),
+            Action::Luftmengen => {
+                // Das Fenster gehört zum Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.luft_oeffnen(None)
+            }
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
             Action::Turns => self.open_turns(),
@@ -1065,12 +1143,15 @@ impl Plan {
             Action::FormSolid => self.open_former(""),
             Action::Reshape => self.open_reshape(""),
             Action::CutSolids => self.open_cut(""),
+            Action::Blender => self.open_blender(), // CAD-12
             Action::EditGrips => self.open_grips(""),
             Action::WindowFamilies => self.open_families(""),
             Action::Furniture => self.open_furniture(),
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
+            Action::FireSections => self.brandschutz.fenster = true, // BRA-01
             Action::References => self.open_references(),
+            Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {
                 self.request_empty();

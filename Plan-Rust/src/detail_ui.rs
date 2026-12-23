@@ -487,6 +487,7 @@ impl Plan {
     }
     fn property_fields(&mut self, ui: &mut Ui, b: &Basis, shown: &Spec, current: &Spec) {
         let mut s = shown.clone();
+        let mut freiraum = None; // DET-02
         let enabled = !self.ng.original
             && !self
                 .ng
@@ -508,6 +509,9 @@ impl Plan {
                     _ => vec![4, 5, 6, 7, 8],
                 };
                 fields(ui, &mut s, current, &list);
+                // DET-02: Freiräume und Anschlussmaße
+                let entwurf = self.ng.drafts.contains_key(&b.id);
+                freiraum = crate::anschlusskante::anzeige::abschnitt(ui, &self.book, b, &s, self.ng.cut, entwurf);
                 ui.add_space(4.);
                 ui.separator();
             } else {
@@ -603,6 +607,13 @@ impl Plan {
         });
         if s != *shown {
             self.edit_spec(b, s)
+        }
+        // DET-02
+        if let Some(befehl) = freiraum {
+            match self.freiraum(&befehl) {
+                Ok(text) => self.note(text, false),
+                Err(e) => self.note(e, true),
+            }
         }
     }
     fn review_detail(&mut self, ui: &mut Ui, b: &Basis) {

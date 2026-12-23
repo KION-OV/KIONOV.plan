@@ -79,7 +79,7 @@ fn bewegte_oeffnung_und_ruecknahme_stimmen_mit_vollaufbau_ueberein() {
     // würde den alten Fußabdruck auf der Platte hinterlassen.
     let scene = skin(&p.doc, &p.book, None);
     let initial = prepare(&scene);
-    let faces = |m:&Mesh| bytemuck::cast_slice::<_,u8>(m.faces.as_slice()).to_vec();
+    let faces = |m: &Mesh| bytemuck::cast_slice::<_, u8>(&m.faces.corners()).to_vec();
     assert!(p.execute(&[Op::Move {id:13, dx:0.08, dy:0.}]));
     let delta = p.back.last().unwrap().scene_delta(true).unwrap();
     assert!(Change::build(&scene, &p.doc, &p.book, None, 0.4, &delta).is_none());

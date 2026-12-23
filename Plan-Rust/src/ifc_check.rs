@@ -239,7 +239,16 @@ pub fn checked(
     book: &crate::detail::Book,
     meta: &crate::ausgabe::Meta,
 ) -> Result<(String, Inventory), String> {
-    let s = crate::ifc::write(doc, book, meta)?;
+    checked_schema(doc, book, meta, crate::ifc_schema::Schema::Ifc4)
+}
+/// IFC-09: schreibt im gewählten Schema und liest die Datei sofort zurück.
+pub fn checked_schema(
+    doc: &crate::kern::Doc,
+    book: &crate::detail::Book,
+    meta: &crate::ausgabe::Meta,
+    schema: crate::ifc_schema::Schema,
+) -> Result<(String, Inventory), String> {
+    let s = crate::ifc::write_schema(doc, book, meta, schema)?;
     let inv = read(s.as_bytes())?;
     if !inv.warnings.is_empty() {
         return Err(inv.warnings.join(" · "));

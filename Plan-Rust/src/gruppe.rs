@@ -381,6 +381,7 @@ impl Plan {
             for (&old, &new) in &change.ids {
                 book.types.copy(old, new);
                 book.oeffnungen.kopieren(old, new); // BIM-14
+                book.freiraeume.kopieren(old, new); // DET-02
                 if let Some(foot) = self.book.feet.get(&old) { book.feet.insert(new, *foot); }
                 if let Some(s) = self.book.walls.get(&old) {
                     book.walls.insert(new, s.clone());

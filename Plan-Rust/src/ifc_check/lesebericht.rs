@@ -3,6 +3,7 @@
 //! unterstützte Formen stehen in eigenen Abschnitten. Der Bericht liest nur
 //! die Struktur. Geometrische Ausfälle trägt die 3D-Auswertung nach.
 use super::referenz::{Facts, Unit};
+use crate::ifc_schema::austausch::Austausch;
 use ifc_lite_core::{
     declared_schema_bounded, entity_info_for_schema, is_subtype_of_for_schema, parse_entity,
     EntityScanner, Token,
@@ -25,6 +26,8 @@ pub struct Lesebericht {
     /// Bauteil, Öffnung und füllende Bauteile.
     pub gebunden: Vec<(u32, u32, Vec<u32>)>,
     pub nicht_unterstuetzt: Vec<String>,
+    /// IFC-09: Georeferenz, Typbezüge, GlobalIds und Abdeckung je Schema.
+    pub austausch: Austausch,
     formen: HashMap<u32, String>,
 }
 
@@ -36,13 +39,13 @@ struct Produkt {
     shape: Option<u32>,
 }
 
-fn reference(t: Option<&Token>) -> Option<u32> {
+pub(crate) fn reference(t: Option<&Token>) -> Option<u32> {
     match t {
         Some(Token::EntityRef(id)) => Some(*id),
         _ => None,
     }
 }
-fn references(t: Option<&Token>) -> Vec<u32> {
+pub(crate) fn references(t: Option<&Token>) -> Vec<u32> {
     match t {
         Some(Token::List(xs)) => xs.iter().filter_map(|x| reference(Some(x))).collect(),
         _ => Vec::new(),
@@ -61,7 +64,7 @@ fn text(t: Option<&Token>) -> String {
         _ => String::new(),
     }
 }
-fn number(t: Option<&Token>) -> Option<f64> {
+pub(crate) fn number(t: Option<&Token>) -> Option<f64> {
     match t? {
         Token::Float(v) => Some(*v),
         Token::Integer(v) => Some(*v as f64),
@@ -107,6 +110,7 @@ impl Lesebericht {
             oeffnungen: Vec::new(),
             gebunden: Vec::new(),
             nicht_unterstuetzt: Vec::new(),
+            austausch: Austausch::lesen(data),
             formen: HashMap::new(),
         };
         let mut facts = Facts::default();

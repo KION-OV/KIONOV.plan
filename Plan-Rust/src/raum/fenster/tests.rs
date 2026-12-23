@@ -1,4 +1,6 @@
+use super::super::{aenderung::Change, scene_at, storey_scene, V};
 use super::*;
+use crate::kern::Pt;
 use eframe::egui::{vec2, Color32};
 
 #[test]
@@ -310,4 +312,210 @@ fn moebel_nur_aktives_geschoss() -> Result<(), String> {
     assert!(p.switch_floor(2));
     assert!(Source::new(&p).build(None).scene.volumes.is_empty());
     Ok(())
+}
+
+/// Haus am Hof mit ausgestattetem Fenster, Fußbodenaufbau, Stütze, Fassade und
+/// Luftraum.
+fn ausgestattet() -> Plan {
+    let mut p = crate::teilgeschoss::plattentest::haus_ohne_decken();
+    fenster_ausstatten(&mut p);
+    fussboden(&mut p);
+    stuetze(&mut p);
+    fassade(&mut p);
+    crate::teilgeschoss::Auftrag::Bereich {
+        art: crate::teilgeschoss::Art::Luftraum,
+        ebene: 0,
+        bis: None,
+        kontur: vec![Pt::new(0.5, 0.5), Pt::new(4., 0.5), Pt::new(4., 2.5), Pt::new(0.5, 2.5)],
+    }
+    .ausfuehren(&mut p)
+    .unwrap();
+    p
+}
+fn fenster_ausstatten(p: &mut Plan) {
+    let bauart = crate::oeffnung::standard(crate::kern::Kind::Window);
+    let a = crate::oeffnung::vorlage(bauart).unwrap().ausstattung();
+    p.book.oeffnungen.0.insert(21, a);
+}
+fn fussboden(p: &mut Plan) {
+    crate::ausbau::Auftrag::Anlegen {
+        ebene: 0,
+        typ: "FB-01".into(),
+        ort: crate::ausbau::Ort::Raum { punkt: Pt::new(5., 1.6) },
+        waende: vec![],
+    }
+    .ausfuehren(p)
+    .unwrap();
+}
+fn stuetze(p: &mut Plan) {
+    crate::stuetze::Auftrag::Stuetzen {
+        ebene: 0,
+        typ: crate::stuetze::STANDARD_STUETZE.into(),
+        punkte: vec![Pt::new(10., 5.)],
+        drehung: 0.,
+    }
+    .ausfuehren(p)
+    .unwrap();
+}
+/// BIM-15: Bekleidung vor der Wand mit dem ausgestatteten Fenster.
+fn fassade(p: &mut Plan) {
+    let wand = p.doc.items.iter().find(|i| i.id == 21).unwrap().host;
+    crate::fassade::auftrag::Auftrag::Anlegen { wand, typ: "FA-01".into(), seite: None }
+        .ausfuehren(p)
+        .unwrap();
+}
+/// Körper, Scheiben, freie Dreiecke, Platten und Bodenflächen als Zahlenfolge.
+fn abdruck(s: &Scene) -> Vec<u32> {
+    fn punkte(out: &mut Vec<u32>, q: &[V]) {
+        out.push(q.len() as u32);
+        out.extend(q.iter().flat_map(|v| [v.0, v.1, v.2]).map(f32::to_bits));
+    }
+    fn farbe(out: &mut Vec<u32>, c: [u8; 3]) {
+        out.extend(c.map(u32::from));
+    }
+    let mut out = vec![
+        s.bricks.len() as u32,
+        s.panes.len() as u32,
+        s.volumes.len() as u32,
+        s.decks.len() as u32,
+    ];
+    for b in &s.bricks {
+        punkte(&mut out, &b.floor);
+        out.push(b.top.to_bits());
+        farbe(&mut out, b.color);
+    }
+    for g in &s.panes {
+        punkte(&mut out, &g.corners);
+    }
+    for (tri, c) in &s.volumes {
+        punkte(&mut out, tri);
+        farbe(&mut out, *c);
+    }
+    for d in &s.decks {
+        punkte(&mut out, &d.outline);
+        for t in &d.triangles {
+            punkte(&mut out, t);
+        }
+        for (rand, _) in &d.luft {
+            punkte(&mut out, rand);
+        }
+        for f in d.finish.iter().flat_map(|f| f.iter()) {
+            punkte(&mut out, &f.triangle);
+            farbe(&mut out, f.color([0; 3]));
+        }
+    }
+    out
+}
+/// Szene des Fensters, gebildet aus dem verkürzten Auftrag.
+fn fensterbild(p: &Plan) -> Vec<u32> {
+    abdruck(&Source::for_view(p, true).build(None).scene)
+}
+/// Dieselbe Ansicht aus dem vollständigen Projekt.
+fn projektbild(p: &Plan) -> Vec<u32> {
+    abdruck(&match &p.book.house {
+        Some(h) if p.view.single => {
+            storey_scene(&p.doc, h, None, p.bau.gap, false, &p.book, true, scene_at)
+        }
+        _ => prepare(&p.doc, &p.book, None, p.bau.gap, p.bau.cap),
+    })
+}
+
+/// Der Auftrag kopiert nur einen Teil des Projekts. Fehlt darin ein Feld, das
+/// die Szene liest, weicht das Fenster vom Projekt ab oder bleibt veraltet.
+/// Neue Bauteile mit 3D-Körper hier in `ausgestattet` und `felder` ergänzen.
+#[test]
+fn jedes_feld_der_szene_steht_im_auftrag() {
+    let mut p = ausgestattet();
+    let voll = p.book.clone();
+    let felder: [(&str, fn(&mut Book)); 5] = [
+        ("oeffnungen", |b| b.oeffnungen = Default::default()),
+        ("ausbau", |b| b.ausbau = Default::default()),
+        ("tragwerk", |b| b.tragwerk = Default::default()),
+        ("teilebenen", |b| b.teilebenen = Default::default()),
+        ("fassaden", |b| b.fassaden = Default::default()),
+    ];
+    for single in [false, true] {
+        p.view.single = single;
+        let auftrag = Source::for_view(&p, true);
+        let ganz = abdruck(&auftrag.build(None).scene);
+        assert!(ganz == projektbild(&p), "Fenster und Projekt, Einzelgeschoss {single}");
+        for (name, leeren) in felder {
+            leeren(&mut p.book);
+            assert!(!auftrag.matches(&p), "{name}: Änderung bleibt unbemerkt");
+            let ohne = fensterbild(&p);
+            assert!(ohne == projektbild(&p), "{name}: Fenster und Projekt");
+            // Der Luftraum öffnet die Platte darüber, die im Einzelgeschoss fehlt.
+            if !single {
+                assert!(ohne != ganz, "{name}: ohne Wirkung in 3D");
+            }
+            p.book = voll.clone();
+            assert!(auftrag.matches(&p), "{name}");
+        }
+    }
+}
+
+/// Beläge aus dem Raumbuch und das Bodenprofil an der Tür färben die Böden.
+#[test]
+fn raumbelag_und_bodenprofil_stehen_im_auftrag() -> Result<(), String> {
+    let mut p = Box::new(Plan::new(&Context::default()));
+    p.kitchen_wall_case()?;
+    p.kitchen_door(900)?;
+    p.threshold_manual(Some(crate::platte::boden::schwelle::Profile::Cork))?;
+    p.view.single = false;
+    let auftrag = Source::for_view(&p, true);
+    let scene = auftrag.build(None).scene;
+    assert!(abdruck(&scene) == projektbild(&p));
+    let kork = |s: &Scene| {
+        s.decks
+            .iter()
+            .filter_map(|d| d.finish.as_ref())
+            .flat_map(|f| f.iter())
+            .any(|f| f.color([0; 3]) == [149, 107, 63])
+    };
+    assert!(kork(&scene));
+    let voll = p.book.clone();
+    p.book.thresholds.clear();
+    assert!(!auftrag.matches(&p));
+    assert!(!kork(&Source::for_view(&p, true).build(None).scene));
+    p.book = voll.clone();
+    p.book.rooms = Default::default();
+    assert!(!auftrag.matches(&p));
+    assert!(fensterbild(&p) == projektbild(&p));
+    p.book = voll;
+    assert!(auftrag.matches(&p));
+    Ok(())
+}
+
+#[test]
+fn stuetze_und_ausbau_erscheinen_auch_ohne_gebaeude() {
+    let schritte: [(&str, fn(&mut Plan)); 2] = [("Stütze", stuetze), ("Ausbau", fussboden)];
+    for (name, setzen) in schritte {
+        let mut p = Plan::new(&Context::default());
+        p.replace(crate::beispiel::haus(), "Ohne Gebäude");
+        p.book.house = None;
+        assert!(Source::for_view(&p, true).build(None).scene.volumes.is_empty());
+        setzen(&mut p);
+        assert!(!Source::for_view(&p, true).build(None).scene.volumes.is_empty(), "{name}");
+        assert!(fensterbild(&p) == projektbild(&p), "{name}");
+    }
+}
+
+/// Die Teilaktualisierung tauscht nur die Wand. Ausstattung und Innenausbau
+/// folgen der versetzten Öffnung nur über den vollen Aufbau.
+#[test]
+fn versetzte_oeffnung_mit_ausstattung_oder_ausbau_baut_die_szene_neu() {
+    let mut p = crate::teilgeschoss::plattentest::haus_ohne_decken();
+    let teilweise = |p: &mut Plan, dx: f64| {
+        let scene = Source::for_view(p, true).build(None).scene;
+        assert!(p.execute(&[crate::kern::Op::Move { id: 21, dx, dy: 0. }]), "{:?}", p.notice);
+        let delta = p.back.last().unwrap().scene_delta(true).unwrap();
+        Change::build(&scene, &p.doc, &p.book, None, p.bau.gap, &delta).is_some()
+    };
+    assert!(teilweise(&mut p, 0.1), "ohne Ausstattung genügt die Wand");
+    fenster_ausstatten(&mut p);
+    assert!(!teilweise(&mut p, -0.1));
+    p.book.oeffnungen = Default::default();
+    assert!(teilweise(&mut p, 0.1));
+    fussboden(&mut p);
+    assert!(!teilweise(&mut p, -0.1));
 }

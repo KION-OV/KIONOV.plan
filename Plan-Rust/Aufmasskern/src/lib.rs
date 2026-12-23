@@ -6,6 +6,7 @@ pub mod bildfolge;
 pub mod dichte;
 pub mod flaechen;
 pub mod kacheln;
+pub mod kandidaten;
 pub mod optik;
 pub mod passung;
 pub mod raumlage;

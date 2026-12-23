@@ -1,10 +1,12 @@
-//! Begrenztes IDS-1.0-Profil. Nicht unterstützte Facetten brechen den Import
-//! ab, damit keine Anforderung unbemerkt als erfüllt gilt.
+//! Einfaches IDS-Profil im Projekt und Reiter „IDS“ der IFC-Referenzen.
+//!
+//! Im Projekt stehen nur Pflichtwerte einer Klasse. Geprüft wird jede IDS mit
+//! `crate::ids`. Was dort nicht unterstützt ist, erscheint in der Liste.
 use super::{
     austausch::{escape as esc, parse, Node},
-    modell::Value,
     *,
 };
+use crate::ids::Aktion;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Need {
@@ -233,83 +235,6 @@ fn write(rules: &[Rule]) -> String {
     text.push_str("</ids:specifications></ids:ids>");
     text
 }
-struct Gap {
-    guid: String,
-    reason: String,
-}
-fn matches_value(v: &Value, target: &str) -> bool {
-    match v {
-        Value::Text(s) => {
-            s == target
-                || s == "T" && target.eq_ignore_ascii_case("true")
-                || s == "F" && target.eq_ignore_ascii_case("false")
-        }
-        Value::Number(x) | Value::Length(x) => target
-            .parse::<f64>()
-            .is_ok_and(|wanted| (*x - wanted).abs() < 1e-8),
-    }
-}
-fn inspect(model: &Model, rules: &[Rule]) -> (usize, Vec<Gap>) {
-    let mut gaps = vec![];
-    let mut tests = 0;
-    for r in rules {
-        if !r
-            .version
-            .split_whitespace()
-            .any(|v| v.eq_ignore_ascii_case(&model.schema))
-        {
-            gaps.push(Gap {
-                guid: String::new(),
-                reason: format!(
-                    "{} · erwartet {}, geladen {}",
-                    r.name, r.version, model.schema
-                ),
-            });
-            continue;
-        }
-        let mut found = false;
-        for (id, o) in model.records.iter().filter(|(_, o)| o.class == r.class) {
-            found = true;
-            for n in &r.needs {
-                tests += 1;
-                let key = format!("{}.{}", n.set, n.name);
-                let why = match o.attrs.get(&key) {
-                    None => Some("fehlt oder ist nicht lesbar".into()),
-                    Some(Value::Text(s)) if s.trim().is_empty() => Some("ist leer".into()),
-                    Some(_)
-                        if !n.data_type.is_empty() && o.types.get(&key) != Some(&n.data_type) =>
-                    {
-                        Some(format!("erwartet {}", n.data_type))
-                    }
-                    Some(v) if n.value.as_ref().is_some_and(|goal| !matches_value(v, goal)) => {
-                        Some(format!(
-                            "{} statt {}",
-                            v.label(),
-                            n.value.as_deref().unwrap_or_default()
-                        ))
-                    }
-                    _ => None,
-                };
-                if let Some(reason) = why {
-                    gaps.push(Gap {
-                        guid: id.clone(),
-                        reason: format!("{key} · {reason}"),
-                    });
-                }
-                if gaps.len() >= 5000 {
-                    return (tests, gaps);
-                }
-            }
-        }
-        if !found && r.required {
-            gaps.push(Gap {
-                guid: String::new(),
-                reason: format!("Klasse {} fehlt.", r.class),
-            })
-        }
-    }
-    (tests, gaps)
-}
 const MEASURES: [(&str, f64); 10] = [
     ("Süd · Länge", 6000.),
     ("Süd · Stärke", 200.),
@@ -324,64 +249,7 @@ const MEASURES: [(&str, f64); 10] = [
 ];
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn genau_fuenf_fehlende_einzelwerte_mit_guid_und_ids_rueckweg() {
-        let bytes = include_bytes!("../../Test/IFC-02/04-Achsen-verschachtelt.ifc");
-        let model = modell::read(bytes.to_vec(), &AtomicBool::new(false)).unwrap();
-        let rules = profile(true);
-        let roundtrip = read(write(&rules).as_bytes()).unwrap();
-        assert_eq!(roundtrip, rules);
-        let (tests, gaps) = inspect(&model, &roundtrip);
-        assert_eq!(tests, 5);
-        assert_eq!(gaps.len(), 5);
-        assert!(gaps.iter().all(|g| g.guid == format!("{:022}", 27)));
-        assert!(gaps.iter().any(|g| g.reason.contains("FireRating")));
-        if std::env::var_os("KIONOV_IFC_BELEGE").is_some() {
-            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Test/Koordination");
-            std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("Wandprofil.ids"), write(&rules)).unwrap();
-        }
-    }
-    #[test]
-    fn fensterprofil_lokale_datei_sprachwechsel_datentyp_und_sollwert() {
-        let d = crate::beispiel::haus();
-        let mut b = Book::default();
-        b.meta.lang = 3;
-        let raw = crate::ifc::write(&d, &b, &b.meta).unwrap();
-        let m = modell::read(raw.into_bytes(), &AtomicBool::new(false)).unwrap();
-        let mut rules = profile(false);
-        let (count, errors) = inspect(&m, &rules);
-        assert!(count >= 3);
-        assert!(
-            errors.is_empty(),
-            "{:?}",
-            errors.iter().map(|g| &g.reason).collect::<Vec<_>>()
-        );
-        rules[0].needs[0].value = Some("999".into());
-        assert!(!inspect(&m, &rules).1.is_empty());
-        rules[0].needs[0].value = None;
-        rules[0].needs[0].data_type = "IFCBOOLEAN".into();
-        assert!(!inspect(&m, &rules).1.is_empty());
-    }
-    #[test]
-    fn nicht_unterstuetzte_facetten_werden_nicht_still_ignoriert() {
-        let xml = write(&profile(true));
-        assert!(read(
-            xml.replace("cardinality=\"required\"", "cardinality=\"optional\"")
-                .as_bytes()
-        )
-        .is_err());
-        assert!(read(xml.replace("ids:property ", "ids:material ").as_bytes()).is_err());
-        assert!(read(xml.replace("ids:simpleValue", "ids:restriction").as_bytes()).is_err());
-        let mut req = Requirements::default();
-        req.trials[0].version = "Synthetische Eingabe".into();
-        req.trials[0].values[0] = "6000".into();
-        assert_eq!(req.trials[1], Trial::default());
-        assert_eq!(MEASURES.len(), 10);
-    }
-}
+mod tests;
 fn trial_ui(ui: &mut Ui, trial: &mut Trial, tol: f64) {
     ui.label(txt(
         "Prüfkörper 01-Raum-m.ifc aus Test/IFC-02. Werte aus der Gegenanwendung hier erfassen.",
@@ -445,126 +313,163 @@ fn trial_ui(ui: &mut Ui, trial: &mut Trial, tol: f64) {
         ),
     );
 }
+/// Datei wählen und höchstens so viel lesen, wie der IDS-Leser annimmt.
+fn waehlen() -> Option<Result<(String, Vec<u8>), String>> {
+    let path = rfd::FileDialog::new()
+        .add_filter("IDS", &["ids"])
+        .pick_file()?;
+    if path.to_string_lossy().starts_with("\\\\") {
+        return Some(Err("Eine lokale IDS-Datei wählen.".into()));
+    }
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let mut raw = vec![];
+    let gelesen =
+        std::fs::File::open(path).and_then(|f| f.take(2 * 1024 * 1024 + 1).read_to_end(&mut raw));
+    Some(match gelesen {
+        Ok(_) => Ok((name, raw)),
+        Err(_) => Err("Die IDS-Datei konnte nicht gelesen werden.".into()),
+    })
+}
 impl Editor {
+    /// Lädt eine IDS in die Prüfung. Passt sie in das einfache Profil, wird sie
+    /// zusätzlich als Vereinbarung für das Projekt vorgemerkt.
+    fn ids_laden(&mut self, name: &str, raw: &[u8]) -> Result<(), String> {
+        self.pruefung.laden(name, raw)?;
+        self.error.clear();
+        self.hint.clear();
+        match read(raw) {
+            Ok(rules) => self.settings.requirements.rules = rules,
+            Err(_) => {
+                self.hint = "Diese IDS gilt für die laufende Sitzung. Das Projekt speichert nur einfache Pflichtwerte je Klasse.".into();
+            }
+        }
+        Ok(())
+    }
+    fn ids_vorlage(&mut self, name: &str, wall: bool) {
+        if let Err(e) = self.ids_laden(name, write(&profile(wall)).as_bytes()) {
+            self.error = e;
+        }
+    }
+    fn ids_sichern(&mut self) {
+        let rules = &self.settings.requirements.rules;
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("IDS", &["ids"])
+            .set_file_name("Anforderungen.ids")
+            .save_file()
+        else {
+            return;
+        };
+        if path.to_string_lossy().starts_with("\\\\") {
+            self.error = "Lokalen Zielordner wählen.".into();
+        } else if let Err(e) = crate::dateien::publish(&path, write(rules).as_bytes(), |bytes| {
+            if read(bytes)? != *rules {
+                return Err("IDS-Rückprüfung fehlgeschlagen.".into());
+            }
+            Ok(())
+        }) {
+            self.error = e
+        } else {
+            self.hint = "IDS lokal gespeichert und zurückgelesen.".into();
+            self.error.clear();
+        }
+    }
     pub(super) fn ids_ui(&mut self, ui: &mut Ui) {
-        ui.label(bold("IDS 1.0 · Teilumfang", 14.));
-        ui.label(txt("Eine Klasse je Regel, Pflichtwerte aus IfcPropertySingleValue, Datentyp und einfacher Sollwert. Längen in Metern."));
-        let req = &mut self.settings.requirements;
-        ui.horizontal(|ui| {
+        if !self.pruefung.geladen() && !self.settings.requirements.rules.is_empty() {
+            let raw = write(&self.settings.requirements.rules);
+            if let Err(e) = self.pruefung.laden("Im Projekt vereinbart", raw.as_bytes()) {
+                self.error = e;
+            }
+        }
+        ui.label(bold("Anforderungen nach IDS 1.0", 14.));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("IDS laden …").clicked() {
+                match waehlen() {
+                    None => {}
+                    Some(Err(e)) => self.error = e,
+                    Some(Ok((name, raw))) => {
+                        if let Err(e) = self.ids_laden(&name, &raw) {
+                            self.error = e;
+                        }
+                    }
+                }
+            }
             if ui.button("Wandübergabe").clicked() {
-                req.rules = profile(true)
+                self.ids_vorlage("Wandübergabe", true);
             }
             if ui.button("Fensterliste").clicked() {
-                req.rules = profile(false)
-            }
-        });
-        ui.horizontal(|ui| {
-            if ui.button("IDS laden …").clicked() {
-                if let Some(path) = rfd::FileDialog::new()
-                    .add_filter("IDS", &["ids"])
-                    .pick_file()
-                {
-                    let load = || -> Result<Vec<Rule>, String> {
-                        if path.to_string_lossy().starts_with("\\\\") {
-                            return Err("Eine lokale IDS-Datei wählen.".into());
-                        }
-                        let mut raw = vec![];
-                        std::fs::File::open(path)
-                            .map_err(|e| e.to_string())?
-                            .take(2 * 1024 * 1024 + 1)
-                            .read_to_end(&mut raw)
-                            .map_err(|e| e.to_string())?;
-                        read(&raw)
-                    };
-                    match load() {
-                        Ok(r) => {
-                            self.error.clear();
-                            req.rules = r;
-                        }
-                        Err(e) => self.error = e,
-                    }
-                }
+                self.ids_vorlage("Fensterliste", false);
             }
             if ui
-                .add_enabled(!req.rules.is_empty(), Button::new("IDS sichern …"))
+                .add_enabled(
+                    !self.settings.requirements.rules.is_empty(),
+                    Button::new("Profil sichern …"),
+                )
+                .on_hover_text("Speichert die im Projekt vereinbarten Pflichtwerte als IDS-Datei.")
                 .clicked()
             {
-                if let Some(path) = rfd::FileDialog::new()
-                    .add_filter("IDS", &["ids"])
-                    .set_file_name("Anforderungen.ids")
-                    .save_file()
-                {
-                    if path.to_string_lossy().starts_with("\\\\") {
-                        self.error = "Lokalen Zielordner wählen.".into();
-                    } else if let Err(e) =
-                        crate::dateien::publish(&path, write(&req.rules).as_bytes(), |bytes| {
-                            if read(bytes)? != req.rules {
-                                return Err("IDS-Rückprüfung fehlgeschlagen.".into());
-                            }
-                            Ok(())
-                        })
-                    {
-                        self.error = e
-                    } else {
-                        self.hint = "IDS lokal gespeichert und zurückgelesen.".into();
-                        self.error.clear();
-                    }
-                }
+                self.ids_sichern();
             }
         });
+        // Nach dem Laden des eigenen Modells steht die Auswahl schon auf B. Zum
+        // Prüfen gilt die Quelle, die tatsächlich geladen ist.
+        let mut slot = self.slot;
+        if self.models[slot].is_none() && self.models[1 - slot].is_some() {
+            slot = 1 - slot;
+        }
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.slot, 0, "Quelle A");
-            ui.selectable_value(&mut self.slot, 1, "Quelle B");
-        });
-        if let Some(m) = &self.models[self.slot] {
-            ui.label(txt(format!("{}   ·   Länge in {}", m.schema, m.unit)));
-            if !req.rules.is_empty() {
-                let (n, gaps) = inspect(m, &req.rules);
-                ui.label(
-                    bold(format!("{n} Prüfungen · {} Hinweise", gaps.len()), 13.)
-                        .color(if gaps.is_empty() { TEAL } else { RED }),
-                );
-                if gaps.len() >= 5000 {
-                    ui.label(txt("Teilprüfung. Nach 5000 Hinweisen angehalten.").color(RED));
+            for (i, name) in ["Quelle A", "Quelle B"].into_iter().enumerate() {
+                let geladen = self.models[i].is_some();
+                if ui
+                    .add_enabled(geladen, SelectableLabel::new(slot == i && geladen, name))
+                    .on_disabled_hover_text("Diese Quelle ist nicht geladen.")
+                    .clicked()
+                {
+                    self.slot = i;
+                    slot = i;
                 }
-                ScrollArea::vertical()
-                    .id_salt("ids_fehler")
-                    .max_height(148.)
-                    .show_rows(ui, 38., gaps.len(), |ui, range| {
-                        for gap in &gaps[range] {
-                            let name = m
-                                .records
-                                .get(&gap.guid)
-                                .map_or("Projekt", |o| o.name.as_str());
-                            let label = format!("{name}    {}", gap.reason);
-                            if ui
-                                .add_sized(
-                                    vec2(ui.available_width() - 5., 38.),
-                                    Button::new(txt(label)).truncate(),
-                                )
-                                .on_hover_text(format!("{}   {}", gap.guid, gap.reason))
-                                .clicked()
-                                && !gap.guid.is_empty()
-                            {
-                                self.selection = gap.guid.clone();
-                                self.view = View {
-                                    solo: true,
-                                    layer: self.slot + 1,
-                                    ..Default::default()
-                                };
-                            }
-                        }
-                    });
             }
-        } else {
-            ui.label(txt("Zum Prüfen eine Quelle laden."));
+            if let Some(m) = &self.models[slot] {
+                ui.label(txt(format!("{} · Länge in {}", m.schema, m.unit)));
+            }
+        });
+        let eigenes = slot == 0 && !self.demo && self.settings.sources[0].is_none();
+        let quelle = self.models[slot]
+            .as_ref()
+            .map(|m| (m.fingerprint.as_str(), &m.fakten));
+        match self.pruefung.ui(ui, quelle, eigenes) {
+            Some(Aktion::Zeigen(guid)) => self.ids_zeigen(slot, guid),
+            Some(Aktion::Grundriss(guid)) => self.sprung = Some(guid),
+            None => {}
         }
         ui.separator();
         ui.label(bold("Fremdimport · manuelle Gegenprobe", 13.));
         for (i, name) in ["Revit", "Allplan"].into_iter().enumerate() {
             ui.collapsing(name, |ui| {
-                trial_ui(ui, &mut req.trials[i], self.settings.tolerance_mm)
+                trial_ui(
+                    ui,
+                    &mut self.settings.requirements.trials[i],
+                    self.settings.tolerance_mm,
+                )
             });
+        }
+    }
+    fn ids_zeigen(&mut self, slot: usize, guid: String) {
+        let sichtbar = self.models[slot]
+            .as_ref()
+            .and_then(|m| m.records.get(&guid))
+            .is_some_and(|o| !o.tri.is_empty());
+        if sichtbar {
+            self.hint.clear();
+            self.selection = guid;
+            self.view = View {
+                solo: true,
+                layer: slot + 1,
+                ..Default::default()
+            };
+        } else {
+            self.hint = "Dieses Objekt hat in der IFC-Datei keine eigene Geometrie.".into();
         }
     }
 }

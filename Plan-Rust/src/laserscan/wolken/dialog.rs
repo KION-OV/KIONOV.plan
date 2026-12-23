@@ -26,6 +26,7 @@ pub(crate) struct Viewer {
     pub(super) bad: bool,
     pub(super) last_rect: Option<Rect>,
     pub(super) surface: flaechen::Surface,
+    pub(super) bauteile: bauteile::Bauteile,
 }
 fn n(x: u64) -> String {
     let s = x.to_string();
@@ -170,7 +171,7 @@ impl Viewer {
         self.stream.is_some() && !self.bad
     }
     pub(crate) fn loading(&self) -> bool {
-        self.job.is_some() || self.surface.loading()
+        self.job.is_some() || self.surface.loading() || self.bauteile.laedt()
     }
     pub(in crate::laserscan) fn start(
         scene: &Scene,
@@ -364,13 +365,17 @@ impl Viewer {
             self.a = None;
             self.b = None
         } else if click.is_some() {
-            if self.surface.open {
+            if self.surface.open && self.surface.bauteile {
+                self.bauteile.pick(chosen)
+            } else if self.surface.open {
                 self.surface.pick(chosen)
             } else {
                 self.select(chosen)
             }
         }
-        if self.surface.open {
+        if self.surface.open && self.surface.bauteile {
+            self.bauteile.mark(&painter, &cam)
+        } else if self.surface.open {
             self.surface.mark(&painter, &cam)
         } else {
             overlay(&painter, &cam, self.a, self.b);
@@ -451,6 +456,15 @@ impl Viewer {
             ui.add(Label::new(txt("Ziehen zum Drehen · Umschalt und Ziehen zum Verschieben · Mausrad zum Zoomen").size(13.).color(SUB)).truncate());
         }
     }
+    /// AUF-15: Bestätigter Auftrag aus der Bauteilprüfung.
+    pub(in crate::laserscan) fn take_vorgang(
+        &mut self,
+    ) -> Option<super::super::kandidaten::Vorgang> {
+        self.bauteile.auftrag()
+    }
+    pub(in crate::laserscan) fn melden(&mut self, r: Result<String>) {
+        self.bauteile.melden(r)
+    }
     pub(in crate::laserscan) fn take_room(
         &mut self,
         c: &Context,
@@ -514,6 +528,20 @@ impl Viewer {
         });
         ui.separator();
         if self.surface.open && self.stream.as_ref().is_some_and(|s| s.error.is_none()) {
+            // AUF-15
+            if self.surface.bauteile {
+                self.plot(ui, w, (h - 76.).max(95.));
+                ui.add_space(3.);
+                let f = &self.surface;
+                let study = f.result.as_ref().filter(|_| !f.stale());
+                let zurueck =
+                    self.bauteile
+                        .zeigen(ui, study, &f.ignored, scene, self.which, p);
+                if zurueck {
+                    self.surface.bauteile = false;
+                }
+                return false;
+            }
             let rect = self
                 .last_rect
                 .unwrap_or_else(|| ui.available_rect_before_wrap());

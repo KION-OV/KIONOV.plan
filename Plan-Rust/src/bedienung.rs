@@ -184,6 +184,7 @@ impl Plan {
             || self.voice.open
             || self.analysis.open
             || self.office.open
+            || self.regeln.open // EUR-03
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -197,22 +198,26 @@ impl Plan {
             || self.sources.open
             || self.impact.open
             || self.journal.open
+            || self.files.fachmodelle_offen()
             || self.inspections.open
             || self.recordings.open
             || self.sheets.open
             || self.network.open
+            || self.elektro.open
             || self.volumes.open
             || self.footing.open
             || self.profiler.open
             || self.former.open
             || self.reshape.open
             || self.cutter.open
+            || self.blender.open // CAD-12
             || self.grips.open
             || self.families.open
             || self.furnishing.open
             || self.studio.open
             || self.phases.open
             || self.references.open
+            || self.bcf.open
             || self.bau.order.open()
             || self.remove_floor
             || self.identity_open
@@ -629,6 +634,7 @@ impl Plan {
         if self.office.open {
             self.office_ui(c)
         }
+        self.regeln_ui(c); // EUR-03
         if self.costs.open {
             self.costs_ui(c)
         }
@@ -669,6 +675,9 @@ impl Plan {
         if self.network.open {
             self.network_ui(c)
         }
+        if self.elektro.open {
+            self.elektro_ui(c)
+        }
         if self.profiler.open {
             self.profiles_ui(c)
         }
@@ -685,6 +694,9 @@ impl Plan {
         }
         if self.cutter.open {
             self.cut_ui(c)
+        }
+        if self.blender.open {
+            self.blender_ui(c) // CAD-12
         }
         if self.reshape.open {
             self.reshape_ui(c)
@@ -703,6 +715,9 @@ impl Plan {
         }
         if self.references.open {
             self.references_ui(c)
+        }
+        if self.bcf.open {
+            self.bcf_ui(c)
         }
         if self.join.open {
             self.join_ui(c)
@@ -733,8 +748,12 @@ impl Plan {
         self.decke_fenster(c);
         self.stuetze_fenster(c);
         self.ausbau_fenster(c); // BIM-17
+        self.fassade_fenster(c); // BIM-15
+        self.luft_fenster(c); // LUE-03
+        self.bewegung_fenster(c); // BAA-01
         // BIM-11
         self.teilgeschoss_fenster(c);
+        self.brandschutz_fenster(c); // BRA-01
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
                 // UX-06: Über einem geöffneten Bereich oder Dialog wird der

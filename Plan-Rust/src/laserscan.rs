@@ -18,6 +18,7 @@ use std::sync::Arc;
 pub(crate) mod anschluss;
 pub(crate) mod befund;
 pub(crate) mod dialog;
+pub(crate) mod kandidaten; // AUF-15
 pub(crate) mod modell;
 pub(crate) mod probe;
 mod punktliste;

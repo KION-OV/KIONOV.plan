@@ -144,6 +144,7 @@ pub struct Files {
     location: Option<(PathBuf, Vec<u8>)>,
     native: Option<(PathBuf, Revision)>,
     session: Option<modellkern::Session>,
+    fach: fachmodelle::Buehne, // KOD-02
     imported: Option<PathBuf>,
     pending: Option<Next>,
     store: Option<Store>,
@@ -159,7 +160,7 @@ struct Store {
     // Bearbeitungsstand als abgebrochene Sitzung anbietet.
     lock: Option<File>,
 }
-fn lock(path: &Path) -> std::io::Result<File> {
+pub(crate) fn lock(path: &Path) -> std::io::Result<File> {
     let mut opt = OpenOptions::new();
     opt.read(true).write(true).create(true).truncate(false);
     #[cfg(windows)]
@@ -237,6 +238,10 @@ impl Files {
         self.revision().filter(|r| *r == basis)
     }
     pub fn revision(&self) -> Option<&Revision> {
+        // KOD-02: Ein unveröffentlichter Arbeitsstand steht in keiner Dateirevision.
+        if self.fach.unveroeffentlicht() {
+            return None;
+        }
         self.native.as_ref().map(|(_, r)| r)
     }
     pub fn reset_project(&mut self) {
@@ -247,6 +252,7 @@ impl Files {
         self.location = None;
         self.native = None;
         self.session = None;
+        self.fach.loesen();
         self.imported = None;
         self.restored = false;
         self.last_check = None;
@@ -353,6 +359,7 @@ impl Plan {
             || self.voice.pending()
             || self.analysis.pending()
             || self.office.pending()
+            || self.regeln.pending() // EUR-03
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()
@@ -370,18 +377,22 @@ impl Plan {
             || self.recordings.pending()
             || self.sheets.pending()
             || self.network.pending()
+            || self.elektro.pending()
+            || self.luft.pending()
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()
             || self.former.pending()
             || self.reshape.pending()
             || self.cutter.pending()
+            || self.blender.pending() // CAD-12
             || self.grips.pending()
             || self.families.pending()
             || self.studio.pending()
             || self.journal.editing_moves()
             || self.phases.pending()
             || self.references.pending()
+            || self.bcf.pending()
             || self.out.job.is_some()
             || self.out.preview.is_some()
             || self.proposal.is_some()
@@ -559,6 +570,7 @@ impl Plan {
                         true,
                     )
                 }
+                self.fachmodelle_hinweis();
             }
             Next::Recover(path) => {
                 let (d, b, title, tasks) = recovered.unwrap();
@@ -672,6 +684,9 @@ impl Plan {
             .filter(|_| ext == "kplan")
             .map_or(String::new(), |r| format!(" · Dateirevision {}", r.number));
         self.note(format!("{info}{revision}   {}", path.display()), false);
+        if let Some(text) = self.files.fach.meldung.take() {
+            self.note(text, false);
+        }
         true
     }
     fn export_json(&self, path: &Path) -> Res<()> {
@@ -695,6 +710,9 @@ impl Plan {
     }
     pub(crate) fn save_to(&mut self, path: &Path, ext: &str) -> Res<()> {
         if ext == "kplan" {
+            if let Some(ergebnis) = self.fachmodell_speichern(path) {
+                return ergebnis;
+            }
             let expected = self
                 .files
                 .native
@@ -724,6 +742,7 @@ impl Plan {
                 &mut self.files.session,
             )?;
             self.files.native = Some((path.into(), r.revision));
+            self.files.fach.loesen();
             self.files.location = None;
             self.saved_project(path);
             self.prepare_large();
@@ -816,7 +835,7 @@ impl Plan {
         {
             Ok(()) => {
                 pending.install(self, c);
-                if pending.timing.disk {
+                if pending.timing.disk && !pending.renew {
                     let mut composer = std::mem::take(&mut self.files.composer);
                     pending.restore_pose(&mut composer, self);
                     self.files.composer = composer;
@@ -864,6 +883,8 @@ impl Plan {
         }
     }
     pub(crate) fn file_ui(&mut self, c: &Context) {
+        self.fachmodell_waechter();
+        self.fachmodelle_ui(c);
         self.check_preparation(c);
         let interval = Duration::from_secs(5);
         if self.files.store.is_some() && !self.allow_exit {
@@ -944,5 +965,6 @@ impl Plan {
         }
     }
 }
+mod fachmodelle;
 #[cfg(test)]
 mod tests;

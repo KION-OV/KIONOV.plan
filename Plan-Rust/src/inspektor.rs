@@ -556,6 +556,10 @@ impl Plan {
         if !changed && item.kind == Kind::Wall {
             self.bestand_eigenschaften(ui, id);
         }
+        // KI-09: Abgleich mit Messungen und offene Lücken im Bestand.
+        if !changed {
+            self.bestandspruefung_eigenschaften(ui, id);
+        }
         // Die fachlich nächsten Schritte am gespeicherten Bauteil.
         if !changed && matches!(item.kind, Kind::Wall | Kind::Door | Kind::Window) {
             gruppe(ui, "NÄCHSTE SCHRITTE");

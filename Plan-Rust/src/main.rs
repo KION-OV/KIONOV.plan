@@ -4,6 +4,7 @@ mod library;
 mod agent;
 mod analyse;
 mod anschluss;
+mod anschlusskante; // DET-02
 mod anschlussserie;
 mod app;
 mod begleitung;
@@ -12,7 +13,10 @@ mod assistenz;
 mod aufmass;
 mod aufnahme;
 mod ausbau; // BIM-17
+mod barrierefrei; // BAA-01
 mod bestand; // BIM-18
+mod bestandspruefung; // KI-09
+mod brandschutz; // BRA-01
 mod auftraege;
 mod ausgabe;
 mod ausgabe_ki;
@@ -22,12 +26,14 @@ mod ausgabetest;
 mod ausschnitt;
 mod baukoerper;
 mod baustelle;
+mod bcf; // IFC-11
 mod bedienung;
 mod beispiel;
 mod bereich;
 mod bildserie;
 mod bindungen;
 mod blatt;
+mod blender; // CAD-12
 mod buero;
 mod dateien;
 mod detail;
@@ -36,8 +42,11 @@ mod detail_ui;
 mod direkt;
 mod ebenen;
 mod einstieg;
+mod elektro; // ELT-04
 mod entwurf;
 mod export;
+mod fassade; // BIM-15
+mod fachmodelle; // KOD-02
 mod fensterprobe;
 mod flaeche;
 mod folgen;
@@ -53,9 +62,11 @@ mod gruppenauftrag;
 #[cfg(test)]
 mod haustest;
 mod identitaet;
+mod ids;
 mod ifc;
 mod ifc_check;
 mod ifc_modell;
+mod ifc_schema;
 mod inspektor;
 #[cfg(test)]
 mod interaktion;
@@ -70,6 +81,7 @@ mod korrektur_ui;
 mod kosten;
 mod laserscan;
 mod lokal;
+mod lueftung; // LUE-03
 mod masszahl;
 mod mengen;
 mod menue;
@@ -97,6 +109,8 @@ mod raumdaten;
 mod raumstempel;
 mod rechnung;
 mod referenzen;
+mod regelwerk; // EUR-03
+mod regenwasser; // REG-01
 mod schichten;
 mod schnitt;
 mod schnitt_ui;
@@ -120,6 +134,7 @@ mod treppe;
 mod treppen_ui;
 #[cfg(test)]
 mod treppentest;
+mod trinkwasser; // SAN-01
 mod typen;
 mod typwahl;
 mod uebergaenge;

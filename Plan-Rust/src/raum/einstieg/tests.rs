@@ -119,6 +119,39 @@ fn kamera_nur_mit_passender_ebene_und_passendem_dateistand_laden() {
     assert!(a.load(&r).is_none());
 }
 #[test]
+fn gespeicherte_ansicht_enthaelt_den_luftraum() {
+    use crate::{
+        kern::Pt,
+        teilgeschoss::{Art, Auftrag},
+    };
+    let area = Area::new();
+    let path = area.0.join("Luftraum.kplan");
+    // Nur die Dateigröße entscheidet hier über den schnellen Einstieg.
+    fs::File::create(&path).unwrap().set_len(THRESHOLD).unwrap();
+    let mut p = crate::teilgeschoss::plattentest::haus_ohne_decken();
+    let kontur = [(0.5, 0.5), (4., 0.5), (4., 2.5), (0.5, 2.5)];
+    Auftrag::Bereich {
+        art: Art::Luftraum,
+        ebene: 0,
+        bis: None,
+        kontur: kontur.map(|(x, y)| Pt::new(x, y)).to_vec(),
+    }
+    .ausfuehren(&mut p)
+    .unwrap();
+    let r = revision();
+    let mut composer = Composer::default();
+    composer.queue(&p, &area.0, &path, &r);
+    let result = composer.write.as_ref().unwrap().rx.recv().unwrap();
+    assert!(result.unwrap() > 0);
+    let stored = Address::new(&area.0, &path).unwrap().load(&r).unwrap();
+    assert!(!stored.outdated);
+    let file = stored.encode(&r).unwrap();
+    let v = stored.view;
+    assert_eq!(file, make(&p.doc, &p.book, v).unwrap().encode(&r).unwrap());
+    p.book.teilebenen = Default::default();
+    assert_ne!(file, make(&p.doc, &p.book, v).unwrap().encode(&r).unwrap());
+}
+#[test]
 fn schneller_einstieg_holt_getrennte_daten_und_schuetzt_vor_ersatz() {
     let area = Area::new();
     let path = area.0.join("Plan.kplan");

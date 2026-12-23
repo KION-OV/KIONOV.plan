@@ -12,6 +12,10 @@ mod assets;
 pub(crate) use assets::auftrag as schrank;
 mod katalog;
 mod planung;
+mod sanitaer; // SAN-01
+#[cfg(test)]
+pub(crate) use sanitaer::probe_waschtisch;
+pub(crate) use sanitaer::{objekte as sanitaerobjekte, Sanitaerobjekt};
 #[cfg(test)]
 pub(crate) use planung::wohnhaus::audit_house;
 mod werkstatt;
@@ -399,4 +403,15 @@ pub(crate) fn validate(items: &[Piece], b: Option<&Book>) -> Result<(), String> 
         }
     }
     Ok(())
+}
+
+// BAA-01: Stellfläche und Zuordnung für Bewegungsflächen.
+impl Piece {
+    /// Grundriss des Stücks. Die Kante vom dritten zum vierten Punkt ist die Vorderseite.
+    pub(crate) fn stellflaeche(&self) -> [Pt; 4] {
+        self.ring()
+    }
+    pub(crate) fn sanitaer(&self) -> bool {
+        matches!(self.family, Family::Basin | Family::Toilet | Family::Shower)
+    }
 }

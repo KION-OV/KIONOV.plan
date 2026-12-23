@@ -72,7 +72,14 @@ Synthetischer Prüffall: Wand 5,00 m, 300 mm, Höhe 2,80 m, Tür 0,90 × 2,10 m.
 
 Lauf `bestand::` im Release-Profil: 8 bestanden, 0 fehlgeschlagen.
 
-Der Gesamtlauf über den Workspace steht noch aus und wird nachgetragen.
+Gesamtläufe über den Workspace im Release-Profil laut Arbeitsjournal der [Roadmap](../../Roadmap.md). Die Commits stammen aus der Zeit vor der öffentlichen Historie.
+
+| Stand | Ergebnis |
+| --- | --- |
+| `b80710d`, erster gesicherter Stand mit BIM-18 | kionov-plan 1397 bestanden |
+| `ff9d520`, Endstand der parallelen Arbeiten | kionov-plan 1413 bestanden, 0 fehlgeschlagen, 68 übersprungen. aufmasskern 46, bildkern 18, geometriekern 50 bestanden |
+
+Am 23.12.2026 liefen die 8 Tests unter `bestand::` auf dem Zweig `feature/parallellauf-2026-12-23` (`77a3e9f`) erneut ohne Fehler. Dabei entstanden die Bilder dieses Berichts. Code und Tests zu BIM-18 sind dort identisch mit `main`.
 
 ## Offen
 

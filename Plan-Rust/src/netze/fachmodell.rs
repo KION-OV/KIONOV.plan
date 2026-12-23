@@ -230,6 +230,7 @@ impl Network {
             svg.push_str("<text x=\"35\" y=\"736\">Entwurf · Kürzel wie im Leistungsverzeichnis · ohne Druckmaßstab</text></g></svg>");
             files.push((format!("Netz-{ix:02}.svg"), svg.into_bytes()));
         }
+        files.extend(crate::trinkwasser::dateien(d, b)); // SAN-01
         Ok(files)
     }
 }

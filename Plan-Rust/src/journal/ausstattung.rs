@@ -27,6 +27,9 @@ macro_rules! fields {
             fn label(&self)->&'static str{
                 match self {$(Self::$tag(_)=>$title,)*}
             }
+            fn feld(&self)->&'static str{
+                match self {$(Self::$tag(_)=>stringify!($key),)*}
+            }
         }
     }
 }
@@ -34,12 +37,22 @@ fields! {
     Thresholds(thresholds : BTreeMap<u32,crate::platte::boden::schwelle::Record>) => "Türübergänge",
     Decken(decken : crate::platte::decke::Decken) => "Mehrschichtige Decken",
     Ausbau(ausbau : crate::ausbau::Innenausbau) => "Innenausbau", // BIM-17
+    Fassaden(fassaden : crate::fassade::Fassaden) => "Fassaden", // BIM-15
     Texte(texte : crate::text::Texte) => "Texte",
     Tragwerk(tragwerk : crate::stuetze::Tragwerk) => "Stützen und Träger",
     Oeffnungen(oeffnungen : crate::oeffnung::Oeffnungen) => "Öffnung und Verschattung",
     Teilebenen(teilebenen : crate::teilgeschoss::Teilebenen) => "Teilgeschosse und Lufträume",
     Detailauftraege(detailauftraege : crate::detailauftrag::Register) => "Detailaufträge", // DET-01
+    Freiraeume(freiraeume : crate::anschlusskante::Freiraeume) => "Freiräume am Fenster", // DET-02
     Bestand(bestand : crate::bestand::Bestand) => "Bestand und Schäden", // BIM-18
+    Kandidaten(kandidaten : crate::laserscan::kandidaten::Kandidaten) => "Scankandidaten", // AUF-15
+    Blender(blender : crate::blender::Austausch) => "Blender-Varianten", // CAD-12
+    Regelwerk(regelwerk : crate::regelwerk::Regelwerk) => "Regelprofile", // EUR-03
+    Lueftung(lueftung : crate::lueftung::Lueftung) => "Luftmengen", // LUE-03
+    Trinkwasser(trinkwasser : crate::trinkwasser::Kennwerte) => "Trinkwasser", // SAN-01
+    Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
+    Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
+    Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",
     Scans(scans : crate::laserscan::Register) => "Scanstandorte",
@@ -63,6 +76,7 @@ fields! {
     Site(site : crate::gelaende::Site) => "Gelände",
     Sheets(sheets : crate::planbuch::Sheets) => "Planblätter",
     Network(network : crate::netze::Network) => "Leitungsnetz",
+    Elektro(elektro : crate::elektro::Elektro) => "Elektroverteilung", // ELT-04
     Volumes(volumes : crate::baukoerper::Volumes) => "Baukörper",
     Phases(phases : crate::phasen::Baseline) => "Bauphasen",
     Renovation(renovation : Option<Box<crate::phasen::Register>>) => "Umbaustände",
@@ -254,6 +268,27 @@ impl Meta {
         self.notes.set(&mut b.history, i);
         self.profiles.set(&mut b.profiles, i);
         self.releases.set(&mut b.releases, i)
+    }
+    /// KOD-02: Namen der geänderten Felder in `Book`.
+    pub fn felder(&self) -> Vec<&'static str> {
+        let mut out = self.fields.iter().map(|f| f.feld()).collect::<Vec<_>>();
+        for (yes, name) in [
+            (self.storeys.is_some(), "house"),
+            (!self.feet.is_empty(), "feet"),
+            (!self.walls.is_empty(), "walls"),
+            (!self.windows.is_empty(), "windows"),
+            (!self.sketches.is_empty(), "sketches"),
+            (!self.solids.is_empty(), "solids"),
+            (!self.cuts.is_empty(), "cuts"),
+            (self.notes.changed(), "history"),
+            (self.profiles.changed(), "profiles"),
+            (self.releases.changed(), "releases"),
+        ] {
+            if yes {
+                out.push(name)
+            }
+        }
+        out
     }
     pub fn labels(&self) -> Vec<&'static str> {
         let mut out = self.fields.iter().map(|f| f.label()).collect::<Vec<_>>();

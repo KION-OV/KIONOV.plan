@@ -165,6 +165,12 @@ impl Auftrag {
             return vec!["Neu gezeichnet".into()];
         }
         let alt: BTreeMap<_, _> = self.ausgang.iter().map(|m| (&m.name, &m.wert)).collect();
+        // DET-02: Auch ein entfallenes Merkmal, etwa ein zurückgesetzter Freiraum.
+        let entfallen = self
+            .ausgang
+            .iter()
+            .filter(|m| !self.jetzt.iter().any(|j| j.name == m.name))
+            .map(|m| format!("{} {} → entfällt", m.name, m.wert));
         self.jetzt
             .iter()
             .filter(|m| alt.get(&m.name) != Some(&&m.wert))
@@ -172,6 +178,7 @@ impl Auftrag {
                 Some(a) => format!("{} {} → {}", m.name, a, m.wert),
                 None => format!("{} {}", m.name, m.wert),
             })
+            .chain(entfallen)
             .collect()
     }
     /// Ein Vorschlag gilt nur für genau den Stand, an den er gebunden ist.
@@ -344,6 +351,12 @@ fn merkmale(a: Anschluss, b: &Basis, s: &Spec, book: &Book) -> Merkmale {
             }
         }
     }
+    // DET-02: Fenstertyp, Freiräume, Wandform und Fenstersturz.
+    if a.cut().opening() {
+        for (name, wert) in crate::anschlusskante::merkmale(a, b, s, book) {
+            add(name, wert);
+        }
+    }
     out
 }
 
@@ -363,7 +376,12 @@ fn kandidaten(ad: &Doc, ab: &Book, nd: &Doc, nb: &Book) -> BTreeSet<u32> {
     fn platten(b: &Book, ix: usize) -> Option<&crate::gebaeude::Plate> {
         b.house.as_ref().and_then(|h| h.levels.get(ix)).map(|f| &f.plate)
     }
-    let specs_gleich = ab.walls == nb.walls && ab.windows == nb.windows && ab.feet == nb.feet;
+    let specs_gleich = ab.walls == nb.walls
+        && ab.windows == nb.windows
+        && ab.feet == nb.feet
+        && ab.oeffnungen == nb.oeffnungen // DET-02
+        && ab.freiraeume == nb.freiraeume
+        && ab.volumes.forms == nb.volumes.forms;
     for ix in 0..alt.len().max(neu.len()) {
         let (a, n) = (alt.get(ix).copied(), neu.get(ix).copied());
         let platte = platten(ab, ix) != platten(nb, ix);
@@ -385,7 +403,10 @@ fn kandidaten(ad: &Doc, ab: &Book, nd: &Doc, nb: &Book) -> BTreeSet<u32> {
                 || x != y
                 || ab.walls.get(id) != nb.walls.get(id)
                 || ab.windows.get(id) != nb.windows.get(id)
-                || ab.feet.get(id) != nb.feet.get(id);
+                || ab.feet.get(id) != nb.feet.get(id)
+                || ab.oeffnungen.zu(*id) != nb.oeffnungen.zu(*id) // DET-02
+                || ab.freiraeume.zu(*id) != nb.freiraeume.zu(*id)
+                || ab.volumes.forms.0.get(id) != nb.volumes.forms.0.get(id);
             if geaendert {
                 out.insert(*id);
                 if y.or(x).is_some_and(|i| i.kind == Kind::Wall) {
