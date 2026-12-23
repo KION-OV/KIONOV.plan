@@ -150,7 +150,7 @@ fn verzweigte_versorgung_stimmt_mit_der_handrechnung() {
     assert!(a.vollstaendig());
     for (s, q) in [(7, 1440.), (8, 360.), (9, 1080.), (10, 720.), (11, 360.)] {
         let l = a.lauf(&format!("durchfluss_{s}")).unwrap();
-        gleich(l.wert("menge_je_stunde").unwrap() * 1000., q);
+        gleich(l.wert("durchfluss").unwrap() * 1000., q);
     }
     for (s, dp) in [
         (7, 25_000.),
@@ -164,7 +164,17 @@ fn verzweigte_versorgung_stimmt_mit_der_handrechnung() {
     }
     let l = a.lauf("strecke_7").unwrap();
     gleich(l.wert("einzel").unwrap(), 7_915.717_472_057_636);
-    gleich(l.zwischenwerte["weg_je_sekunde"].0, 1.989_436_788_648_691_4);
+    gleich(
+        l.zwischenwerte["geschwindigkeit"].0,
+        1.989_436_788_648_691_4,
+    );
+    for (name, einheit) in [("geschwindigkeit", "m/s"), ("druckgefaelle", "Pa/m")] {
+        assert_eq!(l.zwischenwerte[name].1, einheit);
+    }
+    assert_eq!(
+        a.lauf("durchfluss_7").unwrap().werte["durchfluss"].1,
+        "m³/h"
+    );
     gleich(l.zwischenwerte["staudruck"].0, 1_978.929_368_014_409);
     assert_eq!(l.zwischenwerte["summe_zeta"], (4., "1".to_string()));
     for (id, reserve) in [
@@ -259,7 +269,7 @@ fn kennlinie_wird_nur_zwischen_belegten_punkten_verwendet() {
     });
     let a = rechne(n.clone(), &k);
     let l = a.lauf("strecke_8").unwrap();
-    gleich(l.zwischenwerte["druckverlust_je_meter"].0, 450.);
+    gleich(l.zwischenwerte["druckgefaelle"].0, 450.);
     // Ohne den letzten Punkt sind 1620 l/h in Strecke 7 nicht belegt.
     let a = rechne(n.clone(), &kennwerte(&n));
     assert!(a
@@ -316,7 +326,7 @@ fn gleichzeitigkeit_wirkt_auf_alle_strecken_davor() {
     let a = rechne(n.clone(), &kennwerte(&n));
     for (s, q) in [(7, 1080.), (9, 720.), (10, 360.), (8, 360.)] {
         let l = a.lauf(&format!("durchfluss_{s}")).unwrap();
-        gleich(l.wert("menge_je_stunde").unwrap() * 1000., q);
+        gleich(l.wert("durchfluss").unwrap() * 1000., q);
     }
     let l = a.lauf("durchfluss_7").unwrap();
     gleich(l.wert("ohne_gleichzeitigkeit").unwrap() * 1000., 1440.);

@@ -70,7 +70,7 @@ fn unbelegter_durchfluss_macht_das_ergebnis_ungeklaert() {
     assert!(a.unguenstigste().is_some() && !a.vollstaendig());
     assert_eq!(a.offen, ["Entnahmestelle 4 · Durchfluss ohne Quelle."]);
     let l = a.lauf("durchfluss_8").unwrap();
-    assert_eq!(l.eingaben["entnahme/4/menge_je_stunde"].art, Art::Annahme);
+    assert_eq!(l.eingaben["entnahme/4/durchfluss"].art, Art::Annahme);
     // Wert im Netz geändert, Beleg gilt noch für den alten Wert.
     let mut n = n;
     n.punkte.get_mut(&FERN).unwrap().menge = Some(600.);

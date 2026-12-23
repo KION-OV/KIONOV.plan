@@ -35,20 +35,20 @@ pub(super) fn durchfluss(w: &Werte) -> R<Ausgabe> {
     for k in w.schluessel() {
         if let Some(b) = k.strip_suffix("/gleichzeitigkeit") {
             let was = format!("{} · Durchfluss", titel(b));
-            let v = pflicht(w, &format!("{b}/menge_je_stunde"), "m³", &was)?;
+            let v = pflicht(w, &format!("{b}/durchfluss"), "m³/h", &was)?;
             let f = w.get(k, "1")?;
             menge += v * f;
             voll += v;
-        } else if k.starts_with("durchfluss_") && k.ends_with(".menge_je_stunde") {
-            menge += w.get(k, "m³")?;
+        } else if k.starts_with("durchfluss_") && k.ends_with(".durchfluss") {
+            menge += w.get(k, "m³/h")?;
         } else if k.starts_with("durchfluss_") {
-            voll += w.get(k, "m³")?;
+            voll += w.get(k, "m³/h")?;
         }
     }
     if menge < 0. {
         return Err("Negativer Durchfluss.".into());
     }
-    out.wert("menge_je_stunde", menge)
+    out.wert("durchfluss", menge)
         .wert("ohne_gleichzeitigkeit", voll);
     Ok(out)
 }
@@ -85,7 +85,7 @@ pub(super) fn strecke(w: &Werte) -> R<Ausgabe> {
         .schluessel()
         .find(|k| k.starts_with("durchfluss_"))
         .ok_or("Durchfluss fehlt.")?;
-    let q = w.get(q, "m³")?;
+    let q = w.get(q, "m³/h")?;
     let mut out = Ausgabe::default();
     if q == 0. {
         out.warnung(format!("{was} · ohne Durchfluss."));
@@ -101,13 +101,10 @@ pub(super) fn strecke(w: &Werte) -> R<Ausgabe> {
         &format!("{was} · Rohrkennlinie"),
     )?;
     let mut punkte = Vec::new();
-    while let Some(m) = w.optional(
-        &format!("{b}/rohr/p{:02}/menge_je_stunde", punkte.len()),
-        "m³",
-    )? {
+    while let Some(m) = w.optional(&format!("{b}/rohr/p{:02}/durchfluss", punkte.len()), "m³/h")? {
         let r = w.get(
-            &format!("{b}/rohr/p{:02}/druckverlust_je_meter", punkte.len()),
-            "Pa",
+            &format!("{b}/rohr/p{:02}/druckgefaelle", punkte.len()),
+            "Pa/m",
         )?;
         punkte.push((m, r));
     }
@@ -133,7 +130,7 @@ pub(super) fn strecke(w: &Werte) -> R<Ausgabe> {
     }
     let mut geraete = 0.;
     let mut n = 0;
-    while let Some(m) = w.optional(&format!("{b}/g{n:02}/menge_je_stunde"), "m³")? {
+    while let Some(m) = w.optional(&format!("{b}/g{n:02}/durchfluss"), "m³/h")? {
         if q > m * (1. + 1e-9) {
             return Err(format!(
                 "{was} · Durchfluss {:.1} l/h über dem belegten Bereich eines Geräts bis {:.1} l/h.",
@@ -148,8 +145,8 @@ pub(super) fn strecke(w: &Werte) -> R<Ausgabe> {
         .wert("einzel", einzel)
         .wert("geraete", geraete)
         .wert("verlust", reibung + einzel + geraete)
-        .zwischenwert("druckverlust_je_meter", je_meter, "Pa")
-        .zwischenwert("weg_je_sekunde", v, "m")
+        .zwischenwert("druckgefaelle", je_meter, "Pa/m")
+        .zwischenwert("geschwindigkeit", v, "m/s")
         .zwischenwert("summe_zeta", zeta, "1");
     Ok(out)
 }
@@ -179,7 +176,7 @@ pub(super) fn entnahme(w: &Werte) -> R<Ausgabe> {
         .wert("fliessdruck", fliessdruck)
         .wert("reserve", reserve)
         .zwischenwert("hoehe_ueber_uebergabe", hoehe, "m")
-        .zwischenwert("hoehendruck_je_meter", rho * G, "Pa");
+        .zwischenwert("hoehendruck_je_meter", rho * G, "Pa/m");
     if fliessdruck < 0. {
         out.warnung(format!(
             "{was} · Fließdruck rechnerisch unter 0. Der angesetzte Durchfluss stellt sich nicht ein."

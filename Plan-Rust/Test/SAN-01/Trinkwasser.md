@@ -26,7 +26,8 @@ Das Modul [`src/trinkwasser`](../../src/trinkwasser.rs) rechnet ein verzweigtes 
 - Das Druckgefälle R wird zwischen den belegten Punkten der Rohrkennlinie linear interpoliert. Außerhalb der Kennlinie wird nicht gerechnet, der Schritt bleibt offen.
 - Ein Gerät ist bis zu seinem belegten Durchfluss gültig und wird bis dahin mit dem vollen Druckverlust angesetzt.
 - g = 9,80665 m/s² ist festgelegt und steht im Regeltext jedes Laufs.
-- Der Rechenstand kennt weder m³/h noch Pa/m oder m/s. Der Bezug steht deshalb im Namen: `menge_je_stunde` in m³, `druckverlust_je_meter` in Pa, `weg_je_sekunde` in m.
+- Einheiten im Rechenstand: Durchfluss in m³/h, Druckgefälle in Pa/m, Geschwindigkeit in m/s, Drücke in Pa. Das Leitungsnetz und die Kennlinie werden in l/h eingegeben und nur um den Faktor 1000 auf m³/h umgestellt.
+- **Neu benutzte Einheiten:** `m³/h`, `Pa/m` und `m/s`. Sie werden beim Zusammenführen in `EINHEITEN` (`src/rechnung/mod.rs`) ergänzt. Ohne diese Ergänzung weist der Rechenstand das Netz ab und die Tests schlagen fehl.
 
 ## Befunde im Netz
 
@@ -113,4 +114,4 @@ cargo test --locked --package kionov-plan trinkwasser::
 - Fachliche Gegenprobe durch eine Person mit Sanitärplanung, möglichst an einem bereits gerechneten Netz.
 - Eingabefenster und Anzeige im Plan. Bisher gibt es die Vorgänge im Kern, als JSON und das Ergebnis im Ausgabepaket. An das Agentenpanel ist der JSON-Eingang noch nicht angeschlossen.
 - Der Rechenstand selbst wird wie bei RECH-01 nicht im Plan gespeichert. Gespeichert sind die Kennwerte mit Quellen und Eingaberevision, daraus entsteht er neu.
-- Einheiten m³/h, Pa/m und m/s im gemeinsamen Rechenstand. Danach können die Umschreibungen in den Namen entfallen.
+- Ergänzung von `m³/h`, `Pa/m` und `m/s` in `EINHEITEN` beim Zusammenführen.

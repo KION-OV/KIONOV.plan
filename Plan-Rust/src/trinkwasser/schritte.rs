@@ -7,10 +7,7 @@
 //! | `entnahme_<Punkt>` | Druckverlust des Wegs, Höhe, Fließdruck, Reserve |
 //! | `vergleich` | Entnahmestelle mit der kleinsten Reserve |
 //!
-//! Der Rechenstand kennt weder m³/h noch Pa/m oder m/s. Durchflüsse stehen
-//! deshalb als Wassermenge je Stunde in m³, das Druckgefälle als Druckverlust
-//! je Meter in Pa und die Geschwindigkeit als Weg je Sekunde in m. Der
-//! Bezug steckt immer im Namen.
+//! Das Leitungsnetz führt Durchflüsse in l/h, der Rechenstand in m³/h.
 use super::{netz::Ordnung, Kennwerte, Netz, Punkt, Punktart, Quelle, R};
 use crate::rechnung::{pruefsumme, Art, Eingabe, Herkunft, Rechenmodell, Verfahren};
 use std::collections::BTreeSet;
@@ -99,7 +96,7 @@ pub(super) fn modell(
         }
         for s in o.abgang.get(&punkt).into_iter().flatten() {
             if versorgt.contains(s) {
-                ein.push(format!("durchfluss_{s}.menge_je_stunde"));
+                ein.push(format!("durchfluss_{s}.durchfluss"));
                 ein.push(format!("durchfluss_{s}.ohne_gleichzeitigkeit"));
             }
         }
@@ -108,7 +105,7 @@ pub(super) fn modell(
             DURCHFLUSS,
             REGEL,
             ein,
-            &[("menge_je_stunde", "m³"), ("ohne_gleichzeitigkeit", "m³")],
+            &[("durchfluss", "m³/h"), ("ohne_gleichzeitigkeit", "m³/h")],
         );
         let ein = strecken_eingaben(&mut r, netz, k, angabe, id);
         r.schritt(
@@ -204,8 +201,8 @@ fn durchfluss_eingaben(
     };
     if let Some(m) = p.menge {
         let objekt = format!("Entnahmestelle {id}/Durchfluss");
-        let e = Eingabe::neu(art, m * 0.001, "m³", &objekt, &stand);
-        nimm(r, ein, format!("entnahme/{id}/menge_je_stunde"), e);
+        let e = Eingabe::neu(art, m * 0.001, "m³/h", &objekt, &stand);
+        nimm(r, ein, format!("entnahme/{id}/durchfluss"), e);
     }
     let objekt = format!("Entnahmestelle {id}/Gleichzeitigkeit");
     let e = Eingabe::neu(art, p.gleichzeitigkeit, "1", &objekt, &stand);
@@ -219,7 +216,7 @@ fn strecken_eingaben(
     strang: &super::Strangangabe,
     id: u32,
 ) -> Vec<String> {
-    let mut ein = vec![format!("durchfluss_{id}.menge_je_stunde")];
+    let mut ein = vec![format!("durchfluss_{id}.durchfluss")];
     let b = format!("strecke/{id}");
     let e = geometrie(
         netz.strecken[&id].laenge,
@@ -242,15 +239,10 @@ fn strecken_eingaben(
         let e = mit(rohr.innen, "mm", "Innendurchmesser");
         nimm(r, &mut ein, format!("{b}/rohr/innen"), e);
         for (i, p) in rohr.kennlinie.iter().enumerate() {
-            let e = mit(p.menge * 0.001, "m³", "Kennlinie Durchfluss");
-            nimm(r, &mut ein, format!("{b}/rohr/p{i:02}/menge_je_stunde"), e);
-            let e = mit(p.gefaelle, "Pa", "Kennlinie Druckverlust");
-            nimm(
-                r,
-                &mut ein,
-                format!("{b}/rohr/p{i:02}/druckverlust_je_meter"),
-                e,
-            );
+            let e = mit(p.menge * 0.001, "m³/h", "Kennlinie Durchfluss");
+            nimm(r, &mut ein, format!("{b}/rohr/p{i:02}/durchfluss"), e);
+            let e = mit(p.gefaelle, "Pa/m", "Kennlinie Druckgefälle");
+            nimm(r, &mut ein, format!("{b}/rohr/p{i:02}/druckgefaelle"), e);
         }
     }
     for (i, z) in a.widerstaende.iter().enumerate() {
@@ -273,11 +265,11 @@ fn strecken_eingaben(
     for (i, g) in a.geraete.iter().enumerate() {
         let e = kennwert(
             g.menge * 0.001,
-            "m³",
+            "m³/h",
             &format!("{}/Bezugsdurchfluss", g.bezeichnung),
             &g.quelle,
         );
-        nimm(r, &mut ein, format!("{b}/g{i:02}/menge_je_stunde"), e);
+        nimm(r, &mut ein, format!("{b}/g{i:02}/durchfluss"), e);
         let e = kennwert(
             g.druck,
             "Pa",

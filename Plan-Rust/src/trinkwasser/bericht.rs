@@ -63,7 +63,7 @@ pub(super) fn text(a: &Auswertung) -> String {
             let v = |n: &str| zahl(l.wert(n).unwrap_or_default() / 1000., 3);
             let q = a
                 .lauf(&format!("durchfluss_{s}"))
-                .and_then(|l| l.wert("menge_je_stunde"))
+                .and_then(|l| l.wert("durchfluss"))
                 .unwrap_or_default();
             zeile(format!(
                 "  Strecke {s} · {} m · {} l/h · Reibung {} · Einzelwiderstände {} · Geräte {} · Summe {} kPa",

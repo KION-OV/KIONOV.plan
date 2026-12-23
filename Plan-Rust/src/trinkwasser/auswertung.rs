@@ -192,7 +192,7 @@ impl Auswertung {
         let letzte = weg.last()?;
         Some(Zeile {
             punkt: id,
-            durchfluss: self.wert(&format!("durchfluss_{letzte}.menge_je_stunde"))? * 1000.,
+            durchfluss: self.wert(&format!("durchfluss_{letzte}.durchfluss"))? * 1000.,
             weglaenge: weg.iter().map(|s| self.netz.strecken[s].laenge).sum(),
             verlust: v("verlust")?,
             hoehendruck: v("hoehendruck")?,
