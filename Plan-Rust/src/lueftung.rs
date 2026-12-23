@@ -5,7 +5,8 @@
 //! auch eine Null muss belegt sein. Überströmwege verbinden zwei Räume über
 //! eine Tür oder eine offene Verbindung. Ihre Menge ist entweder belegt oder
 //! folgt eindeutig aus den Raumbilanzen. Gerechnet wird im gemeinsamen
-//! Rechenstand (RECH-01), siehe `rechnen`. Kanäle werden nicht bemessen.
+//! Rechenstand (RECH-01), siehe `rechnen`. Kanäle und Formteile stehen in
+//! `kanaele`. Bemessen wird nichts.
 //!
 //! Änderungen laufen nur über `auftrag::Auftrag`. Fenster und Agent nutzen
 //! denselben Weg mit Vorschau, Übernahme als ein Schritt und Rücknahme.
@@ -19,6 +20,7 @@ mod bilanz;
 mod eingabe;
 mod fenster;
 mod grundlage;
+pub(crate) mod kanaele; // LUE-04
 mod protokoll;
 mod rechnen;
 #[cfg(test)]
@@ -142,10 +144,13 @@ pub(crate) struct Lueftung {
     pub raeume: BTreeMap<String, Raumluft>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub wege: BTreeMap<u32, Weg>,
+    /// LUE-04: Kanäle und Formteile zu den Strängen des Leitungsnetzes.
+    #[serde(default, skip_serializing_if = "kanaele::Kanaele::is_empty")]
+    pub kanaele: kanaele::Kanaele,
 }
 impl Lueftung {
     pub fn is_empty(&self) -> bool {
-        self.eingabe == 0 && self.leer()
+        self.eingabe == 0 && self.leer() && self.kanaele.is_empty()
     }
     /// Keine Räume und Wege. Die Eingaberevision kann trotzdem weiterzählen.
     pub fn leer(&self) -> bool {
@@ -200,7 +205,7 @@ impl Lueftung {
                 s.pruefe(self.eingabe).map_err(name)?;
             }
         }
-        Ok(())
+        self.kanaele.pruefe(self.eingabe)
     }
 }
 

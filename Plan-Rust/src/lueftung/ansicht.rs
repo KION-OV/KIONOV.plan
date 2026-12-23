@@ -14,6 +14,7 @@ const TEXT_AB: f32 = 18.;
 
 impl Plan {
     pub(crate) fn luft_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
+        self.kanal_zeichnen(p, o, scale);
         let Some(b) = self.luft.bild.as_ref().filter(|_| self.luft.offen) else {
             return;
         };
@@ -83,7 +84,7 @@ fn grundriss(
 }
 
 /// Text auf hellem Grund. Liefert die Höhe.
-fn schild(p: &Painter, pos: Pos2, anker: Align2, text: &str, farbe: Color32) -> f32 {
+pub(super) fn schild(p: &Painter, pos: Pos2, anker: Align2, text: &str, farbe: Color32) -> f32 {
     let g = p.layout_no_wrap(text.to_owned(), sem(11.), farbe);
     let r = anker.anchor_size(pos, g.size());
     p.rect_filled(r.expand2(vec2(3., 0.)), 2, WHITE.gamma_multiply(0.88));

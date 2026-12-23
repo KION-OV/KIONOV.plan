@@ -101,7 +101,7 @@ pub(super) struct Bilanz {
 
 /// Fehlermeldung eines Schritts und ob sie in ihm selbst entstanden ist.
 /// Fehlt nur eine Vorstufe, zählt deren Meldung.
-fn meldung(stand: &Rechenstand, schritt: &str) -> Option<(String, bool)> {
+pub(super) fn meldung(stand: &Rechenstand, schritt: &str) -> Option<(String, bool)> {
     let Some(Zustand::Fehler { meldung: t }) = stand.zustand(schritt) else {
         return None;
     };
@@ -114,7 +114,7 @@ fn meldung(stand: &Rechenstand, schritt: &str) -> Option<(String, bool)> {
         None => Some((t.clone(), true)),
     }
 }
-fn warnungen(stand: &Rechenstand, schritt: &str) -> Vec<String> {
+pub(super) fn warnungen(stand: &Rechenstand, schritt: &str) -> Vec<String> {
     stand
         .ergebnisse
         .get(schritt)

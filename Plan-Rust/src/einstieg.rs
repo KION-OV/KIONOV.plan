@@ -270,6 +270,7 @@ pub(crate) enum Action {
     Network,
     Verteilung,
     Luftmengen, // LUE-03
+    Luftkanaele, // LUE-04
     Volumes,
     Gable,
     Turns,
@@ -623,6 +624,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Zu-, Ab- und Überströmung je Raum und Geschoss bilanzieren"
+    ),
+    cmd!(
+        Action::Luftkanaele,
+        "Kanäle und Formteile",
+        "",
+        "rect",
+        "Lüftung: freier Querschnitt, Einzelwiderstände, Geschwindigkeit und Druckverlust je Strang"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1131,6 +1139,10 @@ impl Plan {
                 // Das Fenster gehört zum Grundriss.
                 self.run_entry_action(Action::Plan);
                 self.luft_oeffnen(None)
+            }
+            Action::Luftkanaele => {
+                self.run_entry_action(Action::Plan);
+                self.kanal_oeffnen()
             }
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
