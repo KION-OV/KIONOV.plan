@@ -12,6 +12,8 @@ pub(super) struct Surface {
     selected: usize,
     pub requested: bool,
     pub ignored: BTreeSet<usize>,
+    /// AUF-15: Bauteilsuche statt der Flächen zeigen.
+    pub bauteile: bool,
     tolerance: f64,
     pub manual: bool,
     scope: bool,
@@ -121,7 +123,7 @@ impl Surface {
         self.bad = false;
         self.note.clear()
     }
-    fn stale(&self) -> bool {
+    pub(super) fn stale(&self) -> bool {
         self.result
             .as_ref()
             .is_some_and(|x| x.span != self.scope || (x.tol * 1000. - self.tolerance).abs() > 1e-6)
@@ -408,6 +410,7 @@ impl Surface {
             ui.checkbox(&mut self.scope,"Ausschnitt").on_hover_text("Messpunkte im Bildausschnitt einschließlich der dahinterliegenden Flächen. Ohne Haken die Übersicht des gesamten Scans verwenden.");
             if ui.add_enabled_ui(!self.manual||self.seeds.len()==3,|ui|button(ui,if self.manual{148.}else{135.},if self.manual{"Ebene bestimmen"}else{"Flächen suchen"},true)).inner.clicked(){self.run(ui.ctx(),s,v,rect)}
             if self.manual&&!self.seeds.is_empty()&&ui.button("Letzten lösen").clicked(){self.seeds.pop();}
+            if !self.manual&&ui.button("Bauteile").on_hover_text("Stützen, Unterzüge und sichtbare Leitungen suchen und prüfen").clicked(){self.bauteile=true;} // AUF-15
         });
     }
     pub fn results(&mut self, ui: &mut Ui, w: f32) {
