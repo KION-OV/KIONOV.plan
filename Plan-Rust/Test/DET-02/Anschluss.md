@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket DET-02 · Voraussetzungen DET-01 und BIM-14
 
-**Prüfstand: Code und Tests sind geschrieben, aber noch nicht gebaut und noch nicht ausgeführt.** Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+**Prüfstand:** Übersetzt. 17 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
 ## Umfang
 

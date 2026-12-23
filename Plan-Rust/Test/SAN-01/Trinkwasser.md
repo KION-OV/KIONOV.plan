@@ -1,6 +1,6 @@
 # SAN-01 · Trinkwassernetz
 
-Stand vom 23. Dezember 2026. Code und Tests sind **geschrieben, noch nicht übersetzt und noch nicht ausgeführt**. Die Handwerte unten stammen aus einer eigenen Rechnung außerhalb des Programms. Übersetzung und Testlauf folgen gemeinsam mit den anderen Paketen.
+Stand vom 23. Dezember 2026. Übersetzt. 27 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Handwerte unten stammen aus einer eigenen Rechnung außerhalb des Programms.
 
 ## Was entstanden ist
 
@@ -83,7 +83,7 @@ Ein weiterer Grenzfall prüft den Gleichstand der Entnahmestellen 5 und 6 bei 27
 
 ## Tests
 
-27 Tests, geschrieben und noch nicht ausgeführt.
+27 Tests, alle bestanden.
 
 | Datei | Inhalt |
 |---|---|
@@ -110,7 +110,6 @@ cargo test --locked --package kionov-plan trinkwasser::
 
 ## Offen
 
-- Erste Übersetzung und Testlauf.
 - Fachliche Gegenprobe durch eine Person mit Sanitärplanung, möglichst an einem bereits gerechneten Netz.
 - Eingabefenster und Anzeige im Plan. Bisher gibt es die Vorgänge im Kern, als JSON und das Ergebnis im Ausgabepaket. An das Agentenpanel ist der JSON-Eingang noch nicht angeschlossen.
 - Der Rechenstand selbst wird wie bei RECH-01 nicht im Plan gespeichert. Gespeichert sind die Kennwerte mit Quellen und Eingaberevision, daraus entsteht er neu.

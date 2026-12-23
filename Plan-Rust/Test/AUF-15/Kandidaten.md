@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · nur künstliche Daten
 
-**Prüfstand: Code und Tests sind geschrieben, noch nicht übersetzt und noch nicht ausgeführt.** Der gemeinsame Bau- und Testlauf folgt. Bis dahin ist keine Abnahme belegt.
+**Prüfstand:** Übersetzt. 17 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Davon liegen 10 im Aufmaßkern und 7 in der App. Der erste Lauf fand einen Fehler: Die Größe einer Messfläche folgte den Achsen des Scans. Im schräg stehenden Raum galten Balken, Kanäle und Rohrpaare deshalb als Raumfläche und fehlten in der Suche. Jetzt zählt die belegte Breite quer zur längsten Richtung. Ein Lauf mit einem echten Scan und der Praxistest fehlen.
 
 ## Umfang
 
@@ -65,7 +65,7 @@ Bekannte Grenzen:
 
 ## Tests
 
-Geschrieben, noch nicht ausgeführt:
+Alle Fälle bestanden:
 
 ```sh
 cargo test --locked --offline --release -p aufmasskern kandidaten::

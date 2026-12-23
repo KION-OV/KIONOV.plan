@@ -77,7 +77,7 @@ Die Aufrufe für diese zwei Fahrten sind `--gpu-raum-xxl` und `--gpu-raum-komple
 
 ## Speicherbudget für das Komplexmodell
 
-23. Dezember 2026 · Umsetzung und Tests geschrieben, **noch nicht ausgeführt**. Alle neuen Bedarfswerte sind von Hand gerechnet oder überschlagen. Gemessen ist bislang nur der Ausgangswert aus [QA-05](../QA-05/Pruefbericht.md).
+23. Dezember 2026 · Alle Tests bestanden. **Gemessener Bedarf des Komplexmodells: 286,8 MiB** (300.679.488 Byte) bei einer Grenze von 320 MiB, vorher 443,6 MiB. Der Aufbau dauerte 1,4 s, während auf dem Rechner weitere Builds liefen. Die Tabellen unten nennen die Rechenwerte vor der Messung.
 
 ### Ursache
 
@@ -126,7 +126,7 @@ Der Abstand zur Grenze beträgt danach rund 30 bis 45 MiB. Zusätzliche Bauteile
 
 ### Tests
 
-Alle Tests sind geschrieben, noch nicht ausgeführt.
+Alle Tests bestanden im gemeinsamen Release-Lauf am 23. Dezember 2026, auch der separate Lasttest mit 500.000 Objekten.
 
 | Test | Prüfung |
 |---|---|
@@ -149,13 +149,13 @@ cargo test --release --locked --offline komplex_500000 -- --ignored --nocapture
 
 ### Offen
 
-- Tatsächlicher Bedarf und Aufbauzeit des Komplexmodells. Das Zusammenlegen kostet beim Aufbau zusätzliche Rechenzeit und vorübergehend Arbeitsspeicher.
+- Aufbauzeit des Komplexmodells auf einem unbelasteten Rechner. Das Zusammenlegen kostet beim Aufbau zusätzliche Rechenzeit und vorübergehend Arbeitsspeicher.
 - Zeit bis zur vollständigen Ansicht und p95 der Bildzeit auf der Radeon 780M, am besten mit `--gpu-komplex` und dem Komplexabschnitt aus QA-05.
 - Bildvergleich vor und nach der Änderung für Haus, Büropark und Wohnhaus.
 
 ## Laibungen an Lufträumen und Stirnbänder der Holzbalkendecke
 
-23. Dezember 2026 · Die App übersetzt mit allen Tests fehlerfrei. Die Rechenfälle und ein Bildvergleich liefen mit den unveränderten Funktionen in einem kleinen Prüfprogramm. **Der Testlauf der vollständigen App steht aus**, weil auf dem Prüfrechner der Speicherplatz für das Testprogramm fehlte.
+23. Dezember 2026 · Alle Tests bestanden im gemeinsamen Release-Lauf am 23. Dezember 2026. Der erste Lauf mit dem ganzen Haus fand eine Lücke, die das kleine Prüfprogramm nicht zeigen konnte: An der Kante eines Luftraums fehlten die Seiten des Bodenaufbaus. Durch den 11 cm hohen Spalt war in der CPU-Ansicht der Hintergrund und in der GPU-Ansicht die Innenseite der Plattenkante zu sehen, in einer Blickrichtung 576 Bildpunkte. Belag, Estrich und Dämmung schließen die Kante jetzt in beiden Ansichten, auch an Rücksprüngen.
 
 ### Ursache und Änderung
 
@@ -197,13 +197,14 @@ Rechteckplatte 4 × 6 m ohne Bodenaufbau, Rohdecke von 3,00 bis 3,10 m, Belag bi
 | `luftraum_laibung_von_hand_gerechnet` | Referenzfall, umgekehrter Umlaufsinn, Randlinien am aktiven Geschoss |
 | `stirnbaender_der_holzbalkendecke_von_hand_gerechnet` | Referenzfall und Decke ohne Untersicht |
 | `abgetrennter_plattenteil_und_doppelte_ecke_am_rand` | Außenrand eines zweiten Plattenteils, Kante ohne Länge, leere Kontur |
+| `luftraum_oeffnet_die_geschossplatte_im_3d_bild` | Seiten des Bodenaufbaus am Luftraum: Umfang 11 m mal Aufbauhöhe |
 | `luftraum_und_holzbalkendecke_sehen_auf_cpu_und_gpu_gleich_aus` | Haus mit Luftraum und Holzbalkendecke. CPU-Zeichnung und GPU-Dreiecke laufen aus vier Blickrichtungen durch denselben Tiefenpuffer |
 | `kview_vier_und_fuenf_sind_lesbar_und_gelten_als_veraltet` | Alte Dateien ergeben dieselben Dreiecke und werden zum Neuschreiben vorgemerkt |
 | `gespeicherte_ansicht_enthaelt_den_luftraum` | Die gespeicherte Datei entspricht der Ansicht aus dem vollständigen Projekt |
 
 ### Ergebnis
 
-- `cargo check --tests` für die ganze App: fehlerfrei. Damit ist auch der Umbau zum Speicherbudget erstmals übersetzt, seine Tests sind weiter nicht ausgeführt.
+- `cargo check --tests` für die ganze App: fehlerfrei.
 - Prüfprogramm mit `Mesh::deck`, `Faces` und der CPU-Zeichnung `Canvas::deck`: Beide Referenzfälle, der Fall mit abgetrenntem Plattenteil und die bisherige Rechteckplatte bestanden.
 - Bildvergleich im Prüfprogramm an einer Platte 4 × 6 m mit Luftraum 2 × 2 m und Holzbalkendecke, 960 × 640 Bildpunkte:
 
@@ -216,11 +217,10 @@ Rechteckplatte 4 × 6 m ohne Bodenaufbau, Rohdecke von 3,00 bis 3,10 m, Belag bi
 
 Der Vergleich prüft Flächen, Farben und Tiefenreihenfolge. Er ist keine Aufnahme von der Grafikkarte.
 
-**Speicherbedarf des Komplexmodells:** Das Referenzmodell enthält weder Lufträume noch Holzbalkendecken. Diese Änderung fügt dort kein Dreieck hinzu, der Überschlag von 276 bis 288 MiB bleibt also gültig. Gemessen ist er noch nicht. Das übernehmen `komplex_passt_hochgerechnet_in_das_budget` und der Lasttest.
+**Speicherbedarf des Komplexmodells:** Das Referenzmodell enthält weder Lufträume noch Holzbalkendecken. Diese Änderung fügt dort kein Dreieck hinzu, der Überschlag von 276 bis 288 MiB bleibt also gültig. Die Messung ergab 286,8 MiB.
 
 ### Offen
 
-- Testlauf der vollständigen App mit `raum::gpu` und `raum::einstieg`, darin die Fälle mit dem ganzen Haus und den gespeicherten Ansichten.
 - Vergleich im echten Fenster an einem Projekt mit Luftraum und Holzbalkendecke.
 - Beim ersten Öffnen ohne gespeicherte Ansicht liest die App nur einen Ausschnitt der Projektdatei. Lufträume sind darin nicht enthalten, die Platte erscheint bis zum vollständigen Aufbau geschlossen.
 

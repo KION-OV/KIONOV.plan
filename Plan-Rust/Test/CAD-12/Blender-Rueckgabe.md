@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket CAD-12 · nur synthetische Daten
 
-**Prüfstand:** Quelltext und Tests sind geschrieben, aber noch nicht gebaut und noch nicht ausgeführt. Der Lauf mit echtem Blender steht ebenfalls aus. Dieser Bericht nennt deshalb Sollwerte und keine Messergebnisse.
+**Prüfstand:** Übersetzt. 22 Tests unter `blender::` bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Der Lauf mit echtem Blender steht aus.
 
 ## Umfang
 
@@ -47,7 +47,7 @@ Blender rechnet mit einfacher Genauigkeit. Punkte innerhalb von 0,01 mm (weiter 
 
 ## Prüffälle
 
-Alle Fälle sind geschrieben und noch nicht ausgeführt. Der Weg durch Blender ist nachgebildet: Kommentare entfallen, Zahlen laufen durch einfache Genauigkeit, Flächen tragen Normalenverweise. Der Leser im Test ist unabhängig vom Leser des Programms.
+Alle Fälle bestanden. Der Weg durch Blender ist nachgebildet: Kommentare entfallen, Zahlen laufen durch einfache Genauigkeit, Flächen tragen Normalenverweise. Der Leser im Test ist unabhängig vom Leser des Programms.
 
 ```sh
 cargo test --locked --offline --release -p kionov-plan blender::

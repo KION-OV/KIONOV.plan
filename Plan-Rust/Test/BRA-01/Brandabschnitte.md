@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket BRA-01 · nur synthetische Daten
 
-**Prüfstand: geschrieben, noch nicht ausgeführt.** Weder der Programmcode noch die Tests wurden bisher übersetzt oder gestartet. Alle Zahlen unten sind Sollwerte aus der Handrechnung, keine Messergebnisse.
+**Prüfstand:** Übersetzt. 12 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Alle Zahlen unten sind Sollwerte aus der Handrechnung.
 
 ## Umfang
 

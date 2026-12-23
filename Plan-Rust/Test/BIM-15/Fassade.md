@@ -1,6 +1,6 @@
 # BIM-15 · Fassadenraster an Öffnungen und Geschossen
 
-Stand: 23. Dezember 2026. Code und Tests sind geschrieben, aber noch nicht gebaut und nicht ausgeführt. Die Sollwerte unten sind von Hand gerechnet. Ob das Programm sie liefert, zeigt erst der gemeinsame Testlauf.
+Stand: 23. Dezember 2026. 14 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Sollwerte unten sind von Hand gerechnet. Der Praxistest fehlt.
 
 ## Umfang
 

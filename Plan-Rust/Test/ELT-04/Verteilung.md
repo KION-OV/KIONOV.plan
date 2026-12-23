@@ -1,6 +1,6 @@
 # ELT-04 · Elektrische Verbraucher und Verteilung
 
-Bericht vom 23. Dezember 2026. Umsetzung und Tests sind geschrieben, noch nicht ausgeführt. Dieser Bericht nennt deshalb Sollwerte und keine Ergebnisse. Übersetzung und Testlauf folgen im gemeinsamen Gesamttest.
+Bericht vom 23. Dezember 2026. Übersetzt. 15 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Zahlen unten sind Sollwerte aus der Handrechnung.
 
 **Einheiten.** Neu benutzt das Paket nur `"W"`. Dazu kommt die vorhandene Einheit `"1"` für Faktoren und Anzahlen. `"W"` wird beim Zusammenführen in die Liste `EINHEITEN` in [`src/rechnung/mod.rs`](../../src/rechnung/mod.rs) aufgenommen. Dieser Zweig ändert die Datei nicht. Auf ihm allein lehnt der Rechenstand deshalb jede Leistung ab, und die meisten Rechenproben schlagen fehl.
 

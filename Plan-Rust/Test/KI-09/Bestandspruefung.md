@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket KI-09 · nur synthetische Daten
 
-**Code und Tests sind geschrieben, aber noch nicht übersetzt und nicht ausgeführt.** Übersetzung und Testlauf folgen gesammelt mit den anderen Paketen. Bis dahin ist die Abnahme offen.
+**Prüfstand:** Übersetzt. 12 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Der Praxistest mit echten Scanbelegen fehlt.
 
 ## Umfang
 
@@ -81,7 +81,7 @@ Von Hand gerechnet:
 cargo test --locked --offline --release -p kionov-plan bestandspruefung::
 ```
 
-Alle Tests: geschrieben, noch nicht ausgeführt.
+Alle Tests bestanden.
 
 | Test | Soll prüfen |
 | --- | --- |
@@ -100,7 +100,6 @@ Alle Tests: geschrieben, noch nicht ausgeführt.
 
 ## Offen
 
-- **Übersetzung und Testlauf.** Beides steht aus.
 - **Echte Scanbelege.** Die Tests bauen den Bestandsbeleg als JSON nach. Ein Lauf mit einem Beleg aus der AUF-14-Übernahme fehlt, ebenso der Abgleich mit den neuen Kandidatenklassen aus AUF-15.
 - **Wandstärke ins Modell übernehmen.** Die Prüfung nennt den Zielwert. Geändert wird die Wandstärke weiter in den Eigenschaften der Wand.
 - **Achslängen nach geänderter Wandstärke.** Die Achslänge einer Scanwand hängt auch an den angesetzten Stärken der Nachbarwände. Sie wird nach einer Korrektur nicht neu aus der Innenkante gerechnet. Der Vorschlag weist darauf hin.

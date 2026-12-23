@@ -2,7 +2,7 @@
 
 Stand: 23. Dezember 2026
 
-**Prüfstatus:** Programm und Tests sind geschrieben, aber noch nicht übersetzt und noch nicht ausgeführt. Dieser Bericht nennt deshalb erwartete Werte und keine Testergebnisse. Auch die Bedienung wurde noch nicht im laufenden Programm geprüft.
+**Prüfstatus:** Übersetzt. 15 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Bedienung wurde noch nicht im laufenden Programm geprüft.
 
 PLAN trifft hier keine Aussage zur Erfüllung einer Norm oder Vorschrift. Das Programm enthält keine geforderten Maße. Es berechnet nur, wo und wie weit eine eingegebene Fläche mit dem Modell überschneidet.
 

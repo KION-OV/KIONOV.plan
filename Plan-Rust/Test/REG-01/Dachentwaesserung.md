@@ -1,6 +1,6 @@
 # REG-01 · Dachentwässerung
 
-Stand 23. Dezember 2026 · nur synthetische Daten · **Code und Tests sind geschrieben, aber noch nicht übersetzt und nicht ausgeführt.** Der gemeinsame Testlauf folgt.
+Stand 23. Dezember 2026 · nur synthetische Daten · **Übersetzt und getestet.** 15 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler.
 
 ## Umfang
 
@@ -62,7 +62,7 @@ Gegenprobe über die drei Endpunkte: 30 + 42 + 12 = 84 m² = 60 + 24 m². Abflus
 
 ## Tests
 
-Geschrieben, noch nicht ausgeführt. Filter `regenwasser::`, 15 Tests.
+Filter `regenwasser::`, 15 Tests, alle bestanden.
 
 | Prüfung | Test |
 | --- | --- |

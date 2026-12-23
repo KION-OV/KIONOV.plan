@@ -2,7 +2,7 @@
 
 **Ziel** Ein BCF-Paket aus einem anderen Programm lässt sich öffnen, bearbeiten und zurückgeben. Dabei bleiben Elementbezüge und unbekannte Inhalte erhalten.
 
-**Stand 23. Dezember 2026** Code und Prüffälle sind geschrieben, noch nicht ausgeführt. Übersetzt wurde ebenfalls noch nicht. Alle Angaben unten beschreiben, was der Code vorsieht. Ein Prüfergebnis gibt es erst nach dem gemeinsamen Testlauf.
+**Stand 23. Dezember 2026** Übersetzt. 21 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Das Öffnen in einem fremden Programm ist noch nicht geprüft.
 
 ## Umfang
 
@@ -38,7 +38,7 @@ Je Paket gibt es zwei Themen, zwei Kommentare, einen parallelen und einen perspe
 
 ## Prüffälle
 
-Alle Fälle sind geschrieben, noch nicht ausgeführt. Sie stehen in [tests.rs](../../src/bcf/tests.rs) und [fenster/tests.rs](../../src/bcf/fenster/tests.rs).
+Alle Fälle bestanden. Sie stehen in [tests.rs](../../src/bcf/tests.rs) und [fenster/tests.rs](../../src/bcf/fenster/tests.rs).
 
 | Prüffall | Erwartung |
 |---|---|
@@ -72,7 +72,7 @@ Alle Fälle sind geschrieben, noch nicht ausgeführt. Sie stehen in [tests.rs](.
 
 ## Offene Punkte
 
-1. **Gemeinsamer Bau und Testlauf.** Danach diesen Bericht mit den Ergebnissen ergänzen.
+1. **Gemeinsamer Bau und Testlauf.** Erledigt am 23. Dezember 2026.
 2. **Öffnen in einem Fremdprogramm.** Dafür aus dem Beispielhaus eine IFC-Datei exportieren und zu einer Wand je eine Aufgabe in 2.1 und 3.0 anlegen. IFC und BCF in einem unabhängigen Programm öffnen, das die jeweilige Version unterstützt. Zu prüfen sind Titel, Status, Umlaute, das ausgewählte Bauteil und der Blick. Dort den Status ändern, einen Kommentar ergänzen, speichern und das Paket hier wieder öffnen. Programm, Version und Abweichungen festhalten. Bis dahin ist die Verträglichkeit mit anderen Programmen nicht belegt.
 3. **Prüfung gegen die amtlichen Schemas.** Selbst angelegte Pakete beider Versionen mit den XSD-Dateien von buildingSMART prüfen.
 4. **Anbindung des KI-Agenten.** Alle Änderungen laufen bereits über `Paket::anwenden`. Ein Werkzeug für den KI-Agenten fehlt noch.

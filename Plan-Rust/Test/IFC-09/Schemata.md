@@ -1,6 +1,6 @@
 # IFC-09 · IFC4 und IFC4.3
 
-**Stand:** geschrieben, noch nicht ausgeführt. Weder der Export noch die Rust-Tests sind bisher gelaufen. Die Gegenprüfung mit einem dritten Werkzeug ist offen und unten beschrieben.
+**Stand:** Übersetzt. 12 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die vier Dateien für die Gegenprüfung lassen sich schreiben. Die Gegenprüfung mit einem dritten Werkzeug ist offen und unten beschrieben.
 
 ## Umfang
 
@@ -41,7 +41,7 @@ Die Nordabweichung beträgt −2°, der geografische Norden liegt damit 28° im 
 
 ## Automatisierte Prüffälle
 
-Geschrieben, noch nicht ausgeführt:
+Alle Fälle bestanden:
 
 ```powershell
 cargo test --release --locked --offline ifc_09

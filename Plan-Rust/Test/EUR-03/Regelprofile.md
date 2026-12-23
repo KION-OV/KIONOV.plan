@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket EUR-03 · nur synthetische Daten
 
-**Prüfstand: Programm und Tests sind geschrieben, aber noch nicht übersetzt und noch nicht ausgeführt.** Dieser Bericht nennt deshalb keine Ergebnisse. Eine fachliche Freigabe liegt nicht vor.
+**Prüfstand:** Übersetzt. 20 Tests unter `regelwerk::` bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Eine fachliche Freigabe liegt nicht vor.
 
 ## Umfang
 
@@ -63,7 +63,7 @@ Die Regelversion enthält Fassung und Anfang der Inhaltsprüfsumme. Nach einem P
 
 ## Prüffälle
 
-Alle Fälle sind **geschrieben, noch nicht ausgeführt**.
+Alle Fälle bestanden.
 
 ```sh
 cargo test --locked --offline --release -p kionov-plan regelwerk::

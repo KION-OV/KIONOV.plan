@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket KOD-02 · nur synthetische Daten
 
-**Prüfstand:** Programm und Tests sind geschrieben, noch nicht übersetzt und noch nicht ausgeführt. Der erste Lauf erfolgt im gemeinsamen Test aller Pakete. Dieser Bericht nennt deshalb keine Ergebnisse.
+**Prüfstand:** Übersetzt. 20 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Der Praxistest fehlt.
 
 ## Umfang
 
@@ -53,7 +53,7 @@ Das Gespräch mit dem Agenten und die Detailaufträge laufen als Protokoll mit u
 
 ## Prüffälle
 
-Alle Fälle: geschrieben, noch nicht ausgeführt.
+Alle Fälle bestanden.
 
 | Abnahme | Test |
 | --- | --- |

@@ -1,6 +1,6 @@
 # IFC-12 · IDS-Prüfung
 
-**Stand 23. Dezember 2026:** Code und Prüffälle sind geschrieben, aber noch nicht kompiliert und nicht ausgeführt. Dieser Bericht nennt deshalb keine Ergebnisse.
+**Stand 23. Dezember 2026:** Übersetzt. 40 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Der Praxistest fehlt.
 
 KIONOV.plan liest Anforderungen nach IDS 1.0 und vergleicht sie mit einer IFC-Datei. Die Prüfung steht unter **IFC überlagern → IDS**. Sie betrachtet Klassen, Attribute, Eigenschaften, Mengen und Einheiten. Sie ist kein zertifiziertes IDS-Prüfwerkzeug und ersetzt keine fachliche Freigabe.
 
@@ -74,7 +74,7 @@ Das Projekt speichert weiterhin nur einfache Pflichtwerte je Klasse aus IFC-07. 
 
 ## Prüffälle
 
-Alle Fälle sind geschrieben und noch nicht ausgeführt. Die Daten sind synthetisch.
+Alle Fälle bestanden. Die Daten sind synthetisch.
 
 | Bereich | Fälle | Datei |
 |---|---|---|

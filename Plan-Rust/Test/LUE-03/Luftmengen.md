@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket LUE-03 · nur synthetische Daten
 
-> **Prüfstand:** Modul und Tests sind geschrieben, aber noch nicht übersetzt und nicht ausgeführt. Die Tabellen unten nennen Sollwerte, keine Messergebnisse. Die Oberfläche wurde noch nicht am Bild geprüft.
+> **Prüfstand:** Übersetzt. 16 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Tabellen unten nennen Sollwerte aus der Handrechnung. Die Oberfläche wurde noch nicht am Bild geprüft.
 
 ## Umfang
 
