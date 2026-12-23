@@ -339,7 +339,7 @@ impl Plan {
         self.tech.open || self.out.open || self.st.open || self.ng.open || self.section.open
     }
     pub(crate) fn active_zone(&self) -> &'static str {
-        if self.entry.startseite() || self.structure.open || self.journal.open {
+        if self.entry.startseite() || self.structure.open || self.journal.open || self.regeln.open {
             "projekt"
         } else if self.survey.open
             || self.recordings.open

@@ -184,6 +184,7 @@ impl Plan {
             || self.voice.open
             || self.analysis.open
             || self.office.open
+            || self.regeln.open // EUR-03
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -629,6 +630,7 @@ impl Plan {
         if self.office.open {
             self.office_ui(c)
         }
+        self.regeln_ui(c); // EUR-03
         if self.costs.open {
             self.costs_ui(c)
         }

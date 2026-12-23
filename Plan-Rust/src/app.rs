@@ -134,6 +134,7 @@ pub struct Plan {
     pub(crate) part_dialog:Option<(String,crate::library::picker::Picker)>,
     pub analysis: crate::analyse::Editor,
     pub office: crate::buero::Editor,
+    pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
     pub costs: crate::kosten::Editor,
     pub site: crate::gelaende::Editor,
     pub(crate) grading: crate::gelaende::erdarbeit::Editor,
@@ -324,6 +325,7 @@ impl Plan {
             part_dialog:None,
             analysis: Default::default(),
             office: Default::default(),
+            regeln: Default::default(), // EUR-03
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -985,6 +987,7 @@ impl Plan {
         self.part_dialog=None;
         self.analysis = Default::default();
         self.office = Default::default();
+        self.regeln = Default::default(); // EUR-03
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();
