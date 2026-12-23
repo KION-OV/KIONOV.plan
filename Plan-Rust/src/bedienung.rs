@@ -515,10 +515,21 @@ impl Plan {
             self.fachansicht_ui(c);
             return;
         }
+        // KI-07: Beim ersten Start liegt „KI und Konto“ über dem Einstieg. Die
+        // Oberfläche dahinter bleibt sichtbar, bekommt aber keine Tasten und
+        // Texte. Den Zeiger hält der Dialog selbst ab.
         if self.entry.open && self.konto.showing() {
+            let ereignisse = c.input_mut(|i| std::mem::take(&mut i.events));
+            self.arbeitsplatz_ui(c);
+            c.input_mut(|i| i.events = ereignisse);
             self.konto_ui(c);
-            return;
+        } else if self.arbeitsplatz_ui(c) {
+            self.konto_ui(c);
         }
+    }
+    /// Alles unter „KI und Konto“. `false`, wenn eine eigene Vollansicht das
+    /// Fenster belegt und der Kontodialog in diesem Bild entfällt.
+    fn arbeitsplatz_ui(&mut self, c: &Context) -> bool {
         let outside_model = self.konto.showing() || self.land_tools.is_some() || self.concept.open
             || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open;
         if outside_model { self.end_talk() }
@@ -526,12 +537,12 @@ impl Plan {
         if self.land_tools.is_some() {
             self.terrain_tools_ui(c);
             self.file_ui(c);
-            return;
+            return false;
         }
-        if self.concept.open { self.concept_ui(c); return; }
+        if self.concept.open { self.concept_ui(c); return false; }
         if self.opening_ui(c) {
             self.live.stop();
-            return;
+            return false;
         }
         if self.screenshot.stage == 0
             && std::env::args().any(|a| a == "--bilder" || a == "--ablauf")
@@ -780,7 +791,7 @@ impl Plan {
             }
         }
         self.file_ui(c);
-        self.konto_ui(c);
+        true
     }
 }
 impl eframe::App for Plan {

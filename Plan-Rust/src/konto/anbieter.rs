@@ -144,7 +144,32 @@ impl Provider {
     }
 }
 impl Konto {
-    pub(crate) fn init_provider(&mut self) {
+    /// Anbieterwahl beim Programmstart. Die Fensterprobe läuft ohne KI und
+    /// liest weder die Einstellung noch die Konten dieses Rechners.
+    pub(crate) fn starten(&mut self, probe: bool) {
+        if probe {
+            self.ohne_ki()
+        } else {
+            self.init_provider()
+        }
+    }
+    pub(crate) fn ohne_ki(&mut self) {
+        *self = Self::default();
+        self.provider = Some(Provider::default());
+        // Gilt als geladen. `show` liest dann keine Konten nach.
+        self.loaded = true;
+    }
+    /// Dialog des ersten Starts ohne Zugriff auf gespeicherte Konten.
+    pub(crate) fn erststart_ansicht(&mut self) {
+        self.ohne_ki();
+        self.erststart();
+    }
+    fn erststart(&mut self) {
+        self.provider = Some(Provider::default());
+        self.first = true;
+        self.show();
+    }
+    fn init_provider(&mut self) {
         let loaded = Provider::path()
             .ok()
             .and_then(|path| std::fs::read(path).ok())
@@ -154,9 +179,7 @@ impl Konto {
             self.draft = p.clone();
             self.provider = Some(p)
         } else {
-            self.provider = Some(Provider::default());
-            self.first = true;
-            self.show();
+            self.erststart()
         }
     }
     pub(crate) fn provider_label(&self) -> &'static str {
