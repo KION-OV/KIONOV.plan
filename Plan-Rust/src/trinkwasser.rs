@@ -7,14 +7,20 @@
 //! vorgegebenen Durchflüssen. Ringe werden erkannt und nicht gerechnet.
 //!
 //! Das Modul bemisst nichts und sagt nichts zur Hygiene aus.
-// Vorschau und Agenteneingang nutzt die Oberfläche noch nicht.
+// `Vorschau` und die JSON-Eingänge des Agenten rufen bisher nur Tests auf.
 #![cfg_attr(not(test), allow(dead_code))]
 use crate::{detail::Book, kern::Doc};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod ansicht;
 mod auswertung;
 mod bericht;
+mod editor;
+mod ergebnis;
+mod felder;
+mod fenster;
+mod inhalt;
 mod netz;
 mod objekte;
 mod schritte;
@@ -23,8 +29,9 @@ mod tests;
 mod vorgang;
 pub(crate) use auswertung::Auswertung;
 pub(crate) use bericht::dateien;
+pub(crate) use fenster::Fenster;
 pub(crate) use netz::{Netz, Punkt, Punktart, Strecke};
-// Schnittstelle für Agent und künftige Oberfläche.
+// Schnittstelle für den Agenten.
 #[allow(unused_imports)]
 pub(crate) use vorgang::{Vorgang, Vorschau};
 

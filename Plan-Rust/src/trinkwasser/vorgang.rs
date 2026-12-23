@@ -33,6 +33,15 @@ pub(crate) enum Vorgang {
         entnahme: u32,
         quelle: Quelle,
     },
+    /// Durchfluss in l/h und Gleichzeitigkeit im Leitungsnetz setzen und mit
+    /// derselben Quelle belegen.
+    Durchfluss {
+        strang: u16,
+        entnahme: u32,
+        menge: f64,
+        gleichzeitigkeit: f64,
+        quelle: Quelle,
+    },
     /// Mindestfließdruck in Pa.
     Mindestdruck {
         strang: u16,
@@ -164,6 +173,31 @@ impl Vorgang {
                 });
                 format!("Durchfluss an Entnahmestelle {id} belegt")
             }
+            Self::Durchfluss {
+                strang,
+                entnahme: id,
+                menge,
+                gleichzeitigkeit,
+                quelle,
+            } => {
+                stelle(&netze, *strang, *id)?;
+                let was = format!("Entnahmestelle {id}");
+                bereich(*menge, 0., 1e6, &format!("{was} · Durchfluss in l/h"))?;
+                bereich(
+                    *gleichzeitigkeit,
+                    0.,
+                    1.,
+                    &format!("{was} · Gleichzeitigkeit"),
+                )?;
+                book.network
+                    .entnahme_menge(*id, *menge, *gleichzeitigkeit)?;
+                entnahme(k, *strang, *id).durchfluss = Some(Durchflussbeleg {
+                    menge: *menge,
+                    gleichzeitigkeit: *gleichzeitigkeit,
+                    quelle: quelle.clone(),
+                });
+                format!("Durchfluss an Entnahmestelle {id} eingetragen")
+            }
             Self::Mindestdruck {
                 strang,
                 entnahme: id,
@@ -240,7 +274,7 @@ impl Vorgang {
     }
 
     /// Mehrere Vorgänge nacheinander anwenden. Der erste Fehler verwirft alle.
-    fn alle(liste: &[Self], doc: &Doc, alt: &Book) -> R<(Book, String)> {
+    pub(super) fn alle(liste: &[Self], doc: &Doc, alt: &Book) -> R<(Book, Vec<String>)> {
         if liste.is_empty() {
             return Err("Kein Trinkwasservorgang.".into());
         }
@@ -251,7 +285,7 @@ impl Vorgang {
             book = neu;
             texte.push(text);
         }
-        Ok((book, texte.join(" · ")))
+        Ok((book, texte))
     }
 }
 
@@ -271,23 +305,34 @@ fn kurzfassung(a: &Auswertung) -> String {
     }
 }
 
-impl Vorschau {
-    /// Vorgänge auf einer Kopie anwenden und die ungünstigste Entnahmestelle
-    /// je Strang vorher und nachher nennen.
-    pub fn neu(liste: &[Vorgang], doc: &Doc, alt: &Book) -> R<Self> {
-        let (book, mut text) = Vorgang::alle(liste, doc, alt)?;
-        let vorher = auswerten(doc, alt);
-        for n in auswerten(doc, &book) {
+/// Ungünstigste Entnahmestelle je Strang vorher und nachher.
+pub(super) fn gegenueber(vorher: &[Auswertung], nachher: &[Auswertung]) -> Vec<String> {
+    nachher
+        .iter()
+        .map(|n| {
             let v = vorher
                 .iter()
                 .find(|v| v.netz.strang == n.netz.strang)
                 .map_or_else(|| "nicht vorhanden".to_string(), kurzfassung);
-            let neu = kurzfassung(&n);
-            text.push_str(&if v == neu {
-                format!("\n{} · unverändert: {neu}", n.netz.name)
+            let neu = kurzfassung(n);
+            if v == neu {
+                format!("{} · unverändert: {neu}", n.netz.name)
             } else {
-                format!("\n{} · bisher: {v} · neu: {neu}", n.netz.name)
-            });
+                format!("{} · bisher: {v} · neu: {neu}", n.netz.name)
+            }
+        })
+        .collect()
+}
+
+impl Vorschau {
+    /// Vorgänge auf einer Kopie anwenden und die ungünstigste Entnahmestelle
+    /// je Strang vorher und nachher nennen.
+    pub fn neu(liste: &[Vorgang], doc: &Doc, alt: &Book) -> R<Self> {
+        let (book, texte) = Vorgang::alle(liste, doc, alt)?;
+        let mut text = texte.join(" · ");
+        for z in gegenueber(&auswerten(doc, alt), &auswerten(doc, &book)) {
+            text.push('\n');
+            text.push_str(&z);
         }
         Ok(Self { book, text })
     }
@@ -300,10 +345,21 @@ impl crate::app::Plan {
     }
     /// Vorgänge als einen zurücknehmbaren Schritt übernehmen.
     pub(crate) fn trinkwasser_ausfuehren(&mut self, liste: &[Vorgang]) -> R<String> {
-        let (book, text) = Vorgang::alle(liste, &self.doc, &self.book)?;
+        if self.proposal.is_some() {
+            return Err("Zuerst die Planvorschau abschließen.".into());
+        }
+        let (book, texte) = Vorgang::alle(liste, &self.doc, &self.book)?;
+        let text = texte.join(" · ");
         self.try_commit_all(self.doc.clone(), book, false)?;
         self.note(format!("{text}. Strg+Z nimmt es zurück."), false);
         Ok(text)
+    }
+    /// Vorschlag des Agenten als JSON-Liste. Er landet als Vorschau im
+    /// Fenster und wird erst dort übernommen.
+    pub(crate) fn trinkwasser_vorschlag(&mut self, text: &str) -> R<()> {
+        let liste: Vec<Vorgang> = serde_json::from_str(text)
+            .map_err(|e| format!("Trinkwasservorschlag unlesbar: {e}"))?;
+        self.trinkwasser_vormerken(liste)
     }
     /// Eingang für den Agenten: derselbe Vorgang als JSON.
     pub(crate) fn trinkwasser_json(&mut self, text: &str) -> R<String> {

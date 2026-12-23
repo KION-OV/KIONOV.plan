@@ -491,6 +491,7 @@ impl Plan {
         let mut e = std::mem::take(&mut self.network);
         let mut close = false;
         let mut ok = false;
+        let mut wasser = false; // SAN-01
         let w = crate::bereich::breite(c, 676.);
         let h = crate::bereich::hoehe(c, eframe::egui::Id::new("network.editor"), 244., 265.);
         let modal=crate::bereich::show(c, eframe::egui::Id::new("network.editor"),|ui|{
@@ -513,6 +514,8 @@ impl Plan {
             ui.horizontal(|ui|{
                 ui.selectable_value(&mut e.drawing,false,"Auswahl");
                 if ui.selectable_value(&mut e.drawing,true,"Zeichnen").clicked(){e.view=0;}
+                // SAN-01
+                wasser=ui.add_enabled(!e.pending(),Button::new(if w < 740. { "Trinkwasser" } else { "Trinkwassernetz" })).on_hover_text("Druckverlust, Fließweg und ungünstigste Entnahmestelle").on_disabled_hover_text("Zuerst das Netz übernehmen oder den Entwurf verwerfen.").clicked();
                 ui.separator();ui.label(txt(format!("{} Punkte   ·   {} Strecken   ·   {:.2} m   ·   {} zu prüfen",e.draft.points.len(),e.draft.links.len(),q.length,q.errors.len())));
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
                     undo=ui.add_enabled(!e.previous.is_empty(),Button::new("Zurück")).clicked();
@@ -544,6 +547,11 @@ impl Plan {
                 }
             }
         });
+        if wasser {
+            self.run_entry_action(crate::einstieg::Action::Trinkwassernetz);
+            c.request_repaint();
+            return;
+        }
         if ok {
             match self.finish_network(&e) {
                 Ok(()) => {

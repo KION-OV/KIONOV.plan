@@ -97,6 +97,23 @@ impl Network {
         self.validate()?;
         Ok(id)
     }
+
+    /// Durchfluss in l/h und Gleichzeitigkeit einer Entnahmestelle.
+    pub(crate) fn entnahme_menge(
+        &mut self,
+        id: u32,
+        menge: f64,
+        gleichzeitigkeit: f64,
+    ) -> Result<(), String> {
+        let n = self
+            .points
+            .get_mut(&id)
+            .filter(|n| n.s == Water && n.role == Tap)
+            .ok_or_else(|| format!("Entnahmestelle {id} fehlt im Leitungsnetz."))?;
+        n.load = Some(menge);
+        n.factor = gleichzeitigkeit;
+        self.validate()
+    }
 }
 
 /// Synthetisches Netz der Prüffälle im Modell: Übergabe, zwei Abzweige und
@@ -128,6 +145,13 @@ pub(crate) fn pruefnetz(b: &Book) -> Network {
 impl Network {
     pub(crate) fn probe_menge(&mut self, id: u32, menge: Option<f64>) {
         self.points.get_mut(&id).unwrap().load = menge;
+    }
+    pub(crate) fn probe_gewicht(&self, id: u32) -> (Option<f64>, f64) {
+        let n = &self.points[&id];
+        (n.load, n.factor)
+    }
+    pub(crate) fn probe_verbinden(&mut self, a: u32, b: u32, book: &Book) -> u32 {
+        self.connect(a, b, book).unwrap()
     }
     pub(crate) fn probe_entfernen(&mut self, id: u32) {
         self.detach(id);

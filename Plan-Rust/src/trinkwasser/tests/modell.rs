@@ -8,7 +8,11 @@ use crate::netze::trinkwasser::{pruefnetz, straenge};
 use eframe::egui::Context;
 
 fn plan() -> Box<Plan> {
-    let mut p = Box::new(Plan::new(&Context::default()));
+    plan_in(&Context::default())
+}
+/// Beispielhaus mit Prüfnetz, gezeichnet in `c`.
+pub(super) fn plan_in(c: &Context) -> Box<Plan> {
+    let mut p = Box::new(Plan::new(c));
     p.load_project(
         crate::beispiel::haus(),
         Book::default(),
@@ -21,7 +25,7 @@ fn plan() -> Box<Plan> {
     p
 }
 /// Alle Kennwerte des Prüfnetzes als Vorgänge.
-fn eingaben() -> Vec<Vorgang> {
+pub(super) fn eingaben() -> Vec<Vorgang> {
     let mut v = vec![
         Vorgang::Versorgung {
             strang: 1,

@@ -179,6 +179,30 @@ impl Auswertung {
         self.stand.as_ref()?.ergebnisse.get(schritt)?.gueltig()
     }
 
+    /// Grund, aus dem ein Schritt kein Ergebnis hat.
+    pub fn fehler(&self, schritt: &str) -> Option<&str> {
+        match &self.stand.as_ref()?.ergebnisse.get(schritt)?.zustand {
+            Zustand::Fehler { meldung } => Some(meldung.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Strecken, deren Durchfluss auf einem Wert ohne passende Quelle beruht.
+    pub fn unbelegt(&self, k: &Kennwerte) -> BTreeSet<u32> {
+        let angabe = k.straenge.get(&self.netz.strang);
+        let mut out = BTreeSet::new();
+        for (id, p) in self.netz.entnahmen() {
+            let belegt = angabe
+                .and_then(|a| a.entnahmen.get(&id))
+                .and_then(|a| a.durchfluss.as_ref())
+                .is_some_and(|b| b.passt(p));
+            if !belegt {
+                out.extend(self.ordnung.weg(&self.netz, id));
+            }
+        }
+        out
+    }
+
     /// Entnahmestelle mit der kleinsten Reserve. Fehlt, solange auch nur eine
     /// Entnahmestelle nicht gerechnet ist.
     pub fn unguenstigste(&self) -> Option<Zeile> {
