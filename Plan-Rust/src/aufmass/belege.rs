@@ -9,6 +9,7 @@ use crate::{
 type R<T> = Result<T, String>;
 const BAD: &str = "Bauteilbezug, Messquelle oder Verlauf der Eigenschaften ist nicht schlüssig.";
 const LIMIT: usize = 100_000;
+pub(crate) mod auskunft; // KI-09
 mod bericht;
 pub(crate) mod dialog;
 mod eingabe;
