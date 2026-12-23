@@ -184,7 +184,7 @@ pub(super) fn check(all: &[Issue]) -> Result<(), String> {
     }
     Ok(())
 }
-fn guid() -> String {
+pub(crate) fn guid() -> String {
     static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seed = format!(
         "{:?}:{}:{}",
@@ -202,7 +202,7 @@ fn guid() -> String {
         &raw[20..32]
     )
 }
-fn utc() -> String {
+pub(crate) fn utc() -> String {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()

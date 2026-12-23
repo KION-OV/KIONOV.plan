@@ -155,6 +155,7 @@ pub struct Plan {
     pub(crate) footing: crate::baukoerper::gruendung::Editor,
     pub phases: crate::phasen::Editor,
     pub references: crate::referenzen::Editor,
+    pub(crate) bcf: crate::bcf::fenster::Fenster,
     pub tech: crate::technik::Workspace,
     pub ifc_view: crate::ifc_modell::Viewer,
     pub ifc_space: bool,
@@ -345,6 +346,7 @@ impl Plan {
             footing: Default::default(),
             phases: Default::default(),
             references: Default::default(),
+            bcf: Default::default(),
             files: Default::default(),
             bau: Default::default(),
             out: Default::default(),
@@ -1006,6 +1008,7 @@ impl Plan {
         self.footing = Default::default();
         self.phases = Default::default();
         self.references = Default::default();
+        self.bcf = Default::default();
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {

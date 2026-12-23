@@ -382,6 +382,7 @@ impl Plan {
             || self.journal.editing_moves()
             || self.phases.pending()
             || self.references.pending()
+            || self.bcf.pending()
             || self.out.job.is_some()
             || self.out.preview.is_some()
             || self.proposal.is_some()

@@ -22,6 +22,7 @@ mod ausgabetest;
 mod ausschnitt;
 mod baukoerper;
 mod baustelle;
+mod bcf; // IFC-11
 mod bedienung;
 mod beispiel;
 mod bereich;

@@ -357,7 +357,7 @@ impl Plan {
             "umbau"
         } else if self.costs.open {
             "mengen"
-        } else if self.references.open {
+        } else if self.references.open || self.bcf.open {
             "koordination"
         } else if self.analysis.open {
             "analyse"
