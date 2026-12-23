@@ -199,6 +199,10 @@ impl Plan {
                         }
                     }
                 }
+                // BIM-15: Bekleidung oder Pfosten und Riegel vor dieser Wand.
+                if punkt(ui, "Fassade …", "") {
+                    self.fassade_oeffnen(id)
+                }
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }

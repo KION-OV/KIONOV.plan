@@ -517,6 +517,9 @@ pub struct Book {
     // BIM-17: Fußbodenaufbauten, Wand- und Deckenbekleidungen.
     #[serde(default, skip_serializing_if = "crate::ausbau::Innenausbau::is_empty")]
     pub(crate) ausbau: crate::ausbau::Innenausbau,
+    // BIM-15: Bekleidungsraster, Pfosten und Riegel vor Außenwänden.
+    #[serde(default, skip_serializing_if = "crate::fassade::Fassaden::is_empty")]
+    pub(crate) fassaden: crate::fassade::Fassaden,
     // DET-01: offene Detailaufträge nach Modelländerungen.
     #[serde(default, skip_serializing_if = "crate::detailauftrag::Register::is_empty")]
     pub(crate) detailauftraege: crate::detailauftrag::Register,
@@ -788,6 +791,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.oeffnungen.pruefe(doc, book)?; // BIM-14
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
+    book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01
     book.freiraeume.pruefe()?; // DET-02
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18

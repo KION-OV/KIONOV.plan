@@ -104,6 +104,7 @@ impl Source {
             cuts: b.cuts.clone(),
             site: b.site.clone(),
             decken: b.decken.clone(),
+            fassaden: b.fassaden.clone(), // BIM-15
             ..Book::default()
         };
         Self {
@@ -147,6 +148,7 @@ impl Source {
                 ))
             && self.book.site == p.book.site
             && self.book.decken == p.book.decken
+            && self.book.fassaden == p.book.fassaden // BIM-15
     }
     fn preview_worthwhile(&self) -> bool {
         if self.single {
