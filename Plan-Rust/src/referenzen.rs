@@ -269,6 +269,9 @@ pub struct Editor {
     discard: bool,
     transfer: Option<uebernahme::Choice>,
     issue: bcf::Form,
+    pruefung: crate::ids::Pruefung,
+    /// GlobalId des Bauteils, das im Grundriss gezeigt werden soll.
+    sprung: Option<String>,
 }
 struct Job {
     slot: usize,
@@ -521,6 +524,8 @@ impl Plan {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
             settings: self.book.references.clone(),
+            tab: std::mem::take(&mut self.references.tab),
+            pruefung: std::mem::take(&mut self.references.pruefung),
             ..Default::default()
         };
         if self.book.references.sources[0].is_none() && !self.doc.items.is_empty() {
@@ -574,6 +579,15 @@ impl Plan {
         self.note("Referenzlagen im Projekt übernommen.", false);
         Ok(())
     }
+    /// Schließt den Dialog. Die IDS mit Filter und Auswahl bleibt für die
+    /// Rückkehr aus dem Grundriss erhalten, die geladenen Modelle nicht.
+    fn close_references(&mut self, e: Editor) {
+        self.references = Editor {
+            tab: if e.tab == 5 { 5 } else { 0 },
+            pruefung: e.pruefung,
+            ..Default::default()
+        };
+    }
     pub fn references_ui(&mut self, c: &Context) {
         let mut e = std::mem::take(&mut self.references);
         let mut close = false;
@@ -584,16 +598,26 @@ impl Plan {
         let response = crate::bereich::show(c, eframe::egui::Id::new("ifc_referenzen"), |ui| e.body(ui, size, &mut close, &mut save));
         if save {
             match self.finish_references(&e) {
-                Ok(()) => return,
+                Ok(()) => return self.close_references(e),
                 Err(why) => e.error = why,
             }
         }
+        if let Some(guid) = e.sprung.take() {
+            if e.pending() {
+                e.error = "Vor dem Sprung in den Grundriss die Änderungen an den Referenzen übernehmen oder verwerfen.".into();
+            } else {
+                match self.zeige_ifc_bauteil(&guid) {
+                    Ok(()) => return self.close_references(e),
+                    Err(why) => e.error = why,
+                }
+            }
+        }
         if close && was_discard {
-            return;
+            return self.close_references(e);
         }
         if close || response.should_close() {
             if !e.pending() {
-                return;
+                return self.close_references(e);
             }
             e.discard = true;
         }
