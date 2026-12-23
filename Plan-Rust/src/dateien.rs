@@ -379,6 +379,7 @@ impl Plan {
             || self.network.pending()
             || self.elektro.pending()
             || self.luft.pending()
+            || self.heizlast.pending()
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()

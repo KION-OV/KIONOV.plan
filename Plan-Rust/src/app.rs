@@ -204,6 +204,7 @@ pub struct Plan {
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
+    pub(crate) heizlast: crate::heizlast::Fenster, // HEI-01
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
@@ -403,6 +404,7 @@ impl Plan {
             ausbau: Default::default(),
             fassade: Default::default(), // BIM-15
             luft: Default::default(),
+            heizlast: Default::default(), // HEI-01
             barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
@@ -1031,6 +1033,7 @@ impl Plan {
         self.references = Default::default();
         self.bcf = Default::default();
         self.luft = Default::default(); // LUE-03
+        self.heizlast = Default::default(); // HEI-01
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {
