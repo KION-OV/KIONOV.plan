@@ -979,6 +979,16 @@ fn title_block(
     Ok(())
 }
 
+/// BIM-15: geschnittene Fassade 1 m über OK FFB.
+fn fassaden(d: &mut Drawing, doc: &Doc, book: &Book, ix: usize, v: &View) {
+    for t in crate::fassade::ansicht::grundriss(doc, book, ix) {
+        let [a, b, c, e] = t.ecken.map(|p| v.at(p));
+        let [r, g, bl] = t.farbe.map(u32::from);
+        d.path([a, b, c, e], r << 16 | g << 8 | bl, 0.);
+        d.path([a, b, c, e, a], INK, if t.profil { 0.09 } else { 0.12 });
+    }
+}
+
 /// Grundrissausschnitt ohne eigenen Blattrand, für frei platzierte Ansichten.
 pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
     let model = match &book.house {
@@ -1007,6 +1017,7 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
             d.path([a, b, c1, d1, a], INK, 0.12);
         }
     }
+    fassaden(&mut d, doc, book, ix, &v); // BIM-15
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
@@ -1050,6 +1061,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
         }
     }
     let mut blocked = structures(&mut d, model, book, &v, m);
+    fassaden(&mut d, doc, book, ix, &v); // BIM-15
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err(m

@@ -417,6 +417,7 @@ impl Plan {
                 {
                     book.types.copy(i.id, j.id);
                     book.oeffnungen.kopieren(i.id, j.id); // BIM-14
+                    book.freiraeume.kopieren(i.id, j.id); // DET-02
                     if let Some(s) = book.walls.get(&i.id).cloned() {
                         book.walls.insert(j.id, s);
                     }

@@ -52,6 +52,10 @@ impl Plan {
                             "gespeichert"
                         }
                     )));
+                    if let Some(fach) = self.files.fachmodell_text() {
+                        strich(ui);
+                        ui.label(bold(fach, 12.));
+                    }
                     if breit > 980. {
                         strich(ui);
                         ui.label(txt("Lokale Datei")).on_hover_text(

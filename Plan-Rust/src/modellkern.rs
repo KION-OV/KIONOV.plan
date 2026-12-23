@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 mod abbild;
 pub(crate) mod fachansicht;
+pub(crate) mod fachstand; // KOD-02
 mod geometrie;
 mod speicher;
 mod transaktion;

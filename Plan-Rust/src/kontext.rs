@@ -18,6 +18,8 @@ pub(crate) enum Ziel {
     Tragwerk(crate::stuetze::Teil),
     /// Dach nach Index (BIM-13).
     Dach(usize),
+    /// Bewegungsfläche (BAA-01).
+    Bewegung(u32),
     Leer,
 }
 #[derive(Clone, Copy, Debug)]
@@ -142,10 +144,12 @@ impl Plan {
                 // BIM-11: Auch über einer Decke lässt sich der Raum als Luftraum wählen.
                 self.kontext_teilgeschoss_bei(ui, m.punkt);
                 self.kontext_ausbau(ui, m.punkt); // BIM-17
+                self.kontext_bewegung_raum(ui, m.punkt); // BAA-01
             }
             Ziel::Text(id) => self.kontext_text(ui, id),
             Ziel::Tragwerk(t) => self.kontext_tragwerk(ui, t),
             Ziel::Dach(ix) => self.kontext_dach(ui, ix, m.punkt),
+            Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),
         }
     }
@@ -199,6 +203,10 @@ impl Plan {
                         }
                     }
                 }
+                // BIM-15: Bekleidung oder Pfosten und Riegel vor dieser Wand.
+                if punkt(ui, "Fassade …", "") {
+                    self.fassade_oeffnen(id)
+                }
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }
@@ -235,6 +243,7 @@ impl Plan {
                     if neu != i {
                         self.execute(&[Op::Set { item: neu }]);
                     }
+                    self.kontext_bewegung_tuer(ui, &i, m.punkt); // BAA-01
                 }
                 ui.separator();
                 if punkt(ui, "Maße in der Ansicht …", "") {
@@ -394,6 +403,8 @@ impl Plan {
                 self.open_rooms()
             }
             self.kontext_ausbau(ui, p); // BIM-17
+            self.kontext_luft(ui, p); // LUE-03
+            self.kontext_bewegung_raum(ui, p); // BAA-01
         }
         // BIM-11: Raum als Luftraum oder Teilgeschoss, vorhandene Bereiche ändern.
         let kontur = raum.map(|r| r.punkte.clone());

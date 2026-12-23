@@ -92,7 +92,7 @@ fn put16(b: &mut Vec<u8>, n: usize) {
 fn put(b: &mut Vec<u8>, n: usize) {
     b.extend_from_slice(&(n as u32).to_le_bytes())
 }
-pub(super) fn zip(files: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>, String> {
+pub(crate) fn zip(files: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>, String> {
     let count = files.len();
     if count > 600 {
         return Err("Zu viele BCF-Einträge.".into());
@@ -138,7 +138,7 @@ pub(super) fn zip(files: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
-pub(super) fn unzip(data: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
+pub(crate) fn unzip(data: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
     if data.len() > LIMIT || data.len() < 22 {
         return Err("BCF-Paket leer oder größer als 32 MiB.".into());
     }

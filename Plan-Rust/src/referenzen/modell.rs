@@ -204,7 +204,6 @@ pub(super) struct Element {
     pub name: String,
     pub ty: String,
     pub attrs: BTreeMap<String, Value>,
-    pub types: BTreeMap<String, String>,
     pub tri: Vec<[V; 3]>,
     pub pose: Option<Pose>,
     pub center: V,
@@ -257,6 +256,8 @@ pub(super) struct Model {
     pub schema: String,
     pub records: BTreeMap<String, Element>,
     pub warnings: Vec<String>,
+    /// Sachangaben für die IDS-Prüfung. Ein Fehler sperrt nur diese Prüfung.
+    pub fakten: Result<std::sync::Arc<crate::ids::Modell>, String>,
 }
 pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
     let inv = crate::ifc_check::read(&bytes)?;
@@ -340,12 +341,7 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
             "IFCPROPERTYSINGLEVALUE" => {
                 if matches!(t.get(3), None | Some(Token::Null)) {
                     if let Some(v) = t.get(2).and_then(|v| val(v, scale)) {
-                        let ty = if let Some(Token::TypedValue(ty, _)) = t.get(2) {
-                            String::from_utf8_lossy(ty).to_uppercase()
-                        } else {
-                            String::new()
-                        };
-                        values.insert(step, (text(t.first()), v, ty));
+                        values.insert(step, (text(t.first()), v));
                     }
                 } else {
                     unhandled += 1;
@@ -427,13 +423,12 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
         for set in props {
             if let Some((name, keys)) = sets.get(&set) {
                 for k in keys {
-                    if let Some((key, value, ty)) = values.get(k) {
+                    if let Some((key, value)) = values.get(k) {
                         total += 1;
                         if total > 250_000 {
                             return Err("Zu viele IFC-Eigenschaften für den Vergleich.".into());
                         }
                         obj.attrs.insert(format!("{name}.{key}"), value.clone());
-                        obj.types.insert(format!("{name}.{key}"), ty.clone());
                     }
                 }
             }
@@ -456,7 +451,9 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
             "{unhandled} Einzelwerte mit eigener Einheit ausgelassen."
         ))
     }
+    let fakten = crate::ids::Modell::lesen(&bytes, stop).map(std::sync::Arc::new);
     Ok(Model {
+        fakten,
         schema: inv.schema,
         unit: scene.unit.label.into(),
         records,

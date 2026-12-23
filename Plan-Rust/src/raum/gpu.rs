@@ -12,6 +12,7 @@ use std::sync::{
 use w::util::DeviceExt;
 
 pub(super) mod cache;
+mod flaechen;
 pub(super) mod instanzen;
 pub(super) mod kennung;
 mod mesh;
@@ -45,7 +46,7 @@ pub(super) struct Stats {
     pub updated: AtomicU64,
     pub bytes: AtomicU64,
     pub slices: AtomicU64,
-    metrics: Mutex<[u64; 7]>,
+    metrics: Mutex<[u64; 9]>,
     pub candidates: AtomicU64,
     pub submitted: AtomicU64,
     pub draws: AtomicU64,
@@ -57,26 +58,24 @@ pub(super) struct Stats {
     picking: kennung::Picking,
 }
 impl Stats {
-    pub(super) fn amounts(&self) -> [u64; 7] {
+    pub(super) fn amounts(&self) -> [u64; 9] {
         self.metrics.lock().map(|n| *n).unwrap_or_default()
     }
     fn store(&self, m: &Mesh) {
-        use std::mem::{size_of, size_of_val};
-        let common = size_of_val(m.faces.as_slice())
-            + size_of_val(m.glass.as_slice())
-            + size_of_val(m.overlays.as_slice());
-        let solo = size_of_val(m.bodies.as_slice());
-        let old = m.shared.original_count() * size_of::<mesh::Body>();
-        let shared = m.shared.bytes();
+        let need = m.need();
+        let old = (m.shared.original_count() * BODY_STRIDE) as u64;
+        let shared = m.shared.bytes() as u64;
         if let Ok(mut a) = self.metrics.lock() {
             *a = [
-                (solo + old + common) as u64,
-                (solo + shared + common) as u64,
+                need.total() - shared + old,
+                need.total(),
                 m.shared.groups.len() as u64,
                 m.shared.placed.len() as u64,
                 m.shared.original_count() as u64,
-                old as u64,
-                shared as u64,
+                old,
+                shared,
+                m.faces.indices.len() as u64,
+                need.points + need.indices,
             ];
         }
     }
@@ -221,6 +220,8 @@ struct Buffers {
     placed: Option<Batch>,
     groups: Vec<instanzen::Family>,
     mesh: Option<Batch>,
+    corners: Option<w::Buffer>,
+    patches: Vec<flaechen::Patch>,
     glass: Option<Batch>,
     overlays: Option<Batch>,
     // Sortiert nach dem kleinsten noch lesbaren Bildmaßstab; bei Zoom werden
@@ -259,7 +260,15 @@ impl Buffers {
             prototype: Batch::new(d, "KIONOV · Bauteilnetze", &m.shared.points),
             placed: Batch::new(d, "KIONOV · Einbauten", &m.shared.placed),
             groups: m.shared.groups,
-            mesh: Batch::new(d, "KIONOV · Platten und Freiform", &m.faces),
+            mesh: Batch::new(d, "KIONOV · Platten und Freiform", &m.faces.points),
+            corners: (!m.faces.indices.is_empty()).then(|| {
+                d.create_buffer_init(&w::util::BufferInitDescriptor {
+                    label: Some("KIONOV · Ecken der Flächen"),
+                    contents: bytemuck::cast_slice(&m.faces.indices),
+                    usage: w::BufferUsages::INDEX,
+                })
+            }),
+            patches: m.faces.patches,
             glass: Batch::new(d, "KIONOV · Glas", &m.glass),
             overlays: Batch::new(d, "KIONOV · Linien und Technik", &m.overlays),
             ranges: m.ranges,

@@ -261,6 +261,25 @@ impl Site {
         points.iter().map(|&p| surface.height(&tin,p).map(|h|h-self.datum)
             .ok_or_else(||"Gründung außerhalb der Geländeaufnahme.".to_owned())).collect()
     }
+    /// CAD-12 · Freiformreferenz in Projektlage: Quelle, Punkte und Dreiecke.
+    /// Umlaufsinn wie bei den Profilkörpern, auch bei gespiegelter Quelle.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn freiform(&self) -> Option<(String, Vec<[f64; 3]>, Vec<[usize; 3]>)> {
+        let f = self.free.as_ref()?;
+        let [a, b, c] = [0, 1, 2].map(|i| {
+            let m = f.meta.matrix[i];
+            [m[0], m[1], m[2]]
+        });
+        let gespiegelt = dot(a, normal([0.; 3], b, c)) < 0.;
+        Some((
+            f.meta.source.clone(),
+            (0..f.nodes.len()).map(|i| f.world(i)).collect(),
+            f.triangles
+                .iter()
+                .map(|&[a, b, c]| if gespiegelt { [a, c, b] } else { [a, b, c] })
+                .collect(),
+        ))
+    }
     pub(crate) fn mesh(&self) -> Vec<Face> {
         let mut out = Vec::new();
         if self.show_land {

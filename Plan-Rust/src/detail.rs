@@ -517,12 +517,45 @@ pub struct Book {
     // BIM-17: Fußbodenaufbauten, Wand- und Deckenbekleidungen.
     #[serde(default, skip_serializing_if = "crate::ausbau::Innenausbau::is_empty")]
     pub(crate) ausbau: crate::ausbau::Innenausbau,
+    // BIM-15: Bekleidungsraster, Pfosten und Riegel vor Außenwänden.
+    #[serde(default, skip_serializing_if = "crate::fassade::Fassaden::is_empty")]
+    pub(crate) fassaden: crate::fassade::Fassaden,
     // DET-01: offene Detailaufträge nach Modelländerungen.
     #[serde(default, skip_serializing_if = "crate::detailauftrag::Register::is_empty")]
     pub(crate) detailauftraege: crate::detailauftrag::Register,
+    // DET-02: eingegebene Freiräume je Fenster. Die Kanten daraus werden berechnet.
+    #[serde(default, skip_serializing_if = "crate::anschlusskante::Freiraeume::is_empty")]
+    pub(crate) freiraeume: crate::anschlusskante::Freiraeume,
     // BIM-18: Befund der Bestandswände und Schäden.
     #[serde(default, skip_serializing_if = "crate::bestand::Bestand::is_empty")]
     pub(crate) bestand: crate::bestand::Bestand,
+    // AUF-15: Bauteilkandidaten aus dem Laserscan.
+    #[serde(default, skip_serializing_if = "crate::laserscan::kandidaten::Kandidaten::is_empty")]
+    pub(crate) kandidaten: crate::laserscan::kandidaten::Kandidaten,
+    // CAD-12: Abgaben an Blender und zurückgenommene Varianten.
+    #[serde(default, skip_serializing_if = "crate::blender::Austausch::is_empty")]
+    pub(crate) blender: crate::blender::Austausch,
+    // EUR-03: Regelprofile, Auswahl und eingefrorene Regelstände.
+    #[serde(default, skip_serializing_if = "crate::regelwerk::Regelwerk::is_empty")]
+    pub(crate) regelwerk: crate::regelwerk::Regelwerk,
+    // ELT-04: Stromkreise, Phasen und belegte Gleichzeitigkeiten.
+    #[serde(default, skip_serializing_if = "crate::elektro::Elektro::is_empty")]
+    pub(crate) elektro: crate::elektro::Elektro,
+    // LUE-03: Luftmengen je Raum und Überströmwege.
+    #[serde(default, skip_serializing_if = "crate::lueftung::Lueftung::is_empty")]
+    pub(crate) lueftung: crate::lueftung::Lueftung,
+    // SAN-01: Kennwerte zum Trinkwassernetz mit Quellen.
+    #[serde(default, skip_serializing_if = "crate::trinkwasser::Kennwerte::is_empty")]
+    pub(crate) trinkwasser: crate::trinkwasser::Kennwerte,
+    // REG-01: Regenspende, Abflussbeiwerte, Rinnen und Fallrohre.
+    #[serde(default, skip_serializing_if = "crate::regenwasser::Entwaesserung::is_empty")]
+    pub(crate) regenwasser: crate::regenwasser::Entwaesserung,
+    // BRA-01: Brandabschnitte und Belege zum Feuerwiderstand.
+    #[serde(default, skip_serializing_if = "crate::brandschutz::Brandschutz::is_empty")]
+    pub(crate) brandschutz: crate::brandschutz::Brandschutz,
+    // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
+    #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
+    pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -584,6 +617,7 @@ impl Book {
         self.feet.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.thresholds.retain(|id,_| all.get(id)==Some(&Kind::Door));
         self.oeffnungen.abgleichen(&all); // BIM-14
+        self.freiraeume.abgleichen(&all); // DET-02
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.windows
             .retain(|id, _| all.get(id) == Some(&Kind::Window));
@@ -603,6 +637,14 @@ impl Book {
             if let Some(v) = self.windows.get(&i.id) {
                 out.windows.insert(i.id, v.clone());
             }
+            // DET-02: Fenstertyp und Freiräume bestimmen die Anschlusskanten mit.
+            if let Some(v) = self.oeffnungen.zu(i.id) {
+                out.oeffnungen.0.insert(i.id, v.clone());
+            }
+        }
+        out.freiraeume = self.freiraeume.auszug(b.members.iter().map(|i| i.id));
+        if let Some(form) = self.volumes.forms.0.get(&b.wall) {
+            out.volumes.forms.0.insert(b.wall, form.clone());
         }
         out
     }
@@ -773,8 +815,18 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.oeffnungen.pruefe(doc, book)?; // BIM-14
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
+    book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01
+    book.freiraeume.pruefe()?; // DET-02
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
+    book.blender.pruefe()?; // CAD-12
+    book.regelwerk.pruefe()?; // EUR-03
+    book.elektro.pruefe()?; // ELT-04
+    book.lueftung.pruefe()?; // LUE-03
+    book.trinkwasser.pruefe()?; // SAN-01
+    book.regenwasser.pruefe()?; // REG-01
+    book.brandschutz.pruefe()?; // BRA-01
+    book.barrierefrei.pruefe()?; // BAA-01
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;
@@ -796,6 +848,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.media.validate()?;
     book.survey.validate_media(&book.media)?;
     book.scans.validate(&book.media)?;
+    book.kandidaten.pruefe(&book.scans)?; // AUF-15
     book.stock.validate(&book.media)?;
     book.images.validate(&book.media)?;
     book.bridges.validate()?;

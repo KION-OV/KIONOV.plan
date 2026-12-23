@@ -349,6 +349,7 @@ impl Receipt {
         d.items.extend(extra);
         for (&old, &new) in &v.copies {
             book.types.copy(old, new);
+            book.freiraeume.kopieren(old, new); // DET-02
             if let Some(foot) = p.book.feet.get(&old) { book.feet.insert(new, *foot); }
             if let Some(s) = p.book.walls.get(&old) {
                 book.walls.insert(new, s.clone());

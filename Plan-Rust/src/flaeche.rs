@@ -862,11 +862,14 @@ impl Plan {
         let grouped = can
             && self.tool == Tool::Select
             && !self.text_vorrang(ui, o)
+            && !self.bewegung_vorrang(ui, o) // BAA-01
             && self.group_pointer(ui, &resp, raw, q, hit, o);
         // BIM-12: Deckenwerkzeug und Wahl einer Decke.
         let decke = can && !grouped && (self.ausbau_bereich_eingabe(ui, &resp, q) || self.decke_eingabe(ui, &resp, raw, q, hit)); // BIM-17: freier Ausbaubereich
         // CAD-14: Textwerkzeug, Wahl, Verschieben und Inline-Bearbeitung.
         let text = can && !grouped && !decke && self.text_eingabe(ui, &resp, raw, q, hit, o);
+        // BAA-01: Bewegungsfläche wählen und direkt verschieben.
+        let text = text || (can && !grouped && !decke && self.bewegung_eingabe(ui, &resp, raw, o));
         // CAD-13: Stützen und Träger setzen und wählen.
         let stuetze = can && !grouped && !decke && !text && self.stuetze_eingabe(ui, &resp, raw, q, hit);
         // BIM-16: Treppenwerkzeug mit Formen und Feldeingabe.
@@ -1035,6 +1038,7 @@ impl Plan {
         }
         self.decken_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.ausbau_zeichnen(&p, o, scale); // BIM-17
+        self.fassaden_zeichnen(&p, o, scale); // BIM-15
         self.dach_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
@@ -1043,6 +1047,9 @@ impl Plan {
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
+        self.luft_zeichnen(&p, o, scale); // LUE-03
+        self.brandschutz_zeichnen(&p, o, scale); // BRA-01
+        self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
             self.furniture_marks(&p, self.book.index(), o, scale);

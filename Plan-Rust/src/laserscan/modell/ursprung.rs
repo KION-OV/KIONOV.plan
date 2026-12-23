@@ -537,6 +537,30 @@ impl Archive {
             })
             .map(|v| v.recipe.transform.clone())
     }
+    /// AUF-15: Messkoordinate im Plan, wenn aus diesem Scan im aktiven
+    /// Geschoss schon ein Raum übernommen wurde.
+    pub(in crate::laserscan) fn lage(
+        &self,
+        scan: &str,
+        frame: &Frame,
+        b: &Book,
+        [x, y, z]: Xyz,
+    ) -> Option<Xyz> {
+        self.0
+            .iter()
+            .rev()
+            .map(|v| &v.0.snapshot)
+            .find(|v| {
+                v.basis.scan.hash == scan
+                    && v.basis.frame == *frame
+                    && v.level == b.identity.part("storey", b.index())
+            })
+            .map(|v| {
+                let t = &v.recipe.transform;
+                let p = t.map([x, y]);
+                [p.x, p.y, z + t.z]
+            })
+    }
     pub(super) fn exists(&self, pack: &Bundle, i: usize, b: &Book) -> bool {
         let a = &pack.rooms[i];
         self.0.iter().map(|r| &r.0.snapshot).any(|s| {

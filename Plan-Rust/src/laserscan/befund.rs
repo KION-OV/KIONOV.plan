@@ -11,6 +11,12 @@ pub(super) fn example(pr: &Progress) -> Result<Scene> {
 pub(super) fn apartment(pr: &Progress) -> Result<Scene> {
     sample("Wohnung.ply", aufmasskern::bestand::beispiel::rooms(), pr)
 }
+/// AUF-15: künstlicher Technikraum mit Stützen, Unterzug und Leitungen.
+#[cfg(test)]
+pub(super) fn tragwerk(pr: &Progress) -> Result<Scene> {
+    let szene = aufmasskern::kandidaten::beispiel::Szene::default();
+    sample("Technikraum.ply", szene.punkte(), pr)
+}
 fn sample(name: &str, points: Vec<Point>, pr: &Progress) -> Result<Scene> {
     let mut bytes=format!("ply\nformat binary_little_endian 1.0\nelement vertex {}\nproperty double x\nproperty double y\nproperty double z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n",points.len()).into_bytes();
     for p in points {

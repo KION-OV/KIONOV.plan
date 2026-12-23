@@ -13,7 +13,7 @@ pub(super) const MAX_PROJECT: usize = 128 * 1024 * 1024;
 pub(super) const MAX_ROW: usize = 4096;
 pub(super) const MAX_BODY: usize = 256 * 1024 * 1024;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {
     pub floor: u32,
     pub local: u32,

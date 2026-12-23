@@ -339,7 +339,7 @@ impl Plan {
         self.tech.open || self.out.open || self.st.open || self.ng.open || self.section.open
     }
     pub(crate) fn active_zone(&self) -> &'static str {
-        if self.entry.startseite() || self.structure.open || self.journal.open {
+        if self.entry.startseite() || self.structure.open || self.journal.open || self.regeln.open {
             "projekt"
         } else if self.survey.open
             || self.recordings.open
@@ -357,7 +357,7 @@ impl Plan {
             "umbau"
         } else if self.costs.open {
             "mengen"
-        } else if self.references.open {
+        } else if self.references.open || self.bcf.open {
             "koordination"
         } else if self.analysis.open {
             "analyse"
@@ -365,7 +365,7 @@ impl Plan {
             "baustelle"
         } else if self.sheets.open {
             "ausgabe"
-        } else if self.tech.open || self.network.open {
+        } else if self.tech.open || self.network.open || self.elektro.open {
             "ausbau"
         } else if self.out.open {
             "ausgabe"
@@ -521,6 +521,10 @@ impl Plan {
             if ui.button("Fachmodell in 3D").on_hover_text("Modell so ansehen wie in den anderen KIONOV-Programmen").clicked() {
                 ui.close_menu();
                 self.fachansicht_oeffnen();
+            }
+            if ui.button("Fachmodelle …").on_hover_text("Schreibrechte und Veröffentlichung je Fachmodell").clicked() {
+                ui.close_menu();
+                self.open_fachmodelle();
             }
             if ui.button("PDF, IFC und Listen …").clicked() {
                 ui.close_menu();

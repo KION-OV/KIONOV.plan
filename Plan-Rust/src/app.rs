@@ -134,8 +134,10 @@ pub struct Plan {
     pub(crate) part_dialog:Option<(String,crate::library::picker::Picker)>,
     pub analysis: crate::analyse::Editor,
     pub office: crate::buero::Editor,
+    pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
     pub costs: crate::kosten::Editor,
     pub site: crate::gelaende::Editor,
+    pub(crate) blender: crate::blender::Editor, // CAD-12
     pub(crate) grading: crate::gelaende::erdarbeit::Editor,
     pub(crate) land_tools: Option<Box<crate::gelaende::erdarbeit::hanghaus::formen::Editor>>,
     pub(crate) survey_frame: crate::vermessung::dialog::Editor,
@@ -151,10 +153,12 @@ pub struct Plan {
     pub(crate) bridges: crate::uebergaenge::dialog::Editor,
     pub sheets: crate::planbuch::Editor,
     pub network: crate::netze::Editor,
+    pub(crate) elektro: crate::elektro::Editor, // ELT-04
     pub volumes: crate::baukoerper::Editor,
     pub(crate) footing: crate::baukoerper::gruendung::Editor,
     pub phases: crate::phasen::Editor,
     pub references: crate::referenzen::Editor,
+    pub(crate) bcf: crate::bcf::fenster::Fenster,
     pub tech: crate::technik::Workspace,
     pub ifc_view: crate::ifc_modell::Viewer,
     pub ifc_space: bool,
@@ -198,10 +202,14 @@ pub struct Plan {
     pub(crate) decke: crate::platte::decke::werkzeug::Werkzeug,
     pub(crate) stuetze: crate::stuetze::werkzeug::Werkzeug,
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
+    pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
+    pub(crate) luft: crate::lueftung::Fenster, // LUE-03
+    pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
+    pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -324,6 +332,7 @@ impl Plan {
             part_dialog:None,
             analysis: Default::default(),
             office: Default::default(),
+            regeln: Default::default(), // EUR-03
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -338,13 +347,16 @@ impl Plan {
             camera: Default::default(),
             scans: Default::default(),
             photos: Default::default(),
+            blender: Default::default(), // CAD-12
             bridges: Default::default(),
             sheets: Default::default(),
             network: Default::default(),
+            elektro: Default::default(), // ELT-04
             volumes: Default::default(),
             footing: Default::default(),
             phases: Default::default(),
             references: Default::default(),
+            bcf: Default::default(),
             files: Default::default(),
             bau: Default::default(),
             out: Default::default(),
@@ -389,8 +401,12 @@ impl Plan {
             decke: Default::default(),
             stuetze: Default::default(),
             ausbau: Default::default(),
+            fassade: Default::default(), // BIM-15
+            luft: Default::default(),
+            barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
+            brandschutz: Default::default(), // BRA-01
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -771,6 +787,9 @@ impl Plan {
                 g.validate()?
             }
         }
+        if book.blender != before.blender {
+            book.blender.pruefe()?; // CAD-12
+        }
         if book.cameras != before.cameras {
             book.cameras.validate()?;
         }
@@ -976,8 +995,10 @@ impl Plan {
         self.files.reset_project();
         self.entry = Default::default();
         self.join = Default::default();
+        self.barrierefrei = Default::default(); // BAA-01
         self.rooms = Default::default();
         self.types = Default::default();
+        self.fassade = Default::default(); // BIM-15
         self.constraints = Default::default();
         self.field = Default::default();
         self.help_open = false;
@@ -985,6 +1006,7 @@ impl Plan {
         self.part_dialog=None;
         self.analysis = Default::default();
         self.office = Default::default();
+        self.regeln = Default::default(); // EUR-03
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();
@@ -1002,10 +1024,13 @@ impl Plan {
         self.bridges = Default::default();
         self.sheets = Default::default();
         self.network = Default::default();
+        self.elektro = Default::default(); // ELT-04
         self.volumes = Default::default();
         self.footing = Default::default();
         self.phases = Default::default();
         self.references = Default::default();
+        self.bcf = Default::default();
+        self.luft = Default::default(); // LUE-03
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {
@@ -1037,6 +1062,7 @@ impl Plan {
         self.former = Default::default();
         self.reshape = Default::default();
         self.cutter = Default::default();
+        self.blender = Default::default(); // CAD-12
         self.grips = Default::default();
         self.families = Default::default();
         self.furnishing = Default::default();

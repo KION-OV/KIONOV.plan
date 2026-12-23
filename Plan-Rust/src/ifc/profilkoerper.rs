@@ -132,7 +132,7 @@ impl File {
                 }
                 write!(faces, "({},{},{})", a + 1, c + 1, b + 1).unwrap()
             }
-            let vertices = self.entity(format!("IFCCARTESIANPOINTLIST3D(({points}))"));
+            let vertices = self.point_list(&points);
             let body = self.entity(format!(
                 "IFCTRIANGULATEDFACESET(#{vertices},$,.T.,({faces}),$)"
             ));

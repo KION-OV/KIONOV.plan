@@ -14,6 +14,14 @@ Das Fachmodell stammt aus `BuildingModel::index` und `Image::from_model`. Die Re
 
 Die Fachansicht zeigt die für die Übergabe unterstützten Formen. Bei fehlender eindeutiger Geometrie, beispielsweise an einer gewendelten Treppe, gibt es einen Hinweis. Für die vollständige Bearbeitung und Möbeldetails dient weiterhin die CAD-Ansicht. Eine Übereinstimmung der Modellprüfwerte bestätigt ausschließlich den gemeinsamen Anzeigeumfang.
 
+## Übernahme von 0.2.6
+
+Am 23. Dezember 2026 wurde die eingebettete Bibliothek mit deren Übernahmewerkzeug von 0.2.1 (`4c57991`) auf 0.2.6 (`342db47`) gehoben. Die Prüfsummen aller Paketdateien stimmen mit dem Commit überein. Weitere Abhängigkeiten kamen nicht hinzu, und die Versionen von egui, eframe und wgpu sind unverändert.
+
+Der Quellvergleich zeigt keine entfernte oder geänderte öffentliche Signatur. Die von PLAN verwendeten Strukturen `Uniform`, `Visual` und `Config`, die Kamera, die CPU-Leinwand und die Übergabe über `plan::Grundlage` haben dieselben Felder. Der CAD-Arbeitsplatz zeichnet weiter mit seinem eigenen Shader `plan.wgsl`, dessen Kamerablock zum unveränderten `Uniform` passt. Im Shader der Bibliothek kamen nur Kommentare hinzu. Der Code in PLAN musste deshalb nicht angepasst werden.
+
+Eine Änderung wirkt sich im Fachmodell aus. Liegt eine Ecke genau auf der Schnittebene, entsteht beim CPU-Bild kein doppelter Eckpunkt mehr. Die neue Darstellung gebogener Bewehrung (`staebe`) verwendet PLAN noch nicht. Übersetzung und Tests mit der neuen Fassung stehen aus.
+
 ## Reproduzierbare Prüfung
 
 Im Verzeichnis `Plan-Rust` die Abhängigkeiten aus `Cargo.lock` verwenden. Für die Bildprüfung jeweils eine neue PNG-Datei angeben. Der Eingabestand muss synthetisch und zur Prüfung freigegeben sein.
