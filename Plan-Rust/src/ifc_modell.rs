@@ -613,20 +613,32 @@ fn lesebericht(ui: &mut Ui, b: &Lesebericht) {
         .default_open(false)
         .show(ui, |ui| {
             for (title, lines) in b.abschnitte() {
-                let color = if title == "Nicht unterstützt" && !lines.is_empty() {
-                    RED
-                } else {
-                    INK
-                };
-                ui.label(bold(format!("{title} · {}", lines.len()), 12.).color(color));
-                for line in lines.iter().take(ZEILEN) {
-                    ui.label(txt(line).color(SUB));
-                }
-                if lines.len() > ZEILEN {
-                    ui.label(txt(format!("… {} weitere", lines.len() - ZEILEN)).color(SUB));
-                }
+                berichtsabschnitt(ui, title, lines);
             }
         });
+    // IFC-09 · Georeferenz, Typbezüge, GlobalIds und Abdeckung je Schema.
+    CollapsingHeader::new(bold(format!("Austausch und Abdeckung {}", b.schema), 12.))
+        .id_salt("ifc-austausch")
+        .default_open(false)
+        .show(ui, |ui| {
+            for (title, lines) in b.austausch.abschnitte() {
+                berichtsabschnitt(ui, title, lines);
+            }
+        });
+}
+fn berichtsabschnitt(ui: &mut Ui, title: &str, lines: &[String]) {
+    let color = if title == "Nicht unterstützt" && !lines.is_empty() {
+        RED
+    } else {
+        INK
+    };
+    ui.label(bold(format!("{title} · {}", lines.len()), 12.).color(color));
+    for line in lines.iter().take(ZEILEN) {
+        ui.label(txt(line).color(SUB));
+    }
+    if lines.len() > ZEILEN {
+        ui.label(txt(format!("… {} weitere", lines.len() - ZEILEN)).color(SUB));
+    }
 }
 /// Die Inventur prüft das STEP-Dokument vor dem Zugriff auf die Geometrie.
 pub(crate) struct ReferenceMesh {
@@ -1191,6 +1203,8 @@ impl Viewer {
 mod ifc_02;
 #[cfg(test)]
 mod ifc_08;
+#[cfg(test)]
+mod ifc_09;
 #[cfg(test)]
 mod tests {
     use super::*;

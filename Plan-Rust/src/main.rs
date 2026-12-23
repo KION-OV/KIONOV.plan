@@ -56,6 +56,7 @@ mod identitaet;
 mod ifc;
 mod ifc_check;
 mod ifc_modell;
+mod ifc_schema;
 mod inspektor;
 #[cfg(test)]
 mod interaktion;
