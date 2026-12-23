@@ -12,6 +12,8 @@ use aufmasskern::kandidaten::beispiel::{
 use eframe::egui::Context;
 use std::{path::PathBuf, sync::OnceLock};
 
+mod fachauftrag; // KI-10
+
 const T: f64 = 0.008;
 const TYP_STUETZE: &str = stuetze::STANDARD_STUETZE;
 const TYP_TRAEGER: &str = stuetze::STANDARD_TRAEGER;

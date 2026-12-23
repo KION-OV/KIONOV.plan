@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod ansicht;
 mod beispiele;
+mod fachauftrag; // KI-10
 mod formular;
 mod profil;
 mod schnittstelle;
@@ -25,6 +26,7 @@ mod tests;
 mod vorgang;
 
 pub(crate) use ansicht::Editor;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 // Schnittstelle für die Fachpakete, die Regelprofile später nutzen.
 #[allow(unused_imports)]
 pub(crate) use profil::{

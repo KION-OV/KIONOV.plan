@@ -1,0 +1,354 @@
+//! KI-10 · Fachaufträge im Agentenpanel. Ein gewählter Fachauftrag geht mit
+//! dem kleinsten nötigen Auszug an das Sprachmodell. Die Antwort wird geprüft
+//! und steht als Karte im Gespräch, mit Anlass, betroffenen Bauteilen,
+//! Änderungen und Unsicherheiten. Übernommen wird nur nach Zustimmung, nur auf
+//! demselben Modellstand und nur über die Fachoperation des Moduls.
+//! Annehmen, Ablehnen und Zurücknehmen liegen in [`entscheidung`], die
+//! Darstellung in [`karte`].
+use super::*;
+use crate::agent::fachauftraege::{
+    antworttext,
+    lauf::{Einstellung, Lauf, Weg},
+    pruefen, Anfrage, Antwort, Fachauftrag, Ruecknahme, Stand, Vorschau, R,
+};
+use crate::konto::massauftrag::{Packet, Review};
+
+mod entscheidung;
+mod karte;
+
+/// So viele Änderungen und betroffene Bauteile speichert eine Karte.
+const GRENZE_KARTE: usize = 60;
+
+/// Fachlicher Teil einer Karte. Er wird mit dem Gespräch gespeichert.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Fachkarte {
+    pub(crate) name: String,
+    pub(crate) titel: String,
+    pub(crate) anlass: String,
+    pub(crate) betroffen: Vec<String>,
+    pub(crate) unsicher: Vec<String>,
+    /// Nur eine Auskunft, es gab nichts zu übernehmen.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) auskunft: bool,
+    /// Nach der Übernahme zurückgenommen.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) zurueck: bool,
+}
+
+/// Geprüfter Vorschlag, der auf eine Entscheidung wartet.
+#[derive(Clone)]
+struct Offen {
+    fach: &'static Fachauftrag,
+    auftrag: String,
+    /// Vollständige Antwort des Agenten für eine erneute Prüfung.
+    antwort: String,
+    json: String,
+    stand: Stand,
+    vorschau: Vorschau,
+}
+
+/// Zuletzt übernommener Fachauftrag mit dem Stand direkt danach.
+#[derive(Clone)]
+struct Letzte {
+    karte: Karte,
+    fach: &'static Fachauftrag,
+    stand: Stand,
+}
+
+#[derive(Default)]
+pub(crate) struct Fachzustand {
+    gewaehlt: Option<&'static Fachauftrag>,
+    /// Lokale Anfrage.
+    lauf: Option<Lauf>,
+    /// Externe Anfrage: Einzelfreigabe und der Ausschnitt, für den sie gilt.
+    freigabe: Review,
+    anfrage: Option<Anfrage>,
+    offen: Option<Offen>,
+    letzte: Option<Letzte>,
+    ctx: Context,
+}
+impl Fachzustand {
+    pub(super) fn gewaehlt(&self) -> Option<&'static Fachauftrag> {
+        self.gewaehlt
+    }
+    /// Eine Anfrage läuft oder wartet auf die Freigabe.
+    pub(super) fn arbeitet(&self) -> bool {
+        self.lauf.is_some() || self.freigabe.open()
+    }
+    /// Warum gerade kein neuer Auftrag möglich ist.
+    pub(super) fn gesperrt(&self) -> Option<&'static str> {
+        if self.offen.is_some() {
+            Some("Bitte zuerst den offenen Vorschlag annehmen oder ablehnen.")
+        } else if self.arbeitet() {
+            Some("Ich arbeite noch am vorigen Fachauftrag. Du kannst ihn oben abbrechen.")
+        } else {
+            None
+        }
+    }
+    pub(super) fn zustand(&self) -> Option<(Color32, String)> {
+        if let Some(l) = &self.lauf {
+            Some((TEAL, format!("Arbeitet · {} s", l.seit.elapsed().as_secs())))
+        } else if self.freigabe.running() {
+            Some((TEAL, "Wartet auf ChatGPT".to_owned()))
+        } else if self.freigabe.open() {
+            Some((WARNUNG, "Freigabe prüfen".to_owned()))
+        } else if self.offen.is_some() {
+            Some((WARNUNG, "Vorschlag wartet auf dich".to_owned()))
+        } else {
+            None
+        }
+    }
+}
+
+/// Entscheidung auf einer Fachkarte.
+#[derive(Clone, Copy)]
+pub(super) enum Fachwahl {
+    Uebernehmen,
+    Verwerfen,
+    Erneut,
+    Zuruecknehmen,
+}
+
+impl Panel {
+    /// Schließt die offene Fachkarte und gibt sie zurück.
+    fn fach_schliessen(&mut self, zustand: Zustand, stand: Option<[u64; 2]>) -> Option<Karte> {
+        self.fach.offen = None;
+        self.unten = true;
+        let k = self
+            .verlauf
+            .iter_mut()
+            .rev()
+            .filter_map(|e| e.karte.as_mut())
+            .find(|k| k.zustand == Zustand::Offen && k.fach.is_some())?;
+        k.zustand = zustand;
+        k.stand = stand;
+        Some(k.clone())
+    }
+    /// Neues oder anderes Projekt: Laufende Anfragen enden, offene Fachkarten
+    /// gelten nicht mehr.
+    pub(crate) fn fach_zuruecksetzen(&mut self) {
+        while self.fach_schliessen(Zustand::Abgelehnt, None).is_some() {}
+        self.fach = Fachzustand::default();
+    }
+}
+
+impl Plan {
+    /// Wählt den Fachauftrag für die nächste Eingabe.
+    pub(crate) fn fach_waehlen(&mut self, fach: Option<&'static Fachauftrag>) {
+        self.rahmen.agent.fach.gewaehlt = fach;
+        self.rahmen.agent.fokus = true;
+    }
+    /// Schickt die Eingabe als Fachauftrag. Beginnt sie mit `{`, ist sie schon
+    /// die fertige Antwort und wird ohne Sprachmodell geprüft.
+    pub(super) fn fach_senden(&mut self, c: &Context) {
+        let Some(f) = self.rahmen.agent.fach.gewaehlt else {
+            return;
+        };
+        let text = self.prompt.trim().to_owned();
+        let fertig = text.starts_with('{');
+        let kontext = format!("{} · {}", f.titel, self.agent_kontext());
+        let a = &mut self.rahmen.agent;
+        a.fach.ctx = c.clone();
+        a.verlauf.push(Eintrag {
+            rolle: Rolle::Nutzer,
+            text: if fertig {
+                "Fertigen Auftrag als JSON eingefügt.".to_owned()
+            } else {
+                text.clone()
+            },
+            kontext,
+            karte: None,
+        });
+        a.unten = true;
+        let ergebnis = if fertig {
+            self.fach_empfangen(f, None, &text, None)
+        } else {
+            self.fach_starten(f, &text, c)
+        };
+        match ergebnis {
+            Ok(()) => self.prompt.clear(),
+            Err(e) => self.rahmen.agent.sagen(Rolle::Fehler, e),
+        }
+        self.agent_abgleichen();
+    }
+    fn fach_starten(&mut self, f: &'static Fachauftrag, auftrag: &str, c: &Context) -> R<()> {
+        let weg = Einstellung::aus(&self.konto).weg(crate::lokal::available)?;
+        let anfrage = Anfrage::neu(self, f, auftrag)?;
+        match weg {
+            Weg::Lokal => {
+                let lauf = Lauf::starten(anfrage, self.server.clone(), c)?;
+                self.rahmen.agent.fach.lauf = Some(lauf);
+            }
+            Weg::Freigabe => {
+                let paket = anfrage.paket()?;
+                let a = &mut self.rahmen.agent;
+                a.fach.freigabe.stage(&self.konto, paket)?;
+                a.fach.anfrage = Some(anfrage);
+                a.sagen(
+                    Rolle::Agent,
+                    "Externer Dienst: Prüfe unten, welche Daten gesendet würden. Ohne deine Freigabe verlässt nichts den Rechner.",
+                );
+            }
+        }
+        Ok(())
+    }
+    /// Der freizugebende Ausschnitt mit dem aktuellen Stand. Ändert sich das
+    /// Projekt, passt er nicht mehr zur Freigabe und sie verfällt.
+    fn fach_paket(&self, a: &Anfrage) -> R<Packet> {
+        let mut a = a.clone();
+        a.stand = Stand::neu(self, a.fach)?;
+        a.paket()
+    }
+    /// Holt fertige Antworten ab. Läuft in jedem Bild.
+    pub(super) fn fach_beobachten(&mut self) {
+        let fertig = match &self.rahmen.agent.fach.lauf {
+            Some(l) => l.holen().map(|r| (l.anfrage.clone(), r)),
+            None => None,
+        };
+        if let Some((a, r)) = fertig {
+            self.rahmen.agent.fach.lauf = None;
+            let r = r.map(|(server, text)| {
+                if server.is_some() {
+                    self.server = server;
+                }
+                text
+            });
+            self.fach_antwort(&a, r);
+            return;
+        }
+        let Some(a) = self.rahmen.agent.fach.anfrage.clone() else {
+            return;
+        };
+        let paket = self.fach_paket(&a);
+        let z = &mut self.rahmen.agent.fach;
+        let ctx = z.ctx.clone();
+        let Some(r) = z.freigabe.poll(&self.konto, paket, &ctx) else {
+            return;
+        };
+        z.anfrage = None;
+        self.fach_antwort(&a, r.and_then(|(_, v)| antworttext(&v)));
+    }
+    fn fach_antwort(&mut self, a: &Anfrage, text: R<String>) {
+        let ergebnis =
+            text.and_then(|t| self.fach_empfangen(a.fach, Some(&a.auftrag), &t, Some(&a.stand)));
+        if let Err(e) = ergebnis {
+            self.rahmen.agent.sagen(Rolle::Fehler, e);
+            self.fach_eingabe_zurueck(&a.auftrag);
+        }
+    }
+    /// Legt den Auftrag zum Ändern wieder in die leere Eingabe.
+    fn fach_eingabe_zurueck(&mut self, auftrag: &str) {
+        if self.prompt.trim().is_empty() {
+            self.prompt = auftrag.to_owned();
+        }
+    }
+    /// Prüft eine Antwort und stellt sie als Karte ins Gespräch. Das Projekt
+    /// bleibt unverändert. Gehört sie zu einem alten Stand, entsteht keine
+    /// Karte.
+    fn fach_empfangen(
+        &mut self,
+        fach: &'static Fachauftrag,
+        auftrag: Option<&str>,
+        antwort: &str,
+        gefragt: Option<&Stand>,
+    ) -> R<()> {
+        let stand = Stand::neu(self, fach)?;
+        if gefragt.is_some_and(|s| *s != stand) {
+            return Err("Das Projekt hat sich seit der Anfrage geändert. Die Antwort gilt nicht mehr und wurde verworfen. Bitte den Auftrag erneut senden.".into());
+        }
+        let v = match pruefen(self, fach, antwort)? {
+            Antwort::Frage(t) => {
+                self.rahmen.agent.sagen(Rolle::Agent, t);
+                self.fach_eingabe_zurueck(auftrag.unwrap_or_default());
+                return Ok(());
+            }
+            Antwort::Vorschlag(v) => v,
+        };
+        let auskunft = v.vorschau.auskunft;
+        let mut unsicher = v.unsicher;
+        for t in &v.vorschau.unsicher {
+            if !unsicher.contains(t) {
+                unsicher.push(t.clone());
+            }
+        }
+        let auftrag = auftrag.unwrap_or(&v.anlass).to_owned();
+        let (zeilen, betroffen) = (&v.vorschau.aenderungen, &v.vorschau.betroffen);
+        let mehr = zeilen.len().max(betroffen.len());
+        let karte = Karte {
+            auftrag: auftrag.clone(),
+            zeilen: zeilen.iter().take(GRENZE_KARTE).cloned().collect(),
+            hinweis: (mehr > GRENZE_KARTE).then(|| {
+                format!(
+                    "Die Karte zeigt höchstens {GRENZE_KARTE} Einträge. Insgesamt sind es {} Änderungen an {} Stellen.",
+                    zeilen.len(),
+                    betroffen.len()
+                )
+            }),
+            // Ältere Programme zeigen eine Auskunft so als „Plan blieb unverändert“.
+            zustand: if auskunft {
+                Zustand::Abgelehnt
+            } else {
+                Zustand::Offen
+            },
+            stand: None,
+            fach: Some(Fachkarte {
+                name: fach.name.to_owned(),
+                titel: fach.titel.to_owned(),
+                anlass: v.anlass,
+                betroffen: betroffen.iter().take(GRENZE_KARTE).cloned().collect(),
+                unsicher,
+                auskunft,
+                zurueck: false,
+            }),
+        };
+        let a = &mut self.rahmen.agent;
+        // Es wartet immer höchstens ein Fachvorschlag.
+        a.fach_schliessen(Zustand::Abgelehnt, None);
+        a.verlauf.push(Eintrag {
+            rolle: Rolle::Agent,
+            text: if auskunft {
+                "Das ergibt die Prüfung. Geändert wurde nichts.".to_owned()
+            } else {
+                "Der Vorschlag ist geprüft. Geändert wird erst, wenn du ihn annimmst.".to_owned()
+            },
+            kontext: String::new(),
+            karte: Some(karte),
+        });
+        if !auskunft {
+            a.fach.offen = Some(Offen {
+                fach,
+                auftrag,
+                antwort: antwort.to_owned(),
+                json: v.json,
+                stand,
+                vorschau: v.vorschau,
+            });
+        }
+        Ok(())
+    }
+    /// Bricht Anfrage oder Freigabe ab. `false`, wenn nichts läuft.
+    pub(super) fn fach_abbrechen(&mut self) -> bool {
+        let a = &mut self.rahmen.agent;
+        if !a.fach.arbeitet() {
+            return false;
+        }
+        let gesendet = a.fach.freigabe.running();
+        a.fach.lauf = None;
+        a.fach.freigabe.cancel();
+        a.fach.anfrage = None;
+        a.sagen(
+            Rolle::Agent,
+            if gesendet {
+                "Auftrag abgebrochen. Das Projekt ist unverändert. Bereits übertragene Daten können nicht zurückgeholt werden."
+            } else {
+                "Auftrag abgebrochen. Das Projekt ist unverändert."
+            },
+        );
+        true
+    }
+    /// Lauf ohne Dienst, dessen Antwort der Test liefert.
+    #[cfg(test)]
+    pub(crate) fn fach_lauf_probe(&mut self, lauf: Lauf) {
+        self.rahmen.agent.fach.lauf = Some(lauf);
+    }
+}

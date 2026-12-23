@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 
 mod auswertung;
 mod bericht;
+mod fachauftrag; // KI-10
 mod netz;
 mod objekte;
 mod schritte;
@@ -23,6 +24,7 @@ mod tests;
 mod vorgang;
 pub(crate) use auswertung::Auswertung;
 pub(crate) use bericht::dateien;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use netz::{Netz, Punkt, Punktart, Strecke};
 // Schnittstelle für Agent und künftige Oberfläche.
 #[allow(unused_imports)]

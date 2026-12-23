@@ -23,12 +23,14 @@ mod abgleich;
 mod ansicht;
 mod befehl;
 mod entscheidung;
+mod fachauftrag; // KI-10
 mod kandidat;
 mod rangfolge;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use befehl::{Kontrollmessung, Vorschau};
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 type R<T> = Result<T, String>;
 

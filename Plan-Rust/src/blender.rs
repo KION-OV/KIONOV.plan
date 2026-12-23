@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 mod abgabe;
 mod bild;
+mod fachauftrag; // KI-10
 mod fenster;
 mod lage;
 mod netz;
@@ -20,6 +21,7 @@ mod rueckgabe;
 mod tests;
 mod vergleich;
 mod vorgang;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
 use netz::Netz;
 

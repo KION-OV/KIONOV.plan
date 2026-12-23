@@ -20,6 +20,7 @@ mod auftrag;
 mod bedientest;
 mod bedienung;
 mod dialog;
+mod fachauftrag; // KI-10
 mod geometrie;
 mod lage;
 mod menue;
@@ -30,6 +31,7 @@ mod umgebung;
 
 pub(crate) use auftrag::Auftrag;
 pub(crate) use bedienung::Werkzeug;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 type R<T> = Result<T, String>;
 
