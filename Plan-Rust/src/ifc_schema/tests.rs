@@ -58,7 +58,12 @@ fn export_schreibt_nur_eingestufte_klassen() {
     let (doc, book, meta) = modell();
     // Zusätzlich ein Haus mit Treppe, Türen, Dach und freien Formen.
     let (gross, buch) = crate::wohnhaus::project().unwrap();
-    for (d, b, m) in [(&doc, &book, &meta), (&gross, &buch, &buch.meta)] {
+    // Nur das Prüfmodell hat Wandaufbauten, die Wände im Haus sind ungeschichtet.
+    for (d, b, m, schichten) in [
+        (&doc, &book, &meta, true),
+        (&gross, &buch, &buch.meta, false),
+    ] {
+        assert_eq!(!b.walls.is_empty(), schichten);
         for s in Schema::ALLE {
             let (text, _) = crate::ifc_check::checked_schema(d, b, m, s).unwrap();
             let a = Austausch::lesen(text.as_bytes());
@@ -76,8 +81,13 @@ fn export_schreibt_nur_eingestufte_klassen() {
             let abdeckung = a.abschnitte()[4].1;
             assert!(abdeckung[0].ends_with("· 0 unbekannt"), "{}", abdeckung[0]);
             assert!(!hat(abdeckung, "ohne eigene Einstufung"));
-            // Baustoffe werden geschrieben, beim Lesen aber als offen genannt.
-            assert!(hat(abdeckung, "IFCMATERIALLAYERSET ·"));
+            // Schichten werden geschrieben, beim Lesen aber als offen genannt.
+            assert_eq!(
+                hat(abdeckung, "IFCMATERIALLAYERSET ·"),
+                schichten,
+                "{}: {abdeckung:?}",
+                s.titel()
+            );
         }
     }
 }
