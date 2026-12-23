@@ -247,6 +247,17 @@ pub(crate) fn fill_poly(p: &Painter, v: &[Pos2], f: Color32) {
     p.add(Shape::mesh(mesh));
 }
 pub fn sheet(title: &str, b: &Basis, s: &Spec, state: &str, cuts: &[Cut]) -> String {
+    sheet_mit(title, b, s, state, cuts, |cut| Bild::build(cut, s, b))
+}
+/// DET-05: Detailserie mit eigener Zeichnung je Schnitt.
+pub(crate) fn sheet_mit(
+    title: &str,
+    b: &Basis,
+    s: &Spec,
+    state: &str,
+    cuts: &[Cut],
+    bild: impl Fn(Cut) -> Bild,
+) -> String {
     let n = cuts.len();
     let mut out = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="{}" viewBox="0 0 1120 {}" font-family="Inter,Segoe UI,sans-serif"><rect width="100%" height="100%" fill="#eef2f5"/>"##,
@@ -263,7 +274,7 @@ pub fn sheet(title: &str, b: &Basis, s: &Spec, state: &str, cuts: &[Cut]) -> Str
             cut.name(),
             escape(&title.chars().take(26).collect::<String>()),
             escape(state),
-            Bild::build(cut, s, b).svg_body(),
+            bild(cut).svg_body(),
             b.wall,
             s.total(),
             s.core_name(),

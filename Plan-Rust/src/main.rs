@@ -38,6 +38,7 @@ mod buero;
 mod dateien;
 mod detail;
 mod detailauftrag; // DET-01
+mod detailstufe; // DET-05
 mod detail_ui;
 mod direkt;
 mod ebenen;

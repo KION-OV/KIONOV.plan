@@ -26,10 +26,12 @@ mod daten;
 mod freiraum;
 #[cfg(test)]
 mod tests;
+mod wirksam; // DET-05
 
-pub(crate) use befund::merkmale;
+pub(crate) use befund::{eigene, merkmale};
 pub(crate) use daten::*;
 pub(crate) use freiraum::{Befehl, Freiraeume, Freiraum};
+pub(crate) use wirksam::{bild, einbaulage, fensteranschluss, fugen, gezeichnet, Einbaulage};
 
 type R<T> = Result<T, String>;
 
@@ -50,7 +52,7 @@ fn glatt(mm: f64) -> f64 {
 }
 
 /// Millimeter mit höchstens einer Nachkommastelle, etwa „12“ oder „12,5“.
-fn zahl(mm: f64) -> String {
+pub(crate) fn zahl(mm: f64) -> String {
     let v = (mm * 10.).round() / 10. + 0.;
     if v.fract() == 0. {
         format!("{v:.0}")
@@ -110,11 +112,11 @@ fn bauteile(b: &Basis) -> Option<(&Item, &Item)> {
     Some((f, w))
 }
 
-fn einbau(b: &Basis, s: &Spec, book: &Book, frei: Option<&Freiraum>) -> Einbau {
-    let typ = book.oeffnungen.zu(b.id).map(|a| a.rahmen);
-    let herkunft = if book.windows.contains_key(&b.id) {
+fn einbau(fenster: u32, wand: u32, s: &Spec, book: &Book, frei: Option<&Freiraum>) -> Einbau {
+    let typ = book.oeffnungen.zu(fenster).map(|a| a.rahmen);
+    let herkunft = if book.windows.contains_key(&fenster) {
         Herkunft::Fensterdetail
-    } else if book.walls.contains_key(&b.wall) {
+    } else if book.walls.contains_key(&wand) {
         Herkunft::Wandaufbau
     } else {
         Herkunft::Vorlage
@@ -190,7 +192,7 @@ fn innenputz(s: &Spec, fuge: f64) -> (f64, bool) {
 /// gespeicherten Stand abweichen. Reine Funktion.
 pub(crate) fn aus(b: &Basis, s: &Spec, book: &Book, frei: Option<&Freiraum>) -> R<Fensteranschluss> {
     let (item, wand) = bauteile(b).ok_or("Fenster oder Bezugswand fehlt.")?;
-    let e = einbau(b, s, book, frei);
+    let e = einbau(b.id, b.wall, s, book, frei);
     let rohbau = [glatt(item.a.dist(item.b) * 1000.), glatt(item.height * 1000.)];
     let sohle = glatt(item.sill * 1000.);
     let kasten = book.oeffnungen.zu(b.id).and_then(|a| a.verschattung).and_then(|v| v.kasten);

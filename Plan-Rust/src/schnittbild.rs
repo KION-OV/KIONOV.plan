@@ -149,30 +149,36 @@ fn window(
     top: f32,
     end: f32,
     s: &Spec,
+    e: [f32; 3],
     left: bool,
     selected: bool,
 ) {
     let (l, r) = (band.l, band.r);
     let col = if selected { BLUE } else { INK };
     let k = v.k * 0.001;
-    let gap = (s.gap * k).min((end - top) * 0.1);
+    // DET-05: Rohbau bis Stock oben und unten, Unterkante der äußeren Laibung.
+    let [oben, gap, laibung] = [
+        (e[0] * k).min((end - top) * 0.45),
+        (e[1] * k).min((end - top) * 0.1),
+        e[2] * k,
+    ];
     let profile = (100. * k).min((end - top) * 0.34);
     let wing = s.recess + s.frame * 0.2;
     let edge = (s.recess + s.frame + 10.).max(wing + s.glass + 22.);
     let glass = (wing + edge - s.glass) * 0.5;
     let (a, w) = band.span(glass, glass + s.glass);
     if w > 0.01 {
-        b.rect(a, top + gap, w, end - top - 2. * gap, 0xc0eaf0, BLUE, 0.78);
+        b.rect(a, top + oben, w, end - top - oben - gap, 0xc0eaf0, BLUE, 0.78);
         if w > 1.5 && (band.end - band.start).abs() > 0.01 {
             b.line(
-                [a + 0.5 * w, top + gap],
+                [a + 0.5 * w, top + oben],
                 [a + 0.5 * w, end - gap],
                 0.6,
                 BLUE,
             );
         }
     }
-    for (y, dir) in [(top, 1.), (end, -1.)] {
+    for (y, dir, gap) in [(top, 1., oben), (end, -1., gap)] {
         for (start, stop, t, q) in [
             (s.recess, s.recess + s.frame, 0., 0.54),
             (wing, edge, 0.5, 1.),
@@ -218,7 +224,7 @@ fn window(
         if outer {
             b.line([bank, y + drop], [bank, y + drop + 2.2], 0.8, col);
         }
-        let cover = top + gap + s.overlap * k;
+        let cover = top + laibung;
         b.line([band.x(0.), cover], [frame, cover], 0.8, col);
     }
     if stop > s.recess + s.frame {
@@ -650,18 +656,26 @@ fn parts(
                 if let Some(win) = book.windows.get(&o.id) {
                     s.window_from(win);
                 }
+                // DET-05: Fugen, Anschlag und Rahmentiefe wie im Wandmodell.
+                let m = crate::anschlusskante::einbaulage(book, o.id, wall.id, &s);
+                if s.recess + m.rahmentiefe as f32 * 1000. + 10. <= s.total() {
+                    s.frame = m.rahmentiefe as f32 * 1000.;
+                }
+                let einbau = [m.fuge_oben + m.aufsatz, m.fuge_unten, m.fuge_oben + m.anschlag_oben]
+                    .map(|v| v as f32 * 1000.);
                 let valid = layered
                     && s.floor() < wall.height as f32 * 1000.
                     && s.recess + s.frame + 10. <= s.total()
                     && s.glass < s.frame
-                    && (o.height.min(o.a.dist(o.b)) as f32) * 1000. > 2. * (s.gap + 65.);
+                    && o.a.dist(o.b) > 2. * (m.fuge_seitlich + 0.065)
+                    && o.height as f32 * 1000. > einbau[0] + einbau[1] + 130.;
                 if !valid {
                     let thickness = wall.thick as f32 * 1000.;
                     s.frame = s.frame.min(thickness * 0.65);
                     s.glass = s.glass.min(s.frame * 0.5);
                     s.recess = (thickness - s.frame) * 0.5;
                 }
-                window(b, v, band, y, end, &s, left, on);
+                window(b, v, band, y, end, &s, einbau, left, on);
                 if valid {
                     let (x, w) = band.span(s.recess, s.recess + s.frame);
                     refs.push(Ref {

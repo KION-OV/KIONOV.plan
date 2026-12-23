@@ -382,7 +382,7 @@ impl Plan {
                                 vec2(61., 40.26),
                             );
                             p.rect_filled(rect, 3, WHITE);
-                            Bild::build(cut, s, b).paint(&p, rect, true);
+                            crate::anschlusskante::bild(cut, s, b, &self.book).paint(&p, rect, true);
                         }
                         let x = r.left() + if wide { 69. } else { 13. };
                         p.text(
@@ -1013,8 +1013,12 @@ impl Plan {
                 let page = Rect::from_center_size(rect.center() + self.ng.pan, size);
                 let p = ui.painter_at(rect);
                 p.rect_filled(rect, 6, WHITE);
-                let image = Bild::build(self.ng.cut, s, b);
-                let handles = image.handles(&p, page);
+                // DET-05: Die Zeichnung zeigt die wirksamen Maße. Kommt ein Maß aus
+                // Fenstertyp oder Freiraum, lässt es sich hier nicht ziehen.
+                let (wirksam, fest) = crate::anschlusskante::gezeichnet(self.ng.cut, s, b, &self.book);
+                let image = Bild::build(self.ng.cut, &wirksam, b);
+                let mut handles = image.handles(&p, page);
+                handles.retain(|(feld, _)| !fest.contains(feld));
                 let hit = |pos: Pos2| {
                     handles
                         .iter()

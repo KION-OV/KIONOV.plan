@@ -6,18 +6,15 @@ use super::{
 use crate::{
     detail::{Basis, Book, Spec},
     detailauftrag::Anschluss,
-    oeffnung::Wandseite,
+    oeffnung::{Kastenlage, Wandseite},
 };
 
-/// Fuge und Anschlag eines Anschlusses mit dem Maß der Detailzeichnung.
-fn eigene(a: Anschluss, e: &Einbau, s: &Spec) -> Vec<(&'static str, Wert, f64)> {
-    let (fuge, anschlag) = (s.gap as f64, s.overlap as f64);
+/// Fuge und Anschlag eines Anschlusses.
+pub(crate) fn eigene(a: Anschluss, e: &Einbau) -> Vec<(&'static str, Wert)> {
     match a {
-        Anschluss::Fensterbank => vec![("Fuge unten", e.fuge_unten, fuge)],
-        Anschluss::Laibung => {
-            vec![("Fuge seitlich", e.fuge_seitlich, fuge), ("Anschlag seitlich", e.anschlag_seitlich, anschlag)]
-        }
-        Anschluss::Sturz => vec![("Fuge oben", e.fuge_oben, fuge), ("Anschlag oben", e.anschlag_oben, anschlag)],
+        Anschluss::Fensterbank => vec![("Fuge unten", e.fuge_unten)],
+        Anschluss::Laibung => vec![("Fuge seitlich", e.fuge_seitlich), ("Anschlag seitlich", e.anschlag_seitlich)],
+        Anschluss::Sturz => vec![("Fuge oben", e.fuge_oben), ("Anschlag oben", e.anschlag_oben)],
         Anschluss::Sockel | Anschluss::Deckenrand => vec![],
     }
 }
@@ -59,14 +56,13 @@ pub(crate) fn merkmale(a: Anschluss, b: &Basis, s: &Spec, book: &Book) -> Vec<(&
     };
     let frei = book.freiraeume.zu(b.id);
     let typ = book.oeffnungen.zu(b.id);
-    let e = einbau(b, s, book, frei);
-    // Werte aus Detail und Wandaufbau stehen schon als eigene Merkmale fest.
-    let zusatz = |w: Wert| matches!(w.herkunft, Herkunft::Eingabe | Herkunft::Fenstertyp);
+    let e = einbau(b.id, b.wall, s, book, frei);
     let mm = |w: Wert| format!("{} mm ({})", zahl(w.mm), w.herkunft.titel());
     let mut eingegeben = false;
-    for (name, w, _) in eigene(a, &e, s) {
+    // Werte aus Detail und Wandaufbau stehen schon als eigene Merkmale fest.
+    for (name, w) in eigene(a, &e) {
         eingegeben |= w.herkunft == Herkunft::Eingabe;
-        if zusatz(w) {
+        if w.eigenstaendig() {
             out.push((name, mm(w)));
         }
     }
@@ -74,7 +70,7 @@ pub(crate) fn merkmale(a: Anschluss, b: &Basis, s: &Spec, book: &Book) -> Vec<(&
         let quelle = if f.quelle.is_empty() { "fehlt" } else { f.quelle.as_str() };
         out.push(("Quelle der Freiräume", quelle.to_owned()));
     }
-    if zusatz(e.rahmentiefe) {
+    if e.rahmentiefe.eigenstaendig() {
         out.push(("Stocktiefe", mm(e.rahmentiefe)));
     }
     if aussenseite_widerspricht(b, s, book) {
@@ -141,14 +137,6 @@ fn gemeinsam(d: &Fensteranschluss, b: &Basis, s: &Spec, book: &Book) -> Vec<Befu
     if s.material().envelope() {
         out.push(offen(format!("{}: Lage der einzelnen Profile an der Öffnung offen.", s.core_name())));
     }
-    let gezeichnet = s.frame as f64;
-    if (e.rahmentiefe.mm - gezeichnet).abs() > 0.05 {
-        out.push(hinweis(format!(
-            "Rahmentiefe: Die Detailzeichnung zeigt noch {} statt {} mm.",
-            zahl(gezeichnet),
-            zahl(e.rahmentiefe.mm)
-        )));
-    }
     out
 }
 
@@ -170,7 +158,11 @@ fn sohlbank(t: &Schnitt, e: &Einbau, s: &Spec, out: &mut Vec<Befund>) {
     }
 }
 
-fn sturz(t: &Schnitt, wandhoehe: f64, out: &mut Vec<Befund>) {
+fn sturz(t: &Schnitt, wandhoehe: f64, aufsatz: bool, out: &mut Vec<Befund>) {
+    // Die Ansicht zum Bearbeiten hat eine feste Größe, der Kasten passt nicht hinein.
+    if aufsatz {
+        out.push(hinweis("Die Detailansicht lässt den Aufsatzkasten weg. Im Planbuch ist er eingezeichnet.".into()));
+    }
     match t.hoehe(Hoehenart::SturzOben) {
         None => out.push(offen("Für dieses Fenster ist kein Sturzbauteil festgelegt.".into())),
         Some(oben) if oben > wandhoehe + 0.05 => {
@@ -185,9 +177,11 @@ pub(super) fn ergaenzen(d: &mut Fensteranschluss, b: &Basis, s: &Spec, book: &Bo
     let e = d.einbau;
     let ansicht = book.oeffnungen.zu(b.id).map(|a| a.rahmen.ansicht * 1000.);
     let quelle = frei.is_some_and(|f| !f.quelle.trim().is_empty());
+    let kasten = book.oeffnungen.zu(b.id).and_then(|a| a.verschattung).and_then(|v| v.kasten);
+    let aufsatz = kasten.is_some_and(|k| k.lage == Kastenlage::Aufsatz);
     for t in &mut d.schnitte {
         let mut liste = alle.clone();
-        for (name, w, gezeichnet) in eigene(t.anschluss, &e, s) {
+        for (name, w) in eigene(t.anschluss, &e) {
             let mass = zahl(w.mm);
             if name.starts_with("Anschlag") && ansicht.is_some_and(|a| w.mm > a - 0.05) {
                 liste.push(konflikt(format!("{name} {mass} mm verdeckt den ganzen Rahmen.")));
@@ -197,12 +191,6 @@ pub(super) fn ergaenzen(d: &mut Fensteranschluss, b: &Basis, s: &Spec, book: &Bo
             } else if !quelle {
                 liste.push(offen(format!("{name} {mass} mm ohne Quelle.")));
             }
-            if (w.mm - gezeichnet).abs() > 0.05 {
-                liste.push(hinweis(format!(
-                    "{name}: Die Detailzeichnung zeigt noch {} statt {mass} mm.",
-                    zahl(gezeichnet)
-                )));
-            }
         }
         match t.anschluss {
             Anschluss::Fensterbank => sohlbank(t, &e, s, &mut liste),
@@ -211,7 +199,7 @@ pub(super) fn ergaenzen(d: &mut Fensteranschluss, b: &Basis, s: &Spec, book: &Bo
                     liste.push(offen("Schräge Laibung: Übergang der äußeren Laibung zum Rahmen prüfen.".into()));
                 }
             }
-            Anschluss::Sturz => sturz(t, b.wall_height as f64, &mut liste),
+            Anschluss::Sturz => sturz(t, b.wall_height as f64, aufsatz, &mut liste),
             Anschluss::Sockel | Anschluss::Deckenrand => {}
         }
         liste.sort_by_key(|f| f.art);

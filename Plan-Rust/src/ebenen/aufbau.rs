@@ -115,6 +115,8 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
             if let Some(v) = b.windows.get(&old.id) {
                 next.windows.insert(new.id, v.clone());
             }
+            next.oeffnungen.kopieren(old.id, new.id); // DET-05
+            next.freiraeume.kopieren(old.id, new.id);
         }
         plan.items.retain(|i| keep.contains(&i.id));
         h.resize(&mut d, ix, height)?;

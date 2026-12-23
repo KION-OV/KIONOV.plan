@@ -196,3 +196,78 @@ fn kontrollbalken_bei_eins_zu_fuenfzig_misst_vierzig_mm() {
     assert_eq!(lengths.len(), 4);
     assert!((lengths.into_iter().sum::<f32>() - 40.).abs() < 1e-5);
 }
+
+/// Alle Texte eines Blatts.
+fn blatttexte(l: &layout::Layout) -> Vec<&str> {
+    l.page.d.marks.iter().filter_map(|m| if let Mark::Text(_, t, ..) = m { Some(t.as_str()) } else { None }).collect()
+}
+/// Abnahme DET-05: Ein geändertes Rohbaumaß steht auf allen sechs Blättern
+/// gleich, nur die Zeichnungstiefe unterscheidet sich.
+#[test]
+fn sechs_massstaebe_lesen_dasselbe_geaenderte_rohbaumass() {
+    let p = sample();
+    let rohbau = |d: &Doc| {
+        let i = d.items.iter().find(|i| i.id == 18).unwrap();
+        let [b, h] = [i.a.dist(i.b), i.height].map(|m| crate::anschlusskante::zahl(m * 1000.));
+        format!("{b} × {h} mm")
+    };
+    let mut neu = p.doc.clone();
+    let f = neu.items.iter_mut().find(|i| i.id == 18).unwrap();
+    f.height += 0.035;
+    f.b = f.b + (f.b - f.a) * (0.025 / f.a.dist(f.b));
+    let (alt, soll) = (rohbau(&p.doc), rohbau(&neu));
+    assert_ne!(alt, soll);
+
+    for cut in 0..3 {
+        let mut s = p.book.sheets.clone();
+        let erstes = s.detailreihe(&p.doc, &p.book, Source::Detail(18, cut)).unwrap();
+        assert_eq!((erstes, s.pages.len()), (4, 10));
+        let massstaebe: Vec<u32> = s.pages[erstes..].iter().map(|b| b.views[0].scale).collect();
+        assert_eq!(massstaebe, [100, 50, 20, 10, 5, 1]);
+        let mut tiefen = BTreeSet::new();
+        for ix in erstes..s.pages.len() {
+            let vorher = layout::compose(&p.doc, &p.book, &s, ix).unwrap();
+            let nachher = layout::compose(&neu, &p.book, &s, ix).unwrap();
+            let massstab = s.pages[ix].views[0].scale;
+            for (l, da, weg) in [(&vorher, &alt, &soll), (&nachher, &soll, &alt)] {
+                assert!(l.errors.is_empty(), "1:{massstab} {:?}", l.errors);
+                let t = blatttexte(l);
+                assert_eq!(t.iter().filter(|t| **t == da.as_str()).count(), 1, "1:{massstab} {t:?}");
+                assert!(!t.contains(&weg.as_str()), "1:{massstab}");
+            }
+            assert_ne!(vorher.windows[0].hash, nachher.windows[0].hash, "1:{massstab}");
+            // Welche Zeilen die Maßtafel führt, hängt nur am Maßstab.
+            let t = blatttexte(&nachher);
+            assert_eq!(t.contains(&"Stockmaß"), massstab <= 50);
+            assert_eq!(t.contains(&"Rahmentiefe"), massstab <= 10);
+            assert_eq!(t.contains(&"Schlagregendichtes Band"), massstab <= 5);
+            tiefen.insert(nachher.page.d.marks.len());
+        }
+        assert_eq!(tiefen.len(), 6, "Jedes Blatt hat eine eigene Zeichnungstiefe.");
+        // Schrift, Verweise und Prüfregeln gelten auch für das PDF.
+        assert!(layout::pdf(&p.doc, &p.book, &s).unwrap().starts_with(b"%PDF-"));
+    }
+}
+#[test]
+fn detailreihe_braucht_ein_fenster_und_platz_im_planbuch() {
+    let p = sample();
+    let mut s = p.book.sheets.clone();
+    let vorher = s.clone();
+    // Sockel und Deckenrand bleiben bei 1:5 und 1:10.
+    assert!(s.detailreihe(&p.doc, &p.book, Source::Detail(6, 3)).is_err());
+    assert_eq!(Source::Detail(6, 3).scales(), [5, 10]);
+    assert_eq!(Source::Detail(18, 1).scales().len(), 6);
+    assert!(s.detailreihe(&p.doc, &p.book, Source::Detail(9999, 0)).is_err());
+    assert_eq!(s, vorher, "Ein Fehler lässt das Planbuch unverändert.");
+    let blatt = s.pages[0].clone();
+    s.pages.resize(43, blatt);
+    assert!(s.detailreihe(&p.doc, &p.book, Source::Detail(18, 1)).unwrap_err().contains("Platz"));
+}
+#[test]
+fn kontrollbalken_bei_eins_zu_eins_passt_in_das_schriftfeld() {
+    let p = sample();
+    let mut s = p.book.sheets.clone();
+    let ix = s.detailreihe(&p.doc, &p.book, Source::Detail(18, 1)).unwrap() + 5;
+    let l = layout::compose(&p.doc, &p.book, &s, ix).unwrap();
+    assert!(blatttexte(&l).contains(&"1:1   ·   50 mm"));
+}
