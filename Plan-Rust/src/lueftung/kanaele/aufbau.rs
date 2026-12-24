@@ -6,6 +6,7 @@ use super::rechnen::{AUSLASS, DRUCK, GESCHWINDIGKEIT, LUFT, MENGE, QUERSCHNITT, 
 use super::*;
 use crate::rechnung::{pruefsumme, Art, Eingabe, Herkunft, Rechenmodell};
 
+const DICHTE: &str = "strang/dichte";
 const REGEL: (&str, &str) = (
     "KIONOV.plan Kanalrechnung aus belegten Eingaben ohne Bemessung und Nachweis",
     "LUE-04 v1",
@@ -30,7 +31,7 @@ pub(super) fn fname(nr: u32) -> String {
 }
 
 /// Ohne Quelle wird die Eingabe zur Annahme und sperrt das Ergebnis.
-fn eingabe(art: Art, wert: f64, einheit: &str, objekt: &str, b: &Beleg) -> Eingabe {
+pub(super) fn eingabe(art: Art, wert: f64, einheit: &str, objekt: &str, b: &Beleg) -> Eingabe {
     let art = if b.quelle.is_some() {
         art
     } else {
@@ -107,6 +108,10 @@ fn strecke_eintragen(
             }
             Reibwert::Reibungszahl { wert } => {
                 setze(&mut druck, "reibungszahl", art, wert, "1", b);
+            }
+            // Gehört zum Schritt der Reibungszahl, siehe `verlust`.
+            Reibwert::Rauheit { wert } => {
+                setze(&mut Vec::new(), "rauheit", art, wert, "mm", b);
             }
         }
     }
@@ -231,11 +236,16 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
             }
         }
     };
-    let dichte = "strang/dichte";
     if let Some(a) = k.dichten.get(&netz.kennung) {
         r.eingabe(
-            dichte,
+            DICHTE,
             eingabe(Art::Randbedingung, a.wert, "kg/m³", &netz.name, &a.beleg),
+        );
+    }
+    if let Some(a) = k.zaehigkeiten.get(&netz.kennung) {
+        r.eingabe(
+            "strang/zaehigkeit",
+            eingabe(Art::Randbedingung, a.wert, "mm²/s", &netz.name, &a.beleg),
         );
     }
     let auslass = auslaesse_eintragen(&mut r, lage, netz, l);
@@ -289,9 +299,10 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
             r.eingabe(&key, Eingabe::neu(Art::Geometrie, ja(da), "1", &obj, stand));
             druck.push(key);
         }
-        if r.eingaben.contains_key(dichte) {
-            druck.push(dichte.into());
+        if r.eingaben.contains_key(DICHTE) {
+            druck.push(DICHTE.into());
         }
+        verlust::reibung_eintragen(&mut r, id, &mut druck);
         druck.push(format!("luft_{n}.menge"));
         druck.push(format!("geschwindigkeit_{n}.v"));
         for t in ["flaeche", "frei", "durchmesser"] {
@@ -310,17 +321,25 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
         .iter()
         .filter(|(_, p)| p.art == Punktart::Auslass)
     {
-        let wege = netz.weg(&baum, *id);
+        let mut teile: Vec<String> = netz
+            .weg(&baum, *id)
+            .iter()
+            .map(|s| format!("druck_{}.gesamt", sname(*s)))
+            .collect();
+        if let Some(schritt) = auslass.get(id) {
+            abgleich::teile_eintragen(&mut r, k, *id, schritt, &mut teile);
+        }
         r.schritt(
             &format!("weg_{}", pname(*id)),
             WEG,
             REGEL,
-            wege.iter()
-                .map(|s| format!("druck_{}.gesamt", sname(*s)))
-                .collect(),
+            teile,
             &[("gesamt", "Pa")],
         );
     }
+    verlust::unguenstig_eintragen(&mut r, netz, &baum, &auslass);
+    super::geraet::eintragen(&mut r, netz, k);
+    abgleich::eintragen(&mut r, netz, k, &auslass);
     Aufbau {
         modell: r,
         baum: Ok(baum),

@@ -40,6 +40,7 @@ pub(crate) const EINHEITEN: &[&str] = &[
     "Ω·mm²/m", "mΩ/m", "1/K", // ELT-06
     "mΩ", "A·√s/mm²", "A²s", "s", // ELT-07
     "mA", // ELT-08
+    "W/(m³/s)", // LUE-06
 ];
 
 pub(crate) fn pruefsumme(data: &impl Serialize) -> String {

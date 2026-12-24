@@ -7,22 +7,34 @@
 //! Abmessung vor. Eine Angabe ohne Quelle lässt sich vormerken, das Ergebnis
 //! bleibt damit aber ungeklärt. Auch „kein Einzelwiderstand“ muss belegt sein.
 //!
+//! LUE-05 ergänzt die Reibungszahl aus der Rauheit und den ungünstigsten Weg,
+//! siehe `verlust`. LUE-06 vergleicht ihn mit der Gerätekennlinie, siehe
+//! `geraet`. LUE-07 gleicht die Auslässe darauf ab, siehe `abgleich`.
+//!
 //! Gerechnet wird im gemeinsamen Rechenstand (RECH-01), siehe `rechnen`.
 //! Änderungen laufen nur über `auftrag::Kanalauftrag`.
 use super::*;
 
+mod abgleich; // LUE-07
+mod abgleichbild; // LUE-07
 mod ansicht;
 mod aufbau;
 mod auftrag;
 mod auswertung;
 mod eingabe;
 mod fenster;
+mod geraet; // LUE-06
+mod geraetbild; // LUE-06
 mod netz;
 mod rechnen;
 #[cfg(test)]
 mod tests;
+mod verlust; // LUE-05
+mod verlustbild; // LUE-05
 
+use abgleich::{Auslassteil, Auslassverlust, Drossel};
 pub(crate) use fenster::Kanalfenster;
+use geraet::{Anlage, Kennlinie, Kennpunkt, Zusatzverlust};
 pub(crate) use netz::{Kanalnetz, Punkt, Punktart, Strecke};
 
 /// Quelle und Eingaberevision einer Angabe. Ohne Quelle bleibt jedes
@@ -114,6 +126,8 @@ pub(crate) enum Reibwert {
     Druckgefaelle { wert: f64, menge: f64 },
     /// Rohrreibungszahl ohne Einheit.
     Reibungszahl { wert: f64 },
+    /// Rauheit der Innenwand in mm. Die Reibungszahl folgt nach Colebrook.
+    Rauheit { wert: f64 },
 }
 impl Reibwert {
     fn pruefe(self) -> R<()> {
@@ -122,11 +136,12 @@ impl Reibwert {
                 (0.0..=1.0e5).contains(&wert) && (0.0..=GRENZE).contains(&menge)
             }
             Self::Reibungszahl { wert } => wert > 0. && wert <= 10.,
+            Self::Rauheit { wert } => (0.0..=50.).contains(&wert),
         };
         if gut {
             Ok(())
         } else {
-            Err("Druckgefälle ab 0 Pa/m mit Luftmenge oder Reibungszahl über 0 eingeben.".into())
+            Err("Druckgefälle ab 0 Pa/m mit Luftmenge, Reibungszahl über 0 oder Rauheit von 0 bis 50 mm eingeben.".into())
         }
     }
     fn titel(self) -> String {
@@ -135,6 +150,7 @@ impl Reibwert {
                 format!("{} Pa/m bei {} m³/h", glatt(wert), glatt(menge))
             }
             Self::Reibungszahl { wert } => format!("Reibungszahl {}", glatt(wert)),
+            Self::Rauheit { wert } => format!("Rauheit {} mm", glatt(wert)),
         }
     }
 }
@@ -185,6 +201,13 @@ pub(crate) struct Kanaele {
     /// Luftdichte in kg/m³ je Strang.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dichten: BTreeMap<String, Angabe>,
+    /// Kinematische Zähigkeit der Luft in mm²/s je Strang. Nötig, wenn die
+    /// Reibungszahl aus der Rauheit folgt.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub zaehigkeiten: BTreeMap<String, Angabe>,
+    /// Gerätekennlinie und Verluste außerhalb des Leitungsnetzes je Strang.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub anlagen: BTreeMap<String, Anlage>,
     /// Teilstrecken nach ihrer Nummer im Leitungsnetz.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub strecken: BTreeMap<u32, Kanal>,
@@ -192,15 +215,31 @@ pub(crate) struct Kanaele {
     /// mehrere Auslässe derselben Luftart hat.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub auslaesse: BTreeMap<u32, Angabe>,
+    /// Druckverlust und Drosselorgan einzelner Auslässe.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub auslassteile: BTreeMap<u32, Auslassteil>,
 }
 impl Kanaele {
     pub fn is_empty(&self) -> bool {
-        self.dichten.is_empty() && self.strecken.is_empty() && self.auslaesse.is_empty()
+        self.dichten.is_empty()
+            && self.zaehigkeiten.is_empty()
+            && self.anlagen.is_empty()
+            && self.strecken.is_empty()
+            && self.auslaesse.is_empty()
+            && self.auslassteile.is_empty()
+    }
+    /// Gehört ein Formteil einer Strecke zu diesem Punkt?
+    fn einzelwiderstand_an(&self, punkt: u32) -> bool {
+        self.strecken
+            .values()
+            .flat_map(|s| s.formteile.values())
+            .any(|f| f.punkt == Some(punkt))
     }
     /// Unabhängig vom Leitungsnetz. Ob Strecken und Punkte noch passen, meldet
     /// die Auswertung.
     pub(super) fn pruefe(&self, eingabe: u32) -> R<()> {
-        if self.strecken.len() > 100_000 || self.auslaesse.len() > 50_000 {
+        let auslaesse = self.auslaesse.len().max(self.auslassteile.len());
+        if self.strecken.len() > 100_000 || auslaesse > 50_000 {
             return Err("Kanäle · Zu viele Einträge.".into());
         }
         for (k, a) in &self.dichten {
@@ -211,12 +250,32 @@ impl Kanaele {
             }
             a.beleg.pruefe(eingabe).map_err(ort)?;
         }
+        for (k, a) in &self.zaehigkeiten {
+            let ort = |e: String| format!("Zähigkeit {k} · {e}");
+            text_ok(k, 16, "Strang").map_err(ort)?;
+            if !(a.wert > 0. && a.wert <= 1000.) {
+                return Err(ort("Wert über 0 und bis 1000 mm²/s eingeben.".into()));
+            }
+            a.beleg.pruefe(eingabe).map_err(ort)?;
+        }
+        for (k, a) in &self.anlagen {
+            let ort = |e: String| format!("Gerät {k} · {e}");
+            text_ok(k, 16, "Strang").map_err(ort)?;
+            a.pruefe(eingabe).map_err(ort)?;
+        }
         for (id, a) in &self.auslaesse {
             let ort = |e: String| format!("Auslass {id} · {e}");
             if *id == 0 || !(0.0..=GRENZE).contains(&a.wert) {
                 return Err(ort("Luftmenge ab 0 m³/h eingeben.".into()));
             }
             a.beleg.pruefe(eingabe).map_err(ort)?;
+        }
+        for (id, t) in &self.auslassteile {
+            let ort = |e: String| format!("Auslass {id} · {e}");
+            if *id == 0 {
+                return Err(ort("Bezug zum Leitungsnetz ist ungültig.".into()));
+            }
+            t.pruefe(eingabe).map_err(ort)?;
         }
         for (id, k) in &self.strecken {
             k.pruefe(eingabe)
