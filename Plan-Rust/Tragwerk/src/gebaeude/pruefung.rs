@@ -294,6 +294,15 @@ fn freie_bauteile_des_referenzhauses_bleiben_ohne_ansatz_offen() {
     assert_eq!(a.summe, b.summe);
     assert_eq!(a.system.teile[..], b.system.teile[..a.system.teile.len()]);
     assert!(b.system.netz(&neu).is_err());
+    // Ohne Datei zulässig, als Beispiel oder eigenes Tragwerk nicht.
+    assert!(neu.pfad.is_none());
+    let mut beispiel = neu.clone();
+    beispiel.bezug.beispiel = true;
+    let mut eigen = neu.clone();
+    eigen.bezug.projekt_id = "struct-local-1".into();
+    for p in [&beispiel, &eigen] {
+        assert!(Eingabe::neu(p).vorbereiten(p, &System::quelle(p)).is_err());
+    }
     let c = vorschau(&neu, true);
     assert_eq!(c.frei, 0);
     assert_eq!(c.system.lasten, a.system.lasten);

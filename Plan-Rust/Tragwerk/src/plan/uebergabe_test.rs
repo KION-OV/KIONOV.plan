@@ -77,10 +77,14 @@ pub(crate) fn plan(extra: Value) -> Plan {
 }
 /// Synthetisches Referenzhaus, auf Wunsch ohne freie Baukörper.
 pub(crate) fn referenz(koerper: bool) -> Plan {
-    let mut v: Value = serde_json::from_str(include_str!(
-        "../../../Tragwerkskern/tests/referenzhaus/Projekt.json"
-    ))
-    .unwrap();
+    // STR-14 verschiebt die Datei aus dem Auszug in die Bibliothek.
+    let ordner = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let datei = ["tests", "../Tragwerkskern/tests"]
+        .map(|o| ordner.join(o).join("referenzhaus/Projekt.json"))
+        .into_iter()
+        .find(|d| d.is_file())
+        .expect("Referenzhaus fehlt");
+    let mut v: Value = serde_json::from_slice(&std::fs::read(datei).unwrap()).unwrap();
     if !koerper {
         v["project"]["book"]["volumes"]["bodies"] = json!([]);
     }

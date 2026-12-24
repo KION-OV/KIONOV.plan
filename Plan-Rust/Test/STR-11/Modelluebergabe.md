@@ -68,7 +68,7 @@ Außerdem:
 ## Offen
 
 1. Mehrschichtige Decken heißen jetzt `decke/…`, vorher `lokal/<Projekt>/decke/…`. Ältere Entwürfe von KIONOV.struct mit solchen Decken brauchen eine Umsetzung der Kennung (STR-13).
-2. `System::modell` in `system.rs` lehnt eine selbst vergebene Modellkennung ab, solange keine Datei geöffnet ist. Für den eingebauten Betrieb müsste das gelockert werden.
+2. Mehrere Stellen erkennen ein PLAN-Modell noch am Dateipfad, den es im eingebauten Betrieb nicht gibt. Die Gebäudezuordnung ist angepasst, Beispiel und eigenes Tragwerk bleiben dort ausgeschlossen. Offen sind `System::modell` (`system.rs`), der PLAN-Auftrag (`arbeit.rs`), `planpunkt.rs`, `raum/rebar.rs`, `druckglied/korbwechsel.rs` und die Y-Richtung in den Lastplänen (`lastmanager`). Diese Dateien gehören zu keinem laufenden Paket.
 3. Der Probelauf aus STR-10 nutzt weiter `Tragwerkskern`. Beim Wechsel auf die Bibliothek muss er den Arten „Freie Platte“, „Dachfläche“ und „Kellerwand“ einen Ansatz geben (STR-14).
 4. Eine Oberfläche für die Liste der nicht übernommenen Bauteile fehlt.
 5. Fachliche Prüfung an einem echten Projekt steht aus.

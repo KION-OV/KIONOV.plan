@@ -195,8 +195,8 @@ pub struct Eingabe {
     #[serde(skip_serializing_if = "Option::is_none")]
     herleitung: Option<serien::Herleitung>,
 }
-struct Vorschau {
-    system: System,
+pub struct Vorschau {
+    pub system: System,
     bindung: Bindung,
     lastzahl: usize,
     summe: BTreeMap<(String, String), f64>,
@@ -366,10 +366,11 @@ impl Eingabe {
             ..Self::default()
         }
     }
-    fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
-        // STR-11 · Der offene Stand aus PLAN hat keine Datei. Ausgeschlossen
-        // bleiben eigene Modelle ohne PLAN-Projekt.
-        if self.digest != p.bezug.digest || p.geschosse.is_empty() || p.lokal() {
+    pub fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
+        // STR-14 · Der offene Stand aus PLAN kommt ohne Datei. Beispiel und
+        // eigenes Tragwerk haben kein PLAN-Modell und bleiben ausgeschlossen.
+        if self.digest != p.bezug.digest || p.bezug.beispiel || p.lokal() || p.geschosse.is_empty()
+        {
             return Err(
                 "Diese Zuordnungen gehören zu einem anderen PLAN-Stand. Arbeitsblatt neu anlegen."
                     .into(),
