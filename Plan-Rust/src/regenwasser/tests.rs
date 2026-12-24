@@ -9,6 +9,7 @@ use crate::rechnung::{Rechenstand, Zustand};
 
 mod bedienung;
 mod grenzfall;
+mod speicher; // REG-02
 
 fn pt(x: f64, y: f64) -> Pt {
     Pt::new(x, y)
@@ -141,6 +142,7 @@ fn l_haus() -> Book {
             .iter()
             .map(|a| fallrohr(&format!("rohr-{a}"), &[format!("a-{a}").as_str()]))
             .collect(),
+        ..Default::default()
     };
     b.regenwasser.pruefe().unwrap();
     b
