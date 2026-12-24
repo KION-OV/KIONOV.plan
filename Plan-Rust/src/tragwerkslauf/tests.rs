@@ -12,15 +12,15 @@ use crate::tragangaben::{self, Auftrag};
 use eframe::egui::*;
 use serde_json::Value;
 
-const PROJEKT: &str = include_str!("../../Tragwerkskern/tests/referenzhaus/Projekt.json");
-const STRUCT: &str = include_str!("../../Tragwerkskern/tests/referenzhaus/STRUCT.json");
+const PROJEKT: &str = include_str!("../../Tragwerk/tests/referenzhaus/Projekt.json");
+const STRUCT: &str = include_str!("../../Tragwerk/tests/referenzhaus/STRUCT.json");
 
 fn referenzhaus() -> (Doc, Book) {
     let v: Value = serde_json::from_str(PROJEKT).unwrap();
     let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
     let zahl = |v: &Value| v.as_u64().unwrap() as u32;
     let rows = v["rows"].as_object().unwrap().iter().map(|(token, r)| {
-        let zeile = tragwerkskern::Zeile {
+        let zeile = tragwerk::Zeile {
             floor: zahl(&r["floor"]),
             local: zahl(&r["local"]),
             class: r["class"].as_str().unwrap().into(),
@@ -29,7 +29,7 @@ fn referenzhaus() -> (Doc, Book) {
         };
         (token.clone(), zeile)
     });
-    crate::modellkern::aus_tragwerksabbild(&tragwerkskern::Abbild {
+    crate::modellkern::aus_tragwerksabbild(&tragwerk::Abbild {
         project: bytes(&v["project"]),
         rows: rows.collect(),
         nummer: 0,

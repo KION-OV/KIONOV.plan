@@ -1,0 +1,542 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-baugrund-AT",
+    "revision": "Lokal",
+    "digest": "sha256:fad33ba8df1c3a70b460ac00613f9a822c1dbb8b16fbe1ba027970a82009a5ce",
+    "beispiel": false
+  },
+  "entwurf": {
+    "gruendung": {
+      "land": "AT",
+      "region": "Tirol",
+      "ausgabe": "ÖNORM B 1997-1-1:2021-06-01 + ÖNORM B 1997-1-2:2021-08-15",
+      "geltung": "Rein synthetische Prüfannahme · keine Projektgeltung",
+      "fundamente": [
+        {
+          "id": "F1",
+          "ort": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "winkel": 0.0,
+          "bx": 2.0,
+          "by": 2.0,
+          "dicke": 0.5,
+          "tiefe": 1.0,
+          "beton": 24.0,
+          "erde": 18.0,
+          "satt": 20.0,
+          "wasser": 10.0,
+          "gutachten": "Rein synthetische Prüfannahme · keine Projektgeltung",
+          "annahmen": "Zwei lotrechte Einzelstützen mit gleichzeitigen Kopflasten. Fundamente, Boden und Wasser ausschließlich im Gründungsmodell.",
+          "oberbau_allein": true,
+          "knoten": {
+            "0": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "bindung": "sha256:a69d088cac9399376a7e2f51eb73eb3eb3cfa6de17bc99f2978c44864cf22416",
+          "faelle": [
+            {
+              "name": "Nutzung",
+              "art": "Charakteristisch",
+              "situation": "Rein synthetische Prüfannahme · keine Projektgeltung",
+              "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+              "bezug": "Lauf",
+              "fall": "SLS_CHAR-009",
+              "ort": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "aktion": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "faktoren": {},
+              "stern": false,
+              "charakteristisch": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "k_faktoren": {},
+              "gw": 0.5,
+              "trocken": false,
+              "g_beton": 0.0,
+              "g_erde": 0.0,
+              "g_wasser": 0.0,
+              "boden": "Offen",
+              "rd": 0.0,
+              "phi": 0.0,
+              "c": 0.0,
+              "wichte": 0.0,
+              "delta": 0.0,
+              "rv": 0.0,
+              "rh": 0.0,
+              "ks": 30000.0,
+              "s_limit": 20.0,
+              "neigung_limit": 0.002,
+              "kontakt_min": 1.0
+            }
+          ],
+          "stand": "sha256:f55a694dfb550998defab9e89e169b222b76a11551790acc6d1080b53fd5559a"
+        },
+        {
+          "id": "F2",
+          "ort": [
+            4.0,
+            0.0,
+            -1.0
+          ],
+          "winkel": 0.0,
+          "bx": 2.0,
+          "by": 2.0,
+          "dicke": 0.5,
+          "tiefe": 1.0,
+          "beton": 24.0,
+          "erde": 18.0,
+          "satt": 20.0,
+          "wasser": 10.0,
+          "gutachten": "Rein synthetische Prüfannahme · keine Projektgeltung",
+          "annahmen": "Zwei lotrechte Einzelstützen mit gleichzeitigen Kopflasten. Fundamente, Boden und Wasser ausschließlich im Gründungsmodell.",
+          "oberbau_allein": true,
+          "knoten": {
+            "2": [
+              4.0,
+              0.0,
+              0.0
+            ]
+          },
+          "bindung": "sha256:a69d088cac9399376a7e2f51eb73eb3eb3cfa6de17bc99f2978c44864cf22416",
+          "faelle": [
+            {
+              "name": "Nutzung",
+              "art": "Charakteristisch",
+              "situation": "Rein synthetische Prüfannahme · keine Projektgeltung",
+              "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+              "bezug": "Lauf",
+              "fall": "SLS_CHAR-009",
+              "ort": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "aktion": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "faktoren": {},
+              "stern": false,
+              "charakteristisch": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "k_faktoren": {},
+              "gw": 0.5,
+              "trocken": false,
+              "g_beton": 0.0,
+              "g_erde": 0.0,
+              "g_wasser": 0.0,
+              "boden": "Offen",
+              "rd": 0.0,
+              "phi": 0.0,
+              "c": 0.0,
+              "wichte": 0.0,
+              "delta": 0.0,
+              "rv": 0.0,
+              "rh": 0.0,
+              "ks": 30000.0,
+              "s_limit": 20.0,
+              "neigung_limit": 0.002,
+              "kontakt_min": 1.0
+            }
+          ],
+          "stand": "sha256:8be54586b15f49f7106a873fbedaf46972735a4e6a3a65144c54298718d46362"
+        }
+      ]
+    },
+    "baugrund": {
+      "gutachten": "Testprofil A · synthetisch, kein Gutachten",
+      "regel": "ÖNORM B 1997-1-1:2021-06-01 + ÖNORM B 1997-1-2:2021-08-15 · EN 1997-1 §2.4, §6, §10 · Testfaktoren",
+      "freigabe": "Rein synthetische Prüfannahme · keine Projektgeltung",
+      "modell": "Test A · gleichzeitiger Aushub unter Wasser, unveränderter Spiegel je Bauzustand. Zwei Schichten über steifer Basis. Keine Konsolidationsprognose. HYD separater Austritt an der Baugrubensohle.",
+      "schichten": [
+        {
+          "name": "Sand A",
+          "dicke": 2.0,
+          "es": 20000.0,
+          "ew": 40000.0,
+          "satt": 20.0,
+          "k": 0.0001,
+          "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung"
+        },
+        {
+          "name": "Sand B",
+          "dicke": 2.0,
+          "es": 30000.0,
+          "ew": 60000.0,
+          "satt": 20.0,
+          "k": 0.0001,
+          "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung"
+        }
+      ],
+      "zustaende": [
+        {
+          "name": "Vor Aushub",
+          "fall": "SLS_CHAR-009",
+          "ab_aushub": false,
+          "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung"
+        },
+        {
+          "name": "Ab Aushub",
+          "fall": "SLS_CHAR-009",
+          "ab_aushub": true,
+          "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung"
+        }
+      ],
+      "wasser": [
+        {
+          "name": "Wasserprobe",
+          "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+          "upl": true,
+          "hyd": true,
+          "pegel": 0.0,
+          "unten": 1.0,
+          "oben": -1.0,
+          "g": [
+            1.1,
+            0.9,
+            0.9
+          ],
+          "h": [
+            1.2,
+            0.8
+          ],
+          "widerstand": 0.0,
+          "beleg": ""
+        }
+      ],
+      "interaktion": true,
+      "grenzen": [
+        25.0,
+        10.0,
+        0.002
+      ],
+      "stand": "sha256:82d8dba8bd20c03e8ef487c2d2952f47269d3cd427050d714e36fdda9183e7da"
+    },
+    "system": {
+      "name": "EC7 · Softwaretest AT",
+      "revision": "Test 1",
+      "teile": [
+        {
+          "id": "S1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.3,
+          "material": "C30/37",
+          "e_gpa": 30.0,
+          "nu": 0.2,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "S2",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              4.0,
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.3,
+          "material": "C30/37",
+          "e_gpa": 30.0,
+          "nu": 0.2,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            4.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "S1",
+          "v": [
+            0.0,
+            0.0,
+            -400.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "S1",
+          "v": [
+            0.0,
+            0.0,
+            -100.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "S2",
+          "v": [
+            0.0,
+            0.0,
+            -200.0
+          ],
+          "punkt": [
+            4.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "S2",
+          "v": [
+            0.0,
+            0.0,
+            -100.0
+          ],
+          "punkt": [
+            4.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Rein synthetische Prüfannahme · keine Projektgeltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "G",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Zwei lotrechte Einzelstützen mit gleichzeitigen Kopflasten. Fundamente, Boden und Wasser ausschließlich im Gründungsmodell.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:a69d088cac9399376a7e2f51eb73eb3eb3cfa6de17bc99f2978c44864cf22416"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

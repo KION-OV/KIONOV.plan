@@ -1,0 +1,531 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797583475265738000",
+    "revision": "Lokal",
+    "digest": "sha256:f03927fb18cf40a91f72af5ccccd681e2980f14b48ea5471a4309eb8104d2d23",
+    "beispiel": false
+  },
+  "entwurf": {
+    "holzanschluss": {
+      "H1-A": {
+        "bauteil": "H1",
+        "ende": "A",
+        "ebene": "XZ",
+        "ueberstand_mm": 185.0,
+        "land": "AT",
+        "region": "Tirol",
+        "regelwerk": "ÖNORM EN 1995-1-1:2019-06-01 + ÖNORM B 1995-1-1:2023-08-15",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "at": {
+          "gamma_v": 1.32,
+          "gamma_h": 1.27,
+          "max_seil": 0.1,
+          "min_stifte": 2,
+          "min_fugen": 4,
+          "reihenfaktor": 0.98,
+          "abstand_mm": [
+            65.0,
+            60.0,
+            90.0,
+            80.0,
+            65.0,
+            60.0
+          ],
+          "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+          "abstandsbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+          "nachweisverfahren": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+        },
+        "aufbau": "HolzZwei",
+        "haupt": {
+          "klasse": "C24",
+          "beleg": "EN 338:2016 · C24",
+          "rho": 350.0,
+          "ft0": 14.5,
+          "ft90": 0.4,
+          "fc90": 2.5,
+          "fv": 4.0,
+          "nk": 1,
+          "kmod_at": [
+            0.6,
+            0.7,
+            0.81,
+            0.9,
+            1.0,
+            1.1
+          ],
+          "seitenkraft_kn": 0.0,
+          "nachbar_mm": null,
+          "mehrere_nachbarn": false,
+          "quer_at_kn": 49.0,
+          "querbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+        },
+        "lasche": {
+          "t_mm": 70.0,
+          "rand_mm": [
+            125.0,
+            125.0,
+            130.0,
+            130.0
+          ],
+          "winkel_grad": 0.0,
+          "ableitung": "A",
+          "holz": {
+            "klasse": "C24",
+            "beleg": "EN 338:2016 · C24",
+            "rho": 350.0,
+            "ft0": 14.5,
+            "ft90": 0.4,
+            "fc90": 2.5,
+            "fv": 4.0,
+            "nk": 1,
+            "kmod_at": [
+              0.6,
+              0.7,
+              0.81,
+              0.9,
+              1.0,
+              1.1
+            ],
+            "seitenkraft_kn": 0.0,
+            "nachbar_mm": null,
+            "mehrere_nachbarn": false,
+            "quer_at_kn": 49.0,
+            "querbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          "schlitz_mm": 0.0,
+          "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+        },
+        "stift": {
+          "art": "Passbolzen",
+          "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+          "d": 12.0,
+          "fu": 400.0,
+          "loch_holz_mm": 12.0,
+          "loch_stahl_mm": 12.5,
+          "scheibe_mm": 36.0,
+          "scheibenloch_mm": 13.0,
+          "scheibendicke_mm": 4.0,
+          "zug_rk_kn": 0.0,
+          "seil": false,
+          "bolzen_geeignet": false,
+          "schraube": {
+            "kern_mm": 0.0,
+            "eindringung_mm": 0.0,
+            "gewinde_mm": 0.0,
+            "glatter_anteil_mm": 0.0,
+            "gleich_d": false,
+            "vorgebohrt": false,
+            "fuehrung_mm": 0.0,
+            "bohrbeleg": "",
+            "quer_blech_rd_kn": null,
+            "block_axial_rd_kn": null,
+            "blockbeleg": "",
+            "selbstbohrend": false,
+            "my_rk_nmm": 0.0,
+            "kopf_mm": 0.0,
+            "fhead": 0.0,
+            "rho_a": 0.0,
+            "kopfabriss_rk_kn": 0.0,
+            "stahl_rd_kn": 0.0,
+            "zug": false
+          }
+        },
+        "reihen": [
+          {
+            "u_mm": 125.0,
+            "v_mm": 130.0,
+            "anzahl": 2,
+            "a1_mm": 120.0
+          },
+          {
+            "u_mm": 125.0,
+            "v_mm": 270.0,
+            "anzahl": 2,
+            "a1_mm": 120.0
+          }
+        ],
+        "manuell": false,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "saetze": [],
+        "randbedingungen": true,
+        "lastpfad": "Zwei gleiche Holzlaschen. Rechnerische Auflagerachse mittig in der Stiftgruppe.",
+        "bestaetigt": "sha256:0c1829794dbd537debaed29f53edcc6a3dba7933dd4d8af28da59e374d15b1d3"
+      },
+      "H1-B": {
+        "bauteil": "H1",
+        "ende": "B",
+        "ebene": "XZ",
+        "ueberstand_mm": 185.0,
+        "land": "AT",
+        "region": "Tirol",
+        "regelwerk": "ÖNORM EN 1995-1-1:2019-06-01 + ÖNORM B 1995-1-1:2023-08-15",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "at": {
+          "gamma_v": 1.32,
+          "gamma_h": 1.27,
+          "max_seil": 0.1,
+          "min_stifte": 2,
+          "min_fugen": 4,
+          "reihenfaktor": 0.98,
+          "abstand_mm": [
+            65.0,
+            60.0,
+            90.0,
+            80.0,
+            65.0,
+            60.0
+          ],
+          "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+          "abstandsbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+          "nachweisverfahren": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+        },
+        "aufbau": "HolzZwei",
+        "haupt": {
+          "klasse": "C24",
+          "beleg": "EN 338:2016 · C24",
+          "rho": 350.0,
+          "ft0": 14.5,
+          "ft90": 0.4,
+          "fc90": 2.5,
+          "fv": 4.0,
+          "nk": 1,
+          "kmod_at": [
+            0.6,
+            0.7,
+            0.81,
+            0.9,
+            1.0,
+            1.1
+          ],
+          "seitenkraft_kn": 0.0,
+          "nachbar_mm": null,
+          "mehrere_nachbarn": false,
+          "quer_at_kn": 49.0,
+          "querbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+        },
+        "lasche": {
+          "t_mm": 70.0,
+          "rand_mm": [
+            125.0,
+            125.0,
+            130.0,
+            130.0
+          ],
+          "winkel_grad": 0.0,
+          "ableitung": "A",
+          "holz": {
+            "klasse": "C24",
+            "beleg": "EN 338:2016 · C24",
+            "rho": 350.0,
+            "ft0": 14.5,
+            "ft90": 0.4,
+            "fc90": 2.5,
+            "fv": 4.0,
+            "nk": 1,
+            "kmod_at": [
+              0.6,
+              0.7,
+              0.81,
+              0.9,
+              1.0,
+              1.1
+            ],
+            "seitenkraft_kn": 0.0,
+            "nachbar_mm": null,
+            "mehrere_nachbarn": false,
+            "quer_at_kn": 49.0,
+            "querbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          "schlitz_mm": 0.0,
+          "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+        },
+        "stift": {
+          "art": "Passbolzen",
+          "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+          "d": 12.0,
+          "fu": 400.0,
+          "loch_holz_mm": 12.0,
+          "loch_stahl_mm": 12.5,
+          "scheibe_mm": 36.0,
+          "scheibenloch_mm": 13.0,
+          "scheibendicke_mm": 4.0,
+          "zug_rk_kn": 0.0,
+          "seil": false,
+          "bolzen_geeignet": false,
+          "schraube": {
+            "kern_mm": 0.0,
+            "eindringung_mm": 0.0,
+            "gewinde_mm": 0.0,
+            "glatter_anteil_mm": 0.0,
+            "gleich_d": false,
+            "vorgebohrt": false,
+            "fuehrung_mm": 0.0,
+            "bohrbeleg": "",
+            "quer_blech_rd_kn": null,
+            "block_axial_rd_kn": null,
+            "blockbeleg": "",
+            "selbstbohrend": false,
+            "my_rk_nmm": 0.0,
+            "kopf_mm": 0.0,
+            "fhead": 0.0,
+            "rho_a": 0.0,
+            "kopfabriss_rk_kn": 0.0,
+            "stahl_rd_kn": 0.0,
+            "zug": false
+          }
+        },
+        "reihen": [
+          {
+            "u_mm": 125.0,
+            "v_mm": 130.0,
+            "anzahl": 2,
+            "a1_mm": 120.0
+          },
+          {
+            "u_mm": 125.0,
+            "v_mm": 270.0,
+            "anzahl": 2,
+            "a1_mm": 120.0
+          }
+        ],
+        "manuell": false,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "saetze": [],
+        "randbedingungen": true,
+        "lastpfad": "Zwei gleiche Holzlaschen. Rechnerische Auflagerachse mittig in der Stiftgruppe.",
+        "bestaetigt": "sha256:fff276ebbb5da36ff86d3d9fbc6af01e054bd6e368a35914d2924571a94f88ef"
+      }
+    },
+    "system": {
+      "name": "Holzanschluss A und B · synthetischer Rechenvergleich",
+      "revision": "HZ1",
+      "teile": [
+        {
+          "id": "H1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.4,
+          "material": "C24 · Prüfkörper",
+          "e_gpa": 11.0,
+          "nu": 0.25,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -2.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -3.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 3,
+      "annahmen": "",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:0d279ce78b7ce7787e884e63c14f2672e7665cadfc326db435c85656d3b78b99"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}
