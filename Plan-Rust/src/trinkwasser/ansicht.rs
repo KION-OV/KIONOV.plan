@@ -19,6 +19,8 @@ const LOTRECHT: f32 = 3.;
 struct Auswahl {
     ziel: Option<u32>,
     strecke: Option<u32>,
+    /// SAN-03: Strecken mit Rücklauf.
+    kreis: BTreeSet<u32>,
 }
 
 impl Plan {
@@ -38,6 +40,13 @@ impl Plan {
             strecke: f
                 .strecke
                 .filter(|_| f.reiter == Reiter::Strecken || f.reiter.warm()),
+            kreis: f
+                .bild
+                .as_ref()
+                .filter(|_| f.reiter.warm())
+                .and_then(|b| b.kreise.get(&a.netz.strang))
+                .map(|e| e.baum.strecken.clone())
+                .unwrap_or_default(),
         };
         netzbild(p, a, &wahl, self.book.index(), scale, &map);
     }
@@ -81,6 +90,18 @@ fn netzbild(
             }
         } else {
             p.line_segment([u, v], Stroke::new(1.6_f32, SUB));
+        }
+        // Der Rücklauf liegt gestrichelt neben seiner Strecke.
+        let laenge = u.distance(v);
+        if wahl.kreis.contains(id) && laenge > LOTRECHT {
+            let quer = (v - u).rot90() / laenge * 6.;
+            let linie = [u + quer, v + quer];
+            p.extend(Shape::dashed_line(
+                &linie,
+                Stroke::new(2_f32, WARNUNG),
+                6.,
+                4.,
+            ));
         }
     }
     if let Some(id) = wahl.ziel {

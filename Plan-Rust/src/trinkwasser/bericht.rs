@@ -161,6 +161,7 @@ pub(crate) fn dateien(d: &Doc, b: &Book) -> Files {
         t.push_str(&text(a));
         t.push('\n');
         t.push_str(&super::warmansicht::bericht(a, b));
+        t.push_str(&super::kreisansicht::bericht(a, b));
     }
     let netze = crate::netze::trinkwasser::straenge(d, b);
     for m in objekte::meldungen(b, &netze) {

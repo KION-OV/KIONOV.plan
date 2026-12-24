@@ -81,18 +81,25 @@ pub(crate) struct Warm {
     /// Schlüssel ist der Name der Nutzungseinheit.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub einheiten: BTreeMap<String, Block>,
+    /// SAN-03: Zirkulation. Die Bezüge nennen die Strecken mit Rücklauf.
+    #[serde(skip_serializing_if = "Block::is_empty")]
+    pub kreis: Block,
+    /// SAN-03: Abweichungen einzelner Strecken.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub strecken: BTreeMap<u32, Block>,
 }
 impl Warm {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
-    pub fn pruefe(&self, strang: u16) -> R<()> {
+    pub fn pruefe(&self, strang: u16, rohre: &BTreeMap<String, super::Rohr>) -> R<()> {
         let was = format!("Warmwasser {strang:02}");
         if self.einheiten.len() > 500 {
             return Err(format!("{was} · Zu viele Nutzungseinheiten."));
         }
         self.wasser.pruefe(&WASSER, &was)?;
         art_pruefen(&self.wasser, &was)?;
+        super::kreis::pruefe(self, &was, rohre)?;
         for (name, e) in &self.einheiten {
             if !text_ok(name, 60) {
                 return Err(format!("{was} · Name der Nutzungseinheit prüfen."));
@@ -385,7 +392,8 @@ pub(super) fn auswerten(netz: &Netz, o: &Ordnung, k: &Kennwerte, index: &str) ->
         let text = "Nutzungseinheit mit Zapfungen eintragen.";
         out.meldungen.push(Meldung::neu(Stufe::Offen, None, text));
     }
-    let m = modell(netz, o, k, warm, &BTreeSet::new(), index);
+    let zirkuliert = super::kreis::zirkuliert(netz, o, warm);
+    let m = modell(netz, o, k, warm, &zirkuliert, index);
     match rechne(m, VERFAHREN) {
         Ok(s) => {
             out.meldungen.extend(meldungen(&s));
@@ -395,6 +403,31 @@ pub(super) fn auswerten(netz: &Netz, o: &Ordnung, k: &Kennwerte, index: &str) ->
     }
     ordne(&mut out.meldungen);
     Some(out)
+}
+
+/// Bezüge auf entfernte Entnahmestellen und Strecken löschen. Liefert deren
+/// Anzahl.
+pub(super) fn aufraeumen(w: &mut Warm, netz: &Netz) -> usize {
+    let entnahme = |t: &String| {
+        t.parse::<u32>()
+            .ok()
+            .and_then(|id| netz.punkte.get(&id))
+            .is_some_and(|p| p.art == Punktart::Entnahme)
+    };
+    let strecke = |t: &String| {
+        t.parse::<u32>()
+            .is_ok_and(|id| netz.strecken.contains_key(&id))
+    };
+    let mut weg = w.kreis.bezug.len() + w.strecken.len();
+    w.kreis.bezug.retain(strecke);
+    w.strecken.retain(|id, _| netz.strecken.contains_key(id));
+    weg -= w.kreis.bezug.len() + w.strecken.len();
+    for e in w.einheiten.values_mut() {
+        let vorher = e.bezug.len();
+        e.bezug.retain(entnahme);
+        weg += vorher - e.bezug.len();
+    }
+    weg
 }
 
 /// Jede Entnahmestelle gehört zu genau einer Nutzungseinheit.

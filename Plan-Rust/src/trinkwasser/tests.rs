@@ -13,6 +13,7 @@ mod anzeige;
 mod bedienung;
 mod eingaben;
 mod gegenrechnung;
+mod kreis; // SAN-03
 mod modell;
 mod warmwasser; // SAN-02
 

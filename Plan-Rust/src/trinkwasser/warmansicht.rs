@@ -17,6 +17,8 @@ pub(super) struct Zustand {
     pub einheit: Option<String>,
     /// Name einer neuen Nutzungseinheit.
     pub neu: String,
+    /// SAN-03: Angaben nur für die gewählte Strecke bearbeiten.
+    pub einzeln: bool,
 }
 
 fn arten() -> Vec<Eintrag> {
@@ -107,8 +109,8 @@ pub(super) fn warmwasser(
 /// „Vormerken“ und „Zurücksetzen“ für den gezeigten Reiter.
 pub(super) fn abschluss(ui: &mut Ui, f: &mut Fenster, a: &Auswertung, taten: &mut Vec<Tat>) {
     let strang = a.netz.strang;
-    if f.reiter != Reiter::Warmwasser {
-        return;
+    if f.reiter == Reiter::Zirkulation {
+        return kreisansicht::abschluss(ui, f, a, taten);
     }
     let vorgang = match f.warm.einheit.clone() {
         None => f

@@ -31,6 +31,8 @@ mod vorgang;
 pub(crate) mod block; // SAN-02
 pub(crate) mod maske; // SAN-02
 pub(crate) mod nachweis; // SAN-02
+mod kreis; // SAN-03
+mod kreisansicht; // SAN-03
 mod warmansicht; // SAN-02
 pub(crate) mod warmwasser; // SAN-02
 pub(crate) use auswertung::Auswertung;
@@ -296,7 +298,7 @@ impl Kennwerte {
             r.pruefe(k)?;
         }
         for (nr, w) in &self.warm {
-            w.pruefe(*nr)?;
+            w.pruefe(*nr, &self.rohre)?;
         }
         for (nr, s) in &self.straenge {
             let was = format!("Trinkwasser {nr:02}");

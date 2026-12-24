@@ -54,7 +54,7 @@ pub(super) fn durchfluss(w: &Werte) -> R<Ausgabe> {
 }
 
 /// Linear zwischen den belegten Stützpunkten, ohne Extrapolation.
-fn gefaelle(punkte: &[(f64, f64)], q: f64) -> R<f64> {
+pub(in crate::trinkwasser) fn gefaelle(punkte: &[(f64, f64)], q: f64) -> R<f64> {
     let (Some(erster), Some(letzter)) = (punkte.first(), punkte.last()) else {
         return Err("Rohrkennlinie fehlt.".into());
     };

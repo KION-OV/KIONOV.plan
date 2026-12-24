@@ -4,7 +4,7 @@
 use super::ergebnis::{ergebnis, urteil, vorschau};
 use super::felder::Felder;
 use super::vorgang::gegenueber;
-use super::{editor, inhalt, warmansicht, *};
+use super::{editor, inhalt, kreisansicht, warmansicht, *};
 use crate::app::{bold, txt, Plan, RED};
 use eframe::egui::*;
 use std::sync::Arc;
@@ -15,6 +15,8 @@ pub(super) struct Bild {
     pub kennwerte: Kennwerte,
     /// SAN-02: Ergebnis je Strang mit Warmwasser.
     pub warm: BTreeMap<u16, warmwasser::Ergebnis>,
+    /// SAN-03: Ergebnis je Strang mit Zirkulation.
+    pub kreise: BTreeMap<u16, kreis::Ergebnis>,
     /// Änderungen des Entwurfs und deren Folgen je Strang.
     pub texte: Vec<String>,
     pub folgen: Vec<String>,
@@ -37,9 +39,17 @@ impl Bild {
                 Some((a.netz.strang, e))
             })
             .collect();
+        let kreise = straenge
+            .iter()
+            .filter_map(|a| {
+                let e = kreis::auswerten(&a.netz, &a.ordnung, k, &book.meta.revision)?;
+                Some((a.netz.strang, e))
+            })
+            .collect();
         Self {
             straenge,
             warm,
+            kreise,
             kennwerte: book.trinkwasser.clone(),
             texte: vec![],
             folgen: vec![],
@@ -78,20 +88,22 @@ pub(super) enum Reiter {
     Entnahmen,
     Rohre,
     Versorgung,
-    Warmwasser, // SAN-02
+    Warmwasser,  // SAN-02
+    Zirkulation, // SAN-03
 }
 impl Reiter {
     /// Reiter mit eigener Eingabemaske.
     pub(super) fn warm(self) -> bool {
-        matches!(self, Self::Warmwasser)
+        matches!(self, Self::Warmwasser | Self::Zirkulation)
     }
-    const ALLE: [(Self, &'static str); 6] = [
+    const ALLE: [(Self, &'static str); 7] = [
         (Self::Ergebnis, "Ergebnis"),
         (Self::Strecken, "Teilstrecken"),
         (Self::Entnahmen, "Entnahmestellen"),
         (Self::Rohre, "Rohre"),
         (Self::Versorgung, "Versorgung"),
         (Self::Warmwasser, "Warmwasser"),
+        (Self::Zirkulation, "Zirkulation"),
     ];
 }
 
@@ -129,6 +141,8 @@ pub(super) enum Tat {
     Geschoss(usize),
     /// SAN-02: Nutzungseinheit bearbeiten, ohne Name der ganze Strang.
     Einheit(Option<String>),
+    /// SAN-03: Nur die gewählte Strecke bearbeiten oder den ganzen Strang.
+    Kreisstrecke(bool),
     /// Bereich Leitungsnetze öffnen, mit Punkt gleich dort.
     Netz(Option<u32>),
 }
@@ -331,6 +345,7 @@ impl Plan {
             Tat::Strecke(id) => f.strecke = Some(id),
             Tat::Rohr(k) => f.rohr = k,
             Tat::Einheit(name) => f.warm.einheit = name,
+            Tat::Kreisstrecke(an) => f.warm.einzeln = an,
             Tat::Geschoss(ix) => {
                 self.switch_floor(ix);
             }
@@ -432,6 +447,7 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, ix: usize, hoehe: f32, taten: &mut Vec<T
             }
             Reiter::Versorgung => editor::versorgung(ui, f, &b, a),
             Reiter::Warmwasser => warmansicht::warmwasser(ui, f, &b, a, taten),
+            Reiter::Zirkulation => kreisansicht::zirkulation(ui, f, &b, a, taten),
         });
     if f.reiter.warm() {
         ui.separator();

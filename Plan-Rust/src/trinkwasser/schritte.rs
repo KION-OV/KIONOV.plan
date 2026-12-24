@@ -13,6 +13,7 @@ use crate::rechnung::{pruefsumme, Art, Eingabe, Herkunft, Rechenmodell, Verfahre
 use std::collections::BTreeSet;
 
 mod verfahren;
+pub(super) use verfahren::gefaelle; // SAN-03
 use verfahren::{durchfluss, entnahme, strecke, vergleich};
 
 /// Normfallbeschleunigung in m/s². Festgelegter Wert, keine Eingabe.
