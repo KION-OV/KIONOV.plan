@@ -95,38 +95,45 @@ pub(crate) const RUECKHALTUNG: Form = Form {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Anlage {
     Rueckhaltung,
+    Versickerung, // REG-03
 }
 impl Anlage {
-    pub const ALLE: &'static [Self] = &[Self::Rueckhaltung];
+    pub const ALLE: &'static [Self] = &[Self::Rueckhaltung, Self::Versickerung];
     pub fn name(self) -> &'static str {
         match self {
             Self::Rueckhaltung => "Rückhaltung",
+            Self::Versickerung => "Versickerung",
         }
     }
     /// Anfang aller Schritte und Eingaben dieser Anlage.
     pub fn key(self) -> &'static str {
         match self {
             Self::Rueckhaltung => "rueck",
+            Self::Versickerung => "sicker",
         }
     }
     pub fn form(self) -> &'static Form {
         match self {
             Self::Rueckhaltung => &RUECKHALTUNG,
+            Self::Versickerung => &versickerung::VERSICKERUNG,
         }
     }
     pub fn angaben(self, e: &Entwaesserung) -> &Block {
         match self {
             Self::Rueckhaltung => &e.rueckhaltung,
+            Self::Versickerung => &e.versickerung,
         }
     }
     pub fn vorgang(self, angabe: Block) -> Vorgang {
         match self {
             Self::Rueckhaltung => Vorgang::Rueckhaltung { angabe },
+            Self::Versickerung => Vorgang::Versickerung { angabe },
         }
     }
     fn schritte(self, r: &mut Rechenmodell, b: &Block) {
         match self {
             Self::Rueckhaltung => rueckhaltung(r, b),
+            Self::Versickerung => versickerung::schritte(r, b),
         }
     }
     /// Überschrift eines Schritts, `None` für Schritte anderer Teile.
@@ -147,6 +154,9 @@ impl Anlage {
             "flaeche" => "Angeschlossene Fläche",
             "volumen" => "Maßgebendes Volumen",
             "entleerung" => "Entleerung",
+            "boden" => "Versickerungsrate des Bodens",
+            "grundwasser" => "Abstand zum Grundwasser",
+            "laenge" => "Maßgebende Rigolenlänge",
             _ => return None,
         };
         Some(name.into())
@@ -206,10 +216,24 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
     if befunde.is_empty() {
         a.schritte(&mut r, angaben);
     }
-    for (key, name) in [ORT, HAEUFIGKEIT] {
+    for &(key, name) in a.form().wahl {
         if angaben.text(key).is_none() {
             let text = format!("{name} ist nicht eingetragen.");
             befunde.push(Meldung::neu(Stufe::Offen, None, text));
+        }
+    }
+    // Dasselbe Wasser kann nicht zweimal voll ankommen.
+    for &andere in Anlage::ALLE.iter().filter(|x| **x != a) {
+        let auch = &andere.angaben(e).bezug;
+        for f in &e.fallrohre {
+            if angaben.bezug.contains(&f.id) && auch.contains(&f.id) {
+                let text = format!(
+                    "{} ist auch bei {} zugeordnet. Beide Anlagen rechnen mit der vollen Fläche.",
+                    f.name,
+                    andere.name()
+                );
+                befunde.push(Meldung::neu(Stufe::Hinweis, None, text));
+            }
         }
     }
     Ok((r, befunde))
@@ -218,6 +242,7 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
 pub(super) fn verfahren() -> Vec<Verfahren> {
     let mut alle = rechenstand::VERFAHREN.to_vec();
     alle.extend_from_slice(VERFAHREN);
+    alle.extend_from_slice(versickerung::VERFAHREN);
     alle
 }
 
@@ -345,8 +370,8 @@ fn flaeche(w: &Werte) -> R<Ausgabe> {
     Ok(out)
 }
 
-/// Zulauf in l/s und Dauer in s für eine Zeile der Regenreihe.
-pub(super) fn regen(w: &Werte) -> R<(f64, f64)> {
+/// Zulauf in l/s, Dauer in s und Regenspende in l/(s·ha) einer Zeile.
+pub(super) fn regen(w: &Werte) -> R<[f64; 3]> {
     let p = vor(w, "/spende")
         .first()
         .cloned()
@@ -359,11 +384,11 @@ pub(super) fn regen(w: &Werte) -> R<(f64, f64)> {
     let spende = w.get(&format!("{p}/spende"), "l/(s·ha)")?;
     let dauer = w.get(&format!("{p}/dauer"), "min")?;
     // 1 ha sind 10 000 m².
-    Ok((a * spende / 10_000., dauer * 60.))
+    Ok([a * spende / 10_000., dauer * 60., spende])
 }
 
 fn dauerstufe(w: &Werte) -> R<Ausgabe> {
-    let (zulauf, dauer) = regen(w)?;
+    let [zulauf, dauer, _] = regen(w)?;
     let drossel = pflicht(w, "rueck/drossel", "l/s", "Drosselabfluss")?;
     let zuschlag = pflicht(w, "rueck/zuschlag", "1", "Zuschlagsfaktor")?;
     let rest = (zulauf - drossel).max(0.);
@@ -379,7 +404,7 @@ fn dauerstufe(w: &Werte) -> R<Ausgabe> {
 /// dem Füllen noch über dem Drosselabfluss liegt, läuft über. Der Zuschlag
 /// gehört nicht zur Bilanz.
 fn bilanz(w: &Werte) -> R<Ausgabe> {
-    let (zulauf, dauer) = regen(w)?;
+    let [zulauf, dauer, _] = regen(w)?;
     let drossel = pflicht(w, "rueck/drossel", "l/s", "Drosselabfluss")?;
     let vorhanden = w.get("rueck/speicher", "m³")?;
     let ablauf = zulauf.min(drossel) * dauer / 1000.;

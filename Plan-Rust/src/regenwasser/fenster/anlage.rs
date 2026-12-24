@@ -4,6 +4,7 @@
 use super::*;
 use crate::app::{TEAL, WARNUNG};
 use crate::regenwasser::speicher::{self, Anlage, Bilanz};
+use crate::regenwasser::versickerung::ART;
 use crate::trinkwasser::block::{Block, Stufe};
 use crate::trinkwasser::inhalt::{kopf, rechts, wert};
 use crate::trinkwasser::maske::{Eintrag, Maske};
@@ -220,6 +221,10 @@ fn spalte(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor, s: &Stand) -> Option<
 fn auswahl(a: Anlage) -> Vec<(&'static str, Vec<Eintrag>)> {
     match a {
         Anlage::Rueckhaltung => vec![],
+        Anlage::Versickerung => {
+            let arten = ART.map(|(k, n)| (k.to_string(), n.to_string()));
+            vec![("art", arten.to_vec())]
+        }
     }
 }
 
@@ -259,6 +264,27 @@ fn ergebnis(ui: &mut Ui, s: &Stand, b: &Bilanz) {
                 "m²",
             );
             rueckhaltung(ui, s, b, v);
+        }
+        Anlage::Versickerung => {
+            let art = s.angaben.text("art");
+            let groesster = if art == Some("rigole") {
+                let l = b.wert("sicker-laenge.laenge");
+                zeile(ui, "Erforderliche Rigolenlänge", l, 2, "m");
+                let v = b.wert("sicker-laenge.volumen");
+                zeile(ui, "Speichervolumen der Rigole", v, 2, "m³");
+                l
+            } else {
+                let v = b.wert("sicker-volumen.volumen");
+                zeile(ui, "Erforderliches Muldenvolumen", v, 2, "m³");
+                let h = b.wert("sicker-volumen.einstau");
+                zeile(ui, "Einstauhöhe", h, 2, "m");
+                v
+            };
+            let t = b.wert("sicker-entleerung.dauer");
+            zeile(ui, "Entleerungszeit", t, 2, "h");
+            let g = b.wert("sicker-grundwasser.abstand");
+            zeile(ui, "Abstand zum Grundwasser", g, 2, "m");
+            versickerung(ui, s, b, groesster);
         }
     }
     let text = if offen {
@@ -322,6 +348,30 @@ fn rueckhaltung(ui: &mut Ui, s: &Stand, b: &Bilanz, groesstes: Option<f64>) {
                         wert(ui, breite, b.wert(&format!("rueck-bilanz-{i:03}.{key}")), 2);
                     }
                 }
+                ui.end_row();
+            }
+        });
+}
+
+fn versickerung(ui: &mut Ui, s: &Stand, b: &Bilanz, groesster: Option<f64>) {
+    let (key, titel) = match s.angaben.text("art") {
+        Some("rigole") => ("laenge", "Länge m"),
+        Some(_) => ("volumen", "Volumen m³"),
+        None => return,
+    };
+    Grid::new("regen.versickerung")
+        .striped(true)
+        .min_col_width(20.)
+        .spacing(vec2(8., 4.))
+        .show(ui, |ui| {
+            let spalten = [("min", 48.), ("l/(s·ha)", 60.), (titel, 84.)];
+            kopf(ui, &["Regendauer"], &spalten);
+            for (i, dauer, spende) in stufen(&s.angaben) {
+                let v = b.wert(&format!("sicker-dauer-{i:03}.{key}"));
+                marke(ui, v, groesster);
+                rechts(ui, 48., &zahl(dauer, 0), INK, false);
+                wert(ui, 60., Some(spende), 1);
+                wert(ui, 84., v, 2);
                 ui.end_row();
             }
         });

@@ -38,9 +38,27 @@ pub(crate) fn wert_oder_strich(v: Option<f64>, einheit: &str) -> String {
     }
 }
 
+/// Kennungen im Rechenstand stehen ohne Umlaute. „dauer“ und „quelle“ bleiben.
+fn umlaute(key: &str) -> String {
+    let z: Vec<char> = key.replace("groess", "größ").chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < z.len() {
+        let neu = match (z[i], z.get(i + 1)) {
+            ('a', Some('e')) => Some('ä'),
+            ('o', Some('e')) => Some('ö'),
+            ('u', Some('e')) if i == 0 || !matches!(z[i - 1], 'a' | 'e' | 'q') => Some('ü'),
+            _ => None,
+        };
+        out.push(neu.unwrap_or(z[i]));
+        i += if neu.is_some() { 2 } else { 1 };
+    }
+    out
+}
+
 /// Lesbarer Name eines Ergebnisses, `sohle_oben` wird zu „Sohle oben“.
 fn name(key: &str) -> String {
-    let mut t = key.replace("ueber", "über").replace('_', " ");
+    let mut t = umlaute(key).replace('_', " ");
     if let Some(erster) = t.chars().next() {
         let gross: String = erster.to_uppercase().collect();
         t.replace_range(..erster.len_utf8(), &gross);
@@ -169,4 +187,20 @@ pub(crate) fn text(s: Option<&Rechenstand>, liste: &[Meldung]) -> String {
         }
     }
     t
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn ergebnisnamen_mit_umlauten() {
+        for (key, soll) in [
+            ("laenge", "Länge"),
+            ("dauer", "Dauer"),
+            ("hoehe_ueber_kanal", "Höhe über kanal"),
+            ("groesster_fehlbetrag", "Größter fehlbetrag"),
+            ("ueberlauf", "Überlauf"),
+        ] {
+            assert_eq!(super::name(key), soll);
+        }
+    }
 }

@@ -435,3 +435,21 @@ fn rueckhaltung_mit_vorschau_und_ruecknahme() {
     t.klick("Dachflächen");
     t.finden("Summen je Fallrohr");
 }
+
+/// REG-03: Ergebnis der Mulde und offene Angaben ohne Boden.
+#[test]
+fn versickerung_im_arbeitsbereich() {
+    let mut angaben = l_haus().regenwasser;
+    angaben.versickerung = super::versickerung::mulde();
+    let mut t = Tisch::neu(GROSS, angaben);
+    t.klick("Versickerung");
+    t.finden("Erforderliches Muldenvolumen 1,96 m³");
+    t.finden("Einstauhöhe 0,20 m");
+    let mut ohne = t.angaben().versickerung.clone();
+    ohne.angaben.remove("kf");
+    t.p.regenwasser_setzen(&[Vorgang::Versickerung { angabe: ohne }])
+        .unwrap();
+    t.ruhe();
+    t.finden("Erforderliches Muldenvolumen ungeklärt");
+    t.finden("Vorbemessung mit offenen Angaben");
+}

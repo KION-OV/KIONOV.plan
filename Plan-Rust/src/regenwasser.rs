@@ -23,6 +23,7 @@ mod rechenstand;
 mod speicher; // REG-02
 #[cfg(test)]
 mod tests;
+mod versickerung; // REG-03
 mod vorgang;
 
 pub(crate) use fenster::Editor;
@@ -157,6 +158,9 @@ pub(crate) struct Entwaesserung {
     /// REG-02: Speicher, Drosselabfluss, Regenreihe und Fallrohre dazu.
     #[serde(skip_serializing_if = "Block::is_empty")]
     pub rueckhaltung: Block,
+    /// REG-03: Boden, Grundwasser, Mulde oder Rigole, Regenreihe und Fallrohre.
+    #[serde(skip_serializing_if = "Block::is_empty")]
+    pub versickerung: Block,
 }
 impl Entwaesserung {
     pub fn is_empty(&self) -> bool {
@@ -177,6 +181,7 @@ impl Entwaesserung {
         }
         self.rueckhaltung
             .pruefe(&speicher::RUECKHALTUNG, "Rückhaltung")?;
+        versickerung::pruefe(&self.versickerung)?;
         let mut ids = BTreeSet::new();
         let mut traufen = BTreeSet::new();
         for r in &self.rinnen {

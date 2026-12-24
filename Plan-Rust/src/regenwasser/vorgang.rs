@@ -51,6 +51,10 @@ pub(crate) enum Vorgang {
     Rueckhaltung {
         angabe: Block,
     },
+    /// REG-03: Angaben zur Versickerung ersetzen. Leer entfernt sie.
+    Versickerung {
+        angabe: Block,
+    },
 }
 
 fn dach<'a>(b: &'a Book, id: &str) -> R<&'a Dach> {
@@ -143,6 +147,10 @@ impl Vorgang {
             Self::Rueckhaltung { angabe } => {
                 e.rueckhaltung = angabe.clone();
                 anlagentext("Rückhaltung", angabe)
+            }
+            Self::Versickerung { angabe } => {
+                e.versickerung = angabe.clone();
+                anlagentext("Versickerung", angabe)
             }
         };
         if e == alt.regenwasser {
