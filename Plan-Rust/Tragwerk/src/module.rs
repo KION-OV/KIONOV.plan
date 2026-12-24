@@ -195,6 +195,22 @@ impl Eisen {
         }
         let b = if let Some(datei) = &p.pfad {
             bewehrung::Plan::oeffnen(datei, &AtomicBool::new(false))?
+        } else if let Some(bild) = &p.bild {
+            // STR-15 · In PLAN liest die Bewehrung das offene Modell aus dem Speicher.
+            bewehrung::Plan::lesen(
+                &bild.project,
+                bild.rows.iter().map(|(token, r)| bewehrung::Zeile {
+                    token,
+                    geschoss: r.floor,
+                    lokal: r.local,
+                    klasse: &r.class,
+                    wand: r.host.as_deref(),
+                    daten: &r.payload,
+                }),
+                bild.nummer,
+                &bild.digest,
+                &AtomicBool::new(false),
+            )?
         } else {
             let q = &p.bezug;
             let quelle = bewehrung::Bezug {
@@ -263,6 +279,25 @@ impl Holz {
         self.passt(p, "timber-")?;
         if let Some(path) = &p.pfad {
             let b = holzwerk::Plan::oeffnen(path, &AtomicBool::new(false))?;
+            let q = &b.bezug;
+            gleich(&p.bezug, &q.projekt_id, &q.revision, &q.digest, q.beispiel)?;
+            Ok(b)
+        } else if let Some(bild) = &p.bild {
+            // STR-16 · In PLAN liest die Werkplanung das offene Modell aus dem Speicher.
+            let b = holzwerk::Plan::lesen(
+                &bild.project,
+                bild.rows.iter().map(|(token, r)| holzwerk::Zeile {
+                    token,
+                    geschoss: r.floor,
+                    lokal: r.local,
+                    klasse: &r.class,
+                    wand: r.host.as_deref(),
+                    daten: &r.payload,
+                }),
+                bild.nummer,
+                &bild.digest,
+                &AtomicBool::new(false),
+            )?;
             let q = &b.bezug;
             gleich(&p.bezug, &q.projekt_id, &q.revision, &q.digest, q.beispiel)?;
             Ok(b)
