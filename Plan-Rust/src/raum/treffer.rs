@@ -337,6 +337,7 @@ mod tests {
         sc.bricks.push(Brick {
             owner: 0,
             skin: false,
+            massiv: false,
             floor,
             top: pt.2 + 0.06,
             rise: 0.,

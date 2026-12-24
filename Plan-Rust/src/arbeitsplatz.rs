@@ -725,10 +725,12 @@ impl Plan {
                     } else {
                         Action::Plan
                     };
-                    // Mit Projektbrowser stehen Geschosse und Hausaufbau links.
+                    // Die Geschosswahl steht in jeder Ansicht an derselben Stelle.
+                    // Mit Projektbrowser liegt nur der Hausaufbau links.
                     let browser = self.cad_breite(c) >= crate::rahmen::BREIT;
-                    if !browser && !self.special() && self.book.house.is_some() {
-                        self.level_picker(ui);
+                    if !self.special() && self.book.house.is_some() {
+                        let frei = self.proposal.is_none() && self.job.is_none();
+                        ui.add_enabled_ui(frei, |ui| self.level_picker(ui));
                         ui.add_space(6.);
                     }
                     if !browser && !self.special() {

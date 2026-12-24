@@ -127,10 +127,16 @@ pub(crate) fn screen(p: &mut Plan, step: usize) -> Result<()> {
     p.view.renderer.slice.open = step != 97;
     p.view.renderer.slice.display = step == 95;
     if step == 97 {
-        p.view.yaw = 0.93;
-        p.view.pitch = 0.62;
+        // Schnitt durch alle Geschosse: Wandschichten, Rohdecken und Bodenaufbau.
+        p.select(None);
+        p.view.renderer.slice.bounds = Limits {
+            lower: [6.458, -0.6, -3.5],
+            upper: [16.5, 8.6, 10.],
+        };
+        p.view.yaw = 0.93 + std::f32::consts::PI;
+        p.view.pitch = 0.3;
         p.view.target = None;
-        p.view.zoom = 1.2
+        p.view.zoom = 1.6
     }
     Ok(())
 }
