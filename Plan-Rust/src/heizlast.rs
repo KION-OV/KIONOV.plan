@@ -30,7 +30,7 @@ pub(crate) use fenster::Fenster;
 type R<T> = Result<T, String>;
 
 /// Steht unter jeder Darstellung der Heizlast.
-const HINWEIS: &str = "Entwurf aus belegten Eingaben, stationär und ohne Wärmebrücken, Aufheizen und innere Gewinne. Kein Nachweis nach einer Norm, keine Auslegung von Heizflächen, keine fachliche Freigabe.";
+const HINWEIS: &str = "Vorbemessung aus belegten Eingaben, stationär und ohne Wärmebrücken, Aufheizen und innere Gewinne. Wände zählen im Achsmaß mit lichter Höhe, Decken und Böden mit lichter Raumfläche. Kein Nachweis nach einer Norm, keine Auslegung von Heizflächen, keine fachliche Freigabe.";
 
 /// Physikalische Größe einer Eingabe mit Einheit und Eingabefenster. Das
 /// Fenster fängt nur Tippfehler ab und ist keine fachliche Vorgabe.
@@ -60,7 +60,7 @@ impl Groesse {
     pub fn name(self) -> &'static str {
         match self {
             Self::Aussentemperatur => "Außentemperatur",
-            Self::Erdreichtemperatur => "Temperatur unter dem untersten Boden",
+            Self::Erdreichtemperatur => "Temperatur unter dem Boden",
             Self::Luftwaerme => "Wärmekapazität der Luft je m³",
             Self::Uebergang => "Übergangswiderstand innen je Seite",
             Self::Raumtemperatur => "Raumtemperatur",

@@ -15,6 +15,8 @@ use crate::rechnung::{reproduziere, Rechenstand};
 use std::collections::BTreeSet;
 
 mod app;
+mod bedienung;
+mod durchsicht;
 
 fn quelle() -> Quelle {
     Quelle {

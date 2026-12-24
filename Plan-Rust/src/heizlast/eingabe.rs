@@ -46,9 +46,11 @@ pub(super) struct Felder {
     pub alle: bool,
     pub bauteil: Option<String>,
     pub u: Feld,
-    gegen: Feld,
+    pub gegen: Feld,
     /// U-Wert auch für alle offenen Bauteile gleicher Art.
     pub gleiche: bool,
+    /// Gegenseite auch für alle Bauteile gleicher Art und Lage ohne Angabe.
+    pub gleiche_seite: bool,
     ersatz: Option<String>,
     pub fehler: Option<String>,
 }
@@ -229,9 +231,19 @@ impl Felder {
             quelle: self.quelle()?,
         })
     }
-    fn gegen_auftrag(&self, key: &str) -> R<Auftrag> {
+    pub fn gegen_auftrag(&self, b: &Bild, key: &str) -> R<Auftrag> {
+        let mut bauteile = BTreeSet::from([key.to_owned()]);
+        if let Some(muster) = b.modell.teile(key).next().filter(|_| self.gleiche_seite) {
+            for t in b.modell.zonen.iter().flat_map(|z| &z.teile) {
+                let e = b.heizung.bauteile.get(&t.key);
+                let belegt = e.is_some_and(|e| e.rand.is_some());
+                if (t.art, t.nach) == (muster.art, muster.nach) && !belegt {
+                    bauteile.insert(t.key.clone());
+                }
+            }
+        }
         Ok(Auftrag::Gegenseite {
-            bauteile: vec![key.to_owned()],
+            bauteile: bauteile.into_iter().collect(),
             wert: gebraucht(&self.gegen.text, Groesse::Randtemperatur)?,
             quelle: self.quelle()?,
         })

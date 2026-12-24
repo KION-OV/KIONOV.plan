@@ -5,13 +5,25 @@
 //! mit demselben Schlüssel und derselben Größe. Flächen, Schlüssel und U-Werte
 //! stammen unverändert aus Analyse, Bauteilbibliothek und Wandaufbau. Offene
 //! Stellen im Zonenmodell werden mitgegeben und hier nicht überbrückt.
+//!
+//! Was auf der anderen Seite liegt, sagt das Zonenmodell nur für Nachbarräume.
+//! Unter einem geneigten Dach und an den Wänden eines Untergeschosses steht
+//! deshalb eine eigene Gegenseite, deren Temperatur einzugeben ist.
+//!
+//! Die Randbedingungen der Analyse gelten auch hier: Ein als gedämmt gewähltes
+//! Dach bildet die Hülle, erdberührte Wände liegen nicht an Außenluft.
 use super::huelle::Model;
 use super::*;
+use crate::baukoerper::Kind as Koerper;
 use crate::library::components::{deck, door, wall, window, Inventory};
+use crate::mengen::room_cut;
 use crate::teilgeschoss::schnittflaeche;
 use std::collections::BTreeMap;
 
 const KLEIN: f64 = 1e-6;
+/// Bis zu dieser Neigung in Grad gilt ein Dach als flach, wie in
+/// `baukoerper::dach`.
+const FLACH_BIS: f64 = 5.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Art {
@@ -45,9 +57,15 @@ impl Art {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Nach {
     Aussen,
-    /// Boden des untersten Geschosses. Ob dort wirklich Erdreich liegt, weiß
-    /// das Modell nicht.
+    /// Boden ohne Geschoss darunter, im Erdgeschoss oder tiefer. Ob dort
+    /// wirklich Erdreich liegt, weiß das Modell nicht.
     Erdreich,
+    /// Außenwand unterhalb des Erdgeschosses oder in der Analyse als
+    /// erdberührt gewählt. Je nach Gelände liegt dort Erdreich oder Außenluft
+    /// an.
+    Untergeschoss,
+    /// Oberste Decke unter einem geneigten Dach, das nicht selbst die Hülle ist.
+    Dachraum,
     /// Position in [`Raumhuelle::zonen`].
     Zone(usize),
 }
@@ -109,6 +127,8 @@ pub(crate) struct Zone {
     pub teile: Vec<Teil>,
     /// Gründe, warum Hülle oder Volumen dieses Raums nicht feststehen.
     pub unklar: Vec<String>,
+    /// Was die Flächen dieses Raums nicht enthalten.
+    pub hinweise: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -134,6 +154,11 @@ impl Raumhuelle {
     pub fn lesen(doc: &Doc, book: &Book) -> Self {
         let m = Model::from_plan(doc, book);
         let inv = m.inventory();
+        let erdgeschoss = book.house.as_ref().map_or(0, |h| h.datum.ground);
+        let rand = &m.shell.boundary;
+        let oben = m.shell.levels.len().saturating_sub(1);
+        // Passt das gewählte Dach nicht, meldet das Zonenmodell eine Lücke.
+        let unter_dachhuelle = |ix: usize| rand.insulated_roof.is_some() && ix == oben;
         let mut out = Self {
             kennung: book.meta.uid.clone(),
             index: book.meta.revision.clone(),
@@ -146,11 +171,20 @@ impl Raumhuelle {
                     name: z.name.clone(),
                     flaeche: z.area,
                     hoehe: z.height,
-                    volumen: z.volume,
+                    // Über der Treppenöffnung fehlt der Boden, die Raumluft
+                    // steht dort trotzdem. Die Analyse rechnet mit der
+                    // Bodenfläche, unter einem gedämmten Dach aber bis zur
+                    // Schräge.
+                    volumen: if z.stair_opening.is_some() && !unter_dachhuelle(z.floor) {
+                        crate::platte::flaeche(&z.contour) * z.height
+                    } else {
+                        z.volume
+                    },
                     mitte: z.center,
                     kontur: z.contour.clone(),
                     teile: vec![],
                     unklar: vec![],
+                    hinweise: vec![],
                 })
                 .collect(),
         };
@@ -165,7 +199,14 @@ impl Raumhuelle {
                 Art::Innenwand
             };
             let geo = kurzhash(&(f.a, f.b, f.gross, f.opaque));
-            sammler[f.from].dazu(&key, art, nach, &f.token, f.opaque, geo, || {
+            // Fenster und Türen eines Untergeschosses liegen an Außenluft.
+            let unten = m.zones[f.from].floor < erdgeschoss || rand.buried.contains(&f.wall);
+            let wandseite = if aussen && unten {
+                Nach::Untergeschoss
+            } else {
+                nach
+            };
+            sammler[f.from].dazu(&key, art, wandseite, &f.token, f.opaque, geo, || {
                 aufbau(
                     &m,
                     book,
@@ -187,6 +228,9 @@ impl Raumhuelle {
                 });
             }
         }
+        let dachraum: Vec<bool> = (m.zones.iter())
+            .map(|z| !unter_dachhuelle(z.floor) && geneigtes_dach(book, z))
+            .collect();
         for d in m.horizontal.iter().filter(|d| !d.junction) {
             let z = &m.zones[d.from];
             let anderer = d.to.map(|i| m.zones[i].id.as_str());
@@ -194,8 +238,10 @@ impl Raumhuelle {
             let (art, nach) = match (d.to, d.top) {
                 (Some(i), true) => (Art::DeckeOben, Nach::Zone(i)),
                 (Some(i), false) => (Art::DeckeUnten, Nach::Zone(i)),
+                (None, true) if dachraum[d.from] => (Art::Dach, Nach::Dachraum),
                 (None, true) => (Art::Dach, Nach::Aussen),
-                (None, false) if z.floor == 0 => (Art::Boden, Nach::Erdreich),
+                // Bei einem Teilkeller liegt auch das Erdgeschoss auf dem Boden.
+                (None, false) if z.floor <= erdgeschoss => (Art::Boden, Nach::Erdreich),
                 (None, false) => (Art::Boden, Nach::Aussen),
             };
             let objekt = format!("{}/{}", art.name(), kurzhash(&key));
@@ -208,6 +254,7 @@ impl Raumhuelle {
             z.teile = s.teile();
         }
         out.luecken(&m, book);
+        out.grenzen(&m, book);
         out
     }
 
@@ -237,6 +284,23 @@ impl Raumhuelle {
                 }
             }
         }
+        for f in &m.faces {
+            let form = book.volumes.forms.0.get(&f.wall).is_some_and(|p| {
+                p.bow != 0.
+                    || p.lean != 0.
+                    || p.end_depth.is_some()
+                    || p.end_height.is_some()
+                    || p.head.is_some()
+            });
+            let text = format!(
+                "Wand {} ist gebogen, geneigt oder nicht überall gleich dick und hoch. Diese Form bildet die Analyse nicht ab.",
+                f.wall
+            );
+            let unklar = &mut self.zonen[f.from].unklar;
+            if form && !unklar.contains(&text) {
+                unklar.push(text);
+            }
+        }
         let t = &book.teilebenen;
         for z in &mut self.zonen {
             let offen = t.abzug(z.ix, &z.kontur) + t.abzug(z.ix + 1, &z.kontur);
@@ -258,6 +322,85 @@ impl Raumhuelle {
             }
         }
     }
+}
+
+impl Raumhuelle {
+    /// Nennt, was die Flächen eines Raums nicht enthalten. Das Ergebnis bleibt
+    /// nutzbar, die Lücke ist aber sichtbar.
+    fn grenzen(&mut self, m: &Model, book: &Book) {
+        let loch = |i: usize| Some(book.house.as_ref()?.stair(i)?.hole());
+        for (i, z) in self.zonen.iter_mut().enumerate() {
+            let verdeckt: f64 = m
+                .horizontal
+                .iter()
+                .filter(|d| d.junction && d.from == i)
+                .map(|d| d.area)
+                .sum();
+            // Halbe letzte angezeigte Stelle.
+            if verdeckt >= 0.005 {
+                let menge = format!("{verdeckt:.2}").replace('.', ",");
+                z.hinweise.push(format!(
+                    "{menge} m² Decke oder Boden liegen an Wänden der Nachbarebene und fehlen in der Hülle."
+                ));
+            }
+            let treppe = [z.ix.checked_sub(1), Some(z.ix)]
+                .into_iter()
+                .flatten()
+                .filter_map(loch)
+                .any(|l| room_cut(&z.kontur, l) > KLEIN);
+            if treppe {
+                z.hinweise.push(
+                    "Offene Treppe zum Nachbargeschoss. Der Luftaustausch darüber ist nicht angesetzt."
+                        .into(),
+                );
+            }
+            let rand = &m.shell.boundary;
+            if rand.insulated_roof.is_some() && z.ix + 1 == m.shell.levels.len() {
+                z.hinweise.push(
+                    "Das gedämmte Dach aus der Analyse ist die Hülle. Dachfläche, Wände und Volumen reichen bis zur Schräge."
+                        .into(),
+                );
+            }
+            if rand.unheated.contains(&z.key) {
+                z.hinweise
+                    .push("In der Analyse gilt dieser Raum als unbeheizt.".into());
+            }
+            let auf_boden = z.teile.iter().any(|t| t.nach == Nach::Erdreich);
+            let keller =
+                book.volumes.bodies.iter().any(|v| {
+                    v.kind == Koerper::Basement && schnittflaeche(&z.kontur, &v.ring) > KLEIN
+                });
+            if auf_boden && keller {
+                z.hinweise.push(
+                    "Unter dem Raum liegt ein Untergeschoss als Baukörper ohne Räume. Die Temperatur unter dem Boden muss dazu passen."
+                        .into(),
+                );
+            }
+        }
+    }
+}
+
+/// Liegt über dem Raum ein geneigtes Dach? Die Dächer höherer Geschosse ragen
+/// mit ihrem Überstand auch über niedrigere Räume. Sie setzen aber erst über
+/// dem nächsten Geschoss an und zählen hier nicht.
+fn geneigtes_dach(book: &Book, z: &super::huelle::Zone) -> bool {
+    let decke = z.z + z.height;
+    let grenze = book
+        .house
+        .as_ref()
+        .and_then(|h| {
+            let oben = h.levels.get(z.floor + 1)?;
+            Some(h.z(z.floor + 1) + oben.clear / 2.)
+        })
+        .unwrap_or(f64::INFINITY);
+    book.volumes.bodies.iter().any(|v| {
+        let traufe = v.z(book);
+        v.kind == Koerper::Roof
+            && v.pitch > FLACH_BIS
+            && traufe < grenze
+            && traufe + v.summit() > decke
+            && schnittflaeche(&z.contour, &v.ring) > KLEIN
+    })
 }
 
 /// Fasst Wandabschnitte und Deckenstücke mit gleichem Schlüssel und gleicher

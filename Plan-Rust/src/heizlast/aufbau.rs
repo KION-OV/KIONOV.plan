@@ -73,6 +73,8 @@ pub(super) fn teilname(h: &Raumhuelle, t: &Teil) -> String {
     let nach = match t.nach {
         Nach::Aussen => "aussen",
         Nach::Erdreich => "erdreich",
+        Nach::Untergeschoss => "untergeschoss",
+        Nach::Dachraum => "dachraum",
         Nach::Zone(i) => h.zonen[i].key.as_str(),
     };
     format!("b{}", &pruefsumme(&(&t.key, nach, t.art.name()))[..12])
@@ -177,6 +179,7 @@ fn raum(
         erfasst: werte.is_some(),
         unbeheizt: werte.is_some_and(|w| w.unbeheizt),
         temperatur: werte.and_then(|w| w.temperatur.as_ref()).map(|k| k.wert),
+        hinweise: z.hinweise.clone(),
         ..Default::default()
     };
     r.teile = z
@@ -192,7 +195,20 @@ fn raum(
         None => r
             .offen_luft
             .push("Luftwechsel oder Luftmengen fehlen".into()),
-        Some(Luft::Luftwechsel { wert }) => luftwechsel(z, h, werte, wert, modell, &mut r),
+        Some(Luft::Luftwechsel { wert }) => {
+            let auch_mengen = luft.raeume.contains_key(&z.key)
+                || luft
+                    .wege
+                    .values()
+                    .any(|w| w.von == z.key || w.nach == z.key);
+            if auch_mengen {
+                r.hinweise.push(
+                    "Für diesen Raum gibt es auch Luftmengen. Gerechnet wird nur mit dem Luftwechsel, Zuluft und Überströmung zählen nicht."
+                        .into(),
+                );
+            }
+            luftwechsel(z, h, werte, wert, modell, &mut r);
+        }
         Some(Luft::Luftmengen {
             zulufttemperatur,
             aussenluft,
@@ -224,6 +240,33 @@ fn raum(
     r
 }
 
+/// Temperatur der Gegenseite mit Größe und Bezugsobjekt. Zwischen Räumen gilt
+/// die Raumtemperatur des Nachbarn, sonst die eigene Angabe am Bauteil vor dem
+/// Projektwert. Dachraum und Untergeschosswand haben keinen Projektwert. Eine
+/// stille Annahme gibt es dafür nicht.
+fn gegenwert<'a>(
+    m: &Raumhuelle,
+    t: &Teil,
+    h: &'a Heizung,
+) -> Option<(Groesse, &'a Kennwert, String)> {
+    if let Nach::Zone(i) = t.nach {
+        let key = &m.zonen[i].key;
+        let k = h.raeume.get(key)?.temperatur.as_ref()?;
+        return Some((Groesse::Raumtemperatur, k, raumobjekt(key)));
+    }
+    let rand = h.bauteile.get(&t.key).and_then(|e| e.rand.as_ref());
+    if let Some(k) = rand {
+        return Some((Groesse::Randtemperatur, k, t.objekt.clone()));
+    }
+    let g = match t.nach {
+        Nach::Aussen => Groesse::Aussentemperatur,
+        Nach::Erdreich => Groesse::Erdreichtemperatur,
+        Nach::Untergeschoss | Nach::Dachraum | Nach::Zone(_) => return None,
+    };
+    let k = h.projekt.get(&g)?;
+    Some((g, k, format!("Heizlast/{}", g.name())))
+}
+
 /// Angaben einer Fläche für Anzeige und Rechnung.
 fn teil(
     m: &Raumhuelle,
@@ -235,39 +278,34 @@ fn teil(
     let name = t.name();
     let e = h.bauteile.get(&t.key);
     let mut offen = vec![];
-    let rand = e.and_then(|e| e.rand.as_ref());
-    let projekt = |g: Groesse| {
-        (
-            rand.or(h.projekt.get(&g)),
-            if rand.is_some() {
-                Groesse::Randtemperatur.name()
-            } else {
-                g.name()
-            },
-        )
+    let gegen = gegenwert(m, t, h).map(|(_, k, _)| k);
+    let gegenseite = match t.nach {
+        Nach::Aussen => "außen".to_string(),
+        Nach::Erdreich => "unter dem Boden".to_string(),
+        Nach::Untergeschoss => "Erdreich oder Außenluft".to_string(),
+        Nach::Dachraum => "Dachraum".to_string(),
+        Nach::Zone(i) => m.zonen[i].name.clone(),
     };
-    let (gegenseite, (gegen, was)) = match t.nach {
-        Nach::Aussen => ("außen".to_string(), projekt(Groesse::Aussentemperatur)),
-        Nach::Erdreich => (
-            "unter dem untersten Boden".to_string(),
-            projekt(Groesse::Erdreichtemperatur),
-        ),
-        Nach::Zone(i) => {
-            let n = &m.zonen[i];
-            if rand.is_some() {
-                hinweise.push(format!(
-                    "{name} · Eigene Temperatur der Gegenseite gilt nicht. Es zählt die Temperatur von {}.",
-                    n.name
-                ));
-            }
-            let k = h.raeume.get(&n.key).and_then(|r| r.temperatur.as_ref());
-            (n.name.clone(), (k, Groesse::Raumtemperatur.name()))
-        }
-    };
+    if matches!(t.nach, Nach::Zone(_)) && e.is_some_and(|e| e.rand.is_some()) {
+        hinweise.push(format!(
+            "{name} · Eigene Temperatur der Gegenseite gilt nicht. Es zählt die Temperatur von {gegenseite}."
+        ));
+    }
+    if t.nach == Nach::Dachraum {
+        hinweise.push(
+            "Über dem Raum liegt ein geneigtes Dach. Gerechnet wird eine waagerechte oberste Decke in lichter Geschosshöhe. Reicht der Raum bis unter die Dachschräge, das Dach in der Analyse unter „Anschlüsse“ als thermische Hülle wählen."
+                .into(),
+        );
+    }
     if gegen.is_none() {
         offen.push(match t.nach {
-            Nach::Zone(_) => format!("{was} von {gegenseite} fehlt"),
-            _ => format!("{was} fehlt"),
+            Nach::Aussen => format!("{} fehlt", Groesse::Aussentemperatur.name()),
+            Nach::Erdreich => format!("{} fehlt", Groesse::Erdreichtemperatur.name()),
+            Nach::Untergeschoss => {
+                format!("{name} · Temperatur der Gegenseite fehlt, Erdreich oder Außenluft")
+            }
+            Nach::Dachraum => format!("{name} · Temperatur im Dachraum fehlt"),
+            Nach::Zone(_) => format!("{} von {gegenseite} fehlt", Groesse::Raumtemperatur.name()),
         });
     }
     let eingegeben = e.and_then(|e| e.u.as_ref());
@@ -378,27 +416,7 @@ fn huelle(
             ),
         );
         let e = h.bauteile.get(&t.key);
-        let rand = e.and_then(|e| e.rand.as_ref());
-        let gegen = match t.nach {
-            Nach::Zone(i) => {
-                let n = &m.zonen[i].key;
-                let k = h.raeume.get(n).and_then(|r| r.temperatur.as_ref());
-                k.map(|k| (Groesse::Raumtemperatur, k, raumobjekt(n)))
-            }
-            Nach::Aussen | Nach::Erdreich => {
-                let g = if t.nach == Nach::Aussen {
-                    Groesse::Aussentemperatur
-                } else {
-                    Groesse::Erdreichtemperatur
-                };
-                rand.map(|k| (Groesse::Randtemperatur, k, t.objekt.clone()))
-                    .or_else(|| {
-                        let k = h.projekt.get(&g)?;
-                        Some((g, k, format!("Heizlast/{}", g.name())))
-                    })
-            }
-        };
-        if let Some((g, k, objekt)) = gegen {
+        if let Some((g, k, objekt)) = gegenwert(m, t, h) {
             s.dazu(
                 format!("{key}/gegen"),
                 eingabe(g, Art::Randbedingung, k, &objekt),

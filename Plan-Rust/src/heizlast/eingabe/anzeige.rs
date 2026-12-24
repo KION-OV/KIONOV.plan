@@ -257,16 +257,27 @@ fn bauteil(ui: &mut Ui, f: &mut Felder, b: &Bild, taten: &mut Vec<Tat>) {
     if !matches!(t.nach, Nach::Zone(_)) {
         ui.horizontal_wrapped(|ui| {
             ui.label("Eigene Temperatur der Gegenseite");
-            feld(ui, &mut f.gegen.text, "Projektwert", 90.);
+            // Für Dachraum und Untergeschosswand gibt es keinen Projektwert.
+            let hinweis = match t.nach {
+                Nach::Dachraum | Nach::Untergeschoss => "offen",
+                _ => "Projektwert",
+            };
+            feld(ui, &mut f.gegen.text, hinweis, 90.);
             ui.label("°C");
             if ui
                 .button("Gegenseite vormerken")
-                .on_hover_text("Etwa für eine Kellerwand oder ein beheiztes Nachbargebäude.")
+                .on_hover_text(
+                    "Etwa für einen Dachraum, eine Kellerwand oder ein beheiztes Nachbargebäude.",
+                )
                 .clicked()
             {
-                let a = f.gegen_auftrag(&key);
+                let a = f.gegen_auftrag(b, &key);
                 f.senden(a, taten);
             }
+            ui.checkbox(
+                &mut f.gleiche_seite,
+                "auch für alle gleichen Bauteile ohne eigene Gegenseite",
+            );
         });
     }
     if b.heizung.bauteile.contains_key(&key) && ui.button("Eingaben am Bauteil entfernen").clicked()
