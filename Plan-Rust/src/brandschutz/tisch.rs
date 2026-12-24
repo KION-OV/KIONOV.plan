@@ -1,6 +1,7 @@
 //! Prüfhilfe für Bedientests: echte Zeiger- und Tastatureingaben über
 //! `Plan::ui`. Klicks gehen auf die sichtbare Beschriftung.
 use crate::app::Plan;
+use crate::kern::Pt;
 use eframe::egui::{
     vec2, Context, Event, FullOutput, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2,
     RawInput, Rect, Shape,
@@ -106,11 +107,21 @@ impl Tisch {
         self.klick_bei(pos);
     }
     pub fn klick_bei(&mut self, pos: Pos2) {
+        self.knopf(pos, PointerButton::Primary);
+    }
+    /// Rechtsklick auf einen Punkt im Grundriss.
+    pub fn rechts(&mut self, ort: Pt) {
+        let (c, s) = (self.p.center, self.p.scale);
+        let pos = self.p.area.center() + vec2((ort.x - c.x) as f32, (ort.y - c.y) as f32) * s;
+        assert!(self.p.area.contains(pos), "Außerhalb der Zeichenfläche");
+        self.knopf(pos, PointerButton::Secondary);
+    }
+    fn knopf(&mut self, pos: Pos2, button: PointerButton) {
         self.bild(vec![Event::PointerMoved(pos)], Modifiers::NONE);
         for pressed in [true, false] {
             let e = Event::PointerButton {
                 pos,
-                button: PointerButton::Primary,
+                button,
                 pressed,
                 modifiers: Modifiers::NONE,
             };

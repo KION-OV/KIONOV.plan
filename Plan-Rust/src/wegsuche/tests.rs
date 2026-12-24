@@ -119,7 +119,7 @@ fn kasten(x0: f64, y0: f64, x1: f64, y1: f64) -> Vieleck {
 fn feldnetz(hindernisse: Vec<Vieleck>, breite: Option<f64>) -> Netz {
     let g = Gebiet::neu(vec![kasten(0., 0., 10., 4.)], hindernisse);
     let mut zustaende = 0;
-    let sicht = Sichtnetz::neu(&g, enden(&[], 0), breite, &mut zustaende).unwrap();
+    let sicht = Sichtnetz::neu(&g, enden(&[], 0), breite, &|_, _| true, &mut zustaende).unwrap();
     Netz {
         raeume: Vec::new(),
         tueren: Vec::new(),

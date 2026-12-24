@@ -99,7 +99,7 @@ pub(crate) struct Breitenstand {
     pub rechnung: Rechenstand,
 }
 
-fn mindestens(ist: f64, grenze: &R<&Grenzwert>) -> Urteil {
+pub(super) fn mindestens(ist: f64, grenze: &R<&Grenzwert>) -> Urteil {
     match grenze {
         Err(e) => Urteil::Offen(e.clone()),
         Ok(g) if ist < g.wert - RUNDUNG => Urteil::Abweichung(format!(
@@ -365,16 +365,6 @@ pub(crate) fn raumschritt(key: &str) -> String {
 fn rechnen(tueren: &[Tuerbefund], raeume: &[Raumbefund], book: &Book) -> R<Rechenstand> {
     let w = &book.barrierefrei.wege;
     let mut m = Rechenmodell::default();
-    let grenzwert = |m: &mut Rechenmodell, e: &mut Vec<String>, key: String, g: Groesse| {
-        let Ok(x) = w.grenze(book, g) else { return };
-        let objekt = format!("{} · {}", x.profilname(), x.fundstelle);
-        let objekt: String = objekt.chars().take(192).collect();
-        m.eingabe(
-            key.clone(),
-            Eingabe::neu(Art::Randbedingung, x.wert, "m", &objekt, &x.stand),
-        );
-        e.push(key);
-    };
     for t in tueren {
         let name = tuerschritt(t.id);
         let objekt = book.identity.key(&format!("item/{}", t.id));
@@ -398,18 +388,13 @@ fn rechnen(tueren: &[Tuerbefund], raeume: &[Raumbefund], book: &Book) -> R<Reche
             e.push(key);
         }
         if t.licht.is_some() {
-            for (g, was) in [
-                (Groesse::Tuerbreite, "breite"),
-                (Groesse::Tuerhoehe, "hoehe"),
+            for (g, soll, reserve) in [
+                (Groesse::Tuerbreite, "soll_breite", "reserve_breite"),
+                (Groesse::Tuerhoehe, "soll_hoehe", "reserve_hoehe"),
             ] {
-                let vorher = e.len();
-                grenzwert(&mut m, &mut e, format!("{name}/soll_{was}"), g);
-                if e.len() > vorher {
-                    ergebnisse.push(if was == "breite" {
-                        ("reserve_breite", "m")
-                    } else {
-                        ("reserve_hoehe", "m")
-                    });
+                let key = format!("{name}/{soll}");
+                if sollwert(&mut m, &mut e, key, w.grenze(book, g)) {
+                    ergebnisse.push((reserve, "m"));
                 }
             }
         }
@@ -438,22 +423,49 @@ fn rechnen(tueren: &[Tuerbefund], raeume: &[Raumbefund], book: &Book) -> R<Reche
             );
             e.push(key);
         }
-        let mut soll = |g, was: &str, ergebnis| {
-            let vorher = e.len();
-            grenzwert(&mut m, &mut e, format!("{name}/soll_{was}"), g);
-            if e.len() > vorher {
-                ergebnisse.push((ergebnis, "m"));
-            }
-        };
-        soll(Groesse::Raumhoehe, "hoehe", "reserve_hoehe");
+        let mut soll = vec![(Groesse::Raumhoehe, "soll_hoehe", "reserve_hoehe")];
         if r.engste.is_some() {
-            soll(Groesse::Durchgangsbreite, "breite", "reserve_breite");
+            soll.push((Groesse::Durchgangsbreite, "soll_breite", "reserve_breite"));
+        }
+        for (g, soll, reserve) in soll {
+            let key = format!("{name}/{soll}");
+            if sollwert(&mut m, &mut e, key, w.grenze(book, g)) {
+                ergebnisse.push((reserve, "m"));
+            }
         }
         m.schritt(&name, RAUM, REGEL, e, &ergebnisse);
     }
+    abschliessen(m, "Breiten und Höhen", book, VERFAHREN)
+}
+
+/// Grenzwert als Eingabe des Rechenstands. `false`, wenn er fehlt.
+pub(super) fn sollwert(
+    m: &mut Rechenmodell,
+    e: &mut Vec<String>,
+    key: String,
+    grenze: R<&Grenzwert>,
+) -> bool {
+    let Ok(x) = grenze else { return false };
+    let objekt = format!("{} · {}", x.profilname(), x.fundstelle);
+    let objekt: String = objekt.chars().take(192).collect();
+    m.eingabe(
+        key.clone(),
+        Eingabe::neu(Art::Randbedingung, x.wert, "m", &objekt, &x.stand),
+    );
+    e.push(key);
+    true
+}
+
+/// Belegt das Rechenmodell mit seinem Inhalt und rechnet es.
+pub(super) fn abschliessen(
+    mut m: Rechenmodell,
+    was: &str,
+    book: &Book,
+    verfahren: &[Verfahren],
+) -> R<Rechenstand> {
     let index = book.meta.revision.trim();
     m.fachmodell = Some(Herkunft {
-        objekt: format!("Breiten und Höhen {}", &pruefsumme(&m.eingaben)[..16]),
+        objekt: format!("{was} {}", &pruefsumme(&m.eingaben)[..16]),
         stand: if index.is_empty() {
             "ohne Planindex".into()
         } else {
@@ -462,19 +474,19 @@ fn rechnen(tueren: &[Tuerbefund], raeume: &[Raumbefund], book: &Book) -> R<Reche
     });
     let mut s = Rechenstand::default();
     s.uebernehme(m)?;
-    s.rechne(VERFAHREN)?;
+    s.rechne(verfahren)?;
     Ok(s)
 }
 
 /// Wert zu einem Namen unabhängig vom Schritt, zu dem die Eingabe gehört.
-fn wert(w: &Werte, name: &str) -> R<Option<f64>> {
+pub(super) fn wert(w: &Werte, name: &str) -> R<Option<f64>> {
     let ende = format!("/{name}");
     match w.schluessel().find(|k| k.ends_with(&ende)) {
         Some(k) => w.get(k, "m").map(Some),
         None => Ok(None),
     }
 }
-fn pflicht(w: &Werte, name: &str) -> R<f64> {
+pub(super) fn pflicht(w: &Werte, name: &str) -> R<f64> {
     wert(w, name)?.ok_or_else(|| format!("Eingabe {name} fehlt."))
 }
 

@@ -56,6 +56,14 @@ impl Vieleck {
     pub fn rahmen(&self) -> (Pt, Pt) {
         (self.lo, self.hi)
     }
+    /// Abstand eines Punkts zur Fläche, innen null.
+    pub fn abstand(&self, p: Pt) -> f64 {
+        if self.enthaelt(p) {
+            return 0.;
+        }
+        let rand = self.kanten().map(|(a, b)| p.dist(lotpunkt(p, a, b)));
+        rand.fold(f64::INFINITY, f64::min)
+    }
     fn kanten(&self) -> impl Iterator<Item = (Pt, Pt)> + '_ {
         let n = self.punkte.len();
         (0..n).map(move |i| (self.punkte[i], self.punkte[(i + 1) % n]))

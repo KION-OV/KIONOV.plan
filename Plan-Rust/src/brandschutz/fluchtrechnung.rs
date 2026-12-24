@@ -7,7 +7,7 @@ use crate::detail::Book;
 use crate::rechnung::{
     pruefsumme, Art, Ausgabe, Eingabe, Herkunft, Rechenmodell, Rechenstand, Verfahren, Werte,
 };
-use crate::wegsuche::{Netz, Weg};
+use crate::wegsuche::{strecke, Netz, Weg};
 
 const NAME: (&str, u32) = ("Länge eines Fluchtwegs", 1);
 const REGEL: (&str, &str) = (
@@ -54,36 +54,7 @@ pub(super) fn rechnen(netz: &Netz, befunde: &[Wegbefund], book: &Book) -> R<Rech
 }
 
 fn eintragen(m: &mut Rechenmodell, netz: &Netz, book: &Book, name: &str, w: &Weg, g: Groesse) {
-    let stand = pruefsumme(
-        &w.punkte
-            .iter()
-            .map(|p| (p.ebene, p.ort))
-            .collect::<Vec<_>>(),
-    );
-    let mut e = Vec::new();
-    let mut dazu = |key: String, eingabe: Eingabe| {
-        m.eingabe(key.clone(), eingabe);
-        e.push(key);
-    };
-    for (i, a, b) in w.abschnitte() {
-        let vor = format!("{name}/strecke/{i:04}");
-        let objekt = b
-            .verbindung
-            .map_or("Wegsuche", |v| netz.verbindungen[v].titel.as_str());
-        let geo = |v: f64| Eingabe::neu(Art::Geometrie, v, "m", objekt, &stand[..16]);
-        if let Some(v) = b.verbindung {
-            dazu(format!("{vor}/laenge"), geo(netz.verbindungen[v].laenge));
-            continue;
-        }
-        for (n, v) in [
-            ("x1", a.ort.x),
-            ("y1", a.ort.y),
-            ("x2", b.ort.x),
-            ("y2", b.ort.y),
-        ] {
-            dazu(format!("{vor}/{n}"), geo(v));
-        }
-    }
+    let mut e = strecke::eingaben(m, netz, name, w);
     let mut ergebnisse = vec![("laenge", "m")];
     let grenze = book
         .brandschutz
@@ -93,8 +64,9 @@ fn eintragen(m: &mut Rechenmodell, netz: &Netz, book: &Book, name: &str, w: &Weg
         .filter(|x| x.gilt(&book.regelwerk).is_ok());
     if let Some(x) = grenze {
         let objekt = format!("{} · {}", x.profilname(), x.fundstelle);
-        dazu(
-            format!("{name}/grenzwert"),
+        let key = format!("{name}/grenzwert");
+        m.eingabe(
+            key.clone(),
             Eingabe::neu(
                 Art::Randbedingung,
                 x.wert,
@@ -103,22 +75,15 @@ fn eintragen(m: &mut Rechenmodell, netz: &Netz, book: &Book, name: &str, w: &Weg
                 &x.stand,
             ),
         );
+        e.push(key);
         ergebnisse.push(("reserve", "m"));
     }
     m.schritt(name, NAME, REGEL, e, &ergebnisse);
 }
 
 fn rechne(w: &Werte) -> R<Ausgabe> {
-    let mut laenge = 0.;
+    let laenge = strecke::laenge(w)?;
     let mut a = Ausgabe::default();
-    for k in w.schluessel() {
-        if k.ends_with("/laenge") {
-            laenge += w.get(k, "m")?;
-        } else if let Some(vor) = k.strip_suffix("/x1") {
-            let v = |n: &str| w.get(&format!("{vor}/{n}"), "m");
-            laenge += (v("x2")? - v("x1")?).hypot(v("y2")? - v("y1")?);
-        }
-    }
     a.wert("laenge", laenge);
     for k in w.schluessel().filter(|k| k.ends_with("/grenzwert")) {
         a.wert("reserve", w.get(k, "m")? - laenge);

@@ -62,9 +62,11 @@ impl Sichtnetz {
         g: &Gebiet,
         enden: Vec<(Pt, usize, bool)>,
         breite: Option<f64>,
+        eng: &dyn Fn(Pt, Pt) -> bool,
         zustaende: &mut usize,
     ) -> Result<Self, String> {
-        let spalte = breite.map_or_else(Vec::new, |b| g.spalte(b - TOLERANZ, |_| true));
+        let spalte =
+            breite.map_or_else(Vec::new, |b| g.spalte(b - TOLERANZ, |s| eng(s.von, s.bis)));
         let sperren: Vec<(Pt, Pt)> = spalte.iter().map(|s| (s.von, s.bis)).collect();
         let mut knoten = Vec::new();
         for e in g.ecken.iter().filter(|e| e.knick) {

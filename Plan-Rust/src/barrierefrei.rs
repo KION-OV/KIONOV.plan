@@ -26,6 +26,9 @@ mod geometrie;
 mod lage;
 mod menue;
 mod rechnung;
+mod stufenlos; // BAA-03
+#[cfg(test)]
+mod stufentests;
 #[cfg(test)]
 mod tests;
 mod umgebung;
@@ -234,7 +237,7 @@ impl Bewegungsflaeche {
 #[serde(deny_unknown_fields)]
 pub struct Bewegungsflaechen {
     pub(crate) liste: BTreeMap<u32, Bewegungsflaeche>,
-    /// BAA-02 · Grenzwerte für Türen, Flure und Räume.
+    /// BAA-02, BAA-03 · Grenzwerte, Eingänge, Räume, Rampen und Aufzüge.
     #[serde(default, skip_serializing_if = "wege::Wege::is_empty")]
     pub(crate) wege: wege::Wege,
 }

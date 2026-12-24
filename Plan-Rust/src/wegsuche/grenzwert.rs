@@ -111,9 +111,15 @@ impl Grenzwert {
         format!("{} · {}", self.fundstelle, self.stand)
     }
     pub fn anzeige(&self) -> String {
+        // So viele Stellen, dass der eingetragene Wert ungekürzt dasteht.
+        let genau = |n: &i32| {
+            let v = self.wert * 10_f64.powi(*n);
+            (v - v.round()).abs() < 1e-6
+        };
+        let stellen = (2..5).find(genau).unwrap_or(5) as usize;
         format!(
             "{} m · {} · {}",
-            super::ansicht::zahl(self.wert, 2),
+            super::ansicht::zahl(self.wert, stellen),
             self.herkunft(),
             self.profilname()
         )

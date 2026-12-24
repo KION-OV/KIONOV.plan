@@ -21,6 +21,7 @@ pub(crate) mod ansicht;
 mod fern;
 mod gebiet;
 pub(crate) mod grenzwert;
+pub(crate) mod strecke;
 mod suche;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -157,6 +158,14 @@ impl Weg {
             .enumerate()
             .map(|(i, w)| (i, w[0], w[1]))
     }
+    /// Anfang des Wegs bis zum Eckpunkt mit dieser Nummer, um Stellen davor
+    /// zu suchen. Länge und Türen bleiben die des ganzen Wegs.
+    pub fn bis(&self, n: usize) -> Self {
+        Self {
+            punkte: self.punkte[..=n.min(self.punkte.len() - 1)].to_vec(),
+            ..self.clone()
+        }
+    }
     /// Benutzte Verbindungen in Laufrichtung.
     pub fn verbindungen(&self) -> Vec<usize> {
         self.punkte.iter().filter_map(|p| p.verbindung).collect()
@@ -170,6 +179,11 @@ pub(crate) struct Vorgaben {
     pub gesperrt: BTreeSet<u32>,
     /// Geforderte Breite. Schmalere Stellen sind dann kein Weg.
     pub breite: Option<f64>,
+    /// Eigene Breite für Türöffnungen. Ohne Angabe gilt `breite`.
+    pub tuerbreite: Option<f64>,
+    /// Möbel, Sanitärobjekte und Stützen weglassen, um eine Stelle zu
+    /// finden, die nur sie versperren.
+    pub ohne_einbauten: bool,
     /// Treppen als Verbindung zulassen. Ihr Lauf bleibt immer Hindernis.
     pub treppen: bool,
     pub weitere: Vec<Verbindung>,
@@ -216,6 +230,11 @@ impl Netz {
             let alle = n.verbindungen.iter().enumerate();
             n.schmal = alle.filter(|(_, x)| eng(x)).map(|(i, _)| i).collect();
         }
+        let tuerbreite = v.tuerbreite.or(v.breite);
+        let gesucht = match (v.breite, tuerbreite) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
         for ebene in 0..anzahl {
             let mut zellen: Vec<Vieleck> = n
                 .raeume
@@ -224,7 +243,7 @@ impl Netz {
                 .map(|r| r.form.clone())
                 .collect();
             for t in n.tueren.iter().filter(|t| t.ebene == ebene) {
-                let schmal = match (v.breite, t.licht) {
+                let schmal = match (tuerbreite, t.licht) {
                     (Some(b), Some(l)) => l < b - TOLERANZ,
                     _ => false,
                 };
@@ -232,9 +251,24 @@ impl Netz {
                     zellen.push(t.zelle.clone());
                 }
             }
-            let g = Gebiet::neu(zellen, n.verbaut(doc, book, ebene));
+            let g = Gebiet::neu(zellen, n.verbaut(doc, book, ebene, v.ohne_einbauten));
             let enden = suche::enden(&n.verbindungen, ebene);
-            let sicht = Sichtnetz::neu(&g, enden, v.breite, &mut n.zustaende)
+            let oeffnungen: Vec<Vieleck> = n
+                .tueren
+                .iter()
+                .filter(|t| t.ebene == ebene)
+                .map(|t| t.zelle.clone())
+                .collect();
+            let eng = |von: Pt, bis: Pt| {
+                let mitte = (von + bis) * 0.5;
+                let soll = if oeffnungen.iter().any(|z| z.enthaelt(mitte)) {
+                    tuerbreite
+                } else {
+                    v.breite
+                };
+                soll.is_some_and(|b| von.dist(bis) < b - TOLERANZ)
+            };
+            let sicht = Sichtnetz::neu(&g, enden, gesucht, &eng, &mut n.zustaende)
                 .map_err(|e| format!("{}: {e}", ebenenname(book, ebene)))?;
             n.gebiete.push(g);
             n.sicht.push(sicht);
@@ -321,10 +355,17 @@ impl Netz {
 
     /// Alles, was am Boden eines Geschosses im Weg steht. Türflügel zählen
     /// nicht, sie lassen sich öffnen.
-    fn verbaut(&mut self, doc: &Doc, book: &Book, ebene: usize) -> Vec<Vieleck> {
+    fn verbaut(
+        &mut self,
+        doc: &Doc,
+        book: &Book,
+        ebene: usize,
+        ohne_einbauten: bool,
+    ) -> Vec<Vieleck> {
         let mut out: Vec<Vieleck> = hindernisse(doc, book, ebene)
             .iter()
             .filter(|(h, _)| h.art != Hindernisart::Tuer)
+            .filter(|(h, _)| !ohne_einbauten || h.art == Hindernisart::Wand)
             .flat_map(|(h, _)| &h.teile)
             .filter_map(|t| Vieleck::neu(t.kontur()))
             .collect();
