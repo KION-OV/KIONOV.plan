@@ -274,6 +274,7 @@ pub(crate) enum Action {
     Luftmengen, // LUE-03
     Luftkanaele, // LUE-04
     Trinkwassernetz, // SAN-01
+    Tragwerkslauf, // STR-10
     Entwaesserung, // REG-01
     Volumes,
     Gable,
@@ -642,6 +643,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Lüftung: freier Querschnitt, Einzelwiderstände, Geschwindigkeit und Druckverlust je Strang"
+    ),
+    cmd!(
+        Action::Tragwerkslauf,
+        "Tragwerk · Probelauf",
+        "",
+        "rect",
+        "Gebäude mit dem Rechenkern aus KIONOV.struct rechnen und Werte am Bauteil zeigen"
     ),
     cmd!(
         Action::Trinkwassernetz,
@@ -1169,6 +1177,11 @@ impl Plan {
             Action::Luftkanaele => {
                 self.run_entry_action(Action::Plan);
                 self.kanal_oeffnen()
+            }
+            Action::Tragwerkslauf => {
+                // STR-10: Die Werte erscheinen im Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.tragwerkslauf_oeffnen()
             }
             Action::Trinkwassernetz => {
                 // SAN-01: Der Weg erscheint im Grundriss.

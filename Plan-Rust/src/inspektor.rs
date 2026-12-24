@@ -560,6 +560,8 @@ impl Plan {
             if let Some(a) = crate::tragangaben::eigenschaften(ui, &self.book, &key) {
                 self.tragangabe_auftrag(&a);
             }
+            // STR-10: Werte aus dem Probelauf, solange sie zum Modell passen.
+            self.tragwerkslauf_eigenschaften(ui, &key);
         }
         // KI-09: Abgleich mit Messungen und offene Lücken im Bestand.
         if !changed {

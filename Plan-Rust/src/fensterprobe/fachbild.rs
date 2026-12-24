@@ -12,13 +12,14 @@ use crate::{
 };
 use serde_json::json;
 
-pub(super) const NAMEN: [&str; 7] = [
+pub(super) const NAMEN: [&str; 8] = [
     "Luftkanaele",
     "Trinkwassernetz",
     "Dachentwaesserung",
     "Elektroleitungen",
     "Bestandsluecken",
     "Tragangaben",
+    "Tragwerkslauf",
     "Detailstufen",
 ];
 const QUELLE: &str = "Synthetischer Prüfwert";
@@ -37,6 +38,7 @@ fn wohnhaus(p: &mut Plan) {
     p.ng.agenda = false;
     p.luft = Default::default();
     p.trinkwasser = Default::default();
+    p.tragwerkslauf = Default::default();
     p.entwaesserung = Default::default();
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
@@ -224,6 +226,14 @@ fn tragangaben(p: &mut Plan) {
     p.field.fachmodul_zeigen("struct");
 }
 
+/// Das Wohnhaus gerechnet, Werte im Grundriss und in der Liste.
+fn tragwerkslauf(p: &mut Plan) {
+    p.run_entry_action(Action::Tragwerkslauf);
+    p.tragwerkslauf_starten(crate::tragwerkslauf::Annahmen::pruefwerte(), None)
+        .expect("Probelauf");
+    p.tragwerkslauf_abwarten().expect("Ergebnis des Probelaufs");
+}
+
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     wohnhaus(p);
     match ix {
@@ -233,6 +243,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         3 => stromkreise(p),
         4 => p.run_entry_action(Action::Bestandsluecken),
         5 => tragangaben(p),
+        6 => tragwerkslauf(p),
         // Sturz in 1:20, drittes von sechs Blättern der Reihe.
         _ => {
             let fenster = p.doc.items.iter().find(|i| i.kind == Kind::Window);
@@ -273,6 +284,7 @@ mod tests {
                 p.elektro.open,
                 p.bestandsluecken.open,
                 p.field.open,
+                p.tragwerkslauf.offen,
                 p.sheets.open,
             ];
             for (i, da) in offen.into_iter().enumerate() {

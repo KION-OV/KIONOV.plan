@@ -23,6 +23,44 @@ pub use transaktion::ModelTransaction;
 mod tests;
 
 type Result<T> = std::result::Result<T, String>;
+#[cfg(test)]
+pub(crate) fn aus_tragwerksabbild(a: &tragwerkskern::Abbild) -> Result<(Doc, Book)> {
+    let zeile = |z: &tragwerkskern::Zeile| abbild::Row {
+        floor: z.floor,
+        local: z.local,
+        class: z.class.clone(),
+        host: z.host.clone(),
+        payload: z.payload.clone(),
+    };
+    abbild::Image {
+        project: a.project.clone(),
+        rows: a.rows.iter().map(|(k, z)| (k.clone(), zeile(z))).collect(),
+    }
+    .restore()
+}
+/// STR-10 · Der offene Stand als Abbild für den Tragwerkskern. Es entsteht
+/// keine Datei, und das Projekt bleibt unverändert.
+pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerkskern::Abbild> {
+    let m = BuildingModel::index(doc.clone(), book.clone())?;
+    let bild = abbild::Image::from_model(&m)?;
+    let digest = bild.content();
+    let rows = bild.rows.into_iter().map(|(token, r)| {
+        let zeile = tragwerkskern::Zeile {
+            floor: r.floor,
+            local: r.local,
+            class: r.class,
+            host: r.host,
+            payload: r.payload,
+        };
+        (token, zeile)
+    });
+    Ok(tragwerkskern::Abbild {
+        project: bild.project,
+        rows: rows.collect(),
+        nummer: 0,
+        digest,
+    })
+}
 pub fn storage_probe(big: bool) -> Result<()> {
     versuch::storage(big)
 }
