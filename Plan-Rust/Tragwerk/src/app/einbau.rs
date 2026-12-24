@@ -18,6 +18,13 @@ impl Arbeitsplatz {
     pub fn zeichnen(&mut self, c: &Context) {
         self.app.zeichnen(c);
     }
+    /// STR-18 · Maße, die der Mensch im Tragwerk angenommen hat und die PLAN
+    /// im Modell noch ändern muss. Keine Freigabe und keine Schreibrechte.
+    pub fn aenderungsauftrag(&self) -> Option<serde_json::Value> {
+        let s = &self.app.stand;
+        let a = s.bemessung.as_ref()?.offener_auftrag(&s.system)?;
+        serde_json::to_value(a).ok()
+    }
     /// Seit dem letzten gesicherten Stand geändert.
     pub fn offen(&self) -> bool {
         self.app.offen()

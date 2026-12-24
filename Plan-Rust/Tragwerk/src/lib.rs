@@ -15,8 +15,6 @@ mod kaltprofil;
 // Geometrie und Lastbilder werden mitgebaut. Die Übergabe in das Lastmodell
 // ist noch unvollständig und bleibt getrennt vom produktiven Solver.
 mod bauwerkslauf;
-// Bis STR-18 den Lauf anschließt, ruft noch niemand die Schnittstelle auf.
-#[allow(dead_code)]
 mod bemessung;
 mod betonwand;
 mod bettung;

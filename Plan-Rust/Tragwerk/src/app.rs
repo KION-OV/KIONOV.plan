@@ -2190,6 +2190,37 @@ mod tests {
         assert!(a.raum.gross && a.raum.modus == crate::raum::Modus::Last);
     }
     #[test]
+    fn gesammelte_annahme_ist_ein_schritt_im_verlauf() {
+        use crate::bemessung::{annahme, lauf, probe};
+        let (p, stand) = probe::drei_traeger();
+        let ctx = Context::default();
+        let mut a = App::neu(&ctx, p, false, None);
+        a.wiederherstellen(stand);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let rechnung = crate::arbeit::probelauf(&a.plan, &a.stand.system, &stop).unwrap();
+        let l = lauf::Laufend::starten(&a.plan, &a.stand, rechnung, probe::PROFILWECHSEL, || ());
+        let bericht = loop {
+            if let Some(r) = l.abholen() {
+                break r.unwrap();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        let alt = a.stand.clone();
+        let auswahl = std::collections::BTreeSet::from(["ST-01".to_owned()]);
+        let f = annahme::annehmen(&a.plan, &a.stand, &bericht, &auswahl).unwrap();
+        a.stand = f.stand;
+        a.merke(alt.clone(), "Nachweisplan");
+        assert_eq!(a.historie.len(), 1);
+        let neu = a.stand.clone();
+        assert_ne!(neu, alt);
+        a.rueck(false);
+        // Maße, Fachstand, Belege und Bestätigung kommen gemeinsam zurück.
+        assert_eq!(a.stand, alt);
+        assert!(a.historie.is_empty());
+        a.rueck(true);
+        assert_eq!(a.stand, neu);
+    }
+    #[test]
     fn suche_und_rueckweg() {
         let c = Context::default();
         let mut app = App::neu(&c, Plan::beispiel(), false, None);

@@ -1,0 +1,570 @@
+//! STR-18 · Bemessungslauf über alle tragenden Bauteile. Der Lauf fragt je
+//! Bauteil alle Fächer, setzt annehmbare Vorschläge in einer Kopie ein und
+//! rechnet das Gebäude neu, bis sich kein Maß mehr ändert. Modell und
+//! Fachstand bleiben dabei unverändert.
+use super::{
+    annahme, fachbuch,
+    fachbuch::Fachbuch,
+    verlauf::{Schritt, Verlauf, Wechsel},
+    Auftrag, Fach, Suche, Vorschlag,
+};
+use crate::{
+    bilanz::Rolle,
+    entwurf::Stand,
+    fem::{Lauf, Netz},
+    plan::Plan,
+    system::{Körper, R},
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc::{channel, Receiver},
+        Arc,
+    },
+};
+
+/// Rechengrenze, damit der Lauf immer endet. Kein Wert aus einer Norm.
+pub(crate) const MAX_DURCHLAEUFE: usize = 8;
+pub(super) const ABBRUCH: &str = "Bemessungslauf abgebrochen.";
+
+pub(crate) type Faecher = &'static [(Fach, Suche)];
+type Rechnung = (Arc<Netz>, Arc<Lauf>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lage {
+    /// Vom Menschen gesperrt. Kein Fach hat dafür etwas gesucht.
+    Gesperrt,
+    /// Kein zuständiges Fach oder fehlende Angaben.
+    Offen,
+    /// Kein geprüfter Kandidat reicht aus.
+    Ueberschritten,
+    Vorschlag,
+    /// Maße und Eingaben gelten schon.
+    Unveraendert,
+}
+impl Lage {
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Gesperrt => "Gesperrt",
+            Self::Offen => "Offen",
+            Self::Ueberschritten => "Überschritten",
+            Self::Vorschlag => "Vorschlag",
+            Self::Unveraendert => "Unverändert",
+        }
+    }
+    fn blockiert(self) -> bool {
+        matches!(self, Self::Gesperrt | Self::Offen | Self::Ueberschritten)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Eintrag {
+    /// `None`, wenn kein Fach zuständig ist.
+    pub fach: Option<Fach>,
+    pub lage: Lage,
+    pub vorschlag: Vorschlag,
+}
+impl Eintrag {
+    fn offen(t: &Körper, fach: Option<Fach>, nr: usize, grund: impl Into<String>) -> Self {
+        Self {
+            fach,
+            lage: Lage::Offen,
+            vorschlag: Vorschlag::offen(t, nr, grund),
+        }
+    }
+    fn sperren(&mut self, grund: String) {
+        if self.lage != Lage::Ueberschritten {
+            self.lage = Lage::Offen;
+        }
+        self.vorschlag.offen.push(grund);
+    }
+}
+type Teile = BTreeMap<String, Vec<Eintrag>>;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Ausgang {
+    /// Kein Maß ändert sich mehr.
+    Ruhe,
+    /// Die Maße kehren zu einem früheren Stand zurück.
+    Schwingt(Vec<Wechsel>),
+    /// Nach der letzten zulässigen Runde ändern sich diese Bauteile noch.
+    Obergrenze(BTreeSet<String>),
+    /// Mit den neuen Maßen ließ sich das Gebäude nicht rechnen. Es gelten die
+    /// Vorschläge aus dem bestätigten Lauf.
+    Rechenfehler(String),
+}
+#[derive(Clone, Debug)]
+pub(crate) struct Bericht {
+    /// Fachstand, für den das Ergebnis gilt.
+    pub basis: String,
+    pub run: String,
+    pub durchlaeufe: usize,
+    pub ausgang: Ausgang,
+    pub teile: Teile,
+    pub(super) verlauf: Verlauf,
+}
+impl Bericht {
+    pub fn meldung(&self) -> String {
+        let n = match self.durchlaeufe {
+            1 => "1 Durchlauf".to_owned(),
+            n => format!("{n} Durchläufen"),
+        };
+        match &self.ausgang {
+            Ausgang::Ruhe => format!("Nach {n} ändert sich kein Maß mehr."),
+            Ausgang::Schwingt(w) => format!(
+                "Die Maße kommen nicht zur Ruhe. {} Ein Maß festlegen oder das Bauteil sperren und den Lauf wiederholen.",
+                w.iter().map(Wechsel::text).collect::<Vec<_>>().join(" ")
+            ),
+            Ausgang::Obergrenze(ids) => format!(
+                "Nach {n} ändern sich noch Maße an {}. Der Lauf endet hier. Maße prüfen und den Lauf wiederholen.",
+                ids.iter().cloned().collect::<Vec<_>>().join(", ")
+            ),
+            Ausgang::Rechenfehler(x) => format!(
+                "Mit den vorgeschlagenen Maßen ließ sich das Gebäude noch nicht rechnen. {x} Die Vorschläge gelten für den bestätigten Lauf und sind nach der Annahme neu zu prüfen."
+            ),
+        }
+    }
+    pub fn ruhig(&self) -> bool {
+        self.ausgang == Ausgang::Ruhe
+    }
+    pub fn hat(&self, id: &str, lage: Lage) -> bool {
+        self.teile
+            .get(id)
+            .is_some_and(|v| v.iter().any(|e| e.lage == lage))
+    }
+    /// Warum sich für dieses Bauteil nichts annehmen lässt.
+    pub fn sperre(&self, id: &str) -> Option<&'static str> {
+        let Some(v) = self.teile.get(id) else {
+            return Some("Das Bauteil gehört nicht zu diesem Lauf.");
+        };
+        for (lage, text) in [
+            (Lage::Gesperrt, "Das Bauteil ist gesperrt."),
+            (Lage::Ueberschritten, "Kein geprüfter Kandidat reicht aus."),
+            (Lage::Offen, "Es fehlen noch Angaben."),
+        ] {
+            if v.iter().any(|e| e.lage == lage) {
+                return Some(text);
+            }
+        }
+        if matches!(self.ausgang, Ausgang::Schwingt(_) | Ausgang::Obergrenze(_)) {
+            return Some("Die Maße sind noch vorläufig.");
+        }
+        let mut neu = v.iter().filter(|e| e.lage == Lage::Vorschlag).peekable();
+        if neu.peek().is_none() {
+            return Some("Maße und Eingaben gelten schon.");
+        }
+        neu.all(|e| {
+            !fachbuch::bekannt(e.vorschlag.nachweis)
+                && !e
+                    .vorschlag
+                    .angaben
+                    .iter()
+                    .any(|a| a.im_modell && a.geaendert())
+        })
+        .then_some("Die Angaben im Fachbereich von Hand eintragen.")
+    }
+}
+
+/// Stand des laufenden Durchlaufs für die Anzeige.
+#[derive(Default)]
+pub(crate) struct Fortschritt {
+    durchlauf: AtomicUsize,
+    fertig: AtomicUsize,
+    gesamt: AtomicUsize,
+}
+impl Fortschritt {
+    /// Durchlauf, geprüfte Bauteile, alle Bauteile.
+    pub fn werte(&self) -> [usize; 3] {
+        [&self.durchlauf, &self.fertig, &self.gesamt].map(|x| x.load(Ordering::Relaxed))
+    }
+}
+
+fn unveraendert(s: &Stand, v: &Vorschlag, buch: &mut Fachbuch) -> R<bool> {
+    Ok(!v.angaben.iter().any(|a| a.geaendert())
+        && (!fachbuch::bekannt(v.nachweis) || buch.enthaelt(s, v)?))
+}
+fn einordnen(
+    a: &Auftrag,
+    t: &Körper,
+    fach: Fach,
+    mut v: Vorschlag,
+    buch: &mut Fachbuch,
+) -> Eintrag {
+    if v.bauteil != t.id {
+        return Eintrag::offen(
+            t,
+            Some(fach),
+            v.nachweis,
+            format!("Die Suche nennt ein anderes Bauteil ({}).", v.bauteil),
+        );
+    }
+    let lage = if v.ausnutzung.is_some_and(|x| x.is_finite() && x > 1.) {
+        Lage::Ueberschritten
+    } else if !v.annehmbar() {
+        if v.offen.is_empty() {
+            v.offen.push(
+                if v.angaben.is_empty() {
+                    "Die Suche nennt weder Maße noch Bewehrung."
+                } else {
+                    "Eine gültige Ausnutzung fehlt."
+                }
+                .into(),
+            );
+        }
+        Lage::Offen
+    } else {
+        // Nur zeigen, was sich später auch einsetzen lässt.
+        let probe = annahme::masse_pruefen(&a.stand.system, t, &v)
+            .and_then(|()| buch.pruefen(a.stand, &v))
+            .and_then(|()| unveraendert(a.stand, &v, buch));
+        match probe {
+            Ok(true) => Lage::Unveraendert,
+            Ok(false) => Lage::Vorschlag,
+            Err(x) => {
+                v.offen.push(x);
+                Lage::Offen
+            }
+        }
+    };
+    Eintrag {
+        fach: Some(fach),
+        lage,
+        vorschlag: v,
+    }
+}
+/// Zwei Fächer dürfen für dasselbe Maß nicht Verschiedenes vorschlagen.
+fn widerspruch(v: &mut [Eintrag]) {
+    let mut werte: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for a in v
+        .iter()
+        .filter(|e| !e.lage.blockiert())
+        .flat_map(|e| &e.vorschlag.angaben)
+        .filter(|a| a.im_modell)
+    {
+        werte
+            .entry(a.name.clone())
+            .or_default()
+            .insert(a.neu_text());
+    }
+    for (name, w) in werte.into_iter().filter(|(_, w)| w.len() > 1) {
+        let w = w.into_iter().collect::<Vec<_>>().join(" und ");
+        for e in v.iter_mut().filter(|e| {
+            e.vorschlag
+                .angaben
+                .iter()
+                .any(|a| a.im_modell && a.name == name)
+        }) {
+            e.sperren(format!("{name} · Die Fächer schlagen {w} vor."));
+        }
+    }
+}
+/// Ein Durchgang. Jedes tragende Bauteil bekommt mindestens einen Eintrag.
+pub(super) fn suchen(
+    a: &Auftrag,
+    faecher: Faecher,
+    fort: &Fortschritt,
+    stop: &AtomicBool,
+) -> R<Teile> {
+    let tragend: Vec<_> = a
+        .stand
+        .system
+        .teile
+        .iter()
+        .filter(|t| t.rolle == Rolle::Tragend)
+        .collect();
+    fort.gesamt.store(tragend.len(), Ordering::Relaxed);
+    let mut buch = Fachbuch::default();
+    let mut teile = Teile::new();
+    for (i, t) in tragend.into_iter().enumerate() {
+        fort.fertig.store(i, Ordering::Relaxed);
+        if stop.load(Ordering::Relaxed) {
+            return Err(ABBRUCH.into());
+        }
+        let mut v = vec![];
+        if t.gesperrt {
+            v.push(Eintrag {
+                lage: Lage::Gesperrt,
+                ..Eintrag::offen(
+                    t,
+                    None,
+                    0,
+                    "Das Bauteil ist gesperrt. Zum Bemessen die Sperre lösen.",
+                )
+            });
+        } else {
+            for &(fach, suche) in faecher {
+                match suche(a, t) {
+                    Ok(None) => {}
+                    Ok(Some(x)) => v.push(einordnen(a, t, fach, x, &mut buch)),
+                    Err(x) => v.push(Eintrag::offen(t, Some(fach), 0, x)),
+                }
+            }
+            if v.is_empty() {
+                v.push(Eintrag::offen(
+                    t,
+                    None,
+                    0,
+                    "Kein Fach ist zuständig. Baustoff, Querschnitt und Lage im Modell prüfen.",
+                ));
+            }
+            widerspruch(&mut v);
+        }
+        teile.entry(t.id.clone()).or_default().extend(v);
+    }
+    fort.fertig
+        .store(fort.gesamt.load(Ordering::Relaxed), Ordering::Relaxed);
+    if stop.load(Ordering::Relaxed) {
+        return Err(ABBRUCH.into());
+    }
+    Ok(teile)
+}
+fn brauchbar(teile: &Teile) -> impl Iterator<Item = &Vorschlag> {
+    teile
+        .values()
+        .filter(|v| !v.iter().any(|e| e.lage.blockiert()))
+        .flatten()
+        .map(|e| &e.vorschlag)
+}
+fn uebernehmen(s: &mut Stand, teile: &Teile) -> R<()> {
+    let mut buch = Fachbuch::default();
+    for v in brauchbar(teile) {
+        annahme::masse_setzen(&mut s.system, v)?;
+        buch.eintragen(s, v)?;
+    }
+    buch.schreiben(s)
+}
+
+/// Bauteil, Nachweis und Angabe mit dem Wert vor dem ersten Durchlauf.
+type Anfang = BTreeMap<(String, usize, String), String>;
+fn merken(anfang: &mut Anfang, teile: &Teile) {
+    for v in teile.values().flatten().map(|e| &e.vorschlag) {
+        for a in &v.angaben {
+            anfang
+                .entry((v.bauteil.clone(), v.nachweis, a.name.clone()))
+                .or_insert_with(|| a.vorher.clone());
+        }
+    }
+}
+/// Vergleicht das Ergebnis der Kopie wieder mit dem wirklichen Stand.
+fn zurueckfuehren(
+    start: &Stand,
+    teile: &mut Teile,
+    anfang: &Anfang,
+    geaendert: &BTreeMap<String, BTreeSet<String>>,
+) {
+    let mut buch = Fachbuch::default();
+    for (id, v) in teile {
+        let blockiert = v.iter().any(|e| e.lage.blockiert());
+        for e in v.iter_mut() {
+            for a in &mut e.vorschlag.angaben {
+                if let Some(x) = anfang.get(&(id.clone(), e.vorschlag.nachweis, a.name.clone())) {
+                    a.vorher = x.clone();
+                }
+            }
+            if !e.lage.blockiert() {
+                match unveraendert(start, &e.vorschlag, &mut buch) {
+                    Ok(true) => e.lage = Lage::Unveraendert,
+                    Ok(false) => e.lage = Lage::Vorschlag,
+                    Err(x) => e.sperren(x),
+                }
+            }
+        }
+        if let Some(m) = geaendert.get(id).filter(|_| blockiert) {
+            let text = m.iter().cloned().collect::<Vec<_>>().join(", ");
+            if let Some(e) = v.iter_mut().find(|e| e.lage.blockiert()) {
+                e.vorschlag.offen.push(format!(
+                    "Im letzten Durchlauf mit {text} gerechnet. Dieses Maß gilt noch nicht."
+                ));
+            }
+        }
+    }
+}
+
+/// Die ganze Schleife. `rechnen` liefert den Gebäudelauf für einen geänderten
+/// Stand, dessen Bestätigung nur in dieser Kopie gilt.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn schleife(
+    p: &Plan,
+    start: &Stand,
+    faecher: Faecher,
+    (mut m, mut l): Rechnung,
+    mut rechnen: impl FnMut(&Stand) -> R<Rechnung>,
+    fort: &Fortschritt,
+    stop: &AtomicBool,
+) -> R<Bericht> {
+    let run = start.system.stand(p);
+    if start.system.bestaetigt != run {
+        return Err("Zuerst das Gesamtmodell bestätigen und rechnen.".into());
+    }
+    let basis = crate::nachweisplan::basis(start, &run);
+    let mut verlauf = annahme::verlauf(start);
+    let mut s = start.clone();
+    let mut anfang = Anfang::new();
+    let mut geaendert: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut erste: Option<(Teile, Verlauf)> = None;
+    let mut nr = 1;
+    let (ausgang, mut teile) = loop {
+        fort.durchlauf.store(nr, Ordering::Relaxed);
+        let stand = s.system.bestaetigt.clone();
+        let mut teile = suchen(
+            &Auftrag {
+                stand: &s,
+                run: &stand,
+                netz: &m,
+                lauf: &l,
+            },
+            faecher,
+            fort,
+            stop,
+        )?;
+        merken(&mut anfang, &teile);
+        let schritt = verlauf.schritt(
+            brauchbar(&teile).flat_map(|v| v.angaben.iter().map(move |a| (v.bauteil.as_str(), a))),
+        );
+        match schritt {
+            Schritt::Ruhe => break (Ausgang::Ruhe, teile),
+            Schritt::Schwingt(w) => {
+                for x in &w {
+                    if let Some(e) = teile.get_mut(&x.bauteil).and_then(|v| v.first_mut()) {
+                        e.sperren(x.text());
+                    }
+                }
+                break (Ausgang::Schwingt(w), teile);
+            }
+            Schritt::Weiter(ids) if nr >= MAX_DURCHLAEUFE || verlauf.laenge() > MAX_DURCHLAEUFE => {
+                for id in &ids {
+                    if let Some(e) = teile.get_mut(id).and_then(|v| v.first_mut()) {
+                        e.sperren("Das Maß ändert sich noch.".into());
+                    }
+                }
+                break (Ausgang::Obergrenze(ids), teile);
+            }
+            Schritt::Weiter(_) => {}
+        }
+        for v in brauchbar(&teile) {
+            for a in v.angaben.iter().filter(|a| a.im_modell && a.geaendert()) {
+                let m = geaendert.entry(v.bauteil.clone()).or_default();
+                m.retain(|x| !x.starts_with(&format!("{} ", a.name)));
+                m.insert(format!("{} {}", a.name, a.neu_text()));
+            }
+        }
+        let neu = uebernehmen(&mut s, &teile).and_then(|()| {
+            s.system.bestaetigt = s.system.stand(p);
+            rechnen(&s)
+        });
+        if stop.load(Ordering::Relaxed) {
+            return Err(ABBRUCH.into());
+        }
+        erste.get_or_insert_with(|| (teile, verlauf.clone()));
+        match neu {
+            Ok((a, b)) => (m, l) = (a, b),
+            Err(x) => {
+                // Nur der erste Durchlauf beruht auf bestätigten Schnittgrößen.
+                let (t, v) = erste.take().ok_or("Durchlauf fehlt.")?;
+                verlauf = v;
+                geaendert.clear();
+                break (Ausgang::Rechenfehler(x), t);
+            }
+        }
+        nr += 1;
+    };
+    zurueckfuehren(start, &mut teile, &anfang, &geaendert);
+    Ok(Bericht {
+        basis,
+        run,
+        durchlaeufe: nr,
+        ausgang,
+        teile,
+        verlauf,
+    })
+}
+
+/// Lauf im Hintergrund. Beim Verwerfen bricht er ab.
+pub(crate) struct Laufend {
+    pub basis: String,
+    pub fort: Arc<Fortschritt>,
+    rx: Receiver<R<Bericht>>,
+    stop: Arc<AtomicBool>,
+}
+impl Laufend {
+    pub fn starten(
+        p: &Plan,
+        s: &Stand,
+        rechnung: (Arc<Netz>, Arc<Lauf>),
+        faecher: Faecher,
+        fertig: impl FnOnce() + Send + 'static,
+    ) -> Self {
+        let basis = crate::nachweisplan::basis(s, &s.system.bestaetigt);
+        let (p, s) = (p.clone(), s.clone());
+        let (tx, rx) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let fort = Arc::new(Fortschritt::default());
+        let (flag, f) = (stop.clone(), fort.clone());
+        std::thread::spawn(move || {
+            let r = schleife(
+                &p,
+                &s,
+                faecher,
+                rechnung,
+                |s| crate::arbeit::probelauf(&p, &s.system, &flag),
+                &f,
+                &flag,
+            );
+            let _ = tx.send(r);
+            fertig();
+        });
+        Self {
+            basis,
+            fort,
+            rx,
+            stop,
+        }
+    }
+    /// `None`, solange noch gerechnet wird.
+    pub fn abholen(&self) -> Option<R<Bericht>> {
+        use std::sync::mpsc::TryRecvError;
+        match self.rx.try_recv() {
+            Ok(r) => Some(r),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => {
+                Some(Err("Der Bemessungslauf wurde unerwartet beendet.".into()))
+            }
+        }
+    }
+}
+impl Drop for Laufend {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Langsam genug, dass der Lauf beim Verwerfen noch rechnet.
+    fn langsam(_: &Auftrag, _: &Körper) -> R<Option<Vorschlag>> {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        Ok(None)
+    }
+    #[test]
+    fn verwerfen_beendet_den_lauf_im_hintergrund() {
+        let (p, s) = crate::bemessung::probe::drei_traeger();
+        let m = Arc::new(Netz::default());
+        let l = Arc::new(Lauf {
+            faelle: vec![],
+            anzahl: 0,
+        });
+        let (tx, rx) = channel();
+        let lauf = Laufend::starten(&p, &s, (m, l), &[(Fach::Stahl, langsam)], move || {
+            let _ = tx.send(());
+        });
+        let stop = lauf.stop.clone();
+        assert!(!stop.load(Ordering::Relaxed));
+        drop(lauf);
+        assert!(stop.load(Ordering::Relaxed));
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("Der Hintergrundlauf endet nicht");
+    }
+}
