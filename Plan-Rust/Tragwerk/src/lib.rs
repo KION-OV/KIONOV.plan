@@ -83,7 +83,7 @@ mod vorspannung;
 use eframe::egui;
 use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool};
 
-pub use app::einbau::Arbeitsplatz;
+pub use app::einbau::{Arbeitsplatz, Gelesen}; // STR-12
 pub use kplan::Row as Zeile;
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.

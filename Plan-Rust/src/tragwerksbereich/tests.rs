@@ -1,0 +1,373 @@
+//! STR-12 · Bedienung über echte Klicks und Tasten. Nur synthetische Werte.
+//! Bericht: Plan-Rust/Test/STR-12/Arbeitsbereich.md
+use super::*;
+use crate::kern::Op;
+use crate::tragangaben;
+use serde_json::Value;
+
+const PROJEKT: &str = include_str!("../../Tragwerkskern/tests/referenzhaus/Projekt.json");
+const GROSS: Vec2 = vec2(1440., 900.);
+
+fn referenzhaus() -> (Doc, Book) {
+    let v: Value = serde_json::from_str(PROJEKT).unwrap();
+    let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
+    let zahl = |v: &Value| v.as_u64().unwrap() as u32;
+    let rows = v["rows"].as_object().unwrap().iter().map(|(token, r)| {
+        let zeile = tragwerkskern::Zeile {
+            floor: zahl(&r["floor"]),
+            local: zahl(&r["local"]),
+            class: r["class"].as_str().unwrap().into(),
+            host: r["host"].as_str().map(Into::into),
+            payload: bytes(&r["payload"]),
+        };
+        (token.clone(), zeile)
+    });
+    crate::modellkern::aus_tragwerksabbild(&tragwerkskern::Abbild {
+        project: bytes(&v["project"]),
+        rows: rows.collect(),
+        nummer: 0,
+        digest: String::new(),
+    })
+    .unwrap()
+}
+
+struct Tisch {
+    c: Context,
+    p: Box<Plan>,
+    zeit: f64,
+    groesse: Vec2,
+}
+impl Tisch {
+    fn neu(groesse: Vec2) -> Self {
+        let c = Context::default();
+        let mut p = Box::new(Plan::new(&c));
+        let (doc, book) = referenzhaus();
+        p.load_project(doc, book, "STR-12 Referenzhaus");
+        let mut t = Self {
+            c,
+            p,
+            zeit: 0.,
+            groesse,
+        };
+        t.ruhe();
+        t
+    }
+    fn bild(&mut self, events: Vec<Event>, modifiers: Modifiers) -> FullOutput {
+        self.zeit += 0.1;
+        let eingabe = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.groesse)),
+            time: Some(self.zeit),
+            events,
+            modifiers,
+            focused: true,
+            ..Default::default()
+        };
+        self.c.run(eingabe, |c| self.p.ui(c))
+    }
+    fn ruhe(&mut self) {
+        for _ in 0..4 {
+            self.bild(vec![], Modifiers::NONE);
+        }
+    }
+    fn texte(&mut self) -> Vec<(String, Pos2)> {
+        self.ruhe();
+        let out = self.bild(vec![], Modifiers::NONE);
+        let sichtbar = out.shapes.iter().filter_map(|s| {
+            let Shape::Text(t) = &s.shape else {
+                return None;
+            };
+            let r = Rect::from_min_size(t.pos, t.galley.size());
+            s.clip_rect
+                .expand(1.)
+                .contains_rect(r)
+                .then(|| (t.galley.text().to_owned(), r.center()))
+        });
+        sichtbar.collect()
+    }
+    fn sieht(&mut self, teil: &str) -> bool {
+        self.texte().iter().any(|(t, _)| t.contains(teil))
+    }
+    fn druecken(&mut self, pos: Pos2) {
+        self.bild(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        for pressed in [true, false] {
+            let e = Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            self.bild(vec![e], Modifiers::NONE);
+        }
+        self.bild(vec![], Modifiers::NONE);
+    }
+    fn klick(&mut self, text: &str) {
+        let pos = self
+            .texte()
+            .into_iter()
+            .find(|(t, _)| t == text)
+            .unwrap_or_else(|| panic!("Nicht sichtbar · {text}"))
+            .1;
+        self.druecken(pos);
+    }
+    /// Klick in der linken Leiste, auch wenn sie nur Symbole zeigt.
+    fn leiste(&mut self, titel: &'static str) {
+        self.ruhe();
+        let id = Id::new(("Ziel", titel));
+        let r = self.c.data(|d| d.get_temp::<Rect>(id)).expect(titel);
+        assert!(r.is_positive(), "{titel} liegt außerhalb der Leiste");
+        self.druecken(r.center());
+    }
+    fn taste(&mut self, key: Key, modifiers: Modifiers) {
+        for pressed in [true, false] {
+            let e = Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            self.bild(vec![e], modifiers);
+        }
+    }
+    fn befehl(&mut self, text: &str) {
+        self.taste(Key::K, STRG);
+        self.bild(vec![Event::Text(text.into())], Modifiers::NONE);
+        self.ruhe();
+        self.taste(Key::Enter, Modifiers::NONE);
+        self.ruhe();
+    }
+    /// Wartet auf das gelesene Modell und zeichnet die Fläche.
+    fn gelesen(&mut self) {
+        self.bild(vec![], Modifiers::NONE);
+        self.p.tragwerk_abwarten().unwrap();
+        self.ruhe();
+        assert!(self.p.tragwerk.platz.is_some());
+    }
+    fn planwahl(&self) -> Option<String> {
+        let platz = self.p.tragwerk.platz.as_ref()?;
+        platz.planwahl().map(str::to_owned)
+    }
+    fn teil(&self, kind: Kind) -> u32 {
+        let i = self.p.doc.items.iter().find(|i| i.kind == kind);
+        i.expect("Bauteil im Geschoss").id
+    }
+}
+const STRG: Modifiers = Modifiers {
+    ctrl: true,
+    command: true,
+    ..Modifiers::NONE
+};
+
+/// Der ganze Weg: öffnen, Fachbereich wechseln, Bauteil hin und zurück,
+/// verlassen. Der Stil von PLAN bleibt dabei unverändert.
+#[test]
+fn bedienung_vom_oeffnen_bis_zum_verlassen() {
+    let mut t = Tisch::neu(GROSS);
+    let stil = t.c.style();
+    t.leiste("Tragwerk");
+    assert!(t.p.tragwerk.open);
+    assert_eq!(t.p.active_zone(), "tragwerk");
+    t.gelesen();
+    assert!(*t.c.style() == *stil);
+    assert!(t.sieht("Im Plan zeigen") && !t.sieht("Modell geändert"));
+
+    for (reiter, menue) in [
+        ("Geotechnik", "Geotechnik  ⌄"),
+        ("Bewehrung", "Bewehrung  ⌄"),
+        ("Holzbau", "Holzbau  ⌄"),
+    ] {
+        t.klick(reiter);
+        assert!(t.sieht(menue), "{reiter}");
+        assert!(*t.c.style() == *stil, "{reiter}");
+    }
+
+    t.leiste("Architektur");
+    assert!(!t.p.tragwerk.open);
+    assert!(*t.c.style() == *stil);
+
+    let id = t.teil(Kind::Wall);
+    let key = tragangaben::wand(&t.p.book, id);
+    t.p.select(Some(id));
+    t.befehl("Im Tragwerk zeigen");
+    assert!(t.p.tragwerk.open);
+    assert_eq!(t.planwahl(), Some(key));
+
+    t.p.select(None);
+    t.klick("Im Plan zeigen");
+    assert!(!t.p.tragwerk.open);
+    assert_eq!(t.p.sel, Some(id));
+    assert_eq!(t.p.active_zone(), "entwurf");
+    t.ruhe();
+    assert!(*t.c.style() == *stil);
+}
+
+/// Der Knopf steht bei der Wand in den Eigenschaften.
+#[test]
+fn knopf_in_den_eigenschaften() {
+    let mut t = Tisch::neu(vec2(1440., 1500.));
+    let id = t.teil(Kind::Wall);
+    t.p.select(Some(id));
+    t.klick("Im Tragwerk zeigen");
+    assert!(t.p.tragwerk.open);
+    t.gelesen();
+    assert_eq!(t.planwahl(), Some(tragangaben::wand(&t.p.book, id)));
+}
+
+/// Türen und Fenster haben im Plan einen anderen Sprung als Wände.
+#[test]
+fn oeffnung_im_anderen_geschoss() {
+    let mut t = Tisch::neu(GROSS);
+    let haus = t.p.book.house.as_ref().expect("Haus");
+    let aktiv = t.p.book.index();
+    let (ebene, id) = (0..haus.levels.len())
+        .filter(|ix| *ix != aktiv)
+        .find_map(|ix| {
+            let doc = haus.doc(&t.p.doc, ix);
+            let i = doc.items.iter().find(|i| i.kind.is_opening())?;
+            Some((ix, i.id))
+        })
+        .expect("Öffnung in einem anderen Geschoss");
+    let key = t.p.book.identity.key(&format!("item/{id}"));
+    assert!(t.p.tragwerk_oeffnen());
+    t.gelesen();
+    t.p.tragwerk.ziel = Some(key.clone());
+    t.ruhe();
+    assert_eq!(t.planwahl(), Some(key));
+    t.klick("Im Plan zeigen");
+    assert!(!t.p.tragwerk.open);
+    assert_eq!((t.p.book.index(), t.p.sel), (ebene, Some(id)));
+}
+
+/// Regel 3: Nach einer Änderung im Plan gilt der eingelesene Stand als
+/// veraltet, bis er neu gelesen ist.
+#[test]
+fn modell_geaendert_und_neu_eingelesen() {
+    let mut t = Tisch::neu(GROSS);
+    t.leiste("Tragwerk");
+    t.gelesen();
+    let vorher = t.p.tragwerk.stand.clone().unwrap();
+    t.klick("Geotechnik");
+
+    let tuer = t.teil(Kind::Door);
+    assert!(t.p.execute(&[Op::Delete { id: tuer }]));
+    t.p.tragwerk.open = true;
+    assert!(t.sieht("Modell geändert"));
+    t.klick("Neu einlesen");
+    t.gelesen();
+    let nachher = t.p.tragwerk.stand.clone().unwrap();
+    assert_ne!(vorher.digest, nachher.digest);
+    assert!(!t.sieht("Modell geändert"));
+    assert!(t.sieht("Geotechnik  ⌄"));
+
+    // Nach der Rücknahme im Plan passt wieder der erste Stand.
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    t.p.tragwerk.open = true;
+    assert!(t.sieht("Modell geändert"));
+    t.klick("Neu einlesen");
+    t.gelesen();
+    assert_eq!(t.p.tragwerk.stand.as_ref().unwrap().digest, vorher.digest);
+}
+
+/// Eigene Eingaben überstehen das neue Einlesen.
+#[test]
+fn eingaben_gehen_beim_einlesen_nicht_verloren() {
+    let mut t = Tisch::neu(GROSS);
+    t.leiste("Tragwerk");
+    t.gelesen();
+    // „System“ verlässt die große 3D-Ansicht. S legt dort einen Stab an.
+    t.klick("System");
+    t.taste(Key::S, Modifiers::NONE);
+    assert!(t.p.tragwerk.eingaben());
+    assert!(t.sieht("Nicht gesichert"));
+
+    let tuer = t.teil(Kind::Door);
+    assert!(t.p.execute(&[Op::Delete { id: tuer }]));
+    t.p.tragwerk.open = true;
+    t.klick("Neu einlesen");
+    t.gelesen();
+    assert!(t.p.tragwerk.eingaben());
+    assert!(t.sieht("bleiben erhalten") && t.sieht("Modell geändert"));
+
+    // Der Schritt gilt dem Tragwerk, nicht dem Plan dahinter.
+    let revision = t.p.revision.current();
+    t.taste(Key::Z, STRG);
+    assert_eq!(t.p.revision.current(), revision);
+    assert!(!t.p.tragwerk.eingaben());
+    t.klick("Neu einlesen");
+    t.gelesen();
+    assert!(!t.sieht("Modell geändert") && !t.sieht("bleiben erhalten"));
+}
+
+#[test]
+fn einlesen_laesst_sich_abbrechen() {
+    let (doc, book) = referenzhaus();
+    assert!(lesen(&doc, &book, 1, 0, &AtomicBool::new(true)).is_err());
+
+    let mut t = Tisch::neu(GROSS);
+    assert!(t.p.tragwerk_oeffnen());
+    // Ein Lauf, der von selbst nie fertig wird.
+    let (_tx, post) = channel();
+    let stop = Arc::new(AtomicBool::new(false));
+    t.p.tragwerk.lauf = Some(Lauf {
+        post,
+        stop: stop.clone(),
+    });
+    assert!(t.sieht("Das Modell wird eingelesen"));
+    t.klick("Abbrechen");
+    assert!(stop.load(Ordering::Relaxed));
+    assert!(t.sieht("Das Einlesen ist abgebrochen"));
+    assert!(t.p.tragwerk.lauf.is_none());
+    t.klick("Modell einlesen");
+    t.gelesen();
+    assert!(t.sieht("Im Plan zeigen"));
+}
+
+/// PLAN behält Suche und Hilfe, die Zeichentasten ruhen.
+#[test]
+fn kuerzel_ohne_konflikt() {
+    let mut t = Tisch::neu(GROSS);
+    t.leiste("Tragwerk");
+    t.gelesen();
+    let werkzeug = t.p.tool;
+    for k in [Key::W, Key::T, Key::P, Key::R] {
+        t.taste(k, Modifiers::NONE);
+        assert!(t.p.tragwerk.open && t.p.tool == werkzeug, "{k:?}");
+    }
+    t.taste(Key::K, STRG);
+    assert!(t.p.entry.open && !t.p.entry.startseite());
+    t.bild(vec![], Modifiers::NONE);
+    assert!(!t.p.tragwerk.tasten);
+    t.p.entry = Default::default();
+    t.taste(Key::F1, Modifiers::NONE);
+    assert!(t.p.help_open);
+}
+
+/// Neues Projekt, neuer Bereich. Kein Stand wandert mit.
+#[test]
+fn projektwechsel_leert_den_bereich() {
+    let mut t = Tisch::neu(GROSS);
+    t.leiste("Tragwerk");
+    t.gelesen();
+    let (doc, book) = referenzhaus();
+    t.p.load_project(doc, book, "STR-12 Zweites Projekt");
+    assert!(!t.p.tragwerk.open && t.p.tragwerk.platz.is_none());
+}
+
+#[test]
+fn vier_fensterbreiten() {
+    for breite in [1440., 1280., 1024., 720.] {
+        let mut t = Tisch::neu(vec2(breite, 720.));
+        assert!(t.p.tragwerk_oeffnen());
+        t.gelesen();
+        for text in ["Im Plan zeigen", "Suchen"] {
+            assert!(t.sieht(text), "{text} bei {breite}");
+        }
+        let door = t.teil(Kind::Door);
+        assert!(t.p.execute(&[Op::Delete { id: door }]));
+        t.p.tragwerk.open = true;
+        for text in ["Modell geändert", "Neu einlesen", "Im Plan zeigen"] {
+            assert!(t.sieht(text), "{text} bei {breite}");
+        }
+    }
+}

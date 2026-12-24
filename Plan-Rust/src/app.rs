@@ -208,6 +208,7 @@ pub struct Plan {
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
+    pub(crate) tragwerk: crate::tragwerksbereich::Bereich, // STR-12
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
@@ -411,6 +412,7 @@ impl Plan {
             luft: Default::default(),
             trinkwasser: Default::default(), // SAN-01
             tragwerkslauf: Default::default(), // STR-10
+            tragwerk: Default::default(), // STR-12
             barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
@@ -486,6 +488,7 @@ impl Plan {
         self.remove_floor = false;
         self.bau.order = Default::default();
         self.tech.open = false;
+        self.tragwerk.open = false; // STR-12
         self.out.open = false;
         self.st.open = false;
         self.section.close();
@@ -917,6 +920,11 @@ impl Plan {
         }
     }
     pub fn history(&mut self, redo: bool) {
+        // STR-12: Im Tragwerk gilt der Schritt dem, was dort zu sehen ist.
+        if self.tragwerk.open {
+            self.tragwerk.schritt(redo);
+            return;
+        }
         self.threshold.cancel();
         if self.proposal.is_some() {
             return;
@@ -1045,6 +1053,7 @@ impl Plan {
         self.luft = Default::default(); // LUE-03
         self.trinkwasser = Default::default(); // SAN-01
         self.tragwerkslauf = Default::default(); // STR-10
+        self.tragwerk = Default::default(); // STR-12
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {
