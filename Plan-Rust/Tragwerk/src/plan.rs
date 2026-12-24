@@ -50,6 +50,8 @@ pub struct Plan {
     pub name: String,
     pub modell: Option<String>,
     pub pfad: Option<std::path::PathBuf>,
+    /// STR-16 · Das gelesene Modell. Die Fachmodule lesen daraus dieselbe Revision.
+    pub bild: Option<std::sync::Arc<crate::Abbild>>,
     pub bezug: Bezug,
     pub teile: Vec<Bauteil>,
     pub ebenen: Vec<String>,
@@ -164,6 +166,7 @@ impl Plan {
             name: "Eigenes Tragwerk".into(),
             modell: None,
             pfad: None,
+            bild: None,
             bezug,
             teile: vec![],
             geschosse: Vec::new(),
@@ -251,6 +254,7 @@ impl Plan {
             raumkennung: d["base"]["modelId"].as_str().unwrap_or_default().into(),
             modell: d["base"]["modelId"].as_str().map(String::from),
             pfad: None,
+            bild: None,
             name: "Campus Lindenhof".into(),
             bezug: Bezug {
                 projekt_id: d["base"]["projectId"].as_str().unwrap().into(),
@@ -481,6 +485,7 @@ impl Plan {
             raumkennung,
             modell: h.modell,
             pfad: None,
+            bild: Some(std::sync::Arc::new(bild.clone())),
             name: meta.project,
             bezug: Bezug {
                 projekt_id: meta.uid,
