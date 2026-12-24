@@ -11,6 +11,9 @@ use std::f64::consts::PI;
 mod nachweis;
 pub(crate) mod netz;
 mod sicht;
+// STR-07: Suche im Bemessungslauf
+#[path = "bemessung/beton/wand.rs"]
+pub(crate) mod suche;
 #[cfg(test)]
 mod test;
 pub use sicht::Sicht;

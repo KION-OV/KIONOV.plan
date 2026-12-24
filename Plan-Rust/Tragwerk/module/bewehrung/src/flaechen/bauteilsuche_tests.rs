@@ -1,0 +1,112 @@
+use super::super::tests::beispiel;
+use super::*;
+
+/// Platte 5 × 4 m, 24 cm, C30/37 mit synthetischem Bezug zum Lauf „R“.
+fn feld(aendern: impl FnOnce(&mut Feld)) -> Feld {
+    let mut f = beispiel();
+    f.netz = vec![Element {
+        id: 0,
+        punkte: [[0., 0.], [5000., 0.], [0., 4000.]],
+    }]
+    .into();
+    f.herkunft = Some(Herkunft {
+        id: "D-01".into(),
+        quelle: "P-01".into(),
+        modell: "M".into(),
+        snapshot: String::new(),
+        lauf: "R".into(),
+        bericht: String::new(),
+        land: f.land.clone(),
+        region: f.region.clone(),
+        regel: f.grundlage.clone(),
+        probe: true,
+        geprueft: true,
+        stoff: String::new(),
+        stand: String::new(),
+        kombinationen: Default::default(),
+    });
+    aendern(&mut f);
+    let stand = f.quelle_hash();
+    f.herkunft.as_mut().unwrap().stand = stand;
+    f
+}
+fn suche(f: &Feld) -> Flaechenwahl {
+    let s = crate::Stand {
+        flaechen: vec![f.clone()],
+        ..Default::default()
+    };
+    s.flaeche_suchen("D-01", "R").unwrap().unwrap()
+}
+fn genuegt(f: &Feld, m: [Matte; 2]) -> bool {
+    let mut f = f.clone();
+    let dicke = f.dicke_mm;
+    einsetzen(&mut f, dicke, m);
+    f.details(None)
+        .is_ok_and(|e| erfuellt(&e.nachweis).is_ok() && e.weitere_fehler().is_none())
+}
+
+/// Handrechnung der Mindestbewehrung aus dem Rissmoment, Stahl mit fyk:
+/// M = 2,9 · 240² / 6 = 27,84 kNm/m. Innere Lage d = 240 − 35 − 8 − 4 = 193 mm,
+/// dreieckige Druckzone x ≈ 25 mm, z ≈ 185 mm, As ≈ 301 mm²/m.
+/// Ø 8 / 150 hat 335 mm²/m, Ø 8 / 175 nur 287 mm²/m.
+#[test]
+fn kleinste_plattenbewehrung() {
+    let f = feld(|_| {});
+    let w = suche(&f);
+    let n = w.nachher.as_ref().expect("Bewehrung gefunden");
+    assert_eq!(n.dicke_mm, 240.);
+    assert_eq!(n.stab_mm, [8.; 4]);
+    assert_eq!(n.teilung_mm, [150.; 4]);
+    assert_eq!(w.vorher.stab_mm, [12.; 4]);
+    let m = 2.9 * 1000. * 240f64.powi(2) / 6.;
+    let bedarf = m / (185. * 500.);
+    assert!((bedarf - 301.).abs() < 1.);
+    let [gut, knapp] = [150., 175.].map(|s| Matte { d: 8., s });
+    assert!(gut.stahl() > bedarf && knapp.stahl() < bedarf);
+    assert!(genuegt(&f, [gut; 2]));
+    assert!(!genuegt(&f, [knapp, gut]) && !genuegt(&f, [gut, knapp]));
+    assert!(w.ausnutzung.unwrap() <= 1. && w.massgebend.is_some());
+    // Nicht geführte Nachweise bleiben offen und werden nicht zur Fußnote.
+    for x in [
+        "Erfordernis und Nachweis für Durchstanzen",
+        "Auflagerstreifen und Durchbiegung",
+    ] {
+        assert!(w.offen.iter().any(|o| o.starts_with(x)), "{:?}", w.offen);
+    }
+    assert!(!w.grenzen.is_empty());
+    let neu: Feld = serde_json::from_value(w.eingabe).unwrap();
+    assert!(neu.bestaetigt.is_empty() && neu.eingabe.stab_mm == [8.; 4]);
+}
+
+/// Querkraft 170 kN/m ohne Schubbewehrung. Bei 24 cm sind höchstens
+/// 0,1 · 2 · (100 · 0,02 · 30)^(1/3) · 201 = 157 kN/m möglich.
+#[test]
+fn platte_wird_fuer_querkraft_dicker() {
+    let f = feld(|f| {
+        for l in f.lasten.iter_mut().filter(|l| l.art == "ULS_STR") {
+            l.werte[6] = 170.;
+        }
+    });
+    assert!(0.2 * 60f64.cbrt() * 201. < 170.);
+    let w = suche(&f);
+    let n = w.nachher.expect("Dicke gefunden");
+    assert!(n.dicke_mm > 240., "{n:?}");
+    assert!(w.ausnutzung.unwrap() <= 1.);
+}
+
+#[test]
+fn fehlende_angabe_und_fremder_lauf_sperren() {
+    let w = suche(&feld(|f| f.betrachter.clear()));
+    assert!(w.nachher.is_none() && w.eingabe.is_null());
+    assert!(
+        w.gruende.iter().any(|x| x.contains("Bearbeitung")),
+        "{:?}",
+        w.gruende
+    );
+    let s = crate::Stand {
+        flaechen: vec![feld(|_| {})],
+        ..Default::default()
+    };
+    assert!(s.flaeche_suchen("D-01", "R2").unwrap().is_err());
+    assert!(s.flaeche_suchen("D-99", "R").is_none());
+}
