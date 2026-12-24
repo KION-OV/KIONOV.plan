@@ -567,16 +567,16 @@ fn ergebnisse(
     );
     let mut pfad = None;
     ui.horizontal_wrapped(|ui| {
-        #[cfg(windows)]
-        if ui.button("Speichern unter …").clicked() {
-            if let Some(p) = rfd::FileDialog::new()
-                .set_file_name("Flaechenplan.html")
-                .add_filter("Druckansicht", &["html"])
-                .add_filter("Stabliste", &["csv"])
-                .add_filter("3D-DXF", &["dxf"])
-                .add_filter("Berechnung", &["json"])
-                .save_file()
-            {
+        if crate::dateiwahl::MOEGLICH && ui.button("Speichern unter …").clicked() {
+            if let Some(p) = crate::dateiwahl::ausgabe(
+                "Flaechenplan.html",
+                &[
+                    ("Druckansicht", "html"),
+                    ("Stabliste", "csv"),
+                    ("3D-DXF", "dxf"),
+                    ("Berechnung", "json"),
+                ],
+            ) {
                 *ziel = p.display().to_string();
             }
         }
@@ -596,33 +596,33 @@ impl Sicht {
             ui.label("Mit einem geöffneten PLAN-Projekt können hier Schalen und alle zugehörigen Kombinationen aus STRUCT übernommen werden.");
             return;
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.pfad)
-                    .desired_width((ui.available_width() - 215.).max(105.))
-                    .hint_text("STRUCT-Bericht oder PLAN-Rückgabe · JSON"),
-            );
-            #[cfg(windows)]
-            if ui.button("Datei …").clicked() {
-                if let Some(path) = rfd::FileDialog::new()
-                    .add_filter("STRUCT-Bericht", &["json"])
-                    .pick_file()
-                {
-                    self.pfad = path.display().to_string();
-                }
-            }
-            if ui.button("Bericht prüfen").clicked() {
-                self.uebernahme = None;
-                match import::oeffnen(Path::new(self.pfad.trim()), p) {
-                    Ok(r) => {
-                        self.auswahl = vec![true; r.felder.len()];
-                        self.uebernahme = Some(r);
-                        self.info.clear();
+        if p.offen() {
+            crate::dateiwahl::gesamtlauf(ui);
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.pfad)
+                        .desired_width((ui.available_width() - 215.).max(105.))
+                        .hint_text("STRUCT-Bericht oder PLAN-Rückgabe · JSON"),
+                );
+                if crate::dateiwahl::MOEGLICH && ui.button("Datei …").clicked() {
+                    if let Some(path) = crate::dateiwahl::bericht() {
+                        self.pfad = path.display().to_string();
                     }
-                    Err(e) => self.meldung(Err(e)),
                 }
-            }
-        });
+                if ui.button("Bericht prüfen").clicked() {
+                    self.uebernahme = None;
+                    match import::oeffnen(Path::new(self.pfad.trim()), p) {
+                        Ok(r) => {
+                            self.auswahl = vec![true; r.felder.len()];
+                            self.uebernahme = Some(r);
+                            self.info.clear();
+                        }
+                        Err(e) => self.meldung(Err(e)),
+                    }
+                }
+            });
+        }
         if let Some(q) = &self.uebernahme {
             for s in &q.offen {
                 ui.colored_label(ui.visuals().warn_fg_color, s);
@@ -692,7 +692,13 @@ impl Sicht {
             }
         }
     }
-    pub fn zeigen(&mut self, ui: &mut Ui, p: &Plan, felder: &mut Vec<Feld>) {
+    pub fn zeigen(
+        &mut self,
+        ui: &mut Ui,
+        p: &Plan,
+        felder: &mut Vec<Feld>,
+        zugband: Option<&crate::zugband::Eingabe>,
+    ) {
         ui.horizontal_wrapped(|ui| {
             if !felder.is_empty() {
                 self.aktiv = self.aktiv.min(felder.len() - 1);
@@ -939,7 +945,7 @@ impl Sicht {
                     f.wandabgleich = Some(q);
                     let mut details = f.wandanschluss.take();
                     match f.anschlussbezug() {
-                        Ok(b) => crate::wandanschluss::zeigen(ui, &mut details, &b, p),
+                        Ok(b) => crate::wandanschluss::zeigen(ui, &mut details, &b, p, zugband),
                         Err(m) => {
                             ui.label(m);
                         }
@@ -1021,13 +1027,7 @@ impl Sicht {
         });
         if ausfuehren {
             let aktuell = (|| -> R<()> {
-                if let Some(pfad) = &p.pfad {
-                    let neu = Plan::oeffnen(pfad, &std::sync::atomic::AtomicBool::new(false))?;
-                    if neu.bezug != p.bezug {
-                        return Err("PLAN-Stand geändert. Projekt erneut öffnen.".into());
-                    }
-                    f.bezug(&neu)?;
-                }
+                p.unveraendert()?;
                 f.bezug(p)
             })();
             if let Err(e) = aktuell {

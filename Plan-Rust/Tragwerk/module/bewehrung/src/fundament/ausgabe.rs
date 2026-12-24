@@ -10,13 +10,6 @@ pub fn ausgeben(path: &Path, p: &Plan, v: &Eingabe) -> R<()> {
 }
 pub(super) fn speichern(path: &Path, p: &Plan, v: &Eingabe, erg: &[Ergebnis]) -> R<()> {
     p.ausgabestand()?;
-    if let Some(q) = &p.pfad {
-        let neu = Plan::oeffnen(q, &std::sync::atomic::AtomicBool::new(false))?;
-        pruefe(
-            neu.bezug == p.bezug && neu.modell == p.modell,
-            "Die geöffnete PLAN-Revision wurde zwischenzeitlich geändert.",
-        )?;
-    }
     let sig = v.starten(p)?;
     pruefe(
         erg.len() == sig.len()

@@ -179,8 +179,8 @@ impl Formular {
         let obj = &p.teile[p
             .index(id)
             .ok_or("Bitte eine Trägerachse im Modell wählen.")?];
-        if obj.art != "Linie" {
-            return Err("Im PLAN-Modell eine gerade Linie als Trägerachse wählen.".into());
+        if !matches!(obj.art.as_str(), "Träger" | "Linie") {
+            return Err("Im PLAN-Modell einen Träger oder eine gerade Linie wählen.".into());
         }
         let punkt = |p: crate::plan::Pt| format!("{:.0} {:.0}", p.x * 1000., p.y * 1000.);
         Ok(Self {
@@ -188,6 +188,12 @@ impl Formular {
             relativ: p.niveau(id).and_then(|(_, e)| e.ffb_mm).is_some(),
             anfang: punkt(obj.a),
             ende: punkt(obj.b),
+            // Ein PLAN-Träger bringt b und h mit. Eine Linie ist nur eine Achse.
+            schnitt: if obj.art == "Träger" {
+                format!("{:.0} {:.0}", obj.dicke * 1000., obj.hoehe * 1000.)
+            } else {
+                String::new()
+            },
             ..Default::default()
         })
     }

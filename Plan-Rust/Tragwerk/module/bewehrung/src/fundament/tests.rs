@@ -444,3 +444,38 @@ fn umdeuten_und_doppelte_gewichtung_sind_unzulaessig() {
     f.ohne_gewicht = false;
     assert!(f.rechnen(&f.signatur(&p)).is_err());
 }
+
+#[test]
+fn schnittstelle_wie_verlegung() {
+    let (p, mut f) = beispiel();
+    f.stand = f.signatur(&p);
+    let v = f.verlegen().unwrap();
+    let mut s = crate::Stand {
+        fundament: Some(Eingabe {
+            plan: Some(p.bezug.clone()),
+            modell: p.modell.clone(),
+            fundamente: vec![f],
+        }),
+        ..Default::default()
+    };
+    let b = s.bewehrung(&p, "");
+    assert_eq!(b.bauteil("F-1").count(), v.staebe.len());
+    assert!(b.staebe.iter().all(|x| x.bestaetigt));
+    let liste = b.stahlliste(Some("F-1"));
+    assert_eq!(liste.len(), v.positionen.len());
+    for (a, z) in v.positionen.iter().zip(&liste) {
+        assert_eq!(
+            (a.pos.to_string(), a.anzahl),
+            (z.position.clone(), z.anzahl)
+        );
+        assert!((a.kg - z.masse_kg.unwrap()).abs() < 1e-6);
+    }
+    // Die Kennung kommt im Modell nicht vor. Das wird genannt.
+    assert!(b.hinweise_zu("F-1").any(|h| h.contains("Kein Bauteil")));
+    // Anderer Modellstand, also keine Stäbe.
+    let mut neu = p.clone();
+    neu.bezug.revision = "neu".into();
+    assert!(s.bewehrung(&neu, "").staebe.is_empty());
+    s.fundament.as_mut().unwrap().fundamente[0].stand.clear();
+    assert!(s.bewehrung(&p, "").staebe.iter().all(|x| !x.bestaetigt));
+}

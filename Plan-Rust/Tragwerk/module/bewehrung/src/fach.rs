@@ -755,6 +755,9 @@ pub fn pruefe(p: &Plan) -> String {
 impl Fach {
     pub fn aktuell(&self, p: &Plan) -> Ergebnis<()> {
         self.pruefen(p)?;
+        if p.offen() && self.alle().any(|f| !f.quelle.manuell()) {
+            return Err("Ein Träger stammt aus einer Auftragsdatei und lässt sich im offenen Projekt nicht abgleichen. Den Träger über den Gesamtlauf neu zuordnen.".into());
+        }
         if let Some(path) = &p.pfad {
             let neu = Plan::oeffnen(path, &std::sync::atomic::AtomicBool::new(false))?;
             if neu.koerper != p.koerper

@@ -281,18 +281,21 @@ impl Sicht {
                     self.seite = 0;
                 }
             }
-            #[cfg(windows)]
-            if !p.eigen() && !p.bezug.beispiel && ui.button("STRUCT-Bericht auswählen").clicked() {
-                if let Some(file) = rfd::FileDialog::new()
-                    .add_filter("JSON", &["json"])
-                    .pick_file()
-                {
+            if crate::dateiwahl::MOEGLICH
+                && !p.eigen()
+                && !p.offen()
+                && !p.bezug.beispiel
+                && ui.button("STRUCT-Bericht auswählen").clicked()
+            {
+                if let Some(file) = crate::dateiwahl::bericht() {
                     self.datei = file.display().to_string();
                     self.vorschau = None;
                 }
             }
         });
-        if !p.eigen() && !p.bezug.beispiel {
+        if p.offen() {
+            crate::dateiwahl::gesamtlauf(ui);
+        } else if !p.eigen() && !p.bezug.beispiel {
             let alt = self.datei.clone();
             text(ui, "Bericht.json", &mut self.datei);
             if self.datei != alt {
@@ -401,7 +404,7 @@ impl Sicht {
                     neu.liste.extend(q.liste.clone());
                     neu
                 };
-                match eingang::aktuell(p).and_then(|_| neu.pruefen(p)) {
+                match p.unveraendert().and_then(|_| neu.pruefen(p)) {
                     Ok(()) => {
                         self.zurueck = Some(v.replace(neu));
                         self.vorschau = None;
@@ -563,13 +566,10 @@ impl Sicht {
         if self.seite == 4 {
             text(ui, "Neue Datei · HTML, JSON, CSV oder DXF", &mut self.ziel);
             ui.horizontal_wrapped(|ui| {
-                #[cfg(windows)]
                 for ext in ["html", "json", "csv", "dxf"] {
-                    if ui.button(format!("Ziel .{ext}")).clicked() {
-                        if let Some(path) = rfd::FileDialog::new()
-                            .add_filter(ext, &[ext])
-                            .set_file_name(format!("Stuetzen.{ext}"))
-                            .save_file()
+                    if crate::dateiwahl::MOEGLICH && ui.button(format!("Ziel .{ext}")).clicked() {
+                        if let Some(path) =
+                            crate::dateiwahl::ausgabe(&format!("Stuetzen.{ext}"), &[(ext, ext)])
                         {
                             self.ziel = path.display().to_string();
                         }

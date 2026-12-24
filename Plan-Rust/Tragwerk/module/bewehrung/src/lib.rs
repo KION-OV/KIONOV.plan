@@ -8,6 +8,7 @@ mod ausgabe;
 mod bemessung;
 mod betondeckung;
 mod bogen;
+mod dateiwahl;
 mod deckung;
 #[path = "../../../src/design.rs"]
 mod design;
@@ -26,6 +27,8 @@ mod laengsliste;
 mod norm;
 mod pfahlkopf;
 mod plan;
+// Eine Quelle für Auftrag und Momentaufnahme, gemeinsam mit der Bibliothek.
+#[path = "../../../src/planauftrag.rs"]
 mod planauftrag;
 mod planblatt;
 mod plattenverformung;
@@ -33,6 +36,7 @@ mod profil;
 mod projekt;
 mod rechenlauf;
 mod schnittkraft;
+pub mod schnittstelle;
 mod schubfuge;
 mod spannstahl;
 mod stossbereich;
@@ -44,11 +48,13 @@ mod wandabgleich;
 mod wandanschluss;
 mod zugband;
 pub use entwurf::Stand;
-pub use plan::{Bezug, Plan};
+pub use plan::{Bezug, Plan, Zeile};
 
 mod editor;
+pub use bild::Lage;
 pub use editor::{Bereich, Sicht};
 pub use entwurf::{lesen, lokal, speichern};
+pub use schnittstelle::Bewehrung;
 
 /// Local STRUCT members remain distinct from PLAN tokens and never grant PLAN permissions.
 pub fn tragwerk(
@@ -86,6 +92,22 @@ impl Plan {
             && self.bezug.projekt_id.starts_with("struct-local-")
             && self.bezug.revision == "Lokal"
             && !self.bezug.beispiel
+    }
+    /// Offener PLAN-Stand aus dem Speicher, ohne Projektdatei.
+    pub(crate) fn offen(&self) -> bool {
+        let b = &self.bezug;
+        self.pfad.is_none()
+            && !b.beispiel
+            && !["rebar-", "struct-local-"]
+                .iter()
+                .any(|x| b.projekt_id.starts_with(x))
+            && b.digest.len() == 64
+            && b.digest.bytes().all(|c| c.is_ascii_hexdigit())
+    }
+    /// Das Modell hat eine prüfbare Quelle. Nur dann darf ein Rechenlauf aus
+    /// STRUCT zugeordnet werden.
+    pub(crate) fn gebunden(&self) -> bool {
+        self.pfad.is_some() || self.offen() || self.intern()
     }
 }
 impl Stand {
@@ -221,6 +243,12 @@ impl Plan {
         if self.ausgabesperre {
             return Err("Die Bewehrung bezieht sich auf einen veralteten Lauf. Neu rechnen und Bewehrung abgleichen.".into());
         }
+        self.unveraendert()
+    }
+    /// Eine geöffnete Projektdatei auf Änderungen prüfen. Ein Stand aus dem
+    /// Speicher ist unveränderlich. Ob er noch gilt, entscheidet das Projekt
+    /// über den Bezug der Fachakte und setzt bei Bedarf die Ausgabesperre.
+    pub(crate) fn unveraendert(&self) -> Result<(), String> {
         if let Some(datei) = &self.pfad {
             let jetzt = Self::oeffnen(datei, &std::sync::atomic::AtomicBool::new(false))?;
             if self.bezug != jetzt.bezug || self.modell != jetzt.modell {

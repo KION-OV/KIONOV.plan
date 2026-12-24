@@ -313,13 +313,6 @@ fn cad(s: &mut String, b: &Balken, e: &Ergebnis, dy: f64) {
 }
 pub fn ausgeben(path: &Path, p: &Plan, v: &Eingabe) -> R<()> {
     p.ausgabestand()?;
-    if let Some(datei) = &p.pfad {
-        let neu = Plan::oeffnen(datei, &std::sync::atomic::AtomicBool::new(false))?;
-        check(
-            neu.bezug == p.bezug && neu.modell == p.modell,
-            "PLAN-Revision geändert",
-        )?
-    }
     check(
         v.passt(p) && !v.liste.is_empty(),
         "Quelle oder Projekt abweichend",

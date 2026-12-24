@@ -370,6 +370,11 @@ impl Eingabe {
 }
 
 impl Eingabe {
+    pub(crate) fn bauteile(&self, p: &Plan) -> Vec<String> {
+        self.daten(p)
+            .map(|b| b.modelle.into_iter().map(|m| m.bauteil).collect())
+            .unwrap_or_default()
+    }
     pub(crate) fn bild(&self, p: &Plan, b: &mut crate::bild::Bild) {
         use crate::{bild::Lage, Bereich};
         let basis = match self.daten(p) {
@@ -397,17 +402,18 @@ impl Eingabe {
             };
             match rechnen::rechnen(self, &basis, i) {
                 Ok(q) => {
+                    let d = &self.details[i];
+                    b.bestaetigt = d.stand == d.schluessel(&self.pruefwert);
                     for r in q.staebe {
-                        let j = b.eisen.len();
-                        b.stab(
+                        if let Some(x) = b.stab(
                             &m.bauteil,
                             Bereich::Zugband,
                             format!("{} · {}", r.pos, r.zuordnung),
                             Lage::Rand,
                             r.d,
                             r.achse.into_iter().map(ort).collect(),
-                        );
-                        if let Some(x) = b.eisen.get_mut(j) {
+                        ) {
+                            x.zuschnitt(&r.pos, &r.form, &d.stahl, Some(r.mm), Some(r.kg));
                             x.liste = Some(i)
                         }
                     }

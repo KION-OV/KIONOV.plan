@@ -14,12 +14,6 @@ pub fn export(path: &Path, p: &Plan, felder: &[Feld]) -> R<()> {
 }
 pub(super) fn speichern(path: &Path, p: &Plan, daten: &[(&Feld, &Ergebnis)]) -> R<()> {
     p.ausgabestand()?;
-    if let Some(pfad) = &p.pfad {
-        let neu = Plan::oeffnen(pfad, &std::sync::atomic::AtomicBool::new(false))?;
-        if neu.bezug != p.bezug {
-            return Err("Die PLAN-Revision hat sich geändert. Bitte erneut öffnen.".into());
-        }
-    }
     for (f, e) in daten {
         f.bezug(p)?;
         if e.stand != f.stand() || f.bestaetigt != e.stand {

@@ -165,6 +165,15 @@ fn zugband_de_at_berichte() {
             alpha6: 1.5,
             beleg: "Versuch".into(),
         });
+        // STR-15: Schnittstelle für PLAN zählt dieselben Stäbe und Massen.
+        if m.fem {
+            let mut bild = crate::bild::Bild::default();
+            v.bild(&p, &mut bild);
+            let eigene = || bild.eisen.iter().filter(|x| x.liste == Some(0));
+            assert_eq!(eigene().count(), e.staebe.len());
+            assert!(eigene().all(|x| x.stueck && x.bestaetigt));
+            assert!(nah(eigene().filter_map(|x| x.kg).sum(), e.kg));
+        }
         let abgeschnitten = rechnen::rechnen(&sto, &b, 0).unwrap();
         assert!(abgeschnitten.fehler.iter().any(|s| s.contains("Stoßlänge")));
         assert!(nah(
