@@ -518,6 +518,7 @@ impl Plan {
             });
     }
     pub fn ui(&mut self, c: &Context) {
+        self.tragwerksagent_ui(c); // STR-17
         if self.fachansicht.is_some() {
             self.fachansicht_ui(c);
             return;
