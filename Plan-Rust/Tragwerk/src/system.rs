@@ -564,7 +564,10 @@ impl System {
             || fest.is_some_and(|s| s != id)
             || p.modell.as_deref().is_some_and(|s| s != id)
         {
-            return Err("Die lokale Modellkennung muss zum PLAN-Modell und zum verknüpften Auftrag passen.".into());
+            return Err(
+                "Die lokale Modellkennung muss zum PLAN-Modell und zum verknüpften Auftrag passen."
+                    .into(),
+            );
         }
         Ok(Some(id))
     }

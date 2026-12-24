@@ -44,8 +44,7 @@ impl Zuordnung {
             .ok_or("Das PLAN-Objekt fehlt. Zuordnung prüfen oder lösen.")?;
         let teil = &p.teile[i];
         let (art, ende, xy) = self.punkt.daten(teil)?;
-        if !p.aus_plan() || p.ebenen.get(teil.geschoss) != Some(&t.geschoss)
-        {
+        if !p.aus_plan() || p.ebenen.get(teil.geschoss) != Some(&t.geschoss) {
             return Err(
                 "Diese Stützenreferenz passt nicht zum PLAN-Modell oder zum Geschoss.".into(),
             );

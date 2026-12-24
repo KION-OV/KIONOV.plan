@@ -1538,7 +1538,7 @@ impl App {
                        if ui.button("Entwurf laden").clicked(){self.anfordern(Aktion::Oeffnen(Datei::Entwurf),c)}
                        if ui.button("Beispiel öffnen").clicked(){self.anfordern(Aktion::Beispiel,c)}
                     });}
-                    if self.plan.aus_plan(){self.auswertung(ui);}
+                    if self.eingebettet || self.plan.aus_plan(){self.auswertung(ui);}
                     band(ui,"Übernahme und Rückgabe");ui.label(DATEN);
                     ui.label(RUECKGABE);
                     ui.label(txt(if self.eingebettet {

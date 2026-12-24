@@ -42,7 +42,7 @@ HEA und HEB kommen als Walzprofil an, nicht als Vollrechteck. PLAN zeichnet sie 
 | `planpunkt.rs` | Stütze an PLAN-Punkt | gleiche Prüfung und Anzeige |
 | `raum/rebar.rs`, `raum/szene.rs` | Abgleich mit REBAR, Y-Richtung in 3D | gleiche Meldung und Richtung |
 | `druckglied/korbwechsel.rs` | Rücklauf aus REBAR | gleiche Prüfung |
-| `app.rs` | Projektseite und Fortschreibung des Entwurfs | gleiche Seite |
+| `app.rs` | Fortschreibung des Entwurfs bei neuem Modellstand | Fortschreibung startet in beiden Fällen, Projektseite zeigt die Auswertung |
 
 Die Serien prüft kein eigener Test. Ein Wächtertest sucht im Quelltext nach neuen direkten Abfragen des Dateipfads.
 
