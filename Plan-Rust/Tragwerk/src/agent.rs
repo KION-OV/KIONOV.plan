@@ -494,7 +494,13 @@ mod tests {
         let gut = json!({"vorschlaege":[{"werkzeug":"systemvorschlag","id":"W","rolle":"Tragend","grund":"Decke liegt vermutlich auf"}],
             "kombinationen":[{"name":"K","faktoren":{"Verformung":1.0}}]});
         assert_eq!(lesen(&gut.to_string()).unwrap().vorschlaege.len(), 1);
-        for feld in ["ausnutzung", "nachweis", "freigabe", "bestaetigt", "schnittgroessen"] {
+        for feld in [
+            "ausnutzung",
+            "nachweis",
+            "freigabe",
+            "bestaetigt",
+            "schnittgroessen",
+        ] {
             let mut oben = gut.clone();
             oben[feld] = json!(0.8);
             let mut innen = gut.clone();

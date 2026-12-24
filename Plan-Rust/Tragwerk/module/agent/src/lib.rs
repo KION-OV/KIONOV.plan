@@ -161,9 +161,9 @@ fn id() -> Id {
 }
 impl Client {
     pub fn fuer(ctx: &Context) -> R<Self> {
-        let mut c = ctx
-            .data(|d| d.get_temp::<Client>(id()))
-            .ok_or("Der KI-Agent ist hier nicht angeschlossen. Alle Eingaben gehen auch von Hand.")?;
+        let mut c = ctx.data(|d| d.get_temp::<Client>(id())).ok_or(
+            "Der KI-Agent ist hier nicht angeschlossen. Alle Eingaben gehen auch von Hand.",
+        )?;
         match &mut c.quelle {
             Quelle::Eigen(profil, _) if profil.anbieter == Wahl::Aus => {
                 return Err("Der KI-Agent ist ausgeschaltet. Über Einstellungen kannst du ein Modell auswählen.".into());
@@ -258,7 +258,9 @@ impl Client {
                 // Zwischen Vorbereiten und Senden darf der Anbieter nicht wechseln.
                 let jetzt = a.lage();
                 if (jetzt.format, &jetzt.modell) != (lage.format, &lage.modell) {
-                    return Err("Unter „KI und Konto“ wurde etwas geändert. Bitte erneut fragen.".into());
+                    return Err(
+                        "Unter „KI und Konto“ wurde etwas geändert. Bitte erneut fragen.".into(),
+                    );
                 }
                 a.senden(ctx, body, &self.aktiv)
             }

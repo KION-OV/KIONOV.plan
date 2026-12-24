@@ -104,11 +104,7 @@ pub fn pruefen(v: &Value, ausser: &[&str]) -> Result<(), String> {
 }
 
 pub fn meldung(feld: &str) -> String {
-    let feld: String = feld
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(40)
-        .collect();
+    let feld: String = feld.chars().filter(|c| !c.is_control()).take(40).collect();
     format!("Der KI-Agent liefert keine Rechenwerte, keine Ausnutzung, keinen Nachweis und keine Freigabe. „{feld}“ wurde abgewiesen.")
 }
 

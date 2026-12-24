@@ -86,7 +86,23 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::regelwerk::FACHAUFTRAG,
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,
+    &super::tragwerk::FACHAUFTRAG, // STR-17
 ];
+
+/// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.
+/// Jede Zeile der Vorschau ist einer davon und lässt sich einzeln abwählen.
+pub(crate) struct Sammlung {
+    pub fach: &'static str,
+    /// Prüft die ganze Antwort, bevor der Fachteil gelesen wird.
+    pub antwort: fn(&Value) -> R<()>,
+    /// Verkleinert den Fachteil auf die gewählten Vorschläge.
+    pub auswahl: fn(&str, &[bool]) -> R<String>,
+}
+static SAMMLUNGEN: &[&Sammlung] = &[&super::tragwerk::SAMMLUNG];
+
+pub(crate) fn sammlung(f: &Fachauftrag) -> Option<&'static Sammlung> {
+    SAMMLUNGEN.iter().copied().find(|s| s.fach == f.name)
+}
 
 pub(crate) fn finde(name: &str) -> Option<&'static Fachauftrag> {
     VERZEICHNIS.iter().copied().find(|f| f.name == name)
@@ -189,6 +205,12 @@ fn satz(t: &str, max: usize, was: &str) -> R<String> {
 pub(crate) fn pruefen(p: &Plan, f: &Fachauftrag, text: &str) -> R<Antwort> {
     if text.len() > ANTWORT_BYTES {
         return Err("Die Antwort des Agenten ist zu lang.".into());
+    }
+    // STR-17: Verbotene Felder zuerst, mit eigener Meldung.
+    if let Some(s) = sammlung(f) {
+        if let Ok(v) = serde_json::from_str(text.trim()) {
+            (s.antwort)(&v)?;
+        }
     }
     let u: Umschlag = serde_json::from_str(text.trim())
         .map_err(|e| format!("Die Antwort des Agenten ist unlesbar: {e}"))?;

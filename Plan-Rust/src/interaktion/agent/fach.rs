@@ -98,3 +98,42 @@ fn veraltete_karte_bietet_kein_annehmen_an() {
     assert_eq!(ui.letzte_karte(), Some(Zustand::Abgelehnt));
     assert_eq!(ui.plan.revision.current(), stand);
 }
+
+/// STR-17 · Eine Sammlung lässt sich mit der Maus einzeln übernehmen.
+#[test]
+fn einzelne_tragwerksangabe_abwaehlen_und_annehmen() {
+    let groesse = [1440., 900.];
+    let mut ui = TestUi::haus();
+    let f = finde("tragwerksangaben").unwrap();
+    let waende: Vec<String> = ui
+        .plan
+        .doc
+        .items
+        .iter()
+        .filter(|i| i.kind == Kind::Wall)
+        .take(2)
+        .map(|i| crate::tragangaben::wand(&ui.plan.book, i.id))
+        .collect();
+    let material = |k: &str| {
+        json!({"bauteile": [k], "angabe": "material", "wert": "C25/30", "einheit": null,
+            "begruendung": "Synthetischer Fall.", "quelle": null})
+    };
+    let auftrag = json!({"vorgang": "vorschlagen",
+        "vorschlaege": [material(&waende[0]), material(&waende[1])]});
+    ui.plan.fach_waehlen(Some(f));
+    ui.plan.agent_oeffnen();
+    ui.plan.prompt = antwort(f, &auftrag);
+    for _ in 0..4 {
+        ui.bild(groesse, vec![]);
+    }
+    ui.klick(groesse, "Prüfen");
+    assert_eq!(ui.letzte_karte(), Some(Zustand::Offen));
+    ui.klick(groesse, "Vorschlag 2");
+    ui.klick(groesse, "Annehmen");
+    assert_eq!(ui.letzte_karte(), Some(Zustand::Angenommen));
+    let liste = &ui.plan.tragwerksagent.vorschlaege.liste;
+    assert_eq!(liste.len(), 1);
+    assert_eq!(liste[0].bauteil, waende[0]);
+    ui.klick(groesse, "Zurücknehmen");
+    assert!(ui.plan.tragwerksagent.vorschlaege.liste.is_empty());
+}
