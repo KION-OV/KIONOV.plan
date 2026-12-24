@@ -4,7 +4,7 @@ use super::{objekte, Auswertung};
 use crate::{ausgabe::Files, detail::Book, kern::Doc};
 use std::fmt::Write as _;
 
-pub(super) fn zahl(v: f64, stellen: usize) -> String {
+pub(crate) fn zahl(v: f64, stellen: usize) -> String {
     // Kein „-0,0“ bei gerundeten Kleinstwerten.
     let t = format!("{v:.stellen$}");
     let null = t.chars().all(|c| matches!(c, '-' | '0' | '.'));

@@ -1,17 +1,25 @@
-//! SAN-01 · Zugang der Trinkwasserrechnung zum Leitungsnetz. Gelesen werden
-//! nur Punkte und Strecken des Gewerks Trinkwasser.
+//! SAN-01, SAN-04 · Zugang der Wasserrechnungen zum Leitungsnetz. Gelesen
+//! werden nur Punkte und Strecken der Gewerke Trinkwasser und Abwasser.
 use super::*;
 use crate::trinkwasser::{Netz, Punkt, Punktart, Strecke};
 
 /// Trinkwasserstränge nach Strangnummer.
 pub(crate) fn straenge(d: &Doc, b: &Book) -> BTreeMap<u16, Netz> {
+    gewerk(d, b, Water)
+}
+/// SAN-04: Abwasserstränge. Die Übergabe ist der Anschluss an den Kanal, die
+/// Entnahmestellen sind die Entwässerungsgegenstände.
+pub(crate) fn abwasser(d: &Doc, b: &Book) -> BTreeMap<u16, Netz> {
+    gewerk(d, b, Drain)
+}
+fn gewerk(d: &Doc, b: &Book, s: Service) -> BTreeMap<u16, Netz> {
     let g = &b.network;
     let mut out: BTreeMap<u16, Netz> = BTreeMap::new();
-    if !g.points.values().any(|n| n.s == Water) {
+    if !g.points.values().any(|n| n.s == s) {
         return out;
     }
     let q = g.analyze(d, b);
-    for (&id, n) in g.points.iter().filter(|(_, n)| n.s == Water) {
+    for (&id, n) in g.points.iter().filter(|(_, n)| n.s == s) {
         let bezug = if n.level_ok(b) {
             n.wall.as_ref().and_then(|m| m.position(n, d, b).err())
         } else {
@@ -49,7 +57,7 @@ pub(crate) fn straenge(d: &Doc, b: &Book) -> BTreeMap<u16, Netz> {
         );
     }
     for (&id, l) in &g.links {
-        let Some(n) = g.points.get(&l.a).filter(|n| n.s == Water) else {
+        let Some(n) = g.points.get(&l.a).filter(|n| n.s == s) else {
             continue;
         };
         let (von, nach) = g.ends(l);
@@ -141,8 +149,40 @@ pub(crate) fn pruefnetz(b: &Book) -> Network {
     }
     g
 }
+/// SAN-04: Synthetisches Abwassernetz in Fließrichtung gezeichnet. Kanal 1,
+/// Zusammenfluss 2, Fuß 3 und Kopf 4 der Falleitung, WC 5, Waschtisch 6,
+/// Dusche 7, Lüftung über Dach 8. Strecken 9 (1-2), 10 (2-3), 11 (3-4),
+/// 12 (4-5), 13 (4-6), 14 (2-7) und 15 (4-8).
+#[cfg(test)]
+pub(crate) fn abwassernetz(b: &Book) -> Network {
+    let mut g = Network::default();
+    for (rolle, name, x, y, z) in [
+        (Source, "Kanal", 0., 0., -1.),
+        (Junction, "Zusammenfluss", 4., 0., -0.92),
+        (Junction, "Fuß", 8., 0., -0.84),
+        (Junction, "Kopf", 8., 0., 2.8),
+        (Tap, "WC", 10., 0., 2.84),
+        (Tap, "Waschtisch", 8., 3., 2.89),
+        (Tap, "Dusche", 6., 2., -0.84),
+        (Open, "Lüftung über Dach", 8., 0., 6.),
+    ] {
+        let id = g.add(Drain, 1, rolle, 0, b, Pt::new(x, y), z);
+        g.points.get_mut(&id).unwrap().name = name.into();
+    }
+    for (x, y) in [(1, 2), (2, 3), (3, 4), (4, 5), (4, 6), (2, 7), (4, 8)] {
+        g.connect(x, y, b).unwrap();
+    }
+    g
+}
 #[cfg(test)]
 impl Network {
+    /// Höhe eines Punkts über dem Fertigfußboden seines Geschosses.
+    pub(crate) fn probe_hoehe(&mut self, id: u32, z: f64) {
+        self.points.get_mut(&id).unwrap().z = z;
+    }
+    pub(crate) fn probe_ort(&mut self, id: u32, p: Pt) {
+        self.points.get_mut(&id).unwrap().p = p;
+    }
     pub(crate) fn probe_menge(&mut self, id: u32, menge: Option<f64>) {
         self.points.get_mut(&id).unwrap().load = menge;
     }

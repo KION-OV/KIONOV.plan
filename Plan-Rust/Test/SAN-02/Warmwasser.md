@@ -51,7 +51,7 @@ Eine zweite Rechnung in Sekundenschritten kommt ohne die Ereignisse des Verfahre
 
 ## Tests
 
-15 Tests geschrieben, Lauf in der Koordination offen. Sie liegen in [`tests/warmwasser.rs`](../../src/trinkwasser/tests/warmwasser.rs) und decken Handrechnung, Volumenbilanz, Gegenprobe, Mitternacht, Grenzfälle, fehlende Angaben, abgewiesene Werte, Veralten nach einer Netzänderung, Speichern und Laden, alte Projekte ohne Warmwasser sowie die Bedienung mit Klicks ab.
+14 Tests geschrieben, Lauf in der Koordination offen. Sie liegen in [`tests/warmwasser.rs`](../../src/trinkwasser/tests/warmwasser.rs) und decken Handrechnung, Volumenbilanz, Gegenprobe, Mitternacht, Grenzfälle, fehlende Angaben, abgewiesene Werte, Veralten nach einer Netzänderung, Speichern und Laden, alte Projekte ohne Warmwasser sowie die Bedienung mit Klicks ab.
 
 ## Entscheidungen
 

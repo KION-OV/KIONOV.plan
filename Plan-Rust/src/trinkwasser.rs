@@ -20,13 +20,13 @@ mod editor;
 mod ergebnis;
 mod felder;
 mod fenster;
-mod inhalt;
+pub(crate) mod inhalt;
 mod fachauftrag; // KI-10
 mod netz;
 mod objekte;
 mod schritte;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod vorgang;
 pub(crate) mod block; // SAN-02
 pub(crate) mod maske; // SAN-02
@@ -39,7 +39,8 @@ pub(crate) use auswertung::Auswertung;
 pub(crate) use bericht::dateien;
 pub(crate) use fenster::Fenster;
 pub(crate) use fachauftrag::FACHAUFTRAG;
-pub(crate) use netz::{Netz, Punkt, Punktart, Strecke};
+pub(crate) use bericht::zahl; // SAN-04
+pub(crate) use netz::{Befundart, Netz, Ordnung, Punkt, Punktart, Strecke};
 // Schnittstelle für den Agenten.
 #[allow(unused_imports)]
 pub(crate) use vorgang::{Vorgang, Vorschau};

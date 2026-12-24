@@ -138,6 +138,7 @@ mod treppentest;
 mod tragangaben; // STR-01
 mod tragwerkslauf; // STR-10
 mod trinkwasser; // SAN-01
+mod abwasser; // SAN-04
 mod typen;
 mod typwahl;
 mod uebergaenge;

@@ -9,10 +9,10 @@ use eframe::egui::*;
 use std::collections::BTreeSet;
 
 /// Mehr Zeilen stehen vollständig im Bericht.
-pub(super) const ZEILEN: usize = 300;
+pub(crate) const ZEILEN: usize = 300;
 
 /// Rechtsbündiger Text in fester Spaltenbreite.
-pub(super) fn rechts(ui: &mut Ui, breite: f32, text: &str, farbe: Color32, kopf: bool) {
+pub(crate) fn rechts(ui: &mut Ui, breite: f32, text: &str, farbe: Color32, kopf: bool) {
     let (r, a) = ui.allocate_exact_size(vec2(breite, 20.), Sense::hover());
     let schrift = if kopf {
         sem(12.)
@@ -24,13 +24,13 @@ pub(super) fn rechts(ui: &mut Ui, breite: f32, text: &str, farbe: Color32, kopf:
     a.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, text));
 }
 /// Ein offener Wert ist ein Strich, nie eine Null.
-pub(super) fn wert(ui: &mut Ui, breite: f32, v: Option<f64>, stellen: usize) {
+pub(crate) fn wert(ui: &mut Ui, breite: f32, v: Option<f64>, stellen: usize) {
     match v {
         Some(v) => rechts(ui, breite, &zahl(v, stellen), INK, false),
         None => rechts(ui, breite, "–", WARNUNG, false),
     }
 }
-pub(super) fn kopf(ui: &mut Ui, links: &[&str], zahlen: &[(&str, f32)]) {
+pub(crate) fn kopf(ui: &mut Ui, links: &[&str], zahlen: &[(&str, f32)]) {
     for t in links {
         ui.label(bold(*t, 12.));
     }
@@ -39,7 +39,7 @@ pub(super) fn kopf(ui: &mut Ui, links: &[&str], zahlen: &[(&str, f32)]) {
     }
     ui.end_row();
 }
-pub(super) fn gekuerzt(ui: &mut Ui, anzahl: usize) {
+pub(crate) fn gekuerzt(ui: &mut Ui, anzahl: usize) {
     if anzahl > ZEILEN {
         ui.label(txt(format!(
             "{} weitere Zeilen stehen im Bericht.",
@@ -47,7 +47,7 @@ pub(super) fn gekuerzt(ui: &mut Ui, anzahl: usize) {
         )));
     }
 }
-pub(super) fn kurz(t: &str, max: usize) -> String {
+pub(crate) fn kurz(t: &str, max: usize) -> String {
     if t.chars().count() <= max {
         t.to_owned()
     } else {

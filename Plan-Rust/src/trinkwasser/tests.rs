@@ -10,7 +10,7 @@ use super::{
 };
 
 mod anzeige;
-mod bedienung;
+pub(crate) mod bedienung;
 mod eingaben;
 mod gegenrechnung;
 mod kreis; // SAN-03
