@@ -85,6 +85,11 @@ use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool};
 
 pub use app::einbau::Arbeitsplatz;
 pub use kplan::Row as Zeile;
+/// STR-17: Anschluss des KI-Agenten von PLAN. Mehr gibt die Bibliothek davon
+/// nicht heraus, insbesondere keine eigene Anmeldung.
+pub mod ki {
+    pub use agenten::{anbieten, grenze, Anbieter, Format, Lage};
+}
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,6 +102,8 @@ pub struct Abbild {
 
 /// Aufträge der Kommandozeile, unverändert aus KIONOV.struct.
 pub fn starten() -> Result<(), String> {
+    // STR-17: Nur das Prüfwerkzeug richtet den KI-Agenten selbst ein.
+    agenten::eigenstaendig();
     let mut args = std::env::args_os().skip(1);
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mappe-pruefen")) {
         args.next();

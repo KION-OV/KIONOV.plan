@@ -1,8 +1,15 @@
-//! Persönliche Auswahl für Tragwerk, Bewehrung und Holzbau.
+//! Zugang zum KI-Agenten für Tragwerk, Bewehrung und Holzbau.
 //! Der Anschluss liegt im aktuellen egui-Kontext, nie im Fachentwurf.
+//!
+//! STR-17: Eingebaut in PLAN läuft jede Anfrage über den [`Anbieter`] von
+//! PLAN. Eigene Anmeldung, Schlüssel und Prozessstart gibt es nur nach
+//! [`eigenstaendig`], das ruft allein das Prüfwerkzeug auf.
+mod anbieter;
 mod chatgpt;
 mod dialog;
+pub mod grenze;
 mod modell;
+pub use anbieter::{anbieten, Anbieter, Format, Lage};
 pub use dialog::Einrichtung;
 use egui::{Context, Id};
 use serde::{Deserialize, Serialize};
@@ -16,6 +23,13 @@ use std::time::Duration;
 type R<T> = Result<T, String>;
 const GRENZE: usize = 512 * 1024;
 const ABBRUCH: &str = "Anfrage abgebrochen oder Stand geändert.";
+static EIGENSTAENDIG: AtomicBool = AtomicBool::new(false);
+
+/// Erlaubt die eigene Einrichtung mit Anmeldung, Schlüsseln und Prozessstart.
+/// Nur für `tragwerk-pruefung`, nie aus PLAN.
+pub fn eigenstaendig() {
+    EIGENSTAENDIG.store(true, Ordering::Release);
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 enum Wahl {
     #[default]
@@ -128,26 +142,40 @@ struct Nachfrage {
     aktiv: Arc<AtomicBool>,
     erstellt: std::time::Instant,
 }
+/// Woher die Antworten kommen.
+#[derive(Clone)]
+enum Quelle {
+    /// Eigene Einrichtung des Prüfwerkzeugs.
+    Eigen(Profil, mpsc::Sender<Nachfrage>),
+    /// STR-17: PLAN mit seiner Anmeldung, Modellwahl und Freigabe. Die Lage
+    /// ist der Stand beim Holen des Clients.
+    Plan(Arc<dyn Anbieter>, Lage),
+}
 #[derive(Clone)]
 pub struct Client {
-    profil: Profil,
+    quelle: Quelle,
     aktiv: Arc<AtomicBool>,
-    eingang: mpsc::Sender<Nachfrage>,
 }
 fn id() -> Id {
     Id::new("KIONOV.struct/ki-verbindung")
 }
 impl Client {
     pub fn fuer(ctx: &Context) -> R<Self> {
-        let c = ctx
+        let mut c = ctx
             .data(|d| d.get_temp::<Client>(id()))
-            .ok_or("Bitte den KI-Agenten in den Einstellungen einrichten.")?;
-        if c.profil.anbieter == Wahl::Aus {
-            return Err("Der KI-Agent ist ausgeschaltet. Über Einstellungen kannst du ein Modell auswählen.".into());
+            .ok_or("Der KI-Agent ist hier nicht angeschlossen. Alle Eingaben gehen auch von Hand.")?;
+        match &mut c.quelle {
+            Quelle::Eigen(profil, _) if profil.anbieter == Wahl::Aus => {
+                return Err("Der KI-Agent ist ausgeschaltet. Über Einstellungen kannst du ein Modell auswählen.".into());
+            }
+            Quelle::Eigen(..) => {}
+            Quelle::Plan(a, lage) => *lage = a.lage(),
         }
         c.pruefen()?;
         Ok(c)
     }
+    /// Direkter Anschluss an einen Dienst auf diesem Rechner, für Tests.
+    #[doc(hidden)]
     pub fn lokal(modell: String, port: u16) -> R<Self> {
         if port == 0 {
             return Err("Port fehlt.".into());
@@ -162,31 +190,56 @@ impl Client {
         };
         profil.pruefen()?;
         Ok(Self {
-            profil,
+            quelle: Quelle::Eigen(profil, mpsc::channel().0),
             aktiv: Arc::new(AtomicBool::new(true)),
-            eingang: mpsc::channel().0,
         })
     }
     pub fn modell(&self) -> &str {
-        self.profil.modell()
+        match &self.quelle {
+            Quelle::Eigen(profil, _) => profil.modell(),
+            Quelle::Plan(_, lage) => &lage.modell,
+        }
     }
     pub fn titel(&self) -> String {
-        self.profil.titel()
+        match &self.quelle {
+            Quelle::Eigen(profil, _) => profil.titel(),
+            Quelle::Plan(_, lage) => lage.titel.clone(),
+        }
     }
+    /// Externer Textauftrag ohne Werkzeuge, mit Freigabe vor dem Senden.
     pub fn chatgpt(&self) -> bool {
-        self.profil.anbieter == Wahl::ChatGPT
+        match &self.quelle {
+            Quelle::Eigen(profil, _) => profil.anbieter == Wahl::ChatGPT,
+            Quelle::Plan(_, lage) => lage.format == Format::Freigabe,
+        }
     }
+    /// Lokales Sprachmodell mit Antwort nach JSON-Schema.
     pub fn grat(&self) -> bool {
-        !self.chatgpt() && self.modell().eq_ignore_ascii_case("grat")
+        match &self.quelle {
+            Quelle::Eigen(profil, _) => {
+                profil.anbieter != Wahl::ChatGPT && profil.modell().eq_ignore_ascii_case("grat")
+            }
+            Quelle::Plan(_, lage) => lage.format == Format::Lokal,
+        }
+    }
+    /// Größter Umfang eines Textteils in Bytes.
+    pub fn text_bytes(&self) -> usize {
+        match &self.quelle {
+            Quelle::Eigen(..) => GRENZE,
+            Quelle::Plan(_, lage) => lage.text_bytes.min(GRENZE),
+        }
     }
     fn pruefen(&self) -> R<()> {
         if !self.aktiv.load(Ordering::Acquire) {
             return Err(ABBRUCH.into());
         }
-        self.profil.pruefen()
+        match &self.quelle {
+            Quelle::Eigen(profil, _) => profil.pruefen(),
+            // Der aktuelle Stand zählt, nicht der beim Holen des Clients.
+            Quelle::Plan(a, _) => a.lage().sperre.map_or(Ok(()), Err),
+        }
     }
-    /// Aufruf im Fachthread. Nur das lokale Modell darf ohne zusätzlichen
-    /// Sendedialog direkt auf den dort ausdrücklich erteilten Auftrag antworten.
+    /// Aufruf im Fachthread. Extern geht nichts ohne Freigabe hinaus.
     pub fn senden(&self, ctx: &Context, mut body: Value) -> R<Value> {
         self.pruefen()?;
         if !body.is_object() || !body["messages"].is_array() {
@@ -196,18 +249,43 @@ impl Client {
         if !self.grat() {
             body.as_object_mut().unwrap().remove("chat_template_kwargs");
         }
-        let ziel = self.profil.ziel()?;
         if body.to_string().len() > GRENZE {
             return Err("Anfrage zu groß. Auswahl verkleinern.".into());
         }
-        if matches!(self.profil.anbieter, Wahl::ChatGPT | Wahl::Server) {
+        let antwort = match &self.quelle {
+            Quelle::Eigen(profil, eingang) => self.eigen(ctx, profil, eingang, &body),
+            Quelle::Plan(a, lage) => {
+                // Zwischen Vorbereiten und Senden darf der Anbieter nicht wechseln.
+                let jetzt = a.lage();
+                if (jetzt.format, &jetzt.modell) != (lage.format, &lage.modell) {
+                    return Err("Unter „KI und Konto“ wurde etwas geändert. Bitte erneut fragen.".into());
+                }
+                a.senden(ctx, body, &self.aktiv)
+            }
+        }?;
+        if !self.aktiv.load(Ordering::Acquire) {
+            return Err(ABBRUCH.into());
+        }
+        Ok(antwort)
+    }
+    /// Eigener Weg des Prüfwerkzeugs. Nur das lokale Modell darf ohne
+    /// zusätzlichen Sendedialog direkt antworten.
+    fn eigen(
+        &self,
+        ctx: &Context,
+        profil: &Profil,
+        eingang: &mpsc::Sender<Nachfrage>,
+        body: &Value,
+    ) -> R<Value> {
+        let ziel = profil.ziel()?;
+        if matches!(profil.anbieter, Wahl::ChatGPT | Wahl::Server) {
             let (tx, rx) = mpsc::channel();
             let inhalt = if self.chatgpt() {
-                chatgpt::auftrag(&body)?
+                chatgpt::auftrag(body)?
             } else {
-                serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?
+                serde_json::to_string_pretty(body).map_err(|e| e.to_string())?
             };
-            self.eingang
+            eingang
                 .send(Nachfrage {
                     ziel: ziel.clone(),
                     modell: self.modell().into(),
@@ -223,15 +301,13 @@ impl Client {
             }
         }
         self.pruefen()?;
-        let antwort = match self.profil.anbieter {
-            Wahl::Aus => return Err("KI ausgeschaltet.".into()),
+        match profil.anbieter {
+            Wahl::Aus => Err("KI ausgeschaltet.".into()),
             Wahl::Lokal | Wahl::Server => {
-                modell::anfrage(&ziel, body, self.profil.anbieter == Wahl::Server)
+                modell::anfrage(&ziel, body.clone(), profil.anbieter == Wahl::Server)
             }
-            Wahl::ChatGPT => chatgpt::anfrage(self.modell(), &body, self.aktiv.clone()),
-        }?;
-        self.pruefen()?;
-        Ok(antwort)
+            Wahl::ChatGPT => chatgpt::anfrage(self.modell(), body, self.aktiv.clone()),
+        }
     }
 }
 impl Client {
@@ -242,3 +318,5 @@ impl Client {
         Ok(())
     }
 }
+#[cfg(test)]
+mod eingebaut;
