@@ -1703,6 +1703,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tragwerk",
  "tragwerkskern",
  "ttf-parser",
  "tungstenite",
@@ -3068,8 +3069,51 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "struct-agent"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "rustls",
+ "serde",
+ "serde_json",
+ "ureq",
+ "url",
+ "webbrowser",
+]
+
+[[package]]
+name = "struct-bewehrung"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "eframe",
+ "image",
+ "rfd",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "struct-agent",
+ "struct-gleichungen",
+]
+
+[[package]]
 name = "struct-gleichungen"
 version = "0.1.0"
+
+[[package]]
+name = "struct-holzwerk"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "image",
+ "rfd",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "struct-agent",
+]
 
 [[package]]
 name = "strum"
@@ -3290,6 +3334,25 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "tragwerk"
+version = "0.1.0"
+dependencies = [
+ "earcutr",
+ "eframe",
+ "image",
+ "kionov-ansicht3d",
+ "rfd",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "struct-agent",
+ "struct-bewehrung",
+ "struct-gleichungen",
+ "struct-holzwerk",
+]
 
 [[package]]
 name = "tragwerkskern"

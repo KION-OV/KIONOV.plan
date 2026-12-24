@@ -5,6 +5,7 @@ Copyright © 2026 Dietmar Siegele und die Mitwirkenden von KIONOV.plan.
 | Teil | Ordner | Lizenz |
 |---|---|---|
 | Anwendung KIONOV.plan mit Aufmaß-, Geometrie- und Bildkern, Mobilteil, Tests und Dokumentation | `Plan-Rust`, `KIONOV-Design` und alles ohne eigene Angabe | [GNU Affero General Public License 3.0 only](LICENSE) (`AGPL-3.0-only`) |
+| Tragwerk, Bewehrung und Holzwerk aus KIONOV.struct, KIONOV.rebar und KIONOV.timber | `Plan-Rust/Tragwerk` | `AGPL-3.0-only`, siehe [Herkunft](Plan-Rust/Tragwerk/Herkunft.md) |
 | Tragwerkskern aus KIONOV.struct | `Plan-Rust/Tragwerkskern` | `AGPL-3.0-only`, siehe [Herkunft](Plan-Rust/Tragwerkskern/Herkunft.md) |
 | Bauteilbibliothek | `Bibliothek` | [Apache License 2.0](Bibliothek/LICENSE) (`Apache-2.0`) |
 | Schriften Inter und Montserrat | `Plan-Rust/assets` | SIL Open Font License 1.1, siehe [Inter](Plan-Rust/assets/Inter-Lizenz.txt) und [Montserrat](Plan-Rust/assets/Montserrat-Lizenz.txt) |

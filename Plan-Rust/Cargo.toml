@@ -6,7 +6,7 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace]
-members = ["Aufmasskern", "Geometriekern", "Bildkern", "Tragwerkskern", "Tragwerkskern/gleichungen"]
+members = ["Aufmasskern", "Geometriekern", "Bildkern", "Tragwerkskern", "Tragwerkskern/gleichungen", "Tragwerk", "Tragwerk/module/agent", "Tragwerk/module/bewehrung", "Tragwerk/module/holzwerk"]
 exclude = ["module/ansicht3d"]
 default-members = [".", "Aufmasskern", "Geometriekern", "Bildkern", "Tragwerkskern"]
 resolver = "2"
@@ -19,6 +19,7 @@ aufmasskern = { path = "Aufmasskern" }
 geometriekern = { path = "Geometriekern" }
 bildkern = { path = "Bildkern" }
 tragwerkskern = { path = "Tragwerkskern" }
+tragwerk = { path = "Tragwerk" }
 ifc-lite-core = "=33.0.0"
 ifc-lite-geometry = "=33.0.0"
 rustc-hash = "2.1"

@@ -1,0 +1,311 @@
+//! Planansicht für die gelesenen Zeichenobjekte. X nach rechts, Y nach unten wie in PLAN.
+use crate::{
+    anzeige::*,
+    design::*,
+    plan::{Plan, Pt},
+};
+use eframe::egui::*;
+#[derive(Default)]
+pub struct Ansicht {
+    pub raum: bool,
+    pub(crate) fenster: ansicht3d::plan::Fenster,
+    pub liste: bool,
+    pub fragen: bool,
+    pub geaendert: std::collections::HashSet<String>,
+    pub suchtext: String,
+    pub zoom: f32,
+    pub verschiebung: Vec2,
+}
+impl Ansicht {
+    pub fn neu() -> Self {
+        Self {
+            zoom: 1.,
+            ..Default::default()
+        }
+    }
+    pub fn zeichnen(
+        &mut self,
+        ui: &mut Ui,
+        p: &mut Plan,
+        wahl: &mut Option<String>,
+        alt: Option<&Plan>,
+    ) {
+        if !p.raummodell.vorhanden() {
+            self.raum = false;
+            self.fenster.verwerfen();
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Geschoss");
+            ComboBox::from_id_salt("geschoss")
+                .width(97.)
+                .selected_text(&p.ebenen[p.aktiv])
+                .show_ui(ui, |ui| {
+                    for (i, s) in p.ebenen.iter().enumerate() {
+                        if ui.selectable_value(&mut p.aktiv, i, s).changed() {
+                            self.zoom = 1.;
+                            self.verschiebung = Vec2::ZERO;
+                            *wahl = p
+                                .teile
+                                .iter()
+                                .find(|e| e.geschoss == i)
+                                .map(|v| v.token.clone());
+                        }
+                    }
+                });
+            if !self.liste && !self.raum {
+                if ui.button("−").on_hover_text("Verkleinern").clicked() {
+                    self.zoom = (self.zoom / 1.2).max(0.35)
+                }
+                if ui.button("+").on_hover_text("Vergrößern").clicked() {
+                    self.zoom = (self.zoom * 1.2).min(25.)
+                }
+                if ui.button("Einpassen").clicked() {
+                    self.zoom = 1.;
+                    self.verschiebung = Vec2::ZERO
+                }
+            }
+        });
+        if self.raum {
+            use ansicht3d::plan::Wahl;
+            let b = &p.bezug;
+            let rest = ui.clip_rect().bottom() - ui.cursor().min.y - 22.;
+            let groesse = rest
+                .min(ui.ctx().screen_rect().height() - 235.)
+                .clamp(194., 1400.);
+            let stand = (
+                b.projekt_id.as_str(),
+                p.raumkennung.as_str(),
+                b.revision.as_str(),
+                b.digest.as_str(),
+            );
+            match self
+                .fenster
+                .zeigen(ui, &p.raummodell, stand, p.aktiv, wahl.as_deref(), groesse)
+            {
+                Ok(Wahl::Objekt { token, ebene }) => {
+                    // Ergänzende Hüllflächen haben nicht immer einen Eintrag
+                    // in der 2D-Liste. Nie einen fremden Eintrag auswählen.
+                    let teil = p.teile.iter().find(|t| t.token == token);
+                    *wahl = teil.map(|t| t.token.clone());
+                    let ziel = teil.map_or(ebene, |t| t.geschoss);
+                    if ziel < p.ebenen.len() {
+                        p.aktiv = ziel;
+                    }
+                }
+                Ok(Wahl::Leer) => *wahl = None,
+                Ok(Wahl::Unveraendert) => {}
+                Err(e) => {
+                    ui.colored_label(ui.visuals().error_fg_color, e);
+                }
+            }
+            return;
+        }
+        let hoehe = (ui.clip_rect().bottom() - ui.cursor().min.y - 48.).max(200.);
+        let q = self.suchtext.to_lowercase();
+        let idx = p
+            .teile
+            .iter()
+            .filter(|v| v.geschoss == p.aktiv)
+            .collect::<Vec<_>>();
+        let count = idx.len();
+        if self.liste {
+            ui.add(
+                TextEdit::singleline(&mut self.suchtext)
+                    .hint_text("Art oder Objektkennung filtern")
+                    .desired_width(270.),
+            );
+            let hit = idx
+                .iter()
+                .filter(|x| q.is_empty() || x.label().to_lowercase().contains(&q))
+                .collect::<Vec<_>>();
+            if hit.is_empty() {
+                ui.label("Keine passenden Objekte. Ändere Filter oder Geschoss.");
+            }
+            ScrollArea::vertical()
+                .id_salt(("objektliste", p.aktiv))
+                .max_height(hoehe - 32.)
+                .show_rows(ui, 38., hit.len(), |ui, range| {
+                    for i in range {
+                        let v = hit[i];
+                        let label = format!(
+                            "{}    ·    {}    ·    {} m",
+                            v.art,
+                            v.token,
+                            zahl(v.laenge(), 2)
+                        );
+                        let sel = wahl.as_ref() == Some(&v.token);
+                        if ui
+                            .add_sized(
+                                [ui.available_width(), 38.],
+                                SelectableLabel::new(sel, label),
+                            )
+                            .clicked()
+                        {
+                            *wahl = Some(v.token.clone());
+                        }
+                    }
+                });
+        } else if count == 0 {
+            ui.label("Dieses Geschoss enthält keine lesbaren Zeichenobjekte.");
+        } else {
+            let (pen, r, a) = flaeche(ui, hoehe, false);
+            if a.dragged() {
+                self.verschiebung += a.drag_delta()
+            }
+            let mut extent = Rect::NOTHING;
+            let xy = |p: Pt| pos2(p.x as f32, p.y as f32);
+            let vorher = alt
+                .into_iter()
+                .flat_map(|a| {
+                    a.teile.iter().filter(|v| {
+                        a.ebenen[v.geschoss] == p.ebenen[p.aktiv]
+                            && self.geaendert.contains(&v.token)
+                    })
+                })
+                .collect::<Vec<_>>();
+            for v in idx.iter().chain(&vorher) {
+                for q in &v.fach.kontur {
+                    extent.extend_with(pos2(q[0] as f32, q[1] as f32));
+                }
+                extent.extend_with(xy(v.a));
+                extent.extend_with(xy(v.b));
+            }
+            let scale = ((r.width() - 28.) / extent.width().max(1.))
+                .min((r.height() - 28.) / extent.height().max(1.))
+                * self.zoom;
+            self.verschiebung = self
+                .verschiebung
+                .clamp(-r.size() * self.zoom, r.size() * self.zoom);
+            let at = |p: Pt| r.center() + self.verschiebung + (xy(p) - extent.center()) * scale;
+            let pick = ui
+                .input(|i| i.pointer.interact_pos())
+                .filter(|_| a.clicked() || a.secondary_clicked());
+            for v in vorher {
+                let strich = |u: Pos2, b: Pos2| {
+                    if u.distance(b) > 0.1 {
+                        pen.extend(Shape::dashed_line(
+                            &[u, b],
+                            Stroke::new(1.7_f32, SUB),
+                            5.,
+                            4.,
+                        ));
+                    } else {
+                        pen.circle_stroke(u, 5., Stroke::new(1.5_f32, SUB));
+                    }
+                };
+                if v.fach.kontur.is_empty() {
+                    strich(at(v.a), at(v.b));
+                } else {
+                    for ring in std::iter::once(&v.fach.kontur).chain(&v.fach.aussparungen) {
+                        for (q, s) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                            strich(at(Pt { x: q[0], y: q[1] }), at(Pt { x: s[0], y: s[1] }))
+                        }
+                    }
+                }
+            }
+            let mut best = 11.;
+            let mut next = None;
+            let mut selected = None;
+            for v in &idx {
+                let u = at(v.a);
+                let b = at(v.b);
+                let delta = b - u;
+                let width = (v.dicke as f32 * scale).clamp(1.25, 18.);
+                let neu = alt.is_some() && self.geaendert.contains(&v.token);
+                let tone = if neu {
+                    TEAL
+                } else {
+                    match v.art.as_str() {
+                        "Wand" => INK,
+                        "Träger" => Color32::from_rgb(44, 100, 123),
+                        "Fenster" | "Tür" => TEAL,
+                        "Decke" => EDGE,
+                        _ => SUB,
+                    }
+                };
+                if !v.fach.kontur.is_empty() {
+                    for ring in std::iter::once(&v.fach.kontur).chain(&v.fach.aussparungen) {
+                        for (q, s) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                            let x = at(Pt { x: q[0], y: q[1] });
+                            let y = at(Pt { x: s[0], y: s[1] });
+                            pen.line_segment(
+                                [x, y],
+                                if neu || wahl.as_ref() == Some(&v.token) {
+                                    Stroke::new(3_f32, TEAL)
+                                } else {
+                                    Stroke::new(1.6_f32, INK)
+                                },
+                            );
+                            if let Some(mouse) = pick {
+                                let d = y - x;
+                                let dist = mouse.distance(
+                                    x + d
+                                        * ((mouse - x).dot(d) / d.length_sq().max(0.001))
+                                            .clamp(0., 1.),
+                                );
+                                if dist < best {
+                                    best = dist;
+                                    next = Some(v.token.clone());
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if v.art == "Decke" {
+                    pen.rect_stroke(
+                        Rect::from_two_pos(u, b),
+                        0,
+                        Stroke::new(1_f32, EDGE),
+                        StrokeKind::Inside,
+                    );
+                } else if u.distance(b) < 1. {
+                    pen.circle_filled(u, width.max(3.), tone);
+                } else {
+                    pen.line_segment([u, b], Stroke::new(width, tone));
+                }
+                if wahl.as_ref() == Some(&v.token) {
+                    selected = Some((u, b, width, &v.token))
+                }
+                if let Some(mouse) = pick {
+                    let nearest = u + delta
+                        * ((mouse - u).dot(delta) / delta.length_sq().max(0.001)).clamp(0., 1.);
+                    let d = mouse.distance(nearest);
+                    if d < best && v.art != "Decke" {
+                        best = d;
+                        next = Some(v.token.clone());
+                    }
+                }
+            }
+            if pick.is_some() {
+                *wahl = next;
+            }
+            a.context_menu(|ui| {
+                if ui.button("KI-Agent fragen …").clicked() {
+                    self.fragen = true;
+                    ui.close_menu();
+                }
+                if ui.button("Einpassen").clicked() {
+                    self.zoom = 1.;
+                    self.verschiebung = Vec2::ZERO;
+                    ui.close_menu();
+                }
+            });
+            if let Some((u, b, width, key)) = selected {
+                pen.line_segment([u, b], Stroke::new(width + 2., TEAL));
+                pen.circle_filled(u, 4., AQUA);
+                pen.text(
+                    r.left_top() + vec2(4., 4.),
+                    Align2::LEFT_TOP,
+                    key,
+                    sem(13.),
+                    TEAL,
+                );
+            }
+        }
+        ui.label(txt(format!(
+            "{count} Objekte im Geschoss   ·   {} im Modell   ·   Auswahl per Klick",
+            p.teile.len()
+        )));
+    }
+}

@@ -1,6 +1,6 @@
 # Tragwerkskern · Herkunft und Umfang
 
-Der Code stammt aus [KION-OV/KIONOV.struct](https://github.com/KION-OV/KIONOV.struct), Commit `278eefb`, Lizenz AGPL-3.0-only. Er wurde herausgelöst, nicht neu geschrieben. Bis zum Umzug bleibt KIONOV.struct die führende Quelle. Fachliche Änderungen gehören zuerst dorthin.
+Der Code stammt aus [KION-OV/struct](https://github.com/KION-OV/struct), Commit `278eefb`, Lizenz AGPL-3.0-only. Er wurde herausgelöst, nicht neu geschrieben. Bis zum Umzug bleibt KIONOV.struct die führende Quelle. Fachliche Änderungen gehören zuerst dorthin.
 
 ## Übernommen
 
