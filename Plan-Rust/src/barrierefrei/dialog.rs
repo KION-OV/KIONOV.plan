@@ -58,6 +58,8 @@ impl Plan {
         let mut offen = true;
         let mut wunsch = None;
         let gesperrt = self.proposal.is_some();
+        let wege = self.barrierewege_ansicht();
+        let mut wegauftrag = None;
         Window::new("Bewegungsflächen")
             .id(Id::new("bewegungsflaechen"))
             .open(&mut offen)
@@ -65,9 +67,17 @@ impl Plan {
             .resizable(true)
             .collapsible(false)
             .show(c, |ui| {
+                self.barrierefrei.wege.bereiche(ui);
                 ScrollArea::vertical().max_height(620.).show(ui, |ui| {
                     if gesperrt {
                         ui.label(txt("Zuerst den offenen Vorschlag annehmen oder verwerfen.").color(WARNUNG));
+                    }
+                    if let Some(a) = &wege {
+                        ui.add_enabled_ui(!gesperrt, |ui| {
+                            let e = &mut self.barrierefrei.wege;
+                            a.zeigen(ui, &self.book, e, &mut wegauftrag);
+                        });
+                        return;
                     }
                     ui.add_enabled_ui(!gesperrt, |ui| {
                         if let Some(e) = &mut self.barrierefrei.entwurf {
@@ -83,6 +93,9 @@ impl Plan {
         if !offen {
             self.barrierefrei.fenster = false;
             self.barrierefrei.entwurf = None;
+        }
+        if let Some(Err(e)) = wegauftrag.map(|a: super::wege::Wegauftrag| a.ausfuehren(self)) {
+            self.note(e, true);
         }
         match wunsch {
             None => {}
@@ -268,7 +281,7 @@ fn liste(ui: &mut Ui, book: &Book, w: &Werkzeug, wunsch: &mut Option<Wunsch>) {
         *wunsch = Some(Wunsch::Neu);
     }
     ui.label(txt("An einer Tür oder einem Möbel: im Grundriss mit der rechten Maustaste darauf klicken.").color(SUB));
-    if book.barrierefrei.is_empty() {
+    if book.barrierefrei.liste.is_empty() {
         return;
     }
     ui.add_space(6.);

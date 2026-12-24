@@ -22,6 +22,7 @@ impl Plan {
             vorschau: None,
         };
         self.bewegung_waehlen(id);
+        self.barrierefrei.wege.zu_den_flaechen();
         self.barrierefrei.entwurf = Some(entwurf);
         self.barrierefrei.fenster = true;
     }
@@ -36,6 +37,7 @@ impl Plan {
             Quelle::default(),
         ));
         self.barrierefrei.gewaehlt = None;
+        self.barrierefrei.wege.zu_den_flaechen();
         self.barrierefrei.entwurf = Some(Entwurf {
             flaeche: None,
             ebene: self.book.index(),
@@ -93,6 +95,12 @@ impl Plan {
         }
         if punkt(ui, "Bewegungsfläche frei im Raum …", "") {
             self.bewegung_neu(Bezug::Frei { mitte: p });
+        }
+        // BAA-03: Stufenlos verbunden werden nur Geschosse eines Gebäudes.
+        if super::umgebung::ebenen(&self.book) > 1
+            && punkt(ui, "Rampe oder Aufzug hier anschließen …", "")
+        {
+            self.anlage_anschliessen(p);
         }
     }
     /// Rechtsklickmenü einer Bewegungsfläche.

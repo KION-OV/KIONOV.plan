@@ -26,6 +26,9 @@ use crate::rechnung::reproduziere;
 use eframe::egui::Context;
 
 mod ablauf;
+mod abschottung;
+mod eigenschaften;
+mod fluchtwege;
 
 const HOEHE: f64 = 3.;
 const BA1: Seite = Seite::Abschnitt(1);

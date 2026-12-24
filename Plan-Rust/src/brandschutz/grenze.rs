@@ -301,6 +301,7 @@ fn deckenoeffnungen(book: &Book, ebene: usize, g: &mut Grenzen) -> Vec<Deckenoef
     if let Some(l) = treppenloch(book, ebene) {
         out.push(Deckenoeffnung {
             name: "Treppenöffnung".into(),
+            durchbruch: false,
             formen: formen::rechteck(l),
         });
     }
@@ -319,6 +320,7 @@ fn deckenoeffnungen(book: &Book, ebene: usize, g: &mut Grenzen) -> Vec<Deckenoef
     {
         out.push(Deckenoeffnung {
             name: b.oeffnung(),
+            durchbruch: false,
             formen: formen::aus(&b.kontur),
         });
         let geschnitten = book
@@ -342,6 +344,7 @@ fn deckenoeffnungen(book: &Book, ebene: usize, g: &mut Grenzen) -> Vec<Deckenoef
             if (0..d.schichten()).all(|s| o.wirkt(s)) {
                 out.push(Deckenoeffnung {
                     name: format!("{} in D-{:02}", o.name, d.id),
+                    durchbruch: true,
                     formen: formen::aus(&o.kontur),
                 });
             } else {
@@ -421,6 +424,7 @@ fn decken(book: &Book, i: usize, ebenen: &[Ebene], felder: &[Felder], g: &mut Gr
             offen = formen::vereint(&offen, &f);
             teile.push(Deckenoeffnung {
                 name: o.name.clone(),
+                durchbruch: o.durchbruch,
                 formen: f,
             });
         }

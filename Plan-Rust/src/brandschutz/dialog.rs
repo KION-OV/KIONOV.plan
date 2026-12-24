@@ -18,14 +18,29 @@ pub(crate) struct Werkzeug {
     pub(crate) fenster: bool,
     abschnitt: Option<u32>,
     name: String,
-    bauteil: Option<String>,
+    /// Gewähltes Bauteil, im Grundriss hervorgehoben.
+    pub(super) bauteil: Option<String>,
     eingabe: Belegeingabe,
+    merkmal: super::eigenschaftsdialog::Eingabe,
     vorschau: Option<(Auftrag, R<Vorschau>)>,
+    bereich: Bereich,
+    pub(super) flucht: super::fluchtdialog::Eingabe,
+    pub(super) schott: super::abschottungsdialog::Eingabe,
     cache: RefCell<Option<Cache>>,
 }
 
+/// Teile des Fensters.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Bereich {
+    #[default]
+    Abschnitte,
+    Fluchtwege,
+    Abschottungen,
+}
+
+/// Eingabefelder für einen belegten Wert in Minuten.
 #[derive(Default)]
-struct Belegeingabe {
+pub(super) struct Belegeingabe {
     art: Belegart,
     minuten: String,
     klasse: String,
@@ -33,7 +48,17 @@ struct Belegeingabe {
     stand: String,
 }
 impl Belegeingabe {
-    fn wert(&self) -> R<Wert> {
+    pub(super) fn felder(&mut self, ui: &mut Ui) {
+        for (titel, feld, hinweis) in [
+            ("Minuten", &mut self.minuten, "Zahl aus dem Beleg"),
+            ("Klasse", &mut self.klasse, "wie im Beleg, freiwillig"),
+            ("Quelle", &mut self.quelle, "Dokument oder Prüfzeugnis"),
+            ("Stand", &mut self.stand, "Ausgabe, Revision oder Datum"),
+        ] {
+            feldzeile(ui, titel, feld, hinweis);
+        }
+    }
+    pub(super) fn wert(&self) -> R<Wert> {
         let minuten = self
             .minuten
             .trim()
@@ -47,6 +72,18 @@ impl Belegeingabe {
             stand: self.stand.trim().into(),
         })
     }
+}
+
+/// Beschriftetes Textfeld.
+pub(super) fn feldzeile(ui: &mut Ui, titel: &str, feld: &mut String, hinweis: &str) {
+    ui.horizontal(|ui| {
+        ui.add_sized([70., 20.], Label::new(txt(titel).color(SUB)));
+        ui.add(
+            TextEdit::singleline(feld)
+                .hint_text(hinweis)
+                .desired_width(230.),
+        );
+    });
 }
 
 /// Letzte Auswertung und die Modellteile, von denen sie abhängt.
@@ -64,10 +101,18 @@ impl Cache {
             && a.teilebenen == b.teilebenen
             && a.decken == b.decken
             && a.network == b.network
+            && a.walls == b.walls
             && a.rooms == b.rooms
             && a.identity == b.identity
             && a.volumes == b.volumes
             && a.meta.revision == b.meta.revision
+    }
+}
+
+impl Werkzeug {
+    /// Ist das Fenster mit den Abschottungen offen?
+    pub(super) fn abschottungen_offen(&self) -> bool {
+        self.fenster && self.bereich == Bereich::Abschottungen
     }
 }
 
@@ -110,6 +155,9 @@ impl Plan {
         if !self.brandschutz.fenster {
             return;
         }
+        // Gesucht wird nur, wenn der Bereich offen ist.
+        let wege =
+            (self.brandschutz.bereich == Bereich::Fluchtwege).then(|| self.fluchtwege_stand());
         let stand = self.brandschutz_stand();
         let raeume = super::raeume(&self.doc, &self.book);
         let frei = self.proposal.is_none() && self.job.is_none();
@@ -126,8 +174,44 @@ impl Plan {
             .resizable(false)
             .collapsible(false)
             .show(c, |ui| {
+                ui.horizontal(|ui| {
+                    for (b, titel) in [
+                        (Bereich::Abschnitte, "Abschnitte"),
+                        (Bereich::Fluchtwege, "Fluchtwege"),
+                        (Bereich::Abschottungen, "Abschottungen"),
+                    ] {
+                        ui.selectable_value(&mut w.bereich, b, txt(titel));
+                    }
+                });
                 ScrollArea::vertical().max_height(560.).show(ui, |ui| {
                     ui.add_enabled_ui(frei, |ui| {
+                        if w.bereich == Bereich::Fluchtwege {
+                            if let Some(s) = &wege {
+                                super::fluchtdialog::zeigen(
+                                    ui,
+                                    &self.book,
+                                    s,
+                                    &mut w.flucht,
+                                    &mut sofort,
+                                );
+                            }
+                            return;
+                        }
+                        if w.bereich == Bereich::Abschottungen {
+                            match &stand {
+                                Ok(a) => super::abschottungsdialog::zeigen(
+                                    ui,
+                                    &self.book,
+                                    &a.stellen,
+                                    &mut w.schott,
+                                    &mut sofort,
+                                ),
+                                Err(e) => {
+                                    ui.label(txt(e.as_str()).color(RED));
+                                }
+                            }
+                            return;
+                        }
                         kopf(ui, &self.book, &mut w, &mut sofort);
                         zuordnung(ui, &self.book, &raeume, &mut w, &mut sofort, &mut pruefen);
                         match &stand {
@@ -150,6 +234,7 @@ impl Plan {
             match a.ausfuehren(self) {
                 Ok(_) => {
                     self.brandschutz.vorschau = None;
+                    self.brandschutz.schott.uebernommen(&a, &self.book);
                     if let Auftrag::Anlegen { .. } = a {
                         let ids = self.book.brandschutz.abschnitte.keys();
                         self.brandschutz.abschnitt = ids.last().copied();
@@ -309,9 +394,10 @@ fn grenzen(
         }
     }
     ui.add_space(4.);
+    super::eigenschaftsdialog::abweichungen(ui, book, a, &mut w.bauteil);
     ui.label(bold("Bauteile und Belege", 12.5).color(SUB));
     for b in g.bauteile(book) {
-        belegzeile(ui, book, &b, w, pruefen);
+        belegzeile(ui, book, a, &b, w, pruefen);
     }
     for h in &g.hinweise {
         ui.label(txt(format!("! {h}")).color(WARNUNG));
@@ -334,6 +420,7 @@ fn grenzen(
 fn belegzeile(
     ui: &mut Ui,
     book: &Book,
+    a: &Auswertung,
     b: &Bauteil,
     w: &mut Werkzeug,
     pruefen: &mut Option<Auftrag>,
@@ -345,10 +432,16 @@ fn belegzeile(
         .cloned()
         .unwrap_or_default();
     let gewaehlt = w.bauteil.as_deref() == Some(b.key.as_str());
-    let (status, farbe) = if angabe.belegt() {
-        ("belegt", INK)
-    } else {
-        ("ungeklärt", WARNUNG)
+    let befund = a
+        .befunde
+        .iter()
+        .find(|x| x.bauteil.key == b.key && x.bauteil.paar == b.paar);
+    let (status, farbe) = match befund {
+        Some(x) if x.abweichend() > 0 => (x.status(), RED),
+        Some(x) if x.offen() > 0 => (x.status(), WARNUNG),
+        Some(x) => (x.status(), INK),
+        None if angabe.belegt() => ("belegt".into(), INK),
+        None => ("ungeklärt".into(), WARNUNG),
     };
     let flaeche = b
         .flaeche
@@ -386,22 +479,7 @@ fn belegzeile(
             ui.selectable_value(&mut w.eingabe.art, art, txt(art.titel()));
         }
     });
-    let e = &mut w.eingabe;
-    for (titel, feld, hinweis) in [
-        ("Minuten", &mut e.minuten, "Zahl aus dem Beleg"),
-        ("Klasse", &mut e.klasse, "wie im Beleg, freiwillig"),
-        ("Quelle", &mut e.quelle, "Dokument oder Prüfzeugnis"),
-        ("Stand", &mut e.stand, "Ausgabe, Revision oder Datum"),
-    ] {
-        ui.horizontal(|ui| {
-            ui.add_sized([70., 20.], Label::new(txt(titel).color(SUB)));
-            ui.add(
-                TextEdit::singleline(feld)
-                    .hint_text(hinweis)
-                    .desired_width(230.),
-            );
-        });
-    }
+    w.eingabe.felder(ui);
     match w.eingabe.wert() {
         Ok(wert) => {
             if ui.button(txt("Beleg prüfen")).clicked() {
@@ -415,6 +493,9 @@ fn belegzeile(
         Err(e) => {
             ui.label(txt(e).color(SUB));
         }
+    }
+    if let Some(x) = befund {
+        super::eigenschaftsdialog::zeigen(ui, book, x, &mut w.merkmal, pruefen);
     }
 }
 

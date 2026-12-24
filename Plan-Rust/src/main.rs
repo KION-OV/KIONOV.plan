@@ -149,6 +149,7 @@ mod verbinden;
 mod vermessung;
 mod versatz;
 mod wandblatt;
+mod wegsuche; // BRA-03, BAA-03
 mod werkstatt;
 mod wohnhaus;
 use eframe::egui;

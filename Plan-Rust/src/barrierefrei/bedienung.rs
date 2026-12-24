@@ -58,6 +58,8 @@ pub(crate) struct Werkzeug {
     epoche: Option<u64>,
     /// Zuletzt eingegebenes Maß mit Quelle, nur für diese Sitzung.
     pub(super) letzte: Option<(Form, Quelle)>,
+    /// Breiten, Höhen und Wege (BAA-02).
+    pub(super) wege: super::wegedialog::Eingabe,
 }
 
 impl Plan {
@@ -200,7 +202,7 @@ impl Plan {
         if self.barrierefrei.zug.is_some() {
             return true;
         }
-        if self.book.barrierefrei.is_empty()
+        if self.book.barrierefrei.liste.is_empty()
             || !ui.input(|i| i.pointer.primary_down() && !i.modifiers.shift)
         {
             return false;
@@ -296,7 +298,7 @@ impl Plan {
             }
             return true;
         }
-        if self.book.barrierefrei.is_empty() {
+        if self.book.barrierefrei.liste.is_empty() {
             return false;
         }
         let shift = ui.input(|i| i.modifiers.shift);
