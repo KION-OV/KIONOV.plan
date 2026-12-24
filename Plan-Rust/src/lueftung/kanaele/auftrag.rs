@@ -95,6 +95,41 @@ pub(super) enum Kanalauftrag {
     KennlinieEntfernen {
         strang: String,
     },
+    /// Druckverlust des Auslasses in Pa bei der Luftmenge in m³/h.
+    Auslassverlust {
+        punkt: u32,
+        name: String,
+        druck: f64,
+        menge: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    AuslassverlustEntfernen {
+        punkt: u32,
+    },
+    /// Drosselorgan am Auslass. Drücke in Pa bei der Luftmenge in m³/h.
+    Drossel {
+        punkt: u32,
+        name: String,
+        offen: f64,
+        voll: f64,
+        menge: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gewaehlt: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    DrosselEntfernen {
+        punkt: u32,
+    },
+    /// Zulässige Restabweichung beim Abgleich in Pa. Ohne Wert entfällt sie.
+    Abweichung {
+        strang: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wert: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
     /// Dichte, Zähigkeit und Gerät eines Strangs entfernen, auch wenn es ihn
     /// im Leitungsnetz nicht mehr gibt.
     StrangLeeren {
@@ -107,6 +142,16 @@ fn anlage_aufraeumen(k: &mut Kanaele, strang: &str) {
     if k.anlagen.get(strang).is_some_and(Anlage::leer) {
         k.anlagen.remove(strang);
     }
+}
+fn auslassteil_aufraeumen(k: &mut Kanaele, punkt: u32) {
+    if k.auslassteile.get(&punkt).is_some_and(Auslassteil::leer) {
+        k.auslassteile.remove(&punkt);
+    }
+}
+fn auslassname(lage: &Lage, punkt: u32) -> R<String> {
+    lage.auslass(punkt)
+        .map(|p| p.name.clone())
+        .ok_or_else(|| format!("Punkt {punkt} ist kein Zu- oder Abluftauslass."))
 }
 fn strangname(lage: &Lage, kennung: &str) -> R<String> {
     lage.netz(kennung)
@@ -390,6 +435,109 @@ impl Kanalauftrag {
                     .ok_or_else(|| format!("Der Strang {strang} hat keine Kennlinie."))?;
                 anlage_aufraeumen(k, strang);
                 format!("{strang} · Kennlinie {} entfernt", l.geraet)
+            }
+            Self::Auslassverlust {
+                punkt,
+                name,
+                druck,
+                menge,
+                quelle,
+            } => {
+                let n = auslassname(lage, *punkt)?;
+                k.auslassteile.entry(*punkt).or_default().bauteil = Some(Auslassverlust {
+                    name: name.trim().into(),
+                    druck: *druck,
+                    menge: *menge,
+                    beleg: beleg(quelle),
+                });
+                format!(
+                    "{n} · {} {} Pa bei {} m³/h · {}",
+                    name.trim(),
+                    glatt(*druck),
+                    glatt(*menge),
+                    quellentext(quelle)
+                )
+            }
+            Self::AuslassverlustEntfernen { punkt } => {
+                let b = k
+                    .auslassteile
+                    .get_mut(punkt)
+                    .and_then(|t| t.bauteil.take())
+                    .ok_or_else(|| format!("Auslass {punkt} hat keinen eigenen Druckverlust."))?;
+                auslassteil_aufraeumen(k, *punkt);
+                format!("Auslass {punkt} · {} entfernt", b.name)
+            }
+            Self::Drossel {
+                punkt,
+                name,
+                offen,
+                voll,
+                menge,
+                gewaehlt,
+                quelle,
+            } => {
+                let n = auslassname(lage, *punkt)?;
+                k.auslassteile.entry(*punkt).or_default().drossel = Some(Drossel {
+                    name: name.trim().into(),
+                    offen: *offen,
+                    voll: *voll,
+                    gewaehlt: *gewaehlt,
+                    menge: *menge,
+                    beleg: beleg(quelle),
+                });
+                let stellung = gewaehlt
+                    .map(|v| format!(", gewählt {} Pa", glatt(v)))
+                    .unwrap_or_default();
+                format!(
+                    "{n} · {} {} bis {} Pa bei {} m³/h{stellung} · {}",
+                    name.trim(),
+                    glatt(*offen),
+                    glatt(*voll),
+                    glatt(*menge),
+                    quellentext(quelle)
+                )
+            }
+            Self::DrosselEntfernen { punkt } => {
+                let d = k
+                    .auslassteile
+                    .get_mut(punkt)
+                    .and_then(|t| t.drossel.take())
+                    .ok_or_else(|| format!("Auslass {punkt} hat kein Drosselorgan."))?;
+                auslassteil_aufraeumen(k, *punkt);
+                format!("Auslass {punkt} · {} entfernt", d.name)
+            }
+            Self::Abweichung {
+                strang,
+                wert: Some(v),
+                quelle,
+            } => {
+                let n = strangname(lage, strang)?;
+                k.anlagen.entry(strang.clone()).or_default().toleranz = Some(Angabe {
+                    wert: *v,
+                    beleg: beleg(quelle),
+                });
+                format!(
+                    "{n} · Zulässige Abweichung {} Pa · {}",
+                    glatt(*v),
+                    quellentext(quelle)
+                )
+            }
+            Self::Abweichung {
+                strang,
+                wert: None,
+                quelle,
+            } => {
+                if quelle.is_some() {
+                    return Err("Zur Quelle fehlt die zulässige Abweichung.".into());
+                }
+                k.anlagen
+                    .get_mut(strang)
+                    .and_then(|a| a.toleranz.take())
+                    .ok_or_else(|| {
+                        format!("Der Strang {strang} hat keine zulässige Abweichung.")
+                    })?;
+                anlage_aufraeumen(k, strang);
+                format!("{strang} · Zulässige Abweichung entfernt")
             }
             Self::StrangLeeren { strang } => {
                 let da = [

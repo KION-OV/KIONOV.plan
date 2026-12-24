@@ -8,9 +8,10 @@
 //! | `geschwindigkeit_<s>` | v = Luftmenge / freier Querschnitt |
 //! | `reibungszahl_<s>` | λ aus der Rauheit, siehe `verlust` |
 //! | `druck_<s>` | Reibung R · l oder λ · l / dh · ρ/2 · v², dazu Σ n · ζ · ρ/2 · v² |
-//! | `weg_<p>` | Summe der Teilstrecken vom Gerät bis zum Auslass |
+//! | `weg_<p>` | Summe der Teilstrecken vom Gerät bis zum Auslass, dazu Bauteil und offenes Drosselorgan am Auslass |
 //! | `unguenstig` | Größter Druckverlust eines Wegs, siehe `verlust` |
 //! | `anforderung`, `betriebspunkt`, `ventilator` | Vergleich mit dem Gerät, siehe `geraet` |
+//! | `bauteil_<p>`, `drossel_<p>`, `abgleich_<p>` | Abgleich der Auslässe, siehe `abgleich` |
 //!
 //! Kein Schritt setzt einen fehlenden Wert ein. Eine Eingabe der Art Annahme
 //! hat keine Quelle und sperrt das Ergebnis.
@@ -83,6 +84,22 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         name: geraet::VENTILATOR.0,
         version: geraet::VENTILATOR.1,
         rechne: geraet::ventilator,
+    },
+    // LUE-07
+    Verfahren {
+        name: abgleich::BAUTEIL.0,
+        version: abgleich::BAUTEIL.1,
+        rechne: abgleich::bauteil,
+    },
+    Verfahren {
+        name: abgleich::DROSSEL.0,
+        version: abgleich::DROSSEL.1,
+        rechne: abgleich::drossel,
+    },
+    Verfahren {
+        name: abgleich::ABGLEICH.0,
+        version: abgleich::ABGLEICH.1,
+        rechne: abgleich::abgleich,
     },
 ];
 

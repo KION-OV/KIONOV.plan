@@ -97,6 +97,32 @@ pub(super) struct Geraetewerte {
     pub wirkungsgrad: Option<f64>,
     pub befunde: Vec<Befund>,
 }
+/// LUE-07: Abgleich eines Auslasses. Drücke in Pa, Luftmenge in m³/h.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Abgleichzeile {
+    pub id: u32,
+    pub name: String,
+    pub menge: Option<f64>,
+    /// Druckverlust des Auslasses selbst.
+    pub bauteil: Option<f64>,
+    /// Weg ab Gerät mit Auslass und offenem Drosselorgan.
+    pub weg: Option<f64>,
+    /// Drosselorgan offen und ganz geschlossen.
+    pub bereich: Option<[f64; 2]>,
+    pub noetig: Option<f64>,
+    pub eingestellt: Option<f64>,
+    /// Über null fehlt Drosselung, unter null ist es zu viel.
+    pub rest: Option<f64>,
+    pub abgleichbar: Option<bool>,
+    /// Nur mit zulässiger Abweichung bewertet.
+    pub eingehalten: Option<bool>,
+    pub offen: Option<String>,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Abgleichwerte {
+    pub zeilen: Vec<Abgleichzeile>,
+    pub befunde: Vec<Befund>,
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Auswertung {
     pub strang: String,
@@ -107,6 +133,7 @@ pub(super) struct Auswertung {
     pub befunde: Vec<Befund>,
     pub netz: Netzwerte,
     pub geraet: Geraetewerte,
+    pub abgleich: Abgleichwerte,
 }
 
 /// Anforderung, Betriebspunkt und Ventilator mit ihren Befunden.
@@ -343,11 +370,16 @@ impl Auswertung {
                     befund(Ort::Punkt(*id), false, text);
                 }
             }
-            let am_auslass = k
-                .strecken
-                .values()
-                .flat_map(|s| s.formteile.values())
-                .any(|f| f.punkt == Some(*id));
+            let teil = k.auslassteile.get(id);
+            let am_auslass =
+                teil.is_some_and(|t| t.bauteil.is_some()) || k.einzelwiderstand_an(*id);
+            let teilgrund = ["bauteil", "drossel"].iter().find_map(|art| {
+                let (t, eigen) = meldung(stand, &format!("{art}_{}", pname(*id)))?;
+                eigen.then(|| klartext(&t, &namen))
+            });
+            if let Some(t) = &teilgrund {
+                befund(Ort::Punkt(*id), true, format!("{} · {t}", p.name));
+            }
             if !am_auslass && a.baum.is_ok() {
                 let text = format!(
                     "{} · Kein Einzelwiderstand am Auslass erfasst. Der Druckverlust endet davor.",
@@ -377,7 +409,7 @@ impl Auswertung {
                 offen: if a.baum.is_err() {
                     Some(VERLAUF.into())
                 } else {
-                    grund.or_else(|| {
+                    grund.or(teilgrund).or_else(|| {
                         meldung(stand, &weg).map(|_| "Druckverlust einer Strecke offen".into())
                     })
                 },
@@ -392,10 +424,103 @@ impl Auswertung {
             let text = format!("Auslass {id} fehlt im Leitungsnetz. Seine Luftmenge bleibt erhalten, bis sie entfernt wird.");
             befund(Ort::Punkt(*id), true, text);
         }
+        for id in k
+            .auslassteile
+            .keys()
+            .filter(|id| lage.auslass(**id).is_none())
+        {
+            let text = format!("Auslass {id} fehlt im Leitungsnetz. Druckverlust und Drosselorgan bleiben erhalten, bis sie in der Ansicht „Abgleich“ entfernt werden.");
+            befund(Ort::Punkt(*id), true, text);
+        }
         out.befunde = befunde;
         out.netz = out.netz_lesen(a.baum.as_ref().err(), stand, &namen);
-        out.geraet = geraet_lesen(k.anlagen.get(strang), stand, namen);
+        let anlage = k.anlagen.get(strang);
+        out.abgleich =
+            out.abgleich_lesen(anlage.is_some_and(|a| a.toleranz.is_some()), stand, &namen);
+        out.geraet = geraet_lesen(anlage, stand, namen);
         Ok(out)
+    }
+
+    /// Drosselung je Auslass. Offene Wege nennt schon die Ansicht
+    /// „Druckverlust“, hier genügt ein Verweis.
+    fn abgleich_lesen(
+        &self,
+        bewertet: bool,
+        stand: &Rechenstand,
+        namen: &BTreeMap<String, String>,
+    ) -> Abgleichwerte {
+        let mut out = Abgleichwerte::default();
+        let mut befund = |ort: Ort, offen: bool, text: String| {
+            out.befunde.push(Befund { ort, offen, text });
+        };
+        if stand.wert("unguenstig.druck").is_none() {
+            befund(
+                Ort::Strang,
+                true,
+                "Der ungünstigste Weg ist offen. Den Grund nennt die Ansicht „Druckverlust“."
+                    .into(),
+            );
+        }
+        if !bewertet {
+            befund(
+                Ort::Strang,
+                false,
+                "Ohne zulässige Abweichung wird die Restabweichung gezeigt, aber nicht bewertet."
+                    .into(),
+            );
+        }
+        let mut zeilen = Vec::new();
+        for a in &self.auslaesse {
+            let p = pname(a.id);
+            let w = |n: &str| stand.wert(&n.replace('#', &p));
+            let ja = |n: &str| w(n).map(|v| v == 1.);
+            let ohne_luft = a.menge.is_some_and(|q| q <= 0.);
+            let schritt = format!("abgleich_{p}");
+            let grund = meldung(stand, &schritt);
+            // Ohne Luft gibt es nichts abzugleichen, das ist kein Mangel.
+            if let Some((t, true)) = grund.as_ref().filter(|_| !ohne_luft) {
+                let text = format!("{} · {}", a.name, klartext(t, namen));
+                befund(Ort::Punkt(a.id), true, text);
+            }
+            let abgleichbar = ja("abgleich_#.abgleichbar");
+            let eingehalten = ja("abgleich_#.eingehalten");
+            let mangel = abgleichbar == Some(false) || eingehalten == Some(false);
+            for art in ["bauteil", "drossel", "abgleich"] {
+                for t in warnungen(stand, &format!("{art}_{p}")) {
+                    let text = format!("{} · {}", a.name, klartext(&t, namen));
+                    befund(Ort::Punkt(a.id), mangel && art == "abgleich", text);
+                }
+            }
+            let offen = if ohne_luft {
+                Some("ohne Luft".into())
+            } else if abgleichbar == Some(false) {
+                Some("nicht abgleichbar".into())
+            } else if eingehalten == Some(false) {
+                Some("Abweichung zu groß".into())
+            } else {
+                a.offen
+                    .clone()
+                    .or_else(|| grund.map(|(t, _)| klartext(&t, namen)))
+            };
+            zeilen.push(Abgleichzeile {
+                id: a.id,
+                name: a.name.clone(),
+                menge: a.menge,
+                bauteil: w("bauteil_#.druck"),
+                weg: a.verlust,
+                bereich: w("drossel_#.offen")
+                    .zip(w("drossel_#.voll"))
+                    .map(|(a, e)| [a, e]),
+                noetig: w("abgleich_#.noetig"),
+                eingestellt: w("abgleich_#.eingestellt"),
+                rest: w("abgleich_#.rest"),
+                abgleichbar,
+                eingehalten,
+                offen,
+            });
+        }
+        out.zeilen = zeilen;
+        out
     }
 
     /// Ungünstigster Weg oder der Grund, warum er offen ist.
@@ -524,11 +649,26 @@ impl Auswertung {
             wert(g.betrieb.map(|b| b[1]), 2),
             wert(g.sfp, 0)
         );
+        out += "\nAbgleich\tLuftmenge m³/h\tAuslassverlust Pa\tNötige Drosselung Pa\tEingestellt Pa\tRestabweichung Pa\tStatus\n";
+        for z in &self.abgleich.zeilen {
+            out += &format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                sauber(&z.name),
+                z.menge.map_or_else(|| "offen".to_string(), zahl),
+                z.bauteil
+                    .map_or_else(|| "nicht erfasst".to_string(), |v| fest(v, 2)),
+                wert(z.noetig, 2),
+                wert(z.eingestellt, 2),
+                wert(z.rest, 2),
+                sauber(z.offen.as_deref().unwrap_or("gerechnet"))
+            );
+        }
         let alle: Vec<&Befund> = self
             .befunde
             .iter()
             .chain(&self.netz.befunde)
             .chain(&self.geraet.befunde)
+            .chain(&self.abgleich.befunde)
             .collect();
         if !alle.is_empty() {
             out += "\nBefunde\n";

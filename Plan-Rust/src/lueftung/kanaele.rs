@@ -9,12 +9,14 @@
 //!
 //! LUE-05 ergänzt die Reibungszahl aus der Rauheit und den ungünstigsten Weg,
 //! siehe `verlust`. LUE-06 vergleicht ihn mit der Gerätekennlinie, siehe
-//! `geraet`.
+//! `geraet`. LUE-07 gleicht die Auslässe darauf ab, siehe `abgleich`.
 //!
 //! Gerechnet wird im gemeinsamen Rechenstand (RECH-01), siehe `rechnen`.
 //! Änderungen laufen nur über `auftrag::Kanalauftrag`.
 use super::*;
 
+mod abgleich; // LUE-07
+mod abgleichbild; // LUE-07
 mod ansicht;
 mod aufbau;
 mod auftrag;
@@ -30,6 +32,7 @@ mod tests;
 mod verlust; // LUE-05
 mod verlustbild; // LUE-05
 
+use abgleich::{Auslassteil, Auslassverlust, Drossel};
 pub(crate) use fenster::Kanalfenster;
 use geraet::{Anlage, Kennlinie, Kennpunkt, Zusatzverlust};
 pub(crate) use netz::{Kanalnetz, Punkt, Punktart, Strecke};
@@ -212,6 +215,9 @@ pub(crate) struct Kanaele {
     /// mehrere Auslässe derselben Luftart hat.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub auslaesse: BTreeMap<u32, Angabe>,
+    /// Druckverlust und Drosselorgan einzelner Auslässe.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub auslassteile: BTreeMap<u32, Auslassteil>,
 }
 impl Kanaele {
     pub fn is_empty(&self) -> bool {
@@ -220,11 +226,20 @@ impl Kanaele {
             && self.anlagen.is_empty()
             && self.strecken.is_empty()
             && self.auslaesse.is_empty()
+            && self.auslassteile.is_empty()
+    }
+    /// Gehört ein Formteil einer Strecke zu diesem Punkt?
+    fn einzelwiderstand_an(&self, punkt: u32) -> bool {
+        self.strecken
+            .values()
+            .flat_map(|s| s.formteile.values())
+            .any(|f| f.punkt == Some(punkt))
     }
     /// Unabhängig vom Leitungsnetz. Ob Strecken und Punkte noch passen, meldet
     /// die Auswertung.
     pub(super) fn pruefe(&self, eingabe: u32) -> R<()> {
-        if self.strecken.len() > 100_000 || self.auslaesse.len() > 50_000 {
+        let auslaesse = self.auslaesse.len().max(self.auslassteile.len());
+        if self.strecken.len() > 100_000 || auslaesse > 50_000 {
             return Err("Kanäle · Zu viele Einträge.".into());
         }
         for (k, a) in &self.dichten {
@@ -254,6 +269,13 @@ impl Kanaele {
                 return Err(ort("Luftmenge ab 0 m³/h eingeben.".into()));
             }
             a.beleg.pruefe(eingabe).map_err(ort)?;
+        }
+        for (id, t) in &self.auslassteile {
+            let ort = |e: String| format!("Auslass {id} · {e}");
+            if *id == 0 {
+                return Err(ort("Bezug zum Leitungsnetz ist ungültig.".into()));
+            }
+            t.pruefe(eingabe).map_err(ort)?;
         }
         for (id, k) in &self.strecken {
             k.pruefe(eingabe)

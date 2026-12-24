@@ -69,10 +69,13 @@ pub(crate) struct Anlage {
     pub kennlinie: Option<Kennlinie>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub zusatz: BTreeMap<u32, Zusatzverlust>,
+    /// Zulässige Restabweichung beim Abgleich in Pa, siehe `abgleich`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toleranz: Option<Angabe>,
 }
 impl Anlage {
     pub(super) fn leer(&self) -> bool {
-        self.kennlinie.is_none() && self.zusatz.is_empty()
+        self.kennlinie.is_none() && self.zusatz.is_empty() && self.toleranz.is_none()
     }
     pub(super) fn pruefe(&self, eingabe: u32) -> R<()> {
         if self.leer() {
@@ -94,6 +97,12 @@ impl Anlage {
         }
         if let Some(k) = &self.kennlinie {
             k.pruefe(eingabe).map_err(|e| format!("Kennlinie · {e}"))?;
+        }
+        if let Some(t) = &self.toleranz {
+            if !(0.0..=1.0e5).contains(&t.wert) {
+                return Err("Zulässige Abweichung ab 0 Pa eingeben.".into());
+            }
+            t.beleg.pruefe(eingabe)?;
         }
         Ok(())
     }

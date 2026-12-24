@@ -13,6 +13,7 @@ impl Felder {
     /// Gespeicherte Kennlinie in die Felder legen.
     pub(super) fn geraet_laden(&mut self, a: Option<&Anlage>) {
         self.zusatz = Default::default();
+        self.toleranz = oder_leer(a.and_then(|a| a.toleranz.as_ref()).map(|t| t.wert));
         let l = a.and_then(|a| a.kennlinie.as_ref());
         self.geraet = l.map(|l| l.geraet.clone()).unwrap_or_default();
         self.bezugsdichte = oder_leer(l.map(|l| l.dichte));

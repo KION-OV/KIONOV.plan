@@ -321,19 +321,25 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
         .iter()
         .filter(|(_, p)| p.art == Punktart::Auslass)
     {
-        let wege = netz.weg(&baum, *id);
+        let mut teile: Vec<String> = netz
+            .weg(&baum, *id)
+            .iter()
+            .map(|s| format!("druck_{}.gesamt", sname(*s)))
+            .collect();
+        if let Some(schritt) = auslass.get(id) {
+            abgleich::teile_eintragen(&mut r, k, *id, schritt, &mut teile);
+        }
         r.schritt(
             &format!("weg_{}", pname(*id)),
             WEG,
             REGEL,
-            wege.iter()
-                .map(|s| format!("druck_{}.gesamt", sname(*s)))
-                .collect(),
+            teile,
             &[("gesamt", "Pa")],
         );
     }
     verlust::unguenstig_eintragen(&mut r, netz, &baum, &auslass);
     super::geraet::eintragen(&mut r, netz, k);
+    abgleich::eintragen(&mut r, netz, k, &auslass);
     Aufbau {
         modell: r,
         baum: Ok(baum),

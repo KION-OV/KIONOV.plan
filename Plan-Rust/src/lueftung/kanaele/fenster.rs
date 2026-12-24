@@ -63,6 +63,7 @@ pub(super) enum Reiter {
     Kanaele,
     Verlust,
     Geraet,
+    Abgleich,
 }
 pub(super) enum Tat {
     Reiter(Reiter),
@@ -89,12 +90,12 @@ impl Kanalfenster {
         !self.entwurf.is_empty()
     }
     /// Auslass, dessen Weg der Grundriss hervorhebt. Ohne Auswahl ist das in
-    /// den Ansichten „Druckverlust“ und „Gerät“ der ungünstigste.
+    /// allen Ansichten außer „Teilstrecken und Angaben“ der ungünstigste.
     pub(super) fn wegziel(&self, w: &Auswertung) -> Option<u32> {
         match (self.wahl, self.reiter) {
             (Some(Wahl::Auslass(id)), _) => Some(id),
-            (None, Reiter::Verlust | Reiter::Geraet) => w.netz.punkt,
-            _ => None,
+            (Some(Wahl::Strecke(_)), _) | (None, Reiter::Kanaele) => None,
+            (None, _) => w.netz.punkt,
         }
     }
     /// Bild nur bei geändertem Plan, Strang, Eingaben oder Entwurf neu rechnen.
@@ -298,6 +299,7 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
             (Reiter::Kanaele, "Teilstrecken und Angaben"),
             (Reiter::Verlust, "Druckverlust"),
             (Reiter::Geraet, "Gerät"),
+            (Reiter::Abgleich, "Abgleich"),
         ] {
             if ui.selectable_label(f.reiter == r, t).clicked() {
                 taten.push(Tat::Reiter(r));
@@ -313,6 +315,7 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
         Reiter::Kanaele => kanaele(ui, f, &b, w, taten),
         Reiter::Verlust => super::verlustbild::ansicht(ui, f, &b, w, taten),
         Reiter::Geraet => super::geraetbild::ansicht(ui, f, &b, w, taten),
+        Reiter::Abgleich => super::abgleichbild::ansicht(ui, f, &b, w, taten),
     }
     ui.add_space(8.);
     ui.horizontal_wrapped(|ui| {

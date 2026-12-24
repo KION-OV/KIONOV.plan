@@ -215,6 +215,16 @@ fn teilstrecken(
                     }
                 });
         });
+    // Mit Bauteil oder Drosselorgan endet der Weg erst dahinter.
+    let am_auslass = w.abgleich.zeilen.iter().find(|z| z.id == a.id);
+    if let Some(z) = am_auslass.filter(|z| z.bauteil.is_some() || z.bereich.is_some()) {
+        ui.label(format!(
+            "Dazu am Auslass {} Pa und offenes Drosselorgan {} Pa. Weg insgesamt {} Pa.",
+            fest(z.bauteil.unwrap_or(0.), 2),
+            fest(z.bereich.map_or(0., |b| b[0]), 2),
+            z.weg.map_or_else(|| "offen".to_string(), |v| fest(v, 2))
+        ));
+    }
     ui.label(txt(
         "Re und λ erscheinen, wenn die Reibung aus der Rauheit folgt.",
     ));
@@ -223,6 +233,9 @@ fn teilstrecken(
         for art in ["reibungszahl", "druck"] {
             schritte.push(format!("{art}_{}", sname(*id)));
         }
+    }
+    for art in ["bauteil", "drossel"] {
+        schritte.push(format!("{art}_{}", pname(a.id)));
     }
     laeufe(ui, b, "Zwischenwerte dieses Wegs", &schritte);
 }

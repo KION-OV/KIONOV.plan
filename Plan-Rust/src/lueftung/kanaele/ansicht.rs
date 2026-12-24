@@ -1,7 +1,7 @@
 //! Gewählter Strang im Grundriss, solange das Fenster offen ist: Verlauf,
 //! Strömungsrichtung, Luftmenge und Geschwindigkeit je Teilstrecke. Offene
 //! Ergebnisse sind gestrichelt.
-use super::fenster::Wahl;
+use super::fenster::{Reiter, Wahl};
 use super::*;
 use crate::app::{Plan, RED, TEAL, WARNUNG};
 use crate::kern::Pt;
@@ -76,7 +76,26 @@ impl Plan {
                 || format!("{} · Druckverlust offen", a.name),
                 |v| format!("{} · {} Pa ab Gerät", a.name, fest(v, 1)),
             );
-            schild(p, ort + vec2(12., -8.), Align2::LEFT_BOTTOM, &text, farbe);
+            if f.reiter != Reiter::Abgleich {
+                schild(p, ort + vec2(12., -8.), Align2::LEFT_BOTTOM, &text, farbe);
+            }
+        }
+        // Beim Abgleich steht an jedem Auslass seine Drosselung.
+        if f.reiter != Reiter::Abgleich || scale < TEXT_AB {
+            return;
+        }
+        for z in &w.abgleich.zeilen {
+            let Some(punkt) = netz.punkte.get(&z.id).filter(|p| p.geschoss == ix) else {
+                continue;
+            };
+            let farbe = if z.offen.is_some() { WARNUNG } else { grund };
+            let text = match (z.noetig, z.offen.as_deref()) {
+                (Some(v), None) => format!("{} · drosseln {} Pa", z.name, fest(v, 1)),
+                (Some(v), Some(t)) => format!("{} · drosseln {} Pa · {t}", z.name, fest(v, 1)),
+                (None, t) => format!("{} · {}", z.name, t.unwrap_or("offen")),
+            };
+            let ort = map(punkt.ort) + vec2(12., -8.);
+            schild(p, ort, Align2::LEFT_BOTTOM, &text, farbe);
         }
     }
 }

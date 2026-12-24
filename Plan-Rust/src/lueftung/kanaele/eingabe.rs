@@ -48,6 +48,10 @@ pub(super) struct Felder {
     pub geraet: String,
     pub bezugsdichte: String,
     pub punkte: String,
+    /// LUE-07: Bauteil und Drosselorgan am Auslass, zulässige Abweichung
+    pub bauteil: [String; 3],
+    pub drossel: [String; 5],
+    pub toleranz: String,
     pub fehler: Option<String>,
 }
 
@@ -133,6 +137,22 @@ impl Felder {
         self.formteil_leeren();
         let beleg = innen.map(|i| &i.beleg).or(reibung.map(|r| &r.beleg));
         self.gewechselt(Wahl::Strecke(id), beleg);
+    }
+    pub fn auslass_laden(&mut self, id: u32, k: &Kanaele) {
+        if self.geladen == Some(Wahl::Auslass(id)) {
+            return;
+        }
+        self.geladen = Some(Wahl::Auslass(id));
+        self.fehler = None;
+        let eigen = k.auslaesse.get(&id);
+        self.menge = oder_leer(eigen.map(|a| a.wert));
+        let t = k.auslassteile.get(&id);
+        self.auslassteile_laden(t);
+        let beleg = eigen
+            .map(|a| &a.beleg)
+            .or_else(|| t?.bauteil.as_ref().map(|b| &b.beleg))
+            .or_else(|| t?.drossel.as_ref().map(|d| &d.beleg));
+        self.gewechselt(Wahl::Auslass(id), beleg);
     }
     fn formteil_leeren(&mut self) {
         self.nummer = None;
@@ -481,12 +501,7 @@ pub(super) fn auslass_editor(
     taten: &mut Vec<Tat>,
 ) {
     let eigen = b.luft.kanaele.auslaesse.get(&id);
-    if f.geladen != Some(Wahl::Auslass(id)) {
-        f.geladen = Some(Wahl::Auslass(id));
-        f.fehler = None;
-        f.menge = oder_leer(eigen.map(|a| a.wert));
-        f.gewechselt(Wahl::Auslass(id), eigen.map(|a| &a.beleg));
-    }
+    f.auslass_laden(id, &b.luft.kanaele);
     let da = b.lage.auslass(id);
     ui.label(bold(
         da.map_or_else(|| format!("Auslass {id} fehlt"), |p| p.name.clone()),
