@@ -20,6 +20,10 @@ pub(super) struct Felder {
     pub wertstand: String,
     /// ELT-05: Leitungstyp, Querschnitt und Verlegeart.
     pub leitung: [Angabefeld; 3],
+    /// ELT-06: Kennwerte der Auswahl.
+    pub kennwerte: BTreeMap<Kennwert, Angabefeld>,
+    /// Querschnitt und Belastbarkeit einer neuen Stufe.
+    pub stufe: (String, Angabefeld),
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Angabefeld {
@@ -28,6 +32,13 @@ pub(super) struct Angabefeld {
     pub stand: String,
 }
 impl Angabefeld {
+    pub fn aus_beleg(b: &Beleg) -> Self {
+        Self {
+            text: unveraendert(b.wert),
+            quelle: b.quelle.clone(),
+            stand: b.stand.clone(),
+        }
+    }
     fn aus(a: Option<&Angabe>) -> Self {
         a.map_or_else(Self::default, |a| Self {
             text: a.text.clone(),
@@ -37,6 +48,13 @@ impl Angabefeld {
     }
 }
 impl Felder {
+    fn bemessung(&mut self, b: &Bemessung) {
+        self.kennwerte = b
+            .kennwerte
+            .iter()
+            .map(|(&kw, b)| (kw, Angabefeld::aus_beleg(b)))
+            .collect();
+    }
     pub fn fuer(a: &Auswahl, e: &Elektro) -> Self {
         let mut f = Self {
             anteil: 1.,
@@ -45,10 +63,12 @@ impl Felder {
         let beleg = match a {
             Auswahl::Verteiler(id) => e.verteiler.get(id).and_then(|v| {
                 f.name = v.name.clone();
+                f.bemessung(&v.bemessung);
                 v.gleichzeitigkeit.as_ref()
             }),
             Auswahl::Kreis(nr) => e.kreise.get(nr).and_then(|k| {
                 f.name = k.name.clone();
+                f.bemessung(&k.bemessung);
                 let l = &k.leitung;
                 let querschnitt = l.querschnitt.as_ref().map(|b| Angabefeld {
                     text: b.wert.to_string().replace('.', ","),

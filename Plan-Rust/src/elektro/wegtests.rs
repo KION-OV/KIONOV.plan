@@ -74,34 +74,34 @@ fn steigstrecke(b: &Book, m: &Modellstand, ix: usize) -> u32 {
 
 /// Synthetisches Netz ohne die Punkte des Wohnhauses. Lage in Geschoss, X, Y
 /// und Höhe über FFB.
-struct Probe {
-    d: Doc,
-    b: Book,
+pub(super) struct Probe {
+    pub d: Doc,
+    pub b: Book,
 }
 impl Probe {
-    fn neu() -> Self {
+    pub fn neu() -> Self {
         let (d, mut b) = haus();
         b.network = Default::default();
         Self { d, b }
     }
-    fn punkt(&mut self, rolle: &str, lage: (usize, f64, f64, f64)) -> u32 {
+    pub fn punkt(&mut self, rolle: &str, lage: (usize, f64, f64, f64)) -> u32 {
         let mut n = std::mem::take(&mut self.b.network);
         let id = n.probe_punkt(&self.b, rolle, lage);
         self.b.network = n;
         id
     }
-    fn strecke(&mut self, von: u32, nach: u32) -> u32 {
+    pub fn strecke(&mut self, von: u32, nach: u32) -> u32 {
         let mut n = std::mem::take(&mut self.b.network);
         let id = n.probe_strecke(&self.b, von, nach);
         self.b.network = n;
         id
     }
-    fn modell(&self) -> Modellstand {
+    pub fn modell(&self) -> Modellstand {
         Modellstand::lies(&self.d, &self.b)
     }
 }
 /// Verteiler 1 an der Zentrale, dazu je Eintrag ein Stromkreis.
-fn verteilen(m: &Modellstand, zentrale: Option<u32>, kreise: &[&[u32]]) -> Elektro {
+pub(super) fn verteilen(m: &Modellstand, zentrale: Option<u32>, kreise: &[&[u32]]) -> Elektro {
     let mut liste = vec![Vorgang::VerteilerSetzen {
         verteiler: 1,
         name: "Prüfverteiler".into(),

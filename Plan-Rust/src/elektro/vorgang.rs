@@ -83,6 +83,29 @@ pub(crate) enum Vorgang {
         #[serde(default)]
         angabe: Option<Angabe>,
     },
+    /// ELT-06: Kennwert der Bemessung am Stromkreis. Er geht einer Vorgabe am
+    /// Verteiler vor.
+    KreisKennwert {
+        kreis: u16,
+        kennwert: Kennwert,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
+    /// Vorgabe für alle nachgeordneten Stromkreise.
+    VerteilerKennwert {
+        verteiler: u32,
+        kennwert: Kennwert,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
+    /// Strombelastbarkeit in A für einen Querschnitt in mm², einschließlich
+    /// aller Minderungen für die Verlegung dieses Stromkreises.
+    BelastbarkeitSetzen {
+        kreis: u16,
+        querschnitt: f64,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
 }
 
 fn anteil(b: &Option<Beleg>) -> String {
@@ -132,6 +155,7 @@ impl Vorgang {
                         netzpunkt: *netzpunkt,
                         einspeisung: *einspeisung,
                         gleichzeitigkeit: bisher.and_then(|v| v.gleichzeitigkeit.clone()),
+                        bemessung: bisher.map(|v| v.bemessung.clone()).unwrap_or_default(),
                     },
                 );
                 format!("Verteiler {}", name.trim())
@@ -169,6 +193,7 @@ impl Vorgang {
                         phase: *phase,
                         gleichzeitigkeit: bisher.and_then(|k| k.gleichzeitigkeit.clone()),
                         leitung: bisher.map(|k| k.leitung.clone()).unwrap_or_default(),
+                        bemessung: bisher.map(|k| k.bemessung.clone()).unwrap_or_default(),
                     },
                 );
                 format!(
@@ -275,8 +300,14 @@ impl Vorgang {
                 format!("{} · {}", v.name, anteil(beleg))
             }
             Self::LeitungstypSetzen { kreis, angabe } => {
-                leitung_von(&mut neu, *kreis)?.typ = angabe.clone();
-                format!("{} · Leitungstyp {}", kreisname(*kreis), benannt(angabe))
+                let alt =
+                    std::mem::replace(&mut leitung_von(&mut neu, *kreis)?.typ, angabe.clone());
+                let folge = belastbarkeit_verwerfen(&mut neu, *kreis, &alt, angabe);
+                format!(
+                    "{} · Leitungstyp {}{folge}",
+                    kreisname(*kreis),
+                    benannt(angabe)
+                )
             }
             Self::QuerschnittSetzen { kreis, beleg } => {
                 leitung_von(&mut neu, *kreis)?.querschnitt = beleg.clone();
@@ -287,8 +318,60 @@ impl Vorgang {
                 format!("{} · Querschnitt {text}", kreisname(*kreis))
             }
             Self::VerlegeartSetzen { kreis, angabe } => {
-                leitung_von(&mut neu, *kreis)?.verlegeart = angabe.clone();
-                format!("{} · Verlegeart {}", kreisname(*kreis), benannt(angabe))
+                let alt = std::mem::replace(
+                    &mut leitung_von(&mut neu, *kreis)?.verlegeart,
+                    angabe.clone(),
+                );
+                let folge = belastbarkeit_verwerfen(&mut neu, *kreis, &alt, angabe);
+                format!(
+                    "{} · Verlegeart {}{folge}",
+                    kreisname(*kreis),
+                    benannt(angabe)
+                )
+            }
+            Self::KreisKennwert {
+                kreis,
+                kennwert,
+                beleg,
+            } => {
+                let k = neu
+                    .kreise
+                    .get_mut(kreis)
+                    .ok_or_else(|| format!("{} gibt es nicht.", kreisname(*kreis)))?;
+                kennwert_setzen(&mut k.bemessung, *kennwert, beleg);
+                format!("{} · {}", kreisname(*kreis), kennworte(*kennwert, beleg))
+            }
+            Self::VerteilerKennwert {
+                verteiler,
+                kennwert,
+                beleg,
+            } => {
+                let v = neu
+                    .verteiler
+                    .get_mut(verteiler)
+                    .ok_or_else(|| format!("Verteiler {verteiler} gibt es nicht."))?;
+                kennwert_setzen(&mut v.bemessung, *kennwert, beleg);
+                format!("{} · {}", v.name, kennworte(*kennwert, beleg))
+            }
+            Self::BelastbarkeitSetzen {
+                kreis,
+                querschnitt,
+                beleg,
+            } => {
+                neu.kreise
+                    .get_mut(kreis)
+                    .ok_or_else(|| format!("{} gibt es nicht.", kreisname(*kreis)))?
+                    .bemessung
+                    .stufe_setzen(*querschnitt, beleg.clone());
+                let text = beleg.as_ref().map_or_else(
+                    || "offen".to_string(),
+                    |b| format!("{} A aus {}", unveraendert(b.wert), b.text()),
+                );
+                format!(
+                    "{} · Belastbarkeit bei {} mm² {text}",
+                    kreisname(*kreis),
+                    unveraendert(*querschnitt)
+                )
             }
         };
         if neu == *alt {
@@ -319,6 +402,45 @@ fn benannt(a: &Option<Angabe>) -> String {
         || "offen".into(),
         |a| format!("{} aus {}", a.text.trim(), a.herkunft()),
     )
+}
+fn kennwert_setzen(b: &mut Bemessung, kw: Kennwert, beleg: &Option<Beleg>) {
+    match beleg {
+        Some(neu) => b.kennwerte.insert(kw, neu.clone()),
+        None => b.kennwerte.remove(&kw),
+    };
+}
+fn kennworte(kw: Kennwert, beleg: &Option<Beleg>) -> String {
+    let m = kw.merkmal();
+    beleg.as_ref().map_or_else(
+        || format!("{} zurückgenommen", m.titel),
+        |b| {
+            format!(
+                "{} {} aus {}",
+                m.titel,
+                mit_einheit(b.wert, m.einheit),
+                b.text()
+            )
+        },
+    )
+}
+/// Die Belastbarkeit gilt nur für den Leitungstyp und die Verlegeart, zu
+/// denen sie eingetragen wurde. Bei einem Wechsel wird sie zurückgenommen.
+fn belastbarkeit_verwerfen(
+    e: &mut Elektro,
+    nr: u16,
+    alt: &Option<Angabe>,
+    neu: &Option<Angabe>,
+) -> &'static str {
+    let gewechselt = alt
+        .as_ref()
+        .is_some_and(|a| neu.as_ref().is_none_or(|n| n.text.trim() != a.text.trim()));
+    match e.kreise.get_mut(&nr) {
+        Some(k) if gewechselt && !k.bemessung.belastbarkeit.is_empty() => {
+            k.bemessung.belastbarkeit.clear();
+            ". Die bisherige Belastbarkeit gilt nicht mehr und wurde zurückgenommen"
+        }
+        _ => "",
+    }
 }
 fn leitung_von(e: &mut Elektro, nr: u16) -> R<&mut Leitung> {
     e.kreise
@@ -427,6 +549,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                 netzpunkt: Some(punkt),
                 einspeisung: None,
                 gleichzeitigkeit: None,
+                bemessung: Bemessung::default(),
             },
         );
     }
@@ -464,6 +587,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                             netzpunkt: None,
                             einspeisung: None,
                             gleichzeitigkeit: None,
+                            bemessung: Bemessung::default(),
                         },
                     );
                     1
@@ -482,6 +606,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                     phase: None,
                     gleichzeitigkeit: None,
                     leitung: Leitung::default(),
+                    bemessung: Bemessung::default(),
                 },
             );
         }
