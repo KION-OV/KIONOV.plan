@@ -42,6 +42,12 @@ pub fn schreiben(path: &Path, ext: &str, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 pub fn auftrag(p: &Plan) -> Result<Value, String> {
+    if p.uebergeben {
+        return Err(
+            "Das Modell ist bereits offen. Ein Fachauftrag zwischen zwei Programmen entfällt."
+                .into(),
+        );
+    }
     p.aktuell()?;
     let b = &p.bezug;
     let r = planauftrag::auftrag("timber", &b.projekt_id, &b.revision, &b.digest)?;
@@ -281,6 +287,13 @@ pub fn pruefpaket(w: &Werk, p: &Plan) -> Result<Vec<u8>, String> {
     let v = json!({"purpose":"KIONOV.timber/workshop/1","source":p.bezug,"unit":"mm","project":m,"toolChecks":m.werkzeugpruefung(),"findings":m.funde(),"wallCuts":zuschnitte,"partsCsv":csv(m,&status),"digest":hash(m)});
     serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())
 }
+/// Externes Programm für die Signaturprüfung. Es startet nur, wenn die Person
+/// am Bildschirm das für diese eine Ausgabe erlaubt.
+pub const OPENSSL: &str = if cfg!(windows) {
+    "C:/Program Files/Git/usr/bin/openssl.exe"
+} else {
+    "/usr/bin/openssl"
+};
 fn schluessel(p: &Plan) -> PathBuf {
     let root = if cfg!(windows) {
         "C:/Program Files/KIONOV/timber/freigaben"
@@ -328,10 +341,16 @@ fn registrieren(db: &rusqlite::Connection, p: &Plan, m: &Projekt) -> Result<(), 
     }
     Ok(())
 }
-pub fn freigabe(w: &Werk, p: &Plan, sig: &Path, ziel: &Path) -> Result<String, String> {
+pub fn freigabe(
+    w: &Werk,
+    p: &Plan,
+    sig: &Path,
+    ziel: &Path,
+    openssl_erlaubt: bool,
+) -> Result<String, String> {
     let bytes = pruefpaket(w, p)?;
     let key = schluessel(p);
-    let s = signatur(&key, sig, &bytes)?;
+    let s = signatur(&key, sig, &bytes, openssl_erlaubt)?;
     if pruefpaket(w, p)? != bytes {
         return Err("Stand gewechselt.".into());
     }
@@ -375,7 +394,17 @@ pub fn freigabe(w: &Werk, p: &Plan, sig: &Path, ziel: &Path) -> Result<String, S
         .map_err(|e| format!("Datei geschrieben, Registereintrag fehlgeschlagen. {e}"))?;
     Ok(id)
 }
-fn signatur(key: &Path, sig: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
+fn signatur(
+    key: &Path,
+    sig: &Path,
+    bytes: &[u8],
+    openssl_erlaubt: bool,
+) -> Result<Vec<u8>, String> {
+    if !openssl_erlaubt {
+        return Err(format!(
+            "Die Signatur prüft das Programm OpenSSL. Bitte den Start zuerst erlauben. {OPENSSL}"
+        ));
+    }
     if !key.is_file() {
         return Err(format!(
             "Kein autorisierter Projektschlüssel unter {}",
@@ -386,12 +415,12 @@ fn signatur(key: &Path, sig: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
     if s.len() > 16384 || s.is_empty() {
         return Err("Signatur ungültig.".into());
     }
-    let openssl = if cfg!(windows) {
-        "C:/Program Files/Git/usr/bin/openssl.exe"
-    } else {
-        "/usr/bin/openssl"
-    };
-    let mut cmd = Command::new(openssl);
+    if !Path::new(OPENSSL).is_file() {
+        return Err(format!(
+            "OpenSSL fehlt unter {OPENSSL}. Die Werkstattfreigabe bleibt gesperrt."
+        ));
+    }
+    let mut cmd = Command::new(OPENSSL);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -418,13 +447,9 @@ mod tests {
     use super::*;
     use crate::entwurf;
     fn pruefe_testvektor(path: &Path) {
-        if !Path::new(if cfg!(windows) {
-            "C:/Program Files/Git/usr/bin/openssl.exe"
-        } else {
-            "/usr/bin/openssl"
-        })
-        .is_file()
-        {
+        let ohne = signatur(Path::new("fehlt"), Path::new("fehlt"), b"", false);
+        assert!(ohne.unwrap_err().contains("Start zuerst erlauben"));
+        if !Path::new(OPENSSL).is_file() {
             return;
         }
         let key = path.with_extension("pem");
@@ -441,8 +466,9 @@ mod tests {
             ],
         )
         .unwrap();
-        assert!(signatur(&key, &sig, b"KIONOV.timber Test").is_ok());
-        assert!(signatur(&key, &sig, b"KIONOV.timber neu").is_err());
+        assert!(signatur(&key, &sig, b"KIONOV.timber Test", true).is_ok());
+        assert!(signatur(&key, &sig, b"KIONOV.timber Test", false).is_err());
+        assert!(signatur(&key, &sig, b"KIONOV.timber neu", true).is_err());
         fs::remove_file(key).unwrap();
         fs::remove_file(sig).unwrap();
     }
