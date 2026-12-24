@@ -6,7 +6,10 @@
 //! Erst damit lässt sich nach einer Änderung in PLAN je Bauteil sagen, was
 //! weiter gilt. Rechenergebnisse gehören nicht dazu. Sie entstehen aus den
 //! bestätigten Eingaben jederzeit neu.
-use super::{einbau::Arbeitsplatz, App};
+use super::{
+    einbau::{Arbeitsplatz, Gelesen},
+    App,
+};
 use crate::{
     entwurf::{self, Stand},
     plan::{raumdaten::Raum, Bauteil, Bezug, Geschoss, Plan},
@@ -329,17 +332,23 @@ impl Arbeitsplatz {
         }
         Ok(())
     }
+    /// Wie [`Arbeitsplatz::abgleichen`] mit einem Modell, das schon im
+    /// Hintergrund gelesen wurde.
+    pub fn fortsetzen(&mut self, modell: Gelesen) -> Result<Abgleich, String> {
+        let app = &mut self.app;
+        let mut neu = modell.0;
+        zugehoerig(&app.plan, &neu)?;
+        let (stand, ergebnis) = abgleich::fortschreiben(&app.plan, &app.stand, &mut neu)?;
+        einsetzen(app, neu, stand, &ergebnis);
+        Ok(ergebnis)
+    }
     /// Führt die Eingaben auf das aktuelle Modell fort. Betrifft die Änderung
     /// das Tragwerk nicht, bleiben Bestätigung und Verlauf erhalten.
     /// Bei einem Fehler bleibt der offene Stand unverändert.
     pub fn abgleichen(&mut self, bild: &Abbild, stop: &AtomicBool) -> Result<Abgleich, String> {
-        let app = &mut self.app;
-        let mut neu = Plan::lesen(bild, stop)?;
-        zugehoerig(&app.plan, &neu)?;
-        let (stand, ergebnis) = abgleich::fortschreiben(&app.plan, &app.stand, &mut neu)?;
+        let modell = Self::lesen(bild, stop)?;
         abbruch(stop)?;
-        einsetzen(app, neu, stand, &ergebnis);
-        Ok(ergebnis)
+        self.fortsetzen(modell)
     }
 }
 fn einsetzen(app: &mut App, mut neu: Plan, stand: Stand, a: &Abgleich) {

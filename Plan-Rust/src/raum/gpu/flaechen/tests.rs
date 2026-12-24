@@ -94,9 +94,14 @@ fn compare(sc: &Scene) -> Mesh {
     let mesh = Mesh::within(sc, &fast, u64::MAX, u64::MAX).unwrap();
     assert!(mesh.faces.safe(u64::MAX));
     assert_eq!(mesh.faces.indices.len(), old.len());
-    // Gleiche Lage, Farbe und Reihenfolge, Bit für Bit.
+    // Gleiche Lage, Farbe und Reihenfolge, Bit für Bit. Der vierte Farbwert
+    // nennt zusätzlich den Baustoff geschlossener Körper für den Schnitt.
+    let mut neu = mesh.faces.corners();
+    for p in &mut neu {
+        p.rgb[3] = if p.rgb[3] < 128 { 0 } else { 255 }
+    }
     assert!(
-        raw(&mesh.faces.corners()) == raw(&old),
+        raw(&neu) == raw(&old),
         "Dreiecke weichen ab"
     );
     assert!(mesh.need().total() <= former_need(sc, old.len()));
@@ -167,6 +172,7 @@ fn rechteckplatte_von_hand_gerechnet() {
         finish: None,
         luft: Vec::new(),
         holz: None,
+        aufbau: [(3.1, 3.3, [217, 190, 144]); 3],
     });
     let need = compare(&sc).need();
     assert_eq!((need.points, need.indices), (576, 108));
@@ -189,6 +195,7 @@ fn plate(luft: Vec<(Vec<V>, bool)>, holz: Option<[(f32, f32, Rgb); 3]>) -> Deck 
         finish: None,
         luft,
         holz,
+        aufbau: [(3.1, 3.3, [217, 190, 144]); 3],
     }
 }
 fn square([x, y]: [f32; 2], [u, v]: [f32; 2]) -> Vec<V> {

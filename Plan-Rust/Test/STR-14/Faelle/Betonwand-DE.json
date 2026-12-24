@@ -1,0 +1,516 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-bw-test-DE",
+    "revision": "Lokal",
+    "digest": "sha256:3145efeedeee68f8d89e0862f808e7132b992fc614a67ae0f11dc0c97c68eef3",
+    "beispiel": false
+  },
+  "entwurf": {
+    "betonwand": {
+      "land": "DE",
+      "region": "Bayern",
+      "norm": "DIN EN 1992-1-1:2011-01 + A1:2015-03 + NA:2013-04 + NA/A1:2015-12",
+      "geltung": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+      "quelle": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+      "probe": true,
+      "regeln": {
+        "gc": 1.5,
+        "gs": 1.15,
+        "acc": 0.85,
+        "strebe": 0.525,
+        "crdc": 0.09999999999999999,
+        "vmin": 0.034999999999999996,
+        "k1": 0.12,
+        "vert": 0.0015,
+        "kraft": 0.15,
+        "hoch": 0.003,
+        "n_lim": 0.3,
+        "vmax": 0.04,
+        "horizontal": 0.2,
+        "hhoch": 0.5,
+        "hmin": 0.0,
+        "sv": 300.0,
+        "sh": 350.0,
+        "durchmesser": 0.25,
+        "s_c": 0.6,
+        "s_qp": 0.45,
+        "s_s": 0.8,
+        "k3": 0.0,
+        "k4": 0.2777777777777778
+      },
+      "waende": [
+        {
+          "id": "BW-01",
+          "name": "EG · Wandfeld",
+          "fenster": null,
+          "schnitte": [
+            0.75,
+            2.25
+          ],
+          "rand": 0.24,
+          "fck": 30.0,
+          "fyk": 500.0,
+          "ecm": 33000.0,
+          "fct": 2.9,
+          "dg": 16.0,
+          "cmin": 30.0,
+          "decke": [
+            35.0,
+            35.0
+          ],
+          "vert_aussen": [
+            false,
+            false
+          ],
+          "stahl": [
+            [
+              {
+                "d": 12.0,
+                "s": 150.0
+              },
+              {
+                "d": 14.0,
+                "s": 150.0
+              }
+            ],
+            [
+              {
+                "d": 12.0,
+                "s": 150.0
+              },
+              {
+                "d": 14.0,
+                "s": 150.0
+              }
+            ]
+          ],
+          "dicke_min": 120.0,
+          "l0": 3.0,
+          "phi": 1.5,
+          "theta": 0.005,
+          "lambda_at": 25.0,
+          "wk": 0.3,
+          "riss_as": [
+            700.0,
+            700.0
+          ],
+          "material": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "lagerung": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "risse": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "details": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "d_beleg": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "fachlich": true,
+          "symmetrisch": true,
+          "stand": "sha256:41a25466fce9809c0b123ebf83896b1832403571bd67da3b2ed8f5030f4ad0e5"
+        }
+      ]
+    },
+    "system": {
+      "name": "EC2 · synthetische Wand",
+      "revision": "BW-1",
+      "teile": [
+        {
+          "id": "BW-01",
+          "geschoss": "EG",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": true,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "kontur": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              0.0,
+              3.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.24,
+          "h": 0.0,
+          "material": "C30/37 · Softwaretest",
+          "e_gpa": 33.0,
+          "nu": 0.0,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.5,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.5,
+            0.0,
+            3.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            3.0,
+            0.0,
+            3.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -30.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -60.0
+          ],
+          "punkt": [
+            1.5,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -20.0
+          ],
+          "punkt": [
+            1.5,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -30.0
+          ],
+          "punkt": [
+            3.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": [
+            3.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "geltung": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Ideale Scheibe unter gleichförmiger Last, ohne Eigengewicht. Vollflächige Lagerung modelliert durch Randknoten. Eigenspannungen und Anschlussdetails nicht enthalten.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:6f7c1af050e1538b6a86ff55827bee6b1ba2696973ff6f8c17a313446ce94b6e"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

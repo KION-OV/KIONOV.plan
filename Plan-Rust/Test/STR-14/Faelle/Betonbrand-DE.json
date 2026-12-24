@@ -1,0 +1,504 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797584054698111200",
+    "revision": "Lokal",
+    "digest": "sha256:bd473024b5b4675afdecaf88f977e402f9ab12322319d0fc28f31abb3a072200",
+    "beispiel": false
+  },
+  "entwurf": {
+    "betonbrand": {
+      "land": "DE",
+      "region": "Bayern",
+      "norm": "DIN EN 1992-1-2:2010-12 + DIN EN 1992-1-2/NA:2010-12 + NA/A1:2015-09",
+      "geltung": "Test",
+      "ndp": "Test §5",
+      "eta": 0.7,
+      "web": "WC",
+      "emax": 0.0,
+      "zuschlag": 0.15,
+      "teile": [
+        {
+          "flansch": 0.0,
+          "flansch_a": 0.0,
+          "gleichlast": false,
+          "flanschbeleg": "",
+          "id": "Stütze A",
+          "typ": "Stuetze",
+          "objekt": "S1",
+          "b": 300.0,
+          "h": 300.0,
+          "zeit": 60,
+          "seiten": 4,
+          "ei": false,
+          "stoss": false,
+          "konzept": "Test",
+          "detail": "Test",
+          "material": "Test",
+          "fck": 30.0,
+          "dichte": 2400.0,
+          "oben_geschuetzt": true,
+          "etk": true,
+          "kalt": true,
+          "anschluss": true,
+          "abplatzen": true,
+          "raum": false,
+          "fugen": false,
+          "spalt": 0.0,
+          "tiefe": 0.0,
+          "fem": true,
+          "fall": "ULS_ACC-006",
+          "referenz": "G",
+          "station": 0,
+          "y_achse": false,
+          "quelle": "Test",
+          "brand": true,
+          "ed": 100.0,
+          "fi": 60.0,
+          "my": 0.0,
+          "mz": 0.0,
+          "nrd": 500.0,
+          "ausgesteift": true,
+          "laenge": 3.0,
+          "deckung": 20.0,
+          "buegel": 8.0,
+          "stahl": [
+            {
+              "n": 2,
+              "d": 20.0,
+              "x": 40.0,
+              "y": 40.0,
+              "teilung": 220.0
+            },
+            {
+              "n": 2,
+              "d": 20.0,
+              "x": 40.0,
+              "y": 260.0,
+              "teilung": 220.0
+            }
+          ],
+          "gleich": true,
+          "netz_d": 0.0,
+          "netz_s": 0.0,
+          "versuch": "",
+          "as_kalt": 500.0,
+          "gamma_s": 1.15,
+          "lx": 0.0,
+          "ly": 0.0,
+          "vier": false,
+          "umlagerung": null,
+          "oben": 0.0,
+          "vorhanden": 0.0,
+          "durch_as": [
+            0.0,
+            0.0
+          ],
+          "kalt_laenge": [
+            0.0,
+            0.0
+          ],
+          "weiter": [
+            0.0,
+            0.0
+          ],
+          "kaltstahl": false,
+          "zwei": false,
+          "quer": false,
+          "endmoment": false,
+          "ved": null,
+          "vrd": 0.0,
+          "stuetzdetail": false,
+          "stand": "sha256:fcccbe7ba58d2f2680d355c520aa1d62bd757351ff049fc40a8bd5b38e25f633"
+        },
+        {
+          "flansch": 0.0,
+          "flansch_a": 0.0,
+          "gleichlast": false,
+          "flanschbeleg": "",
+          "id": "Stütze B",
+          "typ": "Stuetze",
+          "objekt": "S2",
+          "b": 300.0,
+          "h": 300.0,
+          "zeit": 60,
+          "seiten": 4,
+          "ei": false,
+          "stoss": false,
+          "konzept": "Test",
+          "detail": "Test",
+          "material": "Test",
+          "fck": 30.0,
+          "dichte": 2400.0,
+          "oben_geschuetzt": true,
+          "etk": true,
+          "kalt": true,
+          "anschluss": true,
+          "abplatzen": true,
+          "raum": false,
+          "fugen": false,
+          "spalt": 0.0,
+          "tiefe": 0.0,
+          "fem": true,
+          "fall": "ULS_ACC-006",
+          "referenz": "G",
+          "station": 0,
+          "y_achse": false,
+          "quelle": "Test",
+          "brand": true,
+          "ed": 100.0,
+          "fi": 60.0,
+          "my": 0.0,
+          "mz": 0.0,
+          "nrd": 500.0,
+          "ausgesteift": true,
+          "laenge": 3.0,
+          "deckung": 20.0,
+          "buegel": 8.0,
+          "stahl": [
+            {
+              "n": 2,
+              "d": 20.0,
+              "x": 40.0,
+              "y": 40.0,
+              "teilung": 220.0
+            },
+            {
+              "n": 2,
+              "d": 20.0,
+              "x": 40.0,
+              "y": 260.0,
+              "teilung": 220.0
+            }
+          ],
+          "gleich": true,
+          "netz_d": 0.0,
+          "netz_s": 0.0,
+          "versuch": "",
+          "as_kalt": 500.0,
+          "gamma_s": 1.15,
+          "lx": 0.0,
+          "ly": 0.0,
+          "vier": false,
+          "umlagerung": null,
+          "oben": 0.0,
+          "vorhanden": 0.0,
+          "durch_as": [
+            0.0,
+            0.0
+          ],
+          "kalt_laenge": [
+            0.0,
+            0.0
+          ],
+          "weiter": [
+            0.0,
+            0.0
+          ],
+          "kaltstahl": false,
+          "zwei": false,
+          "quer": false,
+          "endmoment": false,
+          "ved": null,
+          "vrd": 0.0,
+          "stuetzdetail": false,
+          "stand": "sha256:f13bc14ddad1f45ed9f5bbe7d35518a9f0e669a75e6c6d7eb0834158f205defd"
+        }
+      ]
+    },
+    "system": {
+      "name": "Stahlbetonstützen · DE · synthetischer Brandfall",
+      "revision": "F",
+      "teile": [
+        {
+          "id": "S1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            [
+              -1.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.3,
+          "material": "Test",
+          "e_gpa": 30.0,
+          "nu": 0.2,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "S2",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.3,
+          "material": "Test",
+          "e_gpa": 30.0,
+          "nu": 0.2,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "S1",
+          "v": [
+            0.0,
+            0.0,
+            -100.0
+          ],
+          "punkt": [
+            -1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Ad",
+          "id": "S1",
+          "v": [
+            5.0,
+            0.0,
+            0.0
+          ],
+          "punkt": [
+            -1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "S2",
+          "v": [
+            0.0,
+            0.0,
+            -100.0
+          ],
+          "punkt": [
+            1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Ad",
+          "id": "S2",
+          "v": [
+            5.0,
+            0.0,
+            0.0
+          ],
+          "punkt": [
+            1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "geltung": "Test",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "Ad": {
+            "art": "Ad",
+            "kategorie": "Ad",
+            "quelle": "Test",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.6,
+              0.5
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": true
+          },
+          "G": {
+            "art": "G",
+            "kategorie": "G",
+            "quelle": "Test",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Synthetische Prüfung am Kragstab. Außergewöhnliche mechanische Einwirkung am Stützenkopf. Keine bauaufsichtliche Geltung.",
+      "hoehen": {},
+      "pruefer": "Test",
+      "bestaetigt": "sha256:262e0504fa3682eca676244bcc83ec0e7edc2e3cf58e00b545d1d846907643dd"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

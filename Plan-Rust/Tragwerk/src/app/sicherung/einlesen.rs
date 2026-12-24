@@ -46,6 +46,19 @@ fn fachdatei<T: serde::de::DeserializeOwned>(b: &[u8], art: &str) -> R<Datei<T>>
     serde_json::from_slice(b).map_err(|e| format!("Der Entwurf „{art}“ ist nicht lesbar. {e}"))
 }
 
+/// Mehrschichtige Decken ohne Schlüssel hießen in KIONOV.struct
+/// `lokal/<Projekt>/decke/…`. PLAN nennt sie seit STR-11 `decke/…`. Die
+/// Kennung steht in vielen Fächern und auch in zusammengesetzten Schlüsseln.
+/// Deshalb gilt die Umsetzung der ganzen Datei, aber nur für ihr Projekt.
+pub(super) fn deckenkennungen(datei: &[u8], projekt: &str) -> R<Option<Vec<u8>>> {
+    let text = std::str::from_utf8(datei).map_err(|e| e.to_string())?;
+    let schreibweise = serde_json::to_string(projekt).map_err(|e| e.to_string())?;
+    let alt = format!("lokal/{}/decke/", schreibweise.trim_matches('"'));
+    Ok(text
+        .contains(&alt)
+        .then(|| text.replace(&alt, "decke/").into_bytes()))
+}
+
 /// Prüft einen Entwurf gegen das offene Modell. `vorhanden` ist der
 /// Tragwerksstand im Projekt. Nichts wird gespeichert oder ersetzt.
 pub fn importieren(
@@ -71,8 +84,10 @@ pub fn importieren(
         zugehoerig(alt, &p)?;
     }
     abbruch(stop)?;
-    match art {
-        None => tragwerk(datei, &p, bisher),
+    let umgesetzt = deckenkennungen(datei, &kopf.quelle.projekt_id)?;
+    let datei = umgesetzt.as_deref().unwrap_or(datei);
+    let mut import = match art {
+        None => tragwerk(datei, &p, bisher, umgesetzt.is_some()),
         Some(id) => {
             let (alt, basis) = match bisher {
                 Some((alt, s)) => {
@@ -86,16 +101,23 @@ pub fn importieren(
             };
             fachakte(datei, id, &alt, &p, basis)
         }
+    }?;
+    if umgesetzt.is_some() {
+        import.abgleich.hinweise.push(
+            "Decken tragen jetzt die Kennung aus PLAN. Die Zuordnungen sind umgesetzt.".into(),
+        );
     }
+    Ok(import)
 }
 
-fn tragwerk(datei: &[u8], p: &Plan, bisher: Option<(Plan, Stand)>) -> R<Import> {
+fn tragwerk(datei: &[u8], p: &Plan, bisher: Option<(Plan, Stand)>, umgesetzt: bool) -> R<Import> {
     let (quelle, vorher) = entwurf::inhalt(datei)?;
     if vorher.system.teile.is_empty() && !p.teile.is_empty() {
         return Err("Der Entwurf enthält kein räumliches Tragwerk.".into());
     }
     let revisionen = [quelle.revision.clone(), p.bezug.revision.clone()];
-    let (stand, a) = if quelle == p.bezug {
+    // Mit neuen Kennungen ist es nicht mehr derselbe geprüfte Entwurf.
+    let (stand, a) = if quelle == p.bezug && !umgesetzt {
         entwurf::pruefen(p, &vorher)?;
         let a = bericht(p, &vorher, p, &vorher, true, revisionen, vec![]);
         (vorher, a)

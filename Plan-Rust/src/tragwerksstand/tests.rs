@@ -15,7 +15,7 @@ fn haus() -> Box<Plan> {
     p
 }
 fn neuer_stand(p: &Plan) -> Vec<u8> {
-    let bild = crate::modellkern::tragwerksmodell(&p.doc, &p.book).unwrap();
+    let bild = crate::modellkern::tragwerksabbild(&p.doc, &p.book).unwrap();
     let a = ::tragwerk::Arbeitsplatz::neu(&Context::default(), &bild, &AtomicBool::new(false));
     a.unwrap().stand().unwrap()
 }
@@ -104,7 +104,7 @@ fn speichern_und_oeffnen_ueber_eine_projektdatei() {
     assert_eq!(geltung(&q), Geltung::Gueltig);
     let s = q.book.tragwerksstand.stand.as_ref().unwrap();
     assert_eq!(s.nummer, 1);
-    let bild = crate::modellkern::tragwerksmodell(&q.doc, &q.book).unwrap();
+    let bild = crate::modellkern::tragwerksabbild(&q.doc, &q.book).unwrap();
     let stop = AtomicBool::new(false);
     let mut a = ::tragwerk::Arbeitsplatz::neu(&Context::default(), &bild, &stop).unwrap();
     a.laden(s.daten()).unwrap();
@@ -127,7 +127,7 @@ fn projekt_ohne_tragwerk_bleibt_byte_fuer_byte_gleich() {
     let (d, b, _) = crate::modellkern::load(&datei).unwrap();
     assert!(b.tragwerksstand.is_empty());
     let bild = |d: &Doc, b: &Book| {
-        let a = crate::modellkern::tragwerksmodell(d, b).unwrap();
+        let a = crate::modellkern::tragwerksabbild(d, b).unwrap();
         (a.project, a.digest)
     };
     assert_eq!(bild(&d, &b), bild(&doc, &book));
@@ -137,15 +137,12 @@ fn projekt_ohne_tragwerk_bleibt_byte_fuer_byte_gleich() {
 #[test]
 fn stand_und_freigabe_gehen_nicht_ins_modell_ein() {
     let p = haus();
-    let kern = crate::modellkern::tragwerksabbild(&p.doc, &p.book).unwrap();
-    let bild = crate::modellkern::tragwerksmodell(&p.doc, &p.book).unwrap();
-    assert_eq!((&kern.digest, &kern.project), (&bild.digest, &bild.project));
+    let bild = crate::modellkern::tragwerksabbild(&p.doc, &p.book).unwrap();
     let mut q = mit_stand();
     freigeben(&mut q).unwrap();
-    let nachher = crate::modellkern::tragwerksmodell(&q.doc, &q.book).unwrap();
-    assert_eq!(nachher, bild);
-    let kern = crate::modellkern::tragwerksabbild(&q.doc, &q.book).unwrap();
-    assert_eq!(kern.digest, bild.digest);
+    let nachher = crate::modellkern::tragwerksabbild(&q.doc, &q.book).unwrap();
+    assert_eq!(nachher.digest, bild.digest);
+    assert!(nachher.project == bild.project && nachher.rows == bild.rows);
 }
 
 #[test]
@@ -252,7 +249,7 @@ fn entwurf_einlesen_zeigt_erst_die_vorschau() {
     let stop = AtomicBool::new(false);
     let uid = p.book.meta.uid.clone();
     let vorher = p.book.clone();
-    let v = p.tragwerk_einlesen(&datei(&uid), &stop).unwrap();
+    let v = p.tragwerk_entwurf_lesen(&datei(&uid), &stop).unwrap();
     assert_eq!(v.import.art, "Tragwerk");
     assert_eq!(p.book, vorher);
     assert!(p.tragwerk_uebernehmen(v).unwrap());
@@ -261,9 +258,11 @@ fn entwurf_einlesen_zeigt_erst_die_vorschau() {
     p.history(false);
     assert_eq!(p.book, vorher);
 
-    let e = p.tragwerk_einlesen(&datei("K-fremd"), &stop).unwrap_err();
+    let e = p
+        .tragwerk_entwurf_lesen(&datei("K-fremd"), &stop)
+        .unwrap_err();
     assert!(e.contains("anderen Projekt"), "{e}");
-    let v = p.tragwerk_einlesen(&datei(&uid), &stop).unwrap();
+    let v = p.tragwerk_entwurf_lesen(&datei(&uid), &stop).unwrap();
     wand_aendern(&mut p);
     assert!(p.tragwerk_uebernehmen(v).unwrap_err().contains("Vorschau"));
     assert!(p.book.tragwerksstand.stand.is_none());

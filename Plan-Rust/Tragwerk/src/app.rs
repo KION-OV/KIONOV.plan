@@ -1,6 +1,7 @@
 //! Arbeitsoberfläche der Fachanwendung. Quelle, Entwurf und Navigation leben getrennt.
 mod aufnahme;
 pub mod einbau;
+mod eingebettet;
 mod fachsuche;
 mod fachzeichen;
 mod module;
@@ -44,6 +45,16 @@ impl Seite {
             Self::Hilfe => "Hilfe und Grenzen",
         }
     }
+    /// Name in der Leiste von PLAN.
+    fn kurz(self) -> &'static str {
+        match self {
+            Self::Arbeit => "Tragwerk",
+            Self::Modell => "Modell",
+            Self::Projekt => "Projektstand",
+            Self::Verlauf => "Verlauf",
+            Self::Hilfe => "Hilfe",
+        }
+    }
 }
 #[derive(Clone, Copy)]
 enum Datei {
@@ -84,6 +95,15 @@ pub struct App {
     raum: crate::raum::Raum,
     menu: Menu,
     grat: bool,
+    /// STR-12: PLAN besitzt Fenster, Projekt, Datei und KI-Konto. Die Fläche
+    /// zeichnet dann nur noch ihre Fachnavigation und den Arbeitsbereich.
+    eingebettet: bool,
+    /// Tastenkürzel gelten nur, solange in PLAN nichts darüberliegt.
+    tasten: bool,
+    /// Bereich, der im Fenster für diese Anwendung frei ist.
+    flaeche: Rect,
+    plansprung: Option<String>,
+    projektsprung: bool, // STR-13
     schmal: bool,
     details: bool,
     seite: Seite,
@@ -131,12 +151,25 @@ fn startziel(p: &Plan) -> Option<String> {
 impl App {
     pub fn neu(c: &Context, p: Plan, grat: bool, capture: Option<PathBuf>) -> Self {
         style(c);
+        let ki = if capture.is_none() && !cfg!(test) {
+            einstellung().map(|p| p.with_file_name("ki.json"))
+        } else {
+            None
+        };
         let mut menu = Menu::Auto;
         if capture.is_none() && !cfg!(test) {
             if let Some(b) = einstellung().and_then(|path| std::fs::read(path).ok()) {
                 menu = serde_json::from_slice(&b).unwrap_or_default()
             }
         }
+        let mut app = Self::aufbauen(c, p, agenten::Einrichtung::laden(ki));
+        app.menu = menu;
+        app.grat = grat;
+        app.capture = capture;
+        app
+    }
+    /// Gemeinsamer Aufbau für das eigene Fenster und den Einbau in PLAN.
+    fn aufbauen(c: &Context, p: Plan, agenten: agenten::Einrichtung) -> Self {
         let seite = if p.bezug.beispiel || p.lokal() {
             Seite::Arbeit
         } else {
@@ -147,15 +180,16 @@ impl App {
             ui: Workspace::new(c),
             rahmen: Rahmen::default(),
             module: Default::default(),
-            agenten: agenten::Einrichtung::laden(if capture.is_none() && !cfg!(test) {
-                einstellung().map(|p| p.with_file_name("ki.json"))
-            } else {
-                None
-            }),
+            agenten,
             agentenfach: true,
             raum: crate::raum::Raum::start(seite == Seite::Modell),
-            menu,
-            grat,
+            menu: Menu::Auto,
+            grat: false,
+            eingebettet: false,
+            tasten: true,
+            flaeche: c.screen_rect(),
+            plansprung: None,
+            projektsprung: false, // STR-13
             seite,
             letzte: seite,
             details: false,
@@ -176,7 +210,7 @@ impl App {
             bestaetigung: None,
             exit_ok: false,
             pfad: None,
-            capture,
+            capture: None,
             aufnahme: Default::default(),
             frame: 0,
         }
@@ -398,6 +432,10 @@ impl App {
         self.letzte = seite;
     }
     fn anfordern(&mut self, aktion: Aktion, c: &Context) {
+        if self.eingebettet {
+            self.melden("Projekt und Datei verwaltet KIONOV.plan.", true);
+            return;
+        }
         if self.auftrag.is_some() {
             self.melden("Bitte den laufenden Import beenden oder abbrechen.", true);
             return;
@@ -819,7 +857,7 @@ impl App {
                             if self.menu == Menu::Auto && self.arbeitsplatz() && breite >= 980. {
                                 Menu::Text
                             } else {
-                                self.modus(c).next(breite, false)
+                                self.modus().next(breite, false)
                             };
                         if !cfg!(test) && self.capture.is_none() {
                             if let Some(p) = einstellung() {
@@ -959,7 +997,7 @@ impl App {
             });
     }
     fn nav(&mut self, c: &Context) {
-        let mode = self.modus(c);
+        let mode = self.modus();
         if mode == Menu::Aus {
             if c.screen_rect().width() < 980. {
                 TopBottomPanel::top("einklappen")
@@ -1156,9 +1194,14 @@ impl App {
                 ui.label(txt(self.platz.status()));
             });
             ui.horizontal_wrapped(|ui| {
-                ui.label(txt(self.agenten.titel()));
-                if ui.link("Einstellungen").clicked() {
-                    self.agenten.oeffnen()
+                if self.eingebettet {
+                    // STR-17 verbindet den Agenten von PLAN mit dieser Fläche.
+                    ui.label(txt("Lokale Regeln"));
+                } else {
+                    ui.label(txt(self.agenten.titel()));
+                    if ui.link("Einstellungen").clicked() {
+                        self.agenten.oeffnen()
+                    }
                 }
             });
             if !self.plan.bezug.beispiel {
@@ -1396,7 +1439,10 @@ impl App {
                         self.werkzeug(w);
                     }
                 }
-                if self.plan.lokal() && ui.button("PLAN-Datei öffnen …").clicked() {
+                if !self.eingebettet
+                    && self.plan.lokal()
+                    && ui.button("PLAN-Datei öffnen …").clicked()
+                {
                     self.anfordern(Aktion::Oeffnen(Datei::Plan), ui.ctx());
                 }
             });
@@ -1487,18 +1533,22 @@ impl App {
                 Seite::Projekt=>{
                     ui.label(title(&self.projekttext(),21.));
                     let p=&self.plan;
-                    for (n,v) in [("Quelle",if p.bezug.beispiel{"Katalogbeispiel"}else if p.lokal(){"Lokales Tragwerk"}else{"KIONOV.plan · Format 2"}),("Projektkennung",p.bezug.projekt_id.as_str()),("Revision",p.bezug.revision.as_str())]{textzeile(ui,n,v);}
+                    for (n,v) in [("Quelle",if p.bezug.beispiel{"Katalogbeispiel"}else if p.lokal(){"Lokales Tragwerk"}else if self.eingebettet{"Offenes Projekt"}else{"KIONOV.plan · Format 2"}),("Projektkennung",p.bezug.projekt_id.as_str()),("Revision",p.bezug.revision.as_str())]{textzeile(ui,n,v);}
                     ui.label(txt("Prüfwert des Stands"));ui.add(Label::new(RichText::new(&p.bezug.digest).monospace().size(12.)).wrap());
                     ui.add_space(8.);
-                    ui.horizontal_wrapped(|ui|{
+                    if !self.eingebettet {ui.horizontal_wrapped(|ui|{
                        if ui.button("PLAN-Datei öffnen").clicked(){self.anfordern(Aktion::Oeffnen(Datei::Plan),c)}
                        if ui.button("Entwurf laden").clicked(){self.anfordern(Aktion::Oeffnen(Datei::Entwurf),c)}
                        if ui.button("Beispiel öffnen").clicked(){self.anfordern(Aktion::Beispiel,c)}
-                    });
-                    if self.plan.pfad.is_some(){self.auswertung(ui);}
+                    });}
+                    if self.eingebettet || self.plan.pfad.is_some(){self.auswertung(ui);}
                     band(ui,"Übernahme und Rückgabe");ui.label(DATEN);
                     ui.label(RUECKGABE);
-                    ui.label(txt("Die erste Version liest die Zeichenobjekte der Geschosse. Sie ändert keine PLAN-Datei. Übergaben an andere Systeme bleiben Entwürfe."));
+                    ui.label(txt(if self.eingebettet {
+                        "Das Modell kommt aus dem offenen Projekt. Eingaben im Tragwerk ändern das Gebäudemodell nicht. Übergaben an andere Systeme bleiben Entwürfe."
+                    } else {
+                        "Die erste Version liest die Zeichenobjekte der Geschosse. Sie ändert keine PLAN-Datei. Übergaben an andere Systeme bleiben Entwürfe."
+                    }));
                 }
                 Seite::Verlauf=>{
                     ui.label("Die letzten 80 lokalen Änderungen bleiben bis zum Projektwechsel oder Schließen verfügbar.");
@@ -1506,6 +1556,7 @@ impl App {
                     for (i,s) in self.historie.iter().enumerate().rev(){ui.separator();ui.label(format!("{:02}    {}",i+1,s.titel));}
                     if ui.button("Zurück zur Arbeit").clicked(){self.weg(Seite::Arbeit)}
                 }
+                Seite::Hilfe if self.eingebettet=>self.planhilfe(ui),
                 Seite::Hilfe=>{
                     ui.label(title(NAME,20.));ui.label(KURZ);band(ui,"Bedienung");
                     for a in ["Strg+K öffnet die Suche. Wähle mit den Pfeiltasten und bestätige mit Eingabe. Esc führt zurück.","Strg+O öffnet eine .kplan-Datei. Du kannst sie auch auf das Fenster ziehen. Zum Laden eines Fachentwurfs zuerst denselben PLAN-Stand öffnen.","Strg+S sichert eine neue .json-Datei. Vorhandene Dateien bleiben unverändert. Strg+Z nimmt einen Arbeitsschritt zurück, Strg+Y wiederholt ihn.","D öffnet 3D. Ziehen dreht, Mausrad zoomt, Umschalt+Ziehen verschiebt. G Grundriss, O Objekte, Z Einpassen. Bild auf und ab wechseln das sichtbare Geschoss. S und F legen Stab oder Fläche an. B Bauteile, L Lager, Q Lasten, N Netz, E Ergebnis. Strg+J öffnet den KI-Agenten. Im kleinen Fenster öffnet Werkzeuge die Palette. F1 öffnet die Hilfe."]{ui.label(a);}
@@ -1529,8 +1580,13 @@ impl App {
     fn zeichnen(&mut self, c: &Context) {
         self.import();
         self.agenten.vorbereiten(c);
-        self.schmal = c.screen_rect().width() < 1090.;
-        if c.input(|i| i.viewport().close_requested()) && !self.exit_ok && self.offen() {
+        self.flaeche = c.available_rect();
+        self.schmal = self.flaeche.width() < 1090.;
+        if !self.eingebettet
+            && c.input(|i| i.viewport().close_requested())
+            && !self.exit_ok
+            && self.offen()
+        {
             c.send_viewport_cmd(ViewportCommand::CancelClose);
             self.bestaetigung = Some(Aktion::Schliessen);
         }
@@ -1538,17 +1594,25 @@ impl App {
             || self.suche.offen
             || self.pfad.is_some()
             || self.bestaetigung.is_some()
-            || self.auftrag.is_some();
+            || self.auftrag.is_some()
+            || !self.tasten;
         if !block {
             let command = |k| c.input_mut(|i| i.consume_key(Modifiers::COMMAND, k));
-            if command(Key::K) {
-                self.suchstart(c)
-            }
-            if command(Key::O) {
-                self.anfordern(Aktion::Oeffnen(Datei::Plan), c)
-            }
-            if command(Key::S) {
-                self.anfordern(Aktion::Oeffnen(Datei::Speichern), c)
+            if self.eingebettet {
+                // Strg+K, Strg+O und Strg+S gehören PLAN.
+                if command(Key::F) {
+                    self.suchstart(c)
+                }
+            } else {
+                if command(Key::K) {
+                    self.suchstart(c)
+                }
+                if command(Key::O) {
+                    self.anfordern(Aktion::Oeffnen(Datei::Plan), c)
+                }
+                if command(Key::S) {
+                    self.anfordern(Aktion::Oeffnen(Datei::Speichern), c)
+                }
             }
             if command(Key::J) {
                 self.werkzeug(Werkzeug::Agent);
@@ -1562,7 +1626,7 @@ impl App {
                     self.rueck(true)
                 }
             }
-            if c.input(|i| i.key_pressed(Key::F1)) {
+            if !self.eingebettet && c.input(|i| i.key_pressed(Key::F1)) {
                 self.weg(Seite::Hilfe)
             }
             if !c.wants_keyboard_input()
@@ -1583,13 +1647,18 @@ impl App {
                     self.weg(self.letzte)
                 }
             }
-            if let Some(p) = c.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
+            let datei = c.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone()));
+            if let Some(p) = datei.filter(|_| !self.eingebettet) {
                 self.anfordern(Aktion::Pfad(p), c)
             }
         }
-        self.kopf(c);
-        self.fuss(c);
-        self.nav(c);
+        if self.eingebettet {
+            self.planleiste(c);
+        } else {
+            self.kopf(c);
+            self.fuss(c);
+            self.nav(c);
+        }
         self.palette(c);
         if !self.schmal {
             self.details = false;

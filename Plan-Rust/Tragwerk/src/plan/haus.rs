@@ -43,6 +43,9 @@ struct Platte {
     top: Option<f64>,
     #[serde(default)]
     screed: Option<f64>,
+    /// STR-11 · Holzbalkendecke. `slab` ist dann die Summe der Balkenlage.
+    #[serde(default)]
+    holz: Option<serde_json::Value>,
 }
 #[derive(Deserialize)]
 struct Treppe {
@@ -53,6 +56,15 @@ struct Treppe {
     rises: usize,
     covered: usize,
     margin: f64,
+    /// STR-11 · Fehlt bei geraden Treppen.
+    #[serde(default)]
+    art: Option<Treppenart>,
+}
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Treppenart {
+    form: Option<String>,
+    ziel: Option<serde_json::Value>,
 }
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)] // STR-13: Deserialize
 pub struct Geschoss {
@@ -69,6 +81,13 @@ pub struct Geschoss {
 }
 type R<T> = Result<T, String>;
 impl Treppe {
+    /// Gewendelte Treppen, Podesttreppen und Treppen auf ein Teilgeschoss
+    /// öffnen die Decke anders als der gerade Lauf.
+    fn sonderform(&self) -> bool {
+        self.art.as_ref().is_some_and(|a| {
+            a.ziel.is_some() || a.form.as_deref().is_some_and(|form| form != "Gerade")
+        })
+    }
     // PLAN treppe::Stair::hole. Der abgedeckte Teil liegt vor der Öffnung.
     fn loch(&self, z: f64, f: f64) -> R<Vec<[f64; 3]>> {
         let (dx, dy) = (self.end.x - self.start.x, self.end.y - self.start.y);
@@ -196,7 +215,9 @@ impl Haus {
             };
             let token = id(&slot, "SLAB")?;
             let dicke = platte.slab * f;
-            if !(0.12..=0.35).contains(&dicke)
+            // PLAN begrenzt Holzbalkendecken über die Balkenlage.
+            let grenze = if platte.holz.is_some() { 1.5 } else { 0.35 };
+            if !(0.12..=grenze).contains(&dicke)
                 || platte.finish < 0.
                 || dach && platte.finish != 0.
                 || platte.outline.len() < 3
@@ -224,6 +245,9 @@ impl Haus {
                     .collect(),
                 ..Default::default()
             };
+            if platte.holz.is_some() {
+                fach.annahmen.push("Holzbalkendecke · Dicke umfasst Balken, Beplankung und Untersicht, Balkenlage im Tragwerk einzeln anlegen".into());
+            }
             if let Some(letztes) = geschosse.last_mut() {
                 letztes.oben = mitte;
             }
@@ -253,7 +277,15 @@ impl Haus {
                     },
                 });
                 if let Some(t) = self.stairs.iter().find(|t| t.lower + 1 == i) {
-                    fach.aussparungen.push(t.loch(mitte, f)?);
+                    let mut lauf = Quelle::default();
+                    if t.sonderform() {
+                        fach.annahmen.push("Treppenöffnung der gewendelten, abgewinkelten oder am Teilgeschoss endenden Treppe noch nicht abgezogen · Kontur einzeln festlegen".into());
+                        lauf.annahmen.push(
+                            "Treppenform abweichend vom geraden Einfeldlauf · Lasten und Auflager einzeln festlegen".into(),
+                        );
+                    } else {
+                        fach.aussparungen.push(t.loch(mitte, f)?);
+                    }
                     teile.push(Bauteil {
                         token: id(&format!("stair/{}", t.lower), "STAIR")?,
                         art: "Treppe".into(),
@@ -263,7 +295,7 @@ impl Haus {
                         dicke: t.width * f,
                         hoehe: z(i) - z(t.lower),
                         bezug: Some(token.clone()),
-                        fach: Quelle::default(),
+                        fach: lauf,
                     });
                 }
                 if platte.finish > 0. {

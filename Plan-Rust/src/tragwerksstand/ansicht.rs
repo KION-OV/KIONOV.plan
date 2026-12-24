@@ -1,5 +1,5 @@
-//! STR-13 · Stand, Freigaben und Import als Fläche. Den Platz im Fenster
-//! vergibt der Arbeitsbereich Tragwerk aus STR-12.
+//! STR-13 · Stand, Freigaben, Annahmen und Import als Fläche. Den Platz im
+//! Fenster vergibt der Arbeitsbereich Tragwerk aus STR-12.
 use super::*;
 use crate::app::{bold, txt, GUT, RED, WARNUNG};
 use ::tragwerk::sicherung::Lage;
@@ -30,7 +30,7 @@ fn feld(ui: &mut Ui, name: &str, wert: &mut String, hinweis: &str) {
 impl Ansicht {
     /// Zeigt die Vorschau eines gewählten Entwurfs. Übernommen ist er noch nicht.
     pub fn datei(&mut self, p: &Plan, datei: &[u8]) {
-        match p.tragwerk_einlesen(datei, &AtomicBool::new(false)) {
+        match p.tragwerk_entwurf_lesen(datei, &AtomicBool::new(false)) {
             Ok(v) => (self.einlesen, self.meldung) = (Some(v), None),
             Err(e) => (self.einlesen, self.meldung) = (None, Some((e, true))),
         }
@@ -116,6 +116,22 @@ impl Ansicht {
                         f.bauteile
                     )));
                 }
+            }
+        }
+        if !t.annahmen.is_empty() {
+            ui.separator();
+            ui.label(bold("Eingaben des KI-Agenten", 15.));
+            ui.label(txt(
+                "Von einer Person übernommen. Weder gerechnet noch freigegeben.",
+            ));
+            for a in annahmen(&p.doc, &p.book) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(&a.bauteil);
+                    ui.label(txt(format!("{} · {}", a.wert, a.herkunft)));
+                    if !a.gilt {
+                        ui.colored_label(WARNUNG, "Bauteil geändert, bitte prüfen");
+                    }
+                });
             }
         }
         if t.freigaben().is_empty() {
@@ -247,7 +263,7 @@ impl Ansicht {
         ui.horizontal(|ui| {
             if ui.button("Übernehmen").clicked() {
                 let r = p.tragwerk_uebernehmen(v).map(drop);
-                self.melden(r, "Entwurf übernommen. Mit Strg+Z zurücknehmen.");
+                self.melden(r, "Entwurf übernommen. Im Plan mit Strg+Z zurücknehmen.");
             } else if !ui.button("Abbrechen").clicked() {
                 self.einlesen = Some(v);
             }

@@ -345,6 +345,8 @@ impl System {
             if q.anschluss.as_deref() == Some("starr") {
                 k.gelenke = Some([false; 2]);
             }
+            // STR-11 · Ein Walzprofil aus PLAN nie als Vollrechteck rechnen.
+            k.stahlprofil = q.querschnitt.as_ref().and_then(|q| q.stahlprofil());
             for l in &q.lasten {
                 let f = match l.betrag {
                     Lastwert::PunktKn(_) => {

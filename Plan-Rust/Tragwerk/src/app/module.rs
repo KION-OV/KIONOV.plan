@@ -220,7 +220,7 @@ impl App {
                 .anschlussziel(id, index, &self.stand, self.wahl.as_deref()),
         }
     }
-    fn zone(&mut self, start: usize) {
+    pub(super) fn zone(&mut self, start: usize) {
         let seite = self
             .module
             .letzte
@@ -255,6 +255,7 @@ impl App {
         });
     }
     pub(super) fn kompaktmenue(&mut self, ui: &mut Ui) {
+        self.projektzugang(ui); // STR-13
         for (titel, z) in [
             ("Projektstand", Seite::Projekt),
             ("PLAN-Modell", Seite::Modell),

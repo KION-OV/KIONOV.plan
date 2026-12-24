@@ -171,6 +171,8 @@ pub(super) struct Meta {
     fields: Vec<Section>,
     /// STR-13: Nur der Stand. Freigaben sind ein Protokoll und bleiben stehen.
     tragwerk: Option<Box<[Option<crate::tragwerksstand::Fassung>; 2]>>,
+    /// STR-13, STR-17: Übernommene Eingaben ohne Beleg.
+    annahmen: Option<Box<[crate::agent::tragwerk::Tragwerksvorschlaege; 2]>>,
     feet: Vec<Entry<u32, crate::platte::boden::Foot>>,
     walls: Vec<Entry<u32, Spec>>,
     windows: Vec<Entry<u32, Spec>>,
@@ -191,6 +193,7 @@ impl Meta {
                 storeys: None,
                 fields: vec![],
                 tragwerk: None,
+                annahmen: None,
                 feet: vec![],
                 walls: vec![],
                 windows: vec![],
@@ -209,6 +212,10 @@ impl Meta {
             fields: Section::changes(a, b),
             tragwerk: {
                 let (a, b) = (&a.tragwerksstand.stand, &b.tragwerksstand.stand);
+                (a != b).then(|| Box::new([a.clone(), b.clone()]))
+            },
+            annahmen: {
+                let (a, b) = (&a.tragwerksstand.annahmen, &b.tragwerksstand.annahmen);
                 (a != b).then(|| Box::new([a.clone(), b.clone()]))
             },
             feet: Entry::changes(&a.feet, &b.feet),
@@ -238,6 +245,7 @@ impl Meta {
         self.storeys.as_ref().is_none_or(|v| shell(b) == v[i])
             && self.fields.iter().all(|s| s.matches(b, i))
             && self.tragwerk.as_ref().is_none_or(|v| v[i] == b.tragwerksstand.stand)
+            && self.annahmen.as_ref().is_none_or(|v| v[i] == b.tragwerksstand.annahmen)
             && Entry::matches(&self.feet, &b.feet, i)
             && Entry::matches(&self.walls, &b.walls, i)
             && Entry::matches(&self.windows, &b.windows, i)
@@ -268,6 +276,9 @@ impl Meta {
         if let Some(v) = &self.tragwerk {
             b.tragwerksstand.stand = v[i].clone()
         }
+        if let Some(v) = &self.annahmen {
+            b.tragwerksstand.annahmen = v[i].clone()
+        }
         Entry::set(&self.feet, &mut b.feet, i);
         Entry::set(&self.walls, &mut b.walls, i);
         Entry::set(&self.sketches, &mut b.sketches.0, i);
@@ -286,7 +297,7 @@ impl Meta {
         let mut out = self.fields.iter().map(|f| f.feld()).collect::<Vec<_>>();
         for (yes, name) in [
             (self.storeys.is_some(), "house"),
-            (self.tragwerk.is_some(), "tragwerksstand"), // STR-13
+            (self.tragwerk.is_some() || self.annahmen.is_some(), "tragwerksstand"), // STR-13
             (!self.feet.is_empty(), "feet"),
             (!self.walls.is_empty(), "walls"),
             (!self.windows.is_empty(), "windows"),

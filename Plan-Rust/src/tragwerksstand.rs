@@ -11,9 +11,14 @@
 //! * Ob eine Freigabe gilt, steht nirgends geschrieben. Es ergibt sich jedes
 //!   Mal aus dem Vergleich der Prüfwerte.
 //!
-//! STR-12 bindet dieses Modul an die Oberfläche an.
+//! Die Fläche dazu öffnet [`crate::tragwerksbereich`].
 #![allow(dead_code)]
-use crate::{app::Plan, detail::Book, kern::Doc};
+use crate::{
+    agent::tragwerk::{annahmen, Tragwerksvorschlaege},
+    app::Plan,
+    detail::Book,
+    kern::Doc,
+};
 use ::tragwerk::sicherung::{self, Abgleich, Fachstand, Import, Umfang};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::sync::{atomic::AtomicBool, Arc};
@@ -125,10 +130,15 @@ pub(crate) struct Tragwerksstand {
     pub(crate) stand: Option<Fassung>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     freigaben: Vec<Freigabe>,
+    /// STR-17: Von einer Person übernommene Eingaben des KI-Agenten. Sie
+    /// liegen neben dem Stand und bleiben als Annahmen erkennbar. Ein
+    /// Rechenwert entsteht daraus erst, wenn sie jemand im Fach einträgt.
+    #[serde(skip_serializing_if = "Tragwerksvorschlaege::is_empty")]
+    pub(crate) annahmen: Tragwerksvorschlaege,
 }
 impl Tragwerksstand {
     pub fn is_empty(&self) -> bool {
-        self.stand.is_none() && self.freigaben.is_empty()
+        self.stand.is_none() && self.freigaben.is_empty() && self.annahmen.is_empty()
     }
     /// Freigaben samt Verlauf, die älteste zuerst.
     pub fn freigaben(&self) -> &[Freigabe] {
@@ -154,6 +164,7 @@ impl Tragwerksstand {
                 "Höchstens {MAX_FREIGABEN} Freigaben des Tragwerks je Projekt."
             ));
         }
+        self.annahmen.pruefe()?;
         self.freigaben.iter().try_for_each(Freigabe::pruefe)
     }
     /// Gilt eine Freigabe für das Modell mit dem Prüfwert `modell`?
@@ -173,7 +184,7 @@ impl Tragwerksstand {
 /// Prüfwert des offenen Modells, soweit es den gesicherten Stand betrifft.
 /// Der Stand selbst, Freigaben, Gespräche und Maßketten gehen nicht ein.
 pub(crate) fn modellwert(doc: &Doc, book: &Book, s: &Fassung) -> R<String> {
-    let bild = crate::modellkern::tragwerksmodell(doc, book)?;
+    let bild = crate::modellkern::tragwerksabbild(doc, book)?;
     sicherung::modellwert(&bild, &s.umfang, &AtomicBool::new(false))
 }
 /// Hält den Prüfwert, bis sich das Projekt ändert.
@@ -232,12 +243,12 @@ impl Plan {
             .stand
             .as_ref()
             .ok_or("Im Projekt liegt noch kein Tragwerksstand.")?;
-        let bild = crate::modellkern::tragwerksmodell(&self.doc, &self.book)?;
+        let bild = crate::modellkern::tragwerksabbild(&self.doc, &self.book)?;
         sicherung::vergleichen(s.daten(), &bild, stop)
     }
     /// Liest einen vorhandenen Entwurf und zeigt, was übernommen würde.
-    pub(crate) fn tragwerk_einlesen(&self, datei: &[u8], stop: &AtomicBool) -> R<Einlesen> {
-        let bild = crate::modellkern::tragwerksmodell(&self.doc, &self.book)?;
+    pub(crate) fn tragwerk_entwurf_lesen(&self, datei: &[u8], stop: &AtomicBool) -> R<Einlesen> {
+        let bild = crate::modellkern::tragwerksabbild(&self.doc, &self.book)?;
         let vorhanden = self.book.tragwerksstand.stand.as_ref();
         let import = sicherung::importieren(datei, &bild, vorhanden.map(Fassung::daten), stop)?;
         Ok(Einlesen {
@@ -247,7 +258,7 @@ impl Plan {
     }
     /// Übernimmt genau die gezeigte Vorschau als einen Schritt.
     pub(crate) fn tragwerk_uebernehmen(&mut self, v: Einlesen) -> R<bool> {
-        let bild = crate::modellkern::tragwerksmodell(&self.doc, &self.book)?;
+        let bild = crate::modellkern::tragwerksabbild(&self.doc, &self.book)?;
         if grundlage(&self.book, &bild.digest) != v.grundlage {
             return Err(
                 "Das Projekt hat sich seit der Vorschau geändert. Bitte neu einlesen.".into(),

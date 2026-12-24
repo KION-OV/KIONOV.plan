@@ -26,7 +26,7 @@ fn entwurf_braucht_das_gepruefte_astra_modell_und_denselben_auftrag() {
 }
 
 const GOOD: &str = r#"{"dir":"right","n":125,"unit":"mm"}"#;
-pub(super) fn plan() -> (Plan, Context) {
+pub(crate) fn plan() -> (Plan, Context) {
     let c = Context::default();
     let mut p = Plan::new(&c);
     p.replace(crate::beispiel::haus(), "Fiktives Haus");

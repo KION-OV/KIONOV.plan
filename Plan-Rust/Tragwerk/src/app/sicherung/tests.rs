@@ -1,11 +1,11 @@
 //! STR-13 · Speichern, Abgleich und Einlesen. Nur synthetische Werte am
 //! Referenzhaus aus PLAN. Keine Rechnung und keine Bemessung.
-use super::{super::Schritt, *};
+use super::{super::Schritt, einlesen::deckenkennungen, *};
 use crate::{bilanz::Rolle, system::System, Zeile};
 use eframe::egui::Context;
 use serde_json::{json, Value};
 
-const PROJEKT: &str = include_str!("../../../../Tragwerkskern/tests/referenzhaus/Projekt.json");
+const PROJEKT: &str = include_str!("../../../tests/referenzhaus/Projekt.json");
 /// Wände ohne Öffnungen im mittleren Geschoss.
 const WAND: &str = "k18f178d876116f440000278c0000000000008eb9";
 const ANDERE: &str = "k18f178d87611b0800000278c0000000000008ec3";
@@ -344,6 +344,55 @@ fn entwurf_aus_struct_wird_mit_vorschau_uebernommen() {
     assert!(importieren(&b, &h.bild(), None, &lauf()).is_err());
 }
 
+/// Ältere Entwürfe nennen mehrschichtige Decken mit dem Projekt davor.
+#[test]
+fn alte_deckenkennungen_werden_umgesetzt() {
+    let h = Haus::neu();
+    let mut alt = entworfen(&h);
+    let projekt = alt.app.plan.bezug.projekt_id.clone();
+    let kennung = format!("lokal/{projekt}/decke/7");
+    let mut decke = teil(&mut alt.app.stand.system, WAND).clone();
+    decke.id = kennung.clone();
+    alt.app.stand.system.teile.push(decke);
+    alt.app
+        .stand
+        .pruefplan
+        .insert(kennung.clone(), Default::default());
+    let b = datei(
+        "struct",
+        &projekt,
+        serde_json::to_value(&alt.app.stand).unwrap(),
+    );
+    let i = importieren(&b, &h.bild(), None, &lauf()).unwrap();
+    assert!(i.abgleich.bauteil("decke/7").is_some());
+    assert!(i.abgleich.bauteil(&kennung).is_none());
+    assert!(i.abgleich.hinweise.iter().any(|t| t.contains("Kennung")));
+    let (_, s) = lesen(&i.uebernehmen()).unwrap();
+    assert!(s.pruefplan.contains_key("decke/7") && !s.pruefplan.contains_key(&kennung));
+    assert_eq!(
+        s.system.teile.iter().filter(|t| t.id == "decke/7").count(),
+        1
+    );
+
+    // Ohne alte Kennung und für ein anderes Projekt bleibt die Datei stehen.
+    assert!(deckenkennungen(b"{}", &projekt).unwrap().is_none());
+    assert!(deckenkennungen(&b, "K-fremd").unwrap().is_none());
+}
+
+/// PLAN liest das Modell im Hintergrund und übergibt es danach.
+#[test]
+fn gelesenes_modell_ergibt_denselben_abgleich() {
+    let h = Haus::neu();
+    let neu = Haus::neu().dicke(WAND, 0.5).bild();
+    let (mut a, mut b) = (entworfen(&h), entworfen(&h));
+    let erster = a.abgleichen(&neu, &lauf()).unwrap();
+    let modell = Arbeitsplatz::lesen(&neu, &lauf()).unwrap();
+    let zweiter = b.fortsetzen(modell).unwrap();
+    assert!(!zweiter.modell_gleich);
+    assert_eq!(erster.zusammenfassung(), zweiter.zusammenfassung());
+    assert_eq!(a.stand().unwrap(), b.stand().unwrap());
+}
+
 #[test]
 fn entwuerfe_aus_rebar_und_timber_gehen_nicht_verloren() {
     let h = Haus::neu();
@@ -470,7 +519,7 @@ fn fachmodule_lehnen_fremdes_und_veraltetes_modell_ab() {
     let daten = a.stand().unwrap();
     let mut b = platz(&geaendert);
     b.laden(&daten).unwrap();
-    assert!(fachplaene(&b).unwrap_err().contains("abgleichen"));
+    assert!(fachplaene(&b).err().unwrap().contains("abgleichen"));
     b.abgleichen(&geaendert.bild(), &lauf()).unwrap();
     let (eisen, holz) = fachplaene(&b).unwrap();
     assert_eq!(eisen.bezug.digest, geaendert.bild().digest);

@@ -24,8 +24,8 @@ mod tests;
 
 type Result<T> = std::result::Result<T, String>;
 #[cfg(test)]
-pub(crate) fn aus_tragwerksabbild(a: &tragwerkskern::Abbild) -> Result<(Doc, Book)> {
-    let zeile = |z: &tragwerkskern::Zeile| abbild::Row {
+pub(crate) fn aus_tragwerksabbild(a: &tragwerk::Abbild) -> Result<(Doc, Book)> {
+    let zeile = |z: &tragwerk::Zeile| abbild::Row {
         floor: z.floor,
         local: z.local,
         class: z.class.clone(),
@@ -38,14 +38,14 @@ pub(crate) fn aus_tragwerksabbild(a: &tragwerkskern::Abbild) -> Result<(Doc, Boo
     }
     .restore()
 }
-/// STR-10 · Der offene Stand als Abbild für den Tragwerkskern. Es entsteht
-/// keine Datei, und das Projekt bleibt unverändert.
-pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerkskern::Abbild> {
+/// STR-10 · Der offene Stand als Abbild für die Bibliothek Tragwerk. Es
+/// entsteht keine Datei, und das Projekt bleibt unverändert.
+pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerk::Abbild> {
     let m = BuildingModel::index(doc.clone(), ohne_tragwerksstand(book))?; // STR-13
     let bild = abbild::Image::from_model(&m)?;
     let digest = bild.content();
     let rows = bild.rows.into_iter().map(|(token, r)| {
-        let zeile = tragwerkskern::Zeile {
+        let zeile = tragwerk::Zeile {
             floor: r.floor,
             local: r.local,
             class: r.class,
@@ -54,7 +54,7 @@ pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerkskern::A
         };
         (token, zeile)
     });
-    Ok(tragwerkskern::Abbild {
+    Ok(tragwerk::Abbild {
         project: bild.project,
         rows: rows.collect(),
         nummer: 0,
@@ -67,28 +67,6 @@ fn ohne_tragwerksstand(book: &Book) -> Book {
     let mut b = book.clone();
     b.tragwerksstand = Default::default();
     b
-}
-/// STR-13 · Der offene Stand für die Bibliothek `tragwerk`.
-pub(crate) fn tragwerksmodell(doc: &Doc, book: &Book) -> Result<::tragwerk::Abbild> {
-    let m = BuildingModel::index(doc.clone(), ohne_tragwerksstand(book))?;
-    let bild = abbild::Image::from_model(&m)?;
-    let digest = bild.content();
-    let rows = bild.rows.into_iter().map(|(token, r)| {
-        let zeile = ::tragwerk::Zeile {
-            floor: r.floor,
-            local: r.local,
-            class: r.class,
-            host: r.host,
-            payload: r.payload,
-        };
-        (token, zeile)
-    });
-    Ok(::tragwerk::Abbild {
-        project: bild.project,
-        rows: rows.collect(),
-        nummer: 0,
-        digest,
-    })
 }
 pub fn storage_probe(big: bool) -> Result<()> {
     versuch::storage(big)

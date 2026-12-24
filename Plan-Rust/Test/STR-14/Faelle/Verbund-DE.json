@@ -1,0 +1,363 @@
+{
+  "entwurf": {
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "lager": false,
+        "waende": [
+          false,
+          false
+        ]
+      },
+      "kombinationen": [],
+      "last_a": 100,
+      "last_b": 100,
+      "modell": {
+        "dick": false,
+        "gelenk": false,
+        "n": 4
+      },
+      "netzlinien": true,
+      "rechnen": false,
+      "vergroesserung": 1400,
+      "vorgeschlagen": false,
+      "winkel": 29
+    },
+    "markierung": null,
+    "notiz": "",
+    "system": {
+      "annahmen": "Gleichlast auf Einfeldträger. Stahlprofil für die FEM, Phasen getrennt in EC4.",
+      "bestaetigt": "sha256:d15e7b8aae79d6c4046383c58957b53880ecc8ebea70c989abc760f189a7eb85",
+      "hoehen": {},
+      "kombinationen": [],
+      "lager": [
+        {
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "eigengewicht": true,
+          "fall": "G",
+          "id": "VT-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": null,
+          "quelle": "",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "eigengewicht": false,
+          "fall": "G",
+          "id": "VT-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": null,
+          "quelle": "",
+          "v": [
+            0.0,
+            0.0,
+            -6.0
+          ]
+        },
+        {
+          "eigengewicht": false,
+          "fall": "G",
+          "id": "VT-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": null,
+          "quelle": "",
+          "v": [
+            0.0,
+            0.0,
+            -1.5
+          ]
+        },
+        {
+          "eigengewicht": false,
+          "fall": "Q",
+          "id": "VT-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": null,
+          "quelle": "",
+          "v": [
+            0.0,
+            0.0,
+            -5.0
+          ]
+        }
+      ],
+      "name": "Verbund · synthetischer Test DE",
+      "norm": {
+        "aktionen": {
+          "G": {
+            "alpha": 0.0,
+            "art": "G",
+            "ausschluss": [],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "gruppe": "",
+            "kategorie": "ständig",
+            "muster": "Zusammen",
+            "psi": null,
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "unfall": null,
+            "xi": 0.0
+          },
+          "Q": {
+            "alpha": 1.0,
+            "art": "Q",
+            "ausschluss": [],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "gruppe": "",
+            "kategorie": "A",
+            "muster": "Zusammen",
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "unfall": null,
+            "xi": 0.0
+          }
+        },
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "country": "DE",
+        "equ": false,
+        "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+        "generation": 1,
+        "paar": false,
+        "probe": true,
+        "region": "Bayern"
+      },
+      "pruefer": "Softwaretest",
+      "revision": "EC4-01",
+      "teile": [
+        {
+          "b": 0.15,
+          "e_gpa": 210.0,
+          "ersatz": "",
+          "flaeche": false,
+          "gelenke": [
+            false,
+            false
+          ],
+          "geschoss": "",
+          "gesperrt": false,
+          "grund": "",
+          "h": 0.3,
+          "id": "VT-01",
+          "loecher": [],
+          "material": "S235 · synthetisch",
+          "nu": 0.3,
+          "offen": "",
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "rolle": "Tragend",
+          "stahlprofil": {
+            "form": "Walz",
+            "gurt_mm": 10.7,
+            "innenradius_mm": 0.0,
+            "katalog": {
+              "bestaetigt": "sha256:8c5f34a905cee5a130a8dc6605f6db0b19106e1cc4a13ca7a1e0a3c6fcb746bf",
+              "iw_cm6": 125900.0,
+              "j_cm4": 19.91,
+              "quelle": "IPE 300 · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω"
+            },
+            "radius_mm": 15.0,
+            "steg_mm": 7.1
+          },
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wichte": 78.5
+        }
+      ],
+      "teilung": 4
+    },
+    "verbund": {
+      "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "land": "DE",
+      "norm": "DIN EN 1994-1-1:2010-12 + DIN EN 1994-1-1/NA:2010-12",
+      "parameter": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "probe": true,
+      "region": "Bayern",
+      "traeger": [
+        {
+          "abstand": 60.0,
+          "acc": 0.85,
+          "anteile": {
+            "0": {
+              "art": "Stahl",
+              "lang": null,
+              "zeile": "sha256:c7c43c95db8d548c297228d6565ae7f106cb0ced7d9c30a45f5c7a7e303903e8"
+            },
+            "1": {
+              "art": "Platte",
+              "lang": null,
+              "zeile": "sha256:bba4099185f0f737a609b684c0a285307ed4297a34563cf4ff693c54cfedf08f"
+            },
+            "2": {
+              "art": "Ausbau",
+              "lang": null,
+              "zeile": "sha256:357827b43a46e303468e5f0a9759ebd9b04a90604318e587b28c5ec07657b42f"
+            },
+            "3": {
+              "art": "Nutzlast",
+              "lang": 0.3,
+              "zeile": "sha256:32ceefd0ab9b364313d78cf15c716202e1b623b79fcd056320bf6ed64e698702"
+            }
+          },
+          "as_biegung": 200.0,
+          "as_oben": 600.0,
+          "bau": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "beton_limit": 16.0,
+          "betonwichte": 25.0,
+          "cot": 1.2,
+          "d": 16.0,
+          "deckung": 20.0,
+          "details": true,
+          "dicke": 8.0,
+          "duebel": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "ecm": 33000.0,
+          "fck": 30.0,
+          "fct": 2.9,
+          "frisch": 25.0,
+          "fu": 450.0,
+          "fy": 235.0,
+          "fyk": 500.0,
+          "gamma_g": 1.35,
+          "gamma_q": 1.5,
+          "gc": 1.5,
+          "gehalten": true,
+          "gestuetzt": false,
+          "gm": 1.0,
+          "gs": 1.15,
+          "gv_beton": 1.5,
+          "gv_stahl": 1.25,
+          "gzg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "h": 120.0,
+          "hoehe": 90.0,
+          "id": "VT-01",
+          "je_haelfte": 14,
+          "kopf": 26.0,
+          "kriechen": 2.0,
+          "lastbreite": 2.0,
+          "lasten": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "links": 1000.0,
+          "material": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "montage": 1.0,
+          "national": true,
+          "nu": 0.6,
+          "nutzung": true,
+          "platte": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "quer_d": 12.0,
+          "quer_s": 75.0,
+          "rand": 105.0,
+          "rechts": 1000.0,
+          "reihen": 2,
+          "rho_min": 0.001,
+          "schalung": 0.5,
+          "schwinden": 0.08,
+          "stahl_limit": 200.0,
+          "stahlwichte": 78.5,
+          "stand": "sha256:ab4264eb8c11c9b75e35e9ff62c04b80bffecd86c557cd7538a4f7c14d75f006",
+          "ueberhoehung": 0.0,
+          "unten": 26.0,
+          "v_anteil": 0.1,
+          "zulaessig": [
+            20.0,
+            24.0,
+            22.0,
+            20.0
+          ]
+        }
+      ]
+    },
+    "vorschlag": null
+  },
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "beispiel": false,
+    "digest": "sha256:8b2fc2a20b5c5a37cda287bdc0b7d4981537bb9b49116d1fa5765c771c0c0e4b",
+    "projekt_id": "struct-local-ec4-DE",
+    "revision": "Lokal"
+  }
+}
