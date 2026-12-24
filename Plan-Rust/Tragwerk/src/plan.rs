@@ -2,8 +2,7 @@
 //! Das Original wird nie als Fachentwurf verwendet oder verändert.
 pub(crate) mod bim;
 mod haus;
-#[cfg(test)]
-pub(crate) use haus::Geschoss;
+pub(crate) use haus::Geschoss; // STR-13: auch für den gesicherten Modellstand
 pub(crate) mod raumdaten;
 use crate::kplan;
 use serde::{Deserialize, Serialize};
@@ -23,7 +22,7 @@ pub struct Pt {
     pub x: f64,
     pub y: f64,
 }
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)] // STR-13: Deserialize
 pub struct Bauteil {
     pub token: String,
     pub fach: crate::bilanz::Quelle,
@@ -51,6 +50,10 @@ pub struct Plan {
     pub modell: Option<String>,
     pub pfad: Option<std::path::PathBuf>,
     pub bezug: Bezug,
+    /// STR-13: Der wirklich gelesene Stand, wenn er vom fachlich gültigen
+    /// `bezug` abweicht. Nur der Abgleich setzt ihn, nachdem er für das
+    /// Tragwerk denselben Prüfwert festgestellt hat.
+    pub gelesen: Option<Bezug>,
     pub teile: Vec<Bauteil>,
     pub ebenen: Vec<String>,
     pub geschosse: Vec<haus::Geschoss>,
@@ -164,6 +167,7 @@ impl Plan {
             name: "Eigenes Tragwerk".into(),
             modell: None,
             pfad: None,
+            gelesen: None,
             bezug,
             teile: vec![],
             geschosse: Vec::new(),
@@ -251,6 +255,7 @@ impl Plan {
             raumkennung: d["base"]["modelId"].as_str().unwrap_or_default().into(),
             modell: d["base"]["modelId"].as_str().map(String::from),
             pfad: None,
+            gelesen: None,
             name: "Campus Lindenhof".into(),
             bezug: Bezug {
                 projekt_id: d["base"]["projectId"].as_str().unwrap().into(),
@@ -481,6 +486,7 @@ impl Plan {
             raumkennung,
             modell: h.modell,
             pfad: None,
+            gelesen: None,
             name: meta.project,
             bezug: Bezug {
                 projekt_id: meta.uid,

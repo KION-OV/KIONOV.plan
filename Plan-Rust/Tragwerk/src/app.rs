@@ -6,6 +6,7 @@ mod fachzeichen;
 mod module;
 mod rahmen;
 mod raum;
+pub mod sicherung; // STR-13
 use crate::{
     ansicht::Ansicht,
     anzeige::*,

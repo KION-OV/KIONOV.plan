@@ -6,7 +6,7 @@ use eframe::egui::Context;
 use std::sync::atomic::AtomicBool;
 
 pub struct Arbeitsplatz {
-    app: App,
+    pub(super) app: App, // STR-13: für sicherung.rs
 }
 impl Arbeitsplatz {
     pub fn neu(c: &Context, bild: &Abbild, stop: &AtomicBool) -> Result<Self, String> {

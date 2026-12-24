@@ -41,7 +41,7 @@ pub(crate) fn aus_tragwerksabbild(a: &tragwerkskern::Abbild) -> Result<(Doc, Boo
 /// STR-10 · Der offene Stand als Abbild für den Tragwerkskern. Es entsteht
 /// keine Datei, und das Projekt bleibt unverändert.
 pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerkskern::Abbild> {
-    let m = BuildingModel::index(doc.clone(), book.clone())?;
+    let m = BuildingModel::index(doc.clone(), ohne_tragwerksstand(book))?; // STR-13
     let bild = abbild::Image::from_model(&m)?;
     let digest = bild.content();
     let rows = bild.rows.into_iter().map(|(token, r)| {
@@ -55,6 +55,35 @@ pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerkskern::A
         (token, zeile)
     });
     Ok(tragwerkskern::Abbild {
+        project: bild.project,
+        rows: rows.collect(),
+        nummer: 0,
+        digest,
+    })
+}
+/// STR-13 · Der Tragwerksstand gehört nicht zum Modell, das er beschreibt.
+/// Sonst änderte jedes Sichern den Prüfwert, an den er gebunden ist.
+fn ohne_tragwerksstand(book: &Book) -> Book {
+    let mut b = book.clone();
+    b.tragwerksstand = Default::default();
+    b
+}
+/// STR-13 · Der offene Stand für die Bibliothek `tragwerk`.
+pub(crate) fn tragwerksmodell(doc: &Doc, book: &Book) -> Result<::tragwerk::Abbild> {
+    let m = BuildingModel::index(doc.clone(), ohne_tragwerksstand(book))?;
+    let bild = abbild::Image::from_model(&m)?;
+    let digest = bild.content();
+    let rows = bild.rows.into_iter().map(|(token, r)| {
+        let zeile = ::tragwerk::Zeile {
+            floor: r.floor,
+            local: r.local,
+            class: r.class,
+            host: r.host,
+            payload: r.payload,
+        };
+        (token, zeile)
+    });
+    Ok(::tragwerk::Abbild {
         project: bild.project,
         rows: rows.collect(),
         nummer: 0,

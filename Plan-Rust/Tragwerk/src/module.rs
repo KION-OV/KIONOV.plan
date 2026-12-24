@@ -10,7 +10,10 @@ use std::{
     sync::{atomic::AtomicBool, Arc},
 };
 
+mod fortschreibung; // STR-13
 mod holzplatte;
+pub(crate) use fortschreibung::akten;
+pub use fortschreibung::{Vorfassung, MAX_VORFASSUNGEN};
 pub const BEWEHRUNG: usize = 34;
 pub const WERK: usize = 35;
 pub const AUSFUEHRUNG: usize = 36;
@@ -370,8 +373,15 @@ pub fn holzteil(s: &System, id: &str, p: &holzwerk::Plan) -> R<holzwerk::Teil> {
     )
 }
 pub fn pruefen(p: &Plan, s: &Stand) -> R<()> {
+    // STR-13: Ein gesicherter Modellstand dient nur dem Vergleich. Die
+    // Fachakten prüft der anschließende Abgleich am gelesenen Modell.
+    let nur_vergleich = !p.bezug.beispiel && !p.lokal() && p.pfad.is_none();
     if let Some(b) = &s.bewehrung {
-        b.daten.pruefen(&b.plan(p)?)?;
+        if nur_vergleich {
+            b.passt(p, "rebar-")?
+        } else {
+            b.daten.pruefen(&b.plan(p)?)?
+        }
         if b.abgleich.iter().any(|(name, v)| {
             !bewehrung::Bereich::ALLE.iter().any(|t| t.titel() == name)
                 || v.fachstand.is_empty()
@@ -382,7 +392,11 @@ pub fn pruefen(p: &Plan, s: &Stand) -> R<()> {
         }
     }
     if let Some(h) = &s.holzwerk {
-        h.daten.pruefen(&h.plan(p)?)?
+        if nur_vergleich {
+            h.passt(p, "timber-")?
+        } else {
+            h.daten.pruefen(&h.plan(p)?)?
+        }
     }
     if s.facharchiv.len() > 64
         || s.facharchiv.iter().any(|a| {
@@ -539,7 +553,11 @@ pub fn fremd(path: &Path) -> R<Option<usize>> {
     }
     let kopf: Kopf = serde_json::from_reader(f.take(192 * 1024 * 1024 + 1))
         .map_err(|e| format!("Fachentwurf nicht lesbar. {e}"))?;
-    match (kopf.format.as_str(), kopf.modul.as_str()) {
+    herkunft(&kopf.format, &kopf.modul)
+}
+/// STR-13: Fachbereich eines gespeicherten Entwurfs. `None` ist das Tragwerk.
+pub(crate) fn herkunft(format: &str, modul: &str) -> R<Option<usize>> {
+    match (format, modul) {
         ("kionov.fach/1", "struct") => Ok(None),
         ("kionov.fach/1" | "kionov.rebar/1", "rebar") => Ok(Some(BEWEHRUNG)),
         ("kionov.fach/1", "timber") => Ok(Some(WERK)),

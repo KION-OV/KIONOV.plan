@@ -137,6 +137,7 @@ mod treppen_ui;
 mod treppentest;
 mod tragangaben; // STR-01
 mod tragwerkslauf; // STR-10
+mod tragwerksstand; // STR-13
 mod trinkwasser; // SAN-01
 mod typen;
 mod typwahl;

@@ -54,7 +54,7 @@ struct Treppe {
     covered: usize,
     margin: f64,
 }
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)] // STR-13: Deserialize
 pub struct Geschoss {
     pub kennung: String,
     pub ffb: f64,
