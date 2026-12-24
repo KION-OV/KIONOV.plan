@@ -105,7 +105,32 @@ impl Bild {
             self.problem(teil, format!("{position} · Lage oder Durchmesser offen."));
             return None;
         }
-        self.segmente += punkte.len() - 1;
+        self.aufnehmen(teil, bereich, position, lage, d, punkte)
+    }
+    /// Stab ohne bekannte Lage im Raum, nur für Auszug und Stahlliste.
+    pub(crate) fn ohne_lage(
+        &mut self,
+        teil: &str,
+        bereich: Bereich,
+        position: String,
+        lage: Lage,
+        d: f64,
+    ) -> Option<&mut Linie> {
+        if !self.uebernommen || self.segmente >= 300000 {
+            return None;
+        }
+        self.aufnehmen(teil, bereich, position, lage, d, vec![])
+    }
+    fn aufnehmen(
+        &mut self,
+        teil: &str,
+        bereich: Bereich,
+        position: String,
+        lage: Lage,
+        d: f64,
+        punkte: Vec<P>,
+    ) -> Option<&mut Linie> {
+        self.segmente += punkte.len().saturating_sub(1).max(1);
         if self.segmente >= 300000 {
             self.gekuerzt = true;
             self.problem(
