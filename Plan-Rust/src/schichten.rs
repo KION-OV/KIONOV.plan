@@ -2,6 +2,7 @@
 //! Meter. Außen liegt wie im Gebäudeschnitt links der Achse von a nach b.
 //! Einfache L-Stöße auf Gehrung, T-Stöße bis an die durchgehende Wand.
 use crate::{
+    anschlusskante::{einbaulage, Einbaulage},
     detail::{Basis, Book, Spec},
     kern::{Doc, Item, Kind, Pt},
 };
@@ -55,27 +56,57 @@ impl Stueck {
 pub(crate) struct Rahmen {
     pub mitte: f64,
     pub halb: f64,
+    /// Seitlicher Abstand zwischen Rohbau und Stock.
     pub fuge: f64,
+    /// DET-05: Rohbau bis Stock am Sturz samt Aufsatzkasten und an der Sohlbank.
+    pub oben: f64,
+    pub unten: f64,
     pub vorsprung: f64,
     pub abschluss: f64,
     pub division: Option<crate::typen::familie::Division>,
 }
 impl Rahmen {
-    fn am_fenster(wand: &Spec, dicke: f64, profil: &Spec, breite: f64, hoehe: f64) -> Option<Self> {
+    fn am_fenster(
+        wand: &Spec,
+        dicke: f64,
+        profil: &Spec,
+        e: &Einbaulage,
+        breite: f64,
+        hoehe: f64,
+    ) -> Option<Self> {
         let r = profil.recess as f64 / 1000.;
-        let f = profil.frame as f64 / 1000.;
-        let g = profil.gap as f64 / 1000.;
-        if r + f > dicke - EPS || breite <= 2. * (g + 0.065) || hoehe <= 2. * (g + 0.065) {
+        // Ein Rahmenprofil, das über die Innenfläche hinausragt, meldet DET-02
+        // als Konflikt. Das Wandmodell behält dann den Rahmen aus dem Aufbau.
+        let f = if r + e.rahmentiefe > dicke - EPS {
+            profil.frame as f64 / 1000.
+        } else {
+            e.rahmentiefe
+        };
+        let g = e.fuge_seitlich;
+        let (oben, unten) = (e.fuge_oben + e.aufsatz, e.fuge_unten);
+        if r + f > dicke - EPS || breite <= 2. * (g + 0.065) || hoehe <= oben + unten + 0.13 {
             return None;
         }
         Some(Self {
             mitte: r + 0.5 * (f - dicke),
             halb: f * 0.5,
             fuge: g,
+            oben,
+            unten,
             vorsprung: profil.projection as f64 / 1000.,
-            abschluss: (profil.gap + profil.overlap).max(wand.inside) as f64 / 1000.,
+            abschluss: (g + e.anschlag_seitlich).max(wand.inside as f64 / 1000.),
             division: None,
         })
+    }
+    /// Teilung der Fensterfamilie. Sie rechnet mit einer umlaufenden Fuge,
+    /// abweichende Fugen oben und unten ändern nur die Glashöhe.
+    fn teilung(&self, o: &Item, book: &Book) -> Option<crate::typen::familie::Division> {
+        let mut d = book.types.division(o, self.fuge)?;
+        let mehr = self.oben + self.unten - 2. * self.fuge;
+        if mehr != 0. {
+            d.height -= mehr;
+        }
+        (d.height > 0.).then_some(d)
     }
 }
 /// Auch beim IFC-Export gilt die im Wandmodell wirksame Fuge. Zu kleine
@@ -86,14 +117,10 @@ pub(crate) fn rahmen_an(w: &Item, b: &Book, o: &Item) -> Option<Rahmen> {
     }
     let achse = Achse::neu(w, b)?;
     let spec = achse.spec.as_ref()?;
-    let mut r = Rahmen::am_fenster(
-        spec,
-        w.thick,
-        b.windows.get(&o.id).unwrap_or(spec),
-        o.a.dist(o.b),
-        o.height,
-    )?;
-    r.division = b.types.division(o, r.fuge);
+    let profil = b.windows.get(&o.id).unwrap_or(spec);
+    let e = einbaulage(b, o.id, w.id, profil);
+    let mut r = Rahmen::am_fenster(spec, w.thick, profil, &e, o.a.dist(o.b), o.height)?;
+    r.division = r.teilung(o, b);
     Some(r)
 }
 #[derive(Default)]
@@ -447,36 +474,54 @@ impl Wand {
         }
         if let Some(s) = &w.spec {
             for o in ausschnitte.iter().filter(|o| o.item.kind == Kind::Window) {
-                r.anschlag(w, o, book.windows.get(&o.item.id).unwrap_or(s));
+                let profil = book.windows.get(&o.item.id).unwrap_or(s);
+                r.anschlag(w, o, profil, &einbaulage(book, o.item.id, w.wand.id, profil));
                 if let Some(q) = r.rahmen.get_mut(&o.item.id) {
-                    q.division = book.types.division(o.item, q.fuge);
+                    q.division = q.teilung(o.item, book);
                 }
             }
         }
         r
     }
-    fn anschlag(&mut self, w: &Achse<'_>, o: &Ausschnitt<'_>, s: &Spec) {
+    fn anschlag(&mut self, w: &Achse<'_>, o: &Ausschnitt<'_>, s: &Spec, einbau: &Einbaulage) {
         let Some(wand) = &w.spec else { return };
         let r = s.recess as f64 / 1000.;
-        let f = s.frame as f64 / 1000.;
-        let g = s.gap as f64 / 1000.;
-        let Some(rahmen) =
-            Rahmen::am_fenster(wand, w.wand.thick, s, o.rechts - o.links, o.oben - o.unten)
-        else {
+        let Some(rahmen) = Rahmen::am_fenster(
+            wand,
+            w.wand.thick,
+            s,
+            einbau,
+            o.rechts - o.links,
+            o.oben - o.unten,
+        ) else {
             return;
         };
+        let f = 2. * rahmen.halb;
         self.rahmen.insert(o.item.id, rahmen);
         // Wie im D02/D03: 3 mm Dichtband am Rahmen bleiben frei. Die beiden
         // Wangen enden unter dem Sturz, dessen Material nur einmal zählt.
-        let h = g + s.overlap as f64 / 1000.;
-        let putz = (wand.outside as f64 / 1000.).min(h * 0.46).min(0.009);
-        let innen = (wand.inside as f64 / 1000.).min(g + 0.010);
-        for (lage, d, e, von, bis, max) in [
-            (Lage::Daemmung, 0., r - 0.003, 0., h - putz, h),
-            (Lage::Aussen, 0., r - 0.003, h - putz, h, h),
-            (Lage::Innen, r + f, w.wand.thick, 0., innen, innen),
-        ] {
-            let mut teil = |x, y, unten, oben, im_plan| {
+        // DET-05: Seiten und Sturz mit ihrer eigenen Fuge und ihrem Anschlag.
+        let streifen = |g: f64, anschlag: f64| {
+            let h = g + anschlag;
+            let putz = (wand.outside as f64 / 1000.).min(h * 0.46).min(0.009);
+            let innen = (wand.inside as f64 / 1000.).min(g + 0.010);
+            [(0., h - putz, h), (h - putz, h, h), (0., innen, innen)]
+        };
+        let seiten = streifen(einbau.fuge_seitlich, einbau.anschlag_seitlich);
+        let sturz = streifen(einbau.fuge_oben, einbau.anschlag_oben);
+        let lagen = [
+            (Lage::Daemmung, 0., r - 0.003),
+            (Lage::Aussen, 0., r - 0.003),
+            (Lage::Innen, r + f, w.wand.thick),
+        ];
+        for (i, (lage, d, e)) in lagen.into_iter().enumerate() {
+            let (von, bis, _) = seiten[i];
+            let (sturz_von, sturz_bis, max) = sturz[i];
+            let mut teil = |x: f64, y: f64, unten: f64, oben: f64, im_plan: bool| {
+                // Ohne Fuge und Anschlag bleibt kein Streifen.
+                if y - x <= EPS || oben - unten <= EPS {
+                    return;
+                }
                 self.teile.push(Stueck {
                     tuer: None,
                     polygon: [w.pos(x, d), w.pos(y, d), w.pos(y, e), w.pos(x, e)],
@@ -489,7 +534,7 @@ impl Wand {
             };
             teil(o.links + von, o.links + bis, o.unten, o.oben - max, true);
             teil(o.rechts - bis, o.rechts - von, o.unten, o.oben - max, true);
-            teil(o.links, o.rechts, o.oben - bis, o.oben - von, false);
+            teil(o.links, o.rechts, o.oben - sturz_bis, o.oben - sturz_von, false);
         }
     }
     // Außenbänder vor einer vorhandenen Plattenkante. Die Plattengeometrie
@@ -1033,6 +1078,8 @@ pub(crate) fn vorschau(doc: &Doc, book: &Book, b: &Basis, s: &Spec) -> Vec<Menge
     details.walls = book.walls.clone();
     details.windows = book.windows.clone();
     details.house = book.house.clone();
+    details.oeffnungen = book.oeffnungen.clone(); // DET-05
+    details.freiraeume = book.freiraeume.clone();
     if let Some(w) = d.items.iter_mut().find(|v| v.id == b.wall) {
         w.thick = s.total() as f64 / 1000.
     }

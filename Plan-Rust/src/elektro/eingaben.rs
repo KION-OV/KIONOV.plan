@@ -18,6 +18,23 @@ pub(super) struct Felder {
     /// Quelle zur Leistung oder zum Faktor von Verbrauchern.
     pub wertquelle: String,
     pub wertstand: String,
+    /// ELT-05: Leitungstyp, Querschnitt und Verlegeart.
+    pub leitung: [Angabefeld; 3],
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Angabefeld {
+    pub text: String,
+    pub quelle: String,
+    pub stand: String,
+}
+impl Angabefeld {
+    fn aus(a: Option<&Angabe>) -> Self {
+        a.map_or_else(Self::default, |a| Self {
+            text: a.text.clone(),
+            quelle: a.quelle.clone(),
+            stand: a.stand.clone(),
+        })
+    }
 }
 impl Felder {
     pub fn fuer(a: &Auswahl, e: &Elektro) -> Self {
@@ -32,6 +49,17 @@ impl Felder {
             }),
             Auswahl::Kreis(nr) => e.kreise.get(nr).and_then(|k| {
                 f.name = k.name.clone();
+                let l = &k.leitung;
+                let querschnitt = l.querschnitt.as_ref().map(|b| Angabefeld {
+                    text: b.wert.to_string().replace('.', ","),
+                    quelle: b.quelle.clone(),
+                    stand: b.stand.clone(),
+                });
+                f.leitung = [
+                    Angabefeld::aus(l.typ.as_ref()),
+                    querschnitt.unwrap_or_default(),
+                    Angabefeld::aus(l.verlegeart.as_ref()),
+                ];
                 k.gleichzeitigkeit.as_ref()
             }),
             Auswahl::Verbraucher(key) => {
@@ -170,6 +198,7 @@ pub(super) fn sprung(ui: &mut Ui, pending: bool, ziel: Ziel, folge: &mut Folge) 
     let text = match ziel {
         Ziel::Bauteil(..) => "Im Grundriss zeigen",
         Ziel::Netzpunkt(_) => "Im Leitungsnetz zeigen",
+        Ziel::Strecke(_) => "Strecke zeigen",
     };
     if ui
         .add_enabled(!pending, Button::new(text))

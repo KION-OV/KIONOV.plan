@@ -1,7 +1,7 @@
 //! Bezug zu den Wandformen aus BIM-10: schräge Laibung, geneigter Wandkopf,
 //! Bogenwand und Anlauf. Die Wandform bleibt bei der Wand gespeichert, hier
 //! wird sie nur gelesen.
-use super::{kennung, komma, masse, Ausstattung, Kastenlage, Lage, Masse, Wandseite, R};
+use super::{kennung, komma, masse_mit, Ausstattung, Kastenlage, Lage, Masse, Wandseite, R};
 use crate::baukoerper::wandform::Wall;
 use crate::detail::Book;
 use crate::kern::{Doc, Item};
@@ -56,11 +56,13 @@ pub(crate) fn laibung(book: &Book, item: &Item, wand: &Item, a: &Ausstattung) ->
     }
 }
 
-/// Maße wie `masse`, zusätzlich mit der Laibung der Wandform: Fensterläden
-/// schlagen an der äußeren Laibungskante an und teilen sich die äußere
-/// Öffnungsbreite.
+/// Maße wie `masse`, zusätzlich mit den Freiräumen am Stock und der Laibung
+/// der Wandform: Fensterläden schlagen an der äußeren Laibungskante an und
+/// teilen sich die äußere Öffnungsbreite.
 pub(crate) fn masse_an(book: &Book, item: &Item, wand: &Item, a: &Ausstattung) -> Masse {
-    let mut m = masse(item, a);
+    // DET-05: Eingegebene Freiräume gehen vor die Fugen des Rahmenprofils.
+    let typ = [a.rahmen.fuge, a.rahmen.fuge, a.rahmen.fuge_unten];
+    let mut m = masse_mit(item, a, crate::anschlusskante::fugen(book, item.id, typ));
     m.laibung = laibung(book, item, wand, a);
     if let Some((anzahl, mass)) = &mut m.laden {
         let breite = m.rohbau[0] + m.laibung[0] + m.laibung[1];

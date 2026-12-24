@@ -746,8 +746,10 @@ impl File {
         let offset = frame.map_or(0., |r| -r.mitte);
         let gap = frame.map_or(0., |r| r.fuge);
         let frame_width = width - 2. * gap;
-        let frame_height = h - 2. * gap;
-        let pos = self.place(at, 0., offset, gap, None);
+        // DET-05: Sohlbank und Sturz haben eigene Fugen.
+        let (bottom, top) = frame.map_or((0., 0.), |r| (r.unten, r.oben));
+        let frame_height = h - bottom - top;
+        let pos = self.place(at, 0., offset, bottom, None);
         let division = frame.and_then(|p| p.division);
         let f = division.map_or(
             0.065_f64.min(frame_width * 0.2).min(frame_height * 0.19),
@@ -876,18 +878,25 @@ impl File {
             ]);
         }
         if window {
+            // DET-05: Weicht der Abstand oben oder unten ab, steht er eigens da.
+            let einbau = crate::anschlusskante::einbaulage(book, id, w.id, &props);
+            for (name, abstand) in [("FrameOffsetBottom", bottom), ("FrameOffsetTop", top)] {
+                if (abstand - gap).abs() > 1e-9 {
+                    data.push((name, length(abstand)));
+                }
+            }
             data.extend([
                 ("FrameRecess", length(props.recess as f64 / 1000.)),
-                ("InstallationGap", length(props.gap as f64 / 1000.)),
+                ("InstallationGap", length(einbau.fuge_seitlich)),
                 ("ModeledInstallationGap", length(gap)),
                 ("FrameOuterWidth", length(frame_width)),
                 ("FrameOuterHeight", length(frame_height)),
-                ("FrameBottom", length(o.sill + gap)),
+                ("FrameBottom", length(o.sill + bottom)),
                 (
                     "InstallationDetailAvailable",
                     format!("IFCBOOLEAN(.{}.)", if frame.is_some() { "T" } else { "F" }),
                 ),
-                ("Overlap", length(props.overlap as f64 / 1000.)),
+                ("Overlap", length(einbau.anschlag_seitlich)),
                 ("GlazingThickness",length(props.glass as f64/1000.)),
                 ("SillProjection",length(props.projection as f64/1000.)),
                 ("SillSlopeDegrees",format!("IFCREAL({})",real(props.slope as f64))),

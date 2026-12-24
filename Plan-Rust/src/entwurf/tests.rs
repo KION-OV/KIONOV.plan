@@ -333,3 +333,28 @@ fn h1_ausbau_podest_und_grube() {
     crate::baukoerper::ausbau::dialog::package(&d, &mut b).unwrap();
     b.volumes.validate_levels(&b).unwrap();
 }
+
+/// DET-05: Das Haus aus dem Geschossentwurf übernimmt Ausstattung und
+/// Freiräume der Fenster in das kopierte Obergeschoss.
+#[test]
+fn hausaufbau_kopiert_ausstattung_und_freiraeume() {
+    use crate::anschlusskante::{Befehl, Freiraum};
+    let mut plan = blank();
+    let brief = varianten::Brief::parse(varianten::EXAMPLE).unwrap();
+    let floor = varianten::generate(&brief, 12., 9.).unwrap().remove(0).floor;
+    floor.build(&plan, None, [0., 0.]).unwrap().apply(&mut plan).unwrap();
+    let fenster = plan.doc.items.iter().find(|i| i.kind == crate::kern::Kind::Window).unwrap().id;
+    let bauart = crate::oeffnung::standard(crate::kern::Kind::Window);
+    let a = crate::oeffnung::vorlage(bauart).unwrap().ausstattung();
+    plan.book.oeffnungen.0.insert(fenster, a);
+    let freiraum = Freiraum { fuge_unten: Some(35.), quelle: "Synthetisch".into(), ..Freiraum::default() };
+    let (book, _, _) = Befehl::Setzen { teil: fenster, freiraum }.anwenden(&plan.doc, &plan.book).unwrap();
+    let (_, haus) = crate::ebenen::aufbau::prepare(&plan.doc, &book, Default::default()).unwrap();
+    let og = &haus.house.as_ref().unwrap().levels[2].plan;
+    let kopien: Vec<u32> = og.items.iter().map(|i| i.id).filter(|id| haus.freiraeume.zu(*id).is_some()).collect();
+    assert_eq!(kopien.len(), 1);
+    assert_ne!(kopien[0], fenster);
+    assert_eq!(haus.freiraeume.zu(kopien[0]), book.freiraeume.zu(fenster));
+    assert_eq!(haus.oeffnungen.zu(kopien[0]), book.oeffnungen.zu(fenster));
+    assert_eq!(haus.freiraeume.zu(fenster), book.freiraeume.zu(fenster));
+}

@@ -269,3 +269,67 @@ fn unsichere_wand_ohne_eindeutige_fuellung_oder_geschoss_bleibt_referenz() {
         }
     }
 }
+const FUSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/Test/IFC-08/Gebaeude-Fuss.ifc");
+#[test]
+fn fussdatei_laesst_sich_speichern_und_wieder_oeffnen() {
+    let mut p = Plan::new(&Context::default());
+    let model = load_path(FUSS, &AtomicBool::new(false)).unwrap();
+    assert_eq!(model.unit, "ft");
+    let mut settings = p.book.references.clone();
+    settings.sources[1] = Some(Source {
+        path: FUSS.into(),
+        fingerprint: model.fingerprint.clone(),
+        unit: model.unit.clone(),
+        alignment: Alignment::default(),
+    });
+    let e = Editor {
+        open: true,
+        settings,
+        base: Some((p.doc.clone(), p.book.clone())),
+        models: [None, Some(model)],
+        slot: 1,
+        ..Default::default()
+    };
+    p.finish_references(&e).unwrap();
+    let saved = crate::detail::encode(&p.doc, &p.book);
+    let (doc, book) = crate::detail::decode(saved.as_bytes()).unwrap();
+    assert_eq!(doc, p.doc);
+    assert_eq!(book.references, e.settings);
+    // Mit dem gespeicherten Verweis dieselbe Datei erneut laden.
+    let src = book.references.sources[1].as_ref().unwrap();
+    let again = load_path(&src.path, &AtomicBool::new(false)).unwrap();
+    assert_eq!(again.fingerprint, src.fingerprint);
+    assert_eq!(again.unit, src.unit);
+}
+#[test]
+fn jede_lesbare_laengeneinheit_ist_speicherbar() {
+    let fuss = include_str!("../../Test/IFC-08/Gebaeude-Fuss.ifc");
+    let mut settings = References::default();
+    for (name, faktor, kurz) in [
+        ("FOOT", "0.3048", "ft"),
+        ("INCH", "0.0254", "in"),
+        ("YARD", "0.9144", "yd"),
+        ("US SURVEY FOOT", "0.3048006096012192", "US-ft"),
+    ] {
+        let text = fuss
+            .replace("'FOOT'", &format!("'{name}'"))
+            .replace("(0.3048)", &format!("({faktor})"));
+        let model = load(&text);
+        assert_eq!(model.unit, kurz);
+        settings.sources[0] = Some(Source {
+            path: "Fremd.ifc".into(),
+            fingerprint: model.fingerprint,
+            unit: model.unit,
+            alignment: Alignment::default(),
+        });
+        settings.validate().unwrap();
+    }
+    for unit in ["m", "mm", "cm", "dm", "km"] {
+        settings.sources[0].as_mut().unwrap().unit = unit.into();
+        settings.validate().unwrap();
+    }
+    for unit in ["", "mi", "FT", "ft\n", "Fuß"] {
+        settings.sources[0].as_mut().unwrap().unit = unit.into();
+        assert!(settings.validate().is_err(), "{unit:?}");
+    }
+}

@@ -26,7 +26,7 @@ pub(in crate::raum) fn aperture(o: &Item, half: f32, pos: Option<crate::schichte
         o.kind == Kind::Window,
         o.sill > 0.04,
         dims,
-        pos.map(|p| [p.mitte, p.halb, p.fuge, p.vorsprung, p.abschluss].map(quant)),
+        pos.map(|p| [p.mitte, p.halb, p.fuge, p.oben, p.unten, p.vorsprung, p.abschluss].map(quant)),
         pos.and_then(|p| p.division)
             .map(|d| [d.rim, d.post, d.from_frame, d.left, d.right, d.height].map(quant)),
     )

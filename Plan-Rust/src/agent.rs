@@ -4,11 +4,11 @@ use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
+pub(crate) mod fachauftraege; // KI-10
 mod kontext;
 mod versatz;
 #[cfg(test)]
 mod versatztest;
-pub(crate) use kontext::FULL_ITEMS;
 #[cfg(test)]
 mod kontexttest;
 use kontext::Kontext;

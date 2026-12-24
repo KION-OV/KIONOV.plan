@@ -8,6 +8,7 @@ use super::{
     kurz,
     modell::{Modell, Objekt},
     vergleich,
+    wert::Vorgabe,
 };
 use std::{
     collections::BTreeMap,
@@ -207,12 +208,17 @@ fn spezifikation(
     }
     let mut regeln = Vec::new();
     for (i, r) in spec.regeln.iter().enumerate() {
-        if let Forderung::NichtUnterstuetzt { grund, .. } = &r.forderung {
+        let grund = match &r.forderung {
+            Forderung::NichtUnterstuetzt { grund, .. } => Some(grund.clone()),
+            Forderung::TeilVon { klasse, .. } => unbrauchbar(lauf.modell, klasse, &mut e.hinweise),
+            _ => None,
+        };
+        if let Some(grund) = grund {
             lauf.melden(
                 &mut e,
                 (nr, Some(i)),
                 None,
-                (Stand::NichtUnterstuetzt, grund.clone()),
+                (Stand::NichtUnterstuetzt, grund),
             );
         } else {
             regeln.push((i, r));
@@ -305,6 +311,9 @@ fn nicht_pruefbar(modell: &Modell, f: &Forderung, hinweise: &mut Vec<String>) ->
     let name = match f {
         Forderung::NichtUnterstuetzt { grund, .. } => return vec![grund.clone()],
         Forderung::Klasse { name, .. } => name,
+        Forderung::TeilVon { klasse, .. } => {
+            return unbrauchbar(modell, klasse, hinweise).into_iter().collect()
+        }
         _ => return Vec::new(),
     };
     let mut gruende = Vec::new();
@@ -314,30 +323,33 @@ fn nicht_pruefbar(modell: &Modell, f: &Forderung, hinweise: &mut Vec<String>) ->
             kurz(k)
         ));
     }
-    if let Some(werte) = name.einzelwerte() {
-        let mut brauchbar = false;
-        let mut unbekannt = Vec::new();
-        for w in &werte {
-            match modell.abstrakt(w) {
-                Some(false) => brauchbar = true,
-                Some(true) => unbekannt.push(format!(
-                    "{} ist nur ein Oberbegriff. IDS verlangt die genaue Klasse.",
-                    kurz(w)
-                )),
-                None => unbekannt.push(format!(
-                    "Die Klasse {} gibt es im Schema {} nicht.",
-                    kurz(w),
-                    kurz(&modell.schema)
-                )),
-            }
-        }
-        if brauchbar {
-            hinweise.extend(unbekannt.into_iter().take(4));
-        } else {
-            gruende.extend(unbekannt.into_iter().take(1));
+    gruende.extend(unbrauchbar(modell, name, hinweise));
+    gruende
+}
+/// Grund, falls keine der genannten Klassen im Schema der Datei vorkommen kann.
+/// Trifft das nur auf einen Teil zu, steht es in den Hinweisen.
+fn unbrauchbar(modell: &Modell, name: &Vorgabe, hinweise: &mut Vec<String>) -> Option<String> {
+    let mut brauchbar = false;
+    let mut unbekannt = Vec::new();
+    for w in name.einzelwerte()? {
+        match modell.abstrakt(w) {
+            Some(false) => brauchbar = true,
+            Some(true) => unbekannt.push(format!(
+                "{} ist nur ein Oberbegriff. IDS verlangt die genaue Klasse.",
+                kurz(w)
+            )),
+            None => unbekannt.push(format!(
+                "Die Klasse {} gibt es im Schema {} nicht.",
+                kurz(w),
+                kurz(&modell.schema)
+            )),
         }
     }
-    gruende
+    if brauchbar {
+        hinweise.extend(unbekannt.into_iter().take(4));
+        return None;
+    }
+    unbekannt.into_iter().next()
 }
 
 enum Gilt {

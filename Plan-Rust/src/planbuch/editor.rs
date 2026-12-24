@@ -227,6 +227,30 @@ impl Editor {
                     .suffix(" mm"),
             );
         });
+        // DET-05: Derselbe Anschluss auf sechs Blättern, 1:100 bis 1:1.
+        let quelle = v.source;
+        if quelle.fensteranschluss()
+            && ui
+                .small_button(m.t(
+                    "In sechs Maßstäben",
+                    "In sei scale",
+                    "At six scales",
+                    "À six échelles",
+                ))
+                .on_hover_text(m.t(
+                    "Legt sechs Blätter von 1:100 bis 1:1 an. Alle lesen dieselben Maße.",
+                    "Crea sei tavole da 1:100 a 1:1 con le stesse misure.",
+                    "Adds six sheets from 1:100 to 1:1 with the same dimensions.",
+                    "Crée six feuilles de 1:100 à 1:1 avec les mêmes cotes.",
+                ))
+                .clicked()
+        {
+            match self.draft.detailreihe(doc, b, quelle) {
+                Ok(ix) => self.select(ix, 0),
+                Err(e) => self.message = e,
+            }
+            return;
+        }
         if ui
             .small_button(m.t(
                 "Ansicht entfernen",

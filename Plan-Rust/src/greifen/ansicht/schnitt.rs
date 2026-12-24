@@ -99,13 +99,14 @@ pub(super) fn section(p: &Painter, v: Projection, b: &Basis, q: Size, layers: &W
     let gap = b.gap;
     let offset = b.recess;
     let half = b.frame;
-    let lo = q.sill + gap;
-    let top = q.head() - gap;
+    let [unten, oben] = b.gaps; // DET-05
+    let lo = q.sill + unten;
+    let top = q.head() - oben;
     let division = layers.rahmen.get(&b.original.id).and_then(|r| r.division);
     let frame = division.map_or(
         0.065_f64
             .min(0.2 * (q.width - 2. * gap))
-            .min(0.19 * (q.height - 2. * gap)),
+            .min(0.19 * (q.height - unten - oben)),
         |v| v.rim,
     );
     if b.original.kind == Kind::Window {
@@ -213,12 +214,13 @@ pub(super) fn plan(p: &Painter, v: Projection, b: &Basis, q: Size, layers: &Wand
         let half = face.map_or((b.wall.thick * 0.5).min(0.055), |s| s.halb);
         let mid = face.map_or(0., |s| s.mitte);
         let gap = face.map_or(0., |s| s.fuge);
+        let hoch = face.map_or(0., |s| s.oben + s.unten);
         let color = if selected { TEAL } else { DARK };
         let at = |x, y| v.at(x, mid + y, 0.);
         let width = (r - l - 2. * gap).max(0.);
         let h = if selected { q.height } else { i.height };
         let division = face.and_then(|r| r.division);
-        let f = division.map_or(0.065f64.min(width * 0.2).min((h - 2. * gap) * 0.19), |v| {
+        let f = division.map_or(0.065f64.min(width * 0.2).min((h - hoch) * 0.19), |v| {
             v.rim
         });
         for x in [l + gap, r - gap - f] {
@@ -288,6 +290,7 @@ pub(super) fn front(p: &Painter, v: Projection, b: &Basis, q: Size, layers: &Wan
         let frame = layers.rahmen.get(&i.id);
         let chosen = i.id == b.original.id;
         let gap = frame.map_or(0., |s| s.fuge);
+        let (unten, oben) = frame.map_or((0., 0.), |s| (s.unten, s.oben));
         let [l, r] = if chosen {
             [q.left, q.right()]
         } else {
@@ -298,23 +301,23 @@ pub(super) fn front(p: &Painter, v: Projection, b: &Basis, q: Size, layers: &Wan
         let color = if chosen { TEAL } else { FAINT };
         let win = i.kind == Kind::Window;
         let w = r - l - 2. * gap;
-        let h = hi - lo - 2. * gap;
+        let h = hi - lo - unten - oben;
         let division = frame.and_then(|r| r.division);
         let border = division.map_or(0.065f64.min(w * 0.2).min(h * 0.19), |v| v.rim);
         layer(p, v, [l, lo], [r, hi], Color32::WHITE, INK, false);
         layer(
             p,
             v,
-            [l + gap, lo + gap],
-            [r - gap, hi - gap],
+            [l + gap, lo + unten],
+            [r - gap, hi - oben],
             color,
             color,
             false,
         );
         let a = l + gap + border;
         let c = r - gap - border;
-        let bottom = lo + gap + if win { border } else { 0. };
-        let top = hi - gap - border;
+        let bottom = lo + unten + if win { border } else { 0. };
+        let top = hi - oben - border;
         layer(
             p,
             v,

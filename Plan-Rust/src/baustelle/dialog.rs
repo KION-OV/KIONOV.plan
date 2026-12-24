@@ -186,7 +186,7 @@ impl Editor {
         });
         ui.separator();
         if self.tab == 3 && !self.confirm_close {
-            let command = self.module.show(ui, b, h);
+            let command = self.module.show(ui, d, b, h);
             if !self.error.is_empty() {
                 ui.label(txt(&self.error).color(RED));
             } else {
@@ -368,6 +368,30 @@ impl Editor {
         self.message = "Kennungen geprüft. Inhalt vor der Übernahme fachlich prüfen.".into();
         Ok(())
     }
+    /// STR-01 · Sprung zum Bauteil oder Angabe aus der Liste für STRUCT.
+    fn tragangabe(
+        &mut self,
+        w: crate::tragangaben::Wunsch,
+        p: &mut Plan,
+    ) -> Result<(), String> {
+        use crate::tragangaben::Wunsch;
+        match w {
+            Wunsch::Uebernehmen(a) => {
+                let text = a.ausfuehren(p)?;
+                self.message = format!("{text}. Vor dem Auftrag speichern.");
+                self.module.tragangaben.uebernommen();
+            }
+            Wunsch::Zeigen(_) if self.pending() => {
+                return Err("Vor dem Sprung den offenen Eingang abschließen.".into())
+            }
+            Wunsch::Zeigen(key) => {
+                p.tragangabe_zeigen(&key)?;
+                self.open = false;
+                self.weiter = true;
+            }
+        }
+        Ok(())
+    }
     fn process(&mut self, action: Action, p: &mut Plan) -> Result<bool, String> {
         if matches!(action, Action::None) {
             return Ok(false);
@@ -375,6 +399,8 @@ impl Editor {
         self.error.clear();
         self.message.clear();
         match action {
+            // STR-01: Tragangaben brauchen kein Auftragsregister.
+            Action::Module(fachmodule::Command::Tragangabe(w)) => self.tragangabe(w, p)?,
             Action::Module(command) => self.message = self.module.process(command, p)?,
             Action::Prepare => {
                 if p.book.sheets.site_last().is_none() {

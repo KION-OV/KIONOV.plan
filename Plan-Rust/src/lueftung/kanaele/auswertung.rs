@@ -1,0 +1,329 @@
+//! Lesbare Auswertung eines Strangs aus dem Rechenstand: Zeilen je
+//! Teilstrecke und Auslass sowie Befunde mit Ort. Hier wird nichts gerechnet.
+//! Ohne gültiges Ergebnis bleibt die Zeile offen und nennt den Grund.
+use super::aufbau::{aufbau, fname, pname, sname};
+use super::netz::Lage;
+use super::rechnen::VERFAHREN;
+use super::*;
+use crate::lueftung::bilanz::{klartext, meldung, warnungen};
+use crate::rechnung::Rechenstand;
+
+const VERLAUF: &str = "Verlauf im Leitungsnetz prüfen";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Ort {
+    Strang,
+    Strecke(u32),
+    Punkt(u32),
+}
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Befund {
+    pub ort: Ort,
+    /// Sperrt ein Ergebnis. Sonst ein Hinweis.
+    pub offen: bool,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Kanalzeile {
+    pub id: u32,
+    /// Punkte in Strömungsrichtung.
+    pub enden: [u32; 2],
+    pub namen: [String; 2],
+    pub laenge: f64,
+    pub form: Option<String>,
+    /// Flächen in m²
+    pub flaeche: Option<f64>,
+    pub frei: Option<f64>,
+    /// Luftmenge in m³/h
+    pub menge: Option<f64>,
+    /// Geschwindigkeit in m/s
+    pub v: Option<f64>,
+    /// Druckverluste in Pa
+    pub reibung: Option<f64>,
+    pub einzel: Option<f64>,
+    pub gesamt: Option<f64>,
+    pub offen: Option<String>,
+    pub quellen: Vec<String>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Auslasszeile {
+    pub id: u32,
+    pub name: String,
+    pub raum: Option<String>,
+    pub menge: Option<f64>,
+    /// Quelle einer eigenen Luftmenge.
+    pub quelle: Option<String>,
+    /// Druckverlust vom Gerät bis hierher in Pa.
+    pub verlust: Option<f64>,
+    pub offen: Option<String>,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Auswertung {
+    pub strang: String,
+    pub name: String,
+    pub zuluft: bool,
+    pub strecken: Vec<Kanalzeile>,
+    pub auslaesse: Vec<Auslasszeile>,
+    pub befunde: Vec<Befund>,
+}
+
+impl Auswertung {
+    /// Rechnet geänderte Schritte neu und liest das Ergebnis.
+    pub fn neu(lage: &Lage, strang: &str, l: &Lueftung, stand: &mut Rechenstand) -> R<Self> {
+        let netz = lage
+            .netz(strang)
+            .ok_or_else(|| format!("Den Strang {strang} gibt es nicht."))?;
+        let k = &l.kanaele;
+        let a = aufbau(lage, netz, l);
+        stand.uebernehme(a.modell)?;
+        stand.rechne(VERFAHREN)?;
+        let stand = &*stand;
+
+        let mut namen: BTreeMap<String, String> = BTreeMap::new();
+        for r in &lage.modell.raeume {
+            namen.insert(r.kurz.clone(), r.name.clone());
+        }
+        for (id, p) in lage.netze.iter().flat_map(|n| &n.punkte) {
+            namen.insert(pname(*id), format!("{} (Punkt {id})", p.name));
+        }
+        namen.extend(netz.strecken.keys().map(|s| (sname(*s), s.to_string())));
+
+        let mut out = Self {
+            strang: netz.kennung.clone(),
+            name: netz.name.clone(),
+            zuluft: netz.zuluft,
+            ..Default::default()
+        };
+        let mut befunde: Vec<Befund> = Vec::new();
+        let mut befund = |ort: Ort, offen: bool, text: String| {
+            befunde.push(Befund { ort, offen, text });
+        };
+        if let Err(e) = &a.baum {
+            befund(Ort::Strang, true, format!("{} · {e}", netz.name));
+        }
+
+        let mut leer = Vec::new();
+        for (id, s) in &netz.strecken {
+            let n = sname(*id);
+            let kanal = k.strecken.get(id);
+            // Formteilnamen gelten nur innerhalb ihrer Strecke.
+            let mut hier = namen.clone();
+            for (nr, f) in kanal.into_iter().flat_map(|k| &k.formteile) {
+                hier.insert(fname(*nr), format!("„{}“", f.name));
+            }
+            let klar = |t: &str| klartext(t, &hier);
+            let mut offen: Option<String> = None;
+            for art in ["querschnitt", "luft", "geschwindigkeit", "druck"] {
+                let schritt = format!("{art}_{n}");
+                if let Some((t, eigen)) = meldung(stand, &schritt) {
+                    let t = klar(&t);
+                    if eigen && kanal.is_some() {
+                        befund(Ort::Strecke(*id), true, format!("Strecke {id} · {t}"));
+                    }
+                    offen.get_or_insert(t);
+                }
+                for t in warnungen(stand, &schritt) {
+                    let text = format!("Strecke {id} · {}", klar(&t));
+                    befund(Ort::Strecke(*id), false, text);
+                }
+            }
+            if kanal.is_none() {
+                leer.push(*id);
+            }
+            let w = |name: &str| stand.wert(&name.replace('#', &n));
+            let (von, nach) = if netz.zuluft {
+                (s.von, s.nach)
+            } else {
+                (s.nach, s.von)
+            };
+            let pn = |p: u32| {
+                netz.punkte
+                    .get(&p)
+                    .map_or("", |p| p.name.as_str())
+                    .to_string()
+            };
+            let mut quellen = Vec::new();
+            if let Some(kanal) = kanal {
+                if let Some(i) = &kanal.innen {
+                    quellen.push(format!("Innenmaß: {}", i.beleg.stand()));
+                    let kleinste = s.aussen[0].min(s.aussen[1]);
+                    let zu_gross = match i.form {
+                        Querschnitt::Rund { d } => d > kleinste,
+                        Querschnitt::Rechteck { b, h } => {
+                            b.min(h) > kleinste || b.max(h) > s.aussen[0].max(s.aussen[1])
+                        }
+                    };
+                    if zu_gross {
+                        befund(
+                            Ort::Strecke(*id),
+                            false,
+                            format!(
+                                "Strecke {id} · Innen {} ist größer als der Platz im Leitungsnetz ({} × {} mm).",
+                                i.form.titel(),
+                                glatt(s.aussen[0]),
+                                glatt(s.aussen[1])
+                            ),
+                        );
+                    }
+                }
+                if let Some(r) = &kanal.reibung {
+                    quellen.push(format!("{}: {}", r.angabe.titel(), r.beleg.stand()));
+                }
+                for f in kanal.formteile.values() {
+                    quellen.push(format!("{}: {}", f.name, f.beleg.stand()));
+                }
+            }
+            out.strecken.push(Kanalzeile {
+                id: *id,
+                enden: [von, nach],
+                namen: [pn(von), pn(nach)],
+                laenge: s.laenge,
+                form: kanal.and_then(|k| k.innen.as_ref()).map(|i| i.form.titel()),
+                flaeche: w("querschnitt_#.flaeche"),
+                frei: w("querschnitt_#.frei"),
+                menge: w("luft_#.menge"),
+                v: w("geschwindigkeit_#.v"),
+                reibung: w("druck_#.reibung"),
+                einzel: w("druck_#.einzel"),
+                gesamt: w("druck_#.gesamt"),
+                offen: if kanal.is_none() {
+                    Some("keine Angaben".into())
+                } else if a.baum.is_err() {
+                    Some(VERLAUF.into())
+                } else {
+                    offen
+                },
+                quellen,
+            });
+        }
+        if !leer.is_empty() {
+            let alle: Vec<String> = leer.iter().take(12).map(|i| i.to_string()).collect();
+            let mehr = if leer.len() > 12 { " …" } else { "" };
+            let text = format!("Noch ohne Angaben: Strecke {}{mehr}", alle.join(", "));
+            befund(Ort::Strecke(leer[0]), true, text);
+        }
+
+        let mut gemeldet = std::collections::BTreeSet::new();
+        for (id, p) in &netz.punkte {
+            if p.art != Punktart::Auslass {
+                continue;
+            }
+            let schritt = a.auslass.get(id);
+            let menge = schritt.and_then(|s| stand.wert(&format!("{s}.{}", pname(*id))));
+            let grund = schritt
+                .and_then(|s| meldung(stand, s))
+                .map(|(t, _)| klartext(&t, &namen));
+            if let (Some(s), Some(t)) = (schritt, &grund) {
+                // Ein Raum mit mehreren Auslässen erscheint nur einmal.
+                if gemeldet.insert(s.clone()) {
+                    befund(Ort::Punkt(*id), true, format!("{} · {t}", p.name));
+                }
+            }
+            if let (Some(q), Some(alt)) = (menge, p.menge) {
+                if (q - alt).abs() > GENAU {
+                    let text = format!(
+                        "{} · Das Leitungsnetz nennt {} m³/h, gerechnet wird mit {} m³/h aus den Luftmengen.",
+                        p.name,
+                        zahl(alt),
+                        zahl(q)
+                    );
+                    befund(Ort::Punkt(*id), false, text);
+                }
+            }
+            let am_auslass = k
+                .strecken
+                .values()
+                .flat_map(|s| s.formteile.values())
+                .any(|f| f.punkt == Some(*id));
+            if !am_auslass && a.baum.is_ok() {
+                let text = format!(
+                    "{} · Kein Einzelwiderstand am Auslass erfasst. Der Druckverlust endet davor.",
+                    p.name
+                );
+                befund(Ort::Punkt(*id), false, text);
+            }
+            let weg = format!("weg_{}", pname(*id));
+            out.auslaesse.push(Auslasszeile {
+                id: *id,
+                name: p.name.clone(),
+                raum: lage.raum(p).map(|r| r.name.clone()),
+                menge,
+                quelle: k.auslaesse.get(id).map(|a| a.beleg.stand()),
+                verlust: stand.wert(&format!("{weg}.gesamt")),
+                offen: if a.baum.is_err() {
+                    Some(VERLAUF.into())
+                } else {
+                    grund.or_else(|| {
+                        meldung(stand, &weg).map(|_| "Druckverlust einer Strecke offen".into())
+                    })
+                },
+            });
+        }
+        // Angaben, deren Bezug im Leitungsnetz fehlt.
+        for id in k.strecken.keys().filter(|id| lage.strecke(**id).is_none()) {
+            let text = format!("Strecke {id} fehlt im Leitungsnetz. Ihre Angaben bleiben erhalten, bis sie entfernt werden.");
+            befund(Ort::Strecke(*id), true, text);
+        }
+        for id in k.auslaesse.keys().filter(|id| lage.auslass(**id).is_none()) {
+            let text = format!("Auslass {id} fehlt im Leitungsnetz. Seine Luftmenge bleibt erhalten, bis sie entfernt wird.");
+            befund(Ort::Punkt(*id), true, text);
+        }
+        out.befunde = befunde;
+        Ok(out)
+    }
+
+    pub fn strecke(&self, id: u32) -> Option<&Kanalzeile> {
+        self.strecken.iter().find(|z| z.id == id)
+    }
+    pub fn auslass(&self, id: u32) -> Option<&Auslasszeile> {
+        self.auslaesse.iter().find(|z| z.id == id)
+    }
+
+    /// Tabelle mit Tabulatoren für Tabellenkalkulationen.
+    pub fn text(&self) -> String {
+        let wert = |v: Option<f64>, n: usize| v.map_or_else(|| "offen".into(), |v| fest(v, n));
+        let sauber = |t: &str| t.replace(['\t', '\n', '\r'], " ");
+        let mut out = format!("Kanäle und Formteile\t{}\n", sauber(&self.name));
+        out += "Strecke\tVon\tNach\tLänge m\tInnen\tFläche m²\tFrei m²\tLuftmenge m³/h\tGeschwindigkeit m/s\tReibung Pa\tEinzelwiderstände Pa\tDruckverlust Pa\tStatus\tQuellen\n";
+        for z in &self.strecken {
+            out += &format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                z.id,
+                sauber(&z.namen[0]),
+                sauber(&z.namen[1]),
+                fest(z.laenge, 3),
+                z.form.as_deref().unwrap_or("offen"),
+                wert(z.flaeche, 4),
+                wert(z.frei, 4),
+                z.menge.map_or_else(|| "offen".to_string(), zahl),
+                wert(z.v, 2),
+                wert(z.reibung, 2),
+                wert(z.einzel, 2),
+                wert(z.gesamt, 2),
+                sauber(z.offen.as_deref().unwrap_or("gerechnet")),
+                sauber(&z.quellen.join("; "))
+            );
+        }
+        out += "\nAuslass\tRaum\tLuftmenge m³/h\tDruckverlust ab Gerät Pa\tStatus\tQuelle\n";
+        for z in &self.auslaesse {
+            out += &format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\n",
+                sauber(&z.name),
+                sauber(z.raum.as_deref().unwrap_or("kein Raum")),
+                z.menge.map_or_else(|| "offen".to_string(), zahl),
+                wert(z.verlust, 2),
+                sauber(z.offen.as_deref().unwrap_or("gerechnet")),
+                sauber(z.quelle.as_deref().unwrap_or("aus dem Raum"))
+            );
+        }
+        if !self.befunde.is_empty() {
+            out += "\nBefunde\n";
+            for b in &self.befunde {
+                out += &format!("{}\n", sauber(&b.text));
+            }
+        }
+        out += &format!("\n{HINWEIS}\n");
+        out
+    }
+}

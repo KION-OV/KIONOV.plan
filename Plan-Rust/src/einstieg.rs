@@ -256,6 +256,8 @@ pub(crate) enum Action {
     Regeln,
     Costs,
     Impact,
+    /// KI-09 · Offene Lücken im Bestand nach Dringlichkeit.
+    Bestandsluecken,
     Checks,
     Site,
     Grading,
@@ -270,6 +272,9 @@ pub(crate) enum Action {
     Network,
     Verteilung,
     Luftmengen, // LUE-03
+    Luftkanaele, // LUE-04
+    Trinkwassernetz, // SAN-01
+    Entwaesserung, // REG-01
     Volumes,
     Gable,
     Turns,
@@ -527,6 +532,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Wand, Öffnungen, Mengen, Kosten und betroffene Pläne vergleichen"
     ),
     cmd!(
+        Action::Bestandsluecken,
+        "Bestandslücken",
+        "",
+        "dim",
+        "Ungeklärte Maße und Bauteile im Bestand nach Dringlichkeit prüfen und im Plan zeigen"
+    ),
+    cmd!(
         Action::Costs,
         "Mengen und Kosten",
         "",
@@ -623,6 +635,27 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Zu-, Ab- und Überströmung je Raum und Geschoss bilanzieren"
+    ),
+    cmd!(
+        Action::Luftkanaele,
+        "Kanäle und Formteile",
+        "",
+        "rect",
+        "Lüftung: freier Querschnitt, Einzelwiderstände, Geschwindigkeit und Druckverlust je Strang"
+    ),
+    cmd!(
+        Action::Trinkwassernetz,
+        "Trinkwassernetz",
+        "",
+        "rect",
+        "Druckverlust je Strecke, Fließweg und ungünstigste Entnahmestelle"
+    ),
+    cmd!(
+        Action::Entwaesserung,
+        "Dachentwässerung",
+        "",
+        "rect",
+        "Rinnen, Abläufe, Fallrohre, Regenspende und Summen je Fallrohr"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1114,6 +1147,7 @@ impl Plan {
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
             Action::Impact => self.open_impact(),
+            Action::Bestandsluecken => self.bestandsluecken_oeffnen(None),
             Action::Checks => self.open_checks(None),
             Action::Site => self.open_site(),
             Action::Grading => self.open_earthwork(""),
@@ -1132,6 +1166,16 @@ impl Plan {
                 self.run_entry_action(Action::Plan);
                 self.luft_oeffnen(None)
             }
+            Action::Luftkanaele => {
+                self.run_entry_action(Action::Plan);
+                self.kanal_oeffnen()
+            }
+            Action::Trinkwassernetz => {
+                // SAN-01: Der Weg erscheint im Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.trinkwasser_oeffnen()
+            }
+            Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
             Action::Volumes => self.open_volumes(),
             Action::Gable => self.open_gable(),
             Action::Turns => self.open_turns(),

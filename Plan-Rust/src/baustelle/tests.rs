@@ -111,6 +111,89 @@ fn rueckmeldung_ist_an_projekt_ausgabe_blatt_objekt_und_pruefpunkt_gebunden() {
     assert!(e.pending());
     assert_eq!(e.incoming, Some(r));
 }
+/// GlobalId eines Bauteils, so wie sie in der eigenen IFC-Datei steht. Der
+/// Export schreibt die Nummer des Bauteils als Kennzeichen dazu.
+fn aus_export(p: &Plan, id: u32, kind: &str) -> String {
+    let ifc = crate::ifc::write(&p.doc, &p.book, &p.book.meta).unwrap();
+    let start = format!("=IFC{kind}('");
+    let nummer = format!(",'{id}',");
+    let mut funde = ifc
+        .lines()
+        .filter(|z| z.contains(&nummer))
+        .filter_map(|z| z.split_once(start.as_str()))
+        .map(|(_, rest)| rest[..22].to_owned());
+    let guid = funde.next().unwrap();
+    assert!(
+        funde.next().is_none(),
+        "{kind} {id} steht mehrfach im Export"
+    );
+    guid
+}
+#[test]
+fn bauteile_im_paket_tragen_die_globalid_des_ifc_exports() {
+    let mut p = Plan::new(&Context::default());
+    p.sample_sheets();
+    // Einmal mit der üblichen Kennung, einmal mit einer neu vergebenen.
+    for neu in [false, true] {
+        if neu {
+            let kennungen = p.book.identity.journal_slots();
+            kennungen.insert("item/13".into(), format!("k{:040x}", 13));
+        }
+        let ifc = crate::ifc::write(&p.doc, &p.book, &p.book.meta).unwrap();
+        let mut anzahl = [0; 3];
+        for ix in 0..p.book.house.as_ref().map_or(1, |h| h.levels.len()) {
+            let plan = p.book.house.as_ref().map_or(&p.doc, |h| h.doc(&p.doc, ix));
+            for i in &plan.items {
+                let (n, kind) = match i.kind {
+                    crate::kern::Kind::Wall => (0, "WALL"),
+                    crate::kern::Kind::Door => (1, "DOOR"),
+                    crate::kern::Kind::Window => (2, "WINDOW"),
+                    _ => continue,
+                };
+                let guid = paket::bauteil_id(&p.book, i.id, kind);
+                assert!(
+                    ifc.contains(&format!("=IFC{kind}('{guid}'")),
+                    "{kind} {} fehlt im Export",
+                    i.id
+                );
+                anzahl[n] += 1;
+            }
+        }
+        assert!(anzahl.iter().all(|n| *n > 0), "{anzahl:?}");
+        assert_eq!(
+            paket::bauteil_id(&p.book, 13, "DOOR"),
+            aus_export(&p, 13, "DOOR")
+        );
+    }
+}
+#[test]
+fn schon_uebergebenes_paket_bleibt_unveraendert() {
+    let mut p = Plan::new(&Context::default());
+    p.sample_sheets();
+    p.sheets = Default::default();
+    p.book.meta.date = "2026-12-10".into();
+    let tuer = aus_export(&p, 13, "DOOR");
+    p.book.references.site_sample(tuer);
+    let (sheets, source) = p.book.sheets.site_frozen(&p.doc, &p.book).unwrap();
+    p.book.sheets = sheets;
+    let neu = Prepared::build(&source, &p.doc, &p.book).unwrap().index;
+    assert_eq!(neu.points[0].page.as_deref(), Some("A-01"));
+    // So hat die frühere Fassung dieselbe Ausgabe übergeben.
+    let mut alt = neu.clone();
+    alt.points[0].page = None;
+    p.book.field.register(&alt).unwrap();
+    let wieder = Prepared::build(&source, &p.doc, &p.book).unwrap().index;
+    assert_eq!(wieder, alt);
+    p.book.field.register(&wieder).unwrap();
+    assert_eq!(p.book.field.deliveries.len(), 1);
+    // Jede andere Abweichung bleibt ein Widerspruch.
+    p.book.field = Default::default();
+    alt.points[0].title.push('!');
+    p.book.field.register(&alt).unwrap();
+    let anders = Prepared::build(&source, &p.doc, &p.book).unwrap().index;
+    assert_eq!(anders, neu);
+    assert!(p.book.field.register(&anders).is_err());
+}
 #[test]
 fn paket_mit_drei_eintragstypen_und_zwei_ausgaben() {
     let mut p = Plan::new(&Context::default());
@@ -118,7 +201,7 @@ fn paket_mit_drei_eintragstypen_und_zwei_ausgaben() {
     p.sheets = Default::default();
     p.book.meta.door_mm = 950;
     p.book.meta.date = "2026-12-10".into();
-    let key = crate::ifc::global_id(&p.book.meta.uid, "DOOR", &p.book.identity.part("item", 13));
+    let key = aus_export(&p, 13, "DOOR");
     p.book.references.site_sample(key.clone());
     let evidence = std::env::var_os("KIONOV_BAU_BELEGE")
         .map(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("Test/Baustelle"));

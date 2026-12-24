@@ -38,6 +38,7 @@ mod buero;
 mod dateien;
 mod detail;
 mod detailauftrag; // DET-01
+mod detailstufe; // DET-05
 mod detail_ui;
 mod direkt;
 mod ebenen;
@@ -134,6 +135,7 @@ mod treppe;
 mod treppen_ui;
 #[cfg(test)]
 mod treppentest;
+mod tragangaben; // STR-01
 mod trinkwasser; // SAN-01
 mod typen;
 mod typwahl;
@@ -727,7 +729,7 @@ fn main() {
                     p.open_entry();
                 }
             }
-            p.konto.init_provider();
+            p.konto.starten(fensterprobe::size().is_some());
             if std::env::args_os().any(|a| a == "--konto") {
                 p.konto.show();
             }

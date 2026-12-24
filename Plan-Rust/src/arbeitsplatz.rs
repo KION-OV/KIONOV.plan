@@ -349,6 +349,7 @@ impl Plan {
             || self.bridges.open
             || self.sources.open
             || self.inspections.open
+            || self.bestandsluecken.open // KI-09
         {
             "aufmass"
         } else if self.site.open || self.grading.open || self.survey_frame.open {
@@ -365,7 +366,7 @@ impl Plan {
             "baustelle"
         } else if self.sheets.open {
             "ausgabe"
-        } else if self.tech.open || self.network.open || self.elektro.open {
+        } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open {
             "ausbau"
         } else if self.out.open {
             "ausgabe"

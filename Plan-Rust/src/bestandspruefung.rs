@@ -9,6 +9,8 @@
 //!   Bestätigung von Hand oder ein Agentenvorschlag ersetzt sie nicht.
 //! - Die Reihenfolge der Lücken folgt aus den aufgezählten Entscheidungen,
 //!   siehe [`rangfolge`]. Es gibt keine Punktzahl.
+//! - Übernommene Stützen, Unterzüge und Leitungen aus dem Scan prüft
+//!   [`bauteilscan`]. Erkannt wird hier nichts.
 //! - Hand und Agent verwenden dieselbe Fachoperation, siehe [`befehl`].
 use crate::{
     app::{find, name, Plan},
@@ -21,14 +23,19 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod abgleich;
 mod ansicht;
+mod bauteilscan;
 mod befehl;
 mod entscheidung;
+mod fachauftrag; // KI-10
 mod kandidat;
 mod rangfolge;
 #[cfg(test)]
 mod tests;
+mod uebersicht;
 
 pub(crate) use befehl::{Kontrollmessung, Vorschau};
+pub(crate) use uebersicht::Uebersicht;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 type R<T> = Result<T, String>;
 
@@ -43,8 +50,14 @@ pub(crate) enum Merkmal {
     Bruestung,
     /// Folgt der Wandstärke der Trägerwand und wird nicht getrennt gemessen.
     Laibungstiefe,
-    /// Lücke in der Messfläche, die noch keinem Bauteil zugeordnet ist.
+    /// Lücke in der Messfläche, die noch keinem Bauteil zugeordnet ist, oder
+    /// ein Scankandidat ohne bestätigte Klasse.
     Einordnung,
+    /// Zweites Querschnittsmaß einer Stütze.
+    Tiefe,
+    Durchmesser,
+    /// Achse eines Scankandidaten. Verdeckte Abschnitte bleiben Annahme.
+    Verlauf,
 }
 impl Merkmal {
     pub fn name(self) -> &'static str {
@@ -56,6 +69,9 @@ impl Merkmal {
             Self::Bruestung => "Brüstung",
             Self::Laibungstiefe => "Laibungstiefe",
             Self::Einordnung => "Lücke in der Wand",
+            Self::Tiefe => "Tiefe",
+            Self::Durchmesser => "Durchmesser",
+            Self::Verlauf => "Verlauf",
         }
     }
     /// Messbare Merkmale einer Bauteilart.
@@ -73,7 +89,11 @@ impl Merkmal {
             Self::Laenge | Self::Breite => Some(Mass::Laenge),
             Self::Hoehe => Some(Mass::Hoehe),
             Self::Bruestung => Some(Mass::Unterkante),
-            Self::Laibungstiefe | Self::Einordnung => None,
+            Self::Laibungstiefe
+            | Self::Einordnung
+            | Self::Tiefe
+            | Self::Durchmesser
+            | Self::Verlauf => None,
         }
     }
     fn aus_mass(mass: Mass, kind: Kind) -> Option<Self> {
@@ -120,9 +140,12 @@ impl Stand {
 }
 
 /// Eindeutige Stelle im Bericht. `nummer` unterscheidet mehrere nicht
-/// eingeordnete Lücken derselben Wand.
+/// eingeordnete Lücken derselben Wand. Ein Scankandidat steht mit seiner
+/// eigenen Nummer in `kandidat`, `bauteil` ist dann 0.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub(crate) struct Stelle {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kandidat: Option<u32>,
     pub bauteil: u32,
     pub merkmal: Merkmal,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -131,9 +154,22 @@ pub(crate) struct Stelle {
 impl Stelle {
     pub fn neu(bauteil: u32, merkmal: Merkmal) -> Self {
         Self {
+            kandidat: None,
             bauteil,
             merkmal,
             nummer: None,
+        }
+    }
+    pub fn am_kandidaten(kandidat: u32, merkmal: Merkmal) -> Self {
+        Self {
+            kandidat: Some(kandidat),
+            ..Self::neu(0, merkmal)
+        }
+    }
+    fn name(&self) -> &'static str {
+        match self.merkmal {
+            Merkmal::Einordnung if self.kandidat.is_some() => "Einordnung",
+            m => m.name(),
         }
     }
 }
@@ -163,7 +199,7 @@ pub(crate) struct Vorschlag {
 }
 impl Vorschlag {
     pub fn titel(&self) -> String {
-        format!("{} · {}", self.bauteil, self.stelle.merkmal.name())
+        format!("{} · {}", self.bauteil, self.stelle.name())
     }
 }
 

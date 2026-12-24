@@ -66,9 +66,41 @@ fn unzulaessige_angaben_werden_begruendet() {
     let bool_typ = r#"dataType="IFCBOOLEAN""#;
     let zahl_typ = r#"dataType="IFCLENGTHMEASURE""#;
     for (regel, teil) in [
-        ("<ids:material/>".to_string(), "Materialien"),
-        ("<ids:partOf/>".to_string(), "partOf"),
-        ("<ids:classification/>".to_string(), "Klassifikationen"),
+        (
+            r#"<ids:material cardinality="optional"/>"#.to_string(),
+            "nichts Prüfbares",
+        ),
+        (
+            r#"<ids:material dataType="IFCLABEL"/>"#.to_string(),
+            "dataType",
+        ),
+        (
+            "<ids:material><ids:value/></ids:material>".to_string(),
+            "keinen eindeutigen Wert",
+        ),
+        ("<ids:classification/>".to_string(), "system fehlt"),
+        (
+            format!(
+                r#"<ids:classification cardinality="optional"><ids:system>{}</ids:system></ids:classification>"#,
+                wert("A")
+            ),
+            "nichts Prüfbares",
+        ),
+        ("<ids:partOf/>".to_string(), "entity fehlt"),
+        (
+            format!(
+                r#"<ids:partOf cardinality="optional">{}</ids:partOf>"#,
+                klasse("IFCSPACE")
+            ),
+            "keine optionale Vorgabe",
+        ),
+        (
+            format!(
+                r#"<ids:partOf relation="IFCRELVOIDSELEMENT">{}</ids:partOf>"#,
+                klasse("IFCWALL")
+            ),
+            "nicht vorgesehen",
+        ),
         ("<ids:neu/>".to_string(), "gehört nicht"),
         (eigenschaft("", "P", "W", &wert("1")), "Datentyp"),
         (

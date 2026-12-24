@@ -1,6 +1,7 @@
 //! Lokaler Fensterlauf ohne Benutzerprofil, bestehende Projekte oder externe Dienste.
 //! Die Bilder stammen aus demselben Renderpass wie die normale Anwendung.
 pub(crate) mod bedienbild;
+mod fachbild;
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -80,6 +81,25 @@ struct Run {
     awaiting: bool,
 }
 type State = Arc<Mutex<Run>>;
+/// KI-07: Der Dialog beim ersten Start, wenn noch keine KI-Wahl gespeichert ist.
+const ERSTSTART: &str = "Erststart";
+/// Erstes Fachbild. Danach folgt nur noch „Erststart“.
+const FACHBILD: usize =
+    bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
+/// Beispielprojekt und Einstieg wie beim Start der App, immer ohne KI.
+fn startzustand(p: &mut Plan) {
+    p.konto.starten(true);
+    p.sample_workshop();
+    // UX-05: wie der Startzustand der App.
+    p.beispiel_typen();
+    p.open_entry();
+    p.notice = None;
+}
+/// „KI und Konto“ liegt über dem ganzen Fenster. Außer in den beiden eigenen
+/// Ansichten wäre das Bild als Beleg unbrauchbar.
+fn verdeckt(name: &str, p: &Plan) -> bool {
+    p.konto.showing() && !matches!(name, "Konto" | ERSTSTART)
+}
 pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("Test/Fenster")
@@ -90,11 +110,7 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
                 .map_or_else(|| width.to_string(), |s| format!("{width}-{s}")),
         );
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
-    p.sample_workshop();
-    // UX-05: wie der Startzustand der App.
-    p.beispiel_typen();
-    p.open_entry();
-    p.notice = None;
+    startzustand(p);
     c.data_mut(|d| {
         d.insert_temp(
             id(),
@@ -315,6 +331,9 @@ impl Plan {
         ];
         names.extend(bedienbild::NAMEN);
         names.extend(crate::detailauftrag::probe::NAMEN); // DET-01
+        names.extend(fachbild::NAMEN);
+        // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
+        names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
             let _=std::fs::write(r.dir.join("Fehler.txt"),"Die Fensterprobe enthält doppelte Ausgabenamen.");
             return true;
@@ -325,6 +344,12 @@ impl Plan {
             return true;
         }
         let name = names[r.index];
+        if verdeckt(name, self) {
+            let text = format!("„KI und Konto“ verdeckt {name}.");
+            let _ = std::fs::write(r.dir.join("Fehler.txt"), &text);
+            eprintln!("{text}");
+            std::process::exit(2)
+        }
         if r.start.elapsed().as_secs() > 160 {
             let _ = std::fs::write(r.dir.join("Fehler.txt"), format!("Zeitlimit in {name}"));
             std::process::exit(2)
@@ -427,6 +452,7 @@ impl Plan {
                     .filter(|n| {
                         matches!(*n, 109 | 118 | 128 | 130 | 141 | 147 | 160 | 172 | 184 | bedienbild::START)
                             || *n == bedienbild::START + bedienbild::NAMEN.len() // DET-01
+                            || *n == FACHBILD
                     })
                 {
                     r.index = first;
@@ -440,7 +466,7 @@ impl Plan {
                     self.konto.offline_screen();
                 }
                 2 => {
-                    self.konto = Default::default();
+                    self.konto.ohne_ki();
                     self.replace(crate::beispiel::haus(), "Haus am Hof");
                     self.select(Some(21));
                     self.prompt =
@@ -533,6 +559,13 @@ impl Plan {
                     self.view.yaw = -0.65;
                     self.view.pitch = 0.92;
                 }
+                n if names.get(n) == Some(&ERSTSTART) => {
+                    // Frische Oberfläche, wie nach dem Programmstart.
+                    *self = Plan::new(c);
+                    startzustand(self);
+                    self.konto.erststart_ansicht();
+                }
+                n if n >= FACHBILD => fachbild::screen(self, n - FACHBILD),
                 // DET-01: schließt an die Bedienbilder an.
                 n if n >= bedienbild::START + bedienbild::NAMEN.len() => crate::detailauftrag::probe::screen(
                     self,
@@ -544,5 +577,30 @@ impl Plan {
             self.notice = None;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn probe_laeuft_ohne_ki_und_ohne_konten() {
+        let c = Context::default();
+        let mut p = Plan::new(&c);
+        startzustand(&mut p);
+        assert!(p.entry.open && p.konto.manual());
+        for name in ["Einstieg", "Grundriss", "Zeichenfelder"] {
+            assert!(!verdeckt(name, &p), "{name}");
+        }
+        // Auch ein geöffneter Kontodialog startet keinen Zugriff auf Konten.
+        p.konto.show();
+        assert!(p.konto.showing() && p.konto.ohne_zugriff());
+        assert!(verdeckt("Grundriss", &p));
+        assert!(!verdeckt("Konto", &p));
+        p.konto.erststart_ansicht();
+        assert!(p.konto.showing() && p.konto.ohne_zugriff());
+        assert!(!verdeckt(ERSTSTART, &p));
+        p.konto.ohne_ki();
+        assert!(p.konto.manual() && !p.konto.showing());
     }
 }

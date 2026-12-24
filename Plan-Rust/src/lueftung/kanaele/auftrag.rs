@@ -1,0 +1,304 @@
+//! Gemeinsame Fachoperation für Kanäle und Formteile. Fenster und Agent
+//! übergeben dieselben Aufträge, der Agent als JSON mit `"auftrag"`. Sie
+//! sammeln sich als Vorschau und werden zusammen als ein Schritt übernommen.
+use super::netz::Lage;
+use super::*;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "auftrag", deny_unknown_fields)]
+pub(super) enum Kanalauftrag {
+    /// Innenmaße in mm, dazu bei Bedarf ein kleinerer freier Querschnitt in m².
+    Querschnitt {
+        strecke: u32,
+        form: Querschnitt,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frei: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    Reibung {
+        strecke: u32,
+        angabe: Reibwert,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    /// Neuer Einzelwiderstand. Mit `nummer` wird ein vorhandener ersetzt.
+    Formteil {
+        strecke: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nummer: Option<u32>,
+        name: String,
+        anzahl: u16,
+        beiwert: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bezug: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        punkt: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    FormteilEntfernen {
+        strecke: u32,
+        nummer: u32,
+    },
+    /// Alle Angaben einer Strecke entfernen, auch einer nicht mehr vorhandenen.
+    StreckeLeeren {
+        strecke: u32,
+    },
+    /// Luftmenge eines Auslasses in m³/h. Ohne Menge folgt sie aus dem Raum.
+    Auslass {
+        punkt: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        menge: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    /// Luftdichte eines Strangs in kg/m³, etwa für `zu-1`.
+    Dichte {
+        strang: String,
+        wert: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+}
+
+fn quellentext(q: &Option<Quelle>) -> String {
+    q.as_ref()
+        .map_or_else(|| "ohne Quelle, ungeklärt".into(), Quelle::text)
+}
+/// Eintrag der Strecke. Er entsteht beim ersten Mal mit ihren Endpunkten.
+fn kanal<'a>(lage: &Lage, k: &'a mut Kanaele, id: u32) -> R<&'a mut Kanal> {
+    let s = lage
+        .strecke(id)
+        .ok_or_else(|| format!("Strecke {id} gibt es in keinem Zu- oder Abluftstrang."))?;
+    let enden = s.enden();
+    let e = k.strecken.entry(id).or_insert_with(|| Kanal {
+        enden,
+        ..Default::default()
+    });
+    if e.enden != enden {
+        return Err(format!(
+            "Strecke {id} wurde im Leitungsnetz ersetzt. Zuerst die alten Angaben entfernen."
+        ));
+    }
+    Ok(e)
+}
+
+impl Kanalauftrag {
+    pub fn aus_json(text: &str) -> R<Self> {
+        serde_json::from_str(text).map_err(|e| format!("Kanalauftrag unlesbar: {e}"))
+    }
+
+    /// Ändert nur den übergebenen Entwurf. Liefert die Beschreibung.
+    fn anwenden(&self, lage: &Lage, k: &mut Kanaele, eingabe: u32) -> R<String> {
+        let beleg = |q: &Option<Quelle>| Beleg {
+            quelle: q.clone(),
+            eingabe,
+        };
+        Ok(match self {
+            Self::Querschnitt {
+                strecke,
+                form,
+                frei,
+                quelle,
+            } => {
+                kanal(lage, k, *strecke)?.innen = Some(Innenmass {
+                    form: *form,
+                    frei: *frei,
+                    beleg: beleg(quelle),
+                });
+                let zusatz = frei
+                    .map(|f| format!(", frei {} m²", glatt(f)))
+                    .unwrap_or_default();
+                format!(
+                    "Strecke {strecke} · innen {}{zusatz} · {}",
+                    form.titel(),
+                    quellentext(quelle)
+                )
+            }
+            Self::Reibung {
+                strecke,
+                angabe,
+                quelle,
+            } => {
+                kanal(lage, k, *strecke)?.reibung = Some(Reibung {
+                    angabe: *angabe,
+                    beleg: beleg(quelle),
+                });
+                format!(
+                    "Strecke {strecke} · {} · {}",
+                    angabe.titel(),
+                    quellentext(quelle)
+                )
+            }
+            Self::Formteil {
+                strecke,
+                nummer,
+                name,
+                anzahl,
+                beiwert,
+                bezug,
+                punkt,
+                quelle,
+            } => {
+                let e = kanal(lage, k, *strecke)?;
+                if punkt.is_some_and(|p| !e.enden.contains(&p)) {
+                    return Err(format!(
+                        "Das Formteil muss an Punkt {} oder {} der Strecke {strecke} sitzen.",
+                        e.enden[0], e.enden[1]
+                    ));
+                }
+                let nr = match nummer {
+                    Some(n) if e.formteile.contains_key(n) => *n,
+                    Some(n) => {
+                        return Err(format!("Formteil {n} gibt es an Strecke {strecke} nicht."))
+                    }
+                    None => e
+                        .formteile
+                        .keys()
+                        .next_back()
+                        .map_or(1, |n| n.saturating_add(1)),
+                };
+                e.formteile.insert(
+                    nr,
+                    Formteil {
+                        name: name.trim().into(),
+                        anzahl: *anzahl,
+                        beiwert: *beiwert,
+                        bezug: *bezug,
+                        punkt: *punkt,
+                        beleg: beleg(quelle),
+                    },
+                );
+                format!(
+                    "Strecke {strecke} · {anzahl} × {} mit Beiwert {} · {}",
+                    name.trim(),
+                    glatt(*beiwert),
+                    quellentext(quelle)
+                )
+            }
+            Self::FormteilEntfernen { strecke, nummer } => {
+                let e = k
+                    .strecken
+                    .get_mut(strecke)
+                    .ok_or_else(|| format!("Strecke {strecke} hat keine Angaben."))?;
+                let f = e.formteile.remove(nummer).ok_or_else(|| {
+                    format!("Formteil {nummer} gibt es an Strecke {strecke} nicht.")
+                })?;
+                if e.leer() {
+                    k.strecken.remove(strecke);
+                }
+                format!("Strecke {strecke} · {} entfernt", f.name)
+            }
+            Self::StreckeLeeren { strecke } => {
+                k.strecken
+                    .remove(strecke)
+                    .ok_or_else(|| format!("Strecke {strecke} hat keine Angaben."))?;
+                format!("Strecke {strecke} · Angaben entfernt")
+            }
+            Self::Auslass {
+                punkt,
+                menge: Some(v),
+                quelle,
+            } => {
+                lage.auslass(*punkt)
+                    .ok_or_else(|| format!("Punkt {punkt} ist kein Zu- oder Abluftauslass."))?;
+                k.auslaesse.insert(
+                    *punkt,
+                    Angabe {
+                        wert: *v,
+                        beleg: beleg(quelle),
+                    },
+                );
+                format!(
+                    "Auslass {punkt} · {} m³/h · {}",
+                    zahl(*v),
+                    quellentext(quelle)
+                )
+            }
+            Self::Auslass {
+                punkt,
+                menge: None,
+                quelle,
+            } => {
+                if quelle.is_some() {
+                    return Err("Zur Quelle fehlt die Luftmenge des Auslasses.".into());
+                }
+                k.auslaesse
+                    .remove(punkt)
+                    .ok_or_else(|| format!("Auslass {punkt} hat keine eigene Luftmenge."))?;
+                format!("Auslass {punkt} · Luftmenge folgt aus dem Raum")
+            }
+            Self::Dichte {
+                strang,
+                wert,
+                quelle,
+            } => {
+                let n = lage
+                    .netz(strang)
+                    .ok_or_else(|| format!("Den Strang {strang} gibt es nicht."))?;
+                k.dichten.insert(
+                    strang.clone(),
+                    Angabe {
+                        wert: *wert,
+                        beleg: beleg(quelle),
+                    },
+                );
+                format!(
+                    "{} · Luftdichte {} kg/m³ · {}",
+                    n.name,
+                    glatt(*wert),
+                    quellentext(quelle)
+                )
+            }
+        })
+    }
+}
+
+/// Mehrere Aufträge auf eine Kopie anwenden. Scheitert einer, bleibt alles.
+/// Der gemeinsame Schritt erhält genau eine neue Eingaberevision.
+pub(super) fn anwenden(
+    liste: &[Kanalauftrag],
+    lage: &Lage,
+    alt: &Lueftung,
+) -> R<(Lueftung, Vec<String>)> {
+    if liste.is_empty() {
+        return Err("Keine Änderung an Kanälen und Formteilen.".into());
+    }
+    let mut neu = alt.clone();
+    neu.eingabe = alt
+        .eingabe
+        .checked_add(1)
+        .ok_or("Keine weitere Eingaberevision möglich.")?;
+    let eingabe = neu.eingabe;
+    let texte = liste
+        .iter()
+        .map(|a| a.anwenden(lage, &mut neu.kanaele, eingabe))
+        .collect::<R<Vec<_>>>()?;
+    neu.pruefe()?;
+    Ok((neu, texte))
+}
+
+impl crate::app::Plan {
+    /// Übernimmt die Aufträge als einen zurücknehmbaren Schritt.
+    pub(super) fn kanal_ausfuehren(&mut self, liste: &[Kanalauftrag]) -> R<String> {
+        if self.proposal.is_some() {
+            return Err("Zuerst die Planvorschau abschließen.".into());
+        }
+        let lage = Lage::lesen(&self.doc, &self.book);
+        let (neu, texte) = anwenden(liste, &lage, &self.book.lueftung)?;
+        let mut book = self.book.clone();
+        book.lueftung = neu;
+        self.try_commit_all(self.doc.clone(), book, false)?;
+        let text = texte.join(" · ");
+        self.note(format!("{text}. Strg+Z nimmt es zurück."), false);
+        Ok(text)
+    }
+    /// Eingang für den Agenten. Der Auftrag landet in der Vorschau des
+    /// Fensters. Übernommen wird er dort von Hand.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn kanal_json(&mut self, text: &str) -> R<()> {
+        let a = Kanalauftrag::aus_json(text)?;
+        self.kanal_vormerken(vec![a])
+    }
+}

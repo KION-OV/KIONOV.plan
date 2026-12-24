@@ -240,6 +240,7 @@ impl Plan {
         let mut offen = true;
         let mut auftraege = Vec::new();
         let mut oeffnung = None;
+        let mut tragangabe = None; // STR-01
         Window::new(format!("Decke D-{id:02}"))
             .id(Id::new("decke-eigenschaften"))
             .open(&mut offen)
@@ -248,13 +249,18 @@ impl Plan {
             .collapsible(false)
             .show(c, |ui| {
                 ScrollArea::vertical().max_height(560.).show(ui, |ui| {
-                    fenster_inhalt(ui, &d, self.current(), &mut auftraege, &mut oeffnung)
+                    fenster_inhalt(ui, &d, self.current(), &mut auftraege, &mut oeffnung);
+                    let key = crate::tragangaben::decke(id);
+                    tragangabe = crate::tragangaben::eigenschaften(ui, &self.book, &key);
                 });
             });
         if !offen {
             self.decke.fenster = false;
         }
         self.decke_auftraege(auftraege);
+        if let Some(a) = tragangabe {
+            self.tragangabe_auftrag(&a);
+        }
         if let Some(s) = oeffnung {
             self.decke_oeffnung_starten(id, s);
         }

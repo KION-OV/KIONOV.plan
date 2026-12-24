@@ -1,8 +1,9 @@
 //! IFC-12 · Anforderungen nach IDS 1.0 einlesen und an einer IFC-Datei prüfen.
 //!
-//! Geprüft werden Klasse, vordefinierter Typ, Attribute, Eigenschaften und
-//! Mengen. Alles andere bleibt als nicht unterstützte Regel in der Liste stehen
-//! und zählt nie als erfüllt. Der Umfang steht in `Test/IFC-12/IDS.md`.
+//! Geprüft werden Klasse, vordefinierter Typ, Attribute, Eigenschaften, Mengen,
+//! Klassifikation, Material und die Zugehörigkeit zu einem Ganzen (`partOf`).
+//! Alles andere bleibt als nicht unterstützte Regel in der Liste stehen und
+//! zählt nie als erfüllt. Der Umfang steht in `Test/IFC-12/IDS.md`.
 mod anforderung;
 mod einheit;
 mod leser;

@@ -1,6 +1,6 @@
 //! Freiräume eingeben und Anschlussmaße prüfen, im Aufbau der Detailansicht.
 //! Die Werte unter der Eingabe sind die Vorschau vor dem Übernehmen.
-use super::{aus, einbau, zahl, Befehl, Befundart, Freiraum, Hoehenlage, Schnitt, R};
+use super::{aus, einbau, fensteranschluss, zahl, Befehl, Befundart, Freiraum, Hoehenlage, Schnitt, R};
 use crate::{
     app::{bold, txt, INK, RED, SUB, WARNUNG},
     detail::{Basis, Book, Cut, Spec},
@@ -44,15 +44,6 @@ impl Eingabe {
     }
 }
 
-fn anschluss(cut: Cut) -> Option<Anschluss> {
-    match cut {
-        Cut::Sill => Some(Anschluss::Fensterbank),
-        Cut::Jamb => Some(Anschluss::Laibung),
-        Cut::Head => Some(Anschluss::Sturz),
-        Cut::Base | Cut::Slab => None,
-    }
-}
-
 fn zeile(ui: &mut Ui, name: &str, wert: String) {
     ui.horizontal(|ui| {
         ui.label(txt(name));
@@ -80,14 +71,14 @@ fn masse(ui: &mut Ui, t: &Schnitt, lage: Hoehenlage) {
 /// Abschnitt „Freiräume am Stock“. Liefert den Befehl, sobald die Person ihn
 /// auslöst. Mit offenem Detailentwurf ist nur die Vorschau möglich.
 pub(crate) fn abschnitt(ui: &mut Ui, book: &Book, b: &Basis, s: &Spec, cut: Cut, entwurf: bool) -> Option<Befehl> {
-    let a = anschluss(cut)?;
+    let a = fensteranschluss(cut)?;
     let gespeichert = book.freiraeume.zu(b.id);
     let key = Id::new(("freiraum", b.id));
     let mut e = ui
         .data(|d| d.get_temp::<Eingabe>(key))
         .filter(|e| e.stand.as_ref() == gespeichert)
         .unwrap_or_else(|| Eingabe::neu(gespeichert));
-    let vorgabe = einbau(b, s, book, None);
+    let vorgabe = einbau(b.id, b.wall, s, book, None);
     let vorgaben = [
         vorgabe.fuge_seitlich,
         vorgabe.fuge_oben,

@@ -94,7 +94,7 @@ fn schema_header(db: &Connection) -> Result<()> {
     }
     let mut stmt = db
         .prepare(
-            "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY rowid LIMIT 8",
+            "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY rowid LIMIT 9",
         )
         .map_err(sql)?;
     let mut rows = stmt.query([]).map_err(sql)?;
@@ -112,8 +112,15 @@ fn schema_header(db: &Connection) -> Result<()> {
             return Err("Das Schema der Projektdatei wurde verändert.".into());
         }
     }
-    if rows.next().map_err(sql)?.is_some() {
-        return Err("Das Projekt enthält unerwartete Tabellen oder Regeln.".into());
+    // KOD-03: Diese Tabelle entsteht erst mit dem ersten Referenzstand.
+    let mut referenzen = version == FACHVERSION;
+    while let Some(row) = rows.next().map_err(sql)? {
+        if !referenzen
+            || row.get::<_, String>(0).map_err(sql)? != super::fachstand::REFERENZSCHEMA
+        {
+            return Err("Das Projekt enthält unerwartete Tabellen oder Regeln.".into());
+        }
+        referenzen = false;
     }
     Ok(())
 }

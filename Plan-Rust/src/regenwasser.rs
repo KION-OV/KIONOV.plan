@@ -9,12 +9,13 @@
 //! Nicht enthalten sind Rohr- und Rinnenbemessung, Notentwässerung und ein
 //! Nachweis nach Norm. Werte ohne Quelle nimmt das Modul nicht an. Geändert
 //! werden die Angaben nur über [`Vorgang`].
-// Die Oberfläche nutzt Auswertung und Vorgang noch nicht.
+// Der Bericht und der JSON-Eingang für den Agenten sind noch nicht angebunden.
 #![cfg_attr(not(test), allow(dead_code))]
 use crate::kern::Pt;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod fenster;
 mod flaechen;
 mod netz;
 mod rechenstand;
@@ -22,6 +23,7 @@ mod rechenstand;
 mod tests;
 mod vorgang;
 
+pub(crate) use fenster::Editor;
 #[allow(unused_imports)]
 pub(crate) use netz::{Befund, Netz, Stufe};
 #[allow(unused_imports)]

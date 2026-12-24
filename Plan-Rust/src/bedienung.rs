@@ -185,6 +185,7 @@ impl Plan {
             || self.analysis.open
             || self.office.open
             || self.regeln.open // EUR-03
+            || self.entwaesserung.open // REG-01
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -197,6 +198,7 @@ impl Plan {
             || self.bridges.open
             || self.sources.open
             || self.impact.open
+            || self.bestandsluecken.open // KI-09
             || self.journal.open
             || self.files.fachmodelle_offen()
             || self.inspections.open
@@ -520,10 +522,21 @@ impl Plan {
             self.fachansicht_ui(c);
             return;
         }
+        // KI-07: Beim ersten Start liegt „KI und Konto“ über dem Einstieg. Die
+        // Oberfläche dahinter bleibt sichtbar, bekommt aber keine Tasten und
+        // Texte. Den Zeiger hält der Dialog selbst ab.
         if self.entry.open && self.konto.showing() {
+            let ereignisse = c.input_mut(|i| std::mem::take(&mut i.events));
+            self.arbeitsplatz_ui(c);
+            c.input_mut(|i| i.events = ereignisse);
             self.konto_ui(c);
-            return;
+        } else if self.arbeitsplatz_ui(c) {
+            self.konto_ui(c);
         }
+    }
+    /// Alles unter „KI und Konto“. `false`, wenn eine eigene Vollansicht das
+    /// Fenster belegt und der Kontodialog in diesem Bild entfällt.
+    fn arbeitsplatz_ui(&mut self, c: &Context) -> bool {
         let outside_model = self.konto.showing() || self.land_tools.is_some() || self.concept.open
             || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open;
         if outside_model { self.end_talk() }
@@ -531,12 +544,12 @@ impl Plan {
         if self.land_tools.is_some() {
             self.terrain_tools_ui(c);
             self.file_ui(c);
-            return;
+            return false;
         }
-        if self.concept.open { self.concept_ui(c); return; }
+        if self.concept.open { self.concept_ui(c); return false; }
         if self.opening_ui(c) {
             self.live.stop();
-            return;
+            return false;
         }
         if self.screenshot.stage == 0
             && std::env::args().any(|a| a == "--bilder" || a == "--ablauf")
@@ -635,6 +648,7 @@ impl Plan {
             self.office_ui(c)
         }
         self.regeln_ui(c); // EUR-03
+        self.entwaesserung_ui(c); // REG-01
         if self.costs.open {
             self.costs_ui(c)
         }
@@ -642,6 +656,8 @@ impl Plan {
             self.journal_ui(c)
         } else if self.impact.open {
             self.impact_ui(c)
+        } else if self.bestandsluecken.open {
+            self.bestandsluecken_ui(c) // KI-09
         } else if self.sources.open {
             self.sources_ui(c)
         } else if self.bridges.open {
@@ -750,6 +766,7 @@ impl Plan {
         self.ausbau_fenster(c); // BIM-17
         self.fassade_fenster(c); // BIM-15
         self.luft_fenster(c); // LUE-03
+        self.trinkwasser_fenster(c); // SAN-01
         self.bewegung_fenster(c); // BAA-01
         // BIM-11
         self.teilgeschoss_fenster(c);
@@ -799,7 +816,7 @@ impl Plan {
             }
         }
         self.file_ui(c);
-        self.konto_ui(c);
+        true
     }
 }
 impl eframe::App for Plan {

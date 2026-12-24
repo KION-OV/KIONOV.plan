@@ -135,6 +135,7 @@ pub struct Plan {
     pub analysis: crate::analyse::Editor,
     pub office: crate::buero::Editor,
     pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
+    pub(crate) entwaesserung: crate::regenwasser::Editor, // REG-01
     pub costs: crate::kosten::Editor,
     pub site: crate::gelaende::Editor,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -145,6 +146,7 @@ pub struct Plan {
     pub(crate) survey: crate::aufmass::Editor,
     pub(crate) sources: crate::aufmass::belege::dialog::Editor,
     pub(crate) impact: crate::folgen::dialog::Editor,
+    pub(crate) bestandsluecken: crate::bestandspruefung::Uebersicht, // KI-09
     pub(crate) inspections: crate::aufmass::kontrollstand::dialog::Panel,
     pub(crate) recordings: crate::aufnahme::Panel,
     pub(crate) camera: crate::kamera::dialog::Editor,
@@ -204,6 +206,7 @@ pub struct Plan {
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
+    pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
@@ -333,6 +336,7 @@ impl Plan {
             analysis: Default::default(),
             office: Default::default(),
             regeln: Default::default(), // EUR-03
+            entwaesserung: Default::default(), // REG-01
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -342,6 +346,7 @@ impl Plan {
             survey: Default::default(),
             sources: Default::default(),
             impact: Default::default(),
+            bestandsluecken: Default::default(), // KI-09
             inspections: Default::default(),
             recordings: Default::default(),
             camera: Default::default(),
@@ -403,6 +408,7 @@ impl Plan {
             ausbau: Default::default(),
             fassade: Default::default(), // BIM-15
             luft: Default::default(),
+            trinkwasser: Default::default(), // SAN-01
             barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
@@ -844,6 +850,7 @@ impl Plan {
         record: bool,
     ) {
         crate::querschnitt::follow_links(&d, &mut book);
+        crate::tragangaben::abgleichen(&mut book); // STR-01
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
@@ -996,6 +1003,7 @@ impl Plan {
         self.entry = Default::default();
         self.join = Default::default();
         self.barrierefrei = Default::default(); // BAA-01
+        self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
         self.types = Default::default();
         self.fassade = Default::default(); // BIM-15
@@ -1007,6 +1015,7 @@ impl Plan {
         self.analysis = Default::default();
         self.office = Default::default();
         self.regeln = Default::default(); // EUR-03
+        self.entwaesserung = Default::default(); // REG-01
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();
@@ -1016,6 +1025,7 @@ impl Plan {
         self.survey = Default::default();
         self.sources = Default::default();
         self.impact = Default::default();
+        self.bestandsluecken = Default::default(); // KI-09
         self.inspections = Default::default();
         self.recordings = Default::default();
         self.camera = Default::default();
@@ -1031,6 +1041,7 @@ impl Plan {
         self.references = Default::default();
         self.bcf = Default::default();
         self.luft = Default::default(); // LUE-03
+        self.trinkwasser = Default::default(); // SAN-01
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {

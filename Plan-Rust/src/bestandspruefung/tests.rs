@@ -11,6 +11,9 @@ use crate::{
 };
 use eframe::egui::Context;
 use serde_json::{json, Value};
+mod bauteile;
+mod echt;
+mod fenster;
 mod kandidaten;
 
 /// Wand mit Fenster und Tür. Tatsächlich 300 mm stark, im Plan 240 mm.

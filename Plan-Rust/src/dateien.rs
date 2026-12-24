@@ -360,6 +360,7 @@ impl Plan {
             || self.analysis.pending()
             || self.office.pending()
             || self.regeln.pending() // EUR-03
+            || self.entwaesserung.pending() // REG-01
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()
@@ -379,6 +380,7 @@ impl Plan {
             || self.network.pending()
             || self.elektro.pending()
             || self.luft.pending()
+            || self.trinkwasser.pending() // SAN-01
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()

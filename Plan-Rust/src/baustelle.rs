@@ -19,6 +19,8 @@ mod planauftrag;
 mod scanimport;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tragtest; // STR-01
 
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -113,8 +115,17 @@ pub struct Editor {
     message: String,
     error: String,
     confirm_close: bool,
+    /// STR-01 · Nach dem Sprung zum Bauteil beim nächsten Öffnen fortsetzen.
+    weiter: bool,
 }
 impl Editor {
+    /// Reiter „Fachmodule“ mit gewähltem Modul, für die Fensterprobe.
+    pub(crate) fn fachmodul_zeigen(&mut self, app: &str) {
+        self.tab = 3;
+        if let Some(i) = planauftrag::APPS.iter().position(|a| a.0 == app) {
+            self.module.app = i;
+        }
+    }
     pub fn pending(&self) -> bool {
         self.open && self.incoming.is_some()
     }
@@ -329,6 +340,11 @@ impl Field {
 impl Plan {
     pub fn open_field(&mut self) {
         if self.field.open {
+            return;
+        }
+        // STR-01
+        if std::mem::take(&mut self.field.weiter) {
+            self.field.open = true;
             return;
         }
         self.field = Editor {

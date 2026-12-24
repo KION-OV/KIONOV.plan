@@ -21,13 +21,16 @@ use std::{
     path::Path,
 };
 mod ablage;
+mod lagebezug; // KOD-03
 mod recht;
+pub(crate) mod referenz; // KOD-03
 mod teile;
 #[cfg(test)]
 mod tests;
 pub(super) use ablage::SCHEMA;
 use ablage::{Kopf, BESCHAEDIGT};
 use recht::{Fehler, Schreibrecht, Sperre};
+pub(super) use referenz::SCHEMA as REFERENZSCHEMA;
 use teile::{
     entwurf_pruefwert, nur_ansicht, pruefwert, titel, Art, Eigner, Eintrag, Entwurf, Schluessel,
     Stand, Zuordnung,
@@ -74,13 +77,16 @@ pub(crate) fn uebersicht(path: &Path) -> Result<Option<Uebersicht>> {
             nummer: k.nummer,
             freigabe: f.nummer,
             freigabestand: f.stand,
+            fingerabdruck: f.inhalt,
             projektstand: f.projektstand,
             offen: k.offen(),
             inhaber: (!k.inhaber.is_empty()).then_some(k.inhaber),
             aktiv: false,
+            referenz: referenz::referenz(&tx, fach)?,
         });
     }
     let altbestand = ablage::zuordnung(&tx)?.0.into_keys().collect();
+    let bezug = referenz::projektbezug(&tx)?;
     drop(tx);
     // Nur eingetragene Inhaber prüfen. Eine freie Sperre bedeutet, dass das
     // Programm des Inhabers nicht mehr läuft.
@@ -91,6 +97,7 @@ pub(crate) fn uebersicht(path: &Path) -> Result<Option<Uebersicht>> {
         projekt,
         faecher,
         altbestand,
+        bezug,
     }))
 }
 #[derive(Clone, Debug)]
@@ -99,14 +106,16 @@ pub(crate) struct Lage {
     pub nummer: u64,
     pub freigabe: u64,
     /// Unveränderliche Kennung der letzten Veröffentlichung.
-    #[allow(dead_code)] // Bezugspunkt für KOD-03.
     pub freigabestand: String,
+    /// Prüfwert des Inhalts in dieser Veröffentlichung.
+    pub fingerabdruck: String,
     /// Dateirevision, in der diese Veröffentlichung steht.
     pub projektstand: u64,
     /// Es gibt gespeicherte, noch nicht veröffentlichte Änderungen.
     pub offen: bool,
     pub inhaber: Option<String>,
     pub aktiv: bool,
+    pub referenz: Option<referenz::Referenzstand>,
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Uebersicht {
@@ -114,6 +123,8 @@ pub(crate) struct Uebersicht {
     pub faecher: Vec<Lage>,
     /// Fachdaten, die seit dem Einrichten noch bei der Architektur liegen.
     pub altbestand: Vec<String>,
+    /// Freigegebener Vermessungsbezug des Projekts.
+    pub bezug: Option<crate::vermessung::System>,
 }
 
 /// Ergänzt die Fachtabellen. Der Modellinhalt und seine Revision bleiben

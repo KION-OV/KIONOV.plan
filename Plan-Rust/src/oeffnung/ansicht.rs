@@ -410,7 +410,7 @@ pub(crate) fn koerper(book: &Book, e: &Eintrag, dz: f64, f: &mut impl FnMut(Drei
     let mut fuge = |x: [f64; 2], h: [f64; 2]| quader(&lage, x, tt, [z(h[0]), z(h[1])], &mut |d| f(d, FUGE));
     fuge([-rb, -sb], [item.sill, m.sturz]);
     fuge([sb, rb], [item.sill, m.sturz]);
-    fuge([-sb, sb], [m.sturz - a.rahmen.fuge, m.sturz]);
+    fuge([-sb, sb], [m.stock_z[1] + a.aufsatz(), m.sturz]);
     fuge([-sb, sb], [item.sill, m.stock_z[0]]);
     // Zwei Drehflügel einer Tür: Das Wandmodell zeichnet ein Blatt über die
     // ganze Breite, der Stulp teilt es an der Flügelgrenze.
@@ -474,7 +474,7 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
 pub(crate) fn schnitt(doc: &Doc, book: &Book, a: Pt, b: Pt) -> Vec<([[f64; 2]; 4], u32)> {
     let mut out = Vec::new();
     for e in alle(doc, book) {
-        let m = masse(e.item, e.a);
+        let m = super::wandform::masse_an(book, e.item, e.wand, e.a);
         let mut lage = super::wandform::lage(book, e.item, e.wand, e.a.aussen);
         // Anlauf: Lage des Kastens auf halber Kastenhöhe.
         lage.mitte = lage.mitte + lage.schub * ((m.kasten_z[0] + m.kasten_z[1]) / 2.);

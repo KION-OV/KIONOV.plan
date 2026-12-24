@@ -9,6 +9,8 @@ use crate::{
     modellkern::fachstand::{self, Lage, Uebersicht, Zugriff},
 };
 
+mod referenz; // KOD-03
+
 #[derive(Default)]
 pub(crate) struct Buehne {
     offen: bool,
@@ -34,6 +36,9 @@ impl Buehne {
         self.zugriff.as_ref().is_some_and(Zugriff::offen)
     }
 }
+/// Steht vor dem Einrichten direkt über der Schaltfläche.
+const FORMAT_TITEL: &str = "Die Datei wechselt auf Projektformat 3";
+const FORMAT_HINWEIS: &str = "Ältere Programmversionen können sie danach nicht mehr öffnen. Der Wechsel lässt sich in dieser Datei nicht rückgängig machen. Über „Speichern unter“ entsteht jederzeit eine Kopie im bisherigen Format 2.";
 enum Wunsch {
     Schliessen,
     Neu,
@@ -44,6 +49,8 @@ enum Wunsch {
     Abgeben,
     Verwerfen,
     Uebergeben(String),
+    /// Referenzstand festhalten, bei `true` mit bestätigtem neuem Lagebezug.
+    Referenz(bool),
 }
 fn arbeitsplatz() -> String {
     let name = ["COMPUTERNAME", "HOSTNAME"]
@@ -306,7 +313,7 @@ impl Plan {
         fachstand::einrichten(&path, &revision)?;
         self.files.session = None;
         self.note(
-            "Getrennte Fachmodelle eingerichtet. Der bisherige Stand ist freigegeben.",
+            "Getrennte Fachmodelle eingerichtet. Der bisherige Stand ist freigegeben. Die Datei hat jetzt Projektformat 3.",
             false,
         );
         Ok(())
@@ -417,6 +424,7 @@ impl Plan {
                 return;
             }
             Wunsch::Verwerfen => self.fachmodell_verwerfen(),
+            Wunsch::Referenz(bestaetigt) => self.referenz_festhalten(bestaetigt),
             Wunsch::Uebergeben(feld) => self
                 .projektpfad()
                 .and_then(|p| fachstand::uebergeben(&p, &feld))
@@ -456,6 +464,7 @@ impl Plan {
                     }
                 });
             });
+            self.referenz_ui(ui, u, l, eigen, wunsch);
         }
         ui.separator();
         if let Some(z) = z {
@@ -516,7 +525,8 @@ fn einrichten_ui(ui: &mut Ui, wunsch: &mut Option<Wunsch>) {
     ui.add_space(4.);
     ui.label("Der bisherige Inhalt gehört zunächst zur Architektur und gilt als freigegeben.");
     ui.add_space(4.);
-    ui.label(txt("Ältere Programmfassungen können die Datei danach nicht mehr öffnen. Über „Speichern unter“ entsteht jederzeit eine Kopie im bisherigen Format.").color(WARNUNG));
+    ui.label(bold(FORMAT_TITEL, 14.).color(WARNUNG));
+    ui.label(txt(FORMAT_HINWEIS).color(WARNUNG));
     ui.add_space(10.);
     if button(ui, 220., "Fachmodelle einrichten", true).clicked() {
         *wunsch = Some(Wunsch::Einrichten)

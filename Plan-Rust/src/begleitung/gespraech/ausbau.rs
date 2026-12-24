@@ -332,9 +332,16 @@ impl Plan {
                     continue;
                 };
                 let joint = frame.fuge * 1000.;
-                frames.push(format!("Fenster #{} · Rahmen außen {:.1} × {:.1} mm · Montagefuge {:.1} mm umlaufend · Rahmentiefe {:.1} mm · Einrückung {:.1} mm · Modellmaß",
-                    opening.id,opening.a.dist(opening.b)*1000.-2.*joint,opening.height*1000.-2.*joint,
-                    joint,detail.frame,detail.recess));
+                // DET-05: Fugen je Kante, der Aufsatzkasten zählt oben mit.
+                let (oben, unten) = (frame.oben * 1000., frame.unten * 1000.);
+                let fugen = if (oben - joint).abs() < 0.05 && (unten - joint).abs() < 0.05 {
+                    format!("Montagefuge {joint:.1} mm umlaufend")
+                } else {
+                    format!("Abstand zum Rohbau seitlich {joint:.1}, oben {oben:.1}, unten {unten:.1} mm")
+                };
+                frames.push(format!("Fenster #{} · Rahmen außen {:.1} × {:.1} mm · {fugen} · Rahmentiefe {:.1} mm · Einrückung {:.1} mm · Modellmaß",
+                    opening.id,opening.a.dist(opening.b)*1000.-2.*joint,opening.height*1000.-oben-unten,
+                    frame.halb*2000.,detail.recess));
             }
         }
         let report = if a.anschluss

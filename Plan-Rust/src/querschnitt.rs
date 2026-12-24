@@ -412,7 +412,7 @@ impl Plan {
                 cut.code(),
                 cut.name(),
                 if custom { "Modellstand" } else { "Vorlage" },
-                Bild::build(*cut, &spec, &b).svg_body()
+                crate::anschlusskante::bild(*cut, &spec, &b, &self.book).svg_body()
             );
         }
         s.push_str("</svg>");

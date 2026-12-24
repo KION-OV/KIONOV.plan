@@ -14,9 +14,11 @@ use aufmasskern::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+mod fachauftrag; // KI-10
 #[cfg(test)]
 mod tests;
 mod vorgang;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use vorgang::Vorgang;
 
 const HOECHSTENS: usize = 2000;

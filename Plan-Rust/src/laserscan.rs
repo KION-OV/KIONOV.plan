@@ -56,6 +56,17 @@ pub(crate) enum Frame {
         placement: Placement,
     },
 }
+/// KI-09: Messkoordinate im Zeichenmaß. Ein im aktiven Geschoss übernommener
+/// Raum desselben Scans geht vor. `None`, solange die Lage offen ist.
+pub(crate) fn im_plan(p: &Plan, scan: &str, bezug: &Frame, ort: Xyz) -> Option<Xyz> {
+    if !bezug.current(p) {
+        return None;
+    }
+    p.book
+        .stock
+        .lage(scan, bezug, &p.book, ort)
+        .or_else(|| bezug.plan(ort))
+}
 impl Frame {
     fn validate(&self) -> Result<()> {
         match self {

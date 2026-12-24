@@ -44,6 +44,8 @@ pub(crate) struct Fenster {
     schluessel: Option<Schluessel>,
     pub(super) bild: Option<Arc<Bild>>,
     pub(super) fehler: Option<String>,
+    /// Fenster „Kanäle und Formteile“ (LUE-04) mit eigenem Entwurf.
+    pub(super) kanaele: super::kanaele::Kanalfenster,
 }
 
 pub(super) enum Tat {
@@ -51,12 +53,13 @@ pub(super) enum Tat {
     Uebernehmen,
     Verwerfen,
     Waehlen(String),
+    Kanaele,
 }
 
 impl Fenster {
     /// Noch nicht übernommene Änderungen?
     pub(crate) fn pending(&self) -> bool {
-        !self.entwurf.is_empty()
+        !self.entwurf.is_empty() || self.kanaele.pending()
     }
 
     /// Bild nur bei geändertem Plan, Eingaben oder Entwurf neu rechnen.
@@ -172,6 +175,7 @@ impl Plan {
 
     /// Einmal je Bild.
     pub(crate) fn luft_fenster(&mut self, c: &Context) {
+        self.kanal_fenster(c);
         if !self.luft.offen {
             return;
         }
@@ -206,6 +210,10 @@ impl Plan {
                     self.luft.raum = Some(key);
                     Ok(())
                 }
+                Tat::Kanaele => {
+                    self.kanal_oeffnen();
+                    Ok(())
+                }
             };
             if let Err(e) = ergebnis {
                 self.note(e, true);
@@ -218,7 +226,7 @@ fn inhalt(ui: &mut Ui, f: &mut Fenster, ix: usize, ebene: &str, taten: &mut Vec<
     if let Some(e) = &f.fehler {
         ui.label(txt(e).color(RED));
     }
-    if f.pending() {
+    if !f.entwurf.is_empty() {
         let texte = f.bild.as_ref().map(|b| b.texte.clone()).unwrap_or_default();
         vorschau(ui, &texte, f.bild.is_some() && f.fehler.is_none(), taten);
     }
@@ -287,6 +295,13 @@ fn inhalt(ui: &mut Ui, f: &mut Fenster, ix: usize, ebene: &str, taten: &mut Vec<
                 ""
             };
             ui.ctx().copy_text(format!("{entwurf}{}", b.bilanz.text()));
+        }
+        if ui
+            .button("Kanäle und Formteile …")
+            .on_hover_text("Querschnitte, Einzelwiderstände und Druckverlust der Luftstränge")
+            .clicked()
+        {
+            taten.push(Tat::Kanaele);
         }
         ui.label(txt(format!("Eingaberevision {}", b.luft.eingabe)));
     });

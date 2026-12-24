@@ -157,6 +157,10 @@ impl Plan {
             if zeile(ui, "Bauteiltypen …", "", self.types.open, false) && frei {
                 self.run_entry_action(Action::Types);
             }
+            // REG-01
+            if zeile(ui, "Dachentwässerung …", "", self.entwaesserung.open, false) && frei {
+                self.run_entry_action(Action::Entwaesserung);
+            }
         }
     }
 }

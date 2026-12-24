@@ -22,6 +22,7 @@ mod wand;
 pub(crate) use wand::sample_wall_socket;
 pub(crate) mod fachmodell;
 pub(crate) mod trinkwasser; // SAN-01
+pub(crate) mod luftkanal; // LUE-04
 mod koordination;
 pub(crate) use koordination::{durchbruch::WallRequest, Inquiry};
 pub(crate) use koordination::umleitung::{Diversion, RouteUndo};

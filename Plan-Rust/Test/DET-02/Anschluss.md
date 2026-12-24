@@ -2,11 +2,11 @@
 
 Stand 23. Dezember 2026 · Paket DET-02 · Voraussetzungen DET-01 und BIM-14
 
-**Prüfstand:** Übersetzt. 17 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+**Prüfstand:** Übersetzt. 17 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Seitdem hat DET-05 Zeichnung, 3D und Kopierwege angepasst. Ein Test ist dabei geändert, einer neu. Alle bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
 ## Umfang
 
-KIONOV.plan leitet für jedes Fenster die Kanten und Höhen der drei Anschlüsse Sohlbank, Laibung und Sturz ab. Grundlage sind Fenstertyp, Wandaufbau, Einbaulage und die eingegebenen Freiräume (Fuge und Anschlag). Das Ergebnis liegt als Fachdaten vor, nicht nur als Zeichnung. DET-03 bis DET-05 können darauf aufbauen.
+KIONOV.plan leitet für jedes Fenster die Kanten und Höhen der drei Anschlüsse Sohlbank, Laibung und Sturz ab. Grundlage sind Fenstertyp, Wandaufbau, Einbaulage und die eingegebenen Freiräume (Fuge und Anschlag). Das Ergebnis liegt als Fachdaten vor, nicht nur als Zeichnung. DET-05 zeichnet daraus die Detailstufen, DET-03 und DET-04 können darauf aufbauen.
 
 Gespeichert wird nur die Eingabe. Kanten und Höhen entstehen bei jedem Lesen neu und können deshalb nicht vom Modell abweichen.
 
@@ -17,9 +17,9 @@ Gespeichert wird nur die Eingabe. Kanten und Höhen entstehen bei jedem Lesen ne
 | Eingabe | [`src/anschlusskante/freiraum.rs`](../../src/anschlusskante/freiraum.rs) | `Freiraum` je Fenster, Fachoperation `Befehl` für Hand und Agent |
 | Befunde | [`src/anschlusskante/befund.rs`](../../src/anschlusskante/befund.rs) | Konflikte, offene Angaben, Merkmale für DET-01 |
 | Anzeige | [`src/anschlusskante/anzeige.rs`](../../src/anschlusskante/anzeige.rs) | Abschnitt „Freiräume am Stock“ in der Detailansicht |
-| Abnahmefälle | [`src/anschlusskante/tests.rs`](../../src/anschlusskante/tests.rs) | 17 Rust-Tests |
+| Abnahmefälle | [`src/anschlusskante/tests.rs`](../../src/anschlusskante/tests.rs) | 18 Rust-Tests, davon einer aus DET-05 |
 
-Einhängepunkte in bestehenden Dateien, mit `DET-02` markiert: `main.rs` (Modul), `detail.rs` (Feld `freiraeume`, Abgleich, Prüfung beim Laden, Bindung der Entwürfe), `detailauftrag.rs` (zusätzliche Merkmale und Auslöser), `detail_ui.rs` (Aufruf der Anzeige), `journal/ausstattung.rs` (Verlauf), `ebenen.rs`, `gruppe.rs` und `umformen/modell.rs` (Kopien behalten ihre Freiräume). `src/oeffnung*` ist unverändert.
+Einhängepunkte in bestehenden Dateien, mit `DET-02` markiert: `main.rs` (Modul), `detail.rs` (Feld `freiraeume`, Abgleich, Prüfung beim Laden, Bindung der Entwürfe), `detailauftrag.rs` (zusätzliche Merkmale und Auslöser), `detail_ui.rs` (Aufruf der Anzeige), `journal/ausstattung.rs` (Verlauf), `ebenen.rs`, `gruppe.rs` und `umformen/modell.rs` (Kopien behalten ihre Freiräume). Die übrigen Kopierwege und die Darstellungen hat [DET-05](../DET-05/Detailstufen.md) angeschlossen.
 
 ## Fachdaten
 
@@ -106,7 +106,8 @@ Tests: `abnahme_mauerwerk_885_mal_760`, `abnahme_mauerwerk_1260_mal_1385`, `abna
 
 | Test | Prüft |
 | --- | --- |
-| `eingabe_geht_vor_fenstertyp_und_dieser_vor_dem_aufbau` | Vorrang und Herkunft, Hinweis auf abweichende Zeichnung, Eingabe ohne Quelle bleibt offen |
+| `eingabe_geht_vor_fenstertyp_und_dieser_vor_dem_aufbau` | Vorrang und Herkunft, Eingabe ohne Quelle bleibt offen. Seit DET-05 zeigt die Zeichnung die wirksamen Maße (geändert) |
+| `duplizieren_nimmt_die_freiraeume_mit` | Seit DET-05: Kopie behält die Freiräume, ein Schritt im Verlauf (neu) |
 | `aufsatzkasten_und_fenstersturz_bestimmen_die_hoehen_am_sturz` | Kasten 220 mm senkt OK Stock auf 1965. Ein 560 mm hoher Sturz ragt 10 mm über die Wand und ist ein Konflikt |
 | `konflikte_werden_benannt_und_unmoegliche_eingaben_abgewiesen` | Falsche Außenseite, Anschlag über den ganzen Rahmen, Aufbau ungleich Wanddicke. Zu große, leere und unmögliche Eingaben werden abgewiesen |
 | `bodentiefes_fenster_hat_keine_fensterbank` | Brüstung 0: keine Bankkanten, Schwelle bleibt offen |
@@ -122,7 +123,6 @@ Tests: `abnahme_mauerwerk_885_mal_760`, `abnahme_mauerwerk_1260_mal_1385`, `abna
 
 - Die Höhen der Fensterbänke (14 mm außen und 18 mm innen über UK Stock, 22 mm Überstand innen) sind Annahmen aus der bestehenden Detailzeichnung. Sie sind in den Daten als Annahme gekennzeichnet und als offen gemeldet, bis ein Produkt gewählt ist.
 - Deckt der Innenputz den Rahmen um mehr als 10 mm, begrenzt die Ableitung ihn wie die bestehende Zeichnung und kennzeichnet die Kante als Annahme.
-- Detailzeichnung und 3D-Ansicht zeigen weiterhin eine einheitliche Fuge und einen einheitlichen Anschlag aus dem Aufbau. Weichen die Fachdaten ab, steht ein Hinweis am Anschluss.
 - Gebogene, geneigte oder in der Dicke veränderliche Wände werden als offen gemeldet. Die Kanten gelten für eine gerade, lotrechte Wand.
 - Bei Stahlständer und Holz-Beton-Verbund ist nur die Schichtlage bekannt, nicht die Lage einzelner Profile.
 - Türen haben keine Anschlüsse, wie in DET-01.
@@ -130,9 +130,7 @@ Tests: `abnahme_mauerwerk_885_mal_760`, `abnahme_mauerwerk_1260_mal_1385`, `abna
 
 ## Offene Punkte
 
-- Bauen, Tests ausführen und Anzeige bei 1440 und 720 px prüfen.
-- „Duplizieren“ in den Eigenschaften (`src/oeffnung/bedienung.rs`) kopiert die Freiräume noch nicht mit. Dasselbe gilt für den Kopierweg in `src/ebenen/aufbau.rs`, der auch die Fensterausstattung nicht übernimmt.
-- Zeichnung und 3D auf die Fachdaten umstellen (DET-05).
+- Anzeige bei 1440, 1280, 1024 und 720 px prüfen.
 - Änderungen an Fenstertyp und Wandform erzeugen jetzt Detailaufträge. Bei eingeschaltetem „Beim Zeichnen mitarbeiten“ plant der Agent diese Fenster mit ein.
 - `Befehl::aus_json` ist vorbereitet, der Agentenkanal dafür gehört zu KI-10.
 - Praxistest mit einem Architekten.

@@ -47,6 +47,10 @@ Die 3D-Referenz unter **Ausgabe → IFC-Abgleich → Referenz öffnen → 3D-Ref
 
 Die Einheitenprüfung akzeptiert jetzt Umrechnungseinheiten für Fuß, Zoll, Yard und US-Survey-Fuß. Name und Faktor müssen zusammenpassen. Ein Fuß mit 0,3 m statt 0,3048 m sperrt die 3D-Ansicht mit dem Hinweis „widersprüchlich“. Die Basis darf Meter mit SI-Präfix sein, etwa 304,8 mm. Der Faktor wird weiterhin mit der unabhängig ermittelten Skalierung der Geometriebibliothek verglichen. Unbekannte Namen bleiben gesperrt.
 
+### Im Projekt speichern
+
+**Getestet am 24. Dezember 2026.** Bisher ließ sich eine Datei in Fuß, Zoll, Yard oder US-Survey-Fuß ansehen, aber nicht als Referenz im Projekt speichern. Jetzt sind alle Einheiten speicherbar, die der Import liest. Dazu gehören `fussdatei_laesst_sich_speichern_und_wieder_oeffnen` und `jede_lesbare_laengeneinheit_ist_speicherbar` in `src/referenzen/tests.rs`. Ältere Programmfassungen lehnen ein Projekt mit einer solchen Referenz ab.
+
 ## Automatisierte Prüfung
 
 ```powershell
