@@ -180,9 +180,6 @@ impl Network {
     pub(crate) fn probe_hoehe(&mut self, id: u32, z: f64) {
         self.points.get_mut(&id).unwrap().z = z;
     }
-    pub(crate) fn probe_ort(&mut self, id: u32, p: Pt) {
-        self.points.get_mut(&id).unwrap().p = p;
-    }
     pub(crate) fn probe_menge(&mut self, id: u32, menge: Option<f64>) {
         self.points.get_mut(&id).unwrap().load = menge;
     }

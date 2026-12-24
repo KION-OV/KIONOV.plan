@@ -43,12 +43,14 @@ pub(super) enum Reiter {
     Strecken,
     Gegenstaende,
     Vorgaben,
+    Hoehen, // SAN-05
 }
 impl Reiter {
-    const ALLE: [(Self, &'static str); 3] = [
+    const ALLE: [(Self, &'static str); 4] = [
         (Self::Strecken, "Strecken"),
         (Self::Gegenstaende, "Gegenstände"),
         (Self::Vorgaben, "Vorgaben"),
+        (Self::Hoehen, "Höhen"),
     ];
 }
 
@@ -365,6 +367,10 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, taten: &mut Vec<Tat>) {
                 ));
                 m.zeigen(ui, &VORGABEN, &[("lueftung", arten(false))], &[]);
             }
+            Reiter::Hoehen => {
+                schnitt::hoehen(ui, f, a, s, taten);
+                nachweise(ui, f, a, taten);
+            }
         });
     let strang = a.netz.strang;
     let strecke = f.strecke.filter(|id| a.netz.strecken.contains_key(id));
@@ -376,6 +382,11 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, taten: &mut Vec<Tat>) {
             ui.separator();
             let neu = f.maske.knoepfe(ui, &VORGABEN);
             neu.map(|angabe| Vorgang::Vorgaben { strang, angabe })
+        }
+        (Reiter::Hoehen, _, _) => {
+            ui.separator();
+            let neu = f.maske.knoepfe(ui, &HOEHEN);
+            neu.map(|angabe| Vorgang::Hoehen { strang, angabe })
         }
         (Reiter::Strecken, Some(strecke), _) => {
             ui.separator();
@@ -510,7 +521,9 @@ fn strecke(ui: &mut Ui, f: &mut Fenster, a: &Auswertung, s: &Strang, taten: &mut
     ui.label(txt(
         "Offene Felder übernehmen die Vorgabe des ganzen Strangs.",
     ));
-    m.zeigen(ui, &STRECKE, &[("lueftung", arten(true))], &[]);
+    let lage = LAGE.map(|(k, n)| (k.to_string(), n.to_string())).to_vec();
+    let auswahl = [("lueftung", arten(true)), ("lage", lage)];
+    m.zeigen(ui, &STRECKE, &auswahl, &[]);
 }
 fn netzsprung(ui: &mut Ui, punkt: u32, taten: &mut Vec<Tat>) {
     if ui

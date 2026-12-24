@@ -10,6 +10,8 @@ use crate::trinkwasser::{Netz, Punktart};
 pub(crate) enum Vorgang {
     /// Vorgaben eines Strangs ersetzen.
     Vorgaben { strang: u16, angabe: Block },
+    /// SAN-05: Höhen und Mindestwerte eines Strangs ersetzen.
+    Hoehen { strang: u16, angabe: Block },
     /// Angaben einer Strecke ersetzen. Ohne Inhalt gilt wieder der Strang.
     Strecke {
         strang: u16,
@@ -44,6 +46,7 @@ impl Vorgang {
     fn strang(&self) -> u16 {
         match self {
             Self::Vorgaben { strang, .. }
+            | Self::Hoehen { strang, .. }
             | Self::Strecke { strang, .. }
             | Self::Gegenstand { strang, .. }
             | Self::Aufraeumen { strang } => *strang,
@@ -62,6 +65,10 @@ impl Vorgang {
             Self::Vorgaben { angabe, .. } => {
                 s.vorgaben = angabe.clone();
                 format!("Vorgaben für Abwasser {nr:02} eingetragen")
+            }
+            Self::Hoehen { angabe, .. } => {
+                s.hoehen = angabe.clone();
+                format!("Höhen für Abwasser {nr:02} eingetragen")
             }
             Self::Strecke {
                 strecke, angabe, ..

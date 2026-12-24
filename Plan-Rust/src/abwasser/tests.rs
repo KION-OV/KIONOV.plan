@@ -15,6 +15,8 @@ use crate::trinkwasser::tests::bedienung::{Tisch, GROSS, NULL};
 use crate::trinkwasser::{Angabe, Netz, Quelle};
 use eframe::egui::{Shape, Vec2};
 
+mod hoehen; // SAN-05
+
 const WC: u32 = 5;
 const WASCHTISCH: u32 = 6;
 const DUSCHE: u32 = 7;
@@ -52,12 +54,26 @@ fn vorgaben() -> Block {
     b
 }
 fn strang() -> Strang {
+    let erde = |mut b: Block| {
+        b.wahl.insert("lage".into(), "erde".into());
+        b
+    };
     Strang {
         vorgaben: vorgaben(),
+        hoehen: block(&[
+            ("mindestgefaelle", 1.5),
+            ("aussen", 110.),
+            ("kanal", -1.2),
+            ("rueckstau", 0.),
+            ("gelaende", 0.),
+            ("ueberdeckung", 0.8),
+        ]),
         strecken: BTreeMap::from([
+            (9, erde(Block::default())),
+            (10, erde(Block::default())),
             (12, block(&[("innen", 90.)])),
-            (13, block(&[("innen", 50.)])),
-            (14, block(&[("innen", 50.)])),
+            (13, block(&[("innen", 50.), ("aussen", 58.)])),
+            (14, erde(block(&[("innen", 50.), ("aussen", 58.)]))),
         ]),
         gegenstaende: BTreeMap::from([
             (WC, block(&[("du", 2.)])),
@@ -74,7 +90,7 @@ fn netz() -> Netz {
 }
 fn rechne(n: Netz, s: &Strang) -> Auswertung {
     s.pruefe("Abwasser 01").unwrap();
-    Auswertung::rechne(n, s, 1, "A")
+    Auswertung::rechne(n, s, vec![], (1, "A"))
 }
 fn wert(a: &Auswertung, bezug: &str) -> f64 {
     a.wert(bezug)
@@ -338,12 +354,12 @@ fn aenderung_im_netz_macht_nur_abhaengiges_veraltet() {
     let s = strang();
     let a = rechne(netz(), &s);
     let mut stand = Rechenstand::default();
-    stand.uebernehme(a.modell(&s, 1, "A")).unwrap();
+    stand.uebernehme(a.modell(&s, (1, "A"))).unwrap();
     stand.rechne(VERFAHREN).unwrap();
     let mut n = netz();
     n.punkte.get_mut(&DUSCHE).unwrap().hoehe = -0.7;
     let neu = rechne(n, &s);
-    let betroffen = stand.uebernehme(neu.modell(&s, 1, "A")).unwrap();
+    let betroffen = stand.uebernehme(neu.modell(&s, (1, "A"))).unwrap();
     assert!(betroffen.contains("gefaelle_14") && betroffen.contains("fuellung_14"));
     assert!(!betroffen.contains("abfluss_9") && !betroffen.contains("fuellung_9"));
     assert_eq!(stand.wert("fuellung_14.fuellungsgrad"), None);
@@ -352,7 +368,7 @@ fn aenderung_im_netz_macht_nur_abhaengiges_veraltet() {
     let b = s.gegenstaende.get_mut(&DUSCHE).unwrap();
     b.angaben.insert("du".into(), angabe(0.8));
     stand.rechne(VERFAHREN).unwrap();
-    let betroffen = stand.uebernehme(neu.modell(&s, 1, "A")).unwrap();
+    let betroffen = stand.uebernehme(neu.modell(&s, (1, "A"))).unwrap();
     assert!(betroffen.contains("fuellung_9") && !betroffen.contains("abfluss_11"));
 }
 
@@ -377,10 +393,16 @@ fn unzulaessige_angaben_werden_abgelehnt() {
 
 fn vorgaenge() -> Vec<Vorgang> {
     let s = strang();
-    let mut v = vec![Vorgang::Vorgaben {
-        strang: 1,
-        angabe: s.vorgaben,
-    }];
+    let mut v = vec![
+        Vorgang::Vorgaben {
+            strang: 1,
+            angabe: s.vorgaben,
+        },
+        Vorgang::Hoehen {
+            strang: 1,
+            angabe: s.hoehen,
+        },
+    ];
     v.extend(
         s.strecken
             .into_iter()

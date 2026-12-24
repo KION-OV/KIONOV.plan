@@ -9,6 +9,7 @@
 //! | `falleitung_<Strecke>` | Vergleich mit dem zulässigen Abfluss |
 //! | `winkel_<Strecke>` | Anschlussrichtung am Zusammenfluss |
 //! | `unbelueftet_<Punkt>` | Länge bis zur ersten belüfteten Stelle |
+use super::hoehen::{self, Decke};
 use super::verfahren;
 use super::*;
 use crate::kern::Pt;
@@ -34,7 +35,7 @@ const FALL: (&str, u32) = ("Auslastung der Falleitung", 1);
 const WINKEL: (&str, u32) = ("Anschlussrichtung", 1);
 const LAENGE: (&str, u32) = ("Länge unbelüfteter Anschlussleitung", 1);
 
-const fn eintrag(m: (&'static str, u32), rechne: Rechnung) -> Verfahren {
+pub(super) const fn eintrag(m: (&'static str, u32), rechne: Rechnung) -> Verfahren {
     Verfahren {
         name: m.0,
         version: m.1,
@@ -42,6 +43,11 @@ const fn eintrag(m: (&'static str, u32), rechne: Rechnung) -> Verfahren {
     }
 }
 pub(super) const VERFAHREN: &[Verfahren] = &[
+    hoehen::VERFAHREN[0],
+    hoehen::VERFAHREN[1],
+    hoehen::VERFAHREN[2],
+    hoehen::VERFAHREN[3],
+    hoehen::VERFAHREN[4],
     eintrag(ABFLUSS, verfahren::abfluss),
     eintrag(GEFAELLE, verfahren::gefaelle),
     eintrag(FUELLUNGSGRAD, verfahren::fuellung),
@@ -103,6 +109,8 @@ pub(crate) struct Auswertung {
     pub ordnung: Ordnung,
     /// Leer, solange der Fließweg nicht eindeutig ist.
     pub leitungen: BTreeMap<u32, Leitung>,
+    /// SAN-05: Decken und Bodenplatte des Gebäudes.
+    pub decken: Vec<Decke>,
     pub stand: Option<Rechenstand>,
     pub meldungen: Vec<Meldung>,
 }
@@ -111,13 +119,15 @@ impl Auswertung {
     pub fn neu(netz: Netz, b: &Book) -> Self {
         let leer = Strang::default();
         let s = b.abwasser.straenge.get(&netz.strang).unwrap_or(&leer);
-        Self::rechne(netz, s, b.abwasser.revision, &b.meta.revision)
+        let decken = hoehen::decken(b);
+        Self::rechne(netz, s, decken, (b.abwasser.revision, &b.meta.revision))
     }
-    pub(super) fn rechne(netz: Netz, s: &Strang, revision: u32, index: &str) -> Self {
+    pub(super) fn rechne(netz: Netz, s: &Strang, decken: Vec<Decke>, stand: (u32, &str)) -> Self {
         let ordnung = netz.ordne();
         let mut out = Self {
             netz,
             ordnung,
+            decken,
             ..Default::default()
         };
         if !out.ordnung.gesperrt() {
@@ -129,13 +139,15 @@ impl Auswertung {
         }
         out.lueftung(s);
         out.durchmesser(s);
-        match rechne(out.modell(s, revision, index), VERFAHREN) {
+        out.verlegung(s);
+        match rechne(out.modell(s, stand), VERFAHREN) {
             Ok(stand) => {
                 out.meldungen.extend(meldungen(&stand));
                 out.stand = Some(stand);
             }
             Err(e) => out.meldungen.push(Meldung::neu(Stufe::Offen, None, e)),
         }
+        out.ebenennamen();
         ordne(&mut out.meldungen);
         out
     }
@@ -265,7 +277,7 @@ impl Auswertung {
         self.meldungen.extend(liste);
     }
 
-    pub(super) fn modell(&self, s: &Strang, revision: u32, index: &str) -> Rechenmodell {
+    pub(super) fn modell(&self, s: &Strang, (revision, index): (u32, &str)) -> Rechenmodell {
         let index = index.trim();
         let index = if index.is_empty() { "offen" } else { index };
         let mut r = Rechenmodell {
@@ -290,13 +302,14 @@ impl Auswertung {
         for (id, _) in self.netz.entnahmen() {
             self.unbelueftet(&mut r, s, id);
         }
+        self.hoehen(&mut r, s);
         r
     }
     fn vorgaben(&self, r: &mut Rechenmodell, ein: &mut Vec<String>, s: &Strang, keys: &[&str]) {
         let q = ("Vorgaben", Some(&s.vorgaben), &VORGABEN);
         merke_angaben(r, ein, "vorgaben", q, keys);
     }
-    fn kennwerte(
+    pub(super) fn kennwerte(
         &self,
         r: &mut Rechenmodell,
         ein: &mut Vec<String>,
@@ -305,13 +318,13 @@ impl Auswertung {
         keys: &[&str],
     ) {
         for key in keys {
-            let (block, eigen) = s.quelle(id, key);
-            let was = format!("Strecke {id}");
-            let q = if eigen {
-                (was.as_str(), Some(block), &STRECKE)
+            let (block, form) = s.quelle(id, key);
+            let was = if form.titel == STRECKE.titel {
+                format!("Strecke {id}")
             } else {
-                ("Vorgaben", Some(block), &VORGABEN)
+                form.titel.to_string()
             };
+            let q = (was.as_str(), Some(block), form);
             merke_angaben(r, ein, &format!("leitung/{id}"), q, &[*key]);
         }
     }
@@ -459,6 +472,11 @@ pub(super) fn titel(schritt: &str) -> Option<String> {
         "fuellung" => "Füllungsgrad",
         "falleitung" => "Falleitung",
         "winkel" => "Anschlussrichtung",
+        "sohle" => "Sohlhöhen",
+        "anschluss" => "Höhe über der Kanalsohle",
+        "deckung" => "Überdeckung",
+        "decke" => "Lage zur Decke",
+        "rueckstau" => return Some(format!("Gegenstand {nr} · Rückstau")),
         "unbelueftet" => {
             return Some(format!("Gegenstand {nr} · Unbelüftete Anschlussleitung"));
         }

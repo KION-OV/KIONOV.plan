@@ -1,4 +1,4 @@
-//! SAN-04 · Schmutzwasser vom Entwässerungsgegenstand bis zum Kanalanschluss,
+//! SAN-04, SAN-05 · Schmutzwasser vom Entwässerungsgegenstand bis zum Kanalanschluss,
 //! mit Quellen, Einheiten, Eingaberevision und Zwischenwerten.
 //!
 //! Punkte, Strecken und Höhen kommen aus dem Gewerk Abwasser im Leitungsnetz.
@@ -13,6 +13,8 @@ mod ansicht;
 mod auswertung;
 mod bericht;
 mod fenster;
+mod hoehen; // SAN-05
+mod schnitt; // SAN-05
 #[cfg(test)]
 mod tests;
 mod verfahren;
@@ -33,6 +35,13 @@ const FALLEITUNG: Kennfeld = feld(
     1000.,
 );
 const FUELLUNG: Kennfeld = feld("fuellung", "Zulässiger Füllungsgrad h/d", "1", 0.05, 1.);
+const AUSSEN: Kennfeld = feld("aussen", "Außendurchmesser", "mm", 10., 3500.);
+const MINDESTGEFAELLE: Kennfeld = feld("mindestgefaelle", "Mindestgefälle", "%", 0., 100.);
+const GELAENDE: Kennfeld = feld("gelaende", "Geländehöhe", "m", -1000., 10_000.);
+const UEBERDECKUNG: Kennfeld = feld("ueberdeckung", "Mindestüberdeckung", "m", 0., 50.);
+
+/// SAN-05: Verlegung einer liegenden Leitung.
+pub(crate) const LAGE: [(&str, &str); 2] = [("gebaeude", "Im Gebäude"), ("erde", "Im Erdreich")];
 
 /// Lüftungsarten der Falleitung.
 pub(crate) const LUEFTUNG: [(&str, &str); 4] = [
@@ -72,10 +81,40 @@ pub(crate) const VORGABEN: Form = Form {
 /// Angaben einer Strecke. Was offen bleibt, gilt aus dem ganzen Strang.
 pub(crate) const STRECKE: Form = Form {
     titel: "Angaben zu dieser Strecke",
-    felder: &[INNEN, FALLEITUNG, FUELLUNG],
+    felder: &[
+        INNEN,
+        FALLEITUNG,
+        FUELLUNG,
+        AUSSEN,
+        MINDESTGEFAELLE,
+        GELAENDE,
+        UEBERDECKUNG,
+    ],
     liste: "",
     spalten: &[],
-    wahl: &[("lueftung", "Lüftung")],
+    wahl: &[("lueftung", "Lüftung"), ("lage", "Verlegung")],
+    bezug: "",
+};
+/// SAN-05: Höhen und Mindestwerte für den ganzen Strang.
+pub(crate) const HOEHEN: Form = Form {
+    titel: "Höhen im ganzen Strang",
+    felder: &[
+        MINDESTGEFAELLE,
+        AUSSEN,
+        feld(
+            "kanal",
+            "Sohlhöhe des Kanals am Anschluss",
+            "m",
+            -1000.,
+            10_000.,
+        ),
+        feld("rueckstau", "Rückstauebene", "m", -1000., 10_000.),
+        GELAENDE,
+        UEBERDECKUNG,
+    ],
+    liste: "",
+    spalten: &[],
+    wahl: &[],
     bezug: "",
 };
 pub(crate) const GEGENSTAND: Form = Form {
@@ -95,6 +134,9 @@ pub(crate) const GEGENSTAND: Form = Form {
 pub(crate) struct Strang {
     #[serde(skip_serializing_if = "Block::is_empty")]
     pub vorgaben: Block,
+    /// SAN-05: Höhen und Mindestwerte.
+    #[serde(skip_serializing_if = "Block::is_empty")]
+    pub hoehen: Block,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub strecken: BTreeMap<u32, Block>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -116,23 +158,32 @@ impl Strang {
         };
         self.vorgaben.pruefe(&VORGABEN, was)?;
         lueftung(&self.vorgaben, was, false)?;
+        self.hoehen.pruefe(&HOEHEN, was)?;
         for (id, b) in &self.strecken {
             let was = format!("{was} · Strecke {id}");
             b.pruefe(&STRECKE, &was)?;
             lueftung(b, &was, true)?;
+            let lage = b.text("lage");
+            if lage.is_some_and(|t| !LAGE.iter().any(|l| l.0 == t)) {
+                return Err(format!("{was} · Verlegung prüfen."));
+            }
         }
         for (id, b) in &self.gegenstaende {
             b.pruefe(&GEGENSTAND, &format!("{was} · Gegenstand {id}"))?;
         }
         Ok(())
     }
-    /// Block, aus dem ein Kennwert der Strecke stammt. Ihre eigene Angabe geht
-    /// vor. Der zweite Wert ist `true`, wenn sie von der Strecke kommt.
-    fn quelle(&self, strecke: u32, key: &str) -> (&Block, bool) {
+    /// Block und Form, aus denen ein Kennwert der Strecke stammt. Ihre eigene
+    /// Angabe geht vor, danach gelten Vorgaben und Höhen des Strangs.
+    fn quelle(&self, strecke: u32, key: &str) -> (&Block, &'static Form) {
         match self.strecken.get(&strecke) {
-            Some(b) if b.angaben.contains_key(key) => (b, true),
-            _ => (&self.vorgaben, false),
+            Some(b) if b.angaben.contains_key(key) => (b, &STRECKE),
+            _ if VORGABEN.felder.iter().any(|f| f.key == key) => (&self.vorgaben, &VORGABEN),
+            _ => (&self.hoehen, &HOEHEN),
         }
+    }
+    fn lage(&self, strecke: u32) -> Option<&str> {
+        self.strecken.get(&strecke)?.text("lage")
     }
     fn wert(&self, strecke: u32, key: &str) -> Option<f64> {
         self.quelle(strecke, key).0.wert(key)
