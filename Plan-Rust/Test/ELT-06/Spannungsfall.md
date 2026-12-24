@@ -45,7 +45,7 @@ Der Vorschlag wechselt mit der Last von 4 mm² auf 6 mm². Maßgebend ist beide 
 
 ## Prüffälle
 
-16 Tests in [`src/elektro/bemessungstests.rs`](../../src/elektro/bemessungstests.rs).
+17 Tests in [`src/elektro/bemessungstests.rs`](../../src/elektro/bemessungstests.rs).
 
 | Fall | Erwartung |
 |---|---|

@@ -98,6 +98,8 @@ const SPALTEN: &[Spalte] = &[
     ),
     ("Grenze", 0, "grenze", 2, "%", "pruef_spannungsfall"),
     ("Vorschlag", 0, "vorschlag", 2, "mm²", "pruef_vorschlag"),
+    ("Ik max. Anfang", 1, "ikmax_anfang", 0, "A", "pruef_stroeme"),
+    ("Ik min. Ende", 1, "ikmin_ende", 0, "A", "pruef_stroeme"),
 ];
 
 /// Alle Verteiler und Stromkreise mit Kernwerten und Stand der Prüfungen.
@@ -214,14 +216,7 @@ pub(super) fn kreis(e: &mut Editor, ui: &mut Ui, nr: u16) -> Folge {
 fn kreisnachweise(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &mut Folge) {
     let nachweise = e.nachweise.kreis(nr);
     vorschlag(ui, nr, k, nachweise.first().copied().flatten(), folge);
-    pruefungen(ui, &nachweise);
-    ui.separator();
     let pending = e.pending();
-    if let Some(v) = entferntester(e, nr) {
-        ui.label(txt(format!("Ende des längsten Wegs · {}", v.name)).color(INK));
-        ui.label(txt(v.ort()));
-        ui.push_id("ende", |ui| sprung(ui, pending, v.ziel, folge));
-    }
     if let Some((v, p)) = e
         .entwurf
         .verteiler
@@ -234,6 +229,13 @@ fn kreisnachweise(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &mut 
             sprung(ui, pending, Ziel::Netzpunkt(p), folge)
         });
     }
+    if let Some(v) = entferntester(e, nr) {
+        ui.label(txt(format!("Ende des längsten Wegs · {}", v.name)).color(INK));
+        ui.label(txt(v.ort()));
+        ui.push_id("ende", |ui| sprung(ui, pending, v.ziel, folge));
+    }
+    ui.separator();
+    pruefungen(ui, &nachweise);
 }
 
 /// Kleinster ausreichender Querschnitt mit seiner maßgebenden Bedingung.
@@ -415,7 +417,7 @@ fn kreiseingaben(e: &mut Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &m
     ui.label(txt(
         "Werte für mehrere Stromkreise am Verteiler vorgeben. Ein eigener Wert geht vor.",
     ));
-    for (titel, liste) in GRUPPEN {
+    for (i, (titel, liste)) in GRUPPEN.iter().enumerate() {
         ui.add_space(6.);
         ui.label(bold(*titel, 14.));
         for &kw in liste.iter().filter(|kw| kw.am_kreis()) {
@@ -432,8 +434,11 @@ fn kreiseingaben(e: &mut Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &m
                 });
             }
         }
+        // Die Belastbarkeit gehört zur ersten Gruppe.
+        if i == 0 {
+            belastbarkeit(e, ui, nr, k, folge);
+        }
     }
-    belastbarkeit(e, ui, nr, k, folge);
 }
 
 /// Zulässige Ströme je Querschnitt. Aus dieser Reihe kommt der Vorschlag.

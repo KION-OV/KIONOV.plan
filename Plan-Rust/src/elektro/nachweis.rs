@@ -292,10 +292,12 @@ impl<'a> Nachweis<'a> {
 #[derive(Default)]
 pub(super) struct Nachweise {
     pub bemessung: Rechenstand,
+    pub kurzschluss: Rechenstand,
 }
 impl Nachweise {
     /// Ergebnisse je Nachweis, in der Reihenfolge von [`Self::kreis`].
-    pub const KREIS: &'static [&'static [Groesse]] = &[super::spannungsfall::GROESSEN];
+    pub const KREIS: &'static [&'static [Groesse]] =
+        &[super::spannungsfall::GROESSEN, super::kurzschluss::GROESSEN];
 
     /// Nach den Leistungen (ELT-04) und Längen (ELT-05) aufrufen.
     pub fn rechne(
@@ -306,10 +308,14 @@ impl Nachweise {
         wege: &Rechenstand,
     ) -> R<()> {
         super::spannungsfall::aktualisiere(&mut self.bemessung, e, m, leistung, wege)?;
+        super::kurzschluss::aktualisiere(&mut self.kurzschluss, e, m, wege)?;
         Ok(())
     }
     /// Alle Nachweise eines Stromkreises. `None` heißt kein gültiger Lauf.
     pub fn kreis(&self, nr: u16) -> Vec<Option<Nachweis<'_>>> {
-        vec![super::spannungsfall::lies(&self.bemessung, nr)]
+        vec![
+            super::spannungsfall::lies(&self.bemessung, nr),
+            super::kurzschluss::lies(&self.kurzschluss, nr),
+        ]
     }
 }

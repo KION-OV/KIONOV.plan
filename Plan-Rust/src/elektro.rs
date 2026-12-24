@@ -13,7 +13,8 @@
 //! aus dem Modell, Leitungstyp, Querschnitt und Verlegeart sind Eingaben.
 //!
 //! ELT-06 prüft Belastbarkeit und Spannungsfall je Stromkreis. Kennwerte sind
-//! Eingaben mit Quelle. Alle Ergebnisse sind eine Vorbemessung.
+//! Eingaben mit Quelle. ELT-07 ergänzt die Kurzschlussströme. Alle Ergebnisse
+//! sind eine Vorbemessung.
 //!
 //! Änderungen laufen ausschließlich über [`Vorgang`].
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,9 @@ mod bestand;
 mod eingaben;
 mod felder;
 mod kennwert;
+mod kurzschluss;
+#[cfg(test)]
+mod kurzschlusstests;
 mod laengen;
 mod leitung;
 mod leitungsansicht;

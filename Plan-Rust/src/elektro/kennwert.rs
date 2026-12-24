@@ -18,6 +18,21 @@ pub(crate) enum Kennwert {
     Betriebstemperatur,
     Reaktanzbelag,
     Spannungsfallgrenze,
+    // ELT-07
+    SpannungsfaktorMax,
+    SpannungsfaktorMin,
+    NetzwiderstandMin,
+    NetzreaktanzMin,
+    SchleifenwiderstandMax,
+    SchleifenreaktanzMax,
+    /// Leitertemperatur für den kleinsten Kurzschlussstrom.
+    Kurzschlusstemperatur,
+    /// Querschnitt des Schutzleiters.
+    Schutzleiter,
+    /// Beiwert k der adiabaten Erwärmung.
+    Materialbeiwert,
+    Kurzschlussdauer,
+    Durchlassenergie,
 }
 
 /// Wo ein Kennwert eingetragen wird und für wen er gilt.
@@ -25,8 +40,12 @@ pub(crate) enum Kennwert {
 pub(super) enum Ort {
     /// Am Verteiler, gilt auch für nachgeordnete Verteiler.
     Netz,
+    /// Nur an diesem Verteiler, ohne Übernahme von einem vorgelagerten.
+    Anlage,
     /// Am Stromkreis oder als Vorgabe am Verteiler.
     Vorgabe,
+    /// Nur am Stromkreis.
+    Kreis,
 }
 
 pub(super) struct Merkmal {
@@ -51,9 +70,25 @@ pub(super) const BEMESSUNG: &[Kennwert] = &[
     Kennwert::Reaktanzbelag,
     Kennwert::Spannungsfallgrenze,
 ];
+/// Zusätzliche Kennwerte für die Kurzschlussströme.
+pub(super) const KURZSCHLUSS: &[Kennwert] = &[
+    Kennwert::SpannungsfaktorMax,
+    Kennwert::SpannungsfaktorMin,
+    Kennwert::NetzwiderstandMin,
+    Kennwert::NetzreaktanzMin,
+    Kennwert::SchleifenwiderstandMax,
+    Kennwert::SchleifenreaktanzMax,
+    Kennwert::Kurzschlusstemperatur,
+    Kennwert::Schutzleiter,
+    Kennwert::Materialbeiwert,
+    Kennwert::Kurzschlussdauer,
+    Kennwert::Durchlassenergie,
+];
 /// Alle Gruppen in der Reihenfolge der Eingabe.
-pub(super) const GRUPPEN: &[(&str, &[Kennwert])] =
-    &[("Betriebsstrom und Spannungsfall", BEMESSUNG)];
+pub(super) const GRUPPEN: &[(&str, &[Kennwert])] = &[
+    ("Betriebsstrom und Spannungsfall", BEMESSUNG),
+    ("Kurzschluss", KURZSCHLUSS),
+];
 
 impl Kennwert {
     pub(super) fn merkmal(self) -> Merkmal {
@@ -126,13 +161,113 @@ impl Kennwert {
                 Ort::Vorgabe,
                 "Zulässig ab dem Verteiler des Stromkreises",
             ),
+            Self::SpannungsfaktorMax => m(
+                "spannungsfaktor_max",
+                "Spannungsfaktor c max",
+                "1",
+                2.,
+                Ort::Netz,
+                "Für den größten Kurzschlussstrom",
+            ),
+            Self::SpannungsfaktorMin => m(
+                "spannungsfaktor_min",
+                "Spannungsfaktor c min",
+                "1",
+                2.,
+                Ort::Netz,
+                "Für den kleinsten Kurzschlussstrom",
+            ),
+            Self::NetzwiderstandMin => Merkmal {
+                null: true,
+                ..m(
+                    "netzwiderstand_min",
+                    "Netz R für I max",
+                    "mΩ",
+                    1e6,
+                    Ort::Anlage,
+                    "Kleinste Netzimpedanz je Außenleiter an diesem Verteiler, Wirkanteil",
+                )
+            },
+            Self::NetzreaktanzMin => Merkmal {
+                null: true,
+                ..m(
+                    "netzreaktanz_min",
+                    "Netz X für I max",
+                    "mΩ",
+                    1e6,
+                    Ort::Anlage,
+                    "Kleinste Netzimpedanz je Außenleiter an diesem Verteiler, Blindanteil",
+                )
+            },
+            Self::SchleifenwiderstandMax => Merkmal {
+                null: true,
+                ..m(
+                    "schleifenwiderstand_max",
+                    "Schleife R für I min",
+                    "mΩ",
+                    1e6,
+                    Ort::Anlage,
+                    "Größte Schleifenimpedanz zum Schutzleiter an diesem Verteiler, Wirkanteil",
+                )
+            },
+            Self::SchleifenreaktanzMax => Merkmal {
+                null: true,
+                ..m(
+                    "schleifenreaktanz_max",
+                    "Schleife X für I min",
+                    "mΩ",
+                    1e6,
+                    Ort::Anlage,
+                    "Größte Schleifenimpedanz zum Schutzleiter an diesem Verteiler, Blindanteil",
+                )
+            },
+            Self::Kurzschlusstemperatur => m(
+                "kurzschlusstemperatur",
+                "Temperatur für I min",
+                "°C",
+                500.,
+                Ort::Vorgabe,
+                "Leitertemperatur, mit der der kleinste Strom gerechnet wird",
+            ),
+            Self::Schutzleiter => m(
+                "schutzleiter",
+                "Schutzleiter",
+                "mm²",
+                QUERSCHNITT_MAX,
+                Ort::Kreis,
+                "Querschnitt des Schutzleiters",
+            ),
+            Self::Materialbeiwert => m(
+                "materialbeiwert",
+                "Materialbeiwert k",
+                "A·√s/mm²",
+                1000.,
+                Ort::Vorgabe,
+                "Für Leiterwerkstoff und Isolierung",
+            ),
+            Self::Kurzschlussdauer => m(
+                "kurzschlussdauer",
+                "Kurzschlussdauer",
+                "s",
+                5.,
+                Ort::Kreis,
+                "Ausschaltzeit beim größten Strom, höchstens 5 s",
+            ),
+            Self::Durchlassenergie => m(
+                "durchlassenergie",
+                "Durchlassenergie",
+                "A²s",
+                1e12,
+                Ort::Kreis,
+                "Herstellerangabe zum Schutzorgan, geht der Dauer vor",
+            ),
         }
     }
     pub(super) fn am_kreis(self) -> bool {
-        self.merkmal().ort != Ort::Netz
+        matches!(self.merkmal().ort, Ort::Vorgabe | Ort::Kreis)
     }
     pub(super) fn am_verteiler(self) -> bool {
-        matches!(self.merkmal().ort, Ort::Netz | Ort::Vorgabe)
+        self.merkmal().ort != Ort::Kreis
     }
     /// Wert eines vorgelagerten Verteilers gilt mit.
     fn vererbt(self) -> bool {
