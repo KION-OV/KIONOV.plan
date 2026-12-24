@@ -105,6 +105,8 @@ pub use kplan::Row as Zeile;
 pub mod ki {
     pub use agenten::{anbieten, grenze, Anbieter, Format, Lage};
 }
+// STR-11 · Abfrage übernommener und nicht übernommener Bauteile für PLAN.
+pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]
