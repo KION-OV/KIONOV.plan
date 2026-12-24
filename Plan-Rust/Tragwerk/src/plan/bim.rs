@@ -13,6 +13,12 @@ pub(super) struct Volumen {
     pub bodies: Vec<Value>,
     #[serde(default)]
     pub forms: BTreeMap<u32, Value>,
+    #[serde(default)]
+    pub turns: Vec<Value>,
+    #[serde(default)]
+    pub footings: Value,
+    #[serde(default)]
+    pub fit: Value,
 }
 #[derive(Default, Deserialize)]
 pub(super) struct Decken {
@@ -51,7 +57,6 @@ pub struct Loch {
 impl Decken {
     pub(super) fn lesen(
         self,
-        projekt: &str,
         other: &[Eintrag],
         geschosse: &[Geschoss],
         f: f64,
@@ -66,15 +71,20 @@ impl Decken {
             let d: Decke = serde_json::from_value(raw.clone())
                 .map_err(|e| format!("BIM-12 · Decke {id} · {e}"))?;
             let slot = format!("decke/{id}");
-            let g = geschosse
-                .get(d.ebene)
-                .ok_or_else(|| format!("{slot} · Geschoss fehlt"))?;
+            // Ohne Geschossmodell liegt das einzige Geschoss wie in PLAN auf ±0.
+            let ffb = match geschosse.get(d.ebene) {
+                Some(g) => g.ffb,
+                None if geschosse.is_empty() && d.ebene == 0 => 0.,
+                None => return Err(format!("{slot} · Geschoss fehlt")),
+            };
             if id != d.id || d.kontur.len() < 3 {
                 return Err(format!("{slot} · ID oder Kontur ungültig"));
             }
             let mut fach = Quelle {
                 bim: Some(raw),
                 bim_faktor: Some(f),
+                kennung: Some(slot.clone()),
+                titel: Some(format!("Decke D-{id:02}")),
                 ..Default::default()
             };
             let token = if let Some(e) = other.iter().find(|e| e.slot == slot) {
@@ -83,9 +93,7 @@ impl Decken {
                 }
                 e.token.clone()
             } else {
-                fach.annahmen
-                    .push(format!("Lokale Fachreferenz {slot} ohne CAD-Token"));
-                format!("lokal/{projekt}/{slot}")
+                slot.clone()
             };
             if teile.iter().any(|t| t.token == token) {
                 return Err(format!("{slot} · doppelte Kennung"));
@@ -116,7 +124,7 @@ impl Decken {
                 } else if !d.gefaelle.is_empty() || !d.raender.is_empty() {
                     fach.annahmen.push("Gefälle oder Schichtränder · tatsächliche Mittelfläche, Dicke und Aussparungen manuell eingeben".into());
                 } else {
-                    let unten = g.ffb
+                    let unten = ffb
                         + f * (d.unterkante + layers[..*i].iter().map(|l| l.dicke).sum::<f64>());
                     dicke = s.dicke * f;
                     let z = unten + dicke / 2.;

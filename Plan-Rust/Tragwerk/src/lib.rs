@@ -85,6 +85,8 @@ use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool};
 
 pub use app::einbau::Arbeitsplatz;
 pub use kplan::Row as Zeile;
+// STR-11 · Abfrage übernommener und nicht übernommener Bauteile für PLAN.
+pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]
