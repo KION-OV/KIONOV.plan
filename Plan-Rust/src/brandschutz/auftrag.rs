@@ -83,6 +83,10 @@ pub(crate) enum Auftrag {
         merkmal: Merkmal,
         art: Belegart,
     },
+    /// Ausgänge, gesicherte Bereiche, Sperren und Grenzwerte (BRA-03).
+    Fluchtweg {
+        vorgang: super::fluchtwege::Vorgang,
+    },
     Anzeigen {
         sichtbar: bool,
     },
@@ -257,6 +261,7 @@ impl Auftrag {
                 }
                 format!("{} · {} entfernt", merkmal.titel(), art.seite())
             }
+            Self::Fluchtweg { vorgang } => vorgang.anwenden(&mut neu.fluchtwege, doc, book)?,
             Self::Anzeigen { sichtbar } => {
                 neu.verborgen = !sichtbar;
                 if *sichtbar {

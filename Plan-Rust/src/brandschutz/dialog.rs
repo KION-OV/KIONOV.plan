@@ -23,7 +23,17 @@ pub(crate) struct Werkzeug {
     eingabe: Belegeingabe,
     merkmal: super::eigenschaftsdialog::Eingabe,
     vorschau: Option<(Auftrag, R<Vorschau>)>,
+    bereich: Bereich,
+    pub(super) flucht: super::fluchtdialog::Eingabe,
     cache: RefCell<Option<Cache>>,
+}
+
+/// Teile des Fensters.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Bereich {
+    #[default]
+    Abschnitte,
+    Fluchtwege,
 }
 
 #[derive(Default)]
@@ -112,6 +122,9 @@ impl Plan {
         if !self.brandschutz.fenster {
             return;
         }
+        // Gesucht wird nur, wenn der Bereich offen ist.
+        let wege =
+            (self.brandschutz.bereich == Bereich::Fluchtwege).then(|| self.fluchtwege_stand());
         let stand = self.brandschutz_stand();
         let raeume = super::raeume(&self.doc, &self.book);
         let frei = self.proposal.is_none() && self.job.is_none();
@@ -128,8 +141,28 @@ impl Plan {
             .resizable(false)
             .collapsible(false)
             .show(c, |ui| {
+                ui.horizontal(|ui| {
+                    for (b, titel) in [
+                        (Bereich::Abschnitte, "Abschnitte"),
+                        (Bereich::Fluchtwege, "Fluchtwege"),
+                    ] {
+                        ui.selectable_value(&mut w.bereich, b, txt(titel));
+                    }
+                });
                 ScrollArea::vertical().max_height(560.).show(ui, |ui| {
                     ui.add_enabled_ui(frei, |ui| {
+                        if w.bereich == Bereich::Fluchtwege {
+                            if let Some(s) = &wege {
+                                super::fluchtdialog::zeigen(
+                                    ui,
+                                    &self.book,
+                                    s,
+                                    &mut w.flucht,
+                                    &mut sofort,
+                                );
+                            }
+                            return;
+                        }
                         kopf(ui, &self.book, &mut w, &mut sofort);
                         zuordnung(ui, &self.book, &raeume, &mut w, &mut sofort, &mut pruefen);
                         match &stand {

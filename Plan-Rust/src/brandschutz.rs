@@ -12,7 +12,7 @@
 //! [`Auftrag`].
 //!
 //! BRA-02 ergänzt Baustoffverhalten, Rauchschutz und Selbstschluss, siehe
-//! [`eigenschaften`].
+//! [`eigenschaften`], BRA-03 die Fluchtwege, siehe [`fluchtwege`].
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,6 +21,9 @@ mod auftrag;
 mod dialog;
 mod eigenschaften;
 mod eigenschaftsdialog;
+mod fluchtdialog;
+mod fluchtrechnung;
+pub(crate) mod fluchtwege;
 mod formen;
 mod grenze;
 mod luecken;
@@ -131,6 +134,9 @@ pub struct Brandschutz {
     /// BRA-02 · Baustoffverhalten, Rauchschutz und Selbstschluss je Bauteil.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) eigenschaften: eigenschaften::Merkmale,
+    /// BRA-03 · Ausgänge, gesicherte Bereiche, Sperren und Grenzwerte.
+    #[serde(skip_serializing_if = "fluchtwege::Fluchtwege::is_empty")]
+    pub(crate) fluchtwege: fluchtwege::Fluchtwege,
     /// Darstellung in Grundriss und Schnitt ausgeschaltet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) verborgen: bool,
@@ -140,6 +146,7 @@ impl Brandschutz {
         self.abschnitte.is_empty()
             && self.angaben.is_empty()
             && self.eigenschaften.is_empty()
+            && self.fluchtwege.is_empty()
             && !self.verborgen
     }
     pub(crate) fn sichtbar(&self) -> bool {
@@ -199,7 +206,7 @@ impl Brandschutz {
                     .map_err(|e| format!("{} zu {k}: {e}", m.titel()))?;
             }
         }
-        Ok(())
+        self.fluchtwege.pruefe()
     }
 }
 

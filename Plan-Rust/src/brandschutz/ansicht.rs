@@ -358,11 +358,14 @@ fn befundmarken(
 impl Plan {
     /// Über den Bauteilen, unter Auswahl und Griffen.
     pub(crate) fn brandschutz_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
+        let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
+        if self.brandschutz.fenster {
+            self.fluchtweg_zeichnen(p, &map); // BRA-03
+        }
         if !self.book.brandschutz.sichtbar() {
             return;
         }
         if let Ok(a) = self.brandschutz_stand() {
-            let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
             grundriss(p, &self.book, &a.grenzen, self.book.index(), &map);
             let gewaehlt = self.brandschutz.bauteil.as_deref();
             befundmarken(p, &a.befunde, self.book.index(), gewaehlt, &map);

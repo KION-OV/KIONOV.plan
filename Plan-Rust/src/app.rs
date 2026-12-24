@@ -1005,6 +1005,7 @@ impl Plan {
         self.entry = Default::default();
         self.join = Default::default();
         self.barrierefrei = Default::default(); // BAA-01
+        self.brandschutz = Default::default(); // BRA-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
         self.types = Default::default();

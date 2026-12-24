@@ -38,7 +38,7 @@ fn stand(data: &impl Serialize) -> String {
 }
 
 /// Alle Hindernisse eines Geschosses mit Objekt und Stand ihrer Geometrie.
-pub(super) fn hindernisse(doc: &Doc, book: &Book, ix: usize) -> Vec<(Hindernis, Beleg)> {
+pub(crate) fn hindernisse(doc: &Doc, book: &Book, ix: usize) -> Vec<(Hindernis, Beleg)> {
     let Some(ebene) = ebenen_doc(doc, book, ix) else {
         return Vec::new();
     };
@@ -83,6 +83,28 @@ pub(super) fn hindernisse(doc: &Doc, book: &Book, ix: usize) -> Vec<(Hindernis, 
         nimm(Art::Stuetze, s.id.to_string(), s.kennung(), teile);
     }
     out
+}
+
+/// Grundriss der Türöffnung zwischen beiden Wandflächen, passend zu den
+/// Wandkörpern aus [`hindernisse`].
+pub(crate) fn durchgang(doc: &Doc, ebene: &Doc, book: &Book, tuer: &Item) -> Option<Vec<Pt>> {
+    let w = wand_zu(ebene, tuer)?;
+    let profil = book.volumes.forms.0.get(&w.id);
+    if let Some(form) = profil.and_then(|p| p.from_plan(doc, book, w.id).ok()) {
+        let h = form.holes.iter().find(|h| h.id == tuer.id)?;
+        let punkt = |s: f64, q: f64| {
+            let (p, n) = form.axis.station(s);
+            p + n * form.offset(s, q, 0.)
+        };
+        return Some(vec![
+            punkt(h.left[0], 0.),
+            punkt(h.right[0], 0.),
+            punkt(h.right[1], 1.),
+            punkt(h.left[1], 1.),
+        ]);
+    }
+    let n = normale(einheit(w.b - w.a)?) * (w.thick / 2.);
+    Some(vec![tuer.a - n, tuer.b - n, tuer.b + n, tuer.a + n])
 }
 
 /// Wandkörper am Fußboden ohne die Türöffnungen. Fenster unterbrechen die

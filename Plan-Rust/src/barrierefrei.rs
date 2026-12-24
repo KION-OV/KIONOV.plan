@@ -32,6 +32,9 @@ mod umgebung;
 pub(crate) use auftrag::Auftrag;
 pub(crate) use bedienung::Werkzeug;
 pub(crate) use fachauftrag::FACHAUFTRAG;
+// Hindernisse am Boden und Türöffnungen für die gemeinsame Wegsuche.
+pub(crate) use geometrie::Art as Hindernisart;
+pub(crate) use umgebung::{durchgang, hindernisse};
 
 type R<T> = Result<T, String>;
 
