@@ -22,6 +22,7 @@ pub(crate) mod tests;
 
 pub(crate) use ansicht::eigenschaften;
 pub(crate) use auftrag::Auftrag;
+pub(crate) use bauteile::{bauteile, Ziel};
 pub(crate) use liste::{Liste, Wunsch};
 
 type R<T> = Result<T, String>;

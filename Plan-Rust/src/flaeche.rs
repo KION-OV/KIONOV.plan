@@ -1049,6 +1049,7 @@ impl Plan {
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
         self.trinkwasser_zeichnen(&p, o, scale); // SAN-01
+        self.tragwerkslauf_zeichnen(&p, o, scale); // STR-10
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();

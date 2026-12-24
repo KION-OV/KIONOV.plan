@@ -1,0 +1,404 @@
+//! STR-10 · Abnahme des Probelaufs. Nur synthetische Werte.
+//! Bericht: Plan-Rust/Test/STR-10/Tragwerkskern.md
+//!
+//! Das Referenzhaus ist das Wohnhaus mit Anbau aus PLAN. `STRUCT.json` hält
+//! das Ergebnis des unveränderten KIONOV.struct fest.
+use super::annahmen::ableiten;
+use super::fenster::Reiter;
+use super::*;
+use crate::app::Plan;
+use crate::kern::Kind;
+use crate::tragangaben::{self, Auftrag};
+use eframe::egui::*;
+use serde_json::Value;
+
+const PROJEKT: &str = include_str!("../../Tragwerkskern/tests/referenzhaus/Projekt.json");
+const STRUCT: &str = include_str!("../../Tragwerkskern/tests/referenzhaus/STRUCT.json");
+
+fn referenzhaus() -> (Doc, Book) {
+    let v: Value = serde_json::from_str(PROJEKT).unwrap();
+    let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
+    let zahl = |v: &Value| v.as_u64().unwrap() as u32;
+    let rows = v["rows"].as_object().unwrap().iter().map(|(token, r)| {
+        let zeile = tragwerkskern::Zeile {
+            floor: zahl(&r["floor"]),
+            local: zahl(&r["local"]),
+            class: r["class"].as_str().unwrap().into(),
+            host: r["host"].as_str().map(Into::into),
+            payload: bytes(&r["payload"]),
+        };
+        (token.clone(), zeile)
+    });
+    crate::modellkern::aus_tragwerksabbild(&tragwerkskern::Abbild {
+        project: bytes(&v["project"]),
+        rows: rows.collect(),
+        nummer: 0,
+        digest: String::new(),
+    })
+    .unwrap()
+}
+fn plan(c: &Context) -> Box<Plan> {
+    let (doc, book) = referenzhaus();
+    let mut p = Box::new(Plan::new(c));
+    p.load_project(doc, book, "STR-10 Referenzhaus");
+    p
+}
+fn lauf_in(p: &Plan, a: &Annahmen) -> R<Ergebnis> {
+    rechnen(&p.doc, &p.book, a, &AtomicBool::new(false))
+}
+fn angeben(p: &mut Plan, key: &str, tragend: bool) {
+    Auftrag::Angeben {
+        teile: vec![key.into()],
+        tragend,
+        quelle: "Synthetische Prüfangabe".into(),
+        stand: "24.12.2026".into(),
+    }
+    .ausfuehren(p)
+    .unwrap();
+}
+/// Schlüssel der ersten Wand im aktiven Geschoss, die der Lauf als tragend führt.
+fn tragende_wand(p: &Plan, e: &Ergebnis) -> (u32, String) {
+    p.doc
+        .items
+        .iter()
+        .filter(|i| i.kind == Kind::Wall)
+        .map(|i| (i.id, tragangaben::wand(&p.book, i.id)))
+        .find(|(_, k)| e.faelle[0].werte.contains_key(k))
+        .expect("tragende Wand im Geschoss")
+}
+
+/// PLAN leitet aus Modell und Annahmen dasselbe Tragwerk ab wie der
+/// Vergleichslauf in STRUCT, einschließlich der freien Ecken des Anbaus.
+#[test]
+fn eingabe_entspricht_struct() {
+    let (doc, book) = referenzhaus();
+    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
+    let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
+    let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
+    let mut ist = serde_json::to_value(&t.system).unwrap();
+    let mut soll = serde_json::from_str::<Value>(STRUCT).unwrap()["system"].take();
+    // Belegtexte sowie Grenzwerte der Bettung gehen nicht in die lineare
+    // Rechnung ein.
+    for s in [&mut ist, &mut soll] {
+        for t in s["teile"].as_array_mut().unwrap() {
+            t.as_object_mut().unwrap().remove("grund");
+            if let Some(b) = t.get_mut("bettung").and_then(Value::as_object_mut) {
+                b.retain(|k, _| k == "ks" || k == "nur_druck");
+            }
+        }
+    }
+    for feld in ["teile", "lasten", "lager", "teilung", "hoehen"] {
+        assert_eq!(ist[feld], soll[feld], "{feld}");
+    }
+    let ecken: Vec<[f64; 2]> = t.ecklager.iter().map(|o| [o[0], o[1]]).collect();
+    assert_eq!(ecken, [[16., 2.], [16., 8.]]);
+}
+
+/// Größte Verschiebung je Bauteil, unabhängig aus den Knoten von STRUCT.
+#[test]
+fn werte_am_bauteil_stimmen_mit_struct_ueberein() {
+    let (doc, book) = referenzhaus();
+    let e = rechnen(
+        &doc,
+        &book,
+        &Annahmen::pruefwerte(),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let r: Value = serde_json::from_str(STRUCT).unwrap();
+    assert_eq!(e.knoten, r["punkte"].as_array().unwrap().len());
+    assert_eq!(e.elemente, r["schalen"].as_array().unwrap().len());
+    let namen: Vec<&str> = e.faelle.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(serde_json::json!(namen), r["faelle"]);
+    for (i, w) in r["auszug"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(r["ergebnisse"].as_array().unwrap())
+    {
+        let fall = &e.faelle[i.as_u64().unwrap() as usize];
+        let mut soll = BTreeMap::<&str, f64>::new();
+        for s in r["schalen"].as_array().unwrap() {
+            let m = soll.entry(s[2].as_str().unwrap()).or_default();
+            for n in s[0].as_array().unwrap() {
+                let u = &w["u"][n.as_u64().unwrap() as usize];
+                let q: f64 = (0..3).map(|k| u[k].as_f64().unwrap().powi(2)).sum();
+                *m = m.max(q.sqrt());
+            }
+        }
+        assert_eq!(soll.len(), 25);
+        assert_eq!(fall.werte.len(), 25);
+        for (id, v) in soll {
+            let ist = fall.werte[id].weg_mm;
+            assert!((ist - v).abs() < 1e-9, "{} · {id} · {ist} / {v}", fall.name);
+        }
+        assert!((fall.last - w["last"][2].as_f64().unwrap()).abs() < 1e-6);
+        assert!((fall.last + fall.reaktion).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn ohne_vollstaendige_annahmen_keine_rechnung() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    let leer = Annahmen::default();
+    assert!(leer.luecken().len() > 10);
+    assert!(lauf_in(&p, &leer).unwrap_err().contains("E-Modul"));
+    assert!(p.tragwerkslauf_starten(leer, None).is_err());
+    assert!(!p.tragwerkslauf.laeuft());
+    let mut a = Annahmen::pruefwerte();
+    assert!(a.luecken().is_empty());
+    a.bettung = f64::NAN;
+    assert_eq!(a.luecken(), ["Bettung"]);
+}
+
+#[test]
+fn belegte_tragangabe_geht_vor_wanddicke() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    let a = Annahmen::pruefwerte();
+    let vorher = lauf_in(&p, &a).unwrap();
+    // Eine dünne, bisher als Last geführte Wand wird belegt tragend.
+    let key = p
+        .doc
+        .items
+        .iter()
+        .filter(|i| i.kind == Kind::Wall)
+        .map(|i| tragangaben::wand(&p.book, i.id))
+        .find(|k| !vorher.faelle[0].werte.contains_key(k))
+        .expect("dünne Wand im Geschoss");
+    assert!(vorher.ungeklaert.contains(&key));
+    angeben(&mut p, &key, true);
+    let nachher = lauf_in(&p, &a).unwrap();
+    assert!(nachher.faelle[0].werte.contains_key(&key));
+    assert!(!nachher.ungeklaert.contains(&key));
+}
+
+/// Regel 3: Nach einer Änderung an Modell oder Annahmen gilt kein Wert mehr.
+#[test]
+fn aenderung_macht_das_ergebnis_veraltet() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    let vorher = serde_json::to_value(&p.book).unwrap();
+    p.tragwerkslauf_starten(Annahmen::pruefwerte(), None)
+        .unwrap();
+    p.tragwerkslauf_abwarten().unwrap();
+    // Der Lauf selbst verändert das Projekt nicht.
+    assert_eq!(serde_json::to_value(&p.book).unwrap(), vorher);
+    let r = p.tragwerkslauf_revision();
+    let e = p.tragwerkslauf.gueltig(r).unwrap().clone();
+
+    p.tragwerkslauf.annahmen.nutzlast = 3.;
+    assert!(p.tragwerkslauf.gueltig(r).is_none());
+    p.tragwerkslauf.annahmen.nutzlast = 2.;
+    assert!(p.tragwerkslauf.gueltig(r).is_some());
+
+    let (_, key) = tragende_wand(&p, &e);
+    angeben(&mut p, &key, true);
+    assert!(p
+        .tragwerkslauf
+        .gueltig(p.tragwerkslauf_revision())
+        .is_none());
+    assert!(p.tragwerkslauf.gerechnet());
+}
+
+/// Eine Änderung während der Rechnung entwertet auch das spätere Ergebnis.
+#[test]
+fn aenderung_waehrend_der_rechnung() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    let wand = p
+        .doc
+        .items
+        .iter()
+        .find(|i| i.kind == Kind::Wall)
+        .unwrap()
+        .id;
+    let key = tragangaben::wand(&p.book, wand);
+    p.tragwerkslauf_starten(Annahmen::pruefwerte(), None)
+        .unwrap();
+    angeben(&mut p, &key, true);
+    p.tragwerkslauf_abwarten().unwrap();
+    assert!(p.tragwerkslauf.gerechnet());
+    assert!(p
+        .tragwerkslauf
+        .gueltig(p.tragwerkslauf_revision())
+        .is_none());
+}
+
+/// Fehlt dem Kern ein tragendes Bauteil, gibt es kein Ergebnis ohne dieses.
+#[test]
+fn stuetzen_werden_nicht_uebergangen() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    crate::stuetze::Auftrag::Stuetzen {
+        ebene: p.book.index(),
+        typ: "S-STB30".into(),
+        punkte: vec![crate::kern::Pt::new(4., 4.)],
+        drehung: 0.,
+    }
+    .ausfuehren(&mut p)
+    .unwrap();
+    let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap_err();
+    assert!(e.contains("Stütze"), "{e}");
+}
+
+struct Tisch {
+    c: Context,
+    p: Box<Plan>,
+    zeit: f64,
+}
+impl Tisch {
+    fn neu() -> Self {
+        let c = Context::default();
+        let p = plan(&c);
+        Self { c, p, zeit: 0. }
+    }
+    fn bild(&mut self, events: Vec<Event>, modifiers: Modifiers) -> FullOutput {
+        self.zeit += 0.1;
+        let eingabe = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.))),
+            time: Some(self.zeit),
+            events,
+            modifiers,
+            focused: true,
+            ..Default::default()
+        };
+        self.c.run(eingabe, |c| self.p.ui(c))
+    }
+    fn texte(&mut self) -> Vec<(String, Pos2)> {
+        for _ in 0..4 {
+            self.bild(vec![], Modifiers::NONE);
+        }
+        let out = self.bild(vec![], Modifiers::NONE);
+        let sichtbar = out.shapes.iter().filter_map(|s| {
+            let Shape::Text(t) = &s.shape else {
+                return None;
+            };
+            let r = Rect::from_min_size(t.pos, t.galley.size());
+            s.clip_rect
+                .expand(1.)
+                .contains_rect(r)
+                .then(|| (t.galley.text().to_owned(), r.center()))
+        });
+        sichtbar.collect()
+    }
+    fn sieht(&mut self, teil: &str) -> bool {
+        self.texte().iter().any(|(t, _)| t.contains(teil))
+    }
+    /// Rollt den Bereich unter `anker`, bis `teil` zu sehen ist.
+    fn rollen(&mut self, anker: &str, teil: &str) -> bool {
+        let Some((_, pos)) = self.texte().into_iter().find(|(t, _)| t == anker) else {
+            return false;
+        };
+        for _ in 0..12 {
+            if self.sieht(teil) {
+                return true;
+            }
+            let rad = Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., -60.),
+                modifiers: Modifiers::NONE,
+            };
+            self.bild(vec![Event::PointerMoved(pos), rad], Modifiers::NONE);
+        }
+        false
+    }
+    fn klick(&mut self, text: &str) {
+        let pos = self
+            .texte()
+            .into_iter()
+            .find(|(t, _)| t == text)
+            .unwrap_or_else(|| panic!("Nicht sichtbar · {text}"))
+            .1;
+        self.bild(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        for pressed in [true, false] {
+            let e = Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            self.bild(vec![e], Modifiers::NONE);
+        }
+        self.bild(vec![], Modifiers::NONE);
+    }
+    fn taste(&mut self, key: Key, strg: bool) {
+        let modifiers = Modifiers {
+            ctrl: strg,
+            command: strg,
+            ..Default::default()
+        };
+        for pressed in [true, false] {
+            let e = Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            self.bild(vec![e], modifiers);
+        }
+    }
+}
+
+/// Der ganze Weg: suchen, Annahmen einsetzen, rechnen, Bauteil anklicken,
+/// Wert in den Eigenschaften lesen, ändern und „Veraltet“ sehen.
+#[test]
+fn bedienung_vom_befehl_bis_zum_bauteil() {
+    let mut t = Tisch::neu();
+    t.bild(vec![], Modifiers::NONE);
+    t.taste(Key::K, true);
+    t.bild(
+        vec![Event::Text("Tragwerk Probelauf".into())],
+        Modifiers::NONE,
+    );
+    assert!(t.sieht("Tragwerk · Probelauf"));
+    t.taste(Key::Enter, false);
+    assert!(t.p.tragwerkslauf.offen);
+    assert!(t.sieht(fenster::HINWEIS) && t.sieht("Es fehlen noch"));
+    // Ohne Werte bleibt der Knopf ohne Wirkung.
+    t.klick("Annahmen bestätigen und rechnen");
+    assert!(!t.p.tragwerkslauf.laeuft() && !t.p.tragwerkslauf.gerechnet());
+
+    t.klick("Prüfannahmen einsetzen");
+    assert!(!t.sieht("Es fehlen noch"));
+    t.klick("Annahmen bestätigen und rechnen");
+    t.p.tragwerkslauf_abwarten().unwrap();
+    assert!(t.p.tragwerkslauf.reiter == Reiter::Ergebnis);
+    for text in ["im Gleichgewicht", "141 Knoten", "Nicht enthalten"] {
+        assert!(t.sieht(text), "{text}");
+    }
+
+    let revision = t.p.tragwerkslauf_revision();
+    let e = t.p.tragwerkslauf.gueltig(revision).unwrap().clone();
+    let (id, key) = tragende_wand(&t.p, &e);
+    t.p.tragangabe_zeigen(&key).unwrap();
+    t.p.tragwerkslauf.offen = false;
+    assert_eq!(t.p.sel, Some(id));
+    assert!(t.sieht("Rechenwert"));
+    let weg = crate::ausbau::ansicht::komma(e.faelle[0].werte[&key].weg_mm, 2);
+    assert!(t.rollen("Rechenwert", &format!("Weg {weg} mm")));
+
+    angeben(&mut t.p, &key, true);
+    assert!(t.rollen("Rechenwert", "Veraltet"));
+    assert!(!t.sieht(&format!("Weg {weg} mm")));
+    t.p.tragwerkslauf_oeffnen();
+    assert!(t.sieht("Neu rechnen"));
+}
+
+/// Der Sprung zu einem Bauteil im anderen Geschoss ändert das Modell nicht.
+#[test]
+fn geschosswechsel_laesst_das_ergebnis_gueltig() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    p.tragwerkslauf_starten(Annahmen::pruefwerte(), None)
+        .unwrap();
+    p.tragwerkslauf_abwarten().unwrap();
+    let anderes = usize::from(p.book.index() == 0);
+    assert!(p.switch_floor(anderes));
+    assert!(p
+        .tragwerkslauf
+        .gueltig(p.tragwerkslauf_revision())
+        .is_some());
+}
