@@ -60,8 +60,20 @@ pub(super) enum Kanalauftrag {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         quelle: Option<Quelle>,
     },
+    /// Kinematische Zähigkeit der Luft in mm²/s je Strang.
+    Zaehigkeit {
+        strang: String,
+        wert: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
 }
 
+fn strangname(lage: &Lage, kennung: &str) -> R<String> {
+    lage.netz(kennung)
+        .map(|n| n.name.clone())
+        .ok_or_else(|| format!("Den Strang {kennung} gibt es nicht."))
+}
 fn quellentext(q: &Option<Quelle>) -> String {
     q.as_ref()
         .map_or_else(|| "ohne Quelle, ungeklärt".into(), Quelle::text)
@@ -234,9 +246,7 @@ impl Kanalauftrag {
                 wert,
                 quelle,
             } => {
-                let n = lage
-                    .netz(strang)
-                    .ok_or_else(|| format!("Den Strang {strang} gibt es nicht."))?;
+                let n = strangname(lage, strang)?;
                 k.dichten.insert(
                     strang.clone(),
                     Angabe {
@@ -245,8 +255,26 @@ impl Kanalauftrag {
                     },
                 );
                 format!(
-                    "{} · Luftdichte {} kg/m³ · {}",
-                    n.name,
+                    "{n} · Luftdichte {} kg/m³ · {}",
+                    glatt(*wert),
+                    quellentext(quelle)
+                )
+            }
+            Self::Zaehigkeit {
+                strang,
+                wert,
+                quelle,
+            } => {
+                let n = strangname(lage, strang)?;
+                k.zaehigkeiten.insert(
+                    strang.clone(),
+                    Angabe {
+                        wert: *wert,
+                        beleg: beleg(quelle),
+                    },
+                );
+                format!(
+                    "{n} · Zähigkeit {} mm²/s · {}",
                     glatt(*wert),
                     quellentext(quelle)
                 )

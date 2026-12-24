@@ -7,6 +7,15 @@ use super::*;
 use crate::app::{bold, txt, RED, WARNUNG};
 use eframe::egui::*;
 
+/// Womit die Reibung einer Strecke beschrieben ist.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Reibart {
+    #[default]
+    Zahl,
+    Gefaelle,
+    Rauheit,
+}
+
 #[derive(Default)]
 pub(super) struct Felder {
     /// Strecke oder Auslass, zu dem die Texte gehören.
@@ -17,13 +26,13 @@ pub(super) struct Felder {
     pub titel: String,
     pub stand: String,
     pub dichte: String,
+    pub zaehigkeit: String,
     pub eckig: bool,
     /// Durchmesser oder Breite in mm.
     pub mass: String,
     pub hoehe: String,
     pub frei: String,
-    /// Druckgefälle statt Reibungszahl.
-    pub direkt: bool,
+    pub reibart: Reibart,
     pub reibwert: String,
     pub bei: String,
     pub teil: String,
@@ -34,7 +43,7 @@ pub(super) struct Felder {
     /// Formteil, das gerade geändert wird.
     pub nummer: Option<u32>,
     pub menge: String,
-    fehler: Option<String>,
+    pub fehler: Option<String>,
 }
 
 /// Zahl mit Komma. Leer heißt nicht angegeben. Ein Punkt wird abgelehnt, weil
@@ -54,10 +63,10 @@ pub(super) fn zahl_lesen(t: &str, was: &str) -> R<Option<f64>> {
         _ => Err(format!("{was} als Zahl eingeben.")),
     }
 }
-fn pflicht(t: &str, was: &str) -> R<f64> {
+pub(super) fn pflicht(t: &str, was: &str) -> R<f64> {
     zahl_lesen(t, was)?.ok_or_else(|| format!("{was} fehlt."))
 }
-fn oder_leer(v: Option<f64>) -> String {
+pub(super) fn oder_leer(v: Option<f64>) -> String {
     v.map(glatt).unwrap_or_default()
 }
 
@@ -108,10 +117,13 @@ impl Felder {
         };
         self.frei = oder_leer(innen.and_then(|i| i.frei));
         let reibung = e.and_then(|e| e.reibung.as_ref());
-        (self.direkt, self.reibwert, self.bei) = match reibung.map(|r| r.angabe) {
-            Some(Reibwert::Druckgefaelle { wert, menge }) => (true, glatt(wert), glatt(menge)),
-            Some(Reibwert::Reibungszahl { wert }) => (false, glatt(wert), String::new()),
-            None => (self.direkt, String::new(), String::new()),
+        (self.reibart, self.reibwert, self.bei) = match reibung.map(|r| r.angabe) {
+            Some(Reibwert::Druckgefaelle { wert, menge }) => {
+                (Reibart::Gefaelle, glatt(wert), glatt(menge))
+            }
+            Some(Reibwert::Reibungszahl { wert }) => (Reibart::Zahl, glatt(wert), String::new()),
+            Some(Reibwert::Rauheit { wert }) => (Reibart::Rauheit, glatt(wert), String::new()),
+            None => (self.reibart, String::new(), String::new()),
         };
         self.formteil_leeren();
         let beleg = innen.map(|i| &i.beleg).or(reibung.map(|r| &r.beleg));
@@ -153,15 +165,17 @@ impl Felder {
         })
     }
     pub fn reibung(&self, strecke: u32) -> R<Kanalauftrag> {
-        let angabe = if self.direkt {
-            Reibwert::Druckgefaelle {
+        let angabe = match self.reibart {
+            Reibart::Gefaelle => Reibwert::Druckgefaelle {
                 wert: pflicht(&self.reibwert, "Druckgefälle")?,
                 menge: pflicht(&self.bei, "Luftmenge zum Druckgefälle")?,
-            }
-        } else {
-            Reibwert::Reibungszahl {
+            },
+            Reibart::Zahl => Reibwert::Reibungszahl {
                 wert: pflicht(&self.reibwert, "Reibungszahl")?,
-            }
+            },
+            Reibart::Rauheit => Reibwert::Rauheit {
+                wert: pflicht(&self.reibwert, "Rauheit")?,
+            },
         };
         Ok(Kanalauftrag::Reibung {
             strecke,
@@ -186,7 +200,7 @@ impl Felder {
             quelle: self.quelle()?,
         })
     }
-    fn senden(&mut self, a: R<Kanalauftrag>, taten: &mut Vec<Tat>) {
+    pub fn senden(&mut self, a: R<Kanalauftrag>, taten: &mut Vec<Tat>) {
         match a {
             Ok(a) => {
                 self.fehler = None;
@@ -197,7 +211,7 @@ impl Felder {
     }
 }
 
-fn feld(ui: &mut Ui, text: &mut String, hinweis: &str, breite: f32) {
+pub(super) fn feld(ui: &mut Ui, text: &mut String, hinweis: &str, breite: f32) {
     ui.add(
         TextEdit::singleline(text)
             .hint_text(hinweis)
@@ -240,6 +254,8 @@ pub(super) fn dichte_editor(
     if f.strang.as_deref() != Some(strang) {
         f.strang = Some(strang.into());
         f.dichte = oder_leer(a.map(|a| a.wert));
+        let z = b.luft.kanaele.zaehigkeiten.get(strang);
+        f.zaehigkeit = oder_leer(z.map(|a| a.wert));
     }
     ui.horizontal_wrapped(|ui| {
         ui.label("Luftdichte kg/m³");
@@ -260,6 +276,28 @@ pub(super) fn dichte_editor(
         }
         ui.label(txt(
             a.map_or_else(|| "keine Angabe".into(), |a| a.beleg.stand())
+        ));
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Zähigkeit mm²/s");
+        feld(ui, &mut f.zaehigkeit, "nur für Rauheit", 110.);
+        if ui
+            .button("Zähigkeit vormerken")
+            .on_hover_text("Kinematische Zähigkeit der Luft. Nötig, wenn die Reibungszahl aus der Rauheit folgt.")
+            .clicked()
+        {
+            let a = pflicht(&f.zaehigkeit, "Zähigkeit").and_then(|wert| {
+                Ok(Kanalauftrag::Zaehigkeit {
+                    strang: strang.into(),
+                    wert,
+                    quelle: f.quelle()?,
+                })
+            });
+            f.senden(a, taten);
+        }
+        let z = b.luft.kanaele.zaehigkeiten.get(strang);
+        ui.label(txt(
+            z.map_or_else(|| "keine Angabe".into(), |a| a.beleg.stand())
         ));
     });
     quellenfelder(ui, f);
@@ -311,14 +349,17 @@ pub(super) fn strecken_editor(
     });
     ui.horizontal_wrapped(|ui| {
         ui.label(bold("Reibung", 12.5));
-        ui.selectable_value(&mut f.direkt, false, "Reibungszahl");
-        ui.selectable_value(&mut f.direkt, true, "Druckgefälle");
-        if f.direkt {
-            feld(ui, &mut f.reibwert, "Pa/m", 80.);
-            ui.label("bei");
-            feld(ui, &mut f.bei, "m³/h", 80.);
-        } else {
-            feld(ui, &mut f.reibwert, "ohne Einheit", 100.);
+        ui.selectable_value(&mut f.reibart, Reibart::Rauheit, "Rauheit");
+        ui.selectable_value(&mut f.reibart, Reibart::Zahl, "Reibungszahl");
+        ui.selectable_value(&mut f.reibart, Reibart::Gefaelle, "Druckgefälle");
+        match f.reibart {
+            Reibart::Gefaelle => {
+                feld(ui, &mut f.reibwert, "Pa/m", 80.);
+                ui.label("bei");
+                feld(ui, &mut f.bei, "m³/h", 80.);
+            }
+            Reibart::Zahl => feld(ui, &mut f.reibwert, "ohne Einheit", 100.),
+            Reibart::Rauheit => feld(ui, &mut f.reibwert, "Rauheit mm", 100.),
         }
         if ui.button("Reibung vormerken").clicked() {
             let a = f.reibung(id);
@@ -328,7 +369,17 @@ pub(super) fn strecken_editor(
     formteile(ui, f, b, id, z.enden, taten);
     leeren(ui, f, id, vorhanden.is_some(), taten);
     fehler(ui, f);
-    protokoll(ui, b, id);
+    let schritte: Vec<String> = [
+        "querschnitt",
+        "luft",
+        "geschwindigkeit",
+        "reibungszahl",
+        "druck",
+    ]
+    .iter()
+    .map(|art| format!("{art}_{}", sname(id)))
+    .collect();
+    laeufe(ui, b, "Rechenstand dieser Strecke", &schritte);
 }
 
 fn leeren(ui: &mut Ui, f: &mut Felder, id: u32, moeglich: bool, taten: &mut Vec<Tat>) {
@@ -467,15 +518,17 @@ pub(super) fn auslass_editor(
     fehler(ui, f);
 }
 
-/// Eingaben, Zwischenwerte und Kennung des Laufs hinter dem Druckverlust.
-fn protokoll(ui: &mut Ui, b: &Kanalbild, id: u32) {
-    CollapsingHeader::new("Rechenstand dieser Strecke")
-        .id_salt("kanal-rechenstand")
+/// Eingaben, Zwischenwerte und Kennung der Läufe zum Aufklappen. Schritte,
+/// die es im Rechenmodell nicht gibt, bleiben weg.
+pub(super) fn laeufe(ui: &mut Ui, b: &Kanalbild, titel: &str, schritte: &[String]) {
+    CollapsingHeader::new(titel)
+        .id_salt(("kanal-rechenstand", titel))
         .show(ui, |ui| {
-            for art in ["querschnitt", "luft", "geschwindigkeit", "druck"] {
-                let schritt = format!("{art}_{}", sname(id));
-                let lauf = b.stand.ergebnisse.get(&schritt).and_then(|e| e.gueltig());
-                let Some(l) = lauf else {
+            for schritt in schritte {
+                let Some(e) = b.stand.ergebnisse.get(schritt) else {
+                    continue;
+                };
+                let Some(l) = e.gueltig() else {
                     ui.label(txt(format!("{schritt} · kein gültiges Ergebnis")));
                     continue;
                 };
@@ -490,7 +543,7 @@ fn protokoll(ui: &mut Ui, b: &Kanalbild, id: u32) {
                     l.programmversion,
                     l.id.chars().take(12).collect::<String>()
                 )));
-                Grid::new(("kanal-lauf", art))
+                Grid::new(("kanal-lauf", schritt))
                     .striped(true)
                     .num_columns(3)
                     .show(ui, |ui| {

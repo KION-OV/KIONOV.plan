@@ -7,6 +7,9 @@
 //! Abmessung vor. Eine Angabe ohne Quelle lässt sich vormerken, das Ergebnis
 //! bleibt damit aber ungeklärt. Auch „kein Einzelwiderstand“ muss belegt sein.
 //!
+//! LUE-05 ergänzt die Reibungszahl aus der Rauheit und den ungünstigsten Weg,
+//! siehe `verlust`.
+//!
 //! Gerechnet wird im gemeinsamen Rechenstand (RECH-01), siehe `rechnen`.
 //! Änderungen laufen nur über `auftrag::Kanalauftrag`.
 use super::*;
@@ -21,6 +24,8 @@ mod netz;
 mod rechnen;
 #[cfg(test)]
 mod tests;
+mod verlust; // LUE-05
+mod verlustbild; // LUE-05
 
 pub(crate) use fenster::Kanalfenster;
 pub(crate) use netz::{Kanalnetz, Punkt, Punktart, Strecke};
@@ -114,6 +119,8 @@ pub(crate) enum Reibwert {
     Druckgefaelle { wert: f64, menge: f64 },
     /// Rohrreibungszahl ohne Einheit.
     Reibungszahl { wert: f64 },
+    /// Rauheit der Innenwand in mm. Die Reibungszahl folgt nach Colebrook.
+    Rauheit { wert: f64 },
 }
 impl Reibwert {
     fn pruefe(self) -> R<()> {
@@ -122,11 +129,12 @@ impl Reibwert {
                 (0.0..=1.0e5).contains(&wert) && (0.0..=GRENZE).contains(&menge)
             }
             Self::Reibungszahl { wert } => wert > 0. && wert <= 10.,
+            Self::Rauheit { wert } => (0.0..=50.).contains(&wert),
         };
         if gut {
             Ok(())
         } else {
-            Err("Druckgefälle ab 0 Pa/m mit Luftmenge oder Reibungszahl über 0 eingeben.".into())
+            Err("Druckgefälle ab 0 Pa/m mit Luftmenge, Reibungszahl über 0 oder Rauheit von 0 bis 50 mm eingeben.".into())
         }
     }
     fn titel(self) -> String {
@@ -135,6 +143,7 @@ impl Reibwert {
                 format!("{} Pa/m bei {} m³/h", glatt(wert), glatt(menge))
             }
             Self::Reibungszahl { wert } => format!("Reibungszahl {}", glatt(wert)),
+            Self::Rauheit { wert } => format!("Rauheit {} mm", glatt(wert)),
         }
     }
 }
@@ -185,6 +194,10 @@ pub(crate) struct Kanaele {
     /// Luftdichte in kg/m³ je Strang.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dichten: BTreeMap<String, Angabe>,
+    /// Kinematische Zähigkeit der Luft in mm²/s je Strang. Nötig, wenn die
+    /// Reibungszahl aus der Rauheit folgt.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub zaehigkeiten: BTreeMap<String, Angabe>,
     /// Teilstrecken nach ihrer Nummer im Leitungsnetz.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub strecken: BTreeMap<u32, Kanal>,
@@ -195,7 +208,10 @@ pub(crate) struct Kanaele {
 }
 impl Kanaele {
     pub fn is_empty(&self) -> bool {
-        self.dichten.is_empty() && self.strecken.is_empty() && self.auslaesse.is_empty()
+        self.dichten.is_empty()
+            && self.zaehigkeiten.is_empty()
+            && self.strecken.is_empty()
+            && self.auslaesse.is_empty()
     }
     /// Unabhängig vom Leitungsnetz. Ob Strecken und Punkte noch passen, meldet
     /// die Auswertung.
@@ -208,6 +224,14 @@ impl Kanaele {
             text_ok(k, 16, "Strang").map_err(ort)?;
             if !(a.wert > 0. && a.wert <= 10.) {
                 return Err(ort("Wert über 0 und bis 10 kg/m³ eingeben.".into()));
+            }
+            a.beleg.pruefe(eingabe).map_err(ort)?;
+        }
+        for (k, a) in &self.zaehigkeiten {
+            let ort = |e: String| format!("Zähigkeit {k} · {e}");
+            text_ok(k, 16, "Strang").map_err(ort)?;
+            if !(a.wert > 0. && a.wert <= 1000.) {
+                return Err(ort("Wert über 0 und bis 1000 mm²/s eingeben.".into()));
             }
             a.beleg.pruefe(eingabe).map_err(ort)?;
         }

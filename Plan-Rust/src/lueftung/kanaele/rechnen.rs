@@ -6,8 +6,10 @@
 //! | `auslass_<raum>` | Raumluftmenge auf die Auslässe des Raums verteilen |
 //! | `luft_<s>` | Summe der Auslässe hinter der Teilstrecke |
 //! | `geschwindigkeit_<s>` | v = Luftmenge / freier Querschnitt |
+//! | `reibungszahl_<s>` | λ aus der Rauheit, siehe `verlust` |
 //! | `druck_<s>` | Reibung R · l oder λ · l / dh · ρ/2 · v², dazu Σ n · ζ · ρ/2 · v² |
 //! | `weg_<p>` | Summe der Teilstrecken vom Gerät bis zum Auslass |
+//! | `unguenstig` | Größter Druckverlust eines Wegs, siehe `verlust` |
 //!
 //! Kein Schritt setzt einen fehlenden Wert ein. Eine Eingabe der Art Annahme
 //! hat keine Quelle und sperrt das Ergebnis.
@@ -54,10 +56,21 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         version: WEG.1,
         rechne: weg,
     },
+    // LUE-05
+    Verfahren {
+        name: verlust::REIBUNGSZAHL.0,
+        version: verlust::REIBUNGSZAHL.1,
+        rechne: verlust::reibungszahl,
+    },
+    Verfahren {
+        name: verlust::UNGUENSTIG.0,
+        version: verlust::UNGUENSTIG.1,
+        rechne: verlust::unguenstig,
+    },
 ];
 
 /// Eingabepfad der Teilstrecke, etwa `strecke/s7`.
-fn strecke(w: &Werte) -> R<String> {
+pub(super) fn strecke(w: &Werte) -> R<String> {
     let s = w
         .schluessel()
         .find_map(|k| k.strip_suffix("/passt"))
@@ -71,7 +84,13 @@ fn strecke(w: &Werte) -> R<String> {
     Ok(s)
 }
 /// Fehlende Werte und Werte ohne Quelle sammeln sich in `offen`.
-fn angabe(w: &Werte, key: &str, einheit: &str, was: &str, offen: &mut Vec<String>) -> R<f64> {
+pub(super) fn angabe(
+    w: &Werte,
+    key: &str,
+    einheit: &str,
+    was: &str,
+    offen: &mut Vec<String>,
+) -> R<f64> {
     let Some(v) = w.optional(key, einheit)? else {
         offen.push(was.into());
         return Ok(0.);
@@ -81,7 +100,7 @@ fn angabe(w: &Werte, key: &str, einheit: &str, was: &str, offen: &mut Vec<String
     }
     Ok(v)
 }
-fn vollstaendig(offen: &[String]) -> R<()> {
+pub(super) fn vollstaendig(offen: &[String]) -> R<()> {
     if offen.is_empty() {
         Ok(())
     } else {
@@ -200,7 +219,7 @@ fn menge(w: &Werte) -> R<Ausgabe> {
 }
 
 /// Ergebnis einer Vorstufe über seinen Namen, etwa `.menge`.
-fn vorstufe(w: &Werte, ende: &str, einheit: &str) -> R<f64> {
+pub(super) fn vorstufe(w: &Werte, ende: &str, einheit: &str) -> R<f64> {
     let key = w
         .schluessel()
         .find(|k| k.ends_with(ende))
@@ -225,11 +244,13 @@ fn druck(w: &Werte) -> R<Ausgabe> {
     let v = vorstufe(w, ".v", "m/s")?;
     let laenge = w.get(&format!("{s}/laenge"), "m")?;
 
-    // Entweder Druckgefälle oder Reibungszahl.
+    // Druckgefälle, Reibungszahl oder Reibungszahl aus der Rauheit.
     let key = format!("{s}/druckgefaelle");
     let direkt = w.optional(&key, "Pa/m")?.is_some();
     let reibwert = if direkt {
         angabe(w, &key, "Pa/m", "Druckgefälle", &mut offen)?
+    } else if w.schluessel().any(|k| k.ends_with(".lambda")) {
+        vorstufe(w, ".lambda", "1")?
     } else {
         let key = format!("{s}/reibungszahl");
         angabe(w, &key, "1", "Reibungsangabe", &mut offen)?

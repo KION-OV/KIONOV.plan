@@ -3,7 +3,7 @@
 //! einen Entwurf. Erst „Übernehmen“ schreibt ihn als einen zurücknehmbaren
 //! Schritt in den Plan.
 use super::auftrag::{anwenden, Kanalauftrag};
-use super::auswertung::{Auswertung, Ort};
+use super::auswertung::{Auswertung, Befund, Ort};
 use super::eingabe::{auslass_editor, dichte_editor, strecken_editor, Felder};
 use super::netz::Lage;
 use super::*;
@@ -22,6 +22,8 @@ pub(super) struct Kanalbild {
     pub werte: Option<Auswertung>,
     /// Übernommener Stand zum Vergleich. Nur mit Entwurf vorhanden.
     pub bisher: Option<Auswertung>,
+    /// Alle Zu- und Abluftstränge für die Übersicht.
+    pub alle: Vec<Auswertung>,
     pub stand: Rechenstand,
     pub texte: Vec<String>,
 }
@@ -38,6 +40,7 @@ pub(crate) struct Kanalfenster {
     pub(super) offen: bool,
     pub(super) strang: String,
     pub(super) wahl: Option<Wahl>,
+    pub(super) reiter: Reiter,
     pub(super) entwurf: Vec<Kanalauftrag>,
     pub(super) felder: Felder,
     /// Übernommener Rechenstand des gewählten Strangs. Er lebt nur im Fenster
@@ -53,7 +56,15 @@ pub(super) enum Wahl {
     Strecke(u32),
     Auslass(u32),
 }
+/// Ansichten auf denselben Strang.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Reiter {
+    #[default]
+    Kanaele,
+    Verlust,
+}
 pub(super) enum Tat {
+    Reiter(Reiter),
     Vormerken(Kanalauftrag),
     Uebernehmen,
     Verwerfen,
@@ -61,9 +72,29 @@ pub(super) enum Tat {
     Strang(String),
 }
 
+/// Der gewählte Strang ist schon gerechnet, die übrigen kommen hinzu.
+fn alle_straenge(lage: &Lage, l: &Lueftung, w: Option<&Auswertung>) -> R<Vec<Auswertung>> {
+    lage.netze
+        .iter()
+        .map(|n| match w.filter(|w| w.strang == n.kennung) {
+            Some(w) => Ok(w.clone()),
+            None => Auswertung::neu(lage, &n.kennung, l, &mut Rechenstand::default()),
+        })
+        .collect()
+}
+
 impl Kanalfenster {
     pub(crate) fn pending(&self) -> bool {
         !self.entwurf.is_empty()
+    }
+    /// Auslass, dessen Weg der Grundriss hervorhebt. Ohne Auswahl ist das in
+    /// der Ansicht „Druckverlust“ der ungünstigste.
+    pub(super) fn wegziel(&self, w: &Auswertung) -> Option<u32> {
+        match (self.wahl, self.reiter) {
+            (Some(Wahl::Auslass(id)), _) => Some(id),
+            (None, Reiter::Verlust) => w.netz.punkt,
+            _ => None,
+        }
     }
     /// Bild nur bei geändertem Plan, Strang, Eingaben oder Entwurf neu rechnen.
     pub(super) fn aktualisiere(&mut self, doc: &Doc, book: &Book, revision: [u64; 2]) {
@@ -118,11 +149,13 @@ impl Kanalfenster {
                     } else {
                         None
                     };
+                    let alle = alle_straenge(&lage, &luft, werte.as_ref())?;
                     return Ok(Kanalbild {
                         lage,
                         luft,
                         werte,
                         bisher,
+                        alle,
                         stand,
                         texte,
                     });
@@ -132,11 +165,13 @@ impl Kanalfenster {
                 }
             }
         }
+        let alle = alle_straenge(&lage, alt, bisher.as_ref())?;
         Ok(Kanalbild {
             lage,
             luft: alt.clone(),
             werte: bisher,
             bisher: None,
+            alle,
             stand: self.stand.clone(),
             texte: vec![],
         })
@@ -211,6 +246,10 @@ impl Plan {
                     self.luft.kanaele.wahl = Some(w);
                     Ok(())
                 }
+                Tat::Reiter(r) => {
+                    self.luft.kanaele.reiter = r;
+                    Ok(())
+                }
                 Tat::Strang(s) => {
                     self.luft.kanaele.strang = s;
                     self.luft.kanaele.wahl = None;
@@ -252,32 +291,25 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
             }
         }
     });
+    ui.horizontal_wrapped(|ui| {
+        ui.label(bold("Ansicht", 13.));
+        for (r, t) in [
+            (Reiter::Kanaele, "Teilstrecken und Angaben"),
+            (Reiter::Verlust, "Druckverlust"),
+        ] {
+            if ui.selectable_label(f.reiter == r, t).clicked() {
+                taten.push(Tat::Reiter(r));
+            }
+        }
+    });
     ui.label(txt(
         "Länge und Verlauf kommen aus dem Leitungsnetz, die Luftmengen aus den Raumwerten. Innenmaße, Reibung, Beiwerte und Luftdichte sind Eingaben mit Quelle. Ohne Quelle bleibt das Ergebnis ungeklärt.",
     ));
     dichte_editor(ui, &mut f.felder, &b, &f.strang, taten);
     ui.add_space(6.);
-    ui.label(bold("Teilstrecken", 13.5));
-    strecken(ui, w, b.bisher.as_ref(), f.wahl, taten);
-    ui.add_space(6.);
-    ui.label(bold("Auslässe", 13.5));
-    auslaesse(ui, w, b.bisher.as_ref(), f.wahl, taten);
-    befunde(ui, w, taten);
-    match f.wahl {
-        Some(Wahl::Strecke(id)) => {
-            ui.separator();
-            strecken_editor(ui, &mut f.felder, &b, id, taten);
-        }
-        Some(Wahl::Auslass(id)) => {
-            ui.separator();
-            auslass_editor(ui, &mut f.felder, &b, id, taten);
-        }
-        None => {
-            ui.add_space(6.);
-            ui.label(txt(
-                "Eine Teilstrecke oder einen Auslass wählen, um Angaben einzugeben.",
-            ));
-        }
+    match f.reiter {
+        Reiter::Kanaele => kanaele(ui, f, &b, w, taten),
+        Reiter::Verlust => super::verlustbild::ansicht(ui, f, &b, w, taten),
     }
     ui.add_space(8.);
     ui.horizontal_wrapped(|ui| {
@@ -296,6 +328,36 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
         ui.label(txt(format!("Eingaberevision {}", b.luft.eingabe)));
     });
     ui.label(txt(HINWEIS));
+}
+
+fn kanaele(ui: &mut Ui, f: &mut Kanalfenster, b: &Kanalbild, w: &Auswertung, taten: &mut Vec<Tat>) {
+    ui.label(bold("Teilstrecken", 13.5));
+    strecken(ui, w, b.bisher.as_ref(), f.wahl, taten);
+    ui.add_space(6.);
+    ui.label(bold("Auslässe", 13.5));
+    auslaesse(ui, w, b.bisher.as_ref(), f.wahl, taten);
+    befunde(
+        ui,
+        &w.befunde,
+        "Alle Angaben dieses Strangs sind vorhanden und belegt.",
+        taten,
+    );
+    match f.wahl {
+        Some(Wahl::Strecke(id)) => {
+            ui.separator();
+            strecken_editor(ui, &mut f.felder, b, id, taten);
+        }
+        Some(Wahl::Auslass(id)) => {
+            ui.separator();
+            auslass_editor(ui, &mut f.felder, b, id, taten);
+        }
+        None => {
+            ui.add_space(6.);
+            ui.label(txt(
+                "Eine Teilstrecke oder einen Auslass wählen, um Angaben einzugeben.",
+            ));
+        }
+    }
 }
 
 fn vorschau(ui: &mut Ui, texte: &[String], moeglich: bool, taten: &mut Vec<Tat>) {
@@ -323,7 +385,7 @@ fn vorschau(ui: &mut Ui, texte: &[String], moeglich: bool, taten: &mut Vec<Tat>)
 }
 
 /// Ein offener Wert ist ein Strich. Änderungen des Entwurfs sind hervorgehoben.
-fn zelle(ui: &mut Ui, v: Option<f64>, bisher: Option<Option<f64>>, stellen: usize) {
+pub(super) fn zelle(ui: &mut Ui, v: Option<f64>, bisher: Option<Option<f64>>, stellen: usize) {
     let text = |v: Option<f64>| v.map_or_else(|| "–".to_string(), |v| fest(v, stellen));
     match bisher {
         Some(alt) if text(alt) != text(v) => {
@@ -335,7 +397,7 @@ fn zelle(ui: &mut Ui, v: Option<f64>, bisher: Option<Option<f64>>, stellen: usiz
         }
     }
 }
-fn status(ui: &mut Ui, offen: Option<&str>) {
+pub(super) fn status(ui: &mut Ui, offen: Option<&str>) {
     let Some(t) = offen else {
         ui.label(txt("gerechnet").color(GUT));
         return;
@@ -463,13 +525,13 @@ fn auslaesse(
         });
 }
 
-fn befunde(ui: &mut Ui, w: &Auswertung, taten: &mut Vec<Tat>) {
+pub(super) fn befunde(ui: &mut Ui, liste: &[Befund], ohne: &str, taten: &mut Vec<Tat>) {
     ui.add_space(8.);
     ui.label(bold("Befunde", 13.5));
-    if w.befunde.is_empty() {
-        ui.label(txt("Alle Angaben dieses Strangs sind vorhanden und belegt.").color(GUT));
+    if liste.is_empty() {
+        ui.label(txt(ohne).color(GUT));
     }
-    for b in &w.befunde {
+    for b in liste {
         let (art, farbe) = if b.offen {
             ("Offen", WARNUNG)
         } else {
@@ -484,6 +546,10 @@ fn befunde(ui: &mut Ui, w: &Auswertung, taten: &mut Vec<Tat>) {
                 Ort::Punkt(id) => ("Auslass zeigen", Wahl::Auslass(id)),
             };
             if ui.link(RichText::new(wort).size(12.)).clicked() {
+                // Angaben zur Strecke stehen nur in dieser Ansicht.
+                if matches!(ziel, Wahl::Strecke(_)) {
+                    taten.push(Tat::Reiter(Reiter::Kanaele));
+                }
                 taten.push(Tat::Waehlen(ziel));
             }
         });

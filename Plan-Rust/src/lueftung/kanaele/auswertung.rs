@@ -39,6 +39,9 @@ pub(super) struct Kanalzeile {
     pub menge: Option<f64>,
     /// Geschwindigkeit in m/s
     pub v: Option<f64>,
+    /// Reynoldszahl und Reibungszahl, falls sie aus der Rauheit folgen.
+    pub reynolds: Option<f64>,
+    pub lambda: Option<f64>,
     /// Druckverluste in Pa
     pub reibung: Option<f64>,
     pub einzel: Option<f64>,
@@ -51,12 +54,26 @@ pub(super) struct Auslasszeile {
     pub id: u32,
     pub name: String,
     pub raum: Option<String>,
+    pub geschoss: String,
+    /// Strecken vom Gerät bis hierher.
+    pub weg: Vec<u32>,
     pub menge: Option<f64>,
     /// Quelle einer eigenen Luftmenge.
     pub quelle: Option<String>,
     /// Druckverlust vom Gerät bis hierher in Pa.
     pub verlust: Option<f64>,
     pub offen: Option<String>,
+}
+/// LUE-05: Ergebnis über alle Wege des Strangs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Netzwerte {
+    /// Auslass am Ende des ungünstigsten Wegs.
+    pub punkt: Option<u32>,
+    /// Druckverlust dorthin in Pa
+    pub druck: Option<f64>,
+    /// Luftmenge am Gerät in m³/h
+    pub menge: Option<f64>,
+    pub befunde: Vec<Befund>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Auswertung {
@@ -66,6 +83,7 @@ pub(super) struct Auswertung {
     pub strecken: Vec<Kanalzeile>,
     pub auslaesse: Vec<Auslasszeile>,
     pub befunde: Vec<Befund>,
+    pub netz: Netzwerte,
 }
 
 impl Auswertung {
@@ -114,7 +132,13 @@ impl Auswertung {
             }
             let klar = |t: &str| klartext(t, &hier);
             let mut offen: Option<String> = None;
-            for art in ["querschnitt", "luft", "geschwindigkeit", "druck"] {
+            for art in [
+                "querschnitt",
+                "luft",
+                "geschwindigkeit",
+                "reibungszahl",
+                "druck",
+            ] {
                 let schritt = format!("{art}_{n}");
                 if let Some((t, eigen)) = meldung(stand, &schritt) {
                     let t = klar(&t);
@@ -184,6 +208,8 @@ impl Auswertung {
                 frei: w("querschnitt_#.frei"),
                 menge: w("luft_#.menge"),
                 v: w("geschwindigkeit_#.v"),
+                reynolds: w("reibungszahl_#.reynolds"),
+                lambda: w("reibungszahl_#.lambda"),
                 reibung: w("druck_#.reibung"),
                 einzel: w("druck_#.einzel"),
                 gesamt: w("druck_#.gesamt"),
@@ -248,6 +274,17 @@ impl Auswertung {
                 id: *id,
                 name: p.name.clone(),
                 raum: lage.raum(p).map(|r| r.name.clone()),
+                geschoss: lage
+                    .modell
+                    .geschosse
+                    .get(p.geschoss)
+                    .map(|g| g.name.clone())
+                    .unwrap_or_default(),
+                weg: a
+                    .baum
+                    .as_ref()
+                    .map(|b| netz.weg(b, *id))
+                    .unwrap_or_default(),
                 menge,
                 quelle: k.auslaesse.get(id).map(|a| a.beleg.stand()),
                 verlust: stand.wert(&format!("{weg}.gesamt")),
@@ -270,7 +307,68 @@ impl Auswertung {
             befund(Ort::Punkt(*id), true, text);
         }
         out.befunde = befunde;
+        out.netz = out.netz_lesen(a.baum.as_ref().err(), stand, &namen);
         Ok(out)
+    }
+
+    /// Ungünstigster Weg oder der Grund, warum er offen ist.
+    fn netz_lesen(
+        &self,
+        verlauf: Option<&String>,
+        stand: &Rechenstand,
+        namen: &BTreeMap<String, String>,
+    ) -> Netzwerte {
+        const SCHRITT: &str = "unguenstig";
+        let mut befunde = Vec::new();
+        let mut befund = |ort: Ort, offen: bool, text: String| {
+            befunde.push(Befund { ort, offen, text });
+        };
+        if let Some(e) = verlauf {
+            befund(Ort::Strang, true, format!("{} · {e}", self.name));
+        }
+        if let Some((t, eigen)) = meldung(stand, SCHRITT) {
+            if eigen {
+                befund(Ort::Strang, true, klartext(&t, namen));
+            }
+        }
+        if verlauf.is_none() {
+            // Jede offene Strecke nur einmal, mit dem ersten Auslass dahinter.
+            let mut gemeldet = std::collections::BTreeSet::new();
+            for a in self.auslaesse.iter().filter(|a| a.verlust.is_none()) {
+                let strecke = a
+                    .weg
+                    .iter()
+                    .filter_map(|id| self.strecke(*id))
+                    .find(|z| z.gesamt.is_none());
+                let (ort, grund) = match strecke {
+                    Some(z) => (
+                        Ort::Strecke(z.id),
+                        format!(
+                            "Strecke {}: {}",
+                            z.id,
+                            z.offen.as_deref().unwrap_or("offen")
+                        ),
+                    ),
+                    None => (
+                        Ort::Punkt(a.id),
+                        a.offen.clone().unwrap_or_else(|| "offen".into()),
+                    ),
+                };
+                if gemeldet.insert(grund.clone()) {
+                    let text = format!("Weg zu {} ist offen. {grund}", a.name);
+                    befund(ort, true, text);
+                }
+            }
+        }
+        for t in warnungen(stand, SCHRITT) {
+            befund(Ort::Strang, false, klartext(&t, namen));
+        }
+        Netzwerte {
+            punkt: stand.wert("unguenstig.punkt").map(|v| v as u32),
+            druck: stand.wert("unguenstig.druck"),
+            menge: stand.wert("unguenstig.menge"),
+            befunde,
+        }
     }
 
     pub fn strecke(&self, id: u32) -> Option<&Kanalzeile> {
@@ -317,9 +415,18 @@ impl Auswertung {
                 sauber(z.quelle.as_deref().unwrap_or("aus dem Raum"))
             );
         }
-        if !self.befunde.is_empty() {
+        out += &format!(
+            "\nUngünstigster Weg\t{}\t{} Pa\tLuftmenge am Gerät\t{} m³/h\n",
+            self.netz
+                .punkt
+                .and_then(|p| self.auslass(p))
+                .map_or_else(|| "offen".to_string(), |a| sauber(&a.name)),
+            wert(self.netz.druck, 2),
+            self.netz.menge.map_or_else(|| "offen".to_string(), zahl)
+        );
+        if !self.befunde.is_empty() || !self.netz.befunde.is_empty() {
             out += "\nBefunde\n";
-            for b in &self.befunde {
+            for b in self.befunde.iter().chain(&self.netz.befunde) {
                 out += &format!("{}\n", sauber(&b.text));
             }
         }

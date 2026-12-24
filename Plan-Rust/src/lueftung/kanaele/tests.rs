@@ -766,7 +766,7 @@ fn aenderung_rechnet_nur_betroffene_strecken_neu() {
         .uebernehme(aufbau(&f.lage, netz, &neu).modell)
         .unwrap();
     let liste: Vec<&str> = betroffen.iter().map(String::as_str).collect();
-    assert_eq!(liste, ["druck_s6", "weg_p3"]);
+    assert_eq!(liste, ["druck_s6", "unguenstig", "weg_p3"]);
     f.l = neu;
     f.rechne();
     nah(f.w.strecke(6).unwrap().reibung, 2.88);
@@ -897,3 +897,6 @@ fn projekte_ohne_kanaele_bleiben_unveraendert() {
     assert_eq!(gelesen, l);
     assert!(Lueftung::default().is_empty());
 }
+
+mod bedienung;
+mod druckverlust; // LUE-05
