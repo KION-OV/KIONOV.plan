@@ -370,8 +370,7 @@ impl Eingabe {
     pub fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
         // STR-14 · Der offene Stand aus PLAN kommt ohne Datei. Beispiel und
         // eigenes Tragwerk haben kein PLAN-Modell und bleiben ausgeschlossen.
-        if self.digest != p.bezug.digest || p.bezug.beispiel || p.lokal() || p.geschosse.is_empty()
-        {
+        if self.digest != p.bezug.digest || !p.aus_plan() || p.geschosse.is_empty() {
             return Err(
                 "Diese Zuordnungen gehören zu einem anderen PLAN-Stand. Arbeitsblatt neu anlegen."
                     .into(),

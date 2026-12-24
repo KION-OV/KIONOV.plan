@@ -388,8 +388,8 @@ impl App {
         };
         self.wahl = startziel(&p);
         self.vergleich = crate::bilanz::vergleich(&self.plan, &p);
-        let migration = if p.pfad.is_some()
-            && self.plan.pfad.is_some()
+        let migration = if p.aus_plan()
+            && self.plan.aus_plan()
             && !self.vergleich.is_empty()
             && p.bezug != self.plan.bezug
         {
@@ -1538,7 +1538,7 @@ impl App {
                        if ui.button("Entwurf laden").clicked(){self.anfordern(Aktion::Oeffnen(Datei::Entwurf),c)}
                        if ui.button("Beispiel öffnen").clicked(){self.anfordern(Aktion::Beispiel,c)}
                     });}
-                    if self.eingebettet || self.plan.pfad.is_some(){self.auswertung(ui);}
+                    if self.plan.aus_plan(){self.auswertung(ui);}
                     band(ui,"Übernahme und Rückgabe");ui.label(DATEN);
                     ui.label(RUECKGABE);
                     ui.label(txt(if self.eingebettet {

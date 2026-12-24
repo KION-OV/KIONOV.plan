@@ -44,10 +44,10 @@ impl Zuordnung {
             .ok_or("Das PLAN-Objekt fehlt. Zuordnung prüfen oder lösen.")?;
         let teil = &p.teile[i];
         let (art, ende, xy) = self.punkt.daten(teil)?;
-        if p.bezug.beispiel || p.pfad.is_none() || p.ebenen.get(teil.geschoss) != Some(&t.geschoss)
+        if !p.aus_plan() || p.ebenen.get(teil.geschoss) != Some(&t.geschoss)
         {
             return Err(
-                "Diese Stützenreferenz passt nicht zur PLAN-Datei oder zum Geschoss.".into(),
+                "Diese Stützenreferenz passt nicht zum PLAN-Modell oder zum Geschoss.".into(),
             );
         }
         let [a, b] = t.punkte.ok_or("Fuß- und Kopfpunkt der Stütze ergänzen.")?;
@@ -112,7 +112,7 @@ pub fn ergaenzen(bericht: &mut Value, p: &Plan, teile: &[Körper], run: &str) ->
 pub fn eingabe(ui: &mut Ui, p: &Plan, t: &mut Körper) {
     let teil = p.index(&t.id).map(|i| &p.teile[i]);
     let art = teil.map(|v| v.art.as_str()).unwrap_or_default();
-    if t.planpunkt.is_none() && (!matches!(art, "Linie" | "Kreis") || p.pfad.is_none()) {
+    if t.planpunkt.is_none() && (!matches!(art, "Linie" | "Kreis") || !p.aus_plan()) {
         return;
     }
     let aktiv = t.planpunkt.is_some();

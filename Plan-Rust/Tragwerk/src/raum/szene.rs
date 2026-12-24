@@ -1662,7 +1662,7 @@ impl Szene {
     }
     pub fn neu(k: &Raum, d: &Daten, wahl: Option<&str>, fall: &str) -> Self {
         let mut z = Self::default();
-        z.plan_y = d.p.pfad.is_some() && !d.p.bezug.beispiel;
+        z.plan_y = d.p.aus_plan();
         if k.modus == Modus::Karte {
             z.fachfarben = true;
             z.modell(k, d, wahl, fall);

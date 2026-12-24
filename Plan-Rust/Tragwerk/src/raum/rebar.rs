@@ -119,10 +119,9 @@ impl Planbild {
         Self::aus_bytes(&bytes, p, s)
     }
     pub(super) fn aus_bytes(bytes: &[u8], p: &Plan, s: &Stand) -> R<Self> {
-        if p.lokal() || p.bezug.beispiel || p.pfad.is_none() {
+        if !p.aus_plan() {
             return Err(
-                "Zum Abgleich eine gemeinsame PLAN-Datei mit passendem STRUCT-Entwurf öffnen."
-                    .into(),
+                "Zum Abgleich ein PLAN-Modell mit passendem Tragwerksentwurf öffnen.".into(),
             );
         }
         p.aktuell()?;
@@ -726,7 +725,7 @@ impl Anzeige {
             ui.strong("Bewehrung aus einer Vergleichsdatei");
             ui.label("Flächen- oder Stützenplan zur Ansicht laden. Der Vergleich ändert weder Stabanzahl im Nachweis noch Rechenwerte.");
             if d.p.lokal(){
-                ui.weak("Eine gemeinsame PLAN-Datei mit passendem Entwurf ist erforderlich.");
+                ui.weak("Ein PLAN-Modell mit passendem Entwurf ist erforderlich.");
             }else{
                 ui.add(TextEdit::singleline(&mut self.pfad).desired_width(325.).hint_text("Pfad zum Bewehrungsplan (.json)"));
                 ui.horizontal_wrapped(|ui|{
@@ -942,6 +941,35 @@ mod tests {
             s2.system.teile[0].b += 0.01;
             assert!(!s2.ansichtsplaene[0].aktuell(&p, &s2, &s2.system.stand(&p), &k.korb.basis));
             assert!(Planbild::lesen(&root.join(plan), &p, &s2).is_err());
+        }
+    }
+    /// STR-11 · Abgleich und Y-Richtung der Szene mit und ohne Projektdatei.
+    #[test]
+    fn abgleich_und_szene_ohne_datei() {
+        let probe = |p: &Plan| {
+            let s = Stand::neu(p);
+            let fehler = Planbild::aus_bytes(b"{}", p, &s).err().unwrap();
+            let d = Daten {
+                gesamt: None,
+                formen: vec![],
+                stand: Some(&s),
+                p,
+                system: &s.system,
+                netz: None,
+                lauf: None,
+                probe: None,
+                fall: 0,
+                vorschau: false,
+            };
+            (fehler, Szene::neu(&Raum::default(), &d, None, "").plan_y)
+        };
+        let paar = crate::kplan::herkunft_test::Paar::neu();
+        let datei = probe(&paar.datei);
+        assert_eq!(datei, probe(&paar.speicher));
+        assert!(datei.1 && datei.0.contains("Gesamtmodellstand bestätigen"));
+        for p in [Plan::neu(), Plan::beispiel()] {
+            let (fehler, plan_y) = probe(&p);
+            assert!(!plan_y && fehler.contains("PLAN-Modell"), "{fehler}");
         }
     }
 }

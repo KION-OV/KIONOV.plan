@@ -173,7 +173,7 @@ fn grundrisse(s: &System, p: &Plan) -> R<Vec<Value>> {
             .map(|(id, pl)| (*id, &pl.rand))
             .collect::<BTreeMap<_, _>>();
         erg.push(
-            json!({"storey":etage,"yDown":p.pfad.is_some(),"plates":empfaenger,"rooms":raeume}),
+            json!({"storey":etage,"yDown":p.aus_plan(),"plates":empfaenger,"rooms":raeume}),
         );
     }
     Ok(erg)

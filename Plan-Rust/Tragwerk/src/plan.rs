@@ -217,6 +217,11 @@ impl Plan {
             && self.pfad.is_none()
             && self.bezug.projekt_id.starts_with("struct-local-")
     }
+    /// STR-11 · Stammt aus PLAN, entweder aus einer Projektdatei oder aus dem
+    /// offenen Projekt im Speicher. Beispiel und eigenes Tragwerk zählen nicht.
+    pub fn aus_plan(&self) -> bool {
+        (self.pfad.is_some() || self.bild.is_some()) && !self.bezug.beispiel && !self.lokal()
+    }
     pub fn neu() -> Self {
         let id = format!(
             "struct-local-{}",

@@ -602,3 +602,65 @@ fn plan_raeume_im_geschossmodell() {
         d["cases"].as_array().unwrap().len()
     );
 }
+/// STR-11 · Lasten, Lastplan und Eingabeskizze gleich aus Datei und Speicher.
+#[test]
+fn lastplan_gleich_aus_datei_und_speicher() {
+    use eframe::egui::{CentralPanel, Context, RawInput};
+    let paar = crate::kplan::herkunft_test::Paar::neu();
+    let ablauf = |p: &Plan| {
+        let mut s = crate::kplan::herkunft_test::decke(p);
+        s.lasten.clear();
+        let t = s.teile.iter().find(|t| t.id == "slab/1").unwrap();
+        let raum = Raum {
+            nummer: "01".into(),
+            geschoss: t.geschoss.clone(),
+            name: "Aufenthalt".into(),
+            aufbau: "Boden".into(),
+            klasse: "Probe".into(),
+            // Ohne Spiegelsymmetrie, damit eine falsche Y-Richtung auffällt.
+            rand: vec![[1., 1.], [5., 1.], [5., 2.], [1., 4.]],
+            traeger: BTreeSet::from(["slab/1".into()]),
+            ..Default::default()
+        };
+        let mut b = buch();
+        b.eigenfall = "G".into();
+        b.eigenbeleg = QUELLE.into();
+        b.eigen.insert("slab/1".into());
+        b.klassen.push(klasse("Probe", "Q", 2.));
+        b.raeume = vec![raum.clone()];
+        s.raumlasten = Some(Box::new(b));
+        s.norm = Some(pruefwerte(&["Q"]));
+        let x = anwenden(&mut s, p);
+        let m = s.netz(p).unwrap();
+        let l = crate::fem::rechnen(&m, false).unwrap();
+        let skizze = |p: &Plan| {
+            Context::default()
+                .run(RawInput::default(), |c| {
+                    CentralPanel::default().show(c, |ui| {
+                        super::sicht::raum::grundriss(ui, &raum, &s, p.aus_plan(), &[]);
+                    });
+                })
+                .shapes
+        };
+        let plan = |p: &Plan| super::bericht(&s, p, &m, &l).unwrap()["floorPlans"].clone();
+        // Derselbe Stand ohne Herkunft aus PLAN steht im Lastplan auf dem Kopf.
+        let mut fremd = p.clone();
+        (fremd.pfad, fremd.bild) = (None, None);
+        assert_eq!(plan(&fremd)[0]["yDown"], false);
+        assert!(skizze(&fremd) != skizze(p));
+        let summen: Vec<_> = x
+            .faelle
+            .iter()
+            .map(|(k, f)| (k.clone(), f.summe_kn))
+            .collect();
+        let bilder = (plan(p), skizze(p));
+        (s, summen, bilder)
+    };
+    let (datei, speicher) = (ablauf(&paar.datei), ablauf(&paar.speicher));
+    assert_eq!(datei.2 .0[0]["yDown"], true);
+    assert_eq!(datei.1, speicher.1);
+    // 8 m² Raumfläche mit 2 kN/m²
+    let q = datei.1.iter().find(|(k, _)| k == "Q").unwrap().1;
+    assert!((q - 16.).abs() < 1e-8);
+    assert!(datei.0 == speicher.0 && datei.2 == speicher.2);
+}

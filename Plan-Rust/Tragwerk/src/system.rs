@@ -557,15 +557,14 @@ impl System {
         if id.is_empty() {
             return Ok(fest);
         }
-        if p.pfad.is_none()
-            || p.bezug.beispiel
+        if !p.aus_plan()
             || id != id.trim()
             || id.len() > 255
             || id.chars().any(char::is_control)
             || fest.is_some_and(|s| s != id)
             || p.modell.as_deref().is_some_and(|s| s != id)
         {
-            return Err("Die lokale Modellkennung muss zur geöffneten PLAN-Datei und zum verknüpften Auftrag passen.".into());
+            return Err("Die lokale Modellkennung muss zum PLAN-Modell und zum verknüpften Auftrag passen.".into());
         }
         Ok(Some(id))
     }
