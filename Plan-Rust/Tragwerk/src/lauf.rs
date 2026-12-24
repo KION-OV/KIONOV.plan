@@ -140,6 +140,14 @@ fn arbeitsblatt_braucht_ein_modell_aus_plan() {
     // Derselbe Inhalt mit einer Projektkennung aus PLAN, ohne Datei.
     let mut offen = lokal.clone();
     offen.bezug.projekt_id = "K-synthetisch".into();
+    // STR-11 · Das Speicherbild belegt die Herkunft aus PLAN.
     assert!(offen.pfad.is_none());
+    assert!(geht(&offen).is_err());
+    offen.bild = Some(std::sync::Arc::new(crate::Abbild {
+        project: vec![],
+        rows: Default::default(),
+        nummer: 0,
+        digest: String::new(),
+    }));
     geht(&offen).unwrap();
 }

@@ -271,3 +271,28 @@ fn eingabe_gilt_als_offen_bis_zur_ruecknahme() {
     a.verlauf_schritt(true);
     assert!(a.offen());
 }
+/// STR-11 · Projektseite und Fortschreibung brauchen keine Projektdatei.
+#[test]
+fn projektseite_und_fortschreibung_ohne_datei() {
+    let paar = crate::kplan::herkunft_test::Paar::neu();
+    for p in [&paar.datei, &paar.speicher] {
+        let c = Context::default();
+        crate::design::style(&c);
+        let mut a = Arbeitsplatz {
+            app: App::eingebettet(&c, p.clone()),
+        };
+        a.app.weg(Seite::Projekt);
+        bild(&c, &mut a, GROSS, true, vec![]);
+        let texte = bild(&c, &mut a, GROSS, true, vec![]);
+        assert!(texte
+            .iter()
+            .any(|(t, _)| t == "Wandachsen, ohne Einstufung der Tragfunktion"));
+        let mut neu = p.clone();
+        neu.bezug.digest = "0".repeat(64);
+        neu.bezug.revision = "B".into();
+        neu.teile[0].hoehe += 0.5;
+        assert!(!a.app.rahmen.agent);
+        a.app.neuer_stand(neu);
+        assert!(!a.app.vergleich.is_empty() && a.app.rahmen.agent);
+    }
+}

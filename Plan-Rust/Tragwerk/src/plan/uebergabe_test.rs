@@ -166,6 +166,20 @@ fn stuetzen_mit_achse_querschnitt_und_kennung() {
         let t = teil(&p, &format!("stuetze/{id}"));
         assert!(t.fach.annahmen[0].contains(wort), "{:?}", t.fach.annahmen);
     }
+    // Ohne Profildrehung im Tragwerk darf keine dieser Stützen in den Lauf.
+    for id in ["stuetze/3", "stuetze/5", "stuetze/6"] {
+        let mut s = System::quelle(&p);
+        for t in &mut s.teile {
+            t.rolle = Rolle::Nichttragend;
+            if t.id == id {
+                t.rolle = Rolle::Tragend;
+            } else {
+                t.offen.clear();
+            }
+        }
+        let fehler = s.netz(&p).err().unwrap();
+        assert_eq!(fehler, format!("{id} · Zuordnung oder Annahme offen"));
+    }
     assert!(p.meldungen.is_empty());
 }
 #[test]
@@ -207,7 +221,7 @@ fn mehrschichtige_decke_als_boden_eines_teilgeschosses() {
     assert_eq!(m.titel, "Teilgeschoss TG-02");
 }
 #[test]
-fn luftraum_oeffnet_die_platte_und_ruecksprung_bleibt_offen() {
+fn luftraum_und_ruecksprung_oeffnen_die_platte() {
     let b = |art: &str, k: Value| json!({"id":1,"art":art,"ebene":0,"bis":1,"kontur":k});
     let innen = plan(json!({"teilebenen":{"bereiche":{"1":b("luftraum",rechteck(3.,3.,5.,4.5))}}}));
     let t = teil(&innen, "slab/1");
@@ -216,11 +230,21 @@ fn luftraum_oeffnet_die_platte_und_ruecksprung_bleibt_offen() {
     nah(t.fach.aussparungen[0][0][2], 3.1);
     assert!(t.fach.annahmen.is_empty());
     assert!(teil(&innen, "slab/0").fach.aussparungen.is_empty());
+    // Bündig am Rand folgt die Kontur dem Rücksprung, Luftraum daneben bleibt.
+    let mut l = b("luftraum", rechteck(1., 1., 2., 2.));
+    l["id"] = json!(2);
     let rand =
-        plan(json!({"teilebenen":{"bereiche":{"1":b("ruecksprung",rechteck(4.,0.,6.,5.))}}}));
+        plan(json!({"teilebenen":{"bereiche":{"1":b("ruecksprung",rechteck(4.,0.,6.,5.)),"2":l}}}));
     let t = teil(&rand, "slab/1");
-    assert!(t.fach.aussparungen.is_empty());
-    assert!(t.fach.annahmen[0].contains("Rücksprung R-01"));
+    assert!(t.fach.annahmen.is_empty());
+    assert_eq!((t.fach.kontur.len(), t.fach.aussparungen.len()), (4, 1));
+    assert!(t.fach.kontur.iter().all(|p| p[0] <= 4. && p[2] == 3.1));
+    // Quer durch die Platte entstehen zwei Flächen. Das bleibt offen.
+    let mitte =
+        plan(json!({"teilebenen":{"bereiche":{"1":b("ruecksprung",rechteck(2.,0.,4.,5.))}}}));
+    let t = teil(&mitte, "slab/1");
+    assert!(t.fach.aussparungen.is_empty() && t.fach.kontur.len() == 4);
+    assert!(t.fach.annahmen[0].contains("Rücksprung R-01 teilt die Fläche in 2 Stücke"));
 }
 #[test]
 fn satteldach_in_zwei_ebenen_flaechen() {
@@ -246,6 +270,30 @@ fn satteldach_in_zwei_ebenen_flaechen() {
         assert_eq!(rolle_nach_regeln(&p, &t.token), Rolle::Offen);
     }
     assert_eq!(p.teile_zu("koerper/K1").count(), 2);
+}
+/// Ein Dachfenster über dem First nimmt aus beiden Flächen seinen Teil.
+#[test]
+fn oeffnung_ueber_dem_first() {
+    let p = plan(
+        json!({"volumes":{"bodies":[{"id":"K1","label":"Satteldach","kind":"roof","level":"1","z":3.2,"depth":0.24,"ring":rechteck(0.,0.,6.,5.),"cuts":[{"id":"a","lo":{"x":2.5,"y":2},"hi":{"x":4,"y":3}}],"pitch":45.0,"angle":90.0,"ridge":0.5,"clear":2.6,"wall":0.24}]}}),
+    );
+    for (n, ab) in [(1, 1.), (2, 0.5)] {
+        let t = teil(&p, &format!("koerper/K1/{n}"));
+        assert!(t.fach.annahmen.is_empty() && t.fach.aussparungen.is_empty());
+        assert_eq!(t.fach.kontur.len(), 8);
+        let r: Vec<super::Pt> = t
+            .fach
+            .kontur
+            .iter()
+            .map(|p| super::Pt { x: p[0], y: p[1] })
+            .collect();
+        nah(super::flaechen::flaeche(&r).abs(), 15. - ab);
+        // Auch die neuen Ecken liegen in der Dachebene.
+        let (first, tiefe) = (9.5, 0.24 * 2_f64.sqrt());
+        for q in &t.fach.kontur {
+            nah(q[2], first - tiefe / 2. - (q[0] - 3.).abs());
+        }
+    }
 }
 #[test]
 fn verbundenes_dach_mit_gaube_und_beleg() {
