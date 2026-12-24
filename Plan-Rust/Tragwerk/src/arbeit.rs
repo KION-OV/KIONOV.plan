@@ -3630,20 +3630,17 @@ fn fall_index(m: &Netz, fall: Option<&str>) -> R<usize> {
     }
 }
 pub(crate) fn vollstaendig(p: &Plan, stand: &Stand) -> R<Ergebnis> {
+    mit_abbruch(p, &stand.system, &AtomicBool::new(false))
+}
+/// STR-14 · Derselbe Ablauf für den Probelauf in PLAN, der abbrechen kann.
+pub(crate) fn mit_abbruch(p: &Plan, s: &System, stop: &AtomicBool) -> R<Ergebnis> {
     p.aktuell()?;
-    let s = &stand.system;
     if p.bezug.beispiel || s.pruefer.trim().is_empty() || s.bestaetigt != s.stand(p) {
         return Err("Entwurf zuerst im Facharbeitsplatz prüfen und bestätigen.".into());
     }
     let m = s.netz(p)?;
     let z = kontrolle::vorbereiten(s, p, &m)?;
-    let e = Ergebnis::rechnen(
-        Arc::new(m),
-        s,
-        z.as_deref(),
-        &s.bestaetigt,
-        &AtomicBool::new(false),
-    )?;
+    let e = Ergebnis::rechnen(Arc::new(m), s, z.as_deref(), &s.bestaetigt, stop)?;
     p.aktuell()?;
     Ok(e)
 }

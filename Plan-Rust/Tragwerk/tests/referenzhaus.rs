@@ -1,11 +1,11 @@
 //! Vergleich mit KIONOV.struct am synthetischen Referenzhaus.
 //!
-//! `STRUCT.json` stammt aus dem unveränderten STRUCT-Stand 278eefb. Der Kern
+//! `STRUCT.json` stammt aus dem unveränderten STRUCT-Stand 278eefb. Die Bibliothek
 //! bekommt dieselbe Eingabe und muss Netz, Verschiebungen, Auflagerkräfte und
 //! Schnittgrößen an jedem Knoten und Element treffen.
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::atomic::AtomicBool};
-use tragwerkskern::{lauf, plan::Plan, system::System, Abbild, Zeile};
+use tragwerk::{lauf, Abbild, Plan, System, Zeile};
 
 #[derive(Deserialize)]
 struct Projekt {
@@ -81,15 +81,15 @@ fn gleiche_eingabe_gleiches_ergebnis() {
     // Derselbe Prüfwert über Projektstand und System wie in STRUCT.
     assert_eq!(r.system.stand(&p), r.system.bestaetigt);
     let k = lauf::rechnen(&r.system, &p, &AtomicBool::new(false)).unwrap();
-    assert_eq!(k.netz.faelle, r.faelle);
-    assert_eq!(k.netz.punkte, r.punkte);
-    assert_eq!(k.netz.schalen, r.schalen);
-    let lager: Vec<_> = k.netz.lager.iter().copied().collect();
+    assert_eq!(k.netz().faelle, r.faelle);
+    assert_eq!(k.netz().punkte, r.punkte);
+    assert_eq!(k.netz().schalen, r.schalen);
+    let lager: Vec<_> = k.netz().lager.iter().copied().collect();
     assert_eq!(lager, r.lagerknoten);
-    assert_eq!(k.lauf.anzahl, r.gleichungen);
+    assert_eq!(k.lauf().anzahl, r.gleichungen);
     assert_eq!(r.auszug.len(), r.ergebnisse.len());
     for (&i, soll) in r.auszug.iter().zip(&r.ergebnisse) {
-        let ist = &k.lauf.faelle[i];
+        let ist = &k.lauf().faelle[i];
         let werte = [
             ("Verschiebung in mm", abweichung(&ist.u, &soll.u), 1e-9),
             (
@@ -131,21 +131,30 @@ fn unbestaetigte_oder_geaenderte_eingabe_rechnet_nicht() {
     assert!(lauf::rechnen(&r.system, &p, &halt).is_err());
 }
 
-/// Entwürfe mit Sonderfächern lehnt der Kern ab, statt Teile zu übergehen.
+/// Unvollständige Sonderfächer meldet die Bibliothek, statt sie zu übergehen.
+/// Der frühere Auszug hat solche Entwürfe schon beim Lesen abgewiesen.
 #[test]
-fn sonderfaecher_werden_abgewiesen() {
+fn unvollstaendige_sonderfaecher_werden_gemeldet() {
+    let p = projekt();
     let v: serde_json::Value =
         serde_json::from_str(include_str!("referenzhaus/STRUCT.json")).unwrap();
-    for feld in [
-        "ersatzbeben",
-        "raumlasten",
-        "wetter",
-        "schichtplatten",
-        "stuetzwand",
-    ] {
+    for feld in ["ersatzbeben", "raumlasten", "wetter", "stuetzwand"] {
         let mut s = v["system"].clone();
         s[feld] = serde_json::json!({});
-        let e = serde_json::from_value::<System>(s).unwrap_err().to_string();
-        assert!(e.contains(feld), "{e}");
+        let mut s: System = serde_json::from_value(s).unwrap();
+        // Ein zusätzliches Fach macht die alte Bestätigung ungültig.
+        assert_ne!(s.stand(&p), s.bestaetigt, "{feld}");
+        s.bestaetigt = s.stand(&p);
+        let e = lauf::rechnen(&s, &p, &AtomicBool::new(false)).err();
+        let e = e.unwrap_or_else(|| panic!("{feld} wurde übergangen"));
+        assert!(!e.contains("bestätigen"), "{feld} · {e}");
     }
+}
+
+/// Der gewöhnliche Entwurf enthält keine Auswertung, die der Auszug verschweigt.
+#[test]
+fn referenzhaus_ohne_weitere_auswertungen() {
+    let (p, r) = (projekt(), referenz());
+    let k = lauf::rechnen(&r.system, &p, &AtomicBool::new(false)).unwrap();
+    assert!(k.weitere().is_empty(), "{:?}", k.weitere());
 }

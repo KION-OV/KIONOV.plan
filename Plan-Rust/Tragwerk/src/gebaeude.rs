@@ -14,8 +14,9 @@ mod sicht;
 pub use sicht::Sicht;
 #[cfg(test)]
 mod pruefung;
+// STR-14 · Zuordnung und Vorschau sind für den Probelauf in PLAN öffentlich.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-enum Art {
+pub enum Art {
     #[default]
     Einzel,
     Schale,
@@ -70,26 +71,26 @@ impl Art {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Ansatz {
-    art: Art,
-    beleg: String,
-    material: String,
-    e_gpa: f64,
-    nu: f64,
-    wichte: f64,
-    g: f64,
-    q: f64,
-    fall_g: String,
-    fall_q: String,
+pub struct Ansatz {
+    pub art: Art,
+    pub beleg: String,
+    pub material: String,
+    pub e_gpa: f64,
+    pub nu: f64,
+    pub wichte: f64,
+    pub g: f64,
+    pub q: f64,
+    pub fall_g: String,
+    pub fall_q: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    stab: Option<Stab>,
+    pub stab: Option<Stab>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Stab {
-    hoehe_m: f64,
-    gelenke: [bool; 2],
-    versatz: [f64; 3],
+pub struct Stab {
+    pub hoehe_m: f64,
+    pub gelenke: [bool; 2],
+    pub versatz: [f64; 3],
 }
 impl Default for Ansatz {
     fn default() -> Self {
@@ -186,19 +187,19 @@ struct Bindung {
 #[serde(default, deny_unknown_fields)]
 pub struct Eingabe {
     digest: String,
-    ansaetze: BTreeMap<String, Ansatz>,
+    pub ansaetze: BTreeMap<String, Ansatz>,
     bindung: Bindung,
     #[serde(skip_serializing_if = "Option::is_none")]
     serie: Option<serien::Vorlage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     herleitung: Option<serien::Herleitung>,
 }
-struct Vorschau {
-    system: System,
+pub struct Vorschau {
+    pub system: System,
     bindung: Bindung,
     lastzahl: usize,
     summe: BTreeMap<(String, String), f64>,
-    frei: usize,
+    pub frei: usize,
 }
 fn punkt(p: Pt, z: f64) -> [f64; 3] {
     [p.x, p.y, z]
@@ -358,14 +359,17 @@ fn form(k: &Körper) -> String {
     hash(&b)
 }
 impl Eingabe {
-    fn neu(p: &Plan) -> Self {
+    pub fn neu(p: &Plan) -> Self {
         Self {
             digest: p.bezug.digest.clone(),
             ..Self::default()
         }
     }
-    fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
-        if self.digest != p.bezug.digest || p.geschosse.is_empty() || p.pfad.is_none() {
+    pub fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
+        // STR-14 · Der offene Stand aus PLAN kommt ohne Datei. Beispiel und
+        // eigenes Tragwerk haben kein PLAN-Modell und bleiben ausgeschlossen.
+        if self.digest != p.bezug.digest || p.bezug.beispiel || p.lokal() || p.geschosse.is_empty()
+        {
             return Err(
                 "Diese Zuordnungen gehören zu einem anderen PLAN-Stand. Arbeitsblatt neu anlegen."
                     .into(),

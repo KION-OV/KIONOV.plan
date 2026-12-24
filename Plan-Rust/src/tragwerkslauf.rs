@@ -1,6 +1,6 @@
-//! STR-10 · Probelauf mit dem Rechenkern aus KIONOV.struct.
+//! STR-10, STR-14 · Probelauf mit der Bibliothek Tragwerk.
 //!
-//! PLAN übergibt den offenen Stand als Abbild an [`tragwerkskern`]. Der Kern
+//! PLAN übergibt den offenen Stand als Abbild an [`tragwerk`]. Die Bibliothek
 //! leitet das Tragwerk ab, vernetzt es und rechnet linear. Das Ergebnis steht
 //! am Bauteil und gilt genau für diesen Modellstand und diese Annahmen. Nach
 //! jeder Änderung ist es veraltet und wird nicht mehr als Wert gezeigt.
@@ -11,7 +11,7 @@ use crate::detail::Book;
 use crate::kern::Doc;
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
-use tragwerkskern::{lauf, plan::Plan as Gebaeude};
+use tragwerk::{lauf, Plan as Gebaeude};
 
 mod annahmen;
 mod ansicht;
@@ -21,7 +21,7 @@ mod tests;
 
 pub(crate) use annahmen::{Annahmen, Land};
 pub(crate) use fenster::Fenster;
-pub(crate) use tragwerkskern::lauf::Bauteilwert;
+pub(crate) use tragwerk::lauf::Bauteilwert;
 
 type R<T> = Result<T, String>;
 
@@ -55,6 +55,12 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     let nicht_enthalten = abgleich(doc, book, &p)?;
     let t = annahmen::ableiten(&p, a, &book.tragangaben)?;
     let r = lauf::rechnen(&t.system, &p, stop)?;
+    if !r.weitere().is_empty() {
+        return Err(format!(
+            "Der Probelauf zeigt diese Auswertungen noch nicht: {}.",
+            r.weitere().join(", ")
+        ));
+    }
     let faelle = r.faelle().iter().enumerate().map(|(i, name)| {
         let (last, reaktion, _) = r.bilanz(i).unwrap_or_default();
         Fall {
@@ -71,8 +77,8 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     Ok(Ergebnis {
         annahmen: a.clone(),
         faelle: faelle.collect(),
-        knoten: r.netz.punkte.len(),
-        elemente: r.netz.schalen.len() + r.netz.staebe.len(),
+        knoten: r.netz().punkte.len(),
+        elemente: r.netz().schalen.len() + r.netz().staebe.len(),
         restfehler: (0..r.faelle().len())
             .filter_map(|i| r.bilanz(i))
             .fold(0., |m, b| b.2.max(m)),
