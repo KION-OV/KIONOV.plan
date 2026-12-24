@@ -37,6 +37,7 @@ pub(crate) const EINHEITEN: &[&str] = &[
     // Elektro, Lüftung, Trinkwasser und Regenwasser
     "W", "VA", "V", "A", "m³/h", "1/h", "m/s", "l/s", "l/(s·ha)", "Pa/m",
     "mm²", // ELT-05
+    "l", "kJ/(kg·K)", // SAN-02
 ];
 
 pub(crate) fn pruefsumme(data: &impl Serialize) -> String {

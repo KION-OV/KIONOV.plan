@@ -14,6 +14,7 @@ mod bedienung;
 mod eingaben;
 mod gegenrechnung;
 mod modell;
+mod warmwasser; // SAN-02
 
 const NAH: u32 = 4;
 const FERN: u32 = 5;
@@ -128,6 +129,7 @@ fn kennwerte(netz: &Netz) -> Kennwerte {
         revision: 1,
         rohre: BTreeMap::from([("P16".to_string(), rohr())]),
         straenge: BTreeMap::from([(1, s)]),
+        ..Default::default()
     }
 }
 fn rechne(netz: Netz, k: &Kennwerte) -> Auswertung {

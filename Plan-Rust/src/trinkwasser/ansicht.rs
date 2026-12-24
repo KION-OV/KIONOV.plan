@@ -35,7 +35,9 @@ impl Plan {
         let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
         let wahl = Auswahl {
             ziel: f.ziel(a),
-            strecke: f.strecke.filter(|_| f.reiter == Reiter::Strecken),
+            strecke: f
+                .strecke
+                .filter(|_| f.reiter == Reiter::Strecken || f.reiter.warm()),
         };
         netzbild(p, a, &wahl, self.book.index(), scale, &map);
     }

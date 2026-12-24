@@ -83,7 +83,7 @@ impl Tisch {
         self.bild(vec![], Modifiers::NONE);
     }
     /// Feld über seinen Platzhalter anklicken und füllen.
-    fn fuelle(&mut self, platzhalter: &str, text: &str) {
+    pub fn fuelle(&mut self, platzhalter: &str, text: &str) {
         self.klick(platzhalter);
         self.bild(vec![Event::Text(text.into())], Modifiers::NONE);
     }

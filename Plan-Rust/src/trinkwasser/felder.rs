@@ -46,7 +46,7 @@ impl Quellfelder {
     pub fn leer(&self) -> bool {
         *self == Self::default()
     }
-    fn quelle(&self, was: &str) -> R<Quelle> {
+    pub(super) fn quelle(&self, was: &str) -> R<Quelle> {
         let q = Quelle {
             titel: self.titel.trim().into(),
             stand: self.stand.trim().into(),

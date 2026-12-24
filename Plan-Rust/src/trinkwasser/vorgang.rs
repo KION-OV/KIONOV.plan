@@ -1,6 +1,7 @@
 //! Gemeinsame Fachoperation für das Trinkwasser. Person und Agent übergeben
 //! denselben Vorgang, auch als JSON mit `"vorgang"`. Mehrere Vorgänge werden
 //! vollständig geprüft und landen als ein Schritt in der Projektgeschichte.
+use super::block::Block;
 use super::*;
 use crate::netze::trinkwasser::straenge;
 
@@ -65,6 +66,17 @@ pub(crate) enum Vorgang {
     /// Angaben zu entfernten Strecken und Entnahmestellen löschen.
     Aufraeumen {
         strang: u16,
+    },
+    /// SAN-02: Stoffwerte, Temperaturen und gemeinsamen Erwärmer ersetzen.
+    Warmwasser {
+        strang: u16,
+        angabe: Block,
+    },
+    /// SAN-02: Nutzungseinheit mit Zapfungen ersetzen, mit `null` entfernen.
+    Nutzungseinheit {
+        strang: u16,
+        name: String,
+        angabe: Option<Block>,
     },
 }
 
@@ -267,7 +279,33 @@ impl Vorgang {
                 }
                 format!("{weg} überzählige Angaben entfernt")
             }
+            Self::Warmwasser { strang, angabe } => {
+                netz(*strang)?;
+                k.warm.entry(*strang).or_default().wasser = angabe.clone();
+                format!("Warmwasser für Trinkwasser {strang:02} eingetragen")
+            }
+            Self::Nutzungseinheit {
+                strang,
+                name,
+                angabe,
+            } => {
+                netz(*strang)?;
+                let w = k.warm.entry(*strang).or_default();
+                match angabe {
+                    Some(b) => {
+                        w.einheiten.insert(name.clone(), b.clone());
+                        format!("Nutzungseinheit {name} eingetragen")
+                    }
+                    None => {
+                        if w.einheiten.remove(name).is_none() {
+                            return Err(format!("Nutzungseinheit {name} fehlt."));
+                        }
+                        format!("Nutzungseinheit {name} entfernt")
+                    }
+                }
+            }
         };
+        k.warm.retain(|_, w| !w.is_empty());
         k.revision = k.revision.saturating_add(1);
         k.pruefe()?;
         Ok((book, text))
