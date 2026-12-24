@@ -220,7 +220,7 @@ impl App {
                 .anschlussziel(id, index, &self.stand, self.wahl.as_deref()),
         }
     }
-    fn zone(&mut self, start: usize) {
+    pub(super) fn zone(&mut self, start: usize) {
         let seite = self
             .module
             .letzte

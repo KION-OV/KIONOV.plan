@@ -12,7 +12,7 @@ use crate::{
 };
 use serde_json::json;
 
-pub(super) const NAMEN: [&str; 8] = [
+pub(super) const NAMEN: [&str; 9] = [
     "Luftkanaele",
     "Trinkwassernetz",
     "Dachentwaesserung",
@@ -20,6 +20,7 @@ pub(super) const NAMEN: [&str; 8] = [
     "Bestandsluecken",
     "Tragangaben",
     "Tragwerkslauf",
+    "Tragwerksbereich",
     "Detailstufen",
 ];
 const QUELLE: &str = "Synthetischer Prüfwert";
@@ -39,6 +40,7 @@ fn wohnhaus(p: &mut Plan) {
     p.luft = Default::default();
     p.trinkwasser = Default::default();
     p.tragwerkslauf = Default::default();
+    p.tragwerk = Default::default(); // STR-12
     p.entwaesserung = Default::default();
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
@@ -234,6 +236,15 @@ fn tragwerkslauf(p: &mut Plan) {
     p.tragwerkslauf_abwarten().expect("Ergebnis des Probelaufs");
 }
 
+/// STR-12: Dieselbe Wand im Arbeitsbereich „Tragwerk“.
+fn tragwerksbereich(p: &mut Plan) {
+    let wand = p.doc.items.iter().find(|i| i.kind == Kind::Wall);
+    p.select(wand.map(|w| w.id));
+    p.run_entry_action(Action::TragwerkZeigen);
+    p.tragwerk_einlesen(None);
+    p.tragwerk_abwarten().expect("Modell im Tragwerk");
+}
+
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     wohnhaus(p);
     match ix {
@@ -244,6 +255,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         4 => p.run_entry_action(Action::Bestandsluecken),
         5 => tragangaben(p),
         6 => tragwerkslauf(p),
+        7 => tragwerksbereich(p),
         // Sturz in 1:20, drittes von sechs Blättern der Reihe.
         _ => {
             let fenster = p.doc.items.iter().find(|i| i.kind == Kind::Window);
@@ -285,6 +297,7 @@ mod tests {
                 p.bestandsluecken.open,
                 p.field.open,
                 p.tragwerkslauf.offen,
+                p.tragwerk.open,
                 p.sheets.open,
             ];
             for (i, da) in offen.into_iter().enumerate() {

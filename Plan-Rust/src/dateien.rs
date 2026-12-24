@@ -404,7 +404,10 @@ impl Plan {
             || self.st.edit.as_ref().is_some_and(|e| e.changed())
     }
     fn needs_decision(&self) -> bool {
-        self.dirty() || self.unsaved_tools() || !Snapshot::capture(self).is_empty()
+        self.dirty()
+            || self.unsaved_tools()
+            || self.tragwerk.eingaben() // STR-12
+            || !Snapshot::capture(self).is_empty()
     }
     pub(crate) fn request_concept(&mut self) {
         self.request(Next::Concept)
@@ -939,6 +942,8 @@ impl Plan {
             ui.label(if self.dirty(){"Das Modell enthält ungespeicherte Änderungen."}else{"Das übernommene Modell ist unverändert."});
             if tasks{ui.label("Der lokale Arbeitsstand bewahrt offene Detailaufträge. Die Projektdatei enthält nur das übernommene Modell.");}
             if other{ui.label(txt("Andere offene Vorschauen werden beim Wechsel verworfen. Um sie zuerst zu prüfen, wähle Weiterarbeiten.").color(RED));}
+            // STR-12: Bis STR-13 stehen diese Eingaben in keiner Datei.
+            if self.tragwerk.eingaben(){ui.label(txt("Die Eingaben im Tragwerk stehen noch nicht in der Projektdatei und gehen beim Wechsel verloren.").color(RED));}
             ui.add_space(5.);
             if self.files.store.is_some() && (self.dirty()||tasks) && ui.add_sized([492.,34.],Button::new("Arbeitsstand lokal behalten und fortfahren")).clicked(){choice=Some(3)}
             ui.horizontal(|ui|{

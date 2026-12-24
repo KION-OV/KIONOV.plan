@@ -17,6 +17,7 @@ impl Plan {
     pub(crate) fn statuszeile(&mut self, c: &Context) {
         let plan = !self.perspective
             && !self.tech.open
+            && !self.tragwerk.open // STR-12
             && !self.out.open
             && !self.st.open
             && !self.ng.open

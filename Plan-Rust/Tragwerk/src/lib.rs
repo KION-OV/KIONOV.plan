@@ -90,7 +90,6 @@ mod vorspannung;
 use eframe::egui;
 use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool};
 
-pub use app::einbau::Arbeitsplatz;
 // STR-14 · Typen für den Probelauf in PLAN. Gerechnet wird über [`lauf`].
 pub use bettung::Bettung;
 pub use fem::Punkt;
@@ -99,6 +98,7 @@ pub use norm::{regionen, Aktion, Ansatz as Einwirkungen, Art as Einwirkungsart};
 pub use plan::{Bauteil, Plan};
 pub use system::{Lager, System};
 
+pub use app::einbau::{Arbeitsplatz, Gelesen}; // STR-12
 pub use kplan::Row as Zeile;
 /// STR-17: Anschluss des KI-Agenten von PLAN. Mehr gibt die Bibliothek davon
 /// nicht heraus, insbesondere keine eigene Anmeldung.
