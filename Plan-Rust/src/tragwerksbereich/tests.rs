@@ -5,7 +5,7 @@ use crate::kern::Op;
 use crate::tragangaben;
 use serde_json::Value;
 
-const PROJEKT: &str = include_str!("../../Tragwerkskern/tests/referenzhaus/Projekt.json");
+const PROJEKT: &str = include_str!("../../Tragwerk/tests/referenzhaus/Projekt.json");
 const GROSS: Vec2 = vec2(1440., 900.);
 
 fn referenzhaus() -> (Doc, Book) {
@@ -13,7 +13,7 @@ fn referenzhaus() -> (Doc, Book) {
     let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
     let zahl = |v: &Value| v.as_u64().unwrap() as u32;
     let rows = v["rows"].as_object().unwrap().iter().map(|(token, r)| {
-        let zeile = tragwerkskern::Zeile {
+        let zeile = tragwerk::Zeile {
             floor: zahl(&r["floor"]),
             local: zahl(&r["local"]),
             class: r["class"].as_str().unwrap().into(),
@@ -22,7 +22,7 @@ fn referenzhaus() -> (Doc, Book) {
         };
         (token.clone(), zeile)
     });
-    crate::modellkern::aus_tragwerksabbild(&tragwerkskern::Abbild {
+    crate::modellkern::aus_tragwerksabbild(&tragwerk::Abbild {
         project: bytes(&v["project"]),
         rows: rows.collect(),
         nummer: 0,

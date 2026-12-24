@@ -110,29 +110,12 @@ impl Bereich {
     }
 }
 
-/// STR-14: Der Probelauf und die Fachfläche haben je ein eigenes `Abbild`.
-/// Bis beide zusammengelegt sind, übersetzt nur diese Stelle.
-fn abbild(b: tragwerkskern::Abbild, nummer: u64) -> tragwerk::Abbild {
-    let zeile = |z: tragwerkskern::Zeile| tragwerk::Zeile {
-        floor: z.floor,
-        local: z.local,
-        class: z.class,
-        host: z.host,
-        payload: z.payload,
-    };
-    tragwerk::Abbild {
-        project: b.project,
-        rows: b.rows.into_iter().map(|(k, z)| (k, zeile(z))).collect(),
-        nummer,
-        digest: b.digest,
-    }
-}
 fn lesen(doc: &Doc, book: &Book, revision: u64, nummer: u64, stop: &AtomicBool) -> R<Eingang> {
-    let bild = crate::modellkern::tragwerksabbild(doc, book)?;
+    let mut bild = crate::modellkern::tragwerksabbild(doc, book)?;
     if stop.load(Ordering::Relaxed) {
         return Err("Das Einlesen ist abgebrochen.".into());
     }
-    let bild = abbild(bild, nummer);
+    bild.nummer = nummer;
     Ok(Eingang {
         modell: Arbeitsplatz::lesen(&bild, stop)?,
         stand: Stand {

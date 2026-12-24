@@ -79,7 +79,7 @@ pub(crate) fn plan(extra: Value) -> Plan {
 pub(crate) fn referenz(koerper: bool) -> Plan {
     // STR-14 verschiebt die Datei aus dem Auszug in die Bibliothek.
     let ordner = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let datei = ["tests", "../Tragwerkskern/tests"]
+    let datei = ["tests"]
         .map(|o| ordner.join(o).join("referenzhaus/Projekt.json"))
         .into_iter()
         .find(|d| d.is_file())
