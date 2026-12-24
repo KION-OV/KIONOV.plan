@@ -228,7 +228,7 @@ fn eingabe(
     });
     out
 }
-fn als_angabe(f: &Angabefeld) -> Angabe {
+pub(super) fn als_angabe(f: &Angabefeld) -> Angabe {
     Angabe {
         text: f.text.trim().into(),
         quelle: f.quelle.trim().into(),

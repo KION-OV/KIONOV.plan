@@ -24,6 +24,10 @@ pub(super) struct Felder {
     pub kennwerte: BTreeMap<Kennwert, Angabefeld>,
     /// Querschnitt und Belastbarkeit einer neuen Stufe.
     pub stufe: (String, Angabefeld),
+    /// ELT-08: Schutzorgan, Ausnahme und Selektivitätsgrenze.
+    pub organ: Angabefeld,
+    pub ausnahme: Angabefeld,
+    pub selektivitaet: Angabefeld,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Angabefeld {
@@ -54,6 +58,13 @@ impl Felder {
             .iter()
             .map(|(&kw, b)| (kw, Angabefeld::aus_beleg(b)))
             .collect();
+        self.organ = Angabefeld::aus(b.organ.as_ref());
+        self.ausnahme = Angabefeld::aus(b.ohne_fehlerstrom.as_ref());
+        self.selektivitaet = b
+            .selektivitaet
+            .as_ref()
+            .map(|s| Angabefeld::aus_beleg(&s.grenze))
+            .unwrap_or_default();
     }
     pub fn fuer(a: &Auswahl, e: &Elektro) -> Self {
         let mut f = Self {

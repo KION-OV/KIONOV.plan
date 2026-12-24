@@ -4,7 +4,7 @@ use super::ansicht::{Auswahl, Editor};
 use super::eingaben::{quellenfelder, sprung, Angabefeld, Folge};
 use super::kennwert::{Kennwert, GRUPPEN};
 use super::laengen::leitung_schritt;
-use super::leitungsansicht::querschnitt;
+use super::leitungsansicht::{als_angabe, querschnitt};
 use super::nachweis::{Nachweis, Pruefung};
 use super::spannungsfall::massgebend;
 use super::tabellen::zahl;
@@ -100,6 +100,7 @@ const SPALTEN: &[Spalte] = &[
     ("Vorschlag", 0, "vorschlag", 2, "mm²", "pruef_vorschlag"),
     ("Ik max. Anfang", 1, "ikmax_anfang", 0, "A", "pruef_stroeme"),
     ("Ik min. Ende", 1, "ikmin_ende", 0, "A", "pruef_stroeme"),
+    ("Nennstrom", 2, "nennstrom", 2, "A", "pruef_ueberlast"),
 ];
 
 /// Alle Verteiler und Stromkreise mit Kernwerten und Stand der Prüfungen.
@@ -132,6 +133,9 @@ pub(super) fn bemessung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
                 {
                     wahl = Some(a);
                 }
+                if v.einspeisung.is_some() {
+                    zustand(ui, &[e.nachweise.verteiler(id)]);
+                }
                 ui.end_row();
                 for (&nr, k) in e.entwurf.kreise.iter().filter(|(_, k)| k.verteiler == id) {
                     let a = Auswahl::Kreis(nr);
@@ -152,13 +156,16 @@ pub(super) fn bemessung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
     wahl
 }
 
-fn kreiszeile(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis) {
-    let nachweise = e.nachweise.kreis(nr);
-    let (text, p, gruende) = gesamt(&nachweise);
+fn zustand(ui: &mut Ui, nachweise: &[Option<Nachweis>]) {
+    let (text, p, gruende) = gesamt(nachweise);
     let feld = ui.label(txt(text).color(farbe(p)));
     if !gruende.is_empty() {
         feld.on_hover_text(gruende);
     }
+}
+fn kreiszeile(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis) {
+    let nachweise = e.nachweise.kreis(nr);
+    zustand(ui, &nachweise);
     match &k.leitung.querschnitt {
         Some(q) => zahl(ui, 76., mit_einheit(q.wert, "mm²"), INK),
         None => zahl(ui, 76., "offen".into(), WARNUNG),
@@ -215,6 +222,7 @@ pub(super) fn kreis(e: &mut Editor, ui: &mut Ui, nr: u16) -> Folge {
 
 fn kreisnachweise(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &mut Folge) {
     let nachweise = e.nachweise.kreis(nr);
+    freigabestand(ui, &e.nachweise.sperren(&e.entwurf, nr));
     vorschlag(ui, nr, k, nachweise.first().copied().flatten(), folge);
     let pending = e.pending();
     if let Some((v, p)) = e
@@ -236,6 +244,25 @@ fn kreisnachweise(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &mut 
     }
     ui.separator();
     pruefungen(ui, &nachweise);
+}
+
+/// Sperre der Fachfreigabe mit allen Gründen, auch aus den Zuleitungen.
+fn freigabestand(ui: &mut Ui, sperren: &[String]) {
+    if sperren.is_empty() {
+        ui.label(txt("Bereit zur fachlichen Prüfung").color(GUT));
+        ui.label(txt(
+            "Alle Prüfungen sind erfüllt. Die Freigabe erteilt eine Elektrofachkraft.",
+        ));
+        return;
+    }
+    ui.label(txt("Fachfreigabe gesperrt").color(WARNUNG));
+    CollapsingHeader::new(txt(format!("Gründe · {}", sperren.len())).color(INK))
+        .id_salt("elektro.sperren")
+        .show(ui, |ui| {
+            for s in sperren {
+                ui.label(txt(s));
+            }
+        });
 }
 
 /// Kleinster ausreichender Querschnitt mit seiner maßgebenden Bedingung.
@@ -419,25 +446,176 @@ fn kreiseingaben(e: &mut Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &m
     ));
     for (i, (titel, liste)) in GRUPPEN.iter().enumerate() {
         ui.add_space(6.);
-        ui.label(bold(*titel, 14.));
-        for &kw in liste.iter().filter(|kw| kw.am_kreis()) {
-            let vorgabe = kw
-                .am_verteiler()
-                .then(|| e.entwurf.kennwert_am_verteiler(k.verteiler, kw))
-                .flatten();
-            let f = e.felder.kennwerte.entry(kw).or_default();
-            if let Some(beleg) = kennwertfeld(ui, f, kw, k.bemessung.kennwerte.get(&kw), vorgabe) {
-                folge.vorgaenge.push(Vorgang::KreisKennwert {
-                    kreis: nr,
-                    kennwert: kw,
-                    beleg,
-                });
+        gruppe(ui, i, titel, |ui| {
+            if i == SCHUTZGRUPPE {
+                organfeld(e, ui, Stelle::Kreis(nr), folge);
             }
+            for &kw in liste.iter().filter(|kw| kw.am_kreis()) {
+                let vorgabe = kw
+                    .als_vorgabe()
+                    .then(|| e.entwurf.kennwert_am_verteiler(k.verteiler, kw))
+                    .flatten();
+                let f = e.felder.kennwerte.entry(kw).or_default();
+                if let Some(beleg) =
+                    kennwertfeld(ui, f, kw, k.bemessung.kennwerte.get(&kw), vorgabe)
+                {
+                    folge.vorgaenge.push(Vorgang::KreisKennwert {
+                        kreis: nr,
+                        kennwert: kw,
+                        beleg,
+                    });
+                }
+            }
+            // Die Belastbarkeit gehört zur ersten Gruppe.
+            if i == 0 {
+                belastbarkeit(e, ui, nr, k, folge);
+            }
+            if i == SCHUTZGRUPPE {
+                ausnahmefeld(e, ui, nr, k, folge);
+                selektivfeld(e, ui, Stelle::Kreis(nr), folge);
+            }
+        });
+    }
+}
+
+/// Stelle der Gruppe „Schutz“ in [`GRUPPEN`].
+const SCHUTZGRUPPE: usize = 2;
+
+/// Eine Gruppe der Eingaben. Nur die erste ist zu Beginn offen.
+fn gruppe(ui: &mut Ui, i: usize, titel: &str, inhalt: impl FnOnce(&mut Ui)) {
+    CollapsingHeader::new(bold(titel, 14.))
+        .id_salt(("elektro.gruppe", i))
+        .default_open(i == 0)
+        .show_unindented(ui, inhalt);
+}
+
+/// Aufklappbare Angabe mit Quelle. `Some(true)` setzt sie, `Some(false)`
+/// nimmt sie zurück.
+fn klappfeld(
+    ui: &mut Ui,
+    titel: &str,
+    gesetzt: Option<String>,
+    (hinweis, platzhalter): (&str, &str),
+    f: &mut Angabefeld,
+    gueltig: impl Fn(&str) -> bool,
+) -> Option<bool> {
+    let kopf = match &gesetzt {
+        Some(t) if t.chars().count() > 24 => {
+            format!("{titel} · {} …", t.chars().take(22).collect::<String>())
         }
-        // Die Belastbarkeit gehört zur ersten Gruppe.
-        if i == 0 {
-            belastbarkeit(e, ui, nr, k, folge);
+        Some(t) => format!("{titel} · {t}"),
+        None => format!("{titel} · offen"),
+    };
+    let farbe = if gesetzt.is_some() { INK } else { WARNUNG };
+    let mut out = None;
+    CollapsingHeader::new(txt(kopf).color(farbe))
+        .id_salt(("elektro.angabe", titel))
+        .show(ui, |ui| {
+            ui.label(txt(hinweis));
+            ui.add(
+                TextEdit::singleline(&mut f.text)
+                    .char_limit(96)
+                    .desired_width(292.)
+                    .hint_text(platzhalter),
+            );
+            quellenfelder(ui, &mut f.quelle, &mut f.stand);
+            ui.horizontal(|ui| {
+                let bereit = gueltig(&f.text) && text_ok(&f.quelle, 120) && text_ok(&f.stand, 40);
+                if ui
+                    .add_enabled(bereit, Button::new("Ansetzen"))
+                    .on_disabled_hover_text("Angabe, Quelle und Stand eintragen.")
+                    .clicked()
+                {
+                    out = Some(true);
+                }
+                if gesetzt.is_some() && ui.button("Zurücknehmen").clicked() {
+                    out = Some(false);
+                }
+            });
+        });
+    out
+}
+fn organfeld(e: &mut Editor, ui: &mut Ui, stelle: Stelle, folge: &mut Folge) {
+    let gesetzt = e
+        .entwurf
+        .bemessung(stelle)
+        .and_then(|b| b.organ.as_ref())
+        .map(|a| a.text.trim().to_string());
+    let f = &mut e.felder.organ;
+    if let Some(setzen) = klappfeld(
+        ui,
+        "Schutzorgan",
+        gesetzt,
+        (
+            "Ein anderes Organ nimmt die Gerätedaten des bisherigen zurück.",
+            "Typ und Bezeichnung",
+        ),
+        f,
+        |t| text_ok(t, 96),
+    ) {
+        folge.vorgaenge.push(Vorgang::OrganSetzen {
+            stelle,
+            angabe: setzen.then(|| als_angabe(f)),
+        });
+    }
+}
+fn ausnahmefeld(e: &mut Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &mut Folge) {
+    let gesetzt = k.bemessung.ohne_fehlerstrom.as_ref();
+    // Mit eingetragenem Fehlerstromschutz braucht es keine Ausnahme.
+    if gesetzt.is_none() && k.bemessung.kennwerte.contains_key(&Kennwert::Fehlerstrom) {
+        return;
+    }
+    let f = &mut e.felder.ausnahme;
+    if let Some(setzen) = klappfeld(
+        ui,
+        "Ausnahme Fehlerstrom",
+        gesetzt.map(|a| a.text.trim().to_string()),
+        (
+            "Nur, wenn für diesen Stromkreis kein Fehlerstromschutz nötig ist.",
+            "Begründung",
+        ),
+        f,
+        |t| text_ok(t, 96),
+    ) {
+        folge.vorgaenge.push(Vorgang::FehlerstromAusnahme {
+            kreis: nr,
+            angabe: setzen.then(|| als_angabe(f)),
+        });
+    }
+}
+fn selektivfeld(e: &mut Editor, ui: &mut Ui, stelle: Stelle, folge: &mut Folge) {
+    let paar = e.entwurf.organpaar(stelle);
+    let veraltet = e
+        .entwurf
+        .bemessung(stelle)
+        .is_some_and(|b| b.selektivitaet.is_some())
+        && e.entwurf.selektivitaet(stelle).is_none();
+    let gesetzt = e
+        .entwurf
+        .selektivitaet(stelle)
+        .map(|b| mit_einheit(b.wert, "A"));
+    let hinweis = match &paar {
+        None => "Zuerst das Schutzorgan hier und in der Zuleitung eintragen.".to_string(),
+        Some((vor, nach)) if veraltet => {
+            format!("Die bisherige Grenze galt für ein anderes Gerätepaar. Jetzt {vor} vor {nach}.")
         }
+        Some((vor, nach)) => format!("Herstellerangabe für {vor} vor {nach}."),
+    };
+    let f = &mut e.felder.selektivitaet;
+    if let Some(setzen) = klappfeld(
+        ui,
+        "Selektivität bis",
+        gesetzt,
+        (hinweis.as_str(), "Grenze in A"),
+        f,
+        |t| paar.is_some() && zahlwert(t).is_some_and(|v| v > 0.),
+    ) {
+        folge.vorgaenge.push(Vorgang::SelektivitaetSetzen {
+            stelle,
+            beleg: zahlwert(&f.text)
+                .filter(|_| setzen)
+                .map(|wert| als_beleg(wert, f)),
+        });
     }
 }
 
@@ -519,24 +697,39 @@ pub(super) fn verteiler(e: &mut Editor, ui: &mut Ui, id: u32) -> Folge {
     if let Some(p) = v.netzpunkt.filter(|p| e.modell.zentralen.contains_key(p)) {
         sprung(ui, e.pending(), Ziel::Netzpunkt(p), &mut folge);
     }
+    if v.einspeisung.is_some() {
+        ui.separator();
+        ui.label(bold("Schutz der Zuleitung", 14.));
+        pruefungen(ui, &[e.nachweise.verteiler(id)]);
+    }
     ui.separator();
     ui.label(txt(
         "Vorgaben gelten für alle Stromkreise dieses Verteilers und für nachgeordnete Verteiler.",
     ));
-    for (titel, liste) in GRUPPEN {
+    for (i, (titel, liste)) in GRUPPEN.iter().enumerate() {
         ui.add_space(6.);
-        ui.label(bold(*titel, 14.));
-        for &kw in liste.iter().filter(|kw| kw.am_verteiler()) {
-            let vorgabe = e.entwurf.kennwert_am_verteiler(id, kw);
-            let f = e.felder.kennwerte.entry(kw).or_default();
-            if let Some(beleg) = kennwertfeld(ui, f, kw, v.bemessung.kennwerte.get(&kw), vorgabe) {
-                folge.vorgaenge.push(Vorgang::VerteilerKennwert {
-                    verteiler: id,
-                    kennwert: kw,
-                    beleg,
-                });
+        gruppe(ui, i, titel, |ui| {
+            if i == SCHUTZGRUPPE {
+                ui.label(txt("Organ in der Zuleitung dieses Verteilers"));
+                organfeld(e, ui, Stelle::Verteiler(id), &mut folge);
             }
-        }
+            for &kw in liste.iter().filter(|kw| kw.am_verteiler()) {
+                let vorgabe = e.entwurf.kennwert_am_verteiler(id, kw);
+                let f = e.felder.kennwerte.entry(kw).or_default();
+                if let Some(beleg) =
+                    kennwertfeld(ui, f, kw, v.bemessung.kennwerte.get(&kw), vorgabe)
+                {
+                    folge.vorgaenge.push(Vorgang::VerteilerKennwert {
+                        verteiler: id,
+                        kennwert: kw,
+                        beleg,
+                    });
+                }
+            }
+            if i == SCHUTZGRUPPE && v.einspeisung.is_some() {
+                selektivfeld(e, ui, Stelle::Verteiler(id), &mut folge);
+            }
+        });
     }
     folge
 }

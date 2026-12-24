@@ -57,11 +57,12 @@ pub(crate) fn verzeichnis(d: &Doc, b: &Book) -> R<Files> {
         "Leitungstyp",
         "Verlegeart",
         "Querschnitt in mm²",
+        "Schutzorgan",
     ]
     .map(String::from)
     .to_vec();
     kopf.extend(Nachweise::KREIS.iter().flat_map(|g| g.iter().map(spalte)));
-    kopf.extend(["Offene Punkte", "Status"].map(String::from));
+    kopf.extend(["Offene Punkte", "Fachfreigabe", "Status"].map(String::from));
     let mut csv = format!(
         "\u{feff}{}\r\n",
         kopf.iter().map(|t| quote(t)).collect::<Vec<_>>().join(";")
@@ -83,6 +84,7 @@ pub(crate) fn verzeichnis(d: &Doc, b: &Book) -> R<Files> {
                 .querschnitt
                 .as_ref()
                 .map_or_else(|| OFFEN.into(), |q| unveraendert(q.wert)),
+            text(&k.bemessung.organ),
         ];
         let mut punkte = Vec::new();
         for (n, groessen) in nachweise.kreis(nr).iter().zip(Nachweise::KREIS) {
@@ -92,7 +94,17 @@ pub(crate) fn verzeichnis(d: &Doc, b: &Book) -> R<Files> {
                 None => punkte.push("Ein Rechenschritt hat kein gültiges Ergebnis.".into()),
             }
         }
+        punkte.extend(nachweise.zuleitungspunkte(e, nr));
         zeile.push(punkte.join(" "));
+        let gesperrt = !nachweise.sperren(e, nr).is_empty();
+        zeile.push(
+            if gesperrt {
+                "gesperrt"
+            } else {
+                "bereit zur Prüfung"
+            }
+            .into(),
+        );
         zeile.push("Vorbemessung, nicht freigegeben".into());
         csv.push_str(&zeile.iter().map(|t| quote(t)).collect::<Vec<_>>().join(";"));
         csv.push_str("\r\n");

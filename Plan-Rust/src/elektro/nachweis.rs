@@ -7,7 +7,8 @@
 use super::kennwert::Kennwert;
 use super::*;
 use crate::rechnung::{
-    pruefsumme, Art, Ausgabe, Eingabe, Herkunft, Lauf, Rechenmodell, Rechenstand, Rechnung, Werte,
+    pruefsumme, Akteur, Art, Ausgabe, Eingabe, Herkunft, Lauf, Rechenmodell, Rechenstand, Rechnung,
+    Werte,
 };
 
 pub(super) const A: &str = "A";
@@ -288,16 +289,32 @@ impl<'a> Nachweis<'a> {
     }
 }
 
+/// Offene und verletzte Prüfungen eines Nachweises im Klartext.
+fn unerfuellt(n: Option<Nachweis>) -> Vec<String> {
+    let Some(n) = n else {
+        return vec!["Ein Rechenschritt hat kein gültiges Ergebnis.".into()];
+    };
+    n.pruefungen()
+        .into_iter()
+        .filter(|p| p.1 != Pruefung::Erfuellt)
+        .map(|(titel, p, grund)| format!("{titel} {} · {grund}", p.titel()))
+        .collect()
+}
+
 /// Rechenstände der Bemessung. Jeder veraltet für sich.
 #[derive(Default)]
 pub(super) struct Nachweise {
     pub bemessung: Rechenstand,
     pub kurzschluss: Rechenstand,
+    pub schutz: Rechenstand,
 }
 impl Nachweise {
     /// Ergebnisse je Nachweis, in der Reihenfolge von [`Self::kreis`].
-    pub const KREIS: &'static [&'static [Groesse]] =
-        &[super::spannungsfall::GROESSEN, super::kurzschluss::GROESSEN];
+    pub const KREIS: &'static [&'static [Groesse]] = &[
+        super::spannungsfall::GROESSEN,
+        super::kurzschluss::GROESSEN,
+        super::schutz::GROESSEN,
+    ];
 
     /// Nach den Leistungen (ELT-04) und Längen (ELT-05) aufrufen.
     pub fn rechne(
@@ -309,6 +326,7 @@ impl Nachweise {
     ) -> R<()> {
         super::spannungsfall::aktualisiere(&mut self.bemessung, e, m, leistung, wege)?;
         super::kurzschluss::aktualisiere(&mut self.kurzschluss, e, m, wege)?;
+        super::schutz::aktualisiere(&mut self.schutz, e, m, &self.bemessung, &self.kurzschluss)?;
         Ok(())
     }
     /// Alle Nachweise eines Stromkreises. `None` heißt kein gültiger Lauf.
@@ -316,6 +334,61 @@ impl Nachweise {
         vec![
             super::spannungsfall::lies(&self.bemessung, nr),
             super::kurzschluss::lies(&self.kurzschluss, nr),
+            super::schutz::lies(&self.schutz, nr),
         ]
+    }
+    /// Nachweis der Zuleitung. Nur mit vorgelagertem Verteiler vorhanden.
+    pub fn verteiler(&self, id: u32) -> Option<Nachweis<'_>> {
+        super::schutz::lies_verteiler(&self.schutz, id)
+    }
+
+    /// Offene und verletzte Prüfungen der Zuleitungen vor einem Stromkreis.
+    pub fn zuleitungspunkte(&self, e: &Elektro, nr: u16) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut at = e.vorgelagert(Stelle::Kreis(nr));
+        // `pruefe` schließt Ringe aus. Die Zahl der Verteiler begrenzt den Weg.
+        for _ in 0..e.verteiler.len() {
+            let Some((id, v)) = at.and_then(|id| e.verteiler.get(&id).map(|v| (id, v))) else {
+                break;
+            };
+            if v.einspeisung.is_some() {
+                out.extend(
+                    unerfuellt(self.verteiler(id))
+                        .into_iter()
+                        .map(|t| format!("{} · {t}", v.name)),
+                );
+            }
+            at = v.einspeisung;
+        }
+        out
+    }
+    /// Alles, was die Fachfreigabe eines Stromkreises verhindert.
+    pub fn sperren(&self, e: &Elektro, nr: u16) -> Vec<String> {
+        let mut out: Vec<String> = self.kreis(nr).into_iter().flat_map(unerfuellt).collect();
+        out.extend(self.zuleitungspunkte(e, nr));
+        out
+    }
+    /// Alle Nachweise eines Stromkreises gemeinsam freigeben. Gesperrt, solange
+    /// eine Prüfung offen oder verletzt ist. Person und Datum prüft der
+    /// Rechenstand. Die Oberfläche bietet die Freigabe noch nicht an.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn freigeben(
+        &mut self,
+        e: &Elektro,
+        nr: u16,
+        wer: &Akteur,
+        datum: &str,
+        vermerk: &str,
+    ) -> R<()> {
+        let sperren = self.sperren(e, nr);
+        if !sperren.is_empty() {
+            return Err(sperren.join(" "));
+        }
+        self.bemessung
+            .freigeben(&super::spannungsfall::schritt(nr), wer, datum, vermerk)?;
+        self.kurzschluss
+            .freigeben(&super::kurzschluss::schritt(nr), wer, datum, vermerk)?;
+        self.schutz
+            .freigeben(&super::schutz::schritt(nr), wer, datum, vermerk)
     }
 }

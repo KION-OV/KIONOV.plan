@@ -362,6 +362,7 @@ fn netzimpedanz_ueber_echte_klicks() {
     p.open_elektro();
     klick(&c, &mut p, size, "Bemessung");
     klick(&c, &mut p, size, "Unterverteilung");
+    klick(&c, &mut p, size, "Kurzschluss");
     klick(&c, &mut p, size, "Netz R für I max · offen");
     tippe(&c, &mut p, size, "Wert in mΩ", "30");
     tippe(

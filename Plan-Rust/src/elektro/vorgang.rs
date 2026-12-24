@@ -106,6 +106,24 @@ pub(crate) enum Vorgang {
         #[serde(default)]
         beleg: Option<Beleg>,
     },
+    /// ELT-08: Schutzorgan. Ein Wechsel nimmt dessen Gerätedaten zurück.
+    OrganSetzen {
+        stelle: Stelle,
+        #[serde(default)]
+        angabe: Option<Angabe>,
+    },
+    /// Belegte Begründung für einen Stromkreis ohne Fehlerstromschutz.
+    FehlerstromAusnahme {
+        kreis: u16,
+        #[serde(default)]
+        angabe: Option<Angabe>,
+    },
+    /// Grenze in A zum vorgelagerten Organ. Sie gilt nur für dieses Paar.
+    SelektivitaetSetzen {
+        stelle: Stelle,
+        #[serde(default)]
+        beleg: Option<Beleg>,
+    },
 }
 
 fn anteil(b: &Option<Beleg>) -> String {
@@ -372,6 +390,42 @@ impl Vorgang {
                     kreisname(*kreis),
                     unveraendert(*querschnitt)
                 )
+            }
+            Self::OrganSetzen { stelle, angabe } => {
+                let (b, wo) = neu.bemessung_mut(*stelle)?;
+                let folge = if b.organ_setzen(angabe.clone()) {
+                    ". Die Gerätedaten des bisherigen Organs wurden zurückgenommen"
+                } else {
+                    ""
+                };
+                format!("{wo} · Schutzorgan {}{folge}", benannt(angabe))
+            }
+            Self::FehlerstromAusnahme { kreis, angabe } => {
+                let (b, wo) = neu.bemessung_mut(Stelle::Kreis(*kreis))?;
+                b.ohne_fehlerstrom = angabe.clone();
+                format!("{wo} · Ausnahme vom Fehlerstromschutz {}", benannt(angabe))
+            }
+            Self::SelektivitaetSetzen { stelle, beleg } => {
+                let grenze = match beleg {
+                    None => None,
+                    Some(b) => {
+                        let (vor, nach) = alt
+                            .organpaar(*stelle)
+                            .ok_or("Zuerst das Schutzorgan hier und in der Zuleitung eintragen.")?;
+                        Some(Selektivitaet {
+                            grenze: b.clone(),
+                            vor,
+                            nach,
+                        })
+                    }
+                };
+                let (b, wo) = neu.bemessung_mut(*stelle)?;
+                b.selektivitaet = grenze;
+                let text = beleg.as_ref().map_or_else(
+                    || "offen".to_string(),
+                    |b| format!("{} A aus {}", unveraendert(b.wert), b.text()),
+                );
+                format!("{wo} · Selektivitätsgrenze {text}")
             }
         };
         if neu == *alt {

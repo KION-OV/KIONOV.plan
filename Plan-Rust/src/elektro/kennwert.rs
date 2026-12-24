@@ -33,6 +33,16 @@ pub(crate) enum Kennwert {
     Materialbeiwert,
     Kurzschlussdauer,
     Durchlassenergie,
+    // ELT-08
+    Nennstrom,
+    Pruefstrom,
+    Pruefstromfaktor,
+    Schaltvermoegen,
+    Abschaltstrom,
+    Abschaltzeit,
+    AbschaltzeitGrenze,
+    Fehlerstrom,
+    FehlerstromGrenze,
 }
 
 /// Wo ein Kennwert eingetragen wird und für wen er gilt.
@@ -46,6 +56,8 @@ pub(super) enum Ort {
     Vorgabe,
     /// Nur am Stromkreis.
     Kreis,
+    /// Am Schutzorgan des Stromkreises oder der Zuleitung, ohne Übernahme.
+    Organ,
 }
 
 pub(super) struct Merkmal {
@@ -84,10 +96,23 @@ pub(super) const KURZSCHLUSS: &[Kennwert] = &[
     Kennwert::Kurzschlussdauer,
     Kennwert::Durchlassenergie,
 ];
+/// Gerätedaten und Grenzen des Schutzkonzepts.
+pub(super) const SCHUTZ: &[Kennwert] = &[
+    Kennwert::Nennstrom,
+    Kennwert::Pruefstrom,
+    Kennwert::Pruefstromfaktor,
+    Kennwert::Schaltvermoegen,
+    Kennwert::Abschaltstrom,
+    Kennwert::Abschaltzeit,
+    Kennwert::AbschaltzeitGrenze,
+    Kennwert::Fehlerstrom,
+    Kennwert::FehlerstromGrenze,
+];
 /// Alle Gruppen in der Reihenfolge der Eingabe.
 pub(super) const GRUPPEN: &[(&str, &[Kennwert])] = &[
     ("Betriebsstrom und Spannungsfall", BEMESSUNG),
     ("Kurzschluss", KURZSCHLUSS),
+    ("Schutz", SCHUTZ),
 ];
 
 impl Kennwert {
@@ -261,13 +286,89 @@ impl Kennwert {
                 Ort::Kreis,
                 "Herstellerangabe zum Schutzorgan, geht der Dauer vor",
             ),
+            Self::Nennstrom => m(
+                "nennstrom",
+                "Nennstrom",
+                "A",
+                1e5,
+                Ort::Organ,
+                "Nennstrom oder eingestellter Strom des Schutzorgans",
+            ),
+            Self::Pruefstrom => m(
+                "pruefstrom",
+                "Großer Prüfstrom",
+                "A",
+                1e6,
+                Ort::Kreis,
+                "Strom, bei dem das Organ in der festgelegten Zeit auslöst",
+            ),
+            Self::Pruefstromfaktor => m(
+                "pruefstromfaktor",
+                "Faktor Prüfstrom",
+                "1",
+                10.,
+                Ort::Vorgabe,
+                "Zulässiges Verhältnis von Prüfstrom zu Belastbarkeit",
+            ),
+            Self::Schaltvermoegen => m(
+                "schaltvermoegen",
+                "Schaltvermögen",
+                "A",
+                1e6,
+                Ort::Organ,
+                "Bemessungsschaltvermögen, Eingabe in A",
+            ),
+            Self::Abschaltstrom => m(
+                "abschaltstrom",
+                "Abschaltstrom",
+                "A",
+                1e6,
+                Ort::Kreis,
+                "Strom, der die Abschaltung in der Abschaltzeit bewirkt",
+            ),
+            Self::Abschaltzeit => m(
+                "abschaltzeit",
+                "Abschaltzeit",
+                "s",
+                5.,
+                Ort::Kreis,
+                "Zeit des Organs beim Abschaltstrom",
+            ),
+            Self::AbschaltzeitGrenze => m(
+                "abschaltzeit_grenze",
+                "Grenze Abschaltzeit",
+                "s",
+                5.,
+                Ort::Vorgabe,
+                "Zulässig für Netzform und Art des Stromkreises",
+            ),
+            Self::Fehlerstrom => m(
+                "fehlerstrom",
+                "Bemessungsfehlerstrom",
+                "mA",
+                1e5,
+                Ort::Kreis,
+                "Fehlerstrom-Schutzeinrichtung dieses Stromkreises",
+            ),
+            Self::FehlerstromGrenze => m(
+                "fehlerstrom_grenze",
+                "Grenze Fehlerstrom",
+                "mA",
+                1e5,
+                Ort::Vorgabe,
+                "Größter zulässiger Bemessungsfehlerstrom",
+            ),
         }
     }
     pub(super) fn am_kreis(self) -> bool {
-        matches!(self.merkmal().ort, Ort::Vorgabe | Ort::Kreis)
+        matches!(self.merkmal().ort, Ort::Vorgabe | Ort::Kreis | Ort::Organ)
     }
     pub(super) fn am_verteiler(self) -> bool {
         self.merkmal().ort != Ort::Kreis
+    }
+    /// Der Wert am Verteiler gilt für dessen Stromkreise.
+    pub(super) fn als_vorgabe(self) -> bool {
+        !matches!(self.merkmal().ort, Ort::Kreis | Ort::Organ)
     }
     /// Wert eines vorgelagerten Verteilers gilt mit.
     fn vererbt(self) -> bool {
@@ -307,10 +408,18 @@ pub(crate) struct Bemessung {
     /// Nur am Stromkreis, aufsteigend nach Querschnitt.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub belastbarkeit: Vec<Stufe>,
+    /// ELT-08: Schutzorgan dieses Stromkreises oder der Zuleitung.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub organ: Option<Angabe>,
+    /// Begründung, warum kein Fehlerstromschutz nötig ist. Nur am Stromkreis.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ohne_fehlerstrom: Option<Angabe>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selektivitaet: Option<Selektivitaet>,
 }
 impl Bemessung {
     pub fn is_empty(&self) -> bool {
-        self.kennwerte.is_empty() && self.belastbarkeit.is_empty()
+        *self == Self::default()
     }
     pub(super) fn pruefe(&self, was: &str, am_verteiler: bool) -> R<()> {
         for (kw, b) in &self.kennwerte {
@@ -329,6 +438,20 @@ impl Bemessung {
         }
         if am_verteiler && !self.belastbarkeit.is_empty() {
             return Err(format!("{was} · Die Belastbarkeit gehört zum Stromkreis."));
+        }
+        if am_verteiler && self.ohne_fehlerstrom.is_some() {
+            return Err(format!(
+                "{was} · Die Ausnahme vom Fehlerstromschutz gehört zum Stromkreis."
+            ));
+        }
+        if let Some(a) = &self.organ {
+            a.pruefe(&format!("{was} · Schutzorgan"))?;
+        }
+        if let Some(a) = &self.ohne_fehlerstrom {
+            a.pruefe(&format!("{was} · Ausnahme vom Fehlerstromschutz"))?;
+        }
+        if let Some(s) = &self.selektivitaet {
+            s.pruefe(was)?;
         }
         if self.belastbarkeit.len() > 40 {
             return Err(format!("{was} · Höchstens 40 Querschnitte eintragen."));
@@ -382,7 +505,7 @@ impl Elektro {
         let k = self.kreise.get(&nr)?;
         match k.bemessung.kennwerte.get(&kw) {
             Some(b) => Some((b, kreisname(nr))),
-            None if kw.am_verteiler() => self.kennwert_am_verteiler(k.verteiler, kw),
+            None if kw.als_vorgabe() => self.kennwert_am_verteiler(k.verteiler, kw),
             None => None,
         }
     }
