@@ -15,7 +15,7 @@ pub(crate) struct Angabe {
     pub stand: String,
 }
 impl Angabe {
-    fn pruefe(&self, was: &str) -> R<()> {
+    pub(super) fn pruefe(&self, was: &str) -> R<()> {
         if !text_ok(&self.text, 96) {
             return Err(format!(
                 "{was} · Bezeichnung mit höchstens 96 Zeichen angeben."

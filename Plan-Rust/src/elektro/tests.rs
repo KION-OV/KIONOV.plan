@@ -599,6 +599,12 @@ pub(super) fn klick(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &st
     bild(c, p, size, vec![]);
 }
 
+/// In das Feld mit diesem Hinweistext klicken und schreiben.
+pub(super) fn tippe(c: &egui::Context, p: &mut Plan, size: egui::Vec2, hinweis: &str, text: &str) {
+    klick(c, p, size, hinweis);
+    bild(c, p, size, vec![egui::Event::Text(text.into())]);
+}
+
 #[test]
 fn bereich_passt_in_die_fenstergroessen() {
     for size in [

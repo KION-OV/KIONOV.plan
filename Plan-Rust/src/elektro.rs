@@ -7,25 +7,44 @@
 //!
 //! Gerechnet wird über den gemeinsamen Rechenstand (RECH-01). Fehlt eine
 //! Leistung, eine Phase oder eine Quelle, bleibt das Ergebnis ungeklärt.
-//! Das Modul bemisst keine Leitungen und legt keine Schutzorgane aus.
+//!
 //!
 //! ELT-05 leitet dazu die Verlegewege aus dem Leitungsnetz ab. Längen kommen
 //! aus dem Modell, Leitungstyp, Querschnitt und Verlegeart sind Eingaben.
+//!
+//! ELT-06 prüft Belastbarkeit und Spannungsfall je Stromkreis. Kennwerte sind
+//! Eingaben mit Quelle. ELT-07 ergänzt die Kurzschlussströme, ELT-08 das
+//! Schutzkonzept. Alle Ergebnisse sind eine Vorbemessung.
+//!
 //! Änderungen laufen ausschließlich über [`Vorgang`].
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod ansicht;
+#[cfg(test)]
+mod bemessungstests;
 mod bestand;
 mod eingaben;
 mod felder;
+mod kennwert;
+mod kurzschluss;
+#[cfg(test)]
+mod kurzschlusstests;
 mod laengen;
 mod leitung;
 mod leitungsansicht;
+mod nachweis;
+mod nachweisansicht;
+mod organ;
 mod rechnung;
+mod schutz;
+#[cfg(test)]
+mod schutztests;
+mod spannungsfall;
 mod tabellen;
 #[cfg(test)]
 mod tests;
+mod verzeichnis;
 mod vorgang;
 mod wege;
 #[cfg(test)]
@@ -33,7 +52,10 @@ mod wegtests;
 
 pub(crate) use ansicht::Editor;
 pub(crate) use bestand::{Modellstand, Ziel};
+pub(crate) use kennwert::{Bemessung, Kennwert};
 pub(crate) use leitung::{Angabe, Leitung};
+pub(crate) use organ::{Selektivitaet, Stelle};
+pub(crate) use verzeichnis::verzeichnis;
 pub(crate) use vorgang::Vorgang;
 pub(crate) use wege::{Leitungsnetz, Netzpunkt, Strecke};
 
@@ -117,6 +139,9 @@ pub(crate) struct Verteiler {
     pub einspeisung: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gleichzeitigkeit: Option<Beleg>,
+    /// ELT-06: Vorgaben für alle nachgeordneten Stromkreise.
+    #[serde(default, skip_serializing_if = "Bemessung::is_empty")]
+    pub bemessung: Bemessung,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -132,6 +157,9 @@ pub(crate) struct Stromkreis {
     /// ELT-05: Leitungstyp, Querschnitt und Verlegeart.
     #[serde(default, skip_serializing_if = "Leitung::is_empty")]
     pub leitung: Leitung,
+    /// ELT-06: Kennwerte und Belastbarkeit je Querschnitt.
+    #[serde(default, skip_serializing_if = "Bemessung::is_empty")]
+    pub bemessung: Bemessung,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -186,6 +214,7 @@ impl Elektro {
                 return Err(format!("Verteiler {id} · Bezeichnung prüfen."));
             }
             anteil_ok(&v.gleichzeitigkeit, &v.name)?;
+            v.bemessung.pruefe(&v.name, true)?;
             let mut weg = BTreeSet::from([id]);
             let mut at = v.einspeisung;
             while let Some(vor) = at {
@@ -208,6 +237,7 @@ impl Elektro {
             }
             anteil_ok(&k.gleichzeitigkeit, &format!("Stromkreis {nr}"))?;
             k.leitung.pruefe(&format!("Stromkreis {nr}"))?;
+            k.bemessung.pruefe(&format!("Stromkreis {nr}"), false)?;
         }
         for (key, z) in &self.verbraucher {
             if !text_ok(key, 128) {
@@ -234,6 +264,16 @@ impl Elektro {
 /// Bezeichnung wie in der Technikplanung.
 fn kreisname(nr: u16) -> String {
     format!("E-{nr:02}")
+}
+/// Zahl mit allen eingegebenen Stellen.
+fn unveraendert(v: f64) -> String {
+    v.to_string().replace('.', ",")
+}
+fn mit_einheit(wert: f64, einheit: &str) -> String {
+    match einheit {
+        "1" => unveraendert(wert),
+        _ => format!("{} {einheit}", unveraendert(wert)),
+    }
 }
 fn komma(v: f64, stellen: usize) -> String {
     format!("{v:.stellen$}").replace('.', ",")

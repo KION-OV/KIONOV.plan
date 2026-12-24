@@ -3,6 +3,8 @@
 use super::eingaben::{Felder, Folge};
 use super::felder::eigenschaften;
 use super::leitungsansicht::leitungen;
+use super::nachweis::Nachweise;
+use super::nachweisansicht::{bemessung, Blatt};
 use super::rechnung::{aktualisiere, verteiler_schritt, Bilanz};
 use super::tabellen::{verbraucherliste, verteilung, watt};
 use super::wege::{verlege, Verlegung};
@@ -31,6 +33,8 @@ pub(super) enum Ansicht {
     Verteilung,
     Leitungen,
     Verbraucher,
+    /// ELT-06: Prüfungen je Stromkreis.
+    Bemessung,
 }
 
 #[derive(Default)]
@@ -45,6 +49,9 @@ pub(crate) struct Editor {
     /// ELT-05: Wege des Entwurfs und eigener Rechenstand der Längen.
     pub(super) verlegung: Verlegung,
     pub(super) wegstand: Rechenstand,
+    /// ELT-06: Rechenstände der Bemessung.
+    pub(super) nachweise: Nachweise,
+    pub(super) blatt: Blatt,
     pub(super) auswahl: Auswahl,
     pub(super) felder: Felder,
     pub(super) ansicht: Ansicht,
@@ -81,7 +88,8 @@ impl Editor {
             &self.modell,
             &self.verlegung,
         )?;
-        Ok(())
+        self.nachweise
+            .rechne(&self.entwurf, &self.modell, &self.stand, &self.wegstand)
     }
     /// Vorgänge auf die Vorschau anwenden und nur Betroffenes neu rechnen.
     pub(super) fn vorschau(&mut self, liste: &[Vorgang]) -> R<String> {
@@ -89,7 +97,7 @@ impl Editor {
         let alt = std::mem::replace(&mut self.entwurf, neu);
         if let Err(e) = self.rechne() {
             self.entwurf = alt;
-            // Beide Rechenstände gehören wieder zum bisherigen Entwurf.
+            // Alle Rechenstände gehören wieder zum bisherigen Entwurf.
             self.rechne()?;
             return Err(e);
         }
@@ -136,6 +144,7 @@ impl Plan {
         }
         let stand = std::mem::take(&mut self.elektro.stand);
         let wegstand = std::mem::take(&mut self.elektro.wegstand);
+        let nachweise = std::mem::take(&mut self.elektro.nachweise);
         self.elektro = Editor {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
@@ -143,6 +152,7 @@ impl Plan {
             modell: Modellstand::lies(&self.doc, &self.book),
             stand,
             wegstand,
+            nachweise,
             ..Default::default()
         };
         if let Err(e) = self.elektro.rechne() {
@@ -152,9 +162,11 @@ impl Plan {
     fn close_elektro(&mut self) {
         let stand = std::mem::take(&mut self.elektro.stand);
         let wegstand = std::mem::take(&mut self.elektro.wegstand);
+        let nachweise = std::mem::take(&mut self.elektro.nachweise);
         self.elektro = Editor {
             stand,
             wegstand,
+            nachweise,
             ..Default::default()
         };
     }
@@ -230,12 +242,19 @@ impl Plan {
         let mut stelle = None;
         let bereich = crate::bereich::show(c, id, |ui| {
             ui.set_width(breite);
-            ui.horizontal(|ui| {
+            let schmal = crate::bereich::feld(c).width() < 760.;
+            if schmal {
                 ui.label(crate::bereich::titel(c, "Verbraucher und Verteilung"));
-                ui.separator();
+            }
+            ui.horizontal(|ui| {
+                if !schmal {
+                    ui.label(crate::bereich::titel(c, "Verbraucher und Verteilung"));
+                    ui.separator();
+                }
                 for (a, text) in [
                     (Ansicht::Verteilung, "Verteilung"),
                     (Ansicht::Leitungen, "Leitungen"),
+                    (Ansicht::Bemessung, "Bemessung"),
                     (Ansicht::Verbraucher, "Verbraucher"),
                 ] {
                     ui.selectable_value(&mut e.ansicht, a, text);
@@ -296,6 +315,7 @@ impl Plan {
                                 let wahl = match e.ansicht {
                                     Ansicht::Verteilung => verteilung(&e, ui),
                                     Ansicht::Leitungen => leitungen(&e, ui, &mut stelle),
+                                    Ansicht::Bemessung => bemessung(&e, ui),
                                     Ansicht::Verbraucher => verbraucherliste(&e, ui),
                                 };
                                 if let Some(a) = wahl {
@@ -315,8 +335,10 @@ impl Plan {
             ui.separator();
             let hinweis = if e.notiz.is_empty() && e.ansicht == Ansicht::Leitungen {
                 "Längen folgen den gezeichneten Strecken. Jede Strecke zählt je Stromkreis einmal, ohne Zuschlag für Anschluss und Verschnitt. Keine Bemessung."
+            } else if e.notiz.is_empty() && e.ansicht == Ansicht::Bemessung {
+                "Vorbemessung mit deinen belegten Kennwerten. Sie ersetzt keine Prüfung und Freigabe durch eine Elektrofachkraft."
             } else if e.notiz.is_empty() {
-                "Leistungssummen im Entwurf. Drehstrom zählt zu je einem Drittel. Keine Leitungsbemessung und keine Schutzauslegung."
+                "Leistungssummen im Entwurf. Drehstrom zählt zu je einem Drittel. Prüfungen der Leitungen stehen unter „Bemessung“."
             } else {
                 e.notiz.as_str()
             };

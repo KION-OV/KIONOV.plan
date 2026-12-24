@@ -18,7 +18,13 @@ fn naechster_kreis(e: &Elektro) -> Option<u16> {
 pub(super) fn eigenschaften(e: &mut Editor, ui: &mut Ui) -> Folge {
     match e.auswahl.clone() {
         Auswahl::Nichts => anlegen(e, ui),
+        Auswahl::Verteiler(id) if e.ansicht == Ansicht::Bemessung => {
+            super::nachweisansicht::verteiler(e, ui, id)
+        }
         Auswahl::Verteiler(id) => verteiler(e, ui, id),
+        Auswahl::Kreis(nr) if e.ansicht == Ansicht::Bemessung => {
+            super::nachweisansicht::kreis(e, ui, nr)
+        }
         Auswahl::Kreis(nr) if e.ansicht == Ansicht::Leitungen => {
             super::leitungsansicht::kreis(e, ui, nr)
         }
