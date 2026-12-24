@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket DET-02 · Voraussetzungen DET-01 und BIM-14
 
-**Prüfstand:** Übersetzt. 17 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Seitdem hat DET-05 Zeichnung, 3D und Kopierwege angepasst. Ein Test ist dabei geändert, einer neu. Beide sind geschrieben, noch nicht ausgeführt. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+**Prüfstand:** Übersetzt. 17 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Seitdem hat DET-05 Zeichnung, 3D und Kopierwege angepasst. Ein Test ist dabei geändert, einer neu. Alle bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
 ## Umfang
 
@@ -106,8 +106,8 @@ Tests: `abnahme_mauerwerk_885_mal_760`, `abnahme_mauerwerk_1260_mal_1385`, `abna
 
 | Test | Prüft |
 | --- | --- |
-| `eingabe_geht_vor_fenstertyp_und_dieser_vor_dem_aufbau` | Vorrang und Herkunft, Eingabe ohne Quelle bleibt offen. Seit DET-05 zeigt die Zeichnung die wirksamen Maße (geändert, noch nicht ausgeführt) |
-| `duplizieren_nimmt_die_freiraeume_mit` | Seit DET-05: Kopie behält die Freiräume, ein Schritt im Verlauf (neu, noch nicht ausgeführt) |
+| `eingabe_geht_vor_fenstertyp_und_dieser_vor_dem_aufbau` | Vorrang und Herkunft, Eingabe ohne Quelle bleibt offen. Seit DET-05 zeigt die Zeichnung die wirksamen Maße (geändert) |
+| `duplizieren_nimmt_die_freiraeume_mit` | Seit DET-05: Kopie behält die Freiräume, ein Schritt im Verlauf (neu) |
 | `aufsatzkasten_und_fenstersturz_bestimmen_die_hoehen_am_sturz` | Kasten 220 mm senkt OK Stock auf 1965. Ein 560 mm hoher Sturz ragt 10 mm über die Wand und ist ein Konflikt |
 | `konflikte_werden_benannt_und_unmoegliche_eingaben_abgewiesen` | Falsche Außenseite, Anschlag über den ganzen Rahmen, Aufbau ungleich Wanddicke. Zu große, leere und unmögliche Eingaben werden abgewiesen |
 | `bodentiefes_fenster_hat_keine_fensterbank` | Brüstung 0: keine Bankkanten, Schwelle bleibt offen |

@@ -5,9 +5,9 @@ Stand vom 23. Dezember 2026. Die Handwerte unten stammen aus einer eigenen Rechn
 | Teil | Stand |
 |---|---|
 | Rechenkern, Vorgänge, Bericht | übersetzt, 27 Tests bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026 |
-| Eingabefenster, Anzeige im Grundriss, 15 Bedientests | geschrieben, noch nicht übersetzt und noch nicht ausgeführt |
+| Eingabefenster, Anzeige im Grundriss, 15 Bedientests | übersetzt, alle Tests bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. In vier Fensterbreiten am Bild geprüft |
 
-Mit dem Fenster kamen auch kleine Ergänzungen in den Rechenkern, etwa der Vorgang `durchfluss`. Das Ergebnis der 27 Tests gilt für den Stand davor.
+Mit dem Fenster kamen auch kleine Ergänzungen in den Rechenkern, etwa der Vorgang `durchfluss`. Die 27 Tests bestanden auch mit diesen Ergänzungen. „Vormerken“ und „Zurücksetzen“ stehen seit der Zusammenführung fest unter dem scrollenden Inhalt.
 
 ## Was entstanden ist
 
@@ -119,7 +119,7 @@ Ein weiterer Grenzfall prüft den Gleichstand der Entnahmestellen 5 und 6 bei 27
 | [`tests/gegenrechnung.rs`](../../src/trinkwasser/tests/gegenrechnung.rs) | unabhängige Gegenrechnung für die drei Fälle oben und 200 erzeugte Verzweigungen |
 | [`tests/modell.rs`](../../src/trinkwasser/tests/modell.rs) | derselbe Fall aus dem Leitungsnetz, Vorschau, Rücknahme, JSON, Speichern und Laden, Sanitärobjekte, Bericht |
 
-15 Tests zur Bedienung, geschrieben und noch nicht ausgeführt:
+15 Tests zur Bedienung, alle bestanden:
 
 | Datei | Inhalt |
 |---|---|
@@ -147,7 +147,6 @@ cargo test --locked --package kionov-plan trinkwasser::
 ## Offen
 
 - Fachliche Gegenprobe durch eine Person mit Sanitärplanung, möglichst an einem bereits gerechneten Netz.
-- Übersetzung, die 15 Bedientests und die Sichtprüfung des Fensters in den vier Größen.
 - Ein Sanitärobjekt neu anschließen und überzählige Angaben aufräumen geht bisher nur als Vorgang, nicht im Fenster.
 - Im 3D-Modell ist der Weg noch nicht hervorgehoben.
 - An das Agentenpanel sind die JSON-Eingänge in diesem Paket nicht angeschlossen.

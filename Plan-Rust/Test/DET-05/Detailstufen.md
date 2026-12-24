@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket DET-05 · Voraussetzung DET-02
 
-**Prüfstand:** Geschrieben, noch nicht übersetzt und noch nicht ausgeführt. Kein Test dieses Pakets hat bisher ein Ergebnis. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Das Blatt 1:20 der Detailreihe wurde in vier Fensterbreiten am Bild geprüft. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
 ## Umfang
 
@@ -93,8 +93,7 @@ Alle Beispiele sind synthetisch.
 
 ## Offene Punkte
 
-- Übersetzen, Tests ausführen und die sechs Blätter am Ausdruck prüfen, besonders Lesbarkeit und Lage der Beschriftung.
-- Planbuch und Detailansicht bei 1440, 1280, 1024 und 720 px prüfen.
+- Die sechs Blätter am Ausdruck prüfen, besonders Lesbarkeit und Lage der Beschriftung.
 - Italienische, englische und französische Begriffe fachlich gegenlesen.
 - Bauphasen (`src/phasen/staende.rs`) speichern weder Ausstattung noch Freiräume.
 - Praxistest mit einem Architekten.

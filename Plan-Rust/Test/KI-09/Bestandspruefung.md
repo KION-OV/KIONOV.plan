@@ -5,7 +5,7 @@ Stand 23. Dezember 2026 · Paket KI-09 · nur synthetische Daten
 **Prüfstand**
 
 - **Erste Fassung:** Übersetzt. 12 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler.
-- **Erweiterung** um Scankandidaten, Fenster „Bestandslücken“ und Tests mit Belegen aus der Übernahme: geschrieben, noch nicht übersetzt und nicht ausgeführt. Auch die 12 früheren Tests liefen mit dem erweiterten Code noch nicht.
+- **Erweiterung** um Scankandidaten, Fenster „Bestandslücken“ und Tests mit Belegen aus der Übernahme: übersetzt. Alle Tests, auch die 12 früheren, bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Das Fenster „Bestandslücken“ wurde in vier Breiten am Bild geprüft.
 - Der Praxistest an einem echten Aufmaß fehlt.
 
 ## Umfang
@@ -120,7 +120,7 @@ cargo test --locked --offline --release -p kionov-plan bestandspruefung::
 
 Alle 12 Tests bestanden im gemeinsamen Lauf.
 
-| Test | Soll prüfen |
+| Test | Prüft |
 | --- | --- |
 | `falsche_wandstaerke_bleibt_ungeklaert` | **Abnahme 1.** Offen ohne Messung, trotz Bestätigung und bei widersprechender Messung. Geschlossen erst nach Korrektur des Plans, belegt erst nach neuer Kontrolle. |
 | `kontrollmessung_aendert_genau_die_verknuepften_vorschlaege` | **Abnahme 2.** Genau drei Vorschläge ändern sich, die anderen zwölf bleiben gleich. Rücknahme stellt Projekt und Bericht wieder her. |
@@ -137,9 +137,9 @@ Alle 12 Tests bestanden im gemeinsamen Lauf.
 
 ### Erweiterung
 
-Geschrieben, noch nicht ausgeführt.
+Alle Tests bestanden am 24. Dezember 2026.
 
-| Test | Soll prüfen |
+| Test | Prüft |
 | --- | --- |
 | `echter_scanbeleg_wird_vollstaendig_gelesen` | Beleg aus der AUF-14-Übernahme der künstlichen Wohnung: 15 Bauteile, Höhen, Öffnungen und die verdeckte Stelle gegen den Bauplan des Scans. Umbenannte Felder fallen hier auf. |
 | `neue_klasse_im_echten_beleg_bleibt_nicht_eingeordnet` | Derselbe Beleg mit einer neuen Klasse |
@@ -162,13 +162,12 @@ Die Scans sind künstlich. Echt ist der Weg von der Punktwolke über die Überna
 
 ## Offen
 
-- **Erweiterung übersetzen und testen.** Alle Tests des Pakets müssen mit dem erweiterten Code laufen.
 - **SURVEY-Rückgabe als Beleg.** Dafür müsste der Import einen Beleg in der `.kplan` ablegen. Das gehört zu BAU-01. SURVEY kann in der Rückgabe Messreihen mit Unsicherheit mitliefern. Der Import liest davon bisher nur den Messbeleg als Text, um ihn auf Vorhandensein zu prüfen.
 - **Wandstärke ins Modell übernehmen.** Die Prüfung nennt den Zielwert. Geändert wird die Wandstärke weiter in den Eigenschaften der Wand.
 - **Achslängen nach geänderter Wandstärke.** Die Achslänge einer Scanwand hängt auch an den angesetzten Stärken der Nachbarwände. Sie wird nach einer Korrektur nicht neu aus der Innenkante gerechnet. Der Vorschlag weist darauf hin.
 - **Wandbefund ohne dauerhafte Kennung.** BIM-18 verweist über die Bauteilnummer auf die Wand. Eine neue Wand mit derselben Nummer würde den Befund übernehmen.
 - **Weitere Merkmale.** Schichtaufbau, Neigung, Nischen, Decken und Treppen sind nicht enthalten. Bei Scankandidaten fehlen Lage und Länge der Achse, Baustoff, Medium und Nennweite.
 - **Neue Nummer nach dem Löschen.** Ein neues Bauteil kann die Nummer einer gelöschten Stütze erhalten. Der Kandidat würde dann mit diesem Bauteil verglichen.
-- **Oberfläche.** Der Abschnitt in den Eigenschaften und das Fenster „Bestandslücken“ sind noch nicht am Bildschirm geprüft.
+- **Oberfläche.** Der Abschnitt in den Eigenschaften ist noch nicht am Bildschirm geprüft.
 - **Agentenkanal.** Die JSON-Operation ist vorhanden, aber noch nicht mit dem Agentenpanel verbunden.
 - **Praxistest** an einem echten Aufmaß durch den Nutzer.

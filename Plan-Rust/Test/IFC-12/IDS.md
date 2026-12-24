@@ -1,6 +1,6 @@
 # IFC-12 · IDS-Prüfung
 
-**Stand 23. Dezember 2026:** Übersetzt. 40 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Danach kamen Klassifikation, Material und Beziehungen dazu. Dieser Teil und seine Tests sind geschrieben, aber noch nicht übersetzt und nicht ausgeführt. Der Praxistest fehlt.
+**Stand 23. Dezember 2026:** Übersetzt. 40 Tests dieses Pakets bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. Danach kamen Klassifikation, Material und Beziehungen dazu. Auch dieser Teil ist übersetzt. Alle IDS-Tests bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Der Praxistest fehlt.
 
 KIONOV.plan liest Anforderungen nach IDS 1.0 und vergleicht sie mit einer IFC-Datei. Die Prüfung steht unter **IFC überlagern → IDS**. Sie betrachtet Klassen, Attribute, Eigenschaften, Mengen, Einheiten, Klassifikationen, Materialien und die Zugehörigkeit zu einem Ganzen. Sie ist kein zertifiziertes IDS-Prüfwerkzeug und ersetzt keine fachliche Freigabe.
 
@@ -107,9 +107,9 @@ Diese Fälle bestanden im Lauf vom 23. Dezember 2026. Die Daten sind synthetisch
 | Sprung | Alle Bauteile eines zweigeschossigen eigenen Exports, fremde Kennung | `src/ids/tests/sprung.rs` |
 | Oberfläche | Fünf fehlende Werte an Wand 27, Fensterprofil am eigenen Export, Sprung mit offenen Änderungen, Rückkehr | `src/referenzen/ids/tests.rs` |
 
-### Geschrieben, noch nicht ausgeführt
+### Klassifikation, Material und Beziehungen
 
-Die neuen Fälle stehen in `src/ids/tests/bezuege.rs`. In `src/ids/tests.rs` und `src/ids/tests/lesen.rs` haben sich drei Tests geändert, weil Material und Beziehungen jetzt geprüft werden. Sie brauchen einen neuen Lauf.
+Die neuen Fälle stehen in `src/ids/tests/bezuege.rs`. In `src/ids/tests.rs` und `src/ids/tests/lesen.rs` haben sich drei Tests geändert, weil Material und Beziehungen jetzt geprüft werden. Alle sind bestanden.
 
 | Bereich | Fälle |
 |---|---|
@@ -138,7 +138,6 @@ Grundlage sind Schema und Anleitung der IDS 1.0 im öffentlichen Repository [bui
 
 ## Offen
 
-- Klassifikation, Material und Beziehungen übersetzen und alle Tests ausführen.
 - Die Oberfläche am laufenden Programm ansehen.
 - Die offiziellen IDS-Testdateien mit dem Programm prüfen, auch die zu Klassen, Attributen und Eigenschaften.
 - Zuordnung neuer Klassen zu IFC2X3, zum Beispiel IFCAIRTERMINAL zu IFCFLOWTERMINAL.

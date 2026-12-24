@@ -4,7 +4,7 @@ Stand 23. Dezember 2026
 
 ## Prüfstand
 
-Der Code und 15 neue Tests sind geschrieben, aber noch nicht übersetzt und noch nicht ausgeführt. Die Tabellen unten nennen deshalb die vorgesehene Prüfung, kein Ergebnis. Die bestandenen Prüfungen aus KOD-02 stehen in [Fachmodelle.md](../KOD-02/Fachmodelle.md) und gelten für den Stand vor dieser Änderung.
+Die 15 neuen Tests und die Prüfungen aus [KOD-02](../KOD-02/Fachmodelle.md) bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler.
 
 ## Abgrenzung
 
@@ -40,7 +40,7 @@ Die Einträge stehen in der Tabelle `fachreferenzen` als fortlaufende Kette mit 
 
 ## Prüffälle
 
-Alle Daten sind synthetisch. Noch nicht ausgeführt.
+Alle Daten sind synthetisch. Alle Tests sind bestanden.
 
 | Abnahme | Test |
 | --- | --- |
@@ -78,6 +78,6 @@ cargo test --locked --offline --release -p kionov-plan dateien::fachmodelle::
 
 ## Offene Punkte
 
-- Übersetzen, Tests ausführen und den Dialog am laufenden Programm ansehen, auch bei 720 px.
+- Den Dialog am laufenden Programm ansehen, auch bei 720 px.
 - Festhalten ist nur im Dialog möglich. Der KI-Agent hat dafür noch keine Aktion.
 - Festhalten und Bestätigen laufen nicht über Rückgängig. Frühere Einträge bleiben in der Kette, lassen sich im Dialog aber nicht ansehen.

@@ -181,15 +181,20 @@ impl Plan {
         f.aktualisiere(&self.doc, &self.book, revision);
         let mut taten = Vec::new();
         let mut offen = true;
-        let breite = (c.screen_rect().width() - 24.).clamp(320., 800.);
+        // Innerhalb der Arbeitsfläche, ohne Kopf- und Statuszeile zu verdecken.
+        let feld = crate::bereich::feld(c);
+        let breite = (feld.width() - 56.).clamp(300., 800.);
+        let hoehe = (feld.height() - 76.).clamp(160., 620.);
         Window::new("Kanäle und Formteile")
             .id(Id::new("luftkanaele"))
             .open(&mut offen)
             .default_width(breite)
+            .max_width(breite.max(feld.width() - 56.))
+            .constrain_to(feld)
             .resizable(true)
             .collapsible(false)
             .show(c, |ui| {
-                ScrollArea::vertical().max_height(620.).show(ui, |ui| {
+                ScrollArea::vertical().max_height(hoehe).show(ui, |ui| {
                     inhalt(ui, f, &mut taten);
                 });
             });

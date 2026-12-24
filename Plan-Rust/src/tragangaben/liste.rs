@@ -61,11 +61,18 @@ impl Liste {
                 .id_salt("tragangaben.liste")
                 .max_height(190.)
                 .show_rows(ui, ZEILE, zeilen.len(), |ui, sichtbar| {
-                    for t in &zeilen[sichtbar] {
-                        if self.zeile(ui, book, t) {
-                            wunsch = Some(Wunsch::Zeigen(t.key.clone()));
+                    // Rechts bleibt Platz für den Rollbalken.
+                    let rand = Margin {
+                        right: 14,
+                        ..Margin::ZERO
+                    };
+                    Frame::new().inner_margin(rand).show(ui, |ui| {
+                        for t in &zeilen[sichtbar] {
+                            if self.zeile(ui, book, t) {
+                                wunsch = Some(Wunsch::Zeigen(t.key.clone()));
+                            }
                         }
-                    }
+                    });
                 });
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Alle gezeigten wählen").clicked() {

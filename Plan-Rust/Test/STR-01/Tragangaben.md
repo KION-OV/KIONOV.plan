@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket STR-01 · nur synthetische Daten
 
-**Prüfstand:** Geschrieben, noch nicht übersetzt und noch nicht ausgeführt. Alle Zahlen unten sind Sollwerte.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Liste wurde in vier Fensterbreiten am Bild geprüft.
 
 ## Abgrenzung
 
@@ -90,7 +90,6 @@ Prüfhaus 10 × 6 m, zwei Geschosse mit je fünf Wänden. Im Obergeschoss zusät
 
 ## Offene Punkte
 
-1. Übersetzen, Tests ausführen und die Oberfläche in den vier Breiten ansehen.
-2. Entscheidung zum Übergabeformat: PLAN könnte je Wand das von KIONOV.struct bereits gelesene Feld `structure` mit `rolle` und der Quelle als Annahme schreiben. Frühere PLAN-Ausgaben lehnen Objektzeilen mit unbekannten Feldern ab.
-3. Wünsche an KIONOV.struct: Tragangaben für Geschossplatten, Dachplatte, Dächer und mehrschichtige Decken lesen, Stützen und Träger aus `tragwerk` übernehmen und die Angabe bei Wänden mit Wandprofil nicht auf „Offen“ zurücksetzen.
-4. `Plan::tragangabe_json` ist noch nicht an die Werkzeuge des Agenten angeschlossen.
+1. Entscheidung zum Übergabeformat: PLAN könnte je Wand das von KIONOV.struct bereits gelesene Feld `structure` mit `rolle` und der Quelle als Annahme schreiben. Frühere PLAN-Ausgaben lehnen Objektzeilen mit unbekannten Feldern ab.
+2. Wünsche an KIONOV.struct: Tragangaben für Geschossplatten, Dachplatte, Dächer und mehrschichtige Decken lesen, Stützen und Träger aus `tragwerk` übernehmen und die Angabe bei Wänden mit Wandprofil nicht auf „Offen“ zurücksetzen.
+3. `Plan::tragangabe_json` ist noch nicht an die Werkzeuge des Agenten angeschlossen.

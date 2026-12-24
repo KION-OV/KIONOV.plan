@@ -206,7 +206,7 @@ impl Plan {
         }
         self.trinkwasser_stand();
         let feld = crate::bereich::feld(c);
-        let breite = (feld.width() - 28.).clamp(300., 690.);
+        let breite = (feld.width() - 56.).clamp(300., 690.);
         let ix = self.book.index();
         let mut taten = Vec::new();
         let mut offen = true;
@@ -214,7 +214,7 @@ impl Plan {
         let antwort = Window::new("Trinkwassernetz")
             .id(Id::new("trinkwassernetz"))
             .open(&mut offen)
-            .default_pos(pos2(feld.right() - breite - 14., feld.top() + 8.))
+            .default_pos(pos2(feld.right() - breite - 28., feld.top() + 8.))
             .default_width(breite)
             .max_width(breite)
             .constrain_to(feld)

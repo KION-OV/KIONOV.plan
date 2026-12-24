@@ -49,7 +49,7 @@ Die Einheitenprüfung akzeptiert jetzt Umrechnungseinheiten für Fuß, Zoll, Yar
 
 ### Im Projekt speichern
 
-**Geschrieben, noch nicht ausgeführt.** Bisher ließ sich eine Datei in Fuß, Zoll, Yard oder US-Survey-Fuß ansehen, aber nicht als Referenz im Projekt speichern. Jetzt sind alle Einheiten speicherbar, die der Import liest. Dazu gehören `fussdatei_laesst_sich_speichern_und_wieder_oeffnen` und `jede_lesbare_laengeneinheit_ist_speicherbar` in `src/referenzen/tests.rs`. Ältere Programmfassungen lehnen ein Projekt mit einer solchen Referenz ab.
+**Getestet am 24. Dezember 2026.** Bisher ließ sich eine Datei in Fuß, Zoll, Yard oder US-Survey-Fuß ansehen, aber nicht als Referenz im Projekt speichern. Jetzt sind alle Einheiten speicherbar, die der Import liest. Dazu gehören `fussdatei_laesst_sich_speichern_und_wieder_oeffnen` und `jede_lesbare_laengeneinheit_ist_speicherbar` in `src/referenzen/tests.rs`. Ältere Programmfassungen lehnen ein Projekt mit einer solchen Referenz ab.
 
 ## Automatisierte Prüfung
 

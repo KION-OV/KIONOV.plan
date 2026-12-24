@@ -47,6 +47,16 @@ pub(super) fn leitungen(e: &Editor, ui: &mut Ui, stelle: &mut Option<Ziel>) -> O
     } else {
         wahl = tabelle(e, ui);
     }
+    // Die Liste scrollt auch quer. Der Text darunter bricht trotzdem im
+    // sichtbaren Bereich um.
+    let breite = ui.clip_rect().width() - 16.;
+    ui.scope(|ui| {
+        ui.set_max_width(breite);
+        unter_der_tabelle(e, ui, stelle);
+    });
+    wahl
+}
+fn unter_der_tabelle(e: &Editor, ui: &mut Ui, stelle: &mut Option<Ziel>) {
     let wert = |n: &str| e.wegstand.wert(&format!("{NETZ_SCHRITT}.{n}"));
     ui.add_space(8.);
     if let (Some(belegt), Some(frei)) = (wert("belegt"), wert("frei")) {
@@ -92,7 +102,6 @@ pub(super) fn leitungen(e: &Editor, ui: &mut Ui, stelle: &mut Option<Ziel>) -> O
             befunde.len() - ZEILEN
         )));
     }
-    wahl
 }
 
 fn tabelle(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {

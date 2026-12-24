@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
 
-**Prüfstand:** Geschrieben, noch nicht übersetzt und noch nicht ausgeführt. Für diesen Teil liegt kein Testergebnis vor. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
 
 ## Umfang
 
@@ -78,7 +78,7 @@ Für eine Rückfrage genügt `{"fachauftrag": "…", "frage": "…"}`. Unbekannt
 
 ## Prüffälle
 
-Alle Tests sind geschrieben und noch nicht ausgeführt. Sie verwenden kein Sprachmodell und keinen externen Dienst.
+Alle Tests sind bestanden. Sie verwenden kein Sprachmodell und keinen externen Dienst.
 
 **Je Fachauftrag** ein Test mit dem [gemeinsamen Ablauf](../../src/agent/fachauftraege/probe.rs):
 
@@ -110,7 +110,7 @@ Alle Tests sind geschrieben und noch nicht ausgeführt. Sie verwenden kein Sprac
 
 - KIONOV.buildingphysics unter „Baustelle → Fachmodule“ aufnehmen oder den Weg dorthin festlegen.
 - Die Erkennung einer Frage an ein Fachmodul folgt festen Wörtern. Ungewöhnlich formulierte Fragen gehen weiter an das Sprachmodell.
-- Übersetzen, alle Tests ausführen und die Oberfläche am tatsächlichen Einstieg prüfen.
+- Die Oberfläche der Fachaufträge am tatsächlichen Einstieg prüfen.
 - Antwortqualität mit dem eingebauten Sprachmodell und mit ChatGPT messen.
 - Eigene Modellserver anschließen. Bis dahin erscheint eine Meldung und es wird nichts gesendet.
 - Neue Vorgänge der parallel erweiterten Module im Schema ergänzen. Ohne Eintrag schlägt der Agent sie nicht vor.

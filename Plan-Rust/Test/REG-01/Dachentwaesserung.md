@@ -5,7 +5,7 @@ Stand 23. Dezember 2026 · nur synthetische Daten
 | Teil | Stand |
 | --- | --- |
 | Rechenkern | **Übersetzt und getestet.** 15 Tests bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. |
-| Bedienoberfläche mit 9 weiteren Tests | **Geschrieben, noch nicht ausgeführt.** Weder übersetzt noch am Bildschirm geprüft. |
+| Bedienoberfläche mit 9 weiteren Tests | **Übersetzt und getestet.** Alle 24 Tests bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. In vier Fensterbreiten am Bild geprüft. |
 
 ## Umfang
 
@@ -98,7 +98,7 @@ Filter `regenwasser::`. Diese 15 Tests des Rechenkerns sind bestanden:
 | Vorschau, Rücknahme, Agenteneingang | `vorgang_mit_vorschau_ruecknahme_und_agenteneingang` |
 | Speichern und alte Dateien | `angaben_ueberstehen_speichern_und_alte_dateien_bleiben_lesbar` |
 
-Diese 9 Tests sind geschrieben, noch nicht ausgeführt. Die Bedientests arbeiten mit Zeiger, Mausrad und Tastatur im ganzen Fenster:
+Diese 9 Tests sind bestanden. Die Bedientests arbeiten mit Zeiger, Mausrad und Tastatur im ganzen Fenster:
 
 | Prüfung | Test |
 | --- | --- |
@@ -123,7 +123,6 @@ Diese 9 Tests sind geschrieben, noch nicht ausgeführt. Die Bedientests arbeiten
 
 ## Offen
 
-- Die Oberfläche übersetzen, ihre Tests ausführen und die vier Fensterbreiten am Bildschirm ansehen.
 - „Rückgängig“ reicht im Bereich genau einen Schritt zurück. Ältere Schritte nimmt Strg+Z nach dem Schließen zurück.
 - Das Ziel eines Fallrohrs auf ein tieferes Dach hat noch keinen eigenen Bedientest.
 - Der KI-Agent kann die Vorgänge noch nicht aufrufen. Der JSON-Eingang ist vorhanden, aber nicht angebunden.

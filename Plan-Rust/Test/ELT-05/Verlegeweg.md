@@ -1,6 +1,6 @@
 # ELT-05 · Leitung und Verlegeweg
 
-Bericht vom 23. Dezember 2026. Code und Tests sind geschrieben, noch nicht übersetzt und noch nicht ausgeführt. Die Zahlen unten sind Sollwerte aus der Handrechnung und keine Testergebnisse. Das Paket baut auf [ELT-04](../ELT-04/Verteilung.md) auf. Dessen 15 Tests sind vor dieser Erweiterung gelaufen und müssen erneut laufen.
+Bericht vom 23. Dezember 2026. Die 13 neuen Tests und die 15 Tests aus ELT-04 bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Das Fenster wurde in 1440, 1280, 1024 und 720 Pixel Breite am Bild geprüft. Die Zahlen unten sind Sollwerte aus der Handrechnung, die Tests vergleichen das Programm damit. Das Paket baut auf [ELT-04](../ELT-04/Verteilung.md) auf.
 
 ## Umfang
 
@@ -63,7 +63,7 @@ Das Leitungsnetz hat 16 Strecken mit zusammen 78,678 m. Die Stromkreise ergeben 
 
 ## Prüffälle
 
-Die 13 neuen Tests stehen in [`src/elektro/wegtests.rs`](../../src/elektro/wegtests.rs). Alle sind geschrieben, noch nicht ausgeführt.
+Die 13 neuen Tests stehen in [`src/elektro/wegtests.rs`](../../src/elektro/wegtests.rs). Alle sind bestanden.
 
 | Fall | Sollwert oder Erwartung |
 |---|---|
@@ -95,6 +95,5 @@ Die 13 neuen Tests stehen in [`src/elektro/wegtests.rs`](../../src/elektro/wegte
 
 ## Offene Punkte
 
-1. Übersetzen, alle Tests aus ELT-04 und ELT-05 ausführen und die Ansicht „Leitungen“ im Fenster ansehen.
-2. Zuleitungen zwischen zwei Verteilern haben noch keinen eigenen Eintrag. Ihre Strecken erscheinen als nicht zugeordnet.
-3. Leitungsliste als Ausgabe.
+1. Zuleitungen zwischen zwei Verteilern haben noch keinen eigenen Eintrag. Ihre Strecken erscheinen als nicht zugeordnet.
+2. Leitungsliste als Ausgabe.

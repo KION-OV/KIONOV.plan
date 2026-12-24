@@ -2,7 +2,7 @@
 
 Stand 23. Dezember 2026 · Paket LUE-04 · nur synthetische Daten
 
-> **Prüfstand:** Geschrieben, noch nicht übersetzt und noch nicht ausgeführt. Die Tabellen unten nennen Sollwerte aus der Handrechnung, keine Programmergebnisse. Die Oberfläche wurde noch nicht am Bild geprüft.
+> **Prüfstand:** Übersetzt. Alle 15 Tests bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Das Fenster wurde in 1440, 1280, 1024 und 720 Pixel Breite am Bild geprüft. Die Tabellen unten nennen Sollwerte aus der Handrechnung, die Tests vergleichen das Programm damit.
 
 ## Umfang
 
@@ -89,21 +89,21 @@ cargo test --locked --offline --release -p kionov-plan lueftung::kanaele::
 
 | Test | Prüft | Ergebnis |
 | --- | --- | --- |
-| `referenzstrang_mit_handrechnung` | **Abnahme.** Referenzfall oben mit Zwischenwerten, Einheiten und Herkunft | noch nicht ausgeführt |
-| `strang_im_projekt_mit_vorschau_und_ruecknahme` | **Abnahme.** Strang im Haus am Hof, Vorschau ohne Planänderung, Auftrag des Agenten, eine Eingaberevision, Rücknahme, Speichern und Laden, gelöschte Strecke | noch nicht ausgeführt |
-| `gegenrechnung_mit_leistungsbilanz` | **Unabhängige Gegenrechnung.** 24 wiederholbar erzeugte Stränge. Druckverlust direkt aus der Luftmenge: rund 8 λ l ρ Q² / (π² d⁵), rechteckig λ l ρ Q² (b + h) / (4 b³ h³), einzeln ζ ρ Q² / (2 A²). Die Summe Q · Δp der Auslässe muss der Summe der Strecken entsprechen. | noch nicht ausgeführt |
-| `ohne_quelle_bleibt_das_ergebnis_offen` | **Grenzfall.** Alle Zahlen vorhanden, eine Quelle fehlt | noch nicht ausgeführt |
-| `druckgefaelle_gilt_nur_fuer_seine_luftmenge` | **Grenzfall.** Geänderter Raumwert sperrt das alte Druckgefälle. Luftmenge 0 ergibt 0 Pa. | noch nicht ausgeführt |
-| `mehrere_auslaesse_im_raum_brauchen_eigene_mengen` | **Grenzfall.** Zwei Auslässe: offen, Rest, zu viel, zu wenig | noch nicht ausgeführt |
-| `unklarer_verlauf_wird_nicht_gerechnet` | **Grenzfall.** Offenes Ende, Ring, loser Punkt, zweite Zentrale | noch nicht ausgeführt |
-| `fehlende_angaben_werden_genannt` | Jede Lücke einzeln, eigener Beiwert am Abzweig, Raum ohne Luftmenge | noch nicht ausgeführt |
-| `richtungswechsel_wird_erkannt` | Gerader Durchgang und Knick | noch nicht ausgeführt |
-| `aenderung_rechnet_nur_betroffene_strecken_neu` | Unbeteiligte Strecken bleiben gültig. Jeder Lauf lässt sich bitgleich wiederholen. | noch nicht ausgeführt |
-| `eingaben_werden_geprueft` | Freier Querschnitt größer als die Fläche, ungültige Werte, fremde Punkte, ersetzte Strecke | noch nicht ausgeführt |
-| `hinweise_sperren_kein_ergebnis` | Platz im Leitungsnetz, abweichende Luftmenge, hydraulischer Durchmesser | noch nicht ausgeführt |
-| `agent_und_felder_nutzen_dieselben_auftraege` | JSON und Eingabefelder, Zahlen mit Komma | noch nicht ausgeführt |
-| `abluft_nutzt_abluftwerte_und_zeigt_zum_geraet` | Abluftwerte und Strömungsrichtung | noch nicht ausgeführt |
-| `projekte_ohne_kanaele_bleiben_unveraendert` | Projektdatei ohne das neue Feld | noch nicht ausgeführt |
+| `referenzstrang_mit_handrechnung` | **Abnahme.** Referenzfall oben mit Zwischenwerten, Einheiten und Herkunft | bestanden |
+| `strang_im_projekt_mit_vorschau_und_ruecknahme` | **Abnahme.** Strang im Haus am Hof, Vorschau ohne Planänderung, Auftrag des Agenten, eine Eingaberevision, Rücknahme, Speichern und Laden, gelöschte Strecke | bestanden |
+| `gegenrechnung_mit_leistungsbilanz` | **Unabhängige Gegenrechnung.** 24 wiederholbar erzeugte Stränge. Druckverlust direkt aus der Luftmenge: rund 8 λ l ρ Q² / (π² d⁵), rechteckig λ l ρ Q² (b + h) / (4 b³ h³), einzeln ζ ρ Q² / (2 A²). Die Summe Q · Δp der Auslässe muss der Summe der Strecken entsprechen. | bestanden |
+| `ohne_quelle_bleibt_das_ergebnis_offen` | **Grenzfall.** Alle Zahlen vorhanden, eine Quelle fehlt | bestanden |
+| `druckgefaelle_gilt_nur_fuer_seine_luftmenge` | **Grenzfall.** Geänderter Raumwert sperrt das alte Druckgefälle. Luftmenge 0 ergibt 0 Pa. | bestanden |
+| `mehrere_auslaesse_im_raum_brauchen_eigene_mengen` | **Grenzfall.** Zwei Auslässe: offen, Rest, zu viel, zu wenig | bestanden |
+| `unklarer_verlauf_wird_nicht_gerechnet` | **Grenzfall.** Offenes Ende, Ring, loser Punkt, zweite Zentrale | bestanden |
+| `fehlende_angaben_werden_genannt` | Jede Lücke einzeln, eigener Beiwert am Abzweig, Raum ohne Luftmenge | bestanden |
+| `richtungswechsel_wird_erkannt` | Gerader Durchgang und Knick | bestanden |
+| `aenderung_rechnet_nur_betroffene_strecken_neu` | Unbeteiligte Strecken bleiben gültig. Jeder Lauf lässt sich bitgleich wiederholen. | bestanden |
+| `eingaben_werden_geprueft` | Freier Querschnitt größer als die Fläche, ungültige Werte, fremde Punkte, ersetzte Strecke | bestanden |
+| `hinweise_sperren_kein_ergebnis` | Platz im Leitungsnetz, abweichende Luftmenge, hydraulischer Durchmesser | bestanden |
+| `agent_und_felder_nutzen_dieselben_auftraege` | JSON und Eingabefelder, Zahlen mit Komma | bestanden |
+| `abluft_nutzt_abluftwerte_und_zeigt_zum_geraet` | Abluftwerte und Strömungsrichtung | bestanden |
+| `projekte_ohne_kanaele_bleiben_unveraendert` | Projektdatei ohne das neue Feld | bestanden |
 
 Die Formeln der Gegenrechnung wurden vorab außerhalb des Programms in Python an 24 Zufallssträngen gegen die Formeln der Tabelle „Rechnung“ verglichen und stimmten überein. Das prüft die Formeln, nicht den Programmcode.
 
@@ -117,4 +117,4 @@ Die Formeln der Gegenrechnung wurden vorab außerhalb des Programms in Python an
 - Ein noch nicht übernommener Entwurf der Luftmengen wirkt nicht auf die Vorschau der Kanäle.
 - Die Luftdichte eines gelöschten Strangs bleibt im Projekt gespeichert. Einen Auftrag zum Entfernen gibt es noch nicht.
 - Planblatt, PDF und IFC enthalten Querschnitte und Druckverluste noch nicht.
-- Am Bild zu prüfen: Fenster und Tabellen bei 1440, 1280, 1024 und 720 Bildpunkten Breite, Beschriftung im Grundriss neben den Luftmengen.
+- Am Bild zu prüfen: Beschriftung im Grundriss neben den Luftmengen.

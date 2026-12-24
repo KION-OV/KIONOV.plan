@@ -56,7 +56,7 @@ Alle Fälle bestanden. Sie stehen in [tests.rs](../../src/bcf/tests.rs) und [fen
 
 ### BCF-Themen im Baustellenpaket
 
-**Geschrieben, noch nicht ausgeführt.** Das Baustellenpaket bildete die GlobalId eines Bauteils anders als der IFC-Export. BCF-Themen fanden deshalb ihr Blatt nicht. Paket und Export verwenden jetzt dieselbe Kennung. Ein Paket, das schon übergeben und registriert ist, behält seine bisherige Zuordnung, damit Rückmeldungen dazu weiter passen.
+**Getestet am 24. Dezember 2026.** Das Baustellenpaket bildete die GlobalId eines Bauteils anders als der IFC-Export. BCF-Themen fanden deshalb ihr Blatt nicht. Paket und Export verwenden jetzt dieselbe Kennung. Ein Paket, das schon übergeben und registriert ist, behält seine bisherige Zuordnung, damit Rückmeldungen dazu weiter passen.
 
 | Prüffall in [tests.rs](../../src/baustelle/tests.rs) | Erwartung |
 |---|---|
