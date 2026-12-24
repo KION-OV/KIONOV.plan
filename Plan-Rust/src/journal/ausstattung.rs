@@ -51,6 +51,7 @@ fields! {
     Lueftung(lueftung : crate::lueftung::Lueftung) => "Luftmengen", // LUE-03
     Trinkwasser(trinkwasser : crate::trinkwasser::Kennwerte) => "Trinkwasser", // SAN-01
     Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
+    Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Tragangaben(tragangaben : crate::tragangaben::Tragangaben) => "Tragangaben", // STR-01

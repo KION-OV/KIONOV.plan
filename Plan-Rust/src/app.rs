@@ -210,6 +210,7 @@ pub struct Plan {
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
     pub(crate) tragwerksagent: crate::agent::tragwerk::Tragwerksagent, // STR-17
     pub(crate) tragwerk: crate::tragwerksbereich::Bereich, // STR-12
+    pub(crate) heizlast: crate::heizlast::Fenster, // HEI-01
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
@@ -415,6 +416,7 @@ impl Plan {
             tragwerkslauf: Default::default(), // STR-10
             tragwerksagent: Default::default(), // STR-17
             tragwerk: Default::default(), // STR-12
+            heizlast: Default::default(), // HEI-01
             barrierefrei: Default::default(), // BAA-01
             oeffnung: Default::default(),
             teilg: Default::default(),
@@ -1058,6 +1060,7 @@ impl Plan {
         self.tragwerkslauf = Default::default(); // STR-10
         self.tragwerksagent = Default::default(); // STR-17
         self.tragwerk = Default::default(); // STR-12
+        self.heizlast = Default::default(); // HEI-01
         self.dictation = None;
         self.konto.cancel_drawing();
         if self.job.take().is_some() {

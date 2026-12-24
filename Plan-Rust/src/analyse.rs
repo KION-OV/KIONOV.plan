@@ -12,6 +12,7 @@ mod anschluesse;
 mod dialog;
 mod folgen;
 mod huelle;
+pub(crate) mod raumhuelle; // HEI-01
 mod rechenstand;
 mod sonne;
 mod stroemung;

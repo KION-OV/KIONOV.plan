@@ -550,6 +550,9 @@ pub struct Book {
     // REG-01: Regenspende, Abflussbeiwerte, Rinnen und Fallrohre.
     #[serde(default, skip_serializing_if = "crate::regenwasser::Entwaesserung::is_empty")]
     pub(crate) regenwasser: crate::regenwasser::Entwaesserung,
+    // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
+    #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
+    pub(crate) heizung: crate::heizlast::Heizung,
     // BRA-01: Brandabschnitte und Belege zum Feuerwiderstand.
     #[serde(default, skip_serializing_if = "crate::brandschutz::Brandschutz::is_empty")]
     pub(crate) brandschutz: crate::brandschutz::Brandschutz,
@@ -828,6 +831,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.lueftung.pruefe()?; // LUE-03
     book.trinkwasser.pruefe()?; // SAN-01
     book.regenwasser.pruefe()?; // REG-01
+    book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
