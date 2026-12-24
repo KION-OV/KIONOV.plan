@@ -45,6 +45,7 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         version: GESAMT.1,
         rechne: gesamt,
     },
+    super::eigenschaften::VERFAHREN,
 ];
 
 const GRENZWERTE: [(&str, &str); 9] = [
@@ -72,14 +73,17 @@ pub(crate) fn paarschluessel(p: Paar) -> String {
 fn stand(daten: &impl Serialize) -> String {
     pruefsumme(daten)[..16].to_string()
 }
-fn geometrie(wert: f64, einheit: &str, objekt: &str, stand: &str) -> Eingabe {
-    // Lange Schlüssel bleiben über ihre Prüfsumme eindeutig.
-    let objekt = if objekt.chars().count() > 192 {
-        format!("bauteil/{}", kurz(objekt))
+/// Bauteilschlüssel als Herkunft. Lange Schlüssel bleiben über ihre
+/// Prüfsumme eindeutig.
+pub(super) fn objekt(key: &str) -> String {
+    if key.chars().count() > 192 {
+        format!("bauteil/{}", kurz(key))
     } else {
-        objekt.to_string()
-    };
-    Eingabe::neu(Art::Geometrie, wert, einheit, &objekt, stand)
+        key.to_string()
+    }
+}
+fn geometrie(wert: f64, einheit: &str, key: &str, stand: &str) -> Eingabe {
+    Eingabe::neu(Art::Geometrie, wert, einheit, &objekt(key), stand)
 }
 
 /// Eingaben und Rechenschritte aus der abgeleiteten Grenze.
@@ -118,6 +122,7 @@ pub(super) fn modell(g: &Grenzen, book: &Book) -> R<Rechenmodell> {
         }
     }
     belegschritte(g, book, &mut m, &mut summe);
+    super::eigenschaften::schritte(g, book, &mut m); // BRA-02
     let mut ergebnisse = vec![
         ("netto_innen", "m²"),
         ("netto_aussen", "m²"),
@@ -384,6 +389,8 @@ fn gesamt(w: &Werte) -> R<Ausgabe> {
 #[derive(Clone, Debug)]
 pub(crate) struct Auswertung {
     pub grenzen: Grenzen,
+    /// Vergleich der belegten Eigenschaften je Bauteil (BRA-02).
+    pub befunde: Vec<super::eigenschaften::Befund>,
     pub rechenstand: Rechenstand,
     /// Prüfsumme aller Eingaben. Gleiche Eingaben, gleiche Revision.
     pub eingaberevision: String,
@@ -415,8 +422,10 @@ pub(crate) fn auswerten(doc: &Doc, book: &Book, vorher: Option<Rechenstand>) -> 
     let mut rechenstand = vorher.unwrap_or_default();
     rechenstand.uebernehme(m)?;
     let neu = rechenstand.rechne(VERFAHREN)?.into_iter().collect();
+    let befunde = super::eigenschaften::befunde(book, &grenzen);
     Ok(Auswertung {
         grenzen,
+        befunde,
         rechenstand,
         eingaberevision,
         neu,

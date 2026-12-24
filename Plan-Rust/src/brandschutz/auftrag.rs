@@ -1,6 +1,7 @@
 //! Gemeinsame Fachoperation für Brandabschnitte. Fenster und Agent übergeben
 //! denselben Auftrag, auch als JSON mit `"auftrag"`. Die Vorschau rechnet den
 //! neuen Stand, ohne das Projekt zu ändern. Übernommen wird als ein Schritt.
+use super::eigenschaften::{Merkmal, Merkmalswert};
 use super::{ableiten, auswerten, Abschnitt, Auswertung, Brandschutz, Wert, R};
 use crate::app::Plan;
 use crate::detail::Book;
@@ -23,6 +24,13 @@ impl Belegart {
         match self {
             Self::Anforderung => "Anforderung",
             Self::Vorhanden => "Vorhandener Feuerwiderstand",
+        }
+    }
+    /// Bezeichnung bei den Eigenschaften aus BRA-02.
+    pub fn seite(self) -> &'static str {
+        match self {
+            Self::Anforderung => "Anforderung",
+            Self::Vorhanden => "Nachweis",
         }
     }
 }
@@ -61,6 +69,18 @@ pub(crate) enum Auftrag {
     },
     BelegEntfernen {
         bauteil: String,
+        art: Belegart,
+    },
+    /// Baustoffverhalten, Rauchschutz oder Selbstschluss belegen (BRA-02).
+    EigenschaftBelegen {
+        bauteil: String,
+        merkmal: Merkmal,
+        art: Belegart,
+        wert: Merkmalswert,
+    },
+    EigenschaftEntfernen {
+        bauteil: String,
+        merkmal: Merkmal,
         art: Belegart,
     },
     Anzeigen {
@@ -188,6 +208,55 @@ impl Auftrag {
                 }
                 format!("{} entfernt, das Bauteil ist ungeklärt", art.titel())
             }
+            Self::EigenschaftBelegen {
+                bauteil,
+                merkmal,
+                art,
+                wert,
+            } => {
+                wert.pruefe(*merkmal, *art)?;
+                let ziel = ableiten(doc, book)
+                    .bauteile(book)
+                    .into_iter()
+                    .find(|b| b.key == *bauteil)
+                    .ok_or("Das Bauteil liegt in keiner Abschnittsgrenze.")?;
+                if !merkmal.fuer(ziel.art) {
+                    return Err(format!(
+                        "{} wird bei {} nicht geführt.",
+                        merkmal.titel(),
+                        ziel.titel
+                    ));
+                }
+                let a = neu.eigenschaften.entry(bauteil.clone()).or_default();
+                *a.entry(*merkmal).or_default().feld(*art) = Some(wert.clone());
+                format!(
+                    "{} · {} · {}: {} · {}",
+                    ziel.titel,
+                    merkmal.titel(),
+                    art.seite(),
+                    wert.anzeige(*art),
+                    wert.quelle()
+                )
+            }
+            Self::EigenschaftEntfernen {
+                bauteil,
+                merkmal,
+                art,
+            } => {
+                let a = neu
+                    .eigenschaften
+                    .get_mut(bauteil)
+                    .ok_or("Zu diesem Bauteil gibt es keine Eigenschaft.")?;
+                let alt = a.get_mut(merkmal).and_then(|m| m.feld(*art).take());
+                if alt.is_none() {
+                    return Err("Diese Angabe ist bereits offen.".into());
+                }
+                a.retain(|_, m| !m.is_empty());
+                if a.is_empty() {
+                    neu.eigenschaften.remove(bauteil);
+                }
+                format!("{} · {} entfernt", merkmal.titel(), art.seite())
+            }
             Self::Anzeigen { sichtbar } => {
                 neu.verborgen = !sichtbar;
                 if *sichtbar {
@@ -236,6 +305,19 @@ pub(crate) struct Kennzahl {
     pub einheit: &'static str,
 }
 pub(crate) fn kennzahlen(a: &Auswertung) -> Vec<Kennzahl> {
+    let zahl = |f: fn(&super::eigenschaften::Befund) -> usize| -> f64 {
+        a.befunde.iter().map(f).sum::<usize>() as f64
+    };
+    let eigenschaften = [
+        (
+            "Eigenschaften offen",
+            zahl(super::eigenschaften::Befund::offen),
+        ),
+        (
+            "Eigenschaften abweichend",
+            zahl(super::eigenschaften::Befund::abweichend),
+        ),
+    ];
     [
         ("Grenzfläche innen", "gesamt.netto_innen", "m²"),
         ("Offene Fläche", "gesamt.offen", "m²"),
@@ -251,6 +333,11 @@ pub(crate) fn kennzahlen(a: &Auswertung) -> Vec<Kennzahl> {
             einheit,
         })
     })
+    .chain(eigenschaften.map(|(titel, wert)| Kennzahl {
+        titel,
+        wert,
+        einheit: "",
+    }))
     .collect()
 }
 

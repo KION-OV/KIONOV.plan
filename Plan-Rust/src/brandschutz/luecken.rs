@@ -288,7 +288,10 @@ pub(super) fn hinweise(book: &Book, g: &mut Grenzen) {
         }
     }
     let bauteile = g.bauteile(book);
-    for key in book.brandschutz.angaben.keys() {
+    let b = &book.brandschutz;
+    let schluessel: std::collections::BTreeSet<&String> =
+        b.angaben.keys().chain(b.eigenschaften.keys()).collect();
+    for key in schluessel {
         if !bauteile.iter().any(|b| b.key == *key) {
             neu.push(format!(
                 "Beleg zu {key}: Das Bauteil liegt in keiner Abschnittsgrenze mehr."

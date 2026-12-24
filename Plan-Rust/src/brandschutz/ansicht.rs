@@ -4,7 +4,7 @@
 //! gestrichelt und mit L oder D nummeriert.
 use super::formen::{self, Formen};
 use super::grenze::{ableiten, Deckenteil, Grenzen, Paar, Wandteil};
-use crate::app::{Plan, RED, WARNUNG, WHITE};
+use crate::app::{Plan, RED, TEAL, WARNUNG, WHITE};
 use crate::detail::Book;
 use crate::kern::{Doc, Pt};
 use crate::papier::Bild;
@@ -335,6 +335,26 @@ pub(crate) fn grundriss(
     }
 }
 
+/// Bauteile, deren Nachweis abweicht, und das im Fenster gewählte Bauteil.
+/// Offene Angaben stehen nur in der Liste, sonst wäre der Plan voller Marken.
+fn befundmarken(
+    p: &Painter,
+    befunde: &[super::eigenschaften::Befund],
+    ebene: usize,
+    gewaehlt: Option<&str>,
+    map: &dyn Fn(Pt) -> Pos2,
+) {
+    for b in befunde.iter().filter(|b| b.ebene == ebene) {
+        let ort = map(b.ort);
+        if gewaehlt == Some(b.bauteil.key.as_str()) {
+            p.circle_stroke(ort, 13_f32, Stroke::new(2.5_f32, TEAL));
+        }
+        if b.abweichend() > 0 {
+            marke(p, ort + vec2(0., -20.), "Nachweis weicht ab", RED);
+        }
+    }
+}
+
 impl Plan {
     /// Über den Bauteilen, unter Auswahl und Griffen.
     pub(crate) fn brandschutz_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
@@ -344,6 +364,8 @@ impl Plan {
         if let Ok(a) = self.brandschutz_stand() {
             let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
             grundriss(p, &self.book, &a.grenzen, self.book.index(), &map);
+            let gewaehlt = self.brandschutz.bauteil.as_deref();
+            befundmarken(p, &a.befunde, self.book.index(), gewaehlt, &map);
         }
     }
 }

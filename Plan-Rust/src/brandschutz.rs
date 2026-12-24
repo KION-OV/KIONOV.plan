@@ -10,12 +10,17 @@
 //! Zahlen und nennt offene Stellen. Es trifft keine Aussage zur Zulässigkeit
 //! und kennt keine Tabellenwerte. Änderungen laufen ausschließlich über
 //! [`Auftrag`].
+//!
+//! BRA-02 ergänzt Baustoffverhalten, Rauchschutz und Selbstschluss, siehe
+//! [`eigenschaften`].
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod ansicht;
 mod auftrag;
 mod dialog;
+mod eigenschaften;
+mod eigenschaftsdialog;
 mod formen;
 mod grenze;
 mod luecken;
@@ -23,6 +28,8 @@ mod rechenstand;
 mod teile;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(crate) mod tisch;
 
 pub(crate) use auftrag::{Auftrag, Belegart};
 pub(crate) use dialog::Werkzeug;
@@ -121,13 +128,19 @@ pub struct Brandschutz {
     /// Belege nach Bauteilschlüssel, etwa `wand/…` oder `oeffnung/…`.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) angaben: BTreeMap<String, Angabe>,
+    /// BRA-02 · Baustoffverhalten, Rauchschutz und Selbstschluss je Bauteil.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) eigenschaften: eigenschaften::Merkmale,
     /// Darstellung in Grundriss und Schnitt ausgeschaltet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) verborgen: bool,
 }
 impl Brandschutz {
     pub fn is_empty(&self) -> bool {
-        self.abschnitte.is_empty() && self.angaben.is_empty() && !self.verborgen
+        self.abschnitte.is_empty()
+            && self.angaben.is_empty()
+            && self.eigenschaften.is_empty()
+            && !self.verborgen
     }
     pub(crate) fn sichtbar(&self) -> bool {
         !self.verborgen && !self.abschnitte.is_empty()
@@ -143,7 +156,10 @@ impl Brandschutz {
     }
     /// Prüfung beim Öffnen und nach jedem Auftrag.
     pub(crate) fn pruefe(&self) -> R<()> {
-        if self.abschnitte.len() > MAX_ABSCHNITTE || self.angaben.len() > MAX_ANGABEN {
+        if self.abschnitte.len() > MAX_ABSCHNITTE
+            || self.angaben.len() > MAX_ANGABEN
+            || self.eigenschaften.len() > MAX_ANGABEN
+        {
             return Err("Zu viele Brandabschnitte oder Belege im Projekt.".into());
         }
         let mut vergeben = BTreeSet::new();
@@ -172,6 +188,15 @@ impl Brandschutz {
             }
             for w in a.anforderung.iter().chain(&a.vorhanden) {
                 w.pruefe().map_err(|e| format!("Beleg zu {k}: {e}"))?;
+            }
+        }
+        for (k, angaben) in &self.eigenschaften {
+            if k.trim().is_empty() || angaben.is_empty() || angaben.values().any(|a| a.is_empty()) {
+                return Err("Eine Eigenschaft ohne Bauteil oder ohne Wert.".into());
+            }
+            for (m, a) in angaben {
+                a.pruefe(*m)
+                    .map_err(|e| format!("{} zu {k}: {e}", m.titel()))?;
             }
         }
         Ok(())

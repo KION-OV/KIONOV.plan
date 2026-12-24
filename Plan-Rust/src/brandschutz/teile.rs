@@ -151,10 +151,20 @@ impl Deckenteil {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bauteilart {
+    Wand,
+    Tuer,
+    Fenster,
+    Decke,
+    Leitung,
+}
+
 /// Bauteil, zu dem Anforderung und Widerstand belegt werden können.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Bauteil {
     pub key: String,
+    pub art: Bauteilart,
     pub titel: String,
     pub paar: Paar,
     /// Nettofläche. Leitungen haben keine.
@@ -182,11 +192,12 @@ impl Grenzen {
     /// Bauteile je Schlüssel und Seitenpaar, Wandstücke zusammengefasst.
     pub fn bauteile(&self, book: &Book) -> Vec<Bauteil> {
         let mut out: BTreeMap<(Paar, String), Bauteil> = BTreeMap::new();
-        let mut dazu = |paar: Paar, key: &str, titel: String, f: Option<f64>| {
+        let mut dazu = |paar: Paar, art: Bauteilart, key: &str, titel: String, f: Option<f64>| {
             let b = out
                 .entry((paar, key.to_string()))
                 .or_insert_with(|| Bauteil {
                     key: key.into(),
+                    art,
                     titel,
                     paar,
                     flaeche: None,
@@ -199,13 +210,20 @@ impl Grenzen {
             let ort = ebenenname(book, w.ebene);
             dazu(
                 w.paar,
+                Bauteilart::Wand,
                 &w.key,
                 format!("Wand #{} · {ort}", w.id),
                 Some(w.netto()),
             );
             for o in &w.oeffnungen {
+                let art = if o.kind == Kind::Door {
+                    Bauteilart::Tuer
+                } else {
+                    Bauteilart::Fenster
+                };
                 dazu(
                     w.paar,
+                    art,
                     &o.key,
                     format!("{} · {ort}", o.titel()),
                     Some(o.flaeche()),
@@ -213,10 +231,16 @@ impl Grenzen {
             }
         }
         for d in &self.decken {
-            dazu(d.paar, &d.key, deckentitel(book, d.ebene), Some(d.netto()));
+            dazu(
+                d.paar,
+                Bauteilart::Decke,
+                &d.key,
+                deckentitel(book, d.ebene),
+                Some(d.netto()),
+            );
         }
         for x in self.durchdringungen.iter().flatten() {
-            dazu(x.paar, &x.key, x.titel.clone(), None);
+            dazu(x.paar, Bauteilart::Leitung, &x.key, x.titel.clone(), None);
         }
         out.into_values().collect()
     }

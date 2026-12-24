@@ -18,8 +18,10 @@ pub(crate) struct Werkzeug {
     pub(crate) fenster: bool,
     abschnitt: Option<u32>,
     name: String,
-    bauteil: Option<String>,
+    /// Gewähltes Bauteil, im Grundriss hervorgehoben.
+    pub(super) bauteil: Option<String>,
     eingabe: Belegeingabe,
+    merkmal: super::eigenschaftsdialog::Eingabe,
     vorschau: Option<(Auftrag, R<Vorschau>)>,
     cache: RefCell<Option<Cache>>,
 }
@@ -309,9 +311,10 @@ fn grenzen(
         }
     }
     ui.add_space(4.);
+    super::eigenschaftsdialog::abweichungen(ui, book, a, &mut w.bauteil);
     ui.label(bold("Bauteile und Belege", 12.5).color(SUB));
     for b in g.bauteile(book) {
-        belegzeile(ui, book, &b, w, pruefen);
+        belegzeile(ui, book, a, &b, w, pruefen);
     }
     for h in &g.hinweise {
         ui.label(txt(format!("! {h}")).color(WARNUNG));
@@ -334,6 +337,7 @@ fn grenzen(
 fn belegzeile(
     ui: &mut Ui,
     book: &Book,
+    a: &Auswertung,
     b: &Bauteil,
     w: &mut Werkzeug,
     pruefen: &mut Option<Auftrag>,
@@ -345,10 +349,16 @@ fn belegzeile(
         .cloned()
         .unwrap_or_default();
     let gewaehlt = w.bauteil.as_deref() == Some(b.key.as_str());
-    let (status, farbe) = if angabe.belegt() {
-        ("belegt", INK)
-    } else {
-        ("ungeklärt", WARNUNG)
+    let befund = a
+        .befunde
+        .iter()
+        .find(|x| x.bauteil.key == b.key && x.bauteil.paar == b.paar);
+    let (status, farbe) = match befund {
+        Some(x) if x.abweichend() > 0 => (x.status(), RED),
+        Some(x) if x.offen() > 0 => (x.status(), WARNUNG),
+        Some(x) => (x.status(), INK),
+        None if angabe.belegt() => ("belegt".into(), INK),
+        None => ("ungeklärt".into(), WARNUNG),
     };
     let flaeche = b
         .flaeche
@@ -415,6 +425,9 @@ fn belegzeile(
         Err(e) => {
             ui.label(txt(e).color(SUB));
         }
+    }
+    if let Some(x) = befund {
+        super::eigenschaftsdialog::zeigen(ui, book, x, &mut w.merkmal, pruefen);
     }
 }
 
