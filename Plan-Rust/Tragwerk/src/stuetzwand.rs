@@ -11,7 +11,7 @@ mod nachweis;
 mod sicht;
 pub use sicht::Sicht;
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 const Z: Punkt = [0., 0., 1.];
 fn mal(p: Punkt, f: f64) -> Punkt {
     p.map(|x| x * f)

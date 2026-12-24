@@ -8,7 +8,7 @@ use crate::{
     system::{Kombination, Lager},
 };
 const TEST: &str = "Rein synthetische Prüfannahme · keine Projektgeltung";
-fn probe(land: &str, region: &str) -> (Plan, Stand) {
+pub(crate) fn probe(land: &str, region: &str) -> (Plan, Stand) {
     let id = format!("struct-local-stuetzwand-{land}");
     let p = Plan::lokaler_stand(crate::plan::Bezug {
         digest: crate::system::hash(&id),

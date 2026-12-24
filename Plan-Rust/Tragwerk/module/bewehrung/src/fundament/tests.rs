@@ -338,7 +338,7 @@ fn vervollstaendigen(f: &mut Fundament, p: &Plan) {
     f.deckung = Some(g.beispiel(&f.land, &f.region, &f.id));
     f.stand = f.signatur(p);
 }
-fn beispiel() -> (Plan, Fundament) {
+pub(super) fn beispiel() -> (Plan, Fundament) {
     let p = Plan::beispiel();
     let mut f = Fundament {
         id: "F-1".into(),

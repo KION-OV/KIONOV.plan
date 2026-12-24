@@ -48,6 +48,7 @@ mod wandabgleich;
 mod wandanschluss;
 mod zugband;
 pub use entwurf::Stand;
+pub use fundament::vorschlag as fundamentwahl;
 pub use plan::{Bezug, Plan, Zeile};
 
 mod editor;

@@ -8,6 +8,8 @@ use std::sync::{
     Arc,
 };
 
+mod lauf;
+
 #[derive(Clone, Debug)]
 struct Raster {
     d: [f64; 4],
