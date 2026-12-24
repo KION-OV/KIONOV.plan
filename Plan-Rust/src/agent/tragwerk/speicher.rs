@@ -1,10 +1,9 @@
-//! STR-17 · Übernommene Vorschläge und ihre Rücknahme.
+//! STR-17 · Übernommene Vorschläge.
 //!
-//! Anschluss für STR-13: [`Tragwerksvorschlaege`] ist vollständig
-//! serialisierbar. Liegt der Typ im Projekt, genügt für die Rücknahme der
-//! Änderungsverlauf und [`Schritt`] entfällt.
+//! STR-13: [`Tragwerksvorschlaege`] liegt neben dem Tragwerksstand im
+//! Projekt. Die Rücknahme gehört dem Änderungsverlauf.
 use super::{
-    eingabe::{Quelle, Teil, Vorschlag, Wert},
+    eingabe::{self, Quelle, Teil, Vorschlag, Wert},
     R,
 };
 use crate::{
@@ -13,6 +12,8 @@ use crate::{
     tragangaben::{Auftrag, Tragangaben},
 };
 use serde::{Deserialize, Serialize};
+
+const MAX_EINGABEN: usize = 20_000;
 
 /// Eine von einer Person übernommene Eingabe zu einem Bauteil. Sie ist weder
 /// gerechnet noch freigegeben.
@@ -53,6 +54,34 @@ pub(crate) struct Tragwerksvorschlaege {
     pub liste: Vec<Uebernommen>,
 }
 impl Tragwerksvorschlaege {
+    pub fn is_empty(&self) -> bool {
+        self.liste.is_empty()
+    }
+    /// STR-13: Grenzen beim Öffnen eines Projekts. Ob eine Eingabe noch zum
+    /// Bauteil passt, entscheidet erst [`Uebernommen::gilt`].
+    pub fn pruefe(&self) -> R<()> {
+        let lang = |t: &str| t.len() > 2000;
+        let ungueltig = |e: &Uebernommen| {
+            e.bauteil.is_empty()
+                || [&e.bauteil, &e.begruendung, &e.abdruck]
+                    .iter()
+                    .any(|t| lang(t))
+                || e.quelle
+                    .as_ref()
+                    .is_some_and(|q| q.titel.trim().is_empty() || lang(&q.titel) || lang(&q.stand))
+                || match &e.wert {
+                    Wert::Auflast(v) => !v.is_finite() || *v <= 0.,
+                    Wert::Material(t) | Wert::Nutzungskategorie(t) | Wert::OffeneFrage(t) => {
+                        t.trim().is_empty() || lang(t)
+                    }
+                    Wert::Tragfunktion(_) | Wert::Lagerung(_) => false,
+                }
+        };
+        if self.liste.len() > MAX_EINGABEN || self.liste.iter().any(ungueltig) {
+            return Err("Die übernommenen Eingaben für das Tragwerk sind unvollständig oder zu umfangreich.".into());
+        }
+        Ok(())
+    }
     pub fn zu(&self, key: &str, w: &Wert) -> Option<&Uebernommen> {
         self.liste
             .iter()
@@ -60,15 +89,31 @@ impl Tragwerksvorschlaege {
     }
 }
 
-/// Eine Übernahme mit dem Stand davor und danach. Zurücknehmen geht nur
-/// genau von diesem Stand aus.
-pub(super) struct Schritt {
-    pub vorher: Tragwerksvorschlaege,
-    pub nachher: Tragwerksvorschlaege,
-    /// Projektstand direkt nach der Übernahme.
-    pub revision: u64,
-    /// Die Übernahme hat auch belegte Tragangaben im Projekt geändert.
-    pub projekt: bool,
+/// STR-13: Übernommene Eingabe in Worten für die Übersicht im Projekt.
+pub(crate) struct Annahme {
+    pub bauteil: String,
+    pub wert: String,
+    pub herkunft: String,
+    pub gilt: bool,
+}
+pub(crate) fn annahmen(doc: &Doc, book: &Book) -> Vec<Annahme> {
+    let da = eingabe::teile(doc, book);
+    let liste = &book.tragwerksstand.annahmen.liste;
+    liste
+        .iter()
+        .map(|e| {
+            let t = da.iter().find(|t| t.key == e.bauteil);
+            Annahme {
+                bauteil: t.map_or_else(
+                    || format!("{} · nicht mehr im Plan", e.bauteil),
+                    |t| format!("{} · {}", t.titel, t.geschoss),
+                ),
+                wert: format!("{} {}", e.wert.name(), e.wert.text()),
+                herkunft: e.herkunft(),
+                gilt: e.gilt(&da),
+            }
+        })
+        .collect()
 }
 
 /// Was eine Übernahme ergibt, ohne etwas zu ändern.
@@ -78,24 +123,19 @@ pub(super) struct Folge {
     pub vorschlaege: Tragwerksvorschlaege,
     /// Bauteile mit neuer belegter Tragangabe.
     pub belegt: usize,
-    /// Neue oder geänderte Eingaben, die noch nicht im Projekt stehen.
-    pub sitzung: usize,
+    /// Neue oder geänderte Eingaben neben den Tragangaben.
+    pub eingaben: usize,
     /// Frühere Eingaben zu geänderten oder entfernten Bauteilen.
     pub veraltet: usize,
 }
 
-pub(super) fn anwenden(
-    doc: &Doc,
-    book: &Book,
-    alt: &Tragwerksvorschlaege,
-    da: &[Teil],
-    liste: &[Vorschlag],
-) -> R<Folge> {
+pub(super) fn anwenden(doc: &Doc, book: &Book, da: &[Teil], liste: &[Vorschlag]) -> R<Folge> {
+    let alt = &book.tragwerksstand.annahmen;
     let mut buch = book.clone();
     let mut neu = alt.clone();
     neu.liste.retain(|e| e.gilt(da));
     let veraltet = alt.liste.len() - neu.liste.len();
-    let (mut belegt, mut sitzung) = (0, 0);
+    let (mut belegt, mut eingaben) = (0, 0);
     for v in liste {
         if let (Wert::Tragfunktion(tragend), Some(q)) = (&v.wert, &v.quelle) {
             // Dieselbe Fachoperation wie von Hand.
@@ -148,7 +188,7 @@ pub(super) fn anwenden(
                 Some(x) => *x = e,
                 None => neu.liste.push(e),
             }
-            sitzung += 1;
+            eingaben += 1;
         }
     }
     if buch.tragangaben == book.tragangaben && neu == *alt {
@@ -158,7 +198,7 @@ pub(super) fn anwenden(
         tragangaben: buch.tragangaben,
         vorschlaege: neu,
         belegt,
-        sitzung,
+        eingaben,
         veraltet,
     })
 }

@@ -7,6 +7,7 @@ mod fachzeichen;
 mod module;
 mod rahmen;
 mod raum;
+pub mod sicherung; // STR-13
 use crate::{
     ansicht::Ansicht,
     anzeige::*,
@@ -102,6 +103,7 @@ pub struct App {
     /// Bereich, der im Fenster für diese Anwendung frei ist.
     flaeche: Rect,
     plansprung: Option<String>,
+    projektsprung: bool, // STR-13
     schmal: bool,
     details: bool,
     seite: Seite,
@@ -187,6 +189,7 @@ impl App {
             tasten: true,
             flaeche: c.screen_rect(),
             plansprung: None,
+            projektsprung: false, // STR-13
             seite,
             letzte: seite,
             details: false,

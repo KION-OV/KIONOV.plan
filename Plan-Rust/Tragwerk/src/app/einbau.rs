@@ -7,7 +7,8 @@ use std::sync::atomic::AtomicBool;
 
 /// Geprüftes Modell ohne Oberfläche. Es entsteht im Hintergrund und wandert
 /// danach in den Oberflächen-Thread.
-pub struct Gelesen(Plan);
+#[derive(Clone)] // STR-13
+pub struct Gelesen(pub(super) Plan);
 
 pub struct Arbeitsplatz {
     pub(super) app: App,
@@ -41,6 +42,39 @@ impl Arbeitsplatz {
         self.app.zeichnen(c);
         c.set_style(plan);
     }
+    /// STR-13, STR-15 · Stäbe und Stahlliste zum offenen Stand. `None` ohne
+    /// Bewehrungsentwurf. Ist das Gesamtsystem nicht bestätigt oder gehört ein
+    /// Bereich zu einem anderen Rechenstand, fehlen dessen Stäbe und ein
+    /// Hinweis nennt den Grund.
+    pub fn bewehrung(&self) -> Result<Option<bewehrung::Bewehrung>, String> {
+        let (p, s) = (&self.app.plan, &self.app.stand);
+        let Some(akte) = &s.bewehrung else {
+            return Ok(None);
+        };
+        let lauf = s.system.stand(p);
+        let mut b = akte.daten.bewehrung(&akte.plan(p)?, &lauf);
+        let hinweis = |text: String| bewehrung::schnittstelle::Hinweis {
+            bauteil: None,
+            text,
+        };
+        if s.system.bestaetigt != lauf {
+            b.staebe.clear();
+            b.hinweise.push(hinweis(
+                "Das Gesamtsystem ist für diesen Stand nicht bestätigt.".into(),
+            ));
+            return Ok(Some(b));
+        }
+        for bereich in bewehrung::Bereich::ALLE {
+            if !akte.passt_zu(s, p, bereich) {
+                b.staebe.retain(|t| t.bereich != bereich);
+                b.hinweise.push(hinweis(format!(
+                    "{} gehört zu einem anderen Rechenstand.",
+                    bereich.titel()
+                )));
+            }
+        }
+        Ok(Some(b))
+    }
     /// Seit dem letzten gesicherten Stand geändert.
     pub fn offen(&self) -> bool {
         self.app.offen()
@@ -56,6 +90,11 @@ impl Arbeitsplatz {
     /// „Im Plan zeigen“ wurde seit der letzten Abfrage gewählt.
     pub fn plansprung(&mut self) -> Option<String> {
         self.app.plansprung()
+    }
+    /// STR-13 · „Freigaben und Import“ wurde seit der letzten Abfrage
+    /// gewählt. Beides liegt im Projekt und gehört deshalb PLAN.
+    pub fn projektsprung(&mut self) -> bool {
+        std::mem::take(&mut self.app.projektsprung)
     }
     /// Letzten Arbeitsschritt im Tragwerk zurücknehmen oder wiederholen.
     pub fn verlauf_schritt(&mut self, wiederholen: bool) {

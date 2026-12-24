@@ -127,7 +127,7 @@ impl Plan {
         match l.fach.ruecknahme {
             Ruecknahme::Verlauf => {
                 let vorher = self.revision.current();
-                self.history(false);
+                self.projektschritt(false); // STR-13: auch bei offenem Tragwerk
                 if self.revision.current() == vorher {
                     return Err("Der Schritt ließ sich nicht zurücknehmen.".into());
                 }

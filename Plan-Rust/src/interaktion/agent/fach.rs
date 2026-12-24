@@ -131,9 +131,9 @@ fn einzelne_tragwerksangabe_abwaehlen_und_annehmen() {
     ui.klick(groesse, "Vorschlag 2");
     ui.klick(groesse, "Annehmen");
     assert_eq!(ui.letzte_karte(), Some(Zustand::Angenommen));
-    let liste = &ui.plan.tragwerksagent.vorschlaege.liste;
+    let liste = &ui.plan.book.tragwerksstand.annahmen.liste;
     assert_eq!(liste.len(), 1);
     assert_eq!(liste[0].bauteil, waende[0]);
     ui.klick(groesse, "Zurücknehmen");
-    assert!(ui.plan.tragwerksagent.vorschlaege.liste.is_empty());
+    assert!(ui.plan.book.tragwerksstand.annahmen.liste.is_empty());
 }

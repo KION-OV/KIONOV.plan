@@ -927,6 +927,10 @@ impl Plan {
             self.tragwerk.schritt(redo);
             return;
         }
+        self.projektschritt(redo)
+    }
+    /// STR-13: Schritt im Verlauf des Projekts, auch wenn das Tragwerk offen ist.
+    pub(crate) fn projektschritt(&mut self, redo: bool) {
         self.threshold.cancel();
         if self.proposal.is_some() {
             return;

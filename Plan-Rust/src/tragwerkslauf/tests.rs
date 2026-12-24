@@ -15,7 +15,7 @@ use serde_json::Value;
 const PROJEKT: &str = include_str!("../../Tragwerk/tests/referenzhaus/Projekt.json");
 const STRUCT: &str = include_str!("../../Tragwerk/tests/referenzhaus/STRUCT.json");
 
-fn referenzhaus() -> (Doc, Book) {
+pub(crate) fn referenzhaus() -> (Doc, Book) {
     let v: Value = serde_json::from_str(PROJEKT).unwrap();
     let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
     let zahl = |v: &Value| v.as_u64().unwrap() as u32;

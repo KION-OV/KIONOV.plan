@@ -66,7 +66,7 @@ struct Treppenart {
     form: Option<String>,
     ziel: Option<serde_json::Value>,
 }
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)] // STR-13: Deserialize
 pub struct Geschoss {
     pub kennung: String,
     pub ffb: f64,
