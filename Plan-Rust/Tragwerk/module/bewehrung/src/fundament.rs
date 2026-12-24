@@ -452,9 +452,11 @@ impl Eingabe {
 }
 
 impl Eingabe {
-    pub(crate) fn bild(&self, b: &mut crate::bild::Bild) {
+    pub(crate) fn bild(&self, p: &Plan, b: &mut crate::bild::Bild) {
         use crate::{bild::Lage, Bereich};
-        for f in &self.fundamente {
+        let stand = self.starten(p).unwrap_or_default();
+        for (i, f) in self.fundamente.iter().enumerate() {
+            b.bestaetigt = beleg(&f.pruefer) && stand.get(i).is_some_and(|s| *s == f.stand);
             match f.verlegen() {
                 Ok(q) => {
                     for r in &q.staebe {
@@ -462,7 +464,7 @@ impl Eingabe {
                             b.problem(&f.id, "Geometrie ohne zugehörige Position.");
                             continue;
                         };
-                        b.stab(
+                        if let Some(l) = b.stab(
                             &f.id,
                             Bereich::Fundamente,
                             format!("{} · {} · {}", p.pos, p.text, r.nummer),
@@ -475,7 +477,15 @@ impl Eingabe {
                             },
                             p.phi,
                             r.modell_m.clone(),
-                        );
+                        ) {
+                            l.zuschnitt(
+                                p.pos,
+                                &p.text,
+                                "",
+                                Some(p.einzeln_mm),
+                                Some(p.kg / p.anzahl.max(1) as f64),
+                            );
+                        }
                     }
                     for m in q.fehler.iter().take(2) {
                         b.problem(&f.id, m)

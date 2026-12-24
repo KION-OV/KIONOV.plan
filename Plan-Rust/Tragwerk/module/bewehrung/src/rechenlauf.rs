@@ -347,10 +347,11 @@ impl Lauf {
 }
 impl Formular {
     pub fn import_ui(&mut self, ui: &mut Ui, p: &Plan) {
-        if p.pfad.is_none() && !p.intern() {
+        if !p.gebunden() {
             return;
         }
         eframe::egui::CollapsingHeader::new("Gesamtlauf · Zuordnung und Schnittgrößen").open(self.vorschau.as_ref().map(|_|true)).show(ui,|ui|{
+ if p.offen(){crate::dateiwahl::gesamtlauf(ui);}else{
  ui.label("Dateipfad zum Bericht oder PLAN-Ergebnis und Modellkennung aus PLAN. Die Bewehrung wird separat eingegeben.");
  if ui.add(eframe::egui::TextEdit::singleline(&mut self.datei).hint_text("Bericht.json")).changed(){self.vorschau=None}
  if ui.add(eframe::egui::TextEdit::singleline(&mut self.modell).hint_text("Modellkennung")).changed(){self.vorschau=None}
@@ -364,6 +365,7 @@ impl Formular {
  Lauf::lesen(&b,p,&self.id,self.modell.trim())
  })();
  match ergebnis{Ok(l)=>{self.vorschau=Some(l);self.meldung.clear()},Err(e)=>{self.meldung=e;self.vorschau=None}}
+ }
  }
  ui.label(&self.meldung);
  if let Some(l)=&self.vorschau{
@@ -407,6 +409,14 @@ mod tests {
         let r = json!({"fixtureOnly":false,"source":b,"reviewed":true,"designApproved":false,"units":{"forces":"kN","moments":"kNm","axes":"XYZ","endForces":"A/B local N Vy Vz Mt My Mz"},"run":run,"cases":["G"],"results":[{"enden":[[1,2,3,4,5,6,7,8,9,10,11,12]]}],"bars":[[0,1,1,1,"T"]],"objectResults":[{"objectId":"T","role":"Tragend","sourceRevision":b.revision,"barIndices":[0],"run":run,"designApproved":false}],"memberResults":[{"memberId":"T","projectId":b.projekt_id,"modelId":"M","snapshotHash":snap,"revisionId":b.revision,"axisM":[[0,0,2.4],[6,0,2.4]],"offsetM":[0,0,0.12],"sectionM":[0.3,0.55],"elementIndices":[0],"run":run,"designApproved":false}]});
         let read = |v: &Value| Lauf::lesen(&serde_json::to_vec(v).unwrap(), &p, "T", "M");
         let l = read(&r).unwrap();
+        // STR-15: derselbe Stand aus dem Speicher von PLAN, ohne Datei.
+        let mut offen = p.clone();
+        offen.pfad = None;
+        assert!(offen.offen());
+        let bytes = serde_json::to_vec(&r).unwrap();
+        assert_eq!(Lauf::lesen(&bytes, &offen, "T", "M").unwrap(), l);
+        offen.bezug.digest = "c".repeat(64);
+        assert!(Lauf::lesen(&bytes, &offen, "T", "M").is_err());
         let mut stahl = r.clone();
         stahl["memberResults"][0]["steelSection"] = json!({"profile":"IPE 300"});
         assert!(read(&stahl).unwrap_err().contains("Stahlprofil"));

@@ -389,13 +389,6 @@ fn tabellen(p: &Projekt, dxf: bool) -> String {
 }
 pub(super) fn speichern(path: &Path, p: &Plan, v: &[Eingabe], q: &Projekt) -> R<()> {
     p.ausgabestand()?;
-    if let Some(datei) = &p.pfad {
-        let neu = Plan::oeffnen(datei, &std::sync::atomic::AtomicBool::new(false))?;
-        gilt(
-            neu.bezug == p.bezug,
-            "PLAN-Datei wurde geändert. Erneut öffnen.",
-        )?;
-    }
     gilt(
         q.ergebnisse.len() == v.len()
             && q.ergebnisse

@@ -425,11 +425,16 @@ pub(crate) fn bild(p: &Plan, felder: &[Feld], v: &[Eingabe], b: &mut crate::bild
     if v.is_empty() {
         return Ok(());
     }
+    // Die Rechnung setzt bestätigte Anschlüsse und Flächen voraus.
     let q = rechnen(p, felder, v)?;
+    b.bestaetigt = true;
     for (nr, ergebnis) in q.ergebnisse.into_iter().enumerate() {
+        let stahl = felder
+            .iter()
+            .find(|f| f.id == ergebnis.platte)
+            .map_or("", |f| f.stahl.as_str());
         for (i, a) in ergebnis.eisen.into_iter().enumerate() {
-            let alt = b.eisen.len();
-            b.stab(
+            let linie = b.stab(
                 &ergebnis.platte,
                 crate::Bereich::Flaechen,
                 format!(
@@ -444,7 +449,14 @@ pub(crate) fn bild(p: &Plan, felder: &[Feld], v: &[Eingabe], b: &mut crate::bild
                 a.d,
                 a.welt_m,
             );
-            if let Some(l) = b.eisen.get_mut(alt) {
+            if let Some(l) = linie {
+                l.zuschnitt(
+                    format!("A{}.{}", nr + 1, a.pos),
+                    &a.form,
+                    stahl,
+                    Some(a.mm),
+                    Some(a.kg),
+                );
                 l.liste = Some(nr);
                 l.partner = Some(ergebnis.wand.clone())
             }

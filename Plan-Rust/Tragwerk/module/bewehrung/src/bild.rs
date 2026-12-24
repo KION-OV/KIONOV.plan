@@ -12,7 +12,7 @@ pub enum Lage {
     Rand,
     Spannstahl,
 }
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Linie {
     pub teil: String,
     pub partner: Option<String>,
@@ -23,15 +23,60 @@ pub struct Linie {
     pub lage: Lage,
     pub d: f64,
     pub punkte_m: Vec<P>,
+    /// Positionsnummer der jeweiligen Stahlliste, ohne laufende Stabnummer.
+    pub marke: String,
+    pub form: String,
+    /// Bezeichnung aus den Eingaben. Leer heißt nicht festgelegt.
+    pub stahl: String,
+    pub laenge_mm: Option<f64>,
+    pub kg: Option<f64>,
+    /// Ein Stab kann aus mehreren Linien bestehen. Nur eine davon zählt.
+    pub stueck: bool,
+    /// Eingaben und Detail sind für genau diesen Stand bestätigt. Das ist
+    /// keine Bemessungs- oder Fertigungsfreigabe.
+    pub bestaetigt: bool,
+}
+impl Linie {
+    /// Listenwerte aus der Verlegung des Fachteils übernehmen.
+    pub(crate) fn zuschnitt(
+        &mut self,
+        marke: impl ToString,
+        form: &str,
+        stahl: &str,
+        laenge_mm: Option<f64>,
+        kg: Option<f64>,
+    ) {
+        self.marke = marke.to_string();
+        self.form = form.into();
+        self.stahl = stahl.trim().into();
+        self.laenge_mm = laenge_mm;
+        self.kg = kg;
+        self.stueck = true;
+    }
 }
 #[derive(Default, Debug)]
 pub struct Bild {
     pub eisen: Vec<Linie>,
     pub offen: Vec<String>,
+    /// Hinweise mit Kennung des Teils, für die Zuordnung in der Schnittstelle.
+    pub(crate) hinweise: Vec<(String, String)>,
+    pub(crate) gekuerzt: bool,
     segmente: usize,
+    /// Nur übernommene Entwürfe zeigen, keine offene Vorschau.
+    pub(crate) uebernommen: bool,
+    pub(crate) bestaetigt: bool,
 }
 impl Bild {
+    pub(crate) fn nur_uebernommen() -> Self {
+        Self {
+            uebernommen: true,
+            ..Default::default()
+        }
+    }
     pub(crate) fn problem(&mut self, teil: &str, hinweis: impl AsRef<str>) {
+        if self.hinweise.len() < 4096 {
+            self.hinweise.push((teil.into(), hinweis.as_ref().into()))
+        }
         if self.offen.len() < 80 {
             self.offen.push(format!("{teil} · {}", hinweis.as_ref()))
         }
@@ -44,9 +89,9 @@ impl Bild {
         lage: Lage,
         d: f64,
         mut punkte: Vec<P>,
-    ) {
+    ) -> Option<&mut Linie> {
         if self.segmente >= 300000 {
-            return;
+            return None;
         }
         punkte.dedup_by(|a, b| a.iter().zip(b.iter()).all(|(x, y)| (x - y).abs() < 1e-10));
         if teil.trim().is_empty()
@@ -58,15 +103,16 @@ impl Bild {
                 .any(|x| !x.is_finite() || x.abs() > 1e7)
         {
             self.problem(teil, format!("{position} · Lage oder Durchmesser offen."));
-            return;
+            return None;
         }
         self.segmente += punkte.len() - 1;
         if self.segmente >= 300000 {
+            self.gekuerzt = true;
             self.problem(
                 teil,
                 "Anzeigegrenze 300.000 Segmente erreicht. Darstellung unvollständig.",
             );
-            return;
+            return None;
         }
         self.eisen.push(Linie {
             partner: None,
@@ -77,13 +123,24 @@ impl Bild {
             lage,
             d,
             punkte_m: punkte,
-        })
+            marke: String::new(),
+            form: String::new(),
+            stahl: String::new(),
+            laenge_mm: None,
+            kg: None,
+            stueck: false,
+            bestaetigt: self.bestaetigt,
+        });
+        self.eisen.last_mut()
     }
 }
 impl Stand {
     pub fn bild(&self, p: &Plan, run: &str) -> Bild {
-        let mut b = Bild::default();
+        self.zeichnen(p, run, Bild::default())
+    }
+    pub(crate) fn zeichnen(&self, p: &Plan, run: &str, mut b: Bild) -> Bild {
         for z in Bereich::ALLE {
+            b.bestaetigt = false;
             if self.laeufe(z).iter().any(|x| *x != run) {
                 b.problem(
                     z.titel(),
@@ -94,7 +151,7 @@ impl Stand {
             match z {
                 Bereich::Traeger => {
                     for t in self.fach.alle() {
-                        if let Err(e) = crate::kollision::bild(t, &mut b) {
+                        if let Err(e) = crate::kollision::bild(t, &self.blatt.profil(t), &mut b) {
                             b.problem(&t.quelle.plan.member_id, e)
                         }
                     }
@@ -121,17 +178,17 @@ impl Stand {
                 }
                 Bereich::Fundamente => {
                     if let Some(v) = &self.fundament {
-                        v.bild(&mut b)
+                        v.bild(p, &mut b)
                     }
                 }
                 Bereich::Pfahlkopf => {
                     if let Some(v) = &self.pfahlkopf {
-                        v.bild(&mut b)
+                        v.bild(p, &mut b)
                     }
                 }
                 Bereich::Spannstahl => {
                     if let Some(v) = &self.spannstahl {
-                        v.bild(&mut b)
+                        v.bild(p, &mut b)
                     }
                 }
                 Bereich::Zugband => {

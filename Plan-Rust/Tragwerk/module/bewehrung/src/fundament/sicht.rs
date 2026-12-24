@@ -650,39 +650,39 @@ impl Sicht {
             .open(self.import.as_ref().map(|_| true))
             .default_open(v.is_none())
             .show(ui, |ui| {
-                let vorher = self.pfad.clone();
-                text(ui, "JSON-Datei", &mut self.pfad);
-                if self.pfad != vorher {
-                    self.import = None;
-                }
-                ui.horizontal_wrapped(|ui| {
-                    #[cfg(windows)]
-                    if ui.button("Datei auswählen").clicked() {
-                        if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("JSON", &["json"])
-                            .pick_file()
-                        {
-                            self.pfad = path.display().to_string();
-                            self.import = None;
-                        }
-                    }
-                    if ui.button("Zuordnung prüfen").clicked() {
+                if p.offen() {
+                    crate::dateiwahl::gesamtlauf(ui);
+                } else {
+                    let vorher = self.pfad.clone();
+                    text(ui, "JSON-Datei", &mut self.pfad);
+                    if self.pfad != vorher {
                         self.import = None;
-                        match eingang::datei(Path::new(self.pfad.trim()), p) {
-                            Ok(daten) => {
-                                self.meldung(
-                                    false,
-                                    format!(
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        if crate::dateiwahl::MOEGLICH && ui.button("Datei auswählen").clicked() {
+                            if let Some(path) = crate::dateiwahl::bericht() {
+                                self.pfad = path.display().to_string();
+                                self.import = None;
+                            }
+                        }
+                        if ui.button("Zuordnung prüfen").clicked() {
+                            self.import = None;
+                            match eingang::datei(Path::new(self.pfad.trim()), p) {
+                                Ok(daten) => {
+                                    self.meldung(
+                                        false,
+                                        format!(
                                         "{} Fundamente für die aktuelle PLAN-Revision verfügbar.",
                                         daten.fundamente.len()
                                     ),
-                                );
-                                self.import = Some(daten)
+                                    );
+                                    self.import = Some(daten)
+                                }
+                                Err(m) => self.meldung(true, m),
                             }
-                            Err(m) => self.meldung(true, m),
                         }
-                    }
-                });
+                    });
+                }
                 if let Some(d) = self.import.as_ref() {
                     for f in &d.fundamente {
                         ui.label(format!(
@@ -777,16 +777,14 @@ impl Sicht {
         text(ui, "Neue HTML- oder JSON-Datei", &mut self.ziel);
         let mut sichern = false;
         ui.horizontal_wrapped(|ui| {
-            #[cfg(windows)]
             for ext in ["html", "json"] {
-                if ui
-                    .button(format!("{} wählen", ext.to_ascii_uppercase()))
-                    .clicked()
+                if crate::dateiwahl::MOEGLICH
+                    && ui
+                        .button(format!("{} wählen", ext.to_ascii_uppercase()))
+                        .clicked()
                 {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .add_filter(ext, &[ext])
-                        .set_file_name(format!("Fundamentplan.{ext}"))
-                        .save_file()
+                    if let Some(path) =
+                        crate::dateiwahl::ausgabe(&format!("Fundamentplan.{ext}"), &[(ext, ext)])
                     {
                         self.ziel = path.display().to_string();
                     }

@@ -1,8 +1,10 @@
-//! Eingaben kommen entweder aus dem mitgelieferten Teststand oder aus genau einer .kplan.
+//! In KIONOV.plan kommt das Modell als Abbild aus dem Speicher, siehe [`Plan::lesen`].
+//! Eine .kplan lesen nur noch das Prüfwerkzeug und die Tests.
 //! Das Original wird nie als Fachentwurf verwendet oder verändert.
 use crate::kplan;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -50,8 +52,22 @@ impl Bauteil {
         format!("{} · {}", self.art, self.token)
     }
 }
+/// STR-16 · Eine Zeile der PLAN-Objekttabelle, geliehen aus dem Abbild der
+/// Bibliothek. Aufbau wie `ansicht3d::plan::Zeile`.
+#[derive(Clone, Copy, Debug)]
+pub struct Zeile<'a> {
+    pub token: &'a str,
+    pub geschoss: u32,
+    pub lokal: u32,
+    pub klasse: &'a str,
+    pub wand: Option<&'a str>,
+    pub daten: &'a [u8],
+}
 pub struct Plan {
     pub datei: Option<std::path::PathBuf>,
+    /// Das Modell stammt aus dem offenen PLAN-Projekt. Ob der Stand noch gilt,
+    /// prüft die Bibliothek am gemeinsamen [`Bezug`].
+    pub uebergeben: bool,
     pub name: String,
     pub bezug: Bezug,
     pub teile: Vec<Bauteil>,
@@ -60,6 +76,8 @@ pub struct Plan {
 }
 #[derive(Deserialize)]
 struct Header {
+    #[serde(rename = "lengthUnit")]
+    einheit: Option<String>,
     #[serde(default)]
     other: Vec<raum::Eintrag>,
     book: Book,
@@ -101,6 +119,13 @@ struct Element {
 }
 fn art(klasse: &str) -> (&str, &str) {
     match klasse {
+        "SLAB" => ("slab", "Decke"),
+        "COLUMN" => ("column", "Stütze"),
+        "BEAM" => ("beam", "Träger"),
+        "FOUNDATION" => ("foundation", "Gründung"),
+        "ROOF" => ("roof", "Dach"),
+        "OPENING" => ("opening", "Öffnung"),
+        "CORE" => ("core", "Kern"),
         "WALL" => ("wall", "Wand"),
         "DOOR" => ("door", "Tür"),
         "WINDOW" => ("window", "Fenster"),
@@ -117,6 +142,7 @@ impl Plan {
     pub fn lokal(id: String, name: String) -> Self {
         Self {
             datei: None,
+            uebergeben: false,
             name,
             bezug: Bezug {
                 digest: crate::anschluss::hash(&id),
@@ -143,10 +169,14 @@ impl Plan {
         )
     }
     pub fn eigen(&self) -> bool {
-        !self.bezug.beispiel && self.datei.is_none() && self.bezug.projekt_id.starts_with("timber-")
+        !self.bezug.beispiel && !self.gebunden() && self.bezug.projekt_id.starts_with("timber-")
+    }
+    /// Teile lassen sich PLAN-Objekten zuordnen.
+    pub fn gebunden(&self) -> bool {
+        self.uebergeben || self.datei.is_some()
     }
     pub fn aktuell(&self) -> Result<(), String> {
-        if self.eigen() {
+        if self.uebergeben || self.eigen() {
             return Ok(());
         }
         let path = self.datei.as_ref().ok_or("Keine bestätigte Quelle.")?;
@@ -204,6 +234,7 @@ impl Plan {
         }
         Self {
             datei: None,
+            uebergeben: false,
             name: "Campus Lindenhof".into(),
             bezug: Bezug {
                 projekt_id: d["base"]["projectId"].as_str().unwrap().into(),
@@ -218,8 +249,38 @@ impl Plan {
     }
     pub fn oeffnen(path: &Path, stop: &AtomicBool) -> Result<Self, String> {
         let (bild, rev) = kplan::load(path, stop)?;
-        let h: Header = serde_json::from_slice(&bild.project)
-            .map_err(|e| format!("Projektkopf unbekannt. {e}"))?;
+        let zeilen = bild.rows.iter().map(|(token, r)| Zeile {
+            token,
+            geschoss: r.floor,
+            lokal: r.local,
+            klasse: &r.class,
+            wand: r.host.as_deref(),
+            daten: &r.payload,
+        });
+        let mut p = Self::lesen(&bild.project, zeilen, rev.number, &rev.digest, stop)?;
+        p.datei = Some(path.to_owned());
+        p.uebergeben = false;
+        Ok(p)
+    }
+    /// STR-16 · Liest den offenen Stand aus PLAN. Es entsteht keine Datei.
+    pub fn lesen<'a>(
+        projekt: &[u8],
+        zeilen: impl IntoIterator<Item = Zeile<'a>>,
+        nummer: u64,
+        digest: &str,
+        stop: &AtomicBool,
+    ) -> Result<Self, String> {
+        let mut rows = BTreeMap::new();
+        for z in zeilen {
+            if rows.insert(z.token, z).is_some() {
+                return Err(format!("PLAN-Kennung {} ist doppelt vergeben.", z.token));
+            }
+        }
+        let h: Header =
+            serde_json::from_slice(projekt).map_err(|e| format!("Projektkopf unbekannt. {e}"))?;
+        if h.einheit.as_deref().is_some_and(|e| e != "m") {
+            return Err("Die Holzwerkplanung erwartet PLAN-Maße in Metern.".into());
+        }
         let n = h.levels.len();
         if !(1..=512).contains(&n) || h.book.meta.uid.trim().is_empty() {
             return Err("Projekt- oder Geschosskennung fehlt.".into());
@@ -252,19 +313,20 @@ impl Plan {
             }
         }
         let mut wandobjekte = vec![];
-        let mut teile = Vec::with_capacity(bild.rows.len());
-        for (token, row) in &bild.rows {
+        let mut teile = Vec::with_capacity(rows.len());
+        for (&token, row) in &rows {
             if stop.load(Ordering::Relaxed) {
                 return Err("Öffnen abgebrochen.".into());
             }
-            let e = serde_json::from_slice::<Teil>(&row.payload)
+            let e = serde_json::from_slice::<Teil>(row.daten)
                 .map_err(|err| format!("Objekt {token} ist unlesbar. {err}"))?
                 .item;
-            let (kind, typ) = art(&row.class);
-            if kind.is_empty()
-                || kind != e.kind
-                || row.local != e.id
-                || !ids.remove(&(row.floor as usize, row.local))
+            let (kind, typ) = art(row.klasse);
+            // Fremde Klassen bleiben wie in der Bibliothek als Bezug erhalten.
+            if (!kind.is_empty() && kind != e.kind)
+                || (kind.is_empty() && !row.klasse.eq_ignore_ascii_case(&e.kind))
+                || row.lokal != e.id
+                || !ids.remove(&(row.geschoss as usize, row.lokal))
                 || [e.a.x, e.a.y, e.b.x, e.b.y, e.height, e.thick]
                     .iter()
                     .any(|v| !v.is_finite() || v.abs() > 100_000.)
@@ -275,26 +337,29 @@ impl Plan {
             }
             if matches!(kind, "door" | "window") {
                 let wall = row
-                    .host
-                    .as_ref()
-                    .and_then(|k| bild.rows.get(k))
+                    .wand
+                    .and_then(|k| rows.get(k))
                     .ok_or_else(|| format!("Wand fehlt für {token}."))?;
-                if wall.floor != row.floor || wall.class != "WALL" || wall.local != e.host {
+                if wall.geschoss != row.geschoss || wall.klasse != "WALL" || wall.lokal != e.host {
                     return Err(format!("Widersprüchliche Wand für {token}."));
                 }
             }
             if matches!(kind, "wall" | "window" | "door") {
-                wandobjekte.push((e.id, token.clone()));
+                wandobjekte.push((e.id, token.to_owned()));
             }
             teile.push(Bauteil {
-                token: token.clone(),
-                art: typ.into(),
-                geschoss: row.floor as usize,
+                token: token.to_owned(),
+                art: if kind.is_empty() {
+                    format!("Unbekannt · {}", row.klasse)
+                } else {
+                    typ.into()
+                },
+                geschoss: row.geschoss as usize,
                 a: e.a,
                 b: e.b,
                 dicke: e.thick,
                 hoehe: e.height,
-                bezug: row.host.clone(),
+                bezug: row.wand.map(str::to_owned),
                 raum: Default::default(),
                 sill: e.sill,
             })
@@ -324,12 +389,13 @@ impl Plan {
         )?;
         let meta = h.book.meta;
         Ok(Self {
-            datei: Some(path.to_owned()),
+            datei: None,
+            uebergeben: true,
             name: meta.project,
             bezug: Bezug {
                 projekt_id: meta.uid,
-                revision: format!("{} · Stand {}", meta.revision, rev.number),
-                digest: rev.digest,
+                revision: format!("{} · Stand {}", meta.revision, nummer),
+                digest: digest.to_owned(),
                 beispiel: false,
             },
             ebenen,

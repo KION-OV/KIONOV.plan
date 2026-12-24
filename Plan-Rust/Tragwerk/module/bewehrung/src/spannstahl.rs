@@ -383,9 +383,10 @@ impl Eingabe {
 }
 
 impl Eingabe {
-    pub(crate) fn bild(&self, b: &mut crate::bild::Bild) {
+    pub(crate) fn bild(&self, p: &Plan, b: &mut crate::bild::Bild) {
         use crate::{bild::Lage, Bereich};
         for f in &self.liste {
+            b.bestaetigt = f.stand == f.key(p);
             let k = &f.kern;
             let Some(r) = &f.quelle else {
                 b.problem(&k.id, "Spannträger ohne räumliche Zuordnung.");
@@ -416,7 +417,7 @@ impl Eingabe {
                 b.problem(&k.id, e)
             }
             for r in q.pos {
-                b.stab(
+                if let Some(l) = b.stab(
                     &k.id,
                     Bereich::Spannstahl,
                     format!("{} · {}", r.nr, r.art),
@@ -427,7 +428,16 @@ impl Eingabe {
                     },
                     r.d,
                     r.achse.into_iter().map(ort).collect(),
-                )
+                ) {
+                    // Eine Stahlsorte ist hier nicht getrennt erfasst.
+                    l.zuschnitt(
+                        &r.nr,
+                        &format!("{} · {}", r.art, r.text),
+                        "",
+                        Some(r.laenge),
+                        Some(r.kg),
+                    );
+                }
             }
             for m in q.fehler.iter().take(2) {
                 b.problem(&k.id, m)

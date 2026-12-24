@@ -204,7 +204,6 @@ fn dxf(v: &Eingabe, es: &[Ergebnis]) -> String {
 fn geprueft(p: &Plan, v: &Eingabe) -> R<Vec<Ergebnis>> {
     p.ausgabestand()?;
     v.pruefen(p)?;
-    eingang::aktuell(p)?;
     let mut es = vec![];
     for s in &v.liste {
         let e = s.rechnen(p)?;

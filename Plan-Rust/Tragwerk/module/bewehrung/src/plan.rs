@@ -1,4 +1,6 @@
-//! Eigene Träger, Teststand und schreibgeschützte PLAN-Dateien haben getrennte Quellen.
+//! Eigene Träger, Teststand und PLAN-Modell haben getrennte Quellen.
+//! Im eingebauten Betrieb kommt das Modell aus dem Speicher von PLAN. Die
+//! schreibgeschützte Projektdatei dient nur noch Tests und Prüfwerkzeug.
 //! Das Original wird nie als Fachentwurf verwendet oder verändert.
 use crate::kplan;
 #[path = "hoehe.rs"]
@@ -8,6 +10,7 @@ mod planmass;
 use hoehe::*;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -114,6 +117,16 @@ impl Koerper {
         }
         teile
     }
+}
+/// Eine Objektzeile des offenen PLAN-Stands. Sie leiht sich die Daten nur aus.
+#[derive(Clone, Copy, Debug)]
+pub struct Zeile<'a> {
+    pub token: &'a str,
+    pub geschoss: u32,
+    pub lokal: u32,
+    pub klasse: &'a str,
+    pub wand: Option<&'a str>,
+    pub daten: &'a [u8],
 }
 #[derive(Clone)]
 pub struct Plan {
@@ -336,10 +349,56 @@ impl Plan {
             aktiv: 0,
         }
     }
+    /// Prüfwerkzeug und Tests. Im eingebauten Betrieb gilt [`Plan::lesen`].
     pub fn oeffnen(path: &Path, stop: &AtomicBool) -> Result<Self, String> {
         let (bild, rev) = kplan::load(path, stop)?;
-        let mut h: Header = serde_json::from_slice(&bild.project)
-            .map_err(|e| format!("Projektkopf unbekannt. {e}"))?;
+        let mut p = Self::uebernehmen(
+            &bild.project,
+            bild.rows.iter().map(|(token, r)| Zeile {
+                token,
+                geschoss: r.floor,
+                lokal: r.local,
+                klasse: &r.class,
+                wand: r.host.as_deref(),
+                daten: &r.payload,
+            }),
+            rev.number,
+            &rev.digest,
+            stop,
+        )?;
+        p.pfad = Some(path.to_owned());
+        Ok(p)
+    }
+    /// Liest den offenen Stand aus dem Speicher von PLAN. Es entsteht keine
+    /// Datei. Prüfungen und Ergebnis sind dieselben wie bei `oeffnen`.
+    pub fn lesen<'a>(
+        project: &[u8],
+        zeilen: impl IntoIterator<Item = Zeile<'a>>,
+        nummer: u64,
+        digest: &str,
+        stop: &AtomicBool,
+    ) -> Result<Self, String> {
+        let p = Self::uebernehmen(project, zeilen, nummer, digest, stop)?;
+        if !p.offen() {
+            return Err("Projektkennung oder Prüfwert gehört nicht zu einem PLAN-Modell.".into());
+        }
+        Ok(p)
+    }
+    fn uebernehmen<'a>(
+        project: &[u8],
+        zeilen: impl IntoIterator<Item = Zeile<'a>>,
+        nummer: u64,
+        digest: &str,
+        stop: &AtomicBool,
+    ) -> Result<Self, String> {
+        let mut rows = BTreeMap::new();
+        for z in zeilen {
+            if rows.insert(z.token, z).is_some() {
+                return Err(format!("Doppelte Objektkennung {}.", z.token));
+            }
+        }
+        let mut h: Header =
+            serde_json::from_slice(project).map_err(|e| format!("Projektkopf unbekannt. {e}"))?;
         let mass = planmass::normalisieren(&mut h)?;
         let n = h.levels.len();
         if !(1..=512).contains(&n) || h.book.meta.uid.trim().is_empty() {
@@ -349,7 +408,7 @@ impl Plan {
             h.book.house.as_ref(),
             h.other.as_deref(),
             n,
-            bild.rows.keys().cloned().collect(),
+            rows.keys().map(|k| k.to_string()).collect(),
         )?;
         let mut koerper = Vec::new();
         if let Some(liste) = h.book.decken.get("liste") {
@@ -390,19 +449,18 @@ impl Plan {
         let mut sonder = std::collections::BTreeSet::new();
         if let Some(forms) = h.book.volumes.get("forms") {
             for (key, v) in forms.as_object().ok_or("BIM-10 · Wandprofile unlesbar.")? {
-                let mut passend = bild
-                    .rows
+                let mut passend = rows
                     .iter()
-                    .filter(|(_, r)| r.class == "WALL" && r.local.to_string() == *key);
+                    .filter(|(_, r)| r.klasse == "WALL" && r.lokal.to_string() == *key);
                 let (token, row) = passend.next().ok_or("BIM-10 · Wand-ID ohne Zuordnung.")?;
                 if passend.next().is_some() {
                     return Err(format!(
                         "BIM-10 · Wand {key} geschossübergreifend mehrdeutig."
                     ));
                 }
-                sonder.insert(token.clone());
+                sonder.insert(token.to_string());
                 let teil: Teil =
-                    serde_json::from_slice(&row.payload).map_err(|_| "Wanddaten fehlen.")?;
+                    serde_json::from_slice(row.daten).map_err(|_| "Wanddaten fehlen.")?;
                 let e = planmass::element(teil.item, mass)?;
                 let wand = Wand {
                     a: e.a,
@@ -411,7 +469,7 @@ impl Plan {
                     hoehe: e.height,
                     loecher: vec![],
                 };
-                koerper.push(Koerper{bezug:token.clone(),wand:Some(wand),token:Some(token.clone()),info:format!("BIM-10 · Wand {token} · Ebene {} · Sonderprofil, Achse nur zur Orientierung",row.floor),daten:v.clone(),ebene:row.floor as usize});
+                koerper.push(Koerper{bezug:token.to_string(),wand:Some(wand),token:Some(token.to_string()),info:format!("BIM-10 · Wand {token} · Ebene {} · Sonderprofil, Achse nur zur Orientierung",row.geschoss),daten:v.clone(),ebene:row.geschoss as usize});
             }
         }
         let (aktiv, datum) = h
@@ -443,20 +501,22 @@ impl Plan {
                 }
             }
         }
-        let mut teile = Vec::with_capacity(bild.rows.len());
-        for (token, row) in &bild.rows {
+        let mut teile = Vec::with_capacity(rows.len());
+        for (token, row) in &rows {
             if stop.load(Ordering::Relaxed) {
                 return Err("Öffnen abgebrochen.".into());
             }
-            let e = serde_json::from_slice::<Teil>(&row.payload)
+            let e = serde_json::from_slice::<Teil>(row.daten)
                 .map_err(|err| format!("Objekt {token} ist unlesbar. {err}"))?
                 .item;
             let e = planmass::element(e, mass)?;
-            let (kind, typ) = art(&row.class);
-            if kind.is_empty()
-                || kind != e.kind
-                || row.local != e.id
-                || !ids.remove(&(row.floor as usize, row.local))
+            let (kind, typ) = art(row.klasse);
+            // Neue PLAN-Klassen bleiben als unbekanntes Bauteil sichtbar. Sie
+            // sperren das Projekt nicht und werden nie bewehrt.
+            if (!kind.is_empty() && kind != e.kind)
+                || (kind.is_empty() && !row.klasse.eq_ignore_ascii_case(&e.kind))
+                || row.lokal != e.id
+                || !ids.remove(&(row.geschoss as usize, row.lokal))
                 || [e.a.x, e.a.y, e.b.x, e.b.y, e.height, e.thick]
                     .iter()
                     .any(|v| !v.is_finite() || v.abs() > 100_000.)
@@ -467,17 +527,16 @@ impl Plan {
             }
             if matches!(kind, "door" | "window") {
                 let wall = row
-                    .host
-                    .as_ref()
-                    .and_then(|k| bild.rows.get(k))
+                    .wand
+                    .and_then(|k| rows.get(k))
                     .ok_or_else(|| format!("Wand fehlt für {token}."))?;
                 if let Some(w) = koerper
                     .iter_mut()
-                    .find(|k| k.token == row.host)
+                    .find(|k| k.token.as_deref() == row.wand)
                     .and_then(|k| k.wand.as_mut())
                 {
                     w.loecher.push(Loch {
-                        token: token.clone(),
+                        token: token.to_string(),
                         id: e.id,
                         a: e.a,
                         b: e.b,
@@ -485,23 +544,25 @@ impl Plan {
                         hoehe: e.height,
                     });
                 }
-                if wall.floor != row.floor || wall.class != "WALL" || wall.local != e.host {
+                if wall.geschoss != row.geschoss || wall.klasse != "WALL" || wall.lokal != e.host {
                     return Err(format!("Widersprüchliche Wand für {token}."));
                 }
             }
             teile.push(Bauteil {
-                token: token.clone(),
-                art: if sonder.contains(token) {
+                token: token.to_string(),
+                art: if sonder.contains(*token) {
                     "Sonderwand · Bezugsachse".into()
+                } else if kind.is_empty() {
+                    format!("Unbekannt · {}", row.klasse)
                 } else {
                     typ.into()
                 },
-                geschoss: row.floor as usize,
+                geschoss: row.geschoss as usize,
                 a: e.a,
                 b: e.b,
                 dicke: e.thick,
                 hoehe: e.height,
-                bezug: row.host.clone(),
+                bezug: row.wand.map(str::to_owned),
             })
         }
         if !ids.is_empty() {
@@ -516,14 +577,14 @@ impl Plan {
         Ok(Self {
             koerper,
             ausgabesperre: false,
-            pfad: Some(path.to_owned()),
+            pfad: None,
             modell: h.modell,
             revision_id: meta.revision.clone(),
             name: meta.project,
             bezug: Bezug {
                 projekt_id: meta.uid,
-                revision: format!("{} · Stand {}", meta.revision, rev.number),
-                digest: rev.digest,
+                revision: format!("{} · Stand {nummer}", meta.revision),
+                digest: digest.into(),
                 beispiel: false,
             },
             hoehen,

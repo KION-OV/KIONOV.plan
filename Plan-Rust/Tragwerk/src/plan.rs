@@ -49,6 +49,8 @@ pub struct Plan {
     pub name: String,
     pub modell: Option<String>,
     pub pfad: Option<std::path::PathBuf>,
+    /// STR-16 · Das gelesene Modell. Die Fachmodule lesen daraus dieselbe Revision.
+    pub bild: Option<std::sync::Arc<crate::Abbild>>,
     pub bezug: Bezug,
     /// STR-13: Der wirklich gelesene Stand, wenn er vom fachlich gültigen
     /// `bezug` abweicht. Nur der Abgleich setzt ihn, nachdem er für das
@@ -168,6 +170,7 @@ impl Plan {
             modell: None,
             pfad: None,
             gelesen: None,
+            bild: None,
             bezug,
             teile: vec![],
             geschosse: Vec::new(),
@@ -256,6 +259,7 @@ impl Plan {
             modell: d["base"]["modelId"].as_str().map(String::from),
             pfad: None,
             gelesen: None,
+            bild: None,
             name: "Campus Lindenhof".into(),
             bezug: Bezug {
                 projekt_id: d["base"]["projectId"].as_str().unwrap().into(),
@@ -487,6 +491,7 @@ impl Plan {
             modell: h.modell,
             pfad: None,
             gelesen: None,
+            bild: Some(std::sync::Arc::new(bild.clone())),
             name: meta.project,
             bezug: Bezug {
                 projekt_id: meta.uid,

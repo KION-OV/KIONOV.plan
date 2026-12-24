@@ -387,3 +387,127 @@ fn entwuerfe_aus_rebar_und_timber_gehen_nicht_verloren() {
     let e = importieren(&b, &geaendert, Some(&vorhanden), &lauf()).unwrap_err();
     assert!(e.contains("abgleichen"));
 }
+
+/// Bewehrung und Holzwerk am Referenzhaus, gebunden an den offenen Stand.
+fn mit_fachakten(h: &Haus) -> Arbeitsplatz {
+    use crate::module::{Eisen, Holz};
+    let mut a = entworfen(h);
+    let app = &mut a.app;
+    let eisen = Eisen::anlegen(&app.plan, &app.stand, None).unwrap();
+    let holz = Holz::anlegen(&app.plan, &app.stand.system, None).unwrap();
+    app.stand.bewehrung = Some(std::sync::Arc::new(eisen));
+    app.stand.holzwerk = Some(std::sync::Arc::new(holz));
+    a
+}
+/// Das Modell, wie es Bewehrung und Holzwerk für diesen Stand lesen.
+fn fachplaene(a: &Arbeitsplatz) -> Result<(bewehrung::Plan, holzwerk::Plan), String> {
+    let (p, s) = (&a.app.plan, &a.app.stand);
+    Ok((
+        s.bewehrung.as_ref().unwrap().plan(p)?,
+        s.holzwerk.as_ref().unwrap().plan(p)?,
+    ))
+}
+
+/// Richtung 1: Eine Änderung ohne Bezug zum Tragwerk ist keine fremde Revision.
+#[test]
+fn fachmodule_lesen_neues_modell_und_behalten_gueltigen_bezug() {
+    let h = Haus::neu();
+    let mut a = mit_fachakten(&h);
+    let (stand, bezug) = (a.app.stand.clone(), a.app.plan.bezug.clone());
+    let neu = Haus::neu().mass().meta("revision", "B").bild();
+    assert!(a.abgleichen(&neu, &lauf()).unwrap().modell_gleich);
+    assert_eq!(a.app.stand, stand);
+    let (eisen, holz) = fachplaene(&a).unwrap();
+    // Gelesen ist das neue Modell mit der Maßkette, gültig bleibt der alte Stand.
+    assert_eq!(a.app.plan.bild.as_ref().unwrap().digest, neu.digest);
+    assert!(holz.index("mass-neu").is_some());
+    assert_eq!(eisen.bezug.digest, bezug.digest);
+    assert_eq!(holz.bezug.digest, bezug.digest);
+    assert_eq!(eisen.bezug.revision, bezug.revision);
+    assert_eq!(eisen.revision_id, "A");
+    // Dasselbe nach Speichern und Öffnen im neuen Modell, auch vor dem Abgleich.
+    let daten = a.stand().unwrap();
+    let mut b = Arbeitsplatz::neu(&Context::default(), &neu, &lauf()).unwrap();
+    b.laden(&daten).unwrap();
+    assert!(fachplaene(&b).is_ok());
+    assert!(b.abgleichen(&neu, &lauf()).unwrap().modell_gleich);
+    assert_eq!(b.app.plan.gelesen, a.app.plan.gelesen);
+    assert!(fachplaene(&b).is_ok());
+}
+
+/// Richtung 2: Fremde und veraltete Modelle gehen nie durch.
+#[test]
+fn fachmodule_lehnen_fremdes_und_veraltetes_modell_ab() {
+    let h = Haus::neu();
+    let mut a = mit_fachakten(&h);
+    a.abgleichen(&Haus::neu().mass().bild(), &lauf()).unwrap();
+    let (stand, plan) = (a.app.stand.clone(), a.app.plan.clone());
+    let abgelehnt = |p: &Plan| {
+        stand.bewehrung.as_ref().unwrap().plan(p).is_err()
+            && stand.holzwerk.as_ref().unwrap().plan(p).is_err()
+    };
+    assert!(stand.bewehrung.as_ref().unwrap().plan(&plan).is_ok());
+    assert!(stand.holzwerk.as_ref().unwrap().plan(&plan).is_ok());
+    for bild in [
+        Haus::neu().dicke(WAND, 0.5).bild(),
+        Haus::neu().meta("uid", "K-fremd").bild(),
+        h.bild(),
+    ] {
+        // Ein anderes Modell untergeschoben, ohne Abgleich.
+        let mut p = plan.clone();
+        p.bild = Some(std::sync::Arc::new(bild));
+        assert!(abgelehnt(&p));
+    }
+    // Ohne den Vermerk des Abgleichs passt das neue Modell nicht zum Bezug.
+    let mut p = plan.clone();
+    p.gelesen = None;
+    assert!(abgelehnt(&p));
+    // Die alte Akte passt nicht zu einem neu gelesenen, geänderten Modell.
+    let geaendert = Haus::neu().dicke(WAND, 0.5);
+    assert!(abgelehnt(&Plan::lesen(&geaendert.bild(), &lauf()).unwrap()));
+    // Ein gesicherter Stand zu einem anderen Modell gibt nichts frei, bis er
+    // abgeglichen ist. Danach gilt der neue Bezug.
+    let daten = a.stand().unwrap();
+    let mut b = platz(&geaendert);
+    b.laden(&daten).unwrap();
+    assert!(fachplaene(&b).unwrap_err().contains("abgleichen"));
+    b.abgleichen(&geaendert.bild(), &lauf()).unwrap();
+    let (eisen, holz) = fachplaene(&b).unwrap();
+    assert_eq!(eisen.bezug.digest, geaendert.bild().digest);
+    assert_eq!(holz.bezug.digest, geaendert.bild().digest);
+}
+
+/// Bewehrung und Holzwerk halten ein übergebenes Modell immer für gültig.
+/// Nach jedem Abgleich müssen ihre Ansichten deshalb neu entstehen.
+#[test]
+fn abgleich_verwirft_die_geladenen_fachansichten() {
+    let h = Haus::neu();
+    for neu in [Haus::neu().mass(), Haus::neu().dicke(WAND, 0.5)] {
+        let mut a = mit_fachakten(&h);
+        let (eisen, holz) = fachplaene(&a).unwrap();
+        a.app.module.eisen = Some(Box::new(bewehrung::Sicht::neu(eisen)));
+        a.app.module.holz = Some(Box::new(holzwerk::Sicht::neu(holz)));
+        a.abgleichen(&neu.bild(), &lauf()).unwrap();
+        assert!(a.app.module.eisen.is_none() && a.app.module.holz.is_none());
+    }
+}
+
+/// Ohne Bestätigung des Gesamtsystems liefert die Abfrage keine Stäbe.
+#[test]
+fn bewehrung_fuer_plan_nennt_den_rechenstand() {
+    let h = Haus::neu();
+    assert!(entworfen(&h).bewehrung().unwrap().is_none());
+    let mut a = mit_fachakten(&h);
+    let offen = |b: &bewehrung::Bewehrung| {
+        b.hinweise
+            .iter()
+            .any(|h| h.text.contains("nicht bestätigt"))
+    };
+    let b = a.bewehrung().unwrap().unwrap();
+    assert_eq!(b.lauf, a.app.stand.system.stand(&a.app.plan));
+    assert!(!offen(&b));
+    a.abgleichen(&Haus::neu().dicke(WAND, 0.5).bild(), &lauf())
+        .unwrap();
+    let b = a.bewehrung().unwrap().unwrap();
+    assert!(b.staebe.is_empty() && offen(&b));
+}

@@ -323,3 +323,77 @@ fn geschosse_und_details_als_gemeinsamer_entwurf() {
         key
     );
 }
+
+/// STR-16 · Im eingebauten Betrieb liest die Werkplanung dasselbe Modell wie
+/// das Tragwerk, ohne eine Datei anzulegen oder zu öffnen.
+#[test]
+fn holzwerk_liest_das_modell_aus_dem_speicher() {
+    let bild = |breite: &str, nummer: u64| {
+        crate::Abbild {
+        project: br#"{"lengthUnit":"m","book":{"meta":{"project":"Speicherprobe","uid":"SPEICHER-1","revision":"D"}},"levels":[[1]],"other":[]}"#.to_vec(),
+        rows: [(
+            "item/1".to_owned(),
+            crate::Zeile {
+                floor: 0,
+                local: 1,
+                class: "WALL".into(),
+                host: None,
+                payload: format!(r#"{{"item":{{"id":1,"kind":"wall","a":{{"x":1.0,"y":0.0}},"b":{{"x":{breite},"y":0.0}},"thick":0.24,"height":3.0,"sill":0.0,"host":0}}}}"#).into_bytes(),
+            },
+        )]
+        .into(),
+        nummer,
+        digest: format!("{nummer:064}"),
+    }
+    };
+    let stop = AtomicBool::new(false);
+    let p = Plan::lesen(&bild("5.5", 1), &stop).unwrap();
+    assert!(p.pfad.is_none() && !p.lokal());
+    let s = Stand::neu(&p);
+    let mut h = Holz::anlegen(&p, &s.system, None).unwrap();
+    let modell = h.plan(&p).unwrap();
+    assert!(modell.uebergeben && modell.datei.is_none());
+    assert_eq!(modell.bezug.digest, p.bezug.digest);
+    assert_eq!(modell.teile.len(), p.teile.len());
+    assert!(modell.index("item/1").is_some());
+
+    // Ein neuer Modellstand passt erst nach dem Abgleich wieder.
+    let neu = Plan::lesen(&bild("6.5", 2), &stop).unwrap();
+    assert!(h.plan(&neu).is_err());
+    h.quelle = neu.bezug.clone();
+    assert_eq!(h.plan(&neu).unwrap().bezug.digest, neu.bezug.digest);
+}
+
+/// STR-15 · Auch die Bewehrung liest im eingebauten Betrieb das offene Modell.
+#[test]
+fn bewehrung_liest_das_modell_aus_dem_speicher() {
+    let bild = |breite: &str, nummer: u64| crate::Abbild {
+        project: br#"{"lengthUnit":"m","book":{"meta":{"project":"Speicherprobe","uid":"SPEICHER-1","revision":"D"}},"levels":[[1]],"other":[]}"#.to_vec(),
+        rows: [(
+            "item/1".to_owned(),
+            crate::Zeile {
+                floor: 0,
+                local: 1,
+                class: "WALL".into(),
+                host: None,
+                payload: format!(r#"{{"item":{{"id":1,"kind":"wall","a":{{"x":1.0,"y":0.0}},"b":{{"x":{breite},"y":0.0}},"thick":0.24,"height":3.0,"sill":0.0,"host":0}}}}"#).into_bytes(),
+            },
+        )]
+        .into(),
+        nummer,
+        digest: format!("{nummer:064}"),
+    };
+    let stop = AtomicBool::new(false);
+    let p = Plan::lesen(&bild("5.5", 1), &stop).unwrap();
+    let mut eisen = Eisen::anlegen(&p, &Stand::neu(&p), None).unwrap();
+    let modell = eisen.plan(&p).unwrap();
+    assert!(modell.pfad.is_none());
+    assert_eq!(modell.bezug.digest, p.bezug.digest);
+    assert!(modell.teile.iter().any(|t| t.token == "item/1"));
+
+    // Ein neuer Modellstand passt erst nach dem Abgleich wieder.
+    let neu = Plan::lesen(&bild("6.5", 2), &stop).unwrap();
+    assert!(eisen.plan(&neu).is_err());
+    eisen.quelle = neu.bezug.clone();
+    assert_eq!(eisen.plan(&neu).unwrap().bezug.digest, neu.bezug.digest);
+}

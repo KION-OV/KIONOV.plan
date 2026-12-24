@@ -621,3 +621,56 @@ fn plan_struct_rebar() {
         }
     }
 }
+
+/// Schnittstelle für PLAN gegen den Verlegeplan desselben Stands.
+#[test]
+fn schnittstelle_wie_verlegeplan() {
+    let p = Plan::neu();
+    let mut f = beispiel();
+    let e = f.rechnen().unwrap();
+    let mut s = crate::Stand {
+        flaechen: vec![f.clone()],
+        ..Default::default()
+    };
+    let b = s.bewehrung(&p, "");
+    assert_eq!(b.bauteil("P-01").count(), e.anzahl());
+    assert!(b.staebe.iter().all(|x| x.bestaetigt && x.stahl == f.stahl));
+    let liste = b.stahlliste(Some("P-01"));
+    assert_eq!(liste.len(), e.positionen());
+    let masse = crate::schnittstelle::masse_kg(&liste).unwrap();
+    assert!((masse - e.kg()).abs() < 1e-6);
+    // Geänderte Eingabe ohne neue Bestätigung.
+    f.betrachter = "Test 2".into();
+    s.flaechen = vec![f];
+    let b = s.bewehrung(&p, "");
+    assert!(!b.staebe.is_empty() && b.staebe.iter().all(|x| !x.bestaetigt));
+}
+#[test]
+fn plankennung_aus_herkunft() {
+    let mut f = beispiel();
+    assert_eq!(f.plankennung(), "P-01");
+    f.herkunft = Some(Herkunft {
+        id: "P-01".into(),
+        quelle: "item/4".into(),
+        modell: "M".into(),
+        snapshot: String::new(),
+        lauf: "R".into(),
+        bericht: String::new(),
+        land: f.land.clone(),
+        region: f.region.clone(),
+        regel: f.grundlage.clone(),
+        probe: true,
+        geprueft: false,
+        stoff: String::new(),
+        stand: String::new(),
+        kombinationen: Default::default(),
+    });
+    assert_eq!(f.plankennung(), "item/4");
+    let s = crate::Stand {
+        flaechen: vec![f],
+        ..Default::default()
+    };
+    // Die Quelle gehört nicht zu diesem Modell, also keine Stäbe.
+    let b = s.bewehrung(&Plan::neu(), "R");
+    assert!(b.staebe.is_empty() && b.hinweise.len() == 1);
+}

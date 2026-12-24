@@ -795,7 +795,7 @@ impl Feld {
         })
     }
 }
-fn quelle_vorhanden(p: &Plan, id: &str) -> bool {
+pub(crate) fn quelle_vorhanden(p: &Plan, id: &str) -> bool {
     p.index(id).is_some()
         || p.hoehen
             .iter()
@@ -962,6 +962,10 @@ impl Feld {
     pub(crate) fn kennung(&self) -> &str {
         &self.id
     }
+    /// Bauteil in PLAN. Ein Bauteil kann mehrere Flächen im Tragwerk haben.
+    pub(crate) fn plankennung(&self) -> &str {
+        self.herkunft.as_ref().map_or(&self.id, |h| &h.quelle)
+    }
     pub(crate) fn bezugsstand(&self) -> (String, &str) {
         (self.stand(), &self.bestaetigt)
     }
@@ -1037,29 +1041,44 @@ impl Feld {
         use crate::{bild::Lage, Bereich};
         let plan = geometrie::verlegen(self, ec2::lagen(&self.eingabe, self.dicke_mm)?)?;
         let id = &self.id;
+        b.bestaetigt = !self.bestaetigt.is_empty() && self.bestaetigt == self.stand();
+        let masse = |d: f64, mm: f64| mm * d * d * std::f64::consts::PI / 4. * 1e-9 * self.dichte;
         for s in &plan.staebe {
             let lage = [Lage::MinusX, Lage::MinusY, Lage::PlusX, Lage::PlusY][s.lage];
-            b.stab(
+            if let Some(l) = b.stab(
                 id,
                 Bereich::Flaechen,
                 format!("{} · Pos. {}", self.lagnamen()[s.lage], s.pos),
                 lage,
                 s.d,
                 vec![s.start_m, s.ende_m],
-            );
+            ) {
+                let mm = s.mm as f64;
+                l.zuschnitt(s.pos, "Gerade", &self.stahl, Some(mm), Some(masse(s.d, mm)));
+            }
         }
-        if let Some(q) = &self.randstahl {
-            match randstahl::rechnen(q, self, &plan) {
-                Ok(t) => {
-                    for r in t.staebe {
-                        b.stab(
+        if self.randstahl.is_some() || self.wandanschluss.is_some() {
+            // Wie im Verlegeplan: Randstahl einschließlich Steckbügeln, Haken
+            // und Eckstäben des Wandanschlusses.
+            match self.zusatzstaebe(&plan, None) {
+                Ok((t, _)) => {
+                    for r in t.into_iter().flat_map(|t| t.staebe) {
+                        if let Some(l) = b.stab(
                             id,
                             Bereich::Flaechen,
                             format!("Rand {} · {}", r.pos, r.form),
                             Lage::Rand,
                             r.d,
                             r.punkte_m,
-                        )
+                        ) {
+                            l.zuschnitt(
+                                format!("R{}", r.pos),
+                                &r.form,
+                                &self.stahl,
+                                Some(r.mm),
+                                Some(r.kg),
+                            );
+                        }
                     }
                 }
                 Err(e) => b.problem(id, e),
@@ -1070,14 +1089,22 @@ impl Feld {
                 Ok(t) => {
                     if let Some(q) = t.plattenschub {
                         for r in q.staebe {
-                            b.stab(
+                            if let Some(l) = b.stab(
                                 id,
                                 Bereich::Flaechen,
                                 format!("Querkraft {} · {}", r.pos, r.form),
                                 Lage::Buegel,
                                 r.d,
                                 r.punkte_m,
-                            )
+                            ) {
+                                l.zuschnitt(
+                                    format!("Q{}", r.pos),
+                                    &r.form,
+                                    &self.stahl,
+                                    Some(r.mm),
+                                    Some(r.kg),
+                                );
+                            }
                         }
                     }
                 }

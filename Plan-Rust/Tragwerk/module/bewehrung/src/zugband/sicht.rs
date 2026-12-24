@@ -358,41 +358,41 @@ impl Sicht {
             );
         }
         if v.is_none() || self.seite == 0 {
-            text(ui, "STRUCT-Bericht", &mut self.datei);
-            ui.horizontal_wrapped(|ui| {
-                #[cfg(windows)]
-                if ui.button("Datei wählen").clicked() {
-                    if let Some(f) = rfd::FileDialog::new()
-                        .add_filter("STRUCT", &["json"])
-                        .pick_file()
-                    {
-                        self.datei = f.display().to_string();
-                        self.vorschau = None
-                    }
-                }
-                if ui
-                    .add_enabled(
-                        !p.eigen() || self.isoliert,
-                        egui::Button::new("Bericht prüfen"),
-                    )
-                    .clicked()
-                {
-                    self.vorschau = None;
-                    let path = Path::new(self.datei.trim());
-                    let res = std::fs::metadata(path)
-                        .map_err(|e| e.to_string())
-                        .and_then(|f| check(f.len() <= 64 * 1024 * 1024, "Bericht zu groß"))
-                        .and_then(|_| std::fs::read(path).map_err(|e| e.to_string()))
-                        .and_then(|x| import::neu(&x, p));
-                    match res {
-                        Ok(x) => {
-                            self.vorschau = Some(x);
-                            self.info.clear()
+            if p.offen() {
+                crate::dateiwahl::gesamtlauf(ui);
+            } else {
+                text(ui, "STRUCT-Bericht", &mut self.datei);
+                ui.horizontal_wrapped(|ui| {
+                    if crate::dateiwahl::MOEGLICH && ui.button("Datei wählen").clicked() {
+                        if let Some(f) = crate::dateiwahl::bericht() {
+                            self.datei = f.display().to_string();
+                            self.vorschau = None
                         }
-                        Err(e) => self.info = e,
                     }
-                }
-            });
+                    if ui
+                        .add_enabled(
+                            !p.eigen() || self.isoliert,
+                            egui::Button::new("Bericht prüfen"),
+                        )
+                        .clicked()
+                    {
+                        self.vorschau = None;
+                        let path = Path::new(self.datei.trim());
+                        let res = std::fs::metadata(path)
+                            .map_err(|e| e.to_string())
+                            .and_then(|f| check(f.len() <= 64 * 1024 * 1024, "Bericht zu groß"))
+                            .and_then(|_| std::fs::read(path).map_err(|e| e.to_string()))
+                            .and_then(|x| import::neu(&x, p));
+                        match res {
+                            Ok(x) => {
+                                self.vorschau = Some(x);
+                                self.info.clear()
+                            }
+                            Err(e) => self.info = e,
+                        }
+                    }
+                });
+            }
             if let Some(x) = &self.vorschau {
                 let t = &x.quelle["strutTieDesign"];
                 ui.label(format!(
@@ -589,14 +589,12 @@ impl Sicht {
                     });
                     text(ui, "Neue Datei", &mut self.ziel);
                     ui.horizontal_wrapped(|ui| {
-                        #[cfg(windows)]
                         for ext in ["html", "json", "dxf", "csv"] {
-                            if ui.button(ext).clicked() {
-                                if let Some(path) = rfd::FileDialog::new()
-                                    .add_filter(ext, &[ext])
-                                    .set_file_name(format!("Zugbandplan.{ext}"))
-                                    .save_file()
-                                {
+                            if crate::dateiwahl::MOEGLICH && ui.button(ext).clicked() {
+                                if let Some(path) = crate::dateiwahl::ausgabe(
+                                    &format!("Zugbandplan.{ext}"),
+                                    &[(ext, ext)],
+                                ) {
                                     self.ziel = path.display().to_string()
                                 }
                             }

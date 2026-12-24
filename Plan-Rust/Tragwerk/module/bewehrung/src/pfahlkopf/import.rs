@@ -22,6 +22,50 @@ fn one<'a>(v: &'a Value, k: &str, f: &str, id: &str) -> R<&'a Value> {
     check(a.next().is_none(), "Doppelte Zuordnung")?;
     Ok(row)
 }
+/// Modellkennung und Momentaufnahme des offenen PLAN-Stands.
+///
+/// STR-15: Der Gesamtlauf im Projekt hat keinen Auftrag aus einem Register.
+/// Er belegt den Bezug im Nachweis selbst, wie bei Stützen, Spannstahl und
+/// Zugbändern. Einer von beiden Belegen ist Pflicht.
+fn bindung(
+    p: &Plan,
+    quelle: &Bezug,
+    nachweis: &Value,
+    auftrag: &Value,
+    uebergabe: bool,
+    [run, land, region]: [&str; 3],
+) -> R<(String, String)> {
+    let b = &p.bezug;
+    let ohne = nachweis.is_null();
+    let id = text(if ohne { auftrag } else { nachweis }, "modelId")?;
+    let snap = crate::planauftrag::snapshot(&b.projekt_id, id, &b.revision, &b.digest);
+    let passt = |v: &Value| {
+        v["projectId"] == b.projekt_id
+            && v["revisionId"] == b.revision
+            && v["modelId"] == id
+            && v["snapshotHash"] == snap
+    };
+    let nachweis_passt = passt(nachweis)
+        && nachweis["run"] == run
+        && nachweis["country"] == land
+        && nachweis["region"] == region
+        && nachweis["generation"] == 1;
+    let auftrag_passt = if uebergabe || !auftrag.is_null() {
+        auftrag["appId"] == "struct" && passt(auftrag)
+    } else {
+        !ohne
+    };
+    check(
+        (ohne || nachweis_passt)
+            && auftrag_passt
+            && p.gebunden()
+            && !b.beispiel
+            && b == quelle
+            && p.modell.as_ref().is_none_or(|a| a == id),
+        "Aktueller STRUCT-Lauf mit PLAN-Bezug erforderlich",
+    )?;
+    Ok((id.to_string(), snap))
+}
 pub(super) fn lesen(p: &Plan, bytes: &[u8]) -> R<Eingabe> {
     check(bytes.len() <= 96 * 1024 * 1024, "Bericht größer als 96 MiB")?;
     let doc: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
@@ -64,23 +108,15 @@ pub(super) fn lesen(p: &Plan, bytes: &[u8]) -> R<Eingabe> {
         )?;
         (String::new(), String::new())
     } else {
-        let b = &p.bezug;
-        let id = text(req, "modelId")?;
-        let snap = crate::planauftrag::snapshot(&b.projekt_id, id, &b.revision, &b.digest);
-        check(
-            hand.is_some()
-                && req["appId"] == "struct"
-                && req["projectId"] == b.projekt_id
-                && req["revisionId"] == b.revision
-                && req["snapshotHash"] == snap
-                && (p.pfad.is_some() || p.intern())
-                && !probe
-                && !b.beispiel
-                && *b == quelle
-                && p.modell.as_ref().is_none_or(|a| a == id),
-            "Aktueller STRUCT-Auftrag mit PLAN-Bezug erforderlich",
-        )?;
-        (id.to_string(), snap)
+        check(!probe, "Aktueller STRUCT-Lauf mit PLAN-Bezug erforderlich")?;
+        bindung(
+            p,
+            &quelle,
+            &pt["planReference"],
+            req,
+            hand.is_some(),
+            [run, &e.land, &e.region],
+        )?
     };
     let belegung: Vec<_> = e.gruppen.iter().map(|g| (&g.id, &g.knoten)).collect();
     let mut out = Eingabe::neu(p);
@@ -327,4 +363,50 @@ fn typ<'a>(g: &'a Gruppe, p: &Pfahl) -> R<&'a Typ> {
         .iter()
         .find(|t| t.name == p.typ)
         .ok_or_else(|| "Pfahltyp fehlt".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bezug_ohne_registerauftrag() {
+        let mut p = Plan::lokal("projekt".into());
+        p.bezug.digest = "a".repeat(64);
+        assert!(p.offen());
+        let b = p.bezug.clone();
+        let snap = crate::planauftrag::snapshot(&b.projekt_id, "M", &b.revision, &b.digest);
+        let pr = json!({"projectId":b.projekt_id,"modelId":"M","revisionId":b.revision,"snapshotHash":snap,
+            "run":"R","country":"DE","region":"Bayern","generation":1});
+        let mut auftrag = pr.clone();
+        auftrag["appId"] = json!("struct");
+        let null = Value::Null;
+        let lauf = ["R", "DE", "Bayern"];
+        let pruefe = |p: &Plan, q: &Bezug, n: &Value, a: &Value, u| bindung(p, q, n, a, u, lauf);
+        let soll = ("M".to_string(), snap.clone());
+        assert_eq!(pruefe(&p, &b, &pr, &null, false).unwrap(), soll);
+        assert_eq!(pruefe(&p, &b, &null, &auftrag, true).unwrap(), soll);
+        assert_eq!(pruefe(&p, &b, &pr, &auftrag, true).unwrap(), soll);
+        // Ohne Beleg, ohne Auftrag in der Übergabe oder mit fremdem Bezug.
+        assert!(pruefe(&p, &b, &null, &null, false).is_err());
+        assert!(pruefe(&p, &b, &pr, &null, true).is_err());
+        for (feld, wert) in [
+            ("projectId", json!("X")),
+            ("modelId", json!("X")),
+            ("revisionId", json!("X")),
+            ("snapshotHash", json!("X")),
+            ("run", json!("X")),
+            ("country", json!("AT")),
+            ("region", json!("Tirol")),
+            ("generation", json!(2)),
+        ] {
+            let mut falsch = pr.clone();
+            falsch[feld] = wert;
+            assert!(pruefe(&p, &b, &falsch, &null, false).is_err(), "{feld}");
+        }
+        let mut alt = b.clone();
+        alt.revision = "alt".into();
+        assert!(pruefe(&p, &alt, &pr, &null, false).is_err());
+        p.modell = Some("N".into());
+        assert!(pruefe(&p, &b, &pr, &null, false).is_err());
+    }
 }

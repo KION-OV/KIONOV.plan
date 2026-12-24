@@ -1064,8 +1064,19 @@ impl Feld {
     }
 }
 
-pub(crate) fn bild(f: &Feld, b: &mut crate::bild::Bild) -> R<()> {
+pub(crate) fn bild(f: &Feld, profil: &crate::norm::Profil, b: &mut crate::bild::Bild) -> R<()> {
     use crate::{bild::Lage, Bereich};
+    let mut fest = None;
+    if b.uebernommen && f.eingabe != f.entwurf {
+        b.problem(
+            &f.quelle.plan.member_id,
+            "Offene Vorschau nicht enthalten. Es gilt der übernommene Entwurf.",
+        );
+        let mut x = f.clone();
+        x.eingabe = x.entwurf.clone();
+        fest = Some(x);
+    }
+    let f = fest.as_ref().unwrap_or(f);
     let id = &f.quelle.plan.member_id;
     let basis = Basis::neu(f)?;
     let global = |[s, x, y]: P| {
@@ -1080,16 +1091,82 @@ pub(crate) fn bild(f: &Feld, b: &mut crate::bild::Bild) -> R<()> {
     let z = f.layout(&f.eingabe)?;
     let mut offen = Vec::new();
     let staebe = staebe(f, &f.eingabe, &z, &mut offen)?;
+    // Längen und Marken stammen aus derselben Bilanz und demselben Auszug
+    // wie die Biegeliste. Ohne prüfbaren Auszug bleiben sie offen.
+    let laengs = f
+        .laengs
+        .as_ref()
+        .map(|l| (l, l.bilanz(&f.quelle).stab))
+        .into_iter()
+        .flat_map(|(l, v)| v.into_iter().map(move |p| (p.id.clone(), (l, p))))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let auszug = f.payload();
+    let mut buegel = std::collections::BTreeMap::new();
+    if let Ok(q) = &auszug {
+        for r in q["schedule"].as_array().into_iter().flatten() {
+            for k in r["barIds"].as_array().into_iter().flatten() {
+                if let Some(k) = k.as_str() {
+                    buegel.insert(k, r);
+                }
+            }
+        }
+    }
+    b.bestaetigt = auszug.is_ok()
+        && f.laengs
+            .as_ref()
+            .is_some_and(|l| l.bestaetigung == l.hash(&f.quelle));
     for s in staebe {
         let gleich = s.weg.windows(2).all(|x| (x[0][0] - x[1][0]).abs() < 1e-8);
-        b.stab(
+        let d = 2. * s.r;
+        let Some(linie) = b.stab(
             id,
             Bereich::Traeger,
-            s.id,
+            s.id.clone(),
             if gleich { Lage::Buegel } else { Lage::Laengs },
-            2. * s.r,
+            d,
             s.weg.into_iter().map(global).collect(),
-        );
+        ) else {
+            continue;
+        };
+        let masse = |mm: f64| profil.kg(d.round() as i32).map(|kg| kg * mm / 1000.);
+        if let Some((l, p)) = laengs.get(&s.id) {
+            let form = if p.winkel.is_empty() {
+                "Gerade".into()
+            } else {
+                format!("{} × 90°", p.winkel.len())
+            };
+            let mm = p.laenge();
+            linie.zuschnitt(&s.id, &form, &l.stahl, Some(mm), masse(mm));
+        } else if gleich {
+            if let Some(r) = buegel.get(s.id.as_str()) {
+                let mm = r["cutLength"].as_f64();
+                linie.zuschnitt(
+                    r["mark"].as_str().unwrap_or_default(),
+                    "Bügel",
+                    r["form"]["steel"].as_str().unwrap_or_default(),
+                    mm,
+                    mm.and_then(masse),
+                );
+            } else {
+                linie.zuschnitt(
+                    &f.quelle.structure.mark,
+                    "Bügel",
+                    &f.eingabe.steel,
+                    None,
+                    None,
+                );
+            }
+        } else if let Some((_, (l, p))) = laengs.iter().find(|(k, _)| {
+            s.id.strip_prefix(k.as_str())
+                .is_some_and(|x| x.starts_with(" · Bogen"))
+        }) {
+            // Der Bogen gehört zum Längsstab und zählt nicht als eigenes Stück.
+            linie.zuschnitt(&p.id, "Bogen", &l.stahl, None, None);
+            linie.stueck = false;
+        }
+    }
+    if let (true, Err(e)) = (b.uebernommen, &auszug) {
+        b.problem(id, format!("Biegeliste offen · {e}"));
     }
     for e in offen.iter().chain(&z.konflikte).take(4) {
         b.problem(id, e)

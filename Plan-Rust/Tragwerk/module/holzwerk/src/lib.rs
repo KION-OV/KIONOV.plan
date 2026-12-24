@@ -1,6 +1,7 @@
 //! Holzwerkplanung in KIONOV.struct. Projekt, 3D-Sicht und Verlauf gehören der gemeinsamen Anwendung.
 #![allow(dead_code)]
 mod anschluss;
+#[path = "../../../src/anzeige.rs"]
 mod anzeige;
 mod assistenz;
 mod ausgabe;
@@ -14,14 +15,17 @@ mod fach;
 mod kontur;
 mod kplan;
 mod plan;
+// Eine Quelle für alle Fachmodule. Wirkt nur zwischen getrennten Programmen.
+#[path = "../../../src/planauftrag.rs"]
 mod planauftrag;
 mod profil;
 mod werk;
 mod werk_ui;
+pub mod werkbild;
 mod werkzeug;
 mod zeichnung;
 pub use entwurf::Stand;
-pub use plan::{Bezug, Plan};
+pub use plan::{Bezug, Plan, Zeile};
 
 use eframe::egui;
 pub use entwurf::{eigen, lesen, speichern};

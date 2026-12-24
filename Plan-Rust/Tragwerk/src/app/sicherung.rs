@@ -308,8 +308,16 @@ impl Arbeitsplatz {
         p.raumkennung = self.app.plan.raumkennung.clone();
         let umfang = Umfang::aus(&s, &p);
         let gleich = umfang.wert(&p) == umfang.wert(&self.app.plan);
+        if gleich {
+            // Die Fachmodule dürfen das offene Modell weiter lesen.
+            let offen = &self.app.plan;
+            let gelesen = offen.gelesen.as_ref().unwrap_or(&offen.bezug);
+            p.gelesen = (*gelesen != p.bezug).then(|| gelesen.clone());
+            p.bild = offen.bild.clone();
+        }
         self.app.plan = p;
         self.app.wiederherstellen(s);
+        self.app.module.neuladen();
         if gleich {
             self.app
                 .melden("Tragwerksstand aus dem Projekt geöffnet.", false);

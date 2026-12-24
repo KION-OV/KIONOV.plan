@@ -1,6 +1,6 @@
 use super::*;
 use egui::{DragValue, Ui};
-use std::sync::{atomic::AtomicBool, mpsc::Receiver};
+use std::sync::mpsc::Receiver;
 #[derive(Default)]
 pub(crate) struct Sicht {
     wahl: usize,
@@ -321,13 +321,11 @@ impl Sicht {
                 }
             }
             if self.lauf.is_none()&&ui.button("Anschlüsse und Kollisionen rechnen").clicked(){
-                if p.pfad.is_some() || p.intern() {
+                if p.gebunden() {
                     let quelle=p.clone();let fl=felder.to_vec();let daten=v.clone();
                     let (tx,rx)=std::sync::mpsc::channel();let ctx=ui.ctx().clone();self.lauf=Some((id.clone(),rx));self.ergebnis=None;self.meldung.clear();
                     std::thread::spawn(move||{
-                        let r=if let Some(pfad)=&quelle.pfad{
-                            Plan::oeffnen(pfad,&AtomicBool::new(false)).and_then(|p|{gilt(p.bezug==quelle.bezug,"PLAN-Bezug veraltet.")?;rechnen(&p,&fl,&daten)})
-                        }else{rechnen(&quelle,&fl,&daten)};
+                        let r=quelle.unveraendert().and_then(|_|rechnen(&quelle,&fl,&daten));
                         let _=tx.send(r);ctx.request_repaint();
                     });
                 }else{self.meldung="Zuerst die Flächen mit dem Tragwerk verbinden.".into();}
@@ -337,8 +335,8 @@ impl Sicht {
                 for m in &e.fehlstellen{ui.colored_label(ui.visuals().error_fg_color,m);}
                 ergebnis(ui,&e.ergebnisse[self.wahl],&v[self.wahl]);
                 ui.horizontal_wrapped(|ui|{for typ in ["html","json","dxf","csv"]{
-                    if ui.button(typ.to_uppercase()).clicked(){
-                        if let Some(path)=rfd::FileDialog::new().set_file_name(format!("Anschlussplan.{typ}")).save_file(){
+                    if crate::dateiwahl::MOEGLICH&&ui.button(typ.to_uppercase()).clicked(){
+                        if let Some(path)=crate::dateiwahl::ausgabe(&format!("Anschlussplan.{typ}"),&[]){
                             self.meldung=match ausgabe::speichern(&path,p,v,e){Ok(())=>format!("Gespeichert · {}",path.display()),Err(m)=>m};
                         }
                     }
