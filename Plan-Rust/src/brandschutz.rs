@@ -12,10 +12,13 @@
 //! [`Auftrag`].
 //!
 //! BRA-02 ergänzt Baustoffverhalten, Rauchschutz und Selbstschluss, siehe
-//! [`eigenschaften`], BRA-03 die Fluchtwege, siehe [`fluchtwege`].
+//! [`eigenschaften`], BRA-03 die Fluchtwege, siehe [`fluchtwege`], und BRA-04
+//! die Abschottungen der Leitungsdurchgänge, siehe [`abschottung`].
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod abschottung;
+mod abschottungsdialog;
 pub(crate) mod ansicht;
 mod auftrag;
 mod dialog;
@@ -137,6 +140,9 @@ pub struct Brandschutz {
     /// BRA-03 · Ausgänge, gesicherte Bereiche, Sperren und Grenzwerte.
     #[serde(skip_serializing_if = "fluchtwege::Fluchtwege::is_empty")]
     pub(crate) fluchtwege: fluchtwege::Fluchtwege,
+    /// BRA-04 · Abschottungen mit Nachweis und Fachprüfung.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) schotts: abschottung::Schotts,
     /// Darstellung in Grundriss und Schnitt ausgeschaltet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) verborgen: bool,
@@ -147,6 +153,7 @@ impl Brandschutz {
             && self.angaben.is_empty()
             && self.eigenschaften.is_empty()
             && self.fluchtwege.is_empty()
+            && self.schotts.is_empty()
             && !self.verborgen
     }
     pub(crate) fn sichtbar(&self) -> bool {
@@ -206,6 +213,7 @@ impl Brandschutz {
                     .map_err(|e| format!("{} zu {k}: {e}", m.titel()))?;
             }
         }
+        abschottung::pruefe(&self.schotts)?;
         self.fluchtwege.pruefe()
     }
 }

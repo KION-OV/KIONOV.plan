@@ -46,6 +46,7 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         rechne: gesamt,
     },
     super::eigenschaften::VERFAHREN,
+    super::abschottung::VERFAHREN,
 ];
 
 const GRENZWERTE: [(&str, &str); 9] = [
@@ -391,6 +392,8 @@ pub(crate) struct Auswertung {
     pub grenzen: Grenzen,
     /// Vergleich der belegten Eigenschaften je Bauteil (BRA-02).
     pub befunde: Vec<super::eigenschaften::Befund>,
+    /// Leitungsdurchgänge mit ihrer Abschottung (BRA-04).
+    pub stellen: Vec<super::abschottung::Stelle>,
     pub rechenstand: Rechenstand,
     /// Prüfsumme aller Eingaben. Gleiche Eingaben, gleiche Revision.
     pub eingaberevision: String,
@@ -409,6 +412,8 @@ impl Auswertung {
 pub(crate) fn auswerten(doc: &Doc, book: &Book, vorher: Option<Rechenstand>) -> R<Auswertung> {
     let grenzen = ableiten(doc, book);
     let mut m = modell(&grenzen, book)?;
+    let stellen = super::abschottung::stellen(doc, book, &grenzen);
+    super::abschottung::schritt(&stellen, book, &mut m); // BRA-04
     let eingaberevision = stand(&m.eingaben);
     let index = book.meta.revision.trim();
     m.fachmodell = Some(Herkunft {
@@ -426,6 +431,7 @@ pub(crate) fn auswerten(doc: &Doc, book: &Book, vorher: Option<Rechenstand>) -> 
     Ok(Auswertung {
         grenzen,
         befunde,
+        stellen,
         rechenstand,
         eingaberevision,
         neu,

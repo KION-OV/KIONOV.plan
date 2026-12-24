@@ -61,6 +61,16 @@ impl Luecke {
 pub(crate) struct Durchdringung {
     pub nummer: usize,
     pub key: String,
+    /// Kennung der Leitung im Netz, etwa `S-4`.
+    pub leitung: String,
+    pub system: String,
+    /// Querschnitt der Leitung in m.
+    pub mass: [f64; 2],
+    /// Schlüssel der Wand oder Decke.
+    pub bauteil: String,
+    pub wand: Option<u32>,
+    /// Modellierte Deckenöffnung an dieser Stelle und ob die Leitung passt.
+    pub oeffnung: Option<(String, bool)>,
     pub titel: String,
     pub ebene: usize,
     pub paar: Paar,
@@ -88,6 +98,8 @@ impl Durchdringung {
 pub(super) struct Strecke {
     pub tag: String,
     pub system: String,
+    /// Querschnitt in m.
+    pub mass: [f64; 2],
     pub von: (Pt, f64),
     pub bis: (Pt, f64),
 }
@@ -181,6 +193,7 @@ fn strecken(book: &Book, ebenen: &[Ebene]) -> Result<Vec<Strecke>, String> {
         out.push(Strecke {
             tag: p.tag,
             system: p.system,
+            mass: p.size,
             von: (von, z),
             bis: (Pt::new(von.x + dx, von.y - dy), z + dz),
         });
@@ -194,6 +207,7 @@ pub(super) fn durchdringungen(
     g: &mut Grenzen,
 ) -> Vec<Durchdringung> {
     let mut out = Vec::new();
+    let mut decken: Vec<Durchdringung> = Vec::new();
     let mut hinweise = Vec::new();
     for s in strecken {
         for w in &g.waende {
@@ -226,6 +240,12 @@ pub(super) fn durchdringungen(
             out.push(Durchdringung {
                 nummer: 0,
                 key: format!("leitung/{}/{}", s.tag, w.key),
+                leitung: s.tag.clone(),
+                system: s.system.clone(),
+                mass: s.mass,
+                bauteil: w.key.clone(),
+                wand: Some(w.id),
+                oeffnung: None,
                 titel,
                 ebene: w.ebene,
                 paar: w.paar,
@@ -240,15 +260,30 @@ pub(super) fn durchdringungen(
                 continue;
             }
             let (ort, z) = s.bei(z0 / (z0 - z1));
-            if !formen::enthaelt(&d.flaeche, ort)
-                || formen::enthaelt(&d.offen, ort)
-                || formen::enthaelt(&d.fehlt, ort)
-            {
+            if !formen::enthaelt(&d.flaeche, ort) || formen::enthaelt(&d.fehlt, ort) {
                 continue;
             }
-            out.push(Durchdringung {
+            // Offene Bereiche zählen als Lücke. Eine Öffnung aus dem
+            // Deckenmodell ist zugleich der Durchbruch der Leitung (BRA-04).
+            let offen = formen::enthaelt(&d.offen, ort);
+            let oeffnung = d
+                .oeffnungen
+                .iter()
+                .filter(|_| offen)
+                .find(|o| formen::enthaelt(&o.formen, ort));
+            if offen && !oeffnung.is_some_and(|o| o.durchbruch) {
+                continue;
+            }
+            let ziel = if offen { &mut decken } else { &mut out };
+            ziel.push(Durchdringung {
                 nummer: 0,
                 key: format!("leitung/{}/{}", s.tag, d.key),
+                leitung: s.tag.clone(),
+                system: s.system.clone(),
+                mass: s.mass,
+                bauteil: d.key.clone(),
+                wand: None,
+                oeffnung: oeffnung.map(|o| (o.name.clone(), passt(&o.formen, ort, s.mass))),
                 titel: format!(
                     "Leitung {} ({}) durch {}",
                     s.tag,
@@ -263,11 +298,61 @@ pub(super) fn durchdringungen(
         }
     }
     g.hinweise.extend(hinweise);
-    out.sort_by(|a, b| a.ebene.cmp(&b.ebene).then_with(|| a.key.cmp(&b.key)));
-    for (i, d) in out.iter_mut().enumerate() {
+    for liste in [&mut out, &mut decken] {
+        liste.sort_by(|a, b| a.ebene.cmp(&b.ebene).then_with(|| a.key.cmp(&b.key)));
+    }
+    for (i, d) in out.iter_mut().chain(&mut decken).enumerate() {
         d.nummer = i + 1;
     }
+    g.deckendurchgaenge = decken;
     out
+}
+
+/// Passt der Querschnitt um `ort` in die Öffnung? Die Drehung einer
+/// Steigleitung steht nicht im Modell. Geprüft wird deshalb entlang jeder
+/// Kante der Öffnung in beiden Lagen, bei gleichen Maßen als Kreis.
+pub(super) fn passt(f: &formen::Formen, ort: Pt, [b, h]: [f64; 2]) -> bool {
+    const SPIEL: f64 = 1e-6;
+    if !formen::enthaelt(f, ort) {
+        return false;
+    }
+    let kanten: Vec<(Pt, Pt)> = f
+        .iter()
+        .flatten()
+        .flat_map(|r| {
+            let p = formen::punkte(r);
+            (0..p.len())
+                .map(|i| (p[i], p[(i + 1) % p.len()]))
+                .collect::<Vec<_>>()
+        })
+        .filter(|(p, q)| p.dist(*q) > 1e-6)
+        .collect();
+    let abstand = |(p, q): &(Pt, Pt)| {
+        let d = *q - *p;
+        let v = ort - *p;
+        let t = ((v.x * d.x + v.y * d.y) / (d.x * d.x + d.y * d.y)).clamp(0., 1.);
+        ort.dist(*p + d * t)
+    };
+    // Halb so breit wie die kleinere Seite muss immer frei sein.
+    if kanten.iter().any(|k| abstand(k) < b.min(h) * 0.5 - SPIEL) {
+        return false;
+    }
+    if (b - h).abs() < 1e-9 {
+        return true;
+    }
+    kanten.iter().any(|(p, q)| {
+        let u = (*q - *p) * (1. / p.dist(*q));
+        let v = Pt::new(-u.y, u.x);
+        [(b, h), (h, b)].into_iter().any(|(b, h)| {
+            let (x, y) = (b * 0.5 - SPIEL, h * 0.5 - SPIEL);
+            let ecken = [(-x, -y), (x, -y), (x, y), (-x, y)].map(|(s, t)| ort + u * s + v * t);
+            (0..4).all(|i| {
+                let (p, q) = (ecken[i], ecken[(i + 1) % 4]);
+                let innen: f64 = formen::strecken(f, p, q).iter().map(|(a, b)| b - a).sum();
+                (innen - p.dist(q)).abs() < 1e-6
+            })
+        })
+    })
 }
 
 /// Zuordnungen und Belege, die im aktuellen Modell kein Ziel mehr haben, und

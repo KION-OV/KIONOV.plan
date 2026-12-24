@@ -26,6 +26,7 @@ use crate::rechnung::reproduziere;
 use eframe::egui::Context;
 
 mod ablauf;
+mod abschottung;
 mod eigenschaften;
 mod fluchtwege;
 

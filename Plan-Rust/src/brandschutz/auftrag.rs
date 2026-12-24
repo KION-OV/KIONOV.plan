@@ -87,6 +87,10 @@ pub(crate) enum Auftrag {
     Fluchtweg {
         vorgang: super::fluchtwege::Vorgang,
     },
+    /// Abschottungen, Nachweise und Fachprüfungen (BRA-04).
+    Abschottung {
+        vorgang: super::abschottung::Vorgang,
+    },
     Anzeigen {
         sichtbar: bool,
     },
@@ -262,6 +266,7 @@ impl Auftrag {
                 format!("{} · {} entfernt", merkmal.titel(), art.seite())
             }
             Self::Fluchtweg { vorgang } => vorgang.anwenden(&mut neu.fluchtwege, doc, book)?,
+            Self::Abschottung { vorgang } => vorgang.anwenden(&mut neu.schotts, doc, book)?,
             Self::Anzeigen { sichtbar } => {
                 neu.verborgen = !sichtbar;
                 if *sichtbar {
@@ -322,6 +327,10 @@ pub(crate) fn kennzahlen(a: &Auswertung) -> Vec<Kennzahl> {
             "Eigenschaften abweichend",
             zahl(super::eigenschaften::Befund::abweichend),
         ),
+        (
+            "Leitungsdurchgänge offen",
+            a.stellen.iter().filter(|s| !s.maengel.is_empty()).count() as f64,
+        ),
     ];
     [
         ("Grenzfläche innen", "gesamt.netto_innen", "m²"),
@@ -357,6 +366,13 @@ impl Plan {
     /// Eingang für den Agenten: derselbe Auftrag als JSON.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn brandschutz_json(&mut self, text: &str) -> R<String> {
-        Auftrag::aus_json(text)?.ausfuehren(self)
+        let auftrag = Auftrag::aus_json(text)?;
+        if let Auftrag::Abschottung {
+            vorgang: super::abschottung::Vorgang::Pruefen { .. },
+        } = auftrag
+        {
+            return Err("Eine Fachprüfung trägt nur eine Fachperson im Fenster ein.".into());
+        }
+        auftrag.ausfuehren(self)
     }
 }

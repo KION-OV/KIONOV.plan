@@ -124,6 +124,8 @@ impl Wandteil {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Deckenoeffnung {
     pub name: String,
+    /// Öffnung aus dem Deckenmodell, kein Luftraum und kein Treppenloch.
+    pub durchbruch: bool,
     pub formen: Formen,
 }
 
@@ -179,6 +181,9 @@ pub(crate) struct Grenzen {
     pub luecken: Vec<Luecke>,
     /// `None`, wenn das Leitungsnetz nicht auswertbar ist.
     pub durchdringungen: Option<Vec<Durchdringung>>,
+    /// Leitungen durch eine modellierte Deckenöffnung (BRA-04). Die Öffnung
+    /// selbst steht unter `luecken`.
+    pub deckendurchgaenge: Vec<Durchdringung>,
     pub hinweise: Vec<String>,
 }
 impl Grenzen {

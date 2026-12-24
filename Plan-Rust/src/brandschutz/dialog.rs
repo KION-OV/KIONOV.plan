@@ -25,6 +25,7 @@ pub(crate) struct Werkzeug {
     vorschau: Option<(Auftrag, R<Vorschau>)>,
     bereich: Bereich,
     pub(super) flucht: super::fluchtdialog::Eingabe,
+    pub(super) schott: super::abschottungsdialog::Eingabe,
     cache: RefCell<Option<Cache>>,
 }
 
@@ -34,10 +35,12 @@ enum Bereich {
     #[default]
     Abschnitte,
     Fluchtwege,
+    Abschottungen,
 }
 
+/// Eingabefelder für einen belegten Wert in Minuten.
 #[derive(Default)]
-struct Belegeingabe {
+pub(super) struct Belegeingabe {
     art: Belegart,
     minuten: String,
     klasse: String,
@@ -45,7 +48,17 @@ struct Belegeingabe {
     stand: String,
 }
 impl Belegeingabe {
-    fn wert(&self) -> R<Wert> {
+    pub(super) fn felder(&mut self, ui: &mut Ui) {
+        for (titel, feld, hinweis) in [
+            ("Minuten", &mut self.minuten, "Zahl aus dem Beleg"),
+            ("Klasse", &mut self.klasse, "wie im Beleg, freiwillig"),
+            ("Quelle", &mut self.quelle, "Dokument oder Prüfzeugnis"),
+            ("Stand", &mut self.stand, "Ausgabe, Revision oder Datum"),
+        ] {
+            feldzeile(ui, titel, feld, hinweis);
+        }
+    }
+    pub(super) fn wert(&self) -> R<Wert> {
         let minuten = self
             .minuten
             .trim()
@@ -59,6 +72,18 @@ impl Belegeingabe {
             stand: self.stand.trim().into(),
         })
     }
+}
+
+/// Beschriftetes Textfeld.
+pub(super) fn feldzeile(ui: &mut Ui, titel: &str, feld: &mut String, hinweis: &str) {
+    ui.horizontal(|ui| {
+        ui.add_sized([70., 20.], Label::new(txt(titel).color(SUB)));
+        ui.add(
+            TextEdit::singleline(feld)
+                .hint_text(hinweis)
+                .desired_width(230.),
+        );
+    });
 }
 
 /// Letzte Auswertung und die Modellteile, von denen sie abhängt.
@@ -76,10 +101,18 @@ impl Cache {
             && a.teilebenen == b.teilebenen
             && a.decken == b.decken
             && a.network == b.network
+            && a.walls == b.walls
             && a.rooms == b.rooms
             && a.identity == b.identity
             && a.volumes == b.volumes
             && a.meta.revision == b.meta.revision
+    }
+}
+
+impl Werkzeug {
+    /// Ist das Fenster mit den Abschottungen offen?
+    pub(super) fn abschottungen_offen(&self) -> bool {
+        self.fenster && self.bereich == Bereich::Abschottungen
     }
 }
 
@@ -145,6 +178,7 @@ impl Plan {
                     for (b, titel) in [
                         (Bereich::Abschnitte, "Abschnitte"),
                         (Bereich::Fluchtwege, "Fluchtwege"),
+                        (Bereich::Abschottungen, "Abschottungen"),
                     ] {
                         ui.selectable_value(&mut w.bereich, b, txt(titel));
                     }
@@ -160,6 +194,21 @@ impl Plan {
                                     &mut w.flucht,
                                     &mut sofort,
                                 );
+                            }
+                            return;
+                        }
+                        if w.bereich == Bereich::Abschottungen {
+                            match &stand {
+                                Ok(a) => super::abschottungsdialog::zeigen(
+                                    ui,
+                                    &self.book,
+                                    &a.stellen,
+                                    &mut w.schott,
+                                    &mut sofort,
+                                ),
+                                Err(e) => {
+                                    ui.label(txt(e.as_str()).color(RED));
+                                }
                             }
                             return;
                         }
@@ -185,6 +234,7 @@ impl Plan {
             match a.ausfuehren(self) {
                 Ok(_) => {
                     self.brandschutz.vorschau = None;
+                    self.brandschutz.schott.uebernommen(&a, &self.book);
                     if let Auftrag::Anlegen { .. } = a {
                         let ids = self.book.brandschutz.abschnitte.keys();
                         self.brandschutz.abschnitt = ids.last().copied();
@@ -429,22 +479,7 @@ fn belegzeile(
             ui.selectable_value(&mut w.eingabe.art, art, txt(art.titel()));
         }
     });
-    let e = &mut w.eingabe;
-    for (titel, feld, hinweis) in [
-        ("Minuten", &mut e.minuten, "Zahl aus dem Beleg"),
-        ("Klasse", &mut e.klasse, "wie im Beleg, freiwillig"),
-        ("Quelle", &mut e.quelle, "Dokument oder Prüfzeugnis"),
-        ("Stand", &mut e.stand, "Ausgabe, Revision oder Datum"),
-    ] {
-        ui.horizontal(|ui| {
-            ui.add_sized([70., 20.], Label::new(txt(titel).color(SUB)));
-            ui.add(
-                TextEdit::singleline(feld)
-                    .hint_text(hinweis)
-                    .desired_width(230.),
-            );
-        });
-    }
+    w.eingabe.felder(ui);
     match w.eingabe.wert() {
         Ok(wert) => {
             if ui.button(txt("Beleg prüfen")).clicked() {

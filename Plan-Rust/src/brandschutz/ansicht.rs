@@ -262,7 +262,7 @@ fn umrisse(p: &Painter, f: &Formen, map: &dyn Fn(Pt) -> Pos2) {
         ));
     }
 }
-fn marke(p: &Painter, at: Pos2, text: &str, farbe: Color32) {
+pub(super) fn marke(p: &Painter, at: Pos2, text: &str, farbe: Color32) {
     let g = p.layout_no_wrap(text.into(), FontId::proportional(10.5), WHITE);
     let r = eframe::egui::Rect::from_center_size(at, g.size() + vec2(8., 4.));
     p.rect_filled(r, 4_f32, farbe);
@@ -369,6 +369,11 @@ impl Plan {
             grundriss(p, &self.book, &a.grenzen, self.book.index(), &map);
             let gewaehlt = self.brandschutz.bauteil.as_deref();
             befundmarken(p, &a.befunde, self.book.index(), gewaehlt, &map);
+            if self.brandschutz.abschottungen_offen() {
+                self.brandschutz
+                    .schott
+                    .zeichnen(p, &a.stellen, self.book.index(), &map); // BRA-04
+            }
         }
     }
 }

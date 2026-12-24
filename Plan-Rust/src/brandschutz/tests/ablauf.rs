@@ -132,6 +132,7 @@ fn durchdringungen_sind_verortet() {
     let strecke = |tag: &str, von: (f64, f64, f64), bis: (f64, f64, f64)| Strecke {
         tag: tag.into(),
         system: "Probe".into(),
+        mass: [0.1, 0.1],
         von: (Pt::new(von.0, von.1), von.2),
         bis: (Pt::new(bis.0, bis.1), bis.2),
     };
