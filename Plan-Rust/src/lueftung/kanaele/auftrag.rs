@@ -67,8 +67,47 @@ pub(super) enum Kanalauftrag {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         quelle: Option<Quelle>,
     },
+    /// Druckverlust außerhalb des Leitungsnetzes, etwa ein Filter. Mit
+    /// `nummer` wird ein vorhandener ersetzt.
+    Zusatzverlust {
+        strang: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nummer: Option<u32>,
+        name: String,
+        druck: f64,
+        menge: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    ZusatzverlustEntfernen {
+        strang: String,
+        nummer: u32,
+    },
+    /// Gerätekennlinie aus dem Datenblatt.
+    Kennlinie {
+        strang: String,
+        geraet: String,
+        dichte: f64,
+        punkte: Vec<Kennpunkt>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quelle: Option<Quelle>,
+    },
+    KennlinieEntfernen {
+        strang: String,
+    },
+    /// Dichte, Zähigkeit und Gerät eines Strangs entfernen, auch wenn es ihn
+    /// im Leitungsnetz nicht mehr gibt.
+    StrangLeeren {
+        strang: String,
+    },
 }
 
+/// Leere Einträge verschwinden aus dem Projekt.
+fn anlage_aufraeumen(k: &mut Kanaele, strang: &str) {
+    if k.anlagen.get(strang).is_some_and(Anlage::leer) {
+        k.anlagen.remove(strang);
+    }
+}
 fn strangname(lage: &Lage, kennung: &str) -> R<String> {
     lage.netz(kennung)
         .map(|n| n.name.clone())
@@ -278,6 +317,90 @@ impl Kanalauftrag {
                     glatt(*wert),
                     quellentext(quelle)
                 )
+            }
+            Self::Zusatzverlust {
+                strang,
+                nummer,
+                name,
+                druck,
+                menge,
+                quelle,
+            } => {
+                let n = strangname(lage, strang)?;
+                let zusatz = &mut k.anlagen.entry(strang.clone()).or_default().zusatz;
+                let nr = match nummer {
+                    Some(x) if zusatz.contains_key(x) => *x,
+                    Some(x) => return Err(format!("{n} · Weiteren Verlust {x} gibt es nicht.")),
+                    None => zusatz.keys().next_back().map_or(1, |x| x.saturating_add(1)),
+                };
+                zusatz.insert(
+                    nr,
+                    Zusatzverlust {
+                        name: name.trim().into(),
+                        druck: *druck,
+                        menge: *menge,
+                        beleg: beleg(quelle),
+                    },
+                );
+                format!(
+                    "{n} · {} {} Pa bei {} m³/h · {}",
+                    name.trim(),
+                    glatt(*druck),
+                    glatt(*menge),
+                    quellentext(quelle)
+                )
+            }
+            Self::ZusatzverlustEntfernen { strang, nummer } => {
+                let z = k
+                    .anlagen
+                    .get_mut(strang)
+                    .and_then(|a| a.zusatz.remove(nummer))
+                    .ok_or_else(|| {
+                        format!("Weiteren Verlust {nummer} gibt es am Strang {strang} nicht.")
+                    })?;
+                anlage_aufraeumen(k, strang);
+                format!("{strang} · {} entfernt", z.name)
+            }
+            Self::Kennlinie {
+                strang,
+                geraet,
+                dichte,
+                punkte,
+                quelle,
+            } => {
+                let n = strangname(lage, strang)?;
+                k.anlagen.entry(strang.clone()).or_default().kennlinie = Some(Kennlinie {
+                    geraet: geraet.trim().into(),
+                    dichte: *dichte,
+                    punkte: punkte.clone(),
+                    beleg: beleg(quelle),
+                });
+                format!(
+                    "{n} · Kennlinie {} mit {} Punkten · {}",
+                    geraet.trim(),
+                    punkte.len(),
+                    quellentext(quelle)
+                )
+            }
+            Self::KennlinieEntfernen { strang } => {
+                let l = k
+                    .anlagen
+                    .get_mut(strang)
+                    .and_then(|a| a.kennlinie.take())
+                    .ok_or_else(|| format!("Der Strang {strang} hat keine Kennlinie."))?;
+                anlage_aufraeumen(k, strang);
+                format!("{strang} · Kennlinie {} entfernt", l.geraet)
+            }
+            Self::StrangLeeren { strang } => {
+                let da = [
+                    k.dichten.remove(strang).is_some(),
+                    k.zaehigkeiten.remove(strang).is_some(),
+                    k.anlagen.remove(strang).is_some(),
+                ];
+                if !da.contains(&true) {
+                    return Err(format!("Der Strang {strang} hat keine eigenen Angaben."));
+                }
+                format!("{strang} · Angaben zu Luft und Gerät entfernt")
             }
         })
     }

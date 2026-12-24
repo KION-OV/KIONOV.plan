@@ -2,6 +2,7 @@
 //! gewählten Strangs und die Teilstrecken eines Wegs. Der gewählte Weg ist im
 //! Grundriss hervorgehoben.
 use super::aufbau::{pname, sname};
+use super::auftrag::Kanalauftrag;
 use super::auswertung::{Auslasszeile, Auswertung};
 use super::eingabe::laeufe;
 use super::fenster::{befunde, status, zelle, Kanalbild, Kanalfenster, Tat, Wahl};
@@ -81,6 +82,27 @@ fn straenge(ui: &mut Ui, f: &Kanalfenster, b: &Kanalbild, taten: &mut Vec<Tat>) 
                     }
                 });
         });
+    // Angaben zu Strängen, die es im Leitungsnetz nicht mehr gibt.
+    let k = &b.luft.kanaele;
+    let verwaist: std::collections::BTreeSet<&String> = k
+        .dichten
+        .keys()
+        .chain(k.zaehigkeiten.keys())
+        .chain(k.anlagen.keys())
+        .filter(|s| b.lage.netz(s).is_none())
+        .collect();
+    for s in verwaist {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(txt(format!(
+                "Der Strang {s} fehlt im Leitungsnetz. Seine Angaben bleiben erhalten, bis sie entfernt werden."
+            )));
+            if ui.button("Strangangaben entfernen").clicked() {
+                taten.push(Tat::Vormerken(Kanalauftrag::StrangLeeren {
+                    strang: s.clone(),
+                }));
+            }
+        });
+    }
 }
 
 fn wege(ui: &mut Ui, f: &Kanalfenster, b: &Kanalbild, w: &Auswertung, taten: &mut Vec<Tat>) {

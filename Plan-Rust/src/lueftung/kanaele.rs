@@ -8,7 +8,8 @@
 //! bleibt damit aber ungeklärt. Auch „kein Einzelwiderstand“ muss belegt sein.
 //!
 //! LUE-05 ergänzt die Reibungszahl aus der Rauheit und den ungünstigsten Weg,
-//! siehe `verlust`.
+//! siehe `verlust`. LUE-06 vergleicht ihn mit der Gerätekennlinie, siehe
+//! `geraet`.
 //!
 //! Gerechnet wird im gemeinsamen Rechenstand (RECH-01), siehe `rechnen`.
 //! Änderungen laufen nur über `auftrag::Kanalauftrag`.
@@ -20,6 +21,8 @@ mod auftrag;
 mod auswertung;
 mod eingabe;
 mod fenster;
+mod geraet; // LUE-06
+mod geraetbild; // LUE-06
 mod netz;
 mod rechnen;
 #[cfg(test)]
@@ -28,6 +31,7 @@ mod verlust; // LUE-05
 mod verlustbild; // LUE-05
 
 pub(crate) use fenster::Kanalfenster;
+use geraet::{Anlage, Kennlinie, Kennpunkt, Zusatzverlust};
 pub(crate) use netz::{Kanalnetz, Punkt, Punktart, Strecke};
 
 /// Quelle und Eingaberevision einer Angabe. Ohne Quelle bleibt jedes
@@ -198,6 +202,9 @@ pub(crate) struct Kanaele {
     /// Reibungszahl aus der Rauheit folgt.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub zaehigkeiten: BTreeMap<String, Angabe>,
+    /// Gerätekennlinie und Verluste außerhalb des Leitungsnetzes je Strang.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub anlagen: BTreeMap<String, Anlage>,
     /// Teilstrecken nach ihrer Nummer im Leitungsnetz.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub strecken: BTreeMap<u32, Kanal>,
@@ -210,6 +217,7 @@ impl Kanaele {
     pub fn is_empty(&self) -> bool {
         self.dichten.is_empty()
             && self.zaehigkeiten.is_empty()
+            && self.anlagen.is_empty()
             && self.strecken.is_empty()
             && self.auslaesse.is_empty()
     }
@@ -234,6 +242,11 @@ impl Kanaele {
                 return Err(ort("Wert über 0 und bis 1000 mm²/s eingeben.".into()));
             }
             a.beleg.pruefe(eingabe).map_err(ort)?;
+        }
+        for (k, a) in &self.anlagen {
+            let ort = |e: String| format!("Gerät {k} · {e}");
+            text_ok(k, 16, "Strang").map_err(ort)?;
+            a.pruefe(eingabe).map_err(ort)?;
         }
         for (id, a) in &self.auslaesse {
             let ort = |e: String| format!("Auslass {id} · {e}");

@@ -75,6 +75,28 @@ pub(super) struct Netzwerte {
     pub menge: Option<f64>,
     pub befunde: Vec<Befund>,
 }
+/// LUE-06: Anforderung und Gerät.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Geraetewerte {
+    /// Geforderte Luftmenge in m³/h und Druck in Pa
+    pub menge: Option<f64>,
+    pub druck: Option<f64>,
+    /// Luft- und Druckleistung der Anforderung in W
+    pub nutz: Option<f64>,
+    /// Betriebspunkt in m³/h und Pa
+    pub betrieb: Option<[f64; 2]>,
+    /// Druck des Geräts bei der geforderten Luftmenge und Abstand dazu in Pa
+    pub druck_bei_soll: Option<f64>,
+    pub reserve: Option<f64>,
+    pub erfuellt: Option<bool>,
+    /// Leistungsaufnahme in W
+    pub leistung: Option<f64>,
+    /// Spezifische Ventilatorleistung in W/(m³/s)
+    pub sfp: Option<f64>,
+    /// in %
+    pub wirkungsgrad: Option<f64>,
+    pub befunde: Vec<Befund>,
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Auswertung {
     pub strang: String,
@@ -84,6 +106,70 @@ pub(super) struct Auswertung {
     pub auslaesse: Vec<Auslasszeile>,
     pub befunde: Vec<Befund>,
     pub netz: Netzwerte,
+    pub geraet: Geraetewerte,
+}
+
+/// Anforderung, Betriebspunkt und Ventilator mit ihren Befunden.
+fn geraet_lesen(
+    anlage: Option<&Anlage>,
+    stand: &Rechenstand,
+    mut namen: BTreeMap<String, String>,
+) -> Geraetewerte {
+    for (nr, z) in anlage.into_iter().flat_map(|a| &a.zusatz) {
+        namen.insert(super::geraet::zname(*nr), format!("„{}“", z.name));
+    }
+    let mut befunde = Vec::new();
+    let mut befund = |offen: bool, text: String| {
+        befunde.push(Befund {
+            ort: Ort::Strang,
+            offen,
+            text,
+        });
+    };
+    let hat_linie = anlage.is_some_and(|a| a.kennlinie.is_some());
+    if stand.wert("unguenstig.druck").is_none() {
+        befund(
+            true,
+            "Der ungünstigste Weg ist offen. Den Grund nennt die Ansicht „Druckverlust“.".into(),
+        );
+    }
+    let erfuellt = stand.wert("betriebspunkt.erfuellt").map(|v| v == 1.);
+    for schritt in ["anforderung", "betriebspunkt", "ventilator"] {
+        if let Some((t, true)) = meldung(stand, schritt) {
+            befund(true, klartext(&t, &namen));
+        }
+        for t in warnungen(stand, schritt) {
+            let verfehlt = schritt == "betriebspunkt" && erfuellt == Some(false);
+            befund(verfehlt, klartext(&t, &namen));
+        }
+    }
+    if !hat_linie {
+        befund(
+            true,
+            "Die Gerätekennlinie fehlt. Bis dahin steht nur die Anforderung fest.".into(),
+        );
+    }
+    let punkt = stand
+        .ergebnisse
+        .get("betriebspunkt")
+        .and_then(|e| e.gueltig());
+    let zwischen = |n: &str| punkt.and_then(|l| l.zwischenwerte.get(n)).map(|v| v.0);
+    Geraetewerte {
+        menge: stand.wert("anforderung.menge"),
+        druck: stand.wert("anforderung.druck"),
+        nutz: stand.wert("anforderung.nutzleistung"),
+        betrieb: stand
+            .wert("betriebspunkt.menge")
+            .zip(stand.wert("betriebspunkt.druck"))
+            .map(|(q, p)| [q, p]),
+        druck_bei_soll: zwischen("druck_bei_sollmenge"),
+        reserve: zwischen("reserve"),
+        erfuellt,
+        leistung: stand.wert("ventilator.leistung"),
+        sfp: stand.wert("ventilator.sfp"),
+        wirkungsgrad: stand.wert("ventilator.wirkungsgrad"),
+        befunde,
+    }
 }
 
 impl Auswertung {
@@ -308,6 +394,7 @@ impl Auswertung {
         }
         out.befunde = befunde;
         out.netz = out.netz_lesen(a.baum.as_ref().err(), stand, &namen);
+        out.geraet = geraet_lesen(k.anlagen.get(strang), stand, namen);
         Ok(out)
     }
 
@@ -424,9 +511,28 @@ impl Auswertung {
             wert(self.netz.druck, 2),
             self.netz.menge.map_or_else(|| "offen".to_string(), zahl)
         );
-        if !self.befunde.is_empty() || !self.netz.befunde.is_empty() {
+        let g = &self.geraet;
+        out += &format!(
+            "Anforderung an das Gerät\t{} m³/h\t{} Pa\n",
+            g.menge.map_or_else(|| "offen".to_string(), zahl),
+            wert(g.druck, 2)
+        );
+        out += &format!(
+            "Betriebspunkt\t{} m³/h\t{} Pa\tSpezifische Ventilatorleistung\t{} W/(m³/s)\n",
+            g.betrieb
+                .map_or_else(|| "offen".to_string(), |b| zahl(b[0])),
+            wert(g.betrieb.map(|b| b[1]), 2),
+            wert(g.sfp, 0)
+        );
+        let alle: Vec<&Befund> = self
+            .befunde
+            .iter()
+            .chain(&self.netz.befunde)
+            .chain(&self.geraet.befunde)
+            .collect();
+        if !alle.is_empty() {
             out += "\nBefunde\n";
-            for b in self.befunde.iter().chain(&self.netz.befunde) {
+            for b in alle {
                 out += &format!("{}\n", sauber(&b.text));
             }
         }

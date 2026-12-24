@@ -77,10 +77,40 @@ impl Tisch {
         orte.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
         orte
     }
+    fn rolle(&mut self, y: f32) {
+        self.bild(vec![Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(0., y),
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+    /// Sichtbare Treffer. Steht der Text an anderer Stelle im Fenster, wird
+    /// dort mit dem Mausrad gesucht, wo der Zeiger zuletzt war: zuerst ganz
+    /// nach oben, dann schrittweise nach unten.
+    pub fn suche(&mut self, text: &str) -> Vec<Pos2> {
+        let orte = self.orte(text);
+        if !orte.is_empty() {
+            return orte;
+        }
+        self.rolle(5000.);
+        for _ in 0..24 {
+            let orte = self.orte(text);
+            if !orte.is_empty() {
+                return orte;
+            }
+            self.rolle(-120.);
+        }
+        vec![]
+    }
+    /// Feld über seinen Platzhalter anklicken und füllen.
+    pub fn fuelle(&mut self, platzhalter: &str, text: &str) {
+        self.klick(platzhalter);
+        self.bild(vec![Event::Text(text.into())]);
+    }
     /// Der unterste Treffer zählt. So trifft der Klick das Fenster und nicht
     /// eine gleich lautende Beschriftung in der Kopfzeile.
     pub fn klick(&mut self, text: &str) {
-        let orte = self.orte(text);
+        let orte = self.suche(text);
         let pos = *orte
             .last()
             .unwrap_or_else(|| panic!("Nicht sichtbar: {text}"));

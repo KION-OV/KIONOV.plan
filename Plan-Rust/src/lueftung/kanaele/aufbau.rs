@@ -333,6 +333,7 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
         );
     }
     verlust::unguenstig_eintragen(&mut r, netz, &baum, &auslass);
+    super::geraet::eintragen(&mut r, netz, k);
     Aufbau {
         modell: r,
         baum: Ok(baum),

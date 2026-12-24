@@ -10,6 +10,7 @@
 //! | `druck_<s>` | Reibung R · l oder λ · l / dh · ρ/2 · v², dazu Σ n · ζ · ρ/2 · v² |
 //! | `weg_<p>` | Summe der Teilstrecken vom Gerät bis zum Auslass |
 //! | `unguenstig` | Größter Druckverlust eines Wegs, siehe `verlust` |
+//! | `anforderung`, `betriebspunkt`, `ventilator` | Vergleich mit dem Gerät, siehe `geraet` |
 //!
 //! Kein Schritt setzt einen fehlenden Wert ein. Eine Eingabe der Art Annahme
 //! hat keine Quelle und sperrt das Ergebnis.
@@ -66,6 +67,22 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         name: verlust::UNGUENSTIG.0,
         version: verlust::UNGUENSTIG.1,
         rechne: verlust::unguenstig,
+    },
+    // LUE-06
+    Verfahren {
+        name: geraet::ANFORDERUNG.0,
+        version: geraet::ANFORDERUNG.1,
+        rechne: geraet::anforderung,
+    },
+    Verfahren {
+        name: geraet::BETRIEBSPUNKT.0,
+        version: geraet::BETRIEBSPUNKT.1,
+        rechne: geraet::betriebspunkt,
+    },
+    Verfahren {
+        name: geraet::VENTILATOR.0,
+        version: geraet::VENTILATOR.1,
+        rechne: geraet::ventilator,
     },
 ];
 

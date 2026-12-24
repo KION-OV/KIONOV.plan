@@ -43,6 +43,11 @@ pub(super) struct Felder {
     /// Formteil, das gerade geändert wird.
     pub nummer: Option<u32>,
     pub menge: String,
+    /// LUE-06: weiterer Verlust und Gerätekennlinie
+    pub zusatz: [String; 3],
+    pub geraet: String,
+    pub bezugsdichte: String,
+    pub punkte: String,
     pub fehler: Option<String>,
 }
 
@@ -256,6 +261,7 @@ pub(super) fn dichte_editor(
         f.dichte = oder_leer(a.map(|a| a.wert));
         let z = b.luft.kanaele.zaehigkeiten.get(strang);
         f.zaehigkeit = oder_leer(z.map(|a| a.wert));
+        f.geraet_laden(b.luft.kanaele.anlagen.get(strang));
     }
     ui.horizontal_wrapped(|ui| {
         ui.label("Luftdichte kg/m³");
