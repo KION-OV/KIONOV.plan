@@ -1,0 +1,115 @@
+diff --git a/Plan-Rust/Tragwerk/src/module.rs b/Plan-Rust/Tragwerk/src/module.rs
+index a08fd59..e45ed64 100644
+--- a/Plan-Rust/Tragwerk/src/module.rs
++++ b/Plan-Rust/Tragwerk/src/module.rs
+@@ -266,6 +266,25 @@ impl Holz {
+             let q = &b.bezug;
+             gleich(&p.bezug, &q.projekt_id, &q.revision, &q.digest, q.beispiel)?;
+             Ok(b)
++        } else if let Some(bild) = &p.bild {
++            // STR-16 · In PLAN liest die Werkplanung das offene Modell aus dem Speicher.
++            let b = holzwerk::Plan::lesen(
++                &bild.project,
++                bild.rows.iter().map(|(token, r)| holzwerk::Zeile {
++                    token,
++                    geschoss: r.floor,
++                    lokal: r.local,
++                    klasse: &r.class,
++                    wand: r.host.as_deref(),
++                    daten: &r.payload,
++                }),
++                bild.nummer,
++                &bild.digest,
++                &AtomicBool::new(false),
++            )?;
++            let q = &b.bezug;
++            gleich(&p.bezug, &q.projekt_id, &q.revision, &q.digest, q.beispiel)?;
++            Ok(b)
+         } else {
+             Ok(holzwerk::Plan::lokal(
+                 self.eigen
+diff --git a/Plan-Rust/Tragwerk/src/module/tests.rs b/Plan-Rust/Tragwerk/src/module/tests.rs
+index 0e3414b..25ef868 100644
+--- a/Plan-Rust/Tragwerk/src/module/tests.rs
++++ b/Plan-Rust/Tragwerk/src/module/tests.rs
+@@ -323,3 +323,43 @@ fn geschosse_und_details_als_gemeinsamer_entwurf() {
+         key
+     );
+ }
++
++/// STR-16 · Im eingebauten Betrieb liest die Werkplanung dasselbe Modell wie
++/// das Tragwerk, ohne eine Datei anzulegen oder zu öffnen.
++#[test]
++fn holzwerk_liest_das_modell_aus_dem_speicher() {
++    let bild = |breite: &str, nummer: u64| {
++        crate::Abbild {
++        project: br#"{"lengthUnit":"m","book":{"meta":{"project":"Speicherprobe","uid":"SPEICHER-1","revision":"D"}},"levels":[[1]],"other":[]}"#.to_vec(),
++        rows: [(
++            "item/1".to_owned(),
++            crate::Zeile {
++                floor: 0,
++                local: 1,
++                class: "WALL".into(),
++                host: None,
++                payload: format!(r#"{{"item":{{"id":1,"kind":"wall","a":{{"x":1.0,"y":0.0}},"b":{{"x":{breite},"y":0.0}},"thick":0.24,"height":3.0,"sill":0.0,"host":0}}}}"#).into_bytes(),
++            },
++        )]
++        .into(),
++        nummer,
++        digest: format!("{nummer:064}"),
++    }
++    };
++    let stop = AtomicBool::new(false);
++    let p = Plan::lesen(&bild("5.5", 1), &stop).unwrap();
++    assert!(p.pfad.is_none() && !p.lokal());
++    let s = Stand::neu(&p);
++    let mut h = Holz::anlegen(&p, &s.system, None).unwrap();
++    let modell = h.plan(&p).unwrap();
++    assert!(modell.uebergeben && modell.datei.is_none());
++    assert_eq!(modell.bezug.digest, p.bezug.digest);
++    assert_eq!(modell.teile.len(), p.teile.len());
++    assert!(modell.index("item/1").is_some());
++
++    // Ein neuer Modellstand passt erst nach dem Abgleich wieder.
++    let neu = Plan::lesen(&bild("6.5", 2), &stop).unwrap();
++    assert!(h.plan(&neu).is_err());
++    h.quelle = neu.bezug.clone();
++    assert_eq!(h.plan(&neu).unwrap().bezug.digest, neu.bezug.digest);
++}
+diff --git a/Plan-Rust/Tragwerk/src/plan.rs b/Plan-Rust/Tragwerk/src/plan.rs
+index 818d2e6..b2882cc 100644
+--- a/Plan-Rust/Tragwerk/src/plan.rs
++++ b/Plan-Rust/Tragwerk/src/plan.rs
+@@ -50,6 +50,8 @@ pub struct Plan {
+     pub name: String,
+     pub modell: Option<String>,
+     pub pfad: Option<std::path::PathBuf>,
++    /// STR-16 · Das gelesene Modell. Die Fachmodule lesen daraus dieselbe Revision.
++    pub bild: Option<std::sync::Arc<crate::Abbild>>,
+     pub bezug: Bezug,
+     pub teile: Vec<Bauteil>,
+     pub ebenen: Vec<String>,
+@@ -164,6 +166,7 @@ impl Plan {
+             name: "Eigenes Tragwerk".into(),
+             modell: None,
+             pfad: None,
++            bild: None,
+             bezug,
+             teile: vec![],
+             geschosse: Vec::new(),
+@@ -251,6 +254,7 @@ impl Plan {
+             raumkennung: d["base"]["modelId"].as_str().unwrap_or_default().into(),
+             modell: d["base"]["modelId"].as_str().map(String::from),
+             pfad: None,
++            bild: None,
+             name: "Campus Lindenhof".into(),
+             bezug: Bezug {
+                 projekt_id: d["base"]["projectId"].as_str().unwrap().into(),
+@@ -481,6 +485,7 @@ impl Plan {
+             raumkennung,
+             modell: h.modell,
+             pfad: None,
++            bild: Some(std::sync::Arc::new(bild.clone())),
+             name: meta.project,
+             bezug: Bezug {
+                 projekt_id: meta.uid,

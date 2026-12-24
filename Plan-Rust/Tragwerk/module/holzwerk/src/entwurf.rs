@@ -96,7 +96,7 @@ pub fn revision(
     let d = datei(path)?;
     if d.quelle.beispiel
         || d.quelle.projekt_id != p.bezug.projekt_id
-        || p.datei.is_none()
+        || !p.gebunden()
         || d.quelle == p.bezug
     {
         return Err("Andere Revision desselben PLAN-Projekts auswählen.".into());

@@ -213,6 +213,9 @@ pub fn pruefe(p: &Plan) -> String {
     if p.bezug.beispiel {
         return "H-08 verwendet synthetische Detailmaße und Bohrungen.".into();
     }
+    if p.uebergeben {
+        return format!("Das Modell kommt aus dem offenen Projekt, {} Objekte auf {} Geschossen. Ergänze die Fachgeometrie unter Bearbeiten.",p.teile.len(),p.ebenen.len());
+    }
     format!("PLAN liefert {} Zeichenobjekte auf {} Geschossen. Ergänze die Fachgeometrie unter Bearbeiten. Unter Austausch lässt sich ein aktiver PLAN-Auftrag verknüpfen.",p.teile.len(),p.ebenen.len())
 }
 #[cfg(test)]

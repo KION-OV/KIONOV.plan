@@ -19,6 +19,7 @@ pub struct Editor {
     vor_revision: Option<Projekt>,
     auswahl: Option<serde_json::Value>,
     bestaetigt: Option<String>,
+    openssl: bool,
     aktuell: usize,
 }
 fn feld(ui: &mut Ui, t: &str, x: &mut String) {
@@ -628,7 +629,7 @@ impl Editor {
         }
         if w.verlauf.len() >= 40 {
             self.meldung =
-                "40 Vergleichsstände erreicht. Projekt als eigene Datei archivieren.".into();
+                "40 Vergleichsstände erreicht. Bei Bedarf Fachdaten exportieren, dann den ältesten Stand entfernen.".into();
             return false;
         }
         w.verlauf.push(w.projekt.clone());
@@ -738,7 +739,8 @@ impl Editor {
             }
         } else if self.tab == 2 {
             if ui.button("Vergleichsstand sichern").clicked() && self.sichern(w) {
-                self.meldung = "Vergleichsstand im Entwurf. Mit Strg+S als Datei sichern.".into();
+                self.meldung =
+                    "Vergleichsstand angelegt. Er wird mit dem Projekt gespeichert.".into();
             }
             for id in &w.ausgaben {
                 ui.label(txt(format!("Bereits ausgegeben · {id}")));
@@ -884,7 +886,8 @@ impl Editor {
         }
     }
     fn austausch(&mut self, ui: &mut Ui, w: &mut Werk, p: &Plan) {
-        band(ui, "Fachdaten · JSON");
+        band(ui, "Import und Export · JSON");
+        ui.label(txt("Dein Arbeitsstand gehört zum Projekt und wird mit ihm gespeichert. Hier entstehen nur Kopien für den Austausch."));
         pfad(
             ui,
             &mut self.pfad,
@@ -903,7 +906,7 @@ impl Editor {
         let path = PathBuf::from(self.pfad.trim());
         if let Some(g) = w.projekt.gruppen.get(self.gruppe) {
             if ui
-                .button(format!("Baugruppe {} als JSON speichern", g.id))
+                .button(format!("Baugruppe {} als JSON exportieren", g.id))
                 .clicked()
             {
                 self.meldung = meldung(schreiben(
@@ -963,7 +966,7 @@ impl Editor {
                 Err(e) => self.meldung = e,
             }
         }
-        if ui.button("Projektdatei als Vorschau lesen").clicked() {
+        if ui.button("Fachdaten als Vorschau lesen").clicked() {
             self.vor_revision = None;
             self.import = None;
             match daten(&path).and_then(|b|serde_json::from_slice::<Projekt>(&b).map_err(|e|e.to_string())){
@@ -1014,7 +1017,10 @@ impl Editor {
         if let Some(g) = w.projekt.gruppen.get(self.gruppe) {
             ui.collapsing("Teil für Korrektur ausgeben", |ui| {
                 for t in &g.teile {
-                    if ui.button(format!("{} als JSON speichern", t.id)).clicked() {
+                    if ui
+                        .button(format!("{} als JSON exportieren", t.id))
+                        .clicked()
+                    {
                         self.meldung = meldung(schreiben(
                             &path,
                             "json",
@@ -1081,7 +1087,7 @@ impl Editor {
                 self.import = None
             }
         }
-        if p.datei.is_some()
+        if p.gebunden()
             && ui
                 .button("Früheren PLAN-Entwurf zur Neuzuordnung lesen")
                 .clicked()
@@ -1098,14 +1104,22 @@ impl Editor {
                 Err(e) => self.meldung = e,
             }
         }
-        if ui.button("Fachdaten als JSON speichern").clicked() {
+        if ui.button("Fachdaten als JSON exportieren").clicked() {
             self.meldung = meldung(schreiben(
                 &path,
                 "json",
                 &serde_json::to_vec_pretty(&w.projekt).unwrap(),
             ))
         }
-        if p.datei.is_some() {
+        // Der Auftrag über das Register verbindet zwei getrennte Programme.
+        if p.uebergeben {
+            if w.auftrag.is_some() {
+                ui.label(txt("Dieser Stand trägt noch einen Auftrag aus einer früheren Datei. Hier arbeitest du direkt am Modell."));
+                if ui.button("Verknüpfung lösen").clicked() {
+                    w.auftrag = None;
+                }
+            }
+        } else if p.datei.is_some() {
             band(ui, "PLAN · lokaler Entwurfsauftrag");
             if ui.button("Aktiven Auftrag suchen").clicked() {
                 self.auswahl = None;
@@ -1173,7 +1187,7 @@ impl Editor {
                 .desired_rows(5)
                 .desired_width(f32::INFINITY),
         );
-        if w.auftrag.is_some() && !self.abgleich_offen {
+        if w.auftrag.is_some() && !p.uebergeben && !self.abgleich_offen {
             if ui.button("Rückgabe zur Prüfung vorbereiten").clicked() {
                 match rueckgabe(w, p) {
                     Ok(v) => w.rueckgabe = Some(v),
@@ -1286,14 +1300,20 @@ impl Editor {
         {
             self.bestaetigt = ok.then_some(id)
         }
+        ui.checkbox(
+            &mut self.openssl,
+            "OpenSSL für diese Signaturprüfung starten",
+        )
+        .on_hover_text(OPENSSL);
         if ui
             .add_enabled(
-                ok,
+                ok && self.openssl,
                 Button::new("Signatur prüfen und JSON oder CSV ausgeben"),
             )
             .clicked()
         {
-            match freigabe(w, p, Path::new(&self.sig), path) {
+            let erlaubt = std::mem::take(&mut self.openssl);
+            match freigabe(w, p, Path::new(&self.sig), path, erlaubt) {
                 Ok(id) => {
                     if !w.ausgaben.contains(&id) {
                         w.ausgaben.push(id);
