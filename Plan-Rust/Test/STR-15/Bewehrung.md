@@ -25,7 +25,7 @@ Verglichen wurde `KION-OV/rebar`, `origin/main`, Commit `eb9f9d8`, Datei für Da
 
 **Rechenergebnisse.** Ein Widerspruch wurde beim Lesen des Codes nicht gefunden. Ein Unterschied ist beabsichtigt: Enthält ein Lauf den Verlauf der Kräfte im Element (`feld`), rechnet STRUCT an mehr Stellen als REBAR. REBAR kennt nur den Wert im Schwerpunkt. Der Bedarf kann dadurch abweichen. Ohne `feld` sind die Formeln gleich. Eine Gegenrechnung beider Programme gab es in diesem Paket nicht.
 
-**Tests.** REBAR hat 119 Tests. Alle Fachtests stehen auch im Modul. Es fehlen fünf Fenstertests der eigenen Anwendung und `gruppierung_mit_leerem_geschoss`. Dieser prüft eine Liste der Wände je Geschoss ohne Bewehrung, dafür hat PLAN eigene Bauteillisten. Das Modul hatte 114 Tests und hat jetzt 124.
+**Tests.** REBAR hat 119 Tests. Alle Fachtests stehen auch im Modul. Es fehlen fünf Fenstertests der eigenen Anwendung und `gruppierung_mit_leerem_geschoss`. Dieser prüft eine Liste der Wände je Geschoss ohne Bewehrung, dafür hat PLAN eigene Bauteillisten. Das Modul hatte 114 Tests und hat jetzt 125.
 
 **Fachdokumente.** REBAR beschreibt Verfahren und Grenzen in `docs/`, zum Beispiel `Durchstanzen.md` oder `Zugband.md`. Diese Texte fehlen in `Tragwerk/docs`. Sie sollten mit umziehen, sonst verliert PLAN die Beschreibung der Grenzen.
 
@@ -65,6 +65,7 @@ Jeder Stab hat Position, Lage, Durchmesser, Form, Stahl, Achse im Modell in Mete
 - **Offen heißt nicht null.** Fehlt eine Länge oder Masse, bleibt auch die Summe offen.
 - **Bestätigt ist nicht freigegeben.** `bestaetigt` sagt nur, dass die Eingaben für diesen Stand bestätigt sind.
 - **Vorschauen fehlen.** Es zählt der übernommene Entwurf. Auf eine offene Vorschau weist ein Hinweis hin.
+- **Ohne Ort trotzdem in der Liste.** Fehlt die Lage der Achse im Trägerschnitt, bleiben Stückzahl, Längen und Massen erhalten. Nur `achsen_m` ist leer, ein Hinweis nennt den Grund.
 - **Anschlussstäbe** erscheinen bei Platte und Wand, stehen aber nur in der Liste der Platte.
 - **Spannglieder** führen den Durchmesser des Hüllrohrs.
 
@@ -94,7 +95,7 @@ Alle Teile gelten für die erste Generation des Eurocode 2. Nationale Werte für
 | Spannstahl | 2 | 1 | gerader Rechteckträger, Zulassung des Systems gesondert |
 | Zugband | 2 | 1 | lokale Bündelung gesondert |
 
-Die übrigen 11 Tests prüfen Schnittstelle, Modellübernahme, Rechenlauf, Projektstand und Agent. Endauflager und Dauerhaftigkeit am Träger haben nur Tests mit Referenz und sind im normalen Lauf ungeprüft.
+Die übrigen 12 Tests prüfen Schnittstelle, Modellübernahme, Rechenlauf, Projektstand und Agent. Endauflager und Dauerhaftigkeit am Träger haben nur Tests mit Referenz und sind im normalen Lauf ungeprüft.
 
 ## Neue Tests
 
@@ -104,6 +105,13 @@ Die übrigen 11 Tests prüfen Schnittstelle, Modellübernahme, Rechenlauf, Proje
 - Stäbe und Stahlliste für Träger, Platte, Stütze, Fundament und Pfahlkopf gegen die Verlegung des Fachteils
 - veralteter Lauf, geändertes Modell, offene Vorschau, fehlende Bestätigung
 - Spannstahl und Zugband sind nur in den Tests mit Referenz ergänzt
+
+## Erster Testlauf der Koordination
+
+112 Tests bestanden, 3 schlugen fehl. Zwei Ursachen, beide behoben. Der erneute Lauf ist offen.
+
+- **Fehler im Code:** Dem Beispielträger fehlt die Lage der PLAN-Achse im Schnitt. Dadurch gingen alle Stäbe samt Stahlliste verloren. Jetzt bleibt die Liste erhalten. Der neue Test `ohne_lage_im_schnitt_bleibt_die_stahlliste` hält das fest.
+- **Falsche Annahme im Test:** `F-1` gibt es im Beispielmodell als Dachstab. Der fehlende Hinweis war richtig. Der Test prüft jetzt eine bekannte und eine fremde Kennung.
 
 ## Anschluss in der Bibliothek
 
