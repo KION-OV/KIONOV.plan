@@ -382,6 +382,7 @@ impl Plan {
             || self.luft.pending()
             || self.trinkwasser.pending() // SAN-01
             || self.heizlast.pending()
+            || self.abwasser.pending() // SAN-04
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()

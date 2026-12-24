@@ -47,6 +47,14 @@ pub(crate) enum Vorgang {
     Vorschlag {
         dach: String,
     },
+    /// REG-02: Angaben zur Rückhaltung ersetzen. Leer entfernt sie.
+    Rueckhaltung {
+        angabe: Block,
+    },
+    /// REG-03: Angaben zur Versickerung ersetzen. Leer entfernt sie.
+    Versickerung {
+        angabe: Block,
+    },
 }
 
 fn dach<'a>(b: &'a Book, id: &str) -> R<&'a Dach> {
@@ -136,6 +144,14 @@ impl Vorgang {
                 format!("{} entfernt", e.fallrohre.remove(i).name)
             }
             Self::Vorschlag { dach: id } => vorschlag(dach(alt, id)?, &mut e)?,
+            Self::Rueckhaltung { angabe } => {
+                e.rueckhaltung = angabe.clone();
+                anlagentext("Rückhaltung", angabe)
+            }
+            Self::Versickerung { angabe } => {
+                e.versickerung = angabe.clone();
+                anlagentext("Versickerung", angabe)
+            }
         };
         if e == alt.regenwasser {
             return Err("Die Angaben zur Dachentwässerung sind unverändert.".into());
@@ -146,6 +162,15 @@ impl Vorgang {
         book.regenwasser = e;
         Ok((book, text))
     }
+}
+
+fn anlagentext(name: &str, angabe: &Block) -> String {
+    let was = if angabe.is_empty() {
+        "entfernt"
+    } else {
+        "eingetragen"
+    };
+    format!("Angaben zur {name} {was}")
 }
 
 fn rinne_pruefen(d: &Dach, r: &Rinne) -> R<()> {

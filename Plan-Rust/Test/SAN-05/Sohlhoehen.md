@@ -1,0 +1,61 @@
+# SAN-05 · Gefälle und Sohlhöhen
+
+Stand vom 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.** Der Quelltext ist geschrieben, formatiert und gegengelesen. Übersetzt oder ausgeführt wurde er noch nicht.
+
+## Umfang
+
+Das Fenster „Schmutzwasser“ aus [SAN-04](../SAN-04/Schmutzwasser.md) hat einen weiteren Reiter „Höhen“.
+
+- **Längsschnitt.** Er zeigt den Fließweg eines Gegenstands bis zum Kanal, mit Decken, Gelände, Rückstauebene, Kanalsohle, Gefälle und Achshöhen. Strecken mit Befund sind rot, ungeklärte braun. Ohne Auswahl erscheint der tiefste Gegenstand.
+- **Sohlhöhen.** Für jede liegende Leitung stehen Sohle oben und unten, Gefälle, Überdeckung oder die Lage in der Decke in einer Tabelle.
+- **Eingaben.** Mindestgefälle, Außendurchmesser, Sohlhöhe des Kanals, Rückstauebene, Geländehöhe und Mindestüberdeckung, jeweils mit Quelle. Einzelne Strecken können abweichen und sind als „Im Gebäude“ oder „Im Erdreich“ wählbar.
+- **Befunde mit Grund.** Fehlendes oder zu kleines Gefälle mit der fehlenden Höhe in Millimetern, Sohle unter dem Kanal, Gegenstand nicht über der Rückstauebene, zu geringe Überdeckung und Leitung in der Decke.
+
+## Verfahren
+
+| Größe | Rechnung |
+|---|---|
+| Sohle | Achshöhe des Netzpunkts − halber Innendurchmesser |
+| Fehlende Höhe | (Mindestgefälle − Gefälle) · waagrechte Länge |
+| Höhe über dem Kanal | Sohle am Anschluss − eingetragene Kanalsohle |
+| Rückstau | Achshöhe am Gegenstand − Rückstauebene |
+| Überdeckung | Geländehöhe − höchster Rohrscheitel der Strecke |
+| Lage in der Decke | größte Überschneidung von Rohraußenmaß und Decke entlang der Strecke |
+
+Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und kommt aus dem Gebäudemodell. Alle Höhen gelten im Höhensystem des Leitungsnetzes.
+
+## Prüffälle von Hand
+
+| Fall | Ergebnis |
+|---|---:|
+| Achse am Kanal −1,00 m, innen 100 mm | Sohle −1,05 m |
+| Kanalsohle −1,20 m | 0,15 m darüber |
+| 2 % statt 3 % auf 4 m | 40 mm fehlen |
+| Scheitel −0,92 + 0,055 m unter Gelände ±0,00 | 0,865 m Überdeckung |
+| Rohr 110 mm, Achse 2,80 m, Decke bis 2,80 m | 55 mm in der Decke |
+| Rohr ganz in der Decke | 110 mm |
+| Unterkante genau auf der Decke | 0 mm, kein Befund |
+
+**Grenzfälle:** Leitung ohne Gefälle, Mindestgefälle genau eingehalten, Gegenstand genau auf der Rückstauebene, Leitung ohne gewählte Verlegung unter Gelände.
+
+## Tests
+
+10 Tests geschrieben, Lauf in der Koordination offen. Sie liegen in [`tests/hoehen.rs`](../../src/abwasser/tests/hoehen.rs) und decken die Handrechnungen, Grenzfälle, fehlende Angaben, Veralten nach einer Höhenänderung, Decken aus einem Gebäudemodell sowie Längsschnitt und Rücknahme ab.
+
+## Entscheidungen
+
+- Falleitungen gehen durch Decken. Sie zählen deshalb nicht als Leitung in der Decke.
+- Ob eine Leitung im Erdreich liegt, entscheidet die Eingabe. Aus der Höhe allein wäre es bei einem Keller nicht zu erkennen.
+
+## Grenzen und offene Punkte
+
+- Die Decke zählt überall auf ihrer Höhe, auch außerhalb des Grundrisses. Eine Leitung neben dem Gebäude ist als „Im Erdreich“ zu wählen.
+- Wände, Unterzüge und andere Gewerke prüft KIONOV.coordinate. Hier geht es nur um Höhe und Decke.
+- Für den Rückstau zählt die Achshöhe am Netzpunkt. Der Wasserspiegel im Geruchverschluss ist nicht bekannt.
+- Schächte, Sohlabstürze und Dämmung sind nicht abgebildet.
+- Eine Schaltfläche, die Höhen passend zum Mindestgefälle setzt, gibt es nicht. Höhen ändert weiterhin das Leitungsnetz.
+- Alle Ergebnisse sind eine Vorbemessung, bis eine Fachperson sie freigibt.
+
+## Gemeinsame Dateien
+
+`src/netze/trinkwasser.rs`: eine ungenutzte Testhilfe aus SAN-04 entfernt. Sonst keine Änderung über SAN-04 hinaus.

@@ -231,6 +231,8 @@ impl Network {
             files.push((format!("Netz-{ix:02}.svg"), svg.into_bytes()));
         }
         files.extend(crate::trinkwasser::dateien(d, b)); // SAN-01
+        files.extend(crate::abwasser::dateien(d, b)); // SAN-04
+        files.extend(crate::regenwasser::dateien(b)); // REG-02
         Ok(files)
     }
 }

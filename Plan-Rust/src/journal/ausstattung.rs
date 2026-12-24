@@ -50,6 +50,7 @@ fields! {
     Regelwerk(regelwerk : crate::regelwerk::Regelwerk) => "Regelprofile", // EUR-03
     Lueftung(lueftung : crate::lueftung::Lueftung) => "Luftmengen", // LUE-03
     Trinkwasser(trinkwasser : crate::trinkwasser::Kennwerte) => "Trinkwasser", // SAN-01
+    Abwasser(abwasser : crate::abwasser::Abwasser) => "Schmutzwasser", // SAN-04
     Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01

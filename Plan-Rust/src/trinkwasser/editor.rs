@@ -7,14 +7,14 @@ use super::*;
 use crate::app::{bold, txt, RED, WARNUNG};
 use eframe::egui::*;
 
-fn feld(ui: &mut Ui, text: &mut String, hinweis: &str, breite: f32) {
+pub(super) fn feld(ui: &mut Ui, text: &mut String, hinweis: &str, breite: f32) {
     ui.add(
         TextEdit::singleline(text)
             .hint_text(hinweis)
             .desired_width(breite),
     );
 }
-fn quellenfelder(ui: &mut Ui, q: &mut Quellfelder, letzte: Option<&Quelle>) {
+pub(super) fn quellenfelder(ui: &mut Ui, q: &mut Quellfelder, letzte: Option<&Quelle>) {
     ui.horizontal_wrapped(|ui| {
         ui.label(txt("Quelle"));
         feld(ui, &mut q.titel, "etwa Datenblatt", 184.);
@@ -27,7 +27,13 @@ fn quellenfelder(ui: &mut Ui, q: &mut Quellfelder, letzte: Option<&Quelle>) {
         }
     });
 }
-fn wertzeile(ui: &mut Ui, name: &str, einheit: &str, w: &mut Wertfeld, letzte: Option<&Quelle>) {
+pub(super) fn wertzeile(
+    ui: &mut Ui,
+    name: &str,
+    einheit: &str,
+    w: &mut Wertfeld,
+    letzte: Option<&Quelle>,
+) {
     ui.horizontal(|ui| {
         ui.label(bold(name, 12.5));
         feld(ui, &mut w.wert, "offen", 76.);
@@ -39,7 +45,13 @@ fn wertzeile(ui: &mut Ui, name: &str, einheit: &str, w: &mut Wertfeld, letzte: O
 
 /// Fehlermeldung, „Vormerken“ und „Zurücksetzen“ zu jeder Maske. Steht unter
 /// dem scrollenden Inhalt und bleibt damit immer sichtbar.
-pub(super) fn abschluss(ui: &mut Ui, f: &mut Fenster, b: &Bild, a: &Auswertung, taten: &mut Vec<Tat>) {
+pub(super) fn abschluss(
+    ui: &mut Ui,
+    f: &mut Fenster,
+    b: &Bild,
+    a: &Auswertung,
+    taten: &mut Vec<Tat>,
+) {
     let f = &mut f.felder;
     if let Some(e) = &f.fehler {
         ui.label(txt(e).color(RED));

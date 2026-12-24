@@ -199,6 +199,12 @@ impl Blatt<'_> {
                 .position(|f| f.id == *id)
                 .and_then(|k| self.n.fallrohre.get(k))
                 .is_some_and(|f| f.iter().any(|&a| am(a))),
+            Auswahl::Rohre(ids) => self
+                .e
+                .fallrohre
+                .iter()
+                .zip(&self.n.fallrohre)
+                .any(|(f, stellen)| ids.contains(&f.id) && stellen.iter().any(|&a| am(a))),
             Auswahl::Nichts | Auswahl::Stelle(_) => false,
         }
     }

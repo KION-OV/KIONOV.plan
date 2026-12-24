@@ -207,6 +207,7 @@ pub struct Plan {
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
+    pub(crate) abwasser: crate::abwasser::Fenster, // SAN-04
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
     pub(crate) tragwerksagent: crate::agent::tragwerk::Tragwerksagent, // STR-17
     pub(crate) tragwerk: crate::tragwerksbereich::Bereich, // STR-12
@@ -413,6 +414,7 @@ impl Plan {
             fassade: Default::default(), // BIM-15
             luft: Default::default(),
             trinkwasser: Default::default(), // SAN-01
+            abwasser: Default::default(), // SAN-04
             tragwerkslauf: Default::default(), // STR-10
             tragwerksagent: Default::default(), // STR-17
             tragwerk: Default::default(), // STR-12
@@ -1057,6 +1059,7 @@ impl Plan {
         self.bcf = Default::default();
         self.luft = Default::default(); // LUE-03
         self.trinkwasser = Default::default(); // SAN-01
+        self.abwasser = Default::default(); // SAN-04
         self.tragwerkslauf = Default::default(); // STR-10
         self.tragwerksagent = Default::default(); // STR-17
         self.tragwerk = Default::default(); // STR-12

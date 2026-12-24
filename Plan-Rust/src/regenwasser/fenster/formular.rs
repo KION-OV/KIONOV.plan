@@ -39,6 +39,9 @@ fn titel(e: &Entwurf, b: &Book) -> (String, &'static str) {
             Vorgang::Vorschlag { dach } => {
                 (format!("Vorschlag für {}", dachname(dach)), "Übernehmen")
             }
+            // REG-02: Anlagen haben eine eigene Seite mit Maske.
+            Vorgang::Rueckhaltung { .. } => ("Rückhaltung".into(), "Übernehmen"),
+            Vorgang::Versickerung { .. } => ("Versickerung".into(), "Übernehmen"),
         },
         Entwurf::Ablauf { .. } => ("Ablauf".into(), "Übernehmen"),
         Entwurf::AblaufEntfernen { dach, id } => {
@@ -198,6 +201,7 @@ fn felder(ui: &mut Ui, u: &Umfeld, netz: &Netz, f: &mut Formular) {
                 "Jede Traufe ohne Rinne erhält eine Rinne zum nächstgelegenen Ablauf, jeder Ablauf ohne Fallrohr ein Fallrohr. Vorhandene Angaben bleiben, die Einleitstellen bleiben offen.",
             ));
         }
+        Entwurf::Wasser(Vorgang::Rueckhaltung { .. } | Vorgang::Versickerung { .. }) => {}
         Entwurf::Wasser(
             Vorgang::RegenEntfernen
             | Vorgang::BeiwertEntfernen { .. }

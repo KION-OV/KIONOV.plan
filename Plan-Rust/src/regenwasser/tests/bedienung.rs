@@ -405,3 +405,51 @@ fn rechtsklick_am_dach_oeffnet_den_bereich_an_dieser_flaeche() {
     );
     t.finden("Ablauf setzen …");
 }
+
+/// REG-02: Zuordnung ändern, vormerken, übernehmen und zurücknehmen.
+#[test]
+fn rueckhaltung_mit_vorschau_und_ruecknahme() {
+    let mut angaben = l_haus().regenwasser;
+    angaben.rueckhaltung = super::speicher::rueck();
+    let mut t = Tisch::neu(GROSS, angaben);
+    t.klick("Rückhaltung");
+    t.finden("Erforderliches Volumen 0,76 m³");
+    t.finden("maßgebend");
+    // 37,875 m² · 0,9 = 34,09 m²
+    t.klick("Fallrohr rohr-nw · abflusswirksam 34,09 m²");
+    assert!(t.p.entwaesserung.pending());
+    // Mit offenen Eingaben bleibt die Seite stehen.
+    t.klick("Dachflächen");
+    t.finden("Zuerst die Eingaben übernehmen oder verwerfen.");
+    let vorher = t.p.book.clone();
+    t.klick("Vormerken");
+    t.finden("Vorschau · noch nicht übernommen");
+    assert_eq!(t.p.book, vorher, "Die Vorschau ändert das Projekt nicht");
+    t.klick("Übernehmen");
+    assert_eq!(t.angaben().rueckhaltung.bezug.len(), 3);
+    assert!(!t.p.entwaesserung.pending());
+    t.finden("Angeschlossen, abflusswirksam 64,01 m²");
+    t.klick("Rückgängig");
+    assert_eq!(t.angaben().rueckhaltung.bezug.len(), 4);
+    t.finden("Erforderliches Volumen 0,76 m³");
+    t.klick("Dachflächen");
+    t.finden("Summen je Fallrohr");
+}
+
+/// REG-03: Ergebnis der Mulde und offene Angaben ohne Boden.
+#[test]
+fn versickerung_im_arbeitsbereich() {
+    let mut angaben = l_haus().regenwasser;
+    angaben.versickerung = super::versickerung::mulde();
+    let mut t = Tisch::neu(GROSS, angaben);
+    t.klick("Versickerung");
+    t.finden("Erforderliches Muldenvolumen 1,96 m³");
+    t.finden("Einstauhöhe 0,20 m");
+    let mut ohne = t.angaben().versickerung.clone();
+    ohne.angaben.remove("kf");
+    t.p.regenwasser_setzen(&[Vorgang::Versickerung { angabe: ohne }])
+        .unwrap();
+    t.ruhe();
+    t.finden("Erforderliches Muldenvolumen ungeklärt");
+    t.finden("Vorbemessung mit offenen Angaben");
+}

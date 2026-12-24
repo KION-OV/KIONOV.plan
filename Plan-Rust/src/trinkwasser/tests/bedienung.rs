@@ -6,9 +6,9 @@ use crate::app::Plan;
 use crate::trinkwasser::fenster::{Reiter, Tat};
 use eframe::egui::*;
 
-pub(super) const GROSS: Vec2 = Vec2::new(1440., 900.);
+pub(crate) const GROSS: Vec2 = Vec2::new(1440., 900.);
 
-pub(super) struct Tisch {
+pub(crate) struct Tisch {
     c: Context,
     pub p: Box<Plan>,
     groesse: Vec2,
@@ -83,7 +83,7 @@ impl Tisch {
         self.bild(vec![], Modifiers::NONE);
     }
     /// Feld über seinen Platzhalter anklicken und füllen.
-    fn fuelle(&mut self, platzhalter: &str, text: &str) {
+    pub fn fuelle(&mut self, platzhalter: &str, text: &str) {
         self.klick(platzhalter);
         self.bild(vec![Event::Text(text.into())], Modifiers::NONE);
     }
@@ -118,16 +118,18 @@ impl Tisch {
     }
     /// Nur die Anzeige im Grundriss, 20 Bildpunkte je Meter.
     pub fn grundriss(&self) -> Vec<Shape> {
+        self.male(|p, maler| p.trinkwasser_zeichnen(maler, NULL, 20.))
+    }
+    pub fn male(&self, zeichne: impl Fn(&Plan, &Painter)) -> Vec<Shape> {
         let out = self.c.run(RawInput::default(), |c| {
-            let p = c.layer_painter(LayerId::background());
-            self.p.trinkwasser_zeichnen(&p, NULL, 20.);
+            zeichne(&self.p, &c.layer_painter(LayerId::background()));
         });
         out.shapes.into_iter().map(|s| s.shape).collect()
     }
 }
 
 /// Lage von Punkt 1 im Bild.
-pub(super) const NULL: Pos2 = Pos2::new(20., 300.);
+pub(crate) const NULL: Pos2 = Pos2::new(20., 300.);
 
 #[test]
 fn zahlen_mit_komma_und_ohne_mehrdeutigen_punkt() {

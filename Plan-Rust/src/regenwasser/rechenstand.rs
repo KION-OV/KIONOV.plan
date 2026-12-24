@@ -396,7 +396,7 @@ pub(crate) fn auswerten(b: &Book, s: &mut Rechenstand) -> R<Auswertung> {
 }
 
 /// Erste Ursache eines fehlenden Werts, vom Ablauf bis zum Abfluss.
-fn meldung(s: &Rechenstand, n: &Netz, i: usize, id: &str) -> Option<String> {
+pub(super) fn meldung(s: &Rechenstand, n: &Netz, i: usize, id: &str) -> Option<String> {
     let fehler = |k: String| match s.zustand(&k) {
         Some(Zustand::Fehler { meldung }) if meldung.starts_with("Vorstufe") => {
             Some("Der Abfluss eines höheren Dachs ist ungeklärt.".to_string())

@@ -4,7 +4,7 @@
 use super::ergebnis::{ergebnis, urteil, vorschau};
 use super::felder::Felder;
 use super::vorgang::gegenueber;
-use super::{editor, inhalt, *};
+use super::{editor, inhalt, kreisansicht, warmansicht, *};
 use crate::app::{bold, txt, Plan, RED};
 use eframe::egui::*;
 use std::sync::Arc;
@@ -13,6 +13,10 @@ use std::sync::Arc;
 pub(super) struct Bild {
     pub straenge: Vec<Auswertung>,
     pub kennwerte: Kennwerte,
+    /// SAN-02: Ergebnis je Strang mit Warmwasser.
+    pub warm: BTreeMap<u16, warmwasser::Ergebnis>,
+    /// SAN-03: Ergebnis je Strang mit Zirkulation.
+    pub kreise: BTreeMap<u16, kreis::Ergebnis>,
     /// Änderungen des Entwurfs und deren Folgen je Strang.
     pub texte: Vec<String>,
     pub folgen: Vec<String>,
@@ -27,8 +31,25 @@ impl Bild {
             .iter()
             .map(|a| (a.netz.strang, a.netz.clone()))
             .collect();
+        let k = &book.trinkwasser;
+        let warm = straenge
+            .iter()
+            .filter_map(|a| {
+                let e = warmwasser::auswerten(&a.netz, &a.ordnung, k, &book.meta.revision)?;
+                Some((a.netz.strang, e))
+            })
+            .collect();
+        let kreise = straenge
+            .iter()
+            .filter_map(|a| {
+                let e = kreis::auswerten(&a.netz, &a.ordnung, k, &book.meta.revision)?;
+                Some((a.netz.strang, e))
+            })
+            .collect();
         Self {
             straenge,
+            warm,
+            kreise,
             kennwerte: book.trinkwasser.clone(),
             texte: vec![],
             folgen: vec![],
@@ -67,14 +88,22 @@ pub(super) enum Reiter {
     Entnahmen,
     Rohre,
     Versorgung,
+    Warmwasser,  // SAN-02
+    Zirkulation, // SAN-03
 }
 impl Reiter {
-    const ALLE: [(Self, &'static str); 5] = [
+    /// Reiter mit eigener Eingabemaske.
+    pub(super) fn warm(self) -> bool {
+        matches!(self, Self::Warmwasser | Self::Zirkulation)
+    }
+    const ALLE: [(Self, &'static str); 7] = [
         (Self::Ergebnis, "Ergebnis"),
         (Self::Strecken, "Teilstrecken"),
         (Self::Entnahmen, "Entnahmestellen"),
         (Self::Rohre, "Rohre"),
         (Self::Versorgung, "Versorgung"),
+        (Self::Warmwasser, "Warmwasser"),
+        (Self::Zirkulation, "Zirkulation"),
     ];
 }
 
@@ -90,6 +119,7 @@ pub(crate) struct Fenster {
     pub(super) rohr: Option<String>,
     pub(super) entwurf: Vec<Vorgang>,
     pub(super) felder: Felder,
+    pub(super) warm: warmansicht::Zustand, // SAN-02
     schluessel: Option<Schluessel>,
     pub(super) bild: Option<Arc<Bild>>,
     pub(super) fehler: Option<String>,
@@ -109,6 +139,10 @@ pub(super) enum Tat {
     Strecke(u32),
     Rohr(Option<String>),
     Geschoss(usize),
+    /// SAN-02: Nutzungseinheit bearbeiten, ohne Name der ganze Strang.
+    Einheit(Option<String>),
+    /// SAN-03: Nur die gewählte Strecke bearbeiten oder den ganzen Strang.
+    Kreisstrecke(bool),
     /// Bereich Leitungsnetze öffnen, mit Punkt gleich dort.
     Netz(Option<u32>),
 }
@@ -116,7 +150,19 @@ pub(super) enum Tat {
 impl Fenster {
     /// Noch nicht übernommene Änderungen?
     pub(crate) fn pending(&self) -> bool {
-        !self.entwurf.is_empty() || self.felder.geaendert()
+        !self.entwurf.is_empty() || self.eingabe_offen()
+    }
+    /// Eingetippt, aber noch nicht vorgemerkt?
+    fn eingabe_offen(&self) -> bool {
+        self.felder.geaendert() || self.warm.maske.geaendert()
+    }
+    /// Meldung unter der Maske, zu der sie gehört.
+    fn melde(&mut self, text: String) {
+        if self.reiter.warm() {
+            self.warm.maske.fehler = Some(text);
+        } else {
+            self.felder.fehler = Some(text);
+        }
     }
 
     /// Entnahmestelle, deren Weg hervorgehoben wird. Bei Ringen, fehlendem
@@ -144,6 +190,7 @@ impl Fenster {
             entwurf: self.entwurf.clone(),
         });
         self.felder.nachladen();
+        self.warm.maske.nachladen();
         self.fehler = None;
         let bisher = auswerten(doc, book);
         let mut bild = None;
@@ -235,8 +282,8 @@ impl Plan {
         }
         f.fokus = c.memory(|m| m.focused().is_some());
         if !offen {
-            if f.felder.geaendert() {
-                f.felder.fehler = Some(OFFENE_EINGABE.into());
+            if f.eingabe_offen() {
+                f.melde(OFFENE_EINGABE.into());
             } else {
                 f.offen = false;
                 if !f.entwurf.is_empty() {
@@ -255,22 +302,30 @@ impl Plan {
     pub(super) fn trinkwasser_tat(&mut self, t: Tat) {
         let f = &mut self.trinkwasser;
         let wechsel = !matches!(t, Tat::Vormerken(_) | Tat::Zuruecksetzen | Tat::Geschoss(_));
-        if wechsel && f.felder.geaendert() {
-            f.felder.fehler = Some(OFFENE_EINGABE.into());
+        if wechsel && f.eingabe_offen() {
+            f.melde(OFFENE_EINGABE.into());
             return;
         }
         match t {
             Tat::Vormerken(liste) => match self.trinkwasser_vormerken(liste.clone()) {
                 Ok(()) => {
                     let f = &mut self.trinkwasser;
-                    f.felder.abschliessen(&liste);
+                    if f.reiter.warm() {
+                        f.warm.maske.abschliessen();
+                    } else {
+                        f.felder.abschliessen(&liste);
+                    }
                     match liste.last() {
+                        Some(Vorgang::Nutzungseinheit { name, angabe, .. }) => {
+                            f.warm.einheit = angabe.as_ref().map(|_| name.clone());
+                            f.warm.neu.clear();
+                        }
                         Some(Vorgang::Rohr { kennung, .. }) => f.rohr = Some(kennung.clone()),
                         Some(Vorgang::RohrEntfernen { .. }) => f.rohr = None,
                         _ => {}
                     }
                 }
-                Err(e) => self.trinkwasser.felder.fehler = Some(e),
+                Err(e) => self.trinkwasser.melde(e),
             },
             Tat::Zuruecksetzen => f.felder.zuruecksetzen(),
             Tat::Uebernehmen => {
@@ -284,10 +339,13 @@ impl Plan {
                 f.strang = Some(nr);
                 f.entnahme = None;
                 f.strecke = None;
+                f.warm.einheit = None;
             }
             Tat::Entnahme(id) => f.entnahme = id,
             Tat::Strecke(id) => f.strecke = Some(id),
             Tat::Rohr(k) => f.rohr = k,
+            Tat::Einheit(name) => f.warm.einheit = name,
+            Tat::Kreisstrecke(an) => f.warm.einzeln = an,
             Tat::Geschoss(ix) => {
                 self.switch_floor(ix);
             }
@@ -359,7 +417,12 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, ix: usize, hoehe: f32, taten: &mut Vec<T
     // Kopf und Vorschau bleiben stehen, darunter scrollt der Inhalt.
     let kopf = ui.cursor().top() - ui.min_rect().top();
     let maske = f.reiter != Reiter::Ergebnis;
-    let fuss = match (maske, &f.felder.fehler) {
+    let fehler = if f.reiter.warm() {
+        &f.warm.maske.fehler
+    } else {
+        &f.felder.fehler
+    };
+    let fuss = match (maske, fehler) {
         (false, _) => 0.,
         (true, None) => 46.,
         (true, Some(_)) => 86.,
@@ -383,8 +446,13 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, ix: usize, hoehe: f32, taten: &mut Vec<T
                 editor::rohr(ui, f, &b, a, taten);
             }
             Reiter::Versorgung => editor::versorgung(ui, f, &b, a),
+            Reiter::Warmwasser => warmansicht::warmwasser(ui, f, &b, a, taten),
+            Reiter::Zirkulation => kreisansicht::zirkulation(ui, f, &b, a, taten),
         });
-    if maske {
+    if f.reiter.warm() {
+        ui.separator();
+        warmansicht::abschluss(ui, f, a, taten);
+    } else if maske {
         ui.separator();
         editor::abschluss(ui, f, &b, a, taten);
     }

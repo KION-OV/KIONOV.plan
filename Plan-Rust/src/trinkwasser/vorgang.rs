@@ -1,6 +1,7 @@
 //! Gemeinsame Fachoperation für das Trinkwasser. Person und Agent übergeben
 //! denselben Vorgang, auch als JSON mit `"vorgang"`. Mehrere Vorgänge werden
 //! vollständig geprüft und landen als ein Schritt in der Projektgeschichte.
+use super::block::Block;
 use super::*;
 use crate::netze::trinkwasser::straenge;
 
@@ -65,6 +66,30 @@ pub(crate) enum Vorgang {
     /// Angaben zu entfernten Strecken und Entnahmestellen löschen.
     Aufraeumen {
         strang: u16,
+    },
+    /// SAN-02: Stoffwerte, Temperaturen und gemeinsamen Erwärmer ersetzen.
+    Warmwasser {
+        strang: u16,
+        angabe: Block,
+    },
+    /// SAN-02: Nutzungseinheit mit Zapfungen ersetzen, mit `null` entfernen.
+    Nutzungseinheit {
+        strang: u16,
+        name: String,
+        angabe: Option<Block>,
+    },
+    /// SAN-03: Zirkulation mit Strecken und Kennwerten ersetzen. Ohne Inhalt
+    /// entfällt sie.
+    Zirkulation {
+        strang: u16,
+        angabe: Block,
+    },
+    /// SAN-03: Abweichungen einer Strecke ersetzen. Ohne Inhalt gilt wieder
+    /// der ganze Strang.
+    Zirkulationsstrecke {
+        strang: u16,
+        strecke: u32,
+        angabe: Block,
     },
 }
 
@@ -255,19 +280,80 @@ impl Vorgang {
                 let n = netz(*strang)?;
                 let s = k.straenge.entry(*strang).or_default();
                 let vorher = s.strecken.len() + s.entnahmen.len();
+                let mut weg = 0;
+                if let Some(w) = k.warm.get_mut(strang) {
+                    weg = warmwasser::aufraeumen(w, n);
+                }
                 s.strecken.retain(|id, _| n.strecken.contains_key(id));
                 s.entnahmen.retain(|id, _| {
                     n.punkte
                         .get(id)
                         .is_some_and(|p| p.art == Punktart::Entnahme)
                 });
-                let weg = vorher - s.strecken.len() - s.entnahmen.len();
+                weg += vorher - s.strecken.len() - s.entnahmen.len();
                 if weg == 0 {
                     return Err("Keine überzähligen Angaben.".into());
                 }
                 format!("{weg} überzählige Angaben entfernt")
             }
+            Self::Warmwasser { strang, angabe } => {
+                netz(*strang)?;
+                k.warm.entry(*strang).or_default().wasser = angabe.clone();
+                format!("Warmwasser für Trinkwasser {strang:02} eingetragen")
+            }
+            Self::Nutzungseinheit {
+                strang,
+                name,
+                angabe,
+            } => {
+                netz(*strang)?;
+                let w = k.warm.entry(*strang).or_default();
+                match angabe {
+                    Some(b) => {
+                        w.einheiten.insert(name.clone(), b.clone());
+                        format!("Nutzungseinheit {name} eingetragen")
+                    }
+                    None => {
+                        if w.einheiten.remove(name).is_none() {
+                            return Err(format!("Nutzungseinheit {name} fehlt."));
+                        }
+                        format!("Nutzungseinheit {name} entfernt")
+                    }
+                }
+            }
+            Self::Zirkulation { strang, angabe } => {
+                let n = netz(*strang)?;
+                for id in &angabe.bezug {
+                    if !id
+                        .parse::<u32>()
+                        .is_ok_and(|id| n.strecken.contains_key(&id))
+                    {
+                        return Err(format!("Strecke {id} fehlt in Trinkwasser {strang:02}."));
+                    }
+                }
+                k.warm.entry(*strang).or_default().kreis = angabe.clone();
+                format!("Zirkulation für Trinkwasser {strang:02} eingetragen")
+            }
+            Self::Zirkulationsstrecke {
+                strang,
+                strecke,
+                angabe,
+            } => {
+                if !netz(*strang)?.strecken.contains_key(strecke) {
+                    return Err(format!(
+                        "Strecke {strecke} fehlt in Trinkwasser {strang:02}."
+                    ));
+                }
+                let w = k.warm.entry(*strang).or_default();
+                if angabe.is_empty() {
+                    w.strecken.remove(strecke);
+                } else {
+                    w.strecken.insert(*strecke, angabe.clone());
+                }
+                format!("Zirkulation an Strecke {strecke} eingetragen")
+            }
         };
+        k.warm.retain(|_, w| !w.is_empty());
         k.revision = k.revision.saturating_add(1);
         k.pruefe()?;
         Ok((book, text))

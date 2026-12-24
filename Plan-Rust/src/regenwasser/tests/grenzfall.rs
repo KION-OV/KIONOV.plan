@@ -62,6 +62,7 @@ fn zwei_daecher() -> Book {
             fallrohr("r-1", &["u-1"]),
             fallrohr("r-2", &["u-2"]),
         ],
+        ..Default::default()
     };
     b.regenwasser.pruefe().unwrap();
     b

@@ -12,6 +12,7 @@
 // Der Bericht und der JSON-Eingang für den Agenten sind noch nicht angebunden.
 #![cfg_attr(not(test), allow(dead_code))]
 use crate::kern::Pt;
+use crate::trinkwasser::block::Block;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,8 +20,10 @@ mod fenster;
 mod flaechen;
 mod netz;
 mod rechenstand;
+mod speicher; // REG-02
 #[cfg(test)]
 mod tests;
+mod versickerung; // REG-03
 mod vorgang;
 
 pub(crate) use fenster::Editor;
@@ -29,6 +32,7 @@ pub(crate) use netz::{Befund, Netz, Stufe};
 #[allow(unused_imports)]
 pub(crate) use rechenstand::{auswerten, Auswertung};
 #[allow(unused_imports)]
+pub(crate) use speicher::dateien; // REG-02
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;
@@ -151,6 +155,12 @@ pub(crate) struct Entwaesserung {
     pub rinnen: Vec<Rinne>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fallrohre: Vec<Fallrohr>,
+    /// REG-02: Speicher, Drosselabfluss, Regenreihe und Fallrohre dazu.
+    #[serde(skip_serializing_if = "Block::is_empty")]
+    pub rueckhaltung: Block,
+    /// REG-03: Boden, Grundwasser, Mulde oder Rigole, Regenreihe und Fallrohre.
+    #[serde(skip_serializing_if = "Block::is_empty")]
+    pub versickerung: Block,
 }
 impl Entwaesserung {
     pub fn is_empty(&self) -> bool {
@@ -169,6 +179,9 @@ impl Entwaesserung {
             kennung(dach, "Abflussbeiwert")?;
             b.pruefe()?;
         }
+        self.rueckhaltung
+            .pruefe(&speicher::RUECKHALTUNG, "Rückhaltung")?;
+        versickerung::pruefe(&self.versickerung)?;
         let mut ids = BTreeSet::new();
         let mut traufen = BTreeSet::new();
         for r in &self.rinnen {

@@ -20,19 +20,27 @@ mod editor;
 mod ergebnis;
 mod felder;
 mod fenster;
-mod inhalt;
+pub(crate) mod inhalt;
 mod fachauftrag; // KI-10
 mod netz;
 mod objekte;
 mod schritte;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod vorgang;
+pub(crate) mod block; // SAN-02
+pub(crate) mod maske; // SAN-02
+pub(crate) mod nachweis; // SAN-02
+mod kreis; // SAN-03
+mod kreisansicht; // SAN-03
+mod warmansicht; // SAN-02
+pub(crate) mod warmwasser; // SAN-02
 pub(crate) use auswertung::Auswertung;
 pub(crate) use bericht::dateien;
 pub(crate) use fenster::Fenster;
 pub(crate) use fachauftrag::FACHAUFTRAG;
-pub(crate) use netz::{Netz, Punkt, Punktart, Strecke};
+pub(crate) use bericht::zahl; // SAN-04
+pub(crate) use netz::{Befundart, Netz, Ordnung, Punkt, Punktart, Strecke};
 // Schnittstelle für den Agenten.
 #[allow(unused_imports)]
 pub(crate) use vorgang::{Vorgang, Vorschau};
@@ -275,17 +283,23 @@ pub(crate) struct Kennwerte {
     /// Schlüssel ist die Strangnummer des Leitungsnetzes.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub straenge: BTreeMap<u16, Strangangabe>,
+    /// SAN-02: Stränge mit Warmwasser. Ihre Übergabe ist der Erwärmer.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub warm: BTreeMap<u16, warmwasser::Warm>,
 }
 impl Kennwerte {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
     pub fn pruefe(&self) -> R<()> {
-        if self.rohre.len() > 1000 || self.straenge.len() > 999 {
+        if self.rohre.len() > 1000 || self.straenge.len() > 999 || self.warm.len() > 999 {
             return Err("Trinkwasser · Zu viele Angaben.".into());
         }
         for (k, r) in &self.rohre {
             r.pruefe(k)?;
+        }
+        for (nr, w) in &self.warm {
+            w.pruefe(*nr, &self.rohre)?;
         }
         for (nr, s) in &self.straenge {
             let was = format!("Trinkwasser {nr:02}");

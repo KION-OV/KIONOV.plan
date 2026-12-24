@@ -13,11 +13,13 @@ use crate::kern::Doc;
 use crate::rechnung::Rechenstand;
 use eframe::egui::*;
 
+mod anlage; // REG-02
 mod entwurf;
 mod formular;
 mod grundriss;
 mod uebersicht;
 
+pub(super) use anlage::{Bearbeitung, Seite};
 pub(super) use entwurf::{Entwurf, Formular};
 pub(super) use grundriss::Blick;
 
@@ -30,6 +32,8 @@ pub(super) enum Auswahl {
     Ablauf(String),
     Rinne(String),
     Fallrohr(String),
+    /// Alle Fallrohre einer Anlage.
+    Rohre(Vec<String>),
     /// Ort eines Befunds.
     Stelle(Pt),
 }
@@ -75,6 +79,8 @@ pub(crate) struct Editor {
     pub(super) auswahl: Auswahl,
     pub(super) formular: Option<Formular>,
     pub(super) blick: Blick,
+    pub(super) seite: Seite,
+    pub(super) anlage: Bearbeitung,
     /// Übernommener Rechenstand. Er entsteht aus den gespeicherten Angaben
     /// jederzeit neu und rechnet nur geänderte Schritte.
     stand: Rechenstand,
@@ -87,10 +93,12 @@ pub(crate) struct Editor {
 impl Editor {
     /// Eingaben, die noch nicht übernommen sind.
     pub fn pending(&self) -> bool {
-        self.open && self.formular.as_ref().is_some_and(Formular::geaendert)
+        let formular = self.formular.as_ref().is_some_and(Formular::geaendert);
+        self.open && (formular || self.anlage.offen())
     }
     fn beenden(&mut self) {
         self.formular = None;
+        self.anlage.verwerfen();
         self.verwerfen = false;
         self.fehler.clear();
     }
@@ -172,6 +180,9 @@ enum Tat {
     Zurueck,
     DachZeichnen,
     Schliessen,
+    Seite(Seite),
+    Vormerken(Vorgang),
+    AnlageUebernehmen,
 }
 
 /// Was das Zeichnen aus dem Plan liest.
@@ -318,6 +329,16 @@ impl Plan {
                 self.gehe_zu(c, Action::Palette(crate::rahmen::Werkzeug::Dach));
             }
             Tat::Schliessen => {}
+            Tat::Seite(s) => {
+                if e.pending() {
+                    return Err("Zuerst die Eingaben übernehmen oder verwerfen.".into());
+                }
+                e.beenden();
+                e.auswahl = Auswahl::Nichts;
+                e.seite = s;
+            }
+            Tat::Vormerken(v) => self.anlage_vormerken(e, v)?,
+            Tat::AnlageUebernehmen => self.anlage_uebernehmen(e)?,
         }
         Ok(())
     }
@@ -329,13 +350,16 @@ impl Plan {
         }
         let mut e = std::mem::take(&mut self.entwaesserung);
         self.entwaesserung_rechnen(&mut e);
+        self.anlage_rechnen(&mut e);
         let id = Id::new("dachentwaesserung");
-        let zurueck = e.formular.is_none() && e.letzter == Some(self.entwaesserung_stand());
+        let zurueck = e.formular.is_none()
+            && !e.anlage.offen()
+            && e.letzter == Some(self.entwaesserung_stand());
         let u = Umfeld {
             doc: &self.doc,
             book: &self.book,
             w: crate::bereich::breite(c, 600.),
-            h: crate::bereich::hoehe(c, id, 130., 320.),
+            h: crate::bereich::hoehe(c, id, 158., 320.),
             zurueck,
         };
         let antwort = crate::bereich::show(c, id, |ui| {
@@ -376,7 +400,17 @@ impl Plan {
 fn inhalt(ui: &mut Ui, c: &Context, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     const SPALTE: f32 = 400.;
     let mut tat = uebersicht::kopf(ui, c, u, e);
+    if let Some(t) = anlage::seiten(ui, e) {
+        tat = Some(t);
+    }
     ui.separator();
+    if matches!(e.seite, Seite::Anlage(_)) {
+        let neu = anlage::zeigen(ui, u, e);
+        if !e.fehler.is_empty() {
+            ui.label(RichText::new(e.fehler.as_str()).size(14.).color(RED));
+        }
+        return tat.or(neu);
+    }
     if let Some(Bild {
         bisher: Err(grund), ..
     }) = &e.bild

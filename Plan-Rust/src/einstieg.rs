@@ -274,6 +274,7 @@ pub(crate) enum Action {
     Luftmengen, // LUE-03
     Luftkanaele, // LUE-04
     Trinkwassernetz, // SAN-01
+    Schmutzwasser, // SAN-04
     Tragwerkslauf, // STR-10
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
@@ -682,6 +683,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Druckverlust je Strecke, Fließweg und ungünstigste Entnahmestelle"
+    ),
+    cmd!(
+        Action::Schmutzwasser,
+        "Schmutzwasser",
+        "",
+        "rect",
+        "Abfluss, Füllungsgrad, Falleitungen und Anschlussrichtung je Strecke"
     ),
     cmd!(
         Action::Entwaesserung,
@@ -1218,6 +1226,11 @@ impl Plan {
                 // SAN-01: Der Weg erscheint im Grundriss.
                 self.run_entry_action(Action::Plan);
                 self.trinkwasser_oeffnen()
+            }
+            Action::Schmutzwasser => {
+                // SAN-04: Das Netz erscheint im Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.abwasser_oeffnen()
             }
             Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
             // HEI-01

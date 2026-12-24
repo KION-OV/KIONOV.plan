@@ -4,7 +4,7 @@ use super::{objekte, Auswertung};
 use crate::{ausgabe::Files, detail::Book, kern::Doc};
 use std::fmt::Write as _;
 
-pub(super) fn zahl(v: f64, stellen: usize) -> String {
+pub(crate) fn zahl(v: f64, stellen: usize) -> String {
     // Kein „-0,0“ bei gerundeten Kleinstwerten.
     let t = format!("{v:.stellen$}");
     let null = t.chars().all(|c| matches!(c, '-' | '0' | '.'));
@@ -160,6 +160,8 @@ pub(crate) fn dateien(d: &Doc, b: &Book) -> Files {
     for a in &liste {
         t.push_str(&text(a));
         t.push('\n');
+        t.push_str(&super::warmansicht::bericht(a, b));
+        t.push_str(&super::kreisansicht::bericht(a, b));
     }
     let netze = crate::netze::trinkwasser::straenge(d, b);
     for m in objekte::meldungen(b, &netze) {
