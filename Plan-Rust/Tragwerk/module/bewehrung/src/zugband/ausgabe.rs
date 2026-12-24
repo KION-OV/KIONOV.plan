@@ -253,13 +253,6 @@ fn html(m: &Modell, d: &Detail, e: &Ergebnis, b: &Basis, v: &Eingabe) -> R<Strin
 }
 pub fn ausgeben(path: &Path, p: &Plan, v: &Eingabe) -> R<()> {
     p.ausgabestand()?;
-    if let Some(file) = &p.pfad {
-        let now = Plan::oeffnen(file, &std::sync::atomic::AtomicBool::new(false))?;
-        check(
-            now.bezug == p.bezug && now.modell == p.modell,
-            "PLAN-Revision geändert",
-        )?
-    }
     let b = v.daten(p)?;
     let ext = path
         .extension()

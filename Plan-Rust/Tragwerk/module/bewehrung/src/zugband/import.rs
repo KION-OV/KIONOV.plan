@@ -90,7 +90,7 @@ pub(super) fn lesen(q: &Value, p: &Plan) -> R<Basis> {
         };
         check(
             !p.bezug.beispiel
-                && (p.pfad.is_some() || p.intern())
+                && p.gebunden()
                 && src == p.bezug
                 && !b.probe
                 && da(id)

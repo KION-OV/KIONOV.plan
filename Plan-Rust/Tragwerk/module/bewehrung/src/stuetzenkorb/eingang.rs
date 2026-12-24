@@ -1,24 +1,6 @@
 use super::*;
 use crate::rechenlauf::Lauf;
 use serde_json::json;
-pub(super) fn aktuell(p: &Plan) -> R<()> {
-    if let Some(path) = &p.pfad {
-        let (img, rev) = crate::kplan::load(path, &std::sync::atomic::AtomicBool::new(false))?;
-        let h: Value = serde_json::from_slice(&img.project).map_err(|e| e.to_string())?;
-        ok(
-            rev.digest == p.bezug.digest
-                && h["book"]["meta"]["uid"] == p.bezug.projekt_id
-                && h["modelId"].as_str() == p.modell.as_deref()
-                && format!(
-                    "{} · Stand {}",
-                    text(&h["book"]["meta"], "revision")?,
-                    rev.number
-                ) == p.bezug.revision,
-            "PLAN wurde geändert. Aktuelle Revision öffnen.",
-        )?;
-    }
-    Ok(())
-}
 fn liste<'a>(v: &'a Value, k: &str) -> R<&'a [Value]> {
     v[k].as_array()
         .filter(|a| !a.is_empty())
@@ -329,13 +311,10 @@ fn uebernehmen(
 }
 pub(super) fn lesen(p: &Plan, bytes: &[u8]) -> R<Eingabe> {
     ok(
-        (p.pfad.is_some() || p.intern())
-            && !p.eigen()
-            && !p.bezug.beispiel
-            && bytes.len() <= 64 * 1024 * 1024,
-        "Reale geöffnete PLAN-Datei und STRUCT-Bericht bis 64 MiB erforderlich.",
+        p.gebunden() && !p.eigen() && !p.bezug.beispiel && bytes.len() <= 64 * 1024 * 1024,
+        "Reales PLAN-Modell und STRUCT-Bericht bis 64 MiB erforderlich.",
     )?;
-    aktuell(p)?;
+    p.unveraendert()?;
     let doc: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     let hand = doc.pointer("/result/payload");
     let r = hand.unwrap_or(&doc);

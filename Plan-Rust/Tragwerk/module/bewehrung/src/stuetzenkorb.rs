@@ -476,27 +476,34 @@ impl Eingabe {
                     for m in t.fehler.iter().take(2) {
                         b.problem(id, m)
                     }
+                    b.bestaetigt = !s.stand.is_empty() && s.stand == t.stand;
                     for a in t.pos {
+                        let kg = a.kg / a.zahl().max(1) as f64;
+                        let liste = |l: Option<&mut crate::bild::Linie>| {
+                            if let Some(l) = l {
+                                l.zuschnitt(&a.nr, &a.form, &s.detail.stahl, Some(a.l), Some(kg))
+                            }
+                        };
                         let pos = format!("{} · {}", a.nr, a.form);
-                        for q in a.stab {
-                            b.stab(
+                        for &q in &a.stab {
+                            liste(b.stab(
                                 id,
                                 Bereich::Stuetzen,
                                 pos.clone(),
                                 Lage::Laengs,
                                 a.d,
                                 vec![global(a.von, q), global(a.bis, q)],
-                            );
+                            ));
                         }
-                        for x in a.x {
-                            b.stab(
+                        for &x in &a.x {
+                            liste(b.stab(
                                 id,
                                 Bereich::Stuetzen,
                                 pos.clone(),
                                 Lage::Buegel,
                                 a.d,
                                 a.plan.iter().map(|q| global(x, *q)).collect(),
-                            );
+                            ));
                         }
                     }
                 }

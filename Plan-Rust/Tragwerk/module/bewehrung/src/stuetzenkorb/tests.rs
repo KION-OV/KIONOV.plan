@@ -456,3 +456,79 @@ fn rueckweg(dir: &Path, aus: &Path, p: &Plan, alt: &Eingabe, ursprung: &Eingabe)
         ausgeben(&out.join(format!("Stuetzenplan.{ext}")), p, &v).unwrap();
     }
 }
+/// Offener PLAN-Stand ohne Datei: Zuordnung, Stäbe im Raum und Stahlliste.
+#[test]
+fn schnittstelle_im_offenen_stand() {
+    let mut p = Plan::lokal("projekt".into());
+    p.bezug.digest = "a".repeat(64);
+    let fuss = crate::plan::Pt { x: 1., y: 2. };
+    p.teile.push(crate::plan::Bauteil {
+        token: "S-Test".into(),
+        art: "Stütze".into(),
+        geschoss: 0,
+        a: fuss,
+        b: fuss,
+        dicke: 0.4,
+        hoehe: 3.2,
+        bezug: None,
+    });
+    assert!(p.offen());
+    let b = &p.bezug;
+    let mut s = manuell();
+    let mut r = Herkunft {
+        anker: None,
+        modell: "M".into(),
+        snapshot: crate::planauftrag::snapshot(&b.projekt_id, "M", &b.revision, &b.digest),
+        run: "R".into(),
+        datei: String::new(),
+        achse: [[1000, 2000, 0], [1000, 2000, 3200]],
+        versatz: [0; 3],
+        basis: [[0., 0., 1.], [1., 0., 0.], [0., 1., 0.]],
+        daten: s.daten.clone(),
+        ergebnis: Value::Null,
+        hinweise: vec![],
+        stand: String::new(),
+        schief: None,
+    };
+    r.stand = r.schluessel();
+    s.referenz = Some(r);
+    let e = s.rechnen(&p).unwrap();
+    let anzahl = e.pos.iter().map(|x| x.zahl()).sum::<usize>();
+    s.stand = e.stand.clone();
+    let stand = crate::Stand {
+        stuetzenkorb: Some(Eingabe {
+            liste: vec![s],
+            ..Eingabe::neu(&p)
+        }),
+        ..Default::default()
+    };
+    let b = stand.bewehrung(&p, "R");
+    assert_eq!(b.bauteil("S-Test").count(), anzahl, "{:?}", b.hinweise);
+    assert!(b
+        .staebe
+        .iter()
+        .all(|x| x.bestaetigt && x.stahl == "B500 Test"));
+    assert!(!b.hinweise.iter().any(|h| h.text.contains("Kein Bauteil")));
+    let liste = b.stahlliste(Some("S-Test"));
+    assert_eq!(liste.len(), e.pos.len());
+    assert!(gleich(
+        crate::schnittstelle::masse_kg(&liste).unwrap(),
+        e.kg
+    ));
+    // Längsstäbe laufen lotrecht innerhalb des Querschnitts 400 × 400 mm.
+    for x in b.staebe.iter().filter(|x| x.lage == crate::Lage::Laengs) {
+        let [a, z] = [x.achsen_m[0][0], x.achsen_m[0][1]];
+        assert!((a[0] - z[0]).abs() < 1e-9 && (a[1] - z[1]).abs() < 1e-9);
+        assert!((a[0] - 1.).abs() < 0.2 && (a[1] - 2.).abs() < 0.2);
+    }
+    // Neuer Rechenlauf: keine Stäbe, aber ein Hinweis.
+    let neu = stand.bewehrung(&p, "R2");
+    assert!(neu.staebe.is_empty());
+    assert!(neu
+        .hinweise_zu("S-Test")
+        .any(|h| h.contains("Veralteter Lauf")));
+    // Geändertes Modell: ebenso.
+    p.bezug.digest = "b".repeat(64);
+    let neu = stand.bewehrung(&p, "R");
+    assert!(neu.staebe.is_empty() && !neu.hinweise.is_empty());
+}

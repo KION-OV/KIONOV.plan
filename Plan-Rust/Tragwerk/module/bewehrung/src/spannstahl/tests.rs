@@ -143,6 +143,17 @@ fn vergleich() {
         assert!(e.fehler.is_empty(), "{land} {:?}", e.fehler);
         assert_eq!(e.pos.len(), 207);
         assert_eq!(e.anker.len(), 6);
+        // STR-15: Schnittstelle für PLAN zählt dieselben Stäbe und Massen.
+        let kg: f64 = e.pos.iter().map(|x| x.kg).sum();
+        let mut bild = crate::bild::Bild::default();
+        Eingabe {
+            liste: vec![b.clone()],
+            ..Eingabe::neu(&p)
+        }
+        .bild(&p, &mut bild);
+        assert_eq!(bild.eisen.len(), 207);
+        assert!(bild.eisen.iter().all(|x| x.stueck && x.bestaetigt));
+        assert!(nah(bild.eisen.iter().filter_map(|x| x.kg).sum(), kg));
         assert!(e.offen.iter().any(|a| a.contains("Dekompression")));
         assert!(e.offen.iter().any(|a| a.contains("Fläche oder Lage")));
         let mut bad = b.clone();
