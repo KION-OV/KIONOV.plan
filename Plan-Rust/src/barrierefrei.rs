@@ -19,6 +19,7 @@ mod auftrag;
 #[cfg(test)]
 mod bedientest;
 mod bedienung;
+mod breiten; // BAA-02
 mod dialog;
 mod fachauftrag; // KI-10
 mod geometrie;
@@ -28,6 +29,10 @@ mod rechnung;
 #[cfg(test)]
 mod tests;
 mod umgebung;
+mod wege; // BAA-02
+mod wegedialog;
+#[cfg(test)]
+mod wegetests;
 
 pub(crate) use auftrag::Auftrag;
 pub(crate) use bedienung::Werkzeug;
@@ -229,10 +234,13 @@ impl Bewegungsflaeche {
 #[serde(deny_unknown_fields)]
 pub struct Bewegungsflaechen {
     pub(crate) liste: BTreeMap<u32, Bewegungsflaeche>,
+    /// BAA-02 · Grenzwerte für Türen, Flure und Räume.
+    #[serde(default, skip_serializing_if = "wege::Wege::is_empty")]
+    pub(crate) wege: wege::Wege,
 }
 impl Bewegungsflaechen {
     pub fn is_empty(&self) -> bool {
-        self.liste.is_empty()
+        self.liste.is_empty() && self.wege.is_empty()
     }
     pub(crate) fn naechste_id(&self) -> u32 {
         self.liste.keys().next_back().map_or(1, |k| k + 1)
@@ -256,7 +264,7 @@ impl Bewegungsflaechen {
                 .pruefe()
                 .map_err(|e| format!("{}: {e}", f.kennung()))?;
         }
-        Ok(())
+        self.wege.pruefe()
     }
 }
 

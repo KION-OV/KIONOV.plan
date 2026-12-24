@@ -119,10 +119,13 @@ impl Plan {
     /// Nach den Bauteilen und Texten im Grundriss.
     pub(crate) fn bewegung_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         let w = &self.barrierefrei;
-        if self.book.barrierefrei.is_empty() && w.entwurf.is_none() {
+        let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
+        if w.fenster {
+            self.barrierewege_zeichnen(p, &map); // BAA-02
+        }
+        if self.book.barrierefrei.liste.is_empty() && w.entwurf.is_none() {
             return;
         }
-        let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
         let im_entwurf = w.entwurf.as_ref().and_then(|e| e.flaeche);
         for (id, koerper) in self.bewegung_lagen() {
             if im_entwurf == Some(id) {

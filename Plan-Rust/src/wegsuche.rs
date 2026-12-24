@@ -69,6 +69,15 @@ impl Tuer {
     pub fn rohbau(&self) -> f64 {
         self.a.dist(self.b)
     }
+    /// Punkt dicht vor der Tür im angegebenen Raum.
+    pub fn vor(&self, raum: &Raum) -> Option<Pt> {
+        let u = gebiet::einheit(self.b - self.a)?;
+        let (n, m) = (Pt::new(-u.y, u.x), self.mitte());
+        let ecken = self.zelle.punkte.iter();
+        let halb = ecken.map(|p| gebiet::dot(*p - m, n).abs());
+        let v = n * (halb.fold(0., f64::max) + NEBEN);
+        [m + v, m - v].into_iter().find(|p| raum.form.enthaelt(*p))
+    }
     /// Liegt genau auf einer Seite ein Raum?
     pub fn nach_aussen(&self) -> bool {
         self.raeume[0].is_some() != self.raeume[1].is_some()

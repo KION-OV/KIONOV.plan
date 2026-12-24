@@ -22,6 +22,7 @@ impl Plan {
             vorschau: None,
         };
         self.bewegung_waehlen(id);
+        self.barrierefrei.wege.zu_den_flaechen();
         self.barrierefrei.entwurf = Some(entwurf);
         self.barrierefrei.fenster = true;
     }
@@ -36,6 +37,7 @@ impl Plan {
             Quelle::default(),
         ));
         self.barrierefrei.gewaehlt = None;
+        self.barrierefrei.wege.zu_den_flaechen();
         self.barrierefrei.entwurf = Some(Entwurf {
             flaeche: None,
             ebene: self.book.index(),
