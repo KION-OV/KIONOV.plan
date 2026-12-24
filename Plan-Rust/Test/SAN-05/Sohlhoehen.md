@@ -58,4 +58,4 @@ Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und 
 
 ## Gemeinsame Dateien
 
-Keine Änderung über SAN-04 hinaus.
+`src/netze/trinkwasser.rs`: eine ungenutzte Testhilfe aus SAN-04 entfernt. Sonst keine Änderung über SAN-04 hinaus.
