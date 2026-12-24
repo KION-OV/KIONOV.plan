@@ -19,6 +19,7 @@ mod ansicht;
 mod geometrie;
 mod nachweise;
 mod schnitt;
+pub(crate) mod suche;
 mod verstaerkung;
 mod zeichnung;
 pub use ansicht::Sicht;

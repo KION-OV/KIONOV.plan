@@ -19,6 +19,7 @@ mod modell;
 mod netz;
 #[cfg(test)]
 mod pruefung;
+pub(crate) mod suche;
 mod sicht;
 mod widerstand;
 pub use sicht::Sicht;

@@ -3,7 +3,7 @@ const TEST: &str = "Synthetische Prüfannahme für den Rechenvergleich, keine Pr
 fn nah(a: f64, b: f64) {
     assert!((a - b).abs() <= 1e-7 * (1. + b.abs()), "{a} ≠ {b}")
 }
-fn beispiel(at: bool) -> (crate::plan::Plan, System, holzbau::Liste, Eingabe) {
+pub(super) fn beispiel(at: bool) -> (crate::plan::Plan, System, holzbau::Liste, Eingabe) {
     let (p, s, h) = decke::beispiel(at);
     let mut v = Decke::neu(&s);
     v.staebe = h.keys().cloned().collect();

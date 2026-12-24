@@ -44,7 +44,7 @@ fn projekt(loch: bool) -> Projekt {
         r_min_mm: 20.,
     }
 }
-fn beispiel(at: bool) -> (crate::plan::Plan, System, holzbau::Liste, Eingabe) {
+pub(super) fn beispiel(at: bool) -> (crate::plan::Plan, System, holzbau::Liste, Eingabe) {
     let (plan, s, h) = detail::beispiel(at);
     let holz = BTreeMap::from([("H1".into(), h)]);
     let b = basis("H1", &holz, &s, &s.bestaetigt).unwrap();

@@ -18,6 +18,7 @@ mod bild;
 mod gebrauch;
 mod lauf;
 mod netz;
+pub(crate) mod suche;
 mod sicht;
 mod tragwerk;
 pub use sicht::Sicht;
