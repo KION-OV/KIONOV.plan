@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-07, Fach Beton · nur synthetische Daten
 
-**Prüfstand:** Die letzte fehlerfreie Typprüfung von `tragwerk` samt Tests gilt für den Stand `3d3119b`. **Für die Übernahme des Umzugszweigs (`75da737`), für `flaechen_erneuern` und für die Angabe „Durchstanzen nicht erforderlich“ samt Tests steht die Typprüfung noch aus. Alle Tests sind geschrieben, ihr Lauf in der Koordination ist offen.** Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Mit den synthetischen Berichten für Wand und Fundament (DE und AT) sind auch die Übergabe und die Übernahme eines neuen Laufs geprüft. Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
 
 ## Ergebnis
 
@@ -88,3 +88,4 @@ Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem e
 4. **Feld für Hinweise:** `Vorschlag` hat keinen Platz für Grenzen des Verfahrens. Ein eigenes Feld `hinweise` in `bemessung.rs` wäre klarer als der Eintrag unter den Quellen.
 5. **Nicht gesucht werden:** Träger mit räumlichem Korb, die Höhe von Plattenbalken, Stützen mit eingegebenen Schnittgrößen, Fundamente und Rahmenknoten.
 6. **Stütze:** Querkraft, Stöße, Anschlüsse und Gebrauchszustand führt der vorhandene Nachweis nicht. Der Vorschlag nennt das als Grenze.
+7. **Platte auf vier Ecklagern:** Der sonst übersprungene Integrationsfall `plan_struct_rebar` wurde mit erzeugten Dateien ausgeführt und schlägt fehl. Er erwartet, dass engere Stäbe allein alle Überschreitungen beheben. Am Ecklager bleibt aber die Querkraft über dem Vergleichswiderstand, Ausnutzung 2,98. Maßgebend ist die Spitze am Lagerknoten mit rund 300 kN/m. In den Elementmitten sind es höchstens 81 kN/m. Nachweis und Varianten sind seit dem Umzug aus REBAR unverändert. Zu klären ist, in welchem Abstand vom Punktlager die Querkraft angesetzt werden soll. Bis dahin liegen Decken auf Einzelstützen eher auf der sicheren Seite.

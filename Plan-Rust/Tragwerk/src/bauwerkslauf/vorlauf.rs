@@ -140,6 +140,12 @@ impl Vorlauf {
             geschosse.len(),
             tragend.len() - schalen
         );
+        // STR-17: Vor der Bestätigung sichtbar.
+        let annahmen = crate::vorgabe::annahmen(s);
+        if annahmen > 0 {
+            a.umfang
+                .push_str(&format!(" · Annahmen aus PLAN: {annahmen}"));
+        }
         a.lager = format!(
             "{} Punktlager · {} Linienlager · {boden} Bettungen · {} Versatzarme",
             s.lager.len(),

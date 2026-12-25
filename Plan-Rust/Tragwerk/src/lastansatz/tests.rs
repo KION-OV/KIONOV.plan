@@ -256,6 +256,47 @@ fn decke_mit_oeffnung_de_lastsumme_gleich_lagersumme() {
         .fold(0., f64::max);
     nah(max, 249.36);
 }
+/// Wohnen und Büro auf derselben Decke, je 10 m² neben dem Loch.
+#[test]
+fn zwei_nutzungen_fuehren_gemeinsam() {
+    let (mut p, s) = decke();
+    let feld = |a: f64, b: f64| vec![[a, 0.], [b, 0.], [b, 4.], [a, 4.]];
+    let mut buero = p.raeume[0].clone();
+    buero.key = "r2".into();
+    buero.slot = "room/2".into();
+    buero.nummer = "0.02".into();
+    buero.nutzung = "Büro".into();
+    p.raeume.push(buero);
+    for (r, [a, b]) in p.raeume.iter_mut().zip([[0., 3.], [3., 6.]]) {
+        r.punkte = feld(a, b);
+        r.achsen = feld(a, b);
+        r.flaeche = 12.;
+    }
+    let mut e = eingabe();
+    e.trennwand.art = Wandart::Linie;
+    let v = ansetzen(&s, &p, &e).unwrap();
+    let g = 133.6 + 8.625;
+    nah(-summe(&v, G)[2], g);
+    nah(-summe(&v, "Q A2")[2], 10. * 1.5);
+    nah(-summe(&v, "Q B1")[2], 10. * 2.);
+    let n = v.system.norm.as_ref().unwrap();
+    for (k, a) in &n.aktionen {
+        assert_eq!(a.nutzlast, k != G, "{k}");
+    }
+    // Beide führen: 1,35 · 142,225 + 1,5 · (15 + 20) kN.
+    let max = n
+        .bilden(&v.system)
+        .unwrap()
+        .iter()
+        .map(|f| {
+            f.factors
+                .iter()
+                .map(|(k, x)| -x * summe(&v, k)[2])
+                .sum::<f64>()
+        })
+        .fold(0., f64::max);
+    nah(max, 1.35 * g + 1.5 * 35.);
+}
 #[test]
 fn oesterreich_mit_linienlast_und_eigenen_faktoren() {
     let (p, s) = decke();
@@ -518,7 +559,11 @@ fn schnee_und_wind_auf_dach_und_fassade() {
             .map(|f| f.kategorie.clone())
             .unwrap_or_default()
     };
-    let n = v.system.norm.as_ref().unwrap().bilden(&v.system).unwrap();
+    let norm = v.system.norm.as_ref().unwrap();
+    for (k, a) in &norm.aktionen {
+        assert_eq!(a.nutzlast, k == "H-1", "{k}");
+    }
+    let n = norm.bilden(&v.system).unwrap();
     assert_eq!(n.len(), v.kombinationen);
     for f in &n {
         let aktiv: Vec<_> = f.factors.iter().filter(|(_, x)| **x != 0.).collect();

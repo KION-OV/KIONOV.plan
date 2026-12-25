@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-07, Fach Holz · nur synthetische Daten
 
-**Prüfstand:** Tests geschrieben, Lauf in der Koordination offen. Die Typprüfung lief zuletzt am Stand vom 24. Dezember ohne Fehler und Warnungen. Für die Ergänzungen vom 25. Dezember zu Querdruck und Auflagerpressung steht sie noch aus. Die Oberfläche wurde nicht am Bildschirm geprüft.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
 ## Ergebnis
 

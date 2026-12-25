@@ -2,9 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
-**Prüfstand:** Die letzte Typprüfung am 25. Dezember 2026 gilt für `ca4b92d`, ohne Fehler und Warnungen. Alles danach ist noch nicht typgeprüft: Umzugszweig, Decken, Lasten und Fundamente. Die Tests sind geschrieben und noch nicht gelaufen. Beides übernimmt die Koordination nach dem Zusammenführen. Die Oberfläche wurde nicht am Bildschirm geprüft.
-
-**Auf diesem Zweig schlägt der Lauf noch nichts vor.** Die Suchen für Beton, Holz, Stahl, Mauerwerk und Gründung kommen aus STR-07 und STR-08. Bis dahin steht jedes tragende Bauteil als „Offen · Kein Fach ist zuständig“ in der Übersicht. Die Tests verwenden erfundene Suchen.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Ein Teil der Tests des Laufs verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
 
 ## Ablauf
 
@@ -61,7 +59,7 @@ Der wirkliche Entwurf bleibt unverändert. Ein Hinweis nennt die erneuerten Flä
 - **Decken werden damit nicht von selbst annehmbar.** Eine Decke braucht die bestätigte Angabe „Durchstanzen nicht erforderlich“ mit Begründung und Beleg und alle übrigen Angaben. Mit geführtem Durchstanznachweis, Brandpflicht oder Brandangabe bleibt sie offen. Angenommen wird nur die Dicke, die Bewehrung ist von Hand einzutragen. Der Hinweis auf den ungeprüften Lauf zählt nur bei Flächen, die der Bemessungslauf selbst erneuert hat, als Grenze. Für den endgültigen Lauf und die Freigabe bleibt er offen.
 - **Lastansatz:** Nach einer Annahme mit neuen Maßen muss ihn ein Mensch erneuern und bestätigen. Ändern sich dabei die Lasten, beginnt auch der gespeicherte Verlauf neu. Ein Hin und Her über mehrere Annahmen erkennt der Lauf dann nicht.
 - **Querdruck bei Holz:** Der belegte Verzicht auf den örtlichen Querdruck ist nur ein Hinweis und sperrt nicht. Ein gerechneter Querdruck über 100 % zählt weiter als Überschreitung, und ohne Beleg rechnet das Holzmodul nicht.
-- **Überschneidungen neuer Fundamente** prüft dieser Zweig nicht. `lage::lagepruefung` und `lage::bilanz` aus STR-08 fehlen hier noch.
+- **Überschneidungen neuer Fundamente** sperren beide Bauteile, bis Lage oder Form geklärt ist. Das gilt auch für Streifenfundamente, die sich an Wandecken kreuzen. Der Lauf schlägt dort kein gemeinsames Fundament vor. Die Grundstücksgrenze kennt er nicht. Weichen die Lasten an den Sohlen von den Auflagerkräften ab, steht das als Hinweis unter dem Ergebnis.
 - Schichtaufbauten und Grundrissmaße, etwa die Länge eines Fundaments, ändert der Lauf nicht.
 - Der Lauf endet, sobald sich kein Maß mehr ändert. Liefert ein Fach je Durchlauf nur einen Nachweis, können weitere Details erst beim nächsten Bemessungslauf erscheinen.
 - Die Zwischenläufe rechnen ohne feineres Kontrollnetz. Es läuft erst beim nächsten bestätigten Gesamtlauf wieder mit. Ausnahme: Müssen Flächen erneuert werden, rechnet der Zwischenlauf vollständig und dauert entsprechend länger.
@@ -86,7 +84,7 @@ Filter für den Lauf in der Koordination: `bemessung::`, `nachweisplan::`, `gesa
 - **STR-07, STR-08:** Die Schnittstelle in `bemessung.rs` ist unverändert. Neu sind dort nur Modulzeilen und eine Ausnahme für ungenutzte Felder in `Auftrag`. Diese Ausnahme entfällt, sobald die Suchen da sind.
 - **Umzugszweig:** `feature/str-11-umzug-struct` (58a0235) ist übernommen, ohne Textkonflikte. `app/sicherung/faecher.rs::eingaben` hat die nötige Zeile für das neue Feld `Stand.bemessung`. `Ergebnis.m` und `Ergebnis.l` sind jetzt `Arc`.
 - **STR-04:** 9f3a173 ist übernommen. Nach jeder Maßänderung ruft der Lauf `lastansatz::nachfuehren` auf. Neuere Stände dieses Zweigs, etwa die Überlagerung linearer Kombinationen (ab0e7d3), sind nicht enthalten. Einen eigenen Test für den Lauf mit Lastansatz gibt es noch nicht, nur den Test der Funktion bei STR-04.
-- **STR-08:** In `bemessung/lauf.rs::suchen` nach der Schleife über alle Bauteile `lage::lagepruefung` und `lage::bilanz` aufrufen und betroffene Vorschläge sperren. Beide liegen nur auf dem Zweig von STR-08.
+- **STR-08:** Erledigt. `bemessung/lauf.rs::fundamentlage` sperrt überschneidende Vorschläge, `fundamentbilanz` vergleicht am Ende die Lasten.
 - **STR-15:** 0d89177 ist übernommen, der Lauf verwendet dessen `flaechen_erneuern`. Der Hinweis „ungeprüft gekennzeichnet“ gehört nicht in die Liste `FEST`, die Einordnung übernimmt `zwischenlauf` in `bemessung/lauf.rs`.
 - **Lesbarkeit älterer Entwürfe:** Ohne Annahme wird das neue Feld nicht geschrieben. Entwürfe mit Annahmen kann ein älterer Stand nicht öffnen, auch KIONOV.struct nicht.
 - **Roadmap:** STR-18 ist seit 189070f eingetragen. An `Cargo.toml`, `Cargo.lock` und `LIZENZEN` ist nichts nötig.

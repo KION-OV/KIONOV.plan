@@ -126,6 +126,7 @@ pub struct Platz {
     lauf: Option<(String, Receiver<R<Ergebnis>>, Arc<AtomicBool>)>,
     fertig: Option<(String, Ergebnis)>,
     vorschlag: Option<(String, System)>,
+    vorgaben: crate::vorgabe::Sicht, // STR-17
     feldvorschlag: Vec<crate::bauwerkslauf::bemessung::Feld>,
     sohlenvorschlag: Vec<crate::sohllinie::Linie>,
     ki: Option<(String, Receiver<R<crate::agent::Reaktion>>)>,
@@ -900,7 +901,12 @@ impl Platz {
         });
         let mut neu = Self::default();
         neu.zuvor = vorher;
+        neu.vorgaben = std::mem::take(&mut self.vorgaben); // STR-17
         *self = neu;
+    }
+    /// STR-17: Übernommene Angaben aus PLAN, zur Auswahl beim KI-Agenten.
+    pub fn vorgaben(&mut self, liste: Vec<crate::vorgabe::Vorgabe>) {
+        self.vorgaben.setzen(liste);
     }
 
     pub fn migration(&mut self, alt: &System, p: &Plan, s: System, vorher: &Stand) {
@@ -1582,6 +1588,12 @@ impl Platz {
                 }
             }
         }
+        // STR-17: Die Auswahl erscheint in derselben Vorschau.
+        if self.ki.is_none() && self.vorschlag.is_none() {
+            if let Some(s) = self.vorgaben.zeigen(ui, &stand.system, &key, wahl) {
+                self.vorschlag = Some((key.clone(), s));
+            }
+        }
         if self.ki.is_none()
             && self.vorschlag.is_none()
             && ui.button("System vorbereiten · lokale Regeln").clicked()
@@ -1684,7 +1696,7 @@ Netzprüfung · {hinweis}"
                             let a = json!(alt);
                             if let Value::Object(felder) = json!(&*t) {
                                 for (feld, neu) in felder {
-                                    if a[&feld] != neu {
+                                    if feld != "vorgaben" && a[&feld] != neu {
                                         let zeile = format!("{feld} · {} → {neu}", a[&feld]);
                                         ui.add(Label::new(txt(&zeile)).truncate())
                                             .on_hover_text(zeile);
@@ -1694,6 +1706,7 @@ Netzprüfung · {hinweis}"
                         } else {
                             ui.label("Neues Bauteil");
                         }
+                        crate::vorgabe::hinweise(ui, t); // STR-17
                         ui.collapsing("Korrigieren", |ui| bauteil(ui, t, true));
                     });
                 }
@@ -1971,6 +1984,11 @@ Netzprüfung · {hinweis}"
                     if *t != vorher && t.gesperrt == vorher.gesperrt && t.rolle != Rolle::Offen {
                         t.gesperrt = true;
                     }
+                    // STR-17
+                    if *t != vorher {
+                        crate::vorgabe::aufraeumen(t);
+                    }
+                    crate::vorgabe::hinweise(ui, t);
                     if let Some(i) = quelle {
                         if ui
                             .button("Lokale Idealisierung auf PLAN zurücksetzen")
