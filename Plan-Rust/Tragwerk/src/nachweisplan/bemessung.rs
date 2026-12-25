@@ -12,9 +12,13 @@ use crate::{
     design::{GUT, RED, WARNUNG},
     entwurf::Stand,
     plan::Plan,
+    system::R,
 };
 use eframe::egui::*;
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    time::{Duration, Instant},
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) enum Filter {
@@ -149,6 +153,50 @@ impl Bemessung {
     pub fn laeuft(&self) -> bool {
         self.laufend.is_some()
     }
+    fn starten(
+        &mut self,
+        p: &Plan,
+        s: &Stand,
+        e: &Ergebnis,
+        fertig: impl FnOnce() + Send + 'static,
+    ) {
+        self.meldung.clear();
+        self.vorschau = None;
+        let rechnung = (e.m.clone(), e.l.clone());
+        self.laufend = Some(Laufend::starten(p, s, rechnung, self.faecher(), fertig));
+    }
+    fn abholen(&mut self) {
+        let Some(r) = self.laufend.as_ref().and_then(Laufend::abholen) else {
+            return;
+        };
+        self.laufend = None;
+        match r {
+            Ok(b) => {
+                self.auswahl.clear();
+                self.vorschau = None;
+                self.bericht = Some(b);
+            }
+            Err(x) => self.meldung = x,
+        }
+    }
+    /// Derselbe Lauf wie über die Schaltfläche, wartet aber auf das Ergebnis.
+    pub fn abwarten(&mut self, p: &Plan, s: &Stand, e: &Ergebnis, frist: Duration) -> R<()> {
+        self.starten(p, s, e, || ());
+        let bis = Instant::now() + frist;
+        while self.laufend.is_some() {
+            self.abholen();
+            if Instant::now() > bis {
+                self.laufend = None;
+                return Err("Der Bemessungslauf dauert zu lange.".into());
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if self.meldung.is_empty() {
+            Ok(())
+        } else {
+            Err(self.meldung.clone())
+        }
+    }
 
     /// Start, Fortschritt und Ergebnis des Laufs.
     pub fn kopf(
@@ -167,17 +215,7 @@ impl Bemessung {
             self.meldung =
                 "Modell oder Fachstand geändert. Der Bemessungslauf wurde verworfen.".into();
         }
-        if let Some(r) = self.laufend.as_ref().and_then(Laufend::abholen) {
-            self.laufend = None;
-            match r {
-                Ok(b) => {
-                    self.auswahl.clear();
-                    self.vorschau = None;
-                    self.bericht = Some(b);
-                }
-                Err(x) => self.meldung = x,
-            }
-        }
+        self.abholen();
         let mut abbrechen = false;
         if let Some(l) = &self.laufend {
             let [durchlauf, fertig, gesamt] = l.fort.werte();
@@ -198,16 +236,8 @@ impl Bemessung {
         } else if let Some(e) = e {
             ui.label(format!("Sucht für jedes tragende Bauteil Maße, Bewehrung oder Profil und rechnet das Gebäude damit neu, höchstens {MAX_DURCHLAEUFE} Mal. Modell und Fachstand ändern sich erst mit der Annahme."));
             if ui.button("Alle tragenden Bauteile bemessen").clicked() {
-                self.meldung.clear();
-                self.vorschau = None;
                 let ctx = ui.ctx().clone();
-                self.laufend = Some(Laufend::starten(
-                    p,
-                    s,
-                    (e.m.clone(), e.l.clone()),
-                    self.faecher(),
-                    move || ctx.request_repaint(),
-                ));
+                self.starten(p, s, e, move || ctx.request_repaint());
             }
         } else if s.bemessung.is_some() {
             ui.label("Angenommene Maße gelten erst nach einem neuen Gesamtlauf. Modell bestätigen, rechnen und den Bemessungslauf wiederholen.");

@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
-**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Danach kamen die Tests zum Änderungsauftrag in PLAN, zum gemeinsamen Ursprung und zur Decke mit Lastansatz dazu. Sie sind **noch nicht gelaufen**. Die neue Oberfläche wurde nicht am Bildschirm geprüft. Ein Teil der Tests des Laufs verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
+**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Danach kamen die Tests zum Änderungsauftrag in PLAN, zum gemeinsamen Ursprung und zur Decke mit Lastansatz dazu. Auch sie sind im Release-Bau bestanden. Zuletzt kamen die drei Bilder der Fensterprobe, der Test zur Dialogbreite und die Anzeige der Horizontalkraft unter ihrer Eingabe dazu. Dieser Teil ist **weder gebaut noch geprüft**, und die neue Oberfläche hat noch niemand im Fenster gesehen. Ein Teil der Tests des Laufs verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
 
 ## Ablauf
 
@@ -101,9 +101,26 @@ Der wirkliche Entwurf bleibt unverändert. Ein Hinweis nennt die erneuerten Flä
 | `app.rs` | Gesammelte Annahme und Rücknahme als ein Schritt |
 | PLAN `tragwerkslauf/tests.rs` | Gemeinsamer Ursprung von Tragwerk und PLAN |
 | PLAN `tragwerksbereich/auftrag/tests.rs` | Maße in anderen Geschossen, Stützen, Träger, Profile, Fundament anlegen, wiederfinden und ändern, abgelehnte Fälle |
-| PLAN `tragwerksbereich/tests.rs` | Bedientest von der Leiste über die Vorschau bis zur Rücknahme |
+| PLAN `tragwerksbereich/tests.rs` | Bedientest von der Leiste über die Vorschau bis zur Rücknahme, Dialog bei 720 Punkten |
+| PLAN `fensterprobe/fachbild.rs` | Alle Fachbilder in beiden Reihenfolgen, bei den drei neuen auch die erwarteten Texte |
 
-Filter für den Lauf in der Koordination: in `tragwerk` `bemessung::`, `nachweisplan::`, `lastansatz::`, `gesammelte_annahme` und `bewehrungsflaeche_folgt`, in `kionov-plan` `tragwerksbereich::`, `tragwerkslauf::` und `gruendung::`. Weil `Ergebnis` geändert ist, gehören auch `arbeit::` und `bauwerkslauf::` dazu.
+Filter für den Lauf in der Koordination: in `tragwerk` `bemessung::`, `nachweisplan::`, `lastansatz::`, `gesammelte_annahme` und `bewehrungsflaeche_folgt`, in `kionov-plan` `tragwerksbereich::`, `tragwerkslauf::`, `gruendung::` und `fensterprobe::`, in `struct-bewehrung` `fundament::`. Weil `Ergebnis` geändert ist, gehören auch `arbeit::` und `bauwerkslauf::` dazu.
+
+## Fensterprobe
+
+Drei Bilder stehen am Ende der Fachbilder in `src/fensterprobe/fachbild.rs`. Alle Werte sind synthetisch, die Vorgaben zu Stahl und Fundament liegen in `src/fensterprobe/tragwerk.json`. `--fensterprobe=<Breite> --pruefab=231` beginnt bei den Fachbildern, die drei neuen haben die Nummern 240 bis 242.
+
+| Bild | Zeigt | Über den normalen Weg | Vorbereitet |
+| --- | --- | --- | --- |
+| Tragwerksauftrag | Leiste „Änderungen aus der Bemessung“ und geöffneter Dialog mit einem Maß und einem Fundament | Entwurf im Projekt ablegen, einlesen, Vorschau am Modell | Der Auftrag steht schon im Entwurf. Er entsteht nicht durch eine Annahme. |
+| Bemessungslauf | Übersicht im Nachweisplan mit zwei Vorschlägen und einem offenen Punkt | Gebäuderechnung und Bemessungslauf mit den wirklichen Suchen | Drei Stahlträger mit Lasten und Bestätigung. Die Bauteile des Wohnhauses sind auf nichttragend gesetzt. |
+| Fundamentanschluss | Eingabe „Horizontalkraft am Fuß“ mit Ergebnis | Fundamentrechnung | Der Eintrag des Fundaments steht schon im Entwurf. |
+
+Annahme, Bemessungslauf für ein ganzes Haus und Gründungssuche sind damit nicht im Bild. Der kleine Entwurf hält die Probe kurz. Eine Zeit ist nicht gemessen. Beim Fundament bleiben zwei Punkte offen, die Betondeckung und die Bestätigung der Quellen.
+
+Damit Eingabe und Ergebnis zusammen zu sehen sind, stehen die zuletzt berechneten Werte jetzt auch auf der Seite „Bewehrung“ unter der Eingabe. Nach einer Änderung steht dort nur der Hinweis, neu zu rechnen.
+
+**Breite des Dialogs:** Bei 720 Punkten ist er rechnerisch 692 Punkte breit. Die Auswahl des Höhenbezugs konnte mit einem langen Namen darüber hinauswachsen. Sie richtet sich jetzt nach dem Platz und bricht den Namen um. Das prüft `aenderungsauftrag_passt_in_das_schmale_fenster`.
 
 ## Beim Zusammenführen
 

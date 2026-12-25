@@ -565,7 +565,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
-                n if n >= FACHBILD => fachbild::screen(self, n - FACHBILD),
+                n if n >= FACHBILD => fachbild::screen(self, c, n - FACHBILD),
                 // DET-01: schließt an die Bedienbilder an.
                 n if n >= bedienbild::START + bedienbild::NAMEN.len() => crate::detailauftrag::probe::screen(
                     self,

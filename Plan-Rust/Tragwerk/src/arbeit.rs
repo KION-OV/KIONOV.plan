@@ -896,6 +896,19 @@ impl Platz {
     pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
         self.pruefplan.fundamente_melden(im_modell)
     }
+    /// STR-18 · Gesamtlauf und Bemessungslauf zum bestätigten Stand. Es gelten
+    /// dieselben Sperren wie bei der Bedienung.
+    pub(crate) fn bemessen(
+        &mut self,
+        p: &Plan,
+        stand: &Stand,
+        frist: std::time::Duration,
+    ) -> R<()> {
+        let e = vollstaendig(p, stand)?;
+        let r = self.pruefplan.bemessen(p, stand, &e, frist);
+        self.fertig = Some((stand.system.bestaetigt.clone(), e));
+        r
+    }
     pub fn start() -> Self {
         Self::default()
     }

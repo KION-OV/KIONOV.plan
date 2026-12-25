@@ -18,6 +18,8 @@ pub struct Sicht {
     rechnung: Option<(String, Receiver<R<Vec<Ergebnis>>>)>,
     fertig: Option<(String, Vec<Ergebnis>)>,
     geo: Option<(String, R<betondeckung::Geometrie>)>,
+    /// Einmal zur Horizontalkraft auf der Seite „Bewehrung“ rollen.
+    sprung: bool,
 }
 fn text(ui: &mut Ui, name: &str, v: &mut String) {
     let l = ui.label(name);
@@ -314,7 +316,7 @@ fn lasten(ui: &mut Ui, f: &mut Fundament, akt: &mut usize) {
     }
 }
 
-fn stahl(ui: &mut Ui, f: &mut Fundament) {
+fn stahl(ui: &mut Ui, f: &mut Fundament, sprung: &mut bool) {
     ui.strong("Planabstand zum äußersten Stahl in mm");
     ui.horizontal_wrapped(|ui| {
         for (i, x) in f.deck.iter_mut().enumerate() {
@@ -406,11 +408,14 @@ fn stahl(ui: &mut Ui, f: &mut Fundament) {
             &mut f.buegelnachweis,
         );
     }
-    anschluss(ui, f);
+    anschluss(ui, f, sprung);
 }
 /// Fuge und Anschlussbewehrung am Fuß. Der Eintrag entsteht nur auf Wunsch.
-fn anschluss(ui: &mut Ui, f: &mut Fundament) {
+fn anschluss(ui: &mut Ui, f: &mut Fundament, sprung: &mut bool) {
     ui.separator();
+    if std::mem::take(sprung) {
+        ui.scroll_to_cursor(Some(egui::Align::TOP));
+    }
     ui.strong("Horizontalkraft am Fuß");
     let de = f.de();
     let Some(a) = &mut f.anschluss else {
@@ -488,6 +493,27 @@ fn anschluss(ui: &mut Ui, f: &mut Fundament) {
     if weg {
         f.anschluss = None;
     }
+}
+fn horizontal(ui: &mut Ui, h: &super::anschluss::Nachweis) {
+    if let Some(q) = &h.fuge {
+        ui.label(format!(
+            "Schubfuge · VEd {} / VRdi {} kN · η {} · N und M in der Fuge η {}",
+            z(q.v_kn),
+            z(q.vrd_kn),
+            z(q.eta_v),
+            q.eta_m.map_or_else(|| "–".into(), z)
+        ));
+        ui.label(format!(
+            "Anschlussbewehrung · Verankerung Zug {} mm, Druck {} mm, voll ab {} mm",
+            z(q.einbindung.zug_mm),
+            z(q.einbindung.druck_mm),
+            z(q.einbindung.lb_mm)
+        ));
+    }
+    ui.label(format!(
+        "Zug im Fundament aus Horizontalkraft bis {} kN/m",
+        z(h.zug.iter().map(|q| q.zug_kn_m).fold(0., f64::max))
+    ));
 }
 fn zeichnen(ui: &mut Ui, f: &Fundament, e: &Ergebnis, l: &Fall) {
     let h = ui.available_width().clamp(170., 350.);
@@ -627,25 +653,7 @@ fn ergebnis(ui: &mut Ui, f: &Fundament, e: &Ergebnis, akt: &mut usize) {
         }
     }
     if let Some(h) = &l.horizontal {
-        if let Some(q) = &h.fuge {
-            ui.label(format!(
-                "Schubfuge · VEd {} / VRdi {} kN · η {} · N und M in der Fuge η {}",
-                z(q.v_kn),
-                z(q.vrd_kn),
-                z(q.eta_v),
-                q.eta_m.map_or_else(|| "–".into(), z)
-            ));
-            ui.label(format!(
-                "Anschlussbewehrung · Verankerung Zug {} mm, Druck {} mm, voll ab {} mm",
-                z(q.einbindung.zug_mm),
-                z(q.einbindung.druck_mm),
-                z(q.einbindung.lb_mm)
-            ));
-        }
-        ui.label(format!(
-            "Zug im Fundament aus Horizontalkraft bis {} kN/m",
-            z(h.zug.iter().map(|q| q.zug_kn_m).fold(0., f64::max))
-        ));
+        horizontal(ui, h);
     }
     ui.collapsing("Schnitte und Streifen", |ui| {
         for q in &l.schnitte {
@@ -911,6 +919,40 @@ impl Sicht {
             }
         }
     }
+    /// Zuletzt berechnete Werte der Horizontalkraft unter ihren Eingaben.
+    fn anschlusswerte(&self, ui: &mut Ui, v: &Eingabe, key: &str) {
+        if v.fundamente[self.index].anschluss.is_none() {
+            return;
+        }
+        let Some((stand, e)) = &self.fertig else {
+            ui.label("Ergebnis nach der Berechnung unter „Prüfen und ausgeben“.");
+            return;
+        };
+        if stand != key {
+            ui.colored_label(WARNUNG, "Geänderte Eingaben. Berechnung aktualisieren.");
+            return;
+        }
+        let Some(e) = e.get(self.index) else { return };
+        let Some(l) = e.faelle.get(self.fall).or(e.faelle.first()) else {
+            return;
+        };
+        let Some(h) = &l.horizontal else { return };
+        ui.strong(format!("Ergebnis · {}", l.name));
+        horizontal(ui, h);
+        ui.label(format!(
+            "{} Abweichungen · {} offene Punkte im Fundament. Keine Freigabe.",
+            e.fehler.len(),
+            e.offen.len()
+        ));
+    }
+    /// Rechnet alle Fundamente und öffnet die Eingabe zur Horizontalkraft.
+    pub(crate) fn anschluss_zeigen(&mut self, p: &Plan, v: &Eingabe) -> R<()> {
+        let e = v.rechnen(&v.starten(p)?)?;
+        self.fertig = Some((hash(&(&p.bezug, &p.modell, v)), e));
+        self.rechnung = None;
+        (self.seite, self.sprung) = (3, true);
+        Ok(())
+    }
     pub(crate) fn wahl(&mut self, _p: &Plan, v: Option<&Eingabe>, id: &str) {
         if let Some(i) = v.and_then(|e| e.fundamente.iter().position(|f| f.id == id)) {
             self.index = i;
@@ -989,7 +1031,7 @@ impl Sicht {
         ui.separator();
         let f = &mut e.fundamente[self.index];
         ui.push_id(("Fundament",self.index),|ui|match self.seite{
-            0=>quelle(ui,f),1=>geometrie(ui,f),2=>lasten(ui,f,&mut self.fall),3=>stahl(ui,f),4=>national(ui,f),
+            0=>quelle(ui,f),1=>geometrie(ui,f),2=>lasten(ui,f,&mut self.fall),3=>stahl(ui,f,&mut self.sprung),4=>national(ui,f),
             5=>{
                 let key=hash(&((&f.id,&f.land,&f.region),f.b,f.h,f.mitte,f.c,&f.lagen,&f.ringe,(f.y_aussen,f.endhaken),f.deck,f.fck,f.fyk,f.dg,f.dichte,&f.at));
                 if self.geo.as_ref().is_none_or(|(s,_)|s!=&key){
@@ -1014,9 +1056,13 @@ impl Sicht {
                 ui.label("Nach Änderungen pro Fundament neu bestätigen. Die Ausgabe erfordert den aktuellen Stand aller Fundamente.");
             }
         });
-        if self.seite == 6 {
+        if matches!(self.seite, 3 | 6) {
             let key = hash(&(&p.bezug, &p.modell, &e));
-            self.berechnen(ui, p, e, &key);
+            if self.seite == 6 {
+                self.berechnen(ui, p, e, &key);
+            } else {
+                self.anschlusswerte(ui, e, &key);
+            }
         }
     }
 }

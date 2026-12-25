@@ -522,21 +522,13 @@ fn vier_fensterbreiten() {
     }
 }
 
-/// STR-18: Der Auftrag aus der Bemessung geht nach einem Klick in den Plan und
-/// ist nach der Rücknahme wieder offen.
-#[test]
-fn aenderungsauftrag_ausfuehren_und_zuruecknehmen() {
-    let mut t = Tisch::neu(GROSS);
+/// Offener Auftrag mit einem Maß und einem Fundament.
+fn auftrag_im_projekt(t: &mut Tisch) {
     assert!(t.p.tragwerk_oeffnen());
     t.gelesen();
     // Innenwand im Keller, ein anderes Geschoss als das aktive.
     let wand = tragangaben::wand(&t.p.book, 84);
-    let dicke = |t: &Tisch| {
-        let h = t.p.book.house.as_ref().unwrap();
-        let teil = h.doc(&t.p.doc, 0).items.iter().find(|i| i.id == 84);
-        teil.unwrap().thick
-    };
-    let mut v = stand(&t);
+    let mut v = stand(t);
     v["entwurf"]["bemessung"] = serde_json::json!({"auftrag": {
         "schema": "kionov.tragwerk-aenderung/1", "projekt": "", "revision": "", "digest": "",
         "lauf": "", "person": "Softwaretest", "kennung": "Test", "freigabe": false,
@@ -553,6 +545,19 @@ fn aenderungsauftrag_ausfuehren_und_zuruecknehmen() {
     let daten = serde_json::to_vec(&v).unwrap();
     assert!(t.p.tragwerksstand_sichern(daten).unwrap());
     t.gelesen();
+}
+
+/// STR-18: Der Auftrag aus der Bemessung geht nach einem Klick in den Plan und
+/// ist nach der Rücknahme wieder offen.
+#[test]
+fn aenderungsauftrag_ausfuehren_und_zuruecknehmen() {
+    let mut t = Tisch::neu(GROSS);
+    auftrag_im_projekt(&mut t);
+    let dicke = |t: &Tisch| {
+        let h = t.p.book.house.as_ref().unwrap();
+        let teil = h.doc(&t.p.doc, 0).items.iter().find(|i| i.id == 84);
+        teil.unwrap().thick
+    };
     assert!(t.sieht("1 Maß und 1 Fundament im Modell offen"));
     t.klick("Prüfen und ausführen");
     assert!(t.sieht("Das ist keine Freigabe"));
@@ -585,6 +590,35 @@ fn aenderungsauftrag_ausfuehren_und_zuruecknehmen() {
     t.klick("Neu einlesen");
     t.gelesen();
     assert!(t.sieht("1 Fundament im Modell offen"));
+}
+
+/// STR-18: Der Dialog bleibt auch bei 720 Punkten ganz im Fenster, mit und ohne
+/// gewählten Höhenbezug.
+#[test]
+fn aenderungsauftrag_passt_in_das_schmale_fenster() {
+    let mut t = Tisch::neu(vec2(720., 640.));
+    auftrag_im_projekt(&mut t);
+    t.klick("Prüfen und ausführen");
+    let passt = |t: &mut Tisch, wann: &str| {
+        for text in ["Im Modell ändern", "Abbrechen"] {
+            assert!(t.sieht(text), "{text} {wann}");
+        }
+        let id = Id::new("tragwerk-auftrag-fenster");
+        let r = t.c.memory(|m| m.area_rect(id)).expect("Dialog");
+        let fenster = Rect::from_min_size(Pos2::ZERO, t.groesse);
+        assert!(fenster.contains_rect(r), "{r:?} {wann}");
+    };
+    passt(&mut t, "ohne Bezug");
+    t.klick("Höhenbezug wählen");
+    let bezug = t
+        .texte()
+        .into_iter()
+        .find(|(x, _)| x.contains("Rohplatte · Oberkante"))
+        .expect("Platte als Bezug")
+        .0;
+    t.klick(&bezug);
+    assert!(t.sieht(&bezug), "Der gewählte Bezug steht im Dialog");
+    passt(&mut t, "mit Bezug");
 }
 
 /// STR-17: Eine in PLAN übernommene Annahme steht nach dem Einlesen beim
