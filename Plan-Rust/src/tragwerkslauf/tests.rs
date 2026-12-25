@@ -126,10 +126,14 @@ fn lage_und_hoehe_haben_denselben_ursprung() {
     let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
     let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
     let v = serde_json::to_value(&t.system).unwrap();
+    let teil = |key: &str| -> &Value {
+        let mut teile = v["teile"].as_array().unwrap().iter();
+        teile.find(|t| t["id"] == key).expect(key)
+    };
+    // Eine leere Kontur steht nicht in der Ausgabe.
     let kontur = |key: &str| -> Vec<[f64; 3]> {
-        let teil = v["teile"].as_array().unwrap().iter();
-        let teil = teil.clone().find(|t| t["id"] == key).expect(key);
-        serde_json::from_value(teil["kontur"].clone()).unwrap()
+        let k = teil(key).get("kontur").cloned();
+        k.map_or_else(Vec::new, |k| serde_json::from_value(k).unwrap())
     };
     let nah = |a: f64, b: f64| (a - b).abs() < 1e-9;
     let haus = book.house.as_ref().unwrap();
@@ -148,8 +152,11 @@ fn lage_und_hoehe_haben_denselben_ursprung() {
         for w in waende.filter(|w| w.kind == Kind::Wall) {
             let auf_der_achse =
                 |k: &[f64; 3]| [w.a, w.b].iter().any(|q| nah(k[0], q.x) && nah(k[1], q.y));
-            // Trennwände haben keine Schale.
-            let ring = kontur(&tragangaben::wand(&book, w.id));
+            // Genau die nichttragenden Wände haben keine Schale.
+            let key = tragangaben::wand(&book, w.id);
+            let ring = kontur(&key);
+            let traegt = teil(&key)["rolle"] == "Tragend";
+            assert_eq!(!ring.is_empty(), traegt, "Wand {}", w.id);
             assert!(ring.iter().all(auf_der_achse), "Wand {}", w.id);
             schalen += usize::from(!ring.is_empty());
         }
