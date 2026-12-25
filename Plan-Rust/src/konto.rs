@@ -14,7 +14,7 @@ pub(crate) mod gpt_live;
 mod oauth;
 mod sitzung;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests; // STR-17: Testkonto auch für den Zugang des Tragwerks
 mod tresor;
 use crate::app::Plan;
 use eframe::egui::Context;

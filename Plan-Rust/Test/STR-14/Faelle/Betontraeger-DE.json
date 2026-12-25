@@ -1,0 +1,316 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-betontraeger-DE",
+    "revision": "Lokal",
+    "digest": "sha256:41bfc231015521742dcb5abfa67fd5974af7bbb5b7fe03d894364beb835774af",
+    "beispiel": false
+  },
+  "entwurf": {
+    "betontraeger": {
+      "land": "DE",
+      "region": "Bayern",
+      "norm": "DIN EN 1992-1-1:2011-01 + A1:2015-03 + NA:2013-04 + NA/A1:2015-12",
+      "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "traeger": [
+        {
+          "id": "B-01",
+          "stand": "sha256:e35864fe0d639cf641c690a98ba29a93145a8fd0c4f9185bd48ff61ecc58dbfa",
+          "material": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "detail": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "klima": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "fck": 30.0,
+          "fctm": 2.9,
+          "fcteff": 2.9,
+          "fctd": 1.35,
+          "acc": 0.85,
+          "gc": 1.5,
+          "fyk": 500.0,
+          "gs": 1.15,
+          "anzahl": [
+            4,
+            3
+          ],
+          "phi": [
+            20.0,
+            20.0
+          ],
+          "deckung": 30.0,
+          "buegel": 10.0,
+          "abstand": 125.0,
+          "korn": 16.0,
+          "achsgrenze": 150.0,
+          "as_min": [
+            320.0,
+            390.0
+          ],
+          "rho_max": 0.04,
+          "rho_w": 0.001,
+          "vr": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "z": 470.0,
+          "cot": 1.0,
+          "nu": 0.75,
+          "tef": 100.0,
+          "seiten_as": 300.0,
+          "flansch_as": 550.0,
+          "cot_f": 1.0,
+          "anker": [
+            550.0,
+            550.0
+          ],
+          "linie": [
+            150.0,
+            150.0
+          ],
+          "verbund": [
+            1.0,
+            0.7
+          ],
+          "mind_l": 10.0,
+          "spann": [
+            0.6,
+            0.45,
+            0.8
+          ],
+          "wmax": 0.3,
+          "riss": [
+            1.0,
+            0.0,
+            0.2777777777777778
+          ],
+          "kt": 0.4,
+          "kriechen": 2.0,
+          "schwinden": 0.3,
+          "grenze": [
+            18.0,
+            24.0
+          ]
+        }
+      ]
+    },
+    "system": {
+      "name": "Stahlbeton · synthetischer Test DE",
+      "revision": "EC2-01",
+      "teile": [
+        {
+          "raster": {
+            "teilung": 48,
+            "stationen": [
+              0.15,
+              5.85
+            ]
+          },
+          "id": "B-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.6,
+          "material": "C30/37 · synthetisch",
+          "e_gpa": 33.0,
+          "nu": 0.2,
+          "wichte": 25.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "B-01",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "B-01",
+          "v": [
+            0.0,
+            0.0,
+            -15.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 4,
+      "annahmen": "Synthetischer Einfeldträger mit G und Q. Ungeprüfte nationale Ansätze.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:a8c9ac6b1ed71e865cbbf68dd16256e051fb3eccddfd61431808c9cf413c91b1"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

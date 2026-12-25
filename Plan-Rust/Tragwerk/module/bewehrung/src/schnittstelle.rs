@@ -200,7 +200,8 @@ impl Stand {
                         s.teil == l.teil && s.bereich == l.bereich && s.position == l.marke
                     })
                 {
-                    s.achsen_m.push(l.punkte_m);
+                    s.achsen_m
+                        .extend((!l.punkte_m.is_empty()).then_some(l.punkte_m));
                 }
                 continue;
             }
@@ -218,7 +219,10 @@ impl Stand {
                 d_mm: l.d,
                 form: l.form,
                 stahl: l.stahl,
-                achsen_m: vec![l.punkte_m],
+                achsen_m: (!l.punkte_m.is_empty())
+                    .then_some(l.punkte_m)
+                    .into_iter()
+                    .collect(),
                 laenge_mm: l.laenge_mm,
                 masse_kg: l.kg,
                 bestaetigt: l.bestaetigt,

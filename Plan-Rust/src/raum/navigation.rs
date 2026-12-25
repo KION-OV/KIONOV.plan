@@ -283,6 +283,7 @@ impl Preview {
                 finish: d.finish.clone(),
                 luft: d.luft.clone(), // BIM-11
                 holz: d.holz, // BIM-04
+                aufbau: d.aufbau,
             });
         }
         slabs.sort_by(|a, b| a.min.2.total_cmp(&b.min.2));
@@ -517,6 +518,7 @@ mod tests {
         Brick {
             owner: 0,
             skin: true,
+            massiv: false,
             floor: [
                 V(2., y, 0.),
                 V(6., y, 0.),

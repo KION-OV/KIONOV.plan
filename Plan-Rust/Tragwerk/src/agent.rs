@@ -104,6 +104,59 @@ Bei fehlenden Angaben, uneindeutigem Ziel oder unklarem Änderungswunsch nur {"r
 gesamtsystem:true für lokale Regeln auf alle Teile nur auf ausdrücklichen Wunsch. vorschlaege als Liste aus {"werkzeug":"systemvorschlag","id":"vorhandene ID","rolle":"Tragend","grund":"Begründung und Alternative"}. WICHTIG: Genau ein Eintrag pro ID. Wähle eine bevorzugte Rolle (Tragend, Nichttragend oder Offen). Eine Alternative gehört ausschließlich in den Text von grund. Das Feld werkzeug ist immer exakt "systemvorschlag". Ein Beispiel für die Form ist {"vorschlaege":[{"werkzeug":"systemvorschlag","id":"<ID aus objekte>","rolle":"Tragend","grund":"<Grund und Alternative>"}]}. Bei einem Vorschlag zur Tragfunktion genügt dieses eine Feld vorschlaege. Optional je Vorschlag gelenke:[bool,bool] für Stabendgelenke, versatz:[x,y,z] in m, fuss:{"ecke":Index ab 0 aus lagerpunkteM,"fix":[X,Y,Z,Rx,Ry,Rz als bool]}, eigengewicht:Fallname nur bei bekannter Wichte, segmente:2 bis 128 für Kurven.
 lasten als Liste aus {"id":"Ziel","fall":"Fallname","zeile":Index der vorhandenen Last oder null bei neuer Last,"v":[X,Y,Z],"einheit":"kN/m²","lokal":false,"punkt":null}. Vektor mit Vorzeichen, nach unten ist global -Z. Einzelkraft kN braucht punkt in globalen Metern, Linienlast kN/m am Stab, Flächenlast kN/m². Bei Korrektur immer neue absolute Werte und bestehende Zeile verwenden. kombinationen als Liste aus {"name":"Name","faktoren":{"Fallname":Zahl}}. teilung als Zahl 1 bis 24. Vorhandene Fälle beibehalten. Nur gewünschte Änderungen. Keine Änderungen bei reinen Fragen."#;
 
+/// STR-17: Der Umfang der Freigabe in PLAN ist begrenzt. Dann gehen weniger
+/// Bauteile mit und der Ausschnitt ist als solcher gekennzeichnet.
+fn bauteilgrenze(text_bytes: usize) -> usize {
+    (text_bytes / 2).min(12000)
+}
+
+/// STR-17: Antwortformat für externe Textaufträge. Es enthält nur Eingaben.
+fn schema() -> Value {
+    let text = json!({"type":"string"});
+    let zahl = json!({"type":"number"});
+    let liste = |v: Value| json!({"type":"array","items":v});
+    let objekt = |noetig: &[&str], felder: Value| json!({"type":"object","additionalProperties":false,"required":noetig,"properties":felder});
+    let last = objekt(
+        &["id", "fall", "v", "einheit", "lokal"],
+        json!({"id":text,"fall":text,"zeile":{"type":["integer","null"]},"v":liste(zahl.clone()),"einheit":text,"punkt":{"type":["array","null"],"items":zahl},"lokal":{"type":"boolean"}}),
+    );
+    let vorschlag = objekt(
+        &["werkzeug", "id", "rolle", "grund"],
+        json!({"werkzeug":{"type":"string","enum":["systemvorschlag"]},"id":text,"rolle":{"type":"string","enum":["Tragend","Nichttragend","Offen"]},"grund":text,
+            "gelenke":{"type":["array","null"],"items":{"type":"boolean"}},"versatz":{"type":["array","null"],"items":zahl},
+            "fuss":{"type":["object","null"],"additionalProperties":false,"required":["ecke","fix"],"properties":{"ecke":{"type":"integer"},"fix":liste(json!({"type":"boolean"}))}},
+            "eigengewicht":{"type":["string","null"]},"segmente":{"type":["integer","null"]}}),
+    );
+    let kombination = objekt(
+        &["name", "faktoren"],
+        json!({"name":text,"faktoren":{"type":"object","additionalProperties":zahl}}),
+    );
+    objekt(
+        &[],
+        json!({"antwort":text,"rueckfrage":text,"pruefen":{"type":"boolean"},"gesamtsystem":{"type":"boolean"},"vorschlaege":liste(vorschlag),"lasten":liste(last),"kombinationen":liste(kombination),"teilung":{"type":["integer","null"]}}),
+    )
+}
+
+/// STR-17: Liest die Antwort. Rechenwerte, Ausnutzung, Nachweis und Freigabe
+/// werden abgewiesen, auch in der Begründung eines Vorschlags.
+fn lesen(content: &str) -> R<Antwort> {
+    let text = content
+        .trim()
+        .trim_start_matches("```json")
+        .trim_end_matches("```")
+        .trim();
+    let ungueltig = |e: serde_json::Error| format!("Ungültige Werkzeugantwort · {e}");
+    let wert: Value = serde_json::from_str(text).map_err(ungueltig)?;
+    agenten::grenze::pruefen(&wert, &["faktoren"])?;
+    let a: Antwort = serde_json::from_str(text).map_err(ungueltig)?;
+    for v in &a.vorschlaege {
+        if let Some(aussage) = agenten::grenze::aussage(&v.grund) {
+            return Err(agenten::grenze::meldung(aussage));
+        }
+    }
+    Ok(a)
+}
+
 pub fn anfragen(
     s: System,
     frage: String,
@@ -144,7 +197,7 @@ pub fn anfragen(
         rand.truncate(16);
         let o = json!({"flaechenlage":flaechenlage(lage),"id":t.id,"breiteOderDickeM":t.b,"hoeheM":t.h,"eGpa":t.e_gpa,"nu":t.nu,"geschoss":t.geschoss,"segmente":t.bogen.as_ref().map(|b|b.segmente),"lagerpunkteM":punkte,"gelenke":t.gelenke,"material":t.material,"wichte":t.wichte,"lage":lage.punkte,"konturM":rand,"lokalAbgeleitet":t.grenzen().is_none()&&lage.grenzen().is_some(),"oeffnungen":lage.aussparungen.len()+lage.loecher.len(),"versatzM":t.versatz,"flaeche":t.flaeche,"rolle":t.rolle,"hinweis":t.grund,"offen":t.offen});
         umfang += o.to_string().len();
-        if umfang > 12000 {
+        if umfang > bauteilgrenze(client.text_bytes()) {
             break;
         }
         sichtbar.insert(t.id.clone());
@@ -164,19 +217,14 @@ pub fn anfragen(
         anfrage["chat_template_kwargs"] = json!({"enable_thinking":false});
         anfrage["max_tokens"] = json!((192 + 128 * sichtbar.len()).min(4096));
         anfrage["response_format"] = json!({"type":"json_object"});
+    } else if client.chatgpt() {
+        anfrage["response_format"] = json!({"type":"json_schema","json_schema":{"name":"Tragwerk","strict":false,"schema":schema()}});
     }
     let antwort = client.senden(ctx, anfrage)?;
     let content = antwort["choices"][0]["message"]["content"]
         .as_str()
         .ok_or("Kein Text vom gewählten Modell")?;
-    let a: Antwort = serde_json::from_str(
-        content
-            .trim()
-            .trim_start_matches("```json")
-            .trim_end_matches("```")
-            .trim(),
-    )
-    .map_err(|e| format!("Ungültige Werkzeugantwort · {e}"))?;
+    let a = lesen(content)?;
     if !a.rueckfrage.trim().is_empty() {
         return Ok(Reaktion {
             text: a.rueckfrage,
@@ -440,6 +488,46 @@ pub fn anfragen(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// STR-17: Der Agent bereitet Eingaben vor, mehr nicht.
+    #[test]
+    fn rechenwerte_und_freigaben_werden_abgewiesen() {
+        let gut = json!({"vorschlaege":[{"werkzeug":"systemvorschlag","id":"W","rolle":"Tragend","grund":"Decke liegt vermutlich auf"}],
+            "kombinationen":[{"name":"K","faktoren":{"Verformung":1.0}}]});
+        assert_eq!(lesen(&gut.to_string()).unwrap().vorschlaege.len(), 1);
+        for feld in [
+            "ausnutzung",
+            "nachweis",
+            "freigabe",
+            "bestaetigt",
+            "schnittgroessen",
+        ] {
+            let mut oben = gut.clone();
+            oben[feld] = json!(0.8);
+            let mut innen = gut.clone();
+            innen["vorschlaege"][0][feld] = json!(true);
+            for v in [oben, innen] {
+                let e = lesen(&v.to_string()).err().unwrap();
+                assert!(e.contains(feld) && e.contains("keine Freigabe"), "{e}");
+            }
+        }
+        let mut text = gut.clone();
+        text["vorschlaege"][0]["grund"] = json!("Der Nachweis ist erfüllt.");
+        assert!(lesen(&text.to_string()).is_err());
+        let mut fremd = gut;
+        fremd["unsinn"] = json!(1);
+        assert!(lesen(&fremd.to_string()).is_err());
+    }
+    /// STR-17: Regeln und Antwortformat passen in die Einzelfreigabe von PLAN.
+    #[test]
+    fn auftrag_passt_in_die_freigabe() {
+        assert!(AUFTRAG.len() <= 5000);
+        let s = schema();
+        assert!(s.to_string().len() <= 6000);
+        assert_eq!(s["additionalProperties"], false);
+        assert!(agenten::grenze::pruefen(&s["properties"], &[]).is_ok());
+        assert_eq!(bauteilgrenze(512 * 1024), 12000);
+        assert_eq!(bauteilgrenze(5000), 2500);
+    }
     #[test]
     fn lokale_vorschau() {
         use crate::system::Körper;

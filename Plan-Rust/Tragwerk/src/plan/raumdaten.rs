@@ -1,7 +1,7 @@
 //! PLAN-Raumbuch, aktuelle Wandkontur und dauernder Raumschlüssel bleiben
 //! unterscheidbar. Ein Sollwert oder die historische Fläche wird nie zur Last.
 use super::{haus::Eintrag, Pt};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize}; // STR-13: Serialize
 use std::collections::{BTreeMap, BTreeSet};
 
 mod raeume;
@@ -62,7 +62,7 @@ struct Info {
     usage: String,
     finish: String,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)] // STR-13: gesicherter Modellstand
 pub(crate) struct Raum {
     pub key: String,
     pub slot: String,

@@ -1,0 +1,1574 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797588298949053300",
+    "revision": "Lokal",
+    "digest": "sha256:03cb88a69ed8af81f079189e0550c1f30f57ca87b32a37bdab5f03e05d187986",
+    "beispiel": false
+  },
+  "entwurf": {
+    "holzbau": {
+      "H1": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:35a6745af3118ef8fe6f000779ed9d34b50d94090b334e0a8b6d38d65ad68569"
+      },
+      "H2": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:86c00fd311ea22687c18581cde7d1e6790cf0df8ab1ef699f8c0a4e45a04e037"
+      },
+      "H3": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:699361c5501b20773210d95c9ef9438fdce526be8b65fdffa456742acc61fd80"
+      },
+      "H4": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:dd367974efa513b17cb8f8fda9d257adeb40297f176a5c9688c2698713163957"
+      },
+      "H5": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:363e7210ed21b73786ddeb07e224f08d8c9d85057438a8d50c70a269805b36ee"
+      },
+      "H6": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 160.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:fa9a00efeb574535e3d55ed83be534c634975abefdf22ff621d56a67f6ebcc27"
+      }
+    },
+    "holzdecke": {
+      "felder": {
+        "D1": {
+          "land": "DE",
+          "region": "Bayern",
+          "staebe": [
+            "H1",
+            "H2",
+            "H3",
+            "H4",
+            "H5",
+            "H6"
+          ],
+          "modell": "Balkenfeld",
+          "nutzung": "Wohnung · synthetischer Rechenvergleich",
+          "grundlage": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung",
+          "massenbeleg": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung",
+          "lagerbeleg": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung",
+          "daempfung": 0.01,
+          "daempfungsbeleg": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung",
+          "schichten": [
+            {
+              "name": "Durchlaufende Querlage · synthetisch",
+              "d_mm": 80.0,
+              "e_quer_mpa": 10500.0,
+              "wirksam": 0.8,
+              "masse_kg_m2": 40.0,
+              "beleg": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung"
+            }
+          ],
+          "rand_gelenkig": true,
+          "breite_m": 4.5,
+          "lastbreite_m": 0.5,
+          "ortsbeleg": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung",
+          "lokal_mm_kn": 0.0,
+          "dynamikbeleg": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung",
+          "de": {
+            "a_mm_kn": 1.0,
+            "vereinbarung": "Synthetische Prüfannahme für den Rechenvergleich, keine Projektgeltung"
+          },
+          "at": null,
+          "bestaetigt": "sha256:55a93b395b4994da96e56655ba7c35ab5b4fb865ff8973e8d670d01b39c2b781"
+        }
+      }
+    },
+    "system": {
+      "name": "Holzbalkendecke D1 · synthetischer Rechenvergleich",
+      "revision": "D1",
+      "teile": [
+        {
+          "id": "H1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.375,
+              0.0
+            ],
+            [
+              6.0,
+              0.375,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.32,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": 5.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "H2",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              1.125,
+              0.0
+            ],
+            [
+              6.0,
+              1.125,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.32,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": 5.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "H3",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              1.875,
+              0.0
+            ],
+            [
+              6.0,
+              1.875,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.32,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": 5.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "H4",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              2.625,
+              0.0
+            ],
+            [
+              6.0,
+              2.625,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.32,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": 5.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "H5",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              3.375,
+              0.0
+            ],
+            [
+              6.0,
+              3.375,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.32,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": 5.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "H6",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              4.125,
+              0.0
+            ],
+            [
+              6.0,
+              4.125,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.16,
+          "h": 0.32,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": 5.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.375,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.375,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            1.125,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            1.125,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            1.875,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            1.875,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            2.625,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            2.625,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            3.375,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            3.375,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            4.125,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            4.125,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -1.024
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -1.8
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H2",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H2",
+          "v": [
+            0.0,
+            0.0,
+            -1.024
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H2",
+          "v": [
+            0.0,
+            0.0,
+            -1.8
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H3",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H3",
+          "v": [
+            0.0,
+            0.0,
+            -1.024
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H3",
+          "v": [
+            0.0,
+            0.0,
+            -1.8
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H4",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H4",
+          "v": [
+            0.0,
+            0.0,
+            -1.024
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H4",
+          "v": [
+            0.0,
+            0.0,
+            -1.8
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H5",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H5",
+          "v": [
+            0.0,
+            0.0,
+            -1.024
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H5",
+          "v": [
+            0.0,
+            0.0,
+            -1.8
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H6",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "H6",
+          "v": [
+            0.0,
+            0.0,
+            -1.024
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H6",
+          "v": [
+            0.0,
+            0.0,
+            -1.8
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12 + A1:2024-05",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 12,
+      "annahmen": "",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:1557f46a9ba2eea2b73be79433c1b9280604665f2f0aa4de2c3895b11de0c8cd"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

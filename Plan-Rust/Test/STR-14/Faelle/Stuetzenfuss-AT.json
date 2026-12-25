@@ -1,0 +1,301 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797590067508888500",
+    "revision": "Lokal",
+    "digest": "sha256:c958c68df4cb497641911f5537057e27d7cbed1886a919a1a670115a226a4211",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stuetzenfuss": {
+      "stuetzen": {
+        "SF-01": {
+          "land": "AT",
+          "gelten": "AT · Tirol · Generation 1 · Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "werte": {
+            "gamma_m0": 1.0,
+            "gamma_m2": 1.25,
+            "beta_w": 0.9,
+            "min_a_mm": 6.25,
+            "alpha_cc": 0.85,
+            "gamma_c": 1.5,
+            "gamma_s": 1.15,
+            "gamma_c_anker": 1.5,
+            "gamma_ms_n": 1.4,
+            "gamma_ms_v": 1.5,
+            "ec2": "EN 1992-1-1 §§ 2.4, 3.1 und 6.7 · Synthetische Rechenkontrolle. Keine Projektgeltung.",
+            "ec3": "EN 1993-1-8 §§ 2, 4 und 6 · Synthetische Rechenkontrolle. Keine Projektgeltung.",
+            "verankerung": "EN 1992-4 Tab. 4.1, ETA-02/0006 Tab. 8 und 9 · Synthetische Rechenkontrolle. Keine Projektgeltung."
+          },
+          "profil": {
+            "sorte": "S355",
+            "fy_mpa": 355.0,
+            "fu_mpa": 470.0,
+            "bis_mm": 16.0,
+            "zeugnis": "Synthetische Rechenkontrolle. Keine Projektgeltung."
+          },
+          "platte": {
+            "sorte": "S355",
+            "fy_mpa": 335.0,
+            "fu_mpa": 470.0,
+            "bis_mm": 63.0,
+            "zeugnis": "Synthetische Rechenkontrolle. Keine Projektgeltung."
+          },
+          "b_mm": 340.0,
+          "l_mm": 420.0,
+          "t_mm": 45.0,
+          "a_gurt_mm": 7.0,
+          "a_steg_mm": 6.3,
+          "raster_mm": [
+            140.0,
+            300.0
+          ],
+          "loch_mm": 22.0,
+          "produkt": {
+            "Hpm": 20
+          },
+          "beton": {
+            "seiten_mm": [
+              246.0,
+              371.0,
+              410.0,
+              240.0
+            ],
+            "h_mm": 500.0,
+            "fck_mpa": 30.0,
+            "c_nom_mm": 35.0,
+            "t_moertel_mm": 8.0,
+            "f_moertel_mpa": 40.0,
+            "rau": true,
+            "ec_mpa": 30000.0,
+            "tiefe_bettung_mm": 250.0,
+            "fyk_bewehrung_mpa": 500.0,
+            "spalt_mm2": [
+              226.0,
+              226.0
+            ],
+            "spalt_beleg": "2 Ø 12 je Richtung. wk als Beispiel vorgegeben. Synthetische Rechenkontrolle. Keine Projektgeltung.",
+            "rissbreite_mm": 0.2,
+            "beleg": "C30/37 gerissen, rechnerische Bettung 120 N/mm³. Synthetische Rechenkontrolle. Keine Projektgeltung."
+          },
+          "bestandsplan": "Zentrische Fußplatte, unabhängiger Kopfbolzensatz. Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "steifigkeit": "Idealisierung der starren Platte und gleich steifer Anker. Keine Abstützkräfte im Vergleichsfall. Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "montage": "HPM 20 L in trockener Halle, Montage nach Abbildung 1 der ETA. Annahme vollflächiger, rauer Verguss. Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "steif_bestaetigt": true,
+          "randbedingungen": true,
+          "bestaetigt": "sha256:b6701835b9f7ef2ea0e6497e66e1c95e7b19b26d58cd3c9f5f35c04b0d0fde40"
+        }
+      }
+    },
+    "system": {
+      "name": "HE 200 B auf Fußplatte · AT · Softwarevergleich",
+      "revision": "SF1",
+      "teile": [
+        {
+          "id": "SF-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              3.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.2,
+          "h": 0.2,
+          "material": "S355JR · synthetisch",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Walz",
+            "steg_mm": 9.0,
+            "gurt_mm": 15.0,
+            "radius_mm": 18.0,
+            "innenradius_mm": 0.0,
+            "katalog": {
+              "quelle": "HE 200 B · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω",
+              "j_cm4": 59.7,
+              "iw_cm6": 171100.0,
+              "bestaetigt": "sha256:e9506cecfa1874b08beae0641e067966b5008f4a112124b8d1a7e5ca67dfe95f"
+            }
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "SF-01",
+          "v": [
+            0.0,
+            0.0,
+            -78.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "SF-01",
+          "v": [
+            -3.6,
+            1.5,
+            0.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 6,
+      "annahmen": "Stahlstütze 3 m, am unteren Knoten starr gelagert. G enthält Eigengewicht. Q ist eine synthetische horizontale Kopflast. Synthetische Rechenkontrolle. Keine Projektgeltung.",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:917c76f1722bd82ed72d1a94599a718723e74a1e9dc5a226ccc0ba8aad28c61d"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

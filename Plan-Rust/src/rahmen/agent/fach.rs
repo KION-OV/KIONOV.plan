@@ -9,7 +9,7 @@ use super::*;
 use crate::agent::fachauftraege::{
     antworttext, grenze,
     lauf::{Einstellung, Lauf, Weg},
-    pruefen, Anfrage, Antwort, Fachauftrag, Ruecknahme, Stand, Vorschau, R,
+    pruefen, sammlung, Anfrage, Antwort, Fachauftrag, Ruecknahme, Stand, Vorschau, R,
 };
 use crate::konto::massauftrag::{Packet, Review};
 
@@ -45,6 +45,8 @@ struct Offen {
     json: String,
     stand: Stand,
     vorschau: Vorschau,
+    /// STR-17: Auswahl je Zeile, leer ohne Einzelauswahl.
+    gewaehlt: Vec<bool>,
 }
 
 /// Zuletzt übernommener Fachauftrag mit dem Stand direkt danach.
@@ -104,6 +106,8 @@ impl Fachzustand {
 #[derive(Clone, Copy)]
 pub(super) enum Fachwahl {
     Uebernehmen,
+    /// STR-17: Einen Vorschlag der Sammlung an- oder abwählen.
+    Auswahl(usize),
     Verwerfen,
     Erneut,
     Zuruecknehmen,
@@ -348,6 +352,10 @@ impl Plan {
                 antwort: antwort.to_owned(),
                 json: v.json,
                 stand,
+                gewaehlt: match (sammlung(fach), v.vorschau.aenderungen.len()) {
+                    (Some(_), n @ 2..) => vec![true; n],
+                    _ => Vec::new(),
+                },
                 vorschau: v.vorschau,
             });
         }
