@@ -72,8 +72,7 @@ fn tragende_wand(p: &Plan, e: &Ergebnis) -> (u32, String) {
 #[test]
 fn eingabe_entspricht_struct() {
     let (doc, book) = referenzhaus();
-    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
-    let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
+    let p = haupttragwerk(&doc, &book, &AtomicBool::new(false)).unwrap();
     let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
     let mut ist = serde_json::to_value(&t.system).unwrap();
     let mut soll = serde_json::from_str::<Value>(STRUCT).unwrap()["system"].take();
@@ -224,6 +223,31 @@ fn aenderung_waehrend_der_rechnung() {
         .tragwerkslauf
         .gueltig(p.tragwerkslauf_revision())
         .is_none());
+}
+
+/// STR-11 übergibt auch freie Platten, Dachflächen und Kellerkästen. Der
+/// Probelauf rechnet ohne sie und nennt jedes davon genau einmal.
+#[test]
+fn freie_baukoerper_stehen_als_nicht_enthalten() {
+    use crate::baukoerper::{Body, Kind as Koerper};
+    let (doc, mut book) = referenzhaus();
+    let ring = book.volumes.bodies[0].ring.clone();
+    let mut keller = Body::new(Koerper::Basement, ring, &book);
+    keller.label = "Kellerkasten Probe".into();
+    book.volumes.bodies.push(keller);
+    let stop = AtomicBool::new(false);
+    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
+    let ganz = Gebaeude::lesen(&bild, &stop).unwrap();
+    // Zwei Platten und zwei Dachflächen des Hauses, dazu der Kellerkasten.
+    assert!(ganz.teile.iter().filter(|t| t.frei()).count() > 4);
+    let p = haupttragwerk(&doc, &book, &stop).unwrap();
+    assert_eq!(p.teile.len(), 125);
+    let mut offen = abgleich(&doc, &book, &p).unwrap();
+    offen.sort();
+    assert_eq!(offen.len(), 4, "{offen:?}");
+    for name in ["Bodenplatte Anbau", "Flachdach Anbau", "Kellerkasten Probe"] {
+        assert!(offen.iter().any(|t| t == name), "{name} · {offen:?}");
+    }
 }
 
 /// Fehlt dem Kern ein tragendes Bauteil, gibt es kein Ergebnis ohne dieses.
