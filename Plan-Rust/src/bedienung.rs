@@ -769,6 +769,7 @@ impl Plan {
         self.trinkwasser_fenster(c); // SAN-01
         self.tragwerkslauf_fenster(c); // STR-10
         self.bewegung_fenster(c); // BAA-01
+        self.anschlussdetail_fenster(c); // DET-03
         // BIM-11
         self.teilgeschoss_fenster(c);
         self.brandschutz_fenster(c); // BRA-01

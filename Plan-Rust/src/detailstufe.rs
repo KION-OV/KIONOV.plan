@@ -21,6 +21,9 @@ mod schnitt;
 mod stift;
 #[cfg(test)]
 mod tests;
+mod zusatz; // DET-03
+
+pub(crate) use zusatz::{Fund, Linie, Zusatz};
 
 /// Maßstabszahlen der sechs Detailstufen, feinste zuerst.
 pub(crate) const MASSSTAEBE: [u32; 6] = [1, 5, 10, 20, 50, 100];
@@ -150,21 +153,41 @@ fn hinweis(d: &Fensteranschluss, a: Anschluss) -> Option<String> {
 
 /// Zeichnung eines Fensteranschlusses im gewählten Maßstab. `s` liefert nur
 /// Material und Glas, alle Maße stammen aus `d`.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn zeichne(d: &Fensteranschluss, s: &Spec, cut: Cut, stufe: Stufe) -> Result<Bild, String> {
+    zeichne_mit(d, s, cut, stufe, None)
+}
+
+/// Wie [`zeichne`] mit dem Verlauf der Ebenen und den Fundstellen aus DET-03.
+pub(crate) fn zeichne_mit(
+    d: &Fensteranschluss,
+    s: &Spec,
+    cut: Cut,
+    stufe: Stufe,
+    zusatz: Option<&Zusatz>,
+) -> Result<Bild, String> {
     let a = fensteranschluss(cut).ok_or("Detailstufen gibt es für Sohlbank, Laibung und Sturz.")?;
     let tafel = masse(d, a, stufe)?;
     let (s, _) = d.einbau.einsetzen(s, a);
     let k = stift::E / stufe.0 as f32;
     let mut b = Bild::default();
     b.units_per_mm = k;
-    let marken = if stufe.knoten() {
+    let mut marken = if stufe.knoten() {
         knoten::zeichne(&mut b, d, &s, cut, stufe, k)?
     } else {
         schnitt::zeichne(&mut b, d, &s, cut == Cut::Jamb, stufe, k)?;
         Vec::new()
     };
+    let mut schluss = hinweis(d, a);
+    if let Some(z) = zusatz {
+        // Der abgeleitete Verlauf ersetzt den Hinweis auf die schematischen Bänder.
+        marken.retain(|m| m.zusatz != knoten::SCHEMATISCH);
+        marken.extend(z.zeichne(&mut b, d, cut, stufe, k)?);
+        let teile: Vec<String> = schluss.into_iter().chain([z.schluss.clone()]).filter(|t| !t.is_empty()).collect();
+        schluss = (!teile.is_empty()).then(|| teile.join(" · "));
+    }
     stift::seiten(&mut b, cut == Cut::Jamb);
     stift::beschriften(&mut b, marken);
-    stift::tafel(&mut b, &tafel, hinweis(d, a));
+    stift::tafel(&mut b, &tafel, schluss);
     Ok(b)
 }

@@ -260,6 +260,9 @@ impl Plan {
                         self.detail_link()
                     }
                 }
+                if punkt(ui, "Anschluss ausarbeiten …", "") {
+                    self.anschlussdetail_oeffnen(id) // DET-03
+                }
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }

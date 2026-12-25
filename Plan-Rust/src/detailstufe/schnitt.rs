@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Gezeigte Wand neben der Öffnung in mm.
-const STREIFEN: f64 = 300.;
+pub(super) const STREIFEN: f64 = 300.;
 /// Ansichtsbreiten von Blendrahmen und Flügel der Detailstudie in `blatt.rs`.
 const RAHMEN: f64 = 42.;
 const FALZ: f64 = 47.;

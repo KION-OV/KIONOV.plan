@@ -209,6 +209,7 @@ pub struct Plan {
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
+    pub(crate) anschlussdetail: crate::anschlussdetail::Werkzeug, // DET-03
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
@@ -412,6 +413,7 @@ impl Plan {
             trinkwasser: Default::default(), // SAN-01
             tragwerkslauf: Default::default(), // STR-10
             barrierefrei: Default::default(), // BAA-01
+            anschlussdetail: Default::default(), // DET-03
             oeffnung: Default::default(),
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
@@ -1005,6 +1007,7 @@ impl Plan {
         self.entry = Default::default();
         self.join = Default::default();
         self.barrierefrei = Default::default(); // BAA-01
+        self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
         self.types = Default::default();
