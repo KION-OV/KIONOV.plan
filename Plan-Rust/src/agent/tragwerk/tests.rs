@@ -493,3 +493,46 @@ fn vorschlaege_ueberstehen_speichern() {
     p.load_project(crate::beispiel::haus(), Book::default(), "Anderes Projekt");
     assert!(p.book.tragwerksstand.annahmen.liste.is_empty());
 }
+
+/// Eine Annahme zu einem Bauteil, auf dem gewöhnlichen Weg übernommen.
+pub(crate) fn annehmen(p: &mut Plan, teil: &str, angabe: &str, wert: Value) {
+    einfuegen(p, &auftrag(&[eines(teil, angabe, wert, None, false)]));
+    p.fach_uebernehmen().unwrap();
+}
+
+/// Das Tragwerk bekommt genau das Übernommene, mit Herkunft und Gültigkeit.
+#[test]
+fn uebernommenes_geht_als_vorgabe_ins_tragwerk() {
+    use tragwerk::Angabe;
+    let mut p = plan();
+    let [a, b] = waende(&p);
+    assert!(super::vorgaben(&p.doc, &p.book).is_empty());
+    einfuegen(
+        &mut p,
+        &auftrag(&[
+            eines(&a, "material", json!("C25/30"), None, true),
+            eines(&b, "lagerung", json!("eingespannt"), None, false),
+            eines(&b, "tragfunktion", json!("nicht tragend"), None, false),
+        ]),
+    );
+    p.fach_uebernehmen().unwrap();
+    let v = super::vorgaben(&p.doc, &p.book);
+    assert_eq!(v.len(), 3);
+    assert!(v.iter().all(|v| v.gilt && !v.begruendung.is_empty()));
+    let zu = |k: &str, g: Angabe| v.iter().find(|v| v.bauteil == k && v.angabe == g);
+    let m = zu(&a, Angabe::Material("C25/30".into())).unwrap();
+    assert!(m.quelle.as_ref().unwrap().contains(QUELLE));
+    assert!(zu(&b, Angabe::Gelenkig(false)).unwrap().quelle.is_none());
+    assert!(zu(&b, Angabe::Tragfunktion(false)).is_some());
+
+    // Nach einer Änderung der Wand gilt nur noch die andere Angabe.
+    let mut d = p.doc.clone();
+    let i = d
+        .items
+        .iter()
+        .position(|i| crate::tragangaben::wand(&p.book, i.id) == a)
+        .unwrap();
+    d.items[i].thick += 0.05;
+    let v = super::vorgaben(&d, &p.book);
+    assert!(v.iter().all(|v| v.gilt == (v.bauteil == b)));
+}

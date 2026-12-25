@@ -355,6 +355,56 @@ fn bemessung(ui: &mut Ui, p: &mut Platte, de: bool) {
         }
     });
 }
+/// STR-07: Pressflächen an den Linienlagern der Platte. `true`, wenn die
+/// Lager aus dem Lauf übernommen werden sollen.
+fn pressung(ui: &mut Ui, p: &mut Platte, bereit: bool) -> bool {
+    if p.auflager.is_empty() {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            "Ohne Eingabe wird keine Auflagerpressung nachgewiesen. Die übrigen Nachweise laufen weiter.",
+        );
+    }
+    ui.small("Die Kraft kommt aus den Linienlagern des Laufs. Auflagertiefe, fc,90,k und kc,90 mit Quelle eintragen. Eine Lastausbreitung wird nicht angesetzt.");
+    let vorschlag = ui
+        .add_enabled(
+            bereit,
+            egui::Button::new("Linienlager aus dem Lauf vorschlagen"),
+        )
+        .clicked();
+    let mut weg = None;
+    for (i, a) in p.auflager.iter_mut().enumerate() {
+        ui.push_id(i, |ui| {
+            ui.separator();
+            ui.strong(&a.linie);
+            zahl(
+                ui,
+                "Auflagertiefe rechtwinklig zur Linie in mm",
+                &mut a.tiefe_mm,
+                1.,
+            );
+            wahl(
+                ui,
+                "Das Lager drückt die Platte in Richtung",
+                &mut a.gegen_z,
+                &[(false, "+z der Platte"), (true, "−z der Platte")],
+            );
+            zahl(ui, "fc,90,k in N/mm²", &mut a.fc90k, 0.05);
+            zahl(ui, "kc,90", &mut a.kc90, 0.01);
+            text(
+                ui,
+                "Quelle für fc,90,k und kc,90 sowie Beleg der Auflagertiefe",
+                &mut a.beleg,
+            );
+            if ui.button("Auflager entfernen").clicked() {
+                weg = Some(i);
+            }
+        });
+    }
+    if let Some(i) = weg {
+        p.auflager.remove(i);
+    }
+    vorschlag
+}
 fn f(v: &Value) -> f64 {
     v.as_f64().unwrap_or_default()
 }
@@ -530,9 +580,40 @@ fn ergebnis_sls(ui: &mut Ui, r: &Value) {
         }
     }
 }
+fn ergebnis_auflager(ui: &mut Ui, r: &Value) {
+    for a in r.as_array().into_iter().flatten() {
+        let eta = f(&a["eta"]);
+        let farbe = if eta > 1. {
+            ui.visuals().error_fg_color
+        } else {
+            ui.visuals().text_color()
+        };
+        ui.colored_label(
+            farbe,
+            format!("Auflagerpressung {} · η {eta:.3}", ben(&a["linie"])),
+        );
+        ui.small(format!(
+            "σ {:.3} von {:.3} N/mm² · Knoten {} · {:.3} kN auf {:.3} m{}",
+            f(&a["sigma_mpa"]),
+            f(&a["grenze_mpa"]),
+            a["knoten"],
+            f(&a["kraft_kn"]),
+            f(&a["einfluss_m"]),
+            if a["ecke_gemeinsam"] == true {
+                " · Ecke mit mehreren Linienlagern, ganze Kraft angesetzt"
+            } else {
+                ""
+            }
+        ));
+    }
+}
 #[derive(Default)]
 pub struct Sicht {
     id: String,
+    /// Öffnet im nächsten Bild die Eingabe der Auflager.
+    zur_pressung: bool,
+    /// Rückmeldung zum letzten Vorschlag, mit Bauteil.
+    vorschlag: Option<(String, String)>,
     fall: usize,
     element: Option<usize>,
     huelle: bool,
@@ -688,6 +769,36 @@ impl Sicht {
             ui.small("Aufbau im Gesamtmodell. Änderungen an Schichten und Achsen erfordern einen neuen Systemlauf.");
         }
         ui.push_id(("clt-daten", id), |ui| bemessung(ui, p, de));
+        let oeffnen = std::mem::take(&mut self.zur_pressung);
+        let lauf = fem.filter(|_| bereit && s.bestaetigt == run && !run.is_empty());
+        let bereich = egui::CollapsingHeader::new("Auflagerpressung")
+            .id_salt(("clt-pressung", id))
+            .open(oeffnen.then_some(true))
+            .show(ui, |ui| pressung(ui, p, lauf.is_some()));
+        if oeffnen {
+            bereich.header_response.scroll_to_me(Some(egui::Align::TOP));
+        }
+        if let (Some(true), Some((m, l)), Ok((q, _, _))) = (bereich.body_returned, lauf, &material)
+        {
+            let neu = teil(s, id)
+                .and_then(|t| netz::Feld::neu(t, &p.aufbau, q, m))
+                .and_then(|b| auflager::vorschlagen(id, p, &b, s, m, l));
+            let meldung = match neu {
+                Ok(neu) if neu.is_empty() => {
+                    "Kein weiteres Linienlager mit eindeutiger Kraft gefunden.".to_string()
+                }
+                Ok(neu) => {
+                    let n = neu.len();
+                    p.auflager.extend(neu);
+                    format!("{n} vorgeschlagen. Auflagertiefe, fc,90,k, kc,90 und Quelle ergänzen.")
+                }
+                Err(e) => e,
+            };
+            self.vorschlag = Some((id.into(), meldung));
+        }
+        if let Some((_, meldung)) = self.vorschlag.as_ref().filter(|(x, _)| x == id) {
+            ui.small(meldung);
+        }
         if !s.schichtplatten.contains_key(id)
             && ui.button("Platte aus der Bemessung entfernen").clicked()
         {
@@ -744,8 +855,18 @@ impl Sicht {
         };
         ui.colored_label(c, format!("η {eta:.3} · {}", ben(&r["governing"])));
         if let Some(gruende) = r["open"].as_array() {
-            for g in gruende {
+            for (i, g) in gruende.iter().enumerate() {
                 ui.colored_label(ui.visuals().warn_fg_color, ben(g));
+                if ben(g).starts_with(auflager::OFFEN)
+                    && ui
+                        .push_id(("clt-weg", i), |ui| {
+                            ui.button("Auflagerpressung nachweisen").clicked()
+                        })
+                        .inner
+                {
+                    self.zur_pressung = true;
+                    ui.ctx().request_repaint();
+                }
             }
         }
         let Some(rows) = r["cases"].as_array() else {
@@ -770,6 +891,7 @@ impl Sicht {
         ));
         if z["uls"].is_object() {
             ergebnis_uls(ui, &z["uls"]);
+            ergebnis_auflager(ui, &z["auflager"]);
         } else if z["sls"].is_object() {
             ergebnis_sls(ui, &z["sls"]);
         } else {

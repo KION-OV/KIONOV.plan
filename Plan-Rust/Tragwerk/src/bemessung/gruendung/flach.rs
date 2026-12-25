@@ -653,9 +653,22 @@ pub(super) fn suchen(a: &Auftrag, teil: &Körper, st: &Stelle) -> Vorschlag {
         "°",
         false,
     ));
+    let mit_beton = b.is_some();
     if let Some(b) = b {
         anfuegen(&mut offen, b.offen);
         if let Some(w) = b.wahl {
+            v.angaben.push(angabe(
+                "Stabenden unten",
+                None,
+                if w.endhaken {
+                    "Winkelhaken 90°"
+                } else {
+                    "Gerade"
+                }
+                .into(),
+                "",
+                false,
+            ));
             for (name, phi, s) in w.lagen {
                 v.angaben.push(angabe(
                     &format!("Bewehrung {}", name.to_lowercase()),
@@ -680,6 +693,9 @@ pub(super) fn suchen(a: &Auftrag, teil: &Körper, st: &Stelle) -> Vorschlag {
     }
     v.offen = offen;
     v.quellen = quellen(a, &g, st, f, &alle);
+    if mit_beton {
+        v.quellen.push("Querkraft im Abstand d vom Stützen- oder Wandrand nach EC2 6.2.1 (8), am Rand zusätzlich die Druckstrebe nach Gleichung 6.5. In der Fundamentbewehrung dieselbe Einstellung wählen".into());
+    }
     v.eingabe = serde_json::to_value(&e).unwrap_or_default();
     v
 }

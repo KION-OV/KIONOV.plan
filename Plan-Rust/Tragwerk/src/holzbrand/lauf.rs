@@ -1,7 +1,7 @@
 //! Auswertung am unveränderten Tragwerksmodell. Nur ausgewählte
 //! außergewöhnliche EN-1990-Kombinationen dürfen Brandfälle werden.
 use super::*;
-use tragwerk::Spitze;
+use super::tragwerk::Spitze;
 
 struct Belastung {
     fall: String,

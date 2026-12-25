@@ -62,6 +62,8 @@ pub struct Wahl {
     /// Lastfall und Einzelnachweis.
     pub massgebend: (String, String),
     pub masse_kg: f64,
+    /// Winkelhaken an beiden Enden der unteren Stäbe.
+    pub endhaken: bool,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Befund {
@@ -192,6 +194,9 @@ impl Vorlage {
             wasser: m.wasser,
             boden: m.boden.clone(),
             ohne_gewicht: true,
+            // Sohldruck unter einer aufstehenden Stütze oder Wand.
+            quer_d: true,
+            endhaken: false,
             ..self.f.clone()
         };
         f.ringe.clear();
@@ -349,14 +354,25 @@ impl Vorlage {
         };
         let mut gefunden = None;
         let mut grund = String::new();
-        for (i, &q) in raster.iter().enumerate() {
-            setzen(&mut f, 0..4, q);
-            match pruefen(&mut f) {
-                Ok(p) => {
-                    gefunden = Some((i, p));
-                    break;
+        // Gerade Stäbe zuerst. Endhaken nur, wenn die Verankerung gefehlt hat.
+        for haken in [false, true] {
+            f.endhaken = haken;
+            let mut anker = false;
+            for (i, &q) in raster.iter().enumerate() {
+                setzen(&mut f, 0..4, q);
+                match pruefen(&mut f) {
+                    Ok(p) => {
+                        gefunden = Some((i, p));
+                        break;
+                    }
+                    Err(e) => {
+                        anker |= e.contains("Verankerung");
+                        grund = e;
+                    }
                 }
-                Err(e) => grund = e,
+            }
+            if gefunden.is_some() || !anker {
+                break;
             }
         }
         let Some((i, mut p)) = gefunden else {
@@ -379,6 +395,7 @@ impl Vorlage {
                 ausnutzung: p.eta,
                 massgebend: (p.fall, p.nachweis),
                 masse_kg: p.kg,
+                endhaken: bestes.endhaken,
             }),
             offen: p.angaben,
             gruende: vec![],

@@ -289,7 +289,10 @@ pub(crate) fn zeigen(ui: &mut Ui, id: &str, land: &str, region: &str, basis: &st
  }
  ui.checkbox(&mut w.pruefung,"Anwendungsbereich, Lastwert, Stellungen, Quellen und Landesgeltung geprüft");
  match w.vorbereiten(id,land,region,basis,v){
- Ok(p)=>{if ui.button("In diesen Basisfall übernehmen").clicked(){*v=p.aktion;fertig=true;}},
+ Ok(p)=>{if ui.button("In diesen Basisfall übernehmen").clicked(){
+ let nutzlast=if w.code=="Q"{v.nutzlast}else{super::katalog::nutzlast(&w.code)};
+ *v=p.aktion;v.nutzlast=nutzlast;fertig=true;
+ }},
  Err(x)=>{ui.label(x);}
  }
  }

@@ -263,6 +263,47 @@ fn decke_mit_oeffnung_de_lastsumme_gleich_lagersumme() {
         .fold(0., f64::max);
     nah(max, 249.36);
 }
+/// Wohnen und Büro auf derselben Decke, je 10 m² neben dem Loch.
+#[test]
+fn zwei_nutzungen_fuehren_gemeinsam() {
+    let (mut p, s) = decke();
+    let feld = |a: f64, b: f64| vec![[a, 0.], [b, 0.], [b, 4.], [a, 4.]];
+    let mut buero = p.raeume[0].clone();
+    buero.key = "r2".into();
+    buero.slot = "room/2".into();
+    buero.nummer = "0.02".into();
+    buero.nutzung = "Büro".into();
+    p.raeume.push(buero);
+    for (r, [a, b]) in p.raeume.iter_mut().zip([[0., 3.], [3., 6.]]) {
+        r.punkte = feld(a, b);
+        r.achsen = feld(a, b);
+        r.flaeche = 12.;
+    }
+    let mut e = eingabe();
+    e.trennwand.art = Wandart::Linie;
+    let v = ansetzen(&s, &p, &e).unwrap();
+    let g = 133.6 + 8.625;
+    nah(-summe(&v, G)[2], g);
+    nah(-summe(&v, "Q A2")[2], 10. * 1.5);
+    nah(-summe(&v, "Q B1")[2], 10. * 2.);
+    let n = v.system.norm.as_ref().unwrap();
+    for (k, a) in &n.aktionen {
+        assert_eq!(a.nutzlast, k != G, "{k}");
+    }
+    // Beide führen: 1,35 · 142,225 + 1,5 · (15 + 20) kN.
+    let max = n
+        .bilden(&v.system)
+        .unwrap()
+        .iter()
+        .map(|f| {
+            f.factors
+                .iter()
+                .map(|(k, x)| -x * summe(&v, k)[2])
+                .sum::<f64>()
+        })
+        .fold(0., f64::max);
+    nah(max, 1.35 * g + 1.5 * 35.);
+}
 #[test]
 fn oesterreich_mit_linienlast_und_eigenen_faktoren() {
     let (p, s) = decke();
@@ -525,7 +566,11 @@ fn schnee_und_wind_auf_dach_und_fassade() {
             .map(|f| f.kategorie.clone())
             .unwrap_or_default()
     };
-    let n = v.system.norm.as_ref().unwrap().bilden(&v.system).unwrap();
+    let norm = v.system.norm.as_ref().unwrap();
+    for (k, a) in &norm.aktionen {
+        assert_eq!(a.nutzlast, k == "H-1", "{k}");
+    }
+    let n = norm.bilden(&v.system).unwrap();
     assert_eq!(n.len(), v.kombinationen);
     for f in &n {
         let aktiv: Vec<_> = f.factors.iter().filter(|(_, x)| **x != 0.).collect();
@@ -542,11 +587,8 @@ fn schnee_und_wind_auf_dach_und_fassade() {
         }
     }
 }
-/// 16 Windfälle, Schnee und zehn Wartungsstellen überschreiten die Grenze von 512.
-/// Der Ansatz lässt dann nichts weg, sondern sperrt.
-#[test]
-fn zu_viele_kombinationen_sperren_den_ansatz() {
-    let (p, s) = kasten();
+/// 16 Windfälle, Schnee und zehn Wartungsstellen brauchen mehr als 512 Fälle.
+fn viele_stellungen() -> Eingabe {
     let mut e = eingabe();
     e.klima = Some(klima(
         json!({"beleg": TEST, "zone": "2", "daecher": {"FREI-D": {"beleg": TEST}}}),
@@ -559,7 +601,36 @@ fn zu_viele_kombinationen_sperren_den_ansatz() {
             ..Default::default()
         })
         .collect();
-    let v = ansetzen(&s, &p, &e).unwrap();
+    e
+}
+/// Linear rechnet das Gebäude mit überlagerten Kombinationen. Lagersumme jeder
+/// Kombination gleich der Summe Faktor × Last aus der Vorschau.
+#[test]
+fn ueber_512_faelle_werden_linear_ueberlagert() {
+    let (p, s) = kasten();
+    let v = ansetzen(&s, &p, &viele_stellungen()).unwrap();
+    assert!(!kennungen(&v).contains("kombinationen"));
+    assert!(v.kombinationen + v.faelle.len() > crate::fem::DIREKT);
+    let kraft: BTreeMap<_, _> = v.faelle.iter().map(|f| (f.fall.clone(), f.kraft)).collect();
+    let s = bestaetigt(v, &p);
+    let m = s.netz(&p).unwrap();
+    assert!(m.verfahren().contains("überlagert"), "{}", m.verfahren());
+    let r = lagersummen(&s, &p);
+    for k in &m.design {
+        for i in 0..3 {
+            let soll: f64 = k.factors.iter().map(|(n, w)| w * kraft[n][i]).sum();
+            nah(r[&k.case][i], -soll);
+        }
+    }
+}
+/// Mit einem abhebenden Lager bleibt die Grenze von 512. Der Ansatz lässt dann
+/// nichts weg, sondern sperrt.
+#[test]
+fn zu_viele_kombinationen_sperren_den_ansatz() {
+    let (p, mut s) = kasten();
+    s.lager[0].kontakt = Some([0, 0, 1]);
+    s.iteration = Some(Default::default());
+    let v = ansetzen(&s, &p, &viele_stellungen()).unwrap();
     let offen = &v.stand().offen;
     assert!(
         offen

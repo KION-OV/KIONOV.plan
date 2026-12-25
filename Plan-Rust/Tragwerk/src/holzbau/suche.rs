@@ -19,8 +19,8 @@ const BSH_QUELLE: &str = "Brettschichtholz, Breite ab 60 mm in 20-mm-Stufen bis 
 pub(crate) const HINWEISE: &[&str] = &[
     "Synthetische Einwirkungen",
     "Österreichische Eingabewerte und Ergänzungen",
-    // Der Verzicht ist nur mit eigenem Lagerungsbeleg möglich.
-    "Kein örtlicher Querdruck ausgewertet",
+    // Entscheidung vom 25.12.2026: Fehlt der Querdruck, warnt der Vorschlag nur.
+    OHNE_QUERDRUCK,
     "ULS_EQU",
 ];
 
@@ -280,6 +280,55 @@ mod proben {
         assert_eq!(v.eingabe["bestaetigt"], "");
         assert_eq!(v.eingabe["kontakte"][0]["breite_mm"], 80.);
         assert_eq!(stand.holzbau["H1"].kontakte[0].breite_mm, 180.);
+    }
+
+    /// Ohne Kontakt und ohne Lagerungsbeleg bleibt der Vorschlag annehmbar.
+    /// Er trägt die Warnung zum Querdruck.
+    #[test]
+    fn fehlender_querdruck_steht_als_warnung_am_vorschlag() {
+        let (p, mut stand) = traeger(0.4, 0.6);
+        let mut e = probe(&stand.system, &stand.system.teile[0], 0.);
+        e.auflagerbeleg.clear();
+        e.bestaetigt = e.schluessel(&stand.system.bestaetigt, "H1");
+        stand.holzbau.insert("H1".into(), e);
+        let v = vorschlag(&stand, &p, "H1");
+        assert!(v.annehmbar(), "{v:?}");
+        assert_eq!(v.angaben[0].nachher, "80");
+        assert_eq!(v.angaben[1].nachher, "240");
+        assert!(v.quellen.iter().any(|q| q.contains(OHNE_QUERDRUCK)));
+    }
+
+    /// 30 mm Auflagerlänge ohne Ausbreitung und mit kc,90 = 1. Für die
+    /// Biegung reicht 80/240, für die Auflagerpressung ist es zu schmal.
+    #[test]
+    fn querdruck_bestimmt_die_breite() {
+        let (p, mut stand) = traeger(0.4, 0.6);
+        let run = stand.system.bestaetigt.clone();
+        let e = stand.holzbau.get_mut("H1").unwrap();
+        for k in &mut e.kontakte {
+            (k.laenge_mm, k.rand_mm, k.fall_de) = (30., [0.; 2], Kc90::Grundwert);
+        }
+        e.bestaetigt = e.schluessel(&run, "H1");
+        // A = (1,35·0,4 + 1,5·0,6)·3 = 4,32 kN, fc,90,d = 2,5·0,8/1,3.
+        let druck = |b: f64| 4320. / (30. * b) / (2.5 * 0.8 / 1.3);
+        assert!((druck(80.) - 1.17).abs() < 1e-9 && druck(120.) < 1.);
+        let v = vorschlag(&stand, &p, "H1");
+        assert!(v.annehmbar(), "{v:?}");
+        assert_eq!(v.angaben[0].nachher, "120");
+        assert_eq!(v.angaben[1].nachher, "200");
+        // Danach ist wieder die Anfangsdurchbiegung maßgebend.
+        assert!((v.ausnutzung.unwrap() - anfang(120., 200., 1.)).abs() < 1e-6);
+        // 80/240 scheitert allein an der Auflagerpressung.
+        let mut klein = stand.clone();
+        (klein.system.teile[0].b, klein.system.teile[0].h) = (0.08, 0.24);
+        klein.system.bestaetigt = klein.system.stand(&p);
+        let s = &klein.system;
+        let (e, _) = stand.holzbau["H1"].angepasst("H1", &s.bestaetigt, [80., 240.]);
+        let m = s.netz(&p).unwrap();
+        let l = crate::fem::rechnen(&m, false).unwrap();
+        let u = urteil(&e, &s.teile[0], &s.bestaetigt, s, &m, &l, true).unwrap();
+        assert!(u.regel.contains("Querdruck"), "{u:?}");
+        assert!((u.eta - druck(80.)).abs() < 1e-6);
     }
 
     /// Im zweiten Durchlauf sind Bestätigungen geleert. Das Ergebnis bleibt

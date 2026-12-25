@@ -5,6 +5,7 @@ mod feld;
 mod querschnitt;
 mod sicht;
 mod steife;
+pub(crate) mod suche;
 #[cfg(test)]
 mod tests;
 

@@ -10,6 +10,10 @@ use crate::{
 const HINWEISE: &[&str] = &[
     "Synthetische Eingaben zur Softwareprüfung",
     "AT · Nationale Werte stammen",
+    // Entscheidung vom 25.12.2026: Fehlt die Auflagerpressung, warnt der
+    // Vorschlag nur. Abhebende Ecken betreffen das Lager, nicht den Typ.
+    auflager::OFFEN,
+    auflager::ZUG,
 ];
 /// Jeder Versuch kostet eine Gesamtrechnung.
 const WEITERE: usize = 2;
@@ -125,7 +129,8 @@ pub(crate) fn suchen(
     let mut quellen = vec![
         format!("https://www.klhdesigner.at/de/dataplus/klh-{slug}"),
         ETA.to_string(),
-        "Hinweis · Schwingungen, Brand und Auflagerpressung der Platte sind nicht Teil dieses Nachweises.".to_string(),
+        "Hinweis · Schwingungen und Brand der Platte sind nicht Teil dieses Nachweises."
+            .to_string(),
     ];
     if bisher != Some(slug) {
         quellen.push("Hinweis · Produktbeleg und Bezeichnung für den neuen Typ aktualisieren, Aufbau ins System übernehmen und bestätigen.".into());
@@ -163,6 +168,8 @@ mod proben {
         assert_eq!(v.angaben[1].nachher, "70");
         assert!(v.angaben.iter().all(|a| a.im_modell));
         assert_eq!(v.geprueft, 2);
+        // Ohne eingetragene Auflager steht nur eine Warnung am Vorschlag.
+        assert!(v.quellen.iter().any(|q| q.contains(auflager::OFFEN)));
         // Navier-Reihe mit Querschub, 2,8 × 2,4 m, allseitig gelenkig. Mitten-
         // durchbiegung je 1 kN/m²: 2,5453 mm bei 3s 70, 4,0003 mm bei 3s 60.
         // G + Q = 0,7 + 2,0 kN/m², Grenze am Anfang 2400/300 = 8 mm.

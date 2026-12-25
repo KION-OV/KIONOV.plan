@@ -47,6 +47,11 @@ pub struct Aktion {
     pub alpha: f64,
     pub xi: f64,
     pub unfall: Option<bool>,
+    /// Nutzlast nach EN 1991-1-1. Alle so gekennzeichneten Einwirkungen führen
+    /// gemeinsam, siehe EN 1991-1-1, 3.3.1(2)P. Der Eintrag fehlt in älteren
+    /// Entwürfen und lässt deren Prüfsummen unverändert.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub nutzlast: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Fall {
@@ -93,9 +98,10 @@ impl crate::fem::Netz {
             )
     }
 }
+/// Grenze für Stellungen je Einwirkung und ihre Verknüpfung.
 const LIMIT: usize = 512;
-/// Bis hierhin wird über der Grenze weitergezählt, nur für die Meldung.
-const ZAEHLEN: usize = 4000;
+/// Bis hierhin wird über der Fallgrenze weitergezählt, nur für die Meldung.
+const ZAEHLEN: usize = 8192;
 type Stellung = Vec<String>;
 struct Gruppe<'a> {
     a: &'a Aktion,
@@ -178,6 +184,9 @@ impl Ansatz {
                     }
                 }
             }
+            if a.nutzlast && a.art != Art::Q {
+                return Err(format!("{k} · Nur veränderliche Lasten sind Nutzlasten"));
+            }
             if g && self.paar && (!(0.0..=1.).contains(&a.xi) || a.xi == 0.) {
                 return Err(format!("{k} · ξ für 6.10b fehlt"));
             }
@@ -204,9 +213,9 @@ impl Ansatz {
             let gr = gruppen.entry(key).or_insert(Gruppe { a, namen: vec![] });
             let b = gr.a;
             if (
-                a.art, a.muster, a.gamma, a.psi, a.alpha, a.xi, a.equ, a.unfall,
+                a.art, a.muster, a.gamma, a.psi, a.alpha, a.xi, a.equ, a.unfall, a.nutzlast,
             ) != (
-                b.art, b.muster, b.gamma, b.psi, b.alpha, b.xi, b.equ, b.unfall,
+                b.art, b.muster, b.gamma, b.psi, b.alpha, b.xi, b.equ, b.unfall, b.nutzlast,
             ) {
                 return Err(format!(
                     "{k} · gemeinsame Aktion braucht identische Parameter und Stellungsart"
@@ -287,10 +296,23 @@ impl Ansatz {
         let uebrige = namen.len() + s.kombinationen.len();
         // Über der Grenze wird gesperrt statt gekürzt. Bei 6.10 deckt keine
         // Kombination eine andere ab, siehe `keine_kombination_ist_abgedeckt`.
+        // Wie viele Fälle möglich sind, hängt am Rechenverfahren.
+        let grenze = s.fallgrenze();
         let mut anzahl = 0;
         'bilden: for stellung in &q {
+            // Nutzlasten führen gemeinsam, jede begleitet mit ihrem eigenen ψ.
+            // Quelle EN 1991-1-1, 3.3.1(2)P und für DE DIN EN 1990/NA, NDP zu
+            // A.1.2.2, mehrkomponentige Einwirkungen.
+            let nutzlast: Vec<bool> = stellung
+                .iter()
+                .map(|v| self.aktionen[&v[0]].nutzlast)
+                .collect();
+            let erste = nutzlast.iter().position(|n| *n);
             let mut regeln = vec![("SLS_QP", "6.16b", None, None)];
             for i in 0..stellung.len().max(1) {
+                if nutzlast.get(i) == Some(&true) && erste != Some(i) {
+                    continue;
+                }
                 let lead = (!stellung.is_empty()).then_some(i);
                 if self.paar {
                     regeln.push(("ULS_STR", "6.10a", None, None));
@@ -318,6 +340,9 @@ impl Ansatz {
                 }
             }
             for (kind, formel, lead, event) in regeln {
+                let fuehrt = |i: usize| {
+                    lead == Some(i) || nutzlast[i] && lead.is_some_and(|l: usize| nutzlast[l])
+                };
                 let str_ = kind == "ULS_STR";
                 let equ = kind == "ULS_EQU";
                 for gs in permanent
@@ -346,7 +371,7 @@ impl Ansatz {
                     for (i, gruppe) in stellung.iter().enumerate() {
                         let a = &self.aktionen[&gruppe[0]];
                         let [p0, p1, p2] = a.psi.unwrap();
-                        let first = Some(i) == lead;
+                        let first = fuehrt(i);
                         let rep = match kind {
                             "SLS_FREQ" | "ULS_ACC" => {
                                 if first {
@@ -384,8 +409,16 @@ impl Ansatz {
                     if !factors.values().all(|v| v.is_finite()) {
                         return Err("Nicht endlicher Multiplikator".into());
                     }
-                    let leading = lead.map(|i| stellung[i][0].clone());
-                    if leading.as_ref().is_some_and(|k| !factors.contains_key(k)) {
+                    // Benannt wird die erste wirksame führende Last. Ohne eine
+                    // solche, etwa bei ψ1 = 0, entfällt die Regel.
+                    let leading = stellung
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| fuehrt(*i))
+                        .flat_map(|(_, v)| v)
+                        .find(|k| factors.contains_key(*k))
+                        .cloned();
+                    if lead.is_some() && leading.is_none() {
                         continue;
                     }
                     if !gesehen.insert((
@@ -400,7 +433,7 @@ impl Ansatz {
                     if anzahl >= ZAEHLEN {
                         break 'bilden;
                     }
-                    if anzahl + uebrige > LIMIT {
+                    if anzahl + uebrige > grenze {
                         continue;
                     }
                     out.push(Fall {
@@ -413,10 +446,15 @@ impl Ansatz {
                 }
             }
         }
-        if anzahl + uebrige > LIMIT {
+        if anzahl + uebrige > grenze {
             let mehr = if anzahl >= ZAEHLEN { "mindestens " } else { "" };
+            let grund = if grenze == crate::fem::DIREKT {
+                " Kontakt, Ausfall und Theorie II. Ordnung lassen keine Überlagerung zu, jeder Fall wird einzeln gerechnet."
+            } else {
+                ""
+            };
             return Err(format!(
-                "Über {LIMIT} Fälle · keine Teilrechnung. Nötig sind {mehr}{} Rechenfälle aus {anzahl} Kombinationen und {uebrige} weiteren Fällen. Es wird keine Kombination weggelassen. Gruppen und Ausschlüsse prüfen.",
+                "Über {grenze} Fälle · keine Teilrechnung. Nötig sind {mehr}{} Rechenfälle aus {anzahl} Kombinationen und {uebrige} weiteren Fällen.{grund} Es wird keine Kombination weggelassen. Gruppen und Ausschlüsse prüfen.",
                 anzahl + uebrige
             ));
         }
@@ -429,11 +467,11 @@ impl Ansatz {
                 + namen.len()
                 + s.kombinationen.len()
                 + crate::erdbeben::ersatz::FAELLE.len()
-                > LIMIT
+                > grenze
             {
-                return Err(
-                    "Mit Erdbeben mehr als 512 Fälle. Unabhängige Stellungen prüfen.".into(),
-                );
+                return Err(format!(
+                    "Mit Erdbeben mehr als {grenze} Fälle. Unabhängige Stellungen prüfen."
+                ));
             }
         }
         Ok(out)
@@ -608,6 +646,12 @@ pub fn eingabe(ui: &mut Ui, s: &mut System) {
                         &mut v.quelle,
                     );
                     feld(ui, "Gruppe", &mut v.gruppe);
+                    if v.art == Art::Q {
+                        ui.checkbox(
+                            &mut v.nutzlast,
+                            "Nutzlast · führt gemeinsam mit allen anderen Nutzlasten",
+                        );
+                    }
                     if v.art != Art::G {
                         ui.horizontal_wrapped(|ui| {
                             ui.selectable_value(&mut v.muster, Muster::Zusammen, "Zusammen");
@@ -692,7 +736,7 @@ pub fn eingabe(ui: &mut Ui, s: &mut System) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     #[test]
     fn stellungen() {
@@ -764,7 +808,7 @@ mod tests {
     }
     /// Hochbau nach 6.10 mit G, Nutzlasten, Schnee und alternativen Windfällen.
     /// Die Beiwerte sind Prüfannahmen.
-    fn haus(nutzung: &[[f64; 3]], wind: usize) -> (System, Ansatz) {
+    pub(crate) fn haus(nutzung: &[[f64; 3]], wind: usize) -> (System, Ansatz) {
         let mut s = System::default();
         let mut a = Ansatz {
             country: "DE".into(),
@@ -852,16 +896,122 @@ mod tests {
             assert!(zeuge, "{} ist abgedeckt", x.text());
         }
     }
+    /// Als Nutzlast gekennzeichnete Einwirkungen führen gemeinsam.
+    #[test]
+    fn nutzlasten_fuehren_gemeinsam() {
+        let psi = [[0.7, 0.5, 0.3], [0.7, 0.7, 0.6]];
+        let (s, getrennt) = haus(&psi, 2);
+        let kennzeichnen = |a: &Ansatz| {
+            let mut a = a.clone();
+            for (k, v) in &mut a.aktionen {
+                v.nutzlast = k.starts_with('Q');
+            }
+            a
+        };
+        let f = kennzeichnen(&getrennt).bilden(&s).unwrap();
+        let alt = getrennt.bilden(&s).unwrap();
+        assert_eq!((alt.len(), f.len()), (180, 161));
+        let hat = |f: &[Fall], kind: &str, soll: &BTreeMap<String, f64>| {
+            f.iter().any(|x| {
+                x.kind == kind
+                    && x.factors.keys().eq(soll.keys())
+                    && x.factors
+                        .values()
+                        .zip(soll.values())
+                        .all(|(a, b)| (a - b).abs() < 1e-9)
+            })
+        };
+        let faktoren = |v: &[(&str, f64)]| -> BTreeMap<String, f64> {
+            v.iter().map(|(k, x)| (k.to_string(), *x)).collect()
+        };
+        // Führend beide mit 1,5, begleitend jede mit ihrem eigenen ψ.
+        let beide = faktoren(&[
+            ("G", 1.35),
+            ("Q0", 1.5),
+            ("Q1", 1.5),
+            ("S", 0.75),
+            ("W00", 0.9),
+        ]);
+        assert!(hat(&f, "ULS_STR", &beide) && !hat(&alt, "ULS_STR", &beide));
+        assert!(hat(
+            &f,
+            "ULS_STR",
+            &faktoren(&[
+                ("G", 1.35),
+                ("Q0", 1.05),
+                ("Q1", 1.05),
+                ("S", 0.75),
+                ("W00", 1.5)
+            ])
+        ));
+        let haeufig = [("G", 1.), ("Q0", 0.5), ("Q1", 0.7)];
+        assert!(hat(&f, "SLS_FREQ", &faktoren(&haeufig)));
+        let wind = [("G", 1.), ("Q0", 0.3), ("Q1", 0.6), ("W01", 0.2)];
+        assert!(hat(&f, "SLS_FREQ", &faktoren(&wind)));
+        // Jede frühere Kombination liegt zwischen zweien der neuen, einmal mit
+        // voller und einmal ohne die zweite Nutzlast.
+        for x in &alt {
+            if hat(&f, x.kind, &x.factors) {
+                continue;
+            }
+            let zweite = ["Q0", "Q1"]
+                .into_iter()
+                .find(|k| x.leading.as_deref() != Some(*k))
+                .unwrap();
+            let voll = match x.kind {
+                "ULS_STR" => 1.5,
+                "SLS_CHAR" => 1.,
+                _ => psi[(zweite == "Q1") as usize][1],
+            };
+            let (mut mit, mut ohne) = (x.factors.clone(), x.factors.clone());
+            let w = mit.insert(zweite.into(), voll).unwrap();
+            ohne.remove(zweite);
+            assert!(
+                (0.0..=voll).contains(&w) && hat(&f, x.kind, &mit) && hat(&f, x.kind, &ohne),
+                "{} fehlt",
+                x.text()
+            );
+        }
+        // Mit ψ = 0 wie bei der Wartung wirkt eine Nutzlast nur führend. Als
+        // führend benannt ist immer eine Last, die im Fall auch wirkt.
+        let (s, a) = haus(&[[0.; 3], psi[0]], 1);
+        let f = kennzeichnen(&a).bilden(&s).unwrap();
+        let beide = faktoren(&[("G", 1.), ("Q0", 1.5), ("Q1", 1.5)]);
+        assert!(hat(&f, "ULS_STR", &beide));
+        assert!(f.iter().all(|x| {
+            let q0 = x.factors.get("Q0").copied().unwrap_or_default();
+            let voll = if x.kind == "ULS_STR" { 1.5 } else { 1. };
+            (q0 == 0. || q0 == voll) && x.leading.iter().all(|k| x.factors.contains_key(k))
+        }));
+        // Ohne Kennzeichnung bleibt die Prüfsumme bestehender Entwürfe gleich.
+        let text = serde_json::to_string(&getrennt).unwrap();
+        assert!(!text.contains("nutzlast"));
+        let mut a = getrennt;
+        a.aktionen.get_mut("G").unwrap().nutzlast = true;
+        assert!(a.bilden(&haus(&psi, 2).0).is_err());
+    }
     #[test]
     fn grenze_nennt_die_volle_fallzahl() {
         let wohnen = [0.7, 0.5, 0.3];
         let (s, a) = haus(&[wohnen], 16);
         assert_eq!(a.bilden(&s).unwrap().len() + s.faelle().len(), 456);
-        let (s, a) = haus(&[wohnen, [0.7, 0.7, 0.6]], 16);
+        // Linear sind 1.096 Fälle möglich, die Kombinationen werden überlagert.
+        let (mut s, a) = haus(&[wohnen, [0.7, 0.7, 0.6]], 16);
+        assert_eq!(a.bilden(&s).unwrap().len(), 1076);
+        // Mit Lastschritten bleibt es bei 512, die Meldung nennt den Bedarf.
+        s.iteration = Some(Default::default());
         let e = a.bilden(&s).unwrap_err();
         assert!(
-            e.contains("1096 Rechenfälle aus 1076 Kombinationen und 20"),
+            e.starts_with("Über 512 Fälle")
+                && e.contains("1096 Rechenfälle aus 1076 Kombinationen und 20"),
             "{e}"
         );
+        // Ein abhebendes Lager genügt auch ohne eingeschaltete Lastschritte.
+        s.iteration = None;
+        s.lager.push(crate::system::Lager {
+            kontakt: Some([0, 0, 1]),
+            ..Default::default()
+        });
+        assert!(a.bilden(&s).is_err());
     }
 }

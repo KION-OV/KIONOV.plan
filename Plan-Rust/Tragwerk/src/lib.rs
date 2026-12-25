@@ -83,7 +83,10 @@ mod stuetzenfuss;
 mod stuetzwand;
 mod system;
 mod tragweg;
+#[cfg(test)]
+mod ueberlagerung_test;
 mod verbund;
+mod vorgabe;
 mod vorspannung;
 
 use eframe::egui;
@@ -109,6 +112,9 @@ pub mod ki {
 }
 // STR-11 · Abfrage übernommener und nicht übernommener Bauteile für PLAN.
 pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
+
+// STR-17 · Übernommene Angaben aus PLAN als Vorbelegung.
+pub use vorgabe::{Angabe, Vorgabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]

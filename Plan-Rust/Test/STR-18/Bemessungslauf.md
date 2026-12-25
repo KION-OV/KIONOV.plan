@@ -2,9 +2,9 @@
 
 Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
-**Prüfstand:** PRUEFSTAND Die Tests sind geschrieben und noch nicht gelaufen, das übernimmt die Koordination nach dem Zusammenführen. Die Oberfläche wurde nicht am Bildschirm geprüft.
+**Prüfstand:** Die Typprüfung dieses Stands mit allen Tests ist am 25. Dezember 2026 fehlerfrei, für Tragwerk, Bewehrung und PLAN. Fünf Warnungen in PLAN betreffen ungenutzten Code außerhalb dieses Pakets.
 
-**Suchen auf diesem Zweig:** Beton, Holz und Gründung sind da. Für Stahl und Mauerwerk gibt es hier noch keine Suche. Solche Bauteile stehen als „Offen · Kein Fach ist zuständig“ in der Übersicht. Die Tests des Ablaufs verwenden erfundene Suchen.
+Die Bibliothek Tragwerk (402 Tests bestanden, 13 übersprungen) und die Bewehrung (130 bestanden, 9 übersprungen) liefen am 25. Dezember 2026 auf dem gemeinsamen Zweig (e32475c, nicht optimierter Bau). Neu und **noch nicht gelaufen** sind die Tests zum Änderungsauftrag in PLAN, zum gemeinsamen Ursprung und zur Decke mit Lastansatz. Die Oberfläche wurde nicht am Bildschirm geprüft. Ein Teil der Tests verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
 
 ## Ablauf
 
@@ -48,7 +48,7 @@ Ein nicht annehmbares Bauteil sperrt eine Sammelannahme ganz. Es gibt keine halb
 
 **Fundamente.** Ein neues oder geändertes Fundament aus Nachweis 9 geht in die Gründung und zusätzlich mit Art, Maßen, Sohlenmitte und Drehung in denselben Änderungsauftrag, im Feld `fundamente`. Es bleibt dort, bis jemand den Auftrag zurückzieht. Den Höhenbezug (Geschoss, Rohplatte oder Bodenplatte) kennt die Suche nicht. Er steht im Auftrag als offen und wird in PLAN gewählt. Hat ein Vorschlag offene Punkte, entsteht kein Auftrag.
 
-Überschneiden sich vorgeschlagene Fundamente, sind alle betroffenen Bauteile gesperrt. Ein Lastvergleich nennt für die ungünstigste Kombination die Summe der Auflagerkräfte und der Fundamentlasten, dazu Lager ohne Fundament und Lager unter mehreren Fundamenten. Er ist ein Hinweis und kein Nachweis.
+Überschneiden sich vorgeschlagene Fundamente, sind beide Bauteile gesperrt. Weichen die Lasten an den Sohlen von den Auflagerkräften ab, steht das als Hinweis unter dem Ergebnis. Er ist kein Nachweis.
 
 ## Der Änderungsauftrag in PLAN
 
@@ -83,7 +83,8 @@ Der wirkliche Entwurf bleibt unverändert. Ein Hinweis nennt die erneuerten Flä
 - **Decken werden damit nicht von selbst annehmbar.** Eine Decke braucht die bestätigte Angabe „Durchstanzen nicht erforderlich“ mit Begründung und Beleg und alle übrigen Angaben. Mit geführtem Durchstanznachweis, Brandpflicht oder Brandangabe bleibt sie offen. Angenommen wird nur die Dicke, die Bewehrung ist von Hand einzutragen. Der Hinweis auf den ungeprüften Lauf zählt nur bei Flächen, die der Bemessungslauf selbst erneuert hat, als Grenze. Für den endgültigen Lauf und die Freigabe bleibt er offen.
 - **Lastansatz:** Nach einer Annahme mit neuen Maßen muss ihn ein Mensch erneuern und bestätigen. Ändern sich dabei die Lasten, beginnt auch der gespeicherte Verlauf neu. Ein Hin und Her über mehrere Annahmen erkennt der Lauf dann nicht.
 - **Querdruck bei Holz:** Der belegte Verzicht auf den örtlichen Querdruck ist nur ein Hinweis und sperrt nicht. Ein gerechneter Querdruck über 100 % zählt weiter als Überschreitung, und ohne Beleg rechnet das Holzmodul nicht.
-- **Grundstücksgrenze:** Ob ein Fundament darüber hinausragt, prüft der Lauf nicht. Das Tragwerk kennt die Grenze nicht. Überschneidungen prüft er nur unter den Vorschlägen aus Nachweis 9, PLAN beim Anlegen auch gegen vorhandene Fundamente.
+- **Überschneidungen neuer Fundamente** sperren beide Bauteile, bis Lage oder Form geklärt ist. Das gilt auch für Streifenfundamente, die sich an Wandecken kreuzen. Der Lauf schlägt dort kein gemeinsames Fundament vor. Die Grundstücksgrenze kennt er nicht. Weichen die Lasten an den Sohlen von den Auflagerkräften ab, steht das als Hinweis unter dem Ergebnis.
+- **Beim Anlegen in PLAN** prüft der Gründungsplan Überschneidungen auch gegen vorhandene Fundamente. Die Grundstücksgrenze prüft er dabei nicht.
 - Schichtaufbauten und Grundrissmaße, etwa die Länge eines Fundaments, ändert der Lauf nicht.
 - Der Lauf endet, sobald sich kein Maß mehr ändert. Liefert ein Fach je Durchlauf nur einen Nachweis, können weitere Details erst beim nächsten Bemessungslauf erscheinen.
 - Die Zwischenläufe rechnen ohne feineres Kontrollnetz. Es läuft erst beim nächsten bestätigten Gesamtlauf wieder mit. Ausnahme: Müssen Flächen erneuert werden, rechnet der Zwischenlauf vollständig und dauert entsprechend länger.
@@ -110,8 +111,8 @@ Filter für den Lauf in der Koordination: in `tragwerk` `bemessung::`, `nachweis
 
 - **STR-07, STR-08:** Die Schnittstelle in `bemessung.rs` ist unverändert. Neu sind dort nur Modulzeilen und eine Ausnahme für ungenutzte Felder in `Auftrag`.
 - **Umzugszweig:** `feature/str-11-umzug-struct` (c0df64e) ist übernommen, ohne Textkonflikte. `app/sicherung/faecher.rs::eingaben` hat die nötige Zeile für das neue Feld `Stand.bemessung`. `Ergebnis.m` und `Ergebnis.l` sind jetzt `Arc`.
-- **STR-04:** 9f3a173 ist übernommen. Nach jeder Maßänderung ruft der Lauf `lastansatz::nachfuehren` auf. Neuere Stände dieses Zweigs, etwa die Überlagerung linearer Kombinationen (ab0e7d3), sind nicht enthalten. Der Test `lastansatz_folgt_der_deckendicke_nur_in_der_kopie` prüft das im Lauf.
-- **STR-08:** 3131a30 ist übernommen. `suchen` in `bemessung/lauf.rs` ruft nach allen Bauteilen `lage::lagepruefung` auf, am Ende des Laufs folgt `lage::bilanz`. In `baukoerper/gruendung.rs` liegen das Anlegen und Bezeichnen eines Fundaments jetzt bei `Set`, der Gründungsplan verwendet dieselbe Funktion.
+- **STR-04:** 9f3a173 ist übernommen. Nach jeder Maßänderung ruft der Lauf `lastansatz::nachfuehren` auf. Der Test `lastansatz_folgt_der_deckendicke_nur_in_der_kopie` prüft das im Lauf.
+- **STR-08:** Erledigt. `bemessung/lauf.rs::fundamentlage` sperrt überschneidende Vorschläge, `fundamentbilanz` vergleicht am Ende die Lasten. In `baukoerper/gruendung.rs` liegen das Anlegen und Bezeichnen eines Fundaments jetzt bei `Set`, der Gründungsplan verwendet dieselbe Funktion.
 - **STR-15:** 0d89177 ist übernommen, der Lauf verwendet dessen `flaechen_erneuern`. Der Hinweis „ungeprüft gekennzeichnet“ gehört nicht in die Liste `FEST`, die Einordnung übernimmt `zwischenlauf` in `bemessung/lauf.rs`.
 - **Lesbarkeit älterer Entwürfe:** Ohne Annahme wird das neue Feld nicht geschrieben. Entwürfe mit Annahmen kann ein älterer Stand nicht öffnen, auch KIONOV.struct nicht.
 - **Roadmap:** STR-18 ist seit 189070f eingetragen. An `Cargo.toml`, `Cargo.lock` und `LIZENZEN` ist nichts nötig.

@@ -2,6 +2,7 @@
 //! braucht. Sie rechnet nichts, sondern hält Entscheidung und Beleg fest. Sie
 //! gilt nur für die Fläche, den Umriss und den PLAN-Stand der Bestätigung.
 use super::*;
+use eframe::egui;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]

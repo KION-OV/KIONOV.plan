@@ -1019,7 +1019,8 @@ impl Bilanz {
                 a.art = f.art;
                 a.kategorie = f.klasse.clone();
                 if a.art == Art::Q {
-                    a.alpha = 1.
+                    a.alpha = 1.;
+                    a.nutzlast = true;
                 }
             }
         }

@@ -126,6 +126,7 @@ pub struct Platz {
     lauf: Option<(String, Receiver<R<Ergebnis>>, Arc<AtomicBool>)>,
     fertig: Option<(String, Ergebnis)>,
     vorschlag: Option<(String, System)>,
+    vorgaben: crate::vorgabe::Sicht, // STR-17
     feldvorschlag: Vec<crate::bauwerkslauf::bemessung::Feld>,
     sohlenvorschlag: Vec<crate::sohllinie::Linie>,
     ki: Option<(String, Receiver<R<crate::agent::Reaktion>>)>,
@@ -903,7 +904,12 @@ impl Platz {
         });
         let mut neu = Self::default();
         neu.zuvor = vorher;
+        neu.vorgaben = std::mem::take(&mut self.vorgaben); // STR-17
         *self = neu;
+    }
+    /// STR-17: Übernommene Angaben aus PLAN, zur Auswahl beim KI-Agenten.
+    pub fn vorgaben(&mut self, liste: Vec<crate::vorgabe::Vorgabe>) {
+        self.vorgaben.setzen(liste);
     }
 
     pub fn migration(&mut self, alt: &System, p: &Plan, s: System, vorher: &Stand) {
@@ -1585,6 +1591,12 @@ impl Platz {
                 }
             }
         }
+        // STR-17: Die Auswahl erscheint in derselben Vorschau.
+        if self.ki.is_none() && self.vorschlag.is_none() {
+            if let Some(s) = self.vorgaben.zeigen(ui, &stand.system, &key, wahl) {
+                self.vorschlag = Some((key.clone(), s));
+            }
+        }
         if self.ki.is_none()
             && self.vorschlag.is_none()
             && ui.button("System vorbereiten · lokale Regeln").clicked()
@@ -1687,7 +1699,7 @@ Netzprüfung · {hinweis}"
                             let a = json!(alt);
                             if let Value::Object(felder) = json!(&*t) {
                                 for (feld, neu) in felder {
-                                    if a[&feld] != neu {
+                                    if feld != "vorgaben" && a[&feld] != neu {
                                         let zeile = format!("{feld} · {} → {neu}", a[&feld]);
                                         ui.add(Label::new(txt(&zeile)).truncate())
                                             .on_hover_text(zeile);
@@ -1697,6 +1709,7 @@ Netzprüfung · {hinweis}"
                         } else {
                             ui.label("Neues Bauteil");
                         }
+                        crate::vorgabe::hinweise(ui, t); // STR-17
                         ui.collapsing("Korrigieren", |ui| bauteil(ui, t, true));
                     });
                 }
@@ -1974,6 +1987,11 @@ Netzprüfung · {hinweis}"
                     if *t != vorher && t.gesperrt == vorher.gesperrt && t.rolle != Rolle::Offen {
                         t.gesperrt = true;
                     }
+                    // STR-17
+                    if *t != vorher {
+                        crate::vorgabe::aufraeumen(t);
+                    }
+                    crate::vorgabe::hinweise(ui, t);
                     if let Some(i) = quelle {
                         if ui
                             .button("Lokale Idealisierung auf PLAN zurücksetzen")
@@ -2393,7 +2411,16 @@ Netzprüfung · {hinweis}"
                 ),
                 7 => self
                     .holzbau
-                    .zeigen(ui, s, &mut stand.holzbau, wahl.as_deref(), &key, fem),
+                    // STR-07: Anschlüsse, dort entfällt der Vorschlag für Auflager.
+                    .zeigen(
+                        ui,
+                        s,
+                        &mut stand.holzbau,
+                        &stand.holzanschluss,
+                        wahl.as_deref(),
+                        &key,
+                        fem,
+                    ),
                 8 => {
                     self.erdbeben.zeigen(ui, s, &mut stand.erdbeben, &key, fem);
                     if let Some(v) = stand
@@ -2618,6 +2645,7 @@ Netzprüfung · {hinweis}"
                     f.schritte.last().map_or(e.l.anzahl, |s| s.gleichungen),
                     f.fehler
                 ));
+                ui.label(e.m.verfahren());
                 self.bauwerk.zeigen(ui, s, e, &key, &mut self.fall, wahl);
                 if let Some((i, modus)) =
                     e.beben.as_ref().and_then(|b| b.zeigen(ui, &e.m, self.fall))
@@ -3290,6 +3318,7 @@ fn fachbericht(
     )?;
     let mut data = json!({"analysis":if s.iteration.is_some(){"incremental"}else{"linear"},"storeys":p.geschosse,"rigidLinks":e.m.arme,"objectResults":objektwerte,"elementReleases":e.m.frei,"segmentAxesXYZ":e.m.segmentbasis,"surfaceAxesXYZ":e.m.rahmen,"memberResults":members,"reviewed":geprueft,"fixtureOnly":false,"designApproved":false,"release":null,"source":p.bezug,"system":s,"run":s.stand(p),"pointsM":e.m.punkte,"bars":e.m.staebe,"faces":e.m.schalen,"supportNodes":e.m.lager,"cases":e.m.faelle,"equations":e.l.anzahl,"units":{"u":"mm","drehung":"rad","armkraefte":"arm on node XYZ [kN, kN, kN, kNm, kNm, kNm]","forces":"kN","moments":"kNm","axes":"XYZ","endForces":"A/B local N Vy Vz Mt My Mz","mitte":"Nx Ny Nxy [kN/m] Mx My Mxy [kNm/m] Qx Qy [kN/m]"}});
 
+    data["caseMethod"] = json!(e.m.verfahren());
     data["results"]=match ziel{
         Auszug::Bericht=>{
             let globalwerte: Vec<_> =e.l.faelle.iter().map(|f|

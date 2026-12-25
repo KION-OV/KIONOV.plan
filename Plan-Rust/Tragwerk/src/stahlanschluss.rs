@@ -7,8 +7,9 @@ mod last;
 mod naht;
 mod schrauben;
 mod stummel;
+pub(crate) mod suche;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod zeichnung;
 
 use crate::{

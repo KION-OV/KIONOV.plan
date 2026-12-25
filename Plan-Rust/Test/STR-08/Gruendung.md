@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Nach der Übernahme von `58a0235` (`feature/str-11-umzug-struct`) stehen Typprüfung und Tests noch aus. Beides übernimmt die Koordination nach dem Zusammenführen. Davor, im Stand `26b9d62`, war die Typprüfung für `tragwerk` und `struct-bewehrung` samt Tests ohne Fehler und Warnungen. Die Tests sind bisher in keinem Stand gelaufen. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
 
 ## Ergebnis
 
@@ -62,8 +62,16 @@ Stütze 300 × 300 mm, G = 600 kN, Q = 300 kN. V = 1,35 · 600 + 1,5 · 300 = 12
 
 Damit reicht 1,70 m, 1,60 m nicht. Auch alle 313 Kandidaten mit kleinerem Volumen fallen in der Handrechnung durch. Das prüft der Test einzeln.
 
-Für die Dicke ist das Durchstanzen maßgebend. Ein eigener Überschlag für C30/37, 50 mm Deckung und Ø 16 ergibt 1,31 bei 350 mm, 1,00 bei 400 mm und 0,79 bei 450 mm. Der Test erwartet deshalb 400 oder 450 mm. Er prüft außerdem, dass 50 mm weniger nicht ausreichen.
+Mit Bewehrung (C30/37, 50 mm Deckung) wählt die Suche 1,70 × 1,70 × 0,45 m, unten Ø 12 / 100 und oben Ø 12 / 225. Das sind 1,30 m³ Beton. Die Ausnutzung beträgt 0,95, maßgebend ist die Verankerung der unteren Stäbe. Gerade Stäbe genügen. Ein eigener Überschlag für das Durchstanzen mit Ø 16 ergibt 1,31 bei 350 mm, 1,00 bei 400 mm und 0,79 bei 450 mm. Der Test prüft außerdem, dass 50 mm weniger nicht ausreichen.
 
+### Querkraft im Abstand d und Endhaken
+
+Der übernommene Fundamentnachweis setzte die Querkraft direkt am Stützenrand an und kannte nur gerade Stäbe. Für dasselbe Beispiel ergab das 2,50 × 2,50 × 0,65 m und 4,06 m³. Seit dem 25.12.2026 gibt es dafür zwei Einstellungen am Fundament. Ohne Auswahl rechnet der Nachweis wie bisher, gespeicherte Bestätigungen bleiben gültig.
+
+- **Querkraft im Abstand d:** EC2 6.2.1 (8) bei überwiegend gleichmäßig verteiltem Sohldruck und direkt aufstehender Stütze oder Wand. Am Rand prüft das Programm zusätzlich die Druckstrebe nach Gleichung 6.5 mit ν = 0,6 (1 − fck/250). Zugstahl zählt nur, wenn er auch zum freien Rand um d + lbd über den Schnitt hinausreicht. Die Suche rechnet immer mit dieser Einstellung und nennt sie beim Vorschlag.
+- **Winkelhaken 90°:** an beiden Enden der unteren Stäbe, Dorn 4 Ø bis Ø 16 und sonst 7 Ø, gerades Ende 5 Ø. α1 = 0,7 gilt nur bei mehr als 3 Ø Beton quer zur Biegeebene, die Mindestlänge bleibt ohne Abminderung. Geprüft wird der ungünstigste Schnitt zwischen h/2 und Stützenrand. Die Querlage rückt an den Bogen. Die Suche nimmt Haken nur, wenn gerade Stäbe an der Verankerung scheitern.
+
+Kontrolle von Hand am Fundament 2,00 × 2,00 × 0,50 m mit 150 kPa Nettodruck, Auskragung 825 mm und d = 443 mm: 123,75 kN/m am Stützenrand, 57,30 kN/m im Abstand d. Die fachliche Gegenprüfung beider Regeln steht aus.
 ### Streifenfundament
 
 Wand 4,00 m lang, 240 mm dick, G = 400 kN, Q = 160 kN. V = 1,35 · 400 + 1,5 · 160 = 780 kN.
@@ -103,7 +111,11 @@ STR-18 bildet den Auftrag auf seinem Zweig (`a96a5a0`, dort noch ohne Typprüfun
 | `drop` | Höhe des Bezugs − (`ort.z` + `dicke`) |
 | `base` | Offen. Geschoss oder Platte wählt eine Person in PLAN. |
 
-- Die Zuordnung ist aus dem Code gelesen und nicht ausgeführt. Ob Lage und Höhe in beiden Modellen denselben Ursprung haben, ist nicht geprüft.
+- Die Zuordnung ist aus dem Code gelesen und nicht ausgeführt.
+- **Lage:** Das Tragwerk übernimmt x und y aus PLAN ohne Verschiebung und ohne Spiegelung (`plan/haus.rs`, `plan.rs`). PLAN zählt y nach unten. Der Winkel gilt in denselben Achsen und erscheint im Grundriss deshalb im Uhrzeigersinn.
+- **Höhe:** Beide Modelle rechnen ab Projektnull mit derselben Formel (`gebaeude/bezug.rs`, `plan/haus.rs`). Der Bezug „Geschoss“ liegt auf dem Fertigfußboden, der Bezug „Rohplatte“ auf ihrer Unterkante.
+- **Wahl des Bezugs:** Wandfüße liegen im Tragwerk auf der Mitte der Bodenplatte, Stützen aus dem Grundriss auf dem Fertigfußboden. Bis dorthin darf ein Fundament in der Suche reichen. Mit der Platte als Bezug kann `drop` dann negativ werden, was PLAN ablehnt. Das Fundament würde sich außerdem mit der Platte überschneiden. Mit dem Geschoss als Bezug ist `drop` in diesen Fällen nie negativ, die Überschneidung mit der Platte bleibt aber zu klären.
+- **Lücke:** Liegt die Oberkante des Fundaments unter der Platte, endet die Stütze oder Wand in PLAN darüber. Sie muss dort bis zum Fundament verlängert werden.
 - Fundamente aus PLAN kommen im Tragwerk nur als Meldung an, nicht als Bauteil. Ob ein Auftrag ausgeführt ist, lässt sich dort bisher nicht erkennen.
 - Ein Auftrag entsteht nur aus einem Vorschlag ohne offene Punkte. Dafür braucht es eine Vorlage der Fundamentbewehrung mit belegter und bestätigter Betondeckung und Lagerkräfte ohne Horizontalkraft und Torsion. Schon kleine Horizontalkräfte lassen den Punkt „Horizontaler Lastabtrag“ offen. In den meisten Gebäuden entsteht deshalb vorerst kein Auftrag.
 - `lagepruefung` und `bilanz` sind im Lauf noch nicht eingebunden. Beim Zusammenführen gehören sie in `bemessung/lauf.rs::suchen` nach die Schleife über die Bauteile. Vorher prüft der Lauf neue Fundamente nicht untereinander auf Überschneidung.

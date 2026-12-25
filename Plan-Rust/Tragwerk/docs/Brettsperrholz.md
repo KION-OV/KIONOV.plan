@@ -53,6 +53,10 @@ Die Schubspannung τ = Q S_net / I_net folgt aus Abschnitt 3.11 mit kcr = 1. Das
 
 Für den Schubfluss gilt nach 3.14.1 der Betrag von Nxy je gekreuzter Fuge mit einem charakteristischen Widerstand von 90 N/mm. Eine ergänzende Richtungsprobe nach 3.14.2 nutzt die Dickeninterpolation aus Tabelle 5. Bei gleichzeitiger Wirkung von Deck- und Innenlagen wird den Innenlagen die erhöhte Last zugewiesen. Die mögliche Festigkeitserhöhung wird dabei ausgelassen. Bei parallelen Decklagen werden maximal 45 mm je Seite berücksichtigt. Das ersetzt keine örtliche Balkenbemessung eines Sturzes oder eines freien Wandpfeilers.
 
+### Auflagerpressung
+
+An Linienlagern lässt sich die Pressung rechtwinklig zur Platte nachweisen. Auflagertiefe, fc,90,k und kc,90 sind je Linie mit Quelle einzutragen, hinterlegt ist kein Wert. Je Knoten wird die Reaktion der Linie durch Einflusslänge und Auflagertiefe geteilt und mit kc,90 · fc,90,k · kmod/γM verglichen. Die Pressung gilt als gleichmäßig über die Tiefe, eine Lastausbreitung wird nicht angesetzt. Halten mehrere Linien eine Ecke fest, zählt deren ganze Kraft für jede Linie. Ohne Eingabe, an Einzellagern, bei angeschlossenen Bauteilen und bei Linien mit Randmoment bleibt eine Warnung stehen. Die übrigen Nachweise laufen weiter.
+
 ### Gebrauchstauglichkeit
 
 Die relative Verformung wird in beiden Richtungen an den Knoten des tatsächlich gerechneten Feldes bestimmt. Dazu werden die aktuellen Verschiebungen der gegenüberliegenden Lagerreihen am jeweiligen Querort interpoliert und die verformte Sehne abgezogen. Zwischenlinien müssen durchgehende Knotenreihen sein. Eine geometrische Plattenkante ohne unmittelbare Halterung ergibt einen offenen Prüfpunkt. Die Auswertung nennt auch die absoluten Spitzen und den maßgebenden Knoten.

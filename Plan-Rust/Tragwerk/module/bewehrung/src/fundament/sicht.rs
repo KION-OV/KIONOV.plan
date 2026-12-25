@@ -340,6 +340,15 @@ fn stahl(ui: &mut Ui, f: &mut Fundament) {
         }
     }
     ui.checkbox(
+        &mut f.endhaken,
+        "Winkelhaken 90° an beiden Enden der unteren Stäbe",
+    );
+    ui.checkbox(
+        &mut f.quer_d,
+        "Querkraft im Abstand d vom Stützenrand nachweisen",
+    )
+    .on_hover_text("EC2 6.2.1 (8). Voraussetzung sind überwiegend gleichmäßig verteilter Sohldruck und eine direkt aufstehende Stütze oder Wand. Am Stützenrand wird zusätzlich die Druckstrebe geprüft.");
+    ui.checkbox(
         &mut f.querzug,
         "Querzug im Verankerungsbereich mit erhöhter Verankerungslänge",
     );
@@ -421,7 +430,7 @@ fn zeichnen(ui: &mut Ui, f: &Fundament, e: &Ergebnis, l: &Fall) {
     for b in e.bewehrung.staebe.iter().filter(|s| s.pos <= 2) {
         let punkt = |p: Ort| ort(p[0], p[1]);
         p.line_segment(
-            [punkt(b.lokal_mm[0]), punkt(b.lokal_mm[1])],
+            [punkt(b.lokal_mm[0]), punkt(b.lokal_mm[b.lokal_mm.len() - 1])],
             Stroke::new(1.0_f32, if b.pos == 1 { TEAL } else { SUB }),
         );
     }
@@ -879,7 +888,7 @@ impl Sicht {
         ui.push_id(("Fundament",self.index),|ui|match self.seite{
             0=>quelle(ui,f),1=>geometrie(ui,f),2=>lasten(ui,f,&mut self.fall),3=>stahl(ui,f),4=>national(ui,f),
             5=>{
-                let key=hash(&((&f.id,&f.land,&f.region),f.b,f.h,f.mitte,f.c,&f.lagen,&f.ringe,f.y_aussen,f.deck,f.fck,f.fyk,f.dg,f.dichte,&f.at));
+                let key=hash(&((&f.id,&f.land,&f.region),f.b,f.h,f.mitte,f.c,&f.lagen,&f.ringe,(f.y_aussen,f.endhaken),f.deck,f.fck,f.fyk,f.dg,f.dichte,&f.at));
                 if self.geo.as_ref().is_none_or(|(s,_)|s!=&key){
                     self.geo=Some((key,f.verlegen().and_then(|b|b.deckung(f))));
                 }

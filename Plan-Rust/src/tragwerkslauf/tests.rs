@@ -77,6 +77,28 @@ fn eingabe_entspricht_struct() {
     let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
     let mut ist = serde_json::to_value(&t.system).unwrap();
     let mut soll = serde_json::from_str::<Value>(STRUCT).unwrap()["system"].take();
+    // STR-14 · Vier freie Teile kennt der Vergleichslauf nicht. Sie dürfen
+    // weder tragen noch Lasten bringen, alles andere bleibt gleich.
+    let frei: Vec<&str> = p
+        .teile
+        .iter()
+        .filter(|t| t.frei())
+        .map(|t| t.token.as_str())
+        .collect();
+    assert_eq!(frei.len(), 4, "{frei:?}");
+    for q in ist["lasten"].as_array().unwrap() {
+        for feld in ["id", "quelle"] {
+            assert!(!frei.contains(&q[feld].as_str().unwrap()), "{q}");
+        }
+    }
+    let teile = ist["teile"].as_array_mut().unwrap();
+    let vorher = teile.len();
+    teile.retain(|t| {
+        let ist_frei = frei.contains(&t["id"].as_str().unwrap());
+        assert!(!ist_frei || t["rolle"] == "Nichttragend", "{t}");
+        !ist_frei
+    });
+    assert_eq!(teile.len() + 4, vorher);
     // Belegtexte sowie Grenzwerte der Bettung gehen nicht in die lineare
     // Rechnung ein.
     for s in [&mut ist, &mut soll] {
@@ -146,6 +168,16 @@ fn werte_am_bauteil_stimmen_mit_struct_ueberein() {
         &AtomicBool::new(false),
     )
     .unwrap();
+    let mut namen = e.nicht_enthalten.clone();
+    namen.sort();
+    assert_eq!(
+        namen,
+        [
+            "Bodenplatte Anbau",
+            "Flachdach Anbau",
+            "Satteldach Haupthaus"
+        ]
+    );
     let r: Value = serde_json::from_str(STRUCT).unwrap();
     assert_eq!(e.knoten, r["punkte"].as_array().unwrap().len());
     assert_eq!(e.elemente, r["schalen"].as_array().unwrap().len());
@@ -267,6 +299,30 @@ fn aenderung_waehrend_der_rechnung() {
         .is_none());
 }
 
+/// STR-11 übergibt auch freie Platten, Dachflächen und Kellerkästen. Der
+/// Probelauf rechnet ohne sie und nennt jedes davon genau einmal.
+#[test]
+fn freie_baukoerper_stehen_als_nicht_enthalten() {
+    use crate::baukoerper::{Body, Kind as Koerper};
+    let (doc, mut book) = referenzhaus();
+    let ring = book.volumes.bodies[0].ring.clone();
+    let mut keller = Body::new(Koerper::Basement, ring, &book);
+    keller.label = "Kellerkasten Probe".into();
+    book.volumes.bodies.push(keller);
+    let stop = AtomicBool::new(false);
+    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
+    let p = Gebaeude::lesen(&bild, &stop).unwrap();
+    // Zwei Platten und zwei Dachflächen des Hauses, dazu der Kellerkasten.
+    assert!(p.teile.iter().filter(|t| t.frei()).count() > 4);
+    assert_eq!(p.teile.iter().filter(|t| !t.frei()).count(), 125);
+    let mut offen = abgleich(&doc, &book, &p).unwrap();
+    offen.sort();
+    assert_eq!(offen.len(), 4, "{offen:?}");
+    for name in ["Bodenplatte Anbau", "Flachdach Anbau", "Kellerkasten Probe"] {
+        assert!(offen.iter().any(|t| t == name), "{name} · {offen:?}");
+    }
+}
+
 /// Fehlt dem Kern ein tragendes Bauteil, gibt es kein Ergebnis ohne dieses.
 #[test]
 fn stuetzen_werden_nicht_uebergangen() {
@@ -282,6 +338,44 @@ fn stuetzen_werden_nicht_uebergangen() {
     .unwrap();
     let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap_err();
     assert!(e.contains("Stütze"), "{e}");
+}
+
+/// STR-14 · Ein belegt tragendes freies Teil darf nicht aus der Rechnung fallen.
+#[test]
+fn belegt_tragende_freie_platte_wird_nicht_uebergangen() {
+    let c = Context::default();
+    let mut p = plan(&c);
+    let koerper = &p.book.volumes.bodies;
+    let platte = koerper
+        .iter()
+        .find(|k| k.label == "Flachdach Anbau")
+        .unwrap();
+    let key = format!("koerper/{}", platte.id);
+    angeben(&mut p, &key, false);
+    let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap();
+    assert!(e.nicht_enthalten.contains(&"Flachdach Anbau".to_owned()));
+    angeben(&mut p, &key, true);
+    let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap_err();
+    assert!(
+        e.contains("Flachdach Anbau") && e.contains("tragend belegt"),
+        "{e}"
+    );
+}
+
+/// STR-14 · Auch einen Kellerkasten nennt das Ergebnis.
+#[test]
+fn kellerkasten_wird_als_fehlend_genannt() {
+    let (doc, mut book) = referenzhaus();
+    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
+    let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
+    let mut k = book.volumes.bodies[0].clone();
+    k.id = "K-Probe".into();
+    k.kind = crate::baukoerper::Kind::Basement;
+    k.label = "Keller Probe".into();
+    book.volumes.bodies.push(k);
+    let offen = abgleich(&doc, &book, &p).unwrap();
+    assert_eq!(offen.len(), 4, "{offen:?}");
+    assert!(offen.contains(&"Keller Probe".to_owned()));
 }
 
 struct Tisch {

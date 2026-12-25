@@ -3,7 +3,7 @@
 //! STR-13: [`Tragwerksvorschlaege`] liegt neben dem Tragwerksstand im
 //! Projekt. Die Rücknahme gehört dem Änderungsverlauf.
 use super::{
-    eingabe::{self, Quelle, Teil, Vorschlag, Wert},
+    eingabe::{self, Lagerung, Quelle, Teil, Vorschlag, Wert},
     R,
 };
 use crate::{
@@ -110,6 +110,43 @@ pub(crate) fn annahmen(doc: &Doc, book: &Book) -> Vec<Annahme> {
                 ),
                 wert: format!("{} {}", e.wert.name(), e.wert.text()),
                 herkunft: e.herkunft(),
+                gilt: e.gilt(&da),
+            }
+        })
+        .collect()
+}
+
+/// Übernommene Eingaben für die Auswahl im Tragwerk. Das Tragwerk entscheidet,
+/// was davon ein leeres Feld füllen kann.
+pub(crate) fn vorgaben(doc: &Doc, book: &Book) -> Vec<tragwerk::Vorgabe> {
+    use tragwerk::Angabe;
+    let liste = &book.tragwerksstand.annahmen.liste;
+    if liste.is_empty() {
+        return Vec::new();
+    }
+    let da = eingabe::teile(doc, book);
+    liste
+        .iter()
+        .map(|e| {
+            let t = da.iter().find(|t| t.key == e.bauteil);
+            tragwerk::Vorgabe {
+                bauteil: e.bauteil.clone(),
+                titel: t.map_or_else(
+                    || e.bauteil.clone(),
+                    |t| format!("{} · {}", t.titel, t.geschoss),
+                ),
+                angabe: match &e.wert {
+                    Wert::Tragfunktion(t) => Angabe::Tragfunktion(*t),
+                    Wert::Material(m) => Angabe::Material(m.clone()),
+                    Wert::Nutzungskategorie(k) => Angabe::Nutzungskategorie(k.clone()),
+                    Wert::Auflast(v) => Angabe::Auflast(*v),
+                    Wert::Lagerung(Lagerung::Gelenkig) => Angabe::Gelenkig(true),
+                    Wert::Lagerung(Lagerung::Eingespannt) => Angabe::Gelenkig(false),
+                    Wert::Lagerung(Lagerung::Flaechig) => Angabe::Bodenplatte,
+                    Wert::OffeneFrage(t) => Angabe::Frage(t.clone()),
+                },
+                begruendung: e.begruendung.clone(),
+                quelle: e.quelle.as_ref().map(Quelle::text),
                 gilt: e.gilt(&da),
             }
         })

@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-04 · nur synthetische Daten
 
-**Prüfstand:** Typprüfung (`check --tests --offline -p tragwerk`) am 25. Dezember 2026 nach Übernahme von 58a0235 fehlerfrei und ohne Warnungen. Die Tests sind geschrieben und übersetzen, sind aber noch nicht gelaufen. Den Testlauf übernimmt die Koordination. Die Oberfläche wurde nicht angesehen.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
 **Keine fachliche Freigabe.** Eine unabhängige Gegenprobe durch eine Tragwerksplanerin oder einen Tragwerksplaner ist offen.
 
@@ -15,7 +15,7 @@ Stand 25. Dezember 2026 · Paket STR-04 · nur synthetische Daten
 | `lastmodelle`, `wetter` | Schichten, Schnee, Wind, Stellungen, Kräftebilanz | erhält die Lastbilder der Gebäudehülle |
 | `gebaeudelasten` | Dachzonen für Schnee und Wind, ohne Verbindung zum Lastmodell | angeschlossen, Fassadenzonen A bis E ergänzt |
 
-Rechenverfahren, Kennwerte und Kombinationsregeln sind unverändert. In `norm.rs` ist nur die Meldung über der Grenze von 512 genauer. Ergänzt ist in `wind.rs` die Verteilung der vorhandenen Druckbeiwerte A bis E auf die Wände.
+Elemente, Gleichungslöser und Kennwerte sind unverändert. Die Kombinationsregel ist an einer Stelle ergänzt: Gekennzeichnete Nutzlasten führen gemeinsam, siehe [Mehrere Nutzungskategorien](#mehrere-nutzungskategorien). Neu ist, dass der Rechenkern über 512 Fällen bei linearer Rechnung nur die Basisfälle löst und die Kombinationen überlagert, siehe [Rechenverfahren](#rechenverfahren-für-kombinationen). In `norm.rs` richtet sich die Fallgrenze jetzt danach, und die Meldung nennt die nötige Zahl. In `wind.rs` ist die Verteilung der vorhandenen Druckbeiwerte A bis E auf die Wände ergänzt.
 
 ## Umfang
 
@@ -29,7 +29,7 @@ Der neue Teil liegt in [`lastansatz`](../../Tragwerk/src/lastansatz.rs).
 | Nutzlast | Raumbuch über den vorhandenen Katalog. Eindeutige Nutzungen erhalten in DE einen Vorschlag, eigene Regeln haben Vorrang |
 | Wartung | Mannlast je Stelle, alternativ zueinander und nicht mit Schnee |
 | Schnee, Wind | Über `gebaeudelasten` auf tragende Dach- und Wandflächen |
-| Kombinationen | Vorhandene Regeln. Windstellungen und Schneestellungen schließen sich jeweils aus |
+| Kombinationen | Vorhandene Regeln, alle Nutzlasten führen gemeinsam. Windstellungen und Schneestellungen schließen sich jeweils aus |
 
 Die Vorschau zeigt je Lastfall Herkunft, Quelle, Bauteil, Menge, Wert, Summe und das erste Bauteil im Lastabtrag. Sie zählt die wirklichen Lastzeilen des Fachmodells. Zu finden ist sie im Lastmanager unter „Ansatz aus PLAN“.
 
@@ -102,11 +102,12 @@ Wand 4 × 3 m, Tragschicht 175 mm, außen 20 mm Putz und 160 mm Dämmung, innen 
 
 ## Tests
 
-Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.rs) und in [`norm.rs`](../../Tragwerk/src/norm.rs).
+Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.rs), [`norm.rs`](../../Tragwerk/src/norm.rs) und [`ueberlagerung_test.rs`](../../Tragwerk/src/ueberlagerung_test.rs).
 
 | Test | Inhalt |
 | --- | --- |
 | `decke_mit_oeffnung_de_lastsumme_gleich_lagersumme` | Summen, Bilanz, Lagersumme aus dem Rechenkern, größte Kombination |
+| `zwei_nutzungen_fuehren_gemeinsam` | Wohnen und Büro auf einer Decke, größte Auflast 1,35 · 142,225 + 1,5 · 35 = 244,50 kN |
 | `oesterreich_mit_linienlast_und_eigenen_faktoren` | zweite nationale Variante, fehlende Faktoren |
 | `fehlende_angaben_bleiben_mit_kennung_offen` | Wichte, Nutzung, Klima, Querverteilung, Land |
 | `gewicht_zaehlt_nur_einmal` | vorhandenes Eigengewicht, erneuter Ansatz, Zuschlag oder Linienlast |
@@ -114,15 +115,25 @@ Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.
 | `schnee_und_wind_auf_dach_und_fassade` | Handrechnung, Ausschlüsse, Lastsumme gleich Lagersumme je Fall |
 | `oertlicher_schnee_in_oesterreich_und_fehlende_zone` | AT mit örtlichem Wert, fehlende Zone |
 | `norm::keine_kombination_ist_abgedeckt` | Nachweis an der vollständigen Menge, 73 Kombinationen |
-| `norm::grenze_nennt_die_volle_fallzahl` | 456 Fälle möglich, 1.096 gesperrt mit Zahl in der Meldung |
-| `zu_viele_kombinationen_sperren_den_ansatz` | 28 Fälle über der Grenze von 512, Sperre statt Auswahl |
+| `norm::nutzlasten_fuehren_gemeinsam` | 161 statt 180 Kombinationen, Beiwerte von Hand, jede frühere Kombination liegt zwischen zwei neuen |
+| `norm::grenze_nennt_die_volle_fallzahl` | linear 1.076 Kombinationen, mit Lastschritten oder abhebendem Lager gesperrt mit Zahl in der Meldung |
+| `ueber_512_faelle_werden_linear_ueberlagert` | Gebäude mit Schnee, 16 Wind und 10 Wartungsstellen, Lagersumme je Kombination gegen Faktor × Last |
+| `zu_viele_kombinationen_sperren_den_ansatz` | dasselbe Gebäude mit abhebendem Lager, Sperre statt Auswahl |
+| `dreiundsiebzig_kombinationen_direkt_und_ueberlagert` | 78 Fälle auf beiden Wegen, alle Ergebnisgrößen, falsche Faktoren werden erkannt |
+| `versatzarm_direkt_und_ueberlagert` | Kräfte am Versatzarm auf beiden Wegen und von Hand |
+| `abhebendes_lager_rechnet_direkt` | Lastschritte je Fall, Überlagerung wird abgewiesen, Haus mit solchem Lager bleibt gesperrt |
+| `haus_mit_1096_faellen` | 20 Basisfälle, Handsummen für 1.076 Kombinationen, 40 davon zusätzlich direkt gelöst, K · u = f an drei Fällen |
+| `bericht_nennt_das_verfahren` | 512 Fälle direkt, 513 überlagert, Wortlaut im Bericht |
 | `aenderung_macht_den_ansatz_veraltet` | Querschnitt, Last und PLAN-Revision |
 | `suchschritt_fuehrt_das_eigengewicht_nach` | Kopie für STR-18 |
 
 ## Grenzen
 
-- **Zahl der Kombinationen:** Rechenkern und `norm` nehmen zusammen höchstens 512 Basisfälle und Kombinationen auf. Ein übliches Haus mit zwei Nutzungskategorien braucht 1.096 und ist deshalb gesperrt. Warum nicht gekürzt wird, steht im nächsten Abschnitt.
-- **Mehrere Nutzungskategorien** gelten in `norm` als unabhängige Einwirkungen: Eine führt, die andere wirkt mit ψ0. Ob sie zusammen mit Wind und Schnee als eine gemeinsame Einwirkung anzusetzen sind (EN 1991-1-1, 3.3.1), ist fachlich zu klären. Die Fundstelle ist nicht am Normtext geprüft. Der bisherige Ansatz könnte dann auf der unsicheren Seite liegen.
+- **Zahl der Kombinationen:** Linear sind bis 4.096 Basisfälle und Kombinationen möglich. Mit abhebenden Lagern, Stabausfall oder Theorie II. Ordnung bleibt es bei 512. Ein Haus mit zwei Nutzungskategorien und solchem Verhalten bleibt also gesperrt.
+- **Netzgröße bei vielen Fällen:** Die Grenze von 3,2 Millionen Ergebnissen gilt weiter. Bei 1.096 Fällen bleiben rund 2.900 Knoten und Elemente. Feiner vernetzte Häuser sind gesperrt. Aus den Datentypen geschätzt belegt der Rechenkern an dieser Grenze bis 0,4 GB, der vollständige Bericht zusätzlich gut 1 GB. Vor einer höheren Grenze muss der Bedarf gemessen und der Bericht sparsamer ausgegeben werden.
+- **Auswertungen mit eigenen Grenzen:** Stationswerte je Stab (250.000), Schnittwerte im Bericht und in den Bauwerksschnitten (je 500.000) sowie Anschlusskräfte im Lastabtrag (1,8 Millionen) sind unverändert. Bei über 1.000 Fällen können sie früher greifen als bisher. Sie melden das und kürzen nicht.
+- **Nutzlasten in bestehenden Entwürfen** sind nicht gekennzeichnet und führen weiter getrennt. Das kann mit Wind und Schnee zu geringe Lasten ergeben. Die Kennzeichnung steht je Lastfall in den Kombinationen. Eigene veränderliche Lasten ohne Kennzeichnung nennt der Lastansatz als Hinweis.
+- **Nutzlasten in AT:** Das gemeinsame Führen folgt aus dem Text der EN 1991-1-1. Die österreichischen nationalen Festlegungen dazu sind nicht geprüft.
 - **Wanddicke aus PLAN:** PLAN übergibt derzeit die Gesamtdicke samt Putz und Dämmung als Schalendicke. Das Eigengewicht rechnet dann die ganze Dicke mit der Wichte der Tragschicht. Die Vorschau nennt jede betroffene Wand.
 - **Wind in DE** ohne eigene Druckbeiwerte gilt nur für ein rechteckiges Einzelgebäude ohne Dachüberstand bis 15 m Höhe. Andere Formen und AT brauchen belegte Druckbeiwerte. Diese Grenze bestand schon in `gebaeudelasten`.
 - **Fassadenflächen ohne tragende Wand**, etwa Giebeldreiecke, Dachrand und Sockel, sowie Dachflächen ohne tragende Schale werden mit m² und kN genannt und nicht angesetzt. Sparren und Pfetten erhalten noch keine Flächenlast.
@@ -136,6 +147,23 @@ Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.
 - **AT:** Der Katalog enthält keine Zahlenwerte. Nutzlast, γ und ψ kommen aus belegten Projektangaben.
 - **Bestehendes Lastbuch:** Hat der Entwurf schon ein eigenes Lastbuch oder eigene Wetterbilder, wird nichts überschrieben. Der Ansatz bricht mit einer Meldung ab.
 
+## Mehrere Nutzungskategorien
+
+**Regel:** Wirken Wind, Schnee oder andere veränderliche Lasten mit, gelten alle Nutzlasten eines Lastfalls zusammen als eine Einwirkung.
+
+| Fundstelle | Inhalt, sinngemäß |
+| --- | --- |
+| DIN EN 1991-1-1:2010-12, 3.3.1(2)P, [PDF-Seite 141](https://www.niedersachsen.de/download/80784/Nds._MBl._Nr._37_2012_vom_30.10.2012_Anlagenband_37a.pdf#page=141) | Alle Nutzlasten des Lastfalls bilden mit anderen veränderlichen Lasten eine Einwirkung |
+| DIN EN 1990/NA:2010-12, NDP zu A.1.2.2, [PDF-Seite 122](https://www.niedersachsen.de/download/80784/Nds._MBl._Nr._37_2012_vom_30.10.2012_Anlagenband_37a.pdf#page=122) | Führend dürfen die Kategorien voll addiert werden, begleitend gilt je Kategorie ihr eigener Beiwert |
+
+Beide Stellen sind am Text im amtlichen Anlagenband geprüft. Die dort abgedruckten nationalen Ergänzungen zu 3.3.1 ändern die Regel nicht. Neuere Ausgaben des Nationalen Anhangs sind nicht eingesehen.
+
+**Vorher:** Eine Kategorie führte, die anderen wirkten mit ψ0. Bei Wohnen und Versammlung mit Schnee waren das 1,5 · Q₁ + 1,05 · Q₂. Das lag auf der unsicheren Seite.
+
+**Jetzt:** Nutzlasten sind gekennzeichnet und führen gemeinsam, hier mit 1,5 · Q₁ + 1,5 · Q₂. Führt Wind oder Schnee, wirkt jede mit ihrem eigenen ψ0. Auch die Wartungslast zählt dazu, ihr ψ ist in DE null. Lastansatz, Einwirkungskatalog und neue Lastfälle aus dem Lastmanager setzen die Kennzeichnung selbst.
+
+Bei linearer Rechnung geht nichts verloren, solange α nicht kleiner als ψ0 ist: Jede frühere Kombination liegt zwischen der neuen mit beiden Nutzlasten und der ohne die zweite. Der Lastansatz rechnet immer mit α = 1. Bestehende Entwürfe behalten Prüfsumme, Bestätigung und Ergebnis.
+
 ## Warum keine Kombination entfällt
 
 **Regel:** Eine Kombination darf nur entfallen, wenn ihre Beiwerte in der konvexen Hülle der gebildeten Kombinationen derselben Art liegen. Dann liegt bei linearer Rechnung jede ihrer Schnittgrößen zwischen denen der gebildeten.
@@ -146,29 +174,42 @@ Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.
 | --- | --- | --- | --- |
 | DE, 1 Nutzung, Schnee, 2 Wind | 73 | 0 | 78 |
 | DE, 1 Nutzung, Schnee, 16 Wind | 437 | 0 | 456 |
-| DE, 1 Nutzung, Schnee, 16 Wind, Wartung | 539 | 0 | 559, gesperrt |
-| DE, 2 Nutzungen, Schnee, 16 Wind | 1.076 | 0 | 1.096, gesperrt |
-| AT mit 6.10a/b, 2 Nutzungen, Schnee, 16 Wind | 1.348 | 136 | 1.368, gesperrt |
+| DE, 1 Nutzung, Schnee, 16 Wind, Wartung | 539 | 0 | 559, nur linear |
+| DE, 2 Nutzungen getrennt, Schnee, 16 Wind | 1.076 | 0 | 1.096, nur linear |
+| DE, 2 Nutzungen gemeinsam führend, Schnee, 16 Wind | 973 | nicht gesondert geprüft | 993, nur linear |
+| AT mit 6.10a/b, 2 Nutzungen getrennt, Schnee, 16 Wind | 1.348 | 136 | 1.368, nur linear |
 
-In AT wären nur Kombinationen nach 6.10a mit günstigem G entbehrlich. Sie liegen zwischen Kombinationen nach 6.10b. Das gilt nicht mehr bei abhebenden Lagern oder Theorie II. Ordnung und reicht ohnehin nicht bis 512. Deshalb wird auch dort nichts weggelassen.
+In AT wären nur Kombinationen nach 6.10a mit günstigem G entbehrlich. Sie liegen zwischen Kombinationen nach 6.10b. Das gilt nicht mehr bei abhebenden Lagern oder Theorie II. Ordnung und reicht dort ohnehin nicht bis 512. Deshalb wird auch in AT nichts weggelassen.
 
-`norm` bildet die Kombinationen unverändert. Über der Grenze zählt es weiter und nennt in der Meldung die nötige Zahl. Der Test `keine_kombination_ist_abgedeckt` führt den Nachweis an der vollständigen Menge mit 73 Kombinationen. Die größeren Fälle hat ein getrenntes Skript mit denselben Regeln geprüft.
+Über der Grenze zählt `norm` weiter und nennt in der Meldung die nötige Zahl. Der Test `keine_kombination_ist_abgedeckt` führt den Nachweis an der vollständigen Menge mit 73 Kombinationen. Die größeren Fälle hat ein getrenntes Skript mit denselben Regeln geprüft.
 
-**Vorschlag:** Bei linearem Tragwerk nur die Basisfälle lösen, hier 20, und die Kombinationen daraus überlagern. Dann fällt nichts weg und die Gleichungen werden seltener gelöst. Das ändert den Rechenkern und die Ablage der Ergebnisse und braucht eine eigene Entscheidung. Die zweite Grenze von 3,2 Millionen Ergebnissen lässt bei 1.096 Fällen rund 2.900 Knoten und Elemente zu. Bei Kontakt oder Theorie II. Ordnung gilt die Überlagerung nicht.
+## Rechenverfahren für Kombinationen
+
+| Tragwerk | Fälle | Verfahren |
+| --- | --- | --- |
+| linear | bis 512 | jeder Fall einzeln gelöst, wie bisher |
+| linear | 513 bis 4.096 | Basisfälle gelöst, Kombinationen linear überlagert |
+| abhebendes Lager oder Auflager, Stabausfall, Theorie II. Ordnung | bis 512 | jeder Fall einzeln in Lastschritten |
+| abhebendes Lager oder Auflager, Stabausfall, Theorie II. Ordnung | über 512 | gesperrt |
+
+Ergebnisansicht und Prüfbericht nennen das Verfahren, zum Beispiel „20 Basisfälle direkt gelöst, 1076 Kombinationen daraus linear überlagert“. In den Ergebnisdaten steht es unter `caseMethod`.
+
+Die Umsetzung liegt in [`fem/ueberlagerung.rs`](../../Tragwerk/src/fem/ueberlagerung.rs):
+
+- **Ein Kern:** Die Basisfälle löst der vorhandene Rechenkern. Danach werden nur vorzeichenbehaftete Größen addiert: Wege, Drehungen, Stabendkräfte, Schalengrößen, Lagerkräfte und Kräfte an Versatzarmen. Beträge, Hauptwerte und Umhüllende entstehen erst am fertigen Fall.
+- **Gleichgewicht:** Für jede Kombination wird die Reaktion aus ihren überlagerten Lagerkräften neu gebildet und mit ihrer Last verglichen, Kräfte und Momente, Schranke 10⁻⁵ wie bisher. Der Vergleich von Eingabe, Netz und Ergebnis läuft weiter für alle Fälle.
+- **Sperre:** Vor dem Lösen prüft der Kern, dass das Netz linear ist und jede Streckenlast einer Kombination aus ihren Basisfällen folgt. Sonst bricht er mit einer Meldung ab.
+
+**Toleranz im Vergleich beider Wege:** 10⁻⁷ des größten Werts je Größe plus 10⁻⁹. Beide Wege unterscheiden sich nur durch Rundung, etwa 10⁻¹⁶ mal Konditionszahl. Der Löser verwirft Pivots unter 10⁻¹⁰, im ungünstigsten Fall bleiben also rund 10⁻⁶. Die gut gelagerten Prüfkörper müssen eine Größenordnung darunter liegen. Ob sie das tun, zeigt erst der Testlauf.
 
 ## Zusammenspiel
 
 - **STR-11:** Freie Platten, Dachflächen und Kellerwände laufen über Kontur, Dicke und Rolle mit, ohne eigene Sonderfälle.
-- **STR-18:** `bemessung/` ist unverändert. Der Lauf muss nach einer Maßänderung `lastansatz::nachfuehren` aufrufen, sonst verweigert `System::netz` das Rechnen. Die Stelle ist die Schleife in `bemessung/lauf.rs`, zwischen `uebernehmen` und `s.system.bestaetigt = …`:
+- **STR-18:** Nach einer Maßänderung ruft der Bemessungslauf `lastansatz::nachfuehren` auf. Der Aufruf ist auf `feature/str-bemessung` eingebaut und dort gegengelesen. Dieser Zweig ändert `bemessung/` nicht.
+- **Knotenlasten:** Über 512 Fällen enthält `Netz::lasten` nur die Basisfälle. Lasten je Kombination liefert `Netz::knotenlasten`. Auf `feature/str-bemessung` (geprüft am Stand 80cce25) liest keine Stelle Kombinationslasten aus `lasten`.
+- **Zusammenführung:** Der Umzugszweig `feature/str-11-umzug-struct` (c0df64e) ist ohne Konflikt übernommen. Die Typprüfung danach ist offen. Überlagerung und gemeinsam führende Nutzlasten liegen in je einem eigenen Commit.
 
-  ```rust
-  if start.system.lastansatz.is_some() {
-      s.system = crate::lastansatz::nachfuehren(&start.system, &s.system, p)?;
-  }
-  ```
-- **Zusammenführung:** Der Umzugszweig `feature/str-11-umzug-struct` (58a0235, darin STR-11, STR-13 und STR-17) ist ohne Konflikt übernommen. `git merge-tree` meldet auch mit den aktuellen Zweigen STR-07, STR-08, STR-12, STR-14, STR-15, STR-16 und STR-18 keinen Konflikt (25. Dezember 2026). Das vergleicht nur Text, die Typprüfung nach diesen Zusammenführungen ist offen.
+## Weitere Dateien
 
-## Nötige Änderungen an gesperrten Dateien
-
-- `Roadmap.md`: STR-04 auf „In Prüfung“ setzen und auf diesen Bericht verweisen.
-- `Cargo.toml`, `Cargo.lock` und `LIZENZEN` brauchen keine Änderung.
+- `Roadmap.md` führt STR-04 als „In Prüfung“ und verweist auf diesen Bericht.
+- `Cargo.toml`, `Cargo.lock` und `LIZENZEN` sind unverändert.

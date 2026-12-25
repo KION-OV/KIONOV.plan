@@ -36,6 +36,8 @@ struct Eingang {
     modell: Gelesen,
     /// STR-13: Tragwerksstand aus demselben Projektstand.
     fassung: Option<Fassung>,
+    /// STR-17: Übernommene Angaben aus Vorschlägen des KI-Agenten.
+    vorgaben: Vec<tragwerk::Vorgabe>,
 }
 struct Lauf {
     post: Receiver<R<Eingang>>,
@@ -136,7 +138,13 @@ impl Bereich {
             _ => self.oeffnen(c, e.modell, e.fassung.as_ref()),
         };
         match ergebnis {
-            Ok(()) => self.stand = Some(e.stand),
+            Ok(()) => {
+                self.stand = Some(e.stand);
+                // STR-17
+                if let Some(p) = &mut self.platz {
+                    p.vorgaben(e.vorgaben);
+                }
+            }
             Err(e) => self.meldung = Some((e, true)),
         }
     }
@@ -181,6 +189,7 @@ fn lesen(doc: &Doc, book: &Book, revision: u64, nummer: u64, stop: &AtomicBool) 
             digest: bild.digest,
         },
         fassung: book.tragwerksstand.stand.clone(),
+        vorgaben: crate::agent::tragwerk::vorgaben(doc, book),
     })
 }
 

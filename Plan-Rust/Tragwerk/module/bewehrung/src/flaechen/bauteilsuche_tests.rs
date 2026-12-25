@@ -48,7 +48,9 @@ fn genuegt(f: &Feld, m: [Matte; 2]) -> bool {
 /// Handrechnung der Mindestbewehrung aus dem Rissmoment, Stahl mit fyk:
 /// M = 2,9 · 240² / 6 = 27,84 kNm/m. Innere Lage d = 240 − 35 − 8 − 4 = 193 mm,
 /// dreieckige Druckzone x ≈ 25 mm, z ≈ 185 mm, As ≈ 301 mm²/m.
-/// Ø 8 / 150 hat 335 mm²/m, Ø 8 / 175 nur 287 mm²/m.
+/// Ø 8 / 150 hat 335 mm²/m, Ø 8 / 175 nur 287 mm²/m. Das bestimmt die oberen
+/// Lagen. Unten verlangt der Vergleich für schräge Risse mehr: Er liegt bei
+/// 125 mm Abstand bei 1,19 und bei 100 mm bei 0,76.
 #[test]
 fn kleinste_plattenbewehrung() {
     let f = feld(|_| {});
@@ -56,15 +58,15 @@ fn kleinste_plattenbewehrung() {
     let n = w.nachher.as_ref().expect("Bewehrung gefunden");
     assert_eq!(n.dicke_mm, 240.);
     assert_eq!(n.stab_mm, [8.; 4]);
-    assert_eq!(n.teilung_mm, [150.; 4]);
+    assert_eq!(n.teilung_mm, [100., 100., 150., 150.]);
     assert_eq!(w.vorher.stab_mm, [12.; 4]);
     let m = 2.9 * 1000. * 240f64.powi(2) / 6.;
     let bedarf = m / (185. * 500.);
     assert!((bedarf - 301.).abs() < 1.);
-    let [gut, knapp] = [150., 175.].map(|s| Matte { d: 8., s });
+    let [unten, gut, knapp] = [100., 150., 175.].map(|s| Matte { d: 8., s });
     assert!(gut.stahl() > bedarf && knapp.stahl() < bedarf);
-    assert!(genuegt(&f, [gut; 2]));
-    assert!(!genuegt(&f, [knapp, gut]) && !genuegt(&f, [gut, knapp]));
+    assert!(genuegt(&f, [unten, gut]));
+    assert!(!genuegt(&f, [Matte { d: 8., s: 125. }, gut]) && !genuegt(&f, [unten, knapp]));
     assert!(w.ausnutzung.unwrap() <= 1. && w.massgebend.is_some());
     // Nicht geführte Nachweise bleiben offen und werden nicht zur Fußnote.
     for x in [

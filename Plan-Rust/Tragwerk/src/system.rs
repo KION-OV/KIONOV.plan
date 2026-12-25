@@ -152,6 +152,9 @@ pub struct Körper {
     pub gesperrt: bool,
     pub offen: String,
     pub grund: String,
+    /// STR-17: Eingaben, die aus Angaben in PLAN stammen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vorgaben: Vec<crate::vorgabe::Herkunft>,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -380,6 +383,7 @@ impl System {
             if k.gesperrt {
                 continue;
             }
+            let fragen = crate::vorgabe::fragen(k); // STR-17
             if let Some(i) = p.index(&k.id) {
                 let t = &p.teile[i];
                 if k.rolle == Rolle::Offen {
@@ -502,6 +506,7 @@ impl System {
                         .push_str(" Zentriert vorgeschlagen. Achslage prüfen.");
                 }
             }
+            crate::vorgabe::fragen_halten(&fragen, k); // STR-17
         }
         if self.lager.is_empty() && self.linienlager.is_empty() && self.auflagerflaechen.is_empty()
         {
@@ -870,6 +875,21 @@ impl System {
         }
         Ok(())
     }
+    /// Zulässige Fälle einschließlich Kombinationen. Über `DIREKT` hinaus
+    /// wird überlagert, und das nur ohne jedes nichtlineare Verhalten.
+    pub(crate) fn fallgrenze(&self) -> usize {
+        if self.iteration.is_some()
+            || self.teile.iter().any(|t| t.verhalten.is_some())
+            || self
+                .lager
+                .iter()
+                .any(|l| l.kontakt.is_some_and(|k| k != [0; 3]))
+        {
+            crate::fem::DIREKT
+        } else {
+            crate::fem::UEBERLAGERT
+        }
+    }
     pub(crate) fn linear(&self, p: &Plan, orte: &[[Punkt; 2]]) -> R<Netz> {
         if self.teile.len() > 25000 || self.lasten.len() > 4096 || self.lager.len() > 6000 {
             return Err("Modell überschreitet die Kapazität des lokalen Solvers.".into());
@@ -927,8 +947,25 @@ impl System {
             }
             m.faelle.push(k.name.clone());
         }
-        if m.faelle.len() > 512 {
-            return Err("Höchstens 512 Lastfälle einschließlich Kombinationen".into());
+        let grenze = self.fallgrenze();
+        if m.faelle.len() > grenze {
+            return Err(format!(
+                "Höchstens {grenze} Lastfälle einschließlich Kombinationen"
+            ));
+        }
+        if m.faelle.len() > crate::fem::DIREKT {
+            m.faktoren = self
+                .kombinationen
+                .iter()
+                .map(|k| {
+                    basis
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, b)| Some((i, *k.faktoren.get(b)?)))
+                        .filter(|(_, w)| *w != 0.)
+                        .collect()
+                })
+                .collect();
         }
         let mut anker: Vec<_> = orte.iter().flatten().copied().collect();
         let mut ringe = BTreeMap::new();
@@ -1240,6 +1277,9 @@ impl System {
                         return Err(format!("Mehr als {grenze} Knotenlastanteile einschließlich Kombinationen. Laststellungen und Netzumfang prüfen."));
                     }
                     m.lasten.push((i, j, f, fall));
+                    if !m.faktoren.is_empty() {
+                        continue;
+                    }
                     for (k, c) in self.kombinationen.iter().enumerate() {
                         if let Some(r) = c.faktoren.get(&l.fall) {
                             if m.lasten.len() >= grenze {
@@ -1560,6 +1600,9 @@ impl System {
                         if k.wichte != alt.wichte {
                             t.wichte = k.wichte;
                         }
+                        // STR-17: Vermerke und offene Fragen aus PLAN.
+                        t.vorgaben = k.vorgaben.clone();
+                        crate::vorgabe::fragen_halten(&crate::vorgabe::fragen(k), t);
                     }
                     s.teile[j].offen.push_str(
                         " Geänderte Quelle · Geometrie, Lasten und Anschluss abgleichen.",

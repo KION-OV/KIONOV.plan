@@ -805,6 +805,20 @@ fn fundament_offen(a: &Auftrag, t: &Körper) -> Fund {
     Ok(v)
 }
 
+#[test]
+fn ueberschneidende_fundamente_bleiben_offen() {
+    let p = Plan::neu();
+    // Die erfundene Suche setzt jedes Fundament an dieselbe Stelle.
+    let s = modell(&p, &["S-1", "S-2"]);
+    let b = laufen(&p, &s, FUNDAMENT);
+    for id in ["S-1", "S-2"] {
+        assert!(b.hat(id, Lage::Offen));
+        let offen = &b.teile[id][0].vorschlag.offen;
+        assert!(offen.len() == 1 && offen[0].contains("überschneiden sich"));
+        assert!(annehmen(&p, &s, &b, &ids(&[id])).is_err());
+    }
+    assert!(laufen(&p, &modell(&p, &["S-1"]), FUNDAMENT).hat("S-1", Lage::Vorschlag));
+}
 
 #[test]
 fn neues_fundament_geht_als_auftrag_an_plan() {

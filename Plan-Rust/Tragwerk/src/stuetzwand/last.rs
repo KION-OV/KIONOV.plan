@@ -182,7 +182,7 @@ impl Eingabe {
             m.lasten.push((j, k, f, i));
             for (n, c) in s.kombinationen.iter().enumerate() {
                 if let Some(r) = c.faktoren.get(&basis[i]) {
-                    if *r != 0. {
+                    if *r != 0. && m.faktoren.is_empty() {
                         m.lasten.push((j, k, f * r, basis.len() + n))
                     }
                 }
