@@ -797,19 +797,19 @@ impl Plan {
         }
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
-                // UX-06: Über einem geöffneten Bereich oder Dialog wird der
-                // Hinweis nur gemalt und nimmt keine Klicks an. Sonst finge er, seit die
-                // Zeichenfläche bis zur Statuszeile reicht, die Schaltflächen
-                // am unteren Dialogrand ab. Er verschwindet dort von selbst.
-                let verdeckt = crate::bereich::offen(c) || c.memory(|m| m.top_modal_layer().is_some());
+                // UX-06: Über einem geöffneten Bereich, Dialog oder Fenster wird
+                // der Hinweis nur gemalt und nimmt keine Klicks an. Sonst finge
+                // er, seit die Zeichenfläche bis zur Statuszeile reicht, die
+                // Schaltflächen am unteren Rand ab. Er verschwindet von selbst.
+                let s = crate::hinweis::kurz(s, *err);
                 let pos = self.area.left_bottom() + vec2(12., -12.);
+                let breite = (self.area.width() - 55.).min(690.);
+                let g = c.fonts(|f| f.layout(s.clone(), FontId::proportional(13.), WHITE, breite));
+                let r = Rect::from_min_size(pos - vec2(0., g.size().y + 20.), g.size() + vec2(20., 20.));
                 let mut close = false;
-                if verdeckt {
+                if crate::hinweis::verdeckt(c, r.expand2(vec2(30., 4.))) {
                     // Nur gemalt, ohne Bedienelemente.
-                    let breite = (self.area.width() - 55.).min(690.);
                     let p = c.layer_painter(LayerId::new(Order::Foreground, Id::new("Hinweis gemalt")));
-                    let g = p.layout(s.clone(), FontId::proportional(13.), WHITE, breite);
-                    let r = Rect::from_min_size(pos - vec2(0., g.size().y + 20.), g.size() + vec2(20., 20.));
                     p.rect_filled(r, 9, if *err { RED } else { NAVY });
                     p.galley(r.min + vec2(10., 10.), g, WHITE);
                 } else {
@@ -823,7 +823,7 @@ impl Plan {
                             .corner_radius(9)
                             .inner_margin(10)
                             .show(ui, |ui| {
-                                ui.set_max_width((self.area.width() - 55.).min(690.));
+                                ui.set_max_width(breite);
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(RichText::new(s).size(13.).color(WHITE));
                                     close = key(ui, 24., 24., "close", "", false, true).clicked();

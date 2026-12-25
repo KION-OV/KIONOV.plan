@@ -57,7 +57,7 @@ pub(super) fn warmwasser(
                 taten.push(Tat::Einheit(Some(name.clone())));
             }
         }
-        feld(ui, &mut f.warm.neu, "Neue Nutzungseinheit", 140.);
+        feld(ui, &mut f.warm.neu, "Neue Nutzungseinheit", 180.);
         let name = f.warm.neu.trim().to_string();
         if ui
             .add_enabled(!name.is_empty(), Button::new("Anlegen"))

@@ -56,8 +56,13 @@ pub(super) fn leitungen(
         wahl = tabelle(e, ui);
     }
     // Die Tabelle scrollt auch quer. Der Text darunter bricht trotzdem im
-    // sichtbaren Bereich um.
-    let breite = ui.clip_rect().width() - 16.;
+    // sichtbaren Bereich um. Ohne Querscrollen reicht der Ausschnitt über die
+    // Liste hinaus, dann zählt ihr eigener Platz.
+    let breite = if schmal {
+        ui.available_width()
+    } else {
+        ui.clip_rect().width() - 16.
+    };
     ui.scope(|ui| {
         ui.set_max_width(breite);
         unter_der_tabelle(e, ui, stelle);

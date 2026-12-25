@@ -64,6 +64,7 @@ mod gruppenauftrag;
 #[cfg(test)]
 mod haustest;
 mod heizlast; // HEI-01
+mod hinweis;
 mod identitaet;
 mod ids;
 mod ifc;
