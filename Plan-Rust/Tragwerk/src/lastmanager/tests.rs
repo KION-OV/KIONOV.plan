@@ -664,3 +664,72 @@ fn lastplan_gleich_aus_datei_und_speicher() {
     assert!((q - 16.).abs() < 1e-8);
     assert!(datei.0 == speicher.0 && datei.2 == speicher.2);
 }
+/// STR-11 · Die Skizze der Einzellaststellungen steht in beiden Fällen gleich.
+#[test]
+fn laststellungen_gleich_aus_datei_und_speicher() {
+    use eframe::egui::*;
+    let paar = crate::kplan::herkunft_test::Paar::neu();
+    let ansicht = |p: &Plan| {
+        let s = crate::kplan::herkunft_test::decke(p);
+        let t = s.teile.iter().find(|t| t.id == "slab/1").unwrap();
+        let raum = Raum {
+            nummer: "01".into(),
+            geschoss: t.geschoss.clone(),
+            klasse: "Probe".into(),
+            rand: vec![[1., 1.], [5., 1.], [5., 2.], [1., 4.]],
+            traeger: BTreeSet::from(["slab/1".into()]),
+            ..Default::default()
+        };
+        let titel = format!("Qk · Prüfstellungen für {}", raum.titel());
+        let mut k = klasse("Probe", "Q", 2.);
+        k.einzelkn = Some(3.);
+        let mut b = buch();
+        b.klassen.push(k);
+        b.raeume.push(raum);
+        let mut sicht = super::serien::Sicht::default();
+        let c = Context::default();
+        let mut zeit = 0.;
+        let mut lauf = |events: Vec<Event>| {
+            zeit += 0.1;
+            let eingabe = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900., 1400.))),
+                time: Some(zeit),
+                events,
+                ..Default::default()
+            };
+            c.run(eingabe, |c| {
+                CentralPanel::default().show(c, |ui| sicht.stellungen(ui, &mut b, &s, p, 0));
+            })
+            .shapes
+        };
+        let text = |formen: &[epaint::ClippedShape], anfang: &str| {
+            formen.iter().find_map(|f| match &f.shape {
+                Shape::Text(t) if t.galley.text().starts_with(anfang) => {
+                    Some(Rect::from_min_size(t.pos, t.galley.size()).center())
+                }
+                _ => None,
+            })
+        };
+        // Der Bereich ist anfangs zugeklappt. Wie von Hand öffnen.
+        let pos = text(&lauf(vec![]), &titel).unwrap();
+        let taste = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        lauf(vec![Event::PointerMoved(pos), taste(true)]);
+        lauf(vec![taste(false)]);
+        for _ in 0..10 {
+            lauf(vec![]);
+        }
+        let formen = lauf(vec![]);
+        assert!(text(&formen, "Klicke in die Skizze").is_some());
+        formen
+    };
+    let datei = ansicht(&paar.datei);
+    assert!(datei == ansicht(&paar.speicher));
+    let mut fremd = paar.speicher.clone();
+    fremd.bild = None;
+    assert!(datei != ansicht(&fremd));
+}
