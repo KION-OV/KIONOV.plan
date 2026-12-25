@@ -4,7 +4,7 @@ Stand 25. Dezember 2026 · Paket STR-07, Teil Stahl und Mauerwerk · nur synthet
 
 **Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die erwarteten Werte in den Tests sind damit bestätigt. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
-**Danach geändert:** Platz für den Stützenfuß im Fachstand. Die eigene Profildrehung aus `de22df0` ist wieder herausgenommen, es gilt die Fassung aus STR-11. Der zusammengeführte Stand ist noch nicht gebaut und nicht getestet.
+**Danach geändert:** Platz für den Stützenfuß im Fachstand. Die Profildrehung kommt aus STR-11 (`4e0d424`), die eigene Fassung aus `de22df0` ist herausgenommen. Die Typprüfung des zusammengeführten Stands mit Tests ist fehlerfrei und ohne Warnungen. Die sieben neuen Tests aus diesem Teil und die Tests aus STR-11 sind noch nicht gelaufen. Das übernimmt die Koordination.
 
 ## Was die Suche tut
 
@@ -129,7 +129,28 @@ Die Tests liegen in [bemessung/stahl/tests.rs](../../Tragwerk/src/bemessung/stah
 
 ## Stahlstützen mit 0° oder 180° Drehung
 
-Die Drehung kommt aus STR-11 (`Körper.profildrehung`). Bis zur Übernahme sperren diese Stützen den Lauf wie bisher.
+Diese Stützen rechnen jetzt mit. Das ist die Standardlage in PLAN. Das Feld `profildrehung` am Bauteil dreht die Stabachsen an einer Stelle, siehe [Modelluebergabe.md](../STR-11/Modelluebergabe.md). Steifigkeit, Schnittgrößen, Verformung und Nachweise verwenden damit dieselben gedrehten Achsen. Knicklängen, Kippen, Verformungsgrenzen und Schnittgrößen gelten in den Achsen des Profils.
+
+Die Nachweise für Stahl und Aluminium lesen nur Werte in diesen Achsen. Sie brauchen keine eigene Umrechnung.
+
+| Nachweis | Erwartetes Verhalten bei gedrehtem Profil | Test, Lauf offen |
+| --- | --- | --- |
+| Stahl kalt, Brand | rechnet, gleiche Ausnutzung wie beim liegenden Träger | 90°, hier |
+| Stützenfuß | rechnet, gleiche Plattendicke und Ausnutzung | 90° mit gedrehter Kopflast, hier |
+| Profilsuche | behält die Drehung, IPE 400 wird IPE 300 | 90°, hier |
+| Blechträger, Aluminium | rechnet, gleiche Ausnutzung | 90°, aus STR-11 |
+| Verbundträger | gesperrt, weil er liegende Träger verlangt. Eine Drehung ist nur bei lotrechten Stäben zulässig | beide Sperren, hier |
+
+Bis auf den Stützenfuß stellen die Vergleiche das vorhandene Beispiel samt Lasten und Lagern lotrecht auf und drehen es um 90°. In den Profilachsen bleibt die Aufgabe gleich, deshalb müssen die Ergebnisse übereinstimmen.
+
+**Handrechnung:** Kragstütze IPE 300, 3 m, 10 kN am Kopf in Welt-x, w = F L³ / (3 E I).
+
+| Lage | `profildrehung` | I | w | Fußmoment |
+| --- | ---: | ---: | ---: | --- |
+| Steg in Welt-x (90° in PLAN) | 0° | 8356 cm⁴ | 5,129 mm | 30 kNm um die starke Achse |
+| Steg in Welt-y (0° und 180° in PLAN) | 90° | 603,8 cm⁴ | 70,98 mm | 30 kNm um die schwache Achse |
+
+Anschluss und Ermüdung lesen ebenfalls Schnittgrößen in den gedrehten Achsen. Für sie gibt es keinen eigenen Test mit Drehung.
 
 ## Zusammenführung
 
