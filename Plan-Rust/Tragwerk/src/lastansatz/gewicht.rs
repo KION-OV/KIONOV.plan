@@ -24,15 +24,23 @@ fn wandaufbauten(p: &Plan) -> BTreeMap<String, Wandaufbau> {
         else {
             continue;
         };
-        let platte = if w["wood"] == true { "Holzfaser" } else { "Mineralwolle" };
-        let schichten = [("Außenputz", aussen), (platte, daemmung), ("Innenputz", innen)]
-            .into_iter()
-            .filter(|(_, d)| *d > 0.)
-            .map(|(stoff, dicke_mm)| Schicht {
-                stoff: stoff.into(),
-                dicke_mm,
-            })
-            .collect();
+        let platte = if w["wood"] == true {
+            "Holzfaser"
+        } else {
+            "Mineralwolle"
+        };
+        let schichten = [
+            ("Außenputz", aussen),
+            (platte, daemmung),
+            ("Innenputz", innen),
+        ]
+        .into_iter()
+        .filter(|(_, d)| *d > 0.)
+        .map(|(stoff, dicke_mm)| Schicht {
+            stoff: stoff.into(),
+            dicke_mm,
+        })
+        .collect();
         out.insert(token.clone(), Wandaufbau { schichten, kern });
     }
     out
@@ -245,8 +253,7 @@ impl Lauf<'_> {
         {
             return Err(format!("Tragende Platte {} fehlt.", g.platte));
         }
-        let zeilen =
-            crate::gebaeude::trennwand(self.p, t, w.wichte, G, &g.platte, g.mitte)?;
+        let zeilen = crate::gebaeude::trennwand(self.p, t, w.wichte, G, &g.platte, g.mitte)?;
         self.s.lasten.extend(zeilen);
         Ok(None)
     }
@@ -254,8 +261,15 @@ impl Lauf<'_> {
     /// das Volumen am Knoten zählt dadurch in beiden Bauteilen.
     pub(super) fn knoten(&mut self) {
         let mut summe = 0.;
-        for t in self.s.teile.iter().filter(|t| t.rolle == Rolle::Tragend && t.flaeche) {
-            let Some(i) = self.p.index(&t.id) else { continue };
+        for t in self
+            .s
+            .teile
+            .iter()
+            .filter(|t| t.rolle == Rolle::Tragend && t.flaeche)
+        {
+            let Some(i) = self.p.index(&t.id) else {
+                continue;
+            };
             let w = &self.p.teile[i];
             if w.art != "Wand" || w.hoehe <= 0. {
                 continue;

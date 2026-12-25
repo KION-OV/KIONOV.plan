@@ -207,7 +207,10 @@ pub(super) fn doppelt(s: &System, p: &Plan) -> Vec<(String, String)> {
             let namen: Vec<_> = h.iter().map(|h| h.name()).collect();
             (
                 format!("doppelt/{q}"),
-                format!("{q} · Gewicht ist mehrfach angesetzt: {}.", namen.join(", ")),
+                format!(
+                    "{q} · Gewicht ist mehrfach angesetzt: {}.",
+                    namen.join(", ")
+                ),
             )
         })
         .collect()

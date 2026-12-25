@@ -34,7 +34,9 @@ impl Lauf<'_> {
                 katalog.iter().find(|z| z.code == "H")?.punkt
             });
             let last = || -> R<Last> {
-                let q = wert.filter(|q| pos(*q)).ok_or("Mannlast mit Quelle angeben.")?;
+                let q = wert
+                    .filter(|q| pos(*q))
+                    .ok_or("Mannlast mit Quelle angeben.")?;
                 let t = self
                     .s
                     .teile
@@ -135,7 +137,11 @@ impl Lauf<'_> {
                     aktion: a.aktion,
                 };
                 let mut probe = huelle.clone();
-                *(if wind { &mut probe.wind } else { &mut probe.schnee }) = Some(g);
+                *(if wind {
+                    &mut probe.wind
+                } else {
+                    &mut probe.schnee
+                }) = Some(g);
                 // Jede Einwirkung einzeln prüfen, damit der Fehler zuordenbar bleibt.
                 Buch::aus_gebaeude(&self.s, self.p, &probe, &r.bilder)?;
                 Ok((r, probe))

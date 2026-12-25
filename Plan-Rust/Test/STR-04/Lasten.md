@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-04 · nur synthetische Daten
 
-**Prüfstand:** PRUEFSTAND
+**Prüfstand:** Typprüfung (`check --tests --offline -p tragwerk`) am 25. Dezember 2026 nach Übernahme von 58a0235 fehlerfrei und ohne Warnungen. Die Tests sind geschrieben und übersetzen, sind aber noch nicht gelaufen. Den Testlauf übernimmt die Koordination. Die Oberfläche wurde nicht angesehen.
 
 **Keine fachliche Freigabe.** Eine unabhängige Gegenprobe durch eine Tragwerksplanerin oder einen Tragwerksplaner ist offen.
 
@@ -15,7 +15,7 @@ Stand 25. Dezember 2026 · Paket STR-04 · nur synthetische Daten
 | `lastmodelle`, `wetter` | Schichten, Schnee, Wind, Stellungen, Kräftebilanz | erhält die Lastbilder der Gebäudehülle |
 | `gebaeudelasten` | Dachzonen für Schnee und Wind, ohne Verbindung zum Lastmodell | angeschlossen, Fassadenzonen A bis E ergänzt |
 
-Rechenverfahren, Kennwerte und Kombinationsregeln sind unverändert. Ergänzt ist in `wind.rs` die Verteilung der vorhandenen Druckbeiwerte A bis E auf die Wände.
+Rechenverfahren, Kennwerte und Kombinationsregeln sind unverändert. In `norm.rs` ist nur die Meldung über der Grenze von 512 genauer. Ergänzt ist in `wind.rs` die Verteilung der vorhandenen Druckbeiwerte A bis E auf die Wände.
 
 ## Umfang
 
@@ -102,7 +102,7 @@ Wand 4 × 3 m, Tragschicht 175 mm, außen 20 mm Putz und 160 mm Dämmung, innen 
 
 ## Tests
 
-Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.rs).
+Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.rs) und in [`norm.rs`](../../Tragwerk/src/norm.rs).
 
 | Test | Inhalt |
 | --- | --- |
@@ -113,22 +113,16 @@ Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.
 | `wandschichten_zaehlen_nur_ausserhalb_der_schale` | Schalendicke mit und ohne Schichten |
 | `schnee_und_wind_auf_dach_und_fassade` | Handrechnung, Ausschlüsse, Lastsumme gleich Lagersumme je Fall |
 | `oertlicher_schnee_in_oesterreich_und_fehlende_zone` | AT mit örtlichem Wert, fehlende Zone |
+| `norm::keine_kombination_ist_abgedeckt` | Nachweis an der vollständigen Menge, 73 Kombinationen |
+| `norm::grenze_nennt_die_volle_fallzahl` | 456 Fälle möglich, 1.096 gesperrt mit Zahl in der Meldung |
 | `zu_viele_kombinationen_sperren_den_ansatz` | 28 Fälle über der Grenze von 512, Sperre statt Auswahl |
 | `aenderung_macht_den_ansatz_veraltet` | Querschnitt, Last und PLAN-Revision |
 | `suchschritt_fuehrt_das_eigengewicht_nach` | Kopie für STR-18 |
 
 ## Grenzen
 
-- **Zahl der Kombinationen:** `norm` und Rechenkern nehmen zusammen höchstens 512 Basisfälle und Kombinationen auf. Vier Windrichtungen mit je zwei Außen- und zwei Innendruckstellungen ergeben 16 Windfälle. Darüber sperrt der Ansatz mit der Kennung `kombinationen`, es wird nichts weggelassen. Für ein übliches Haus mit zwei Nutzungskategorien reicht die Grenze nicht. Mit einem getrennten Skript nachgezählt für 6.10 in DE ohne Lagesicherheit:
-
-  | Einwirkungen | Fälle | Ergebnis |
-  | --- | --- | --- |
-  | 1 Nutzungskategorie, Schnee, 16 Wind | 456 | möglich |
-  | dazu Wartung auf dem Dach | 559 | gesperrt |
-  | 2 Nutzungskategorien, Schnee, 16 Wind | 1.096 | gesperrt |
-  | 2 Nutzungskategorien, Schnee, ohne Wind | 56 | möglich |
-
-  Die Grenze ist nicht geändert, weil sie den Rechenkern mit betrifft.
+- **Zahl der Kombinationen:** Rechenkern und `norm` nehmen zusammen höchstens 512 Basisfälle und Kombinationen auf. Ein übliches Haus mit zwei Nutzungskategorien braucht 1.096 und ist deshalb gesperrt. Warum nicht gekürzt wird, steht im nächsten Abschnitt.
+- **Mehrere Nutzungskategorien** gelten in `norm` als unabhängige Einwirkungen: Eine führt, die andere wirkt mit ψ0. Ob sie zusammen mit Wind und Schnee als eine gemeinsame Einwirkung anzusetzen sind (EN 1991-1-1, 3.3.1), ist fachlich zu klären. Die Fundstelle ist nicht am Normtext geprüft. Der bisherige Ansatz könnte dann auf der unsicheren Seite liegen.
 - **Wanddicke aus PLAN:** PLAN übergibt derzeit die Gesamtdicke samt Putz und Dämmung als Schalendicke. Das Eigengewicht rechnet dann die ganze Dicke mit der Wichte der Tragschicht. Die Vorschau nennt jede betroffene Wand.
 - **Wind in DE** ohne eigene Druckbeiwerte gilt nur für ein rechteckiges Einzelgebäude ohne Dachüberstand bis 15 m Höhe. Andere Formen und AT brauchen belegte Druckbeiwerte. Diese Grenze bestand schon in `gebaeudelasten`.
 - **Fassadenflächen ohne tragende Wand**, etwa Giebeldreiecke, Dachrand und Sockel, sowie Dachflächen ohne tragende Schale werden mit m² und kN genannt und nicht angesetzt. Sparren und Pfetten erhalten noch keine Flächenlast.
@@ -142,6 +136,26 @@ Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.
 - **AT:** Der Katalog enthält keine Zahlenwerte. Nutzlast, γ und ψ kommen aus belegten Projektangaben.
 - **Bestehendes Lastbuch:** Hat der Entwurf schon ein eigenes Lastbuch oder eigene Wetterbilder, wird nichts überschrieben. Der Ansatz bricht mit einer Meldung ab.
 
+## Warum keine Kombination entfällt
+
+**Regel:** Eine Kombination darf nur entfallen, wenn ihre Beiwerte in der konvexen Hülle der gebildeten Kombinationen derselben Art liegen. Dann liegt bei linearer Rechnung jede ihrer Schnittgrößen zwischen denen der gebildeten.
+
+**Ergebnis für 6.10 (DE):** Keine erfüllt die Regel. Zu jeder Kombination gibt es ein Schnittgrößenbild, das nur bei ihr sein Maximum hat: Die führende Einwirkung wirkt stark ungünstig, die begleitenden wirken schwach ungünstig, die fehlenden günstig. Ohne diese Kombination würde das Maximum unterschätzt.
+
+| Fall | Kombinationen | davon abgedeckt | mit Basisfällen |
+| --- | --- | --- | --- |
+| DE, 1 Nutzung, Schnee, 2 Wind | 73 | 0 | 78 |
+| DE, 1 Nutzung, Schnee, 16 Wind | 437 | 0 | 456 |
+| DE, 1 Nutzung, Schnee, 16 Wind, Wartung | 539 | 0 | 559, gesperrt |
+| DE, 2 Nutzungen, Schnee, 16 Wind | 1.076 | 0 | 1.096, gesperrt |
+| AT mit 6.10a/b, 2 Nutzungen, Schnee, 16 Wind | 1.348 | 136 | 1.368, gesperrt |
+
+In AT wären nur Kombinationen nach 6.10a mit günstigem G entbehrlich. Sie liegen zwischen Kombinationen nach 6.10b. Das gilt nicht mehr bei abhebenden Lagern oder Theorie II. Ordnung und reicht ohnehin nicht bis 512. Deshalb wird auch dort nichts weggelassen.
+
+`norm` bildet die Kombinationen unverändert. Über der Grenze zählt es weiter und nennt in der Meldung die nötige Zahl. Der Test `keine_kombination_ist_abgedeckt` führt den Nachweis an der vollständigen Menge mit 73 Kombinationen. Die größeren Fälle hat ein getrenntes Skript mit denselben Regeln geprüft.
+
+**Vorschlag:** Bei linearem Tragwerk nur die Basisfälle lösen, hier 20, und die Kombinationen daraus überlagern. Dann fällt nichts weg und die Gleichungen werden seltener gelöst. Das ändert den Rechenkern und die Ablage der Ergebnisse und braucht eine eigene Entscheidung. Die zweite Grenze von 3,2 Millionen Ergebnissen lässt bei 1.096 Fällen rund 2.900 Knoten und Elemente zu. Bei Kontakt oder Theorie II. Ordnung gilt die Überlagerung nicht.
+
 ## Zusammenspiel
 
 - **STR-11:** Freie Platten, Dachflächen und Kellerwände laufen über Kontur, Dicke und Rolle mit, ohne eigene Sonderfälle.
@@ -152,7 +166,7 @@ Die Tests stehen in [`lastansatz/tests.rs`](../../Tragwerk/src/lastansatz/tests.
       s.system = crate::lastansatz::nachfuehren(&start.system, &s.system, p)?;
   }
   ```
-- **Zusammenführung:** `git merge-tree` meldet mit den Zweigen STR-08 und STR-11 bis STR-18 keinen Konflikt (25. Dezember 2026). Das vergleicht nur Text. MERGEPRUEFUNG
+- **Zusammenführung:** Der Umzugszweig `feature/str-11-umzug-struct` (58a0235, darin STR-11, STR-13 und STR-17) ist ohne Konflikt übernommen. `git merge-tree` meldet auch mit den aktuellen Zweigen STR-07, STR-08, STR-12, STR-14, STR-15, STR-16 und STR-18 keinen Konflikt (25. Dezember 2026). Das vergleicht nur Text, die Typprüfung nach diesen Zusammenführungen ist offen.
 
 ## Nötige Änderungen an gesperrten Dateien
 

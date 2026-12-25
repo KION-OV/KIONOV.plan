@@ -111,7 +111,11 @@ impl Eingabe {
         wand: Option<f64>,
     ) -> R<(lastmanager::Nutzung, Fallansatz)> {
         let z = katalogzeile(&self.land, &n.code)?;
-        let quelle = if beleg(&n.beleg) { &n.beleg } else { &self.beleg };
+        let quelle = if beleg(&n.beleg) {
+            &n.beleg
+        } else {
+            &self.beleg
+        };
         let mut name = n.code.clone();
         if !n.klasse.is_empty() {
             name += &format!(" {}", n.klasse);
@@ -244,30 +248,29 @@ impl Lauf<'_> {
                 return false;
             }
             let wand = zuschlag.get(&q.geschoss).copied();
-            let ergebnis = self
-                .e
-                .regel_fuer(q, &r.geschoss)
-                .and_then(|n| {
-                    if n.code == "A1"
-                        && p.geschosse.get(q.geschoss).is_some_and(|g| g.licht > 1.8 + 1e-8)
-                    {
-                        return Err("A1 gilt nur bis 1,80 m lichter Höhe".into());
+            let ergebnis = self.e.regel_fuer(q, &r.geschoss).and_then(|n| {
+                if n.code == "A1"
+                    && p.geschosse
+                        .get(q.geschoss)
+                        .is_some_and(|g| g.licht > 1.8 + 1e-8)
+                {
+                    return Err("A1 gilt nur bis 1,80 m lichter Höhe".into());
+                }
+                if n.code == "D1" && q.flaeche > n.grenze.unwrap_or(50.) {
+                    return Err("D1 gilt nur bis zur angegebenen Verkaufsfläche".into());
+                }
+                let mit = wand.filter(|_| n.code.starts_with(['A', 'B', 'C', 'D']));
+                if wand.is_some() {
+                    if mit.is_some() {
+                        wirkt.insert(q.geschoss);
+                    } else {
+                        fehlt.insert(q.geschoss);
                     }
-                    if n.code == "D1" && q.flaeche > n.grenze.unwrap_or(50.) {
-                        return Err("D1 gilt nur bis zur angegebenen Verkaufsfläche".into());
-                    }
-                    let mit = wand.filter(|_| n.code.starts_with(['A', 'B', 'C', 'D']));
-                    if wand.is_some() {
-                        if mit.is_some() {
-                            wirkt.insert(q.geschoss);
-                        } else {
-                            fehlt.insert(q.geschoss);
-                        }
-                    }
-                    // Der Zuschlag kennt nur zwei Stufen, 3 und 5 kN/m.
-                    let stufe = mit.map(|w| if w <= 3. { 3. } else { 5. });
-                    self.e.klasse(&self.basis, &n, stufe)
-                });
+                }
+                // Der Zuschlag kennt nur zwei Stufen, 3 und 5 kN/m.
+                let stufe = mit.map(|w| if w <= 3. { 3. } else { 5. });
+                self.e.klasse(&self.basis, &n, stufe)
+            });
             r.begruendung = "Umfang und offene Punkte stehen im Lastansatz.".into();
             match ergebnis {
                 Ok((k, a)) => {

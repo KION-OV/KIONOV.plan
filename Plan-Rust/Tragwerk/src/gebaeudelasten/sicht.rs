@@ -57,8 +57,16 @@ impl Eingabe {
             w.projekt = true;
         }
         ui.indent("wind", |ui| {
-            belegfeld(ui, "Windzone, Geländekategorie und Windprofil", &mut w.beleg);
-            belegfeld(ui, "Grenzen für Torsion, Reibung und Dynamik", &mut w.grenzen);
+            belegfeld(
+                ui,
+                "Windzone, Geländekategorie und Windprofil",
+                &mut w.beleg,
+            );
+            belegfeld(
+                ui,
+                "Grenzen für Torsion, Reibung und Dynamik",
+                &mut w.grenzen,
+            );
             belegfeld(ui, "Öffnungen und Innendruck", &mut w.innenbeleg);
             if land == "DE" {
                 ui.checkbox(&mut w.projekt, "Eigene Druckbeiwerte");

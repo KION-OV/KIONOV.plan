@@ -140,7 +140,10 @@ impl Lauf<'_> {
                     l.id == t.id
                         && (l.modell.as_ref().is_some_and(|m| {
                             matches!(m.ansatz, crate::lastmodelle::Ansatz::Schichten { .. })
-                        }) || l.raum.as_ref().is_some_and(|r| r.art == Art::G && !l.eigengewicht)
+                        }) || l
+                            .raum
+                            .as_ref()
+                            .is_some_and(|r| r.art == Art::G && !l.eigengewicht)
                             || l.raum.is_none()
                                 && l.modell.is_none()
                                 && l.linie.is_none()
@@ -157,11 +160,7 @@ impl Lauf<'_> {
             }
         }
         for id in offen {
-            self.melden(
-                &id,
-                "Kein Boden- oder Dachaufbau angesetzt.".into(),
-                false,
-            );
+            self.melden(&id, "Kein Boden- oder Dachaufbau angesetzt.".into(), false);
         }
     }
 }
@@ -182,7 +181,10 @@ pub(crate) fn ansetzen(alt: &System, p: &Plan, e: &Eingabe) -> R<Vorschau> {
         ..Default::default()
     });
     if n.country != e.land || n.region != e.region || n.generation != 1 {
-        return Err("Land, Bundesland oder Normgeneration weichen von den vorhandenen Kombinationen ab.".into());
+        return Err(
+            "Land, Bundesland oder Normgeneration weichen von den vorhandenen Kombinationen ab."
+                .into(),
+        );
     }
     let basis = n.basis.clone();
     let bekannt: BTreeSet<String> = n.aktionen.keys().cloned().collect();
@@ -279,14 +281,13 @@ pub(crate) fn ansetzen(alt: &System, p: &Plan, e: &Eingabe) -> R<Vorschau> {
         }
     }
     zeilen.retain(|_, n| *n > 0);
-    let aktionen = l
-        .s
-        .norm
-        .iter()
-        .flat_map(|n| n.aktionen.keys())
-        .filter(|k| !bekannt.contains(*k))
-        .cloned()
-        .collect();
+    let aktionen =
+        l.s.norm
+            .iter()
+            .flat_map(|n| n.aktionen.keys())
+            .filter(|k| !bekannt.contains(*k))
+            .cloned()
+            .collect();
     let gesetzt =
         l.s.teile
             .iter()

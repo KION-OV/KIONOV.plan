@@ -185,7 +185,11 @@ impl Eingabe {
         if !beleg(&self.beleg) || !beleg(&self.regel) || !(1..=3).contains(&self.rc) {
             return Err("Projektgrundlage, Landesregel und Zuverlässigkeitsklasse angeben.".into());
         }
-        let fremd = if self.land == "DE" { "ÖNORM" } else { "DIN EN" };
+        let fremd = if self.land == "DE" {
+            "ÖNORM"
+        } else {
+            "DIN EN"
+        };
         if self.beleg.contains(fremd) || self.regel.contains(fremd) {
             return Err("Projektgrundlage und Land passen nicht zusammen.".into());
         }
@@ -253,7 +257,12 @@ impl Stand {
         self.offen
             .iter()
             .filter(|o| {
-                o.sperre || !self.eingabe.abgrenzung.get(&o.kennung).is_some_and(|t| beleg(t))
+                o.sperre
+                    || !self
+                        .eingabe
+                        .abgrenzung
+                        .get(&o.kennung)
+                        .is_some_and(|t| beleg(t))
             })
             .collect()
     }
@@ -280,7 +289,10 @@ pub(crate) fn bestaetigen(s: &mut System, p: &Plan, name: &str) -> R<()> {
 // STR-18 ruft die Funktion auf, sobald der Lauf Maße sucht.
 #[allow(dead_code)]
 pub(crate) fn nachfuehren(ausgang: &System, kopie: &System, p: &Plan) -> R<System> {
-    let a = ausgang.lastansatz.as_ref().ok_or("Kein Lastansatz übernommen.")?;
+    let a = ausgang
+        .lastansatz
+        .as_ref()
+        .ok_or("Kein Lastansatz übernommen.")?;
     if a.zustand(ausgang, p) != Zustand::Bestaetigt {
         return Err("Lastansatz des Ausgangsstands zuerst bestätigen.".into());
     }

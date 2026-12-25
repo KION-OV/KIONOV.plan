@@ -65,7 +65,12 @@ fn lager(orte: &[Punkt]) -> Vec<Lager> {
         .collect()
 }
 fn rechteck(x: [f64; 2], y: [f64; 2]) -> Vec<Punkt> {
-    vec![[x[0], y[0], 0.], [x[1], y[0], 0.], [x[1], y[1], 0.], [x[0], y[1], 0.]]
+    vec![
+        [x[0], y[0], 0.],
+        [x[1], y[0], 0.],
+        [x[1], y[1], 0.],
+        [x[0], y[1], 0.],
+    ]
 }
 /// Decke 6 × 4 m mit Loch 2 × 2 m, Bodenaufbau 15 + 60 + 30 mm, ein Raum und
 /// eine leichte Wand von 3 m Länge, 2,5 m Höhe und 115 mm Dicke.
@@ -128,9 +133,14 @@ fn eingabe() -> Eingabe {
         rc: 2,
         beleg: TEST.into(),
         querverteilung: Some(true),
-        stoffe: [("B", 25.), ("Belag", 22.), ("Estrich", 22.), ("Trittschalldämmung", 1.)]
-            .map(|(n, g)| (n.to_string(), stoff(g)))
-            .into(),
+        stoffe: [
+            ("B", 25.),
+            ("Belag", 22.),
+            ("Estrich", 22.),
+            ("Trittschalldämmung", 1.),
+        ]
+        .map(|(n, g)| (n.to_string(), stoff(g)))
+        .into(),
         trennwand: Trennwand {
             art: Wandart::Zuschlag,
             wichte: 10.,
@@ -167,11 +177,20 @@ fn oesterreich() -> Eingabe {
             ..eingabe().trennwand
         },
         faktoren: [
-            ("G", faktor("Ständig", "1", [Some(1.), Some(1.35)], [None; 3], None)),
+            (
+                "G",
+                faktor("Ständig", "1", [Some(1.), Some(1.35)], [None; 3], None),
+            ),
             ("A", faktor("A1", "1", [None, Some(1.5)], psi, None)),
             (
                 "S",
-                faktor("Schnee", "3", [None, Some(1.5)], [Some(0.5), Some(0.2), Some(0.)], None),
+                faktor(
+                    "Schnee",
+                    "3",
+                    [None, Some(1.5)],
+                    [Some(0.5), Some(0.2), Some(0.)],
+                    None,
+                ),
             ),
         ]
         .map(|(k, f)| (k.to_string(), f))
@@ -233,12 +252,7 @@ fn decke_mit_oeffnung_de_lastsumme_gleich_lagersumme() {
     let n = s.norm.as_ref().unwrap().bilden(&s).unwrap();
     let max = n
         .iter()
-        .map(|f| {
-            f.factors
-                .iter()
-                .map(|(k, x)| x * r[k][2])
-                .sum::<f64>()
-        })
+        .map(|f| f.factors.iter().map(|(k, x)| x * r[k][2]).sum::<f64>())
         .fold(0., f64::max);
     nah(max, 249.36);
 }
@@ -408,7 +422,12 @@ fn kasten() -> (Plan, System) {
     let wand = |id: &str, a: [f64; 2], b: [f64; 2]| {
         schale(
             id,
-            vec![[a[0], a[1], 0.], [b[0], b[1], 0.], [b[0], b[1], 3.], [a[0], a[1], 3.]],
+            vec![
+                [a[0], a[1], 0.],
+                [b[0], b[1], 0.],
+                [b[0], b[1], 3.],
+                [a[0], a[1], 3.],
+            ],
             0.2,
         )
     };
@@ -427,7 +446,10 @@ fn kasten() -> (Plan, System) {
     s.lager = lager(&[[0., 0., 0.], [10., 0., 0.], [10., 8., 0.], [0., 8., 0.]]);
     (p, s)
 }
-fn klima(schnee: serde_json::Value, wind: serde_json::Value) -> Box<crate::gebaeudelasten::Eingabe> {
+fn klima(
+    schnee: serde_json::Value,
+    wind: serde_json::Value,
+) -> Box<crate::gebaeudelasten::Eingabe> {
     let daecher = json!([{
         "id": "FREI-D", "name": "Dach", "form": "Flach", "z": 3.,
         "ring": [[0., 0.], [10., 0.], [10., 8.], [0., 8.]],
@@ -474,7 +496,11 @@ fn schnee_und_wind_auf_dach_und_fassade() {
     nah(-schnee.kraft[2], 0.8 * sk * 80.);
     // h/d = 0,3: cpe,D = 0,70667, cpe,E = −0,31333. Der Innendruck hebt sich auf.
     // Fx = 0,65 · (0,70667 + 0,31333) · 8 · 3 = 15,912 kN in Windrichtung.
-    let wind: Vec<_> = v.faelle.iter().filter(|f| f.fall.starts_with("W-XP")).collect();
+    let wind: Vec<_> = v
+        .faelle
+        .iter()
+        .filter(|f| f.fall.starts_with("W-XP"))
+        .collect();
     assert_eq!(wind.len(), 4);
     for f in &wind {
         nah(f.kraft[0], 15.912);
@@ -529,9 +555,17 @@ fn zu_viele_kombinationen_sperren_den_ansatz() {
     let v = ansetzen(&s, &p, &e).unwrap();
     let offen = &v.stand().offen;
     assert!(
-        offen.iter().any(|o| o.kennung == "kombinationen" && o.sperre),
+        offen
+            .iter()
+            .any(|o| o.kennung == "kombinationen" && o.sperre),
         "{offen:?}"
     );
+    let text = &offen
+        .iter()
+        .find(|o| o.kennung == "kombinationen")
+        .unwrap()
+        .text;
+    assert!(text.contains("keine Kombination weggelassen"), "{text}");
     assert_eq!(v.kombinationen, 0);
     // Alle Fälle bleiben sichtbar: G, Schnee, 16 Wind und 10 Wartung.
     assert_eq!(v.faelle.len(), 28);
@@ -556,10 +590,13 @@ fn oertlicher_schnee_in_oesterreich_und_fehlende_zone() {
     ));
     let v = ansetzen(&s, &p, &e).unwrap();
     let offen = kennungen(&v);
-    assert!(offen.contains("klima/wind") && !offen.contains("klima/schnee"), "{offen:?}");
+    assert!(
+        offen.contains("klima/wind") && !offen.contains("klima/schnee"),
+        "{offen:?}"
+    );
     let schnee = v.faelle.iter().find(|f| f.fall != G).unwrap();
     nah(-schnee.kraft[2], 2.1 * 0.8 * 80.); // 134,4 kN
-    // Ohne Zone und ohne sk entsteht keine Schneelast.
+                                            // Ohne Zone und ohne sk entsteht keine Schneelast.
     let mut e = eingabe();
     e.klima = Some(klima(
         json!({"beleg": TEST, "daecher": {"FREI-D": {"beleg": TEST}}}),
@@ -598,7 +635,11 @@ fn wandschichten_zaehlen_nur_ausserhalb_der_schale() {
     s.teile = vec![schale("item/1", kontur, 0.175)];
     s.lager = lager(&[[0., 0., 0.], [4., 0., 0.]]);
     let mut e = eingabe();
-    for (n, g) in [("Außenputz", 18.), ("Mineralwolle", 1.5), ("Innenputz", 18.)] {
+    for (n, g) in [
+        ("Außenputz", 18.),
+        ("Mineralwolle", 1.5),
+        ("Innenputz", 18.),
+    ] {
         e.stoffe.insert(n.into(), stoff(g));
     }
     let v = ansetzen(&s, &p, &e).unwrap();

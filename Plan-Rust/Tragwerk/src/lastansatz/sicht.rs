@@ -107,9 +107,10 @@ impl Sicht {
                 ui,
                 "Veraltet. Modell oder Lasten haben sich seit der Bestätigung geändert.",
             ),
-            Zustand::Unbestaetigt => {
-                warnung(ui, "Noch nicht bestätigt. Bis dahin ist kein Rechenlauf möglich.")
-            }
+            Zustand::Unbestaetigt => warnung(
+                ui,
+                "Noch nicht bestätigt. Bis dahin ist kein Rechenlauf möglich.",
+            ),
         }
         let vorher = a.eingabe.abgrenzung.clone();
         for o in &a.offen {
@@ -150,7 +151,10 @@ impl Sicht {
                 );
             }
         }
-        if ui.small_button("Verknüpfung lösen, Lasten behalten").clicked() {
+        if ui
+            .small_button("Verknüpfung lösen, Lasten behalten")
+            .clicked()
+        {
             loesen(s);
         }
         ui.separator();
@@ -166,7 +170,11 @@ impl Sicht {
         );
         text(ui, "Stichtag (JJJJ-MM-TT)", &mut e.datum);
         text(ui, "Eingeführte Landesregel", &mut e.regel);
-        belegfeld(ui, "Projektgrundlage mit Ausgabe und Abschnitt", &mut e.beleg);
+        belegfeld(
+            ui,
+            "Projektgrundlage mit Ausgabe und Abschnitt",
+            &mut e.beleg,
+        );
         ui.horizontal(|ui| {
             ui.label("Zuverlässigkeitsklasse");
             for rc in 1..=3 {
@@ -201,7 +209,11 @@ impl Sicht {
         }
     }
     fn stoffe(&mut self, ui: &mut Ui, e: &mut Eingabe, s: &System) {
-        for t in s.teile.iter().filter(|t| t.rolle == Rolle::Tragend && t.wichte.is_none()) {
+        for t in s
+            .teile
+            .iter()
+            .filter(|t| t.rolle == Rolle::Tragend && t.wichte.is_none())
+        {
             e.stoffe.entry(t.material.clone()).or_default();
         }
         for (name, g) in &mut e.stoffe {
@@ -229,7 +241,13 @@ fn nutzungen(ui: &mut Ui, e: &mut Eingabe, p: &Plan) {
     let mut weg = None;
     for (i, n) in e.nutzungen.iter_mut().enumerate() {
         ui.push_id(i, |ui| {
-            aussuchen(ui, "Nutzung", &mut n.nutzung, namen.iter().copied(), "wählen");
+            aussuchen(
+                ui,
+                "Nutzung",
+                &mut n.nutzung,
+                namen.iter().copied(),
+                "wählen",
+            );
             aussuchen(
                 ui,
                 "Geschoss",
@@ -369,35 +387,50 @@ fn tabelle(ui: &mut Ui, v: &Vorschau, wahl: &mut Option<String>) {
     });
 }
 fn fall(ui: &mut Ui, v: &Vorschau, f: &Fallbild, wahl: &mut Option<String>) {
-    let titel = format!("{} · {:?} {} · {} kN", f.fall, f.art, f.kategorie, kraft(f.kraft));
-    egui::CollapsingHeader::new(titel).id_salt(&f.fall).show(ui, |ui| {
-        if !f.getrennt.is_empty() {
-            let andere: Vec<_> = f.getrennt.iter().map(String::as_str).collect();
-            ui.small(format!("Nie gleichzeitig mit: {}", andere.join(", ")));
-        }
-        ui.label(format!("Belastete Fläche {} m²", kn(f.flaeche)));
-        egui::ScrollArea::horizontal().show(ui, |ui| {
-            egui::Grid::new(&f.fall).striped(true).show(ui, |ui| {
-                for k in ["Herkunft", "Quelle", "Bauteil", "Menge", "Wert", "Summe in kN"] {
-                    ui.strong(k);
-                }
-                ui.end_row();
-                for z in v.zeilen.iter().filter(|z| z.fall == f.fall) {
-                    ui.label(z.herkunft.name());
-                    ui.label(&z.quelle);
-                    if ui.link(&z.empfaenger).clicked() {
-                        *wahl = Some(z.empfaenger.clone());
+    let titel = format!(
+        "{} · {:?} {} · {} kN",
+        f.fall,
+        f.art,
+        f.kategorie,
+        kraft(f.kraft)
+    );
+    egui::CollapsingHeader::new(titel)
+        .id_salt(&f.fall)
+        .show(ui, |ui| {
+            if !f.getrennt.is_empty() {
+                let andere: Vec<_> = f.getrennt.iter().map(String::as_str).collect();
+                ui.small(format!("Nie gleichzeitig mit: {}", andere.join(", ")));
+            }
+            ui.label(format!("Belastete Fläche {} m²", kn(f.flaeche)));
+            egui::ScrollArea::horizontal().show(ui, |ui| {
+                egui::Grid::new(&f.fall).striped(true).show(ui, |ui| {
+                    for k in [
+                        "Herkunft",
+                        "Quelle",
+                        "Bauteil",
+                        "Menge",
+                        "Wert",
+                        "Summe in kN",
+                    ] {
+                        ui.strong(k);
                     }
-                    ui.label(format!("{} {}", kn(z.bezug), z.einheit));
-                    ui.label(kn(z.wert));
-                    ui.label(kraft(z.kraft));
                     ui.end_row();
-                }
+                    for z in v.zeilen.iter().filter(|z| z.fall == f.fall) {
+                        ui.label(z.herkunft.name());
+                        ui.label(&z.quelle);
+                        if ui.link(&z.empfaenger).clicked() {
+                            *wahl = Some(z.empfaenger.clone());
+                        }
+                        ui.label(format!("{} {}", kn(z.bezug), z.einheit));
+                        ui.label(kn(z.wert));
+                        ui.label(kraft(z.kraft));
+                        ui.end_row();
+                    }
+                });
             });
+            ui.strong("Lastabtrag, erste Station");
+            for (id, k) in &f.empfaenger {
+                ui.label(format!("{id} · {} kN", kraft(*k)));
+            }
         });
-        ui.strong("Lastabtrag, erste Station");
-        for (id, k) in &f.empfaenger {
-            ui.label(format!("{id} · {} kN", kraft(*k)));
-        }
-    });
 }

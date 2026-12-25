@@ -51,17 +51,25 @@ struct Rechteck {
 impl Rechteck {
     fn neu(g: &Geometrie, ecken: &[Punkt; 4], werte: [f64; 2]) -> R<Option<Self>> {
         let q = ecken.map(|p| g.xy(p));
-        let rand = |i: usize, f: fn(f64, f64) -> f64| q[1..].iter().fold(q[0][i], |a, p| f(a, p[i]));
+        let rand =
+            |i: usize, f: fn(f64, f64) -> f64| q[1..].iter().fold(q[0][i], |a, p| f(a, p[i]));
         let mut von = [rand(0, f64::min), rand(1, f64::min)];
         let mut bis = [rand(0, f64::max), rand(1, f64::max)];
-        if q.iter().any(|p| {
-            (0..2).any(|i| (p[i] - von[i]).abs() > 1e-6 && (p[i] - bis[i]).abs() > 1e-6)
-        }) {
-            return Err("Lastfeld liegt schräg zu den Achsen der Fläche. Einzelnes Lastbild anlegen.".into());
+        if q.iter()
+            .any(|p| (0..2).any(|i| (p[i] - von[i]).abs() > 1e-6 && (p[i] - bis[i]).abs() > 1e-6))
+        {
+            return Err(
+                "Lastfeld liegt schräg zu den Achsen der Fläche. Einzelnes Lastbild anlegen."
+                    .into(),
+            );
         }
         let d: [f64; 2] = std::array::from_fn(|i| q[1][i] - q[0][i]);
         let k = usize::from(d[1].abs() > d[0].abs());
-        let [a, b] = if d[k] < 0. { [werte[1], werte[0]] } else { werte };
+        let [a, b] = if d[k] < 0. {
+            [werte[1], werte[0]]
+        } else {
+            werte
+        };
         let (l0, l1) = (von[k], bis[k]);
         let dim = g.dimension();
         for i in 0..2 {

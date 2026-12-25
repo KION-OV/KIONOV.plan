@@ -88,7 +88,10 @@ impl Eingabe {
         };
         let mut decken = vec![];
         for t in s.teile.iter().filter(|t| {
-            t.flaeche && t.rolle == Rolle::Tragend && !t.gesperrt && geometrie::Wand::lesen(t).is_none()
+            t.flaeche
+                && t.rolle == Rolle::Tragend
+                && !t.gesperrt
+                && geometrie::Wand::lesen(t).is_none()
         }) {
             let Ok(platte) = Platte::neu(t) else { continue };
             let umriss = Gebiet::neu(&platte.grundriss())?;
@@ -240,7 +243,12 @@ fn teilen(f: &Feld, decken: &[Decke]) -> Vec<([Punkt; 4], [f64; 2], f64)> {
     for r in &rs {
         for t in &ts {
             out.push((
-                [ort(r[0], t[0]), ort(r[1], t[0]), ort(r[1], t[1]), ort(r[0], t[1])],
+                [
+                    ort(r[0], t[0]),
+                    ort(r[1], t[0]),
+                    ort(r[1], t[1]),
+                    ort(r[0], t[1]),
+                ],
                 [wert(r[0]), wert(r[1])],
                 geometrie::laenge(*r) * geometrie::laenge(*t),
             ));
