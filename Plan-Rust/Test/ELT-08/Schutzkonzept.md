@@ -1,6 +1,6 @@
 # ELT-08 · Schutzkonzept
 
-Bericht vom 24. Dezember 2026. **Tests geschrieben. Typprüfung und Testlauf in der Koordination offen.** Das Paket baut auf [ELT-06](../ELT-06/Spannungsfall.md) und [ELT-07](../ELT-07/Kurzschluss.md) auf.
+Bericht vom 24. Dezember 2026. **Typprüfung und Tests am 25. Dezember 2026 bestanden.** Alle 15 Tests dieses Pakets laufen durch, Einzelheiten stehen unter [Prüflauf](#prüflauf). Das Paket baut auf [ELT-06](../ELT-06/Spannungsfall.md) und [ELT-07](../ELT-07/Kurzschluss.md) auf.
 
 ## Umfang
 
@@ -82,9 +82,25 @@ Mit einem Hauptverteiler davor (Netz 10 + j20 mΩ) fließen am Einbauort der Zul
 
 Der Klicktest aus ELT-07 öffnet jetzt zuerst die Gruppe „Kurzschluss“.
 
+## Prüflauf
+
+Stand vom 25. Dezember 2026, gemeinsam für ELT-06 bis ELT-08. Nicht optimierter Build unter Windows mit der GNU-Toolchain.
+
+- **Typprüfung:** `cargo check --tests` für `kionov-plan` ohne Fehler, keine Warnung im Elektrocode.
+- **Tests von `kionov-plan`:** 1.926 bestanden, 0 fehlgeschlagen, 70 übersprungen. Übersprungen sind vor allem Tests, die Sprachmodelle oder kostenpflichtige Dienste brauchen.
+- **Elektro:** alle 71 Tests bestanden, davon 43 aus ELT-06 bis ELT-08.
+- **Stapelgröße:** Der Lauf brauchte `RUST_MIN_STACK=33554432`. Ohne diese Angabe brach `aufmass::belege::tests::eigene_korrektur_und_ki_original_getrennt` mit einem Stapelüberlauf ab. Die Ursache ist nicht untersucht.
+- **Nicht gelaufen:** der optimierte Build (`--release`) und die Tests der übrigen Pakete im Arbeitsbereich.
+
+Der erste Lauf fand drei Fehler in Klicktests und einen in der Ansicht:
+
+- Der Test zum Ende des längsten Wegs nannte die falsche Leuchte. Nach der Handliste aus ELT-05 liegt sie bei (1,80 | 6,375).
+- Zwei Tests klickten auf Felder unterhalb des sichtbaren Bereichs. Sie rollen jetzt wie im echten Ablauf dorthin.
+- Die Felder für Querschnitt und Belastbarkeit einer Stufe waren zu schmal für ihren Hinweistext. Sie stehen jetzt untereinander und sind breiter.
+
 ## Offene Punkte
 
-1. Typprüfung, Testlauf und Sichtprüfung der Ansicht.
+1. Sichtprüfung der Ansicht im laufenden Programm.
 2. Fachliche Gegenprobe durch eine Elektrofachkraft.
 3. Freigabe mit Regelstand verbinden und speichern.
 4. Zuleitungen zwischen Verteilern als eigene Leitung.

@@ -648,20 +648,18 @@ fn belastbarkeit(e: &mut Editor, ui: &mut Ui, nr: u16, k: &Stromkreis, folge: &m
     }
     let (flaeche, f) = &mut e.felder.stufe;
     ui.push_id("elektro.stufe", |ui| {
-        ui.horizontal(|ui| {
-            ui.add(
-                TextEdit::singleline(flaeche)
-                    .char_limit(12)
-                    .desired_width(120.)
-                    .hint_text("Querschnitt in mm²"),
-            );
-            ui.add(
-                TextEdit::singleline(&mut f.text)
-                    .char_limit(12)
-                    .desired_width(120.)
-                    .hint_text("Belastbarkeit in A"),
-            );
-        });
+        ui.add(
+            TextEdit::singleline(flaeche)
+                .char_limit(12)
+                .desired_width(170.)
+                .hint_text("Querschnitt in mm²"),
+        );
+        ui.add(
+            TextEdit::singleline(&mut f.text)
+                .char_limit(12)
+                .desired_width(170.)
+                .hint_text("Belastbarkeit in A"),
+        );
         quellenfelder(ui, &mut f.quelle, &mut f.stand);
         let mm2 = querschnitt(flaeche);
         let strom = zahlwert(&f.text).filter(|v| *v > 0.);

@@ -599,9 +599,38 @@ pub(super) fn klick(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &st
     bild(c, p, size, vec![]);
 }
 
-/// In das Feld mit diesem Hinweistext klicken und schreiben.
+/// Mit dem Mausrad durch die Eigenschaften rollen, bis der Text ganz sichtbar
+/// ist. Sie stehen am rechten Rand des Bereichs.
+pub(super) fn rolle(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &str) {
+    let feld = crate::bereich::feld(c);
+    let zeiger = egui::pos2(feld.right() - 170., feld.center().y);
+    // Zuerst ganz nach oben, danach schrittweise abwärts.
+    for delta in std::iter::once(4000.).chain([-60.; 40]) {
+        if ort(c, p, size, text).is_some() {
+            return;
+        }
+        let rad = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., delta),
+            modifiers: egui::Modifiers::NONE,
+        };
+        bild(c, p, size, vec![egui::Event::PointerMoved(zeiger), rad]);
+        // Das Rollen läuft über mehrere Bilder aus.
+        for _ in 0..20 {
+            bild(c, p, size, vec![]);
+        }
+    }
+    panic!("Auch nach dem Rollen nicht sichtbar · {text}");
+}
+/// Zum Text rollen und ihn anklicken.
+pub(super) fn rollklick(c: &egui::Context, p: &mut Plan, size: egui::Vec2, text: &str) {
+    rolle(c, p, size, text);
+    klick(c, p, size, text);
+}
+
+/// Zum Feld mit diesem Hinweistext rollen, hineinklicken und schreiben.
 pub(super) fn tippe(c: &egui::Context, p: &mut Plan, size: egui::Vec2, hinweis: &str, text: &str) {
-    klick(c, p, size, hinweis);
+    rollklick(c, p, size, hinweis);
     bild(c, p, size, vec![egui::Event::Text(text.into())]);
 }
 

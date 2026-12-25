@@ -5,7 +5,7 @@ use super::bemessungstests::*;
 use super::kennwert::{Kennwert, KURZSCHLUSS};
 use super::kurzschluss::{self, lies, schritt, strom};
 use super::nachweis::{Nachweis, Pruefung};
-use super::tests::{haus, klick, nah, ort, referenz, tippe, REIHUM};
+use super::tests::{haus, klick, nah, referenz, rolle, rollklick, tippe, REIHUM};
 use super::*;
 use crate::rechnung::reproduziere;
 use eframe::egui;
@@ -373,11 +373,11 @@ fn netzimpedanz_ueber_echte_klicks() {
         QUELLE,
     );
     tippe(&c, &mut p, size, "Stand oder Ausgabe", "Probe 1");
-    klick(&c, &mut p, size, "Ansetzen");
+    rollklick(&c, &mut p, size, "Ansetzen");
     assert_eq!(
         p.elektro.entwurf.verteiler[&1].bemessung.kennwerte[&Kennwert::NetzwiderstandMin],
         beleg(30.)
     );
     klick(&c, &mut p, size, "    E-01  Licht UG");
-    assert!(ort(&c, &mut p, size, STROEME).is_some());
+    rolle(&c, &mut p, size, STROEME);
 }
