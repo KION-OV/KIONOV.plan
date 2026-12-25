@@ -4,7 +4,7 @@ Stand 25. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkun
 
 **Im reinen Umzugsstand sind alle 58 Fälle gleich.** STRUCT `278eefb` und die Bibliothek `86802bf` liefern dieselben 2 366 730 Zahlen, ohne Toleranz verglichen. Ein zweiter Lauf ergab dasselbe.
 
-**Im zusammengeführten Stand `1470aed` weicht keine verglichene Zahl ab.** 51 Fälle unterscheiden sich nur durch ein neues Textfeld. Die beiden Fälle zum Referenzhaus lehnt er wie erwartet ab, dort wurden hier keine Zahlen verglichen. Einzelheiten stehen unter [Ergebnis im zusammengeführten Stand](#ergebnis-im-zusammengeführten-stand).
+**Im zusammengeführten Stand `8ac9b7b` nach der zweiten Bemessungsrunde weicht keine verglichene Zahl ab.** 51 Fälle unterscheiden sich nur durch ein neues Textfeld. Die beiden Fälle zum Referenzhaus lehnt er wie erwartet ab, dort wurden hier keine Zahlen verglichen. Einzelheiten stehen unter [Ergebnis im zusammengeführten Stand](#ergebnis-im-zusammengeführten-stand).
 
 ## Was sich geändert hat
 
@@ -96,7 +96,14 @@ Gleiche Zahlen belegen den Umzug. Sie sind kein fachlicher Nachweis der Rechenve
 
 ## Ergebnis im zusammengeführten Stand
 
-Lauf vom 25. Dezember 2026 gegen dasselbe Programm von STRUCT. Das Prüfprogramm hat die Koordination aus `1470aed` gebaut, SHA-256 `1b2214e9cdcffcd3e58327e1d8dca33434ce9c6d8eded465a8103826001039c3`. Ein zweiter Lauf lieferte dieselben Dateien.
+Zwei Läufe am 25. Dezember 2026 gegen dasselbe Programm von STRUCT. Beide Prüfprogramme hat die Koordination gebaut.
+
+| Stand | Prüfprogramm, SHA-256 | Gleich | Abweichend | Abgelehnt wie erwartet |
+| --- | --- | ---: | ---: | ---: |
+| `1470aed` | `1b2214e9cdcffcd3e58327e1d8dca33434ce9c6d8eded465a8103826001039c3` | 56 | 0 | 2 |
+| `8ac9b7b`, zweite Bemessungsrunde | `fec9bdd5a62cfd8b568261fee79f3814618f01db7a0095f54bfdc19e68818d76` | 56 | 0 | 2 |
+
+**Die zweite Runde ändert in diesen Fällen nichts.** Alle Ergebnisdateien beider Stände sind Byte für Byte gleich. Die folgende Aufteilung gilt deshalb für beide.
 
 | | Fälle |
 | --- | ---: |
@@ -111,14 +118,16 @@ Verglichen wurden 1 931 360 Zahlen ohne Toleranz. Die übrigen 435 370 des erste
 | 51 Fälle: das zweite Gebäude und alle Fachentwürfe | `caseMethod` fehlt in STRUCT, im Tragwerk steht etwa „12 Fälle einzeln direkt gelöst“ | STR-04 (`ab0e7d3`) nennt das Rechenverfahren in den Rechendaten und im Bericht | Zusätzliche Angabe. Ohne dieses Feld stimmen die Ausgaben überein. |
 | Referenzhaus DE und AT | „koerper/K-18f178d8761ddfa4-278c-518 fehlt in der Bilanz“ | STR-11 liest vier weitere Teile, der Entwurf kennt sie nicht | Erwartet, siehe [Referenzhaus](#referenzhaus-im-zusammengeführten-stand). |
 
-Beide Unterschiede stehen namentlich in [Faelle.json](Faelle.json). Das Werkzeug meldet damit 56 gleiche Fälle, davon 51 mit dem zugelassenen Textfeld, zwei erwartete Ablehnungen und keinen Fehler. Am Rechenkern und an den Entwürfen wurde nichts angepasst.
+Beide Unterschiede stehen namentlich in [Faelle.json](Faelle.json). Das Werkzeug meldet damit 56 gleiche Fälle, davon 51 mit dem zugelassenen Textfeld, zwei erwartete Ablehnungen und keinen Fehler. Für den Vergleich wurde weder am Rechenkern noch an den Entwürfen etwas angepasst.
 
-**Was der Lauf nicht zeigt.** Die Fälle berühren die neuen Verfahren nicht:
+**Was der Lauf nicht zeigt.** Die Fälle berühren die neuen Verfahren nicht. Gleiche Zahlen heißen hier: Vorhandene Entwürfe rechnen unverändert.
 
+- Kein Entwurf dreht ein Profil. Die 18 Entwürfe mit Stahlprofil rechnen mit 0°, dort gelten die bisherigen Achsen.
+- Kein Entwurf nutzt den Lastansatz.
 - Die lineare Überlagerung aus STR-04 beginnt erst über 512 Fällen. Der größte Entwurf hat 44, alle wurden einzeln gelöst.
 - Kein Entwurf kennzeichnet Einwirkungen mit `nutzlast`.
-- Querkraft im Abstand d und Endhaken gehören zur Bewehrung der Fundamente. Deren Ergebnisse erfasst der Vergleich nicht.
-- Die Suchen und Vorschläge für die Bemessung laufen hier nicht.
+- Horizontalkraft am Fuß, Querkraft im Abstand d und Endhaken gehören zur Bewehrung der Fundamente. Deren Ergebnisse erfasst der Vergleich nicht.
+- Der Bemessungslauf mit seinen Suchen und Vorschlägen läuft hier nicht.
 
 Für diese Teile gelten die Tests ihrer Pakete.
 
@@ -132,9 +141,13 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 
 - Typprüfung `-p tragwerk -p kionov-plan --tests` ohne Fehler. Fünf Warnungen zu ungenutztem Code liegen in Dateien von PLAN, die dieses Paket nicht ändert.
 - Selbsttest des Werkzeugs: Er erkennt geänderte, fehlende und zusätzliche Werte, vertauschte Typen und Abweichungen in der letzten Stelle.
-- Gegenprobe zu den zugelassenen Unterschieden mit den gespeicherten Ergebnissen aus `1470aed`: In sechs Fällen wurde je eine Stelle geändert, und alle sechs fielen auf. Geändert wurden eine Verschiebung in der letzten Stelle, `caseMethod` als Zahl, `caseMethod` an anderer Stelle, ein fehlendes `caseMethod`, ein weiteres Textfeld und ein gelöschtes Feld. Ohne Änderung meldet das Werkzeug keinen Fehler.
+- Gegenprobe mit den gespeicherten Ergebnissen aus `8ac9b7b`: In acht Fällen wurde je eine Stelle geändert, und alle acht fielen auf. Ohne Änderung meldet das Werkzeug keinen Fehler. Geändert wurden:
+  - eine Verschiebung in der letzten Stelle
+  - `caseMethod` als Zahl, an anderer Stelle und fehlend
+  - ein weiteres Textfeld und ein gelöschtes Feld
+  - beim Referenzhaus eine andere Meldung und ein Ergebnis statt der Ablehnung
 - Probelauf des Werkzeugs mit einem Ersatzprogramm, das nichts rechnet: Eine künstliche Abweichung von 10⁻⁹ in einem Fall wurde gefunden.
-- Quelltextvergleich mit STRUCT `278eefb`: Außerhalb von Einstieg und Einbau weichen nur `app.rs`, `arbeit.rs`, `gebaeude.rs`, `kplan.rs`, `norm.rs` und `plan.rs` ab. In den Rechenverfahren wurde keine Änderung gefunden.
+- Quelltextvergleich des reinen Umzugsstands mit STRUCT `278eefb`: Außerhalb von Einstieg und Einbau weichen nur `app.rs`, `arbeit.rs`, `gebaeude.rs`, `kplan.rs`, `norm.rs` und `plan.rs` ab. In den Rechenverfahren wurde keine Änderung gefunden.
 
 ## Entscheidungen
 
@@ -169,7 +182,7 @@ Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusamme
 
 ## Offen
 
-1. Die Tests zum Referenzhaus und zum Probelauf führt die Koordination aus. Ihr Ergebnis gehört nicht zu diesem Lauf.
+1. Die Zahlen des Referenzhauses prüft dieser Vergleich nicht. Nach Angabe der Koordination sind die fünf Tests in `Tragwerk/tests/referenzhaus.rs` bestanden, siehe [Bemessungslauf](../STR-18/Bemessungslauf.md).
 2. Stahlprofile sind in den Fällen „Stahl“, „Stahlanschluss“ und „Blechträger“ bemessen. Für die sechs gesperrten Stellen braucht es keinen neuen Entwurf.
 3. Ohne eigenen Fall sind Kaltprofile, Holztafeln, Brettsperrholz, Lastmanager, Wind und Schnee, das Ersatzkraftverfahren, Linienlager und automatische Netzfolgen. Holztafeln und Brettsperrholz brauchen eine PLAN-Datei und lassen sich über `--faelle` ergänzen.
 4. Bewehrung und Holzwerk haben eigene Ergebnisse. Der Vergleich der Rechendaten erfasst sie nicht.
