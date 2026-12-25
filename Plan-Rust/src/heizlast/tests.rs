@@ -413,6 +413,7 @@ fn luftplan(f: &Fall, abluft: f64, menge: Option<Sollwert>) -> Lueftung {
             (f.rechts.clone(), raum("Rechts", 0., abluft)),
         ]),
         wege: BTreeMap::from([(1, weg)]),
+        ..Lueftung::default()
     };
     l.pruefe().unwrap();
     l
