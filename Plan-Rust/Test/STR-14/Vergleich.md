@@ -2,7 +2,9 @@
 
 Stand 25. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkunft.md) aus KIONOV.struct `278eefb` · Ausgangsstand PLAN `098c401`
 
-**Alle 58 Fälle sind gleich.** STRUCT `278eefb` und die Bibliothek im reinen Umzugsstand `86802bf` liefern dieselben 2 366 730 Zahlen, ohne Toleranz verglichen. Ein zweiter Lauf ergab dasselbe. Der zusammengeführte Stand mit STR-11 ist typgeprüft, aber noch nicht verglichen. Die Tests dafür sind geschrieben und noch nicht gelaufen.
+**Im reinen Umzugsstand sind alle 58 Fälle gleich.** STRUCT `278eefb` und die Bibliothek `86802bf` liefern dieselben 2 366 730 Zahlen, ohne Toleranz verglichen. Ein zweiter Lauf ergab dasselbe.
+
+**Im zusammengeführten Stand `1470aed` weicht keine verglichene Zahl ab.** 51 Fälle unterscheiden sich nur durch ein neues Textfeld. Die beiden Fälle zum Referenzhaus lehnt er wie erwartet ab, dort wurden hier keine Zahlen verglichen. Einzelheiten stehen unter [Ergebnis im zusammengeführten Stand](#ergebnis-im-zusammengeführten-stand).
 
 ## Was sich geändert hat
 
@@ -66,7 +68,9 @@ Die Liste zugelassener Abweichungen in [Faelle.json](Faelle.json) ist leer. Nach
 
 **Sperren beachten.** Ein Fach kann statt eines Ergebnisses einen Grund nennen, etwa weil eine Bestätigung zu einem älteren Rechenstand gehört. Sind beide Programme gleich gesperrt, ist der Fall gleich, das Fach aber nicht oder nur zum Teil gerechnet. Das Werkzeug zählt solche Fälle und nennt die Gründe.
 
-## Ergebnis vom 25. Dezember 2026
+## Ergebnis im reinen Umzugsstand
+
+Lauf vom 25. Dezember 2026.
 
 Beide Programme wurden auf demselben Rechner aus sauberen Quellständen gebaut, STRUCT ohne jede Änderung.
 
@@ -81,6 +85,34 @@ In allen 49 Fachentwürfen hat das jeweilige Fach gerechnet. Die sechs Sperren s
 Beim ersten Lauf zählte das Werkzeug auch die Pfahlgruppen als gesperrt. Dort heißt ein Eingabefeld „block“. Übernommene Eingaben zählen jetzt nicht mehr.
 
 Gleiche Zahlen belegen den Umzug. Sie sind kein fachlicher Nachweis der Rechenverfahren.
+
+## Ergebnis im zusammengeführten Stand
+
+Lauf vom 25. Dezember 2026 gegen dasselbe Programm von STRUCT. Das Prüfprogramm hat die Koordination aus `1470aed` gebaut, SHA-256 `1b2214e9cdcffcd3e58327e1d8dca33434ce9c6d8eded465a8103826001039c3`. Ein zweiter Lauf lieferte dieselben Dateien.
+
+| | Fälle |
+| --- | ---: |
+| Ohne Unterschied: vier Fälle zum Testbau P27 und die Gegenprobe | 5 |
+| Zahlen gleich, ein zusätzliches Textfeld | 51 |
+| Vom Tragwerk abgelehnt | 2 |
+
+Verglichen wurden 1 931 360 Zahlen ohne Toleranz. Die übrigen 435 370 des ersten Laufs gehören zum Referenzhaus. Die sechs Sperren sind unverändert.
+
+| Fall | Wert | Ursache | Bewertung |
+| --- | --- | --- | --- |
+| 51 Fälle: das zweite Gebäude und alle Fachentwürfe | `caseMethod` fehlt in STRUCT, im Tragwerk steht etwa „12 Fälle einzeln direkt gelöst“ | STR-04 (`ab0e7d3`) nennt das Rechenverfahren in den Rechendaten und im Bericht | Zusätzliche Angabe. Ohne dieses Feld stimmen die Ausgaben überein. |
+| Referenzhaus DE und AT | „koerper/K-18f178d8761ddfa4-278c-518 fehlt in der Bilanz“ | STR-11 liest vier weitere Teile, der Entwurf kennt sie nicht | Erwartet, siehe [Referenzhaus](#referenzhaus-im-zusammengeführten-stand). |
+
+Das Werkzeug meldet diese 53 Fälle weiter als Fehler und endet mit Rückgabewert 1. Es wurde nichts angepasst, auch die Liste zugelassener Abweichungen bleibt leer.
+
+**Was der Lauf nicht zeigt.** Die Fälle berühren die neuen Verfahren nicht:
+
+- Die lineare Überlagerung aus STR-04 beginnt erst über 512 Fällen. Der größte Entwurf hat 44, alle wurden einzeln gelöst.
+- Kein Entwurf kennzeichnet Einwirkungen mit `nutzlast`.
+- Querkraft im Abstand d und Endhaken gehören zur Bewehrung der Fundamente. Deren Ergebnisse erfasst der Vergleich nicht.
+- Die Suchen und Vorschläge für die Bemessung laufen hier nicht.
+
+Für diese Teile gelten die Tests ihrer Pakete.
 
 ## Herkunft der Fälle
 
@@ -108,7 +140,7 @@ Mit STR-11 liest die Bibliothek vier weitere Teile des Referenzhauses: Bodenplat
 - **Vergleichsdatei veraltet.** Der Entwurf aus STRUCT kennt die vier Teile nicht. Das Tragwerk lehnt ihn mit „fehlt in der Bilanz“ ab. Das ist richtig, die Prüfung bleibt unverändert. Die Tests der Bibliothek ergänzen die Teile als nichttragend und ohne Last. Die Referenzwerte aus STRUCT gelten weiter.
 - **Fehler im Probelauf.** PLAN kannte für die neuen Bauteilarten keinen Ansatz und lehnte jedes Gebäude mit freiem Dach oder freier Platte ab. Jetzt bleiben diese Teile ohne Ansatz und stehen im Ergebnis unter „Nicht enthalten“, neu auch Kellerkästen. Ist ein solches Teil als tragend belegt, rechnet der Probelauf nicht.
 
-Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusammengeführten Stand müssen die beiden Fälle „Referenzhaus“ deshalb als abgelehnt erscheinen. Den Zahlenvergleich dafür führt dort der Test `Tragwerk/tests/referenzhaus.rs`.
+Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusammengeführten Stand erscheinen die beiden Fälle „Referenzhaus“ deshalb als abgelehnt. Den Zahlenvergleich dafür führt dort der Test `Tragwerk/tests/referenzhaus.rs`.
 
 ## Änderungen an Dateien anderer Pakete
 
@@ -128,7 +160,7 @@ Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusamme
 
 ## Offen
 
-1. Tests zum Referenzhaus und zum Probelauf ausführen, danach den zusammengeführten Stand vergleichen. STR-11 ändert dort die Ableitung aus PLAN absichtlich, neue Abweichungen sind einzeln zu bewerten.
+1. Die Tests zum Referenzhaus und zum Probelauf führt die Koordination aus. Ihr Ergebnis gehört nicht zu diesem Lauf. Ob `caseMethod` als zugelassene Abweichung eingetragen wird, ist noch zu entscheiden.
 2. Stahlprofile sind in den Fällen „Stahl“, „Stahlanschluss“ und „Blechträger“ bemessen. Für die sechs gesperrten Stellen braucht es keinen neuen Entwurf.
 3. Ohne eigenen Fall sind Kaltprofile, Holztafeln, Brettsperrholz, Lastmanager, Wind und Schnee, das Ersatzkraftverfahren, Linienlager und automatische Netzfolgen. Holztafeln und Brettsperrholz brauchen eine PLAN-Datei und lassen sich über `--faelle` ergänzen.
 4. Bewehrung und Holzwerk haben eigene Ergebnisse. Der Vergleich der Rechendaten erfasst sie nicht.
