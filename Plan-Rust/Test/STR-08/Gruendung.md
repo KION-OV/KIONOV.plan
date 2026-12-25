@@ -1,8 +1,8 @@
 # STR-08 · Gründung aus dem Gebäudelauf bemessen
 
-Stand 24. Dezember 2026 · Paket STR-08 · nur synthetische Daten
+Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Typprüfung für `tragwerk` und `struct-bewehrung` samt Tests ohne Fehler und Warnungen. Die Tests selbst sind noch nicht gelaufen, das übernimmt die Koordination. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
+**Prüfstand:** Nach der Übernahme von `58a0235` (`feature/str-11-umzug-struct`) stehen Typprüfung und Tests noch aus. Beides übernimmt die Koordination nach dem Zusammenführen. Davor, im Stand `26b9d62`, war die Typprüfung für `tragwerk` und `struct-bewehrung` samt Tests ohne Fehler und Warnungen. Die Tests sind bisher in keinem Stand gelaufen. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
 
 ## Ergebnis
 
@@ -85,11 +85,27 @@ Wand 4,00 m lang, 240 mm dick, G = 400 kN, Q = 160 kN. V = 1,35 · 400 + 1,5 · 
 ## Übergabe an den Bemessungslauf
 
 - Die Eingabe enthält den Eintrag für den Nachweis 9 mit der Kennung `<Bauteil> · Fundament`. Bestätigungen sind leer.
-- Neue Fundamente stehen vollständig in den Angaben: Fundamentart, Fundamentlänge, Fundamentbreite, Fundamentdicke, Sohlenmitte X und Y, Sohle Z und Drehwinkel. `im_modell` ist nicht gesetzt, weil der Bemessungslauf damit nur Querschnitte vorhandener Bauteile ändert und andere Namen abweist. Der Auftrag für ein neues Fundament in PLAN fehlt deshalb noch.
+- Neue Fundamente stehen vollständig in den Angaben: Fundamentart, Fundamentlänge, Fundamentbreite, Fundamentdicke, Sohlenmitte X und Y, Sohle Z und Drehwinkel. `im_modell` ist nicht gesetzt, weil der Bemessungslauf damit nur Querschnitte vorhandener Bauteile ändert und andere Namen abweist. Der Auftrag für ein neues Fundament in PLAN fehlt deshalb noch, siehe unten.
 - Die Zusage, dass die Lagerkräfte ohne Fundamentgewicht gelten, bleibt in der Rechenkopie über die Vorlage belegt. Am angenommenen Eintrag muss sie eine Person bestätigen.
 - Pfahlgruppen behalten ihre eigene Kennung. Der Bemessungslauf kann sie deshalb anzeigen, aber nicht übernehmen.
 - Die Bewehrung steht als Angabe ohne `im_modell`. In die Fundamentbewehrung schreibt die Suche nichts.
 - `lagepruefung` und `bilanz` brauchen alle Vorschläge. STR-18 muss sie nach der Suche einmal aufrufen. Die einzelne Suche vergleicht nur mit bereits eingetragenen Fundamenten und Kopfplatten.
+
+### Neues Fundament als Auftrag an PLAN
+
+Vorschlag für STR-18, noch nicht umgesetzt. Die genauen Werte stehen in `eingabe.fundamente[0]`, die Angaben sind für die Anzeige gerundet.
+
+| PLAN (`Footing`) | Aus dem Vorschlag |
+| --- | --- |
+| `form` | Angabe `Fundamentart` |
+| Achse `a`, `b` | Sohlenmitte ∓ `bx`/2 in Richtung `winkel` |
+| `width`, `depth` | `by`, `dicke` |
+| `drop` | Höhe des Bezugs − (`ort.z` + `dicke`) |
+| `base` | Offen. Geschoss oder Platte wählt eine Person in PLAN. |
+
+- Die Zuordnung ist aus dem Code gelesen und nicht ausgeführt. Ob Lage und Höhe in beiden Modellen denselben Ursprung haben, ist nicht geprüft.
+- Fundamente aus PLAN kommen im Tragwerk nur als Meldung an, nicht als Bauteil. Ob ein Auftrag ausgeführt ist, lässt sich dort bisher nicht erkennen.
+- Ein Auftrag soll nur aus einem Vorschlag ohne offene Punkte entstehen.
 
 ## Grenzen
 
