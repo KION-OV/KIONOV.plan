@@ -40,7 +40,40 @@ fn cut_line(p:vec3f)->f32{
     return select(0.0,1.0-smoothstep(0.0,1.7,min(min(reach.x,reach.y),reach.z)),cam.lo.w>0.5);
 }
 fn cut_tint(color:vec4f,edge:f32)->vec4f{
-    return mix(color,rgba(vec3f(0.74,0.32,0.085),1.0),edge);
+    return mix(color,rgba(vec3f(0.10,0.16,0.21),1.0),edge);
+}
+
+// Schraffur einer Schnittfläche. Die Abstände wachsen in Zweierschritten,
+// damit sie beim Verkleinern weder zulaufen noch flimmern.
+// 1 tragend, 2 Dämmung, 3 Holz, 4 einschichtige Wand.
+fn schraffur(color:vec3f,q:vec3f,n:vec3f,stoff:i32)->vec3f{
+    let kern=vec3f(0.643,0.706,0.741);
+    let base=select(color,kern,stoff==4);
+    if stoff==0||(cam.keys.w&1u)==0u{return base;}
+    let uv=select(select(q.xy,q.xz,n.y>0.5),q.yz,n.x>0.5);
+    let px=max(cam.pixels.z,0.001);
+    let steg=0.07*exp2(max(0.0,ceil(log2(7.0/(0.07*px)))));
+    let a=abs(fract((uv.x+uv.y)*0.7071/steg)-0.5)*steg*px;
+    let b=abs(fract((uv.x-uv.y)*0.7071/steg)-0.5)*steg*px;
+    let c=abs(fract((uv.y+uv.x*0.2)/steg)-0.5)*steg*px;
+    let d=select(select(a,min(a,b),stoff==2),c,stoff==3);
+    let staerke=select(0.46,0.30,stoff>=2&&stoff<4);
+    return mix(base,vec3f(0.16,0.22,0.28),staerke*(1.0-smoothstep(0.35,1.15,d)));
+}
+// Baustoff aus dem vierten Farbwert, siehe kappen.rs.
+fn stoff_prisma(a:f32)->i32{
+    let v=i32(round(a*255.0));
+    return select((255-v)/20,v/20,v<128);
+}
+// Eintrittspunkt des Sehstrahls in die Box für einen Punkt in der Box.
+struct Eintritt { q:vec3f, n:vec3f }
+fn eintritt(p:vec3f)->Eintritt{
+    let ray=normalize(cam.depth.xyz);
+    let steady=abs(ray)<vec3f(0.0000001);
+    let near=select(cam.hi.xyz,cam.lo.xyz,ray>vec3f(0.0));
+    let e=select((near-p)/select(ray,vec3f(1.0),steady),vec3f(-1e20),steady);
+    let t=max(max(e.x,e.y),e.z);
+    return Eintritt(p+t*ray,select(vec3f(0.0),vec3f(1.0),e==vec3f(t)));
 }
 
 struct Face {
@@ -87,9 +120,11 @@ fn shaded(f:Face)->vec4f{
 @fragment
 fn surface(f:Face)->@location(0) vec4f{return shaded(f);}
 @fragment
-fn clipped(f:Face)->@location(0) vec4f{
+fn clipped(f:Face,@builtin(front_facing) vorn:bool)->@location(0) vec4f{
     let color=shaded(f);let edge=cut_line(f.world);
     if out_of_box(f.world)||ignored(f.id){discard;}
+    // Die Rückseite eines geschlossenen Teils ist nur im Schnitt zu sehen.
+    if !vorn&&cam.lo.w>0.5{return rgba(show_color(f.tint.rgb*0.82,f.id),1.0);}
     return cut_tint(color,edge);
 }
 
@@ -118,12 +153,23 @@ fn triangle(@location(0) xyz: vec3f, @location(1) c: vec4f) -> Flat {
     return Flat(project(xyz),c,xyz);
 }
 @fragment
-fn plain(f: Flat) -> @location(0) vec4f {
+fn plain(f: Flat,@builtin(front_facing) vorn:bool) -> @location(0) vec4f {
     let n=normalize(cross(dpdx(f.world),dpdy(f.world)));
     let shade=(1.0-abs(n.z))*(0.25-0.17*dot(n.xy,vec2f(-0.49,0.81)));
     let base=mix(f.rgb.rgb,vec3f(0.19,0.27,0.34),select(0.0,shade,f.rgb.a<0.5&&(cam.keys.w&2u)!=0u));
     let edge=cut_line(f.world);
     if out_of_box(f.world){discard;}
+    // Geschlossene freie Körper: Liegt die Rückseite vorn, hat die Box die
+    // Hülle geöffnet. Dann wird die Schnittebene gefüllt.
+    let v=i32(round(f.rgb.a*255.0));
+    let putz=v>=38&&v<=52;
+    if cam.lo.w>0.5&&(putz||(v>=128&&v<=222)){
+        let innen=select(((v/10)&1)!=0,v<45,putz);
+        if vorn==innen{
+            let s=eintritt(f.world);
+            return rgba(schraffur(f.rgb.rgb,s.q,s.n,select((220-v)/20,0,putz)),1.0);
+        }
+    }
     return cut_tint(rgba(base,1.0),edge);
 }
 
@@ -230,10 +276,11 @@ fn cut_body(@builtin(vertex_index) ix:u32,@location(0) a:vec4f,@location(1) b:ve
     return Prism(q.clip,q.world,q.uvw,q.tint,q.id,a,b,levels);
 }
 fn cross_2d(a:vec2f,b:vec2f)->f32{return a.x*b.y-a.y*b.x;}
-struct Cut { world:vec3f, depth:f32, slice:bool, keep:bool, normal:vec3f }
+// rand: Abstand zu den Längsseiten und zu Ober- und Unterkante in Metern.
+struct Cut { world:vec3f, depth:f32, slice:bool, keep:bool, normal:vec3f, rand:vec2f }
 fn pierce(f:Prism)->Cut {
-    if !out_of_box(f.world){return Cut(f.world,f.clip.z,false,true,vec3f(0.0));}
-    let drop=Cut(f.world,1.0,false,false,vec3f(0.0));
+    if !out_of_box(f.world){return Cut(f.world,f.clip.z,false,true,vec3f(0.0),vec2f(1.0));}
+    let drop=Cut(f.world,1.0,false,false,vec3f(0.0),vec2f(1.0));
     let ray=normalize(cam.depth.xyz);
     let steady=abs(ray)<vec3f(0.0000001);
     let near=select(cam.hi.xyz,cam.lo.xyz,ray>vec3f(0.0));
@@ -251,7 +298,8 @@ fn pierce(f:Prism)->Cut {
     let z=mix(f.heights.xz,f.heights.yw,vec2f(u));
     if q.z<z.x-eps||q.z>z.y+eps{return drop;}
     let normal=select(vec3f(0.0),vec3f(1.0),enter==vec3f(t));
-    return Cut(q,clamp(project(q).z,0.0,1.0),true,true,normal);
+    let laengs=min(abs(side.x)/max(1e-7,length(b-a)),abs(side.z)/max(1e-7,length(d-c)));
+    return Cut(q,clamp(project(q).z,0.0,1.0),true,true,normal,vec2f(laengs,min(q.z-z.x,z.y-q.z)));
 }
 struct ColorDepth{@location(0) color:vec4f,@builtin(frag_depth) depth:f32}
 struct NameDepth{@location(0) number:u32,@builtin(frag_depth) depth:f32}
@@ -263,10 +311,29 @@ fn section(f:Prism)->ColorDepth{
     let q=pierce(f);
     if !q.keep||ignored(f.id){discard;}
     if !q.slice{return ColorDepth(cut_tint(color,edge),q.depth);}
-    let h=select(q.world.z, q.world.y, q.normal.z>0.5)+select(q.world.x,q.world.y,q.normal.x>0.5);
-    let lines=select(0.0,0.15,fract(h*9.0)<0.20 && cam.pixels.z>58.0 && (cam.keys.w&1u)!=0u);
-    let ink=mix(f.tint.rgb,vec3f(0.92,0.56,0.27),0.61)-vec3f(lines);
+    let ink=fuge(schraffur(f.tint.rgb,q.world,q.normal,stoff_prisma(f.tint.a)),q.rand.x);
     return ColorDepth(rgba(show_color(ink,f.id),1.0),q.depth);
+}
+// Dünne Linie zwischen zwei Lagen, etwa einen Bildpunkt breit.
+fn fuge(color:vec3f,rand:f32)->vec3f{
+    let d=max(rand,0.0)*cam.pixels.z;
+    return mix(color,vec3f(0.10,0.16,0.21),select(0.0,0.62*(1.0-smoothstep(0.3,1.1,d)),(cam.keys.w&1u)!=0u));
+}
+// Lagen der Platten gibt es nur als Schnittfläche. Der kleine Versatz lässt an
+// gemeinsamen Flächen die Wand vorgehen.
+@fragment
+fn kappe(f:Prism)->ColorDepth{
+    let q=pierce(f);
+    if !q.keep||!q.slice{discard;}
+    let rand=select(q.rand.y,1.0,q.normal.z>0.5);
+    let ink=fuge(schraffur(f.tint.rgb,q.world,q.normal,stoff_prisma(f.tint.a)),rand);
+    return ColorDepth(rgba(ink,1.0),min(1.0,q.depth+0.000002));
+}
+@fragment
+fn kappe_id(f:Prism)->NameDepth{
+    let q=pierce(f);
+    if !q.keep||!q.slice{discard;}
+    return NameDepth(0u,min(1.0,q.depth+0.000002));
 }
 @fragment
 fn section_id(f:Prism)->NameDepth{

@@ -41,7 +41,12 @@ impl Plan {
                     ui.label(bold(&f.titel, 14.));
                     ui.label(bold(status, 12.).color(farbe));
                 });
-                inhalt(ui, k, f);
+                // STR-17: Einzelauswahl, solange der Vorschlag übernehmbar ist.
+                let auswahl = match &self.rahmen.agent.fach.offen {
+                    Some(o) if aktuell => o.gewaehlt.as_slice(),
+                    _ => &[],
+                };
+                inhalt(ui, k, f, auswahl, wahl);
                 ui.add_space(2.);
                 if offen {
                     entscheidung(ui, aktuell, wahl);
@@ -121,7 +126,7 @@ impl Plan {
     }
 }
 
-fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte) {
+fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte, auswahl: &[bool], wahl: &mut Option<Wahl>) {
     let kopf = |ui: &mut Ui, t: &str| ui.label(bold(t, 12.).color(SUB));
     kopf(ui, "Anlass");
     ui.label(RichText::new(&f.anlass).size(12.5).color(INK));
@@ -138,9 +143,27 @@ fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte) {
                 "Änderungen"
             },
         );
-        for z in &k.zeilen {
-            ui.label(bold(&z.titel, 12.5).color(TEAL));
+        for (n, z) in k.zeilen.iter().enumerate() {
+            if let Some(an) = auswahl.get(n) {
+                let mut an = *an;
+                let r = ui
+                    .checkbox(&mut an, bold(&z.titel, 12.5).color(TEAL))
+                    .on_hover_text("Nur angewählte Vorschläge werden übernommen.");
+                #[cfg(test)]
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(Id::new(("Agent", format!("Vorschlag {}", n + 1))), r.rect)
+                });
+                if r.changed() {
+                    *wahl = Some(Wahl::Fach(Fachwahl::Auswahl(n)));
+                }
+            } else {
+                ui.label(bold(&z.titel, 12.5).color(TEAL));
+            }
             karte_zeile(ui, z);
+        }
+        if !auswahl.is_empty() {
+            let an = auswahl.iter().filter(|a| **a).count();
+            ui.label(txt(format!("Ausgewählt: {an} von {}", auswahl.len())));
         }
     }
     if let Some(h) = &k.hinweis {

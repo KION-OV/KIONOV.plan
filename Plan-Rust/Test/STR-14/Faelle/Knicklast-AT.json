@@ -1,0 +1,191 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797586169123781800",
+    "revision": "Lokal",
+    "digest": "sha256:e77696d4b7c0ad0d246efbdb9421f77a91ce2fc5a0916b256c0542c1c12a3845",
+    "beispiel": false
+  },
+  "entwurf": {
+    "knicklast": {
+      "fall": "ULS_STR-003",
+      "formen": 3,
+      "innen": 4,
+      "vergleich": false,
+      "norm": "AT2017",
+      "geltung": "",
+      "grenze": 10.0,
+      "fundstelle": "",
+      "netzpruefung": "",
+      "bestaetigung": ""
+    },
+    "system": {
+      "name": "Knicklast · Kragstütze · AT · Softwarevergleich",
+      "revision": "KL1",
+      "teile": [
+        {
+          "id": "K-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.15,
+          "h": 0.3,
+          "material": "S355JR · Prüfwert",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Walz",
+            "steg_mm": 7.1,
+            "gurt_mm": 10.7,
+            "radius_mm": 15.0,
+            "innenradius_mm": 0.0,
+            "katalog": {
+              "quelle": "IPE 300 · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω",
+              "j_cm4": 19.91,
+              "iw_cm6": 125900.0,
+              "bestaetigt": "sha256:8c5f34a905cee5a130a8dc6605f6db0b19106e1cc4a13ca7a1e0a3c6fcb746bf"
+            }
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "K-01",
+          "v": [
+            0.0,
+            0.0,
+            -50.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            4.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetischer Vergleich mit der Eulerlast. Keine Projektgeltung.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetischer Vergleich mit der Eulerlast. Keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 4,
+      "annahmen": "Ideale Stütze, 50 kN zentrischer Druck einschließlich am Kopf konzentriertem Eigengewicht. Synthetischer Vergleich mit der Eulerlast. Keine Projektgeltung.",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:bc8a59b6bd10c21d2cda683b2ca99b2906ed31af7cc5b72d2bab47006665d959"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

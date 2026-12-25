@@ -258,6 +258,16 @@ impl Backend {
         }
         Err("Der lokale Modelldienst antwortet nicht rechtzeitig.".into())
     }
+    /// STR-17 · Platzhalter für Tests, ohne Prozess und ohne Verbindung.
+    #[cfg(test)]
+    pub(crate) fn probe() -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            port: 0,
+            child: None,
+            #[cfg(windows)]
+            _job: None,
+        })
+    }
     pub fn connection(&self) -> (u16, String) {
         let model = if self.child.is_some() {
             "kionov-local".to_owned()

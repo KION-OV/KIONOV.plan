@@ -562,6 +562,10 @@ impl Plan {
             }
             // STR-10: Werte aus dem Probelauf, solange sie zum Modell passen.
             self.tragwerkslauf_eigenschaften(ui, &key);
+            // STR-12: Dasselbe Bauteil im Arbeitsbereich „Tragwerk“.
+            if ui.button("Im Tragwerk zeigen").clicked() {
+                self.tragwerk_zeigen();
+            }
         }
         // KI-09: Abgleich mit Messungen und offene Lücken im Bestand.
         if !changed {

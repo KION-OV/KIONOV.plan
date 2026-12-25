@@ -2,6 +2,8 @@
 
 Stand 24. Dezember 2026 · Paket STR-10 · Probelauf · nur synthetische Daten
 
+**Nachtrag STR-14:** Der hier beschriebene Auszug `Tragwerkskern` ist entfallen. PLAN rechnet seitdem mit der vollständigen Bibliothek [Tragwerk](../../Tragwerk/Herkunft.md). Tests und Referenzdaten liegen dort. Der Text beschreibt den Stand bei Abschluss von STR-10, nur die Verweise sind angepasst.
+
 **Prüfstand:** Release-Lauf am 24. Dezember 2026: kionov-plan 1883 bestanden, kein Fehler, 70 übersprungen, dazu tragwerkskern 13, struct-gleichungen 3, aufmasskern 56, bildkern 18 und geometriekern 50. Neun Tests in PLAN gehören zu diesem Paket. Der erste Lauf fand einen Fehler: Unter dem Anbau fehlten zwei senkrechte Lager, an der geprüften Wand wich der Weg um rund 0,01 % von STRUCT ab. PLAN hatte nach freien Plattenecken gesucht, die Wände des Anbaus stehen im Rechenmodell aber ohne Platte. Jetzt zählen freie Wandenden. Die Fensterprobe zeigt das Fenster in 1440, 1280, 1024 und 720 Pixel Breite. Praxistest und fachliche Gegenprobe stehen aus.
 
 ## Entscheidung
@@ -16,7 +18,7 @@ Dieser Probelauf prüft den ersten Schritt: PLAN ruft den Kern aus STRUCT direkt
 
 ## Vergleich mit KIONOV.struct
 
-Grundlage ist das synthetische Wohnhaus mit Anbau, 116 Objekte in drei Geschossen. STRUCT wurde unverändert aus Commit `278eefb` gebaut und mit seinem eigenen Test `gebaeude::pruefung::referenzhaus` gerechnet. Der Lauf liegt als [STRUCT.json](../../Tragwerkskern/tests/referenzhaus/STRUCT.json) bei.
+Grundlage ist das synthetische Wohnhaus mit Anbau, 116 Objekte in drei Geschossen. STRUCT wurde unverändert aus Commit `278eefb` gebaut und mit seinem eigenen Test `gebaeude::pruefung::referenzhaus` gerechnet. Der Lauf liegt als [STRUCT.json](../../Tragwerk/tests/referenzhaus/STRUCT.json) bei.
 
 | Größe | STRUCT | PLAN |
 | --- | --- | --- |
@@ -59,7 +61,8 @@ Eine [belegte Tragangabe](../STR-01/Tragangaben.md) hat Vorrang. Ohne Beleg ents
 
 | Teil | Inhalt |
 | --- | --- |
-| [Tragwerkskern](../../Tragwerkskern/Herkunft.md) | Herkunft, Umfang und Abweichungen des Kerns |
+| [Tragwerk](../../Tragwerk/Herkunft.md) | Herkunft, Umfang und Abweichungen der Bibliothek |
+| [lauf.rs](../../Tragwerk/src/lauf.rs) | Rechnung und Größtwerte je Bauteil |
 | [tragwerkslauf.rs](../../src/tragwerkslauf.rs) | Ablauf und Abgleich der Bauteile |
 | [annahmen.rs](../../src/tragwerkslauf/annahmen.rs) | Annahmen und Zuordnung |
 | [fenster.rs](../../src/tragwerkslauf/fenster.rs), [ansicht.rs](../../src/tragwerkslauf/ansicht.rs) | Fenster, Eigenschaften, Grundriss |

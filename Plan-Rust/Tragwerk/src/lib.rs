@@ -1,5 +1,8 @@
 //! Tragwerksplanung aus KIONOV.struct als Bibliothek von KIONOV.plan.
 //! Herkunft und Umfang: Tragwerk/Herkunft.md
+// STR-14 · `System` und `Plan` sind für den Probelauf öffentlich. Einzelne
+// Felder und Funktionen daran nutzen Fachtypen, die intern bleiben.
+#![allow(private_interfaces)]
 mod agent;
 mod aluminium;
 mod anschluss;
@@ -51,6 +54,7 @@ mod kurve;
 mod last;
 mod lastmanager;
 mod lastmodelle;
+pub mod lauf;
 mod mauerwerk;
 mod module;
 mod nachweise;
@@ -86,8 +90,25 @@ mod vorspannung;
 use eframe::egui;
 use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool};
 
-pub use app::einbau::Arbeitsplatz;
+// STR-14 · Typen für den Probelauf in PLAN. Gerechnet wird über [`lauf`].
+pub use bettung::Bettung;
+pub use fem::Punkt;
+pub use gebaeude::{Ansatz as Zuordnung, Art as Ansatzart, Eingabe as Arbeitsblatt};
+pub use norm::{regionen, Aktion, Ansatz as Einwirkungen, Art as Einwirkungsart};
+pub use plan::{Bauteil, Plan};
+pub use system::{Lager, System};
+
+pub use app::einbau::{Arbeitsplatz, Gelesen}; // STR-12
+pub use app::sicherung; // STR-13
+pub use bewehrung; // STR-15: Stäbe und Stahlliste für PLAN
 pub use kplan::Row as Zeile;
+/// STR-17: Anschluss des KI-Agenten von PLAN. Mehr gibt die Bibliothek davon
+/// nicht heraus, insbesondere keine eigene Anmeldung.
+pub mod ki {
+    pub use agenten::{anbieten, grenze, Anbieter, Format, Lage};
+}
+// STR-11 · Abfrage übernommener und nicht übernommener Bauteile für PLAN.
+pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +121,8 @@ pub struct Abbild {
 
 /// Aufträge der Kommandozeile, unverändert aus KIONOV.struct.
 pub fn starten() -> Result<(), String> {
+    // STR-17: Nur das Prüfwerkzeug richtet den KI-Agenten selbst ein.
+    agenten::eigenstaendig();
     let mut args = std::env::args_os().skip(1);
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mappe-pruefen")) {
         args.next();

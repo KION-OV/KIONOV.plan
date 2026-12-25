@@ -5,13 +5,9 @@
 use super::R;
 use crate::tragangaben::Tragangaben;
 use std::collections::BTreeMap;
-use tragwerkskern::{
-    bettung::Bettung,
-    fem::Punkt,
-    gebaeude::{Ansatz, Art, Eingabe},
-    norm::{self, Aktion},
-    plan::{Bauteil, Plan},
-    system::{Lager, System},
+use tragwerk::{
+    Aktion, Ansatzart as Art, Arbeitsblatt, Bauteil, Bettung, Einwirkungen, Einwirkungsart, Lager,
+    Plan, Punkt, System, Zuordnung as Ansatz,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -143,7 +139,7 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
         .geschosse
         .first()
         .ok_or("Der Probelauf braucht ein Gebäude mit Geschossen und Platten.")?;
-    let mut blatt = Eingabe::neu(p);
+    let mut blatt = Arbeitsblatt::neu(p);
     let mut ungeklaert = Vec::new();
     for t in &p.teile {
         let ansatz = zuordnen(t, a, belegt, &mut ungeklaert)?;
@@ -344,9 +340,9 @@ fn im_ring(ring: &[Punkt], p: Punkt) -> bool {
     innen
 }
 
-fn einwirkungen(a: &Annahmen) -> norm::Ansatz {
+fn einwirkungen(a: &Annahmen) -> Einwirkungen {
     let quelle = a.quelle.trim().to_owned();
-    norm::Ansatz {
+    Einwirkungen {
         country: a.land.code().into(),
         region: a.region.clone(),
         generation: 1,
@@ -357,7 +353,7 @@ fn einwirkungen(a: &Annahmen) -> norm::Ansatz {
             (
                 "G".into(),
                 Aktion {
-                    art: norm::Art::G,
+                    art: Einwirkungsart::G,
                     kategorie: "Eigengewicht und ständige Auflast".into(),
                     quelle: quelle.clone(),
                     gamma: [1., 1.35],
@@ -367,7 +363,7 @@ fn einwirkungen(a: &Annahmen) -> norm::Ansatz {
             (
                 "Q".into(),
                 Aktion {
-                    art: norm::Art::Q,
+                    art: Einwirkungsart::Q,
                     kategorie: "Nutzung und Treppen".into(),
                     quelle,
                     alpha: 1.,

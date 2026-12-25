@@ -57,7 +57,7 @@ impl Deck {
 }
 
 /// Belag, Estrich und Dämmung unter der Oberfläche z mit Unter- und Oberkante.
-fn schichten(plate: &Plate, z: f32) -> [(f32, f32, Rgb); 3] {
+pub(super) fn schichten(plate: &Plate, z: f32) -> [(f32, f32, Rgb); 3] {
     let top = z - plate.top as f32;
     let screed = top - plate.screed as f32;
     let joint = z - plate.finish as f32;

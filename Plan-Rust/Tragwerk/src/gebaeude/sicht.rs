@@ -75,7 +75,11 @@ pub(super) fn felder(ui: &mut Ui, t: &Bauteil, a: &mut Ansatz) {
     if a.art == Art::Stab {
         let b = a.stab.get_or_insert_with(|| serien::stab(t));
         ui.label(format!(
-            "Rechteck · PLAN-Breite {:.3} m · Höhe lokal z",
+            "{} · PLAN-Breite {:.3} m · Höhe lokal z",
+            t.fach
+                .querschnitt
+                .as_ref()
+                .map_or("Rechteck", |q| q.name.as_str()),
             t.dicke
         ));
         ui.add(DragValue::new(&mut b.hoehe_m).speed(0.005).suffix(" m"));
@@ -102,6 +106,8 @@ pub(super) fn felder(ui: &mut Ui, t: &Bauteil, a: &mut Ansatz) {
         });
         if t.art == "Wand" {
             ui.small("Gemeinsame Knoten auf den Plattenmitten. Eigengewicht nur auf der tatsächlichen Wandhöhe ab Fertigfußboden. Öffnungen werden abgezogen.");
+        } else if a.art == Art::Schale && t.frei() {
+            ui.small("Freier Baukörper aus PLAN. Bei geneigten Dachflächen gelten Auflasten vertikal je m² Dachfläche, nicht je m² Grundriss. Anschluss an Wände, Platten und Nachbarflächen prüfen.");
         } else if a.art == Art::Schale {
             ui.small("Nettofläche der Rohplatte. Gesonderte Bodenaufbauten und zusätzliche Auflasten nur einmal ansetzen.");
         }

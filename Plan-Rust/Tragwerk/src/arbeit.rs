@@ -815,8 +815,8 @@ pub(crate) fn lager(ui: &mut Ui, s: &mut System) {
 }
 pub fn auftrag(p: &Plan) -> R<Value> {
     p.aktuell()?;
-    if p.pfad.is_none() {
-        return Err("Zuerst die zugehörige PLAN-Datei öffnen".into());
+    if !p.aus_plan() {
+        return Err("Zuerst das zugehörige Projekt aus PLAN öffnen".into());
     }
     let b = &p.bezug;
     let a = crate::planauftrag::auftrag("struct", &b.projekt_id, &b.revision, &b.digest)?;
@@ -1786,7 +1786,7 @@ Netzprüfung · {hinweis}"
             ui.add(TextEdit::singleline(&mut s.name).desired_width(160.));
             ui.label("Revision");
             ui.add(TextEdit::singleline(&mut s.revision).desired_width(98.));
-            if p.pfad.is_some() && ui.button("PLAN-Auftrag verknüpfen").clicked() {
+            if p.aus_plan() && ui.button("PLAN-Auftrag verknüpfen").clicked() {
                 match auftrag(p) {
                     Ok(a) if s.modell(p,Some(&a)).is_err() => self.meldung="Die Modellkennung des PLAN-Auftrags weicht ab. Lokale Kennung und Auftrag prüfen.".into(),
                     Ok(a) => {
@@ -1836,7 +1836,7 @@ Netzprüfung · {hinweis}"
         }
         ui.separator();
         if self.seite == 0 {
-            if p.pfad.is_some() {
+            if p.aus_plan() {
                 self.gebaeude
                     .zeigen(ui, p, s, &mut stand.gebaeude, wahl, &vor);
                 if p.modell.is_none() && stand.auftrag.is_none() {
@@ -3630,20 +3630,17 @@ fn fall_index(m: &Netz, fall: Option<&str>) -> R<usize> {
     }
 }
 pub(crate) fn vollstaendig(p: &Plan, stand: &Stand) -> R<Ergebnis> {
+    mit_abbruch(p, &stand.system, &AtomicBool::new(false))
+}
+/// STR-14 · Derselbe Ablauf für den Probelauf in PLAN, der abbrechen kann.
+pub(crate) fn mit_abbruch(p: &Plan, s: &System, stop: &AtomicBool) -> R<Ergebnis> {
     p.aktuell()?;
-    let s = &stand.system;
     if p.bezug.beispiel || s.pruefer.trim().is_empty() || s.bestaetigt != s.stand(p) {
         return Err("Entwurf zuerst im Facharbeitsplatz prüfen und bestätigen.".into());
     }
     let m = s.netz(p)?;
     let z = kontrolle::vorbereiten(s, p, &m)?;
-    let e = Ergebnis::rechnen(
-        Arc::new(m),
-        s,
-        z.as_deref(),
-        &s.bestaetigt,
-        &AtomicBool::new(false),
-    )?;
+    let e = Ergebnis::rechnen(Arc::new(m), s, z.as_deref(), &s.bestaetigt, stop)?;
     p.aktuell()?;
     Ok(e)
 }

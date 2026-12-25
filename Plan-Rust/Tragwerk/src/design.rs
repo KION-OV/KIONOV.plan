@@ -79,13 +79,24 @@ pub fn style(ctx: &Context) {
     ctx.set_visuals(v);
     ctx.style_mut(|s| {
         s.animation_time = 0.0;
-        s.spacing.item_spacing = vec2(6., 6.);
-        s.spacing.button_padding = vec2(9., 6.);
-        s.spacing.interact_size.y = 36.;
-        s.text_styles
-            .insert(TextStyle::Body, FontId::proportional(14.));
-        s.text_styles.insert(TextStyle::Button, sem(13.));
+        masse(s);
     });
+}
+fn masse(s: &mut Style) {
+    s.spacing.item_spacing = vec2(6., 6.);
+    s.spacing.button_padding = vec2(9., 6.);
+    s.spacing.interact_size.y = 36.;
+    s.text_styles
+        .insert(TextStyle::Body, FontId::proportional(14.));
+    s.text_styles.insert(TextStyle::Button, sem(13.));
+}
+/// STR-12: Stil im Einbau. Schriften, Farben und Animation bleiben die von
+/// PLAN, nur die Maße der Fachfenster kommen dazu. Der Aufrufer setzt den
+/// Ausgangsstil nach dem Zeichnen zurück.
+pub fn im_plan(plan: &Style) -> Style {
+    let mut s = plan.clone();
+    masse(&mut s);
+    s
 }
 const ACTIVE: Color32 = Color32::from_rgb(34, 56, 80);
 const LINE: Color32 = Color32::from_rgb(45, 65, 84);

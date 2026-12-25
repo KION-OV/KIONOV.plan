@@ -118,6 +118,17 @@ impl Lauf {
 }
 
 fn fragen(server: Option<Arc<Backend>>, a: &Anfrage, halt: &AtomicBool) -> Ergebnis {
+    let (dienst, antwort) = lokal_fragen(server, halt, |modell| a.json(modell))?;
+    Ok((Some(dienst), antworttext(&antwort)?))
+}
+
+/// Fragt den Dienst auf diesem Rechner und startet ihn bei Bedarf. STR-17: Auch
+/// das Tragwerk nutzt diesen Weg, die Anfrage baut der Aufrufer.
+pub(crate) fn lokal_fragen(
+    server: Option<Arc<Backend>>,
+    halt: &AtomicBool,
+    anfrage: impl FnOnce(&str) -> serde_json::Value,
+) -> R<(Arc<Backend>, serde_json::Value)> {
     let frist = Instant::now() + FRIST;
     let dienst = match server {
         Some(s) => s,
@@ -131,6 +142,6 @@ fn fragen(server: Option<Arc<Backend>>, a: &Anfrage, halt: &AtomicBool) -> Ergeb
             .ok_or("Kein lokales Sprachmodell gefunden.")?
             .to_owned();
     }
-    let antwort = crate::agent::http_abortable(port, Some(&a.json(&modell)), frist, Some(halt))?;
-    Ok((Some(dienst), antworttext(&antwort)?))
+    let antwort = crate::agent::http_abortable(port, Some(&anfrage(&modell)), frist, Some(halt))?;
+    Ok((dienst, antwort))
 }

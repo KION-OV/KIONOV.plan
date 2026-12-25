@@ -1099,7 +1099,7 @@ pub fn profilfall(p: &Plan) {
     };
     let mut s = System::quelle(p);
     s.regeln(p);
-    let id = "lokal/STRUCT-TEST/decke/9";
+    let id = "decke/9"; // STR-11 · PLAN-Kennung statt lokaler Fachreferenz
     let j = p.index(id).unwrap();
     let mut g = Profil::default();
     let wand = &s.teile[p.index("item/1").unwrap()];

@@ -1,7 +1,8 @@
 //! KI-10 · Grenze zu den spezialisierten Modulen. PLAN führt das Modell und
-//! übernimmt geprüfte Rückgaben. Statik, Energie, Bauphysik, das Erkennen von
+//! übernimmt geprüfte Rückgaben. Energie, Bauphysik, das Erkennen von
 //! Bauteilen in Scans und Kollisionen bearbeitet das jeweilige Fachmodul. Der
 //! Agent nennt es und den vorhandenen Weg, gesendet und gerechnet wird nichts.
+//! STR-17: Statikfragen führen in den Bereich „Tragwerk“ im selben Programm.
 use super::Fachauftrag;
 use serde::Deserialize;
 
@@ -23,7 +24,8 @@ impl Thema {
     /// Antwort an den Nutzer mit Fachmodul und Weg.
     pub fn verweis(self) -> &'static str {
         match self {
-            Self::Tragwerk => "Statik und Bemessung bearbeitet KIONOV.struct. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. In PLAN wurde nichts berechnet und nichts geändert.",
+            // STR-17: Das Tragwerk gehört jetzt zum Programm.
+            Self::Tragwerk => "Statik und Bemessung bearbeitest du im Bereich „Tragwerk“. Der Fachauftrag „Tragwerksangaben“ bereitet Eingaben dafür vor. Es wurde nichts berechnet und nichts geändert.",
             Self::Energie => "Energiebedarf und thermische Zonen bearbeitet KIONOV.energy. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. In PLAN wurde nichts berechnet und nichts geändert.",
             Self::Bauphysik => "Wärmebrücken, Feuchte und Wärmeverluste bearbeitet KIONOV.buildingphysics auf Grundlage des gespeicherten Plans. Unter „Baustelle → Fachmodule“ ist es noch nicht aufgeführt. In PLAN wurde nichts berechnet und nichts geändert.",
             Self::Scan => "Bauteile in Scans und Fotos erkennt KIONOV.survey. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und geprüfte Wände und Öffnungen übernehmen. In PLAN wurde nichts geändert.",
@@ -188,7 +190,12 @@ mod pruefung {
             let Ok(Antwort::Verweis(t)) = pruefen(&p, f, &text) else {
                 panic!("{name}");
             };
-            assert!(t.verweis().contains("KIONOV."));
+            // STR-17: Das Tragwerk ist ein Bereich von PLAN.
+            let weg = match t {
+                Thema::Tragwerk => "Bereich „Tragwerk“",
+                _ => "KIONOV.",
+            };
+            assert!(t.verweis().contains(weg), "{name}");
         }
         let fremd = json!({"fachauftrag": f.name, "fachmodul": "heizlast"}).to_string();
         assert!(pruefen(&p, f, &fremd).is_err());

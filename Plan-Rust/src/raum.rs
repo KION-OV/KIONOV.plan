@@ -49,6 +49,8 @@ struct Brick {
     owner: u32,
     /// Teil einer durchgehenden Wandoberfläche, keine Kante am Teilkörper.
     skin: bool,
+    /// Einschichtige Wand. Im Schnitt erscheint ihr Baustoff statt des Putztons.
+    massiv: bool,
     // Grundfläche im Uhrzeigersinn und Oberkante
     floor: [V; 4],
     top: f32,
@@ -170,6 +172,8 @@ struct Deck {
     luft: Vec<(Vec<V>, bool)>,
     /// BIM-04: Stirnbänder der Holzbalkendecke.
     holz: Option<[(f32, f32, Rgb); 3]>,
+    /// Lagen über der Rohdecke von oben nach unten, für den Schnitt.
+    aufbau: [(f32, f32, Rgb); 3],
 }
 
 impl Deck {
@@ -209,6 +213,12 @@ impl Deck {
             finish: None,
             luft: Vec::new(),
             holz: if roof { None } else { holzdecke::stirn(plate, joint) },
+            aufbau: if roof {
+                let leer = (top, top, WHITE);
+                [(joint, top, [217, 190, 144]), leer, leer]
+            } else {
+                boden::schichten(plate, top)
+            },
         }
     }
 }
@@ -235,6 +245,7 @@ impl Axis {
             sc.bricks.push(Brick {
                 owner: 0,
                 skin: color == WHITE,
+                massiv: false,
                 floor: self.rect(x[0], x[1], y[0], y[1], z[0]),
                 top: z[1],
                 rise: 0.,
@@ -268,6 +279,7 @@ fn prism(sc: &mut Scene, pts: &[V], z: [f32; 2], color: Rgb) {
         sc.bricks.push(Brick {
             owner: 0,
             skin: false,
+            massiv: false,
             floor: [p[0].z(z[0]), p[i].z(z[0]), p[i + 1].z(z[0]), d.z(z[0])],
             top: z[1],
             rise: 0.,
@@ -356,6 +368,7 @@ fn form_stairs(sc: &mut Scene, s: &crate::treppe::Stair, origin: Pt, height: f64
                 sc.bricks.push(Brick {
                     owner: 0,
                     skin: false,
+                    massiv: false,
                     floor: [a.z(u0), b.z(u1), c.z(u1), d.z(u0)],
                     top: if t.podest { z + rise } else { z + rise * f1 },
                     rise: if t.podest { 0. } else { rise * (f1 - f0) },
@@ -469,6 +482,7 @@ fn stairs(sc: &mut Scene, s: &crate::treppe::Stair, origin: Pt, height: f64) {
             sc.bricks.push(Brick {
                 owner: 0,
                 skin: false,
+                massiv: false,
                 floor,
                 top: rise + x1 * slope,
                 rise: (x1 - x0) * slope,
@@ -690,6 +704,7 @@ fn wall(
         sc.bricks.push(Brick {
             owner: wall.id,
             skin: true,
+            massiv: t.lage == Lage::Massiv && selected != Some(wall.id),
             floor: t.polygon.map(|p| V::from(p - origin).z(t.unten as f32)),
             top: t.oben as f32,
             rise: 0.,

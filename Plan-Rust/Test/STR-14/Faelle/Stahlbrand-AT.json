@@ -1,0 +1,465 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797584054733986900",
+    "revision": "Lokal",
+    "digest": "sha256:5e5befa644bd0c67a2fc418cb92641134045c6f14a97601bfc299ff5e0b67845",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stahlbau": {
+      "BR-01": {
+        "land": "AT",
+        "region": "Tirol",
+        "norm": "ÖNORM EN 1993-1-1:2014-10-15 + ÖNORM B 1993-1-1:2017-11-01 · Test",
+        "anwendung": "Nur Softwarevergleich mit synthetischen Parametern. Keine Projektgeltung.",
+        "quelle": "Synthetischer Vergleich zu 6.1, 6.2 und 6.3. Kein nationaler Parameterbeleg.",
+        "national": {
+          "de_2015": false,
+          "gamma_m0": 1.0,
+          "gamma_m1": 1.1,
+          "eta_schub": 1.2
+        },
+        "stahl": {
+          "sorte": "S355JR",
+          "nenn": 355,
+          "fy_mpa": 355.0,
+          "fu_mpa": 510.0,
+          "abgedeckt_bis_mm": 40.0,
+          "produkt": "Synthetisch · Tabelle 3.1, EN 10025-2"
+        },
+        "knicklaenge_m": [
+          6.0,
+          6.0,
+          6.0
+        ],
+        "stabilitaet": "Synthetischer Einfeldträger mit Gabelauflagern und Gleichlast im Schubmittelpunkt.",
+        "kippen": {
+          "art": "Gabel",
+          "laenge_m": 6.0,
+          "k": 1.0,
+          "kw": 1.0,
+          "c1": 1.127,
+          "c2": 0.454,
+          "zg_mm": 0.0,
+          "mcr_knm": 0.0,
+          "beleg": "NCCI SN003a, Einfeldträger mit Gleichlast, z_g = 0."
+        },
+        "gzg": [
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          }
+        ],
+        "gzg_beleg": "Synthetischer Grenzwert L/300 für die Rechenkontrolle",
+        "ungeschwaecht": true,
+        "ausgesteift": true,
+        "regeln": true,
+        "manuell": false,
+        "bestaetigt": "sha256:842250fa5a0d57923059f7ece8028ed434e29b1a406dbe451dbe10cdddd138cc"
+      }
+    },
+    "stahlbrand": {
+      "BR-01": {
+        "land": "AT",
+        "region": "Tirol",
+        "norm": "ÖNORM EN 1991-1-2:2013-01-15 + ÖNORM B 1991-1-2:2003-12-01 · ÖNORM EN 1993-1-2:2012-03-01 + ÖNORM B 1993-1-2:2022-07-01",
+        "geltung": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+        "parameter_beleg": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+        "begleit_beleg": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+        "gamma_mech": 1.0,
+        "gamma_therm": 1.0,
+        "theta4_c": 350.0,
+        "stahl": "S355JR",
+        "klasse": 355,
+        "fy_mpa": 355.0,
+        "bis_mm": 40.0,
+        "materialbeleg": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+        "kaltbeleg": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+        "grenzen": true,
+        "national": true,
+        "szenarien": [
+          {
+            "kombination": {
+              "ad": "Ad-F",
+              "beleg": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+              "brand": true,
+              "haeufig": true,
+              "wind_fuehrt": null,
+              "windkennung": "",
+              "manuell": false,
+              "handbeleg": "",
+              "schnitte": []
+            },
+            "waerme": {
+              "kurve": "Einheit",
+              "dauer_min": 30,
+              "dreiseitig": false,
+              "abschattung": true,
+              "schutz": {
+                "aufbau": "Ohne",
+                "stoff": "Produkt",
+                "dicke_mm": 0.0,
+                "lambda_w_mk": 0.0,
+                "c_j_kgk": 0.0,
+                "rho_kg_m3": 0.0,
+                "dicke_zulaessig_mm": [
+                  0.0,
+                  0.0
+                ],
+                "faktor_zulaessig_m_inv": [
+                  0.0,
+                  0.0
+                ],
+                "stahl_bis_c": 0.0,
+                "dauer_bis_min": 0,
+                "beleg": "",
+                "geprueft": false
+              },
+              "beleg": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+              "innenbrand": true,
+              "sonderbrand": "",
+              "temperaturmodell": true,
+              "maximum_belegt": ""
+            },
+            "heizrate_beleg": "",
+            "lagerung": {
+              "knicklaenge_m": [
+                0.0,
+                0.0
+              ],
+              "kippen": "Gabel",
+              "laenge_lt_m": 6.0,
+              "k": 1.0,
+              "kw": 1.0,
+              "c1": 1.127,
+              "c2": 0.454,
+              "zg_mm": 0.0,
+              "mcr_knm": 0.0,
+              "beta": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "beleg": "Synthetischer Einfeldträger mit Gabelauflagern und Gleichlast im Schubmittelpunkt."
+            }
+          }
+        ],
+        "bestaetigt": "sha256:40f6886cdc846eec46cd393205f37c4e739f0ad30f8291a6817a42807eb71b38"
+      }
+    },
+    "system": {
+      "name": "IPE 300 · AT · synthetischer Brandfall",
+      "revision": "E1",
+      "teile": [
+        {
+          "id": "BR-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.15,
+          "h": 0.3,
+          "material": "S355JR · Test",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Walz",
+            "steg_mm": 7.1,
+            "gurt_mm": 10.7,
+            "radius_mm": 15.0,
+            "innenradius_mm": 0.0,
+            "katalog": {
+              "quelle": "IPE 300 · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω",
+              "j_cm4": 19.91,
+              "iw_cm6": 125900.0,
+              "bestaetigt": "sha256:8c5f34a905cee5a130a8dc6605f6db0b19106e1cc4a13ca7a1e0a3c6fcb746bf"
+            }
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "BR-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        },
+        {
+          "fall": "Q-W",
+          "id": "BR-01",
+          "v": [
+            0.0,
+            0.0,
+            -4.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Ad-F",
+          "id": "BR-01",
+          "v": [
+            0.0,
+            0.0,
+            -0.1
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Ad-A",
+          "id": "BR-01",
+          "v": [
+            0.0,
+            0.0,
+            -20.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "Ad-A": {
+            "art": "Ad",
+            "kategorie": "Anprall",
+            "quelle": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              0.0
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": true
+          },
+          "Ad-F": {
+            "art": "Ad",
+            "kategorie": "Brand",
+            "quelle": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              0.0
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": true
+          },
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q-W": {
+            "art": "Q",
+            "kategorie": "Wind · Probe",
+            "quelle": "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.6,
+              0.5,
+              0.0
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Synthetisch. G einschließlich Eigengewicht, Q als Wind, Ad-F als zusätzliche mechanische Brandwirkung, Ad-A als fremdes Ereignis.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:0cf4b60a2fb0025142014fd0ad7a1eb364bf5fa676ced3844be95af0903991d6"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

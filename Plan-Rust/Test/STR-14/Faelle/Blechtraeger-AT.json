@@ -1,0 +1,555 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797587926052179400",
+    "revision": "Lokal",
+    "digest": "sha256:11ce3e1ed07983f1c04813cf66050c1e862e32624f8a68b3ae06c931372f5f0f",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stahlbau": {
+      "BT-01": {
+        "land": "AT",
+        "region": "Tirol",
+        "norm": "ÖNORM EN 1993-1-1:2014-10-15 + ÖNORM B 1993-1-1:2017-11-01 · Test",
+        "anwendung": "Nur Softwarevergleich mit synthetischen Parametern. Keine Projektgeltung.",
+        "quelle": "Synthetischer Vergleich zu 6.1, 6.2 und 6.3. Kein nationaler Parameterbeleg.",
+        "national": {
+          "de_2015": false,
+          "gamma_m0": 1.0,
+          "gamma_m1": 1.1,
+          "eta_schub": 1.2
+        },
+        "stahl": {
+          "sorte": "S355JR",
+          "nenn": 355,
+          "fy_mpa": 355.0,
+          "fu_mpa": 510.0,
+          "abgedeckt_bis_mm": 40.0,
+          "produkt": "Synthetisch · Tabelle 3.1, EN 10025-2"
+        },
+        "knicklaenge_m": [
+          6.0,
+          6.0,
+          6.0
+        ],
+        "stabilitaet": "Einfeldträger mit Gabelauflagern. Zusätzliche Punktlasten und Längsdruck, Kippen und globale Stabilität im realen Projekt gesondert untersuchen.",
+        "kippen": {
+          "art": "Gehalten",
+          "laenge_m": 6.0,
+          "k": 1.0,
+          "kw": 1.0,
+          "c1": 0.0,
+          "c2": 0.0,
+          "zg_mm": 0.0,
+          "mcr_knm": 0.0,
+          "beleg": "Synthetische beidseitige seitliche Halterung und Torsionsbindung an allen Knoten."
+        },
+        "gzg": [
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          }
+        ],
+        "gzg_beleg": "Synthetischer Grenzwert L/300 für die Rechenkontrolle",
+        "ungeschwaecht": true,
+        "ausgesteift": true,
+        "regeln": true,
+        "manuell": false,
+        "bestaetigt": "sha256:1cbce0d28333462bbe35a0153b364b6bb92fc0877a8085fd1abb0aa09f1f114e"
+      }
+    },
+    "blech": {
+      "traeger": {
+        "BT-01": {
+          "ausgabe": "AT2020",
+          "geltung": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "national": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "rho_lim": 0.5,
+          "le_m": 6.0,
+          "ort": "Huelle",
+          "lag_beleg": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "rand": [
+            {
+              "art": "Paar",
+              "ueberstand_mm": 150.0,
+              "abstand_mm": 120.0,
+              "blech": {
+                "breite_mm": 110.0,
+                "dicke_mm": 16.0,
+                "knickfaktor": 1.0
+              }
+            },
+            {
+              "art": "Paar",
+              "ueberstand_mm": 150.0,
+              "abstand_mm": 120.0,
+              "blech": {
+                "breite_mm": 110.0,
+                "dicke_mm": 16.0,
+                "knickfaktor": 1.0
+              }
+            }
+          ],
+          "innen": [
+            {
+              "x_m": 3.0,
+              "blech": {
+                "breite_mm": 110.0,
+                "dicke_mm": 16.0,
+                "knickfaktor": 1.0
+              }
+            }
+          ],
+          "lagerlaenge_mm": 140.0,
+          "kontakt": [],
+          "lage_beleg": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+          "naht": {
+            "de_2010": false,
+            "steg_mm": 4.0,
+            "steife_mm": 4.0,
+            "beta_w": 0.9,
+            "gamma2": 1.25,
+            "minimum_mm": 3.5,
+            "beleg": "Synthetische Rechenkontrolle. Keine Projektgeltung."
+          },
+          "flanschbeitrag": true,
+          "rechteckig": true,
+          "gelenkig": true,
+          "lastpfad": true,
+          "beidseitig": true,
+          "bestaetigt": "sha256:7e64da653038fa302e9c81ceaac545084c657a27cab4f5c4a08817a13906077e"
+        }
+      }
+    },
+    "system": {
+      "name": "Geschweißter Blechträger · AT · Softwarevergleich",
+      "revision": "BT1",
+      "teile": [
+        {
+          "id": "BT-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.9,
+          "material": "S355JR · synthetisch",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Geschweisst",
+            "steg_mm": 6.0,
+            "gurt_mm": 10.0,
+            "radius_mm": 0.0,
+            "innenradius_mm": 0.0
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            2.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            2.4,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            4.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            5.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "BT-01",
+          "v": [
+            0.0,
+            0.0,
+            -20.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BT-01",
+          "v": [
+            0.0,
+            0.0,
+            -90.0
+          ],
+          "punkt": [
+            2.0,
+            0.0,
+            0.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BT-01",
+          "v": [
+            0.0,
+            0.0,
+            -60.0
+          ],
+          "punkt": [
+            2.4,
+            0.0,
+            0.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BT-01",
+          "v": [
+            -120.0,
+            0.0,
+            0.0
+          ],
+          "punkt": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BT-01",
+          "v": [
+            0.0,
+            0.0,
+            -35.0
+          ],
+          "punkt": [
+            4.0,
+            0.0,
+            0.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BT-01",
+          "v": [
+            0.0,
+            0.0,
+            35.0
+          ],
+          "punkt": [
+            4.0,
+            0.0,
+            0.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Rechenkontrolle. Keine Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 6,
+      "annahmen": "Ständige Last mit 20 kN/m einschließlich Eigengewicht. Einzellasten und zentrischer Längsdruck. Synthetische Rechenkontrolle. Keine Projektgeltung. Beide Gurte ideal kontinuierlich seitlich gehalten, im Modell an den Knoten durch Festhalten von y und Torsion abgebildet.",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:7d25ea6099bd7488d6853c460b29333f403582062159e80c8b3d646d6371e1f0"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}
