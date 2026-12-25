@@ -1,6 +1,4 @@
-use super::super::{
-    Drill, Einleitung, Grenzwerte, Halt, Halter, National, Profil, Stab, Wölbung,
-};
+use super::super::{Drill, Einleitung, Grenzwerte, Halt, Halter, National, Profil, Stab, Wölbung};
 use super::*;
 use crate::{
     bemessung::{
@@ -174,12 +172,7 @@ fn duennstes_blech_nach_handrechnung() {
     assert!(v.angaben[0].nachher.ends_with("× 1,5"), "{v:?}");
     let eta = v.ausnutzung.unwrap();
     assert!((0.8755..0.8761 * 1.082).contains(&eta), "{eta}");
-    assert!(v
-        .massgebend
-        .as_ref()
-        .unwrap()
-        .1
-        .contains("Durchbiegung z"));
+    assert!(v.massgebend.as_ref().unwrap().1.contains("Durchbiegung z"));
     assert!(v.offen.iter().all(|x| x.starts_with("Synthetische")));
     assert!(v.eingabe["koerper"]["kaltprofil"].is_object());
 

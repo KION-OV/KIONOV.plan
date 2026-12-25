@@ -133,10 +133,7 @@ fn teilflaechenpressung_kann_massgebend_sein() {
     let v = vorschlag(&p, &stand);
     assert_eq!(dicke(&v)[1], "175", "{v:?}");
     nah(v.ausnutzung.unwrap(), 0.652_941_2);
-    assert_eq!(
-        v.massgebend.as_ref().unwrap().1,
-        "Teilflächenpressung · A1"
-    );
+    assert_eq!(v.massgebend.as_ref().unwrap().1, "Teilflächenpressung · A1");
 
     // 0,2 m Auflagertiefe passen erst auf die 240-mm-Wand.
     eingabe(&mut stand).waende[0].lager[0].tiefe = 0.2;

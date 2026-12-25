@@ -88,15 +88,9 @@ fn naechstkleineres_profil_faellt_durch() {
     let s = &stand.system;
     let (m, l) = rechne(&p, s);
     let t = &s.teile[0];
-    let vorlage = stahlbau::suche::Vorlage::neu(
-        &stand.stahlbau["ST-01"],
-        s,
-        t,
-        &s.bestaetigt,
-        &m,
-        &l,
-    )
-    .unwrap();
+    let vorlage =
+        stahlbau::suche::Vorlage::neu(&stand.stahlbau["ST-01"], s, t, &s.bestaetigt, &m, &l)
+            .unwrap();
     let r = reihe::suchreihe(t, &[]).unwrap();
     let mit = |name: &str| {
         let k = r.profile.iter().find(|k| k.name == name).unwrap();
@@ -220,15 +214,9 @@ fn last_am_obergurt_wandert_mit_der_traegerhoehe() {
     let (netz, lauf) = rechne(&p, &stand.system);
     let s = &stand.system;
     let t = &s.teile[0];
-    let vorlage = stahlbau::suche::Vorlage::neu(
-        &stand.stahlbau["ST-01"],
-        s,
-        t,
-        &s.bestaetigt,
-        &netz,
-        &lauf,
-    )
-    .unwrap();
+    let vorlage =
+        stahlbau::suche::Vorlage::neu(&stand.stahlbau["ST-01"], s, t, &s.bestaetigt, &netz, &lauf)
+            .unwrap();
     let r = reihe::suchreihe(t, &[]).unwrap();
     let gross = r.profile.iter().find(|k| k.name == "IPE 330").unwrap();
     assert!(vorlage.pruefen(&gross.einsetzen(t)).is_err());
@@ -255,11 +243,7 @@ fn verformung_bestimmt_das_profil() {
     // w = 5 · 10 · 6000⁴ / (384 · 210000 · I). IPE 300 hat 9,617 mm. Mit
     // L/800 = 7,5 mm braucht es I ≥ 10714 cm⁴, also IPE 330 mit 11770 cm⁴.
     let (p, mut stand) = stahlbau::tests::beispiel("DE");
-    stand
-        .stahlbau
-        .get_mut("ST-01")
-        .unwrap()
-        .wegegrenze(800.);
+    stand.stahlbau.get_mut("ST-01").unwrap().wegegrenze(800.);
     let v = vorschlag(&p, &stand, "ST-01");
     assert_eq!(wert(&v, "Profil"), ["IPE 300", "IPE 330"]);
     nah(v.ausnutzung.unwrap(), 10714. / 11770., 0.002);
@@ -313,15 +297,9 @@ fn anschluss_ohne_ausreichenden_kandidaten() {
     bestaetigen(&p, &mut stand);
     let s = &stand.system;
     let (m, l) = rechne(&p, s);
-    let r = stahlanschluss::suche::suchen(
-        &stand.stahlanschluss,
-        s,
-        &s.teile[0],
-        &s.bestaetigt,
-        &m,
-        &l,
-    )
-    .unwrap();
+    let r =
+        stahlanschluss::suche::suchen(&stand.stahlanschluss, s, &s.teile[0], &s.bestaetigt, &m, &l)
+            .unwrap();
     let a = &r[0].auswahl;
     assert!(a.gewaehlt.is_none() && a.geprueft > 0);
     assert!(a.beste.as_ref().unwrap().1.ausnutzung > 405. / 94.);
@@ -353,16 +331,11 @@ fn stuetzenfuss_mit_kleinster_belegter_platte() {
     assert!(b.offen.is_empty());
     assert!(k.t_mm() > 6. && k.t_mm() <= 45.);
 
-    assert!(stuetzenfuss::suche::suchen(
-        &Default::default(),
-        s,
-        t,
-        &s.bestaetigt,
-        &m,
-        &l
-    )
-    .unwrap()
-    .is_none());
+    assert!(
+        stuetzenfuss::suche::suchen(&Default::default(), s, t, &s.bestaetigt, &m, &l)
+            .unwrap()
+            .is_none()
+    );
 }
 #[test]
 fn aluminiumrohr_aus_dem_modell() {
@@ -462,7 +435,12 @@ fn zustaendigkeit() {
         material: material.into(),
         ..Default::default()
     };
-    for fremd in ["Stahlbeton C30/37", "Betonstahl B500B", "GL24h", "Mauerwerk"] {
+    for fremd in [
+        "Stahlbeton C30/37",
+        "Betonstahl B500B",
+        "GL24h",
+        "Mauerwerk",
+    ] {
         assert!(suchen(&a, &teil(fremd)).unwrap().is_none(), "{fremd}");
     }
     for (eigen, nr) in [("S355J2", STAHL), ("EN AW-6082 T6", ALUMINIUM)] {

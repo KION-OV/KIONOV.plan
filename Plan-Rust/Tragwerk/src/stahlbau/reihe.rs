@@ -1,11 +1,7 @@
 //! STR-07 · Warmgewalzte I- und H-Profile als Suchreihe. Hinterlegt sind nur
 //! die Nennmaße. Alle Querschnittswerte rechnet `Profil::werte`.
 use super::profil::{Form, Profil};
-use crate::{
-    bemessung::stahl::mm,
-    bilanz::Rolle,
-    system::Körper,
-};
+use crate::{bemessung::stahl::mm, bilanz::Rolle, system::Körper};
 
 /// h, b, Steg, Gurt und Ausrundungsradius in mm.
 type Masse = [f64; 5];
@@ -179,13 +175,7 @@ pub(crate) fn suchreihe(t: &Körper, teile: &[Körper]) -> Option<Suchreihe> {
             h: t.h,
             profil: p.clone(),
             flaeche_mm2: p.werte(t.b, t.h).ok()?.a_mm2,
-            masse: [
-                t.h * 1000.,
-                t.b * 1000.,
-                p.steg_mm,
-                p.gurt_mm,
-                p.radius_mm,
-            ],
+            masse: [t.h * 1000., t.b * 1000., p.steg_mm, p.gurt_mm, p.radius_mm],
         })
     };
     let quelle = |q: &[&str]| q.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
@@ -285,7 +275,10 @@ mod tests {
                 .unwrap_or_else(|| panic!("{name} fehlt"));
             let q = x.profil.werte(x.b, x.h).unwrap();
             for (ist, soll) in [(q.a_mm2, a), (q.iy_mm4 / 1e4, iy), (q.iz_mm4 / 1e4, iz)] {
-                assert!((ist / soll - 1.).abs() < 0.004, "{name} · {ist} statt {soll}");
+                assert!(
+                    (ist / soll - 1.).abs() < 0.004,
+                    "{name} · {ist} statt {soll}"
+                );
             }
         }
     }

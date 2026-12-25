@@ -19,7 +19,10 @@ pub(crate) fn pruefen(
     e.staebe.retain(|x| x.id == id);
     let mut stab = e.staebe.first().ok_or("Aluminiumstab fehlt.")?.clone();
     if neues_profil && !stab.gehalten && stab.mcr > 0. {
-        return Err("Mcr ist für das vorhandene Profil vorgegeben. Für ein anderes Profil neu eintragen.".into());
+        return Err(
+            "Mcr ist für das vorhandene Profil vorgegeben. Für ein anderes Profil neu eintragen."
+                .into(),
+        );
     }
     if neues_profil && !stab.naehte.is_empty() {
         return Err("Nahtlage und Partnerdicken gelten für das vorhandene Profil. Für ein anderes Profil neu eintragen.".into());

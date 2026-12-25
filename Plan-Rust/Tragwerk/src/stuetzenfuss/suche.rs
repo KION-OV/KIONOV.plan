@@ -113,7 +113,9 @@ pub(crate) fn suchen(
         b.grenzen.extend(
             r.offen
                 .iter()
-                .filter(|x| x.starts_with("Anschlusssteifigkeit") || x.starts_with("Bemessung gilt"))
+                .filter(|x| {
+                    x.starts_with("Anschlusssteifigkeit") || x.starts_with("Bemessung gilt")
+                })
                 .cloned(),
         );
         // Der Beleg der starren Platte gilt für die eingetragene Ausführung.
