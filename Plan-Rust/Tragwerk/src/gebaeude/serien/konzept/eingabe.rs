@@ -1,6 +1,6 @@
 use super::*;
 fn zahl(ui: &mut Ui, name: &str, v: &mut f64, einheit: &str) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, name, 130., |ui| {
         ui.label(name);
         ui.add(
             egui::DragValue::new(v)

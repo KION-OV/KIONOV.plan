@@ -19,7 +19,7 @@ fn text(ui: &mut Ui, n: &str, x: &mut String) {
     );
 }
 fn zahl(ui: &mut Ui, name: &str, x: &mut f64, schritt: f64) {
-    ui.horizontal(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(
             DragValue::new(x)

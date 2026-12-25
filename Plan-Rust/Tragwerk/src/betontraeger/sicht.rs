@@ -15,7 +15,7 @@ fn feld(ui: &mut Ui, n: &str, v: &mut String) {
     });
 }
 fn zahl(ui: &mut Ui, n: &str, v: &mut f64) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, n, 90., |ui| {
         ui.label(n);
         ui.add(DragValue::new(v).speed(0.01).max_decimals(9));
     });

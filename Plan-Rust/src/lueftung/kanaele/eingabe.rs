@@ -249,7 +249,7 @@ fn quellenfelder(ui: &mut Ui, f: &mut Felder) {
         feld(
             ui,
             &mut f.titel,
-            "etwa Datenblatt oder Ausführungsplan",
+            "etwa Datenblatt oder Plan",
             230.,
         );
         ui.label("Stand");

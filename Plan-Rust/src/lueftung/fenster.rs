@@ -186,14 +186,17 @@ impl Plan {
         let mut taten = Vec::new();
         let mut offen = true;
         let f = &mut self.luft;
+        let feld = crate::bereich::feld(c);
+        let hoehe = (feld.height() - 76.).clamp(160., 620.);
         Window::new("Luftmengen")
             .id(Id::new("luftmengen"))
             .open(&mut offen)
-            .default_width(760.)
+            .default_width((feld.width() - 56.).clamp(300., 760.))
+            .constrain_to(feld)
             .resizable(true)
             .collapsible(false)
             .show(c, |ui| {
-                ScrollArea::vertical().max_height(620.).show(ui, |ui| {
+                ScrollArea::vertical().max_height(hoehe).show(ui, |ui| {
                     inhalt(ui, f, ix, &ebene, &mut taten);
                 });
             });

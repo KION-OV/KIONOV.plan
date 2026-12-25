@@ -12,7 +12,7 @@ fn name(v: &Eingabe, i: usize) -> &'static str {
 }
 
 pub(super) fn zahl(ui: &mut Ui, label: &str, x: &mut f64, schritt: f64) {
-    ui.horizontal_wrapped(|ui| {
+    crate::anzeige::gruppe(ui, label, 110., |ui| {
         let l = ui.label(label);
         let width = if schritt < 0.01 { 109. } else { 91. };
         ui.add_sized(

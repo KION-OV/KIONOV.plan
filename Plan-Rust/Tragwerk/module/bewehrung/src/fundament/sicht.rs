@@ -32,7 +32,7 @@ fn text(ui: &mut Ui, name: &str, v: &mut String) {
     .labelled_by(l.id);
 }
 fn zahl(ui: &mut Ui, name: &str, v: &mut f64, schritt: f64) {
-    ui.horizontal_wrapped(|ui| {
+    crate::anzeige::gruppe(ui, name, 110., |ui| {
         let l = ui.label(name);
         ui.add_sized(
             [105., 23.],

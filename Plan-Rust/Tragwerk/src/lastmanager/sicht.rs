@@ -92,7 +92,7 @@ pub(crate) fn belegfeld(ui: &mut Ui, name: &str, v: &mut String) {
     );
 }
 pub(crate) fn zahl(ui: &mut Ui, label: &str, v: &mut f64, einheit: &str) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, label, 130., |ui| {
         ui.label(label);
         ui.add(
             DragValue::new(v)

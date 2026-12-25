@@ -259,6 +259,43 @@ fn egui_schaltet_ohne_eingabeverlust() {
         }
     }
 }
+/// Beim Eintippen darf kein Feld rechts aus dem Bild geraten.
+#[test]
+fn eingaben_bleiben_in_jeder_breite_im_bild() {
+    let (p, f) = beispiel();
+    let mut v = Some(Eingabe {
+        fundamente: vec![f],
+        ..Eingabe::neu(&p)
+    });
+    let ctx = egui::Context::default();
+    let mut sicht = Sicht::default();
+    for x in [900., 704., 669., 520., 420.] {
+        for seite in 0..=5 {
+            sicht.pruefseite(seite, &p, v.as_ref().unwrap());
+            let mut breiten = (0., 0.);
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(x, 720.),
+                    )),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let r = egui::ScrollArea::vertical()
+                            .show(ui, |ui| sicht.zeigen(ui, &p, &mut v));
+                        breiten = (r.content_size.x, r.inner_rect.width());
+                    });
+                });
+            }
+            assert!(
+                breiten.0 <= breiten.1 + 1.,
+                "Seite {seite} bei {x}: {breiten:?}"
+            );
+        }
+    }
+}
 const HINWEIS: &str =
     "Synthetische Prüfwerte für die Schnittstellenkontrolle. Keine Projektannahme.";
 fn vervollstaendigen(f: &mut Fundament, p: &Plan) {

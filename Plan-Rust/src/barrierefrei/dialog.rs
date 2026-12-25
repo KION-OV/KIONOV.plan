@@ -60,15 +60,18 @@ impl Plan {
         let gesperrt = self.proposal.is_some();
         let wege = self.barrierewege_ansicht();
         let mut wegauftrag = None;
+        let feld = crate::bereich::feld(c);
+        let hoehe = (feld.height() - 116.).clamp(160., 620.);
         Window::new("Bewegungsflächen")
             .id(Id::new("bewegungsflaechen"))
             .open(&mut offen)
             .default_width(430.)
+            .constrain_to(feld)
             .resizable(true)
             .collapsible(false)
             .show(c, |ui| {
                 self.barrierefrei.wege.bereiche(ui);
-                ScrollArea::vertical().max_height(620.).show(ui, |ui| {
+                ScrollArea::vertical().max_height(hoehe).show(ui, |ui| {
                     if gesperrt {
                         ui.label(txt("Zuerst den offenen Vorschlag annehmen oder verwerfen.").color(WARNUNG));
                     }

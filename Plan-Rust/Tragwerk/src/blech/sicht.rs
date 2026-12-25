@@ -11,7 +11,7 @@ pub struct Sicht {
     meldung: String,
 }
 fn zahl(ui: &mut Ui, name: &str, x: &mut f64, schritt: f64) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(DragValue::new(x).speed(schritt).max_decimals(5));
     });

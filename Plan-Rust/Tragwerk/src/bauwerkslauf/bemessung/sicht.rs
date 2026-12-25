@@ -9,7 +9,7 @@ pub(crate) struct Sicht {
     cache: Option<(String, R<Zeilen>)>,
 }
 fn zahl(ui: &mut Ui, n: &str, v: &mut f64, einheit: &str) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, n, 130., |ui| {
         ui.label(n);
         ui.add(
             egui::DragValue::new(v)

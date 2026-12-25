@@ -23,7 +23,7 @@ fn text(ui: &mut Ui, name: &str, x: &mut String) {
     ui.add(TextEdit::singleline(x).desired_width(ui.available_width()));
 }
 fn zahl(ui: &mut Ui, name: &str, x: &mut f64) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(DragValue::new(x).speed(0.001).max_decimals(8));
     });

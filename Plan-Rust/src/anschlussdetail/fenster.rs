@@ -225,7 +225,7 @@ fn befestigung_felder(ui: &mut Ui, g: &Grundlage, anschluss: Anschluss, teil: u3
             }
         }
         ui.label(txt("Quelle"));
-        text(ui, "Befestigungsmittel Quelle", "Einbauanleitung oder Zulassung, Stand", &mut m.quelle);
+        text(ui, "Befestigungsmittel Quelle", "Anleitung, Zulassung, Stand", &mut m.quelle);
         ui.end_row();
         if g.bodentief && anschluss == Anschluss::Fensterbank {
             angabe(ui, "Unterbau der Schwelle", "Konsole bis Rohdecke", &mut b.unterbau);

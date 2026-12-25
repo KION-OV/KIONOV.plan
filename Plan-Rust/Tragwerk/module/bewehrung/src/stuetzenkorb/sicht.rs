@@ -27,7 +27,7 @@ fn text(ui: &mut Ui, label: &str, x: &mut String) {
     });
 }
 fn zahl(ui: &mut Ui, l: &str, x: &mut f64) {
-    ui.horizontal(|ui| {
+    crate::anzeige::gruppe(ui, l, 90., |ui| {
         ui.label(l);
         ui.add(egui::DragValue::new(x).speed(0.1).max_decimals(7));
     });

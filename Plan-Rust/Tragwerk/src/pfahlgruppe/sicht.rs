@@ -13,7 +13,7 @@ fn text(ui: &mut Ui, label: &str, x: &mut String) {
     ui.add(TextEdit::singleline(x).desired_width(ui.available_width()));
 }
 fn zahl(ui: &mut Ui, label: &str, x: &mut f64) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, label, 130., |ui| {
         ui.label(label);
         ui.add(DragValue::new(x).speed(0.01).max_decimals(12));
     });

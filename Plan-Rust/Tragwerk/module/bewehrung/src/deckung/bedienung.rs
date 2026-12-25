@@ -34,7 +34,7 @@ fn feld(ui: &mut Ui, x: &mut f64, schritt: f64) -> egui::Response {
     )
 }
 fn zahl(ui: &mut Ui, label: &str, x: &mut f64, schritt: f64) {
-    ui.horizontal_wrapped(|ui| {
+    crate::anzeige::gruppe(ui, label, 110., |ui| {
         let bez = ui.label(label);
         feld(ui, x, schritt).labelled_by(bez.id);
     });

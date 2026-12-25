@@ -89,10 +89,17 @@ impl Plan {
                 continue;
             };
             let farbe = if z.offen.is_some() { WARNUNG } else { grund };
+            // Ein langer Grund steht in der Tabelle, im Plan ist dafür kein Platz.
+            let kurz = |t: &str| match t.chars().count() {
+                0..=24 => t.to_string(),
+                _ => "offen".into(),
+            };
             let text = match (z.noetig, z.offen.as_deref()) {
                 (Some(v), None) => format!("{} · drosseln {} Pa", z.name, fest(v, 1)),
-                (Some(v), Some(t)) => format!("{} · drosseln {} Pa · {t}", z.name, fest(v, 1)),
-                (None, t) => format!("{} · {}", z.name, t.unwrap_or("offen")),
+                (Some(v), Some(t)) => {
+                    format!("{} · drosseln {} Pa · {}", z.name, fest(v, 1), kurz(t))
+                }
+                (None, t) => format!("{} · {}", z.name, kurz(t.unwrap_or("offen"))),
             };
             let ort = map(punkt.ort) + vec2(12., -8.);
             schild(p, ort, Align2::LEFT_BOTTOM, &text, farbe);

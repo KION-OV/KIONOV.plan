@@ -859,6 +859,10 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
+                    // Neben der Seitenspalte sonst zu eng für alle Reiter.
+                    if ui.available_width() < 690. {
+                        ui.spacing_mut().button_padding.x *= 0.5;
+                    }
                     let plan = self.plan.raummodell.vorhanden();
                     let quelle = plan
                         && !self.raum.gross

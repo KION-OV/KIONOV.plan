@@ -1,6 +1,6 @@
 use super::*;
 fn zahl(ui: &mut egui::Ui, t: &str, x: &mut f64) {
-    ui.horizontal_wrapped(|ui| {
+    crate::anzeige::gruppe(ui, t, 90., |ui| {
         ui.label(t);
         ui.add(egui::DragValue::new(x).speed(0.05).max_decimals(6));
     });

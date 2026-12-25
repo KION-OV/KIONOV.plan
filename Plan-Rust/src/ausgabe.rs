@@ -48,10 +48,15 @@ pub fn uid() -> String {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos() as u64;
-    let vorher = ZULETZT
-        .fetch_update(Relaxed, Relaxed, |v| Some(jetzt.max(v + 1)))
-        .unwrap_or_default();
-    format!("K-{:x}-{:x}", jetzt.max(vorher + 1), std::process::id())
+    let mut vorher = ZULETZT.load(Relaxed);
+    let neu = loop {
+        let neu = jetzt.max(vorher + 1);
+        match ZULETZT.compare_exchange_weak(vorher, neu, Relaxed, Relaxed) {
+            Ok(_) => break neu,
+            Err(stand) => vorher = stand,
+        }
+    };
+    format!("K-{neu:x}-{:x}", std::process::id())
 }
 pub(crate) fn calendar() -> String {
     // Windows-Systemdatum am Rechner, ohne Netzwerk.

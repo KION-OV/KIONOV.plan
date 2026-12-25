@@ -266,7 +266,7 @@ pub fn achsen(d: Punkt) -> [Punkt; 3] {
     [x, kreuz(z, x), z]
 }
 /// STR-11 · Achsen mit Profildrehung in Grad, rechtsdrehend um lokal x. Bei
-/// 0° dieselben Werte wie [`achsen`], bei Vielfachen von 90° ohne Rundung.
+/// 0° dieselben Werte wie [`achsen`], bei ±90° ohne Rundung.
 pub fn gedreht(d: Punkt, grad: f64) -> [Punkt; 3] {
     let [x, y, z] = achsen(d);
     let (s, c) = if grad == 0. {

@@ -9,7 +9,7 @@ use crate::{
 use eframe::egui::{self, Ui};
 
 fn zahl(ui: &mut Ui, n: &str, v: &mut f64, e: &str) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, n, 130., |ui| {
         ui.label(n);
         ui.add(
             egui::DragValue::new(v)

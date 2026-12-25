@@ -6,7 +6,7 @@ fn fmt(x: f64) -> String {
     format!("{:.3}", if x.abs() < 0.0005 { 0. } else { x }).replace('.', ",")
 }
 fn zahl(ui: &mut Ui, name: &str, x: &mut f64, schritt: f64) {
-    ui.horizontal(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(
             DragValue::new(x)

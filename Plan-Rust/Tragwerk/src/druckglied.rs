@@ -747,7 +747,7 @@ pub fn ausgabe(liste: &Liste, s: &System, run: &str, m: &Netz, l: &Lauf) -> serd
        "scope":"GZT N–My–Mz · ausgesteifte symmetrische Einzelstütze · Druck positiv · Querkraft, Brand, Anschlüsse und GZG separat nachweisen"})
 }
 fn zahl(ui: &mut Ui, name: &str, val: &mut f64, schritt: f64) {
-    ui.horizontal(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(DragValue::new(val).speed(schritt).max_decimals(5));
     });

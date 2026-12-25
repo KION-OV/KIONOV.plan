@@ -15,7 +15,7 @@ fn text(ui: &mut Ui, name: &str, v: &mut String) {
     );
 }
 fn zahl(ui: &mut Ui, name: &str, v: &mut f64, schritt: f64) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(DragValue::new(v).speed(schritt).max_decimals(7));
     });

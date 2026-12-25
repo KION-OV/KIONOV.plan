@@ -3,6 +3,7 @@
 mod abschnitt;
 mod agent;
 mod anzeige;
+pub use anzeige::gruppe;
 mod auftrag;
 mod ausgabe;
 mod bemessung;

@@ -189,15 +189,16 @@ impl Plan {
         let mut offen = true;
         // Auch bei 720 Pixeln Breite bleibt das Fenster ganz im Bild. Breite
         // Tabellen scrollen dann in sich.
-        let schirm = c.screen_rect().size();
-        let breite = (schirm.x - 48.).clamp(300., 860.);
-        let hoehe = (schirm.y - 150.).clamp(220., 640.);
+        let feld = crate::bereich::feld(c);
+        let breite = (feld.width() - 56.).clamp(300., 860.);
+        let hoehe = (feld.height() - 76.).clamp(160., 640.);
         let f = &mut self.heizlast;
         Window::new("Heizlast je Raum")
             .id(Id::new("heizlast"))
             .open(&mut offen)
             .default_width(breite.min(780.))
             .max_width(breite)
+            .constrain_to(feld)
             .resizable(true)
             .collapsible(false)
             .show(c, |ui| {

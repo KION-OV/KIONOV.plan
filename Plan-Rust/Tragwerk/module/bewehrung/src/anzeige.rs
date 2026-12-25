@@ -1,6 +1,28 @@
 //! Wiederverwendbare Anzeigeelemente. Maße der Arbeitsfläche bleiben relativ.
 use crate::design::*;
 use eframe::egui::*;
+/// Beschriftung mit Feld als geschlossene Gruppe. Passt sie nicht mehr in die
+/// Zeile, beginnt sie eine neue. `feld` ist der Platz neben der Beschriftung.
+pub fn gruppe<R>(
+    ui: &mut Ui,
+    name: &str,
+    feld: f32,
+    inhalt: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    let text = WidgetText::from(name)
+        .into_galley(ui, Some(TextWrapMode::Extend), f32::INFINITY, TextStyle::Body)
+        .size()
+        .x;
+    let breite = text + feld + 2. * ui.spacing().item_spacing.x;
+    ui.allocate_ui_with_layout(
+        vec2(
+            breite.min(ui.max_rect().width()),
+            ui.spacing().interact_size.y,
+        ),
+        Layout::left_to_right(Align::Center).with_main_wrap(true),
+        inhalt,
+    )
+}
 pub fn zahl(x: f64, stellen: usize) -> String {
     let s = format!("{x:.stellen$}");
     let (a, b) = s.split_once('.').unwrap_or((&s, ""));

@@ -19,7 +19,7 @@ fn feld(ui: &mut Ui, name: &str, x: &mut String) {
     });
 }
 fn zahl(ui: &mut Ui, name: &str, x: &mut f64) {
-    ui.horizontal_wrapped(|ui| {
+    ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(egui::DragValue::new(x).speed(0.01).max_decimals(6));
     });
