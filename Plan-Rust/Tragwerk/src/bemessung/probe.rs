@@ -868,3 +868,26 @@ fn neues_fundament_geht_als_auftrag_an_plan() {
     assert!(f.an_plan.is_empty());
     assert!(f.stand.bemessung.unwrap().auftrag.is_none());
 }
+/// STR-07: Plattendicke und Anker kommen über die Annahme in den Fachstand.
+#[test]
+fn stuetzenfuss_laesst_sich_uebernehmen() {
+    let (_, s, _, _) = crate::stuetzenfuss::tests::beispiel(true);
+    let e = s.stuetzenfuss.clone().unwrap();
+    let id = e.stuetzen.keys().next().unwrap().clone();
+    let mut neu = e.clone();
+    crate::stuetzenfuss::suche::dicke_setzen(&mut neu, &id, 50.);
+    let v = eingabe(&id, 26, serde_json::to_value(&neu).unwrap());
+    assert!(!Fachbuch::default().enthaelt(&s, &v).unwrap());
+    let da = uebernommen(&s, &v).unwrap();
+    let w = serde_json::to_value(&da.stuetzenfuss).unwrap()["stuetzen"][&id].clone();
+    assert_eq!(w["t_mm"], 50.);
+    assert_eq!(w["bestaetigt"], "", "Neu zu bestätigen");
+    assert_eq!(w["steif_bestaetigt"], true, "Schon zugesagt");
+    // Ohne vorherigen Eintrag hat noch niemand etwas zugesagt.
+    let leer = Stand::default();
+    let da = uebernommen(&leer, &v).unwrap();
+    let w = serde_json::to_value(&da.stuetzenfuss).unwrap()["stuetzen"][&id].clone();
+    for k in ["steif_bestaetigt", "randbedingungen"] {
+        assert_eq!(w[k], false, "{k}");
+    }
+}
