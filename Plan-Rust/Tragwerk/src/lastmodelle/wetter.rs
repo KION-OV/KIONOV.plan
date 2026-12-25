@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 mod felder;
+pub(crate) mod gebaeude;
 mod randlast;
 mod sicht;
 #[cfg(test)]

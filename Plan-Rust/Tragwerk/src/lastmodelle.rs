@@ -693,6 +693,17 @@ fn uebernehmen(l: &mut Last, t: &Körper, p: &Plan) -> R<()> {
     l.eigengewicht = false;
     Ok(())
 }
+/// Fertige Lastzeile aus einem belegten Lastmodell.
+pub(crate) fn lastzeile(t: &Körper, p: &Plan, fall: &str, modell: Modell) -> R<Last> {
+    let mut l = Last {
+        fall: fall.into(),
+        id: t.id.clone(),
+        modell: Some(Box::new(modell)),
+        ..Default::default()
+    };
+    uebernehmen(&mut l, t, p)?;
+    Ok(l)
+}
 pub fn pruefen(s: &System, p: &Plan) -> R<()> {
     if s.lasten.len() > 4096 {
         return Err("Höchstens 4096 Lastzeilen".into());

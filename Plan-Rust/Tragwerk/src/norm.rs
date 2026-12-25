@@ -94,6 +94,8 @@ impl crate::fem::Netz {
     }
 }
 const LIMIT: usize = 512;
+/// Bis hierhin wird über der Grenze weitergezählt, nur für die Meldung.
+const ZAEHLEN: usize = 4000;
 type Stellung = Vec<String>;
 struct Gruppe<'a> {
     a: &'a Aktion,
@@ -282,7 +284,11 @@ impl Ansatz {
         }
         let mut out = vec![];
         let mut gesehen = BTreeSet::new();
-        for stellung in &q {
+        let uebrige = namen.len() + s.kombinationen.len();
+        // Über der Grenze wird gesperrt statt gekürzt. Bei 6.10 deckt keine
+        // Kombination eine andere ab, siehe `keine_kombination_ist_abgedeckt`.
+        let mut anzahl = 0;
+        'bilden: for stellung in &q {
             let mut regeln = vec![("SLS_QP", "6.16b", None, None)];
             for i in 0..stellung.len().max(1) {
                 let lead = (!stellung.is_empty()).then_some(i);
@@ -390,11 +396,12 @@ impl Ansatz {
                     )) {
                         continue;
                     }
-                    if out.len() + namen.len() + s.kombinationen.len() >= LIMIT {
-                        return Err(
-                            "Über 512 Fälle · keine Teilrechnung. Gruppen und Ausschlüsse prüfen."
-                                .into(),
-                        );
+                    anzahl += 1;
+                    if anzahl >= ZAEHLEN {
+                        break 'bilden;
+                    }
+                    if anzahl + uebrige > LIMIT {
+                        continue;
                     }
                     out.push(Fall {
                         case: format!("{kind}-{:03}", out.len() + 1),
@@ -405,6 +412,13 @@ impl Ansatz {
                     });
                 }
             }
+        }
+        if anzahl + uebrige > LIMIT {
+            let mehr = if anzahl >= ZAEHLEN { "mindestens " } else { "" };
+            return Err(format!(
+                "Über {LIMIT} Fälle · keine Teilrechnung. Nötig sind {mehr}{} Rechenfälle aus {anzahl} Kombinationen und {uebrige} weiteren Fällen. Es wird keine Kombination weggelassen. Gruppen und Ausschlüsse prüfen.",
+                anzahl + uebrige
+            ));
         }
         if !out.iter().any(|f| f.kind == "ULS_STR") {
             return Err("Keine reguläre STR-Kombination".into());
@@ -747,5 +761,107 @@ mod tests {
             && c.factors.get("F2") == Some(&0.5)
             && !c.factors.contains_key("F1")
             && c.factors.get("W+") == Some(&0.3)));
+    }
+    /// Hochbau nach 6.10 mit G, Nutzlasten, Schnee und alternativen Windfällen.
+    /// Die Beiwerte sind Prüfannahmen.
+    fn haus(nutzung: &[[f64; 3]], wind: usize) -> (System, Ansatz) {
+        let mut s = System::default();
+        let mut a = Ansatz {
+            country: "DE".into(),
+            region: "Bayern".into(),
+            generation: 1,
+            basis: "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12".into(),
+            geltung: "Test".into(),
+            ..Default::default()
+        };
+        let mut neu = |fall: String, art, gamma, psi, gruppe: &str| {
+            s.lasten.push(crate::system::Last {
+                fall: fall.clone(),
+                ..Default::default()
+            });
+            let muster = if gruppe.is_empty() {
+                Muster::Zusammen
+            } else {
+                Muster::Alternativ
+            };
+            a.aktionen.insert(
+                fall,
+                Aktion {
+                    art,
+                    gamma,
+                    psi,
+                    muster,
+                    gruppe: gruppe.into(),
+                    alpha: 1.,
+                    quelle: "Test".into(),
+                    kategorie: "Test".into(),
+                    ..Default::default()
+                },
+            );
+        };
+        neu("G".into(), Art::G, [1., 1.35], None, "");
+        for (i, psi) in nutzung.iter().enumerate() {
+            neu(format!("Q{i}"), Art::Q, [0., 1.5], Some(*psi), "");
+        }
+        neu("S".into(), Art::Q, [0., 1.5], Some([0.5, 0.2, 0.]), "");
+        for i in 0..wind {
+            neu(
+                format!("W{i:02}"),
+                Art::Q,
+                [0., 1.5],
+                Some([0.6, 0.2, 0.]),
+                "Wind",
+            );
+        }
+        (s, a)
+    }
+    /// Eine Kombination darf nur entfallen, wenn ihre Beiwerte in der konvexen
+    /// Hülle der übrigen Kombinationen derselben Art liegen. Hier hat jede ein
+    /// lineares Schnittgrößenbild, dessen Maximum allein bei ihr liegt. Damit
+    /// liegt keine in der Hülle der anderen.
+    #[test]
+    fn keine_kombination_ist_abgedeckt() {
+        let (s, a) = haus(&[[0.7, 0.5, 0.3]], 2);
+        let f = a.bilden(&s).unwrap();
+        // STR 2 · 21, CHAR 21, FREQ 8, QP 2.
+        let zahl = |k: &str| f.iter().filter(|x| x.kind == k).count();
+        assert_eq!(
+            ["ULS_STR", "SLS_CHAR", "SLS_FREQ", "SLS_QP"].map(zahl),
+            [42, 21, 8, 2]
+        );
+        assert_eq!(f.len(), 73);
+        for x in &f {
+            let zeuge = [1e-3, -1e-3].into_iter().any(|g| {
+                // Schnittgröße je Basisfall für Beiwert 1.
+                let einheit = |k: &str| {
+                    if k == "G" {
+                        g
+                    } else if x.leading.as_deref() == Some(k) {
+                        100.
+                    } else if x.factors.contains_key(k) {
+                        1.
+                    } else {
+                        -200.
+                    }
+                };
+                let wert = |y: &Fall| y.factors.iter().map(|(k, b)| einheit(k) * b).sum::<f64>();
+                f.iter()
+                    .filter(|y| y.kind == x.kind && y.case != x.case)
+                    .all(|y| wert(y) < wert(x) - 1e-9)
+            });
+            assert!(zeuge, "{} ist abgedeckt", x.text());
+        }
+    }
+    #[test]
+    fn grenze_nennt_die_volle_fallzahl() {
+        let wohnen = [0.7, 0.5, 0.3];
+        let (s, a) = haus(&[wohnen], 16);
+        assert_eq!(a.bilden(&s).unwrap().len() + s.faelle().len(), 456);
+        let (s, a) = haus(&[wohnen, [0.7, 0.7, 0.6]], 16);
+        let e = a.bilden(&s).unwrap_err();
+        assert!(
+            e.contains("1096 Rechenfälle aus 1076 Kombinationen und 20"),
+            "{e}"
+        );
     }
 }

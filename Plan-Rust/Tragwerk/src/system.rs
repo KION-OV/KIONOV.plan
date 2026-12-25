@@ -77,6 +77,8 @@ pub struct System {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) wetter: Option<Box<crate::lastmodelle::wetter::Buch>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lastansatz: Option<Box<crate::lastansatz::Stand>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stuetzwand: Option<crate::stuetzwand::Eingabe>,
     pub kombinationen: Vec<Kombination>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -582,6 +584,9 @@ impl System {
     }
     pub fn netz(&self, p: &Plan) -> R<Netz> {
         self.modell(p, None)?;
+        if let Some(a) = &self.lastansatz {
+            a.pruefen(self, p)?;
+        }
         if let Some(q) = &self.netzfolge {
             q.pruefen(self)?;
         }
@@ -1585,6 +1590,7 @@ impl System {
                 ));
             }
         }
+        crate::lastansatz::fortschreiben(self, &mut s);
         s
     }
 }

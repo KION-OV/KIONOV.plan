@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod geometrie;
 mod schnee;
+mod sicht;
+mod uebergabe;
 mod wind;
 use geometrie::{Dach, Haus, Kanal, Schnitt, Typ, XY};
 
@@ -101,6 +103,8 @@ struct Bild {
     ist_wind: bool,
     druck_max: f64,
     zonen: Vec<Feld>,
+    /// Fassadenfläche je Dach ohne tragende Wand in m².
+    luecken: BTreeMap<String, f64>,
     rechenweg: Vec<String>,
 }
 
@@ -126,6 +130,7 @@ impl Bild {
             ist_wind,
             druck_max: 0.,
             zonen: vec![],
+            luecken: BTreeMap::new(),
             rechenweg: vec![],
         }
     }

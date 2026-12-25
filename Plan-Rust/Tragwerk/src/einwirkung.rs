@@ -8,6 +8,7 @@ pub(crate) mod katalog;
 mod sicht;
 #[cfg(test)]
 mod test;
+pub(crate) mod vorgabe;
 use katalog::{liste, psi, Zeile};
 pub(crate) use sicht::zeigen;
 
