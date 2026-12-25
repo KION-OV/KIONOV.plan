@@ -15,6 +15,17 @@ use crate::{
 
 /// Kleinster Ausschnitt ab Stock, der das Rahmenprofil ganz zeigt.
 const PROFIL: f64 = 112.;
+/// Kennzeichnet Bänder ohne eigene Festlegung.
+pub(super) const SCHEMATISCH: &str = "Verlauf schematisch";
+
+/// Gezeigte Wand neben der Öffnung und gezeigtes Fenster ab Stock in mm.
+pub(super) fn ausschnitt(stufe: Stufe) -> (f64, f64) {
+    match stufe.0 {
+        10 => (400., 300.),
+        5 => (200., 190.),
+        _ => (120., 125.),
+    }
+}
 
 fn herkunft(w: Wert) -> String {
     format!("{} mm · {}", zahl(w.mm), w.herkunft.titel())
@@ -54,14 +65,10 @@ pub(super) fn zeichne(
     let kasten = (ansatz - spalt).max(0.);
 
     // Bei kleinen Fenstern endet der Ausschnitt in der Mitte der Öffnung.
-    let (wand, sicht) = match stufe.0 {
-        10 => (400., 300.),
-        5 => (200., 190.),
-        _ => (120., 125.),
-    };
+    let (wand, sicht) = ausschnitt(stufe);
     let mitte = 0.5 * d.rohbau[if laibung { 0 } else { 1 }];
     let ende = (sicht + ansatz).min(mitte).max(ansatz + PROFIL);
-    let ausschnitt = Ausschnitt { k, wand: wand as f32, ende: ende as f32, kasten: kasten as f32 };
+    let feld = Ausschnitt { k, wand: wand as f32, ende: ende as f32, kasten: kasten as f32 };
 
     // Ein bodentiefes Fenster hat keine Fensterbank und kein Gefälle.
     let bodentief = cut == Cut::Sill && t.kante(Kantenart::BankAussen, None).is_none();
@@ -74,13 +81,13 @@ pub(super) fn zeichne(
     let baender = stufe.zeigt(Inhalt::Baender);
     let kammern = stufe.zeigt(Inhalt::Kammern);
     match (baender, bodentief) {
-        (true, false) => koerper(b, cut, &s, &ausschnitt, Tiefe::Anschluss { kammern }),
+        (true, false) => koerper(b, cut, &s, &feld, Tiefe::Anschluss { kammern }),
         (true, true) => {
-            koerper(b, cut, &s, &ausschnitt, Tiefe::Profil { kammern });
+            koerper(b, cut, &s, &feld, Tiefe::Profil { kammern });
             rand.fuge(b)?;
         }
         (false, _) => {
-            koerper(b, cut, &s, &ausschnitt, Tiefe::Schichten);
+            koerper(b, cut, &s, &feld, Tiefe::Schichten);
             schnitt::glas(b, &s, &|[x, z]: [f64; 2]| punkt(x, z), ansatz + 88., ende);
             rand.einbau(b, &s, stufe, f64::INFINITY)?;
         }
@@ -117,8 +124,8 @@ pub(super) fn zeichne(
         marke(ist_links(x), "Aufsatzkasten", format!("Höhe {} mm", zahl(kasten)), x, spalt + kasten * 0.5);
     }
     if baender && !bodentief {
-        marke(ist_links(r), "Schlagregendichtes Band", "Verlauf schematisch".into(), r - 5., 3.);
-        marke(ist_links(f), "Luftdichtes Band", "Verlauf schematisch".into(), f + 3., 2.);
+        marke(ist_links(r), "Schlagregendichtes Band", SCHEMATISCH.into(), r - 5., 3.);
+        marke(ist_links(f), "Luftdichtes Band", SCHEMATISCH.into(), f + 3., 2.);
     }
     for (art, name) in [(Kantenart::BankAussen, "Außenfensterbank"), (Kantenart::BankInnen, "Innenfensterbank")] {
         if let Some(q) = t.kante(art, None) {

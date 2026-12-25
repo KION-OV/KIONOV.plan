@@ -526,6 +526,9 @@ pub struct Book {
     // DET-02: eingegebene Freiräume je Fenster. Die Kanten daraus werden berechnet.
     #[serde(default, skip_serializing_if = "crate::anschlusskante::Freiraeume::is_empty")]
     pub(crate) freiraeume: crate::anschlusskante::Freiraeume,
+    // DET-03: Angaben und Freigaben zum Anschluss je Öffnung.
+    #[serde(default, skip_serializing_if = "crate::anschlussdetail::Anschlussdetails::is_empty")]
+    pub(crate) anschlussdetails: crate::anschlussdetail::Anschlussdetails,
     // BIM-18: Befund der Bestandswände und Schäden.
     #[serde(default, skip_serializing_if = "crate::bestand::Bestand::is_empty")]
     pub(crate) bestand: crate::bestand::Bestand,
@@ -630,6 +633,7 @@ impl Book {
         self.thresholds.retain(|id,_| all.get(id)==Some(&Kind::Door));
         self.oeffnungen.abgleichen(&all); // BIM-14
         self.freiraeume.abgleichen(&all); // DET-02
+        self.anschlussdetails.abgleichen(&all); // DET-03
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.windows
             .retain(|id, _| all.get(id) == Some(&Kind::Window));
@@ -830,6 +834,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01
     book.freiraeume.pruefe()?; // DET-02
+    book.anschlussdetails.pruefe()?; // DET-03
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
     book.blender.pruefe()?; // CAD-12
     book.regelwerk.pruefe()?; // EUR-03

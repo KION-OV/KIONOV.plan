@@ -44,6 +44,7 @@ fields! {
     Teilebenen(teilebenen : crate::teilgeschoss::Teilebenen) => "Teilgeschosse und Lufträume",
     Detailauftraege(detailauftraege : crate::detailauftrag::Register) => "Detailaufträge", // DET-01
     Freiraeume(freiraeume : crate::anschlusskante::Freiraeume) => "Freiräume am Fenster", // DET-02
+    Anschlussdetails(anschlussdetails : crate::anschlussdetail::Anschlussdetails) => "Anschlussdetails", // DET-03
     Bestand(bestand : crate::bestand::Bestand) => "Bestand und Schäden", // BIM-18
     Kandidaten(kandidaten : crate::laserscan::kandidaten::Kandidaten) => "Scankandidaten", // AUF-15
     Blender(blender : crate::blender::Austausch) => "Blender-Varianten", // CAD-12

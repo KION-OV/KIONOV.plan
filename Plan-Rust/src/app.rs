@@ -213,6 +213,7 @@ pub struct Plan {
     pub(crate) tragwerk: crate::tragwerksbereich::Bereich, // STR-12
     pub(crate) heizlast: crate::heizlast::Fenster, // HEI-01
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
+    pub(crate) anschlussdetail: crate::anschlussdetail::Werkzeug, // DET-03
     // BIM-14: Bauart, Anschlag und Höhe beim Setzen von Türen und Fenstern.
     pub(crate) oeffnung: crate::oeffnung::werkzeug::Werkzeug,
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
@@ -420,6 +421,7 @@ impl Plan {
             tragwerk: Default::default(), // STR-12
             heizlast: Default::default(), // HEI-01
             barrierefrei: Default::default(), // BAA-01
+            anschlussdetail: Default::default(), // DET-03
             oeffnung: Default::default(),
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
@@ -1024,6 +1026,7 @@ impl Plan {
         self.join = Default::default();
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
+        self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
         self.types = Default::default();

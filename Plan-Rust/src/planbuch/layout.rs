@@ -243,7 +243,8 @@ fn source(
             let bild = if cut.opening() {
                 let stufe = crate::detailstufe::Stufe::neu(v.scale).ok_or("Unbekannter Maßstab.")?;
                 let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
-                crate::detailstufe::zeichne(&daten, &s, cut, stufe)?
+                let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut); // DET-03
+                crate::detailstufe::zeichne_mit(&daten, &s, cut, stufe, zusatz.as_ref())?
             } else {
                 Bild::build(cut, &s, &basis)
             };

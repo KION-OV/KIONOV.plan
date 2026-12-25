@@ -4,6 +4,7 @@ mod library;
 mod agent;
 mod analyse;
 mod anschluss;
+mod anschlussdetail; // DET-03
 mod anschlusskante; // DET-02
 mod anschlussserie;
 mod app;
