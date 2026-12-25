@@ -179,6 +179,8 @@ impl App {
         band(ui, "Rechenbereich");
         ui.label(GRENZE);
         ui.label("Der KI-Agent bereitet Eingaben vor. Gerechnet wird mit festen, geprüften Verfahren. Fachliche Freigaben bleiben getrennt.");
+        // STR-17
+        ui.label("Anbieter und Modell wählst du unter „KI und Konto“. Vor einer Anfrage an einen externen Dienst zeigt PLAN den vollständigen Text. Ohne KI gehen alle Eingaben von Hand.");
         if ui.button("Zurück").clicked() {
             self.weg(self.letzte)
         }

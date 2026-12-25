@@ -47,6 +47,14 @@ Liegt in PLAN ein Dialog oder ein anderer Bereich vorne, nimmt das Tragwerk kein
 4. **Bauteile ohne Zeile im Abbild** meldet das Tragwerk als nicht enthalten. Die Erweiterung gehört zu STR-11.
 5. In den Fenstern für Stützen und Decken fehlt ein eigener Knopf „Im Tragwerk zeigen“. Die Befehlssuche deckt sie ab.
 
+### Nachtrag vom 25. Dezember 2026
+
+Die Punkte oben beschreiben den Stand dieses Pakets. Nach dem Zusammenführen in `feature/str-11-umzug-struct` gilt:
+
+- Punkte 1 und 2 sind mit STR-13 umgesetzt. Eingaben kommen beim Speichern in die Projektdatei, „Neu einlesen“ gleicht sie mit dem geänderten Modell ab. Einzelheiten im [Bericht zu STR-13](../STR-13/Tragwerksstand.md).
+- Punkte 3 und 4 sind mit STR-11 umgesetzt. `Plan::aus_plan()` ersetzt die Prüfung auf den Dateipfad. Einzelheiten im [Bericht zu STR-11](../STR-11/Modelluebergabe.md).
+- Weiter offen sind Punkt 5 und die Verbindung des KI-Agenten von PLAN mit der eingebetteten Fläche. Für Testlauf, Fensterprobe und Praxistest liegt in diesem Paket noch kein Ergebnis vor.
+
 ## Änderungen außerhalb der eigenen Dateien
 
 Alle sind mit `STR-12` gekennzeichnet.
