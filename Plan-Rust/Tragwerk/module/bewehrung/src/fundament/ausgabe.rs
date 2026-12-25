@@ -408,7 +408,46 @@ fn details(h: &mut String, l: &Last, q: &Fall, key: usize) {
         }
         ende(h);
     }
+    if let Some(q) = &q.horizontal {
+        waagrecht(h, q);
+    }
     h.push_str("</details>");
+}
+fn waagrecht(h: &mut String, q: &anschluss::Nachweis) {
+    titel(h, "Horizontalkraft am Fuß · 6.2.5, 8.4 und 6.2.2");
+    if let Some(f) = &q.fuge {
+        let b = &f.einbindung;
+        let _=write!(h,"<p>Hx / Hy {} kN · N {} kN · e {} mm · fcd {} MPa. Gedrückte Fläche {} mm² mit {} kN, Klemmkraft {} kN. μ {} · Obergrenze {} MPa.</p><p>VEd {} kN · VRdi {} kN · η {}. N und M in der Fuge {} · η {}.</p><p>Verankerung Zug / Druck {} mm · Mindestlängen {} mm · voll verankert ab {} mm bei fbd {} MPa.</p>",
+            werte(&q.h_kn),z(f.n_kn),werte(&f.e_mm),z(f.fcd_mpa),z(f.druck_mm2),z(f.druck_kn),z(f.klemm_kn),z(f.mu),z(f.grenze_mpa),z(f.v_kn),z(f.vrd_kn),z(f.eta_v),if f.bewehrt{"mit Anschlussbewehrung"}else{"ohne Anschlussbewehrung"},f.eta_m.map_or_else(||"–".into(),z),werte(&[b.zug_mm,b.druck_mm]),werte(&[b.min_zug_mm,b.min_druck_mm]),z(b.lb_mm),z(b.fbd_mpa));
+    }
+    if let Some(x) = q.eta_stanzen {
+        let _ = write!(h, "<p>Durchstanzen mit Längszug · η {}.</p>", z(x));
+    }
+    kopf(h,"Kante|Streifen|Lage|T kN/m|As erforderl. / vorhanden|η|vRd,c kN/m|η Schub|lb / frei mm|η Anker|σs MPa|wk mm");
+    for s in &q.zug {
+        let g = s.gzg.as_ref();
+        let k = s.anker.as_ref();
+        let gzt = |x: String| if g.is_some() { "–".into() } else { x };
+        let gzg = |x: Option<f64>| x.map_or_else(|| "–".into(), z);
+        zeile(
+            h,
+            &[
+                s.rand.clone(),
+                s.streifen.clone(),
+                s.lage.clone(),
+                z(s.zug_kn_m),
+                gzt(werte(&[s.as_erf, s.as_vorh])),
+                gzt(z(s.eta)),
+                gzt(z(s.vrd_kn_m)),
+                gzt(z(s.eta_v)),
+                k.map_or_else(|| "–".into(), |k| werte(&[k.lb_mm, k.frei_mm])),
+                k.map_or_else(|| "–".into(), |k| z(k.eta)),
+                gzg(g.map(|g| g.sigma_s)),
+                gzg(g.map(|g| g.wk_mm)),
+            ],
+        );
+    }
+    ende(h);
 }
 fn html(p: &Plan, v: &Eingabe, erg: &[Ergebnis]) -> String {
     let mut h = String::from(
@@ -463,6 +502,18 @@ fn html(p: &Plan, v: &Eingabe, erg: &[Ergebnis]) -> String {
         ] {
             if !m.trim().is_empty() {
                 let _ = write!(h, "<p><b>{titel}</b> · {}</p>", esc(m));
+            }
+        }
+        if let Some(a) = &f.anschluss {
+            let menge = if a.teilung > 0. {
+                format!("Teilung {} mm je Seite", z(a.teilung))
+            } else {
+                format!("{} / {} Stäbe je Seite quer zu x / y", a.zahl[0], a.zahl[1])
+            };
+            let _=write!(h,"<p><b>Anschluss</b> · Fuge {} · fck {} MPa · Ø {} mm · {menge} · Achsabstand {} mm · Schenkel {} mm · Dorn {} mm. {} · {}</p>",
+                esc(&a.fuge),z(a.fck),z(a.phi),z(a.achse),z(a.schenkel),z(a.dorn),esc(&a.beleg_fuge),esc(&a.beleg));
+            if let Some(w) = &a.at {
+                let _ = write!(h, "<p><b>Fugenwerte</b> · {}</p>", esc(&w.beleg));
             }
         }
         stahlliste(&mut h, f, e);

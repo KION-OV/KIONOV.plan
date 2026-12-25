@@ -100,8 +100,14 @@ impl crate::Stand {
                 .and_then(|g| g.pruefen(v, &f.land, &f.region, &f.id, f.fck, Some(f.dg)))
                 .is_ok_and(|e| !e.offen.iter().any(|m| m.starts_with(BESTAETIGUNG)))
         });
+        // Der Anschluss gehört zu einer bestimmten Stütze oder Wand. Für andere
+        // Bauteile bleibt der horizontale Lastabtrag offen.
+        let mut f = f.clone();
+        if !f.anschluss.as_ref().is_some_and(|a| a.gilt(&f.id, ids)) {
+            f.anschluss = None;
+        }
         Ok(Vorlage {
-            f: f.clone(),
+            f,
             deckung_bestaetigt,
         })
     }
@@ -226,7 +232,7 @@ impl Vorlage {
         let deckung = e.deckung.as_ref().map_or(&[][..], |d| &d.offen);
         let laenglich = f.c[0].max(f.c[1]) > 2. * f.c[0].min(f.c[1]);
         let mut p = Probe {
-            fehler: e.fehler.clone(),
+            fehler: vec![],
             angaben: vec![],
             eta: 0.,
             fall: String::new(),
@@ -235,6 +241,27 @@ impl Vorlage {
             d: e.bewehrung.d,
             stanzen: 0.,
         };
+        // Schubfuge und Stahl in der Fuge hängen nicht von Maßen und Lagen des
+        // Fundaments ab. Der ungünstigste Fall bleibt als offener Punkt.
+        let (fuge, rest): (Vec<_>, Vec<_>) = e
+            .fehler
+            .iter()
+            .cloned()
+            .partition(|m| m.starts_with(anschluss::LASTABTRAG));
+        p.fehler = rest;
+        if !fuge.is_empty() {
+            let schlecht = e
+                .faelle
+                .iter()
+                .filter_map(|q| q.horizontal.as_ref()?.fuge.as_ref())
+                .filter(|q| q.mangel.is_some())
+                .max_by(|x, y| x.eta().total_cmp(&y.eta()));
+            p.angaben.extend(
+                schlecht
+                    .and_then(|q| q.mangel.clone())
+                    .or(fuge.into_iter().next()),
+            );
+        }
         for m in &e.offen {
             if m.starts_with(BESTAETIGUNG) && self.deckung_bestaetigt {
                 continue;
@@ -286,8 +313,64 @@ impl Vorlage {
                 p.wert(&q.name, s.kritisch.eta, "Durchstanzen".into());
                 p.stanzen = p.stanzen.max(s.kritisch.eta);
             }
+            if let Some(h) = &q.horizontal {
+                self.waagrecht(&mut p, q, h, f, r);
+            }
         }
         Ok(p)
+    }
+    /// Ausnutzungen aus der Horizontalkraft. Ein Mangel der Fuge ist bereits
+    /// als offener Punkt erfasst.
+    fn waagrecht(
+        &self,
+        p: &mut Probe,
+        q: &Fall,
+        h: &anschluss::Nachweis,
+        f: &Fundament,
+        r: &National,
+    ) {
+        if let Some(x) = h.fuge.as_ref().filter(|x| x.mangel.is_none()) {
+            p.wert(&q.name, x.eta_v, "Schubfuge".into());
+            p.wert(
+                &q.name,
+                x.eta_m.unwrap_or(f64::INFINITY),
+                "Anschlussbewehrung".into(),
+            );
+        }
+        if let Some(x) = h.eta_stanzen {
+            p.wert(&q.name, x, "Durchstanzen mit Horizontalkraft".into());
+        }
+        for s in &h.zug {
+            let name = |a: &str| {
+                format!(
+                    "{a} mit Horizontalkraft {} · {} · {}",
+                    s.lage, s.rand, s.streifen
+                )
+            };
+            let Some(g) = &s.gzg else {
+                p.wert(&q.name, s.eta, name("Biegung"));
+                p.wert(&q.name, s.eta_v, name("Querkraft"));
+                if let Some(k) = &s.anker {
+                    p.wert(&q.name, k.eta, name("Verankerung"));
+                }
+                continue;
+            };
+            if q.art == "SLS_CHAR" {
+                p.wert(
+                    &q.name,
+                    g.sigma_s / (r.char_s * f.fyk),
+                    name("Stahlspannung"),
+                );
+                p.wert(
+                    &q.name,
+                    g.sigma_c / (r.char_c * f.fck),
+                    name("Betonspannung"),
+                );
+            }
+            if q.art == "SLS_QP" {
+                p.wert(&q.name, g.wk_mm / f.wlim, name("Rissbreite"));
+            }
+        }
     }
     /// Kleinste gleiche Bewehrung aller vier Lagen, danach die kleinste
     /// ausreichende obere Bewehrung. Jeder Schritt ist eine volle Rechnung.
@@ -406,17 +489,13 @@ impl Vorlage {
 impl Fundament {
     /// Streifen unter einer durchgehenden Wand. Kontakt, Verlegung und
     /// Kragstreifen wie beim Einzelfundament, ohne Rundschnitt um die Wand.
-    fn streifen(&self) -> R<Ergebnis> {
+    pub(super) fn streifen(&self) -> R<Ergebnis> {
         let (n, mut e) = self.grundlage("")?;
         for l in &self.lasten {
             let s = kontakt::Sohle::neu(self, l).map_err(|m| format!("{} · {m}", l.name))?;
-            if l.aktion[0].hypot(l.aktion[1]) > 1e-6 || s.torsion_knm.abs() > 1e-6 {
-                anmerkung(
-                    &mut e.offen,
-                    "Horizontaler Lastabtrag, Torsion und Anschlussbewehrung separat untersuchen.",
-                );
-            }
             let schnitte = schnitte::kanten(self, &n, &s, l, &mut e, 2..4)?;
+            let teile = (&schnitte[..], None);
+            let horizontal = anschluss::rechnen(self, &n, &s, l, teile, true, &mut e)?;
             e.faelle.push(Fall {
                 name: l.name.clone(),
                 art: l.art.clone(),
@@ -424,6 +503,7 @@ impl Fundament {
                 kontakt: s,
                 schnitte,
                 stanzen: None,
+                horizontal,
             });
         }
         Ok(e)

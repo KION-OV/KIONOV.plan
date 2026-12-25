@@ -150,10 +150,17 @@ impl Streifen<'_> {
     }
     /// Gerade Stäbe bei x = h/2. Mit Endhaken können nach 9.8.2.2 auch
     /// größere Abstände maßgebend sein, dann zählt der ungünstigste Schnitt.
-    fn anker(&self, n: &National, l: &Raster, oben: bool) -> R<Option<Anker>> {
+    /// `zusatz` ist eine weitere Zugkraft in kN/m bei x, ohne sie immer 0.
+    fn anker(
+        &self,
+        n: &National,
+        l: &Raster,
+        oben: bool,
+        zusatz: impl Fn(f64) -> f64,
+    ) -> R<Option<Anker>> {
         let ab = (self.f.h / 2000.).min(self.arm());
         if oben || !self.f.endhaken {
-            return self.anker_bei(n, l, oben, ab, 1.);
+            return self.anker_bei(n, l, oben, [ab, zusatz(ab)], 1.);
         }
         // Tabelle 8.2: α1 = 0,7 nur bei cd > 3 φ quer zur Biegeebene.
         let quer = 2 + 2 * ((self.i / 2) ^ 1);
@@ -164,7 +171,7 @@ impl Streifen<'_> {
         let mut schlecht: Option<Anker> = None;
         for j in 0..=16 {
             let x = ab + (self.arm() - ab) * f64::from(j) / 16.;
-            if let Some(q) = self.anker_bei(n, l, oben, x, alpha)? {
+            if let Some(q) = self.anker_bei(n, l, oben, [x, zusatz(x)], alpha)? {
                 if schlecht.as_ref().is_none_or(|s| q.eta > s.eta) {
                     schlecht = Some(q);
                 }
@@ -177,7 +184,7 @@ impl Streifen<'_> {
         n: &National,
         l: &Raster,
         oben: bool,
-        x: f64,
+        [x, zusatz]: P,
         alpha: f64,
     ) -> R<Option<Anker>> {
         let a = self.i / 2;
@@ -192,6 +199,8 @@ impl Streifen<'_> {
         };
         let zi = 0.9 * l.d;
         let fs = (if oben { -1. } else { 1. }) * (m + v * hebel) * 1000. / (zi * self.breite());
+        // Druck in der Lage mindert den zusätzlichen Zug nicht.
+        let fs = fs.max(0.) + zusatz;
         if fs <= 1e-9 {
             return Ok(None);
         }
@@ -232,6 +241,17 @@ impl Streifen<'_> {
         }))
     }
 }
+/// Verankerung der unteren Lage eines Kragstreifens mit zusätzlicher Zugkraft.
+pub(super) fn anker_mit_zug(
+    f: &Fundament,
+    n: &National,
+    sohle: &Sohle,
+    (i, quer): (usize, P),
+    l: &Raster,
+    zusatz: impl Fn(f64) -> f64,
+) -> R<Option<Anker>> {
+    Streifen { f, sohle, i, quer }.anker(n, l, false, zusatz)
+}
 /// Rissmoment mit linearer Druckzone und Stahlspannung fyk.
 fn as_min(f: &Fundament, n: &National, d: f64) -> f64 {
     if !f.de() {
@@ -250,7 +270,7 @@ fn as_min(f: &Fundament, n: &National, d: f64) -> f64 {
     }
     m / ((d - (a + b) / 6.) * f.fyk)
 }
-fn gebrauch(f: &Fundament, n: &National, l: &Raster, m: f64, lang: bool) -> Gebrauch {
+pub(super) fn gebrauch(f: &Fundament, n: &National, l: &Raster, m: f64, lang: bool) -> Gebrauch {
     let alpha = 200000. / f.ec() * if lang { 1. + f.kriechen } else { 1. };
     let t = l.as_mm2_m * alpha / 1000.;
     let x = (t * t + 2. * t * l.d).sqrt() - t;
@@ -370,7 +390,7 @@ pub(super) fn kanten(
                     if w.eta > 1. + 1e-8 {
                         anmerkung(&mut e.fehler,format!("{bez} · Biegetragfähigkeit oder Mindeststahl im Streifen {titel} überschritten (η = {}).",z(w.eta)))
                     }
-                    let anker = s.anker(n, l, j >= 2)?;
+                    let anker = s.anker(n, l, j >= 2, |_| 0.)?;
                     if let Some(q) = &anker {
                         if q.eta > 1. + 1e-8 {
                             anmerkung(&mut e.fehler,format!("{bez} · Verankerung {titel} · {} von {} mm verfügbar, σsd {} MPa.",z(q.frei_mm),z(q.lb_mm),z(q.sigma_mpa)))
