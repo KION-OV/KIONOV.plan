@@ -166,6 +166,13 @@ fn kopf(d: &V, out: &mut String) -> R<()> {
         Some("linear") => "Lineare Elastizität".to_string(),
         _ => txt(&d["analysis"]),
     };
+    if d["caseMethod"].is_string() {
+        let _ = write!(
+            out,
+            "<p><b>Rechenverfahren</b> · {}</p>",
+            txt(&d["caseMethod"])
+        );
+    }
     let _=write!(out,"<p class='klein'>{art} · {} Gleichungen · Rechenstand <code>{}</code><br>Quellstand <code>{}</code></p>",txt(&d["equations"]),txt(&d["run"]),txt(&d["source"]["digest"]));
     Ok(())
 }

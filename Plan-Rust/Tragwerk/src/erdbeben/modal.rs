@@ -116,6 +116,7 @@ pub(super) fn statik(m: &Netz, rhs: &Matrix, stop: &AtomicBool) -> R<Vec<Fall>> 
     k.segmentlast.clear();
     k.lasten.clear();
     k.design.clear();
+    k.faktoren.clear();
     k.faelle = (0..rhs.len()).map(|i| format!("EC8-{}", i + 1)).collect();
     for (j, f) in rhs.iter().enumerate() {
         if f.len() != 3 * m.punkte.len() || f.iter().any(|x| !x.is_finite()) {

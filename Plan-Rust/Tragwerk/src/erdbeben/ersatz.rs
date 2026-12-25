@@ -381,6 +381,10 @@ impl Ansatz {
                 continue;
             }
             for &(i, koeff) in &faktoren {
+                // Bei Überlagerung folgen die Richtungsfälle aus den Grundlasten.
+                if i >= m.basisanzahl && !m.faktoren.is_empty() {
+                    continue;
+                }
                 for d in 0..2 {
                     let f = werte.iter().zip(koeff).map(|(v, k)| v[d] * k).sum::<f64>();
                     if f != 0. {

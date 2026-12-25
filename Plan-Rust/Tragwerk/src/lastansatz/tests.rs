@@ -535,11 +535,8 @@ fn schnee_und_wind_auf_dach_und_fassade() {
         }
     }
 }
-/// 16 Windfälle, Schnee und zehn Wartungsstellen überschreiten die Grenze von 512.
-/// Der Ansatz lässt dann nichts weg, sondern sperrt.
-#[test]
-fn zu_viele_kombinationen_sperren_den_ansatz() {
-    let (p, s) = kasten();
+/// 16 Windfälle, Schnee und zehn Wartungsstellen brauchen mehr als 512 Fälle.
+fn viele_stellungen() -> Eingabe {
     let mut e = eingabe();
     e.klima = Some(klima(
         json!({"beleg": TEST, "zone": "2", "daecher": {"FREI-D": {"beleg": TEST}}}),
@@ -552,7 +549,36 @@ fn zu_viele_kombinationen_sperren_den_ansatz() {
             ..Default::default()
         })
         .collect();
-    let v = ansetzen(&s, &p, &e).unwrap();
+    e
+}
+/// Linear rechnet das Gebäude mit überlagerten Kombinationen. Lagersumme jeder
+/// Kombination gleich der Summe Faktor × Last aus der Vorschau.
+#[test]
+fn ueber_512_faelle_werden_linear_ueberlagert() {
+    let (p, s) = kasten();
+    let v = ansetzen(&s, &p, &viele_stellungen()).unwrap();
+    assert!(!kennungen(&v).contains("kombinationen"));
+    assert!(v.kombinationen + v.faelle.len() > crate::fem::DIREKT);
+    let kraft: BTreeMap<_, _> = v.faelle.iter().map(|f| (f.fall.clone(), f.kraft)).collect();
+    let s = bestaetigt(v, &p);
+    let m = s.netz(&p).unwrap();
+    assert!(m.verfahren().contains("überlagert"), "{}", m.verfahren());
+    let r = lagersummen(&s, &p);
+    for k in &m.design {
+        for i in 0..3 {
+            let soll: f64 = k.factors.iter().map(|(n, w)| w * kraft[n][i]).sum();
+            nah(r[&k.case][i], -soll);
+        }
+    }
+}
+/// Mit einem abhebenden Lager bleibt die Grenze von 512. Der Ansatz lässt dann
+/// nichts weg, sondern sperrt.
+#[test]
+fn zu_viele_kombinationen_sperren_den_ansatz() {
+    let (p, mut s) = kasten();
+    s.lager[0].kontakt = Some([0, 0, 1]);
+    s.iteration = Some(Default::default());
+    let v = ansetzen(&s, &p, &viele_stellungen()).unwrap();
     let offen = &v.stand().offen;
     assert!(
         offen

@@ -149,10 +149,8 @@ impl Reihe {
             .filter(|(_, j)| reihe.contains(j))
             .collect();
         let mut lasten = vec![vec![]; m.faelle.len()];
-        for &(i, d, wert, k) in &m.lasten {
-            if reihe.contains(&i) {
-                lasten[k].push((i, d, wert))
-            }
+        for (i, d, wert, k) in m.knotenlasten(|i| reihe.contains(&i)) {
+            lasten[k].push((i, d, wert))
         }
         let mut korrekturen = Some([vec![], vec![]]);
         if b.open.is_some() {

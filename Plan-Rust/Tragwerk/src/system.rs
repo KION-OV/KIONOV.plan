@@ -870,6 +870,21 @@ impl System {
         }
         Ok(())
     }
+    /// Zulässige Fälle einschließlich Kombinationen. Über `DIREKT` hinaus
+    /// wird überlagert, und das nur ohne jedes nichtlineare Verhalten.
+    pub(crate) fn fallgrenze(&self) -> usize {
+        if self.iteration.is_some()
+            || self.teile.iter().any(|t| t.verhalten.is_some())
+            || self
+                .lager
+                .iter()
+                .any(|l| l.kontakt.is_some_and(|k| k != [0; 3]))
+        {
+            crate::fem::DIREKT
+        } else {
+            crate::fem::UEBERLAGERT
+        }
+    }
     pub(crate) fn linear(&self, p: &Plan, orte: &[[Punkt; 2]]) -> R<Netz> {
         if self.teile.len() > 25000 || self.lasten.len() > 4096 || self.lager.len() > 6000 {
             return Err("Modell überschreitet die Kapazität des lokalen Solvers.".into());
@@ -927,8 +942,25 @@ impl System {
             }
             m.faelle.push(k.name.clone());
         }
-        if m.faelle.len() > 512 {
-            return Err("Höchstens 512 Lastfälle einschließlich Kombinationen".into());
+        let grenze = self.fallgrenze();
+        if m.faelle.len() > grenze {
+            return Err(format!(
+                "Höchstens {grenze} Lastfälle einschließlich Kombinationen"
+            ));
+        }
+        if m.faelle.len() > crate::fem::DIREKT {
+            m.faktoren = self
+                .kombinationen
+                .iter()
+                .map(|k| {
+                    basis
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, b)| Some((i, *k.faktoren.get(b)?)))
+                        .filter(|(_, w)| *w != 0.)
+                        .collect()
+                })
+                .collect();
         }
         let mut anker: Vec<_> = orte.iter().flatten().copied().collect();
         let mut ringe = BTreeMap::new();
@@ -1240,6 +1272,9 @@ impl System {
                         return Err(format!("Mehr als {grenze} Knotenlastanteile einschließlich Kombinationen. Laststellungen und Netzumfang prüfen."));
                     }
                     m.lasten.push((i, j, f, fall));
+                    if !m.faktoren.is_empty() {
+                        continue;
+                    }
                     for (k, c) in self.kombinationen.iter().enumerate() {
                         if let Some(r) = c.faktoren.get(&l.fall) {
                             if m.lasten.len() >= grenze {
