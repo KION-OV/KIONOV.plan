@@ -54,6 +54,103 @@ pub(crate) struct Aenderungsauftrag {
     /// Immer falsch. Der Auftrag ersetzt keine fachliche Freigabe.
     pub freigabe: bool,
     pub aenderungen: Vec<Aenderung>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fundamente: Vec<Fundament>,
+}
+/// Fundament, das PLAN anlegen oder anpassen soll. Alle Längen in Metern.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fundament {
+    /// Stütze oder Wand darüber.
+    pub bauteil: String,
+    /// Eintrag in der Gründung.
+    pub kennung: String,
+    pub art: String,
+    /// Länge, Breite und Dicke in den Achsen des Fundaments.
+    pub masse_m: [f64; 3],
+    pub sohlenmitte_m: [f64; 3],
+    pub winkel_grad: f64,
+    /// Nachweis, aus dem das Fundament stammt.
+    pub nachweis: String,
+    /// Was der Vorschlag nicht kennt und in PLAN zu entscheiden ist.
+    pub offen: Vec<String>,
+    /// Maße des Eintrags vor der Annahme. Fehlt bei einem neuen Fundament.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bisher_m: Option<[f64; 3]>,
+}
+impl Fundament {
+    pub fn text(&self) -> String {
+        let [l, b, d] = self.masse_m;
+        let [x, y, z] = self.sohlenmitte_m;
+        let mut t = format!(
+            "{}{} {l:.2} × {b:.2} × {d:.2} m · Sohlenmitte X {x:.3} Y {y:.3} Z {z:.3} m",
+            if self.bisher_m.is_none() { "Neu: " } else { "" },
+            self.art,
+        );
+        if self.winkel_grad.abs() > GLEICH {
+            t.push_str(&format!(" · {:.1}° gedreht", self.winkel_grad));
+        }
+        if let Some([l, b, d]) = self.bisher_m {
+            t.push_str(&format!(" · bisher {l:.2} × {b:.2} × {d:.2} m"));
+        }
+        format!("{} · {}", self.bauteil, t.replace('.', ","))
+    }
+}
+/// Geschoss, Rohplatte oder Bodenplatte stehen in keinem Nachweis.
+const HOEHENBEZUG: &str = "Höhenbezug in PLAN wählen: Geschoss, Rohplatte oder Bodenplatte.";
+/// Fundamente aus Nachweis 9, die sich in Lage oder Maß vom Fachstand
+/// unterscheiden. Die Zahlen sind dieselben, die in die Gründung gehen.
+fn fundamente(s: &Stand, v: &Vorschlag) -> R<Vec<Fundament>> {
+    if v.nachweis != 9 {
+        return Ok(vec![]);
+    }
+    let neu: crate::gruendung::Eingabe = serde_json::from_value(v.eingabe.clone())
+        .map_err(|e| format!("{} · Fundament nicht lesbar. {e}", v.bauteil))?;
+    let art = v
+        .angaben
+        .iter()
+        .find(|a| a.name == "Fundamentart")
+        .map_or("Fundament", |a| a.nachher.trim());
+    let werte = |f: &crate::gruendung::Fundament| [f.bx, f.by, f.dicke];
+    let mut liste = vec![];
+    for f in fachbuch::fundamente(&neu, &v.bauteil) {
+        let masse = werte(f);
+        if masse.iter().any(|x| !x.is_finite() || *x <= 0.)
+            || f.ort.iter().any(|x| !x.is_finite())
+            || !f.winkel.is_finite()
+        {
+            return Err(format!(
+                "{} · Maße oder Lage des Fundaments fehlen.",
+                v.bauteil
+            ));
+        }
+        let alt = s
+            .gruendung
+            .as_ref()
+            .and_then(|e| fachbuch::fundamente(e, &v.bauteil).find(|a| a.id == f.id));
+        let gleich = |a: &crate::gruendung::Fundament| {
+            let paare = werte(a).into_iter().zip(masse);
+            paare
+                .chain(a.ort.into_iter().zip(f.ort))
+                .chain([(a.winkel, f.winkel)])
+                .all(|(x, y)| (x - y).abs() < GLEICH)
+        };
+        if alt.is_some_and(gleich) {
+            continue;
+        }
+        liste.push(Fundament {
+            bauteil: v.bauteil.clone(),
+            kennung: f.id.clone(),
+            art: art.into(),
+            masse_m: masse,
+            sohlenmitte_m: f.ort,
+            winkel_grad: f.winkel,
+            nachweis: fachbuch::titel(v.nachweis).into(),
+            offen: vec![HOEHENBEZUG.into()],
+            bisher_m: alt.map(werte),
+        });
+    }
+    Ok(liste)
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -287,7 +384,14 @@ impl Annahmen {
     pub fn offener_auftrag(&self, s: &System) -> Option<Aenderungsauftrag> {
         let mut a = self.auftrag.clone()?;
         a.aenderungen.retain(|x| x.zustand(s) == Zustand::Wartet);
-        (!a.aenderungen.is_empty()).then_some(a)
+        a.fundamente
+            .retain(|x| s.teile.iter().any(|t| t.id == x.bauteil));
+        (!a.aenderungen.is_empty() || !a.fundamente.is_empty()).then_some(a)
+    }
+    /// Fundamente des Auftrags. PLAN meldet noch nicht zurück, ob sie im
+    /// Modell sind. Deshalb bleiben sie, bis jemand den Auftrag zurückzieht.
+    pub fn fundamente(&self) -> &[Fundament] {
+        self.auftrag.as_ref().map_or(&[], |a| &a.fundamente)
     }
     /// Maßänderungen des Auftrags in diesem Zustand.
     pub fn im_zustand(&self, s: &System, z: Zustand) -> Vec<&Aenderung> {
@@ -303,7 +407,7 @@ impl Annahmen {
 #[derive(Clone, Debug)]
 pub(crate) struct Folge {
     pub stand: Stand,
-    /// Maße, die PLAN ändern muss.
+    /// Maße und Fundamente, die PLAN ändern oder anlegen muss.
     pub an_plan: Vec<String>,
     /// Maße, die im eigenen Tragwerk sofort gelten.
     pub masse: Vec<String>,
@@ -336,6 +440,7 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
     };
     let mut annahmen = neu.bemessung.take().unwrap_or_default();
     let mut aenderungen: Vec<Aenderung> = vec![];
+    let mut gruendung: Vec<Fundament> = vec![];
     for id in auswahl {
         if let Some(x) = b.sperre(id) {
             return Err(format!("{id} · {x}"));
@@ -377,6 +482,13 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
                     aenderungen.push(x);
                 }
             }
+            // Im eigenen Tragwerk ohne PLAN genügt der Eintrag in der Gründung.
+            if !p.lokal() {
+                for x in fundamente(s, v)? {
+                    f.an_plan.push(x.text());
+                    gruendung.push(x);
+                }
+            }
             let mut von_hand = vec![];
             if buch.eintragen(s, v)? {
                 f.fach.push(format!("{id} · {titel}"));
@@ -409,8 +521,20 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
     }
     buch.schreiben(&mut neu)?;
     crate::arbeit::materialpruefung(&neu)?;
-    if !aenderungen.is_empty() {
-        if !f.fach.is_empty() {
+    if !f.masse.is_empty() && s.system.lastansatz.is_some() {
+        f.hinweise.push(
+            "Der Lastansatz gehört noch zu den alten Maßen. Vor dem Rechnen erneuern, prüfen und bestätigen."
+                .into(),
+        );
+    }
+    if !gruendung.is_empty() {
+        f.hinweise.push(
+            "Fundamente fehlen im Modell, bis PLAN sie anlegt oder anpasst. Dort den Höhenbezug wählen. Vorher Überschneidungen und Grundstücksgrenze prüfen."
+                .into(),
+        );
+    }
+    if !aenderungen.is_empty() || !gruendung.is_empty() {
+        if !aenderungen.is_empty() && !f.fach.is_empty() {
             f.hinweise.push(
                 "Die Fachangaben gehören schon zu den neuen Maßen. Erst nach der Änderung in PLAN neu rechnen."
                     .into(),
@@ -427,6 +551,13 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
             .cloned()
             .collect();
         alle.append(&mut aenderungen);
+        let mut fundamente: Vec<_> = annahmen
+            .fundamente()
+            .iter()
+            .filter(|x| !gruendung.iter().any(|y| y.kennung == x.kennung))
+            .cloned()
+            .collect();
+        fundamente.append(&mut gruendung);
         annahmen.auftrag = Some(Aenderungsauftrag {
             schema: "kionov.tragwerk-aenderung/1".into(),
             projekt: p.bezug.projekt_id.clone(),
@@ -434,9 +565,10 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
             digest: p.bezug.digest.clone(),
             lauf: run.clone(),
             person: s.system.pruefer.clone(),
-            kennung: hash(&("aenderung-1", &p.bezug, &run, &alle)),
+            kennung: hash(&("aenderung-1", &p.bezug, &run, &alle, &fundamente)),
             freigabe: false,
             aenderungen: alle,
+            fundamente,
         });
     }
     neu.system.bestaetigt.clear();

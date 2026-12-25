@@ -324,8 +324,7 @@ fn wechsel_faellt_auch_ueber_zwei_annahmen_auf() {
     assert_eq!(laufen(&p, &neu, WECHSELND).durchlaeufe, 2);
 }
 
-#[test]
-fn bauteil_aus_plan_ergibt_einen_aenderungsauftrag() {
+fn plan_mit_stuetze() -> Plan {
     let mut p = Plan::lokaler_stand(Bezug {
         projekt_id: "synthetisch-18".into(),
         revision: "R1".into(),
@@ -343,6 +342,11 @@ fn bauteil_aus_plan_ergibt_einen_aenderungsauftrag() {
         hoehe: 0.3,
         bezug: None,
     });
+    p
+}
+#[test]
+fn bauteil_aus_plan_ergibt_einen_aenderungsauftrag() {
+    let p = plan_mit_stuetze();
     // „S-2“ gibt es nur im Tragwerk, nicht in PLAN.
     let s = modell(&p, &["S-1", "S-2"]);
     let b = laufen(&p, &s, AUF_240);
@@ -688,4 +692,94 @@ fn ein_vorschlag_je_anschluss_laesst_die_anderen_stehen() {
     let beide = karte(&["Anfang", "Ende"]);
     assert!(!super::fachbuch::ersetzt(&karte(&["Ende"]), &beide));
     assert!(super::fachbuch::ersetzt(&beide, &karte(&["Ende"])));
+}
+
+/// Schlägt zuerst 1,80 m vor und nach der Annahme 2,00 m. Erfunden.
+fn fundament(a: &Auftrag, t: &Körper) -> Fund {
+    use crate::gruendung::{Eingabe, Fundament};
+    let seite = if a.stand.gruendung.is_none() { 1.8 } else { 2. };
+    let e = Eingabe {
+        ausgabe: "Synthetisch".into(),
+        fundamente: vec![Fundament {
+            id: format!("{} · Fundament", t.id),
+            ort: [1., 2.5, -1.2],
+            bx: seite,
+            by: seite,
+            dicke: 0.5,
+            bindung: a.run.into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    Ok(Some(Vorschlag {
+        bauteil: t.id.clone(),
+        nachweis: 9,
+        angaben: vec![Angabe {
+            name: "Fundamentart".into(),
+            vorher: String::new(),
+            nachher: "Einzelfundament".into(),
+            einheit: String::new(),
+            im_modell: false,
+        }],
+        ausnutzung: Some(0.8),
+        eingabe: serde_json::to_value(e).unwrap(),
+        ..Default::default()
+    }))
+}
+const FUNDAMENT: Faecher = &[(Fach::Gruendung, fundament)];
+fn fundament_offen(a: &Auftrag, t: &Körper) -> Fund {
+    let mut v = fundament(a, t)?;
+    if let Some(v) = &mut v {
+        v.offen.push("Bodenkennwerte fehlen.".into());
+    }
+    Ok(v)
+}
+
+#[test]
+fn neues_fundament_geht_als_auftrag_an_plan() {
+    let p = plan_mit_stuetze();
+    let s = modell(&p, &["S-1"]);
+    let b = laufen(&p, &s, FUNDAMENT);
+    let f = annehmen(&p, &s, &b, &ids(&["S-1"])).unwrap();
+    assert_eq!(
+        f.an_plan,
+        ["S-1 · Neu: Einzelfundament 1,80 × 1,80 × 0,50 m · Sohlenmitte X 1,000 Y 2,500 Z -1,200 m"]
+    );
+    assert_eq!((f.masse.len(), f.fach.len()), (0, 1));
+    let mut s = f.stand;
+    let eintrag = &s.gruendung.as_ref().unwrap().fundamente[0];
+    assert_eq!((eintrag.bx, eintrag.bindung.as_str()), (1.8, ""));
+    let a = s.bemessung.clone().unwrap();
+    let auftrag = a.offener_auftrag(&s.system).unwrap();
+    assert!(auftrag.aenderungen.is_empty() && !auftrag.freigabe);
+    assert_eq!(auftrag.fundamente[0].masse_m, [1.8, 1.8, 0.5]);
+    assert_eq!(auftrag.fundamente[0].bisher_m, None);
+    assert_eq!(auftrag.fundamente[0].offen.len(), 1);
+    let text = serde_json::to_string(&s).unwrap();
+    assert_eq!(serde_json::from_str::<Stand>(&text).unwrap(), s);
+
+    // Ein neuer Vorschlag ersetzt den alten Auftrag für dasselbe Fundament.
+    bestaetigen(&p, &mut s);
+    let b = laufen(&p, &s, FUNDAMENT);
+    let f = annehmen(&p, &s, &b, &ids(&["S-1"])).unwrap();
+    let a = f.stand.bemessung.clone().unwrap();
+    assert_eq!(a.fundamente().len(), 1);
+    assert_eq!(a.fundamente()[0].masse_m, [2., 2., 0.5]);
+    assert_eq!(a.fundamente()[0].bisher_m, Some([1.8, 1.8, 0.5]));
+    // Ohne die Stütze darüber gilt der Auftrag nicht mehr.
+    let mut leer = f.stand.system.clone();
+    leer.teile.clear();
+    assert!(a.offener_auftrag(&leer).is_none());
+
+    // Mit offenen Punkten entsteht kein Auftrag.
+    let s = modell(&p, &["S-1"]);
+    let b = laufen(&p, &s, &[(Fach::Gruendung, fundament_offen)]);
+    assert!(annehmen(&p, &s, &b, &ids(&["S-1"])).is_err());
+
+    // Im eigenen Tragwerk gibt es keinen Empfänger.
+    let p = Plan::neu();
+    let s = modell(&p, &["S-1"]);
+    let f = annehmen(&p, &s, &laufen(&p, &s, FUNDAMENT), &ids(&["S-1"])).unwrap();
+    assert!(f.an_plan.is_empty());
+    assert!(f.stand.bemessung.unwrap().auftrag.is_none());
 }

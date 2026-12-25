@@ -105,6 +105,8 @@ pub(crate) struct Bericht {
     pub durchlaeufe: usize,
     pub ausgang: Ausgang,
     pub teile: Teile,
+    /// Was der Lauf außerhalb der Vorschläge angepasst hat oder nicht konnte.
+    pub hinweise: Vec<String>,
     pub(super) verlauf: Verlauf,
 }
 impl Bericht {
@@ -237,6 +239,28 @@ fn einordnen(
         vorschlag: v,
     }
 }
+const UNGEPRUEFT: &str = "Der STRUCT-Lauf ist als ungeprüft gekennzeichnet.";
+/// Zwischenläufe sind immer ungeprüft. Bei einer Fläche, die der Lauf selbst
+/// erneuert hat, ist das eine Grenze und keine fehlende Angabe. Hat ein Mensch
+/// die Fläche übernommen, bleibt der Hinweis offen.
+pub(crate) fn zwischenlauf(start: &Stand, kopie: &Stand, v: &mut Vorschlag) {
+    let lauf = |s: &Stand| {
+        let b = s.bewehrung.as_ref()?;
+        b.daten.flaechenlauf(&v.bauteil).map(str::to_owned)
+    };
+    let neu = lauf(kopie);
+    if neu.is_none() || neu == lauf(start) {
+        return;
+    }
+    let vorher = v.offen.len();
+    v.offen.retain(|x| x != UNGEPRUEFT);
+    if v.offen.len() < vorher {
+        v.quellen.push(
+            "Grenze des Nachweises · Schnittgrößen aus einem ungeprüften Zwischenlauf. Nach der Annahme neu rechnen und die Fläche neu zuordnen."
+                .into(),
+        );
+    }
+}
 /// Zwei Fächer dürfen für dasselbe Maß nicht Verschiedenes vorschlagen.
 fn widerspruch(v: &mut [Eintrag]) {
     let mut werte: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -266,6 +290,7 @@ fn widerspruch(v: &mut [Eintrag]) {
 /// Ein Durchgang. Jedes tragende Bauteil bekommt mindestens einen Eintrag.
 pub(super) fn suchen(
     a: &Auftrag,
+    start: &Stand,
     faecher: Faecher,
     fort: &Fortschritt,
     stop: &AtomicBool,
@@ -300,7 +325,10 @@ pub(super) fn suchen(
             for &(fach, suche) in faecher {
                 match suche(a, t) {
                     Ok(None) => {}
-                    Ok(Some(x)) => v.push(einordnen(a, t, fach, x, &mut buch)),
+                    Ok(Some(mut x)) => {
+                        zwischenlauf(start, a.stand, &mut x);
+                        v.push(einordnen(a, t, fach, x, &mut buch))
+                    }
                     Err(x) => v.push(Eintrag::offen(t, Some(fach), 0, x)),
                 }
             }
@@ -455,7 +483,7 @@ pub(super) fn schleife(
     start: &Stand,
     faecher: Faecher,
     (mut m, mut l): Rechnung,
-    mut rechnen: impl FnMut(&Stand) -> R<Rechnung>,
+    mut rechnen: impl FnMut(&mut Stand) -> R<Rechnung>,
     fort: &Fortschritt,
     stop: &AtomicBool,
 ) -> R<Bericht> {
@@ -471,6 +499,16 @@ pub(super) fn schleife(
     let mut erste: Option<(Teile, Verlauf)> = None;
     let mut stapel = Teile::new();
     let mut nr = 1;
+    // Nach einer Annahme gehören Flächen noch zum vorigen Lauf.
+    if crate::arbeit::flaechen_veraltet(&s) {
+        fort.durchlauf.store(nr, Ordering::Relaxed);
+        match rechnen(&mut s) {
+            Ok(x) => (m, l) = x,
+            Err(x) if stop.load(Ordering::Relaxed) => return Err(x),
+            // Es gilt die übergebene Rechnung, die Flächen bleiben offen.
+            Err(_) => {}
+        }
+    }
     let (ausgang, mut teile) = loop {
         fort.durchlauf.store(nr, Ordering::Relaxed);
         let stand = s.system.bestaetigt.clone();
@@ -481,6 +519,7 @@ pub(super) fn schleife(
                 netz: &m,
                 lauf: &l,
             },
+            start,
             faecher,
             fort,
             stop,
@@ -517,8 +556,12 @@ pub(super) fn schleife(
             }
         }
         let neu = uebernehmen(&mut s, &teile).and_then(|()| {
+            // Eigengewicht und Lastansatz folgen den neuen Maßen.
+            if start.system.lastansatz.is_some() {
+                s.system = crate::lastansatz::nachfuehren(&start.system, &s.system, p)?;
+            }
             s.system.bestaetigt = s.system.stand(p);
-            rechnen(&s)
+            rechnen(&mut s)
         });
         if stop.load(Ordering::Relaxed) {
             return Err(ABBRUCH.into());
@@ -555,6 +598,7 @@ pub(super) fn schleife(
         durchlaeufe: nr,
         ausgang,
         teile,
+        hinweise: vec![],
         verlauf,
     })
 }
@@ -581,16 +625,11 @@ impl Laufend {
         let fort = Arc::new(Fortschritt::default());
         let (flag, f) = (stop.clone(), fort.clone());
         std::thread::spawn(move || {
-            let r = schleife(
-                &p,
-                &s,
-                faecher,
-                rechnung,
-                |s| crate::arbeit::probelauf(&p, &s.system, &flag),
-                &f,
-                &flag,
-            );
-            let _ = tx.send(r);
+            let mut hinweise = vec![];
+            let mut rechnen =
+                |s: &mut Stand| crate::arbeit::bemessungslauf(&p, s, &flag, &mut hinweise);
+            let r = schleife(&p, &s, faecher, rechnung, &mut rechnen, &f, &flag);
+            let _ = tx.send(r.map(|b| Bericht { hinweise, ..b }));
             fertig();
         });
         Self {

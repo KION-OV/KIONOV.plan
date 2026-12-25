@@ -139,11 +139,19 @@ pub(super) fn ersetzt(neu: &Vorschlag, alt: &Vorschlag) -> bool {
     }
 }
 fn gehoert(wert: &Value, id: &str) -> bool {
-    wert.as_str().is_some_and(|w| {
-        w == id
-            || w.strip_prefix(id)
-                .is_some_and(|rest| rest.starts_with(" · "))
-    })
+    wert.as_str().is_some_and(|w| besitzt(w, id))
+}
+fn besitzt(kennung: &str, id: &str) -> bool {
+    kennung
+        .strip_prefix(id)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(" · "))
+}
+/// Fundamente dieses Bauteils in der Gründung.
+pub(super) fn fundamente<'a>(
+    e: &'a crate::gruendung::Eingabe,
+    id: &'a str,
+) -> impl Iterator<Item = &'a crate::gruendung::Fundament> {
+    e.fundamente.iter().filter(move |f| besitzt(&f.id, id))
 }
 /// Leert Bestätigungen. Zusagen gelten nur weiter, wenn sie schon da waren.
 fn bereinigen(neu: &mut Value, alt: Option<&Value>) {

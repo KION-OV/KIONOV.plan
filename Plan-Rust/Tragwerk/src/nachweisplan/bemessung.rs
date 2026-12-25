@@ -187,7 +187,7 @@ impl Bemessung {
                         fertig + 1
                     )
                 } else {
-                    format!("Durchlauf {durchlauf} · Gebäude wird mit neuen Maßen gerechnet")
+                    format!("Durchlauf {durchlauf} · Gebäude wird neu gerechnet")
                 });
                 abbrechen = ui.button("Bemessungslauf abbrechen").clicked();
             });
@@ -221,6 +221,9 @@ impl Bemessung {
         }
         if let Some(b) = self.gueltig(s, run, basis) {
             ui.colored_label(if b.ruhig() { GUT } else { RED }, b.meldung());
+            for x in &b.hinweise {
+                ui.label(x);
+            }
         }
         self.auftrag(ui, s);
     }
@@ -236,7 +239,8 @@ impl Bemessung {
                 .collect()
         };
         let (wartet, ueberholt) = (texte(Zustand::Wartet), texte(Zustand::Ueberholt));
-        if wartet.is_empty() && ueberholt.is_empty() {
+        let fundamente: Vec<_> = a.fundamente().iter().map(|x| x.text()).collect();
+        if wartet.is_empty() && ueberholt.is_empty() && fundamente.is_empty() {
             return;
         }
         let mut weg = false;
@@ -247,6 +251,14 @@ impl Bemessung {
                 "Im Modell inzwischen anders geändert oder entfernt",
                 &ueberholt,
             );
+            if !fundamente.is_empty() {
+                punkte(
+                    ui,
+                    "Diese Fundamente muss PLAN anlegen oder anpassen",
+                    &fundamente,
+                );
+                ui.small("PLAN meldet die Ausführung noch nicht zurück. Sind die Fundamente im Modell, den Auftrag zurückziehen.");
+            }
             weg = ui
                 .button("Änderungsauftrag zurückziehen")
                 .on_hover_text("Die übernommenen Fachangaben bleiben erhalten.")
