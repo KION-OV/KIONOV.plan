@@ -889,6 +889,9 @@ fn schreiben(pfad: &str, daten: &Value) -> R<()> {
 }
 
 impl Platz {
+    pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
+        self.pruefplan.fundamente_melden(im_modell)
+    }
     pub fn start() -> Self {
         Self::default()
     }

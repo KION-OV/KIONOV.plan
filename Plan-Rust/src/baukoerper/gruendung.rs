@@ -18,6 +18,8 @@ mod liste;
 mod probe;
 #[cfg(test)]
 mod tests;
+/// STR-18 · Fundamente aus dem Änderungsauftrag des Tragwerks.
+pub(crate) mod tragwerk;
 mod vorgang;
 pub(crate) use auftrag::recognizes;
 pub(crate) use dialog::Editor;
@@ -410,6 +412,39 @@ pub(crate) struct Set {
     pub section: Option<[Pt; 2]>,
 }
 impl Set {
+    fn mark(&mut self, base: &Base) {
+        if !matches!(base, Base::Level { .. }) && !self.bases.contains(base) {
+            self.bases.push(base.clone())
+        }
+    }
+    fn add(&mut self, base: &Base, form: Form, a: Pt, b: Pt) -> R<usize> {
+        if self.items.len() >= 2048 {
+            return Err("Die Gründung enthält bereits 2.048 Fundamente.".into());
+        }
+        let nr = (1..=2050)
+            .find(|n| {
+                !self
+                    .items
+                    .iter()
+                    .any(|f| f.label == format!("{} {n:02}", form.short()))
+            })
+            .ok_or("Keine freie Bezeichnung.")?;
+        let mut next = Footing::new(
+            base.clone(),
+            form,
+            a,
+            b,
+            format!("{} {nr:02}", form.short()),
+        );
+        if matches!(base, Base::Level { .. }) {
+            next.drop = 0.33
+        }
+        next.check()?;
+        self.mark(base);
+        let id = self.items.len();
+        self.items.push(next);
+        Ok(id)
+    }
     pub fn is_empty(&self) -> bool {
         self.bases.is_empty() && self.items.is_empty() && self.section.is_none()
     }

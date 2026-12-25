@@ -4,6 +4,7 @@
 use super::{
     fachbuch::{self, Fachbuch},
     lauf::{Bericht, Lage},
+    modellauftrag::Modellwert,
     verlauf::{laenge, Verlauf},
     Vorschlag,
 };
@@ -342,6 +343,24 @@ pub(crate) enum Zustand {
     Ueberholt,
 }
 impl Aenderung {
+    /// Alter und neuer Wert für PLAN.
+    pub(super) fn wert(&self, s: &System) -> Option<Modellwert> {
+        let t = s.teile.iter().find(|t| t.id == self.bauteil)?;
+        let m = mass(t, &self.angabe)?;
+        if m == Mass::Profil {
+            let text = [&self.vorher, &self.nachher].map(|x| x.trim().to_owned());
+            return Some(Modellwert::Profil(text));
+        }
+        let w = [
+            laenge(&self.vorher, &self.einheit)?,
+            laenge(&self.nachher, &self.einheit)?,
+        ];
+        Some(match m {
+            _ if t.flaeche => Modellwert::Dicke(w),
+            Mass::H => Modellwert::Hoehe(w),
+            _ => Modellwert::Breite(w),
+        })
+    }
     pub fn zustand(&self, s: &System) -> Zustand {
         let Some(t) = s.teile.iter().find(|t| t.id == self.bauteil) else {
             return Zustand::Ueberholt;
@@ -388,8 +407,8 @@ impl Annahmen {
             .retain(|x| s.teile.iter().any(|t| t.id == x.bauteil));
         (!a.aenderungen.is_empty() || !a.fundamente.is_empty()).then_some(a)
     }
-    /// Fundamente des Auftrags. PLAN meldet noch nicht zurück, ob sie im
-    /// Modell sind. Deshalb bleiben sie, bis jemand den Auftrag zurückzieht.
+    /// Fundamente des Auftrags. Ob sie im Modell sind, weiß nur PLAN und meldet
+    /// es an die Anzeige. Im Auftrag bleiben sie, bis ihn jemand zurückzieht.
     pub fn fundamente(&self) -> &[Fundament] {
         self.auftrag.as_ref().map_or(&[], |a| &a.fundamente)
     }
@@ -529,7 +548,7 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
     }
     if !gruendung.is_empty() {
         f.hinweise.push(
-            "Fundamente fehlen im Modell, bis PLAN sie anlegt oder anpasst. Dort den Höhenbezug wählen. Vorher Überschneidungen und Grundstücksgrenze prüfen."
+            "Fundamente fehlen im Modell, bis PLAN sie anlegt oder anpasst. Dort den Höhenbezug wählen und die Grundstücksgrenze prüfen."
                 .into(),
         );
     }

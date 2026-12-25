@@ -82,6 +82,17 @@ impl Arbeitsplatz {
         let a = s.bemessung.as_ref()?.offener_auftrag(&s.system)?;
         serde_json::to_value(a).ok()
     }
+    /// STR-18 · Derselbe Auftrag in der Form, die PLAN ausführt.
+    pub fn modellauftrag(&self) -> Option<crate::Modellauftrag> {
+        let s = &self.app.stand;
+        let a = s.bemessung.as_ref()?.offener_auftrag(&s.system)?;
+        Some(a.fuer_plan(&s.system))
+    }
+    /// STR-18 · Kennungen der Fundamente aus dem Auftrag, die im PLAN-Modell
+    /// stehen. Gilt nur für die Anzeige und wird nicht gespeichert.
+    pub fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
+        self.app.platz.fundamente_melden(im_modell)
+    }
     /// Seit dem letzten gesicherten Stand geändert.
     pub fn offen(&self) -> bool {
         self.app.offen()

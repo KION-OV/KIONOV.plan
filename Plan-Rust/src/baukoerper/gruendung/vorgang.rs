@@ -78,9 +78,7 @@ impl Work {
         self.anchor == Position::read(p)
     }
     pub fn mark(&mut self, base: &Base) {
-        if !matches!(base, Base::Level { .. }) && !self.data.bases.contains(base) {
-            self.data.bases.push(base.clone())
-        }
+        self.data.mark(base)
     }
     pub fn unmark(&mut self, base: &Base) -> R<()> {
         if self.data.items.iter().any(|q| q.base == *base) {
@@ -122,33 +120,7 @@ impl Work {
         Ok(key)
     }
     pub fn add(&mut self, base: &Base, form: Form, a: Pt, b: Pt) -> R<usize> {
-        if self.data.items.len() >= 2048 {
-            return Err("Die Gründung enthält bereits 2.048 Fundamente.".into());
-        }
-        let nr = (1..=2050)
-            .find(|n| {
-                !self
-                    .data
-                    .items
-                    .iter()
-                    .any(|f| f.label == format!("{} {n:02}", form.short()))
-            })
-            .ok_or("Keine freie Bezeichnung.")?;
-        let mut next = Footing::new(
-            base.clone(),
-            form,
-            a,
-            b,
-            format!("{} {nr:02}", form.short()),
-        );
-        if matches!(base, Base::Level { .. }) {
-            next.drop = 0.33
-        }
-        next.check()?;
-        self.mark(base);
-        let id = self.data.items.len();
-        self.data.items.push(next);
-        Ok(id)
+        self.data.add(base, form, a, b)
     }
     pub fn along(&mut self, b: &Book, base: &Base, w: &Item) -> R<usize> {
         let t = Tie::new(b, w.id);

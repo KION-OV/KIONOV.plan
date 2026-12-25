@@ -519,3 +519,68 @@ fn vier_fensterbreiten() {
         }
     }
 }
+
+/// STR-18: Der Auftrag aus der Bemessung geht nach einem Klick in den Plan und
+/// ist nach der Rücknahme wieder offen.
+#[test]
+fn aenderungsauftrag_ausfuehren_und_zuruecknehmen() {
+    let mut t = Tisch::neu(GROSS);
+    assert!(t.p.tragwerk_oeffnen());
+    t.gelesen();
+    // Innenwand im Keller, ein anderes Geschoss als das aktive.
+    let wand = tragangaben::wand(&t.p.book, 84);
+    let dicke = |t: &Tisch| {
+        let h = t.p.book.house.as_ref().unwrap();
+        let teil = h.doc(&t.p.doc, 0).items.iter().find(|i| i.id == 84);
+        teil.unwrap().thick
+    };
+    let mut v = stand(&t);
+    v["entwurf"]["bemessung"] = serde_json::json!({"auftrag": {
+        "schema": "kionov.tragwerk-aenderung/1", "projekt": "", "revision": "", "digest": "",
+        "lauf": "", "person": "Softwaretest", "kennung": "Test", "freigabe": false,
+        "aenderungen": [{
+            "bauteil": wand, "angabe": "Wanddicke", "vorher": "120", "nachher": "150",
+            "einheit": "mm", "nachweis": "Synthetisch"
+        }],
+        "fundamente": [{
+            "bauteil": wand, "kennung": format!("{wand} · Fundament"), "art": "Einzelfundament",
+            "masse_m": [1.2, 1.2, 0.5], "sohlenmitte_m": [4., 5.5, -3.71], "winkel_grad": 0.,
+            "nachweis": "Synthetisch", "offen": []
+        }]
+    }});
+    let daten = serde_json::to_vec(&v).unwrap();
+    assert!(t.p.tragwerksstand_sichern(daten).unwrap());
+    t.gelesen();
+    assert!(t.sieht("1 Maß und 1 Fundament im Modell offen"));
+    t.klick("Prüfen und ausführen");
+    assert!(t.sieht("Das ist keine Freigabe"));
+    assert_eq!(dicke(&t), 0.12, "Die Vorschau ändert nichts");
+    t.klick("Im Modell ändern");
+    t.gelesen();
+    assert_eq!(dicke(&t), 0.15);
+    assert!(!t.sieht("Modell geändert"));
+    assert!(t.sieht("1 Fundament im Modell offen"));
+
+    let fundamente = |t: &Tisch| t.p.book.volumes.footings.items.len();
+    t.klick("Prüfen und ausführen");
+    t.klick("Höhenbezug wählen");
+    let platte = "Rohplatte · Oberkante 0,00 m darunter";
+    let (zeile, _) = t
+        .texte()
+        .into_iter()
+        .find(|(x, _)| x.contains(platte))
+        .expect("Unterste Platte als Bezug");
+    t.klick(&zeile);
+    t.klick("Im Modell ändern");
+    t.gelesen();
+    assert_eq!(fundamente(&t), 1);
+    assert!(!t.sieht("Änderungen aus der Bemessung"));
+
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    t.p.tragwerk.open = true;
+    assert_eq!((fundamente(&t), dicke(&t)), (0, 0.15));
+    t.klick("Neu einlesen");
+    t.gelesen();
+    assert!(t.sieht("1 Fundament im Modell offen"));
+}
