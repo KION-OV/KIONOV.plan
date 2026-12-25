@@ -37,6 +37,7 @@ mod nachweis;
 mod nachweisansicht;
 mod organ;
 mod rechnung;
+mod schmal;
 mod schutz;
 #[cfg(test)]
 mod schutztests;

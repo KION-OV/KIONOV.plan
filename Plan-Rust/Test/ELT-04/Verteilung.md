@@ -69,6 +69,21 @@ Alle 15 Tests stehen in [`src/elektro/tests.rs`](../../src/elektro/tests.rs).
 | Vorschlag des Agenten, Übernahme, Rücknahme, Wiederherstellung | ein Schritt im Verlauf |
 | Sprung zur Leuchte und zum Netzpunkt | richtige Ebene und Auswahl |
 | Oberfläche bei 1440 × 900, 1280 × 720, 1024 × 620 und 720 × 640 | Titel sichtbar, in den drei größeren Fenstern auch die Schaltflächen |
+| Listen bei 1024 × 620 und 720 × 640 mit langen Bezeichnungen | Absicherung, Leitung und Stand sichtbar, kein Text ragt über den Rand |
+| Tabelle bei 1280 × 720 und 1440 × 900 | Spalten wie bisher |
+
+## Schmale Fenster
+
+Stand vom 25. Dezember 2026. Der Quelltext steht, Typprüfung und Tests dazu sind noch nicht gelaufen.
+
+Ist die Liste schmaler als 760 Punkte, ersetzen mehrzeilige Einträge die Tabelle. Das betrifft Fenster mit 720 und 1024 Punkten Breite und alle vier Ansichten des Bereichs, also auch „Leitungen“ aus ELT-05 und „Bemessung“ aus ELT-06 bis ELT-08. Seitliches Scrollen entfällt dort.
+
+- Oben stehen Kennung und Stand, darunter Absicherung und Leitung, danach die Werte der Ansicht. Bei Verbrauchern sind es Name und Stromkreis, dann Ort und Leistung.
+- Die Absicherung nennt Nennstrom und Schutzorgan, die Leitung Querschnitt und Typ. Fehlende Angaben stehen als „offen“ da.
+- Zu lange Bezeichnungen enden mit Auslassungspunkten. Den vollen Text mit Quelle zeigt der Hinweis beim Zeigen.
+- Phasensummen je Stromkreis, Kurzschlussströme und Querschnittsvorschlag stehen bei schmaler Liste nur in den Eigenschaften daneben.
+
+In breiteren Fenstern bleiben Spalten und Zeilen der Tabelle unverändert. Verteilung und Bemessung sind auch bei 1280 und 1440 Punkten breiter als ihre Liste. Der Rollbalken bleibt deshalb dort dauerhaft sichtbar.
 
 ## Grenzen
 

@@ -302,28 +302,43 @@ impl Plan {
                 }
             });
             ui.separator();
+            let liste = breite - 338.;
+            let mehrzeilig = super::schmal::gilt(liste);
             ui.horizontal(|ui| {
-                ui.allocate_ui_with_layout(
-                    vec2(breite - 338., h),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ScrollArea::both()
-                            .id_salt(("elektro.liste", e.ansicht))
-                            .max_height(h)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                let wahl = match e.ansicht {
-                                    Ansicht::Verteilung => verteilung(&e, ui),
-                                    Ansicht::Leitungen => leitungen(&e, ui, &mut stelle),
-                                    Ansicht::Bemessung => bemessung(&e, ui),
-                                    Ansicht::Verbraucher => verbraucherliste(&e, ui),
-                                };
-                                if let Some(a) = wahl {
-                                    e.waehle(a);
-                                }
-                            });
-                    },
-                );
+                ui.allocate_ui_with_layout(vec2(liste, h), Layout::top_down(Align::Min), |ui| {
+                    // Die mehrzeiligen Einträge passen immer in die Breite. Eine
+                    // breitere Tabelle zeigt ihren Rollbalken dauerhaft.
+                    if !mehrzeilig {
+                        let balken = &mut ui.spacing_mut().scroll;
+                        balken.floating_width = 6.;
+                        balken.dormant_background_opacity = 0.4;
+                        balken.dormant_handle_opacity = 0.6;
+                    }
+                    ScrollArea::new([!mehrzeilig, true])
+                        .id_salt(("elektro.liste", e.ansicht, mehrzeilig))
+                        .max_height(h)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            if mehrzeilig {
+                                // Platz für den Rollbalken am Rand.
+                                ui.set_max_width(ui.available_width() - 12.);
+                            }
+                            let wahl = match e.ansicht {
+                                Ansicht::Verteilung => verteilung(&e, ui, mehrzeilig),
+                                Ansicht::Leitungen => leitungen(&e, ui, mehrzeilig, &mut stelle),
+                                Ansicht::Bemessung => bemessung(&e, ui, mehrzeilig),
+                                Ansicht::Verbraucher => verbraucherliste(&e, ui, mehrzeilig),
+                            };
+                            let belegt = ui.min_rect().width();
+                            if !mehrzeilig && belegt > ui.clip_rect().width() {
+                                // Am Ende der Tabelle verdeckt kein Balken einen Wert.
+                                ui.allocate_space(vec2(belegt + 8., 8.));
+                            }
+                            if let Some(a) = wahl {
+                                e.waehle(a);
+                            }
+                        });
+                });
                 ui.allocate_ui_with_layout(vec2(324., h), Layout::top_down(Align::Min), |ui| {
                     ScrollArea::vertical()
                         .id_salt("elektro.eigenschaften")
