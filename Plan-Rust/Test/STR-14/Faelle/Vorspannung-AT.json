@@ -1,0 +1,325 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-pt-AT",
+    "revision": "Lokal",
+    "digest": "sha256:dcbcf3691ba9cc6925a243123c91b1583c4df35ce3003b8420eb6cbdd4463e31",
+    "beispiel": false
+  },
+  "entwurf": {
+    "vorspannung": {
+      "land": "AT",
+      "region": "Tirol",
+      "norm": "ÖNORM EN 1992-1-1:2015-02-15 + ÖNORM B 1992-1-1:2018-01-01",
+      "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "regeln": {
+        "press": [
+          0.78,
+          0.89
+        ],
+        "sofort": [
+          0.73,
+          0.84
+        ],
+        "streu": [
+          0.9,
+          1.1
+        ],
+        "druck": [
+          0.58,
+          0.44
+        ],
+        "spann": 0.7,
+        "passiv": 0.78,
+        "spannfall": "SLS_CHAR",
+        "deko": 80.0,
+        "gc": 1.5,
+        "gs": 1.15,
+        "acc": 0.9
+      },
+      "traeger": [
+        {
+          "id": "PT-01",
+          "stand": "sha256:dedf1e620691d2769d085da69dbcc471298d006edc0c2c91de304d9841b20709",
+          "uebergabe": "G",
+          "dauer": "SLS_QP-006",
+          "lastbeleg": "Einfach gelagerter Rechteckstab, keine Spanngliedersatzlasten, EC2 separat.",
+          "zulassung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben · erfundenes System S, Klasse 2",
+          "beton": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "verlust": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "exposition": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben · alle GZG-Kombinationen",
+          "frei": true,
+          "fck": 30.0,
+          "fct": 2.9,
+          "ec": 33000.0,
+          "ec0": 30000.0,
+          "fc0": 25.0,
+          "fcm0": 32.0,
+          "minimum": 30.0,
+          "fyk": 500.0,
+          "stahl": [
+            900.0,
+            1800.0
+          ],
+          "abstand": [
+            55.0,
+            55.0
+          ],
+          "fpk": 1860.0,
+          "fp01": 1640.0,
+          "ep": 195000.0,
+          "ap": 300.0,
+          "rohr": 54.0,
+          "rand": 45.0,
+          "licht": 40.0,
+          "radius": 8.0,
+          "anker": 450.0,
+          "achse": 145.0,
+          "anker_rand": 110.0,
+          "profil": [
+            450.0,
+            670.0,
+            450.0
+          ],
+          "mu": 0.18,
+          "k": 0.005,
+          "phi": 1.6,
+          "schwinden": 250.0,
+          "stunden": 100000.0,
+          "rho": 2.5,
+          "gruppen": [
+            {
+              "name": "Mitte",
+              "paar": false,
+              "seite": 0.0,
+              "von_b": false,
+              "kraft": 370.0,
+              "schlupf": 2.0
+            },
+            {
+              "name": "Außen",
+              "paar": true,
+              "seite": 180.0,
+              "von_b": true,
+              "kraft": 360.0,
+              "schlupf": 2.0
+            }
+          ]
+        }
+      ]
+    },
+    "system": {
+      "name": "Spannbeton · synthetischer Test AT",
+      "revision": "EC2-01",
+      "teile": [
+        {
+          "id": "PT-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              12.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.65,
+          "h": 0.9,
+          "material": "C30/37 · synthetisch",
+          "e_gpa": 33.0,
+          "nu": 0.2,
+          "wichte": 25.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            12.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "PT-01",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": true,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "PT-01",
+          "v": [
+            0.0,
+            0.0,
+            -6.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 4,
+      "annahmen": "Einfach gelagerter Rechteckstab, keine Spanngliedersatzlasten, EC2 separat.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:a3722155c7be3aac41b38641914ab4c14db9c1245a0e5f34b008bb6e7a21c0c6"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

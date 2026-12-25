@@ -94,29 +94,29 @@ fn same_faces(a: &Ready, b: &Ready) -> bool {
     raw(a) == raw(b)
 }
 #[test]
-fn kview_vier_und_fuenf_sind_lesbar_und_gelten_als_veraltet() {
+fn kview_vier_bis_sechs_sind_lesbar_und_gelten_als_veraltet() {
     let (a, r) = original();
     assert!(!a.outdated);
-    for ver in [4, 5] {
+    for ver in [4, 5, 6] {
         let b = Ready::decode(&legacy(&a, &r, ver), &r).unwrap();
         assert!(b.outdated, "Schema {ver}");
         assert!(same_faces(&a, &b));
         assert_eq!(a.mesh.need(), b.mesh.need());
         assert!(b.mesh.bodies.iter().any(|q| q.owner != 0));
-        // Neu gespeichert entsteht dieselbe Datei wie direkt aus dem Modell.
-        let new = b.encode(&r).unwrap();
-        assert!(!Ready::decode(&new, &r).unwrap().outdated);
-        assert_eq!(new, a.encode(&r).unwrap());
+        // Schnittflächen fehlen den alten Dateien. Sie entstehen erst beim
+        // Neuschreiben aus dem Modell.
+        assert!(b.mesh.kappen.is_empty() && !a.mesh.kappen.is_empty());
     }
 }
 #[test]
-fn kview_sechs_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
+fn kview_sieben_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
     let (a, r) = original();
     let mut file = a.encode(&r).unwrap();
-    assert_eq!(&file[..8], b"KPLVIEW6");
+    assert_eq!(&file[..8], b"KPLVIEW7");
     let b = Ready::decode(&file, &r).unwrap();
     assert!(same_faces(&a, &b));
     assert_eq!(a.mesh.faces.patches, b.mesh.faces.patches);
+    assert_eq!(a.mesh.kappen.len(), b.mesh.kappen.len());
     let m = &b.mesh;
     for n in [4, 122, 127] {
         assert!(m.bodies.iter().any(|q| q.owner == n))

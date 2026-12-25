@@ -54,6 +54,55 @@ fn trennwand_mit_ueberlagerter_oeffnung() {
     p.teile.push(loch(1.5, 1.));
     assert!(fest(&p, &t, &a, "P", 1.3).is_err());
 }
+fn zuordnung(t: &Bauteil, quelle: &str) -> Ansatz {
+    let mut a = Ansatz {
+        beleg: quelle.into(),
+        ..Default::default()
+    };
+    match t.art.as_str() {
+        "Wand" if t.dicke < 0.2 => {
+            a.art = Art::Fest;
+            a.wichte = 12.;
+        }
+        "Wand" | "Gründung" | "Decke" | "Dach" => {
+            a.art = Art::Schale;
+            a.material = "C30/37".into();
+            a.e_gpa = 33.;
+            a.nu = 0.2;
+            a.wichte = 25.;
+            if t.art == "Dach" {
+                a.g = 1.5;
+            } else if t.art != "Wand" {
+                a.q = 2.;
+            }
+        }
+        "Bodenaufbau" => {
+            a.art = Art::Aufbau;
+            a.g = 2.;
+        }
+        "Treppe" => {
+            a.art = Art::Treppe;
+            a.g = 5.;
+            a.q = 3.;
+        }
+        "Fenster" | "Tür" => {
+            a.art = Art::Fuellung;
+            a.g = 0.5;
+        }
+        "Maß" | "Luftauslass" | "Leuchte" => {
+            a.art = Art::Ohne;
+            a.beleg="Zeichenhilfe oder leichte Ausstattung in der Auflast der jeweiligen Gebäudefläche enthalten. Nur Vergleichsmodell.".into();
+        }
+        // STR-11 · Das Vergleichsmodell bildet Dach und Anbau weiterhin nur
+        // über die Geschossplatten ab. Der Entfall ist hier begründet.
+        "Freie Platte" | "Dachfläche" | "Kellerwand" => {
+            a.art = Art::Ohne;
+            a.beleg = "Freier Baukörper außerhalb des bisherigen Vergleichsmodells. Kein Ansatz im Softwarevergleich.".into();
+        }
+        x => panic!("Unerwartete Bauteilart {x}"),
+    }
+    a
+}
 fn haus(p: &Plan, land: &str, region: &str, teilung: usize) -> entwurf::Stand {
     let mut stand = entwurf::Stand::neu(p);
     let quelle =
@@ -61,46 +110,7 @@ fn haus(p: &Plan, land: &str, region: &str, teilung: usize) -> entwurf::Stand {
             .to_string();
     let mut blatt = Eingabe::neu(p);
     for t in &p.teile {
-        let mut a = Ansatz {
-            beleg: quelle.clone(),
-            ..Default::default()
-        };
-        match t.art.as_str() {
-            "Wand" if t.dicke < 0.2 => {
-                a.art = Art::Fest;
-                a.wichte = 12.;
-            }
-            "Wand" | "Gründung" | "Decke" | "Dach" => {
-                a.art = Art::Schale;
-                a.material = "C30/37".into();
-                a.e_gpa = 33.;
-                a.nu = 0.2;
-                a.wichte = 25.;
-                if t.art == "Dach" {
-                    a.g = 1.5;
-                } else if t.art != "Wand" {
-                    a.q = 2.;
-                }
-            }
-            "Bodenaufbau" => {
-                a.art = Art::Aufbau;
-                a.g = 2.;
-            }
-            "Treppe" => {
-                a.art = Art::Treppe;
-                a.g = 5.;
-                a.q = 3.;
-            }
-            "Fenster" | "Tür" => {
-                a.art = Art::Fuellung;
-                a.g = 0.5;
-            }
-            "Maß" | "Luftauslass" | "Leuchte" => {
-                a.art = Art::Ohne;
-                a.beleg="Zeichenhilfe oder leichte Ausstattung in der Auflast der jeweiligen Gebäudefläche enthalten. Nur Vergleichsmodell.".into();
-            }
-            x => panic!("Unerwartete Bauteilart {x}"),
-        }
+        let a = zuordnung(t, &quelle);
         blatt.ansaetze.insert(t.token.clone(), a);
     }
     let h = blatt.vorbereiten(p, &stand.system).unwrap();
@@ -262,4 +272,88 @@ fn referenzhaus() {
         }
     }
     p.aktuell().unwrap();
+}
+/// STR-11 · Der offene Stand aus PLAN ohne Datei. Die bisherigen Teile lassen
+/// sich zuordnen, Dach und Anbau bleiben ohne eigenen Ansatz offen.
+#[test]
+fn freie_bauteile_des_referenzhauses_bleiben_ohne_ansatz_offen() {
+    let beleg = "Synthetische Prüfannahme zum Softwarevergleich.";
+    let neu = crate::plan::uebergabe_test::referenz(true);
+    let alt = crate::plan::uebergabe_test::referenz(false);
+    let vorschau = |p: &Plan, freie: bool| {
+        let mut blatt = Eingabe::neu(p);
+        for t in p.teile.iter().filter(|t| freie || !t.frei()) {
+            blatt.ansaetze.insert(t.token.clone(), zuordnung(t, beleg));
+        }
+        blatt.vorbereiten(p, &System::quelle(p)).unwrap()
+    };
+    let (a, b) = (vorschau(&alt, false), vorschau(&neu, false));
+    assert_eq!(a.frei, 0);
+    assert_eq!(b.frei, 4);
+    assert_eq!(a.system.lasten, b.system.lasten);
+    assert_eq!(a.summe, b.summe);
+    assert_eq!(a.system.teile[..], b.system.teile[..a.system.teile.len()]);
+    assert!(b.system.netz(&neu).is_err());
+    // Ohne Datei zulässig, als Beispiel oder eigenes Tragwerk nicht.
+    assert!(neu.pfad.is_none());
+    let mut beispiel = neu.clone();
+    beispiel.bezug.beispiel = true;
+    let mut eigen = neu.clone();
+    eigen.bezug.projekt_id = "struct-local-1".into();
+    for p in [&beispiel, &eigen] {
+        assert!(Eingabe::neu(p).vorbereiten(p, &System::quelle(p)).is_err());
+    }
+    let c = vorschau(&neu, true);
+    assert_eq!(c.frei, 0);
+    assert_eq!(c.system.lasten, a.system.lasten);
+    // Auch die Gruppenvorlage schlägt freie Baukörper nicht als tragend vor.
+    for t in neu.teile.iter().filter(|t| t.frei()) {
+        assert_eq!(serien::start(t).art, Art::Einzel);
+    }
+}
+/// STR-11 · Walzprofil und geneigte Dachfläche in der vorhandenen Mechanik.
+#[test]
+fn stuetze_und_dachflaeche_aus_plan_zuordnen() {
+    use crate::plan::uebergabe_test::{plan, rechteck};
+    let p = plan(serde_json::json!({
+        "tragwerk":{"stuetzen":{"1":{"id":1,"ebene":0,"fuss":{"x":1,"y":1},"querschnitt":{"form":"profil","reihe":"heb","nenn":200},"drehung":90.0,"stoff":"ST","typ":"X"}}},
+        "volumes":{"bodies":[{"id":"D","label":"Pultdach","kind":"roof","level":"1","z":3.2,"depth":0.2,"ring":rechteck(0.,0.,6.,5.),"cuts":[],"pitch":45.0,"angle":0.0,"ridge":1.0}]},
+        "tragangaben":{"liste":{"koerper/D":{"tragend":true,"quelle":"Statik","stand":"2026-10"}}}
+    }));
+    let s = System::quelle(&p);
+    let teil = |id: &str| &p.teile[p.index(id).unwrap()];
+    let mut blatt = Eingabe::neu(&p);
+    let offen = blatt.vorbereiten(&p, &s).unwrap().frei;
+    let basis = Ansatz {
+        beleg: "Synthetische Prüfannahme".into(),
+        material: "Test".into(),
+        e_gpa: 210.,
+        nu: 0.3,
+        wichte: 78.5,
+        ..Default::default()
+    };
+    let stab = Ansatz {
+        art: Art::Stab,
+        stab: Some(serien::stab(teil("stuetze/1"))),
+        ..basis.clone()
+    };
+    let mut falsch = stab.clone();
+    falsch.stab.as_mut().unwrap().hoehe_m = 0.3;
+    assert!(falsch.pruefen(teil("stuetze/1")).is_err());
+    blatt.ansaetze.insert("stuetze/1".into(), stab);
+    let dach = Ansatz {
+        art: Art::Schale,
+        g: 1.,
+        ..basis
+    };
+    blatt.ansaetze.insert("koerper/D".into(), dach);
+    let v = blatt.vorbereiten(&p, &s).unwrap();
+    assert_eq!(v.frei, offen - 2);
+    let summe = |art: &str| v.summe[&("G".to_string(), art.to_string())];
+    // HEB 200 mit A = 78,08 cm² und 3,00 m Länge
+    assert!((summe("Stütze") - 3. * 78.08e-4 * 78.5).abs() < 2e-3);
+    let flaeche = 30. * 2_f64.sqrt();
+    assert!((summe("Dachfläche") - flaeche * (0.2 * 78.5 + 1.)).abs() < 1e-6);
+    let k = v.system.teile.iter().find(|t| t.id == "koerper/D").unwrap();
+    assert!(k.grund.contains("Statik · 2026-10"));
 }

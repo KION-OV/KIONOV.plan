@@ -195,6 +195,7 @@ impl Plan {
             || self.st.open
             || self.out.open
             || self.tech.open
+            || self.tragwerk.open // STR-12
         {
             self.tool(Tool::Select);
         }

@@ -4,6 +4,7 @@
 //! Ab Schema 5 teilen sich die Dreiecke der Flächen gemeinsame Ecken. Ältere
 //! Dateien bleiben lesbar und werden beim Laden umgestellt. Ab Schema 6 sind
 //! Laibungen an Lufträumen und die Stirnbänder der Holzbalkendecke enthalten.
+//! Ab Schema 7 kommen Schnittflächen der Platten und Baustoffe hinzu.
 //! Älteren Dateien fehlen sie. Solche Dateien gelten als veraltet: Sie dienen
 //! noch einmal als Vorschau und werden nach dem Öffnen neu geschrieben.
 use super::{
@@ -17,8 +18,8 @@ use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
-const MAGIC: &[u8; 8] = b"KPLVIEW6";
-const SCHEMA: u32 = 6;
+const MAGIC: &[u8; 8] = b"KPLVIEW7";
+const SCHEMA: u32 = 7;
 const RAW: usize = 96 * 1024 * 1024;
 pub(in crate::raum) const PACKED: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
@@ -124,6 +125,7 @@ impl Ready {
         push(&mut data, &covers)?;
         push(&mut data, &blocks)?;
         self.mesh.shared.encode(&mut data)?;
+        push(&mut data, &self.mesh.kappen)?;
         let header = Header {
             schema: SCHEMA,
             revision: revision.clone(),
@@ -154,6 +156,7 @@ impl Ready {
             || bytes.len() < 50
             || bytes.len() > PACKED
             || (!bytes.starts_with(MAGIC)
+                && !bytes.starts_with(b"KPLVIEW6")
                 && !bytes.starts_with(b"KPLVIEW5")
                 && !bytes.starts_with(b"KPLVIEW4")
                 && !bytes.starts_with(b"KPLVIEW3")
@@ -174,6 +177,8 @@ impl Ready {
         if h.schema
             != if bytes.starts_with(MAGIC) {
                 SCHEMA
+            } else if bytes.starts_with(b"KPLVIEW6") {
+                6
             } else if bytes.starts_with(b"KPLVIEW5") {
                 5
             } else if bytes.starts_with(b"KPLVIEW4") {
@@ -212,8 +217,10 @@ impl Ready {
             return None;
         }
         let mut bodies = owners::<Body, 13>(&mut d, 1_900_000, h.schema)?;
-        for b in &mut bodies {
-            b.restore_skin(h.view.gap > 0.)
+        if h.schema < 7 {
+            for b in &mut bodies {
+                b.restore_skin(h.view.gap > 0.)
+            }
         }
         let faces = if h.schema >= 5 {
             // Der Umfang ist bereits durch RAW begrenzt.
@@ -232,6 +239,11 @@ impl Ready {
         } else {
             Default::default()
         };
+        let kappen = if h.schema >= 7 {
+            pop::<Body>(&mut d, RAW)?
+        } else {
+            Vec::new()
+        };
         if !d.is_empty() {
             return None;
         }
@@ -241,6 +253,7 @@ impl Ready {
             shared,
             index,
             bodies,
+            kappen,
             faces,
             glass,
             overlays,

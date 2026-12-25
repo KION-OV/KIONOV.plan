@@ -1,0 +1,110 @@
+# STR-14 · Ein Rechenkern und der Vergleich mit STRUCT
+
+Stand 24. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkunft.md) aus KIONOV.struct `278eefb` · Ausgangsstand PLAN `098c401`
+
+**Tests geschrieben, Lauf in der Koordination offen.** Die Typprüfung von `tragwerk` und `kionov-plan` mit allen Tests ist bestanden. STRUCT und `tragwerk-pruefung` wurden für diesen Bericht nicht gestartet. Ob beide gleich rechnen, zeigt erst der Vergleichslauf.
+
+## Was sich geändert hat
+
+PLAN rechnet nur noch mit der Bibliothek Tragwerk. Der frühere Auszug `Tragwerkskern` ist entfernt.
+
+| Bisher | Jetzt |
+| --- | --- |
+| `Tragwerkskern/src/lauf.rs` | [`Tragwerk/src/lauf.rs`](../../Tragwerk/src/lauf.rs), öffentlich als `tragwerk::lauf` |
+| `Tragwerkskern/gleichungen` | [`Tragwerk/module/gleichungen`](../../Tragwerk/module/gleichungen) |
+| Test und Daten des Referenzhauses | [`Tragwerk/tests`](../../Tragwerk/tests) |
+| Übrige Tests des Auszugs | bereits wortgleich in der Bibliothek vorhanden |
+
+Der Probelauf in PLAN nutzt denselben Ablauf wie der Arbeitsplatz und die Kommandozeile. Bedienung und Anzeige bleiben gleich. Kommen weitere Auswertungen hinzu, die der Probelauf nicht zeigt, bricht er mit deren Namen ab und lässt nichts stillschweigend weg.
+
+Öffentlich ist nur, was PLAN braucht: Lauf, System, Lager, Zuordnung, Einwirkungen, `Plan`, `Bauteil`, `Punkt`, `Bettung` und die Regionen.
+
+## Vergleich starten
+
+Voraussetzung sind Node ab 22.5 und zwei fertige Programme. STRUCT wird aus einem sauberen Stand `278eefb` gebaut. Offene Änderungen im Arbeitsordner von STRUCT würden den Vergleich verfälschen.
+
+```
+cargo build --release --offline -p tragwerk --bin tragwerk-pruefung
+```
+
+Aufruf aus `Plan-Rust`:
+
+```
+node --no-warnings Test/STR-14/Vergleich.cjs --struct <kionov-struct.exe> --tragwerk <tragwerk-pruefung.exe> --ausgabe <neuer Ordner>
+```
+
+Der Ordner enthält danach alle Rechendaten sowie `Ergebnis.md` und `Ergebnis.json` mit den Prüfsummen beider Programme. Er gehört nicht ins Repository. Ohne `--ausgabe` löscht das Werkzeug seine Dateien wieder.
+
+| Option | Wirkung |
+| --- | --- |
+| `--fall Holz,P27` | nur Fälle, deren Kennung so beginnt |
+| `--faelle <Ordner>` | zusätzliche Entwürfe, bei Bedarf mit `.kplan` daneben |
+| `--zeitgrenze <s>` | Grenze je Programmaufruf, Vorgabe 900 Sekunden |
+| `--selbsttest` | prüft Werkzeug und Fälle, ohne ein Programm zu starten |
+
+Beide Programme laufen je Fall gleichzeitig und mit einem eigenen leeren Benutzerordner. Mit STRUCT für beide Angaben lässt sich vorab prüfen, ob STRUCT selbst bei jedem Lauf dieselben Werte liefert.
+
+## Was verglichen wird
+
+58 Aufträge. Welcher Fall zu welchem Fach gehört, steht in der [Übersicht](Uebersicht.md).
+
+| Gruppe | Fälle |
+| --- | --- |
+| Testbau P27 | Eingangskontrolle und Netzstufen 2, 4 und 6 |
+| Referenzhaus aus PLAN | DE und AT, je zwölf Lastfälle |
+| Zweites Gebäude | DE und AT, zwei Geschosse, 8 Stützen, 8 Träger, Kontrollnetz und zwei Geschossschnitte |
+| Beton, Stahl, Holz, Mauerwerk, Geotechnik, Erdbeben, Brand | 49 Entwürfe, bis auf die Stahlbetonstütze je DE und AT |
+| Gegenprobe | geänderter E-Modul ohne neue Bestätigung, beide müssen mit derselben Meldung ablehnen |
+
+Ein Fall gilt nur dann als gleich, wenn alle Punkte zutreffen:
+
+- Beide Programme rechnen. Zwei gleiche Fehlermeldungen genügen nur in der Gegenprobe.
+- Jede Zahl, jeder Text und jedes Feld stimmt überein. Zahlen werden ohne Toleranz verglichen, auch `0` und `-0` gelten als verschieden.
+- Der Nachweis des Fachs steht im Ergebnis. Beim Referenzhaus sind es außerdem zwölf Lastfälle.
+
+Die Liste zugelassener Abweichungen in [Faelle.json](Faelle.json) ist leer. Nach Durchsicht des Quelltexts stehen Programmname und Version nicht in den Rechendaten. Eine Ausnahme braucht Fall, Pfad, beide Werte und einen Grund. Kommt sie nicht mehr vor, meldet das Werkzeug einen Fehler.
+
+**Sperren beachten.** Ein Fach kann statt eines Ergebnisses einen Grund nennen, etwa weil eine Bestätigung zu einem älteren Rechenstand gehört. Sind beide Programme gleich gesperrt, ist der Fall gleich, das Fach aber nicht oder nur zum Teil gerechnet. Das Werkzeug zählt solche Fälle und nennt die Gründe.
+
+## Herkunft der Fälle
+
+Alle Eingaben sind synthetisch. Die 49 Fachentwürfe hat STRUCT am 18. Dezember 2026 selbst geschrieben, sie liegen unverändert in [Faelle](Faelle). Der Prüfwert jedes Systems wurde unabhängig nachgerechnet und stimmt.
+
+Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-Datei des Referenzhauses baut das Werkzeug aus den Testdaten der Bibliothek. Inhalt, Revisionen und Schema sind gleich mit der Datei, die STRUCT für den ersten Vergleich gelesen hat.
+
+## Geprüft
+
+- Typprüfung `-p tragwerk -p kionov-plan --tests` ohne Fehler. Fünf Warnungen zu ungenutztem Code liegen in Dateien von PLAN, die dieses Paket nicht ändert.
+- Selbsttest des Werkzeugs: Er erkennt geänderte, fehlende und zusätzliche Werte, vertauschte Typen und Abweichungen in der letzten Stelle.
+- Probelauf des Werkzeugs mit einem Ersatzprogramm, das nichts rechnet: Eine künstliche Abweichung von 10⁻⁹ in einem Fall wurde gefunden.
+- Quelltextvergleich mit STRUCT `278eefb`: Außerhalb von Einstieg und Einbau weichen nur `app.rs`, `arbeit.rs`, `gebaeude.rs`, `kplan.rs`, `norm.rs` und `plan.rs` ab. In den Rechenverfahren wurde keine Änderung gefunden.
+
+## Entscheidungen
+
+- **Arbeitsblatt ohne Datei.** STRUCT verlangt eine gespeicherte PLAN-Datei. PLAN übergibt den offenen Stand. Die Bibliothek prüft deshalb, ob ein PLAN-Modell vorliegt. Beispiel und eigenes Tragwerk bleiben ausgeschlossen, dafür gibt es einen Test.
+- **Kein gelockerter Vergleich.** Weicht ein Ergebnis in der letzten Stelle ab, soll das sichtbar werden. Das Werkzeug nennt die größte relative Abweichung und ihren Ort.
+- **Fachentwürfe unverändert.** Neu bestätigte Fassungen hätten einen Lauf von STRUCT gebraucht.
+
+## Änderungen an Dateien anderer Pakete
+
+| Datei | Änderung |
+| --- | --- |
+| `Tragwerk/src/gebaeude.rs` (STR-11) | Zuordnung und Vorschau öffentlich, Prüfung auf ein PLAN-Modell statt auf eine Datei |
+| `Tragwerk/src/arbeit.rs` | Ablauf aus `vollstaendig` als `mit_abbruch` herausgezogen, damit PLAN abbrechen kann |
+| `Tragwerk/src/norm.rs` | `regionen` öffentlich |
+| `Tragwerk/src/lib.rs` | `lauf` und die genannten Typen öffentlich, Hinweis `private_interfaces` abgeschaltet |
+| `Cargo.toml`, `Cargo.lock` | Mitglied und Abhängigkeit `Tragwerkskern` entfernt, Löser umgezogen |
+| `Tragwerk/Herkunft.md`, `Test/STR-10/Tragwerkskern.md` | Pfade und Nachtrag |
+
+## Für die Koordination
+
+- `LIZENZEN.md`, Zeile 9: Eintrag Tragwerkskern streichen, sein Verweis führt ins Leere. Die Herkunft steht bei der Bibliothek.
+- `Roadmap.md`, Zeilen 306, 458 und 464, sowie `Roadmap.html`: Der Tragwerkskern ist in der Bibliothek Tragwerk aufgegangen.
+
+## Offen
+
+1. Testlauf und Vergleichslauf. Zuerst den Stand dieses Pakets vergleichen, er enthält nur den Umzug. Danach den zusammengeführten Stand. STR-11 ändert dort die Ableitung aus PLAN absichtlich, neue Abweichungen sind einzeln zu bewerten.
+2. Sperren im Ergebnis durchsehen. Mehrere Fachmodule von STRUCT sind jünger als die Entwürfe. Für gesperrte Fälle neue Entwürfe mit dem unveränderten STRUCT schreiben. Seine Tests geben sie über Variablen wie `STRUCT_STAHL_ORDNER` oder `STRUCT_HOLZ_ORDNER` aus. Danach die Datei in `Faelle` ersetzen oder den Ordner mit `--faelle` angeben.
+3. Ohne eigenen Fall sind Kaltprofile, Holztafeln, Brettsperrholz, Lastmanager, Wind und Schnee, das Ersatzkraftverfahren, Linienlager und automatische Netzfolgen. Holztafeln und Brettsperrholz brauchen eine PLAN-Datei und lassen sich über `--faelle` ergänzen.
+4. Bewehrung und Holzwerk haben eigene Ergebnisse. Der Vergleich der Rechendaten erfasst sie nicht.
+5. `Tragwerk/src/system.rs` prüft in `modell()` weiter auf eine Datei, sobald eine Modellkennung gesetzt ist. Der Probelauf setzt keine. Für die Übergabe in STR-11 beachten.

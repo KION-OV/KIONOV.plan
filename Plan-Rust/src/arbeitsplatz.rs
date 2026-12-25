@@ -206,7 +206,8 @@ impl Workspace {
         access(a, "Befehl oder Bauteil suchen", None)
     }
     fn destination(&self, ui: &mut Ui, link: Link, active: bool, text: bool) -> Response {
-        let row = if ui.ctx().screen_rect().height() < 700. {
+        // STR-12: Mit „Tragwerk“ passt die Navigation so auch in 720 px Höhe.
+        let row = if ui.ctx().screen_rect().height() < 760. {
             38.
         } else {
             42.
@@ -225,17 +226,13 @@ impl Workspace {
                 AQUA,
             );
         }
-        self.icon(
-            p,
-            if text {
-                r.left_center() + vec2(22., 0.)
-            } else {
-                r.center()
-            },
-            link.icon,
-            19.,
-            if active { AQUA } else { ON_DARK },
-        );
+        let ort = if text { r.left_center() + vec2(22., 0.) } else { r.center() };
+        let farbe = if active { AQUA } else { ON_DARK };
+        if link.icon == TRAGWERK {
+            tragwerkszeichen(p, ort, farbe); // STR-12
+        } else {
+            self.icon(p, ort, link.icon, 19., farbe);
+        }
         if text {
             p.text(
                 r.left_center() + vec2(42., 0.),
@@ -305,6 +302,20 @@ const fn link(id: &'static str, title: &'static str, icon: usize, action: Action
         action,
     }
 }
+/// STR-12: Eigenes Zeichen, das Symbolbild enthält kein passendes.
+const TRAGWERK: usize = usize::MAX;
+/// Rahmen mit zwei Stützen, Riegel und Auflagern.
+fn tragwerkszeichen(p: &Painter, q: Pos2, color: Color32) {
+    let linie = |a: Vec2, b: Vec2| {
+        p.line_segment([q + a, q + b], Stroke::new(1.7_f32, color));
+    };
+    linie(vec2(-8., -6.5), vec2(8., -6.5));
+    for x in [-6., 6.] {
+        linie(vec2(x, -6.5), vec2(x, 6.5));
+        linie(vec2(x - 2.8, 7.), vec2(x + 2.8, 7.));
+    }
+    linie(vec2(-6., 0.), vec2(6., 0.));
+}
 const LINKS: &[(&str, &[Link])] = &[
     (
         "PROJEKT",
@@ -320,6 +331,7 @@ const LINKS: &[(&str, &[Link])] = &[
         &[
             link("entwurf", "Architektur", 4, Action::Plan),
             link("ausbau", "Gebäudetechnik", 6, Action::Tech),
+            link("tragwerk", "Tragwerk", TRAGWERK, Action::Tragwerk), // STR-12
             link("koordination", "Koordination", 9, Action::References),
             link("analyse", "Analyse", 8, Action::Analysis),
         ],
@@ -337,6 +349,7 @@ const LINKS: &[(&str, &[Link])] = &[
 impl Plan {
     fn special(&self) -> bool {
         self.tech.open || self.out.open || self.st.open || self.ng.open || self.section.open
+            || self.tragwerk.open // STR-12
     }
     pub(crate) fn active_zone(&self) -> &'static str {
         if self.entry.startseite() || self.structure.open || self.journal.open || self.regeln.open {
@@ -366,6 +379,8 @@ impl Plan {
             "baustelle"
         } else if self.sheets.open {
             "ausgabe"
+        } else if self.tragwerk.open {
+            "tragwerk" // STR-12
         } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open {
             "ausbau"
         } else if self.out.open {
@@ -699,7 +714,7 @@ impl Plan {
         self.statuszeile(c);
         self.cad_spalte(c);
         crate::bereich::festlegen(c, c.available_rect());
-        if self.tech.open || self.out.open {
+        if self.tech.open || self.out.open || self.tragwerk.open {
             return;
         }
         TopBottomPanel::top("ansichten")
@@ -725,10 +740,12 @@ impl Plan {
                     } else {
                         Action::Plan
                     };
-                    // Mit Projektbrowser stehen Geschosse und Hausaufbau links.
+                    // Die Geschosswahl steht in jeder Ansicht an derselben Stelle.
+                    // Mit Projektbrowser liegt nur der Hausaufbau links.
                     let browser = self.cad_breite(c) >= crate::rahmen::BREIT;
-                    if !browser && !self.special() && self.book.house.is_some() {
-                        self.level_picker(ui);
+                    if !self.special() && self.book.house.is_some() {
+                        let frei = self.proposal.is_none() && self.job.is_none();
+                        ui.add_enabled_ui(frei, |ui| self.level_picker(ui));
                         ui.add_space(6.);
                     }
                     if !browser && !self.special() {

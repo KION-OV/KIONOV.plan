@@ -1,0 +1,537 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797587409157394300",
+    "revision": "Lokal",
+    "digest": "sha256:66a4256c9fd73ced398006bb1bd498cfd59611544f940fd8b7cec752c4de2af4",
+    "beispiel": false
+  },
+  "entwurf": {
+    "holzbau": {
+      "H1": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-1:2010-12 + A2:2014-07 + DIN EN 1995-1-1/NA:2013-08",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "holz": {
+          "art": "Brettschichtholz",
+          "klasse": "GL24h",
+          "beleg": "EN 14080:2013 · GL24h, homogenes Brettschichtholz aus Nadelholz",
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "ft": 19.2,
+          "fc": 24.0,
+          "quer": 2.5,
+          "fv": 3.5,
+          "e": 11500.0,
+          "e05": 9600.0,
+          "g": 650.0,
+          "g05": 540.0
+        },
+        "nk": 1,
+        "nass": false,
+        "risse": "Beide",
+        "quelle_risse": "",
+        "oesterreich": null,
+        "dauer": {
+          "G": {
+            "kled": "Staendig",
+            "quelle": "G aus Einwirkungen · ständig"
+          },
+          "Q": {
+            "kled": "Mittel",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        },
+        "stabil": {
+          "knicklaenge_m": [
+            6.0,
+            6.0
+          ],
+          "kippen": "Laenge",
+          "kipp_laenge_m": 5.4,
+          "beleg": "Gabellager und Gleichlast in der Achse · synthetisch"
+        },
+        "kontakte": [
+          {
+            "name": "A",
+            "station_m": 0.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 180.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              0.0,
+              30.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          },
+          {
+            "name": "B",
+            "station_m": 6.0,
+            "kraft": "Direkt",
+            "richtung": "PlusZ",
+            "breite_mm": 180.0,
+            "laenge_mm": 120.0,
+            "rand_mm": [
+              30.0,
+              0.0
+            ],
+            "l1_mm": 5880.0,
+            "fall_de": "Einzellager",
+            "kc_at": 1.0,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung"
+          }
+        ],
+        "auflagerbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "felder": [
+          {
+            "anfang_m": 0.0,
+            "ende_m": 6.0,
+            "system": "Sehne",
+            "ueberhoehung_mm": [
+              0.0,
+              0.0
+            ],
+            "grenzen": [
+              [
+                300.0,
+                200.0,
+                300.0
+              ],
+              [
+                300.0,
+                200.0,
+                300.0
+              ]
+            ]
+          }
+        ],
+        "gleiches_kriechen": true,
+        "feldbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "voraussetzungen": true,
+        "bestaetigt": "sha256:b262e467b575fd181a1eec4a352cc62135cec83d5740dc8de7083b01d574886b"
+      }
+    },
+    "holzdetails": {
+      "staebe": {
+        "H1": {
+          "ueberstand_mm": [
+            80.0,
+            80.0
+          ],
+          "ft90_k": 0.5,
+          "zugbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+          "enden": [
+            {
+              "kontakt": "A",
+              "x_mm": 150.0,
+              "hef_mm": 480.0,
+              "i": 0.0,
+              "gegenseite": false,
+              "na62": false,
+              "kerbfaktor": 2.0,
+              "kerbbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+              "verstaerkung": {
+                "art": "Schraube",
+                "produkt": "Synthetischer Vergleich",
+                "beleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+                "n": 2,
+                "dr_mm": 12.0,
+                "loch_mm": 14.0,
+                "a1c_mm": 40.0,
+                "a2_mm": 70.0,
+                "as_mm2": 80.0,
+                "stahl_fd": 230.0,
+                "wirksam": 0.9,
+                "auszug_nd_mm": 38.0,
+                "gewindeabzug_mm": 15.0,
+                "lr_mm": 75.0,
+                "tr_mm": 15.0,
+                "h1_mm": 90.0,
+                "platte_ft_d": 10.0,
+                "kleber_faktor": 0.45,
+                "kleber_beleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung"
+              },
+              "projekt": null
+            },
+            {
+              "kontakt": "B",
+              "x_mm": 150.0,
+              "hef_mm": 480.0,
+              "i": 0.0,
+              "gegenseite": true,
+              "na62": true,
+              "kerbfaktor": 2.0,
+              "kerbbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+              "verstaerkung": {
+                "art": "Keine",
+                "produkt": "",
+                "beleg": "",
+                "n": 0,
+                "dr_mm": 0.0,
+                "loch_mm": 0.0,
+                "a1c_mm": 0.0,
+                "a2_mm": 0.0,
+                "as_mm2": 0.0,
+                "stahl_fd": 0.0,
+                "wirksam": 0.0,
+                "auszug_nd_mm": 0.0,
+                "gewindeabzug_mm": 0.0,
+                "lr_mm": 0.0,
+                "tr_mm": 0.0,
+                "h1_mm": 0.0,
+                "platte_ft_d": 0.0,
+                "kleber_faktor": 0.0,
+                "kleber_beleg": ""
+              },
+              "projekt": null
+            }
+          ],
+          "oeffnungen": [
+            {
+              "mitte_m": 1.5,
+              "form": "Rund",
+              "a_mm": 0.0,
+              "hd_mm": 80.0,
+              "unten_mm": 260.0,
+              "radius_mm": 0.0,
+              "rund_reduktion": true,
+              "ohne_planquerzug": true,
+              "verstaerkung": {
+                "art": "Keine",
+                "produkt": "",
+                "beleg": "",
+                "n": 0,
+                "dr_mm": 0.0,
+                "loch_mm": 0.0,
+                "a1c_mm": 0.0,
+                "a2_mm": 0.0,
+                "as_mm2": 0.0,
+                "stahl_fd": 0.0,
+                "wirksam": 0.0,
+                "auszug_nd_mm": 0.0,
+                "gewindeabzug_mm": 0.0,
+                "lr_mm": 0.0,
+                "tr_mm": 0.0,
+                "h1_mm": 0.0,
+                "platte_ft_d": 0.0,
+                "kleber_faktor": 0.0,
+                "kleber_beleg": ""
+              },
+              "projekt": null,
+              "k_sigma": 1.55,
+              "k_tau": 2.0,
+              "randbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung"
+            },
+            {
+              "mitte_m": 4.5,
+              "form": "Rechteck",
+              "a_mm": 180.0,
+              "hd_mm": 120.0,
+              "unten_mm": 240.0,
+              "radius_mm": 20.0,
+              "rund_reduktion": false,
+              "ohne_planquerzug": true,
+              "verstaerkung": {
+                "art": "Platte",
+                "produkt": "Synthetischer Vergleich",
+                "beleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+                "n": 2,
+                "dr_mm": 12.0,
+                "loch_mm": 14.0,
+                "a1c_mm": 40.0,
+                "a2_mm": 70.0,
+                "as_mm2": 80.0,
+                "stahl_fd": 230.0,
+                "wirksam": 0.9,
+                "auszug_nd_mm": 38.0,
+                "gewindeabzug_mm": 15.0,
+                "lr_mm": 75.0,
+                "tr_mm": 15.0,
+                "h1_mm": 90.0,
+                "platte_ft_d": 10.0,
+                "kleber_faktor": 0.45,
+                "kleber_beleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung"
+              },
+              "projekt": null,
+              "k_sigma": 1.55,
+              "k_tau": 2.0,
+              "randbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung"
+            }
+          ],
+          "quer": [
+            {
+              "station_m": 3.0,
+              "breite_mm": 200.0,
+              "he_mm": 200.0,
+              "nach_oben": false,
+              "kraftbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+              "verstaerkung": {
+                "art": "Klebestab",
+                "produkt": "Synthetischer Vergleich",
+                "beleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+                "n": 2,
+                "dr_mm": 12.0,
+                "loch_mm": 14.0,
+                "a1c_mm": 40.0,
+                "a2_mm": 70.0,
+                "as_mm2": 80.0,
+                "stahl_fd": 230.0,
+                "wirksam": 0.9,
+                "auszug_nd_mm": 38.0,
+                "gewindeabzug_mm": 15.0,
+                "lr_mm": 75.0,
+                "tr_mm": 15.0,
+                "h1_mm": 90.0,
+                "platte_ft_d": 10.0,
+                "kleber_faktor": 0.45,
+                "kleber_beleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung"
+              },
+              "projekt": null
+            }
+          ],
+          "detailbeleg": "Synthetische Eingabe zum Softwarevergleich, keine Projektgeltung",
+          "kraftpfad": true,
+          "bestaetigt": "sha256:00d88ecb762c627f61ade3812f5a9c1d7905a4bd68efa80ea585e06ab3b74fd6"
+        }
+      }
+    },
+    "system": {
+      "name": "Holzdetails H1 · synthetischer Rechenvergleich",
+      "revision": "HD1",
+      "teile": [
+        {
+          "id": "H1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.18,
+          "h": 0.6,
+          "material": "GL24h · Prüfkörper",
+          "e_gpa": 11.5,
+          "g_gpa": 0.65,
+          "nu": 0.25,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -2.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -3.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -4.0
+          ],
+          "punkt": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12 + A1:2024-05",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 6,
+      "annahmen": "",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:2a0983a76ff8e743ea388a21001afb7ea209232816448e828be055a373c72633"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}
