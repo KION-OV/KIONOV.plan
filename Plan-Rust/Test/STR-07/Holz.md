@@ -38,7 +38,9 @@ Zuerst kommt der Querschnitt. Er gilt nur, wenn auch Brand, Anschlüsse und Deta
 
 Jeder offene Punkt der Nachweise kommt in `offen` und sperrt die Annahme. Ausgenommen ist eine feste Liste allgemeiner Hinweise je Modul (`HINWEISE` in den Dateien `suche.rs`). Diese stehen als „Hinweis · …“ in `quellen`. Ändert sich ein Wortlaut, sperrt er wieder.
 
-**Bitte fachlich bestätigen:** `ULS_EQU`, also die Lagesicherheit, gilt hier als Hinweis, weil sie das Gesamttragwerk betrifft und nicht den Querschnitt. Ebenso der Verzicht auf den örtlichen Querdruck, den das Modul nur mit eigenem Beleg zulässt.
+**Entschieden am 25.12.2026:** `ULS_EQU`, also die Lagesicherheit, bleibt ein Hinweis und sperrt nicht. Sie betrifft das Gesamttragwerk und nicht den Querschnitt und ist dort gesondert nachzuweisen.
+
+**Bitte fachlich bestätigen:** Auch der Verzicht auf den örtlichen Querdruck gilt als Hinweis. Das Modul lässt ihn nur mit eigenem Beleg zu.
 
 Gesperrt wird außerdem bei:
 
