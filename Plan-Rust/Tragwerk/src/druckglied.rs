@@ -12,6 +12,9 @@ use std::collections::BTreeMap;
 
 mod korbwechsel;
 mod schief;
+// STR-07: Suche im Bemessungslauf
+#[path = "bemessung/beton/stuetze.rs"]
+pub(crate) mod suche;
 pub(crate) use korbwechsel::{rueckgabe, Belege};
 
 pub type Liste = BTreeMap<String, Eingabe>;
@@ -1238,7 +1241,8 @@ pub(crate) mod tests {
         plan::Plan,
         system::{Lager, Last},
     };
-    fn daten() -> (Eingabe, Körper) {
+    // STR-07: auch für die Prüfung der Suche
+    pub(super) fn daten() -> (Eingabe, Körper) {
         let t = Körper {
             id: "S1".into(),
             rolle: crate::bilanz::Rolle::Tragend,

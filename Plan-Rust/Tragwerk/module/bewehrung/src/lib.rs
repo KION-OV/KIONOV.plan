@@ -54,6 +54,7 @@ mod editor;
 pub use bild::Lage;
 pub use editor::{Bereich, Sicht};
 pub use entwurf::{lesen, lokal, speichern};
+pub use flaechen::{Flaechensatz, Flaechenwahl};
 pub use schnittstelle::Bewehrung;
 
 /// Local STRUCT members remain distinct from PLAN tokens and never grant PLAN permissions.
