@@ -165,3 +165,101 @@ fn erneuern_uebernimmt_lauf_und_behaelt_bewehrung() {
     assert!(neu.bestaetigt.is_empty());
     assert!(s.flaeche_suchen(&id, &run).unwrap().is_ok());
 }
+
+fn mit_verzicht() -> Feld {
+    feld(|f| {
+        f.herkunft.as_mut().unwrap().snapshot = "Stand 1".into();
+        f.stanzverzicht = Some(ohne_durchstanzen::Angabe {
+            grund: "Linienlager auf Wänden, keine Einzelstütze".into(),
+            beleg: "Synthetischer Positionsplan".into(),
+            ..Default::default()
+        });
+        f.stanzverzicht_bestaetigen().unwrap();
+    })
+}
+fn stanzen_offen(w: &[String]) -> bool {
+    w.iter().any(|x| {
+        x.starts_with("Erfordernis und Nachweis für Durchstanzen")
+            || x.starts_with("Durchstanzen nicht erforderlich")
+    })
+}
+
+/// Die Angabe klärt nur diesen Punkt und ändert weder Dicke noch Bewehrung.
+#[test]
+fn ohne_durchstanzen_mit_beleg_ist_nicht_offen() {
+    let ohne = suche(&feld(|_| {}));
+    assert!(stanzen_offen(&ohne.offen));
+    let mit = suche(&mit_verzicht());
+    assert!(!stanzen_offen(&mit.offen), "{:?}", mit.offen);
+    assert_eq!(mit.offen.len() + 1, ohne.offen.len());
+    assert_eq!(mit.nachher, ohne.nachher);
+    assert_eq!(mit.ausnutzung, ohne.ausnutzung);
+    assert!(mit
+        .quellen
+        .iter()
+        .any(|x| x.contains("Synthetischer Positionsplan")));
+    let neu: Feld = serde_json::from_value(mit.eingabe).unwrap();
+    assert!(matches!(neu.ohne_durchstanzen(), Some(Ok(_))));
+}
+
+#[test]
+fn ohne_durchstanzen_gilt_nur_fuer_bestaetigten_bezug() {
+    let gut = mit_verzicht();
+    let gueltig = |f: &Feld| matches!(f.ohne_durchstanzen(), Some(Ok(_)));
+    assert!(gueltig(&gut));
+    // Neue Dicke, Bewehrung und neuer Lauf gehören zum Bemessungslauf.
+    let mut f = gut.clone();
+    f.dicke_mm += 40.;
+    f.eingabe.stab_mm = [14.; 4];
+    f.herkunft.as_mut().unwrap().lauf = "R2".into();
+    assert!(gueltig(&f));
+    let aendern: [fn(&mut Feld); 6] = [
+        |f| f.id = "P-02".into(),
+        |f| f.ringe_mm[0][2][0] += 100.,
+        |f| f.herkunft.as_mut().unwrap().snapshot = "Stand 2".into(),
+        |f| f.stanzverzicht.as_mut().unwrap().grund.push_str(" neu"),
+        |f| f.stanzverzicht.as_mut().unwrap().beleg.clear(),
+        |f| f.stanzverzicht.as_mut().unwrap().stand.clear(),
+    ];
+    for (i, a) in aendern.iter().enumerate() {
+        let mut f = gut.clone();
+        a(&mut f);
+        assert!(matches!(f.ohne_durchstanzen(), Some(Err(_))), "Fall {i}");
+    }
+    // Ohne Beleg keine Bestätigung. Ein angelegter Nachweis hat Vorrang.
+    let mut f = gut.clone();
+    f.stanzverzicht.as_mut().unwrap().beleg = " ".into();
+    assert!(f.stanzverzicht_bestaetigen().is_err());
+    let mut f = gut.clone();
+    f.durchstanzen = Some(Default::default());
+    assert!(f.ohne_durchstanzen().is_none());
+}
+
+/// Bestehende Projekte ohne die Angabe behalten ihre Speicherform.
+#[test]
+fn ohne_durchstanzen_aendert_alte_staende_nicht() {
+    let alt = feld(|_| {});
+    let json = serde_json::to_value(&alt).unwrap();
+    assert!(json.get("stanzverzicht").is_none());
+    let gelesen: Feld = serde_json::from_value(json).unwrap();
+    assert_eq!(gelesen.stand(), alt.stand());
+    let mit = mit_verzicht();
+    let mut ohne = mit.clone();
+    ohne.stanzverzicht = None;
+    assert_ne!(mit.stand(), ohne.stand());
+    let mut neu = ohne.clone();
+    neu.abgleichen(&mit);
+    assert_eq!(neu.stanzverzicht, mit.stanzverzicht);
+}
+
+/// STR-18 erkennt den Hinweis am Wortlaut und wertet ihn nur bei Flächen, die
+/// der Bemessungslauf selbst erneuert hat, als Grenze. Hier bleibt er offen.
+#[test]
+fn ungepruefter_lauf_bleibt_offen() {
+    let satz = "Der STRUCT-Lauf ist als ungeprüft gekennzeichnet.";
+    let hat = |v: &[String]| v.iter().any(|x| x == satz);
+    let w = suche(&feld(|f| f.herkunft.as_mut().unwrap().geprueft = false));
+    assert!(w.nachher.is_some());
+    assert!(hat(&w.offen) && !hat(&w.grenzen));
+    assert!(!hat(&suche(&feld(|_| {})).offen));
+}

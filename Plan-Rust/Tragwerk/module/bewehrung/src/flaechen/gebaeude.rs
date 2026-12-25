@@ -175,6 +175,7 @@ fn leer(f: &Feld) -> bool {
         && f.deckung.is_none()
         && f.rastergrenze.is_none()
         && f.durchstanzen.is_none()
+        && f.stanzverzicht.is_none()
         && f.verformung.is_none()
         && f.lagerlaenge_mm.is_none()
         && f.randstart == [None; 4]

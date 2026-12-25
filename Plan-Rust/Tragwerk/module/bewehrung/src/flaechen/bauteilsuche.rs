@@ -172,6 +172,13 @@ impl Feld {
             gruende: BTreeSet::new(),
             eingabe: serde_json::Value::Null,
         };
+        if let Some(Ok(a)) = self.ohne_durchstanzen() {
+            z.quellen.push(format!(
+                "Durchstanzen nicht erforderlich · {} · Beleg: {}",
+                a.grund.trim(),
+                a.beleg.trim()
+            ));
+        }
         let mut laeufe = 0;
         let mut kritisch = BTreeSet::new();
         for stufe in 0..=DICKEN {

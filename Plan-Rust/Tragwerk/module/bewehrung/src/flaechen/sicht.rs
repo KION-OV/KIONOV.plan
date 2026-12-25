@@ -876,6 +876,7 @@ impl Sicht {
                         }
                     }
                 }
+                super::ohne_durchstanzen::zeigen(ui, f);
             }
             9 => super::plattenschub::zeigen(ui, f),
             5 => match ec2::lagen(&f.eingabe, f.dicke_mm).and_then(|l| geometrie::verlegen(f, l)) {
@@ -1117,6 +1118,7 @@ impl Feld {
         if f.land == alt.land && f.region == alt.region && f.eingabe.wand == alt.eingabe.wand {
             f.eingabe = alt.eingabe.clone();
             f.durchstanzen = alt.durchstanzen.clone();
+            f.stanzverzicht = alt.stanzverzicht.clone();
             f.deckung = alt.deckung.clone();
             f.randstahl = alt.randstahl.clone();
             f.plattenschub = alt.plattenschub.clone();
