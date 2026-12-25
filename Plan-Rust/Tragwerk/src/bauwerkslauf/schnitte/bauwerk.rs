@@ -127,12 +127,10 @@ impl Ebene {
             ));
         }
         let mut lasten = vec![[0.; 6]; m.faelle.len()];
-        for &(i, j, v, k) in &m.lasten {
-            if innen[i] {
-                let mut a = [0.; 6];
-                a[j] = v;
-                addiere(&mut lasten[k], a, rel(i), 1.);
-            }
+        for (i, j, v, k) in m.knotenlasten(|i| innen[i]) {
+            let mut a = [0.; 6];
+            a[j] = v;
+            addiere(&mut lasten[k], a, rel(i), 1.);
         }
         let mut cases = Vec::new();
         let (corrections, load_boundary_open) = self.lastanteile(s, m, &innen, &teile, stop)?;

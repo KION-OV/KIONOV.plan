@@ -93,9 +93,10 @@ impl crate::fem::Netz {
             )
     }
 }
+/// Grenze für Stellungen je Einwirkung und ihre Verknüpfung.
 const LIMIT: usize = 512;
-/// Bis hierhin wird über der Grenze weitergezählt, nur für die Meldung.
-const ZAEHLEN: usize = 4000;
+/// Bis hierhin wird über der Fallgrenze weitergezählt, nur für die Meldung.
+const ZAEHLEN: usize = 8192;
 type Stellung = Vec<String>;
 struct Gruppe<'a> {
     a: &'a Aktion,
@@ -287,6 +288,8 @@ impl Ansatz {
         let uebrige = namen.len() + s.kombinationen.len();
         // Über der Grenze wird gesperrt statt gekürzt. Bei 6.10 deckt keine
         // Kombination eine andere ab, siehe `keine_kombination_ist_abgedeckt`.
+        // Wie viele Fälle möglich sind, hängt am Rechenverfahren.
+        let grenze = s.fallgrenze();
         let mut anzahl = 0;
         'bilden: for stellung in &q {
             let mut regeln = vec![("SLS_QP", "6.16b", None, None)];
@@ -400,7 +403,7 @@ impl Ansatz {
                     if anzahl >= ZAEHLEN {
                         break 'bilden;
                     }
-                    if anzahl + uebrige > LIMIT {
+                    if anzahl + uebrige > grenze {
                         continue;
                     }
                     out.push(Fall {
@@ -413,10 +416,15 @@ impl Ansatz {
                 }
             }
         }
-        if anzahl + uebrige > LIMIT {
+        if anzahl + uebrige > grenze {
             let mehr = if anzahl >= ZAEHLEN { "mindestens " } else { "" };
+            let grund = if grenze == crate::fem::DIREKT {
+                " Kontakt, Ausfall und Theorie II. Ordnung lassen keine Überlagerung zu, jeder Fall wird einzeln gerechnet."
+            } else {
+                ""
+            };
             return Err(format!(
-                "Über {LIMIT} Fälle · keine Teilrechnung. Nötig sind {mehr}{} Rechenfälle aus {anzahl} Kombinationen und {uebrige} weiteren Fällen. Es wird keine Kombination weggelassen. Gruppen und Ausschlüsse prüfen.",
+                "Über {grenze} Fälle · keine Teilrechnung. Nötig sind {mehr}{} Rechenfälle aus {anzahl} Kombinationen und {uebrige} weiteren Fällen.{grund} Es wird keine Kombination weggelassen. Gruppen und Ausschlüsse prüfen.",
                 anzahl + uebrige
             ));
         }
@@ -429,11 +437,11 @@ impl Ansatz {
                 + namen.len()
                 + s.kombinationen.len()
                 + crate::erdbeben::ersatz::FAELLE.len()
-                > LIMIT
+                > grenze
             {
-                return Err(
-                    "Mit Erdbeben mehr als 512 Fälle. Unabhängige Stellungen prüfen.".into(),
-                );
+                return Err(format!(
+                    "Mit Erdbeben mehr als {grenze} Fälle. Unabhängige Stellungen prüfen."
+                ));
             }
         }
         Ok(out)
@@ -692,7 +700,7 @@ pub fn eingabe(ui: &mut Ui, s: &mut System) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     #[test]
     fn stellungen() {
@@ -764,7 +772,7 @@ mod tests {
     }
     /// Hochbau nach 6.10 mit G, Nutzlasten, Schnee und alternativen Windfällen.
     /// Die Beiwerte sind Prüfannahmen.
-    fn haus(nutzung: &[[f64; 3]], wind: usize) -> (System, Ansatz) {
+    pub(crate) fn haus(nutzung: &[[f64; 3]], wind: usize) -> (System, Ansatz) {
         let mut s = System::default();
         let mut a = Ansatz {
             country: "DE".into(),
@@ -857,11 +865,23 @@ mod tests {
         let wohnen = [0.7, 0.5, 0.3];
         let (s, a) = haus(&[wohnen], 16);
         assert_eq!(a.bilden(&s).unwrap().len() + s.faelle().len(), 456);
-        let (s, a) = haus(&[wohnen, [0.7, 0.7, 0.6]], 16);
+        // Linear sind 1.096 Fälle möglich, die Kombinationen werden überlagert.
+        let (mut s, a) = haus(&[wohnen, [0.7, 0.7, 0.6]], 16);
+        assert_eq!(a.bilden(&s).unwrap().len(), 1076);
+        // Mit Lastschritten bleibt es bei 512, die Meldung nennt den Bedarf.
+        s.iteration = Some(Default::default());
         let e = a.bilden(&s).unwrap_err();
         assert!(
-            e.contains("1096 Rechenfälle aus 1076 Kombinationen und 20"),
+            e.starts_with("Über 512 Fälle")
+                && e.contains("1096 Rechenfälle aus 1076 Kombinationen und 20"),
             "{e}"
         );
+        // Ein abhebendes Lager genügt auch ohne eingeschaltete Lastschritte.
+        s.iteration = None;
+        s.lager.push(crate::system::Lager {
+            kontakt: Some([0, 0, 1]),
+            ..Default::default()
+        });
+        assert!(a.bilden(&s).is_err());
     }
 }

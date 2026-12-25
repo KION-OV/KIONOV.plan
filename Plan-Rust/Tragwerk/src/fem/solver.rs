@@ -101,67 +101,7 @@ impl Lauf {
         let [f, g] = self.faelle.as_slice() else {
             return Err("Zwei Referenzfälle erwartet".into());
         };
-        if !f.schritte.is_empty() || !g.schritte.is_empty() {
-            return Err("Nichtlineare Lastfälle dürfen nicht überlagert werden".into());
-        }
-        fn sum<const N: usize>(x: &[f64; N], y: &[f64; N], a: f64, b: f64) -> [f64; N] {
-            std::array::from_fn(|i| a * x[i] + b * y[i])
-        }
-        Ok(Fall {
-            netzvergleich: None,
-            schubfeld: None,
-            schritte: vec![],
-            zusatzmoment: [0.; 3],
-            u: f.u.iter().zip(&g.u).map(|(x, y)| sum(x, y, a, b)).collect(),
-            drehung: f
-                .drehung
-                .iter()
-                .zip(&g.drehung)
-                .map(|(x, y)| sum(x, y, a, b))
-                .collect(),
-            armkraefte: f
-                .armkraefte
-                .iter()
-                .zip(&g.armkraefte)
-                .map(|(x, y)| super::arm::Armkraft {
-                    am_bezug: sum(&x.am_bezug, &y.am_bezug, a, b),
-                    am_ende: sum(&x.am_ende, &y.am_ende, a, b),
-                })
-                .collect(),
-            last: sum(&f.last, &g.last, a, b),
-            reaktion: sum(&f.reaktion, &g.reaktion, a, b),
-            enden: f
-                .enden
-                .iter()
-                .zip(&g.enden)
-                .map(|(x, y)| sum(x, y, a, b))
-                .collect(),
-            mitte: f
-                .mitte
-                .iter()
-                .zip(&g.mitte)
-                .map(|(x, y)| sum(x, y, a, b))
-                .collect(),
-            schalen: f
-                .schalen
-                .iter()
-                .zip(&g.schalen)
-                .map(|(x, y)| x.iter().zip(y).map(|(v, w)| a * v + b * w).collect())
-                .collect(),
-            my: f
-                .my
-                .iter()
-                .zip(&g.my)
-                .map(|(x, y)| sum(x, y, a, b))
-                .collect(),
-            lager: f
-                .lager
-                .iter()
-                .zip(&g.lager)
-                .map(|(x, y)| sum(x, y, a, b))
-                .collect(),
-            fehler: a * f.fehler + b.abs() * g.fehler,
-        })
+        Fall::summe(&[(a, f), (b, g)])
     }
 }
 impl Fall {
@@ -253,6 +193,9 @@ pub fn rechnen(m: &Netz, gelenk: bool) -> Ergebnis<Lauf> {
     mit_abbruch(m, gelenk, &AtomicBool::new(false))
 }
 pub fn mit_abbruch(m: &Netz, gelenk: bool, stop: &AtomicBool) -> Ergebnis<Lauf> {
+    if !m.faktoren.is_empty() {
+        return super::ueberlagerung::loesen(m, gelenk, stop);
+    }
     m.pruefen()?;
     if let Some(it) = m.iteration {
         return iterieren(m, it, stop);
@@ -609,6 +552,13 @@ pub(crate) fn knickbasis(
             "Für die Eigenwertanalyse ein lineares Netz mit benannten Lastfällen wählen.".into(),
         );
     }
+    let einzeln;
+    let (m, fall) = if m.faktoren.is_empty() {
+        (m, fall)
+    } else {
+        einzeln = m.einzelfall(fall).ok_or("Bezugsfall fehlt im Netz.")?;
+        (&einzeln, 0)
+    };
     let Aufbau {
         bindung,
         ids,

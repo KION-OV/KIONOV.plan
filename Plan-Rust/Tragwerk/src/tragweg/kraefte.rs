@@ -23,13 +23,14 @@ impl Bericht {
             }
         }
         let mut lastfall = vec![vec![]; m.faelle.len()];
-        for &(i, j, x, k) in &m.lasten {
-            if i >= n || j >= 6 || k >= lastfall.len() {
-                return Err("Ungültige Knotenlast.".into());
-            }
-            if ort[i].is_some() {
-                lastfall[k].push((i, j, x));
-            }
+        if m.lasten
+            .iter()
+            .any(|&(i, j, _, k)| i >= n || j >= 6 || k >= lastfall.len())
+        {
+            return Err("Ungültige Knotenlast.".into());
+        }
+        for (i, j, x, k) in m.knotenlasten(|i| ort[i].is_some()) {
+            lastfall[k].push((i, j, x));
         }
         // Kompakte Verweistabelle. Die Reihenfolge der ID wird einmal geprüft.
         let spalte = |i: usize, id: &str| -> R<Option<(usize, usize)>> {

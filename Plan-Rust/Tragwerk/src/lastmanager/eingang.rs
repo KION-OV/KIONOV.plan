@@ -248,6 +248,12 @@ impl Pruefung {
             }
             for i in 0..count {
                 if i >= m.basisanzahl {
+                    // Überlagerung: Knotenanteil mit den Faktoren des Netzes,
+                    // verglichen mit den Faktoren der Kombination.
+                    for &(k, w) in m.faktoren.get(i - m.basisanzahl).into_iter().flatten() {
+                        let anteil = z[k].map(|x| w * x);
+                        plus(&mut z[i], anteil);
+                    }
                     let mut soll = [0.; 6];
                     for &(k, w) in &kombi[i] {
                         for r in 0..6 {

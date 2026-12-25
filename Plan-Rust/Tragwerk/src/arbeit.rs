@@ -2609,6 +2609,7 @@ Netzprüfung · {hinweis}"
                     f.schritte.last().map_or(e.l.anzahl, |s| s.gleichungen),
                     f.fehler
                 ));
+                ui.label(e.m.verfahren());
                 self.bauwerk.zeigen(ui, s, e, &key, &mut self.fall, wahl);
                 if let Some((i, modus)) =
                     e.beben.as_ref().and_then(|b| b.zeigen(ui, &e.m, self.fall))
@@ -3278,6 +3279,7 @@ fn fachbericht(
     )?;
     let mut data = json!({"analysis":if s.iteration.is_some(){"incremental"}else{"linear"},"storeys":p.geschosse,"rigidLinks":e.m.arme,"objectResults":objektwerte,"elementReleases":e.m.frei,"segmentAxesXYZ":e.m.segmentbasis,"surfaceAxesXYZ":e.m.rahmen,"memberResults":members,"reviewed":geprueft,"fixtureOnly":false,"designApproved":false,"release":null,"source":p.bezug,"system":s,"run":s.stand(p),"pointsM":e.m.punkte,"bars":e.m.staebe,"faces":e.m.schalen,"supportNodes":e.m.lager,"cases":e.m.faelle,"equations":e.l.anzahl,"units":{"u":"mm","drehung":"rad","armkraefte":"arm on node XYZ [kN, kN, kN, kNm, kNm, kNm]","forces":"kN","moments":"kNm","axes":"XYZ","endForces":"A/B local N Vy Vz Mt My Mz","mitte":"Nx Ny Nxy [kN/m] Mx My Mxy [kNm/m] Qx Qy [kN/m]"}});
 
+    data["caseMethod"] = json!(e.m.verfahren());
     data["results"]=match ziel{
         Auszug::Bericht=>{
             let globalwerte: Vec<_> =e.l.faelle.iter().map(|f|
