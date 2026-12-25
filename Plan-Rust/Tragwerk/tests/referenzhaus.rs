@@ -112,7 +112,12 @@ fn gleiche_eingabe_gleiches_ergebnis() {
     let (p, r) = (projekt(), referenz());
     // Derselbe Prüfwert über Projektstand und System wie in STRUCT.
     assert_eq!(r.system.stand(&p), r.system.bestaetigt);
-    let k = lauf::rechnen(&entwurf(&p), &p, &AtomicBool::new(false)).unwrap();
+    vergleichen(&p, &r);
+    // Mit den vier freien Teilen als nichttragend ändert sich keine Zahl.
+    vergleichen(&ganzes_projekt(), &r);
+}
+fn vergleichen(p: &Plan, r: &Referenz) {
+    let k = lauf::rechnen(&entwurf(p), p, &AtomicBool::new(false)).unwrap();
     assert_eq!(k.netz().faelle, r.faelle);
     assert_eq!(k.netz().punkte, r.punkte);
     assert_eq!(k.netz().schalen, r.schalen);
@@ -148,16 +153,6 @@ fn gleiche_eingabe_gleiches_ergebnis() {
     }
 }
 
-/// Seit STR-11 enthält das Modell auch freie Platten und Dachflächen. Ein
-/// Entwurf, der sie nicht nennt, darf nicht stillschweigend gerechnet werden.
-#[test]
-fn entwurf_ohne_freie_baukoerper_wird_abgelehnt() {
-    let (p, r) = (ganzes_projekt(), referenz());
-    assert_eq!(p.teile.iter().filter(|t| t.frei()).count(), 4);
-    let e = lauf::rechnen(&r.system, &p, &AtomicBool::new(false)).err();
-    assert!(e.unwrap().contains("fehlt in der Bilanz"));
-}
-
 #[test]
 fn unbestaetigte_oder_geaenderte_eingabe_rechnet_nicht() {
     let p = projekt();
@@ -179,7 +174,7 @@ fn unbestaetigte_oder_geaenderte_eingabe_rechnet_nicht() {
 /// abgelehnt. Ein Bauteil fällt nie stillschweigend aus der Rechnung.
 #[test]
 fn entwurf_ohne_neue_bauteile_wird_abgelehnt() {
-    let (p, r) = (projekt(), referenz());
+    let (p, r) = (ganzes_projekt(), referenz());
     let frei: Vec<_> = p.teile.iter().filter(|t| t.frei()).collect();
     assert_eq!(frei.len(), 4);
     let e = lauf::rechnen(&r.system, &p, &AtomicBool::new(false))
