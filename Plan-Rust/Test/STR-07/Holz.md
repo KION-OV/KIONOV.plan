@@ -1,12 +1,12 @@
 # STR-07 · Bemessung der Holzbauteile
 
-Stand 24. Dezember 2026 · Paket STR-07, Fach Holz · nur synthetische Daten
+Stand 25. Dezember 2026 · Paket STR-07, Fach Holz · nur synthetische Daten
 
-**Prüfstand:** Tests geschrieben, Lauf in der Koordination offen. Die Typprüfung von `tragwerk` samt Tests lief am Endstand ohne Fehler und Warnungen. Die Oberfläche wurde nicht am Bildschirm geprüft.
+**Prüfstand:** Tests geschrieben, Lauf in der Koordination offen. Die Typprüfung lief zuletzt am Stand vom 24. Dezember ohne Fehler und Warnungen. Für die Ergänzungen vom 25. Dezember zu Querdruck und Auflagerpressung steht sie noch aus. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
 ## Ergebnis
 
-Der Bemessungslauf sucht für Holzbauteile den kleinsten Kandidaten, der die vorhandenen Nachweise besteht. Kein Rechenverfahren und kein Zahlenwert wurde geändert oder nachgebaut. Ein Vorschlag ist keine Freigabe und ändert weder Modell noch Fachstand.
+Der Bemessungslauf sucht für Holzbauteile den kleinsten Kandidaten, der die vorhandenen Nachweise besteht. Kein vorhandenes Rechenverfahren und kein Zahlenwert wurde geändert oder nachgebaut. Neu ist die Auflagerpressung für Brettsperrholz. Ein Vorschlag ist keine Freigabe und ändert weder Modell noch Fachstand.
 
 | Bauteil | Gesucht wird | Nachweise am Kandidaten | Ändert PLAN |
 | --- | --- | --- | --- |
@@ -40,15 +40,35 @@ Jeder offene Punkt der Nachweise kommt in `offen` und sperrt die Annahme. Ausgen
 
 **Entschieden am 25.12.2026:** `ULS_EQU`, also die Lagesicherheit, bleibt ein Hinweis und sperrt nicht. Sie betrifft das Gesamttragwerk und nicht den Querschnitt und ist dort gesondert nachzuweisen.
 
-**Bitte fachlich bestätigen:** Auch der Verzicht auf den örtlichen Querdruck gilt als Hinweis. Das Modul lässt ihn nur mit eigenem Beleg zu.
+**Entschieden am 25.12.2026:** Ein fehlender Nachweis des Querdrucks am Auflager sperrt nicht, er warnt nur. Ob er nötig ist, entscheidet die Ingenieurin oder der Ingenieur. Der Nachweis lässt sich jederzeit führen, siehe nächster Abschnitt. Für die Auflagerpressung von Brettsperrholz gilt dasselbe.
 
 Gesperrt wird außerdem bei:
 
-- fehlender Festigkeitsklasse, Nutzungsklasse, Dauer, Lagerung oder Quelle
+- fehlender Festigkeitsklasse, Nutzungsklasse, Dauer oder Quelle
+- eingetragenen Kontakten oder Pressflächen, denen Maße, Beiwerte oder Belege fehlen
 - Nachweisen, die der Prüfplan verlangt, für die aber keine Eingaben vorliegen (Anschluss 11, Brand 15, Details 20, Decke 23)
 - tragenden Holzbauteilen ohne Eintrag im Fachstand
 - `ULS_ACC` ohne Brandnachweis, der alle diese Kombinationen abdeckt
 - Festigkeitsklassen ohne Lieferreihe. Es zählen dann nur Querschnitte derselben Klasse im Fachstand
+
+## Querdruck am Auflager
+
+**Stäbe.** Ohne eingetragenen Kontakt laufen alle übrigen Nachweise, auch ohne Lagerungsbeleg. Die Warnung „Kein örtlicher Querdruck ausgewertet“ steht im Ergebnis, am Vorschlag und in der Statik. Eine Aussage zum Querdruck gibt es dann nicht. Ist ein Kontakt eingetragen, gelten seine Pflichtangaben wie bisher, und eine überschrittene Pressung zählt als nicht erfüllt.
+
+- „Querdruck nachweisen“ neben der Warnung öffnet den Abschnitt „Querdruck und Lagerkräfte“.
+- „Auflager aus dem Lauf vorschlagen“ legt dort Kontakte an. Aus dem Lauf kommen Station, Druckrichtung und Kraftquelle. Als Kontaktbreite steht die Holzbreite, sie ist die Obergrenze.
+- Auflagerlänge, Abstände und Beleg bleiben leer und sind einzutragen. Bis dahin rechnet der Nachweis dieses Stabs nicht. Wer den Kontakt nicht braucht, entfernt ihn.
+- Stabenden mit eingetragenem Holzanschluss bekommen keinen Vorschlag.
+- Treffen am Knoten weitere Bauteile zusammen, nimmt der Vorschlag den Querkraftsprung statt der Lagerreaktion.
+
+**Brettsperrholz.** Neu ist der Nachweis der Auflagerpressung an Linienlagern. Einzutragen sind je Linie Auflagertiefe, fc,90,k, kc,90 und die Quelle. Hinterlegt ist keiner dieser Werte. „Linienlager aus dem Lauf vorschlagen“ übernimmt Name und Lagerseite.
+
+- Je FEM-Knoten gilt σ = R / (Einflusslänge · Auflagertiefe) ≤ kc,90 · fc,90,k · kmod / γM. R ist die Reaktion der Linie rechtwinklig zur Platte. Maßgebend ist der ungünstigste Knoten.
+- Die Pressung gilt als gleichmäßig über die Tiefe. Eine Lastausbreitung wird nicht angesetzt.
+- Ist eine Ecke von mehreren Linien fest gehalten, teilt der Lauf ihre Kraft nicht auf. Sie zählt dann für jede Linie ganz. Das liegt auf der sicheren Seite und kann an Ecken hohe Werte ergeben.
+- Hebt ein Lager ab, erscheint eine eigene Warnung. Sie sperrt nicht.
+- **Offen:** An Einzellagern, Stützen, Unterzügen und Wänden weist der Lauf keine eindeutige Kontaktkraft der Platte aus. Dort bleibt es bei der Warnung, ebenso bei Linien mit Randmoment.
+- Ist die Pressung zu hoch, hilft ein dickerer Plattentyp in der Regel nicht. Die Suche findet dann keinen Vorschlag, und das Auflager ist zu ändern.
 
 ## Reihen und Quellen
 
@@ -66,6 +86,7 @@ Die Reihen sind nach Fläche geordnet, bei gleicher Fläche zählt die kleinere 
 | Test | Gewählt | Nächstkleinerer | Maßgebend |
 | --- | --- | --- | --- |
 | Balken, 6 m, G 0,4 und Q 0,6 kN/m | 80/240, η 0,853 | 80/220, η 1,103 | Anfangsdurchbiegung |
+| Derselbe Balken auf 30 mm Auflagerlänge, kc,90 = 1 | 120/200, η 0,975 | 80/240, η 1,170 | Querdruck bestimmt die Breite |
 | Stütze, 3 m, G 15 und Q 20 kN | 120/120, η 0,686 | 100/100, η 1,366 | Knicken nach 6.23 |
 | Balken mit Brand, 30 min dreiseitig | 120/200 | 80/240, Restbreite 18 mm | Kippen im Brandfall |
 | Decke, 6 m, G 1,28 und Q 1,8 kN/m je Balken | 80/400, η 0,861, f₁ 8,15 Hz | 100/320, f₁ 6,61 Hz | Kippen, Frequenz über 8 Hz |
@@ -76,14 +97,16 @@ Die Reihen sind nach Fläche geordnet, bei gleicher Fläche zählt die kleinere 
 
 Bei der Wand ist der ungünstigere Kandidat der nächstgrößere Abstand. Die Werte der Decke wurden zusätzlich mit einem unabhängigen Skript für Balkenfeld, Punktlast und Impuls nachgerechnet. Beim Brettsperrholz lässt der Test gegenüber der Navier-Reihe 0,08 bis 0,12 in η zu, weil das FEM-Netz grob ist.
 
-Weitere Tests prüfen fehlende Angaben, einen verlangten Brandnachweis ohne Eingaben, das Ende der Reihe bei zu hoher Last, die Materialerkennung und die Reihenfolge der Suche.
+Zur Auflagerpressung vergleicht ein Test den Einfeldstreifen von 2,8 m mit dem Gleichgewicht: 3,945 kN/m² ergeben 13,255 kN je Linie von 2,4 m. Bei 3 mm Tiefe, fc,90,k = 2,5 N/mm² und kc,90 = 1 liegt η mindestens bei rund 1,20 und die Platte gilt als nicht erfüllt. Diese Beiwerte sind Prüfannahmen und kein Vorschlag für Projekte.
+
+Weitere Tests prüfen die Warnung ohne Kontakt und ohne Beleg, die vorgeschlagenen Auflager, fehlende Angaben, einen verlangten Brandnachweis ohne Eingaben, das Ende der Reihe bei zu hoher Last, die Materialerkennung und die Reihenfolge der Suche.
 
 ## Grenzen
 
 - **Balkenabstand:** wird nicht verändert. Ein anderer Abstand verschiebt Balken in PLAN und braucht ein neues Netz mit neuer Lastverteilung.
 - **Wände mit Öffnungen:** bekommen einen Vorschlag, bleiben aber gesperrt. Das Modul verlangt dafür einen gesonderten Nachweis.
 - **Breitere Randrippen:** bleiben gesperrt, bis die Endverankerung für die neue Breite belegt ist.
-- **Brettsperrholz:** Schwingung, Brand und Auflagerpressung kennt das Modul nicht. Der Vorschlag nennt das nur als Hinweis und wird dadurch nicht gesperrt. Verlangt ein Projekt diese Nachweise, müssen sie getrennt geführt werden.
+- **Brettsperrholz:** Schwingung und Brand kennt das Modul nicht, Auflagerpressung nur an Linienlagern. Der Vorschlag nennt das als Hinweis und wird dadurch nicht gesperrt. Verlangt ein Projekt diese Nachweise, müssen sie getrennt geführt werden.
 - **Einbau:** Raumhöhe, Leitungen, Anschlusshöhen und Lieferlängen prüft die Suche nicht.
 - **Anschlussbild:** Teilung, Lage und Durchmesser der Verbindungsmittel bleiben wie eingetragen.
 - **Produktbeleg:** Bei neuem KLH-Typ sind Beleg und Bezeichnung im Fachstand nachzuziehen.
@@ -94,5 +117,13 @@ Weitere Tests prüfen fehlende Angaben, einen verlangten Brandnachweis ohne Eing
 - neu `suche.rs` in `holzbau`, `holzbrand`, `holzanschluss`, `holzdetails`, `holzdecke`, `brettsperrholz` und `holztafel`. Sie bereiten Kandidaten vor und lesen das Ergebnis des Nachweises
 - je Modul eine Zeile `pub(crate) mod suche;`, in den vorhandenen Prüfungen nur die Sichtbarkeit der Beispiele
 - `holzbau.rs`: `rechnen` ruft `nachweisen` mit eingeschaltetem Abgleich auf. Das bisherige Ergebnis bleibt gleich
+
+Am 25. Dezember dazugekommen:
+
+- neu `holzbau/auflager.rs` und `brettsperrholz/auflager.rs` mit Vorschlag, Pressungsnachweis und Tests
+- `holzbau.rs`, `holzbau/ansicht.rs`, `holzbau/suche.rs` und `holzbau/pruefung.rs`: Beleg nur mit Kontakten verlangt, Warnung mit Weg zur Eingabe
+- `brettsperrholz.rs`, `lauf.rs`, `sicht.rs` und `suche.rs`: Pressflächen eingeben, auswerten und anzeigen. Bisherige Stände bleiben gültig
+- `holzanschluss.rs`: Station des angeschlossenen Stabendes
+- `arbeit.rs`: übergibt der Ansicht Holzbau die eingetragenen Anschlüsse
 
 `bemessung.rs`, die anderen Fächer, `Cargo.toml`, `Cargo.lock`, Roadmap und Lizenzen sind unverändert.

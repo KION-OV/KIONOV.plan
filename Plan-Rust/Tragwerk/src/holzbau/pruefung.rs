@@ -273,6 +273,53 @@ fn traeger_im_gesamtmodell() {
     }
 }
 
+/// STR-07: Fehlt der Lagerungsbeleg und ist kein Kontakt eingetragen, laufen
+/// die übrigen Nachweise. Die Warnung steht im Ergebnis.
+#[test]
+fn fehlender_querdruck_warnt_nur() {
+    for at in [false, true] {
+        let (p, s, mut v) = beispiel(at);
+        let m = s.netz(&p).unwrap();
+        let l = crate::fem::rechnen(&m, false).unwrap();
+        let t = &s.teile[0];
+        let run = s.bestaetigt.as_str();
+        let mit = rechnen(&v, t, run, &s, &m, &l).unwrap();
+        assert!(!mit.offen.iter().any(|x| x.contains(OHNE_QUERDRUCK)));
+        let kontakte = std::mem::take(&mut v.kontakte);
+        v.auflagerbeleg.clear();
+        v.bestaetigt = v.schluessel(run, "H1");
+        let ohne = rechnen(&v, t, run, &s, &m, &l).unwrap();
+        assert!(ohne.offen.iter().any(|x| x.contains(OHNE_QUERDRUCK)));
+        assert_eq!(ohne.gzt.len(), mit.gzt.len());
+        for (a, b) in ohne.gzt.iter().zip(&mit.gzt) {
+            assert!(a.querdruck.is_empty() && a.maximal > 0.);
+            assert!(!a.massgebend.contains("Querdruck"));
+            assert_eq!(a.vergleiche.len(), b.vergleiche.len());
+        }
+        // Auch die Ausgabe für die Statik trägt die Warnung.
+        let liste = Liste::from([("H1".into(), v.clone())]);
+        let aus = ausgabe(&liste, &s, run, &m, &l);
+        assert!(aus["members"][0]["blocked"].is_null());
+        assert!(aus["members"][0]["result"]["offen"]
+            .to_string()
+            .contains(OHNE_QUERDRUCK));
+        // Eingetragene Kontakte brauchen weiterhin den Beleg zur Lagerung.
+        v.kontakte = kontakte;
+        assert!(v.pruefen(t, &s).err().unwrap().contains("Beleg"));
+        // Eine überschrittene Pressung zählt als nicht erfüllt.
+        v.auflagerbeleg = "Synthetische Prüfannahme".into();
+        for k in &mut v.kontakte {
+            (k.laenge_mm, k.rand_mm) = (10., [0.; 2]);
+        }
+        v.bestaetigt = v.schluessel(run, "H1");
+        let zu_kurz = rechnen(&v, t, run, &s, &m, &l).unwrap();
+        assert!(zu_kurz
+            .ueberschritten
+            .iter()
+            .any(|x| x.contains("Querdruck")));
+    }
+}
+
 #[test]
 fn gemeinsamer_schnitt_zwischen_einzelmaxima() {
     let (_, s, mut v) = beispiel(false);
@@ -409,6 +456,7 @@ fn eingabeansicht_und_auswertung_bleiben_am_lauf() {
                         ui,
                         &s,
                         &mut liste,
+                        &Default::default(),
                         Some("H1"),
                         &s.bestaetigt,
                         Some((&m, &l)),

@@ -2384,7 +2384,16 @@ Netzprüfung · {hinweis}"
                 ),
                 7 => self
                     .holzbau
-                    .zeigen(ui, s, &mut stand.holzbau, wahl.as_deref(), &key, fem),
+                    // STR-07: Anschlüsse, dort entfällt der Vorschlag für Auflager.
+                    .zeigen(
+                        ui,
+                        s,
+                        &mut stand.holzbau,
+                        &stand.holzanschluss,
+                        wahl.as_deref(),
+                        &key,
+                        fem,
+                    ),
                 8 => {
                     self.erdbeben.zeigen(ui, s, &mut stand.erdbeben, &key, fem);
                     if let Some(v) = stand

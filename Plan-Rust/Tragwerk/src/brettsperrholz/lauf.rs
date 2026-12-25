@@ -72,6 +72,7 @@ impl Platte {
             );
         }
         let sehnen = gebrauch::sehnen(&b, &q, self, &mut offen)?;
+        let auflager = auflager::Auflager::neu(id, self, &b, s, (m, l), &mut offen)?;
         let modell = tragwerk::Modell {
             p: self,
             q: &q,
@@ -114,6 +115,19 @@ impl Platte {
                     }
                     for (g, &v) in huelle.iter_mut().zip(&r.element_eta) {
                         *g = g.max(v);
+                    }
+                    let pressung = auflager.nachweisen(f, r.kmod / r.gamma_m, &mut offen)?;
+                    for x in &pressung {
+                        if x.eta > max {
+                            max = x.eta;
+                            leitend = format!("{} · Auflagerpressung {}", u.case, x.linie);
+                        }
+                        if gzt.is_none_or(|y| x.eta > y) {
+                            gzt = Some(x.eta);
+                        }
+                    }
+                    if !pressung.is_empty() {
+                        zeile["auflager"] = json!(pressung);
                     }
                     zeile["uls"] = json!(r);
                 }
@@ -180,7 +194,8 @@ impl Platte {
                 "resistance":"ETA 3.1, 3.2, 3.4, 3.8, 3.10, 3.11 und 3.14. Gleiche Längsspannungsrichtung mit linearer Interaktion, keine günstige Druckreduktion. Mxy gemäß 3.8 ohne gesonderten Nachweis.",
                 "shear":"Snet und Inet getrennt je Achse. kcr = 1, angegebene kv, keine erhöhte Systemfestigkeit. Schubfluss je Kreuzfuge sowie zusätzliche Richtungsprobe nach Tabelle 5.",
                 "service":"FEM-Knoten an der verformten Rand- oder Lagersehne. Anfang charakteristisch, Ende zzgl. kdef × korrespondierende quasi-ständige Verformung. Keine Überhöhung. Grenzen aus Projekt.",
-                "limits":"Netzkonvergenz, Elementstöße, Auflagerpressung, örtlicher Querzug, Stabilität, Schwingungen und Sonderfälle sind separat zu prüfen."
+                "supportPressure":"Nur an Linienlagern mit eingetragener Auflagertiefe, fc,90,k und kc,90. σ je FEM-Knoten aus Reaktion in Plattennormale, Einflusslänge und Tiefe, gleichmäßig über die Tiefe, ohne Lastausbreitung. Eine von mehreren Linien fest gehaltene Ecke zählt je Linie mit ganzer Kraft. Netzverfeinerung an Ecken und Linienenden prüfen.",
+                "limits":"Netzkonvergenz, Elementstöße, Auflagerpressung ohne Eingabe, örtlicher Querzug, Stabilität, Schwingungen und Sonderfälle sind separat zu prüfen."
             }
         }))
     }
