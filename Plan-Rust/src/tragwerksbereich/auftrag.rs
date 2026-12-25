@@ -332,6 +332,11 @@ impl Plan {
         platz.fundamente_melden(da);
         (!a.masse.is_empty() || !a.fundamente.is_empty()).then_some(a)
     }
+    /// Öffnet den Dialog wie „Prüfen und ausführen“. Ohne offenen Auftrag
+    /// schließt ihn das nächste Bild wieder.
+    pub(crate) fn tragwerk_auftrag_zeigen(&mut self) {
+        self.tragwerk.auftrag.offen = true;
+    }
     /// Leiste über der Fläche und der Dialog dazu. Nur für den Modellstand,
     /// zu dem der Auftrag gehört.
     pub(super) fn tragwerk_auftrag_ui(&mut self, c: &Context, veraltet: bool) {
@@ -500,7 +505,8 @@ fn fundamente_ui(ui: &mut Ui, v: &Vorschau, auswahl: &mut Auswahl) {
             .find(|(b, _)| Some(*b) == wahl.as_ref())
             .map_or("Höhenbezug wählen", |(_, t)| t.as_str());
         ComboBox::from_id_salt(("tragwerk-bezug", &f.kennung))
-            .width(420.)
+            .width(ui.available_width().min(420.))
+            .wrap()
             .selected_text(titel)
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut wahl, None, "Noch nicht anlegen");

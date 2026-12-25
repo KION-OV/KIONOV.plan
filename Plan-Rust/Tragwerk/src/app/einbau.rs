@@ -93,6 +93,20 @@ impl Arbeitsplatz {
     pub fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
         self.app.platz.fundamente_melden(im_modell)
     }
+    /// STR-18 · Öffnet den Nachweisplan und rechnet Gebäude und
+    /// Bemessungslauf. Der Stand muss bestätigt sein und bleibt unverändert.
+    /// Wartet auf das Ergebnis, deshalb nur für die Fensterprobe.
+    pub fn bemessungslauf_zeigen(&mut self, frist: std::time::Duration) -> Result<(), String> {
+        let app = &mut self.app;
+        app.fach_oeffnen(39);
+        app.raum.aus = true;
+        app.platz.bemessen(&app.plan, &app.stand, frist)
+    }
+    /// STR-18 · Öffnet die Eingabe zur Horizontalkraft am Fundament mit ihrem
+    /// Ergebnis. Der Stand bleibt unverändert. Nur für die Fensterprobe.
+    pub fn fundamentanschluss_zeigen(&mut self) -> Result<(), String> {
+        self.app.fundamentanschluss()
+    }
     /// Seit dem letzten gesicherten Stand geändert.
     pub fn offen(&self) -> bool {
         self.app.offen()

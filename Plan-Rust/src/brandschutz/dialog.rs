@@ -541,3 +541,11 @@ fn vorschau(ui: &mut Ui, w: &mut Werkzeug, sofort: &mut Option<Auftrag>) {
         w.vorschau = None;
     }
 }
+
+/// Für die Fensterprobe.
+impl Werkzeug {
+    pub(crate) fn zeigen(&mut self, abschottungen: bool) {
+        self.fenster = true;
+        self.bereich = if abschottungen { Bereich::Abschottungen } else { Bereich::Fluchtwege };
+    }
+}

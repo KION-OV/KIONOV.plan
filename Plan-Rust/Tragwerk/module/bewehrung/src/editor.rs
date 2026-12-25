@@ -518,6 +518,12 @@ impl Sicht {
             }
         }
     }
+    /// STR-18 · Fundamente rechnen und die Eingabe zur Horizontalkraft öffnen.
+    /// Der Fachstand ändert sich nicht.
+    pub fn fundamentanschluss(&mut self, s: &Stand) -> Result<(), String> {
+        let v = s.fundament.as_ref().ok_or("Kein Fundament angelegt.")?;
+        self.fundamentansicht.anschluss_zeigen(&self.plan, v)
+    }
     pub fn detail(&mut self, teil: String, liste: Option<usize>) {
         self.sprung = Some((teil, liste));
     }

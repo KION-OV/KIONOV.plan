@@ -71,6 +71,11 @@ impl Editor {
         self.ansicht = Ansicht::Leitungen;
         self.waehle(Auswahl::Kreis(kreis));
     }
+    /// Ansicht „Bemessung“ mit gewähltem Stromkreis, für die Fensterprobe.
+    pub(crate) fn bemessung_zeigen(&mut self, kreis: u16) {
+        self.ansicht = Ansicht::Bemessung;
+        self.waehle(Auswahl::Kreis(kreis));
+    }
     pub(super) fn waehle(&mut self, a: Auswahl) {
         self.felder = Felder::fuer(&a, &self.entwurf);
         self.auswahl = a;

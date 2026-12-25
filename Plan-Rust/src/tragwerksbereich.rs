@@ -284,6 +284,21 @@ impl Plan {
             _ => Ok(()),
         }
     }
+    /// STR-18: Modell lesen und die Fläche sofort aufbauen. Für die
+    /// Fensterprobe, die danach einen vorbereiteten Entwurf braucht.
+    pub(crate) fn tragwerk_bereitstellen(&mut self, c: &Context) -> R<&mut Arbeitsplatz> {
+        self.tragwerk_einlesen(None);
+        self.tragwerk_abwarten()?;
+        let b = &mut self.tragwerk;
+        if let Some(e) = b.eingang.take() {
+            b.uebernehmen(c, e);
+        }
+        if let Some((e, true)) = &b.meldung {
+            return Err(e.clone());
+        }
+        let platz = b.platz.as_deref_mut();
+        platz.ok_or_else(|| "Das Tragwerk ist nicht geöffnet.".into())
+    }
     /// Kürzel, die auch über dem Tragwerk zu PLAN gehören. Alle übrigen Tasten
     /// nimmt danach die Fachfläche.
     pub(crate) fn tragwerk_tasten(&mut self, c: &Context) {

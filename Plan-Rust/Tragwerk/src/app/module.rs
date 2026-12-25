@@ -200,6 +200,24 @@ impl App {
         self.raum.aus = false;
         self.module.status = None;
     }
+    /// STR-18 · Fundamente rechnen und die Eingabe zur Horizontalkraft zeigen.
+    pub(super) fn fundamentanschluss(&mut self) -> R<()> {
+        self.fach_oeffnen(BEWEHRUNG);
+        let b = self
+            .stand
+            .bewehrung
+            .as_ref()
+            .ok_or("Kein Bewehrungsentwurf vorhanden.")?;
+        let mut sicht = Box::new(bewehrung::Sicht::neu(b.plan(&self.plan)?));
+        sicht.fundamentanschluss(&b.daten)?;
+        self.module.teil = Bereich::ALLE
+            .iter()
+            .position(|v| *v == Bereich::Fundamente)
+            .unwrap_or_default();
+        self.module.eisen = Some(sicht);
+        self.raum.aus = true;
+        Ok(())
+    }
     pub(super) fn detailsprung(&mut self, id: usize, index: usize) {
         if self.raum.entwurf.aktiv() || self.plan.bezug.beispiel {
             return;

@@ -748,3 +748,10 @@ fn anlagenfelder(ui: &mut Ui, book: &Book, e: &mut Anlagenentwurf) -> (bool, Opt
     let verworfen = ui.button(txt("Entwurf verwerfen")).clicked();
     (verworfen || auftrag.is_some(), auftrag)
 }
+
+/// Für die Fensterprobe.
+impl super::Werkzeug {
+    pub(crate) fn wege_zeigen(&mut self, stufenlos: bool) {
+        self.wege.bereich = if stufenlos { Bereich::Stufenlos } else { Bereich::Breiten };
+    }
+}

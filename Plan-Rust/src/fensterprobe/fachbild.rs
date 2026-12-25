@@ -10,9 +10,12 @@ use crate::{
     regenwasser,
     trinkwasser::{self, Punktart},
 };
-use serde_json::json;
+use ::tragwerk::{sicherung, Arbeitsplatz};
+use eframe::egui::Context;
+use serde_json::{json, Value};
+use std::time::Duration;
 
-pub(super) const NAMEN: [&str; 9] = [
+pub(super) const NAMEN: [&str; 12] = [
     "Luftkanaele",
     "Trinkwassernetz",
     "Dachentwaesserung",
@@ -22,12 +25,15 @@ pub(super) const NAMEN: [&str; 9] = [
     "Tragwerkslauf",
     "Tragwerksbereich",
     "Detailstufen",
+    "Tragwerksauftrag",
+    "Bemessungslauf",
+    "Fundamentanschluss",
 ];
 const QUELLE: &str = "Synthetischer Prüfwert";
 const STAND: &str = "Fensterprobe";
 
 /// Schließt die Fenster der vorigen Bilder und lädt das Wohnhaus neu.
-fn wohnhaus(p: &mut Plan) {
+pub(super) fn wohnhaus(p: &mut Plan) {
     p.proposal = None;
     p.job = None;
     p.prompt.clear();
@@ -80,7 +86,7 @@ fn dach(p: &Plan) -> Dach {
         flaechen: vec![],
     }
 }
-fn kanaele(p: &mut Plan) {
+pub(super) fn kanaele(p: &mut Plan) {
     p.run_entry_action(Action::Luftkanaele);
     let netze = crate::netze::luftkanal::kanalnetze(&p.doc, &p.book);
     let Some(n) = netze.first() else {
@@ -97,7 +103,7 @@ fn kanaele(p: &mut Plan) {
     }
 }
 /// Alle Kennwerte belegt, damit Weg und Druckverlust erscheinen.
-fn trinkwassernetz(p: &mut Plan) {
+pub(super) fn trinkwassernetz(p: &mut Plan) {
     use trinkwasser::Vorgang;
     let q = trinkwasser::Quelle {
         titel: QUELLE.into(),
@@ -174,7 +180,7 @@ fn dachentwaesserung(p: &mut Plan) {
     p.run_entry_action(Action::Entwaesserung);
 }
 /// Ein Lichtkreis je Geschoss.
-fn stromkreise(p: &mut Plan) {
+pub(super) fn stromkreise(p: &mut Plan) {
     use elektro::Vorgang;
     let m = elektro::Modellstand::lies(&p.doc, &p.book);
     let mut liste = vec![Vorgang::VerteilerSetzen {
@@ -245,7 +251,122 @@ fn tragwerksbereich(p: &mut Plan) {
     p.tragwerk_abwarten().expect("Modell im Tragwerk");
 }
 
-pub(super) fn screen(p: &mut Plan, ix: usize) {
+/// STR-18: Synthetische Vorgaben zu Stahlträger, Lastansatz und Fundament.
+fn vorgabe(name: &str) -> Value {
+    let mut v: Value = serde_json::from_str(include_str!("tragwerk.json")).expect("Vorgaben");
+    v[name].take()
+}
+/// Öffnet das Tragwerk und legt einen vorbereiteten Entwurf im Projekt ab.
+/// Danach liest der Bereich ihn wie jeden gespeicherten Stand wieder ein.
+fn entwurf<'a>(
+    p: &'a mut Plan,
+    c: &Context,
+    aendern: impl FnOnce(&mut Value),
+) -> &'a mut Arbeitsplatz {
+    assert!(p.tragwerk_oeffnen(), "Tragwerk öffnen");
+    let platz = p.tragwerk_bereitstellen(c).expect("Modell im Tragwerk");
+    let daten = platz.stand().expect("Tragwerksstand");
+    let mut v = serde_json::from_slice(&daten).expect("Tragwerksstand");
+    aendern(&mut v);
+    p.tragwerksstand_sichern(bytes(&v))
+        .expect("Entwurf im Projekt");
+    p.tragwerk_bereitstellen(c).expect("Entwurf im Tragwerk")
+}
+fn bytes(v: &Value) -> Vec<u8> {
+    serde_json::to_vec(v).expect("Entwurf")
+}
+/// Offener Auftrag mit der Dicke einer Kellerwand und einem Fundament.
+fn tragwerksauftrag(p: &mut Plan, c: &Context) {
+    let wand = crate::tragangaben::wand(&p.book, 84);
+    entwurf(p, c, |v| {
+        v["entwurf"]["bemessung"] = json!({"auftrag": {
+            "schema": "kionov.tragwerk-aenderung/1", "projekt": "", "revision": "",
+            "digest": "", "lauf": "", "person": STAND, "kennung": QUELLE, "freigabe": false,
+            "aenderungen": [{
+                "bauteil": wand, "angabe": "Wanddicke", "vorher": "120", "nachher": "150",
+                "einheit": "mm", "nachweis": QUELLE
+            }],
+            "fundamente": [{
+                "bauteil": wand, "kennung": format!("{wand} · Fundament"),
+                "art": "Einzelfundament", "masse_m": [1.2, 1.2, 0.5],
+                "sohlenmitte_m": [4., 5.5, -3.71], "winkel_grad": 0.,
+                "nachweis": QUELLE, "offen": []
+            }]
+        }});
+    });
+    p.tragwerk_auftrag_zeigen();
+}
+/// Drei Stahlträger, zwei zu groß gewählt, einer ohne Angaben zum Nachweis.
+/// Die Bauteile des Wohnhauses tragen hier nicht, das Gebäude rechnet schnell.
+fn bemessungslauf(p: &mut Plan, c: &Context) {
+    let platz = entwurf(p, c, |v| {
+        let ebene = v["grundlage"]["ebenen"][0].clone();
+        let mut teile = v["entwurf"]["system"]["teile"].take();
+        let liste = teile.as_array_mut().expect("Bauteile");
+        for t in liste.iter_mut() {
+            t["rolle"] = json!("Nichttragend");
+            t["ersatz"] = json!("");
+            t["offen"] = json!("");
+        }
+        let (mut lager, mut lasten) = (vec![], vec![]);
+        // Nennmaße IPE 400, IPE 360 und IPE 300 in Metern und Millimetern.
+        for (id, y, [b, h, steg, gurt, radius]) in [
+            ("ST-01", 0., [0.18, 0.4, 8.6, 13.5, 21.]),
+            ("ST-02", 2., [0.17, 0.36, 8., 12.7, 18.]),
+            ("ST-03", 4., [0.15, 0.3, 7.1, 10.7, 15.]),
+        ] {
+            liste.push(json!({
+                "id": id, "geschoss": ebene, "rolle": "Tragend",
+                "punkte": [[0., y, 0.], [6., y, 0.]], "versatz": [0., 0., 0.],
+                "b": b, "h": h, "material": "S355JR", "e_gpa": 210., "nu": 0.3,
+                "stahlprofil": {
+                    "form": "Walz", "steg_mm": steg, "gurt_mm": gurt,
+                    "radius_mm": radius, "innenradius_mm": 0.
+                },
+                "gelenke": [false, false]
+            }));
+            for (x, laengs) in [(0., true), (6., false)] {
+                let fix = [laengs, true, true, true, false, false];
+                lager.push(json!({"ort": [x, y, 0.], "fix": fix}));
+            }
+            lasten.push(json!({
+                "fall": "G", "id": id, "v": [0., 0., -10.], "manuelles_gewicht": true
+            }));
+        }
+        let stahl = vorgabe("stahl");
+        v["entwurf"]["stahlbau"] = json!({"ST-01": stahl, "ST-02": stahl});
+        v["entwurf"]["system"] = json!({
+            "name": "Synthetische Stahlträger", "revision": STAND, "teile": teile,
+            "lager": lager, "lasten": lasten, "norm": vorgabe("norm"), "teilung": 1,
+            "annahmen": "Gleichlast 10 kN/m einschließlich Eigengewicht.",
+            "pruefer": STAND
+        });
+        // Bestätigt wie im Arbeitsplatz, mit dem Prüfwert genau dieses Stands.
+        let lauf = sicherung::auskunft(&bytes(v)).expect("Prüfwert").lauf;
+        v["entwurf"]["system"]["bestaetigt"] = json!(lauf);
+    });
+    platz
+        .bemessungslauf_zeigen(Duration::from_secs(60))
+        .expect("Bemessungslauf");
+}
+/// Stütze mit 40 kN Horizontalkraft auf rauer Fuge.
+fn fundamentanschluss(p: &mut Plan, c: &Context) {
+    let platz = entwurf(p, c, |v| {
+        let quelle = v["quelle"].clone();
+        let modell = v["grundlage"]["modell"].clone();
+        v["entwurf"]["bewehrung"] = json!({"quelle": quelle, "daten": {
+            "fundament": {
+                "plan": quelle, "modell": modell, "fundamente": [vorgabe("fundament")]
+            },
+            "fach": {"feld": null}, "notiz": "", "markierung": null, "vorschlag": null
+        }});
+    });
+    platz
+        .fundamentanschluss_zeigen()
+        .expect("Horizontalkraft am Fundament");
+}
+
+pub(super) fn screen(p: &mut Plan, c: &Context, ix: usize) {
     wohnhaus(p);
     match ix {
         0 => kanaele(p),
@@ -257,19 +378,47 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         6 => tragwerkslauf(p),
         7 => tragwerksbereich(p),
         // Sturz in 1:20, drittes von sechs Blättern der Reihe.
-        _ => {
+        8 => {
             let fenster = p.doc.items.iter().find(|i| i.kind == Kind::Window);
             let id = fenster.expect("Fenster").id;
             p.run_entry_action(Action::Sheets);
             p.detailreihe_zeigen(id, 2, 2).expect("Detailreihe");
         }
+        9 => tragwerksauftrag(p, c),
+        10 => bemessungslauf(p, c),
+        _ => fundamentanschluss(p, c),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::Context;
+    use eframe::egui::{Pos2, RawInput, Rect, Shape};
+    /// Texte, die nach dem Einschwingen ganz im Fenster stehen.
+    fn sichtbar(p: &mut Plan, c: &Context) -> Vec<String> {
+        let start = c.input(|i| i.time);
+        let mut texte = vec![];
+        for n in 1..=12 {
+            let eingabe = RawInput {
+                screen_rect: Some(Rect::from_min_max(Pos2::ZERO, Pos2::new(1440., 900.))),
+                time: Some(start + 0.1 * f64::from(n)),
+                ..Default::default()
+            };
+            let formen = c.run(eingabe, |c| p.ui(c)).shapes;
+            texte = formen
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    Shape::Text(t) => {
+                        let r = Rect::from_min_size(t.pos, t.galley.size());
+                        let ganz = s.clip_rect.expand(1.).contains_rect(r);
+                        ganz.then(|| t.galley.text().to_owned())
+                    }
+                    _ => None,
+                })
+                .collect();
+        }
+        texte
+    }
     /// Die Voraussetzungen jedes Bildes stimmen auch ohne echtes Fenster und
     /// in beliebiger Reihenfolge.
     #[test]
@@ -282,7 +431,7 @@ mod tests {
         for ix in (0..NAMEN.len()).chain((0..NAMEN.len()).rev()) {
             // Jedes Bild einzeln, damit ein Lauf alle Fehler nennt.
             let bild = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                screen(&mut p, ix);
+                screen(&mut p, &c, ix);
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }));
             if bild.is_err() {
@@ -300,9 +449,27 @@ mod tests {
                 p.tragwerk.open,
                 p.sheets.open,
             ];
+            // STR-18: Die letzten drei Bilder liegen im Bereich „Tragwerk“.
+            let soll = if ix > 8 { 7 } else { ix };
             for (i, da) in offen.into_iter().enumerate() {
-                if da != (i == ix) {
+                if da != (i == soll) {
                     fehler.push(format!("{}: {} offen {da}", NAMEN[ix], NAMEN[i]));
+                }
+            }
+            let inhalt: &[&str] = match ix {
+                9 => &[
+                    "1 Maß und 1 Fundament im Modell offen",
+                    "Das ist keine Freigabe",
+                    "Höhenbezug wählen",
+                ],
+                10 => &["ändert sich kein Maß mehr", "Vorschlag (2)", "Offen (1)"],
+                11 => &["Horizontalkraft am Fuß", "Schubfuge · VEd 40 / VRdi 420"],
+                _ => continue,
+            };
+            let texte = sichtbar(&mut p, &c);
+            for t in inhalt {
+                if !texte.iter().any(|x| x.contains(t)) {
+                    fehler.push(format!("{}: „{t}“ ist nicht zu sehen", NAMEN[ix]));
                 }
             }
         }

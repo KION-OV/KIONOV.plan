@@ -561,3 +561,14 @@ pub(super) fn befunde(ui: &mut Ui, liste: &[Befund], ohne: &str, taten: &mut Vec
         });
     }
 }
+
+/// Für die Fensterprobe.
+impl Kanalfenster {
+    pub(in crate::lueftung) fn ansicht_zeigen(&mut self, n: usize) {
+        self.reiter = [Reiter::Kanaele, Reiter::Verlust, Reiter::Geraet, Reiter::Abgleich][n];
+    }
+    #[cfg(test)]
+    pub(in crate::lueftung) fn ist_offen(&self) -> bool {
+        self.offen
+    }
+}

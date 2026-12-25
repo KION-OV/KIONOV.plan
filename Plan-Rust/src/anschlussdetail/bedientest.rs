@@ -9,14 +9,18 @@ pub(super) struct Ui {
     pub ctx: Context,
     pub plan: Box<Plan>,
     time: f64,
+    groesse: eframe::egui::Vec2,
 }
 impl Ui {
     pub fn neu() -> Self {
+        Self::in_groesse(vec2(1440., 900.))
+    }
+    fn in_groesse(groesse: eframe::egui::Vec2) -> Self {
         let ctx = Context::default();
         let vorlage = plan();
         let mut plan = Box::new(Plan::new(&ctx));
         plan.load_project(vorlage.doc.clone(), vorlage.book.clone(), "Anschluss Bedientest");
-        let mut ui = Self { ctx, plan, time: 0. };
+        let mut ui = Self { ctx, plan, time: 0., groesse };
         ui.plan.ng.auto = false;
         ui.plan.notice = None;
         ui.plan.fit = true;
@@ -29,7 +33,7 @@ impl Ui {
     pub fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers) {
         self.time += 1. / 30.;
         let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.))),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.groesse)),
             time: Some(self.time),
             focused: true,
             modifiers,
@@ -151,12 +155,37 @@ fn freigabe_braucht_einen_namen_und_verfaellt_mit_dem_modell() {
     s.insulation += 20.;
     s.core -= 20.;
     ui.plan.try_commit_all(ui.plan.doc.clone(), book, false).unwrap();
-    ui.frame(vec![], Modifiers::NONE);
+    // Mit der Warnung wächst das Fenster und rückt im nächsten Bild nach oben.
+    for _ in 0..3 {
+        ui.frame(vec![], Modifiers::NONE);
+    }
     ui.tippe("Innere Abdichtung", " neu");
+    let e = ui.plan.anschlussdetail.entwurf.as_ref().unwrap();
+    assert_ne!(e.abdichtung, vollstaendig(), "Die Eingabe steht im Entwurf");
     ui.druecke("Übernehmen");
     let d = ui.plan.book.anschlussdetails.zu(10).unwrap();
     assert_eq!(d.abdichtung, vollstaendig(), "Ein alter Entwurf wird nicht übernommen");
     ui.druecke("Am neuen Stand prüfen");
     ui.druecke("Übernehmen");
     assert_ne!(ui.plan.book.anschlussdetails.zu(10).unwrap().abdichtung, vollstaendig());
+}
+
+/// Schaltflächen und Eingaben bleiben auch in kleinen Programmfenstern im Bild.
+#[test]
+fn schaltflaechen_bleiben_im_kleinen_fenster_sichtbar() {
+    for groesse in [vec2(720., 640.), vec2(1024., 720.), vec2(1440., 900.)] {
+        let mut ui = Ui::in_groesse(groesse);
+        ui.plan.anschlussdetail_oeffnen(10);
+        for _ in 0..4 {
+            ui.frame(vec![], Modifiers::NONE);
+        }
+        let feld = crate::bereich::feld(&ui.ctx);
+        for name in ["Übernehmen", "Verwerfen", "Angaben entfernen", "Innere Abdichtung"] {
+            let r: Rect = ui.ctx.data(|d| d.get_temp(Id::new(("Anschluss ausarbeiten", name)))).expect(name);
+            assert!(feld.contains_rect(r), "{groesse:?} · {name} {r:?} außerhalb von {feld:?}");
+        }
+        ui.tippe("Innere Abdichtung", "Probeband");
+        ui.druecke("Übernehmen");
+        assert!(!ui.plan.book.anschlussdetails.is_empty(), "{groesse:?}");
+    }
 }

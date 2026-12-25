@@ -457,3 +457,10 @@ fn rahmen(ui: &mut Ui, f: &mut Fenster, ix: usize, hoehe: f32, taten: &mut Vec<T
         editor::abschluss(ui, f, &b, a, taten);
     }
 }
+
+/// Für die Fensterprobe.
+impl Fenster {
+    pub(crate) fn warm_zeigen(&mut self, zirkulation: bool) {
+        self.reiter = if zirkulation { Reiter::Zirkulation } else { Reiter::Warmwasser };
+    }
+}

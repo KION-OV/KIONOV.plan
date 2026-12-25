@@ -386,6 +386,13 @@ fn freigabe_zeigen(ui: &mut Ui, f: &Freigabestand) {
     ui.label(txt(t).color(c));
 }
 
+fn eingabe(ui: &mut Ui, g: &Grundlage, e: &mut Entwurf, gesperrt: bool) {
+    ui.add_enabled_ui(!gesperrt, |ui| match e.paket {
+        Paket::Abdichtung => abdichtung_felder(ui, g, e.anschluss, e.teil, &mut e.abdichtung),
+        Paket::Befestigung => befestigung_felder(ui, g, e.anschluss, e.teil, &mut e.befestigung),
+    });
+}
+
 impl Plan {
     /// Aus dem Kontextmenü einer Tür oder eines Fensters.
     pub(crate) fn anschlussdetail_oeffnen(&mut self, teil: u32) {
@@ -420,12 +427,17 @@ impl Plan {
             }
         };
         let (mut offen, mut wunsch) = (true, None);
+        let feld = crate::bereich::feld(c);
+        let breite = (feld.width() - 40.).clamp(300., 980.);
+        // Kopf und Schaltflächen bleiben auch im niedrigen Fenster sichtbar.
+        let hoch = (feld.height() - 230.).clamp(150., 560.);
         Window::new(format!("Anschluss ausarbeiten · {}", g.kennung()))
             .id(Id::new("anschluss-ausarbeiten"))
             .open(&mut offen)
-            .default_width(980.)
+            .default_width(breite)
+            .constrain_to(feld)
             .collapsible(false)
-            .show(c, |ui| self.anschlussdetail_inhalt(ui, &g, &mut e, &mut wunsch));
+            .show(c, |ui| self.anschlussdetail_inhalt(ui, &g, &mut e, hoch, &mut wunsch));
         let teil = e.teil;
         let befehl = match wunsch {
             None => None,
@@ -472,19 +484,26 @@ impl Plan {
         }
     }
 
-    fn anschlussdetail_inhalt(&self, ui: &mut Ui, g: &Grundlage, e: &mut Entwurf, wunsch: &mut Option<Wunsch>) {
+    fn anschlussdetail_inhalt(
+        &self,
+        ui: &mut Ui,
+        g: &Grundlage,
+        e: &mut Entwurf,
+        hoch: f32,
+        wunsch: &mut Option<Wunsch>,
+    ) {
         let gesperrt = self.proposal.is_some();
         if gesperrt {
             ui.label(txt("Zuerst den offenen Vorschlag übernehmen oder verwerfen.").color(WARNUNG));
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for p in Paket::ALLE {
                 if merke(ui.selectable_label(e.paket == p, p.titel()), p.titel()).clicked() {
                     e.paket = p;
                 }
             }
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for a in ANSCHLUESSE {
                 if merke(ui.selectable_label(e.anschluss == a, g.name(a)), g.name(a)).clicked() {
                     e.anschluss = a;
@@ -493,7 +512,7 @@ impl Plan {
         });
         let veraltet = e.stand != g.stand();
         if veraltet {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(txt("Das Modell hat sich geändert. Der Entwurf gehört zum alten Stand.").color(RED));
                 if merke(ui.button("Am neuen Stand prüfen"), "Am neuen Stand prüfen").clicked() {
                     *wunsch = Some(Wunsch::NeuerStand);
@@ -501,52 +520,24 @@ impl Plan {
             });
         }
         ui.separator();
-        ui.columns(2, |spalten| {
-            ScrollArea::vertical().id_salt("anschluss-eingabe").max_height(560.).show(&mut spalten[0], |ui| {
-                ui.add_enabled_ui(!gesperrt, |ui| match e.paket {
-                    Paket::Abdichtung => abdichtung_felder(ui, g, e.anschluss, e.teil, &mut e.abdichtung),
-                    Paket::Befestigung => befestigung_felder(ui, g, e.anschluss, e.teil, &mut e.befestigung),
+        let gesperrt_stand = gesperrt || veraltet;
+        // Nebeneinander passen Eingabe und Zeichnung erst ab dieser Breite.
+        if ui.available_width() < 760. {
+            ScrollArea::vertical().id_salt("anschluss-schmal").max_height(hoch).show(ui, |ui| {
+                eingabe(ui, g, e, gesperrt);
+                ui.separator();
+                self.ergebnis(ui, g, e, gesperrt_stand, wunsch);
+            });
+        } else {
+            ui.columns(2, |spalten| {
+                ScrollArea::vertical().id_salt("anschluss-eingabe").max_height(hoch).show(&mut spalten[0], |ui| {
+                    eingabe(ui, g, e, gesperrt);
+                });
+                ScrollArea::vertical().id_salt("anschluss-ergebnis").max_height(hoch).show(&mut spalten[1], |ui| {
+                    self.ergebnis(ui, g, e, gesperrt_stand, wunsch);
                 });
             });
-            ScrollArea::vertical().id_salt("anschluss-ergebnis").max_height(560.).show(&mut spalten[1], |ui| {
-                match e.paket {
-                    Paket::Abdichtung => {
-                        let v = verlauf::ableiten(g, &e.abdichtung, e.anschluss);
-                        let f = v.freigabe(self.book.anschlussdetails.zu(e.teil));
-                        // Stand und Freigabe zuerst, die Zeichnung ist hoch.
-                        let sperren = v.sperren(&e.abdichtung).len();
-                        self.freigabe_bereich(ui, e, &f, sperren, v.stand.clone(), gesperrt || veraltet, wunsch);
-                        ui.add_space(6.);
-                        zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::abdichtung(&v, &e.abdichtung, &f));
-                        ui.add_space(6.);
-                        stellen_zeigen(ui, g, e.anschluss, "", &v.stellen);
-                        for (art, t) in e.abdichtung.offene_anforderungen() {
-                            offen_zeigen(ui, art.titel(), t);
-                        }
-                        ui.label(txt(HINWEIS).color(SUB));
-                    }
-                    Paket::Befestigung => {
-                        // Vorwand und Laibungsprofil zählen erst, wenn sie übernommen sind.
-                        let p = befestigung::ableiten(g, &e.basis_abdichtung, &e.befestigung, e.anschluss);
-                        let f = p.freigabe(self.book.anschlussdetails.zu(e.teil));
-                        let sperren = p.sperren(&e.befestigung).len();
-                        self.freigabe_bereich(ui, e, &f, sperren, p.stand.clone(), gesperrt || veraltet, wunsch);
-                        for t in p.grund.iter().map(|g| format!("Befestigungsgrund: {}", g.name)).chain(p.punkte_text())
-                        {
-                            ui.label(txt(t));
-                        }
-                        ui.add_space(6.);
-                        zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::befestigung(&p, &e.befestigung, &f));
-                        ui.add_space(6.);
-                        stellen_zeigen(ui, g, e.anschluss, "B", &p.stellen);
-                        if let Some(t) = e.befestigung.offene_tragfaehigkeit() {
-                            offen_zeigen(ui, "Tragfähigkeit", t);
-                        }
-                        ui.label(txt(HINWEIS_BEFESTIGUNG).color(SUB));
-                    }
-                }
-            });
-        });
+        }
         ui.separator();
         let fehler = match e.paket {
             Paket::Abdichtung => e.abdichtung.pruefe().err(),
@@ -573,6 +564,46 @@ impl Plan {
             }
             ui.label(txt(if geaendert { "Entwurf, noch nicht übernommen" } else { "Gespeicherter Stand" }));
         });
+    }
+
+    /// Freigabe, Zeichnung und Fundstellen zum gezeigten Paket.
+    fn ergebnis(&self, ui: &mut Ui, g: &Grundlage, e: &mut Entwurf, gesperrt: bool, wunsch: &mut Option<Wunsch>) {
+        match e.paket {
+            Paket::Abdichtung => {
+                let v = verlauf::ableiten(g, &e.abdichtung, e.anschluss);
+                let f = v.freigabe(self.book.anschlussdetails.zu(e.teil));
+                // Stand und Freigabe zuerst, die Zeichnung ist hoch.
+                let sperren = v.sperren(&e.abdichtung).len();
+                self.freigabe_bereich(ui, e, &f, sperren, v.stand.clone(), gesperrt, wunsch);
+                ui.add_space(6.);
+                zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::abdichtung(&v, &e.abdichtung, &f));
+                ui.add_space(6.);
+                stellen_zeigen(ui, g, e.anschluss, "", &v.stellen);
+                for (art, t) in e.abdichtung.offene_anforderungen() {
+                    offen_zeigen(ui, art.titel(), t);
+                }
+                ui.label(txt(HINWEIS).color(SUB));
+            }
+            Paket::Befestigung => {
+                // Vorwand und Laibungsprofil zählen erst, wenn sie übernommen sind.
+                let p = befestigung::ableiten(g, &e.basis_abdichtung, &e.befestigung, e.anschluss);
+                let f = p.freigabe(self.book.anschlussdetails.zu(e.teil));
+                let sperren = p.sperren(&e.befestigung).len();
+                self.freigabe_bereich(ui, e, &f, sperren, p.stand.clone(), gesperrt, wunsch);
+                for t in p.grund.iter().map(|g| format!("Befestigungsgrund: {}", g.name)).chain(p.punkte_text())
+                {
+                    ui.label(txt(t));
+                }
+                ui.add_space(6.);
+                zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::befestigung(&p, &e.befestigung, &f));
+                ui.add_space(6.);
+                stellen_zeigen(ui, g, e.anschluss, "B", &p.stellen);
+                if let Some(t) = e.befestigung.offene_tragfaehigkeit() {
+                    offen_zeigen(ui, "Tragfähigkeit", t);
+                }
+                ui.label(txt(HINWEIS_BEFESTIGUNG).color(SUB));
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -603,5 +634,18 @@ impl Plan {
                 }
             });
         }
+    }
+}
+
+/// Für die Fensterprobe.
+impl Werkzeug {
+    pub(crate) fn paket_zeigen(&mut self, befestigung: bool) {
+        if let Some(e) = &mut self.entwurf {
+            e.paket = if befestigung { Paket::Befestigung } else { Paket::Abdichtung };
+        }
+    }
+    #[cfg(test)]
+    pub(crate) fn zeigt_etwas(&self) -> bool {
+        self.entwurf.is_some()
     }
 }

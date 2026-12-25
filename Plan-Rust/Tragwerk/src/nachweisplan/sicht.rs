@@ -228,6 +228,15 @@ impl Sicht {
     pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
         self.bemessung.im_modell = im_modell;
     }
+    pub(crate) fn bemessen(
+        &mut self,
+        p: &Plan,
+        s: &Stand,
+        e: &Ergebnis,
+        frist: std::time::Duration,
+    ) -> Result<(), String> {
+        self.bemessung.abwarten(p, s, e, frist)
+    }
     fn uebertragen(
         &mut self,
         ui: &mut Ui,

@@ -28,7 +28,7 @@ Der geotechnische Gleitnachweis und die vorhandenen Formeln sind unverändert. O
 
 ## Angaben
 
-Der Eintrag heißt „Horizontalkraft am Fuß“ und steht auf der Seite mit der Bewehrung:
+Der Eintrag heißt „Horizontalkraft am Fuß“ und steht auf der Seite mit der Bewehrung. Nach der Berechnung stehen die Werte auch direkt darunter:
 
 - Oberfläche der Fuge und Beleg zur Rauigkeit
 - Betonfestigkeit der Stütze oder Wand
