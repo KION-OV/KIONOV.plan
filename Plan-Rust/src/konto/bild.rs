@@ -21,6 +21,11 @@ impl Konto {
         self.verified()
             .ok_or_else(|| "Zuerst ein Kontomodell wählen und mit dem Testauftrag prüfen.".into())
     }
+    /// STR-17 · Kennung des geprüften Kontomodells oder der Grund, warum gerade
+    /// keine externe Anfrage möglich ist.
+    pub(crate) fn externes_modell(&self) -> Resultat<String> {
+        self.external_target().map(|(_, m)| m.slug)
+    }
     /// Reine Textaufträge enthalten keinen Bildteil. Die leere Arc dient
     /// demselben Freigabeabgleich wie ein konkreter, angezeigter Ausschnitt.
     pub(crate) fn stage_concept(

@@ -1,0 +1,480 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797584987357012100",
+    "revision": "Lokal",
+    "digest": "sha256:ba53d4e2bdacdb5f2f89d7774b388fab478a6a8dadc6a6c67a75a2ddd8df5d03",
+    "beispiel": false
+  },
+  "entwurf": {
+    "holzbrand": {
+      "H1": {
+        "land": "DE",
+        "region": "Bayern",
+        "regelwerk": "DIN EN 1995-1-2:2010-12 + DIN EN 1995-1-2/NA:2010-12",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "brand": [
+          "ETK"
+        ],
+        "q": {
+          "Q": "Sonstige"
+        },
+        "brandbeleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "dauer_min": 30.0,
+        "schritt_s": 60,
+        "verfahren": "Querschnitt",
+        "holz": {
+          "art": "Vollholz",
+          "klasse": "C24",
+          "beleg": "EN 338:2016 · C24 · G05 nach DIN EN 1995-1-1/NA zu 3.2",
+          "klebstoff": "Ungeklebt, keine Keilzinken",
+          "rho": 350.0,
+          "fm": [
+            24.0,
+            24.0
+          ],
+          "fc": 21.0,
+          "ft": 14.5,
+          "fv": 4.0,
+          "e": 11000.0,
+          "g": 690.0,
+          "e05": 7400.0,
+          "g05": 460.0
+        },
+        "at": null,
+        "seiten": [
+          {
+            "art": "Direkt",
+            "begruendung": "Abschirmung der Oberseite über 30 min · Prüfkörper",
+            "schicht": {
+              "art": "Offen",
+              "aussen_mm": 0.0,
+              "innen_mm": 0.0,
+              "fuge_mm": 0.0,
+              "versatz_mm": 0.0,
+              "rho": 0.0,
+              "schmelze_c": 0.0,
+              "tch_min": 0.0,
+              "tf_min": 0.0,
+              "k2": 0.0,
+              "lf_mm": 0.0,
+              "lf_innen_mm": 0.0,
+              "ecke_mm": 0.0,
+              "raster_mm": 0.0,
+              "raster_innen_mm": 0.0,
+              "rand_mm": 0.0,
+              "d_mm": 0.0,
+              "beleg": "",
+              "montage": ""
+            }
+          },
+          {
+            "art": "Direkt",
+            "begruendung": "Abschirmung der Oberseite über 30 min · Prüfkörper",
+            "schicht": {
+              "art": "Offen",
+              "aussen_mm": 0.0,
+              "innen_mm": 0.0,
+              "fuge_mm": 0.0,
+              "versatz_mm": 0.0,
+              "rho": 0.0,
+              "schmelze_c": 0.0,
+              "tch_min": 0.0,
+              "tf_min": 0.0,
+              "k2": 0.0,
+              "lf_mm": 0.0,
+              "lf_innen_mm": 0.0,
+              "ecke_mm": 0.0,
+              "raster_mm": 0.0,
+              "raster_innen_mm": 0.0,
+              "rand_mm": 0.0,
+              "d_mm": 0.0,
+              "beleg": "",
+              "montage": ""
+            }
+          },
+          {
+            "art": "Direkt",
+            "begruendung": "Abschirmung der Oberseite über 30 min · Prüfkörper",
+            "schicht": {
+              "art": "Offen",
+              "aussen_mm": 0.0,
+              "innen_mm": 0.0,
+              "fuge_mm": 0.0,
+              "versatz_mm": 0.0,
+              "rho": 0.0,
+              "schmelze_c": 0.0,
+              "tch_min": 0.0,
+              "tf_min": 0.0,
+              "k2": 0.0,
+              "lf_mm": 0.0,
+              "lf_innen_mm": 0.0,
+              "ecke_mm": 0.0,
+              "raster_mm": 0.0,
+              "raster_innen_mm": 0.0,
+              "rand_mm": 0.0,
+              "d_mm": 0.0,
+              "beleg": "",
+              "montage": ""
+            }
+          },
+          {
+            "art": "Abgewandt",
+            "begruendung": "Abschirmung der Oberseite über 30 min · Prüfkörper",
+            "schicht": {
+              "art": "Offen",
+              "aussen_mm": 0.0,
+              "innen_mm": 0.0,
+              "fuge_mm": 0.0,
+              "versatz_mm": 0.0,
+              "rho": 0.0,
+              "schmelze_c": 0.0,
+              "tch_min": 0.0,
+              "tf_min": 0.0,
+              "k2": 0.0,
+              "lf_mm": 0.0,
+              "lf_innen_mm": 0.0,
+              "ecke_mm": 0.0,
+              "raster_mm": 0.0,
+              "raster_innen_mm": 0.0,
+              "rand_mm": 0.0,
+              "d_mm": 0.0,
+              "beleg": "",
+              "montage": ""
+            }
+          }
+        ],
+        "stabil": {
+          "anfang": {
+            "knicken_m": [
+              6.0,
+              6.0
+            ],
+            "gehalten": false,
+            "kippen_m": 5.4
+          },
+          "ausfall_min": null,
+          "danach": {
+            "knicken_m": [
+              0.0,
+              0.0
+            ],
+            "gehalten": false,
+            "kippen_m": 0.0
+          },
+          "beleg": "Gabellager und mittige Gleichlast am Einfeldträger."
+        },
+        "anschluesse": [
+          {
+            "ende": "A",
+            "ebene": "XZ",
+            "methode": "Widerstand",
+            "art": "Bolzen",
+            "d_mm": 12.0,
+            "anzahl": 8,
+            "seite_mm": 75.0,
+            "ueberstand_mm": 0.0,
+            "zusatz_mm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "schutz": null,
+            "rk_kn": 125.0,
+            "ku_n_mm": null,
+            "bolzen": 0,
+            "d_bolzen_mm": 0.0,
+            "rk_bolzen_kn": 0.0,
+            "mittelblech": false,
+            "blechdicke_mm": 0.0,
+            "blechbreite_mm": 0.0,
+            "bis_zwei_raender": false,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "voraussetzungen": true
+          },
+          {
+            "ende": "B",
+            "ebene": "XZ",
+            "methode": "Widerstand",
+            "art": "Bolzen",
+            "d_mm": 12.0,
+            "anzahl": 8,
+            "seite_mm": 75.0,
+            "ueberstand_mm": 0.0,
+            "zusatz_mm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "schutz": null,
+            "rk_kn": 125.0,
+            "ku_n_mm": null,
+            "bolzen": 0,
+            "d_bolzen_mm": 0.0,
+            "rk_bolzen_kn": 0.0,
+            "mittelblech": false,
+            "blechdicke_mm": 0.0,
+            "blechbreite_mm": 0.0,
+            "bis_zwei_raender": false,
+            "beleg": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "voraussetzungen": true
+          }
+        ],
+        "anschlussbeleg": "Synthetische zentrische Bolzenverbindungen an A und B.",
+        "grundlage": true,
+        "bestaetigt": "sha256:1feaee5d1aab8ca45dd1180c536f1d63b910e34da7de8c2f4719d70d6f856024"
+      }
+    },
+    "system": {
+      "name": "Brandfall H1 · synthetischer Rechenvergleich",
+      "revision": "HZF",
+      "teile": [
+        {
+          "id": "H1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.18,
+          "h": 0.36,
+          "material": "C24 · Prüfkörper",
+          "e_gpa": 11.0,
+          "g_gpa": 0.69,
+          "nu": 0.25,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -2.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "H1",
+          "v": [
+            0.0,
+            0.0,
+            -3.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "thermisch": true,
+          "brandbeleg": "Statisch bestimmt mit Längsverschiebung am Loslager. Synthetischer Vergleich.",
+          "fall": "ETK",
+          "id": "",
+          "v": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12 + A1:2024-05",
+        "geltung": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "ETK": {
+            "art": "Ad",
+            "kategorie": "Normbrand",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              0.0
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": false
+          },
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Prüfannahmen, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 3,
+      "annahmen": "",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:2b7ae5c9b10de0e2ba7fba25ae7635cc4154c2d68cf34cbca30bc787bc907e20"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

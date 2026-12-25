@@ -1,0 +1,311 @@
+{
+  "entwurf": {
+    "aluminium": {
+      "gamma1": 1.1,
+      "gamma2": 1.25,
+      "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "land": "DE",
+      "norm": "DIN EN 1999-1-1:2014-03 + DIN EN 1999-1-1/NA:2021-03",
+      "parameter": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "probe": true,
+      "region": "Bayern",
+      "staebe": [
+        {
+          "absolut": false,
+          "auslagerung": 4.0,
+          "details": true,
+          "gehalten": true,
+          "grenzen": [
+            [
+              15.0,
+              15.0,
+              12.0
+            ],
+            [
+              15.0,
+              15.0,
+              12.0
+            ],
+            [
+              15.0,
+              15.0,
+              12.0
+            ]
+          ],
+          "gzg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "id": "AL-01",
+          "knick": [
+            3.0,
+            3.0
+          ],
+          "lagerung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "mcr": 0.0,
+          "naehte": [],
+          "national": true,
+          "schweissbeleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "stabil": true,
+          "stand": "sha256:549aa6e8a945d6687faef8ecf6ddade0a39a017331371a49427df00a7d8d7ca1",
+          "temperatur_ok": true,
+          "werkstoff": {
+            "aw": "6082",
+            "bis": 5.0,
+            "f0": 250.0,
+            "f0w": 125.0,
+            "fu": 290.0,
+            "fuw": 185.0,
+            "katalog": "3.2b · 6082 T6 · EP ≤ 5 mm",
+            "klasse": "A",
+            "produkt": "EP",
+            "zustand": "T6"
+          },
+          "zeugnis": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+        }
+      ]
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "lager": false,
+        "waende": [
+          false,
+          false
+        ]
+      },
+      "kombinationen": [],
+      "last_a": 100,
+      "last_b": 100,
+      "modell": {
+        "dick": false,
+        "gelenk": false,
+        "n": 4
+      },
+      "netzlinien": true,
+      "rechnen": false,
+      "vergroesserung": 1400,
+      "vorgeschlagen": false,
+      "winkel": 29
+    },
+    "markierung": null,
+    "notiz": "",
+    "system": {
+      "annahmen": "Gleichlast auf Einfeldträger. Aluminium mit axialer Druckkraft am Loslager.",
+      "bestaetigt": "sha256:bb775ddc8df4e733ee7e957bd5af527c047e41526247642951a22c75a0cd79a0",
+      "hoehen": {},
+      "kombinationen": [],
+      "lager": [
+        {
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "ort": [
+            3.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "eigengewicht": false,
+          "fall": "G",
+          "id": "AL-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": null,
+          "quelle": "",
+          "v": [
+            0.0,
+            0.0,
+            -0.3
+          ]
+        },
+        {
+          "eigengewicht": false,
+          "fall": "Q",
+          "id": "AL-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": null,
+          "quelle": "",
+          "v": [
+            0.0,
+            0.0,
+            -0.5
+          ]
+        },
+        {
+          "eigengewicht": false,
+          "fall": "Q",
+          "id": "AL-01",
+          "lokal": false,
+          "manuelles_gewicht": false,
+          "punkt": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "quelle": "",
+          "v": [
+            -4.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "name": "Aluminium · synthetischer Test DE",
+      "norm": {
+        "aktionen": {
+          "G": {
+            "alpha": 0.0,
+            "art": "G",
+            "ausschluss": [],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "gruppe": "",
+            "kategorie": "ständig",
+            "muster": "Zusammen",
+            "psi": null,
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "unfall": null,
+            "xi": 0.0
+          },
+          "Q": {
+            "alpha": 1.0,
+            "art": "Q",
+            "ausschluss": [],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "gruppe": "",
+            "kategorie": "A",
+            "muster": "Zusammen",
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "unfall": null,
+            "xi": 0.0
+          }
+        },
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "country": "DE",
+        "equ": false,
+        "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+        "generation": 1,
+        "paar": false,
+        "probe": true,
+        "region": "Bayern"
+      },
+      "pruefer": "Softwaretest",
+      "revision": "EC9-01",
+      "teile": [
+        {
+          "b": 0.08,
+          "e_gpa": 70.0,
+          "ersatz": "",
+          "flaeche": false,
+          "g_gpa": 27.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "geschoss": "",
+          "gesperrt": false,
+          "grund": "",
+          "h": 0.1,
+          "id": "AL-01",
+          "loecher": [],
+          "material": "EN AW-6082 T6",
+          "nu": 0.3,
+          "offen": "",
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              3.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "rolle": "Tragend",
+          "stahlprofil": {
+            "form": "KastenWarm",
+            "gurt_mm": 0.0,
+            "innenradius_mm": 3.0,
+            "radius_mm": 8.0,
+            "steg_mm": 5.0
+          },
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wichte": 27.0
+        }
+      ],
+      "teilung": 4
+    },
+    "vorschlag": null
+  },
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "beispiel": false,
+    "digest": "sha256:bb144ef1bff36e9b0f5ec6bb6a0f099daf5264f6a0ddbdafb1b0f3a095a3188b",
+    "projekt_id": "struct-local-ec9-DE",
+    "revision": "Lokal"
+  }
+}

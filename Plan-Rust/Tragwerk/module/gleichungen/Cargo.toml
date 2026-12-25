@@ -1,0 +1,7 @@
+[package]
+name = "struct-gleichungen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+description = "Dünn besetzte symmetrische Gleichungen der STRUCT-Gesamtmodelle"

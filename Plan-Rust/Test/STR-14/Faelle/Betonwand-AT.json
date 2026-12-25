@@ -1,0 +1,554 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-bw-test-AT",
+    "revision": "Lokal",
+    "digest": "sha256:c1b100e15eeee162b725172d8b574715abeb2dbe18b08cb262839d60b866dcb8",
+    "beispiel": false
+  },
+  "entwurf": {
+    "betonwand": {
+      "land": "AT",
+      "region": "Tirol",
+      "norm": "ÖNORM EN 1992-1-1:2015-02-15 + ÖNORM B 1992-1-1:2018-01-01",
+      "geltung": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+      "quelle": "ÖNORM EN 1992-1-1:2015-02-15 + ÖNORM B 1992-1-1:2018-01-01 · synthetische Prüfwerte zu 5.8, 6, 7, 9.6. Keine nationalen Vorgaben",
+      "probe": true,
+      "regeln": {
+        "gc": 1.5,
+        "gs": 1.15,
+        "acc": 1.0,
+        "strebe": 0.5,
+        "crdc": 0.12,
+        "vmin": 0.035,
+        "k1": 0.15,
+        "vert": 0.002,
+        "kraft": 0.0,
+        "hoch": 0.003,
+        "n_lim": 0.3,
+        "vmax": 0.04,
+        "horizontal": 0.25,
+        "hhoch": 0.5,
+        "hmin": 0.001,
+        "sv": 350.0,
+        "sh": 350.0,
+        "durchmesser": 0.25,
+        "s_c": 0.6,
+        "s_qp": 0.45,
+        "s_s": 0.8,
+        "k3": 3.4,
+        "k4": 0.34
+      },
+      "waende": [
+        {
+          "id": "BW-01",
+          "name": "EG · Wandfeld",
+          "fenster": null,
+          "schnitte": [
+            0.75,
+            2.25
+          ],
+          "rand": 0.24,
+          "fck": 30.0,
+          "fyk": 500.0,
+          "ecm": 33000.0,
+          "fct": 2.9,
+          "dg": 16.0,
+          "cmin": 30.0,
+          "decke": [
+            35.0,
+            35.0
+          ],
+          "vert_aussen": [
+            false,
+            false
+          ],
+          "stahl": [
+            [
+              {
+                "d": 12.0,
+                "s": 150.0
+              },
+              {
+                "d": 14.0,
+                "s": 150.0
+              }
+            ],
+            [
+              {
+                "d": 12.0,
+                "s": 150.0
+              },
+              {
+                "d": 14.0,
+                "s": 150.0
+              }
+            ]
+          ],
+          "dicke_min": 120.0,
+          "l0": 3.0,
+          "phi": 1.5,
+          "theta": 0.005,
+          "lambda_at": 25.0,
+          "wk": 0.3,
+          "riss_as": [
+            700.0,
+            700.0
+          ],
+          "material": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "lagerung": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "risse": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "details": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+          "d_beleg": "",
+          "fachlich": true,
+          "symmetrisch": true,
+          "stand": "sha256:d1bb46954b2c3f1017edaba11748647ba038835810327733addcf46acb7ba449"
+        }
+      ]
+    },
+    "system": {
+      "name": "EC2 · synthetische Wand",
+      "revision": "BW-1",
+      "teile": [
+        {
+          "id": "BW-01",
+          "geschoss": "EG",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": true,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              1.7999999999999998,
+              2.4000000000000004,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "kontur": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              1.7999999999999998,
+              2.4000000000000004,
+              0.0
+            ],
+            [
+              1.7999999999999998,
+              2.4000000000000004,
+              3.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "aussparungen": [
+            [
+              [
+                0.6,
+                0.8,
+                1.0
+              ],
+              [
+                1.2,
+                1.6,
+                1.0
+              ],
+              [
+                1.2,
+                1.6,
+                2.0
+              ],
+              [
+                0.6,
+                0.8,
+                2.0
+              ]
+            ]
+          ],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.24,
+          "h": 0.0,
+          "material": "C30/37 · Softwaretest",
+          "e_gpa": 33.0,
+          "nu": 0.0,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.8999999999999999,
+            1.2000000000000002,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            0.8999999999999999,
+            1.2000000000000002,
+            3.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.7999999999999998,
+            2.4000000000000004,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.7999999999999998,
+            2.4000000000000004,
+            3.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -30.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -60.0
+          ],
+          "punkt": [
+            0.8999999999999999,
+            1.2000000000000002,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -20.0
+          ],
+          "punkt": [
+            0.8999999999999999,
+            1.2000000000000002,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -30.0
+          ],
+          "punkt": [
+            1.7999999999999998,
+            2.4000000000000004,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": [
+            1.7999999999999998,
+            2.4000000000000004,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "BW-01",
+          "v": [
+            0.8,
+            -0.6,
+            0.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Prüfannahme, keine bauaufsichtliche Geltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Synthetische gedrehte Stahlbetonwand mit Fenster und 1 kN/m² Querlast, oben und unten gehalten. Öffnungsränder gesondert.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:26d16f81b4971aef690d011954c8f3a71deb95ce6459d4e3d96bfd8899de43fa"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

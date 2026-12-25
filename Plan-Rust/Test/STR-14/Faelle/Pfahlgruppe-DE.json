@@ -1,0 +1,858 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-pfahlgruppe-DE",
+    "revision": "Lokal",
+    "digest": "sha256:5c4a828937dd581c9e9d202f0651acf8dd46446ad68be1bb6715bd90262b2bc9",
+    "beispiel": false
+  },
+  "entwurf": {
+    "pfahlgruppe": {
+      "land": "DE",
+      "region": "Bayern",
+      "norm": "DIN EN 1997-1/NA:2010-12 + DIN 1054:2021-04",
+      "geltung": "Rein synthetische Prüfannahme · keine Projektgeltung",
+      "gruppen": [
+        {
+          "id": "PG-01",
+          "ort": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "platte": [
+            5.0,
+            4.0,
+            1.0
+          ],
+          "wichte": 24.0,
+          "rand": 0.3,
+          "abstand": 0.9,
+          "gutachten": "Rein synthetische Prüfannahme · keine Projektgeltung · fiktive Bohrpfähle, keine Wasserlast, Pfahlgewicht in Nettowiderständen",
+          "steifigkeit": "Rein synthetische Prüfannahme · keine Projektgeltung · isotrope horizontale und vertikale Nachgiebigkeit, freie Setzung 1 mm einschließlich Mantelzug",
+          "lastbeleg": "Zwei Einzelstützen · 400 und 200 kN abwärts, Q 250 kN quer am rechten Kopf. Platte und Mantelzug separat.",
+          "block": "Rein synthetische Prüfannahme · keine Projektgeltung · Interaktion linear, Blockwerte je Stellung",
+          "toleranz": "Rein synthetische Prüfannahme · keine Projektgeltung",
+          "modell": true,
+          "knoten": {
+            "0": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "2": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "bindung": "sha256:cfa6bec34aecb1008ad6f51f8f2dfe2cd565c8e2bc9f52f34f3e3e3ce6abdf17",
+          "stand": "sha256:41019968c19438f69f1f06188e14ab26514ab7d448ca8d843abd786ba9afe6b4",
+          "typen": [
+            {
+              "name": "B60",
+              "d": 0.6,
+              "l": 15.0,
+              "kz": 100000.0,
+              "kh": 25000.0,
+              "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung · hypothetische Widerstände und Probebelastungen",
+              "versuche": [
+                3200.0,
+                3100.0,
+                3300.0
+              ],
+              "xi": [
+                1.25,
+                1.15
+              ],
+              "rb": 0.0,
+              "rs": 0.0,
+              "rt": 850.0,
+              "rh": 550.0,
+              "beton": "Rein synthetische Prüfannahme · keine Projektgeltung · Stahlbeton, lineare N-V-M-Hülle als Eingabe, kein zugelassener Widerstand",
+              "innen": [
+                4000.0,
+                1100.0,
+                950.0,
+                900.0
+              ],
+              "hebel": 2.0,
+              "schaft": "Rein synthetische Prüfannahme · keine Projektgeltung · oberste 2 m ausgeschlossen bei positiver Mantelreibung",
+              "negativ": [
+                {
+                  "oben": 0.0,
+                  "unten": 2.0,
+                  "tau": 10.0
+                }
+              ]
+            }
+          ],
+          "pfaehle": [
+            {
+              "id": "P1",
+              "typ": "B60",
+              "xy": [
+                -1.5,
+                -1.0
+              ],
+              "frei": 1.0
+            },
+            {
+              "id": "P2",
+              "typ": "B60",
+              "xy": [
+                1.5,
+                -1.0
+              ],
+              "frei": 1.0
+            },
+            {
+              "id": "P3",
+              "typ": "B60",
+              "xy": [
+                1.5,
+                1.0
+              ],
+              "frei": 1.0
+            },
+            {
+              "id": "P4",
+              "typ": "B60",
+              "xy": [
+                -1.5,
+                1.0
+              ],
+              "frei": 1.0
+            }
+          ],
+          "paare": [
+            {
+              "a": "P1",
+              "b": "P2",
+              "az": 0.1,
+              "ah": 0.05
+            },
+            {
+              "a": "P1",
+              "b": "P3",
+              "az": 0.1,
+              "ah": 0.05
+            },
+            {
+              "a": "P2",
+              "b": "P3",
+              "az": 0.1,
+              "ah": 0.05
+            },
+            {
+              "a": "P1",
+              "b": "P4",
+              "az": 0.1,
+              "ah": 0.05
+            },
+            {
+              "a": "P2",
+              "b": "P4",
+              "az": 0.1,
+              "ah": 0.05
+            },
+            {
+              "a": "P3",
+              "b": "P4",
+              "az": 0.1,
+              "ah": 0.05
+            }
+          ],
+          "faelle": [
+            {
+              "name": "SLS_QP SLS_QP-001",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "SLS_QP-001",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "ULS_STR ULS_STR-002",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-002",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "GEO ULS_STR-002",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-002",
+              "geo": true,
+              "faktoren": {
+                "G": 1.0,
+                "Q": 0.0
+              },
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "ULS_STR ULS_STR-003",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-003",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.35,
+              "negativ": 1.35,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "GEO ULS_STR-003",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-003",
+              "geo": true,
+              "faktoren": {
+                "G": 1.25,
+                "Q": 0.0
+              },
+              "beton": 1.25,
+              "negativ": 1.25,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "SLS_CHAR SLS_CHAR-004",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "SLS_CHAR-004",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "SLS_FREQ SLS_FREQ-005",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "SLS_FREQ-005",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "SLS_QP SLS_QP-006",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "SLS_QP-006",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "ULS_STR ULS_STR-007",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-007",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "GEO ULS_STR-007",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-007",
+              "geo": true,
+              "faktoren": {
+                "G": 1.0,
+                "Q": 1.4
+              },
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "ULS_STR ULS_STR-008",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-008",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.35,
+              "negativ": 1.35,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "GEO ULS_STR-008",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "ULS_STR-008",
+              "geo": true,
+              "faktoren": {
+                "G": 1.25,
+                "Q": 1.4
+              },
+              "beton": 1.25,
+              "negativ": 1.25,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "SLS_CHAR SLS_CHAR-009",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "SLS_CHAR-009",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            },
+            {
+              "name": "SLS_FREQ SLS_FREQ-010",
+              "situation": "Synthetische Dauerstellung",
+              "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung · eigene Rechenfaktoren, kein nationaler Ansatz",
+              "vorlage": "SLS_FREQ-010",
+              "geo": false,
+              "faktoren": {},
+              "beton": 1.0,
+              "negativ": 1.0,
+              "zusatz": 0.0,
+              "widerstand": [
+                1.4,
+                1.3,
+                1.4,
+                1.5,
+                1.2
+              ],
+              "gruppe": [
+                5400.0,
+                1600.0,
+                1300.0
+              ],
+              "reduktion": [
+                0.9,
+                0.9,
+                0.9
+              ]
+            }
+          ],
+          "grenzen": [
+            25.0,
+            20.0,
+            12.0,
+            0.005
+          ]
+        }
+      ]
+    },
+    "system": {
+      "name": "EC7 · Softwaretest DE",
+      "revision": "Test 1",
+      "teile": [
+        {
+          "id": "S1",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            [
+              -1.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.3,
+          "material": "C30/37",
+          "e_gpa": 30.0,
+          "nu": 0.2,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "id": "S2",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              0.0,
+              3.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.3,
+          "material": "C30/37",
+          "e_gpa": 30.0,
+          "nu": 0.2,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "S1",
+          "v": [
+            0.0,
+            0.0,
+            -400.0
+          ],
+          "punkt": [
+            -1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "G",
+          "id": "S2",
+          "v": [
+            0.0,
+            0.0,
+            -200.0
+          ],
+          "punkt": [
+            1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "S2",
+          "v": [
+            0.0,
+            250.0,
+            0.0
+          ],
+          "punkt": [
+            1.0,
+            0.0,
+            3.0
+          ],
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "geltung": "Rein synthetische Prüfannahme · keine Projektgeltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "G",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Zwei Einzelstützen · 400 und 200 kN abwärts, Q 250 kN quer am rechten Kopf. Platte und Mantelzug separat.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:cfa6bec34aecb1008ad6f51f8f2dfe2cd565c8e2bc9f52f34f3e3e3ce6abdf17"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

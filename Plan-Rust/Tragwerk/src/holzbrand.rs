@@ -20,6 +20,7 @@ mod ansicht;
 mod lauf;
 #[cfg(test)]
 mod pruefung;
+pub(crate) mod suche;
 mod tragwerk;
 mod zeichnung;
 use abbrand::{Beflammung, Schicht, Seite, Verlauf};

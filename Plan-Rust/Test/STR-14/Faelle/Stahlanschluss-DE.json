@@ -1,0 +1,536 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797586396825972000",
+    "revision": "Lokal",
+    "digest": "sha256:43efbb3d7bdb4ecde507b10989a82e632906939bdc1465ce01bd0121c0cd68de",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stahlbau": {
+      "ST-01": {
+        "land": "DE",
+        "region": "Bayern",
+        "norm": "DIN EN 1993-1-1:2010-12 + A1:2014-07 + NA:2015-08 · Test",
+        "anwendung": "Nur Softwarevergleich mit synthetischen Parametern. Keine Projektgeltung.",
+        "quelle": "Synthetischer Vergleich zu 6.1, 6.2 und 6.3. Kein nationaler Parameterbeleg.",
+        "national": {
+          "de_2015": true,
+          "gamma_m0": 1.0,
+          "gamma_m1": 1.1,
+          "eta_schub": 1.2
+        },
+        "stahl": {
+          "sorte": "S355JR",
+          "nenn": 355,
+          "fy_mpa": 355.0,
+          "fu_mpa": 510.0,
+          "abgedeckt_bis_mm": 40.0,
+          "produkt": "Synthetisch · Tabelle 3.1, EN 10025-2"
+        },
+        "knicklaenge_m": [
+          6.0,
+          6.0,
+          6.0
+        ],
+        "stabilitaet": "Synthetischer Einfeldträger mit Gabelauflagern und Gleichlast im Schubmittelpunkt.",
+        "kippen": {
+          "art": "Gabel",
+          "laenge_m": 6.0,
+          "k": 1.0,
+          "kw": 1.0,
+          "c1": 1.127,
+          "c2": 0.454,
+          "zg_mm": 0.0,
+          "mcr_knm": 0.0,
+          "beleg": "NCCI SN003a, Einfeldträger mit Gleichlast, z_g = 0."
+        },
+        "gzg": [
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          }
+        ],
+        "gzg_beleg": "Synthetischer Grenzwert L/300 für die Rechenkontrolle",
+        "ungeschwaecht": true,
+        "ausgesteift": true,
+        "regeln": true,
+        "manuell": false,
+        "bestaetigt": "sha256:2002ad73bca7f8cc88bf4d1a27099bb92f2a29587b4863ff38cb6c766713373a"
+      }
+    },
+    "stahlanschluss": {
+      "SA-01": {
+        "memberId": "ST-01",
+        "ende": "A",
+        "art": "Stirnplatte",
+        "ebene": "YZ",
+        "seite_plus": false,
+        "hebel_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "basis": {
+          "land": "DE",
+          "region": "Bayern",
+          "norm": "DIN EN 1993-1-8:2010-12 + DIN EN 1993-1-8/NA:2010-12",
+          "geltung": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+          "quelle": "DIN EN 1993-1-8/NA:2010-12 zu 2.2, 3.1.1, 3.4.2, 4.5.2 und 4.5.3.2. Für Querschnitte DIN EN 1993-1-1/NA:2015-08, 6.1(1), Hochbau.",
+          "gamma0": 1.0,
+          "gamma_netto": 1.25,
+          "gamma2": 1.25,
+          "gamma3": 1.25,
+          "gamma3_ser": 1.1,
+          "bestaetigt": true
+        },
+        "stahl": {
+          "sorte": "S355JR",
+          "nenn": 355,
+          "fy_mpa": 355.0,
+          "fu_mpa": 510.0,
+          "bis_mm": 40.0,
+          "quelle": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung."
+        },
+        "bleche": [
+          {
+            "b_mm": 300.0,
+            "h_mm": 430.0,
+            "t_mm": 12.0,
+            "versatz_mm": [
+              0.0,
+              0.0
+            ],
+            "stahl": {
+              "sorte": "S355JR",
+              "nenn": 355,
+              "fy_mpa": 355.0,
+              "fu_mpa": 510.0,
+              "bis_mm": 40.0,
+              "quelle": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung."
+            }
+          },
+          {
+            "b_mm": 300.0,
+            "h_mm": 430.0,
+            "t_mm": 16.0,
+            "versatz_mm": [
+              0.0,
+              0.0
+            ],
+            "stahl": {
+              "sorte": "S355JR",
+              "nenn": 355,
+              "fy_mpa": 355.0,
+              "fu_mpa": 510.0,
+              "bis_mm": 40.0,
+              "quelle": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung."
+            }
+          }
+        ],
+        "schrauben": {
+          "kategorie": "B",
+          "vorgespannt": true,
+          "klasse": "K88",
+          "d_mm": 20.0,
+          "d0_mm": 22.0,
+          "as_mm2": 245.0,
+          "gewinde": true,
+          "zwei": false,
+          "futter_mm": 0.0,
+          "kopf_mm": [
+            30.0,
+            34.0
+          ],
+          "mutter_mm": [
+            30.0,
+            34.0
+          ],
+          "montage_mm": 40.0,
+          "anzahl": [
+            2,
+            3
+          ],
+          "teilung_mm": [
+            210.0,
+            155.0
+          ],
+          "bewittert": false,
+          "druck": false,
+          "scheiben": true,
+          "ausfuehrung": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+          "geprueft": true,
+          "reibung": "B",
+          "mu": 0.0,
+          "reibbeleg": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+          "vorspannbeleg": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+          "zugfaktor": 0.0,
+          "dehnlaenge_mm": 0.0,
+          "zugbeleg": "",
+          "druck_rd_kn": 0.0,
+          "druckbeleg": "",
+          "stummel": [
+            {
+              "ansatz": "Offen",
+              "m_mm": 0.0,
+              "e_min_mm": 0.0,
+              "beleg": "",
+              "gruppen": []
+            },
+            {
+              "ansatz": "Offen",
+              "m_mm": 0.0,
+              "e_min_mm": 0.0,
+              "beleg": "",
+              "gruppen": []
+            }
+          ]
+        },
+        "naehte": {
+          "vereinfacht": false,
+          "beta_w": 0.9,
+          "a_min_mm": 3.0,
+          "ueberlappt": false,
+          "ueberlappung_mm": 0.0,
+          "ausfuehrung": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+          "bestaetigt": true,
+          "linien": [
+            {
+              "von": [
+                -75.0,
+                -150.0
+              ],
+              "bis": [
+                75.0,
+                -150.0
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 10.7,
+              "platz_mm": 10.7,
+              "links": false,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                -18.55,
+                -139.3
+              ],
+              "bis": [
+                -75.0,
+                -139.3
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 10.7,
+              "platz_mm": 10.7,
+              "links": false,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                18.55,
+                -139.3
+              ],
+              "bis": [
+                75.0,
+                -139.3
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 10.7,
+              "platz_mm": 10.7,
+              "links": true,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                -3.55,
+                -124.30000000000001
+              ],
+              "bis": [
+                -3.55,
+                124.30000000000001
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 7.1,
+              "platz_mm": 7.1,
+              "links": true,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                -75.0,
+                150.0
+              ],
+              "bis": [
+                75.0,
+                150.0
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 10.7,
+              "platz_mm": 10.7,
+              "links": true,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                -18.55,
+                139.3
+              ],
+              "bis": [
+                -75.0,
+                139.3
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 10.7,
+              "platz_mm": 10.7,
+              "links": true,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                18.55,
+                139.3
+              ],
+              "bis": [
+                75.0,
+                139.3
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 10.7,
+              "platz_mm": 10.7,
+              "links": false,
+              "volle_enden": false
+            },
+            {
+              "von": [
+                3.55,
+                -124.30000000000001
+              ],
+              "bis": [
+                3.55,
+                124.30000000000001
+              ],
+              "a_mm": 4.0,
+              "teil_mm": 7.1,
+              "platz_mm": 7.1,
+              "links": false,
+              "volle_enden": false
+            }
+          ]
+        },
+        "lastpfad": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+        "anschlusswirkung": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+        "grenzen": true,
+        "manuell": false,
+        "hand": [],
+        "bestaetigt": "sha256:997153ceecbfdf2062bfdae6e38adf68a232c612df503eca4d0b3fb6e5504763"
+      }
+    },
+    "system": {
+      "name": "Anschluss IPE 300 · DE · Softwarevergleich",
+      "revision": "E1",
+      "teile": [
+        {
+          "id": "ST-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.15,
+          "h": 0.3,
+          "material": "S355JR · Probe",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Walz",
+            "steg_mm": 7.1,
+            "gurt_mm": 10.7,
+            "radius_mm": 15.0,
+            "innenradius_mm": 0.0,
+            "katalog": {
+              "quelle": "IPE 300 · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω",
+              "j_cm4": 19.91,
+              "iw_cm6": 125900.0,
+              "bestaetigt": "sha256:8c5f34a905cee5a130a8dc6605f6db0b19106e1cc4a13ca7a1e0a3c6fcb746bf"
+            }
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "ST-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12 + A1:2024-05",
+        "geltung": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachweis einer nationalen Festlegung oder Projektgeltung.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 3,
+      "annahmen": "Synthetische Gleichlast 10 kN/m einschließlich Eigengewicht.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:d6b384c4dc509b13d3f93c340a440c5f2dfda2fe84c31890957d21458ede6548"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}
