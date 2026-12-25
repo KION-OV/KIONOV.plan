@@ -103,7 +103,11 @@ STR-18 bildet den Auftrag auf seinem Zweig (`a96a5a0`, dort noch ohne Typprüfun
 | `drop` | Höhe des Bezugs − (`ort.z` + `dicke`) |
 | `base` | Offen. Geschoss oder Platte wählt eine Person in PLAN. |
 
-- Die Zuordnung ist aus dem Code gelesen und nicht ausgeführt. Ob Lage und Höhe in beiden Modellen denselben Ursprung haben, ist nicht geprüft.
+- Die Zuordnung ist aus dem Code gelesen und nicht ausgeführt.
+- **Lage:** Das Tragwerk übernimmt x und y aus PLAN ohne Verschiebung und ohne Spiegelung (`plan/haus.rs`, `plan.rs`). PLAN zählt y nach unten. Der Winkel gilt in denselben Achsen und erscheint im Grundriss deshalb im Uhrzeigersinn.
+- **Höhe:** Beide Modelle rechnen ab Projektnull mit derselben Formel (`gebaeude/bezug.rs`, `plan/haus.rs`). Der Bezug „Geschoss“ liegt auf dem Fertigfußboden, der Bezug „Rohplatte“ auf ihrer Unterkante.
+- **Wahl des Bezugs:** Wandfüße liegen im Tragwerk auf der Mitte der Bodenplatte, Stützen aus dem Grundriss auf dem Fertigfußboden. Bis dorthin darf ein Fundament in der Suche reichen. Mit der Platte als Bezug kann `drop` dann negativ werden, was PLAN ablehnt. Das Fundament würde sich außerdem mit der Platte überschneiden. Mit dem Geschoss als Bezug ist `drop` in diesen Fällen nie negativ, die Überschneidung mit der Platte bleibt aber zu klären.
+- **Lücke:** Liegt die Oberkante des Fundaments unter der Platte, endet die Stütze oder Wand in PLAN darüber. Sie muss dort bis zum Fundament verlängert werden.
 - Fundamente aus PLAN kommen im Tragwerk nur als Meldung an, nicht als Bauteil. Ob ein Auftrag ausgeführt ist, lässt sich dort bisher nicht erkennen.
 - Ein Auftrag entsteht nur aus einem Vorschlag ohne offene Punkte. Dafür braucht es eine Vorlage der Fundamentbewehrung mit belegter und bestätigter Betondeckung und Lagerkräfte ohne Horizontalkraft und Torsion. Schon kleine Horizontalkräfte lassen den Punkt „Horizontaler Lastabtrag“ offen. In den meisten Gebäuden entsteht deshalb vorerst kein Auftrag.
 - `lagepruefung` und `bilanz` sind im Lauf noch nicht eingebunden. Beim Zusammenführen gehören sie in `bemessung/lauf.rs::suchen` nach die Schleife über die Bauteile. Vorher prüft der Lauf neue Fundamente nicht untereinander auf Überschneidung.
