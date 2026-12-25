@@ -490,8 +490,17 @@ fn suche_behaelt_die_drehung() {
     bestaetigen(&p, &mut stand);
     let v = vorschlag(&p, &stand, "ST-01");
     assert_eq!(wert(&v, "Profil"), ["IPE 400", "IPE 300"], "{v:?}");
-    assert_eq!(v.eingabe["koerper"]["profildrehung"], 90.);
     nah(v.ausnutzung.unwrap(), 0.788554775, 1e-5);
+    // Der Vorschlag nennt nur Querschnittswerte. Die Annahme lässt die Drehung
+    // am Bauteil unverändert.
+    let teil = |s: &System| s.teile.iter().find(|t| t.id == "ST-01").unwrap().clone();
+    let vorher = teil(&stand.system);
+    assert_eq!(vorher.profildrehung, 90.);
+    crate::bemessung::annahme::masse_setzen(&mut stand.system, &v).unwrap();
+    let nachher = teil(&stand.system);
+    assert_eq!((vorher.h, nachher.h), (0.4, 0.3));
+    assert_ne!(nachher.stahlprofil, vorher.stahlprofil);
+    assert_eq!(nachher.profildrehung, 90.);
 }
 #[test]
 fn stuetzenfuss_folgt_der_drehung() {
