@@ -27,7 +27,7 @@ fn wasser() -> Block {
     ])
 }
 /// Strecken 7, 9, 10 und 11 haben einen Rücklauf, der kurze Stich 8 nicht.
-fn kreisdaten() -> Block {
+pub(super) fn kreisdaten() -> Block {
     let mut b = block(&[
         ("abfall", 5.),
         ("mindest", 55.),
@@ -40,7 +40,7 @@ fn kreisdaten() -> Block {
     b.bezug = ["7", "9", "10", "11"].map(String::from).into();
     b
 }
-fn ruecklaufrohr() -> Rohr {
+pub(super) fn ruecklaufrohr() -> Rohr {
     let punkt = |menge, gefaelle| Stuetzpunkt { menge, gefaelle };
     Rohr {
         bezeichnung: "Rücklauf".into(),

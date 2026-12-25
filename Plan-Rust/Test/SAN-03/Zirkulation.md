@@ -1,6 +1,6 @@
 # SAN-03 · Zirkulation
 
-Stand vom 24. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `c2172ad` keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
+Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
 
 ## Umfang
 
@@ -51,6 +51,12 @@ Eine schrittweise Abkühlung mit 20 000 Teilen je Leitung kommt ohne Exponential
 
 **Grenzfälle:** Mindesttemperatur knapp verfehlt, Umgebung so warm wie das Wasser, Durchfluss außerhalb der Kennlinie, Lücke im Kreis.
 
+## KI-Agent
+
+Der Fachauftrag „Warmwasser und Zirkulation“ aus SAN-02 bietet auch `zirkulation` und `zirkulationsstrecke`. Die Vorschau nennt den Volumenstrom der Zirkulation vorher und nachher. Wie der Agent vorschlägt und was er nicht darf, steht im [Bericht zu SAN-02](../SAN-02/Warmwasser.md#ki-agent).
+
+Die Tests liegen in [`tests/agent.rs`](../../src/trinkwasser/tests/agent.rs). `jede_operation_zur_zirkulation` prüft je Vorgang Annahme mit Rücknahme, Ablehnung, fehlende Angabe und veralteten Modellstand. Es läuft kein Sprachmodell, die Antworten liefert der Test.
+
 ## Tests
 
 14 Tests geschrieben, Lauf offen. Sie liegen in [`tests/kreis.rs`](../../src/trinkwasser/tests/kreis.rs) und decken Handrechnung, Referenz, Gegenprobe, Wärmebilanz, Pumpe, Abweichung je Strecke, fehlende Angaben, Lücke im Kreis, Veralten nach einer Netzänderung, Speichern und Laden, Aufräumen sowie Bedienung und Grundriss ab.
@@ -72,3 +78,5 @@ Eine schrittweise Abkühlung mit 20 000 Teilen je Leitung kommt ohne Exponential
 ## Gemeinsame Dateien
 
 Keine Änderung über SAN-02 hinaus.
+
+Für den KI-Agenten: [`src/agent/fachauftraege.rs`](../../src/agent/fachauftraege.rs) mit einer Zeile je neuem Fachauftrag, die Anzahl im Verzeichnistest und die Prüfhilfe `operation` in [`probe.rs`](../../src/agent/fachauftraege/probe.rs).

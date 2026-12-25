@@ -9,13 +9,14 @@
 //! Nicht enthalten sind Rohr- und Rinnenbemessung, Notentwässerung und ein
 //! Nachweis nach Norm. Werte ohne Quelle nimmt das Modul nicht an. Geändert
 //! werden die Angaben nur über [`Vorgang`].
-// Der Bericht und der JSON-Eingang für den Agenten sind noch nicht angebunden.
+// Der Bericht ist noch nicht angebunden.
 #![cfg_attr(not(test), allow(dead_code))]
 use crate::kern::Pt;
 use crate::trinkwasser::block::Block;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod fachauftrag; // KI-10
 mod fenster;
 mod flaechen;
 mod netz;
@@ -26,6 +27,7 @@ mod tests;
 mod versickerung; // REG-03
 mod vorgang;
 
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
 #[allow(unused_imports)]
 pub(crate) use netz::{Befund, Netz, Stufe};
@@ -33,6 +35,7 @@ pub(crate) use netz::{Befund, Netz, Stufe};
 pub(crate) use rechenstand::{auswerten, Auswertung};
 #[allow(unused_imports)]
 pub(crate) use speicher::dateien; // REG-02
+pub(crate) use speicher::FACHAUFTRAG as ANLAGENAUFTRAG; // KI-10
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;

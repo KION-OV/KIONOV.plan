@@ -36,7 +36,7 @@ fn zapfung(name: &str, menge: f64, temperatur: f64, beginn: f64, dauer: f64) -> 
     }
     p
 }
-fn wasser() -> Block {
+pub(super) fn wasser() -> Block {
     let werte = [
         ("kalt", 10.),
         ("heiss", 60.),
@@ -47,7 +47,7 @@ fn wasser() -> Block {
     block(&werte, None)
 }
 /// Dusche und Spüle überschneiden sich, das Bad folgt am Abend.
-fn wohnung() -> Block {
+pub(super) fn wohnung() -> Block {
     let mut b = block(&[("leistung", 2000.), ("nutzbar", 0.8)], Some("speicher"));
     b.posten = vec![
         zapfung("Dusche", 60., 40., 7., 6.),

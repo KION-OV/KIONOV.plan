@@ -83,6 +83,10 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::bestandspruefung::FACHAUFTRAG,
     &crate::laserscan::kandidaten::FACHAUFTRAG,
     &crate::trinkwasser::FACHAUFTRAG,
+    &crate::trinkwasser::warmwasser::FACHAUFTRAG, // SAN-02, SAN-03
+    &crate::abwasser::FACHAUFTRAG,                // SAN-04, SAN-05
+    &crate::regenwasser::FACHAUFTRAG,             // REG-01
+    &crate::regenwasser::ANLAGENAUFTRAG,          // REG-02, REG-03
     &crate::regelwerk::FACHAUFTRAG,
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,

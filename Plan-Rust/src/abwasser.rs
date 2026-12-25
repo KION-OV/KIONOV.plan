@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 mod ansicht;
 mod auswertung;
 mod bericht;
+mod fachauftrag; // KI-10
 mod fenster;
 mod hoehen; // SAN-05
 mod schnitt; // SAN-05
@@ -21,6 +22,7 @@ mod verfahren;
 mod vorgang;
 pub(crate) use auswertung::Auswertung;
 pub(crate) use bericht::dateien;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Fenster;
 pub(crate) use vorgang::Vorgang;
 

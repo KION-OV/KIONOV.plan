@@ -11,6 +11,8 @@ use crate::rechnung::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod auftrag; // KI-10
+
 /// Ein Kennwert mit fester Einheit und Eingabegrenzen.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Kennfeld {

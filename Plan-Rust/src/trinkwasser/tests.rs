@@ -9,6 +9,7 @@ use super::{
     *,
 };
 
+mod agent; // KI-10
 mod anzeige;
 pub(crate) mod bedienung;
 mod eingaben;

@@ -17,7 +17,9 @@ use crate::rechnung::{Art, Eingabe, Herkunft, Rechenmodell, Rechenstand, Verfahr
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod fachauftrag; // KI-10
 mod verfahren;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 /// Auswahl zwischen Speicher und Durchfluss.
 pub(super) const ARTEN: [(&str, &str); 2] =

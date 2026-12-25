@@ -15,6 +15,7 @@ use crate::trinkwasser::tests::bedienung::{Tisch, GROSS, NULL};
 use crate::trinkwasser::{Angabe, Netz, Quelle};
 use eframe::egui::{Shape, Vec2};
 
+mod agent; // KI-10
 mod hoehen; // SAN-05
 
 const WC: u32 = 5;

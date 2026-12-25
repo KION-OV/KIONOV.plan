@@ -1,6 +1,6 @@
 # REG-02 · Rückhaltung
 
-Stand vom 25. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldet für diesen Stand keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen.
+Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen.
 
 ## Umfang
 
@@ -56,6 +56,18 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung füll
 - Offen ohne Rechnung: Ein zugeordnetes Fallrohr fehlt inzwischen oder entwässert auf ein tieferes Dach. Sonst wäre die Fläche zu klein oder doppelt gezählt.
 - Prüfen: Speicher zu klein, Entleerung zu lang, größter Wert bei der längsten Dauer, Regenspende steigt mit der Dauer.
 
+## KI-Agent
+
+Der Fachauftrag „Rückhaltung und Versickerung“ in [`speicher/fachauftrag.rs`](../../src/regenwasser/speicher/fachauftrag.rs) bietet zu diesem Paket `rueckhaltung`. Die Vorschau nennt erforderliches Volumen und Entleerungszeit vorher und nachher. Nutzt die Versickerung die Regenreihe der Rückhaltung, stehen auch deren Folgen da.
+
+Der Agent schlägt nur vor. Die Karte zeigt jede geänderte Angabe mit altem und neuem Wert samt Quelle, die Folgen und was danach noch offen ist. Ins Projekt kommt der Vorschlag erst, wenn eine Person ihn annimmt, als ein Schritt mit Strg+Z. Hat sich das Modell inzwischen geändert, gilt der Vorschlag als veraltet. Eine Freigabe kann der Agent nicht erteilen, dafür gibt es keinen Vorgang.
+
+Fehlt ein Wert oder seine Quelle, nennt die Meldung die Angabe beim Namen, und es entsteht kein Vorschlag. Quellen bleiben auf dem Rechner. Aus dem Projekt gehen nur Kennungen, Namen aus dem Modell, eingetragene Zahlen und die Liste der offenen Angaben an das Sprachmodell. Der Ort der Regenreihe gehört nicht dazu.
+
+Die Fachoperation ersetzt einen Block immer ganz. Würde der Agent sie unmittelbar füllen, ginge alles verloren, was er nicht erwähnt. Er nennt deshalb nur die Änderungen. [`block/auftrag.rs`](../../src/trinkwasser/block/auftrag.rs) führt sie mit dem Bestand zusammen und ruft danach denselben Vorgang auf wie die Bedienung. Gerechnet wird mit denselben Verfahren.
+
+Die Tests liegen in [`tests/agent.rs`](../../src/regenwasser/tests/agent.rs). `jede_operation_zur_rueckhaltung` prüft je Vorgang Annahme mit Rücknahme, Ablehnung, fehlende Angabe und veralteten Modellstand. Es läuft kein Sprachmodell, die Antworten liefert der Test.
+
 ## Tests
 
 9 Tests in [`tests/speicher.rs`](../../src/regenwasser/tests/speicher.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf offen. Sie decken Handrechnung, Bilanz, Grenzfälle, fehlende Angaben, Veralten nach geändertem Beiwert, alte Projekte, den Vorgang als JSON sowie Vorschau und Rücknahme ab.
@@ -71,3 +83,5 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung füll
 ## Gemeinsame Dateien
 
 `src/netze/fachmodell.rs`: zwei Zeilen für den Bericht im Ausgabepaket, mit und ohne Leitungsnetz, Marke `// REG-02`.
+
+Für den KI-Agenten: [`src/agent/fachauftraege.rs`](../../src/agent/fachauftraege.rs) mit einer Zeile je neuem Fachauftrag, die Anzahl im Verzeichnistest und die Prüfhilfe `operation` in [`probe.rs`](../../src/agent/fachauftraege/probe.rs).
