@@ -525,8 +525,23 @@ fn eigener_eintrag_wird_im_neuen_lauf_weiterverwendet() {
         .iter()
         .find(|a| a.name == "Fundamentbreite")
         .unwrap();
-    assert_eq!((a.vorher.as_str(), a.im_modell), ("1700", true));
+    assert_eq!((a.vorher.as_str(), a.im_modell), ("1700", false));
     assert_eq!(erst.ausnutzung, zweit.ausnutzung);
+
+    // Rechenkopie im zweiten Durchlauf: Vorlage und Eintrag ohne Zusage.
+    let mut e = p.stand.gruendung.clone().unwrap();
+    e.fundamente[0].oberbau_allein = false;
+    p.stand.gruendung = Some(e.clone());
+    assert!(p.suche(0).offen.iter().any(|t| t.contains("Bestätigung")));
+    e.fundamente.extend(baugrund().fundamente);
+    p.stand.gruendung = Some(e);
+    let dritt = p.suche(0);
+    assert_eq!(erst.ausnutzung, dritt.ausnutzung);
+    assert!(dritt
+        .angaben
+        .iter()
+        .filter(|a| a.name.starts_with("Fundament"))
+        .all(|a| a.vorher == a.nachher));
 }
 
 #[test]

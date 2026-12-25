@@ -85,7 +85,9 @@ Wand 4,00 m lang, 240 mm dick, G = 400 kN, Q = 160 kN. V = 1,35 · 400 + 1,5 · 
 ## Übergabe an den Bemessungslauf
 
 - Die Eingabe enthält den Eintrag für den Nachweis 9 mit der Kennung `<Bauteil> · Fundament`. Bestätigungen sind leer.
-- Neue Fundamente stehen als Angaben mit `im_modell`: Fundamentart, Fundamentlänge, Fundamentbreite, Fundamentdicke, Sohlenmitte X und Y, Sohle Z und Drehwinkel. Daraus kann STR-18 einen Änderungsauftrag bilden.
+- Neue Fundamente stehen vollständig in den Angaben: Fundamentart, Fundamentlänge, Fundamentbreite, Fundamentdicke, Sohlenmitte X und Y, Sohle Z und Drehwinkel. `im_modell` ist nicht gesetzt, weil der Bemessungslauf damit nur Querschnitte vorhandener Bauteile ändert und andere Namen abweist. Der Auftrag für ein neues Fundament in PLAN fehlt deshalb noch.
+- Die Zusage, dass die Lagerkräfte ohne Fundamentgewicht gelten, bleibt in der Rechenkopie über die Vorlage belegt. Am angenommenen Eintrag muss sie eine Person bestätigen.
+- Pfahlgruppen behalten ihre eigene Kennung. Der Bemessungslauf kann sie deshalb anzeigen, aber nicht übernehmen.
 - Die Bewehrung steht als Angabe ohne `im_modell`. In die Fundamentbewehrung schreibt die Suche nichts.
 - `lagepruefung` und `bilanz` brauchen alle Vorschläge. STR-18 muss sie nach der Suche einmal aufrufen. Die einzelne Suche vergleicht nur mit bereits eingetragenen Fundamenten und Kopfplatten.
 

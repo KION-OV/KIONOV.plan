@@ -63,6 +63,12 @@ fn grundlage(a: &Auftrag, teil: &Körper, st: &Stelle) -> R<Grundlage> {
         fundamente: vec![],
         ..e.clone()
     };
+    let teile = &a.stand.system.teile;
+    let frei: Vec<_> = e
+        .fundamente
+        .iter()
+        .filter(|f| f.knoten.is_empty() && !teile.iter().any(|t| gehoert(&f.id, &t.id)))
+        .collect();
     if let Some(f) = e
         .fundamente
         .iter()
@@ -77,18 +83,19 @@ fn grundlage(a: &Auftrag, teil: &Körper, st: &Stelle) -> R<Grundlage> {
                 f.id
             ));
         }
+        // Der Bemessungslauf leert Zusagen einer Person in seiner Rechenkopie. Die
+        // Abgrenzung der Lagerkräfte gilt für den ganzen Lauf und bleibt mit der
+        // eindeutigen Vorlage belegt. Der Eintrag im Fachstand wird nicht bestätigt.
+        let mut f = f.clone();
+        if let [vorlage] = frei[..] {
+            f.oberbau_allein |= vorlage.oberbau_allein;
+        }
         return Ok(Grundlage {
             kopf,
-            f: f.clone(),
+            f,
             eigen: true,
         });
     }
-    let teile = &a.stand.system.teile;
-    let frei: Vec<_> = e
-        .fundamente
-        .iter()
-        .filter(|f| f.knoten.is_empty() && !teile.iter().any(|t| gehoert(&f.id, &t.id)))
-        .collect();
     match frei[..] {
         [f] => Ok(Grundlage {
             kopf,
@@ -593,28 +600,36 @@ pub(super) fn suchen(a: &Auftrag, teil: &Körper, st: &Stelle) -> Vorschlag {
         geprueft,
         ausnutzung: Some(u.eta),
         massgebend: Some(u.massgebend.clone()),
+        // Kein Querschnitt des Bauteils selbst, deshalb ohne `im_modell`. Die Werte
+        // für ein neues Fundament in PLAN stehen vollständig in den Angaben.
         angaben: vec![
             angabe(
                 "Fundamentart",
-                vorher(|_| "Vorhanden".into()),
+                alt.map(|_| art.into()),
                 art.into(),
                 "",
-                true,
+                false,
             ),
-            angabe("Fundamentlänge", vorher(|f| mm(f.bx)), mm(f.bx), "mm", true),
+            angabe(
+                "Fundamentlänge",
+                vorher(|f| mm(f.bx)),
+                mm(f.bx),
+                "mm",
+                false,
+            ),
             angabe(
                 "Fundamentbreite",
                 vorher(|f| mm(f.by)),
                 mm(f.by),
                 "mm",
-                true,
+                false,
             ),
             angabe(
                 "Fundamentdicke",
                 vorher(|f| mm(f.dicke)),
                 mm(f.dicke),
                 "mm",
-                true,
+                false,
             ),
         ],
         ..Default::default()
@@ -628,7 +643,7 @@ pub(super) fn suchen(a: &Auftrag, teil: &Körper, st: &Stelle) -> Vorschlag {
             alt.map(|f| meter(f.ort[i])),
             meter(f.ort[i]),
             "m",
-            true,
+            false,
         ));
     }
     v.angaben.push(angabe(
@@ -636,7 +651,7 @@ pub(super) fn suchen(a: &Auftrag, teil: &Körper, st: &Stelle) -> Vorschlag {
         alt.map(|f| meter(f.winkel)),
         meter(f.winkel),
         "°",
-        true,
+        false,
     ));
     if let Some(b) = b {
         anfuegen(&mut offen, b.offen);
