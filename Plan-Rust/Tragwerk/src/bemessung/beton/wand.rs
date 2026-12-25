@@ -327,7 +327,7 @@ pub(crate) fn suchen(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
                 v.into_iter().collect::<Vec<_>>().join(" · ")
             };
             let mut angaben = vec![
-                angabe("Wanddicke", mm(1000. * t.b), mm(1000. * dicke), "mm", true),
+                angabe("Dicke", mm(1000. * t.b), mm(1000. * dicke), "mm", true),
                 angabe(
                     "Senkrecht je Seite",
                     bisher(1),

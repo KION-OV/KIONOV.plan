@@ -306,7 +306,7 @@ impl crate::Stand {
         Some(if aktuell {
             Ok(f.dicke_suchen())
         } else {
-            Err("Die Fläche gehört zu einem anderen Lauf. In der Bewehrung neu abgleichen.".into())
+            Err("Die Schnittgrößen der Fläche gehören nicht zu diesem Lauf. Nach dem Gebäudelauf in der Bewehrung neu übernehmen.".into())
         })
     }
 }

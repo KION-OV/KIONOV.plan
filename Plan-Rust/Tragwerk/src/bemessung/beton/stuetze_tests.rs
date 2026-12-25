@@ -93,8 +93,7 @@ impl Fall {
     }
 }
 fn gewaehlt(v: &Vorschlag) -> Eingabe {
-    let mut l: Liste = serde_json::from_value(v.eingabe.clone()).unwrap();
-    let e = l.remove("S1").unwrap();
+    let e: Eingabe = serde_json::from_value(v.eingabe.clone()).unwrap();
     assert!(e.bestaetigt.is_empty(), "Vorschlag bleibt unbestätigt");
     e
 }
@@ -117,6 +116,11 @@ fn kleinste_stuetzenbewehrung() {
     assert_eq!((k.buegel, k.s, k.s_ende), (6., 160., 100.));
     assert!((v.ausnutzung.unwrap() - 0.977).abs() < 0.01, "{v:?}");
     assert_eq!(v.angaben[0].nachher, "400");
+    // Unter diesen Namen liest der Bemessungslauf die Maße.
+    assert_eq!(
+        [&*v.angaben[0].name, &*v.angaben[1].name],
+        ["Breite", "Höhe"]
+    );
 
     let (n, gut) = f.nachweis(14.);
     assert!(gut.grund.is_none());

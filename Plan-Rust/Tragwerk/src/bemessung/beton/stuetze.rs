@@ -334,7 +334,8 @@ pub(crate) fn suchen(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
                 geprueft,
                 quellen,
                 offen,
-                eingabe: serde_json::json!(BTreeMap::from([(&t.id, &v)])),
+                // STR-18 erwartet die Eingabe dieser einen Stütze.
+                eingabe: serde_json::json!(v),
             });
         }
     }

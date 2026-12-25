@@ -45,6 +45,12 @@ Diese Herkunft steht auch an jedem Vorschlag.
 - **Zwischenstäbe der Stütze:** Ihre Halterung braucht einen Beleg. Vier Eckstäbe kommen deshalb zuerst, auch wenn eine andere Teilung weniger Stahl hätte.
 - **Feste Hinweise der Verfahren** stehen als „Grenze des Nachweises“ unter den Quellen. Fehlende Angaben und nicht geführte Nachweise stehen immer unter `offen`.
 
+## Übergabe an den Bemessungslauf
+
+Das Format folgt STR-18. Die Stütze liefert ihre einzelne Eingabe, Wand und Träger liefern die Eingabe des Fachs mit den Einträgen des Bauteils. Maße heißen „Dicke“, „Breite“ und „Höhe“ und stehen auch dann im Vorschlag, wenn sie gleich bleiben.
+
+STR-18 rechnet Vorschläge in einer Kopie des Gebäudes wiederholt durch. Wand, Träger und Stütze lesen ihre Schnittgrößen aus dem jeweils übergebenen Lauf. Vorschläge mit offenen Belegen kommen nicht in die Kopie. Das Zusammenspiel beider Zweige ist noch nicht getestet.
+
 ## Änderungen außerhalb des eigenen Bereichs
 
 Alle Stellen sind im Code mit STR-07 gekennzeichnet, außer den drei Zeilen im Bewehrungsmodul.
@@ -74,6 +80,7 @@ Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem e
 
 1. **Durchstanzen bei Decken:** In der Flächenangabe fehlt „nicht erforderlich, weil …“ mit Beleg. Erst damit kann ein Deckenvorschlag annehmbar werden.
 2. **Brand bei Decken:** Der Brandnachweis der Fläche übernimmt den Kandidaten noch nicht und bleibt offen, sobald er vorgeschrieben ist oder Brandangaben vorliegen.
-3. **Feld für Hinweise:** `Vorschlag` hat keinen Platz für Grenzen des Verfahrens. Ein eigenes Feld `hinweise` in `bemessung.rs` wäre klarer als der Eintrag unter den Quellen.
-4. **Nicht gesucht werden:** Träger mit räumlichem Korb, die Höhe von Plattenbalken, Stützen mit eingegebenen Schnittgrößen, Fundamente und Rahmenknoten.
-5. **Stütze:** Querkraft, Stöße, Anschlüsse und Gebrauchszustand führt der vorhandene Nachweis nicht. Der Vorschlag nennt das als Grenze.
+3. **Decken in weiteren Durchläufen:** Die Fläche enthält die Schnittgrößen des Laufs, aus dem sie übernommen wurde. Ändert der Bemessungslauf ein Maß im Gebäude, passen sie nicht mehr, und die Decke bleibt offen. Der vorhandene Abgleich braucht Modell und Gesamtbericht, beides fehlt im `Auftrag`.
+4. **Feld für Hinweise:** `Vorschlag` hat keinen Platz für Grenzen des Verfahrens. Ein eigenes Feld `hinweise` in `bemessung.rs` wäre klarer als der Eintrag unter den Quellen.
+5. **Nicht gesucht werden:** Träger mit räumlichem Korb, die Höhe von Plattenbalken, Stützen mit eingegebenen Schnittgrößen, Fundamente und Rahmenknoten.
+6. **Stütze:** Querkraft, Stöße, Anschlüsse und Gebrauchszustand führt der vorhandene Nachweis nicht. Der Vorschlag nennt das als Grenze.

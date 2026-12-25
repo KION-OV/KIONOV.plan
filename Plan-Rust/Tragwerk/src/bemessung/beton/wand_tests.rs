@@ -74,6 +74,7 @@ fn kleinste_wandbewehrung() {
 fn dicke_waechst_und_verlangt_beleg() {
     let v = fall(|_, e| e.waende[0].dicke_min = 250.).suche();
     let dicke = &v.angaben[0];
+    assert_eq!(dicke.name, "Dicke");
     assert_eq!(dicke.vorher, "240");
     assert_eq!(dicke.nachher, "260");
     assert!(dicke.im_modell);
