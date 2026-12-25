@@ -27,7 +27,7 @@ fn bearbeitet(daten: &[u8], bestaetigt: bool) -> Vec<u8> {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|t| t["flaeche"] == true && !t["punkte"].is_null())
+        .find(|t| t["flaeche"] == true)
         .unwrap();
     wand["rolle"] = json!("Tragend");
     wand["material"] = json!("Prüfbaustoff");
@@ -118,7 +118,9 @@ fn projekt_ohne_tragwerk_bleibt_byte_fuer_byte_gleich() {
     let text = serde_json::to_string(&book).unwrap();
     assert!(!text.contains("tragwerksstand"));
     // Ein altes Projekt kennt das Feld nicht und öffnet unverändert.
-    let wieder: Book = serde_json::from_str(&text).unwrap();
+    let mut wieder: Book = serde_json::from_str(&text).unwrap();
+    // Dauerhafte Kennungen stehen in den Zeilen des Modells, nicht im Text.
+    wieder.identity = book.identity.clone();
     assert_eq!(wieder, book);
     assert_eq!(serde_json::to_string(&wieder).unwrap(), text);
     let ordner = Ordner::neu();

@@ -41,7 +41,13 @@ struct Werte {
     last: [f64; 6],
     reaktion: [f64; 6],
 }
+/// Das Haus mit den Bauteilen, die auch der Entwurf aus STRUCT kennt.
 fn projekt() -> Plan {
+    let mut p = ganzes_projekt();
+    p.teile.retain(|t| !t.frei());
+    p
+}
+fn ganzes_projekt() -> Plan {
     let p: Projekt = serde_json::from_str(include_str!("referenzhaus/Projekt.json")).unwrap();
     let bild = Abbild {
         project: serde_json::to_vec(&p.project).unwrap(),
@@ -114,6 +120,16 @@ fn gleiche_eingabe_gleiches_ergebnis() {
             assert!(wert <= grenze, "{} · {name} · {wert:e}", r.faelle[i]);
         }
     }
+}
+
+/// Seit STR-11 enthält das Modell auch freie Platten und Dachflächen. Ein
+/// Entwurf, der sie nicht nennt, darf nicht stillschweigend gerechnet werden.
+#[test]
+fn entwurf_ohne_freie_baukoerper_wird_abgelehnt() {
+    let (p, r) = (ganzes_projekt(), referenz());
+    assert_eq!(p.teile.iter().filter(|t| t.frei()).count(), 4);
+    let e = lauf::rechnen(&r.system, &p, &AtomicBool::new(false)).err();
+    assert!(e.unwrap().contains("fehlt in der Bilanz"));
 }
 
 #[test]

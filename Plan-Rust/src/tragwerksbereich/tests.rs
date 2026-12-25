@@ -487,6 +487,8 @@ fn kuerzel_ohne_konflikt() {
     t.bild(vec![], Modifiers::NONE);
     assert!(!t.p.tragwerk.tasten);
     t.p.entry = Default::default();
+    // Erst nach einem Bild ohne die Suche gehören die Tasten wieder PLAN.
+    t.bild(vec![], Modifiers::NONE);
     t.taste(Key::F1, Modifiers::NONE);
     assert!(t.p.help_open);
 }
