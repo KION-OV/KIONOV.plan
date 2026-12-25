@@ -452,6 +452,18 @@ Die Versionsnummer ist ein Ziel. Freigabe erst, wenn der konkret unterstützte M
 
 ## Arbeitsjournal
 
+### 25. Dezember 2026 · Tragwerk in PLAN · Lasten, Bemessung und Gründung
+
+PLAN enthält jetzt den Bereich „Tragwerk“ mit Modellübergabe, Lastansatz, Bemessung und Gründung. Der Bemessungslauf schlägt für tragende Bauteile Abmessung, Bewehrung oder Profil vor. Im Modell ändert sich erst nach der Annahme etwas.
+
+- **Bemessung** · [Beton](Test/STR-07/Beton.md), [Holz](Test/STR-07/Holz.md), [Stahl und Mauerwerk](Test/STR-07/Stahl-und-Mauerwerk.md), [Gründung](Test/STR-08/Gruendung.md) und der [Lauf über alle Bauteile](Test/STR-18/Bemessungslauf.md). Querdruck am Holzauflager ist ein Hinweis und keine Sperre.
+- **Lasten** · Nutzlasten verschiedener Kategorien [führen gemeinsam](Test/STR-04/Lasten.md). Entwürfe ohne diese Kennzeichnung rechnen unverändert und können bei mehreren Nutzungen zu niedrige Lasten haben.
+- **Stand und Freigabe** · Der [Tragwerksstand](Test/STR-13/Tragwerksstand.md) liegt im Projekt. Eine Änderung am Modell macht betroffene Nachweise veraltet.
+- **Oberfläche** · Die Geschosswahl steht in Grundriss, 3D und Schnitt an derselben Stelle. Der 3D-Schnitt zeigt geschnittene Bauteile mit Schraffur.
+- **Prüfung** · Release-Lauf: kionov-plan 1935 bestanden, kein Fehler, 70 übersprungen, dazu Tragwerk 412, Bewehrung 130, Aufmaßkern 56, Geometriekern 50, Bildkern 18, Holzwerk 18, Agent 11, Referenzhaus 5 und Gleichungen 3. Fensterprobe mit je 241 Bildern in vier Breiten.
+- **Vergleich mit STRUCT** · [1 931 360 Zahlen](Test/STR-14/Vergleich.md) aus 56 Fällen ohne Abweichung. Die neue Lastregel, die Überlagerung ab 513 Lastfällen und die Bewehrung deckt der Vergleich nicht ab.
+- **Offen** · Im schmalen Fenster überlappen sich Knöpfe in der Leiste des Schnitts. Kreuzende Streifenfundamente, Torsion am Stützenfuß und mehrere [Plattenfälle](Test/STR-07/Beton.md) bleiben offen. Praxistest und unabhängige fachliche Gegenprobe stehen aus. Keine fachliche Freigabe.
+
 ### 24. Dezember 2026 · Umzug von STRUCT, REBAR und TIMBER in einem Zug
 
 Statt Fach für Fach zieht der vollständige Quellstand um. Er liegt als Bibliothek [Tragwerk](Tragwerk/Herkunft.md) im Arbeitsbereich und übersetzt gemeinsam mit PLAN. Die Pakete STR-11 bis STR-17 schließen ihn parallel an und werden danach zusammen getestet. KIONOV.struct bleibt bis zur Abnahme unverändert nutzbar.

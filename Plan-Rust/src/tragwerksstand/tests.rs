@@ -109,7 +109,13 @@ fn speichern_und_oeffnen_ueber_eine_projektdatei() {
     let mut a = ::tragwerk::Arbeitsplatz::neu(&Context::default(), &bild, &stop).unwrap();
     a.laden(s.daten()).unwrap();
     assert!(a.abgleichen(&bild, &stop).unwrap().modell_gleich);
-    assert_eq!(a.stand().unwrap(), s.daten());
+    // `bearbeitet` sortiert die Felder um, verglichen wird daher der Inhalt.
+    let erneut = a.stand().unwrap();
+    let inhalt = |d: &[u8]| serde_json::from_slice::<Value>(d).unwrap();
+    assert_eq!(inhalt(&erneut), inhalt(s.daten()));
+    // Ein Stand aus dem Arbeitsplatz bleibt beim Laden Byte für Byte gleich.
+    a.laden(&erneut).unwrap();
+    assert!(a.stand().unwrap() == erneut);
 }
 
 #[test]

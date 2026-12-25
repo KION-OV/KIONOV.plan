@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-07, Teil Stahl und Mauerwerk · nur synthetische Daten
 
-**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 412 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die erwarteten Werte in den Tests sind damit bestätigt. Die Oberfläche wurde nicht am Bildschirm geprüft.
+**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Die erwarteten Werte in den Tests sind damit bestätigt. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
 **Danach geändert:** Platz für den Stützenfuß im Fachstand. Die Profildrehung kommt aus STR-11 (`4e0d424`), die eigene Fassung aus `de22df0` ist herausgenommen. Die Typprüfung des zusammengeführten Stands mit Tests ist fehlerfrei und ohne Warnungen. Die sieben neuen Tests aus diesem Teil und die Tests aus STR-11 sind noch nicht gelaufen. Das übernimmt die Koordination.
 

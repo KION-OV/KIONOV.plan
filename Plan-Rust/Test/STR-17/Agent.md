@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · nur synthetische Daten
 
-**Prüfstand:** Typprüfung von `kionov-plan`, `tragwerk` und `struct-agent` mit Tests fehlerfrei. Tests geschrieben, Lauf in der Koordination offen. Mit einem echten Sprachmodell und am tatsächlichen Fenster wurde nicht geprüft.
+**Prüfstand:** Typprüfung von `kionov-plan`, `tragwerk` und `struct-agent` mit Tests fehlerfrei. Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Mit einem echten Sprachmodell und am tatsächlichen Fenster wurde nicht geprüft.
 
 ## Umfang
 

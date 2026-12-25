@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-13 · nur synthetische Daten
 
-**Prüfstand:** Tests geschrieben, Lauf in der Koordination offen. Die Typprüfung von `tragwerk` und `kionov-plan` einschließlich der Tests läuft ohne Fehler durch. Die fünf Warnungen in `kionov-plan` betreffen andere Dateien.
+**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Die Typprüfung von `tragwerk` und `kionov-plan` einschließlich der Tests läuft ohne Fehler durch. Die fünf Warnungen in `kionov-plan` betreffen andere Dateien.
 
 ## Umfang
 
