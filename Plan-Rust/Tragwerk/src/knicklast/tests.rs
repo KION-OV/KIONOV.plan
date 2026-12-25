@@ -385,3 +385,35 @@ fn projektstand_de_at_und_ausgabe() {
         }
     }
 }
+
+/// STR-11 · Die Knicklast hängt nicht davon ab, wie das Profil im Grundriss
+/// steht. Mit einer Halterung in Welt-x entscheidet dagegen die Drehung.
+#[test]
+fn knicklast_mit_profildrehung() {
+    let (b, h) = (0.1, 0.2);
+    let faktor = |b: f64, h: f64, grad: f64, halt: bool| {
+        let mut m = grund();
+        let u = m.knoten([0.; 3]);
+        let o = m.knoten([0., 0., L]);
+        m.staebe.push((u, o, b, h, "S".into()));
+        lager(&mut m, u, [true; 6]);
+        if halt {
+            lager(&mut m, o, [true, false, false, false, false, false]);
+        }
+        if grad != 0. {
+            m.profildrehung.insert("S".into(), grad);
+        }
+        m.lasten = vec![(o, 2, -P, 0), (o, 2, P, 1)];
+        let l = fem::rechnen(&m, false).unwrap();
+        erster(&pruefen(&m, &l, 0, 6))
+    };
+    let euler = |i: f64| PI * PI * E * i / (4. * L * L * P);
+    let (iy, iz) = (b * h.powi(3) / 12., h * b.powi(3) / 12.);
+    for grad in [0., 30., -45., 90.] {
+        nah(faktor(b, h, grad, false), euler(iz), 1e-8);
+    }
+    // Schwache Achse frei in Welt-y oder durch die Halterung gestützt.
+    nah(faktor(b, h, 0., true), euler(iz), 1e-8);
+    nah(faktor(b, h, 90., true), faktor(h, b, 0., true), 1e-8);
+    nah(faktor(b, h, 90., true), euler(iy), 1e-8);
+}

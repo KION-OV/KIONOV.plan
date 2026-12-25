@@ -172,6 +172,7 @@ mod tests {
         s.profil(
             [0.; 3],
             [0., 0., 3.],
+            0.,
             &profil::kontur(&t).unwrap(),
             [23, 45, 67],
             1,

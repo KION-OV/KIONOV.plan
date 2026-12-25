@@ -180,7 +180,7 @@ impl Modell {
             weiter(stop)?;
             let d = minus(m.punkte[b], m.punkte[a]);
             let laenge = norm(d);
-            let [_, y, z] = crate::stabschnitt::achsen(d);
+            let [_, y, z] = m.stabachsen(i);
             let e = m.material[id][0];
             let [_, iy, iz, _] = Netz::rechteck(w, h);
             let (iy, iz) = m.querschnitte.get(id).map_or((iy, iz), |q| (q[1], q[2]));
@@ -420,7 +420,7 @@ pub(super) fn stabweg(m: &Netz, form: &Form, i: usize, t: f64) -> Punkt {
     let (a, b, ..) = m.staebe[i];
     let d = minus(m.punkte[b], m.punkte[a]);
     let l = norm(d);
-    let [_, y, z] = crate::stabschnitt::achsen(d);
+    let [_, y, z] = m.stabachsen(i);
     let u = form.u[a];
     let delta = minus(form.u[b], u);
     let mut weg: Punkt = std::array::from_fn(|j| u[j] + t * delta[j]);

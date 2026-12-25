@@ -20,6 +20,7 @@ pub fn stab(
     axial: Option<bool>,
     normal: f64,
     querschnitt: Option<[f64; 5]>,
+    profildrehung: f64,
 ) -> (Matrix, Matrix, Vec<[f64; 12]>, Vec<[f64; 12]>) {
     let [ea, iy, iz, j, gmod] = if let Some([a, iy, iz, j, g]) = querschnitt {
         [em * a, iy, iz, j, g]
@@ -29,7 +30,7 @@ pub fn stab(
     };
     let delta = abzug(b, a);
     let laenge = norm(delta);
-    let t = crate::stabschnitt::achsen(delta);
+    let t = crate::stabschnitt::gedreht(delta, profildrehung);
     let mut k = vec![vec![0.; 12]; 12];
     for (i, c) in [(0, ea / laenge), (3, gmod * j / laenge)] {
         k[i][i] = c;
@@ -242,6 +243,7 @@ mod tests {
             None,
             0.,
             None,
+            0.,
         );
         for m in [
             k,

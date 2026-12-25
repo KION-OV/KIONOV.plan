@@ -140,6 +140,10 @@ pub struct Körper {
     pub g_gpa: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stahlprofil: Option<crate::stahlbau::Profil>,
+    /// STR-11 · Drehung des Querschnitts um die Stabachse in Grad, nur bei
+    /// lotrechten geraden Stäben. b und h gelten in den gedrehten Achsen.
+    #[serde(default, skip_serializing_if = "crate::bilanz::ungedreht")]
+    pub profildrehung: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beton_gurt: Option<crate::betontraeger::Gurt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -269,6 +273,41 @@ impl Körper {
         Ok([a, iy, iz, j, g])
     }
 
+    /// STR-11 · Lokale Achsen für die Stabrichtung `d` samt Profildrehung.
+    pub fn stabachsen(&self, d: Punkt) -> [Punkt; 3] {
+        crate::stabschnitt::gedreht(d, self.profildrehung)
+    }
+    /// STR-11 · Zusatz für Maßangaben, leer ohne Drehung.
+    pub(crate) fn drehtext(&self) -> String {
+        if self.profildrehung == 0. {
+            String::new()
+        } else {
+            format!(" · um {:.1}° gedreht", self.profildrehung).replace('.', ",")
+        }
+    }
+    /// STR-11 · PLAN dreht nur Stützen. Trägernachweise setzen Lasten in der
+    /// Stegebene voraus, deshalb bleibt die Drehung lotrechten Stäben vorbehalten.
+    fn drehung_pruefen(&self) -> R<()> {
+        if self.profildrehung == 0. {
+            return Ok(());
+        }
+        let lotrecht = self.punkte.is_some_and(|[a, b]| {
+            let [x, y, z] = minus(b, a);
+            x.hypot(y) <= 1e-6 * z.abs()
+        });
+        if !self.profildrehung.is_finite()
+            || self.profildrehung.abs() > 180.
+            || self.flaeche
+            || self.bogen.is_some()
+            || !lotrecht
+        {
+            return Err(format!(
+                "{} · Profildrehung bis 180° nur für lotrechte, gerade Stäbe",
+                self.id
+            ));
+        }
+        Ok(())
+    }
     pub fn grenzen(&self) -> Option<[Punkt; 2]> {
         if self.kontur.is_empty() {
             return self.punkte;
@@ -352,6 +391,7 @@ impl System {
             }
             // STR-11 · Ein Walzprofil aus PLAN nie als Vollrechteck rechnen.
             k.stahlprofil = q.querschnitt.as_ref().and_then(|q| q.stahlprofil());
+            k.profildrehung = q.querschnitt.as_ref().map_or(0., |q| q.drehung);
             for l in &q.lasten {
                 let f = match l.betrag {
                     Lastwert::PunktKn(_) => {
@@ -589,6 +629,7 @@ impl System {
     }
     pub fn netz(&self, p: &Plan) -> R<Netz> {
         self.modell(p, None)?;
+        self.teile.iter().try_for_each(Körper::drehung_pruefen)?;
         if let Some(a) = &self.lastansatz {
             a.pruefen(self, p)?;
         }
@@ -1022,6 +1063,9 @@ impl System {
             }
             m.material
                 .insert(t.id.clone(), [t.e_gpa * 1e6, t.nu.unwrap()]);
+            if t.profildrehung != 0. {
+                m.profildrehung.insert(t.id.clone(), t.profildrehung);
+            }
             if !t.flaeche && (!t.kontur.is_empty() || !t.aussparungen.is_empty()) {
                 return Err(format!("{} · Flächenränder an Stabachse", t.id));
             }
@@ -1100,7 +1144,7 @@ impl System {
                         t.id
                     ));
                 }
-                achsen.insert(&t.id, crate::stabschnitt::achsen(d));
+                achsen.insert(&t.id, t.stabachsen(d));
                 let mut schnitt = vec![0., 1.];
                 {
                     schnitt.extend(

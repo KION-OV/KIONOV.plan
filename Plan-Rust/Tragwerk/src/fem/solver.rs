@@ -258,6 +258,7 @@ fn assemblieren(
             z.axial.get(&i).copied(),
             z.normal.get(&i).copied().unwrap_or_default(),
             m.querschnitte.get(id).copied(),
+            m.profildrehung.get(id).copied().unwrap_or_default(),
         );
         let nr: Vec<usize> = [*a, *b]
             .into_iter()

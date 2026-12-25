@@ -154,7 +154,7 @@ impl Modell {
                     .clone();
                 let [a, b] = t.punkte.ok_or("Stabachse fehlt")?;
                 let dx = minus(b, a);
-                let ax = stabschnitt::achsen(dx);
+                let ax = t.stabachsen(dx);
                 if !(0.0..=norm(dx)).contains(&q.station) {
                     return Err("Schnittstelle außerhalb der Achse".into());
                 }

@@ -307,10 +307,6 @@ fn herkunft_nur_ueber_eine_abfrage() {
             continue;
         }
         for (i, zeile) in fs::read_to_string(&d).unwrap().lines().enumerate() {
-            // Wer Datei und Speicherbild zusammen prüft, kennt beide Wege.
-            if zeile.contains("bild.is_") {
-                continue;
-            }
             for muster in ["p.pfad.is_", "plan.pfad.is_"] {
                 let direkt = zeile
                     .match_indices(muster)
@@ -322,4 +318,37 @@ fn herkunft_nur_ueber_eine_abfrage() {
         }
     }
     assert!(treffer.is_empty(), "{treffer:?}");
+}
+
+/// Die Projektseite nennt Bauteile, die nicht im Tragwerk ankommen.
+#[test]
+fn nicht_uebernommene_bauteile_auf_der_projektseite() {
+    let paar = Paar::neu();
+    let sichtbar = |p: &Plan, t: &str| {
+        let texte = texte(|ui| {
+            crate::auswertung::zeigen(ui, p);
+        });
+        texte.iter().any(|x| x.contains(t))
+    };
+    for p in paar.beide() {
+        let mut p = p.clone();
+        p.meldungen.clear();
+        assert!(sichtbar(&p, "Alle Tragwerksbauteile sind übernommen."));
+        p.meldungen.push(crate::Meldung {
+            kennung: "fundament/3".into(),
+            titel: "Einzelfundament F-03".into(),
+            grund: "Im Tragwerk nicht hinterlegt".into(),
+        });
+        for t in [
+            "1 Eintrag · fehlen",
+            "Einzelfundament F-03",
+            "Im Tragwerk nicht hinterlegt · fundament/3",
+        ] {
+            assert!(sichtbar(&p, t), "{t}");
+        }
+        assert!(!sichtbar(&p, "Alle Tragwerksbauteile"));
+    }
+    for p in fremde(paar.beide()[1]) {
+        assert!(!sichtbar(&p, "Nicht aus PLAN übernommen"));
+    }
 }

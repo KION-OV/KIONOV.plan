@@ -104,7 +104,7 @@ fn gelesen(p: &Plan) -> &Bezug {
 }
 /// STR-13 · Ein gesicherter Stand ohne Modell. Er dient nur dem Vergleich.
 fn ohne_modell(p: &Plan) -> bool {
-    !p.bezug.beispiel && !p.lokal() && p.pfad.is_none() && p.bild.is_none()
+    !p.bezug.beispiel && !p.lokal() && !p.aus_plan()
 }
 impl<T> Akte<T> {
     fn passt(&self, p: &Plan, prefix: &str) -> R<()> {
@@ -430,7 +430,7 @@ pub fn holzteil(s: &System, id: &str, p: &holzwerk::Plan) -> R<holzwerk::Teil> {
         t.material.clone(),
         [l * 1000., t.b * 1000., t.h * 1000.],
         start,
-        crate::stabschnitt::achsen(delta),
+        t.stabachsen(delta),
     )
 }
 pub fn pruefen(p: &Plan, s: &Stand) -> R<()> {

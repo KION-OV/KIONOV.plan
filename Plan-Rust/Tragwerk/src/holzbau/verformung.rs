@@ -159,8 +159,7 @@ fn abgleich(
     for a in seg {
         let b = crate::fem::biegelinie::Linie::neu(m, f, i, a.element)
             .ok_or("Holz · unvollständiges FEM-Biegefeld oder unverträgliche Elementenden.")?;
-        let (u, w, ..) = m.staebe[a.element];
-        let ex = crate::stabschnitt::achsen(crate::system::minus(m.punkte[w], m.punkte[u]));
+        let ex = m.stabachsen(a.element);
         linien.push((Pol(b.lokal(ex[richtung + 1])), b.laenge));
     }
     let &(a, dx) = linien.first().ok_or("Biegefeld ohne Element.")?;

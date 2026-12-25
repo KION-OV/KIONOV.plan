@@ -188,7 +188,7 @@ pub(super) fn neu(m: &Netz, a: &fem::Fall, b: &fem::Fall, k: usize) -> R<Effekt>
                 id,
                 xyz: xyz(r as f64),
                 side: if r == 0 { "right" } else { "left" },
-                axes: Some(crate::stabschnitt::achsen(d)),
+                axes: Some(m.stabachsen(i)),
             };
             for (j, &name) in ["N", "Vy", "Vz", "Mt", "My", "Mz"].iter().enumerate() {
                 e.wert(ort, name, if j < 3 { "kN" } else { "kNm" }, &g, &h, j);

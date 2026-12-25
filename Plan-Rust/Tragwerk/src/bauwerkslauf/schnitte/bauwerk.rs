@@ -187,7 +187,7 @@ impl Ebene {
                 let last = transport(mal(q, laenge), [0.; 3], schwerpunkt);
                 summe(&mut external, last);
                 if teilt {
-                    let basis = crate::stabschnitt::achsen(minus(m.punkte[*b], m.punkte[*a]));
+                    let basis = m.stabachsen(i);
                     let kraft = |o: usize| {
                         std::array::from_fn(|j| {
                             (0..3)

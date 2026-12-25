@@ -82,6 +82,7 @@ fn geometrie(a: &Körper, b: &Körper) -> bool {
         || a.loecher != b.loecher
         || a.aussparungen != b.aussparungen
         || a.stahlprofil != b.stahlprofil
+        || a.profildrehung != b.profildrehung
         || a.kaltprofil != b.kaltprofil
         || a.beton_gurt != b.beton_gurt
 }
@@ -89,7 +90,7 @@ fn mass(t: &Körper) -> String {
     let l = if t.flaeche {
         format!("d {:.4} m", t.b)
     } else {
-        format!("{:.4} × {:.4} m", t.b, t.h)
+        format!("{:.4} × {:.4} m{}", t.b, t.h, t.drehtext())
     };
     let p = t
         .grenzen()

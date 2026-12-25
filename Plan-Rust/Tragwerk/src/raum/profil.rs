@@ -162,11 +162,12 @@ impl Szene {
         &mut self,
         a: Punkt,
         b: Punkt,
+        drehung: f64,
         p: &Profil,
         c: Rgb,
         id: u32,
     ) -> Result<(), String> {
-        let [_, y, z] = crate::stabschnitt::achsen(minus(b, a));
+        let [_, y, z] = crate::stabschnitt::gedreht(minus(b, a), drehung);
         let offset = |[i, j]: Paar| plus(mal(y, i), mal(z, j));
         let v = p.ringe.iter().flatten().copied().collect::<Vec<_>>();
         let mut n = 0;
@@ -237,7 +238,7 @@ mod tests {
             let soll = t.stahlprofil.as_ref().unwrap().fem(t.b, t.h).unwrap()[0];
             assert!((a / soll - 1.).abs() < 0.001, "{} · {a} / {soll}", p.name);
             let mut z = Szene::default();
-            z.profil([1., 2., 3.], [1., 2., 6.], &p, [5, 6, 7], 1)
+            z.profil([1., 2., 3.], [1., 2., 6.], 0., &p, [5, 6, 7], 1)
                 .unwrap();
             let kappe = z
                 .flaechen
