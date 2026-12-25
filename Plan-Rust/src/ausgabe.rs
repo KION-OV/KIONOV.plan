@@ -38,12 +38,20 @@ impl Default for Meta {
         }
     }
 }
+/// Kennung aus Uhrzeit und Prozess. Die Uhr steht zwischen zwei Aufrufen
+/// manchmal still, deshalb ist die Zeit hier immer größer als die vorige.
 pub fn uid() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     use std::time::{SystemTime, UNIX_EPOCH};
-    let t = SystemTime::now()
+    static ZULETZT: AtomicU64 = AtomicU64::new(0);
+    let jetzt = SystemTime::now()
         .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos() as u64;
+    let vorher = ZULETZT
+        .fetch_update(Relaxed, Relaxed, |v| Some(jetzt.max(v + 1)))
         .unwrap_or_default();
-    format!("K-{:x}-{:x}", t.as_nanos(), std::process::id())
+    format!("K-{:x}-{:x}", jetzt.max(vorher + 1), std::process::id())
 }
 pub(crate) fn calendar() -> String {
     // Windows-Systemdatum am Rechner, ohne Netzwerk.
@@ -296,6 +304,15 @@ pub fn save_folder(parent: &Path, key: &str, files: Files) -> Result<PathBuf, St
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn kennungen_sind_auch_gleichzeitig_eindeutig() {
+        let faeden: Vec<_> = (0..8)
+            .map(|_| std::thread::spawn(|| (0..5000).map(|_| uid()).collect::<Vec<_>>()))
+            .collect();
+        let alle: Vec<String> = faeden.into_iter().flat_map(|f| f.join().unwrap()).collect();
+        let verschieden: std::collections::BTreeSet<_> = alle.iter().collect();
+        assert_eq!((alle.len(), verschieden.len()), (40_000, 40_000));
+    }
     #[test]
     fn dates_and_names() {
         assert!(!date_ok("2026-02-29"));
