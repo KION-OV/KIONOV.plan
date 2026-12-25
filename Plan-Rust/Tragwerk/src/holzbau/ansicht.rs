@@ -375,13 +375,47 @@ fn stabilitaet(ui: &mut Ui, v: &mut Eingabe, t: &Körper) {
     );
 }
 
-fn auflager(ui: &mut Ui, v: &mut Eingabe, t: &Körper) {
+/// Lauf und Stationen mit Holzanschluss für den Vorschlag der Auflager.
+type Quelle<'a> = Option<(&'a Netz, &'a Lauf, &'a [f64])>;
+
+fn auflager(ui: &mut Ui, v: &mut Eingabe, t: &Körper, quelle: Quelle) {
     ui.label("Die Richtung bezeichnet die Kraft auf das Holz. Ein direktes Lager verwendet die zugehörige FEM-Reaktion. Bei einer konzentrierten Krafteinleitung wird der Querkraftsprung am Knoten verwendet.");
+    if v.kontakte.is_empty() {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            "Ohne Kontakt wird kein örtlicher Querdruck nachgewiesen. Die übrigen Nachweise laufen weiter.",
+        );
+    }
     text(
         ui,
-        "Lagerungsnachweis und gegebenenfalls Grund für fehlenden Querdruck",
+        "Beleg zur Lagerung · mit Kontakten erforderlich",
         &mut v.auflagerbeleg,
     );
+    let meldung = ui.id().with("vorschlag");
+    match quelle {
+        Some((m, l, besetzt)) => {
+            if ui.button("Auflager aus dem Lauf vorschlagen").clicked() {
+                let text = match auflager::vorschlagen(v, t, m, l, besetzt) {
+                    Ok(neu) if neu.is_empty() => {
+                        "Kein weiteres Auflager mit Kraft quer zur Faser gefunden. Stabenden mit Holzanschluss sind ausgenommen.".to_string()
+                    }
+                    Ok(neu) => {
+                        let n = neu.len();
+                        v.kontakte.extend(neu);
+                        format!("{n} vorgeschlagen. Kontaktbreite prüfen, Auflagerlänge, Abstände und Beleg ergänzen. Nicht zutreffende Kontakte entfernen.")
+                    }
+                    Err(e) => e,
+                };
+                ui.data_mut(|d| d.insert_temp(meldung, text));
+            }
+        }
+        None => {
+            ui.small("Mit einem gerechneten Gesamtmodell lassen sich die Auflager vorschlagen.");
+        }
+    }
+    if let Some(text) = ui.data(|d| d.get_temp::<String>(meldung)) {
+        ui.small(text);
+    }
     let mut loeschen = None;
     for (i, k) in v.kontakte.iter_mut().enumerate() {
         ui.push_id(i,|ui|{
@@ -524,7 +558,14 @@ fn verformungen(ui: &mut Ui, v: &mut Eingabe, t: &Körper) {
     }
 }
 
-fn eingabe(ui: &mut Ui, v: &mut Eingabe, s: &System, t: &Körper) {
+fn eingabe(
+    ui: &mut Ui,
+    v: &mut Eingabe,
+    s: &System,
+    t: &Körper,
+    quelle: Quelle,
+    zum_querdruck: bool,
+) {
     let Some(n) = &s.norm else {
         ui.colored_label(
             ui.visuals().warn_fg_color,
@@ -569,9 +610,13 @@ fn eingabe(ui: &mut Ui, v: &mut Eingabe, s: &System, t: &Körper) {
     egui::CollapsingHeader::new("Knicken und Kippen")
         .default_open(auf)
         .show(ui, |ui| stabilitaet(ui, v, t));
-    egui::CollapsingHeader::new("Querdruck und Lagerkräfte")
+    let bereich = egui::CollapsingHeader::new("Querdruck und Lagerkräfte")
         .default_open(auf)
-        .show(ui, |ui| auflager(ui, v, t));
+        .open(zum_querdruck.then_some(true))
+        .show(ui, |ui| auflager(ui, v, t, quelle));
+    if zum_querdruck {
+        bereich.header_response.scroll_to_me(Some(egui::Align::TOP));
+    }
     egui::CollapsingHeader::new("Durchbiegung und Kriechen")
         .default_open(auf)
         .show(ui, |ui| verformungen(ui, v, t));
@@ -760,7 +805,9 @@ fn gzg(ui: &mut Ui, z: &Gzg) {
         }
     }
 }
-fn ergebnisse(ui: &mut Ui, e: &Ergebnis) {
+/// `true`, wenn von der Warnung zur Eingabe der Auflager gewechselt wird.
+fn ergebnisse(ui: &mut Ui, e: &Ergebnis) -> bool {
+    let mut zum_querdruck = false;
     ui.separator();
     ui.heading("Schnitt- und Feldnachweise");
     if e.ueberschritten.is_empty() {
@@ -772,6 +819,9 @@ fn ergebnisse(ui: &mut Ui, e: &Ergebnis) {
     }
     for a in &e.offen {
         ui.colored_label(ui.visuals().warn_fg_color, a);
+        if a.starts_with(OHNE_QUERDRUCK) {
+            zum_querdruck |= ui.button("Querdruck nachweisen").clicked();
+        }
     }
     ui.label(UMFANG);
     let g = &e.querschnitt;
@@ -813,11 +863,14 @@ fn ergebnisse(ui: &mut Ui, e: &Ergebnis) {
             .default_open(i == 0)
             .show(ui, |ui| gzg(ui, z));
     }
+    zum_querdruck
 }
 
 #[derive(Default)]
 pub struct Sicht {
     id: String,
+    /// Öffnet im nächsten Bild den Abschnitt mit den Auflagern.
+    zum_querdruck: bool,
     letzte_wahl: Option<String>,
     cache: Option<(String, R<Ergebnis>)>,
 }
@@ -827,11 +880,13 @@ impl Sicht {
         self.letzte_wahl = Some(id.into());
         self.cache = None;
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn zeigen(
         &mut self,
         ui: &mut Ui,
         s: &System,
         liste: &mut Liste,
+        anschluesse: &crate::holzanschluss::Liste,
         wahl: Option<&str>,
         run: &str,
         fem: Option<(&Netz, &Lauf)>,
@@ -940,7 +995,18 @@ impl Sicht {
         let Some(v) = liste.get_mut(&self.id) else {
             return;
         };
-        ui.push_id(("holz", &self.id), |ui| eingabe(ui, v, s, t));
+        let zum_querdruck = std::mem::take(&mut self.zum_querdruck);
+        let besetzt = anschluesse
+            .values()
+            .filter(|a| a.stabkennung() == t.id)
+            .map(|a| a.station_m(laenge(t)))
+            .collect::<Vec<_>>();
+        let quelle = fem
+            .filter(|_| s.bestaetigt == run && !run.is_empty())
+            .map(|(m, l)| (m, l, besetzt.as_slice()));
+        ui.push_id(("holz", &self.id), |ui| {
+            eingabe(ui, v, s, t, quelle, zum_querdruck)
+        });
         let key = v.schluessel(run, &self.id);
         if key != v.bestaetigt {
             self.cache = None;
@@ -978,7 +1044,12 @@ impl Sicht {
                 ui.colored_label(ui.visuals().warn_fg_color, e);
             }
             Ok(e) => {
-                ui.push_id(("holz-ergebnis", &self.id), |ui| ergebnisse(ui, e));
+                self.zum_querdruck = ui
+                    .push_id(("holz-ergebnis", &self.id), |ui| ergebnisse(ui, e))
+                    .inner;
+                if self.zum_querdruck {
+                    ui.ctx().request_repaint();
+                }
             }
         }
     }

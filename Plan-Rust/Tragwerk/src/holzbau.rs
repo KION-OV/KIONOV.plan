@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 mod ansicht;
+mod auflager;
 #[path = "holzdecke/basis.rs"]
 pub(crate) mod decke;
 #[path = "holzdetails/basis.rs"]
@@ -586,8 +587,11 @@ impl Eingabe {
         {
             return Err("Knicklängen um y und z, Kipphalterung oder wirksame Länge und deren Herleitung angeben.".into());
         }
-        if self.kontakte.len() > 256 || !beleg(&self.auflagerbeleg) {
-            return Err("Die Lagerung und gegebenenfalls den Verzicht auf örtlichen Querdruck mit einem Beleg erläutern.".into());
+        // STR-07: Ohne Kontakte bleibt der Querdruck eine sichtbare Warnung.
+        if self.kontakte.len() > 256 || !self.kontakte.is_empty() && !beleg(&self.auflagerbeleg) {
+            return Err(
+                "Die Lagerung zu den eingetragenen Kontakten mit einem Beleg erläutern.".into(),
+            );
         }
         let profil = Profil::neu(t);
         let mut namen = BTreeSet::new();
@@ -630,6 +634,8 @@ impl Eingabe {
         Ok((profil, p))
     }
 }
+/// Beginn der Warnung, solange kein Kontakt eingetragen ist.
+const OHNE_QUERDRUCK: &str = "Kein örtlicher Querdruck ausgewertet";
 #[derive(Serialize)]
 struct Ergebnis {
     stand: String,
@@ -692,7 +698,14 @@ fn nachweisen(
         offen.insert("Österreichische Eingabewerte und Ergänzungen anhand des projektspezifischen Normenstands fachlich prüfen.".into());
     }
     if v.kontakte.is_empty() {
-        offen.insert("Kein örtlicher Querdruck ausgewertet. Lagerungsbeleg prüfen.".into());
+        offen.insert(format!(
+            "{OHNE_QUERDRUCK}. {}",
+            if beleg(&v.auflagerbeleg) {
+                "Lagerungsbeleg prüfen."
+            } else {
+                "Auflager eintragen oder die Auflagerpressung gesondert beurteilen."
+            }
+        ));
     }
     if !s.kombinationen.is_empty() {
         offen.insert(

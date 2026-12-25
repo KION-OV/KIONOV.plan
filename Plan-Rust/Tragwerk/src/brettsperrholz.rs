@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod laminat;
 pub use laminat::Aufbau;
 use laminat::{Lage, Modell, Schnitt};
+mod auflager;
 mod bild;
 mod gebrauch;
 mod lauf;
@@ -106,6 +107,10 @@ struct Platte {
     detail: String,
     masse: String,
     gzg: Grenzen,
+    /// STR-07: Pressflächen an Linienlagern. Fehlt die Angabe, ist sie im
+    /// Prüfwert nicht enthalten. Bisherige Stände bleiben dadurch gültig.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    auflager: Vec<auflager::Pressung>,
     stand: String,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -456,6 +461,7 @@ impl Platte {
                 vorher = t;
             }
         }
+        auflager::pruefen(&self.auflager, id, s)?;
         Ok(a)
     }
 }
