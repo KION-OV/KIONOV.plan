@@ -22,14 +22,7 @@ pub(crate) struct Suche {
 pub(crate) fn hat(e: &Eingabe, id: &str) -> bool {
     e.traeger.iter().any(|x| x.id == id)
 }
-pub(crate) fn suchen(
-    e: &Eingabe,
-    s: &System,
-    id: &str,
-    run: &str,
-    m: &Netz,
-    l: &Lauf,
-) -> R<Suche> {
+pub(crate) fn suchen(e: &Eingabe, s: &System, id: &str, run: &str, m: &Netz, l: &Lauf) -> R<Suche> {
     let mut kopf = e.clone();
     kopf.traeger.retain(|x| x.id == id);
     let v = kopf.traeger.first().ok_or("Verbundträger fehlt.")?.clone();

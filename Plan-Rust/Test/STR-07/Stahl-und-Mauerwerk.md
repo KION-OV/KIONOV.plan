@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-07, Teil Stahl und Mauerwerk · nur synthetische Daten
 
-**Prüfstand:** Typprüfung mit Tests (`cargo check --tests`) am 25. Dezember 2026 fehlerfrei und ohne Warnungen. Die Tests sind geschrieben, aber noch nicht gelaufen. Den Lauf übernimmt die Koordination. Erst danach gelten die erwarteten Werte als bestätigt.
+**Prüfstand:** Typprüfung mit Tests (`cargo check --tests`) am 25. Dezember 2026 für Commit `8c5cd83` fehlerfrei und ohne Warnungen. Danach kamen der Umzugszweig aus STR-11 (`83a3750`) und reine Formatänderungen dazu. Dieser Stand ist noch nicht typgeprüft. Die Tests sind geschrieben, aber noch nicht gelaufen. Den Lauf übernimmt die Koordination. Erst danach gelten die erwarteten Werte als bestätigt.
 
 ## Was die Suche tut
 

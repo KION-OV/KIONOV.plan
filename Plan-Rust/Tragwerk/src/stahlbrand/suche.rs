@@ -30,9 +30,8 @@ impl<'a> Vorlage<'a> {
     /// Kriterium verletzt ist.
     pub fn pruefen(&self, neu: &Körper) -> R<Befund> {
         let v = self.v;
-        let gleich = neu.stahlprofil == self.alt.stahlprofil
-            && neu.b == self.alt.b
-            && neu.h == self.alt.h;
+        let gleich =
+            neu.stahlprofil == self.alt.stahlprofil && neu.b == self.alt.b && neu.h == self.alt.h;
         let lagerungen = || {
             v.szenarien
                 .iter()

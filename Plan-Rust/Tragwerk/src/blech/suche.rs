@@ -17,11 +17,7 @@ pub(crate) fn pruefen(
     m: &Netz,
     l: &Lauf,
 ) -> R<Befund> {
-    let mut v = e
-        .traeger
-        .get(&t.id)
-        .ok_or("Blechträger fehlt.")?
-        .clone();
+    let mut v = e.traeger.get(&t.id).ok_or("Blechträger fehlt.")?.clone();
     let g = stahl
         .get(&t.id)
         .ok_or("Stabbemessung zum Blechträger fehlt.")?

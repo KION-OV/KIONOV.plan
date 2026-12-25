@@ -137,9 +137,12 @@ impl Vorlage<'_> {
         for w in eigene.chain(&e.waende) {
             let belegt = positiv(w.t)
                 && positiv(w.fk)
-                && ![&w.stein, &w.moertel, &w.beleg].into_iter().any(|x| leer(x));
+                && ![&w.stein, &w.moertel, &w.beleg]
+                    .into_iter()
+                    .any(|x| leer(x));
             let gleich = |x: &Mauerwerk| {
-                x.einsetzen(&Wand::default()) == Mauerwerk { w: w.clone() }.einsetzen(&Wand::default())
+                x.einsetzen(&Wand::default())
+                    == Mauerwerk { w: w.clone() }.einsetzen(&Wand::default())
             };
             if belegt && !r.iter().any(gleich) {
                 r.push(Mauerwerk { w: w.clone() });
@@ -218,7 +221,9 @@ impl Vorlage<'_> {
             b.verletzt.extend(verletzt.into_iter().map(mit));
             b.offen.extend(vorab.into_iter().map(mit));
             if andere_dicke && w.wege.is_some() {
-                b.offen.insert(mit("Wegkontrolle nach dem Neulauf mit der neuen Wanddicke führen.".into()));
+                b.offen.insert(mit(
+                    "Wegkontrolle nach dem Neulauf mit der neuen Wanddicke führen.".into(),
+                ));
             }
             if n.emod != w.emod {
                 b.offen.insert(mit(format!("E-Modul der Modellwand auf {} MPa ändern und das Gebäude neu rechnen. Die Schnittgrößen gelten für das bisherige Mauerwerk.", mm(n.emod))));

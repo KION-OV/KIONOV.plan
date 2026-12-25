@@ -301,10 +301,7 @@ fn koerper(t: &Körper) -> Value {
 }
 fn profilangaben(alt: (&str, &Körper), neu: (&str, &Körper)) -> Vec<Angabe> {
     let mut r = vec![angabe("Profil", alt.0.into(), neu.0.into(), "", true)];
-    for (name, x, y) in [
-        ("Breite", alt.1.b, neu.1.b),
-        ("Höhe", alt.1.h, neu.1.h),
-    ] {
+    for (name, x, y) in [("Breite", alt.1.b, neu.1.b), ("Höhe", alt.1.h, neu.1.h)] {
         r.push(angabe(name, mm(x * 1000.), mm(y * 1000.), "mm", true));
     }
     r
@@ -324,10 +321,7 @@ fn stab(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
         .get(&t.id)
         .map(|v| stahlbrand::suche::Vorlage::neu(v, &s.system, t, a.netz, a.lauf))
         .transpose()?;
-    let blech = s
-        .blech
-        .as_ref()
-        .filter(|e| e.traeger.contains_key(&t.id));
+    let blech = s.blech.as_ref().filter(|e| e.traeger.contains_key(&t.id));
     let mut v = Vorschlag {
         bauteil: t.id.clone(),
         nachweis: STAHL,
@@ -337,13 +331,17 @@ fn stab(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
     v.quellen.push(NEULAUF.into());
     if brand.is_none() {
         if verlangt(a, t, BRAND) {
-            v.offen.push("Der Nachweisplan verlangt den Brandnachweis. Brandangaben für diesen Stab fehlen.".into());
+            v.offen.push(
+                "Der Nachweisplan verlangt den Brandnachweis. Brandangaben für diesen Stab fehlen."
+                    .into(),
+            );
         } else {
             v.quellen.push("Nicht enthalten · Brand. Für dieses Bauteil liegt weder eine Brandangabe noch eine Prüfpflicht vor.".into());
         }
     }
     if blech.is_none() && verlangt(a, t, BLECH) {
-        v.offen.push("Der Nachweisplan verlangt den Blechträgernachweis. Angaben dazu fehlen.".into());
+        v.offen
+            .push("Der Nachweisplan verlangt den Blechträgernachweis. Angaben dazu fehlen.".into());
     }
     let jetzt = reihe.jetzt.clone();
     let auswahl = kleinster(
@@ -395,12 +393,10 @@ fn anschluesse(a: &Auftrag, t: &Körper, mut stab: Vorschlag) -> R<Vorschlag> {
         ..Default::default()
     };
     let fuss = match &s.stuetzenfuss {
-        Some(e) => {
-            match stuetzenfuss::suche::suchen(e, &s.system, t, a.run, a.netz, a.lauf) {
-                Ok(x) => x,
-                Err(x) => return Ok(Vorschlag::offen(t, FUSS, x)),
-            }
-        }
+        Some(e) => match stuetzenfuss::suche::suchen(e, &s.system, t, a.run, a.netz, a.lauf) {
+            Ok(x) => x,
+            Err(x) => return Ok(Vorschlag::offen(t, FUSS, x)),
+        },
         None => None,
     };
     if fuss.is_none() && verlangt(a, t, FUSS) {
@@ -416,13 +412,7 @@ fn anschluesse(a: &Auftrag, t: &Körper, mut stab: Vorschlag) -> R<Vorschlag> {
         let k = f.auswahl.eintragen(&mut v, "Stützenfuß");
         if let Some((k, eingabe)) = k {
             v.angaben = vec![
-                angabe(
-                    "Fußplatte",
-                    mm(f.jetzt.t_mm()),
-                    mm(k.t_mm()),
-                    "mm",
-                    false,
-                ),
+                angabe("Fußplatte", mm(f.jetzt.t_mm()), mm(k.t_mm()), "mm", false),
                 angabe(
                     "Ankerbolzen",
                     f.jetzt.anker().into(),
@@ -610,7 +600,9 @@ fn leichtmetall(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
         .ok_or("Aluminium-Angaben fehlen. Legierung, Zeugnis, Knicklängen, Verformungsgrenzen und Belege ergänzen.")?;
     let form = |x: &Körper| x.stahlprofil.as_ref().map(stahlbau::reihe::form);
     if t.stahlprofil.is_none() {
-        return Err("Am Aluminiumstab fehlt das Profil. Form und Maße unter Bauteile wählen.".into());
+        return Err(
+            "Am Aluminiumstab fehlt das Profil. Form und Maße unter Bauteile wählen.".into(),
+        );
     }
     let profile = modellprofile(a, t, |x| form(x) == form(t), reihe::bezeichnung);
     Ok(aus_modell(
@@ -642,7 +634,11 @@ fn kaltgeformt(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
         n
     };
     // U- und C-Form bleiben getrennt, weil sich die Anschlüsse unterscheiden.
-    let lippe = |x: &Körper| x.kaltprofil.as_ref().map(|p| (p.lippe_mm > 0., p.gespiegelt));
+    let lippe = |x: &Körper| {
+        x.kaltprofil
+            .as_ref()
+            .map(|p| (p.lippe_mm > 0., p.gespiegelt))
+    };
     let profile = modellprofile(a, t, |x| lippe(x) == lippe(t), name);
     Ok(aus_modell(
         a,

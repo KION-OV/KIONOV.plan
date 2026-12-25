@@ -68,7 +68,9 @@ impl<'a> Vorlage<'a> {
             } else if let Some(j) = GZG.iter().position(|&a| a == familie) {
                 vorhanden[j] = true;
                 let f = l.faelle.get(i).ok_or("Lastfall fehlt im Rechenlauf.")?;
-                wege.push(Gebrauch::pruefen(&modell, alt, m, f, &c, familie, &v.gzg[j])?);
+                wege.push(Gebrauch::pruefen(
+                    &modell, alt, m, f, &c, familie, &v.gzg[j],
+                )?);
             }
         }
         if str_faelle.is_empty() {
@@ -104,9 +106,8 @@ impl<'a> Vorlage<'a> {
     /// Eingabe und Ergebnis für denselben Stab mit einem anderen Profil. Die
     /// Eingabe ist an `run` gebunden, weil hier neu gerechnet wird.
     pub fn pruefen(&self, neu: &Körper) -> R<(Eingabe, Befund)> {
-        let gleich = neu.stahlprofil == self.alt.stahlprofil
-            && neu.b == self.alt.b
-            && neu.h == self.alt.h;
+        let gleich =
+            neu.stahlprofil == self.alt.stahlprofil && neu.b == self.alt.b && neu.h == self.alt.h;
         let mut v = self.v.clone();
         if !gleich {
             for k in std::iter::once(&mut v.kippen).chain(v.je_fall.values_mut()) {

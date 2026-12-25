@@ -47,8 +47,7 @@ fn wand(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
     }
     let fehlt = "Mauerwerksangaben fehlen. Stein, Mörtel, Druckfestigkeit, Halterung, Schubwerte und Belege ergänzen.";
     let e = a.stand.mauerwerk.as_ref().ok_or(fehlt)?;
-    let vorlage =
-        suche::vorlage(e, &a.stand.system, t, a.run, a.netz, a.lauf)?.ok_or(fehlt)?;
+    let vorlage = suche::vorlage(e, &a.stand.system, t, a.run, a.netz, a.lauf)?.ok_or(fehlt)?;
     let mut v = Vorschlag {
         bauteil: t.id.clone(),
         nachweis: MAUERWERK,
@@ -59,11 +58,9 @@ fn wand(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
         ],
         ..Default::default()
     };
-    let auswahl = kleinster(
-        vorlage.kandidaten(e),
-        suche::Mauerwerk::name,
-        |k| vorlage.pruefen(k).map(|(e, b)| (json!(e), b)),
-    );
+    let auswahl = kleinster(vorlage.kandidaten(e), suche::Mauerwerk::name, |k| {
+        vorlage.pruefen(k).map(|(e, b)| (json!(e), b))
+    });
     let Some((k, eingabe)) = auswahl.eintragen(&mut v, "Mauerwerk") else {
         v.offen.push(
             "Weitere Kombination aus Dicke, Stein und Mörtel mit Beleg im Mauerwerksnachweis eintragen.".into(),
