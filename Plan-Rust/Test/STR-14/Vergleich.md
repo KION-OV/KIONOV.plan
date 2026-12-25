@@ -64,7 +64,15 @@ Ein Fall gilt nur dann als gleich, wenn alle Punkte zutreffen:
 - Jede Zahl, jeder Text und jedes Feld stimmt überein. Zahlen werden ohne Toleranz verglichen, auch `0` und `-0` gelten als verschieden.
 - Der Nachweis des Fachs steht im Ergebnis. Beim Referenzhaus sind es außerdem zwölf Lastfälle.
 
-Die Liste zugelassener Abweichungen in [Faelle.json](Faelle.json) ist leer. Nach Durchsicht des Quelltexts stehen Programmname und Version nicht in den Rechendaten. Eine Ausnahme braucht Fall, Pfad, beide Werte und einen Grund. Kommt sie nicht mehr vor, meldet das Werkzeug einen Fehler.
+[Faelle.json](Faelle.json) nennt jeden zugelassenen Unterschied einzeln:
+
+| Liste | Zulässig ist | Stand |
+| --- | --- | --- |
+| `ausnahmen` | ein Wert in einem Fall, mit Pfad, beiden Werten und Grund | leer |
+| `neueFelder` | ein Text an genau einem Pfad, den STRUCT nicht kennt, mit Grund und Quelle | `/caseMethod` |
+| `ablehnungen` | eine Absage des Tragwerks mit genau dieser Meldung, während STRUCT rechnet, mit Grund und Quelle | Referenzhaus DE und AT |
+
+Eine Zahl an der Stelle eines neuen Textfelds ist ein Fehler. Das gilt auch für jedes andere zusätzliche oder fehlende Feld. Erwartete Ablehnungen zählen getrennt und nie als gleich. Trifft ein Eintrag nicht mehr zu, meldet das Werkzeug ebenfalls einen Fehler. Den reinen Umzugsstand `86802bf` vergleicht man deshalb mit dem Werkzeug aus `ba6e7d2`.
 
 **Sperren beachten.** Ein Fach kann statt eines Ergebnisses einen Grund nennen, etwa weil eine Bestätigung zu einem älteren Rechenstand gehört. Sind beide Programme gleich gesperrt, ist der Fall gleich, das Fach aber nicht oder nur zum Teil gerechnet. Das Werkzeug zählt solche Fälle und nennt die Gründe.
 
@@ -103,7 +111,7 @@ Verglichen wurden 1 931 360 Zahlen ohne Toleranz. Die übrigen 435 370 des erste
 | 51 Fälle: das zweite Gebäude und alle Fachentwürfe | `caseMethod` fehlt in STRUCT, im Tragwerk steht etwa „12 Fälle einzeln direkt gelöst“ | STR-04 (`ab0e7d3`) nennt das Rechenverfahren in den Rechendaten und im Bericht | Zusätzliche Angabe. Ohne dieses Feld stimmen die Ausgaben überein. |
 | Referenzhaus DE und AT | „koerper/K-18f178d8761ddfa4-278c-518 fehlt in der Bilanz“ | STR-11 liest vier weitere Teile, der Entwurf kennt sie nicht | Erwartet, siehe [Referenzhaus](#referenzhaus-im-zusammengeführten-stand). |
 
-Das Werkzeug meldet diese 53 Fälle weiter als Fehler und endet mit Rückgabewert 1. Es wurde nichts angepasst, auch die Liste zugelassener Abweichungen bleibt leer.
+Beide Unterschiede stehen namentlich in [Faelle.json](Faelle.json). Das Werkzeug meldet damit 56 gleiche Fälle, davon 51 mit dem zugelassenen Textfeld, zwei erwartete Ablehnungen und keinen Fehler. Am Rechenkern und an den Entwürfen wurde nichts angepasst.
 
 **Was der Lauf nicht zeigt.** Die Fälle berühren die neuen Verfahren nicht:
 
@@ -124,6 +132,7 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 
 - Typprüfung `-p tragwerk -p kionov-plan --tests` ohne Fehler. Fünf Warnungen zu ungenutztem Code liegen in Dateien von PLAN, die dieses Paket nicht ändert.
 - Selbsttest des Werkzeugs: Er erkennt geänderte, fehlende und zusätzliche Werte, vertauschte Typen und Abweichungen in der letzten Stelle.
+- Gegenprobe zu den zugelassenen Unterschieden mit den gespeicherten Ergebnissen aus `1470aed`: In sechs Fällen wurde je eine Stelle geändert, und alle sechs fielen auf. Geändert wurden eine Verschiebung in der letzten Stelle, `caseMethod` als Zahl, `caseMethod` an anderer Stelle, ein fehlendes `caseMethod`, ein weiteres Textfeld und ein gelöschtes Feld. Ohne Änderung meldet das Werkzeug keinen Fehler.
 - Probelauf des Werkzeugs mit einem Ersatzprogramm, das nichts rechnet: Eine künstliche Abweichung von 10⁻⁹ in einem Fall wurde gefunden.
 - Quelltextvergleich mit STRUCT `278eefb`: Außerhalb von Einstieg und Einbau weichen nur `app.rs`, `arbeit.rs`, `gebaeude.rs`, `kplan.rs`, `norm.rs` und `plan.rs` ab. In den Rechenverfahren wurde keine Änderung gefunden.
 
@@ -160,7 +169,7 @@ Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusamme
 
 ## Offen
 
-1. Die Tests zum Referenzhaus und zum Probelauf führt die Koordination aus. Ihr Ergebnis gehört nicht zu diesem Lauf. Ob `caseMethod` als zugelassene Abweichung eingetragen wird, ist noch zu entscheiden.
+1. Die Tests zum Referenzhaus und zum Probelauf führt die Koordination aus. Ihr Ergebnis gehört nicht zu diesem Lauf.
 2. Stahlprofile sind in den Fällen „Stahl“, „Stahlanschluss“ und „Blechträger“ bemessen. Für die sechs gesperrten Stellen braucht es keinen neuen Entwurf.
 3. Ohne eigenen Fall sind Kaltprofile, Holztafeln, Brettsperrholz, Lastmanager, Wind und Schnee, das Ersatzkraftverfahren, Linienlager und automatische Netzfolgen. Holztafeln und Brettsperrholz brauchen eine PLAN-Datei und lassen sich über `--faelle` ergänzen.
 4. Bewehrung und Holzwerk haben eigene Ergebnisse. Der Vergleich der Rechendaten erfasst sie nicht.

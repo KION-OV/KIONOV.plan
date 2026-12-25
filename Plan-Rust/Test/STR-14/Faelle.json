@@ -1,5 +1,12 @@
 {
   "ausnahmen": [],
+  "neueFelder": [
+    {"pfad": "/caseMethod", "grund": "Nennt das Rechenverfahren der Lastfälle in Worten.", "quelle": "STR-04, ab0e7d3"}
+  ],
+  "ablehnungen": [
+    {"fall": "Referenzhaus-DE", "meldung": "Error: \"koerper/K-18f178d8761ddfa4-278c-518 fehlt in der Bilanz\"", "grund": "Der Entwurf aus STRUCT kennt die vier freien Teile von Dach und Anbau nicht.", "quelle": "STR-11"},
+    {"fall": "Referenzhaus-AT", "meldung": "Error: \"koerper/K-18f178d8761ddfa4-278c-518 fehlt in der Bilanz\"", "grund": "Der Entwurf aus STRUCT kennt die vier freien Teile von Dach und Anbau nicht.", "quelle": "STR-11"}
+  ],
   "entwuerfe": [
     {"id": "Betontraeger-DE", "bereich": "Betonbau", "text": "Stahlbetonträger, EC2", "land": "DE", "entwurf": "Betontraeger-DE.json", "nachweis": "concreteBeamDesign"},
     {"id": "Betontraeger-AT", "bereich": "Betonbau", "text": "Stahlbetonträger, EC2", "land": "AT", "entwurf": "Betontraeger-AT.json", "nachweis": "concreteBeamDesign"},
