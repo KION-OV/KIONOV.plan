@@ -9,11 +9,14 @@
 //! | `deckung_<Strecke>` | Überdeckung erdverlegter Leitungen |
 //! | `decke_<Strecke>` | größtes Maß, um das eine Leitung in einer Decke liegt |
 //!
-//! Leitungen gegen Wände, Unterzüge und andere Gewerke prüft
-//! KIONOV.coordinate.
+//! Eine Decke zählt nur dort, wo die Leitungsachse über ihrem Grundriss liegt.
+//! Öffnungen und Lufträume in der Decke sind nicht abgezogen. Leitungen gegen
+//! Wände, Unterzüge und andere Gewerke prüft KIONOV.coordinate.
 use super::auswertung::{eintrag, Leitung};
 use super::*;
+use crate::kern::Pt;
 use crate::rechnung::{Ausgabe, Rechenmodell, Verfahren, Werte};
+use crate::teilgeschoss::innen;
 use crate::trinkwasser::block::{merke_angaben, merke_mass, pflicht, vor, Meldung, Stufe};
 use crate::trinkwasser::zahl;
 
@@ -25,7 +28,7 @@ const SOHLE: (&str, u32) = ("Sohlhöhen und Mindestgefälle", 1);
 const ANSCHLUSS: (&str, u32) = ("Höhe über der Kanalsohle", 1);
 const RUECKSTAU: (&str, u32) = ("Höhe über der Rückstauebene", 1);
 const DECKUNG: (&str, u32) = ("Überdeckung im Erdreich", 1);
-const DECKE: (&str, u32) = ("Leitung in der Decke", 1);
+const DECKE: (&str, u32) = ("Leitung in der Decke", 2);
 
 pub(super) const VERFAHREN: [Verfahren; 5] = [
     eintrag(SOHLE, sohle),
@@ -42,6 +45,44 @@ pub(crate) struct Decke {
     pub geschoss: String,
     pub unten: f64,
     pub oben: f64,
+    /// Plattenrand im Grundriss.
+    pub umriss: Vec<Pt>,
+}
+impl Decke {
+    /// Abschnitte einer geraden Leitung über dem Grundriss der Decke, als
+    /// Anteile ihrer Länge von 0 bis 1. Maßgebend ist die Achse. Berührt sie
+    /// den Rand nur in einem Punkt, zählt das nicht.
+    pub fn abschnitte(&self, a: Pt, b: Pt) -> Vec<(f64, f64)> {
+        let kreuz = |p: Pt, q: Pt| p.x * q.y - p.y * q.x;
+        let d = b - a;
+        let mut t = vec![0., 1.];
+        for (i, &p) in self.umriss.iter().enumerate() {
+            let q = self.umriss[(i + 1) % self.umriss.len()];
+            let e = q - p;
+            let nenner = kreuz(d, e);
+            // Eine Kante längs der Leitung teilt sie nicht. Ihre Nachbarn tun es.
+            if nenner.abs() > 1e-12 {
+                let s = kreuz(p - a, e) / nenner;
+                let u = kreuz(p - a, d) / nenner;
+                if s > 0. && s < 1. && (-1e-9..=1. + 1e-9).contains(&u) {
+                    t.push(s);
+                }
+            }
+        }
+        t.sort_by(f64::total_cmp);
+        let mut out: Vec<(f64, f64)> = Vec::new();
+        for x in t.windows(2) {
+            let (von, bis) = (x[0], x[1]);
+            if bis - von < 1e-9 || !innen(&self.umriss, a + d * ((von + bis) / 2.)) {
+                continue;
+            }
+            match out.last_mut() {
+                Some(l) if von - l.1 < 1e-9 => l.1 = bis,
+                _ => out.push((von, bis)),
+            }
+        }
+        out
+    }
 }
 pub(super) fn decken(b: &Book) -> Vec<Decke> {
     let Some(h) = &b.house else {
@@ -54,6 +95,7 @@ pub(super) fn decken(b: &Book) -> Vec<Decke> {
             geschoss: b.level_name(i),
             unten: oben - l.plate.depth(),
             oben,
+            umriss: l.plate.outline.clone(),
         });
     }
     out
@@ -170,21 +212,23 @@ fn deckung(w: &Werte) -> R<Ausgabe> {
 
 fn decke(w: &Werte) -> R<Ausgabe> {
     let nr = nummer(w, "strecke/")?;
-    let (a, b) = achse(w, &nr)?;
-    let (tief, hoch) = (a.min(b), a.max(b));
     let r = halb(w, &nr)?;
     let mut groesste = 0.;
     let mut wo = String::new();
-    for d in vor(w, "/unten").iter().filter(|d| d.starts_with("decke/")) {
-        let unten = w.get(&format!("{d}/unten"), "m")?;
-        let oben = w.get(&format!("{d}/oben"), "m")?;
+    for d in vor(w, "/von").iter().filter(|d| d.starts_with("decke/")) {
+        // decke/<Ebene>/<Abschnitt>
+        let platte = d.rsplit_once('/').ok_or("Bezug auf die Decke fehlt.")?.0;
+        let unten = w.get(&format!("{platte}/unten"), "m")?;
+        let oben = w.get(&format!("{platte}/oben"), "m")?;
+        let von = w.get(&format!("{d}/von"), "m")?;
+        let bis = w.get(&format!("{d}/bis"), "m")?;
         // Am tiefsten steckt das Rohr dort, wo seine Achse der Deckenmitte am
         // nächsten kommt.
-        let h = ((unten + oben) / 2.).clamp(tief, hoch);
+        let h = ((unten + oben) / 2.).clamp(von.min(bis), von.max(bis));
         let tiefe = (h + r).min(oben) - (h - r).max(unten);
         if tiefe > groesste {
             groesste = tiefe;
-            wo = d.trim_start_matches("decke/").to_string();
+            wo = platte.trim_start_matches("decke/").to_string();
         }
     }
     let mut out = Ausgabe::default();
@@ -213,6 +257,32 @@ impl Auswertung {
     fn vorgabe(&self, r: &mut Rechenmodell, ein: &mut Vec<String>, s: &Strang, key: &str) {
         let q = ("Höhen", Some(&s.hoehen), &HOEHEN);
         merke_angaben(r, ein, "hoehen", q, &[key]);
+    }
+
+    /// Decken, die die Leitung im Grundriss kreuzt, mit den Achshöhen an den
+    /// Enden jedes gemeinsamen Abschnitts.
+    fn deckenlage(&self, r: &mut Rechenmodell, ein: &mut Vec<String>, id: u32, l: &Leitung) {
+        let (a, b) = (&self.netz.punkte[&l.von], &self.netz.punkte[&l.nach]);
+        let hoehe = |t: f64| a.hoehe + (b.hoehe - a.hoehe) * t;
+        for (i, d) in self.decken.iter().enumerate() {
+            let abschnitte = d.abschnitte(a.ort, b.ort);
+            if abschnitte.is_empty() {
+                continue;
+            }
+            for (key, wert) in [("unten", d.unten), ("oben", d.oben)] {
+                let objekt = format!("Decke unter {}/{key}", d.geschoss);
+                let key = format!("decke/{i:03}/{key}");
+                merke_mass(r, ein, key, (wert, "m"), &objekt);
+            }
+            for (n, (von, bis)) in abschnitte.into_iter().enumerate() {
+                for (key, t) in [("von", von), ("bis", bis)] {
+                    let objekt = format!("Netzstrecke {id}/Achshöhe in Decke {i}, Abschnitt {n}");
+                    // Die Achshöhen gehören zur Leitung, nicht nur zur Decke.
+                    let key = format!("decke/{i:03}/{id}-{n}/{key}");
+                    merke_mass(r, ein, key, (hoehe(t), "m"), &objekt);
+                }
+            }
+        }
     }
 
     /// Schritte zu Sohle, Anschluss, Rückstau, Überdeckung und Decke.
@@ -251,15 +321,13 @@ impl Auswertung {
                 self.kennwerte(r, &mut ein, s, id, &keys);
                 let name = format!("deckung_{id}");
                 r.schritt(&name, DECKUNG, REGEL, ein, &[("ueberdeckung", "m")]);
-            } else if !self.decken.is_empty() {
-                self.kennwerte(r, &mut ein, s, id, &["aussen"]);
-                for (i, d) in self.decken.iter().enumerate() {
-                    for (key, wert) in [("unten", d.unten), ("oben", d.oben)] {
-                        let objekt = format!("Decke unter {}/{key}", d.geschoss);
-                        let key = format!("decke/{i:03}/{key}");
-                        merke_mass(r, &mut ein, key, (wert, "m"), &objekt);
-                    }
+            } else {
+                self.deckenlage(r, &mut ein, id, l);
+                // Ohne Decke über oder unter der Leitung ist nichts zu prüfen.
+                if !ein.iter().any(|k| k.starts_with("decke/")) {
+                    continue;
                 }
+                self.kennwerte(r, &mut ein, s, id, &["aussen"]);
                 r.schritt(
                     &format!("decke_{id}"),
                     DECKE,

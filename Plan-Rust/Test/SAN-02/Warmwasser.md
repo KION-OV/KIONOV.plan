@@ -1,6 +1,6 @@
 # SAN-02 · Warmwasser
 
-Stand vom 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.** Der Quelltext ist geschrieben, formatiert und gegengelesen. Übersetzt oder ausgeführt wurde er noch nicht. Die Handwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
+Stand vom 24. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `c2172ad` keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Handwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
 
 ## Umfang
 
@@ -51,7 +51,7 @@ Eine zweite Rechnung in Sekundenschritten kommt ohne die Ereignisse des Verfahre
 
 ## Tests
 
-14 Tests geschrieben, Lauf in der Koordination offen. Sie liegen in [`tests/warmwasser.rs`](../../src/trinkwasser/tests/warmwasser.rs) und decken Handrechnung, Volumenbilanz, Gegenprobe, Mitternacht, Grenzfälle, fehlende Angaben, abgewiesene Werte, Veralten nach einer Netzänderung, Speichern und Laden, alte Projekte ohne Warmwasser sowie die Bedienung mit Klicks ab.
+14 Tests geschrieben, Lauf offen. Sie liegen in [`tests/warmwasser.rs`](../../src/trinkwasser/tests/warmwasser.rs) und decken Handrechnung, Volumenbilanz, Gegenprobe, Mitternacht, Grenzfälle, fehlende Angaben, abgewiesene Werte, Veralten nach einer Netzänderung, Speichern und Laden, alte Projekte ohne Warmwasser sowie die Bedienung mit Klicks ab.
 
 ## Entscheidungen
 

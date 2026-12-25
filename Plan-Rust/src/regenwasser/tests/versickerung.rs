@@ -204,6 +204,68 @@ fn grundwasser_und_doppelte_zuordnung() {
     ));
 }
 
+/// Mulde ohne eigene Regenreihe. Sie nutzt die der Rückhaltung.
+pub(super) fn geteilt() -> Block {
+    let mut a = mulde();
+    a.posten.clear();
+    a.wahl.remove("ort");
+    a.wahl.remove("haeufigkeit");
+    a.wahl.insert("reihe".into(), "rueckhaltung".into());
+    a
+}
+#[test]
+fn regenreihe_der_rueckhaltung_gilt_fuer_beide() {
+    let mut b = haus(geteilt());
+    b.regenwasser.rueckhaltung = rueck();
+    let x = auswerten(&b, SICKER).unwrap();
+    // Dieselben Werte wie mit eigener Reihe, siehe `mulde_mit_regenreihe`.
+    near(wert(&x, "sicker-volumen.volumen"), 1.955448, 1e-9);
+    assert!(!meldet(&x, Stufe::Offen, ""), "{:?}", x.meldungen);
+    assert!(!meldet(&x, Stufe::Hinweis, "ungenutzt"));
+
+    // Eine Änderung bei der Rückhaltung trifft auch die Versickerung.
+    let mut s = Rechenstand::default();
+    s.uebernehme(grundlage(&b, SICKER).unwrap().0).unwrap();
+    s.rechne(&verfahren()).unwrap();
+    let mut neu = b.clone();
+    let zeile = &mut neu.regenwasser.rueckhaltung.posten[4];
+    zeile.werte.insert("spende".into(), 70.);
+    let betroffen = s.uebernehme(grundlage(&neu, SICKER).unwrap().0).unwrap();
+    assert!(betroffen.contains("sicker-dauer-004"));
+    assert!(!betroffen.contains("sicker-dauer-000"));
+    assert_eq!(s.wert("sicker-volumen.volumen"), None);
+
+    let text = String::from_utf8(dateien(&b)[0].1.clone()).unwrap();
+    assert!(text.contains("Regenreihe: wie bei der Rückhaltung"));
+    assert_eq!(text.matches("Ort der Regenreihe: Musterort").count(), 2);
+
+    // Eigene Zeilen bleiben erhalten, zählen aber nicht.
+    b.regenwasser.versickerung.posten = block(&[], &[(10., 900.)], &[]).posten;
+    let x = auswerten(&b, SICKER).unwrap();
+    near(wert(&x, "sicker-volumen.volumen"), 1.955448, 1e-9);
+    assert!(meldet(&x, Stufe::Hinweis, "bleiben ungenutzt"));
+    // Ohne Rückhaltung fehlt die Reihe, es wird nichts angenommen.
+    b.regenwasser.rueckhaltung = Block::default();
+    let x = auswerten(&b, SICKER).unwrap();
+    assert!(meldet(&x, Stufe::Offen, "Regenreihe fehlt"));
+    assert_eq!(x.wert("sicker-volumen.volumen"), None);
+    let wahl = &mut b.regenwasser.versickerung.wahl;
+    wahl.insert("reihe".into(), "nachbar".into());
+    assert!(b.regenwasser.pruefe().is_err());
+}
+
+/// Der Bericht gehört zum Projekt, nicht zu einem Leitungsnetz.
+#[test]
+fn bericht_auch_ohne_leitungsnetz() {
+    let b = haus(mulde());
+    let d = crate::kern::Doc::default();
+    let files = b.network.delivery(&d, &b).unwrap();
+    let namen: Vec<&str> = files.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(namen, ["Regenwasser.txt"]);
+    let leer = l_haus();
+    assert!(leer.network.delivery(&d, &leer).unwrap().is_empty());
+}
+
 #[test]
 fn neuer_kf_wert_macht_die_bemessung_veraltet() {
     let b = haus(mulde());

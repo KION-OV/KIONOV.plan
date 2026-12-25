@@ -452,4 +452,15 @@ fn versickerung_im_arbeitsbereich() {
     t.ruhe();
     t.finden("Erforderliches Muldenvolumen ungeklärt");
     t.finden("Vorbemessung mit offenen Angaben");
+    // Regenreihe der Rückhaltung: gleiches Ergebnis, die Maske zeigt die Wahl.
+    let angabe = super::versickerung::geteilt();
+    let rueck = Vorgang::Rueckhaltung {
+        angabe: super::speicher::rueck(),
+    };
+    t.p.regenwasser_setzen(&[rueck, Vorgang::Versickerung { angabe }])
+        .unwrap();
+    t.ruhe();
+    t.finden("Erforderliches Muldenvolumen 1,96 m³");
+    t.finden("Wie bei der Rückhaltung");
+    assert!(!t.p.entwaesserung.pending());
 }

@@ -1,6 +1,6 @@
 # SAN-05 · Gefälle und Sohlhöhen
 
-Stand vom 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.** Der Quelltext ist geschrieben, formatiert und gegengelesen. Übersetzt oder ausgeführt wurde er noch nicht.
+Stand vom 25. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldet für diesen Stand keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen.
 
 ## Umfang
 
@@ -22,7 +22,7 @@ Das Fenster „Schmutzwasser“ aus [SAN-04](../SAN-04/Schmutzwasser.md) hat ein
 | Überdeckung | Geländehöhe − höchster Rohrscheitel der Strecke |
 | Lage in der Decke | größte Überschneidung von Rohraußenmaß und Decke entlang der Strecke |
 
-Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und kommt aus dem Gebäudemodell. Alle Höhen gelten im Höhensystem des Leitungsnetzes.
+Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und kommt aus dem Gebäudemodell. Sie zählt nur dort, wo die Rohrachse über ihrem Grundriss liegt, auch bei Platten mit Kerben. Der Längsschnitt zeichnet sie ebenso. Alle Höhen gelten im Höhensystem des Leitungsnetzes.
 
 ## Prüffälle von Hand
 
@@ -35,12 +35,14 @@ Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und 
 | Rohr 110 mm, Achse 2,80 m, Decke bis 2,80 m | 55 mm in der Decke |
 | Rohr ganz in der Decke | 110 mm |
 | Unterkante genau auf der Decke | 0 mm, kein Befund |
+| Decke beginnt erst auf halber Strecke, Achse dort 2,82 m | 35 mm in der Decke |
+| Leitung ganz neben der Decke | keine Prüfung, kein Befund |
 
 **Grenzfälle:** Leitung ohne Gefälle, Mindestgefälle genau eingehalten, Gegenstand genau auf der Rückstauebene, Leitung ohne gewählte Verlegung unter Gelände.
 
 ## Tests
 
-10 Tests geschrieben, Lauf in der Koordination offen. Sie liegen in [`tests/hoehen.rs`](../../src/abwasser/tests/hoehen.rs) und decken die Handrechnungen, Grenzfälle, fehlende Angaben, Veralten nach einer Höhenänderung, Decken aus einem Gebäudemodell sowie Längsschnitt und Rücknahme ab.
+12 Tests geschrieben, Lauf offen. Sie liegen in [`tests/hoehen.rs`](../../src/abwasser/tests/hoehen.rs) und decken die Handrechnungen, Grenzfälle, fehlende Angaben, Veralten nach einer Höhenänderung, Decken aus einem Gebäudemodell sowie Längsschnitt und Rücknahme ab.
 
 ## Entscheidungen
 
@@ -49,7 +51,8 @@ Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und 
 
 ## Grenzen und offene Punkte
 
-- Die Decke zählt überall auf ihrer Höhe, auch außerhalb des Grundrisses. Eine Leitung neben dem Gebäude ist als „Im Erdreich“ zu wählen.
+- Für die Lage im Grundriss zählt die Rohrachse. Ein Rohr, das nur mit dem halben Durchmesser über den Plattenrand ragt, fällt nicht auf.
+- Treppenöffnungen, Schächte und Lufträume sind in der Decke nicht abgezogen. Dort kann ein Befund zu viel erscheinen.
 - Wände, Unterzüge und andere Gewerke prüft KIONOV.coordinate. Hier geht es nur um Höhe und Decke.
 - Für den Rückstau zählt die Achshöhe am Netzpunkt. Der Wasserspiegel im Geruchverschluss ist nicht bekannt.
 - Schächte, Sohlabstürze und Dämmung sind nicht abgebildet.

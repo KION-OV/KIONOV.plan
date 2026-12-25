@@ -3,7 +3,7 @@
 //! Eingaben mit Quelle.
 use super::*;
 use crate::app::{TEAL, WARNUNG};
-use crate::regenwasser::speicher::{self, Anlage, Bilanz};
+use crate::regenwasser::speicher::{self, Anlage, Bilanz, HERKUNFT, REIHENWAHL};
 use crate::regenwasser::versickerung::ART;
 use crate::trinkwasser::block::{Block, Stufe};
 use crate::trinkwasser::inhalt::{kopf, rechts, wert};
@@ -22,6 +22,9 @@ struct Stand {
     revision: [u64; 2],
     anlage: Anlage,
     vorgemerkt: Option<Vorgang>,
+    /// Eingaben dieser Anlage für die Maske.
+    eigene: Block,
+    /// Angaben, mit denen gerechnet wird, auch mit geteilter Regenreihe.
     angaben: Block,
     ergebnis: R<Bilanz>,
 }
@@ -58,25 +61,20 @@ impl Plan {
             return;
         }
         let neu = x.vorgemerkt.as_ref().map(|v| v.anwenden(&self.book));
-        let (angaben, ergebnis) = match &neu {
-            Some(Ok((b, _))) => (
-                anlage.angaben(&b.regenwasser).clone(),
-                speicher::auswerten(b, anlage),
-            ),
-            Some(Err(g)) => (
-                anlage.angaben(&self.book.regenwasser).clone(),
-                Err(g.clone()),
-            ),
-            None => (
-                anlage.angaben(&self.book.regenwasser).clone(),
-                speicher::auswerten(&self.book, anlage),
-            ),
+        let book: &crate::detail::Book = match &neu {
+            Some(Ok((b, _))) => b,
+            _ => &self.book,
+        };
+        let ergebnis = match &neu {
+            Some(Err(g)) => Err(g.clone()),
+            _ => speicher::auswerten(book, anlage),
         };
         x.stand = Some(Stand {
             revision,
             anlage,
             vorgemerkt: x.vorgemerkt.clone(),
-            angaben,
+            eigene: anlage.angaben(&book.regenwasser).clone(),
+            angaben: anlage.wirksam(&book.regenwasser),
             ergebnis,
         });
         x.maske.nachladen();
@@ -177,7 +175,7 @@ fn spalte(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor, s: &Stand) -> Option<
             ui.separator();
             let rohre = rohre(u, s);
             let m = &mut e.anlage.maske;
-            m.laden(s.anlage.key(), form, Some(&s.angaben));
+            m.laden(s.anlage.key(), form, Some(&s.eigene));
             m.zeigen(ui, form, &auswahl(s.anlage), &rohre);
         });
     ui.separator();
@@ -222,8 +220,11 @@ fn auswahl(a: Anlage) -> Vec<(&'static str, Vec<Eintrag>)> {
     match a {
         Anlage::Rueckhaltung => vec![],
         Anlage::Versickerung => {
-            let arten = ART.map(|(k, n)| (k.to_string(), n.to_string()));
-            vec![("art", arten.to_vec())]
+            let liste = |x: [(&str, &str); 2]| x.map(|(k, n)| (k.to_string(), n.to_string()));
+            vec![
+                ("art", liste(ART).to_vec()),
+                (REIHENWAHL.0, liste(HERKUNFT).to_vec()),
+            ]
         }
     }
 }

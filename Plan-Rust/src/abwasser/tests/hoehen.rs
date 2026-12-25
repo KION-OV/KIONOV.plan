@@ -4,16 +4,25 @@ use super::super::hoehen::{decken, Decke};
 use super::*;
 
 /// Decke unter dem Obergeschoss, von 2,50 bis 2,80 m.
-fn decke() -> Vec<Decke> {
-    vec![Decke {
+fn decke_ueber(umriss: &[(f64, f64)]) -> Decke {
+    Decke {
         geschoss: "OG".into(),
         unten: 2.5,
         oben: 2.8,
-    }]
+        umriss: umriss.iter().map(|&(x, y)| Pt::new(x, y)).collect(),
+    }
 }
-fn mit_decke(n: Netz, s: &Strang) -> Auswertung {
+/// Rechteck zwischen x = `links` und `rechts`, über die ganze Tiefe des Netzes.
+fn feld(links: f64, rechts: f64) -> Decke {
+    decke_ueber(&[(links, -1.), (rechts, -1.), (rechts, 5.), (links, 5.)])
+}
+fn mit(n: Netz, s: &Strang, d: Decke) -> Auswertung {
     s.pruefe("Abwasser 01").unwrap();
-    Auswertung::rechne(n, s, decke(), (1, "A"))
+    Auswertung::rechne(n, s, vec![d], (1, "A"))
+}
+/// Decke über dem ganzen Netz.
+fn mit_decke(n: Netz, s: &Strang) -> Auswertung {
+    mit(n, s, feld(-1., 12.))
 }
 
 /// Achse am Kanal −1,00 m, Innendurchmesser 100 mm: Sohle −1,05 m und damit
@@ -112,6 +121,51 @@ fn leitung_in_der_decke_wird_erkannt() {
     n.punkte.get_mut(&4).unwrap().hoehe = 2.6;
     n.punkte.get_mut(&WC).unwrap().hoehe = 2.64;
     gleich(wert(&mit_decke(n, &strang()), "decke_12.tiefe"), 110.);
+}
+
+/// Strecke 12 läuft von x = 10 m (Achse 2,84 m) nach x = 8 m (2,80 m). Beginnt
+/// die Decke erst bei x = 9 m, liegt die Achse dort auf 2,82 m und die
+/// Unterkante mit 2,765 m noch 35 mm in der Decke. Strecke 13 bei x = 8 m liegt
+/// daneben.
+#[test]
+fn decke_zaehlt_nur_ueber_ihrem_grundriss() {
+    let a = mit(netz(), &strang(), feld(9., 12.));
+    gleich(wert(&a, "decke_12.tiefe"), 35.);
+    assert_eq!(a.wert("decke_13.tiefe"), None);
+    assert!(meldet(&a, Stufe::Warnung, "Strecke 12 · Leitung liegt 35"));
+    assert!(!meldet(&a, Stufe::Warnung, "Strecke 13 · Leitung liegt"));
+    // Ganz daneben gibt es nichts zu prüfen, auch keine fehlende Angabe.
+    let mut s = strang();
+    s.hoehen.angaben.remove("aussen");
+    let a = mit(netz(), &s, feld(20., 30.));
+    assert_eq!(a.wert("decke_12.tiefe"), None);
+    assert!(!meldet(&a, Stufe::Warnung, "in der Decke"));
+    assert!(!meldet(&a, Stufe::Offen, "Strecke 12 · Außendurchmesser"));
+}
+
+/// U-förmige Platte, 9 m breit, mit einer Kerbe von x = 3 bis 6 m.
+#[test]
+fn abschnitte_ueber_einer_platte_mit_kerbe() {
+    let d = decke_ueber(&[
+        (0., 0.),
+        (9., 0.),
+        (9., 4.),
+        (6., 4.),
+        (6., 2.),
+        (3., 2.),
+        (3., 4.),
+        (0., 4.),
+    ]);
+    let x = d.abschnitte(Pt::new(-1., 3.), Pt::new(11., 3.));
+    assert_eq!(x.len(), 2, "{x:?}");
+    for ((von, bis), soll) in x.iter().zip([(1., 4.), (7., 10.)]) {
+        gleich(von * 12., soll.0);
+        gleich(bis * 12., soll.1);
+    }
+    // Unterhalb der Kerbe bleibt es ein Abschnitt.
+    let x = d.abschnitte(Pt::new(1., 1.), Pt::new(8., 1.));
+    assert_eq!(x, [(0., 1.)]);
+    assert!(d.abschnitte(Pt::new(4., 3.), Pt::new(5., 3.)).is_empty());
 }
 
 /// Scheitel von Strecke 9 bei −0,92 + 0,055 = −0,865 m.
@@ -218,8 +272,21 @@ fn decke_aus_dem_gebaeude() {
     b.network.probe_hoehe(4, mitte);
     b.network.probe_hoehe(WC, mitte + 0.04);
     b.network.probe_hoehe(WASCHTISCH, mitte + 0.09);
-    b.abwasser.straenge.insert(1, strang());
-    let a = auswerten(&d, &b).remove(0);
+    // Das Prüfnetz liegt am Rand des Hauses. Falleitung und obere Leitungen
+    // kommen hier ins Innere.
+    let mut n = abwasser(&d, &b).remove(&1).unwrap();
+    for (id, x, y) in [
+        (3, 2., 3.),
+        (4, 2., 3.),
+        (8, 2., 3.),
+        (WC, 4., 3.),
+        (WASCHTISCH, 2., 6.),
+    ] {
+        n.punkte.get_mut(&id).unwrap().ort = Pt::new(x, y);
+    }
+    let ganz = alle[1].abschnitte(Pt::new(4., 3.), Pt::new(2., 3.));
+    assert_eq!(ganz, [(0., 1.)], "{:?}", alle[1].umriss);
+    let a = Auswertung::rechne(n, &strang(), alle.clone(), (1, "A"));
     let text = format!(
         "Strecke 12 · Leitung liegt 110 mm in der Decke oder Bodenplatte unter {}.",
         alle[1].geschoss

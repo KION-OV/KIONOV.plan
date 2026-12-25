@@ -1,6 +1,6 @@
 # REG-02 · Rückhaltung
 
-Stand vom 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.** Der Quelltext ist geschrieben, formatiert und gegengelesen. Übersetzt oder ausgeführt wurde er noch nicht.
+Stand vom 25. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldet für diesen Stand keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen.
 
 ## Umfang
 
@@ -12,7 +12,7 @@ Der Bereich „Dachentwässerung“ aus [REG-01](../REG-01/Dachentwaesserung.md)
 - **Ergebnis.** Erforderliches Volumen mit maßgebender Regendauer, Entleerungszeit und eine Zeile je Regendauer. Mit einem vorhandenen Speicher zeigt die Tabelle zusätzlich Zulauf, Ablauf, Speicher und Überlauf.
 - **Vorschau und Rücknahme.** Änderungen werden vorgemerkt, gerechnet und als ein Schritt übernommen. Strg+Z nimmt ihn zurück.
 
-Im Ausgabepaket der Leitungsnetze steht das Ergebnis in `Regenwasser.txt`.
+Im Ausgabepaket steht das Ergebnis in `Regenwasser.txt`, auch wenn das Projekt kein Leitungsnetz enthält.
 
 ## Verfahren
 
@@ -58,7 +58,7 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung füll
 
 ## Tests
 
-9 Tests in [`tests/speicher.rs`](../../src/regenwasser/tests/speicher.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf in der Koordination offen. Sie decken Handrechnung, Bilanz, Grenzfälle, fehlende Angaben, Veralten nach geändertem Beiwert, alte Projekte, den Vorgang als JSON sowie Vorschau und Rücknahme ab.
+9 Tests in [`tests/speicher.rs`](../../src/regenwasser/tests/speicher.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf offen. Sie decken Handrechnung, Bilanz, Grenzfälle, fehlende Angaben, Veralten nach geändertem Beiwert, alte Projekte, den Vorgang als JSON sowie Vorschau und Rücknahme ab.
 
 ## Grenzen und offene Punkte
 
@@ -66,9 +66,8 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung füll
 - Ob zwischen der kürzesten Regendauer der Reihe und null ein größeres Volumen läge, prüft das Programm nicht. Die Reihe muss kurz genug beginnen.
 - Eine Schnittstelle zu Regendatenbanken gibt es nicht. Die Reihe wird eingetippt.
 - Der Weg des Überlaufs auf dem Grundstück gehört zu REG-04.
-- `Regenwasser.txt` entsteht nur, wenn das Projekt auch Leitungsnetze ausgibt.
 - Alle Ergebnisse sind eine Vorbemessung, bis eine Fachperson sie freigibt.
 
 ## Gemeinsame Dateien
 
-`src/netze/fachmodell.rs`: eine Zeile für den Bericht im Ausgabepaket, Marke `// REG-02`.
+`src/netze/fachmodell.rs`: zwei Zeilen für den Bericht im Ausgabepaket, mit und ohne Leitungsnetz, Marke `// REG-02`.

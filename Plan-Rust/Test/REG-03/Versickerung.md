@@ -1,6 +1,6 @@
 # REG-03 · Versickerung
 
-Stand vom 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.** Der Quelltext ist geschrieben, formatiert und gegengelesen. Übersetzt oder ausgeführt wurde er noch nicht.
+Stand vom 25. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldet für diesen Stand keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen.
 
 ## Umfang
 
@@ -65,11 +65,12 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung in Sc
 
 ## Tests
 
-9 Tests in [`tests/versickerung.rs`](../../src/regenwasser/tests/versickerung.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf in der Koordination offen. Dazu kommt ein kleiner Test für Umlaute im Rechenweg.
+11 Tests in [`tests/versickerung.rs`](../../src/regenwasser/tests/versickerung.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf offen. Dazu kommt ein kleiner Test für Umlaute im Rechenweg.
 
 ## Entscheidungen
 
-- Rückhaltung und Versickerung haben je eine eigene Regenreihe, weil sich die Häufigkeit unterscheiden kann.
+- Die Regenreihe der Versickerung ist wählbar: eine eigene oder „Wie bei der Rückhaltung“. Ohne Wahl gilt die eigene, weil sich die Häufigkeit unterscheiden kann.
+- Die geteilte Reihe ist ein Verweis, keine Kopie. Ort, Häufigkeit und Quellen kommen mit. Eine Änderung bei der Rückhaltung macht auch die Versickerung veraltet. Eigene Zeilen bleiben erhalten, ein Hinweis nennt sie als ungenutzt.
 - Ein Fallrohr darf bei beiden Anlagen stehen. Dann erscheint ein Hinweis, dass beide mit der vollen Fläche rechnen.
 - Ohne gewählte Bauart gibt es keine Bemessung. Boden und Grundwasser werden trotzdem geprüft.
 - Der gemeinsame Rechenweg zeigt Ergebnisnamen jetzt mit Umlauten. Das gilt auch für Trinkwasser und Schmutzwasser.
@@ -79,7 +80,6 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung in Sc
 - Schachtversickerung, Mulden-Rigolen-Elemente, Drosselablauf aus der Rigole und Vorbehandlung sind nicht abgebildet.
 - Der Regen auf eine Rigole selbst zählt nur, wenn ihre Fläche als weitere Fläche eingetragen ist.
 - Abstände zu Gebäuden und Grenzen, Altlasten und Wasserschutz prüft das Programm nicht.
-- Eine Übernahme der Regenreihe von der Rückhaltung gibt es noch nicht. Sie ist zweimal einzugeben.
 - Die Lage der Anlage im Grundstück gehört zu REG-04.
 - Alle Ergebnisse sind eine Vorbemessung, bis eine Fachperson sie freigibt.
 

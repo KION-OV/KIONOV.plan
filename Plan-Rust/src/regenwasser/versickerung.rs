@@ -16,7 +16,7 @@
 //! | `sicker-grundwasser` | Abstand der Sohle zum Grundwasser |
 use super::speicher::{
     eintrag, flaechenschritt, groesster, leerzeit, regen, reihe, stufe, Anlage, FALLROHRE,
-    HAEUFIGKEIT, LEERZEIT, ORT, REIHE, REIHENSPALTEN, ZUSATZ, ZUSCHLAG,
+    HAEUFIGKEIT, HERKUNFT, LEERZEIT, ORT, REIHE, REIHENSPALTEN, REIHENWAHL, ZUSATZ, ZUSCHLAG,
 };
 use super::*;
 use crate::rechnung::{Ausgabe, Rechenmodell, Verfahren, Werte};
@@ -96,12 +96,19 @@ pub(crate) const VERSICKERUNG: Form = Form {
     ],
     liste: REIHE,
     spalten: REIHENSPALTEN,
-    wahl: &[("art", "Art der Anlage"), ORT, HAEUFIGKEIT],
+    wahl: &[("art", "Art der Anlage"), REIHENWAHL, ORT, HAEUFIGKEIT],
     bezug: FALLROHRE,
 };
 
 pub(super) fn pruefe(b: &Block) -> R<()> {
     b.pruefe(&VERSICKERUNG, "Versickerung")?;
+    if let Some(t) = b.text(REIHENWAHL.0) {
+        if !HERKUNFT.iter().any(|h| h.0 == t) {
+            return Err(format!(
+                "Versickerung · Herkunft der Regenreihe {t} ist unbekannt."
+            ));
+        }
+    }
     match b.text("art") {
         Some(t) if !ART.iter().any(|a| a.0 == t) => {
             Err(format!("Versickerung · Art der Anlage {t} ist unbekannt."))
