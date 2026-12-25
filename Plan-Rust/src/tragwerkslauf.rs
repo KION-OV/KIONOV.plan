@@ -17,7 +17,7 @@ mod annahmen;
 mod ansicht;
 mod fenster;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests; // STR-13: Referenzhaus auch für den Tragwerksstand
 
 pub(crate) use annahmen::{Annahmen, Land};
 pub(crate) use fenster::Fenster;

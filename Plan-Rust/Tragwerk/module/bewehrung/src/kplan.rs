@@ -13,7 +13,7 @@ pub(super) const MAX_PROJECT: usize = 128 * 1024 * 1024;
 pub(super) const MAX_ROW: usize = 4096;
 pub(super) const MAX_BODY: usize = 256 * 1024 * 1024;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {
     pub floor: u32,
     pub local: u32,
@@ -247,6 +247,73 @@ mod tests {
     use crate::plan::Plan;
     use rusqlite::params;
     use std::{fs, sync::atomic::AtomicBool};
+    /// Derselbe Stand aus dem Speicher von PLAN, ohne Datei.
+    fn speicher_wie_datei(img: &Image, doc: &Plan) {
+        use crate::plan::Zeile;
+        fn zeilen(rows: &BTreeMap<String, Row>) -> Vec<Zeile<'_>> {
+            rows.iter()
+                .map(|(token, r)| Zeile {
+                    token,
+                    geschoss: r.floor,
+                    lokal: r.local,
+                    klasse: &r.class,
+                    wand: r.host.as_deref(),
+                    daten: &r.payload,
+                })
+                .collect()
+        }
+        let stop = AtomicBool::new(false);
+        let digest = doc.bezug.digest.as_str();
+        let lesen = |z: Vec<Zeile>, digest: &str| Plan::lesen(&img.project, z, 1, digest, &stop);
+        let neu = lesen(zeilen(&img.rows), digest).unwrap();
+        assert!(neu.pfad.is_none() && neu.offen() && neu.gebunden() && !neu.eigen());
+        assert_eq!(neu.bezug, doc.bezug);
+        assert_eq!(neu.modell, doc.modell);
+        assert_eq!(neu.revision_id, doc.revision_id);
+        assert_eq!(neu.koerper, doc.koerper);
+        assert_eq!(neu.hoehen, doc.hoehen);
+        assert_eq!(neu.ebenen, doc.ebenen);
+        assert_eq!(format!("{:?}", neu.teile), format!("{:?}", doc.teile));
+        neu.unveraendert().unwrap();
+        // Kein Prüfwert, doppelte Kennung oder Abbruch.
+        assert!(lesen(zeilen(&img.rows), "").is_err());
+        let mut doppelt = zeilen(&img.rows);
+        doppelt.push(doppelt[0]);
+        assert!(lesen(doppelt, digest).err().unwrap().contains("Doppelte"));
+        assert!(Plan::lesen(
+            &img.project,
+            zeilen(&img.rows),
+            1,
+            digest,
+            &AtomicBool::new(true)
+        )
+        .is_err());
+        // Eine neue Klasse aus PLAN bleibt sichtbar und sperrt nichts.
+        let mut rows = img.rows.clone();
+        let linie = rows.get_mut("item/2").unwrap();
+        linie.class = "NEU".into();
+        linie.payload = String::from_utf8(linie.payload.clone())
+            .unwrap()
+            .replace("\"line\"", "\"neu\"")
+            .into_bytes();
+        let unbekannt = lesen(zeilen(&rows), digest).unwrap();
+        let teil = &unbekannt.teile[unbekannt.index("item/2").unwrap()];
+        assert!(teil.art.starts_with("Unbekannt"));
+        assert!(crate::projekt::Formular::aus_plan(&unbekannt, "item/2").is_err());
+        // Träger mit Querschnitt aus dem Modell.
+        let mut traeger = neu.clone();
+        let i = traeger.index("item/2").unwrap();
+        traeger.teile[i].art = "Träger".into();
+        traeger.teile[i].dicke = 0.3;
+        traeger.teile[i].hoehe = 0.5;
+        let form = crate::projekt::Formular::aus_plan(&traeger, "item/2").unwrap();
+        assert_eq!(form.schnitt, "300 500");
+        let form = crate::projekt::Formular::aus_plan(&neu, "item/2").unwrap();
+        assert!(form.schnitt.is_empty());
+        // Ein Träger aus einer Auftragsdatei gehört nicht in den offenen Stand.
+        let fach = crate::fach::Fach::beispiel();
+        assert!(fach.aktuell(&neu).is_err());
+    }
     #[test]
     fn echtes_format_nur_lesen() {
         // Minimale Formatprobe. Keine Kopie einer Kundendatei.
@@ -309,6 +376,7 @@ mod tests {
         assert_eq!(doc.bezug.revision, "D · Stand 1");
         assert_eq!(doc.koerper.len(), 2);
         assert_eq!(doc.anzahl("Wand"), 1);
+        speicher_wie_datei(&img, &doc);
         let (_, mut stand) =
             crate::entwurf::lokal(std::path::Path::new("beispiele/Laengsbewehrung.json"))
                 .unwrap()

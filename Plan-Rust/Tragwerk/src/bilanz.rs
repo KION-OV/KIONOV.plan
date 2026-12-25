@@ -29,6 +29,15 @@ pub struct Quelle {
     pub bim_faktor: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub oeffnungs_id: Option<u32>,
+    /// STR-11 · Dauerhafte Kennung in PLAN, wenn sie vom Token abweicht.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kennung: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub titel: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub querschnitt: Option<Querschnitt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tragangabe: Option<Tragangabe>,
     pub linie: Option<[Punkt; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bogen: Option<crate::kurve::Bogen>,
@@ -45,6 +54,35 @@ pub struct Quelle {
     pub rolle: Rolle,
     pub annahmen: Vec<String>,
     pub lasten: Vec<Einwirkung>,
+}
+/// STR-11 · Belegte Aussage zur Tragfunktion aus PLAN (STR-01).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tragangabe {
+    pub tragend: bool,
+    pub quelle: String,
+    pub stand: String,
+}
+impl Tragangabe {
+    pub fn herkunft(&self) -> String {
+        format!("{} · {}", self.quelle, self.stand)
+    }
+}
+/// STR-11 · Stabquerschnitt aus PLAN. Breite und Höhe stehen am Bauteil.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Querschnitt {
+    pub name: String,
+    /// Steg, Gurt und Walzradius in mm. Fehlt beim Vollquerschnitt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profil_mm: Option<[f64; 3]>,
+}
+impl Querschnitt {
+    /// Walzprofil in der vorhandenen Querschnittsmechanik.
+    pub fn stahlprofil(&self) -> Option<crate::stahlbau::Profil> {
+        let [steg, gurt, radius] = self.profil_mm?;
+        serde_json::from_value(json!({"form":"Walz","steg_mm":steg,"gurt_mm":gurt,"radius_mm":radius,"innenradius_mm":0.0})).ok()
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

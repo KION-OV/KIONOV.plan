@@ -413,37 +413,37 @@ impl Sicht {
                     }
                 }
             }
-            let old = self.datei.clone();
-            text(ui, "STRUCT-Bericht", &mut self.datei);
-            #[cfg(windows)]
-            if ui.button("Bericht wählen").clicked() {
-                if let Some(f) = rfd::FileDialog::new()
-                    .add_filter("STRUCT", &["json"])
-                    .pick_file()
-                {
-                    self.datei = f.display().to_string()
+            if p.offen() {
+                crate::dateiwahl::gesamtlauf(ui);
+            } else {
+                let old = self.datei.clone();
+                text(ui, "STRUCT-Bericht", &mut self.datei);
+                if crate::dateiwahl::MOEGLICH && ui.button("Bericht wählen").clicked() {
+                    if let Some(f) = crate::dateiwahl::bericht() {
+                        self.datei = f.display().to_string()
+                    }
                 }
-            }
-            if old != self.datei {
-                self.vorschau = None
-            }
-            if ui
-                .add_enabled(
-                    !p.eigen() || self.isoliert,
-                    egui::Button::new("Bericht prüfen"),
-                )
-                .clicked()
-            {
-                self.vorschau = None;
-                self.info.clear();
-                match std::fs::metadata(&self.datei)
-                    .map_err(|e| e.to_string())
-                    .and_then(|a| check(a.len() <= 96 * 1024 * 1024, "Bericht zu groß"))
-                    .and_then(|_| std::fs::read(&self.datei).map_err(|e| e.to_string()))
-                    .and_then(|a| import::lesen(p, &a))
+                if old != self.datei {
+                    self.vorschau = None
+                }
+                if ui
+                    .add_enabled(
+                        !p.eigen() || self.isoliert,
+                        egui::Button::new("Bericht prüfen"),
+                    )
+                    .clicked()
                 {
-                    Ok(z) => self.vorschau = Some(z),
-                    Err(e) => self.info = e,
+                    self.vorschau = None;
+                    self.info.clear();
+                    match std::fs::metadata(&self.datei)
+                        .map_err(|e| e.to_string())
+                        .and_then(|a| check(a.len() <= 96 * 1024 * 1024, "Bericht zu groß"))
+                        .and_then(|_| std::fs::read(&self.datei).map_err(|e| e.to_string()))
+                        .and_then(|a| import::lesen(p, &a))
+                    {
+                        Ok(z) => self.vorschau = Some(z),
+                        Err(e) => self.info = e,
+                    }
                 }
             }
             if let Some(z) = &self.vorschau {
@@ -605,12 +605,8 @@ impl Sicht {
         }
         if self.seite == 7 {
             text(ui, "Alle Träger · html, json, csv oder dxf", &mut self.ziel);
-            #[cfg(windows)]
-            if ui.button("Ziel wählen").clicked() {
-                if let Some(path) = rfd::FileDialog::new()
-                    .set_file_name("Spannplan.html")
-                    .save_file()
-                {
+            if crate::dateiwahl::MOEGLICH && ui.button("Ziel wählen").clicked() {
+                if let Some(path) = crate::dateiwahl::ausgabe("Spannplan.html", &[]) {
                     self.ziel = path.display().to_string()
                 }
             }

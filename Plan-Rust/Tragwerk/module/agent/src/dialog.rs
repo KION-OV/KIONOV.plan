@@ -12,8 +12,17 @@ impl Drop for Login {
 }
 
 pub struct Einrichtung {
+    /// STR-17: `false` im eingebauten Betrieb. Dann gelten Anmeldung,
+    /// Modellwahl und Freigabe von PLAN, hier wird nichts gelesen,
+    /// gespeichert oder gestartet.
+    eigen: bool,
+    /// Was PLAN in diesem Bild vorgibt.
+    lage: Option<Lage>,
+    plan: Option<Arc<dyn Anbieter>>,
     datei: Option<PathBuf>,
-    aktiv: Client,
+    profil: Profil,
+    eingang: mpsc::Sender<Nachfrage>,
+    aktiv: Arc<AtomicBool>,
     empfang: mpsc::Receiver<Nachfrage>,
     frage: Option<Nachfrage>,
     offen: bool,
@@ -30,8 +39,13 @@ impl Drop for Einrichtung {
 }
 impl Einrichtung {
     /// Ohne persönlichen Pfad bleiben automatisierte Bilder und Tests offline.
+    /// Eingebaut in PLAN bleibt der Pfad unbeachtet.
     pub fn laden(datei: Option<PathBuf>) -> Self {
-        let (tx, empfang) = mpsc::channel();
+        Self::im_betrieb(datei, EIGENSTAENDIG.load(Ordering::Acquire))
+    }
+    pub(super) fn im_betrieb(datei: Option<PathBuf>, eigen: bool) -> Self {
+        let datei = datei.filter(|_| eigen);
+        let (eingang, empfang) = mpsc::channel();
         let mut offen = datei.is_some();
         let mut status = String::new();
         let mut profil = Profil::default();
@@ -50,14 +64,14 @@ impl Einrichtung {
                         .into()
             }
         }
-        let aktiv = Client {
-            profil: profil.clone(),
-            aktiv: Arc::new(AtomicBool::new(true)),
-            eingang: tx,
-        };
         Self {
+            eigen,
+            lage: None,
+            plan: None,
             datei,
-            aktiv,
+            profil: profil.clone(),
+            eingang,
+            aktiv: Arc::new(AtomicBool::new(true)),
             empfang,
             frage: None,
             offen,
@@ -69,6 +83,22 @@ impl Einrichtung {
         }
     }
     pub fn vorbereiten(&mut self, c: &Context) {
+        if !self.eigen {
+            self.plan = anbieter::aus(c);
+            self.lage = self.plan.as_ref().map(|a| a.lage());
+            let client = self.plan.clone().zip(self.lage.clone());
+            c.data_mut(|d| match client {
+                Some((a, lage)) => d.insert_temp(
+                    id(),
+                    Client {
+                        quelle: Quelle::Plan(a, lage),
+                        aktiv: self.aktiv.clone(),
+                    },
+                ),
+                None => d.remove::<Client>(id()),
+            });
+            return;
+        }
         if self.frage.is_none() {
             if let Ok(f) = self.empfang.try_recv() {
                 if f.aktiv.load(Ordering::Acquire) {
@@ -76,27 +106,40 @@ impl Einrichtung {
                 }
             }
         }
-        c.data_mut(|d| d.insert_temp(id(), self.aktiv.clone()));
+        let client = Client {
+            quelle: Quelle::Eigen(self.profil.clone(), self.eingang.clone()),
+            aktiv: self.aktiv.clone(),
+        };
+        c.data_mut(|d| d.insert_temp(id(), client));
     }
     pub fn titel(&self) -> String {
-        self.aktiv.profil.titel()
+        if self.eigen {
+            return self.profil.titel();
+        }
+        self.lage
+            .as_ref()
+            .map_or_else(|| "Ohne KI".into(), |l| l.titel.clone())
     }
     pub fn offen(&self) -> bool {
-        self.offen || self.frage.is_some()
+        self.offen || self.frage.is_some() || self.lage.as_ref().is_some_and(|l| l.wartet)
     }
     pub fn oeffnen(&mut self) {
-        self.neu = self.aktiv.profil.clone();
+        if let Some(a) = self.plan.as_ref().filter(|_| !self.eigen) {
+            a.einrichten();
+            return;
+        }
+        self.neu = self.profil.clone();
         self.offen = true;
         self.status.clear();
     }
     fn verwerfen(&mut self) {
-        self.aktiv.aktiv.store(false, Ordering::Release);
+        self.aktiv.store(false, Ordering::Release);
         self.frage = None;
         while self.empfang.try_recv().is_ok() {}
     }
     pub fn wechsel(&mut self) {
         self.verwerfen();
-        self.aktiv.aktiv = Arc::new(AtomicBool::new(true));
+        self.aktiv = Arc::new(AtomicBool::new(true));
     }
     fn sichern(&mut self) -> R<()> {
         for x in [&mut self.neu.lokal, &mut self.neu.server] {
@@ -116,7 +159,7 @@ impl Einrichtung {
                 .map_err(|_| "Persönliche Einstellungen konnten nicht gespeichert werden.")?;
         }
         self.wechsel();
-        self.aktiv.profil = self.neu.clone();
+        self.profil = self.neu.clone();
         self.schliessen();
         Ok(())
     }
@@ -206,7 +249,19 @@ impl Einrichtung {
             "Kennung aus der Modellauswahl",
         );
     }
-    fn profil(&mut self, ui: &mut Ui) {
+    /// STR-17: Eingebaut, aber ohne angemeldeten Anbieter.
+    fn hinweis(&mut self, ui: &mut Ui) {
+        ui.label(RichText::new("KI-Agent").strong().size(21.));
+        ui.label("Der KI-Agent verwendet Anmeldung, Modell und Freigaben aus „KI und Konto“ in PLAN. Hier ist gerade kein Modell angeschlossen. Alle Eingaben und Berechnungen funktionieren auch ohne KI.");
+        if ui.button("Schließen").clicked() {
+            self.schliessen()
+        }
+    }
+    fn auswahl(&mut self, ui: &mut Ui) {
+        if !self.eigen {
+            self.hinweis(ui);
+            return;
+        }
         ui.label(RichText::new("KI-Agent einrichten").strong().size(21.));
         ui.label("Deine Wahl gilt für Tragwerk, Bewehrung und Holzbau. Alle Eingaben und Berechnungen funktionieren auch ohne KI.");
         ui.add_space(6.);
@@ -285,7 +340,7 @@ impl Einrichtung {
                 }
             }
             if self.start && ui.button("Später einrichten").clicked() {
-                self.neu = self.aktiv.profil.clone();
+                self.neu = self.profil.clone();
                 self.neu.anbieter = Wahl::Aus;
                 if let Err(e) = self.sichern() {
                     self.status = e;
@@ -333,7 +388,7 @@ impl Einrichtung {
                     ui.set_width(max);
                     ScrollArea::vertical()
                         .max_height(hoehe)
-                        .show(ui, |ui| self.profil(ui));
+                        .show(ui, |ui| self.auswahl(ui));
                 })
                 .should_close()
             {
@@ -364,7 +419,7 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        let mut d = Einrichtung::laden(Some(pfad.clone()));
+        let mut d = Einrichtung::im_betrieb(Some(pfad.clone()), true);
         let c = Context::default();
         assert!(d.offen());
         let _ = c.run(
@@ -387,7 +442,7 @@ mod tests {
             modell: "Test".into(),
         };
         d.sichern().unwrap();
-        let mut d = Einrichtung::laden(Some(pfad));
+        let mut d = Einrichtung::im_betrieb(Some(pfad), true);
         assert!(!d.offen());
         d.vorbereiten(&c);
         let client = Client::fuer(&c).unwrap();

@@ -118,18 +118,16 @@ impl Sicht {
                 "Neue Ausgabedatei"
             });
             ui.text_edit_singleline(&mut self.pfad);
-            #[cfg(windows)]
-            if ui.button("Durchsuchen …").clicked() {
-                let d = rfd::FileDialog::new();
+            if crate::dateiwahl::MOEGLICH && ui.button("Durchsuchen …").clicked() {
                 if let Some(path) = if ordner {
-                    d.pick_folder()
+                    crate::dateiwahl::ordner()
                 } else {
-                    let ext = if matches!(art, Datei::Liste(_, true)) {
-                        "csv"
-                    } else {
-                        "html"
+                    let (name, ext) = match art {
+                        Datei::Liste(_, true) => ("Stahlliste", "csv"),
+                        Datei::Liste(..) => ("Verlegeplan", "html"),
+                        _ => ("Pruefprotokoll", "html"),
                     };
-                    d.add_filter(ext, &[ext]).save_file()
+                    crate::dateiwahl::ausgabe(&format!("{name}.{ext}"), &[(ext, ext)])
                 } {
                     self.pfad = path.display().to_string()
                 }
@@ -344,7 +342,7 @@ impl Sicht {
                     .button(if self.plan.eigen() {
                         "+ Träger"
                     } else {
-                        "PLAN-Linie ergänzen"
+                        "Aus PLAN ergänzen"
                     })
                     .clicked()
             {
@@ -592,7 +590,7 @@ impl Sicht {
         ui.push_id(("bewehrung",bereich.titel()),|ui| match bereich{
             Bereich::Flaechen=>{
                 self.anschlussansicht.zeigen(ui,&self.plan,&self.stand.flaechen,&mut self.stand.plattenanschluesse);
-                self.flaechenansicht.zeigen(ui,&self.plan,&mut self.stand.flaechen)
+                self.flaechenansicht.zeigen(ui,&self.plan,&mut self.stand.flaechen,self.stand.zugband.as_ref())
             }
             Bereich::Fundamente=>self.fundamentansicht.zeigen(ui,&self.plan,&mut self.stand.fundament),
             Bereich::Stuetzen=>self.stuetzenansicht.zeigen(ui,&self.plan,&mut self.stand.stuetzenkorb),

@@ -18,6 +18,9 @@ mod kaltprofil;
 // Geometrie und Lastbilder werden mitgebaut. Die Übergabe in das Lastmodell
 // ist noch unvollständig und bleibt getrennt vom produktiven Solver.
 mod bauwerkslauf;
+// Bis STR-18 den Lauf anschließt, ruft noch niemand die Schnittstelle auf.
+#[allow(dead_code)]
+mod bemessung;
 mod betonwand;
 mod bettung;
 mod bilanz;
@@ -87,7 +90,6 @@ mod vorspannung;
 use eframe::egui;
 use std::{collections::BTreeMap, path::PathBuf, sync::atomic::AtomicBool};
 
-pub use app::einbau::Arbeitsplatz;
 // STR-14 · Typen für den Probelauf in PLAN. Gerechnet wird über [`lauf`].
 pub use bettung::Bettung;
 pub use fem::Punkt;
@@ -96,7 +98,17 @@ pub use norm::{regionen, Aktion, Ansatz as Einwirkungen, Art as Einwirkungsart};
 pub use plan::{Bauteil, Plan};
 pub use system::{Lager, System};
 
+pub use app::einbau::{Arbeitsplatz, Gelesen}; // STR-12
+pub use app::sicherung; // STR-13
+pub use bewehrung; // STR-15: Stäbe und Stahlliste für PLAN
 pub use kplan::Row as Zeile;
+/// STR-17: Anschluss des KI-Agenten von PLAN. Mehr gibt die Bibliothek davon
+/// nicht heraus, insbesondere keine eigene Anmeldung.
+pub mod ki {
+    pub use agenten::{anbieten, grenze, Anbieter, Format, Lage};
+}
+// STR-11 · Abfrage übernommener und nicht übernommener Bauteile für PLAN.
+pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,6 +121,8 @@ pub struct Abbild {
 
 /// Aufträge der Kommandozeile, unverändert aus KIONOV.struct.
 pub fn starten() -> Result<(), String> {
+    // STR-17: Nur das Prüfwerkzeug richtet den KI-Agenten selbst ein.
+    agenten::eigenstaendig();
     let mut args = std::env::args_os().skip(1);
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mappe-pruefen")) {
         args.next();

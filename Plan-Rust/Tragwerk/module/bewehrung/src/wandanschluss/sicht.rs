@@ -89,6 +89,10 @@ fn laden(p: &Plan, b: &Bezug<'_>, pfad: &std::path::Path) -> R<Anlage> {
     )?;
     let nachweis: crate::zugband::Eingabe =
         serde_json::from_value(doc["input"].take()).map_err(|e| e.to_string())?;
+    anlage(p, b, nachweis)
+}
+/// Zugbänder an die Wand binden, aus dem Projekt oder aus einem Prüfbericht.
+pub(super) fn anlage(p: &Plan, b: &Bezug<'_>, nachweis: crate::zugband::Eingabe) -> R<Anlage> {
     let modelle = nachweis.wandmodelle(p, b)?;
     Ok(Anlage {
         nachweis,
@@ -96,7 +100,13 @@ fn laden(p: &Plan, b: &Bezug<'_>, pfad: &std::path::Path) -> R<Anlage> {
         modelle,
     })
 }
-pub(crate) fn zeigen(ui: &mut Ui, d: &mut Option<Eingabe>, b: &Bezug<'_>, p: &Plan) {
+pub(crate) fn zeigen(
+    ui: &mut Ui,
+    d: &mut Option<Eingabe>,
+    b: &Bezug<'_>,
+    p: &Plan,
+    zugband: Option<&crate::zugband::Eingabe>,
+) {
     ui.separator();
     ui.heading("Wandanschlüsse");
     let mut aktiv = d.is_some();
@@ -204,20 +214,29 @@ pub(crate) fn zeigen(ui: &mut Ui, d: &mut Option<Eingabe>, b: &Bezug<'_>, p: &Pl
     }
     ui.strong("D-Bereiche");
     let id = ui.make_persistent_id("zugbandbezug");
-    if ui.button("Zugbandbericht aus REBAR zuordnen").clicked() {
-        if let Some(pfad) = rfd::FileDialog::new()
-            .add_filter("JSON", &["json"])
-            .pick_file()
-        {
-            let status = match laden(p, b, &pfad) {
-                Ok(q) => {
-                    v.d_bereiche = Some(q);
-                    String::new()
-                }
-                Err(m) => m,
-            };
-            ui.data_mut(|d| d.insert_temp(id, status));
+    let mut neu = None;
+    if let Some(z) = zugband {
+        if ui.button("Zugbänder dieses Projekts zuordnen").clicked() {
+            neu = Some(anlage(p, b, z.clone()));
         }
+    } else if p.offen() {
+        ui.label("Zugbänder zuerst im Bereich Zugbänder ausarbeiten und bestätigen.");
+    }
+    if !p.offen()
+        && crate::dateiwahl::MOEGLICH
+        && ui.button("Zugbandbericht aus Datei zuordnen").clicked()
+    {
+        neu = crate::dateiwahl::bericht().map(|pfad| laden(p, b, &pfad));
+    }
+    if let Some(neu) = neu {
+        let status = match neu {
+            Ok(q) => {
+                v.d_bereiche = Some(q);
+                String::new()
+            }
+            Err(m) => m,
+        };
+        ui.data_mut(|d| d.insert_temp(id, status));
     }
     if let Some(m) = ui
         .data(|d| d.get_temp::<String>(id))

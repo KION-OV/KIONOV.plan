@@ -123,7 +123,7 @@ fn haus_mit_keller_treppe_und_dach() {
     assert!(p.aktuell().is_err());
     let neu = Plan::oeffnen(&datei, &stop).unwrap();
     let v = s.fortschreiben(&p, &neu);
-    let decke = &v.teile[neu.index("lokal/STRUCT-TEST/decke/9").unwrap()];
+    let decke = &v.teile[neu.index("decke/9").unwrap()];
     assert_eq!(decke.aussparungen.len(), 1);
     assert!((decke.kontur[0][2] - 0.05).abs() < 1e-8);
     assert!(decke.offen.contains("Doppelansatz"));

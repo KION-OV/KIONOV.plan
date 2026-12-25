@@ -1,9 +1,14 @@
 //! Eingaben kommen entweder aus dem mitgelieferten Teststand oder aus genau einer .kplan.
 //! Das Original wird nie als Fachentwurf verwendet oder verändert.
 pub(crate) mod bim;
+mod flaechen;
 mod haus;
+mod koerper;
+mod staebe;
+pub(crate) mod uebergabe;
 #[cfg(test)]
-pub(crate) use haus::Geschoss;
+pub(crate) mod uebergabe_test;
+pub(crate) use haus::Geschoss; // STR-13: auch für den gesicherten Modellstand
 pub(crate) mod raumdaten;
 use crate::kplan;
 use serde::{Deserialize, Serialize};
@@ -23,7 +28,7 @@ pub struct Pt {
     pub x: f64,
     pub y: f64,
 }
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)] // STR-13: Deserialize
 pub struct Bauteil {
     pub token: String,
     pub fach: crate::bilanz::Quelle,
@@ -35,12 +40,70 @@ pub struct Bauteil {
     pub hoehe: f64,
     pub bezug: Option<String>,
 }
+impl Pt {
+    fn mal(self, f: f64) -> Self {
+        Self {
+            x: self.x * f,
+            y: self.y * f,
+        }
+    }
+}
+/// STR-11 · Geschosshöhen und Einheit für Bauteile aus dem Projektkopf.
+struct Lage<'a> {
+    geschosse: &'a [haus::Geschoss],
+    f: f64,
+}
+impl Lage<'_> {
+    /// Fertigfußboden und lichte Höhe. Ohne Geschossmodell gilt wie in PLAN
+    /// ein Geschoss auf ±0 mit 2,50 m.
+    fn geschoss(&self, i: usize) -> Result<(f64, f64), String> {
+        if self.geschosse.is_empty() && i == 0 {
+            return Ok((0., 2.5));
+        }
+        self.geschosse
+            .get(i)
+            .map(|g| (g.ffb, g.licht))
+            .ok_or_else(|| format!("Geschoss {} fehlt", i + 1))
+    }
+    /// Bezug eines Baukörpers: Geschossindex und Höhe über Projekt-Null.
+    fn bezug(&self, level: Option<&str>) -> Result<(usize, f64), String> {
+        let Some(key) = level.filter(|_| !self.geschosse.is_empty()) else {
+            return Ok((0, 0.));
+        };
+        let mut treffer = self
+            .geschosse
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| g.kennung.strip_prefix("storey/").unwrap_or(&g.kennung) == key);
+        match (treffer.next(), treffer.next()) {
+            (Some((i, g)), None) => Ok((i, g.ffb)),
+            _ => Err("Bezugsgeschoss fehlt oder ist mehrdeutig".into()),
+        }
+    }
+}
 impl Bauteil {
+    /// Dauerhafte Kennung in PLAN. Teilflächen verweisen auf ihr Bauteil.
+    pub fn kennung(&self) -> &str {
+        self.fach.kennung.as_deref().unwrap_or(&self.token)
+    }
+    pub fn titel(&self) -> String {
+        self.fach.titel.clone().unwrap_or_else(|| self.label())
+    }
+    /// Freier Baukörper ohne Vermutung zur Tragfunktion.
+    pub fn frei(&self) -> bool {
+        matches!(
+            self.art.as_str(),
+            koerper::PLATTE | koerper::DACH | koerper::KELLERWAND
+        )
+    }
     pub fn laenge(&self) -> f64 {
         (self.b.x - self.a.x).hypot(self.b.y - self.a.y)
     }
     pub fn label(&self) -> String {
-        format!("{} · {}", self.art, self.token)
+        match &self.fach.titel {
+            Some(titel) => format!("{titel} · {}", self.token),
+            None => format!("{} · {}", self.art, self.token),
+        }
     }
 }
 #[derive(Clone)]
@@ -50,8 +113,16 @@ pub struct Plan {
     pub name: String,
     pub modell: Option<String>,
     pub pfad: Option<std::path::PathBuf>,
+    /// STR-16 · Das gelesene Modell. Die Fachmodule lesen daraus dieselbe Revision.
+    pub bild: Option<std::sync::Arc<crate::Abbild>>,
     pub bezug: Bezug,
+    /// STR-13: Der wirklich gelesene Stand, wenn er vom fachlich gültigen
+    /// `bezug` abweicht. Nur der Abgleich setzt ihn, nachdem er für das
+    /// Tragwerk denselben Prüfwert festgestellt hat.
+    pub gelesen: Option<Bezug>,
     pub teile: Vec<Bauteil>,
+    /// STR-11 · Bauteile und Angaben aus PLAN ohne Entsprechung im Tragwerk.
+    pub meldungen: Vec<uebergabe::Meldung>,
     pub ebenen: Vec<String>,
     pub geschosse: Vec<haus::Geschoss>,
     pub aktiv: usize,
@@ -81,6 +152,13 @@ struct Book {
     volumes: bim::Volumen,
     #[serde(default)]
     house: Option<haus::Haus>,
+    // STR-11 · Unlesbare Einträge werden gemeldet und halten das Öffnen nicht auf.
+    #[serde(default)]
+    tragwerk: serde_json::Value,
+    #[serde(default)]
+    teilebenen: serde_json::Value,
+    #[serde(default)]
+    tragangaben: serde_json::Value,
 }
 #[derive(Deserialize)]
 struct Meta {
@@ -142,6 +220,11 @@ impl Plan {
             && self.pfad.is_none()
             && self.bezug.projekt_id.starts_with("struct-local-")
     }
+    /// STR-11 · Stammt aus PLAN, entweder aus einer Projektdatei oder aus dem
+    /// offenen Projekt im Speicher. Beispiel und eigenes Tragwerk zählen nicht.
+    pub fn aus_plan(&self) -> bool {
+        (self.pfad.is_some() || self.bild.is_some()) && !self.bezug.beispiel && !self.lokal()
+    }
     pub fn neu() -> Self {
         let id = format!(
             "struct-local-{}",
@@ -164,8 +247,11 @@ impl Plan {
             name: "Eigenes Tragwerk".into(),
             modell: None,
             pfad: None,
+            gelesen: None,
+            bild: None,
             bezug,
             teile: vec![],
+            meldungen: vec![],
             geschosse: Vec::new(),
             ebenen: vec!["Lokal".into()],
             aktiv: 0,
@@ -251,6 +337,8 @@ impl Plan {
             raumkennung: d["base"]["modelId"].as_str().unwrap_or_default().into(),
             modell: d["base"]["modelId"].as_str().map(String::from),
             pfad: None,
+            gelesen: None,
+            bild: None,
             name: "Campus Lindenhof".into(),
             bezug: Bezug {
                 projekt_id: d["base"]["projectId"].as_str().unwrap().into(),
@@ -259,6 +347,7 @@ impl Plan {
                 beispiel: true,
             },
             teile,
+            meldungen: vec![],
             geschosse: Vec::new(),
             ebenen: vec!["EG".into(), "1. OG".into()],
             aktiv: 0,
@@ -475,12 +564,40 @@ impl Plan {
         let meta = h.book.meta;
         h.book
             .decken
-            .lesen(&meta.uid, &h.other, &geschosse, faktor, &mut teile)?;
+            .lesen(&h.other, &geschosse, faktor, &mut teile)?;
+        let mut meldungen = vec![];
+        {
+            let lage = Lage {
+                geschosse: &geschosse,
+                f: faktor,
+            };
+            koerper::teilebenen(h.book.teilebenen, &lage, &mut teile, &mut meldungen);
+            koerper::lesen(
+                &h.book.volumes.bodies,
+                &h.book.volumes.fit,
+                &lage,
+                &mut teile,
+                &mut meldungen,
+            );
+            koerper::ohne_uebernahme(
+                &h.book.volumes.footings,
+                &h.book.volumes.turns,
+                &mut meldungen,
+            );
+            uebergabe::staebe(h.book.tragwerk, &lage, &mut teile, &mut meldungen);
+            uebergabe::angaben(h.book.tragangaben, &mut teile, &mut meldungen);
+        }
+        let mut kennungen = std::collections::HashSet::new();
+        if let Some(t) = teile.iter().find(|t| !kennungen.insert(t.token.as_str())) {
+            return Err(format!("{} · doppelte Kennung", t.token));
+        }
         Ok(Self {
             raummodell,
             raumkennung,
             modell: h.modell,
             pfad: None,
+            gelesen: None,
+            bild: Some(std::sync::Arc::new(bild.clone())),
             name: meta.project,
             bezug: Bezug {
                 projekt_id: meta.uid,
@@ -495,6 +612,7 @@ impl Plan {
             klimaeinheit: faktor,
             raeume: h.book.rooms.aufloesen(&h.levels, &h.other, raumachsen),
             teile,
+            meldungen,
         })
     }
     pub fn aktuell(&self) -> Result<(), String> {

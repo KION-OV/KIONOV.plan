@@ -145,6 +145,13 @@ pub(super) fn issue(
             batches += draws as u64;
         }
     }
+    // Nach den Wänden, denn an gemeinsamen Flächen geht die Wand vor.
+    if let Some(b) = g.kappen.as_ref().filter(|_| cut) {
+        pass.set_pipeline(&pipes.kappe);
+        pass.set_vertex_buffer(0, b.buffer.slice(..));
+        pass.set_index_buffer(p.cube.slice(..), w::IndexFormat::Uint16);
+        pass.draw_indexed(0..mesh::INDICES.len() as u32, 0, 0..b.count);
+    }
     if let (Some(shape), Some(placements)) = (&g.prototype, &g.placed) {
         pass.set_pipeline(if (cut || filter) && !ids {
             &p.crop_family

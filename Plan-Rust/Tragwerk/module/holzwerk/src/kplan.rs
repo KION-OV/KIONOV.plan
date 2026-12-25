@@ -299,6 +299,20 @@ mod tests {
         assert_eq!(doc.name, "Leseprobe");
         assert_eq!(doc.teile[0].laenge(), 4.5);
         assert_eq!(doc.teile[0].art, "Wand");
+        // STR-16 · Aus dem Speicher entsteht derselbe Stand wie aus der Datei.
+        let zeilen = img.rows.iter().map(|(token, r)| crate::Zeile {
+            token,
+            geschoss: r.floor,
+            lokal: r.local,
+            klasse: &r.class,
+            wand: r.host.as_deref(),
+            daten: &r.payload,
+        });
+        let direkt = Plan::lesen(&img.project, zeilen, 1, &doc.bezug.digest, &stop).unwrap();
+        assert!(direkt.uebergeben && !doc.uebergeben);
+        assert_eq!(direkt.bezug, doc.bezug);
+        assert_eq!(direkt.ebenen, doc.ebenen);
+        assert_eq!(direkt.teile[0].raum, doc.teile[0].raum);
         let mut stand = crate::entwurf::Stand::neu(&doc);
         crate::werk_ui::tests::klickfolge(
             &doc,

@@ -238,3 +238,64 @@ fn vergleich() {
         }
     }
 }
+
+#[test]
+fn schnittstelle_wie_verlegung() {
+    let p = Plan::neu();
+    let mut k = Kern {
+        id: "PG-Test".into(),
+        land: "DE".into(),
+        region: "Bayern".into(),
+        beleg: "Synthetische Prüfannahme".into(),
+        masse: [5000., 4000., 1200.],
+        ..Default::default()
+    };
+    let mut f = Fall {
+        name: "K1".into(),
+        art: "ULS_STR".into(),
+        beleg: "Synthetische Prüfannahme".into(),
+        gewicht: 480.,
+        ..Default::default()
+    };
+    for (id, x, y) in [
+        ("K0", 0., 0.),
+        ("P1", 1700., 1300.),
+        ("P2", -1700., 1300.),
+        ("P3", -1700., -1300.),
+        ("P4", 1700., -1300.),
+    ] {
+        let pfahl = id != "K0";
+        k.punkte.push(Ort {
+            id: id.into(),
+            pfahl,
+            xy: [x, y],
+            d: 600.,
+        });
+        f.last.insert(
+            id.into(),
+            [0., 0., if pfahl { 370. } else { -1000. }, 0., 0., 0.],
+        );
+    }
+    k.faelle.push(f);
+    let mut b = Platte {
+        detail: muster(&k),
+        kern: k,
+        ..Default::default()
+    };
+    b.kern.pruefen().unwrap();
+    b.stand = b.key(&p);
+    let mut e = Ergebnis::default();
+    raum::bauen(&b, &mut e).unwrap();
+    let mut v = Eingabe::neu(&p);
+    v.liste.push(b);
+    let s = crate::Stand {
+        pfahlkopf: Some(v),
+        ..Default::default()
+    };
+    let b = s.bewehrung(&p, "");
+    assert!(!b.staebe.is_empty());
+    assert_eq!(b.bauteil("PG-Test").count(), e.pos.len());
+    assert!(b.staebe.iter().all(|x| x.bestaetigt));
+    let masse = crate::schnittstelle::masse_kg(&b.stahlliste(None)).unwrap();
+    assert!((masse - e.kg).abs() < 1e-6);
+}

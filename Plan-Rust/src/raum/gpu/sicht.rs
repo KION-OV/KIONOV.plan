@@ -385,6 +385,7 @@ mod tests {
             finish: None,
             luft: Vec::new(), // BIM-11
             holz: None, // BIM-04
+            aufbau: [(3.1, 3.3, [217, 190, 144]); 3],
         };
         assert!(Bounds::deck(&d).is_some());
         d.well = Some(v);

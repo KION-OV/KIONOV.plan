@@ -50,7 +50,7 @@ impl Art {
                     && t.fach.kontur.is_empty()
             }
             Self::Schale => {
-                matches!(t.art.as_str(), "Decke" | "Gründung" | "Dach" | "Wand")
+                (matches!(t.art.as_str(), "Decke" | "Gründung" | "Dach" | "Wand") || t.frei())
                     && t.fach.bogen.is_none()
                     && t.fach.bim.is_none()
                     && t.fach.linie.is_none()
@@ -146,6 +146,8 @@ impl Ansatz {
             if !(1e-5..=100.).contains(&a.hoehe_m)
                 || a.versatz.iter().any(|x| !x.is_finite() || x.abs() > 100.)
                 || self.g != 0.
+                // STR-11 · Ein Querschnitt aus PLAN ist verbindlich.
+                || t.fach.querschnitt.is_some() && (a.hoehe_m - t.hoehe).abs() > 1e-9
                 || t.fach.exzentrizitaet_m.is_some_and(|v| v != a.versatz)
                 || t.fach
                     .anschluss
@@ -368,8 +370,7 @@ impl Eingabe {
     pub fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
         // STR-14 · Der offene Stand aus PLAN kommt ohne Datei. Beispiel und
         // eigenes Tragwerk haben kein PLAN-Modell und bleiben ausgeschlossen.
-        if self.digest != p.bezug.digest || p.bezug.beispiel || p.lokal() || p.geschosse.is_empty()
-        {
+        if self.digest != p.bezug.digest || !p.aus_plan() || p.geschosse.is_empty() {
             return Err(
                 "Diese Zuordnungen gehören zu einem anderen PLAN-Stand. Arbeitsblatt neu anlegen."
                     .into(),
@@ -523,8 +524,13 @@ impl Eingabe {
                     if l < 1e-6 {
                         return Err(format!("{id} · Stabachse zu kurz."));
                     }
-                    gewicht = l * b.b * b.h * a.wichte;
-                    info=format!("A {start:.4?} bis B {end:.4?} m · Rechteck {:.4} × {:.4} m · konstante Exzentrizität {:.4?} m · Endfreigaben {:?}.",b.b,b.h,v.versatz,v.gelenke);
+                    let flaeche = match &b.stahlprofil {
+                        Some(_) => b.stabwerte()?[0],
+                        None => b.b * b.h,
+                    };
+                    gewicht = l * flaeche * a.wichte;
+                    let name = t.fach.querschnitt.as_ref().map_or("Rechteck", |q| &q.name);
+                    info=format!("A {start:.4?} bis B {end:.4?} m · {name} {:.4} × {:.4} m · konstante Exzentrizität {:.4?} m · Endfreigaben {:?}.",b.b,b.h,v.versatz,v.gelenke);
                     berechnet.push(Last {
                         fall: a.fall_g.clone(),
                         id: id.clone(),
@@ -590,17 +596,38 @@ impl Eingabe {
                         info=format!("Anschnitt der Platte bis zur Mittelfläche. Eigengewicht von {:.4} bis {:.4} m auf {:.4} m².",g.ffb,g.ffb+t.hoehe,fl);
                         Some([g.ffb, g.ffb + t.hoehe])
                     } else {
-                        if crate::polygon::ringe(&b)?
+                        let eben = !crate::polygon::ringe(&b)?
                             .iter()
                             .flatten()
-                            .any(|x| (x[2] - b.eckpunkte()[0][2]).abs() > 1e-7)
-                        {
+                            .any(|x| (x[2] - b.eckpunkte()[0][2]).abs() > 1e-7);
+                        if !eben && !t.frei() {
                             return Err(format!("{id} · Geneigte Platte einzeln zuordnen."));
                         }
                         gewicht = flaeche * t.dicke * a.wichte;
-                        info =
-                            format!("{flaeche:.4} m² netto. Flächenlasten in vertikaler Richtung.");
-                        None
+                        // STR-11 · Kellerwand mit Verlängerung bis zur Mitte
+                        // der Sohle. Gewicht nur auf der lichten Höhe.
+                        let lotrecht = t.frei() && t.hoehe > 0.;
+                        if lotrecht {
+                            if a.g != 0. || a.q != 0. {
+                                return Err(format!("{id} · Zusätzliche Wandlasten mit eigener Wirkungsrichtung eingeben."));
+                            }
+                            gewicht = t.laenge() * t.hoehe * t.dicke * a.wichte;
+                            info = format!(
+                                "Wandachse {:.4} m, Eigengewicht auf {:.4} m Höhe.",
+                                t.laenge(),
+                                t.hoehe
+                            );
+                            t.fach.bereich
+                        } else {
+                            info = if eben {
+                                format!(
+                                    "{flaeche:.4} m² netto. Flächenlasten in vertikaler Richtung."
+                                )
+                            } else {
+                                format!("{flaeche:.4} m² geneigte Fläche netto. Flächenlasten vertikal je m² Dachfläche.")
+                            };
+                            None
+                        }
                     };
                     berechnet.push(Last {
                         fall: a.fall_g.clone(),
@@ -680,6 +707,11 @@ impl Eingabe {
                 }
             }
             k_neu.grund = format!("PLAN · {} · {}. {info} {}", t.art, a.art.name(), a.beleg);
+            if let Some(b) = &t.fach.tragangabe {
+                k_neu
+                    .grund
+                    .push_str(&format!(" Tragangabe aus PLAN: {}.", b.herkunft()));
+            }
             bindung.teile.insert(id.clone(), form(&k_neu));
             neu.teile[i] = k_neu;
             for l in berechnet {
@@ -711,10 +743,32 @@ impl Eingabe {
             return Err("Mehr als 4096 Lasten. Lastansätze zusammenfassen.".into());
         }
         neu.lasten.extend(lasten);
+        // STR-11 · Ein Beleg klärt die Rolle, ersetzt aber weder Material noch
+        // Last. Ohne Ansatz und ohne Einzelbearbeitung bleibt das Teil offen.
+        let ohne_ansatz: BTreeSet<_> = p
+            .teile
+            .iter()
+            .zip(&original.teile)
+            .filter(|(t, alt)| {
+                t.fach.tragangabe.is_some()
+                    && self
+                        .ansaetze
+                        .get(&t.token)
+                        .is_none_or(|a| a.art == Art::Einzel)
+                    && idx
+                        .get(t.token.as_str())
+                        .is_some_and(|&i| form(&neu.teile[i]) == form(alt))
+            })
+            .map(|(t, _)| t.token.as_str())
+            .collect();
         let frei = neu
             .teile
             .iter()
-            .filter(|t| t.rolle == Rolle::Offen || !t.offen.is_empty())
+            .filter(|t| {
+                t.rolle == Rolle::Offen
+                    || !t.offen.is_empty()
+                    || ohne_ansatz.contains(t.id.as_str())
+            })
             .count();
         neu.bestaetigt.clear();
         Ok(Vorschau {

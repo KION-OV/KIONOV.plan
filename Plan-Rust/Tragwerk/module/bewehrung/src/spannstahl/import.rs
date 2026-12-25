@@ -102,7 +102,7 @@ pub(super) fn lesen(p: &Plan, bytes: &[u8]) -> R<Eingabe> {
                 && v["snapshotHash"] == snap
         };
         check(
-            (p.pfad.is_some() || p.intern())
+            p.gebunden()
                 && !probe
                 && !b.beispiel
                 && *b == quelle

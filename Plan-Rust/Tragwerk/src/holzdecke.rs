@@ -19,6 +19,7 @@ mod ansicht;
 mod bild;
 mod grenzen;
 mod raster;
+pub(crate) mod suche;
 mod system;
 pub use ansicht::Sicht;
 #[cfg(test)]

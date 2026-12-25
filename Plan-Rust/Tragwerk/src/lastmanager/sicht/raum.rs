@@ -605,7 +605,7 @@ impl Sicht {
                 ));
                 fall(ui, "Abweichende Stellung", &mut r.stellung, s);
             }
-            let plan_y = p.pfad.is_some();
+            let plan_y = p.aus_plan();
             ui.small("Grün zeigt den Raum, grau den Plattenrand und orange die Aussparungen.");
             if let Some(punkt) = grundriss(ui, r, s, plan_y, &r.ergaenzung) {
                 if r.plan.is_none() {

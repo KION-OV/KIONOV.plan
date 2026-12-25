@@ -162,12 +162,7 @@ pub(super) struct Sicht {
     aktuell: String,
 }
 fn quelle(p: &Plan, felder: &[Feld]) -> R<()> {
-    if let Some(path) = &p.pfad {
-        let neu = Plan::oeffnen(path, &AtomicBool::new(false))?;
-        if neu.bezug != p.bezug {
-            return Err("Die PLAN-Datei wurde geändert. Erneut öffnen.".into());
-        }
-    }
+    p.unveraendert()?;
     pruefe_zuordnung(felder, p)
 }
 impl Sicht {

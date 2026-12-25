@@ -335,9 +335,10 @@ impl Eingabe {
 }
 
 impl Eingabe {
-    pub(crate) fn bild(&self, b: &mut crate::bild::Bild) {
+    pub(crate) fn bild(&self, p: &Plan, b: &mut crate::bild::Bild) {
         use crate::{bild::Lage, Bereich};
         for f in &self.liste {
+            b.bestaetigt = f.stand == f.key(p);
             let k = &f.kern;
             let mut q = Ergebnis::default();
             if let Err(e) = k.pruefen().and_then(|_| raum::bauen(f, &mut q)) {
@@ -346,7 +347,7 @@ impl Eingabe {
             }
             let ort = |a: Punkt| std::array::from_fn(|i| (k.xyz[i] + a[i]) * 0.001);
             for r in q.pos {
-                b.stab(
+                if let Some(l) = b.stab(
                     &k.id,
                     Bereich::Pfahlkopf,
                     format!("{} · {}", r.nr, r.art),
@@ -357,7 +358,9 @@ impl Eingabe {
                     },
                     r.d,
                     vec![ort(r.a), ort(r.b)],
-                )
+                ) {
+                    l.zuschnitt(&r.nr, &r.art, &f.detail.guete, Some(r.laenge), Some(r.kg));
+                }
             }
             for m in q.fehler.iter().take(2) {
                 b.problem(&k.id, m)

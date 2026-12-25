@@ -66,6 +66,9 @@ pub(super) struct Mesh {
     pub shared: instanzen::Shared,
     pub index: sicht::Index,
     pub bodies: Vec<Body>,
+    /// Nur im Schnitt gezeichnete Lagen der Platten. Ihre Zahl ist in
+    /// [`kappen`] begrenzt und zählt nicht zum Bedarf der Szene.
+    pub kappen: Vec<Body>,
     pub ranges: Vec<(f32, u32)>,
     pub faces: flaechen::Faces,
     pub glass: Vec<Glass>,
@@ -159,6 +162,7 @@ impl Mesh {
             && self.strokes_at[1] as usize <= self.overlays.len()
             && [
                 std::mem::size_of_val(self.bodies.as_slice()),
+                std::mem::size_of_val(self.kappen.as_slice()),
                 std::mem::size_of_val(self.overlays.as_slice()),
                 std::mem::size_of_val(self.glass.as_slice()),
             ]
@@ -167,6 +171,7 @@ impl Mesh {
             && self
                 .bodies
                 .iter()
+                .chain(&self.kappen)
                 .all(|b| finite(&b.front) && finite(&b.back) && finite(&b.levels))
             && self.glass.iter().all(|b| finite(&b.a) && finite(&b.b))
             && self.overlays.iter().all(|b| finite(&b.a) && finite(&b.b))
@@ -193,6 +198,10 @@ impl From<&crate::raum::Segment> for Symbol {
     }
 }
 impl Body {
+    #[cfg(test)]
+    pub(super) fn hoehen(&self) -> [f32; 2] {
+        [self.levels[0], self.levels[2]]
+    }
     // In älteren Ansichtsdateien stand in der freien vierten Komponente
     // immer 255. Die damalige Wandpalette ist von Einbauten getrennt.
     pub(super) fn restore_skin(&mut self, exploded: bool) {
@@ -232,7 +241,7 @@ impl From<&Brick> for Body {
                 b.color[0],
                 b.color[1],
                 b.color[2],
-                if b.skin { 0 } else { 255 },
+                kappen::prisma(b),
             ],
             owner: b.owner,
         }
@@ -379,23 +388,29 @@ impl Mesh {
             let bands = if deck.holz.is_some() { 4 } else { 2 };
             m.faces.reserve(faces * 3 + edges(deck) * bands * 6)?;
             m.deck(deck);
+            kappen::platte(deck, &mut m.kappen);
             if !fits(&m) {
                 return None;
             }
         }
         // CPU-Vorschau enthält bereits Licht. Putz im Shader erhält die
         // ursprüngliche Farbe und dieselbe Lichtfunktion wie Wandsegmente.
-        for (lit, plain) in fast.volumes.chunks(STEP).zip(sc.volumes.chunks(STEP)) {
+        let huellen = kappen::huellen(&sc.volumes);
+        for ((lit, plain), huellen) in fast
+            .volumes
+            .chunks(STEP)
+            .zip(sc.volumes.chunks(STEP))
+            .zip(huellen.chunks(STEP))
+        {
             m.faces.reserve(lit.len() * 3)?;
-            for (&(tri, rgb, _), &(_, source)) in lit.iter().zip(plain) {
-                m.tri(
-                    tri,
-                    if matches!(source, WHITE | [247, 248, 244]) {
-                        source
-                    } else {
-                        rgb
-                    },
-                );
+            for ((&(tri, rgb, _), &(_, source)), &h) in lit.iter().zip(plain).zip(huellen) {
+                let [r, g, b] = if matches!(source, WHITE | [247, 248, 244]) {
+                    source
+                } else {
+                    rgb
+                };
+                let rgb = [r, g, b, kappen::dreieck(source, h)];
+                m.faces.tri(tri.map(|v| Point { p: pt(v), rgb }));
             }
             if !fits(&m) {
                 return None;
@@ -448,6 +463,9 @@ impl Mesh {
             }
         } else {
             m.strokes_at[0] = m.strokes_at[1];
+        }
+        if bytes::<Body>(m.kappen.len()) > limit {
+            m.kappen.clear();
         }
         m.need().fits(limit, budget).then_some(m)
     }

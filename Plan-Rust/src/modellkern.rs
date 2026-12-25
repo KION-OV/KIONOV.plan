@@ -41,7 +41,7 @@ pub(crate) fn aus_tragwerksabbild(a: &tragwerk::Abbild) -> Result<(Doc, Book)> {
 /// STR-10 · Der offene Stand als Abbild für die Bibliothek Tragwerk. Es
 /// entsteht keine Datei, und das Projekt bleibt unverändert.
 pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerk::Abbild> {
-    let m = BuildingModel::index(doc.clone(), book.clone())?;
+    let m = BuildingModel::index(doc.clone(), ohne_tragwerksstand(book))?; // STR-13
     let bild = abbild::Image::from_model(&m)?;
     let digest = bild.content();
     let rows = bild.rows.into_iter().map(|(token, r)| {
@@ -60,6 +60,13 @@ pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerk::Abbild
         nummer: 0,
         digest,
     })
+}
+/// STR-13 · Der Tragwerksstand gehört nicht zum Modell, das er beschreibt.
+/// Sonst änderte jedes Sichern den Prüfwert, an den er gebunden ist.
+fn ohne_tragwerksstand(book: &Book) -> Book {
+    let mut b = book.clone();
+    b.tragwerksstand = Default::default();
+    b
 }
 pub fn storage_probe(big: bool) -> Result<()> {
     versuch::storage(big)
