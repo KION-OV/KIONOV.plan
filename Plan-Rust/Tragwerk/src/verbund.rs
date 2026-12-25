@@ -134,12 +134,6 @@ fn pruefe(a: &mut Vec<String>, gut: bool, info: &str) {
 }
 impl Stahl {
     fn lesen(t: &Körper) -> R<Self> {
-        if t.profil_quer() {
-            return Err(
-                "Verbundträger benötigen einen stehenden Steg. Das Profil liegt um 90° gedreht."
-                    .into(),
-            );
-        }
         let p = serde_json::to_value(
             t.stahlprofil
                 .as_ref()

@@ -528,7 +528,7 @@ fn modellprofile(
         }
         let mut neu = t.clone();
         (neu.b, neu.h) = (x.b, x.h);
-        neu.stahlprofil = x.stahlprofil.clone().map(|p| p.mit_lage(t.profil_quer()));
+        neu.stahlprofil.clone_from(&x.stahlprofil);
         neu.kaltprofil.clone_from(&x.kaltprofil);
         let Ok(q) = neu.stabwerte() else { continue };
         if r.iter().any(|(_, y)| gleiches_profil(y, &neu)) {

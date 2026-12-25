@@ -55,10 +55,6 @@ pub struct Profil {
     pub(super) gurt_mm: f64,
     pub(super) radius_mm: f64,
     pub(super) innenradius_mm: f64,
-    /// Um 90° um die Stabachse gedreht. Alle Kennwerte bleiben in den Achsen
-    /// des Profils, nur `fem` und die Schnittgrößen wechseln die Achsen.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(super) quer: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) katalog: Option<Katalog>,
 }
@@ -163,8 +159,6 @@ fn massiv(b: f64, h: f64) -> (f64, f64) {
 impl Profil {
     pub(super) fn katalog_key(&self, b: f64, h: f64) -> String {
         let mut p = self.clone();
-        // Tabellenwerte hängen nicht von der Lage im Stab ab.
-        p.quer = false;
         if let Some(k) = &mut p.katalog {
             k.bestaetigt.clear();
         }
@@ -178,7 +172,6 @@ impl Profil {
             gurt_mm,
             radius_mm,
             innenradius_mm: 0.,
-            quer: false,
             katalog: Some(Katalog {
                 quelle: format!(
                     "{name} · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω"
@@ -199,22 +192,14 @@ impl Profil {
         Self::walz([200., 200., 9., 15., 18.], 59.70, 171100., "HE 200 B")
     }
 
-    pub(crate) fn quer(&self) -> bool {
-        self.quer
-    }
-    pub(crate) fn mit_lage(mut self, quer: bool) -> Self {
-        self.quer = quer;
-        self
-    }
-    /// Fläche, Iy, Iz und Iₜ in den Achsen des Stabs.
     pub fn fem(&self, b: f64, h: f64) -> R<[f64; 4]> {
         self.werte(b, h).map(|p| {
-            let (iy, iz) = if self.quer {
-                (p.iz_mm4, p.iy_mm4)
-            } else {
-                (p.iy_mm4, p.iz_mm4)
-            };
-            [p.a_mm2 * 1e-6, iy * 1e-12, iz * 1e-12, p.j_mm4 * 1e-12]
+            [
+                p.a_mm2 * 1e-6,
+                p.iy_mm4 * 1e-12,
+                p.iz_mm4 * 1e-12,
+                p.j_mm4 * 1e-12,
+            ]
         })
     }
 

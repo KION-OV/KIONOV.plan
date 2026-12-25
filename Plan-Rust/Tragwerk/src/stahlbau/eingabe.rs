@@ -55,13 +55,13 @@ pub fn profil_ui(ui: &mut Ui, t: &mut Körper) {
             ComboBox::from_id_salt("form").selected_text(form.titel()).show_ui(ui,|ui|{
                 for art in Form::ALLE {ui.selectable_value(&mut form,art,art.titel());}
             });
-            if form!=p.form { *p=Profil{form,quer:p.quer&&!form.chs(),..Default::default()}; }
+            if form!=p.form { *p=Profil{form,..Default::default()}; }
             if ui.button("IPE 300 einsetzen").on_hover_text("Ersetzt Maße und Profil durch das gewalzte IPE 300.").clicked() {
-                *p=Profil::ipe300().mit_lage(p.quer);
+                *p=Profil::ipe300();
                 (t.b,t.h)=(0.15,0.3);
             }
             if ui.button("HE 200 B einsetzen").on_hover_text("Ersetzt Maße und Profil durch das gewalzte HE 200 B.").clicked() {
-                *p=Profil::heb200().mit_lage(p.quer);
+                *p=Profil::heb200();
                 (t.b,t.h)=(0.2,0.2);
             }
         });
@@ -98,12 +98,6 @@ pub fn profil_ui(ui: &mut Ui, t: &mut Körper) {
         } else if p.form.chs() {
             ui.small("Breite und Höhe entsprechen dem Außendurchmesser.");
             zahl(ui,"Wand",&mut p.steg_mm,0.1);
-        }
-        if !p.form.chs() {
-            ui.checkbox(&mut p.quer,"Profil um 90° um die Stabachse drehen");
-            if p.quer {
-                ui.small("Profil y liegt in Stab z. Knicklängen, Kippen, Verformungsgrenzen und Schnittgrößen der Stahlnachweise gelten in den Achsen des Profils.");
-            }
         }
         if ui.button("E = 210 GPa und ν = 0,3 setzen").on_hover_text("G wird aus E und ν bestimmt. Baustoff und Wichte bleiben unverändert.").clicked() {
             t.e_gpa=210.;

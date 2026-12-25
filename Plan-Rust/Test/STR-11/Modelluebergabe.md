@@ -54,8 +54,8 @@ Ein Wächtertest sucht im Quelltext nach neuen direkten Abfragen des Dateipfads.
 
 Als offener Punkt am Bauteil:
 
-- Stahlstützen mit schiefer Drehung. 0° und 180° rechnen seit STR-07 mit einem um 90° gedrehten Profil, siehe [Stahl und Mauerwerk](../STR-07/Stahl-und-Mauerwerk.md).
-- Runde Stützen und andere Stützen mit schiefer Drehung.
+- Stahlstützen mit 0° oder 180° Drehung. Der Rechenkern leitet die Stabachsen fest aus der Stabrichtung ab, an rund 20 Stellen von der Steifigkeit bis zum Nachweis. Eine Drehung wäre ein Eingriff in das Rechenverfahren. Das betrifft die Standardlage in PLAN. Der Lauf ist für solche Stützen gesperrt.
+- Runde Stützen und Stützen mit schiefer Drehung.
 - Öffnungen, Lufträume und Rücksprünge, die eine Platte in mehrere Stücke teilen, sie ganz einnehmen oder ihren Rand nur in einem Punkt berühren. Sie sind nicht abgezogen. In allen anderen Fällen folgt die Kontur dem Ausschnitt, auch am Rand, über dem First und bei überlappenden Öffnungen.
 - Holzbalkendecken, gewendelte Treppen, Podesttreppen im Haus und Treppen auf ein Teilgeschoss.
 - Mehrschichtige Decken wie bisher, bis Doppelansatz und Lasten der übrigen Schichten geklärt sind.
@@ -93,4 +93,4 @@ Außerdem:
 3. Der Probelauf aus STR-10 nutzt weiter `Tragwerkskern`. Beim Wechsel auf die Bibliothek muss er den Arten „Freie Platte“, „Dachfläche“ und „Kellerwand“ einen Ansatz geben (STR-14).
 4. Eine Oberfläche für die Liste der nicht übernommenen Bauteile fehlt.
 5. Fachliche Prüfung an einem echten Projekt steht aus.
-6. Die Profildrehung in 90°-Schritten ist mit STR-07 umgesetzt.
+6. Eine Profildrehung im Rechenkern braucht ein eigenes Paket mit Vergleichsrechnung.

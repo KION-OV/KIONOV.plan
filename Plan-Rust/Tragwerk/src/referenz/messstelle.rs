@@ -456,7 +456,6 @@ fn faser(
     }
     let [a, iy, iz, _, _] = q;
     let (b, h, u, v) = (0.5 * t.b, 0.5 * t.h, y.abs(), z.abs());
-    let (u, v) = if t.profil_quer() { (v, u) } else { (u, v) };
     let tol = 1e-10;
     let voll = |b: f64, h: f64, r: f64, rand: f64| {
         u <= b + rand

@@ -233,18 +233,6 @@ pub(crate) fn einheit(a: Punkt) -> Punkt {
     a.map(|x| x / l)
 }
 impl Körper {
-    /// Liegt das Stahlprofil um 90° um die Stabachse gedreht?
-    pub(crate) fn profil_quer(&self) -> bool {
-        self.stahlprofil.as_ref().is_some_and(|p| p.quer())
-    }
-    /// Abmessungen in Richtung der Stabachsen y und z.
-    pub(crate) fn ausdehnung(&self) -> [f64; 2] {
-        if self.profil_quer() {
-            [self.h, self.b]
-        } else {
-            [self.b, self.h]
-        }
-    }
     pub fn stabwerte(&self) -> R<[f64; 5]> {
         if self.flaeche {
             return Err("Für Schalen sind keine Stabprofile zulässig.".into());
@@ -270,11 +258,10 @@ impl Körper {
             Some(g) => g * 1e6,
             None => self.e_gpa * 1e6 / (2. * (1. + self.nu.ok_or("Querdehnzahl fehlt.")?)),
         };
-        let [in_y, in_z] = self.ausdehnung();
         if ![a, iy, iz, j, g].iter().all(|v| v.is_finite() && *v > 0.)
             || a > self.b * self.h * (1. + 1e-8)
-            || iy > a * in_z.powi(2) / 4.
-            || iz > a * in_y.powi(2) / 4.
+            || iy > a * self.h.powi(2) / 4.
+            || iz > a * self.b.powi(2) / 4.
             || j > (iy + iz) * (1. + 1e-6)
         {
             return Err("Fläche, Trägheitsmomente, Torsionskonstante und Schubmodul mit dem Profil abgleichen.".into());

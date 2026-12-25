@@ -105,7 +105,6 @@ impl Walzform {
                 gurt_mm,
                 radius_mm,
                 innenradius_mm: 0.,
-                quer: false,
                 katalog: None,
             },
         };
@@ -129,11 +128,11 @@ impl Walzform {
                     .all(|(ist, soll)| (ist - soll).abs() < 0.05)
         })
     }
-    /// Derselbe Stab mit diesem Profil in der vorhandenen Lage.
+    /// Derselbe Stab mit diesem Profil.
     pub fn einsetzen(&self, t: &Körper) -> Körper {
         let mut t = t.clone();
         (t.b, t.h) = (self.b, self.h);
-        t.stahlprofil = Some(self.profil.clone().mit_lage(t.profil_quer()));
+        t.stahlprofil = Some(self.profil.clone());
         t
     }
 }

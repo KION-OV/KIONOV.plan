@@ -207,7 +207,7 @@ fn beleg(t: &Körper, x: f64, m: &Netz, l: &Lauf) -> R<stabschnitt::Reihe> {
         raster.stationen.sort_by(f64::total_cmp);
         raster.stationen.dedup_by(|a, b| (*a - *b).abs() < TOL)
     }
-    stabschnitt::im_profil(&mit_ort, m, l, &indices)
+    stabschnitt::auswerten(&mit_ort, m, l, &indices)
 }
 
 pub(super) fn stationen(

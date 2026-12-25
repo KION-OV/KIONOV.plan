@@ -148,7 +148,7 @@ impl Eingabe {
                 .enumerate()
                 .filter_map(|(i, x)| (x.4 == t.id).then_some(i))
                 .collect::<Vec<_>>();
-            let reihe = stabschnitt::im_profil(t, m, l, &indices)?;
+            let reihe = stabschnitt::auswerten(t, m, l, &indices)?;
             let relevant = |familie: &str| familie == "ULS_STR" || (familie == "SLS_CHAR" && gzg);
             let mut aktuell = n
                 .bilden(s)?

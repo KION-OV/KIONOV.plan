@@ -158,9 +158,6 @@ impl Eingabe {
         if self.manuell || self.bestaetigt != self.schluessel(run, &t.id) {
             return Err("Für den Blechträger den Stahlstab mit den tatsächlichen STR-Kombinationen bestätigen.".into());
         }
-        if t.profil_quer() {
-            return Err("Der Blechträgernachweis setzt den Steg in Stabrichtung z voraus. Für ein um 90° gedrehtes Profil gesondert nachweisen.".into());
-        }
         if !m.profil.form.i() {
             return Err(
                 "Für den Blechträger ein gewalztes oder geschweißtes I/H-Profil wählen.".into(),
@@ -383,7 +380,7 @@ fn rechnen(
             .enumerate()
             .filter_map(|(i, x)| (x.4 == t.id).then_some(i))
             .collect::<Vec<_>>();
-        let schnitte = stabschnitt::im_profil(t, m, l, &indices)?;
+        let schnitte = stabschnitt::auswerten(t, m, l, &indices)?;
         for (i, c) in schnitte.cases.iter().enumerate() {
             let familie = m.familie(i);
             if familie == "ULS_STR" {

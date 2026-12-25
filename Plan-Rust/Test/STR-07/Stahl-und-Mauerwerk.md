@@ -4,7 +4,7 @@ Stand 25. Dezember 2026 · Paket STR-07, Teil Stahl und Mauerwerk · nur synthet
 
 **Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die erwarteten Werte in den Tests sind damit bestätigt. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
-**Danach geändert:** Profildrehung und Platz für den Stützenfuß im Fachstand (`de22df0`). Die Typprüfung mit Tests ist für diese Änderung fehlerfrei und ohne Warnungen, sie lief vor der Übernahme des Sammelzweigs `e32475c`. Die sieben neuen Tests sowie die erweiterten Tests zur Übernahme aus PLAN und zur 3D-Kontur sind noch nicht gelaufen. Auch der zusammengeführte Stand ist noch nicht gebaut. Beides übernimmt die Koordination in der nächsten Runde.
+**Danach geändert:** Platz für den Stützenfuß im Fachstand. Die eigene Profildrehung aus `de22df0` ist wieder herausgenommen, es gilt die Fassung aus STR-11. Der zusammengeführte Stand ist noch nicht gebaut und nicht getestet.
 
 ## Was die Suche tut
 
@@ -123,40 +123,13 @@ Die Tests liegen in [bemessung/stahl/tests.rs](../../Tragwerk/src/bemessung/stah
 - [mauerwerk/rechnen.rs](../../Tragwerk/src/mauerwerk/rechnen.rs): `rechnen` ist in Schnittgrößen lesen und Auswerten geteilt. Formeln, Reihenfolge und Ausgabe sind unverändert.
 - [nachweisplan.rs](../../Tragwerk/src/nachweisplan.rs): Abfrage `verlangt`, wortgleich mit der Fassung aus STR-15.
 - Die Testbeispiele der Fachmodule sind innerhalb des Pakets sichtbar.
-- [stahlbau/profil.rs](../../Tragwerk/src/stahlbau/profil.rs), [stabschnitt.rs](../../Tragwerk/src/stabschnitt.rs) und [system.rs](../../Tragwerk/src/system.rs): Profildrehung, dazu je eine Stelle in den Nachweisen der Tabelle unten.
-- [plan/staebe.rs](../../Tragwerk/src/plan/staebe.rs): Stützen mit 0° und 180° kommen mit gedrehtem Profil an.
 - [bemessung/fachbuch.rs](../../Tragwerk/src/bemessung/fachbuch.rs): Platz für den Stützenfuß.
 
 `Cargo.toml`, `Cargo.lock` und `Roadmap.md` sind unverändert.
 
 ## Stahlstützen mit 0° oder 180° Drehung
 
-Diese Stützen rechnen jetzt mit. Das ist die Standardlage in PLAN. Bisher sperrten sie den Lauf, weil das Tragwerk die Stabachsen nur aus der Stabrichtung bildet. Bei lotrechten Stäben liegt lokal z immer in Welt-x.
-
-**Lösung:** Stabachsen und Rechenkern bleiben unverändert. Das Stahlprofil trägt das Merkmal `quer` und liegt dann um 90° gedreht im Querschnitt. Profil y liegt in Stab z, Profil z in Stab −y.
-
-| Stelle | Verhalten bei gedrehtem Profil |
-| --- | --- |
-| Steifigkeit im Gebäudelauf | Iy und Iz sind vertauscht |
-| Stahl kalt, Brand, Ermüdung, Anschluss, Stützenfuß | Schnittgrößen und Achsen des Profils: Vy' = Vz, Vz' = −Vy, My' = Mz, Mz' = −My |
-| Verformung | Wege in den Achsen des Profils |
-| Fundament unter der Stütze | Fußmaße drehen mit |
-| 3D-Ansicht, Messstelle, Randfasern im Bauwerkslauf | gedrehte Kontur |
-| Profilsuche | behält die Lage |
-| Blechträger, Verbundträger, Aluminium | Meldung statt Nachweis, weil dort ein stehender Steg vorausgesetzt ist |
-
-Knicklängen, Kippen, Verformungsgrenzen und Schnittgrößen von Hand gelten in den Achsen des Profils. Die Eingabe sagt das bei gedrehtem Profil dazu. Die exportierten Schnittgrößen eines Stabs bleiben in den Stabachsen. Ein Profil ohne Drehung wird gespeichert wie bisher, vorhandene Bestätigungen gelten weiter.
-
-Schiefe Winkel und runde Stützen bleiben gesperrt.
-
-**Handrechnung:** Kragstütze IPE 300, 3 m, 10 kN am Kopf in Welt-x, w = F L³ / (3 E I).
-
-| Lage | I | w |
-| --- | ---: | ---: |
-| Steg in Welt-x (90° in PLAN) | 8356 cm⁴ | 5,129 mm |
-| Steg in Welt-y (0° in PLAN) | 603,8 cm⁴ | 70,98 mm |
-
-Weitere Tests drehen Bauteil und Last gemeinsam und erwarten dieselben Ergebnisse. Das betrifft den Träger mit Ausnutzung 0,7886 und w = 9,617 mm, den Stützenfuß und den Brandnachweis.
+Die Drehung kommt aus STR-11 (`Körper.profildrehung`). Bis zur Übernahme sperren diese Stützen den Lauf wie bisher.
 
 ## Zusammenführung
 

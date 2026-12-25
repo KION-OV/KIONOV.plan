@@ -254,36 +254,6 @@ pub fn auswerten(t: &Körper, m: &Netz, l: &Lauf, indices: &[usize]) -> R<Reihe>
         basis,
     })
 }
-/// Schnittgrößen in den Achsen des Stahlprofils. Ohne gedrehtes Profil sind
-/// das die Achsen des Stabs.
-pub(crate) fn im_profil(t: &Körper, m: &Netz, l: &Lauf, indices: &[usize]) -> R<Reihe> {
-    let mut r = auswerten(t, m, l, indices)?;
-    if t.profil_quer() {
-        r.basis = quer(r.basis);
-        for c in &mut r.cases {
-            for p in &mut c.samples {
-                let [n, vy, vz, mt, my, mz] = p.values;
-                p.values = [n, vz, -vy, mt, mz, -my];
-            }
-            for q in &mut c.q {
-                *q = [q[0], q[2], -q[1]];
-            }
-        }
-    }
-    Ok(r)
-}
-/// Achsen des Stahlprofils an einem Stab der Richtung `d`.
-pub(crate) fn profilachsen(t: &Körper, d: Punkt) -> [Punkt; 3] {
-    if t.profil_quer() {
-        quer(achsen(d))
-    } else {
-        achsen(d)
-    }
-}
-/// Drehung um +90° um x. Profil y liegt in Stab z, Profil z in Stab −y.
-fn quer([x, y, z]: [Punkt; 3]) -> [Punkt; 3] {
-    [x, z, y.map(|v| -v)]
-}
 pub fn achsen(d: Punkt) -> [Punkt; 3] {
     let x = einheit(d);
     let oben = if x[2].abs() > 0.95 {
