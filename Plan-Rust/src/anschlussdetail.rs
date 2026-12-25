@@ -1,4 +1,5 @@
 //! DET-03 · Dämmung und Abdichtung am Fenster- und Türanschluss.
+//! DET-04 · Befestigung und Sonnenschutz, siehe [`befestigung`].
 //!
 //! Das Modul liest die Kanten und Schichten aus DET-02 und leitet daraus den
 //! Verlauf von Dämmung, innerer und äußerer Abdichtung ab. Gespeichert werden
@@ -10,13 +11,15 @@
 //! Öffnung. Das gilt für Sohlbank, Laibung und Sturz gleich.
 //!
 //! Feuchte, Luftdichtheit und Schlagregen werden nicht berechnet. Das leistet
-//! KIONOV.buildingphysics. Hier stehen die Anforderung und der Beleg dazu.
+//! KIONOV.buildingphysics. Auch die Tragfähigkeit der Befestigung wird nicht
+//! berechnet. Hier stehen die Anforderung und der Beleg dazu.
 use crate::{
     anschlusskante::{aus, Fensteranschluss, Hoehenart, Hoehenlage},
     app::find,
     detail::{Basis, Book, Spec},
     detailauftrag::Anschluss,
     kern::{Doc, Item, Kind},
+    oeffnung::Ausstattung,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -24,6 +27,9 @@ use std::collections::{BTreeMap, HashMap};
 #[cfg(test)]
 mod bedientest;
 mod befehl;
+mod befestigung; // DET-04
+#[cfg(test)]
+mod befestigungstest; // DET-04
 mod eingabe;
 mod fenster;
 #[cfg(test)]
@@ -49,6 +55,10 @@ pub(crate) struct Detail {
     pub abdichtung: Abdichtung,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub freigabe_abdichtung: BTreeMap<Anschluss, Freigabe>,
+    #[serde(skip_serializing_if = "Befestigung::leer")]
+    pub befestigung: Befestigung,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub freigabe_befestigung: BTreeMap<Anschluss, Freigabe>,
 }
 impl Detail {
     pub(crate) fn leer(&self) -> bool {
@@ -56,7 +66,8 @@ impl Detail {
     }
     fn pruefe(&self) -> R<()> {
         self.abdichtung.pruefe()?;
-        self.freigabe_abdichtung.values().try_for_each(Freigabe::pruefe)
+        self.befestigung.pruefe()?;
+        self.freigabe_abdichtung.values().chain(self.freigabe_befestigung.values()).try_for_each(Freigabe::pruefe)
     }
 }
 
@@ -94,6 +105,8 @@ pub(crate) struct Grundlage {
     pub daten: Fensteranschluss,
     pub spec: Spec,
     pub lage: Hoehenlage,
+    /// Fenstertyp mit Teilung und Verschattung, falls gewählt.
+    pub typ: Option<Ausstattung>,
     pub tuer: bool,
     /// Die Unterkante liegt auf dem Fertigfußboden.
     pub bodentief: bool,
@@ -135,6 +148,7 @@ impl Grundlage {
         let form = book.volumes.forms.0.get(&basis.wall);
         Ok(Self {
             lage: Hoehenlage::neu(book, id, &spec),
+            typ: book.oeffnungen.zu(id).cloned(),
             bodentief: bruestung.is_some_and(|z| z.abs() < verlauf::RAUSCHEN),
             vorlage: !book.walls.contains_key(&basis.wall),
             wandform: form.is_some_and(|p| p.bow != 0. || p.lean != 0. || p.end_depth.is_some()),
@@ -161,9 +175,13 @@ impl Grundlage {
         let d = &self.daten;
         format!("{stand}|{aufbau}|{}|{}|{}|{:?}", self.vorlage, self.wandform, d.wanddicke, d.schichten)
     }
+    /// Verschattung und Teilung. DET-01 führt nur den Kasten als Merkmal.
+    fn typstand(&self) -> String {
+        format!("{:?}", self.typ.as_ref().map(|t| (t.verschattung, t.fluegel.len())))
+    }
     /// Stand über alle drei Anschlüsse. Ein Vorschlag gilt nur für ihn.
     pub(crate) fn stand(&self) -> String {
-        kurzhash(&ANSCHLUESSE.map(|a| self.modellstand(a)).join("\n"))
+        kurzhash(&format!("{}\n{}", ANSCHLUESSE.map(|a| self.modellstand(a)).join("\n"), self.typstand()))
     }
 }
 

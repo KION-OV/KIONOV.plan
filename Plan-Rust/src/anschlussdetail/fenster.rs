@@ -1,8 +1,10 @@
 //! Fenster „Anschluss ausarbeiten“: Entwurf mit Zeichnung und Fundstellen.
 //! Übernommen wird erst mit der Schaltfläche, als ein Schritt im Verlauf.
 use super::{
-    verlauf::{self, Stellenart, Verlauf},
-    zeichnung, Abdichtung, Anforderungsart, Angabe, Band, Befehl, Freigabestand, Grundlage, Paket, ANSCHLUESSE,
+    befestigung,
+    verlauf::{self, Stelle, Stellenart},
+    zeichnung, Abdichtung, Anforderungsart, Angabe, Band, Befehl, Befestigung, Freigabestand, Grundlage, Mittel, Paket,
+    Wartungsseite, ANSCHLUESSE,
 };
 use crate::{
     app::{bold, txt, Plan, GUT, RED, SUB, WARNUNG},
@@ -14,6 +16,8 @@ use eframe::egui::*;
 
 const HINWEIS: &str =
     "Geometrische Prüfung der eingegebenen Angaben. Feuchte, Luftdichtheit und Schlagregen weist KIONOV.buildingphysics nach.";
+const HINWEIS_BEFESTIGUNG: &str =
+    "Geometrische Prüfung der eingegebenen Angaben. Die Tragfähigkeit der Befestigung wird hier nicht berechnet.";
 /// Maßstab der Zeichnung im Fenster.
 const MASSSTAB: u32 = 5;
 
@@ -38,12 +42,15 @@ pub(super) struct Entwurf {
     pub(super) abdichtung: Abdichtung,
     /// Zuletzt gelesene gespeicherte Angaben.
     basis_abdichtung: Abdichtung,
+    pub(super) befestigung: Befestigung,
+    basis_befestigung: Befestigung,
     pub(super) name: String,
 }
 impl Entwurf {
     fn geaendert(&self) -> bool {
         match self.paket {
             Paket::Abdichtung => self.abdichtung.bereinigt() != self.basis_abdichtung,
+            Paket::Befestigung => self.befestigung.bereinigt() != self.basis_befestigung,
         }
     }
     /// Fremde Änderungen am Projekt, etwa Strg+Z, holen einen unberührten
@@ -55,6 +62,19 @@ impl Entwurf {
                 self.abdichtung = jetzt.abdichtung.clone();
             }
             self.basis_abdichtung = jetzt.abdichtung;
+        }
+        if self.basis_befestigung != jetzt.befestigung {
+            if self.befestigung.bereinigt() == self.basis_befestigung {
+                self.befestigung = jetzt.befestigung.clone();
+            }
+            self.basis_befestigung = jetzt.befestigung;
+        }
+    }
+    /// Setzt nur das gezeigte Paket auf den gespeicherten Stand.
+    fn verwerfen(&mut self) {
+        match self.paket {
+            Paket::Abdichtung => self.abdichtung = self.basis_abdichtung.clone(),
+            Paket::Befestigung => self.befestigung = self.basis_befestigung.clone(),
         }
     }
 }
@@ -183,6 +203,89 @@ fn abdichtung_felder(ui: &mut Ui, g: &Grundlage, anschluss: Anschluss, teil: u32
     });
 }
 
+fn befestigung_felder(ui: &mut Ui, g: &Grundlage, anschluss: Anschluss, teil: u32, b: &mut Befestigung) {
+    ui.label(bold("Befestigung des Rahmens", 12.5));
+    let m: &mut Mittel = b.mittel.entry(anschluss).or_default();
+    merke(ui.checkbox(&mut m.entfaellt, "Hier nicht vorgesehen"), "Hier nicht vorgesehen");
+    raster(ui, "mittel", |ui| {
+        if !m.entfaellt {
+            ui.label("Befestigungsmittel");
+            text(ui, "Befestigungsmittel", "offen", &mut m.bezeichnung);
+            ui.end_row();
+            for (name, wert) in [
+                ("Achse ab Außenkante Rahmen", &mut m.achse),
+                ("Eckabstand", &mut m.eckabstand),
+                ("Größter Abstand", &mut m.abstand),
+                ("Randabstand im Grund", &mut m.randabstand),
+                ("Verankerungstiefe", &mut m.verankerung),
+            ] {
+                ui.label(name);
+                mass(ui, (teil, anschluss.schluessel(), name), name, wert);
+                ui.end_row();
+            }
+        }
+        ui.label(txt("Quelle"));
+        text(ui, "Befestigungsmittel Quelle", "Einbauanleitung oder Zulassung, Stand", &mut m.quelle);
+        ui.end_row();
+        if g.bodentief && anschluss == Anschluss::Fensterbank {
+            angabe(ui, "Unterbau der Schwelle", "Konsole bis Rohdecke", &mut b.unterbau);
+        }
+    });
+    let verschattung = g.typ.as_ref().and_then(|t| t.verschattung).filter(|_| anschluss != Anschluss::Fensterbank);
+    if let Some(v) = verschattung {
+        let s = &mut b.sonnenschutz;
+        let (sturz, kasten) = (anschluss == Anschluss::Sturz, v.kasten.is_some());
+        ui.add_space(6.);
+        ui.label(bold(v.text(), 12.5));
+        raster(ui, "sonnenschutz", |ui| {
+            let mut masse: Vec<(&str, &mut Option<f64>)> = Vec::new();
+            if sturz && kasten {
+                masse.push(("Einbauhöhe bis UK Kasten", &mut s.einbau_hoehe));
+                masse.push(("Einbautiefe", &mut s.einbau_tiefe));
+                masse.push(("Wartungsraum", &mut s.wartung_raum));
+            } else if kasten {
+                masse.push(("Tiefe der Führungsschiene", &mut s.schiene_tiefe));
+            }
+            for (name, wert) in masse {
+                ui.label(name);
+                mass(ui, (teil, "sonnenschutz", name), name, wert);
+                ui.end_row();
+            }
+            if sturz && kasten {
+                ui.label("Wartung");
+                ui.horizontal(|ui| {
+                    for w in Wartungsseite::ALLE {
+                        if merke(ui.selectable_label(s.wartung == Some(w), w.titel()), w.titel()).clicked() {
+                            s.wartung = if s.wartung == Some(w) { None } else { Some(w) };
+                        }
+                    }
+                });
+                ui.end_row();
+            }
+            angabe(ui, "Halterung", "Kasten, Führung oder Laden", &mut s.halterung);
+            if kasten {
+                ui.label(txt("Quelle der Maße"));
+                text(ui, "Sonnenschutz Quelle", "Montageanleitung, Stand", &mut s.quelle);
+                ui.end_row();
+            }
+        });
+    }
+    ui.add_space(6.);
+    ui.label(bold("Tragfähigkeit für alle Anschlüsse", 12.5));
+    raster(ui, "tragfaehigkeit", |ui| {
+        let t = &mut b.tragfaehigkeit;
+        for (name, hinweis, wert) in [
+            ("Lasten", "Einwirkungen mit eigenen Worten", &mut t.vorgabe),
+            ("Lasten Quelle", "Dokument, Abschnitt, Stand", &mut t.quelle),
+            ("Nachweis", "Zulassung oder Tragwerksplanung", &mut t.nachweis),
+        ] {
+            ui.label(name.trim_start_matches("Lasten "));
+            text(ui, name, hinweis, wert);
+            ui.end_row();
+        }
+    });
+}
+
 /// Rückt eine Zeichnung samt Schrift auf 1000 Einheiten Breite ein. Liefert
 /// das Verhältnis von Höhe zu Breite.
 fn einpassen(mut b: Bild) -> (Bild, f32) {
@@ -260,16 +363,17 @@ fn farbe(art: Stellenart) -> Color32 {
         _ => RED,
     }
 }
-fn stellen_zeigen(ui: &mut Ui, g: &Grundlage, v: &Verlauf, a: &Abdichtung) {
-    for (i, s) in v.stellen.iter().enumerate() {
-        ui.label(bold(format!("{} · {}", i + 1, s.titel()), 12.).color(farbe(s.art)));
+/// `vorsatz` wie in der Zeichnung, damit die Nummern übereinstimmen.
+fn stellen_zeigen(ui: &mut Ui, g: &Grundlage, anschluss: Anschluss, vorsatz: &str, stellen: &[Stelle]) {
+    for (i, s) in stellen.iter().enumerate() {
+        ui.label(bold(format!("{vorsatz}{} · {}", i + 1, s.titel()), 12.).color(farbe(s.art)));
         ui.label(txt(&s.text));
-        ui.label(txt(s.ort(g, v.anschluss)).color(SUB));
+        ui.label(txt(s.ort(g, anschluss)).color(SUB));
         ui.add_space(3.);
     }
-    for (art, t) in a.offene_anforderungen() {
-        ui.label(txt(format!("Offen · {}: {t}", art.titel())).color(WARNUNG));
-    }
+}
+fn offen_zeigen(ui: &mut Ui, name: &str, text: &str) {
+    ui.label(txt(format!("Offen · {name}: {text}")).color(WARNUNG));
 }
 fn freigabe_zeigen(ui: &mut Ui, f: &Freigabestand) {
     let (t, c) = match f {
@@ -295,6 +399,8 @@ impl Plan {
                     paket: Paket::default(),
                     abdichtung: d.abdichtung.clone(),
                     basis_abdichtung: d.abdichtung,
+                    befestigung: d.befestigung.clone(),
+                    basis_befestigung: d.befestigung,
                     name: String::new(),
                 });
             }
@@ -328,13 +434,16 @@ impl Plan {
                 None
             }
             Some(Wunsch::Verwerfen) => {
-                e.abdichtung = e.basis_abdichtung.clone();
+                e.verwerfen();
                 None
             }
             Some(Wunsch::Entfernen) => Some(Befehl::Zuruecksetzen { teil, paket: e.paket }),
             Some(Wunsch::Uebernehmen) => Some(match e.paket {
                 Paket::Abdichtung => {
                     Befehl::Abdichtung { teil, stand: e.stand.clone(), abdichtung: e.abdichtung.clone() }
+                }
+                Paket::Befestigung => {
+                    Befehl::Befestigung { teil, stand: e.stand.clone(), befestigung: e.befestigung.clone() }
                 }
             }),
             Some(Wunsch::Freigeben(stand)) => Some(Befehl::Freigeben {
@@ -350,9 +459,9 @@ impl Plan {
             match self.anschlussdetail(&b) {
                 Ok(t) => {
                     // Der gespeicherte Stand gilt jetzt auch für den Entwurf.
-                    let d = self.book.anschlussdetails.zu(teil).cloned().unwrap_or_default();
-                    e.abdichtung = d.abdichtung.clone();
-                    e.basis_abdichtung = d.abdichtung;
+                    // Offene Eingaben im anderen Paket bleiben stehen.
+                    e.nachfuehren(self);
+                    e.verwerfen();
                     self.note(t, false);
                 }
                 Err(t) => self.note(t, true),
@@ -368,6 +477,13 @@ impl Plan {
         if gesperrt {
             ui.label(txt("Zuerst den offenen Vorschlag übernehmen oder verwerfen.").color(WARNUNG));
         }
+        ui.horizontal(|ui| {
+            for p in Paket::ALLE {
+                if merke(ui.selectable_label(e.paket == p, p.titel()), p.titel()).clicked() {
+                    e.paket = p;
+                }
+            }
+        });
         ui.horizontal(|ui| {
             for a in ANSCHLUESSE {
                 if merke(ui.selectable_label(e.anschluss == a, g.name(a)), g.name(a)).clicked() {
@@ -389,6 +505,7 @@ impl Plan {
             ScrollArea::vertical().id_salt("anschluss-eingabe").max_height(560.).show(&mut spalten[0], |ui| {
                 ui.add_enabled_ui(!gesperrt, |ui| match e.paket {
                     Paket::Abdichtung => abdichtung_felder(ui, g, e.anschluss, e.teil, &mut e.abdichtung),
+                    Paket::Befestigung => befestigung_felder(ui, g, e.anschluss, e.teil, &mut e.befestigung),
                 });
             });
             ScrollArea::vertical().id_salt("anschluss-ergebnis").max_height(560.).show(&mut spalten[1], |ui| {
@@ -402,15 +519,38 @@ impl Plan {
                         ui.add_space(6.);
                         zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::abdichtung(&v, &e.abdichtung, &f));
                         ui.add_space(6.);
-                        stellen_zeigen(ui, g, &v, &e.abdichtung);
+                        stellen_zeigen(ui, g, e.anschluss, "", &v.stellen);
+                        for (art, t) in e.abdichtung.offene_anforderungen() {
+                            offen_zeigen(ui, art.titel(), t);
+                        }
+                        ui.label(txt(HINWEIS).color(SUB));
+                    }
+                    Paket::Befestigung => {
+                        // Vorwand und Laibungsprofil zählen erst, wenn sie übernommen sind.
+                        let p = befestigung::ableiten(g, &e.basis_abdichtung, &e.befestigung, e.anschluss);
+                        let f = p.freigabe(self.book.anschlussdetails.zu(e.teil));
+                        let sperren = p.sperren(&e.befestigung).len();
+                        self.freigabe_bereich(ui, e, &f, sperren, p.stand.clone(), gesperrt || veraltet, wunsch);
+                        for t in p.grund.iter().map(|g| format!("Befestigungsgrund: {}", g.name)).chain(p.punkte_text())
+                        {
+                            ui.label(txt(t));
+                        }
+                        ui.add_space(6.);
+                        zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::befestigung(&p, &e.befestigung, &f));
+                        ui.add_space(6.);
+                        stellen_zeigen(ui, g, e.anschluss, "B", &p.stellen);
+                        if let Some(t) = e.befestigung.offene_tragfaehigkeit() {
+                            offen_zeigen(ui, "Tragfähigkeit", t);
+                        }
+                        ui.label(txt(HINWEIS_BEFESTIGUNG).color(SUB));
                     }
                 }
-                ui.label(txt(HINWEIS).color(SUB));
             });
         });
         ui.separator();
         let fehler = match e.paket {
             Paket::Abdichtung => e.abdichtung.pruefe().err(),
+            Paket::Befestigung => e.befestigung.pruefe().err(),
         };
         if let Some(t) = &fehler {
             ui.label(txt(t).color(RED));
@@ -426,6 +566,7 @@ impl Plan {
             }
             let da = match e.paket {
                 Paket::Abdichtung => !e.basis_abdichtung.leer(),
+                Paket::Befestigung => !e.basis_befestigung.leer(),
             };
             if merke(ui.add_enabled(da && !gesperrt, Button::new("Angaben entfernen")), "Angaben entfernen").clicked() {
                 *wunsch = Some(Wunsch::Entfernen);

@@ -34,6 +34,13 @@ impl Ebene {
 pub(crate) enum Stellenart {
     /// Angaben im Modell passen nicht zusammen.
     Konflikt,
+    /// Zwei Bauteile beanspruchen denselben Raum (DET-04).
+    Kollision,
+    /// An der Achse der Befestigung liegt keine tragende Schicht.
+    KeinGrund,
+    Randabstand,
+    /// Einbauraum oder Bauteil ist zu klein.
+    Platz,
     /// Die Ebene endet, bevor sie den Rahmen erreicht.
     Unterbrechung,
     /// Neben dem Rahmen fehlt der Grund, auf dem die Ebene weiterläuft.
@@ -49,6 +56,10 @@ impl Stellenart {
     pub(crate) fn titel(self) -> &'static str {
         match self {
             Self::Konflikt => "Konflikt",
+            Self::Kollision => "Kollision",
+            Self::KeinGrund => "Kein Befestigungsgrund",
+            Self::Randabstand => "Randabstand fehlt",
+            Self::Platz => "Platz fehlt",
             Self::Unterbrechung => "Unterbrechung",
             Self::NichtAngeschlossen => "Nicht angeschlossen",
             Self::Ueberdeckung => "Überdeckung fehlt",
@@ -529,7 +540,7 @@ pub(super) fn modellbefunde(g: &Grundlage, a: Anschluss) -> Vec<(bool, String)> 
 }
 
 /// Gleiche Befunde links und rechts zu einem zusammenfassen.
-fn zusammenfassen(stellen: Vec<Stelle>) -> Vec<Stelle> {
+pub(super) fn zusammenfassen(stellen: Vec<Stelle>) -> Vec<Stelle> {
     let mut out: Vec<Stelle> = Vec::with_capacity(stellen.len());
     for s in stellen {
         let gegenueber = Stelle { seite: Some(Seite::Links), ..s.clone() };

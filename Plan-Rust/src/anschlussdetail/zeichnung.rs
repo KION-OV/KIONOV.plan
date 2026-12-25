@@ -1,8 +1,9 @@
 //! Ergebnisse als Ergänzung zur Anschlusszeichnung (DET-05). Fenster und
 //! Planbuch zeigen dieselbe Zeichnung.
 use super::{
-    verlauf::{self, Ebene, Verlauf},
-    Abdichtung, Freigabestand, Grundlage,
+    befestigung::{self, Befestigungsplan},
+    verlauf::{self, Ebene, Stelle, Verlauf},
+    Abdichtung, Befestigung, Freigabestand, Grundlage,
 };
 use crate::{
     anschlusskante::{fensteranschluss, zahl},
@@ -10,6 +11,10 @@ use crate::{
     detailstufe::{Fund, Linie, Zusatz},
     kern::Doc,
 };
+
+const BEFESTIGUNG: u32 = 0x8a2f5c;
+const VERSCHATTUNG: u32 = 0x4a5560;
+const WARTUNG: u32 = 0x5f7f2e;
 
 fn farbe(e: Ebene) -> u32 {
     match e {
@@ -44,8 +49,13 @@ pub(super) fn abdichtung(v: &Verlauf, a: &Abdichtung, f: &Freigabestand) -> Zusa
             text: z.text.clone(),
         })
         .collect();
-    let funde = v
-        .stellen
+    Zusatz { linien, funde: funde("", &v.stellen), schluss: schluss("Abdichtung", v.sperren(a).len(), f), ebenen: true }
+}
+
+/// Nummern folgen der Liste der Stellen. `vorsatz` trennt die beiden Pakete auf
+/// einem gemeinsamen Blatt.
+fn funde(vorsatz: &str, stellen: &[Stelle]) -> Vec<Fund> {
+    stellen
         .iter()
         .enumerate()
         .filter(|(_, s)| s.art.sperrt())
@@ -53,14 +63,48 @@ pub(super) fn abdichtung(v: &Verlauf, a: &Abdichtung, f: &Freigabestand) -> Zusa
             let teile = [s.ebene.map(|e| e.titel().to_owned()), s.mm.map(|m| format!("{} mm", zahl(m)))];
             Fund {
                 seite: s.seite,
-                nr: i + 1,
+                nr: format!("{vorsatz}{}", i + 1),
                 ort: [(s.von[0] + s.bis[0]) * 0.5, (s.von[1] + s.bis[1]) * 0.5],
                 name: s.art.titel().into(),
                 text: teile.into_iter().flatten().collect::<Vec<_>>().join(" · "),
             }
         })
-        .collect();
-    Zusatz { linien, funde, schluss: schluss("Abdichtung", v.sperren(a).len(), f) }
+        .collect()
+}
+
+/// Achsen der Befestigung, Kasten, Führungsschiene und Wartungsraum.
+pub(super) fn befestigung(p: &Befestigungsplan, b: &Befestigung, f: &Freigabestand) -> Zusatz {
+    let mittel = b.mittel.get(&p.anschluss).map(|m| m.bezeichnung.trim()).filter(|t| !t.is_empty());
+    let grund = p.grund.as_ref().map_or("Grund offen", |g| g.name.as_str());
+    let achsen = p.achsen.iter().map(|a| Linie {
+        seite: a.seite,
+        punkte: a.punkte.to_vec(),
+        farbe: BEFESTIGUNG,
+        belegt: p.grund.is_some(),
+        name: mittel.unwrap_or("Befestigung").to_owned(),
+        text: match p.punkte.len() {
+            0 => grund.to_owned(),
+            1 => format!("{grund} · 1 Punkt"),
+            n => format!("{grund} · {n} Punkte"),
+        },
+    });
+    let koerper = p.koerper.iter().map(|k| {
+        let [[x0, z0], [x1, z1]] = k.feld;
+        Linie {
+            seite: k.seite,
+            punkte: vec![[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]],
+            farbe: if k.raum { WARTUNG } else { VERSCHATTUNG },
+            belegt: !k.raum,
+            name: k.name.clone(),
+            text: format!("{} × {} mm", zahl(x1 - x0), zahl(z1 - z0)),
+        }
+    });
+    Zusatz {
+        linien: achsen.chain(koerper).collect(),
+        funde: funde("B", &p.stellen),
+        schluss: schluss("Befestigung", p.sperren(b).len(), f),
+        ebenen: false,
+    }
 }
 
 /// Ergänzung für ein Blatt des Planbuchs. Ohne eigene Angaben bleibt das Blatt
@@ -69,6 +113,14 @@ pub(crate) fn zusatz(doc: &Doc, book: &Book, id: u32, cut: Cut) -> Option<Zusatz
     let d = book.anschlussdetails.zu(id)?;
     let anschluss = fensteranschluss(cut)?;
     let g = Grundlage::neu(doc, book, id).ok()?;
-    let v = verlauf::ableiten(&g, &d.abdichtung, anschluss);
-    Some(abdichtung(&v, &d.abdichtung, &v.freigabe(Some(d))))
+    let mut teile = Vec::new();
+    if !d.abdichtung.leer() {
+        let v = verlauf::ableiten(&g, &d.abdichtung, anschluss);
+        teile.push(abdichtung(&v, &d.abdichtung, &v.freigabe(Some(d))));
+    }
+    if !d.befestigung.leer() {
+        let p = befestigung::ableiten(&g, &d.abdichtung, &d.befestigung, anschluss);
+        teile.push(befestigung(&p, &d.befestigung, &p.freigabe(Some(d))));
+    }
+    teile.into_iter().reduce(Zusatz::mit)
 }

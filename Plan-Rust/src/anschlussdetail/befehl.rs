@@ -1,6 +1,6 @@
 //! Fachoperation für Hand und Agent. Ein Vorschlag gilt nur für den Stand,
 //! aus dem er entstanden ist. Freigeben kann nur eine Person.
-use super::{verlauf, Abdichtung, Anschluss, Freigabe, Grundlage, R};
+use super::{befestigung, verlauf, Abdichtung, Anschluss, Befestigung, Freigabe, Grundlage, R};
 use crate::{app::Plan, detail::Book, detailauftrag::Durch, kern::Doc};
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +11,17 @@ pub(crate) enum Paket {
     /// DET-03
     #[default]
     Abdichtung,
+    /// DET-04
+    Befestigung,
+}
+impl Paket {
+    pub(crate) const ALLE: [Self; 2] = [Self::Abdichtung, Self::Befestigung];
+    pub(crate) fn titel(self) -> &'static str {
+        match self {
+            Self::Abdichtung => "Dämmung und Abdichtung",
+            Self::Befestigung => "Befestigung und Sonnenschutz",
+        }
+    }
 }
 
 /// JSON-Form zum Beispiel
@@ -20,6 +31,8 @@ pub(crate) enum Paket {
 pub(crate) enum Befehl {
     /// Ersetzt die Eingaben zu Dämmung und Abdichtung vollständig.
     Abdichtung { teil: u32, stand: String, abdichtung: Abdichtung },
+    /// Ersetzt die Eingaben zu Befestigung und Sonnenschutz vollständig.
+    Befestigung { teil: u32, stand: String, befestigung: Befestigung },
     /// Entfernt Eingaben und Freigaben eines Pakets.
     Zuruecksetzen { teil: u32, paket: Paket },
     /// Gibt einen Anschluss für genau den gezeigten Stand frei.
@@ -55,12 +68,27 @@ impl Befehl {
                 d.abdichtung = neu;
                 (*teil, d, format!("{} · Dämmung und Abdichtung übernommen", g.kennung()))
             }
+            Self::Befestigung { teil, stand, befestigung } => {
+                let g = Grundlage::neu(doc, book, *teil)?;
+                aktuell(&g, stand)?;
+                befestigung.pruefe()?;
+                let (mut d, neu) = (lies(*teil), befestigung.bereinigt());
+                if neu == d.befestigung {
+                    return Err(format!("{}: Keine Änderung.", g.kennung()));
+                }
+                d.befestigung = neu;
+                (*teil, d, format!("{} · Befestigung und Sonnenschutz übernommen", g.kennung()))
+            }
             Self::Zuruecksetzen { teil, paket } => {
                 let mut d = lies(*teil);
                 match paket {
                     Paket::Abdichtung => {
                         d.abdichtung = Abdichtung::default();
                         d.freigabe_abdichtung.clear();
+                    }
+                    Paket::Befestigung => {
+                        d.befestigung = Befestigung::default();
+                        d.freigabe_befestigung.clear();
                     }
                 }
                 if d == lies(*teil) {
@@ -83,6 +111,11 @@ impl Befehl {
                         let sperren = v.sperren(&d.abdichtung);
                         (v.stand, sperren)
                     }
+                    Paket::Befestigung => {
+                        let p = befestigung::ableiten(&g, &d.abdichtung, &d.befestigung, *anschluss);
+                        let sperren = p.sperren(&d.befestigung);
+                        (p.stand, sperren)
+                    }
                 };
                 if *stand != neuer {
                     return Err("Der Anschluss hat sich geändert. Bitte den neuen Stand prüfen.".into());
@@ -94,6 +127,7 @@ impl Befehl {
                 f.pruefe()?;
                 match paket {
                     Paket::Abdichtung => d.freigabe_abdichtung.insert(*anschluss, f),
+                    Paket::Befestigung => d.freigabe_befestigung.insert(*anschluss, f),
                 };
                 (*teil, d, format!("{} · {} freigegeben", g.kennung(), g.name(*anschluss)))
             }

@@ -10,7 +10,12 @@ use super::{
     stift::{Marke, DICK, E, INK, P},
     Inhalt, Stufe,
 };
-use crate::{anschlusskante::Fensteranschluss, detail::Cut, oeffnung::Seite, papier::Bild};
+use crate::{
+    anschlusskante::{fensteranschluss, Fensteranschluss, Kantenart},
+    detail::Cut,
+    oeffnung::Seite,
+    papier::Bild,
+};
 
 const FUND: u32 = 0xa35033;
 
@@ -30,7 +35,7 @@ pub(crate) struct Linie {
 pub(crate) struct Fund {
     /// Ohne Seite gilt die Stelle an der Laibung beidseitig.
     pub seite: Option<Seite>,
-    pub nr: usize,
+    pub nr: String,
     pub ort: [f64; 2],
     pub name: String,
     pub text: String,
@@ -41,6 +46,9 @@ pub(crate) struct Zusatz {
     pub funde: Vec<Fund>,
     /// Stand der Bearbeitung unter der Maßtafel, in jedem Maßstab.
     pub schluss: String,
+    /// Zeigt den Verlauf von Dämmung und Abdichtung. Die schematischen Bänder
+    /// verlieren dann ihre Beschriftung.
+    pub ebenen: bool,
 }
 
 /// Länge eines Strichs und einer Lücke auf dem Papier.
@@ -74,7 +82,25 @@ fn linienzug(b: &mut Bild, punkte: &[P], farbe: u32, durchgezogen: bool) {
     }
 }
 
+/// Abstand der Rohbaukante zum Stock.
+fn stockabstand(d: &Fensteranschluss, cut: Cut) -> Result<f64, String> {
+    let t = fensteranschluss(cut).and_then(|a| d.schnitt(a)).ok_or("Der Anschluss hat keine Fachdaten.")?;
+    let lage = |art: Kantenart| t.kante(art, None).map(|k| k.bis[1]);
+    let paar = lage(Kantenart::Rohbau).zip(lage(Kantenart::Stock));
+    paar.map(|(roh, stock)| (stock - roh).abs()).ok_or_else(|| "Rohbau oder Stock fehlt im Anschluss.".into())
+}
+
 impl Zusatz {
+    /// Beide Ergänzungen in einer Zeichnung.
+    pub(crate) fn mit(mut self, b: Self) -> Self {
+        self.linien.extend(b.linien);
+        self.funde.extend(b.funde);
+        let teile = [self.schluss, b.schluss];
+        self.schluss = teile.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+        self.ebenen |= b.ebenen;
+        self
+    }
+
     /// Zeichnet die Ergänzung und liefert die Marken für den Knoten.
     pub(super) fn zeichne(
         &self,
@@ -91,9 +117,11 @@ impl Zusatz {
         let (einzeln, laibung) = (stufe.knoten(), cut == Cut::Jamb);
         let [unten, oben] = rohbauhoehen(d)?;
         // Die Zeichnung zeigt die Wand nur bis hierhin.
-        let wand = if einzeln { knoten::ausschnitt(stufe).0 } else { STREIFEN };
+        // Dasselbe gilt für das Fenster, gemessen ab Stock.
+        let (wand, sicht) = if einzeln { knoten::ausschnitt(stufe) } else { (STREIFEN, f64::INFINITY) };
+        let ende = sicht + stockabstand(d, cut)?;
         let punkt = |seite: Option<Seite>, [x, z]: [f64; 2]| -> P {
-            let z = z.max(-wand);
+            let z = z.clamp(-wand, ende);
             let (u, v) = match (cut, einzeln) {
                 (Cut::Head, true) => (x, z),
                 (Cut::Head, false) => (x, z - oben),
@@ -141,7 +169,7 @@ impl Zusatz {
                 }
                 belegt.push(p);
                 b.circle(p, 1.6 * E, 0xffffff, FUND, DICK);
-                b.text(p[0], p[1], f.nr.to_string(), 2.2 * E, INK, true, 0);
+                b.text(p[0], p[1], f.nr.as_str(), 2.2 * E, INK, true, 0);
                 if einzeln {
                     let name = format!("{} · {}", f.nr, f.name);
                     marken.push(Marke { links: links(f.ort[0]), name, zusatz: f.text.clone(), ziel: p });

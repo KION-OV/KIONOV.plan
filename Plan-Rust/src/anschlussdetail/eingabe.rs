@@ -262,6 +262,190 @@ impl Abdichtung {
     }
 }
 
+/// Befestigung des Rahmens an einem Anschluss (DET-04). Alle Maße stammen aus
+/// der Einbauanleitung oder Zulassung des Befestigungsmittels.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Mittel {
+    /// Hier ist keine Befestigung vorgesehen. Auch das braucht eine Quelle.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub entfaellt: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub bezeichnung: String,
+    /// Achse ab Außenkante des Rahmens nach innen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub achse: Option<f64>,
+    /// Erster Punkt ab Stockecke.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eckabstand: Option<f64>,
+    /// Größter Abstand zwischen zwei Punkten.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abstand: Option<f64>,
+    /// Kleinster Abstand der Achse zum Rand der tragenden Schicht.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub randabstand: Option<f64>,
+    /// Nötige Tiefe im Befestigungsgrund.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verankerung: Option<f64>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub quelle: String,
+}
+impl Mittel {
+    pub(crate) fn leer(&self) -> bool {
+        *self == Self::default()
+    }
+    /// Was für eine vollständige Festlegung fehlt.
+    pub(crate) fn fehlt(&self) -> Vec<&'static str> {
+        let da = |v: bool| v || self.entfaellt;
+        [
+            (da(voll(&self.bezeichnung)), "Befestigungsmittel"),
+            (da(self.achse.is_some()), "Achse im Rahmen"),
+            (da(self.eckabstand.is_some()), "Eckabstand"),
+            (da(self.abstand.is_some()), "größter Abstand"),
+            (da(self.randabstand.is_some()), "Randabstand"),
+            (da(self.verankerung.is_some()), "Verankerungstiefe"),
+            (voll(&self.quelle), "Quelle"),
+        ]
+        .into_iter()
+        .filter(|(da, _)| !da)
+        .map(|(_, name)| name)
+        .collect()
+    }
+    fn pruefe(&self) -> R<()> {
+        text_ok("Befestigungsmittel", &self.bezeichnung)?;
+        text_ok("Quelle", &self.quelle)?;
+        mass_ok("Achse im Rahmen", self.achse, 400.)?;
+        mass_ok("Eckabstand", self.eckabstand, 2000.)?;
+        mass_ok("Größter Abstand", self.abstand, 2000.)?;
+        if self.abstand.is_some_and(|a| a < 50.) {
+            return Err("Größter Abstand: Unter 50 mm liegt das Maß außerhalb des Eingabebereichs.".into());
+        }
+        mass_ok("Randabstand", self.randabstand, 500.)?;
+        mass_ok("Verankerungstiefe", self.verankerung, 500.)
+    }
+}
+
+/// Von wo aus der Kasten gewartet wird.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Wartungsseite {
+    Aussen,
+    Innen,
+    Unten,
+}
+impl Wartungsseite {
+    pub(crate) const ALLE: [Self; 3] = [Self::Aussen, Self::Innen, Self::Unten];
+    pub(crate) fn titel(self) -> &'static str {
+        match self {
+            Self::Aussen => "von außen",
+            Self::Innen => "von innen",
+            Self::Unten => "von unten",
+        }
+    }
+}
+
+/// Einbau- und Wartungsraum von Raffstore, Rollladen und Kasten. Art und Größe
+/// des Kastens stehen am Fenstertyp.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Sonnenschutz {
+    /// Nötige Höhe ab Rohbaukante bis Unterkante Kasten.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub einbau_hoehe: Option<f64>,
+    /// Nötige Tiefe für Kasten und Montage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub einbau_tiefe: Option<f64>,
+    /// Tiefe der Führungsschiene vor dem Rahmen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schiene_tiefe: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wartung: Option<Wartungsseite>,
+    /// Freier Raum vor der Wartungsseite.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wartung_raum: Option<f64>,
+    /// Befestigung von Kasten, Führung oder Laden.
+    #[serde(skip_serializing_if = "Angabe::leer")]
+    pub halterung: Angabe,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub quelle: String,
+}
+impl Sonnenschutz {
+    pub(crate) fn leer(&self) -> bool {
+        *self == Self::default()
+    }
+    fn pruefe(&self) -> R<()> {
+        mass_ok("Einbauhöhe", self.einbau_hoehe, 1000.)?;
+        mass_ok("Einbautiefe", self.einbau_tiefe, 1000.)?;
+        mass_ok("Tiefe der Führungsschiene", self.schiene_tiefe, 300.)?;
+        mass_ok("Wartungsraum", self.wartung_raum, 2000.)?;
+        self.halterung.pruefe("Halterung")?;
+        text_ok("Quelle", &self.quelle)
+    }
+}
+
+/// Eingaben aus DET-04 für eine Öffnung.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Befestigung {
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub mittel: BTreeMap<Anschluss, Mittel>,
+    /// Konsole oder Unterbau zwischen Schwelle und Rohdecke.
+    #[serde(skip_serializing_if = "Angabe::leer")]
+    pub unterbau: Angabe,
+    /// Tragfähigkeit der Befestigung. PLAN berechnet sie nicht.
+    #[serde(skip_serializing_if = "Anforderung::leer")]
+    pub tragfaehigkeit: Anforderung,
+    #[serde(skip_serializing_if = "Sonnenschutz::leer")]
+    pub sonnenschutz: Sonnenschutz,
+}
+impl Befestigung {
+    pub(crate) fn leer(&self) -> bool {
+        *self == Self::default()
+    }
+    /// Ohne leere Einträge und Leerzeichen am Rand der Texte.
+    pub(crate) fn bereinigt(&self) -> Self {
+        let mut b = self.clone();
+        for m in b.mittel.values_mut() {
+            kuerzen(&mut m.bezeichnung);
+            kuerzen(&mut m.quelle);
+        }
+        b.mittel.retain(|_, m| !m.leer());
+        b.unterbau.kuerzen();
+        b.sonnenschutz.halterung.kuerzen();
+        kuerzen(&mut b.sonnenschutz.quelle);
+        let t = &mut b.tragfaehigkeit;
+        for text in [&mut t.vorgabe, &mut t.quelle, &mut t.nachweis] {
+            kuerzen(text);
+        }
+        b
+    }
+    pub(crate) fn pruefe(&self) -> R<()> {
+        for (a, m) in &self.mittel {
+            if !a.cut().opening() {
+                return Err(format!("{} ist kein Anschluss einer Öffnung.", a.name()));
+            }
+            m.pruefe()?;
+        }
+        self.unterbau.pruefe("Unterbau")?;
+        let t = &self.tragfaehigkeit;
+        for (name, text) in [("Tragfähigkeit", &t.vorgabe), ("Quelle", &t.quelle), ("Nachweis", &t.nachweis)] {
+            text_ok(name, text)?;
+        }
+        self.sonnenschutz.pruefe()
+    }
+    /// Die Tragfähigkeit bleibt offen, bis Einwirkung, Quelle und Beleg da sind.
+    pub(crate) fn offene_tragfaehigkeit(&self) -> Option<&'static str> {
+        let t = &self.tragfaehigkeit;
+        if !voll(&t.vorgabe) || !voll(&t.quelle) {
+            Some("Lasten auf die Befestigung mit Quelle fehlen.")
+        } else if !voll(&t.nachweis) {
+            Some("Nachweis fehlt. Er kommt aus Zulassung oder Tragwerksplanung.")
+        } else {
+            None
+        }
+    }
+}
+
 /// Freigabe durch eine Fachperson, gebunden an Modell und Eingaben.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

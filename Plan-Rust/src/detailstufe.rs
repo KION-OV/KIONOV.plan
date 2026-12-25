@@ -158,7 +158,8 @@ pub(crate) fn zeichne(d: &Fensteranschluss, s: &Spec, cut: Cut, stufe: Stufe) ->
     zeichne_mit(d, s, cut, stufe, None)
 }
 
-/// Wie [`zeichne`] mit dem Verlauf der Ebenen und den Fundstellen aus DET-03.
+/// Wie [`zeichne`] mit dem Verlauf der Ebenen und den Fundstellen aus DET-03
+/// und DET-04.
 pub(crate) fn zeichne_mit(
     d: &Fensteranschluss,
     s: &Spec,
@@ -181,7 +182,9 @@ pub(crate) fn zeichne_mit(
     let mut schluss = hinweis(d, a);
     if let Some(z) = zusatz {
         // Der abgeleitete Verlauf ersetzt den Hinweis auf die schematischen Bänder.
-        marken.retain(|m| m.zusatz != knoten::SCHEMATISCH);
+        if z.ebenen {
+            marken.retain(|m| m.zusatz != knoten::SCHEMATISCH);
+        }
         marken.extend(z.zeichne(&mut b, d, cut, stufe, k)?);
         let teile: Vec<String> = schluss.into_iter().chain([z.schluss.clone()]).filter(|t| !t.is_empty()).collect();
         schluss = (!teile.is_empty()).then(|| teile.join(" · "));
