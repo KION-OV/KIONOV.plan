@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-04 · nur synthetische Daten
 
-**Prüfstand:** Der Lastansatz (Stand 9f3a173) war am 25. Dezember 2026 in der Typprüfung (`check --tests --offline -p tragwerk`) fehlerfrei und ohne Warnungen. Die Übernahme von c0df64e und die Überlagerung der Kombinationen kamen danach. Sie sind gegengelesen, aber **noch nicht typgeprüft**. Kein Test ist bisher gelaufen. Typprüfung und Testlauf übernimmt die Koordination. Die Oberfläche wurde nicht angesehen.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
 **Keine fachliche Freigabe.** Eine unabhängige Gegenprobe durch eine Tragwerksplanerin oder einen Tragwerksplaner ist offen.
 

@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Nach der Übernahme von `58a0235` (`feature/str-11-umzug-struct`) stehen Typprüfung und Tests noch aus. Beides übernimmt die Koordination nach dem Zusammenführen. Davor, im Stand `26b9d62`, war die Typprüfung für `tragwerk` und `struct-bewehrung` samt Tests ohne Fehler und Warnungen. Die Tests sind bisher in keinem Stand gelaufen. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
 
 ## Ergebnis
 

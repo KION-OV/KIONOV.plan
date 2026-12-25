@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
-**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig mit STR-04, 07, 08, 14, 15 und 16 geprüft. Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen, Bewehrung 130 bestanden, 9 übersprungen, kein Fehler (nicht optimierter Bau). Die eigenen Tests des Laufs verwenden zum Teil erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Ein Teil der Tests des Laufs verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
 
 ## Ablauf
 
