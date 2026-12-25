@@ -54,6 +54,14 @@ impl Geometrie {
         }
         Ok(())
     }
+    /// Lagen dieser Verlegung in eine Deckungseingabe übernehmen. Eine
+    /// geänderte Lage löscht deren Bestätigung.
+    pub(crate) fn uebernehmen(&self, v: &Eingabe) -> R<Eingabe> {
+        self.seiten
+            .iter()
+            .zip(&self.innen)
+            .try_fold(v.clone(), |a, (s, l)| a.mit_lagen(&s.name, l))
+    }
     pub fn pruefen(
         &self,
         v: &Eingabe,

@@ -23,6 +23,7 @@ mod schnitte;
 mod sicht;
 mod stahl;
 mod stanzen;
+pub mod vorschlag;
 pub use ausgabe::ausgeben;
 pub use sicht::Sicht;
 
@@ -352,7 +353,8 @@ impl Eingabe {
 }
 
 impl Fundament {
-    fn rechnen(&self, stand: &str) -> R<Ergebnis> {
+    /// Verlegung, Deckung und fehlende Angaben vor den einzelnen Lastfällen.
+    fn grundlage(&self, stand: &str) -> R<(National, Ergebnis)> {
         self.pruefen()?;
         let p = self.verlegen()?;
         let n = self.profil(p.d)?;
@@ -416,6 +418,10 @@ impl Fundament {
                 ))
             }
         }
+        Ok((n, e))
+    }
+    fn rechnen(&self, stand: &str) -> R<Ergebnis> {
+        let (n, mut e) = self.grundlage(stand)?;
         for l in &self.lasten {
             let s = kontakt::Sohle::neu(self, l).map_err(|m| format!("{} · {m}", l.name))?;
             if l.aktion[0].hypot(l.aktion[1]) > 1e-6 || s.torsion_knm.abs() > 1e-6 {

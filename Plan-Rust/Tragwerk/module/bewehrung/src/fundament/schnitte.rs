@@ -277,10 +277,25 @@ pub(super) fn rechnen(
     last: &Last,
     e: &mut Ergebnis,
 ) -> R<Vec<Schnitt>> {
+    kanten(f, n, sohle, last, e, 0..4)
+}
+/// Dieselbe Rechnung für ausgewählte Ränder in der Reihenfolge von `KANTEN`.
+/// Beim Streifen tragen nur die beiden Kragarme quer zur Wand.
+pub(super) fn kanten(
+    f: &Fundament,
+    n: &National,
+    sohle: &Sohle,
+    last: &Last,
+    e: &mut Ergebnis,
+    wahl: std::ops::Range<usize>,
+) -> R<Vec<Schnitt>> {
     let mut alle = Vec::new();
     let p = &e.bewehrung;
     let gzt = last.art == "ULS_STR";
     for (i, &rand) in KANTEN.iter().enumerate() {
+        if !wahl.contains(&i) {
+            continue;
+        }
         let a = i / 2;
         let b = f.b[a ^ 1] / 1000.;
         let d = p.lagen[a].d;
