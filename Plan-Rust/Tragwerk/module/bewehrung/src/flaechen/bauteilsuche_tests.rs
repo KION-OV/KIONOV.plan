@@ -251,3 +251,15 @@ fn ohne_durchstanzen_aendert_alte_staende_nicht() {
     neu.abgleichen(&mit);
     assert_eq!(neu.stanzverzicht, mit.stanzverzicht);
 }
+
+/// STR-18 erkennt den Hinweis am Wortlaut und wertet ihn nur bei Flächen, die
+/// der Bemessungslauf selbst erneuert hat, als Grenze. Hier bleibt er offen.
+#[test]
+fn ungepruefter_lauf_bleibt_offen() {
+    let satz = "Der STRUCT-Lauf ist als ungeprüft gekennzeichnet.";
+    let hat = |v: &[String]| v.iter().any(|x| x == satz);
+    let w = suche(&feld(|f| f.herkunft.as_mut().unwrap().geprueft = false));
+    assert!(w.nachher.is_some());
+    assert!(hat(&w.offen) && !hat(&w.grenzen));
+    assert!(!hat(&suche(&feld(|_| {})).offen));
+}
