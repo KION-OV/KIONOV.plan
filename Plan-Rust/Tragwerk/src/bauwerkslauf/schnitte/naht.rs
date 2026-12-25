@@ -124,12 +124,7 @@ impl Reihe {
                     if m.verhalten.get(&i) == Some(&crate::system::Verhalten::ZweiteOrdnung) {
                         return Ok(None);
                     }
-                    staebe.push((
-                        i,
-                        j,
-                        offset,
-                        crate::stabschnitt::achsen(minus(m.punkte[b], m.punkte[a])),
-                    ));
+                    staebe.push((i, j, offset, m.stabachsen(i)));
                 }
             }
         }

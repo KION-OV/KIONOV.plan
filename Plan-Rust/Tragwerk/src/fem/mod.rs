@@ -151,6 +151,7 @@ impl Netz {
                 None,
                 0.,
                 self.querschnitte.get(id).copied(),
+                self.profildrehung.get(id).copied().unwrap_or_default(),
             );
             for (p, f) in [*a, *b].into_iter().zip(global[0].chunks_exact(6)) {
                 for (s, x) in v.entry(p).or_insert([0.; 6]).iter_mut().zip(f) {

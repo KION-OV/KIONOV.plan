@@ -103,7 +103,11 @@ impl Form {
         Ok(Schnitt {
             breite,
             tiefe,
-            quelle: Querschnitt { name, profil_mm },
+            quelle: Querschnitt {
+                name,
+                profil_mm,
+                drehung: 0.,
+            },
             rund: matches!(self, Self::Rund { .. }),
         })
     }
@@ -112,12 +116,22 @@ fn gueltig(p: Pt) -> bool {
     p.x.is_finite() && p.y.is_finite() && p.x.abs().max(p.y.abs()) <= 1e5
 }
 const RUND: &str = "Runder Vollquerschnitt · im Tragwerk nicht hinterlegt, Ersatzquerschnitt oder Kennwerte einzeln festlegen";
+/// Drehung in PLAN als Profildrehung im Tragwerk. Die Querschnitte sind doppelt
+/// symmetrisch, deshalb genügt der Bereich über −90° bis 90°.
+fn drehung(plan: f64) -> f64 {
+    let grad = (plan - 90.).rem_euclid(180.);
+    if grad > 90. {
+        grad - 180.
+    } else {
+        grad
+    }
+}
 fn stuetze(v: &Value, id: u32, l: &Lage) -> Result<Bauteil, String> {
     let s = Stuetze::deserialize(v).map_err(|e| format!("Angaben unlesbar. {e}"))?;
     if s.id != id {
         return Err("Kennung und Eintrag widersprechen sich".into());
     }
-    let q = s.querschnitt.lesen(l.f)?;
+    let mut q = s.querschnitt.lesen(l.f)?;
     let (ffb, licht) = l.geschoss(s.ebene)?;
     let z = |k: Option<Kante>, sonst: Bezug| {
         let k = k.unwrap_or(Kante {
@@ -136,29 +150,24 @@ fn stuetze(v: &Value, id: u32, l: &Lage) -> Result<Bauteil, String> {
     if !gueltig(fuss) || !(0.01..=1000.).contains(&(oben - unten)) || !s.drehung.is_finite() {
         return Err("Fußpunkt, Stützenhöhe oder Drehung ungültig".into());
     }
-    // Lotrechte Stäbe haben im Fachmodell feste Achsen, lokal z liegt in
-    // Welt-x. Vierteldrehungen lassen sich ohne neue Mechanik abbilden.
+    // Bei lotrechten Stäben liegt lokal z in Welt-x. Ein Vollquerschnitt kommt
+    // bei Vierteldrehungen mit getauschten Maßen aus. Sonst dreht das Tragwerk
+    // den Querschnitt. Die PLAN-Tiefe zeigt bei 0° in Welt-y, daher 90° Abstand.
     let viertel = (s.drehung / 90.).round();
     let gerade = (s.drehung - viertel * 90.).abs() < 1e-6;
     let quer = viertel.rem_euclid(2.) == 1.;
     let mut annahmen = vec![];
-    let (dicke, hoehe) = if q.quelle.profil_mm.is_some() {
-        if !(gerade && quer) {
-            annahmen.push(format!("Profil {} mit Drehung {:.1}° · Steglage im Tragwerk nicht drehbar, starke und schwache Achse einzeln festlegen", q.quelle.name, s.drehung));
-        }
-        (q.breite, q.tiefe)
-    } else {
-        if q.rund {
-            annahmen.push(RUND.into());
-        } else if !gerade {
-            annahmen.push(format!("Drehung {:.1}° · Hauptachsen im Tragwerk nicht drehbar, Querschnitt einzeln festlegen", s.drehung));
-        }
-        if quer {
-            (q.breite, q.tiefe)
-        } else {
-            (q.tiefe, q.breite)
-        }
-    };
+    let mut masse = (q.breite, q.tiefe);
+    if q.rund {
+        annahmen.push(RUND.into());
+    } else if !gerade {
+        q.quelle.drehung = drehung(s.drehung);
+    } else if !quer && q.quelle.profil_mm.is_some() {
+        q.quelle.drehung = 90.;
+    } else if !quer {
+        masse = (q.tiefe, q.breite);
+    }
+    let (dicke, hoehe) = masse;
     Ok(Bauteil {
         token: format!("stuetze/{id}"),
         art: "Stütze".into(),

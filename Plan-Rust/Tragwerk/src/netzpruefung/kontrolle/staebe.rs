@@ -33,7 +33,7 @@ pub(super) fn messen(s: &System, r: &mut Rechnung, id: &str, cases: &mut [Fall])
         let x = stabschnitt::auswerten(t, r.m, r.l, indices)?;
         let y = stabschnitt::auswerten(t, r.b, r.g, &b[name])?;
         let [p, q] = t.punkte.ok_or("Kontrollnetz · Achse fehlt.")?;
-        let achsen = stabschnitt::achsen(minus(q, p));
+        let achsen = t.stabachsen(minus(q, p));
         let start = plus(p, t.versatz.ok_or("Kontrollnetz · Versatz fehlt.")?);
         let probe = |s: &stabschnitt::Probe| -> Probe {
             Probe {

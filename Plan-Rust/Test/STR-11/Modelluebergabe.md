@@ -1,6 +1,6 @@
 # STR-11 · Offenes PLAN-Modell an das Tragwerk übergeben
 
-Stand 24. Dezember 2026 · Paket STR-11 · nur synthetische Daten
+Stand 25. Dezember 2026 · Paket STR-11 · nur synthetische Daten
 
 **Prüfstand:** Tests geschrieben, Lauf in der Koordination offen. Die Typprüfung von `tragwerk` mit Tests läuft ohne Fehler durch.
 
@@ -10,7 +10,7 @@ Stützen, Träger, Decken, Dächer und freie Baukörper stehen in PLAN nur im Pr
 
 | Bauteil in PLAN | Kennung | Im Tragwerk |
 | --- | --- | --- |
-| Stütze | `stuetze/1` | Stab von Unter- bis Oberkante, Querschnitt mit Drehung in 90°-Schritten |
+| Stütze | `stuetze/1` | Stab von Unter- bis Oberkante, Querschnitt in der Lage aus PLAN, auch schief gedreht |
 | Träger | `traeger/1` | Stab in der Schwerachse, Oberkante unter der Decke wie in PLAN |
 | Mehrschichtige oder freie Decke, Boden eines Teilgeschosses | `decke/1` | Fläche in der Mitte der Tragschicht mit ihren Öffnungen |
 | Bodenplatte, Vordach, Flachdach als freier Körper | `koerper/…` | Fläche „Freie Platte“ |
@@ -29,6 +29,20 @@ HEA und HEB kommen als Walzprofil an, nicht als Vollrechteck. PLAN zeichnet sie 
 - **Änderungen am Modell.** Alle neuen Angaben gehören zum Vergleich der Modellstände. Eine geänderte Stütze oder Tragangabe öffnet das Bauteil wieder.
 - **Referenzhaus.** Die Tests vergleichen alle 125 bisherigen Teile und ihre Lasten mit und ohne freie Baukörper. Neu sind Bodenplatte Anbau, Flachdach Anbau und zwei Flächen des Satteldachs, alle offen.
 
+## Profildrehung
+
+PLAN dreht Stützen im Grundriss. Das Tragwerk übernimmt den Winkel als `profildrehung` am Bauteil. Damit rechnen auch Walzprofile in der Standardlage von PLAN und schief stehende Rechteckstützen. Breite und Höhe gelten in den gedrehten Achsen.
+
+- **Eine Quelle für die Achsen.** `System::netz` legt den Winkel im Netz ab. Steifigkeit, Lasten, Biegelinie, Schnittgrößen, Knicklast, Nachweise, Fußplatte, Fundament, Bewehrungsabgleich und 3D-Bild fragen dieselben Achsen ab.
+- **Ohne Drehung unverändert.** Bei 0° gelten dieselben Achsen wie bisher. Der gespeicherte Stand erhält kein zusätzliches Feld. Rechteckstützen mit 0°, 90°, 180° und 270° behalten ihre bisherigen Maße.
+- **Nur lotrechte, gerade Stäbe.** An Trägern, Flächen und Kurven weist der Lauf eine Drehung ab.
+- **Veraltet bei Änderung.** Eine geänderte Drehung hebt die Bestätigung von Rechenmodell, Lastansatz und Holzwerkteil auf. Nachweiseingaben lassen sich nur auf gleich gedrehte Stäbe kopieren. Ohne Drehung bleiben vorhandene Bestätigungen gültig.
+- **Schutz vor Verwechslung.** Schnittgrößen gibt es nur, wenn Bauteil und Netz dieselbe Drehung haben.
+
+Blechträger- und Aluminiumnachweis sind mit Drehung zulässig, weil Schnittgrößen, Steifigkeit und örtliche Lasten in den Achsen des Profils vorliegen. Je ein Test stellt das vorhandene Beispiel mit 90° Drehung lotrecht auf und verlangt dieselben Ergebnisse. Der Verbundträger braucht einen waagrechten Stab. Dort weist schon der Lauf die Drehung ab.
+
+Die Tests rechnen eine Kragstütze zum Vergleich: 90° gegen denselben Stab mit getauschten Maßen, vier Winkel gegen die geschlossene Lösung der schiefen Biegung, die Knicklast nach Euler und die Lage gegen den Drehsinn von PLAN. Eine getrennte Nachrechnung in Python mit demselben Elementansatz trifft die Sollwerte der Biegung mit weniger als 1e-12 Abweichung. Der Testlauf in Rust steht aus.
+
 ## Herkunft aus PLAN
 
 `Plan::aus_plan()` ist die einzige Abfrage, ob ein Stand aus PLAN stammt. Sie gilt für die geöffnete Projektdatei und für das offene Projekt im Speicher. Beispiel, eigenes Tragwerk und ein Stand ohne Quelle zählen nicht.
@@ -46,16 +60,19 @@ HEA und HEB kommen als Walzprofil an, nicht als Vollrechteck. PLAN zeichnet sie 
 
 Ein Wächtertest sucht im Quelltext nach neuen direkten Abfragen des Dateipfads.
 
+Die Fachakten (`module.rs`) nutzen dieselbe Abfrage.
+
 ## Abfrage für PLAN
 
 `tragwerk::uebergabe(&abbild, &stop)` liefert `uebernommen` und `nicht_uebernommen`. Jede übernommene Position nennt Kennung, Titel, Art, Geschoss, Beleg und offene Punkte. Jede Meldung nennt Kennung, Titel und Grund. Unlesbare Stützen, Träger und Baukörper halten das Öffnen nicht auf, sie erscheinen in der Liste.
+
+Die Projektseite des Tragwerks zeigt unter „Nicht aus PLAN übernommen“ jedes fehlende Bauteil mit Titel, Grund und Kennung. Fehlt keines, steht das dort ebenfalls.
 
 ## Grenzen
 
 Als offener Punkt am Bauteil:
 
-- Stahlstützen mit 0° oder 180° Drehung. Der Rechenkern leitet die Stabachsen fest aus der Stabrichtung ab, an rund 20 Stellen von der Steifigkeit bis zum Nachweis. Eine Drehung wäre ein Eingriff in das Rechenverfahren. Das betrifft die Standardlage in PLAN. Der Lauf ist für solche Stützen gesperrt.
-- Runde Stützen und Stützen mit schiefer Drehung.
+- Runde Stützen. Der Vollkreis ist im Tragwerk nicht hinterlegt.
 - Öffnungen, Lufträume und Rücksprünge, die eine Platte in mehrere Stücke teilen, sie ganz einnehmen oder ihren Rand nur in einem Punkt berühren. Sie sind nicht abgezogen. In allen anderen Fällen folgt die Kontur dem Ausschnitt, auch am Rand, über dem First und bei überlappenden Öffnungen.
 - Holzbalkendecken, gewendelte Treppen, Podesttreppen im Haus und Treppen auf ein Teilgeschoss.
 - Mehrschichtige Decken wie bisher, bis Doppelansatz und Lasten der übrigen Schichten geklärt sind.
@@ -80,17 +97,25 @@ Außerdem:
 | `app.rs`, `arbeit.rs`, `planpunkt.rs`, `raum/rebar.rs`, `raum/szene.rs`, `druckglied/korbwechsel.rs` | Abfrage der Herkunft und zugehörige Hinweistexte |
 | `lauf.rs` | Test aus STR-14 setzt das Speicherbild |
 | `lastmanager/tests.rs`, `app/eingebettet/tests.rs`, `kplan.rs` | Tests angehängt oder eingebunden |
-| `Tragwerk/src/lib.rs` | Export von `uebergabe` und ihren Typen |
-| `Tragwerk/src/system.rs` | Walzprofil aus dem PLAN-Querschnitt setzen, Herkunft in `System::modell` |
+| `Tragwerk/src/lib.rs` | Export von `uebergabe` und ihren Typen, Testmodul |
+| `Tragwerk/src/system.rs` | Walzprofil aus dem PLAN-Querschnitt setzen, Herkunft in `System::modell`, Profildrehung |
+| `fem/`, `stabschnitt.rs` | Stabachsen mit Profildrehung, ohne Drehung wie bisher |
+| `bilanz.rs` | Drehung am Querschnitt aus PLAN |
+| `aluminium`, `bauwerkslauf`, `bemessung/gruendung`, `blech`, `holzbau`, `kaltprofil`, `knicklast`, `netzpruefung`, `referenz`, `stabwerk`, `stahlbau`, `stuetzenfuss`, `tragweg`, `raum`, `druckglied/korbwechsel.rs`, `module.rs` | nur der Aufruf der Stabachsen |
+| `arbeit.rs`, `raum/aenderung.rs` | Drehung in Anzeige, Vergleich und Ausgabe |
+| `module.rs` | Herkunft über `Plan::aus_plan()`, Drehung im Prüfwert des Holzwerkteils |
+| `lastansatz.rs`, `nachweisplan/vorlage.rs` | Drehung im Prüfwert und beim Kopieren von Nachweiseingaben |
+| `auswertung.rs` | Liste der nicht übernommenen Bauteile |
 | `Tragwerk/src/ideal.rs` | Testkennung `decke/9` statt `lokal/STRUCT-TEST/decke/9` |
 
 `Cargo.toml` und `Cargo.lock` brauchen keine Änderung.
 
 ## Offen
 
-1. Mehrschichtige Decken heißen jetzt `decke/…`, vorher `lokal/<Projekt>/decke/…`. Ältere Entwürfe von KIONOV.struct mit solchen Decken brauchen eine Umsetzung der Kennung (STR-13).
-2. Die Bewehrung (`module/bewehrung`) prüft die Herkunft mit eigenen Abfragen aus STR-15. Sie sind unverändert.
-3. Der Probelauf aus STR-10 nutzt weiter `Tragwerkskern`. Beim Wechsel auf die Bibliothek muss er den Arten „Freie Platte“, „Dachfläche“ und „Kellerwand“ einen Ansatz geben (STR-14).
-4. Eine Oberfläche für die Liste der nicht übernommenen Bauteile fehlt.
-5. Fachliche Prüfung an einem echten Projekt steht aus.
-6. Eine Profildrehung im Rechenkern braucht ein eigenes Paket mit Vergleichsrechnung.
+1. Der Testlauf steht aus, einschließlich der Vergleichsrechnung zur Profildrehung.
+2. Die fachliche Prüfung an einem echten Projekt steht aus.
+
+Durch andere Pakete erledigt:
+
+- STR-13 setzt alte Deckenkennungen beim Einlesen eines Entwurfs um.
+- STR-14 lässt freie Platten, Dachflächen und Kellerwände im Probelauf ohne Ansatz und nennt sie unter „Nicht enthalten“.

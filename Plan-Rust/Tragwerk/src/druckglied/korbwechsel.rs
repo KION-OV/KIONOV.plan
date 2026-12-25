@@ -278,7 +278,7 @@ impl Kontext<'_> {
                 && achse[0][2] < achse[1][2]
                 && r["achse"] == json!(achse)
                 && r["versatz"] == json!(versatz)
-                && gleich(&r["basis"], &json!(stabschnitt::achsen([0., 0., 1.])))
+                && gleich(&r["basis"], &json!(t.stabachsen([0., 0., 1.])))
                 && r["anker"] == quelle["members"][0]["planAnchor"],
             "Achse, Versatz, Orientierung oder PLAN-Punkt weicht ab.",
         )?;

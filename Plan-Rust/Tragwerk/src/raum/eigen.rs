@@ -323,7 +323,7 @@ impl Szene {
                         self.namen.push((hier, id.clone()))
                     }
                     if k.achsen {
-                        self.basis(hier, crate::stabschnitt::achsen(dx), key)
+                        self.basis(hier, m.stabachsen(i), key)
                     }
                 }
                 vorher = hier;
