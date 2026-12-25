@@ -20,7 +20,7 @@ mod klima;
 mod nutzung;
 mod sicht;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod vorschau;
 pub(crate) use sicht::Sicht;
 pub(crate) use vorschau::Fallbild;

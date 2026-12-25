@@ -225,6 +225,9 @@ fn feld(ui: &mut Ui, a: &Auswertung, run: &str, gruppe: &mut String) -> Option<S
 }
 
 impl Sicht {
+    pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
+        self.bemessung.im_modell = im_modell;
+    }
     fn uebertragen(
         &mut self,
         ui: &mut Ui,

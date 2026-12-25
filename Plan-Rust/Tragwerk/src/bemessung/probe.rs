@@ -10,6 +10,7 @@ use crate::{
     bilanz::Rolle,
     entwurf::Stand,
     fem::{Lauf, Netz},
+    lastansatz::Zustand as Lastansatz,
     plan::{Bauteil, Bezug, Plan, Pt},
     stahlbau::Profil,
     system::{Körper, Lager, R},
@@ -557,6 +558,75 @@ fn profilwechsel_mit_wirklichem_gebaeudelauf() {
     let e = serde_json::to_value(&f.stand.stahlbau["ST-01"]).unwrap();
     assert_eq!(e["bestaetigt"], "");
     assert_eq!(f.fach.len(), 1);
+}
+
+fn decke_auf_240(_: &Auftrag, t: &Körper) -> Fund {
+    let mut v = breite(t, 240.);
+    v.angaben[0].name = "Dicke".into();
+    Ok(Some(v))
+}
+/// Eine dickere Decke wiegt mehr. Der Lauf muss das in seiner Kopie mitnehmen
+/// und darf den Lastansatz dabei nicht im Namen der Person bestätigen.
+#[test]
+fn lastansatz_folgt_der_deckendicke_nur_in_der_kopie() {
+    const DECKE: Faecher = &[(Fach::Beton, decke_auf_240)];
+    let (p, system) = crate::lastansatz::tests::decke_mit_ansatz();
+    let mut s = Stand::neu(&p);
+    s.system = system;
+    s.system.pruefer = "Softwaretest".into();
+    bestaetigen(&p, &mut s);
+    let zustand = |s: &Stand| {
+        let a = s.system.lastansatz.as_ref().unwrap();
+        a.zustand(&s.system, &p)
+    };
+    assert_eq!(zustand(&s), Lastansatz::Bestaetigt);
+    // Auflagerkraft im ständigen Lastfall des ersten und des letzten Laufs.
+    let auflast = |(n, l): &(Arc<Netz>, Arc<Lauf>)| -> f64 {
+        let i = n.faelle.iter().position(|f| f == "G").unwrap();
+        l.faelle[i].lager.iter().map(|k| k[2]).sum()
+    };
+    let stop = AtomicBool::new(false);
+    let erster = crate::arbeit::probelauf(&p, &s.system, &stop).unwrap();
+    let vorher = auflast(&erster);
+    let mut nachher = vec![];
+    let b = schleife(
+        &p,
+        &s,
+        DECKE,
+        erster,
+        |s| {
+            assert_eq!(s.system.teile[0].b, 0.24);
+            assert_eq!(zustand(s), Lastansatz::Unbestaetigt);
+            let x = crate::arbeit::probelauf(&p, &s.system, &stop)?;
+            nachher.push(auflast(&x));
+            Ok(x)
+        },
+        &Fortschritt::default(),
+        &stop,
+    )
+    .unwrap();
+    assert_eq!((b.ausgang.clone(), nachher.len()), (Ausgang::Ruhe, 1));
+    // 20 m² · 0,04 m · 25 kN/m³ = 20 kN mehr Eigengewicht.
+    assert!((nachher[0] - vorher - 20.).abs() < 1e-3, "{nachher:?}");
+    assert_eq!(s.system.teile[0].b, 0.2);
+    assert_eq!(zustand(&s), Lastansatz::Bestaetigt);
+
+    // Gilt der Ansatz schon für den Ausgangsstand nicht, rechnet der Lauf mit
+    // neuen Maßen nicht weiter.
+    let mut offen = s.clone();
+    offen.system.teile[0].b = 0.22;
+    bestaetigen(&p, &mut offen);
+    let x = schleife(
+        &p,
+        &offen,
+        DECKE,
+        leer(),
+        |_| panic!("Ohne Lastansatz keine Rechnung"),
+        &Fortschritt::default(),
+        &stop,
+    )
+    .unwrap();
+    assert!(matches!(x.ausgang, Ausgang::Rechenfehler(t) if t.contains("bestätigen")));
 }
 
 fn mit_stahl(p: &Plan, namen: &[&str]) -> Stand {

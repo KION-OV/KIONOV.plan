@@ -116,6 +116,47 @@ fn eingabe_entspricht_struct() {
     assert_eq!(ecken, [[16., 2.], [16., 8.]]);
 }
 
+/// STR-18 · Tragwerk und PLAN haben denselben Ursprung. Nur deshalb darf ein
+/// Fundament aus der Bemessung mit Lage und Sohle unverändert in den Plan.
+#[test]
+fn lage_und_hoehe_haben_denselben_ursprung() {
+    use crate::baukoerper::gruendung::Base;
+    let (doc, book) = referenzhaus();
+    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
+    let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
+    let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
+    let v = serde_json::to_value(&t.system).unwrap();
+    let kontur = |key: &str| -> Vec<[f64; 3]> {
+        let teil = v["teile"].as_array().unwrap().iter();
+        let teil = teil.clone().find(|t| t["id"] == key).expect(key);
+        serde_json::from_value(teil["kontur"].clone()).unwrap()
+    };
+    let nah = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    let haus = book.house.as_ref().unwrap();
+    let mut schalen = 0;
+    for i in 0..haus.levels.len() {
+        // Das Tragwerk rechnet mit der Mitte der Rohplatte, PLAN nennt als
+        // Bezug der Gründung ihre Unterseite.
+        let d = Base::floor(&book, i).resolve(&book).unwrap();
+        let platte = kontur(&book.identity.key(&format!("slab/{i}")));
+        assert_eq!(platte.len(), d.perimeter.len());
+        for (k, q) in platte.iter().zip(&d.perimeter) {
+            assert!(nah(k[0], q.x) && nah(k[1], q.y), "Platte {i}");
+            assert!(nah(k[2], d.z + d.thick / 2.), "Platte {i} · {}", k[2]);
+        }
+        let waende = haus.doc(&doc, i).items.iter();
+        for w in waende.filter(|w| w.kind == Kind::Wall) {
+            let auf_der_achse =
+                |k: &[f64; 3]| [w.a, w.b].iter().any(|q| nah(k[0], q.x) && nah(k[1], q.y));
+            // Trennwände haben keine Schale.
+            let ring = kontur(&tragangaben::wand(&book, w.id));
+            assert!(ring.iter().all(auf_der_achse), "Wand {}", w.id);
+            schalen += usize::from(!ring.is_empty());
+        }
+    }
+    assert!(schalen > 0);
+}
+
 /// Größte Verschiebung je Bauteil, unabhängig aus den Knoten von STRUCT.
 #[test]
 fn werte_am_bauteil_stimmen_mit_struct_ueberein() {

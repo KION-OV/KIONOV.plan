@@ -219,6 +219,13 @@ fn bestaetigt(v: Vorschau, p: &Plan) -> System {
     bestaetigen(&mut s, p, "Prüfperson").unwrap();
     s
 }
+/// STR-18 · Die Decke mit bestätigtem Lastansatz für den Bemessungslauf.
+pub(crate) fn decke_mit_ansatz() -> (Plan, System) {
+    let (p, s) = decke();
+    let v = ansetzen(&s, &p, &eingabe()).unwrap();
+    let s = bestaetigt(v, &p);
+    (p, s)
+}
 /// Lagersumme je Lastfall aus dem gemeinsamen Rechenkern.
 fn lagersummen(s: &System, p: &Plan) -> BTreeMap<String, Punkt> {
     let m = s.netz(p).unwrap();

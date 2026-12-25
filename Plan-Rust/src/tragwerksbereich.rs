@@ -21,6 +21,8 @@ use std::sync::{
 };
 use tragwerk::{Arbeitsplatz, Gelesen};
 
+mod auftrag; // STR-18
+
 type R<T> = Result<T, String>;
 
 /// Modellstand, zu dem die Fläche gehört.
@@ -67,6 +69,8 @@ pub(crate) struct Bereich {
     /// STR-13: Freigaben und Import sind geöffnet.
     projektstand: bool,
     ansicht: Ansicht,
+    /// STR-18: Dialog zum Änderungsauftrag.
+    auftrag: auftrag::Fenster,
 }
 fn pruefwert(p: &Arbeitsplatz) -> Option<String> {
     let daten = p.stand().ok()?;
@@ -329,6 +333,7 @@ impl Plan {
             self.tragwerk_entscheiden(c); // STR-13
         }
         self.tragwerk_streifen(c, veraltet);
+        self.tragwerk_auftrag_ui(c, veraltet); // STR-18
         let b = &mut self.tragwerk;
         let Some(platz) = &mut b.platz else { return };
         let fehler =

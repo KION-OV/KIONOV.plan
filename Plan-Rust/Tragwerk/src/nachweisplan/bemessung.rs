@@ -50,6 +50,8 @@ pub(super) struct Bemessung {
     auswahl: BTreeSet<String>,
     vorschau: Option<Vorschau>,
     meldung: String,
+    /// Fundamente aus dem Auftrag, die PLAN im Modell gefunden hat.
+    pub(super) im_modell: BTreeSet<String>,
     /// Im Test eigene Fächer mit bekanntem Ergebnis.
     #[cfg(test)]
     pub(super) faecher: Option<Faecher>,
@@ -239,8 +241,15 @@ impl Bemessung {
                 .collect()
         };
         let (wartet, ueberholt) = (texte(Zustand::Wartet), texte(Zustand::Ueberholt));
-        let fundamente: Vec<_> = a.fundamente().iter().map(|x| x.text()).collect();
-        if wartet.is_empty() && ueberholt.is_empty() && fundamente.is_empty() {
+        let (da, fehlt): (Vec<_>, Vec<_>) = a
+            .fundamente()
+            .iter()
+            .partition(|x| self.im_modell.contains(&x.kennung));
+        let [da, fehlt] = [da, fehlt].map(|v| v.iter().map(|x| x.text()).collect::<Vec<_>>());
+        if [&wartet, &ueberholt, &da, &fehlt]
+            .iter()
+            .all(|v| v.is_empty())
+        {
             return;
         }
         let mut weg = false;
@@ -251,13 +260,14 @@ impl Bemessung {
                 "Im Modell inzwischen anders geändert oder entfernt",
                 &ueberholt,
             );
-            if !fundamente.is_empty() {
-                punkte(
-                    ui,
-                    "Diese Fundamente muss PLAN anlegen oder anpassen",
-                    &fundamente,
-                );
-                ui.small("PLAN meldet die Ausführung noch nicht zurück. Sind die Fundamente im Modell, den Auftrag zurückziehen.");
+            punkte(
+                ui,
+                "Diese Fundamente muss PLAN anlegen oder anpassen",
+                &fehlt,
+            );
+            punkte(ui, "Fundamente im PLAN-Modell", &da);
+            if wartet.is_empty() && fehlt.is_empty() {
+                ui.label("Im PLAN-Modell ist nichts mehr offen. Der Auftrag kann weg.");
             }
             weg = ui
                 .button("Änderungsauftrag zurückziehen")

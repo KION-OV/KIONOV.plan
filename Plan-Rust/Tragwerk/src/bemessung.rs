@@ -24,6 +24,7 @@ pub(crate) mod gruendung;
 pub(crate) mod holz;
 pub(crate) mod lauf;
 pub(crate) mod mauerwerk;
+pub mod modellauftrag;
 #[cfg(test)]
 pub(crate) mod probe;
 pub(crate) mod stahl;
