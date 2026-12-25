@@ -62,7 +62,17 @@ Stütze 300 × 300 mm, G = 600 kN, Q = 300 kN. V = 1,35 · 600 + 1,5 · 300 = 12
 
 Damit reicht 1,70 m, 1,60 m nicht. Auch alle 313 Kandidaten mit kleinerem Volumen fallen in der Handrechnung durch. Das prüft der Test einzeln.
 
-Für die Dicke ist das Durchstanzen maßgebend. Ein eigener Überschlag für C30/37, 50 mm Deckung und Ø 16 ergibt 1,31 bei 350 mm, 1,00 bei 400 mm und 0,79 bei 450 mm. Der Test erwartet deshalb 400 oder 450 mm. Er prüft außerdem, dass 50 mm weniger nicht ausreichen.
+Mit Bewehrung (C30/37, 50 mm Deckung) wählt die Suche 2,50 × 2,50 × 0,65 m mit Ø 12 / 150 in allen vier Lagen. Maßgebend ist die Querkraft am Stützenrand:
+
+| Größe | Wert |
+| --- | --- |
+| Querkraft am Stützenrand | 1260 / 2,50² · 1,10 = 221,76 kN/m |
+| Widerstand ohne Querkraftbewehrung bei d = 582 mm | 222,89 kN/m |
+| Ausnutzung | **0,995** |
+
+Der Test prüft diese Handrechnung und dass 50 mm weniger nicht ausreichen.
+
+**Sehr sichere Seite:** Der übernommene Nachweis setzt die Querkraft bewusst direkt am Stützenrand an und mindert sie nahe der Stütze nicht ab. Allein nach dem Durchstanzen würden bei 1,70 × 1,70 m etwa 400 bis 450 mm Dicke genügen. Bei dieser Größe scheitern in der Suche aber die Verankerung gerader Stäbe oder die Querkraft. Das gewählte Fundament braucht 4,06 m³ statt rund 1,3 m³ Beton. Ob ein Nachweis im Abstand d vom Stützenrand und Stäbe mit Endhaken zugelassen werden, ist fachlich zu entscheiden.
 
 ### Streifenfundament
 

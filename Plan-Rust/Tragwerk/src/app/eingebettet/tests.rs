@@ -342,9 +342,9 @@ fn agent_zeigt_anbieter_und_konto_von_plan() {
     let texte = bild(&c, &mut a, GROSS, true, vec![]);
     assert!(hat(&texte, "Künstlicher Anbieter"));
     let ort = texte.iter().find(|(t, _)| t == "KI und Konto").unwrap().1;
-    // Der Verweis bricht in der schmalen Spalte um. Die zweite Zeile beginnt
-    // links unten, die Mitte des Rahmens liegt neben der Schrift.
-    let pos = ort.left_bottom() + vec2(8., -8.);
+    // Der Verweis folgt in derselben Zeile auf den Anbieter. Sein Rahmen
+    // enthält den Einzug, die Schrift steht deshalb ganz rechts.
+    let pos = ort.right_top() + vec2(-8., 10.);
     bild(&c, &mut a, GROSS, true, vec![Event::PointerMoved(pos)]);
     for pressed in [true, false] {
         let klick = Event::PointerButton {

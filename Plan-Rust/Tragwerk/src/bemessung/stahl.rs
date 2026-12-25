@@ -510,6 +510,12 @@ fn probelauf(a: &Auftrag, neu: &Körper) -> R<Probelauf> {
         .querschnitte
         .get_mut(&neu.id)
         .ok_or("Querschnitt fehlt im Rechenlauf.")? = neu.stabwerte()?;
+    // Der Nachweis vergleicht auch Breite und Höhe der Stabelemente.
+    for (_, _, b, h, id) in &mut netz.staebe {
+        if *id == neu.id {
+            (*b, *h) = (neu.b, neu.h);
+        }
+    }
     let lauf = fem::rechnen(&netz, false).map_err(|x| x.to_string())?;
     Ok(Probelauf { system, netz, lauf })
 }

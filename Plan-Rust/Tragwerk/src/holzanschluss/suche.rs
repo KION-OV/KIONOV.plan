@@ -175,7 +175,20 @@ mod proben {
         let laengs = 4.32 * 60. * 40. / (2. * 40_f64.powi(2));
         let je_fuge = f64::hypot(quer, laengs) / 2.;
         assert!(je_fuge < 5.4 * 0.8 / 1.3);
-        assert_eq!(z.angaben[0].nachher, "1");
+        // Ein Bolzen je Reihe trägt also. Der Versatz erzeugt dort aber ein
+        // Moment im geschwächten Querschnitt, das gesondert nachzuweisen ist.
+        // Zwei Bolzen liegen mittig zur Lagerachse und lassen nichts offen.
+        let s = &stand.system;
+        let m = s.netz(&p).unwrap();
+        let l = crate::fem::rechnen(&m, false).unwrap();
+        let mut einer = stand.holzanschluss["H1-A"].clone();
+        for r in &mut einer.reihen {
+            r.anzahl = 1;
+        }
+        einer.bestaetigt = einer.schluessel(&s.bestaetigt, "H1-A");
+        let u = urteil("H1-A", &einer, &s.teile[0], &s.bestaetigt, s, &m, &l).unwrap();
+        assert!(u.traegt() && u.offen.len() == 1, "{:?}", u.offen);
+        assert_eq!(z.angaben[0].nachher, "2");
         assert!(!z.angaben[0].im_modell);
         // Der Querschnitt steht unverändert dabei.
         assert_eq!(z.angaben[1].name, "Breite");
@@ -183,7 +196,7 @@ mod proben {
         assert!(z.angaben[1..]
             .iter()
             .all(|a| a.im_modell && a.vorher == a.nachher));
-        assert_eq!(z.eingabe["H1-A"]["reihen"][0]["anzahl"], 1);
+        assert_eq!(z.eingabe["H1-A"]["reihen"][0]["anzahl"], 2);
         assert_eq!(z.eingabe["H1-A"]["bestaetigt"], "");
     }
 }
