@@ -4,6 +4,8 @@ Stand 25. Dezember 2026 · Paket STR-07, Teil Stahl und Mauerwerk · nur synthet
 
 **Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Die erwarteten Werte in den Tests sind damit bestätigt. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
+**Danach geändert:** Profildrehung und Platz für den Stützenfuß im Fachstand (`de22df0`). Die Typprüfung mit Tests ist für diese Änderung fehlerfrei und ohne Warnungen, sie lief vor der Übernahme des Sammelzweigs `e32475c`. Die sieben neuen Tests sowie die erweiterten Tests zur Übernahme aus PLAN und zur 3D-Kontur sind noch nicht gelaufen. Auch der zusammengeführte Stand ist noch nicht gebaut. Beides übernimmt die Koordination in der nächsten Runde.
+
 ## Was die Suche tut
 
 Der Bemessungslauf fragt für jedes tragende Bauteil nach einem Vorschlag. Für Stahl und Mauerwerk geht die Suche die Kandidaten in fester Reihenfolge durch und rechnet jeden mit dem Nachweis, den es im Tragwerksteil schon gibt. Sie nimmt den ersten Kandidaten, der ausreicht und keine offenen Punkte hat. Reicht keiner aus, nennt sie den besten und seine Ausnutzung. Es gibt keine neuen Rechenverfahren.
