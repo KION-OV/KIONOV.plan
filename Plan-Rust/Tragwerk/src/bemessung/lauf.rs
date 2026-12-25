@@ -5,6 +5,7 @@
 use super::{
     annahme, fachbuch,
     fachbuch::Fachbuch,
+    gruendung::lage,
     verlauf::{Schritt, Verlauf, Wechsel},
     Angabe, Auftrag, Fach, Suche, Vorschlag,
 };
@@ -287,6 +288,59 @@ fn widerspruch(v: &mut [Eintrag]) {
         }
     }
 }
+/// Überschneidungen neuer Fundamente zeigen sich erst über alle Vorschläge.
+/// Beide Bauteile bleiben offen. Die Grundstücksgrenze kennt der Lauf nicht.
+fn fundamentlage(teile: &mut Teile) {
+    let mut v: Vec<_> = teile
+        .values()
+        .flatten()
+        .map(|e| e.vorschlag.clone())
+        .collect();
+    if lage::lagepruefung(&mut v, None).is_empty() {
+        return;
+    }
+    for (e, neu) in teile.values_mut().flatten().zip(v) {
+        let bisher = e.vorschlag.offen.len();
+        for text in neu.offen.into_iter().skip(bisher) {
+            e.sperren(text);
+        }
+    }
+}
+/// Vergleicht die Lasten an den Fundamentsohlen mit den Auflagerkräften.
+/// Eine Abweichung ist ein Hinweis, die Fundamente bleiben annehmbar.
+fn fundamentbilanz(a: &Auftrag, teile: &Teile) -> Vec<String> {
+    let v: Vec<_> = teile
+        .values()
+        .flatten()
+        .map(|e| e.vorschlag.clone())
+        .collect();
+    let kn = |x: f64| format!("{x:.1}").replace('.', ",");
+    let b = lage::bilanz(a, &v);
+    let Some(x) = b.iter().max_by(|a, b| {
+        let d = |b: &lage::Bilanz| (b.auflager_kn - b.fundamente_kn).abs();
+        d(a).total_cmp(&d(b))
+    }) else {
+        return vec![];
+    };
+    let mut aus = vec![];
+    if (x.auflager_kn - x.fundamente_kn).abs() > 0.001 * x.auflager_kn.abs().max(1.) {
+        aus.push(format!(
+            "Gründung · {} · Auflagerkräfte {} kN, Fundamente {} kN.",
+            x.fall,
+            kn(x.auflager_kn),
+            kn(x.fundamente_kn)
+        ));
+    }
+    for (n, text) in [
+        (x.ohne.len(), "ohne vorgeschlagenes Fundament"),
+        (x.mehrfach.len(), "unter mehreren Fundamenten"),
+    ] {
+        if n > 0 {
+            aus.push(format!("Gründung · {n} Lagerknoten {text}."));
+        }
+    }
+    aus
+}
 /// Ein Durchgang. Jedes tragende Bauteil bekommt mindestens einen Eintrag.
 pub(super) fn suchen(
     a: &Auftrag,
@@ -344,6 +398,7 @@ pub(super) fn suchen(
         }
         teile.entry(t.id.clone()).or_default().extend(v);
     }
+    fundamentlage(&mut teile);
     fort.fertig
         .store(fort.gesamt.load(Ordering::Relaxed), Ordering::Relaxed);
     if stop.load(Ordering::Relaxed) {
@@ -585,6 +640,18 @@ pub(super) fn schleife(
         }
         nr += 1;
     };
+    // Nach einem Rechenfehler passen Netz und Vorschläge nicht zusammen.
+    let hinweise = if matches!(ausgang, Ausgang::Rechenfehler(_)) {
+        vec![]
+    } else {
+        let a = Auftrag {
+            stand: &s,
+            run: &s.system.bestaetigt,
+            netz: &m,
+            lauf: &l,
+        };
+        fundamentbilanz(&a, &teile)
+    };
     for (id, v) in teile.iter_mut().filter(|(_, v)| frei(v)) {
         if let Some(mut alt) = stapel.remove(id) {
             auflegen(&mut alt, std::mem::take(v));
@@ -598,7 +665,7 @@ pub(super) fn schleife(
         durchlaeufe: nr,
         ausgang,
         teile,
-        hinweise: vec![],
+        hinweise,
         verlauf,
     })
 }
