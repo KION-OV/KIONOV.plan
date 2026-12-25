@@ -67,6 +67,32 @@ fn projekt() -> Plan {
 fn referenz() -> Referenz {
     serde_json::from_str(include_str!("referenzhaus/STRUCT.json")).unwrap()
 }
+/// STR-14 · Der Entwurf aus STRUCT stammt aus der Zeit vor STR-11 und kennt die
+/// vier freien Teile von Dach und Anbau nicht. Sie kommen hier ausdrücklich als
+/// nichttragend und ohne Last dazu. Alle übrigen Angaben bleiben unverändert.
+fn entwurf(p: &Plan) -> System {
+    let mut v: serde_json::Value =
+        serde_json::from_str(include_str!("referenzhaus/STRUCT.json")).unwrap();
+    let mut s = v["system"].take();
+    let neu = serde_json::to_value(System::quelle(p)).unwrap();
+    let teile = s["teile"].as_array_mut().unwrap();
+    for t in p.teile.iter().filter(|t| t.frei()) {
+        let mut k = neu["teile"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|k| k["id"] == t.token.as_str())
+            .unwrap()
+            .clone();
+        k["rolle"] = "Nichttragend".into();
+        k["offen"] = "".into();
+        k["grund"] = "Freier Baukörper außerhalb des Vergleichsmodells.".into();
+        teile.push(k);
+    }
+    let mut s: System = serde_json::from_value(s).unwrap();
+    s.bestaetigt = s.stand(p);
+    s
+}
 fn abweichung<const N: usize>(a: &[[f64; N]], b: &[[f64; N]]) -> f64 {
     assert_eq!(a.len(), b.len());
     a.iter()
@@ -80,7 +106,7 @@ fn gleiche_eingabe_gleiches_ergebnis() {
     let (p, r) = (projekt(), referenz());
     // Derselbe Prüfwert über Projektstand und System wie in STRUCT.
     assert_eq!(r.system.stand(&p), r.system.bestaetigt);
-    let k = lauf::rechnen(&r.system, &p, &AtomicBool::new(false)).unwrap();
+    let k = lauf::rechnen(&entwurf(&p), &p, &AtomicBool::new(false)).unwrap();
     assert_eq!(k.netz().faelle, r.faelle);
     assert_eq!(k.netz().punkte, r.punkte);
     assert_eq!(k.netz().schalen, r.schalen);
@@ -118,17 +144,33 @@ fn gleiche_eingabe_gleiches_ergebnis() {
 
 #[test]
 fn unbestaetigte_oder_geaenderte_eingabe_rechnet_nicht() {
-    let (p, r) = (projekt(), referenz());
+    let p = projekt();
     let halt = AtomicBool::new(false);
-    let mut s = r.system.clone();
+    let mut s = entwurf(&p);
     s.lasten.pop();
-    assert!(lauf::rechnen(&s, &p, &halt).is_err());
-    let mut s = r.system.clone();
+    let e = lauf::rechnen(&s, &p, &halt).err().unwrap();
+    assert!(e.contains("bestätigen"), "{e}");
+    let mut s = entwurf(&p);
     s.pruefer.clear();
     s.bestaetigt = s.stand(&p);
-    assert!(lauf::rechnen(&s, &p, &halt).is_err());
+    let e = lauf::rechnen(&s, &p, &halt).err().unwrap();
+    assert!(e.contains("bestätigen"), "{e}");
     halt.store(true, std::sync::atomic::Ordering::Relaxed);
-    assert!(lauf::rechnen(&r.system, &p, &halt).is_err());
+    assert!(lauf::rechnen(&entwurf(&p), &p, &halt).is_err());
+}
+
+/// STR-14 · Kennt ein älterer Entwurf Bauteile aus PLAN nicht, wird er
+/// abgelehnt. Ein Bauteil fällt nie stillschweigend aus der Rechnung.
+#[test]
+fn entwurf_ohne_neue_bauteile_wird_abgelehnt() {
+    let (p, r) = (projekt(), referenz());
+    let frei: Vec<_> = p.teile.iter().filter(|t| t.frei()).collect();
+    assert_eq!(frei.len(), 4);
+    let e = lauf::rechnen(&r.system, &p, &AtomicBool::new(false))
+        .err()
+        .unwrap();
+    assert!(e.contains("fehlt in der Bilanz"), "{e}");
+    assert!(frei.iter().any(|t| e.contains(&t.token)), "{e}");
 }
 
 /// Unvollständige Sonderfächer meldet die Bibliothek, statt sie zu übergehen.
@@ -136,10 +178,9 @@ fn unbestaetigte_oder_geaenderte_eingabe_rechnet_nicht() {
 #[test]
 fn unvollstaendige_sonderfaecher_werden_gemeldet() {
     let p = projekt();
-    let v: serde_json::Value =
-        serde_json::from_str(include_str!("referenzhaus/STRUCT.json")).unwrap();
+    let v = serde_json::to_value(entwurf(&p)).unwrap();
     for feld in ["ersatzbeben", "raumlasten", "wetter", "stuetzwand"] {
-        let mut s = v["system"].clone();
+        let mut s = v.clone();
         s[feld] = serde_json::json!({});
         let mut s: System = serde_json::from_value(s).unwrap();
         // Ein zusätzliches Fach macht die alte Bestätigung ungültig.
@@ -154,7 +195,7 @@ fn unvollstaendige_sonderfaecher_werden_gemeldet() {
 /// Der gewöhnliche Entwurf enthält keine Auswertung, die der Auszug verschweigt.
 #[test]
 fn referenzhaus_ohne_weitere_auswertungen() {
-    let (p, r) = (projekt(), referenz());
-    let k = lauf::rechnen(&r.system, &p, &AtomicBool::new(false)).unwrap();
+    let p = projekt();
+    let k = lauf::rechnen(&entwurf(&p), &p, &AtomicBool::new(false)).unwrap();
     assert!(k.weitere().is_empty(), "{:?}", k.weitere());
 }
