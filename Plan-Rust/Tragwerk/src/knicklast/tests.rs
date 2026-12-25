@@ -390,7 +390,7 @@ fn projektstand_de_at_und_ausgabe() {
 /// steht. Mit einer Halterung in Welt-x entscheidet dagegen die Drehung.
 #[test]
 fn knicklast_mit_profildrehung() {
-    let (b, h) = (0.1, 0.2);
+    let (b, h) = (0.1_f64, 0.2_f64);
     let faktor = |b: f64, h: f64, grad: f64, halt: bool| {
         let mut m = grund();
         let u = m.knoten([0.; 3]);

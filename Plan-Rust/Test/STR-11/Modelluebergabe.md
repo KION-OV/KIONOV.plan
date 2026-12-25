@@ -36,7 +36,10 @@ PLAN dreht Stützen im Grundriss. Das Tragwerk übernimmt den Winkel als `profil
 - **Eine Quelle für die Achsen.** `System::netz` legt den Winkel im Netz ab. Steifigkeit, Lasten, Biegelinie, Schnittgrößen, Knicklast, Nachweise, Fußplatte, Fundament, Bewehrungsabgleich und 3D-Bild fragen dieselben Achsen ab.
 - **Ohne Drehung unverändert.** Bei 0° gelten dieselben Achsen wie bisher. Der gespeicherte Stand erhält kein zusätzliches Feld. Rechteckstützen mit 0°, 90°, 180° und 270° behalten ihre bisherigen Maße.
 - **Nur lotrechte, gerade Stäbe.** An Trägern, Flächen und Kurven weist der Lauf eine Drehung ab.
+- **Veraltet bei Änderung.** Eine geänderte Drehung hebt die Bestätigung von Rechenmodell, Lastansatz und Holzwerkteil auf. Nachweiseingaben lassen sich nur auf gleich gedrehte Stäbe kopieren. Ohne Drehung bleiben vorhandene Bestätigungen gültig.
 - **Schutz vor Verwechslung.** Schnittgrößen gibt es nur, wenn Bauteil und Netz dieselbe Drehung haben.
+
+Blechträger- und Aluminiumnachweis sind mit Drehung zulässig, weil Schnittgrößen, Steifigkeit und örtliche Lasten in den Achsen des Profils vorliegen. Je ein Test stellt das vorhandene Beispiel mit 90° Drehung lotrecht auf und verlangt dieselben Ergebnisse. Der Verbundträger braucht einen waagrechten Stab. Dort weist schon der Lauf die Drehung ab.
 
 Die Tests rechnen eine Kragstütze zum Vergleich: 90° gegen denselben Stab mit getauschten Maßen, vier Winkel gegen die geschlossene Lösung der schiefen Biegung, die Knicklast nach Euler und die Lage gegen den Drehsinn von PLAN. Eine getrennte Nachrechnung in Python mit demselben Elementansatz trifft die Sollwerte der Biegung mit weniger als 1e-12 Abweichung. Der Testlauf in Rust steht aus.
 
@@ -100,7 +103,8 @@ Außerdem:
 | `bilanz.rs` | Drehung am Querschnitt aus PLAN |
 | `aluminium`, `bauwerkslauf`, `bemessung/gruendung`, `blech`, `holzbau`, `kaltprofil`, `knicklast`, `netzpruefung`, `referenz`, `stabwerk`, `stahlbau`, `stuetzenfuss`, `tragweg`, `raum`, `druckglied/korbwechsel.rs`, `module.rs` | nur der Aufruf der Stabachsen |
 | `arbeit.rs`, `raum/aenderung.rs` | Drehung in Anzeige, Vergleich und Ausgabe |
-| `module.rs` | Herkunft über `Plan::aus_plan()` |
+| `module.rs` | Herkunft über `Plan::aus_plan()`, Drehung im Prüfwert des Holzwerkteils |
+| `lastansatz.rs`, `nachweisplan/vorlage.rs` | Drehung im Prüfwert und beim Kopieren von Nachweiseingaben |
 | `auswertung.rs` | Liste der nicht übernommenen Bauteile |
 | `Tragwerk/src/ideal.rs` | Testkennung `decke/9` statt `lokal/STRUCT-TEST/decke/9` |
 

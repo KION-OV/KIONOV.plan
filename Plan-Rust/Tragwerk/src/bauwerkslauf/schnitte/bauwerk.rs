@@ -176,7 +176,7 @@ impl Ebene {
                 );
             }
             for &(i, offset, p, teilt, schwerpunkt, laenge, durch) in &staebe {
-                let (a, b, _, _, id) = &m.staebe[i];
+                let (.., id) = &m.staebe[i];
                 let q = m
                     .segmentlast
                     .get(&i)

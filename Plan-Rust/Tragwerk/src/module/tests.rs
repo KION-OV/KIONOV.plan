@@ -95,8 +95,13 @@ fn gemeinsames_projekt_mit_werkstueck() {
     assert!(bild.offen.is_empty(), "{:?}", bild.offen);
     bild.schreiben(&ziel("Werkansicht"), &p, &s).unwrap();
     assert!(entwurf::lesen(&pfad, &Plan::neu()).is_err());
-    v.system.teile[0].b = 0.16;
+    // STR-11 · Auch eine geänderte Profildrehung meldet das Werkstück.
+    let mut gedreht = v.system.clone();
+    gedreht.teile[0].profildrehung = 90.;
     let h = Arc::make_mut(v.holzwerk.as_mut().unwrap());
+    assert!(h.konflikte(&v.system).is_empty());
+    assert_eq!(h.konflikte(&gedreht).len(), 1);
+    v.system.teile[0].b = 0.16;
     assert_eq!(h.konflikte(&v.system).len(), 1);
     let neues_teil = holzteil(&v.system, "H-01", &h.plan(&p2).unwrap()).unwrap();
     h.daten.platzieren(0, neues_teil, true).unwrap();

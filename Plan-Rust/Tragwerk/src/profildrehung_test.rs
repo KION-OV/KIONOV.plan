@@ -5,7 +5,7 @@ use crate::{
     fem::{self, biegelinie::Linie, Lauf, Netz, Punkt},
     polygon::dot,
     stabschnitt::{achsen, auswerten, gedreht},
-    system::{kreuz, Körper},
+    system::{kreuz, Körper, System},
 };
 
 const H: f64 = 3.;
@@ -50,6 +50,25 @@ fn koerper([b, h]: [f64; 2], grad: f64) -> Körper {
         h,
         profildrehung: grad,
         ..Default::default()
+    }
+}
+
+/// Legt ein Modell längs Welt-x samt Lagern und Lasten auf Welt-z um. Aus lokal
+/// z wird Welt-y, also 90° Profildrehung. Alle Nachweise müssen gleich bleiben.
+pub(crate) fn aufstellen(s: &mut System) {
+    let um = |[x, y, z]: Punkt| [y, z, x];
+    for t in &mut s.teile {
+        t.punkte = t.punkte.map(|p| p.map(um));
+        t.profildrehung = 90.;
+    }
+    for l in &mut s.lager {
+        l.ort = um(l.ort);
+        let [x, y, z, rx, ry, rz] = l.fix;
+        l.fix = [y, z, x, ry, rz, rx];
+    }
+    for l in &mut s.lasten {
+        l.v = um(l.v);
+        l.punkt = l.punkt.map(um);
     }
 }
 

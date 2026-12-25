@@ -361,7 +361,7 @@ impl Holz {
     }
 }
 fn holzstand(t: &Körper, s: &System) -> String {
-    let grund = crate::system::hash(&(
+    let mut grund = crate::system::hash(&(
         &s.revision,
         &t.id,
         t.rolle,
@@ -375,6 +375,10 @@ fn holzstand(t: &Körper, s: &System) -> String {
         &t.stahlprofil,
         &t.kaltprofil,
     ));
+    // STR-11 · Ohne Drehung bleiben vorhandene Bezüge gültig.
+    if t.profildrehung != 0. {
+        grund = crate::system::hash(&(grund, t.profildrehung));
+    }
     if !t.flaeche && t.beton_gurt.is_none() && !s.profile.contains_key(&t.id) {
         return grund;
     }

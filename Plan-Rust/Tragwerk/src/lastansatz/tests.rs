@@ -419,6 +419,10 @@ fn aenderung_macht_den_ansatz_veraltet() {
     let mut mehr = s.clone();
     mehr.lasten[0].v[2] -= 1.;
     assert_eq!(zustand(&mehr, &p), Zustand::Veraltet);
+    // STR-11 · Eine geänderte Profildrehung hebt die Bestätigung auf.
+    let mut gedreht = s.clone();
+    gedreht.teile[0].profildrehung = 90.;
+    assert_eq!(zustand(&gedreht, &p), Zustand::Veraltet);
     // Lager und Steifigkeit gehören nicht zum Lastansatz.
     let mut steif = s.clone();
     steif.teile[0].e_gpa = 33.;
