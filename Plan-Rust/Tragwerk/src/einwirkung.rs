@@ -549,6 +549,7 @@ pub(crate) fn einzelstellung(
         );
     }
     pruefen(quelle, &n.country, &n.region, &n.basis, a)?;
+    neu.nutzlast = a.nutzlast;
     if let Some(mut w) = lesen(a) {
         if w.punkt {
             return Err("Quellaktion ist keine Flächenlast.".into());

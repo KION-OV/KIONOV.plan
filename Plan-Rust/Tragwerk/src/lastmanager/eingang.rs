@@ -186,20 +186,17 @@ impl Pruefung {
             }
             let mut leading_group = vec![];
             if let Some(lead) = aktion.and_then(|a| a.leading.as_deref()) {
-                let gruppe = s
-                    .norm
-                    .as_ref()
-                    .and_then(|n| n.aktionen.get(lead))
-                    .map(|a| a.gruppe.trim())
+                let aktion = |id: &str| s.norm.as_ref().and_then(|n| n.aktionen.get(id));
+                let (gruppe, nutzlast) = aktion(lead)
+                    .map(|a| (a.gruppe.trim(), a.nutzlast))
                     .unwrap_or_default();
                 for &(j, _) in &faktoren {
                     let id = &m.faelle[j];
                     if id == lead
-                        || !gruppe.is_empty()
-                            && s.norm
-                                .as_ref()
-                                .and_then(|n| n.aktionen.get(id))
-                                .is_some_and(|a| a.gruppe.trim() == gruppe)
+                        || aktion(id).is_some_and(|a| {
+                            !gruppe.is_empty() && a.gruppe.trim() == gruppe
+                                || nutzlast && a.nutzlast
+                        })
                     {
                         leading_group.push(id.clone());
                     }

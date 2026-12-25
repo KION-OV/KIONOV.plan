@@ -255,6 +255,11 @@ pub(crate) fn ansetzen(alt: &System, p: &Plan, e: &Eingabe) -> R<Vorschau> {
         for a in n.aktionen.values_mut().filter(|a| a.gruppe == WARTUNG) {
             a.ausschluss.extend(schnee.iter().cloned());
         }
+        for (k, a) in &n.aktionen {
+            if bekannt.contains(k) && a.art == Art::Q && !a.nutzlast {
+                l.hinweise.push(format!("{k} · Führt getrennt von den Nutzlasten aus dem Lastansatz. Ist es selbst eine Nutzlast, in den Kombinationen so kennzeichnen."));
+            }
+        }
     }
     for (kennung, text) in doppelt(&l.s, p) {
         l.melden(&kennung, text, true);

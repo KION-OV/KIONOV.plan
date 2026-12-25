@@ -78,8 +78,7 @@ pub(crate) fn ansetzen(id: &str, r: &Rahmen, v: &Vorgabe, alt: &Aktion) -> R<Ans
         w.alpha = "1".into();
     }
     let x = w.vorbereiten(id, r.land, r.region, r.basis, alt)?;
-    Ok(Ansatz {
-        aktion: x.aktion,
-        wert: x.k,
-    })
+    let mut aktion = x.aktion;
+    aktion.nutzlast = katalog::nutzlast(v.code);
+    Ok(Ansatz { aktion, wert: x.k })
 }
