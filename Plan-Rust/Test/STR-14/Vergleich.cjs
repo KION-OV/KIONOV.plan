@@ -59,12 +59,15 @@ function vergleichen(a, b, ausnahmen = []) {
   gehen(a, b, '')
   return aus
 }
-/** Stellen, an denen ein Fach nicht gerechnet, sondern einen Grund genannt hat. */
+/** Stellen, an denen ein Fach nicht gerechnet, sondern einen Grund genannt hat.
+ *  Übernommene Eingaben zählen nicht. Bei Pfählen heißt dort ein Textfeld
+ *  „block“ und beschreibt die Blockwerte. */
 function sperren(d) {
   const aus = []
   const gehen = (v, pfad) => {
     if (v === null || typeof v !== 'object') return
     for (const [k, x] of Object.entries(v)) {
+      if (k === 'input') continue
       if ((k === 'block' || k === 'blocked') && typeof x === 'string') aus.push(`${pfad}/${k} · ${x}`)
       else gehen(x, `${pfad}/${k}`)
     }
@@ -266,7 +269,7 @@ function selbsttest(ordner) {
   const regel = [{ pfad: '/t', struct: 'x', tragwerk: 'y' }], b = { ...kopie(), t: 'y' }
   assert.equal(vergleichen(a, b, regel).fehler, 0)
   assert.equal(vergleichen(a, { ...b, t: 'z' }, regel).fehler, 1)
-  assert.deepEqual(sperren({ a: [{ block: 'Grund' }, { block: null, blocked: 3 }] }), ['/a/0/block · Grund'])
+  assert.deepEqual(sperren({ a: [{ block: 'Grund' }, { block: null, blocked: 3 }], input: { block: 'Text' } }), ['/a/0/block · Grund'])
   const lauf = (d, code = 0, err = '') => ({ code, err, text: d && JSON.stringify(d) })
   const f = { id: 'Probe', nachweis: 'n' }
   assert(bewerten(f, [lauf(a), lauf(a)]).gleich)
