@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Der Nachweis der [Horizontalkraft](Horizontalkraft.md) kam danach dazu, seine Tests stehen noch aus. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
+**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1940 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 430 bestanden, 13 übersprungen. Bewehrung 147 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Ein Test im Hauptprogramm schlug fehl, weil er bei nichttragenden Wänden eine Kontur erwartete. Berichtigt besteht er im nicht optimierten Bau. Der Nachweis der [Horizontalkraft](Horizontalkraft.md) ist darin enthalten. Die Sollwerte unten sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Die Vorschläge sind keine fachliche Freigabe.
 
 ## Ergebnis
 

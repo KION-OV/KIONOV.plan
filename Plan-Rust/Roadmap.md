@@ -452,6 +452,15 @@ Die Versionsnummer ist ein Ziel. Freigabe erst, wenn der konkret unterstützte M
 
 ## Arbeitsjournal
 
+### 25. Dezember 2026 · Tragwerk in PLAN · Vorschläge im Modell und Horizontalkraft
+
+- **Änderungsauftrag** · Angenommene Vorschläge aus dem [Bemessungslauf](Test/STR-18/Bemessungslauf.md) lassen sich in PLAN ausführen. Schichtaufbauten, Holzbalkendecken, runde Querschnitte und Profile außer HEA und HEB ändert weiter eine Person im Modell.
+- **Horizontalkraft** · Fundamente werden mit [Horizontalkraft](Test/STR-08/Horizontalkraft.md) nachgewiesen, sobald die Angaben zum Anschluss vorliegen. Torsion bleibt offen.
+- **Stahlprofile** · Stützen rechnen mit ihrer [Drehung](Test/STR-11/Modelluebergabe.md). Sie bleibt bei der Annahme eines neuen Profils erhalten.
+- **Schnitt** · Die Leiste passt jetzt auch in schmale Fenster.
+- **Prüfung** · Release-Lauf: kionov-plan 1940 bestanden, 70 übersprungen, dazu Tragwerk 430, Bewehrung 147 und die übrigen Pakete ohne Fehler. Ein fehlerhafter Test ist berichtigt und besteht im nicht optimierten Bau. Schnitt und Tragwerk im Fenster geprüft. Änderungsauftrag und Eingabe der Horizontalkraft hat am Bildschirm noch niemand gesehen.
+- **Offen** · Praxistest und unabhängige fachliche Gegenprobe stehen aus. Keine fachliche Freigabe.
+
 ### 25. Dezember 2026 · Tragwerk in PLAN · Lasten, Bemessung und Gründung
 
 PLAN enthält jetzt den Bereich „Tragwerk“ mit Modellübergabe, Lastansatz, Bemessung und Gründung. Der Bemessungslauf schlägt für tragende Bauteile Abmessung, Bewehrung oder Profil vor. Im Modell ändert sich erst nach der Annahme etwas.
@@ -462,7 +471,7 @@ PLAN enthält jetzt den Bereich „Tragwerk“ mit Modellübergabe, Lastansatz, 
 - **Oberfläche** · Die Geschosswahl steht in Grundriss, 3D und Schnitt an derselben Stelle. Der 3D-Schnitt zeigt geschnittene Bauteile mit Schraffur.
 - **Prüfung** · Release-Lauf: kionov-plan 1935 bestanden, kein Fehler, 70 übersprungen, dazu Tragwerk 412, Bewehrung 130, Aufmaßkern 56, Geometriekern 50, Bildkern 18, Holzwerk 18, Agent 11, Referenzhaus 5 und Gleichungen 3. Fensterprobe mit je 241 Bildern in vier Breiten.
 - **Vergleich mit STRUCT** · [1 931 360 Zahlen](Test/STR-14/Vergleich.md) aus 56 Fällen ohne Abweichung. Die neue Lastregel, die Überlagerung ab 513 Lastfällen und die Bewehrung deckt der Vergleich nicht ab.
-- **Offen** · Im schmalen Fenster überlappen sich Knöpfe in der Leiste des Schnitts. Kreuzende Streifenfundamente, Torsion am Stützenfuß und mehrere [Plattenfälle](Test/STR-07/Beton.md) bleiben offen. Praxistest und unabhängige fachliche Gegenprobe stehen aus. Keine fachliche Freigabe.
+- **Offen** · Kreuzende Streifenfundamente, Torsion am Stützenfuß und mehrere [Plattenfälle](Test/STR-07/Beton.md) bleiben offen. Praxistest und unabhängige fachliche Gegenprobe stehen aus. Keine fachliche Freigabe.
 
 ### 24. Dezember 2026 · Umzug von STRUCT, REBAR und TIMBER in einem Zug
 
