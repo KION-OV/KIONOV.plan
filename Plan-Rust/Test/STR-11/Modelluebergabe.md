@@ -36,7 +36,7 @@ HEA und HEB kommen als Walzprofil an, nicht als Vollrechteck. PLAN zeichnet sie 
 | Stelle | Wirkung ohne Projektdatei | Test in beiden Betriebsarten |
 | --- | --- | --- |
 | `gebaeude.rs` | Gebäudelasten vorbereiten | gleiche Lasten und gleiches System |
-| `lastmanager` (Bericht, Serien, Eingabeskizze) | Y-Richtung wie in PLAN | gleiche Lastsummen, gleicher Lastplan, gleiche Skizze |
+| `lastmanager` (Bericht, Serien, Eingabeskizze) | Y-Richtung wie in PLAN | gleiche Lastsummen, gleicher Lastplan, gleiche Skizzen für Raumlast und Einzellaststellungen |
 | `system.rs` | eigene Modellkennung gilt | gleiche Kennung, fremder Auftrag bleibt gesperrt |
 | `arbeit.rs` | Auftrag und Gebäudeeingabe erreichbar | gleiche Seite |
 | `planpunkt.rs` | Stütze an PLAN-Punkt | gleiche Prüfung und Anzeige |
@@ -44,7 +44,7 @@ HEA und HEB kommen als Walzprofil an, nicht als Vollrechteck. PLAN zeichnet sie 
 | `druckglied/korbwechsel.rs` | Rücklauf aus REBAR | gleiche Prüfung |
 | `app.rs` | Fortschreibung des Entwurfs bei neuem Modellstand | Fortschreibung startet in beiden Fällen, Projektseite zeigt die Auswertung |
 
-Die Serien prüft kein eigener Test. Ein Wächtertest sucht im Quelltext nach neuen direkten Abfragen des Dateipfads.
+Ein Wächtertest sucht im Quelltext nach neuen direkten Abfragen des Dateipfads.
 
 ## Abfrage für PLAN
 

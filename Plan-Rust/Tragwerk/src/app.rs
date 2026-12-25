@@ -1194,14 +1194,16 @@ impl App {
                 ui.label(txt(self.platz.status()));
             });
             ui.horizontal_wrapped(|ui| {
-                if self.eingebettet {
-                    // STR-17 verbindet den Agenten von PLAN mit dieser Fläche.
-                    ui.label(txt("Lokale Regeln"));
+                // STR-17: Eingebaut stammen Anbieter und Modell aus PLAN, der
+                // Verweis öffnet dort „KI und Konto“.
+                ui.label(txt(self.agenten.titel()));
+                let einrichten = if self.eingebettet {
+                    "KI und Konto"
                 } else {
-                    ui.label(txt(self.agenten.titel()));
-                    if ui.link("Einstellungen").clicked() {
-                        self.agenten.oeffnen()
-                    }
+                    "Einstellungen"
+                };
+                if ui.link(einrichten).clicked() {
+                    self.agenten.oeffnen()
                 }
             });
             if !self.plan.bezug.beispiel {
