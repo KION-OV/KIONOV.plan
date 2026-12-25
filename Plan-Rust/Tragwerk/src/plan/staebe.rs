@@ -103,7 +103,11 @@ impl Form {
         Ok(Schnitt {
             breite,
             tiefe,
-            quelle: Querschnitt { name, profil_mm },
+            quelle: Querschnitt {
+                name,
+                profil_mm,
+                quer: false,
+            },
             rund: matches!(self, Self::Rund { .. }),
         })
     }
@@ -117,7 +121,7 @@ fn stuetze(v: &Value, id: u32, l: &Lage) -> Result<Bauteil, String> {
     if s.id != id {
         return Err("Kennung und Eintrag widersprechen sich".into());
     }
-    let q = s.querschnitt.lesen(l.f)?;
+    let mut q = s.querschnitt.lesen(l.f)?;
     let (ffb, licht) = l.geschoss(s.ebene)?;
     let z = |k: Option<Kante>, sonst: Bezug| {
         let k = k.unwrap_or(Kante {
@@ -137,14 +141,16 @@ fn stuetze(v: &Value, id: u32, l: &Lage) -> Result<Bauteil, String> {
         return Err("Fußpunkt, Stützenhöhe oder Drehung ungültig".into());
     }
     // Lotrechte Stäbe haben im Fachmodell feste Achsen, lokal z liegt in
-    // Welt-x. Vierteldrehungen lassen sich ohne neue Mechanik abbilden.
+    // Welt-x. Bei 90° und 270° liegt der Steg eines Profils dort. Bei 0° und
+    // 180° liegt er in Welt-y, das Profil ist also um 90° gedreht.
     let viertel = (s.drehung / 90.).round();
     let gerade = (s.drehung - viertel * 90.).abs() < 1e-6;
     let quer = viertel.rem_euclid(2.) == 1.;
     let mut annahmen = vec![];
     let (dicke, hoehe) = if q.quelle.profil_mm.is_some() {
-        if !(gerade && quer) {
-            annahmen.push(format!("Profil {} mit Drehung {:.1}° · Steglage im Tragwerk nicht drehbar, starke und schwache Achse einzeln festlegen", q.quelle.name, s.drehung));
+        q.quelle.quer = gerade && !quer;
+        if !gerade {
+            annahmen.push(format!("Profil {} mit Drehung {:.1}° · Hauptachsen im Tragwerk nur in 90°-Schritten drehbar, Querschnitt einzeln festlegen", q.quelle.name, s.drehung));
         }
         (q.breite, q.tiefe)
     } else {

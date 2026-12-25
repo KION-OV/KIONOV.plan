@@ -343,3 +343,93 @@ fn biaxialitaet_torsion_und_stabilitaet() {
     let e = rechnen(v, t, "Test", &stand.system, None).unwrap();
     assert!(e.tragfaehigkeit[0].ausnutzung > 1.);
 }
+
+/// Um 90° gedrehtes Profil mit einer Last, die in den Profilachsen gleich
+/// liegt. Profil z liegt in Stab −y, −10 in Stab z wird also zu +10 in Stab y.
+pub(crate) fn beispiel_quer(land: &str) -> (Plan, Stand) {
+    let (p, mut stand) = beispiel(land);
+    let s = &mut stand.system;
+    s.teile[0].stahlprofil = Some(Profil::ipe300().mit_lage(true));
+    s.lasten[0].v = [0., 10., 0.];
+    s.bestaetigt = s.stand(&p);
+    let v = stand.stahlbau.get_mut("ST-01").unwrap();
+    v.bestaetigt = v.schluessel(&s.bestaetigt, "ST-01");
+    (p, stand)
+}
+#[test]
+fn gedrehtes_profil_mit_gedrehter_last_ergibt_dasselbe() {
+    let lauf = |(p, stand): (Plan, Stand)| {
+        let s = &stand.system;
+        let m = s.netz(&p).unwrap();
+        let l = fem::rechnen(&m, false).unwrap();
+        let v = &stand.stahlbau["ST-01"];
+        rechnen(v, &s.teile[0], &s.bestaetigt, s, Some((&m, &l))).unwrap()
+    };
+    let (a, b) = (lauf(beispiel("DE")), lauf(beispiel_quer("DE")));
+    assert_eq!(a.tragfaehigkeit.len(), b.tragfaehigkeit.len());
+    for (x, y) in a.tragfaehigkeit.iter().zip(&b.tragfaehigkeit) {
+        for (u, v) in x.schnitt.max_abs.iter().zip(y.schnitt.max_abs) {
+            nah(v, *u, 1e-7);
+        }
+        nah(y.ausnutzung, x.ausnutzung, 1e-9);
+    }
+    // Von Hand: M = 60,75 kNm, Ausnutzung 0,7886, w = 9,617 mm.
+    let max = b
+        .tragfaehigkeit
+        .iter()
+        .map(|x| x.ausnutzung)
+        .fold(0., f64::max);
+    nah(max, 0.788554775, 1e-6);
+    assert_eq!(a.gebrauch.len(), b.gebrauch.len());
+    for (x, y) in a.gebrauch.iter().zip(&b.gebrauch) {
+        nah(y.z_mm.wert, x.z_mm.wert, 1e-7);
+        nah(y.z_mm.wert, -9.616574, 1e-5);
+        nah(y.y_mm.wert, 0., 1e-7);
+        assert!(y.quer.abgleich_mm < 1e-8);
+    }
+}
+#[test]
+fn lotrechte_kragstuetze_in_beiden_lagen() {
+    // Kopflast 10 kN in Welt-x, 3 m, w = F L³ / (3 E I). Steg in Welt-x mit
+    // Iy = 8356 cm⁴: 5,129 mm. Um 90° gedreht mit Iz = 603,8 cm⁴: 70,98 mm.
+    for (quer, soll) in [(false, 5.129), (true, 70.98)] {
+        let (p, mut stand) = beispiel("DE");
+        let s = &mut stand.system;
+        let t = &mut s.teile[0];
+        t.punkte = Some([[0.; 3], [0., 0., 3.]]);
+        t.stahlprofil = Some(Profil::ipe300().mit_lage(quer));
+        s.lager.truncate(1);
+        s.lager[0].fix = [true; 6];
+        s.lasten[0].v = [10., 0., 0.];
+        s.lasten[0].punkt = Some([0., 0., 3.]);
+        s.bestaetigt = s.stand(&p);
+        let m = s.netz(&p).unwrap();
+        let l = fem::rechnen(&m, false).unwrap();
+        let kopf = m.punkte.iter().position(|q| q[2] > 2.999).unwrap();
+        let j = m.faelle.iter().position(|f| f == "G").unwrap();
+        nah(l.faelle[j].u[kopf][0], soll, soll * 0.002);
+        // Fußmoment 30 kNm: um die starke oder um die schwache Achse.
+        let reihe = stabschnitt::im_profil(&s.teile[0], &m, &l, &[0]).unwrap();
+        let [_, _, _, _, my, mz] = reihe.cases[j].samples[0].values;
+        nah(my.abs(), if quer { 0. } else { 30. }, 1e-6);
+        nah(mz.abs(), if quer { 30. } else { 0. }, 1e-6);
+    }
+}
+#[test]
+fn profillage_aendert_nur_die_achsen() {
+    let (p, q) = (Profil::ipe300(), Profil::ipe300().mit_lage(true));
+    // Ohne Drehung bleibt die gespeicherte Form wie bisher.
+    assert!(serde_json::to_value(&p).unwrap().get("quer").is_none());
+    let w = serde_json::to_value(&q).unwrap();
+    assert_eq!(w["quer"], true);
+    assert_eq!(serde_json::from_value::<Profil>(w).unwrap(), q);
+    let ([a, iy, iz, j], [a2, iy2, iz2, j2]) =
+        (p.fem(0.15, 0.3).unwrap(), q.fem(0.15, 0.3).unwrap());
+    assert_eq!([a, iy, iz, j], [a2, iz2, iy2, j2]);
+    assert!(iy > 13. * iz);
+    assert_eq!(p.katalog_key(0.15, 0.3), q.katalog_key(0.15, 0.3));
+    assert_eq!(
+        p.werte(0.15, 0.3).unwrap().iy_mm4,
+        q.werte(0.15, 0.3).unwrap().iy_mm4
+    );
+}

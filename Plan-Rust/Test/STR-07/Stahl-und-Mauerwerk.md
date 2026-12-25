@@ -121,24 +121,45 @@ Die Tests liegen in [bemessung/stahl/tests.rs](../../Tragwerk/src/bemessung/stah
 - [mauerwerk/rechnen.rs](../../Tragwerk/src/mauerwerk/rechnen.rs): `rechnen` ist in Schnittgrößen lesen und Auswerten geteilt. Formeln, Reihenfolge und Ausgabe sind unverändert.
 - [nachweisplan.rs](../../Tragwerk/src/nachweisplan.rs): Abfrage `verlangt`, wortgleich mit der Fassung aus STR-15.
 - Die Testbeispiele der Fachmodule sind innerhalb des Pakets sichtbar.
+- [stahlbau/profil.rs](../../Tragwerk/src/stahlbau/profil.rs), [stabschnitt.rs](../../Tragwerk/src/stabschnitt.rs) und [system.rs](../../Tragwerk/src/system.rs): Profildrehung, dazu je eine Stelle in den Nachweisen der Tabelle unten.
+- [plan/staebe.rs](../../Tragwerk/src/plan/staebe.rs): Stützen mit 0° und 180° kommen mit gedrehtem Profil an.
+- [bemessung/fachbuch.rs](../../Tragwerk/src/bemessung/fachbuch.rs): Platz für den Stützenfuß.
 
-`Cargo.toml`, `Cargo.lock`, `Roadmap.md`, `LIZENZEN`, `bemessung.rs` und die anderen Fächer sind unverändert.
+`Cargo.toml`, `Cargo.lock` und `Roadmap.md` sind unverändert.
 
 ## Stahlstützen mit 0° oder 180° Drehung
 
-Eine Stahlstütze, die in PLAN mit 0° oder 180° steht, sperrt den Lauf weiterhin. Das ist die Standardlage in PLAN. Mit 90° und 270° rechnet das Tragwerk. Die Sperre bleibt aus diesem Grund bestehen:
+Diese Stützen rechnen jetzt mit. Das ist die Standardlage in PLAN. Bisher sperrten sie den Lauf, weil das Tragwerk die Stabachsen nur aus der Stabrichtung bildet. Bei lotrechten Stäben liegt lokal z immer in Welt-x.
 
-- **Ursache:** `stabschnitt::achsen` bildet die lokalen Achsen nur aus der Stabrichtung. Bei lotrechten Stäben liegt lokal z immer in Welt-x. Der Steg lässt sich deshalb nicht drehen.
-- **Umfang:** Der Quelltext ruft die Funktion an 42 Stellen in 37 Dateien auf. Darunter sind Elementsteifigkeit, Biegelinie, Knicklast, Verformung, Stützenfuß, Lastweg und 3D-Ansicht.
-- **Folge einer Umgehung:** Wer nur die Sperre entfernt, rechnet die Stütze um 90° verdreht. Starke und schwache Achse wären vertauscht. Beim IPE 300 unterscheiden sich Iy und Iz um den Faktor 13,8. Das Ergebnis kann auf der unsicheren Seite liegen.
-- **Kein Ausweg in der Suche:** Vertauschte Kennwerte passen nicht zum Profil. Der Stahlnachweis ordnet Gurt, Steg, Kippen und Knicklinien fest den Achsen y und z zu.
+**Lösung:** Stabachsen und Rechenkern bleiben unverändert. Das Stahlprofil trägt das Merkmal `quer` und liegt dann um 90° gedreht im Querschnitt. Profil y liegt in Stab z, Profil z in Stab −y.
 
-Zur Behebung braucht das Bauteil einen Drehwinkel, den alle genannten Stellen gemeinsam verwenden. Das ändert das Rechenverfahren und gehört in ein eigenes Paket. Eine passende Kontrolle: Dieselbe Stütze einmal mit 0° und Last in x rechnen und einmal mit 90° und Last in y. Beide müssen dieselben Schnittgrößen, Wege und Ausnutzungen ergeben.
+| Stelle | Verhalten bei gedrehtem Profil |
+| --- | --- |
+| Steifigkeit im Gebäudelauf | Iy und Iz sind vertauscht |
+| Stahl kalt, Brand, Ermüdung, Anschluss, Stützenfuß | Schnittgrößen und Achsen des Profils: Vy' = Vz, Vz' = −Vy, My' = Mz, Mz' = −My |
+| Verformung | Wege in den Achsen des Profils |
+| Fundament unter der Stütze | Fußmaße drehen mit |
+| 3D-Ansicht, Messstelle, Randfasern im Bauwerkslauf | gedrehte Kontur |
+| Profilsuche | behält die Lage |
+| Blechträger, Verbundträger, Aluminium | Meldung statt Nachweis, weil dort ein stehender Steg vorausgesetzt ist |
 
-## Offen für die Zusammenführung
+Knicklängen, Kippen, Verformungsgrenzen und Schnittgrößen von Hand gelten in den Achsen des Profils. Die Eingabe sagt das bei gedrehtem Profil dazu. Die exportierten Schnittgrößen eines Stabs bleiben in den Stabachsen. Ein Profil ohne Drehung wird gespeichert wie bisher, vorhandene Bestätigungen gelten weiter.
 
-- **Annahme in STR-18:** Stützenfuß (26) hat in `bemessung/fachbuch.rs` keinen Platz. Plattendicke und Anker erscheinen dort als „von Hand eintragen“. Zum Übernehmen braucht es eine Zeile. Brand (12) und Blechträger (22) sind Zusatzkriterien des Stahlprofils und erzeugen keinen eigenen Vorschlag.
-- **`LIZENZEN`:** entscheiden, ob BOLTS als Quelle der HE-Maße genannt werden soll.
+Schiefe Winkel und runde Stützen bleiben gesperrt.
+
+**Handrechnung:** Kragstütze IPE 300, 3 m, 10 kN am Kopf in Welt-x, w = F L³ / (3 E I).
+
+| Lage | I | w |
+| --- | ---: | ---: |
+| Steg in Welt-x (90° in PLAN) | 8356 cm⁴ | 5,129 mm |
+| Steg in Welt-y (0° in PLAN) | 603,8 cm⁴ | 70,98 mm |
+
+Weitere Tests drehen Bauteil und Last gemeinsam und erwarten dieselben Ergebnisse. Das betrifft den Träger mit Ausnutzung 0,7886 und w = 9,617 mm, den Stützenfuß und den Brandnachweis.
+
+## Zusammenführung
+
+- **Annahme in STR-18:** Der Stützenfuß (26) steht jetzt in `bemessung/fachbuch.rs`. Plattendicke und Anker lassen sich annehmen. Die Zusage der starren Platte gilt nur weiter, wenn eine Person sie schon gegeben hatte. Brand (12) und Blechträger (22) sind Zusatzkriterien des Stahlprofils und erzeugen keinen eigenen Vorschlag.
+- **`LIZENZEN`:** BOLTS ist als Quelle der HE-Maße genannt.
 
 ## Grenzen
 

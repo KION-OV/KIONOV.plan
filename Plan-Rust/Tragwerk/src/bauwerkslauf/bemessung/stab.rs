@@ -204,10 +204,11 @@ impl Feld {
                 };
             if d.kind == "ULS_STR" && spannung {
                 let mut a: [Option<Wert>; 2] = [None, None];
+                let [in_y, in_z] = t.ausdehnung();
                 for teil in &teile {
                     let w = teil.feld(m, lauf, k)?;
-                    for y in [-0.5 * t.b, 0.5 * t.b] {
-                        for z_m in [-0.5 * t.h, 0.5 * t.h] {
+                    for y in [-0.5 * in_y, 0.5 * in_y] {
+                        for z_m in [-0.5 * in_z, 0.5 * in_z] {
                             let sigma = |p: stabschnitt::Probe| {
                                 (p.values[0] / area + p.values[4] * z_m / iy - p.values[5] * y / iz)
                                     * 0.001

@@ -24,6 +24,9 @@ impl Profil {
         if k.kaltprofil.is_some() || k.beton_gurt.is_some() {
             return Err("Kaltprofil oder Plattenbalken kann nicht zugleich als Aluminiumquerschnitt bemessen werden.".into());
         }
+        if k.profil_quer() {
+            return Err("Der Aluminiumnachweis setzt die Profilhöhe in Stabrichtung z voraus. Für ein um 90° gedrehtes Profil gesondert nachweisen.".into());
+        }
         let [u, v] = k.punkte.ok_or("Stabachse fehlt")?;
         let l = norm(minus(v, u));
         let (b, h) = (k.b * 1000., k.h * 1000.);

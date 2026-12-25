@@ -1,6 +1,6 @@
 //! Bezug von Lager, Stahlachse, Profil, Kombination und Vorzeichen.
 use super::*;
-use crate::{bilanz::Rolle, stabschnitt::achsen};
+use crate::{bilanz::Rolle, stabschnitt::profilachsen};
 
 #[derive(Debug, Serialize)]
 pub(super) struct Bezug {
@@ -137,7 +137,7 @@ pub(super) fn uebernehmen(t: &Körper, s: &System, run: &str, m: &Netz, l: &Lauf
         return Err("Nur senkrechte Stützen auf horizontalen Fußplatten sind abgedeckt.".into());
     }
     let unten = if d[2] > 0. { a } else { b };
-    let [_, mut u, v] = achsen(d);
+    let [_, mut u, v] = profilachsen(t, d);
     if d[2] < 0. {
         u = u.map(|x| -x)
     }

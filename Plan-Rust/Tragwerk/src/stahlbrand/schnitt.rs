@@ -59,7 +59,7 @@ pub(super) fn aus_modell(
         .enumerate()
         .filter_map(|(i, x)| (x.4 == t.id).then_some(i))
         .collect::<Vec<_>>();
-    let reihe = stabschnitt::auswerten(t, m, l, &indices)?;
+    let reihe = stabschnitt::im_profil(t, m, l, &indices)?;
     let aktuell = b
         .bilden(s)?
         .into_iter()

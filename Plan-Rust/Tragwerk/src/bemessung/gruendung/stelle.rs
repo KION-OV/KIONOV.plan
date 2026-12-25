@@ -141,7 +141,7 @@ impl Stelle {
         let ecken = t.eckpunkte();
         let mut offen = vec![];
         if art == Form::Stuetze {
-            let achsen = crate::stabschnitt::achsen(minus(*ecken.last()?, ecken[0]));
+            let achsen = crate::stabschnitt::profilachsen(t, minus(*ecken.last()?, ecken[0]));
             if t.stahlprofil.is_some() || t.kaltprofil.is_some() {
                 offen.push(
                     "Stahlstütze · Maße der Fußplatte als Lasteinleitungsfläche fehlen.".into(),

@@ -57,7 +57,7 @@ impl<'a> Vorlage<'a> {
         let mut str_faelle = vec![];
         let mut wege = vec![];
         let mut vorhanden = [false; 3];
-        for (i, c) in stabschnitt::auswerten(alt, m, l, &indices)?
+        for (i, c) in stabschnitt::im_profil(alt, m, l, &indices)?
             .cases
             .into_iter()
             .enumerate()

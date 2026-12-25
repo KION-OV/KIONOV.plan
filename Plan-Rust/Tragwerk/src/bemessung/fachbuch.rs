@@ -50,6 +50,7 @@ felder! {
     16 => stahlanschluss, Form::Karte("memberId");
     17 => aluminium, Form::Liste("staebe", "id");
     19 => betonwand, Form::Liste("waende", "id");
+    26 => stuetzenfuss, Form::Kopfkarte("stuetzen");
     27 => holztafel, Form::Liste("waende", "id");
     28 => pfahlgruppe, Form::Liste("gruppen", "id");
     30 => kaltprofil, Form::Kopfkarte("staebe");
@@ -61,7 +62,7 @@ felder! {
 const BINDUNG: [&str; 3] = ["stand", "bestaetigt", "bindung"];
 /// Zusagen einer Person als Ja oder Nein. Texte gleichen Namens sind Belege
 /// und bleiben erhalten.
-const ZUSAGEN: [&str; 38] = [
+const ZUSAGEN: [&str; 39] = [
     "bestaetigt",
     "regeln",
     "regelabgleich",
@@ -100,6 +101,7 @@ const ZUSAGEN: [&str; 38] = [
     "gegenverformung",
     "entkoppelt",
     "steifer_steg",
+    "steif_bestaetigt",
 ];
 
 pub(crate) fn titel(nr: usize) -> &'static str {

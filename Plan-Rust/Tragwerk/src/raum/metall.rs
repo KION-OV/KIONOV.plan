@@ -31,7 +31,7 @@ impl Rahmen {
         if t.bogen.is_some() || t.flaeche || norm(minus(b, a)) < 1e-6 {
             return Err("Eine gerade Stabachse zuordnen".into());
         }
-        let [x, y, z] = crate::stabschnitt::achsen(minus(b, a));
+        let [x, y, z] = crate::stabschnitt::profilachsen(t, minus(b, a));
         let o = plus(if ende_b { b } else { a }, t.versatz.unwrap_or_default());
         Ok(Self {
             o,

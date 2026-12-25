@@ -50,7 +50,7 @@ pub(super) fn kontur(t: &Körper) -> Result<Profil, String> {
         return Err("Breite oder Höhe fehlt".into());
     }
     let (u, v) = (b / 2., h / 2.);
-    let (name, ringe) = match (&t.stahlprofil, &t.beton_gurt, &t.kaltprofil) {
+    let (name, mut ringe) = match (&t.stahlprofil, &t.beton_gurt, &t.kaltprofil) {
         (None, None, None) => ("Rechteck", vec![kasten(b, h, 0.)]),
         (Some(p), None, None) => {
             let (name, form) = p.umriss(b, h)?;
@@ -155,6 +155,12 @@ pub(super) fn kontur(t: &Körper) -> Result<Profil, String> {
         }
         _ => return Err("Konkurrierende Querschnitte".into()),
     };
+    if t.profil_quer() {
+        // Profil y liegt in Stab z, Profil z in Stab −y.
+        for p in ringe.iter_mut().flatten() {
+            *p = [-p[1], p[0]];
+        }
+    }
     Ok(Profil { name, ringe })
 }
 impl Szene {
@@ -248,6 +254,14 @@ mod tests {
             assert!((kappe - a).abs() < 1e-10);
         };
         test(&t);
+        // Um 90° gedreht liegt die Profilhöhe in Stab y.
+        t.stahlprofil = Some(crate::stahlbau::Profil::ipe300().mit_lage(true));
+        test(&t);
+        let p = kontur(&t).unwrap();
+        for (j, soll) in [(0, 0.15), (1, 0.075)] {
+            let max = p.ringe[0].iter().map(|q| q[j]).fold(0., f64::max);
+            assert!((max - soll).abs() < 1e-12, "{max} statt {soll}");
+        }
         for (f, r, i) in [("KastenWarm", 12., 6.), ("RohrKalt", 0., 0.)] {
             t.h = t.b;
             t.stahlprofil=Some(serde_json::from_value(serde_json::json!({"form":f,"steg_mm":6.,"gurt_mm":0.,"radius_mm":r,"innenradius_mm":i})).unwrap());

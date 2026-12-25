@@ -136,7 +136,9 @@ fn stuetzen_mit_achse_querschnitt_und_kennung() {
         "3":s(3,recht,30.),
         "4":s(4,heb.clone(),90.),
         "5":s(5,heb,0.),
-        "6":s(6,json!({"form":"rund","durchmesser":0.3}),0.)
+        "6":s(6,json!({"form":"rund","durchmesser":0.3}),0.),
+        "7":s(7,json!({"form":"profil","reihe":"heb","nenn":200}),180.),
+        "8":s(8,json!({"form":"profil","reihe":"heb","nenn":200}),45.)
     }}}));
     let t = teil(&p, "stuetze/1");
     assert_eq!(
@@ -162,12 +164,24 @@ fn stuetzen_mit_achse_querschnitt_und_kennung() {
     (k.e_gpa, k.nu) = (210., Some(0.3));
     // Tafelwert HEB 200 A = 78,1 cm²
     assert!((k.stabwerte().unwrap()[0] * 1e4 - 78.08).abs() < 0.05);
-    for (id, wort) in [(3, "Drehung"), (5, "Steglage"), (6, "Runder")] {
+    // Steghöhe in Welt-y: Bei 0° und 180° ist das Profil um 90° gedreht.
+    for (id, quer) in [(4, false), (5, true), (7, true)] {
+        let s = System::quelle(&p);
+        let mut t = s.teile[p.index(&format!("stuetze/{id}")).unwrap()].clone();
+        assert!(t.offen.is_empty(), "{:?}", t.offen);
+        assert_eq!(t.profil_quer(), quer);
+        (t.e_gpa, t.nu) = (210., Some(0.3));
+        // Tafelwerte HEB 200: 5696 und 2003 cm⁴
+        let [_, iy, iz, ..] = t.stabwerte().unwrap();
+        let (stark, schwach) = if quer { (iz, iy) } else { (iy, iz) };
+        assert!((stark * 1e8 - 5696.).abs() < 5. && (schwach * 1e8 - 2003.).abs() < 5.);
+    }
+    for (id, wort) in [(3, "Drehung"), (6, "Runder"), (8, "90°-Schritten")] {
         let t = teil(&p, &format!("stuetze/{id}"));
         assert!(t.fach.annahmen[0].contains(wort), "{:?}", t.fach.annahmen);
     }
-    // Ohne Profildrehung im Tragwerk darf keine dieser Stützen in den Lauf.
-    for id in ["stuetze/3", "stuetze/5", "stuetze/6"] {
+    // Schiefe Lagen und runde Stützen bleiben gesperrt.
+    for id in ["stuetze/3", "stuetze/6", "stuetze/8"] {
         let mut s = System::quelle(&p);
         for t in &mut s.teile {
             t.rolle = Rolle::Nichttragend;

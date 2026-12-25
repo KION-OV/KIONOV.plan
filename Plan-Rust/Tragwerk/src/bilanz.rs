@@ -76,12 +76,15 @@ pub struct Querschnitt {
     /// Steg, Gurt und Walzradius in mm. Fehlt beim Vollquerschnitt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profil_mm: Option<[f64; 3]>,
+    /// Das Profil liegt um 90° gedreht, der Steg quer zur Stabachse z.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quer: bool,
 }
 impl Querschnitt {
     /// Walzprofil in der vorhandenen Querschnittsmechanik.
     pub fn stahlprofil(&self) -> Option<crate::stahlbau::Profil> {
         let [steg, gurt, radius] = self.profil_mm?;
-        serde_json::from_value(json!({"form":"Walz","steg_mm":steg,"gurt_mm":gurt,"radius_mm":radius,"innenradius_mm":0.0})).ok()
+        serde_json::from_value(json!({"form":"Walz","steg_mm":steg,"gurt_mm":gurt,"radius_mm":radius,"innenradius_mm":0.0,"quer":self.quer})).ok()
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

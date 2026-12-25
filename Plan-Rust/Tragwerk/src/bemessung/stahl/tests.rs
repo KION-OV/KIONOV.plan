@@ -482,3 +482,65 @@ fn zahlen_mit_komma() {
         ["300", "10,7", "0,79"].map(String::from)
     );
 }
+#[test]
+fn suche_behaelt_die_lage_des_profils() {
+    let (p, stand) = stahlbau::tests::beispiel_quer("DE");
+    let v = vorschlag(&p, &stand, "ST-01");
+    assert_eq!(wert(&v, "Profil"), ["IPE 300", "IPE 300"], "{v:?}");
+    assert_eq!(v.eingabe["koerper"]["stahlprofil"]["quer"], true);
+    nah(v.ausnutzung.unwrap(), 0.788554775, 1e-5);
+    let (p, mut stand) = stahlbau::tests::beispiel_quer("DE");
+    profil(&mut stand, "IPE 400");
+    assert!(stand.system.teile[0].profil_quer());
+    bestaetigen(&p, &mut stand);
+    let v = vorschlag(&p, &stand, "ST-01");
+    assert_eq!(wert(&v, "Profil"), ["IPE 400", "IPE 300"], "{v:?}");
+    assert_eq!(v.eingabe["koerper"]["stahlprofil"]["quer"], true);
+}
+#[test]
+fn stuetzenfuss_folgt_der_profillage() {
+    // Stütze samt Kopflast um 90° um die Lotrechte gedreht.
+    let (p, mut stand, m, l) = stuetzenfuss::tests::beispiel(true);
+    let e = stand.stuetzenfuss.clone().unwrap();
+    let eta = |s: &System, m: &Netz, l: &Lauf| {
+        let r = stuetzenfuss::suche::suchen(&e, s, &s.teile[0], &s.bestaetigt, m, l)
+            .unwrap()
+            .unwrap();
+        let (k, _, b) = r.auswahl.gewaehlt.unwrap();
+        (k.t_mm(), b.ausnutzung)
+    };
+    let gerade = eta(&stand.system, &m, &l);
+    let s = &mut stand.system;
+    s.teile[0].stahlprofil = Some(stahlbau::Profil::heb200().mit_lage(true));
+    let q = s.lasten.iter_mut().find(|x| x.fall == "Q").unwrap();
+    q.v = [-q.v[1], q.v[0], 0.];
+    s.bestaetigt = s.stand(&p);
+    let (m, l) = rechne(&p, s);
+    let gedreht = eta(s, &m, &l);
+    assert_eq!(gedreht.0, gerade.0);
+    nah(gedreht.1, gerade.1, 1e-6);
+}
+#[test]
+fn brand_folgt_der_profillage() {
+    let eta = |quer: bool| {
+        let (p, mut stand) = stahlbrand::tests::beispiel("DE");
+        let s = &mut stand.system;
+        if quer {
+            s.teile[0].stahlprofil = Some(stahlbau::Profil::ipe300().mit_lage(true));
+            for x in &mut s.lasten {
+                x.v = [0., -x.v[2], 0.];
+            }
+        }
+        s.bestaetigt = s.stand(&p);
+        let (m, l) = rechne(&p, s);
+        let t = &s.teile[0];
+        stahlbrand::suche::Vorlage::neu(&stand.stahlbrand["BR-01"], s, t, &m, &l)
+            .unwrap()
+            .pruefen(t)
+            .unwrap()
+            .ausnutzung
+    };
+    let gerade = eta(false);
+    assert!(gerade > 0.);
+    nah(eta(true), gerade, 1e-6);
+}
