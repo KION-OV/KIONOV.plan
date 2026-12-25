@@ -436,10 +436,6 @@ impl Netz {
             ort: t.mitte(),
         })
     }
-    /// Liegt der Punkt auf freier Bodenfläche?
-    pub fn frei(&self, ebene: usize, p: Pt) -> bool {
-        self.gebiete.get(ebene).is_some_and(|g| g.frei(p))
-    }
 }
 
 /// Erkannte Räume aller Geschosse.

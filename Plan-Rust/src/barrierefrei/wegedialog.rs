@@ -482,7 +482,7 @@ fn stufenlos(
             b.urteil.titel()
         );
         if zeile(ui, titel, &b.urteil, &mut e.wahl, Wahl::Ziel(b.key.clone())) {
-            zieltext(ui, book, s, b);
+            zieltext(ui, s, b);
         }
     }
     for h in &s.hinweise {
@@ -508,7 +508,7 @@ fn stufenlos(
     );
 }
 
-fn zieltext(ui: &mut Ui, book: &Book, s: &Wegstand, b: &Zielbefund) {
+fn zieltext(ui: &mut Ui, s: &Wegstand, b: &Zielbefund) {
     for (n, u) in b.stellen.iter().enumerate() {
         let text = format!(
             "{}. {} · x {} m, y {} m",
