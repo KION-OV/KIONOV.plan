@@ -8,7 +8,7 @@ use crate::{
     system::{Körper, Lager, Last},
 };
 const TEST: &str = "Rein synthetische Prüfannahme · keine Projektgeltung";
-fn probe(land: &str, region: &str) -> (Plan, Stand) {
+pub(crate) fn probe(land: &str, region: &str) -> (Plan, Stand) {
     let id = format!("struct-local-pfahlgruppe-{land}");
     let p = Plan::lokaler_stand(crate::plan::Bezug {
         digest: hash(&id),

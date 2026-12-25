@@ -1199,7 +1199,9 @@ impl App {
                 );
             }
         }
+        crate::vorgabe::hinweise(ui, t); // STR-17
         if t != &alt.system.teile[i] {
+            crate::vorgabe::aufraeumen(t); // STR-17
             if t.gesperrt == alt.system.teile[i].gesperrt {
                 t.gesperrt = true;
             }

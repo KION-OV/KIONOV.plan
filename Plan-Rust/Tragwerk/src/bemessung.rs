@@ -17,13 +17,22 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+pub(crate) mod annahme;
 pub(crate) mod beton;
+pub(crate) mod fachbuch;
 pub(crate) mod gruendung;
 pub(crate) mod holz;
+pub(crate) mod lauf;
 pub(crate) mod mauerwerk;
+pub mod modellauftrag;
+#[cfg(test)]
+pub(crate) mod probe;
 pub(crate) mod stahl;
+pub(crate) mod verlauf;
 
 /// Ein bestätigter Lauf mit seinem Fachstand. Alles nur lesend.
+// Bis die Suchen der Fächer zusammengeführt sind, liest sie nur der Test.
+#[allow(dead_code)]
 #[derive(Clone, Copy)]
 pub(crate) struct Auftrag<'a> {
     pub stand: &'a Stand,

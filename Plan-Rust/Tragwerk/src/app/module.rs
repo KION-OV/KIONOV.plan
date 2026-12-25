@@ -51,8 +51,8 @@ impl Werkvorschau {
 #[derive(Default)]
 pub(super) struct Module {
     letzte: std::collections::BTreeMap<&'static str, usize>,
-    eisen: Option<Box<bewehrung::Sicht>>,
-    holz: Option<Box<holzwerk::Sicht>>,
+    pub(super) eisen: Option<Box<bewehrung::Sicht>>, // STR-13: Test des Abgleichs
+    pub(super) holz: Option<Box<holzwerk::Sicht>>,
     teil: usize,
     tab: Option<usize>,
     sprung: Option<usize>,
@@ -255,6 +255,7 @@ impl App {
         });
     }
     pub(super) fn kompaktmenue(&mut self, ui: &mut Ui) {
+        self.projektzugang(ui); // STR-13
         for (titel, z) in [
             ("Projektstand", Seite::Projekt),
             ("PLAN-Modell", Seite::Modell),

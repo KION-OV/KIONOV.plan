@@ -14,6 +14,9 @@ mod nachweis;
 mod raum;
 mod schnitt;
 mod sicht;
+// STR-07: Suche im Bemessungslauf
+#[path = "bemessung/beton/traeger.rs"]
+pub(crate) mod suche;
 #[cfg(test)]
 mod test;
 use schnitt::Q;

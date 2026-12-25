@@ -13,11 +13,13 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 mod ansicht;
+mod auflager;
 #[path = "holzdecke/basis.rs"]
 pub(crate) mod decke;
 #[path = "holzdetails/basis.rs"]
 pub(crate) mod detail;
 pub(crate) mod feld;
+pub(crate) mod suche;
 mod tragfaehigkeit;
 mod verformung;
 pub use ansicht::Sicht;
@@ -585,8 +587,11 @@ impl Eingabe {
         {
             return Err("Knicklängen um y und z, Kipphalterung oder wirksame Länge und deren Herleitung angeben.".into());
         }
-        if self.kontakte.len() > 256 || !beleg(&self.auflagerbeleg) {
-            return Err("Die Lagerung und gegebenenfalls den Verzicht auf örtlichen Querdruck mit einem Beleg erläutern.".into());
+        // STR-07: Ohne Kontakte bleibt der Querdruck eine sichtbare Warnung.
+        if self.kontakte.len() > 256 || !self.kontakte.is_empty() && !beleg(&self.auflagerbeleg) {
+            return Err(
+                "Die Lagerung zu den eingetragenen Kontakten mit einem Beleg erläutern.".into(),
+            );
         }
         let profil = Profil::neu(t);
         let mut namen = BTreeSet::new();
@@ -629,6 +634,8 @@ impl Eingabe {
         Ok((profil, p))
     }
 }
+/// Beginn der Warnung, solange kein Kontakt eingetragen ist.
+const OHNE_QUERDRUCK: &str = "Kein örtlicher Querdruck ausgewertet";
 #[derive(Serialize)]
 struct Ergebnis {
     stand: String,
@@ -640,6 +647,20 @@ struct Ergebnis {
     ueberschritten: Vec<String>,
 }
 fn rechnen(v: &Eingabe, t: &Körper, run: &str, s: &System, m: &Netz, l: &Lauf) -> R<Ergebnis> {
+    nachweisen(v, t, run, s, m, l, true)
+}
+/// STR-07: Ohne `abgleich` entfällt nur der Vergleich mit der FEM-Biegelinie.
+/// Ein Kandidat mit neuem Querschnitt rechnet mit den Schnittgrößen des
+/// bestätigten Laufs, dessen Biegelinie noch zum alten Querschnitt gehört.
+fn nachweisen(
+    v: &Eingabe,
+    t: &Körper,
+    run: &str,
+    s: &System,
+    m: &Netz,
+    l: &Lauf,
+    abgleich: bool,
+) -> R<Ergebnis> {
     let (geo, p) = v.pruefen(t, s)?;
     let stand = v.schluessel(run, &t.id);
     if stand != v.bestaetigt || s.bestaetigt != run || run.is_empty() {
@@ -677,7 +698,14 @@ fn rechnen(v: &Eingabe, t: &Körper, run: &str, s: &System, m: &Netz, l: &Lauf) 
         offen.insert("Österreichische Eingabewerte und Ergänzungen anhand des projektspezifischen Normenstands fachlich prüfen.".into());
     }
     if v.kontakte.is_empty() {
-        offen.insert("Kein örtlicher Querdruck ausgewertet. Lagerungsbeleg prüfen.".into());
+        offen.insert(format!(
+            "{OHNE_QUERDRUCK}. {}",
+            if beleg(&v.auflagerbeleg) {
+                "Lagerungsbeleg prüfen."
+            } else {
+                "Auflager eintragen oder die Auflagerpressung gesondert beurteilen."
+            }
+        ));
     }
     if !s.kombinationen.is_empty() {
         offen.insert(
@@ -724,8 +752,8 @@ fn rechnen(v: &Eingabe, t: &Körper, run: &str, s: &System, m: &Netz, l: &Lauf) 
                     })
                     .transpose()?;
                 for feld in &v.felder {
-                    let fall =
-                        verformung::bemessen(v, &geo, &p, f, seg, qp, q, feld, Some((m, l)))?;
+                    let fem = abgleich.then_some((m, l));
+                    let fall = verformung::bemessen(v, &geo, &p, f, seg, qp, q, feld, fem)?;
                     if fall.maximal > 1. {
                         ueberschritten.push(format!(
                             "{} · {} · {:.4}",

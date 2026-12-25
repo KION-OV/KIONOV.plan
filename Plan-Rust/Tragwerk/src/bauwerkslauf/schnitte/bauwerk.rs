@@ -127,12 +127,10 @@ impl Ebene {
             ));
         }
         let mut lasten = vec![[0.; 6]; m.faelle.len()];
-        for &(i, j, v, k) in &m.lasten {
-            if innen[i] {
-                let mut a = [0.; 6];
-                a[j] = v;
-                addiere(&mut lasten[k], a, rel(i), 1.);
-            }
+        for (i, j, v, k) in m.knotenlasten(|i| innen[i]) {
+            let mut a = [0.; 6];
+            a[j] = v;
+            addiere(&mut lasten[k], a, rel(i), 1.);
         }
         let mut cases = Vec::new();
         let (corrections, load_boundary_open) = self.lastanteile(s, m, &innen, &teile, stop)?;
@@ -178,7 +176,7 @@ impl Ebene {
                 );
             }
             for &(i, offset, p, teilt, schwerpunkt, laenge, durch) in &staebe {
-                let (a, b, _, _, id) = &m.staebe[i];
+                let (.., id) = &m.staebe[i];
                 let q = m
                     .segmentlast
                     .get(&i)
@@ -189,7 +187,7 @@ impl Ebene {
                 let last = transport(mal(q, laenge), [0.; 3], schwerpunkt);
                 summe(&mut external, last);
                 if teilt {
-                    let basis = crate::stabschnitt::achsen(minus(m.punkte[*b], m.punkte[*a]));
+                    let basis = m.stabachsen(i);
                     let kraft = |o: usize| {
                         std::array::from_fn(|j| {
                             (0..3)

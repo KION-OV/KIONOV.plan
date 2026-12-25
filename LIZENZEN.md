@@ -7,6 +7,7 @@ Copyright © 2026 Dietmar Siegele und die Mitwirkenden von KIONOV.plan.
 | Anwendung KIONOV.plan mit Aufmaß-, Geometrie- und Bildkern, Mobilteil, Tests und Dokumentation | `Plan-Rust`, `KIONOV-Design` und alles ohne eigene Angabe | [GNU Affero General Public License 3.0 only](LICENSE) (`AGPL-3.0-only`) |
 | Tragwerk, Bewehrung und Holzwerk aus KIONOV.struct, KIONOV.rebar und KIONOV.timber | `Plan-Rust/Tragwerk` | `AGPL-3.0-only`, siehe [Herkunft](Plan-Rust/Tragwerk/Herkunft.md) |
 | Bauteilbibliothek | `Bibliothek` | [Apache License 2.0](Bibliothek/LICENSE) (`Apache-2.0`) |
+| Nennmaße der Profilreihen HE A und HE B, abgelesen in [BOLTS](https://boltsparts.github.io) | `Plan-Rust/Tragwerk/src/stahlbau/reihe.rs` | Quelle unter LGPL 2.1 oder später. Übernommen sind nur Maße, kein Programmtext |
 | Schriften Inter und Montserrat | `Plan-Rust/assets` | SIL Open Font License 1.1, siehe [Inter](Plan-Rust/assets/Inter-Lizenz.txt) und [Montserrat](Plan-Rust/assets/Montserrat-Lizenz.txt) |
 | Symbole aus Lucide | `Plan-Rust/assets` | ISC-Lizenz, siehe [Lucide](Plan-Rust/assets/Lucide-Lizenz.txt) |
 | Rust-Abhängigkeiten | `Plan-Rust/Cargo.lock` | jeweils eigene Lizenz des Pakets, überwiegend MIT oder Apache-2.0 |

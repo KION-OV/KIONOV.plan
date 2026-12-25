@@ -186,20 +186,17 @@ impl Pruefung {
             }
             let mut leading_group = vec![];
             if let Some(lead) = aktion.and_then(|a| a.leading.as_deref()) {
-                let gruppe = s
-                    .norm
-                    .as_ref()
-                    .and_then(|n| n.aktionen.get(lead))
-                    .map(|a| a.gruppe.trim())
+                let aktion = |id: &str| s.norm.as_ref().and_then(|n| n.aktionen.get(id));
+                let (gruppe, nutzlast) = aktion(lead)
+                    .map(|a| (a.gruppe.trim(), a.nutzlast))
                     .unwrap_or_default();
                 for &(j, _) in &faktoren {
                     let id = &m.faelle[j];
                     if id == lead
-                        || !gruppe.is_empty()
-                            && s.norm
-                                .as_ref()
-                                .and_then(|n| n.aktionen.get(id))
-                                .is_some_and(|a| a.gruppe.trim() == gruppe)
+                        || aktion(id).is_some_and(|a| {
+                            !gruppe.is_empty() && a.gruppe.trim() == gruppe
+                                || nutzlast && a.nutzlast
+                        })
                     {
                         leading_group.push(id.clone());
                     }
@@ -248,6 +245,12 @@ impl Pruefung {
             }
             for i in 0..count {
                 if i >= m.basisanzahl {
+                    // Überlagerung: Knotenanteil mit den Faktoren des Netzes,
+                    // verglichen mit den Faktoren der Kombination.
+                    for &(k, w) in m.faktoren.get(i - m.basisanzahl).into_iter().flatten() {
+                        let anteil = z[k].map(|x| w * x);
+                        plus(&mut z[i], anteil);
+                    }
                     let mut soll = [0.; 6];
                     for &(k, w) in &kombi[i] {
                         for r in 0..6 {

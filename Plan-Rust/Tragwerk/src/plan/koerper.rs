@@ -83,11 +83,12 @@ fn hoch(r: &[Pt], z: impl Fn(Pt) -> f64) -> Vec<Punkt> {
 fn grundriss(r: &[Punkt]) -> Vec<Pt> {
     r.iter().map(|p| Pt { x: p[0], y: p[1] }).collect()
 }
-/// Öffnungen in eine Fläche übernehmen. Randschnitte bleiben als offener Punkt
-/// am Bauteil stehen, die Fläche ist dort größer als in PLAN.
+/// Öffnungen in eine Fläche übernehmen. Am Rand folgt die Kontur dem Ausschnitt.
+/// Zerfällt die Fläche oder bleibt nichts übrig, steht das als offener Punkt am
+/// Bauteil, denn eine Kennung trägt genau eine zusammenhängende Fläche.
 fn oeffnen(
     fach: &mut Quelle,
-    ring: &[Pt],
+    ring: &mut Vec<Pt>,
     vorhanden: &mut Vec<Vec<Pt>>,
     loch: Vec<Pt>,
     name: &str,
@@ -99,9 +100,22 @@ fn oeffnen(
             vorhanden.push(loch);
         }
         Oeffnungslage::Ausserhalb => {}
-        Oeffnungslage::Rand => fach.annahmen.push(format!(
-            "{name} schneidet Rand, First oder eine andere Öffnung · noch nicht abgezogen, Kontur einzeln festlegen"
-        )),
+        Oeffnungslage::Rand => {
+            let grund = match flaechen::abziehen(ring, vorhanden, &loch) {
+                Ok(mut v) if v.len() == 1 => {
+                    (*ring, *vorhanden) = v.remove(0);
+                    fach.kontur = hoch(ring, &z);
+                    fach.aussparungen = vorhanden.iter().map(|l| hoch(l, &z)).collect();
+                    return;
+                }
+                Ok(v) if v.is_empty() => "nimmt die ganze Fläche ein".to_owned(),
+                Ok(v) => format!("teilt die Fläche in {} Stücke", v.len()),
+                Err(e) => format!("lässt sich nicht abziehen. {e}"),
+            };
+            fach.annahmen.push(format!(
+                "{name} {grund} · noch nicht abgezogen, Kontur einzeln festlegen"
+            ));
+        }
     }
 }
 struct Rahmen<'a> {
@@ -164,11 +178,13 @@ impl Koerper {
             kontur: hoch(ring, |_| mitte),
             ..Default::default()
         };
-        let mut da = vec![];
+        let (mut rand, mut da) = (ring.to_vec(), vec![]);
         for c in cuts {
-            oeffnen(&mut fach, ring, &mut da, c.clone(), "Öffnung", |_| mitte);
+            oeffnen(&mut fach, &mut rand, &mut da, c.clone(), "Öffnung", |_| {
+                mitte
+            });
         }
-        r.teil(r.kennung.into(), PLATTE, ring, dicke, fach)
+        r.teil(r.kennung.into(), PLATTE, &rand, dicke, fach)
     }
     /// Wie PLAN `baukoerper::geometrie::Ridge`: z ist die untere Traufe an der
     /// Oberseite, die Dicke gilt senkrecht zur Dachfläche.
@@ -211,27 +227,34 @@ impl Koerper {
         let mut aus = vec![];
         for (i, stueck) in stuecke.iter().enumerate() {
             let hoehe = |p: Pt| oben - tiefe / 2. - k * first.abstand(p).abs();
-            let kontur = hoch(stueck, hoehe);
-            let (u, o) = kontur
+            let mut fach = Quelle {
+                kontur: hoch(stueck, hoehe),
+                ..Default::default()
+            };
+            let (mut rand, mut da) = (stueck.clone(), vec![]);
+            for c in cuts {
+                oeffnen(
+                    &mut fach,
+                    &mut rand,
+                    &mut da,
+                    c.clone(),
+                    "Dachöffnung",
+                    hoehe,
+                );
+            }
+            let (u, o) = fach
+                .kontur
                 .iter()
                 .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
                     (a.min(p[2]), b.max(p[2]))
                 });
-            let mut fach = Quelle {
-                bereich: Some([u - tiefe / 2., o + tiefe / 2.]),
-                kontur,
-                ..Default::default()
-            };
-            let mut da = vec![];
-            for c in cuts {
-                oeffnen(&mut fach, stueck, &mut da, c.clone(), "Dachöffnung", hoehe);
-            }
+            fach.bereich = Some([u - tiefe / 2., o + tiefe / 2.]);
             let token = if mehrere {
                 format!("{}/{}", r.kennung, i + 1)
             } else {
                 r.kennung.into()
             };
-            let mut t = r.teil(token, DACH, stueck, dicke, fach);
+            let mut t = r.teil(token, DACH, &rand, dicke, fach);
             if mehrere {
                 t.fach.titel = Some(format!("{} · Fläche {}", r.titel, i + 1));
             }
@@ -467,11 +490,16 @@ pub(super) fn teilebenen(v: Value, l: &Lage, teile: &mut [Bauteil], melden: &mut
             let Some(t) = teile.iter_mut().find(|t| t.token == g.platte) else {
                 continue;
             };
-            let ring = grundriss(&t.fach.kontur);
+            let mut ring = grundriss(&t.fach.kontur);
             let mut da: Vec<_> = t.fach.aussparungen.iter().map(|r| grundriss(r)).collect();
-            oeffnen(&mut t.fach, &ring, &mut da, loch.clone(), &titel, |_| {
-                g.mitte
-            });
+            oeffnen(
+                &mut t.fach,
+                &mut ring,
+                &mut da,
+                loch.clone(),
+                &titel,
+                |_| g.mitte,
+            );
         }
     }
 }

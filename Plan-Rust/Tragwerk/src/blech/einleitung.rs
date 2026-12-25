@@ -33,7 +33,7 @@ pub(super) fn kraefte(
     faktoren: &BTreeMap<String, f64>,
 ) -> R<Vec<Kraft>> {
     let [a, b] = t.punkte.ok_or("Stabachse fehlt.")?;
-    let z = stabschnitt::achsen(minus(b, a))[2];
+    let z = t.stabachsen(minus(b, a))[2];
     let mut ufer: BTreeMap<usize, [Option<Probe>; 2]> = BTreeMap::new();
     for &p in werte {
         let (a, b, ..) = m.staebe[p.element_index];

@@ -13,7 +13,7 @@ macro_rules! fields {
         enum Section { $($tag(Box<[$ty;2]>),)* }
         impl Section {
             fn changes(a:&Book,b:&Book)->Vec<Self>{
-                let Book { $($key:_,)* house:_, identity:_, sketches:_, solids:_, cuts:_, feet:_, walls:_, windows:_, profiles:_, history:_, releases:_, agent:_ } =a;
+                let Book { $($key:_,)* house:_, identity:_, sketches:_, solids:_, cuts:_, feet:_, walls:_, windows:_, profiles:_, history:_, releases:_, agent:_, tragwerksstand:_ } =a;
                 let mut out=vec![];
                 $(if a.$key!=b.$key{out.push(Self::$tag(Box::new([a.$key.clone(),b.$key.clone()])))})*
                 out
@@ -171,6 +171,10 @@ fn shell(b: &Book) -> Option<House> {
 pub(super) struct Meta {
     storeys: Option<Box<[Option<House>; 2]>>,
     fields: Vec<Section>,
+    /// STR-13: Nur der Stand. Freigaben sind ein Protokoll und bleiben stehen.
+    tragwerk: Option<Box<[Option<crate::tragwerksstand::Fassung>; 2]>>,
+    /// STR-13, STR-17: Übernommene Eingaben ohne Beleg.
+    annahmen: Option<Box<[crate::agent::tragwerk::Tragwerksvorschlaege; 2]>>,
     feet: Vec<Entry<u32, crate::platte::boden::Foot>>,
     walls: Vec<Entry<u32, Spec>>,
     windows: Vec<Entry<u32, Spec>>,
@@ -190,6 +194,8 @@ impl Meta {
             return Self {
                 storeys: None,
                 fields: vec![],
+                tragwerk: None,
+                annahmen: None,
                 feet: vec![],
                 walls: vec![],
                 windows: vec![],
@@ -206,6 +212,14 @@ impl Meta {
         Self {
             storeys: (pair[0] != pair[1]).then(|| Box::new(pair)),
             fields: Section::changes(a, b),
+            tragwerk: {
+                let (a, b) = (&a.tragwerksstand.stand, &b.tragwerksstand.stand);
+                (a != b).then(|| Box::new([a.clone(), b.clone()]))
+            },
+            annahmen: {
+                let (a, b) = (&a.tragwerksstand.annahmen, &b.tragwerksstand.annahmen);
+                (a != b).then(|| Box::new([a.clone(), b.clone()]))
+            },
             feet: Entry::changes(&a.feet, &b.feet),
             walls: Entry::changes(&a.walls, &b.walls),
             windows: Entry::changes(&a.windows, &b.windows),
@@ -232,6 +246,8 @@ impl Meta {
     pub fn matches(&self, b: &Book, i: usize) -> bool {
         self.storeys.as_ref().is_none_or(|v| shell(b) == v[i])
             && self.fields.iter().all(|s| s.matches(b, i))
+            && self.tragwerk.as_ref().is_none_or(|v| v[i] == b.tragwerksstand.stand)
+            && self.annahmen.as_ref().is_none_or(|v| v[i] == b.tragwerksstand.annahmen)
             && Entry::matches(&self.feet, &b.feet, i)
             && Entry::matches(&self.walls, &b.walls, i)
             && Entry::matches(&self.windows, &b.windows, i)
@@ -259,6 +275,12 @@ impl Meta {
         for field in &self.fields {
             field.set(b, i)
         }
+        if let Some(v) = &self.tragwerk {
+            b.tragwerksstand.stand = v[i].clone()
+        }
+        if let Some(v) = &self.annahmen {
+            b.tragwerksstand.annahmen = v[i].clone()
+        }
         Entry::set(&self.feet, &mut b.feet, i);
         Entry::set(&self.walls, &mut b.walls, i);
         Entry::set(&self.sketches, &mut b.sketches.0, i);
@@ -277,6 +299,7 @@ impl Meta {
         let mut out = self.fields.iter().map(|f| f.feld()).collect::<Vec<_>>();
         for (yes, name) in [
             (self.storeys.is_some(), "house"),
+            (self.tragwerk.is_some() || self.annahmen.is_some(), "tragwerksstand"), // STR-13
             (!self.feet.is_empty(), "feet"),
             (!self.walls.is_empty(), "walls"),
             (!self.windows.is_empty(), "windows"),
@@ -297,6 +320,7 @@ impl Meta {
         let mut out = self.fields.iter().map(|f| f.label()).collect::<Vec<_>>();
         for (yes, name) in [
             (self.storeys.is_some(), "Geschosse und Platten"),
+            (self.tragwerk.is_some(), "Tragwerksstand"), // STR-13
             (!self.feet.is_empty(), "Wandfüße"),
             (!self.walls.is_empty(), "Wandaufbauten"),
             (!self.windows.is_empty(), "Fensteranschlüsse"),

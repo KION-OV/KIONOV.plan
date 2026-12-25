@@ -50,7 +50,7 @@ Eine [belegte Tragangabe](../STR-01/Tragangaben.md) hat Vorrang. Ohne Beleg ents
 ## Grenzen
 
 - Keine Bemessung, kein Nachweis, keine Freigabe. Lineare Rechnung, grobes Netz, Momente in Elementmitte. Eine Netzverfeinerung ist nicht untersucht.
-- Dächer, Vordächer und andere freie Baukörper fehlen in der Rechnung mit Last und Steifigkeit. Das Ergebnis nennt sie einzeln. Am Referenzhaus sind es das Satteldach, das Flachdach und die Bodenplatte des Anbaus. Im Vergleichslauf von STRUCT fehlen sie ebenso.
+- Dächer, Vordächer und andere freie Baukörper fehlen in der Rechnung mit Last und Steifigkeit. Das Ergebnis nennt sie einzeln. Am Referenzhaus sind es das Satteldach, das Flachdach und die Bodenplatte des Anbaus. Im Vergleichslauf von STRUCT fehlen sie ebenso. Seit STR-11 liest die Bibliothek diese Teile mit. Der Probelauf setzt sie weiter nicht an und nennt sie. Ist ein solches Teil als tragend belegt, lehnt er die Rechnung ab.
 - Stützen, Träger, mehrschichtige Decken und Zwischenebenen übernimmt der Kern noch nicht. Mit solchen Bauteilen lehnt PLAN die Rechnung ab.
 - Wind, Schnee, Erdbeben und Erddruck fehlen. Alle Geschosse sind gleichzeitig voll belastet.
 - Werte am Bauteil stehen bei Wänden. Platten erscheinen nur in der Liste.

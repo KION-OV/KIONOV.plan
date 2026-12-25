@@ -4,7 +4,9 @@ mod eingabe;
 mod gebrauch;
 mod profil;
 mod querschnitt;
+pub(crate) mod reihe;
 mod stabilitaet;
+pub(crate) mod suche;
 #[cfg(test)]
 pub(crate) mod tests;
 

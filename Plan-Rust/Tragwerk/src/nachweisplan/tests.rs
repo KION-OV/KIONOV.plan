@@ -66,4 +66,9 @@ fn von_der_aufgabe_bis_zum_fall_und_zur_vorlage() {
     let mut falsch = s.system.teile[1].clone();
     falsch.e_gpa = 33.;
     assert!(!vorlage::passt(&s.system.teile[0], &falsch));
+    // STR-11 · Knicklängen und Grenzen gelten in den Achsen des Profils.
+    let mut gedreht = s.system.teile[1].clone();
+    assert!(vorlage::passt(&s.system.teile[0], &gedreht));
+    gedreht.profildrehung = 90.;
+    assert!(!vorlage::passt(&s.system.teile[0], &gedreht));
 }

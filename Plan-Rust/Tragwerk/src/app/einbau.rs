@@ -7,7 +7,8 @@ use std::sync::atomic::AtomicBool;
 
 /// Geprüftes Modell ohne Oberfläche. Es entsteht im Hintergrund und wandert
 /// danach in den Oberflächen-Thread.
-pub struct Gelesen(Plan);
+#[derive(Clone)] // STR-13
+pub struct Gelesen(pub(super) Plan);
 
 pub struct Arbeitsplatz {
     pub(super) app: App,
@@ -41,6 +42,57 @@ impl Arbeitsplatz {
         self.app.zeichnen(c);
         c.set_style(plan);
     }
+    /// STR-13, STR-15 · Stäbe und Stahlliste zum offenen Stand. `None` ohne
+    /// Bewehrungsentwurf. Ist das Gesamtsystem nicht bestätigt oder gehört ein
+    /// Bereich zu einem anderen Rechenstand, fehlen dessen Stäbe und ein
+    /// Hinweis nennt den Grund.
+    pub fn bewehrung(&self) -> Result<Option<bewehrung::Bewehrung>, String> {
+        let (p, s) = (&self.app.plan, &self.app.stand);
+        let Some(akte) = &s.bewehrung else {
+            return Ok(None);
+        };
+        let lauf = s.system.stand(p);
+        let mut b = akte.daten.bewehrung(&akte.plan(p)?, &lauf);
+        let hinweis = |text: String| bewehrung::schnittstelle::Hinweis {
+            bauteil: None,
+            text,
+        };
+        if s.system.bestaetigt != lauf {
+            b.staebe.clear();
+            b.hinweise.push(hinweis(
+                "Das Gesamtsystem ist für diesen Stand nicht bestätigt.".into(),
+            ));
+            return Ok(Some(b));
+        }
+        for bereich in bewehrung::Bereich::ALLE {
+            if !akte.passt_zu(s, p, bereich) {
+                b.staebe.retain(|t| t.bereich != bereich);
+                b.hinweise.push(hinweis(format!(
+                    "{} gehört zu einem anderen Rechenstand.",
+                    bereich.titel()
+                )));
+            }
+        }
+        Ok(Some(b))
+    }
+    /// STR-18 · Maße, die der Mensch im Tragwerk angenommen hat und die PLAN
+    /// im Modell noch ändern muss. Keine Freigabe und keine Schreibrechte.
+    pub fn aenderungsauftrag(&self) -> Option<serde_json::Value> {
+        let s = &self.app.stand;
+        let a = s.bemessung.as_ref()?.offener_auftrag(&s.system)?;
+        serde_json::to_value(a).ok()
+    }
+    /// STR-18 · Derselbe Auftrag in der Form, die PLAN ausführt.
+    pub fn modellauftrag(&self) -> Option<crate::Modellauftrag> {
+        let s = &self.app.stand;
+        let a = s.bemessung.as_ref()?.offener_auftrag(&s.system)?;
+        Some(a.fuer_plan(&s.system))
+    }
+    /// STR-18 · Kennungen der Fundamente aus dem Auftrag, die im PLAN-Modell
+    /// stehen. Gilt nur für die Anzeige und wird nicht gespeichert.
+    pub fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
+        self.app.platz.fundamente_melden(im_modell)
+    }
     /// Seit dem letzten gesicherten Stand geändert.
     pub fn offen(&self) -> bool {
         self.app.offen()
@@ -56,6 +108,16 @@ impl Arbeitsplatz {
     /// „Im Plan zeigen“ wurde seit der letzten Abfrage gewählt.
     pub fn plansprung(&mut self) -> Option<String> {
         self.app.plansprung()
+    }
+    /// STR-17 · In PLAN übernommene Angaben. Sie stehen beim KI-Agenten zur
+    /// Auswahl und ändern erst nach der Vorschau etwas.
+    pub fn vorgaben(&mut self, liste: Vec<crate::Vorgabe>) {
+        self.app.platz.vorgaben(liste)
+    }
+    /// STR-13 · „Freigaben und Import“ wurde seit der letzten Abfrage
+    /// gewählt. Beides liegt im Projekt und gehört deshalb PLAN.
+    pub fn projektsprung(&mut self) -> bool {
+        std::mem::take(&mut self.app.projektsprung)
     }
     /// Letzten Arbeitsschritt im Tragwerk zurücknehmen oder wiederholen.
     pub fn verlauf_schritt(&mut self, wiederholen: bool) {

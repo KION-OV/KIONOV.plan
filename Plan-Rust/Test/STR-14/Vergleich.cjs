@@ -13,23 +13,35 @@ const HILFE = `node Vergleich.cjs --struct <Programm> --tragwerk <Programm> [Opt
   --zeitgrenze <s>  je Programmaufruf, Vorgabe 900
   --selbsttest      nur das Werkzeug und die Fälle prüfen, ohne Programme
 
-Beendigung mit 0 nur, wenn alle Fälle rechnen und alle Werte gleich sind.`
+Beendigung mit 0 nur, wenn alle Werte gleich sind. Zulässig ist allein, was
+Faelle.json namentlich nennt: Ausnahmen, neue Textfelder, erwartete Ablehnungen.`
 
 const sha = b => createHash('sha256').update(b).digest('hex')
 const lesen = f => fs.readFileSync(f, 'utf8')
 const HAUS = path.join(__dirname, '../../Tragwerk/tests/referenzhaus')
-const KATALOG = JSON.parse(lesen(path.join(__dirname, 'Faelle.json')))
+/** Jeder Eintrag, der einen Unterschied zulässt, nennt Ort und Grund. Neue
+ *  Felder und erwartete Ablehnungen nennen auch ihre Quelle. */
+function katalogPruefen(k) {
+  const text = v => typeof v === 'string' && v.trim() !== ''
+  for (const [liste, felder] of [['ausnahmen', ['fall', 'pfad', 'grund']], ['neueFelder', ['pfad', 'grund', 'quelle']], ['ablehnungen', ['fall', 'meldung', 'grund', 'quelle']]]) {
+    for (const x of k[liste]) for (const f of felder) if (!text(x[f])) throw new Error(`Faelle.json · ${liste}: „${f}“ fehlt bei ${JSON.stringify(x)}`)
+  }
+  return k
+}
+const KATALOG = katalogPruefen(JSON.parse(lesen(path.join(__dirname, 'Faelle.json'))))
 
 // ---------------------------------------------------------------- Vergleich
-const kurz = v => { const s = JSON.stringify(v) ?? 'fehlt'; return s.length > 90 ? s.slice(0, 87) + '…' : s }
+const kurz = v => { const s = Object.is(v, -0) ? '-0' : JSON.stringify(v) ?? 'fehlt'; return s.length > 90 ? s.slice(0, 87) + '…' : s }
 
 /** Vergleicht zwei gelesene JSON-Werte vollständig. Zahlen müssen exakt gleich
- *  sein. Zulässig ist nur, was `ausnahmen` mit Pfad und beiden Werten nennt. */
-function vergleichen(a, b, ausnahmen = []) {
-  const aus = { zahlen: 0, werte: 0, fehler: 0, beispiele: [], groesste: 0, ort: '', genutzt: new Set() }
+ *  sein. Zulässig ist nur, was `ausnahmen` mit Pfad und beiden Werten nennt,
+ *  und ein Text unter einem Pfad aus `neueFelder`, den STRUCT nicht kennt. */
+function vergleichen(a, b, ausnahmen = [], neueFelder = []) {
+  const aus = { zahlen: 0, werte: 0, fehler: 0, beispiele: [], groesste: 0, ort: '', genutzt: new Set(), neu: new Map() }
   const melden = (pfad, x, y) => {
     const i = ausnahmen.findIndex(e => e.pfad === pfad && Object.is(e.struct, x) && Object.is(e.tragwerk, y))
     if (i >= 0) return void aus.genutzt.add(i)
+    if (x === undefined && typeof y === 'string' && neueFelder.some(e => e.pfad === pfad)) return void aus.neu.set(pfad, y)
     aus.fehler++
     if (aus.beispiele.length < 8) aus.beispiele.push(`${pfad} · STRUCT ${kurz(x)} · Tragwerk ${kurz(y)}`)
     if (typeof x === 'number' && typeof y === 'number') {
@@ -59,12 +71,15 @@ function vergleichen(a, b, ausnahmen = []) {
   gehen(a, b, '')
   return aus
 }
-/** Stellen, an denen ein Fach nicht gerechnet, sondern einen Grund genannt hat. */
+/** Stellen, an denen ein Fach nicht gerechnet, sondern einen Grund genannt hat.
+ *  Übernommene Eingaben zählen nicht. Bei Pfählen heißt dort ein Textfeld
+ *  „block“ und beschreibt die Blockwerte. */
 function sperren(d) {
   const aus = []
   const gehen = (v, pfad) => {
     if (v === null || typeof v !== 'object') return
     for (const [k, x] of Object.entries(v)) {
+      if (k === 'input') continue
       if ((k === 'block' || k === 'blocked') && typeof x === 'string') aus.push(`${pfad}/${k} · ${x}`)
       else gehen(x, `${pfad}/${k}`)
     }
@@ -222,37 +237,54 @@ async function fallRechnen(f, programme, ordner, grenze) {
   return bewerten(f, laeufe)
 }
 /** Gleich ist ein Fall nur, wenn beide Programme rechnen, das Fach im Ergebnis
- *  steht und jeder Wert übereinstimmt. Zwei gleiche Absagen genügen nicht. */
-function bewerten(f, [s, t]) {
-  const e = { id: f.id, bereich: f.bereich, land: f.land, text: f.text, zahlen: 0, sperren: [], ausnahmen: [], meldungen: [], gleich: false }
+ *  steht und jeder Wert übereinstimmt. Zwei gleiche Absagen genügen nicht.
+ *  Eine erwartete Ablehnung zählt für sich. STRUCT muss dabei rechnen und das
+ *  Tragwerk genau die eingetragene Meldung nennen. */
+function bewerten(f, [s, t], katalog = KATALOG) {
+  const e = { id: f.id, bereich: f.bereich, land: f.land, text: f.text, zahlen: 0, sperren: [], ausnahmen: [], meldungen: [], gleich: false, erwartet: false }
   if (f.abgelehnt) {
     e.gleich = s.text === null && t.text === null && s.code === 1 && t.code === 1 && s.err !== '' && s.err === t.err
     e.meldungen = e.gleich ? [`Beide lehnen ab · ${s.err}`] : [`STRUCT ${s.code} · ${s.err}`, `Tragwerk ${t.code} · ${t.err}`]
     return e
   }
+  const ablehnung = katalog.ablehnungen.find(x => x.fall === f.id)
+  if (ablehnung && s.text !== null && t.text === null && t.code === 1 && t.err === ablehnung.meldung) {
+    e.erwartet = true
+    e.ausnahmen = [`Ablehnung erwartet · ${t.err} · ${ablehnung.grund} (${ablehnung.quelle})`]
+    return e
+  }
+  if (ablehnung) e.meldungen.push(`Das Tragwerk soll hier ablehnen: ${ablehnung.meldung}`)
   for (const [name, r] of [['STRUCT', s], ['Tragwerk', t]]) if (r.text === null) e.meldungen.push(`${name} rechnet nicht (${r.code}) · ${r.err || 'keine Ausgabe'}`)
-  if (e.meldungen.length) return e
+  if (s.text === null || t.text === null) return e
   let a, b
   try { a = JSON.parse(s.text); b = JSON.parse(t.text) } catch (x) { e.meldungen.push(`Ausgabe ist kein JSON · ${x.message}`); return e }
-  const erlaubt = KATALOG.ausnahmen.filter(x => x.fall === f.id), v = vergleichen(a, b, erlaubt)
+  const erlaubt = katalog.ausnahmen.filter(x => x.fall === f.id), neu = f.ausgabe === 'datei' ? katalog.neueFelder : []
+  const v = vergleichen(a, b, erlaubt, neu)
   Object.assign(e, { zahlen: v.zahlen, werte: v.werte, abweichungen: v.fehler, sperren: sperren(a), bytegleich: s.text === t.text })
-  e.ausnahmen = erlaubt.map(x => `${x.pfad} · ${x.grund}`)
+  e.ausnahmen = [...erlaubt.map(x => `${x.pfad} · ${x.grund}`), ...neu.filter(x => v.neu.has(x.pfad)).map(x => `${x.pfad} · „${v.neu.get(x.pfad)}“ · ${x.grund} (${x.quelle})`)]
   e.meldungen.push(...v.beispiele)
   if (v.fehler > v.beispiele.length) e.meldungen.push(`… insgesamt ${v.fehler} Abweichungen`)
   if (v.groesste) e.meldungen.push(`Größte relative Abweichung ${v.groesste.toExponential(2)} bei ${v.ort}`)
   if (v.genutzt.size < erlaubt.length) e.meldungen.push('Eine zugelassene Ausnahme kommt nicht mehr vor. Eintrag entfernen.')
+  for (const x of neu) if (!v.neu.has(x.pfad)) e.meldungen.push(`${x.pfad} ist als neues Textfeld eingetragen, kommt so aber nicht vor. Eintrag prüfen.`)
   if (v.zahlen === 0) e.meldungen.push('Die Ausgabe enthält keine Zahlen.')
   if (f.nachweis && (a[f.nachweis] === undefined || a[f.nachweis] === null)) e.meldungen.push(`${f.nachweis} fehlt. Der Fall prüft sein Fach nicht.`)
   if (f.lastfaelle && a.cases?.length !== f.lastfaelle) e.meldungen.push(`${f.lastfaelle} Lastfälle erwartet, ${a.cases?.length} gerechnet.`)
   e.gleich = e.meldungen.length === 0
   return e
 }
+const urteil = e => e.gleich ? 'gleich' : e.erwartet ? 'abgelehnt wie erwartet' : 'FEHLER'
+/** Gleiche, erwartet abgelehnte und fehlerhafte Fälle getrennt gezählt. */
+function bilanz(liste) {
+  const n = f => liste.filter(f).length
+  return `${n(e => e.gleich)} von ${liste.length} Fällen gleich, davon ${n(e => e.gleich && e.ausnahmen.length)} mit zugelassenem Unterschied. ${n(e => e.erwartet)} abgelehnt wie erwartet, ${n(e => !e.gleich && !e.erwartet)} Fehler. ${liste.reduce((z, e) => z + e.zahlen, 0)} Zahlen verglichen, ${n(e => e.sperren.length)} Fälle mit Sperren.`
+}
 function tabelle(liste, programme) {
-  const zeilen = liste.map(e => `| ${e.id} | ${e.bereich} | ${e.gleich ? 'gleich' : '**Fehler**'} | ${e.zahlen} | ${e.abweichungen ?? '–'} | ${e.sperren.length} |`)
+  const zeilen = liste.map(e => `| ${e.id} | ${e.bereich} | ${urteil(e)} | ${e.zahlen} | ${e.abweichungen ?? '–'} | ${e.sperren.length} |`)
   const hinweise = liste.filter(e => e.meldungen.length || e.sperren.length || e.ausnahmen.length).flatMap(e =>
     [`### ${e.id}`, '', ...e.meldungen.map(m => `- ${m}`), ...e.ausnahmen.map(m => `- Zugelassen: ${m}`), ...e.sperren.slice(0, 10).map(m => `- Sperre: ${m}`), ...(e.sperren.length > 10 ? [`- … insgesamt ${e.sperren.length} Sperren`] : []), ''])
   return ['# STR-14 · Vergleichslauf', '', ...Object.entries(programme).map(([n, p]) => `- ${n}: SHA-256 \`${sha(fs.readFileSync(p))}\``), '',
-    `${liste.filter(e => e.gleich).length} von ${liste.length} Fällen gleich, ${liste.reduce((n, e) => n + e.zahlen, 0)} Zahlen verglichen.`, '',
+    bilanz(liste), '',
     '| Fall | Bereich | Ergebnis | Zahlen | Abweichungen | Sperren |', '| --- | --- | --- | ---: | ---: | ---: |', ...zeilen, '', ...hinweise].join('\n')
 }
 
@@ -266,9 +298,33 @@ function selbsttest(ordner) {
   const regel = [{ pfad: '/t', struct: 'x', tragwerk: 'y' }], b = { ...kopie(), t: 'y' }
   assert.equal(vergleichen(a, b, regel).fehler, 0)
   assert.equal(vergleichen(a, { ...b, t: 'z' }, regel).fehler, 1)
-  assert.deepEqual(sperren({ a: [{ block: 'Grund' }, { block: null, blocked: 3 }] }), ['/a/0/block · Grund'])
+  assert.deepEqual(sperren({ a: [{ block: 'Grund' }, { block: null, blocked: 3 }], input: { block: 'Text' } }), ['/a/0/block · Grund'])
   const lauf = (d, code = 0, err = '') => ({ code, err, text: d && JSON.stringify(d) })
   const f = { id: 'Probe', nachweis: 'n' }
+  // Neues Textfeld: nur am genannten Ort, nur als Text, nur wenn STRUCT es nicht kennt.
+  const feld = [{ pfad: '/neu', grund: 'Grund', quelle: 'Quelle' }], mit = (neu, mehr = {}) => ({ ...kopie(), neu, ...mehr })
+  assert.equal(vergleichen(a, mit('Text'), [], feld).fehler, 0)
+  assert.equal(vergleichen(a, mit('Text')).fehler, 1)
+  for (const w of [12, null, true, ['Text'], { t: 'Text' }]) assert.equal(vergleichen(a, mit(w), [], feld).fehler, 1, JSON.stringify(w))
+  assert.equal(vergleichen(a, mit('Text', { anders: 'Text' }), [], feld).fehler, 1)
+  assert.equal(vergleichen(a, { ...kopie(), o: { leer: null, neu: 'Text' } }, [], feld).fehler, 1)
+  assert.equal(vergleichen(mit('Text'), a, [], feld).fehler, 1)
+  assert.equal(vergleichen(mit('Text'), mit('Anders'), [], feld).fehler, 1)
+  assert.equal(vergleichen(a, mit('Text', { n: [1, 2.5000000000000004, -0.1] }), [], feld).fehler, 1)
+  const kat = { ausnahmen: [], neueFelder: feld, ablehnungen: [{ fall: 'Ab', meldung: 'Nein', grund: 'Grund', quelle: 'Quelle' }] }
+  const d = { ...f, ausgabe: 'datei' }
+  assert(bewerten(d, [lauf(a), lauf(mit('Text'))], kat).gleich)
+  assert(!bewerten(d, [lauf(a), lauf(a)], kat).gleich, 'Ein Eintrag, der nicht vorkommt, fällt auf.')
+  assert(!bewerten(f, [lauf(a), lauf(mit('Text'))], kat).gleich, 'P27 kennt keine neuen Felder.')
+  // Erwartete Ablehnung: nie gleich, nur mit genau dieser Meldung und nur im Tragwerk.
+  const ab = (x, y) => { const e = bewerten({ ...d, id: 'Ab' }, [x, y], kat); assert(!e.gleich); return e.erwartet }
+  assert(ab(lauf(a), lauf(null, 1, 'Nein')))
+  assert(!ab(lauf(a), lauf(null, 1, 'Anders')))
+  assert(!ab(lauf(a), lauf(null, 2, 'Nein')))
+  assert(!ab(lauf(null, 1, 'Nein'), lauf(null, 1, 'Nein')))
+  assert(!ab(lauf(a), lauf(mit('Text'))))
+  assert(!bewerten(d, [lauf(a), lauf(null, 1, 'Nein')], kat).erwartet)
+  for (const k of ['pfad', 'grund', 'quelle']) assert.throws(() => katalogPruefen({ ...kat, neueFelder: [{ ...feld[0], [k]: ' ' }] }))
   assert(bewerten(f, [lauf(a), lauf(a)]).gleich)
   assert(!bewerten({ ...f, nachweis: 'fehlt' }, [lauf(a), lauf(a)]).gleich)
   assert(!bewerten(f, [lauf(null, 1, 'Nein'), lauf(null, 1, 'Nein')]).gleich)
@@ -276,6 +332,7 @@ function selbsttest(ordner) {
   assert(!bewerten({ ...f, abgelehnt: true }, [lauf(null, 1, 'Nein'), lauf(null, 1, 'Anders')]).gleich)
   assert(bewerten({ ...f, abgelehnt: true }, [lauf(null, 1, 'Nein'), lauf(null, 1, 'Nein')]).gleich)
   const faelle = faelleAnlegen(ordner, [])
+  for (const x of [...KATALOG.ausnahmen, ...KATALOG.ablehnungen]) assert(faelle.some(y => y.id === x.fall), `Unbekannter Fall ${x.fall}`)
   for (const x of faelle.filter(x => x.datei)) {
     const d = JSON.parse(lesen(x.datei)), q = d.quelle
     assert.equal(d.format, 'kionov.fach/1')
@@ -318,15 +375,16 @@ async function haupt() {
     for (const f of faelle) {
       const start = Date.now(), e = await fallRechnen(f, programme, ordner, grenze)
       liste.push(e)
-      console.log(`${e.gleich ? 'gleich' : 'FEHLER'} · ${e.id} · ${e.zahlen} Zahlen${e.sperren.length ? ` · ${e.sperren.length} Sperren` : ''} · ${((Date.now() - start) / 1000).toFixed(1)} s`)
+      console.log(`${urteil(e)} · ${e.id} · ${e.zahlen} Zahlen${e.sperren.length ? ` · ${e.sperren.length} Sperren` : ''} · ${((Date.now() - start) / 1000).toFixed(1)} s`)
       e.meldungen.forEach(m => console.log(`    ${m}`))
+      e.ausnahmen.forEach(m => console.log(`    Zugelassen: ${m}`))
     }
-    const fehler = liste.filter(e => !e.gleich).length
+    const fehler = liste.filter(e => !e.gleich && !e.erwartet).length
     if (!temp) {
       fs.writeFileSync(path.join(ordner, 'Ergebnis.md'), tabelle(liste, programme))
       fs.writeFileSync(path.join(ordner, 'Ergebnis.json'), JSON.stringify(liste, null, 1))
     }
-    console.log(`${liste.length - fehler} von ${liste.length} Fällen gleich, ${liste.reduce((n, e) => n + e.zahlen, 0)} Zahlen verglichen, ${liste.filter(e => e.sperren.length).length} Fälle mit Sperren${wahl ? ' (Auswahl, kein vollständiger Lauf)' : ''}.`)
+    console.log(bilanz(liste) + (wahl ? ' Auswahl, kein vollständiger Lauf.' : ''))
     if (fehler) process.exitCode = 1
   } finally {
     if (temp) fs.rmSync(ordner, { recursive: true, force: true })

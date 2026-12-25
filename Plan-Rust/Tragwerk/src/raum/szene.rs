@@ -185,7 +185,7 @@ impl Szene {
             if koerper && t.h > 0. && t.b > 0. {
                 let prof = profil::kontur(t);
                 match prof.and_then(|prof| {
-                    self.profil(a, b, &prof, c, id)?;
+                    self.profil(a, b, t.profildrehung, &prof, c, id)?;
                     if let Some(obj) = self.obj.get_mut(id as usize - 1) {
                         if !obj.info.contains(prof.name) {
                             obj.info.push_str(&format!(
@@ -214,7 +214,7 @@ impl Szene {
                     }
                 }
             }
-            Ok((mitte(a, b), crate::stabschnitt::achsen(minus(b, a))))
+            Ok((mitte(a, b), t.stabachsen(minus(b, a))))
         }
     }
     pub(super) fn modell(&mut self, k: &Raum, d: &Daten, wahl: Option<&str>, fall: &str) {
@@ -1344,7 +1344,7 @@ impl Szene {
             }
             let laenge = qual.as_ref().and_then(|q| q.farbe(i, true, &mut info, m));
             let id = self.teil(name, info, None);
-            let basis = crate::stabschnitt::achsen(minus(m.punkte[b], m.punkte[a]));
+            let basis = m.stabachsen(i);
             if k.achsen {
                 self.basis(mitte(u, v), basis, id);
             }
@@ -1662,7 +1662,7 @@ impl Szene {
     }
     pub fn neu(k: &Raum, d: &Daten, wahl: Option<&str>, fall: &str) -> Self {
         let mut z = Self::default();
-        z.plan_y = d.p.pfad.is_some() && !d.p.bezug.beispiel;
+        z.plan_y = d.p.aus_plan();
         if k.modus == Modus::Karte {
             z.fachfarben = true;
             z.modell(k, d, wahl, fall);

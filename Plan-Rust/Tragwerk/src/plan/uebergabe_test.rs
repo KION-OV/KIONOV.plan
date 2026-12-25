@@ -2,7 +2,7 @@
 use super::{koerper, uebergabe::uebergabe, Bauteil, Plan};
 use crate::{
     bilanz::Rolle,
-    system::{hash, System},
+    system::{hash, Lager, Last, System},
     Abbild, Zeile,
 };
 use serde_json::{json, Value};
@@ -162,11 +162,119 @@ fn stuetzen_mit_achse_querschnitt_und_kennung() {
     (k.e_gpa, k.nu) = (210., Some(0.3));
     // Tafelwert HEB 200 A = 78,1 cm²
     assert!((k.stabwerte().unwrap()[0] * 1e4 - 78.08).abs() < 0.05);
-    for (id, wort) in [(3, "Drehung"), (5, "Steglage"), (6, "Runder")] {
-        let t = teil(&p, &format!("stuetze/{id}"));
-        assert!(t.fach.annahmen[0].contains(wort), "{:?}", t.fach.annahmen);
+    // Nur der runde Querschnitt fehlt im Tragwerk und bleibt gesperrt.
+    for t in p.teile.iter().filter(|t| t.token.starts_with("stuetze/")) {
+        let rund = t.token == "stuetze/6";
+        assert_eq!(!t.fach.annahmen.is_empty(), rund, "{}", t.token);
     }
+    assert!(teil(&p, "stuetze/6").fach.annahmen[0].contains("Runder"));
+    let mut s = System::quelle(&p);
+    for t in &mut s.teile {
+        t.rolle = Rolle::Nichttragend;
+        if t.id == "stuetze/6" {
+            t.rolle = Rolle::Tragend;
+        } else {
+            t.offen.clear();
+        }
+    }
+    let fehler = s.netz(&p).err().unwrap();
+    assert_eq!(fehler, "stuetze/6 · Zuordnung oder Annahme offen");
     assert!(p.meldungen.is_empty());
+}
+/// Kragstütze mit 1 kN am Kopf in Welt-x und Welt-y. Liefert beide Wege in mm.
+fn kopfwege(p: &Plan, id: &str) -> [f64; 2] {
+    let mut s = System::quelle(p);
+    s.teilung = 1;
+    for t in &mut s.teile {
+        t.rolle = Rolle::Nichttragend;
+        t.offen.clear();
+    }
+    let t = s.teile.iter_mut().find(|t| t.id == id).unwrap();
+    t.rolle = Rolle::Tragend;
+    t.versatz = Some([0.; 3]);
+    t.gelenke = Some([false; 2]);
+    (t.e_gpa, t.nu) = (210., Some(0.3));
+    let [fuss, kopf] = t.punkte.unwrap();
+    s.lager = vec![Lager {
+        ort: fuss,
+        fix: [true; 6],
+        ..Default::default()
+    }];
+    s.lasten = [("X", [1., 0., 0.]), ("Y", [0., 1., 0.])]
+        .map(|(fall, v)| Last {
+            fall: fall.into(),
+            id: id.into(),
+            punkt: Some(kopf),
+            v,
+            ..Default::default()
+        })
+        .into();
+    let m = s.netz(p).unwrap();
+    let l = crate::fem::rechnen(&m, false).unwrap();
+    let k = m.punkte.iter().position(|q| *q == kopf).unwrap();
+    std::array::from_fn(|j| l.faelle[j].u[k][j])
+}
+/// Die Tiefe eines Querschnitts zeigt in PLAN bei 0° in Welt-y und dreht gegen
+/// den Uhrzeigersinn. Lokal z muss im Tragwerk dieselbe Richtung haben.
+#[test]
+fn profildrehung_folgt_der_lage_in_plan() {
+    let winkel = [0., 30., 45., 90., 120., 180., 270., 315.];
+    let stuetzen = |q: Value| {
+        let eintrag = |(i, w): (usize, &f64)| {
+            let v = json!({"id":i + 1,"ebene":0,"fuss":{"x":i,"y":1},"querschnitt":q,"drehung":w,"stoff":"ST","typ":"T"});
+            ((i + 1).to_string(), v)
+        };
+        let alle: serde_json::Map<_, _> = winkel.iter().enumerate().map(eintrag).collect();
+        plan(json!({"tragwerk":{"stuetzen":alle}}))
+    };
+    let hea = stuetzen(json!({"form":"profil","reihe":"hea","nenn":200}));
+    let recht = stuetzen(json!({"form":"rechteck","breite":0.2,"tiefe":0.5}));
+    for (i, w) in winkel.iter().enumerate() {
+        let id = format!("stuetze/{}", i + 1);
+        let (s, c) = f64::to_radians(*w).sin_cos();
+        for (p, tiefe) in [(&hea, 0.19), (&recht, 0.5)] {
+            assert!(teil(p, &id).fach.annahmen.is_empty());
+            let modell = System::quelle(p);
+            let t = &modell.teile[p.index(&id).unwrap()];
+            let [a, b] = t.punkte.unwrap();
+            let [_, y, z] = t.stabachsen(crate::system::minus(b, a));
+            // Beim Vollquerschnitt dürfen Breite und Tiefe getauscht sein.
+            let achse = if (t.h - tiefe).abs() < 1e-9 { z } else { y };
+            nah((achse[1] * c - achse[0] * s).abs(), 1.);
+            assert!(t.profildrehung > -90. && t.profildrehung <= 90.);
+        }
+    }
+    // Vierteldrehungen am Vollquerschnitt rechnen wie bisher ohne Drehung.
+    let s = System::quelle(&recht);
+    for i in [1, 4, 6, 7] {
+        let t = &s.teile[recht.index(&format!("stuetze/{i}")).unwrap()];
+        assert_eq!(t.profildrehung, 0.);
+    }
+    // HEA 200 in Standardlage: starke Achse gegen Last in Welt-y.
+    let [x0, y0] = kopfwege(&hea, "stuetze/1");
+    let [x90, y90] = kopfwege(&hea, "stuetze/4");
+    assert!((x0 / y90 - 1.).abs() < 1e-9 && (y0 / x90 - 1.).abs() < 1e-9);
+    assert!((x0 / y0 - 3692. / 1336.).abs() < 0.02, "{}", x0 / y0);
+    // Bei 45° ist die Stütze in beide Richtungen gleich weich.
+    let [x45, y45] = kopfwege(&hea, "stuetze/3");
+    assert!((x45 / y45 - 1.).abs() < 1e-9);
+    assert!((x45 / ((x0 + y0) / 2.) - 1.).abs() < 1e-9);
+}
+#[test]
+fn profildrehung_nur_an_lotrechten_staeben() {
+    let p = plan(
+        json!({"tragwerk":{"traeger":{"7":{"id":7,"ebene":0,"a":{"x":1,"y":1},"b":{"x":5,"y":1},"querschnitt":{"form":"profil","reihe":"hea","nenn":200},"stoff":"ST","typ":"T"}}}}),
+    );
+    let mut s = System::quelle(&p);
+    let i = p.index("traeger/7").unwrap();
+    assert_eq!(s.teile[i].profildrehung, 0.);
+    // Ohne Drehung ändert sich am gespeicherten Stand nichts.
+    let text = serde_json::to_string(&s).unwrap();
+    assert!(!text.contains("profildrehung"));
+    for grad in [90., f64::NAN] {
+        s.teile[i].profildrehung = grad;
+        assert!(s.netz(&p).err().unwrap().contains("lotrechte"));
+    }
 }
 #[test]
 fn traeger_in_schwerachse_unter_der_decke() {
@@ -207,7 +315,7 @@ fn mehrschichtige_decke_als_boden_eines_teilgeschosses() {
     assert_eq!(m.titel, "Teilgeschoss TG-02");
 }
 #[test]
-fn luftraum_oeffnet_die_platte_und_ruecksprung_bleibt_offen() {
+fn luftraum_und_ruecksprung_oeffnen_die_platte() {
     let b = |art: &str, k: Value| json!({"id":1,"art":art,"ebene":0,"bis":1,"kontur":k});
     let innen = plan(json!({"teilebenen":{"bereiche":{"1":b("luftraum",rechteck(3.,3.,5.,4.5))}}}));
     let t = teil(&innen, "slab/1");
@@ -216,11 +324,21 @@ fn luftraum_oeffnet_die_platte_und_ruecksprung_bleibt_offen() {
     nah(t.fach.aussparungen[0][0][2], 3.1);
     assert!(t.fach.annahmen.is_empty());
     assert!(teil(&innen, "slab/0").fach.aussparungen.is_empty());
+    // Bündig am Rand folgt die Kontur dem Rücksprung, Luftraum daneben bleibt.
+    let mut l = b("luftraum", rechteck(1., 1., 2., 2.));
+    l["id"] = json!(2);
     let rand =
-        plan(json!({"teilebenen":{"bereiche":{"1":b("ruecksprung",rechteck(4.,0.,6.,5.))}}}));
+        plan(json!({"teilebenen":{"bereiche":{"1":b("ruecksprung",rechteck(4.,0.,6.,5.)),"2":l}}}));
     let t = teil(&rand, "slab/1");
-    assert!(t.fach.aussparungen.is_empty());
-    assert!(t.fach.annahmen[0].contains("Rücksprung R-01"));
+    assert!(t.fach.annahmen.is_empty());
+    assert_eq!((t.fach.kontur.len(), t.fach.aussparungen.len()), (4, 1));
+    assert!(t.fach.kontur.iter().all(|p| p[0] <= 4. && p[2] == 3.1));
+    // Quer durch die Platte entstehen zwei Flächen. Das bleibt offen.
+    let mitte =
+        plan(json!({"teilebenen":{"bereiche":{"1":b("ruecksprung",rechteck(2.,0.,4.,5.))}}}));
+    let t = teil(&mitte, "slab/1");
+    assert!(t.fach.aussparungen.is_empty() && t.fach.kontur.len() == 4);
+    assert!(t.fach.annahmen[0].contains("Rücksprung R-01 teilt die Fläche in 2 Stücke"));
 }
 #[test]
 fn satteldach_in_zwei_ebenen_flaechen() {
@@ -246,6 +364,30 @@ fn satteldach_in_zwei_ebenen_flaechen() {
         assert_eq!(rolle_nach_regeln(&p, &t.token), Rolle::Offen);
     }
     assert_eq!(p.teile_zu("koerper/K1").count(), 2);
+}
+/// Ein Dachfenster über dem First nimmt aus beiden Flächen seinen Teil.
+#[test]
+fn oeffnung_ueber_dem_first() {
+    let p = plan(
+        json!({"volumes":{"bodies":[{"id":"K1","label":"Satteldach","kind":"roof","level":"1","z":3.2,"depth":0.24,"ring":rechteck(0.,0.,6.,5.),"cuts":[{"id":"a","lo":{"x":2.5,"y":2},"hi":{"x":4,"y":3}}],"pitch":45.0,"angle":90.0,"ridge":0.5,"clear":2.6,"wall":0.24}]}}),
+    );
+    for (n, ab) in [(1, 1.), (2, 0.5)] {
+        let t = teil(&p, &format!("koerper/K1/{n}"));
+        assert!(t.fach.annahmen.is_empty() && t.fach.aussparungen.is_empty());
+        assert_eq!(t.fach.kontur.len(), 8);
+        let r: Vec<super::Pt> = t
+            .fach
+            .kontur
+            .iter()
+            .map(|p| super::Pt { x: p[0], y: p[1] })
+            .collect();
+        nah(super::flaechen::flaeche(&r).abs(), 15. - ab);
+        // Auch die neuen Ecken liegen in der Dachebene.
+        let (first, tiefe) = (9.5, 0.24 * 2_f64.sqrt());
+        for q in &t.fach.kontur {
+            nah(q[2], first - tiefe / 2. - (q[0] - 3.).abs());
+        }
+    }
 }
 #[test]
 fn verbundenes_dach_mit_gaube_und_beleg() {

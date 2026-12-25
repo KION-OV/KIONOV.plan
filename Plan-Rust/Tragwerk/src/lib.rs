@@ -12,14 +12,10 @@ mod app;
 mod arbeit;
 mod auswertung;
 mod baugrund;
+mod bauwerkslauf;
 mod betonbrand;
 mod betontraeger;
 mod kaltprofil;
-// Geometrie und Lastbilder werden mitgebaut. Die Übergabe in das Lastmodell
-// ist noch unvollständig und bleibt getrennt vom produktiven Solver.
-mod bauwerkslauf;
-// Bis STR-18 den Lauf anschließt, ruft noch niemand die Schnittstelle auf.
-#[allow(dead_code)]
 mod bemessung;
 mod betonwand;
 mod bettung;
@@ -31,6 +27,8 @@ mod druckglied;
 mod einwirkung;
 mod entwurf;
 mod erdbeben;
+// Der Lastansatz übernimmt die Lastbilder. Paket, Rechenweg und die Kanäle für
+// Öffnung und Giebel aus KIONOV.struct sind noch ohne Aufrufer.
 #[allow(dead_code)]
 mod gebaeudelasten;
 mod linienlager;
@@ -52,6 +50,7 @@ mod knicklast;
 mod kplan;
 mod kurve;
 mod last;
+mod lastansatz;
 mod lastmanager;
 mod lastmodelle;
 pub mod lauf;
@@ -67,6 +66,8 @@ mod planauftrag;
 mod planpunkt;
 mod polygon;
 mod profil;
+#[cfg(test)]
+mod profildrehung_test;
 mod pruefbericht;
 mod querweg;
 mod raum;
@@ -84,7 +85,10 @@ mod stuetzenfuss;
 mod stuetzwand;
 mod system;
 mod tragweg;
+#[cfg(test)]
+mod ueberlagerung_test;
 mod verbund;
+mod vorgabe;
 mod vorspannung;
 
 use eframe::egui;
@@ -99,6 +103,9 @@ pub use plan::{Bauteil, Plan};
 pub use system::{Lager, System};
 
 pub use app::einbau::{Arbeitsplatz, Gelesen}; // STR-12
+pub use app::sicherung; // STR-13
+pub use bemessung::modellauftrag::{Modellauftrag, Modellfundament, Modellmass, Modellwert}; // STR-18
+pub use bewehrung; // STR-15: Stäbe und Stahlliste für PLAN
 pub use kplan::Row as Zeile;
 /// STR-17: Anschluss des KI-Agenten von PLAN. Mehr gibt die Bibliothek davon
 /// nicht heraus, insbesondere keine eigene Anmeldung.
@@ -107,6 +114,9 @@ pub mod ki {
 }
 // STR-11 · Abfrage übernommener und nicht übernommener Bauteile für PLAN.
 pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
+
+// STR-17 · Übernommene Angaben aus PLAN als Vorbelegung.
+pub use vorgabe::{Angabe, Vorgabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
 #[derive(Clone, Debug, PartialEq, Eq)]

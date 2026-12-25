@@ -27,16 +27,24 @@ impl Plan {
                         self.level_picker(ui);
                     }
                     ui.add_space(8.);
+                    // Neben der Geschosswahl reicht der Platz im schmalen
+                    // Fenster nur für kurze Beschriftungen.
+                    let eng = ui.available_width() < 620.;
+                    let (breite, text) = if eng {
+                        (76., "Linie")
+                    } else {
+                        (135., "Linie zeichnen")
+                    };
                     if key(
                         ui,
-                        135.,
+                        breite,
                         32.,
                         "line",
-                        "Linie zeichnen",
+                        text,
                         self.section.draw,
                         false,
                     )
-                    .on_hover_text("Zwei Punkte im Grundriss setzen")
+                    .on_hover_text("Linie zeichnen · Zwei Punkte im Grundriss setzen")
                     .clicked()
                     {
                         let new = !self.section.draw;
@@ -57,7 +65,15 @@ impl Plan {
                             self.set_axis(Axis::middle(&self.doc, v))
                         }
                     }
-                    if key(ui, 134., 32., "", "Blick umkehren", false, false).clicked() {
+                    let (breite, text) = if eng {
+                        (86., "Umkehren")
+                    } else {
+                        (134., "Blick umkehren")
+                    };
+                    if key(ui, breite, 32., "", text, false, false)
+                        .on_hover_text("Blickrichtung des Schnitts umkehren")
+                        .clicked()
+                    {
                         let a = self.axis();
                         self.set_axis(Axis { a: a.b, b: a.a })
                     }
@@ -132,8 +148,9 @@ impl Plan {
                 });
                 if key(ui,57.,32.,"","Diktat",false,false).clicked(){self.section.voice=true;self.dictate(c)}
                 let n=self.section_targets(p).iter().filter(|b|!self.ng.drafts.contains_key(&b.id)&&!self.ng.queue.contains(&b.id)).count();
-                let input=ui.add_sized(vec2((ui.available_width()-283.).max(156.),36.),TextEdit::singleline(&mut self.section.request).margin(Margin::symmetric(9,8)).hint_text("Auftrag eingeben oder Variante ausarbeiten lassen …"));
-                if key(ui,72.,32.,"","Beispiel",false,false).clicked(){self.section.request=BRIEF.into()}
+                let beispiel=ui.available_width()>439.;
+                let input=ui.add_sized(vec2((ui.available_width()-if beispiel{283.}else{206.}).max(156.),36.),TextEdit::singleline(&mut self.section.request).margin(Margin::symmetric(9,8)).hint_text("Auftrag eingeben oder Variante ausarbeiten lassen …"));
+                if beispiel&&key(ui,72.,32.,"","Beispiel",false,false).clicked(){self.section.request=BRIEF.into()}
                 if n==0 {
                     if !self.ng.drafts.is_empty(){
                         if button(ui,188.,"Vorschläge prüfen",true).clicked(){self.ng.agenda=true}
@@ -321,15 +338,18 @@ impl Plan {
             ui.label(bold("Schnitt A–A", 18.));
             ui.add_space(5.);
             ui.label(bold(self.book.level_name(self.book.index()), 12.).color(TEAL));
-            ui.label(txt(format!(
-                "  /   {}   ·   {}",
-                metres(p.len),
-                if self.book.section.is_some() {
-                    "Eigene Linie"
-                } else {
-                    "Mittelschnitt"
-                }
-            )));
+            let art = if self.book.section.is_some() {
+                "Eigene Linie"
+            } else {
+                "Mittelschnitt"
+            };
+            // Im schmalen Fenster gehört der Platz den Knöpfen zum Zoomen.
+            if ui.available_width() > 360. {
+                ui.label(txt(format!("  /   {}   ·   {art}", metres(p.len))));
+            } else {
+                ui.label(txt(format!("  /   {}", metres(p.len))))
+                    .on_hover_text(art);
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if key(ui, 30., 30., "fit", "", false, false)
                     .on_hover_text("Einpassen   Pos1")

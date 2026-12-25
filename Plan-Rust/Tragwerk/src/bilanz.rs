@@ -76,6 +76,12 @@ pub struct Querschnitt {
     /// Steg, Gurt und Walzradius in mm. Fehlt beim Vollquerschnitt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profil_mm: Option<[f64; 3]>,
+    /// Drehung um die Stabachse in Grad gegen die Achsen aus der Stabrichtung.
+    #[serde(default, skip_serializing_if = "ungedreht")]
+    pub drehung: f64,
+}
+pub(crate) fn ungedreht(grad: &f64) -> bool {
+    *grad == 0.
 }
 impl Querschnitt {
     /// Walzprofil in der vorhandenen Querschnittsmechanik.

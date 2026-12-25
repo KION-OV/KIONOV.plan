@@ -48,12 +48,14 @@ mod wandabgleich;
 mod wandanschluss;
 mod zugband;
 pub use entwurf::Stand;
+pub use fundament::vorschlag as fundamentwahl;
 pub use plan::{Bezug, Plan, Zeile};
 
 mod editor;
 pub use bild::Lage;
 pub use editor::{Bereich, Sicht};
 pub use entwurf::{lesen, lokal, speichern};
+pub use flaechen::{Flaechensatz, Flaechenwahl};
 pub use schnittstelle::Bewehrung;
 
 /// Local STRUCT members remain distinct from PLAN tokens and never grant PLAN permissions.
@@ -388,6 +390,13 @@ impl Stand {
 pub mod bild;
 
 impl Stand {
+    /// STR-18 · Gebäudelauf, aus dem die Schnittgrößen dieser Fläche stammen.
+    pub fn flaechenlauf(&self, id: &str) -> Option<&str> {
+        self.flaechen
+            .iter()
+            .find(|f| f.kennung() == id)?
+            .laufkennung()
+    }
     /// Pfad und Vorschau gehören nur zum Dialog. Sie verändern weder den
     /// Speicherstand noch den Prüfwert des Projekts.
     pub fn gleicher_dialog(&self, z: &Self) -> bool {

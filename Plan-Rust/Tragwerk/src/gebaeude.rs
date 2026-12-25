@@ -250,6 +250,22 @@ fn wandmass(t: &Bauteil, o: &Bauteil) -> R<(f64, f64, f64)> {
     }
     Ok((a.min(b), a.max(b), z))
 }
+/// Eigenlast einer nichttragenden Wand für den Lastansatz.
+pub(crate) fn trennwand(
+    p: &Plan,
+    t: &Bauteil,
+    wichte: f64,
+    fall: &str,
+    ziel: &str,
+    z: f64,
+) -> R<Vec<Last>> {
+    let a = Ansatz {
+        wichte,
+        fall_g: fall.into(),
+        ..Default::default()
+    };
+    fest(p, t, &a, ziel, z)
+}
 /// Erzeugt die Eigenlast einer fest eingebauten, nichttragenden Wand
 /// als abschnittsweise konstante Last auf der Rohplattenmitte.
 fn fest(p: &Plan, t: &Bauteil, a: &Ansatz, ziel: &str, z: f64) -> R<Vec<Last>> {
@@ -370,8 +386,7 @@ impl Eingabe {
     pub fn vorbereiten(&self, p: &Plan, s: &System) -> R<Vorschau> {
         // STR-14 · Der offene Stand aus PLAN kommt ohne Datei. Beispiel und
         // eigenes Tragwerk haben kein PLAN-Modell und bleiben ausgeschlossen.
-        if self.digest != p.bezug.digest || p.bezug.beispiel || p.lokal() || p.geschosse.is_empty()
-        {
+        if self.digest != p.bezug.digest || !p.aus_plan() || p.geschosse.is_empty() {
             return Err(
                 "Diese Zuordnungen gehören zu einem anderen PLAN-Stand. Arbeitsblatt neu anlegen."
                     .into(),

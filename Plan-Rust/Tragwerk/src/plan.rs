@@ -8,8 +8,7 @@ mod staebe;
 pub(crate) mod uebergabe;
 #[cfg(test)]
 pub(crate) mod uebergabe_test;
-#[cfg(test)]
-pub(crate) use haus::Geschoss;
+pub(crate) use haus::Geschoss; // STR-13: auch für den gesicherten Modellstand
 pub(crate) mod raumdaten;
 use crate::kplan;
 use serde::{Deserialize, Serialize};
@@ -29,7 +28,7 @@ pub struct Pt {
     pub x: f64,
     pub y: f64,
 }
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)] // STR-13: Deserialize
 pub struct Bauteil {
     pub token: String,
     pub fach: crate::bilanz::Quelle,
@@ -117,6 +116,10 @@ pub struct Plan {
     /// STR-16 · Das gelesene Modell. Die Fachmodule lesen daraus dieselbe Revision.
     pub bild: Option<std::sync::Arc<crate::Abbild>>,
     pub bezug: Bezug,
+    /// STR-13: Der wirklich gelesene Stand, wenn er vom fachlich gültigen
+    /// `bezug` abweicht. Nur der Abgleich setzt ihn, nachdem er für das
+    /// Tragwerk denselben Prüfwert festgestellt hat.
+    pub gelesen: Option<Bezug>,
     pub teile: Vec<Bauteil>,
     /// STR-11 · Bauteile und Angaben aus PLAN ohne Entsprechung im Tragwerk.
     pub meldungen: Vec<uebergabe::Meldung>,
@@ -217,6 +220,11 @@ impl Plan {
             && self.pfad.is_none()
             && self.bezug.projekt_id.starts_with("struct-local-")
     }
+    /// STR-11 · Stammt aus PLAN, entweder aus einer Projektdatei oder aus dem
+    /// offenen Projekt im Speicher. Beispiel und eigenes Tragwerk zählen nicht.
+    pub fn aus_plan(&self) -> bool {
+        (self.pfad.is_some() || self.bild.is_some()) && !self.bezug.beispiel && !self.lokal()
+    }
     pub fn neu() -> Self {
         let id = format!(
             "struct-local-{}",
@@ -239,6 +247,7 @@ impl Plan {
             name: "Eigenes Tragwerk".into(),
             modell: None,
             pfad: None,
+            gelesen: None,
             bild: None,
             bezug,
             teile: vec![],
@@ -328,6 +337,7 @@ impl Plan {
             raumkennung: d["base"]["modelId"].as_str().unwrap_or_default().into(),
             modell: d["base"]["modelId"].as_str().map(String::from),
             pfad: None,
+            gelesen: None,
             bild: None,
             name: "Campus Lindenhof".into(),
             bezug: Bezug {
@@ -586,6 +596,7 @@ impl Plan {
             raumkennung,
             modell: h.modell,
             pfad: None,
+            gelesen: None,
             bild: Some(std::sync::Arc::new(bild.clone())),
             name: meta.project,
             bezug: Bezug {

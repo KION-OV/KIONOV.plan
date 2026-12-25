@@ -1,8 +1,10 @@
 # STR-14 · Ein Rechenkern und der Vergleich mit STRUCT
 
-Stand 24. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkunft.md) aus KIONOV.struct `278eefb` · Ausgangsstand PLAN `098c401`
+Stand 25. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkunft.md) aus KIONOV.struct `278eefb` · Ausgangsstand PLAN `098c401`
 
-**Tests geschrieben, Lauf in der Koordination offen.** Die Typprüfung von `tragwerk` und `kionov-plan` mit allen Tests ist bestanden. STRUCT und `tragwerk-pruefung` wurden für diesen Bericht nicht gestartet. Ob beide gleich rechnen, zeigt erst der Vergleichslauf.
+**Im reinen Umzugsstand sind alle 58 Fälle gleich.** STRUCT `278eefb` und die Bibliothek `86802bf` liefern dieselben 2 366 730 Zahlen, ohne Toleranz verglichen. Ein zweiter Lauf ergab dasselbe.
+
+**Im zusammengeführten Stand `1470aed` weicht keine verglichene Zahl ab.** 51 Fälle unterscheiden sich nur durch ein neues Textfeld. Die beiden Fälle zum Referenzhaus lehnt er wie erwartet ab, dort wurden hier keine Zahlen verglichen. Einzelheiten stehen unter [Ergebnis im zusammengeführten Stand](#ergebnis-im-zusammengeführten-stand).
 
 ## Was sich geändert hat
 
@@ -62,9 +64,63 @@ Ein Fall gilt nur dann als gleich, wenn alle Punkte zutreffen:
 - Jede Zahl, jeder Text und jedes Feld stimmt überein. Zahlen werden ohne Toleranz verglichen, auch `0` und `-0` gelten als verschieden.
 - Der Nachweis des Fachs steht im Ergebnis. Beim Referenzhaus sind es außerdem zwölf Lastfälle.
 
-Die Liste zugelassener Abweichungen in [Faelle.json](Faelle.json) ist leer. Nach Durchsicht des Quelltexts stehen Programmname und Version nicht in den Rechendaten. Eine Ausnahme braucht Fall, Pfad, beide Werte und einen Grund. Kommt sie nicht mehr vor, meldet das Werkzeug einen Fehler.
+[Faelle.json](Faelle.json) nennt jeden zugelassenen Unterschied einzeln:
+
+| Liste | Zulässig ist | Stand |
+| --- | --- | --- |
+| `ausnahmen` | ein Wert in einem Fall, mit Pfad, beiden Werten und Grund | leer |
+| `neueFelder` | ein Text an genau einem Pfad, den STRUCT nicht kennt, mit Grund und Quelle | `/caseMethod` |
+| `ablehnungen` | eine Absage des Tragwerks mit genau dieser Meldung, während STRUCT rechnet, mit Grund und Quelle | Referenzhaus DE und AT |
+
+Eine Zahl an der Stelle eines neuen Textfelds ist ein Fehler. Das gilt auch für jedes andere zusätzliche oder fehlende Feld. Erwartete Ablehnungen zählen getrennt und nie als gleich. Trifft ein Eintrag nicht mehr zu, meldet das Werkzeug ebenfalls einen Fehler. Den reinen Umzugsstand `86802bf` vergleicht man deshalb mit dem Werkzeug aus `ba6e7d2`.
 
 **Sperren beachten.** Ein Fach kann statt eines Ergebnisses einen Grund nennen, etwa weil eine Bestätigung zu einem älteren Rechenstand gehört. Sind beide Programme gleich gesperrt, ist der Fall gleich, das Fach aber nicht oder nur zum Teil gerechnet. Das Werkzeug zählt solche Fälle und nennt die Gründe.
+
+## Ergebnis im reinen Umzugsstand
+
+Lauf vom 25. Dezember 2026.
+
+Beide Programme wurden auf demselben Rechner aus sauberen Quellständen gebaut, STRUCT ohne jede Änderung.
+
+| | Fälle |
+| --- | ---: |
+| Gleich | 58 |
+| Abweichend | 0 |
+| Davon mit Sperren | 6 |
+
+In allen 49 Fachentwürfen hat das jeweilige Fach gerechnet. Die sechs Sperren stehen in „Stützenfuß“, „Stahlermüdung“ und „Knicklast“, je DE und AT. Dort fehlen Eingaben für die zusätzliche Bemessung des Stahlprofils. Sie gehört nicht zu diesen Entwürfen.
+
+Beim ersten Lauf zählte das Werkzeug auch die Pfahlgruppen als gesperrt. Dort heißt ein Eingabefeld „block“. Übernommene Eingaben zählen jetzt nicht mehr.
+
+Gleiche Zahlen belegen den Umzug. Sie sind kein fachlicher Nachweis der Rechenverfahren.
+
+## Ergebnis im zusammengeführten Stand
+
+Lauf vom 25. Dezember 2026 gegen dasselbe Programm von STRUCT. Das Prüfprogramm hat die Koordination aus `1470aed` gebaut, SHA-256 `1b2214e9cdcffcd3e58327e1d8dca33434ce9c6d8eded465a8103826001039c3`. Ein zweiter Lauf lieferte dieselben Dateien.
+
+| | Fälle |
+| --- | ---: |
+| Ohne Unterschied: vier Fälle zum Testbau P27 und die Gegenprobe | 5 |
+| Zahlen gleich, ein zusätzliches Textfeld | 51 |
+| Vom Tragwerk abgelehnt | 2 |
+
+Verglichen wurden 1 931 360 Zahlen ohne Toleranz. Die übrigen 435 370 des ersten Laufs gehören zum Referenzhaus. Die sechs Sperren sind unverändert.
+
+| Fall | Wert | Ursache | Bewertung |
+| --- | --- | --- | --- |
+| 51 Fälle: das zweite Gebäude und alle Fachentwürfe | `caseMethod` fehlt in STRUCT, im Tragwerk steht etwa „12 Fälle einzeln direkt gelöst“ | STR-04 (`ab0e7d3`) nennt das Rechenverfahren in den Rechendaten und im Bericht | Zusätzliche Angabe. Ohne dieses Feld stimmen die Ausgaben überein. |
+| Referenzhaus DE und AT | „koerper/K-18f178d8761ddfa4-278c-518 fehlt in der Bilanz“ | STR-11 liest vier weitere Teile, der Entwurf kennt sie nicht | Erwartet, siehe [Referenzhaus](#referenzhaus-im-zusammengeführten-stand). |
+
+Beide Unterschiede stehen namentlich in [Faelle.json](Faelle.json). Das Werkzeug meldet damit 56 gleiche Fälle, davon 51 mit dem zugelassenen Textfeld, zwei erwartete Ablehnungen und keinen Fehler. Am Rechenkern und an den Entwürfen wurde nichts angepasst.
+
+**Was der Lauf nicht zeigt.** Die Fälle berühren die neuen Verfahren nicht:
+
+- Die lineare Überlagerung aus STR-04 beginnt erst über 512 Fällen. Der größte Entwurf hat 44, alle wurden einzeln gelöst.
+- Kein Entwurf kennzeichnet Einwirkungen mit `nutzlast`.
+- Querkraft im Abstand d und Endhaken gehören zur Bewehrung der Fundamente. Deren Ergebnisse erfasst der Vergleich nicht.
+- Die Suchen und Vorschläge für die Bemessung laufen hier nicht.
+
+Für diese Teile gelten die Tests ihrer Pakete.
 
 ## Herkunft der Fälle
 
@@ -76,6 +132,7 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 
 - Typprüfung `-p tragwerk -p kionov-plan --tests` ohne Fehler. Fünf Warnungen zu ungenutztem Code liegen in Dateien von PLAN, die dieses Paket nicht ändert.
 - Selbsttest des Werkzeugs: Er erkennt geänderte, fehlende und zusätzliche Werte, vertauschte Typen und Abweichungen in der letzten Stelle.
+- Gegenprobe zu den zugelassenen Unterschieden mit den gespeicherten Ergebnissen aus `1470aed`: In sechs Fällen wurde je eine Stelle geändert, und alle sechs fielen auf. Geändert wurden eine Verschiebung in der letzten Stelle, `caseMethod` als Zahl, `caseMethod` an anderer Stelle, ein fehlendes `caseMethod`, ein weiteres Textfeld und ein gelöschtes Feld. Ohne Änderung meldet das Werkzeug keinen Fehler.
 - Probelauf des Werkzeugs mit einem Ersatzprogramm, das nichts rechnet: Eine künstliche Abweichung von 10⁻⁹ in einem Fall wurde gefunden.
 - Quelltextvergleich mit STRUCT `278eefb`: Außerhalb von Einstieg und Einbau weichen nur `app.rs`, `arbeit.rs`, `gebaeude.rs`, `kplan.rs`, `norm.rs` und `plan.rs` ab. In den Rechenverfahren wurde keine Änderung gefunden.
 
@@ -84,6 +141,15 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 - **Arbeitsblatt ohne Datei.** STRUCT verlangt eine gespeicherte PLAN-Datei. PLAN übergibt den offenen Stand. Die Bibliothek prüft deshalb, ob ein PLAN-Modell vorliegt. Beispiel und eigenes Tragwerk bleiben ausgeschlossen, dafür gibt es einen Test.
 - **Kein gelockerter Vergleich.** Weicht ein Ergebnis in der letzten Stelle ab, soll das sichtbar werden. Das Werkzeug nennt die größte relative Abweichung und ihren Ort.
 - **Fachentwürfe unverändert.** Neu bestätigte Fassungen hätten einen Lauf von STRUCT gebraucht.
+
+## Referenzhaus im zusammengeführten Stand
+
+Mit STR-11 liest die Bibliothek vier weitere Teile des Referenzhauses: Bodenplatte und Flachdach des Anbaus sowie zwei Flächen des Satteldachs. Das hatte zwei Folgen.
+
+- **Vergleichsdatei veraltet.** Der Entwurf aus STRUCT kennt die vier Teile nicht. Das Tragwerk lehnt ihn mit „fehlt in der Bilanz“ ab. Das ist richtig, die Prüfung bleibt unverändert. Die Tests der Bibliothek ergänzen die Teile als nichttragend und ohne Last. Die Referenzwerte aus STRUCT gelten weiter.
+- **Fehler im Probelauf.** PLAN kannte für die neuen Bauteilarten keinen Ansatz und lehnte jedes Gebäude mit freiem Dach oder freier Platte ab. Jetzt bleiben diese Teile ohne Ansatz und stehen im Ergebnis unter „Nicht enthalten“, neu auch Kellerkästen. Ist ein solches Teil als tragend belegt, rechnet der Probelauf nicht.
+
+Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusammengeführten Stand erscheinen die beiden Fälle „Referenzhaus“ deshalb als abgelehnt. Den Zahlenvergleich dafür führt dort der Test `Tragwerk/tests/referenzhaus.rs`.
 
 ## Änderungen an Dateien anderer Pakete
 
@@ -103,8 +169,8 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 
 ## Offen
 
-1. Testlauf und Vergleichslauf. Zuerst den Stand dieses Pakets vergleichen, er enthält nur den Umzug. Danach den zusammengeführten Stand. STR-11 ändert dort die Ableitung aus PLAN absichtlich, neue Abweichungen sind einzeln zu bewerten.
-2. Sperren im Ergebnis durchsehen. Mehrere Fachmodule von STRUCT sind jünger als die Entwürfe. Für gesperrte Fälle neue Entwürfe mit dem unveränderten STRUCT schreiben. Seine Tests geben sie über Variablen wie `STRUCT_STAHL_ORDNER` oder `STRUCT_HOLZ_ORDNER` aus. Danach die Datei in `Faelle` ersetzen oder den Ordner mit `--faelle` angeben.
+1. Die Tests zum Referenzhaus und zum Probelauf führt die Koordination aus. Ihr Ergebnis gehört nicht zu diesem Lauf.
+2. Stahlprofile sind in den Fällen „Stahl“, „Stahlanschluss“ und „Blechträger“ bemessen. Für die sechs gesperrten Stellen braucht es keinen neuen Entwurf.
 3. Ohne eigenen Fall sind Kaltprofile, Holztafeln, Brettsperrholz, Lastmanager, Wind und Schnee, das Ersatzkraftverfahren, Linienlager und automatische Netzfolgen. Holztafeln und Brettsperrholz brauchen eine PLAN-Datei und lassen sich über `--faelle` ergänzen.
 4. Bewehrung und Holzwerk haben eigene Ergebnisse. Der Vergleich der Rechendaten erfasst sie nicht.
 5. `Tragwerk/src/system.rs` prüft in `modell()` weiter auf eine Datei, sobald eine Modellkennung gesetzt ist. Der Probelauf setzt keine. Für die Übergabe in STR-11 beachten.

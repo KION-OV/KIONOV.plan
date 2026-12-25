@@ -4,10 +4,15 @@
 //! Das Modell wird im Hintergrund gelesen. Der eingelesene Stand gehört zu
 //! einer Revision. Ändert sich der Plan danach, steht oben „Modell geändert“,
 //! bis der neue Stand eingelesen ist.
+//!
+//! STR-13: Der Stand des Tragwerks liegt im Projekt. Beim Öffnen kommt er von
+//! dort und wird mit dem Modell abgeglichen. Beim Speichern geht er als ein
+//! Schritt in das Projekt.
 use crate::app::{bold, txt, Plan, Tool, EDGE, PAPER, RED, WARNUNG, WHITE};
 use crate::detail::Book;
 use crate::einstieg::Action;
 use crate::kern::{Doc, Kind};
+use crate::tragwerksstand::{ansicht::Ansicht, Fassung};
 use eframe::egui::*;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -15,6 +20,8 @@ use std::sync::{
     Arc,
 };
 use tragwerk::{Arbeitsplatz, Gelesen};
+
+mod auftrag; // STR-18
 
 type R<T> = Result<T, String>;
 
@@ -27,6 +34,10 @@ struct Stand {
 struct Eingang {
     stand: Stand,
     modell: Gelesen,
+    /// STR-13: Tragwerksstand aus demselben Projektstand.
+    fassung: Option<Fassung>,
+    /// STR-17: Übernommene Angaben aus Vorschlägen des KI-Agenten.
+    vorgaben: Vec<tragwerk::Vorgabe>,
 }
 struct Lauf {
     post: Receiver<R<Eingang>>,
@@ -51,9 +62,26 @@ pub(crate) struct Bereich {
     meldung: Option<(String, bool)>,
     /// Bauteil, das nach dem Einlesen gezeigt wird.
     ziel: Option<String>,
+    /// STR-13: Prüfwert der Fassung im Projekt, zu der die Fläche gehört.
+    fassung: Option<String>,
+    /// STR-13: Prüfwert direkt nach einem Abgleich ohne eigene Eingaben.
+    abgeglichen: Option<String>,
+    /// STR-13: Freigaben und Import sind geöffnet.
+    projektstand: bool,
+    ansicht: Ansicht,
+    /// STR-18: Dialog zum Änderungsauftrag.
+    auftrag: auftrag::Fenster,
+}
+fn pruefwert(p: &Arbeitsplatz) -> Option<String> {
+    let daten = p.stand().ok()?;
+    Some(crate::referenzen::sha256(&daten))
+}
+fn im_projekt(book: &Book) -> Option<&str> {
+    let stand = book.tragwerksstand.stand.as_ref();
+    stand.map(Fassung::pruefwert)
 }
 impl Bereich {
-    /// Eingaben im Tragwerk, die in keiner Projektdatei stehen.
+    /// Eingaben im Tragwerk, die noch nicht im Projekt stehen.
     pub(crate) fn eingaben(&self) -> bool {
         self.platz.as_ref().is_some_and(|p| p.offen())
     }
@@ -81,32 +109,70 @@ impl Bereich {
             Err(e) => self.meldung = Some((e, true)),
         }
     }
+    /// STR-13: Hat eine Person seit dem letzten Abgleich etwas eingegeben?
+    /// Ein bloßer Abgleich lässt sich jederzeit neu herstellen.
+    fn eigene(&mut self) -> bool {
+        let Some(p) = self.platz.as_ref().filter(|p| p.offen()) else {
+            return false;
+        };
+        if self.abgeglichen.is_some() && pruefwert(p) == self.abgeglichen {
+            return false;
+        }
+        self.abgeglichen = None;
+        true
+    }
     /// Neuen Modellstand übernehmen.
     ///
-    /// STR-13: Hier schließt `Arbeitsplatz::abgleichen(&Abbild, &AtomicBool)`
-    /// an. Bis dahin bleiben eigene Eingaben mit ihrem bisherigen Modell
-    /// stehen, es geht nichts verloren. Gespeicherte Eingaben eines Projekts
-    /// kommen an derselben Stelle über `Arbeitsplatz::laden(&[u8])` dazu, der
-    /// Stand für die Projektdatei über `Arbeitsplatz::stand()`.
+    /// STR-13: Eigene Eingaben werden auf das neue Modell fortgeführt. Sonst
+    /// gilt der Stand aus dem Projekt. Damit passt nach einer Rücknahme in
+    /// PLAN auch die frühere Bestätigung wieder.
     fn uebernehmen(&mut self, c: &Context, e: Eingang) {
-        match &mut self.platz {
-            None => self.platz = Some(Box::new(Arbeitsplatz::aus(c, e.modell))),
+        let stand = self.stand.as_ref();
+        let gleich = stand.is_some_and(|s| s.digest == e.stand.digest);
+        let passt = e.fassung.as_ref().map(Fassung::pruefwert) == self.fassung.as_deref();
+        let eigene = self.eigene();
+        let ergebnis = match &mut self.platz {
             // Der Plan ist nach einer Änderung wieder derselbe.
-            Some(_)
-                if self
-                    .stand
-                    .as_ref()
-                    .is_some_and(|s| s.digest == e.stand.digest) => {}
-            Some(p) if p.offen() => {
-                self.meldung = Some((
-                    "Deine Eingaben im Tragwerk bleiben erhalten. Auf das geänderte Modell lassen sie sich noch nicht übertragen. Du arbeitest mit dem bisherigen Stand weiter oder nimmst die Eingaben zuerst zurück.".into(),
-                    false,
-                ));
-                return;
+            Some(_) if gleich && (passt || eigene) => Ok(()),
+            Some(p) if eigene => p.fortsetzen(e.modell).map(drop),
+            _ => self.oeffnen(c, e.modell, e.fassung.as_ref()),
+        };
+        match ergebnis {
+            Ok(()) => {
+                self.stand = Some(e.stand);
+                // STR-17
+                if let Some(p) = &mut self.platz {
+                    p.vorgaben(e.vorgaben);
+                }
             }
-            Some(p) => p.neu_aufbauen(c, e.modell),
+            Err(e) => self.meldung = Some((e, true)),
         }
-        self.stand = Some(e.stand);
+    }
+    /// STR-13: Fläche zum Stand im Projekt. Ist er nicht lesbar, bleibt der
+    /// Bereich zu. So kann ihn auch kein neuer Stand überschreiben.
+    fn oeffnen(&mut self, c: &Context, modell: Gelesen, f: Option<&Fassung>) -> R<()> {
+        let mut platz = match self.platz.take() {
+            Some(mut p) => {
+                p.neu_aufbauen(c, modell.clone());
+                p
+            }
+            None => Box::new(Arbeitsplatz::aus(c, modell.clone())),
+        };
+        (self.fassung, self.abgeglichen) = (None, None);
+        if let Some(f) = f {
+            let a = platz
+                .laden(f.daten())
+                .and_then(|()| platz.fortsetzen(modell));
+            let a = a.map_err(|e| {
+                format!("Der Tragwerksstand im Projekt lässt sich nicht öffnen. Er bleibt dort unverändert. {e}")
+            })?;
+            self.fassung = Some(f.pruefwert().to_owned());
+            if !a.modell_gleich {
+                self.abgeglichen = pruefwert(&platz);
+            }
+        }
+        self.platz = Some(platz);
+        Ok(())
     }
 }
 
@@ -122,6 +188,8 @@ fn lesen(doc: &Doc, book: &Book, revision: u64, nummer: u64, stop: &AtomicBool) 
             revision,
             digest: bild.digest,
         },
+        fassung: book.tragwerksstand.stand.clone(),
+        vorgaben: crate::agent::tragwerk::vorgaben(doc, book),
     })
 }
 
@@ -249,12 +317,23 @@ impl Plan {
         if b.platz.is_none() && b.lauf.is_none() && b.meldung.is_none() {
             self.tragwerk_einlesen(Some(c.clone()));
         }
+        // STR-13: Rücknahme in PLAN oder ein Import haben den Stand ersetzt.
+        let anders = self.tragwerk_anders();
+        let b = &self.tragwerk;
+        let frei = b.lauf.is_none() && !matches!(b.meldung, Some((_, true)));
+        if anders && frei && !self.tragwerk.eigene() {
+            self.tragwerk_einlesen(Some(c.clone()));
+        }
         let veraltet = self.tragwerk.veraltet(self.revision.current());
         if self.tragwerk.platz.is_none() {
             self.tragwerk_warten(c);
             return;
         }
+        if anders && self.tragwerk.lauf.is_none() {
+            self.tragwerk_entscheiden(c); // STR-13
+        }
         self.tragwerk_streifen(c, veraltet);
+        self.tragwerk_auftrag_ui(c, veraltet); // STR-18
         let b = &mut self.tragwerk;
         let Some(platz) = &mut b.platz else { return };
         let fehler =
@@ -268,11 +347,118 @@ impl Plan {
                 });
         platz.zeichnen(c, b.tasten);
         let sprung = platz.plansprung();
+        b.projektstand |= platz.projektsprung(); // STR-13
         if let Some(e) = fehler {
             self.note(e, true);
         }
         if let Some(key) = sprung {
             self.tragwerk_im_plan(&key);
+        }
+        self.tragwerk_projektstand(c); // STR-13
+    }
+    /// STR-13: Liegt im Projekt ein anderer Stand als in der Fläche?
+    fn tragwerk_anders(&self) -> bool {
+        let b = &self.tragwerk;
+        b.platz.is_some() && im_projekt(&self.book) != b.fassung.as_deref()
+    }
+    /// STR-13: Nimmt die Eingaben im Tragwerk als einen Schritt in das
+    /// Projekt auf. Ohne offene Eingaben ändert sich nichts.
+    pub(crate) fn tragwerk_sichern(&mut self) -> R<()> {
+        if !self.tragwerk.eingaben() {
+            return Ok(());
+        }
+        if self.tragwerk_anders() {
+            if !self.tragwerk.eigene() {
+                return Ok(());
+            }
+            return Err("Im Projekt liegt ein anderer Stand des Tragwerks. Entscheide zuerst im Bereich „Tragwerk“, welcher gilt.".into());
+        }
+        let Some(platz) = &self.tragwerk.platz else {
+            return Ok(());
+        };
+        let daten = platz.stand()?;
+        let aktuell = !self.tragwerk.veraltet(self.revision.current());
+        self.tragwerksstand_sichern(daten)?;
+        let revision = self.revision.current();
+        let fassung = im_projekt(&self.book).map(str::to_owned);
+        let b = &mut self.tragwerk;
+        (b.fassung, b.abgeglichen) = (fassung, None);
+        if let Some(p) = &mut b.platz {
+            p.gesichert();
+        }
+        // Der eigene Schritt ändert das Modell nicht.
+        if let Some(s) = b.stand.as_mut().filter(|_| aktuell) {
+            s.revision = revision;
+        }
+        Ok(())
+    }
+    /// STR-13: Eigene Eingaben und ein anderer Stand im Projekt. Die Person
+    /// entscheidet, nichts verschwindet still.
+    fn tragwerk_entscheiden(&mut self, c: &Context) {
+        let (mut projekt, mut eigene) = (false, false);
+        TopBottomPanel::top("tragwerk-projektstand")
+            .frame(
+                Frame::new()
+                    .fill(WHITE)
+                    .stroke(Stroke::new(1f32, EDGE))
+                    .inner_margin(Margin::symmetric(14, 6)),
+            )
+            .show(c, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(bold("Im Projekt liegt ein anderer Stand", 13.).color(WARNUNG));
+                    eigene = ui
+                        .button("Eigene Eingaben behalten")
+                        .on_hover_text("Beim Speichern ersetzen sie den Stand im Projekt.")
+                        .clicked();
+                    projekt = ui
+                        .button("Stand aus dem Projekt laden")
+                        .on_hover_text("Verwirft die ungesicherten Eingaben im Tragwerk.")
+                        .clicked();
+                });
+            });
+        let fassung = im_projekt(&self.book).map(str::to_owned);
+        let b = &mut self.tragwerk;
+        if eigene {
+            (b.fassung, b.abgeglichen) = (fassung, None);
+        } else if projekt {
+            (b.platz, b.stand, b.fassung, b.meldung) = (None, None, None, None);
+            c.request_repaint();
+        }
+    }
+    /// STR-13: Freigaben und Import über der Fläche.
+    fn tragwerk_projektstand(&mut self, c: &Context) {
+        if !self.tragwerk.projektstand {
+            return;
+        }
+        let mut ansicht = std::mem::take(&mut self.tragwerk.ansicht);
+        let offen = self.tragwerk.eingaben();
+        let (mut sichern, mut zu) = (false, false);
+        let platz = c.screen_rect().size() - vec2(72., 120.);
+        let modal = Modal::new(Id::new("tragwerk-projekt"))
+            .frame(Frame::window(&c.style()).inner_margin(22))
+            .show(c, |ui| {
+                ui.set_width(platz.x.min(600.));
+                if offen {
+                    ui.label("Im Tragwerk gibt es ungesicherte Eingaben. Freigeben lässt sich nur der Stand im Projekt.");
+                    sichern = ui.button("Ins Projekt übernehmen").clicked();
+                    ui.separator();
+                }
+                ScrollArea::vertical()
+                    .id_salt("tragwerk-projekt-inhalt")
+                    .max_height(platz.y.max(160.))
+                    .show(ui, |ui| ansicht.zeigen(ui, self));
+                ui.add_space(8.);
+                zu = ui.button("Schließen").clicked();
+            });
+        if zu || modal.should_close() {
+            self.tragwerk.projektstand = false;
+            ansicht = Default::default();
+        }
+        self.tragwerk.ansicht = ansicht;
+        if sichern {
+            if let Err(e) = self.tragwerk_sichern() {
+                self.note(e, true);
+            }
         }
     }
     /// Fläche vor dem ersten Modell.

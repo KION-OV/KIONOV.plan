@@ -565,6 +565,9 @@ pub struct Book {
     // STR-01: Belegte Tragangaben für KIONOV.struct.
     #[serde(default, skip_serializing_if = "crate::tragangaben::Tragangaben::is_empty")]
     pub(crate) tragangaben: crate::tragangaben::Tragangaben,
+    // STR-13: Tragwerksstand der Bibliothek und Freigaben je Fach.
+    #[serde(default, skip_serializing_if = "crate::tragwerksstand::Tragwerksstand::is_empty")]
+    pub(crate) tragwerksstand: crate::tragwerksstand::Tragwerksstand,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -839,6 +842,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
+    book.tragwerksstand.pruefe()?; // STR-13
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;

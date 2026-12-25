@@ -19,7 +19,7 @@ fn nah(ist: f64, soll: f64, grenze: f64) {
 
 const PROBE: &str =
     "Synthetische Vergleichsrechnung. Kein nationaler Parameterbeleg und keine Projektgeltung.";
-fn beispiel(code: &str) -> (Plan, Stand) {
+pub(crate) fn beispiel(code: &str) -> (Plan, Stand) {
     let p = Plan::neu();
     let mut stand = Stand::neu(&p);
     let s = &mut stand.system;

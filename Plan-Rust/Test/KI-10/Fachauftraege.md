@@ -26,7 +26,7 @@ PLAN führt das Modell und übernimmt geprüfte Rückgaben. Fragt jemand nach ei
 
 | Frage nach | Fachmodul |
 | --- | --- |
-| Statik, Tragfähigkeit, Bewehrung | KIONOV.struct |
+| Statik, Tragfähigkeit, Bewehrung | Bereich „Tragwerk“ in PLAN, seit [STR-17](../STR-17/Agent.md) |
 | Energiebedarf, thermische Zonen | KIONOV.energy |
 | Wärmebrücken, Feuchte, Wärmeverluste | KIONOV.buildingphysics, unter „Fachmodule“ noch nicht aufgeführt |
 | Bauteile in Scans oder Fotos erkennen | KIONOV.survey |

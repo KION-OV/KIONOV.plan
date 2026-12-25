@@ -7,7 +7,7 @@ use crate::{
     system::{Lager, Last},
 };
 use std::collections::BTreeMap;
-fn probe(at: bool) -> (Plan, System, Eingabe) {
+pub(crate) fn probe(at: bool) -> (Plan, System, Eingabe) {
     let land = if at { "AT" } else { "DE" }.to_owned();
     let region = if at { "Tirol" } else { "Bayern" }.to_owned();
     let id = format!("struct-local-ec9-{land}");
@@ -294,5 +294,37 @@ fn traeger_und_waermeeinfluss() {
                 "Vorhandene Datei weicht ab, keine Überschreibung"
             );
         }
+    }
+}
+
+/// STR-11 · Derselbe Stab lotrecht mit 90° Profildrehung. Tragfähigkeit und
+/// Verformung gelten in den Achsen des Profils.
+#[test]
+fn stab_mit_profildrehung() {
+    for at in [false, true] {
+        let (p, liegend, e) = probe(at);
+        let rechnen = |s: &System, e: &Eingabe| {
+            let m = s.netz(&p).unwrap();
+            let l = fem::rechnen(&m, false).unwrap();
+            let r = ausgabe(e, s, &s.bestaetigt, &m, &l);
+            assert!(r["members"][0]["blocked"].is_null(), "{r}");
+            r["members"][0]["cases"].as_array().unwrap().clone()
+        };
+        let mut stehend = liegend.clone();
+        crate::profildrehung_test::aufstellen(&mut stehend);
+        stehend.bestaetigt = stehend.stand(&p);
+        let mut neu = e.clone();
+        neu.staebe[0].stand = neu.staebe[0].key(&neu, &stehend.bestaetigt);
+        let (a, b) = (rechnen(&liegend, &e), rechnen(&stehend, &neu));
+        assert_eq!(a.len(), b.len());
+        for (x, y) in a.iter().zip(&b) {
+            let [x, y] = [x, y].map(|c| c["eta"].as_f64().unwrap());
+            assert!((x - y).abs() < 1e-6 * x.abs().max(1.), "{y} statt {x}");
+        }
+        // Der alte Stand gilt nach der Drehung nicht mehr.
+        let m = stehend.netz(&p).unwrap();
+        let l = fem::rechnen(&m, false).unwrap();
+        let alt = ausgabe(&e, &stehend, &stehend.bestaetigt, &m, &l);
+        assert!(!alt["members"][0]["blocked"].is_null());
     }
 }

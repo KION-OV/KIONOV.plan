@@ -21,6 +21,10 @@ mod planbezug;
 mod sicht;
 pub(crate) use bericht::bericht;
 pub(crate) use sicht::Sicht;
+/// Eingabefelder, die auch der Lastansatz verwendet.
+pub(crate) mod eingabe {
+    pub(crate) use super::sicht::{aussuchen, belegfeld, optional, text, warnung, zahl};
+}
 #[cfg(test)]
 pub(crate) mod tests;
 pub type XY = [f64; 2];
@@ -343,6 +347,10 @@ impl Stempel {
     pub(crate) fn netz(&self, id: &str, m: &Netz) -> R<BTreeMap<usize, f64>> {
         feld::gewichte_fem(self, id, m)
     }
+}
+/// Übernimmt die Lastbilanz mit dem geprüften Stand in das Fachmodell.
+pub(crate) fn uebernehmen(s: &mut System, p: &Plan, stand: &str) -> R<Bilanz> {
+    ableitung::anwenden(s, p, stand)
 }
 pub fn pruefen(s: &System, p: &Plan) -> R<()> {
     pruefstand(s, p).map(|_| ())

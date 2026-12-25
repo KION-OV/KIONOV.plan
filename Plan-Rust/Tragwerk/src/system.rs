@@ -77,6 +77,8 @@ pub struct System {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) wetter: Option<Box<crate::lastmodelle::wetter::Buch>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lastansatz: Option<Box<crate::lastansatz::Stand>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stuetzwand: Option<crate::stuetzwand::Eingabe>,
     pub kombinationen: Vec<Kombination>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -138,6 +140,10 @@ pub struct Körper {
     pub g_gpa: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stahlprofil: Option<crate::stahlbau::Profil>,
+    /// STR-11 · Drehung des Querschnitts um die Stabachse in Grad, nur bei
+    /// lotrechten geraden Stäben. b und h gelten in den gedrehten Achsen.
+    #[serde(default, skip_serializing_if = "crate::bilanz::ungedreht")]
+    pub profildrehung: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beton_gurt: Option<crate::betontraeger::Gurt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -150,6 +156,9 @@ pub struct Körper {
     pub gesperrt: bool,
     pub offen: String,
     pub grund: String,
+    /// STR-17: Eingaben, die aus Angaben in PLAN stammen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vorgaben: Vec<crate::vorgabe::Herkunft>,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -264,6 +273,41 @@ impl Körper {
         Ok([a, iy, iz, j, g])
     }
 
+    /// STR-11 · Lokale Achsen für die Stabrichtung `d` samt Profildrehung.
+    pub fn stabachsen(&self, d: Punkt) -> [Punkt; 3] {
+        crate::stabschnitt::gedreht(d, self.profildrehung)
+    }
+    /// STR-11 · Zusatz für Maßangaben, leer ohne Drehung.
+    pub(crate) fn drehtext(&self) -> String {
+        if self.profildrehung == 0. {
+            String::new()
+        } else {
+            format!(" · um {:.1}° gedreht", self.profildrehung).replace('.', ",")
+        }
+    }
+    /// STR-11 · PLAN dreht nur Stützen. Trägernachweise setzen Lasten in der
+    /// Stegebene voraus, deshalb bleibt die Drehung lotrechten Stäben vorbehalten.
+    fn drehung_pruefen(&self) -> R<()> {
+        if self.profildrehung == 0. {
+            return Ok(());
+        }
+        let lotrecht = self.punkte.is_some_and(|[a, b]| {
+            let [x, y, z] = minus(b, a);
+            x.hypot(y) <= 1e-6 * z.abs()
+        });
+        if !self.profildrehung.is_finite()
+            || self.profildrehung.abs() > 180.
+            || self.flaeche
+            || self.bogen.is_some()
+            || !lotrecht
+        {
+            return Err(format!(
+                "{} · Profildrehung bis 180° nur für lotrechte, gerade Stäbe",
+                self.id
+            ));
+        }
+        Ok(())
+    }
     pub fn grenzen(&self) -> Option<[Punkt; 2]> {
         if self.kontur.is_empty() {
             return self.punkte;
@@ -347,6 +391,7 @@ impl System {
             }
             // STR-11 · Ein Walzprofil aus PLAN nie als Vollrechteck rechnen.
             k.stahlprofil = q.querschnitt.as_ref().and_then(|q| q.stahlprofil());
+            k.profildrehung = q.querschnitt.as_ref().map_or(0., |q| q.drehung);
             for l in &q.lasten {
                 let f = match l.betrag {
                     Lastwert::PunktKn(_) => {
@@ -378,6 +423,7 @@ impl System {
             if k.gesperrt {
                 continue;
             }
+            let fragen = crate::vorgabe::fragen(k); // STR-17
             if let Some(i) = p.index(&k.id) {
                 let t = &p.teile[i];
                 if k.rolle == Rolle::Offen {
@@ -500,6 +546,7 @@ impl System {
                         .push_str(" Zentriert vorgeschlagen. Achslage prüfen.");
                 }
             }
+            crate::vorgabe::fragen_halten(&fragen, k); // STR-17
         }
         if self.lager.is_empty() && self.linienlager.is_empty() && self.auflagerflaechen.is_empty()
         {
@@ -557,15 +604,17 @@ impl System {
         if id.is_empty() {
             return Ok(fest);
         }
-        if p.pfad.is_none()
-            || p.bezug.beispiel
+        if !p.aus_plan()
             || id != id.trim()
             || id.len() > 255
             || id.chars().any(char::is_control)
             || fest.is_some_and(|s| s != id)
             || p.modell.as_deref().is_some_and(|s| s != id)
         {
-            return Err("Die lokale Modellkennung muss zur geöffneten PLAN-Datei und zum verknüpften Auftrag passen.".into());
+            return Err(
+                "Die lokale Modellkennung muss zum PLAN-Modell und zum verknüpften Auftrag passen."
+                    .into(),
+            );
         }
         Ok(Some(id))
     }
@@ -580,6 +629,10 @@ impl System {
     }
     pub fn netz(&self, p: &Plan) -> R<Netz> {
         self.modell(p, None)?;
+        self.teile.iter().try_for_each(Körper::drehung_pruefen)?;
+        if let Some(a) = &self.lastansatz {
+            a.pruefen(self, p)?;
+        }
         if let Some(q) = &self.netzfolge {
             q.pruefen(self)?;
         }
@@ -863,6 +916,21 @@ impl System {
         }
         Ok(())
     }
+    /// Zulässige Fälle einschließlich Kombinationen. Über `DIREKT` hinaus
+    /// wird überlagert, und das nur ohne jedes nichtlineare Verhalten.
+    pub(crate) fn fallgrenze(&self) -> usize {
+        if self.iteration.is_some()
+            || self.teile.iter().any(|t| t.verhalten.is_some())
+            || self
+                .lager
+                .iter()
+                .any(|l| l.kontakt.is_some_and(|k| k != [0; 3]))
+        {
+            crate::fem::DIREKT
+        } else {
+            crate::fem::UEBERLAGERT
+        }
+    }
     pub(crate) fn linear(&self, p: &Plan, orte: &[[Punkt; 2]]) -> R<Netz> {
         if self.teile.len() > 25000 || self.lasten.len() > 4096 || self.lager.len() > 6000 {
             return Err("Modell überschreitet die Kapazität des lokalen Solvers.".into());
@@ -920,8 +988,25 @@ impl System {
             }
             m.faelle.push(k.name.clone());
         }
-        if m.faelle.len() > 512 {
-            return Err("Höchstens 512 Lastfälle einschließlich Kombinationen".into());
+        let grenze = self.fallgrenze();
+        if m.faelle.len() > grenze {
+            return Err(format!(
+                "Höchstens {grenze} Lastfälle einschließlich Kombinationen"
+            ));
+        }
+        if m.faelle.len() > crate::fem::DIREKT {
+            m.faktoren = self
+                .kombinationen
+                .iter()
+                .map(|k| {
+                    basis
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, b)| Some((i, *k.faktoren.get(b)?)))
+                        .filter(|(_, w)| *w != 0.)
+                        .collect()
+                })
+                .collect();
         }
         let mut anker: Vec<_> = orte.iter().flatten().copied().collect();
         let mut ringe = BTreeMap::new();
@@ -978,6 +1063,9 @@ impl System {
             }
             m.material
                 .insert(t.id.clone(), [t.e_gpa * 1e6, t.nu.unwrap()]);
+            if t.profildrehung != 0. {
+                m.profildrehung.insert(t.id.clone(), t.profildrehung);
+            }
             if !t.flaeche && (!t.kontur.is_empty() || !t.aussparungen.is_empty()) {
                 return Err(format!("{} · Flächenränder an Stabachse", t.id));
             }
@@ -1056,7 +1144,7 @@ impl System {
                         t.id
                     ));
                 }
-                achsen.insert(&t.id, crate::stabschnitt::achsen(d));
+                achsen.insert(&t.id, t.stabachsen(d));
                 let mut schnitt = vec![0., 1.];
                 {
                     schnitt.extend(
@@ -1233,6 +1321,9 @@ impl System {
                         return Err(format!("Mehr als {grenze} Knotenlastanteile einschließlich Kombinationen. Laststellungen und Netzumfang prüfen."));
                     }
                     m.lasten.push((i, j, f, fall));
+                    if !m.faktoren.is_empty() {
+                        continue;
+                    }
                     for (k, c) in self.kombinationen.iter().enumerate() {
                         if let Some(r) = c.faktoren.get(&l.fall) {
                             if m.lasten.len() >= grenze {
@@ -1553,6 +1644,9 @@ impl System {
                         if k.wichte != alt.wichte {
                             t.wichte = k.wichte;
                         }
+                        // STR-17: Vermerke und offene Fragen aus PLAN.
+                        t.vorgaben = k.vorgaben.clone();
+                        crate::vorgabe::fragen_halten(&crate::vorgabe::fragen(k), t);
                     }
                     s.teile[j].offen.push_str(
                         " Geänderte Quelle · Geometrie, Lasten und Anschluss abgleichen.",
@@ -1583,6 +1677,7 @@ impl System {
                 ));
             }
         }
+        crate::lastansatz::fortschreiben(self, &mut s);
         s
     }
 }

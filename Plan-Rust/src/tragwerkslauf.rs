@@ -17,7 +17,7 @@ mod annahmen;
 mod ansicht;
 mod fenster;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests; // STR-13: Referenzhaus auch für den Tragwerksstand
 
 pub(crate) use annahmen::{Annahmen, Land};
 pub(crate) use fenster::Fenster;
@@ -91,12 +91,17 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
 /// Vergleicht die Bauteile in PLAN mit denen im Kern. Stützen, Träger, freie
 /// Decken und Teilgeschosse gehören zum Lastabtrag. Fehlen sie, wird nicht
 /// gerechnet. Fehlende Dächer und Baukörper nennt das Ergebnis.
+///
+/// STR-14 · Freie Platten, Dachflächen und Kellerwände liest der Kern seit
+/// STR-11 mit. Der Probelauf setzt sie weiterhin nicht an. Sie zählen deshalb
+/// nicht als enthalten.
 fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
+    use crate::baukoerper::Kind;
     use crate::tragangaben::{bauteile, Ziel};
     let mut fehlt = Vec::new();
     let mut offen = Vec::new();
     for t in bauteile(doc, book) {
-        if p.index(&t.key).is_some() {
+        if p.index(&t.key).is_some_and(|i| !p.teile[i].frei()) {
             continue;
         }
         match t.ziel {
@@ -104,6 +109,13 @@ fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
             _ => fehlt.push(t.titel),
         }
     }
+    // Kellerkästen stehen nicht in der Liste der Tragangaben.
+    let keller = book.volumes.bodies.iter();
+    offen.extend(
+        keller
+            .filter(|k| k.kind == Kind::Basement)
+            .map(|k| k.label.clone()),
+    );
     if !book.teilebenen.is_empty() {
         fehlt.push("Galerien und Zwischenebenen".into());
     }

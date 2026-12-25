@@ -74,6 +74,10 @@ pub struct Netz {
     /// bleiben auch bei einem Teilkontakt die der ursprünglichen Schale.
     pub(crate) polster: Vec<crate::polster::Feld>,
     pub lasten: Vec<(usize, usize, f64, usize)>,
+    /// Nur oberhalb von `DIREKT` Fällen bei linearer Rechnung belegt, je
+    /// Kombination die Basisfälle mit Faktor. `lasten` enthält dann allein
+    /// die Basisfälle, Streckenlasten stehen weiterhin für alle Fälle bereit.
+    pub(crate) faktoren: Vec<Vec<(usize, f64)>>,
     /// Resultierende jeder Eingabezeile im globalen Nullpunkt, kN / kNm.
     pub(crate) eingabezeilen: Vec<[f64; 6]>,
     pub(crate) sonderlasten: std::collections::BTreeMap<usize, [f64; 6]>,
@@ -86,6 +90,9 @@ pub struct Netz {
     /// [A, Iy, Iz, J, G] in m², m⁴ und kN/m². Ohne Eintrag gilt das
     /// isotrope Vollrechteck mit den im Element gespeicherten Abmessungen.
     pub querschnitte: HashMap<String, [f64; 5]>,
+    /// STR-11 · Drehung des Querschnitts um die Stabachse in Grad. Ohne
+    /// Eintrag gelten die Achsen aus der Stabrichtung.
+    pub profildrehung: HashMap<String, f64>,
     pub frei: HashMap<usize, [bool; 2]>,
     pub fix: HashMap<usize, [bool; 6]>,
     pub federn: HashMap<usize, [f64; 6]>,
@@ -97,6 +104,14 @@ impl Netz {
     }
     pub fn basis(&self, i: usize, id: &str) -> Option<&[Punkt; 3]> {
         self.segmentbasis.get(&i).or_else(|| self.rahmen.get(id))
+    }
+    /// STR-11 · Lokale Achsen des Stabelements samt Profildrehung.
+    pub fn stabachsen(&self, i: usize) -> [Punkt; 3] {
+        let (a, b, _, _, id) = &self.staebe[i];
+        crate::stabschnitt::gedreht(
+            abzug(self.punkte[*b], self.punkte[*a]),
+            self.profildrehung.get(id).copied().unwrap_or_default(),
+        )
     }
     pub fn bezug(&self, i: usize) -> String {
         let ids: BTreeSet<_> = self

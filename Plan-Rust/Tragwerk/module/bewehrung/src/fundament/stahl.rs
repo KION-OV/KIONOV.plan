@@ -86,14 +86,46 @@ fn achsen(f: &Fundament) -> [f64; 4] {
     }
     achsen
 }
+/// Kleinster Biegerollendurchmesser für Haken nach Tabelle 8.1.
+pub(super) fn dorn(phi: f64) -> f64 {
+    phi * if phi <= 16. { 4. } else { 7. }
+}
+/// Gerades Ende hinter dem Winkelhaken in Stabdurchmessern.
+pub(super) const HAKENENDE: f64 = 5.;
+/// Mittellinie mit Winkelhaken nach oben an beiden Enden, als Wege längs des
+/// Stabs und Höhen über der Sohle. Dazu die Länge der Mittellinie.
+fn winkelhaken(l: &Raster) -> (Vec<P>, f64) {
+    let r = (dorn(l.phi) + l.phi) / 2.;
+    let gerade = HAKENENDE * l.phi;
+    let (links, rechts) = (l.start + l.phi / 2., l.ende - l.phi / 2.);
+    let zm = l.achse_mm + r;
+    let mut p = vec![[links, zm + gerade]];
+    for (mitte, ab) in [(links + r, PI), (rechts - r, 1.5 * PI)] {
+        for j in 0..=8 {
+            let t = ab + PI / 2. * f64::from(j) / 8.;
+            p.push([mitte + r * t.cos(), zm + r * t.sin()]);
+        }
+    }
+    p.push([rechts, zm + gerade]);
+    (p, rechts - links - 2. * r + PI * r + 2. * gerade)
+}
 fn raster(f: &Fundament, i: usize, achse: f64) -> R<Raster> {
     let l = &f.lagen[i];
     let a = i % 2;
     let b = a ^ 1;
     let start = -f.b[a] / 2. + f.deck[2 + 2 * a];
     let ende = f.b[a] / 2. - f.deck[3 + 2 * a];
-    let unten = -f.b[b] / 2. + f.deck[2 + 2 * b] + l.phi / 2.;
-    let oben = f.b[b] / 2. - f.deck[3 + 2 * b] - l.phi / 2.;
+    // Der äußerste Querstab der oberen der beiden unteren Lagen liegt innen am
+    // Bogen der Endhaken, die von der unteren Lage hochgehen.
+    let aussen = usize::from(f.y_aussen[0]);
+    let rand = if f.endhaken && i < 2 && i != aussen {
+        let phi = f.lagen[aussen].phi;
+        (l.phi / 2.).max(phi + dorn(phi) / 2.)
+    } else {
+        l.phi / 2.
+    };
+    let unten = -f.b[b] / 2. + f.deck[2 + 2 * b] + rand;
+    let oben = f.b[b] / 2. - f.deck[3 + 2 * b] - rand;
     pruefe(
         ende > start && oben > unten && achse < f.h / 2.,
         format!("{} · Die Stäbe passen nicht in das Fundament.", LAGEN[i]),
@@ -197,23 +229,41 @@ impl Fundament {
                 p.fehler
                     .push(format!("{name} · Querbewehrungsanteil nicht erreicht."))
             }
-            let pos = position(
-                i + 1,
-                name,
-                l.phi,
-                l.quer_mm.len(),
-                l.ende - l.start,
-                self.dichte,
-            );
+            let haken = self.endhaken && i < 2;
+            let (linie, laenge) = if haken {
+                winkelhaken(l)
+            } else {
+                let z = l.achse_mm;
+                (vec![[l.start, z], [l.ende, z]], l.ende - l.start)
+            };
+            let mut pos = position(i + 1, name, l.phi, l.quer_mm.len(), laenge, self.dichte);
+            if haken {
+                pos.dorn_mm = Some(dorn(l.phi));
+                pos.haken_mm = Some(HAKENENDE * l.phi);
+                let frei = self.h
+                    - self.deck[1]
+                    - self.lagen[2].phi
+                    - self.lagen[3].phi
+                    - self.ringe.iter().map(|r| r.phi).fold(0., f64::max);
+                if linie[0][1] + licht > frei
+                    || l.ende - l.start < 2. * (dorn(l.phi) + 2. * l.phi)
+                {
+                    p.fehler.push(format!(
+                        "{name} · Endhaken passt nicht unter das obere Netz oder in die Stablänge."
+                    ))
+                }
+            }
             for (j, &quer) in l.quer_mm.iter().enumerate() {
-                let punkt = |x| {
-                    if i % 2 == 0 {
-                        [x, quer, l.achse_mm]
-                    } else {
-                        [quer, x, l.achse_mm]
-                    }
-                };
-                let lokal_mm = vec![punkt(l.start), punkt(l.ende)];
+                let lokal_mm: Vec<Ort> = linie
+                    .iter()
+                    .map(|&[x, z]| {
+                        if i % 2 == 0 {
+                            [x, quer, z]
+                        } else {
+                            [quer, x, z]
+                        }
+                    })
+                    .collect();
                 let modell_m = lokal_mm.iter().map(|&x| welt(self, x)).collect();
                 p.staebe.push(Stab {
                     pos: pos.pos,

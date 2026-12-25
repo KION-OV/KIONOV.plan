@@ -664,7 +664,7 @@ impl Sicht {
             ui.small("Klicke in die Skizze, um den ersten Lastmittelpunkt festzulegen. Das Raster prüft nur die gewählten Lagen. Kritische Zwischenlagen und den lokalen Lastabtrag separat beurteilen.");
             let z=&mut self.muster;
             let positionen=||self.reihe.as_ref().and_then(|(a,v)|(*a==hash(&(&self.rasterstand,&*z,&*b,&s.stand(p)))).then_some(v)).and_then(|r|r.as_ref().ok()).map(|g|g.zulaessig.as_slice()).unwrap_or_default();
-            if let Some(q)=super::sicht::raum::grundriss(ui,&r,s,p.pfad.is_some(),positionen()){z.start=q}
+            if let Some(q)=super::sicht::raum::grundriss(ui,&r,s,p.aus_plan(),positionen()){z.start=q}
             for (j,a) in ["x","y"].into_iter().enumerate(){
                 ui.push_id(j,|ui|{
                     zahl(ui,&format!("Start {a}"),&mut z.start[j]," m");

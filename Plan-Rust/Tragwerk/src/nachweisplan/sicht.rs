@@ -15,8 +15,11 @@ pub(crate) struct Sicht {
     vorlage: String,
     vorschau: Option<(String, String, usize, String)>,
     meldung: String,
+    pub(super) bemessung: super::bemessung::Bemessung,
 }
 pub(crate) enum Ziel {
+    /// Nummer des Lastfalls im Gebäudelauf.
+    Fall(usize),
     Fach(usize, Option<usize>),
     Ort(Sprung),
 }
@@ -222,6 +225,9 @@ fn feld(ui: &mut Ui, a: &Auswertung, run: &str, gruppe: &mut String) -> Option<S
 }
 
 impl Sicht {
+    pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
+        self.bemessung.im_modell = im_modell;
+    }
     fn uebertragen(
         &mut self,
         ui: &mut Ui,
@@ -324,6 +330,7 @@ impl Sicht {
         if !self.meldung.is_empty() {
             ui.colored_label(RED, &self.meldung);
         }
+        self.bemessung.kopf(ui, p, s, run, &grund, e);
         let mut sprung = None;
         let f = crate::nachweise::liste(s);
         let liste = self.liste.as_ref().map(|(_, q)| q);
@@ -380,6 +387,8 @@ impl Sicht {
             );
             ui.checkbox(&mut self.nur_offene, "Mit Handlungsbedarf");
         });
+        self.bemessung.filterleiste(ui, s, run, &grund);
+        let bemessen = self.bemessung.gueltig(s, run, &grund);
         let text = self.filter.trim().to_lowercase();
         let ergebnisse = liste
             .into_iter()
@@ -405,32 +414,71 @@ impl Sicht {
                 if self.nur_offene && st == "Rechenwerte" {
                     return None;
                 }
-                let label = format!("{} · {} · {} · {st}", t.id, t.geschoss, t.material);
+                if !self.bemessung.sichtbar(bemessen, &t.id) {
+                    return None;
+                }
+                let mut label = format!("{} · {} · {} · {st}", t.id, t.geschoss, t.material);
+                if let Some(x) = super::bemessung::Bemessung::zusatz(bemessen, s, &t.id) {
+                    label.push('\n');
+                    label.push_str(&x);
+                }
                 text.split_whitespace()
                     .all(|q| label.to_lowercase().contains(q))
                     .then_some((t, label))
             })
             .collect::<Vec<_>>();
         ui.small(format!("{} Bauteile im Filter", zeilen.len()));
+        let mut umschalten = None;
         ScrollArea::vertical()
             .id_salt("pruefplan_liste")
-            .max_height(172.)
+            .max_height(if bemessen.is_some() { 320. } else { 172. })
             .show(ui, |ui| {
                 for (t, label) in &zeilen {
-                    if ui
-                        .selectable_label(wahl.as_ref() == Some(&t.id), label)
-                        .clicked()
-                    {
-                        *wahl = Some(t.id.clone());
-                    }
+                    let mut zeile = |ui: &mut Ui| {
+                        if ui
+                            .selectable_label(wahl.as_ref() == Some(&t.id), label)
+                            .clicked()
+                        {
+                            *wahl = Some(t.id.clone());
+                        }
+                    };
+                    let Some(mut an) = self.bemessung.haken(bemessen, &t.id) else {
+                        zeile(ui);
+                        continue;
+                    };
+                    ui.horizontal_top(|ui| {
+                        let haken = ui
+                            .checkbox(&mut an, "")
+                            .on_hover_text(format!("{} für die Annahme auswählen", t.id));
+                        if haken.changed() {
+                            umschalten = Some(t.id.clone());
+                        }
+                        ui.vertical(zeile);
+                    });
                 }
             });
-        let Some((t, _)) = zeilen.iter().find(|(t, _)| wahl.as_ref() == Some(&t.id)) else {
+        let sichtbar: Vec<String> = zeilen.into_iter().map(|(t, _)| t.id.clone()).collect();
+        if let Some(id) = umschalten {
+            self.bemessung.umschalten(&id);
+        }
+        if self.bemessung.sammlung(ui, p, s, run, &grund, &sichtbar) {
+            self.liste = None;
+            return sprung;
+        }
+        let Some(t) = s
+            .system
+            .teile
+            .iter()
+            .find(|t| wahl.as_ref() == Some(&t.id) && sichtbar.contains(&t.id))
+        else {
             return sprung;
         };
         let id = t.id.clone();
         ui.separator();
         ui.strong(format!("{} · {}", t.id, t.material));
+        if let Some(z) = self.bemessung.detail(ui, p, s, run, &grund, &id, e) {
+            sprung = Some(z);
+        }
         let mut entfernen = false;
         if let Some(q) = s.pruefplan.get_mut(&id) {
             ui.collapsing("Aufgabe und Nachweisumfang", |ui| {

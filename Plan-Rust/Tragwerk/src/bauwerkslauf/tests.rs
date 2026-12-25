@@ -244,8 +244,8 @@ fn bemessung_und_feldweg_aus_demselben_gebaeudelauf() {
         )
         .unwrap(),
         teile,
-        m,
-        l,
+        m: m.into(),
+        l: l.into(),
         schnitte,
         vergleich: Some(vergleich),
         beben: None,

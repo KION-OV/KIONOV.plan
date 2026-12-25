@@ -6,7 +6,7 @@ use crate::{
     plan::Plan,
     system::{Lager, Last},
 };
-fn probe(at: bool) -> (Plan, System, Eingabe) {
+pub(crate) fn probe(at: bool) -> (Plan, System, Eingabe) {
     let land = if at { "AT" } else { "DE" }.to_owned();
     let region = if at { "Tirol" } else { "Bayern" }.to_owned();
     let id = format!("struct-local-ec4-{land}");
@@ -306,4 +306,21 @@ fn verbundfeld() {
             );
         }
     }
+}
+#[test]
+fn gedrehtes_profil_bleibt_gesperrt() {
+    let (p, mut s, mut e) = probe(false);
+    // Liegend lässt schon das Netz keine Drehung zu.
+    s.teile[0].profildrehung = 90.;
+    assert!(s.netz(&p).err().unwrap().contains("lotrechte"));
+    // Lotrecht rechnet das Netz, der Verbundnachweis lehnt die Lage ab.
+    let (a, b) = (s.teile[0].punkte.unwrap()[0], s.teile[0].punkte.unwrap()[1]);
+    let l = fem::norm(crate::system::minus(b, a));
+    s.teile[0].punkte = Some([[0.; 3], [0., 0., l]]);
+    e.traeger[0].stand = e.traeger[0].key(&e, &s.bestaetigt);
+    let fehler = e.traeger[0]
+        .rechnen(&e, &s, &s.bestaetigt, None)
+        .err()
+        .unwrap();
+    assert!(fehler.contains("Horizontaler Einfeldträger"), "{fehler}");
 }

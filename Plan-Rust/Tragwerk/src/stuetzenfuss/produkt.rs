@@ -3,7 +3,8 @@ use super::*;
 
 pub(super) const HPM: &str =
     "PEIKKO HPM L · ETA-02/0006 vom 07.08.2026 · A2 bis A4, B1 bis B3, C1 und C2";
-const URL: &str = "https://www.dibt.de/pdf_storage/2026/ETA-02%210006%288.06.01-273%2126%29.pdf";
+pub(super) const URL: &str =
+    "https://www.dibt.de/pdf_storage/2026/ETA-02%210006%288.06.01-273%2126%29.pdf";
 pub(super) fn quellen(s: &System) -> Value {
     let de = s.norm.as_ref().is_some_and(|n| n.country == "DE");
     json!({

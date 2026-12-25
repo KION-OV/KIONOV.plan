@@ -73,7 +73,7 @@ fn von_der_antwort_bis_zur_ruecknahme() {
             stand: |p| {
                 (
                     p.book.tragangaben.clone(),
-                    p.tragwerksagent.vorschlaege.clone(),
+                    p.book.tragwerksstand.annahmen.clone(),
                 )
             },
         },
@@ -106,7 +106,7 @@ fn quelle_entscheidet_ueber_das_ziel() {
         p.book.tragangaben.zu(&b).is_none(),
         "Annahme ist kein Beleg"
     );
-    let liste = &p.tragwerksagent.vorschlaege.liste;
+    let liste = &p.book.tragwerksstand.annahmen.liste;
     assert_eq!(liste.len(), 1);
     assert_eq!(liste[0].bauteil, b);
     assert!(liste[0].quelle.is_none());
@@ -130,11 +130,11 @@ fn quelle_entscheidet_ueber_das_ziel() {
         &auftrag(&[eines(&b, "tragfunktion", json!("tragend"), None, true)]),
     );
     p.fach_uebernehmen().unwrap();
-    assert!(p.tragwerksagent.vorschlaege.liste.is_empty());
+    assert!(p.book.tragwerksstand.annahmen.liste.is_empty());
     assert!(p.book.tragangaben.zu(&b).unwrap().tragend);
     // Die Rücknahme bringt beides zurück.
     p.fach_zuruecknehmen().unwrap();
-    assert_eq!(p.tragwerksagent.vorschlaege.liste.len(), 1);
+    assert_eq!(p.book.tragwerksstand.annahmen.liste.len(), 1);
     assert!(p.book.tragangaben.zu(&b).is_none());
     assert!(p.book.tragangaben.zu(&a).is_some());
 }
@@ -317,7 +317,7 @@ fn einzeln_uebernehmen_und_zuruecknehmen() {
         p.book.tragangaben == vorher,
         "Nicht gewählt, nicht geändert"
     );
-    assert_eq!(p.tragwerksagent.vorschlaege.liste.len(), 1);
+    assert_eq!(p.book.tragwerksstand.annahmen.liste.len(), 1);
     // Die Karte zeigt nur noch das Übernommene.
     let k = letzte_karte(&p).unwrap();
     assert_eq!((k.zustand, k.zeilen.len()), (Zustand::Angenommen, 1));
@@ -328,7 +328,7 @@ fn einzeln_uebernehmen_und_zuruecknehmen() {
     assert!(!f.unsicher.iter().any(|t| t.contains(QUELLE)));
 
     p.fach_zuruecknehmen().unwrap();
-    assert!(p.tragwerksagent.vorschlaege.liste.is_empty());
+    assert!(p.book.tragwerksstand.annahmen.liste.is_empty());
     assert!(letzte_karte(&p).unwrap().fach.as_ref().unwrap().zurueck);
     // Die Auswahl selbst verlangt genau eine Angabe je Vorschlag.
     let text = auftrag(&[eines(&a, "material", json!("C24"), None, false)]).to_string();
@@ -347,7 +347,7 @@ fn geaendertes_bauteil_macht_die_eingabe_ungueltig() {
     weiterzeichnen(&mut p);
     let gilt = |p: &Plan| {
         let da = eingabe::teile(&p.doc, &p.book);
-        let liste = &p.tragwerksagent.vorschlaege.liste;
+        let liste = &p.book.tragwerksstand.annahmen.liste;
         liste.iter().filter(|e| e.gilt(&da)).count()
     };
     assert_eq!(gilt(&p), 2);
@@ -374,7 +374,7 @@ fn geaendertes_bauteil_macht_die_eingabe_ungueltig() {
     assert!(f.unsicher.iter().any(|t| t.contains("entfallen: 1")));
     p.fach_uebernehmen().unwrap();
     assert_eq!(gilt(&p), 2);
-    assert_eq!(p.tragwerksagent.vorschlaege.liste.len(), 2);
+    assert_eq!(p.book.tragwerksstand.annahmen.liste.len(), 2);
 }
 
 /// Eine Antwort zu einem alten Stand erreicht keine Karte.
@@ -394,7 +394,7 @@ fn geaendertes_modell_waehrend_der_anfrage() {
     assert!(e.text.contains("geändert"), "{}", e.text);
     assert!(letzte_karte(&p).is_none());
     assert!(p.book.tragangaben.is_empty());
-    assert!(p.tragwerksagent.vorschlaege.liste.is_empty());
+    assert!(p.book.tragwerksstand.annahmen.liste.is_empty());
 }
 
 #[test]
@@ -449,7 +449,8 @@ fn anleitung_und_pruefung_passen_zusammen() {
     assert_eq!(SAMMLUNG.fach, FACHAUFTRAG.name);
 }
 
-/// STR-13 kann den Typ unverändert im Projekt speichern.
+/// STR-13: Annahmen liegen im Projekt, bleiben als solche erkennbar und
+/// ändern das Modell des Tragwerks nicht.
 #[test]
 fn vorschlaege_ueberstehen_speichern() {
     let mut p = plan();
@@ -462,11 +463,76 @@ fn vorschlaege_ueberstehen_speichern() {
         ]),
     );
     p.fach_uebernehmen().unwrap();
-    let v = &p.tragwerksagent.vorschlaege;
-    let text = serde_json::to_string(v).unwrap();
-    let zurueck: super::Tragwerksvorschlaege = serde_json::from_str(&text).unwrap();
-    assert!(zurueck == *v && zurueck.liste.len() == 2);
+    let v = p.book.tragwerksstand.annahmen.clone();
+    assert_eq!(v.liste.len(), 2);
+    let mut ohne = p.book.clone();
+    ohne.tragwerksstand = Default::default();
+    let digest = |b: &Book| {
+        crate::modellkern::tragwerksabbild(&p.doc, b)
+            .unwrap()
+            .digest
+    };
+    assert_eq!(digest(&p.book), digest(&ohne));
+
+    let name = format!("STR-13-Annahmen-{}.kplan", crate::ausgabe::uid());
+    let datei = std::env::temp_dir().join(name);
+    crate::modellkern::save(&datei, &p.doc, &p.book, None).unwrap();
+    let geladen = crate::modellkern::load(&datei);
+    let _ = std::fs::remove_file(&datei);
+    let (doc, book, _) = geladen.unwrap();
+    assert!(book.tragwerksstand.annahmen == v);
+    let liste = super::annahmen(&doc, &book);
+    assert!(liste.iter().all(|a| a.gilt));
+    let offen = liste.iter().filter(|a| a.herkunft == "Annahme ohne Quelle");
+    assert_eq!(offen.count(), 1);
+    // Unvollständige Angaben gehören in kein Projekt.
+    let mut leer = v.clone();
+    leer.liste[0].bauteil.clear();
+    assert!(v.pruefe().is_ok() && leer.pruefe().is_err());
     // Ein anderes Projekt beginnt ohne diese Eingaben.
     p.load_project(crate::beispiel::haus(), Book::default(), "Anderes Projekt");
-    assert!(p.tragwerksagent.vorschlaege.liste.is_empty());
+    assert!(p.book.tragwerksstand.annahmen.liste.is_empty());
+}
+
+/// Eine Annahme zu einem Bauteil, auf dem gewöhnlichen Weg übernommen.
+pub(crate) fn annehmen(p: &mut Plan, teil: &str, angabe: &str, wert: Value) {
+    einfuegen(p, &auftrag(&[eines(teil, angabe, wert, None, false)]));
+    p.fach_uebernehmen().unwrap();
+}
+
+/// Das Tragwerk bekommt genau das Übernommene, mit Herkunft und Gültigkeit.
+#[test]
+fn uebernommenes_geht_als_vorgabe_ins_tragwerk() {
+    use tragwerk::Angabe;
+    let mut p = plan();
+    let [a, b] = waende(&p);
+    assert!(super::vorgaben(&p.doc, &p.book).is_empty());
+    einfuegen(
+        &mut p,
+        &auftrag(&[
+            eines(&a, "material", json!("C25/30"), None, true),
+            eines(&b, "lagerung", json!("eingespannt"), None, false),
+            eines(&b, "tragfunktion", json!("nicht tragend"), None, false),
+        ]),
+    );
+    p.fach_uebernehmen().unwrap();
+    let v = super::vorgaben(&p.doc, &p.book);
+    assert_eq!(v.len(), 3);
+    assert!(v.iter().all(|v| v.gilt && !v.begruendung.is_empty()));
+    let zu = |k: &str, g: Angabe| v.iter().find(|v| v.bauteil == k && v.angabe == g);
+    let m = zu(&a, Angabe::Material("C25/30".into())).unwrap();
+    assert!(m.quelle.as_ref().unwrap().contains(QUELLE));
+    assert!(zu(&b, Angabe::Gelenkig(false)).unwrap().quelle.is_none());
+    assert!(zu(&b, Angabe::Tragfunktion(false)).is_some());
+
+    // Nach einer Änderung der Wand gilt nur noch die andere Angabe.
+    let mut d = p.doc.clone();
+    let i = d
+        .items
+        .iter()
+        .position(|i| crate::tragangaben::wand(&p.book, i.id) == a)
+        .unwrap();
+    d.items[i].thick += 0.05;
+    let v = super::vorgaben(&d, &p.book);
+    assert!(v.iter().all(|v| v.gilt == (v.bauteil == b)));
 }

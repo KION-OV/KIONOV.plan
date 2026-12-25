@@ -3,7 +3,7 @@
 //! einzeln oder gesammelt übernehmen.
 use super::{
     eingabe::{self, Teil, Vorschlag, Wert, ANGABEN, MAX_VORSCHLAEGE},
-    speicher::{anwenden, herkunft, Folge, Schritt},
+    speicher::{anwenden, herkunft, Folge},
     R,
 };
 use crate::{
@@ -13,10 +13,6 @@ use crate::{
     app::Plan,
 };
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
-
-/// So viele Übernahmen lassen sich höchstens zurückverfolgen.
-const MAX_SCHRITTE: usize = 50;
 
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "tragwerksangaben",
@@ -27,8 +23,8 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     auszug,
     vorschau,
     ausfuehren,
-    stand: Some(stand),
-    ruecknahme: Ruecknahme::Eigen(zuruecknehmen),
+    stand: None,
+    ruecknahme: Ruecknahme::Verlauf,
 };
 
 pub(in crate::agent) static SAMMLUNG: Sammlung = Sammlung {
@@ -95,8 +91,9 @@ fn auszug(p: &Plan) -> R<Value> {
             v["tragend_geplant"] = json!(true);
         }
         let schon: Vec<_> = p
-            .tragwerksagent
-            .vorschlaege
+            .book
+            .tragwerksstand
+            .annahmen
             .liste
             .iter()
             .filter(|e| e.bauteil == t.key)
@@ -108,17 +105,6 @@ fn auszug(p: &Plan) -> R<Value> {
         v
     });
     Ok(json!({"laengen": "m", "bauteile": liste(bauteile, LISTE_BYTES)}))
-}
-
-/// Übernommene Vorschläge liegen außerhalb des Projekts. Ändern sie sich,
-/// gilt eine offene Vorschau nicht mehr.
-fn stand(p: &Plan) -> R<String> {
-    let v = serde_json::to_vec(&p.tragwerksagent.vorschlaege).map_err(|e| e.to_string())?;
-    Ok(Sha256::digest(&v)
-        .iter()
-        .take(8)
-        .map(|b| format!("{b:02x}"))
-        .collect())
 }
 
 /// Fachteil mit den gewählten Vorschlägen.
@@ -139,7 +125,7 @@ fn auswahl(text: &str, gewaehlt: &[bool]) -> R<String> {
 fn pruefen(p: &Plan, text: &str) -> R<(Vec<Teil>, Vec<Vorschlag>, Folge)> {
     let da = eingabe::teile(&p.doc, &p.book);
     let liste = eingabe::lesen(&da, text)?;
-    let folge = anwenden(&p.doc, &p.book, &p.tragwerksagent.vorschlaege, &da, &liste)?;
+    let folge = anwenden(&p.doc, &p.book, &da, &liste)?;
     Ok((da, liste, folge))
 }
 
@@ -149,7 +135,7 @@ fn bisher(p: &Plan, da: &[Teil], t: &Teil, w: &Wert) -> Option<String> {
         let wert = Wert::Tragfunktion(a.tragend).text();
         return Some(format!("{wert} · Quelle: {}, {}", a.quelle, a.stand));
     }
-    let e = p.tragwerksagent.vorschlaege.zu(&t.key, w)?;
+    let e = p.book.tragwerksstand.annahmen.zu(&t.key, w)?;
     let alt = if e.gilt(da) {
         ""
     } else {
@@ -200,12 +186,6 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
             vorschlaege.len()
         ));
     }
-    if folge.sitzung > 0 {
-        v.unsicher.push(format!(
-            "Noch nicht im Projekt gespeichert, nur bis zum Schließen verfügbar: {} Eingaben für das Tragwerk.",
-            folge.sitzung
-        ));
-    }
     if folge.veraltet > 0 {
         v.unsicher.push(format!(
             "Frühere Eingaben zu geänderten oder entfernten Bauteilen entfallen: {}.",
@@ -215,49 +195,15 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     Ok(v)
 }
 
+/// Belegtes und Annahmen gehen als ein Schritt in das Projekt. STR-13.
 fn ausfuehren(p: &mut Plan, text: &str) -> R<String> {
     let (_, _, folge) = pruefen(p, text)?;
-    let projekt = folge.tragangaben != p.book.tragangaben;
-    if projekt {
-        let mut buch = p.book.clone();
-        buch.tragangaben = folge.tragangaben;
-        p.try_commit_all(p.doc.clone(), buch, false)?;
-    }
-    let revision = p.revision.current();
-    let agent = &mut p.tragwerksagent;
-    let vorher = std::mem::replace(&mut agent.vorschlaege, folge.vorschlaege);
-    agent.schritte.push(Schritt {
-        vorher,
-        nachher: agent.vorschlaege.clone(),
-        revision,
-        projekt,
-    });
-    if agent.schritte.len() > MAX_SCHRITTE {
-        agent.schritte.remove(0);
-    }
+    let mut buch = p.book.clone();
+    buch.tragangaben = folge.tragangaben;
+    buch.tragwerksstand.annahmen = folge.vorschlaege;
+    p.try_commit_all(p.doc.clone(), buch, false)?;
     Ok(format!(
         "Übernommen. Belegte Tragangaben im Projekt: {}. Weitere Eingaben für das Tragwerk: {}. Gerechnet oder freigegeben wurde nichts.",
-        folge.belegt, folge.sitzung
+        folge.belegt, folge.eingaben
     ))
-}
-
-/// Stellt den Stand vor der Übernahme her, im Projekt und bei den Eingaben.
-fn zuruecknehmen(p: &mut Plan) -> R<()> {
-    let revision = p.revision.current();
-    let agent = &p.tragwerksagent;
-    let (vorher, projekt) = agent
-        .schritte
-        .iter()
-        .rev()
-        .find(|s| s.revision == revision && s.nachher == agent.vorschlaege)
-        .map(|s| (s.vorher.clone(), s.projekt))
-        .ok_or("Dieser Schritt lässt sich hier nicht mehr zurücknehmen.")?;
-    if projekt {
-        p.history(false);
-        if p.revision.current() == revision {
-            return Err("Der Schritt ließ sich nicht zurücknehmen.".into());
-        }
-    }
-    p.tragwerksagent.vorschlaege = vorher;
-    Ok(())
 }

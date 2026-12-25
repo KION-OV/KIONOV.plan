@@ -3,33 +3,10 @@
 use super::*;
 use crate::kern::Op;
 use crate::tragangaben;
+use crate::tragwerkslauf::tests::referenzhaus; // STR-13
 use serde_json::Value;
 
-const PROJEKT: &str = include_str!("../../Tragwerk/tests/referenzhaus/Projekt.json");
 const GROSS: Vec2 = vec2(1440., 900.);
-
-fn referenzhaus() -> (Doc, Book) {
-    let v: Value = serde_json::from_str(PROJEKT).unwrap();
-    let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
-    let zahl = |v: &Value| v.as_u64().unwrap() as u32;
-    let rows = v["rows"].as_object().unwrap().iter().map(|(token, r)| {
-        let zeile = tragwerk::Zeile {
-            floor: zahl(&r["floor"]),
-            local: zahl(&r["local"]),
-            class: r["class"].as_str().unwrap().into(),
-            host: r["host"].as_str().map(Into::into),
-            payload: bytes(&r["payload"]),
-        };
-        (token.clone(), zeile)
-    });
-    crate::modellkern::aus_tragwerksabbild(&tragwerk::Abbild {
-        project: bytes(&v["project"]),
-        rows: rows.collect(),
-        nummer: 0,
-        digest: String::new(),
-    })
-    .unwrap()
-}
 
 struct Tisch {
     c: Context,
@@ -269,34 +246,205 @@ fn modell_geaendert_und_neu_eingelesen() {
     assert_eq!(t.p.tragwerk.stand.as_ref().unwrap().digest, vorher.digest);
 }
 
-/// Eigene Eingaben überstehen das neue Einlesen.
-#[test]
-fn eingaben_gehen_beim_einlesen_nicht_verloren() {
+fn stand(t: &Tisch) -> Value {
+    let daten = t.p.tragwerk.platz.as_ref().unwrap().stand().unwrap();
+    serde_json::from_slice(&daten).unwrap()
+}
+fn entwurf(t: &Tisch) -> Value {
+    stand(t)["entwurf"].take()
+}
+/// Teile im Tragwerk, die es im Plan nicht gibt.
+fn eigene_teile(t: &Tisch) -> usize {
+    let v = stand(t);
+    let plan = v["grundlage"]["teile"].as_array().unwrap();
+    let im_plan = |id: &Value| plan.iter().any(|p| p["token"] == *id);
+    let teile = v["entwurf"]["system"]["teile"].as_array().unwrap();
+    teile.iter().filter(|k| !im_plan(&k["id"])).count()
+}
+/// Öffnet das Tragwerk und legt dort einen eigenen Stab an.
+fn mit_eingabe() -> Tisch {
     let mut t = Tisch::neu(GROSS);
     t.leiste("Tragwerk");
     t.gelesen();
+    assert_eq!(eigene_teile(&t), 0);
     // „System“ verlässt die große 3D-Ansicht. S legt dort einen Stab an.
     t.klick("System");
     t.taste(Key::S, Modifiers::NONE);
     assert!(t.p.tragwerk.eingaben());
-    assert!(t.sieht("Nicht gesichert"));
-
+    assert_eq!(eigene_teile(&t), 1);
+    t
+}
+fn tuer_entfernen(t: &mut Tisch) {
     let tuer = t.teil(Kind::Door);
     assert!(t.p.execute(&[Op::Delete { id: tuer }]));
     t.p.tragwerk.open = true;
+}
+/// Liest den Stand aus dem Projekt neu ein, wenn der Bereich wieder aufgeht.
+fn wieder_oeffnen(t: &mut Tisch) {
+    t.p.tragwerk.open = true;
+    t.bild(vec![], Modifiers::NONE);
+    t.gelesen();
+}
+
+/// STR-13: Eigene Eingaben gehen mit dem geänderten Modell weiter.
+#[test]
+fn eingaben_gehen_beim_einlesen_nicht_verloren() {
+    let mut t = mit_eingabe();
+    assert!(t.sieht("Nicht gesichert"));
+    tuer_entfernen(&mut t);
+    assert!(t.sieht("Modell geändert"));
     t.klick("Neu einlesen");
     t.gelesen();
+    assert!(!t.sieht("Modell geändert"));
     assert!(t.p.tragwerk.eingaben());
-    assert!(t.sieht("bleiben erhalten") && t.sieht("Modell geändert"));
+    assert_eq!(eigene_teile(&t), 1);
+}
 
-    // Der Schritt gilt dem Tragwerk, nicht dem Plan dahinter.
+/// Strg+Z gilt dem Tragwerk, nicht dem Plan dahinter.
+#[test]
+fn ruecknahme_im_tragwerk_laesst_den_plan_stehen() {
+    let mut t = mit_eingabe();
     let revision = t.p.revision.current();
     t.taste(Key::Z, STRG);
     assert_eq!(t.p.revision.current(), revision);
     assert!(!t.p.tragwerk.eingaben());
+    assert_eq!(eigene_teile(&t), 0);
+}
+
+struct Ordner(std::path::PathBuf);
+impl Drop for Ordner {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// STR-13: Speichern nimmt die Eingaben mit, Öffnen bringt sie zurück.
+#[test]
+fn eingaben_stehen_in_der_projektdatei() {
+    let name = format!("STR-13-Bereich-{}", crate::ausgabe::uid());
+    let ordner = Ordner(std::env::temp_dir().join(name));
+    std::fs::create_dir_all(&ordner.0).unwrap();
+    let datei = ordner.0.join("Tragwerk.kplan");
+    let mut t = mit_eingabe();
+    t.p.save_to(&datei, "kplan").unwrap();
+    let schritte = t.p.back.len();
+    assert!(t.p.save("kplan"));
+    assert_eq!(t.p.back.len(), schritte + 1);
+    assert!(!t.p.tragwerk.eingaben());
+    assert!(!t.sieht("Nicht gesichert") && !t.sieht("Modell geändert"));
+    let nummer = |p: &Plan| p.book.tragwerksstand.stand.as_ref().map(|s| s.nummer);
+    assert_eq!(nummer(&t.p), Some(1));
+    // Ohne neue Eingabe entsteht keine weitere Fassung.
+    assert!(t.p.save("kplan"));
+    assert_eq!((nummer(&t.p), t.p.back.len()), (Some(1), schritte + 1));
+
+    let (doc, book, _) = crate::modellkern::load(&datei).unwrap();
+    let mut t = Tisch::neu(GROSS);
+    t.p.load_project(doc, book, "STR-13 Wieder geöffnet");
+    assert!(t.p.tragwerk_oeffnen());
+    t.gelesen();
+    assert_eq!(eigene_teile(&t), 1);
+    assert!(!t.p.tragwerk.eingaben() && !t.sieht("Modell geändert"));
+}
+
+/// Eine Rücknahme im Plan bringt auch im Tragwerk den vorigen Stand.
+#[test]
+fn ruecknahme_im_plan_erreicht_das_tragwerk() {
+    let mut t = mit_eingabe();
+    t.p.tragwerk_sichern().unwrap();
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    assert!(t.p.book.tragwerksstand.stand.is_none());
+    wieder_oeffnen(&mut t);
+    assert_eq!(eigene_teile(&t), 0);
+    t.p.tragwerk.open = false;
+    t.p.history(true);
+    wieder_oeffnen(&mut t);
+    assert_eq!(eigene_teile(&t), 1);
+    assert!(!t.p.tragwerk.eingaben());
+}
+
+/// Regel 3 und zurück: Passt das Modell wieder, gilt der gesicherte Stand
+/// unverändert, solange im Tragwerk niemand etwas eingegeben hat.
+#[test]
+fn modell_geaendert_und_zurueck_behaelt_den_gesicherten_stand() {
+    let mut t = mit_eingabe();
+    t.p.tragwerk_sichern().unwrap();
+    let vorher = entwurf(&t);
+    tuer_entfernen(&mut t);
     t.klick("Neu einlesen");
     t.gelesen();
-    assert!(!t.sieht("Modell geändert") && !t.sieht("bleiben erhalten"));
+    assert!(
+        t.p.tragwerk.eingaben(),
+        "Der Abgleich ist noch nicht gesichert"
+    );
+    assert_eq!(eigene_teile(&t), 1);
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    t.p.tragwerk.open = true;
+    t.klick("Neu einlesen");
+    t.gelesen();
+    assert!(!t.p.tragwerk.eingaben());
+    assert!(entwurf(&t) == vorher);
+}
+
+/// Zwei Stände: Die Person entscheidet, nichts verschwindet still.
+#[test]
+fn anderer_stand_im_projekt_fragt_nach() {
+    let mut leer = Tisch::neu(GROSS);
+    assert!(leer.p.tragwerk_oeffnen());
+    leer.gelesen();
+    let daten = leer.p.tragwerk.platz.as_ref().unwrap().stand().unwrap();
+    for (wahl, teile) in [
+        ("Eigene Eingaben behalten", 1),
+        ("Stand aus dem Projekt laden", 0),
+    ] {
+        let mut t = mit_eingabe();
+        assert!(t.p.tragwerksstand_sichern(daten.clone()).unwrap());
+        assert!(t.sieht("Im Projekt liegt ein anderer Stand"));
+        assert!(t.p.tragwerk_sichern().is_err());
+        assert_eq!(eigene_teile(&t), 1);
+        t.klick(wahl);
+        t.gelesen();
+        assert_eq!(eigene_teile(&t), teile, "{wahl}");
+        assert!(!t.sieht("Im Projekt liegt ein anderer Stand"));
+        t.p.tragwerk_sichern().unwrap();
+        assert!(!t.p.tragwerk.eingaben());
+    }
+}
+
+/// Ein Stand aus einer neueren Fassung wird weder geöffnet noch ersetzt.
+#[test]
+fn unlesbarer_stand_bleibt_im_projekt() {
+    let mut t = mit_eingabe();
+    t.p.tragwerk_sichern().unwrap();
+    let mut v = serde_json::to_value(&t.p.book).unwrap();
+    v["tragwerksstand"]["stand"]["daten"] = r#"{"format":"kionov.plan-tragwerk/9"}"#.into();
+    let book: Book = serde_json::from_value(v).unwrap();
+    let doc = t.p.doc.clone();
+    t.p.load_project(doc, book.clone(), "STR-13 Neuere Fassung");
+    assert!(t.p.tragwerk_oeffnen());
+    t.bild(vec![], Modifiers::NONE);
+    t.p.tragwerk_abwarten().unwrap();
+    assert!(t.sieht("lässt sich nicht öffnen"));
+    assert!(t.p.tragwerk.platz.is_none());
+    t.p.tragwerk_sichern().unwrap();
+    assert!(t.p.book.tragwerksstand == book.tragwerksstand);
+}
+
+/// Freigaben und Import sind vom Tragwerk aus erreichbar.
+#[test]
+fn freigaben_und_import_oeffnen() {
+    let mut t = mit_eingabe();
+    t.klick("Geotechnik");
+    t.klick("Projekt  ⌄");
+    t.klick("Freigaben und Import");
+    assert!(t.sieht("Im Projekt liegt noch kein Tragwerksstand."));
+    assert!(!t.p.tragwerk.tasten, "Tasten gehören dem Dialog");
+    t.klick("Ins Projekt übernehmen");
+    assert!(t.sieht("Fassung 1") && !t.p.tragwerk.eingaben());
+    t.klick("Schließen");
+    assert!(!t.p.tragwerk.projektstand);
 }
 
 #[test]
@@ -339,6 +487,8 @@ fn kuerzel_ohne_konflikt() {
     t.bild(vec![], Modifiers::NONE);
     assert!(!t.p.tragwerk.tasten);
     t.p.entry = Default::default();
+    // Erst nach einem Bild ohne die Suche gehören die Tasten wieder PLAN.
+    t.bild(vec![], Modifiers::NONE);
     t.taste(Key::F1, Modifiers::NONE);
     assert!(t.p.help_open);
 }
@@ -370,4 +520,104 @@ fn vier_fensterbreiten() {
             assert!(t.sieht(text), "{text} bei {breite}");
         }
     }
+}
+
+/// STR-18: Der Auftrag aus der Bemessung geht nach einem Klick in den Plan und
+/// ist nach der Rücknahme wieder offen.
+#[test]
+fn aenderungsauftrag_ausfuehren_und_zuruecknehmen() {
+    let mut t = Tisch::neu(GROSS);
+    assert!(t.p.tragwerk_oeffnen());
+    t.gelesen();
+    // Innenwand im Keller, ein anderes Geschoss als das aktive.
+    let wand = tragangaben::wand(&t.p.book, 84);
+    let dicke = |t: &Tisch| {
+        let h = t.p.book.house.as_ref().unwrap();
+        let teil = h.doc(&t.p.doc, 0).items.iter().find(|i| i.id == 84);
+        teil.unwrap().thick
+    };
+    let mut v = stand(&t);
+    v["entwurf"]["bemessung"] = serde_json::json!({"auftrag": {
+        "schema": "kionov.tragwerk-aenderung/1", "projekt": "", "revision": "", "digest": "",
+        "lauf": "", "person": "Softwaretest", "kennung": "Test", "freigabe": false,
+        "aenderungen": [{
+            "bauteil": wand, "angabe": "Wanddicke", "vorher": "120", "nachher": "150",
+            "einheit": "mm", "nachweis": "Synthetisch"
+        }],
+        "fundamente": [{
+            "bauteil": wand, "kennung": format!("{wand} · Fundament"), "art": "Einzelfundament",
+            "masse_m": [1.2, 1.2, 0.5], "sohlenmitte_m": [4., 5.5, -3.71], "winkel_grad": 0.,
+            "nachweis": "Synthetisch", "offen": []
+        }]
+    }});
+    let daten = serde_json::to_vec(&v).unwrap();
+    assert!(t.p.tragwerksstand_sichern(daten).unwrap());
+    t.gelesen();
+    assert!(t.sieht("1 Maß und 1 Fundament im Modell offen"));
+    t.klick("Prüfen und ausführen");
+    assert!(t.sieht("Das ist keine Freigabe"));
+    assert_eq!(dicke(&t), 0.12, "Die Vorschau ändert nichts");
+    t.klick("Im Modell ändern");
+    t.gelesen();
+    assert_eq!(dicke(&t), 0.15);
+    assert!(!t.sieht("Modell geändert"));
+    assert!(t.sieht("1 Fundament im Modell offen"));
+
+    let fundamente = |t: &Tisch| t.p.book.volumes.footings.items.len();
+    t.klick("Prüfen und ausführen");
+    t.klick("Höhenbezug wählen");
+    let platte = "Rohplatte · Oberkante 0,00 m darunter";
+    let (zeile, _) = t
+        .texte()
+        .into_iter()
+        .find(|(x, _)| x.contains(platte))
+        .expect("Unterste Platte als Bezug");
+    t.klick(&zeile);
+    t.klick("Im Modell ändern");
+    t.gelesen();
+    assert_eq!(fundamente(&t), 1);
+    assert!(!t.sieht("Änderungen aus der Bemessung"));
+
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    t.p.tragwerk.open = true;
+    assert_eq!((fundamente(&t), dicke(&t)), (0, 0.15));
+    t.klick("Neu einlesen");
+    t.gelesen();
+    assert!(t.sieht("1 Fundament im Modell offen"));
+}
+
+/// STR-17: Eine in PLAN übernommene Annahme steht nach dem Einlesen beim
+/// KI-Agenten des Tragwerks und ändert erst nach der Vorschau etwas.
+#[test]
+fn annahme_aus_plan_erreicht_das_tragwerk() {
+    use crate::agent::tragwerk::tests::annehmen;
+    let mut t = Tisch::neu(vec2(1440., 2400.));
+    let key = tragangaben::wand(&t.p.book, t.teil(Kind::Wall));
+    let frage = "Trägt diese Wand die Treppe?";
+    annehmen(&mut t.p, &key, "offene_frage", frage.into());
+    assert!(t.p.tragwerk_oeffnen());
+    t.p.tragwerk.ziel = Some(key.clone());
+    t.gelesen();
+    assert_eq!(t.planwahl().as_deref(), Some(key.as_str()));
+    let offen = |t: &Tisch| {
+        let v = stand(t);
+        let teile = v["entwurf"]["system"]["teile"].as_array().unwrap();
+        let k = teile.iter().find(|k| k["id"] == key.as_str()).unwrap();
+        k["offen"].as_str().unwrap().contains(frage)
+    };
+    assert!(!offen(&t) && !t.p.tragwerk.eingaben());
+    t.taste(Key::J, STRG);
+    assert!(t.sieht("Angaben aus PLAN"));
+    t.klick("Alle auswählen");
+    t.klick("In der Vorschau prüfen");
+    assert!(!offen(&t) && !t.p.tragwerk.eingaben());
+    t.klick("Vorschlag übernehmen");
+    assert!(offen(&t) && t.p.tragwerk.eingaben());
+    t.p.tragwerk_sichern().unwrap();
+    // Rücknahme im Plan: Die Eingabe im Tragwerk geht mit zurück.
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    wieder_oeffnen(&mut t);
+    assert!(!offen(&t));
 }

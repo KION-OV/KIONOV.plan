@@ -70,8 +70,16 @@ impl App {
     pub(super) fn verlauf_schritt(&mut self, wiederholen: bool) {
         self.rueck(wiederholen)
     }
+    /// STR-13: Freigaben und der Import von Entwürfen liegen im Projekt.
+    pub(super) fn projektzugang(&mut self, ui: &mut Ui) {
+        if self.eingebettet && ui.selectable_label(false, "Freigaben und Import").clicked() {
+            self.projektsprung = true;
+            ui.close_menu();
+        }
+    }
     /// Seiten, die zum Projekt gehören und zu keinem Fachbereich.
     fn projektseiten(&mut self, ui: &mut Ui) {
+        self.projektzugang(ui); // STR-13
         for (titel, z) in [
             ("Projektstand", Seite::Projekt),
             ("PLAN-Modell", Seite::Modell),
@@ -147,13 +155,10 @@ impl App {
                             self.suchstart(c)
                         }
                         if self.offen() {
-                            // STR-13 speichert den Stand im Projekt.
-                            ui.add(
-                                Label::new(txt("Nicht gesichert").color(WARNUNG)).truncate(),
-                            )
-                            .on_hover_text(
-                                "Eingaben im Tragwerk gelten bis zum Schließen des Projekts. In der Projektdatei stehen sie noch nicht.",
-                            );
+                            ui.add(Label::new(txt("Nicht gesichert").color(WARNUNG)).truncate())
+                                .on_hover_text(
+                                    "Mit Strg+S kommen die Eingaben in die Projektdatei.", // STR-13
+                                );
                         }
                     });
                 });
@@ -166,7 +171,7 @@ impl App {
         for a in [
             "Das Modell kommt aus dem offenen Projekt. Nach Änderungen im Plan erscheint oben „Modell geändert“. Mit „Neu einlesen“ übernimmst du den aktuellen Stand.",
             "„Im Plan zeigen“ wählt das Bauteil im Grundriss. „Im Tragwerk zeigen“ führt vom Bauteil im Plan hierher.",
-            "Strg+F sucht im Tragwerk, Strg+K in ganz KIONOV.plan. Strg+Z nimmt einen Arbeitsschritt im Tragwerk zurück, Strg+Y wiederholt ihn.",
+            "Strg+F sucht im Tragwerk, Strg+K in ganz KIONOV.plan. Strg+Z nimmt einen Arbeitsschritt im Tragwerk zurück, Strg+Y wiederholt ihn. Strg+S speichert das Projekt samt Tragwerk.",
             "D öffnet 3D. Ziehen dreht, Mausrad zoomt, Umschalt+Ziehen verschiebt. G Grundriss, O Objekte, Z Einpassen. Bild auf und ab wechseln das sichtbare Geschoss. S und F legen Stab oder Fläche an. B Bauteile, L Lager, Q Lasten, N Netz, E Ergebnis. Strg+J öffnet den KI-Agenten im Tragwerk.",
         ] {
             ui.label(a);
@@ -174,6 +179,8 @@ impl App {
         band(ui, "Rechenbereich");
         ui.label(GRENZE);
         ui.label("Der KI-Agent bereitet Eingaben vor. Gerechnet wird mit festen, geprüften Verfahren. Fachliche Freigaben bleiben getrennt.");
+        // STR-17
+        ui.label("Anbieter und Modell wählst du unter „KI und Konto“. Vor einer Anfrage an einen externen Dienst zeigt PLAN den vollständigen Text. Ohne KI gehen alle Eingaben von Hand.");
         if ui.button("Zurück").clicked() {
             self.weg(self.letzte)
         }

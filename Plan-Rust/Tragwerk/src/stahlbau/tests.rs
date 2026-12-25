@@ -343,3 +343,70 @@ fn biaxialitaet_torsion_und_stabilitaet() {
     let e = rechnen(v, t, "Test", &stand.system, None).unwrap();
     assert!(e.tragfaehigkeit[0].ausnutzung > 1.);
 }
+
+#[test]
+fn gedrehte_stuetze_rechnet_wie_der_liegende_traeger() {
+    let lauf = |stehend: bool| {
+        let (p, mut stand) = beispiel("DE");
+        let s = &mut stand.system;
+        if stehend {
+            crate::profildrehung_test::aufstellen(s);
+        }
+        s.bestaetigt = s.stand(&p);
+        let v = stand.stahlbau.get_mut("ST-01").unwrap();
+        v.bestaetigt = v.schluessel(&s.bestaetigt, "ST-01");
+        let m = s.netz(&p).unwrap();
+        let l = fem::rechnen(&m, false).unwrap();
+        rechnen(v, &s.teile[0], &s.bestaetigt, s, Some((&m, &l))).unwrap()
+    };
+    let (a, b) = (lauf(false), lauf(true));
+    assert_eq!(a.tragfaehigkeit.len(), b.tragfaehigkeit.len());
+    for (x, y) in a.tragfaehigkeit.iter().zip(&b.tragfaehigkeit) {
+        for (u, v) in x.schnitt.max_abs.iter().zip(y.schnitt.max_abs) {
+            nah(v, *u, 1e-7);
+        }
+        nah(y.ausnutzung, x.ausnutzung, 1e-9);
+    }
+    // Von Hand: M = 60,75 kNm, Ausnutzung 0,7886, w = 9,617 mm.
+    let max = b
+        .tragfaehigkeit
+        .iter()
+        .map(|x| x.ausnutzung)
+        .fold(0., f64::max);
+    nah(max, 0.788554775, 1e-6);
+    assert_eq!(a.gebrauch.len(), b.gebrauch.len());
+    for y in &b.gebrauch {
+        nah(y.z_mm.wert, -9.616574, 1e-5);
+        nah(y.y_mm.wert, 0., 1e-7);
+        assert!(y.quer.abgleich_mm < 1e-8);
+    }
+}
+#[test]
+fn lotrechte_kragstuetze_nach_handrechnung() {
+    // Kopflast 10 kN in Welt-x, 3 m, w = F L³ / (3 E I). Ohne Drehung steht der
+    // Steg in Welt-x, Iy = 8356 cm⁴ ergibt 5,129 mm. Das ist PLAN mit 90°. Um 90°
+    // gedreht wirkt Iz = 603,8 cm⁴ mit 70,98 mm. Das ist PLAN mit 0° und 180°.
+    for (grad, soll) in [(0., 5.129), (180., 5.129), (90., 70.98), (-90., 70.98)] {
+        let (p, mut stand) = beispiel("DE");
+        let s = &mut stand.system;
+        let t = &mut s.teile[0];
+        t.punkte = Some([[0.; 3], [0., 0., 3.]]);
+        t.profildrehung = grad;
+        s.lager.truncate(1);
+        s.lager[0].fix = [true; 6];
+        s.lasten[0].v = [10., 0., 0.];
+        s.lasten[0].punkt = Some([0., 0., 3.]);
+        s.bestaetigt = s.stand(&p);
+        let m = s.netz(&p).unwrap();
+        let l = fem::rechnen(&m, false).unwrap();
+        let kopf = m.punkte.iter().position(|q| q[2] > 2.999).unwrap();
+        let j = m.faelle.iter().position(|f| f == "G").unwrap();
+        nah(l.faelle[j].u[kopf][0], soll, soll * 0.002);
+        // Fußmoment 30 kNm: um die starke oder um die schwache Achse.
+        let reihe = stabschnitt::auswerten(&s.teile[0], &m, &l, &[0]).unwrap();
+        let [_, _, _, _, my, mz] = reihe.cases[j].samples[0].values;
+        let schwach = grad.abs() == 90.;
+        nah(my.abs(), if schwach { 0. } else { 30. }, 1e-6);
+        nah(mz.abs(), if schwach { 30. } else { 0. }, 1e-6);
+    }
+}

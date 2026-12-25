@@ -7,6 +7,7 @@ mod fachzeichen;
 mod module;
 mod rahmen;
 mod raum;
+pub mod sicherung; // STR-13
 use crate::{
     ansicht::Ansicht,
     anzeige::*,
@@ -102,6 +103,7 @@ pub struct App {
     /// Bereich, der im Fenster für diese Anwendung frei ist.
     flaeche: Rect,
     plansprung: Option<String>,
+    projektsprung: bool, // STR-13
     schmal: bool,
     details: bool,
     seite: Seite,
@@ -187,6 +189,7 @@ impl App {
             tasten: true,
             flaeche: c.screen_rect(),
             plansprung: None,
+            projektsprung: false, // STR-13
             seite,
             letzte: seite,
             details: false,
@@ -388,8 +391,8 @@ impl App {
         };
         self.wahl = startziel(&p);
         self.vergleich = crate::bilanz::vergleich(&self.plan, &p);
-        let migration = if p.pfad.is_some()
-            && self.plan.pfad.is_some()
+        let migration = if p.aus_plan()
+            && self.plan.aus_plan()
             && !self.vergleich.is_empty()
             && p.bezug != self.plan.bezug
         {
@@ -1191,14 +1194,16 @@ impl App {
                 ui.label(txt(self.platz.status()));
             });
             ui.horizontal_wrapped(|ui| {
-                if self.eingebettet {
-                    // STR-17 verbindet den Agenten von PLAN mit dieser Fläche.
-                    ui.label(txt("Lokale Regeln"));
+                // STR-17: Eingebaut stammen Anbieter und Modell aus PLAN, der
+                // Verweis öffnet dort „KI und Konto“.
+                ui.label(txt(self.agenten.titel()));
+                let einrichten = if self.eingebettet {
+                    "KI und Konto"
                 } else {
-                    ui.label(txt(self.agenten.titel()));
-                    if ui.link("Einstellungen").clicked() {
-                        self.agenten.oeffnen()
-                    }
+                    "Einstellungen"
+                };
+                if ui.link(einrichten).clicked() {
+                    self.agenten.oeffnen()
                 }
             });
             if !self.plan.bezug.beispiel {
@@ -1538,7 +1543,7 @@ impl App {
                        if ui.button("Entwurf laden").clicked(){self.anfordern(Aktion::Oeffnen(Datei::Entwurf),c)}
                        if ui.button("Beispiel öffnen").clicked(){self.anfordern(Aktion::Beispiel,c)}
                     });}
-                    if self.eingebettet || self.plan.pfad.is_some(){self.auswertung(ui);}
+                    if self.eingebettet || self.plan.aus_plan(){self.auswertung(ui);}
                     band(ui,"Übernahme und Rückgabe");ui.label(DATEN);
                     ui.label(RUECKGABE);
                     ui.label(txt(if self.eingebettet {
@@ -2255,6 +2260,37 @@ mod tests {
         test_frame(&c, &mut a, 1280., 720., vec![]);
         test_frame(&c, &mut a, 1280., 720., vec![taste(Key::Enter)]);
         assert!(a.raum.gross && a.raum.modus == crate::raum::Modus::Last);
+    }
+    #[test]
+    fn gesammelte_annahme_ist_ein_schritt_im_verlauf() {
+        use crate::bemessung::{annahme, lauf, probe};
+        let (p, stand) = probe::drei_traeger();
+        let ctx = Context::default();
+        let mut a = App::neu(&ctx, p, false, None);
+        a.wiederherstellen(stand);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let rechnung = crate::arbeit::probelauf(&a.plan, &a.stand.system, &stop).unwrap();
+        let l = lauf::Laufend::starten(&a.plan, &a.stand, rechnung, probe::PROFILWECHSEL, || ());
+        let bericht = loop {
+            if let Some(r) = l.abholen() {
+                break r.unwrap();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        let alt = a.stand.clone();
+        let auswahl = std::collections::BTreeSet::from(["ST-01".to_owned()]);
+        let f = annahme::annehmen(&a.plan, &a.stand, &bericht, &auswahl).unwrap();
+        a.stand = f.stand;
+        a.merke(alt.clone(), "Nachweisplan");
+        assert_eq!(a.historie.len(), 1);
+        let neu = a.stand.clone();
+        assert_ne!(neu, alt);
+        a.rueck(false);
+        // Maße, Fachstand, Belege und Bestätigung kommen gemeinsam zurück.
+        assert_eq!(a.stand, alt);
+        assert!(a.historie.is_empty());
+        a.rueck(true);
+        assert_eq!(a.stand, neu);
     }
     #[test]
     fn suche_und_rueckweg() {

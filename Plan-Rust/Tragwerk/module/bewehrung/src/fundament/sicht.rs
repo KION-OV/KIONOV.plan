@@ -340,6 +340,15 @@ fn stahl(ui: &mut Ui, f: &mut Fundament) {
         }
     }
     ui.checkbox(
+        &mut f.endhaken,
+        "Winkelhaken 90° an beiden Enden der unteren Stäbe",
+    );
+    ui.checkbox(
+        &mut f.quer_d,
+        "Querkraft im Abstand d vom Stützenrand nachweisen",
+    )
+    .on_hover_text("EC2 6.2.1 (8). Voraussetzung sind überwiegend gleichmäßig verteilter Sohldruck und eine direkt aufstehende Stütze oder Wand. Am Stützenrand wird zusätzlich die Druckstrebe geprüft.");
+    ui.checkbox(
         &mut f.querzug,
         "Querzug im Verankerungsbereich mit erhöhter Verankerungslänge",
     );
@@ -397,6 +406,88 @@ fn stahl(ui: &mut Ui, f: &mut Fundament) {
             &mut f.buegelnachweis,
         );
     }
+    anschluss(ui, f);
+}
+/// Fuge und Anschlussbewehrung am Fuß. Der Eintrag entsteht nur auf Wunsch.
+fn anschluss(ui: &mut Ui, f: &mut Fundament) {
+    ui.separator();
+    ui.strong("Horizontalkraft am Fuß");
+    let de = f.de();
+    let Some(a) = &mut f.anschluss else {
+        ui.label("Ohne Angaben zur Fuge und zur Anschlussbewehrung bleibt der horizontale Lastabtrag offen.");
+        if ui.button("Anschluss eintragen").clicked() {
+            f.anschluss = Some(Anschluss {
+                zahl: [2; 2],
+                at: (!de).then(Default::default),
+                ..Default::default()
+            });
+        }
+        return;
+    };
+    let mut weg = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Oberfläche der Fuge");
+        for k in super::anschluss::KLASSEN {
+            ui.selectable_value(&mut a.fuge, k.into(), k);
+        }
+        weg = ui.small_button("Anschluss entfernen").clicked();
+    });
+    text(ui, "Beleg zur Rauigkeit der Fuge", &mut a.beleg_fuge);
+    ui.horizontal_wrapped(|ui| {
+        zahl(ui, "fck Stütze oder Wand MPa", &mut a.fck, 1.);
+        zahl(ui, "Ø mm", &mut a.phi, 0.5);
+        zahl(ui, "Stabachse bis Außenfläche mm", &mut a.achse, 1.);
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Stütze, Stäbe je Seite mit Ecken");
+        for (name, n) in ["quer zu x", "quer zu y"].into_iter().zip(&mut a.zahl) {
+            let l = ui.label(name);
+            ui.add(egui::DragValue::new(n)).labelled_by(l.id);
+        }
+        zahl(ui, "Wand, Teilung je Seite mm", &mut a.teilung, 1.);
+    });
+    ui.horizontal_wrapped(|ui| {
+        zahl(
+            ui,
+            "Schenkel hinter der Krümmung mm, 0 bei geradem Ende",
+            &mut a.schenkel,
+            5.,
+        );
+        zahl(ui, "Dorndurchmesser mm", &mut a.dorn, 1.);
+    });
+    ui.checkbox(
+        &mut a.querzug,
+        "Querzug an der Anschlussbewehrung mit erhöhter Verankerungslänge",
+    );
+    text(
+        ui,
+        "Beleg zu Lage, Querschnitt und Übergreifung der Anschlussbewehrung",
+        &mut a.beleg,
+    );
+    text(
+        ui,
+        "Gilt auch für diese Stützen oder Wände, Kennungen mit Komma",
+        &mut a.bauteile,
+    );
+    if let Some(w) = &mut a.at {
+        ui.label("Österreich · Projektwerte zu 6.2.5, 6.2.2 und 6.4.4");
+        ui.horizontal_wrapped(|ui| {
+            zahl(ui, "μ", &mut w.mu, 0.01);
+            zahl(ui, "ν", &mut w.nu, 0.01);
+            zahl(ui, "k1 Querkraft", &mut w.k1_schub, 0.01);
+            zahl(ui, "k1 Durchstanzen", &mut w.k1_stanz, 0.01);
+        });
+        text(ui, "Beleg der Fugenwerte", &mut w.beleg);
+    }
+    if a.at.is_some() == de {
+        ui.colored_label(WARNUNG, "Beiwerte passen nicht zum Land.");
+        if ui.button("Beiwerte an das Land anpassen").clicked() {
+            a.at = (!de).then(Default::default);
+        }
+    }
+    if weg {
+        f.anschluss = None;
+    }
 }
 fn zeichnen(ui: &mut Ui, f: &Fundament, e: &Ergebnis, l: &Fall) {
     let h = ui.available_width().clamp(170., 350.);
@@ -421,7 +512,7 @@ fn zeichnen(ui: &mut Ui, f: &Fundament, e: &Ergebnis, l: &Fall) {
     for b in e.bewehrung.staebe.iter().filter(|s| s.pos <= 2) {
         let punkt = |p: Ort| ort(p[0], p[1]);
         p.line_segment(
-            [punkt(b.lokal_mm[0]), punkt(b.lokal_mm[1])],
+            [punkt(b.lokal_mm[0]), punkt(b.lokal_mm[b.lokal_mm.len() - 1])],
             Stroke::new(1.0_f32, if b.pos == 1 { TEAL } else { SUB }),
         );
     }
@@ -534,6 +625,27 @@ fn ergebnis(ui: &mut Ui, f: &Fundament, e: &Ergebnis, akt: &mut usize) {
                 z(b.eta)
             ));
         }
+    }
+    if let Some(h) = &l.horizontal {
+        if let Some(q) = &h.fuge {
+            ui.label(format!(
+                "Schubfuge · VEd {} / VRdi {} kN · η {} · N und M in der Fuge η {}",
+                z(q.v_kn),
+                z(q.vrd_kn),
+                z(q.eta_v),
+                q.eta_m.map_or_else(|| "–".into(), z)
+            ));
+            ui.label(format!(
+                "Anschlussbewehrung · Verankerung Zug {} mm, Druck {} mm, voll ab {} mm",
+                z(q.einbindung.zug_mm),
+                z(q.einbindung.druck_mm),
+                z(q.einbindung.lb_mm)
+            ));
+        }
+        ui.label(format!(
+            "Zug im Fundament aus Horizontalkraft bis {} kN/m",
+            z(h.zug.iter().map(|q| q.zug_kn_m).fold(0., f64::max))
+        ));
     }
     ui.collapsing("Schnitte und Streifen", |ui| {
         for q in &l.schnitte {
@@ -879,7 +991,7 @@ impl Sicht {
         ui.push_id(("Fundament",self.index),|ui|match self.seite{
             0=>quelle(ui,f),1=>geometrie(ui,f),2=>lasten(ui,f,&mut self.fall),3=>stahl(ui,f),4=>national(ui,f),
             5=>{
-                let key=hash(&((&f.id,&f.land,&f.region),f.b,f.h,f.mitte,f.c,&f.lagen,&f.ringe,f.y_aussen,f.deck,f.fck,f.fyk,f.dg,f.dichte,&f.at));
+                let key=hash(&((&f.id,&f.land,&f.region),f.b,f.h,f.mitte,f.c,&f.lagen,&f.ringe,(f.y_aussen,f.endhaken),f.deck,f.fck,f.fyk,f.dg,f.dichte,&f.at));
                 if self.geo.as_ref().is_none_or(|(s,_)|s!=&key){
                     self.geo=Some((key,f.verlegen().and_then(|b|b.deckung(f))));
                 }

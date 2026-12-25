@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket STR-15 · nur synthetische Daten
 
-**Prüfstand:** Die Typprüfung läuft für `struct-bewehrung` und `tragwerk` samt Tests ohne Fehler und ohne Warnung aus dem Modul. **Tests geschrieben, Lauf in der Koordination offen.** Die Oberfläche wurde nicht am laufenden Programm geprüft. Rechenverfahren und Zahlenwerte sind unverändert.
+**Prüfstand:** Die Typprüfung läuft für `struct-bewehrung` und `tragwerk` samt Tests ohne Fehler und ohne Warnung aus dem Modul. Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Die Oberfläche wurde nicht am laufenden Programm geprüft. Rechenverfahren und Zahlenwerte sind unverändert.
 
 ## Ergebnis
 

@@ -600,7 +600,7 @@ impl Vergleichsfeld<'_> {
                 z.namen.push((mitte(u, v), name.clone()));
             }
             let id = z.teil(name, format!("{name} · Stab E{i}"), None);
-            let basis = crate::stabschnitt::achsen(minus(v, u));
+            let basis = m.stabachsen(i);
             if k.achsen {
                 z.basis(mitte(u, v), basis, id);
             }

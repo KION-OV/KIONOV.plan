@@ -19,8 +19,8 @@ use std::sync::{
 use crate::netzpruefung::kontrolle;
 
 pub(crate) struct Ergebnis {
-    pub(crate) m: Netz,
-    pub(crate) l: Lauf,
+    pub(crate) m: Arc<Netz>,
+    pub(crate) l: Arc<Lauf>,
     pub(crate) teile: crate::bauwerkslauf::bauteile::Katalog,
     pub(crate) wege: crate::tragweg::Bericht,
     pub(crate) eingang: crate::lastmanager::eingang::Pruefung,
@@ -64,8 +64,8 @@ impl Ergebnis {
             eingang,
             wege,
             teile,
-            m: Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone()),
-            l,
+            m,
+            l: Arc::new(l),
             beben,
             schnitte,
             vergleich,
@@ -126,6 +126,7 @@ pub struct Platz {
     lauf: Option<(String, Receiver<R<Ergebnis>>, Arc<AtomicBool>)>,
     fertig: Option<(String, Ergebnis)>,
     vorschlag: Option<(String, System)>,
+    vorgaben: crate::vorgabe::Sicht, // STR-17
     feldvorschlag: Vec<crate::bauwerkslauf::bemessung::Feld>,
     sohlenvorschlag: Vec<crate::sohllinie::Linie>,
     ki: Option<(String, Receiver<R<crate::agent::Reaktion>>)>,
@@ -366,6 +367,9 @@ fn bauteil(ui: &mut Ui, t: &mut Körper, quelle: bool) {
             punkt(ui, "Verschiebung der Achse oder Fläche · m", v);
         }
         if !t.flaeche {
+            if t.profildrehung != 0. {
+                ui.label(format!("Querschnitt aus PLAN{}", t.drehtext()));
+            }
             if t.kaltprofil.is_none() && t.beton_gurt.is_none() {
                 crate::stahlbau::profil_ui(ui, t);
             }
@@ -815,8 +819,8 @@ pub(crate) fn lager(ui: &mut Ui, s: &mut System) {
 }
 pub fn auftrag(p: &Plan) -> R<Value> {
     p.aktuell()?;
-    if p.pfad.is_none() {
-        return Err("Zuerst die zugehörige PLAN-Datei öffnen".into());
+    if !p.aus_plan() {
+        return Err("Zuerst das zugehörige Projekt aus PLAN öffnen".into());
     }
     let b = &p.bezug;
     let a = crate::planauftrag::auftrag("struct", &b.projekt_id, &b.revision, &b.digest)?;
@@ -889,6 +893,9 @@ fn schreiben(pfad: &str, daten: &Value) -> R<()> {
 }
 
 impl Platz {
+    pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
+        self.pruefplan.fundamente_melden(im_modell)
+    }
     pub fn start() -> Self {
         Self::default()
     }
@@ -900,7 +907,12 @@ impl Platz {
         });
         let mut neu = Self::default();
         neu.zuvor = vorher;
+        neu.vorgaben = std::mem::take(&mut self.vorgaben); // STR-17
         *self = neu;
+    }
+    /// STR-17: Übernommene Angaben aus PLAN, zur Auswahl beim KI-Agenten.
+    pub fn vorgaben(&mut self, liste: Vec<crate::vorgabe::Vorgabe>) {
+        self.vorgaben.setzen(liste);
     }
 
     pub fn migration(&mut self, alt: &System, p: &Plan, s: System, vorher: &Stand) {
@@ -1122,7 +1134,7 @@ impl Platz {
         self.fertig
             .as_ref()
             .filter(|(k, _)| k == key)
-            .map(|(_, e)| &e.m)
+            .map(|(_, e)| &*e.m)
     }
     pub(crate) fn schnitt_im_bild(&self, ui: &mut Ui, key: &str, i: usize, j: usize) {
         if let Some((_, e)) = self.fertig.as_ref().filter(|(k, _)| k == key) {
@@ -1190,7 +1202,7 @@ impl Platz {
             .as_ref()
             .filter(|(q, _)| q == &key)
             .map(|(_, e)| e);
-        let netz = komplett.map(|e| &e.m).or_else(|| {
+        let netz = komplett.map(|e| &*e.m).or_else(|| {
             self.netz
                 .as_ref()
                 .filter(|(q, _)| q == &key)
@@ -1203,7 +1215,7 @@ impl Platz {
             system: &s.system,
             p,
             netz,
-            lauf: komplett.map(|e| &e.l),
+            lauf: komplett.map(|e| &*e.l),
             probe: None,
             fall: self.fall,
             vorschau: false,
@@ -1255,7 +1267,7 @@ impl Platz {
             .map(|(_, e)| e);
         let netz = plan
             .and_then(|v| v.1)
-            .or_else(|| last.map(|e| &e.m))
+            .or_else(|| last.map(|e| &*e.m))
             .or_else(|| {
                 self.netz
                     .as_ref()
@@ -1294,7 +1306,7 @@ impl Platz {
             system: s,
             p,
             netz,
-            lauf: last.map(|e| &e.l),
+            lauf: last.map(|e| &*e.l),
             probe: None,
             fall: self.fall,
             vorschau,
@@ -1582,6 +1594,12 @@ impl Platz {
                 }
             }
         }
+        // STR-17: Die Auswahl erscheint in derselben Vorschau.
+        if self.ki.is_none() && self.vorschlag.is_none() {
+            if let Some(s) = self.vorgaben.zeigen(ui, &stand.system, &key, wahl) {
+                self.vorschlag = Some((key.clone(), s));
+            }
+        }
         if self.ki.is_none()
             && self.vorschlag.is_none()
             && ui.button("System vorbereiten · lokale Regeln").clicked()
@@ -1684,7 +1702,7 @@ Netzprüfung · {hinweis}"
                             let a = json!(alt);
                             if let Value::Object(felder) = json!(&*t) {
                                 for (feld, neu) in felder {
-                                    if a[&feld] != neu {
+                                    if feld != "vorgaben" && a[&feld] != neu {
                                         let zeile = format!("{feld} · {} → {neu}", a[&feld]);
                                         ui.add(Label::new(txt(&zeile)).truncate())
                                             .on_hover_text(zeile);
@@ -1694,6 +1712,7 @@ Netzprüfung · {hinweis}"
                         } else {
                             ui.label("Neues Bauteil");
                         }
+                        crate::vorgabe::hinweise(ui, t); // STR-17
                         ui.collapsing("Korrigieren", |ui| bauteil(ui, t, true));
                     });
                 }
@@ -1756,6 +1775,7 @@ Netzprüfung · {hinweis}"
                 .map(|(_, e)| e);
             let alt = crate::system::hash(&stand.pruefplan);
             let vorher = crate::raum::fachwerte::eingaben(stand);
+            let bestaetigt = stand.system.bestaetigt.clone();
             if let Some(z) = self.pruefplan.zeigen(ui, p, stand, wahl, &key, e) {
                 match z {
                     crate::nachweisplan::Ziel::Ort(z) => {
@@ -1763,6 +1783,10 @@ Netzprüfung · {hinweis}"
                         self.fall = z.wert.ort.fall;
                         *wahl = Some(z.wert.ort.bauteil.clone());
                         self.bauwerk.sprung = Some(z);
+                    }
+                    crate::nachweisplan::Ziel::Fall(fall) => {
+                        self.seite = 4;
+                        self.fall = fall;
                     }
                     crate::nachweisplan::Ziel::Fach(n, i) => {
                         self.nachweisziel(n, i, stand, wahl.as_deref());
@@ -1772,6 +1796,7 @@ Netzprüfung · {hinweis}"
             }
             if alt != crate::system::hash(&stand.pruefplan)
                 || vorher != crate::raum::fachwerte::eingaben(stand)
+                || bestaetigt != stand.system.bestaetigt
             {
                 self.geprueft = false;
             }
@@ -1786,7 +1811,7 @@ Netzprüfung · {hinweis}"
             ui.add(TextEdit::singleline(&mut s.name).desired_width(160.));
             ui.label("Revision");
             ui.add(TextEdit::singleline(&mut s.revision).desired_width(98.));
-            if p.pfad.is_some() && ui.button("PLAN-Auftrag verknüpfen").clicked() {
+            if p.aus_plan() && ui.button("PLAN-Auftrag verknüpfen").clicked() {
                 match auftrag(p) {
                     Ok(a) if s.modell(p,Some(&a)).is_err() => self.meldung="Die Modellkennung des PLAN-Auftrags weicht ab. Lokale Kennung und Auftrag prüfen.".into(),
                     Ok(a) => {
@@ -1836,7 +1861,7 @@ Netzprüfung · {hinweis}"
         }
         ui.separator();
         if self.seite == 0 {
-            if p.pfad.is_some() {
+            if p.aus_plan() {
                 self.gebaeude
                     .zeigen(ui, p, s, &mut stand.gebaeude, wahl, &vor);
                 if p.modell.is_none() && stand.auftrag.is_none() {
@@ -1965,6 +1990,11 @@ Netzprüfung · {hinweis}"
                     if *t != vorher && t.gesperrt == vorher.gesperrt && t.rolle != Rolle::Offen {
                         t.gesperrt = true;
                     }
+                    // STR-17
+                    if *t != vorher {
+                        crate::vorgabe::aufraeumen(t);
+                    }
+                    crate::vorgabe::hinweise(ui, t);
                     if let Some(i) = quelle {
                         if ui
                             .button("Lokale Idealisierung auf PLAN zurücksetzen")
@@ -2247,7 +2277,7 @@ Netzprüfung · {hinweis}"
                 .fertig
                 .as_ref()
                 .filter(|(k, _)| k == &key && s.bestaetigt == key)
-                .map(|(_, e)| (&e.m, &e.l));
+                .map(|(_, e)| (&*e.m, &*e.l));
             // Ein gemeinsamer Prüfwert für alle Fachseiten. System wird separat geprüft.
             macro_rules! fachstand {
                 () => {
@@ -2384,7 +2414,16 @@ Netzprüfung · {hinweis}"
                 ),
                 7 => self
                     .holzbau
-                    .zeigen(ui, s, &mut stand.holzbau, wahl.as_deref(), &key, fem),
+                    // STR-07: Anschlüsse, dort entfällt der Vorschlag für Auflager.
+                    .zeigen(
+                        ui,
+                        s,
+                        &mut stand.holzbau,
+                        &stand.holzanschluss,
+                        wahl.as_deref(),
+                        &key,
+                        fem,
+                    ),
                 8 => {
                     self.erdbeben.zeigen(ui, s, &mut stand.erdbeben, &key, fem);
                     if let Some(v) = stand
@@ -2609,6 +2648,7 @@ Netzprüfung · {hinweis}"
                     f.schritte.last().map_or(e.l.anzahl, |s| s.gleichungen),
                     f.fehler
                 ));
+                ui.label(e.m.verfahren());
                 self.bauwerk.zeigen(ui, s, e, &key, &mut self.fall, wahl);
                 if let Some((i, modus)) =
                     e.beben.as_ref().and_then(|b| b.zeigen(ui, &e.m, self.fall))
@@ -3124,14 +3164,17 @@ impl Platz {
             .and_then(Value::as_str)
             .ok_or("Modellkennung im Tragwerk ergänzen.")?
             .to_owned();
-        let bytes = serde_json::to_vec(&daten).map_err(|e| e.to_string())?;
-        if bytes.len() > 128 * 1024 * 1024 {
-            return Err(
-                "Der Fachauszug überschreitet 128 MiB. Nur eine Fläche wählen oder den Abschnitt im Detailnachweis eingrenzen.".into(),
-            );
-        }
-        Ok((modell, bytes))
+        Ok((modell, packen(&daten)?))
     }
+}
+fn packen(daten: &Value) -> R<Vec<u8>> {
+    let bytes = serde_json::to_vec(daten).map_err(|e| e.to_string())?;
+    if bytes.len() > 128 * 1024 * 1024 {
+        return Err(
+            "Der Fachauszug überschreitet 128 MiB. Nur eine Fläche wählen oder den Abschnitt im Detailnachweis eingrenzen.".into(),
+        );
+    }
+    Ok(bytes)
 }
 #[derive(Clone, Copy)]
 enum Auszug<'a> {
@@ -3253,6 +3296,9 @@ fn fachbericht(
             }
             member["envelopeM"] = member["sectionM"].take();
         }
+        if t.profildrehung != 0. {
+            member["sectionRotationDeg"] = json!(t.profildrehung);
+        }
         if let Some(grenze) = crate::stabschnitt::grenze(t) {
             member["sectionLimit"] = json!(grenze);
         } else {
@@ -3278,6 +3324,7 @@ fn fachbericht(
     )?;
     let mut data = json!({"analysis":if s.iteration.is_some(){"incremental"}else{"linear"},"storeys":p.geschosse,"rigidLinks":e.m.arme,"objectResults":objektwerte,"elementReleases":e.m.frei,"segmentAxesXYZ":e.m.segmentbasis,"surfaceAxesXYZ":e.m.rahmen,"memberResults":members,"reviewed":geprueft,"fixtureOnly":false,"designApproved":false,"release":null,"source":p.bezug,"system":s,"run":s.stand(p),"pointsM":e.m.punkte,"bars":e.m.staebe,"faces":e.m.schalen,"supportNodes":e.m.lager,"cases":e.m.faelle,"equations":e.l.anzahl,"units":{"u":"mm","drehung":"rad","armkraefte":"arm on node XYZ [kN, kN, kN, kNm, kNm, kNm]","forces":"kN","moments":"kNm","axes":"XYZ","endForces":"A/B local N Vy Vz Mt My Mz","mitte":"Nx Ny Nxy [kN/m] Mx My Mxy [kNm/m] Qx Qy [kN/m]"}});
 
+    data["caseMethod"] = json!(e.m.verfahren());
     data["results"]=match ziel{
         Auszug::Bericht=>{
             let globalwerte: Vec<_> =e.l.faelle.iter().map(|f|
@@ -3599,6 +3646,9 @@ fn fachbericht(
             data["reinforcedSurfaceDesign"] = v;
         }
         data["materialSchedule"] = crate::nachweisplan::bericht(stand, &run, e, &data);
+        if let Some(a) = stand.bemessung.as_ref().and_then(|b| b.offener_auftrag(s)) {
+            data["modelChanges"] = json!(a);
+        }
     }
     Ok(data)
 }
@@ -3628,6 +3678,90 @@ fn fall_index(m: &Netz, fall: Option<&str>) -> R<usize> {
     } else {
         Ok(0)
     }
+}
+/// Schnittgrößen für den Bemessungslauf. Ohne Kontrollnetz und Berichte. Der
+/// neue Stand braucht danach einen eigenen bestätigten Gesamtlauf.
+pub(crate) fn probelauf(p: &Plan, s: &System, stop: &AtomicBool) -> R<(Arc<Netz>, Arc<Lauf>)> {
+    let m = s.netz(p)?;
+    let mut l = fem::mit_abbruch(&m, false, stop)?;
+    let schnitte = crate::bauwerkslauf::schnitte::Bericht::neu(s, &s.bestaetigt, &m, &l, stop)?;
+    if let Some(q) = &schnitte.shear_recovery {
+        q.verbinden(&mut l)?;
+    }
+    if stop.load(Ordering::Relaxed) {
+        return Err("Rechnung abgebrochen.".into());
+    }
+    Ok((Arc::new(m), Arc::new(l)))
+}
+/// Enthält die Bewehrung Flächen mit Schnittgrößen aus einem anderen Lauf?
+pub(crate) fn flaechen_veraltet(stand: &Stand) -> bool {
+    stand.bewehrung.as_ref().is_some_and(|b| {
+        b.daten
+            .laeufe(bewehrung::Bereich::Flaechen)
+            .iter()
+            .any(|l| *l != stand.system.bestaetigt)
+    })
+}
+/// STR-18 · Rechnet die Kopie des Bemessungslaufs. Decken und Wände der
+/// Bewehrung tragen ihre Schnittgrößen in sich. Damit sie zu diesem Lauf
+/// passen, folgt auf die vollständige Rechnung derselbe Auszug und Import wie
+/// von Hand. Ohne solche Flächen genügt der kürzere [`probelauf`].
+pub(crate) fn bemessungslauf(
+    p: &Plan,
+    stand: &mut Stand,
+    stop: &AtomicBool,
+    hinweise: &mut Vec<String>,
+) -> R<(Arc<Netz>, Arc<Lauf>)> {
+    if !flaechen_veraltet(stand) {
+        return probelauf(p, &stand.system, stop);
+    }
+    hinweise.clear();
+    let e = match mit_abbruch(p, &stand.system, stop) {
+        Ok(e) => e,
+        Err(x) if stop.load(Ordering::Relaxed) => return Err(x),
+        Err(x) => {
+            hinweise.push(format!(
+                "Flächenbewehrung · Schnittgrößen nicht erneuert, die Flächen bleiben offen. {x}"
+            ));
+            return probelauf(p, &stand.system, stop);
+        }
+    };
+    let Some(alt) = stand.bewehrung.clone() else {
+        return Ok((e.m, e.l));
+    };
+    let mut akte = (*alt).clone();
+    match akte.plan(p) {
+        Ok(b) => {
+            let run = stand.system.bestaetigt.clone();
+            let (neu, offen) = akte.daten.flaechen_erneuern(&b, &run, |id| {
+                if stop.load(Ordering::Relaxed) {
+                    return Err("Rechnung abgebrochen.".into());
+                }
+                packen(&fachbericht(
+                    stand,
+                    p,
+                    &e,
+                    false,
+                    Auszug::Flaechen(Some(id)),
+                )?)
+            });
+            if !neu.is_empty() {
+                hinweise.push(format!(
+                    "Flächenbewehrung · Der Lauf rechnet {} mit erneuerten Schnittgrößen. In der Bewehrung selbst die Gesamtberechnung neu zuordnen.",
+                    neu.join(", ")
+                ));
+            }
+            hinweise.extend(offen.iter().map(|x| format!("Flächenbewehrung · {x}")));
+        }
+        Err(x) => hinweise.push(format!(
+            "Flächenbewehrung · Schnittgrößen nicht erneuert, die Flächen bleiben offen. {x}"
+        )),
+    }
+    if stop.load(Ordering::Relaxed) {
+        return Err("Rechnung abgebrochen.".into());
+    }
+    stand.bewehrung = Some(Arc::new(akte));
+    Ok((e.m, e.l))
 }
 pub(crate) fn vollstaendig(p: &Plan, stand: &Stand) -> R<Ergebnis> {
     mit_abbruch(p, &stand.system, &AtomicBool::new(false))

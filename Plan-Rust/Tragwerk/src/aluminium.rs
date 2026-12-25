@@ -11,8 +11,9 @@ use std::f64::consts::PI;
 mod nachweis;
 mod profil;
 mod sicht;
+pub(crate) mod suche;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod verformung;
 use profil::*;
 pub use sicht::Sicht;

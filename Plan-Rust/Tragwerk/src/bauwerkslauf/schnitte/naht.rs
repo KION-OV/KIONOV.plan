@@ -124,12 +124,7 @@ impl Reihe {
                     if m.verhalten.get(&i) == Some(&crate::system::Verhalten::ZweiteOrdnung) {
                         return Ok(None);
                     }
-                    staebe.push((
-                        i,
-                        j,
-                        offset,
-                        crate::stabschnitt::achsen(minus(m.punkte[b], m.punkte[a])),
-                    ));
+                    staebe.push((i, j, offset, m.stabachsen(i)));
                 }
             }
         }
@@ -149,10 +144,8 @@ impl Reihe {
             .filter(|(_, j)| reihe.contains(j))
             .collect();
         let mut lasten = vec![vec![]; m.faelle.len()];
-        for &(i, d, wert, k) in &m.lasten {
-            if reihe.contains(&i) {
-                lasten[k].push((i, d, wert))
-            }
+        for (i, d, wert, k) in m.knotenlasten(|i| reihe.contains(&i)) {
+            lasten[k].push((i, d, wert))
         }
         let mut korrekturen = Some([vec![], vec![]]);
         if b.open.is_some() {

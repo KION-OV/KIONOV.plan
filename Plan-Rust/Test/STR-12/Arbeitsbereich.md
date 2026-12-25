@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket STR-12 · nur synthetische Daten
 
-**Prüfstand:** Tests geschrieben, Lauf in der Koordination offen. Die Typprüfung von `tragwerk` und `kionov-plan` einschließlich der Tests läuft ohne Fehler durch. Die fünf Warnungen in `kionov-plan` betreffen andere Dateien. Im echten Fenster hat den Bereich noch niemand gesehen. Fensterprobe und Praxistest stehen aus.
+**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Die Typprüfung von `tragwerk` und `kionov-plan` einschließlich der Tests läuft ohne Fehler durch. Die fünf Warnungen in `kionov-plan` betreffen andere Dateien. Die Fensterprobe zeigt den Bereich in vier Breiten. Durchgesehen sind die breiteste und die schmalste. Ein Praxistest steht aus.
 
 ## Umfang
 
@@ -46,6 +46,14 @@ Liegt in PLAN ein Dialog oder ein anderer Bereich vorne, nimmt das Tragwerk kein
 3. **`pfad` als Kennzeichen für PLAN.** Mehrere Stellen der Bibliothek prüfen `Plan::pfad`, der eingebettet leer ist. Das betrifft Gebäudelasten, PLAN-Auftrag, die Y-Richtung im Lastgrundriss und in der 3D-Szene, Planpunkte, den Rücklauf für Stützen sowie Bewehrung und Holzwerk. Diese Funktionen sind deshalb im Bereich noch nicht verlässlich nutzbar. Die Stellen liegen in `gebaeude.rs`, `arbeit.rs`, `system.rs`, `planpunkt.rs`, `lastmanager/`, `raum/szene.rs`, `raum/rebar.rs`, `druckglied/korbwechsel.rs` und `module.rs`. Sie gehören nicht zu diesem Paket und sind hier unverändert. Auf dem Zweig von STR-11 ist die Prüfung in `gebaeude.rs` bereits ersetzt.
 4. **Bauteile ohne Zeile im Abbild** meldet das Tragwerk als nicht enthalten. Die Erweiterung gehört zu STR-11.
 5. In den Fenstern für Stützen und Decken fehlt ein eigener Knopf „Im Tragwerk zeigen“. Die Befehlssuche deckt sie ab.
+
+### Nachtrag vom 25. Dezember 2026
+
+Die Punkte oben beschreiben den Stand dieses Pakets. Nach dem Zusammenführen in `feature/str-11-umzug-struct` gilt:
+
+- Punkte 1 und 2 sind mit STR-13 umgesetzt. Eingaben kommen beim Speichern in die Projektdatei, „Neu einlesen“ gleicht sie mit dem geänderten Modell ab. Einzelheiten im [Bericht zu STR-13](../STR-13/Tragwerksstand.md).
+- Punkte 3 und 4 sind mit STR-11 umgesetzt. `Plan::aus_plan()` ersetzt die Prüfung auf den Dateipfad. Einzelheiten im [Bericht zu STR-11](../STR-11/Modelluebergabe.md).
+- Weiter offen sind Punkt 5 und die Verbindung des KI-Agenten von PLAN mit der eingebetteten Fläche. Für Testlauf, Fensterprobe und Praxistest liegt in diesem Paket noch kein Ergebnis vor.
 
 ## Änderungen außerhalb der eigenen Dateien
 

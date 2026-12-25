@@ -15,6 +15,7 @@ type R<T> = Result<T, String>;
 type P = [f64; 2];
 type Ort = [f64; 3];
 
+mod anschluss;
 mod ausgabe;
 mod eingang;
 mod kontakt;
@@ -23,6 +24,7 @@ mod schnitte;
 mod sicht;
 mod stahl;
 mod stanzen;
+pub mod vorschlag;
 pub use ausgabe::ausgeben;
 pub use sicht::Sicht;
 
@@ -39,10 +41,10 @@ const LAGEN: [&str; 4] = ["Unten x", "Unten y", "Oben x", "Oben y"];
 const SEITEN: [&str; 6] = ["Unten", "Oben", "−x", "+x", "−y", "+y"];
 const KANTEN: [&str; 4] = ["−x", "+x", "−y", "+y"];
 
-macro_rules! daten {($name:ident{$($feld:ident:$art:ty),*$(,)?})=>{
+macro_rules! daten {($name:ident{$($(#[$attr:meta])*$feld:ident:$art:ty),*$(,)?})=>{
 #[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct $name{$($feld:$art,)*}
+struct $name{$($(#[$attr])*$feld:$art,)*}
 }}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -70,6 +72,44 @@ daten!(Fundament{
     at:Option<National>,
     ringe:Vec<Reihe>,buegelnachweis:String,
     boden:String,horizontal:String,ohne_gewicht:bool,
+    // Ohne Auswahl fehlen beide Felder in der Datei. Gespeicherte Nachweise
+    // und ihre Bestätigung bleiben dadurch unverändert.
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    quer_d:bool,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    endhaken:bool,
+    // Fehlt in älteren Dateien. Ohne Wert bleiben Datei und Signatur gleich.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    anschluss:Option<Anschluss>,
+});
+daten!(Anschluss {
+    // Kennungen weiterer Stützen oder Wände mit demselben Anschluss.
+    bauteile: String,
+    // Oberfläche nach 6.2.5 (2) und Beton über der Fuge.
+    fuge: String,
+    beleg_fuge: String,
+    fck: f64,
+    phi: f64,
+    // Stütze: Stäbe je Seite quer zu x und quer zu y, jeweils mit Ecken.
+    zahl: [usize; 2],
+    // Wand: Teilung je Wandseite.
+    teilung: f64,
+    // Stabachse bis Außenfläche von Stütze oder Wand.
+    achse: f64,
+    // Gerader Schenkel hinter der Krümmung, 0 bei geradem Stabende.
+    schenkel: f64,
+    dorn: f64,
+    querzug: bool,
+    beleg: String,
+    at: Option<Fugenwerte>,
+});
+// Projektwerte für Österreich zu 6.2.5, 6.2.2 (1) und 6.4.4 (1).
+daten!(Fugenwerte {
+    mu: f64,
+    nu: f64,
+    k1_schub: f64,
+    k1_stanz: f64,
+    beleg: String
 });
 daten!(Lage {
     phi: f64,
@@ -161,6 +201,8 @@ struct Fall {
     kontakt: kontakt::Sohle,
     schnitte: Vec<schnitte::Schnitt>,
     stanzen: Option<stanzen::Nachweis>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    horizontal: Option<anschluss::Nachweis>,
 }
 fn hash(x: &impl Serialize) -> String {
     use sha2::{Digest, Sha256};
@@ -352,7 +394,8 @@ impl Eingabe {
 }
 
 impl Fundament {
-    fn rechnen(&self, stand: &str) -> R<Ergebnis> {
+    /// Verlegung, Deckung und fehlende Angaben vor den einzelnen Lastfällen.
+    fn grundlage(&self, stand: &str) -> R<(National, Ergebnis)> {
         self.pruefen()?;
         let p = self.verlegen()?;
         let n = self.profil(p.d)?;
@@ -416,17 +459,20 @@ impl Fundament {
                 ))
             }
         }
+        Ok((n, e))
+    }
+    fn rechnen(&self, stand: &str) -> R<Ergebnis> {
+        let (n, mut e) = self.grundlage(stand)?;
         for l in &self.lasten {
             let s = kontakt::Sohle::neu(self, l).map_err(|m| format!("{} · {m}", l.name))?;
-            if l.aktion[0].hypot(l.aktion[1]) > 1e-6 || s.torsion_knm.abs() > 1e-6 {
-                anmerkung(&mut e.offen,"Horizontaler Lastabtrag, Torsion und Anschlussbewehrung separat untersuchen. Die Streifenrechnung erfasst den vertikalen Anteil und die Sohlenmomente.");
-            }
             let schnitte = schnitte::rechnen(self, &n, &s, l, &mut e)?;
             let stanzen = if l.art == "ULS_STR" {
                 Some(stanzen::rechnen(self, &n, &s, l, &mut e)?)
             } else {
                 None
             };
+            let teile = (&schnitte[..], stanzen.as_ref());
+            let horizontal = anschluss::rechnen(self, &n, &s, l, teile, false, &mut e)?;
             e.faelle.push(Fall {
                 name: l.name.clone(),
                 art: l.art.clone(),
@@ -434,6 +480,7 @@ impl Fundament {
                 kontakt: s,
                 schnitte,
                 stanzen,
+                horizontal,
             });
         }
         Ok(e)

@@ -11,13 +11,14 @@ use crate::{
         self,
         ergebnis::{Befund, Zeile},
     },
-    system::{hash, Körper, R},
+    system::{hash, Körper, System, R},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod abgleich;
+mod bemessung;
 mod sicht;
 #[cfg(test)]
 mod tests;
@@ -59,6 +60,10 @@ struct Ursprung {
     feld: usize,
 }
 impl Vorgabe {
+    /// STR-07: Ist dieser Nachweis für das Bauteil vorgeschrieben?
+    pub(crate) fn verlangt(&self, nachweis: usize) -> bool {
+        self.fach == nachweis || self.pflicht.contains(&nachweis)
+    }
     fn key(&self, id: &str, basis: &str) -> String {
         let mut v = self.clone();
         v.bestaetigt.clear();
@@ -71,6 +76,18 @@ impl Vorgabe {
                 .zip([4, 8, 2])
                 .all(|(s, m)| s.trim().chars().count() >= m)
     }
+}
+/// Ordnet einen noch offenen Hauptnachweis zu. Eine vorhandene Wahl bleibt.
+pub(crate) fn zuordnen(v: &mut Vorgaben, s: &System, id: &str, nr: usize) -> bool {
+    let passt = s.teile.iter().any(|t| t.id == id && wahl(t).contains(&nr));
+    if !passt || v.get(id).is_some_and(|q| q.fach != 0) {
+        return false;
+    }
+    let q = v.entry(id.into()).or_default();
+    q.fach = nr;
+    q.pflicht.remove(&nr);
+    q.bestaetigt.clear();
+    true
 }
 pub(crate) fn vorrevision(v: &Vorgaben) -> Vorgaben {
     let mut neu = v.clone();

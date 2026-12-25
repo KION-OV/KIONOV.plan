@@ -338,3 +338,48 @@ fn fehlende_und_veraltete_zuordnungen_bleiben_offen() {
     m.design[0].factors.clear();
     assert!(rechnen(v, &stand.stahlbau, s, t, &s.bestaetigt, &m, &l).is_err());
 }
+
+/// STR-11 · Derselbe Träger lotrecht mit 90° Profildrehung. Beulfelder,
+/// Lasteinleitung und Quersteifen rechnen in den Achsen des Profils.
+#[test]
+fn blechtraeger_mit_profildrehung() {
+    for de in [true, false] {
+        let (p, liegend) = beispiel(de);
+        let mut stehend = liegend.clone();
+        let s = &mut stehend.system;
+        crate::profildrehung_test::aufstellen(s);
+        s.bestaetigt = s.stand(&p);
+        assert_ne!(s.bestaetigt, liegend.system.bestaetigt);
+        let run = s.bestaetigt.clone();
+        let mut bild = serde_json::to_value(&stehend.stahlbau[ID]).unwrap();
+        bild["bestaetigt"] = json!("");
+        let basis: stahlbau::Eingabe = serde_json::from_value(bild.clone()).unwrap();
+        bild["bestaetigt"] = json!(hash(&("EC3/Stab/1", &run, ID, basis)));
+        let basis: stahlbau::Eingabe = serde_json::from_value(bild).unwrap();
+        let g = basis
+            .blechwerte(&stehend.system, &stehend.system.teile[0], &run)
+            .unwrap();
+        stehend.stahlbau.insert(ID.into(), basis);
+        let v = stehend.blech.as_mut().unwrap().traeger.get_mut(ID).unwrap();
+        v.bestaetigt = v.stand(&g, ID);
+
+        let (_, a) = ergebnis(&p, &liegend);
+        let (_, b) = ergebnis(&p, &stehend);
+        nah(b.ausnutzung, a.ausnutzung);
+        assert_eq!(a.kombinationen.len(), b.kombinationen.len());
+        for (x, y) in a.kombinationen.iter().zip(&b.kombinationen) {
+            nah(y.ausnutzung, x.ausnutzung);
+            assert_eq!(x.knoten.len(), y.knoten.len());
+            for (q, r) in x.knoten.iter().zip(&y.knoten) {
+                nah(r.fz_kn, q.fz_kn);
+                nah(r.oben_kn, q.oben_kn);
+                nah(r.unten_kn, q.unten_kn);
+                assert_eq!(r.lager, q.lager);
+            }
+            assert_eq!(x.steifen.len(), y.steifen.len());
+            for (q, r) in x.steifen.iter().zip(&y.steifen) {
+                nah(r.last_kn, q.last_kn);
+            }
+        }
+    }
+}

@@ -192,8 +192,8 @@ impl Kontext<'_> {
             .filter(|x| klar(x))
             .ok_or("Zuerst den PLAN-Auftrag mit Modellkennung verknüpfen.")?;
         pruefen(
-            !p.lokal() && p.pfad.is_some() && !p.bezug.beispiel && p.index(&t.id).is_some(),
-            "Für den Rücklauf eine Stütze aus der gemeinsamen PLAN-Datei wählen.",
+            p.aus_plan() && p.index(&t.id).is_some(),
+            "Für den Rücklauf eine Stütze aus dem PLAN-Modell wählen.",
         )?;
         p.aktuell()?;
         pruefen(
@@ -278,7 +278,7 @@ impl Kontext<'_> {
                 && achse[0][2] < achse[1][2]
                 && r["achse"] == json!(achse)
                 && r["versatz"] == json!(versatz)
-                && gleich(&r["basis"], &json!(stabschnitt::achsen([0., 0., 1.])))
+                && gleich(&r["basis"], &json!(t.stabachsen([0., 0., 1.])))
                 && r["anker"] == quelle["members"][0]["planAnchor"],
             "Achse, Versatz, Orientierung oder PLAN-Punkt weicht ab.",
         )?;
@@ -535,6 +535,33 @@ mod tests {
         k.innen = Some(1.7573593128807152);
         assert!(nahe(k.rand(), 54.757359312880715));
         assert_eq!(serde_json::from_value::<Korb>(json!(&k)).unwrap(), k);
+    }
+    /// STR-11 · Der Rücklauf hängt an der Herkunft aus PLAN, nicht an der Datei.
+    #[test]
+    fn ruecklauf_ohne_datei_nicht_gesperrt() {
+        let paar = crate::kplan::herkunft_test::Paar::neu();
+        let s = crate::kplan::herkunft_test::decke(&paar.datei);
+        let m = s.netz(&paar.datei).unwrap();
+        let l = crate::fem::rechnen(&m, false).unwrap();
+        let fehler = |p: &Plan| {
+            let k = Kontext {
+                p,
+                modell: Some("Modell-1"),
+                t: &s.teile[0],
+                s: &s,
+                run: "",
+                fem: Some((&m, &l)),
+            };
+            k.vergleichen(&Eingabe::default(), Value::Null)
+                .err()
+                .unwrap()
+        };
+        let datei = fehler(&paar.datei);
+        assert!(datei.contains("FEM-Lauf"), "{datei}");
+        assert_eq!(fehler(&paar.speicher), datei);
+        let mut beispiel = paar.speicher.clone();
+        beispiel.bezug.beispiel = true;
+        assert!(fehler(&beispiel).contains("PLAN-Modell"));
     }
     #[test]
     fn ruecklauf_aus_rebar() {

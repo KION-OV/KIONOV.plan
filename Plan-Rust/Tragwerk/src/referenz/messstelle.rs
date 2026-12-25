@@ -145,7 +145,7 @@ pub(super) fn lokal(q: &Punktwert, m: &Netz, s: &System) -> R<Basis> {
                 .find(|t| t.id == q.name)
                 .ok_or("Stab fehlt.")?;
             let [a, b] = t.punkte.ok_or("Achse fehlt.")?;
-            Ok(stabschnitt::achsen(minus(b, a)))
+            Ok(t.stabachsen(minus(b, a)))
         }
         _ => Err("Keine lokalen Achsen.".into()),
     }
