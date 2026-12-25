@@ -17,6 +17,7 @@ mod profil;
 mod schnitt;
 mod sicht;
 mod stabil;
+pub(crate) mod suche;
 #[cfg(test)]
 mod tests;
 mod torsion;

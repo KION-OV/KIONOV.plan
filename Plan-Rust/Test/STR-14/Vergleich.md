@@ -1,8 +1,8 @@
 # STR-14 · Ein Rechenkern und der Vergleich mit STRUCT
 
-Stand 24. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkunft.md) aus KIONOV.struct `278eefb` · Ausgangsstand PLAN `098c401`
+Stand 25. Dezember 2026 · Grundlage [Bibliothek Tragwerk](../../Tragwerk/Herkunft.md) aus KIONOV.struct `278eefb` · Ausgangsstand PLAN `098c401`
 
-**Tests geschrieben, Lauf in der Koordination offen.** Die Typprüfung von `tragwerk` und `kionov-plan` mit allen Tests ist bestanden. STRUCT und `tragwerk-pruefung` wurden für diesen Bericht nicht gestartet. Ob beide gleich rechnen, zeigt erst der Vergleichslauf.
+**Alle 58 Fälle sind gleich.** STRUCT `278eefb` und die Bibliothek im reinen Umzugsstand `86802bf` liefern dieselben 2 366 730 Zahlen, ohne Toleranz verglichen. Ein zweiter Lauf ergab dasselbe. Der zusammengeführte Stand mit STR-11 ist typgeprüft, aber noch nicht verglichen. Die Tests dafür sind geschrieben und noch nicht gelaufen.
 
 ## Was sich geändert hat
 
@@ -66,6 +66,22 @@ Die Liste zugelassener Abweichungen in [Faelle.json](Faelle.json) ist leer. Nach
 
 **Sperren beachten.** Ein Fach kann statt eines Ergebnisses einen Grund nennen, etwa weil eine Bestätigung zu einem älteren Rechenstand gehört. Sind beide Programme gleich gesperrt, ist der Fall gleich, das Fach aber nicht oder nur zum Teil gerechnet. Das Werkzeug zählt solche Fälle und nennt die Gründe.
 
+## Ergebnis vom 25. Dezember 2026
+
+Beide Programme wurden auf demselben Rechner aus sauberen Quellständen gebaut, STRUCT ohne jede Änderung.
+
+| | Fälle |
+| --- | ---: |
+| Gleich | 58 |
+| Abweichend | 0 |
+| Davon mit Sperren | 6 |
+
+In allen 49 Fachentwürfen hat das jeweilige Fach gerechnet. Die sechs Sperren stehen in „Stützenfuß“, „Stahlermüdung“ und „Knicklast“, je DE und AT. Dort fehlen Eingaben für die zusätzliche Bemessung des Stahlprofils. Sie gehört nicht zu diesen Entwürfen.
+
+Beim ersten Lauf zählte das Werkzeug auch die Pfahlgruppen als gesperrt. Dort heißt ein Eingabefeld „block“. Übernommene Eingaben zählen jetzt nicht mehr.
+
+Gleiche Zahlen belegen den Umzug. Sie sind kein fachlicher Nachweis der Rechenverfahren.
+
 ## Herkunft der Fälle
 
 Alle Eingaben sind synthetisch. Die 49 Fachentwürfe hat STRUCT am 18. Dezember 2026 selbst geschrieben, sie liegen unverändert in [Faelle](Faelle). Der Prüfwert jedes Systems wurde unabhängig nachgerechnet und stimmt.
@@ -85,6 +101,15 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 - **Kein gelockerter Vergleich.** Weicht ein Ergebnis in der letzten Stelle ab, soll das sichtbar werden. Das Werkzeug nennt die größte relative Abweichung und ihren Ort.
 - **Fachentwürfe unverändert.** Neu bestätigte Fassungen hätten einen Lauf von STRUCT gebraucht.
 
+## Referenzhaus im zusammengeführten Stand
+
+Mit STR-11 liest die Bibliothek vier weitere Teile des Referenzhauses: Bodenplatte und Flachdach des Anbaus sowie zwei Flächen des Satteldachs. Das hatte zwei Folgen.
+
+- **Vergleichsdatei veraltet.** Der Entwurf aus STRUCT kennt die vier Teile nicht. Das Tragwerk lehnt ihn mit „fehlt in der Bilanz“ ab. Das ist richtig, die Prüfung bleibt unverändert. Die Tests der Bibliothek ergänzen die Teile als nichttragend und ohne Last. Die Referenzwerte aus STRUCT gelten weiter.
+- **Fehler im Probelauf.** PLAN kannte für die neuen Bauteilarten keinen Ansatz und lehnte jedes Gebäude mit freiem Dach oder freier Platte ab. Jetzt bleiben diese Teile ohne Ansatz und stehen im Ergebnis unter „Nicht enthalten“, neu auch Kellerkästen. Ist ein solches Teil als tragend belegt, rechnet der Probelauf nicht.
+
+Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusammengeführten Stand müssen die beiden Fälle „Referenzhaus“ deshalb als abgelehnt erscheinen. Den Zahlenvergleich dafür führt dort der Test `Tragwerk/tests/referenzhaus.rs`.
+
 ## Änderungen an Dateien anderer Pakete
 
 | Datei | Änderung |
@@ -103,8 +128,8 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 
 ## Offen
 
-1. Testlauf und Vergleichslauf. Zuerst den Stand dieses Pakets vergleichen, er enthält nur den Umzug. Danach den zusammengeführten Stand. STR-11 ändert dort die Ableitung aus PLAN absichtlich, neue Abweichungen sind einzeln zu bewerten.
-2. Sperren im Ergebnis durchsehen. Mehrere Fachmodule von STRUCT sind jünger als die Entwürfe. Für gesperrte Fälle neue Entwürfe mit dem unveränderten STRUCT schreiben. Seine Tests geben sie über Variablen wie `STRUCT_STAHL_ORDNER` oder `STRUCT_HOLZ_ORDNER` aus. Danach die Datei in `Faelle` ersetzen oder den Ordner mit `--faelle` angeben.
+1. Tests zum Referenzhaus und zum Probelauf ausführen, danach den zusammengeführten Stand vergleichen. STR-11 ändert dort die Ableitung aus PLAN absichtlich, neue Abweichungen sind einzeln zu bewerten.
+2. Stahlprofile sind in den Fällen „Stahl“, „Stahlanschluss“ und „Blechträger“ bemessen. Für die sechs gesperrten Stellen braucht es keinen neuen Entwurf.
 3. Ohne eigenen Fall sind Kaltprofile, Holztafeln, Brettsperrholz, Lastmanager, Wind und Schnee, das Ersatzkraftverfahren, Linienlager und automatische Netzfolgen. Holztafeln und Brettsperrholz brauchen eine PLAN-Datei und lassen sich über `--faelle` ergänzen.
 4. Bewehrung und Holzwerk haben eigene Ergebnisse. Der Vergleich der Rechendaten erfasst sie nicht.
 5. `Tragwerk/src/system.rs` prüft in `modell()` weiter auf eine Datei, sobald eine Modellkennung gesetzt ist. Der Probelauf setzt keine. Für die Übergabe in STR-11 beachten.

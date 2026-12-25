@@ -91,6 +91,8 @@ fn horizontalkraft_mit_nachweis_laesst_keinen_punkt_offen() {
     let b = v.waehlen(&m, &l);
     assert!(b.wahl.is_some(), "{b:?}");
     assert!(b.offen.is_empty(), "{:?}", b.offen);
+    let f = v.kandidat(&m, &l);
+    assert!(f.quer_d && !f.endhaken);
     // Dieselben Lasten ohne Angaben zum Anschluss wie bisher.
     v.f.anschluss = None;
     let b = v.waehlen(&m, &l);

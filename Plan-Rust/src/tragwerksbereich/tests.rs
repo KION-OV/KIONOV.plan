@@ -487,6 +487,8 @@ fn kuerzel_ohne_konflikt() {
     t.bild(vec![], Modifiers::NONE);
     assert!(!t.p.tragwerk.tasten);
     t.p.entry = Default::default();
+    // Erst nach einem Bild ohne die Suche gehören die Tasten wieder PLAN.
+    t.bild(vec![], Modifiers::NONE);
     t.taste(Key::F1, Modifiers::NONE);
     assert!(t.p.help_open);
 }
@@ -518,4 +520,39 @@ fn vier_fensterbreiten() {
             assert!(t.sieht(text), "{text} bei {breite}");
         }
     }
+}
+
+/// STR-17: Eine in PLAN übernommene Annahme steht nach dem Einlesen beim
+/// KI-Agenten des Tragwerks und ändert erst nach der Vorschau etwas.
+#[test]
+fn annahme_aus_plan_erreicht_das_tragwerk() {
+    use crate::agent::tragwerk::tests::annehmen;
+    let mut t = Tisch::neu(vec2(1440., 2400.));
+    let key = tragangaben::wand(&t.p.book, t.teil(Kind::Wall));
+    let frage = "Trägt diese Wand die Treppe?";
+    annehmen(&mut t.p, &key, "offene_frage", frage.into());
+    assert!(t.p.tragwerk_oeffnen());
+    t.p.tragwerk.ziel = Some(key.clone());
+    t.gelesen();
+    assert_eq!(t.planwahl().as_deref(), Some(key.as_str()));
+    let offen = |t: &Tisch| {
+        let v = stand(t);
+        let teile = v["entwurf"]["system"]["teile"].as_array().unwrap();
+        let k = teile.iter().find(|k| k["id"] == key.as_str()).unwrap();
+        k["offen"].as_str().unwrap().contains(frage)
+    };
+    assert!(!offen(&t) && !t.p.tragwerk.eingaben());
+    t.taste(Key::J, STRG);
+    assert!(t.sieht("Angaben aus PLAN"));
+    t.klick("Alle auswählen");
+    t.klick("In der Vorschau prüfen");
+    assert!(!offen(&t) && !t.p.tragwerk.eingaben());
+    t.klick("Vorschlag übernehmen");
+    assert!(offen(&t) && t.p.tragwerk.eingaben());
+    t.p.tragwerk_sichern().unwrap();
+    // Rücknahme im Plan: Die Eingabe im Tragwerk geht mit zurück.
+    t.p.tragwerk.open = false;
+    t.p.history(false);
+    wieder_oeffnen(&mut t);
+    assert!(!offen(&t));
 }

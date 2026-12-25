@@ -62,7 +62,8 @@ impl Haus {
             project: bytes(&self.0["project"]),
             rows,
             nummer: 0,
-            digest: hash(&self.0),
+            // PLAN übergibt den reinen Prüfwert ohne Namen des Verfahrens.
+            digest: hash(&self.0).replace("sha256:", ""),
         }
     }
 }

@@ -408,6 +408,14 @@ th:first-child,td:first-child{text-align:left}th{background:#e8f2f4}thead{displa
         if let Some(q) = &e.durchstanzen {
             out.push_str(&crate::durchstanzen::bericht(q));
         }
+        if let Some(Ok(a)) = f.ohne_durchstanzen() {
+            let _ = write!(
+                out,
+                "<section><h3>Durchstanzen · nicht erforderlich</h3><p>{}</p><p class='small'>Beleg · {}</p></section>",
+                mask(&a.grund),
+                mask(&a.beleg)
+            );
+        }
         if let Some(q) = &e.verformung {
             out.push_str(&crate::plattenverformung::bericht(q));
         }

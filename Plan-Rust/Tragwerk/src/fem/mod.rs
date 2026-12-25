@@ -7,9 +7,11 @@ pub(crate) use dreieck::{eckwerte, Verlauf};
 mod element;
 mod netz;
 mod solver;
+mod ueberlagerung;
 pub use netz::{aufbauen, Netz};
 pub(crate) use solver::{knickbasis, profilfaktor, Knickbasis, Nachgiebigkeit};
 pub use solver::{mit_abbruch, rechnen, Fall, Lauf};
+pub(crate) use ueberlagerung::{DIREKT, UEBERLAGERT};
 pub type Punkt = [f64; 3];
 /// Skalare erst am gemeinsamen Ort des gleichzeitigen Vektors bilden.
 pub(crate) fn schalenwert(v: &[f64; 8], j: usize) -> f64 {
@@ -123,9 +125,10 @@ impl Netz {
         fall: usize,
     ) -> std::collections::BTreeMap<usize, [f64; 6]> {
         let mut v = std::collections::BTreeMap::new();
+        let gewichte = self.gewichte(fall);
         for &(i, j, x, k) in &self.lasten {
-            if k == fall {
-                v.entry(i).or_insert([0.; 6])[j] += x;
+            if let Some(w) = gewichte.get(&k) {
+                v.entry(i).or_insert([0.; 6])[j] += w * x;
             }
         }
         for (i, (a, b, w, h, id)) in self.staebe.iter().enumerate() {

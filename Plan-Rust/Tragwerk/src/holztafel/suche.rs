@@ -232,7 +232,11 @@ mod proben {
         assert!((v.ausnutzung.unwrap() - eta(90.)).abs() < 1e-6, "{v:?}");
         // Das Fenster verlangt weiterhin einen gesonderten Nachweis.
         assert!(!v.annehmbar());
-        assert!(v.offen.iter().all(|x| x.contains("Öffnungen")), "{v:?}");
+        // Ohne Kopfkraft in einem Lastfall bleibt auch die Verschiebung offen.
+        assert_eq!(v.offen.len(), 2, "{v:?}");
+        for grund in ["Öffnungen", "nahezu verschwindender Kopfkraft"] {
+            assert!(v.offen.iter().any(|x| x.contains(grund)), "{v:?}");
+        }
         // Der nächste Abstand fällt im vorhandenen Nachweis durch.
         let s = &stand.system;
         let e = stand.holztafel.as_ref().unwrap();

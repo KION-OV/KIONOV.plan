@@ -75,6 +75,13 @@ impl Arbeitsplatz {
         }
         Ok(Some(b))
     }
+    /// STR-18 · Maße, die der Mensch im Tragwerk angenommen hat und die PLAN
+    /// im Modell noch ändern muss. Keine Freigabe und keine Schreibrechte.
+    pub fn aenderungsauftrag(&self) -> Option<serde_json::Value> {
+        let s = &self.app.stand;
+        let a = s.bemessung.as_ref()?.offener_auftrag(&s.system)?;
+        serde_json::to_value(a).ok()
+    }
     /// Seit dem letzten gesicherten Stand geändert.
     pub fn offen(&self) -> bool {
         self.app.offen()
@@ -90,6 +97,11 @@ impl Arbeitsplatz {
     /// „Im Plan zeigen“ wurde seit der letzten Abfrage gewählt.
     pub fn plansprung(&mut self) -> Option<String> {
         self.app.plansprung()
+    }
+    /// STR-17 · In PLAN übernommene Angaben. Sie stehen beim KI-Agenten zur
+    /// Auswahl und ändern erst nach der Vorschau etwas.
+    pub fn vorgaben(&mut self, liste: Vec<crate::Vorgabe>) {
+        self.app.platz.vorgaben(liste)
     }
     /// STR-13 · „Freigaben und Import“ wurde seit der letzten Abfrage
     /// gewählt. Beides liegt im Projekt und gehört deshalb PLAN.

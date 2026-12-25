@@ -1,6 +1,6 @@
 # STR-17 · Der Agent bereitet Tragwerksangaben vor
 
-Stand 24. Dezember 2026 · nur synthetische Daten
+Stand 25. Dezember 2026 · nur synthetische Daten
 
 **Prüfstand:** Typprüfung von `kionov-plan`, `tragwerk` und `struct-agent` mit Tests fehlerfrei. Tests geschrieben, Lauf in der Koordination offen. Mit einem echten Sprachmodell und am tatsächlichen Fenster wurde nicht geprüft.
 
@@ -52,33 +52,58 @@ Eine [gemeinsame Liste](../../Tragwerk/module/agent/src/grenze.rs) weist Felder 
 2. „Annehmen“ übernimmt die angewählten Vorschläge. Die Karte zeigt danach nur noch das Übernommene.
 3. Eine Tragfunktion **mit Quelle** geht als belegte Tragangabe ins Projekt, über denselben Auftrag wie von Hand.
 4. **Alles andere** steht als eigener Typ [`Tragwerksvorschlaege`](../../src/agent/tragwerk/speicher.rs) bereit. Eine Annahme ersetzt nie eine belegte Angabe.
-5. „Zurücknehmen“ stellt beides wieder her, solange danach nichts anderes geschehen ist.
+5. „Zurücknehmen“ oder Strg+Z im Plan stellt beides in einem Schritt wieder her.
 
 Jede übernommene Eingabe trägt eine Prüfsumme ihres Bauteils. Ändert sich das Bauteil, gilt sie nicht mehr.
+
+### Vorbelegung im Tragwerk
+
+Beim Einlesen übergibt PLAN die übernommenen Eingaben an das Tragwerk. Sie stehen dort beim KI-Agenten unter „Angaben aus PLAN“. Die Übergabe allein ändert nichts.
+
+1. Die Person hakt einzelne Angaben an. Vorgewählt ist keine.
+2. „In der Vorschau prüfen“ öffnet die vorhandene Vorschau mit Vorher und Nachher, auch in der 3D-Ansicht.
+3. „Vorschlag übernehmen“ schreibt die Werte in den Entwurf. Die Bestätigung des Gesamtsystems gilt dann nicht mehr. „Rückgängig“ nimmt den Schritt zurück.
+
+| Angabe | Wirkung im Tragwerk |
+| --- | --- |
+| Tragfunktion | füllt eine offene Zuordnung |
+| Material | trägt nur den Namen ein, E-Modul, Querdehnzahl und Wichte bleiben offen |
+| Lagerung gelenkig oder eingespannt | setzt bei Stützen und Trägern beide Stabenden gelenkig oder biegesteif |
+| Offene Frage | wird offener Punkt am Bauteil und sperrt die Rechnung bis zur Klärung |
+| Lagerung von Wänden, flächige Lagerung, Nutzungskategorie, Auflast | nur Hinweis, was von Hand einzutragen ist |
+
+- Vorhandene Werte bleiben immer stehen. Die Liste nennt dann den Wert im Tragwerk.
+- Bauteile mit der Sperre „Für den KI-Agenten sperren“ bleiben unberührt.
+- Angaben zu inzwischen geänderten Bauteilen lassen sich nicht wählen.
+- Am Bauteil steht danach „Aus PLAN“ mit Annahme oder Quelle und Begründung. Ändert eine Person den Wert, verschwindet der Vermerk.
+- Die Prüfung vor dem Vernetzen nennt die Zahl der Annahmen. Der Rechenbericht führt sie je Bauteil auf.
+- Nimmt PLAN eine Angabe zurück, weist die Liste auf die verbliebene Eingabe hin.
+
+Eine zentrale Tabelle von Materialnamen zu Kennwerten gibt es im Tragwerk nicht. Deshalb entsteht aus einem Namen kein Rechenwert.
+
+Die Auflast wird bewusst nicht eingesetzt. STR-04 leitet ständige Lasten aus dem Aufbau in PLAN ab. Eine zweite Quelle könnte dieselbe Last doppelt zählen.
 
 ## Prüffälle
 
 - [Fachauftrag](../../src/agent/tragwerk/tests.rs): gültiger Vorschlag bis zur Rücknahme, verbotene Felder und Aussagen, unbekanntes Bauteil, falsche Einheit, Wertebereich, Annahme und Beleg, erfundene Quelle, Einzelauswahl, geändertes Modell während der Anfrage, geändertes Bauteil nach der Übernahme, Speicherform
 - [Zugang](../../src/agent/tragwerk/zugang/pruefung.rs): Lage je Einstellung, Warten auf die Freigabe, geändertes Projekt, fehlende Anmeldung, veraltete lokale Antwort, Projektwechsel, Abbruch
 - [Eingebautes Tragwerk](../../Tragwerk/module/agent/src/eingebaut.rs): eigene Einstellung bleibt wirkungslos, jede Anfrage läuft über den Anbieter
+- [Agentenfläche](../../Tragwerk/src/app/eingebettet/tests.rs): Anbieter aus PLAN, Verweis auf „KI und Konto“, keine eigene Einrichtung
+- [Vorbelegung](../../Tragwerk/src/vorgabe.rs): nur leere Felder, Sperre, Kennwerte bleiben offen, Vermerk, eigene Eingabe, Speicherform, erneute lokale Regeln, zurückgenommene Angabe
+- [Übergabe](../../src/tragwerksbereich/tests.rs): von der Annahme in PLAN bis zur Übernahme im Tragwerk und zurück, dazu die [Vorschau im eingebauten Tragwerk](../../Tragwerk/src/app/eingebettet/tests.rs)
 - [Bedienung](../../src/interaktion/agent/fach.rs): einen Vorschlag abwählen, annehmen und zurücknehmen bei 1440 × 900
 
 Alle Antworten liefert der Test. Es läuft kein Netz und kein Sprachmodell.
 
 ## Anschlussstellen für die Zusammenführung
 
-**STR-13 · Annahmen speichern.** Bis zum Anschluss gelten übernommene Eingaben ohne Beleg nur, solange das Projekt geöffnet ist. Die Karte sagt das.
+**STR-13 · Annahmen speichern.** Erledigt. Die Eingaben liegen in `book.tragwerksstand.annahmen`, neben der Tragwerksfassung und als Annahmen erkennbar. Belegtes und Annahmen gehen in einem Schritt ins Projekt. Die Rücknahme läuft über den gewöhnlichen Verlauf. Einzelheiten im [Bericht zu STR-13](../STR-13/Tragwerksstand.md).
 
-- `Tragwerksvorschlaege` ist vollständig serialisierbar und kann als eigenes Feld neben den Tragwerksstand ins Projekt. Der Typ gehört nicht in die Daten der Tragwerksfassung, sonst wären Annahmen des Agenten dort nicht mehr erkennbar.
-- Danach schreibt `ausfuehren` in [fachauftrag.rs](../../src/agent/tragwerk/fachauftrag.rs) beides in einem Schritt mit `try_commit_all`. Die Rücknahme wechselt auf `Ruecknahme::Verlauf`. `Schritt`, `zuruecknehmen` und `stand` entfallen, ebenso der Hinweis „Noch nicht im Projekt gespeichert“.
-- Vor jeder Verwendung `Uebernommen::gilt` mit den Bauteilen aus `eingabe::teile` prüfen. Beides ist bisher nur innerhalb von `agent::tragwerk` erreichbar.
+**STR-11 und STR-12 · Eingaben im Tragwerk verwenden.** Erledigt, siehe Vorbelegung. Eine Annahme in PLAN ändert den Prüfwert des Modells nicht, bestehende Freigaben bleiben also gültig. Erst die Übernahme im Tragwerk ändert dessen Stand.
 
-**STR-11 und STR-12 · Eingaben im Tragwerk verwenden.** Das Tragwerk liest die übernommenen Eingaben noch nicht. Es braucht dafür eine Vorbelegung nach Bauteilkennung, in der jede Annahme als Annahme sichtbar bleibt. Material und Nutzungskategorie sind Bezeichnungen. Kennwerte dazu kommen aus den geprüften Tabellen des Tragwerks.
+**STR-04 · Lasten.** Nutzungskategorie und Auflast erscheinen im Tragwerk nur als Hinweis. Soll der Lastansatz sie verwenden, liefert `tragwerk::Vorgabe` beide Werte samt Herkunft.
 
-**STR-12 · `Tragwerk/src/app*`.** Zwingend ist dort nichts: `Einrichtung` behält ihre Aufrufe, `tragwerksagent_ui` läuft am Anfang von `Plan::ui` und damit auch, wenn das Tragwerk das Fenster füllt. Sinnvoll wären:
-
-- „Einstellungen · KI-Agent“ im eingebauten Betrieb „KI und Konto“ nennen
-- den Hinweistext zum externen Modellaufruf an die Freigabe von PLAN anpassen
+**STR-12 · Agentenfläche im Tragwerk.** Erledigt. Die Fläche nannte bisher „Lokale Regeln“, obwohl „KI-Agent fragen“ schon über PLAN lief. Jetzt stehen dort Anbieter und Modell aus PLAN. „KI und Konto“ öffnet die Einrichtung von PLAN. „System vorbereiten · lokale Regeln“ arbeitet weiter ohne KI.
 
 **STR-14 · Vergleich.** `Tragwerksvorschlaege::liste` lässt sich nach Bauteil und Angabe vergleichen.
 
@@ -88,7 +113,13 @@ Alle sind klein und mit STR-17 gekennzeichnet.
 
 | Datei | Änderung |
 | --- | --- |
-| `Tragwerk/src/lib.rs` | Modul `ki` mit der Schnittstelle, Freischaltung in `starten()` |
+| `Tragwerk/src/app.rs`, `app/eingebettet.rs`, `app/eingebettet/tests.rs` (STR-12) | Anbieter aus PLAN anzeigen, Verweis auf „KI und Konto“, Hilfetext, ein Test |
+| `Tragwerk/src/lib.rs` | Modul `ki` mit der Schnittstelle, Freischaltung in `starten()`, Typen `Angabe` und `Vorgabe` |
+| `Tragwerk/src/system.rs` | Feld `vorgaben` am Bauteil, Fragen und Vermerke beim Vorbereiten und Fortschreiben behalten |
+| `Tragwerk/src/arbeit.rs`, `app/rahmen.rs` | Liste vor der Vorschau, Vermerk am Bauteil |
+| `Tragwerk/src/app/einbau.rs` | Übergabe `Arbeitsplatz::vorgaben` |
+| `Tragwerk/src/bauwerkslauf/vorlauf.rs`, `pruefbericht.rs` | Annahmen vor der Bestätigung und im Bericht nennen |
+| `src/tragwerksbereich.rs`, `src/tragwerksbereich/tests.rs` | Vorgaben beim Einlesen mitgeben, ein Test |
 | `src/app.rs` | Feld `tragwerksagent`, Anfangswert, Zurücksetzen beim Projektwechsel |
 | `src/bedienung.rs` | ein Aufruf am Anfang von `Plan::ui` |
 | `src/konto/bild.rs` | `externes_modell` liest die Kennung des geprüften Kontomodells |
@@ -102,16 +133,16 @@ Bewehrung und Holzbau brauchten keine Änderung. Neue Abhängigkeiten gibt es ni
 ## Grenzen
 
 - Der Auszug für das Sprachmodell fasst etwa 2400 Byte Bauteilliste. Bei größeren Geschossen fehlen Einträge, ihre Zahl steht dabei. Ein ausgewähltes Bauteil wird allein übergeben.
+- Nach einer neuen Übernahme in PLAN erscheint die Angabe im Tragwerk erst nach „Neu einlesen“.
+- Entwürfe mit Vermerken lassen sich in älteren Fassungen nicht öffnen. Ohne Vermerke bleiben Speicherform und Prüfwert gleich.
 - Ein Vorschlag für mehrere Bauteile lässt sich nur als Ganzes übernehmen.
 - Ob eine genannte Quelle existiert, kann das Programm nicht prüfen. Das bleibt Aufgabe der Person.
 - Die Sperre für Behauptungen folgt festen Wörtern. Sie kann harmlose Sätze ablehnen und ungewöhnliche Formulierungen übersehen. Verbotene Felder werden unabhängig davon abgewiesen.
-- Strg+Z nimmt nur den Teil zurück, der im Projekt steht. „Zurücknehmen“ in der Karte umfasst beides.
 
 ## Offene Punkte
 
 - Alle Tests in der Koordination ausführen.
-- Karte und Freigabefenster am tatsächlichen Einstieg nach dem Designstandard prüfen, auch schmal.
+- Karte, Freigabefenster und „Angaben aus PLAN“ am tatsächlichen Einstieg nach dem Designstandard prüfen, auch schmal.
 - Antwortqualität mit dem eingebauten Sprachmodell und mit ChatGPT messen.
 - Umfang der Anfragen aus Bewehrung und Holzbau gegen die Grenze von 5000 Byte je Text messen. Zu große Anfragen werden bei ChatGPT abgewiesen.
-- `src/agent/fachauftraege/grenze.rs` verweist bei Fragen zur Statik noch auf KIONOV.struct unter „Fachmodule“. Nach dem Umzug den Weg im eigenen Programm nennen.
-- Für die Koordination: In `Roadmap.md` und `Roadmap.html` STR-17 auf diesen Bericht verweisen und die Zahl der Fachaufträge bei KI-10 auf acht anheben. Eine Sperre der eigenen Anmeldung schon beim Übersetzen bräuchte ein Merkmal in `Tragwerk/Cargo.toml`.
+- Eine Sperre der eigenen Anmeldung schon beim Übersetzen bräuchte ein Merkmal in `Tragwerk/Cargo.toml`.

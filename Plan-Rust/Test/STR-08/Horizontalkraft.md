@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Code und Tests sind geschrieben, aber noch nicht übersetzt. Typprüfung und Tests stehen aus. Die Koordination prüft gesammelt nach dem Zusammenführen. Geprüft ist nur die Schreibweise mit `rustfmt`. Die Sollwerte sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Das Ergebnis ist keine fachliche Freigabe.
+**Prüfstand:** Die Typprüfung für `struct-bewehrung` und `tragwerk` samt Tests ist am 25. Dezember 2026 ohne Fehler und Warnungen durchgelaufen, auf dem Stand mit `1470aed` (`feature/str-bemessung`). Die Tests sind noch nicht gelaufen. Das übernimmt die Koordination gesammelt nach dem Zusammenführen. Die Sollwerte sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Das Ergebnis ist keine fachliche Freigabe.
 
 ## Ergebnis
 
@@ -75,8 +75,10 @@ Reicht das nicht, zählt die Anschlussbewehrung als Klemmkraft mit. Trägt der B
 **Fundament.** Die Reibung greift an der Unterkante an. Jeder Kragarm erhält die volle Horizontalkraft, verteilt wie der Sohldruck. Das liegt auf der sicheren Seite, weil sich die Kraft tatsächlich auf die ganze Sohle verteilt. Die Querrichtung erzeugt Biegung in der Plattenebene. Mit T in kN/m gilt:
 
 - As = (m + T · zs) / (z · fyd) + T / fyd, zs = h − d
-- vRd,c wird um k1 · T/h · d kleiner
-- Die Verankerungskraft wächst um den Zug vor dem Schnitt mal (1 + zs/zi)
+- vRd,c wird um k1 · T/h · d kleiner. Mit Querkraft im Abstand d zählt der Zug, der bis dorthin eingetragen ist
+- Die Verankerungskraft wächst um den Zug vor dem Schnitt mal (1 + zs/zi). Mit Winkelhaken gilt das in jedem Schnitt zwischen h/2 und Stützenrand, der ungünstigste zählt
+- Die Druckstrebe am Rand nach Gleichung 6.5 bleibt unverändert. Sie enthält keinen Anteil aus Längskraft
+- Ein Schenkel der Anschlussbewehrung endet vor den Winkelhaken der unteren Lage
 - Beim Durchstanzen sinkt der Widerstand um k1 · T/h · 2d/a, obwohl Gleichung 6.50 das nicht verlangt
 
 ## Handrechnung
@@ -102,6 +104,17 @@ N = 600 kN, H = 40 kN, kein Moment in der Fuge.
 
 Bei N = 1800 kN und H = 150 kN wird der Zug maßgebend: m = 167,02 kNm/m, T = 75 kN/m, As = 1085,9 mm²/m.
 
+### Abstand d und Winkelhaken
+
+| Fall | Rechnung | Ergebnis |
+| --- | --- | --- |
+| N = 600, H = 40 kN, Querkraft bei xd = 382 mm | 150 · 0,382 + 15 · 0,3090 | 61,94 kN/m |
+| Zug bis xd | 20 · 0,4720 | 9,44 kN/m |
+| Abzug bei vRd,c | 0,12 · 9,44 / 500 · 444 | 1,01 kN/m |
+| N = 1200, H = 100 kN, Fs am Stützenrand | 314,26 + 50 · 1,143 | 371,40 kN/m |
+
+Im letzten Fall wäre ohne Zug der Schnitt bei h/2 maßgebend, mit Zug ist es der Stützenrand.
+
 ### Knapp nicht ausreichend
 
 Glatte Fuge, N = 600 kN: VRdi = min(0,6 · 600; 0,1 · 17 · 122,5) = 208,25 kN.
@@ -125,7 +138,8 @@ Im ersten Fall meldet das Programm die zu kurze Verankerung. Die Suche nimmt dan
 
 ## Wirkung auf Vorschläge
 
-- Reicht nur die Verankerung nicht, wird der Kandidat verworfen und ein dickerer geprüft.
+- Die Suche rechnet mit Querkraft im Abstand d. Scheitern gerade untere Stäbe an der Verankerung, auch wegen des Zugs aus der Horizontalkraft, prüft sie Winkelhaken.
+- Reicht nur die Verankerung der Anschlussbewehrung nicht, wird der Kandidat verworfen und ein dickerer geprüft. Winkelhaken an den unteren Stäben löst das nicht aus.
 - Reicht die Schubfuge oder der Stahl in der Fuge nicht, hilft kein größeres Fundament. Der Vorschlag nennt dann den ungünstigsten Fall als offenen Punkt.
 - Ein Auftrag aus STR-18 entsteht weiterhin nur ohne offene Punkte. Die Sperre ist unverändert. Dafür fehlt noch die belegte und bestätigte Betondeckung in der Vorlage. Sie gehört nicht zu dieser Aufgabe.
 - Räumliche Rahmen haben oft eine kleine Torsion am Stützenfuß. Ab 0,000001 kNm bleibt der Punkt offen.
@@ -150,7 +164,7 @@ Im ersten Fall meldet das Programm die zu kurze Verankerung. Die Suche nimmt dan
 | Teil | Inhalt |
 | --- | --- |
 | [anschluss.rs](../../Tragwerk/module/bewehrung/src/fundament/anschluss.rs) | Nachweis |
-| [anschluss/tests.rs](../../Tragwerk/module/bewehrung/src/fundament/anschluss/tests.rs) | Zwölf Tests zu den Fällen oben |
+| [anschluss/tests.rs](../../Tragwerk/module/bewehrung/src/fundament/anschluss/tests.rs) | Vierzehn Tests zu den Fällen oben |
 | [fundament.rs](../../Tragwerk/module/bewehrung/src/fundament.rs) | Neues Eingabefeld `anschluss` und Aufruf |
 | [vorschlag.rs](../../Tragwerk/module/bewehrung/src/fundament/vorschlag.rs) | Ausnutzung und offene Punkte im Vorschlag, drei neue Tests |
 | [sicht.rs](../../Tragwerk/module/bewehrung/src/fundament/sicht.rs), [ausgabe.rs](../../Tragwerk/module/bewehrung/src/fundament/ausgabe.rs) | Eingabe, Anzeige und Bericht |
@@ -161,7 +175,7 @@ Das neue Feld fehlt in älteren Dateien. Sie bleiben lesbar, und ihre Prüfsumme
 
 ## Noch zu tun
 
-1. Typprüfung und Tests in der Sammelprüfung der Koordination, Befehle siehe unten.
+1. Tests in der Sammelprüfung der Koordination, Befehle siehe unten.
 2. Oberfläche und HTML-Bericht ansehen. Beides ist noch nicht geöffnet worden.
 3. Normwerte ohne Herkunft im Projekt am Normtext prüfen.
 
@@ -173,4 +187,4 @@ cargo test -p struct-bewehrung fundament::
 cargo test -p tragwerk bemessung::gruendung
 ```
 
-`-p tragwerk` allein prüft die Tests in `struct-bewehrung` nicht. Der Filter `fundament::` erfasst die 15 neuen Tests und die vorhandenen Tests der Fundamentbemessung.
+`-p tragwerk` allein prüft die Tests in `struct-bewehrung` nicht. Der Filter `fundament::` erfasst die 17 neuen Tests und die vorhandenen Tests der Fundamentbemessung.

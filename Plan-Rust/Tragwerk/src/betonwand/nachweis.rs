@@ -325,6 +325,33 @@ impl Modell<'_> {
 
 impl Wand {
     pub(super) fn rechnen(&self, e: &Eingabe, s: &System, run: &str, f: Fem) -> R<Value> {
+        self.rechnen_mit(e, s, run, f, s)
+    }
+    /// STR-07: Derselbe Einzelnachweis an einer bekannten Stelle. Damit
+    /// scheiden Kandidaten aus, ohne die ganze Wand neu zu rechnen.
+    pub(super) fn punkt(&self, e: &Eingabe, h: f64, p: [f64; 8], art: &str) -> bool {
+        let r = &e.regeln;
+        Modell {
+            w: self,
+            r,
+            h,
+            fcd: r.acc * self.fck / r.gc,
+            fyd: self.fyk / r.gs,
+            de: e.land == "DE",
+        }
+        .pruefen(p, art)
+        .is_ok_and(|(v, _, _)| v["criteriaMet"] == true)
+    }
+    /// STR-07: `s` enthält die zu prüfende Wanddicke, `im_lauf` das Modell, mit
+    /// dem gerechnet wurde. Netz, Eigengewicht und Schnittbilanz gehören zu ihm.
+    pub(super) fn rechnen_mit(
+        &self,
+        e: &Eingabe,
+        s: &System,
+        run: &str,
+        f: Fem,
+        im_lauf: &System,
+    ) -> R<Value> {
         let t = self.basis(e, s, run)?;
         let (m, l) = f.ok_or("Bestätigten Gesamtmodelllauf öffnen")?;
         let n = s.norm.as_ref().unwrap();
@@ -335,7 +362,12 @@ impl Wand {
         {
             return Err("Schalenmaterial, Lasten oder Rechenstand widersprüchlich".into());
         }
-        let g = Geometrie::neu(self, t, m)?;
+        let dicke = im_lauf
+            .teile
+            .iter()
+            .find(|x| x.id == t.id)
+            .map_or(t.b, |x| x.b);
+        let g = Geometrie::neu_mit(self, t, m, dicke)?;
         let mut ufer = Vec::<R<Wandstreifen>>::new();
         let mut ufer_offen = false;
         let de = e.land == "DE";
@@ -533,7 +565,7 @@ impl Wand {
                     let index = pruefung.len();
                     if faelle.is_empty() {
                         ufer.push(Wandstreifen::neu(
-                            s,
+                            im_lauf,
                             m,
                             &t.id,
                             g.welt([von, hoehe]),
@@ -550,7 +582,7 @@ impl Wand {
                             json!({"open":x})
                         }
                         Ok(w) => {
-                            let vergleich = w.vergleichen(s, m, &l.faelle[j], j)?;
+                            let vergleich = w.vergleichen(im_lauf, m, &l.faelle[j], j)?;
                             // Das Torsionsmoment der Bilanz enthält auch
                             // den Hebel der Querkräfte. Kein Vergleich mit
                             // dem Integral des Drillmoments allein.

@@ -15,7 +15,7 @@ fn nah(x: f64, y: f64) {
     assert!((x - y).abs() <= 1e-6 * (1. + y.abs()), "{x} statt {y}")
 }
 
-fn beispiel(de: bool) -> (Plan, Stand, Netz, Lauf) {
+pub(crate) fn beispiel(de: bool) -> (Plan, Stand, Netz, Lauf) {
     let p = Plan::neu();
     let mut stand = Stand::neu(&p);
     let s = &mut stand.system;

@@ -348,6 +348,8 @@ fn einzelfundament_dicke_und_bewehrung() {
         assert!(wert(&v, &format!("Bewehrung {lage}")).starts_with("Ø "));
     }
     assert!((0.0..=1.).contains(&v.ausnutzung.unwrap()));
+    assert!(["Gerade", "Winkelhaken 90°"].contains(&wert(&v, "Stabenden unten")));
+    assert!(v.quellen.iter().any(|q| q.contains("6.2.1 (8)")));
     // Offen bleibt nur, was die Vorlage nicht belegt.
     assert!(
         !v.offen.is_empty() && v.offen.iter().all(|t| t.starts_with("Deckung")),

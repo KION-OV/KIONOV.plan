@@ -8,11 +8,13 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 mod ausgabe;
+mod bauteilsuche;
 mod daten;
 mod gebaeude;
 mod geometrie;
 mod import;
 mod lagenwahl;
+mod ohne_durchstanzen;
 #[path = "plattenanschluss.rs"]
 pub(crate) mod plattenanschluss;
 #[path = "plattenschub.rs"]
@@ -23,6 +25,7 @@ mod sicht;
 mod tests;
 mod varianten;
 pub use ausgabe::export;
+pub use bauteilsuche::{Flaechensatz, Flaechenwahl};
 pub use sicht::Sicht;
 type R<T> = Result<T, String>;
 type Punkt = [f64; 2];
@@ -110,6 +113,9 @@ pub struct Feld {
     eingabe: Eingabe,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     durchstanzen: Option<crate::durchstanzen::Eingabe>,
+    /// STR-07: Begründung, wenn kein Durchstanznachweis nötig ist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stanzverzicht: Option<ohne_durchstanzen::Angabe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     deckung: Option<crate::deckung::Eingabe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,6 +158,7 @@ impl Default for Feld {
             quelle: String::new(),
             eingabe: Eingabe::default(),
             durchstanzen: None,
+            stanzverzicht: None,
             deckung: None,
             randstahl: None,
             plattenschub: None,
@@ -254,6 +261,9 @@ impl Feld {
         }
         if let Some(v) = &self.plattenschub {
             stand = hash(&("Plattenschub/1", &stand, v));
+        }
+        if let Some(v) = &self.stanzverzicht {
+            stand = hash(&("Ohne Durchstanzen", &stand, v));
         }
         stand
     }
@@ -771,8 +781,8 @@ impl Feld {
             offen.extend(d.offen.iter().cloned());
             Some(d)
         } else {
-            if !self.eingabe.wand {
-                offen.push("Erfordernis und Nachweis für Durchstanzen prüfen.".into())
+            if let Some(Err(x)) = self.ohne_durchstanzen() {
+                offen.push(x)
             }
             None
         };
@@ -1002,12 +1012,16 @@ impl Feld {
             .into_iter()
             .map(|(fall, art)| json!({"case":fall,"kind":art}))
             .collect::<Vec<_>>();
-        json!({"memberId":self.id,"inputKey":e.stand,"wall":self.eingabe.wand,"country":self.land,"region":self.region,"evaluatedCases":faelle,
+        let mut bericht = json!({"memberId":self.id,"inputKey":e.stand,"wall":self.eingabe.wand,"country":self.land,"region":self.region,"evaluatedCases":faelle,
             "generation":1,"synthetic":q.probe,"sourceReviewed":q.geprueft,"issues":e.offen,"failureCount":e.fehlerzahl(),
             "fieldFailures":a.fehler,"missingDemand":a.ohne_bedarf,"stations":a.stationen,"maxRequired":a.maxima,"provided":a.vorhanden,
             "peaks":spitzen,"ratiosAndStations":a,"shear":e.plattenschub,"deformation":e.verformung,
             "wallCheck":e.wandabgleich,"punching":e.durchstanzen,"cover":e.deckung,"edge":e.randstahl,"connection":e.wandanschluss,
-            "designApproved":false})
+            "designApproved":false});
+        if let Some(Ok(a)) = self.ohne_durchstanzen() {
+            bericht["punchingNotRequired"] = json!({"reason":a.grund,"evidence":a.beleg});
+        }
+        bericht
     }
     pub(crate) fn laufkennung(&self) -> Option<&str> {
         self.herkunft.as_ref().map(|h| h.lauf.as_str())

@@ -624,6 +624,13 @@ impl Eingabe {
     pub(crate) fn stabkennung(&self) -> &str {
         &self.bauteil
     }
+    /// STR-07: Station des angeschlossenen Stabendes ab A in m.
+    pub(crate) fn station_m(&self, laenge_m: f64) -> f64 {
+        match self.ende {
+            Ende::A => 0.,
+            Ende::B => laenge_m,
+        }
+    }
 
     pub(crate) fn detail3d(&self, t: &Körper) -> R<crate::raum::metall::Bauteile> {
         use crate::raum::metall::{Bauteile, Platte, Rahmen};

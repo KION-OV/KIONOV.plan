@@ -90,8 +90,10 @@ fn ausreichender_fall_nach_handrechnung() {
     passt(x.as_erf, 567.032_5, 1e-5);
     passt(x.vrd_kn_m, s.vrd_kn_m - 0.12 * 20. / 500. * 444., 1e-9);
     let lb = 14. * 84.120_30 * 1000. / x.as_vorh / (4. * FBD);
-    passt(x.lb_mm, lb.max(0.3 * 14. * FYD / (4. * FBD)), 1e-6);
-    passt(x.eta_anker, x.lb_mm / 200., 1e-9);
+    let k = x.anker.as_ref().unwrap();
+    passt(k.fs_kn_m, 84.120_30, 1e-6);
+    passt(k.lb_mm, lb.max(0.3 * 14. * FYD / (4. * FBD)), 1e-6);
+    passt(k.eta, k.lb_mm / 200., 1e-9);
     // Kragarm +y: Biegung in Plattenebene, 6 · 40 · 0,4125 / 2².
     let quer = h
         .zug
@@ -125,7 +127,57 @@ fn zug_im_fundament_wird_massgebend() {
     passt(x.zug_kn_m, 75., 1e-9);
     passt(x.as_erf, 1085.920_9, 1e-6);
     let sigma = 262.562_27 * 1000. / x.as_vorh;
-    passt(x.lb_mm, 14. * sigma / (4. * FBD), 1e-6);
+    passt(
+        x.anker.as_ref().unwrap().lb_mm,
+        14. * sigma / (4. * FBD),
+        1e-6,
+    );
+}
+/// Kragarm +x über die ganze Breite.
+fn kragarm(e: &Ergebnis) -> (&Schnitt, &Zug) {
+    let q = &e.faelle[0].schnitte;
+    let i = q
+        .iter()
+        .position(|s| s.rand == "+x" && s.streifen == "Gesamt")
+        .unwrap();
+    (&q[i], &waagrecht(e).zug[i])
+}
+#[test]
+fn querkraft_im_abstand_d_mit_zug_bis_dorthin() {
+    let (p, mut f) = fall(600., 40., 0.);
+    f.quer_d = true;
+    let e = rechne(&p, &f);
+    let (s, x) = kragarm(&e);
+    // xd = 825 − 443 = 382 mm, v = 150 · 0,382 + 15 · 0,30904.
+    passt(s.v_max_kn_m, 61.935_57, 1e-6);
+    // Bis dorthin sind 47,2 % der 20 kN/m eingetragen.
+    passt(
+        s.vrd_kn_m - x.vrd_kn_m,
+        0.12 * 9.440_209_8 / 500. * 444.,
+        1e-6,
+    );
+    passt(x.eta_v, s.v_max_kn_m / x.vrd_kn_m, 1e-9);
+    // Biegung und Zug am Stützenrand ändern sich nicht.
+    passt(x.zug_kn_m, 20., 1e-9);
+    passt(x.as_erf, 567.032_5, 1e-5);
+}
+#[test]
+fn endhaken_mit_zug_im_unguenstigsten_schnitt() {
+    // N = 1200 kN, H = 100 kN. Ohne Zug zählt der Schnitt bei h/2, mit Zug
+    // der Stützenrand: Fs = 314,256 + 50 · (1 + 57/398,7).
+    let (p, mut f) = fall(1200., 100., 0.);
+    f.deckung = None;
+    f.endhaken = true;
+    let e = rechne(&p, &f);
+    let (s, x) = kragarm(&e);
+    passt(s.lagen[0].anker.as_ref().unwrap().x_mm, 250., 1e-9);
+    let k = x.anker.as_ref().unwrap();
+    passt(k.x_mm, 825., 1e-9);
+    passt(k.fs_kn_m, 371.404_50, 1e-6);
+    // Ø 14 mit 50 mm Randdeckung über 3 Ø, daher α1 = 0,7.
+    let sigma = 371.404_50 * 1000. / x.as_vorh;
+    passt(k.lb_mm, 0.7 * 14. * sigma / (4. * FBD), 1e-6);
+    passt(k.eta, sigma / FYD, 1e-6);
 }
 #[test]
 fn schubfuge_knapp_ausreichend_und_knapp_ueberschritten() {

@@ -74,6 +74,10 @@ pub struct Netz {
     /// bleiben auch bei einem Teilkontakt die der ursprünglichen Schale.
     pub(crate) polster: Vec<crate::polster::Feld>,
     pub lasten: Vec<(usize, usize, f64, usize)>,
+    /// Nur oberhalb von `DIREKT` Fällen bei linearer Rechnung belegt, je
+    /// Kombination die Basisfälle mit Faktor. `lasten` enthält dann allein
+    /// die Basisfälle, Streckenlasten stehen weiterhin für alle Fälle bereit.
+    pub(crate) faktoren: Vec<Vec<(usize, f64)>>,
     /// Resultierende jeder Eingabezeile im globalen Nullpunkt, kN / kNm.
     pub(crate) eingabezeilen: Vec<[f64; 6]>,
     pub(crate) sonderlasten: std::collections::BTreeMap<usize, [f64; 6]>,

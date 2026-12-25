@@ -4,8 +4,8 @@
 //! `kontakt` und `schnitte`. Torsion bleibt offen. Keine Freigabe.
 use super::{
     kontakt::{momente, schnitt, Sohle},
-    schnitte::{gebrauch, Gebrauch, Schnitt},
-    stahl::Planung,
+    schnitte::{anker_mit_zug, gebrauch, Anker, Gebrauch, Schnitt},
+    stahl::{dorn, Planung},
     *,
 };
 
@@ -89,9 +89,7 @@ pub(super) struct Zug {
     pub eta: f64,
     pub vrd_kn_m: f64,
     pub eta_v: f64,
-    pub lb_mm: f64,
-    pub frei_mm: f64,
-    pub eta_anker: f64,
+    pub anker: Option<Anker>,
     pub gzg: Option<Gebrauch>,
 }
 
@@ -108,8 +106,6 @@ impl Anschluss {
     }
     /// Werte, ohne die nicht gerechnet werden kann.
     fn fehlt(&self, f: &Fundament, wand: bool) -> Vec<&'static str> {
-        // Tabelle 8.1 mit NDP, Mindestmaß der Biegerolle.
-        let dorn = if self.phi < 20. { 4. } else { 7. } * self.phi;
         let halb = if wand { f.c[1] } else { f.c[0].min(f.c[1]) } / 2.;
         let national = match &self.at {
             None => f.de(),
@@ -147,7 +143,7 @@ impl Anschluss {
             (menge, "Anzahl oder Teilung der Anschlussbewehrung angeben."),
             (
                 bereich(self.schenkel, 0., 5000.)
-                    && (self.schenkel == 0. || bereich(self.dorn, dorn, 1000.)),
+                    && (self.schenkel == 0. || bereich(self.dorn, dorn(self.phi), 1000.)),
                 "Schenkel und Biegerolle der Anschlussbewehrung nach 8.3 angeben.",
             ),
             (
@@ -460,7 +456,7 @@ impl Rechnung<'_> {
             anmerkung(
                 &mut e.fehler,
                 format!(
-                    "Anschlussbewehrung · Verankerung {} mm unter der Mindestlänge {} mm.",
+                    "Anschlussbewehrung · Einbindung {} mm unter der Mindestlänge {} mm.",
                     z(b.zug_mm),
                     z(b.min_zug_mm)
                 ),
@@ -468,7 +464,10 @@ impl Rechnung<'_> {
         }
         let bedarf = a.schenkel + (a.dorn + a.phi) / 2.;
         for i in if self.wand { 2..4 } else { 0..4 } {
-            let platz = f.arm(i) + a.achse - f.deck[2 + i];
+            // Winkelhaken der unteren Lage stehen am Rand im Weg.
+            let phi = f.lagen[i / 2].phi;
+            let haken = if f.endhaken { phi + dorn(phi) / 2. } else { 0. };
+            let platz = f.arm(i) + a.achse - f.deck[2 + i] - haken;
             if a.schenkel > 0. && bedarf > platz {
                 anmerkung(
                     &mut e.fehler,
@@ -491,7 +490,7 @@ impl Rechnung<'_> {
                 anmerkung(
                     &mut e.fehler,
                     format!(
-                        "Anschlussbewehrung · {} · Verankerung {} mm auf Zug und {} mm auf Druck reicht nicht. Mit {} mm wäre der Anschluss ausreichend.",
+                        "Anschlussbewehrung · {} · Einbindung {} mm auf Zug und {} mm auf Druck reicht nicht. Mit {} mm wäre der Anschluss ausreichend.",
                         l.name,
                         z(b.zug_mm),
                         z(b.druck_mm),
@@ -585,9 +584,7 @@ impl Rechnung<'_> {
             eta: 0.,
             vrd_kn_m: 0.,
             eta_v: 0.,
-            lb_mm: 0.,
-            frei_mm: 0.,
-            eta_anker: 0.,
+            anker: None,
             gzg: None,
         };
         if l.art != "ULS_STR" {
@@ -639,9 +636,23 @@ impl Rechnung<'_> {
                 ),
             );
         }
-        // 6.2.2 (1) mit σcp = −T/h. Der Abzug gilt auch für vmin.
+        // Zug aus der Reibung zwischen freiem Rand und Schnitt x.
+        let vor = |x: f64| {
+            if teil > 0. && x > 0. {
+                t * sohldruck(s, i, quer, x)[0] / teil
+            } else {
+                0.
+            }
+        };
+        // 6.2.2 (1) mit σcp = −T/h am Ort der Querkraft, also am Rand oder nach
+        // 6.2.1 (8) im Abstand d. Der Abzug gilt auch für vmin.
+        let ort = if f.quer_d {
+            (q.arm_m - p.d / 1000.).max(0.)
+        } else {
+            q.arm_m
+        };
         let d = p.d.max(e.bewehrung.lagen[a + 2].d);
-        r.vrd_kn_m = q.vrd_kn_m - w.k1_schub * t / f.h * d;
+        r.vrd_kn_m = q.vrd_kn_m - w.k1_schub * vor(ort) / f.h * d;
         r.eta_v = if r.vrd_kn_m > 0. {
             q.v_max_kn_m / r.vrd_kn_m
         } else {
@@ -656,44 +667,22 @@ impl Rechnung<'_> {
                 ),
             );
         }
-        // 9.8.2.2 (3) mit der Zugkraft, die vor dem Schnitt eingetragen wird.
-        let x = (f.h / 2000.).min(q.arm_m);
-        let vor = if teil > 0. {
-            t * sohldruck(s, i, quer, x)[0] / teil
-        } else {
-            0.
-        };
+        // 9.8.2.2 (3) mit der Zugkraft, die vor dem Schnitt eingetragen wird. Mit
+        // Endhaken gilt sie in jedem untersuchten Schnitt.
         let zi = 0.9 * p.d / 1000.;
-        let fs = alt.anker.as_ref().map_or(0., |k| k.fs_kn_m) + vor * (1. + zs / zi);
-        let sigma = fs * 1000. / p.as_mm2_m;
-        let gut = p.achse_mm <= n.verbund_unten || f.h - p.achse_mm >= 300.;
-        let fbd = verbund(f, n, if gut { 1. } else { 0.7 });
-        let rqd = p.phi * sigma / (4. * fbd);
-        let grund = if n.anker_min_fyd {
-            p.phi * fyd / (4. * fbd)
-        } else {
-            rqd
-        };
-        r.lb_mm = (rqd * if f.querzug { n.faktor_querzug } else { 1. })
-            .max(n.lb_min_faktor * grund)
-            .max(n.lb_min_phi * p.phi)
-            .max(n.lb_min_mm);
-        r.frei_mm = x * 1000. - f.deck[2 + i];
-        pruefe(
-            r.frei_mm > 0.,
-            "Kein gerades Stabende vor dem maßgebenden Verankerungsschnitt. Bewehrungsgeometrie ändern.",
-        )?;
-        r.eta_anker = (r.lb_mm / r.frei_mm).max(sigma / fyd);
-        if r.eta_anker > 1. + 1e-8 {
+        let anker = anker_mit_zug(f, n, s, (i, quer), p, |x| vor(x) * (1. + zs / zi))?;
+        if let Some(k) = anker.as_ref().filter(|k| k.eta > 1. + 1e-8) {
             anmerkung(
                 &mut e.fehler,
                 format!(
-                    "{name} · Verankerung mit Zug aus Horizontalkraft · {} von {} mm verfügbar.",
-                    z(r.frei_mm),
-                    z(r.lb_mm)
+                    "{name} · Verankerung mit Zug aus Horizontalkraft · {} von {} mm verfügbar, σsd {} MPa.",
+                    z(k.frei_mm),
+                    z(k.lb_mm),
+                    z(k.sigma_mpa)
                 ),
             );
         }
+        r.anker = anker;
         Ok(r)
     }
 }
