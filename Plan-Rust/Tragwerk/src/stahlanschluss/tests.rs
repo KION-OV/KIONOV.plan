@@ -16,7 +16,7 @@ const TEST:&str="Synthetische Prüfwerte für die Softwarekontrolle. Kein Nachwe
 fn nah(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6, "{a} statt {b}");
 }
-fn beispiel(code: &str) -> (Plan, Stand) {
+pub(crate) fn beispiel(code: &str) -> (Plan, Stand) {
     let p = Plan::neu();
     let mut stand = Stand::neu(&p);
     let s = &mut stand.system;

@@ -11,8 +11,9 @@ use std::collections::BTreeMap;
 mod lauf;
 mod querschnitt;
 mod sicht;
+pub(crate) mod suche;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub use sicht::Sicht;
 type Fem<'a> = Option<(&'a Netz, &'a Lauf)>;
 const DE: &str = "DIN EN 1994-1-1:2010-12 + DIN EN 1994-1-1/NA:2010-12";

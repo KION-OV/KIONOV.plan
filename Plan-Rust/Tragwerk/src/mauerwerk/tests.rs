@@ -7,7 +7,7 @@ use crate::{
     system::{Lager, Last},
 };
 use std::collections::BTreeMap;
-fn beispiel(at: bool) -> (Plan, System, Eingabe) {
+pub(crate) fn beispiel(at: bool) -> (Plan, System, Eingabe) {
     let id = format!("struct-local-mw-test-{}", if at { "AT" } else { "DE" });
     let p = Plan::lokaler_stand(crate::plan::Bezug {
         digest: hash(&id),

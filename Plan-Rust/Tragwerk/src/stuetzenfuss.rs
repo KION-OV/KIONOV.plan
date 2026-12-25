@@ -6,8 +6,9 @@ mod modell;
 mod platte;
 mod produkt;
 mod sicht;
+pub(crate) mod suche;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{
     fem::{Lauf, Netz},
