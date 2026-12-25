@@ -345,6 +345,8 @@ impl System {
             if q.anschluss.as_deref() == Some("starr") {
                 k.gelenke = Some([false; 2]);
             }
+            // STR-11 · Ein Walzprofil aus PLAN nie als Vollrechteck rechnen.
+            k.stahlprofil = q.querschnitt.as_ref().and_then(|q| q.stahlprofil());
             for l in &q.lasten {
                 let f = match l.betrag {
                     Lastwert::PunktKn(_) => {
@@ -555,15 +557,17 @@ impl System {
         if id.is_empty() {
             return Ok(fest);
         }
-        if p.pfad.is_none()
-            || p.bezug.beispiel
+        if !p.aus_plan()
             || id != id.trim()
             || id.len() > 255
             || id.chars().any(char::is_control)
             || fest.is_some_and(|s| s != id)
             || p.modell.as_deref().is_some_and(|s| s != id)
         {
-            return Err("Die lokale Modellkennung muss zur geöffneten PLAN-Datei und zum verknüpften Auftrag passen.".into());
+            return Err(
+                "Die lokale Modellkennung muss zum PLAN-Modell und zum verknüpften Auftrag passen."
+                    .into(),
+            );
         }
         Ok(Some(id))
     }

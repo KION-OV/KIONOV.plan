@@ -299,8 +299,12 @@ fn kann_sohle(p: &Plan, s: &System) -> Vec<String> {
                 && t.flaeche
                 && t.bogen.is_none()
                 && !s.profile.contains_key(&t.id)
-                && p.index(&t.id)
-                    .is_some_and(|j| matches!(p.teile[j].art.as_str(), "Gründung" | "Decke"))
+                && p.index(&t.id).is_some_and(|j| {
+                    matches!(
+                        p.teile[j].art.as_str(),
+                        "Gründung" | "Decke" | "Freie Platte"
+                    )
+                })
         })
         .filter_map(|t| {
             let v = t.eckpunkte();

@@ -2,6 +2,33 @@
 //! der Vorschau, erneut prüfen, ablehnen und zurücknehmen.
 use super::*;
 
+impl Panel {
+    /// STR-17: Die offene Karte zeigt nach der Übernahme nur noch, was
+    /// übernommen wurde.
+    fn fach_kuerzen(&mut self, o: &Offen, v: &Vorschau) {
+        let mut karten = self.verlauf.iter_mut().rev();
+        let Some((k, f)) = karten.find_map(|e| {
+            let k = e.karte.as_mut()?;
+            (k.zustand == Zustand::Offen && k.fach.is_some()).then_some(())?;
+            let f = k.fach.take()?;
+            Some((k, f))
+        }) else {
+            return;
+        };
+        let mut f = f;
+        f.betroffen = v.betroffen.iter().take(GRENZE_KARTE).cloned().collect();
+        f.unsicher.retain(|t| !o.vorschau.unsicher.contains(t));
+        f.unsicher.extend(v.unsicher.iter().cloned());
+        k.fach = Some(f);
+        k.zeilen = v.aenderungen.iter().take(GRENZE_KARTE).cloned().collect();
+        k.hinweis = Some(format!(
+            "Übernommen: {} von {} Vorschlägen. Die übrigen wurden abgewählt.",
+            v.aenderungen.len(),
+            o.vorschau.aenderungen.len()
+        ));
+    }
+}
+
 impl Plan {
     /// Gehört der offene Fachvorschlag noch zum aktuellen Stand?
     pub(crate) fn fach_aktuell(&self) -> bool {
@@ -23,8 +50,18 @@ impl Plan {
         if !self.fach_aktuell() || (o.fach.vorschau)(self, &o.json)? != o.vorschau {
             return Err("Das Projekt hat sich seit der Vorschau geändert. Der Vorschlag ist veraltet. Bitte erneut prüfen.".into());
         }
+        // STR-17: Nur die gewählten Vorschläge einer Sammlung.
+        let teil = match sammlung(o.fach) {
+            Some(s) if o.gewaehlt.contains(&false) => {
+                let json = (s.auswahl)(&o.json, &o.gewaehlt)?;
+                let v = (o.fach.vorschau)(self, &json)?;
+                Some((json, v))
+            }
+            _ => None,
+        };
+        let json = teil.as_ref().map_or(&o.json, |(json, _)| json);
         let vorher = self.revision.current();
-        let meldung = (o.fach.ausfuehren)(self, &o.json)?;
+        let meldung = (o.fach.ausfuehren)(self, json)?;
         let geaendert = self.revision.current() != vorher;
         if matches!(o.fach.ruecknahme, Ruecknahme::Verlauf) && !geaendert {
             let a = &mut self.rahmen.agent;
@@ -45,6 +82,9 @@ impl Plan {
         }
         let danach = Stand::neu(self, o.fach).ok();
         let a = &mut self.rahmen.agent;
+        if let Some((_, v)) = &teil {
+            a.fach_kuerzen(&o, v);
+        }
         let karte = a.fach_schliessen(Zustand::Angenommen, stand);
         a.fach.letzte = karte.zip(danach).map(|(karte, stand)| Letzte {
             karte,
@@ -53,6 +93,14 @@ impl Plan {
         });
         a.sagen(Rolle::Agent, meldung);
         Ok(())
+    }
+    /// STR-17: Wählt einen Vorschlag der offenen Sammlung an oder ab.
+    pub(crate) fn fach_auswaehlen(&mut self, n: usize) {
+        if let Some(o) = &mut self.rahmen.agent.fach.offen {
+            if let Some(an) = o.gewaehlt.get_mut(n) {
+                *an = !*an;
+            }
+        }
     }
     pub(crate) fn fach_verwerfen(&mut self) {
         self.rahmen.agent.fach_schliessen(Zustand::Abgelehnt, None);
@@ -79,7 +127,7 @@ impl Plan {
         match l.fach.ruecknahme {
             Ruecknahme::Verlauf => {
                 let vorher = self.revision.current();
-                self.history(false);
+                self.projektschritt(false); // STR-13: auch bei offenem Tragwerk
                 if self.revision.current() == vorher {
                     return Err("Der Schritt ließ sich nicht zurücknehmen.".into());
                 }
@@ -108,6 +156,10 @@ impl Plan {
     pub(in crate::rahmen::agent) fn fach_entscheiden(&mut self, w: Fachwahl) {
         let ergebnis = match w {
             Fachwahl::Uebernehmen => self.fach_uebernehmen(),
+            Fachwahl::Auswahl(n) => {
+                self.fach_auswaehlen(n);
+                Ok(())
+            }
             Fachwahl::Verwerfen => {
                 self.fach_verwerfen();
                 Ok(())

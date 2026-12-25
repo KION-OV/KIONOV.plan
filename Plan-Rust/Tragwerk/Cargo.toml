@@ -7,7 +7,7 @@ publish = false
 description = "Tragwerksplanung aus KIONOV.struct als Bibliothek von KIONOV.plan"
 
 [dependencies]
-gleichungen = { package = "struct-gleichungen", path = "../Tragwerkskern/gleichungen" }
+gleichungen = { package = "struct-gleichungen", path = "module/gleichungen" }
 agenten = { package = "struct-agent", path = "module/agent" }
 bewehrung = { package = "struct-bewehrung", path = "module/bewehrung" }
 holzwerk = { package = "struct-holzwerk", path = "module/holzwerk" }

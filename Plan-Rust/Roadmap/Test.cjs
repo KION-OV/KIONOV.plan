@@ -34,7 +34,7 @@ const browser=process.argv.includes('--edge')?{channel:'msedge'}:{}
  await p.selectOption('#prio','P2');assert.equal(await cards.count(),0)
  await p.click('#clear');await p.click('[data-step="*"]');assert.equal(await cards.count(),rows.length)
  assert(rows.filter(r=>r[3]==='Aktiv').length<=3)
- for(const [section,n] of Object.entries({GPU:8,KER:9,AUF:16,DET:6,STR:9,EUR:10,IFC:14,KOD:7,PLN:12,LAND:12,ENT:5})){
+ for(const [section,n] of Object.entries({GPU:8,KER:9,AUF:16,DET:6,STR:18,EUR:10,IFC:14,KOD:7,PLN:12,LAND:12,ENT:5})){
    await p.selectOption('#area',section)
    assert.equal(await cards.count(),n)
  }

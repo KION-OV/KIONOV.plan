@@ -10,7 +10,7 @@ use std::{
     io::{Read, Write},
     path::Path,
 };
-const LIMIT: u64 = 192 * 1024 * 1024;
+pub(crate) const LIMIT: u64 = 192 * 1024 * 1024;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Stand {
@@ -97,6 +97,9 @@ pub struct Stand {
     pub holztafel: Option<crate::holztafel::Eingabe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brettsperrholz: Option<crate::brettsperrholz::Eingabe>,
+    /// STR-13: Eingaben, die ein geändertes PLAN-Modell nicht mehr trägt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vorfassungen: Vec<crate::module::Vorfassung>,
     #[serde(default)]
     pub system: crate::system::System,
     #[serde(default)]
@@ -135,8 +138,11 @@ pub fn lokal(path: &Path) -> Option<Plan> {
     let p = Plan::lokaler_stand(d.quelle);
     (p.lokal() && p.bezug.digest == crate::system::hash(&p.bezug.projekt_id)).then_some(p)
 }
-fn pruefen(p: &Plan, s: &Stand) -> Result<(), String> {
+pub(crate) fn pruefen(p: &Plan, s: &Stand) -> Result<(), String> {
     crate::module::pruefen(p, s)?;
+    if s.vorfassungen.len() > crate::module::MAX_VORFASSUNGEN {
+        return Err("Zu viele Vorfassungen geänderter Bauteile.".into());
+    }
     crate::raum::ansichten::pruefen(&s.raumansichten)?;
     crate::referenz::umfang(&s.referenzen)?;
     if s.pruefplan.len() > 16384 {
@@ -180,6 +186,19 @@ fn pruefen(p: &Plan, s: &Stand) -> Result<(), String> {
     }
     Ok(())
 }
+fn datei(b: &[u8]) -> Result<Datei, String> {
+    let data: Datei = serde_json::from_slice(b)
+        .map_err(|_| format!("Kein gültiger {}-Entwurf.", profil::NAME))?;
+    if data.format != "kionov.fach/1" || data.modul != profil::ID {
+        return Err("Der Entwurf gehört zu einer anderen Anwendung oder Formatversion.".into());
+    }
+    Ok(data)
+}
+/// STR-13: Inhalt und Quelle ohne Vergleich mit dem geöffneten Modell. Der
+/// Aufrufer prüft Projekt und Zuordnung und zeigt das Ergebnis vorher an.
+pub(crate) fn inhalt(b: &[u8]) -> Result<(Bezug, Stand), String> {
+    datei(b).map(|d| (d.quelle, d.entwurf))
+}
 pub fn lesen(path: &Path, p: &Plan) -> Result<Stand, String> {
     p.aktuell()?;
     let f = fs::File::open(path).map_err(|e| e.to_string())?;
@@ -193,11 +212,7 @@ pub fn lesen(path: &Path, p: &Plan) -> Result<Stand, String> {
     if b.len() as u64 > LIMIT {
         return Err("Der Fachentwurf ist größer als 192 MiB.".into());
     }
-    let data: Datei = serde_json::from_slice(&b)
-        .map_err(|_| format!("Kein gültiger {}-Entwurf.", profil::NAME))?;
-    if data.format != "kionov.fach/1" || data.modul != profil::ID {
-        return Err("Der Entwurf gehört zu einer anderen Anwendung oder Formatversion.".into());
-    }
+    let data = datei(&b)?;
     if p.bezug != data.quelle {
         return Err(
             "Projekt oder Revision weichen ab. Öffne zuerst den zugehörigen PLAN-Stand.".into(),

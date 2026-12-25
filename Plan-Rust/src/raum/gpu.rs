@@ -14,6 +14,7 @@ use w::util::DeviceExt;
 pub(super) mod cache;
 mod flaechen;
 pub(super) mod instanzen;
+mod kappen;
 pub(super) mod kennung;
 mod mesh;
 mod sicht;
@@ -216,6 +217,7 @@ struct Buffers {
     camera: [Bind; 3],
     owners: zeichnen::Owners,
     bodies: Option<Batch>,
+    kappen: Option<Batch>,
     prototype: Option<Batch>,
     placed: Option<Batch>,
     groups: Vec<instanzen::Family>,
@@ -257,6 +259,7 @@ impl Buffers {
             owners: zeichnen::Owners::collect(&m),
             index: m.index,
             bodies: Batch::new(d, "KIONOV · Bauteile", &m.bodies),
+            kappen: Batch::new(d, "KIONOV · Schnittflächen", &m.kappen),
             prototype: Batch::new(d, "KIONOV · Bauteilnetze", &m.shared.points),
             placed: Batch::new(d, "KIONOV · Einbauten", &m.shared.placed),
             groups: m.shared.groups,
@@ -290,6 +293,7 @@ struct Pipelines {
 }
 struct Group {
     prism: w::RenderPipeline,
+    kappe: w::RenderPipeline,
     body: w::RenderPipeline,
     family: w::RenderPipeline,
     mesh: w::RenderPipeline,
@@ -392,6 +396,14 @@ impl Pipelines {
                     false,
                     fmt,
                 ),
+                kappe: pipeline(
+                    "cut_body",
+                    if ids { "kappe_id" } else { "kappe" },
+                    &[mesh::Body::layout()],
+                    true,
+                    false,
+                    fmt,
+                ),
                 mesh: pipeline(
                     "triangle",
                     if ids { "block_id" } else { "plain" },
@@ -430,7 +442,8 @@ impl Pipelines {
             "family",
             "clipped",
             &[mesh::Point::layout(), mesh::Placement::layout()],
-            true,
+            // Rückseiten schließen angeschnittene Rahmen und Türblätter.
+            false,
             false,
             format,
         );

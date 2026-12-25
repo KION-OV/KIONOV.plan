@@ -184,17 +184,17 @@ impl App {
     pub(super) fn arbeitsplatz(&self) -> bool {
         matches!(self.seite, Seite::Arbeit | Seite::Modell)
     }
-    pub(super) fn modus(&self, c: &Context) -> Menu {
-        let w = c.screen_rect().width();
+    pub(super) fn modus(&self) -> Menu {
+        let w = self.flaeche.width();
         if self.arbeitsplatz() && self.menu == Menu::Auto && w >= 960. {
             Menu::Symbole
         } else {
             self.menu.actual(w, false)
         }
     }
-    fn spalte(&self, c: &Context) -> f32 {
-        let w = c.screen_rect().width();
-        let nav = self.modus(c).width();
+    fn spalte(&self) -> f32 {
+        let w = self.flaeche.width();
+        let nav = self.modus().width();
         let rechts = if self.rahmen.zu || self.schmal {
             0.
         } else {
@@ -649,7 +649,7 @@ impl App {
         if !self.arbeitsplatz() {
             return;
         }
-        let w = self.spalte(c);
+        let w = self.spalte();
         if w == 0. {
             return;
         }
@@ -847,7 +847,7 @@ impl App {
         if !self.arbeitsplatz() {
             return;
         }
-        let klein = self.spalte(ui.ctx()) == 0.;
+        let klein = self.spalte() == 0.;
         let aktuell = TOOLS
             .iter()
             .copied()
@@ -1045,7 +1045,7 @@ impl App {
                             self.rueck(true);
                             ui.close_menu()
                         }
-                        if ui.button("Einstellungen · KI-Agent").clicked() {
+                        if !self.eingebettet && ui.button("Einstellungen · KI-Agent").clicked() {
                             self.agenten.oeffnen();
                             ui.close_menu()
                         }

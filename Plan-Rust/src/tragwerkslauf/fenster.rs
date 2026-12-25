@@ -296,7 +296,7 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32) -> Option<Tat> {
                     ComboBox::from_id_salt("tl.region")
                         .selected_text(gewaehlt.to_owned())
                         .show_ui(ui, |ui| {
-                            for r in tragwerkskern::norm::regionen(a.land.code()) {
+                            for r in tragwerk::regionen(a.land.code()) {
                                 ui.selectable_value(&mut a.region, (*r).into(), *r);
                             }
                         });

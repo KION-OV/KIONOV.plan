@@ -18,6 +18,7 @@ pub(crate) mod decke;
 #[path = "holzdetails/basis.rs"]
 pub(crate) mod detail;
 pub(crate) mod feld;
+pub(crate) mod suche;
 mod tragfaehigkeit;
 mod verformung;
 pub use ansicht::Sicht;
@@ -640,6 +641,20 @@ struct Ergebnis {
     ueberschritten: Vec<String>,
 }
 fn rechnen(v: &Eingabe, t: &Körper, run: &str, s: &System, m: &Netz, l: &Lauf) -> R<Ergebnis> {
+    nachweisen(v, t, run, s, m, l, true)
+}
+/// STR-07: Ohne `abgleich` entfällt nur der Vergleich mit der FEM-Biegelinie.
+/// Ein Kandidat mit neuem Querschnitt rechnet mit den Schnittgrößen des
+/// bestätigten Laufs, dessen Biegelinie noch zum alten Querschnitt gehört.
+fn nachweisen(
+    v: &Eingabe,
+    t: &Körper,
+    run: &str,
+    s: &System,
+    m: &Netz,
+    l: &Lauf,
+    abgleich: bool,
+) -> R<Ergebnis> {
     let (geo, p) = v.pruefen(t, s)?;
     let stand = v.schluessel(run, &t.id);
     if stand != v.bestaetigt || s.bestaetigt != run || run.is_empty() {
@@ -724,8 +739,8 @@ fn rechnen(v: &Eingabe, t: &Körper, run: &str, s: &System, m: &Netz, l: &Lauf) 
                     })
                     .transpose()?;
                 for feld in &v.felder {
-                    let fall =
-                        verformung::bemessen(v, &geo, &p, f, seg, qp, q, feld, Some((m, l)))?;
+                    let fem = abgleich.then_some((m, l));
+                    let fall = verformung::bemessen(v, &geo, &p, f, seg, qp, q, feld, fem)?;
                     if fall.maximal > 1. {
                         ueberschritten.push(format!(
                             "{} · {} · {:.4}",

@@ -1,0 +1,270 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797581804222882100",
+    "revision": "Lokal",
+    "digest": "sha256:39dcf9d15d535f9e38861a842577d82a3a2fd3f50824552d80f457904b98b9e0",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stahlbau": {
+      "ST-01": {
+        "land": "DE",
+        "region": "Bayern",
+        "norm": "DIN EN 1993-1-1:2010-12 + A1:2014-07 + NA:2015-08 · Test",
+        "anwendung": "Nur Softwarevergleich mit synthetischen Parametern. Keine Projektgeltung.",
+        "quelle": "Synthetischer Vergleich zu 6.1, 6.2 und 6.3. Kein nationaler Parameterbeleg.",
+        "national": {
+          "de_2015": true,
+          "gamma_m0": 1.0,
+          "gamma_m1": 1.1,
+          "eta_schub": 1.2
+        },
+        "stahl": {
+          "sorte": "S355JR",
+          "nenn": 355,
+          "fy_mpa": 355.0,
+          "fu_mpa": 510.0,
+          "abgedeckt_bis_mm": 40.0,
+          "produkt": "Synthetisch · Tabelle 3.1, EN 10025-2"
+        },
+        "knicklaenge_m": [
+          6.0,
+          6.0,
+          6.0
+        ],
+        "stabilitaet": "Synthetischer Einfeldträger mit Gabelauflagern und Gleichlast im Schubmittelpunkt.",
+        "kippen": {
+          "art": "Gabel",
+          "laenge_m": 6.0,
+          "k": 1.0,
+          "kw": 1.0,
+          "c1": 1.127,
+          "c2": 0.454,
+          "zg_mm": 0.0,
+          "mcr_knm": 0.0,
+          "beleg": "NCCI SN003a, Einfeldträger mit Gleichlast, z_g = 0."
+        },
+        "gzg": [
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          },
+          {
+            "aktiv": true,
+            "bezug": "Sehne",
+            "relativ": true,
+            "y": 300.0,
+            "z": 300.0,
+            "drill_mrad": null
+          }
+        ],
+        "gzg_beleg": "Synthetischer Grenzwert L/300 für die Rechenkontrolle",
+        "ungeschwaecht": true,
+        "ausgesteift": true,
+        "regeln": true,
+        "manuell": false,
+        "bestaetigt": "sha256:7b4854cccd43a8bd8eea942a20a6215432055d39caa17e232f802b98a50ff6ca"
+      }
+    },
+    "system": {
+      "name": "IPE 300 · DE · synthetischer Softwaretest",
+      "revision": "E1",
+      "teile": [
+        {
+          "id": "ST-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.15,
+          "h": 0.3,
+          "material": "S355JR · Test",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Walz",
+            "steg_mm": 7.1,
+            "gurt_mm": 10.7,
+            "radius_mm": 15.0,
+            "innenradius_mm": 0.0,
+            "katalog": {
+              "quelle": "IPE 300 · ArcelorMittal Europe, Sections and Merchant Bars 2026-3, Iₜ und Iω",
+              "j_cm4": 19.91,
+              "iw_cm6": 125900.0,
+              "bestaetigt": "sha256:8c5f34a905cee5a130a8dc6605f6db0b19106e1cc4a13ca7a1e0a3c6fcb746bf"
+            }
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "ST-01",
+          "v": [
+            0.0,
+            0.0,
+            -10.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12 + A1:2024-05",
+        "geltung": "Nur Softwarevergleich mit synthetischen Parametern. Keine Projektgeltung.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Prüfwert 6.10",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 1,
+      "annahmen": "Synthetische Gleichlast 10 kN/m einschließlich Eigengewicht.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:881a7086ad6ecd245aa63399d4b4c52d0ea3f915abafeb32846e5502643a55db"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

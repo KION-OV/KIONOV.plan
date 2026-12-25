@@ -1,0 +1,507 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-1797591829315106300",
+    "revision": "Lokal",
+    "digest": "sha256:68e1cefaa7b1f425ab548213c12c975c45bbbc4d0466e3f28c5007b88dc388ce",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stahlermuedung": {
+      "programm": {
+        "land": "AT",
+        "geltung": "Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+        "national": "ÖNORM B 1993-1-9:2017-03-15 nur als Ausgabenbezug. Kein geprüfter österreichischer Normwert.",
+        "regelabgleich": false,
+        "grundlage": "ÖNORM EN 1993-1-9:2013-04-01 + ÖNORM B 1993-1-9:2017-03-15",
+        "gamma_ff": 1.0,
+        "einwirkung": "γFf = 1 für den Rechenvergleich. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+        "jahre": 50.0,
+        "anzahl": 200000,
+        "folge": [
+          {
+            "name": "Volllast",
+            "anzahl": 2,
+            "schritte": [
+              {
+                "name": "Grundlast",
+                "anteile": {},
+                "dynamik": 1.0
+              },
+              {
+                "name": "Volllast",
+                "anteile": {
+                  "Q1": 1.0,
+                  "Q2": 1.0
+                },
+                "dynamik": 1.05
+              },
+              {
+                "name": "Grundlast",
+                "anteile": {},
+                "dynamik": 1.0
+              }
+            ]
+          },
+          {
+            "name": "Teillast",
+            "anzahl": 6,
+            "schritte": [
+              {
+                "name": "Grundlast",
+                "anteile": {},
+                "dynamik": 1.0
+              },
+              {
+                "name": "Teillast",
+                "anteile": {
+                  "Q1": 0.5,
+                  "Q2": 0.5
+                },
+                "dynamik": 1.05
+              },
+              {
+                "name": "Grundlast",
+                "anteile": {},
+                "dynamik": 1.0
+              }
+            ]
+          },
+          {
+            "name": "Leerhub",
+            "anzahl": 40,
+            "schritte": [
+              {
+                "name": "Grundlast",
+                "anteile": {},
+                "dynamik": 1.0
+              },
+              {
+                "name": "Leerhub",
+                "anteile": {
+                  "Q1": 0.05,
+                  "Q2": 0.05
+                },
+                "dynamik": 1.05
+              },
+              {
+                "name": "Grundlast",
+                "anteile": {},
+                "dynamik": 1.0
+              }
+            ]
+          }
+        ],
+        "betrieb": "4000 Betriebsprogramme je Jahr. Q1 und Q2 wirken im gleichen Takt. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+        "dynamik": "Rechnerischer Stoßzuschlag von 5 % auf beide veränderlichen Einwirkungen. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+        "ausfuehrung": "Ausführungsqualität nach EN 1090-2 für die Rechenaufgabe vorausgesetzt. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+        "vollstaendig": true
+      },
+      "details": [
+        {
+          "id": "Halskehlen am unteren Gurt",
+          "stab": "FAT-01",
+          "x_m": 0.5,
+          "ufer": "Beide",
+          "y_mm": 0.0,
+          "z_mm": -95.0,
+          "werkstoff": "S355JR bis 16 mm nach EN 10025-2. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+          "fy_mpa": 355.0,
+          "bis_mm": 16.0,
+          "kerbe": {
+            "fall": "Hals",
+            "quelle": "Tabelle 8.5 Nr. 8. Zwei durchgehende Halskehlnähte.",
+            "qualitaet": "Fehlerfreie Ausführung im Beispiel vorausgesetzt. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+            "wetterfest": false,
+            "druck": false,
+            "waerme": "",
+            "laenge_mm": 0.0,
+            "dicke_mm": 0.0,
+            "hoehe_mm": 0.0,
+            "a_mm": 5.0,
+            "d_mm": 0.0,
+            "pass": false,
+            "klasse": [
+              0,
+              0
+            ],
+            "ks": [
+              1.0,
+              1.0
+            ],
+            "kf": [
+              1.0,
+              1.0
+            ],
+            "konzentration": "Gerader Verlauf ohne zusätzliche Kerbe im Rechenbeispiel.",
+            "projekt": false,
+            "schub_y": false,
+            "modell": "",
+            "matrix": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "schlank": ""
+          },
+          "konzept": "OhneVorankuendigung",
+          "folge": "Hoch",
+          "gamma_mf": 1.35,
+          "zuverlaessigkeit": "EN 1993-1-9 Tabelle 3.1 als Rechenwert. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+          "inspektion": "Im Softwarevergleich wird keine Inspektion angerechnet. Bauteil nicht zugänglich.",
+          "lastumlagerung": false,
+          "sonderfall": "Unzugänglicher Träger im geschlossenen Kasten, keine regelmäßige Inspektion möglich.",
+          "vorbelastung": [
+            0.0,
+            0.0
+          ],
+          "vorschaden": "Neubau ohne frühere Beanspruchung.",
+          "bestaetigt": "sha256:17276f3e194509f880fddfd959736659e88200c98754907f24c3b12026c94e9a"
+        },
+        {
+          "id": "Untergurt in Feldmitte",
+          "stab": "FAT-01",
+          "x_m": 1.0,
+          "ufer": "Beide",
+          "y_mm": 0.0,
+          "z_mm": -95.0,
+          "werkstoff": "S355JR bis 16 mm nach EN 10025-2. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+          "fy_mpa": 355.0,
+          "bis_mm": 16.0,
+          "kerbe": {
+            "fall": "LaengsKehl",
+            "quelle": "Tabelle 8.2 Nr. 2. Mechanisierte Kehlnähte ohne Ansatzstellen.",
+            "qualitaet": "Fehlerfreie Ausführung im Beispiel vorausgesetzt. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+            "wetterfest": false,
+            "druck": false,
+            "waerme": "",
+            "laenge_mm": 0.0,
+            "dicke_mm": 0.0,
+            "hoehe_mm": 0.0,
+            "a_mm": 5.0,
+            "d_mm": 0.0,
+            "pass": false,
+            "klasse": [
+              0,
+              0
+            ],
+            "ks": [
+              1.0,
+              1.0
+            ],
+            "kf": [
+              1.0,
+              1.0
+            ],
+            "konzentration": "Gerader Verlauf ohne zusätzliche Kerbe im Rechenbeispiel.",
+            "projekt": false,
+            "schub_y": false,
+            "modell": "",
+            "matrix": [
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "schlank": ""
+          },
+          "konzept": "OhneVorankuendigung",
+          "folge": "Hoch",
+          "gamma_mf": 1.35,
+          "zuverlaessigkeit": "EN 1993-1-9 Tabelle 3.1 als Rechenwert. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+          "inspektion": "Im Softwarevergleich wird keine Inspektion angerechnet. Bauteil nicht zugänglich.",
+          "lastumlagerung": false,
+          "sonderfall": "Unzugänglicher Träger im geschlossenen Kasten, keine regelmäßige Inspektion möglich.",
+          "vorbelastung": [
+            0.0,
+            0.0
+          ],
+          "vorschaden": "Neubau ohne frühere Beanspruchung.",
+          "bestaetigt": "sha256:8acadfd51582bebe32b266f4fbaa5b7f77667ccab1a2944f3e0982f33419349b"
+        }
+      ]
+    },
+    "system": {
+      "name": "Stahlermüdung · AT · Softwarevergleich",
+      "revision": "FAT1",
+      "teile": [
+        {
+          "id": "FAT-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              2.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.18,
+          "h": 0.22,
+          "material": "S355JR · synthetisch",
+          "e_gpa": 210.0,
+          "stahlprofil": {
+            "form": "Geschweisst",
+            "steg_mm": 9.0,
+            "gurt_mm": 15.0,
+            "radius_mm": 0.0,
+            "innenradius_mm": 0.0
+          },
+          "nu": 0.3,
+          "wichte": null,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            2.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "FAT-01",
+          "v": [
+            0.0,
+            0.0,
+            -3.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": true,
+          "quelle": ""
+        },
+        {
+          "fall": "Q1",
+          "id": "FAT-01",
+          "v": [
+            0.0,
+            0.0,
+            -160.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q2",
+          "id": "FAT-01",
+          "v": [
+            0.0,
+            0.0,
+            -80.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "AT",
+        "region": "Tirol",
+        "basis": "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
+        "geltung": "Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q1": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+            "gruppe": "Betrieb",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q2": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+            "gruppe": "Betrieb",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 4,
+      "annahmen": "Statisch bestimmter Einfeldträger mit beidseitigen Gabelauflagern. G enthält Eigengewicht. Q1 und Q2 sind synthetische Streckenlasten. Synthetische Rechenkontrolle. Keine Projektgeltung oder national bestätigten Werte.",
+      "hoehen": {},
+      "pruefer": "Softwarevergleich",
+      "bestaetigt": "sha256:b9be4c9931368d03f2731bf70a5e2c715a117672d348fb7c3658c98d4c60b39c"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

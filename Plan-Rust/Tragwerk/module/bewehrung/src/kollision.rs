@@ -1078,8 +1078,17 @@ pub(crate) fn bild(f: &Feld, profil: &crate::norm::Profil, b: &mut crate::bild::
     }
     let f = fest.as_ref().unwrap_or(f);
     let id = &f.quelle.plan.member_id;
-    let basis = Basis::neu(f)?;
-    let global = |[s, x, y]: P| {
+    // Ohne Lage im Raum lässt sich nichts zeichnen. Stückzahl, Längen und
+    // Massen stehen trotzdem fest und gehören in die Stahlliste.
+    let basis = match Basis::neu(f) {
+        Ok(x) => Some(x),
+        Err(e) if b.uebernommen => {
+            b.problem(id, format!("Lage im Raum offen · {e}"));
+            None
+        }
+        Err(e) => return Err(e),
+    };
+    let global = |basis: &Basis, [s, x, y]: P| {
         mul(
             add(
                 add(add(basis.a, mul(basis.s, s)), mul(basis.x, x - basis.u)),
@@ -1118,14 +1127,19 @@ pub(crate) fn bild(f: &Feld, profil: &crate::norm::Profil, b: &mut crate::bild::
     for s in staebe {
         let gleich = s.weg.windows(2).all(|x| (x[0][0] - x[1][0]).abs() < 1e-8);
         let d = 2. * s.r;
-        let Some(linie) = b.stab(
-            id,
-            Bereich::Traeger,
-            s.id.clone(),
-            if gleich { Lage::Buegel } else { Lage::Laengs },
-            d,
-            s.weg.into_iter().map(global).collect(),
-        ) else {
+        let lage = if gleich { Lage::Buegel } else { Lage::Laengs };
+        let linie = match &basis {
+            Some(x) => b.stab(
+                id,
+                Bereich::Traeger,
+                s.id.clone(),
+                lage,
+                d,
+                s.weg.into_iter().map(|p| global(x, p)).collect(),
+            ),
+            None => b.ohne_lage(id, Bereich::Traeger, s.id.clone(), lage, d),
+        };
+        let Some(linie) = linie else {
             continue;
         };
         let masse = |mm: f64| profil.kg(d.round() as i32).map(|kg| kg * mm / 1000.);

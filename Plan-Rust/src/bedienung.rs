@@ -140,6 +140,7 @@ const TOOLS: [(Tool, Key, &str, &str, &str); 11] = [
 ];
 impl Plan {
     fn shortcuts(&mut self, c: &Context) {
+        self.tragwerk.tasten = false; // STR-12
         if self.masse.offen.is_some() || self.kontext_offen(c) {
             return;
         }
@@ -155,7 +156,8 @@ impl Plan {
         // den Fokus hat oder ein Vorschlag wartet. Aus der Eingabe heraus
         // öffnet Strg+K die Befehlssuche, Esc gibt die Tastatur zurück.
         if !self.entry.open && c.memory(|m| m.top_modal_layer().is_none()) {
-            if c.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::J)) {
+            // STR-12: Im Tragwerk öffnet Strg+J den Agenten der Fachfläche.
+            if !self.tragwerk.open && c.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::J)) {
                 self.agent_umschalten();
                 return;
             }
@@ -228,8 +230,14 @@ impl Plan {
             || self.series.open
             || self.offset.is_some()
             || self.campaign.open
-            || c.wants_keyboard_input()
         {
+            return;
+        }
+        if self.tragwerk.open {
+            self.tragwerk_tasten(c); // STR-12
+            return;
+        }
+        if c.wants_keyboard_input() {
             return;
         }
         let hit = |k| c.input(|i| i.key_pressed(k));
@@ -431,6 +439,7 @@ impl Plan {
     fn header(&mut self, c: &Context) {
         self.workspace_ui(c);
         if self.tech.open
+            || self.tragwerk.open // STR-12
             || self.out.open
             || self.st.open
             || self.ng.open
@@ -518,6 +527,7 @@ impl Plan {
             });
     }
     pub fn ui(&mut self, c: &Context) {
+        self.tragwerksagent_ui(c); // STR-17
         if self.fachansicht.is_some() {
             self.fachansicht_ui(c);
             return;
@@ -538,7 +548,8 @@ impl Plan {
     /// Fenster belegt und der Kontodialog in diesem Bild entfällt.
     fn arbeitsplatz_ui(&mut self, c: &Context) -> bool {
         let outside_model = self.konto.showing() || self.land_tools.is_some() || self.concept.open
-            || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open;
+            || self.entry.open || self.tech.open || self.out.open || self.st.open || self.ng.open
+            || self.tragwerk.open; // STR-12
         if outside_model { self.end_talk() }
         if self.live.listening() && (outside_model || !c.input(|i| i.focused)) { self.live.stop() }
         if self.land_tools.is_some() {
@@ -562,13 +573,17 @@ impl Plan {
         self.watch_stair(c);
         self.watch_details(c);
         self.watch_threshold(c);
-        crate::oeffnung::bedienung::tasten(c, self); // BIM-14: vor der Typwahl
-        crate::typwahl::tasten(c, self);
+        // STR-12: Einzeltasten der Zeichnung gelten nicht im Tragwerk.
+        if !self.tragwerk.open {
+            crate::oeffnung::bedienung::tasten(c, self); // BIM-14: vor der Typwahl
+            crate::typwahl::tasten(c, self);
+        }
         self.shortcuts(c);
         crate::raum::messfenster::mark("Ereignisse");
         self.header(c);
         self.wechsel_beginnen(c);
         if self.tech.open
+            || self.tragwerk.open // STR-12
             || self.out.open
             || self.st.open
             || self.house_mode()
@@ -586,7 +601,9 @@ impl Plan {
                     .show(c, |ui| self.preparation_row(ui));
             }
         }
-        if self.tech.open {
+        if self.tragwerk.open {
+            self.tragwerk_ui(c) // STR-12
+        } else if self.tech.open {
             self.technik_ui(c)
         } else if self.out.open {
             self.output_ui(c)
@@ -760,18 +777,21 @@ impl Plan {
             self.campaign_dialog(c)
         }
         self.wechsel_beenden(c);
-        self.masszahl_ui(c);
-        self.decke_fenster(c);
-        self.stuetze_fenster(c);
-        self.ausbau_fenster(c); // BIM-17
-        self.fassade_fenster(c); // BIM-15
-        self.luft_fenster(c); // LUE-03
-        self.trinkwasser_fenster(c); // SAN-01
-        self.tragwerkslauf_fenster(c); // STR-10
-        self.bewegung_fenster(c); // BAA-01
-        // BIM-11
-        self.teilgeschoss_fenster(c);
-        self.brandschutz_fenster(c); // BRA-01
+        // STR-12: Fenster zum Grundriss liegen nicht über dem Tragwerk.
+        if !self.tragwerk.open {
+            self.masszahl_ui(c);
+            self.decke_fenster(c);
+            self.stuetze_fenster(c);
+            self.ausbau_fenster(c); // BIM-17
+            self.fassade_fenster(c); // BIM-15
+            self.luft_fenster(c); // LUE-03
+            self.trinkwasser_fenster(c); // SAN-01
+            self.tragwerkslauf_fenster(c); // STR-10
+            self.bewegung_fenster(c); // BAA-01
+            // BIM-11
+            self.teilgeschoss_fenster(c);
+            self.brandschutz_fenster(c); // BRA-01
+        }
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
                 // UX-06: Über einem geöffneten Bereich oder Dialog wird der

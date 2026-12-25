@@ -404,7 +404,10 @@ impl Plan {
             || self.st.edit.as_ref().is_some_and(|e| e.changed())
     }
     fn needs_decision(&self) -> bool {
-        self.dirty() || self.unsaved_tools() || !Snapshot::capture(self).is_empty()
+        self.dirty()
+            || self.unsaved_tools()
+            || self.tragwerk.eingaben() // STR-12
+            || !Snapshot::capture(self).is_empty()
     }
     pub(crate) fn request_concept(&mut self) {
         self.request(Next::Concept)
@@ -670,8 +673,20 @@ impl Plan {
                 }
             };
         }
+        // STR-13: Eingaben im Tragwerk gehen als ein Schritt mit.
+        let tragwerk = match ext {
+            "kplan" => self.tragwerk_sichern(),
+            _ => Ok(()),
+        };
         if let Err(e) = self.save_to(path, ext) {
             self.note(e, true);
+            return false;
+        }
+        if let Err(e) = tragwerk {
+            self.note(
+                format!("Projekt gespeichert, aber ohne die offenen Eingaben im Tragwerk. {e}"),
+                true,
+            );
             return false;
         }
         let info =
@@ -939,8 +954,11 @@ impl Plan {
             ui.label(if self.dirty(){"Das Modell enthält ungespeicherte Änderungen."}else{"Das übernommene Modell ist unverändert."});
             if tasks{ui.label("Der lokale Arbeitsstand bewahrt offene Detailaufträge. Die Projektdatei enthält nur das übernommene Modell.");}
             if other{ui.label(txt("Andere offene Vorschauen werden beim Wechsel verworfen. Um sie zuerst zu prüfen, wähle Weiterarbeiten.").color(RED));}
+            // STR-13: Speichern und Behalten nehmen diese Eingaben mit.
+            let tragwerk=self.tragwerk.eingaben();
+            if tragwerk{ui.label(txt("Im Tragwerk gibt es ungesicherte Eingaben. Beim Speichern kommen sie in die Projektdatei, beim Verwerfen gehen sie verloren.").color(RED));}
             ui.add_space(5.);
-            if self.files.store.is_some() && (self.dirty()||tasks) && ui.add_sized([492.,34.],Button::new("Arbeitsstand lokal behalten und fortfahren")).clicked(){choice=Some(3)}
+            if self.files.store.is_some() && (self.dirty()||tasks||tragwerk) && ui.add_sized([492.,34.],Button::new("Arbeitsstand lokal behalten und fortfahren")).clicked(){choice=Some(3)}
             ui.horizontal(|ui|{
                 if ui.button("Weiterarbeiten").clicked(){choice=Some(0)}
                 if ui.button(RichText::new("Verwerfen").color(RED)).clicked(){choice=Some(1)}
@@ -953,6 +971,13 @@ impl Plan {
         if let Some(value) = choice {
             if value == 2 && !self.save("kplan") {
                 return;
+            }
+            // STR-13: Der lokale Arbeitsstand enthält nur das Projekt.
+            if value == 3 {
+                if let Err(e) = self.tragwerk_sichern() {
+                    self.note(e, true);
+                    return;
+                }
             }
             self.close_confirm = false;
             let to = self.files.pending.take().unwrap();

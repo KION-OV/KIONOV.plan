@@ -18,6 +18,7 @@ mod kraft;
 mod nachweis;
 #[cfg(test)]
 mod pruefung;
+pub(crate) mod suche;
 mod stifte;
 mod zeichnung;
 pub use ansicht::Sicht;
