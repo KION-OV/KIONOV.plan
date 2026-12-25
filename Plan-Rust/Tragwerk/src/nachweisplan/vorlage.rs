@@ -14,6 +14,7 @@ pub(super) fn passt(a: &Körper, b: &Körper) -> bool {
         || a.material != b.material
         || a.b != b.b
         || a.h != b.h
+        || a.profildrehung != b.profildrehung
         || a.e_gpa != b.e_gpa
         || a.g_gpa != b.g_gpa
         || a.nu != b.nu

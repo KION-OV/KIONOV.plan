@@ -297,7 +297,7 @@ impl Global {
         let r = stabschnitt::auswerten(t, &self.netz, &self.lauf, indizes)?;
         let i_fic = self.werte[&t.id].i_fic_mm4;
         let [a, b] = t.punkte.ok_or("Stabachse fehlt.")?;
-        let basis = stabschnitt::achsen(crate::system::minus(b, a));
+        let basis = t.stabachsen(crate::system::minus(b, a));
         let m = &self.netz;
         let start = m.staebe[indizes[0]].0;
         let ende = m.staebe[*indizes.last().unwrap()].1;

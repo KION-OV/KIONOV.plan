@@ -153,7 +153,7 @@ impl Kontakt {
                     )
                 })?;
                 let r = lager.get(nr).ok_or("Lagerreaktion im FEM-Lauf fehlt.")?;
-                let (u, w, _, _, ref id) = m.staebe[seg[0].element];
+                let (.., ref id) = m.staebe[seg[0].element];
                 if m.staebe
                     .iter()
                     .any(|a| (&a.4 != id) && (a.0 == node || a.1 == node))
@@ -162,7 +162,7 @@ impl Kontakt {
                 {
                     return Err(format!("{} · Mehrere Lastpfade am Lager. Kraft am Stabschnitt zuordnen und belegen.",self.name));
                 }
-                let basis = stabschnitt::achsen(minus(m.punkte[w], m.punkte[u]));
+                let basis = m.stabachsen(seg[0].element);
                 let f = basis[i].iter().zip(r).map(|(x, y)| x * y).sum::<f64>();
                 if (f - sprung).abs() > 1e-5 * (1. + f.abs()) {
                     return Err(format!("{} · Lagerreaktion und Kraftsprung weichen ab. Zusätzliche Knotenlasten und Kraftpfad prüfen.",self.name));

@@ -384,7 +384,7 @@ fn teilwerte(
                         }
                     }),
                     gleichzeitig,
-                    achsen: Some(stabschnitt::achsen(d)),
+                    achsen: Some(m.stabachsen(i)),
                 };
                 let mut schnitt = |x: f64, seite: &'static str, v: [f64; 6]| -> R<()> {
                     for (j, bez) in STAB.iter().enumerate() {

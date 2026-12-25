@@ -56,7 +56,7 @@ impl Linie {
         {
             return None;
         }
-        let basis = crate::stabschnitt::achsen(d);
+        let basis = m.stabachsen(i);
         let q = match m.segmentlast.get(&i).or_else(|| m.linien.get(id)) {
             Some(v) => {
                 let wert = *v.get(k)?;

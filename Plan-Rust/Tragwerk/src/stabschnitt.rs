@@ -147,7 +147,7 @@ pub fn auswerten(t: &Körper, m: &Netz, l: &Lauf, indices: &[usize]) -> R<Reihe>
     if len <= EPS || indices.is_empty() || l.faelle.len() != m.faelle.len() || m.faelle.is_empty() {
         return Err("Unvollständige Stabzuordnung".into());
     }
-    let basis = achsen(minus(b, a));
+    let basis = t.stabachsen(minus(b, a));
     let raster = t.raster.clone().unwrap_or_default();
     let mut wunsch = raster.stationen;
     wunsch.extend((1..raster.teilung).map(|k| len * k as f64 / raster.teilung as f64));
@@ -170,6 +170,7 @@ pub fn auswerten(t: &Körper, m: &Netz, l: &Lauf, indices: &[usize]) -> R<Reihe>
         if id != &t.id
             || w != t.b
             || h != t.h
+            || m.profildrehung.get(id).copied().unwrap_or_default() != t.profildrehung
             || vorher.is_some_and(|k| k != u)
             || norm(minus(m.punkte[u], ort)) > EPS
             || dx <= EPS
@@ -263,6 +264,23 @@ pub fn achsen(d: Punkt) -> [Punkt; 3] {
     };
     let z = einheit(kreuz(x, kreuz(oben, x)));
     [x, kreuz(z, x), z]
+}
+/// STR-11 · Achsen mit Profildrehung in Grad, rechtsdrehend um lokal x. Bei
+/// 0° dieselben Werte wie [`achsen`], bei Vielfachen von 90° ohne Rundung.
+pub fn gedreht(d: Punkt, grad: f64) -> [Punkt; 3] {
+    let [x, y, z] = achsen(d);
+    let (s, c) = if grad == 0. {
+        return [x, y, z];
+    } else if grad.abs() == 90. {
+        (grad.signum(), 0.)
+    } else {
+        grad.to_radians().sin_cos()
+    };
+    [
+        x,
+        std::array::from_fn(|i| c * y[i] + s * z[i]),
+        std::array::from_fn(|i| c * z[i] - s * y[i]),
+    ]
 }
 impl Reihe {
     fn grenzen(&self, j: usize, m: &Netz, start: usize) -> [(usize, usize); 2] {

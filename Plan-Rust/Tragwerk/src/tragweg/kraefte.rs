@@ -49,7 +49,7 @@ impl Bericht {
             if ort[*a].is_none() && ort[*b].is_none() {
                 continue;
             }
-            let basis = crate::stabschnitt::achsen(minus(m.punkte[*b], m.punkte[*a]));
+            let basis = m.stabachsen(i);
             for (p, offset) in [(*a, 0), (*b, 6)] {
                 if let Some((j, r)) = spalte(p, id)? {
                     staebe.push((i, offset, p, j, r, basis));

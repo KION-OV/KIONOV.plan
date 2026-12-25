@@ -104,7 +104,7 @@ fn gelesen(p: &Plan) -> &Bezug {
 }
 /// STR-13 · Ein gesicherter Stand ohne Modell. Er dient nur dem Vergleich.
 fn ohne_modell(p: &Plan) -> bool {
-    !p.bezug.beispiel && !p.lokal() && p.pfad.is_none() && p.bild.is_none()
+    !p.bezug.beispiel && !p.lokal() && !p.aus_plan()
 }
 impl<T> Akte<T> {
     fn passt(&self, p: &Plan, prefix: &str) -> R<()> {
@@ -361,7 +361,7 @@ impl Holz {
     }
 }
 fn holzstand(t: &Körper, s: &System) -> String {
-    let grund = crate::system::hash(&(
+    let mut grund = crate::system::hash(&(
         &s.revision,
         &t.id,
         t.rolle,
@@ -375,6 +375,10 @@ fn holzstand(t: &Körper, s: &System) -> String {
         &t.stahlprofil,
         &t.kaltprofil,
     ));
+    // STR-11 · Ohne Drehung bleiben vorhandene Bezüge gültig.
+    if t.profildrehung != 0. {
+        grund = crate::system::hash(&(grund, t.profildrehung));
+    }
     if !t.flaeche && t.beton_gurt.is_none() && !s.profile.contains_key(&t.id) {
         return grund;
     }
@@ -430,7 +434,7 @@ pub fn holzteil(s: &System, id: &str, p: &holzwerk::Plan) -> R<holzwerk::Teil> {
         t.material.clone(),
         [l * 1000., t.b * 1000., t.h * 1000.],
         start,
-        crate::stabschnitt::achsen(delta),
+        t.stabachsen(delta),
     )
 }
 pub fn pruefen(p: &Plan, s: &Stand) -> R<()> {

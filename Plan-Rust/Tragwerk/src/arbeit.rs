@@ -367,6 +367,9 @@ fn bauteil(ui: &mut Ui, t: &mut Körper, quelle: bool) {
             punkt(ui, "Verschiebung der Achse oder Fläche · m", v);
         }
         if !t.flaeche {
+            if t.profildrehung != 0. {
+                ui.label(format!("Querschnitt aus PLAN{}", t.drehtext()));
+            }
             if t.kaltprofil.is_none() && t.beton_gurt.is_none() {
                 crate::stahlbau::profil_ui(ui, t);
             }
@@ -3292,6 +3295,9 @@ fn fachbericht(
                 member["steelSection"] = json!(profil);
             }
             member["envelopeM"] = member["sectionM"].take();
+        }
+        if t.profildrehung != 0. {
+            member["sectionRotationDeg"] = json!(t.profildrehung);
         }
         if let Some(grenze) = crate::stabschnitt::grenze(t) {
             member["sectionLimit"] = json!(grenze);

@@ -125,7 +125,7 @@ impl Feld {
         } else {
             0.
         };
-        z.axes = stabschnitt::achsen(minus(b, a));
+        z.axes = t.stabachsen(minus(b, a));
         let dir = self.richtung.achse(z.axes);
         let laengs = z.axes[0];
         let ort = |x: f64| plus(anfang, laengs.map(|v| v * x));

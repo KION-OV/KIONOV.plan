@@ -78,7 +78,38 @@ pub fn zeigen(ui: &mut Ui, p: &Plan) -> Option<usize> {
                 });
         });
     ui.label(txt("Ein Geschoss öffnet den zugehörigen Grundriss."));
+    fehlende(ui, p);
     ziel
+}
+/// STR-11 · Bauteile aus PLAN, die nicht im Tragwerk ankommen, mit Grund. Ohne
+/// solche Bauteile steht das ausdrücklich da.
+fn fehlende(ui: &mut Ui, p: &Plan) {
+    if !p.aus_plan() {
+        return;
+    }
+    band(ui, "Nicht aus PLAN übernommen");
+    if p.meldungen.is_empty() {
+        ui.label(txt("Alle Tragwerksbauteile sind übernommen."));
+        return;
+    }
+    ui.label(txt(format!(
+        "{} · fehlen in Modell, Lasten und Lauf",
+        if p.meldungen.len() == 1 {
+            "1 Eintrag".into()
+        } else {
+            format!("{} Einträge", p.meldungen.len())
+        }
+    )));
+    ScrollArea::vertical()
+        .max_height(240.)
+        .id_salt("nicht-uebernommen")
+        .show(ui, |ui| {
+            for m in &p.meldungen {
+                ui.add(Label::new(RichText::new(&m.titel).font(sem(13.))).wrap());
+                ui.add(Label::new(txt(format!("{} · {}", m.grund, m.kennung))).wrap());
+                ui.add_space(4.);
+            }
+        });
 }
 #[cfg(test)]
 mod tests {

@@ -159,7 +159,7 @@ impl Gebrauch {
         d: &Grenze,
     ) -> R<Self> {
         let [a, b] = t.punkte.ok_or("Stabachse fehlt.")?;
-        let basis = stabschnitt::achsen(minus(b, a));
+        let basis = t.stabachsen(minus(b, a));
         let ende_a = fall.samples.first().ok_or("Erste Station fehlt.")?;
         let ende_b = fall.samples.last().ok_or("Letzte Station fehlt.")?;
         let start = netz

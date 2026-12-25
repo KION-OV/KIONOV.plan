@@ -66,6 +66,8 @@ mod planauftrag;
 mod planpunkt;
 mod polygon;
 mod profil;
+#[cfg(test)]
+mod profildrehung_test;
 mod pruefbericht;
 mod querweg;
 mod raum;

@@ -120,7 +120,7 @@ impl Rahmen {
         }
         Ok(Self {
             start: plus(a, t.versatz.unwrap_or_default()),
-            basis: crate::stabschnitt::achsen(delta),
+            basis: t.stabachsen(delta),
             laenge,
         })
     }

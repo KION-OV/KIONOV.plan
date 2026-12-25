@@ -220,14 +220,26 @@ fn stand(s: &System, p: &Plan, a: &Stand) -> String {
             )
         })
         .collect();
-    hash(&(
+    let grund = hash(&(
         "struct-lastansatz/1",
         &p.bezug,
         (&a.eingabe, &a.offen, &a.pruefer),
         teile,
         (&s.lasten, &s.norm, &s.kombinationen),
         (&s.raumlasten, &s.wetter),
-    ))
+    ));
+    // STR-11 · Ohne Drehung bleiben vorhandene Bestätigungen gültig.
+    let gedreht: Vec<_> = s
+        .teile
+        .iter()
+        .filter(|t| t.profildrehung != 0.)
+        .map(|t| (&t.id, t.profildrehung))
+        .collect();
+    if gedreht.is_empty() {
+        grund
+    } else {
+        hash(&(grund, gedreht))
+    }
 }
 impl Stand {
     pub(crate) fn zustand(&self, s: &System, p: &Plan) -> Zustand {
