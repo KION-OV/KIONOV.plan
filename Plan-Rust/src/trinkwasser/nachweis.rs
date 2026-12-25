@@ -30,13 +30,6 @@ pub(crate) fn wert(v: f64, einheit: &str) -> String {
         format!("{t} {einheit}")
     }
 }
-/// Ein offener Wert ist ein Strich, nie eine Null.
-pub(crate) fn wert_oder_strich(v: Option<f64>, einheit: &str) -> String {
-    match v {
-        Some(v) => wert(v, einheit),
-        None => "–".to_string(),
-    }
-}
 
 /// Kennungen im Rechenstand stehen ohne Umlaute. „dauer“ und „quelle“ bleiben.
 fn umlaute(key: &str) -> String {

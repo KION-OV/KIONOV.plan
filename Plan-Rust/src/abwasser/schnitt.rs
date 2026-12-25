@@ -166,14 +166,33 @@ fn schnitt(ui: &mut Ui, a: &Auswertung, s: &Strang, gegenstand: u32) {
         if d.oben < tief || d.unten > hoch {
             continue;
         }
-        let r = Rect::from_two_pos(ort(0., d.unten.max(tief)), ort(laenge, d.oben.min(hoch)));
-        p.rect(r, 0, SOFT, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
-        text(
-            r.left_top() + vec2(4., 1.),
-            Align2::LEFT_TOP,
-            format!("Decke unter {}", d.geschoss),
-            SUB,
-        );
+        // Nur dort, wo der Fließweg im Grundriss über oder unter ihr verläuft.
+        let mut stuecke: Vec<(f64, f64)> = Vec::new();
+        for (i, id) in weg.iter().enumerate() {
+            let l = &a.leitungen[id];
+            let (von, bis) = (punkte[i].1, punkte[i + 1].1);
+            let (n, v) = (&a.netz.punkte[&l.nach], &a.netz.punkte[&l.von]);
+            for (t, u) in d.abschnitte(n.ort, v.ort) {
+                let (t, u) = (von + (bis - von) * t, von + (bis - von) * u);
+                match stuecke.last_mut() {
+                    Some(s) if t - s.1 < 1e-6 => s.1 = u,
+                    _ => stuecke.push((t, u)),
+                }
+            }
+        }
+        stuecke.retain(|s| s.1 - s.0 > 1e-6);
+        for (n, (von, bis)) in stuecke.into_iter().enumerate() {
+            let r = Rect::from_two_pos(ort(von, d.unten.max(tief)), ort(bis, d.oben.min(hoch)));
+            p.rect(r, 0, SOFT, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
+            if n == 0 {
+                text(
+                    r.left_top() + vec2(4., 1.),
+                    Align2::LEFT_TOP,
+                    format!("Decke unter {}", d.geschoss),
+                    SUB,
+                );
+            }
+        }
     }
     for (name, z, farbe) in ebenen {
         let Some(z) = z else {

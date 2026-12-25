@@ -75,6 +75,13 @@ pub(super) const REIHENSPALTEN: &[Kennfeld] = &[
 pub(super) const ORT: (&str, &str) = ("ort", "Ort der Regenreihe");
 pub(super) const HAEUFIGKEIT: (&str, &str) = ("haeufigkeit", "Häufigkeit oder Wiederkehrzeit");
 pub(super) const FALLROHRE: &str = "Angeschlossene Fallrohre";
+/// REG-03: Woher die Versickerung ihre Regenreihe nimmt. Ohne Wahl gilt die
+/// eigene.
+pub(super) const REIHENWAHL: (&str, &str) = ("reihe", "Herkunft der Regenreihe");
+pub(crate) const HERKUNFT: [(&str, &str); 2] = [
+    ("eigen", "Eigene Regenreihe"),
+    ("rueckhaltung", "Wie bei der Rückhaltung"),
+];
 
 pub(crate) const RUECKHALTUNG: Form = Form {
     titel: "Angaben zur Rückhaltung",
@@ -123,6 +130,25 @@ impl Anlage {
             Self::Rueckhaltung => &e.rueckhaltung,
             Self::Versickerung => &e.versickerung,
         }
+    }
+    /// Übernimmt die Versickerung die Regenreihe der Rückhaltung?
+    pub fn geteilt(self, e: &Entwaesserung) -> bool {
+        self == Self::Versickerung && e.versickerung.text(REIHENWAHL.0) == Some(HERKUNFT[1].0)
+    }
+    /// Angaben, mit denen gerechnet wird. Eine geteilte Regenreihe steht nur
+    /// bei der Rückhaltung und kommt samt Ort, Häufigkeit und Quellen dorther.
+    pub fn wirksam(self, e: &Entwaesserung) -> Block {
+        let mut b = self.angaben(e).clone();
+        if self.geteilt(e) {
+            b.posten = e.rueckhaltung.posten.clone();
+            for key in [ORT.0, HAEUFIGKEIT.0] {
+                b.wahl.remove(key);
+                if let Some(t) = e.rueckhaltung.text(key) {
+                    b.wahl.insert(key.to_string(), t.to_string());
+                }
+            }
+        }
+        b
     }
     pub fn vorgang(self, angabe: Block) -> Vorgang {
         match self {
@@ -180,7 +206,7 @@ impl Bilanz {
 /// Schritte, sonst wäre die Fläche still zu klein oder doppelt.
 pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> {
     let e = &b.regenwasser;
-    let angaben = a.angaben(e);
+    let angaben = &a.wirksam(e);
     let n = ermitteln(b)?;
     let dach = !n.teilflaechen.is_empty();
     let mut r = if dach {
@@ -216,8 +242,16 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
     if befunde.is_empty() {
         a.schritte(&mut r, angaben);
     }
+    let eigene = a.angaben(e);
+    let ungenutzt = !eigene.posten.is_empty()
+        || eigene.text(ORT.0).is_some()
+        || eigene.text(HAEUFIGKEIT.0).is_some();
+    if a.geteilt(e) && ungenutzt {
+        let text = "Es gilt die Regenreihe der Rückhaltung. Die eigenen Zeilen, der eigene Ort und die eigene Häufigkeit bleiben ungenutzt.";
+        befunde.push(Meldung::neu(Stufe::Hinweis, None, text));
+    }
     for &(key, name) in a.form().wahl {
-        if angaben.text(key).is_none() {
+        if key != REIHENWAHL.0 && angaben.text(key).is_none() {
             let text = format!("{name} ist nicht eingetragen.");
             befunde.push(Meldung::neu(Stufe::Offen, None, text));
         }
@@ -522,12 +556,19 @@ pub(super) fn leerzeit(w: &Werte, key: &str, h: f64, out: &mut Ausgabe) -> R<()>
 pub(crate) fn dateien(b: &Book) -> crate::ausgabe::Files {
     let mut t = String::new();
     for &a in Anlage::ALLE {
-        if a.angaben(&b.regenwasser).is_empty() {
+        let angaben = a.wirksam(&b.regenwasser);
+        if angaben.is_empty() {
             continue;
         }
         t += &format!("{}\n", a.name());
+        if a.geteilt(&b.regenwasser) {
+            t += "Regenreihe: wie bei der Rückhaltung\n";
+        }
         for (key, name) in a.form().wahl {
-            let wert = a.angaben(&b.regenwasser).text(key).unwrap_or("offen");
+            if *key == REIHENWAHL.0 {
+                continue;
+            }
+            let wert = angaben.text(key).unwrap_or("offen");
             t += &format!("{name}: {wert}\n");
         }
         match auswerten(b, a) {

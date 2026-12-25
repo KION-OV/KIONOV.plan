@@ -1,6 +1,6 @@
 # SAN-04 · Schmutzwasser
 
-Stand vom 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.** Der Quelltext ist geschrieben, formatiert und gegengelesen. Übersetzt oder ausgeführt wurde er noch nicht. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
+Stand vom 24. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `c2172ad` keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
 
 ## Umfang
 
@@ -49,7 +49,7 @@ Prüfnetz: Kanal, Sammelleitung mit zwei Strecken von je 4 m, Falleitung, WC, Wa
 
 ## Tests
 
-16 Tests geschrieben, Lauf in der Koordination offen. Sie liegen in [`src/abwasser/tests.rs`](../../src/abwasser/tests.rs) und decken Handrechnung, Referenz, Grenzfälle, Anschlussrichtung, Lüftung, fehlende Angaben, Ringe, Veralten nach einer Netzänderung, alte Projekte, Speichern und Laden, Rücknahme sowie Bedienung mit Klicks bei drei Fenstergrößen ab.
+16 Tests geschrieben, Lauf offen. Sie liegen in [`src/abwasser/tests.rs`](../../src/abwasser/tests.rs) und decken Handrechnung, Referenz, Grenzfälle, Anschlussrichtung, Lüftung, fehlende Angaben, Ringe, Veralten nach einer Netzänderung, alte Projekte, Speichern und Laden, Rücknahme sowie Bedienung mit Klicks bei drei Fenstergrößen ab.
 
 ## Entscheidungen
 

@@ -119,7 +119,7 @@ impl Network {
     }
     pub(crate) fn delivery(&self, d: &Doc, b: &Book) -> Result<ausgabe::Files, String> {
         if self.points.is_empty() {
-            return Ok(vec![]);
+            return Ok(crate::regenwasser::dateien(b)); // REG-02, auch ohne Leitungsnetz
         }
         let products = self.products(d, b)?;
         let q = self.analyze(d, b);
