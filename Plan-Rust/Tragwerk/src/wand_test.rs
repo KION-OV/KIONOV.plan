@@ -543,3 +543,111 @@ fn fenster_mit_schalenfeld_bis_zur_bewehrung() {
         assert_eq!(stand, entwurf::lesen(&entwurf, &neu).unwrap());
     }
 }
+
+/// STR-18 · Nach einer Maßänderung im Bemessungslauf gehören die Schnittgrößen
+/// der Bewehrungsfläche wieder zum gerechneten Gebäude.
+#[test]
+fn bewehrungsflaeche_folgt_dem_neuen_mass() {
+    use bewehrung::Bereich::Flaechen;
+    use eframe::egui::*;
+    let root = std::env::temp_dir().join(Plan::neu().bezug.projekt_id);
+    fs::create_dir(&root).unwrap();
+    let file = root.join("Wand.kplan");
+    quelle(&file);
+    let p = Plan::oeffnen(&file, &AtomicBool::new(false)).unwrap();
+    let mut stand = entwurf(&p, false);
+    stand.betonwand = None;
+    let run = stand.system.stand(&p);
+    stand.system.bestaetigt = run.clone();
+    let mut platz = arbeit::Platz::start();
+    platz
+        .bildlauf(&p, &stand, crate::raum::Modus::U(0), None)
+        .unwrap();
+    let (modell, daten) = platz.schalenlauf(&stand, &p, Some(ID)).unwrap();
+    let mut akte = crate::module::Eisen::anlegen(&p, &stand, None).unwrap();
+    let mut sicht = bewehrung::Sicht::neu(akte.plan(&p).unwrap());
+    sicht
+        .vorschau(Flaechen, &daten, &modell, Some(ID), &mut akte.daten)
+        .unwrap();
+    let ctx = Context::default();
+    let mut bild = |events: Vec<Event>| {
+        let eingabe = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400., 4000.))),
+            events,
+            ..Default::default()
+        };
+        let bild = ctx.run(eingabe, |ctx| {
+            CentralPanel::default().show(ctx, |ui| {
+                sicht.zeigen(ui, Flaechen, &mut akte.daten, Some(ID));
+            });
+        });
+        bild.shapes.iter().find_map(|s| match &s.shape {
+            Shape::Text(t) if t.galley.text() == "Ausgewählte Flächen übernehmen" => {
+                Some(t.pos + t.galley.size() * 0.5)
+            }
+            _ => None,
+        })
+    };
+    for _ in 0..5 {
+        bild(vec![]);
+    }
+    let pos = bild(vec![]).expect("Übernahme fehlt");
+    bild(vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        bild(vec![Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+    assert_eq!(akte.daten.laeufe(Flaechen), [run.as_str()]);
+    stand.bewehrung = Some(std::sync::Arc::new(akte));
+    assert!(!arbeit::flaechen_veraltet(&stand));
+
+    let dicke = |s: &entwurf::Stand| {
+        let v = serde_json::to_value(&s.bewehrung.as_ref().unwrap().daten).unwrap();
+        v["flaechen"][0]["dicke_mm"].as_f64().unwrap()
+    };
+    assert!((dicke(&stand) - 240.).abs() < 1e-6);
+    let i = stand.system.teile.iter().position(|t| t.id == ID).unwrap();
+    let mut kopie = stand.clone();
+    kopie.system.teile[i].b = 0.26;
+    kopie.system.bestaetigt = kopie.system.stand(&p);
+    assert!(arbeit::flaechen_veraltet(&kopie));
+    let mut hinweise = vec![];
+    let stop = AtomicBool::new(false);
+    arbeit::bemessungslauf(&p, &mut kopie, &stop, &mut hinweise).unwrap();
+    assert!(!arbeit::flaechen_veraltet(&kopie), "{hinweise:?}");
+    assert!((dicke(&kopie) - 260.).abs() < 1e-6);
+    assert_eq!(hinweise.len(), 1, "{hinweise:?}");
+    assert!(hinweise[0].contains(ID));
+    assert!((dicke(&stand) - 240.).abs() < 1e-6, "Original unverändert");
+
+    // Nur die selbst erneuerte Fläche zählt „ungeprüft“ als Grenze.
+    let v = crate::bemessung::Vorschlag {
+        bauteil: ID.into(),
+        nachweis: 34,
+        offen: vec![
+            "Der STRUCT-Lauf ist als ungeprüft gekennzeichnet.".into(),
+            "Durchstanzen offen".into(),
+        ],
+        ..Default::default()
+    };
+    let (mut original, mut erneuert) = (v.clone(), v.clone());
+    crate::bemessung::lauf::zwischenlauf(&stand, &stand, &mut original);
+    assert_eq!(original, v);
+    crate::bemessung::lauf::zwischenlauf(&stand, &kopie, &mut erneuert);
+    assert_eq!(erneuert.offen, ["Durchstanzen offen"]);
+    assert_eq!(erneuert.quellen.len(), 1);
+
+    // Ohne passenden Auszug bleibt die Fläche sichtbar veraltet.
+    let mut akte = (**stand.bewehrung.as_ref().unwrap()).clone();
+    let b = akte.plan(&p).unwrap();
+    let (neu, offen) = akte
+        .daten
+        .flaechen_erneuern(&b, &kopie.system.bestaetigt, |_| Err("Kein Auszug".into()));
+    assert!(neu.is_empty());
+    assert_eq!(offen, [format!("{ID} · Kein Auszug")]);
+    assert_eq!(akte.daten.laeufe(Flaechen), [run.as_str()]);
+}

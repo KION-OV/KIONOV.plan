@@ -286,8 +286,6 @@ pub(crate) fn bestaetigen(s: &mut System, p: &Plan, name: &str) -> R<()> {
 /// Lasten für einen Suchschritt der Bemessung an geänderte Querschnitte anpassen.
 /// Voraussetzung ist ein bestätigter Ausgangsstand. Die Kopie darf gerechnet
 /// werden, gilt aber weiter als unbestätigt. Neue offene Punkte brechen ab.
-// STR-18 ruft die Funktion auf, sobald der Lauf Maße sucht.
-#[allow(dead_code)]
 pub(crate) fn nachfuehren(ausgang: &System, kopie: &System, p: &Plan) -> R<System> {
     let a = ausgang
         .lastansatz

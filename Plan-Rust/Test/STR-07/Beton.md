@@ -2,13 +2,13 @@
 
 Stand 25. Dezember 2026 · Paket STR-07, Fach Beton · nur synthetische Daten
 
-**Prüfstand:** Die letzte fehlerfreie Typprüfung von `tragwerk` samt Tests gilt für den Stand `3d3119b`. **Für die Übernahme des Umzugszweigs (`75da737`) und für `flaechen_erneuern` samt Tests steht die Typprüfung noch aus. Alle Tests sind geschrieben, ihr Lauf in der Koordination ist offen.** Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
+**Prüfstand:** Die letzte fehlerfreie Typprüfung von `tragwerk` samt Tests gilt für den Stand `3d3119b`. **Für die Übernahme des Umzugszweigs (`75da737`), für `flaechen_erneuern` und für die Angabe „Durchstanzen nicht erforderlich“ samt Tests steht die Typprüfung noch aus. Alle Tests sind geschrieben, ihr Lauf in der Koordination ist offen.** Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
 
 ## Ergebnis
 
 `bemessung/beton.rs` sucht für Wände, Decken, Träger und Stützen aus Stahlbeton Maße und Bewehrung. Jeder Vorschlag hat den vorhandenen Nachweis mit den Schnittgrößen des bestätigten Laufs vollständig durchlaufen. Es kam kein Rechenverfahren dazu, und kein Zahlenwert eines Nachweises wurde geändert.
 
-**Decken erhalten einen Vorschlag, sind aber derzeit nie annehmbar.** Die Fläche kennt keine Angabe „Durchstanzen nicht erforderlich“, deshalb bleibt dieser Punkt offen. Siehe „Offene Punkte“.
+**Decken können annehmbar werden, wenn in der Fläche alle Angaben und Belege vorliegen.** Dazu gehören Betondeckung, Verformung und die bestätigte Angabe „Durchstanzen nicht erforderlich“. Decken mit Einzelstützen bleiben offen, siehe „Offene Punkte“. Ein vollständig annehmbarer Deckenvorschlag ist noch nicht durchgerechnet.
 
 ## Suche je Bauteil
 
@@ -43,6 +43,7 @@ Diese Herkunft steht auch an jedem Vorschlag.
 - **Rissbewehrung der Wand:** Der Wert in der Wandangabe gilt für die dortige Dicke und den dortigen Durchmesser. Bei größerer Dicke oder größeren Stäben bleibt der Beleg offen.
 - **Mindestbewehrung des Trägers in Österreich:** Bei neuer Höhe bleibt der eingetragene Wert offen.
 - **Zwischenstäbe der Stütze:** Ihre Halterung braucht einen Beleg. Vier Eckstäbe kommen deshalb zuerst, auch wenn eine andere Teilung weniger Stahl hätte.
+- **Durchstanzen nicht erforderlich:** Die Fläche nimmt unter „Durchstanzen“ eine Begründung mit Beleg auf. Erst die Bestätigung schließt den offenen Punkt. Sie gilt für die Fläche, ihren Umriss und den PLAN-Stand. Neue Dicke, Bewehrung oder ein neuer Lauf heben sie nicht auf, eine geänderte Begründung schon. Ob die Aussage zutrifft, prüft das Programm nicht. Ein angelegter Durchstanznachweis hat Vorrang. Vorschlag und Bericht zeigen Begründung und Beleg.
 - **Feste Hinweise der Verfahren** stehen als „Grenze des Nachweises“ unter den Quellen. Fehlende Angaben und nicht geführte Nachweise stehen immer unter `offen`.
 
 ## Übergabe an den Bemessungslauf
@@ -64,6 +65,7 @@ Alle Stellen sind im Code mit STR-07 gekennzeichnet, außer den drei Zeilen im B
 | `nachweisplan.rs` | Abfrage, ob ein Nachweis vorgeschrieben ist |
 | `betonwand/test.rs`, `betontraeger/test.rs`, Tests in `druckglied.rs` | Beispielmodelle für die neuen Tests sichtbar |
 | Bewehrungsmodul: `flaechen.rs`, `flaechen/tests.rs`, `lib.rs` | Einbindung der neuen Datei `flaechen/bauteilsuche.rs` |
+| Bewehrungsmodul: `flaechen.rs`, `flaechen/sicht.rs`, `flaechen/ausgabe.rs`, `flaechen/gebaeude.rs` | Angabe „Durchstanzen nicht erforderlich“ aus der neuen Datei `flaechen/ohne_durchstanzen.rs` in Speicherform, Eingabe, Bericht und Abgleich. Projekte ohne die Angabe behalten Speicherform und Prüfwert |
 
 `bemessung.rs` und die anderen Fächer sind unverändert.
 
@@ -76,13 +78,13 @@ Alle Stellen sind im Code mit STR-07 gekennzeichnet, außer den drei Zeilen im B
 | Träger 30/60, 6 m | Bügel Ø 8 / 200, Bedarf 0,210 mm²/mm, vorhanden 0,251. Längsstäbe über M = 128,6 kNm | Bügel Ø 8 / 250 fällt durch, ebenso die 25 nächstleichteren Kandidaten |
 | Stütze 40/40, 675 kN | 4 Ø 14, Ausnutzung 0,98 aus unabhängiger Streifenintegration | 4 Ø 12 mit 1,06 fällt durch |
 
-Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem eine fehlende Angabe sperrt. Weitere Tests: Eine Fläche ohne passenden Auszug bleibt beim alten Lauf. Die Übernahme eines neuen Laufs prüft ein Test nur, wenn `REBAR_WANDABGLEICH_ORDNER` auf die synthetischen Berichte zeigt. Die Schnittgrößen der Wand bleiben bei neuer Dicke gleich, die Vorauswahl des Trägers streicht in Stichproben nichts Ausreichendes, unvollständige Brandangaben sperren.
+Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem eine fehlende Angabe sperrt. Weitere Tests: Die Angabe „Durchstanzen nicht erforderlich“ schließt nur diesen einen Punkt, ändert keine Bewehrung und verfällt bei anderem Umriss, PLAN-Stand oder Wortlaut. Eine Fläche ohne passenden Auszug bleibt beim alten Lauf. Ein ungeprüfter Lauf bleibt im festgelegten Wortlaut offen. Die Übernahme eines neuen Laufs prüft ein Test nur, wenn `REBAR_WANDABGLEICH_ORDNER` auf die synthetischen Berichte zeigt. Die Schnittgrößen der Wand bleiben bei neuer Dicke gleich, die Vorauswahl des Trägers streicht in Stichproben nichts Ausreichendes, unvollständige Brandangaben sperren.
 
 ## Offene Punkte
 
-1. **Durchstanzen bei Decken:** In der Flächenangabe fehlt „nicht erforderlich, weil …“ mit Beleg. Erst damit kann ein Deckenvorschlag annehmbar werden.
+1. **Decken mit Einzelstützen:** Der geführte Durchstanznachweis gibt immer einen Hinweis zu Mindestmomenten, Verankerung und Bügelkollisionen aus. Dafür fehlt eine Angabe mit Beleg, deshalb bleiben diese Decken offen.
 2. **Brand bei Decken:** Der Brandnachweis der Fläche übernimmt den Kandidaten noch nicht und bleibt offen, sobald er vorgeschrieben ist oder Brandangaben vorliegen.
-3. **Decken in weiteren Durchläufen:** Der Bemessungslauf ruft `flaechen_erneuern` noch nicht auf. Er braucht dafür nach jedem Zwischenlauf den Flächenauszug, der ein vollständiges `Ergebnis` voraussetzt. STR-18 übernimmt die Funktion dafür. Bis dahin meldet die Decke, dass ihre Schnittgrößen neu zu übernehmen sind.
+3. **Decken in weiteren Durchläufen:** STR-18 ruft `flaechen_erneuern` seit `a96a5a0` nach jedem Zwischenlauf auf. Der Hinweis „Der STRUCT-Lauf ist als ungeprüft gekennzeichnet.“ steht dort nur bei Flächen, die der Lauf selbst erneuert hat, als Grenze am Vorschlag. Bei von Hand übernommenen Flächen sperrt er weiter. Der Lauf erkennt ihn am Wortlaut, deshalb darf sich der Satz nicht ändern. Das Zusammenspiel ist noch nicht typgeprüft und nicht getestet.
 4. **Feld für Hinweise:** `Vorschlag` hat keinen Platz für Grenzen des Verfahrens. Ein eigenes Feld `hinweise` in `bemessung.rs` wäre klarer als der Eintrag unter den Quellen.
 5. **Nicht gesucht werden:** Träger mit räumlichem Korb, die Höhe von Plattenbalken, Stützen mit eingegebenen Schnittgrößen, Fundamente und Rahmenknoten.
 6. **Stütze:** Querkraft, Stöße, Anschlüsse und Gebrauchszustand führt der vorhandene Nachweis nicht. Der Vorschlag nennt das als Grenze.

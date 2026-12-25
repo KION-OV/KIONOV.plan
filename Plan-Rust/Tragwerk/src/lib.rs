@@ -16,8 +16,6 @@ mod bauwerkslauf;
 mod betonbrand;
 mod betontraeger;
 mod kaltprofil;
-// Bis STR-18 den Lauf anschließt, ruft noch niemand die Schnittstelle auf.
-#[allow(dead_code)]
 mod bemessung;
 mod betonwand;
 mod bettung;

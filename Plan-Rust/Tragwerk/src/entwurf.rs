@@ -32,6 +32,9 @@ pub struct Stand {
     pub(crate) sohllinien: Vec<crate::sohllinie::Linie>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) pruefplan: crate::nachweisplan::Vorgaben,
+    /// STR-18 · Angenommene Bemessungsvorschläge und offene Maßänderungen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bemessung: Option<crate::bemessung::annahme::Annahmen>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub referenzen: Vec<crate::referenz::Serie>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
