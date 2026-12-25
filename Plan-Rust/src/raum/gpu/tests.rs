@@ -87,6 +87,7 @@ fn gpu_large_scene_keeps_selection_in_first_detail_tier() {
     let b = Brick {
         owner: 0,
         skin: false,
+        massiv: false,
         floor: [
             V(0., 0., 0.),
             V(0.01, 0., 0.),

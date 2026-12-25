@@ -78,16 +78,23 @@ struct Fuss {
 }
 pub(super) fn stab(t: &Bauteil) -> Stab {
     Stab {
-        hoehe_m: if t.art == "Stütze" { 0. } else { t.hoehe },
+        // STR-11 · Mit Querschnitt aus PLAN steht das zweite Maß schon fest.
+        hoehe_m: if t.art == "Stütze" && t.fach.querschnitt.is_none() {
+            0.
+        } else {
+            t.hoehe
+        },
         gelenke: [false; 2],
         versatz: t.fach.exzentrizitaet_m.unwrap_or_default(),
     }
 }
-fn start(t: &Bauteil) -> Ansatz {
+pub(super) fn start(t: &Bauteil) -> Ansatz {
     let q = &t.fach;
     let art = match t.art.as_str() {
         "Maß" | "Linie" | "Kreis" if q.rolle != Rolle::Tragend => Art::Ohne,
         "Wand" if q.rolle == Rolle::Nichttragend && Art::Fest.passt(t) => Art::Fest,
+        // STR-11 · Freie Baukörper ohne Beleg nicht als tragend vorschlagen.
+        _ if t.frei() && q.rolle != Rolle::Tragend => Art::Einzel,
         _ if q.rolle != Rolle::Nichttragend && Art::Schale.passt(t) => Art::Schale,
         _ if q.rolle != Rolle::Nichttragend && Art::Stab.passt(t) => Art::Stab,
         _ if Art::Fuellung.passt(t) => Art::Fuellung,
@@ -115,7 +122,7 @@ fn start(t: &Bauteil) -> Ansatz {
 }
 fn schluessel(t: &Bauteil, geschoss: bool) -> String {
     let q = &t.fach;
-    hash(&(
+    let basis = hash(&(
         geschoss.then_some(t.geschoss),
         &t.art,
         t.dicke,
@@ -131,7 +138,12 @@ fn schluessel(t: &Bauteil, geschoss: bool) -> String {
         t.fach.bogen.is_some(),
         &q.annahmen,
         start(t),
-    ))
+    ));
+    // STR-11 · Schlüssel bisheriger Gruppen bleiben gleich.
+    if q.querschnitt.is_none() && q.tragangabe.is_none() {
+        return basis;
+    }
+    hash(&(basis, t.hoehe, &q.querschnitt, &q.tragangabe))
 }
 fn vorlage(p: &Plan, s: &System, blatt: &Eingabe, je_geschoss: bool) -> Vorlage {
     let mut v = Vorlage {

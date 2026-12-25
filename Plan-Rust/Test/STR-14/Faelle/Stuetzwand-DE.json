@@ -1,0 +1,420 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-stuetzwand-DE",
+    "revision": "Lokal",
+    "digest": "sha256:9f3c525c020c762a5205da4fd9c35481a5192e81e5477849114faa670f322f75",
+    "beispiel": false
+  },
+  "entwurf": {
+    "system": {
+      "name": "EC7 · Softwaretest DE",
+      "revision": "Test 1",
+      "teile": [
+        {
+          "id": "SW-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": true,
+          "punkte": null,
+          "loecher": [],
+          "kontur": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              0.0,
+              0.0
+            ],
+            [
+              4.0,
+              0.0,
+              2.2
+            ],
+            [
+              0.0,
+              0.0,
+              2.2
+            ]
+          ],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.3,
+          "h": 0.0,
+          "material": "C30/37",
+          "e_gpa": 33.0,
+          "nu": 0.2,
+          "wichte": 25.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        },
+        {
+          "bettung": {
+            "ks": 40.0,
+            "nur_druck": false,
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "grenze_kpa": null,
+            "setzung_mm": null
+          },
+          "id": "F-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": true,
+          "punkte": null,
+          "loecher": [],
+          "kontur": [
+            [
+              0.0,
+              -1.2,
+              0.0
+            ],
+            [
+              4.0,
+              -1.2,
+              0.0
+            ],
+            [
+              4.0,
+              2.0,
+              0.0
+            ],
+            [
+              0.0,
+              2.0,
+              0.0
+            ]
+          ],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.4,
+          "h": 0.0,
+          "material": "C30/37",
+          "e_gpa": 33.0,
+          "nu": 0.2,
+          "wichte": 25.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            4.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [],
+      "stuetzwand": {
+        "hyd": [
+          {
+            "beleg": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "hoehe": 2.0,
+            "satt": 21.0,
+            "differenz": 0.6,
+            "dest": 1.35,
+            "stb": 0.9
+          }
+        ],
+        "wand": "SW-01",
+        "sohle": "F-01",
+        "ursprung": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "winkel": 0.0,
+        "laenge": 4.0,
+        "vorn": 1.2,
+        "hinten": 2.0,
+        "profil": [
+          {
+            "d": 0.7,
+            "feucht": 18.0,
+            "satt": 21.0,
+            "phi": 30.0,
+            "k0": 0.5,
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung"
+          },
+          {
+            "d": 1.3,
+            "feucht": 19.0,
+            "satt": 21.0,
+            "phi": 30.0,
+            "k0": 0.5,
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung"
+          }
+        ],
+        "front": 0.4,
+        "aktiv": true,
+        "passiv": 0.0,
+        "q": 5.0,
+        "wasser": [
+          0.4,
+          1.2
+        ],
+        "gw": 10.0,
+        "land": "DE",
+        "region": "Bayern",
+        "regel": "Rein synthetische Prüfannahme · keine Projektgeltung DE EC7 §6/9",
+        "gutachten": "Rein synthetische Prüfannahme · keine Projektgeltung",
+        "situation": "Rein synthetische Prüfannahme · keine Projektgeltung",
+        "mobilisierung": "Rein synthetische Prüfannahme · keine Projektgeltung",
+        "faelle": [
+          "C",
+          "E",
+          "Q",
+          "W",
+          "P"
+        ],
+        "geo": [
+          "Boden"
+        ],
+        "upl": [
+          "Auftrieb"
+        ],
+        "delta": 28.0,
+        "gamma_r": 1.1,
+        "qr": 250.0,
+        "s_max": 20.0,
+        "u_max": 15.0,
+        "stahl": [
+          [
+            1200.0,
+            1200.0
+          ],
+          [
+            1200.0,
+            1200.0
+          ]
+        ],
+        "rand": [
+          50.0,
+          50.0
+        ],
+        "fck": 30.0,
+        "fcd": 17.0,
+        "fyd": 435.0,
+        "vrd": [
+          120.0,
+          120.0
+        ],
+        "sigma": [
+          320.0,
+          18.0
+        ],
+        "beton": "Rein synthetische Prüfannahme · keine Projektgeltung EC2 §6/7"
+      },
+      "kombinationen": [
+        {
+          "name": "Boden",
+          "faktoren": {
+            "C": 1.0,
+            "E": 1.35,
+            "Q": 1.5,
+            "W": 1.0
+          }
+        },
+        {
+          "name": "Auftrieb",
+          "faktoren": {
+            "C": 0.9,
+            "E": 0.9,
+            "Q": 0.0,
+            "W": 1.2
+          }
+        }
+      ],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "geltung": "Rein synthetische Prüfannahme · keine Projektgeltung",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": true,
+        "aktionen": {
+          "C": {
+            "art": "G",
+            "kategorie": "G",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.9,
+              1.1
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "E": {
+            "art": "G",
+            "kategorie": "G",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.9,
+              1.1
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              1.5
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "W": {
+            "art": "G",
+            "kategorie": "G",
+            "quelle": "Rein synthetische Prüfannahme · keine Projektgeltung",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.9,
+              1.1
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 3,
+      "annahmen": "Rein synthetische Prüfannahme · keine Projektgeltung · Hinterfüllung in +Y, horizontal gehalten an den Achsenenden, Bettung linear",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:051e8009166a3fd6810c87b63bf30a59128506fed8263d693bc29d8401be466e"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

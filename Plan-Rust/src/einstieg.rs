@@ -275,6 +275,8 @@ pub(crate) enum Action {
     Luftkanaele, // LUE-04
     Trinkwassernetz, // SAN-01
     Tragwerkslauf, // STR-10
+    Tragwerk,        // STR-12
+    TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
     Volumes,
     Gable,
@@ -643,6 +645,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Lüftung: freier Querschnitt, Einzelwiderstände, Geschwindigkeit und Druckverlust je Strang"
+    ),
+    cmd!(
+        Action::Tragwerk,
+        "Tragwerk",
+        "",
+        "rect",
+        "Tragwerksplanung mit Lasten, FEM, Nachweisen, Bewehrung, Holzbau, Stahlbau und Geotechnik"
+    ),
+    cmd!(
+        Action::TragwerkZeigen,
+        "Im Tragwerk zeigen",
+        "",
+        "select",
+        "Gewähltes Bauteil im Tragwerk öffnen"
     ),
     cmd!(
         Action::Tragwerkslauf,
@@ -1098,7 +1114,9 @@ impl Plan {
             Action::Agent | Action::AgentAuftrag => {
                 // Das Panel steht neben Grundriss und 3D. Aus einem
                 // Fachbereich führt der Befehl zuerst zurück in den Plan.
-                if self.tech.open || self.out.open || self.st.open || self.ng.open || self.section.open {
+                if self.tech.open || self.out.open || self.st.open || self.ng.open || self.section.open
+                    || self.tragwerk.open // STR-12
+                {
                     self.run_entry_action(Action::Plan);
                 }
                 self.agent_oeffnen()
@@ -1178,6 +1196,10 @@ impl Plan {
                 self.run_entry_action(Action::Plan);
                 self.kanal_oeffnen()
             }
+            Action::Tragwerk => {
+                self.tragwerk_oeffnen(); // STR-12
+            }
+            Action::TragwerkZeigen => self.tragwerk_zeigen(), // STR-12
             Action::Tragwerkslauf => {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);

@@ -470,8 +470,16 @@ fn schnittstelle_wie_verlegung() {
         );
         assert!((a.kg - z.masse_kg.unwrap()).abs() < 1e-6);
     }
-    // Die Kennung kommt im Modell nicht vor. Das wird genannt.
-    assert!(b.hinweise_zu("F-1").any(|h| h.contains("Kein Bauteil")));
+    // F-1 steht im Beispielmodell. Eine fremde Kennung wird genannt.
+    assert!(p.teile.iter().any(|t| t.token == "F-1"));
+    assert!(!b.hinweise_zu("F-1").any(|h| h.contains("Kein Bauteil")));
+    let mut fremd = s.clone();
+    let f = &mut fremd.fundament.as_mut().unwrap().fundamente[0];
+    f.id = "F-fremd".into();
+    f.stand = f.signatur(&p);
+    let b = fremd.bewehrung(&p, "");
+    assert_eq!(b.bauteil("F-fremd").count(), v.staebe.len());
+    assert!(b.hinweise_zu("F-fremd").any(|h| h.contains("Kein Bauteil")));
     // Anderer Modellstand, also keine Stäbe.
     let mut neu = p.clone();
     neu.bezug.revision = "neu".into();

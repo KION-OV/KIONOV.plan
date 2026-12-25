@@ -26,7 +26,7 @@ fn quartische_spitze_und_rechtecktorsion() {
     nah(g.kshape, 1.05);
 }
 
-fn beispiel(at: bool) -> (crate::plan::Plan, System, Eingabe) {
+pub(super) fn beispiel(at: bool) -> (crate::plan::Plan, System, Eingabe) {
     use crate::system::{Lager, Last};
     let plan = crate::plan::Plan::neu();
     let mut s = crate::entwurf::Stand::neu(&plan).system;

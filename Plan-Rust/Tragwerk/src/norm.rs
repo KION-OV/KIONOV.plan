@@ -433,7 +433,7 @@ impl Ansatz {
     }
 }
 
-fn regionen(land: &str) -> &'static [&'static str] {
+pub fn regionen(land: &str) -> &'static [&'static str] {
     match land {
         "DE" => &[
             "Baden-Württemberg",

@@ -1,0 +1,457 @@
+{
+  "format": "kionov.fach/1",
+  "modul": "struct",
+  "quelle": {
+    "projekt_id": "struct-local-stm-DE",
+    "revision": "Lokal",
+    "digest": "sha256:1253f6b30187eaaf347d5d7c6d190fce36720b9b6598659a52f01cab47446713",
+    "beispiel": false
+  },
+  "entwurf": {
+    "stabwerk": {
+      "land": "DE",
+      "region": "Bayern",
+      "norm": "DIN EN 1992-1-1:2011-01 + A1:2015-03 + NA:2013-04 + NA/A1:2015-12",
+      "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+      "probe": true,
+      "regeln": {
+        "gc": 1.5,
+        "gs": 1.15,
+        "acc": 0.85,
+        "act": 1.0,
+        "nu": [
+          1.25,
+          1.0,
+          0.875
+        ],
+        "knoten": [
+          1.1,
+          0.75,
+          0.75
+        ],
+        "verbund": 0.7,
+        "quer": 1.5,
+        "ohne_spalt": 0.6
+      },
+      "modelle": [
+        {
+          "name": "Konsole",
+          "bauteil": "KO-01",
+          "konsole": true,
+          "geometrie": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "bewehrung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "details": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+          "fachlich": true,
+          "fck": 30.0,
+          "fctk": 2.0,
+          "fyk": 500.0,
+          "ecm": 33000.0,
+          "dicke": 300.0,
+          "deckung": 35.0,
+          "korn": 16.0,
+          "knoten": [
+            {
+              "name": "Druckanschluss",
+              "p": [
+                0.0,
+                0.0
+              ],
+              "fest": [
+                true,
+                true
+              ],
+              "anker": false,
+              "pressung": {
+                "normal": [
+                  0.7071067811865476,
+                  0.7071067811865476
+                ],
+                "breite": [
+                  120.0,
+                  150.0
+                ],
+                "ex": [
+                  0.0,
+                  0.0
+                ],
+                "verteilung": [
+                  180.0,
+                  225.0
+                ],
+                "tiefe": 150.0,
+                "spalt": [
+                  200.0,
+                  200.0
+                ],
+                "spaltbedarf": [
+                  15.0,
+                  15.0
+                ],
+                "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+              },
+              "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+            },
+            {
+              "name": "Zuganschluss",
+              "p": [
+                0.0,
+                0.8
+              ],
+              "fest": [
+                true,
+                true
+              ],
+              "anker": true,
+              "pressung": null,
+              "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+            },
+            {
+              "name": "Lasteinleitung",
+              "p": [
+                0.8,
+                0.8
+              ],
+              "fest": [
+                false,
+                false
+              ],
+              "anker": false,
+              "pressung": {
+                "normal": [
+                  0.0,
+                  -1.0
+                ],
+                "breite": [
+                  120.0,
+                  150.0
+                ],
+                "ex": [
+                  0.0,
+                  0.0
+                ],
+                "verteilung": [
+                  180.0,
+                  225.0
+                ],
+                "tiefe": 150.0,
+                "spalt": [
+                  200.0,
+                  200.0
+                ],
+                "spaltbedarf": [
+                  15.0,
+                  15.0
+                ],
+                "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+              },
+              "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+            }
+          ],
+          "staebe": [
+            {
+              "a": 0,
+              "b": 2,
+              "zug": false,
+              "breite": [
+                100.0,
+                150.0
+              ],
+              "risse": 1,
+              "quer_as": [
+                150.0,
+                150.0
+              ],
+              "ausbreitung": 220.0,
+              "hoehe": 900.0,
+              "h_at": 0.0,
+              "anzahl": 0,
+              "d": 0.0,
+              "laenge": [
+                0.0,
+                0.0
+              ],
+              "gut": false,
+              "querzug": false,
+              "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+            },
+            {
+              "a": 1,
+              "b": 2,
+              "zug": true,
+              "breite": [
+                0.0,
+                0.0
+              ],
+              "risse": 0,
+              "quer_as": [
+                0.0,
+                0.0
+              ],
+              "ausbreitung": 0.0,
+              "hoehe": 0.0,
+              "h_at": 0.0,
+              "anzahl": 3,
+              "d": 14.0,
+              "laenge": [
+                390.0,
+                390.0
+              ],
+              "gut": true,
+              "querzug": false,
+              "beleg": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben"
+            }
+          ],
+          "oeffnungen": [],
+          "fem": true,
+          "null": [
+            -0.8,
+            0.0,
+            -0.8
+          ],
+          "x": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "y": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "quellen": [
+            {
+              "ziel": 2,
+              "paar": null,
+              "schnitt": false,
+              "lager": 0,
+              "ort": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "id": "",
+              "station": 0.0,
+              "links": false,
+              "umkehren": true,
+              "beleg": "Last des Trägers auf die Konsole, linkes Auflager"
+            }
+          ],
+          "faelle": [],
+          "stand": "sha256:7497af6ac475efd33fbca5743ea4a1dea09a54e652c644d482df8f396eecd07c"
+        }
+      ]
+    },
+    "system": {
+      "name": "D-Bereich · synthetischer Test DE",
+      "revision": "EC2-01",
+      "teile": [
+        {
+          "id": "TR-01",
+          "geschoss": "",
+          "rolle": "Tragend",
+          "ersatz": "",
+          "flaeche": false,
+          "punkte": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "loecher": [],
+          "versatz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "b": 0.15,
+          "h": 0.3,
+          "material": "C30/37 · synthetisch",
+          "e_gpa": 33.0,
+          "nu": 0.3,
+          "wichte": 25.0,
+          "gelenke": [
+            false,
+            false
+          ],
+          "gesperrt": false,
+          "offen": "",
+          "grund": ""
+        }
+      ],
+      "lager": [
+        {
+          "ort": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "ort": [
+            6.0,
+            0.0,
+            0.0
+          ],
+          "fix": [
+            false,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "feder": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lasten": [
+        {
+          "fall": "G",
+          "id": "TR-01",
+          "v": [
+            0.0,
+            0.0,
+            -8.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        },
+        {
+          "fall": "Q",
+          "id": "TR-01",
+          "v": [
+            0.0,
+            0.0,
+            -4.0
+          ],
+          "punkt": null,
+          "lokal": false,
+          "eigengewicht": false,
+          "manuelles_gewicht": false,
+          "quelle": ""
+        }
+      ],
+      "kombinationen": [],
+      "norm": {
+        "country": "DE",
+        "region": "Bayern",
+        "basis": "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12",
+        "geltung": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+        "generation": 1,
+        "probe": true,
+        "paar": false,
+        "equ": false,
+        "aktionen": {
+          "G": {
+            "art": "G",
+            "kategorie": "ständig",
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              1.0,
+              1.35
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": null,
+            "alpha": 0.0,
+            "xi": 0.0,
+            "unfall": null
+          },
+          "Q": {
+            "art": "Q",
+            "kategorie": "A",
+            "quelle": "Synthetischer Softwarevergleich, keine Projektgeltung oder nationalen Vorgaben",
+            "gruppe": "",
+            "muster": "Zusammen",
+            "ausschluss": [],
+            "gamma": [
+              0.0,
+              1.5
+            ],
+            "equ": [
+              0.0,
+              0.0
+            ],
+            "psi": [
+              0.7,
+              0.5,
+              0.3
+            ],
+            "alpha": 1.0,
+            "xi": 0.0,
+            "unfall": null
+          }
+        }
+      },
+      "teilung": 4,
+      "annahmen": "Gleichlast auf Einfeldträger. Rechteckträger, Lagerreaktion für Stabwerk.",
+      "hoehen": {},
+      "pruefer": "Softwaretest",
+      "bestaetigt": "sha256:c28eb23649ebc6c0c73760fea9342b28376cbe0e5e4ee25413861e8f4447d5c5"
+    },
+    "auftrag": null,
+    "fach": {
+      "bilanz": {
+        "korrektur": {},
+        "waende": [
+          false,
+          false
+        ],
+        "lager": false
+      },
+      "modell": {
+        "n": 4,
+        "dick": false,
+        "gelenk": false
+      },
+      "vorgeschlagen": false,
+      "rechnen": false,
+      "last_a": 100,
+      "last_b": 100,
+      "vergroesserung": 1400,
+      "winkel": 29,
+      "netzlinien": true,
+      "kombinationen": []
+    },
+    "notiz": "",
+    "markierung": null,
+    "vorschlag": null
+  }
+}

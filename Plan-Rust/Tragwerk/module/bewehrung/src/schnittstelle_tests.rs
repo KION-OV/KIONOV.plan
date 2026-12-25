@@ -15,7 +15,10 @@ fn nah(a: f64, b: f64) -> bool {
 
 #[test]
 fn traeger_staebe_und_stahlliste() {
-    let (p, s) = traeger();
+    let (p, mut s) = traeger();
+    let e = &mut s.fach.feld.as_mut().unwrap().einbau;
+    e.x = "150".into();
+    e.y = "0".into();
     let f = s.fach.feld.as_ref().unwrap();
     let id = f.quelle.plan.member_id.clone();
     let payload = f.payload().unwrap();
@@ -65,6 +68,7 @@ fn traeger_staebe_und_stahlliste() {
 fn vorschau_und_veralteter_stand() {
     let (mut p, mut s) = traeger();
     let vorher = s.bewehrung(&p, "").stahlliste(None);
+    assert!(!vorher.is_empty());
     let id = s.aktiv().unwrap().to_owned();
     // Eine offene Vorschau ändert weder Stäbe noch Liste, wird aber genannt.
     s.fach.feld.as_mut().unwrap().eingabe.shift += 1;
@@ -81,6 +85,29 @@ fn vorschau_und_veralteter_stand() {
     let b = s.bewehrung(&p, "");
     assert!(b.staebe.is_empty() && b.stahlliste(None).is_empty());
     assert!(b.hinweise_zu(&id).any(|h| h.contains("veraltet")));
+}
+
+/// Das Beispiel nennt die Lage der PLAN-Achse im Schnitt nicht. Die Liste
+/// bleibt vollständig, nur die Stäbe haben keinen Ort.
+#[test]
+fn ohne_lage_im_schnitt_bleibt_die_stahlliste() {
+    let (p, mut s) = traeger();
+    let id = s.aktiv().unwrap().to_owned();
+    let ohne = s.bewehrung(&p, "");
+    assert!(!ohne.staebe.is_empty());
+    assert!(ohne.staebe.iter().all(|x| x.achsen_m.is_empty()));
+    assert!(ohne
+        .hinweise_zu(&id)
+        .any(|h| h.contains("Lage im Raum offen")));
+    let e = &mut s.fach.feld.as_mut().unwrap().einbau;
+    e.x = "150".into();
+    e.y = "0".into();
+    let mit = s.bewehrung(&p, "");
+    assert!(mit.staebe.iter().all(|x| !x.achsen_m.is_empty()));
+    assert!(!mit
+        .hinweise_zu(&id)
+        .any(|h| h.contains("Lage im Raum offen")));
+    assert_eq!(ohne.stahlliste(None), mit.stahlliste(None));
 }
 
 #[test]

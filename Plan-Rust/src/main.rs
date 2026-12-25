@@ -136,7 +136,9 @@ mod treppen_ui;
 #[cfg(test)]
 mod treppentest;
 mod tragangaben; // STR-01
+mod tragwerksbereich; // STR-12
 mod tragwerkslauf; // STR-10
+mod tragwerksstand; // STR-13
 mod trinkwasser; // SAN-01
 mod typen;
 mod typwahl;

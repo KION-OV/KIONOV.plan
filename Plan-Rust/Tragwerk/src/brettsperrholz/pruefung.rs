@@ -15,7 +15,7 @@ const Y: f64 = 2.4;
 fn nahe(a: f64, b: f64) {
     assert!(nah(a, b), "{a:.10} ≠ {b:.10}");
 }
-fn basis() -> (PathBuf, Plan) {
+pub(super) fn basis() -> (PathBuf, Plan) {
     let tmp = std::env::temp_dir().join(Plan::neu().bezug.projekt_id);
     std::fs::create_dir_all(&tmp).unwrap();
     let path = tmp.join("Brettsperrholz.kplan");
@@ -25,7 +25,7 @@ fn basis() -> (PathBuf, Plan) {
         Plan::oeffnen(&path, &AtomicBool::new(false)).unwrap(),
     )
 }
-fn beispiel(plan: &Plan, at: bool) -> entwurf::Stand {
+pub(super) fn beispiel(plan: &Plan, at: bool) -> entwurf::Stand {
     let mut stand = entwurf::Stand::neu(plan);
     stand.markierung = Some(ID.into());
     let s = &mut stand.system;

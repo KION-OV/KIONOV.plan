@@ -1704,7 +1704,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tragwerk",
- "tragwerkskern",
  "ttf-parser",
  "tungstenite",
  "ureq",
@@ -3352,17 +3351,6 @@ dependencies = [
  "struct-bewehrung",
  "struct-gleichungen",
  "struct-holzwerk",
-]
-
-[[package]]
-name = "tragwerkskern"
-version = "0.1.0"
-dependencies = [
- "earcutr",
- "serde",
- "serde_json",
- "sha2",
- "struct-gleichungen",
 ]
 
 [[package]]

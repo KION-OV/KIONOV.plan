@@ -380,6 +380,9 @@ mod haus_test;
 #[path = "brettsperrholz/plan_test.rs"]
 pub(crate) mod brettsperrholz_test;
 #[cfg(test)]
+#[path = "plan/herkunft_test.rs"]
+pub(crate) mod herkunft_test;
+#[cfg(test)]
 #[path = "platten_test.rs"]
 mod platten_test;
 #[cfg(test)]
