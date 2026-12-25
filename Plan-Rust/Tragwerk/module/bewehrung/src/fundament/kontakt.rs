@@ -26,7 +26,7 @@ pub(super) struct Sohle {
 fn druck(a: Ort, p: P) -> f64 {
     a[0] + a[1] * p[0] + a[2] * p[1]
 }
-fn schnitt(poly: &[P], a: Ort) -> Vec<P> {
+pub(super) fn schnitt(poly: &[P], a: Ort) -> Vec<P> {
     let mut neu = Vec::with_capacity(poly.len() + 1);
     for j in 0..poly.len() {
         let x = poly[j];
@@ -47,7 +47,7 @@ fn produkt(k: Matrix, p: Ort) -> Ort {
     k.map(|a| a[0] * p[0] + a[1] * p[1] + a[2] * p[2])
 }
 /// Gram-Matrix der Basis 1, x, y. Das Polygon ist konvex.
-fn momente(poly: &[P]) -> Matrix {
+pub(super) fn momente(poly: &[P]) -> Matrix {
     let mut k = [[0.0; 3]; 3];
     for j in 2..poly.len() {
         let [a, b, c] = [poly[0], poly[j - 1], poly[j]];

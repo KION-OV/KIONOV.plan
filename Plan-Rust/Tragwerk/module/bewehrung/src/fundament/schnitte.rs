@@ -210,7 +210,7 @@ fn as_min(f: &Fundament, n: &National, d: f64) -> f64 {
     }
     m / ((d - (a + b) / 6.) * f.fyk)
 }
-fn gebrauch(f: &Fundament, n: &National, l: &Raster, m: f64, lang: bool) -> Gebrauch {
+pub(super) fn gebrauch(f: &Fundament, n: &National, l: &Raster, m: f64, lang: bool) -> Gebrauch {
     let alpha = 200000. / f.ec() * if lang { 1. + f.kriechen } else { 1. };
     let t = l.as_mm2_m * alpha / 1000.;
     let x = (t * t + 2. * t * l.d).sqrt() - t;

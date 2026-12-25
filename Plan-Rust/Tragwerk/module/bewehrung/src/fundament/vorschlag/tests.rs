@@ -64,6 +64,76 @@ fn kleinste_ausreichende_lagen_ohne_offene_punkte() {
         assert!(flaeche(phi) / s <= flaeche(14.) / 150. + 1e-9);
     }
 }
+/// Rahmenstütze mit 40 kN Horizontalkraft, an der Fuge ohne Moment.
+fn mit_horizontalkraft(fuge: &str) -> (Vorlage, Mass, Vec<Einwirkung>) {
+    let mut v = vorlage();
+    let beleg = String::from("Synthetische Prüfwerte. Keine Projektannahme.");
+    v.f.anschluss = Some(Anschluss {
+        fuge: fuge.into(),
+        beleg_fuge: beleg.clone(),
+        fck: 30.,
+        phi: 16.,
+        zahl: [3, 3],
+        achse: 60.,
+        beleg,
+        ..Default::default()
+    });
+    let (m, mut l) = auftrag(&v);
+    for q in &mut l {
+        q.aktion[0] = 40.;
+        q.aktion[4] = 20.;
+    }
+    (v, m, l)
+}
+#[test]
+fn horizontalkraft_mit_nachweis_laesst_keinen_punkt_offen() {
+    let (mut v, m, l) = mit_horizontalkraft("rau");
+    let b = v.waehlen(&m, &l);
+    assert!(b.wahl.is_some(), "{b:?}");
+    assert!(b.offen.is_empty(), "{:?}", b.offen);
+    // Dieselben Lasten ohne Angaben zum Anschluss wie bisher.
+    v.f.anschluss = None;
+    let b = v.waehlen(&m, &l);
+    assert!(b.wahl.is_some());
+    assert_eq!(b.offen.len(), 1);
+    assert!(b.offen[0].starts_with("Horizontaler Lastabtrag, Torsion und Anschlussbewehrung"));
+}
+#[test]
+fn ueberschrittene_schubfuge_bleibt_als_ein_punkt_offen() {
+    // Glatt: VRdi = 208,25 kN. 250 kN an der Fuge, Sohle 3,00 × 3,00 m.
+    let (v, mut m, mut l) = mit_horizontalkraft("glatt");
+    m.b = [3000.; 2];
+    for q in &mut l {
+        if q.art == "ULS_STR" {
+            q.aktion[0] = 250.;
+            q.aktion[4] = 125.;
+        }
+        q.gewichte[0] = 112.5;
+        q.druck = 112.5 - q.aktion[2];
+    }
+    let mut f = v.kandidat(&m, &l);
+    let p = v.probe(&mut f, false).unwrap();
+    assert!(!p.fehler.iter().any(|m| m.contains("Schubfuge")));
+    assert_eq!(p.angaben.len(), 1, "{:?}", p.angaben);
+    assert!(p.angaben[0].contains("Schubfuge überschritten"));
+}
+#[test]
+fn anschluss_gilt_nur_fuer_genannte_bauteile() {
+    let (v, ..) = mit_horizontalkraft("rau");
+    let mut f = v.f.clone();
+    f.anschluss.as_mut().unwrap().bauteile = "S-2, S-3".into();
+    let s = crate::Stand {
+        fundament: Some(Eingabe {
+            fundamente: vec![f],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    for (id, da) in [("F-1", true), ("S-2", true), ("S-3", true), ("S-4", false)] {
+        let v = s.fundamentvorlage(&[id]).unwrap();
+        assert_eq!(v.f.anschluss.is_some(), da, "{id}");
+    }
+}
 #[test]
 fn durchstanzen_verwirft_ohne_alle_lagen_zu_rechnen() {
     let v = vorlage();

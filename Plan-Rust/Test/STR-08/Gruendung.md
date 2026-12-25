@@ -109,12 +109,12 @@ STR-18 bildet den Auftrag auf seinem Zweig (`a96a5a0`, dort noch ohne Typprüfun
 - **Wahl des Bezugs:** Wandfüße liegen im Tragwerk auf der Mitte der Bodenplatte, Stützen aus dem Grundriss auf dem Fertigfußboden. Bis dorthin darf ein Fundament in der Suche reichen. Mit der Platte als Bezug kann `drop` dann negativ werden, was PLAN ablehnt. Das Fundament würde sich außerdem mit der Platte überschneiden. Mit dem Geschoss als Bezug ist `drop` in diesen Fällen nie negativ, die Überschneidung mit der Platte bleibt aber zu klären.
 - **Lücke:** Liegt die Oberkante des Fundaments unter der Platte, endet die Stütze oder Wand in PLAN darüber. Sie muss dort bis zum Fundament verlängert werden.
 - Fundamente aus PLAN kommen im Tragwerk nur als Meldung an, nicht als Bauteil. Ob ein Auftrag ausgeführt ist, lässt sich dort bisher nicht erkennen.
-- Ein Auftrag entsteht nur aus einem Vorschlag ohne offene Punkte. Dafür braucht es eine Vorlage der Fundamentbewehrung mit belegter und bestätigter Betondeckung und Lagerkräfte ohne Horizontalkraft und Torsion. Schon kleine Horizontalkräfte lassen den Punkt „Horizontaler Lastabtrag“ offen. In den meisten Gebäuden entsteht deshalb vorerst kein Auftrag.
+- Ein Auftrag entsteht nur aus einem Vorschlag ohne offene Punkte. Dafür braucht es eine Vorlage der Fundamentbewehrung mit belegter und bestätigter Betondeckung und Lagerkräfte ohne Torsion. Bei Horizontalkraft braucht die Vorlage außerdem belegte Angaben zur Anschlussbewehrung, siehe [Horizontalkraft](Horizontalkraft.md). Ohne sie bleibt der Punkt „Horizontaler Lastabtrag“ offen.
 - `lagepruefung` und `bilanz` sind im Lauf noch nicht eingebunden. Beim Zusammenführen gehören sie in `bemessung/lauf.rs::suchen` nach die Schleife über die Bauteile. Vorher prüft der Lauf neue Fundamente nicht untereinander auf Überschneidung.
 
 ## Grenzen
 
-- **Waagrechte Lasten:** Die vorhandene Fundamentbemessung lässt den Abtrag von Horizontalkräften und Torsion offen. Fundamente in Rahmen behalten deshalb einen offenen Punkt.
+- **Waagrechte Lasten:** Der Abtrag von Horizontalkräften wird nur mit belegten Angaben zum Anschluss nachgewiesen. Rechenweg und Grenzen stehen unter [Horizontalkraft](Horizontalkraft.md). Torsion bleibt offen.
 - **Streifen:** Gerechnet wird ein starres Rechteck unter der ganzen Wand. Längsbiegung, Wandöffnungen, Wandenden und Wandecken sind gesondert nachzuweisen. Unbewehrte Streifen prüft das Programm nicht.
 - **Ecken und Kreuzungen:** Streifen unter angrenzenden Wänden überdecken sich immer. Die Lageprüfung meldet das und sperrt beide, bis ein gemeinsames Fundament festgelegt ist.
 - **Bodenplatte und Stützwand:** Eine andere Dicke ändert die Steifigkeit im Gebäude. Reicht die vorhandene nicht aus, fordert die Suche geänderte Maße und einen neuen Lauf. Sie sucht keine neue Dicke.
@@ -135,7 +135,7 @@ STR-18 bildet den Auftrag auf seinem Zweig (`a96a5a0`, dort noch ohne Typprüfun
 | [lage.rs](../../Tragwerk/src/bemessung/gruendung/lage.rs) | Überschneidung, Grundstücksgrenze, Lastsumme |
 | [weitere.rs](../../Tragwerk/src/bemessung/gruendung/weitere.rs) | Bodenplatte, Pfähle, Stützwand |
 | [tests.rs](../../Tragwerk/src/bemessung/gruendung/tests.rs) | Zwölf Tests zu den Fällen oben |
-| [vorschlag.rs](../../Tragwerk/module/bewehrung/src/fundament/vorschlag.rs) | Zugang zur Fundamentbemessung, drei Tests |
+| [vorschlag.rs](../../Tragwerk/module/bewehrung/src/fundament/vorschlag.rs) | Zugang zur Fundamentbemessung, sechs Tests |
 | [lauf.rs](../../Tragwerk/module/bewehrung/src/flaechen/lagenwahl/lauf.rs) | Zugang zur Lagenwahl der Flächen |
 
 Kleine Änderungen an vorhandenen Dateien:
