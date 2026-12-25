@@ -85,7 +85,7 @@ Wand 4,00 m lang, 240 mm dick, G = 400 kN, Q = 160 kN. V = 1,35 · 400 + 1,5 · 
 ## Übergabe an den Bemessungslauf
 
 - Die Eingabe enthält den Eintrag für den Nachweis 9 mit der Kennung `<Bauteil> · Fundament`. Bestätigungen sind leer.
-- Neue Fundamente stehen vollständig in den Angaben: Fundamentart, Fundamentlänge, Fundamentbreite, Fundamentdicke, Sohlenmitte X und Y, Sohle Z und Drehwinkel. `im_modell` ist nicht gesetzt, weil der Bemessungslauf damit nur Querschnitte vorhandener Bauteile ändert und andere Namen abweist. Der Auftrag für ein neues Fundament in PLAN fehlt deshalb noch, siehe unten.
+- Neue Fundamente stehen vollständig in den Angaben: Fundamentart, Fundamentlänge, Fundamentbreite, Fundamentdicke, Sohlenmitte X und Y, Sohle Z und Drehwinkel. `im_modell` ist nicht gesetzt, weil der Bemessungslauf damit nur Querschnitte vorhandener Bauteile ändert und andere Namen abweist. Den Auftrag für ein neues Fundament in PLAN bildet STR-18 gesondert, siehe unten.
 - Die Zusage, dass die Lagerkräfte ohne Fundamentgewicht gelten, bleibt in der Rechenkopie über die Vorlage belegt. Am angenommenen Eintrag muss sie eine Person bestätigen.
 - Pfahlgruppen behalten ihre eigene Kennung. Der Bemessungslauf kann sie deshalb anzeigen, aber nicht übernehmen.
 - Die Bewehrung steht als Angabe ohne `im_modell`. In die Fundamentbewehrung schreibt die Suche nichts.
@@ -93,7 +93,7 @@ Wand 4,00 m lang, 240 mm dick, G = 400 kN, Q = 160 kN. V = 1,35 · 400 + 1,5 · 
 
 ### Neues Fundament als Auftrag an PLAN
 
-Vorschlag für STR-18, noch nicht umgesetzt. Die genauen Werte stehen in `eingabe.fundamente[0]`, die Angaben sind für die Anzeige gerundet.
+STR-18 bildet den Auftrag auf seinem Zweig (`a96a5a0`, dort noch ohne Typprüfung und Tests). PLAN führt ihn noch nicht aus. Die genauen Werte stehen in `eingabe.fundamente[0]`, die Angaben sind für die Anzeige gerundet.
 
 | PLAN (`Footing`) | Aus dem Vorschlag |
 | --- | --- |
@@ -105,7 +105,8 @@ Vorschlag für STR-18, noch nicht umgesetzt. Die genauen Werte stehen in `eingab
 
 - Die Zuordnung ist aus dem Code gelesen und nicht ausgeführt. Ob Lage und Höhe in beiden Modellen denselben Ursprung haben, ist nicht geprüft.
 - Fundamente aus PLAN kommen im Tragwerk nur als Meldung an, nicht als Bauteil. Ob ein Auftrag ausgeführt ist, lässt sich dort bisher nicht erkennen.
-- Ein Auftrag soll nur aus einem Vorschlag ohne offene Punkte entstehen.
+- Ein Auftrag entsteht nur aus einem Vorschlag ohne offene Punkte. Dafür braucht es eine Vorlage der Fundamentbewehrung mit belegter und bestätigter Betondeckung und Lagerkräfte ohne Horizontalkraft und Torsion. Schon kleine Horizontalkräfte lassen den Punkt „Horizontaler Lastabtrag“ offen. In den meisten Gebäuden entsteht deshalb vorerst kein Auftrag.
+- `lagepruefung` und `bilanz` sind im Lauf noch nicht eingebunden. Beim Zusammenführen gehören sie in `bemessung/lauf.rs::suchen` nach die Schleife über die Bauteile. Vorher prüft der Lauf neue Fundamente nicht untereinander auf Überschneidung.
 
 ## Grenzen
 
