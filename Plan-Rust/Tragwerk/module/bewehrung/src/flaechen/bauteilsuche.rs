@@ -309,6 +309,43 @@ impl crate::Stand {
             Err("Die Schnittgrößen der Fläche gehören nicht zu diesem Lauf. Nach dem Gebäudelauf in der Bewehrung neu übernehmen.".into())
         })
     }
+
+    /// STR-18: Bringt in einer Kopie des Fachstands alle Flächen auf den Lauf
+    /// `run`. `bericht` liefert zum Bauteil den Flächenauszug des Tragwerks.
+    /// Es gilt derselbe Abgleich wie nach einer neuen Revision: Netz, Dicke und
+    /// Schnittgrößen kommen aus dem Auszug, Bewehrung und Belege bleiben, die
+    /// Bestätigung entfällt. Gelingt das für eine Fläche nicht, bleibt sie beim
+    /// alten Lauf und die Suche damit offen. Zurück kommen die Kennungen der
+    /// erneuerten Flächen und die Gründe für den Rest.
+    pub fn flaechen_erneuern(
+        &mut self,
+        p: &crate::Plan,
+        run: &str,
+        mut bericht: impl FnMut(&str) -> Result<Vec<u8>, String>,
+    ) -> (Vec<String>, Vec<String>) {
+        let (mut erneuert, mut offen) = (vec![], vec![]);
+        for f in &mut self.flaechen {
+            let Some(h) = f.herkunft.as_ref().filter(|h| h.lauf != run) else {
+                continue;
+            };
+            let id = h.id.clone();
+            let neu = bericht(&id)
+                .and_then(|b| uebertrag(std::slice::from_ref(&*f), p, &b))
+                .and_then(|v| {
+                    v.into_iter()
+                        .find(|n| n.laufkennung() == Some(run))
+                        .ok_or_else(|| "Fläche fehlt im Auszug dieses Laufs.".into())
+                });
+            match neu {
+                Ok(n) => {
+                    *f = n;
+                    erneuert.push(id);
+                }
+                Err(x) => offen.push(format!("{id} · {x}")),
+            }
+        }
+        (erneuert, offen)
+    }
 }
 
 #[cfg(test)]

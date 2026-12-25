@@ -110,3 +110,58 @@ fn fehlende_angabe_und_fremder_lauf_sperren() {
     assert!(s.flaeche_suchen("D-01", "R2").unwrap().is_err());
     assert!(s.flaeche_suchen("D-99", "R").is_none());
 }
+
+#[test]
+fn erneuern_laesst_flaeche_ohne_auszug_beim_alten_lauf() {
+    let mut s = crate::Stand {
+        flaechen: vec![feld(|_| {})],
+        ..Default::default()
+    };
+    let vorher = s.flaechen.clone();
+    let p = crate::Plan::lokal("rebar-local-synthetisch".into());
+    // Gleicher Lauf, kein Auszug nötig.
+    let (neu, offen) = s.flaechen_erneuern(&p, "R", |_| panic!("unnötiger Auszug"));
+    assert!(neu.is_empty() && offen.is_empty() && s.flaechen == vorher);
+    let (neu, offen) = s.flaechen_erneuern(&p, "R2", |id| Err(format!("kein Auszug für {id}")));
+    assert!(neu.is_empty());
+    assert_eq!(offen, ["D-01 · kein Auszug für D-01"]);
+    let (neu, offen) = s.flaechen_erneuern(&p, "R2", |_| Ok(b"{}".to_vec()));
+    assert!(neu.is_empty());
+    assert_eq!(offen.len(), 1);
+    assert!(s.flaechen == vorher);
+    assert!(s.flaeche_suchen("D-01", "R2").unwrap().is_err());
+}
+
+/// Braucht den synthetischen Bericht der Tragwerksprüfung.
+#[test]
+fn erneuern_uebernimmt_lauf_und_behaelt_bewehrung() {
+    let Some(wurzel) = std::env::var_os("REBAR_WANDABGLEICH_ORDNER") else {
+        return;
+    };
+    let dir = Path::new(&wurzel).join("DE");
+    let halt = std::sync::atomic::AtomicBool::new(false);
+    let p = crate::Plan::oeffnen(&dir.join("Wand.kplan"), &halt).unwrap();
+    let bericht = std::fs::read(dir.join("Bericht.json")).unwrap();
+    let aktuell = import::lesen(&bericht, &p).unwrap().felder.remove(0);
+    let run = aktuell.laufkennung().unwrap().to_owned();
+    let mut alt = aktuell.clone();
+    alt.herkunft.as_mut().unwrap().lauf = "alt".into();
+    alt.dicke_mm -= 20.;
+    alt.eingabe.stab_mm = [14.; 4];
+    alt.bestaetigt = "bestätigt".into();
+    let id = alt.herkunft.as_ref().unwrap().id.clone();
+    let mut s = crate::Stand {
+        flaechen: vec![alt],
+        ..Default::default()
+    };
+    assert!(s.flaeche_suchen(&id, &run).unwrap().is_err());
+    let (erneuert, offen) = s.flaechen_erneuern(&p, &run, |_| Ok(bericht.clone()));
+    assert_eq!(erneuert, [id.as_str()]);
+    assert!(offen.is_empty(), "{offen:?}");
+    let neu = &s.flaechen[0];
+    assert_eq!(neu.laufkennung(), Some(run.as_str()));
+    assert_eq!(neu.dicke_mm, aktuell.dicke_mm);
+    assert_eq!(neu.eingabe.stab_mm, [14.; 4]);
+    assert!(neu.bestaetigt.is_empty());
+    assert!(s.flaeche_suchen(&id, &run).unwrap().is_ok());
+}

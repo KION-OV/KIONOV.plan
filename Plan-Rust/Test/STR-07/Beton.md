@@ -1,8 +1,8 @@
 # STR-07 · Bemessungslauf für Beton
 
-Stand 24. Dezember 2026 · Paket STR-07, Fach Beton · nur synthetische Daten
+Stand 25. Dezember 2026 · Paket STR-07, Fach Beton · nur synthetische Daten
 
-**Prüfstand:** Die Typprüfung läuft für `struct-bewehrung` und `tragwerk` samt Tests ohne Fehler. **Tests geschrieben, Lauf in der Koordination offen.** Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
+**Prüfstand:** Die letzte fehlerfreie Typprüfung von `tragwerk` samt Tests gilt für den Stand `3d3119b`. **Für die Übernahme des Umzugszweigs (`75da737`) und für `flaechen_erneuern` samt Tests steht die Typprüfung noch aus. Alle Tests sind geschrieben, ihr Lauf in der Koordination ist offen.** Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
 
 ## Ergebnis
 
@@ -51,6 +51,8 @@ Das Format folgt STR-18. Die Stütze liefert ihre einzelne Eingabe, Wand und Tr�
 
 STR-18 rechnet Vorschläge in einer Kopie des Gebäudes wiederholt durch. Wand, Träger und Stütze lesen ihre Schnittgrößen aus dem jeweils übergebenen Lauf. Vorschläge mit offenen Belegen kommen nicht in die Kopie. Das Zusammenspiel beider Zweige ist noch nicht getestet.
 
+**Decken in weiteren Durchläufen:** Die Fläche trägt die Schnittgrößen des Laufs, aus dem sie übernommen wurde. `bewehrung::Stand::flaechen_erneuern` bringt sie in der Kopie auf den neuen Lauf. Dahinter steht der vorhandene Abgleich: Netz, Dicke und Schnittgrößen kommen aus dem Flächenauszug des Tragwerks, Bewehrung und Belege bleiben, die Bestätigung entfällt. Zurück kommen die Kennungen der erneuerten Flächen und die Gründe für den Rest. Eine nicht erneuerte Decke bleibt offen.
+
 ## Änderungen außerhalb des eigenen Bereichs
 
 Alle Stellen sind im Code mit STR-07 gekennzeichnet, außer den drei Zeilen im Bewehrungsmodul.
@@ -74,13 +76,13 @@ Alle Stellen sind im Code mit STR-07 gekennzeichnet, außer den drei Zeilen im B
 | Träger 30/60, 6 m | Bügel Ø 8 / 200, Bedarf 0,210 mm²/mm, vorhanden 0,251. Längsstäbe über M = 128,6 kNm | Bügel Ø 8 / 250 fällt durch, ebenso die 25 nächstleichteren Kandidaten |
 | Stütze 40/40, 675 kN | 4 Ø 14, Ausnutzung 0,98 aus unabhängiger Streifenintegration | 4 Ø 12 mit 1,06 fällt durch |
 
-Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem eine fehlende Angabe sperrt. Weitere Tests: Die Schnittgrößen der Wand bleiben bei neuer Dicke gleich, die Vorauswahl des Trägers streicht in Stichproben nichts Ausreichendes, unvollständige Brandangaben sperren.
+Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem eine fehlende Angabe sperrt. Weitere Tests: Eine Fläche ohne passenden Auszug bleibt beim alten Lauf. Die Übernahme eines neuen Laufs prüft ein Test nur, wenn `REBAR_WANDABGLEICH_ORDNER` auf die synthetischen Berichte zeigt. Die Schnittgrößen der Wand bleiben bei neuer Dicke gleich, die Vorauswahl des Trägers streicht in Stichproben nichts Ausreichendes, unvollständige Brandangaben sperren.
 
 ## Offene Punkte
 
 1. **Durchstanzen bei Decken:** In der Flächenangabe fehlt „nicht erforderlich, weil …“ mit Beleg. Erst damit kann ein Deckenvorschlag annehmbar werden.
 2. **Brand bei Decken:** Der Brandnachweis der Fläche übernimmt den Kandidaten noch nicht und bleibt offen, sobald er vorgeschrieben ist oder Brandangaben vorliegen.
-3. **Decken in weiteren Durchläufen:** Die Fläche enthält die Schnittgrößen des Laufs, aus dem sie übernommen wurde. Ändert der Bemessungslauf ein Maß im Gebäude, passen sie nicht mehr, und die Decke bleibt offen. Der vorhandene Abgleich braucht Modell und Gesamtbericht, beides fehlt im `Auftrag`.
+3. **Decken in weiteren Durchläufen:** Der Bemessungslauf ruft `flaechen_erneuern` noch nicht auf. Er braucht dafür nach jedem Zwischenlauf den Flächenauszug, der ein vollständiges `Ergebnis` voraussetzt. STR-18 übernimmt die Funktion dafür. Bis dahin meldet die Decke, dass ihre Schnittgrößen neu zu übernehmen sind.
 4. **Feld für Hinweise:** `Vorschlag` hat keinen Platz für Grenzen des Verfahrens. Ein eigenes Feld `hinweise` in `bemessung.rs` wäre klarer als der Eintrag unter den Quellen.
 5. **Nicht gesucht werden:** Träger mit räumlichem Korb, die Höhe von Plattenbalken, Stützen mit eingegebenen Schnittgrößen, Fundamente und Rahmenknoten.
 6. **Stütze:** Querkraft, Stöße, Anschlüsse und Gebrauchszustand führt der vorhandene Nachweis nicht. Der Vorschlag nennt das als Grenze.
