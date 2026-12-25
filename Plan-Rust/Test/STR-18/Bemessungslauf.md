@@ -4,7 +4,7 @@ Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
 **Prüfstand:** Die Typprüfung dieses Stands mit allen Tests ist am 25. Dezember 2026 fehlerfrei, für Tragwerk, Bewehrung und PLAN. Fünf Warnungen in PLAN betreffen ungenutzten Code außerhalb dieses Pakets.
 
-Die Bibliothek Tragwerk (402 Tests bestanden, 13 übersprungen) und die Bewehrung (130 bestanden, 9 übersprungen) liefen am 25. Dezember 2026 auf dem gemeinsamen Zweig (e32475c, nicht optimierter Bau). Neu und **noch nicht gelaufen** sind die Tests zum Änderungsauftrag in PLAN, zum gemeinsamen Ursprung und zur Decke mit Lastansatz. Die Oberfläche wurde nicht am Bildschirm geprüft. Ein Teil der Tests verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
+Die Bibliothek Tragwerk (412 Tests bestanden, 13 übersprungen) und die Bewehrung (130 bestanden, 9 übersprungen) liefen am 25. Dezember 2026 auf dem gemeinsamen Zweig (1470aed, nicht optimierter Bau, Angabe der Koordination). Neu und **noch nicht gelaufen** sind die Tests zum Änderungsauftrag in PLAN, zum gemeinsamen Ursprung und zur Decke mit Lastansatz. Die Oberfläche wurde nicht am Bildschirm geprüft. Ein Teil der Tests verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
 
 ## Ablauf
 

@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-07, Fach Beton · nur synthetische Daten
 
-**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 402 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Mit den synthetischen Berichten für Wand und Fundament (DE und AT) sind auch die Übergabe und die Übernahme eines neuen Laufs geprüft. Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
+**Prüfstand:** Am 25. Dezember 2026 auf dem gemeinsamen Zweig aller Bemessungspakete geprüft (nicht optimierter Bau). Bibliothek Tragwerk 412 Tests bestanden, 13 übersprungen. Bewehrung 130 bestanden, 9 übersprungen. Kein Fehler, die Typprüfung des ganzen Programms ist fehlerfrei. Mit den synthetischen Berichten für Wand und Fundament (DE und AT) sind auch die Übergabe und die Übernahme eines neuen Laufs geprüft. Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
 
 ## Ergebnis
 
