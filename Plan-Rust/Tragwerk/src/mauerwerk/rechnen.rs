@@ -202,8 +202,20 @@ impl Wand {
     }
     pub(super) fn rechnen(&self, e: &Eingabe, s: &System, run: &str, f: Fem) -> R<Value> {
         self.basis(e, s, run)?;
-        let de = e.land == "DE";
         let (faelle, netz) = self.faelle(s, run, f)?;
+        Ok(self.auswerten(e, run, &faelle, netz)?.0)
+    }
+    /// Nachweis mit bereits gelesenen Schnittgrößen. Der zweite Wert nennt die
+    /// Einträge aus `issues`, die fehlende Angaben oder offene Schnittgrößen
+    /// betreffen und nicht vom Querschnitt abhängen.
+    pub(super) fn auswerten(
+        &self,
+        e: &Eingabe,
+        run: &str,
+        faelle: &[Fall],
+        netz: Value,
+    ) -> R<(Value, Vec<String>)> {
+        let de = e.land == "DE";
         let mut offen = vec![];
         if self.pfeiler.is_some() {
             offen.push("Pfeilerausschnitt · Lastumlagerung, Sturz, lokale Auflager, Verbund und übrige Wandbereiche separat prüfen.".into());
@@ -243,13 +255,14 @@ impl Wand {
                 offen.push(format!("{k} fehlt"))
             }
         }
+        let mut vorab = offen.clone();
         let fl = self.t * self.l;
         let klein = (0.7 + 3. * fl).min(1.);
         let fd = self.dauer * self.fk * klein / self.gamma;
         let mut rows = vec![];
         let mut maxwert = 0.;
         let mut kritisch = Value::Null;
-        for fall in &faelle {
+        for fall in faelle {
             if let Some(q) = fall.bezug["sectionControl"].as_array() {
                 let mut ursachen = std::collections::BTreeSet::new();
                 for a in q {
@@ -264,7 +277,9 @@ impl Wand {
                     }
                 }
                 for text in ursachen {
-                    offen.push(format!("{} · {text}", fall.name));
+                    let text = format!("{} · {text}", fall.name);
+                    vorab.push(text.clone());
+                    offen.push(text);
                 }
             }
             let kopf = fall.werte[3];
@@ -340,7 +355,7 @@ impl Wand {
         let mut lager = vec![];
         for a in &self.lager {
             let mut v = self
-                .lagerwerte(a, &faelle, fd)
+                .lagerwerte(a, faelle, fd)
                 .unwrap_or_else(|x| json!({"blocked":x}));
             if let Some(u) = v["utilization"].as_f64() {
                 if u > maxwert {
@@ -358,8 +373,9 @@ impl Wand {
             lager.push(v);
         }
         let aktuell = self.stand == self.key(e, run);
-        Ok(
+        Ok((
             json!({"method":if de{"DIN NA.G.3, NA.16, NA.19, NA.24"}else{"EN Annex G, project parameters"},"areaM2":fl,"areaFactor":klein,"fdMPa":fd,"mesh":netz,"cases":rows,"bearings":lager,"governing":kritisch,"issues":offen,"reviewCurrent":aktuell,"criteriaMet":aktuell&&offen.is_empty(),"designApproved":false}),
-        )
+            vorab,
+        ))
     }
 }

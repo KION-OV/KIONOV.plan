@@ -7,7 +7,7 @@ use crate::{
     system::{Lager, Last},
 };
 use std::collections::BTreeMap;
-fn probe(at: bool) -> (Plan, System, Eingabe) {
+pub(crate) fn probe(at: bool) -> (Plan, System, Eingabe) {
     let land = if at { "AT" } else { "DE" }.to_owned();
     let region = if at { "Tirol" } else { "Bayern" }.to_owned();
     let id = format!("struct-local-ec9-{land}");
