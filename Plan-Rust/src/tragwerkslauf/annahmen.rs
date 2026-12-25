@@ -252,6 +252,21 @@ fn zuordnen(
             x.beleg = "Zeichenhilfe oder leichte Ausstattung, in der Auflast der Fläche enthalten."
                 .into();
         }
+        // STR-14 · Freie Platten, Dachflächen und Kellerwände bleiben ohne
+        // Ansatz. Das Ergebnis nennt sie unter „Nicht enthalten“.
+        _ if t.frei() => {
+            let belegt_tragend = angabe
+                .or_else(|| belegt.zu(t.kennung()).map(|v| v.tragend))
+                .unwrap_or(false);
+            if belegt_tragend {
+                return Err(format!(
+                    "{} · Als tragend belegt. Freie Dächer, Platten und Kellerwände rechnet der Probelauf noch nicht.",
+                    t.titel()
+                ));
+            }
+            x.art = Art::Ohne;
+            x.beleg = "Freier Baukörper. Last und Steifigkeit fehlen im Probelauf.".into();
+        }
         _ => {
             return Err(format!(
                 "{} · Diese Bauteilart rechnet der Probelauf noch nicht.",

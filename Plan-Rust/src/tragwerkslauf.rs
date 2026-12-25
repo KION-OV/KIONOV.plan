@@ -50,7 +50,8 @@ pub(crate) struct Ergebnis {
 
 /// Rechnet den Stand. Läuft im Hintergrund und greift auf keine Datei zu.
 pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -> R<Ergebnis> {
-    let p = haupttragwerk(doc, book, stop)?;
+    let bild = crate::modellkern::tragwerksabbild(doc, book)?;
+    let p = Gebaeude::lesen(&bild, stop)?;
     let nicht_enthalten = abgleich(doc, book, &p)?;
     let t = annahmen::ableiten(&p, a, &book.tragangaben)?;
     let r = lauf::rechnen(&t.system, &p, stop)?;
@@ -87,26 +88,20 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     })
 }
 
-/// Das Modell ohne freie Platten, Dachflächen und Kellerkästen. Ihre
-/// Tragfunktion und ihre Auflager sind offen, und der Kern rechnet nur Teile
-/// mit geklärter Rolle. [`abgleich`] nennt sie deshalb als nicht enthalten.
-/// Gerechnet werden sie im Arbeitsbereich „Tragwerk“.
-fn haupttragwerk(doc: &Doc, book: &Book, stop: &AtomicBool) -> R<Gebaeude> {
-    let bild = crate::modellkern::tragwerksabbild(doc, book)?;
-    let mut p = Gebaeude::lesen(&bild, stop)?;
-    p.teile.retain(|t| !t.frei());
-    Ok(p)
-}
-
 /// Vergleicht die Bauteile in PLAN mit denen im Kern. Stützen, Träger, freie
 /// Decken und Teilgeschosse gehören zum Lastabtrag. Fehlen sie, wird nicht
 /// gerechnet. Fehlende Dächer und Baukörper nennt das Ergebnis.
+///
+/// STR-14 · Freie Platten, Dachflächen und Kellerwände liest der Kern seit
+/// STR-11 mit. Der Probelauf setzt sie weiterhin nicht an. Sie zählen deshalb
+/// nicht als enthalten.
 fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
+    use crate::baukoerper::Kind;
     use crate::tragangaben::{bauteile, Ziel};
     let mut fehlt = Vec::new();
     let mut offen = Vec::new();
     for t in bauteile(doc, book) {
-        if p.index(&t.key).is_some() {
+        if p.index(&t.key).is_some_and(|i| !p.teile[i].frei()) {
             continue;
         }
         match t.ziel {
@@ -114,10 +109,13 @@ fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
             _ => fehlt.push(t.titel),
         }
     }
-    // Kellerkästen haben keine Tragangabe und fehlen darum in der Liste oben.
-    let keller = |k: &&crate::baukoerper::Body| k.kind == crate::baukoerper::Kind::Basement;
-    let kaesten = book.volumes.bodies.iter().filter(keller);
-    offen.extend(kaesten.map(|k| k.label.clone()));
+    // Kellerkästen stehen nicht in der Liste der Tragangaben.
+    let keller = book.volumes.bodies.iter();
+    offen.extend(
+        keller
+            .filter(|k| k.kind == Kind::Basement)
+            .map(|k| k.label.clone()),
+    );
     if !book.teilebenen.is_empty() {
         fehlt.push("Galerien und Zwischenebenen".into());
     }

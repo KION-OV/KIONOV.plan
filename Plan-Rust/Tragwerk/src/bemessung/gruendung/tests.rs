@@ -357,6 +357,7 @@ fn einzelfundament_dicke_und_bewehrung() {
         v.offen
     );
 
+    // 50 mm dünner: Der Baugrund reicht, die Bemessung in Beton nicht.
     let a = p.auftrag();
     let mut e = eingabe(&v);
     e.fundamente[0].dicke -= 0.05;
@@ -435,6 +436,7 @@ fn fehlender_baugrund_sperrt() {
         ("Grundwasserstand oder trockene Situation fehlt", |e| {
             e.fundamente[0].faelle[0].trocken = false
         }),
+        ("Bemessungssituation ULS_EQU fehlt", |e| {
             e.fundamente[0].faelle.remove(1);
         }),
         ("keine Vorlage ohne Lagerknoten", |e| e.fundamente.clear()),

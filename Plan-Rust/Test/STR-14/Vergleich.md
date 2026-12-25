@@ -85,6 +85,15 @@ Das zweite Gebäude folgt dem Gebäuderahmen aus den Tests von STRUCT. Die PLAN-
 - **Kein gelockerter Vergleich.** Weicht ein Ergebnis in der letzten Stelle ab, soll das sichtbar werden. Das Werkzeug nennt die größte relative Abweichung und ihren Ort.
 - **Fachentwürfe unverändert.** Neu bestätigte Fassungen hätten einen Lauf von STRUCT gebraucht.
 
+## Referenzhaus im zusammengeführten Stand
+
+Mit STR-11 liest die Bibliothek vier weitere Teile des Referenzhauses: Bodenplatte und Flachdach des Anbaus sowie zwei Flächen des Satteldachs. Das hatte zwei Folgen.
+
+- **Vergleichsdatei veraltet.** Der Entwurf aus STRUCT kennt die vier Teile nicht. Das Tragwerk lehnt ihn mit „fehlt in der Bilanz“ ab. Das ist richtig, die Prüfung bleibt unverändert. Die Tests der Bibliothek ergänzen die Teile als nichttragend und ohne Last. Die Referenzwerte aus STRUCT gelten weiter.
+- **Fehler im Probelauf.** PLAN kannte für die neuen Bauteilarten keinen Ansatz und lehnte jedes Gebäude mit freiem Dach oder freier Platte ab. Jetzt bleiben diese Teile ohne Ansatz und stehen im Ergebnis unter „Nicht enthalten“, neu auch Kellerkästen. Ist ein solches Teil als tragend belegt, rechnet der Probelauf nicht.
+
+Das Vergleichswerkzeug gibt beiden Programmen denselben Entwurf. Mit dem zusammengeführten Stand müssen die beiden Fälle „Referenzhaus“ deshalb als abgelehnt erscheinen. Den Zahlenvergleich dafür führt dort der Test `Tragwerk/tests/referenzhaus.rs`.
+
 ## Änderungen an Dateien anderer Pakete
 
 | Datei | Änderung |
