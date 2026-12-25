@@ -8,6 +8,7 @@ pub(super) mod raum;
 enum Tab {
     #[default]
     Uebersicht,
+    Ansatz,
     Eigen,
     Aufbau,
     Nutzung,
@@ -22,6 +23,7 @@ enum Tab {
 #[derive(Default)]
 pub(crate) struct Sicht {
     serien: super::serien::Sicht,
+    ansatz: crate::lastansatz::Sicht,
     beben: crate::erdbeben::ersatz::Sicht,
     wetter: crate::lastmodelle::wetter::Sicht,
     stellung: super::stellung::Sicht,
@@ -39,7 +41,7 @@ pub(crate) struct Sicht {
     vorschau: Option<(String, Bilanz)>,
     pub(crate) sprung: Option<(usize, String)>,
 }
-pub(super) fn text(ui: &mut Ui, name: &str, v: &mut String) {
+pub(crate) fn text(ui: &mut Ui, name: &str, v: &mut String) {
     ui.label(name);
     ui.add(TextEdit::singleline(v).desired_width(f32::INFINITY));
 }
@@ -81,7 +83,7 @@ fn kennung(ui: &mut Ui, label: &str, v: &mut String, benutzt: bool, andere: &BTr
         ui.data_mut(|d| d.remove::<String>(id));
     }
 }
-pub(super) fn belegfeld(ui: &mut Ui, name: &str, v: &mut String) {
+pub(crate) fn belegfeld(ui: &mut Ui, name: &str, v: &mut String) {
     ui.label(name);
     ui.add(
         TextEdit::multiline(v)
@@ -89,7 +91,7 @@ pub(super) fn belegfeld(ui: &mut Ui, name: &str, v: &mut String) {
             .desired_width(f32::INFINITY),
     );
 }
-pub(super) fn zahl(ui: &mut Ui, label: &str, v: &mut f64, einheit: &str) {
+pub(crate) fn zahl(ui: &mut Ui, label: &str, v: &mut f64, einheit: &str) {
     ui.horizontal_wrapped(|ui| {
         ui.label(label);
         ui.add(
@@ -100,7 +102,7 @@ pub(super) fn zahl(ui: &mut Ui, label: &str, v: &mut f64, einheit: &str) {
         );
     });
 }
-fn optional(ui: &mut Ui, label: &str, v: &mut Option<f64>, einheit: &str) {
+pub(crate) fn optional(ui: &mut Ui, label: &str, v: &mut Option<f64>, einheit: &str) {
     ui.horizontal_wrapped(|ui| {
         let mut ein = v.is_some();
         if ui.checkbox(&mut ein, label).changed() {
@@ -118,7 +120,7 @@ fn optional(ui: &mut Ui, label: &str, v: &mut Option<f64>, einheit: &str) {
         }
     });
 }
-pub(super) fn aussuchen<'a>(
+pub(crate) fn aussuchen<'a>(
     ui: &mut Ui,
     name: &str,
     v: &mut String,
@@ -171,7 +173,7 @@ fn auswahl(ui: &mut Ui, name: &str, i: &mut usize, werte: Vec<String>) {
             }
         });
 }
-pub(super) fn warnung(ui: &mut Ui, e: &str) {
+pub(crate) fn warnung(ui: &mut Ui, e: &str) {
     ui.colored_label(WARNUNG, e);
 }
 fn pruefwert(ui: &mut Ui, wert: R<f64>, einheit: &str) {
@@ -243,6 +245,7 @@ impl Sicht {
         ui.horizontal_wrapped(|ui| {
             for (tab, name) in [
                 (Tab::Uebersicht, "Übersicht"),
+                (Tab::Ansatz, "Ansatz aus PLAN"),
                 (Tab::Eigen, "Eigengewicht"),
                 (Tab::Aufbau, "Aufbauten"),
                 (Tab::Nutzung, "Nutzung"),
@@ -264,6 +267,10 @@ impl Sicht {
             self.filter.clear();
         }
         ui.separator();
+        if self.tab == Tab::Ansatz {
+            self.ansatz.zeigen(ui, s, p, wahl);
+            return false;
+        }
         if self.tab == Tab::Wetter {
             if let Some(name) = self.wetter.zeigen(ui, s, p, wahl) {
                 self.sprung = Some((usize::MAX, name));
