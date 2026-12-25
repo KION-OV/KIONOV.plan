@@ -1,6 +1,6 @@
 # SAN-05 · Gefälle und Sohlhöhen
 
-Stand vom 25. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldet für diesen Stand keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen.
+Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen.
 
 ## Umfang
 
@@ -40,6 +40,12 @@ Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und 
 
 **Grenzfälle:** Leitung ohne Gefälle, Mindestgefälle genau eingehalten, Gegenstand genau auf der Rückstauebene, Leitung ohne gewählte Verlegung unter Gelände.
 
+## KI-Agent
+
+Der Fachauftrag „Schmutzwasser“ aus SAN-04 trägt mit `hoehen` Sohle, Rückstau, Gelände und Mindestwerte ein und mit `strecke` die Verlegung im Gebäude oder im Erdreich. Achshöhen und Leitungsverlauf ändert der Agent hier nicht. Alles Weitere steht im [Bericht zu SAN-04](../SAN-04/Schmutzwasser.md#ki-agent).
+
+Die Tests liegen in [`tests/agent.rs`](../../src/abwasser/tests/agent.rs). `jede_operation_zu_den_sohlhoehen` prüft je Vorgang Annahme mit Rücknahme, Ablehnung, fehlende Angabe und veralteten Modellstand. Es läuft kein Sprachmodell, die Antworten liefert der Test.
+
 ## Tests
 
 12 Tests geschrieben, Lauf offen. Sie liegen in [`tests/hoehen.rs`](../../src/abwasser/tests/hoehen.rs) und decken die Handrechnungen, Grenzfälle, fehlende Angaben, Veralten nach einer Höhenänderung, Decken aus einem Gebäudemodell sowie Längsschnitt und Rücknahme ab.
@@ -62,3 +68,5 @@ Die Decke reicht von der Unterseite der Rohdecke bis zum fertigen Fußboden und 
 ## Gemeinsame Dateien
 
 `src/netze/trinkwasser.rs`: eine ungenutzte Testhilfe aus SAN-04 entfernt. Sonst keine Änderung über SAN-04 hinaus.
+
+Für den KI-Agenten: [`src/agent/fachauftraege.rs`](../../src/agent/fachauftraege.rs) mit einer Zeile je neuem Fachauftrag, die Anzahl im Verzeichnistest und die Prüfhilfe `operation` in [`probe.rs`](../../src/agent/fachauftraege/probe.rs).

@@ -6,6 +6,7 @@ Stand 23. Dezember 2026 · nur synthetische Daten
 | --- | --- |
 | Rechenkern | **Übersetzt und getestet.** 15 Tests bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. |
 | Bedienoberfläche mit 9 weiteren Tests | **Übersetzt und getestet.** Alle 24 Tests bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. In vier Fensterbreiten am Bild geprüft. |
+| Anbindung an den KI-Agenten, 25. Dezember 2026 | **Geschrieben, weder typgeprüft noch getestet.** Die Typprüfung läuft in der Koordination. |
 
 ## Umfang
 
@@ -112,6 +113,16 @@ Diese 9 Tests sind bestanden. Die Bedientests arbeiten mit Zeiger, Mausrad und T
 | Rechtsklick am Dach | `rechtsklick_am_dach_oeffnet_den_bereich_an_dieser_flaeche` |
 | Himmelsrichtung im Bericht | `fliessrichtung_heisst_wie_im_grundriss_sichtbar` |
 
+## KI-Agent
+
+Der Fachauftrag „Dachentwässerung“ in [`src/regenwasser/fachauftrag.rs`](../../src/regenwasser/fachauftrag.rs) nutzt die Vorgänge dieses Moduls unverändert: Regenspende und Beiwert eintragen oder entfernen, Rinne und Fallrohr setzen oder entfernen, fehlende Rinnen und Fallrohre vorschlagen. Die Vorschau nennt Fläche und Abfluss je Fallrohr, sofern sie sich ändern.
+
+Der Agent schlägt nur vor. Die Karte zeigt jede geänderte Angabe mit altem und neuem Wert samt Quelle, die Folgen und was danach noch offen ist. Ins Projekt kommt der Vorschlag erst, wenn eine Person ihn annimmt, als ein Schritt mit Strg+Z. Hat sich das Modell inzwischen geändert, gilt der Vorschlag als veraltet. Eine Freigabe kann der Agent nicht erteilen, dafür gibt es keinen Vorgang.
+
+Fehlen Regenspende, Beiwert, Quelle oder Stand, nennt die Meldung alle Lücken zusammen, und es entsteht kein Vorschlag. Neue Rinnen und Fallrohre heißen im Auftrag `neu`, die Kennung vergibt das Programm. Nennt ein Auftrag das Ziel eines vorhandenen Fallrohrs nicht, bleibt es stehen. Quellen gehen nicht an das Sprachmodell.
+
+Die Tests liegen in [`tests/agent.rs`](../../src/regenwasser/tests/agent.rs). `jede_operation_zur_dachentwaesserung` prüft je Vorgang Annahme mit Rücknahme, Ablehnung, fehlende Angabe und veralteten Modellstand. Es läuft kein Sprachmodell, die Antworten liefert der Test. `regen_entfernen` hat keine Angabe, die fehlen könnte.
+
 ## Grenzen
 
 - Das Wasser höherer Dächer wird ohne Laufzeit und Verzögerung addiert.
@@ -125,6 +136,6 @@ Diese 9 Tests sind bestanden. Die Bedientests arbeiten mit Zeiger, Mausrad und T
 
 - „Rückgängig“ reicht im Bereich genau einen Schritt zurück. Ältere Schritte nimmt Strg+Z nach dem Schließen zurück.
 - Das Ziel eines Fallrohrs auf ein tieferes Dach hat noch keinen eigenen Bedientest.
-- Der KI-Agent kann die Vorgänge noch nicht aufrufen. Der JSON-Eingang ist vorhanden, aber nicht angebunden.
+- Die Anbindung an den KI-Agenten ist geschrieben. Typprüfung und Testlauf dafür stehen aus.
 - Der Rechenstand wird wie bei RECH-01 nicht im Projekt gespeichert, sondern aus den gespeicherten Angaben neu gebildet.
 - Die fachliche Gegenprobe durch eine Person steht aus. Eine Freigabe ist nicht erteilt.

@@ -1,6 +1,6 @@
 # REG-03 · Versickerung
 
-Stand vom 25. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldet für diesen Stand keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen.
+Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen.
 
 ## Umfang
 
@@ -63,6 +63,12 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung in Sc
 | kf oder Bemessungsfaktor fehlt | Alle Ergebnisse, die davon abhängen, bleiben offen. Eine Meldung nennt alle fehlenden Werte. |
 | Grundwasserstand fehlt | Nur der Abstand bleibt offen. |
 
+## KI-Agent
+
+Der Fachauftrag „Rückhaltung und Versickerung“ aus REG-02 bietet auch `versickerung`. Bodenkennwerte und Bemessungsfaktor müssen mit Quelle im Auftrag stehen. Der Agent setzt keine üblichen Werte ein. Wie er vorschlägt und was er nicht darf, steht im [Bericht zu REG-02](../REG-02/Rueckhaltung.md#ki-agent).
+
+Die Tests liegen in [`tests/agent.rs`](../../src/regenwasser/tests/agent.rs). `jede_operation_zur_versickerung` prüft je Vorgang Annahme mit Rücknahme, Ablehnung, fehlende Angabe und veralteten Modellstand. Es läuft kein Sprachmodell, die Antworten liefert der Test.
+
 ## Tests
 
 11 Tests in [`tests/versickerung.rs`](../../src/regenwasser/tests/versickerung.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf offen. Dazu kommt ein kleiner Test für Umlaute im Rechenweg.
@@ -86,3 +92,5 @@ Die Werte stammen aus einem getrennten Python-Skript. Eine zweite Rechnung in Sc
 ## Gemeinsame Dateien
 
 Keine Änderung über REG-02 hinaus.
+
+Für den KI-Agenten: [`src/agent/fachauftraege.rs`](../../src/agent/fachauftraege.rs) mit einer Zeile je neuem Fachauftrag, die Anzahl im Verzeichnistest und die Prüfhilfe `operation` in [`probe.rs`](../../src/agent/fachauftraege/probe.rs).

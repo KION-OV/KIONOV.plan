@@ -24,6 +24,9 @@ use crate::trinkwasser::block::{
 };
 use crate::trinkwasser::inhalt::kurz;
 
+mod fachauftrag; // KI-10
+pub(crate) use fachauftrag::FACHAUFTRAG;
+
 const REGEL: (&str, &str) = (
     "KIONOV.plan Rückhaltung · Blockregen und gleichbleibender Drosselabfluss",
     "kionov.rueckhaltung.v1",

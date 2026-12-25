@@ -166,3 +166,69 @@ pub(crate) fn ablauf<T: PartialEq>(p: &mut Plan, fall: &Fall<T>) -> Vorschau {
     assert_eq!(karten(p), 1);
     vorschau
 }
+
+/// Spielt eine Operation auf jedem Weg durch: unvollständig, abgelehnt,
+/// veraltet und angenommen mit Rücknahme. `luecke` ist derselbe Auftrag ohne
+/// eine nötige Angabe und der Text, der sie nennt. Danach ist alles wie zuvor.
+pub(crate) fn operation<T: PartialEq>(
+    p: &mut Plan,
+    f: &'static Fachauftrag,
+    gut: &Value,
+    luecke: Option<(Value, &str)>,
+    stand: fn(&Plan) -> T,
+) -> Vorschau {
+    let c = Context::default();
+    let vorher = stand(p);
+    let revision = p.revision.current();
+    let unveraendert = |p: &Plan| stand(p) == vorher && p.revision.current() == revision;
+    let vorlegen = |p: &mut Plan, auftrag: &Value| {
+        p.prompt = antwort(f, auftrag);
+        p.agent_senden(&c);
+    };
+    let offen = |p: &Plan| {
+        let text = &p.rahmen.agent.verlauf.last().expect("Eintrag").text;
+        let zustand = letzte_karte(p).map(|k| k.zustand);
+        assert_eq!(zustand, Some(Zustand::Offen), "{gut}: {text}");
+    };
+    p.fach_waehlen(Some(f));
+
+    // Die fehlende Angabe wird benannt. Es entsteht kein Vorschlag.
+    if let Some((auftrag, fehlt)) = luecke {
+        vorlegen(p, &auftrag);
+        assert!(fehler(p).contains(fehlt), "{fehlt}: {}", fehler(p));
+        assert!(p.fach_uebernehmen().is_err());
+        assert!(unveraendert(p));
+    }
+
+    // Abgelehnt: Das Projekt bleibt, eine spätere Übernahme geht nicht.
+    vorlegen(p, gut);
+    offen(p);
+    assert!(unveraendert(p), "Ein Vorschlag ändert nichts");
+    p.fach_verwerfen();
+    assert_eq!(letzte_karte(p).unwrap().zustand, Zustand::Abgelehnt);
+    assert!(p.fach_uebernehmen().is_err());
+    assert!(unveraendert(p));
+
+    // Veraltet: Jemand hat nach der Vorschau weitergezeichnet.
+    vorlegen(p, gut);
+    offen(p);
+    weiterzeichnen(p);
+    assert!(p.fach_uebernehmen().unwrap_err().contains("veraltet"));
+    assert!(stand(p) == vorher);
+    p.fach_verwerfen();
+    p.history(false);
+    assert!(unveraendert(p));
+
+    // Angenommen: genau ein Schritt, der sich zurücknehmen lässt.
+    vorlegen(p, gut);
+    offen(p);
+    let vorschau = (f.vorschau)(p, &gut.to_string()).unwrap();
+    let schritte = p.back.len();
+    p.fach_uebernehmen().unwrap();
+    assert!(stand(p) != vorher, "{gut}");
+    assert_eq!(p.back.len(), schritte + 1);
+    assert_eq!(letzte_karte(p).unwrap().zustand, Zustand::Angenommen);
+    p.fach_zuruecknehmen().unwrap();
+    assert!(unveraendert(p), "Die Rücknahme stellt den Stand wieder her");
+    vorschau
+}

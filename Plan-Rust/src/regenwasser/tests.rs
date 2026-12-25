@@ -7,6 +7,7 @@ use crate::baukoerper::dach::{Ablauf, Dach, Form, Kante, Teil, FLACH, TYPEN};
 use crate::detail::Book;
 use crate::rechnung::{Rechenstand, Zustand};
 
+mod agent; // KI-10
 mod bedienung;
 mod grenzfall;
 mod speicher; // REG-02

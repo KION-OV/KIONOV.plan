@@ -1,6 +1,6 @@
 # SAN-04 · Schmutzwasser
 
-Stand vom 24. Dezember 2026. **Typprüfung bestanden, Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `c2172ad` keinen Fehler. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
+Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
 
 ## Umfang
 
@@ -47,6 +47,18 @@ Prüfnetz: Kanal, Sammelleitung mit zwei Strecken von je 4 m, Falleitung, WC, Wa
 
 **Grenzfälle:** Zufluss mit genau 90° und mit 135°, 2 l/s in einem zu kleinen Rohr, Leitung mit Gegengefälle, Abfluss null, Gegenstand ohne Anschlusswert.
 
+## KI-Agent
+
+Der Fachauftrag „Schmutzwasser“ in [`src/abwasser/fachauftrag.rs`](../../src/abwasser/fachauftrag.rs) bietet `vorgaben`, `strecke`, `gegenstand` und `aufraeumen`, dazu `hoehen` aus SAN-05.
+
+Der Agent schlägt nur vor. Die Karte zeigt jede geänderte Angabe mit altem und neuem Wert samt Quelle, die Folgen und was danach noch offen ist. Ins Projekt kommt der Vorschlag erst, wenn eine Person ihn annimmt, als ein Schritt mit Strg+Z. Hat sich das Modell inzwischen geändert, gilt der Vorschlag als veraltet. Eine Freigabe kann der Agent nicht erteilen, dafür gibt es keinen Vorgang.
+
+Fehlt ein Wert oder seine Quelle, nennt die Meldung die Angabe beim Namen, und es entsteht kein Vorschlag. Quellen bleiben auf dem Rechner. Aus dem Projekt gehen nur Kennungen, Namen aus dem Modell, eingetragene Zahlen und die Liste der offenen Angaben an das Sprachmodell.
+
+Die Fachoperation ersetzt einen Block immer ganz. Würde der Agent sie unmittelbar füllen, ginge alles verloren, was er nicht erwähnt. Er nennt deshalb nur die Änderungen. [`block/auftrag.rs`](../../src/trinkwasser/block/auftrag.rs) führt sie mit dem Bestand zusammen und ruft danach denselben Vorgang auf wie die Bedienung. Gerechnet wird mit denselben Verfahren.
+
+Die Tests liegen in [`tests/agent.rs`](../../src/abwasser/tests/agent.rs). `jede_operation_zum_schmutzwasser` prüft je Vorgang Annahme mit Rücknahme, Ablehnung, fehlende Angabe und veralteten Modellstand. Es läuft kein Sprachmodell, die Antworten liefert der Test.
+
 ## Tests
 
 16 Tests geschrieben, Lauf offen. Sie liegen in [`src/abwasser/tests.rs`](../../src/abwasser/tests.rs) und decken Handrechnung, Referenz, Grenzfälle, Anschlussrichtung, Lüftung, fehlende Angaben, Ringe, Veralten nach einer Netzänderung, alte Projekte, Speichern und Laden, Rücknahme sowie Bedienung mit Klicks bei drei Fenstergrößen ab.
@@ -64,9 +76,10 @@ Prüfnetz: Kanal, Sammelleitung mit zwei Strecken von je 4 m, Falleitung, WC, Wa
 - Ein Bogen wird nicht als Anschluss geprüft. Der Winkel zählt nur an einem Zusammenfluss.
 - Rückstau und Ablagerung über längere Zeit sind nicht abgebildet.
 - Hebeanlagen gehen nur mit ihrem eingetragenen Pumpenabfluss ein.
-- Der Agent kann die neuen Vorgänge noch nicht als Fachauftrag anlegen.
 - Alle Ergebnisse sind eine Vorbemessung, bis eine Fachperson sie freigibt.
 
 ## Gemeinsame Dateien
 
 Neues Buchfeld `abwasser` und neuer Befehl „Schmutzwasser“. Geändert sind je wenige Zeilen in `src/main.rs`, `src/app.rs`, `src/bedienung.rs`, `src/dateien.rs`, `src/detail.rs`, `src/einstieg.rs`, `src/flaeche.rs`, `src/journal/ausstattung.rs`, `src/fachmodelle.rs` und `src/netze/fachmodell.rs`. In `src/netze/trinkwasser.rs` liest dieselbe Funktion jetzt auch das Gewerk Abwasser. `src/netze.rs` ist unverändert.
+
+Für den KI-Agenten: [`src/agent/fachauftraege.rs`](../../src/agent/fachauftraege.rs) mit einer Zeile je neuem Fachauftrag, die Anzahl im Verzeichnistest und die Prüfhilfe `operation` in [`probe.rs`](../../src/agent/fachauftraege/probe.rs).
