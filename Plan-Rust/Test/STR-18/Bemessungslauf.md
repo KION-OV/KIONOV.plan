@@ -1,8 +1,8 @@
 # STR-18 · Bemessungslauf über alle tragenden Bauteile
 
-Stand 24. Dezember 2026 · Paket STR-18 · nur synthetische Daten
+Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
-**Prüfstand:** Typprüfung von `tragwerk` samt Tests am 24. Dezember 2026 ohne Fehler und Warnungen. Die Tests sind geschrieben und noch nicht gelaufen, das übernimmt die Koordination. Die Oberfläche wurde nicht am Bildschirm geprüft.
+**Prüfstand:** Typprüfung von `tragwerk` samt Tests am 25. Dezember 2026 ohne Fehler und Warnungen. Die Tests sind geschrieben und noch nicht gelaufen, das übernimmt die Koordination. Die Oberfläche wurde nicht am Bildschirm geprüft.
 
 **Auf diesem Zweig schlägt der Lauf noch nichts vor.** Die Suchen für Beton, Holz, Stahl, Mauerwerk und Gründung kommen aus STR-07 und STR-08. Bis dahin steht jedes tragende Bauteil als „Offen · Kein Fach ist zuständig“ in der Übersicht. Die Tests verwenden erfundene Suchen.
 
@@ -11,6 +11,7 @@ Stand 24. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 1. Im Nachweisplan „Alle tragenden Bauteile bemessen“ wählen. Dafür braucht es ein bestätigtes und gerechnetes Gesamtmodell.
 2. Der Lauf fragt im Hintergrund für jedes tragende Bauteil alle Fächer. Durchlauf und Bauteil werden angezeigt, Abbrechen ist jederzeit möglich.
 3. Annehmbare Vorschläge setzt er in einer Kopie ein, rechnet das Gebäude neu und sucht erneut. Das wiederholt er, bis sich kein Maß mehr ändert, höchstens 8 Mal. Modell und Fachstand bleiben dabei unverändert.
+   Nennt ein Fach in einem späteren Durchlauf einen anderen Nachweis, etwa nach dem Stab den Anschluss, bleiben beide Ergebnisse im Bericht. Das frühere trägt den Hinweis „aus Durchlauf 1“ und ist nach der Neuberechnung erneut zu prüfen.
 4. Die Übersicht ist die vorhandene Bauteilliste. Je Bauteil kommen Nachweis, Maß vorher und nachher, Ausnutzung, maßgebender Fall, Status und offene Angaben dazu. Die Filter heißen Alle, Offen, Überschritten und Vorschlag.
 5. Vorschläge einzeln oder gesammelt prüfen. Die Vorschau zeigt Maße, Änderungsauftrag, Facheingaben und Hinweise. Erst „Vorschläge annehmen“ ändert etwas.
 6. Danach ist der Gesamtlauf veraltet: Modell bestätigen, rechnen und den Bemessungslauf wiederholen. „Rückgängig“ nimmt eine Annahme in einem Schritt zurück, auch eine gesammelte.
@@ -50,6 +51,7 @@ Ein nicht annehmbares Bauteil sperrt eine Sammelannahme ganz. Es gibt keine halb
 - **PLAN führt den Änderungsauftrag noch nicht aus.** Es fehlt der Schritt, der die Maße im Modell ändert und danach den Abgleich aus STR-13 anstößt. Bis dahin muss man sie in PLAN von Hand ändern.
 - Flächenbewehrung (Nachweis 34) und weitere Nachweise ohne Platz in `fachbuch.rs` lassen sich nicht in den Fachstand übernehmen. Ihre Maße sind annehmbar, die übrigen Angaben nennt die Vorschau zum Eintragen von Hand.
 - Schichtaufbauten und Grundrissmaße, etwa die Länge eines Fundaments, ändert der Lauf nicht.
+- Der Lauf endet, sobald sich kein Maß mehr ändert. Liefert ein Fach je Durchlauf nur einen Nachweis, können weitere Details erst beim nächsten Bemessungslauf erscheinen.
 - Die Zwischenläufe rechnen ohne feineres Kontrollnetz. Es läuft erst beim nächsten bestätigten Gesamtlauf wieder mit.
 - Die Rechenzeit großer Gebäude ist nicht gemessen. Jeder Durchlauf enthält eine vollständige Gebäuderechnung.
 - Der Lauf prüft nicht, ob eine Suche fachlich richtig ist. Es gibt keine fachliche Freigabe, die unabhängige Gegenprobe ist offen.
@@ -59,7 +61,7 @@ Ein nicht annehmbares Bauteil sperrt eine Sammelannahme ganz. Es gibt keine halb
 | Datei | Inhalt |
 | --- | --- |
 | `bemessung/verlauf.rs` | Schreibweise von Maßen, Ruhe, Wechsel, Eingriff von Hand |
-| `bemessung/probe.rs` | Zuständigkeit, Sperren, Annahme einzeln und gesammelt, veralteter Lauf, Wechsel, Obergrenze, Abbruch, Änderungsauftrag, Speichern und Lesen, Zusagen, Profilwechsel mit wirklichem Gebäudelauf |
+| `bemessung/probe.rs` | Zuständigkeit, Sperren, Annahme einzeln und gesammelt, veralteter Lauf, Wechsel, Obergrenze, Abbruch, wechselnder Nachweis, mehrere Anschlüsse eines Bauteils, Änderungsauftrag, Speichern und Lesen, Zusagen, Profilwechsel mit wirklichem Gebäudelauf |
 | `bemessung/lauf.rs` | Verwerfen beendet den Hintergrundlauf |
 | `nachweisplan/bemessung.rs` | Bedientest vom Start über Filter, Sprung und Vorschau bis zur Annahme |
 | `app.rs` | Gesammelte Annahme und Rücknahme als ein Schritt |

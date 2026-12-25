@@ -119,6 +119,25 @@ pub(crate) fn titel(nr: usize) -> &'static str {
 pub(crate) fn bekannt(nr: usize) -> bool {
     form(nr).is_some()
 }
+/// Tritt der neue Vorschlag ganz an die Stelle des alten? Bei Anschlüssen nur,
+/// wenn er alle alten nennt, denn die Annahme ergänzt sie einzeln.
+pub(super) fn ersetzt(neu: &Vorschlag, alt: &Vorschlag) -> bool {
+    if neu.nachweis != alt.nachweis {
+        return false;
+    }
+    match form(alt.nachweis) {
+        Some(Form::Karte(_)) => alt.eingabe.as_object().is_none_or(|a| {
+            a.keys()
+                .all(|k| k == "koerper" || neu.eingabe.get(k).is_some())
+        }),
+        Some(_) => true,
+        None => alt
+            .angaben
+            .iter()
+            .filter(|a| !a.im_modell)
+            .all(|a| neu.angaben.iter().any(|n| n.name == a.name)),
+    }
+}
 fn gehoert(wert: &Value, id: &str) -> bool {
     wert.as_str().is_some_and(|w| {
         w == id
@@ -236,7 +255,12 @@ impl Fachbuch {
             bereinigen(n, alt.iter().find(|(a, _)| a == k).map(|(_, e)| e));
         }
         let alt: Vec<_> = alt.into_iter().map(|(k, e)| (k, ohne_bindung(e))).collect();
-        Ok(!neu.is_empty() && neu == alt)
+        // Weitere Anschlüsse desselben Bauteils bleiben bei der Annahme stehen.
+        let gleich = match form {
+            Form::Karte(_) => neu.iter().all(|e| alt.contains(e)),
+            _ => neu == alt,
+        };
+        Ok(!neu.is_empty() && gleich)
     }
     /// Lässt sich die Eingabe übernehmen? Der gesammelte Stand bleibt gleich.
     pub fn pruefen(&mut self, s: &Stand, v: &Vorschlag) -> R<()> {

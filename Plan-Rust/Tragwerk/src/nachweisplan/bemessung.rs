@@ -98,6 +98,9 @@ fn zeile(e: &Eintrag) -> String {
     if let Some((fall, _)) = &v.massgebend {
         t.push(fall.clone());
     }
+    if let Some(n) = e.aus {
+        t.push(format!("aus Durchlauf {n}"));
+    }
     t.push(e.lage.text().into());
     let mut t = t.join(" · ");
     if let Some(x) = v.offen.first() {
@@ -460,6 +463,9 @@ impl Bemessung {
                                 ziel = Some(Ziel::Fall(n));
                             }
                         }
+                    }
+                    if let Some(n) = x.aus {
+                        ui.small(format!("Aus Durchlauf {n}. Mit den letzten Schnittgrößen nicht erneut ausgegeben."));
                     }
                     if v.geprueft > 0 {
                         ui.small(format!("{} Kandidaten geprüft", v.geprueft));

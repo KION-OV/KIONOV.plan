@@ -6,7 +6,7 @@ use super::{
     annahme, fachbuch,
     fachbuch::Fachbuch,
     verlauf::{Schritt, Verlauf, Wechsel},
-    Auftrag, Fach, Suche, Vorschlag,
+    Angabe, Auftrag, Fach, Suche, Vorschlag,
 };
 use crate::{
     bilanz::Rolle,
@@ -63,6 +63,8 @@ pub(crate) struct Eintrag {
     /// `None`, wenn kein Fach zuständig ist.
     pub fach: Option<Fach>,
     pub lage: Lage,
+    /// Durchlauf, falls ein späterer diesen Nachweis nicht mehr nennt.
+    pub aus: Option<usize>,
     pub vorschlag: Vorschlag,
 }
 impl Eintrag {
@@ -70,6 +72,7 @@ impl Eintrag {
         Self {
             fach,
             lage: Lage::Offen,
+            aus: None,
             vorschlag: Vorschlag::offen(t, nr, grund),
         }
     }
@@ -230,6 +233,7 @@ fn einordnen(
     Eintrag {
         fach: Some(fach),
         lage,
+        aus: None,
         vorschlag: v,
     }
 }
@@ -322,7 +326,7 @@ pub(super) fn suchen(
 fn brauchbar(teile: &Teile) -> impl Iterator<Item = &Vorschlag> {
     teile
         .values()
-        .filter(|v| !v.iter().any(|e| e.lage.blockiert()))
+        .filter(|v| frei(v))
         .flatten()
         .map(|e| &e.vorschlag)
 }
@@ -335,13 +339,72 @@ fn uebernehmen(s: &mut Stand, teile: &Teile) -> R<()> {
     buch.schreiben(s)
 }
 
-/// Bauteil, Nachweis und Angabe mit dem Wert vor dem ersten Durchlauf.
-type Anfang = BTreeMap<(String, usize, String), String>;
+/// Legt neue Einträge auf die früheren eines Bauteils. Ein Fach darf je
+/// Durchlauf einen anderen Nachweis nennen, etwa erst den Stab und dann den
+/// Anschluss. Die Kopie enthält beide, also muss es auch die Annahme.
+/// Modellmaße stehen danach nur einmal im Stapel, mit dem letzten Wert.
+fn auflegen(stapel: &mut Vec<Eintrag>, mut neu: Vec<Eintrag>) {
+    for n in &mut neu {
+        profilwerte(stapel, &mut n.vorschlag);
+    }
+    stapel.retain(|a| {
+        !neu.iter()
+            .any(|n| fachbuch::ersetzt(&n.vorschlag, &a.vorschlag))
+    });
+    for a in stapel.iter_mut() {
+        a.vorschlag.angaben.retain(|x| {
+            !x.im_modell
+                || !neu
+                    .iter()
+                    .flat_map(|n| &n.vorschlag.angaben)
+                    .any(|y| y.im_modell && y.name == x.name)
+        });
+    }
+    stapel.extend(neu);
+}
+fn profil(v: &Vorschlag) -> Option<String> {
+    v.angaben
+        .iter()
+        .find(|a| a.im_modell && a.name == "Profil")
+        .map(Angabe::neu_text)
+}
+/// Bleibt ein neues Profil im nächsten Durchlauf gleich, nennt das Fach seine
+/// Querschnittswerte nicht noch einmal. Die Annahme braucht sie trotzdem.
+fn profilwerte(stapel: &[Eintrag], v: &mut Vorschlag) {
+    let Some(p) = profil(v).filter(|_| v.eingabe.get("koerper").is_none()) else {
+        return;
+    };
+    let werte = stapel
+        .iter()
+        .rev()
+        .map(|e| &e.vorschlag)
+        .filter(|a| profil(a).as_ref() == Some(&p))
+        .find_map(|a| a.eingabe.get("koerper"));
+    if let Some(k) = werte {
+        if v.eingabe.is_null() || v.eingabe.is_object() {
+            v.eingabe["koerper"] = k.clone();
+        }
+    }
+}
+fn frei(v: &[Eintrag]) -> bool {
+    !v.iter().any(|e| e.lage.blockiert())
+}
+
+/// Bauteil und Angabe mit dem Wert vor dem ersten Durchlauf. Ein Modellmaß
+/// ist für alle Nachweise dasselbe, sonst zählt der Nachweis mit.
+type Anfang = BTreeMap<(String, Option<usize>, String), String>;
+fn schluessel(v: &Vorschlag, a: &Angabe) -> (String, Option<usize>, String) {
+    (
+        v.bauteil.clone(),
+        (!a.im_modell).then_some(v.nachweis),
+        a.name.clone(),
+    )
+}
 fn merken(anfang: &mut Anfang, teile: &Teile) {
     for v in teile.values().flatten().map(|e| &e.vorschlag) {
         for a in &v.angaben {
             anfang
-                .entry((v.bauteil.clone(), v.nachweis, a.name.clone()))
+                .entry(schluessel(v, a))
                 .or_insert_with(|| a.vorher.clone());
         }
     }
@@ -355,11 +418,12 @@ fn zurueckfuehren(
 ) {
     let mut buch = Fachbuch::default();
     for (id, v) in teile {
-        let blockiert = v.iter().any(|e| e.lage.blockiert());
+        let blockiert = !frei(v);
         for e in v.iter_mut() {
-            for a in &mut e.vorschlag.angaben {
-                if let Some(x) = anfang.get(&(id.clone(), e.vorschlag.nachweis, a.name.clone())) {
-                    a.vorher = x.clone();
+            for i in 0..e.vorschlag.angaben.len() {
+                let key = schluessel(&e.vorschlag, &e.vorschlag.angaben[i]);
+                if let Some(x) = anfang.get(&key) {
+                    e.vorschlag.angaben[i].vorher = x.clone();
                 }
             }
             if !e.lage.blockiert() {
@@ -370,6 +434,8 @@ fn zurueckfuehren(
                 }
             }
         }
+        // Was am Ende doch wie vorher ist, braucht keine eigene Zeile.
+        v.retain(|e| e.aus.is_none() || e.lage != Lage::Unveraendert);
         if let Some(m) = geaendert.get(id).filter(|_| blockiert) {
             let text = m.iter().cloned().collect::<Vec<_>>().join(", ");
             if let Some(e) = v.iter_mut().find(|e| e.lage.blockiert()) {
@@ -403,6 +469,7 @@ pub(super) fn schleife(
     let mut anfang = Anfang::new();
     let mut geaendert: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut erste: Option<(Teile, Verlauf)> = None;
+    let mut stapel = Teile::new();
     let mut nr = 1;
     let (ausgang, mut teile) = loop {
         fort.durchlauf.store(nr, Ordering::Relaxed);
@@ -456,6 +523,11 @@ pub(super) fn schleife(
         if stop.load(Ordering::Relaxed) {
             return Err(ABBRUCH.into());
         }
+        for (id, v) in teile.iter().filter(|(_, v)| frei(v)) {
+            let mut v = v.clone();
+            v.iter_mut().for_each(|e| e.aus = Some(nr));
+            auflegen(stapel.entry(id.clone()).or_default(), v);
+        }
         erste.get_or_insert_with(|| (teile, verlauf.clone()));
         match neu {
             Ok((a, b)) => (m, l) = (a, b),
@@ -464,11 +536,18 @@ pub(super) fn schleife(
                 let (t, v) = erste.take().ok_or("Durchlauf fehlt.")?;
                 verlauf = v;
                 geaendert.clear();
+                stapel.clear();
                 break (Ausgang::Rechenfehler(x), t);
             }
         }
         nr += 1;
     };
+    for (id, v) in teile.iter_mut().filter(|(_, v)| frei(v)) {
+        if let Some(mut alt) = stapel.remove(id) {
+            auflegen(&mut alt, std::mem::take(v));
+            *v = alt;
+        }
+    }
     zurueckfuehren(start, &mut teile, &anfang, &geaendert);
     Ok(Bericht {
         basis,

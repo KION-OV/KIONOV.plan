@@ -554,3 +554,138 @@ fn profilwechsel_mit_wirklichem_gebaeudelauf() {
     assert_eq!(e["bestaetigt"], "");
     assert_eq!(f.fach.len(), 1);
 }
+
+fn mit_stahl(p: &Plan, namen: &[&str]) -> Stand {
+    let mut s = modell(p, namen);
+    let alt = crate::stahlbau::tests::beispiel("DE").1.stahlbau["ST-01"].clone();
+    s.stahlbau.insert("S-1".into(), alt);
+    s
+}
+fn mauer(t: &Körper) -> Vorschlag {
+    use crate::mauerwerk::{Eingabe, Wand};
+    let e = Eingabe {
+        norm: "Synthetisch".into(),
+        waende: vec![Wand {
+            id: t.id.clone(),
+            objekt: t.id.clone(),
+            t: 0.24,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    Vorschlag {
+        nachweis: 13,
+        eingabe: serde_json::to_value(e).unwrap(),
+        ..breite(t, t.b * 1000.)
+    }
+}
+/// Erst der Querschnitt mit Nachweis 6, danach ein anderer Nachweis.
+fn erst_mass_dann_detail(a: &Auftrag, t: &Körper) -> Fund {
+    if t.b < 0.1 {
+        return Ok(Some(mauer(t)));
+    }
+    let mut wert = serde_json::to_value(&a.stand.stahlbau[&t.id]).unwrap();
+    wert["quelle"] = json!("Synthetische Eingabe zum kleineren Querschnitt");
+    Ok(Some(Vorschlag {
+        nachweis: 6,
+        eingabe: wert,
+        ..breite(t, 80.)
+    }))
+}
+/// Erst ein Detail ohne neues Maß, danach nur noch der passende Querschnitt.
+fn erst_detail_dann_mass(a: &Auftrag, t: &Körper) -> Fund {
+    Ok(Some(match (t.id.as_str(), &a.stand.mauerwerk) {
+        ("S-1", None) => mauer(t),
+        ("S-1", Some(_)) => breite(t, 200.),
+        _ => breite(t, 240.),
+    }))
+}
+const ERST_MASS: Faecher = &[(Fach::Holz, erst_mass_dann_detail)];
+const ERST_DETAIL: Faecher = &[(Fach::Holz, erst_detail_dann_mass)];
+
+#[test]
+fn wechselnder_nachweis_verliert_weder_mass_noch_eingabe() {
+    let p = Plan::neu();
+    let s = mit_stahl(&p, &["S-1"]);
+    let b = laufen(&p, &s, ERST_MASS);
+    assert_eq!((b.ausgang.clone(), b.durchlaeufe), (Ausgang::Ruhe, 2));
+    let v = &b.teile["S-1"];
+    assert_eq!(
+        v.iter()
+            .map(|e| (e.vorschlag.nachweis, e.aus))
+            .collect::<Vec<_>>(),
+        [(6, Some(1)), (13, None)]
+    );
+    // Das Maß steht einmal da und geht vom wirklichen Modell aus.
+    assert!(v[0].vorschlag.angaben.is_empty());
+    let a = &v[1].vorschlag.angaben[0];
+    assert_eq!((a.vorher.as_str(), a.nachher.as_str()), ("200", "80"));
+    let f = annehmen(&p, &s, &b, &ids(&["S-1"])).unwrap();
+    assert_eq!(f.stand.system.teile[0].b, 0.08);
+    assert_eq!((f.masse.len(), f.fach.len()), (1, 2));
+    assert!(f.hinweise.iter().any(|x| x.contains("aus Durchlauf 1")));
+    let e = serde_json::to_value(&f.stand.stahlbau["S-1"]).unwrap();
+    assert_eq!(
+        e["quelle"],
+        "Synthetische Eingabe zum kleineren Querschnitt"
+    );
+    assert_eq!(f.stand.mauerwerk.unwrap().waende[0].t, 0.24);
+}
+
+#[test]
+fn detail_aus_frueherem_durchlauf_bleibt_im_bericht() {
+    let p = Plan::neu();
+    let s = modell(&p, &["S-1", "S-2"]);
+    let b = laufen(&p, &s, ERST_DETAIL);
+    assert_eq!((b.ausgang.clone(), b.durchlaeufe), (Ausgang::Ruhe, 2));
+    let v = &b.teile["S-1"];
+    assert_eq!((v[0].vorschlag.nachweis, v[0].aus), (13, Some(1)));
+    assert_eq!(v[0].lage, Lage::Vorschlag);
+    assert_eq!(v[1].lage, Lage::Unveraendert);
+    // „S-2“ nennt zweimal denselben Nachweis. Es zählt nur der letzte.
+    assert_eq!(b.teile["S-2"].len(), 1);
+    let f = annehmen(&p, &s, &b, &ids(&["S-1"])).unwrap();
+    assert_eq!(f.stand.mauerwerk.unwrap().waende[0].objekt, "S-1");
+    assert_eq!(f.stand.system.teile[0].b, 0.2);
+}
+
+/// Nennt die Querschnittswerte nur, solange das Profil neu ist.
+fn profil_nur_beim_wechsel(a: &Auftrag, t: &Körper) -> Fund {
+    let mut v = profilwechsel(a, t)?;
+    if let Some(v) = &mut v {
+        if t.stahlprofil == Some(Profil::heb200()) {
+            v.eingabe.as_object_mut().unwrap().remove("koerper");
+        }
+    }
+    Ok(v)
+}
+#[test]
+fn neues_profil_behaelt_seine_werte_bis_zur_annahme() {
+    let (p, s) = drei_traeger();
+    let b = laufen(&p, &s, &[(Fach::Stahl, profil_nur_beim_wechsel)]);
+    assert_eq!((b.ausgang.clone(), b.durchlaeufe), (Ausgang::Ruhe, 2));
+    assert_eq!(b.teile["ST-01"].len(), 1);
+    let f = annehmen(&p, &s, &b, &ids(&["ST-01"])).unwrap();
+    assert_eq!(f.stand.system.teile[0].stahlprofil, Some(Profil::heb200()));
+}
+
+#[test]
+fn ein_vorschlag_je_anschluss_laesst_die_anderen_stehen() {
+    let karte = |namen: &[&str]| {
+        let mut e = serde_json::to_value(crate::holzanschluss::Eingabe::default()).unwrap();
+        e["bauteil"] = json!("S-1");
+        let o = namen.iter().map(|n| ((*n).to_owned(), e.clone()));
+        eingabe("S-1", 11, serde_json::Value::Object(o.collect()))
+    };
+    let s = Stand::default();
+    let s = uebernommen(&s, &karte(&["Anfang"])).unwrap();
+    let s = uebernommen(&s, &karte(&["Ende"])).unwrap();
+    assert_eq!(s.holzanschluss.len(), 2);
+    let enthaelt = |v: &Vorschlag| Fachbuch::default().enthaelt(&s, v).unwrap();
+    assert!(enthaelt(&karte(&["Ende"])));
+    assert!(!enthaelt(&karte(&["Ende", "Mitte"])));
+    // Erst wenn der neue Vorschlag beide Enden nennt, ersetzt er den alten.
+    let beide = karte(&["Anfang", "Ende"]);
+    assert!(!super::fachbuch::ersetzt(&karte(&["Ende"]), &beide));
+    assert!(super::fachbuch::ersetzt(&beide, &karte(&["Ende"])));
+}

@@ -342,16 +342,18 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
         }
         let an_plan = !p.lokal() && p.index(id).is_some();
         let mut belege = vec![];
-        for v in b.teile[id]
-            .iter()
-            .filter(|e| e.lage == Lage::Vorschlag)
-            .map(|e| &e.vorschlag)
-        {
+        for e in b.teile[id].iter().filter(|e| e.lage == Lage::Vorschlag) {
+            let v = &e.vorschlag;
             masse_setzen(&mut probe, v)?;
             if !an_plan {
                 masse_setzen(&mut neu.system, v)?;
             }
             let titel = fachbuch::titel(v.nachweis);
+            if let Some(n) = e.aus {
+                f.hinweise.push(format!(
+                    "{id} · {titel} stammt aus Durchlauf {n}. Nach der Neuberechnung erneut prüfen."
+                ));
+            }
             for a in v.angaben.iter().filter(|a| a.im_modell && a.geaendert()) {
                 let x = Aenderung {
                     bauteil: id.clone(),
