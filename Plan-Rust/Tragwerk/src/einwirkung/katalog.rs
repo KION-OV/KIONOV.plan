@@ -266,6 +266,11 @@ pub(crate) fn liste(de: bool) -> Vec<Zeile> {
     );
     out
 }
+/// Katalogzeilen, die als Nutzlast nach EN 1991-1-1 gelten. „Q“ fasst andere
+/// veränderliche Lasten zusammen, dort entscheidet die Eingabe.
+pub(crate) fn nutzlast(code: &str) -> bool {
+    !matches!(code, "" | "G" | "W" | "S" | "T" | "Q")
+}
 pub(super) fn psi(k: &str, hoehe: Option<f64>) -> R<[f64; 3]> {
     Ok(match k {
         "A" | "B" | "G" => [0.7, 0.5, 0.3],
