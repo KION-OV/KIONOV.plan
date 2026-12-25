@@ -12,8 +12,6 @@ mod baugrund;
 mod betonbrand;
 mod betontraeger;
 mod kaltprofil;
-// Geometrie und Lastbilder werden mitgebaut. Die Übergabe in das Lastmodell
-// ist noch unvollständig und bleibt getrennt vom produktiven Solver.
 mod bauwerkslauf;
 // Bis STR-18 den Lauf anschließt, ruft noch niemand die Schnittstelle auf.
 #[allow(dead_code)]
@@ -28,6 +26,8 @@ mod druckglied;
 mod einwirkung;
 mod entwurf;
 mod erdbeben;
+// Der Lastansatz übernimmt die Lastbilder. Paket, Rechenweg und die Kanäle für
+// Öffnung und Giebel aus KIONOV.struct sind noch ohne Aufrufer.
 #[allow(dead_code)]
 mod gebaeudelasten;
 mod linienlager;
@@ -49,6 +49,7 @@ mod knicklast;
 mod kplan;
 mod kurve;
 mod last;
+mod lastansatz;
 mod lastmanager;
 mod lastmodelle;
 mod mauerwerk;

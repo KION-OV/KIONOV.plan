@@ -247,6 +247,22 @@ fn wandmass(t: &Bauteil, o: &Bauteil) -> R<(f64, f64, f64)> {
     }
     Ok((a.min(b), a.max(b), z))
 }
+/// Eigenlast einer nichttragenden Wand für den Lastansatz.
+pub(crate) fn trennwand(
+    p: &Plan,
+    t: &Bauteil,
+    wichte: f64,
+    fall: &str,
+    ziel: &str,
+    z: f64,
+) -> R<Vec<Last>> {
+    let a = Ansatz {
+        wichte,
+        fall_g: fall.into(),
+        ..Default::default()
+    };
+    fest(p, t, &a, ziel, z)
+}
 /// Erzeugt die Eigenlast einer fest eingebauten, nichttragenden Wand
 /// als abschnittsweise konstante Last auf der Rohplattenmitte.
 fn fest(p: &Plan, t: &Bauteil, a: &Ansatz, ziel: &str, z: f64) -> R<Vec<Last>> {

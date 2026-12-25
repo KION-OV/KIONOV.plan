@@ -5,6 +5,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 pub(crate) mod katalog;
+pub(crate) mod vorgabe;
 mod sicht;
 #[cfg(test)]
 mod test;

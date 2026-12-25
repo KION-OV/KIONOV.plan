@@ -124,7 +124,7 @@ pub(super) fn spruenge(e: &Eingabe, h: &Haus) -> R<Vec<Sprung>> {
     Ok(out)
 }
 
-fn standort(e: &Eingabe, w: &Daten) -> R<(f64, f64, f64)> {
+pub(super) fn standort(e: &Eingabe, w: &Daten) -> R<(f64, f64, f64)> {
     beleg(
         &w.beleg,
         &e.land,

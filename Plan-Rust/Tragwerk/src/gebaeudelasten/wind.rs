@@ -1,5 +1,5 @@
 use super::*;
-use geometrie::{dachfelder, innen, mitte, nah};
+use geometrie::{dachfelder, innen, laenge, mitte, nah, ort, teile};
 mod kennwerte;
 pub(super) const RICHTUNG: [&str; 4] = ["+X", "−X", "+Y", "−Y"];
 const CODE: [&str; 4] = ["XP", "XM", "YP", "YM"];
@@ -381,6 +381,7 @@ pub(super) fn bilder(e: &Eingabe, h: &Haus, w: &Daten) -> R<Vec<Bild>> {
                             flaeche: 0.,
                         })
                     })?;
+                    fassade(&mut bild, e, h, i, m, &mut q)?;
                     if !bild
                         .zonen
                         .iter()
@@ -417,4 +418,108 @@ pub(super) fn bilder(e: &Eingabe, h: &Haus, w: &Daten) -> R<Vec<Bild>> {
 }
 fn innenpunkt(p: XY, s: &Schnitt) -> bool {
     innen(p, &s.ring)
+}
+/// Fassadenfelder A bis E auf den tragenden Außenwänden unter einem Dach.
+/// Mehrere Geschosse derselben Wandlinie teilen sich die Fläche. Flächen ohne
+/// tragende Wand stehen in `Bild::luecken` und werden nirgends mitgerechnet.
+fn fassade(
+    bild: &mut Bild,
+    e: &Eingabe,
+    h: &Haus,
+    i: usize,
+    m: &Mass,
+    q: &mut Ansatzwind,
+) -> R<()> {
+    let d = &e.daecher[i];
+    let s = &h.schnitt[i];
+    for (k, kante) in s.kanten.iter().enumerate() {
+        let n = s.normal(k);
+        let waende: Vec<_> = h
+            .wand
+            .iter()
+            .filter(|w| w.a == kante.a && nah(w.ort_fest, kante.ort_fest) && w.z[0] < s.z - EPS)
+            .collect();
+        // Der Anbau verdeckt die gemeinsame Wand bis zu seinem Wandkopf.
+        let mut verdeckt = vec![];
+        for (_, o) in h.schnitt.iter().enumerate().filter(|(j, _)| *j != i) {
+            for (l, w) in o.kanten.iter().enumerate() {
+                let g = o.normal(l);
+                if w.a == kante.a
+                    && nah(w.ort_fest, kante.ort_fest)
+                    && g[0] * n[0] + g[1] * n[1] < -0.5
+                {
+                    verdeckt.push((w.u, o.z));
+                }
+            }
+        }
+        let mut us: Vec<f64> = verdeckt.iter().flat_map(|v| v.0).collect();
+        let mut zs: Vec<f64> = verdeckt.iter().map(|v| v.1).collect();
+        zs.extend(m.hoehen().iter().map(|z| h.boden + z));
+        if kante.a == m.a {
+            us.extend([0.2, 1.].map(|f| m.start + m.vorzeichen * f * m.e));
+        }
+        for w in &waende {
+            us.extend(w.u);
+            zs.extend(w.z);
+            for l in q.variante.lokal.iter().filter(|l| l.id == w.id) {
+                us.extend([l.von[0], l.bis[0]]);
+                zs.extend([l.von[1], l.bis[1]]);
+            }
+        }
+        for u in teile(kante.u[0], kante.u[1], us) {
+            for &z in &teile(h.boden, s.z, zs.iter().copied()) {
+                let p = [mitte(u), mitte(z)];
+                if verdeckt
+                    .iter()
+                    .any(|(v, oben)| p[0] > v[0] && p[0] < v[1] && p[1] < *oben)
+                {
+                    continue;
+                }
+                let mut treffer = waende
+                    .iter()
+                    .filter(|w| w.trifft(p[0]) && p[1] > w.z[0] && p[1] < w.z[1]);
+                let Some(w) = treffer.next() else {
+                    *bild.luecken.entry(d.id.clone()).or_default() += laenge(u) * laenge(z);
+                    continue;
+                };
+                if let Some(x) = treffer.next() {
+                    return Err(format!(
+                        "{} und {} belegen dieselbe Fassadenfläche.",
+                        w.id, x.id
+                    ));
+                }
+                let zone = m.wandzone(n, kante.ort(p[0]));
+                // EN 1991-1-4 Bild 7.4: Nur die Luvseite wird über die Höhe gestaffelt.
+                let ze = if zone == 3 {
+                    m.hoehen()
+                        .into_iter()
+                        .find(|x| p[1] - h.boden <= x + EPS)
+                        .unwrap_or(m.h)
+                } else {
+                    m.h
+                };
+                let (bereich, druck) = q.druck(d, &w.id, p, zone, ze, false)?;
+                let eck = |a: usize, b: usize| ort(kante.ort(u[a]), z[b]);
+                bild.ergaenzen(Feld {
+                    dach: d.id.clone(),
+                    bereich,
+                    bezug: w.id.clone(),
+                    ecken: [eck(0, 0), eck(1, 0), eck(1, 1), eck(0, 1)],
+                    werte: [druck.we - druck.wi; 2],
+                    richtung: [-n[0], -n[1], 0.],
+                    transfer: Kanal::Wand { id: w.id.clone() },
+                    aussen: Some(druck),
+                    flaeche: 0.,
+                })?;
+            }
+        }
+        // Zwischen Wandkopf und Dachfläche liegen Dachrand oder Giebeldreieck.
+        let first = (d.form.sattel() && d.form.achse() == kante.a).then_some(d.first);
+        for u in teile(kante.u[0], kante.u[1], first) {
+            let hoehe = |x: f64| d.hoehe(kante.ort(x)) - s.z;
+            *bild.luecken.entry(d.id.clone()).or_default() +=
+                laenge(u) * (hoehe(u[0]) + hoehe(u[1])) * 0.5;
+        }
+    }
+    Ok(())
 }
