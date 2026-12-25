@@ -65,6 +65,11 @@ fn grenze(v: &[P]) -> [f64; 4] {
 }
 impl Geometrie {
     pub fn neu(w: &Wand, t: &Körper, m: &Netz) -> R<Self> {
+        Self::neu_mit(w, t, m, t.b)
+    }
+    /// STR-07: Ein Kandidat hat eine andere Dicke als das gerechnete Netz.
+    /// `dicke_im_lauf` ist die Dicke, mit der die Schnittgrößen entstanden sind.
+    pub fn neu_mit(w: &Wand, t: &Körper, m: &Netz, dicke_im_lauf: f64) -> R<Self> {
         let quelle = *m.rahmen.get(&t.id).ok_or("Schalenbasis fehlt")?;
         let [u, v, n] = quelle;
         if n[2].abs() > EPS
@@ -107,7 +112,10 @@ impl Geometrie {
         let mut netto = 0.;
         let mut sum = 0.;
         for (index, (k, dicke, id)) in m.schalen.iter().enumerate().filter(|(_, r)| r.2 == t.id) {
-            if (*dicke - t.b).abs() > EPS || m.basis(index, id) != Some(&quelle) || k.len() != 3 {
+            if (*dicke - dicke_im_lauf).abs() > EPS
+                || m.basis(index, id) != Some(&quelle)
+                || k.len() != 3
+            {
                 return Err("Dreiecksschalen gleicher Dicke und Achsen erforderlich".into());
             }
             let mut dreieck = [[0.; 2]; 3];

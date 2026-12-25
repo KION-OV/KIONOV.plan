@@ -7,7 +7,8 @@ use crate::{
     system::{Lager, Last},
 };
 use std::collections::BTreeMap;
-fn probe(at: bool) -> (Plan, Stand) {
+// STR-07: auch für die Prüfung der Suche
+pub(super) fn probe(at: bool) -> (Plan, Stand) {
     let land = if at { "AT" } else { "DE" }.to_owned();
     let region = if at { "Tirol" } else { "Bayern" }.to_owned();
     let id = format!("struct-local-betontraeger-{land}");

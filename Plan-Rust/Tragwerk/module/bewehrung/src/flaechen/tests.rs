@@ -393,7 +393,7 @@ fn plattenverformung_uebergabe_und_ruecklesen() {
     }
 }
 
-fn beispiel() -> Feld {
+pub(super) fn beispiel() -> Feld {
     let mut f = Feld {
         id: "P-01".into(),
         land: "DE".into(),

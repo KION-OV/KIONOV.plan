@@ -60,6 +60,10 @@ struct Ursprung {
     feld: usize,
 }
 impl Vorgabe {
+    /// STR-07: Ist dieser Nachweis für das Bauteil vorgeschrieben?
+    pub(crate) fn verlangt(&self, nachweis: usize) -> bool {
+        self.fach == nachweis || self.pflicht.contains(&nachweis)
+    }
     fn key(&self, id: &str, basis: &str) -> String {
         let mut v = self.clone();
         v.bestaetigt.clear();
