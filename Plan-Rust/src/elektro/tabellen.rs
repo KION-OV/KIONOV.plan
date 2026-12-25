@@ -2,6 +2,7 @@
 //! Verbraucher mit Ort, Stromkreis und Quelle.
 use super::ansicht::{Auswahl, Editor};
 use super::rechnung::{kreis_schritt, verteiler_schritt, Bilanz};
+use super::schmal::{self, Stand};
 use super::*;
 use crate::app::{bold, txt, GUT, INK, RED, SUB, TEAL, WARNUNG};
 use eframe::egui::*;
@@ -23,6 +24,26 @@ pub(super) fn zahl(ui: &mut Ui, breite: f32, text: String, farbe: Color32) {
 }
 pub(super) fn watt(v: f64) -> String {
     format!("{} W", komma(v, 1))
+}
+
+/// Ob alle Eingaben belegt sind, mit den offenen Punkten als Erklärung.
+pub(super) fn bilanzstand(b: &Bilanz) -> Stand {
+    if b.geklaert() {
+        return Stand::neu("belegt", GUT);
+    }
+    let n: usize = b.luecken.iter().sum();
+    Stand {
+        hinweis: b.warnungen.join("\n"),
+        ..Stand::neu(format!("ungeklärt · {n}"), WARNUNG)
+    }
+}
+/// Quelle der Leistung eines Verbrauchers.
+pub(super) fn quellenstand(v: Option<&bestand::Verbraucher>, z: Option<&Zuordnung>) -> Stand {
+    match z.and_then(|z| z.leistung.as_ref()) {
+        Some(b) if v.and_then(|v| v.leistung) == Some(b.wert) => Stand::neu(b.text(), SUB),
+        Some(_) => Stand::neu("Beleg passt nicht mehr", WARNUNG),
+        None => Stand::neu("offen", WARNUNG),
+    }
 }
 
 fn bilanzzeile(ui: &mut Ui, b: Option<&Bilanz>, g: Option<&Beleg>) {
@@ -47,16 +68,10 @@ fn bilanzzeile(ui: &mut Ui, b: Option<&Bilanz>, g: Option<&Beleg>) {
         if b.luecken[2] > 0 { WARNUNG } else { SUB },
     );
     zahl(ui, 82., watt(b.summe), TEAL);
-    if b.geklaert() {
-        ui.label(txt("belegt").color(GUT));
-    } else {
-        let n: usize = b.luecken.iter().sum();
-        ui.label(txt(format!("ungeklärt · {n}")).color(WARNUNG))
-            .on_hover_text(b.warnungen.join("\n"));
-    }
+    bilanzstand(b).zeige(ui);
 }
 
-pub(super) fn verteilung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
+pub(super) fn verteilung(e: &Editor, ui: &mut Ui, schmal: bool) -> Option<Auswahl> {
     let mut wahl = None;
     if e.entwurf.verteiler.is_empty() {
         ui.label(bold("Noch keine Verteilung", 16.));
@@ -64,6 +79,9 @@ pub(super) fn verteilung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
             "Übernimm Zentralen und Gruppen aus dem Modell oder lege rechts einen Verteiler an.",
         ));
         return None;
+    }
+    if schmal {
+        return schmal::verteilung(e, ui);
     }
     Grid::new("elektro.verteilung")
         .striped(true)
@@ -133,17 +151,63 @@ pub(super) fn verteilung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
 }
 
 /// Alle Verbraucher des Modells und Zuordnungen, deren Objekt fehlt.
-pub(super) fn verbraucherliste(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
+pub(super) fn verbraucherliste(e: &Editor, ui: &mut Ui, schmal: bool) -> Option<Auswahl> {
     let mut wahl = None;
     let suche = e.suche.trim().to_lowercase();
-    let mut verdeckt = 0;
-    let mut gezeigt = 0;
     let schluessel: BTreeSet<&String> = e
         .modell
         .verbraucher
         .keys()
         .chain(e.entwurf.verbraucher.keys())
         .collect();
+    let mut treffer: Vec<_> = schluessel
+        .into_iter()
+        .map(|key| {
+            (
+                key,
+                e.modell.verbraucher.get(key),
+                e.entwurf.verbraucher.get(key),
+            )
+        })
+        .filter(|(_, v, z)| {
+            let name = v.map_or("Objekt fehlt", |v| v.name.as_str());
+            let ort = v.map_or_else(String::new, |v| v.ort());
+            suche.is_empty()
+                || format!("{name} {ort} {}", kreis_oder_offen(*z))
+                    .to_lowercase()
+                    .contains(&suche)
+        })
+        .collect();
+    let verdeckt = treffer.len().saturating_sub(ZEILEN);
+    treffer.truncate(ZEILEN);
+    if schmal {
+        wahl = schmal::verbraucher(e, ui, &treffer);
+    } else {
+        verbrauchertabelle(e, ui, &treffer, &mut wahl);
+    }
+    if treffer.is_empty() {
+        ui.label(txt(if suche.is_empty() {
+            "Im Modell gibt es noch keine Leuchten oder Verbraucher. Setze sie in der Technik oder im Leitungsnetz."
+        } else {
+            "Kein Treffer. Suche nach Name, Geschoss, Raum oder Stromkreis."
+        }));
+    }
+    if verdeckt > 0 {
+        ui.label(txt(format!(
+            "{verdeckt} weitere Verbraucher. Grenze die Liste mit dem Filter ein."
+        )));
+    }
+    wahl
+}
+fn kreis_oder_offen(z: Option<&Zuordnung>) -> String {
+    z.map_or_else(|| "offen".to_string(), |z| kreisname(z.kreis))
+}
+fn verbrauchertabelle(
+    e: &Editor,
+    ui: &mut Ui,
+    treffer: &[(&String, Option<&bestand::Verbraucher>, Option<&Zuordnung>)],
+    wahl: &mut Option<Auswahl>,
+) {
     Grid::new("elektro.verbraucher")
         .striped(true)
         .min_col_width(30.)
@@ -161,24 +225,9 @@ pub(super) fn verbraucherliste(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
                 ui.label(bold(t, 13.));
             }
             ui.end_row();
-            for key in schluessel {
-                let v = e.modell.verbraucher.get(key);
-                let z = e.entwurf.verbraucher.get(key);
+            for &(key, v, z) in treffer {
                 let name = v.map_or("Objekt fehlt", |v| v.name.as_str());
                 let ort = v.map_or_else(String::new, |v| v.ort());
-                let kreis = z.map_or_else(|| "offen".to_string(), |z| kreisname(z.kreis));
-                if !suche.is_empty()
-                    && !format!("{name} {ort} {kreis}")
-                        .to_lowercase()
-                        .contains(&suche)
-                {
-                    continue;
-                }
-                if gezeigt == ZEILEN {
-                    verdeckt += 1;
-                    continue;
-                }
-                gezeigt += 1;
                 let a = Auswahl::Verbraucher(key.clone());
                 if ui
                     .selectable_label(
@@ -187,7 +236,7 @@ pub(super) fn verbraucherliste(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
                     )
                     .clicked()
                 {
-                    wahl = Some(a);
+                    *wahl = Some(a);
                 }
                 ui.label(txt(ort));
                 match v.and_then(|v| v.leistung) {
@@ -200,33 +249,13 @@ pub(super) fn verbraucherliste(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
                     v.map_or_else(String::new, |v| komma(v.faktor, 2)),
                     INK,
                 );
-                ui.label(txt(kreis).color(if z.is_some() { INK } else { WARNUNG }));
+                ui.label(txt(kreis_oder_offen(z)).color(if z.is_some() { INK } else { WARNUNG }));
                 match z.and_then(|z| e.entwurf.phase(z)) {
                     Some(p) => ui.label(txt(p.titel()).color(INK)),
                     None => ui.label(txt("offen").color(WARNUNG)),
                 };
-                let beleg = z.and_then(|z| z.leistung.as_ref());
-                match beleg {
-                    Some(b) if v.and_then(|v| v.leistung) == Some(b.wert) => {
-                        ui.label(txt(b.text()))
-                    }
-                    Some(_) => ui.label(txt("Beleg passt nicht mehr").color(WARNUNG)),
-                    None => ui.label(txt("offen").color(WARNUNG)),
-                };
+                quellenstand(v, z).zeige(ui);
                 ui.end_row();
             }
         });
-    if gezeigt == 0 {
-        ui.label(txt(if suche.is_empty() {
-            "Im Modell gibt es noch keine Leuchten oder Verbraucher. Setze sie in der Technik oder im Leitungsnetz."
-        } else {
-            "Kein Treffer. Suche nach Name, Geschoss, Raum oder Stromkreis."
-        }));
-    }
-    if verdeckt > 0 {
-        ui.label(txt(format!(
-            "{verdeckt} weitere Verbraucher. Grenze die Liste mit dem Filter ein."
-        )));
-    }
-    wahl
 }

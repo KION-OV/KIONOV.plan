@@ -4,12 +4,13 @@ use super::ansicht::{Auswahl, Editor};
 use super::eingaben::{sprung, Angabefeld, Folge};
 use super::laengen::{Laenge, NETZ_SCHRITT};
 use super::leitung::QUERSCHNITT_MAX;
+use super::schmal::{self, Stand};
 use super::tabellen::{zahl, ZEILEN};
 use super::*;
 use crate::app::{bold, txt, GUT, INK, RED, SUB, TEAL, WARNUNG};
 use eframe::egui::*;
 
-fn meter(v: f64) -> String {
+pub(super) fn meter(v: f64) -> String {
     format!("{} m", komma(v, 2))
 }
 
@@ -37,17 +38,24 @@ fn angabe(ui: &mut Ui, text: Option<String>, quelle: Option<String>) {
 }
 
 /// Alle Stromkreise mit Länge, darunter die offenen Stellen.
-pub(super) fn leitungen(e: &Editor, ui: &mut Ui, stelle: &mut Option<Ziel>) -> Option<Auswahl> {
+pub(super) fn leitungen(
+    e: &Editor,
+    ui: &mut Ui,
+    schmal: bool,
+    stelle: &mut Option<Ziel>,
+) -> Option<Auswahl> {
     let mut wahl = None;
     if e.entwurf.kreise.is_empty() {
         ui.label(bold("Noch keine Stromkreise", 16.));
         ui.label(txt(
             "Übernimm Zentralen und Gruppen aus dem Modell. Die Wege folgen dann dem Leitungsnetz.",
         ));
+    } else if schmal {
+        wahl = schmal::leitungen(e, ui);
     } else {
         wahl = tabelle(e, ui);
     }
-    // Die Liste scrollt auch quer. Der Text darunter bricht trotzdem im
+    // Die Tabelle scrollt auch quer. Der Text darunter bricht trotzdem im
     // sichtbaren Bereich um.
     let breite = ui.clip_rect().width() - 16.;
     ui.scope(|ui| {
@@ -101,6 +109,22 @@ fn unter_der_tabelle(e: &Editor, ui: &mut Ui, stelle: &mut Option<Ziel>) {
             "{} weitere offene Stellen. Behebe zuerst die gezeigten.",
             befunde.len() - ZEILEN
         )));
+    }
+}
+
+/// Stand der Länge mit den offenen Punkten als Erklärung.
+pub(super) fn laengenstand(l: Option<&Laenge>) -> Stand {
+    match l {
+        Some(l) if l.geklaert() => Stand::neu("vollständig", GUT),
+        Some(l) if l.verbraucher + l.ohne_weg == 0 => Stand::neu("ohne Verbraucher", WARNUNG),
+        Some(l) => Stand {
+            hinweis: l.warnungen.join("\n"),
+            ..Stand::neu(
+                format!("ungeklärt · {}", l.ohne_weg + l.ohne_angabe),
+                WARNUNG,
+            )
+        },
+        None => Stand::neu("Rechnung prüfen", RED),
     }
 }
 
@@ -162,19 +186,7 @@ fn tabelle(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
                     l.verlegeart.as_ref().map(|a| a.text.clone()),
                     l.verlegeart.as_ref().map(Angabe::herkunft),
                 );
-                match &laenge {
-                    Some(l) if l.geklaert() => ui.label(txt("vollständig").color(GUT)),
-                    Some(l) if l.verbraucher + l.ohne_weg == 0 => {
-                        ui.label(txt("ohne Verbraucher").color(WARNUNG))
-                    }
-                    Some(l) => ui
-                        .label(
-                            txt(format!("ungeklärt · {}", l.ohne_weg + l.ohne_angabe))
-                                .color(WARNUNG),
-                        )
-                        .on_hover_text(l.warnungen.join("\n")),
-                    None => ui.label(txt("Rechnung prüfen").color(RED)),
-                };
+                laengenstand(laenge.as_ref()).zeige(ui);
                 ui.end_row();
             }
         });

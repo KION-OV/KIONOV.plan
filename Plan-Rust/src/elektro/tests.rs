@@ -573,7 +573,8 @@ pub(super) fn ort(
         let egui::Shape::Text(t) = &s.shape else {
             return None;
         };
-        let r = egui::Rect::from_min_size(t.pos, t.galley.size());
+        // Rechtsbündiger Text beginnt links von `pos`.
+        let r = t.galley.rect.translate(t.pos.to_vec2());
         (t.galley.text() == text
             && s.clip_rect.expand(1.).contains_rect(r)
             && egui::Rect::from_min_size(egui::Pos2::ZERO, size).contains_rect(r))
@@ -665,6 +666,128 @@ fn bereich_passt_in_die_fenstergroessen() {
     p.open_elektro();
     let size = egui::vec2(720., 640.);
     assert!(ort(&c, &mut p, size, "Verbraucher und Verteilung").is_some());
+}
+
+/// Texte der Liste, in der `anker` steht, mit ihrem Rechteck und dem
+/// sichtbaren Ausschnitt der Liste.
+fn liste(
+    c: &egui::Context,
+    p: &mut Plan,
+    size: egui::Vec2,
+    anker: &str,
+) -> (egui::Rect, Vec<(String, egui::Rect)>) {
+    for _ in 0..4 {
+        bild(c, p, size, vec![]);
+    }
+    let texte: Vec<_> = bild(c, p, size, vec![])
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::Text(t) => Some((
+                s.clip_rect,
+                t.galley.text().to_string(),
+                t.galley.rect.translate(t.pos.to_vec2()),
+            )),
+            _ => None,
+        })
+        .collect();
+    let feld = texte
+        .iter()
+        .find(|t| t.1 == anker)
+        .unwrap_or_else(|| panic!("Nicht gezeichnet · {anker}"))
+        .0;
+    let innen = texte.into_iter().filter(|t| t.0 == feld);
+    (feld, innen.map(|(_, text, r)| (text, r)).collect())
+}
+
+/// Bei 720 Punkten stehen Kennung, Absicherung, Leitung und Ergebnis ohne
+/// seitliches Scrollen da, und kein Text der Liste ragt über ihren Rand.
+#[test]
+fn listen_passen_in_ein_schmales_fenster() {
+    let kreis = "    E-01  Licht UG";
+    for size in [egui::vec2(720., 640.), egui::vec2(1024., 620.)] {
+        for (ansicht, anker, spalten) in [
+            (
+                "Verteilung",
+                kreis,
+                ["Stand", "Absicherung", "Leitung", "Summe"],
+            ),
+            (
+                "Leitungen",
+                "E-01  Licht UG",
+                ["Stand", "Absicherung", "Leitung", "Länge"],
+            ),
+            (
+                "Bemessung",
+                kreis,
+                ["Prüfungen", "Absicherung", "Leitung", "Spannungsfall"],
+            ),
+            (
+                "Verbraucher",
+                "Quelle der Leistung",
+                ["Stromkreis", "Ort", "Leistung", "Phase"],
+            ),
+        ] {
+            let c = egui::Context::default();
+            let mut p = plan(&c);
+            let m = Modellstand::lies(&p.doc, &p.book);
+            let mut liste_neu = vorgaenge(&m, REIHUM);
+            // Lange Bezeichnungen dürfen die Liste nicht verbreitern.
+            liste_neu.push(Vorgang::LeitungstypSetzen {
+                kreis: 1,
+                angabe: Some(Angabe {
+                    text: "Synthetische Leitung mit einer sehr langen Bezeichnung und fünf Adern"
+                        .into(),
+                    quelle: QUELLE.into(),
+                    stand: STAND.into(),
+                }),
+            });
+            liste_neu.push(kreis_lang(2));
+            p.elektro_vorschlag(&serde_json::to_string(&liste_neu).unwrap())
+                .unwrap();
+            klick(&c, &mut p, size, ansicht);
+            let (feld, texte) = liste(&c, &mut p, size, anker);
+            assert!(feld.right() <= crate::bereich::feld(&c).right());
+            for (text, r) in &texte {
+                assert!(
+                    r.left() >= feld.left() && r.right() <= feld.right(),
+                    "{ansicht} · „{text}“ ragt bei {size:?} über die Liste, {r:?} in {feld:?}"
+                );
+            }
+            for spalte in spalten {
+                assert!(
+                    texte
+                        .iter()
+                        .any(|(text, r)| text == spalte && feld.contains_rect(*r)),
+                    "{ansicht} · {spalte} sichtbar bei {size:?}"
+                );
+            }
+        }
+    }
+}
+fn kreis_lang(nr: u16) -> Vorgang {
+    kreis(
+        nr,
+        "Licht im Erdgeschoss mit einer ungewöhnlich langen Bezeichnung",
+        Some(Phase::L2),
+    )
+}
+
+/// Ab 1280 Punkten bleibt die Tabelle mit ihren Spalten.
+#[test]
+fn breite_fenster_behalten_die_tabelle() {
+    for size in [egui::vec2(1280., 720.), egui::vec2(1440., 900.)] {
+        let c = egui::Context::default();
+        let mut p = plan(&c);
+        let m = Modellstand::lies(&p.doc, &p.book);
+        p.elektro_vorschlag(&serde_json::to_string(&vorgaenge(&m, REIHUM)).unwrap())
+            .unwrap();
+        for text in ["Verteiler und Stromkreis", "Phase", "Anschluss", "Gleichz."] {
+            assert!(ort(&c, &mut p, size, text).is_some(), "{text} bei {size:?}");
+        }
+        // Die Absicherung steht nur in den mehrzeiligen Einträgen.
+        assert!(ort(&c, &mut p, size, "Absicherung").is_none());
+    }
 }
 
 #[test]

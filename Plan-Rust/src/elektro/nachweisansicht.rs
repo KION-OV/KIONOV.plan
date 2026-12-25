@@ -6,6 +6,7 @@ use super::kennwert::{Kennwert, GRUPPEN};
 use super::laengen::leitung_schritt;
 use super::leitungsansicht::{als_angabe, querschnitt};
 use super::nachweis::{Nachweis, Pruefung};
+use super::schmal::{self, Stand};
 use super::spannungsfall::massgebend;
 use super::tabellen::zahl;
 use super::*;
@@ -104,7 +105,7 @@ const SPALTEN: &[Spalte] = &[
 ];
 
 /// Alle Verteiler und Stromkreise mit Kernwerten und Stand der Prüfungen.
-pub(super) fn bemessung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
+pub(super) fn bemessung(e: &Editor, ui: &mut Ui, schmal: bool) -> Option<Auswahl> {
     let mut wahl = None;
     if e.entwurf.kreise.is_empty() {
         ui.label(bold("Noch keine Stromkreise", 16.));
@@ -112,6 +113,9 @@ pub(super) fn bemessung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
             "Übernimm Zentralen und Gruppen aus dem Modell. Danach lassen sich Kennwerte und Prüfungen ergänzen.",
         ));
         return None;
+    }
+    if schmal {
+        return schmal::bemessung(e, ui);
     }
     Grid::new("elektro.bemessung")
         .striped(true)
@@ -134,7 +138,7 @@ pub(super) fn bemessung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
                     wahl = Some(a);
                 }
                 if v.einspeisung.is_some() {
-                    zustand(ui, &[e.nachweise.verteiler(id)]);
+                    zusammenfassung(&[e.nachweise.verteiler(id)]).zeige(ui);
                 }
                 ui.end_row();
                 for (&nr, k) in e.entwurf.kreise.iter().filter(|(_, k)| k.verteiler == id) {
@@ -156,16 +160,18 @@ pub(super) fn bemessung(e: &Editor, ui: &mut Ui) -> Option<Auswahl> {
     wahl
 }
 
-fn zustand(ui: &mut Ui, nachweise: &[Option<Nachweis>]) {
-    let (text, p, gruende) = gesamt(nachweise);
-    let feld = ui.label(txt(text).color(farbe(p)));
-    if !gruende.is_empty() {
-        feld.on_hover_text(gruende);
+/// Stand aller Prüfungen mit den Gründen als Erklärung.
+pub(super) fn zusammenfassung(nachweise: &[Option<Nachweis>]) -> Stand {
+    let (text, p, hinweis) = gesamt(nachweise);
+    Stand {
+        text,
+        farbe: farbe(p),
+        hinweis,
     }
 }
 fn kreiszeile(e: &Editor, ui: &mut Ui, nr: u16, k: &Stromkreis) {
     let nachweise = e.nachweise.kreis(nr);
-    zustand(ui, &nachweise);
+    zusammenfassung(&nachweise).zeige(ui);
     match &k.leitung.querschnitt {
         Some(q) => zahl(ui, 76., mit_einheit(q.wert, "mm²"), INK),
         None => zahl(ui, 76., "offen".into(), WARNUNG),
