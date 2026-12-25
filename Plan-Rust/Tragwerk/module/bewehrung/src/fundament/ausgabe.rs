@@ -97,7 +97,7 @@ fn draufsicht(f: &Fundament, e: &Ergebnis, oben: bool) -> String {
         svg_linie(
             &mut a,
             pt(s.lokal_mm[0]),
-            pt(s.lokal_mm[1]),
+            pt(s.lokal_mm[s.lokal_mm.len() - 1]),
             breite,
             if s.pos % 2 == 1 { "#00788c" } else { "#243b61" },
         );
@@ -148,6 +148,13 @@ fn aufriss(f: &Fundament, e: &Ergebnis) -> String {
                 (sk * l.phi).max(0.5),
                 "#00788c",
             );
+            if f.endhaken && i < 2 {
+                let ende = y - sk * ((stahl::dorn(l.phi) + l.phi) / 2. + stahl::HAKENENDE * l.phi);
+                for x in [l.start + l.phi / 2., l.ende - l.phi / 2.] {
+                    let x = 400. + sk * x;
+                    svg_linie(&mut a, [x, y], [x, ende], (sk * l.phi).max(0.5), "#00788c");
+                }
+            }
         } else {
             for &x in &l.quer_mm {
                 let _ = write!(
@@ -212,6 +219,8 @@ fn stahlliste(h: &mut String, f: &Fundament, e: &Ergebnis) {
             (q.breite_mm, q.hoehe_mm, q.dorn_mm, q.haken_mm)
         {
             werte(&[b, h, d, a])
+        } else if let (Some(d), Some(a)) = (q.dorn_mm, q.haken_mm) {
+            format!("Winkelhaken 90° beidseitig, Dorn {} / Ende {}", z(d), z(a))
         } else {
             "Gerade".into()
         };
@@ -459,8 +468,11 @@ fn html(p: &Plan, v: &Eingabe, erg: &[Ergebnis]) -> String {
         stahlliste(&mut h, f, e);
         let n = &e.regeln;
         titel(&mut h, "Rechenansatz und Kennwerte");
-        let _=write!(h,"<p>γC / γS / αcc / αct,Verbund {} · CRd,c Querkraft / Durchstanzen {} · vmin-Faktoren {} · βmin {} · kx / ky {} · ρ-Grenze {}.</p><p>Nettoreaktion aus druckfreier Fuge und gleichmäßiger Last. Biegung am Stützenrand und an inneren Extremstellen. Schub konservativ mit größter Querkraft ohne Reduktion. Fs = R ze / (0,9d) bei x = min(h/2, Auskragung), e = 0,15b. Verbund nach 8.4 ohne günstige Form- und Deckungsfaktoren.</p><p>Geschlossene Rundschnitte bis 2d oder zum nächsten Rand. vRd,c = max(C k ∛(100 ρ fck), vmin) · 2d/a. Druckstrebengrenze {} × vRd,c, Randgrenze {} MPa, jeweils soweit größer als null. Erhöhte Restkraft aus beiden Momentenrichtungen. Kriechen bei quasi-ständiger Belastung. Rissbreite im gerissenen Streifen nach 7.3.4.</p>",
-        werte(&[n.gamma_c,n.gamma_s,n.acc,n.act_b]),werte(&[n.c_schub,n.c_stanz]),werte(&[n.v600,n.v800]),z(n.beta_min),werte(&n.k_stanz),z(n.rho_max),z(n.vmax),z(n.vmax_rand));
+        let _=write!(h,"<p>γC / γS / αcc / αct,Verbund {} · CRd,c Querkraft / Durchstanzen {} · vmin-Faktoren {} · βmin {} · kx / ky {} · ρ-Grenze {}.</p><p>Nettoreaktion aus druckfreier Fuge und gleichmäßiger Last. Biegung am Stützenrand und an inneren Extremstellen. {} Fs = R ze / (0,9d), e = 0,15b. {}</p><p>Geschlossene Rundschnitte bis 2d oder zum nächsten Rand. vRd,c = max(C k ∛(100 ρ fck), vmin) · 2d/a. Druckstrebengrenze {} × vRd,c, Randgrenze {} MPa, jeweils soweit größer als null. Erhöhte Restkraft aus beiden Momentenrichtungen. Kriechen bei quasi-ständiger Belastung. Rissbreite im gerissenen Streifen nach 7.3.4.</p>",
+        werte(&[n.gamma_c,n.gamma_s,n.acc,n.act_b]),werte(&[n.c_schub,n.c_stanz]),werte(&[n.v600,n.v800]),z(n.beta_min),werte(&n.k_stanz),z(n.rho_max),
+        if f.quer_d{"Querkraft nach 6.2.1 (8) im Abstand d vom Stützenrand, am Rand zusätzlich die Druckstrebe nach Gleichung 6.5 mit ν = 0,6 (1 − fck/250)."}else{"Schub konservativ mit größter Querkraft ohne Reduktion."},
+        if f.endhaken{"Untere Stäbe mit Winkelhaken, ungünstigster Schnitt zwischen min(h/2, Auskragung) und Stützenrand. α1 = 0,7 nur bei cd > 3 Ø, Mindestlänge ohne Abminderung. Übrige Beiwerte nach 8.4 ohne günstigen Ansatz."}else{"Schnitt bei x = min(h/2, Auskragung). Verbund nach 8.4 ohne günstige Form- und Deckungsfaktoren."},
+        z(n.vmax),z(n.vmax_rand));
         if let Some(q) = &e.deckung {
             h.push_str(&deckung::bericht(q))
         }

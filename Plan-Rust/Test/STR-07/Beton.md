@@ -72,7 +72,7 @@ Alle Stellen sind im Code mit STR-07 gekennzeichnet, außer den drei Zeilen im B
 | Bauteil | Erwartung | Nächstkleinerer Kandidat |
 | --- | --- | --- |
 | Wand 24 cm | Ø 12 / 150, Bedarf 700 mm²/m, vorhanden 754 | Ø 12 / 175 mit 646 mm²/m fällt durch |
-| Decke 24 cm | Ø 8 / 150, Bedarf aus dem Rissmoment 301 mm²/m, vorhanden 335 | Ø 8 / 175 mit 287 mm²/m fällt durch |
+| Decke 24 cm | Oben Ø 8 / 150, Bedarf aus dem Rissmoment 301 mm²/m, vorhanden 335. Unten Ø 8 / 100 wegen des Vergleichs für schräge Risse, 0,76 | Oben Ø 8 / 175 mit 287 mm²/m, unten Ø 8 / 125 mit 1,19 |
 | Träger 30/60, 6 m | Bügel Ø 8 / 200, Bedarf 0,210 mm²/mm, vorhanden 0,251. Längsstäbe über M = 128,6 kNm | Bügel Ø 8 / 250 fällt durch, ebenso die 25 nächstleichteren Kandidaten |
 | Stütze 40/40, 675 kN | 4 Ø 14, Ausnutzung 0,98 aus unabhängiger Streifenintegration | 4 Ø 12 mit 1,06 fällt durch |
 

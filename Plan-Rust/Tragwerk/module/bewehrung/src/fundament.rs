@@ -40,10 +40,10 @@ const LAGEN: [&str; 4] = ["Unten x", "Unten y", "Oben x", "Oben y"];
 const SEITEN: [&str; 6] = ["Unten", "Oben", "−x", "+x", "−y", "+y"];
 const KANTEN: [&str; 4] = ["−x", "+x", "−y", "+y"];
 
-macro_rules! daten {($name:ident{$($feld:ident:$art:ty),*$(,)?})=>{
+macro_rules! daten {($name:ident{$($(#[$attr:meta])*$feld:ident:$art:ty),*$(,)?})=>{
 #[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct $name{$($feld:$art,)*}
+struct $name{$($(#[$attr])*$feld:$art,)*}
 }}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -71,6 +71,12 @@ daten!(Fundament{
     at:Option<National>,
     ringe:Vec<Reihe>,buegelnachweis:String,
     boden:String,horizontal:String,ohne_gewicht:bool,
+    // Ohne Auswahl fehlen beide Felder in der Datei. Gespeicherte Nachweise
+    // und ihre Bestätigung bleiben dadurch unverändert.
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    quer_d:bool,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    endhaken:bool,
 });
 daten!(Lage {
     phi: f64,

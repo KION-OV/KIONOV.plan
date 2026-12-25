@@ -487,3 +487,81 @@ fn schnittstelle_wie_verlegung() {
     s.fundament.as_mut().unwrap().fundamente[0].stand.clear();
     assert!(s.bewehrung(&p, "").staebe.iter().all(|x| !x.bestaetigt));
 }
+
+/// Netto 150 kPa, Auskragung 0,825 m, d = 500 − 50 − 7 = 443 mm.
+#[test]
+fn querkraft_im_abstand_d_nur_auf_wunsch() {
+    let (p, mut f) = beispiel();
+    let json = serde_json::to_string(&f).unwrap();
+    assert!(!json.contains("quer_d") && !json.contains("endhaken"));
+    assert_eq!(serde_json::from_str::<Fundament>(&json).unwrap(), f);
+    let alt = f.signatur(&p);
+    let vorher = f.rechnen(&alt).unwrap();
+    let s = &vorher.faelle[0].schnitte[0];
+    assert!(nah(s.v_max_kn_m, 150. * 0.825));
+    assert!(nah(s.eta_v, s.v_max_kn_m / s.vrd_kn_m));
+
+    f.quer_d = true;
+    assert_ne!(f.signatur(&p), alt);
+    let e = f.rechnen("").unwrap();
+    assert!(e.fehler.is_empty(), "{:?}", e.fehler);
+    let q = &e.faelle[0].schnitte[0];
+    assert!(nah(q.v_max_kn_m, 150. * (0.825 - 0.443)));
+    // Der Zugstab reicht nicht d + lbd über den Schnitt hinaus. Es zählt vmin.
+    let k = 1. + (200_f64 / 443.).sqrt();
+    let vmin = 0.035 * k.powf(1.5) * 30_f64.sqrt();
+    assert!(nah(q.vrd_kn_m, vmin * 443.));
+    // Druckstrebe 0,5 · 0,6 · (1 − 30/250) · 17 MPa.
+    let n = f.profil(437.).unwrap();
+    assert!(nah(schnitte::strebe(&f, &n, 443.), 0.264 * 17. * 443.));
+    assert!(nah(q.eta_v, q.v_max_kn_m / q.vrd_kn_m));
+
+    // Sehr hoher Sohldruck: Die Druckstrebe am Rand bleibt eine Sperre.
+    f.lasten[0].aktion[2] = -12_000.;
+    let e = f.rechnen("").unwrap();
+    assert!(e.fehler.iter().any(|m| m.contains("Druckstrebengrenze")));
+}
+#[test]
+fn endhaken_mit_form_laenge_und_beiwert() {
+    let (_, mut f) = beispiel();
+    // Der Deckungsnachweis gehört zur geraden Verlegung.
+    f.deckung = None;
+    let gerade = f.verlegen().unwrap();
+    f.endhaken = true;
+    let p = f.verlegen().unwrap();
+    assert!(p.fehler.is_empty(), "{:?}", p.fehler);
+    // Ø 14: Dorn 56, Achsradius 35, Ende 70 mm. Außenmaß 1900 mm.
+    let pos = &p.positionen[0];
+    assert_eq!((pos.dorn_mm, pos.haken_mm), (Some(56.), Some(70.)));
+    assert!(nah(pos.einzeln_mm, 1900. - 14. - 70. + 35. * PI + 140.));
+    let weg = &p.staebe[0].lokal_mm;
+    let summe: f64 = weg
+        .windows(2)
+        .map(|w| (0..3).map(|i| (w[1][i] - w[0][i]).powi(2)).sum::<f64>().sqrt())
+        .sum();
+    assert!((summe - pos.einzeln_mm).abs() < 1.);
+    assert!(nah(weg[0][0], -943.) && nah(weg[weg.len() - 1][0], 943.));
+    assert!(nah(weg[0][2], 57. + 35. + 70.));
+    // Untere Querlage rückt an den Bogen, oben bleibt alles gerade.
+    assert!(nah(p.lagen[1].quer_mm[0], -1000. + 50. + 14. + 28.));
+    assert!(nah(p.lagen[0].quer_mm[0], gerade.lagen[0].quer_mm[0]));
+    assert!(p.positionen[2].haken_mm.is_none());
+    assert_eq!(p.staebe.last().unwrap().lokal_mm.len(), 2);
+
+    let anker = |f: &Fundament| {
+        let e = f.rechnen("").unwrap();
+        e.faelle[0].schnitte[0].lagen[0].anker.clone().unwrap()
+    };
+    let a = anker(&f);
+    assert!(a.x_mm >= 250. && a.x_mm <= 825.);
+    assert!(nah(a.lb_mm, (0.7 * a.lb_rqd_mm).max(a.lb_min_mm)));
+    // Ø 20: 3 Ø = 60 mm über 50 mm Randdeckung, daher ohne Abminderung.
+    f.lagen[0].phi = 20.;
+    let a = anker(&f);
+    assert!(nah(a.lb_mm, a.lb_rqd_mm.max(a.lb_min_mm)));
+    // In einem dünnen Fundament findet der Haken keinen Platz.
+    f.h = 200.;
+    f.tiefe = 200.;
+    let p = f.verlegen().unwrap();
+    assert!(p.fehler.iter().any(|m| m.contains("Endhaken passt nicht")));
+}

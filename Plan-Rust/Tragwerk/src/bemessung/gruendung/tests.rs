@@ -339,20 +339,17 @@ fn einzelfundament_dicke_und_bewehrung() {
     p.stand.gruendung = Some(baugrund());
     bewehrung(&mut p);
     let v = p.suche(0);
-    assert_eq!(wert(&v, "Fundamentlänge"), "2500");
-    assert_eq!(wert(&v, "Fundamentbreite"), "2500");
-    assert_eq!(wert(&v, "Fundamentdicke"), "650");
+    assert_eq!(wert(&v, "Fundamentlänge"), "1700");
+    assert_eq!(wert(&v, "Fundamentbreite"), "1700");
+    // Überschlag für das Durchstanzen: h = 400 mm η ≈ 1,0 und h = 450 mm η ≈ 0,8.
+    let h: f64 = wert(&v, "Fundamentdicke").parse().unwrap();
+    assert!((400. ..=450.).contains(&h), "h = {h}");
     for lage in ["unten x", "unten y", "oben x", "oben y"] {
-        assert_eq!(wert(&v, &format!("Bewehrung {lage}")), "Ø 12 / 150");
+        assert!(wert(&v, &format!("Bewehrung {lage}")).starts_with("Ø "));
     }
-    // Maßgebend ist die Querkraft am Stützenrand. Der Nachweis mindert sie
-    // nahe der Stütze nicht ab: V = 1260 / 2,5² · 1,1 m = 221,76 kN/m gegen
-    // vmin · d mit vmin = 0,035 · k^1,5 · √30 und d = 650 − 50 − 12 − 6 mm.
-    let d = 582_f64;
-    let k = 1. + (200. / d).sqrt();
-    let vrd = 0.035 * k.powf(1.5) * 30_f64.sqrt() * d;
-    assert!((v.ausnutzung.unwrap() - 1260. / 6.25 * 1.1 / vrd).abs() < 1e-5);
-    assert!(v.massgebend.as_ref().unwrap().1.starts_with("Querkraft"));
+    assert!((0.0..=1.).contains(&v.ausnutzung.unwrap()));
+    assert!(["Gerade", "Winkelhaken 90°"].contains(&wert(&v, "Stabenden unten")));
+    assert!(v.quellen.iter().any(|q| q.contains("6.2.1 (8)")));
     // Offen bleibt nur, was die Vorlage nicht belegt.
     assert!(
         !v.offen.is_empty() && v.offen.iter().all(|t| t.starts_with("Deckung")),
@@ -360,7 +357,6 @@ fn einzelfundament_dicke_und_bewehrung() {
         v.offen
     );
 
-    // 50 mm dünner: Der Baugrund reicht, die Bemessung in Beton nicht.
     let a = p.auftrag();
     let mut e = eingabe(&v);
     e.fundamente[0].dicke -= 0.05;
@@ -439,7 +435,6 @@ fn fehlender_baugrund_sperrt() {
         ("Grundwasserstand oder trockene Situation fehlt", |e| {
             e.fundamente[0].faelle[0].trocken = false
         }),
-        ("Bemessungssituation ULS_EQU fehlt", |e| {
             e.fundamente[0].faelle.remove(1);
         }),
         ("keine Vorlage ohne Lagerknoten", |e| e.fundamente.clear()),

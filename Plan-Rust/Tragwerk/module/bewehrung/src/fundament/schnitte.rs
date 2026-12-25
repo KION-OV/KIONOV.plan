@@ -139,9 +139,48 @@ impl Streifen<'_> {
             maxv / self.breite(),
         )
     }
+    /// Größte Querkraft je Meter zwischen freiem Rand und Schnitt x.
+    fn quer(&self, x: f64) -> f64 {
+        let mut v = self.mv(x).1.abs();
+        if x > 0. && self.linie(0.) * self.linie(x) < 0. {
+            let k = self.null(|x| self.linie(x));
+            v = v.max(self.mv(k).1.abs());
+        }
+        v / self.breite()
+    }
+    /// Gerade Stäbe bei x = h/2. Mit Endhaken können nach 9.8.2.2 auch
+    /// größere Abstände maßgebend sein, dann zählt der ungünstigste Schnitt.
     fn anker(&self, n: &National, l: &Raster, oben: bool) -> R<Option<Anker>> {
+        let ab = (self.f.h / 2000.).min(self.arm());
+        if oben || !self.f.endhaken {
+            return self.anker_bei(n, l, oben, ab, 1.);
+        }
+        // Tabelle 8.2: α1 = 0,7 nur bei cd > 3 φ quer zur Biegeebene.
+        let quer = 2 + 2 * ((self.i / 2) ^ 1);
+        let cd = ((l.teilung - l.phi) / 2.)
+            .min(self.f.deck[quer])
+            .min(self.f.deck[quer + 1]);
+        let alpha = if cd > 3. * l.phi { 0.7 } else { 1. };
+        let mut schlecht: Option<Anker> = None;
+        for j in 0..=16 {
+            let x = ab + (self.arm() - ab) * f64::from(j) / 16.;
+            if let Some(q) = self.anker_bei(n, l, oben, x, alpha)? {
+                if schlecht.as_ref().is_none_or(|s| q.eta > s.eta) {
+                    schlecht = Some(q);
+                }
+            }
+        }
+        Ok(schlecht)
+    }
+    fn anker_bei(
+        &self,
+        n: &National,
+        l: &Raster,
+        oben: bool,
+        x: f64,
+        alpha: f64,
+    ) -> R<Option<Anker>> {
         let a = self.i / 2;
-        let x = (self.f.h / 2000.).min(self.arm());
         let (m, v) = self.mv(x);
         // Gleichung 9.13. Druckknoten e = 0,15b hinter dem Stützenrand.
         // Direkte Momentenbildung bleibt auch bei R nahe null stabil.
@@ -173,7 +212,8 @@ impl Streifen<'_> {
         let min = (l.phi * n.lb_min_phi)
             .max(n.lb_min_faktor * grund)
             .max(n.lb_min_mm);
-        let lb = (lb_rqd * if self.f.querzug { n.faktor_querzug } else { 1. }).max(min);
+        // Der Mindestwert bleibt auch mit Endhaken ohne Abminderung.
+        let lb = (alpha * lb_rqd * if self.f.querzug { n.faktor_querzug } else { 1. }).max(min);
         let frei = x * 1000. - self.f.deck[2 + self.i];
         pruefe(frei>0.,"Kein gerades Stabende vor dem maßgebenden Verankerungsschnitt. Bewehrungsgeometrie ändern.")?;
         Ok(Some(Anker {
@@ -270,6 +310,11 @@ pub(super) fn vrd(f: &Fundament, n: &National, d: f64, as_mm2_m: f64) -> f64 {
     n.v_min(d, f.fck)
         .max(n.c_schub * k * (100. * rho * f.fck).cbrt())
 }
+/// Gleichung 6.5 in kN/m mit dem empfohlenen ν = 0,6 (1 − fck/250). Der
+/// deutsche Anhang lässt mit 0,675 mehr zu, hier gilt der kleinere Wert.
+pub(super) fn strebe(f: &Fundament, n: &National, d: f64) -> f64 {
+    0.5 * d * 0.6 * (1. - f.fck / 250.) * n.acc * f.fck / n.gamma_c
+}
 pub(super) fn rechnen(
     f: &Fundament,
     n: &National,
@@ -309,8 +354,12 @@ pub(super) fn kanten(
         ] {
             let s = Streifen { f, sohle, i, quer };
             let (m, v) = s.mv(s.arm());
-            let vd = s.mv((s.arm() - d / 1000.).max(0.)).1;
-            let (pos, neg, maxv) = s.huelle();
+            let xd = (s.arm() - d / 1000.).max(0.);
+            let vd = s.mv(xd).1;
+            let (pos, neg, rand_v) = s.huelle();
+            // 6.2.1 (8): Bei Sohldruck und direkter Lagerung genügt der Schnitt
+            // im Abstand d. Am Rand bleibt dann die Druckstrebe nachzuweisen.
+            let maxv = if f.quer_d { s.quer(xd) } else { rand_v };
             let mut lagen = Vec::new();
             let mut trag = f64::INFINITY;
             for (j, moment) in [(a, pos), (a + 2, neg)] {
@@ -359,19 +408,31 @@ pub(super) fn kanten(
                     w.gzg = Some(g);
                 }
                 if moment > 1e-9 || j < 2 {
-                    // Konservativ ohne Reduktion der Querkraft nahe der Stütze.
+                    // Ohne `quer_d` keine Reduktion der Querkraft nahe der Stütze.
                     // Keine Anrechnung von Zugstahl, der nicht bis mindestens
                     // d + lbd hinter den Schnitt an der Stützenseite reicht.
                     let lbd = l.phi * (f.fyk / n.gamma_s)
                         / (4. * 2.25 * 0.7 * n.act_b * 0.7 * f.fctm() / n.gamma_c);
                     let hinten = f.b[a] - f.arm(i) - f.deck[2 + (i ^ 1)];
-                    let as_l = if hinten >= l.d + lbd { l.as_mm2_m } else { 0. };
+                    // Der Schnitt im Abstand d verlangt die Länge auch zum
+                    // freien Rand, weil der Schrägriss dort beginnt.
+                    let vorn = 1000. * xd - f.deck[2 + i];
+                    let reicht = hinten >= l.d + lbd && (!f.quer_d || vorn >= l.d + lbd);
+                    let as_l = if reicht { l.as_mm2_m } else { 0. };
                     trag = trag.min(vrd(f, n, l.d, as_l) * l.d);
                 }
                 lagen.push(w);
             }
             if gzt && maxv > trag + 1e-7 {
                 anmerkung(&mut e.fehler,format!("{} · {rand} · {titel} · Querkraft {} kN/m über {} kN/m ohne Querkraftbewehrung.",last.name,z(maxv),z(trag)));
+            }
+            let mut eta_v = maxv / trag;
+            if f.quer_d {
+                let grenze = strebe(f, n, d);
+                eta_v = eta_v.max(rand_v / grenze);
+                if gzt && rand_v > grenze + 1e-7 {
+                    anmerkung(&mut e.fehler,format!("{} · {rand} · {titel} · Querkraft {} kN/m am Stützenrand über der Druckstrebengrenze {} kN/m.",last.name,z(rand_v),z(grenze)));
+                }
             }
             alle.push(Schnitt {
                 rand: rand.into(),
@@ -385,7 +446,7 @@ pub(super) fn kanten(
                 m_unten_knm_m: pos,
                 m_oben_knm_m: neg,
                 vrd_kn_m: trag,
-                eta_v: maxv / trag,
+                eta_v,
                 lagen,
             });
         }
