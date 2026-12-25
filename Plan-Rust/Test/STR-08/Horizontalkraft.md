@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Code und Tests sind geschrieben, aber noch nicht übersetzt. Typprüfung und Tests stehen aus, weil sie vorher mit der Koordination abzustimmen sind. Geprüft ist nur die Schreibweise mit `rustfmt`. Die Sollwerte sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Das Ergebnis ist keine fachliche Freigabe.
+**Prüfstand:** Code und Tests sind geschrieben, aber noch nicht übersetzt. Typprüfung und Tests stehen aus. Die Koordination prüft gesammelt nach dem Zusammenführen. Geprüft ist nur die Schreibweise mit `rustfmt`. Die Sollwerte sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Das Ergebnis ist keine fachliche Freigabe.
 
 ## Ergebnis
 
@@ -161,6 +161,16 @@ Das neue Feld fehlt in älteren Dateien. Sie bleiben lesbar, und ihre Prüfsumme
 
 ## Noch zu tun
 
-1. Typprüfung für `struct-bewehrung` und `tragwerk`, danach die Tests in `fundament`.
+1. Typprüfung und Tests in der Sammelprüfung der Koordination, Befehle siehe unten.
 2. Oberfläche und HTML-Bericht ansehen. Beides ist noch nicht geöffnet worden.
 3. Normwerte ohne Herkunft im Projekt am Normtext prüfen.
+
+Befehle für die Sammelprüfung, im Ordner `Plan-Rust/Tragwerk`:
+
+```powershell
+cargo check -p struct-bewehrung -p tragwerk --tests
+cargo test -p struct-bewehrung fundament::
+cargo test -p tragwerk bemessung::gruendung
+```
+
+`-p tragwerk` allein prüft die Tests in `struct-bewehrung` nicht. Der Filter `fundament::` erfasst die 15 neuen Tests und die vorhandenen Tests der Fundamentbemessung.
