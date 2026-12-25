@@ -296,3 +296,63 @@ fn projektseite_und_fortschreibung_ohne_datei() {
         assert!(!a.app.vergleich.is_empty() && a.app.rahmen.agent);
     }
 }
+
+/// STR-17: Künstlicher Anbieter anstelle von PLAN, ohne Netz.
+struct Kunst(std::sync::atomic::AtomicUsize);
+impl crate::ki::Anbieter for Kunst {
+    fn lage(&self) -> crate::ki::Lage {
+        crate::ki::Lage {
+            titel: "Künstlicher Anbieter".into(),
+            modell: "probe".into(),
+            format: crate::ki::Format::Lokal,
+            text_bytes: 5000,
+            sperre: None,
+            wartet: false,
+        }
+    }
+    fn senden(
+        &self,
+        _: &Context,
+        _: serde_json::Value,
+        _: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<serde_json::Value, String> {
+        Err("Der Test sendet nichts.".into())
+    }
+    fn einrichten(&self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// STR-17: Die Fläche nennt den Anbieter aus PLAN. „KI und Konto“ öffnet die
+/// Einrichtung dort und nie eine eigene.
+#[test]
+fn agent_zeigt_anbieter_und_konto_von_plan() {
+    let c = Context::default();
+    crate::design::style(&c);
+    let mut a = platz(&c);
+    a.app.werkzeug(Werkzeug::Agent);
+    let hat = |texte: &[(String, Rect)], t: &str| texte.iter().any(|(s, _)| s == t);
+    bild(&c, &mut a, GROSS, true, vec![]);
+    let texte = bild(&c, &mut a, GROSS, true, vec![]);
+    assert!(hat(&texte, "Ohne KI"), "Ohne Anbieter ist keine KI aktiv");
+
+    let k = std::sync::Arc::new(Kunst(Default::default()));
+    crate::ki::anbieten(&c, k.clone());
+    bild(&c, &mut a, GROSS, true, vec![]);
+    let texte = bild(&c, &mut a, GROSS, true, vec![]);
+    assert!(hat(&texte, "Künstlicher Anbieter"));
+    let ort = texte.iter().find(|(t, _)| t == "KI und Konto").unwrap().1;
+    let pos = ort.center();
+    bild(&c, &mut a, GROSS, true, vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        let klick = Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        bild(&c, &mut a, GROSS, true, vec![klick]);
+    }
+    assert_eq!(k.0.load(std::sync::atomic::Ordering::Relaxed), 1);
+    assert!(!a.app.agenten.offen(), "Keine eigene Einrichtung");
+}
