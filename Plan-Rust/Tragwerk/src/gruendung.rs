@@ -55,7 +55,7 @@ pub enum ArtFall {
     Quasi,
 }
 impl ArtFall {
-    fn klasse(self) -> &'static str {
+    pub(crate) fn klasse(self) -> &'static str {
         match self {
             Self::Geo => "ULS_GEO",
             Self::Str => "ULS_STR",
@@ -66,7 +66,7 @@ impl ArtFall {
             Self::Offen => "Offen",
         }
     }
-    fn gzg(self) -> bool {
+    pub(crate) fn gzg(self) -> bool {
         matches!(self, Self::Charakteristisch | Self::Haeufig | Self::Quasi)
     }
 }

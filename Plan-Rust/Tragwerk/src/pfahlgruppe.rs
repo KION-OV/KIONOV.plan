@@ -12,7 +12,7 @@ mod fall;
 mod matrix;
 mod sicht;
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 pub use sicht::Sicht;
 const DE: &str = "DIN EN 1997-1/NA:2010-12 + DIN 1054:2021-04";
 const AT: &str = "ÖNORM B 1997-1-1:2021-06-01 + ÖNORM B 1997-1-3:2015-08-01";
@@ -197,7 +197,7 @@ impl Typ {
     }
 }
 impl Gruppe {
-    fn key(&self, e: &Eingabe, run: &str) -> String {
+    pub(crate) fn key(&self, e: &Eingabe, run: &str) -> String {
         let mut g = self.clone();
         g.stand.clear();
         let belegung: Vec<_> = e.gruppen.iter().map(|a| (&a.id, &a.knoten)).collect();
