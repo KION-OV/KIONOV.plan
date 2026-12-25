@@ -1,6 +1,6 @@
 # SAN-05 · Gefälle und Sohlhöhen
 
-Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen.
+Stand vom 25. Dezember 2026. **Übersetzt und getestet.** 12 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Auch die Tests zur Anbindung an den KI-Agenten bestanden, ohne echtes Sprachmodell. Der Reiter „Höhen“ wurde nicht eigens am Bild geprüft.
 
 ## Umfang
 
@@ -48,7 +48,7 @@ Die Tests liegen in [`tests/agent.rs`](../../src/abwasser/tests/agent.rs). `jede
 
 ## Tests
 
-12 Tests geschrieben, Lauf offen. Sie liegen in [`tests/hoehen.rs`](../../src/abwasser/tests/hoehen.rs) und decken die Handrechnungen, Grenzfälle, fehlende Angaben, Veralten nach einer Höhenänderung, Decken aus einem Gebäudemodell sowie Längsschnitt und Rücknahme ab.
+12 Tests bestanden. Sie liegen in [`tests/hoehen.rs`](../../src/abwasser/tests/hoehen.rs) und decken die Handrechnungen, Grenzfälle, fehlende Angaben, Veralten nach einer Höhenänderung, Decken aus einem Gebäudemodell sowie Längsschnitt und Rücknahme ab.
 
 ## Entscheidungen
 

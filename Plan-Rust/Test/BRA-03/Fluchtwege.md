@@ -2,7 +2,7 @@
 
 Stand: 24. Dezember 2026
 
-**Prüfstand:** Code und Tests geschrieben. Typprüfung und Testlauf in der Koordination offen.
+**Prüfstand:** Übersetzt. 16 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben.
 
 ## Umfang
 
@@ -53,7 +53,7 @@ Zwei Räume, 10 × 6 m Achsmaß, Wände 0,20 m. Tür 21 im Westen, Tür 22 im Os
 
 ## Tests
 
-Geschrieben, Lauf in der Koordination offen:
+Alle bestanden:
 
 - `src/wegsuche/tests.rs`: 8 Tests zu Hindernissen, Breiten, Berührung, Türen, Fernpunkt, Raster, Treppe und Grenzwert.
 - `src/brandschutz/tests/fluchtwege.rs`: 8 Tests zu Abnahme, Grenzfall, fehlenden Angaben, Rohbaumaß und lichtem Maß, gesichertem Bereich, Treppe, Veralten nach Modelländerung, altem Projekt, JSON-Auftrag und Bedienung mit echten Klicks.

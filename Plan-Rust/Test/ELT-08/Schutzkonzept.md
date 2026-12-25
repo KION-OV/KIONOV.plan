@@ -90,7 +90,7 @@ Stand vom 25. Dezember 2026, gemeinsam für ELT-06 bis ELT-08. Nicht optimierter
 - **Tests von `kionov-plan`:** 1.926 bestanden, 0 fehlgeschlagen, 70 übersprungen. Übersprungen sind vor allem Tests, die Sprachmodelle oder kostenpflichtige Dienste brauchen.
 - **Elektro:** alle 71 Tests bestanden, davon 43 aus ELT-06 bis ELT-08.
 - **Stapelgröße:** Der Lauf brauchte `RUST_MIN_STACK=33554432`. Ohne diese Angabe brach `aufmass::belege::tests::eigene_korrektur_und_ki_original_getrennt` mit einem Stapelüberlauf ab. Die Ursache ist nicht untersucht.
-- **Nicht gelaufen:** der optimierte Build (`--release`) und die Tests der übrigen Pakete im Arbeitsbereich.
+- **Optimierter Build:** Im Release-Lauf vom 25. Dezember 2026 bestanden alle 73 Elektrotests, dazu die übrigen Pakete im Arbeitsbereich.
 
 Der erste Lauf fand drei Fehler in Klicktests und einen in der Ansicht:
 
@@ -100,7 +100,7 @@ Der erste Lauf fand drei Fehler in Klicktests und einen in der Ansicht:
 
 ## Offene Punkte
 
-1. Sichtprüfung der Ansicht im laufenden Programm.
+1. Sichtprüfung mit vollständig belegten Kennwerten. Am Bild geprüft ist die Ansicht „Bemessung“ mit offenen Angaben.
 2. Fachliche Gegenprobe durch eine Elektrofachkraft.
 3. Freigabe mit Regelstand verbinden und speichern.
 4. Zuleitungen zwischen Verteilern als eigene Leitung.

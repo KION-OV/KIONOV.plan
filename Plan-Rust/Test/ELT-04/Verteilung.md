@@ -74,7 +74,7 @@ Alle 15 Tests stehen in [`src/elektro/tests.rs`](../../src/elektro/tests.rs).
 
 ## Schmale Fenster
 
-Stand vom 25. Dezember 2026. Der Quelltext steht, Typprüfung und Tests dazu sind noch nicht gelaufen.
+Stand vom 25. Dezember 2026. Die Tests dazu bestanden im Release-Lauf, die Ansicht „Bemessung“ ist in vier Fensterbreiten am Bild geprüft.
 
 Ist die Liste schmaler als 760 Punkte, ersetzen mehrzeilige Einträge die Tabelle. Das betrifft Fenster mit 720 und 1024 Punkten Breite und alle vier Ansichten des Bereichs, also auch „Leitungen“ aus ELT-05 und „Bemessung“ aus ELT-06 bis ELT-08. Seitliches Scrollen entfällt dort.
 

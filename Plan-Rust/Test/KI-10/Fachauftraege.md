@@ -1,12 +1,12 @@
 # KI-10 · Fachaufträge für den Agenten
 
-Stand 23. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
+Stand 25. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
 
-**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
 
 ## Umfang
 
-Sieben Fachmodule stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jedes trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
+Zwölf Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
 
 | Fachauftrag | Was der Agent vorschlagen kann | Rücknahme |
 | --- | --- | --- |
@@ -14,6 +14,11 @@ Sieben Fachmodule stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fach
 | [Bestand prüfen](../../src/bestandspruefung/fachauftrag.rs) | Übersicht als Auskunft, Kontrollmessung als Beleg | Strg+Z |
 | [Scan-Kandidaten](../../src/laserscan/kandidaten/fachauftrag.rs) | vorhandene Kandidaten bestätigen und übernehmen | Strg+Z |
 | [Trinkwasser](../../src/trinkwasser/fachauftrag.rs) | Kennwerte mit Quelle, Objekte zuordnen und anschließen | Strg+Z |
+| [Warmwasser](../../src/trinkwasser/warmwasser/fachauftrag.rs) | Temperaturen, Erwärmer, Zapfungen und Zirkulation mit Quelle | Strg+Z |
+| [Schmutzwasser](../../src/abwasser/fachauftrag.rs) | Anschlusswerte, Vorgaben und Höhen mit Quelle | Strg+Z |
+| [Dachentwässerung](../../src/regenwasser/fachauftrag.rs) | Regenspende, Beiwerte, Rinnen und Fallrohre | Strg+Z |
+| [Regenwasseranlagen](../../src/regenwasser/speicher/fachauftrag.rs) | Angaben zu Rückhaltung und Versickerung | Strg+Z |
+| [Tragwerksangaben](../../src/agent/tragwerk/fachauftrag.rs) | Eingaben für das Tragwerk, ohne Rechnung und Freigabe | Strg+Z |
 | [Regelprofile](../../src/regelwerk/fachauftrag.rs) | Projektbezug, Katalog, Auswahl, Regelstand einfrieren | Strg+Z |
 | [Blender-Rückgabe](../../src/blender/fachauftrag.rs) | geprüfte Teile übernehmen, Varianten verwalten | Strg+Z |
 | [BCF-Aufgaben](../../src/bcf/fenster/fachauftrag.rs) | Status, Kommentar, neues Thema im geöffneten Paket | eigener Schritt im BCF-Bereich |

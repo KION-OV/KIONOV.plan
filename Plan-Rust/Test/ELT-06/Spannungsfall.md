@@ -79,6 +79,6 @@ Der Vorschlag wechselt mit der Last von 4 mm² auf 6 mm². Maßgebend ist beide 
 
 ## Offene Punkte
 
-1. Sichtprüfung der Ansicht im laufenden Programm.
+1. Sichtprüfung mit vollständig belegten Kennwerten. Am Bild geprüft ist die Ansicht „Bemessung“ mit offenen Angaben.
 2. Fachliche Gegenprobe durch eine Elektrofachkraft.
 3. Zuleitungen zwischen Verteilern als eigene Leitung mit Spannungsfall.

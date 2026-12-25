@@ -1,6 +1,6 @@
 # SAN-04 · Schmutzwasser
 
-Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
+Stand vom 25. Dezember 2026. **Übersetzt und getestet.** 16 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Auch die Tests zur Anbindung an den KI-Agenten bestanden, ohne echtes Sprachmodell. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
 
 ## Umfang
 
@@ -61,7 +61,7 @@ Die Tests liegen in [`tests/agent.rs`](../../src/abwasser/tests/agent.rs). `jede
 
 ## Tests
 
-16 Tests geschrieben, Lauf offen. Sie liegen in [`src/abwasser/tests.rs`](../../src/abwasser/tests.rs) und decken Handrechnung, Referenz, Grenzfälle, Anschlussrichtung, Lüftung, fehlende Angaben, Ringe, Veralten nach einer Netzänderung, alte Projekte, Speichern und Laden, Rücknahme sowie Bedienung mit Klicks bei drei Fenstergrößen ab.
+16 Tests bestanden. Sie liegen in [`src/abwasser/tests.rs`](../../src/abwasser/tests.rs) und decken Handrechnung, Referenz, Grenzfälle, Anschlussrichtung, Lüftung, fehlende Angaben, Ringe, Veralten nach einer Netzänderung, alte Projekte, Speichern und Laden, Rücknahme sowie Bedienung mit Klicks bei drei Fenstergrößen ab.
 
 ## Entscheidungen
 

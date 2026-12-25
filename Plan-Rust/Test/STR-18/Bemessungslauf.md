@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-18 · nur synthetische Daten
 
-**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1940 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 430 bestanden, 13 übersprungen. Bewehrung 147 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Ein Test im Hauptprogramm schlug fehl, weil er bei nichttragenden Wänden eine Kontur erwartete. Berichtigt besteht er im nicht optimierten Bau. Die Tests zum Änderungsauftrag in PLAN, zum gemeinsamen Ursprung und zur Decke mit Lastansatz sind darin enthalten. Die Leiste zum Änderungsauftrag wurde nicht am Bildschirm geprüft. Danach kamen drei Bilder der Fensterprobe, der Test zur Dialogbreite und die Anzeige der Horizontalkraft unter ihrer Eingabe dazu, deren Prüfung hier noch folgt. Ein Teil der Tests des Laufs verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
+**Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft, kein Fehler: Hauptprogramm 2238 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 430 bestanden, 13 übersprungen. Bewehrung 148 und 9. Änderungsauftrag, Bemessungslauf und Eingabe der Horizontalkraft sind in vier Fensterbreiten am Bild geprüft. Dabei ragten Eingabefelder bei 720 und 1280 Punkten rechts aus dem Bild. Beschriftung und Feld brechen jetzt gemeinsam um. Ein Teil der Tests des Laufs verwendet erfundene Suchen. Die Suchen der Fächer prüfen STR-07 und STR-08.
 
 ## Ablauf
 

@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket DET-03 · Voraussetzung DET-02
 
-**Prüfstand:** Typprüfung und Testlauf in der Koordination offen. Der Code ist gelesen, aber weder übersetzt noch ausgeführt. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+**Prüfstand:** Übersetzt. 22 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Darin zählen die Bedientests des gemeinsamen Fensters mit. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
 ## Umfang
 
@@ -106,7 +106,6 @@ Drei Bedientests in `src/anschlussdetail/bedientest.rs` laufen über echte Zeige
 
 ## Offene Punkte
 
-- Typprüfung und Testlauf in der Koordination.
 - Fenster und Planblatt am Bild prüfen, besonders dichte Nummern und die Lesbarkeit bei 1:20.
 - Neue Begriffe in Italienisch, Englisch und Französisch.
 - Der Befehl ist für Agenten lesbar, aber noch nicht an den Agentenkanal angeschlossen.

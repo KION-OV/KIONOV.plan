@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket BRA-04 · nur synthetische Daten
 
-**Prüfstand:** Code und Tests geschrieben. Typprüfung und Testlauf in der Koordination offen. Alle Zahlen unten sind Sollwerte aus der Handrechnung.
+**Prüfstand:** Übersetzt. 6 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Alle Zahlen unten sind Sollwerte aus der Handrechnung.
 
 ## Umfang
 
@@ -49,7 +49,7 @@ Im Fenster „Brandabschnitte“ gibt es den Bereich „Abschottungen“. Durchd
 
 ## Tests
 
-Geschrieben, Lauf in der Koordination offen. [abschottung.rs](../../src/brandschutz/tests/abschottung.rs) enthält 6 Tests: Abnahme, Grenzfall, Veralten nach Modelländerung, Deckenöffnung, Aufträge mit JSON, Speichern und altem Projekt sowie die Bedienung mit echten Klicks.
+Alle bestanden. [abschottung.rs](../../src/brandschutz/tests/abschottung.rs) enthält 6 Tests: Abnahme, Grenzfall, Veralten nach Modelländerung, Deckenöffnung, Aufträge mit JSON, Speichern und altem Projekt sowie die Bedienung mit echten Klicks.
 
 ## Änderungen an gemeinsamen Dateien
 

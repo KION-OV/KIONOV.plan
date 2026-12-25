@@ -1,6 +1,6 @@
 # SAN-03 · Zirkulation
 
-Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
+Stand vom 25. Dezember 2026. **Übersetzt und getestet.** 14 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Auch die Tests zur Anbindung an den KI-Agenten bestanden, ohne echtes Sprachmodell. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Die Referenzwerte unten stammen aus einer eigenen Rechnung in Python außerhalb des Programms.
 
 ## Umfang
 
@@ -59,7 +59,7 @@ Die Tests liegen in [`tests/agent.rs`](../../src/trinkwasser/tests/agent.rs). `j
 
 ## Tests
 
-14 Tests geschrieben, Lauf offen. Sie liegen in [`tests/kreis.rs`](../../src/trinkwasser/tests/kreis.rs) und decken Handrechnung, Referenz, Gegenprobe, Wärmebilanz, Pumpe, Abweichung je Strecke, fehlende Angaben, Lücke im Kreis, Veralten nach einer Netzänderung, Speichern und Laden, Aufräumen sowie Bedienung und Grundriss ab.
+14 Tests bestanden. Sie liegen in [`tests/kreis.rs`](../../src/trinkwasser/tests/kreis.rs) und decken Handrechnung, Referenz, Gegenprobe, Wärmebilanz, Pumpe, Abweichung je Strecke, fehlende Angaben, Lücke im Kreis, Veralten nach einer Netzänderung, Speichern und Laden, Aufräumen sowie Bedienung und Grundriss ab.
 
 ## Entscheidungen
 

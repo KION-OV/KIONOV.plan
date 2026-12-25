@@ -2,7 +2,7 @@
 
 Stand 25. Dezember 2026 · Paket STR-08 · nur synthetische Daten
 
-**Prüfstand:** Die Typprüfung für `struct-bewehrung` und `tragwerk` samt Tests ist am 25. Dezember 2026 ohne Fehler und Warnungen durchgelaufen, auf dem Stand mit `1470aed` (`feature/str-bemessung`). Die Tests sind danach im Release-Bau des gemeinsamen Stands bestanden (Bewehrung 147, Tragwerk 430, kein Fehler). Die Eingabe wurde nicht am Bildschirm geprüft. Die Sollwerte sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Das Ergebnis ist keine fachliche Freigabe.
+**Prüfstand:** Die Typprüfung für `struct-bewehrung` und `tragwerk` samt Tests ist am 25. Dezember 2026 ohne Fehler und Warnungen durchgelaufen, auf dem Stand mit `1470aed` (`feature/str-bemessung`). Die Tests sind danach im Release-Bau des gemeinsamen Stands bestanden (Bewehrung 148, Tragwerk 430, kein Fehler). Die Eingabe ist in vier Fensterbreiten am Bild geprüft, `eingaben_bleiben_in_jeder_breite_im_bild` prüft fünf Breiten im Test. Die Sollwerte sind getrennt vom Programm gerechnet. Eine unabhängige Gegenprobe steht aus. Das Ergebnis ist keine fachliche Freigabe.
 
 ## Ergebnis
 

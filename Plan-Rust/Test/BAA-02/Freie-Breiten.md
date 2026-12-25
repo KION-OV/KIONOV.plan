@@ -1,6 +1,6 @@
 # BAA-02 · Freie Breiten und Höhen
 
-Stand: 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.**
+Stand: 25. Dezember 2026. Übersetzt. 9 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben.
 
 ## Umfang
 
@@ -37,7 +37,7 @@ PLAN bringt keinen Grenzwert mit. Jeder Wert ist eine Eingabe mit Fundstelle, St
 | Versperrter Flur | kein freier Weg, deshalb kein Maß | `versperrter_flur_ist_eine_abweichung_ohne_mass` |
 | Teilweise abgehängte Decke | 3,00 − 0,2125 = 2,7875 m | `niedrigste_stelle_bestimmt_die_raumhoehe` |
 
-Weitere Tests prüfen Modell- und Profiländerung, Auftrag, Speichern und Laden, alte Projekte sowie die Bedienung über echte Klicks. Alle Maße und Grenzwerte sind erfunden. Tests geschrieben, Lauf in der Koordination offen.
+Weitere Tests prüfen Modell- und Profiländerung, Auftrag, Speichern und Laden, alte Projekte sowie die Bedienung über echte Klicks. Alle Maße und Grenzwerte sind erfunden. Alle bestanden.
 
 ## Grenzen
 
@@ -49,7 +49,6 @@ Weitere Tests prüfen Modell- und Profiländerung, Auftrag, Speichern und Laden,
 
 ## Offene Punkte
 
-- Typprüfung und Testlauf.
 - Fachliche Gegenprobe durch eine zweite Person an einem Projektbeispiel.
 - Zulässigkeit einzelner Maße gibt eine Fachperson frei. Der Befund ist eine Vorbemessung.
 

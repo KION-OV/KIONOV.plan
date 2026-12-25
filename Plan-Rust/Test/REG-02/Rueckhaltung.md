@@ -1,6 +1,6 @@
 # REG-02 · Rückhaltung
 
-Stand vom 25. Dezember 2026. **Rechnung und Bedienung typgeprüft, Agentenanbindung noch nicht. Testlauf offen.** `cargo check --tests` meldete am 25. Dezember für den Stand `28f6dd9` keinen Fehler. Die Anbindung an den KI-Agenten kam danach dazu, ihre Typprüfung läuft in der Koordination. Die Tests sind geschrieben, aber noch nicht gelaufen.
+Stand vom 25. Dezember 2026. **Übersetzt und getestet.** 9 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Auch die Tests zur Anbindung an den KI-Agenten bestanden, ohne echtes Sprachmodell. Die Ansicht hat am Bildschirm noch niemand geprüft.
 
 ## Umfang
 
@@ -70,7 +70,7 @@ Die Tests liegen in [`tests/agent.rs`](../../src/regenwasser/tests/agent.rs). `j
 
 ## Tests
 
-9 Tests in [`tests/speicher.rs`](../../src/regenwasser/tests/speicher.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) geschrieben, Lauf offen. Sie decken Handrechnung, Bilanz, Grenzfälle, fehlende Angaben, Veralten nach geändertem Beiwert, alte Projekte, den Vorgang als JSON sowie Vorschau und Rücknahme ab.
+9 Tests in [`tests/speicher.rs`](../../src/regenwasser/tests/speicher.rs) und ein Bedientest in [`tests/bedienung.rs`](../../src/regenwasser/tests/bedienung.rs) bestanden. Sie decken Handrechnung, Bilanz, Grenzfälle, fehlende Angaben, Veralten nach geändertem Beiwert, alte Projekte, den Vorgang als JSON sowie Vorschau und Rücknahme ab.
 
 ## Grenzen und offene Punkte
 

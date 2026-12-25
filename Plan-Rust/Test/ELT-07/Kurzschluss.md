@@ -80,6 +80,6 @@ Außerdem ist im Bericht zu ELT-06 die Zahl der Tests auf 17 berichtigt.
 
 ## Offene Punkte
 
-1. Sichtprüfung der Ansicht im laufenden Programm.
+1. Sichtprüfung mit vollständig belegten Kennwerten. Am Bild geprüft ist die Ansicht „Bemessung“ mit offenen Angaben.
 2. Fachliche Gegenprobe durch eine Elektrofachkraft, einschließlich der Fundstelle zu 0,1 s und 5 s.
 3. Zuleitungen zwischen Verteilern, damit sich Impedanzen durch das Netz fortschreiben lassen.

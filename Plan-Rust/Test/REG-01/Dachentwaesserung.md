@@ -6,7 +6,7 @@ Stand 23. Dezember 2026 · nur synthetische Daten
 | --- | --- |
 | Rechenkern | **Übersetzt und getestet.** 15 Tests bestanden im gemeinsamen Release-Lauf aller Pakete am 23. Dezember 2026, kein Fehler. |
 | Bedienoberfläche mit 9 weiteren Tests | **Übersetzt und getestet.** Alle 24 Tests bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. In vier Fensterbreiten am Bild geprüft. |
-| Anbindung an den KI-Agenten, 25. Dezember 2026 | **Geschrieben, weder typgeprüft noch getestet.** Die Typprüfung läuft in der Koordination. |
+| Anbindung an den KI-Agenten, 25. Dezember 2026 | **Übersetzt und getestet.** 9 Tests bestanden im Release-Lauf am 25. Dezember 2026, ohne echtes Sprachmodell. |
 
 ## Umfang
 
@@ -136,6 +136,6 @@ Die Tests liegen in [`tests/agent.rs`](../../src/regenwasser/tests/agent.rs). `j
 
 - „Rückgängig“ reicht im Bereich genau einen Schritt zurück. Ältere Schritte nimmt Strg+Z nach dem Schließen zurück.
 - Das Ziel eines Fallrohrs auf ein tieferes Dach hat noch keinen eigenen Bedientest.
-- Die Anbindung an den KI-Agenten ist geschrieben. Typprüfung und Testlauf dafür stehen aus.
+- Die Anbindung an den KI-Agenten ist nur ohne echtes Sprachmodell getestet.
 - Der Rechenstand wird wie bei RECH-01 nicht im Projekt gespeichert, sondern aus den gespeicherten Angaben neu gebildet.
 - Die fachliche Gegenprobe durch eine Person steht aus. Eine Freigabe ist nicht erteilt.

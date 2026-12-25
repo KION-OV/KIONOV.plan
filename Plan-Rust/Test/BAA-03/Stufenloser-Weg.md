@@ -1,6 +1,6 @@
 # BAA-03 · Durchgängiger stufenloser Weg
 
-Stand: 24. Dezember 2026. **Typprüfung und Testlauf in der Koordination offen.**
+Stand: 25. Dezember 2026. Übersetzt. 17 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben.
 
 ## Umfang
 
@@ -47,7 +47,7 @@ Türen und Durchgänge haben eigene Grenzwerte. Ein Höhenunterschied entsteht a
 | Höherer Fußboden in einem Raum | 0,045 m Unterschied an Tür 11 | `hoehenunterschied_an_einer_tuer_ist_eine_stufe` |
 | Rampe mit 50 m Lauf | Geschosshöhe / 50, Grenzfall und 0,001 darunter | `rampe_mit_steigung_im_grenzfall` |
 
-Weitere Tests prüfen fehlende Angaben, entfallene Geschosse, Veralten, Rücknahme, Speichern und Laden, leere Angaben sowie die Bedienung über echte Klicks. Alle Maße und Grenzwerte sind erfunden. Tests geschrieben, Lauf in der Koordination offen.
+Weitere Tests prüfen fehlende Angaben, entfallene Geschosse, Veralten, Rücknahme, Speichern und Laden, leere Angaben sowie die Bedienung über echte Klicks. Alle Maße und Grenzwerte sind erfunden. Alle bestanden.
 
 ## Grenzen
 
@@ -60,7 +60,6 @@ Weitere Tests prüfen fehlende Angaben, entfallene Geschosse, Veralten, Rücknah
 
 ## Offene Punkte
 
-- Typprüfung und Testlauf.
 - Fachliche Gegenprobe durch eine zweite Person an einem Projektbeispiel.
 - Freigabe durch eine Fachperson. Der Befund ist eine Vorbemessung.
 

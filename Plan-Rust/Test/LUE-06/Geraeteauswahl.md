@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket LUE-06 · nur synthetische Daten
 
-> **Prüfstand:** Tests geschrieben. Typprüfung und Testlauf in der Koordination offen. Die Oberfläche wurde noch nicht am Bild geprüft.
+> **Prüfstand:** Übersetzt. 9 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben.
 
 ## Umfang
 
@@ -88,7 +88,7 @@ cargo test --locked --offline --release -p kionov-plan lueftung::kanaele::tests:
 - Zu- und Abluft werden getrennt betrachtet. Bei einem Gerät mit zwei Ventilatoren ist die Leistungsaufnahme je Ventilator einzugeben.
 - Schall, Wärmerückgewinnung und Grenzwerte zur Ventilatorleistung sind nicht enthalten.
 - Eine Umrechnung der Kennlinie auf eine andere Luftdichte findet nicht statt.
-- Am Bild zu prüfen: Beschriftung im Diagramm bei nahen Punkten und im schmalen Fenster.
+- Am Bild zu prüfen: Beschriftung im Diagramm bei nahen Punkten. Im geprüften Bild fehlten die Werte für ein Diagramm.
 
 ## Gemeinsame Dateien
 

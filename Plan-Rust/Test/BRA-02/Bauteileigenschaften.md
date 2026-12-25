@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket BRA-02 · nur synthetische Daten
 
-**Prüfstand:** Code und Tests geschrieben. Typprüfung und Testlauf in der Koordination offen. Alle Zahlen unten sind Sollwerte aus der Handrechnung.
+**Prüfstand:** Übersetzt. 6 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht hat am Bildschirm noch niemand geprüft. Alle Zahlen unten sind Sollwerte aus der Handrechnung.
 
 ## Umfang
 
@@ -59,7 +59,7 @@ Im Fenster „Brandabschnitte“ öffnet ein Klick auf das Bauteil seine Eigensc
 
 ## Tests
 
-Sechs Tests in [tests/eigenschaften.rs](../../src/brandschutz/tests/eigenschaften.rs): Entscheidungstafel, Handrechnung mit Ort und Laufprotokoll, gleiche Minuten, gezieltes Veralten, falsche Eingaben mit Rücknahme, Datei und altem Projekt, Bedienung mit echten Klicks. Tests geschrieben, Lauf in der Koordination offen.
+Sechs Tests in [tests/eigenschaften.rs](../../src/brandschutz/tests/eigenschaften.rs): Entscheidungstafel, Handrechnung mit Ort und Laufprotokoll, gleiche Minuten, gezieltes Veralten, falsche Eingaben mit Rücknahme, Datei und altem Projekt, Bedienung mit echten Klicks. Alle bestanden.
 
 ## Änderungen an gemeinsamen Dateien
 

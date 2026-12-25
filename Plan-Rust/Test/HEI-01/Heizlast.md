@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket HEI-01 · nur synthetische Daten
 
-> **Prüfstand:** Typprüfung und Testlauf in der Koordination offen. Der Code ist gelesen und formatiert, aber weder übersetzt noch getestet. Die Oberfläche wurde noch nicht am Bild geprüft. Die Zahlen unten sind Sollwerte aus der Handrechnung, keine Programmergebnisse.
+> **Prüfstand:** Übersetzt. 34 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Die Zahlen unten sind Sollwerte aus der Handrechnung, die Tests vergleichen das Programm damit.
 
 ## Umfang
 
@@ -151,44 +151,44 @@ Der rechte Raum erhält durch die Innenwand dieselben 72 W. Hülle 223,120 W, Lu
 cargo test --locked --offline --release -p kionov-plan heizlast::
 ```
 
-Tests geschrieben, Lauf in der Koordination offen.
+Ergebnis im Release-Lauf vom 25. Dezember 2026:
 
 | Test | Prüft | Ergebnis |
 | --- | --- | --- |
-| `referenzraum_trennt_huelle_und_luftwechsel` | **Abnahme.** Referenzfall je Bauteil, Hülle und Luft getrennt, Gegenrichtung im Nachbarraum, Herkunft im Lauf | offen |
-| `handrechnung_einfacher_raum` | Vollständige Handrechnung für einen Raum mit Fenster und Außentür | offen |
-| `gleich_warmer_nachbar_braucht_keinen_u_wert` | **Grenzfall** oben | offen |
-| `gegenrechnung_mit_leitwertmatrix` | **Unabhängige Gegenrechnung.** 20 wiederholbar erzeugte Fälle mit wechselnder Lage der Innenwand. Flächen aus Achsmaßen und eine Leitwertmatrix im Test, dazu die Gebäudesumme ohne inneren Austausch. Zulässige Abweichung 0,000001 W. | offen |
-| `ohne_belegte_angabe_bleibt_der_raum_ungeklaert` | Jede der zwölf Angaben fehlt einmal. Ergebnis und offener Punkt schließen sich aus. | offen |
-| `luftmengen_aus_der_lueftung` | Zuluft und Überströmung aus LUE-03 von Hand (28 W und −56 W), Fehlluft, unbelegte Menge | offen |
-| `hinterlegter_aufbau_gilt_vor_der_eingabe` | U-Werte aus Bibliothek und Innenwandtyp, von Hand aus d/λ | offen |
-| `unbeheizter_raum_ist_nur_gegenseite` | 180 W zu einem 10 °C warmen Raum | offen |
-| `eigene_gegenseite_gilt_nur_ohne_nachbarraum` | Eigene Temperatur an einer Außenwand | offen |
-| `decken_verbinden_geschosse` | Gleiche Deckenfläche in beiden Räumen, Boden nur unten, Dach nur oben | offen |
-| `offene_wandachse_macht_den_raum_ungeklaert` | Lücke im Grundriss | offen |
-| `geaendertes_modell_loescht_keine_eingaben` | Entfernte Innenwand, Zuordnung der Eingaben | offen |
-| `aenderung_rechnet_nur_betroffene_schritte_neu` | Ein neuer Fenster-U-Wert berührt nur zwei Schritte. Jeder Lauf lässt sich bitgleich wiederholen. | offen |
-| `eingaben_werden_geprueft` | Ungültige Werte, fehlende Quelle, unbekannter Raum | offen |
-| `vorschau_uebernahme_ruecknahme_und_speichern` | Beispielhaus mit zwei Geschossen, alte Dateien ohne das Feld, Rücknahme, Speichern und Laden | offen |
-| `agent_und_fenster_nutzen_denselben_entwurf` | JSON-Auftrag bleibt bis zur Übernahme Vorschau | offen |
-| `felder_behalten_angefangene_eingaben` | Zahleneingabe, Eingabe für mehrere Räume und Bauteile | offen |
-| `fenster_passt_in_alle_breiten` | Fenster bei 1440, 1280, 1024 und 720 Pixeln Breite ganz im Bild | offen |
-| `zahlen_sind_lesbar` | Komma, Vorzeichen und Rundung | offen |
-| `geneigtes_dach_braucht_eine_temperatur_im_dachraum` | Fehler 1, dazu ein Flachdach mit 2 % Gefälle an Außenluft | offen |
-| `gedaemmtes_dach_aus_der_analyse_ist_die_huelle` | Dachfläche, Wandflächen und Volumen bis zur Schräge von Hand | offen |
-| `teilkeller_und_untergeschosswand` | Fehler 2 und 3, Kellerfenster an Außenluft, Auskragung über dem Gelände | offen |
-| `erdberuehrte_wand_aus_der_analyse` | Fehler 3 für eine Wand über dem Untergeschoss | offen |
-| `treppenoeffnung_nimmt_keine_raumluft_weg` | Fehler 4 und der Hinweis zur offenen Treppe | offen |
-| `wand_mit_eigener_form_bleibt_ungeklaert` | Fehler 5, eine reine Oberfläche stört nicht | offen |
-| `luftwechsel_nennt_vorhandene_luftmengen` | Fehler 6 | offen |
-| `decke_unter_zurueckspringendem_geschoss` | Fehler 7, jeder Quadratmeter Decke zählt einmal | offen |
-| `untergeschoss_als_baukoerper_wird_genannt` | Fehler 8 | offen |
-| `anbau_neben_zweigeschossigem_haus` | Dach des Haupthauses mit Überstand über dem Anbau | offen |
-| `luftraum_bleibt_ungeklaert` | Beide Geschosse am Luftraum, die Nachbarräume nicht | offen |
-| `geaenderte_hoehe_macht_das_ergebnis_veraltet` | Modelländerung macht alle drei Schritte sofort ungültig | offen |
-| `gegenseite_fuer_alle_gleichen_bauteile` | Sammeleingabe lässt belegte Bauteile stehen | offen |
-| `raumtemperatur_mit_maus_und_tastatur` | Echte Klicks und Eingaben: Raum, fehlende Quelle, Vorschau, Übernahme, Strg+Z | offen |
-| `verwerfen_laesst_den_plan_unveraendert` | Vorschau mit echtem Klick verwerfen | offen |
+| `referenzraum_trennt_huelle_und_luftwechsel` | **Abnahme.** Referenzfall je Bauteil, Hülle und Luft getrennt, Gegenrichtung im Nachbarraum, Herkunft im Lauf | bestanden |
+| `handrechnung_einfacher_raum` | Vollständige Handrechnung für einen Raum mit Fenster und Außentür | bestanden |
+| `gleich_warmer_nachbar_braucht_keinen_u_wert` | **Grenzfall** oben | bestanden |
+| `gegenrechnung_mit_leitwertmatrix` | **Unabhängige Gegenrechnung.** 20 wiederholbar erzeugte Fälle mit wechselnder Lage der Innenwand. Flächen aus Achsmaßen und eine Leitwertmatrix im Test, dazu die Gebäudesumme ohne inneren Austausch. Zulässige Abweichung 0,000001 W. | bestanden |
+| `ohne_belegte_angabe_bleibt_der_raum_ungeklaert` | Jede der zwölf Angaben fehlt einmal. Ergebnis und offener Punkt schließen sich aus. | bestanden |
+| `luftmengen_aus_der_lueftung` | Zuluft und Überströmung aus LUE-03 von Hand (28 W und −56 W), Fehlluft, unbelegte Menge | bestanden |
+| `hinterlegter_aufbau_gilt_vor_der_eingabe` | U-Werte aus Bibliothek und Innenwandtyp, von Hand aus d/λ | bestanden |
+| `unbeheizter_raum_ist_nur_gegenseite` | 180 W zu einem 10 °C warmen Raum | bestanden |
+| `eigene_gegenseite_gilt_nur_ohne_nachbarraum` | Eigene Temperatur an einer Außenwand | bestanden |
+| `decken_verbinden_geschosse` | Gleiche Deckenfläche in beiden Räumen, Boden nur unten, Dach nur oben | bestanden |
+| `offene_wandachse_macht_den_raum_ungeklaert` | Lücke im Grundriss | bestanden |
+| `geaendertes_modell_loescht_keine_eingaben` | Entfernte Innenwand, Zuordnung der Eingaben | bestanden |
+| `aenderung_rechnet_nur_betroffene_schritte_neu` | Ein neuer Fenster-U-Wert berührt nur zwei Schritte. Jeder Lauf lässt sich bitgleich wiederholen. | bestanden |
+| `eingaben_werden_geprueft` | Ungültige Werte, fehlende Quelle, unbekannter Raum | bestanden |
+| `vorschau_uebernahme_ruecknahme_und_speichern` | Beispielhaus mit zwei Geschossen, alte Dateien ohne das Feld, Rücknahme, Speichern und Laden | bestanden |
+| `agent_und_fenster_nutzen_denselben_entwurf` | JSON-Auftrag bleibt bis zur Übernahme Vorschau | bestanden |
+| `felder_behalten_angefangene_eingaben` | Zahleneingabe, Eingabe für mehrere Räume und Bauteile | bestanden |
+| `fenster_passt_in_alle_breiten` | Fenster bei 1440, 1280, 1024 und 720 Pixeln Breite ganz im Bild | bestanden |
+| `zahlen_sind_lesbar` | Komma, Vorzeichen und Rundung | bestanden |
+| `geneigtes_dach_braucht_eine_temperatur_im_dachraum` | Fehler 1, dazu ein Flachdach mit 2 % Gefälle an Außenluft | bestanden |
+| `gedaemmtes_dach_aus_der_analyse_ist_die_huelle` | Dachfläche, Wandflächen und Volumen bis zur Schräge von Hand | bestanden |
+| `teilkeller_und_untergeschosswand` | Fehler 2 und 3, Kellerfenster an Außenluft, Auskragung über dem Gelände | bestanden |
+| `erdberuehrte_wand_aus_der_analyse` | Fehler 3 für eine Wand über dem Untergeschoss | bestanden |
+| `treppenoeffnung_nimmt_keine_raumluft_weg` | Fehler 4 und der Hinweis zur offenen Treppe | bestanden |
+| `wand_mit_eigener_form_bleibt_ungeklaert` | Fehler 5, eine reine Oberfläche stört nicht | bestanden |
+| `luftwechsel_nennt_vorhandene_luftmengen` | Fehler 6 | bestanden |
+| `decke_unter_zurueckspringendem_geschoss` | Fehler 7, jeder Quadratmeter Decke zählt einmal | bestanden |
+| `untergeschoss_als_baukoerper_wird_genannt` | Fehler 8 | bestanden |
+| `anbau_neben_zweigeschossigem_haus` | Dach des Haupthauses mit Überstand über dem Anbau | bestanden |
+| `luftraum_bleibt_ungeklaert` | Beide Geschosse am Luftraum, die Nachbarräume nicht | bestanden |
+| `geaenderte_hoehe_macht_das_ergebnis_veraltet` | Modelländerung macht alle drei Schritte sofort ungültig | bestanden |
+| `gegenseite_fuer_alle_gleichen_bauteile` | Sammeleingabe lässt belegte Bauteile stehen | bestanden |
+| `raumtemperatur_mit_maus_und_tastatur` | Echte Klicks und Eingaben: Raum, fehlende Quelle, Vorschau, Übernahme, Strg+Z | bestanden |
+| `verwerfen_laesst_den_plan_unveraendert` | Vorschau mit echtem Klick verwerfen | bestanden |
 
 ## Grenzen
 
@@ -237,8 +237,7 @@ Alle Einträge stammen aus der Übernahme von `6009ae2`. Die Durchsicht hat kein
 
 ## Offene Punkte
 
-- Typprüfung und Testlauf in der Koordination. Danach die Tabelle oben mit den Ergebnissen füllen.
-- Am Bild prüfen: Fenster bei allen vier Breiten und kleiner Höhe, Hervorhebung im Plan, Lesbarkeit neben Raumstempel und Luftmengen.
+- Am Bild prüfen: Ergebnisse mit belegten Angaben, Hervorhebung im Plan, Lesbarkeit neben Raumstempel und Luftmengen.
 - Unabhängige fachliche Gegenprobe durch eine Person. Die Gegenrechnung im Test ersetzt sie nicht.
 - `Plan::heizlast_json` ist noch nicht mit den Werkzeugen des KI-Agenten verbunden.
 - Zugriff auf die in LUE-03 ermittelten Überströmmengen.

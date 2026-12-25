@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket LUE-05 · nur synthetische Daten
 
-> **Prüfstand:** Tests geschrieben. Typprüfung und Testlauf in der Koordination offen. Die Oberfläche wurde noch nicht am Bild geprüft.
+> **Prüfstand:** Übersetzt. 10 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben.
 
 ## Umfang
 
@@ -94,7 +94,7 @@ cargo test --locked --offline --release -p kionov-plan lueftung::kanaele::tests:
 - Rechteckkanäle rechnen mit dem hydraulischen Durchmesser. Laminare Strömung darin braucht eine belegte Reibungszahl.
 - Der ungünstigste Weg umfasst nur das Leitungsnetz ab Gerät. Außenluft- und Fortluftseite sowie Filter kommen mit LUE-06 dazu.
 - Planblatt, PDF und IFC enthalten die Werte noch nicht.
-- Am Bild zu prüfen: Fenster in schmaler Breite, Beschriftung am Ende des Wegs neben dem Raumstempel.
+- Am Bild zu prüfen: Beschriftung am Ende des Wegs neben dem Raumstempel, mit vollständig belegten Werten.
 
 ## Gemeinsame Dateien
 

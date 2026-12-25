@@ -2,7 +2,7 @@
 
 Stand 24. Dezember 2026 · Paket LUE-07 · nur synthetische Daten
 
-> **Prüfstand:** Tests geschrieben. Typprüfung und Testlauf in der Koordination offen. Die Oberfläche wurde noch nicht am Bild geprüft.
+> **Prüfstand:** Übersetzt. 7 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben.
 
 ## Umfang
 
@@ -85,7 +85,7 @@ cargo test --locked --offline --release -p kionov-plan lueftung::kanaele::tests:
 - Die Restabweichung ist ein Druck. Wie viel Luft ein nicht abgeglichener Auslass tatsächlich erhält, wird nicht berechnet.
 - Die Anforderung an das Gerät geht vom offenen Organ auf dem ungünstigsten Weg aus. Wird dort zusätzlich gedrosselt, erscheint „zu stark gedrosselt“. Die Anforderung steigt dadurch nicht.
 - Eine Umrechnung der Drosselstellung in Grad oder Umdrehungen und die Schallentwicklung sind nicht enthalten.
-- Am Bild zu prüfen: breite Tabelle im schmalen Fenster, Beschriftung nah beieinander liegender Auslässe.
+- Am Bild zu prüfen: Tabelle mit vollständig belegten Werten. Lange Hinweise lagen im Plan übereinander, dort steht jetzt nur noch eine Kurzform.
 
 ## Gemeinsame Dateien
 
