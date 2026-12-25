@@ -152,6 +152,9 @@ pub struct Körper {
     pub gesperrt: bool,
     pub offen: String,
     pub grund: String,
+    /// STR-17: Eingaben, die aus Angaben in PLAN stammen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vorgaben: Vec<crate::vorgabe::Herkunft>,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -380,6 +383,7 @@ impl System {
             if k.gesperrt {
                 continue;
             }
+            let fragen = crate::vorgabe::fragen(k); // STR-17
             if let Some(i) = p.index(&k.id) {
                 let t = &p.teile[i];
                 if k.rolle == Rolle::Offen {
@@ -502,6 +506,7 @@ impl System {
                         .push_str(" Zentriert vorgeschlagen. Achslage prüfen.");
                 }
             }
+            crate::vorgabe::fragen_halten(&fragen, k); // STR-17
         }
         if self.lager.is_empty() && self.linienlager.is_empty() && self.auflagerflaechen.is_empty()
         {
@@ -1595,6 +1600,9 @@ impl System {
                         if k.wichte != alt.wichte {
                             t.wichte = k.wichte;
                         }
+                        // STR-17: Vermerke und offene Fragen aus PLAN.
+                        t.vorgaben = k.vorgaben.clone();
+                        crate::vorgabe::fragen_halten(&crate::vorgabe::fragen(k), t);
                     }
                     s.teile[j].offen.push_str(
                         " Geänderte Quelle · Geometrie, Lasten und Anschluss abgleichen.",

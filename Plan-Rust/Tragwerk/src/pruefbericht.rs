@@ -227,6 +227,7 @@ fn modell(d: &V, out: &mut String) -> R<()> {
                 ["grund", "ersatz", "offen"]
                     .iter()
                     .filter_map(|k| v[*k].as_str().filter(|x| !x.is_empty()).map(esc))
+                    .chain(vorgaben(v)) // STR-17
                     .collect::<Vec<_>>()
                     .join("<br>"),
             ],
@@ -766,4 +767,14 @@ fn detailplanung(d: &V, out: &mut String) -> R<()> {
         }
     }
     Ok(())
+}
+
+/// STR-17: Eingaben eines Bauteils, die aus Angaben in PLAN stammen.
+fn vorgaben(v: &V) -> Vec<String> {
+    if v["vorgaben"].is_null() {
+        return Vec::new();
+    }
+    serde_json::from_value::<crate::system::Körper>(v.clone())
+        .map(|k| crate::vorgabe::texte(&k).iter().map(|t| esc(t)).collect())
+        .unwrap_or_default()
 }

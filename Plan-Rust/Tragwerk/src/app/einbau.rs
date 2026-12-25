@@ -98,6 +98,11 @@ impl Arbeitsplatz {
     pub fn plansprung(&mut self) -> Option<String> {
         self.app.plansprung()
     }
+    /// STR-17 · In PLAN übernommene Angaben. Sie stehen beim KI-Agenten zur
+    /// Auswahl und ändern erst nach der Vorschau etwas.
+    pub fn vorgaben(&mut self, liste: Vec<crate::Vorgabe>) {
+        self.app.platz.vorgaben(liste)
+    }
     /// STR-13 · „Freigaben und Import“ wurde seit der letzten Abfrage
     /// gewählt. Beides liegt im Projekt und gehört deshalb PLAN.
     pub fn projektsprung(&mut self) -> bool {

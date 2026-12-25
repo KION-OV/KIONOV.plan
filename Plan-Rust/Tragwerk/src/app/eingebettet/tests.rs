@@ -358,3 +358,84 @@ fn agent_zeigt_anbieter_und_konto_von_plan() {
     assert_eq!(k.0.load(std::sync::atomic::Ordering::Relaxed), 1);
     assert!(!a.app.agenten.offen(), "Keine eigene Einrichtung");
 }
+
+/// STR-17: Angaben aus PLAN einzeln wählen, in der Vorschau sehen, übernehmen
+/// und zurücknehmen. Vor der Übernahme bleibt der Stand unverändert.
+#[test]
+fn angaben_aus_plan_ueber_die_vorschau() {
+    use crate::{bilanz::Rolle, system::Körper, Angabe, Vorgabe};
+    // Hoch genug, damit die ganze Leiste ohne Rollen sichtbar ist.
+    const HOCH: Vec2 = vec2(1440., 2400.);
+    let c = Context::default();
+    crate::design::style(&c);
+    let mut a = platz(&c);
+    let id = a.app.plan.teile[0].token.clone();
+    let leer = Körper {
+        id: id.clone(),
+        ..Default::default()
+    };
+    a.app.stand.system.teile = vec![leer];
+    a.app.gesichert = a.app.stand.clone();
+    a.app.wahl = None;
+    let vorgabe = |angabe| Vorgabe {
+        bauteil: id.clone(),
+        titel: "Wand · EG".into(),
+        angabe,
+        begruendung: "Synthetische Begründung.".into(),
+        quelle: None,
+        gilt: true,
+    };
+    a.vorgaben(vec![
+        vorgabe(Angabe::Material("C30/37".into())),
+        vorgabe(Angabe::Tragfunktion(false)),
+        vorgabe(Angabe::Auflast(1.5)),
+    ]);
+    assert!(!a.offen(), "Die Übergabe allein ändert nichts");
+    a.app.werkzeug(Werkzeug::Agent);
+    let klick = |a: &mut Arbeitsplatz, text: &str| {
+        bild(&c, a, HOCH, true, vec![]);
+        let texte = bild(&c, a, HOCH, true, vec![]);
+        let ort = texte.iter().find(|(t, _)| t == text);
+        let pos = ort
+            .unwrap_or_else(|| panic!("Nicht sichtbar · {text}"))
+            .1
+            .center();
+        bild(&c, a, HOCH, true, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            let e = Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            bild(&c, a, HOCH, true, vec![e]);
+        }
+    };
+    let sieht = |a: &mut Arbeitsplatz, text: &str| {
+        bild(&c, a, HOCH, true, vec![]);
+        let texte = bild(&c, a, HOCH, true, vec![]);
+        texte.iter().any(|(t, _)| t.contains(text))
+    };
+    assert!(sieht(&mut a, "Angaben aus PLAN"));
+    assert!(sieht(&mut a, "Annahme ohne Quelle"));
+    let vorher = a.app.stand.clone();
+    // Ohne Auswahl gibt es keine Vorschau.
+    klick(&mut a, "In der Vorschau prüfen");
+    assert!(a.app.platz.vorschau(&a.app.plan, &a.app.stand).is_none());
+    klick(&mut a, "Wand · EG · Material C30/37");
+    klick(&mut a, "In der Vorschau prüfen");
+    let v = a.app.platz.vorschau(&a.app.plan, &a.app.stand).unwrap();
+    assert_eq!(v.teile[0].material, "C30/37");
+    assert_eq!(v.teile[0].rolle, Rolle::Offen, "Nicht gewählt");
+    assert!(v.lasten.is_empty() && v.teile[0].e_gpa == 0.);
+    assert!(a.app.stand == vorher && !a.offen());
+
+    klick(&mut a, "Vorschlag übernehmen");
+    assert_eq!(a.app.stand.system.teile[0].material, "C30/37");
+    assert!(a.offen());
+    a.app.werkzeug(Werkzeug::Agent);
+    assert!(sieht(&mut a, "Übernommen."));
+    a.verlauf_schritt(false);
+    assert!(a.app.stand.system == vorher.system);
+    assert!(!sieht(&mut a, "Übernommen."));
+}
