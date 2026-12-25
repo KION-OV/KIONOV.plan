@@ -1,6 +1,6 @@
 # ELT-06 · Querschnitt und Spannungsfall
 
-Bericht vom 24. Dezember 2026. **Tests geschrieben. Typprüfung und Testlauf in der Koordination offen.** Das Paket baut auf [ELT-04](../ELT-04/Verteilung.md) und [ELT-05](../ELT-05/Verlegeweg.md) auf.
+Bericht vom 24. Dezember 2026. **Typprüfung und Tests am 25. Dezember 2026 bestanden.** Alle 17 Tests dieses Pakets laufen durch, Einzelheiten stehen unter [Prüflauf](../ELT-08/Schutzkonzept.md#prüflauf). Das Paket baut auf [ELT-04](../ELT-04/Verteilung.md) und [ELT-05](../ELT-05/Verlegeweg.md) auf.
 
 ## Umfang
 
@@ -79,6 +79,6 @@ Der Vorschlag wechselt mit der Last von 4 mm² auf 6 mm². Maßgebend ist beide 
 
 ## Offene Punkte
 
-1. Typprüfung, Testlauf und Sichtprüfung der Ansicht.
+1. Sichtprüfung der Ansicht im laufenden Programm.
 2. Fachliche Gegenprobe durch eine Elektrofachkraft.
 3. Zuleitungen zwischen Verteilern als eigene Leitung mit Spannungsfall.

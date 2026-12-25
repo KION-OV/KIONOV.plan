@@ -5,7 +5,7 @@ use super::kennwert::{Kennwert, BEMESSUNG, GRUPPEN};
 use super::nachweis::{Nachweis, Nachweise, Pruefung};
 use super::rechnung::kreis_schritt;
 use super::spannungsfall::{self, massgebend, schritt};
-use super::tests::{haus, klick, nah, ort, referenz, tippe, REIHUM};
+use super::tests::{haus, klick, nah, ort, referenz, rolle, rollklick, tippe, REIHUM};
 use super::wegtests::{verteilen, Probe};
 use super::*;
 use crate::{
@@ -651,18 +651,18 @@ fn kennwert_und_stufe_ueber_echte_klicks() {
         QUELLE,
     );
     tippe(&c, &mut p, size, "Stand oder Ausgabe", "Probe 1");
-    klick(&c, &mut p, size, "Ansetzen");
+    rollklick(&c, &mut p, size, "Ansetzen");
     let v = &p.elektro.entwurf.verteiler[&1];
     assert_eq!(
         v.bemessung.kennwerte[&Kennwert::Leistungsfaktor],
         beleg(0.9)
     );
-    assert!(ort(&c, &mut p, size, "Leistungsfaktor · 0,9").is_some());
+    rolle(&c, &mut p, size, "Leistungsfaktor · 0,9");
 
     klick(&c, &mut p, size, "    E-01  Licht UG");
-    klick(&c, &mut p, size, "Eingaben");
+    rollklick(&c, &mut p, size, "Eingaben");
     // Den am Verteiler aufgeklappten Kennwert wieder schließen.
-    klick(&c, &mut p, size, "Leistungsfaktor · 0,9");
+    rollklick(&c, &mut p, size, "Leistungsfaktor · 0,9");
     tippe(&c, &mut p, size, "Querschnitt in mm²", "1,5");
     tippe(&c, &mut p, size, "Belastbarkeit in A", "12");
     tippe(
@@ -673,7 +673,7 @@ fn kennwert_und_stufe_ueber_echte_klicks() {
         QUELLE,
     );
     tippe(&c, &mut p, size, "Stand oder Ausgabe", "Probe 1");
-    klick(&c, &mut p, size, "Stufe eintragen");
+    rollklick(&c, &mut p, size, "Stufe eintragen");
     let k = &p.elektro.entwurf.kreise[&1];
     assert_eq!(k.bemessung.belastbarkeit.len(), 1);
     assert_eq!(k.bemessung.belastbarkeit[0].strom, beleg(12.));
@@ -690,14 +690,15 @@ fn sprung_zum_ende_des_laengsten_wegs() {
     klick(&c, &mut p, size, "    E-03  Licht OG");
     klick(&c, &mut p, size, "Im Grundriss zeigen");
     assert!(!p.elektro.open);
-    // E-03 endet laut Handliste aus ELT-05 bei (9,60 | 6,375) im OG.
+    // Der längste Ast der Handliste aus ELT-05 misst im OG 6,454 m und endet
+    // an der Leuchte bei (1,80 | 6,375).
     let (_, v) = m
         .verbraucher
         .iter()
         .find(|(_, v)| v.ziel == Ziel::Bauteil(2, p.sel.unwrap()))
         .expect("gewählte Leuchte");
     let ende = &m.netz.punkte[&v.netzpunkt.unwrap()];
-    assert!((ende.ort.x - 9.6).abs() < 1e-6 && (ende.ort.y.abs() - 6.375).abs() < 1e-6);
+    assert!((ende.ort.x - 1.8).abs() < 1e-6 && (ende.ort.y.abs() - 6.375).abs() < 1e-6);
     assert_eq!(p.book.index(), 2);
 }
 
