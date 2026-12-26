@@ -4,6 +4,7 @@ pub(crate) mod bedienbild;
 mod dachbild;
 mod fachbild;
 mod technikbild;
+mod gelaendebild; // LAND-02
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -87,8 +88,10 @@ type State = Arc<Mutex<Run>>;
 const ERSTSTART: &str = "Erststart";
 /// Erstes Bild der Haustechnik.
 const TECHNIKBILD: usize = FACHBILD + fachbild::NAMEN.len();
-/// BIM-13: Erstes Bild zum Dachanschluss. Danach folgt nur noch „Erststart“.
+/// BIM-13: Erstes Bild zum Dachanschluss.
 const DACHBILD: usize = TECHNIKBILD + technikbild::NAMEN.len();
+/// LAND-02: Erstes Bild zum Gelände. Danach folgt nur noch „Erststart“.
+const GELAENDEBILD: usize = DACHBILD + dachbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -340,6 +343,7 @@ impl Plan {
         names.extend(fachbild::NAMEN);
         names.extend(technikbild::NAMEN);
         names.extend(dachbild::NAMEN); // BIM-13
+        names.extend(gelaendebild::NAMEN); // LAND-02
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -466,6 +470,7 @@ impl Plan {
                             || *n == FACHBILD
                             || *n == TECHNIKBILD
                             || *n == DACHBILD
+                            || *n == GELAENDEBILD // LAND-02
                     })
                 {
                     r.index = first;
@@ -578,6 +583,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= GELAENDEBILD => gelaendebild::screen(self, n - GELAENDEBILD), // LAND-02
                 n if n >= DACHBILD => dachbild::screen(self, n - DACHBILD),
                 n if n >= TECHNIKBILD => technikbild::screen(self, n - TECHNIKBILD),
                 n if n >= FACHBILD => fachbild::screen(self, c, n - FACHBILD),

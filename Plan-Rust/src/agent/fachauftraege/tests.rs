@@ -41,7 +41,7 @@ fn einfuegen(p: &mut Plan, text: &str) {
 
 #[test]
 fn verzeichnis_ist_vollstaendig_und_eindeutig() {
-    assert_eq!(VERZEICHNIS.len(), 14);
+    assert_eq!(VERZEICHNIS.len(), 15);
     for f in VERZEICHNIS.iter().copied() {
         assert_eq!(finde(f.name).unwrap().titel, f.titel);
         assert_eq!(VERZEICHNIS.iter().filter(|g| g.name == f.name).count(), 1);

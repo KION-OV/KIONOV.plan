@@ -18,6 +18,25 @@ pub(super) struct Terrain {
     pub limits: Vec<usize>,
     pub breaks: Vec<[usize; 2]>,
     pub source: String,
+    /// LAND-02 · Aussparungen als Punktringe. Innerhalb liegt kein Gelände.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<Vec<usize>>,
+}
+/// LAND-02 · Schnittpunkt zweier Strecken im Inneren beider Strecken.
+pub(super) fn crossing_point(a: Pt, b: Pt, c: Pt, d: Pt) -> Option<Pt> {
+    intersects(a, b, c, d).then(|| {
+        let (r, s) = (b - a, d - c);
+        a + r * (cross(c - a, s) / cross(r, s))
+    })
+}
+/// Streng innerhalb, ohne den Rand.
+pub(super) fn within(p: Pt, poly: &[Pt]) -> bool {
+    inside(p, poly) && !on_ring(p, poly)
+}
+pub(super) fn on_ring(p: Pt, poly: &[Pt]) -> bool {
+    poly.iter()
+        .zip(poly.iter().cycle().skip(1))
+        .any(|(&a, &b)| on(p, a, b))
 }
 fn cross(a: Pt, b: Pt) -> f64 {
     a.x * b.y - a.y * b.x
@@ -88,6 +107,8 @@ impl Terrain {
         let mut ids = HashMap::new();
         let mut breaks = Vec::new();
         let mut limits = Vec::new();
+        let mut holes: Vec<Vec<&str>> = Vec::new();
+        let mut contours: Vec<(f64, Vec<Pt>)> = Vec::new();
         for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -106,12 +127,20 @@ impl Terrain {
                     });
                 }
                 ["B", a, b] => breaks.push((*a, *b)),
+                ["L", rest @ ..] if rest.len() >= 3 => holes.push(rest.to_vec()),
+                ["H", z, rest @ ..] if rest.len() >= 4 && rest.len() % 2 == 0 => {
+                    let line = rest
+                        .chunks(2)
+                        .map(|q| Ok(Pt::new(parse_float(q[0])?, parse_float(q[1])?)))
+                        .collect::<Result<Vec<_>, String>>()?;
+                    contours.push((parse_float(z)?, line));
+                }
                 ["G", rest @ ..] if limits.is_empty() && rest.len() >= 3 => {
                     limits.extend_from_slice(rest)
                 }
                 _ => {
                     return Err(format!(
-                        "Zeile {} prüfen. Erlaubt sind P;ID;X;Y;Z, B;ID;ID oder G;ID;ID;ID;…",
+                        "Zeile {} prüfen. Erlaubt sind P;ID;X;Y;Z, B;ID;ID, H;Z;X;Y;X;Y;…, L;ID;ID;ID;… oder G;ID;ID;ID;…",
                         i + 1
                     ))
                 }
@@ -131,8 +160,49 @@ impl Terrain {
         for q in limits {
             t.limits.push(ix(q)?);
         }
+        for ring in holes {
+            t.holes
+                .push(ring.into_iter().map(ix).collect::<Result<_, _>>()?);
+        }
+        for (k, (z, line)) in contours.into_iter().enumerate() {
+            t.contour(k + 1, z, &line)?;
+        }
         t.triangulate()?;
         Ok(t)
+    }
+    /// LAND-02 · Höhenlinie als Punkte gleicher Höhe mit erzwungenen Kanten.
+    /// Trifft sie einen vorhandenen Punkt, müssen die Höhen übereinstimmen.
+    fn contour(&mut self, number: usize, z: f64, line: &[Pt]) -> Result<(), String> {
+        let mut prior: Option<usize> = None;
+        for (i, &p) in line.iter().enumerate() {
+            let k = match self.points.iter().position(|n| n.p.dist(p) < 1e-5) {
+                Some(k) if (self.points[k].z - z).abs() > 1e-6 => {
+                    return Err(format!(
+                        "Höhenlinie {z} m trifft Punkt {} mit {} m Höhe.",
+                        self.points[k].code, self.points[k].z
+                    ))
+                }
+                Some(k) => k,
+                None => {
+                    if self.points.len() >= 128 {
+                        return Err("Maximal 128 Punkte je Gelände. Höhenlinien ausdünnen.".into());
+                    }
+                    self.points.push(Node {
+                        code: format!("H{number}.{}", i + 1),
+                        p,
+                        z,
+                    });
+                    self.points.len() - 1
+                }
+            };
+            if let Some(a) = prior.filter(|&a| a != k) {
+                if !self.breaks.iter().any(|e| *e == [a, k] || *e == [k, a]) {
+                    self.breaks.push([a, k]);
+                }
+            }
+            prior = Some(k);
+        }
+        Ok(())
     }
     pub fn csv(&self) -> String {
         let mut s = String::from(
@@ -147,6 +217,14 @@ impl Terrain {
                 self.points[a].code, self.points[b].code
             ));
         }
+        for ring in &self.holes {
+            s.push('L');
+            for &id in ring {
+                s.push(';');
+                s.push_str(&self.points[id].code);
+            }
+            s.push_str("\r\n");
+        }
         s.push('G');
         for &id in &self.limits {
             s.push(';');
@@ -157,6 +235,85 @@ impl Terrain {
     }
     pub fn plot(&self) -> Vec<Pt> {
         self.limits.iter().map(|&i| self.points[i].p).collect()
+    }
+    pub fn hole(&self, k: usize) -> Vec<Pt> {
+        self.holes[k].iter().map(|&i| self.points[i].p).collect()
+    }
+    pub fn hole_rings(&self) -> Vec<Vec<Pt>> {
+        (0..self.holes.len()).map(|k| self.hole(k)).collect()
+    }
+    /// Grundstücksfläche ohne die Aussparungen.
+    pub fn net_area(&self) -> f64 {
+        let holes = self.hole_rings();
+        platte::flaeche(&self.plot()) - holes.iter().map(|h| platte::flaeche(h)).sum::<f64>()
+    }
+    /// Kein Teil des Vielecks oder der Strecke liegt in einer Aussparung.
+    pub fn clear_of_holes(&self, poly: &[Pt]) -> bool {
+        self.hole_rings().iter().all(|ring| {
+            let edges = |p: &[Pt]| {
+                (0..p.len())
+                    .map(|i| (p[i], p[(i + 1) % p.len()]))
+                    .collect::<Vec<_>>()
+            };
+            !ring.iter().any(|&q| poly.len() > 2 && within(q, poly))
+                && edges(poly).into_iter().all(|(a, b)| {
+                    // Die Strecke an jedem Berührpunkt teilen und die Mitten prüfen.
+                    let mut cuts = vec![a, b];
+                    for (c, d) in edges(ring) {
+                        cuts.extend(crossing_point(a, b, c, d));
+                        cuts.extend([c, d].into_iter().filter(|&q| on(q, a, b)));
+                    }
+                    cuts.sort_by(|p, q| a.dist(*p).total_cmp(&a.dist(*q)));
+                    !within(a, ring)
+                        && !within(b, ring)
+                        && !cuts
+                            .windows(2)
+                            .any(|w| w[0].dist(w[1]) > 1e-7 && within((w[0] + w[1]) * 0.5, ring))
+                })
+        })
+    }
+    /// Aussparungen liegen vollständig im Grundstück und berühren weder den
+    /// Rand noch einander.
+    fn check_holes(&self, plot: &[Pt]) -> Result<Vec<Vec<Pt>>, String> {
+        if self.holes.len() > 16 || self.holes.iter().any(|h| h.len() > 64) {
+            return Err("Höchstens 16 Aussparungen mit je 64 Eckpunkten.".into());
+        }
+        let mut rings: Vec<Vec<Pt>> = Vec::new();
+        for (k, ids) in self.holes.iter().enumerate() {
+            let name = format!("Aussparung {}", k + 1);
+            if ids.iter().any(|&i| i >= self.points.len()) {
+                return Err(format!("{name} verweist auf einen fehlenden Punkt."));
+            }
+            let ring = self.hole(k);
+            platte::pruefe(&ring).map_err(|e| format!("{name} · {e}"))?;
+            if ring.iter().any(|&p| on_ring(p, plot)) || plot.iter().any(|&p| on_ring(p, &ring)) {
+                return Err(format!(
+                    "{name} berührt den Rand des Grundstücks. Abstand halten oder die Grenze selbst einrücken."
+                ));
+            }
+            if !enclosed(&ring, plot) {
+                return Err(format!("{name} liegt nicht vollständig im Grundstück."));
+            }
+            for (j, other) in rings.iter().enumerate() {
+                let meet = ring.iter().zip(ring.iter().cycle().skip(1)).any(|(&a, &b)| {
+                    other
+                        .iter()
+                        .zip(other.iter().cycle().skip(1))
+                        .any(|(&c, &d)| intersects(a, b, c, d))
+                });
+                if meet
+                    || ring.iter().any(|&p| inside(p, other))
+                    || other.iter().any(|&p| inside(p, &ring))
+                {
+                    return Err(format!(
+                        "{name} überschneidet oder berührt Aussparung {}.",
+                        j + 1
+                    ));
+                }
+            }
+            rings.push(ring);
+        }
+        Ok(rings)
     }
     pub fn xyz(&self, t: [usize; 3]) -> [V; 3] {
         t.map(|i| {
@@ -206,7 +363,6 @@ impl Terrain {
                     .chars()
                     .all(|c| c.is_alphanumeric() || "_.-".contains(c))
                 || !ids.insert(&v.code)
-                || self.points[..i].iter().any(|q| q.p.dist(v.p) < 1e-5)
                 || ![v.p.x, v.p.y, v.z]
                     .iter()
                     .all(|n| n.is_finite() && n.abs() <= 1e5)
@@ -216,12 +372,19 @@ impl Terrain {
                     i + 1
                 ));
             }
+            if let Some(q) = self.points[..i].iter().find(|q| q.p.dist(v.p) < 1e-5) {
+                return Err(format!(
+                    "Punkt {} liegt an derselben Stelle wie {}. Jede Lage nur einmal vergeben.",
+                    v.code, q.code
+                ));
+            }
         }
         if self.limits.iter().any(|&i| i >= n) {
             return Err("Ungültige Grundstücksgrenze.".into());
         }
         let plot = self.plot();
         platte::pruefe(&plot).map_err(|e| format!("Grundstück · {e}"))?;
+        let holes = self.check_holes(&plot)?;
         let p = |i: usize| self.points[i].p;
         let mut edges = BTreeSet::<(usize, usize)>::new();
         let crossing = |a: usize, b: usize, edges: &BTreeSet<(usize, usize)>| {
@@ -234,7 +397,12 @@ impl Terrain {
             .iter()
             .zip(self.limits.iter().cycle().skip(1))
             .map(|(&a, &b)| [a, b]);
-        for [a, b] in boundary.chain(self.breaks.iter().copied()) {
+        let rims = self.holes.iter().flat_map(|h| {
+            h.iter()
+                .zip(h.iter().cycle().skip(1))
+                .map(|(&a, &b)| [a, b])
+        });
+        for [a, b] in boundary.chain(rims).chain(self.breaks.iter().copied()) {
             if a >= n || b >= n || a == b {
                 return Err("Ungültige Linienenden im Gelände.".into());
             }
@@ -293,7 +461,8 @@ impl Terrain {
                 if c <= a || side(p(a), p(b), p(c)) <= EPS || prev(c, b) != a || prev(a, c) != b {
                     continue;
                 }
-                if inside((p(a) + p(b) + p(c)) * (1. / 3.), &plot) {
+                let mid = (p(a) + p(b) + p(c)) * (1. / 3.);
+                if inside(mid, &plot) && !holes.iter().any(|h| inside(mid, h)) {
                     tin.push([a, b, c]);
                 }
             }
@@ -302,7 +471,7 @@ impl Terrain {
             .iter()
             .map(|&[a, b, c]| side(p(a), p(b), p(c)) * 0.5)
             .sum();
-        let target = platte::flaeche(&plot);
+        let target = self.net_area();
         if tin.is_empty() || (area - target).abs() > 1e-7 * target.max(1.) {
             return Err("Das Grundstück konnte nicht lückenlos trianguliert werden.".into());
         }

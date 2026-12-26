@@ -2,11 +2,16 @@
 //! unverändert. Der Aushub ist ein eigener, rekonstruierbarer Bauzustand.
 use super::*;
 use std::collections::BTreeMap;
+mod abfrage;
 mod ansicht;
 mod boden;
 mod dialog;
+pub(crate) mod fachauftrag;
 mod grube;
 mod nachweis;
+mod netz;
+#[cfg(test)]
+mod netztest;
 mod phasen;
 #[cfg(test)]
 mod tests;
@@ -33,6 +38,18 @@ pub(in crate::gelaende) struct Forms {
     bores: Vec<Bore>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reference: Option<(Target, Option<Trace>)>,
+    // LAND-02 · Neue Lage von Punkten des Ausgangsgeländes. Die Messung
+    // selbst bleibt unverändert.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    moves: BTreeMap<usize, Pt>,
+    /// Aussparungen als Ringe aus Punktindizes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    holes: Vec<Vec<usize>>,
+    /// Bruchkanten aus `edges`, die Kreuzungen mit einem gemeinsamen Punkt lösen.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    joined: std::collections::BTreeSet<[usize; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    zone: Option<netz::Zone>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -195,16 +212,21 @@ impl Forms {
         }
         // Beim H1-Beispiel sind die Rasterlinien künstliche Hilfskanten.
         // Echte importierte Bruchkanten bleiben dagegen immer erzwungen.
-        if hill && !self.edges.is_empty() {
+        if hill && self.raster_geloest() {
             t.breaks.clear()
         }
+        self.punkte_umlegen(&mut t, &plot)?;
         for n in &self.nodes {
             if !terrain::inside(n.p, &plot) || boundary(&t, n.p) {
                 return Err("Neuen Punkt innerhalb des Grundstücks setzen.".into());
             }
             t.points.push(n.clone());
         }
+        let geteilt = !self.moves.is_empty() || self.zone.is_some();
         for &[a, b] in &self.edges {
+            if geteilt && t.breaks.iter().any(|e| *e == [a, b] || *e == [b, a]) {
+                continue;
+            }
             if a == b
                 || a >= t.points.len()
                 || b >= t.points.len()
@@ -217,6 +239,7 @@ impl Forms {
             }
             t.breaks.push([a, b]);
         }
+        self.ringe_einsetzen(&mut t)?;
         let mut occupied = std::collections::BTreeSet::new();
         for bank in &self.slope {
             let (a, b) = span(&t, bank.a, bank.b)?;
@@ -241,6 +264,7 @@ impl Forms {
             }
             t.points[k].z += f64::from(mm) / 1000.;
         }
+        self.schnittpunkte(&mut t)?;
         for (i, b) in self.bores.iter().enumerate() {
             let valid = |s: &str| {
                 !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
@@ -341,6 +365,9 @@ impl Wall {
             &t.plot(),
         ) {
             return Err("Mauerkante liegt außerhalb des Grundstücks.".into());
+        }
+        if !t.clear_of_holes(&[self.a - half, self.b - half, self.b + half, self.a + half]) {
+            return Err("Mauer führt durch eine Aussparung im Gelände.".into());
         }
         let cross = |a: Pt, b: Pt| a.x * b.y - a.y * b.x;
         let mut stations = vec![0., 1.];
@@ -462,6 +489,11 @@ impl Site {
 }
 
 struct Study {
+    /// LAND-02 · Ausgangsgelände vor den Formen und Zahl der Punkte, die sich
+    /// ansprechen lassen. Danach folgen nur berechnete Schnittpunkte.
+    grund: Terrain,
+    ansprechbar: usize,
+    hill: bool,
     site: Site,
     surface: Terrain,
     terrain: Vec<Facet>,
@@ -479,8 +511,8 @@ impl Study {
             .ok_or("Zuerst ein Grundstück mit Höhenpunkten übernehmen.")?;
         let hill = base.hill_cm();
         let mut saved = forms.clone();
-        let surface = if let Some(cm) = hill {
-            forms.surface(cm)?
+        let (grund, surface) = if let Some(cm) = hill {
+            (design(cm)?, forms.surface(cm)?)
         } else {
             let reference = base.forms().reference.unwrap_or_else(|| match &base.work {
                 Some(w) => (w.design.clone(), w.origin.clone()),
@@ -491,7 +523,8 @@ impl Study {
                 Target::Points(t) => t.clone(),
             };
             saved.reference = Some(reference);
-            forms.alter(baseline, false)?
+            let surface = forms.alter(baseline.clone(), false)?;
+            (baseline, surface)
         };
         let mut empty = saved.clone();
         empty.reference = None;
@@ -537,6 +570,9 @@ impl Study {
             })
             .collect();
         Ok(Self {
+            ansprechbar: grund.points.len() + forms.nodes.len(),
+            grund,
+            hill: hill.is_some(),
             site,
             surface,
             terrain,

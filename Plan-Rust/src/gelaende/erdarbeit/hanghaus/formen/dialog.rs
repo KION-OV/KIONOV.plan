@@ -1,5 +1,6 @@
 use super::*;
 mod abschnitt;
+pub(super) mod netzwerk;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::{self, vec2, Context, Ui};
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -13,8 +14,15 @@ pub(super) enum Tool {
     Phases,
     Layers,
     Proof,
+    // LAND-02
+    Contour,
+    Hole,
+    Zone,
+    Query,
 }
 pub(crate) struct Editor {
+    pub(super) netz: netzwerk::Netz,
+    netz_tasten: Option<bool>,
     uid: String,
     epoch: u64,
     pub(super) original: Forms,
@@ -137,6 +145,8 @@ impl Editor {
         };
         let source = base.land.as_ref().unwrap().source.clone();
         Ok(Self {
+            netz: netzwerk::Netz::neu(&base, &original),
+            netz_tasten: None,
             walls,
             before,
             uid: p.book.meta.uid.clone(),
@@ -178,14 +188,17 @@ impl Editor {
         self.original_view = false;
         self.error.clear();
         self.hint.clear();
-        match Study::prepare(&self.base, &self.params) {
+        let neu = Study::prepare(&self.base, &self.params)
+            .and_then(|s| self.grenze_achten(&s).map(|_| s));
+        match neu {
             Ok(s) => {
-                if !movable(&s.surface, self.point) {
-                    self.point = (0..s.surface.points.len())
+                if self.point >= s.ansprechbar || !movable(&s.surface, self.point) {
+                    self.point = (0..s.ansprechbar)
                         .find(|&k| movable(&s.surface, k))
                         .unwrap_or(0)
                 }
                 self.current = s;
+                self.linien_rechnen();
             }
             Err(e) => self.error = e,
         }
@@ -224,6 +237,7 @@ impl Editor {
     }
     fn close(&mut self) {
         if self.drawing.take().is_some() {
+            self.netz.art = None;
             self.hint.clear();
             return;
         }
@@ -240,9 +254,13 @@ impl Editor {
     fn controls(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing = vec2(8., 8.);
         if self.drawing.is_some() {
-            self.drawing_panel(ui);
+            match self.netz.art {
+                Some(art) => self.netz_zeichnen(ui, art),
+                None => self.drawing_panel(ui),
+            }
             return;
         }
+        let mut auftrag = None;
         match self.tool {
             Tool::Phases => {
                 self.phase_controls(ui);
@@ -254,6 +272,10 @@ impl Editor {
             }
             Tool::Proof => {
                 self.stability_controls(ui);
+                return;
+            }
+            Tool::Edge | Tool::Contour | Tool::Hole | Tool::Zone | Tool::Query => {
+                self.netz_controls(ui);
                 return;
             }
             _ => {}
@@ -292,41 +314,14 @@ impl Editor {
         }
         let item = self.item;
         match self.tool {
-            Tool::Phases | Tool::Layers | Tool::Proof => unreachable!(),
-            Tool::Edge => {
-                ui.label(bold("Bruchkante", 19.));
-                ui.label(
-                    "Zwei Punkte anklicken. Die Kante wird im geplanten Dreiecksnetz erzwungen.",
-                );
-                if let Some(i) = self.edge_from {
-                    if let Some(n) = t.points.get(i) {
-                        ui.label(format!("Start {} · Ziel wählen", n.code));
-                    }
-                    if ui.button("Abbrechen").clicked() {
-                        self.edge_from = None;
-                    }
-                }
-                let mut remove = None;
-                for (i, &[a, b]) in p.edges.iter().enumerate() {
-                    if let (Some(a), Some(b)) = (t.points.get(a), t.points.get(b)) {
-                        ui.horizontal(|ui| {
-                            ui.label(format!("{} → {} · {:.2} m", a.code, b.code, a.p.dist(b.p)));
-                            if ui.button("Entfernen").clicked() {
-                                remove = Some(i)
-                            }
-                        });
-                    }
-                }
-                if let Some(i) = remove {
-                    p.edges.remove(i);
-                }
-                if self.hill {
-                    ui.small(
-                        "Bei der ersten freien Kante entfallen die künstlichen H1-Rasterlinien.",
-                    );
-                }
-                ui.small("Neue Endpunkte unter Höhenpunkt setzen. Kreuzungen brauchen einen gemeinsamen Punkt.");
-            }
+            Tool::Phases
+            | Tool::Layers
+            | Tool::Proof
+            | Tool::Edge
+            | Tool::Contour
+            | Tool::Hole
+            | Tool::Zone
+            | Tool::Query => unreachable!(),
             Tool::Bore => {
                 ui.label(bold("Baugrund", 19.));
                 ui.label("Tiefen in m unter Bestand. Angaben gelten nur am Bohrpunkt.");
@@ -403,23 +398,39 @@ impl Editor {
                     self.original_view = false;
                     self.excavation = false;
                 }
-                if movable(t, self.point) {
+                if let Some(fest) = p.gesperrt(&self.current, self.point) {
+                    if let Some(n) = t.points.get(self.point) {
+                        ui.colored_label(SUB, format!("{} {fest}.", n.code));
+                    }
+                } else {
                     let n = &t.points[self.point];
                     ui.label(format!(
                         "{}   ·   X {:.2}   Y {:.2} m",
                         n.code, n.p.x, n.p.y
                     ));
-                    let start = self.before.surface.points.len() - self.original.nodes.len();
+                    let start = self.current.grund.points.len();
                     if self.point >= start {
                         if let Some(node) = p.nodes.get_mut(self.point - start) {
                             xy(ui, &mut node.p, "Lage");
                             number(ui, "Ausgangshöhe", &mut node.z, -1e5, 1e5, " m");
                         }
+                        if ui.button("Punkt löschen").clicked() {
+                            auftrag = Some(super::netz::Eingriff::PunktLoeschen {
+                                punkt: n.code.clone(),
+                            });
+                        }
+                    } else {
+                        let mut lage = n.p;
+                        xy(ui, &mut lage, "Lage");
+                        if lage != n.p {
+                            p.lege(&self.current.grund, self.point, lage);
+                        }
                     }
                     let mut cm = f64::from(*p.changes.get(&self.point).unwrap_or(&0)) / 10.;
                     number(ui, "Versatz", &mut cm, -500., 500., " cm");
                     if ui.button("Punkt zurücksetzen").clicked() {
-                        cm = 0.
+                        cm = 0.;
+                        p.moves.remove(&self.point);
                     }
                     let mm = (cm * 10.).round() as i32;
                     if mm == 0 {
@@ -429,21 +440,7 @@ impl Editor {
                     }
                     ui.label(bold(format!("Höhe   {:.3} m", n.z), 16.).color(TEAL));
                 }
-                ui.small("Punkt senkrecht ziehen. Randhöhen bleiben fest. Der Versatz wirkt nach der Böschung.");
-                if !p.nodes.is_empty() && ui.button("Letzten neuen Punkt entfernen").clicked() {
-                    let k = self.before.surface.points.len() - self.original.nodes.len()
-                        + p.nodes.len()
-                        - 1;
-                    if p.edges.iter().any(|e| e.contains(&k))
-                        || p.slope.iter().any(|s| s.a == k || s.b == k)
-                    {
-                        self.hint =
-                            "Zuerst die zugehörigen Bruchkanten und Böschungen entfernen.".into();
-                    } else {
-                        p.nodes.pop();
-                        p.changes.remove(&k);
-                    }
-                }
+                ui.small("In 3D die Höhe ziehen, im Lageplan die Lage. Randhöhen bleiben fest. Der Versatz wirkt nach der Böschung.");
             }
             Tool::Bank => {
                 ui.label(bold("Böschung", 19.));
@@ -475,8 +472,9 @@ impl Editor {
                             })
                         })
                     };
-                    let pair = (0..t.points.len()).filter(|&i| free(i)).find_map(|i| {
-                        (0..t.points.len())
+                    let bis = self.current.ansprechbar;
+                    let pair = (0..bis).filter(|&i| free(i)).find_map(|i| {
+                        (0..bis)
                             .find(|&j| free(j) && span(t, i, j).is_ok())
                             .map(|j| (i, j))
                     });
@@ -582,6 +580,9 @@ impl Editor {
                     self.item = count;
                 }
             }
+        }
+        if let Some(e) = auftrag {
+            self.eingriff(&e);
         }
         if !self.hint.is_empty() {
             ui.colored_label(SUB, &self.hint);
@@ -727,6 +728,9 @@ impl Editor {
                 );
             }
         }
+        for (name, a, b) in self.netz_aenderungen() {
+            row(&name, a, b);
+        }
         for i in 0..old.bores.len().max(new.bores.len()) {
             if old.bores.get(i) != new.bores.get(i) {
                 let desc = |b: &Bore| {
@@ -867,6 +871,20 @@ impl Editor {
         if c.input(|i| i.key_pressed(egui::Key::Escape)) && !p.close_confirm {
             self.close();
         }
+        if !self.review && !self.discard && self.drawing.is_none() && !c.wants_keyboard_input() {
+            let taste = |k, shift| {
+                c.input_mut(|i| {
+                    let mut m = egui::Modifiers::COMMAND;
+                    m.shift = shift;
+                    i.consume_key(m, k)
+                })
+            };
+            if taste(egui::Key::Y, false) || taste(egui::Key::Z, true) {
+                self.netz_tasten = Some(true);
+            } else if taste(egui::Key::Z, false) {
+                self.netz_tasten = Some(false);
+            }
+        }
         egui::TopBottomPanel::top("Freiraumkopf")
             .exact_height(60.)
             .frame(egui::Frame::NONE.fill(WHITE).inner_margin(10.))
@@ -892,6 +910,7 @@ impl Editor {
                         if ui.button("Zurück zum Haus").clicked() {
                             self.close();
                         }
+                        self.netz_schritte(ui);
                     });
                 });
             });
@@ -978,27 +997,41 @@ impl Editor {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(PAPER).inner_margin(13.))
             .show(c, |ui| {
+                if small {
+                    // Im kleinen Fenster zuerst die Leisten verdichten.
+                    let s = ui.spacing_mut();
+                    s.button_padding = vec2(6., 3.);
+                    s.item_spacing = vec2(5., 5.);
+                    s.interact_size.y = 26.;
+                }
                 ui.add_enabled_ui(
                     !self.discard && !self.review && self.drawing.is_none(),
                     |ui| {
                         ui.horizontal_wrapped(|ui| {
                             for (tool, name) in [
                                 (Tool::Point, "Höhenpunkt"),
+                                (Tool::Edge, "Bruchkante"),
+                                (Tool::Contour, "Höhenlinie"),
+                                (Tool::Hole, "Aussparung"),
+                                (Tool::Zone, "Bearbeitungsgrenze"),
+                                (Tool::Query, "Abfrage"),
                                 (Tool::Bank, "Böschung"),
                                 (Tool::Wall, "Stützmauer"),
                                 (Tool::Pit, "Baugrube"),
-                                (Tool::Edge, "Bruchkante"),
                                 (Tool::Bore, "Baugrund"),
                                 (Tool::Layers, "Schichten"),
                                 (Tool::Phases, "Bauphasen"),
                                 (Tool::Proof, "Nachweis"),
                             ] {
                                 if ui
-                                    .selectable_label(self.tool == tool, bold(name, 14.))
+                                    .selectable_label(
+                                        self.tool == tool,
+                                        bold(name, if small { 12.5 } else { 14. }),
+                                    )
                                     .clicked()
                                 {
                                     self.tool = tool;
-                                    self.hint.clear();
+                                    self.netz_ruhig();
                                     self.item = 0;
                                     self.placing = false;
                                     self.edge_from = None;
@@ -1031,6 +1064,7 @@ impl Editor {
                 } else {
                     ui.add_enabled_ui(self.drawing.is_none(), |ui| {
                         ui.horizontal_wrapped(|ui| {
+                            self.netz_leiste(ui);
                             if ui.selectable_label(self.original_view, "Vorher").clicked() {
                                 self.original_view = true;
                             }
@@ -1084,13 +1118,27 @@ impl Editor {
                             }
                             if ui.button("Einpassen").clicked() {
                                 self.camera = Default::default();
+                                self.netz.plan = super::ansicht::Orbit::lageplan();
                             }
+                            self.netz_leiste_ende(ui);
                         });
                     });
+                }
+                if self.zeigt_profil() {
+                    egui::TopBottomPanel::bottom("Geländeprofil")
+                        .exact_height(if small { 128. } else { 178. })
+                        .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                            top: 8,
+                            ..Default::default()
+                        }))
+                        .show_inside(ui, |ui| self.profilbild(ui));
                 }
                 let interactive = !self.discard && !self.review && !self.original_view;
                 self.viewport(ui, interactive);
             });
+        if let Some(vor) = std::mem::take(&mut self.netz_tasten) {
+            self.schritt(vor);
+        }
         if self.params != prev {
             self.params
                 .flows
@@ -1098,6 +1146,7 @@ impl Editor {
             self.recalc();
             c.request_repaint();
         }
+        self.schritt_merken(c);
         if self.exit {
             c.request_repaint();
         }

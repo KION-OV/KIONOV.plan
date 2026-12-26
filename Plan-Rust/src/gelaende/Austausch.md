@@ -19,7 +19,11 @@ G;A;B;C;D
 
 - `P` enthält eine eindeutige Punktkennung und die drei Koordinaten X, Y, Z.
 - `B` verbindet zwei vorhandene Punkte als Bruchlinie. An jeder Kreuzung ist ein gemeinsamer Höhenpunkt nötig.
+- `H` setzt eine Höhenlinie: zuerst die Höhe, dann X und Y der Punkte in Laufrichtung, zum Beispiel `H;101,5;5;2;5;10;5;18`. Die Punkte erhalten die Kennungen `H1.1`, `H1.2` und so weiter, die Verbindungen gelten als Bruchlinien. Für einen Ring den ersten Punkt am Ende wiederholen. Trifft die Linie einen vorhandenen Punkt, müssen beide Höhen gleich sein.
+- `L` nimmt eine Fläche aus dem Gelände. Die Kennungen folgen dem Umlauf, der erste Punkt steht nur einmal da: `L;G1;G2;G3;G4`. Eine Datei kann bis zu 16 Aussparungen mit je 64 Ecken enthalten. Sie dürfen weder den Rand des Grundstücks noch einander berühren.
 - `G` folgt den Punkten der Grundstücksgrenze ohne wiederholten Schlusspunkt. Eine Datei enthält genau ein Grundstück.
+
+Beim Export stehen Höhenlinien als Punkte und Bruchlinien in der Datei. Ein Beispiel mit Aussparung ist die [Böschung mit Hof](../../Test/LAND-02/Boeschung-Hof.csv).
 
 Die lokale Studie verarbeitet bis zu 128 Punkte und 384 Bruchlinien. Die Triangulation behält Grenz- und Bruchlinien bei. Sie ergänzt die kürzesten kreuzungsfreien Verbindungen zuerst. Die angezeigten Höhen entstehen durch lineare Interpolation innerhalb der Dreiecke. Grundstücksfläche und geneigte Geländeoberfläche sind getrennte Größen.
 
