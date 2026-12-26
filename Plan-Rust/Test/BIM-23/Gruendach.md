@@ -116,7 +116,7 @@ Haus am Hof mit Flachdach auf der Dachplatte, 0,35 m hoher Attika, zwei Abläufe
 | [Bereich](Gruendachbereich.png) | Ergebnis und Schichtmengen neben dem Grundriss |
 | [Formular](Gruendachformular.png) | Aufbau und Angaben mit Quelle |
 
-Angesehen wurden alle fünf Bilder bei 1440 px, der Bereich bei 720 px und das Formular bei 1280 und 720 px. Zwei Mängel aus der ersten Sichtung sind behoben und im neuen Bild geprüft: Eine extensive Fläche ohne Rückhaltung zeigte „offen“, obwohl oben „Keine Angabe offen“ stand, und die Streifenkante lief durch die Namen der Abläufe.
+Angesehen wurden alle fünf Bilder bei 1440 px, der Bereich bei 720 px und das Formular bei 1280 und 720 px. Zwei Mängel aus der ersten Sichtung sind behoben und im neuen Bild geprüft: Eine extensive Fläche ohne Rückhaltung zeigte „offen“, obwohl oben „Keine Angabe offen“ stand, und im Bereich „Gründach“ lief die Streifenkante durch die Namen der Abläufe. In der Dachaufsicht des Grundrisses besteht dieser zweite Mangel noch.
 
 Nicht im Bild geprüft: die Formulare für Streifen und Durchdringungen, die Dachentwässerung mit begrüntem Dach und die Darstellung auf gedruckten Planblättern. Die Tests belegen die Rechnung und das Verschieben einer Durchdringung über das Formular. Das Formular für die Streifen wird im Test nur geöffnet, das Übernehmen der Werte ist über die Fachoperation und den Fachauftrag geprüft.
 
@@ -129,6 +129,7 @@ Nicht im Bild geprüft: die Formulare für Streifen und Durchdringungen, die Dac
 - **Dachneigung und Schub:** Zu steile Flächen werden gegen den eingetragenen Grenzwert gemeldet. Schubsicherungen plant das Programm nicht.
 - **Randabschluss ohne Attika:** Ein Hinweis erscheint, ein Bauteil dafür gibt es noch nicht.
 - **Retentionsdach:** Speicher und Abflussbeiwert dürfen dieselbe Wirkung nicht doppelt enthalten. Das Programm weist darauf hin, prüfen muss es die Planung.
+- **Ablaufnamen in der Dachaufsicht:** Im Grundriss läuft die Streifenkante durch „Ablauf 1 · 44,5 m²“. Der Text bleibt lesbar, braucht aber einen hellen Grund wie im Bereich „Gründach“.
 - **Planblätter:** Die Begrünung ist auf gedruckten Plänen nicht geprüft.
 - **Solarmodule:** Die Kombination mit BIM-22 folgt später.
 - **Fachliche Prüfung:** Die Rechenwege sind an synthetischen Werten geprüft. Eine Durchsicht durch die Dach- und Entwässerungsplanung steht aus.
