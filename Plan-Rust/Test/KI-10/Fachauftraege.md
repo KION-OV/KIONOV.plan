@@ -6,7 +6,7 @@ Stand 26. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
 
 ## Umfang
 
-Sechzehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
+Achtzehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
 
 | Fachauftrag | Was der Agent vorschlagen kann | Rücknahme |
 | --- | --- | --- |
@@ -21,6 +21,8 @@ Sechzehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent
 | [Tragwerksangaben](../../src/agent/tragwerk/fachauftrag.rs) | Eingaben für das Tragwerk, ohne Rechnung und Freigabe | Strg+Z |
 | [Fenster- und Türanschluss](../../src/anschlussdetail/fachauftrag.rs) | Dämmung, Abdichtung, Befestigung und Sonnenschutz mit Quelle | Strg+Z |
 | [Strangschema](../../src/strangschema/fachauftrag.rs) | Medium, Kennzeichen der Stränge, Nennweiten mit Quelle und Planstand ([SAN-06](../SAN-06/Strangschema.md)) | Strg+Z |
+| [Gründach](../../src/gruendach/fachauftrag.rs) | begrünte Flächen, Schichten, Streifen, Kies und Durchdringungen, Lasten und Beiwerte mit Quelle ([BIM-23](../BIM-23/Gruendach.md)) | Strg+Z |
+| [Solaranlage](../../src/solar/fachauftrag.rs) | Module nach Datenblatt, Modulfelder belegen, ändern oder entfernen ([BIM-22](../BIM-22/Solaranlage.md)) | Strg+Z |
 | [Stromlaufplan](../../src/elektro/fachauftrag.rs) | Verteilerwechsel, Schutzgeräte mit Quelle, Klemmen, Planstand | Strg+Z |
 | [Gelände](../../src/gelaende/erdarbeit/hanghaus/formen/fachauftrag.rs) | Punkte, Bruchkanten, Höhenlinien, Aussparungen und Bearbeitungsgrenze, dazu Höhen und Profile als Auskunft ([LAND-02](../LAND-02/Gelaendemodell.md)) | Strg+Z |
 | [Regelprofile](../../src/regelwerk/fachauftrag.rs) | Projektbezug, Katalog, Auswahl, Regelstand einfrieren | Strg+Z |
