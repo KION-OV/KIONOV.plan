@@ -2,11 +2,11 @@
 
 Stand 26. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
 
-**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Der Auftrag zum Fenster- und Türanschluss kam am 26. Dezember 2026 dazu. Er lässt sich kompilieren, seine Tests sind noch nicht gelaufen. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Der Auftrag zum Fenster- und Türanschluss kam am 26. Dezember 2026 dazu. Er bestand wie die Aufträge zu Stromlaufplan (ELT-09), Strangschema (SAN-06), Solaranlage (BIM-22) und Gründach (BIM-23) seine Tests im gemeinsamen Release-Lauf am 26. Dezember 2026. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
 
 ## Umfang
 
-Dreizehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
+Achtzehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
 
 | Fachauftrag | Was der Agent vorschlagen kann | Rücknahme |
 | --- | --- | --- |
@@ -20,6 +20,11 @@ Dreizehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent
 | [Regenwasseranlagen](../../src/regenwasser/speicher/fachauftrag.rs) | Angaben zu Rückhaltung und Versickerung | Strg+Z |
 | [Tragwerksangaben](../../src/agent/tragwerk/fachauftrag.rs) | Eingaben für das Tragwerk, ohne Rechnung und Freigabe | Strg+Z |
 | [Fenster- und Türanschluss](../../src/anschlussdetail/fachauftrag.rs) | Dämmung, Abdichtung, Befestigung und Sonnenschutz mit Quelle | Strg+Z |
+| [Strangschema](../../src/strangschema/fachauftrag.rs) | Medium, Kennzeichen der Stränge, Nennweiten mit Quelle und Planstand ([SAN-06](../SAN-06/Strangschema.md)) | Strg+Z |
+| [Gründach](../../src/gruendach/fachauftrag.rs) | begrünte Flächen, Schichten, Streifen, Kies und Durchdringungen, Lasten und Beiwerte mit Quelle ([BIM-23](../BIM-23/Gruendach.md)) | Strg+Z |
+| [Solaranlage](../../src/solar/fachauftrag.rs) | Module nach Datenblatt, Modulfelder belegen, ändern oder entfernen ([BIM-22](../BIM-22/Solaranlage.md)) | Strg+Z |
+| [Stromlaufplan](../../src/elektro/fachauftrag.rs) | Verteilerwechsel, Schutzgeräte mit Quelle, Klemmen, Planstand | Strg+Z |
+| [Gelände](../../src/gelaende/erdarbeit/hanghaus/formen/fachauftrag.rs) | Punkte, Bruchkanten, Höhenlinien, Aussparungen und Bearbeitungsgrenze, dazu Höhen und Profile als Auskunft ([LAND-02](../LAND-02/Gelaendemodell.md)) | Strg+Z |
 | [Regelprofile](../../src/regelwerk/fachauftrag.rs) | Projektbezug, Katalog, Auswahl, Regelstand einfrieren | Strg+Z |
 | [Blender-Rückgabe](../../src/blender/fachauftrag.rs) | geprüfte Teile übernehmen, Varianten verwalten | Strg+Z |
 | [BCF-Aufgaben](../../src/bcf/fenster/fachauftrag.rs) | Status, Kommentar, neues Thema im geöffneten Paket | eigener Schritt im BCF-Bereich |

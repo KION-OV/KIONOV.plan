@@ -4,7 +4,7 @@ Stand 26. Dezember 2026 · Paket DET-03 · Voraussetzung DET-02
 
 **Prüfstand:** Übersetzt. 22 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Darin zählen die Bedientests des gemeinsamen Fensters mit. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
-**Nachtrag vom 26. Dezember 2026, noch nicht getestet:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind umgesetzt. Programm und Tests lassen sich kompilieren (`cargo check`). Testläufe und Bildschirmprüfung stehen für diesen Nachtrag aus. Die Ergebnisse oben gelten für den Stand davor.
+**Nachtrag vom 26. Dezember 2026, getestet:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind umgesetzt. Im Release-Lauf bestanden alle 58 Tests aus `anschlussdetail` und 2263 Tests im Hauptprogramm, 70 übersprungen, kein Fehler. Was der erste Lauf gezeigt hat, steht unter [Tests zum Nachtrag](#tests-zum-nachtrag). Die Bildschirmprüfung steht für diesen Nachtrag aus.
 
 ## Umfang
 
@@ -50,7 +50,7 @@ Der Fachauftrag „Fenster- und Türanschluss“ umfasst DET-03 und DET-04. Er n
 
 - Der Agent nennt nur, was sich ändert. Der übrige Bestand bleibt stehen.
 - Jeder Eintrag mit neuen Angaben braucht eine eigene Quelle. Ist keine bekannt, gibt der Agent sie ausdrücklich leer an. Der Punkt bleibt dann offen.
-- Die Vorschau zeigt jeden geänderten Wert, die Zahl der offenen Punkte und Freigaben, die dadurch veralten.
+- Die Vorschau zeigt jeden geänderten Wert und Freigaben, die dadurch veralten. Neue offene Punkte nennt sie im Wortlaut. Die Zahl der offenen Punkte steht dabei, wenn sie sich ändert.
 - Freigeben ist kein Vorgang des Fachauftrags.
 - Quellen, Nachweise und Namen aus Freigaben stehen nicht im Auszug für das Sprachmodell.
 
@@ -111,14 +111,14 @@ Alle Beispiele sind synthetisch. Tiefen zählen ab fertiger Außenfläche.
 
 Drei Bedientests in `src/anschlussdetail/bedientest.rs` laufen über echte Zeiger- und Tastaturereignisse: Eingabe mit Übernahme und Strg+Z, Verwerfen mit ungültiger Zahl, Freigabe mit Namen und veraltetem Entwurf.
 
-### Tests zum Nachtrag, noch nicht ausgeführt
+### Tests zum Nachtrag
 
 | Test | Prüft |
 | --- | --- |
 | `tabelle_ist_vollstaendig_und_eindeutig` | Vier Sprachen je Eintrag, jede Lücke genau einmal |
 | `erzeugte_texte_haben_einen_eintrag_in_der_tabelle` | Befunde, Orte und Fußzeilen vieler Wandaufbauten |
 | `meldungen_haben_einen_eintrag_in_der_tabelle` | Übernahme, Freigabe, Ablehnung |
-| `saetze_werden_ganz_uebersetzt` | Wortlaut und Dezimalzeichen |
+| `saetze_werden_ganz_uebersetzt` | Wortlaut, Dezimalzeichen und Kollision im Wartungsraum |
 | `freie_angaben_bleiben_im_wortlaut` | Produkt- und Personennamen |
 | `fenster_laeuft_in_vier_sprachen` | Beide Pakete, alle Anschlüsse, echte Klicks |
 | `fachauftrag_durchlaeuft_vorschau_uebernahme_und_ruecknahme` | Gemeinsamer Ablauf aus KI-10 |
@@ -141,6 +141,13 @@ Drei Bedientests in `src/anschlussdetail/bedientest.rs` laufen über echte Zeige
 | `blatt_mit_eigenen_angaben_bleibt_in_vier_sprachen_lesbar` | Fertiges Blatt im Planbuch |
 
 Die Tests stehen in `src/anschlussdetail/sprachtest.rs`, `src/anschlussdetail/agententest.rs`, `src/detailstufe/anordnungstest.rs` und `src/planbuch/tests.rs`.
+
+Alle 24 Tests bestehen. Im ersten Lauf scheiterten zwei davon:
+
+- `erzeugte_texte_haben_einen_eintrag_in_der_tabelle` fand einen Fehler im Programm. Kollisionen im Wartungsraum erschienen in Italienisch, Englisch und Französisch zum Teil auf Deutsch, weil ein Satzmuster den vorangestellten Hinweis „Kollision“ mit erfasste. Jede Wartungsseite hat jetzt ein eigenes Satzmuster.
+- `beide_pakete_brauchen_eine_quelle_und_lassen_sich_zuruecknehmen` hatte eine falsche Erwartung. Bei der Befestigung löst ein offener Punkt einen anderen ab, die Zahl bleibt gleich. Die Vorschau nennt dann richtig den neuen Punkt und keine geänderte Zahl. Der Test prüft jetzt beide Fälle.
+
+Ein Test außerhalb dieses Pakets, `aufnahmen_pruefen_verwerfen_zuordnen_und_einzeln_zuruecknehmen` in `src/ausgabetest.rs`, scheitert, wenn der Ordner `Plan-Rust/target` zu Beginn fehlt. Das betrifft frische Arbeitsordner mit einem Bauordner an anderer Stelle. Im ersten ganzen Lauf trat das auf, drei weitere Läufe mit vorhandenem Ordner waren fehlerfrei. Die Hilfsfunktion in `src/aufnahme/dialog/probe.rs` legt den Ordner jetzt selbst an. Im gemeinsamen Lauf aller Pakete am 26. Dezember 2026 bestand der Test. Der Fall ohne den Ordner `target` ließ sich dort nicht nachstellen, weil derselbe Ordner den Bau enthält.
 
 ## Änderungen an gemeinsamen Dateien
 
@@ -172,7 +179,6 @@ Die Tests stehen in `src/anschlussdetail/sprachtest.rs`, `src/anschlussdetail/ag
 
 ## Offene Punkte
 
-- Alle Tests zum Nachtrag ausführen.
 - Fenster und Planblatt am Bild prüfen, besonders dichte Nummern bei 1:20 und 1:10 und das Fenster in vier Sprachen.
 - Fachbegriffe in Italienisch, Englisch und Französisch durch Fachleute mit der jeweiligen Sprache durchsehen.
 - Antworten eines echten Sprachmodells zum Fachauftrag prüfen.

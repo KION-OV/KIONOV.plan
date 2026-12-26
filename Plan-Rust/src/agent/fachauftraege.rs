@@ -85,13 +85,18 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::trinkwasser::FACHAUFTRAG,
     &crate::trinkwasser::warmwasser::FACHAUFTRAG, // SAN-02, SAN-03
     &crate::abwasser::FACHAUFTRAG,                // SAN-04, SAN-05
+    &crate::strangschema::FACHAUFTRAG,            // SAN-06
     &crate::regenwasser::FACHAUFTRAG,             // REG-01
     &crate::regenwasser::ANLAGENAUFTRAG,          // REG-02, REG-03
+    &crate::gruendach::FACHAUFTRAG,               // BIM-23
+    &crate::solar::FACHAUFTRAG,                   // BIM-22
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
+    &crate::elektro::FACHAUFTRAG,                 // ELT-09
     &crate::regelwerk::FACHAUFTRAG,
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
+    &crate::gelaende::erdarbeit::hanghaus::formen::fachauftrag::FACHAUFTRAG, // LAND-02
 ];
 
 /// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.

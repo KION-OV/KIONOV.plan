@@ -44,13 +44,25 @@ fn fachauftrag_durchlaeuft_vorschau_uebernahme_und_ruecknahme() {
 #[test]
 fn beide_pakete_brauchen_eine_quelle_und_lassen_sich_zuruecknehmen() {
     let mut p = plan();
-    for (gut, feld) in [(band(), ["innen", "laibung"]), (mittel(), ["mittel", "laibung"])] {
+    // Das vollständige Band klärt einen Punkt. Die Befestigung ersetzt „nicht
+    // festgelegt“ durch „Angaben fehlen“: Die Zahl bleibt, der neue Punkt steht
+    // im Wortlaut in der Vorschau.
+    let neu = "Danach zu klären: Offen: Angaben fehlen: Eckabstand, größter Abstand, Randabstand, Verankerungstiefe.";
+    for (gut, feld, zahl, punkt) in [
+        (band(), ["innen", "laibung"], Some(-1), None),
+        (mittel(), ["mittel", "laibung"], None, Some(neu)),
+    ] {
         let mut ohne = gut.clone();
         ohne["angabe"][feld[0]][feld[1]].as_object_mut().unwrap().remove("quelle");
         let v = operation(&mut p, &FACHAUFTRAG, &gut, Some((ohne, "Die Quelle fehlt")), |p| {
             p.book.anschlussdetails.clone()
         });
-        assert!(v.aenderungen.iter().any(|z| z.titel.starts_with("Offene Punkte")), "{:#?}", v.aenderungen);
+        let anzahl = |t: &Option<String>| t.as_ref().unwrap().parse::<i32>().unwrap();
+        let zeilen: Vec<_> = v.aenderungen.iter().filter(|z| z.titel.starts_with("Offene Punkte")).collect();
+        let differenz: Vec<_> = zeilen.iter().map(|z| anzahl(&z.nachher) - anzahl(&z.vorher)).collect();
+        assert_eq!(differenz, Vec::from_iter(zahl), "{:#?}", v.aenderungen);
+        let klaeren: Vec<_> = v.unsicher.iter().filter(|t| t.starts_with("Danach zu klären")).collect();
+        assert_eq!(klaeren, Vec::from_iter(punkt), "{:#?}", v.unsicher);
     }
 }
 

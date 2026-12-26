@@ -702,6 +702,10 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     for z in crate::platte::decke::ansicht::mengenzeilen(book) {
         quantity(&mut quantities, m, &floor(book, m, z.ebene), z.name, z.geometrie, z.dicke, z.brutto, z.abzug);
     }
+    // BIM-23: je Schicht der Begrünung eine Zeile, dazu der Kiesstreifen.
+    for z in crate::gruendach::mengenzeilen(book, m) {
+        quantity(&mut quantities, m, &floor(book, m, z.ebene), z.name, z.geometrie, z.dicke, z.flaeche, 0.);
+    }
     let mut out = vec![rooms, quantities, openings];
     // CAD-13: Stück, Länge, Volumen und Masse der Stützen und Träger.
     out.extend(crate::stuetze::ansicht::tabelle(book, m));
@@ -715,6 +719,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::ausbau::ansicht::tabelle(doc, book, m));
     // BIM-15: Platten, Füllungen und Profile je Geschoss und Maß.
     out.extend(crate::fassade::mengen::tabelle(doc, book, m));
+    // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
+    out.extend(crate::solar::tabelle(book, m));
     out
 }
 

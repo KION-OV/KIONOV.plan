@@ -553,9 +553,15 @@ pub struct Book {
     // SAN-04: Kennwerte zum Schmutzwassernetz mit Quellen.
     #[serde(default, skip_serializing_if = "crate::abwasser::Abwasser::is_empty")]
     pub(crate) abwasser: crate::abwasser::Abwasser,
+    // SAN-06: Medium, Kennzeichen und Nennweiten zum Strangschema.
+    #[serde(default, skip_serializing_if = "crate::strangschema::Strangschema::is_empty")]
+    pub(crate) strangschema: crate::strangschema::Strangschema,
     // REG-01: Regenspende, Abflussbeiwerte, Rinnen und Fallrohre.
     #[serde(default, skip_serializing_if = "crate::regenwasser::Entwaesserung::is_empty")]
     pub(crate) regenwasser: crate::regenwasser::Entwaesserung,
+    /// BIM-22: Module, Modulfelder und ihre Belegung auf dem Dach.
+    #[serde(default, skip_serializing_if = "crate::solar::Solaranlage::is_empty")]
+    pub(crate) solar: crate::solar::Solaranlage,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -842,7 +848,9 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.lueftung.pruefe()?; // LUE-03
     book.trinkwasser.pruefe()?; // SAN-01
     book.abwasser.pruefe()?; // SAN-04
+    book.strangschema.pruefe()?; // SAN-06
     book.regenwasser.pruefe()?; // REG-01
+    book.solar.pruefe()?; // BIM-22
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01

@@ -118,7 +118,7 @@ fn offenes(b: &Book, a: &Auswertung) -> Vec<String> {
         out.push("Regenspende fehlt.".to_owned());
     }
     for d in daecher(b) {
-        if !e.beiwerte.contains_key(&d.id) {
+        if !e.beiwerte.contains_key(&d.id) && begruenung::dachbeiwert_noetig(b, &d.id) {
             out.push(format!("{} · Abflussbeiwert fehlt.", d.name));
         }
     }

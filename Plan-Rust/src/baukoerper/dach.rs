@@ -27,7 +27,7 @@ mod tests;
 #[cfg(test)]
 mod wandtest;
 
-pub(crate) use flaechen::{Flaeche, Linie};
+pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
 pub(crate) use vorgang::Aenderung;
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
@@ -287,6 +287,39 @@ pub(crate) const TYPEN: &[Dachtyp] = &[
             ("Abdichtung", 10.),
             ("Gefälledämmung", 200.),
             ("Dampfsperre", 5.),
+        ],
+        flach: true,
+    },
+    // BIM-23: Aufbauten für ein Gründach. Substrat, Dränschicht und Kies
+    // gehören zur Begrünung und stehen deshalb nicht im Dachtyp.
+    Dachtyp {
+        key: "gruendach-platte",
+        name: "Gründach · auf Dachplatte",
+        schichten: &[
+            ("Abdichtung wurzelfest", 10.),
+            ("Gefälledämmung", 200.),
+            ("Dampfsperre", 5.),
+        ],
+        flach: true,
+    },
+    Dachtyp {
+        key: "gruendach-beton",
+        name: "Gründach · Beton",
+        schichten: &[
+            ("Abdichtung wurzelfest", 10.),
+            ("Gefälledämmung", 200.),
+            ("Dampfsperre", 5.),
+            ("Stahlbeton", 220.),
+        ],
+        flach: true,
+    },
+    Dachtyp {
+        key: "gruendach-holz",
+        name: "Gründach · Brettsperrholz",
+        schichten: &[
+            ("Abdichtung wurzelfest", 10.),
+            ("Holzfaserdämmung", 200.),
+            ("Brettsperrholz", 160.),
         ],
         flach: true,
     },

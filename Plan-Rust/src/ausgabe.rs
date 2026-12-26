@@ -246,6 +246,7 @@ pub fn package(d: &Doc, b: &Book) -> Result<Files, String> {
     let note = prueflauf::report(&issues, m);
     files.extend(b.network.delivery(d, b)?);
     files.extend(crate::elektro::verzeichnis(d, b)?); // ELT-06
+    files.extend(crate::elektro::stromlauf_dateien(d, b)?); // ELT-09
     if let Some(g) = &b.coordinates {
         files.extend(g.report()?);
     }

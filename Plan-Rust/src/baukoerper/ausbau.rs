@@ -16,6 +16,9 @@ pub(crate) struct Fit {
     /// BIM-13 · Dächer. Ihre Flächen stehen als Dachkörper in `bodies`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) daecher: Vec<super::dach::Dach>,
+    /// BIM-23 · Begrünung je Dach.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) gruendaecher: Vec<crate::gruendach::Gruendach>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -88,6 +91,7 @@ impl Fit {
                 }
             }
         }
+        crate::gruendach::pruefen(&self.gruendaecher, &self.daecher)?; // BIM-23
         if let Some(a) = &self.attic {
             a.faces(b, 0.)?;
         }
@@ -124,6 +128,9 @@ impl Fit {
                 for g in &d.gauben {
                     faces.extend(g.flaechen(d, z));
                 }
+                // BIM-23: wandert beim Auseinanderziehen mit den Dachkörpern.
+                let stufe = super::dach::wand::ebene_von(b, d).unwrap_or(0) + 1;
+                faces.extend(crate::gruendach::flaechennetz(&self.gruendaecher, d, z + gap * stufe as f64));
             }
         }
         faces

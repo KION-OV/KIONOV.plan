@@ -381,8 +381,12 @@ impl Plan {
             "ausgabe"
         } else if self.tragwerk.open {
             "tragwerk" // STR-12
-        } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open {
+        } else if self.strangschema.open {
+            "ausbau" // SAN-06
+        } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open || self.solar.open {
             "ausbau"
+        } else if self.gruendach.open {
+            "entwurf" // BIM-23
         } else if self.out.open {
             "ausgabe"
         } else {

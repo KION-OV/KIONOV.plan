@@ -6,6 +6,8 @@ use super::leitungsansicht::leitungen;
 use super::nachweis::Nachweise;
 use super::nachweisansicht::{bemessung, Blatt};
 use super::rechnung::{aktualisiere, verteiler_schritt, Bilanz};
+use super::stromlauf::{Aktualitaet, Stromlaufplan};
+use super::stromlaufansicht::{stromlaufplan, Anzeige, Klemmenfeld, Tafel};
 use super::tabellen::{verbraucherliste, verteilung, watt};
 use super::wege::{verlege, Verlegung};
 use super::*;
@@ -35,6 +37,8 @@ pub(super) enum Ansicht {
     Verbraucher,
     /// ELT-06: Prüfungen je Stromkreis.
     Bemessung,
+    /// ELT-09: Schema, Kennzeichen und Klemmen.
+    Stromlauf,
 }
 
 #[derive(Default)]
@@ -52,6 +56,15 @@ pub(crate) struct Editor {
     /// ELT-06: Rechenstände der Bemessung.
     pub(super) nachweise: Nachweise,
     pub(super) blatt: Blatt,
+    /// ELT-09: Stromlaufplan des Entwurfs und sein Verhältnis zur
+    /// festgehaltenen Fassung.
+    pub(super) plan: Stromlaufplan,
+    pub(super) aktualitaet: Aktualitaet,
+    /// Prüfsumme von `plan` für den Kopf der Blätter.
+    pub(super) kopfstand: String,
+    pub(super) anzeige: Anzeige,
+    /// Stand des Projekts, zu dem `modell` gehört.
+    revision: u64,
     pub(super) auswahl: Auswahl,
     pub(super) felder: Felder,
     pub(super) ansicht: Ansicht,
@@ -76,6 +89,18 @@ impl Editor {
         self.ansicht = Ansicht::Bemessung;
         self.waehle(Auswahl::Kreis(kreis));
     }
+    /// Ansicht „Stromlaufplan“ für die Fensterprobe: ganzes Blatt, lesbares
+    /// Schema oder Klemmenliste.
+    pub(crate) fn stromlauf_zeigen(&mut self, kreis: u16, bild: usize) {
+        self.ansicht = Ansicht::Stromlauf;
+        self.waehle(Auswahl::Kreis(kreis));
+        self.anzeige.tafel = if bild == 2 {
+            Tafel::Klemmen
+        } else {
+            Tafel::Schema
+        };
+        self.anzeige.ganz = bild == 0;
+    }
     pub(super) fn waehle(&mut self, a: Auswahl) {
         self.felder = Felder::fuer(&a, &self.entwurf);
         self.auswahl = a;
@@ -93,6 +118,9 @@ impl Editor {
             &self.modell,
             &self.verlegung,
         )?;
+        self.plan = Stromlaufplan::ableiten(&self.entwurf, &self.modell, &self.stand);
+        self.aktualitaet = self.plan.aktualitaet(&self.entwurf, &self.modell);
+        self.kopfstand = self.plan.stand(&self.modell).stand;
         self.nachweise
             .rechne(&self.entwurf, &self.modell, &self.stand, &self.wegstand)
     }
@@ -114,6 +142,14 @@ impl Editor {
                 self.modell.verbraucher.contains_key(k) || self.entwurf.verbraucher.contains_key(k)
             }
         };
+        // Neu vergebene Klemmen erscheinen auch in den Eingabefeldern.
+        if let Auswahl::Kreis(nr) = &self.auswahl {
+            let klemmen = |e: &Elektro| e.kreise.get(nr).map(|k| k.klemmen.clone());
+            let neu = klemmen(&self.entwurf);
+            if neu != klemmen(&alt) {
+                self.felder.klemmen = neu.as_ref().map(Klemmenfeld::aus).unwrap_or_default();
+            }
+        }
         // Begonnene Eingaben zur gleichen Auswahl bleiben stehen.
         if !vorhanden {
             self.waehle(Auswahl::Nichts);
@@ -158,11 +194,45 @@ impl Plan {
             stand,
             wegstand,
             nachweise,
+            revision: self.revision.current(),
             ..Default::default()
         };
         if let Err(e) = self.elektro.rechne() {
             self.elektro.melde(Err(e));
         }
+    }
+    /// ELT-09: Modell und Zuordnung nach einer Änderung am Projekt neu lesen.
+    /// Ansicht, Auswahl und Meldung bleiben stehen.
+    fn elektro_nachfuehren(&mut self) {
+        let e = &mut *self.elektro;
+        e.modell = Modellstand::lies(&self.doc, &self.book);
+        e.entwurf = self.book.elektro.clone();
+        e.base = Some((self.doc.clone(), self.book.clone()));
+        e.revision = self.revision.current();
+        let auswahl = match &e.auswahl {
+            Auswahl::Verteiler(id) if !e.entwurf.verteiler.contains_key(id) => Auswahl::Nichts,
+            Auswahl::Kreis(nr) if !e.entwurf.kreise.contains_key(nr) => Auswahl::Nichts,
+            a => a.clone(),
+        };
+        e.waehle(auswahl);
+        if let Err(f) = e.rechne() {
+            e.melde(Err(f));
+        }
+    }
+    /// Vorgänge ohne eigene Vorschau als ein Schritt, für den Fachauftrag des
+    /// Agenten. Dort steht die Vorschau in der Karte.
+    pub(crate) fn elektro_ausfuehren(&mut self, liste: &[Vorgang]) -> R<String> {
+        if self.elektro.pending() {
+            return Err(
+                "Zuerst die Vorschau der Elektroverteilung übernehmen oder verwerfen.".into(),
+            );
+        }
+        let m = Modellstand::lies(&self.doc, &self.book);
+        let (neu, text) = Vorgang::alle(liste, &self.book.elektro, &m)?;
+        let mut b = self.book.clone();
+        b.elektro = neu;
+        self.try_commit_all(self.doc.clone(), b, false)?;
+        Ok(text)
     }
     fn close_elektro(&mut self) {
         let stand = std::mem::take(&mut self.elektro.stand);
@@ -205,6 +275,7 @@ impl Plan {
         b.elektro = self.elektro.entwurf.clone();
         self.try_commit_all(self.doc.clone(), b, false)?;
         self.elektro.base = Some((self.doc.clone(), self.book.clone()));
+        self.elektro.revision = self.revision.current();
         Ok(())
     }
     /// Zum Objekt im Grundriss oder im Leitungsnetz springen.
@@ -224,20 +295,15 @@ impl Plan {
     }
 
     pub(crate) fn elektro_ui(&mut self, c: &Context) {
-        // Rückgängig über die Befehlssuche ändert den Plan auch bei offenem Bereich.
-        if !self.elektro.pending()
-            && self
-                .elektro
-                .base
-                .as_ref()
-                .is_some_and(|(_, b)| b.elektro != self.book.elektro)
-        {
-            self.close_elektro();
-            self.open_elektro();
-            if !self.elektro.open {
-                return;
-            }
+        // Rückgängig, Agent und Befehlssuche ändern den Plan auch bei offenem
+        // Bereich. Eine begonnene Vorschau bleibt stehen und gilt als veraltet.
+        let anderer = |(_, b): &(Doc, Book)| b.elektro != self.book.elektro;
+        let geaendert = self.elektro.revision != self.revision.current()
+            || self.elektro.base.as_ref().is_some_and(anderer);
+        if geaendert && !self.elektro.pending() {
+            self.elektro_nachfuehren();
         }
+        let ueberholt = geaendert && self.elektro.pending();
         let mut e = std::mem::take(&mut self.elektro);
         let id = Id::new("elektro.bereich");
         let breite = crate::bereich::breite(c, 676.);
@@ -260,6 +326,7 @@ impl Plan {
                     (Ansicht::Verteilung, "Verteilung"),
                     (Ansicht::Leitungen, "Leitungen"),
                     (Ansicht::Bemessung, "Bemessung"),
+                    (Ansicht::Stromlauf, "Stromlaufplan"),
                     (Ansicht::Verbraucher, "Verbraucher"),
                 ] {
                     ui.selectable_value(&mut e.ansicht, a, text);
@@ -305,12 +372,24 @@ impl Plan {
                     ui.separator();
                     ui.label(bold("Vorschau", 14.).color(WARNUNG));
                 }
+                if ueberholt {
+                    ui.separator();
+                    ui.label(bold("Modell geändert, Vorschau veraltet", 14.).color(RED));
+                }
             });
             ui.separator();
             let liste = breite - 338.;
             let mehrzeilig = super::schmal::gilt(liste);
             ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(vec2(liste, h), Layout::top_down(Align::Min), |ui| {
+                    if e.ansicht == Ansicht::Stromlauf {
+                        // Die Zeichnung rollt für sich, der Kopf bleibt stehen.
+                        ui.set_max_width(liste);
+                        if let Some(a) = stromlaufplan(&mut e, ui, h) {
+                            e.waehle(a);
+                        }
+                        return;
+                    }
                     // Die mehrzeiligen Einträge passen immer in die Breite. Eine
                     // breitere Tabelle zeigt ihren Rollbalken dauerhaft.
                     if !mehrzeilig {
@@ -333,6 +412,7 @@ impl Plan {
                                 Ansicht::Leitungen => leitungen(&e, ui, mehrzeilig, &mut stelle),
                                 Ansicht::Bemessung => bemessung(&e, ui, mehrzeilig),
                                 Ansicht::Verbraucher => verbraucherliste(&e, ui, mehrzeilig),
+                                Ansicht::Stromlauf => None,
                             };
                             let belegt = ui.min_rect().width();
                             if !mehrzeilig && belegt > ui.clip_rect().width() {
@@ -357,6 +437,8 @@ impl Plan {
                 "Längen folgen den gezeichneten Strecken. Jede Strecke zählt je Stromkreis einmal, ohne Zuschlag für Anschluss und Verschnitt. Keine Bemessung."
             } else if e.notiz.is_empty() && e.ansicht == Ansicht::Bemessung {
                 "Vorbemessung mit deinen belegten Kennwerten. Sie ersetzt keine Prüfung und Freigabe durch eine Elektrofachkraft."
+            } else if e.notiz.is_empty() && e.ansicht == Ansicht::Stromlauf {
+                super::stromlaufblatt::HINWEIS
             } else if e.notiz.is_empty() {
                 "Leistungssummen im Entwurf. Drehstrom zählt zu je einem Drittel. Prüfungen der Leitungen stehen unter „Bemessung“."
             } else {

@@ -127,7 +127,7 @@ impl Site {
         self.land.as_ref().is_none_or(|t| contains_path(&t.plot(), ring))
     }
     pub(crate) fn from_outline(ring:&[Pt],name:&str)->Result<Self,String>{
-        let land=Terrain{points:ring.iter().enumerate().map(|(i,&p)|terrain::Node{code:format!("G{}",i+1),p,z:0.}).collect(),limits:(0..ring.len()).collect(),breaks:vec![],source:name.into()};
+        let land=Terrain{points:ring.iter().enumerate().map(|(i,&p)|terrain::Node{code:format!("G{}",i+1),p,z:0.}).collect(),limits:(0..ring.len()).collect(),breaks:vec![],source:name.into(),holes:vec![]};
         land.triangulate()?;
         let site=Self{land:Some(land),show_land:true,..Self::default()};
         site.validate()?;

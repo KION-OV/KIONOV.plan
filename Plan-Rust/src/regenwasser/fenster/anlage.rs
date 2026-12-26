@@ -317,7 +317,8 @@ fn marke(ui: &mut Ui, wert: Option<f64>, groesster: Option<f64>) {
 }
 
 fn rueckhaltung(ui: &mut Ui, s: &Stand, b: &Bilanz, groesstes: Option<f64>) {
-    let bilanz = s.angaben.wert("speicher").is_some();
+    // BIM-23: Auch ein Retentionsdach bringt einen Speicher mit.
+    let bilanz = s.angaben.wert("speicher").is_some() || b.wert("rueck-bilanz-000.speicher").is_some();
     let mut spalten = vec![("min", 48.), ("l/(s·ha)", 60.), ("Erf. m³", 58.)];
     if bilanz {
         spalten.extend([

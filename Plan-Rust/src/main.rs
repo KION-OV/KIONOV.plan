@@ -115,6 +115,8 @@ mod rechnung;
 mod referenzen;
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
+mod gruendach; // BIM-23
+mod solar; // BIM-22
 mod schichten;
 mod schnitt;
 mod schnitt_ui;
@@ -144,6 +146,7 @@ mod tragwerkslauf; // STR-10
 mod tragwerksstand; // STR-13
 mod trinkwasser; // SAN-01
 mod abwasser; // SAN-04
+mod strangschema; // SAN-06
 mod typen;
 mod typwahl;
 mod uebergaenge;

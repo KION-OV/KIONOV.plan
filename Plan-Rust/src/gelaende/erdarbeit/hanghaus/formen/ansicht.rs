@@ -2,12 +2,15 @@ use super::*;
 use crate::app::{INK, SUB, TEAL, WHITE};
 use dialog::{Editor, Tool};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Stroke, Ui, Vec2};
+mod netzbild;
 
 #[derive(Clone, Copy)]
 pub(super) struct Orbit {
     yaw: f32,
     pitch: f32,
     zoom: f32,
+    /// LAND-02 · Verschiebung im Lageplan.
+    pan: Vec2,
 }
 impl Default for Orbit {
     fn default() -> Self {
@@ -15,6 +18,7 @@ impl Default for Orbit {
             yaw: -0.39,
             pitch: 0.87,
             zoom: 1.,
+            pan: Vec2::ZERO,
         }
     }
 }
@@ -27,6 +31,8 @@ enum Knob {
     Corner,
     Vertex(usize),
     Rotate,
+    /// Punkt im Lageplan in der Lage ziehen.
+    Lage(usize),
 }
 pub(super) struct Drag {
     start: Pos2,
@@ -45,6 +51,14 @@ struct Camera {
     k: f32,
 }
 impl Orbit {
+    /// Senkrecht von oben, Norden oben.
+    pub(super) fn lageplan() -> Self {
+        Self {
+            yaw: 0.,
+            pitch: std::f32::consts::FRAC_PI_2,
+            ..Default::default()
+        }
+    }
     fn camera(self, r: egui::Rect, t: &Terrain) -> Camera {
         let (s, c) = self.yaw.sin_cos();
         let (up, h) = self.pitch.sin_cos();
@@ -52,7 +66,7 @@ impl Orbit {
         let size = (w as f32 * c.abs() + hgt as f32 * s.abs()).max(0.5);
         let height = (hgt as f32 * c.abs() + w as f32 * s.abs()).max(0.5);
         Camera {
-            mid: r.center(),
+            mid: r.center() + self.pan,
             origin,
             s,
             c,
@@ -192,7 +206,8 @@ fn move_knob(
                 params.pit[item] = q;
             }
         }
-        Knob::Rotate => {}
+        // Lage und Drehung behandelt die Ansicht selbst.
+        Knob::Rotate | Knob::Lage(_) => {}
     }
 }
 fn projected_faces(ui: &Ui, r: egui::Rect, cam: Camera, ground: &[Facet], walls: &[Facet]) {
@@ -333,12 +348,25 @@ impl Editor {
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         let pen = ui.painter_at(r);
         let hover = response.hover_pos();
-        if response.hovered() {
-            self.camera.zoom = (self.camera.zoom
-                * (ui.input(|i| i.smooth_scroll_delta.y) * 0.0015).exp())
-            .clamp(0.55, 3.);
+        let plan = self.im_lageplan();
+        let rad = (ui.input(|i| i.smooth_scroll_delta.y) * 0.0015).exp();
+        if let (true, Some(at)) = (plan, hover) {
+            // Der Ort unter dem Zeiger bleibt beim Zoomen stehen.
+            let o = &mut self.netz.plan;
+            let zoom = (o.zoom * rad).clamp(0.55, 20.);
+            let weg = at - r.center();
+            o.pan = weg - (weg - o.pan) * (zoom / o.zoom);
+            o.zoom = zoom;
+        } else if response.hovered() {
+            self.camera.zoom = (self.camera.zoom * rad).clamp(0.55, 3.);
         }
-        let mut cam = self.camera.camera(r, &self.before.surface);
+        let orbit = self.blick();
+        #[cfg(test)]
+        {
+            self.netz.bild = r;
+        }
+        let mut cam = orbit.camera(r, &self.before.surface);
+        let mut auftrag = None;
         if self.tool == Tool::Layers && !self.review {
             if self.section {
                 self.profile(ui, r);
@@ -481,14 +509,31 @@ impl Editor {
                 }
             }
         }
+        if dig.is_none() {
+            self.netz_malen(&pen, cam, data);
+        }
         let mut handles = vec![];
         if interactive && self.drawing.is_none() && (self.tool == Tool::Pit) == self.excavation {
             match self.tool {
-                Tool::Bore | Tool::Layers | Tool::Phases | Tool::Proof => {}
+                Tool::Bore
+                | Tool::Layers
+                | Tool::Phases
+                | Tool::Proof
+                | Tool::Contour
+                | Tool::Hole
+                | Tool::Zone
+                | Tool::Query => {}
                 Tool::Point | Tool::Edge => {
-                    for i in 0..ground.points.len() {
-                        if (self.tool == Tool::Edge || movable(ground, i)) && !self.placing {
-                            handles.push((point(i), Knob::Point(i), ""))
+                    for i in 0..data.ansprechbar {
+                        if (self.tool == Tool::Edge || self.params.gesperrt(data, i).is_none())
+                            && !self.placing
+                        {
+                            let knob = if plan && self.tool == Tool::Point {
+                                Knob::Lage(i)
+                            } else {
+                                Knob::Point(i)
+                            };
+                            handles.push((point(i), knob, ""))
                         }
                     }
                 }
@@ -553,7 +598,8 @@ impl Editor {
         };
         for &(p, knob, name) in &handles {
             let active = match knob {
-                Knob::Point(j) => j == self.point,
+                Knob::Point(j) if self.tool == Tool::Edge => self.edge_from == Some(j),
+                Knob::Point(j) | Knob::Lage(j) => j == self.point,
                 Knob::Vertex(i) => i == self.corner,
                 _ => true,
             };
@@ -569,7 +615,7 @@ impl Editor {
                 Stroke::new(1.4_f32, if active { WHITE } else { INK }),
             );
             if active || near {
-                let title = if let Knob::Point(i) = knob {
+                let title = if let Knob::Point(i) | Knob::Lage(i) = knob {
                     format!("{} · {:.2} m", ground.points[i].code, ground.points[i].z)
                 } else {
                     if let Knob::Vertex(i) = knob {
@@ -589,34 +635,43 @@ impl Editor {
             }
         }
         if response.clicked() && interactive {
+            let rast = hover.and_then(|m| self.raste(cam, m));
+            let ort = rast.or_else(|| {
+                let [x, y, _] = hover.and_then(|m| pick(cam, m, faces))?;
+                Some(Pt::new(
+                    (x * 1000.).round() / 1000.,
+                    (y * 1000.).round() / 1000.,
+                ))
+            });
             if let Some(poly) = &mut self.drawing {
-                if let Some([x, y, _]) = hover.and_then(|m| pick(cam, m, faces)) {
-                    let p = Pt::new((x * 1000.).round() / 1000., (y * 1000.).round() / 1000.);
+                if let Some(p) = ort {
                     if poly.len() < 64 && poly.iter().all(|q| q.dist(p) > 0.001) {
                         poly.push(p);
                     }
                 }
             } else if self.placing && !self.excavation {
-                if let Some([x, y, z]) = hover.and_then(|m| pick(cam, m, faces)) {
-                    let p = Pt::new(x, y);
-                    if !boundary(ground, p)
-                        && ground.points.iter().all(|n| n.p.dist(p) > 0.001)
-                        && ground.points.len() < 128
-                    {
-                        let code = (1..)
-                            .map(|k| format!("NEU{k}"))
-                            .find(|s| ground.points.iter().all(|n| &n.code != s))
-                            .unwrap();
-                        self.params.nodes.push(terrain::Node { p, code, z });
-                        self.point = ground.points.len();
-                        self.placing = false;
+                auftrag = ort.map(|p| netz::Eingriff::PunktSetzen {
+                    x: p.x,
+                    y: p.y,
+                    hoehe: None,
+                });
+            } else if self.tool == Tool::Query {
+                if let Some(p) = ort {
+                    let v = &mut self.netz.messung;
+                    if v.len() < 32 && v.last().is_none_or(|q| q.dist(p) > 0.005) {
+                        v.push(p);
                     }
                 }
-            } else if let Some((_, Knob::Point(i), _)) = hover.and_then(nearest) {
+            } else if let Some((_, Knob::Point(i) | Knob::Lage(i), _)) = hover.and_then(nearest) {
                 if self.tool == Tool::Edge {
                     if let Some(a) = self.edge_from.take() {
                         if a != i {
-                            self.params.edges.push([a, i])
+                            let [von, bis] = [a, i].map(|k| ground.points[k].code.clone());
+                            auftrag = Some(netz::Eingriff::KanteErzwingen {
+                                von,
+                                bis,
+                                verbinden: false,
+                            });
                         }
                     } else {
                         self.edge_from = Some(i)
@@ -626,18 +681,21 @@ impl Editor {
                 }
             } else if let Some((_, Knob::Vertex(i), _)) = hover.and_then(nearest) {
                 self.corner = i;
+            } else if self.tool == Tool::Edge {
+                self.netz.kante = hover.and_then(|m| self.kante_unter(cam, m));
             }
         }
+        let farbe = self.zeichenfarbe();
         if let Some(poly) = &self.drawing {
             let path = poly
                 .iter()
                 .map(|&p| cam.project(v(p, ground.height(&data.tin, p).unwrap_or(self.base.datum))))
                 .collect::<Vec<_>>();
             for edge in path.windows(2) {
-                stroke(edge[0], edge[1], 2.5, TEAL);
+                stroke(edge[0], edge[1], 2.5, farbe);
             }
             for (i, &p) in path.iter().enumerate() {
-                pen.circle_filled(p, 5., TEAL);
+                pen.circle_filled(p, 5., farbe);
                 pen.text(
                     p + vec2(5., -8.),
                     Align2::LEFT_BOTTOM,
@@ -647,9 +705,11 @@ impl Editor {
                 );
             }
             if let (Some(q), Some(at)) = (path.last(), hover) {
-                stroke(*q, at, 1.5, TEAL);
+                stroke(*q, at, 1.5, farbe);
             }
-            if path.len() > 2 {
+            let offen =
+                self.netz.art == Some(dialog::netzwerk::Art::Hoehenlinie) && !self.netz.geschlossen;
+            if path.len() > 2 && !offen {
                 stroke(path[0], *path.last().unwrap(), 1., INK);
             }
         }
@@ -660,21 +720,40 @@ impl Editor {
                 } else {
                     nearest(start).map_or(Knob::Rotate, |q| q.1)
                 };
-                if let Knob::Point(i) = mode {
+                if let Knob::Point(i) | Knob::Lage(i) = mode {
                     self.point = i;
                 }
                 self.drag = Some(Drag {
                     start,
                     mode,
                     initial: self.params.clone(),
-                    orbit: self.camera,
+                    orbit,
                 });
             }
         }
         if response.dragged() || response.drag_stopped() {
             if let (Some(d), Some(at)) = (&self.drag, response.interact_pointer_pos()) {
                 let delta = at - d.start;
-                if matches!(d.mode, Knob::Rotate) {
+                if plan && matches!(d.mode, Knob::Rotate) {
+                    self.netz.plan.pan = d.orbit.pan + delta;
+                } else if let (Knob::Lage(i), true) = (d.mode, interactive) {
+                    let n = self.current.grund.points.len();
+                    let alt = if i < n {
+                        let fest = self.current.grund.points[i].p;
+                        d.initial.moves.get(&i).copied().unwrap_or(fest)
+                    } else {
+                        d.initial.nodes.get(i - n).map_or(Pt::default(), |q| q.p)
+                    };
+                    let cm = |x: f64| (x * 100.).round() / 100.;
+                    let um = cam.delta(delta);
+                    // Ohne Weg bleibt die gemessene Lage auf den Millimeter erhalten.
+                    let ziel = if delta == Vec2::ZERO {
+                        alt
+                    } else {
+                        Pt::new(cm(alt.x + um.x), cm(alt.y + um.y))
+                    };
+                    self.params.lege(&self.current.grund, i, ziel);
+                } else if matches!(d.mode, Knob::Rotate) {
                     self.camera.yaw = d.orbit.yaw + delta.x * 0.008;
                     self.camera.pitch = (d.orbit.pitch + delta.y * 0.008).clamp(0.35, 1.39);
                 } else if interactive {
@@ -699,7 +778,11 @@ impl Editor {
         pen.text(
             r.left_bottom() - vec2(-5., 6.),
             Align2::LEFT_BOTTOM,
-            if r.width() > 450. {
+            if plan && self.tool == Tool::Point {
+                "Ziehen · Verschieben     Rad · Zoom     Punkt ziehen · Lage"
+            } else if plan {
+                "Ziehen · Verschieben     Rad · Zoom"
+            } else if r.width() > 450. {
                 "Ziehen · Drehen     Rad · Zoom     Griffe · Bearbeiten"
             } else {
                 "Ziehen · Drehen     Rad · Zoom"
@@ -717,6 +800,13 @@ impl Editor {
             FontId::proportional(12.),
             INK,
         );
+        if let Some(e) = auftrag {
+            let setzt = matches!(e, netz::Eingriff::PunktSetzen { .. });
+            if self.eingriff(&e) && setzt {
+                self.placing = false;
+                self.point = self.current.grund.points.len() + self.params.nodes.len() - 1;
+            }
+        }
     }
 }
 

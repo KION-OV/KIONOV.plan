@@ -205,6 +205,16 @@ fn saetze_werden_ganz_uebersetzt() {
     for (lang, soll) in soll.into_iter().enumerate() {
         assert_eq!(Sprache::neu(lang).satz(satz), soll);
     }
+    let satz = "Kollision: Wartung von innen: Mauerwerk ragt 145 mm in den Wartungsraum.";
+    let soll = [
+        satz,
+        "Collisione: Manutenzione dall’interno: muratura sporge di 145 mm nello spazio di manutenzione.",
+        "Clash: Maintenance from inside: masonry projects 145 mm into the maintenance space.",
+        "Collision : Entretien par l’intérieur : maçonnerie dépasse de 145 mm dans l’espace d’entretien.",
+    ];
+    for (lang, soll) in soll.into_iter().enumerate() {
+        assert_eq!(Sprache::neu(lang).satz(satz), soll);
+    }
     let ort = "beidseitig, 115 bis 155 mm ab Außenfläche, 12 bis 37,5 mm ab Rohbaukante";
     assert_eq!(
         Sprache::neu(2).satz(ort),

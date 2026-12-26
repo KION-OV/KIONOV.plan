@@ -138,6 +138,8 @@ pub struct Plan {
     pub office: crate::buero::Editor,
     pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
     pub(crate) entwaesserung: Box<crate::regenwasser::Editor>, // REG-01
+    pub(crate) gruendach: Box<crate::gruendach::Editor>, // BIM-23
+    pub(crate) solar: Box<crate::solar::Editor>, // BIM-22
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -210,6 +212,7 @@ pub struct Plan {
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) abwasser: crate::abwasser::Fenster, // SAN-04
+    pub(crate) strangschema: Box<crate::strangschema::Editor>, // SAN-06
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
     pub(crate) tragwerksagent: crate::agent::tragwerk::Tragwerksagent, // STR-17
     pub(crate) tragwerk: Box<crate::tragwerksbereich::Bereich>, // STR-12
@@ -348,6 +351,8 @@ impl Plan {
             office: Default::default(),
             regeln: Default::default(), // EUR-03
             entwaesserung: Default::default(), // REG-01
+            gruendach: Default::default(), // BIM-23
+            solar: Default::default(), // BIM-22
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -421,6 +426,7 @@ impl Plan {
             luft: Default::default(),
             trinkwasser: Default::default(), // SAN-01
             abwasser: Default::default(), // SAN-04
+            strangschema: Default::default(), // SAN-06
             tragwerkslauf: Default::default(), // STR-10
             tragwerksagent: Default::default(), // STR-17
             tragwerk: Default::default(), // STR-12
@@ -1045,6 +1051,8 @@ impl Plan {
         self.office = Default::default();
         self.regeln = Default::default(); // EUR-03
         self.entwaesserung = Default::default(); // REG-01
+        self.gruendach = Default::default(); // BIM-23
+        self.solar = Default::default(); // BIM-22
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();
@@ -1072,6 +1080,7 @@ impl Plan {
         self.luft = Default::default(); // LUE-03
         self.trinkwasser = Default::default(); // SAN-01
         self.abwasser = Default::default(); // SAN-04
+        self.strangschema = Default::default(); // SAN-06
         self.tragwerkslauf = Default::default(); // STR-10
         self.tragwerksagent = Default::default(); // STR-17
         self.tragwerk = Default::default(); // STR-12

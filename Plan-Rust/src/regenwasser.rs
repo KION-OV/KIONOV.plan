@@ -16,12 +16,13 @@ use crate::trinkwasser::block::Block;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod begruenung; // BIM-23
 mod fachauftrag; // KI-10
 mod fenster;
 mod flaechen;
 mod netz;
 mod rechenstand;
-mod speicher; // REG-02
+pub(crate) mod speicher; // REG-02
 #[cfg(test)]
 mod tests;
 mod versickerung; // REG-03

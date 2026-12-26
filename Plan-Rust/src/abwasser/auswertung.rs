@@ -22,7 +22,15 @@ use std::collections::BTreeSet;
 
 /// Weicht eine Leitung auf 1 m Höhe höchstens so viele Meter zur Seite aus,
 /// gilt sie als lotrecht.
-const LOTRECHT: f64 = 0.1;
+pub(crate) const LOTRECHT: f64 = 0.1;
+
+/// Das Leitungsnetz spricht von der Übergabe, hier ist es der Kanal.
+pub(crate) fn kanaltext(t: &str) -> String {
+    t.replace("Mehrere Übergaben", "Mehrere Kanalanschlüsse")
+        .replace("Je Übergabe", "Je Anschluss")
+        .replace("Übergabepunkt", "Kanalanschluss")
+        .replace("zur Übergabe", "zum Kanalanschluss")
+}
 
 const REGEL: (&str, &str) = (
     "KIONOV.plan Schmutzwasser · Anschlusswerte mit Abflusskennzahl, Teilfüllung nach Prandtl und Colebrook",
@@ -192,13 +200,7 @@ impl Auswertung {
             if b.art == Befundart::OffenesEnde && b.punkte.iter().all(|p| self.lueftungsende(*p)) {
                 continue;
             }
-            // Das Leitungsnetz spricht von der Übergabe, hier ist es der Kanal.
-            let text = b
-                .text
-                .replace("Mehrere Übergaben", "Mehrere Kanalanschlüsse")
-                .replace("Je Übergabe", "Je Anschluss")
-                .replace("Übergabepunkt", "Kanalanschluss")
-                .replace("zur Übergabe", "zum Kanalanschluss");
+            let text = kanaltext(&b.text);
             let stufe = if b.art == Befundart::Richtung {
                 Stufe::Hinweis
             } else {
