@@ -3,6 +3,7 @@
 pub(crate) mod bedienbild;
 mod fachbild;
 mod technikbild;
+mod gelaendebild; // LAND-02
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -84,8 +85,9 @@ struct Run {
 type State = Arc<Mutex<Run>>;
 /// KI-07: Der Dialog beim ersten Start, wenn noch keine KI-Wahl gespeichert ist.
 const ERSTSTART: &str = "Erststart";
-/// Erstes Bild der Haustechnik. Danach folgt nur noch „Erststart“.
+/// Erstes Bild der Haustechnik. Danach folgen Gelände (LAND-02) und „Erststart“.
 const TECHNIKBILD: usize = FACHBILD + fachbild::NAMEN.len();
+const GELAENDEBILD: usize = TECHNIKBILD + technikbild::NAMEN.len(); // LAND-02
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -336,6 +338,7 @@ impl Plan {
         names.extend(crate::detailauftrag::probe::NAMEN); // DET-01
         names.extend(fachbild::NAMEN);
         names.extend(technikbild::NAMEN);
+        names.extend(gelaendebild::NAMEN); // LAND-02
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -458,6 +461,7 @@ impl Plan {
                             || *n == bedienbild::START + bedienbild::NAMEN.len() // DET-01
                             || *n == FACHBILD
                             || *n == TECHNIKBILD
+                            || *n == GELAENDEBILD // LAND-02
                     })
                 {
                     r.index = first;
@@ -570,6 +574,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= GELAENDEBILD => gelaendebild::screen(self, n - GELAENDEBILD), // LAND-02
                 n if n >= TECHNIKBILD => technikbild::screen(self, n - TECHNIKBILD),
                 n if n >= FACHBILD => fachbild::screen(self, c, n - FACHBILD),
                 // DET-01: schließt an die Bedienbilder an.

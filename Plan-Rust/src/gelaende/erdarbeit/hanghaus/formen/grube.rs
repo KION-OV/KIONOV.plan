@@ -244,7 +244,8 @@ impl Cutter {
         let mut tiles = mesh.to_vec();
         let mut pieces = Vec::new();
         let mut volume = 0.;
-        let expected = platte::flaeche(&t.plot());
+        let expected = t.net_area();
+        let holes = t.hole_rings();
         for patch in &self.patches {
             *budget = budget.checked_sub(tiles.len()).ok_or(BUSY)?;
             let mut next = Vec::with_capacity(tiles.len());
@@ -279,6 +280,12 @@ impl Cutter {
                 }
                 if inside.iter().any(|&p| boundary(t, xy(p))) {
                     return Err("Baugrube schneidet die Grundstücksgrenze. Sohle verschieben oder Flanken ändern.".into());
+                }
+                if inside
+                    .iter()
+                    .any(|&p| holes.iter().any(|h| terrain::on_ring(xy(p), h)))
+                {
+                    return Err("Baugrube schneidet eine Aussparung im Gelände. Abstand halten oder die Aussparung entfernen.".into());
                 }
                 for top in triangles(&inside) {
                     let depth = top.map(|p| margins(p)[3].max(0.));

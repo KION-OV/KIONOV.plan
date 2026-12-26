@@ -1,0 +1,29 @@
+# LAND-02 · synthetischer Prüffall · Böschung mit Hof und ausgesparter Baugrube
+# Lokale Meter · X rechts · Y abwärts · Z aufwärts · 40 × 30 m
+P;A;0;0;104
+P;B;40;0;104
+P;C;40;30;100
+P;D;0;30;100
+# Oberkante der Böschung
+P;O1;0;10;104
+P;O2;10;10;104
+P;O3;30;10;104
+P;O4;40;10;104
+# Unterkante der Böschung
+P;U1;0;18;100
+P;U2;10;18;100
+P;U3;30;18;100
+P;U4;40;18;100
+# Ecken der Baugrube im Hof
+P;G1;14;21;100
+P;G2;26;21;100
+P;G3;26;27;100
+P;G4;14;27;100
+B;O1;O2
+B;O2;O3
+B;O3;O4
+B;U1;U2
+B;U2;U3
+B;U3;U4
+L;G1;G2;G3;G4
+G;A;B;O4;U4;C;D;U1;O1

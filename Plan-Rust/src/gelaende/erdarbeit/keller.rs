@@ -23,6 +23,9 @@ impl Site {
         if !t.breaks.is_empty() {
             return Err("Vorhandene Bruchlinien vor der Baugrube separat verschneiden.".into());
         }
+        if !t.holes.is_empty() {
+            return Err("Das Gelände hat Aussparungen. Die Baugrube im 3D-Editor anlegen.".into());
+        }
         let tin = t.triangulate()?;
         let plate = &h.levels[0].plate;
         let z = self.datum + h.z(0) - plate.depth();
