@@ -218,9 +218,10 @@ pub(crate) fn screen(p: &mut Plan, c: &Context, index: usize) -> Result<()> {
         p.recordings.preview = Some(draft(&fixture("Chromium-Probe.kaufnahme"))?);
     } else if index == 11 {
         p.recordings = Default::default();
-        let base = root()
-            .join("target")
-            .join(format!("aufnahme-bild-{}", crate::ausgabe::uid()));
+        // Bei gemeinsamem Bauordner fehlt „target“ im frischen Arbeitsordner.
+        let target = root().join("target");
+        fs::create_dir_all(&target).map_err(depot::io)?;
+        let base = target.join(format!("aufnahme-bild-{}", crate::ausgabe::uid()));
         fresh(&base)?;
         let project = base.join("Fenster.kplan");
         export(p, &project)?;
