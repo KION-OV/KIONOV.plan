@@ -383,6 +383,7 @@ impl Plan {
             || self.trinkwasser.pending() // SAN-01
             || self.heizlast.pending()
             || self.abwasser.pending() // SAN-04
+            || self.strangschema.pending() // SAN-06
             || self.volumes.pending()
             || self.footing.pending()
             || self.profiler.pending()

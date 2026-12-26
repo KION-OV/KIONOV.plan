@@ -144,6 +144,7 @@ mod tragwerkslauf; // STR-10
 mod tragwerksstand; // STR-13
 mod trinkwasser; // SAN-01
 mod abwasser; // SAN-04
+mod strangschema; // SAN-06
 mod typen;
 mod typwahl;
 mod uebergaenge;

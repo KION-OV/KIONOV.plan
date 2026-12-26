@@ -239,7 +239,7 @@ pub(crate) struct Durchflussbeleg {
     pub quelle: Quelle,
 }
 impl Durchflussbeleg {
-    fn passt(&self, p: &Punkt) -> bool {
+    pub(crate) fn passt(&self, p: &Punkt) -> bool {
         p.menge == Some(self.menge) && p.gleichzeitigkeit == self.gleichzeitigkeit
     }
 }
@@ -336,6 +336,29 @@ impl Kennwerte {
             }
         }
         Ok(())
+    }
+}
+
+/// SAN-06: Rücklauf der Zirkulation, wie ihn SAN-03 führt.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Ruecklauf {
+    /// Strecken, in denen das Wasser umläuft, mit der Kennung ihres Rohrs.
+    pub strecken: BTreeMap<u32, Option<String>>,
+    /// Strecken gewählt, aber ohne lückenlose Verbindung zum Erwärmer.
+    pub luecke: bool,
+}
+pub(crate) fn ruecklauf(netz: &Netz, o: &Ordnung, w: &warmwasser::Warm) -> Ruecklauf {
+    let strecken: BTreeMap<u32, Option<String>> = kreis::zirkuliert(netz, o, w)
+        .into_iter()
+        .map(|id| {
+            let eigen = w.strecken.get(&id).and_then(|b| b.text("rohr"));
+            let rohr = eigen.or_else(|| w.kreis.text("rohr"));
+            (id, rohr.map(String::from))
+        })
+        .collect();
+    Ruecklauf {
+        luecke: strecken.is_empty() && !kreis::wahl(w).is_empty(),
+        strecken,
     }
 }
 

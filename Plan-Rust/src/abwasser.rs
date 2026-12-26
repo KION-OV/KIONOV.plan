@@ -20,7 +20,7 @@ mod schnitt; // SAN-05
 mod tests;
 mod verfahren;
 mod vorgang;
-pub(crate) use auswertung::Auswertung;
+pub(crate) use auswertung::{kanaltext, Auswertung, LOTRECHT}; // SAN-06
 pub(crate) use bericht::dateien;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Fenster;
@@ -186,6 +186,10 @@ impl Strang {
     }
     fn lage(&self, strecke: u32) -> Option<&str> {
         self.strecken.get(&strecke)?.text("lage")
+    }
+    /// SAN-06: Innendurchmesser einer Strecke mit seiner Quelle.
+    pub(crate) fn innen(&self, strecke: u32) -> Option<&crate::trinkwasser::Angabe> {
+        self.quelle(strecke, INNEN.key).0.angaben.get(INNEN.key)
     }
     fn wert(&self, strecke: u32, key: &str) -> Option<f64> {
         self.quelle(strecke, key).0.wert(key)
