@@ -151,6 +151,7 @@ impl Plan {
             Ziel::Dach(ix) => {
                 self.kontext_dach(ui, ix, m.punkt);
                 self.kontext_entwaesserung(ui, m.punkt); // REG-01
+                self.kontext_gruendach(ui, ix); // BIM-23
             }
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),

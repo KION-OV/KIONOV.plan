@@ -270,6 +270,7 @@ impl Plan {
                 continue;
             }
             let Ok(f) = d.flaechen() else { continue };
+            crate::gruendach::zeichnen(p, &self.book, d, map); // BIM-23
             aufsicht(p, d, &f, map);
         }
         if !self.dach_aktiv() {

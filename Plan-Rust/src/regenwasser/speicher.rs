@@ -17,7 +17,7 @@ use super::netz::ermitteln;
 use super::rechenstand::{self, meldung, modell};
 use super::*;
 use crate::detail::Book;
-use crate::rechnung::{Ausgabe, Herkunft, Rechenmodell, Rechenstand, Verfahren, Werte};
+use crate::rechnung::{Art, Ausgabe, Eingabe, Herkunft, Rechenmodell, Rechenstand, Verfahren, Werte};
 use crate::trinkwasser::block::{
     feld, meldungen, merke_angaben, merke_posten, ordne, pflicht, rechne, vor, Block, Form,
     Kennfeld, Meldung, Stufe,
@@ -159,9 +159,9 @@ impl Anlage {
             Self::Versickerung => Vorgang::Versickerung { angabe },
         }
     }
-    fn schritte(self, r: &mut Rechenmodell, b: &Block) {
+    fn schritte(self, r: &mut Rechenmodell, b: &Block, gruen: &[begruenung::Speicher]) {
         match self {
-            Self::Rueckhaltung => rueckhaltung(r, b),
+            Self::Rueckhaltung => rueckhaltung(r, b, gruen),
             Self::Versickerung => versickerung::schritte(r, b),
         }
     }
@@ -243,7 +243,24 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
         befunde.push(Meldung::neu(Stufe::Offen, None, grund));
     }
     if befunde.is_empty() {
-        a.schritte(&mut r, angaben);
+        // BIM-23: Retentionsdächer vor der Rückhaltung.
+        let (gruen, fehlt) = match a {
+            Anlage::Rueckhaltung if dach => begruenung::speicher(b, &n, &angaben.bezug)?,
+            _ => Default::default(),
+        };
+        a.schritte(&mut r, angaben, &gruen);
+        for s in &gruen {
+            let text = format!(
+                "{} · {} m³ Rückhaltung auf dem Dach zählen als vorhandener Speicher. Der Abflussbeiwert dieser Fläche darf sie nicht schon enthalten.",
+                s.name,
+                zahl(s.volumen, 2)
+            );
+            befunde.push(Meldung::neu(Stufe::Hinweis, None, text));
+        }
+        for name in fehlt {
+            let text = format!("{name} · Die Rückhaltung des Retentionsdachs fehlt und zählt nicht als Speicher.");
+            befunde.push(Meldung::neu(Stufe::Offen, None, text));
+        }
     }
     let eigene = a.angaben(e);
     let ungenutzt = !eigene.posten.is_empty()
@@ -342,7 +359,22 @@ pub(super) fn stufe(a: Anlage, i: usize) -> Vec<String> {
     ]
 }
 
-fn rueckhaltung(r: &mut Rechenmodell, b: &Block) {
+/// Vorhandener Speicher aus der Eingabe und von Retentionsdächern.
+fn vorhanden(w: &Werte) -> R<Option<f64>> {
+    let mut summe = w.optional("rueck/speicher", "m³")?;
+    for k in w.schluessel().filter(|k| k.starts_with("rueck/gruendach/")) {
+        summe = Some(summe.unwrap_or(0.) + w.get(k, "m³")?);
+    }
+    Ok(summe)
+}
+
+fn rueckhaltung(r: &mut Rechenmodell, b: &Block, gruen: &[begruenung::Speicher]) {
+    for s in gruen {
+        let objekt = format!("{} · {} l/m²", s.name, zahl(s.angabe.wert, 1));
+        let e = Eingabe::neu(Art::Kennwert, s.volumen, "m³", &objekt, &s.angabe.quelle.kurz());
+        r.eingabe(s.key.clone(), e);
+    }
+    let dachspeicher = || gruen.iter().map(|s| s.key.clone());
     let a = Anlage::Rueckhaltung;
     let q = (a.name(), Some(b), a.form());
     flaechenschritt(r, a, b);
@@ -353,9 +385,10 @@ fn rueckhaltung(r: &mut Rechenmodell, b: &Block) {
         let name = format!("rueck-dauer-{i:03}");
         r.schritt(&name, DAUERSTUFE, REGEL, ein, &[("erforderlich", "m³")]);
         alle.push(format!("{name}.erforderlich"));
-        if b.wert("speicher").is_some() {
+        if b.wert("speicher").is_some() || !gruen.is_empty() {
             let mut ein = stufe(a, i);
             merke_angaben(r, &mut ein, a.key(), q, &["drossel", "speicher"]);
+            ein.extend(dachspeicher());
             r.schritt(
                 &format!("rueck-bilanz-{i:03}"),
                 BILANZ,
@@ -371,6 +404,7 @@ fn rueckhaltung(r: &mut Rechenmodell, b: &Block) {
         }
     }
     merke_angaben(r, &mut alle, a.key(), q, &["speicher"]);
+    alle.extend(dachspeicher());
     r.schritt("rueck-volumen", VOLUMEN, REGEL, alle, &[("volumen", "m³")]);
     let mut ein = vec!["rueck-volumen.volumen".to_string()];
     merke_angaben(r, &mut ein, a.key(), q, &["drossel", "entleerung"]);
@@ -443,7 +477,7 @@ fn dauerstufe(w: &Werte) -> R<Ausgabe> {
 fn bilanz(w: &Werte) -> R<Ausgabe> {
     let [zulauf, dauer, _] = regen(w)?;
     let drossel = pflicht(w, "rueck/drossel", "l/s", "Drosselabfluss")?;
-    let vorhanden = w.get("rueck/speicher", "m³")?;
+    let vorhanden = vorhanden(w)?.ok_or("Der vorhandene Speicher fehlt.")?;
     let ablauf = zulauf.min(drossel) * dauer / 1000.;
     let rest = (zulauf - drossel).max(0.) * dauer / 1000.;
     let speicher = rest.min(vorhanden);
@@ -518,7 +552,7 @@ fn volumen(w: &Werte) -> R<Ausgabe> {
     let mut out = Ausgabe::default();
     let v = groesster(w, ".erforderlich", "m³", &mut out)?;
     out.wert("volumen", v);
-    if let Some(da) = w.optional("rueck/speicher", "m³")? {
+    if let Some(da) = vorhanden(w)? {
         if da < v - 1e-9 {
             out.warnung(format!(
                 "Vorhandener Speicher mit {} m³ ist zu klein. Erforderlich sind {} m³.",

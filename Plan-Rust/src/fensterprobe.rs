@@ -2,6 +2,7 @@
 //! Die Bilder stammen aus demselben Renderpass wie die normale Anwendung.
 pub(crate) mod bedienbild;
 mod dachbild;
+mod gruendachbild; // BIM-23
 mod fachbild;
 mod technikbild;
 use crate::app::Plan;
@@ -89,6 +90,7 @@ const ERSTSTART: &str = "Erststart";
 const TECHNIKBILD: usize = FACHBILD + fachbild::NAMEN.len();
 /// BIM-13: Erstes Bild zum Dachanschluss. Danach folgt nur noch „Erststart“.
 const DACHBILD: usize = TECHNIKBILD + technikbild::NAMEN.len();
+const GRUENDACHBILD: usize = DACHBILD + dachbild::NAMEN.len(); // BIM-23
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -340,6 +342,7 @@ impl Plan {
         names.extend(fachbild::NAMEN);
         names.extend(technikbild::NAMEN);
         names.extend(dachbild::NAMEN); // BIM-13
+        names.extend(gruendachbild::NAMEN); // BIM-23
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -404,6 +407,7 @@ impl Plan {
                         | "Dachgiebel"
                         | "Dachkehle"
                         | "Attika-3D"
+                        | "Gruendach-3D"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -466,6 +470,7 @@ impl Plan {
                             || *n == FACHBILD
                             || *n == TECHNIKBILD
                             || *n == DACHBILD
+                            || *n == GRUENDACHBILD
                     })
                 {
                     r.index = first;
@@ -578,6 +583,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= GRUENDACHBILD => gruendachbild::screen(self, n - GRUENDACHBILD), // BIM-23
                 n if n >= DACHBILD => dachbild::screen(self, n - DACHBILD),
                 n if n >= TECHNIKBILD => technikbild::screen(self, n - TECHNIKBILD),
                 n if n >= FACHBILD => fachbild::screen(self, c, n - FACHBILD),

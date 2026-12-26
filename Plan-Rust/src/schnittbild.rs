@@ -12,6 +12,7 @@ mod leitungen;
 mod einrichtung;
 mod zellen;
 mod dachschnitt; // BIM-21
+mod gruendach; // BIM-23
 mod ausbau; // BIM-17
 use zellen::{Art, Zellen};
 #[cfg(test)]
@@ -1643,6 +1644,8 @@ fn stack(
         lower = lower.min(s.underside(s.z0.min(s.z1)));
         peak = peak.max(s.z0.max(s.z1));
     }
+    let begruenung = crate::gruendach::schnitt(book, p.a, p.b); // BIM-23
+    peak = crate::gruendach::hoechster_punkt(&begruenung).map_or(peak, |h| peak.max(h));
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1868,6 +1871,7 @@ fn stack(
     dachschnitt::wandkoepfe(&mut b, &mut zellen, &absolut, &dach, book, og.top, &platte);
     dachschnitt::dachwaende(&mut b, &mut zellen, &absolut, doc, book, p.a, p.b);
     dachschnitt::zeichnen(&mut b, &mut zellen, &absolut, &dach);
+    gruendach::zeichnen(&mut b, &mut zellen, &absolut, &begruenung); // BIM-23
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
     if !roof.is_empty() && !compact {

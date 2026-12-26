@@ -289,6 +289,9 @@ pub(crate) fn bericht(b: &Book, a: &Auswertung) -> String {
                 w.beleg.quelle,
                 w.beleg.stand
             ),
+            None if !begruenung::dachbeiwert_noetig(b, &d.id) => {
+                format!("{} · Abflussbeiwerte aus dem Gründach\n", d.name)
+            }
             None => format!("{} · Abflussbeiwert fehlt\n", d.name),
         };
         s += &beiwert;

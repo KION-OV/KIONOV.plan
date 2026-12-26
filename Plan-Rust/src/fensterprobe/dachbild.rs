@@ -13,7 +13,7 @@ pub(super) const NAMEN: [&str; 6] =
     ["Dachgiebel", "Dachkehle", "Giebelschnitt", "Traufschnitt", "Attika-3D", "Dachwerkzeug"];
 
 /// Haus am Hof mit Dachplatte, ohne die Fenster der vorigen Bilder.
-fn haus(p: &mut Plan) {
+pub(super) fn haus(p: &mut Plan) {
     technikbild::schliessen(p);
     fachbild::wohnhaus(p);
     p.section.open = false;
@@ -25,12 +25,12 @@ fn haus(p: &mut Plan) {
     p.select(None);
     p.fit = true;
 }
-fn dach(p: &mut Plan, form: Form) -> String {
+pub(super) fn dach(p: &mut Plan, form: Form) -> String {
     let v = vorgabe(p, form);
     p.dach_aus_gebaeude(Pt::new(4., 4.), &v).expect("Dach");
     daecher(&p.book)[0].id.clone()
 }
-fn schnitt(p: &mut Plan, a: Pt, b: Pt) {
+pub(super) fn schnitt(p: &mut Plan, a: Pt, b: Pt) {
     p.book.section = Some(Axis { a, b });
     p.perspective = false;
     p.open_section();

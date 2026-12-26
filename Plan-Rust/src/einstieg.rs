@@ -279,6 +279,7 @@ pub(crate) enum Action {
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
+    Gruendach, // BIM-23
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -697,6 +698,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Rinnen, Abläufe, Fallrohre, Regenspende und Summen je Fallrohr"
+    ),
+    cmd!(
+        Action::Gruendach,
+        "Gründach",
+        "",
+        "rect",
+        "Dachfläche begrünen, Kiesstreifen, Schichten, Eigenlast und Höhe gegen die Attika"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1233,6 +1241,7 @@ impl Plan {
                 self.abwasser_oeffnen()
             }
             Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
+            Action::Gruendach => self.gruendach_oeffnen(None), // BIM-23
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

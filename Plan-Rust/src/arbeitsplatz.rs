@@ -383,6 +383,8 @@ impl Plan {
             "tragwerk" // STR-12
         } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open {
             "ausbau"
+        } else if self.gruendach.open {
+            "entwurf" // BIM-23
         } else if self.out.open {
             "ausgabe"
         } else {

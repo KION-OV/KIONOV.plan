@@ -38,6 +38,9 @@ pub(crate) enum Art {
     Deckung,
     Luft,
     Abdichtung,
+    // BIM-23: Begrünung auf der Dachhaut.
+    Substrat,
+    Kies,
 }
 impl Art {
     pub(super) fn kern(s: &Spec) -> Self {
@@ -387,6 +390,8 @@ fn fuellen(b: &mut Bild, z: &Zelle, aktiv: bool) {
         Art::Deckung => 0xc9b29c,
         Art::Luft => 0xf8f6f1,
         Art::Abdichtung => 0x4a5860,
+        Art::Substrat => 0xa98a68,
+        Art::Kies => 0xd3cdbf,
     };
     if z.schraeg() {
         return fuellen_schraeg(b, z, if aktiv { 0xc6f1f3 } else { farbe });
@@ -418,6 +423,8 @@ fn fuellen(b: &mut Bild, z: &Zelle, aktiv: bool) {
             schraffur(b, l, t, r, u, 8., 0xbf8f55, false);
         }
         Art::Holzwerkstoff => schraffur(b, l, t, r, u, 2.5, 0xbf8f55, false),
+        Art::Substrat => schraffur(b, l, t, r, u, 3., 0x7a5f43, false),
+        Art::Kies => schraffur(b, l, t, r, u, 3., 0xa59d89, true),
         Art::Deckung | Art::Luft | Art::Abdichtung => {}
     }
 }
@@ -451,6 +458,8 @@ fn fuellen_schraeg(b: &mut Bild, z: &Zelle, farbe: u32) {
             s(11., 0x9cadb5, true);
             s(11., 0xb6c3c9, false);
         }
+        Art::Substrat => s(3., 0x7a5f43, false),
+        Art::Kies => s(3., 0xa59d89, true),
         // Übrige Schichten ohne Signatur in der Neigung.
         _ => {}
     }

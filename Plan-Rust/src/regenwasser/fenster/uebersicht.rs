@@ -191,7 +191,9 @@ impl Liste<'_> {
                 neue_regenspende(),
             ));
         }
-        let d = alle.iter().find(|d| !e.beiwerte.contains_key(&d.id))?;
+        let d = alle.iter().find(|d| {
+            !e.beiwerte.contains_key(&d.id) && begruenung::dachbeiwert_noetig(self.book, &d.id)
+        })?;
         Some((
             format!("{} hat noch keinen Abflussbeiwert.", d.name),
             "Abflussbeiwert eintragen …",
@@ -321,6 +323,10 @@ impl Liste<'_> {
                             dach: d.id.clone(),
                         });
                     });
+                }
+                None if !begruenung::dachbeiwert_noetig(book, &d.id) => {
+                    let text = format!("{} · Abflussbeiwerte aus dem Gründach", d.name);
+                    ui.label(txt(text).size(14.).color(INK));
                 }
                 None => {
                     let text = format!("{} · Abflussbeiwert fehlt", d.name);
