@@ -73,11 +73,11 @@ Flachdach 12 × 8 m mit 2 % Gefälle und Attika, innen 11,28 × 7,28 m. Rand 0,5
 | Dach steigt hinter den Modulen um 2 % | 1,590 m | 5 × 4 = 20, 34 m², im Grundriss 32,84 m² |
 | Dach fällt hinter den Modulen um 2 % | 1,775 m | 5 × 3 = 15 |
 
-## Prüfstand vor dem gemeinsamen Lauf
+## Prüfstand
 
-Dieser Stand wird mit anderen Paketen zusammengeführt und dort gemeinsam gebaut und getestet. **Der eingecheckte Stand selbst ist noch nicht übersetzt und nicht getestet.** Der letzte eigene Lauf vom 26. Dezember 2026 galt dem Stand kurz davor: 2282 Tests bestanden, 15 gescheitert, 70 ausgelassen.
+Gemeinsamer Release-Lauf aller Pakete am 26. Dezember 2026: 2.377 Tests bestanden, keiner gescheitert, 71 übersprungen. Alle Tests dieses Pakets bestehen, auch die Bedientests.
 
-Darin bestanden:
+Belegt sind damit:
 
 - Modulzahl, Flächen, Leistung und Last am Satteldach mit und ohne Gaube, Reihenabstand, Flachdach mit Attika in drei Ausrichtungen.
 - Zweiter Rechenweg mit 441 Punkten je Modul gegen Rand und Gaube, vier Fälle.
@@ -86,25 +86,21 @@ Darin bestanden:
 - Fachauftrag: alle Vorgänge mit fehlender Angabe, abgelehnt, veraltet, übernommen und zurückgenommen. Handbedienung und Agent liefern dasselbe Ergebnis. Es lief kein Sprachmodell.
 - 3D-Ansicht reagiert auf Änderungen der Solaranlage, dazu die vorhandenen Tests für Dach, Dachentwässerung und Journal.
 
-Zwölf der gescheiterten Tests gehörten zu diesem Paket. Sie sind korrigiert und gegengelesen, seitdem aber nicht gelaufen:
+In früheren Läufen scheiterten Tests dieses Pakets. Die Ursachen lagen im Prüfaufbau: fehlende Schriften im Testfenster, falsch erwartete Lage von Ablauf und Gaube und eine fehlende Zeile in [Schemata.md](../IFC-09/Schemata.md).
 
-| Tests | Ursache | Korrektur |
-|---|---|---|
-| 8 Bedientests | Dem Testfenster fehlten die Schriften, kein Bedienschritt wurde ausgeführt | Fenster wie beim Programmstart eingerichtet. Ein erwarteter Meldungstext war außerdem falsch und ist berichtigt. |
-| Ablauf, Brandschutz, Nachbarfeld | Der Ablauf lag in der freien Gasse, 20 Module waren richtig | Beide Lagen geprüft, in der Gasse und 1 m daneben. Brandschutz und Nachbarfeld kamen im Test erst danach und liefen deshalb noch nie. |
-| Ablauf im Projekt | Bei 30° passt die Gaube nicht mehr ins Dach | Prüfung mit 33°. Veraltete Vorschau, Mengen und 3D-Körper kamen im Test erst danach und liefen noch nie. |
-| Prüfbilder herstellen | Die Gaube lag in der falschen Dachfläche | Westseite des Haupthauses und Südseite des Anbaus |
-| Abgleich der IFC-Tabellen | Zeile „Solaranlagen“ fehlte in [Schemata.md](../IFC-09/Schemata.md) | Zeile ergänzt |
+### Prüfbilder
 
-Die übrigen drei: zwei bekannte Tests in `anschlussdetail`, die schon auf dem Startstand scheitern, und `ausgabetest::aufnahmen_pruefen_verwerfen_zuordnen_und_einzeln_zuruecknehmen`. Dieser fand im Gesamtlauf einen Pfad im Mediendepot nicht und bestand einzeln.
+Alle acht Bilder aus [solarbild.rs](../../src/fensterprobe/solarbild.rs) entstanden am 26. Dezember 2026 im echten Fenster bei 1440 px und wurden angesehen: Satteldach, verschobene Gaube, Flachdach, Formular, erster Schritt, Dachaufsicht und zwei 3D-Ansichten. Aufruf: `kionov-plan.exe --fensterprobe=1440 --pruefab=278`.
 
-Nach dem Lauf geändert wurden außer den Tests nur zwei Stellen: Ein ungenutzter Berichtstext in `vorgang.rs` ist entfernt, und die Fensterprobe wartet bei den beiden 3D-Bildern auf das fertige Bild.
+- Die Module weichen der Gaube aus. Nach dem Verschieben sind zwei von 13 rot, „Neu belegen“ steht direkt daneben.
+- In der Dachaufsicht des Grundrisses überdeckt das Schild von Raum R 03 einen Teil der Beschriftung „Kollektoren“.
+- Der Hinweis auf rote Module erscheint auch, wenn noch keine Module da sind.
 
-**Noch nicht im Bild geprüft.** Es gibt noch keine Aufnahme aus dem echten Fenster. Acht Prüfbilder sind in [solarbild.rs](../../src/fensterprobe/solarbild.rs) vorbereitet: Satteldach, verschobene Gaube, Flachdach, Formular, erster Schritt, Dachaufsicht und zwei 3D-Ansichten. Damit sind auch die vier Fenstergrößen und der Abgleich mit dem Designstandard am Einstieg noch offen.
+Andere Fensterbreiten sind nicht im Bild geprüft.
 
 ## Offen
 
-- Bedientests, Prüfbilder und Abnahme am Einstieg, siehe oben. Praxistest durch den Nutzer und ein Test mit echtem Sprachmodell stehen aus.
+- Prüfbilder unter 1440 px und die beiden Mängel in der Darstellung, siehe oben. Praxistest durch den Nutzer und ein Test mit echtem Sprachmodell stehen aus.
 - Schatten von Attika, Gauben und anderen Feldern wird nicht geprüft. Der Reihenabstand gilt nur zwischen Reihen desselben Felds.
 - Flachdächer nur mit Reihen in eine Richtung, noch ohne Ost-West-Aufstellung.
 - Das Raster ist je Feld durchgehend. Links und rechts einer Gaube kann es sich nicht getrennt ausrichten, die gefundene Modulzahl ist deshalb nicht immer die größtmögliche.

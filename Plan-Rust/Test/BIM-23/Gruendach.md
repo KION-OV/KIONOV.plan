@@ -103,10 +103,11 @@ Lauf vom 26. Dezember 2026, Release-Bau unter Windows. Das Testprogramm enthält
 - Die Handrechnung oben, der verschobene Ablauf und der Speicher des Retentionsdachs sind einzeln belegt. Ein Raster mit 5 cm Teilung prüft unabhängig von der Zerlegung, dass die Begrünung in keinen Streifen reicht.
 - Die Bedienung ist bei 1440 × 900, 1280 × 720, 1024 × 768 und 720 × 640 erreichbar.
 - Ganzer Lauf: 2293 bestehen, 70 sind als ignoriert markiert, 2 scheitern. Beide liegen in `anschlussdetail`, scheitern schon auf dem Startstand und gehören nicht zu diesem Paket.
+- Gemeinsamer Release-Lauf aller Pakete am 26. Dezember 2026: 2.377 Tests bestanden, keiner gescheitert, 71 übersprungen. Die fünf Prüfbilder wurden aus diesem Stand bei 1440 px neu aufgenommen und angesehen.
 
 ## Prüfbilder
 
-Haus am Hof mit Flachdach auf der Dachplatte, 0,35 m hoher Attika, zwei Abläufen, Lichtkuppel, extensiver Fläche und Staudenbeet. Die Dachfläche ist 11,64 × 7,64 − 4 × 2 = 80,93 m². Aufruf: `kionov-plan.exe --fensterprobe=1440 --pruefab=263`. Kommen vorher Bilder hinzu, verschiebt sich die Nummer.
+Haus am Hof mit Flachdach auf der Dachplatte, 0,35 m hoher Attika, zwei Abläufen, Lichtkuppel, extensiver Fläche und Staudenbeet. Die Dachfläche ist 11,64 × 7,64 − 4 × 2 = 80,93 m². Aufruf: `kionov-plan.exe --fensterprobe=1440 --pruefab=269`. Kommen vorher Bilder hinzu, verschiebt sich die Nummer.
 
 | Bild | Zu sehen |
 |---|---|

@@ -103,6 +103,7 @@ Beim Bedientest fiel auf, dass egui bei Tab ohne Fokus dem ersten Bedienelement 
 - In 3D ist der Dachrand zwischen Wand und Giebel als grauer Streifen zu sehen, obwohl der Putz im Schnitt durchläuft.
 - Die Verschattung rechnet mit den Dachflächen, noch nicht mit Wandköpfen und Attika.
 - Gauben nur auf achsparallelen Traufen.
+- Beim zusammengesetzten Satteldach teilt die Traufflucht des Anbaus auch die durchgehende Hauptfläche. Eine Gaube über dieser Linie lehnt das Programm ab, obwohl dort keine Kante ist. Beispiel: Haus am Hof, Westfläche.
 - Die Dachfläche der Satteldachgaube wird in den Körpern nicht von der Nettofläche abgezogen, nur in den Mengen.
 - Mehrteilige Dächer brauchen einen rechtwinkligen oder konvexen Umriss. Schräge Grundrisse gehen als Flach- oder Pultdach.
 - Der alte Hausausbau (H1) erwartet weiterhin genau einen Dachkörper.

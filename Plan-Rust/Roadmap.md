@@ -462,6 +462,7 @@ Die Versionsnummer ist ein Ziel. Freigabe erst, wenn der konkret unterstützte M
 - **Strangschema** · Das [Schema](Test/SAN-06/Strangschema.md) für Trinkwasser und Schmutzwasser entsteht aus dem Leitungsnetz. Offene Nennweiten und nicht angeschlossene Entnahmestellen stehen in der Liste.
 - **Gelände** · Im [Dreiecksnetz](Test/LAND-02/Gelaendemodell.md) lassen sich Punkte und Kanten versetzen, Kanten erzwingen sowie Aussparungen und eine Bearbeitungsgrenze setzen. Höhe, Neigung und Profile sind im Lageplan und in 3D abfragbar.
 - **Fensteranschlüsse** · Meldungen zum Wartungsraum sind jetzt in allen vier Sprachen vollständig übersetzt ([DET-03](Test/DET-03/Abdichtung.md)).
+- **Prüfung** · Gemeinsamer Release-Lauf aller Pakete am 26. Dezember 2026: 2.377 Tests bestanden, keiner gescheitert, 71 übersprungen. Die neuen Ansichten wurden bei 1440 px aus demselben Stand aufgenommen und angesehen.
 - **Offen** · Die fachlichen Gegenproben und der Praxistest stehen bei allen fünf Paketen aus. Die neuen Bereiche gibt es nur auf Deutsch.
 
 ### 26. Dezember 2026 · BIM-13 · Außenwände, Auflager und Attika am Dach

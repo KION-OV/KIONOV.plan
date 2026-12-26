@@ -1,6 +1,6 @@
 # SAN-06 · Strangschema
 
-Stand vom 26. Dezember 2026. **Code, Tests und Prüfbilder der ersten Fassung liegen vor. Die feste Leiste mit den Geschossnamen kam danach dazu, ihr Nachtest steht aus. Die unabhängige fachliche Gegenprobe fehlt.**
+Stand vom 26. Dezember 2026. **Code, Tests und Prüfbilder liegen vor, auch zur festen Leiste mit den Geschossnamen. Die unabhängige fachliche Gegenprobe fehlt.**
 
 ## Umfang
 
@@ -76,18 +76,17 @@ Release-Lauf der ersten Fassung vom 26. Dezember 2026, ganze Testreihe: **2286 b
 
 Ein früherer Gesamtlauf am selben Tag meldete zusätzlich `ausgabetest::aufnahmen_pruefen_verwerfen_zuordnen_und_einzeln_zuruecknehmen`, weil im lokalen Mediendepot ein Pfad fehlte. Einzeln bestand der Test dreimal, im letzten Gesamtlauf ebenfalls. Die Ursache ist nicht geklärt.
 
-### Feste Leiste, noch nicht nachgetestet
+### Feste Leiste
 
 Beim seitlichen Rollen bleiben Name und Höhe der Geschosse in einer Leiste am linken Rand stehen. Ein Klick darauf wählt nichts, was darunter liegt. Dazu kamen zwei Tests, `geschosse_bleiben_beim_rollen_am_linken_rand` und `einpassen_zeigt_alle_straenge`, zusammen also 27.
 
-- Der Programmcode der Leiste ist übersetzt und lief einmal in der ganzen Testreihe: 2286 bestanden, 4 fehlgeschlagen, 70 übersprungen. Die 25 bisherigen Tests zum Strangschema bestanden dabei weiter.
-- Fehlgeschlagen sind die zwei Tests im Anschlussdetail und die beiden neuen. Diese erwarteten die Höhe +3,330 m nur einmal im ganzen Fenster, fanden sie aber zweimal. Als Ursache gilt der Projektbrowser, der dieselben Geschosse mit Höhen nennt.
-- Beide Tests zählen jetzt nur noch die Zeichenfläche. **In dieser Fassung sind sie weder übersetzt noch gelaufen.**
-- Von der Leiste gibt es noch kein Prüfbild.
+- Gemeinsamer Release-Lauf aller Pakete am 26. Dezember 2026: 2.377 Tests bestanden, keiner gescheitert, 71 übersprungen. Darin bestehen alle 27 Tests.
+- Zuvor scheiterten die beiden neuen Tests mehrmals. Sie zählten Geschossnamen und Höhen mit, die im Projektbrowser, in der Kopfzeile und in der Geschossliste hinter dem Bereich stehen. Jetzt zählt nur die Zeichenfläche. Am Programm war dafür nichts zu ändern.
+- Das Prüfbild „Strangschema-Schmutzwasser“ zeigt die Leiste bei 1440 Punkten Breite.
 
 ## Prüfbild
 
-Die Beschreibung gilt für die erste Fassung ohne feste Leiste.
+Die Beschreibung gilt für die erste Fassung. Mit fester Leiste wurde „Strangschema-Schmutzwasser“ bei 1440 Punkten angesehen.
 
 Die Fensterprobe erzeugt „Strangschema“, „Strangschema-Veraltet“ und „Strangschema-Schmutzwasser“ im echten Fenster bei 1440, 1280, 1024 und 720 Punkten Breite. Angesehen wurden alle drei Ansichten bei 1440 sowie je eine bei 1280, 1024 und 720.
 
@@ -113,7 +112,7 @@ Die erste Fassung ließ die gewählte Strecke außerhalb des Ausschnitts liegen 
 - Regenwasser gehört zu REG-01 und fehlt im Schema.
 - Ein Verzug, an dem sich die Leitung in mehrere Stränge teilt, wird nicht zusammengefasst. Dort beginnen neue Stränge.
 - Ein eigenes Planblatt im Planbuch gibt es nicht, nur die SVG-Datei im Ausgabepaket.
-- Nachtest und Prüfbild der festen Leiste stehen aus, ebenso der erste bestandene Lauf des Tests zu „Einpassen“.
+- Die feste Leiste ist nur bei 1440 Punkten im Bild geprüft, in schmaleren Fenstern nur im Test.
 - Im schmalen Fenster ist nur ein Geschoss zugleich zu sehen.
 - Oberfläche und Ausgabe gibt es nur auf Deutsch.
 - Ein echtes Sprachmodell hat den Fachauftrag noch nicht ausgeführt.
