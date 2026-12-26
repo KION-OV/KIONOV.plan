@@ -32,6 +32,8 @@ fn rechteck(id: &str, x: [f64; 2], y: [f64; 2], traufe: f64, flach: bool) -> Dac
         gauben: Vec::new(),
         ablaeufe: Vec::new(),
         flaechen: Vec::new(),
+        waende: false,
+        attika: None,
     }
 }
 /// Satteldach 10 × 6 m auf 6 m Höhe, östlich daneben ein Flachdach 4 × 6 m

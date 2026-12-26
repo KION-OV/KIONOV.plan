@@ -18,14 +18,34 @@ mod flaechen;
 mod gaube;
 mod umriss;
 mod vorgang;
+pub(crate) mod wand;
 pub(crate) mod werkzeug;
 #[cfg(test)]
 mod bedientest;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wandtest;
 
 pub(crate) use flaechen::{Flaeche, Linie};
 pub(crate) use vorgang::Aenderung;
+
+/// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
+pub(crate) fn vorgabe(p: &crate::app::Plan, form: Form) -> vorgang::Vorgabe {
+    let mut v = vorgang::Vorgabe { form, ..Default::default() };
+    v.typ = typ_fuer(form, p.book.house.is_some()).into();
+    v.traufe = p.dach_auflage(p.book.index(), Dachtyp::finden(&v.typ).unwrap_or(&TYPEN[0]), v.anfangsneigung());
+    v
+}
+/// Üblicher Dachtyp einer Dachform. Mit Dachplatte gehört der Beton schon
+/// zum Gebäude.
+pub(crate) fn typ_fuer(form: Form, dachplatte: bool) -> &'static str {
+    match (form, dachplatte) {
+        (Form::Flach, true) => AUF_PLATTE,
+        (Form::Flach, false) => "flach-beton-warm",
+        _ => TYPEN[0].key,
+    }
+}
 
 type R<T> = Result<T, String>;
 
@@ -150,6 +170,16 @@ pub(crate) struct Ablauf {
     pub ort: Pt,
 }
 
+/// Aufkantung der Außenwand am Flachdach. Das Dach endet an ihrer Innenseite.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Attika {
+    /// Oberkante über der höchsten Dachhaut.
+    pub hoehe: f64,
+    /// Breite ab der Außenwandflucht, in der Regel die Wanddicke.
+    pub breite: f64,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Dach {
@@ -173,6 +203,12 @@ pub(crate) struct Dach {
     /// Kennungen der erzeugten Dachkörper, in der Reihenfolge der Flächen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flaechen: Vec<String>,
+    /// Das Dach führt die Außenwände bis an seine Unterseite. Ältere
+    /// Projekte ohne diese Angabe bleiben unverändert.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waende: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attika: Option<Attika>,
 }
 
 /// Dachtyp mit Schichten von außen nach innen in Millimetern.
@@ -242,7 +278,21 @@ pub(crate) const TYPEN: &[Dachtyp] = &[
         ],
         flach: true,
     },
+    // Für Häuser mit Dachplatte. Der Beton gehört dort schon zum Gebäude.
+    Dachtyp {
+        key: AUF_PLATTE,
+        name: "Flachdach · Warmdach auf Dachplatte",
+        schichten: &[
+            ("Kies", 50.),
+            ("Abdichtung", 10.),
+            ("Gefälledämmung", 200.),
+            ("Dampfsperre", 5.),
+        ],
+        flach: true,
+    },
 ];
+/// Flachdachaufbau ohne eigene Tragschicht.
+pub(crate) const AUF_PLATTE: &str = "flach-warm-platte";
 
 impl Teil {
     pub fn form(&self) -> Form {
@@ -268,6 +318,11 @@ impl Dach {
     pub fn flaechen_id(&self, n: usize) -> String {
         format!("{}-f{n}", self.id)
     }
+    /// Überstand der Dachfläche über die Außenwandflucht. Hinter einer Attika
+    /// endet das Dach an der Innenseite der Wand.
+    pub fn randmass(&self) -> f64 {
+        self.attika.map_or(self.ueberstand, |a| -a.breite)
+    }
     pub fn neigung(&self) -> f64 {
         self.teile.iter().map(|t| t.neigung).fold(0., f64::max)
     }
@@ -286,6 +341,14 @@ impl Dach {
         }
         if !(0.0..=3.).contains(&self.ueberstand) {
             return Err("Der Dachüberstand muss zwischen 0 und 3 m liegen.".into());
+        }
+        if let Some(a) = self.attika {
+            if self.neigung() > FLACH_BIS {
+                return Err("Eine Attika gibt es nur am Flachdach bis 5° Neigung. Die Attika zuerst entfernen.".into());
+            }
+            if !(0.05..=3.).contains(&a.hoehe) || !(0.05..=1.5).contains(&a.breite) {
+                return Err("Die Attika braucht eine Höhe von 5 cm bis 3 m und eine Breite von 5 cm bis 1,5 m.".into());
+            }
         }
         if Dachtyp::finden(&self.typ).is_none() {
             return Err(format!("Unbekannter Dachtyp „{}“.", self.typ));

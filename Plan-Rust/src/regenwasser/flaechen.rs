@@ -141,7 +141,7 @@ fn aus_dach(d: &Dach, z: f64, out: &mut Vec<Teilflaeche>) -> R<()> {
         let auf = g * (1. / s);
         let entlang = Pt::new(auf.y, -auf.x);
         let stuecke: Stuecke = ix.iter().map(|&i| f[i].ring.clone()).collect();
-        let traufkante = dot(t.ring[kante], auf) - d.ueberstand;
+        let traufkante = dot(t.ring[kante], auf) - d.randmass();
         // Dachteile in derselben Ebene teilen sich eine durchgehende Traufe.
         let in_ebene: Stuecke = f
             .iter()

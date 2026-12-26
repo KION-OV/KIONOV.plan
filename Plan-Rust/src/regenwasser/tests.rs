@@ -123,6 +123,8 @@ fn l_dach() -> Dach {
             ablauf("a-no", 12.5, 8.5),
         ],
         flaechen: Vec::new(),
+        waende: false,
+        attika: None,
     }
 }
 /// L-Haus mit vier Rinnen und vier Fallrohren, 300 l/(s·ha) und C = 0,9.

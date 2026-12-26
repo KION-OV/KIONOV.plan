@@ -114,6 +114,8 @@ fn haus() -> Box<Plan> {
         gauben: vec![],
         ablaeufe: vec![],
         flaechen: vec![],
+        waende: false,
+        attika: None,
     };
     p.dach_setzen(dach::Aenderung::Neu(d)).unwrap();
     p

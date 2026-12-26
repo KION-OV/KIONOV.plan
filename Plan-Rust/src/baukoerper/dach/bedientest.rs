@@ -89,6 +89,11 @@ fn u_klick_ins_gebaeude_neigung_tippen_und_zuruecknehmen() {
     assert_eq!(ui.plan.rahmen.dach.eingabe, "42");
     ui.key(Key::Enter, false);
     assert_eq!(ui.daecher()[0].neigung(), 42.);
+    // Das Dach liegt auf und bleibt es. Steiler misst sein Aufbau in der
+    // Wandflucht mehr, die Traufe steigt im selben Schritt mit.
+    let traufe = ui.daecher()[0].traufe;
+    let mehr = 0.415 / 42f64.to_radians().cos() - 0.415 / 35f64.to_radians().cos();
+    assert!((traufe - d.traufe - mehr).abs() < 1.1e-3, "{traufe} nach {}", d.traufe);
     assert!(ui.plan.dach_aktiv(), "Das Werkzeug bleibt aktiv");
     // Tab wechselt zur Traufhöhe.
     ui.key(Key::Tab, false);
@@ -99,9 +104,10 @@ fn u_klick_ins_gebaeude_neigung_tippen_und_zuruecknehmen() {
     assert_eq!(ui.daecher()[0].traufe, 3.4);
     // Strg+Z nimmt Schritt für Schritt zurück.
     ui.key(Key::Z, true);
-    assert_eq!(ui.daecher()[0].traufe, d.traufe);
+    assert_eq!(ui.daecher()[0].traufe, traufe);
     ui.key(Key::Z, true);
     assert_eq!(ui.daecher()[0].neigung(), 35.);
+    assert_eq!(ui.daecher()[0].traufe, d.traufe);
     ui.key(Key::Z, true);
     assert!(ui.daecher().is_empty());
     assert_eq!(ui.plan.book, leer);

@@ -1,6 +1,6 @@
 # KIONOV CAD NG · Entwicklungsroadmap
 
-Stand 24. Dezember 2026 · Entwicklungsstand 0.9.9 · [Interaktive Ansicht](Roadmap.html) · [Bauen und starten](../README.md) · [Prüfprotokoll](Pruefung.md) · [Bedienung](Liesmich.md) · [Freigabematrix](Freigabematrix.md) · [Pilotmappe](Test/Pilot/Start.md)
+Stand 26. Dezember 2026 · Entwicklungsstand 0.9.9 · [Interaktive Ansicht](Roadmap.html) · [Bauen und starten](../README.md) · [Prüfprotokoll](Pruefung.md) · [Bedienung](Liesmich.md) · [Freigabematrix](Freigabematrix.md) · [Pilotmappe](Test/Pilot/Start.md)
 
 ## CAD, BIM und Einrichtung · P0
 
@@ -234,7 +234,7 @@ Das mehrgeschossige Referenzwohnhaus mit Keller, Sanierung, Anbau, Dach und Tech
 | BIM-10 | Veränderliche Wände | In Prüfung | P0 | L | CAD-09, KER-05 | Gerade und gekrümmte Achsen, Neigung, variable Dicke, unterschiedliche Oberkanten und Materialwechsel verarbeiten. Versionierte Aufbauten und gemeinsame Baustoffe für Außen- und Innenwände verwenden. | Geneigte Wand unter Dach mit schräger Laibung prüfen. Nettoflächen beider Seiten ausgeben. Bei Typänderungen lokale Ausnahmen und neu belegte Stellplätze prüfen. Achsmaß und Modellmenge an einer Innenwand mit Tür, Sturz und Putz abgleichen. |
 | BIM-11 | Luftraum und Split-Level | In Prüfung | P0 | L | KER-04, BIM-05 | Rücksprünge, offene Bereiche und Teilgeschosse mit eigenen Flächen und Höhen verbinden. | Zwischenpodest in zwei Schnitten kontrollieren. Die offene Galerie zählt nur an tatsächlich vorhandenen Böden. |
 | BIM-12 | Mehrschichtige Platten | In Prüfung | P0 | L | CAD-09, KER-05 | Gefälle, freie Öffnungen und schichtweise Randanschlüsse der Decken definieren. | Trapezförmiger Deckenausschnitt mit geneigtem Estrich. Schacht bleibt in allen betroffenen Schichten frei. |
-| BIM-13 | Dach und Gaube | In Prüfung | P0 | L | BIM-10, BIM-12 | Flach-, Pult-, Sattel-, Walm- und kombinierte Dächer mit Grat, Kehle, Gaube und Abläufen bilden. | Rücksprung des Anbaus in der Dachaufsicht und zwei Schnitten prüfen. Ablauf und zugehörige Dachteilfläche stimmen. |
+| BIM-13 | Dach und Gaube | In Prüfung | P0 | L | BIM-10, BIM-12 | Flach-, Pult-, Sattel-, Walm- und kombinierte Dächer mit Grat, Kehle, Gaube und Abläufen bilden. | Rücksprung des Anbaus in der Dachaufsicht und zwei Schnitten prüfen. Ablauf und zugehörige Dachteilfläche stimmen. Außenwände laufen bis zur Dachunterseite, auch über First, Grat und Kehle. Traufe auf Auflager und Attika im [Bericht](Test/BIM-13/Dach.md). Fußpfette, Traufbrett, Rinne, Attikaabdeckung und Praxistest offen. |
 | BIM-14 | Öffnung und Verschattung | In Prüfung | P0 | L | CAD-11, BIM-10 | Fenster, Türen und Schiebeanlagen mit Anschlag, Teilung, Rahmen, Verschattung und Wandbezug führen. | Nach einer Breitenänderung passen Ansicht, Rohbauöffnung, Beschattung und Bestellliste zusammen. |
 | BIM-15 | Fassade und Bekleidung | In Prüfung | P1 | L | BIM-10 | Pfosten und Riegel, Bekleidungsraster und Unterkonstruktion an Öffnungen und Geschosse anbinden. | Versetzte Öffnung unterbricht das Raster korrekt. Maß und Anzahl der verbleibenden Bekleidungen prüfen. Stand und Tests im [Bericht](Test/BIM-15/Fassade.md). Gebogene und geneigte Wände und der Praxistest offen. |
 | BIM-16 | Vertikale Erschließung | Aktiv | P0 | L | BIM-11, BIM-12 | Treppenläufe, Podeste, Rampen, Geländer, Schächte, Aufzüge und Durchbrüche koppeln. | Vom Keller zum Dach jede Ebene erschließen. Öffnung und Kopfhöhe nach Änderung der Decke erneut prüfen. |
@@ -451,6 +451,14 @@ Die Versionsnummer ist ein Ziel. Freigabe erst, wenn der konkret unterstützte M
 | REL-04 | Berufliche Freigabe des Wohnbauumfangs | Geplant | P0 | L | QA-05, QA-06, QA-07, EUR-10, REL-03, KI-07, DET-06, KOD-07, IFC-13, CAD-12, PLN-12, STR-09, ELT-09, HEI-06, KUE-04, LUE-08, SAN-06, REG-04, ENE-06, LIC-04, AKU-04, BRA-04, BAA-03, AUT-03, KI-08, KI-09, KI-10, KI-11, KI-12, KI-13, KI-14, AUF-15, BIM-15, CAD-10, GPU-04 | Leistungsgrenzen, alle Pflichtprüfungen, Fachfreigaben, unterstützte Formate und Betriebsbedingungen auf eine eindeutige Version beziehen. | Kein fehlender Pflichtbeleg, keine offene kritische Abweichung. Jede geprüfte Version und Freigabe ist aus ihrem Übergabepaket wiederherstellbar. |
 
 ## Arbeitsjournal
+
+### 26. Dezember 2026 · BIM-13 · Außenwände, Auflager und Attika am Dach
+
+- **Wandanschluss** · Das [Dach](Test/BIM-13/Dach.md#wandanschluss-auflager-und-attika) führt die Außenwände mit allen Schichten bis an seine Unterseite. Giebel über den First und Wände unter Grat und Kehle müssen dafür nicht mehr geteilt werden. 3D, [Schnitt](Test/BIM-21/Schnitt.md), Mengen, Kosten und IFC lesen dieselben Körper.
+- **Auflager** · Neue Dächer liegen auf der Dachplatte oder der Wandkrone auf und bleiben es bei geänderter Neigung, Form oder Dachtyp.
+- **Attika** · Flachdächer erhalten auf Wunsch eine Attika aus den Wandschichten. Der neue Dachtyp „Warmdach auf Dachplatte“ vermeidet doppelten Beton.
+- **Prüfung** · Release-Lauf: kionov-plan 2269 bestanden, 70 übersprungen, 2 Fehler. Beide liegen in den Fensteranschlüssen (`anschlussdetail`), die dieses Paket nicht ändert. Die übrigen Pakete sind nicht gelaufen. Sechs Ansichten im Programmfenster mit 1440 Pixeln Breite am Bild geprüft.
+- **Offen** · Fußpfette, Dämmanschluss an der Traufe, Traufbrett und Rinne, Abdeckung der Attika, Innenwände unter First und Grat, Verschattung durch Giebel und Attika. Praxistest und fachliche Freigabe stehen aus.
 
 ### 26. Dezember 2026 · Fensteranschlüsse vervollständigt, Stapelüberlauf behoben
 

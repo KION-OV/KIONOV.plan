@@ -325,6 +325,24 @@ fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: 
     }
 }
 
+/// BIM-13: Wandflächen zwischen Wandkrone und Dachunterseite.
+fn dachwaende(q: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book) {
+    let name = m.t("Wand bis Dach", "Parete fino al tetto", "Wall up to roof", "Mur jusqu’au toit");
+    let eq = m.t("Ersatzfläche V/d", "Superficie V/d", "Equivalent area V/d", "Surface équiv. V/d");
+    for k in crate::schichten::dachkoepfe(doc, book) {
+        quantity(
+            q,
+            m,
+            level,
+            format!("W-{:02} {name}", k.wand),
+            format!("{eq} · z {}", metres(m, k.hoechste())),
+            k.dicke,
+            k.volumen() / k.dicke,
+            0.,
+        );
+    }
+}
+
 /// BIM-10 · Für eine Wand mit eigener Wandform beide Seiten getrennt aus dem
 /// Modell, abzüglich Öffnungen, dazu die Laibungsflächen und das Körpervolumen.
 fn wall_sides(q: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, w: &Item, code: &str) {
@@ -514,6 +532,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
                 .map(|s| s.hole());
             room_rows(&mut rooms, m, &level, plan, hole, book, index);
             walls_and_openings(&mut quantities, &mut openings, m, &level, plan, book);
+            dachwaende(&mut quantities, m, &level, plan, book);
             let id = format!(
                 "P-{:02} {}",
                 index + 1,
@@ -549,6 +568,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
         room_rows(&mut rooms, m, level, doc, None, book, 0);
         walls_and_openings(&mut quantities, &mut openings, m, level, doc, book);
+        dachwaende(&mut quantities, m, level, doc, book);
     }
     for (n, v) in book.volumes.bodies.iter().enumerate() {
         let mut level = v
@@ -1019,6 +1039,9 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             }
             deduction += cut;
             wall_volume += (w.a.dist(w.b) * w.height - cut) * w.thick;
+        }
+        if tab == 2 {
+            wall_volume += crate::schichten::dachkoepfe(plan, book).iter().map(|k| k.volumen()).sum::<f64>();
         }
         if let (2, Some(h)) = (tab, house) {
             let plate = &h.levels[ix].plate;
