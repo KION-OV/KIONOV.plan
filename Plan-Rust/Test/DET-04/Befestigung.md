@@ -1,8 +1,10 @@
 # DET-04 · Befestigung und Sonnenschutz am Anschluss
 
-Stand 25. Dezember 2026 · Paket DET-04 · Voraussetzung DET-02 und DET-03
+Stand 26. Dezember 2026 · Paket DET-04 · Voraussetzung DET-02 und DET-03
 
 **Prüfstand:** Übersetzt. 26 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Darin zählen die Bedientests des gemeinsamen Fensters mit. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+
+**Nachtrag vom 26. Dezember 2026, noch nicht ausgeführt:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind geschrieben. Übersetzung des Programms, Testläufe und Bildschirmprüfung stehen für diesen Nachtrag aus. Die Ergebnisse oben gelten für den Stand davor.
 
 ## Umfang
 
@@ -16,10 +18,17 @@ KIONOV.plan setzt aus den eingegebenen Abständen die Befestigungspunkte des Rah
 | Fachoperation | [`src/anschlussdetail/befehl.rs`](../../src/anschlussdetail/befehl.rs) | Übernehmen, Entfernen, Freigeben |
 | Fenster | [`src/anschlussdetail/fenster.rs`](../../src/anschlussdetail/fenster.rs) | Umschalter „Befestigung und Sonnenschutz“ |
 | Zeichnung | [`src/anschlussdetail/zeichnung.rs`](../../src/anschlussdetail/zeichnung.rs), [`src/detailstufe/zusatz.rs`](../../src/detailstufe/zusatz.rs) | Achsen und Räume ab 1:10, Nummern ab 1:20 |
+| Vier Sprachen, Fachauftrag, Anordnung | [`sprache.rs`](../../src/anschlussdetail/sprache.rs), [`fachauftrag.rs`](../../src/anschlussdetail/fachauftrag.rs), [`anordnung.rs`](../../src/detailstufe/anordnung.rs) | Gemeinsam mit DET-03 |
 
 ### Bedienung
 
 Rechtsklick auf Tür oder Fenster, „Anschluss ausarbeiten …“, dann „Befestigung und Sonnenschutz“. Entwurf, Vorschau, Übernahme und Strg+Z arbeiten wie in DET-03. Übernommen wird nur das gezeigte Paket. Auf einem gemeinsamen Blatt tragen die Fundstellen der Befestigung ein B, zum Beispiel B1.
+
+Sprachen, Fachauftrag für den Agenten und Anordnung des Blatts beschreibt [DET-03](../DET-03/Abdichtung.md). Für die Befestigung gilt dabei:
+
+- Der Agent trägt Befestigungsmittel, Unterbau, Sonnenschutz und Lasten nur mit Angaben aus dem Auftrag ein. Übliche Abstände oder Zulassungswerte ergänzt er nicht.
+- Eine Vorwandmontage oder ein Laibungsprofil aus DET-03 kann eine Freigabe der Befestigung veralten lassen. Die Vorschau nennt das.
+- Ein tiefer Wartungsraum endet auf dem Blatt 45 mm vor oder hinter der Wand. Sein volles Maß steht in der Beschriftung.
 
 ### Was gemeldet wird
 
@@ -99,9 +108,11 @@ Alle Beispiele sind synthetisch. Tiefen zählen ab fertiger Außenfläche, Höhe
 | `bedienung_uebernimmt_nur_das_gezeigte_paket` | Echte Klicks, Tastatur, Strg+Z |
 | `bedienung_gibt_nur_mit_namen_frei` | Echte Klicks |
 
+Die Tests zum Nachtrag gelten für beide Pakete und sind noch nicht ausgeführt. Sie stehen im Bericht zu [DET-03](../DET-03/Abdichtung.md#tests-zum-nachtrag-noch-nicht-ausgeführt).
+
 ## Änderungen an gemeinsamen Dateien
 
-Keine. Das Paket nutzt das Projektfeld und die Aufrufe aus DET-03. Die Angaben sind optional und stehen nur in der Projektdatei, wenn etwas eingetragen ist.
+Ursprünglich keine. Den Nachtrag führt der Bericht zu DET-03 auf. Das Paket nutzt das Projektfeld und die Aufrufe aus DET-03. Die Angaben sind optional und stehen nur in der Projektdatei, wenn etwas eingetragen ist.
 
 ## Grenzen
 
@@ -118,6 +129,6 @@ Keine. Das Paket nutzt das Projektfeld und die Aufrufe aus DET-03. Die Angaben s
 ## Offene Punkte
 
 - Fenster und Planblatt am Bild prüfen, besonders Kasten, Wartungsraum und Nummern bei 1:20 und 1:10.
-- Neue Begriffe in Italienisch, Englisch und Französisch.
-- Der Befehl ist für Agenten lesbar, aber noch nicht an den Agentenkanal angeschlossen.
+- Nachtrag übersetzen und alle Tests ausführen.
+- Fachbegriffe in Italienisch, Englisch und Französisch durch Fachleute mit der jeweiligen Sprache durchsehen.
 - Fachliche Durchsicht durch eine Person aus Fensterbau oder Tragwerksplanung.

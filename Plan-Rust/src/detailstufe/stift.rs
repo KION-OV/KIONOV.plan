@@ -6,7 +6,7 @@ pub(super) type P = [f32; 2];
 /// Zeicheneinheiten je Millimeter auf dem Papier. So behalten die Striche und
 /// Schraffuren aus `blatt.rs` ihre gewohnte Stärke.
 pub(super) const E: f32 = 7.;
-const TEXT: f32 = 2.2 * E;
+pub(super) const TEXT: f32 = 2.2 * E;
 
 pub(super) const NONE: u32 = 0xffff_ffff;
 pub(super) const INK: u32 = 0x192631;

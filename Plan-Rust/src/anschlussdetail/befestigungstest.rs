@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// Achse 50 mm im Rahmen, Eckabstand 150, größter Abstand 500, Rand 30, Tiefe 60.
-fn mittel() -> Mittel {
+pub(super) fn mittel() -> Mittel {
     Mittel {
         entfaellt: false,
         bezeichnung: "Rahmendübel".into(),
@@ -30,18 +30,18 @@ fn mittel() -> Mittel {
         quelle: Q.into(),
     }
 }
-fn mit(m: Mittel) -> Befestigung {
+pub(super) fn mit(m: Mittel) -> Befestigung {
     Befestigung {
         mittel: ANSCHLUESSE.into_iter().map(|a| (a, m.clone())).collect(),
         tragfaehigkeit: Anforderung { vorgabe: "Lasten".into(), quelle: Q.into(), nachweis: "Beleg 2".into() },
         ..Befestigung::default()
     }
 }
-fn komplett() -> Befestigung {
+pub(super) fn komplett() -> Befestigung {
     mit(mittel())
 }
 /// Aufbau mit Sturz 240 mm hoch und 175 mm Auflager.
-fn mit_sturz(mut s: Spec) -> Spec {
+pub(super) fn mit_sturz(mut s: Spec) -> Spec {
     s.set_door_lintel(10, Some([240, 175]));
     s
 }
@@ -268,7 +268,7 @@ fn bodentiefe_tuer_braucht_einen_unterbau() {
 }
 
 /// Fenster mit Verschattung. `anschlag` ist die äußere Überdeckung in mm.
-fn verschattet(v: Verschattung, anschlag: f64) -> Grundlage {
+pub(super) fn verschattet(v: Verschattung, anschlag: f64) -> Grundlage {
     let doc = fenster();
     let book = buch(&doc, mit_sturz(mauerwerk()));
     let frei = Freiraum { anschlag_seitlich: Some(anschlag), anschlag_oben: Some(anschlag), ..freiraum() };
@@ -279,7 +279,7 @@ fn verschattet(v: Verschattung, anschlag: f64) -> Grundlage {
     Grundlage::neu(&doc, &book, 10).unwrap()
 }
 /// Vollständige Angaben, die zu beiden Kästen passen.
-fn sonnenschutz() -> Sonnenschutz {
+pub(super) fn sonnenschutz() -> Sonnenschutz {
     Sonnenschutz {
         einbau_hoehe: Some(230.),
         einbau_tiefe: Some(150.),
@@ -534,7 +534,7 @@ fn zeichnung_verbindet_beide_pakete() {
     p.anschlussdetail(&setzen(&p, mit(Mittel { randabstand: None, ..mittel() }))).unwrap();
     let bild = |p: &Plan, m: u32| {
         let g = gelesen(p).0;
-        let z = zusatz(&p.doc, &p.book, 10, Cut::Jamb).unwrap();
+        let z = zusatz(&p.doc, &p.book, 10, Cut::Jamb, Default::default()).unwrap();
         zeichne_mit(&g.daten, &g.spec, Cut::Jamb, Stufe::neu(m).unwrap(), Some(&z)).unwrap()
     };
     // Nur Befestigung: Die Bänder bleiben als schematisch gekennzeichnet.
@@ -544,7 +544,7 @@ fn zeichnung_verbindet_beide_pakete() {
         assert!(t.contains(&text), "{text}: {t:?}");
     }
     p.anschlussdetail(&abdichten(&p, vollstaendig())).unwrap();
-    let z = zusatz(&p.doc, &p.book, 10, Cut::Jamb).unwrap();
+    let z = zusatz(&p.doc, &p.book, 10, Cut::Jamb, Default::default()).unwrap();
     // Sechs Züge aus DET-03 und zwei Achsen.
     assert_eq!((z.linien.len(), z.funde.len()), (8, 1));
     assert_eq!(z.schluss, "Abdichtung: Vorschlag, nicht freigegeben · Befestigung: 1 offen");

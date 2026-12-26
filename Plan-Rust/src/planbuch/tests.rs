@@ -271,3 +271,33 @@ fn kontrollbalken_bei_eins_zu_eins_passt_in_das_schriftfeld() {
     let l = layout::compose(&p.doc, &p.book, &s, ix).unwrap();
     assert!(blatttexte(&l).contains(&"1:1   ·   50 mm"));
 }
+/// DET-03, DET-04: Auf dem fertigen Blatt bleibt die Schrift in jeder Sprache
+/// gleich groß, freie Angaben behalten ihren Wortlaut.
+#[test]
+fn blatt_mit_eigenen_angaben_bleibt_in_vier_sprachen_lesbar() {
+    use crate::anschlussdetail::{Abdichtung, Angabe, Befehl, Grundlage};
+    let mut p = sample();
+    let stand = Grundlage::neu(&p.doc, &p.book, 18).unwrap().stand();
+    let fugendaemmung = Angabe { text: "Fugendämmung".into(), quelle: "Synthetisch".into() };
+    let abdichtung = Abdichtung { fugendaemmung, ..Abdichtung::default() };
+    p.book = Befehl::Abdichtung { teil: 18, stand, abdichtung }.anwenden(&p.doc, &p.book).unwrap().0;
+    for lang in 0..4 {
+        p.book.meta.lang = lang;
+        let mut s = p.book.sheets.clone();
+        let erstes = s.detailreihe(&p.doc, &p.book, Source::Detail(18, 1)).unwrap();
+        for ix in erstes..s.pages.len() {
+            let massstab = s.pages[ix].views[0].scale;
+            let l = layout::compose(&p.doc, &p.book, &s, ix).unwrap();
+            assert!(l.errors.is_empty(), "1:{massstab} {:?}", l.errors);
+            let ansicht = l.windows[0].inside.expand(0.1);
+            for m in &l.page.d.marks {
+                if let Mark::Text(ort, t, groesse, ..) = m {
+                    assert!(!ansicht.contains(*ort) || *groesse >= 2.199, "1:{massstab} „{t}“ {groesse} mm");
+                }
+            }
+            let soll = ["Innere Abdichtung", "Sigillatura interna", "Inner seal", "Étanchéité intérieure"][lang];
+            let gefunden = blatttexte(&l).iter().any(|t| t.contains(soll));
+            assert_eq!(gefunden, massstab <= 20, "1:{massstab}, Sprache {lang}");
+        }
+    }
+}

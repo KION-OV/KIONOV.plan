@@ -25,13 +25,19 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
 #[cfg(test)]
+mod agententest; // KI-10
+#[cfg(test)]
 mod bedientest;
 mod befehl;
 mod befestigung; // DET-04
 #[cfg(test)]
 mod befestigungstest; // DET-04
 mod eingabe;
+mod fachauftrag; // KI-10
 mod fenster;
+mod sprache;
+#[cfg(test)]
+mod sprachtest;
 #[cfg(test)]
 mod tests;
 mod verlauf;
@@ -39,6 +45,7 @@ mod zeichnung;
 
 pub(crate) use befehl::{Befehl, Paket};
 pub(crate) use eingabe::*;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Werkzeug;
 pub(crate) use zeichnung::zusatz;
 

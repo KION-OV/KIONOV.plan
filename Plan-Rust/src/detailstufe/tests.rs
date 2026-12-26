@@ -17,7 +17,7 @@ fn nah(ist: f64, soll: f64, was: &str) {
     assert!((ist - soll).abs() < 0.05, "{was}: {ist} statt {soll}");
 }
 /// Raum 6 × 4 m, 2,75 m hoch, Wände 36 cm. Fenster 10 in Wand 1.
-fn raum(breite: f64, hoehe: f64, bruestung: f64) -> Doc {
+pub(super) fn raum(breite: f64, hoehe: f64, bruestung: f64) -> Doc {
     let ecken = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
     let mut items: Vec<Item> = (0..4)
         .map(|i| {
@@ -52,7 +52,7 @@ fn typ() -> Ausstattung {
     a
 }
 /// Buch mit Aufbau, Fenstertyp und 22 mm Fuge am Sturz.
-fn buch(doc: &Doc) -> Book {
+pub(super) fn buch(doc: &Doc) -> Book {
     let mut book = Book::default();
     book.walls.insert(1, aufbau());
     book.oeffnungen.0.insert(10, typ());

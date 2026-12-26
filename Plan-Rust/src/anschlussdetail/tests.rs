@@ -170,7 +170,7 @@ fn unbekannte_abdichtung_bleibt_offen_und_ist_nicht_freigebbar() {
     assert_eq!(sperren.len(), 3, "{sperren:?}");
     assert!(sperren[2].starts_with("Schlagregen: Nachweis fehlt."), "{sperren:?}");
 }
-fn freigeben(stand: String, anschluss: Anschluss) -> Befehl {
+pub(super) fn freigeben(stand: String, anschluss: Anschluss) -> Befehl {
     Befehl::Freigeben {
         teil: 10,
         paket: Paket::Abdichtung,
@@ -412,13 +412,13 @@ pub(super) fn plan() -> Plan {
     p.freiraum(&Freiraumbefehl::Setzen { teil: 10, freiraum: freiraum() }).unwrap();
     p
 }
-fn gelesen(p: &Plan) -> (Grundlage, Detail) {
+pub(super) fn gelesen(p: &Plan) -> (Grundlage, Detail) {
     (Grundlage::neu(&p.doc, &p.book, 10).unwrap(), p.book.anschlussdetails.zu(10).cloned().unwrap_or_default())
 }
-fn setzen(p: &Plan, abdichtung: Abdichtung) -> Befehl {
+pub(super) fn setzen(p: &Plan, abdichtung: Abdichtung) -> Befehl {
     Befehl::Abdichtung { teil: 10, stand: gelesen(p).0.stand(), abdichtung }
 }
-fn stand(p: &Plan, a: Anschluss) -> Freigabestand {
+pub(super) fn stand(p: &Plan, a: Anschluss) -> Freigabestand {
     let (g, d) = gelesen(p);
     ableiten(&g, &d.abdichtung, a).freigabe(Some(&d))
 }
@@ -530,7 +530,8 @@ fn angaben_werden_gespeichert_und_alte_projekte_bleiben_gleich() {
     assert!(!alt.contains("anschlussdetails"));
     let (doc, book) = crate::detail::decode(alt.as_bytes()).unwrap();
     assert!(book.anschlussdetails.is_empty());
-    assert!(zusatz(&doc, &book, 10, Cut::Jamb).is_none(), "Ohne Angaben bleibt das Blatt unverändert");
+    let z = zusatz(&doc, &book, 10, Cut::Jamb, Default::default());
+    assert!(z.is_none(), "Ohne Angaben bleibt das Blatt unverändert");
 
     p.anschlussdetail(&setzen(&p, vollstaendig())).unwrap();
     let (g, d) = gelesen(&p);
@@ -552,7 +553,7 @@ fn zeichnung_zeigt_verlauf_und_fundstellen_nach_massstab() {
     a.innen.remove(&Anschluss::Laibung);
     p.anschlussdetail(&setzen(&p, a)).unwrap();
     let (g, _) = gelesen(&p);
-    let z = zusatz(&p.doc, &p.book, 10, Cut::Jamb).unwrap();
+    let z = zusatz(&p.doc, &p.book, 10, Cut::Jamb, Default::default()).unwrap();
     assert_eq!((z.linien.len(), z.funde.len()), (6, 1));
     assert_eq!(z.schluss, "Abdichtung: 1 offen");
     let bild = |m: u32| zeichne_mit(&g.daten, &g.spec, Cut::Jamb, Stufe::neu(m).unwrap(), Some(&z)).unwrap();

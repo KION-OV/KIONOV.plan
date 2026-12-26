@@ -32,6 +32,7 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     let k = 1. / (b.units_per_mm * scale as f32);
     let at = |q: [f32; 2]| pos2(q[0] * k, q[1] * k);
     let mut d = Drawing::default();
+    let fest = b.fest;
     for mark in b.marks {
         match mark {
             Vektor::Line(a, c, w, col) => {
@@ -61,7 +62,9 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
                 }
             }
             Vektor::Text([x, y], text, size, col, bold, align) => {
-                if col != NONE {
+                if col != NONE && fest {
+                    d.text(x * k, y * k, text, size * k, col, bold, align)
+                } else if col != NONE {
                     let t = super::sprache::label(&text, lang, numbers);
                     let ratio = ((text.chars().count() + 1) as f32
                         / (t.chars().count() + 1) as f32)
@@ -243,7 +246,8 @@ fn source(
             let bild = if cut.opening() {
                 let stufe = crate::detailstufe::Stufe::neu(v.scale).ok_or("Unbekannter Maßstab.")?;
                 let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
-                let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut); // DET-03
+                let sprache = Sprache { lang: m.lang, zahlen: numbers };
+                let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut, sprache); // DET-03
                 crate::detailstufe::zeichne_mit(&daten, &s, cut, stufe, zusatz.as_ref())?
             } else {
                 Bild::build(cut, &s, &basis)

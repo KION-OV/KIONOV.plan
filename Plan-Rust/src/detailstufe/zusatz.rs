@@ -5,9 +5,10 @@
 //! Orte sind `[tiefe, ab]` in Millimetern: ab fertiger Außenfläche nach innen
 //! und ab Rohbaukante in die Öffnung.
 use super::{
+    anordnung::{self, Feld, Nummer},
     knoten, rohbauhoehen,
     schnitt::STREIFEN,
-    stift::{Marke, DICK, E, INK, P},
+    stift::{Marke, DICK, E, P},
     Inhalt, Stufe,
 };
 use crate::{
@@ -15,9 +16,13 @@ use crate::{
     detail::Cut,
     oeffnung::Seite,
     papier::Bild,
+    planbuch::Sprache,
 };
 
-const FUND: u32 = 0xa35033;
+pub(super) const FUND: u32 = 0xa35033;
+/// Gezeigter Raum vor und hinter der Wand auf dem Papier. Ein tieferer
+/// Wartungsraum läuft bis an diesen Rand, sein Maß steht in der Beschriftung.
+const VORRAUM: f32 = 45. * E;
 
 /// Verlauf einer Ebene, ab 1:10.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +45,13 @@ pub(crate) struct Fund {
     pub name: String,
     pub text: String,
 }
+impl Fund {
+    /// Bedeutung der Nummer in einer Zeile.
+    pub(super) fn legende(&self) -> String {
+        let trenner = if self.text.is_empty() { "" } else { " · " };
+        format!("{}: {}{trenner}{}", self.nr, self.name, self.text)
+    }
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Zusatz {
     pub linien: Vec<Linie>,
@@ -49,6 +61,9 @@ pub(crate) struct Zusatz {
     /// Zeigt den Verlauf von Dämmung und Abdichtung. Die schematischen Bänder
     /// verlieren dann ihre Beschriftung.
     pub ebenen: bool,
+    /// Sprache der ganzen Zeichnung. Die Texte dieser Ergänzung stehen schon
+    /// darin, freie Angaben bleiben im Wortlaut.
+    pub sprache: Sprache,
 }
 
 /// Länge eines Strichs und einer Lücke auf dem Papier.
@@ -101,7 +116,8 @@ impl Zusatz {
         self
     }
 
-    /// Zeichnet die Ergänzung und liefert die Marken für den Knoten.
+    /// Zeichnet die Ergänzung, hängt die Marken für den Knoten an und liefert
+    /// die Felder der Nummern.
     pub(super) fn zeichne(
         &self,
         b: &mut Bild,
@@ -109,10 +125,10 @@ impl Zusatz {
         cut: Cut,
         stufe: Stufe,
         k: f32,
-    ) -> Result<Vec<Marke>, String> {
-        let mut marken = Vec::new();
+        marken: &mut Vec<Marke>,
+    ) -> Result<Vec<Feld>, String> {
         if !stufe.zeigt(Inhalt::Schichten) {
-            return Ok(marken);
+            return Ok(Vec::new());
         }
         let (einzeln, laibung) = (stufe.knoten(), cut == Cut::Jamb);
         let [unten, oben] = rohbauhoehen(d)?;
@@ -120,7 +136,9 @@ impl Zusatz {
         // Dasselbe gilt für das Fenster, gemessen ab Stock.
         let (wand, sicht) = if einzeln { knoten::ausschnitt(stufe) } else { (STREIFEN, f64::INFINITY) };
         let ende = sicht + stockabstand(d, cut)?;
+        let vorraum = (VORRAUM / k) as f64;
         let punkt = |seite: Option<Seite>, [x, z]: [f64; 2]| -> P {
+            let x = x.clamp(-vorraum, d.wanddicke + vorraum);
             let z = z.clamp(-wand, ende);
             let (u, v) = match (cut, einzeln) {
                 (Cut::Head, true) => (x, z),
@@ -159,23 +177,24 @@ impl Zusatz {
                 }
             }
         }
-        let mut belegt: Vec<P> = Vec::new();
+        // Nummern lassen Schrift, Zielpunkte und andere Nummern frei.
+        let mut belegt = anordnung::schriftfelder(b);
+        belegt.extend(marken.iter().map(|m| anordnung::um(m.ziel, 0.5 * E)));
+        let mut nummern: Vec<Nummer> = Vec::new();
         for f in &self.funde {
             for seite in seiten(f.seite) {
-                let mut p = punkt(seite, f.ort);
-                // Mehrere Funde an einer Stelle stehen nebeneinander.
-                while belegt.iter().any(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < 3.4 * E) {
-                    p[0] += 3.6 * E;
-                }
-                belegt.push(p);
-                b.circle(p, 1.6 * E, 0xffffff, FUND, DICK);
-                b.text(p[0], p[1], f.nr.as_str(), 2.2 * E, INK, true, 0);
+                let (ort, r) = (punkt(seite, f.ort), anordnung::radius(&f.nr));
+                let mitte = anordnung::freier_platz(ort, r, &belegt);
+                let nummer = Nummer { nr: f.nr.clone(), ort, mitte, r };
+                belegt.push(nummer.feld());
+                nummern.push(nummer);
                 if einzeln {
                     let name = format!("{} · {}", f.nr, f.name);
-                    marken.push(Marke { links: links(f.ort[0]), name, zusatz: f.text.clone(), ziel: p });
+                    marken.push(Marke { links: links(f.ort[0]), name, zusatz: f.text.clone(), ziel: mitte });
                 }
             }
         }
-        Ok(marken)
+        anordnung::nummern(b, &nummern, FUND);
+        Ok(nummern.iter().map(Nummer::feld).collect())
     }
 }
