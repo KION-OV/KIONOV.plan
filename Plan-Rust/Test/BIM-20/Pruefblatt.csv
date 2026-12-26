@@ -1,0 +1,54 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+A1;Laenge Nordachse Haupthaus;10;m;0.0005;Entwurf
+A2;Laenge Westachse Haupthaus;9;m;0.0005;Entwurf
+A3;Aussenmass Haupthaus in x;10.36;m;0.0005;10 + 2 * 0.18
+A4;Aussenmass Haupthaus in y;9.36;m;0.0005;9 + 2 * 0.18
+A5;Achslaenge Aussenwaende Haupthaus;38;m;0.0005;2 * (10 + 9)
+A6;Achslaenge Aussenwaende Anbau;12;m;0.0005;4 + 4 + 4
+R1;UG Raum Nord;30.848;m2;0.0005;9.64 * 3.20
+R2;UG Flur;21.4008;m2;0.0005;9.64 * 2.22
+R3;UG Raum Sued;27.5704;m2;0.0005;9.64 * 2.86
+R4;EG Raum Nordwest;18.432;m2;0.0005;5.76 * 3.20
+R5;EG Raum Nordost;12.032;m2;0.0005;3.76 * 3.20
+R6;EG Flur;21.4008;m2;0.0005;9.64 * 2.22
+R7;EG Raum Suedwest;10.7536;m2;0.0005;3.76 * 2.86
+R8;EG Raum Suedost;16.4736;m2;0.0005;5.76 * 2.86
+R9;EG Anbau;13.579;m2;0.0005;3.67 * 3.70
+R10;OG Summe der Raeume;79.092;m2;0.001;9.64 * 8.64 - 4.1976 Innenwaende
+H1;Oberkante Fussboden UG;-3.06;m;0.0005;-(2.73 + 0.33)
+H2;Oberkante Fussboden EG;0;m;0.0005;Bezug
+H3;Oberkante Fussboden OG;3.06;m;0.0005;2.73 + 0.33
+H4;Unterkante Bodenplatte UG;-3.39;m;0.0005;-3.06 - 0.33
+H5;Oberkante Dachplatte;5.76;m;0.0005;3.06 + 2.50 + 0.20
+H6;Oberkante First;9.5436;m;0.002;5.76 + 0.415 / cos 35 + 4.68 * tan 35
+T1;Treppe Steigung;0.18;m;0.0005;3.06 / 17
+T2;Treppe Auftritt;0.27;m;0.0005;4.32 / 16
+T3;Treppenoeffnung je Decke;3.861;m2;0.0005;(4.32 - 3 * 0.27) * (1.00 + 2 * 0.05)
+O1;Anzahl Oeffnungen UG;2;Stk;0;zwei Innentueren
+O2;Anzahl Oeffnungen EG;16;Stk;0;9 aussen + 4 innen + 1 Durchgang + 2 Anbau
+O3;Anzahl Oeffnungen OG;13;Stk;0;9 aussen + 4 innen
+O4;Oeffnungsflaeche Aussenwaende EG;24.55725;m2;0.001;4 * 2.09135 + 3 * 1.39885 + 5.6726 + 2.5651 + 3.7576
+O5;Oeffnungsflaeche Aussenwaende OG;17.43715;m2;0.001;4 * 2.09135 + 4 * 1.39885 + 3.47635
+O6;Oeffnungsflaeche Anbau;5.75895;m2;0.001;3.47635 + 2.2826
+D1;Satteldach Grundflaeche;117.6896;m2;0.005;11.36 * 10.36
+D2;Satteldach Dachflaeche;143.6725;m2;0.01;117.6896 / cos 35
+D3;Pultdach Grundflaeche;17.071;m2;0.005;3.97 * 4.30
+D4;Pultdach Dachflaeche;17.3343;m2;0.005;17.071 / cos 10
+M1;Aussenwaende UG Stahlbetonwand;37.3464;m3;0.001;38 * 2.73 * 0.36
+M2;Aussenwaende EG Mauerwerkswand;28.50579;m3;0.001;(103.74 - 24.55725) * 0.36
+M3;Aussenwaende OG Holzwand;27.922626;m3;0.001;(95 - 17.43715) * 0.36
+M4;Aussenwaende Anbau Holzwand;8.100315;m3;0.001;(32.76 - 5.75895) * 0.30
+M5;Tragende Innenwand EG;5.698152;m3;0.001;(27.3 - 2 * 1.77885) * 0.24
+M6;Leichte Innenwaende EG;5.011236;m3;0.001;2.849076 + 1.1466 + 1.01556
+M7;Geschossplatte brutto;96.9696;m2;0.001;10.36 * 9.36
+M8;Geschossplatte OG ohne Treppenoeffnung;93.1086;m2;0.001;96.9696 - 3.861
+M9;Bodenplatte Anbau;4.26775;m3;0.001;17.071 * 0.25
+M10;Streifenfundamente Keller;12.35;m3;0.001;(2 * 10.65 + 2 * 8.35) * 0.65 * 0.50
+M11;Streifenfundamente Anbau;3.783;m3;0.001;(4.65 + 2 * 3.495) * 0.65 * 0.50
+M12;Parkett Wohnraum im Bestand;16.4736;m2;0.001;5.76 * 2.86
+U1;Rueckbau Teilabbruch EG;0.9828;m3;0.001;3.00 * 2.73 * 0.12
+U2;Rueckbau Durchbruch OG;0.503586;m3;0.001;1.01 * 1.385 * 0.36
+U3;Neubau Trennwand OG;0.836538;m3;0.001;(3.50 * 2.50 - 0.885 * 2.01) * 0.12
+U4;EG Wohnraum mit Flur nach Umbau;38.2344;m2;0.0005;21.4008 + 16.4736 + 3.00 * 0.12
+U5;OG Ankleide nach Umbau;9.216;m2;0.0005;2.88 * 3.20
+U6;OG Schlafraum nach Umbau;8.832;m2;0.0005;2.76 * 3.20
