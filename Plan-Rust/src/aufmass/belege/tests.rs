@@ -198,6 +198,23 @@ fn eigene_korrektur_und_ki_original_getrennt() {
         .is_none());
 }
 #[test]
+fn vorbereiteter_stand_passt_in_den_ueblichen_stapel() {
+    // 2 MB reserviert Windows für den Hauptthread, ebenso Rust für neue Threads.
+    // Die feste Größe gilt unabhängig von RUST_MIN_STACK.
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let p = probe::prepared().unwrap();
+            assert_eq!(
+                item(&p, 122, CoreSize).unwrap().value.numeric(),
+                Some(175.)
+            );
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+#[test]
 fn kopie_und_ersatz_erben_nichts() {
     let mut p = house();
     enter(&mut p, Core, Mode::Confirm, "Kern an #122").unwrap();

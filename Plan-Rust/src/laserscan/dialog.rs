@@ -697,7 +697,7 @@ impl Plan {
     pub(crate) fn stock_check(&mut self, c: &Context, id: u32) {
         let rec = RoomSession::open(c, self, 0, Some(id));
         if let Some(r) = rec {
-            self.scans = Editor {
+            *self.scans = Editor {
                 open: true,
                 saved: self.book.scans.clone(),
                 room: Some(r),
@@ -719,7 +719,7 @@ impl Plan {
                 Work::Reopen(path.into(), self.book.media.clone(), record.clone()),
             )
         }
-        self.scans = e;
+        *self.scans = e;
     }
     pub(crate) fn scans_ui(&mut self, c: &Context) {
         let mut e = std::mem::take(&mut self.scans);
@@ -832,7 +832,7 @@ pub(crate) fn screen(p: &mut Plan, k: usize) -> Result<()> {
             if k == 65 {
                 room.as_mut().unwrap().screen(&scene, p, k)?;
             }
-            p.scans = Editor {
+            *p.scans = Editor {
                 open: true,
                 scene,
                 room,
@@ -852,7 +852,7 @@ pub(crate) fn screen(p: &mut Plan, k: usize) -> Result<()> {
     if k == 33 {
         let scene = befund::example(&Progress::default())?;
         let cloud = Some(wolken::corner_sample(&scene, &Context::default())?);
-        p.scans = Editor {
+        *p.scans = Editor {
             open: true,
             scene,
             cloud,
@@ -865,7 +865,7 @@ pub(crate) fn screen(p: &mut Plan, k: usize) -> Result<()> {
         p.photos = Default::default();
         let scene = Scene::sample(&Progress::default())?;
         let cloud = Some(wolken::room_sample(&scene, &Context::default())?);
-        p.scans = Editor {
+        *p.scans = Editor {
             open: true,
             scene,
             cloud,
@@ -876,7 +876,7 @@ pub(crate) fn screen(p: &mut Plan, k: usize) -> Result<()> {
     }
     if k == 24 {
         p.survey_frame = Default::default();
-        p.scans = Editor {
+        *p.scans = Editor {
             open: true,
             scene: Scene::sample(&Progress::default())?,
             dirty: true,

@@ -150,7 +150,7 @@ impl Plan {
         let stand = std::mem::take(&mut self.elektro.stand);
         let wegstand = std::mem::take(&mut self.elektro.wegstand);
         let nachweise = std::mem::take(&mut self.elektro.nachweise);
-        self.elektro = Editor {
+        *self.elektro = Editor {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
             entwurf: self.book.elektro.clone(),
@@ -168,7 +168,7 @@ impl Plan {
         let stand = std::mem::take(&mut self.elektro.stand);
         let wegstand = std::mem::take(&mut self.elektro.wegstand);
         let nachweise = std::mem::take(&mut self.elektro.nachweise);
-        self.elektro = Editor {
+        *self.elektro = Editor {
             stand,
             wegstand,
             nachweise,

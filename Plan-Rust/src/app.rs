@@ -118,26 +118,28 @@ pub struct Plan {
     pub(crate) workspace: crate::arbeitsplatz::Workspace,
     pub(crate) rahmen: crate::rahmen::Rahmen,
     pub(crate) konto: crate::konto::Konto,
+    // Große Bereiche liegen in einer Box: `Plan` wird beim Anlegen und in Prüfwegen als
+    // Wert weitergereicht, jede Kopie belegt sonst rund 250 KB auf dem Stapel.
     // Der Dialog samt Fachaufträgen bleibt auch beim Verschieben eines
     // kompletten Arbeitsplatzes außerhalb des begrenzten Windows-Stacks.
     pub(crate) live: Box<crate::begleitung::Live>,
-    pub(crate) concept: crate::entwurf::Studio,
-    pub files: crate::dateien::Files,
+    pub(crate) concept: Box<crate::entwurf::Studio>,
+    pub files: Box<crate::dateien::Files>,
     pub entry: crate::einstieg::Entry,
-    pub join: crate::verbinden::Join,
-    pub rooms: crate::raumdaten::RoomUI,
-    pub types: crate::typen::TypeUI,
-    pub constraints: crate::bindungen::ConstraintUI,
+    pub join: Box<crate::verbinden::Join>,
+    pub rooms: Box<crate::raumdaten::RoomUI>,
+    pub types: Box<crate::typen::TypeUI>,
+    pub constraints: Box<crate::bindungen::ConstraintUI>,
     pub field: crate::baustelle::Editor,
     pub help_open: bool,
-    pub voice: crate::buero::Voice,
+    pub voice: Box<crate::buero::Voice>,
     pub(crate) part_dialog:Option<(String,crate::library::picker::Picker)>,
-    pub analysis: crate::analyse::Editor,
+    pub analysis: Box<crate::analyse::Editor>,
     pub office: crate::buero::Editor,
     pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
-    pub(crate) entwaesserung: crate::regenwasser::Editor, // REG-01
-    pub costs: crate::kosten::Editor,
-    pub site: crate::gelaende::Editor,
+    pub(crate) entwaesserung: Box<crate::regenwasser::Editor>, // REG-01
+    pub costs: Box<crate::kosten::Editor>,
+    pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
     pub(crate) grading: crate::gelaende::erdarbeit::Editor,
     pub(crate) land_tools: Option<Box<crate::gelaende::erdarbeit::hanghaus::formen::Editor>>,
@@ -150,30 +152,30 @@ pub struct Plan {
     pub(crate) inspections: crate::aufmass::kontrollstand::dialog::Panel,
     pub(crate) recordings: crate::aufnahme::Panel,
     pub(crate) camera: crate::kamera::dialog::Editor,
-    pub(crate) scans: crate::laserscan::dialog::Editor,
+    pub(crate) scans: Box<crate::laserscan::dialog::Editor>,
     pub(crate) photos: crate::bildserie::dialog::Editor,
     pub(crate) bridges: crate::uebergaenge::dialog::Editor,
     pub sheets: crate::planbuch::Editor,
-    pub network: crate::netze::Editor,
-    pub(crate) elektro: crate::elektro::Editor, // ELT-04
-    pub volumes: crate::baukoerper::Editor,
+    pub network: Box<crate::netze::Editor>,
+    pub(crate) elektro: Box<crate::elektro::Editor>, // ELT-04
+    pub volumes: Box<crate::baukoerper::Editor>,
     pub(crate) footing: crate::baukoerper::gruendung::Editor,
     pub phases: crate::phasen::Editor,
-    pub references: crate::referenzen::Editor,
+    pub references: Box<crate::referenzen::Editor>,
     pub(crate) bcf: crate::bcf::fenster::Fenster,
     pub tech: crate::technik::Workspace,
     pub ifc_view: crate::ifc_modell::Viewer,
     pub ifc_space: bool,
-    pub series: crate::serie::Editor,
+    pub series: Box<crate::serie::Editor>,
     pub offset: Option<crate::versatz::Offset>,
     pub campaign: crate::werkstatt::Campaign,
-    pub out: crate::ausgabe_ki::Output,
+    pub out: Box<crate::ausgabe_ki::Output>,
     pub st: crate::stufen::State,
-    pub bau: crate::ebenen::Bau,
+    pub bau: Box<crate::ebenen::Bau>,
     pub section: crate::querschnitt::Section,
     pub book: crate::detail::Book,
     pub saved_book: crate::detail::Book,
-    pub ng: crate::studio::Studio,
+    pub ng: Box<crate::studio::Studio>,
     pub(crate) threshold: crate::platte::boden::schwelle::Agent,
     pub doc: Doc,
     pub title: String,
@@ -210,7 +212,7 @@ pub struct Plan {
     pub(crate) abwasser: crate::abwasser::Fenster, // SAN-04
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
     pub(crate) tragwerksagent: crate::agent::tragwerk::Tragwerksagent, // STR-17
-    pub(crate) tragwerk: crate::tragwerksbereich::Bereich, // STR-12
+    pub(crate) tragwerk: Box<crate::tragwerksbereich::Bereich>, // STR-12
     pub(crate) heizlast: crate::heizlast::Fenster, // HEI-01
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     pub(crate) anschlussdetail: crate::anschlussdetail::Werkzeug, // DET-03
@@ -252,6 +254,9 @@ pub struct Plan {
     pub identity_open: bool,
     pub swap: bool,
 }
+// Neue große Bereiche gehören ebenfalls in eine Box. Sonst wächst jede Kopie
+// auf dem Stapel wieder mit und die Übersetzung bricht hier ab.
+const _: () = assert!(std::mem::size_of::<Plan>() <= 64 * 1024);
 fn style(ctx: &Context) {
     let mut f = FontDefinitions::default();
     for (name, bytes) in [
@@ -381,7 +386,7 @@ impl Plan {
             section: Default::default(),
             book: Default::default(),
             saved_book: Default::default(),
-            ng: crate::studio::Studio::new(),
+            ng: Box::new(crate::studio::Studio::new()),
             threshold: Default::default(),
             saved: doc.clone(),
             doc,
@@ -1091,7 +1096,7 @@ impl Plan {
         self.ifc_space = false;
         self.out = Default::default();
         self.st = Default::default();
-        self.ng = crate::studio::Studio::new();
+        *self.ng = crate::studio::Studio::new();
         self.bau = Default::default();
         self.section = Default::default();
         self.identity_open = false;

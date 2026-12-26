@@ -357,7 +357,7 @@ fn modal_applies_one_undoable_change_at_both_desktop_sizes() {
         run(vec![]);
         assert_eq!(places(&p.doc, &p.book)[0].stamp.info.name, "Atelier");
         assert!(!p.rooms.pending());
-        p.rooms = RoomUI::default();
+        *p.rooms = RoomUI::default();
         p.history(false);
         assert!(p.book.rooms.is_empty());
         p.history(true);

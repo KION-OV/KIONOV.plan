@@ -225,7 +225,7 @@ impl Plan {
         if let Some(p) = punkt {
             e.klick(p, 0.);
         }
-        self.entwaesserung = e;
+        *self.entwaesserung = e;
     }
 
     /// Kontextmenü am Dach.
@@ -385,7 +385,7 @@ impl Plan {
             if e.pending() {
                 e.verwerfen = true;
             } else {
-                e = Editor {
+                *e = Editor {
                     stand: e.stand,
                     ..Default::default()
                 };

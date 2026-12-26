@@ -1299,7 +1299,7 @@ impl Plan {
         }
         let mut state = RoomUI::default();
         state.show(&self.doc, &self.book, None);
-        self.rooms = state;
+        *self.rooms = state;
     }
     pub fn rooms_ui(&mut self, c: &Context) {
         let mut s = std::mem::take(&mut self.rooms);

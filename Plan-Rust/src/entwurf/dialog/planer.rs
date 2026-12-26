@@ -213,7 +213,7 @@ mod tests {
     use super::*;
     const WISH:&str="Voglio un soggiorno di 24 m², una cucina di 12 m², una camera da letto di 16 m² e un bagno di 8 m². Ingresso a ovest. Riduci al minimo il dislivello tra ingresso e terreno.";
     const RESULT: &str = r#"{"programm":{"rooms":[{"name":"Wohnen","area":24},{"name":"Küche","area":12},{"name":"Schlafen","area":16},{"name":"Bad","area":8}],"entry":"West"},"ziel":"gelaende"}"#;
-    fn scene() -> (Plan, Studio) {
+    fn scene() -> (Plan, Box<Studio>) {
         let mut p = Plan::new(&Context::default());
         p.replace(Doc::default(), "Neu");
         p.open_concept();
@@ -340,7 +340,7 @@ mod tests {
         Ok(())
     }
 
-    fn compare(mut p: Plan, mut s: Studio, raw: &str) -> R<()> {
+    fn compare(mut p: Plan, mut s: Box<Studio>, raw: &str) -> R<()> {
         s.plan_response(&p, raw)?;
         assert_eq!(s.objective, Goal::Gelaende);
         assert!(s.compare && s.original.as_deref() == Some(WISH));

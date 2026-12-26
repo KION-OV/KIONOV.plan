@@ -391,7 +391,7 @@ impl Plan {
             return;
         }
         if let Some(s) = Editor::start(&self.doc, &self.book, id) {
-            self.series = s;
+            *self.series = s;
         } else {
             self.note("Eine Tür oder ein Fenster auswählen.", true)
         }

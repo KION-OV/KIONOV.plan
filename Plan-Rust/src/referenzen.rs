@@ -524,7 +524,7 @@ impl Plan {
             self.note("Zuerst die laufende Bearbeitung abschließen.", true);
             return;
         }
-        self.references = Editor {
+        *self.references = Editor {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
             settings: self.book.references.clone(),
@@ -585,8 +585,8 @@ impl Plan {
     }
     /// Schließt den Dialog. Die IDS mit Filter und Auswahl bleibt für die
     /// Rückkehr aus dem Grundriss erhalten, die geladenen Modelle nicht.
-    fn close_references(&mut self, e: Editor) {
-        self.references = Editor {
+    fn close_references(&mut self, e: Box<Editor>) {
+        *self.references = Editor {
             tab: if e.tab == 5 { 5 } else { 0 },
             pruefung: e.pruefung,
             ..Default::default()

@@ -465,7 +465,7 @@ impl Plan {
         }
         let mut e = Editor::start(&self.doc, &self.book);
         e.turn = Some(State::new(&mut e.draft, &self.doc, &self.book, sample));
-        self.volumes = e;
+        *self.volumes = e;
     }
     pub fn open_turns(&mut self) {
         self.begin_turn(false)
@@ -473,7 +473,7 @@ impl Plan {
     pub fn sample_turns(&mut self) {
         self.begin_turn(true)
     }
-    pub(super) fn turns_ui(&mut self, c: &Context, mut e: Editor) {
+    pub(super) fn turns_ui(&mut self, c: &Context, mut e: Box<Editor>) {
         let mut s = e.turn.take().unwrap();
         s.poll(c);
         let w = (c.screen_rect().width() - 72.).clamp(790., 1170.);

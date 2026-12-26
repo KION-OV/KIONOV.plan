@@ -415,7 +415,7 @@ impl Editor {
 }
 impl Plan {
     pub fn open_costs(&mut self) {
-        self.costs = Editor {
+        *self.costs = Editor {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
             draft: self.book.costs.clone(),

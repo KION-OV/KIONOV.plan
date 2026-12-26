@@ -232,7 +232,7 @@ fn fortgesetzte_masslinie_bleibt_auch_nach_laengsverschiebung_gemeinsam() {
 #[test]
 fn oberes_geschoss_bekommt_eigene_masskennung_und_bleibt_gebunden() {
     let mut p = house();
-    p.constraints = ConstraintUI::default();
+    *p.constraints = ConstraintUI::default();
     p.sample_house();
     let eg = p.doc.clone();
     assert!(p.switch_floor(1));

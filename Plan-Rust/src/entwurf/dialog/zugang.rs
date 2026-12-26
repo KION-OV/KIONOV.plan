@@ -175,7 +175,7 @@ pub(super) fn show(ui: &mut Ui, review: &Review, s: &Survey) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn setup() -> (Plan, Studio, Context) {
+    fn setup() -> (Plan, Box<Studio>, Context) {
         let c = Context::default();
         let mut p = Plan::new(&c);
         p.replace(Doc::default(), "Neu");

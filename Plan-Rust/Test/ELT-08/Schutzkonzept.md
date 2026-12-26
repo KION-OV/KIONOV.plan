@@ -89,7 +89,7 @@ Stand vom 25. Dezember 2026, gemeinsam für ELT-06 bis ELT-08. Nicht optimierter
 - **Typprüfung:** `cargo check --tests` für `kionov-plan` ohne Fehler, keine Warnung im Elektrocode.
 - **Tests von `kionov-plan`:** 1.926 bestanden, 0 fehlgeschlagen, 70 übersprungen. Übersprungen sind vor allem Tests, die Sprachmodelle oder kostenpflichtige Dienste brauchen.
 - **Elektro:** alle 71 Tests bestanden, davon 43 aus ELT-06 bis ELT-08.
-- **Stapelgröße:** Der Lauf brauchte `RUST_MIN_STACK=33554432`. Ohne diese Angabe brach `aufmass::belege::tests::eigene_korrektur_und_ki_original_getrennt` mit einem Stapelüberlauf ab. Die Ursache ist nicht untersucht.
+- **Stapelgröße:** Der Lauf brauchte `RUST_MIN_STACK=33554432`. Ohne diese Angabe brach `aufmass::belege::tests::eigene_korrektur_und_ki_original_getrennt` mit einem Stapelüberlauf ab. Ursache und Änderung stehen unter [Stapelüberlauf im Aufmaßtest](#stapelüberlauf-im-aufmaßtest).
 - **Optimierter Build:** Im Release-Lauf vom 25. Dezember 2026 bestanden alle 73 Elektrotests, dazu die übrigen Pakete im Arbeitsbereich.
 
 Der erste Lauf fand drei Fehler in Klicktests und einen in der Ansicht:
@@ -97,6 +97,26 @@ Der erste Lauf fand drei Fehler in Klicktests und einen in der Ansicht:
 - Der Test zum Ende des längsten Wegs nannte die falsche Leuchte. Nach der Handliste aus ELT-05 liegt sie bei (1,80 | 6,375).
 - Zwei Tests klickten auf Felder unterhalb des sichtbaren Bereichs. Sie rollen jetzt wie im echten Ablauf dorthin.
 - Die Felder für Querschnitt und Belastbarkeit einer Stufe waren zu schmal für ihren Hinweistext. Sie stehen jetzt untereinander und sind breiter.
+
+## Stapelüberlauf im Aufmaßtest
+
+Stand vom 26. Dezember 2026. Der Fehler betrifft das ganze Programm und fiel beim Testlauf zu ELT-08 auf.
+
+**Gemessen** am nicht optimierten Testprogramm vor der Änderung, Filter `aufmass::belege`, zwei Läufe je Stapelgröße mit gleichem Ergebnis:
+
+| Stapel | Ergebnis |
+|---|---|
+| 1 MB | Überlauf in `belegkette_abweisen_korrigieren_und_sichern`, einmal auch in `beleg_allein_bestaetigt_keine_fertigung` |
+| 2 MB und 3 MB | Überlauf in `eigene_korrektur_und_ki_original_getrennt` |
+| 4 MB bis 16 MB | alle 7 Tests bestanden |
+
+Der Compiler gab für die Hauptstruktur `Plan` 249.024 Byte an. Das ausgelieferte Programm reserviert laut Dateikopf 2 MB für den Hauptthread.
+
+**Aus dem Code abgeleitet:** Die Prüfwege geben `Plan` als Wert zurück. Ohne Optimierung entsteht dabei jedes Mal eine weitere Kopie auf dem Stapel. Eine endlose Rekursion ist es nicht, denn ab 4 MB laufen die Tests durch. Im normalen Programmstart liegt `Plan` in einer `Box`, dort entsteht die große Kopie nur beim Anlegen.
+
+**Geändert:** Die 21 größten Teile von `Plan` liegen jetzt in einer `Box`. `src/app.rs` begrenzt die Größe von `Plan` beim Übersetzen auf 64 KB. Der neue Test `vorbereiteter_stand_passt_in_den_ueblichen_stapel` läuft in einem Thread mit festen 2 MB.
+
+**Offen:** Die Tests sind nach der Änderung noch nicht gelaufen, geprüft ist nur die Übersetzung. Der Bedarf im Release-Build ist weder vorher noch nachher gemessen. Bis dahin bleibt `RUST_MIN_STACK` für Testläufe gesetzt.
 
 ## Offene Punkte
 

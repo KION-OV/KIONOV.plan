@@ -64,7 +64,7 @@ pub(crate) struct Studio {
 }
 impl Plan {
     pub(crate) fn open_concept(&mut self) {
-        self.concept = Studio {
+        *self.concept = Studio {
             open: true,
             width: 12.,
             depth: 9.,

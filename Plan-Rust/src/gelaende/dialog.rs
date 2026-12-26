@@ -666,7 +666,7 @@ fn free_fields(ui: &mut Ui, s: &mut Editor) {
 impl Plan {
     pub fn open_site(&mut self) {
         if !self.site.open {
-            self.site = Editor::start(&self.doc, &self.book);
+            *self.site = Editor::start(&self.doc, &self.book);
         }
     }
     pub fn site_ui(&mut self, c: &Context) {
@@ -675,7 +675,7 @@ impl Plan {
             return;
         }
         if s.base.is_none() {
-            s = Editor::start(&self.doc, &self.book);
+            *s = Editor::start(&self.doc, &self.book);
         }
         if let Some(mut a) = s.kataster.take() {
             use crate::grundstueck::dialog::Ende;
@@ -686,7 +686,7 @@ impl Plan {
                 }
                 Ende::Schliessen => self.site = s,
                 // Der Standort beginnt mit dem neuen Projektstand.
-                Ende::Uebernommen => self.site = Editor::start(&self.doc, &self.book),
+                Ende::Uebernommen => *self.site = Editor::start(&self.doc, &self.book),
             }
             return;
         }

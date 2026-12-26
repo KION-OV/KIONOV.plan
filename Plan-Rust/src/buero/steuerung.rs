@@ -315,7 +315,7 @@ impl Plan {
             self.note("Bitte zuerst den laufenden Auftrag abschließen.", false);
             return;
         }
-        self.voice = Voice {
+        *self.voice = Voice {
             open: true,
             italian: self.book.meta.lang == 1,
             focus: self.sel,

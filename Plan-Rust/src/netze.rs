@@ -674,7 +674,7 @@ impl Plan {
             self.note("Zuerst die Planvorschau abschließen.", true);
             return;
         }
-        self.network = Editor {
+        *self.network = Editor {
             open: true,
             base: Some((self.doc.clone(), self.book.clone())),
             draft: self.book.network.clone(),

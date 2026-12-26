@@ -785,7 +785,7 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
 impl Plan {
     pub fn open_analysis(&mut self) {
         if !self.analysis.open {
-            self.analysis = Editor::start(&self.doc, &self.book);
+            *self.analysis = Editor::start(&self.doc, &self.book);
         }
     }
     pub fn analysis_ui(&mut self, c: &Context) {
@@ -794,7 +794,7 @@ impl Plan {
             return;
         }
         if e.base.is_none() {
-            e = Editor::start(&self.doc, &self.book);
+            *e = Editor::start(&self.doc, &self.book);
         }
         let mut close = false;
         let mut parts = false;
@@ -836,7 +836,7 @@ impl Plan {
                     }else if ui.button("Beispieldaten einsetzen").on_hover_text("Ersetzt alle Eingaben im Entwurf. Das Gebäudemodell bleibt unverändert.").clicked(){
                         let sample=Settings::example();e.draft.groups=sample.groups;e.draft.date=sample.date;e.error.clear();e.message.clear();if e.tab==0{e.tab=1;}
                     }
-                    if ui.button("Zurücksetzen").on_hover_text("Eingaben auf den bestätigten Stand zurücksetzen").clicked(){e=Editor::start(&self.doc,&self.book);}
+                    if ui.button("Zurücksetzen").on_hover_text("Eingaben auf den bestätigten Stand zurücksetzen").clicked(){*e=Editor::start(&self.doc,&self.book);}
                 });
             });
             ui.add_space(6.);

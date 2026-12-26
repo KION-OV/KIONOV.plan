@@ -560,7 +560,7 @@ pub(crate) fn overlay(p: &Painter, b: &Book, o: Pos2, k: f32) {
 impl Plan {
     pub fn open_volumes(&mut self) {
         if !self.volumes.open {
-            self.volumes = Editor::start(&self.doc, &self.book);
+            *self.volumes = Editor::start(&self.doc, &self.book);
         }
     }
     pub fn open_gable(&mut self) {
@@ -610,7 +610,7 @@ impl Plan {
             return;
         }
         if s.base.is_none() {
-            s = Editor::start(&self.doc, &self.book);
+            *s = Editor::start(&self.doc, &self.book);
         }
         let mut apply = false;
         let mut close = false;
@@ -672,7 +672,7 @@ impl Plan {
             return;
         }
         if reset {
-            s = Editor::start(&self.doc, &self.book);
+            *s = Editor::start(&self.doc, &self.book);
         }
         if close || modal.should_close() {
             if !s.pending() {

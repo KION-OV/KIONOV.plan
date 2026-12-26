@@ -882,7 +882,7 @@ impl Plan {
             Draft::init(&self.doc, &ids)
         };
         draft.update(&self.doc, &self.book);
-        self.constraints = ConstraintUI {
+        *self.constraints = ConstraintUI {
             open: true,
             source: Some((self.doc.clone(), self.book.clone())),
             draft,

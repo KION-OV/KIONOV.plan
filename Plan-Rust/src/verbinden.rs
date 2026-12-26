@@ -506,7 +506,7 @@ impl Plan {
             cmd.second = fallback;
         }
         cmd.suggested_sides(&d);
-        self.join = Join {
+        *self.join = Join {
             open: true,
             cmd,
             second: true,
@@ -1407,7 +1407,7 @@ mod tests {
         p.open_join();
         assert!(p.join.open);
         assert!(p.doc.items.is_empty());
-        p.join = Join::default();
+        *p.join = Join::default();
         assert!(p.doc.items.is_empty());
         p.open_join();
         let j = std::mem::take(&mut p.join);
