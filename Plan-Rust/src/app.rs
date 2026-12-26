@@ -210,6 +210,7 @@ pub struct Plan {
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) abwasser: crate::abwasser::Fenster, // SAN-04
+    pub(crate) strangschema: Box<crate::strangschema::Editor>, // SAN-06
     pub(crate) tragwerkslauf: crate::tragwerkslauf::Fenster, // STR-10
     pub(crate) tragwerksagent: crate::agent::tragwerk::Tragwerksagent, // STR-17
     pub(crate) tragwerk: Box<crate::tragwerksbereich::Bereich>, // STR-12
@@ -421,6 +422,7 @@ impl Plan {
             luft: Default::default(),
             trinkwasser: Default::default(), // SAN-01
             abwasser: Default::default(), // SAN-04
+            strangschema: Default::default(), // SAN-06
             tragwerkslauf: Default::default(), // STR-10
             tragwerksagent: Default::default(), // STR-17
             tragwerk: Default::default(), // STR-12
@@ -1072,6 +1074,7 @@ impl Plan {
         self.luft = Default::default(); // LUE-03
         self.trinkwasser = Default::default(); // SAN-01
         self.abwasser = Default::default(); // SAN-04
+        self.strangschema = Default::default(); // SAN-06
         self.tragwerkslauf = Default::default(); // STR-10
         self.tragwerksagent = Default::default(); // STR-17
         self.tragwerk = Default::default(); // STR-12

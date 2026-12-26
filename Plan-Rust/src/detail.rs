@@ -553,6 +553,9 @@ pub struct Book {
     // SAN-04: Kennwerte zum Schmutzwassernetz mit Quellen.
     #[serde(default, skip_serializing_if = "crate::abwasser::Abwasser::is_empty")]
     pub(crate) abwasser: crate::abwasser::Abwasser,
+    // SAN-06: Medium, Kennzeichen und Nennweiten zum Strangschema.
+    #[serde(default, skip_serializing_if = "crate::strangschema::Strangschema::is_empty")]
+    pub(crate) strangschema: crate::strangschema::Strangschema,
     // REG-01: Regenspende, Abflussbeiwerte, Rinnen und Fallrohre.
     #[serde(default, skip_serializing_if = "crate::regenwasser::Entwaesserung::is_empty")]
     pub(crate) regenwasser: crate::regenwasser::Entwaesserung,
@@ -842,6 +845,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.lueftung.pruefe()?; // LUE-03
     book.trinkwasser.pruefe()?; // SAN-01
     book.abwasser.pruefe()?; // SAN-04
+    book.strangschema.pruefe()?; // SAN-06
     book.regenwasser.pruefe()?; // REG-01
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01

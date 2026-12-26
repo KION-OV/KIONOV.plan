@@ -161,6 +161,10 @@ impl Plan {
             if zeile(ui, "Dachentwässerung …", "", self.entwaesserung.open, false) && frei {
                 self.run_entry_action(Action::Entwaesserung);
             }
+            // SAN-06
+            if zeile(ui, "Strangschema …", "", self.strangschema.open, false) && frei {
+                self.run_entry_action(Action::Strangschema);
+            }
         }
     }
 }

@@ -124,6 +124,60 @@ impl Network {
     }
 }
 
+/// SAN-06: Synthetisches Beispiel zum Strangschema im Wohnhaus mit UG, EG und
+/// OG. Prüffall und Fensterprobe nutzen dasselbe Netz. Punkte und Strecken
+/// tragen feste Nummern, siehe Bericht `Test/SAN-06/Strangschema.md`.
+pub(crate) fn strangbeispiel(b: &Book) -> Result<Network, String> {
+    let mut g = Network::default();
+    for (s, nr, rolle, name, ix, x, y, z) in [
+        (Water, 1, Source, "Hausanschluss", 0, 7.4, 2.6, 1.6),
+        (Water, 1, Riser, "Fuß A", 0, 7.4, 1.6, 1.6),
+        (Water, 1, Riser, "Strang A EG", 1, 7.4, 1.6, 0.3),
+        (Water, 1, Riser, "Strang A OG", 2, 7.4, 1.6, 0.3),
+        (Water, 1, Riser, "Fuß B", 0, 10.4, 1.6, 1.6),
+        (Water, 1, Riser, "Strang B EG", 1, 10.4, 1.6, 0.3),
+        (Water, 1, Junction, "Verzug B", 1, 11.4, 1.6, 0.3),
+        (Water, 1, Riser, "Strang B OG", 2, 11.4, 1.6, 0.3),
+        (Water, 1, Tap, "Ausgussbecken", 0, 7.4, 0.8, 1.0),
+        (Water, 1, Tap, "Waschtisch EG", 1, 6.6, 1.6, 0.6),
+        (Water, 1, Tap, "WC EG", 1, 8.2, 1.6, 0.5),
+        (Water, 1, Tap, "Spüle", 1, 11.4, 0.8, 0.6),
+        (Water, 1, Tap, "Dusche", 2, 6.6, 1.6, 1.1),
+        (Water, 1, Tap, "Waschtisch OG", 2, 11.4, 0.8, 0.6),
+        (Water, 1, Tap, "Außenzapfstelle", 1, 8.9, 3.0, 0.5),
+        (Water, 2, Source, "Warmwasserbereiter", 0, 6.9, 2.6, 1.6),
+        (Water, 2, Riser, "Fuß W", 0, 6.9, 1.6, 1.6),
+        (Water, 2, Riser, "Strang W EG", 1, 6.9, 1.6, 0.3),
+        (Water, 2, Riser, "Strang W OG", 2, 6.9, 1.6, 0.3),
+        (Water, 2, Tap, "Waschtisch EG", 1, 6.6, 1.4, 0.6),
+        (Water, 2, Tap, "Dusche", 2, 6.6, 1.4, 1.1),
+        (Drain, 1, Source, "Kanal", 0, 12.4, 3.0, -0.8),
+        (Drain, 1, Riser, "Fuß S", 0, 8.0, 3.0, -0.7),
+        (Drain, 1, Riser, "Strang S EG", 1, 8.0, 3.0, 0.1),
+        (Drain, 1, Junction, "Verzug S", 1, 9.0, 3.0, 0.12),
+        (Drain, 1, Riser, "Strang S OG", 2, 9.0, 3.0, 0.1),
+        (Drain, 1, Open, "Lüftung über Dach", 2, 9.0, 3.0, 4.0),
+        (Drain, 1, Tap, "WC EG", 1, 8.0, 3.8, 0.2),
+        (Drain, 1, Tap, "WC OG", 2, 9.0, 3.8, 0.2),
+        (Drain, 1, Tap, "Bodenablauf UG", 0, 10.0, 3.6, -0.1),
+        (Drain, 1, Junction, "Zusammenfluss", 0, 10.0, 3.0, -0.75),
+    ] {
+        let id = g.add(s, nr, rolle, ix, b, Pt::new(x, y), z);
+        if let Some(n) = g.points.get_mut(&id) {
+            n.name = name.into();
+        }
+    }
+    let kalt = [(1, 2), (2, 3), (3, 4), (2, 5), (5, 6), (6, 7), (7, 8)];
+    let stellen = [(2, 9), (3, 10), (6, 11), (7, 12), (4, 13), (8, 14)];
+    let warm = [(16, 17), (17, 18), (18, 19), (18, 20), (19, 21)];
+    let kanal = [(22, 31), (31, 23), (23, 24), (24, 25), (25, 26), (26, 27)];
+    let gegenstaende = [(24, 28), (26, 29), (31, 30)];
+    for (x, y) in kalt.into_iter().chain(stellen).chain(warm).chain(kanal).chain(gegenstaende) {
+        g.connect(x, y, b)?;
+    }
+    g.validate()?;
+    Ok(g)
+}
 /// Synthetisches Netz der Prüffälle im Modell: Übergabe, zwei Abzweige und
 /// drei Entnahmestellen. Punkte 1 bis 6, Strecken 7 bis 11.
 #[cfg(test)]
@@ -189,6 +243,11 @@ impl Network {
     }
     pub(crate) fn probe_verbinden(&mut self, a: u32, b: u32, book: &Book) -> u32 {
         self.connect(a, b, book).unwrap()
+    }
+    /// Punkt im Grundriss und in der Höhe versetzen.
+    pub(crate) fn probe_versetzen(&mut self, id: u32, x: f64, y: f64, z: f64) {
+        let n = self.points.get_mut(&id).unwrap();
+        (n.p, n.z) = (Pt::new(x, y), z);
     }
     pub(crate) fn probe_entfernen(&mut self, id: u32) {
         self.detach(id);
