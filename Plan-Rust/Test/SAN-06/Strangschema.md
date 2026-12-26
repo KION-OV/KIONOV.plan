@@ -1,6 +1,6 @@
 # SAN-06 · Strangschema
 
-Stand vom 26. Dezember 2026. **Code, Tests und Prüfbilder liegen vor. Die unabhängige fachliche Gegenprobe steht aus.**
+Stand vom 26. Dezember 2026. **Code, Tests und Prüfbilder der ersten Fassung liegen vor. Die feste Leiste mit den Geschossnamen kam danach dazu, ihr Nachtest steht aus. Die unabhängige fachliche Gegenprobe fehlt.**
 
 ## Umfang
 
@@ -67,16 +67,27 @@ Die Tests in [`tests/agent.rs`](../../src/strangschema/tests/agent.rs) prüfen j
 
 ## Tests
 
-25 Tests gehören zum Strangschema und bestehen: 13 zu Ableitung, Zeichnung, Speichern und Ausgabe, 8 zur Bedienung ab Befehlssuche mit nachgestellten Klicks und Eingaben, ohne echtes Fenster, 4 zum Fachauftrag. Dazu kommt ein Test, der alle Haustechnikbilder der Fensterprobe herstellt.
+Zur ersten Fassung (Commit 27fc4cd) gehören 25 Tests zum Strangschema, alle bestanden: 13 zu Ableitung, Zeichnung, Speichern und Ausgabe, 8 zur Bedienung ab Befehlssuche mit nachgestellten Klicks und Eingaben, ohne echtes Fenster, 4 zum Fachauftrag. Dazu kommt ein Test, der alle Haustechnikbilder der Fensterprobe herstellt.
 
-Release-Lauf vom 26. Dezember 2026, ganze Testreihe: **2286 bestanden, 2 fehlgeschlagen, 70 übersprungen.** Die beiden Fehler liegen im Anschlussdetail (DET-03, DET-04), das dieses Paket nicht ändert:
+Release-Lauf der ersten Fassung vom 26. Dezember 2026, ganze Testreihe: **2286 bestanden, 2 fehlgeschlagen, 70 übersprungen.** Die beiden Fehler liegen im Anschlussdetail (DET-03, DET-04), das dieses Paket nicht ändert:
 
 - `anschlussdetail::agententest::beide_pakete_brauchen_eine_quelle_und_lassen_sich_zuruecknehmen`
 - `anschlussdetail::sprachtest::erzeugte_texte_haben_einen_eintrag_in_der_tabelle`
 
 Ein früherer Gesamtlauf am selben Tag meldete zusätzlich `ausgabetest::aufnahmen_pruefen_verwerfen_zuordnen_und_einzeln_zuruecknehmen`, weil im lokalen Mediendepot ein Pfad fehlte. Einzeln bestand der Test dreimal, im letzten Gesamtlauf ebenfalls. Die Ursache ist nicht geklärt.
 
+### Feste Leiste, noch nicht nachgetestet
+
+Beim seitlichen Rollen bleiben Name und Höhe der Geschosse in einer Leiste am linken Rand stehen. Ein Klick darauf wählt nichts, was darunter liegt. Dazu kamen zwei Tests, `geschosse_bleiben_beim_rollen_am_linken_rand` und `einpassen_zeigt_alle_straenge`, zusammen also 27.
+
+- Der Programmcode der Leiste ist übersetzt und lief einmal in der ganzen Testreihe: 2286 bestanden, 4 fehlgeschlagen, 70 übersprungen. Die 25 bisherigen Tests zum Strangschema bestanden dabei weiter.
+- Fehlgeschlagen sind die zwei Tests im Anschlussdetail und die beiden neuen. Diese erwarteten die Höhe +3,330 m nur einmal im ganzen Fenster, fanden sie aber zweimal. Als Ursache gilt der Projektbrowser, der dieselben Geschosse mit Höhen nennt.
+- Beide Tests zählen jetzt nur noch die Zeichenfläche. **In dieser Fassung sind sie weder übersetzt noch gelaufen.**
+- Von der Leiste gibt es noch kein Prüfbild.
+
 ## Prüfbild
+
+Die Beschreibung gilt für die erste Fassung ohne feste Leiste.
 
 Die Fensterprobe erzeugt „Strangschema“, „Strangschema-Veraltet“ und „Strangschema-Schmutzwasser“ im echten Fenster bei 1440, 1280, 1024 und 720 Punkten Breite. Angesehen wurden alle drei Ansichten bei 1440 sowie je eine bei 1280, 1024 und 720.
 
@@ -102,8 +113,8 @@ Die erste Fassung ließ die gewählte Strecke außerhalb des Ausschnitts liegen 
 - Regenwasser gehört zu REG-01 und fehlt im Schema.
 - Ein Verzug, an dem sich die Leitung in mehrere Stränge teilt, wird nicht zusammengefasst. Dort beginnen neue Stränge.
 - Ein eigenes Planblatt im Planbuch gibt es nicht, nur die SVG-Datei im Ausgabepaket.
-- Beim seitlichen Rollen laufen die Geschossnamen links aus dem Bild. Im schmalen Fenster ist nur ein Geschoss zugleich zu sehen.
-- „Einpassen“ ist durch keinen eigenen Test und kein Prüfbild belegt.
+- Nachtest und Prüfbild der festen Leiste stehen aus, ebenso der erste bestandene Lauf des Tests zu „Einpassen“.
+- Im schmalen Fenster ist nur ein Geschoss zugleich zu sehen.
 - Oberfläche und Ausgabe gibt es nur auf Deutsch.
 - Ein echtes Sprachmodell hat den Fachauftrag noch nicht ausgeführt.
 
