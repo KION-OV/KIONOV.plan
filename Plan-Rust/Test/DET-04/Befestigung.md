@@ -4,7 +4,7 @@ Stand 26. Dezember 2026 · Paket DET-04 · Voraussetzung DET-02 und DET-03
 
 **Prüfstand:** Übersetzt. 26 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Darin zählen die Bedientests des gemeinsamen Fensters mit. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
-**Nachtrag vom 26. Dezember 2026, noch nicht getestet:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind umgesetzt. Programm und Tests lassen sich kompilieren (`cargo check`). Testläufe und Bildschirmprüfung stehen für diesen Nachtrag aus. Die Ergebnisse oben gelten für den Stand davor.
+**Nachtrag vom 26. Dezember 2026, getestet:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind umgesetzt. Im Release-Lauf bestanden alle 58 Tests aus `anschlussdetail` und 2263 Tests im Hauptprogramm, 70 übersprungen, kein Fehler. Was der erste Lauf gezeigt hat, steht im Bericht zu [DET-03](../DET-03/Abdichtung.md#tests-zum-nachtrag). Die Bildschirmprüfung steht für diesen Nachtrag aus.
 
 ## Umfang
 
@@ -108,7 +108,7 @@ Alle Beispiele sind synthetisch. Tiefen zählen ab fertiger Außenfläche, Höhe
 | `bedienung_uebernimmt_nur_das_gezeigte_paket` | Echte Klicks, Tastatur, Strg+Z |
 | `bedienung_gibt_nur_mit_namen_frei` | Echte Klicks |
 
-Die Tests zum Nachtrag gelten für beide Pakete und sind noch nicht ausgeführt. Sie stehen im Bericht zu [DET-03](../DET-03/Abdichtung.md#tests-zum-nachtrag-noch-nicht-ausgeführt).
+Die Tests zum Nachtrag gelten für beide Pakete und bestehen. Sie stehen im Bericht zu [DET-03](../DET-03/Abdichtung.md#tests-zum-nachtrag). Zur Befestigung prüfen sie jetzt auch, dass die Vorschau die fehlenden Angaben im Wortlaut nennt, wenn die Zahl der offenen Punkte gleich bleibt.
 
 ## Änderungen an gemeinsamen Dateien
 
@@ -129,6 +129,5 @@ Ursprünglich keine. Den Nachtrag führt der Bericht zu DET-03 auf. Das Paket nu
 ## Offene Punkte
 
 - Fenster und Planblatt am Bild prüfen, besonders Kasten, Wartungsraum und Nummern bei 1:20 und 1:10.
-- Alle Tests zum Nachtrag ausführen.
 - Fachbegriffe in Italienisch, Englisch und Französisch durch Fachleute mit der jeweiligen Sprache durchsehen.
 - Fachliche Durchsicht durch eine Person aus Fensterbau oder Tragwerksplanung.
