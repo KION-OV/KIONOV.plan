@@ -164,7 +164,7 @@ pub(crate) fn schnitt(k: &Kopf, a: Pt, b: Pt) -> Vec<(f64, f64, f64, f64, f64)> 
 }
 
 /// Konvexes Stück ohne einen konvexen Bereich.
-fn ohne(p: Vec<Pt>, bereich: &[Pt]) -> Vec<Vec<Pt>> {
+pub(crate) fn ohne(p: Vec<Pt>, bereich: &[Pt]) -> Vec<Vec<Pt>> {
     let mut out = Vec::new();
     let mut rest = p;
     for f in halbebenen(bereich) {
@@ -179,14 +179,14 @@ fn ohne(p: Vec<Pt>, bereich: &[Pt]) -> Vec<Vec<Pt>> {
     }
     out
 }
-fn und(mut p: Vec<Pt>, bereich: &[Pt]) -> Vec<Pt> {
+pub(crate) fn und(mut p: Vec<Pt>, bereich: &[Pt]) -> Vec<Pt> {
     for f in halbebenen(bereich) {
         p = clip(&p, f);
     }
     if signed(&p).abs() > REST { p } else { Vec::new() }
 }
 /// Konvexe Teile eines beliebigen Umrisses.
-fn konvexe(ring: &[Pt]) -> Vec<Vec<Pt>> {
+pub(crate) fn konvexe(ring: &[Pt]) -> Vec<Vec<Pt>> {
     let ring = ccw(ring.to_vec());
     if konvex(&ring) {
         vec![ring]

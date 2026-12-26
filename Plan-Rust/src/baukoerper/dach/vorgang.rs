@@ -309,6 +309,9 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             let alt = finden(b, &dach)?.flaechen.clone();
             b.volumes.bodies.retain(|v| !alt.contains(&v.id));
             fit(b).retain(|d| d.id != dach);
+            if let Some(f) = &mut b.volumes.fit {
+                f.gruendaecher.retain(|g| g.dach != dach); // BIM-23
+            }
             if b.volumes.fit.as_deref().is_some_and(|f| *f == Default::default()) {
                 b.volumes.fit = None;
             }

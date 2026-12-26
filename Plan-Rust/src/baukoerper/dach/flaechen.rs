@@ -16,11 +16,11 @@ fn cross(a: Pt, b: Pt) -> f64 {
 fn dot(a: Pt, b: Pt) -> f64 {
     a.x * b.x + a.y * b.y
 }
-pub(super) fn signed(p: &[Pt]) -> f64 {
+pub(crate) fn signed(p: &[Pt]) -> f64 {
     let n = p.len();
     (0..n).map(|i| cross(p[i], p[(i + 1) % n])).sum::<f64>() * 0.5
 }
-pub(super) fn ccw(mut p: Vec<Pt>) -> Vec<Pt> {
+pub(crate) fn ccw(mut p: Vec<Pt>) -> Vec<Pt> {
     if signed(&p) < 0. {
         p.reverse()
     }

@@ -58,6 +58,14 @@ fn stand(daten: &impl Serialize) -> String {
     pruefsumme(daten)[..16].to_string()
 }
 
+/// Prüfsumme der Dächer, mit Begrünung auch über deren Angaben.
+fn dachstand(b: &Book) -> String {
+    match crate::gruendach::alle(b) {
+        [] => stand(&daecher(b)),
+        gruen => stand(&(daecher(b), gruen)),
+    }
+}
+
 /// Rechenmodell aus dem ermittelten Netz und den belegten Eingaben.
 pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
     if n.teilflaechen.is_empty() {
@@ -67,7 +75,7 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
     let index = b.meta.revision.trim();
     let mut r = Rechenmodell {
         fachmodell: Some(Herkunft {
-            objekt: format!("Dachmodell {}", stand(&daecher(b))),
+            objekt: format!("Dachmodell {}", dachstand(b)),
             stand: format!(
                 "Planindex {} · Eingaberevision {}",
                 if index.is_empty() { "offen" } else { index },
@@ -124,6 +132,9 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
         }
     }
     let mut je_ablauf: Vec<Vec<String>> = vec![Vec::new(); n.ablaeufe.len()];
+    // BIM-23: Begrünung und Kies je Anteil, mit eigenen Beiwerten.
+    let gruen = begruenung::Daecher::neu(b)?;
+    let mut gruen_je_ablauf = je_ablauf.clone();
     for x in &n.anteile {
         let t = &n.teilflaechen[x.flaeche];
         let a = &n.ablaeufe[x.ablauf];
@@ -145,6 +156,8 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
             ),
         );
         je_dach.entry(t.dach.clone()).or_default().push(key.clone());
+        let rest = key.trim_start_matches("flaeche/");
+        gruen_je_ablauf[x.ablauf].extend(gruen.eingaben(&mut r, rest, t, x));
         je_ablauf[x.ablauf].push(key);
     }
     for (dach, eingaben) in je_dach {
@@ -174,6 +187,10 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
             &[("grund", "m²")],
         );
         let mut eingaben = je_ablauf[i].clone();
+        let eigene = &mut gruen_je_ablauf[i];
+        eigene.sort();
+        eigene.dedup();
+        eingaben.append(eigene);
         eingaben.extend(oben.iter().map(|f| format!("wirksam-fallrohr/{f}.wirksam")));
         let beiwert = format!("beiwert/{}", a.dach);
         if !je_ablauf[i].is_empty() && r.eingaben.contains_key(&beiwert) {
@@ -261,10 +278,17 @@ fn wirksam(w: &Werte) -> R<Ausgabe> {
     for k in w.schluessel() {
         if let Some(rest) = k.strip_prefix("flaeche/") {
             let dach = rest.split('/').next().unwrap_or_default();
-            let c = w
-                .optional(&format!("beiwert/{dach}"), "1")?
-                .ok_or("Der Abflussbeiwert des Dachs fehlt. Wert mit Quelle eintragen.")?;
-            let a = w.get(k, "m²")? * c;
+            let gesamt = w.get(k, "m²")?;
+            // BIM-23: Begrünung und Kies bringen eigene Beiwerte mit. Der
+            // Beiwert des Dachs gilt für die übrige Fläche.
+            let (belegt, frei) = begruenung::wirksam(w, rest, gesamt)?;
+            let mut a = belegt;
+            if frei != 0. || gesamt == 0. {
+                let c = w
+                    .optional(&format!("beiwert/{dach}"), "1")?
+                    .ok_or("Der Abflussbeiwert des Dachs fehlt. Wert mit Quelle eintragen.")?;
+                a += frei * c;
+            }
             out.zwischenwert(k, a, "m²");
             summe += a;
         } else if k.starts_with("wirksam-fallrohr/") {

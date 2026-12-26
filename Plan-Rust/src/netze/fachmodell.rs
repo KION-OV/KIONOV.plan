@@ -119,7 +119,9 @@ impl Network {
     }
     pub(crate) fn delivery(&self, d: &Doc, b: &Book) -> Result<ausgabe::Files, String> {
         if self.points.is_empty() {
-            return Ok(crate::regenwasser::dateien(b)); // REG-02, auch ohne Leitungsnetz
+            let mut files = crate::regenwasser::dateien(b); // REG-02, auch ohne Leitungsnetz
+            files.extend(crate::gruendach::dateien(b)); // BIM-23
+            return Ok(files);
         }
         let products = self.products(d, b)?;
         let q = self.analyze(d, b);
@@ -234,6 +236,7 @@ impl Network {
         files.extend(crate::abwasser::dateien(d, b)); // SAN-04
         files.extend(crate::strangschema::dateien(d, b)); // SAN-06
         files.extend(crate::regenwasser::dateien(b)); // REG-02
+        files.extend(crate::gruendach::dateien(b)); // BIM-23
         Ok(files)
     }
 }

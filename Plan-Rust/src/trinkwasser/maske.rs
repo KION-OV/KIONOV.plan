@@ -113,6 +113,13 @@ impl Maske {
         self.fehler = None;
     }
 
+    /// BIM-23: Bietet die unterste vollständige Quelle dieser Maske als
+    /// „Letzte Quelle“ an. Für Masken ohne „Vormerken“.
+    pub fn quelle_merken(&mut self, form: &Form) {
+        let texte = form.felder.iter().filter_map(|f| self.texte.werte.get(f.key));
+        self.letzte = texte.rev().find_map(|w| w.quelle.quelle("Quelle").ok());
+    }
+
     /// Eingaben als geprüfter Block. Leere Felder ohne Quelle bleiben offen.
     pub fn block(&self, form: &Form) -> R<Block> {
         let mut out = Block::default();

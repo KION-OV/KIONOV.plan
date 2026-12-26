@@ -189,6 +189,7 @@ impl Plan {
             || self.regeln.open // EUR-03
             || self.entwaesserung.open // REG-01
             || self.strangschema.open // SAN-06
+            || self.gruendach.open // BIM-23
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -668,6 +669,7 @@ impl Plan {
         self.regeln_ui(c); // EUR-03
         self.entwaesserung_ui(c); // REG-01
         self.strangschema_ui(c); // SAN-06
+        self.gruendach_ui(c); // BIM-23
         if self.costs.open {
             self.costs_ui(c)
         }
