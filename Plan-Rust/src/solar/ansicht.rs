@@ -7,7 +7,7 @@ use crate::app::{sem, Plan, INK, RED, WHITE};
 use crate::baukoerper::dach::wand;
 use crate::detail::Book;
 use crate::kern::Pt;
-use eframe::egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Shape, Stroke};
+use eframe::egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 use std::rc::Rc;
 
 /// Abstand der Module von der Dachhaut in 3D. Nur Darstellung, die Höhe der
@@ -63,9 +63,20 @@ pub(super) fn malen(p: &Painter, f: &Feldstand, scale: f32, b: Betonung, map: im
             p.add(Shape::closed_line(e, Stroke::new(1_f32, INK)));
         }
     }
-    // Die Beschriftung braucht Platz.
+    if let Some((r, g, farbe)) = schild(p, f, scale, map) {
+        p.rect_filled(r, 2, WHITE.gamma_multiply(0.9));
+        p.galley(r.min + vec2(4., 1.), g, farbe);
+    }
+}
+/// Beschriftung über einem Feld. Im kleinen Maßstab fehlt der Platz dafür.
+fn schild(
+    p: &Painter,
+    f: &Feldstand,
+    scale: f32,
+    map: impl Fn(Pt) -> Pos2,
+) -> Option<(Rect, std::sync::Arc<eframe::egui::Galley>, Color32)> {
     if scale < 14. || f.plaetze.is_empty() {
-        return;
+        return None;
     }
     let mut text = format!("{} · {} × {}", f.name, f.anzahl, f.art.kurz());
     if f.ungueltig() > 0 {
@@ -76,8 +87,7 @@ pub(super) fn malen(p: &Painter, f: &Feldstand, scale: f32, b: Betonung, map: im
     let (min, max) = rahmen(f.plaetze.iter().flat_map(|x| x.ecken));
     let (a, z) = (map(min), map(max));
     let r = Align2::CENTER_BOTTOM.anchor_size(pos2((a.x + z.x) * 0.5, a.y - 4.), g.size());
-    p.rect_filled(r.expand2(vec2(4., 1.)), 2, WHITE.gamma_multiply(0.9));
-    p.galley(r.min, g, farbe);
+    Some((r.expand2(vec2(4., 1.)), g, farbe))
 }
 
 /// Umschließendes Rechteck im Grundriss.
@@ -103,6 +113,16 @@ impl Plan {
                 a
             }
         }
+    }
+    /// Beschriftungen der Modulfelder, damit Raumschilder ausweichen.
+    pub(crate) fn solar_schilder(&self, p: &Painter, o: Pos2, scale: f32) -> Vec<Rect> {
+        if self.book.solar.felder.is_empty() {
+            return Vec::new();
+        }
+        let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
+        let stand = self.solar_stand();
+        let hier = stand.felder.iter().filter(|f| f.ebene == Some(self.book.index()));
+        hier.filter_map(|f| schild(p, f, scale, map)).map(|x| x.0).collect()
     }
     /// Module in der Dachaufsicht des aktiven Geschosses.
     pub(crate) fn solar_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {

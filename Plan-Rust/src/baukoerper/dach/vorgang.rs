@@ -155,6 +155,24 @@ fn erzeugen(b: &mut Book, id: &str) -> R<()> {
     let neu = d.koerper()?;
     let alt = &d.flaechen;
     let pos = b.volumes.bodies.iter().position(|v| alt.contains(&v.id)).unwrap_or(b.volumes.bodies.len());
+    let mitten: Vec<(String, Pt)> = b
+        .volumes
+        .bodies
+        .iter()
+        .filter(|v| alt.contains(&v.id) && !v.ring.is_empty())
+        .map(|v| {
+            let summe = v.ring.iter().fold(Pt::default(), |s, q| s + *q);
+            (v.id.clone(), summe * (1. / v.ring.len() as f64))
+        })
+        .collect();
+    // Ändert sich die Zahl der Flächen, folgt ein Wandanschluss der Fläche an
+    // derselben Stelle und nicht ihrer Nummer.
+    for h in b.volumes.forms.0.values_mut().filter_map(|f| f.head.as_mut()) {
+        let Some((_, m)) = mitten.iter().find(|(id, _)| *id == h.roof) else { continue };
+        if let Some(v) = neu.iter().find(|v| flaechen::innen(&v.ring, *m)) {
+            h.roof = v.id.clone();
+        }
+    }
     b.volumes.bodies.retain(|v| !alt.contains(&v.id));
     let ids: Vec<String> = neu.iter().map(|v| v.id.clone()).collect();
     let pos = pos.min(b.volumes.bodies.len());

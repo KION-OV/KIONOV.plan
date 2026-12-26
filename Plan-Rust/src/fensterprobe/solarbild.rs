@@ -90,8 +90,8 @@ fn gaube(p: &mut Plan, dach: &str, mitte: f64) {
 }
 fn satteldach(p: &mut Plan) -> String {
     let d = haus(p, false);
-    // Neben der Traufflucht des Anbaus, dort ist die Westfläche geteilt.
-    gaube(p, &d, 5.5);
+    // Über der Traufflucht des Anbaus, die Westfläche geht dort durch.
+    gaube(p, &d, 6.);
     let parallel = Aufstellung::Dachparallel {};
     p.solar_setzen(&[feld("west", "Feld West", &d, WEST, "pv", parallel)]).expect("PV");
     p.solar_setzen(&[feld("anbau", "Kollektoren", &d, ANBAU, "st", parallel)]).expect("ST");
@@ -164,6 +164,45 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
 mod tests {
     use super::*;
     use eframe::egui::Context;
+
+    /// Texte mit ihrem Rechteck in der Reihenfolge des Zeichnens.
+    fn texte(c: &Context, p: &mut Plan) -> Vec<(String, eframe::egui::Rect)> {
+        use eframe::egui::{Pos2, RawInput, Rect, Shape};
+        let schirm = Some(Rect::from_min_size(Pos2::ZERO, eframe::egui::vec2(1440., 900.)));
+        let mut out = Vec::new();
+        for _ in 0..4 {
+            let bild = c.run(RawInput { screen_rect: schirm, ..Default::default() }, |c| {
+                p.ui(c);
+            });
+            out = bild
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    Shape::Text(t) => Some((t.galley.text().to_string(), Rect::from_min_size(t.pos, t.galley.size()))),
+                    _ => None,
+                })
+                .collect();
+        }
+        out
+    }
+
+    /// Im Grundriss weichen die Raumschilder den Beschriftungen der Felder aus.
+    #[test]
+    fn raumschilder_verdecken_keine_modulfelder() {
+        let c = Context::default();
+        let mut p = Box::new(Plan::new(&c));
+        p.entry.open = false;
+        p.konto.ohne_ki();
+        screen(&mut p, 5);
+        let t = texte(&c, &mut p);
+        for name in ["Feld West", "Kollektoren"] {
+            let feld = t.iter().find(|x| x.0.starts_with(name)).expect(name).1;
+            for (text, r) in t.iter().filter(|x| x.0.starts_with("R 0") || x.0.ends_with(" m²")) {
+                assert!(!r.intersects(feld), "{text} verdeckt {name}: {r:?} {feld:?}");
+            }
+        }
+        assert_eq!(t.iter().filter(|x| x.0.starts_with("R 0")).count(), 5);
+    }
 
     #[test]
     fn jedes_solarbild_laesst_sich_herstellen() {

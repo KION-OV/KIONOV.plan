@@ -454,6 +454,13 @@ Die Versionsnummer ist ein Ziel. Freigabe erst, wenn der konkret unterstützte M
 
 ## Arbeitsjournal
 
+### 26. Dezember 2026 · BIM-13, BIM-22 und BIM-23 · Vier Mängel am Dach behoben
+
+- **Gaube** · Gauben lassen sich auch auf Höhe der Anbautraufe setzen. Eine [Dachfläche](Test/BIM-13/Dach.md) wird nur noch geteilt, wo ein Anbau sie berührt. Wandanschlüsse in vorhandenen Projekten folgen ihrer Fläche.
+- **Beschriftung** · Raumschilder weichen [Modulfeldern](Test/BIM-22/Solaranlage.md) und Abläufen aus. Die Namen der Abläufe stehen in der Dachaufsicht auf hellem Grund, auch über dem [Gründach](Test/BIM-23/Gruendach.md).
+- **Solaranlage** · Der Hinweis auf rote Module erscheint nur, wenn es welche gibt.
+- **Prüfung** · Release-Lauf: 2.382 Tests bestanden, keiner gescheitert, 71 übersprungen. Dach, Solaranlage und Gründach bei 1440 px neu aufgenommen und angesehen. Der Praxistest steht aus.
+
 ### 26. Dezember 2026 · BIM-22, BIM-23, ELT-09, SAN-06 und LAND-02 · Dachnutzung, Schemata und Gelände
 
 - **Solaranlage** · [Modulfelder](Test/BIM-22/Solaranlage.md) liegen dachparallel oder aufgeständert auf den Dachflächen und halten Ränder, Gauben und Abläufe frei. Ändert sich das Dach, zeigt das Feld sofort, welche Module nicht mehr passen.

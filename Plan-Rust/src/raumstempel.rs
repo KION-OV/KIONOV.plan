@@ -148,12 +148,14 @@ fn placement(room: &Raum, v: View, viewport: Rect, size: Vec2, avoid: &[Rect]) -
     best
 }
 
-pub fn labels(p: &Painter, rooms: &[Raum], doc: &Doc, book: &Book, o: Pos2, scale: f32) {
+/// Raumschilder. `belegt` sind Schilder anderer Ebenen, denen sie ausweichen.
+pub fn labels(p: &Painter, rooms: &[Raum], doc: &Doc, book: &Book, o: Pos2, scale: f32, belegt: &[Rect]) {
     if rooms.is_empty() || !scale.is_finite() || scale <= 0. {
         return;
     }
     let v = View { o, scale };
     let mut avoid = reserved(doc, v);
+    avoid.extend(belegt.iter().map(|r| r.expand(3.)));
     avoid.retain(|r| r.intersects(p.clip_rect()));
     // Die App verwendet Inter Semibold für Schaltflächen.
     let mut font = p

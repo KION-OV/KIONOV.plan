@@ -216,6 +216,20 @@ fn verschobene_gaube_wird_gemeldet_und_neu_belegt() {
     assert_eq!(t.solar().felder[0].plaetze.len(), 6);
 }
 
+/// Die Fußzeile nennt rote Module nur, wenn es welche gibt.
+#[test]
+fn fusszeile_passt_zum_stand_der_module() {
+    let mut p = mit_anlage();
+    p.dach_setzen(Aenderung::Gaube { dach: "sattel".into(), gaube: gaube(2.) }).unwrap();
+    for (p, text) in [
+        (nur_dach(), "Klick wählt eine Dachfläche."),
+        (mit_anlage(), "Klick wählt Dachfläche oder Modul."),
+        (p, "Rote Module passen nicht mehr. Klick wählt Dachfläche oder Modul."),
+    ] {
+        Tisch::neu(GROSS, p).finden(text);
+    }
+}
+
 #[test]
 fn einzelne_module_weglassen() {
     let mut t = Tisch::neu(GROSS, mit_anlage());
