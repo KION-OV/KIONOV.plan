@@ -21,7 +21,13 @@ pub(super) fn eigenschaften(e: &mut Editor, ui: &mut Ui) -> Folge {
         Auswahl::Verteiler(id) if e.ansicht == Ansicht::Bemessung => {
             super::nachweisansicht::verteiler(e, ui, id)
         }
+        Auswahl::Verteiler(id) if e.ansicht == Ansicht::Stromlauf => {
+            super::stromlaufansicht::verteiler(e, ui, id)
+        }
         Auswahl::Verteiler(id) => verteiler(e, ui, id),
+        Auswahl::Kreis(nr) if e.ansicht == Ansicht::Stromlauf => {
+            super::stromlaufansicht::kreis(e, ui, nr)
+        }
         Auswahl::Kreis(nr) if e.ansicht == Ansicht::Bemessung => {
             super::nachweisansicht::kreis(e, ui, nr)
         }
@@ -49,6 +55,9 @@ fn anlegen(e: &Editor, ui: &mut Ui) -> Folge {
             einspeisung: None,
         });
         folge.danach = Some(Auswahl::Verteiler(id));
+    }
+    if e.ansicht == Ansicht::Stromlauf {
+        super::stromlaufansicht::uebersicht(e, ui, &mut folge);
     }
     folge
 }

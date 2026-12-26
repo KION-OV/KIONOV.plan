@@ -124,6 +124,43 @@ pub(crate) enum Vorgang {
         #[serde(default)]
         beleg: Option<Beleg>,
     },
+    /// ELT-09: Stromkreis an einen anderen Verteiler legen. Geräte und Klemmen
+    /// des bisherigen Verteilers gelten dort nicht mehr.
+    VerteilerWechseln {
+        kreis: u16,
+        verteiler: u32,
+    },
+    /// Fehlerstrom-Schutzgerät eines Verteilers. Ohne Angabe wird es entfernt.
+    FehlerstromschutzSetzen {
+        verteiler: u32,
+        geraet: u16,
+        #[serde(default)]
+        angabe: Option<Angabe>,
+    },
+    /// Stromkreise an ein Gerät ihres Verteilers legen oder davon lösen.
+    FehlerstromschutzZuordnen {
+        kreise: Vec<u16>,
+        #[serde(default)]
+        geraet: Option<u16>,
+    },
+    /// Nächste freie Klemmen für alle Leiter ohne Klemme. Ob N und PE geklemmt
+    /// werden, ist eine ausdrückliche Angabe.
+    KlemmenVergeben {
+        kreise: Vec<u16>,
+        leiste: u16,
+        neutralleiter: bool,
+        schutzleiter: bool,
+    },
+    /// Klemmen von Hand. Ohne Nummern werden sie zurückgenommen.
+    KlemmenSetzen {
+        kreis: u16,
+        leiste: u16,
+        #[serde(default)]
+        nummern: BTreeMap<Leiter, u16>,
+    },
+    /// Prüfsummen des heutigen Stromlaufplans merken. Jede spätere Abweichung
+    /// kennzeichnet ihn als veraltet. Keine Freigabe.
+    PlanFesthalten {},
 }
 
 fn anteil(b: &Option<Beleg>) -> String {
@@ -174,6 +211,9 @@ impl Vorgang {
                         einspeisung: *einspeisung,
                         gleichzeitigkeit: bisher.and_then(|v| v.gleichzeitigkeit.clone()),
                         bemessung: bisher.map(|v| v.bemessung.clone()).unwrap_or_default(),
+                        fehlerstromschutz: bisher
+                            .map(|v| v.fehlerstromschutz.clone())
+                            .unwrap_or_default(),
                     },
                 );
                 format!("Verteiler {}", name.trim())
@@ -212,10 +252,18 @@ impl Vorgang {
                         gleichzeitigkeit: bisher.and_then(|k| k.gleichzeitigkeit.clone()),
                         leitung: bisher.map(|k| k.leitung.clone()).unwrap_or_default(),
                         bemessung: bisher.map(|k| k.bemessung.clone()).unwrap_or_default(),
+                        fehlerstromgeraet: bisher.and_then(|k| k.fehlerstromgeraet),
+                        klemmen: bisher.map(|k| k.klemmen.clone()).unwrap_or_default(),
                     },
                 );
+                let folge = match bisher {
+                    Some(b) if alt.verteiler.contains_key(verteiler) => {
+                        neu.kreis_nachfuehren(*kreis, b)?
+                    }
+                    _ => String::new(),
+                };
                 format!(
-                    "{} {} · {}",
+                    "{} {} · {}{folge}",
                     kreisname(*kreis),
                     name.trim(),
                     phase.map_or("Phase offen", Phase::titel)
@@ -392,8 +440,20 @@ impl Vorgang {
                 )
             }
             Self::OrganSetzen { stelle, angabe } => {
+                // Der Bemessungsfehlerstrom eines gemeinsamen Geräts gehört
+                // nicht zu diesem Organ (ELT-09).
+                let gemeinsam = match stelle {
+                    Stelle::Kreis(nr) => alt.kreis(*nr)?.fehlerstromgeraet.is_some(),
+                    Stelle::Verteiler(_) => false,
+                };
                 let (b, wo) = neu.bemessung_mut(*stelle)?;
-                let folge = if b.organ_setzen(angabe.clone()) {
+                let fehlerstrom = gemeinsam
+                    .then(|| b.kennwerte.remove(&Kennwert::Fehlerstrom))
+                    .flatten();
+                let verworfen = b.organ_setzen(angabe.clone());
+                b.kennwerte
+                    .extend(fehlerstrom.map(|f| (Kennwert::Fehlerstrom, f)));
+                let folge = if verworfen {
                     ". Die Gerätedaten des bisherigen Organs wurden zurückgenommen"
                 } else {
                     ""
@@ -426,6 +486,65 @@ impl Vorgang {
                     |b| format!("{} A aus {}", unveraendert(b.wert), b.text()),
                 );
                 format!("{wo} · Selektivitätsgrenze {text}")
+            }
+            Self::VerteilerWechseln { kreis, verteiler } => {
+                let k = alt.kreis(*kreis)?;
+                let v = alt
+                    .verteiler
+                    .get(verteiler)
+                    .ok_or_else(|| format!("Verteiler {verteiler} gibt es nicht."))?;
+                if k.verteiler == *verteiler {
+                    return Err(format!(
+                        "{} liegt bereits an „{}“.",
+                        kreisname(*kreis),
+                        v.name
+                    ));
+                }
+                // Dieselbe Operation wie das Ändern des Stromkreises.
+                let (stand, text) = Self::KreisSetzen {
+                    kreis: *kreis,
+                    name: k.name.clone(),
+                    verteiler: *verteiler,
+                    phase: k.phase,
+                }
+                .anwenden(alt, m)?;
+                return Ok((stand, format!("An „{}“ gelegt: {text}", v.name)));
+            }
+            Self::FehlerstromschutzSetzen {
+                verteiler,
+                geraet,
+                angabe,
+            } => neu.fehlerstromschutz_setzen(*verteiler, *geraet, angabe)?,
+            Self::FehlerstromschutzZuordnen { kreise, geraet } => {
+                neu.fehlerstromschutz_zuordnen(kreise, *geraet)?
+            }
+            Self::KlemmenVergeben {
+                kreise,
+                leiste,
+                neutralleiter,
+                schutzleiter,
+            } => neu.klemmen_vergeben(kreise, *leiste, *neutralleiter, *schutzleiter)?,
+            Self::KlemmenSetzen {
+                kreis,
+                leiste,
+                nummern,
+            } => neu.klemmen_setzen(*kreis, *leiste, nummern)?,
+            Self::PlanFesthalten {} => {
+                let plan = stromlauf::Stromlaufplan::neu(alt, m)?;
+                if let Some(b) = plan.widersprueche().next() {
+                    return Err(format!("Zuerst den Widerspruch klären: {}", b.text));
+                }
+                let stand = plan.stand(m);
+                let text = format!(
+                    "Stromlaufplan mit Stand {} festgehalten, {} offene Punkte",
+                    stand.stand,
+                    plan.befunde.len()
+                );
+                if alt.planstand.as_ref() == Some(&stand) {
+                    return Err("Dieser Stand ist bereits festgehalten.".into());
+                }
+                neu.planstand = Some(stand);
+                text
             }
         };
         if neu == *alt {
@@ -604,6 +723,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                 einspeisung: None,
                 gleichzeitigkeit: None,
                 bemessung: Bemessung::default(),
+                fehlerstromschutz: BTreeMap::new(),
             },
         );
     }
@@ -642,6 +762,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                             einspeisung: None,
                             gleichzeitigkeit: None,
                             bemessung: Bemessung::default(),
+                            fehlerstromschutz: BTreeMap::new(),
                         },
                     );
                     1
@@ -661,6 +782,8 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
                     gleichzeitigkeit: None,
                     leitung: Leitung::default(),
                     bemessung: Bemessung::default(),
+                    fehlerstromgeraet: None,
+                    klemmen: Klemmen::default(),
                 },
             );
         }

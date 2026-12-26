@@ -219,6 +219,82 @@ pub(super) fn stromkreise(p: &mut Plan) {
     p.elektro_vorschlag(&json).expect("Stromkreise");
     p.elektro.leitungen_zeigen(1);
 }
+/// ELT-09: Haupt- und Unterverteiler. E-01 und E-02 teilen sich FB1, E-03 hat
+/// kein Schutzorgan, E-02 und E-04 belegen dieselbe Klemme.
+pub(super) fn stromlaufplan(p: &mut Plan) {
+    use elektro::{Angabe, Beleg, Kennwert, Leiter, Phase, Stelle, Vorgang};
+    stromkreise(p);
+    let angabe = |text: &str| {
+        Some(Angabe {
+            text: text.into(),
+            quelle: QUELLE.into(),
+            stand: STAND.into(),
+        })
+    };
+    let beleg = |wert: f64| {
+        Some(Beleg {
+            wert,
+            quelle: QUELLE.into(),
+            stand: STAND.into(),
+        })
+    };
+    let mut liste = vec![
+        Vorgang::VerteilerSetzen {
+            verteiler: 2,
+            name: "Nebengebäude".into(),
+            netzpunkt: None,
+            einspeisung: Some(1),
+        },
+        Vorgang::KreisSetzen {
+            kreis: 4,
+            name: "Werkstatt".into(),
+            verteiler: 1,
+            phase: Some(Phase::Drehstrom),
+        },
+        Vorgang::FehlerstromschutzSetzen {
+            verteiler: 1,
+            geraet: 1,
+            angabe: angabe("Prüfgerät FI vierpolig"),
+        },
+        Vorgang::FehlerstromschutzZuordnen {
+            kreise: vec![1, 2],
+            geraet: Some(1),
+        },
+        Vorgang::KlemmenVergeben {
+            kreise: vec![1, 2, 3, 4],
+            leiste: 1,
+            neutralleiter: true,
+            schutzleiter: true,
+        },
+        Vorgang::KlemmenSetzen {
+            kreis: 4,
+            leiste: 1,
+            nummern: [(Leiter::L1, 4), (Leiter::L2, 11), (Leiter::L3, 12)].into(),
+        },
+    ];
+    for kreis in [1, 2, 4] {
+        liste.push(Vorgang::OrganSetzen {
+            stelle: Stelle::Kreis(kreis),
+            angabe: angabe("Prüfgerät LS"),
+        });
+        for (kennwert, wert) in [(Kennwert::Nennstrom, 10.), (Kennwert::Fehlerstrom, 30.)] {
+            // Der Kreis ohne Fehlerstrom-Schutzgerät nennt auch keinen Wert.
+            if kennwert == Kennwert::Nennstrom || kreis < 4 {
+                liste.push(Vorgang::KreisKennwert {
+                    kreis,
+                    kennwert,
+                    beleg: beleg(wert),
+                });
+            }
+        }
+        liste.push(Vorgang::QuerschnittSetzen {
+            kreis,
+            beleg: beleg(1.5),
+        });
+    }
+    let json = serde_json::to_string(&liste).expect("Vorgänge");
+    p.elektro_vorschlag(&json).expect("Stromlaufplan");
+}
 /// Eine belegte Wand, alle übrigen Bauteile ungeklärt.
 fn tragangaben(p: &mut Plan) {
     let wand = p.doc.items.iter().find(|i| i.kind == Kind::Wall);

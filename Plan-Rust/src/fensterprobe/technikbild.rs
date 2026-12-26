@@ -3,7 +3,7 @@
 use super::fachbild;
 use crate::{app::Plan, einstieg::Action, kern::Kind};
 
-pub(super) const NAMEN: [&str; 14] = [
+pub(super) const NAMEN: [&str; 17] = [
     "Kanalverlust",
     "Lueftungsgeraet",
     "Luftabgleich",
@@ -18,6 +18,9 @@ pub(super) const NAMEN: [&str; 14] = [
     "Abschottungen",
     "Anschluss-Abdichtung",
     "Anschluss-Befestigung",
+    "Stromlaufplan",
+    "Stromlaufplan-Lesbar",
+    "Klemmenliste",
 ];
 
 /// Schließt auch die Fenster, die `fachbild` nicht kennt.
@@ -60,6 +63,10 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             p.run_entry_action(Action::Plan);
             p.brandschutz.zeigen(ix == 11);
         }
+        14..=16 => {
+            fachbild::stromlaufplan(p); // ELT-09
+            p.elektro.stromlauf_zeigen(2, ix - 14);
+        }
         _ => {
             p.run_entry_action(Action::Plan);
             let fenster = p.doc.items.iter().find(|i| i.kind == Kind::Window);
@@ -98,7 +105,7 @@ mod tests {
                 p.brandschutz.fenster,
                 p.anschlussdetail.zeigt_etwas(),
             ];
-            let soll = [0, 0, 0, 1, 1, 2, 3, 4, 5, 5, 6, 6, 7, 7][ix];
+            let soll = [0, 0, 0, 1, 1, 2, 3, 4, 5, 5, 6, 6, 7, 7, 3, 3, 3][ix];
             for (i, da) in offen.into_iter().enumerate() {
                 if da != (i == soll) {
                     fehler.push(format!("{}: Fenster {i} offen {da}", NAMEN[ix]));
