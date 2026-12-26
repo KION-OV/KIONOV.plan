@@ -2,6 +2,7 @@
 //! die Ergebnisse eines Rechenschritts.
 use super::ansicht::Auswahl;
 use super::rechnung::Bilanz;
+use super::stromlaufansicht::Klemmenfeld;
 use super::tabellen::watt;
 use super::*;
 use crate::app::{bold, txt, GUT, INK, RED, TEAL, WARNUNG};
@@ -28,6 +29,9 @@ pub(super) struct Felder {
     pub organ: Angabefeld,
     pub ausnahme: Angabefeld,
     pub selektivitaet: Angabefeld,
+    /// ELT-09: Klemmen und ein neues Fehlerstrom-Schutzgerät.
+    pub klemmen: Klemmenfeld,
+    pub geraet: Angabefeld,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Angabefeld {
@@ -80,6 +84,7 @@ impl Felder {
             Auswahl::Kreis(nr) => e.kreise.get(nr).and_then(|k| {
                 f.name = k.name.clone();
                 f.bemessung(&k.bemessung);
+                f.klemmen = Klemmenfeld::aus(&k.klemmen);
                 let l = &k.leitung;
                 let querschnitt = l.querschnitt.as_ref().map(|b| Angabefeld {
                     text: b.wert.to_string().replace('.', ","),

@@ -16,6 +16,9 @@
 //! Eingaben mit Quelle. ELT-07 ergänzt die Kurzschlussströme, ELT-08 das
 //! Schutzkonzept. Alle Ergebnisse sind eine Vorbemessung.
 //!
+//! ELT-09 leitet daraus den Stromlaufplan mit Betriebsmittelkennzeichen und
+//! Klemmenliste ab. Gespeichert werden nur Zuordnungen, nie der Plan selbst.
+//!
 //! Änderungen laufen ausschließlich über [`Vorgang`].
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,8 +28,10 @@ mod ansicht;
 mod bemessungstests;
 mod bestand;
 mod eingaben;
+mod fachauftrag;
 mod felder;
 mod kennwert;
+mod klemmen;
 mod kurzschluss;
 #[cfg(test)]
 mod kurzschlusstests;
@@ -42,6 +47,11 @@ mod schutz;
 #[cfg(test)]
 mod schutztests;
 mod spannungsfall;
+mod stromlauf;
+mod stromlaufansicht;
+mod stromlaufblatt;
+#[cfg(test)]
+mod stromlauftests;
 mod tabellen;
 #[cfg(test)]
 mod tests;
@@ -53,9 +63,13 @@ mod wegtests;
 
 pub(crate) use ansicht::Editor;
 pub(crate) use bestand::{Modellstand, Ziel};
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use kennwert::{Bemessung, Kennwert};
+pub(crate) use klemmen::{Klemmen, Leiter};
 pub(crate) use leitung::{Angabe, Leitung};
 pub(crate) use organ::{Selektivitaet, Stelle};
+pub(crate) use stromlauf::Planstand;
+pub(crate) use stromlaufblatt::stromlauf_dateien;
 pub(crate) use verzeichnis::verzeichnis;
 pub(crate) use vorgang::Vorgang;
 pub(crate) use wege::{Leitungsnetz, Netzpunkt, Strecke};
@@ -143,6 +157,9 @@ pub(crate) struct Verteiler {
     /// ELT-06: Vorgaben für alle nachgeordneten Stromkreise.
     #[serde(default, skip_serializing_if = "Bemessung::is_empty")]
     pub bemessung: Bemessung,
+    /// ELT-09: Fehlerstrom-Schutzgeräte für mehrere Stromkreise, nach Nummer.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fehlerstromschutz: BTreeMap<u16, Angabe>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -161,6 +178,11 @@ pub(crate) struct Stromkreis {
     /// ELT-06: Kennwerte und Belastbarkeit je Querschnitt.
     #[serde(default, skip_serializing_if = "Bemessung::is_empty")]
     pub bemessung: Bemessung,
+    /// ELT-09: Fehlerstrom-Schutzgerät dieses Verteilers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fehlerstromgeraet: Option<u16>,
+    #[serde(default, skip_serializing_if = "Klemmen::is_empty")]
+    pub klemmen: Klemmen,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -189,11 +211,17 @@ pub(crate) struct Elektro {
     /// Schlüssel ist die dauerhafte Objektkennung aus [`Modellstand`].
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub verbraucher: BTreeMap<String, Zuordnung>,
+    /// ELT-09: Prüfsummen des zuletzt festgehaltenen Stromlaufplans.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planstand: Option<Planstand>,
 }
 
 impl Elektro {
     pub fn is_empty(&self) -> bool {
-        self.verteiler.is_empty() && self.kreise.is_empty() && self.verbraucher.is_empty()
+        self.verteiler.is_empty()
+            && self.kreise.is_empty()
+            && self.verbraucher.is_empty()
+            && self.planstand.is_none()
     }
 
     /// Wirksame Phase. `None` heißt offen.
@@ -216,6 +244,7 @@ impl Elektro {
             }
             anteil_ok(&v.gleichzeitigkeit, &v.name)?;
             v.bemessung.pruefe(&v.name, true)?;
+            klemmen::geraete_pruefen(v)?;
             let mut weg = BTreeSet::from([id]);
             let mut at = v.einspeisung;
             while let Some(vor) = at {
@@ -233,12 +262,24 @@ impl Elektro {
             if !(1..=999).contains(&nr) || !text_ok(&k.name, 64) {
                 return Err(format!("Stromkreis {nr} · Nummer und Bezeichnung prüfen."));
             }
-            if !self.verteiler.contains_key(&k.verteiler) {
+            let Some(v) = self.verteiler.get(&k.verteiler) else {
                 return Err(format!("Stromkreis {nr} · Verteiler fehlt."));
+            };
+            if let Some(g) = k
+                .fehlerstromgeraet
+                .filter(|g| !v.fehlerstromschutz.contains_key(g))
+            {
+                return Err(format!(
+                    "Stromkreis {nr} · Fehlerstrom-Schutzgerät FB{g} fehlt im Verteiler."
+                ));
             }
+            k.klemmen.pruefe(&format!("Stromkreis {nr}"))?;
             anteil_ok(&k.gleichzeitigkeit, &format!("Stromkreis {nr}"))?;
             k.leitung.pruefe(&format!("Stromkreis {nr}"))?;
             k.bemessung.pruefe(&format!("Stromkreis {nr}"), false)?;
+        }
+        if let Some(s) = &self.planstand {
+            s.pruefe()?;
         }
         for (key, z) in &self.verbraucher {
             if !text_ok(key, 128) {
