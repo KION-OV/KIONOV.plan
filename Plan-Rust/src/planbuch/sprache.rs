@@ -284,6 +284,26 @@ pub(super) fn label(t: &str, lang: usize, numbers: usize) -> String {
     }
     chars.into_iter().collect()
 }
+/// Sprache und Zahlenform für Zeichnungen, die ihre Texte selbst übersetzen,
+/// damit Umbruch und Abstände zum fertigen Wortlaut passen (DET-03, DET-04).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Sprache {
+    /// 0 Deutsch, 1 Italienisch, 2 Englisch, 3 Französisch.
+    pub lang: usize,
+    /// Wie `lang`, für das Dezimalzeichen.
+    pub zahlen: usize,
+}
+impl Sprache {
+    /// Dieselbe Sprache für Wörter und Zahlen.
+    pub(crate) fn neu(lang: usize) -> Self {
+        let lang = lang.min(LANG.len() - 1);
+        Self { lang, zahlen: lang }
+    }
+    /// Fachbegriffe der erzeugten Zeichnungen, wie auf jedem anderen Blatt.
+    pub(crate) fn begriff(self, t: &str) -> String {
+        label(t, self.lang, self.zahlen)
+    }
+}
 pub(super) fn settings(ui: &mut Ui, s: &mut Sheets, m: &Meta) {
     let mut ui_lang = m.clone();
     ui_lang.lang = s.ui;

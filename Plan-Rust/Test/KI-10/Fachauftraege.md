@@ -1,12 +1,12 @@
 # KI-10 · Fachaufträge für den Agenten
 
-Stand 25. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
+Stand 26. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
 
-**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Der Auftrag zum Fenster- und Türanschluss kam am 26. Dezember 2026 dazu. Er ist noch nicht übersetzt und nicht getestet. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
 
 ## Umfang
 
-Zwölf Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
+Dreizehn Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fachauftraege.rs). Jeder trägt Namen, Beschreibung, Schema, Auszug, Vorschau und Ausführung in seiner Datei `fachauftrag.rs` ein. Gerechnet und geändert wird weiter im Modul, über dieselben Fachoperationen wie von Hand. An der Fachlogik ändert sich nichts.
 
 | Fachauftrag | Was der Agent vorschlagen kann | Rücknahme |
 | --- | --- | --- |
@@ -19,11 +19,12 @@ Zwölf Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/f
 | [Dachentwässerung](../../src/regenwasser/fachauftrag.rs) | Regenspende, Beiwerte, Rinnen und Fallrohre | Strg+Z |
 | [Regenwasseranlagen](../../src/regenwasser/speicher/fachauftrag.rs) | Angaben zu Rückhaltung und Versickerung | Strg+Z |
 | [Tragwerksangaben](../../src/agent/tragwerk/fachauftrag.rs) | Eingaben für das Tragwerk, ohne Rechnung und Freigabe | Strg+Z |
+| [Fenster- und Türanschluss](../../src/anschlussdetail/fachauftrag.rs) | Dämmung, Abdichtung, Befestigung und Sonnenschutz mit Quelle | Strg+Z |
 | [Regelprofile](../../src/regelwerk/fachauftrag.rs) | Projektbezug, Katalog, Auswahl, Regelstand einfrieren | Strg+Z |
 | [Blender-Rückgabe](../../src/blender/fachauftrag.rs) | geprüfte Teile übernehmen, Varianten verwalten | Strg+Z |
 | [BCF-Aufgaben](../../src/bcf/fenster/fachauftrag.rs) | Status, Kommentar, neues Thema im geöffneten Paket | eigener Schritt im BCF-Bereich |
 
-Prüfen, Freigeben und Widerrufen von Regelprofilen bleibt Personen vorbehalten.
+Prüfen, Freigeben und Widerrufen von Regelprofilen bleibt Personen vorbehalten. Das gilt auch für die Freigabe eines Fensteranschlusses.
 
 ## Grenze zu den spezialisierten Modulen
 
@@ -83,7 +84,7 @@ Für eine Rückfrage genügt `{"fachauftrag": "…", "frage": "…"}`. Unbekannt
 
 ## Prüffälle
 
-Alle Tests sind bestanden. Sie verwenden kein Sprachmodell und keinen externen Dienst.
+Alle Tests bis auf die zum Fenster- und Türanschluss sind ausgeführt und bestanden. Sie verwenden kein Sprachmodell und keinen externen Dienst.
 
 **Je Fachauftrag** ein Test mit dem [gemeinsamen Ablauf](../../src/agent/fachauftraege/probe.rs):
 

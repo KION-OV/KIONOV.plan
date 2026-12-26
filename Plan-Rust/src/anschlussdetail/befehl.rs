@@ -47,8 +47,7 @@ pub(crate) enum Befehl {
     },
 }
 impl Befehl {
-    /// Einstieg für Agenten. Der Agentenkanal ist noch nicht angeschlossen.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Einstieg für Agenten, siehe `fachauftrag.rs`.
     pub(crate) fn aus_json(text: &str) -> R<Self> {
         serde_json::from_str(text).map_err(|e| format!("Anschlussdetail nicht lesbar: {e}"))
     }

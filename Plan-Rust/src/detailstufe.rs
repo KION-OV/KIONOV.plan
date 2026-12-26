@@ -13,9 +13,12 @@ use crate::{
     detail::{Cut, Spec},
     detailauftrag::Anschluss,
     oeffnung::Seite,
-    papier::Bild,
+    papier::{Bild, Mark},
 };
 
+mod anordnung; // DET-03, DET-04
+#[cfg(test)]
+mod anordnungstest; // DET-03, DET-04
 mod knoten;
 mod schnitt;
 mod stift;
@@ -168,7 +171,7 @@ pub(crate) fn zeichne_mit(
     zusatz: Option<&Zusatz>,
 ) -> Result<Bild, String> {
     let a = fensteranschluss(cut).ok_or("Detailstufen gibt es für Sohlbank, Laibung und Sturz.")?;
-    let tafel = masse(d, a, stufe)?;
+    let mut tafel = masse(d, a, stufe)?;
     let (s, _) = d.einbau.einsetzen(s, a);
     let k = stift::E / stufe.0 as f32;
     let mut b = Bild::default();
@@ -179,18 +182,46 @@ pub(crate) fn zeichne_mit(
         schnitt::zeichne(&mut b, d, &s, cut == Cut::Jamb, stufe, k)?;
         Vec::new()
     };
-    let mut schluss = hinweis(d, a);
-    if let Some(z) = zusatz {
-        // Der abgeleitete Verlauf ersetzt den Hinweis auf die schematischen Bänder.
-        if z.ebenen {
-            marken.retain(|m| m.zusatz != knoten::SCHEMATISCH);
-        }
-        marken.extend(z.zeichne(&mut b, d, cut, stufe, k)?);
-        let teile: Vec<String> = schluss.into_iter().chain([z.schluss.clone()]).filter(|t| !t.is_empty()).collect();
-        schluss = (!teile.is_empty()).then(|| teile.join(" · "));
+    let vorab = hinweis(d, a);
+    let Some(z) = zusatz else {
+        stift::seiten(&mut b, cut == Cut::Jamb);
+        stift::beschriften(&mut b, marken);
+        stift::tafel(&mut b, &tafel, vorab);
+        return Ok(b);
+    };
+
+    // Ab hier steht jeder Text in der Sprache des Blatts, damit Umbruch und
+    // Abstände zum fertigen Wortlaut passen.
+    let s = z.sprache;
+    // Der abgeleitete Verlauf ersetzt den Hinweis auf die schematischen Bänder.
+    if z.ebenen {
+        marken.retain(|m| m.zusatz != knoten::SCHEMATISCH);
     }
-    stift::seiten(&mut b, cut == Cut::Jamb);
-    stift::beschriften(&mut b, marken);
-    stift::tafel(&mut b, &tafel, schluss);
+    for m in &mut b.marks {
+        if let Mark::Text(_, t, ..) = m {
+            *t = s.begriff(t);
+        }
+    }
+    for m in &mut marken {
+        m.name = s.begriff(&m.name);
+        m.zusatz = s.begriff(&m.zusatz);
+    }
+    for m in &mut tafel {
+        m.name = s.begriff(&m.name);
+        m.wert = s.begriff(&m.wert);
+    }
+    let nummern = z.zeichne(&mut b, d, cut, stufe, k, &mut marken)?;
+    anordnung::seiten(&mut b, cut == Cut::Jamb, s);
+    anordnung::beschriften(&mut b, marken, &nummern);
+    let mut hinweise: Vec<(String, u32)> = Vec::new();
+    // Im Schnitt durch das ganze Fenster ist neben den Nummern kein Platz für
+    // Textspalten. Ihre Bedeutung steht deshalb unter der Maßtafel.
+    if stufe.zeigt(Inhalt::Schichten) && !stufe.knoten() {
+        hinweise.extend(z.funde.iter().map(|f| (f.legende(), stift::INK)));
+    }
+    let schluss = z.schluss.split(" · ").filter(|t| !t.is_empty()).map(str::to_owned);
+    hinweise.extend(vorab.map(|t| s.begriff(&t)).into_iter().chain(schluss).map(|t| (t, zusatz::FUND)));
+    anordnung::tafel(&mut b, &tafel, &hinweise, s);
+    b.fest = true;
     Ok(b)
 }

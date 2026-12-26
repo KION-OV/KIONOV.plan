@@ -15,6 +15,9 @@ pub struct Bild {
     pub(crate) marks: Vec<Mark>,
     /// Zeicheneinheiten je Modellmillimeter, 0 bei einer leeren Grafik.
     pub(crate) units_per_mm: f32,
+    /// Alle Texte stehen schon in der Sprache des Blatts. Das Planbuch lässt
+    /// Wortlaut und Schriftgröße dann stehen.
+    pub(crate) fest: bool,
     links: Vec<(usize, usize)>,
 }
 fn color(c: u32) -> Color32 {

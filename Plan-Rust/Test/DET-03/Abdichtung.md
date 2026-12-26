@@ -1,8 +1,10 @@
 # DET-03 · Dämmung und Abdichtung am Anschluss
 
-Stand 25. Dezember 2026 · Paket DET-03 · Voraussetzung DET-02
+Stand 26. Dezember 2026 · Paket DET-03 · Voraussetzung DET-02
 
 **Prüfstand:** Übersetzt. 22 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Darin zählen die Bedientests des gemeinsamen Fensters mit. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
+
+**Nachtrag vom 26. Dezember 2026, noch nicht ausgeführt:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind geschrieben. Übersetzung des Programms, Testläufe und Bildschirmprüfung stehen für diesen Nachtrag aus. Die Ergebnisse oben gelten für den Stand davor.
 
 ## Umfang
 
@@ -16,6 +18,9 @@ KIONOV.plan leitet an Sohlbank, Laibung und Sturz den Verlauf von Dämmung, inne
 | Fachoperation | [`src/anschlussdetail/befehl.rs`](../../src/anschlussdetail/befehl.rs) | Übernehmen, Entfernen, Freigeben |
 | Fenster | [`src/anschlussdetail/fenster.rs`](../../src/anschlussdetail/fenster.rs) | Entwurf mit Vorschau |
 | Zeichnung | [`src/anschlussdetail/zeichnung.rs`](../../src/anschlussdetail/zeichnung.rs), [`src/detailstufe/zusatz.rs`](../../src/detailstufe/zusatz.rs) | Verlauf ab 1:10, Nummern ab 1:20 |
+| Anordnung auf dem Blatt | [`src/detailstufe/anordnung.rs`](../../src/detailstufe/anordnung.rs) | Umbruch, freie Plätze für Nummern, Bezugslinien |
+| Vier Sprachen | [`src/anschlussdetail/sprache.rs`](../../src/anschlussdetail/sprache.rs) | Tabelle für feste Texte und Sätze mit Maßen |
+| Fachauftrag für den Agenten | [`src/anschlussdetail/fachauftrag.rs`](../../src/anschlussdetail/fachauftrag.rs) | Vorschlag, Vorschau, Übernahme |
 
 ### Bedienung
 
@@ -34,6 +39,30 @@ Rechtsklick auf Tür oder Fenster, „Anschluss ausarbeiten …“. Links stehen
 Feuchte, Luftdichtheit und Schlagregen sind eigene offene Punkte mit Anforderung, Quelle und Nachweis. PLAN berechnet sie nicht.
 
 **Freigabe.** Ein Anschluss lässt sich nur freigeben, wenn nichts offen ist und eine Person ihren Namen einträgt. Ein Agent kann vorschlagen, aber nicht freigeben. Jede Änderung an Wand, Rahmen oder Angaben lässt die betroffene Freigabe veralten.
+
+### Sprachen
+
+Fenster, Meldungen, Fundstellen und Planblatt erscheinen auf Deutsch, Italienisch, Englisch und Französisch. Das Fenster folgt der Sprache der Bedienung im Planbuch, das Blatt seiner eigenen Beschriftungssprache. Produktnamen, Quellen und Personen bleiben im Wortlaut, auch wenn sie einem Fachbegriff gleichen. Der Eintrag im Kontextmenü und die Karte im Agentenpanel sind weiter deutsch, wie ihre Umgebung.
+
+### Fachauftrag für den Agenten
+
+Der Fachauftrag „Fenster- und Türanschluss“ umfasst DET-03 und DET-04. Er nutzt denselben Befehl wie das Fenster und ergibt einen Schritt im Verlauf.
+
+- Der Agent nennt nur, was sich ändert. Der übrige Bestand bleibt stehen.
+- Jeder Eintrag mit neuen Angaben braucht eine eigene Quelle. Ist keine bekannt, gibt der Agent sie ausdrücklich leer an. Der Punkt bleibt dann offen.
+- Die Vorschau zeigt jeden geänderten Wert, die Zahl der offenen Punkte und Freigaben, die dadurch veralten.
+- Freigeben ist kein Vorgang des Fachauftrags.
+- Quellen, Nachweise und Namen aus Freigaben stehen nicht im Auszug für das Sprachmodell.
+
+### Lesbarkeit des Planblatts
+
+Bisher entstand das Blatt deutsch und wurde danach übersetzt. Längere Wörter verkleinerte das Planbuch auf bis zu 78 Prozent, also rund 1,7 mm Schrifthöhe. Lange Namen liefen über die Spalte hinaus, Nummern verdeckten Maße und einander.
+
+- Texte stehen vor dem Anordnen in der Sprache des Blatts. Die Schrift bleibt in jedem Maßstab 2,2 mm hoch.
+- Textspalten brechen bei 34 mm um. Jeder Eintrag bekommt die Höhe, die er braucht.
+- Eine Nummer weicht auf den nächsten freien Platz aus. Eine Linie führt zu ihrem Ort und lässt Schrift frei.
+- Bei 1:20 steht unter der Maßtafel, was jede Nummer bedeutet. Bei 1:10 und feiner steht es neben der Zeichnung.
+- Maßtafel und Hinweise beginnen unterhalb der Textspalten.
 
 ## Quellen
 
@@ -82,6 +111,37 @@ Alle Beispiele sind synthetisch. Tiefen zählen ab fertiger Außenfläche.
 
 Drei Bedientests in `src/anschlussdetail/bedientest.rs` laufen über echte Zeiger- und Tastaturereignisse: Eingabe mit Übernahme und Strg+Z, Verwerfen mit ungültiger Zahl, Freigabe mit Namen und veraltetem Entwurf.
 
+### Tests zum Nachtrag, noch nicht ausgeführt
+
+| Test | Prüft |
+| --- | --- |
+| `tabelle_ist_vollstaendig_und_eindeutig` | Vier Sprachen je Eintrag, jede Lücke genau einmal |
+| `erzeugte_texte_haben_einen_eintrag_in_der_tabelle` | Befunde, Orte und Fußzeilen vieler Wandaufbauten |
+| `meldungen_haben_einen_eintrag_in_der_tabelle` | Übernahme, Freigabe, Ablehnung |
+| `saetze_werden_ganz_uebersetzt` | Wortlaut und Dezimalzeichen |
+| `freie_angaben_bleiben_im_wortlaut` | Produkt- und Personennamen |
+| `fenster_laeuft_in_vier_sprachen` | Beide Pakete, alle Anschlüsse, echte Klicks |
+| `fachauftrag_durchlaeuft_vorschau_uebernahme_und_ruecknahme` | Gemeinsamer Ablauf aus KI-10 |
+| `beide_pakete_brauchen_eine_quelle_und_lassen_sich_zuruecknehmen` | Fehlende Quelle, Ablehnen, veralteter Stand, Rücknahme |
+| `hand_und_agent_haben_dieselbe_wirkung` | Gleiche Projektdaten auf beiden Wegen |
+| `teilangaben_lassen_den_uebrigen_bestand_stehen` | Ändern und Löschen einzelner Einträge |
+| `leere_quelle_bleibt_ein_offener_punkt` | Keine stillschweigende Klärung |
+| `unvollstaendige_und_ungueltige_auftraege_werden_abgewiesen` | Unbekannte Felder, falsche Maße, Freigabeversuch |
+| `geaenderte_angaben_machen_die_freigabe_veraltet` | Nur der betroffene Anschluss |
+| `auszug_nennt_masse_und_offene_punkte_ohne_belege_und_namen` | Umfang der Übertragung |
+| `schrift_ist_in_jedem_massstab_mindestens_2_2_mm_hoch` | 1:100 bis 1:1, drei Schnitte, vier Sprachen |
+| `texte_ueberdecken_sich_nicht` | Alle Textfelder paarweise |
+| `nummern_liegen_frei_und_fassen_ihre_zahl` | Kreise gegen Schrift und andere Nummern |
+| `jede_nummer_hat_eine_erklaerung` | Legende bei 1:20, Spalten ab 1:10 |
+| `wartungsraum_bleibt_im_blatt` | Breite bei sehr tiefem Wartungsraum |
+| `ohne_eigene_angaben_bleibt_die_zeichnung_unveraendert` | Bestehende Blätter |
+| `umbruch_haelt_die_breite_und_verliert_nichts` | Auch überlange Wörter |
+| `bezugslinie_laesst_schrift_frei` | Lücke in der Linie |
+| `nummer_weicht_auf_den_naechsten_freien_platz_aus` | Platzsuche |
+| `blatt_mit_eigenen_angaben_bleibt_in_vier_sprachen_lesbar` | Fertiges Blatt im Planbuch |
+
+Die Tests stehen in `src/anschlussdetail/sprachtest.rs`, `src/anschlussdetail/agententest.rs`, `src/detailstufe/anordnungstest.rs` und `src/planbuch/tests.rs`.
+
 ## Änderungen an gemeinsamen Dateien
 
 | Datei | Änderung |
@@ -92,7 +152,11 @@ Drei Bedientests in `src/anschlussdetail/bedientest.rs` laufen über echte Zeige
 | `src/app.rs` | Zustand des Fensters, Anlegen und Zurücksetzen |
 | `src/bedienung.rs` | Fenster je Bild aufrufen |
 | `src/kontext.rs` | Eintrag „Anschluss ausarbeiten …“ |
-| `src/planbuch/layout.rs` | Verlauf an die Detailstufe übergeben |
+| `src/planbuch/layout.rs` | Verlauf an die Detailstufe übergeben. Nachtrag: fertig gesetzte Texte behalten Wortlaut und Größe |
+| `src/planbuch.rs`, `src/planbuch/sprache.rs` | Nachtrag: Sprache der Bedienung und der Zeichnung |
+| `src/papier.rs` | Nachtrag: Kennzeichen für fertig gesetzte Texte |
+| `src/detailstufe.rs`, `src/detailstufe/stift.rs` | Nachtrag: eigene Anordnung für Blätter mit Angaben |
+| `src/agent/fachauftraege.rs` | Nachtrag: Eintrag im Verzeichnis |
 
 ## Grenzen
 
@@ -103,10 +167,13 @@ Drei Bedientests in `src/anschlussdetail/bedientest.rs` laufen über echte Zeige
 - Bogen, Anlauf und wechselnde Wanddicke bleiben als offener Punkt stehen.
 - Der Verlauf ist eine geometrische Prüfung. Haftung, Verträglichkeit, Ecken und Stöße der Bänder werden nicht bewertet.
 - Blätter ohne eigene Angaben bleiben unverändert und zeigen die Bänder weiter schematisch.
+- Blätter mit eigenen Angaben sind neu angeordnet. Handergänzungen auf solchen Blättern meldet das Planbuch deshalb einmal zur Prüfung.
+- Der Raum vor und hinter der Wand ist auf 45 mm Papier begrenzt. Ein tieferer Wartungsraum endet dort, sein Maß steht in der Beschriftung.
 
 ## Offene Punkte
 
-- Fenster und Planblatt am Bild prüfen, besonders dichte Nummern und die Lesbarkeit bei 1:20.
-- Neue Begriffe in Italienisch, Englisch und Französisch.
-- Der Befehl ist für Agenten lesbar, aber noch nicht an den Agentenkanal angeschlossen.
+- Nachtrag übersetzen und alle Tests ausführen.
+- Fenster und Planblatt am Bild prüfen, besonders dichte Nummern bei 1:20 und 1:10 und das Fenster in vier Sprachen.
+- Fachbegriffe in Italienisch, Englisch und Französisch durch Fachleute mit der jeweiligen Sprache durchsehen.
+- Antworten eines echten Sprachmodells zum Fachauftrag prüfen.
 - Fachliche Durchsicht durch eine Person aus Planung oder Ausführung.

@@ -18,6 +18,7 @@ mod editor;
 mod layout;
 mod revision;
 mod sprache;
+pub(crate) use sprache::Sprache; // DET-03
 pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
     layout::pdf(doc, book, &book.sheets)
 }
@@ -35,6 +36,16 @@ pub struct Sheets {
     numbers: Option<usize>,
     last: Option<revision::Record>,
     log: Vec<revision::Entry>,
+}
+impl Sheets {
+    /// Sprache der Bedienung, eingestellt unter „Sprachen und Druck“.
+    pub(crate) fn bedienung(&self) -> Sprache {
+        Sprache::neu(self.ui)
+    }
+    #[cfg(test)]
+    pub(crate) fn bedienung_setzen(&mut self, lang: usize) {
+        self.ui = lang;
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
