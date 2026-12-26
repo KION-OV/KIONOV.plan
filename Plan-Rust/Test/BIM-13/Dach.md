@@ -92,6 +92,8 @@ Die Summe ergibt wieder 109 m². Die Dachfläche ist die Grundfläche geteilt du
   - U, Klick ins L-Haus, 4 2 Enter für 42°, Tab, 3,4 Enter für die Traufhöhe, dreimal Strg+Z bis zum leeren Bauwerksbuch, Esc.
   - Carport als Polygon mit vier Klicks und Schließen am ersten Punkt, Rechtsklick auf den Überstand öffnet das Dachmenü, „Ablauf hier setzen“, der Ablauf erhält die ganzen 30 m², Strg+Z.
 
+Gemeinsamer Release-Lauf am 26. Dezember 2026: 2.382 Tests bestanden, keiner gescheitert, 71 übersprungen. Neu darin sind zwei Tests zur Zerlegung: Eine Dachfläche wird nur geteilt, wo ein Anbau sie berührt. Eine Gaube über der Anbautraufe liegt damit in einer durchgehenden Fläche. Ändert sich dadurch die Nummer einer Fläche in einem gespeicherten Projekt, folgt der Wandanschluss der Fläche nach ihrer Lage.
+
 Beim Bedientest fiel auf, dass egui bei Tab ohne Fokus dem ersten Bedienelement den Fokus gibt. Das Werkzeug gibt diesen frisch per Tab erhaltenen Fokus wieder ab und wechselt stattdessen das Feld am Zeiger, wie die Maßeingabe der Wand.
 
 ## Offen
@@ -103,7 +105,6 @@ Beim Bedientest fiel auf, dass egui bei Tab ohne Fokus dem ersten Bedienelement 
 - In 3D ist der Dachrand zwischen Wand und Giebel als grauer Streifen zu sehen, obwohl der Putz im Schnitt durchläuft.
 - Die Verschattung rechnet mit den Dachflächen, noch nicht mit Wandköpfen und Attika.
 - Gauben nur auf achsparallelen Traufen.
-- Beim zusammengesetzten Satteldach teilt die Traufflucht des Anbaus auch die durchgehende Hauptfläche. Eine Gaube über dieser Linie lehnt das Programm ab, obwohl dort keine Kante ist. Beispiel: Haus am Hof, Westfläche.
 - Die Dachfläche der Satteldachgaube wird in den Körpern nicht von der Nettofläche abgezogen, nur in den Mengen.
 - Mehrteilige Dächer brauchen einen rechtwinkligen oder konvexen Umriss. Schräge Grundrisse gehen als Flach- oder Pultdach.
 - Der alte Hausausbau (H1) erwartet weiterhin genau einen Dachkörper.

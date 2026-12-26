@@ -93,14 +93,16 @@ In früheren Läufen scheiterten Tests dieses Pakets. Die Ursachen lagen im Prü
 Alle acht Bilder aus [solarbild.rs](../../src/fensterprobe/solarbild.rs) entstanden am 26. Dezember 2026 im echten Fenster bei 1440 px und wurden angesehen: Satteldach, verschobene Gaube, Flachdach, Formular, erster Schritt, Dachaufsicht und zwei 3D-Ansichten. Aufruf: `kionov-plan.exe --fensterprobe=1440 --pruefab=278`.
 
 - Die Module weichen der Gaube aus. Nach dem Verschieben sind zwei von 13 rot, „Neu belegen“ steht direkt daneben.
-- In der Dachaufsicht des Grundrisses überdeckt das Schild von Raum R 03 einen Teil der Beschriftung „Kollektoren“.
-- Der Hinweis auf rote Module erscheint auch, wenn noch keine Module da sind.
+- In der Dachaufsicht des Grundrisses weichen die Raumschilder den Beschriftungen der Modulfelder aus.
+- Der Hinweis auf rote Module erscheint nur, wenn es welche gibt.
+
+Beide Punkte waren in der ersten Sichtung Mängel. Sie sind behoben, mit je einem Test belegt und in neu aufgenommenen Bildern geprüft. Der gemeinsame Lauf mit diesen Korrekturen: 2.382 Tests bestanden, keiner gescheitert, 71 übersprungen.
 
 Andere Fensterbreiten sind nicht im Bild geprüft.
 
 ## Offen
 
-- Prüfbilder unter 1440 px und die beiden Mängel in der Darstellung, siehe oben. Praxistest durch den Nutzer und ein Test mit echtem Sprachmodell stehen aus.
+- Prüfbilder unter 1440 px. Praxistest durch den Nutzer und ein Test mit echtem Sprachmodell stehen aus.
 - Schatten von Attika, Gauben und anderen Feldern wird nicht geprüft. Der Reihenabstand gilt nur zwischen Reihen desselben Felds.
 - Flachdächer nur mit Reihen in eine Richtung, noch ohne Ost-West-Aufstellung.
 - Das Raster ist je Feld durchgehend. Links und rechts einer Gaube kann es sich nicht getrennt ausrichten, die gefundene Modulzahl ist deshalb nicht immer die größtmögliche.
