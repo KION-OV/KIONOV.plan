@@ -170,6 +170,56 @@ fn projekt_ohne_netz_fuehrt_zu_den_leitungsnetzen() {
     assert!(t.p.network.open && !t.p.strangschema.open);
 }
 
+/// Texte auf der Zeichenfläche. Der Projektbrowser links davon nennt dieselben
+/// Geschosse und Höhen und zählt nicht mit.
+fn im_schema(t: &mut Tisch, text: &str) -> Vec<eframe::egui::Pos2> {
+    let rand = t.orte("Einpassen")[0].x - 100.;
+    let mut orte = t.orte(text);
+    orte.retain(|q| q.x > rand);
+    orte
+}
+
+/// Beim seitlichen Rollen bleiben Name und Höhe der Geschosse stehen.
+#[test]
+fn geschosse_bleiben_beim_rollen_am_linken_rand() {
+    for groesse in [GROSS, Vec2::new(1280., 720.), Vec2::new(1024., 700.)] {
+        let mut t = tisch(groesse, haus_mit_angaben());
+        let vorher = im_schema(&mut t, "+3,330 m");
+        assert_eq!(vorher.len(), 1, "{groesse:?} {vorher:?}");
+        assert!(t.sieht("1 · Hausanschluss"), "{groesse:?}");
+        assert!(!t.sieht("28 · WC EG"), "{groesse:?}");
+        t.p.strangschema_zeigen(54);
+        assert!(t.sieht("28 · WC EG"), "{groesse:?}");
+        assert!(!t.sieht("1 · Hausanschluss"), "{groesse:?}");
+        for text in ["1. OG", "EG", "±0,000 m"] {
+            let orte = im_schema(&mut t, text);
+            assert_eq!(orte.len(), 1, "{groesse:?} {text} {orte:?}");
+        }
+        let nachher = im_schema(&mut t, "+3,330 m");
+        assert_eq!(nachher.len(), 1, "{groesse:?} {nachher:?}");
+        let weg = nachher[0] - vorher[0];
+        assert!(weg.x.abs() < 20. && weg.y.abs() < 1., "{groesse:?} {weg:?}");
+        // Ein Klick auf die Leiste wählt nichts, was darunter liegt.
+        let wahl = t.p.strangschema.wahl;
+        klick_auf(&mut t, nachher[0]);
+        assert_eq!(t.p.strangschema.wahl, wahl, "{groesse:?}");
+    }
+}
+
+/// „Einpassen“ zeigt das ganze Schema, „Lesbar“ stellt die Größe zurück.
+#[test]
+fn einpassen_zeigt_alle_straenge() {
+    let mut t = tisch(GROSS, haus_mit_angaben());
+    assert!(!t.sieht("S-1"));
+    t.klick("Einpassen");
+    for text in ["K-A", "PWC 01.1", "PWH 02.1", "S-1", "1. OG", "EG", "1. UG"] {
+        let orte = im_schema(&mut t, text);
+        assert_eq!(orte.len(), 1, "{text} {orte:?}");
+    }
+    t.klick("Lesbar");
+    assert!(t.sieht("K-A") && !t.sieht("S-1"));
+}
+
 /// Titel, Stand, Hauptaktion und Befunde bleiben auch im kleinen Fenster da.
 #[test]
 fn kleine_fenster_zeigen_das_wesentliche() {

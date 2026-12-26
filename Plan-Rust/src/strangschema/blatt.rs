@@ -28,6 +28,8 @@ const ZEILE: f32 = 36.;
 const SOCKEL: f32 = 40.;
 const BUS: f32 = 13.;
 const PLATTE: f32 = 7.;
+/// Platz unter der Zeichnung für die Legende.
+const FUSS: f32 = 34.;
 const SCHMUTZ: Color32 = Color32::from_rgb(120, 84, 40);
 
 pub(super) fn farbe(m: Medium) -> Color32 {
@@ -81,6 +83,8 @@ pub(crate) struct Blatt {
     pub(super) formen: Vec<Form>,
     /// Anklickbare Stellen. Die letzte passende gilt.
     pub(super) felder: Vec<(Rect, Wahl)>,
+    /// Decken und Namen der Geschosse stehen am Anfang von `formen`.
+    geschosse: usize,
 }
 
 /// Waagrechter Streifen eines Geschosses.
@@ -176,8 +180,32 @@ impl Blatt {
     }
 
     pub fn zeichnen(&self, p: &Painter, o: Pos2, k: f32) {
+        Self::malen(&self.formen, p, o, k);
+    }
+
+    /// Streifen am linken Rand des Ausschnitts, sobald die Namen der Geschosse
+    /// seitlich hinausgerollt sind.
+    pub fn leiste(&self, sicht: Rect, o: Pos2, k: f32) -> Option<Rect> {
+        let oben = o.y + (RAND + KOPF) * k;
+        let unten = o.y + (self.groesse.y - FUSS) * k;
+        let r = Rect::from_min_max(
+            pos2(sicht.left(), oben),
+            pos2(sicht.left() + (LINKS + RAND / 2.) * k, unten),
+        );
+        (sicht.left() > o.x + RAND * k).then_some(r)
+    }
+    /// Namen und Höhen der Geschosse noch einmal in der Leiste.
+    pub fn leiste_zeichnen(&self, p: &Painter, r: Rect, o: Pos2, k: f32) {
+        let p = p.with_clip_rect(p.clip_rect().intersect(r));
+        p.rect_filled(r, 0, WHITE);
+        let o = pos2(r.left() - RAND / 2. * k, o.y);
+        Self::malen(&self.formen[..self.geschosse], &p, o, k);
+        p.line_segment([r.right_top(), r.right_bottom()], Stroke::new(2., EDGE));
+    }
+
+    fn malen(formen: &[Form], p: &Painter, o: Pos2, k: f32) {
         let map = |q: Pos2| o + q.to_vec2() * k;
-        for f in &self.formen {
+        for f in formen {
             match f {
                 Form::Linie {
                     a,
@@ -450,6 +478,7 @@ impl<'a> Bau<'a> {
         reihen.reverse();
         self.reihen = reihen;
         self.geschosse(breite);
+        self.out.geschosse = self.out.formen.len();
         for (i, start, ende, xu, xo, direkt, offen, spalten) in &netze {
             self.kopf(*i, *start, *ende);
             self.uebergabe(*i, *xu, direkt, spalten);
@@ -468,7 +497,7 @@ impl<'a> Bau<'a> {
                 }
             }
         }
-        self.out.groesse = vec2(breite, y + 34.);
+        self.out.groesse = vec2(breite, y + FUSS);
         self.legende(y + 18.);
     }
 

@@ -458,7 +458,15 @@ fn links(ui: &mut Ui, platz: Vec2, e: &mut Editor, b: &Bild, taten: &mut Vec<Tat
                     ui.scroll_to_rect(q.expand2(vec2(170., 10.)), None);
                 }
             }
-            let unter = |q: Pos2| b.blatt.treffer(((q - o) / k).to_pos2());
+            let leiste = b.blatt.leiste(p.clip_rect(), o, k);
+            if let Some(l) = leiste {
+                b.blatt.leiste_zeichnen(&p, l, o, k);
+            }
+            let unter = |q: Pos2| {
+                let frei = !leiste.is_some_and(|l| l.contains(q));
+                frei.then(|| b.blatt.treffer(((q - o) / k).to_pos2()))
+                    .flatten()
+            };
             if r.hover_pos().and_then(unter).is_some() {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             }
