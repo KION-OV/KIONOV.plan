@@ -242,7 +242,11 @@ pub(super) const VORLAGEN: &[[&str; 4]] = &[
     ["{b} und {k} beanspruchen {z} mm desselben Raums.", "{0} e {1} occupano {2} mm dello stesso spazio.", "{0} and {1} occupy {2} mm of the same space.", "{0} et {1} occupent {2} mm du même espace."],
     ["Einbauraum: Höhe {z} mm vorhanden, nötig sind {z} mm.", "Spazio di posa: altezza disponibile {0} mm, ne servono {1} mm.", "Installation space: height {0} mm available, {1} mm needed.", "Espace de pose : hauteur disponible {0} mm, il en faut {1} mm."],
     ["Einbauraum: Tiefe {z} mm vorhanden, nötig sind {z} mm.", "Spazio di posa: profondità disponibile {0} mm, ne servono {1} mm.", "Installation space: depth {0} mm available, {1} mm needed.", "Espace de pose : profondeur disponible {0} mm, il en faut {1} mm."],
-    ["{b}: {k} ragt {z} mm in den Wartungsraum.", "{0}: {1} sporge di {2} mm nello spazio di manutenzione.", "{0}: {1} projects {2} mm into the maintenance space.", "{0} : {1} dépasse de {2} mm dans l’espace d’entretien."],
+    // Die Wartungsseite steht fest im Muster. Eine Lücke davor nähme die Art der
+    // Fundstelle auf, und „Wartung von innen: Mauerwerk“ gälte als ein Name.
+    ["Wartung von außen: {k} ragt {z} mm in den Wartungsraum.", "Manutenzione dall’esterno: {0} sporge di {1} mm nello spazio di manutenzione.", "Maintenance from outside: {0} projects {1} mm into the maintenance space.", "Entretien par l’extérieur : {0} dépasse de {1} mm dans l’espace d’entretien."],
+    ["Wartung von innen: {k} ragt {z} mm in den Wartungsraum.", "Manutenzione dall’interno: {0} sporge di {1} mm nello spazio di manutenzione.", "Maintenance from inside: {0} projects {1} mm into the maintenance space.", "Entretien par l’intérieur : {0} dépasse de {1} mm dans l’espace d’entretien."],
+    ["Wartung von unten: {k} ragt {z} mm in den Wartungsraum.", "Manutenzione dal basso: {0} sporge di {1} mm nello spazio di manutenzione.", "Maintenance from below: {0} projects {1} mm into the maintenance space.", "Entretien par le bas : {0} dépasse de {1} mm dans l’espace d’entretien."],
     ["{b}, Angaben fehlen: {l}.", "{0}, dati mancanti: {1}.", "{0}, missing data: {1}.", "{0}, données manquantes : {1}."],
     ["Die Führungsschiene steht {z} mm vor der Fassade.", "La guida laterale sporge di {0} mm dalla facciata.", "The guide rail projects {0} mm from the façade.", "La coulisse dépasse de {0} mm de la façade."],
     ["{z} Punkt bei {z} mm ab Stockecke", "{0} punto a {1} mm dall’angolo del telaio", "{0} point at {1} mm from the frame corner", "{0} point à {1} mm de l’angle du dormant"],
