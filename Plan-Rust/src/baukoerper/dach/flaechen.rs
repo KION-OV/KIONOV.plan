@@ -135,7 +135,7 @@ fn ohne(p: Vec<Pt>, bereich: &[Ebene]) -> Vec<Vec<Pt>> {
     out
 }
 /// Halbebenen der konvexen Fläche, innen ist f ≤ 0.
-fn halbebenen(ring: &[Pt]) -> Vec<Ebene> {
+pub(super) fn halbebenen(ring: &[Pt]) -> Vec<Ebene> {
     let n = ring.len();
     (0..n)
         .map(|i| {
@@ -208,7 +208,7 @@ impl Dach {
     pub(crate) fn flaechen(&self) -> R<Vec<Flaeche>> {
         let mut teile = Vec::new();
         for (i, t) in self.teile.iter().enumerate() {
-            let ext = t.aussen(self.ueberstand).map_err(|e| format!("Dachteil {} · {e}", i + 1))?;
+            let ext = t.aussen(self.randmass()).map_err(|e| format!("Dachteil {} · {e}", i + 1))?;
             let ebenen: Vec<(usize, Ebene)> = (0..t.ring.len())
                 .filter(|k| t.kanten[*k] == Kante::Traufe)
                 .map(|k| (k, t.ebene(k, self.traufe)))

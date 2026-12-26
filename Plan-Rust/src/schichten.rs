@@ -1066,10 +1066,34 @@ pub(crate) fn modell(doc: &Doc, book: &Book) -> BTreeMap<u32, Wand> {
     erzeugen(doc, book, None)
 }
 pub fn mengen(doc: &Doc, book: &Book) -> Vec<Menge> {
-    modell(doc, book)
+    let modell = modell(doc, book);
+    // BIM-13: Was ein Dach über die Wandkrone hinaus führt, zählt zur Schicht.
+    let koepfe = dachkoepfe(doc, book);
+    modell
         .into_iter()
-        .flat_map(|(id, w)| w.mengen(id))
+        .flat_map(|(id, w)| {
+            let mut zeilen = w.mengen(id);
+            for t in koepfe.iter().filter(|k| k.wand == id).flat_map(|k| &k.teile) {
+                let Some(name) = w.lagen.iter().find(|l| l.0 == t.lage).map(|l| l.1) else { continue };
+                if let Some(z) = zeilen.iter_mut().find(|z| z.material == name && !z.edge_band) {
+                    let v = t.volumen();
+                    z.volume += v;
+                    z.area += v / (z.mm / 1000.);
+                }
+            }
+            zeilen
+        })
         .collect()
+}
+/// Wandköpfe unter den Dächern über diesem Geschossplan.
+pub(crate) fn dachkoepfe(doc: &Doc, book: &Book) -> Vec<crate::baukoerper::dach::wand::Wandkopf> {
+    use crate::baukoerper::dach::{daecher, wand};
+    if !daecher(book).iter().any(|d| d.waende) {
+        return Vec::new();
+    }
+    let Some(w) = doc.items.iter().find(|w| w.kind == Kind::Wall) else { return Vec::new() };
+    let ix = book.house.as_ref().map_or(0, |h| h.position(w.id));
+    wand::koepfe_ebene(doc, book, ix)
 }
 /// Vorschau als lokaler Entwurf. Die unveränderten Nachbarn bestimmen die Stöße.
 pub(crate) fn vorschau(doc: &Doc, book: &Book, b: &Basis, s: &Spec) -> Vec<Menge> {

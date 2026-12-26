@@ -1866,6 +1866,7 @@ fn stack(
     let dach = dachschnitt::spuren(book, p.a, p.b);
     let platte: Vec<_> = roof.iter().map(|&(a, c)| (cap.x(a), cap.x(c), cap.ff)).collect();
     dachschnitt::wandkoepfe(&mut b, &mut zellen, &absolut, &dach, book, og.top, &platte);
+    dachschnitt::dachwaende(&mut b, &mut zellen, &absolut, doc, book, p.a, p.b);
     dachschnitt::zeichnen(&mut b, &mut zellen, &absolut, &dach);
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);

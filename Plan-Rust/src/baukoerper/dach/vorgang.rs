@@ -23,6 +23,9 @@ pub(crate) enum Aenderung {
     GaubeEntfernen { dach: String, id: String },
     Ablauf { dach: String, ablauf: Ablauf },
     AblaufEntfernen { dach: String, id: String },
+    /// Das Dach führt die Außenwände bis an seine Unterseite.
+    Waende { dach: String, an: bool },
+    Attika { dach: String, attika: Option<Attika> },
     Loeschen { dach: String },
 }
 
@@ -54,6 +57,16 @@ impl Default for Vorgabe {
     }
 }
 
+/// Bis zu diesem Abstand gilt ein Dach als aufliegend.
+const AUFLIEGEND: f64 = 0.005;
+
+impl Vorgabe {
+    /// Neigung, die das neue Dach bekommt. Ein Flachdach hat immer 2 %.
+    pub(crate) fn anfangsneigung(&self) -> f64 {
+        if self.form == Form::Flach { FLACH } else { self.neigung }
+    }
+}
+
 fn fit(b: &mut Book) -> &mut Vec<Dach> {
     &mut b.volumes.fit.get_or_insert_with(Default::default).daecher
 }
@@ -79,6 +92,8 @@ impl Dach {
             gauben: Vec::new(),
             ablaeufe: Vec::new(),
             flaechen: Vec::new(),
+            waende: true,
+            attika: None,
         };
         Ok(d)
     }
@@ -162,6 +177,8 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         | Aenderung::GaubeEntfernen { dach, .. }
         | Aenderung::Ablauf { dach, .. }
         | Aenderung::AblaufEntfernen { dach, .. }
+        | Aenderung::Waende { dach, .. }
+        | Aenderung::Attika { dach, .. }
         | Aenderung::Loeschen { dach } => dach.clone(),
     };
     let was = match a {
@@ -271,6 +288,22 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 return Err("Der Ablauf fehlt.".into());
             }
             "Ablauf entfernt".into()
+        }
+        Aenderung::Waende { dach, an } => {
+            finden(b, &dach)?.waende = an;
+            if an { "Außenwände bis zum Dach".into() } else { "Außenwände enden an der Wandkrone".into() }
+        }
+        Aenderung::Attika { dach, attika } => {
+            let d = finden(b, &dach)?;
+            d.attika = attika;
+            match attika {
+                // Die Attika ist die Fortsetzung der Außenwand.
+                Some(a) => {
+                    d.waende = true;
+                    format!("Attika {:.0} cm über Dachhaut", a.hoehe * 100.)
+                }
+                None => "Attika entfernt".into(),
+            }
         }
         Aenderung::Loeschen { dach } => {
             let alt = finden(b, &dach)?.flaechen.clone();
@@ -481,7 +514,44 @@ impl Plan {
     /// Prüft eine Dachänderung gegen das ganze Modell.
     pub(crate) fn dach_pruefen(&self, a: Aenderung) -> R<Dachwechsel> {
         let mut book = self.book.clone();
-        let bericht = anwenden(&mut book, a)?;
+        // Ein aufliegendes Dach bleibt aufliegend, wenn sich seine Dicke in
+        // der Wandflucht durch Neigung, Form oder Dachtyp ändert.
+        let folgt = match &a {
+            Aenderung::Neigung { dach, .. } | Aenderung::Form { dach, .. } | Aenderung::Typ { dach, .. } => daecher(&book)
+                .iter()
+                .find(|d| &d.id == dach && d.waende)
+                .filter(|d| self.dach_luft(d).is_some_and(|x| x.abs() < AUFLIEGEND))
+                .map(|d| d.id.clone()),
+            _ => None,
+        };
+        let id = match &a {
+            Aenderung::Neu(d) => Some(d.id.clone()),
+            Aenderung::Traufe { dach, .. }
+            | Aenderung::Waende { dach, .. }
+            | Aenderung::Neigung { dach, .. }
+            | Aenderung::Form { dach, .. }
+            | Aenderung::Typ { dach, .. } => Some(dach.clone()),
+            _ => None,
+        };
+        let mut bericht = anwenden(&mut book, a)?;
+        if let Some(dach) = folgt {
+            let (traufe, hoehe) = {
+                let d = daecher(&book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?;
+                let ix = wand::ebene_von(&book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
+                (d.traufe, self.dach_auflage(ix, d.dachtyp(), d.neigung()))
+            };
+            if (hoehe - traufe).abs() > 5e-4 {
+                anwenden(&mut book, Aenderung::Traufe { dach, hoehe })?;
+                bericht += &format!(" · Traufe folgt auf {hoehe:.2} m").replace('.', ",");
+            }
+        } else if let Some(d) = id.and_then(|id| daecher(&book).iter().find(|d| d.id == id && d.waende)) {
+            if let Some(x) = self.dach_luft(d).filter(|x| *x < -AUFLIEGEND) {
+                bericht += &format!(
+                    " · Achtung: Das Dach schneidet {:.0} cm in Platte oder Wand. Rechtsklick am Dach, „Traufe auf Auflager setzen“",
+                    (-x * 100.).max(1.)
+                );
+            }
+        }
         book.volumes.forms.verify(&self.doc, &book)?;
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
@@ -510,27 +580,47 @@ impl Plan {
         let d = Dach::neu(&self.book, self.book.index(), umriss, v)?;
         self.dach_setzen(Aenderung::Neu(d))
     }
-    /// Führt die Wände unter dem Dach bis zur Dachfläche (BIM-10,
-    /// Dachanschluss). Wände unter Grat, Kehle oder First bleiben stehen,
-    /// der Grund steht im Bericht. Ein Schritt der Projektgeschichte.
+    /// Führt die Wände unter dem Dach bis zur Dachunterseite. Außenwände führt
+    /// das Dach selbst, auch über First, Grat und Kehle. Innenwände erhalten
+    /// den Dachanschluss aus BIM-10. Stehen sie unter mehreren Dachflächen,
+    /// bleiben sie stehen und der Grund steht im Bericht. Ein Schritt der
+    /// Projektgeschichte.
     pub(crate) fn dach_waende_fuehren(&mut self, dach: &str) -> R<String> {
         let d = daecher(&self.book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?.clone();
-        let ix = self
-            .book
-            .volumes
-            .bodies
-            .iter()
-            .find(|v| d.flaechen.contains(&v.id))
-            .and_then(|v| v.ix(&self.book))
-            .ok_or("Der Geschossbezug des Dachs fehlt.")?;
-        let waende: Vec<(u32, Pt)> = {
+        let ix = wand::ebene_von(&self.book, &d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
+        let (aussen, innenwaende): (Vec<u32>, Vec<(u32, Pt)>) = {
             let doc = self.book.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
-            doc.items.iter().filter(|w| w.kind == ItemKind::Wall).map(|w| (w.id, (w.a + w.b) * 0.5)).collect()
+            let aussen: Vec<u32> = wand::aussenwaende(doc, &d)
+                .iter()
+                .filter(|(w, _)| !self.book.walls.get(&w.id).is_some_and(|s| s.partition()))
+                .map(|(w, _)| w.id)
+                .collect();
+            let rest = doc
+                .items
+                .iter()
+                .filter(|w| w.kind == ItemKind::Wall && !aussen.contains(&w.id))
+                .map(|w| (w.id, (w.a + w.b) * 0.5))
+                .collect();
+            (aussen, rest)
         };
         let start = self.book.clone();
+        // Ein älterer Anschluss an eine Fläche dieses Dachs geht in der
+        // Führung durch das Dach auf.
+        for id in &aussen {
+            let Some(mut p) = self.book.volumes.forms.0.get(id).cloned() else { continue };
+            if p.head.as_ref().is_some_and(|h| d.flaechen.contains(&h.roof)) {
+                p.head = None;
+                if let Ok(w) = self.wandform_pruefen(*id, Some(p)) {
+                    self.book = w.book;
+                }
+            }
+        }
+        if let Ok(d) = finden(&mut self.book, dach) {
+            d.waende = true;
+        }
         let mut gut = Vec::new();
         let mut nein = Vec::new();
-        for (id, mitte) in waende {
+        for (id, mitte) in innenwaende {
             let Some(flaeche) = self
                 .book
                 .volumes
@@ -556,23 +646,67 @@ impl Plan {
             }
         }
         let ziel = std::mem::replace(&mut self.book, start);
-        if gut.is_empty() {
-            return Err(if nein.is_empty() {
+        let gefuehrt: Vec<u32> =
+            wand::koepfe(&self.doc, &ziel).iter().filter(|k| k.dach == dach).map(|k| k.wand).collect();
+        if gefuehrt.is_empty() && gut.is_empty() {
+            return Err(if aussen.is_empty() {
                 "Unter diesem Dach steht keine Wand, die noch anzuschließen ist.".into()
             } else {
-                format!("Keine Wand angeschlossen.\n{}", nein.join("\n"))
+                "Das Dach liegt nirgends über der Wandkrone. Zuerst die Traufhöhe prüfen.".to_string()
             });
         }
-        self.try_commit_all(self.doc.clone(), ziel, false)?;
-        let mut s = format!(
-            "{} Wand{} bis zur Dachfläche geführt: {}",
-            gut.len(),
-            if gut.len() == 1 { "" } else { "e" },
-            gut.iter().map(|i| format!("#{i}")).collect::<Vec<_>>().join(", ")
-        );
-        if !nein.is_empty() {
-            s += &format!("\nNicht angeschlossen:\n{}", nein.join("\n"));
+        let liste = |v: &[u32]| v.iter().map(|i| format!("#{i}")).collect::<Vec<_>>().join(", ");
+        let mut s = Vec::new();
+        if !gefuehrt.is_empty() {
+            let art = if gefuehrt.len() == 1 { "Außenwand" } else { "Außenwände" };
+            s.push(format!("{} {art} bis zur Dachunterseite geführt: {}", gefuehrt.len(), liste(&gefuehrt)));
         }
+        if !gut.is_empty() {
+            let art = if gut.len() == 1 { "Innenwand" } else { "Innenwände" };
+            s.push(format!("{} {art} bis zur Dachunterseite geführt: {}", gut.len(), liste(&gut)));
+        }
+        if !nein.is_empty() {
+            s.push(format!("Nicht angeschlossen:\n{}", nein.join("\n")));
+        }
+        let s = s.join("\n");
+        if ziel == self.book {
+            return Ok(format!("Keine Änderung nötig.\n{s}"));
+        }
+        self.try_commit_all(self.doc.clone(), ziel, false)?;
         Ok(s)
+    }
+    /// Traufhöhe, bei der das Dach in der Außenwandflucht genau aufliegt: auf
+    /// der Dachplatte, ohne Haus auf der Wandkrone.
+    pub(crate) fn dach_auflage(&self, ix: usize, typ: &Dachtyp, neigung: f64) -> f64 {
+        let doc = self.book.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
+        let z = wand::auflager(doc, &self.book, ix) + Dach::aufbauhoehe(typ, neigung);
+        (z * 1000.).round() / 1000.
+    }
+    /// Abstand der Dachunterseite vom Auflager in der Außenwandflucht.
+    /// Negativ, wenn das Dach in Platte oder Wand schneidet.
+    pub(crate) fn dach_luft(&self, d: &Dach) -> Option<f64> {
+        let ix = wand::ebene_von(&self.book, d)?;
+        Some(d.traufe - self.dach_auflage(ix, d.dachtyp(), d.neigung()))
+    }
+    /// Setzt die Traufe so, dass das Dach genau aufliegt.
+    pub(crate) fn dach_auflegen(&mut self, dach: &str) -> R<String> {
+        let d = daecher(&self.book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?;
+        let ix = wand::ebene_von(&self.book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
+        let hoehe = self.dach_auflage(ix, d.dachtyp(), d.neigung());
+        self.dach_setzen(Aenderung::Traufe { dach: dach.into(), hoehe })
+    }
+    /// Attika in der Dicke der Außenwände. `None` nimmt sie weg.
+    pub(crate) fn dach_attika(&mut self, dach: &str, hoehe: Option<f64>) -> R<String> {
+        let d = daecher(&self.book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?;
+        let attika = match hoehe {
+            None => None,
+            Some(hoehe) => {
+                let ix = wand::ebene_von(&self.book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
+                let doc = self.book.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
+                let breite = wand::aussenwaende(doc, d).iter().map(|(w, _)| w.thick).reduce(f64::min);
+                Some(Attika { hoehe, breite: breite.ok_or("Unter diesem Dach steht keine Außenwand für eine Attika.")? })
+            }
+        };
+        self.dach_setzen(Aenderung::Attika { dach: dach.into(), attika })
     }
 }

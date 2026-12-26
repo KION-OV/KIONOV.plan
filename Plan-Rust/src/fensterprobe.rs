@@ -1,6 +1,7 @@
 //! Lokaler Fensterlauf ohne Benutzerprofil, bestehende Projekte oder externe Dienste.
 //! Die Bilder stammen aus demselben Renderpass wie die normale Anwendung.
 pub(crate) mod bedienbild;
+mod dachbild;
 mod fachbild;
 mod technikbild;
 use crate::app::Plan;
@@ -84,8 +85,10 @@ struct Run {
 type State = Arc<Mutex<Run>>;
 /// KI-07: Der Dialog beim ersten Start, wenn noch keine KI-Wahl gespeichert ist.
 const ERSTSTART: &str = "Erststart";
-/// Erstes Bild der Haustechnik. Danach folgt nur noch „Erststart“.
+/// Erstes Bild der Haustechnik.
 const TECHNIKBILD: usize = FACHBILD + fachbild::NAMEN.len();
+/// BIM-13: Erstes Bild zum Dachanschluss. Danach folgt nur noch „Erststart“.
+const DACHBILD: usize = TECHNIKBILD + technikbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -336,6 +339,7 @@ impl Plan {
         names.extend(crate::detailauftrag::probe::NAMEN); // DET-01
         names.extend(fachbild::NAMEN);
         names.extend(technikbild::NAMEN);
+        names.extend(dachbild::NAMEN); // BIM-13
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -397,6 +401,9 @@ impl Plan {
                         | "GiebelHof"
                         | "GiebelSued"
                         | "GiebelWest"
+                        | "Dachgiebel"
+                        | "Dachkehle"
+                        | "Attika-3D"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -458,6 +465,7 @@ impl Plan {
                             || *n == bedienbild::START + bedienbild::NAMEN.len() // DET-01
                             || *n == FACHBILD
                             || *n == TECHNIKBILD
+                            || *n == DACHBILD
                     })
                 {
                     r.index = first;
@@ -570,6 +578,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= DACHBILD => dachbild::screen(self, n - DACHBILD),
                 n if n >= TECHNIKBILD => technikbild::screen(self, n - TECHNIKBILD),
                 n if n >= FACHBILD => fachbild::screen(self, c, n - FACHBILD),
                 // DET-01: schließt an die Bedienbilder an.

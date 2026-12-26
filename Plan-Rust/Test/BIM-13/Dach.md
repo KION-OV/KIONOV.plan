@@ -10,10 +10,45 @@ Das Dach ist jetzt ein eigenes Bauteil mit eigenem Werkzeug im Grundriss. Das Mo
 - **Formen.** Flach (2 % Gefälle), Pult, Sattel, Walm und kombiniert. Jedes Dach besteht aus konvexen Dachteilen, jede Kante eines Teils hat eine Rolle: Traufe, Giebel, Pultfirst oder Anschluss. Jede Traufe spannt eine Ebene auf. Im Teil gilt die tiefste, zwischen Teilen die höchste Ebene. Daraus ergeben sich Grat, Kehle, First, Ortgang und Versatz ohne eigene Eingabe. Ein rechtwinkliger Umriss wie das L-Haus wird in Haupthaus und Flügel zerlegt, die Flügel laufen bis zur Mitte des Haupthauses.
 - **Gauben.** Schlepp- oder Satteldachgaube auf einer Traufkante mit Breite, Höhe, Abstand und eigener Neigung. Sie schneidet eine Öffnung in die Dachfläche und liefert eigene 3D-Flächen, Schnittlinien und Mengen.
 - **Abläufe.** Punkte mit Namen. Geneigte Teilflächen gehen ganz an den Ablauf, der ihrer Traufmitte am nächsten liegt. Flachdächer werden nach dem nächsten Ablauf aufgeteilt.
-- **Wandanschluss.** „Wände ans Dach führen“ setzt für jede Wand unter einer Dachfläche die BIM-10-Operation `wandform_setzen` mit dem Dachkörper als Kopf. Alle Wände zusammen sind ein Verlaufsschritt.
+- **Wandanschluss.** Das Dach führt die Außenwände selbst bis an seine Unterseite, siehe [Wandanschluss, Auflager und Attika](#wandanschluss-auflager-und-attika). Innenwände unter einer einzelnen Dachfläche erhalten über „Wände bis zum Dach führen“ weiter den Dachanschluss aus BIM-10. Alle Wände zusammen sind ein Verlaufsschritt.
 - **Darstellung und Mengen.** Jede Dachfläche wird als Körper (Kind::Roof) mit Schräge im Bauwerksbuch abgelegt. Dadurch zeigen 3D, Schnitt, Mengen und IFC das Dach ohne eigene Pfade. Die Dachaufsicht im Grundriss zeichnet Flächen mit Gefällepfeil, Linienarten und Abläufe. Der Bericht nennt Flächen je Teil, Linienlängen, Schichtmengen des Dachtyps, Gauben und Einzugsflächen.
-- **Dachtypen.** Vier Aufbauten (Ziegel auf Sparren, Blech auf Sparren, Flachdach Beton warm, extensives Gründach) in der Typwahl mit Schichtvorschau.
-- **Eine Fachoperation.** `Aenderung` deckt Neu, Neigung, Form, Kantenrolle, Traufhöhe, Überstand, Typ, Gaube, Ablauf und Löschen ab. `anwenden` prüft den vollständigen Endstand. `Plan::dach_setzen` übernimmt ihn als einen Verlaufsschritt, Strg+Z nimmt ihn zurück. Kontextmenü, Infoleiste und Werkzeug nutzen nur diese Operation, ein Agent kann sie genauso aufrufen.
+- **Dachtypen.** Fünf Aufbauten (Ziegel auf Sparren, Blech auf Sparren, Flachdach Beton warm, extensives Gründach, Warmdach auf Dachplatte) in der Typwahl mit Schichtvorschau.
+- **Eine Fachoperation.** `Aenderung` deckt Neu, Neigung, Form, Kantenrolle, Traufhöhe, Überstand, Typ, Gaube, Ablauf, Wandanschluss, Attika und Löschen ab. `anwenden` prüft den vollständigen Endstand. `Plan::dach_setzen` übernimmt ihn als einen Verlaufsschritt, Strg+Z nimmt ihn zurück. Kontextmenü, Infoleiste und Werkzeug nutzen nur diese Operation, ein Agent kann sie genauso aufrufen.
+
+## Wandanschluss, Auflager und Attika
+
+Stand 26. Dezember 2026. Bisher endeten Giebelwände an der Wandkrone, sobald sie über den First liefen, und in 3D fehlte der Anschluss ganz. Das Dach schwebte dort über dem Haus.
+
+- **Wandköpfe** ([wand.rs](../../src/baukoerper/dach/wand.rs)). Über der Krone jeder Außenwand entstehen je Wandschicht senkrechte Körper bis zur Dachunterseite. Die Dachebenen schneiden sie an First, Grat und Kehle. Die Wand bleibt im Grundriss ein Bauteil und muss nicht geteilt werden. Ecken laufen auf Gehrung wie im Wandmodell, Gaubenöffnungen sind ausgenommen.
+- **Welche Wände.** Außenwände sind Wände, deren Seite in der Gebäudeflucht oder im Dachumriss liegt. Innenwände, Wände mit eigener Form aus BIM-10, Wände unter der Decke und Wände unter einem weiteren Geschoss führt das Dach nicht.
+- **Beginn.** Im obersten Geschoss beginnt der Kopf auf OK Dachplatte, weil die Fassade nach BIM-21 schon bis dorthin läuft. Ohne Haus beginnt er auf der Wandkrone.
+- **Ein Modell für alle Ausgaben.** 3D, Gebäudeschnitt, Materialauszug, Kosten, Mengenliste („W-03 Wand bis Dach“) und IFC (eine geschlossene `IfcWall` je Wand) lesen dieselben Körper.
+- **Auflager.** Das Werkzeug schlägt die Traufhöhe so vor, dass die Dachunterseite in der Wandflucht auf der Dachplatte liegt. Bisher waren es pauschal 30 cm über der Platte, das Ziegeldach mit 35° schnitt dabei 21 cm tief ein. Ein aufliegendes Dach bleibt aufliegend, wenn sich Neigung, Form oder Dachtyp ändern. Eine eigene Traufhöhe bleibt stehen. Schneidet das Dach ein, steht das in der Meldung und das Rechtsklickmenü bietet „Traufe auf Auflager setzen“.
+- **Attika.** Am Flachdach bis 5° über das Rechtsklickmenü, 15, 25, 40 oder 90 cm über der höchsten Dachhaut. Das Dach endet an der Innenseite der Außenwand, die Wandschichten laufen bis zur Oberkante der Attika.
+- **Warmdach auf Dachplatte.** Der neue Dachtyp hat keine eigene Betonschicht. Das Werkzeug wählt ihn für Flachdächer auf Häusern mit Dachplatte, damit der Beton nicht doppelt in Schnitt und Mengen steht.
+- **Bestehende Projekte.** Neue Dächer führen die Außenwände von Anfang an. Gespeicherte Dächer bleiben unverändert, bis „Wände bis zum Dach führen“ gewählt wird.
+
+| Prüfung | Sollwert | Ergebnis |
+|---|---|---|
+| Rechteckhaus 10,36 × 6,36 m, Wand 36 cm, Satteldach 35° | Wandinhalt über dem Auflager tan 35° · (10,36 · 6,36² / 4 − 9,64 · (6,36² / 4 − 0,36²)) = 5,973 m³ | bestanden |
+| Dasselbe Haus, Höhe der Köpfe | Giebel 3,18 · tan 35° = 2,227 m, Traufwand 0,36 · tan 35° = 0,252 m | bestanden |
+| L-Haus mit allen fünf Dachformen, mit und ohne Dachplatte | Inhalt gegen ein unabhängiges 2-cm-Raster, Abweichung unter 1 %. Jeder Körper geschlossen, Schichten ergeben den ganzen Querschnitt | bestanden |
+| Attika 25 cm am L-Haus | Dachfläche 80,93 m², Wandquerschnitt 14,40 m² bis OK Attika | bestanden |
+| Dachdicke | 415 mm senkrecht zur Fläche, 507 mm lotrecht bei 35° | bestanden |
+| Neigung 35° → 45°, Typ Ziegel → Blech | Dach liegt weiter auf, Rücknahme in einem Schritt | bestanden |
+| Zwei Geschosse, Dach auf das untere gesetzt | Kein Wandkopf im Geschoss darüber | bestanden |
+
+Aufgenommen am 26. Dezember im Programmfenster mit 1440 Pixeln Breite, Haus am Hof:
+
+| Giebel und Kehle, Satteldach | Kombiniertes Dach |
+|---|---|
+| ![Giebel](Dachgiebel.png) | ![Kehle](Dachkehle.png) |
+
+| Schnitt längs durch den Giebel | Schnitt durch die Traufen |
+|---|---|
+| ![Giebelschnitt](Giebelschnitt.png) | ![Traufschnitt](Traufschnitt.png) |
+
+![Attika](Attika-3D.png)
 
 ## Abnahmefall L-Haus mit Rücksprung
 
@@ -49,9 +84,10 @@ Die Summe ergibt wieder 109 m². Die Dachfläche ist die Grundfläche geteilt du
 
 ## Tests
 
-`cargo test -p kionov-plan -- baukoerper::dach`: 13 Tests bestanden.
+`cargo test -p kionov-plan -- baukoerper::dach`: 20 Tests bestanden (26. Dezember 2026, Release-Profil).
 
 - Abnahme ([tests.rs](../../src/baukoerper/dach/tests.rs)): Zerlegung, Aufsicht mit Rücksprung und Linien, zwei Schnitte, Abläufe am L-Haus, Flachdach-Einzug, alle Formen auf dem Rechteck, Dachkörper je Ebene, rücknehmbare Operation, Gauben mit Mengen, Wandanschluss über BIM-10, Bericht.
+- Wandanschluss, Auflager und Attika ([wandtest.rs](../../src/baukoerper/dach/wandtest.rs)): die sieben Prüfungen aus der Tabelle oben, dazu 3D, Mengen und IFC.
 - Bedienung mit echter Eingabe ([bedientest.rs](../../src/baukoerper/dach/bedientest.rs)):
   - U, Klick ins L-Haus, 4 2 Enter für 42°, Tab, 3,4 Enter für die Traufhöhe, dreimal Strg+Z bis zum leeren Bauwerksbuch, Esc.
   - Carport als Polygon mit vier Klicks und Schließen am ersten Punkt, Rechtsklick auf den Überstand öffnet das Dachmenü, „Ablauf hier setzen“, der Ablauf erhält die ganzen 30 m², Strg+Z.
@@ -60,12 +96,17 @@ Beim Bedientest fiel auf, dass egui bei Tab ohne Fokus dem ersten Bedienelement 
 
 ## Offen
 
-- Giebelwände, die über den First laufen, werden nicht angeschlossen. BIM-10 braucht dafür eine geteilte Wand. Wände unter Grat oder Kehle werden ebenfalls übersprungen und im Bericht genannt.
+- Innenwände unter First, Grat oder Kehle werden nicht angeschlossen und im Bericht genannt. BIM-10 braucht dafür eine geteilte Wand.
+- Die Traufe hat noch keine Fußpfette, kein Traufbrett und keine Rinne. Die Wanddämmung endet an der Dachunterseite und schließt nicht an die Sparrendämmung an.
+- Der Attika fehlen Abdeckung und innere Bekleidung. Ein Flachdach mit 2 % Gefälle behält eine gleichmäßige Dicke, zur hohen Seite bleibt deshalb Luft über der Dachplatte.
+- Fenster im Giebel über der Dachplatte sind nicht möglich, weil Öffnungen an der Wandkrone enden.
+- In 3D ist der Dachrand zwischen Wand und Giebel als grauer Streifen zu sehen, obwohl der Putz im Schnitt durchläuft.
+- Die Verschattung rechnet mit den Dachflächen, noch nicht mit Wandköpfen und Attika.
 - Gauben nur auf achsparallelen Traufen.
 - Die Dachfläche der Satteldachgaube wird in den Körpern nicht von der Nettofläche abgezogen, nur in den Mengen.
 - Mehrteilige Dächer brauchen einen rechtwinkligen oder konvexen Umriss. Schräge Grundrisse gehen als Flach- oder Pultdach.
 - Der alte Hausausbau (H1) erwartet weiterhin genau einen Dachkörper.
-- Fensterprobe mit Bildschirmfoto steht noch aus. HEAD kompiliert zurzeit nicht, weil CAD-13 und BIM-16 auf noch nicht eingecheckte Teile von BIM-12 und CAD-13 verweisen. Im Arbeitsbaum laufen alle 13 Dachtests.
+- Die Fensterprobe liegt für 1440 Pixel Breite vor, die schmaleren Fenster und der Praxistest durch den Nutzer stehen aus.
 
 ## Berührungspunkte
 

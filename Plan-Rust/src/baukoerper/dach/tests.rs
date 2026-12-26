@@ -35,6 +35,8 @@ fn l_dach(form: Form) -> Dach {
         gauben: Vec::new(),
         ablaeufe: Vec::new(),
         flaechen: Vec::new(),
+        waende: false,
+        attika: None,
     }
 }
 fn gleiche_strecke(l: &super::Linie, a: Pt, b: Pt) -> bool {

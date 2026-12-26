@@ -58,6 +58,9 @@ pub(crate) struct Werkzeug {
     /// Bedienelement, statt das Feld am Zeiger zu wechseln.
     fokus: Option<Id>,
     tab: bool,
+    /// Zuletzt vorgeschlagene Traufhöhe. Solange die Vorgabe ihr gleicht,
+    /// folgt sie Neigung und Dachtyp.
+    vorschlag: f64,
 }
 
 fn zahl(s: &str) -> Option<f64> {
@@ -81,17 +84,24 @@ impl Plan {
         w.punkte.clear();
         w.eingabe.clear();
         w.letztes = None;
-        if self.book.house.is_some() {
-            let ix = self.book.index();
-            if let Some(h) = &self.book.house {
-                // Traufe knapp über der Decke des aktiven Geschosses.
-                w.vorgabe.traufe = ((h.levels[ix].clear + h.roof.depth() + 0.3) * 100.).round() / 100.;
-            }
-        }
+        w.vorschlag = w.vorgabe.traufe;
+        self.dach_vorschlag();
         self.note(
             "Dach · Ins Gebäude klicken oder Umriss als Polygon zeichnen. Neigung eintippen, Tab wechselt das Feld.",
             false,
         );
+    }
+    /// Hält die Traufhöhe für das nächste Dach auf dem Auflager, bis eine
+    /// eigene Höhe eingegeben ist.
+    fn dach_vorschlag(&mut self) {
+        let v = &self.rahmen.dach.vorgabe;
+        let typ = Dachtyp::finden(&v.typ).unwrap_or(&TYPEN[0]);
+        let z = self.dach_auflage(self.book.index(), typ, v.anfangsneigung());
+        let w = &mut self.rahmen.dach;
+        if (w.vorgabe.traufe - w.vorschlag).abs() < 1e-9 {
+            w.vorgabe.traufe = z;
+        }
+        w.vorschlag = z;
     }
     /// Index des Dachs der aktiven Ebene an diesem Punkt. Trifft Dachlinien
     /// und den Dachüberstand außerhalb des Gebäudes.
@@ -129,6 +139,8 @@ impl Plan {
             Feld::Traufe => w.vorgabe.traufe = wert,
             Feld::Ueberstand => w.vorgabe.ueberstand = wert,
         }
+        self.dach_vorschlag();
+        let w = &self.rahmen.dach;
         let Some(dach) = w.letztes.clone().filter(|id| daecher(&self.book).iter().any(|d| &d.id == id)) else {
             self.note(format!("{} {wert} für das nächste Dach.", feld.titel()).replace('.', ","), false);
             return;
@@ -317,6 +329,11 @@ impl Plan {
                 .clicked()
             {
                 v.form = f;
+                // Ziegel auf 2 % Gefälle passen nicht, Kies auf 35° auch nicht.
+                let flach = Dachtyp::finden(&v.typ).is_some_and(|t| t.flach);
+                if flach != (f == Form::Flach) {
+                    v.typ = typ_fuer(f, self.book.house.is_some()).into();
+                }
             }
         }
         trenner(ui);
@@ -331,10 +348,11 @@ impl Plan {
         if v != self.rahmen.dach.vorgabe {
             self.rahmen.dach.vorgabe = v;
         }
+        self.dach_vorschlag();
         if let Some(id) = self.rahmen.dach.letztes.clone() {
             if daecher(&self.book).iter().any(|d| d.id == id) {
                 trenner(ui);
-                if ui.button("Wände bis zum Dach").on_hover_text("Wände unter einer Dachfläche bis zur Dachunterseite führen (Dachanschluss)").clicked() {
+                if ui.button("Wände bis zum Dach").on_hover_text("Außenwände über First, Grat und Kehle bis zur Dachunterseite führen, Innenwände unter einer Dachfläche").clicked() {
                     let r = self.dach_waende_fuehren(&id);
                     self.dach_melden(r);
                 }
@@ -445,13 +463,39 @@ impl Plan {
                 }
             }
         });
+        if self.dach_luft(&d).is_some_and(|x| x.abs() > 5e-3) && punkt(ui, "Traufe auf Auflager setzen", "") {
+            let r = self.dach_auflegen(&d.id);
+            self.dach_melden(r);
+        }
         if punkt(ui, "Wände bis zum Dach führen", "") {
             let r = self.dach_waende_fuehren(&d.id);
             self.dach_melden(r);
         }
+        if d.waende && d.attika.is_none() && punkt(ui, "Außenwände an der Wandkrone enden", "") {
+            let r = self.dach_setzen(Aenderung::Waende { dach: d.id.clone(), an: false });
+            self.dach_melden(r);
+        }
+        if d.neigung() <= FLACH_BIS {
+            ui.menu_button("Attika", |ui| {
+                for h in [None, Some(0.15), Some(0.25), Some(0.4), Some(0.9)] {
+                    let text = h.map_or("Keine".into(), |h: f64| format!("{:.0} cm über Dachhaut", h * 100.));
+                    let jetzt = d.attika.map(|a| a.hoehe);
+                    if ui.selectable_label(jetzt == h, text).clicked() && jetzt != h {
+                        let r = self.dach_attika(&d.id, h);
+                        self.dach_melden(r);
+                        ui.close_menu();
+                    }
+                }
+            });
+        }
         if punkt(ui, "Mengen anzeigen", "") {
             match d.bericht() {
-                Ok(s) => self.note(s, false),
+                Ok(mut s) => {
+                    for k in super::wand::koepfe(&self.doc, &self.book).iter().filter(|k| k.dach == d.id) {
+                        s += &format!("Wand #{} bis Dach · {:.3} m³\n", k.wand, k.volumen()).replace('.', ",");
+                    }
+                    self.note(s, false)
+                }
                 Err(e) => self.note(e, true),
             }
         }

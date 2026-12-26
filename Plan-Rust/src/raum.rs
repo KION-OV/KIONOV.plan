@@ -142,6 +142,19 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-13: Außenwände, die ein Dach bis an seine Unterseite führt. Sie
+    /// gehören zum Dach und rücken in der Geschossansicht mit ihm nach oben.
+    fn add_dachwaende(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        use crate::baukoerper::dach::wand;
+        for k in wand::koepfe(doc, book) {
+            let z = wand::hoehe_von(book, k.ix) + gap.max(0.) as f64 * (k.ix + 1) as f64;
+            for t in &k.teile {
+                for f in wand::dreiecke(std::slice::from_ref(t), z, wand::farbe(t.lage)) {
+                    self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
+                }
+            }
+        }
+    }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::fassade::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -948,6 +961,9 @@ fn storey_scene(
         result.add_oeffnungen(doc, book, origin, gap, None); // BIM-14
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
+        if cap {
+            result.add_dachwaende(doc, book, origin, gap); // BIM-13
+        }
     } else {
         let ix = house.active;
         result.add_pipes(book,origin,gap,Some(ix));
@@ -1538,6 +1554,9 @@ fn prepare(
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
+        if cap {
+            sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
+        }
         return sc;
     };
     building_scene_with_book(doc, house, selected, explode, cap, book)

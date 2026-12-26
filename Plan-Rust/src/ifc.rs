@@ -1571,6 +1571,32 @@ impl File {
                 }
             }
         }
+        // BIM-13: Außenwände zwischen Wandkrone und Dachunterseite.
+        for k in crate::schichten::dachkoepfe(d, book) {
+            let faces = crate::baukoerper::dach::wand::dreiecke(&k.huelle, 0., [0; 3]);
+            let shape = self.triangulated(&faces, 0xfaf9f2);
+            let pos = self.place(level.place, 0., 0., 0., None);
+            let key = format!("roof/{}/wall/{}", k.dach, k.wand);
+            let id = self.root(
+                "WALL",
+                &key,
+                &format!("Wand {} bis Dach", k.wand),
+                &format!("$,#{pos},#{shape},$,.NOTDEFINED."),
+            );
+            self.properties(
+                id,
+                &key,
+                &format!("W-{:02}-D", k.wand),
+                &[
+                    ("Volume", volume(k.volumen())),
+                    ("Thickness", length(k.dicke)),
+                    ("TopElevation", length(k.hoechste())),
+                    ("WallNumber", identifier(&k.wand.to_string())),
+                    ("Roof", identifier(&k.dach)),
+                ],
+            );
+            contained.push(id);
+        }
         for t in &book.volumes.turns {
             let lower = t
                 .base

@@ -84,6 +84,8 @@ fn dach(p: &Plan) -> Dach {
         gauben: vec![],
         ablaeufe: vec![ablauf("a-sued", "Ablauf Süd", -0.5), ablauf("a-nord", "Ablauf Nord", y + 0.5)],
         flaechen: vec![],
+        waende: false,
+        attika: None,
     }
 }
 pub(super) fn kanaele(p: &mut Plan) {

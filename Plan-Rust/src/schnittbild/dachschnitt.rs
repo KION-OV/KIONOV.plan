@@ -171,3 +171,29 @@ pub(super) fn wandkoepfe(
         }
     }
 }
+
+/// Außenwände, die das Dach bis an seine Unterseite führt (BIM-13). Die
+/// Schichten stammen aus dem Wandmodell und laufen ohne Fuge weiter.
+pub(super) fn dachwaende(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book: &Book, a: Pt, e: Pt) {
+    use crate::baukoerper::dach::wand;
+    use crate::schichten::Lage;
+    for k in wand::koepfe(doc, book) {
+        let level = book.house.as_ref().map_or(doc, |h| h.doc(doc, k.ix));
+        let Some(w) = level.items.iter().find(|w| w.id == k.wand) else { continue };
+        let s = book.walls.get(&w.id).cloned().unwrap_or_else(|| Spec::for_wall(w.thick as f32 * 1000.));
+        let hoehe = wand::hoehe_von(book, k.ix);
+        // Dünne Wände zeichnet der Schnitt ohne Schichten.
+        let schichten = w.thick >= 0.165;
+        for t in if schichten { &k.teile } else { &k.huelle } {
+            let art = match t.lage {
+                Lage::Aussen | Lage::Innen => Art::Putz,
+                Lage::Daemmung => Art::daemmung(&s),
+                _ => Art::kern(&s),
+            };
+            for (x0, x1, unten, o0, o1) in wand::schnitt(t, a, e) {
+                let u = v.y(hoehe + unten);
+                z.schraeg(b, v.x(x0), v.x(x1), [v.y(hoehe + o0), v.y(hoehe + o1)], [u, u], art, Some(w.id));
+            }
+        }
+    }
+}
