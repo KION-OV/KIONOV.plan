@@ -559,6 +559,9 @@ pub struct Book {
     // REG-01: Regenspende, Abflussbeiwerte, Rinnen und Fallrohre.
     #[serde(default, skip_serializing_if = "crate::regenwasser::Entwaesserung::is_empty")]
     pub(crate) regenwasser: crate::regenwasser::Entwaesserung,
+    /// BIM-22: Module, Modulfelder und ihre Belegung auf dem Dach.
+    #[serde(default, skip_serializing_if = "crate::solar::Solaranlage::is_empty")]
+    pub(crate) solar: crate::solar::Solaranlage,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -847,6 +850,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.abwasser.pruefe()?; // SAN-04
     book.strangschema.pruefe()?; // SAN-06
     book.regenwasser.pruefe()?; // REG-01
+    book.solar.pruefe()?; // BIM-22
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01

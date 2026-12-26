@@ -211,6 +211,10 @@ impl Settings {
             .try_into()
             .map_err(|_| "Anzahl der Eingaben prüfen.".into())
     }
+    /// BIM-22: Nord ab Planoben rechtsherum in Grad, nur mit Quelle.
+    pub(crate) fn nordwinkel(&self) -> Option<f64> {
+        self.values::<7>(3).ok().map(|v| v[2])
+    }
     fn signature(&self) -> String {
         hash(&(SCHEMA, &self.groups, &self.date))
     }

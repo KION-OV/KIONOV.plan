@@ -190,6 +190,7 @@ impl Plan {
             || self.entwaesserung.open // REG-01
             || self.strangschema.open // SAN-06
             || self.gruendach.open // BIM-23
+            || self.solar.open // BIM-22
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -670,6 +671,7 @@ impl Plan {
         self.entwaesserung_ui(c); // REG-01
         self.strangschema_ui(c); // SAN-06
         self.gruendach_ui(c); // BIM-23
+        self.solar_ui(c); // BIM-22
         if self.costs.open {
             self.costs_ui(c)
         }

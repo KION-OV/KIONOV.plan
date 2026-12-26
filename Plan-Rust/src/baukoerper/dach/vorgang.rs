@@ -556,6 +556,7 @@ impl Plan {
             }
         }
         book.volumes.forms.verify(&self.doc, &book)?;
+        bericht += &crate::solar::pruefhinweis(&self.book, &book); // BIM-22
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
     pub(crate) fn dach_uebernehmen(&mut self, w: Dachwechsel) -> R<String> {

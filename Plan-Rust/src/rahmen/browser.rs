@@ -169,6 +169,10 @@ impl Plan {
             if zeile(ui, "Gründach …", "", self.gruendach.open, false) && frei {
                 self.run_entry_action(Action::Gruendach);
             }
+            // BIM-22
+            if zeile(ui, "Solaranlage …", "", self.solar.open, false) && frei {
+                self.run_entry_action(Action::Solaranlage);
+            }
         }
     }
 }

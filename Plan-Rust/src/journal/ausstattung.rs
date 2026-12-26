@@ -54,6 +54,7 @@ fields! {
     Abwasser(abwasser : crate::abwasser::Abwasser) => "Schmutzwasser", // SAN-04
     Strangschema(strangschema : crate::strangschema::Strangschema) => "Strangschema", // SAN-06
     Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
+    Solar(solar : crate::solar::Solaranlage) => "Solaranlage", // BIM-22
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01

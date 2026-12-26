@@ -119,6 +119,9 @@ fn ausbauteile(_: &Doc, b: &Book) -> usize {
 fn gruendaecher(_: &Doc, b: &Book) -> usize {
     crate::gruendach::alle(b).len()
 }
+fn solaranlagen(_: &Doc, b: &Book) -> usize {
+    b.solar.felder.len()
+}
 fn tuerprofile(_: &Doc, b: &Book) -> usize {
     b.thresholds.len()
 }
@@ -233,6 +236,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [N, N], zaehlen: gruendaecher,
         hinweis: "Substrat, Dränschicht und Kiesstreifen fehlen" },
+    Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
+        hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
         hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
     Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,

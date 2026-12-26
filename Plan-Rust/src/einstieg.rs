@@ -281,6 +281,7 @@ pub(crate) enum Action {
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
     Gruendach, // BIM-23
+    Solaranlage, // BIM-22
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -714,6 +715,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Dachfläche begrünen, Kiesstreifen, Schichten, Eigenlast und Höhe gegen die Attika"
+    ),
+    cmd!(
+        Action::Solaranlage,
+        "Solaranlage",
+        "",
+        "rect",
+        "Photovoltaik und Solarthermie: Modulfelder, Abstände, Leistung und Eigenlast"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1252,6 +1260,7 @@ impl Plan {
             Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
             Action::Strangschema => self.strangschema_oeffnen(), // SAN-06
             Action::Gruendach => self.gruendach_oeffnen(None), // BIM-23
+            Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

@@ -120,6 +120,7 @@ impl Source {
             freiraeume: b.freiraeume.clone(), // DET-05
             ausbau: b.ausbau.clone(),
             tragwerk: b.tragwerk.clone(),
+            solar: b.solar.clone(), // BIM-22
             teilebenen: b.teilebenen.clone(),
             ..Book::default()
         };
@@ -171,6 +172,7 @@ impl Source {
             && self.book.freiraeume == p.book.freiraeume // DET-05
             && self.book.ausbau == p.book.ausbau
             && self.book.tragwerk == p.book.tragwerk
+            && self.book.solar == p.book.solar // BIM-22
             && self.book.teilebenen == p.book.teilebenen
             && raumbelag(&self.book) == belag
             && (!belag
