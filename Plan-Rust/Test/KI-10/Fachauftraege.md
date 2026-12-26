@@ -2,7 +2,7 @@
 
 Stand 26. Dezember 2026 · Vorarbeit zu Paket KI-10 · nur synthetische Daten
 
-**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Der Auftrag zum Fenster- und Türanschluss kam am 26. Dezember 2026 dazu. Er ist noch nicht übersetzt und nicht getestet. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
+**Prüfstand:** Übersetzt. Alle Tests dieses Pakets bestanden im gemeinsamen Release-Lauf des zweiten Parallellaufs am 24. Dezember 2026, kein Fehler. Die Aufträge zu Tragwerk, Warmwasser, Schmutzwasser und Regenwasser kamen später dazu und bestanden im Release-Lauf am 25. Dezember 2026. Der Auftrag zum Fenster- und Türanschluss kam am 26. Dezember 2026 dazu. Er lässt sich kompilieren, seine Tests sind noch nicht gelaufen. Mit einem echten Sprachmodell wurde nicht geprüft. Die Prüfberichte der angeschlossenen Fachmodule gelten nur für deren eigene Funktionen.
 
 ## Umfang
 

@@ -114,9 +114,9 @@ Der Compiler gab für die Hauptstruktur `Plan` 249.024 Byte an. Das ausgeliefert
 
 **Aus dem Code abgeleitet:** Die Prüfwege geben `Plan` als Wert zurück. Ohne Optimierung entsteht dabei jedes Mal eine weitere Kopie auf dem Stapel. Eine endlose Rekursion ist es nicht, denn ab 4 MB laufen die Tests durch. Im normalen Programmstart liegt `Plan` in einer `Box`, dort entsteht die große Kopie nur beim Anlegen.
 
-**Geändert:** Die 21 größten Teile von `Plan` liegen jetzt in einer `Box`. `src/app.rs` begrenzt die Größe von `Plan` beim Übersetzen auf 64 KB. Der neue Test `vorbereiteter_stand_passt_in_den_ueblichen_stapel` läuft in einem Thread mit festen 2 MB.
+**Geändert:** Die 21 größten Teile von `Plan` liegen jetzt in einer `Box`. `src/app.rs` begrenzt die Größe von `Plan` beim Kompilieren auf 64 KB. Der neue Test `vorbereiteter_stand_passt_in_den_ueblichen_stapel` läuft in einem Thread mit festen 2 MB.
 
-**Offen:** Die Tests sind nach der Änderung noch nicht gelaufen, geprüft ist nur die Übersetzung. Der Bedarf im Release-Build ist weder vorher noch nachher gemessen. Bis dahin bleibt `RUST_MIN_STACK` für Testläufe gesetzt.
+**Offen:** Die Tests sind nach der Änderung noch nicht gelaufen, geprüft ist nur, dass Programm und Tests sich kompilieren lassen. Der Bedarf im Release-Build ist weder vorher noch nachher gemessen. Bis dahin bleibt `RUST_MIN_STACK` für Testläufe gesetzt.
 
 ## Offene Punkte
 

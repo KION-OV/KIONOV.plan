@@ -4,7 +4,7 @@ Stand 26. Dezember 2026 · Paket DET-03 · Voraussetzung DET-02
 
 **Prüfstand:** Übersetzt. 22 Tests dieses Pakets bestanden im Release-Lauf des gemeinsamen Stands am 25. Dezember 2026, kein Fehler, 2238 Tests im Hauptprogramm bestanden und 70 übersprungen. Die Ansicht ist in vier Fensterbreiten am Bild geprüft, mit überwiegend offenen Angaben. Darin zählen die Bedientests des gemeinsamen Fensters mit. Die Sollmaße unten sind von Hand gerechnet. Eine fachliche Freigabe ist damit nicht verbunden.
 
-**Nachtrag vom 26. Dezember 2026, noch nicht ausgeführt:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind geschrieben. Übersetzung des Programms, Testläufe und Bildschirmprüfung stehen für diesen Nachtrag aus. Die Ergebnisse oben gelten für den Stand davor.
+**Nachtrag vom 26. Dezember 2026, noch nicht getestet:** Vier Sprachen, Fachauftrag für den Agenten und die neue Anordnung des Planblatts sind umgesetzt. Programm und Tests lassen sich kompilieren (`cargo check`). Testläufe und Bildschirmprüfung stehen für diesen Nachtrag aus. Die Ergebnisse oben gelten für den Stand davor.
 
 ## Umfang
 
@@ -172,7 +172,7 @@ Die Tests stehen in `src/anschlussdetail/sprachtest.rs`, `src/anschlussdetail/ag
 
 ## Offene Punkte
 
-- Nachtrag übersetzen und alle Tests ausführen.
+- Alle Tests zum Nachtrag ausführen.
 - Fenster und Planblatt am Bild prüfen, besonders dichte Nummern bei 1:20 und 1:10 und das Fenster in vier Sprachen.
 - Fachbegriffe in Italienisch, Englisch und Französisch durch Fachleute mit der jeweiligen Sprache durchsehen.
 - Antworten eines echten Sprachmodells zum Fachauftrag prüfen.

@@ -452,6 +452,13 @@ Die Versionsnummer ist ein Ziel. Freigabe erst, wenn der konkret unterstützte M
 
 ## Arbeitsjournal
 
+### 26. Dezember 2026 · Fensteranschlüsse vervollständigt, Stapelüberlauf behoben
+
+- **Fensteranschlüsse** · Fenster und Planblatt gibt es auf Deutsch, Italienisch, Englisch und Französisch. Der Agent kann Angaben zu [Abdichtung](Test/DET-03/Abdichtung.md) und [Befestigung](Test/DET-04/Befestigung.md) vorschlagen, freigeben kann er nicht. Auf dem Planblatt bleibt die Schrift in jedem Maßstab 2,2 mm hoch, Nummern weichen auf freie Plätze aus.
+- **Stapelüberlauf** · Ein [Aufmaßtest](Test/ELT-08/Schutzkonzept.md#stapelüberlauf-im-aufmaßtest) brach mit dem üblichen Stapel von 2 MB ab, weil die Hauptstruktur des Programms 249 KB groß war. Ihre größten Teile liegen jetzt außerhalb des Stapels.
+- **Prüfung** · Programm und Tests lassen sich kompilieren. Testlauf und Bildschirmprüfung dieses Stands stehen aus.
+- **Offen** · Durchsicht der Fachbegriffe in den drei Fremdsprachen, Praxistest, unabhängige Gegenprobe und fachliche Freigabe.
+
 ### 25. Dezember 2026 · Haustechnik, Brandschutz, Wege und Fensteranschlüsse
 
 - **Elektro** · [Spannungsfall](Test/ELT-06/Spannungsfall.md), [Kurzschluss](Test/ELT-07/Kurzschluss.md) und [Schutzkonzept](Test/ELT-08/Schutzkonzept.md) je Stromkreis.
