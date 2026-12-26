@@ -115,6 +115,7 @@ mod rechnung;
 mod referenzen;
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
+mod solar; // BIM-22
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

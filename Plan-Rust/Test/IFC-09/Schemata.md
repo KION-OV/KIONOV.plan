@@ -157,6 +157,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
+| Solaranlagen | nicht | nicht | Modulfelder fehlen, das Dach wird geschrieben |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
 | Gelände und Grundstück | nicht | nicht | IfcSite bleibt ohne Form |

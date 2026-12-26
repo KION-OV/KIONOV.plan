@@ -2,6 +2,7 @@
 //! Die Bilder stammen aus demselben Renderpass wie die normale Anwendung.
 pub(crate) mod bedienbild;
 mod dachbild;
+mod solarbild; // BIM-22
 mod fachbild;
 mod technikbild;
 use crate::app::Plan;
@@ -87,8 +88,10 @@ type State = Arc<Mutex<Run>>;
 const ERSTSTART: &str = "Erststart";
 /// Erstes Bild der Haustechnik.
 const TECHNIKBILD: usize = FACHBILD + fachbild::NAMEN.len();
-/// BIM-13: Erstes Bild zum Dachanschluss. Danach folgt nur noch „Erststart“.
+/// BIM-13: Erstes Bild zum Dachanschluss.
 const DACHBILD: usize = TECHNIKBILD + technikbild::NAMEN.len();
+/// BIM-22: Erstes Bild der Solaranlage. Danach folgt nur noch „Erststart“.
+const SOLARBILD: usize = DACHBILD + dachbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -340,6 +343,7 @@ impl Plan {
         names.extend(fachbild::NAMEN);
         names.extend(technikbild::NAMEN);
         names.extend(dachbild::NAMEN); // BIM-13
+        names.extend(solarbild::NAMEN); // BIM-22
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -404,6 +408,8 @@ impl Plan {
                         | "Dachgiebel"
                         | "Dachkehle"
                         | "Attika-3D"
+                        | "Solar-Satteldach-3D"
+                        | "Solar-Flachdach-3D"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -466,6 +472,7 @@ impl Plan {
                             || *n == FACHBILD
                             || *n == TECHNIKBILD
                             || *n == DACHBILD
+                            || *n == SOLARBILD // BIM-22
                     })
                 {
                     r.index = first;
@@ -578,6 +585,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= SOLARBILD => solarbild::screen(self, n - SOLARBILD), // BIM-22
                 n if n >= DACHBILD => dachbild::screen(self, n - DACHBILD),
                 n if n >= TECHNIKBILD => technikbild::screen(self, n - TECHNIKBILD),
                 n if n >= FACHBILD => fachbild::screen(self, c, n - FACHBILD),

@@ -46,6 +46,10 @@ impl Liste {
         ui.strong("Tragangaben vor der Übergabe");
         ui.label(txt(zahlen.text()).color(if zahlen.offen == 0 { GUT } else { WARNUNG }));
         ui.label(txt(HINWEIS).color(SUB));
+        // BIM-22: Belegte Eigenlast der Solaranlage, nur zum Ablesen.
+        for t in crate::solar::eigenlasten(book) {
+            ui.label(txt(t).color(SUB));
+        }
         ui.checkbox(&mut self.alle, "Auch geklärte Bauteile zeigen");
         let alle = self.alle;
         let zeilen: Vec<&Bauteil> = teile

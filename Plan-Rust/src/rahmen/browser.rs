@@ -161,6 +161,10 @@ impl Plan {
             if zeile(ui, "Dachentwässerung …", "", self.entwaesserung.open, false) && frei {
                 self.run_entry_action(Action::Entwaesserung);
             }
+            // BIM-22
+            if zeile(ui, "Solaranlage …", "", self.solar.open, false) && frei {
+                self.run_entry_action(Action::Solaranlage);
+            }
         }
     }
 }

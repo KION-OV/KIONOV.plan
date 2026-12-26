@@ -138,6 +138,7 @@ pub struct Plan {
     pub office: crate::buero::Editor,
     pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
     pub(crate) entwaesserung: Box<crate::regenwasser::Editor>, // REG-01
+    pub(crate) solar: Box<crate::solar::Editor>, // BIM-22
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -348,6 +349,7 @@ impl Plan {
             office: Default::default(),
             regeln: Default::default(), // EUR-03
             entwaesserung: Default::default(), // REG-01
+            solar: Default::default(), // BIM-22
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -1045,6 +1047,7 @@ impl Plan {
         self.office = Default::default();
         self.regeln = Default::default(); // EUR-03
         self.entwaesserung = Default::default(); // REG-01
+        self.solar = Default::default(); // BIM-22
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();

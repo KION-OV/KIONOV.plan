@@ -314,8 +314,8 @@ fn moebel_nur_aktives_geschoss() -> Result<(), String> {
     Ok(())
 }
 
-/// Haus am Hof mit ausgestattetem Fenster, Fußbodenaufbau, Stütze, Fassade und
-/// Luftraum.
+/// Haus am Hof mit ausgestattetem Fenster, Fußbodenaufbau, Stütze, Fassade,
+/// Luftraum und Solaranlage auf einem Dach.
 fn ausgestattet() -> Plan {
     let mut p = crate::teilgeschoss::plattentest::haus_ohne_decken();
     fenster_ausstatten(&mut p);
@@ -330,6 +330,8 @@ fn ausgestattet() -> Plan {
     }
     .ausfuehren(&mut p)
     .unwrap();
+    crate::solar::tests::anlage(&mut p); // BIM-22
+    p.bau.cap = true;
     p
 }
 fn fenster_ausstatten(p: &mut Plan) {
@@ -431,13 +433,14 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 6] = [
+    let felder: [(&str, fn(&mut Book)); 7] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
         ("tragwerk", |b| b.tragwerk = Default::default()),
         ("teilebenen", |b| b.teilebenen = Default::default()),
         ("fassaden", |b| b.fassaden = Default::default()),
+        ("solar", |b| b.solar = Default::default()), // BIM-22
     ];
     for single in [false, true] {
         p.view.single = single;

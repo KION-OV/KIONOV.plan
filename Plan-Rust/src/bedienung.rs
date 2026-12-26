@@ -188,6 +188,7 @@ impl Plan {
             || self.office.open
             || self.regeln.open // EUR-03
             || self.entwaesserung.open // REG-01
+            || self.solar.open // BIM-22
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -666,6 +667,7 @@ impl Plan {
         }
         self.regeln_ui(c); // EUR-03
         self.entwaesserung_ui(c); // REG-01
+        self.solar_ui(c); // BIM-22
         if self.costs.open {
             self.costs_ui(c)
         }

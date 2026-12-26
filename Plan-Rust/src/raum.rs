@@ -155,6 +155,12 @@ impl Scene {
             }
         }
     }
+    /// BIM-22: Module auf dem Dach. Sie rücken mit ihrem Dach nach oben.
+    fn add_solar(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::solar::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::fassade::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -963,6 +969,7 @@ fn storey_scene(
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
+            result.add_solar(book, origin, gap); // BIM-22
         }
     } else {
         let ix = house.active;
@@ -1556,6 +1563,7 @@ fn prepare(
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
         if cap {
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
+            sc.add_solar(book, origin, 0.); // BIM-22
         }
         return sc;
     };

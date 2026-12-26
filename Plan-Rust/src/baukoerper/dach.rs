@@ -27,7 +27,7 @@ mod tests;
 #[cfg(test)]
 mod wandtest;
 
-pub(crate) use flaechen::{Flaeche, Linie};
+pub(crate) use flaechen::{innen, linien, Art as Linienart, Flaeche, Linie}; // BIM-22 liest Rand und Dachlinien
 pub(crate) use vorgang::Aenderung;
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
