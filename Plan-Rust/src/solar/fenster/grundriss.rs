@@ -24,6 +24,17 @@ impl Default for Blick {
     }
 }
 
+/// Fußzeile der Aufsicht. Rote Module nennt sie nur, wenn welche da sind.
+fn hinweis(felder: &[Feldstand]) -> &'static str {
+    if felder.iter().any(|f| f.ungueltig() > 0) {
+        "Rote Module passen nicht mehr. Klick wählt Dachfläche oder Modul."
+    } else if felder.iter().any(|f| !f.plaetze.is_empty()) {
+        "Klick wählt Dachfläche oder Modul."
+    } else {
+        "Klick wählt eine Dachfläche."
+    }
+}
+
 pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     let (r, p) = ui.allocate_painter(groesse, Sense::click_and_drag());
     let flaeche = r.rect;
@@ -85,7 +96,7 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
     p.text(
         flaeche.left_bottom() + vec2(10., -8.),
         Align2::LEFT_BOTTOM,
-        "Rote Module passen nicht mehr. Klick wählt Dachfläche oder Modul.",
+        hinweis(&bild.gezeigt().felder),
         klein.clone(),
         SUB,
     );

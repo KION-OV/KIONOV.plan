@@ -100,6 +100,36 @@ mod tests {
     use super::*;
     use eframe::egui::Context;
 
+    /// Die Ablaufnamen stehen im Grundriss auf hellem Grund über den Streifen.
+    #[test]
+    fn ablaufnamen_stehen_auf_eigenem_grund() {
+        use eframe::egui::{vec2, FullOutput, Pos2, RawInput, Rect, Shape};
+        let c = Context::default();
+        let mut p = Box::new(Plan::new(&c));
+        p.entry.open = false;
+        p.konto.ohne_ki();
+        screen(&mut p, 0);
+        let schirm = Some(Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.)));
+        let mut bild = FullOutput::default();
+        for _ in 0..4 {
+            bild = c.run(RawInput { screen_rect: schirm, ..Default::default() }, |c| {
+                p.ui(c);
+            });
+        }
+        let formen: Vec<_> = bild.shapes.iter().map(|s| &s.shape).collect();
+        let namen: Vec<bool> = formen
+            .windows(2)
+            .filter_map(|w| match (w[0], w[1]) {
+                (grund, Shape::Text(t)) if t.galley.text().starts_with("Ablauf ") => {
+                    let r = Rect::from_min_size(t.pos, t.galley.size());
+                    Some(matches!(grund, Shape::Rect(g) if g.rect.contains_rect(r)))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(namen, [true, true]);
+    }
+
     #[test]
     fn jedes_gruendachbild_laesst_sich_herstellen() {
         let c = Context::default();

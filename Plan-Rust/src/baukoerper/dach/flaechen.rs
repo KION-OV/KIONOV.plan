@@ -120,6 +120,12 @@ pub(super) fn clip(p: &[Pt], f: Ebene) -> Vec<Pt> {
 }
 /// Konvexes Stück ohne den konvexen Bereich aller `f ≤ 0`.
 fn ohne(p: Vec<Pt>, bereich: &[Ebene]) -> Vec<Vec<Pt>> {
+    // Berührt der Bereich die Fläche nicht, bleibt sie ganz. Sonst entstünde
+    // eine Teilung entlang seiner verlängerten Kanten.
+    let gemeinsam = bereich.iter().fold(p.clone(), |r, f| if r.is_empty() { r } else { clip(&r, *f) });
+    if signed(&gemeinsam).abs() <= REST {
+        return vec![p];
+    }
     let mut out = Vec::new();
     let mut rest = p;
     for f in bereich {

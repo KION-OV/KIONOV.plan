@@ -1089,7 +1089,10 @@ impl Plan {
                             ..Item::default()
                         });
                     }
-                    crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale);
+                    // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.
+                    let mut belegt = self.dach_schilder(&p, o, scale);
+                    belegt.extend(self.solar_schilder(&p, o, scale));
+                    crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale, &belegt);
                 }
             }
         }

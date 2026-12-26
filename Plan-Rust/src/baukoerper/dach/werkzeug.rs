@@ -262,6 +262,21 @@ impl Plan {
         true
     }
 
+    /// Schilder der Abläufe in der Dachaufsicht, damit Raumschilder ausweichen.
+    pub(crate) fn dach_schilder(&self, p: &Painter, o: Pos2, scale: f32) -> Vec<Rect> {
+        let mut out = Vec::new();
+        for d in daecher(&self.book) {
+            if d.ablaeufe.is_empty() || self.dach_ebene(d) != Some(self.book.index()) {
+                continue;
+            }
+            let Ok(f) = d.flaechen() else { continue };
+            for (a, e) in d.ablaeufe.iter().zip(&d.einzuege(&f)) {
+                let at = o + vec2(a.ort.x as f32, a.ort.y as f32) * scale;
+                out.push(ablaufschild(p, at, &a.name, e.grund).0);
+            }
+        }
+        out
+    }
     /// Dachaufsicht der aktiven Ebene, Abläufe und die Vorschau des Werkzeugs.
     pub(crate) fn dach_zeichnen(&self, p: &Painter, r: Rect, o: Pos2, scale: f32, zeiger: Option<Pt>) {
         let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
@@ -561,12 +576,16 @@ fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
         p.circle_filled(at, 5., WHITE);
         p.circle_stroke(at, 5., Stroke::new(1.6f32, kehle));
         p.circle_filled(at, 1.8, kehle);
-        p.text(
-            at + vec2(8., -8.),
-            Align2::LEFT_BOTTOM,
-            format!("{} · {:.1} m²", a.name, e.grund).replace('.', ","),
-            FontId::proportional(11.),
-            kehle,
-        );
+        // Heller Grund, damit keine Kante durch den Namen läuft.
+        let (r, g) = ablaufschild(p, at, &a.name, e.grund);
+        p.rect_filled(r, 2, WHITE.gamma_multiply(0.9));
+        p.galley(r.min + vec2(3., 1.), g, kehle);
     }
+}
+/// Schild eines Ablaufs mit Name und Einzugsfläche rechts über dem Symbol.
+fn ablaufschild(p: &Painter, at: Pos2, name: &str, grund: f64) -> (Rect, std::sync::Arc<eframe::egui::Galley>) {
+    let text = format!("{name} · {}", format!("{grund:.1} m²").replace('.', ","));
+    let g = p.layout_no_wrap(text, FontId::proportional(11.), Color32::from_rgb(52, 104, 168));
+    let r = Align2::LEFT_BOTTOM.anchor_size(at + vec2(8., -8.), g.size());
+    (r.expand2(vec2(3., 1.)), g)
 }
