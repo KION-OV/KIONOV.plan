@@ -171,11 +171,15 @@ fn projekt_ohne_netz_fuehrt_zu_den_leitungsnetzen() {
 }
 
 /// Texte auf der Zeichenfläche. Der Projektbrowser links davon nennt dieselben
-/// Geschosse und Höhen und zählt nicht mit.
-fn im_schema(t: &mut Tisch, text: &str) -> Vec<eframe::egui::Pos2> {
-    let rand = t.orte("Einpassen")[0].x - 100.;
+/// Geschosse und Höhen. Hinter dem Bereich liegen oben und rechts noch die
+/// verdeckte Kopfzeile und die Geschossliste der Architektur. Sie zählen nicht mit.
+fn im_schema(t: &mut Tisch, breite: f32, text: &str) -> Vec<eframe::egui::Pos2> {
+    let knopf = t.orte("Einpassen")[0];
+    let (links, oben) = (knopf.x - 100., knopf.y + 20.);
+    // Spalte neben der Zeichnung mit 400 Punkten und Rand.
+    let rechts = breite - 436.;
     let mut orte = t.orte(text);
-    orte.retain(|q| q.x > rand);
+    orte.retain(|q| q.x > links && q.x < rechts && q.y > oben);
     orte
 }
 
@@ -184,7 +188,7 @@ fn im_schema(t: &mut Tisch, text: &str) -> Vec<eframe::egui::Pos2> {
 fn geschosse_bleiben_beim_rollen_am_linken_rand() {
     for groesse in [GROSS, Vec2::new(1280., 720.), Vec2::new(1024., 700.)] {
         let mut t = tisch(groesse, haus_mit_angaben());
-        let vorher = im_schema(&mut t, "+3,330 m");
+        let vorher = im_schema(&mut t, groesse.x, "+3,330 m");
         assert_eq!(vorher.len(), 1, "{groesse:?} {vorher:?}");
         assert!(t.sieht("1 · Hausanschluss"), "{groesse:?}");
         assert!(!t.sieht("28 · WC EG"), "{groesse:?}");
@@ -192,10 +196,10 @@ fn geschosse_bleiben_beim_rollen_am_linken_rand() {
         assert!(t.sieht("28 · WC EG"), "{groesse:?}");
         assert!(!t.sieht("1 · Hausanschluss"), "{groesse:?}");
         for text in ["1. OG", "EG", "±0,000 m"] {
-            let orte = im_schema(&mut t, text);
+            let orte = im_schema(&mut t, groesse.x, text);
             assert_eq!(orte.len(), 1, "{groesse:?} {text} {orte:?}");
         }
-        let nachher = im_schema(&mut t, "+3,330 m");
+        let nachher = im_schema(&mut t, groesse.x, "+3,330 m");
         assert_eq!(nachher.len(), 1, "{groesse:?} {nachher:?}");
         let weg = nachher[0] - vorher[0];
         assert!(weg.x.abs() < 20. && weg.y.abs() < 1., "{groesse:?} {weg:?}");
@@ -213,7 +217,7 @@ fn einpassen_zeigt_alle_straenge() {
     assert!(!t.sieht("S-1"));
     t.klick("Einpassen");
     for text in ["K-A", "PWC 01.1", "PWH 02.1", "S-1", "1. OG", "EG", "1. UG"] {
-        let orte = im_schema(&mut t, text);
+        let orte = im_schema(&mut t, GROSS.x, text);
         assert_eq!(orte.len(), 1, "{text} {orte:?}");
     }
     t.klick("Lesbar");

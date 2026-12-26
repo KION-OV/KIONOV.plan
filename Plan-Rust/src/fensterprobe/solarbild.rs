@@ -90,7 +90,8 @@ fn gaube(p: &mut Plan, dach: &str, mitte: f64) {
 }
 fn satteldach(p: &mut Plan) -> String {
     let d = haus(p, false);
-    gaube(p, &d, 6.);
+    // Neben der Traufflucht des Anbaus, dort ist die Westfläche geteilt.
+    gaube(p, &d, 5.5);
     let parallel = Aufstellung::Dachparallel {};
     p.solar_setzen(&[feld("west", "Feld West", &d, WEST, "pv", parallel)]).expect("PV");
     p.solar_setzen(&[feld("anbau", "Kollektoren", &d, ANBAU, "st", parallel)]).expect("ST");
