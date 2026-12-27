@@ -51,8 +51,8 @@ struct Raster {
     reihen: Option<Reihen>,
 }
 impl Raster {
-    fn neu(d: &Dach, a: &Angabe, m: &Modul) -> R<Self> {
-        let g = grund(d, a)?;
+    fn neu(b: &Book, d: &Dach, a: &Angabe, m: &Modul) -> R<Self> {
+        let g = grund(d, a, &crate::gruendach::durchdringungen(b, &d.id))?;
         let (breit, lang) = m.mass(a.format);
         let fuge = a.fuge / 1000.;
         let (reihen, tief, schritt) = match a.aufstellung {
@@ -108,7 +108,7 @@ fn dach<'a>(b: &'a Book, id: &str) -> R<&'a Dach> {
 pub(super) fn verlegen(b: &Book, feld: &str, a: &Angabe) -> R<([f64; 2], Vec<[u32; 2]>)> {
     let m = b.solar.modul(&a.modul).ok_or("Das Modul fehlt.")?;
     let d = dach(b, &a.dach)?;
-    let r = Raster::neu(d, a, m)?;
+    let r = Raster::neu(b, d, a, m)?;
     let fremd: Vec<[Pt; 4]> = auswerten(b)
         .felder
         .iter()
@@ -333,7 +333,7 @@ fn leer(b: &Book, f: &Feld) -> Feldstand {
 fn pruefen(b: &Book, f: &Feld, nord: Option<f64>, vorher: &[Feldstand], x: &mut Feldstand) -> R<()> {
     let a = &f.angabe;
     let m = b.solar.modul(&a.modul).ok_or("Das Modul fehlt.")?;
-    let r = Raster::neu(dach(b, &a.dach)?, a, m)?;
+    let r = Raster::neu(b, dach(b, &a.dach)?, a, m)?;
     let fremd: Vec<_> = vorher.iter().filter(|v| v.dach == a.dach).collect();
     for p in &f.plaetze {
         let k = r.kasten(f.ursprung, *p);
@@ -343,6 +343,11 @@ fn pruefen(b: &Book, f: &Feld, nord: Option<f64>, vorher: &[Feldstand], x: &mut 
             Some(format!("überdeckt {}", v.name))
         });
         x.plaetze.push(Platz { platz: *p, hoehen: r.hoehen(&ecken), ecken, grund });
+    }
+    // BIM-23: Über einer Begrünung steht das ganze Feld auf deren Oberkante.
+    let gruen = crate::gruendach::hoehe_unter(b, &a.dach, x.plaetze.iter().map(|p| &p.ecken));
+    for p in &mut x.plaetze {
+        p.hoehen = p.hoehen.map(|h| h + gruen);
     }
     x.anzahl = x.plaetze.iter().filter(|p| p.grund.is_none()).count();
     let n = x.anzahl as f64;

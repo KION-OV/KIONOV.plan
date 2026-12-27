@@ -118,6 +118,7 @@ fn neuer_ablauf(dach: &str) -> Formular {
             // Ohne Namen zählt das Dachmodell die Abläufe durch.
             name: String::new(),
             ort: Pt::default(),
+            durchmesser: None,
         },
     })
 }

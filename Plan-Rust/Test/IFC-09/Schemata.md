@@ -157,7 +157,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
-| Gründach | nicht | nicht | Substrat, Dränschicht und Kiesstreifen fehlen |
+| Gründach | teilweise | teilweise | Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen |
 | Solaranlagen | nicht | nicht | Modulfelder fehlen, das Dach wird geschrieben |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
@@ -202,7 +202,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCDOOR | teilweise | vollständig | teilweise | vollständig | Rahmen und Blatt als einfache Körper |
 | IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte und freie Platten |
 | IFCROOF | vollständig | vollständig | vollständig | vollständig | Flachdach als Zusammenstellung, geneigtes Dach mit eigenem Körper |
-| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft |
+| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht |
 | IFCSTAIR | teilweise | vollständig | teilweise | vollständig | Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte |
 | IFCSTAIRFLIGHT | teilweise | vollständig | teilweise | vollständig | Gerader Lauf mit Stufen und Wangen |
 | IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen |

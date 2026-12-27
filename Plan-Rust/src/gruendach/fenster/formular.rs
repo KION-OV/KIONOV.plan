@@ -31,6 +31,8 @@ pub(crate) struct Feldtexte {
     pub name: String,
     pub art: Art,
     pub dicken: [String; 5],
+    /// Schubschwellen: Abstand in m, Höhe und Breite in mm. Leer heißt keine.
+    pub schwellen: [String; 3],
     /// Eigener Umriss statt des übrigen Dachs.
     pub eigen: bool,
     /// Eine Ecke je Zeile als „x; y“ in Metern.
@@ -54,12 +56,24 @@ pub(crate) struct Lochformular {
 
 pub(crate) enum Formular {
     Feld(Box<Feldformular>),
-    Angaben { kies: String, geladen: String, maske: Box<Maske> },
+    /// Kiesdicke, dann Höhe und Breite des Randprofils, alles in mm.
+    Angaben { texte: [String; 3], geladen: [String; 3], attika: bool, maske: Box<Maske> },
     Durchdringung(Box<Lochformular>),
     /// Entfernen mit Vorschau. Der Text nennt, was entfällt.
     Entfernen(Vorgang, String),
 }
 
+/// Zusammengehörige Zahlen: alle leer heißt nicht vorhanden.
+fn gruppe<const N: usize>(texte: &[String; N], namen: [&str; N]) -> R<Option<[f64; N]>> {
+    if texte.iter().all(|t| t.trim().is_empty()) {
+        return Ok(None);
+    }
+    let mut out = [0.; N];
+    for ((o, t), name) in out.iter_mut().zip(texte).zip(namen) {
+        *o = lesen(t, name)?;
+    }
+    Ok(Some(out))
+}
 fn maske(form: &Form, b: &Block) -> Maske {
     let mut m = Maske::default();
     m.laden("gruendach", form, Some(b));
@@ -73,6 +87,7 @@ impl Formular {
             name: f.name.clone(),
             art: f.art,
             dicken: f.schichten.werte().map(|v| if v > 0. { text(v) } else { String::new() }),
+            schwellen: f.schwellen.map_or_else(Default::default, |s| [s.abstand, s.hoehe, s.breite].map(text)),
             eigen: !f.umriss.is_empty(),
             ecken: ecken.join("\n"),
             wechseln: false,
@@ -93,6 +108,7 @@ impl Formular {
             art: Art::Extensiv,
             umriss: Vec::new(),
             schichten: Schichten::default(),
+            schwellen: None,
             angaben: Block::default(),
         };
         let mut neu = Self::feld(d, &f);
@@ -103,9 +119,11 @@ impl Formular {
         }
         neu
     }
-    pub fn angaben(g: &Gruendach) -> Self {
+    pub fn angaben(d: &Dach, g: &Gruendach) -> Self {
         let kies = if g.kies > 0. { text(g.kies) } else { String::new() };
-        Self::Angaben { geladen: kies.clone(), kies, maske: Box::new(maske(&DACH, &g.angaben)) }
+        let [hoehe, breite] = g.rand.map_or_else(Default::default, |r| [r.hoehe, r.breite].map(text));
+        let texte = [kies, hoehe, breite];
+        Self::Angaben { geladen: texte.clone(), texte, attika: d.attika.is_some(), maske: Box::new(maske(&DACH, &g.angaben)) }
     }
     pub fn durchdringung(x: Option<&Durchdringung>) -> Self {
         let texte = x.map_or_else(Default::default, |x| [x.name.clone(), text(x.ort.x), text(x.ort.y), text(x.breite), text(x.tiefe)]);
@@ -116,7 +134,7 @@ impl Formular {
     pub fn geaendert(&self) -> bool {
         match self {
             Self::Feld(f) => f.texte != f.geladen || f.maske.geaendert(),
-            Self::Angaben { kies, geladen, maske } => kies != geladen || maske.geaendert(),
+            Self::Angaben { texte, geladen, maske, .. } => texte != geladen || maske.geaendert(),
             Self::Durchdringung(x) => x.texte != x.geladen,
             Self::Entfernen(..) => false,
         }
@@ -181,20 +199,25 @@ impl Formular {
                 } else {
                     Vec::new()
                 };
+                let schwellen = gruppe(&t.schwellen, ["Abstand der Schubschwellen in m", "Höhe der Schubschwellen in mm", "Breite der Schubschwellen in mm"])?
+                    .map(|[abstand, hoehe, breite]| Schwellen { abstand, hoehe, breite });
                 let feld = Feld {
                     id: f.id.clone(),
                     name: t.name.trim().into(),
                     art: t.art,
                     umriss,
                     schichten: Schichten::aus(dicken),
+                    schwellen,
                     angaben: f.maske.block(&FELD)?,
                 };
                 let dachtyp = f.dachtyp.filter(|_| t.wechseln).map(|x| x.1.key.to_string());
                 Vorgang::Feld { dach, feld, dachtyp }
             }
-            Self::Angaben { kies, maske, .. } => {
+            Self::Angaben { texte: [kies, hoehe, breite], maske, .. } => {
+                let rand = gruppe(&[hoehe.clone(), breite.clone()], ["Höhe des Randprofils in mm", "Breite des Randprofils in mm"])?
+                    .map(|[hoehe, breite]| Randprofil { hoehe, breite });
                 let kies = if kies.trim().is_empty() { 0. } else { lesen(kies, "Kiesschüttung in mm")? };
-                Vorgang::Angaben { dach, kies, angaben: maske.block(&DACH)? }
+                Vorgang::Angaben { dach, kies, angaben: maske.block(&DACH)?, rand }
             }
             Self::Durchdringung(l) => {
                 let [name, x, y, breite, tiefe] = &l.texte;
@@ -214,7 +237,7 @@ impl Formular {
         match self {
             Self::Feld(f) if f.id.is_empty() => ("Neue Begrünung".into(), "Übernehmen"),
             Self::Feld(f) => (f.geladen.name.clone(), "Übernehmen"),
-            Self::Angaben { .. } => ("Streifen, Attika und Kies".into(), "Übernehmen"),
+            Self::Angaben { .. } => ("Streifen, Rand und Kies".into(), "Übernehmen"),
             Self::Durchdringung(_) => ("Durchdringung".into(), "Übernehmen"),
             Self::Entfernen(_, was) => (format!("{was} entfernen"), "Entfernen"),
         }
@@ -230,7 +253,13 @@ fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String, breite: f
     ui.horizontal(|ui| {
         let l = ui.label(bold(name, 12.5));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(TextEdit::singleline(wert).hint_text(hinweis).desired_width(breite)).labelled_by(l.id);
+            // Eine Einheit bleibt auch neben dem eingetragenen Wert stehen.
+            let einheit = matches!(hinweis, "m" | "mm");
+            if einheit {
+                ui.add_sized([26., 18.], Label::new(txt(hinweis)));
+            }
+            let feld = TextEdit::singleline(wert).hint_text(if einheit { "" } else { hinweis });
+            ui.add(feld.desired_width(breite)).labelled_by(l.id);
         });
     });
 }
@@ -267,12 +296,30 @@ fn felder(ui: &mut Ui, f: &mut Formular) {
             for ((_, name), wert) in LAGEN.iter().zip(&mut t.dicken) {
                 textfeld(ui, name, "mm", wert, 90.);
             }
+            ui.add_space(6.);
+            ui.label(bold("Schubschwellen quer zum Gefälle", 13.5));
+            for ((name, einheit), wert) in [("Abstand in der Dachneigung", "m"), ("Höhe", "mm"), ("Breite", "mm")].into_iter().zip(&mut t.schwellen) {
+                textfeld(ui, name, einheit, wert, 90.);
+            }
             ui.add_space(8.);
             f.maske.quelle_merken(&FELD);
-            f.maske.zeigen(ui, &FELD, &[], &[]);
+            // Die Frage nach der Rückhaltung stellt sich nur am Retentionsdach.
+            if t.art == Art::Retention {
+                let liste = SPEICHER.map(|(k, n)| (k.to_string(), n.to_string())).to_vec();
+                f.maske.zeigen(ui, &FELD, &[(SPEICHERWAHL.0, liste)], &[]);
+            } else {
+                f.maske.zeigen(ui, &Form { wahl: &[], ..FELD }, &[], &[]);
+            }
         }
-        Formular::Angaben { kies, maske, .. } => {
+        Formular::Angaben { texte: [kies, hoehe, breite], attika, maske, .. } => {
             textfeld(ui, "Kiesschüttung im Streifen", "mm", kies, 90.);
+            // Mit Attika entfällt das Profil. Ein schon eingetragenes bleibt änderbar.
+            if !*attika || !hoehe.is_empty() || !breite.is_empty() {
+                ui.add_space(6.);
+                ui.label(bold("Randprofil an Kanten ohne Attika", 13.5));
+                textfeld(ui, "Höhe", "mm", hoehe, 90.);
+                textfeld(ui, "Breite", "mm", breite, 90.);
+            }
             ui.add_space(8.);
             maske.quelle_merken(&DACH);
             maske.zeigen(ui, &DACH, &[], &[]);

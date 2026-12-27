@@ -37,6 +37,7 @@ fn ablauf(id: &str, x: f64, y: f64) -> Ablauf {
         id: id.into(),
         name: format!("Ablauf {id}"),
         ort: pt(x, y),
+        durchmesser: None,
     }
 }
 fn rinne(id: &str, dach: &str, traufen: &[(usize, usize)], ablaeufe: &[&str]) -> Rinne {

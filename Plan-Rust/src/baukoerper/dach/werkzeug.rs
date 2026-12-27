@@ -439,7 +439,7 @@ impl Plan {
             }
         }
         if punkt(ui, "Ablauf hier setzen", "") {
-            let a = Ablauf { id: String::new(), name: String::new(), ort: p };
+            let a = Ablauf { id: String::new(), name: String::new(), ort: p, durchmesser: None };
             let r = self.dach_setzen(Aenderung::Ablauf { dach: d.id.clone(), ablauf: a });
             self.dach_melden(r);
         }
@@ -561,12 +561,16 @@ fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
         p.circle_filled(at, 5., WHITE);
         p.circle_stroke(at, 5., Stroke::new(1.6f32, kehle));
         p.circle_filled(at, 1.8, kehle);
-        p.text(
-            at + vec2(8., -8.),
-            Align2::LEFT_BOTTOM,
-            format!("{} · {:.1} m²", a.name, e.grund).replace('.', ","),
-            FontId::proportional(11.),
-            kehle,
-        );
+        // Heller Grund, damit keine Kante durch den Namen läuft.
+        let (r, g) = ablaufschild(p, at, &a.name, e.grund);
+        p.rect_filled(r, 2, WHITE.gamma_multiply(0.9));
+        p.galley(r.min + vec2(3., 1.), g, kehle);
     }
+}
+/// Schild eines Ablaufs mit Name und Einzugsfläche rechts über dem Symbol.
+fn ablaufschild(p: &Painter, at: Pos2, name: &str, grund: f64) -> (Rect, std::sync::Arc<eframe::egui::Galley>) {
+    let text = format!("{name} · {}", format!("{grund:.1} m²").replace('.', ","));
+    let g = p.layout_no_wrap(text, FontId::proportional(11.), Color32::from_rgb(52, 104, 168));
+    let r = Align2::LEFT_BOTTOM.anchor_size(at + vec2(8., -8.), g.size());
+    (r.expand2(vec2(3., 1.)), g)
 }

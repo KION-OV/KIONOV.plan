@@ -47,7 +47,7 @@ impl Liste {
         ui.label(txt(zahlen.text()).color(if zahlen.offen == 0 { GUT } else { WARNUNG }));
         ui.label(txt(HINWEIS).color(SUB));
         // BIM-22: Belegte Eigenlast der Solaranlage, nur zum Ablesen.
-        for t in crate::solar::eigenlasten(book) {
+        for t in crate::solar::eigenlasten(book).into_iter().chain(crate::gruendach::eigenlasten(book)) {
             ui.label(txt(t).color(SUB));
         }
         ui.checkbox(&mut self.alle, "Auch geklärte Bauteile zeigen");
