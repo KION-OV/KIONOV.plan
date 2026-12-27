@@ -3,6 +3,7 @@
 pub(crate) mod bedienbild;
 mod dachbild;
 mod gruendachbild; // BIM-23
+mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
@@ -102,8 +103,10 @@ const GELAENDEBILD: usize = GRUENDACHBILD + gruendachbild::NAMEN.len();
 const SOLARBILD: usize = GELAENDEBILD + gelaendebild::NAMEN.len();
 /// BIM-24: Erstes Bild der Dacheinbauten.
 const DACHEINBAUBILD: usize = SOLARBILD + solarbild::NAMEN.len();
-/// BIM-26: Erstes Bild zur Dachsicherheit. Danach folgt nur noch „Erststart“.
+/// BIM-26: Erstes Bild zur Dachsicherheit.
 const DACHSICHERHEITBILD: usize = DACHEINBAUBILD + dacheinbaubild::NAMEN.len();
+/// BIM-25: Erstes Bild zum Flachdachgefälle. Danach folgt nur noch „Erststart“.
+const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -360,6 +363,7 @@ impl Plan {
         names.extend(solarbild::NAMEN); // BIM-22
         names.extend(dacheinbaubild::NAMEN); // BIM-24
         names.extend(dachsicherheitbild::NAMEN); // BIM-26
+        names.extend(flachdachbild::NAMEN); // BIM-25
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -431,6 +435,7 @@ impl Plan {
                         | "Dacheinbau-Satteldach-3D"
                         | "Dacheinbau-Flachdach-3D"
                         | "Dachsicherheit-3D"
+                        | "Flachdachgefaelle-3D"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -498,6 +503,7 @@ impl Plan {
                             || *n == SOLARBILD // BIM-22
                             || *n == DACHEINBAUBILD // BIM-24
                             || *n == DACHSICHERHEITBILD // BIM-26
+                            || *n == FLACHDACHBILD // BIM-25
                     })
                 {
                     r.index = first;
@@ -610,6 +616,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25
                 n if n >= DACHSICHERHEITBILD => dachsicherheitbild::screen(self, n - DACHSICHERHEITBILD), // BIM-26
                 n if n >= DACHEINBAUBILD => dacheinbaubild::screen(self, n - DACHEINBAUBILD), // BIM-24
                 n if n >= SOLARBILD => solarbild::screen(self, n - SOLARBILD), // BIM-22

@@ -190,6 +190,7 @@ impl Plan {
             || self.entwaesserung.open // REG-01
             || self.strangschema.open // SAN-06
             || self.gruendach.open // BIM-23
+            || self.flachdach.open // BIM-25
             || self.solar.open // BIM-22
             || self.dacheinbau.open // BIM-24
             || self.dachsicherheit.open // BIM-26
@@ -673,6 +674,7 @@ impl Plan {
         self.entwaesserung_ui(c); // REG-01
         self.strangschema_ui(c); // SAN-06
         self.gruendach_ui(c); // BIM-23
+        self.flachdach_ui(c); // BIM-25
         self.solar_ui(c); // BIM-22
         self.dacheinbau_ui(c); // BIM-24
         self.dachsicherheit_ui(c); // BIM-26

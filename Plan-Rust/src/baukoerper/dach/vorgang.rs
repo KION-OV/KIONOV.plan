@@ -351,6 +351,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 f.innenwaende.retain(|w| w.dach != dach);
             }
             b.dacheinbauten.liste.retain(|e| e.dach != dach); // BIM-24
+            b.flachdach.dach_entfernt(&dach); // BIM-25
             if b.volumes.fit.as_deref().is_some_and(|f| *f == Default::default()) {
                 b.volumes.fit = None;
             }
@@ -615,6 +616,7 @@ impl Plan {
         bericht += &crate::solar::pruefhinweis(&self.book, &book); // BIM-22
         bericht += &crate::dacheinbau::pruefhinweis(&self.book, &book); // BIM-24
         bericht += &crate::dachsicherheit::nachfuehren(&self.doc, &self.book, &mut book); // BIM-26
+        bericht += &crate::flachdach::pruefhinweis(&self.book, &book); // BIM-25
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
     pub(crate) fn dach_uebernehmen(&mut self, w: Dachwechsel) -> R<String> {

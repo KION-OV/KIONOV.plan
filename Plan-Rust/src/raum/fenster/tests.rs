@@ -333,6 +333,7 @@ fn ausgestattet() -> Plan {
     crate::solar::tests::anlage(&mut p); // BIM-22
     crate::dacheinbau::tests::im_satteldach(&mut p); // BIM-24
     crate::dachsicherheit::tests::anlage(&mut p); // BIM-26
+    crate::flachdach::tests::anlage(&mut p); // BIM-25
     p.bau.cap = true;
     p
 }
@@ -435,7 +436,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 9] = [
+    let felder: [(&str, fn(&mut Book)); 10] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -445,6 +446,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("solar", |b| b.solar = Default::default()), // BIM-22
         ("dacheinbauten", |b| b.dacheinbauten = Default::default()), // BIM-24
         ("dachsicherheit", |b| b.dachsicherheit = Default::default()), // BIM-26
+        ("flachdach", |b| b.flachdach = Default::default()), // BIM-25
     ];
     for single in [false, true] {
         p.view.single = single;

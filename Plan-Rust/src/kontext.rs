@@ -154,6 +154,7 @@ impl Plan {
                 self.kontext_dach(ui, ix, m.punkt);
                 self.kontext_entwaesserung(ui, m.punkt); // REG-01
                 self.kontext_gruendach(ui, ix); // BIM-23
+                self.kontext_flachdach(ui, ix); // BIM-25
                 self.kontext_solar(ui, m.punkt); // BIM-22
                 self.kontext_dacheinbauten(ui, m.punkt); // BIM-24
                 self.kontext_dachsicherheit(ui, m.punkt); // BIM-26

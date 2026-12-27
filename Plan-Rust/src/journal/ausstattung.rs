@@ -57,6 +57,7 @@ fields! {
     Solar(solar : crate::solar::Solaranlage) => "Solaranlage", // BIM-22
     Dacheinbauten(dacheinbauten : crate::dacheinbau::Dacheinbauten) => "Dacheinbauten", // BIM-24
     Dachsicherheit(dachsicherheit : crate::dachsicherheit::Dachsicherheit) => "Dachsicherheit", // BIM-26
+    Flachdach(flachdach : crate::flachdach::Flachdaecher) => "Flachdachgefälle", // BIM-25
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
