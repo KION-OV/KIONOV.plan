@@ -279,24 +279,23 @@ impl Pad {
         self.recalc()
     }
     pub(super) fn read(&mut self, second: bool, path: &Path) -> R<()> {
-        if !path
-            .extension()
-            .and_then(|v| v.to_str())
-            .is_some_and(|p| p.eq_ignore_ascii_case("csv"))
-        {
-            return Err("Eine CSV-Datei wählen.".into());
+        // Eine Zielfläche im Landessystem liegt am Nullpunkt des Bestands.
+        let mut vorgabe = self.base.vorgabe(false);
+        if let (true, None, Some(t)) = (second, vorgabe.lage, &self.form.stock) {
+            vorgabe.lage = einlesen::nullpunkt(&t.source).map(|l| (l, None));
         }
-        let file = path
-            .file_name()
-            .and_then(|x| x.to_str())
-            .ok_or("Dateinamen prüfen.")?;
-        let t = Terrain::parse(&read_local(path)?, file.into())?;
+        let e = einlesen::datei(path, &vorgabe)?;
+        let t = e.land;
         if second {
             self.set_second(t)
         } else {
             self.stock(t)
         }
         self.info = "Neue Höhen eingelesen. Bezugshöhe und Höhenlinien prüfen.".into();
+        for h in e.meldungen {
+            self.info.push('\n');
+            self.info.push_str(&h);
+        }
         Ok(())
     }
     pub(super) fn order(&mut self, text: &str) -> R<()> {

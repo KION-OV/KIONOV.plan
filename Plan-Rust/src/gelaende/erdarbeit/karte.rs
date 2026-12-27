@@ -158,7 +158,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Pad, size: Vec2) {
             r.center() + vec2(0., 16.),
             Align2::CENTER_CENTER,
             if d.form.stock.is_none() {
-                "Eine Gelände-CSV öffnen oder den Keil laden."
+                "Ein Gelände öffnen oder den Keil laden."
             } else {
                 "Mengen bleiben bis zur Klärung offen."
             },

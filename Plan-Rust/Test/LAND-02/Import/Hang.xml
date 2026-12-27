@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- LAND-02 · synthetischer Prüffall · Böschung mit versetzter Oberkante -->
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-26" time="12:00:00">
+  <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="HPA"/></Units>
+  <CoordinateSystem epsgCode="25832" name="ETRS89 / UTM zone 32N"/>
+  <Surfaces><Surface name="Bestand Hang">
+    <SourceData><Breaklines>
+      <Breakline brkType="standard"><PntList3D>5151070.000 675020.000 104.000 5151072.000 675030.000 104.000 5151072.000 675050.000 104.000 5151070.000 675060.000 104.000</PntList3D></Breakline>
+      <Breakline brkType="standard"><PntList3D>5151062.000 675020.000 100.000 5151062.000 675030.000 100.000 5151062.000 675050.000 100.000 5151062.000 675060.000 100.000</PntList3D></Breakline>
+    </Breaklines></SourceData>
+    <Definition surfType="TIN">
+      <Pnts>
+        <P id="1">5151080.000 675020.000 104.000</P>
+        <P id="2">5151080.000 675060.000 104.000</P>
+        <P id="3">5151050.000 675060.000 100.000</P>
+        <P id="4">5151050.000 675020.000 100.000</P>
+        <P id="5">5151070.000 675020.000 104.000</P>
+        <P id="6">5151072.000 675030.000 104.000</P>
+        <P id="7">5151072.000 675050.000 104.000</P>
+        <P id="8">5151070.000 675060.000 104.000</P>
+        <P id="9">5151062.000 675020.000 100.000</P>
+        <P id="10">5151062.000 675030.000 100.000</P>
+        <P id="11">5151062.000 675050.000 100.000</P>
+        <P id="12">5151062.000 675060.000 100.000</P>
+      </Pnts>
+      <Faces>
+        <F>1 6 5</F>
+        <F>1 7 6</F>
+        <F>1 2 7</F>
+        <F>2 8 7</F>
+        <F>5 6 9</F>
+        <F>6 10 9</F>
+        <F>6 7 10</F>
+        <F>7 11 10</F>
+        <F>7 8 11</F>
+        <F>8 12 11</F>
+        <F>9 10 4</F>
+        <F>10 3 4</F>
+        <F>10 11 3</F>
+        <F>11 12 3</F>
+      </Faces>
+    </Definition>
+  </Surface></Surfaces>
+</LandXML>

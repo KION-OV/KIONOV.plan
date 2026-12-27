@@ -121,7 +121,10 @@ impl Pad {
             } else {
                 "Bestand wählen"
             })
-            .add_filter("Lokale Höhenpunkte", &["csv"])
+            .add_filter(
+                "Gelände",
+                &[&["csv"], einlesen::ENDUNGEN.as_slice()].concat(),
+            )
             .pick_file()
         else {
             return;
@@ -135,7 +138,7 @@ impl Pad {
         if self.form.stock.is_none() {
             line(ui,"Zuerst den Bestand festlegen. Danach lässt sich die Zielhöhe aus den Erdmengen berechnen.");
             ui.horizontal(|ui| {
-                if ui.button("CSV öffnen …").clicked() {
+                if ui.button("Datei öffnen …").clicked() {
                     self.pick(false)
                 }
                 if ui.button("Keil verwenden").clicked() {
@@ -351,7 +354,7 @@ impl Pad {
             title(ui, "Gelände-CSV in Metern");
             line(ui,"Für jeden Punkt die Kennung und X, Y, Z angeben. Die letzte Zeile beschreibt die Grenze.");
             ui.monospace("P;A;0;0;127,5\nP;B;12;0;130,5\nP;C;12;8;130,5\nP;D;0;8;127,5\nG;A;B;C;D");
-            line(ui,"B;A;C ergänzt bei Bedarf eine Bruchlinie. Bis zu 128 Punkte je Gelände. Die Höhe steigt nach oben, X nach rechts und Y nach unten.");
+            line(ui,"B;A;C ergänzt bei Bedarf eine Bruchlinie. Bis zu 4.000 Punkte je Gelände. Auch LandXML, DXF, XYZ und ASC sind möglich. Die Höhe steigt nach oben, X nach rechts und Y nach unten.");
             return;
         }
         ui.separator();

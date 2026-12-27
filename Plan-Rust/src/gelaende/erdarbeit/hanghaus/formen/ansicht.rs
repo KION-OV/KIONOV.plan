@@ -524,7 +524,8 @@ impl Editor {
                 | Tool::Zone
                 | Tool::Query => {}
                 Tool::Point | Tool::Edge => {
-                    for i in 0..data.ansprechbar {
+                    let hilf = self.params.hilfspunkte();
+                    for i in (0..data.ansprechbar).filter(|i| !hilf.contains(i)) {
                         if (self.tool == Tool::Edge || self.params.gesperrt(data, i).is_none())
                             && !self.placing
                         {
@@ -596,6 +597,7 @@ impl Editor {
                 .min_by(|a, b| a.0.distance(at).total_cmp(&b.0.distance(at)))
                 .copied()
         };
+        let mass = cam.punktmass(ground);
         for &(p, knob, name) in &handles {
             let active = match knob {
                 Knob::Point(j) if self.tool == Tool::Edge => self.edge_from == Some(j),
@@ -606,13 +608,16 @@ impl Editor {
             let near = hover.is_some_and(|q| q.distance(p) < 11.);
             pen.circle_filled(
                 p,
-                if active || near { 6.5 } else { 3.5 },
+                if active || near { 6.5 } else { 3.5 * mass },
                 if active || near { TEAL } else { WHITE },
             );
             pen.circle_stroke(
                 p,
-                if active || near { 6.5 } else { 3.5 },
-                Stroke::new(1.4_f32, if active { WHITE } else { INK }),
+                if active || near { 6.5 } else { 3.5 * mass },
+                Stroke::new(
+                    if active || near { 1.4 } else { 1.4 * mass },
+                    if active { WHITE } else { INK },
+                ),
             );
             if active || near {
                 let title = if let Knob::Point(i) | Knob::Lage(i) = knob {
@@ -683,6 +688,9 @@ impl Editor {
                 self.corner = i;
             } else if self.tool == Tool::Edge {
                 self.netz.kante = hover.and_then(|m| self.kante_unter(cam, m));
+                self.netz.diagonale = hover
+                    .filter(|_| self.netz.kante.is_none())
+                    .and_then(|m| self.diagonale_unter(cam, m));
             }
         }
         let farbe = self.zeichenfarbe();
