@@ -70,6 +70,7 @@ fn dach(p: &Plan) -> Dach {
         id: id.into(),
         name: name.into(),
         ort: Pt::new(-0.4, y),
+        durchmesser: None,
     };
     Dach {
         id: "dach-probe".into(),

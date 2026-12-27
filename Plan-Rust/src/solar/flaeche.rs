@@ -212,7 +212,7 @@ pub(super) fn planwinkel(p: Pt) -> f64 {
 }
 
 /// Bereitet die Dachfläche für diese Angaben vor.
-pub(super) fn grund(d: &Dach, a: &Angabe) -> R<Grund> {
+pub(super) fn grund(d: &Dach, a: &Angabe, loecher: &[(String, Vec<Pt>)]) -> R<Grund> {
     let alle = d.flaechen()?;
     let gruppe = ebene(&alle, a.teil, a.kante);
     let teil = d.teile.get(a.teil);
@@ -263,6 +263,12 @@ pub(super) fn grund(d: &Dach, a: &Angabe) -> R<Grund> {
         let name = if x.name.starts_with("Ablauf") { x.name.clone() } else { format!("Ablauf {}", x.name) };
         let auf = format!("liegt auf {name}");
         sperren.push(Sperre { name, auf, abstand: a.abstand.hindernis, form });
+    }
+    // BIM-23: Lichtkuppel, Schacht und andere Durchdringungen des Gründachs.
+    for (name, ring) in loecher {
+        let ring = ring.iter().map(|p| kreuz.lokal(*p)).collect();
+        let auf = format!("liegt auf {name}");
+        sperren.push(Sperre { name: name.clone(), auf, abstand: a.abstand.hindernis, form: Form::Polygon(ring) });
     }
     if let Some(b) = a.brandschutz.as_ref().filter(|b| b.abstand > 0.) {
         for k in &b.kanten {

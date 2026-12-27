@@ -742,6 +742,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::ausbau::ansicht::tabelle(doc, book, m));
     // BIM-15: Platten, Füllungen und Profile je Geschoss und Maß.
     out.extend(crate::fassade::mengen::tabelle(doc, book, m));
+    // BIM-23: Schubschwellen und Randprofile mit Länge.
+    out.extend(crate::gruendach::tabelle(book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
     // BIM-24: Dachfenster, Lichtkuppeln und Durchdringungen mit Öffnungsfläche.

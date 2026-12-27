@@ -458,7 +458,7 @@ impl Plan {
             }
         }
         if punkt(ui, "Ablauf hier setzen", "") {
-            let a = Ablauf { id: String::new(), name: String::new(), ort: p };
+            let a = Ablauf { id: String::new(), name: String::new(), ort: p, durchmesser: None };
             let r = self.dach_setzen(Aenderung::Ablauf { dach: d.id.clone(), ablauf: a });
             self.dach_melden(r);
         }

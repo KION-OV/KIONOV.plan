@@ -177,6 +177,11 @@ pub(crate) struct Ablauf {
     pub id: String,
     pub name: String,
     pub ort: Pt,
+    /// BIM-23: Durchmesser des Ablaufs in der Dachfläche in Millimetern, soweit
+    /// bekannt. Er bestimmt nur den freien Streifen. Nennweite und Maß des
+    /// Fallrohrs stehen in der Entwässerung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub durchmesser: Option<f64>,
 }
 
 /// Aufkantung der Außenwand am Flachdach. Das Dach endet an ihrer Innenseite.
@@ -439,6 +444,9 @@ impl Dach {
         for a in &self.ablaeufe {
             if !valid_id(&a.id) || a.name.trim().is_empty() || a.name.chars().count() > 40 {
                 return Err("Ablauf ohne gültige Kennung oder Namen.".into());
+            }
+            if a.durchmesser.is_some_and(|d| !(20.0..=1000.).contains(&d)) {
+                return Err(format!("{} · Einen Durchmesser von 20 bis 1000 mm eingeben.", a.name));
             }
         }
         Ok(())

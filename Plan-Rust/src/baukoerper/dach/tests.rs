@@ -154,8 +154,8 @@ fn zwei_schnitte_durch_haupthaus_rueckspruch_und_anbau() {
 fn ablauf_erhaelt_die_zugehoerigen_dachteilflaechen() {
     let mut d = l_dach(Form::Kombiniert);
     d.ablaeufe = vec![
-        Ablauf { id: "ablauf-a".into(), name: "Fallrohr Südost".into(), ort: pt(12.5, 1.5) },
-        Ablauf { id: "ablauf-b".into(), name: "Fallrohr Nordwest".into(), ort: pt(-0.5, 8.5) },
+        Ablauf { id: "ablauf-a".into(), name: "Fallrohr Südost".into(), ort: pt(12.5, 1.5), durchmesser: None },
+        Ablauf { id: "ablauf-b".into(), name: "Fallrohr Nordwest".into(), ort: pt(-0.5, 8.5), durchmesser: None },
     ];
     let f = d.flaechen().unwrap();
     let e = d.einzuege(&f);
@@ -179,8 +179,8 @@ fn flachdach_teilt_einzugsflaechen_nach_naechstem_ablauf() {
     assert_eq!(d.teile.len(), 1);
     d.ueberstand = 0.;
     d.ablaeufe = vec![
-        Ablauf { id: "ablauf-a".into(), name: "A".into(), ort: pt(2., 4.) },
-        Ablauf { id: "ablauf-b".into(), name: "B".into(), ort: pt(10., 4.) },
+        Ablauf { id: "ablauf-a".into(), name: "A".into(), ort: pt(2., 4.), durchmesser: None },
+        Ablauf { id: "ablauf-b".into(), name: "B".into(), ort: pt(10., 4.), durchmesser: None },
     ];
     let f = d.flaechen().unwrap();
     near(f.iter().map(|x| x.grundflaeche()).sum::<f64>(), 88., 1e-6);
@@ -456,7 +456,7 @@ fn innenwaende_reichen_bis_zum_dach() {
 #[test]
 fn bericht_nennt_linien_schichten_und_ablaeufe() {
     let mut d = l_dach(Form::Kombiniert);
-    d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Fallrohr".into(), ort: pt(12.5, 1.5) }];
+    d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Fallrohr".into(), ort: pt(12.5, 1.5), durchmesser: None }];
     let s = d.bericht(&Book::default()).unwrap();
     for soll in ["Kehle", "Grat", "First", "Dachziegel", "Fallrohr · Grundfläche 109,00 m²"] {
         assert!(s.contains(soll), "{soll} fehlt in\n{s}");

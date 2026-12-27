@@ -102,7 +102,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCDOOR", [T, T], [V, V], "Rahmen und Blatt als einfache Körper"),
     z(BAU, "IFCSLAB", [V, V], [V, V], "Rohplatte, Dachplatte und freie Platten"),
     z(BAU, "IFCROOF", [V, V], [V, V], "Flachdach als Zusammenstellung, geneigtes Dach mit eigenem Körper"),
-    z(BAU, "IFCCOVERING", [T, T], [V, V], "Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft"),
+    z(BAU, "IFCCOVERING", [T, T], [V, V], "Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht"),
     z(BAU, "IFCSTAIR", [T, T], [V, V], "Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte"),
     z(BAU, "IFCSTAIRFLIGHT", [T, T], [V, V], "Gerader Lauf mit Stufen und Wangen"),
     z(BAU, "IFCRAILING", [V, V], [V, V], "Geländer der Podesttreppen"),

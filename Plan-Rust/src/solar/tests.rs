@@ -322,14 +322,68 @@ fn verschobene_gaube_und_flachere_neigung_melden_ungueltige_module() {
     assert_eq!(stand(&b, "a").fehler.as_deref(), Some("Das Dach fehlt."));
 }
 
+/// BIM-23: Module weichen der Lichtkuppel aus und stehen auf der Begrünung.
+#[test]
+fn begruenung_unter_den_modulen() {
+    use crate::gruendach::{self, Durchdringung, Gruendach, Schichten};
+    use crate::trinkwasser::block::{Block, Stufe};
+    let gruen = |dach: &str, ort: Pt| Gruendach {
+        felder: vec![gruendach::Feld {
+            id: "gruen".into(),
+            name: "Begrünung".into(),
+            art: gruendach::Art::Extensiv,
+            umriss: Vec::new(),
+            schichten: Schichten { substrat: 100., draen: 25., schutz: 5., ..Default::default() },
+            schwellen: None,
+            angaben: Block::default(),
+        }],
+        durchdringungen: vec![Durchdringung { id: "kuppel".into(), name: "Lichtkuppel".into(), ort, breite: 1., tiefe: 1. }],
+        ..Gruendach::neu(dach)
+    };
+    let mit = |b: &Book, g: Gruendach| {
+        let mut b = b.clone();
+        b.volumes.fit.as_mut().unwrap().gruendaecher = vec![g];
+        b
+    };
+    let leer = setzen(&buch(flachdach()), &feld("a", flach_angabe(0.)));
+    let ohne = stand(&leer, "a");
+    assert_eq!(ohne.anzahl, 20);
+    // Neu verlegt bleibt die Kuppel frei, 0,2 m Abstand nach Eingabe.
+    let b = setzen(&mit(&buch(flachdach()), gruen("flach", pt(6., 3.))), &feld("a", flach_angabe(0.)));
+    let f = stand(&b, "a");
+    assert!(f.anzahl > 0 && f.anzahl < 20 && f.ungueltig() == 0);
+    for p in &f.plaetze {
+        let (x, y) = (p.ecken.map(|e| e.x), p.ecken.map(|e| e.y));
+        let ab = |v: [f64; 4], u: f64, o: f64| {
+            let (lo, hi) = (v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(f64::MIN, f64::max));
+            (lo - o).max(u - hi).max(0.)
+        };
+        assert!(ab(x, 5.5, 6.5).hypot(ab(y, 2.5, 3.5)) >= 0.2 - 1e-6);
+    }
+    // Eine nachträgliche Kuppel macht vorhandene Module ungültig.
+    let spaet = mit(&leer, gruen("flach", pt(6., 3.)));
+    let f = stand(&spaet, "a");
+    assert!(f.ungueltig() > 0 && f.plaetze.iter().any(|p| p.grund.as_deref() == Some("liegt auf Lichtkuppel")));
+    assert!(pruefhinweis(&leer, &spaet).contains("Solaranlage prüfen"));
+    // 130 mm Aufbau bei 2 % Gefälle.
+    near(f.plaetze[0].hoehen[0] - ohne.plaetze[0].hoehen[0], 0.13 * 1.000_199_98, 1e-9);
+    let e = gruendach::auswerten(&b, gruendach::finden(&b, "flach").unwrap()).unwrap();
+    let meldet = |e: &gruendach::Ergebnis, s: Stufe, t: &str| e.meldungen.iter().any(|m| m.stufe == s && m.text.contains(t));
+    assert!(meldet(&e, Stufe::Hinweis, "Module stehen auf") && meldet(&e, Stufe::Hinweis, "Ihre Eigenlast ist hier nicht enthalten"), "{:?}", e.meldungen);
+    // Dachparallele Module und Begrünung schließen sich aus.
+    let b = mit(&setzen(&buch(satteldach(steil())), &feld("a", angabe(Format::Hoch))), gruen("sattel", pt(5., 6.)));
+    let e = gruendach::auswerten(&b, gruendach::finden(&b, "sattel").unwrap()).unwrap();
+    assert!(meldet(&e, Stufe::Warnung, "Dort die Begrünung aussparen"), "{:?}", e.meldungen);
+}
+
 #[test]
 fn ablauf_brandschutz_und_nachbarfeld_bleiben_frei() {
     // In der mittleren Gasse stört ein Ablauf nicht, 1 m daneben schon.
     let mut frei = flachdach();
-    frei.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 4.) });
+    frei.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 4.), durchmesser: None });
     assert_eq!(stand(&setzen(&buch(frei), &feld("a", flach_angabe(0.))), "a").anzahl, 20);
     let mut d = flachdach();
-    d.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 3.) });
+    d.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 3.), durchmesser: None });
     let b = buch(d);
     let f = stand(&setzen(&b, &feld("a", flach_angabe(0.))), "a");
     assert!(f.anzahl < 20 && f.ungueltig() == 0);
