@@ -13,6 +13,7 @@ mod einrichtung;
 mod zellen;
 mod dachschnitt; // BIM-21
 mod gruendach; // BIM-23
+mod dachsicherheit; // BIM-26
 mod ausbau; // BIM-17
 use zellen::{Art, Zellen};
 #[cfg(test)]
@@ -1646,6 +1647,8 @@ fn stack(
     }
     let begruenung = crate::gruendach::schnitt(book, p.a, p.b); // BIM-23
     peak = crate::gruendach::hoechster_punkt(&begruenung).map_or(peak, |h| peak.max(h));
+    let sicherung = crate::dachsicherheit::schnitt(book, p.a, p.b); // BIM-26
+    peak = crate::dachsicherheit::hoechster_punkt(&sicherung).map_or(peak, |h| peak.max(h));
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1874,6 +1877,7 @@ fn stack(
     gruendach::zeichnen(&mut b, &mut zellen, &absolut, &begruenung); // BIM-23
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
+    dachsicherheit::zeichnen(&mut b, &absolut, &sicherung); // BIM-26
     if !roof.is_empty() && !compact {
         labels.push((cap.ff, upper, "OK Dach".to_string(), false));
         b.line([outline.1 + 5., cap.ff], [971., cap.ff], 0.65, FINE);

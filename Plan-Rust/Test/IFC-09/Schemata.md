@@ -159,6 +159,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
 | Gründach | nicht | nicht | Substrat, Dränschicht und Kiesstreifen fehlen |
 | Solaranlagen | nicht | nicht | Modulfelder fehlen, das Dach wird geschrieben |
+| Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
 | Gelände und Grundstück | nicht | nicht | IfcSite bleibt ohne Form |

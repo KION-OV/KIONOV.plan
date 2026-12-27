@@ -49,6 +49,7 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.tragwerk = Default::default(); // STR-12
     p.entwaesserung = Default::default();
     p.solar = Default::default(); // BIM-22
+    p.dachsicherheit = Default::default(); // BIM-26
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
     p.field = Default::default();

@@ -721,6 +721,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::fassade::mengen::tabelle(doc, book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
+    // BIM-26: Absturzsicherung, Wartungswege und Schneefang.
+    out.extend(crate::dachsicherheit::tabelle(doc, book, m));
     out
 }
 

@@ -153,6 +153,7 @@ impl Plan {
                 self.kontext_entwaesserung(ui, m.punkt); // REG-01
                 self.kontext_gruendach(ui, ix); // BIM-23
                 self.kontext_solar(ui, m.punkt); // BIM-22
+                self.kontext_dachsicherheit(ui, m.punkt); // BIM-26
             }
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),

@@ -122,6 +122,10 @@ fn gruendaecher(_: &Doc, b: &Book) -> usize {
 fn solaranlagen(_: &Doc, b: &Book) -> usize {
     b.solar.felder.len()
 }
+/// BIM-26
+fn dachsicherheit(_: &Doc, b: &Book) -> usize {
+    b.dachsicherheit.bauteile.len()
+}
 fn tuerprofile(_: &Doc, b: &Book) -> usize {
     b.thresholds.len()
 }
@@ -238,6 +242,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Substrat, Dränschicht und Kiesstreifen fehlen" },
     Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
         hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
+    Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
+        hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
         hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
     Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,
