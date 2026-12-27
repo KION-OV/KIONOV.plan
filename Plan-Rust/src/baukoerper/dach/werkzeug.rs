@@ -61,6 +61,8 @@ pub(crate) struct Werkzeug {
     /// Zuletzt vorgeschlagene Traufhöhe. Solange die Vorgabe ihr gleicht,
     /// folgt sie Neigung und Dachtyp.
     vorschlag: f64,
+    /// Geöffnetes Fenster zu einer Giebelöffnung.
+    pub giebel: Option<giebelfenster::Dialog>,
 }
 
 fn zahl(s: &str) -> Option<f64> {
@@ -368,7 +370,7 @@ impl Plan {
         if let Some(id) = self.rahmen.dach.letztes.clone() {
             if daecher(&self.book).iter().any(|d| d.id == id) {
                 trenner(ui);
-                if ui.button("Wände bis zum Dach").on_hover_text("Außenwände über First, Grat und Kehle bis zur Dachunterseite führen, Innenwände unter einer Dachfläche").clicked() {
+                if ui.button("Wände bis zum Dach").on_hover_text("Außenwände und Innenwände bis zur Dachunterseite führen, auch unter First, Grat und Kehle").clicked() {
                     let r = self.dach_waende_fuehren(&id);
                     self.dach_melden(r);
                 }

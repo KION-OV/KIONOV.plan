@@ -195,5 +195,13 @@ pub(super) fn dachwaende(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book
                 z.schraeg(b, v.x(x0), v.x(x1), [v.y(hoehe + o0), v.y(hoehe + o1)], [u, u], art, Some(w.id));
             }
         }
+        // Rahmen und Glas der Fenster im Giebel.
+        for (t, glas) in k.fenster.iter().flat_map(|f| &f.teile) {
+            for (x0, x1, unten, o0, o1) in wand::schnitt(t, a, e) {
+                let (l, r, u) = (v.x(x0), v.x(x1), v.y(hoehe + unten));
+                let q = [[l, v.y(hoehe + o0)], [r, v.y(hoehe + o1)], [r, u], [l, u]];
+                b.poly(&q, if *glas { 0xa9cfdb } else { WHITE }, INK, 0.7);
+            }
+        }
     }
 }

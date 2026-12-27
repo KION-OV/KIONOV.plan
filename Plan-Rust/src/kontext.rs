@@ -208,6 +208,7 @@ impl Plan {
                         }
                     }
                 }
+                self.giebel_menue(ui, id, m.punkt); // BIM-13
                 // BIM-15: Bekleidung oder Pfosten und Riegel vor dieser Wand.
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)

@@ -790,6 +790,7 @@ impl Plan {
             self.stuetze_fenster(c);
             self.ausbau_fenster(c); // BIM-17
             self.fassade_fenster(c); // BIM-15
+            self.giebel_fenster(c); // BIM-13
             self.luft_fenster(c); // LUE-03
             self.trinkwasser_fenster(c); // SAN-01
             self.abwasser_fenster(c); // SAN-04

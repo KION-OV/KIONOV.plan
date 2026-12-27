@@ -11,6 +11,7 @@ use crate::{
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
+mod giebel; // BIM-13
 mod profilkoerper;
 mod tragwerk;
 type Id = usize;
@@ -1573,7 +1574,7 @@ impl File {
         }
         // BIM-13: Außenwände zwischen Wandkrone und Dachunterseite.
         for k in crate::schichten::dachkoepfe(d, book) {
-            let faces = crate::baukoerper::dach::wand::dreiecke(&k.huelle, 0., [0; 3]);
+            let faces = crate::baukoerper::dach::wand::dreiecke(k.ganz(), 0., [0; 3]);
             let shape = self.triangulated(&faces, 0xfaf9f2);
             let pos = self.place(level.place, 0., 0., 0., None);
             let key = format!("roof/{}/wall/{}", k.dach, k.wand);
@@ -1596,6 +1597,7 @@ impl File {
                 ],
             );
             contained.push(id);
+            self.giebelfenster(Location { obj: id, place: pos }, m, &k, &mut contained);
         }
         for t in &book.volumes.turns {
             let lower = t

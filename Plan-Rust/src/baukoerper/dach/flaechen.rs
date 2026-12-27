@@ -400,7 +400,9 @@ pub(crate) fn linien(f: &[Flaeche]) -> Vec<Linie> {
     zusammenfassen(out)
 }
 
-/// Fügt gerade fortlaufende Linien gleicher Art zusammen.
+/// Fügt gerade fortlaufende Linien gleicher Art und Steigung zusammen. Über
+/// First und Walmspitze hinweg bleiben zwei Linien, sonst ginge mit der Höhe
+/// am Knick auch die wahre Länge verloren.
 fn zusammenfassen(mut l: Vec<Linie>) -> Vec<Linie> {
     'neu: loop {
         for i in 0..l.len() {
@@ -419,6 +421,10 @@ fn zusammenfassen(mut l: Vec<Linie>) -> Vec<Linie> {
                 let u = x.b - x.a;
                 let v = y.b - y.a;
                 if cross(u, v).abs() > 1e-9 * u.dist(Pt::default()) * v.dist(Pt::default()) || dot(u, v) <= 0. {
+                    continue;
+                }
+                let steigung = |l: Linie| (l.zb - l.za) / l.a.dist(l.b);
+                if (steigung(x) - steigung(y)).abs() > 1e-6 {
                     continue;
                 }
                 let neu = Linie { a: x.a, b: y.b, za: x.za, zb: y.zb, art: x.art };

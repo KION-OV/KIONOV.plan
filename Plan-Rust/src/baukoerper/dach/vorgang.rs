@@ -26,6 +26,9 @@ pub(crate) enum Aenderung {
     /// Das Dach führt die Außenwände bis an seine Unterseite.
     Waende { dach: String, an: bool },
     Attika { dach: String, attika: Option<Attika> },
+    /// Fenster oder Öffnung im Giebel einer geführten Außenwand.
+    Giebel { dach: String, oeffnung: giebel::Giebeloeffnung },
+    GiebelEntfernen { dach: String, id: String },
     Loeschen { dach: String },
 }
 
@@ -197,6 +200,8 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         | Aenderung::AblaufEntfernen { dach, .. }
         | Aenderung::Waende { dach, .. }
         | Aenderung::Attika { dach, .. }
+        | Aenderung::Giebel { dach, .. }
+        | Aenderung::GiebelEntfernen { dach, .. }
         | Aenderung::Loeschen { dach } => dach.clone(),
     };
     let was = match a {
@@ -311,6 +316,11 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             finden(b, &dach)?.waende = an;
             if an { "Außenwände bis zum Dach".into() } else { "Außenwände enden an der Wandkrone".into() }
         }
+        Aenderung::Giebel { dach, oeffnung } => {
+            finden(b, &dach)?;
+            giebel::setzen(b, &dach, oeffnung)?
+        }
+        Aenderung::GiebelEntfernen { dach, id } => giebel::entfernen(b, &dach, &id)?,
         Aenderung::Attika { dach, attika } => {
             let d = finden(b, &dach)?;
             d.attika = attika;
@@ -329,6 +339,8 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             fit(b).retain(|d| d.id != dach);
             if let Some(f) = &mut b.volumes.fit {
                 f.gruendaecher.retain(|g| g.dach != dach); // BIM-23
+                f.giebel.retain(|o| o.dach != dach);
+                f.innenwaende.retain(|w| w.dach != dach);
             }
             if b.volumes.fit.as_deref().is_some_and(|f| *f == Default::default()) {
                 b.volumes.fit = None;
@@ -475,7 +487,7 @@ impl Dach {
         for g in &self.gauben {
             let c = g.oeffnung(self)?;
             let cos = self.teile[g.teil].neigung.to_radians().cos();
-            abzug += c.area() / cos;
+            abzug += (c.area() - g.rest(self)?) / cos;
             let (d, v, w) = g.mengen(self)?;
             gauben.push((g.art.titel().to_string(), d, v, w));
         }
@@ -574,6 +586,7 @@ impl Plan {
             }
         }
         book.volumes.forms.verify(&self.doc, &book)?;
+        giebel::pruefen(&self.doc, &book)?;
         bericht += &crate::solar::pruefhinweis(&self.book, &book); // BIM-22
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
@@ -603,11 +616,19 @@ impl Plan {
         self.dach_setzen(Aenderung::Neu(d))
     }
     /// Führt die Wände unter dem Dach bis zur Dachunterseite. Außenwände führt
-    /// das Dach selbst, auch über First, Grat und Kehle. Innenwände erhalten
-    /// den Dachanschluss aus BIM-10. Stehen sie unter mehreren Dachflächen,
-    /// bleiben sie stehen und der Grund steht im Bericht. Ein Schritt der
-    /// Projektgeschichte.
+    /// das Dach selbst, auch über First, Grat und Kehle. Innenwände unter
+    /// einer Dachfläche erhalten den Dachanschluss aus BIM-10, unter mehreren
+    /// führt sie das Dach selbst. Wände, für die beides nicht geht, nennt der
+    /// Bericht mit dem Grund. Ein Schritt der Projektgeschichte.
     pub(crate) fn dach_waende_fuehren(&mut self, dach: &str) -> R<String> {
+        let w = self.dach_waende_pruefen(dach)?;
+        if w.book == self.book {
+            return Ok(format!("Keine Änderung nötig.\n{}", w.bericht));
+        }
+        self.dach_uebernehmen(w)
+    }
+    /// Prüft den Wandanschluss, ohne etwas zu ändern.
+    pub(crate) fn dach_waende_pruefen(&self, dach: &str) -> R<Dachwechsel> {
         let d = daecher(&self.book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?.clone();
         let ix = wand::ebene_von(&self.book, &d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
         let (aussen, innenwaende): (Vec<u32>, Vec<(u32, Pt)>) = {
@@ -625,51 +646,77 @@ impl Plan {
                 .collect();
             (aussen, rest)
         };
-        let start = self.book.clone();
+        let mut book = self.book.clone();
         // Ein älterer Anschluss an eine Fläche dieses Dachs geht in der
         // Führung durch das Dach auf.
         for id in &aussen {
-            let Some(mut p) = self.book.volumes.forms.0.get(id).cloned() else { continue };
+            let Some(mut p) = book.volumes.forms.0.get(id).cloned() else { continue };
             if p.head.as_ref().is_some_and(|h| d.flaechen.contains(&h.roof)) {
                 p.head = None;
-                if let Ok(w) = self.wandform_pruefen(*id, Some(p)) {
-                    self.book = w.book;
+                if let Ok(w) = self.wandform_wechsel(&book, *id, Some(p)) {
+                    book = w.book;
                 }
             }
         }
-        if let Ok(d) = finden(&mut self.book, dach) {
+        if let Ok(d) = finden(&mut book, dach) {
             d.waende = true;
         }
         let mut gut = Vec::new();
         let mut nein = Vec::new();
         for (id, mitte) in innenwaende {
-            let Some(flaeche) = self
-                .book
+            if innenwand::gefuehrt(&book, dach, id) {
+                continue;
+            }
+            let flaeche = book
                 .volumes
                 .bodies
                 .iter()
                 .find(|v| d.flaechen.contains(&v.id) && innen(&v.ring, mitte))
-                .map(|v| v.id.clone())
-            else {
-                continue;
-            };
-            let mut p = self.book.volumes.forms.0.get(&id).cloned().unwrap_or_default();
-            if p.head.as_ref().is_some_and(|h| h.roof == flaeche) {
-                continue;
-            }
-            p.head = Some(Head { roof: flaeche, gap: 0. });
-            p.end_height = None;
-            match self.wandform_pruefen(id, Some(p)) {
-                Ok(w) => {
-                    self.book = w.book;
-                    gut.push(id);
+                .map(|v| v.id.clone());
+            let mut fehler = None;
+            if let Some(flaeche) = flaeche {
+                let mut p = book.volumes.forms.0.get(&id).cloned().unwrap_or_default();
+                if p.head.as_ref().is_some_and(|h| h.roof == flaeche) {
+                    continue;
                 }
-                Err(e) => nein.push(format!("Wand #{id} · {e}")),
+                p.head = Some(Head { roof: flaeche, gap: 0. });
+                p.end_height = None;
+                match self.wandform_wechsel(&book, id, Some(p)) {
+                    Ok(w) => {
+                        book = w.book;
+                        gut.push(id);
+                        continue;
+                    }
+                    Err(e) => fehler = Some(e),
+                }
+            }
+            // Unter First, Grat oder Kehle führt das Dach die Wand selbst. Ein
+            // älterer Anschluss an eine einzelne Fläche entfällt dabei.
+            let mut b = book.clone();
+            if let Some(mut p) = b.volumes.forms.0.get(&id).cloned() {
+                if p.head.as_ref().is_some_and(|h| d.flaechen.contains(&h.roof)) {
+                    p.head = None;
+                    if let Ok(w) = self.wandform_wechsel(&book, id, Some(p)) {
+                        b = w.book;
+                    }
+                }
+            }
+            innenwand::eintragen(&mut b, dach, id);
+            let geht = {
+                let doc = b.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
+                wand::koepfe_ebene(doc, &b, ix).iter().any(|k| k.wand == id && k.dach == dach)
+            };
+            if geht {
+                book = b;
+            } else if let Some(e) = fehler {
+                nein.push(format!("Wand #{id} · {e}"));
             }
         }
-        let ziel = std::mem::replace(&mut self.book, start);
-        let gefuehrt: Vec<u32> =
-            wand::koepfe(&self.doc, &ziel).iter().filter(|k| k.dach == dach).map(|k| k.wand).collect();
+        let mut gefuehrt: Vec<u32> = Vec::new();
+        for k in wand::koepfe(&self.doc, &book).iter().filter(|k| k.dach == dach) {
+            if k.innen { gut.push(k.wand) } else { gefuehrt.push(k.wand) }
+        }
+        gut.sort_unstable();
         if gefuehrt.is_empty() && gut.is_empty() {
             return Err(if aussen.is_empty() {
                 "Unter diesem Dach steht keine Wand, die noch anzuschließen ist.".into()
@@ -690,12 +737,7 @@ impl Plan {
         if !nein.is_empty() {
             s.push(format!("Nicht angeschlossen:\n{}", nein.join("\n")));
         }
-        let s = s.join("\n");
-        if ziel == self.book {
-            return Ok(format!("Keine Änderung nötig.\n{s}"));
-        }
-        self.try_commit_all(self.doc.clone(), ziel, false)?;
-        Ok(s)
+        Ok(Dachwechsel { book, bericht: s.join("\n"), epoch: self.revision.epoch() })
     }
     /// Traufhöhe, bei der das Dach in der Außenwandflucht genau aufliegt: auf
     /// der Dachplatte, ohne Haus auf der Wandkrone.

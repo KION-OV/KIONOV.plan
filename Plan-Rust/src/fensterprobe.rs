@@ -416,6 +416,7 @@ impl Plan {
                         | "Dachgiebel"
                         | "Dachkehle"
                         | "Attika-3D"
+                        | "Giebelfenster-3D"
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
                         | "Solar-Flachdach-3D"

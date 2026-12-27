@@ -316,7 +316,7 @@ impl Run {
     fn new(m: &Model, s: &Settings, d: &Doc, b: &Book) -> Self {
         Self {
             heat: thermal(m, s),
-            sun: sonne::calculate(m, s, b),
+            sun: sonne::calculate(m, s, d, b),
             flow: stroemung::calculate(d, b, s),
             rechenstand: rechenstand::frisch(m, s),
         }

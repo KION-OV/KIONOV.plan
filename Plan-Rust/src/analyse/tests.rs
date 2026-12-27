@@ -205,16 +205,56 @@ fn sun_at_45_degrees_and_true_north_rotation() {
     assert!(sonne::hit([0.25, -1., 0.], [0., 1., 1.], &blocker));
     assert!(!sonne::hit([0.25, -4., 0.], [0., 1., 1.], &blocker));
     let b = Book::default();
-    let m = Model::from_plan(&two(), &b);
+    let d = two();
+    let m = Model::from_plan(&d, &b);
     let mut s = Settings::example();
-    let sun = sonne::calculate(&m, &s, &b).unwrap();
+    let sun = sonne::calculate(&m, &s, &d, &b).unwrap();
     near(sun.site_m2, 1.);
     s.groups[3].values[2].number = Some(90.);
-    let rotated = sonne::calculate(&m, &s, &b).unwrap();
+    let rotated = sonne::calculate(&m, &s, &d, &b).unwrap();
     near(rotated.shadow.x, -sun.shadow.y);
     near(rotated.shadow.y, sun.shadow.x);
     s.groups[3].values[3].number = Some(0.);
-    assert!(sonne::calculate(&m, &s, &b).is_err());
+    assert!(sonne::calculate(&m, &s, &d, &b).is_err());
+}
+/// BIM-13: Eine Attika wirft Schatten. Sonne im Süden, 30° hoch. Hinter
+/// 25 cm Attika reicht er 0,25 m / tan 30° = 43,3 cm weit auf das Dach.
+#[test]
+fn attika_wirft_schatten() {
+    use crate::baukoerper::dach::{daecher, vorgabe, wand, Form};
+    let mut p = crate::app::Plan::new(&Context::default());
+    p.replace(crate::beispiel::haus(), "Haus");
+    let v = vorgabe(&p, Form::Flach);
+    p.dach_aus_gebaeude(Pt::new(4., 4.), &v).unwrap();
+    let id = daecher(&p.book)[0].id.clone();
+    p.dach_attika(&id, Some(0.25)).unwrap();
+    let niedrig = p.book.clone();
+    let waende = sonne::dachwaende(&p.doc, &p.book);
+    let krone = wand::koepfe(&p.doc, &p.book).iter().find(|k| k.wand == 5).unwrap().hoechste();
+    let strahl = [0., 1., 30f64.to_radians().tan()];
+    // Südwand 5 auf y = 8 m, Innenseite bei 7,82 m.
+    let schatten = |ab: f64| waende.iter().any(|t| sonne::hit([4.1, 7.82 - ab, krone - 0.25], strahl, t));
+    let (mut von, mut bis) = (0.01, 2.);
+    assert!(schatten(von) && !schatten(bis));
+    for _ in 0..40 {
+        let m = 0.5 * (von + bis);
+        if schatten(m) { von = m } else { bis = m }
+    }
+    assert!((von - 0.4330127).abs() < 1e-4, "Schattenlänge {von} m");
+    // Das Fenster 20 in der Ostwand liegt neben dem vorspringenden Anbau. Eine
+    // Attika von 1 m nimmt ihm am Mittag mehr Sonne als eine von 25 cm. Beide
+    // Dächer haben keinen Überstand.
+    p.dach_attika(&id, Some(1.)).unwrap();
+    let mut s = Settings::example();
+    s.date = "2026-06-21".into();
+    s.groups[3].values[2].number = Some(0.);
+    s.groups[3].values[3].number = Some(12.);
+    let sonne = |b: &Book| {
+        let r = sonne::calculate(&Model::from_plan(&p.doc, b), &s, &p.doc, b).unwrap();
+        r.windows.iter().find(|w| w.id == 20).unwrap().base_m2
+    };
+    let (frei, attika) = (sonne(&niedrig), sonne(&p.book));
+    assert!(frei > attika + 0.1, "{frei} m² bei 25 cm, {attika} m² bei 1 m Attika");
 }
 #[test]
 fn hydraulic_reference_and_excluded_results() {

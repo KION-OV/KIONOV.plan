@@ -153,6 +153,12 @@ impl Scene {
                     self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
                 }
             }
+            // Fenster im Giebel, Glas wie an der Gaube.
+            for (t, glas) in k.fenster.iter().flat_map(|e| &e.teile) {
+                for f in wand::dreiecke(std::slice::from_ref(t), z, if *glas { [110, 166, 194] } else { METAL }) {
+                    self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
+                }
+            }
         }
     }
     /// BIM-22: Module auf dem Dach. Sie rücken mit ihrem Dach nach oben.
@@ -713,7 +719,9 @@ fn wall(
             Lage::Randholz => holzdecke::HOLZ, // BIM-04
             Lage::Randdaemmung => [212, 184, 139],
             Lage::Randputz => {
-                if schichten.sockel {
+                // BIM-13: Im eingeschossigen Haus trägt dieselbe Wand Sockel
+                // und Dachrand. Grau ist nur der Sockel unter dem Fußboden.
+                if schichten.sockel && t.unten < 0. {
                     [187, 197, 196]
                 } else {
                     WHITE

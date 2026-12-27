@@ -7,10 +7,10 @@ use super::*;
 use crate::app::Plan;
 use crate::kern::{Doc, Item, Kind as ItemKind};
 
-fn near(a: f64, b: f64, tol: f64) {
+pub(super) fn near(a: f64, b: f64, tol: f64) {
     assert!((a - b).abs() < tol, "{a} != {b}");
 }
-fn plan(doc: Doc, haus: bool) -> Plan {
+pub(super) fn plan(doc: Doc, haus: bool) -> Plan {
     let mut p = Plan::new(&Default::default());
     p.replace(doc, "Haus");
     if haus {
@@ -19,7 +19,7 @@ fn plan(doc: Doc, haus: bool) -> Plan {
     p
 }
 /// Rechteckhaus 10 × 6 m in den Wandachsen, 36 cm Außenwand.
-fn rechteck() -> Doc {
+pub(super) fn rechteck() -> Doc {
     let e = [Pt::new(0., 0.), Pt::new(10., 0.), Pt::new(10., 6.), Pt::new(0., 6.)];
     let mut d = Doc::default();
     for i in 0..4 {
@@ -34,7 +34,7 @@ fn rechteck() -> Doc {
     }
     d
 }
-fn dach(p: &mut Plan, punkt: Pt, form: Form, typ: &str) -> Dach {
+pub(super) fn dach(p: &mut Plan, punkt: Pt, form: Form, typ: &str) -> Dach {
     let neigung = if form == Form::Flach { FLACH } else { 35. };
     let traufe = p.dach_auflage(p.book.index(), Dachtyp::finden(typ).unwrap(), neigung);
     let v = Vorgabe { form, traufe, typ: typ.into(), ..Default::default() };
@@ -43,7 +43,7 @@ fn dach(p: &mut Plan, punkt: Pt, form: Form, typ: &str) -> Dach {
 }
 /// Jede Kante kommt in beiden Richtungen gleich oft vor, kein Dreieck ist
 /// ohne Fläche.
-fn geschlossen(k: &Wandkopf) -> bool {
+pub(super) fn geschlossen(k: &Wandkopf) -> bool {
     let key = |(p, z): (Pt, f64)| [p.x, p.y, z].map(|v| (v * 1e5).round() as i64);
     let mut m = std::collections::BTreeMap::new();
     for f in dreiecke(&k.huelle, 0., [0; 3]) {
