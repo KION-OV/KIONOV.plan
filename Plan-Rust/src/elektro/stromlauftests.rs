@@ -15,7 +15,7 @@ use crate::{
 use eframe::egui;
 use serde_json::json;
 
-fn angabe(text: &str) -> Angabe {
+pub(super) fn angabe(text: &str) -> Angabe {
     Angabe {
         text: text.into(),
         quelle: "Synthetischer Kennwert".into(),
@@ -28,7 +28,7 @@ fn organ(kreis: u16) -> Vorgang {
         angabe: Some(angabe(&format!("Automat {kreis}"))),
     }
 }
-fn klemmen(kreise: &[u16]) -> Vorgang {
+pub(super) fn klemmen(kreise: &[u16]) -> Vorgang {
     Vorgang::KlemmenVergeben {
         kreise: kreise.to_vec(),
         leiste: 1,
@@ -52,13 +52,13 @@ fn geraet(verteiler: u32, geraet: u16, text: &str) -> Vorgang {
         angabe: Some(angabe(text)),
     }
 }
-fn festhalten() -> Vorgang {
+pub(super) fn festhalten() -> Vorgang {
     Vorgang::PlanFesthalten {}
 }
 
 /// Von Hand geprüfter Fall. +V1 speist +V2. E-01 und E-02 hängen an FB1 von
 /// +V1, E-03 hat kein Schutzorgan. E-04 liegt schon in +V2.
-fn fall() -> (Doc, Book, Modellstand, Elektro) {
+pub(super) fn fall() -> (Doc, Book, Modellstand, Elektro) {
     let (d, mut b) = haus();
     let m = Modellstand::lies(&d, &b);
     let e = setze(
@@ -90,17 +90,23 @@ fn fall() -> (Doc, Book, Modellstand, Elektro) {
     b.elektro = e.clone();
     (d, b, m, e)
 }
-fn plan_von(e: &Elektro, m: &Modellstand) -> Stromlaufplan {
+pub(super) fn plan_von(e: &Elektro, m: &Modellstand) -> Stromlaufplan {
     Stromlaufplan::neu(e, m).expect("Stromlaufplan")
 }
+fn strompfad(p: Pfad) -> String {
+    match p {
+        Pfad::Kreis(nr) => kreisname(nr),
+        p => format!("{p:?}"),
+    }
+}
 /// Klemme, Leiter und Stromkreis je Zeile der Klemmenliste.
-fn liste(p: &Stromlaufplan, id: u32) -> Vec<String> {
+pub(super) fn liste(p: &Stromlaufplan, id: u32) -> Vec<String> {
     klemmenliste(p.feld(id).unwrap())
         .into_iter()
-        .map(|z| format!("{} {} {}", z.klemme, z.leiter, kreisname(z.kreis)))
+        .map(|z| format!("{} {} {}", z.klemme, z.leiter, strompfad(z.pfad)))
         .collect()
 }
-fn befunde(p: &Stromlaufplan, art: Art) -> Vec<&str> {
+pub(super) fn befunde(p: &Stromlaufplan, art: Art) -> Vec<&str> {
     let passend = p.befunde.iter().filter(|b| b.art == art);
     passend.map(|b| b.text.as_str()).collect()
 }
@@ -113,7 +119,13 @@ fn texte(blaetter: &[Page]) -> Vec<String> {
         })
         .collect()
 }
-fn schematexte(b: &Book, p: &Stromlaufplan, e: &Elektro, m: &Modellstand, id: u32) -> Vec<String> {
+pub(super) fn schematexte(
+    b: &Book,
+    p: &Stromlaufplan,
+    e: &Elektro,
+    m: &Modellstand,
+    id: u32,
+) -> Vec<String> {
     let k = Kopf::neu(&b.meta, p, e, m);
     texte(&schemablaetter(&k, p, p.feld(id).unwrap()))
 }
@@ -225,7 +237,7 @@ fn stromkreis_ohne_schutzgeraet_bleibt_sichtbar_offen() {
     assert_eq!(p.abgang(4).unwrap().1.leistung, None);
     assert_eq!(a.leistung, Some(96.));
     let zeile = klemmenliste(p.feld(1).unwrap());
-    let zeile = zeile.iter().find(|z| z.kreis == 3).unwrap();
+    let zeile = zeile.iter().find(|z| z.pfad == Pfad::Kreis(3)).unwrap();
     assert_eq!(zeile.innen, "+V1-FC03 · Gerät offen");
     // Offene Angaben sind kein Widerspruch.
     assert_eq!(p.widersprueche().count(), 0);
@@ -288,12 +300,12 @@ fn doppelte_klemme_ist_ein_widerspruch() {
         ["+V1 · Klemme XD1:5 mehrfach belegt: E-02 N, E-03 N"]
     );
     let zeilen = klemmenliste(p.feld(1).unwrap());
-    let doppelt: Vec<u16> = zeilen
+    let doppelt: Vec<Pfad> = zeilen
         .iter()
         .filter(|z| z.stand == "mehrfach belegt")
-        .map(|z| z.kreis)
+        .map(|z| z.pfad)
         .collect();
-    assert_eq!(doppelt, [2, 3]);
+    assert_eq!(doppelt, [Pfad::Kreis(2), Pfad::Kreis(3)]);
     // Beide Stromkreise nennen den Widerspruch, die übrigen nicht.
     let betroffen = |nr| p.widersprueche().any(|b| b.betrifft(nr));
     assert_eq!([1, 2, 3].map(betroffen), [false, true, true]);
@@ -461,8 +473,9 @@ fn speichern_laden_und_alte_datei() {
         "fehlerstromgeraet",
         "fehlerstromschutz",
         "planstand",
+        "netz",
     ] {
-        assert!(!alt.contains(feld), "{feld}");
+        assert!(!alt.contains(&format!("\"{feld}\"")), "{feld}");
     }
     assert_eq!(
         serde_json::from_str::<Elektro>(&alt).unwrap(),
@@ -537,7 +550,7 @@ fn viele_stromkreise_verteilen_sich_auf_blaetter() {
     assert_eq!(auf, soll);
 }
 
-fn projekt(c: &egui::Context) -> Plan {
+pub(super) fn projekt(c: &egui::Context) -> Plan {
     let (d, b, ..) = fall();
     let mut p = Plan::new(c);
     p.load_project(d, b, "Wohnhaus");

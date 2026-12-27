@@ -279,9 +279,15 @@ fn klemmen(ui: &mut Ui, e: &Editor, f: &Feld) -> Option<Auswahl> {
             _ => RED,
         };
         let kopf = format!("{} · {} · {}", z.klemme, z.leiter, z.kreisname);
-        let gewaehlt = e.auswahl == Auswahl::Kreis(z.kreis);
+        let ziel = match z.pfad {
+            Pfad::Kreis(nr) => Auswahl::Kreis(nr),
+            Pfad::Eingang => Auswahl::Verteiler(f.id),
+            // Beide Enden der Zuleitung stehen beim gespeisten Verteiler.
+            Pfad::Abgang(id) => Auswahl::Verteiler(id),
+        };
+        let gewaehlt = e.auswahl == ziel;
         if eintrag(ui, bold(kopf, 13.).color(INK), (z.stand, c), gewaehlt) {
-            wahl = Some(Auswahl::Kreis(z.kreis));
+            wahl = Some(ziel);
         }
         let text = format!(
             "von {} · Leitung {} · {} · nach {}",
@@ -371,6 +377,22 @@ pub(super) fn uebersicht(e: &Editor, ui: &mut Ui, folge: &mut Folge) {
     }
 }
 
+/// Klemmennummer eines Leiters. Null erscheint als „offen“.
+pub(super) fn nummernfeld(ui: &mut Ui, l: Leiter, wert: &mut u16) {
+    ui.add(
+        DragValue::new(wert)
+            .range(0..=9999)
+            .prefix(format!("{} ", l.titel()))
+            .custom_formatter(|v, _| {
+                if v == 0. {
+                    "offen".into()
+                } else {
+                    format!("{v}")
+                }
+            }),
+    );
+}
+
 fn klemmenwahl(ui: &mut Ui, f: &mut Klemmenfeld) {
     ui.horizontal(|ui| {
         ui.label(txt("Leiste"));
@@ -390,6 +412,7 @@ pub(super) fn verteiler(e: &mut Editor, ui: &mut Ui, id: u32) -> Folge {
     };
     ui.label(bold(format!("{} · {}", ortskennzeichen(id), v.name), 16.));
     befunde(e, ui, |b| b.verteiler == Some(id) && b.kreis.is_none());
+    super::netzansicht::einspeisung(e, ui, id, &v, &mut folge);
     ui.separator();
     ui.label(bold("Fehlerstrom-Schutzgeräte", 14.));
     for (&nr, a) in &v.fehlerstromschutz {
@@ -585,18 +608,7 @@ pub(super) fn kreis(e: &mut Editor, ui: &mut Ui, nr: u16) -> Folge {
                 continue;
             }
             let wert = f.nummern.entry(l).or_insert(0);
-            ui.add(
-                DragValue::new(wert)
-                    .range(0..=9999)
-                    .prefix(format!("{} ", l.titel()))
-                    .custom_formatter(|v, _| {
-                        if v == 0. {
-                            "offen".into()
-                        } else {
-                            format!("{v}")
-                        }
-                    }),
-            );
+            nummernfeld(ui, l, wert);
         }
     });
     let neu: BTreeMap<Leiter, u16> = f

@@ -92,6 +92,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::solar::FACHAUFTRAG,                   // BIM-22
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
     &crate::elektro::FACHAUFTRAG,                 // ELT-09
+    &crate::elektro::EINSPEISUNGSAUFTRAG,         // ELT-09
     &crate::regelwerk::FACHAUFTRAG,
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,

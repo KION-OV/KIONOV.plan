@@ -13,8 +13,11 @@ pub(crate) enum Leiter {
     L3,
     N,
     Pe,
+    /// Nur in Zuleitungen. In Stromkreisen sind N und PE getrennt.
+    Pen,
 }
 impl Leiter {
+    /// Leiter eines Stromkreises.
     pub const ALLE: [Self; 5] = [Self::L1, Self::L2, Self::L3, Self::N, Self::Pe];
     pub fn titel(self) -> &'static str {
         match self {
@@ -23,6 +26,7 @@ impl Leiter {
             Self::L3 => "L3",
             Self::N => "N",
             Self::Pe => "PE",
+            Self::Pen => "PEN",
         }
     }
     pub fn aussen(self) -> bool {
@@ -74,12 +78,7 @@ impl Klemmen {
     }
     /// Bereich für Meldungen, etwa `XD1:4 bis 6`.
     pub(super) fn text(&self) -> String {
-        let (von, bis) = (self.nummern.values().min(), self.nummern.values().max());
-        match (von, bis) {
-            (Some(a), Some(b)) if a == b => format!("XD{}:{a}", self.leiste),
-            (Some(a), Some(b)) => format!("XD{}:{a} bis {b}", self.leiste),
-            _ => "offen".into(),
-        }
+        bereich(self.leiste, self.nummern.values().copied())
     }
     /// Außenleiter an eine andere Phase des Stromkreises anpassen. Fehlende
     /// Klemmen bleiben offen und erscheinen im Stromlaufplan.
@@ -94,6 +93,19 @@ impl Klemmen {
             self.nummern.insert(*neu, n);
         }
     }
+}
+
+/// Lückenlose Nummern als Bereich, andere einzeln.
+pub(super) fn bereich(leiste: u16, nummern: impl Iterator<Item = u16>) -> String {
+    let nummern: BTreeSet<u16> = nummern.collect();
+    let (Some(a), Some(b)) = (nummern.first(), nummern.last()) else {
+        return "offen".into();
+    };
+    if nummern.len() > 1 && usize::from(b - a) + 1 == nummern.len() {
+        return format!("XD{leiste}:{a} bis {b}");
+    }
+    let einzeln: Vec<String> = nummern.iter().map(u16::to_string).collect();
+    format!("XD{leiste}:{}", einzeln.join(", "))
 }
 
 pub(super) fn geraete_pruefen(v: &Verteiler) -> R<()> {
@@ -120,13 +132,7 @@ impl Elektro {
                 k.klemmen.leiste
             ));
         }
-        let mut hoechste = self
-            .kreise
-            .values()
-            .filter(|k| k.verteiler == id && k.klemmen.leiste == leiste)
-            .flat_map(|k| k.klemmen.nummern.values().copied())
-            .max()
-            .unwrap_or(0);
+        let mut hoechste = self.hoechste_klemme(id, leiste);
         let klemmen = &mut self.kreis_mut(nr)?.klemmen;
         klemmen.leiste = leiste;
         for l in leiter {

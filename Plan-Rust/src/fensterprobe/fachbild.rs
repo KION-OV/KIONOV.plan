@@ -225,7 +225,10 @@ pub(super) fn stromkreise(p: &mut Plan) {
 /// ELT-09: Haupt- und Unterverteiler. E-01 und E-02 teilen sich FB1, E-03 hat
 /// kein Schutzorgan, E-02 und E-04 belegen dieselbe Klemme.
 pub(super) fn stromlaufplan(p: &mut Plan) {
-    use elektro::{Angabe, Beleg, Kennwert, Leiter, Phase, Stelle, Vorgang};
+    use elektro::{
+        Angabe, Beleg, Ende, Kennwert, Leiter, Leitung, Netzangabe, Netzform, Phase, Schaltung,
+        Stelle, Ueberspannungsschutz, Vorgang,
+    };
     stromkreise(p);
     let angabe = |text: &str| {
         Some(Angabe {
@@ -293,6 +296,46 @@ pub(super) fn stromlaufplan(p: &mut Plan) {
         liste.push(Vorgang::QuerschnittSetzen {
             kreis,
             beleg: beleg(1.5),
+        });
+    }
+    // Einspeisung. Der Querschnitt zum Nebengebäude bleibt offen.
+    liste.push(Vorgang::NetzformSetzen {
+        verteiler: 1,
+        netzform: Some(Netzangabe {
+            form: Netzform::TnCS,
+            quelle: QUELLE.into(),
+            stand: STAND.into(),
+        }),
+    });
+    liste.push(Vorgang::ZaehlerSetzen {
+        verteiler: 1,
+        angabe: angabe("Prüfzähler"),
+    });
+    liste.push(Vorgang::UeberspannungsschutzSetzen {
+        verteiler: 1,
+        schutz: angabe("Prüfableiter").map(|angabe| Ueberspannungsschutz::Geraet {
+            angabe,
+            schaltung: Some(Schaltung::DreiEins),
+        }),
+    });
+    for (verteiler, typ, querschnitt) in [
+        (1, "Prüfleitung vieradrig", beleg(16.)),
+        (2, "Prüfleitung fünfadrig", None),
+    ] {
+        liste.push(Vorgang::ZuleitungSetzen {
+            verteiler,
+            leitung: Leitung {
+                typ: angabe(typ),
+                querschnitt,
+                verlegeart: None,
+            },
+        });
+    }
+    for (verteiler, ende) in [(1, Ende::Eingang), (2, Ende::Abgang)] {
+        liste.push(Vorgang::ZuleitungKlemmen {
+            verteiler,
+            ende,
+            leiste: 2,
         });
     }
     let json = serde_json::to_string(&liste).expect("Vorgänge");
