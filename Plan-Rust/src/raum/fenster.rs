@@ -122,6 +122,7 @@ impl Source {
             tragwerk: b.tragwerk.clone(),
             solar: b.solar.clone(), // BIM-22
             teilebenen: b.teilebenen.clone(),
+            erschliessung: b.erschliessung.clone(), // BIM-16
             ..Book::default()
         };
         Self {
@@ -174,6 +175,7 @@ impl Source {
             && self.book.tragwerk == p.book.tragwerk
             && self.book.solar == p.book.solar // BIM-22
             && self.book.teilebenen == p.book.teilebenen
+            && self.book.erschliessung == p.book.erschliessung // BIM-16
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

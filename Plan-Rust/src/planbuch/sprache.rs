@@ -258,6 +258,7 @@ const TERMS: &[[&str; 4]] = &[
     ["UK Decke", "Intradosso", "Soffit", "Sous-face"],
     ["UK Rohdecke", "Intradosso", "Slab base", "Sous-face"],
     ["UK Platte", "Intradosso", "Slab base", "Sous-face"],
+    ["UK Schachtgrube", "Fondo fossa", "Pit base", "Fond de fosse"],
     ["UK Sturz", "Intradosso", "Head", "Sous linteau"],
     ["Steigungen", "alzate", "risers", "hauteurs"],
     ["FFB", "PF", "FFL", "SF"],

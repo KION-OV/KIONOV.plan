@@ -281,7 +281,8 @@ impl Plan {
             v.push(v[0]);
             v
         };
-        for b in m.bereiche.values().filter(|b| b.ebene <= ebene && ebene <= b.bis) {
+        // Schacht und Rampe zeichnen ihre Öffnung selbst (BIM-16).
+        for b in m.freie().filter(|b| b.ebene <= ebene && ebene <= b.bis) {
             let ring = geschlossen(&b.kontur);
             let farbe = INK.gamma_multiply(0.8);
             let offen = b.offen_auf(ebene);
@@ -295,12 +296,7 @@ impl Plan {
             } else {
                 p.extend(Shape::dashed_line(&ring, Stroke::new(1.2f32, farbe), 8., 5.));
             }
-            let text = match (b.art, offen) {
-                (Art::Luftraum, true) => format!("Luftraum {}", b.kennung()),
-                (Art::Luftraum, false) => format!("Luftraum darüber {}", b.kennung()),
-                (Art::Ruecksprung, true) => format!("Rücksprung {}", b.kennung()),
-                (Art::Ruecksprung, false) => format!("Rücksprung darüber {}", b.kennung()),
-            };
+            let text = format!("{}{} {}", b.art.label(), if offen { "" } else { " darüber" }, b.kennung());
             let at = map(mitte(&b.kontur));
             let g = p.layout_no_wrap(text, FontId::proportional(11.), farbe);
             let platz = Rect::from_center_size(at, g.size() + vec2(8., 4.));
@@ -398,11 +394,13 @@ impl Plan {
         }
         ui.separator();
         let im_bereich = bereich.is_some();
-        if let Some((id, kennung, art)) = bereich {
+        // Öffnungen von Schacht und Rampe ändert nur ihr Bauteil (BIM-16).
+        let gefuehrt = bereich.as_ref().is_some_and(|b| b.2.gefuehrt());
+        if let Some((id, kennung, art)) = bereich.filter(|_| !gefuehrt) {
             if punkt(ui, &format!("{} {kennung} schließen", art.label()), "") {
                 self.teilgeschoss_auftrag(Auftrag::Entfernen { ziel: Ziel::Bereich(id) });
             }
-        } else if let Some(k) = raum.clone().filter(|_| teil.is_none()) {
+        } else if let Some(k) = raum.clone().filter(|_| teil.is_none() && !gefuehrt) {
             if aktiv(ui, oben, "Als Luftraum", "") {
                 self.teilgeschoss_kontur(Was::Luftraum, k);
             }
@@ -517,7 +515,7 @@ impl Plan {
                             }
                         });
                     }
-                    for b in modell.bereiche.values() {
+                    for b in modell.freie() {
                         ui.horizontal(|ui| {
                             ui.label(bold(format!("{} {}", b.art.label(), b.kennung()), 12.5));
                             ui.label(txt(format!("{:.2} m² · ab {}", b.flaeche(), crate::gebaeude::name(b.ebene))).color(SUB));

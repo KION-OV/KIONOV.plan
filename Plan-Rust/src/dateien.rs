@@ -363,6 +363,7 @@ impl Plan {
             || self.entwaesserung.pending() // REG-01
             || self.gruendach.pending() // BIM-23
             || self.solar.pending() // BIM-22
+            || self.erschliessung.pending() // BIM-16
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()

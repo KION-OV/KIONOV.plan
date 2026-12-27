@@ -32,7 +32,7 @@ mod stufentests;
 #[cfg(test)]
 mod tests;
 mod umgebung;
-mod wege; // BAA-02
+pub(crate) mod wege; // BAA-02
 mod wegedialog;
 #[cfg(test)]
 mod wegetests;

@@ -1046,6 +1046,7 @@ impl Plan {
         // BIM-14: Anschlag, Teilung und Verschattung ausgestatteter Öffnungen.
         self.oeffnungen_zeichnen(&p, o, scale, inside.then_some(q));
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
+        self.erschliessung_zeichnen(&p, o, scale); // BIM-16
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1088,6 +1089,10 @@ impl Plan {
                             b,
                             ..Item::default()
                         });
+                    }
+                    // BIM-16: ebenso Rampen und Schächte.
+                    for (a, b) in crate::erschliessung::rechtecke(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale);
                 }

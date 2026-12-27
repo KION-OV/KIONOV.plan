@@ -393,3 +393,38 @@ fn bedienung_vom_eingang_bis_zum_aufzug() {
     t.taste(Key::Z, true);
     assert!(t.p.book.barrierefrei.wege.anlagen.is_empty());
 }
+
+/// BIM-16: Ein gezeichneter Aufzug verbindet die Geschosse ohne Eingabe. Eine
+/// eingetippte Anlage an derselben Stelle zählt nicht doppelt.
+#[test]
+fn gezeichneter_aufzug_zaehlt_einmal() {
+    let mut p = haus();
+    kennzeichnen(&mut p, 1, false);
+    assert!(!einer(&stand(&p)).erreicht);
+    // Licht 1,60 × 1,70 m im Raum B, Tür nach links, Mitte (7,70 | 4,85).
+    let text = r#"{"auftrag":"schacht","angabe":{"von":0,"bis":1,"wand":0.1,
+        "kontur":[{"x":7.7,"y":4.0},{"x":9.3,"y":4.0},{"x":9.3,"y":5.7},{"x":7.7,"y":5.7}],
+        "aufzug":{"kabine_breite":1.1,"kabine_tiefe":1.4,"tuerseite":3,"tuer_breite":0.9,"tuer_hoehe":2.0,
+            "halte":[0,1],"grube":0.0,"kopf":2.4,"vorplatz":1.2}}}"#;
+    crate::erschliessung::Auftrag::aus_json(text).unwrap().ausfuehren(&mut p).unwrap();
+    let s = stand(&p);
+    let b = einer(&s);
+    assert!(b.erreicht && b.stellen.is_empty(), "{:?}", b.stellen);
+    assert_eq!(s.anlagen.len(), 1);
+    let id = s.anlagen[0].id;
+    assert!(crate::erschliessung::bauteil(id).is_some());
+    assert!(s.anlagen[0].titel.contains("SC-01"), "{}", s.anlagen[0].titel);
+    // 0,10 m Wand und 0,60 m halbe Tiefe der freien Fläche vor der Tür.
+    nah(s.anlagen[0].halte[0].1.dist(pt(7., 4.85)), 0., "Anschluss");
+    let ort = pt(6.8, 4.6);
+    let angabe = anlage(Anlagenart::Aufzug, ort, ort, 0.8, None);
+    tu(&mut p, Wegauftrag::AnlageAnlegen { angabe });
+    let s = stand(&p);
+    assert_eq!(s.anlagen.len(), 1, "Eingetippt und gezeichnet zählen einmal");
+    assert!(crate::erschliessung::bauteil(s.anlagen[0].id).is_none());
+    // An anderer Stelle ist es eine zweite Anlage.
+    let ort = pt(4.9, 4.6);
+    let angabe = anlage(Anlagenart::Aufzug, ort, ort, 0.8, None);
+    tu(&mut p, Wegauftrag::AnlageAnlegen { angabe });
+    assert_eq!(stand(&p).anlagen.len(), 2);
+}

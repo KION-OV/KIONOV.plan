@@ -7,6 +7,7 @@ mod solarbild; // BIM-22
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
+pub(crate) mod erschliessungsbild; // BIM-16
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -96,8 +97,10 @@ const DACHBILD: usize = TECHNIKBILD + technikbild::NAMEN.len();
 const GRUENDACHBILD: usize = DACHBILD + dachbild::NAMEN.len();
 /// LAND-02: Erstes Bild zum Gelände.
 const GELAENDEBILD: usize = GRUENDACHBILD + gruendachbild::NAMEN.len();
-/// BIM-22: Erstes Bild der Solaranlage. Danach folgt nur noch „Erststart“.
+/// BIM-22: Erstes Bild der Solaranlage.
 const SOLARBILD: usize = GELAENDEBILD + gelaendebild::NAMEN.len();
+/// BIM-16: Erstes Bild der Erschließung. Danach folgt nur noch „Erststart“.
+const ERSCHLIESSUNGSBILD: usize = SOLARBILD + solarbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -352,6 +355,7 @@ impl Plan {
         names.extend(gruendachbild::NAMEN); // BIM-23
         names.extend(gelaendebild::NAMEN); // LAND-02
         names.extend(solarbild::NAMEN); // BIM-22
+        names.extend(erschliessungsbild::NAMEN); // BIM-16
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -418,6 +422,7 @@ impl Plan {
                         | "Attika-3D"
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
+                        | "Erschliessung-3D"
                         | "Solar-Flachdach-3D"
                 ) || self.view.renderer.settled())
             {
@@ -484,6 +489,7 @@ impl Plan {
                             || *n == GRUENDACHBILD
                             || *n == GELAENDEBILD // LAND-02
                             || *n == SOLARBILD // BIM-22
+                            || *n == ERSCHLIESSUNGSBILD // BIM-16
                     })
                 {
                     r.index = first;
@@ -596,6 +602,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
                 n if n >= SOLARBILD => solarbild::screen(self, n - SOLARBILD), // BIM-22
                 n if n >= GELAENDEBILD => gelaendebild::screen(self, n - GELAENDEBILD), // LAND-02
                 n if n >= GRUENDACHBILD => gruendachbild::screen(self, n - GRUENDACHBILD), // BIM-23
