@@ -119,6 +119,10 @@ fn ausbauteile(_: &Doc, b: &Book) -> usize {
 fn gruendaecher(_: &Doc, b: &Book) -> usize {
     crate::gruendach::alle(b).len()
 }
+// BIM-25
+fn flachdaecher(_: &Doc, b: &Book) -> usize {
+    b.flachdach.daecher.len()
+}
 fn solaranlagen(_: &Doc, b: &Book) -> usize {
     b.solar.felder.len()
 }
@@ -238,6 +242,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Substrat, Dränschicht und Kiesstreifen fehlen" },
     Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
         hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
+    Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
+        hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
         hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
     Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,

@@ -562,6 +562,9 @@ pub struct Book {
     /// BIM-22: Module, Modulfelder und ihre Belegung auf dem Dach.
     #[serde(default, skip_serializing_if = "crate::solar::Solaranlage::is_empty")]
     pub(crate) solar: crate::solar::Solaranlage,
+    /// BIM-25: Gefälledämmung und Notwege der Flachdächer.
+    #[serde(default, skip_serializing_if = "crate::flachdach::Flachdaecher::is_empty")]
+    pub(crate) flachdach: crate::flachdach::Flachdaecher,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -851,6 +854,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.strangschema.pruefe()?; // SAN-06
     book.regenwasser.pruefe()?; // REG-01
     book.solar.pruefe()?; // BIM-22
+    book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01

@@ -420,10 +420,12 @@ impl Volumes {
     }
     pub(crate) fn mesh_with_cabinets(&self, b:&Book, explode:f64, cap:bool,
         mut register:impl FnMut(usize,std::ops::Range<usize>))->Vec<Face>{
+        let keile = crate::flachdach::ersetzte(b); // BIM-25
         let mut faces: Vec<_> = self
             .bodies
             .iter()
             .filter(|v| cap || v.kind != Kind::Roof)
+            .filter(|v| !keile.contains(&v.id.as_str()))
             .flat_map(|v| {
                 let i = if v.kind == Kind::Basement {
                     -1.

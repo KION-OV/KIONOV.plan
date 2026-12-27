@@ -98,7 +98,7 @@ impl Ebene {
     }
 }
 /// Behält den Teil mit f(p) ≤ 0.
-pub(super) fn clip(p: &[Pt], f: Ebene) -> Vec<Pt> {
+pub(crate) fn clip(p: &[Pt], f: Ebene) -> Vec<Pt> {
     let n = p.len();
     let mut out = Vec::with_capacity(n + 2);
     for i in 0..n {

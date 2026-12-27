@@ -139,6 +139,7 @@ pub struct Plan {
     pub(crate) regeln: crate::regelwerk::Editor, // EUR-03
     pub(crate) entwaesserung: Box<crate::regenwasser::Editor>, // REG-01
     pub(crate) gruendach: Box<crate::gruendach::Editor>, // BIM-23
+    pub(crate) flachdach: Box<crate::flachdach::Editor>, // BIM-25
     pub(crate) solar: Box<crate::solar::Editor>, // BIM-22
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
@@ -352,6 +353,7 @@ impl Plan {
             regeln: Default::default(), // EUR-03
             entwaesserung: Default::default(), // REG-01
             gruendach: Default::default(), // BIM-23
+            flachdach: Default::default(), // BIM-25
             solar: Default::default(), // BIM-22
             costs: Default::default(),
             site: Default::default(),
@@ -1052,6 +1054,7 @@ impl Plan {
         self.regeln = Default::default(); // EUR-03
         self.entwaesserung = Default::default(); // REG-01
         self.gruendach = Default::default(); // BIM-23
+        self.flachdach = Default::default(); // BIM-25
         self.solar = Default::default(); // BIM-22
         self.costs = Default::default();
         self.site = Default::default();

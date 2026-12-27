@@ -570,7 +570,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         walls_and_openings(&mut quantities, &mut openings, m, level, doc, book);
         dachwaende(&mut quantities, m, level, doc, book);
     }
-    for (n, v) in book.volumes.bodies.iter().enumerate() {
+    let keile = crate::flachdach::ersetzte(book); // BIM-25
+    for (n, v) in book.volumes.bodies.iter().enumerate().filter(|(_, v)| !keile.contains(&v.id.as_str())) {
         let mut level = v
             .ix(book)
             .map(|i| floor(book, m, i))
@@ -706,6 +707,10 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     for z in crate::gruendach::mengenzeilen(book, m) {
         quantity(&mut quantities, m, &floor(book, m, z.ebene), z.name, z.geometrie, z.dicke, z.flaeche, 0.);
     }
+    // BIM-25: je Schicht unter und über der Gefälledämmung eine Zeile.
+    for z in crate::flachdach::mengenzeilen(book, m) {
+        quantity(&mut quantities, m, &floor(book, m, z.ebene), z.name, z.geometrie, z.dicke, z.flaeche, 0.);
+    }
     let mut out = vec![rooms, quantities, openings];
     // CAD-13: Stück, Länge, Volumen und Masse der Stützen und Träger.
     out.extend(crate::stuetze::ansicht::tabelle(book, m));
@@ -721,6 +726,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::fassade::mengen::tabelle(doc, book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
+    // BIM-25: Gefälledämmung, Anstau und Notwege.
+    out.extend(crate::flachdach::tabelle(book, m));
     out
 }
 

@@ -19,6 +19,8 @@ pub(super) struct Spur {
     /// Senkrechte Dicke des Dachkörpers.
     pub dicke: f64,
     pub typ: &'static Dachtyp,
+    /// BIM-25: Eine Gefälledämmung ersetzt diese Fläche im Bild.
+    pub keil: bool,
 }
 impl Spur {
     fn oben(&self, x: f64) -> f64 {
@@ -41,15 +43,17 @@ impl Spur {
 
 pub(super) fn spuren(book: &Book, a: Pt, e: Pt) -> Vec<Spur> {
     let mut out = Vec::new();
+    let keile = crate::flachdach::ersetzte(book); // BIM-25
     for d in daecher(book) {
         let typ = d.dachtyp();
         for id in &d.flaechen {
             let Some(v) = book.volumes.bodies.iter().find(|v| &v.id == id) else { continue };
+            let keil = keile.contains(&id.as_str());
             for s in v.sections(v.z(book), a, e) {
                 if s.kind != crate::baukoerper::Kind::Roof || s.x1 - s.x0 < 1e-4 {
                     continue;
                 }
-                out.push(Spur { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, dicke: s.z0 - s.underside(s.z0), typ });
+                out.push(Spur { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, dicke: s.z0 - s.underside(s.z0), typ, keil });
             }
         }
     }
@@ -98,6 +102,7 @@ pub(super) fn art(name: &str) -> Art {
 pub(super) fn zeichnen(b: &mut Bild, z: &mut Zellen, v: &Page, spuren: &[Spur]) {
     let umrisse: Vec<_> = spuren
         .iter()
+        .filter(|s| !s.keil)
         .map(|s| {
             (
                 [v.x(s.x0), v.x(s.x1)],
@@ -107,7 +112,7 @@ pub(super) fn zeichnen(b: &mut Bild, z: &mut Zellen, v: &Page, spuren: &[Spur]) 
         })
         .collect();
     z.ausschneiden(&umrisse);
-    for s in spuren {
+    for s in spuren.iter().filter(|s| !s.keil) {
         let summe: f64 = s.typ.schichten.iter().map(|q| q.1).sum::<f64>().max(1e-6);
         let mut tiefe = 0.;
         for &(name, mm) in s.typ.schichten {

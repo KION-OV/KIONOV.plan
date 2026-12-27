@@ -165,6 +165,10 @@ impl Plan {
             if zeile(ui, "Strangschema …", "", self.strangschema.open, false) && frei {
                 self.run_entry_action(Action::Strangschema);
             }
+            // BIM-25
+            if zeile(ui, "Flachdachgefälle …", "", self.flachdach.open, false) && frei {
+                self.run_entry_action(Action::Flachdach);
+            }
             // BIM-23
             if zeile(ui, "Gründach …", "", self.gruendach.open, false) && frei {
                 self.run_entry_action(Action::Gruendach);

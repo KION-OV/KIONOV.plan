@@ -330,6 +330,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             if let Some(f) = &mut b.volumes.fit {
                 f.gruendaecher.retain(|g| g.dach != dach); // BIM-23
             }
+            b.flachdach.dach_entfernt(&dach); // BIM-25
             if b.volumes.fit.as_deref().is_some_and(|f| *f == Default::default()) {
                 b.volumes.fit = None;
             }
@@ -575,6 +576,7 @@ impl Plan {
         }
         book.volumes.forms.verify(&self.doc, &book)?;
         bericht += &crate::solar::pruefhinweis(&self.book, &book); // BIM-22
+        bericht += &crate::flachdach::pruefhinweis(&self.book, &book); // BIM-25
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
     pub(crate) fn dach_uebernehmen(&mut self, w: Dachwechsel) -> R<String> {

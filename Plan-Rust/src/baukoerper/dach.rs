@@ -28,6 +28,7 @@ mod tests;
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
+pub(crate) use flaechen::{clip, Ebene}; // BIM-25
 pub(crate) use vorgang::Aenderung;
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.

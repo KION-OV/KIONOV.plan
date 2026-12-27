@@ -3,6 +3,7 @@
 pub(crate) mod bedienbild;
 mod dachbild;
 mod gruendachbild; // BIM-23
+mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod fachbild;
 mod technikbild;
@@ -96,8 +97,10 @@ const DACHBILD: usize = TECHNIKBILD + technikbild::NAMEN.len();
 const GRUENDACHBILD: usize = DACHBILD + dachbild::NAMEN.len();
 /// LAND-02: Erstes Bild zum Gelände.
 const GELAENDEBILD: usize = GRUENDACHBILD + gruendachbild::NAMEN.len();
-/// BIM-22: Erstes Bild der Solaranlage. Danach folgt nur noch „Erststart“.
+/// BIM-22: Erstes Bild der Solaranlage.
 const SOLARBILD: usize = GELAENDEBILD + gelaendebild::NAMEN.len();
+/// BIM-25: Erstes Bild zum Flachdachgefälle. Danach folgt nur noch „Erststart“.
+const FLACHDACHBILD: usize = SOLARBILD + solarbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -352,6 +355,7 @@ impl Plan {
         names.extend(gruendachbild::NAMEN); // BIM-23
         names.extend(gelaendebild::NAMEN); // LAND-02
         names.extend(solarbild::NAMEN); // BIM-22
+        names.extend(flachdachbild::NAMEN); // BIM-25
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -419,6 +423,7 @@ impl Plan {
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
                         | "Solar-Flachdach-3D"
+                        | "Flachdachgefaelle-3D"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -484,6 +489,7 @@ impl Plan {
                             || *n == GRUENDACHBILD
                             || *n == GELAENDEBILD // LAND-02
                             || *n == SOLARBILD // BIM-22
+                            || *n == FLACHDACHBILD // BIM-25
                     })
                 {
                     r.index = first;
@@ -596,6 +602,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25
                 n if n >= SOLARBILD => solarbild::screen(self, n - SOLARBILD), // BIM-22
                 n if n >= GELAENDEBILD => gelaendebild::screen(self, n - GELAENDEBILD), // LAND-02
                 n if n >= GRUENDACHBILD => gruendachbild::screen(self, n - GRUENDACHBILD), // BIM-23

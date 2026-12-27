@@ -269,6 +269,7 @@ impl Plan {
             if d.ablaeufe.is_empty() || self.dach_ebene(d) != Some(self.book.index()) {
                 continue;
             }
+            out.extend(crate::flachdach::belegte(p, &self.book, d, |a| o + vec2(a.x as f32, a.y as f32) * scale)); // BIM-25
             let Ok(f) = d.flaechen() else { continue };
             for (a, e) in d.ablaeufe.iter().zip(&d.einzuege(&f)) {
                 let at = o + vec2(a.ort.x as f32, a.ort.y as f32) * scale;
@@ -286,6 +287,7 @@ impl Plan {
             }
             let Ok(f) = d.flaechen() else { continue };
             crate::gruendach::zeichnen(p, &self.book, d, map); // BIM-23
+            crate::flachdach::zeichnen(p, &self.book, d, map); // BIM-25
             aufsicht(p, d, &f, map);
         }
         if !self.dach_aktiv() {
