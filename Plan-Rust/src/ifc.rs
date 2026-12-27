@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
 mod profilkoerper;
+mod solar; // BIM-22
 mod tragwerk;
 type Id = usize;
 
@@ -1477,6 +1478,7 @@ impl File {
         }
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
+        self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
             let shape = self.triangulated(&f.mesh(0.), f.rgb());

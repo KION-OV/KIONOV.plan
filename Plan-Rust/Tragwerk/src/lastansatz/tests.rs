@@ -712,6 +712,7 @@ fn wandschichten_zaehlen_nur_ausserhalb_der_schale() {
         .into(),
         nummer: 1,
         digest: p.bezug.digest.clone(),
+        solar: vec![],
     }));
     let kontur = vec![[0., 0., 0.], [4., 0., 0.], [4., 0., 3.], [0., 0., 3.]];
     s.teile = vec![schale("item/1", kontur, 0.175)];
@@ -734,4 +735,62 @@ fn wandschichten_zaehlen_nur_ausserhalb_der_schale() {
     let v = ansetzen(&s, &p, &e).unwrap();
     assert!(kennungen(&v).contains("schichten/item/1"));
     nah(-summe(&v, G)[2], 12. * 0.37 * 25.);
+}
+/// BIM-22 · Zwei Modulreihen mit 1,2 und 0,8 kN auf einer geneigten Schale.
+#[test]
+fn solaranlage_wird_zur_streckenlast_im_staendigen_fall() {
+    let (mut p, mut s) = decke();
+    // Dachfläche 6 × 4 m, 3 : 4 geneigt, neben der Decke.
+    let dach = vec![[0., 10., 3.], [6., 10., 3.], [6., 14., 6.], [0., 14., 6.]];
+    s.teile.push(schale("koerper/dach", dach, 0.2));
+    p.teile.push(teil("koerper/dach", "Dach", [0., 10.], [6., 14.], 0.2, 0.));
+    s.lager.extend(lager(&[[0., 10., 3.], [6., 10., 3.], [6., 14., 6.], [0., 14., 6.]]));
+    let linie = |y: f64, kn| crate::Dachlinie {
+        bauteil: "koerper/dach".into(),
+        name: format!("Feld 1 · Reihe {y}"),
+        a: [1., y],
+        b: [5., y],
+        kn,
+    };
+    let anlage = crate::Dachlast {
+        id: "f1".into(),
+        name: "Feld 1".into(),
+        quelle: TEST.into(),
+        linien: vec![linie(11., 1.2), linie(13., 0.8)],
+        offen: vec![],
+    };
+    let ohne = ansetzen(&s, &p, &eingabe()).unwrap();
+    let mit = |p: &mut Plan, x: crate::Dachlast| {
+        p.bild = Some(std::sync::Arc::new(crate::Abbild {
+            project: serde_json::to_vec(&json!({"book": {"solar": {"felder": [{}]}}})).unwrap(),
+            rows: Default::default(),
+            nummer: 1,
+            digest: p.bezug.digest.clone(),
+            solar: if x.linien.is_empty() { vec![] } else { vec![x] },
+        }));
+        ansetzen(&s, p, &eingabe()).unwrap()
+    };
+    let v = mit(&mut p, anlage.clone());
+    nah(summe(&ohne, G)[2] - summe(&v, G)[2], 2.);
+    nah(v.bilanz["koerper/dach"][&Herkunft::Solaranlage], 2.);
+    let last: Vec<_> = v.system.lasten.iter().filter(|l| l.linie.is_some() && l.id == "koerper/dach").collect();
+    assert_eq!(last.len(), 2);
+    // Auf der Schale: 1 m hinter der Traufe liegt sie 0,75 m höher.
+    let l = last[0].linie.as_ref().unwrap();
+    nah(l.a[2], 3.75);
+    nah(last[0].v[2], -0.3);
+    assert!(!kennungen(&v).iter().any(|k| k.starts_with("solar")));
+    // Ein zweiter Ansatz ersetzt die Zeilen und zählt sie nicht doppelt.
+    let noch = ansetzen(&v.system, &p, &eingabe()).unwrap();
+    nah(summe(&noch, G)[2], summe(&v, G)[2]);
+
+    // Ragt eine Reihe über die Fläche, bleibt das ganze Feld offen.
+    let mut zu_lang = anlage.clone();
+    zu_lang.linien[0].b[0] = 7.;
+    let v = mit(&mut p, zu_lang);
+    nah(summe(&ohne, G)[2], summe(&v, G)[2]);
+    assert!(kennungen(&v).contains("solar/f1"));
+    // Ohne übergebene Lasten fällt die Anlage im Projekt trotzdem auf.
+    let v = mit(&mut p, crate::Dachlast::default());
+    assert!(kennungen(&v).contains("solar"));
 }

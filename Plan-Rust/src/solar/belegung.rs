@@ -4,7 +4,7 @@
 //! kommen infrage, je Achse bündig unten, mittig und bündig oben. Es gilt die
 //! Lage mit den meisten Modulen, bei Gleichstand die mittige.
 //! [`auswerten`] prüft jeden gespeicherten Platz neu.
-use super::flaeche::{blick, grund, planwinkel, Grund, Kasten};
+use super::flaeche::{blick, grund, planwinkel, Grund, Kasten, TOL};
 use super::*;
 use crate::baukoerper::dach::{daecher, wand, Dach};
 use crate::detail::Book;
@@ -42,6 +42,17 @@ pub(crate) fn reihen(laenge: f64, neigung: f64, sonne: f64, anstieg: f64) -> R<R
     Ok(Reihen { abstand, gasse: abstand - tiefe, hoehe, tiefe })
 }
 
+/// Doppelreihen Rücken an Rücken, beide Seiten gleich geneigt. `abstand`
+/// zählt von Doppelreihe zu Doppelreihe, `gasse` ist die Eingabe.
+pub(crate) fn doppelreihen(laenge: f64, neigung: f64, spalt: f64, gasse: f64, anstieg: f64) -> R<Reihen> {
+    let (sin, cos) = neigung.to_radians().sin_cos();
+    if neigung.to_radians().tan() <= anstieg.abs() {
+        return Err("Die Modulneigung ist flacher als das Dach. Neigung oder Ausrichtung ändern.".into());
+    }
+    let (hoehe, tiefe) = (laenge * sin, laenge * cos);
+    Ok(Reihen { abstand: 2. * tiefe + spalt + gasse, gasse, hoehe, tiefe })
+}
+
 /// Raster eines Felds im Achsenkreuz der Dachfläche.
 struct Raster {
     g: Grund,
@@ -49,12 +60,20 @@ struct Raster {
     mass: (f64, f64),
     schritt: (f64, f64),
     reihen: Option<Reihen>,
+    /// Versatz der zweiten Reihe einer Doppelreihe.
+    paar: Option<f64>,
 }
 impl Raster {
-    fn neu(d: &Dach, a: &Angabe, m: &Modul) -> R<Self> {
-        let g = grund(d, a)?;
+    fn neu(b: &Book, a: &Angabe, m: &Modul) -> R<Self> {
+        let d = dach(b, &a.dach)?;
+        let oben = |d: &Dach| wand::ebene_von(b, d).map(|ix| wand::hoehe_von(b, ix) + d.traufe);
+        let eigen = oben(d);
+        let ueber = |x: &Dach| matches!((oben(x), eigen), (Some(h), Some(e)) if h > e + TOL);
+        let hoeher: Vec<&Dach> = daecher(b).iter().filter(|x| x.id != d.id && ueber(x)).collect();
+        let g = grund(d, a, &hoeher)?;
         let (breit, lang) = m.mass(a.format);
         let fuge = a.fuge / 1000.;
+        let mut paar = None;
         let (reihen, tief, schritt) = match a.aufstellung {
             Aufstellung::Dachparallel {} => (None, lang, lang + fuge),
             Aufstellung::Aufgestaendert { neigung, ausrichtung, sonnenhoehe } => {
@@ -62,19 +81,43 @@ impl Raster {
                 let r = reihen(lang, neigung, sonnenhoehe, g.hoehe(nach_hinten) - g.hoehe(Pt::default()))?;
                 (Some(r), r.tiefe, r.abstand)
             }
+            Aufstellung::OstWest { neigung, ausrichtung, spalt, gasse } => {
+                let nach_hinten = blick(ausrichtung) * -1.;
+                let anstieg = g.hoehe(nach_hinten) - g.hoehe(Pt::default());
+                let r = doppelreihen(lang, neigung, spalt / 1000., gasse, anstieg)?;
+                paar = Some(r.tiefe + spalt / 1000.);
+                (Some(r), r.tiefe, r.abstand)
+            }
         };
-        Ok(Self { g, mass: (breit, tief), schritt: (breit + fuge, schritt), reihen })
+        Ok(Self { g, mass: (breit, tief), schritt: (breit + fuge, schritt), reihen, paar })
+    }
+    /// 1 für die Reihe, die einer Doppelreihe den Rücken zudreht.
+    fn seite(&self, reihe: u32) -> usize {
+        if self.paar.is_some() {
+            (reihe % 2) as usize
+        } else {
+            0
+        }
+    }
+    /// Vorderkante der Reihe ab dem Ursprung des Rasters.
+    fn lage(&self, reihe: u32) -> f64 {
+        match self.paar {
+            Some(v) => self.schritt.1 * (reihe / 2) as f64 + v * (reihe % 2) as f64,
+            None => self.schritt.1 * reihe as f64,
+        }
     }
     fn kasten(&self, o: [f64; 2], [spalte, reihe]: [u32; 2]) -> Kasten {
         let s = o[0] + self.schritt.0 * spalte as f64;
-        let t = o[1] + self.schritt.1 * reihe as f64;
+        let t = o[1] + self.lage(reihe);
         [s, t, s + self.mass.0, t + self.mass.1]
     }
     /// Höhen der vier Ecken über dem Bezugsgeschoss.
-    fn hoehen(&self, e: &[Pt; 4]) -> [f64; 4] {
+    fn hoehen(&self, e: &[Pt; 4], seite: usize) -> [f64; 4] {
         let z = e.map(|p| self.g.hoehe(p));
         match self.reihen {
             None => z,
+            // Die Gegenseite steht vorn hoch, dort liegt der First der Doppelreihe.
+            Some(r) if seite == 1 => [z[3] + r.hoehe, z[2] + r.hoehe, z[2], z[3]],
             // Hinten steht das Modul um seine Höhe über der Vorderkante.
             Some(r) => [z[0], z[1], z[1] + r.hoehe, z[0] + r.hoehe],
         }
@@ -108,7 +151,7 @@ fn dach<'a>(b: &'a Book, id: &str) -> R<&'a Dach> {
 pub(super) fn verlegen(b: &Book, feld: &str, a: &Angabe) -> R<([f64; 2], Vec<[u32; 2]>)> {
     let m = b.solar.modul(&a.modul).ok_or("Das Modul fehlt.")?;
     let d = dach(b, &a.dach)?;
-    let r = Raster::neu(d, a, m)?;
+    let r = Raster::neu(b, a, m)?;
     let fremd: Vec<[Pt; 4]> = auswerten(b)
         .felder
         .iter()
@@ -116,7 +159,8 @@ pub(super) fn verlegen(b: &Book, feld: &str, a: &Angabe) -> R<([f64; 2], Vec<[u3
         .flat_map(|f| f.plaetze.iter().map(|p| p.ecken))
         .collect();
     let rahmen = r.g.rahmen();
-    // Freie Länge je Achse, Zahl der Plätze und Rest für die drei Lagen.
+    // Freie Länge je Achse, Zahl der Plätze und Rest für die drei Lagen. Eine
+    // Doppelreihe zählt als ein Platz mit der Tiefe beider Reihen.
     let achse = |von: f64, bis: f64, mass: f64, schritt: f64| {
         let (von, bis) = (von + a.abstand.rand, bis - a.abstand.rand);
         let frei = bis - von;
@@ -129,7 +173,9 @@ pub(super) fn verlegen(b: &Book, feld: &str, a: &Angabe) -> R<([f64; 2], Vec<[u3
     };
     let kein_platz = || format!("Auf {} passt kein Modul in die freie Fläche.", d.teilname((a.teil, a.kante)));
     let (ns, ss) = achse(rahmen[0], rahmen[2], r.mass.0, r.schritt.0).ok_or_else(kein_platz)?;
-    let (nt, ts) = achse(rahmen[1], rahmen[3], r.mass.1, r.schritt.1).ok_or_else(kein_platz)?;
+    let tief = r.mass.1 + r.paar.unwrap_or(0.);
+    let (nt, ts) = achse(rahmen[1], rahmen[3], tief, r.schritt.1).ok_or_else(kein_platz)?;
+    let nt = if r.paar.is_some() { nt * 2 } else { nt };
     if ns.saturating_mul(nt) > RASTER_MAX {
         return Err("Die Dachfläche ist für dieses Modul zu groß. Größeres Modul wählen oder das Dach teilen.".into());
     }
@@ -149,6 +195,11 @@ pub(super) fn verlegen(b: &Book, feld: &str, a: &Angabe) -> R<([f64; 2], Vec<[u3
                         liste.push([spalte, reihe]);
                     }
                 }
+            }
+            if r.paar.is_some() {
+                // Eine halbe Doppelreihe hat keinen Halt an der Rückseite.
+                let alle: BTreeSet<[u32; 2]> = liste.iter().copied().collect();
+                liste.retain(|p| alle.contains(&[p[0], p[1] ^ 1]));
             }
             if liste.len() > beste.1.len() {
                 beste = (o, liste);
@@ -172,8 +223,29 @@ pub(crate) struct Platz {
     pub ecken: [Pt; 4],
     /// Unterkante des Moduls auf der Dachhaut, über dem Bezugsgeschoss.
     pub hoehen: [f64; 4],
+    /// Seite im Sinn von [`Feldstand::seiten`].
+    pub seite: usize,
     /// Warum das Modul hier nicht liegen darf.
     pub grund: Option<String>,
+}
+
+/// Module eines Felds mit gemeinsamer Blickrichtung.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Seite {
+    /// Blickrichtung im Plan in Grad, ab oben im Uhrzeigersinn.
+    pub plan: f64,
+    /// Azimut ab Nord. Fehlt ohne belegte Nordrichtung.
+    pub azimut: Option<f64>,
+    /// Gültige Module.
+    pub anzahl: usize,
+}
+impl Seite {
+    pub fn text(&self) -> String {
+        match self.azimut {
+            Some(a) => format!("{} ({}°)", himmelsrichtung(a), zahl(a, 0)),
+            None => format!("{}° im Plan", zahl(self.plan, 0)),
+        }
+    }
 }
 
 /// Ergebnis eines Felds. Summen zählen nur gültige Module.
@@ -197,10 +269,8 @@ pub(crate) struct Feldstand {
     pub belegt: f64,
     /// Neigung der Module gegen die Waagerechte in Grad.
     pub neigung: f64,
-    /// Blickrichtung im Plan in Grad, ab oben im Uhrzeigersinn.
-    pub plan: f64,
-    /// Azimut ab Nord. Fehlt ohne belegte Nordrichtung.
-    pub azimut: Option<f64>,
+    /// Eine Blickrichtung, bei Doppelreihen zwei. Leer nur mit `fehler`.
+    pub seiten: Vec<Seite>,
     pub reihen: Option<Reihen>,
     /// Installierte Leistung in kWp. Fehlt ohne belegte Modulleistung.
     pub leistung: Option<f64>,
@@ -249,11 +319,16 @@ impl Feldstand {
         Some(format!("{}: {} von {} Modulen ungültig, {erster}{mehr}", self.name, self.ungueltig(), self.plaetze.len()))
     }
     pub fn richtung(&self) -> String {
-        let plan = format!("{}° im Plan", zahl(self.plan, 0));
-        match self.azimut {
-            Some(a) => format!("{} ({}°)", himmelsrichtung(a), zahl(a, 0)),
-            None => format!("{plan}, Himmelsrichtung offen"),
+        let t: Vec<_> = self.seiten.iter().map(Seite::text).collect();
+        let t = t.join(" und ");
+        if self.seiten.iter().any(|s| s.azimut.is_none()) {
+            format!("{t}, Himmelsrichtung offen")
+        } else {
+            t
         }
+    }
+    pub fn doppelt(&self) -> bool {
+        self.seiten.len() == 2
     }
 }
 
@@ -318,8 +393,7 @@ fn leer(b: &Book, f: &Feld) -> Feldstand {
         modulflaeche: 0.,
         belegt: 0.,
         neigung: 0.,
-        plan: 0.,
-        azimut: None,
+        seiten: Vec::new(),
         reihen: None,
         leistung: None,
         last_module: None,
@@ -333,7 +407,7 @@ fn leer(b: &Book, f: &Feld) -> Feldstand {
 fn pruefen(b: &Book, f: &Feld, nord: Option<f64>, vorher: &[Feldstand], x: &mut Feldstand) -> R<()> {
     let a = &f.angabe;
     let m = b.solar.modul(&a.modul).ok_or("Das Modul fehlt.")?;
-    let r = Raster::neu(dach(b, &a.dach)?, a, m)?;
+    let r = Raster::neu(b, a, m)?;
     let fremd: Vec<_> = vorher.iter().filter(|v| v.dach == a.dach).collect();
     for p in &f.plaetze {
         let k = r.kasten(f.ursprung, *p);
@@ -342,18 +416,31 @@ fn pruefen(b: &Book, f: &Feld, nord: Option<f64>, vorher: &[Feldstand], x: &mut 
             let v = fremd.iter().find(|v| v.plaetze.iter().any(|q| ueberdeckt(&ecken, &q.ecken)))?;
             Some(format!("überdeckt {}", v.name))
         });
-        x.plaetze.push(Platz { platz: *p, hoehen: r.hoehen(&ecken), ecken, grund });
+        let seite = r.seite(p[1]);
+        x.plaetze.push(Platz { platz: *p, hoehen: r.hoehen(&ecken, seite), ecken, seite, grund });
     }
     x.anzahl = x.plaetze.iter().filter(|p| p.grund.is_none()).count();
     let n = x.anzahl as f64;
     x.modulflaeche = n * m.flaeche();
     x.belegt = n * r.mass.0 * r.mass.1;
     x.reihen = r.reihen;
-    (x.neigung, x.plan) = match a.aufstellung {
-        Aufstellung::Dachparallel {} => (r.g.neigung, planwinkel(r.g.gefaelle)),
-        Aufstellung::Aufgestaendert { neigung, ausrichtung, .. } => (neigung, ausrichtung.rem_euclid(360.)),
+    let (neigung, blicke) = match a.aufstellung {
+        Aufstellung::Dachparallel {} => (r.g.neigung, vec![planwinkel(r.g.gefaelle)]),
+        Aufstellung::Aufgestaendert { neigung, ausrichtung, .. } => (neigung, vec![ausrichtung.rem_euclid(360.)]),
+        Aufstellung::OstWest { neigung, ausrichtung, .. } => {
+            (neigung, vec![ausrichtung.rem_euclid(360.), (ausrichtung + 180.).rem_euclid(360.)])
+        }
     };
-    x.azimut = nord.map(|n| (x.plan - n).rem_euclid(360.));
+    x.neigung = neigung;
+    x.seiten = blicke
+        .into_iter()
+        .enumerate()
+        .map(|(i, plan)| Seite {
+            plan,
+            azimut: nord.map(|n| (plan - n).rem_euclid(360.)),
+            anzahl: x.plaetze.iter().filter(|p| p.seite == i && p.grund.is_none()).count(),
+        })
+        .collect();
     x.leistung = m.leistung.map(|l| n * l / 1000.);
     x.last_module = m.masse.map(|m| n * m * G / 1000.);
     x.last_unterbau = a.unterbau.as_ref().map(|u| n * u.wert * G / 1000.);
@@ -364,6 +451,7 @@ fn pruefen(b: &Book, f: &Feld, nord: Option<f64>, vorher: &[Feldstand], x: &mut 
     };
     offen(m.art == Art::Photovoltaik && m.leistung.is_none(), "Modulleistung fehlt, installierte Leistung offen");
     offen(m.masse.is_none(), "Modulmasse fehlt, Eigenlast offen");
+    offen(m.art == Art::Solarthermie && m.apertur.is_none(), "Aperturfläche fehlt, Übergabe an BUILDINGPHYSICS unvollständig");
     offen(a.unterbau.is_none(), "Masse der Unterkonstruktion fehlt, Eigenlast unvollständig");
     offen(a.brandschutz.is_none(), "Brandschutzabstand nicht belegt");
     offen(nord.is_none(), "Nordrichtung nicht belegt, Himmelsrichtung offen");

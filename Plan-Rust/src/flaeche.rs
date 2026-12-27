@@ -1089,6 +1089,9 @@ impl Plan {
                             ..Item::default()
                         });
                     }
+                    for (a, b) in self.solar_schilder(&p, scale) { // BIM-22
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale);
                 }
             }

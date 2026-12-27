@@ -34,6 +34,7 @@ pub(crate) fn referenzhaus() -> (Doc, Book) {
         rows: rows.collect(),
         nummer: 0,
         digest: String::new(),
+        solar: vec![],
     })
     .unwrap()
 }

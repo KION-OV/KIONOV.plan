@@ -135,6 +135,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(TECHNIK, "IFCCABLECARRIERFITTING", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCAIRTERMINAL", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCLIGHTFIXTURE", [T, T], [V, V], SYMBOL),
+    z(TECHNIK, "IFCSOLARDEVICE", [T, T], [V, V], "Modul oder Kollektor in Lage und Größe; Anschlüsse (Ports) fehlen"),
     z(TECHNIK, "IFCOUTLET", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCSWITCHINGDEVICE", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCELECTRICDISTRIBUTIONBOARD", [T, T], [V, V], SYMBOL),

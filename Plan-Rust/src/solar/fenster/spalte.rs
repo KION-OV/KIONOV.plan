@@ -4,6 +4,7 @@ use super::*;
 use crate::app::{GUT, SUB, WARNUNG};
 use crate::baukoerper::uid;
 use crate::solar::ansicht::rgb;
+use crate::solar::strang::{auslegen, Pruefstand};
 use crate::solar::vorgang::kennwerte;
 
 pub(super) fn kopf(ui: &mut Ui, c: &Context, u: &Umfeld, e: &Editor) -> Option<Tat> {
@@ -85,17 +86,32 @@ fn neues_feld(b: &Book, flaeche: Option<(String, usize, usize)>) -> Formular {
 }
 
 pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
-    let mut l = Liste { b: u.book, a: &e.bild.as_ref()?.bisher, wahl: &e.auswahl, tat: None };
+    let bild = e.bild.as_ref()?;
+    let mut l = Liste {
+        b: u.book,
+        a: &bild.bisher,
+        schatten: bild.schatten.as_ref(),
+        zeigen: e.schatten_zeigen,
+        ziel: e.ziel,
+        wahl: &e.auswahl,
+        tat: None,
+    };
     l.naechster_schritt(ui);
     l.auswahl(ui);
     l.felder(ui);
+    l.schatten(ui);
     l.module(ui);
+    l.straenge(ui);
     l.tat
 }
 
 struct Liste<'a> {
     b: &'a Book,
     a: &'a Auswertung,
+    schatten: Option<&'a R<Schatten>>,
+    /// Die Aufsicht zeigt den Schatten.
+    zeigen: bool,
+    ziel: Option<&'static str>,
     wahl: &'a Auswahl,
     tat: Option<Tat>,
 }
@@ -244,6 +260,145 @@ impl Liste<'_> {
         }
         self.formular(ui, Button::new("Neues Modul …"), neues_modul);
     }
+
+    /// Besonnung der übernommenen Belegung.
+    fn schatten(&mut self, ui: &mut Ui) {
+        let Some(s) = self.schatten else { return };
+        abschnitt(ui, "Schatten");
+        let s = match s {
+            Ok(s) => s,
+            Err(e) => {
+                ui.label(txt(format!("Offen: {e}")).color(WARNUNG));
+                return;
+            }
+        };
+        let mut an = self.zeigen;
+        if ui.checkbox(&mut an, "Am 21. Dezember in der Aufsicht zeigen").changed() {
+            self.tat = Some(Tat::Schatten(an));
+        }
+        for (x, f) in self.a.felder.iter().zip(&s.felder).filter(|(x, _)| x.anzahl > 0) {
+            ui.label(txt(x.name.as_str()).size(13.).color(INK));
+            for z in f.zeilen(x.anzahl) {
+                ui.label(txt(z));
+            }
+        }
+        if s.ohne_umgebung {
+            ui.label(txt("Das Standortmodell ist zu fein und fehlt in dieser Prüfung.").color(WARNUNG));
+        }
+        ui.label(txt("Stunden mit Schatten auf mindestens einem Teil des Moduls, bei Sonnenhöhen ab 5°. Kein Ertrag."));
+    }
+
+    fn straenge(&mut self, ui: &mut Ui) {
+        let b = self.b;
+        if self.a.module(Art::Photovoltaik) == 0 && b.solar.straenge.is_empty() && b.solar.wechselrichter.is_empty() {
+            return;
+        }
+        const TITEL: &str = "Stränge und Wechselrichter";
+        if self.ziel == Some(TITEL) {
+            ui.scroll_to_cursor(Some(Align::TOP));
+        }
+        abschnitt(ui, TITEL);
+        let t = b.solar.temperatur.as_ref();
+        match t {
+            Some(t) => {
+                ui.label(txt(format!("Zelltemperatur {} bis {} °C", komma(t.min), komma(t.max))).size(14.).color(INK));
+                ui.label(txt(format!("Quelle: {}", t.beleg.text())));
+            }
+            None => {
+                ui.label(txt("Offen: Zelltemperaturen für die Auslegung fehlen").color(WARNUNG));
+            }
+        }
+        self.formular(ui, Button::new("Zelltemperaturen …"), || Formular::temperatur(t));
+        ui.add_space(4.);
+        for w in &b.solar.wechselrichter {
+            ui.push_id(("solarwechselrichter", &w.id), |ui| {
+                ui.label(txt(w.name.as_str()).size(14.).color(INK));
+                ui.label(txt(w.text()));
+                ui.label(txt(format!("Quelle: {}", w.beleg.text())));
+                ui.horizontal_wrapped(|ui| {
+                    self.formular(ui, Button::new("Ändern …"), || Formular::wechselrichter(w.id.clone(), Some(w)));
+                    if !b.solar.straenge.iter().any(|x| x.wechselrichter == w.id) {
+                        self.formular(ui, Button::new("Entfernen …"), || {
+                            let v = Vorgang::WechselrichterEntfernen { id: w.id.clone() };
+                            Formular::vorgang(format!("{} entfernen", w.name), "Entfernen", v)
+                        });
+                    }
+                });
+            });
+            ui.add_space(4.);
+        }
+        self.formular(ui, Button::new("Neuer Wechselrichter …"), || Formular::wechselrichter(uid(), None));
+        let s = auslegen(b, self.a);
+        for (x, p) in b.solar.straenge.iter().zip(&s.straenge) {
+            ui.add_space(4.);
+            ui.push_id(("solarstrang", &x.id), |ui| {
+                ui.label(txt(x.name.as_str()).size(14.).color(INK));
+                ui.label(txt(x.text(&b.solar)));
+                pruefstand(ui, p);
+                ui.horizontal_wrapped(|ui| {
+                    self.formular(ui, Button::new("Ändern …"), || Formular::strang(x));
+                    self.formular(ui, Button::new("Entfernen …"), || {
+                        let v = Vorgang::StrangEntfernen { id: x.id.clone() };
+                        Formular::vorgang(format!("{} entfernen", x.name), "Entfernen", v)
+                    });
+                });
+            });
+        }
+        for p in &s.eingaenge {
+            ui.add_space(4.);
+            ui.label(txt(p.name.as_str()).size(14.).color(INK));
+            pruefstand(ui, p);
+        }
+        for o in &s.offen {
+            ui.label(txt(o.as_str()).color(WARNUNG));
+        }
+        if !b.solar.wechselrichter.is_empty() && self.a.module(Art::Photovoltaik) > 0 {
+            ui.add_space(4.);
+            let mut i = b.solar.straenge.len() + 1;
+            while b.solar.straenge.iter().any(|x| x.name == format!("Strang {i}")) {
+                i += 1;
+            }
+            self.formular(ui, Button::new("Neuer Strang …"), || Formular::strang_neu(uid(), format!("Strang {i}"), b));
+        }
+        ui.label(txt("Ohne Leitungen, Schutzorgane und Einspeisung."));
+    }
+}
+
+/// Vergleiche mit ihren Grenzen, Verletzungen in Rot.
+fn pruefstand(ui: &mut Ui, p: &Pruefstand) {
+    for v in &p.vergleiche {
+        let (zusatz, farbe) = if v.passt() { ("passt", GUT) } else { ("Grenze verletzt", RED) };
+        ui.label(txt(format!("{} · {zusatz}", v.text())).color(farbe));
+    }
+    for f in &p.fehler {
+        ui.label(txt(f.as_str()).color(RED));
+    }
+    for o in &p.offen {
+        ui.label(txt(format!("Offen: {o}")).color(WARNUNG));
+    }
+}
+
+/// Strangprüfung in der Vorschau eines Formulars: der bearbeitete Strang mit
+/// allen Werten, sonst nur, was nicht passt.
+pub(super) fn strangbefunde(ui: &mut Ui, b: &Book, a: &Auswertung, id: Option<&String>) {
+    let s = auslegen(b, a);
+    for p in s.straenge.iter().chain(&s.eingaenge) {
+        let eigen = id.is_some_and(|id| {
+            p.id == *id
+                || b.solar.straenge.iter().any(|x| {
+                    let w = b.solar.wechselrichter.iter().find(|w| w.id == x.wechselrichter);
+                    x.id == *id && w.is_some_and(|w| crate::solar::strang::eingangsname(w, x.eingang) == p.name)
+                })
+        });
+        if eigen {
+            ui.label(txt(p.name.as_str()).size(13.).color(INK));
+            pruefstand(ui, p);
+        } else {
+            for t in p.befunde() {
+                ui.label(txt(format!("{} · {t}", p.name)).size(13.).color(RED));
+            }
+        }
+    }
 }
 
 fn modultext(m: &Modul) -> String {
@@ -255,6 +410,9 @@ fn modultext(m: &Modul) -> String {
     t += &format!(" · {} · {}", wert(m.dicke, "Dicke", "mm"), wert(m.masse, "Masse", "kg"));
     if m.art == Art::Photovoltaik {
         t += &format!(" · {}", wert(m.leistung, "Leistung", "W"));
+        t += &m.strom.as_ref().map_or(" · Elektrische Kennwerte offen".into(), |s| format!(" · {}", s.text()));
+    } else {
+        t += &format!(" · {}", wert(m.apertur, "Aperturfläche", "m²"));
     }
     t
 }
@@ -282,6 +440,9 @@ fn quellen(ui: &mut Ui, b: &Book, f: &Feld) {
     }
     if let Aufstellung::Aufgestaendert { sonnenhoehe, .. } = a.aufstellung {
         zeilen.push(format!("Reihenabstand für {}° Sonnenhöhe", komma(sonnenhoehe)));
+    }
+    if let Aufstellung::OstWest { spalt, gasse, .. } = a.aufstellung {
+        zeilen.push(format!("Doppelreihen, Oberkanten {} mm auseinander, Gasse {} m", komma(spalt), komma(gasse)));
     }
     let x = &a.abstand;
     zeilen.push(format!(

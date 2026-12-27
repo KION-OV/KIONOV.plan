@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 24 | 56 | 15 |
-| IFC4 | Lesen | 59 | 40 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 24 | 67 | 3 |
-| IFC4.3 | Lesen | 61 | 48 | 32 | 3 |
+| IFC4 | Schreiben | 49 | 25 | 56 | 15 |
+| IFC4 | Lesen | 60 | 40 | 30 | 15 |
+| IFC4.3 | Schreiben | 50 | 25 | 67 | 3 |
+| IFC4.3 | Lesen | 62 | 48 | 32 | 3 |
 
 <!-- Ende Summen -->
 
@@ -158,7 +158,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
 | Gründach | nicht | nicht | Substrat, Dränschicht und Kiesstreifen fehlen |
-| Solaranlagen | nicht | nicht | Modulfelder fehlen, das Dach wird geschrieben |
+| Solaranlagen | teilweise | teilweise | Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
 | Gelände und Grundstück | nicht | nicht | IfcSite bleibt ohne Form |
@@ -239,6 +239,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCCABLECARRIERFITTING | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCAIRTERMINAL | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCLIGHTFIXTURE | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
+| IFCSOLARDEVICE | teilweise | vollständig | teilweise | vollständig | Modul oder Kollektor in Lage und Größe; Anschlüsse (Ports) fehlen |
 | IFCOUTLET | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCSWITCHINGDEVICE | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCELECTRICDISTRIBUTIONBOARD | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |

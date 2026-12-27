@@ -236,8 +236,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [N, N], zaehlen: gruendaecher,
         hinweis: "Substrat, Dränschicht und Kiesstreifen fehlen" },
-    Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
-        hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
+    Inhalt { titel: "Solaranlagen", stand: [T, T], zaehlen: solaranlagen,
+        hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
         hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
     Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,

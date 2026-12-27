@@ -6,11 +6,12 @@ use crate::{
     app::{Plan, Tool},
     baukoerper::dach::{daecher, Aenderung, Gaube, Gaubenart, Kante},
     solar::{
-        Abstand, Angabe, Art, Aufstellung, Beleg, Brandschutz, Dachkante, Format, Modul, Vorgang, Wert,
+        Abstand, Angabe, Art, Aufstellung, Beleg, Brandschutz, Dachkante, Format, Modul, Strang, Strom, Temperatur,
+        Vorgang, Wechselrichter, Wert,
     },
 };
 
-pub(super) const NAMEN: [&str; 8] = [
+pub(super) const NAMEN: [&str; 13] = [
     "Solar-Satteldach",
     "Solar-Gaube-verschoben",
     "Solar-Flachdach",
@@ -19,6 +20,11 @@ pub(super) const NAMEN: [&str; 8] = [
     "Solar-Dachaufsicht",
     "Solar-Satteldach-3D",
     "Solar-Flachdach-3D",
+    "Solar-Ost-West",
+    "Solar-Ost-West-3D",
+    "Solar-Schatten",
+    "Solar-Straenge",
+    "Solar-Strangformular",
 ];
 
 fn beleg(quelle: &str) -> Beleg {
@@ -35,6 +41,15 @@ fn module() -> [Vorgang; 2] {
             dicke: Some(dicke),
             leistung,
             masse: Some(masse),
+            apertur: (art == Art::Solarthermie).then_some(2.),
+            strom: (art == Art::Photovoltaik).then_some(Strom {
+                uoc: 37.,
+                umpp: 31.,
+                isc: 13.9,
+                impp: 12.9,
+                tk_uoc: -0.28,
+                tk_umpp: Some(-0.35),
+            }),
             beleg: beleg("Synthetisches Datenblatt"),
         },
     };
@@ -44,7 +59,7 @@ fn module() -> [Vorgang; 2] {
     ]
 }
 fn feld(id: &str, name: &str, dach: &str, (teil, kante): (usize, usize), modul: &str, aufstellung: Aufstellung) -> Vorgang {
-    let flach = matches!(aufstellung, Aufstellung::Aufgestaendert { .. });
+    let flach = !matches!(aufstellung, Aufstellung::Dachparallel {});
     Vorgang::Feld {
         id: id.into(),
         name: name.into(),
@@ -98,8 +113,60 @@ fn satteldach(p: &mut Plan) -> String {
     d
 }
 fn flachdach(p: &mut Plan) -> String {
+    flachdach_mit(p, Aufstellung::Aufgestaendert { neigung: 15., ausrichtung: 180., sonnenhoehe: 20. })
+}
+fn ost_west(p: &mut Plan) {
+    flachdach_mit(p, Aufstellung::OstWest { neigung: 10., ausrichtung: 90., spalt: 40., gasse: 0.6 });
+}
+/// Belegter Standort, damit Himmelsrichtung und Schatten berechnet werden.
+fn standort(p: &mut Plan) {
+    let mut v = serde_json::to_value(&p.book.analysis).expect("Analyse");
+    let w = |n: &str, e: &str, w: f64| serde_json::json!({"name": n, "unit": e, "number": w});
+    v["groups"][3] = serde_json::json!({"source": "Synthetischer Lageplan", "version": "1", "values": [
+        w("Breite N", "°", 46.5), w("Länge E", "°", 11.3),
+        w("Nord ab Planoben rechtsherum", "°", 0.), w("Ortzeit inkl. Sommerzeit", "h", 14.),
+        w("Minute", "min", 0.), w("Versatz zu UTC", "h", 2.), w("Höhe Vergleichsstab", "m", 3.)]});
+    let mut b = p.book.clone();
+    b.analysis = serde_json::from_value(v).expect("Standort");
+    p.try_commit_all(p.doc.clone(), b, false).expect("Standort übernehmen");
+}
+/// Zwei Stränge, der zweite ist für den MPP-Bereich zu kurz.
+fn straenge(p: &mut Plan, feld: &str) {
+    let strang = |id: &str, name: &str, module, eingang| Vorgang::Strang {
+        strang: Strang {
+            id: id.into(),
+            name: name.into(),
+            feld: feld.into(),
+            seite: 0,
+            module,
+            parallel: 1,
+            wechselrichter: "wr".into(),
+            eingang,
+        },
+    };
+    p.solar_setzen(&[
+        Vorgang::Wechselrichter {
+            wechselrichter: Wechselrichter {
+                id: "wr".into(),
+                name: "Probewechselrichter".into(),
+                umax: 1000.,
+                mpp: [140., 800.],
+                imax: 26.,
+                iscmax: 40.,
+                eingaenge: 2,
+                beleg: beleg("Synthetisches Datenblatt"),
+            },
+        },
+        Vorgang::Temperatur {
+            temperatur: Temperatur { min: -10., max: 70., beleg: beleg("Synthetische Festlegung") },
+        },
+        strang("s1", "Strang 1", 6, 1),
+        strang("s2", "Strang 2", 4, 2),
+    ])
+    .expect("Stränge");
+}
+fn flachdach_mit(p: &mut Plan, auf: Aufstellung) -> String {
     let d = haus(p, true);
-    let auf = Aufstellung::Aufgestaendert { neigung: 15., ausrichtung: 180., sonnenhoehe: 20. };
     let t = &daecher(&p.book)[0].teile[0];
     let (n, k) = (t.ring.len(), t.kanten.iter().position(|k| *k == Kante::Traufe).expect("Traufe"));
     let mut v = feld("flach", "Feld Dach", &d, (0, k), "pv", auf);
@@ -151,8 +218,35 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             p.view.pitch = 0.62;
             p.view.yaw = -0.5;
         }
-        _ => {
-            flachdach(p);
+        8 => {
+            ost_west(p);
+            standort(p);
+            p.solar_oeffnen(None);
+        }
+        10 => {
+            satteldach(p);
+            standort(p);
+            p.solar_oeffnen(None);
+            p.solar_schatten_zeigen();
+        }
+        11 => {
+            satteldach(p);
+            straenge(p, "west");
+            p.solar_oeffnen(None);
+            p.solar_blaettern("Stränge und Wechselrichter");
+        }
+        12 => {
+            satteldach(p);
+            straenge(p, "west");
+            p.solar_oeffnen(None);
+            p.solar_strang_bearbeiten("s2");
+        }
+        n => {
+            if n == 9 {
+                ost_west(p);
+            } else {
+                flachdach(p);
+            }
             p.perspective = true;
             p.view.pitch = 0.62;
             p.view.yaw = -0.5;
@@ -176,7 +270,7 @@ mod tests {
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            assert_eq!(p.solar.open, ix <= 4, "{}", NAMEN[ix]);
+            assert_eq!(p.solar.open, ix <= 4 || matches!(ix, 8 | 10..=12), "{}", NAMEN[ix]);
             assert_eq!(p.book.solar.felder.is_empty(), ix == 4, "{}", NAMEN[ix]);
             assert_eq!(p.solar_stand().ungueltig() > 0, ix == 1, "{}", NAMEN[ix]);
         }

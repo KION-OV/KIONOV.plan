@@ -22,6 +22,8 @@ pub(super) struct Lauf<'a> {
     pub basis: String,
     pub offen: Vec<Offen>,
     pub hinweise: Vec<String>,
+    /// Prüfwert der Lastzeile und Name der Modulreihe.
+    pub dachlasten: BTreeMap<String, String>,
 }
 /// Frühere Übernahme entfernen. Eigene Lasten bleiben unverändert.
 fn bereinigen(s: &mut System) -> R<()> {
@@ -202,6 +204,7 @@ pub(crate) fn ansetzen(alt: &System, p: &Plan, e: &Eingabe) -> R<Vorschau> {
         basis,
         offen: vec![],
         hinweise: vec![],
+        dachlasten: BTreeMap::new(),
     };
     let hinweise = lastmanager::vorbelegen(&mut l.s, p)?;
     l.hinweise
@@ -215,6 +218,7 @@ pub(crate) fn ansetzen(alt: &System, p: &Plan, e: &Eingabe) -> R<Vorschau> {
         .map(|(k, a)| (k, (a, "")))
         .collect();
     l.schichten();
+    l.solaranlage();
     l.knoten();
     faelle.extend(l.wartung().into_iter().map(|(k, a)| (k, (a, WARTUNG))));
     let eigenes_g = bekannt.contains(G);
@@ -306,6 +310,7 @@ pub(crate) fn ansetzen(alt: &System, p: &Plan, e: &Eingabe) -> R<Vorschau> {
         zeilen,
         aktionen,
         wichten: gesetzt,
+        dachlasten: l.dachlasten,
         raumbuch: raumbuch(&l.s),
         wetterbuch: wetterbuch(&l.s),
         ..Default::default()
