@@ -70,6 +70,13 @@ pub(crate) fn innen(p: &[Pt], q: Pt) -> bool {
     }
     yes
 }
+/// BIM-24: Liegt `form` ganz im Umriss? Kanten auf dem Rand zählen dazu.
+pub(crate) fn umschliesst(ring: &[Pt], form: &[Pt]) -> bool {
+    (0..form.len()).all(|i| {
+        let (a, b) = (form[i], form[(i + 1) % form.len()]);
+        matches!(crate::platte::strecken(ring, a, b)[..], [(u, v)] if u < 1e-7 && v > a.dist(b) - 1e-7)
+    })
+}
 
 /// Lineare Funktion a·x + b·y + c.
 #[derive(Clone, Copy, Debug, PartialEq)]

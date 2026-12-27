@@ -888,6 +888,8 @@ impl Plan {
                     Ziel::Treppe(ix)
                 } else if let Some(t) = self.tragwerk_bei(raw) {
                     Ziel::Tragwerk(t)
+                } else if let Some(ix) = self.dacheinbau_bei(raw, 8. / self.scale as f64) {
+                    Ziel::Dacheinbau(ix) // BIM-24
                 } else if let Some(ix) = self.dach_bei(raw, 8. / self.scale as f64) {
                     Ziel::Dach(ix)
                 } else if let Some(id) = self.decke_bei(raw) {
@@ -1041,6 +1043,7 @@ impl Plan {
         self.fassaden_zeichnen(&p, o, scale); // BIM-15
         self.dach_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.solar_zeichnen(&p, o, scale); // BIM-22
+        self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
         // BIM-14: Anschlag, Teilung und Verschattung ausgestatteter Öffnungen.
@@ -1092,6 +1095,7 @@ impl Plan {
                     // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.
                     let mut belegt = self.dach_schilder(&p, o, scale);
                     belegt.extend(self.solar_schilder(&p, o, scale));
+                    belegt.extend(self.dacheinbau_schilder(&p, o, scale)); // BIM-24
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale, &belegt);
                 }
             }

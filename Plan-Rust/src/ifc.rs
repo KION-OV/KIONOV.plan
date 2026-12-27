@@ -13,6 +13,7 @@ use std::fmt::Write;
 
 mod profilkoerper;
 mod tragwerk;
+mod dacheinbau; // BIM-24
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -1278,6 +1279,10 @@ impl File {
         self.entity(format!("IFCCARTESIANPOINTLIST3D(({points}){tags})"))
     }
     fn triangulated(&mut self, triangles: &[crate::baukoerper::Face], rgb: u32) -> Id {
+        let surface = self.faceset(triangles, rgb);
+        self.tessellation(&[surface])
+    }
+    fn faceset(&mut self, triangles: &[crate::baukoerper::Face], rgb: u32) -> Id {
         let mut points = Vec::new();
         let mut index = HashMap::new();
         let mut faces = Vec::new();
@@ -1300,15 +1305,21 @@ impl File {
             faces.join(",")
         ));
         self.color(surface, rgb);
+        surface
+    }
+    fn tessellation(&mut self, surfaces: &[Id]) -> Id {
         let rep = self.entity(format!(
-            "IFCSHAPEREPRESENTATION(#{},'Body','Tessellation',(#{surface}))",
-            self.body
+            "IFCSHAPEREPRESENTATION(#{},'Body','Tessellation',({}))",
+            self.body,
+            refs(surfaces)
         ));
         self.entity(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"))
     }
     fn free_body(
         &mut self,
         v: &crate::baukoerper::Body,
+        // BIM-24: Dachkörper ohne die Öffnungen, die eigene Objekte sind.
+        form: &crate::baukoerper::Body,
         is_base: bool,
         level: Location,
         z: f64,
@@ -1324,7 +1335,7 @@ impl File {
             ("VoidCount", format!("IFCINTEGER({})", v.cuts.len())),
         ];
         let (kind, role, at, rep) = if v.kind == Form::Roof {
-            let rep = self.triangulated(&v.mesh(0.), 0x7898a2);
+            let rep = self.triangulated(&form.mesh(0.), 0x7898a2);
             properties.push(("PitchDegrees", format!("IFCREAL({})", real(v.pitch))));
             properties.push(("RidgeHeight", length(v.summit())));
             (
@@ -1534,6 +1545,7 @@ impl File {
             if v.kind != crate::baukoerper::Kind::Basement && v.ix(book).unwrap_or(0) == i {
                 self.free_body(
                     v,
+                    &dacheinbau::huelle(book, v), // BIM-24
                     book.volumes
                         .footings
                         .is_base(&crate::baukoerper::gruendung::Base::body(&v.id)),
@@ -1541,6 +1553,9 @@ impl File {
                     v.z(book) - z,
                     &mut contained,
                 );
+                if let Some(&dach) = contained.last().filter(|_| v.kind == crate::baukoerper::Kind::Roof) {
+                    self.dacheinbauten(book, m, v, dach, level, &mut contained); // BIM-24
+                }
                 if let Ok(Some(mut g)) = v.gable(book) {
                     for f in &mut g.faces {
                         for (_, h) in &mut f.points {
@@ -1758,7 +1773,7 @@ pub fn write_schema(
             &format!("$,#{place},$,$,.ELEMENT.,{}", real(v.z)),
         );
         let mut contained = Vec::new();
-        file.free_body(v, true, Location { obj, place }, 0., &mut contained);
+        file.free_body(v, v, true, Location { obj, place }, 0., &mut contained);
         file.root(
             "RELCONTAINEDINSPATIALSTRUCTURE",
             &key,

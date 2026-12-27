@@ -97,7 +97,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCWALL", [V, V], [V, V], "Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte"),
     z(BAU, "IFCWALLSTANDARDCASE", [N, N], [T, T], ALT),
     z(BAU, "IFCWALLELEMENTEDCASE", [N, F], [T, F], ALT),
-    z(BAU, "IFCOPENINGELEMENT", [V, V], [V, V], "Mit Wandbezug und Füllung"),
+    z(BAU, "IFCOPENINGELEMENT", [V, V], [V, V], "Mit Bezug auf Wand oder Dach und Füllung"),
     z(BAU, "IFCWINDOW", [T, T], [V, V], "Rahmen und Glas als einfache Körper"),
     z(BAU, "IFCDOOR", [T, T], [V, V], "Rahmen und Blatt als einfache Körper"),
     z(BAU, "IFCSLAB", [V, V], [V, V], "Rohplatte, Dachplatte und freie Platten"),
@@ -118,7 +118,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCPILE", [N, N], [T, T], FREMD),
     z(BAU, "IFCRAMP", [N, N], [T, T], FREMD),
     z(BAU, "IFCRAMPFLIGHT", [N, N], [T, T], FREMD),
-    z(BAU, "IFCCHIMNEY", [N, N], [T, T], FREMD),
+    z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt"), // BIM-24
     z(BAU, "IFCREINFORCINGBAR", [N, N], [T, T], FREMD),
     z(BAU, "IFCELEMENTASSEMBLY", [N, N], [T, T], FREMD),
     z(BAU, "IFCBUILTELEMENT", [F, N], [F, T], FREMD),

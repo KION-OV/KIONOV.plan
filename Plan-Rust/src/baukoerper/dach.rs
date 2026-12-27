@@ -28,7 +28,8 @@ mod tests;
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
-pub(crate) use vorgang::Aenderung;
+pub(crate) use flaechen::{konvex, umschliesst, Ebene}; // BIM-24
+pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
 pub(crate) fn vorgabe(p: &crate::app::Plan, form: Form) -> vorgang::Vorgabe {

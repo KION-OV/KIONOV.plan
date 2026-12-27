@@ -173,6 +173,10 @@ impl Plan {
             if zeile(ui, "Solaranlage …", "", self.solar.open, false) && frei {
                 self.run_entry_action(Action::Solaranlage);
             }
+            // BIM-24
+            if zeile(ui, "Dachfenster und Einbauten …", "", self.dacheinbau.open, false) && frei {
+                self.run_entry_action(Action::Dacheinbauten);
+            }
         }
     }
 }

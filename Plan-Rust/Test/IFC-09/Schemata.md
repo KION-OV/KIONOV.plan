@@ -130,9 +130,9 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 24 | 56 | 15 |
+| IFC4 | Schreiben | 49 | 25 | 55 | 15 |
 | IFC4 | Lesen | 59 | 40 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 24 | 67 | 3 |
+| IFC4.3 | Schreiben | 50 | 25 | 66 | 3 |
 | IFC4.3 | Lesen | 61 | 48 | 32 | 3 |
 
 <!-- Ende Summen -->
@@ -159,6 +159,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
 | Gründach | nicht | nicht | Substrat, Dränschicht und Kiesstreifen fehlen |
 | Solaranlagen | nicht | nicht | Modulfelder fehlen, das Dach wird geschrieben |
+| Dachfenster, Lichtkuppeln und Durchdringungen | teilweise | teilweise | Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
 | Gelände und Grundstück | nicht | nicht | IfcSite bleibt ohne Form |
@@ -197,7 +198,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCWALL | vollständig | vollständig | vollständig | vollständig | Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte |
 | IFCWALLSTANDARDCASE | nicht | teilweise | nicht | teilweise | Nur in Fremddateien; kein eigener Prüffall |
 | IFCWALLELEMENTEDCASE | nicht | teilweise | nicht im Schema | nicht im Schema | Nur in Fremddateien; kein eigener Prüffall |
-| IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Wandbezug und Füllung |
+| IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Bezug auf Wand oder Dach und Füllung |
 | IFCWINDOW | teilweise | vollständig | teilweise | vollständig | Rahmen und Glas als einfache Körper |
 | IFCDOOR | teilweise | vollständig | teilweise | vollständig | Rahmen und Blatt als einfache Körper |
 | IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte und freie Platten |
@@ -218,7 +219,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCPILE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCRAMP | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCRAMPFLIGHT | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCCHIMNEY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
+| IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt |
 | IFCREINFORCINGBAR | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCELEMENTASSEMBLY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCBUILTELEMENT | nicht im Schema | nicht im Schema | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |

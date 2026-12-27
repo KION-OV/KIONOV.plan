@@ -76,7 +76,7 @@ impl Model {
                     },
                 depth: v.depth,
                 ring: ring(&v.ring),
-                holes: v.cuts.iter().map(|c| ring(&c.ring())).collect(),
+                holes: v.cuts.iter().map(|c| ring(&c.rand())).collect(),
                 pitch: v.pitch,
                 normal: [-sin, cos],
                 ridge: lo + (hi - lo) * v.ridge,
