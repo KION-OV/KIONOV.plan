@@ -387,8 +387,8 @@ impl Plan {
             "ausbau"
         } else if self.dachsicherheit.open {
             "ausbau" // BIM-26
-        } else if self.gruendach.open || self.dacheinbau.open || self.flachdach.open {
-            "entwurf" // BIM-23, BIM-24, BIM-25
+        } else if self.gruendach.open || self.dacheinbau.open || self.flachdach.open || self.erschliessung.open {
+            "entwurf" // BIM-23, BIM-24, BIM-25, BIM-16
         } else if self.out.open {
             "ausgabe"
         } else {

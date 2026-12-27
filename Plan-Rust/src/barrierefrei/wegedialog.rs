@@ -7,7 +7,7 @@ use super::breiten::{
 use super::stufenlos::{
     anlagenschritt, wegschritt, wegstand, Anlagenbefund, Unterbrechung, Wegstand, Zielbefund,
 };
-use super::wege::{Anlagenangabe, Anlagenart, Groesse, Haltangabe, Wegauftrag, Wege};
+use super::wege::{alle_anlagen, Anlagenangabe, Anlagenart, Groesse, Haltangabe, Wegauftrag, Wege};
 use super::{komma, umgebung, Quelle, R};
 use crate::app::{bold, txt, Plan, INK, RED, SUB, TEAL, WARNUNG};
 use crate::detail::Book;
@@ -604,6 +604,11 @@ fn zielraeume(ui: &mut Ui, book: &Book, s: &Wegstand, neu: &mut Option<Wegauftra
 fn anlagen(ui: &mut Ui, book: &Book, s: &Wegstand, e: &mut Eingabe, neu: &mut Option<Wegauftrag>) {
     for a in &s.anlagen {
         anlagentext(ui, book, s, a);
+        // BIM-16: Ein gezeichnetes Bauteil ändert man dort, wo es entstand.
+        if crate::erschliessung::bauteil(a.id).is_some() {
+            ui.label(txt("Maße unter „Erschließung“ ändern.").color(SUB));
+            continue;
+        }
         ui.horizontal(|ui| {
             if ui.button(txt(format!("{} bearbeiten", a.titel))).clicked() {
                 e.anlage = Some(bearbeiten(a.id, book));
@@ -637,7 +642,8 @@ fn anlagen(ui: &mut Ui, book: &Book, s: &Wegstand, e: &mut Eingabe, neu: &mut Op
 
 fn anlagentext(ui: &mut Ui, book: &Book, s: &Wegstand, a: &Anlagenbefund) {
     let wo: Vec<String> = a.halte.iter().map(|h| ebenenname(book, h.0)).collect();
-    let anlage = &book.barrierefrei.wege.anlagen[&a.id];
+    let alle = alle_anlagen(book);
+    let anlage = &alle[&a.id];
     let mut text = format!(
         "{} · {} · {} {} m",
         a.titel,

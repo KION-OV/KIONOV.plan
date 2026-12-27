@@ -13,6 +13,7 @@ use std::fmt::Write;
 
 mod giebel; // BIM-13
 mod gruendach;
+mod erschliessung; // BIM-16
 mod profilkoerper;
 mod tragwerk;
 mod dacheinbau; // BIM-24
@@ -923,6 +924,7 @@ impl File {
     fn deck(
         &mut self,
         m: &Meta,
+        book: &Book,
         h: &House,
         i: usize,
         level: Location,
@@ -950,7 +952,11 @@ impl File {
             i.checked_sub(1).and_then(|j| h.stair(j)).map(|s| s.hole())
         };
         let gross = platte::flaeche(&p.outline);
-        let deducted = if roof { 0. } else { h.cut_area(i) };
+        let deducted = if roof {
+            0.
+        } else {
+            h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, hole) // BIM-16
+        };
         let net = gross - deducted;
         let profile = self.profile(&p.outline, hole);
         let key = if roof {
@@ -1015,6 +1021,7 @@ impl File {
             self.group("roof", parent.obj, &[id]);
         } else {
             contained.push(id);
+            self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
         }
         if p.finish > 0. {
             let at = self.place(level.place, 0., 0., -p.finish, None);
@@ -1048,6 +1055,9 @@ impl File {
                 ],
             );
             contained.push(id);
+            if !roof {
+                self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.finish, "floor"); // BIM-16
+            }
         }
     }
 
@@ -1474,6 +1484,7 @@ impl File {
         if let Some(h) = house {
             self.deck(
                 m,
+                book,
                 h,
                 i,
                 level,
@@ -1484,12 +1495,13 @@ impl File {
                 &mut contained,
             );
             if i + 1 == h.levels.len() {
-                self.deck(m, h, i, level, true, false, &mut contained);
+                self.deck(m, book, h, i, level, true, false, &mut contained);
             }
             self.stair(m, h, i, level, &mut contained);
         }
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
+        self.erschliessung(level, book, i, &mut contained); // BIM-16
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
             let shape = self.triangulated(&f.mesh(0.), f.rgb());

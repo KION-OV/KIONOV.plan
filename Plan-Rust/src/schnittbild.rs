@@ -951,6 +951,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::stuetze::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 1.2);
     }
+    // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
+    for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.9);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
@@ -1656,6 +1660,11 @@ fn stack(
     peak = einbauten.iter().flat_map(|e| &e.0).map(|q| q[1]).fold(peak, f64::max);
     let sicherung = crate::dachsicherheit::schnitt(book, p.a, p.b); // BIM-26
     peak = crate::dachsicherheit::hoechster_punkt(&sicherung).map_or(peak, |h| peak.max(h));
+    // BIM-16: Schachtgrube und Schachtkopf können über das Gebäude hinausreichen.
+    let erschliessung = crate::erschliessung::schnitt(book, p.a, p.b);
+    let (grube, kopf) = crate::erschliessung::spanne(&erschliessung).unwrap_or((lower, peak));
+    let grube_unten = grube < lower;
+    (lower, peak) = (lower.min(grube), peak.max(kopf));
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1929,6 +1938,10 @@ fn stack(
         let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
         b.poly(&q, *farbe, INK, 0.7);
     }
+    // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
+    for (q, farbe) in &erschliessung {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
@@ -1944,7 +1957,8 @@ fn stack(
         labels.push((ordinate(first), first, "OK First".into(), false));
     }
     if lower < house.z(0) - base.slab - base.finish - 0.001 {
-        labels.push((ordinate(lower), lower, "UK Platte".into(), false));
+        let text = if grube_unten { "UK Schachtgrube" } else { "UK Platte" }; // BIM-16
+        labels.push((ordinate(lower), lower, text.into(), false));
     }
     // Bei stark unterschiedlichen Höhen sind die aktive Kote und die
     // Bezugsebene wichtiger als eine lückenlose Folge von Beschriftungen.

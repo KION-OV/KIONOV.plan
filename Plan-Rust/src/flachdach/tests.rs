@@ -34,7 +34,7 @@ fn dach_ueber(ring: &[(f64, f64)], ablaeufe: &[(f64, f64)], attika: bool) -> Dac
     kanten[0] = Kante::Traufe;
     let ablauf = |(i, p): (usize, &(f64, f64))| {
         let name = ["A", "B", "C"][i];
-        Ablauf { id: format!("ablauf-{name}"), name: format!("Ablauf {name}"), ort: pt(p.0, p.1) }
+        Ablauf { id: format!("ablauf-{name}"), name: format!("Ablauf {name}"), ort: pt(p.0, p.1), durchmesser: None }
     };
     Dach {
         id: "dach-f".into(),

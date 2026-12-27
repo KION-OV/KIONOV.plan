@@ -132,8 +132,12 @@ fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
             .filter(|k| k.kind == Kind::Basement)
             .map(|k| k.label.clone()),
     );
-    if !book.teilebenen.is_empty() {
+    let eigen = book.teilebenen.bereiche.values().any(|b| !b.art.gefuehrt());
+    if eigen || !book.teilebenen.teile.is_empty() {
         fehlt.push("Galerien und Zwischenebenen".into());
+    }
+    if !book.erschliessung.is_empty() {
+        fehlt.push("Rampen, Schächte und Aufzüge mit ihren Deckenöffnungen".into()); // BIM-16
     }
     if fehlt.is_empty() {
         Ok(offen)

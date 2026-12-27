@@ -125,6 +125,7 @@ impl Source {
             dachsicherheit: b.dachsicherheit.clone(), // BIM-26
             flachdach: b.flachdach.clone(), // BIM-25
             teilebenen: b.teilebenen.clone(),
+            erschliessung: b.erschliessung.clone(), // BIM-16
             ..Book::default()
         };
         Self {
@@ -180,6 +181,7 @@ impl Source {
             && self.book.dachsicherheit == p.book.dachsicherheit // BIM-26
             && self.book.flachdach == p.book.flachdach // BIM-25
             && self.book.teilebenen == p.book.teilebenen
+            && self.book.erschliessung == p.book.erschliessung // BIM-16
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

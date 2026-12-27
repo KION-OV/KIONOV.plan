@@ -185,6 +185,10 @@ impl Plan {
             if zeile(ui, "Dachsicherheit …", "", self.dachsicherheit.open, false) && frei {
                 self.run_entry_action(Action::Dachsicherheit);
             }
+            // BIM-16
+            if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
+                self.run_entry_action(Action::Erschliessung);
+            }
         }
     }
 }

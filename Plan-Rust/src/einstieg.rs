@@ -285,6 +285,7 @@ pub(crate) enum Action {
     Solaranlage, // BIM-22
     Dacheinbauten, // BIM-24
     Dachsicherheit, // BIM-26
+    Erschliessung, // BIM-16
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -747,6 +748,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
+    ),
+    // BIM-16
+    cmd!(
+        Action::Erschliessung,
+        "Erschließung",
+        "",
+        "rect",
+        "Rampen, Schächte und Aufzüge mit Deckenöffnungen, erreichbare Ebenen vom Keller bis zum Dach"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1289,6 +1298,7 @@ impl Plan {
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
+            Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

@@ -387,7 +387,7 @@ fn flachdach_nimmt_kuppel_und_ausstieg_auf() {
 #[test]
 fn ablauf_gaube_und_nachbar_halten_abstand() {
     let mut d = flachdach();
-    d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Ablauf 1".into(), ort: pt(6., 6.) }];
+    d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Ablauf 1".into(), ort: pt(6., 6.), durchmesser: None }];
     let b = buch(d);
     near(abstand(&stand(&mit(&b, &[kuppel(6., 4.)]), "kuppel"), "Ablauf 1"), 2. * 1.0004f64.sqrt() - 0.6, 1e-6);
     let f = fehler(&b, kuppel(6., 5.8));

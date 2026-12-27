@@ -66,7 +66,7 @@ cargo test --release --locked --offline ifc_schema
 | `bericht_stimmt_mit_den_tabellen_ueberein` | Tabellen in dieser Datei gleichen dem Code |
 | `begleitbericht_nennt_beide_schemata` | Auslassungen je Schema im gespeicherten Bericht |
 
-Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei.
+Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft.
 
 ## Offener Schritt: Gegenprüfung mit einem dritten Werkzeug
 
@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 25 | 55 | 15 |
-| IFC4 | Lesen | 59 | 40 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 25 | 66 | 3 |
-| IFC4.3 | Lesen | 61 | 48 | 32 | 3 |
+| IFC4 | Schreiben | 49 | 28 | 53 | 15 |
+| IFC4 | Lesen | 59 | 41 | 30 | 15 |
+| IFC4.3 | Schreiben | 50 | 28 | 64 | 3 |
+| IFC4.3 | Lesen | 61 | 49 | 32 | 3 |
 
 <!-- Ende Summen -->
 
@@ -154,6 +154,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Mehrschichtige Decken | teilweise | teilweise | Rohplatte und Bodenaufbau werden als je ein Körper geschrieben, ohne Schichten, Gefälle und Schichtränder |
 | Holzbalkendecken | teilweise | teilweise | Balken und Beplankung werden als eine Platte geschrieben |
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
+| Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -200,7 +201,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCWALL | vollständig | vollständig | vollständig | vollständig | Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte |
 | IFCWALLSTANDARDCASE | nicht | teilweise | nicht | teilweise | Nur in Fremddateien; kein eigener Prüffall |
 | IFCWALLELEMENTEDCASE | nicht | teilweise | nicht im Schema | nicht im Schema | Nur in Fremddateien; kein eigener Prüffall |
-| IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Bezug auf Wand oder Dach und Füllung |
+| IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach |
 | IFCWINDOW | teilweise | vollständig | teilweise | vollständig | Rahmen und Glas als einfache Körper |
 | IFCDOOR | teilweise | vollständig | teilweise | vollständig | Rahmen und Blatt als einfache Körper |
 | IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte und freie Platten |
@@ -208,7 +209,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht |
 | IFCSTAIR | teilweise | vollständig | teilweise | vollständig | Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte |
 | IFCSTAIRFLIGHT | teilweise | vollständig | teilweise | vollständig | Gerader Lauf mit Stufen und Wangen |
-| IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen |
+| IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen und Rampen |
 | IFCFOOTING | vollständig | vollständig | vollständig | vollständig | Streifen- und Einzelfundament mit Abtreppung |
 | IFCCOLUMN | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
 | IFCBEAM | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
@@ -219,8 +220,9 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCMEMBER | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCPLATE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCPILE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCRAMP | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCRAMPFLIGHT | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
+| IFCRAMP | teilweise | teilweise | teilweise | teilweise | Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen |
+| IFCRAMPFLIGHT | teilweise | teilweise | teilweise | teilweise | Trianguliert, je Lauf ein Bauteil |
+| IFCTRANSPORTELEMENT | teilweise | teilweise | teilweise | teilweise | Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen |
 | IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt |
 | IFCREINFORCINGBAR | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCELEMENTASSEMBLY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |

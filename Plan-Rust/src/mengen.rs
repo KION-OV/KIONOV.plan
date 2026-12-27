@@ -752,6 +752,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::dachsicherheit::tabelle(doc, book, m));
     // BIM-25: Gefälledämmung, Anstau und Notwege.
     out.extend(crate::flachdach::tabelle(book, m));
+    // BIM-16: Rampen, Schächte und Aufzüge mit ihren Öffnungen.
+    out.extend(crate::erschliessung::tabelle(book, m));
     out
 }
 

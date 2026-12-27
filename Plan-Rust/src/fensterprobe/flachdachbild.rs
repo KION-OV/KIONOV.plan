@@ -34,7 +34,7 @@ fn gefaelle(p: &mut Plan) {
     let id = dach(p, Form::Flach);
     p.dach_attika(&id, Some(0.35)).expect("Attika");
     for (i, x) in [2., 10.].into_iter().enumerate() {
-        let ablauf = Ablauf { id: format!("ablauf-{i}"), name: format!("Ablauf {}", i + 1), ort: Pt::new(x, 4.) };
+        let ablauf = Ablauf { id: format!("ablauf-{i}"), name: format!("Ablauf {}", i + 1), ort: Pt::new(x, 4.), durchmesser: None };
         p.dach_setzen(Aenderung::Ablauf { dach: id.clone(), ablauf }).expect("Ablauf");
     }
     let weg = |art: Wegart, x: f64, breite: f64, hoehe: f64| Vorgang::Notweg {

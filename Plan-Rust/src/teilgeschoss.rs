@@ -122,20 +122,34 @@ pub enum Art {
     Luftraum,
     /// Zurückgesetzter Bereich am Gebäuderand.
     Ruecksprung,
+    /// BIM-16: Deckenöffnung eines Schachts. Das Bauteil führt sie.
+    Schacht,
+    /// BIM-16: Deckenöffnung über einer Rampe. Das Bauteil führt sie.
+    Rampe,
 }
 impl Art {
+    /// Arten, die von Hand gezeichnet werden.
     pub const ALLE: [Self; 2] = [Self::Luftraum, Self::Ruecksprung];
     pub fn label(self) -> &'static str {
         match self {
             Self::Luftraum => "Luftraum",
             Self::Ruecksprung => "Rücksprung",
+            Self::Schacht => "Schachtöffnung",
+            Self::Rampe => "Rampenöffnung",
         }
     }
-    fn kurz(self) -> char {
+    fn kurz(self) -> &'static str {
         match self {
-            Self::Luftraum => 'L',
-            Self::Ruecksprung => 'R',
+            Self::Luftraum => "L",
+            Self::Ruecksprung => "R",
+            Self::Schacht => "SÖ",
+            Self::Rampe => "RÖ",
         }
+    }
+    /// BIM-16: Der Bereich folgt einem Schacht oder einer Rampe und ändert
+    /// sich nur mit diesem Bauteil.
+    pub fn gefuehrt(self) -> bool {
+        matches!(self, Self::Schacht | Self::Rampe)
     }
 }
 
@@ -170,8 +184,9 @@ impl Bereich {
     fn pruefe(&self, h: &Hoehen) -> R<()> {
         crate::platte::pruefe(&self.kontur)?;
         if self.bis >= h.anzahl() || self.ebene >= self.bis {
+            let (ein, sein) = if self.art.gefuehrt() { ("Eine", "ihrem") } else { ("Ein", "seinem") };
             return Err(format!(
-                "Ein {} braucht mindestens ein Geschoss über seinem Boden.",
+                "{ein} {} braucht mindestens ein Geschoss über {sein} Boden.",
                 self.art.label()
             ));
         }
@@ -195,7 +210,7 @@ fn teiloeffnung(t: &Teilgeschoss) -> String {
 }
 /// Von BIM-11 verwaltete Öffnungen, erkennbar am Namen.
 fn verwaltet(name: &str) -> bool {
-    ["Luftraum L-", "Rücksprung R-", "Teilgeschoss TG-"]
+    ["Luftraum L-", "Rücksprung R-", "Teilgeschoss TG-", "Schachtöffnung SÖ-", "Rampenöffnung RÖ-"]
         .iter()
         .any(|p| name.starts_with(p))
 }
@@ -216,6 +231,11 @@ impl Teilebenen {
     /// Teilgeschoss des Geschosses, in dem der Punkt liegt.
     pub fn teil_bei(&self, ebene: usize, p: Pt) -> Option<&Teilgeschoss> {
         self.teile_auf(ebene).find(|t| innen(&t.kontur, p))
+    }
+    /// Von Hand gezeichnete Lufträume und Rücksprünge, ohne die Öffnungen,
+    /// die Schacht und Rampe führen (BIM-16).
+    pub fn freie(&self) -> impl Iterator<Item = &Bereich> {
+        self.bereiche.values().filter(|b| !b.art.gefuehrt())
     }
     /// Bereich mit Boden oder Ausschnitt auf diesem Geschoss am Punkt.
     pub fn bereich_bei(&self, ebene: usize, p: Pt) -> Option<&Bereich> {

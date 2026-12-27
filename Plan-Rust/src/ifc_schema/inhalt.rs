@@ -100,7 +100,11 @@ fn oeffnungen(_: &Doc, b: &Book) -> usize {
     b.oeffnungen.0.len()
 }
 fn teilgeschosse(_: &Doc, b: &Book) -> usize {
-    b.teilebenen.teile.len() + b.teilebenen.bereiche.len()
+    b.teilebenen.teile.len() + b.teilebenen.bereiche.values().filter(|b| !b.art.gefuehrt()).count()
+}
+/// BIM-16: Rampen, Schächte und Aufzüge mit ihren geführten Öffnungen.
+fn erschliessung(_: &Doc, b: &Book) -> usize {
+    b.erschliessung.liste().len()
 }
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
@@ -241,6 +245,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Balken und Beplankung werden als eine Platte geschrieben" },
     Inhalt { titel: "Teilgeschosse, Lufträume und Rücksprünge", stand: [N, N], zaehlen: teilgeschosse,
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
+    Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
+        hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
