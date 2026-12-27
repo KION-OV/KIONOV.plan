@@ -177,6 +177,10 @@ impl Plan {
             if zeile(ui, "Dachfenster und Einbauten …", "", self.dacheinbau.open, false) && frei {
                 self.run_entry_action(Action::Dacheinbauten);
             }
+            // BIM-26
+            if zeile(ui, "Dachsicherheit …", "", self.dachsicherheit.open, false) && frei {
+                self.run_entry_action(Action::Dachsicherheit);
+            }
         }
     }
 }

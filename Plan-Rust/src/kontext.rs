@@ -156,6 +156,7 @@ impl Plan {
                 self.kontext_gruendach(ui, ix); // BIM-23
                 self.kontext_solar(ui, m.punkt); // BIM-22
                 self.kontext_dacheinbauten(ui, m.punkt); // BIM-24
+                self.kontext_dachsicherheit(ui, m.punkt); // BIM-26
             }
             Ziel::Dacheinbau(ix) => self.kontext_dacheinbau(ui, ix), // BIM-24
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01

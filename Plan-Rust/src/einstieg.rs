@@ -283,6 +283,7 @@ pub(crate) enum Action {
     Gruendach, // BIM-23
     Solaranlage, // BIM-22
     Dacheinbauten, // BIM-24
+    Dachsicherheit, // BIM-26
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -731,6 +732,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
+    ),
+    cmd!(
+        Action::Dachsicherheit,
+        "Dachsicherheit",
+        "",
+        "rect",
+        "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1271,6 +1279,7 @@ impl Plan {
             Action::Gruendach => self.gruendach_oeffnen(None), // BIM-23
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
+            Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

@@ -1044,6 +1044,7 @@ impl Plan {
         self.dach_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.solar_zeichnen(&p, o, scale); // BIM-22
         self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
+        self.dachsicherheit_zeichnen(&p, o, scale); // BIM-26
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
         // BIM-14: Anschlag, Teilung und Verschattung ausgestatteter Öffnungen.
@@ -1096,6 +1097,7 @@ impl Plan {
                     let mut belegt = self.dach_schilder(&p, o, scale);
                     belegt.extend(self.solar_schilder(&p, o, scale));
                     belegt.extend(self.dacheinbau_schilder(&p, o, scale)); // BIM-24
+                    belegt.extend(self.dachsicherheit_schilder(&p, o, scale)); // BIM-26
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale, &belegt);
                 }
             }

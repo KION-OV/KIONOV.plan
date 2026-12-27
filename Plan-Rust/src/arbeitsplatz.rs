@@ -385,6 +385,8 @@ impl Plan {
             "ausbau" // SAN-06
         } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open || self.solar.open {
             "ausbau"
+        } else if self.dachsicherheit.open {
+            "ausbau" // BIM-26
         } else if self.gruendach.open || self.dacheinbau.open {
             "entwurf" // BIM-23, BIM-24
         } else if self.out.open {

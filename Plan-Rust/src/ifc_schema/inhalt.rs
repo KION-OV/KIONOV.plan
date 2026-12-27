@@ -127,6 +127,10 @@ fn solaranlagen(_: &Doc, b: &Book) -> usize {
 fn dacheinbauten(_: &Doc, b: &Book) -> usize {
     b.dacheinbauten.liste.len()
 }
+/// BIM-26
+fn dachsicherheit(_: &Doc, b: &Book) -> usize {
+    b.dachsicherheit.bauteile.len()
+}
 fn tuerprofile(_: &Doc, b: &Book) -> usize {
     b.thresholds.len()
 }
@@ -245,6 +249,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
     Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,
         hinweis: "Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen" }, // BIM-24
+    Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
+        hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
         hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
     Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,

@@ -741,6 +741,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::solar::tabelle(book, m));
     // BIM-24: Dachfenster, Lichtkuppeln und Durchdringungen mit Öffnungsfläche.
     out.extend(crate::dacheinbau::tabelle(book, m));
+    // BIM-26: Absturzsicherung, Wartungswege und Schneefang.
+    out.extend(crate::dachsicherheit::tabelle(doc, book, m));
     out
 }
 
