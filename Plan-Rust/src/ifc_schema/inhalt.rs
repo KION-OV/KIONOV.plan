@@ -112,6 +112,8 @@ fn ausbauteile(_: &Doc, b: &Book) -> usize {
         let mut rest = f.as_ref().clone();
         rest.daecher.clear();
         rest.gruendaecher.clear();
+        rest.giebel.clear(); // BIM-13: Fenster im Giebel werden geschrieben.
+        rest.innenwaende.clear();
         usize::from(rest != Default::default())
     })
 }

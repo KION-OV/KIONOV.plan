@@ -779,6 +779,7 @@ impl Plan {
         crate::schichten::kopf::check(initial, before, d, &book, None)?;
         book.references.bind_ids(&book.identity);
         crate::baukoerper::gruendung::Set::bind(d, &mut book)?;
+        crate::baukoerper::dach::innenwand::aufraeumen(d, &mut book); // BIM-13
         book.volumes.validate_levels(&book)?;
         if let Some(f) = &book.volumes.fit { f.check_doc(d,&book)?; }
         book.types.validate_families(d, &book)?;

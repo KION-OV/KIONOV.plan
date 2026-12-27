@@ -48,36 +48,40 @@ impl Plan {
     /// Prüft eine neue Form für die Wand `wall`. `None` oder eine schlichte
     /// Form löst die lokale Wandform wieder.
     pub(crate) fn wandform_pruefen(&self, wall: u32, form: Option<Profile>) -> R<Formwechsel> {
-        let doc = self.book.plan(&self.doc, wall);
+        self.wandform_wechsel(&self.book, wall, form)
+    }
+    /// Wie `wandform_pruefen`, aber auf einem Zwischenstand `basis`. Damit
+    /// prüft BIM-13 mehrere Wände nacheinander und schreibt einen Schritt.
+    pub(crate) fn wandform_wechsel(&self, basis: &Book, wall: u32, form: Option<Profile>) -> R<Formwechsel> {
+        let doc = basis.plan(&self.doc, wall);
         let item = doc
             .items
             .iter()
             .find(|w| w.id == wall && w.kind == Kind::Wall)
             .ok_or_else(|| format!("Wand #{wall} fehlt."))?;
-        let mut book = self.book.clone();
+        let mut book = basis.clone();
         match form.filter(|p| !p.schlicht()) {
             Some(mut p) => {
-                p.key = Profile::from_wall(item, &self.book).key;
+                p.key = Profile::from_wall(item, basis).key;
                 book.volumes.forms.0.insert(wall, p);
             }
             None => {
                 book.volumes.forms.0.remove(&wall);
             }
         }
-        if book == self.book {
+        if book == *basis {
             return Err(format!("Wand #{wall} · Die Wandform ist unverändert."));
         }
         book.volumes.forms.verify(&self.doc, &book)?;
-        let old = wall_of(&self.doc, &self.book, wall, self.book.volumes.forms.0.get(&wall))?;
+        let old = wall_of(&self.doc, basis, wall, basis.volumes.forms.0.get(&wall))?;
         let new = wall_of(&self.doc, &book, wall, book.volumes.forms.0.get(&wall))?;
-        let ix = self.book.level(wall);
+        let ix = basis.level(wall);
         let mut belegt = Vec::new();
-        for piece in self
-            .book
+        for piece in basis
             .volumes
             .furniture
             .iter()
-            .filter(|f| f.ix(&self.book) == Some(ix))
+            .filter(|f| f.ix(basis) == Some(ix))
         {
             let upto = piece.offset + piece.size[2];
             let rings = piece.outlines();

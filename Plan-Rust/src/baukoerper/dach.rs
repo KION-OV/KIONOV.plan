@@ -15,7 +15,12 @@ use crate::{detail::Book, kern::Pt};
 use serde::{Deserialize, Serialize};
 
 mod flaechen;
+mod ansicht;
+mod fachauftrag;
 mod gaube;
+pub(crate) mod giebel;
+mod giebelfenster;
+pub(crate) mod innenwand;
 mod umriss;
 mod vorgang;
 pub(crate) mod wand;
@@ -23,12 +28,15 @@ pub(crate) mod werkzeug;
 #[cfg(test)]
 mod bedientest;
 #[cfg(test)]
+mod giebeltest;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
 pub(crate) use vorgang::Aenderung;
+pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
 pub(crate) fn vorgabe(p: &crate::app::Plan, form: Form) -> vorgang::Vorgabe {
@@ -439,6 +447,19 @@ impl Dach {
 /// Alle Dächer des Projekts.
 pub(crate) fn daecher(b: &Book) -> &[Dach] {
     b.volumes.fit.as_ref().map_or(&[][..], |f| f.daecher.as_slice())
+}
+/// Abzug eines Körpers in m² mit Rücksicht auf Gauben: Das Hauptdach hinter
+/// den Kehlen einer Satteldachgaube zählt mit. Damit gleicht die Fläche des
+/// Dachkörpers der aus [`Dach::mengen`].
+pub(crate) fn abzug(b: &Book, v: &Body) -> f64 {
+    let rest = || {
+        let d = daecher(b).iter().find(|d| !d.gauben.is_empty() && d.flaechen.contains(&v.id))?;
+        let f = d.flaechen().ok()?;
+        let ix = d.flaechen.iter().position(|id| *id == v.id)?;
+        let hier = d.gauben.iter().filter(|g| g.flaeche(d, &f) == Ok(ix));
+        Some(hier.filter_map(|g| g.rest(d).ok()).sum::<f64>() * v.area_factor())
+    };
+    v.deduction() - rest().unwrap_or(0.)
 }
 pub(crate) fn neue_id() -> String {
     // Kurz halten, damit die Flächenkennungen unter 72 Zeichen bleiben.

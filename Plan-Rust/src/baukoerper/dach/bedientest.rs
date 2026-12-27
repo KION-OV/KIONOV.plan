@@ -116,6 +116,57 @@ fn u_klick_ins_gebaeude_neigung_tippen_und_zuruecknehmen() {
     assert!(!ui.plan.dach_aktiv());
 }
 
+/// Rechtsklick auf den Giebel, Maße ändern, übernehmen und zurücknehmen.
+#[test]
+fn fenster_im_giebel_ueber_das_rechtsklickmenue() {
+    let mut ui = TestUi::haus();
+    ui.key(Key::U, false);
+    ui.click(4., 4.);
+    assert_eq!(ui.daecher().len(), 1, "{:?}", ui.plan.notice);
+    ui.key(Key::V, false);
+    let ohne = ui.plan.book.clone();
+    // Südgiebel zwischen den beiden Fenstern darunter, neben dem First.
+    let pos = ui.hover(4.05, 8.);
+    ui.maus(pos, PointerButton::Secondary);
+    ui.frame(vec![], Modifiers::NONE);
+    assert_eq!(ui.plan.masse.menue.map(|m| m.ziel), Some(Ziel::Bauteil(5)));
+    let eintrag = "Fenster im Giebel einsetzen";
+    let r: Rect = ui.ctx.data(|d| d.get_temp(Id::new(("Kontext", eintrag)))).expect("Menüpunkt fehlt");
+    ui.maus(r.center(), PointerButton::Primary);
+    for _ in 0..3 {
+        ui.frame(vec![], Modifiers::NONE);
+    }
+    let gesetzt = giebel::alle(&ui.plan.book).to_vec();
+    assert_eq!(gesetzt.len(), 1, "{:?}", ui.plan.notice);
+    assert_eq!((gesetzt[0].wand, gesetzt[0].name.as_str()), (5, "Giebelfenster 1"));
+    let knopf = |ui: &TestUi, name: &'static str| -> Rect {
+        ui.ctx.data(|d| d.get_temp(Id::new(("Giebel", name)))).expect("Knopf fehlt")
+    };
+    // Ein zu hohes Fenster meldet das Fenster und lässt sich nicht übernehmen.
+    let eingeben = |ui: &mut TestUi, breite: f64, hoehe: f64| {
+        let g = ui.plan.rahmen.dach.giebel.as_mut().expect("Fenster offen");
+        (g.entwurf.breite, g.entwurf.hoehe) = (breite, hoehe);
+        ui.frame(vec![], Modifiers::NONE);
+    };
+    eingeben(&mut ui, 0.8, 4.);
+    let r = knopf(&ui, "Übernehmen");
+    ui.maus(r.center(), PointerButton::Primary);
+    assert_eq!(giebel::alle(&ui.plan.book), gesetzt);
+    eingeben(&mut ui, 0.8, 0.7);
+    let r = knopf(&ui, "Übernehmen");
+    ui.maus(r.center(), PointerButton::Primary);
+    ui.frame(vec![], Modifiers::NONE);
+    let neu = giebel::alle(&ui.plan.book)[0].clone();
+    assert_eq!((neu.breite, neu.hoehe), (0.8, 0.7), "{:?}", ui.plan.notice);
+    // Zwei Schritte zurück. Das Fenster folgt und schließt mit der Öffnung.
+    ui.key(Key::Z, true);
+    assert_eq!(giebel::alle(&ui.plan.book), gesetzt);
+    assert_eq!(ui.plan.rahmen.dach.giebel.as_ref().map(|g| g.entwurf.breite), Some(gesetzt[0].breite));
+    ui.key(Key::Z, true);
+    assert_eq!(ui.plan.book, ohne);
+    assert!(ui.plan.rahmen.dach.giebel.is_none());
+}
+
 #[test]
 fn umriss_als_polygon_und_rechtsklick_am_dach() {
     let mut ui = TestUi::haus();

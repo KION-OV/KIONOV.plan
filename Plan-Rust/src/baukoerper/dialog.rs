@@ -389,18 +389,18 @@ fn inspect(ui: &mut Ui, s: &mut Editor, b: &Book) {
         } else {
             "Plattenfläche"
         };
+        let abzug = super::dach::abzug(b, v); // BIM-13
+        let netto = v.gross() - abzug;
         ui.label(txt(format!(
-            "{units}   ·   {:.2} − {:.2} m²",
-            v.gross(),
-            v.deduction()
+            "{units}   ·   {:.2} − {abzug:.2} m²",
+            v.gross()
         )
         .replace('.', ",")));
         ui.label(
             bold(
                 format!(
-                    "{:.2} m² netto    ·    {:.3} m³",
-                    v.net(),
-                    v.net() * v.depth
+                    "{netto:.2} m² netto    ·    {:.3} m³",
+                    netto * v.depth
                 )
                 .replace('.', ","),
                 15.,

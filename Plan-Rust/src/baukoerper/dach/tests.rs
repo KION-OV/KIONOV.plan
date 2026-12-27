@@ -95,11 +95,22 @@ fn dachaufsicht_zeigt_rueckspruch_grat_kehle_und_first() {
     let grat = von(Art::Grat);
     let projiziert: f64 = grat.iter().map(|x| x.a.dist(x.b)).sum();
     near(projiziert, 14.5 * 2f64.sqrt(), 1e-6);
-    // Die Grate des Walms laufen über die Spitze durch. Der Südwestgrat
-    // reicht bis zum Anbaufirst, der Nordostgrat liegt unter dem Anbau.
-    assert!(grat.iter().any(|x| gleiche_strecke(x, pt(-0.5, -0.5), pt(5., 5.))), "{grat:?}");
-    assert!(grat.iter().any(|x| gleiche_strecke(x, pt(-0.5, 8.5), pt(8.5, -0.5))), "{grat:?}");
-    assert_eq!(grat.len(), 2);
+    // Vier Grate treffen sich in der Walmspitze (4|4), dort wechselt die
+    // Steigung. Der nordöstliche endet am Anbaufirst.
+    for (a, b) in [
+        (pt(-0.5, -0.5), pt(4., 4.)),
+        (pt(-0.5, 8.5), pt(4., 4.)),
+        (pt(8.5, -0.5), pt(4., 4.)),
+        (pt(5., 5.), pt(4., 4.)),
+    ] {
+        assert!(grat.iter().any(|x| gleiche_strecke(x, a, b)), "{grat:?}");
+    }
+    assert_eq!(grat.len(), 4);
+    // Je Meter Grundmaß steigt der Grat um tan 35° auf √2 m Grundriss:
+    // 14,5 · √(2 + tan² 35°) = 22,882 m.
+    let wahr: f64 = grat.iter().map(|x| x.laenge()).sum();
+    near(wahr, 14.5 * (2. + t * t).sqrt(), 1e-6);
+    near(wahr, 22.882, 1e-3);
     let ortgang: f64 = von(Art::Ortgang).iter().map(|x| x.a.dist(x.b)).sum();
     near(ortgang, 7., 1e-6); // Giebel des Anbaus bei x = 12,5
     assert!(von(Art::Versatz).is_empty());
@@ -207,11 +218,31 @@ fn formen_flach_pult_sattel_walm_auf_dem_rechteck() {
             }
             Form::Sattel => {
                 assert_eq!(anzahl(Art::First), 1);
-                assert_eq!(anzahl(Art::Ortgang), 2);
+                // Je Giebel steigt ein Ortgang zum First und einer fällt ab.
+                assert_eq!(anzahl(Art::Ortgang), 4);
             }
             _ => assert_eq!(f.len(), 1),
         }
     }
+}
+
+#[test]
+fn ortgang_steht_mit_der_wahren_laenge_im_mengenbericht() {
+    // Satteldach auf 10 × 6 m, 35°, ohne Überstand. Je Giebel zwei Schrägen
+    // über 3 m: 2 · 6 / cos 35° = 14,649 m, im Grundriss nur 12 m.
+    let r = vec![pt(0., 0.), pt(10., 0.), pt(10., 6.), pt(0., 6.)];
+    let mut d = l_dach(Form::Sattel);
+    d.teile = umriss::teile(&r, Form::Sattel, 35.).unwrap();
+    d.umriss = r;
+    d.ueberstand = 0.;
+    let m = d.mengen().unwrap();
+    let von = |a: Art| m.linien.iter().find(|x| x.0 == a).unwrap().1;
+    near(von(Art::Ortgang), 12. / 35f64.to_radians().cos(), 1e-6);
+    near(von(Art::Ortgang), 14.649, 1e-3);
+    near(von(Art::First), 10., 1e-6);
+    near(von(Art::Traufe), 20., 1e-6);
+    let s = d.bericht().unwrap();
+    assert!(s.contains("Ortgang 14,65 m") || s.contains("Ortgang 14.65 m"), "{s}");
 }
 
 #[test]
@@ -404,7 +435,7 @@ fn wandanschluss_folgt_der_flaeche_und_nicht_ihrer_nummer() {
 }
 
 #[test]
-fn waende_unter_einer_dachflaeche_reichen_bis_zum_dach() {
+fn innenwaende_reichen_bis_zum_dach() {
     let mut p = Plan::new(&Default::default());
     p.replace(crate::beispiel::haus(), "Haus");
     let v = Vorgabe { form: Form::Kombiniert, ..Default::default() };
@@ -415,8 +446,9 @@ fn waende_unter_einer_dachflaeche_reichen_bis_zum_dach() {
     // Wand 11 steht ganz unter der Nordfläche des Haupthauses.
     let head = p.book.volumes.forms.0.get(&11).and_then(|f| f.head.as_ref()).expect(&msg);
     assert!(daecher(&p.book)[0].flaechen.contains(&head.roof));
-    // Wände unter Grat oder Kehle bleiben stehen, der Grund steht im Bericht.
-    assert!(msg.contains("Nicht angeschlossen"), "{msg}");
+    // Wände unter Grat oder Kehle führt das Dach selbst.
+    assert!(!msg.contains("Nicht angeschlossen"), "{msg}");
+    assert!(super::wand::koepfe(&p.doc, &p.book).iter().any(|k| k.innen), "{msg}");
     p.history(false);
     assert_eq!(p.book, vorher);
 }

@@ -16,20 +16,20 @@ use crate::schichten::Lage;
 const EPS: f64 = 1e-7;
 /// Kleinere Grundflächen sind Rechenreste. Eine Putzschicht ist oft nur
 /// wenige Millimeter breit, deshalb liegt die Grenze unter der des Dachs.
-const REST: f64 = 1e-7;
+pub(super) const REST: f64 = 1e-7;
 /// So genau muss eine Wandseite in der Gebäudeflucht liegen.
 const FLUCHT: f64 = 0.02;
 
-fn dot(a: Pt, b: Pt) -> f64 {
+pub(super) fn dot(a: Pt, b: Pt) -> f64 {
     a.x * b.x + a.y * b.y
 }
 fn cross(a: Pt, b: Pt) -> f64 {
     a.x * b.y - a.y * b.x
 }
-fn gegen(f: Ebene) -> Ebene {
+pub(super) fn gegen(f: Ebene) -> Ebene {
     Ebene { gx: -f.gx, gy: -f.gy, c: -f.c }
 }
-fn eben(z: f64) -> Ebene {
+pub(super) fn eben(z: f64) -> Ebene {
     Ebene { gx: 0., gy: 0., c: z }
 }
 
@@ -68,14 +68,31 @@ pub(crate) struct Wandkopf {
     pub teile: Vec<Kopf>,
     /// Der ganze Wandquerschnitt ohne Schichten.
     pub huelle: Vec<Kopf>,
+    /// Wandanfang und Richtung der Wandachse.
+    pub achse: (Pt, Pt),
+    /// Innenwand, die das Dach nach `innenwand.rs` führt.
+    pub innen: bool,
+    /// Querschnitt vor dem Abzug der Giebelöffnungen, sonst leer.
+    pub voll: Vec<Kopf>,
+    /// Giebelöffnungen mit ihren Fenstern, siehe `giebel.rs`.
+    pub fenster: Vec<giebel::Einbau>,
 }
 impl Wandkopf {
+    /// Wandquerschnitt ohne Rücksicht auf Öffnungen.
+    pub fn ganz(&self) -> &[Kopf] {
+        if self.voll.is_empty() { &self.huelle } else { &self.voll }
+    }
+    /// Wandfläche in der Wandachse (brutto, Öffnungen) in m².
+    pub fn flaechen(&self) -> (f64, f64) {
+        let ganz: f64 = self.ganz().iter().map(Kopf::volumen).sum();
+        (ganz / self.dicke, (ganz - self.volumen()) / self.dicke)
+    }
     pub fn volumen(&self) -> f64 {
         self.huelle.iter().map(Kopf::volumen).sum()
     }
     /// Höchster Punkt über dem Bezugsgeschoss.
     pub fn hoechste(&self) -> f64 {
-        self.huelle.iter().flat_map(|k| k.ring.iter().map(|&p| k.oben.at(p))).fold(f64::MIN, f64::max)
+        self.ganz().iter().flat_map(|k| k.ring.iter().map(|&p| k.oben.at(p))).fold(f64::MIN, f64::max)
     }
 }
 
@@ -103,9 +120,10 @@ fn geteilt(ring: &[Pt], koepfe: &[Kopf]) -> Vec<Pt> {
     out
 }
 
-/// Dreiecke der Körper, nach außen gerichtet. Seiten, an denen zwei Körper
-/// mit gleicher Höhe aneinanderstoßen, entfallen. Dadurch bleibt der
-/// Wandkopf unter First und Grat ein geschlossener Körper.
+/// Dreiecke der Körper, nach außen gerichtet. Wo sich die Seiten zweier
+/// Körper berühren, entfallen sie auf der gemeinsamen Höhe. Dadurch bleibt
+/// der Wandkopf unter First und Grat und um eine Giebelöffnung ein
+/// geschlossener Körper.
 pub(crate) fn dreiecke(koepfe: &[Kopf], z: f64, farbe: [u8; 3]) -> Vec<Face> {
     let gleich = |a: Pt, b: Pt| a.dist(b) < 1e-6;
     let mut out = Vec::new();
@@ -118,6 +136,18 @@ pub(crate) fn dreiecke(koepfe: &[Kopf], z: f64, farbe: [u8; 3]) -> Vec<Face> {
     // Stößt die Ecke eines Körpers mitten an die Seite des nächsten, bekommt
     // auch diese Seite dort einen Punkt. Nur dann passen die Kanten zusammen.
     let teile: Vec<Kopf> = koepfe.iter().map(|k| Kopf { ring: geteilt(&k.ring, koepfe), ..k.clone() }).collect();
+    // Alle Höhen, auf denen an einem Punkt ein Körper beginnt oder endet.
+    // Senkrechte Kanten bekommen dort Punkte, sonst klafft das Netz.
+    let hoehen = |p: Pt| {
+        let mut v: Vec<f64> = teile
+            .iter()
+            .filter(|k| k.ring.iter().any(|&q| gleich(p, q)))
+            .flat_map(|k| [k.unten, k.oben.at(p)])
+            .collect();
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        v
+    };
     for (i, k) in teile.iter().enumerate() {
         let n = k.ring.len();
         // Zusätzliche Punkte liegen auf einer Geraden mit ihren Nachbarn. Von
@@ -133,17 +163,55 @@ pub(crate) fn dreiecke(koepfe: &[Kopf], z: f64, farbe: [u8; 3]) -> Vec<Face> {
         }
         for e in 0..n {
             let (a, b) = (k.ring[e], k.ring[(e + 1) % n]);
-            let innen = teile.iter().enumerate().any(|(j, o)| {
-                j != i
-                    && (o.unten - k.unten).abs() < 1e-6
-                    && (o.oben.at(a) - k.oben.at(a)).abs() < 1e-6
-                    && (o.oben.at(b) - k.oben.at(b)).abs() < 1e-6
-                    && (0..o.ring.len()).any(|q| gleich(o.ring[q], b) && gleich(o.ring[(q + 1) % o.ring.len()], a))
-            });
-            if !innen {
-                let (ha, hb) = (k.oben.at(a), k.oben.at(b));
-                face((a, k.unten), (b, k.unten), (b, hb));
-                face((a, k.unten), (b, hb), (a, ha));
+            let (ha, hb) = (k.oben.at(a), k.oben.at(b));
+            // Berührte Höhen als (unten a, unten b, oben a, oben b). Kreuzen
+            // sich die Ränder zweier Seiten, bleiben beide stehen.
+            let mut belegt: Vec<(f64, f64, f64, f64)> = teile
+                .iter()
+                .enumerate()
+                .filter(|&(j, o)| {
+                    j != i && (0..o.ring.len()).any(|q| gleich(o.ring[q], b) && gleich(o.ring[(q + 1) % o.ring.len()], a))
+                })
+                .filter_map(|(_, o)| {
+                    let (oa, ob) = (o.oben.at(a), o.oben.at(b));
+                    let kreuzt = |x: f64, y: f64| (x > 1e-6 && y < -1e-6) || (x < -1e-6 && y > 1e-6);
+                    if kreuzt(ha - oa, hb - ob) || kreuzt(ha - o.unten, hb - o.unten) || kreuzt(oa - k.unten, ob - k.unten) {
+                        return None;
+                    }
+                    let unten = k.unten.max(o.unten);
+                    let (oa, ob) = (ha.min(oa), hb.min(ob));
+                    let frei = |h: f64, o: f64| (unten.min(h), o.max(unten.min(h)));
+                    let ((ua, oa), (ub, ob)) = (frei(ha, oa), frei(hb, ob));
+                    (oa - ua > 1e-6 || ob - ub > 1e-6).then_some((ua, ub, oa, ob))
+                })
+                .collect();
+            belegt.sort_by(|x, y| (x.0 + x.1).total_cmp(&(y.0 + y.1)));
+            belegt.push((ha, hb, ha, hb));
+            let (mut za, mut zb) = (k.unten, k.unten);
+            for (ua, ub, oa, ob) in belegt {
+                if ua - za > 1e-6 || ub - zb > 1e-6 {
+                    let (ua, ub) = (ua.max(za), ub.max(zb));
+                    let zwischen = |p: Pt, lo: f64, hi: f64| {
+                        hoehen(p).into_iter().filter(move |z| *z > lo + 1e-6 && *z < hi - 1e-6).map(move |z| (p, z))
+                    };
+                    let mut p = vec![(a, za), (b, zb)];
+                    p.extend(zwischen(b, zb, ub));
+                    p.push((b, ub));
+                    p.push((a, ua));
+                    p.extend(zwischen(a, za, ua).rev());
+                    if p.len() == 4 {
+                        face(p[0], p[1], p[2]);
+                        face(p[0], p[2], p[3]);
+                    } else {
+                        let n = p.len() as f64;
+                        let m = (a * 0.5 + b * 0.5, p.iter().map(|q| q.1).sum::<f64>() / n);
+                        for j in 0..p.len() {
+                            face(m, p[j], p[(j + 1) % p.len()]);
+                        }
+                    }
+                }
+                za = za.max(oa);
+                zb = zb.max(ob);
             }
         }
     }
@@ -315,9 +383,14 @@ pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
         // Dachplatte im obersten Geschoss oder die Platte des Geschosses darüber.
         let platte = haus.map(|h| h.levels.get(ix + 1).map_or(&h.roof, |l| &l.plate));
         let attika = d.attika_oben();
-        for (w, abschnitte) in aussenwaende(doc, d) {
-            if innenwand(book, w)
-                || eigene_form(book, w)
+        // Innenwände unter First, Grat und Kehle führt das Dach auf Wunsch mit.
+        let aussen = aussenwaende(doc, d)
+            .into_iter()
+            .filter(|(w, _)| !innenwand(book, w) && !innenwand::gefuehrt(book, &d.id, w.id))
+            .map(|(w, v)| (w, v, false));
+        let innen = innenwand::waende(doc, book, d).into_iter().map(|(w, v)| (w, v, true));
+        for (w, abschnitte, innen) in aussen.chain(innen) {
+            if eigene_form(book, w)
                 || out.iter().any(|k| k.wand == w.id)
                 || haus.is_some_and(|h| w.height < h.levels[ix].clear - 1e-3)
             {
@@ -407,7 +480,7 @@ pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
                         rest = rest.into_iter().flat_map(|p| ohne(p, ring)).collect();
                     }
                     // Vor dem Dachrand steht die Attika bis zu ihrer Oberkante.
-                    if let Some(z) = attika.filter(|z| *z > unten + 1e-6) {
+                    if let Some(z) = attika.filter(|z| !innen && *z > unten + 1e-6) {
                         out.extend(rest.into_iter().map(|p| Kopf { lage, ring: ccw(p), unten, oben: eben(z) }));
                     }
                 }
@@ -428,7 +501,27 @@ pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
             } else {
                 teile.clone()
             };
-            out.push(Wandkopf { dach: d.id.clone(), ix, wand: w.id, dicke: w.thick, teile, huelle });
+            let achse = (w.a, (w.b - w.a) * (1. / w.a.dist(w.b)));
+            let mut k = Wandkopf {
+                dach: d.id.clone(),
+                ix,
+                wand: w.id,
+                dicke: w.thick,
+                teile,
+                huelle,
+                achse,
+                innen,
+                voll: Vec::new(),
+                fenster: Vec::new(),
+            };
+            let oeffnungen = giebel::der_wand(book, &d.id, w.id);
+            if !oeffnungen.is_empty() {
+                k.teile = giebel::schneiden(&k.teile, achse, &oeffnungen);
+                k.voll = std::mem::take(&mut k.huelle);
+                k.huelle = giebel::schneiden(&k.voll, achse, &oeffnungen);
+                k.fenster = oeffnungen.iter().map(|o| giebel::einbau(book, w, o)).collect();
+            }
+            out.push(k);
         }
     }
     out
