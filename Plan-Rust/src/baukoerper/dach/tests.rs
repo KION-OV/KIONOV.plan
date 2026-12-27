@@ -457,7 +457,7 @@ fn innenwaende_reichen_bis_zum_dach() {
 fn bericht_nennt_linien_schichten_und_ablaeufe() {
     let mut d = l_dach(Form::Kombiniert);
     d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Fallrohr".into(), ort: pt(12.5, 1.5) }];
-    let s = d.bericht().unwrap();
+    let s = d.bericht(&Book::default()).unwrap();
     for soll in ["Kehle", "Grat", "First", "Dachziegel", "Fallrohr · Grundfläche 109,00 m²"] {
         assert!(s.contains(soll), "{soll} fehlt in\n{s}");
     }

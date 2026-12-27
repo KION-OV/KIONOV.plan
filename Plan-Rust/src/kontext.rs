@@ -18,6 +18,8 @@ pub(crate) enum Ziel {
     Tragwerk(crate::stuetze::Teil),
     /// Dach nach Index (BIM-13).
     Dach(usize),
+    /// Dachfenster oder anderer Einbau, Nummer in der Liste (BIM-24).
+    Dacheinbau(usize),
     /// Bewegungsfläche (BAA-01).
     Bewegung(u32),
     Leer,
@@ -67,7 +69,7 @@ impl Plan {
         self.masse.offen = None;
         match ziel {
             Ziel::Bauteil(id) if self.sel != Some(id) => self.select(Some(id)),
-            Ziel::Leer | Ziel::Treppe(_) | Ziel::Dach(_) => self.select(None),
+            Ziel::Leer | Ziel::Treppe(_) | Ziel::Dach(_) | Ziel::Dacheinbau(_) => self.select(None),
             Ziel::Decke(id) => {
                 self.select(None);
                 self.decke.gewaehlt = Some(id);
@@ -153,7 +155,9 @@ impl Plan {
                 self.kontext_entwaesserung(ui, m.punkt); // REG-01
                 self.kontext_gruendach(ui, ix); // BIM-23
                 self.kontext_solar(ui, m.punkt); // BIM-22
+                self.kontext_dacheinbauten(ui, m.punkt); // BIM-24
             }
+            Ziel::Dacheinbau(ix) => self.kontext_dacheinbau(ui, ix), // BIM-24
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),
         }

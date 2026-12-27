@@ -117,6 +117,7 @@ mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
 mod gruendach; // BIM-23
 mod solar; // BIM-22
+mod dacheinbau; // BIM-24
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

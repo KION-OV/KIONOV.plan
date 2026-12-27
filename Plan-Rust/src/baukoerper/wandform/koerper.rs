@@ -79,11 +79,10 @@ impl Wall {
     /// Wandknoten am First. Die Stirnebenen werden nach dem Anlauf geprüft.
     pub(super) fn tie(&mut self, roof: &Body, base: f64, gap: f64) -> R<()> {
         if roof.ring.len() < 3
-            || !roof.cuts.is_empty()
             || !(0.0..=2.).contains(&gap)
             || self.profile.end_height.is_some()
         {
-            return Err("Für den Anschluss eine einzelne Dachfläche ohne Durchbruch wählen.".into());
+            return Err("Für den Anschluss eine einzelne Dachfläche wählen.".into());
         }
         let r = Ridge::new(roof);
         let origin = self.axis.a;
@@ -104,6 +103,7 @@ impl Wall {
             origin,
             gradient: Pt::new(-sin, cos) * (-side * slope),
         });
+        let oeffnungen: Vec<_> = roof.cuts.iter().map(|c| c.rand()).collect();
         let n = (self.length() / 0.025).ceil() as usize;
         if n.saturating_mul(roof.ring.len()) > 3_000_000 {
             return Err("Dachumriss für diesen Anschluss vereinfachen.".into());
@@ -111,6 +111,12 @@ impl Wall {
         for i in 0..=n {
             let s = self.length() * i as f64 / n as f64;
             let endpoints = [0., 1.].map(|q| self.at(s, q, self.top(s, q)).0);
+            // BIM-24: Eine Öffnung daneben stört nicht, nur eine über der Wand.
+            if oeffnungen.iter().any(|c| !crate::platte::strecken(c, endpoints[0], endpoints[1]).is_empty()) {
+                return Err(format!(
+                    "Bei {s:.3} m liegt eine Öffnung in der Dachfläche über der Wand. Öffnung verschieben."
+                ));
+            }
             for p in [
                 endpoints[0],
                 endpoints[1],

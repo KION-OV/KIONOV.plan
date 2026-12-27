@@ -155,7 +155,8 @@ fn teile_umriss(u: &[Pt]) -> Vec<Pt> {
 fn erzeugen(b: &mut Book, id: &str) -> R<()> {
     let d = daecher(b).iter().find(|d| d.id == id).ok_or("Das Dach fehlt.")?.clone();
     d.pruefen()?;
-    let neu = d.koerper()?;
+    let mut neu = d.koerper()?;
+    crate::dacheinbau::oeffnen(b, &d, &mut neu)?; // BIM-24
     let alt = &d.flaechen;
     let pos = b.volumes.bodies.iter().position(|v| alt.contains(&v.id)).unwrap_or(b.volumes.bodies.len());
     let mitten: Vec<(String, Pt)> = b
@@ -182,6 +183,13 @@ fn erzeugen(b: &mut Book, id: &str) -> R<()> {
     b.volumes.bodies.splice(pos..pos, neu);
     finden(b, id)?.flaechen = ids;
     Ok(())
+}
+
+/// BIM-24: Erzeugt die Dachkörper neu, nachdem sich Dacheinbauten geändert haben.
+pub(crate) fn neu_erzeugen(b: &mut Book, id: &str) -> R<()> {
+    erzeugen(b, id)?;
+    b.volumes.validate()?;
+    b.volumes.validate_levels(b)
 }
 
 /// Wendet eine Änderung auf das Projekt an. Ohne Rücknahme, die regelt der Plan.
@@ -342,6 +350,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 f.giebel.retain(|o| o.dach != dach);
                 f.innenwaende.retain(|w| w.dach != dach);
             }
+            b.dacheinbauten.liste.retain(|e| e.dach != dach); // BIM-24
             if b.volumes.fit.as_deref().is_some_and(|f| *f == Default::default()) {
                 b.volumes.fit = None;
             }
@@ -353,7 +362,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
     b.volumes.validate()?;
     b.volumes.validate_levels(b)?;
     let d = daecher(b).iter().find(|d| d.id == id).ok_or("Das Dach fehlt.")?;
-    Ok(format!("{} · {was} · {}", d.name, d.kurzbericht()?))
+    Ok(format!("{} · {was} · {}", d.name, d.kurzbericht(b)?))
 }
 
 /// Zuordnung von Dachteilflächen zu einem Ablauf.
@@ -508,8 +517,23 @@ impl Dach {
             einzuege: self.einzuege(&f),
         })
     }
-    pub(crate) fn kurzbericht(&self) -> R<String> {
-        let m = self.mengen()?;
+    /// BIM-24: Mengen im Projekt, auch abzüglich der Öffnungen für Einbauten.
+    pub(crate) fn mengen_im(&self, b: &Book) -> R<Mengen> {
+        let mut m = self.mengen()?;
+        let ab = crate::dacheinbau::abzug(b, &self.id);
+        if ab > 0. {
+            let bleibt = (m.dach - ab) / m.dach;
+            m.dach -= ab;
+            m.abzug += ab;
+            for s in &mut m.schichten {
+                s.1 *= bleibt;
+                s.2 *= bleibt;
+            }
+        }
+        Ok(m)
+    }
+    pub(crate) fn kurzbericht(&self, b: &Book) -> R<String> {
+        let m = self.mengen_im(b)?;
         Ok(format!(
             "{} · {:.1}° · {} · Dachfläche {:.2} m² · Grundfläche {:.2} m²",
             self.form.kurz(),
@@ -521,9 +545,10 @@ impl Dach {
         .replace('.', ","))
     }
     /// Ausführlicher Mengenbericht für Prüfung und Agent.
-    pub(crate) fn bericht(&self) -> R<String> {
-        let m = self.mengen()?;
-        let mut s = format!("{} · {}\n", self.name, self.kurzbericht()?);
+    pub(crate) fn bericht(&self, b: &Book) -> R<String> {
+        let m = self.mengen_im(b)?;
+        let mut s = format!("{} · {}\n", self.name, self.kurzbericht(b)?);
+        s += &crate::dacheinbau::berichtszeilen(b, &self.id); // BIM-24
         for (art, l) in &m.linien {
             s += &format!("{} {:.2} m\n", art.titel(), l);
         }
@@ -588,6 +613,7 @@ impl Plan {
         book.volumes.forms.verify(&self.doc, &book)?;
         giebel::pruefen(&self.doc, &book)?;
         bericht += &crate::solar::pruefhinweis(&self.book, &book); // BIM-22
+        bericht += &crate::dacheinbau::pruefhinweis(&self.book, &book); // BIM-24
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
     pub(crate) fn dach_uebernehmen(&mut self, w: Dachwechsel) -> R<String> {

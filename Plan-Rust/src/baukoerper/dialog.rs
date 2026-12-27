@@ -493,8 +493,10 @@ fn shape(
         p.line_segment([map(a), map(b)], stroke);
     }
     for c in &v.cuts {
-        p.add(Shape::closed_line(c.ring().map(map).to_vec(), stroke));
-        p.line_segment([map(c.lo), map(c.hi)], Stroke::new(0.8f32, col));
+        p.add(Shape::closed_line(c.rand().into_iter().map(map).collect(), stroke));
+        if c.form.is_empty() {
+            p.line_segment([map(c.lo), map(c.hi)], Stroke::new(0.8f32, col));
+        }
     }
 }
 pub(crate) fn overlay(p: &Painter, b: &Book, o: Pos2, k: f32) {

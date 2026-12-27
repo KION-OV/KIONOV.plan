@@ -507,7 +507,7 @@ impl Plan {
             });
         }
         if punkt(ui, "Mengen anzeigen", "") {
-            match d.bericht() {
+            match d.bericht(&self.book) {
                 Ok(mut s) => {
                     for k in super::wand::koepfe(&self.doc, &self.book).iter().filter(|k| k.dach == d.id) {
                         s += &format!("Wand #{} bis Dach · {:.3} m³\n", k.wand, k.volumen()).replace('.', ",");

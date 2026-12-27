@@ -282,6 +282,7 @@ pub(crate) enum Action {
     Entwaesserung, // REG-01
     Gruendach, // BIM-23
     Solaranlage, // BIM-22
+    Dacheinbauten, // BIM-24
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -722,6 +723,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Photovoltaik und Solarthermie: Modulfelder, Abstände, Leistung und Eigenlast"
+    ),
+    // BIM-24
+    cmd!(
+        Action::Dacheinbauten,
+        "Dachfenster und Einbauten",
+        "",
+        "rect",
+        "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1261,6 +1270,7 @@ impl Plan {
             Action::Strangschema => self.strangschema_oeffnen(), // SAN-06
             Action::Gruendach => self.gruendach_oeffnen(None), // BIM-23
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
+            Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
