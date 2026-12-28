@@ -28,6 +28,7 @@ fn schichtart(art: Art, stoff: Stoff) -> &'static str {
         (Art::Decke, Stoff::Putz) => "ausbau/deckenputz",
         (Art::Decke, Stoff::Daemmung) => "ausbau/daemmung",
         (Art::Decke, _) => "ausbau/deckenbekleidung",
+        (Art::Sockel, _) => "ausbau/sockelleiste", // BIM-41
     }
 }
 

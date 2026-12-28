@@ -89,7 +89,9 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             tu(p, &v);
             werkbereich::oeffnen::<Bereich>(p);
         }
-        3 => p.switch_floor(1),
+        3 => {
+            p.switch_floor(1);
+        }
         4 => dachbild::schnitt(p, Pt::new(6., -2.), Pt::new(6., 10.)),
         _ => {
             p.perspective = true;

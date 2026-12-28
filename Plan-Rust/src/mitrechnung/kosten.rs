@@ -294,6 +294,7 @@ fn arttitel(art: &str) -> &str {
         "ausbau/daemmung" => "Dämmung im Ausbau",
         "ausbau/wandbekleidung" => "Wandbekleidung",
         "ausbau/deckenbekleidung" => "Deckenbekleidung",
+        "ausbau/sockelleiste" => "Sockelleiste",
         "ausbau/deckenputz" => "Deckenputz",
         "ausbau/bauteil" => "Innenausbau",
         "moebel/stueck" => "Möbel",

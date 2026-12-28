@@ -61,9 +61,8 @@ pub(crate) use flaechen::{bereinigen, clip, konvex, umschliesst, Ebene}; // BIM-
 pub(crate) use formauftrag::FACHAUFTRAG as FORMAUFTRAG; // BIM-36
 pub(crate) use formen::{Formmasse, Profil, Richtung}; // BIM-36
 pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
-pub(crate) use umriss::aus_waenden; // KOS-02
 pub(crate) use rand::traufe::{Fusspfette, Traufbrett, Traufholz}; // BIM-13
-pub(crate) use umriss::{aus_waenden, versatz}; // BIM-37
+pub(crate) use umriss::{aus_waenden, versatz}; // BIM-37, KOS-02
 pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.

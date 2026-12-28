@@ -173,8 +173,9 @@ fn ausdehnung(z: &Zug, e: Ebene) -> (f64, f64) {
     let s = g.dist(Pt::default());
     let m = if s > 1e-9 { g * (1. / s) } else { Pt::new(0., 1.) };
     let u = Pt::new(m.y, -m.x);
+    let kontur = z.oeffnung(true);
     let mass = |r: Pt| {
-        let halb = z.oeffnung(true).iter().map(|p| *p - z.ort).map(|d| (d.x * r.x + d.y * r.y).abs());
+        let halb = kontur.iter().map(|p| *p - z.ort).map(|d| (d.x * r.x + d.y * r.y).abs());
         2. * halb.fold(0., f64::max)
     };
     (mass(u), mass(m))
