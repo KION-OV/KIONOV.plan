@@ -222,6 +222,8 @@ pub(crate) enum Action {
     Example,
     Campus,
     Residence,
+    /// BIM-20 · Nummer in `referenzgebaeude::LISTE`.
+    Reference(usize),
     Hill,
     TerrainTools,
     Recovery,
@@ -1109,6 +1111,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Keller, Bestand, Anbau, Haustechnik und Satteldach"
     ),
     cmd!(
+        Action::Reference(0),
+        "Referenzwohnhaus",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Neubau, Bestand, Rückbau und Umbau ab dem leeren Blatt"
+    ),
+    cmd!(
         Action::Campus,
         "Büropark",
         "",
@@ -1344,6 +1353,7 @@ impl Plan {
             Action::Hill => self.request_hill(),
             Action::TerrainTools => self.open_terrain_tools(),
             Action::Residence => self.request_residence(),
+            Action::Reference(ix) => self.request_reference(ix),
             Action::Recovery => {
                 self.request_recovery();
             }
@@ -1870,6 +1880,9 @@ impl Plan {
                             };
                             let liste: Vec<_> = options
                                 .into_iter()
+                                .chain(crate::referenzgebaeude::LISTE.iter().enumerate().map(
+                                    |(ix, g)| (Action::Reference(ix), g.hinweis, true),
+                                ))
                                 .filter(|o| o.0 != Action::Recovery || o.2)
                                 .collect();
                             if flach {
@@ -2291,6 +2304,13 @@ mod tests {
         }
     }
     #[test]
+    fn jedes_referenzgebaeude_steht_in_der_befehlsliste() {
+        for (ix, g) in crate::referenzgebaeude::LISTE.iter().enumerate() {
+            let cmd = ACTIONS.iter().find(|c| c.action == Action::Reference(ix)).expect(g.name);
+            assert_eq!(cmd.title, g.name);
+        }
+    }
+    #[test]
     fn project_choices_and_command_palette_fit_both_window_sizes() {
         for size in SIZES {
             let mut d = Desk::new(size);
@@ -2304,6 +2324,7 @@ mod tests {
                 "Haus am Hof",
                 "Wohnhaus mit Anbau",
                 "Wohnhaus am Hang",
+                "Referenzwohnhaus",
                 "Büropark",
                 "Datei öffnen …",
                 "Befehl suchen    Strg+K",
