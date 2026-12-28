@@ -1620,6 +1620,11 @@ fn stack(
     for &(a, c) in &roof {
         extents(a, c);
     }
+    // BIM-40: geschnittene Nachbarhäuser und Gebäudefugen.
+    let nachbarn = crate::hausgruppe::ansicht::schnitt(doc, book, p.a, p.b);
+    for [x, _] in nachbarn.iter().flat_map(|n| &n.0) {
+        extents(*x, *x);
+    }
     let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
     let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
     if let Some((a, c, ..)) = dachrand_grenzen {
@@ -1675,6 +1680,9 @@ fn stack(
     if let Some((.., unten, oben)) = dachrand_grenzen {
         lower = lower.min(unten);
         peak = peak.max(oben);
+    }
+    for [_, z] in nachbarn.iter().flat_map(|n| &n.0) {
+        (lower, peak) = (lower.min(*z), peak.max(*z)); // BIM-40
     }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
@@ -1930,6 +1938,11 @@ fn stack(
     );
     let view = Page { left, k, ff: ordinate(0.), top: ordinate(peak) };
     einrichtung::draw(&mut b, book, p, &view);
+    // BIM-40: Die Fuge steht nach den Häusern in der Liste und bleibt sichtbar.
+    for (q, farbe) in &nachbarn {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
+    }
     // BIM-12: Schichten mehrschichtiger Decken.
     for (q, farbe) in crate::platte::decke::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, SUB, 0.64);

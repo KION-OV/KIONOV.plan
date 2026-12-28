@@ -188,6 +188,10 @@ impl TypeBook {
             format!("{} · lokal {}", title, names.join(", "))
         })
     }
+    /// BIM-40: Löst ein Bauteil von seinem Typ, wenn es ein anderes Maß erhält.
+    pub(crate) fn loesen(&mut self, id: u32) {
+        self.links.remove(&id);
+    }
     pub fn copy(&mut self, old: u32, new: u32) {
         if let Some(&link) = self.links.get(&old) {
             self.links.insert(new, link);

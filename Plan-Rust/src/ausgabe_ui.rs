@@ -169,9 +169,10 @@ impl Plan {
                 planblatt::pdf(&self.doc, &self.book, m)?,
             ),
             1..=3 => {
-                let ts = mengen::tables(&self.doc, &self.book, m);
+                let u = &self.out.haeuser.umfang; // BIM-40
+                let ts = crate::hausgruppe::mengen::tabellen(&self.doc, &self.book, m, u);
                 (
-                    ["Rooms", "Quantities", "Openings"][what - 1].into(),
+                    ["Rooms", "Quantities", "Openings"][what - 1].to_owned() + &u.dateizusatz(&self.book),
                     "csv",
                     mengen::csv(&ts[what - 1], m).into_bytes(),
                 )
@@ -199,11 +200,20 @@ impl Plan {
                 "md",
                 bericht::export(&self.doc, &self.book, m).into_bytes(),
             ),
-            7 => (
-                "Layers".into(),
-                "csv",
-                mengen::csv(&mengen::materialien(&self.doc, &self.book, m).0, m).into_bytes(),
-            ),
+            7 => {
+                let u = &self.out.haeuser.umfang; // BIM-40
+                let t = crate::hausgruppe::mengen::materialien(&self.doc, &self.book, m, u).0;
+                ("Layers".to_owned() + &u.dateizusatz(&self.book), "csv", mengen::csv(&t, m).into_bytes())
+            }
+            // BIM-40: ein einzelnes Haus als IFC4.
+            10 => {
+                let u = &self.out.haeuser.umfang;
+                let crate::hausgruppe::mengen::Umfang::Haus(k) = u else {
+                    return Err("Zuerst ein Haus wählen.".into());
+                };
+                let ifc = crate::ifc::write_house(&self.doc, &self.book, m, Schema::Ifc4, k)?;
+                ("Modell".to_owned() + &u.dateizusatz(&self.book), "ifc", ifc.into_bytes())
+            }
             _ => (
                 "Alle".into(),
                 "pdf",
@@ -322,6 +332,10 @@ impl Plan {
                 }
                 Err(s) => self.note(s, true),
             }
+        }
+        // BIM-40: getrennte Ausgabe je Haus.
+        if self.hausauswahl(ui) {
+            self.save_button(ui, 190., "Gewähltes Haus als IFC4", 10);
         }
         self.ifc_omissions(ui);
         ui.label(txt("Verglichen werden Objektkennungen und Stückzahlen. Geometrie und Eigenschaften können trotz gleicher ID abweichen."));
@@ -823,14 +837,10 @@ impl Plan {
     }
     fn output_list(&mut self, ui: &mut Ui, m: &Meta) {
         let tab = self.out.tab;
-        let (table, stats) = if tab == 6 {
-            mengen::materialien(&self.doc, &self.book, m)
-        } else {
-            (
-                mengen::tables(&self.doc, &self.book, m).remove(tab - 1),
-                mengen::totals(&self.doc, &self.book, m, tab),
-            )
-        };
+        // BIM-40: ein Haus oder alle, neu gerechnet nur nach Änderungen.
+        self.hausauswahl(ui);
+        let revision = [self.revision.epoch(), self.revision.current()];
+        let (table, stats) = self.out.haeuser.lesen(revision, &self.doc, &self.book, m, tab);
         let t = &table;
         ui.horizontal(|ui| {
             ui.label(bold(&t.title, 19.));
@@ -863,7 +873,9 @@ impl Plan {
             ui.label(bold(format!("{}    ·    {}    ·    Index {}",m.project,m.code,m.revision),15.).color(TEAL));
             ui.label(txt(format!("{}   ·   {}   ·   1:{}   ·   {}   ·   {}",LANG[m.lang],SIZES[m.format],m.scale,m.date,m.author)));
             ui.separator();
-            ui.label(bold("7 Dateien in einem neuen Ordner",14.));
+            let haeuser=self.book.hausgruppe.haeuser.len(); // BIM-40
+            ui.label(bold(if haeuser==0{"7 Dateien in einem neuen Ordner"}else{"Dateien in einem neuen Ordner"},14.));
+            if haeuser>0{ui.label(format!("Modell und Listen gemeinsam und für jedes der {haeuser} Häuser, dazu die Haustrennwände"));}
             ui.label("PDF mit allen Geschossen und IFC4-Modell");
             ui.label("Raum-, Mengen- und Öffnungsliste als CSV");
             ui.label("Deutsches Prüfprotokoll und Manifest als JSON");

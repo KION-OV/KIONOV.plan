@@ -1038,6 +1038,7 @@ impl Plan {
                 }
             }
         }
+        self.hausgruppe_zeichnen(&p, o, scale); // BIM-40
         self.decken_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.ausbau_zeichnen(&p, o, scale); // BIM-17
         self.fassaden_zeichnen(&p, o, scale); // BIM-15

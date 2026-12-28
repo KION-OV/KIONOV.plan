@@ -185,6 +185,12 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-40: Andere Häuser des Projekts und die Gebäudefugen.
+    fn add_nachbarhaeuser(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, cap: bool) {
+        crate::hausgruppe::ansicht::flaechen(doc, book, gap.max(0.) as f64, cap, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-16: Rampen, Schachtwände und Kabinen.
     fn add_erschliessung(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::erschliessung::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -1000,6 +1006,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
         result.add_erschliessung(book, origin, gap, None); // BIM-16
+        result.add_nachbarhaeuser(doc, book, origin, gap, cap); // BIM-40
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1582,6 +1589,7 @@ fn prepare(
             && book.fassaden.is_empty() // BIM-15
             && book.ausbau.is_empty()
             && book.tragwerk.is_empty()
+            && book.hausgruppe.is_empty() // BIM-40
         {
             return scene(doc, selected);
         }
@@ -1591,6 +1599,7 @@ fn prepare(
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
+        sc.add_nachbarhaeuser(doc, book, origin, 0., cap); // BIM-40
         if cap {
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
             sc.add_dachrand(doc, book, origin, 0.); // BIM-13

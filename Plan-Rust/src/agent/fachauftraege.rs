@@ -95,6 +95,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::dacheinbau::FACHAUFTRAG,              // BIM-24
     &crate::dachsicherheit::FACHAUFTRAG,          // BIM-26
     &crate::erschliessung::FACHAUFTRAG,           // BIM-16
+    &crate::hausgruppe::FACHAUFTRAG,              // BIM-40
     &crate::raumdaten::FACHAUFTRAG,               // BIM-27
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
@@ -167,7 +168,8 @@ impl Stand {
             None => String::new(),
         };
         Ok(Self {
-            projekt: p.book.meta.uid.clone(),
+            // BIM-40: Der Vorschlag gilt dem Haus, für das er entstand.
+            projekt: crate::hausgruppe::namensraum(&p.book, &p.book.meta.uid),
             revision: p.revision.current(),
             geschoss: p.book.index(),
             modul,

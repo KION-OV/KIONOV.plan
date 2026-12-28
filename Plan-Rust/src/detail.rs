@@ -590,6 +590,9 @@ pub struct Book {
     // STR-13: Tragwerksstand der Bibliothek und Freigaben je Fach.
     #[serde(default, skip_serializing_if = "crate::tragwerksstand::Tragwerksstand::is_empty")]
     pub(crate) tragwerksstand: crate::tragwerksstand::Tragwerksstand,
+    /// BIM-40: Weitere Häuser des Projekts und die Gebäudefugen dazwischen.
+    #[serde(default, skip_serializing_if = "crate::hausgruppe::Hausgruppe::unbenutzt")]
+    pub(crate) hausgruppe: crate::hausgruppe::Hausgruppe,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -873,6 +876,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
     book.tragwerksstand.pruefe()?; // STR-13
+    book.hausgruppe.pruefe()?; // BIM-40
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;

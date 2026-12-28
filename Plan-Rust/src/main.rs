@@ -126,6 +126,7 @@ mod flachdach; // BIM-25
 mod solar; // BIM-22
 mod dacheinbau; // BIM-24
 mod dachsicherheit; // BIM-26
+mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
 mod schichten;
 mod schnitt;

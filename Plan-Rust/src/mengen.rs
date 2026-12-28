@@ -32,7 +32,7 @@ impl Table {
     }
 }
 
-fn number(m: &Meta, value: f64, decimals: usize) -> String {
+pub(crate) fn number(m: &Meta, value: f64, decimals: usize) -> String {
     let text = format!("{value:.decimals$}");
     if m.lang == 2 {
         text
@@ -40,6 +40,9 @@ fn number(m: &Meta, value: f64, decimals: usize) -> String {
         text.replace('.', ",")
     }
 }
+
+/// BIM-40: Wände, die zu einem anderen Haus zählen.
+type Fremd = std::collections::BTreeSet<u32>;
 
 fn metres(m: &Meta, x: f64) -> String {
     number(m, x, 3)
@@ -241,8 +244,8 @@ fn openings_by_wall(doc: &Doc) -> HashMap<u32, Vec<&Item>> {
     openings
 }
 
-fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book) {
-    let mut walls: Vec<_> = doc.items.iter().filter(|v| v.kind == Kind::Wall).collect();
+fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, fremd: &Fremd) {
+    let mut walls: Vec<_> = doc.items.iter().filter(|v| v.kind == Kind::Wall && !fremd.contains(&v.id)).collect();
     walls.sort_unstable_by_key(|v| v.id);
     let mut openings = openings_by_wall(doc);
     for w in walls {
@@ -324,10 +327,10 @@ fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: 
 
 /// BIM-13: Wandflächen zwischen Wandkrone und Dachunterseite.
 /// Fenster und Öffnungen im Giebel stehen als Abzug und in der Öffnungsliste.
-fn dachwaende(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book) {
+fn dachwaende(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, fremd: &Fremd) {
     let name = m.t("Wand bis Dach", "Parete fino al tetto", "Wall up to roof", "Mur jusqu’au toit");
     let eq = m.t("Ersatzfläche V/d", "Superficie V/d", "Equivalent area V/d", "Surface équiv. V/d");
-    for k in crate::schichten::dachkoepfe(doc, book) {
+    for k in crate::schichten::dachkoepfe(doc, book).into_iter().filter(|k| !fremd.contains(&k.wand)) {
         let (brutto, abzug) = k.flaechen();
         quantity(
             q,
@@ -432,6 +435,7 @@ fn wall_sides(q: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, w: &
 
 pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     let m = meta;
+    let fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let lvl = m.t("Ebene", "Piano", "Level", "Niveau");
     let gross = m.t("Brutto m²", "Lordo m²", "Gross m²", "Brut m²");
     let net = m.t("Netto m²", "Netto m²", "Net m²", "Net m²");
@@ -543,8 +547,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             let plan = h.doc(doc, index);
             let loecher = h.loecher(index);
             room_rows(&mut rooms, m, &level, plan, loecher.clone(), book, index);
-            walls_and_openings(&mut quantities, &mut openings, m, &level, plan, book);
-            dachwaende(&mut quantities, &mut openings, m, &level, plan, book);
+            walls_and_openings(&mut quantities, &mut openings, m, &level, plan, book, &fremd);
+            dachwaende(&mut quantities, &mut openings, m, &level, plan, book, &fremd);
             let id = format!(
                 "P-{:02} {}",
                 index + 1,
@@ -579,8 +583,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
         room_rows(&mut rooms, m, level, doc, vec![], book, 0);
-        walls_and_openings(&mut quantities, &mut openings, m, level, doc, book);
-        dachwaende(&mut quantities, &mut openings, m, level, doc, book);
+        walls_and_openings(&mut quantities, &mut openings, m, level, doc, book, &fremd);
+        dachwaende(&mut quantities, &mut openings, m, level, doc, book, &fremd);
     }
     let keile = crate::flachdach::ersetzte(book); // BIM-25
     for (n, v) in book.volumes.bodies.iter().enumerate().filter(|(_, v)| !keile.contains(&v.id.as_str())) {
@@ -840,6 +844,20 @@ fn material_label(m: &Meta, name: &str) -> &'static str {
 /// Eigene Liste, da geometrische Schichtvolumen und die Achsmaße der
 /// Bauteilliste unterschiedliche Bezugsgrößen haben. Keine Doppelsumme.
 pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String); 3]) {
+    let (t, summen) = schichtliste(doc, book, m);
+    (t, schichtsummen(m, summen))
+}
+/// Alle Wände, davon Dämmung, davon mit gespeichertem Detail in m³.
+pub(crate) fn schichtsummen(m: &Meta, [total, insulation, stored]: [f64; 3]) -> [(String, String); 3] {
+    let metric = |name: &str, v: f64| (name.into(), format!("{} m³", amount(m, v)));
+    [
+        metric("Alle Wände", total),
+        metric("Davon Dämmung", insulation),
+        metric("Mit gespeichertem Detail", stored),
+    ]
+}
+pub(crate) fn schichtliste(doc: &Doc, book: &Book, m: &Meta) -> (Table, [f64; 3]) {
+    let fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let mut t=Table::new(m.t("Schichten","Strati","Layers","Couches"),[
         m.t("Ebene","Piano","Level","Niveau"),m.t("Bauteil","Elemento","Element","Élément"),
         m.t("Nr.","N.","No.","N°"),m.t("Material","Materiale","Material","Matériau"),
@@ -866,6 +884,9 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
         let mut last = None;
         let mut ordinal = 0;
         for layer in crate::schichten::mengen(h.map_or(doc, |h| h.doc(doc, ix)), book) {
+            if fremd.contains(&layer.wall) {
+                continue;
+            }
             if last != Some(layer.wall) {
                 last = Some(layer.wall);
                 ordinal = 0;
@@ -974,15 +995,7 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
             " P suppose un appui sur dalle par défaut. Sur chape, seul le revêtement est déduit. Trémie exclue, passages compris. Couches prolongées au pied du mur. Vérifier les conflits. Totaux pour W uniquement."
         ));
     }
-    let metric = |name: &str, v: f64| (name.into(), format!("{} m³", amount(m, v)));
-    (
-        t,
-        [
-            metric("Alle Wände", total),
-            metric("Davon Dämmung", insulation),
-            metric("Mit gespeichertem Detail", stored),
-        ],
-    )
+    (t, [total, insulation, stored])
 }
 
 /// BIM-04: Rohdecke der Holzbalkendecke als eigene P-Zeilen. Die Balken
@@ -1036,6 +1049,24 @@ fn holzdecke(t: &mut Table, m: &Meta, level: &str, house: &crate::gebaeude::Hous
 /// Summen für die Listenansicht. Die Tabellenzellen sind bereits gerundet
 /// und dürfen deshalb nicht als Rechengrundlage dienen.
 pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, String); 3] {
+    summen(doc, book, tab).texte(meta, tab)
+}
+/// BIM-40: Ungerundete Summen, damit sich Häuser addieren lassen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Summen {
+    pub raeume: usize,
+    pub raumflaeche: f64,
+    pub treppenoeffnung: f64,
+    pub wandvolumen: f64,
+    pub plattenvolumen: f64,
+    pub plattenflaeche: f64,
+    pub fundamente: Option<f64>,
+    pub tueren: usize,
+    pub fenster: usize,
+    pub wandabzug: f64,
+}
+pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
+    let fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let mut rooms = 0usize;
     let (mut room_area, mut void_area) = (0., 0.);
     let (mut wall_volume, mut slab_volume, mut slab_area) = (0., 0., 0.);
@@ -1053,7 +1084,7 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             continue;
         }
         let openings = openings_by_wall(plan);
-        for w in plan.items.iter().filter(|w| w.kind == Kind::Wall) {
+        for w in plan.items.iter().filter(|w| w.kind == Kind::Wall && !fremd.contains(&w.id)) {
             let mut cut = 0.;
             for item in openings.get(&w.id).into_iter().flatten() {
                 if item.kind == Kind::Door {
@@ -1067,11 +1098,11 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             wall_volume += (w.a.dist(w.b) * w.height - cut) * w.thick;
         }
         if tab == 2 {
-            wall_volume += crate::schichten::dachkoepfe(plan, book).iter().map(|k| k.volumen()).sum::<f64>();
+            wall_volume += crate::schichten::dachkoepfe(plan, book).iter().filter(|k| !fremd.contains(&k.wand)).map(|k| k.volumen()).sum::<f64>();
         }
         if tab == 3 {
             // BIM-13: Fenster und Öffnungen im Giebel.
-            for o in crate::schichten::dachkoepfe(plan, book).iter().flat_map(|k| &k.fenster) {
+            for o in crate::schichten::dachkoepfe(plan, book).iter().filter(|k| !fremd.contains(&k.wand)).flat_map(|k| &k.fenster) {
                 windows += usize::from(o.oeffnung.art == crate::baukoerper::dach::giebel::Giebelart::Fenster);
                 deduction += o.oeffnung.breite * o.oeffnung.hoehe;
             }
@@ -1101,34 +1132,63 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             }
         }
     }
-    let measure = |label: &str, value, unit: &str| {
-        (label.to_owned(), format!("{} {unit}", amount(meta, value)))
-    };
-    match tab {
-        1 => [
-            ("Räume".into(), rooms.to_string()),
-            measure("Raumfläche netto", room_area, "m²"),
-            measure("Treppenöffnung", void_area, "m²"),
-        ],
-        2 => [
-            measure("Wandvolumen netto", wall_volume, "m³"),
-            if book.volumes.footings.items.is_empty() {
-                measure("Plattenvolumen netto", slab_volume, "m³")
-            } else {
-                measure(
-                    "Platten und Fundamente",
-                    slab_volume + book.volumes.footings.total(),
-                    "m³",
-                )
+    let f = &book.volumes.footings;
+    Summen {
+        raeume: rooms,
+        raumflaeche: room_area,
+        treppenoeffnung: void_area,
+        wandvolumen: wall_volume,
+        plattenvolumen: slab_volume,
+        plattenflaeche: slab_area,
+        fundamente: (tab == 2 && !f.items.is_empty()).then(|| f.total()),
+        tueren: doors,
+        fenster: windows,
+        wandabzug: deduction,
+    }
+}
+impl Summen {
+    pub fn plus(&self, o: &Self) -> Self {
+        Self {
+            raeume: self.raeume + o.raeume,
+            raumflaeche: self.raumflaeche + o.raumflaeche,
+            treppenoeffnung: self.treppenoeffnung + o.treppenoeffnung,
+            wandvolumen: self.wandvolumen + o.wandvolumen,
+            plattenvolumen: self.plattenvolumen + o.plattenvolumen,
+            plattenflaeche: self.plattenflaeche + o.plattenflaeche,
+            fundamente: match (self.fundamente, o.fundamente) {
+                (None, None) => None,
+                (a, b) => Some(a.unwrap_or(0.) + b.unwrap_or(0.)),
             },
-            measure("Plattenfläche netto", slab_area, "m²"),
-        ],
-        3 => [
-            ("Türen".into(), doors.to_string()),
-            ("Fenster".into(), windows.to_string()),
-            measure("Wandabzug", deduction, "m²"),
-        ],
-        _ => Default::default(),
+            tueren: self.tueren + o.tueren,
+            fenster: self.fenster + o.fenster,
+            wandabzug: self.wandabzug + o.wandabzug,
+        }
+    }
+    pub fn texte(&self, meta: &Meta, tab: usize) -> [(String, String); 3] {
+        let measure = |label: &str, value, unit: &str| {
+            (label.to_owned(), format!("{} {unit}", amount(meta, value)))
+        };
+        match tab {
+            1 => [
+                ("Räume".into(), self.raeume.to_string()),
+                measure("Raumfläche netto", self.raumflaeche, "m²"),
+                measure("Treppenöffnung", self.treppenoeffnung, "m²"),
+            ],
+            2 => [
+                measure("Wandvolumen netto", self.wandvolumen, "m³"),
+                match self.fundamente {
+                    None => measure("Plattenvolumen netto", self.plattenvolumen, "m³"),
+                    Some(f) => measure("Platten und Fundamente", self.plattenvolumen + f, "m³"),
+                },
+                measure("Plattenfläche netto", self.plattenflaeche, "m²"),
+            ],
+            3 => [
+                ("Türen".into(), self.tueren.to_string()),
+                ("Fenster".into(), self.fenster.to_string()),
+                measure("Wandabzug", self.wandabzug, "m²"),
+            ],
+            _ => Default::default(),
+        }
     }
 }
 
