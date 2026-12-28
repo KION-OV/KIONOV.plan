@@ -63,6 +63,7 @@ impl File {
         let pos = self.place(level.place, 0., 0., 0., None);
         let (kind, tail) = match e.art {
             Art::Dachfenster => ("WINDOW", ".SKYLIGHT.,.NOTDEFINED.,$"),
+            Art::Lichtband | Art::Glasdach => ("WINDOW", ".SKYLIGHT.,.NOTDEFINED.,$"), // BIM-38
             Art::Lichtkuppel => ("WINDOW", ".LIGHTDOME.,.NOTDEFINED.,$"),
             Art::Dachausstieg => ("DOOR", ".TRAPDOOR.,.NOTDEFINED.,$"),
             Art::Kamin => ("CHIMNEY", ".NOTDEFINED."),
@@ -88,6 +89,11 @@ impl File {
         ];
         if let Some(o) = e.oeffnung {
             data.push(("Operation", identifier(o.titel())));
+        }
+        if let (Some(v), Some(g)) = (&e.verglasung, s.glas()) {
+            data.push(("Glazing", identifier(&v.text())));
+            data.push(("GlassArea", area(g.glas)));
+            data.push(("FrameArea", area(g.rahmen)));
         }
         if let Some(p) = &e.produkt {
             data.push(("Product", identifier(&p.text())));

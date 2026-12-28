@@ -899,6 +899,8 @@ impl Plan {
                     Ziel::Treppe(k)
                 } else if let Some(t) = self.tragwerk_bei(raw) {
                     Ziel::Tragwerk(t)
+                } else if let Some(ix) = self.vorbau_bei(raw) {
+                    Ziel::Vorbau(ix) // BIM-38
                 } else if let Some(ix) = self.dacheinbau_bei(raw, 8. / self.scale as f64) {
                     Ziel::Dacheinbau(ix) // BIM-24
                 } else if let Some(ix) = self.dach_bei(raw, 8. / self.scale as f64) {
@@ -1055,6 +1057,7 @@ impl Plan {
         self.dach_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.solar_zeichnen(&p, o, scale); // BIM-22
         self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
+        self.vorbau_zeichnen(&p, o, scale); // BIM-38
         self.dachsicherheit_zeichnen(&p, o, scale); // BIM-26
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
@@ -1116,6 +1119,7 @@ impl Plan {
                     let mut belegt = self.dach_schilder(&p, o, scale);
                     belegt.extend(self.solar_schilder(&p, o, scale));
                     belegt.extend(self.dacheinbau_schilder(&p, o, scale)); // BIM-24
+                    belegt.extend(self.vorbau_schilder(&p, o, scale)); // BIM-38
                     belegt.extend(self.dachsicherheit_schilder(&p, o, scale)); // BIM-26
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale, &belegt);
                 }

@@ -21,6 +21,7 @@ mod solar; // BIM-22
 mod tragwerk;
 mod dacheinbau; // BIM-24
 mod einheiten; // BIM-34
+mod vorbau; // BIM-38
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -1529,6 +1530,7 @@ impl File {
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
+        self.vorbauten(doc, book, level, i, &mut contained); // BIM-38
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);

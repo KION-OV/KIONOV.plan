@@ -162,6 +162,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Dachrinnen, Fallrohre und Attikaabdeckung | nicht | nicht | Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben |
 | Solaranlagen | teilweise | teilweise | Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen |
 | Dachfenster, Lichtkuppeln und Durchdringungen | teilweise | teilweise | Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen |
+| Vordächer und Wintergärten | teilweise | teilweise | Dachkörper mit Sprossen und Angaben als Dach; Lüftungsflügel ohne Öffnung, Rinnen und Fallrohre nur als Angabe |
 | Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
 | Nutzungseinheiten | teilweise | teilweise | IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen |
 | Gefälledämmung und Notentwässerung | nicht | nicht | Dachkörper mit gleichmäßiger Dicke, Notwege fehlen |

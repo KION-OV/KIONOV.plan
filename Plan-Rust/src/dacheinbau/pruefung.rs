@@ -110,6 +110,11 @@ pub(crate) struct Stand {
     pub offen: Vec<String>,
 }
 impl Stand {
+    /// BIM-38: Glas und Rahmen, sobald die Sprossenteilung feststeht.
+    pub fn glas(&self) -> Option<crate::vorbau::glas::Glasmengen> {
+        let e = &self.einbau;
+        e.verglasung.as_ref().filter(|_| self.gueltig()).map(|v| v.mengen(e.breite, e.laenge))
+    }
     pub fn gueltig(&self) -> bool {
         self.gruende.is_empty()
     }
@@ -123,6 +128,9 @@ impl Stand {
         }
         if !e.art.oeffnungen().is_empty() && e.oeffnung.is_none() {
             offen.push("Öffnungsart".to_owned());
+        }
+        if e.art.verglast() && e.verglasung.is_none() {
+            offen.push("Sprossenteilung".to_owned());
         }
         if e.produkt.is_none() {
             offen.push("Hersteller und Kennwerte".to_owned());
@@ -288,7 +296,7 @@ fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) 
     let flaeche = &f[stueck];
     if !e.art.passt(s.neigung) {
         gruende.push(match e.art {
-            Art::Dachfenster => format!("braucht mehr als {}° Dachneigung", komma(FLACH_BIS)),
+            Art::Dachfenster | Art::Glasdach => format!("braucht mehr als {}° Dachneigung", komma(FLACH_BIS)),
             _ => format!("braucht ein Flachdach bis {}°", komma(FLACH_BIS)),
         });
     }

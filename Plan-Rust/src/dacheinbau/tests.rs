@@ -101,6 +101,7 @@ fn fenster(id: &str, x: f64, y: f64) -> Einbau {
         oeffnung: None,
         abstand: None,
         produkt: None,
+        verglasung: None,
     }
 }
 /// Rundes Lüftungsrohr mit 200 mm Durchmesser.

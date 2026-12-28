@@ -1025,6 +1025,7 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     }
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
@@ -1071,6 +1072,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     let mut blocked = structures(&mut d, model, book, &v, m);
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err(m
