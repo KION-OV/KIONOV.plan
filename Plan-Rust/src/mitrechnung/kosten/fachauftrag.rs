@@ -92,7 +92,7 @@ fn auszug(p: &Plan) -> R<Value> {
         "mehrwertsteuer_prozent": p.book.costs.gebaeude.mwst,
         "bestand_oder_neubau_offen": g.ungeklaert,
         "preisverzeichnis": g.quelle,
-        "bauteile": liste(eintraege, 4200),
+        "bauteile": liste(eintraege, 3300),
     }))
 }
 
