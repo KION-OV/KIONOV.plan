@@ -40,8 +40,13 @@ struct Antwort {
     ergebnis: Result<Option<Stand>, String>,
     dauer: Duration,
 }
+enum Post {
+    /// Erste Rückmeldung aus [`Rechner::sofort`]. Die Rechnung läuft weiter.
+    Zwischen(Stand),
+    Ende(Antwort),
+}
 struct Lauf {
-    post: Receiver<Antwort>,
+    post: Receiver<Post>,
     abbruch: Abbruch,
     marke: Marke,
 }
@@ -86,18 +91,33 @@ struct Platz {
     /// Stand, für den dieses Fach fertig ist, auch nach einem Fehler.
     erledigt: Option<Marke>,
     ergebnis: Option<Ergebnis>,
+    /// Nur für den genannten Stand und nur, bis die Rechnung endet. Er ist
+    /// kein Ergebnis und nie Bezug für eine Änderung.
+    zwischen: Option<(Marke, Stand)>,
     vorher: Option<Vorher>,
     fehler: Option<String>,
 }
+fn gueltig(s: &Stand) -> bool {
+    s.werte.iter().all(|w| w.wert.is_finite())
+}
 impl Platz {
     fn neu(rechner: Arc<dyn Rechner>) -> Self {
-        Self { rechner, lauf: None, erledigt: None, ergebnis: None, vorher: None, fehler: None }
+        Self { rechner, lauf: None, erledigt: None, ergebnis: None, zwischen: None, vorher: None, fehler: None }
     }
     /// Holt eine fertige Rechnung ab. `heute` ist der zuletzt gesehene Stand.
     fn abholen(&mut self, projekt: u64, heute: Option<Marke>) {
         let Some(l) = &self.lauf else { return };
-        let antwort = match l.post.try_recv() {
-            Ok(a) => a,
+        let mut post = l.post.try_recv();
+        if let Ok(Post::Zwischen(s)) = post {
+            if heute == Some(l.marke) && gueltig(&s) {
+                self.zwischen = Some((l.marke, s));
+            }
+            post = l.post.try_recv();
+        }
+        let antwort = match post {
+            Ok(Post::Ende(a)) => a,
+            // Je Lauf gibt es höchstens eine erste Rückmeldung.
+            Ok(Post::Zwischen(_)) => return,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
                 Antwort { ergebnis: Err(ABSTURZ.into()), dauer: Duration::ZERO }
@@ -105,13 +125,14 @@ impl Platz {
         };
         let (marke, abgebrochen) = (l.marke, l.abbruch.gesetzt());
         self.lauf = None;
+        self.zwischen = None;
         if marke.projekt != projekt {
             return;
         }
         let ergebnis = match antwort.ergebnis {
             Ok(None) if abgebrochen => return,
             Ok(None) => Err(VORZEITIG.to_owned()),
-            Ok(Some(s)) if s.werte.iter().any(|w| !w.wert.is_finite()) => Err(KEINE_ZAHL.to_owned()),
+            Ok(Some(s)) if !gueltig(&s) => Err(KEINE_ZAHL.to_owned()),
             Ok(Some(s)) => Ok(s),
             Err(e) => Err(e),
         };
@@ -143,15 +164,25 @@ impl Platz {
             .stack_size(STAPEL)
             .spawn(move || {
                 let beginn = Instant::now();
-                let ergebnis = catch_unwind(AssertUnwindSafe(|| rechner.rechne(&modell, &halt)))
+                let wecken = || {
+                    if let Some(c) = &wecken {
+                        c.request_repaint();
+                    }
+                };
+                let ergebnis = catch_unwind(AssertUnwindSafe(|| {
+                    // Einen Fehler nennt danach die eigentliche Rechnung.
+                    if let Ok(Some(s)) = rechner.sofort(&modell, &halt) {
+                        let _ = tx.send(Post::Zwischen(s));
+                        wecken();
+                    }
+                    rechner.rechne(&modell, &halt)
+                }))
                     .unwrap_or_else(|_| Err(ABSTURZ.into()));
                 let dauer = beginn.elapsed();
                 // Die große Kopie noch hier freigeben, nicht in der Oberfläche.
                 drop(modell);
-                let _ = tx.send(Antwort { ergebnis, dauer });
-                if let Some(c) = wecken {
-                    c.request_repaint();
-                }
+                let _ = tx.send(Post::Ende(Antwort { ergebnis, dauer }));
+                wecken();
             });
         match faden {
             Ok(_) => self.lauf = Some(Lauf { post, abbruch, marke }),
@@ -181,7 +212,7 @@ impl Default for Dienst {
     }
 }
 impl Dienst {
-    pub(super) fn mit(rechner: Vec<Arc<dyn Rechner>>) -> Self {
+    pub(crate) fn mit(rechner: Vec<Arc<dyn Rechner>>) -> Self {
         let kerne = std::thread::available_parallelism().map_or(2, |n| n.get());
         Self {
             plaetze: rechner.into_iter().map(Platz::neu).collect(),
@@ -257,7 +288,7 @@ impl Dienst {
         self.ruhen();
         self.projekt += 1;
         for p in &mut self.plaetze {
-            (p.erledigt, p.ergebnis, p.vorher, p.fehler) = (None, None, None, None);
+            (p.erledigt, p.ergebnis, p.zwischen, p.vorher, p.fehler) = (None, None, None, None, None);
         }
     }
     fn platz(&self, fach: Fach) -> Option<&Platz> {
@@ -277,6 +308,11 @@ impl Dienst {
     /// Letztes Ergebnis. Ob es noch gilt, sagt nur [`Dienst::lage`].
     pub(crate) fn ergebnis(&self, fach: Fach) -> Option<&Ergebnis> {
         self.platz(fach)?.ergebnis.as_ref()
+    }
+    /// Erste Rückmeldung zum genannten Stand, solange die Rechnung läuft.
+    pub(crate) fn zwischen(&self, fach: Fach, revision: [u64; 2]) -> Option<&Stand> {
+        let marke = Marke { projekt: self.projekt, revision };
+        self.platz(fach)?.zwischen.as_ref().filter(|(m, _)| *m == marke).map(|(_, s)| s)
     }
     pub(crate) fn vorher(&self, fach: Fach) -> Option<&Vorher> {
         self.platz(fach)?.vorher.as_ref()

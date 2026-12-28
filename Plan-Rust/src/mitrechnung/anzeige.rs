@@ -134,7 +134,10 @@ pub(super) struct Feldtext {
 pub(super) fn feldtext(d: &Dienst, f: Fach, revision: [u64; 2], schmal: bool) -> Feldtext {
     let lage = d.lage(f, revision);
     let mut t = Feldtext { zusatz: String::new(), wert: String::new(), aenderung: None, lage, warnt: false };
-    let stand = d.ergebnis(f).map(|e| &e.stand);
+    // Die erste Rückmeldung füllt nur ein leeres Feld. Sonst spränge die
+    // Leiste bei jedem Schritt zwischen zwei verschiedenen Werten.
+    let erste = d.zwischen(f, revision).filter(|s| lage == Lage::Wartet && s.guete != Guete::Offen);
+    let stand = d.ergebnis(f).map(|e| &e.stand).or(erste);
     t.wert = match (lage, stand) {
         (Lage::Fehler, _) => "Nicht berechnet".into(),
         (_, None) => "Wird berechnet".into(),
@@ -144,6 +147,10 @@ pub(super) fn feldtext(d: &Dienst, f: Fach, revision: [u64; 2], schmal: bool) ->
         t.warnt = lage == Lage::Fehler;
         return t;
     };
+    if lage == Lage::Wartet {
+        t.zusatz = if schmal { "vorläufig" } else { "vorläufig, rechnet weiter" }.into();
+        return t;
+    }
     if lage == Lage::Veraltet {
         t.zusatz = if schmal { "alter Stand" } else { "alter Stand, rechnet neu" }.into();
         return t;
@@ -183,6 +190,10 @@ pub(super) fn einordnung(f: Fach, s: &Stand) -> String {
 pub(super) fn meldungen(d: &Dienst, revision: [u64; 2]) -> Vec<(Fach, bool, &Meldung)> {
     let mut v = Vec::new();
     for f in FAECHER {
+        if let Some(s) = d.zwischen(f, revision) {
+            v.extend(s.meldungen.iter().map(|m| (f, false, m)));
+            continue;
+        }
         let alt = d.lage(f, revision) != Lage::Aktuell;
         if let Some(e) = d.ergebnis(f) {
             v.extend(e.stand.meldungen.iter().map(|m| (f, alt, m)));
@@ -196,7 +207,11 @@ pub(super) fn hinweisfeld(d: &Dienst, revision: [u64; 2]) -> Feldtext {
     let alle = meldungen(d, revision);
     let zahl = |s: Stufe| alle.iter().filter(|(_, _, m)| m.stufe == s).count();
     let (p, w, i) = (zahl(Stufe::Problem), zahl(Stufe::Warnung), zahl(Stufe::Info));
-    let lagen = FAECHER.map(|f| d.lage(f, revision));
+    // Mit erster Rückmeldung sind die Meldungen neu, aber noch nicht vollständig.
+    let lagen = FAECHER.map(|f| match d.lage(f, revision) {
+        Lage::Veraltet if d.zwischen(f, revision).is_some() => Lage::Wartet,
+        l => l,
+    });
     let lage = if lagen.contains(&Lage::Veraltet) {
         Lage::Veraltet
     } else if lagen.contains(&Lage::Wartet) {
