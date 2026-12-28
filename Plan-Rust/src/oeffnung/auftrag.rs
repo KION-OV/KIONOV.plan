@@ -90,6 +90,15 @@ pub(super) fn oeffnung(doc: &Doc, id: u32) -> R<(&Item, &Item)> {
     Ok((item, wand))
 }
 
+/// Nächste freie Nummer über alle Geschosse. Mit einer Nummer, die nur im
+/// aktiven Geschoss frei ist, landete die Ausstattung bei einer fremden
+/// Öffnung, weil die Übernahme die Öffnung danach umnummeriert.
+pub(super) fn freie_nummer(doc: &Doc, book: &Book) -> R<u32> {
+    let ebenen = book.house.iter().flat_map(|h| h.levels.iter().flat_map(|l| l.plan.items.iter()));
+    let letzte = doc.items.iter().chain(ebenen).map(|i| i.id).max().unwrap_or(0);
+    letzte.checked_add(1).ok_or_else(|| "Keine freie Kennung verfügbar.".into())
+}
+
 /// Ausstattung der Öffnung. Fehlt sie, entsteht sie aus der Standardbauart.
 pub(super) fn ausstattung(doc: &Doc, alt: &Oeffnungen, item: &Item, wand: &Item) -> Ausstattung {
     alt.zu(item.id).cloned().unwrap_or_else(|| {
@@ -128,7 +137,8 @@ impl Auftrag {
     /// Reine Fachoperation ohne Seiteneffekt für das aktive Geschoss. Liefert
     /// die neue Zeichnung, die neuen Ausstattungen, die betroffene Öffnung
     /// und die Meldung.
-    pub fn anwenden(&self, doc: &Doc, alt: &Oeffnungen, linked: bool) -> R<(Doc, Oeffnungen, Option<u32>, String)> {
+    pub fn anwenden(&self, doc: &Doc, book: &Book, linked: bool) -> R<(Doc, Oeffnungen, Option<u32>, String)> {
+        let alt = &book.oeffnungen;
         let mut neu = alt.clone();
         let setze = |item: Item| crate::anschluss::apply(doc, &[Op::Set { item }], linked);
         let (d, id, text) = match self {
@@ -155,14 +165,9 @@ impl Auftrag {
                 a.aussen = aussenseite(doc, w, ort);
                 a.verschattung = *verschattung;
                 anschlag_setzen(&mut item, w, &mut a, *band, *richtung);
+                let id = freie_nummer(doc, book)?;
+                item.id = id;
                 let d = crate::anschluss::apply(doc, &[Op::Add { item }], linked)?;
-                let id = d
-                    .items
-                    .iter()
-                    .filter(|i| i.kind.is_opening())
-                    .map(|i| i.id)
-                    .find(|id| !doc.items.iter().any(|o| o.id == *id))
-                    .ok_or("Die Öffnung ließ sich nicht anlegen.")?;
                 neu.0.insert(id, a);
                 let text = d
                     .items
@@ -317,7 +322,7 @@ impl Auftrag {
         if p.proposal.is_some() {
             return Err("Bitte zuerst den offenen Vorschlag abschließen.".into());
         }
-        let (d, oeffnungen, id, text) = self.anwenden(&p.doc, &p.book.oeffnungen, p.linked)?;
+        let (d, oeffnungen, id, text) = self.anwenden(&p.doc, &p.book, p.linked)?;
         let d = if d == p.doc { d } else { p.checked_plan(d)? };
         let mut book: Book = p.book.clone();
         book.oeffnungen = oeffnungen;
