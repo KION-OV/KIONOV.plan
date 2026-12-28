@@ -20,6 +20,12 @@ const KUPPEL: f64 = 1.439_712;
 const AUSSTIEG: f64 = 0.839_832;
 const LUEFTER: f64 = 0.031_416;
 
+/// Beton der Dachplatte in den mitlaufenden Mengen, Grundlage der Baukosten.
+pub(crate) fn beton(p: &Plan) -> f64 {
+    use crate::mitrechnung::{mengenliste, Modellstand};
+    let m = Modellstand { doc: p.doc.clone(), book: p.book.clone(), revision: [1, 0] };
+    mengenliste::liste(&m).iter().filter(|z| z.art == "dach/platte").map(|z| z.menge).sum()
+}
 /// Musterhaus mit Dachplatte und einem Flachdach darauf.
 pub(crate) fn flach_auf_platte() -> Box<Plan> {
     let mut p = plan();
@@ -79,7 +85,9 @@ fn einbauten_oeffnen_die_dachplatte() {
 #[test]
 fn mengen_und_schnitt_enden_an_der_oeffnung() {
     let mut p = flach_auf_platte();
+    near(beton(&p), 17.6, 1e-9);
     p.dacheinbau_setzen(&drei()).unwrap();
+    near(beton(&p), 17.137_808, 1e-6);
     let t = crate::mengen::tables(&p.doc, &p.book, &p.book.meta);
     let zeile = t.iter().flat_map(|t| &t.rows).find(|r| r.iter().any(|z| z.starts_with("D-01 "))).unwrap();
     for soll in ["88,0000", "2,3110", "85,6890", "17,1378"] {
@@ -146,7 +154,8 @@ fn ifc_oeffnet_aufbau_und_platte() {
 #[test]
 fn agent_nennt_die_oeffnung_der_dachplatte() {
     let mut p = flach_auf_platte();
-    let auftrag = json!({"vorgang": "setzen", "einbau": {"id": "kuppel", "name": "Lichtkuppel 1", "art": "lichtkuppel",
+    // Einen neuen Einbau meldet der Agent mit „neu“, die Kennung vergibt das Programm.
+    let auftrag = json!({"vorgang": "setzen", "einbau": {"id": "neu", "name": "Lichtkuppel 1", "art": "lichtkuppel",
         "dach": "flach", "ort": {"x": 6, "y": 4}, "breite": 1.2, "laenge": 1.2, "hoehe": 0.3}})
     .to_string();
     let v = (FACHAUFTRAG.vorschau)(&p, &auftrag).unwrap();

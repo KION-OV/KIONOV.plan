@@ -209,6 +209,8 @@ fn einbauten_und_zug_oeffnen_dieselbe_dachplatte() {
     assert_eq!(platte::loecher(&p.book).len(), 3);
     assert_eq!(platte::ringe(&p.book).len(), 4);
     assert!((platte::abzug(&p.book) - 2.541_360).abs() < 1e-6);
+    // Beton für die Baukosten: (88 − 2,541360) · 0,2.
+    assert!((flach::beton(&p) - 17.091_728).abs() < 1e-6);
     let stand = crate::dacheinbau::auswerten(&p.book);
     assert!(stand.len() == 4 && stand.iter().all(|s| s.gueltig() && s.gefuehrt == s.platte.is_none()));
 }

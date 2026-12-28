@@ -87,7 +87,8 @@ Musterhaus mit einem Geschoss. Die Dachplatte liegt auf den Wandachsen und misst
 | Dachausstieg 700 × 1200 mm bei 3 / 4 | 0,84 / 1,00019998 | 0,839832 m² |
 | Lüfter Ø 200 mm bei 9 / 4 | π · 0,01 | 0,031416 m² |
 | Dachplatte netto | 88 − 2,310960 | 85,68904 m² |
-| Beton | 85,68904 · 0,2 | 17,13781 m³ |
+| Beton, auch in den mitlaufenden Mengen der Baukosten | 85,68904 · 0,2 | 17,13781 m³ |
+| Beton mit einem Schornstein, Öffnung 0,48 × 0,48 m | (88 − 2,310960 − 0,2304) · 0,2 | 17,09173 m³ |
 | Schnitt bei y = 4 | Kanten der drei Öffnungen, Lüfter 2 · 0,1 · 1,00574 · cos 7,5° breit | x = 0 bis 2,65, 3,35 bis 5,4, 6,6 bis 8,9003, 9,0997 bis 12 m |
 
 ### Gefälledämmung

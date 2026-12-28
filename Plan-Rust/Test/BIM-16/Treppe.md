@@ -38,6 +38,14 @@ Frei erfundenes Prüfhaus mit 3,00 m Geschosshöhe und 0,30 m Decke. Gerade Trep
 | Stufe 5 neben einer Wand ab x 4,00, davon 4 cm frei | 0,24 · 0,0421296 | 0,0101 m² |
 | Stufe 13 neben derselben Wand bis x 6,00, davon 12 cm frei | 0,24 · (0,13333 − 0,0625) | 0,017 m² |
 | Stufe 7 über einer 1,00 m hohen Brüstung | 0,24 · (0,6 · 0,16667 + 0,4 · 0,13333) | 0,0368 m² |
+| Sichtbares Ende des Laufs unter der Decke | 3,00 + (16 + 0,8) · 0,24 | x 7,032 |
+| U-Treppe, letzte Stufe über einer 2,70 m hohen Wand im Treppenauge | 0,28 · (15 · 0,1875 − 2,70) − 0,28 / 15 · 0,0125 / 2 | 0,0314 m² |
+| U-Treppe, dieselbe Wand 3,00 m hoch | 2,8125 < 3,00 | nichts sichtbar |
+
+Korrektur vom 29. Dezember 2026 nach dem ersten gemeinsamen Testlauf. Zwei Sollwerte waren falsch gerechnet:
+
+- **Ende des Laufs.** Bisher galt x 7,08, das Ende der letzten Stufe. Die Decke bei 2,70 m verdeckt aber deren letzte 0,2 Auftritte. Die Fläche von 0,0128 m² war schon mit 0,8 Auftritten gerechnet, nur das Ende nicht.
+- **U-Treppe.** Bisher galt der zweite Lauf hinter einer 2,70 m hohen Wand als ganz verdeckt. Seine letzte Stufe reicht bis 2,8125 m und steht in der Deckenöffnung. Der Streifen über der Wand bleibt deshalb sichtbar.
 
 ### Fachoperation
 
