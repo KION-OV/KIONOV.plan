@@ -18,6 +18,7 @@ mod ansicht;
 mod fachauftrag;
 mod fenster;
 mod koerper;
+pub(crate) mod platte;
 mod pruefung;
 #[cfg(test)]
 pub(crate) mod tests;

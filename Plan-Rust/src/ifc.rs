@@ -953,7 +953,7 @@ impl File {
         let loecher = if roof { vec![] } else { h.loecher(i) };
         let gross = platte::flaeche(&p.outline);
         let deducted = if roof {
-            0.
+            crate::dacheinbau::platte::abzug(book) // BIM-24
         } else {
             h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, &loecher) // BIM-16
         };
@@ -1019,6 +1019,7 @@ impl File {
         );
         if roof {
             self.group("roof", parent.obj, &[id]);
+            self.dachplattenloecher(book, m, Location { obj: id, place: at }, p.slab); // BIM-24
         } else {
             contained.push(id);
             self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16

@@ -254,6 +254,9 @@ pub(super) fn kennwerte(s: &Stand) -> Vec<String> {
     if s.gueltig() {
         out.push(format!("Öffnung in der Dachfläche {} m²", zahl(s.flaeche, 3)));
     }
+    if let Some(d) = &s.platte {
+        out.push(format!("Öffnung in der Dachplatte {} m², {} mm dick", zahl(d.flaeche, 3), komma(mm(d.oben - d.unten))));
+    }
     if let Some(o) = e.oeffnung {
         out.push(o.titel().into());
     }

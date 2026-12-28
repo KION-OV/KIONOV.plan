@@ -189,8 +189,8 @@ führt bis zum leeren Blatt.
    sich nur im Fenster anlegen. Deshalb endet das Gebäude beim Planpaket.
 4. **Dachgeräte:** Für ein Lüftungsgerät mit Aufstellfläche gibt es keine
    Fachoperation. Als Technik stehen Photovoltaik und Lüfter auf dem Dach.
-5. **Dachplatte:** Zu prüfen ist, ob Dachausstieg und Lüfter auch die Dachplatte
-   öffnen. Die Fachoperation beschreibt nur die Öffnung im Dachaufbau.
+5. **Dachplatte:** Dachausstieg und Lüfter öffnen seit dem 28. Dezember 2026
+   auch die Dachplatte, siehe [BIM-24](../BIM-24/Dacheinbau.md).
 6. **Aufzug:** Reduzierte Grube und Schachtkopf brauchen Angaben des Herstellers.
 7. **Entwässerung:** Regenspende, Abflussleistung, Leitungen und Fallrohre sind
    nicht angegeben.

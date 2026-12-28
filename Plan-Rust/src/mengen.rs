@@ -574,7 +574,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
             &[],
-            0.,
+            crate::dacheinbau::platte::abzug(book), // BIM-24
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
@@ -1085,8 +1085,9 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
         }
     }
     // Die Dachplatte steht einmal in der Mengenliste und hat kein Treppenloch.
+    // BIM-24: Dacheinbauten öffnen sie.
     if let (2, Some(h)) = (tab, house) {
-        let area = platte::flaeche(&h.roof.outline);
+        let area = platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(book);
         slab_area += area;
         slab_volume += area * h.roof.slab;
     }

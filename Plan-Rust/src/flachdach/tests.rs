@@ -435,6 +435,46 @@ fn projekte_mit_und_ohne_gefaelle() {
     assert_eq!(p.book.flachdach.daecher.len(), 1);
 }
 
+/// BIM-24: Eine Lichtkuppel, im Grundriss 1,2 × 1,2 m bei 8 / 3, unterbricht die
+/// Dämmung. Das Gefälle steigt dort nur nach Osten, die Dicke in der Mitte ist
+/// 0,08 + 0,02 · 3 = 0,14 m.
+/// Grund 60 − 1,44 = 58,56 m², V = 8,16 − 1,44 · 0,14 = 7,9584 m³.
+#[test]
+fn dacheinbau_unterbricht_die_gefaelledaemmung() {
+    let voll = buch(rechteck(10., 6., &[(5., 3.)]), angabe(2., 80., vec![]));
+    let w = 1.0004_f64.sqrt();
+    let b = crate::dacheinbau::tests::lichtkuppel_in(&voll, "dach-f", pt(8., 3.), 1.2, 1.2 * w);
+    let e = auswerten(&b, &b.flachdach.daecher[0]).unwrap();
+    near(e.netto.grund, 58.56, 1e-9);
+    near(e.netto.volumen, 7.9584, 1e-9);
+    near(e.netto.mittlere(), 7.9584 / 58.56, 1e-12);
+    near(e.netto.geneigt, 58.56 * w, 1e-9);
+    // Der Gefälleplan selbst bleibt gleich.
+    near(e.stand.keil.volumen, 8.16, 1e-9);
+
+    let zeilen = mengenzeilen(&b, &b.meta);
+    near(zeilen[0].flaeche, 58.56, 1e-9);
+    near(zeilen[1].dicke * zeilen[1].flaeche, 7.9584, 1e-9);
+    near(zeilen[2].flaeche, 58.56 * w, 1e-9);
+
+    // Schnitt durch die Kuppel: 10 − 1,2 m, keine Lage läuft durch.
+    let s = schnitt(&b, pt(-1., 3.), pt(11., 3.));
+    near(s.koerper.iter().map(|l| l.x1 - l.x0).sum(), 8.8, 1e-9);
+    assert!(s.koerper.iter().chain(&s.lagen).all(|l| l.x1 < 8.4 + 1e-9 || l.x0 > 9.6 - 1e-9));
+
+    // Der Körper mit den Laibungen umschließt genau die Schichten:
+    // 58,56 · (0,005 + 0,010) + 7,9584 = 8,8368 m³.
+    let d = &daecher(&b)[0];
+    let inhalt: f64 = flaechennetz(&b, d, 0.)
+        .iter()
+        .map(|f| {
+            let [p, q, r] = f.points.map(|(p, z)| [p.x, p.y, z]);
+            (p[0] * (q[1] * r[2] - q[2] * r[1]) + p[1] * (q[2] * r[0] - q[0] * r[2]) + p[2] * (q[0] * r[1] - q[1] * r[0])) / 6.
+        })
+        .sum();
+    near(inhalt, 58.56 * 0.015 + 7.9584, 1e-6);
+}
+
 /// 3D, Schnitt, Mengen und Bericht zeigen dieselbe Dämmung.
 #[test]
 fn raum_schnitt_mengen_und_bericht() {

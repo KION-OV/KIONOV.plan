@@ -1613,6 +1613,8 @@ fn stack(
         spans.push(cut);
     }
     let roof = crate::platte::strecken(&house.roof.outline, p.a, p.b);
+    // BIM-24: Lichtkuppel, Ausstieg und Lüfter öffnen auch die Dachplatte.
+    let roof = crate::dacheinbau::platte::strecken(book, roof, p.a, p.b);
     let extra = book.volumes.sections(book, p.a, p.b);
     for s in &extra {
         extents(s.x0, s.x1);

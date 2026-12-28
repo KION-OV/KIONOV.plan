@@ -1061,9 +1061,9 @@ fn storey_scene(
     if cap && !single {
         let count = house.levels.len();
         let height = (house.z(count - 1) + last.clear) as f32 + gap * count as f32;
-        result
-            .decks
-            .push(Deck::new(&house.roof, origin, height, false, true, &[]));
+        let mut deck = Deck::new(&house.roof, origin, height, false, true, &[]);
+        deck.oeffnen(&house.roof, origin, &[], &crate::dacheinbau::platte::ringe(book)); // BIM-24
+        result.decks.push(deck);
     }
     result
 }

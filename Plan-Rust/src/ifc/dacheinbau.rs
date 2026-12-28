@@ -15,6 +15,22 @@ pub(super) fn huelle(book: &Book, v: &Body) -> Body {
 }
 
 impl File {
+    /// Öffnungen der Einbauten in der Dachplatte `host` des Gebäudes.
+    pub(super) fn dachplattenloecher(&mut self, book: &Book, m: &Meta, host: Location, dicke: f64) {
+        // So weit reicht der Öffnungskörper über beide Plattenseiten hinaus.
+        const UEBER: f64 = 0.01;
+        for l in crate::dacheinbau::platte::loecher(book) {
+            let at = self.place(host.place, 0., 0., -UEBER, None);
+            let profil = self.profile(&l.ring, &[]);
+            let shape = self.prism(profil, dicke + 2. * UEBER, Farbe::Oeffnung.zahl());
+            let key = format!("roofslab-cut/{}", l.id);
+            let name = format!("{} {}", tr(m, ["Öffnung", "Apertura", "Opening", "Ouverture"]), l.name);
+            let tag = format!("P-{}", l.id);
+            let cut = self.root("OPENINGELEMENT", &key, &name, &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)));
+            self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
+            self.properties(cut, &key, &tag, &[("Area", area(l.flaeche))]);
+        }
+    }
     /// Öffnungen und Einbauten zur Dachfläche `v`, deren IFC-Objekt `dach` ist.
     pub(super) fn dacheinbauten(
         &mut self,

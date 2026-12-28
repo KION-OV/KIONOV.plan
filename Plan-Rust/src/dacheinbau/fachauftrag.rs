@@ -235,6 +235,10 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         let titel = format!("{} · Öffnungen in der Dachfläche", d.name);
         ergebnis(&mut v, &titel, (vorher, Some(abzug(&w.book, &d.id))), "m²");
     }
+    let platte = [&p.book, &w.book].map(platte::abzug);
+    if platte != [0.; 2] {
+        ergebnis(&mut v, "Dachplatte · Öffnungen unter Dacheinbauten", (Some(platte[0]), Some(platte[1])), "m²");
+    }
     let offen = offenes(&w.ergebnis);
     v.unsicher.extend(offen.iter().take(EINZELN).map(|t| format!("Noch offen: {t}")));
     if offen.len() > EINZELN {

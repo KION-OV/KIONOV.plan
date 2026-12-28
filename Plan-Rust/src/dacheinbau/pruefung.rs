@@ -103,6 +103,8 @@ pub(crate) struct Stand {
     pub umriss: Vec<Pt>,
     /// Öffnungsfläche in der Dachebene.
     pub flaeche: f64,
+    /// Durchbruch in der Dachplatte darunter, wenn der Aufbau darauf liegt.
+    pub platte: Option<platte::Durchbruch>,
     /// Warum der Einbau nicht passt. Leer, wenn er gültig ist.
     pub gruende: Vec<String>,
     /// Der Größe nach.
@@ -138,6 +140,7 @@ impl Stand {
             dicke: 0.,
             umriss: Vec::new(),
             flaeche: 0.,
+            platte: None,
             gruende: Vec::new(),
             abstaende: Vec::new(),
             offen,
@@ -368,13 +371,9 @@ pub(crate) fn auswerten(b: &Book) -> Vec<Stand> {
     let mut out: Vec<Stand> = Vec::new();
     for d in daecher(b) {
         let ebene = wand::ebene_von(b, d);
-        let platte = b.house.as_ref().is_some_and(|h| ebene == Some(h.levels.len() - 1) && h.roof.depth() > 0.);
         for mut s in pruefen(d, liste) {
             s.ebene = ebene;
-            // Auf einem Flachdach liegt der Dachaufbau auf der Dachplatte.
-            if platte && s.neigung <= FLACH_BIS {
-                s.offen.push("Öffnung in der Dachplatte unter dem Aufbau".into());
-            }
+            s.platte = platte::unter(b, &s);
             out.push(s);
         }
     }

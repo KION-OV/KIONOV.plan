@@ -13,6 +13,7 @@ use eframe::egui::Context;
 
 mod agent;
 mod bedienung;
+pub(crate) mod platte;
 
 fn pt(x: f64, y: f64) -> Pt {
     Pt::new(x, y)
@@ -657,7 +658,9 @@ fn ifc_pruefdateien_schreiben() {
     let mut flach = mit_dach(flachdach());
     let ausstieg = Einbau { id: "ausstieg".into(), art: Art::Dachausstieg, ..kuppel(3., 4.) };
     flach.dacheinbau_setzen(&[kuppel(6., 4.), ausstieg].map(setzen)).unwrap();
-    for (name, p) in [("Satteldach", &sattel), ("Flachdach", &flach)] {
+    let mut auf_platte = platte::flach_auf_platte();
+    auf_platte.dacheinbau_setzen(&platte::drei()).unwrap();
+    for (name, p) in [("Satteldach", &sattel), ("Flachdach", &flach), ("Plattendach", &auf_platte)] {
         for s in Schema::ALLE {
             let (text, _) = crate::ifc_check::checked_schema(&p.doc, &p.book, &p.book.meta, s).unwrap();
             std::fs::write(ziel.join(format!("{name}-{}.ifc", s.kennung())), text).unwrap();
