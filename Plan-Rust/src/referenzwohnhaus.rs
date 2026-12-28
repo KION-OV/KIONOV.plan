@@ -11,20 +11,25 @@ use crate::{
         dach::{vorgabe, Aenderung, Dach, Dachtyp, Form, Kante},
         gruendung::serie::{Platte, Streifen},
     },
-    detail::{material::System, Spec},
+    detail::material::System,
     ebenen,
-    kern::{Doc, Item, Kind, Op, Pt},
-    oeffnung,
+    kern::Pt,
+    referenzgebaeude::*,
     stapel::{self, Mode, Request},
     treppe::{self, Stair},
 };
-use eframe::egui::Context;
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) const NAME: &str = "Referenzwohnhaus";
-type R<T> = Result<T, String>;
+pub(crate) const GEBAEUDE: Gebaeude = Gebaeude {
+    name: NAME,
+    hinweis: "Neubau und Umbau · mit Strg+Z bis zum leeren Blatt",
+    neubau: &NEUBAU,
+    umbau: &UMBAU,
+    start: EG,
+};
 
 const UG: usize = 0;
 const EG: usize = 1;
@@ -55,16 +60,6 @@ const ANBAU: [(Pt, Pt); 3] = [
 /// Neue Trennwand im Obergeschoss.
 const TRENNWAND: (Pt, Pt) = (Pt { x: 3., y: 0. }, Pt { x: 3., y: 3.5 });
 
-/// Ein Bauabschnitt. Er besteht aus einer oder mehreren Fachoperationen, von
-/// denen jede ein eigener Schritt im Verlauf ist.
-pub(crate) struct Abschnitt {
-    pub titel: &'static str,
-    tun: fn(&mut Plan) -> R<()>,
-}
-const fn ab(titel: &'static str, tun: fn(&mut Plan) -> R<()>) -> Abschnitt {
-    Abschnitt { titel, tun }
-}
-
 pub(crate) const NEUBAU: [Abschnitt; 9] = [
     ab("Erdgeschoss", erdgeschoss),
     ab("Öffnungen im Erdgeschoss", oeffnungen),
@@ -82,91 +77,6 @@ pub(crate) const UMBAU: [Abschnitt; 3] = [
     ab("Umbau im Obergeschoss", umbau_obergeschoss),
 ];
 
-// ---- Kleine Helfer über den Fachoperationen ----
-
-fn wand(p: &Plan, (a, b): (Pt, Pt)) -> R<u32> {
-    let gleich = |u: Pt, v: Pt| u.dist(v) < 1e-6;
-    p.doc
-        .items
-        .iter()
-        .find(|w| w.kind == Kind::Wall && (gleich(w.a, a) && gleich(w.b, b) || gleich(w.a, b) && gleich(w.b, a)))
-        .map(|w| w.id)
-        .ok_or_else(|| format!("Wand von {:.2} | {:.2} nach {:.2} | {:.2} fehlt.", a.x, a.y, b.x, b.y))
-}
-fn alle(p: &Plan, achsen: &[(Pt, Pt)]) -> R<Vec<u32>> {
-    achsen.iter().map(|w| wand(p, *w)).collect()
-}
-fn geschoss(p: &mut Plan, ix: usize) -> R<()> {
-    if p.switch_floor(ix) {
-        Ok(())
-    } else {
-        Err(p.notice.as_ref().map_or_else(|| "Geschoss fehlt.".into(), |n| n.0.clone()))
-    }
-}
-/// Zeichnet Wände wie das Wandwerkzeug, alle in einem Schritt.
-fn zeichnen(p: &mut Plan, hoehe: f64, waende: &[((Pt, Pt), f64)]) -> R<()> {
-    let ops: Vec<Op> = waende
-        .iter()
-        .map(|&((a, b), thick)| Op::Add {
-            item: Item { id: 0, kind: Kind::Wall, a, b, thick, height: hoehe, ..Item::default() },
-        })
-        .collect();
-    let d = crate::anschluss::apply(&p.doc, &ops, p.linked)?;
-    p.commit_drawing(d)
-}
-/// Setzt eine Öffnung mit der Mitte beim Punkt `ort` auf der Wandachse.
-fn oeffnen(p: &mut Plan, achse: (Pt, Pt), ort: Pt, bauart: &str) -> R<()> {
-    let id = wand(p, achse)?;
-    oeffnen_in(p, id, ort, bauart)
-}
-fn oeffnen_in(p: &mut Plan, id: u32, ort: Pt, bauart: &str) -> R<()> {
-    let w = p.doc.items.iter().find(|w| w.id == id).ok_or("Wand fehlt.")?;
-    oeffnung::Auftrag::Setzen {
-        wand: id,
-        mitte: w.a.dist(ort),
-        bauart: bauart.into(),
-        breite: None,
-        hoehe: None,
-        bruestung: None,
-        band: None,
-        richtung: None,
-        verschattung: None,
-    }
-    .ausfuehren(p)
-    .map(|_| ())
-}
-/// Tauscht die Öffnung bei `ort` gegen eine andere Bauart mit deren Maßen.
-fn ersetzen(p: &mut Plan, achse: (Pt, Pt), ort: Pt, bauart: &str) -> R<()> {
-    let host = wand(p, achse)?;
-    let id = p
-        .doc
-        .items
-        .iter()
-        .find(|i| i.host == host && i.kind.is_opening() && ((i.a + i.b) * 0.5).dist(ort) < 1e-3)
-        .map(|i| i.id)
-        .ok_or("Die Öffnung fehlt.")?;
-    oeffnung::Auftrag::Entfernen { id }.ausfuehren(p)?;
-    oeffnen(p, achse, ort, bauart)
-}
-
-// ---- Wandaufbauten in Millimetern von außen nach innen. ----
-
-fn aussenwand(schichten: [f32; 4], stoff: System) -> Spec {
-    let [aussen, daemmung, kern, innen] = schichten;
-    let mut s = Spec::for_wall(schichten.iter().sum());
-    (s.outside, s.insulation, s.core, s.inside) = (aussen, daemmung, kern, innen);
-    // Fensterrahmen in der Dämmebene, 15 mm vor der Tragschicht.
-    s.recess = (aussen + daemmung - 15.).min(s.total() - s.frame - 10.);
-    s.wood = stoff == System::Clt;
-    s.assign_material(stoff);
-    s
-}
-fn innenwand(putz: f32, kern: f32) -> Spec {
-    let mut s = Spec::default();
-    s.set_partition(true);
-    (s.outside, s.inside, s.core) = (putz, putz, kern);
-    s
-}
 fn innenwaende(p: &mut Plan, tragend: &[(Pt, Pt)], leicht: &[(Pt, Pt)]) -> R<()> {
     if !tragend.is_empty() {
         let ids = alle(p, tragend)?;
@@ -339,51 +249,4 @@ fn umbau_obergeschoss(p: &mut Plan) -> R<()> {
     oeffnen(p, TRENNWAND, Pt::new(3., 1.7), "tuer_innen")?;
     oeffnen(p, OST, Pt::new(10., 7.4), "fenster_dk")?;
     p.umbau_stand(false, "Umbau").map(|_| ())
-}
-
-// ---- Aufbau und Einstieg ----
-
-/// Führt Bauabschnitte aus. Bei einem Fehler nennt die Meldung den Abschnitt.
-pub(crate) fn ausfuehren(p: &mut Plan, abschnitte: &[Abschnitt]) -> R<()> {
-    for a in abschnitte {
-        (a.tun)(p).map_err(|e| format!("{NAME} · {}: {e}", a.titel))?;
-    }
-    Ok(())
-}
-/// Leeres Blatt mit den üblichen Grundtypen, unabhängig von der offenen Datei.
-pub(crate) fn leer() -> Box<Plan> {
-    let mut p = Box::new(Plan::new(&Context::default()));
-    p.entry.open = false;
-    p.replace(Doc::default(), NAME);
-    p.leer_typen();
-    p
-}
-/// Baut die ganze Serie auf einem eigenen Blatt auf. Die offene Datei bleibt
-/// dabei unberührt.
-pub(crate) fn bauen() -> R<Box<Plan>> {
-    let mut p = leer();
-    ausfuehren(&mut p, &NEUBAU)?;
-    ausfuehren(&mut p, &UMBAU)?;
-    geschoss(&mut p, EG)?;
-    Ok(p)
-}
-impl Plan {
-    /// Zeigt die Serie. Der Verlauf bleibt erhalten, damit sich das Haus mit
-    /// Strg+Z bis zum leeren Blatt zurückverfolgen lässt.
-    pub(crate) fn show_reference_house(&mut self, mut q: Box<Plan>) {
-        self.load_project(std::mem::take(&mut q.doc), std::mem::take(&mut q.book), NAME);
-        self.back = std::mem::take(&mut q.back);
-        self.revision = std::mem::take(&mut q.revision);
-        self.perspective = true;
-        self.bau.gap = 0.;
-        self.bau.cap = true;
-        self.ng.stamps = true;
-        self.ng.agenda = false;
-        self.view.pitch = 0.42;
-        self.view.yaw = 0.65;
-        self.note(
-            "Referenzwohnhaus · erfundenes Beispiel mit Neubau und Umbau. Strg+Z geht Schritt für Schritt bis zum leeren Blatt zurück.",
-            false,
-        );
-    }
 }

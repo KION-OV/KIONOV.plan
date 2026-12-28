@@ -222,7 +222,8 @@ pub(crate) enum Action {
     Example,
     Campus,
     Residence,
-    ReferenceHouse, // BIM-20
+    /// BIM-20 · Nummer in `referenzgebaeude::LISTE`.
+    Reference(usize),
     Hill,
     TerrainTools,
     Recovery,
@@ -1068,7 +1069,7 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Keller, Bestand, Anbau, Haustechnik und Satteldach"
     ),
     cmd!(
-        Action::ReferenceHouse,
+        Action::Reference(0),
         "Referenzwohnhaus",
         "",
         "cube",
@@ -1305,7 +1306,7 @@ impl Plan {
             Action::Hill => self.request_hill(),
             Action::TerrainTools => self.open_terrain_tools(),
             Action::Residence => self.request_residence(),
-            Action::ReferenceHouse => self.request_reference_house(),
+            Action::Reference(ix) => self.request_reference(ix),
             Action::Recovery => {
                 self.request_recovery();
             }
@@ -1807,11 +1808,6 @@ impl Plan {
                                     true,
                                 ),
                                 (
-                                    Action::ReferenceHouse,
-                                    "Neubau und Umbau · mit Strg+Z bis zum leeren Blatt",
-                                    true,
-                                ),
-                                (
                                     Action::Example,
                                     "Das Beispiel mit zwei Geschossen erkunden",
                                     true,
@@ -1837,6 +1833,9 @@ impl Plan {
                             };
                             let liste: Vec<_> = options
                                 .into_iter()
+                                .chain(crate::referenzgebaeude::LISTE.iter().enumerate().map(
+                                    |(ix, g)| (Action::Reference(ix), g.hinweis, true),
+                                ))
                                 .filter(|o| o.0 != Action::Recovery || o.2)
                                 .collect();
                             if flach {
@@ -2255,6 +2254,13 @@ mod tests {
             assert_ne!(d.plan.book.site,stock);
             assert!(d.plan.apply_step(false).unwrap());
             assert_eq!(d.plan.book.site,stock);
+        }
+    }
+    #[test]
+    fn jedes_referenzgebaeude_steht_in_der_befehlsliste() {
+        for (ix, g) in crate::referenzgebaeude::LISTE.iter().enumerate() {
+            let cmd = ACTIONS.iter().find(|c| c.action == Action::Reference(ix)).expect(g.name);
+            assert_eq!(cmd.title, g.name);
         }
     }
     #[test]

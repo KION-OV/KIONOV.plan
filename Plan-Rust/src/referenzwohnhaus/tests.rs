@@ -1,80 +1,16 @@
 use super::*;
 use crate::{
-    baukoerper::dach::{daecher as dachliste, innen},
-    detail,
+    baukoerper::dach::daecher as dachliste,
+    kern::{Doc, Item},
     modellkern,
     phasen::serie::{bilanz, umbauplaene, Zustand},
     platte, raeume,
+    referenzgebaeude::pruefung::{self, *},
 };
 use std::collections::BTreeMap;
 
 /// Vor dem ersten Lauf von Hand gerechnet. Siehe `Test/BIM-20`.
 const PRUEFBLATT: &str = include_str!("../../Test/BIM-20/Pruefblatt.csv");
-
-struct Soll {
-    kennung: &'static str,
-    groesse: &'static str,
-    wert: f64,
-    toleranz: f64,
-}
-fn pruefblatt() -> Vec<Soll> {
-    PRUEFBLATT
-        .lines()
-        .skip(1)
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| {
-            let f: Vec<&str> = l.split(';').collect();
-            assert_eq!(f.len(), 6, "{l}");
-            Soll {
-                kennung: f[0],
-                groesse: f[1],
-                wert: f[2].parse().expect(l),
-                toleranz: f[4].parse().expect(l),
-            }
-        })
-        .collect()
-}
-type Masse = BTreeMap<&'static str, f64>;
-
-fn plan(p: &Plan, ix: usize) -> &Doc {
-    p.book.house.as_ref().expect("Gebäude").doc(&p.doc, ix)
-}
-fn waende(d: &Doc, achsen: &[(Pt, Pt)]) -> Vec<Item> {
-    achsen
-        .iter()
-        .map(|(a, b)| {
-            d.items
-                .iter()
-                .find(|w| w.kind == Kind::Wall && w.a.dist(*a) < 1e-9 && w.b.dist(*b) < 1e-9)
-                .unwrap_or_else(|| panic!("Wand {a:?} bis {b:?}"))
-                .clone()
-        })
-        .collect()
-}
-/// Lichte Fläche des Raums um den Punkt.
-fn raum(d: &Doc, x: f64, y: f64) -> f64 {
-    raeume::erkennen(d)
-        .into_iter()
-        .filter(|r| r.innen && innen(&r.punkte, Pt::new(x, y)))
-        .map(|r| r.flaeche)
-        .reduce(f64::min)
-        .unwrap_or_else(|| panic!("Kein Raum bei {x} | {y}"))
-}
-fn oeffnungsflaeche(d: &Doc, w: &[Item]) -> f64 {
-    d.items
-        .iter()
-        .filter(|i| i.kind.is_opening() && w.iter().any(|w| w.id == i.host))
-        .map(|i| i.a.dist(i.b) * i.height)
-        .sum()
-}
-/// Nettovolumen aus dem Umbauregister.
-fn volumen(p: &Plan, ebene: usize, w: &[Item]) -> f64 {
-    bilanz(&p.doc, &p.book)
-        .iter()
-        .filter(|z| z.zustand == Zustand::Bestand && z.ebene == ebene && w.iter().any(|w| w.id == z.id))
-        .map(|z| z.volumen)
-        .sum()
-}
 
 fn bestand_messen(p: &Plan) -> Masse {
     let h = p.book.house.as_ref().expect("Gebäude");
@@ -179,7 +115,7 @@ fn umbau_messen(p: &Plan) -> Masse {
     ])
 }
 fn neubau() -> Box<Plan> {
-    let mut p = leer();
+    let mut p = leer(NAME);
     ausfuehren(&mut p, &NEUBAU).unwrap();
     p
 }
@@ -191,18 +127,7 @@ fn alle_pflichtmasse_stimmen_mit_dem_pruefblatt() {
     let mut ist = bestand_messen(&p);
     ausfuehren(&mut p, &UMBAU[1..]).unwrap();
     ist.extend(umbau_messen(&p));
-    let soll = pruefblatt();
-    let mut fehler = Vec::new();
-    println!("Kennung;Groesse;Soll;Modell;Abweichung");
-    for s in &soll {
-        let wert = ist.remove(s.kennung).unwrap_or_else(|| panic!("{} wird nicht gemessen", s.kennung));
-        println!("{};{};{};{:.6};{:.6}", s.kennung, s.groesse, s.wert, wert, wert - s.wert);
-        if (wert - s.wert).abs() > s.toleranz + 1e-9 {
-            fehler.push(format!("{} {}: Soll {}, Modell {wert:.6}", s.kennung, s.groesse, s.wert));
-        }
-    }
-    assert!(ist.is_empty(), "Ohne Sollwert gemessen: {ist:?}");
-    assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
+    vergleichen(PRUEFBLATT, ist);
 }
 
 #[test]
@@ -229,46 +154,18 @@ fn baustoffe_sind_gemischt_und_folgen_den_wandtypen() {
 
 #[test]
 fn jeder_schritt_laesst_sich_zuruecknehmen_und_wiederholen() {
-    let mut p = bauen().unwrap();
-    let n = p.back.len();
-    println!("{n} Schritte");
-    assert!((40..100).contains(&n), "{n} Schritte im Verlauf");
-    let ende = detail::encode(&p.doc, &p.book);
-    for i in 0..n {
-        assert!(p.apply_step(false).unwrap_or_else(|e| panic!("Rücknahme {i}: {e}")));
-    }
-    assert!(p.doc.items.is_empty() && p.book.house.is_none() && p.book.walls.is_empty());
-    assert!(p.book.volumes.bodies.is_empty() && dachliste(&p.book).is_empty() && p.book.phases.is_empty());
-    assert!(!p.apply_step(false).unwrap());
-    for i in 0..n {
-        assert!(p.apply_step(true).unwrap_or_else(|e| panic!("Wiederholung {i}: {e}")));
-    }
-    assert!(p.switch_floor(EG));
-    assert_eq!(detail::encode(&p.doc, &p.book), ende);
+    pruefung::verlauf(&GEBAEUDE);
 }
 
 #[test]
 fn speichern_und_oeffnen_erhalten_beide_bauzustaende() {
-    let p = bauen().unwrap();
-    let ordner = std::env::temp_dir().join(format!("kionov-bim20-{}", std::process::id()));
-    std::fs::create_dir_all(&ordner).unwrap();
-    let pfad = ordner.join("Referenzwohnhaus.kplan");
-    let r = modellkern::save(&pfad, &p.doc, &p.book, None).unwrap();
-    let (d, b, revision) = modellkern::load(&pfad).unwrap();
-    std::fs::remove_dir_all(&ordner).unwrap();
-    assert_eq!(r.revision, revision);
-    assert!((&d, &b) == (&p.doc, &p.book));
-    let mut q = leer();
-    q.load_project(d, b, NAME);
+    let (p, q) = pruefung::speichern(&GEBAEUDE);
     assert_eq!(umbau_messen(&q), umbau_messen(&p));
-    // Auch das Austauschformat trägt den ganzen Stand.
-    let (d, b) = detail::decode(detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
-    assert!((&d, &b) == (&p.doc, &p.book));
 }
 
 #[test]
 fn vom_leeren_blatt_bis_zu_den_umbauplaenen() {
-    let mut p = leer();
+    let mut p = leer(NAME);
     assert!(p.doc.items.is_empty() && p.book.house.is_none());
     for a in NEUBAU.iter().chain(&UMBAU) {
         let vorher = p.back.len();
@@ -291,25 +188,12 @@ fn vom_leeren_blatt_bis_zu_den_umbauplaenen() {
 
 #[test]
 fn zwei_laeufe_ergeben_dasselbe_haus() {
-    let (p, q) = (bauen().unwrap(), bauen().unwrap());
-    assert_eq!(p.back.len(), q.back.len());
-    for ix in [UG, EG, OG] {
-        assert_eq!(plan(&p, ix), plan(&q, ix));
-    }
-    assert_eq!(p.book.walls, q.book.walls);
-    assert_eq!(p.book.house.as_ref().unwrap().stairs, q.book.house.as_ref().unwrap().stairs);
+    pruefung::gleichlauf(&GEBAEUDE);
 }
 
 #[test]
 fn einstieg_oeffnet_das_haus_ungeaendert_mit_verlauf() {
-    let mut p = leer();
-    p.request_reference_house();
+    let p = pruefung::einstieg(0);
     assert_eq!(p.title, NAME);
-    assert!(!p.dirty() && p.perspective && !p.entry.open);
     assert_eq!(p.book.house.as_ref().unwrap().levels.len(), 3);
-    assert!(p.back.len() >= 40);
-    p.history(false);
-    assert!(p.dirty());
-    p.history(true);
-    assert!(!p.dirty());
 }

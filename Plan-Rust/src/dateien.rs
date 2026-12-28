@@ -100,13 +100,14 @@ impl Recovery {
         Ok((d, b, r.title, r.tasks))
     }
 }
+use crate::referenzgebaeude::LISTE; // BIM-20
 enum Next {
     Empty,
     Concept,
     Example,
     Campus,
     Residence,
-    Reference, // BIM-20
+    Reference(usize), // BIM-20
     Hill,
     Open(PathBuf),
     Recover(PathBuf),
@@ -121,7 +122,7 @@ impl Next {
             Next::Campus => "Büropark öffnen".into(),
             Next::Residence => "Wohnhaus mit Anbau öffnen".into(),
             Next::Hill => "Wohnhaus am Hang öffnen".into(),
-            Next::Reference => "Referenzwohnhaus öffnen".into(),
+            Next::Reference(ix) => format!("{} öffnen", LISTE[*ix].name),
             Next::Open(path) => format!("{} öffnen", name(path)),
             Next::Recover(_) => "Arbeitsstand wiederherstellen".into(),
             Next::Quit => "CAD NG schließen".into(),
@@ -429,8 +430,8 @@ impl Plan {
     pub(crate) fn request_hill(&mut self) {
         self.request(Next::Hill)
     }
-    pub(crate) fn request_reference_house(&mut self) {
-        self.request(Next::Reference)
+    pub(crate) fn request_reference(&mut self, ix: usize) {
+        self.request(Next::Reference(ix))
     }
     pub fn request_residence(&mut self) {
         self.request(Next::Residence)
@@ -495,7 +496,7 @@ impl Plan {
             Next::Campus => campus = Some(crate::messung::campus::example()?),
             Next::Hill => campus = Some(crate::gelaende::erdarbeit::hanghaus::project()?),
             Next::Residence => campus = Some(crate::baukoerper::giebelprobe::demo()?),
-            Next::Reference => serie = Some(crate::referenzwohnhaus::bauen()?),
+            Next::Reference(ix) => serie = Some(crate::referenzgebaeude::bauen(&LISTE[*ix])?),
             Next::Open(path) => {
                 if path
                     .extension()
@@ -553,7 +554,7 @@ impl Plan {
                 let (d, b) = campus.unwrap();
                 self.show_residence(d, b);
             }
-            Next::Reference => self.show_reference_house(serie.unwrap()),
+            Next::Reference(ix) => self.show_reference(&LISTE[ix], serie.unwrap()),
             Next::Example => {
                 self.sample_workshop();
                 // UX-05: Beispielwände folgen Grundtypen statt „Ohne Typ“.

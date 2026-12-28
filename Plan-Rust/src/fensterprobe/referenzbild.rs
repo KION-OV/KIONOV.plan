@@ -6,7 +6,8 @@ use crate::{
     einstieg::Action,
     kern::Pt,
     querschnitt::Axis,
-    referenzwohnhaus::{bauen, NAME},
+    referenzgebaeude::bauen,
+    referenzwohnhaus::{GEBAEUDE, NAME},
 };
 
 pub(super) const NAMEN: [&str; 9] = [
@@ -30,8 +31,8 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     }
     p.entry.open = false;
     if ix == 1 || p.title != NAME {
-        let q = bauen().expect("Referenzwohnhaus");
-        p.show_reference_house(q);
+        let q = bauen(&GEBAEUDE).expect(NAME);
+        p.show_reference(&GEBAEUDE, q);
     }
     p.phases.open = false;
     p.section.open = false;
