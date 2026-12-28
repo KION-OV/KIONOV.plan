@@ -144,13 +144,13 @@ fn halle_anlegen_und_rahmenabstand_aendern() {
     assert_eq!((a.achsen.lagen().len(), a.laenge(), a.breite), (6, 30., 15.));
     assert_eq!((t.p.book.tragwerk.stuetzen.len(), t.p.book.tragwerk.traeger.len()), (16, 6));
     t.finden("Keine offenen Punkte");
-    t.finden("Rahmen 6 Rahmen im Abstand von 6,00 m");
+    t.finden("Aufteilung 6 Rahmen im Abstand von 6,00 m");
 
     t.klick("Ändern …");
     t.schreiben("Rahmenabstand in m", "5");
     t.klick("Übernehmen");
     nah(t.bauteile().hallen[&1].angabe.laenge(), 25.);
-    t.finden("Rahmen 6 Rahmen im Abstand von 5,00 m");
+    t.finden("Aufteilung 6 Rahmen im Abstand von 5,00 m");
     // Strg+Z nimmt genau diesen Schritt zurück.
     t.taste(Key::Z, STRG);
     assert!(t.p.halle.open);

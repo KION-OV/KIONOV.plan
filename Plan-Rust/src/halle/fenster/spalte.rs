@@ -125,7 +125,7 @@ pub(in crate::halle) fn werte(b: &Book, x: Bauteil) -> Vec<(&'static str, String
             let Some(a) = b.hallenbau.hallen.get(&id).map(|h| &h.angabe) else { return out };
             out.push(("Geschoss", befund::geschoss(b, a.ebene)));
             out.push(("Achsmaß", format!("{} × {} m", zahl(a.laenge(), 2), zahl(a.breite, 2))));
-            out.push(("Rahmen", a.achsen.text()));
+            out.push(("Aufteilung", a.achsen.text()));
             out.push(("Stütze", format!("{} m · {}", zahl(a.hoehe, 2), a.stuetze.text())));
             out.push(("Binder", a.binder.text()));
             let Ok(f) = huelle::flaechen(a) else { return out };
