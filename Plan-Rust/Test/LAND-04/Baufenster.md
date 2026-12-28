@@ -8,7 +8,7 @@
 
 ## Bedienung
 
-1. Unter **Standort → Kataster** die Flurstücke wählen und den Reiter **Baufenster** öffnen. Das Baugrundstück folgt der Auswahl oder wird festgehalten.
+1. Unter **Standort → Kataster und OSM** die Flurstücke wählen und den Reiter **Baufenster** öffnen. Das Baugrundstück folgt der Auswahl oder wird festgehalten.
 2. Auflagen eintragen. Ein Wert braucht Fundstelle, Ausgabe und ein gewähltes Regelprofil, ein gezeichneter Verlauf ein Dokument mit Stand.
 3. Hauslage wählen. Zur Wahl stehen das gezeichnete Gebäude und die Varianten der Standortstudie. Die Liste nennt Ist, Soll und Urteil.
 4. **Schnitt an der Grenze** zeigt die engste Stelle mit Gelände, Haus, gefordertem Abstand, Abstandsfläche und Nachbargebäude.

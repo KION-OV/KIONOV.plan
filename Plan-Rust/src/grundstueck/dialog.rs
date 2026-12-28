@@ -660,21 +660,19 @@ impl Ansicht {
                         self.punkte.push(fang.unwrap_or(w));
                     }
                     Werkzeug::Waehlen => {
-                        {
-                            let treffer = stand
-                                .iter()
-                                .map(|p| &p.flurstueck)
-                                .filter(|f| innen_punkt(w, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(w, h)))
-                                .min_by(|a, b| a.flaeche().total_cmp(&b.flaeche()));
-                            if let Some(f) = treffer {
-                                let mut a = g.auswahl.clone();
-                                if a.contains(&f.kennung) {
-                                    a.retain(|x| x != &f.kennung);
-                                } else {
-                                    a.push(f.kennung.clone());
-                                }
-                                self.schritt(Schritt::Waehlen(a));
+                        let treffer = stand
+                            .iter()
+                            .map(|p| &p.flurstueck)
+                            .filter(|f| innen_punkt(w, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(w, h)))
+                            .min_by(|a, b| a.flaeche().total_cmp(&b.flaeche()));
+                        if let Some(f) = treffer {
+                            let mut a = g.auswahl.clone();
+                            if a.contains(&f.kennung) {
+                                a.retain(|x| x != &f.kennung);
+                            } else {
+                                a.push(f.kennung.clone());
                             }
+                            self.schritt(Schritt::Waehlen(a));
                         }
                     }
                 }

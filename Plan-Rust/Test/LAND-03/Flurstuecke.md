@@ -6,7 +6,7 @@
 
 ## Bedienung
 
-Unter **Standort → Kataster** gibt es die Reiter **Kataster und Kontext**, **Flurstücke**, **Umgebung** und **Baufenster**. **Übernehmen** schreibt alle Änderungen als einen Schritt, Strg+Z nimmt ihn zurück.
+Unter **Standort → Kataster und OSM** gibt es die Reiter **Kataster und Kontext**, **Flurstücke**, **Umgebung** und **Baufenster**. **Übernehmen** schreibt alle Änderungen als einen Schritt, Strg+Z nimmt ihn zurück.
 
 | Aufgabe | Ablauf | Grenze |
 | --- | --- | --- |
