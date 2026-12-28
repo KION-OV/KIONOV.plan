@@ -251,10 +251,11 @@ fn lichtband_nach_handrechnung() {
     near(g.flaeche, 5.76, "L1");
     near(g.glas, 4.86, "L2");
     near(g.rahmen, 0.9, "L3");
-    // Ein Flachdach mit Gefälle ist etwas größer als sein Grundriss.
+    // Das Dach hat 2 % Gefälle, seine Fläche gilt in der Dachebene.
     let d = &crate::baukoerper::dach::daecher(&p.book)[0];
     let netto: f64 = p.book.volumes.bodies.iter().filter(|v| d.flaechen.contains(&v.id)).map(|v| v.net()).sum();
-    near(netto * s.neigung.to_radians().cos() + 5.76 * (1. - s.neigung.to_radians().cos()), 74.24, "L4");
+    near(s.neigung.to_radians().tan(), 0.02, "Gefälle");
+    near(netto, 74.255998, "L5");
 }
 
 #[test]
@@ -380,6 +381,26 @@ fn wand_verschieben_fuehrt_dach_und_platte_nach() {
     p.try_commit_all(d, book, false).unwrap();
     assert!(p.book.vorbauten.wintergaerten.is_empty() && platte(&p).is_none());
     assert_eq!(p.book.vorbauten.vordaecher.len(), 1);
+    assert_eq!(p.book.rooms.pending(), 0, "Der Raum wartet nicht auf eine Zuordnung");
+}
+
+/// Der Raum heißt wie sein Wintergarten, bis ihn jemand anders benennt.
+#[test]
+fn raumname_folgt_dem_wintergarten() {
+    let mut p = abnahme();
+    assert_eq!(p.book.rooms.pending(), 0);
+    let key = zone(&p, "Wintergarten Süd").key;
+    fn umbenennen(p: &mut Plan, name: &str) {
+        let a = p.book.vorbauten.wintergaerten[0].angabe(&p.doc, &p.book).unwrap();
+        p.vorbau_setzen(&[garten(Wintergartenangabe { name: name.into(), ..a })]).unwrap();
+    }
+    umbenennen(&mut p, "Gartenzimmer");
+    assert_eq!(zone(&p, "Gartenzimmer").key, key);
+    use crate::raumdaten::auftrag::{Angabe, Auftrag, Bezug};
+    let eigener = Angabe { name: Some("Atelier".into()), ..Angabe::neu(0, Bezug::Schluessel(key.clone())) };
+    Auftrag::Benennen { raeume: vec![eigener] }.ausfuehren(&mut p).unwrap();
+    umbenennen(&mut p, "Glashaus");
+    assert_eq!(zone(&p, "Atelier").key, key);
 }
 
 #[test]
@@ -438,6 +459,7 @@ fn was_nicht_passt_wird_mit_abhilfe_abgelehnt() {
         garten(Wintergartenangabe { anschluss: 2.1, ..w.clone() }),
         garten(Wintergartenangabe { breite: 12., ..w.clone() }),
         garten(Wintergartenangabe { seite: w.seite.andere(), ..w.clone() }),
+        vor(Vordach { seite: v.seite.andere(), ..v.clone() }),
         Vorgang::Entfernen { id: "fehlt".into() },
     ];
     let vorher = (p.doc.clone(), p.book.clone());
@@ -501,16 +523,32 @@ fn grundriss_schnitt_ansicht_und_3d_zeigen_dieselben_masse() {
     let s = stand(&p, "garten-1");
     // Schnitt in der Mitte von Norden nach Süden trifft beide Dächer.
     let figuren = schnitt(&p.doc, &p.book, pt(5.3, -2.), pt(5.3, 12.));
-    let rand = |k: usize, f: fn(f64, f64) -> f64| figuren.iter().flat_map(|q| &q.0).map(|q| q[k]).reduce(f).unwrap();
-    near(rand(0, f64::min), 2. - 1.2, "Vorderkante Vordach");
-    assert!(rand(0, f64::max) <= 2. + 11. + TOL);
-    // 3D: Alle Punkte liegen im Umriss und das Glasdach beginnt am Anschluss.
     let boden = p.book.house.as_ref().unwrap().z(0);
+    // Die tiefste Kante eines Dachs ist seine Unterkante vorn. Rinne und
+    // Fallrohr sind aus Metall und hängen tiefer.
+    let vorn = |von: f64, bis: f64| {
+        let dach = figuren.iter().filter(|q| q.1 != Farbe::Metall.zahl()).flat_map(|q| &q.0);
+        let dach = dach.filter(|q| q[0] > von && q[0] < bis).copied();
+        dach.min_by(|a, b| a[1].total_cmp(&b[1])).unwrap()
+    };
+    let (v, g) = (vorn(0., 3.), vorn(9., 14.));
+    near(v[0], 2. - 1.2, "Vorderkante Vordach");
+    near(v[1] - boden, 2.295014, "V6 im Schnitt");
+    near(g[0], 2. + 11., "Vorderkante Wintergarten");
+    near(g[1] - boden, 2.2, "Traufe im Schnitt");
+    // Die Rinne ist 10 cm tief und hängt vor der Vorderkante.
+    let rinne = figuren.iter().flat_map(|q| &q.0).map(|q| q[0]).reduce(f64::min).unwrap();
+    near(rinne, 2. - 1.2 - 0.1, "Rinne im Schnitt");
+    // 3D: dieselben Kanten, und das Glasdach beginnt am Anschluss.
     let mut punkte = Vec::new();
     flaechen(&p.doc, &p.book, 0., None, true, |t, _| punkte.extend(t));
     let am_haus = punkte.iter().filter(|q| q.0.y > 7.99 && (q.0.y - 8.).abs() < 1e-6).map(|q| q.1);
-    near(am_haus.fold(f64::INFINITY, f64::min) - boden, 2.65, "Anschluss in 3D");
-    assert!(punkte.iter().all(|q| q.0.y < 11. + TOL && q.0.y > -1.2 - TOL));
+    near(am_haus.fold(f64::NEG_INFINITY, f64::max) - boden, 2.65, "Anschluss in 3D");
+    let y = |f: fn(f64, f64) -> f64| punkte.iter().map(|q| q.0.y).reduce(f).unwrap();
+    near(y(f64::min), -1.2 - 0.1, "Rinne in 3D");
+    // Die 10 cm hohen Profile stehen senkrecht zum Glas. Oben ragen sie um
+    // 0,10 · 0,45 / 3,033562 weiter vor als unten.
+    near(y(f64::max), 11. + 0.1 * 0.45 / 3.033562, "Vorderkante in 3D");
     // Ohne Deckel bleibt nur das Vordach stehen.
     let mut offen = Vec::new();
     flaechen(&p.doc, &p.book, 0., None, false, |t, _| offen.extend(t));

@@ -8,7 +8,6 @@ use super::*;
 use crate::app::Plan;
 use crate::baukoerper::{Body, Kind as Koerperart};
 use crate::oeffnung::{Ausstattung, Fluegel, Fluegelart, Rahmen, Richtung, Seite};
-use crate::raumdaten::auftrag::{Angabe, Auftrag, Bezug};
 use crate::stuetze::{Bezug as Hoehenbezug, Hoehen, Kante, Stuetze};
 
 /// Fenster enden so weit vor der Hauswand und vor der nächsten Wandinnenseite.
@@ -195,6 +194,20 @@ fn frei(book: &Book, id: &str, vordach: bool) -> R<()> {
     Ok(())
 }
 
+/// Liegt der Punkt in einem Raum, der schon ohne die eigenen Wände besteht?
+fn im_raum(doc: &Doc, book: &Book, ebene: usize, eigene: &[u32], p: Pt) -> bool {
+    let mut d = grundriss(doc, book, ebene).clone();
+    d.items.retain(|i| i.kind == Kind::Wall && !eigene.contains(&i.id));
+    crate::raeume::erkennen(&d).iter().any(|r| crate::baukoerper::dach::innen(&r.achsen, p))
+}
+/// Vorbauten stehen an der Außenseite.
+fn aussen_pruefen(doc: &Doc, book: &Book, f: &Flucht, eigene: &[u32], p: Pt, name: &str) -> R<()> {
+    if im_raum(doc, book, f.ebene, eigene, p) {
+        return Err(format!("{name} · Auf dieser Seite der Wand liegt ein Raum. Die Außenseite der Wand wählen."));
+    }
+    Ok(())
+}
+
 // ---- Vordach ----
 
 fn vordach_setzen(doc: &Doc, book: &mut Book, neu: &Vordach) -> R<String> {
@@ -202,6 +215,10 @@ fn vordach_setzen(doc: &Doc, book: &mut Book, neu: &Vordach) -> R<String> {
     frei(book, &neu.id, true)?;
     let mut neu = neu.clone();
     neu.name = neu.name.trim().into();
+    // Eine fehlende Wand meldet die Auswertung.
+    if let Some(f) = Flucht::neu(doc, book, neu.wand, neu.seite) {
+        aussen_pruefen(doc, book, &f, &[], f.punkt(neu.mitte, neu.ausladung * 0.5), &neu.name)?;
+    }
     // Welche Stützen dazugehören, weiß nur das Programm.
     let bisher = book.vorbauten.vordach(&neu.id).map_or(Vec::new(), |v| v.tragart.stuetzen().to_vec());
     if let Tragart::Stuetzen { ids, .. } = &mut neu.tragart {
@@ -310,7 +327,8 @@ fn wintergarten_setzen(doc: &mut Doc, book: &mut Book, a: &Wintergartenangabe) -
     if alt.as_ref().is_some_and(|w| w.waende.contains(&a.wand)) {
         return Err(format!("{name} · Ein Wintergarten kann nicht an seiner eigenen Wand stehen."));
     }
-    let vorher = (doc.clone(), book.clone());
+    let eigene: &[u32] = alt.as_ref().map_or(&[], |w| &w.waende);
+    aussen_pruefen(doc, book, &f, eigene, f.punkt(a.mitte, a.tiefe * 0.5), &name)?;
     let achsen = a.achsen(&f).map(|w| w.map(|[s, t]| f.punkt(s, t)));
     let (waende, platte) = match &alt {
         Some(w) => {
@@ -333,22 +351,10 @@ fn wintergarten_setzen(doc: &mut Doc, book: &mut Book, a: &Wintergartenangabe) -
             "angebaut"
         }
     };
-    // Der Raum entsteht aus den Wänden. Nur sein Name kommt von hier.
-    crate::identitaet::reconcile(&vorher.0, &vorher.1, doc, book);
-    let umbenannt = alt.as_ref().map(|w| w.name.clone());
-    let r = raum(doc, book, &neu)
-        .ok_or_else(|| format!("{name} · Wände und Hauswand schließen keinen Raum ein. Lage an der Wand prüfen."))?;
-    let folgt = match &umbenannt {
-        None => true,
-        Some(n) => *n != name && r.name == *n,
-    };
-    if folgt {
-        let angabe = Angabe {
-            name: Some(name.clone()),
-            nutzung: umbenannt.is_none().then(|| "Wintergarten".into()),
-            ..Angabe::neu(f.ebene, Bezug::Punkt(r.mitte))
-        };
-        book.rooms = Auftrag::Benennen { raeume: vec![angabe] }.anwenden(doc, book)?.0;
+    // Der Raum entsteht aus den Wänden. Seinen Namen erhält er bei der
+    // Übernahme, erst dann stehen die Kennungen der neuen Wände fest.
+    if raum(doc, book, &neu).is_none() {
+        return Err(format!("{name} · Wände und Hauswand schließen keinen Raum ein. Lage an der Wand prüfen."));
     }
     Ok(format!("{name} {text}"))
 }

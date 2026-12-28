@@ -44,6 +44,7 @@ wintergarten(5.00)
 print("Lichtband 1,20 x 4,80 m")
 zeile("Dach, Glas, Rahmen, Sprossen, Behang", *feld(1.20, 4.80, 1, 4, 0.06, 0.06))
 zeile("Flachdach 10 x 8 m netto", 10 * 8 - 1.20 * 4.80)
+zeile("Dasselbe in der Dachebene bei 2 % Gefaelle", 10 * 8 * sqrt(1 + 0.02**2) - 1.20 * 4.80)
 
 print("\nVerglasung der Waende: Stock 7 cm, Fuge 1 cm seitlich und oben, Pfosten 7 cm")
 def wand(b, t=3.00, tr=2.20):

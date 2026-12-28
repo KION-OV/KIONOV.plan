@@ -10,8 +10,10 @@ fn projekt() -> Box<Plan> {
     p.vorbau_setzen(&[v]).unwrap();
     p
 }
-fn merkmal(p: &Plan) -> (Vorbauten, Doc) {
-    (p.book.vorbauten.clone(), p.doc.clone())
+/// Ohne die Zeichnung, denn der Prüfablauf zeichnet zwischendurch selbst
+/// weiter. Dass sie nach der Rücknahme gleich ist, prüft er über die Revision.
+fn merkmal(p: &Plan) -> Vorbauten {
+    p.book.vorbauten.clone()
 }
 fn quelle() -> Value {
     json!({"quelle": "Synthetischer Auftrag", "stand": "2026-12-28"})

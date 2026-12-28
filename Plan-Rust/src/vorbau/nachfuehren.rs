@@ -3,19 +3,19 @@
 use super::geometrie::{bauteil, grundriss};
 use super::vorgang::{stuetzen_setzen, stuetzenlage};
 use super::*;
+use crate::raumdaten::auftrag::{Angabe, Auftrag, Bezug};
 
 /// Raum eines Wintergartens im Plan.
 pub(super) struct Raumbezug {
     pub key: String,
     pub name: String,
-    pub mitte: Pt,
 }
 pub(super) fn raum(doc: &Doc, book: &Book, w: &Wintergarten) -> Option<Raumbezug> {
     let (ix, _) = bauteil(doc, book, w.waende[1])?;
     let raeume = crate::raeume::mit_oeffnung(grundriss(doc, book, ix), book.house.as_ref(), ix);
     let i = raeume.iter().position(|r| w.waende.iter().all(|x| r.waende.contains(x)))?;
     let s = crate::raumdaten::stamps(book, ix, &raeume).into_iter().nth(i)?;
-    Some(Raumbezug { key: s.key, name: s.info.name, mitte: raeume[i].mitte })
+    Some(Raumbezug { key: s.key, name: s.info.name })
 }
 
 /// Was Heizlast und Analyse zu einem Raum sagen.
@@ -34,7 +34,8 @@ pub(crate) fn nachfuehren(vorher_doc: &Doc, vorher: &Book, doc: &Doc, book: &mut
             book.volumes.bodies.retain(|b| b.id != w.platte);
             book.vorbauten.wintergaerten.retain(|x| x.id != w.id);
             if let Some(r) = raum(vorher_doc, vorher, &w) {
-                book.heizung.unbeheizt_setzen(&r.key, &w.name, false);
+                book.rooms.vergessen(&r.key);
+                book.heizung.raum_vergessen(&r.key);
                 book.analysis.unbeheizt_setzen(&r.key, false);
             }
             continue;
@@ -49,6 +50,7 @@ pub(crate) fn nachfuehren(vorher_doc: &Doc, vorher: &Book, doc: &Doc, book: &mut
                 }
             }
         }
+        benennen(vorher, doc, book, &w);
         beheizung(vorher_doc, vorher, doc, book, &w);
     }
     for v in book.vorbauten.vordaecher.clone() {
@@ -67,6 +69,32 @@ pub(crate) fn nachfuehren(vorher_doc: &Doc, vorher: &Book, doc: &Doc, book: &mut
                 *book = b;
             }
         }
+    }
+}
+
+/// Der neue Raum heißt wie sein Wintergarten. Später folgt der Name nur, solange
+/// ihn niemand im Raumbuch geändert hat. Der Eintrag hängt an den Kennungen der
+/// Wände, deshalb entsteht er erst hier.
+fn benennen(vorher: &Book, doc: &Doc, book: &mut Book, w: &Wintergarten) {
+    let Some(r) = raum(doc, book, w) else { return };
+    let Some((ebene, _)) = bauteil(doc, book, w.wand) else { return };
+    let alt = vorher.vorbauten.wintergarten(&w.id);
+    let folgt = match alt {
+        None => r.name.trim().is_empty(),
+        Some(a) => a.name != w.name && r.name == a.name,
+    };
+    if !folgt {
+        return;
+    }
+    let angabe = Angabe {
+        name: Some(w.name.clone()),
+        nutzung: alt.is_none().then(|| "Wintergarten".into()),
+        ..Angabe::neu(ebene, Bezug::Schluessel(r.key))
+    };
+    // Ohne gültigen Eintrag behält der Raum seine Nummer.
+    let neu = Auftrag::Benennen { raeume: vec![angabe] }.anwenden(doc, book);
+    if let Ok((rooms, _)) = neu {
+        book.rooms = rooms;
     }
 }
 

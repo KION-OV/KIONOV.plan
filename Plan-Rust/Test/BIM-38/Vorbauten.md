@@ -1,6 +1,6 @@
 # BIM-38 · Vordächer, Glasdächer und Wintergärten
 
-Stand 28. Dezember 2026
+Stand 29. Dezember 2026
 
 ## Umfang
 
@@ -35,7 +35,7 @@ Vordach 2,40 × 1,20 m über dem Eingang, Wintergarten 4,00 × 3,00 m an der Sü
 |---|---|
 | `vordach_nach_handrechnung` | V1 bis V7 |
 | `wintergarten_nach_handrechnung` | W1 bis W12 |
-| `lichtband_nach_handrechnung` | L1 bis L4 |
+| `lichtband_nach_handrechnung` | L1 bis L3 und L5 |
 | `verbreitern_zuruecknehmen_und_erneut_oeffnen` | B1 bis B8, danach wieder W1 bis W12, auch nach Speichern und Öffnen |
 | `raumhuelle_fuehrt_wintergarten_und_streifen` | H1 bis H3, Lichtband, U-Wert mit und ohne Quelle |
 
@@ -43,10 +43,17 @@ Weitere Tests decken Beheizung, verschobene Wände, Stützen, Entfernen, abgeleh
 
 ## Prüfstand
 
-Stand 28. Dezember 2026: Code, Tests und sieben Prüfbilder (`src/fensterprobe/vorbaubild.rs`) sind geschrieben. Die Übersetzung von App und Tests ist noch nicht bestätigt, kein Test ist gelaufen und kein Prüfbild aufgenommen. Der Vergleich mit dem Prüfblatt steht damit noch aus.
+Der erste gemeinsame Testlauf vom 28. Dezember 2026 hat App und Tests übersetzt. V1 bis V7, W1 bis W12, B1 bis B8 und L1 bis L3 stimmten mit der Handrechnung überein. Neun Tests zu Vorbauten scheiterten:
+
+- Der Raum eines neuen Wintergartens verlor bei der Übernahme seinen Namen und wartete auf eine Zuordnung. Der Eintrag im Raumbuch entsteht jetzt erst, wenn die Kennungen der neuen Wände feststehen.
+- Ein Wintergarten ließ sich an der Innenseite der Hauswand anbauen. Vordach und Wintergarten lehnen das jetzt mit Hinweis ab.
+- Die übrigen Fehler lagen in den Prüfungen selbst. Sie ließen die Rinne vor dem Vordach und das Dachgefälle von 2 % außer Acht oder zählten eine Zeichnung des Prüfablaufs als Änderung.
+
+Die Korrekturen sind noch nicht übersetzt und getestet. H1 bis H3 und L5 sind deshalb noch nicht bestätigt. Prüfbilder (`src/fensterprobe/vorbaubild.rs`) sind nicht aufgenommen.
 
 ## Offen
 
+- Ein ringsum von Wänden umschlossener Innenhof gilt im Plan als Raum. Dort lehnt das Programm Vordach und Wintergarten ab.
 - Regenwasser: Die Regenfläche steht fest, die Entwässerungsberechnung übernimmt Vordach und Glasdach noch nicht.
 - Lüftungsflügel im Glasdach zählen zur Verglasung, werden in IFC aber nicht als Öffnung geschrieben. Rinne und Fallrohr stehen dort nur als Angabe.
 - Das Analysemodell kennt das Lichtband nicht. Es wirkt bisher nur in der Raumhülle, die Heizlast und Lüftung lesen.
