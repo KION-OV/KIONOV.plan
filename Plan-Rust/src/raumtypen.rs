@@ -221,7 +221,7 @@ pub(crate) enum Teil {
     Leitung(Leitung),
 }
 impl Teil {
-    fn item(&self) -> Option<&Item> {
+    pub(crate) fn item(&self) -> Option<&Item> {
         match self {
             Self::Bauteil(b) => Some(&b.item),
             _ => None,

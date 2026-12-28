@@ -108,9 +108,9 @@ fn zeile(ui: &mut Ui, w: f32, k: &Katalog, p: &Position, s: Sprache, an: bool) -
         maler.rect_filled(r.shrink(1.), 6, TEAL.gamma_multiply(if an { 0.16 } else { 0.07 }));
     }
     if antwort.has_focus() {
-        maler.rect_stroke(r.shrink(2.), 6, Stroke::new(2., TEAL), StrokeKind::Inside);
+        maler.rect_stroke(r.shrink(2.), 6, Stroke::new(2_f32, TEAL), StrokeKind::Inside);
     }
-    maler.hline(r.x_range(), r.bottom(), Stroke::new(1., EDGE));
+    maler.hline(r.x_range(), r.bottom(), Stroke::new(1_f32, EDGE));
     let farbe = if matches!(p.preis, Preis::Betrag(_)) { INK } else { WARNUNG };
     let rechts = maler.text(
         r.right_center() - vec2(8., 0.),
