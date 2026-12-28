@@ -204,7 +204,11 @@ Diese Punkte sind im Modell nicht gelöst. Sie sind keine Mängel des Prüfblatt
 
 ## Stand der Umsetzung
 
-Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben und eingehängt. Die Übersetzungsprüfung unter Linux läuft ohne Fehler, die neuen Dateien melden keine Warnungen. Die Tests sind noch nicht gelaufen. Kein Wert im Prüfblatt ist bisher mit dem Modell verglichen, und die Prüfbilder sind noch nicht erzeugt.
+Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben und eingehängt. Die Übersetzungsprüfung unter Linux läuft ohne Fehler, die neuen Dateien melden keine Warnungen. Der erste gemeinsame Testlauf bricht im Abschnitt „Erdgeschoss“ ab. Kein Wert im Prüfblatt ist bisher mit dem Modell verglichen, und die Prüfbilder sind noch nicht erzeugt.
+
+**Ursache des Abbruchs.** PLAN lehnt eine Innenwand mit Betonkern ohne Dämmung ab. Das betrifft Treppenraum und Schacht. Die Prüfung in `src/detail.rs` nimmt bisher nur Innenwände ohne Betonkern von der Mindestdämmung aus. Das Gebäude bleibt unverändert, die Grenze wird im Programm behoben.
+
+**Durchsicht der übrigen Schritte.** Alle weiteren Angaben sind am Quelltext gegen die Grenzen der Fachoperationen geprüft: Wandaufbauten, Öffnungen, Treppen, Aufzug, Platten, Dach, Rinnen, Fallrohre, Dachfenster, Solaranlage, Gründung, Raumbuch, Raumgruppen, Bewegungsflächen und Planformat. Ein weiterer Verstoß ist dabei nicht aufgefallen. Diese Durchsicht ersetzt den Testlauf nicht.
 
 | Datei | Inhalt |
 | --- | --- |
@@ -213,6 +217,6 @@ Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben und eing
 | `src/fensterprobe/mehrfamilienbild.rs` | Acht Prüfbilder: zwei Ansichten in 3D, vier Grundrisse, zwei Schnitte |
 | `src/baukoerper/plattenserie.rs` | `Plan::platten_setzen` legt mehrere freie Platten in einem Schritt an, mit derselben Prüfung wie das Baukörperfenster |
 
-Das Haus steht in der Auswahl „Referenzgebäude“ am Einstieg und in der Befehlssuche. In `referenzgebaeude::LISTE` hat es vorläufig die Nummer 1. Vorgesehen ist die 4, sobald Umbau, Hotel und Büro dazukommen. Dann ändern sich der Eintrag in `LISTE` und `Action::Reference` in `src/einstieg.rs` gemeinsam. Die Prüfbilder stehen in der Fensterprobe nach denen des Referenzwohnhauses.
+Das Haus steht in der Auswahl „Referenzgebäude“ am Einstieg und in der Befehlssuche. In `referenzgebaeude::LISTE` hat es die Nummer 4, passend zu `Action::Reference` in `src/einstieg.rs`. Die Prüfbilder stehen in der Fensterprobe nach denen des Referenzwohnhauses.
 
 Mit der Umgebungsvariable `KIONOV_MFH_PLAENE` schreibt der Test `vom_leeren_blatt_bis_zu_den_plaenen` die Pläne in einen Ordner, damit sie angesehen werden können.

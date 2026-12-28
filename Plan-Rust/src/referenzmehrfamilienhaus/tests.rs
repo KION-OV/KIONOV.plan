@@ -213,10 +213,14 @@ fn baustoffe_folgen_den_wandtypen() {
     let p = haus();
     let stoff = |ix, achsen: &[Achse]| {
         let w = waende(plan(&p, ix), achsen);
-        let s = &p.book.walls[&w[0].id];
+        // Jede Wand braucht einen eigenen Schichtaufbau, nicht nur eine Dicke.
+        let aufbau = |w: &Item| {
+            p.book.walls.get(&w.id).unwrap_or_else(|| panic!("Geschoss {ix}, {:?} bis {:?} ohne Schichten", w.a, w.b))
+        };
+        let s = aufbau(&w[0]);
         for w in &w {
-            assert_eq!(p.book.walls[&w.id].material(), s.material());
-            assert!((w.thick * 1000. - s.total() as f64).abs() < 1e-3);
+            assert_eq!(aufbau(w).material(), s.material());
+            assert!((w.thick * 1000. - aufbau(w).total() as f64).abs() < 1e-3);
             let (_, _, lokal) = p.book.types.typed_wall(w.id).expect("Wandtyp");
             assert!(!lokal, "Wand {}", w.id);
         }
@@ -230,9 +234,9 @@ fn baustoffe_folgen_den_wandtypen() {
     for ix in WOHNGESCHOSSE {
         assert_eq!(stoff(ix, &AUSSEN), System::Masonry);
         assert!(!leichte(ix).is_empty());
-        stoff(ix, &leichte(ix));
+        assert_eq!(stoff(ix, &leichte(ix)), System::Masonry);
     }
-    stoff(KG, &[&FLUR[..], &ZELLEN].concat());
+    assert_eq!(stoff(KG, &[&FLUR[..], &ZELLEN].concat()), System::Masonry);
 }
 
 /// Raumgruppen und Bewegungsflächen sind Angaben. Nichts davon darf als
