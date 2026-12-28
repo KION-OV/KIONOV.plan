@@ -284,6 +284,11 @@ fn reihe(
                 if gespiegelt { kopie::gespiegelt(&vor_doc, &vor_book)? } else { kopie::gleich(&vor_doc, &vor_book)? };
             nicht_uebernommen(hinweise, &neu.fehlend);
             let dicke = schalen(&mut neu.doc, &mut neu.book, true, rechts, schale, art)?;
+            // Dieselben Folgen wie beim Übernehmen einer Änderung, damit
+            // Vorbauten, Raumtypen und Achsen zu den gerückten Wänden passen.
+            crate::vorbau::nachfuehren(&vor_doc, &vor_book, &neu.doc, &mut neu.book);
+            crate::raumtypen::abgleich::nachfuehren(&vor_book, &neu.doc, &mut neu.book);
+            crate::achsen::abgleichen(&vor_doc, &vor_book, &neu.doc, &mut neu.book);
             detail::validate_geometry_edit(&neu.doc, &neu.book)?;
             x = rund(x + (hi - lo) + if art == Art::Einschalig { -dicke } else { breite });
             let nr = book.hausgruppe.nummer();
@@ -373,6 +378,12 @@ fn schalen(doc: &mut Doc, book: &mut Book, links: bool, rechts: bool, dicke: Opt
             continue;
         };
         ergebnis = t;
+        if let Some(w) = waende.iter().find(|w| book.glaswaende.zu(w.id).is_some()) {
+            return Err(format!(
+                "Wand {} ist eine Glastrennwand und kann keine Haustrennwand werden. Das Glasraster vorher entfernen.",
+                w.id
+            ));
+        }
         for w in &waende {
             wand_anpassen(doc, book, w, rund(flucht - r * t * 0.5), t)?;
         }

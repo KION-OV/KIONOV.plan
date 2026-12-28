@@ -1,6 +1,6 @@
 # BIM-40 · Mehrere Häuser, Haustrennwand und Gebäudefuge
 
-Stand 28. Dezember 2026
+Stand 29. Dezember 2026
 
 ## Plan
 
@@ -71,13 +71,18 @@ Alle Eingaben und Rechenwege stehen in der [Handrechnung](Handrechnung.md).
 | Platten m³ | 35,7736 | 36,1616 | 35,7736 | 107,7088 |
 | Räume m² | 102,544 | 104,864 | 102,544 | 309,952 |
 
-Die Tabelle zeigt Sollwerte. Ein Vergleich mit dem Programm liegt noch nicht vor.
+Die Tabelle zeigt Sollwerte. Die Tests dazu waren im ersten gemeinsamen Testlauf fehlerfrei.
 
 ## Prüfstand
 
 Die [Tests](../../src/hausgruppe/tests.rs) vergleichen Mengen, Fuge, Raumhülle, Schnitt, 3D und IFC mit der Handrechnung. Dazu kommen Rücknahme, Speichern, Fachauftrag, Ablehnungen und das Projekt mit einem Haus.
 
-Noch kein Test ist gelaufen. Der erste Übersetzungslauf der Tests ergab zwei Fehler, beide sind behoben. Ein fehlerfreier Übersetzungslauf von Tests und Anwendung steht noch aus.
+Der erste gemeinsame Testlauf vom 28. Dezember 2026 ergab in den Tests der Hausgruppe zwei Fehler:
+
+- Der Hinweis auf die frei stehende Wandfläche von Haus 2 lautete an beiden Fugen gleich und erschien deshalb nur einmal. Die Hinweise zur Fuge nennen jetzt beide Häuser.
+- Der Vergleich von Handbedienung und Fachauftrag begann mit zwei getrennt angelegten Projekten. Diese haben verschiedene Bauteilkennungen, sonst waren beide Stände gleich. Der Test beginnt jetzt mit demselben Projekt.
+
+Beide Korrekturen und die neuen Tests zur Kopie, zum Gelände und zu den Außenleitungen sind noch nicht übersetzt und nicht gelaufen. Die Sollwerte der Handrechnung sind unverändert.
 
 ## Prüfbilder
 
@@ -87,7 +92,8 @@ Vorbereitet in der [Fensterprobe](../../src/fensterprobe/hausgruppebild.rs), noc
 
 - Kosten, Statik, Analyse und Heizlast rechnen das Haus in der Zeichnung. Eine Summe über alle Häuser gibt es dort noch nicht.
 - Der Sonnenstand berücksichtigt den Schatten der Nachbarhäuser nicht.
-- Gelände, Grundstück und Vermessung gehören zum Bezugshaus. Beim Wechsel zu einem anderen Haus sind sie nicht zu sehen.
+- Gelände, Grundstück, Vermessung und Leitungen im Außenbereich gehören zum Bezugshaus. Beim Wechsel zu einem anderen Haus sind sie nicht zu sehen. Solche Angaben im Bezugshaus eintragen, das Programm verhindert die Eingabe in einem anderen Haus noch nicht.
+- Hallen, Tiefgaragen mit Stützen, Wintergärten, Vordächer auf Stützen und Schornsteine lassen sich nicht spiegeln. Das Programm lehnt die gespiegelte Kopie ab und nennt den Grund.
 - Gedruckte Planblätter zeigen nur das Haus in der Zeichnung.
 - Kopierte und gespiegelte Häuser übernehmen nicht alle Fachangaben. Die Vorschau nennt, was fehlt.
 - Nachbarhäuser erscheinen in Grundriss, Schnitt und 3D mit Wänden, Öffnungen, Platten und Baukörpern, ohne Ausbau und Technik.

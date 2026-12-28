@@ -292,7 +292,8 @@ impl Lauf {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Messung {
     pub laeufe: Vec<Lauf>,
-    /// Was nicht passt oder noch fehlt, in ganzen Sätzen.
+    /// Was nicht passt oder noch fehlt, in ganzen Sätzen. Jeder Satz nennt
+    /// beide Häuser, sonst fallen gleiche Befunde an zwei Fugen zusammen.
     pub hinweise: Vec<String>,
 }
 impl Messung {
@@ -346,7 +347,7 @@ fn ansichtsflaeche(h: &Haus, book: &Book, waende: &[Aussenwand], flucht: &Aussen
 }
 
 /// Bauteile eines Hauses, die über seine Außenflucht in die Fuge reichen.
-fn hindernisse(h: &Haus, book: &Book, l: &Lauf, t: f64) -> Vec<String> {
+fn hindernisse(h: &Haus, nachbar: &str, book: &Book, l: &Lauf, t: f64) -> Vec<String> {
     let r = l.rahmen();
     if r[1] - r[0] < 0.1 {
         return Vec::new();
@@ -356,7 +357,7 @@ fn hindernisse(h: &Haus, book: &Book, l: &Lauf, t: f64) -> Vec<String> {
     let trifft = |k: &[Pt]| platte::strecken(k, a, b).iter().any(|(x, y)| y - x > 0.02);
     let mut out: Vec<String> = Vec::new();
     let mut melden = |text: &str| {
-        let t = format!("{}: {text}", h.name);
+        let t = format!("{} zu {nachbar}: {text}", h.name);
         if !out.contains(&t) {
             out.push(t);
         }
@@ -483,9 +484,10 @@ pub(crate) fn messen(doc: &Doc, book: &Book, f: &Fuge) -> Messung {
         let q: f64 = m.laeufe.iter().map(|l| flaeche(&l.allein[i])).sum();
         if q > 0.01 {
             m.hinweise.push(format!(
-                "Auf {} m² steht nur {}. Dort ist die Wand eine Außenwand und braucht Dämmung und Abdichtung.",
+                "Auf {} m² steht nur {} und nicht {}. Dort ist die Wand eine Außenwand und braucht Dämmung und Abdichtung.",
                 format!("{q:.2}").replace('.', ","),
-                namen[i]
+                namen[i],
+                namen[1 - i]
             ));
         }
     }
@@ -498,14 +500,15 @@ pub(crate) fn messen(doc: &Doc, book: &Book, f: &Fuge) -> Messung {
         let n: usize = schale.iter().map(offen).sum();
         if n > 0 {
             m.hinweise.push(format!(
-                "{}: Fenster und Türen in der Haustrennwand: {n}. Eine Haustrennwand bleibt geschlossen.",
-                h.name
+                "{} zu {}: Fenster und Türen in der Haustrennwand: {n}. Eine Haustrennwand bleibt geschlossen.",
+                h.name,
+                namen[1 - i]
             ));
         }
         if f.art == Art::Zweischalig {
             for l in &m.laeufe {
                 let t = l.breite * 0.5;
-                m.hinweise.extend(hindernisse(h, b, l, t));
+                m.hinweise.extend(hindernisse(h, namen[1 - i], b, l, t));
             }
         }
     }
