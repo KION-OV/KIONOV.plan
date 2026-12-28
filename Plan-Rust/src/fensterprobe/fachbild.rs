@@ -92,6 +92,7 @@ fn dach(p: &Plan) -> Dach {
         flaechen: vec![],
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 pub(super) fn kanaele(p: &mut Plan) {

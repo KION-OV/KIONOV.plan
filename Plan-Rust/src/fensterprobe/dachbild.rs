@@ -4,7 +4,8 @@ use super::{fachbild, technikbild};
 use crate::{
     app::{Plan, Tool},
     baukoerper::dach::{
-        daecher, rand, randfenster::Wahl, vorgabe, Abdeckung, Abdeckungsart, Ablauf, Aenderung, Attika, Form,
+        daecher, rand, randfenster::Wahl, vorgabe, Abdeckung, Abdeckungsart, Ablauf, Aenderung, Attika, Dach, Form,
+        Fusspfette, Traufbrett,
     },
     gebaeude::House,
     kern::Pt,
@@ -12,7 +13,7 @@ use crate::{
     regenwasser::{Bauform, Rinnenmass, Rohrmass},
 };
 
-pub(super) const NAMEN: [&str; 17] = [
+pub(super) const NAMEN: [&str; 19] = [
     "Dachgiebel",
     "Dachkehle",
     "Giebelschnitt",
@@ -32,6 +33,9 @@ pub(super) const NAMEN: [&str; 17] = [
     "Traufe-Angaben",
     "Attikaabdeckung-3D",
     "Attikaabdeckung-Schnitt",
+    // Fußpfette und Traufbrett.
+    "Traufholz-Schnitt",
+    "Traufholz-Angaben",
 ];
 
 /// Haus am Hof mit Dachplatte, ohne die Fenster der vorigen Bilder.
@@ -90,6 +94,21 @@ fn traufe(p: &mut Plan) -> String {
         let masse = Rohrmass { durchmesser: Some(100.), ort: Some(wand), unten: Some(0.) };
         p.dach_setzen(Aenderung::Fallrohr { dach: id.clone(), ablauf, masse }).expect("Fallrohr");
     }
+    id
+}
+/// Rinne, Fußpfette und Traufbrett. Die Traufe liegt so hoch, dass die Pfette
+/// 5 cm über dem Auflager beginnt. Alle Maße sind frei gewählte Prüfwerte.
+fn holz(p: &mut Plan) -> String {
+    let id = traufe(p);
+    let pfette = Fusspfette { breite: Some(140.), hoehe: Some(100.), kerve: Some(30.), abstand: Some(60.), auskragung: Some(400.) };
+    p.dach_setzen(Aenderung::Fusspfette { dach: id.clone(), pfette: Some(pfette) }).expect("Fußpfette");
+    let brett = Traufbrett { dicke: Some(24.), hoehe: Some(180.) };
+    p.dach_setzen(Aenderung::Traufbrett { dach: id.clone(), brett: Some(brett) }).expect("Traufbrett");
+    let d = daecher(&p.book)[0].clone();
+    let unten = rand::traufe::pfettenstuecke(&p.book, &d)[0].unten;
+    let auflager = d.traufe - Dach::aufbauhoehe(d.dachtyp(), d.neigung());
+    let hoehe = d.traufe + auflager + 0.05 - unten;
+    p.dach_setzen(Aenderung::Traufe { dach: id.clone(), hoehe }).expect("Traufhöhe");
     id
 }
 fn krone(p: &mut Plan) {
@@ -196,6 +215,15 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             krone(p);
             schnitt(p, Pt::new(10.2, 0.), Pt::new(10.2, 10.));
         }
+        17 => {
+            holz(p);
+            schnitt(p, Pt::new(10.2, 0.8), Pt::new(10.2, 4.2));
+        }
+        18 => {
+            let id = holz(p);
+            p.perspective = false;
+            p.dachrand_oeffnen(Some(&id), Wahl::Pfette);
+        }
         _ => {
             p.perspective = false;
             p.tool(Tool::Select);
@@ -222,7 +250,7 @@ mod tests {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
             assert_eq!(daecher(&p.book).len(), 1, "{}", NAMEN[ix]);
-            assert_eq!(p.section.open, matches!(ix, 2 | 3 | 7 | 10 | 13 | 16), "{}", NAMEN[ix]);
+            assert_eq!(p.section.open, matches!(ix, 2 | 3 | 7 | 10 | 13 | 16 | 17), "{}", NAMEN[ix]);
             assert!(!crate::baukoerper::dach::wand::koepfe(&p.doc, &p.book).is_empty(), "{}", NAMEN[ix]);
         }
     }

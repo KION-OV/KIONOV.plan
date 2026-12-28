@@ -159,7 +159,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
 | Gründach | teilweise | teilweise | Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen |
-| Dachrinnen, Fallrohre und Attikaabdeckung | nicht | nicht | Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben |
+| Dachrinnen, Fallrohre und Attikaabdeckung | nicht | nicht | Rinne, Fallrohr und Attikakrone fehlen, Dach und Wände werden geschrieben |
+| Fußpfette und Traufbrett | teilweise | teilweise | Je gerader Traufe ein Körper mit Querschnitt; die Kerve im Sparren und Hölzer ohne vollständige Maße fehlen |
 | Solaranlagen | teilweise | teilweise | Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen |
 | Dachfenster, Lichtkuppeln und Durchdringungen | teilweise | teilweise | Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen |
 | Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
@@ -218,7 +219,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCFURNISHINGELEMENT | teilweise | vollständig | teilweise | vollständig | Möbel ohne die genauere Klasse IFCFURNITURE |
 | IFCFURNITURE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCCURTAINWALL | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCMEMBER | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
+| IFCMEMBER | vollständig | teilweise | vollständig | teilweise | Fußpfette und Traufbrett trianguliert, Querschnitt als Eigenschaft; beim Lesen kein eigener Prüffall |
 | IFCPLATE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCPILE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCRAMP | teilweise | teilweise | teilweise | teilweise | Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen |

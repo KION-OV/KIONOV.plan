@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
 mod giebel; // BIM-13
+mod traufe; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
 mod profilkoerper;
@@ -1649,6 +1650,7 @@ impl File {
             self.giebelfenster(Location { obj: id, place: pos }, m, &k, &mut contained);
         }
         self.gruendach(level, book, i, &mut contained); // BIM-23
+        self.traufhoelzer(level, book, i, &mut contained); // BIM-13
         for t in &book.volumes.turns {
             let lower = t
                 .base

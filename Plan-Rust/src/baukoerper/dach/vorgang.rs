@@ -27,6 +27,10 @@ pub(crate) enum Aenderung {
     /// Das Dach führt die Außenwände bis an seine Unterseite.
     Waende { dach: String, an: bool },
     Attika { dach: String, attika: Option<Attika> },
+    /// Fußpfette an allen Traufen. `None` nimmt sie weg.
+    Fusspfette { dach: String, pfette: Option<Fusspfette> },
+    /// Traufbrett an allen Traufen. `None` nimmt es weg.
+    Traufbrett { dach: String, brett: Option<Traufbrett> },
     /// Fenster oder Öffnung im Giebel einer geführten Außenwand.
     Giebel { dach: String, oeffnung: giebel::Giebeloeffnung },
     GiebelEntfernen { dach: String, id: String },
@@ -69,6 +73,17 @@ impl Default for Vorgabe {
     }
 }
 
+/// Fußpfette und Traufbrett gehören zu Sparren an einer freien Traufe.
+fn traufholz_moeglich(d: &Dach) -> R<()> {
+    if d.attika.is_some() {
+        return Err("Hinter einer Attika gibt es keine freie Traufe. Die Attika zuerst entfernen.".into());
+    }
+    if rand::traufe::sparren(d.dachtyp()).is_none() {
+        return Err(format!("Der Dachtyp „{}“ hat keine Sparren.", d.dachtyp().name));
+    }
+    Ok(())
+}
+
 /// Bis zu diesem Abstand gilt ein Dach als aufliegend.
 const AUFLIEGEND: f64 = 0.005;
 
@@ -106,6 +121,7 @@ impl Dach {
             flaechen: Vec::new(),
             waende: true,
             attika: None,
+            traufholz: Default::default(),
         };
         Ok(d)
     }
@@ -233,6 +249,8 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         | Aenderung::AblaufEntfernen { dach, .. }
         | Aenderung::Waende { dach, .. }
         | Aenderung::Attika { dach, .. }
+        | Aenderung::Fusspfette { dach, .. }
+        | Aenderung::Traufbrett { dach, .. }
         | Aenderung::Giebel { dach, .. }
         | Aenderung::GiebelEntfernen { dach, .. }
         | Aenderung::Rinne { dach, .. }
@@ -373,6 +391,34 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 }
                 None => "Attika entfernt".into(),
             }
+        }
+        Aenderung::Fusspfette { dach, pfette } => {
+            let d = finden(b, &dach)?;
+            if let Some(p) = pfette {
+                traufholz_moeglich(d)?;
+                if p == Fusspfette::default() {
+                    return Err("Ein Maß der Fußpfette eingeben.".into());
+                }
+            }
+            if d.traufholz.pfette == pfette {
+                return Err(if pfette.is_some() { "Die Angaben zur Fußpfette sind unverändert." } else { "Dieses Dach hat keine Fußpfette." }.into());
+            }
+            d.traufholz.pfette = pfette;
+            if pfette.is_some() { "Fußpfette gesetzt".into() } else { "Fußpfette entfernt".into() }
+        }
+        Aenderung::Traufbrett { dach, brett } => {
+            let d = finden(b, &dach)?;
+            if let Some(x) = brett {
+                traufholz_moeglich(d)?;
+                if x == Traufbrett::default() {
+                    return Err("Ein Maß des Traufbretts eingeben.".into());
+                }
+            }
+            if d.traufholz.brett == brett {
+                return Err(if brett.is_some() { "Die Angaben zum Traufbrett sind unverändert." } else { "Dieses Dach hat kein Traufbrett." }.into());
+            }
+            d.traufholz.brett = brett;
+            if brett.is_some() { "Traufbrett gesetzt".into() } else { "Traufbrett entfernt".into() }
         }
         Aenderung::Rinne { dach, teil, kante, masse } => {
             let d = finden(b, &dach)?.clone();

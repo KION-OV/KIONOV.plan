@@ -129,6 +129,10 @@ fn gruendaecher(_: &Doc, b: &Book) -> usize {
 fn flachdaecher(_: &Doc, b: &Book) -> usize {
     b.flachdach.daecher.len()
 }
+/// Dächer mit Fußpfette oder Traufbrett.
+fn traufhoelzer(_: &Doc, b: &Book) -> usize {
+    crate::baukoerper::dach::daecher(b).iter().filter(|d| !d.traufholz.leer()).count()
+}
 /// Rinnen, Fallrohre und Abdeckungen mit eingetragenen Maßen.
 fn dachraender(_: &Doc, b: &Book) -> usize {
     let e = &b.regenwasser;
@@ -263,7 +267,9 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,
         hinweis: "Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen" },
     Inhalt { titel: "Dachrinnen, Fallrohre und Attikaabdeckung", stand: [N, N], zaehlen: dachraender,
-        hinweis: "Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben" }, // BIM-13
+        hinweis: "Rinne, Fallrohr und Attikakrone fehlen, Dach und Wände werden geschrieben" }, // BIM-13
+    Inhalt { titel: "Fußpfette und Traufbrett", stand: [T, T], zaehlen: traufhoelzer,
+        hinweis: "Je gerader Traufe ein Körper mit Querschnitt; die Kerve im Sparren und Hölzer ohne vollständige Maße fehlen" }, // BIM-13
     Inhalt { titel: "Solaranlagen", stand: [T, T], zaehlen: solaranlagen,
         hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
     Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,

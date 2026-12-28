@@ -45,6 +45,7 @@ fn satteldach() -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 /// Flachdach 12 × 8 m mit Attika, innen 11,28 × 7,28 m, 2 % geneigt.

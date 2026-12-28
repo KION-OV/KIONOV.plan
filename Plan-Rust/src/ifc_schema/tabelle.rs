@@ -113,7 +113,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCFURNISHINGELEMENT", [T, T], [V, V], "Möbel ohne die genauere Klasse IFCFURNITURE"),
     z(BAU, "IFCFURNITURE", [N, N], [T, T], FREMD),
     z(BAU, "IFCCURTAINWALL", [N, N], [T, T], FREMD),
-    z(BAU, "IFCMEMBER", [N, N], [T, T], FREMD),
+    z(BAU, "IFCMEMBER", [V, V], [T, T], "Fußpfette und Traufbrett trianguliert, Querschnitt als Eigenschaft; beim Lesen kein eigener Prüffall"), // BIM-13
     z(BAU, "IFCPLATE", [N, N], [T, T], FREMD),
     z(BAU, "IFCPILE", [N, N], [T, T], FREMD),
     z(BAU, "IFCRAMP", [T, T], [T, T], "Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen"),

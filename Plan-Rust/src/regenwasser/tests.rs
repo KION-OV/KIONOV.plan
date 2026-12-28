@@ -128,6 +128,7 @@ fn l_dach() -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 /// L-Haus mit vier Rinnen und vier Fallrohren, 300 l/(s·ha) und C = 0,9.
