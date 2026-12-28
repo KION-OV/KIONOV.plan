@@ -21,6 +21,7 @@ mod halle; // BIM-42
 mod profilkoerper;
 mod shed; // BIM-36
 mod solar; // BIM-22
+mod tonnendach; // BIM-36
 mod tragwerk;
 mod dacheinbau; // BIM-24
 mod einheiten; // BIM-34
@@ -1604,6 +1605,13 @@ impl File {
         self.shedglas(book, m, i, level, &mut contained); // BIM-36
         for v in &book.volumes.bodies {
             if v.kind != crate::baukoerper::Kind::Basement && v.ix(book).unwrap_or(0) == i {
+                // BIM-36: Ein Tonnendach ist ein Bauteil, nicht eines je Streifen.
+                if let Some(dach) = crate::baukoerper::dach::tonne::ganzes(book, v) {
+                    if let Some(d) = dach {
+                        self.tonnendach(book, m, d, v, level, &mut contained);
+                    }
+                    continue;
+                }
                 self.free_body(
                     v,
                     &dacheinbau::huelle(book, v), // BIM-24

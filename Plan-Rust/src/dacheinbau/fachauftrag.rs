@@ -63,11 +63,12 @@ fn auszug(p: &Plan) -> R<Value> {
     let punkte = |r: &[Pt]| r.iter().map(|q| json!([rund(q.x), rund(q.y)])).collect::<Vec<_>>();
     let dach = |d: &Dach| {
         let f = d.flaechen().unwrap_or_default();
-        let flaechen: Vec<_> = f
-            .iter()
-            .map(|x| {
-                json!({"name": d.teilname((x.teil, x.kante)), "neigung": rund(x.neigung),
-                    "umriss": punkte(&x.ring)})
+        let flaechen: Vec<_> = d
+            .flaechenliste(&f)
+            .into_iter()
+            .flat_map(|(k, neigung, ringe)| {
+                let eintrag = |r: &Vec<Pt>| json!({"name": d.teilname(k), "neigung": rund(neigung), "umriss": punkte(r)});
+                ringe.iter().map(eintrag).collect::<Vec<_>>()
             })
             .collect();
         json!({"dach": d.id, "name": d.name, "gebaeude": punkte(&d.umriss), "flaechen": flaechen,

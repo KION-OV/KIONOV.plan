@@ -80,7 +80,7 @@ impl Model {
                 pitch: v.pitch,
                 normal: [-sin, cos],
                 ridge: lo + (hi - lo) * v.ridge,
-                area: v.gross() - crate::baukoerper::dach::abzug(book, v), // BIM-13
+                area: crate::baukoerper::dach::brutto(book, v) - crate::baukoerper::dach::abzug(book, v), // BIM-13
             });
         }
         let last = s.levels.len().saturating_sub(1);

@@ -71,6 +71,8 @@ const BILD: &str = "Darstellung und Verwaltung";
 
 const FREMD: &str =
     "Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall";
+/// BIM-36
+const BOGEN: &str = "Querschnitt des Tonnendachs mit Kreisbögen; Form über die Geometriebibliothek";
 const BIB: &str = "Form über die Geometriebibliothek; kein eigener Prüffall";
 const LISTE: &str = "Nur in der Raumstruktur gelistet";
 const PORTE: &str = "Körper, Anlage und Eigenschaften; Anschlüsse (Ports) fehlen";
@@ -210,6 +212,8 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(FORM, "IFCCARTESIANPOINT", [V, V], [V, V], "Koordinaten in Metern"),
     z(FORM, "IFCDIRECTION", [V, V], [V, V], "Richtungen"),
     z(FORM, "IFCPOLYLINE", [V, V], [V, V], "Umrisse, Wandachse und Achslinien"),
+    z(FORM, "IFCINDEXEDPOLYCURVE", [V, V], [T, T], BOGEN),
+    z(FORM, "IFCCARTESIANPOINTLIST2D", [V, V], [T, T], BOGEN),
     z(FORM, "IFCGEOMETRICCURVESET", [V, V], [N, N], "Achslinien des Achsrasters"),
     z(FORM, "IFCPRODUCTDEFINITIONSHAPE", [V, V], [V, V], "Darstellungen eines Bauteils"),
     z(FORM, "IFCSHAPEREPRESENTATION", [V, V], [T, T], "Body wird ausgewertet, Axis und weitere Darstellungen nicht"),

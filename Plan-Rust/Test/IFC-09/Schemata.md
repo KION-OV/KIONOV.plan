@@ -66,7 +66,7 @@ cargo test --release --locked --offline ifc_schema
 | `bericht_stimmt_mit_den_tabellen_ueberein` | Tabellen in dieser Datei gleichen dem Code |
 | `begleitbericht_nennt_beide_schemata` | Auslassungen je Schema im gespeicherten Bericht |
 
-Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft. Dasselbe gilt für `IfcGridAxis` und `IfcGeometricCurveSet` aus BIM-33.
+Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft. Dasselbe gilt für `IfcGridAxis` und `IfcGeometricCurveSet` aus BIM-33 sowie für `IfcIndexedPolyCurve` und `IfcCartesianPointList2D` aus BIM-36.
 
 ## Offener Schritt: Gegenprüfung mit einem dritten Werkzeug
 
@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 52 | 31 | 51 | 15 |
-| IFC4 | Lesen | 60 | 41 | 33 | 15 |
-| IFC4.3 | Schreiben | 53 | 31 | 62 | 3 |
-| IFC4.3 | Lesen | 62 | 49 | 35 | 3 |
+| IFC4 | Schreiben | 54 | 31 | 51 | 15 |
+| IFC4 | Lesen | 60 | 43 | 33 | 15 |
+| IFC4.3 | Schreiben | 55 | 31 | 62 | 3 |
+| IFC4.3 | Lesen | 62 | 51 | 35 | 3 |
 
 <!-- Ende Summen -->
 
@@ -347,6 +347,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCCARTESIANPOINT | vollständig | vollständig | vollständig | vollständig | Koordinaten in Metern |
 | IFCDIRECTION | vollständig | vollständig | vollständig | vollständig | Richtungen |
 | IFCPOLYLINE | vollständig | vollständig | vollständig | vollständig | Umrisse, Wandachse und Achslinien |
+| IFCINDEXEDPOLYCURVE | vollständig | teilweise | vollständig | teilweise | Querschnitt des Tonnendachs mit Kreisbögen; Form über die Geometriebibliothek |
+| IFCCARTESIANPOINTLIST2D | vollständig | teilweise | vollständig | teilweise | Querschnitt des Tonnendachs mit Kreisbögen; Form über die Geometriebibliothek |
 | IFCGEOMETRICCURVESET | vollständig | nicht | vollständig | nicht | Achslinien des Achsrasters |
 | IFCPRODUCTDEFINITIONSHAPE | vollständig | vollständig | vollständig | vollständig | Darstellungen eines Bauteils |
 | IFCSHAPEREPRESENTATION | vollständig | teilweise | vollständig | teilweise | Body wird ausgewertet, Axis und weitere Darstellungen nicht |

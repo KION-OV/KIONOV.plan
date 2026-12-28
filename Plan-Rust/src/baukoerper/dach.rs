@@ -20,6 +20,8 @@ mod fachauftrag;
 mod formauftrag; // BIM-36
 #[cfg(test)]
 mod formtest; // BIM-36
+#[cfg(test)]
+mod tonnentest; // BIM-36
 mod formen; // BIM-36
 mod formleiste; // BIM-36
 mod gaube;
@@ -30,6 +32,7 @@ pub(crate) mod rand;
 pub(crate) mod randfenster;
 mod shed; // BIM-36
 pub(crate) mod sparren; // BIM-36
+pub(crate) mod tonne; // BIM-36
 mod umriss;
 mod vorgang;
 pub(crate) mod wand;
@@ -46,7 +49,6 @@ mod tests;
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
-pub(crate) use flaechen::{clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25
 pub(crate) use umriss::an_waenden; // BIM-34
 pub(crate) use flaechen::{bereinigen, clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25, BIM-36
 pub(crate) use formauftrag::FACHAUFTRAG as FORMAUFTRAG; // BIM-36
@@ -599,7 +601,15 @@ pub(crate) fn abzug(b: &Book, v: &Body) -> f64 {
         let hier = d.gauben.iter().filter(|g| g.flaeche(d, &f) == Ok(ix));
         Some(hier.filter_map(|g| g.rest(d).ok()).sum::<f64>() * v.area_factor())
     };
+    if let Some((_, offen)) = tonne::masse(b, v) {
+        return offen; // BIM-36
+    }
     v.deduction() - rest().unwrap_or(0.)
+}
+/// BIM-36: Dachfläche eines Körpers ohne Abzug. Am Tonnendach zählt der Bogen
+/// über seinem Streifen.
+pub(crate) fn brutto(b: &Book, v: &Body) -> f64 {
+    tonne::masse(b, v).map_or_else(|| v.gross(), |m| m.0)
 }
 pub(crate) fn neue_id() -> String {
     // Kurz halten, damit die Flächenkennungen unter 72 Zeichen bleiben.

@@ -12,10 +12,10 @@ use crate::app::Plan;
 use crate::dacheinbau::{Art as Einbauart, Bezug, Einbau, Vorgang};
 use serde_json::json;
 
-const T: f64 = 3.;
+pub(super) const T: f64 = 3.;
 const NEU: [Form; 5] = [Form::Zelt, Form::Krueppelwalm, Form::Mansard, Form::Shed, Form::Tonne];
 
-fn pt(x: f64, y: f64) -> Pt {
+pub(super) fn pt(x: f64, y: f64) -> Pt {
     Pt::new(x, y)
 }
 fn grad(tan: f64) -> f64 {
@@ -28,7 +28,7 @@ fn l_umriss() -> Vec<Pt> {
     vec![pt(0., 0.), pt(8., 0.), pt(8., 2.), pt(12., 2.), pt(12., 8.), pt(0., 8.)]
 }
 /// Dach ohne Überstand, damit Dachrand und Hausflucht zusammenfallen.
-fn form(form: Form, neigung: f64, masse: Formmasse) -> Dach {
+pub(super) fn form(form: Form, neigung: f64, masse: Formmasse) -> Dach {
     let umriss = zehn_mal_acht();
     Dach {
         id: "dach-form".into(),
@@ -51,7 +51,7 @@ fn mansard(giebel: bool) -> Dach {
     let masse = Formmasse { hoehe: Some(2.), oben: Some(grad(2. / 3.)), giebel: Some(giebel), ..Default::default() };
     form(Form::Mansard, grad(2.), masse)
 }
-fn tonne() -> Dach {
+pub(super) fn tonnendach() -> Dach {
     form(Form::Tonne, 0.8f64.asin().to_degrees(), Formmasse::default())
 }
 fn sheds() -> Dach {
@@ -75,16 +75,16 @@ fn laenge(d: &Dach, art: Art) -> f64 {
     linien(&d.flaechen().unwrap()).iter().filter(|l| l.art == art).map(|l| l.laenge()).sum()
 }
 /// Projekt mit genau diesem Dach.
-fn projekt(d: Dach) -> Plan {
+pub(super) fn projekt(d: Dach) -> Plan {
     let mut p = plan(crate::beispiel::haus(), false);
     let level = p.book.identity.part("storey", 0);
     p.dach_setzen(Aenderung::Neu(Dach { level, ..d })).unwrap();
     p
 }
-fn erstes(p: &Plan) -> &Dach {
+pub(super) fn erstes(p: &Plan) -> &Dach {
     &daecher(&p.book)[0]
 }
-fn wieder_geoeffnet(b: &Book) -> Book {
+pub(super) fn wieder_geoeffnet(b: &Book) -> Book {
     serde_json::from_str(&serde_json::to_string(b).unwrap()).unwrap()
 }
 
@@ -127,8 +127,10 @@ fn jede_form_trifft_die_handrechnung() {
             40.,
             vec![(Art::Grat, 0.), (Art::First, 8.), (Art::Versatz, 24.), (Art::Traufe, 8.), (Art::Ortgang, 8. * 2.692_582)],
         ),
-        // Aus 16 Streifen. Der Kreis hätte 92,7295 m² und 111,8238 m³.
-        (tonne(), 92.677_619, 2., 111.305_039, vec![(Art::Grat, 0.), (Art::Knick, 0.), (Art::First, 10.), (Art::Traufe, 20.)]),
+        // Aus dem Kreisbogen: 5 · 2 · arcsin 0,8 · 10 und 12,5 · (1,85459 − 0,96) · 10.
+        // Bis zum Bogen als eigener Geometrie galten die 16 ebenen Streifen
+        // mit 92,678 m² und 111,305 m³.
+        (tonnendach(), 92.729_522, 2., 111.823_805, vec![(Art::Grat, 0.), (Art::Knick, 0.), (Art::First, 10.), (Art::Traufe, 20.)]),
     ];
     for (d, flaeche, first, inhalt, soll) in faelle {
         d.pruefen().unwrap();
@@ -143,8 +145,11 @@ fn jede_form_trifft_die_handrechnung() {
             near(laenge(&d, art), l, 1e-4);
         }
         // Der Dachkörper hat die Fläche der Mengen mal Dachdicke.
+        // Am Tonnendach zählt je Körper der Bogen über seinem Streifen.
         let k = d.koerper().unwrap();
-        let koerper: f64 = k.iter().map(|k| k.net() * k.depth).sum();
+        let f = d.flaechen().unwrap();
+        let netto = |(k, f): (&Body, &Flaeche)| if d.form == Form::Tonne { d.dachflaeche(f) } else { k.net() };
+        let koerper: f64 = k.iter().zip(&f).map(|(k, f)| netto((k, f)) * k.depth).sum();
         near(koerper, m.dach * d.dachtyp().dicke(), 1e-6);
         assert!(k.iter().all(|k| (k.pitch - 90.).abs() > 14.), "{:?}", d.form);
     }
@@ -183,7 +188,7 @@ fn hoehen_an_ausgewaehlten_stellen() {
         near(hoehe(&f, pt(5., y)).unwrap(), T + z, 1e-9);
     }
     // Die Ecken der Streifen liegen auf dem Kreis um (4 | −3) mit 5 m Radius.
-    let f = tonne().flaechen().unwrap();
+    let f = tonnendach().flaechen().unwrap();
     assert_eq!(f.len(), 16);
     for p in f.iter().flat_map(|x| x.ring.iter().map(move |p| (x, *p))).map(|(x, p)| pt(p.y - 4., x.ebene.at(p) - T + 3.)) {
         near(p.dist(Pt::default()), 5., 1e-9);
@@ -217,7 +222,7 @@ fn unpassende_angaben_werden_erklaert() {
     // 1,25 m tiefe Streifen mit 20° lassen unter der Dachdicke kein Glas frei.
     pruefen(Form::Shed, 20., Formmasse { sheds: Some(8), ..ohne }, "weniger Sheds");
 
-    let mut p = projekt(tonne());
+    let mut p = projekt(tonnendach());
     let id = erstes(&p).id.clone();
     let vorher = p.book.clone();
     let e = p.dach_setzen(Aenderung::Gaube { dach: id.clone(), gaube: gaube(0) }).unwrap_err();
@@ -279,14 +284,22 @@ fn waende_pruefen(p: &Plan, form: Form) {
     let f = d.flaechen().unwrap();
     let start = wand::auflager(&p.doc, &p.book, 0);
     let dicke = d.dachtyp().dicke();
+    // Unterseite des Tonnendachs aus dem Kreis, der Scheitel läuft in x.
+    let (lo, hi) = aussen.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.y), b.max(p.y)));
+    let bogen = |q: Pt| {
+        let (halb, w) = ((hi - lo) * 0.5, d.neigung().to_radians());
+        let r = halb / w.sin();
+        let h = (r * r - (q.y - lo - halb).powi(2)).sqrt();
+        d.traufe + h - r * w.cos() - dicke * r / h
+    };
     let mut soll = 0.;
     for i in 0..518 {
         for j in 0..318 {
             let q = pt(-0.17 + i as f64 * 0.02, -0.1737 + j as f64 * 0.02);
             if innen(&aussen, q) && !innen(&kern, q) {
                 let x = f.iter().find(|x| innen(&x.ring, q)).unwrap_or_else(|| panic!("{form:?}: Lücke bei {q:?}"));
-                let h = x.ebene.at(q) - dicke / x.neigung.to_radians().cos() - start;
-                soll += h.max(0.) * 0.02 * 0.02;
+                let h = if form == Form::Tonne { bogen(q) } else { x.ebene.at(q) - dicke / x.neigung.to_radians().cos() };
+                soll += (h - start).max(0.) * 0.02 * 0.02;
             }
         }
     }
@@ -337,17 +350,12 @@ fn mansarddach_mit_gaube() {
     near(erstes(&p).mengen().unwrap().abzug, 1.6 * 0.8 / (2. / 3. - 0.1) * 13f64.sqrt() / 3., 1e-6);
 }
 
-/// Dachfenster 780 × 1400 mm über drei Streifen des Bogens.
-#[test]
-fn tonnendach_mit_dachfenster() {
-    let mut p = projekt(tonne());
-    let id = erstes(&p).id.clone();
-    let ohne = p.book.clone();
-    let einbau = Einbau {
+pub(super) fn fenster(dach: &str) -> Einbau {
+    Einbau {
         id: "fenster-a".into(),
         name: "Dachfenster a".into(),
         art: Einbauart::Dachfenster,
-        dach: id.clone(),
+        dach: dach.into(),
         flaeche: Bezug::default(),
         ort: pt(5., 2.030_041),
         breite: 0.78,
@@ -357,22 +365,32 @@ fn tonnendach_mit_dachfenster() {
         oeffnung: None,
         abstand: None,
         produkt: None,
-    };
+        verglasung: None,
+    }
+}
+/// Dachfenster 780 × 1400 mm über drei Streifen des Bogens. Es liegt in der
+/// Ebene, die den Bogen in seiner Mitte berührt.
+#[test]
+fn tonnendach_mit_dachfenster() {
+    let mut p = projekt(tonnendach());
+    let id = erstes(&p).id.clone();
+    let ohne = p.book.clone();
+    let einbau = fenster(&id);
     p.dacheinbau_setzen(&[Vorgang::Setzen { einbau: einbau.clone() }]).unwrap();
     let s = &crate::dacheinbau::auswerten(&p.book)[0];
     assert!(s.gueltig(), "{:?}", s.gruende);
-    near(s.neigung, 23.244_42, 1e-4);
-    near(s.flaeche, 1.097_941, 1e-5);
-    near(erstes(&p).mengen_im(&p.book).unwrap().dach, 92.677_619 - 1.097_941, 1e-4);
+    near(s.neigung, 23.203_11, 1e-4);
+    near(s.flaeche, 1.097_638, 1e-5);
+    near(erstes(&p).mengen_im(&p.book).unwrap().dach, 92.729_522 - 1.097_638, 1e-4);
     // Jeder getroffene Streifen hat seinen Anteil, zusammen dieselbe Öffnung.
     let koerper = |p: &Plan| -> Vec<Body> {
         p.book.volumes.bodies.iter().filter(|b| erstes(p).flaechen.contains(&b.id)).cloned().collect()
     };
     let offen: Vec<Body> = koerper(&p).into_iter().filter(|b| !b.cuts.is_empty()).collect();
-    let mut anteile: Vec<f64> = offen.iter().map(|b| b.cuts[0].area() / b.pitch.to_radians().cos()).collect();
+    let mut anteile: Vec<f64> = offen.iter().map(|b| abzug(&p.book, b)).collect();
     anteile.sort_by(f64::total_cmp);
     assert_eq!(anteile.len(), 3);
-    for (ist, soll) in anteile.iter().zip([0.306_912, 0.339_226, 0.451_803]) {
+    for (ist, soll) in anteile.iter().zip([0.308_896, 0.336_685, 0.452_056]) {
         near(*ist, soll, 1e-5);
     }
     for b in koerper(&p) {
@@ -415,7 +433,7 @@ fn wasser_sammelt_sich_je_traufe() {
         d.wasserflaechen(&f).iter().map(|(_, ix)| ix.iter().map(|i| f[*i].grundflaeche()).sum()).collect()
     };
     let zelt = form(Form::Zelt, grad(0.75), Formmasse::default());
-    for (d, zahl, soll) in [(zelt, 4, 20.), (mansard(true), 2, 40.), (tonne(), 2, 40.), (sheds(), 4, 20.)] {
+    for (d, zahl, soll) in [(zelt, 4, 20.), (mansard(true), 2, 40.), (tonnendach(), 2, 40.), (sheds(), 4, 20.)] {
         let g = grund(&d);
         assert_eq!(g.len(), zahl, "{:?}", d.form);
         g.iter().for_each(|g| near(*g, soll, 1e-6));
@@ -522,7 +540,7 @@ fn ifc_nennt_die_neuen_dachformen() {
         (form(Form::Krueppelwalm, 45., Formmasse::default()), "HIPPED_GABLE_ROOF"),
         (mansard(true), "GAMBREL_ROOF"),
         (mansard(false), "MANSARD_ROOF"),
-        (tonne(), "BARREL_ROOF"),
+        (tonnendach(), "BARREL_ROOF"),
         (sheds(), "USERDEFINED"),
     ];
     for (d, soll) in faelle {
@@ -533,7 +551,9 @@ fn ifc_nennt_die_neuen_dachformen() {
             let schreiben = |p: &Plan| crate::ifc_check::checked_schema(&p.doc, &p.book, &p.book.meta, s).unwrap().0;
             let (vor, nach) = (schreiben(&leer), schreiben(&p));
             let mehr = |t: &str| nach.matches(t).count() - vor.matches(t).count();
-            assert_eq!(mehr(&format!(".{soll}.")), erstes(&p).flaechen.len(), "{soll}");
+            // Das Tonnendach ist ein Bauteil, die anderen Formen eines je Ebene.
+            let zahl = if soll == "BARREL_ROOF" { 1 } else { erstes(&p).flaechen.len() };
+            assert_eq!(mehr(&format!(".{soll}.")), zahl, "{soll}");
             assert_eq!(mehr("IFCWINDOW("), if shed { 3 } else { 0 }, "{soll}");
             assert_eq!(mehr("'Sheddach'"), if shed { 4 } else { 0 }, "{soll}");
         }
