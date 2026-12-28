@@ -51,6 +51,20 @@ BGF, NRF und BRI bleiben gleich. Nach Strg+Z und nach dem erneuten Öffnen gelte
 
 [Gegenrechnung.py](Gegenrechnung.py) summiert die Höhen unter dem Dach streifenweise und liest weder Programmcode noch Programmausgaben. Ihr Ergebnis steht in [Sollwerte.csv](Sollwerte.csv).
 
+## Gaube und Teilgeschoss
+
+Ergänzt am 28. Dezember 2026, bevor das Programm zum ersten Mal lief.
+
+**Schleppgaube über C**, x = 11,50 bis 13,50 auf der Nordseite, Front 1,00 hinter der Außenflucht und 1,20 über der Dachfläche, Neigung 15°.
+
+- Das Gaubendach trifft die Dachfläche nach 1,20 ÷ (1 − tan 15°) = 1,6392 m.
+- Rauminhalt: 2,00 × 1,20 × 1,6392 ÷ 2 = 1,9671 m³ zusätzlich, BRI DG = **645,314 m³**
+- Unter der Gaube liegt die Dachunterseite überall über 2 m. Der Streifen von y = 0,80 bis 1,30 zählt damit voll: 2,00 × 0,50 = 1,00 m², Wohnfläche C = 79,160 + 0,500 = **79,660 m²**.
+
+**Teilgeschoss in A**, 2,00 × 2,00, Fußboden 0,90 höher. Darüber bleiben 1,77 m, die Fläche zählt zur Hälfte: 36,036 − 2,000 = **34,036 m²**. Die Netto-Raumfläche bleibt 36,036 m².
+
+**Luftraum im Dachboden**, 2,00 × 2,00: NRF und BGF je 4,00 m² kleiner, KGF und BRI gleich. **Stütze in A**: 0,30 × 0,30 = 0,09 m² liegt unter 0,1 m² und mindert die Wohnfläche nicht, 0,40 × 0,40 mindert sie um 0,16 m². Beide zählen zur Konstruktionsfläche.
+
 ## Zweites Beispiel zur Konventionalfläche
 
 Ein [Vortrag zur Südtiroler Wohnbauförderung](https://slideplayer.org/slide/14806517/) rechnet 80 m² Wohnfläche, 20 m² Garage, 30 m² Keller und 12 m² Balkon zu **124 m²**: 80 × 1,25 + 20 × 0,60 + 30 × 0,30 + 12 × 0,25.

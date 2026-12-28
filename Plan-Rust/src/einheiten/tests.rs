@@ -265,14 +265,15 @@ fn eigener_anteil_bleibt_unter_dem_hoechstwert() {
 // ---- Geometrie der übrigen Bausteine ----
 
 #[test]
-fn luftraum_teilgeschoss_und_stuetze() {
+fn luftraum_und_stuetze() {
     let mut p = pruefhaus::haus().unwrap();
     let vorher = stand(&p);
     let rechteck = |x: f64, y: f64, b: f64, t: f64| vec![pt(x, y), pt(x + b, y), pt(x + b, y + t), pt(x, y + t)];
     // Luftraum 2 × 2 m im Dachboden: keine Grundfläche, gleicher Rauminhalt.
     crate::teilgeschoss::auftrag::Auftrag::Bereich {
         art: crate::teilgeschoss::Art::Luftraum,
-        ebene: 1,
+        // Über dem Boden des Erdgeschosses, offen ist damit der im Dachgeschoss.
+        ebene: 0,
         bis: None,
         kontur: rechteck(4., 4., 2., 2.),
     }
@@ -307,6 +308,61 @@ fn luftraum_teilgeschoss_und_stuetze() {
         nah(e.geschosse[0].kgf().unwrap(), 26.258 + seite * seite, "KGF mit Stütze");
         nah(flaeche(&e, 1), wohnen, "Wohnfläche mit Stütze");
     }
+}
+
+/// Über dem Teilgeschoss bleiben 1,77 m. Die Fläche zählt zur Hälfte.
+#[test]
+fn teilgeschoss_rechnet_mit_eigener_hoehe() {
+    let p = pruefhaus::haus().unwrap();
+    let mut b = p.book.clone();
+    b.teilebenen.teile.insert(
+        1,
+        crate::teilgeschoss::Teilgeschoss {
+            id: 1,
+            name: String::new(),
+            ebene: 0,
+            versatz: 0.9,
+            kontur: vec![pt(1., 4.), pt(3., 4.), pt(3., 6.), pt(1., 6.)],
+            decke: None,
+            podest: None,
+            podest_nr: 0,
+        },
+    );
+    let e = rechnen(&p.doc, &b);
+    nah(flaeche(&e, 1), 34.036, "A mit Teilgeschoss");
+    nah(raum(&e, "Wohnen West"), 36.036, "Netto-Raumfläche bleibt");
+}
+
+#[test]
+fn schleppgaube_bringt_hoehe_und_rauminhalt() {
+    use crate::baukoerper::dach::{daecher, Aenderung, Gaube, Gaubenart};
+    let mut p = pruefhaus::haus().unwrap();
+    let d = daecher(&p.book)[0].clone();
+    // Traufe auf der Nordseite: Die Dachfläche steigt nach Süden.
+    let (kante, a) = (0..4)
+        .find_map(|k| {
+            let (a, _, innen) = d.teile[0].innen_normale(k);
+            (innen.y > 0.5).then_some((k, a))
+        })
+        .unwrap();
+    let gaube = Gaube {
+        id: String::new(),
+        art: Gaubenart::Schlepp,
+        teil: 0,
+        kante,
+        mitte: (12.5 - a.x).abs(),
+        abstand: 1.,
+        breite: 2.,
+        hoehe: 1.2,
+        neigung: 15.,
+    };
+    p.dach_setzen(Aenderung::Gaube { dach: d.id, gaube }).unwrap();
+    let e = stand(&p);
+    let galerie = e.raeume.iter().find(|r| r.label.ends_with("Galerie")).unwrap();
+    nah(galerie.zonen.voll, 32.832, "ab 2 m");
+    nah(galerie.zonen.teil, 8.36, "1 bis 2 m");
+    nah(flaeche(&e, 3), 79.66, "C mit Gaube");
+    nah(e.geschosse[1].bri.unwrap(), 645.3136, "BRI mit Gaube");
 }
 
 #[test]

@@ -5,7 +5,7 @@ Programmausgaben. Höhen unter dem Dach werden streifenweise über die Raumtiefe
 summiert, das Programm schneidet stattdessen Dachebenen mit Raumflächen.
 Aufruf: python Gegenrechnung.py > Sollwerte.csv
 """
-from math import sqrt
+from math import cos, radians, sqrt, tan
 
 # Entwurfsmaße in Metern. Achsen: x nach Osten, y nach Süden.
 LX, LY = 15.0, 10.0      # Außenwandachsen
@@ -104,4 +104,30 @@ for fall, ab in (("vorher", 5.0), ("nachher", 5.5)):
         zeile("Südtirol", "C ohne Regel", c_oben - licht)
     zeile(f"WoFlV {fall}", "A", r["A"])
     zeile(f"WoFlV {fall}", "B", r["B"])
+
+
+def gaube(schritt=0.0005):
+    """Schleppgaube über C: 2,00 breit, Front 1,00 hinter der Außenflucht und
+    1,20 über der Dachfläche, 15 Grad. Zusätzlicher Rauminhalt und Fläche, die
+    dadurch von der Zone 1 bis 2 m in die Zone ab 2 m wechselt."""
+    inhalt = flaeche = 0.0
+    neigung = tan(radians(15))
+    dick, dick_gaube = DACHDICKE * sqrt(2), DACHDICKE / cos(radians(15))
+    for i in range(round(4.0 / schritt)):
+        t = 1.0 + (i + 0.5) * schritt
+        dach = DACH_UNTEN + dick + t
+        oben = DACH_UNTEN + dick + 1.0 + 1.2 + neigung * (t - 1.0)
+        if oben <= dach:
+            break
+        inhalt += 2.0 * schritt * (oben - dach)
+        if dach - dick < 2 <= oben - dick_gaube:
+            flaeche += 2.0 * schritt
+    return inhalt, flaeche
+
+
+mehr, wechsel = gaube()
+zeile("Gaube", "BRI DG", bri_dg + mehr, "m³")
+zeile("Gaube", "C oben ab 2 m ohne Treppenöffnung", ab2 - LOCH + wechsel)
+zeile("Gaube", "WoFlV C", wohn_c + 0.5 * wechsel)
+zeile("Teilgeschoss", "WoFlV A", eg(5.0)["A"] - 0.5 * 2.0 * 2.0)
 print("Landesbeispiel;80 Wohnfläche, 20 Garage, 30 Keller, 12 Balkon;124,0000;m²")
