@@ -71,7 +71,7 @@ Stand 28. Dezember 2026, Arbeitszweig mit dem gemeinsamen Stand e61e2c0.
 - **Schornstein:** Noch nicht übersetzt und nicht ausgeführt. Das geschieht im gemeinsamen Prüflauf.
 - **Zusammengeführter Stand:** Nur gelesen, noch nicht übersetzt.
 
-Geschrieben sind 17 Tests zum Keller, 20 zum Schornstein, zwei zur gemeinsamen Maske und zwei zu den Prüfbildern. Sie decken Handrechnung, Speichern und Öffnen, Zurücknehmen, alte Projekte, Meldungen, Mengen, Schnitt, IFC in beiden Fassungen, Fachaufträge und die Bedienung mit der Maus in vier Fenstergrößen ab.
+Geschrieben sind 18 Tests zum Keller, 20 zum Schornstein, zwei zur gemeinsamen Maske und zwei zu den Prüfbildern. Sie decken Handrechnung, Speichern und Öffnen, Zurücknehmen, alte Projekte, Meldungen, Mengen, Schnitt, IFC in beiden Fassungen, Fachaufträge und die Bedienung mit der Maus in vier Fenstergrößen ab.
 
 ### Bilder
 
