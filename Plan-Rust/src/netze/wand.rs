@@ -9,17 +9,17 @@ mod kuehlschrank;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Mount {
-    id: u32,
-    key: String,
+    pub(super) id: u32,
+    pub(super) key: String,
     station: f64,
     axis: Pt,
     left: bool,
     #[serde(default, skip_serializing_if="Option::is_none")]
-    sink: Option<String>,
+    pub(super) sink: Option<String>,
     #[serde(default, skip_serializing_if="Option::is_none")]
-    appliance: Option<String>,
+    pub(super) appliance: Option<String>,
     #[serde(default, skip_serializing_if="Option::is_none")]
-    fridge: Option<String>,
+    pub(super) fridge: Option<String>,
 }
 
 fn dot(a: Pt, b: Pt) -> f64 {
@@ -30,7 +30,7 @@ fn normal(u: Pt) -> Pt {
 }
 
 impl Mount {
-    fn supported(n: &Node) -> bool {
+    pub(super) fn supported(n: &Node) -> bool {
         matches!((n.s, n.role), (Power, Socket | Switch | Elbow) | (Water | Drain, Tap | Elbow))
     }
     /// SAN-01: Küchenmöbel, an dessen Spüle dieser Anschluss gebunden ist.
@@ -50,7 +50,7 @@ impl Mount {
             && (dot(self.axis, self.axis) - 1.).abs() < 1e-8
     }
 
-    fn nearest(n: &Node, d: &Doc, b: &Book) -> Result<Self, String> {
+    pub(super) fn nearest(n: &Node, d: &Doc, b: &Book) -> Result<Self, String> {
         let plan = floor(d, b, n.ix).ok_or("Geschoss fehlt.")?;
         let mut candidates = Vec::new();
         for w in plan.items.iter().filter(|w| w.kind == Kind::Wall) {

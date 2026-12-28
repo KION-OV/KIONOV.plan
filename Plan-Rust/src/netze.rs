@@ -25,6 +25,7 @@ pub(crate) mod trinkwasser; // SAN-01
 pub(crate) mod uebergabe; // LAND-10
 pub(crate) mod luftkanal; // LUE-04
 mod koordination;
+pub(crate) mod raumtyp; // BIM-35
 pub(crate) use koordination::{durchbruch::WallRequest, Inquiry};
 pub(crate) use koordination::umleitung::{Diversion, RouteUndo};
 pub(crate) use koordination::oeffnungen::Crossings;

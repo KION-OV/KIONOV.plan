@@ -175,6 +175,7 @@ const CONCRETE: u32 = 0xc3cace;
 const SPACE: u32 = 0xe0f3f5;
 
 mod netz;
+mod raumtypen; // BIM-35
 #[derive(Default)]
 struct File {
     schema: Schema,
@@ -195,6 +196,8 @@ struct File {
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
     duplicate: bool,
+    /// Bauteile nach Schlüssel für die Gruppen der Raumtypen.
+    elemente: BTreeMap<String, Id>,
     /// BIM-40: Wände, die zu einem anderen Haus zählen.
     fremd: std::collections::BTreeSet<u32>,
     /// LAND-09 · Grundstück für die Freianlagen.
@@ -234,7 +237,11 @@ impl File {
         } else {
             label(name)
         };
-        self.entity(format!("IFC{kind}('{guid}',$,{name},$,{tail})"))
+        let id = self.entity(format!("IFC{kind}('{guid}',$,{name},$,{tail})"));
+        if raumtypen::merken(kind, key) {
+            self.elemente.insert(key.into(), id);
+        }
+        id
     }
     fn group(&mut self, key: &str, parent: Id, items: &[Id]) {
         if !items.is_empty() {
@@ -1947,6 +1954,7 @@ fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Locati
     file.achsraster(book, building); // BIM-33
     file.wall_types();
     file.net_systems();
+    file.raumtypen(book);
     file.nutzungseinheiten(doc, book); // BIM-34
     file.garten(book); // LAND-09
     file.group("building", building.obj, &storeys);

@@ -95,12 +95,14 @@ impl Blick<'_> {
             bauteiltyp: self.b.types.zuordnung(id).map(|(nummer, lokal)| Typbezug { nummer, lokal }),
             sturz,
             wirt: teil.and_then(|t| t.wirt),
+            kreis: self.b.tech.kreis(id, |p| lage.zurueck(p), lage.quer()),
         })
     }
     pub fn moebel(self, lage: &Lage, id: &str) -> Option<Piece> {
         let m = self.b.volumes.furniture.iter().find(|m| m.id == id)?;
         let winkel = lage.moebelwinkel_zurueck(m.winkel());
-        Some(m.an_stelle(String::new(), String::new(), lage.zurueck(m.mitte()), winkel))
+        let m = m.an_stelle(String::new(), String::new(), lage.zurueck(m.mitte()), winkel);
+        Some(if lage.gespiegelt { m.gespiegelt() } else { m })
     }
     /// `nummer` ordnet eine Wand des Projekts ihrem Teil im Typ zu.
     pub fn ausbau(self, lage: &Lage, id: u32, nummer: impl Fn(u32) -> Option<u32>) -> Option<Ausbauteil> {
@@ -124,14 +126,16 @@ impl Blick<'_> {
             }
             (Ziel::Moebel(id), Teil::Moebel(_)) => self.moebel(&v.lage, id).map(|m| Teil::Moebel(Box::new(m))),
             (Ziel::Ausbau(id), Teil::Ausbau(_)) => {
-                let nummer = |w: u32| v.teile.iter().find(|(_, b)| b.ziel == Ziel::Bauteil(w)).map(|(nr, _)| *nr);
-                self.ausbau(&v.lage, *id, nummer).map(|a| Teil::Ausbau(Box::new(a)))
+                self.ausbau(&v.lage, *id, |w| v.nummer(&Ziel::Bauteil(w))).map(|a| Teil::Ausbau(Box::new(a)))
             }
             (Ziel::Raum(id), Teil::Raum(_)) => {
                 let raum = rt.vorkommen.get(id)?;
                 self.raumteil(rt, &v.lage, raum).map(|r| Teil::Raum(Box::new(r)))
             }
-            _ => None,
+            (ziel, _) => {
+                let teil = self.weiteres(ix, &v.lage, ziel, |z| v.nummer(z))?;
+                (std::mem::discriminant(&teil) == std::mem::discriminant(soll)).then_some(teil)
+            }
         }
     }
     /// Ein Raumvorkommen als Teil eines Geschosstyps, mit seinen Abweichungen.
@@ -164,6 +168,9 @@ fn ort_gleich(a: &Ort, b: &Ort) -> bool {
     }
 }
 
+/// Felder von Stützen, Trägern, Treppen, Schächten und Leitungen.
+const WEITERE: [Feld; 3] = [Feld::Lage, Feld::Hoehe, Feld::Ausfuehrung];
+
 /// Felder, in denen sich zwei Stände desselben Teils unterscheiden.
 pub(super) fn unterschiede(soll: &Teil, ist: &Teil) -> Felder {
     let mut f = Felder::new();
@@ -188,6 +195,11 @@ pub(super) fn unterschiede(soll: &Teil, ist: &Teil) -> Felder {
                 merke(a.a.dist(b.a) > TOL || a.b.dist(b.b) > TOL, Feld::Lage);
                 merke(weit(a.thick, b.thick), Feld::Dicke);
                 merke(s.wandfuss != i.wandfuss, Feld::Wandfuss);
+                let gleich = match (&s.kreis, &i.kreis) {
+                    (Some(a), Some(b)) => a.gleich(b),
+                    (a, b) => a.is_none() && b.is_none(),
+                };
+                merke(!gleich, Feld::Ausfuehrung);
             }
             merke(weit(a.height, b.height), Feld::Hoehe);
             merke(s.aufbau != i.aufbau, Feld::Aufbau);
@@ -206,7 +218,11 @@ pub(super) fn unterschiede(soll: &Teil, ist: &Teil) -> Felder {
         }
         // Abweichungen in einem enthaltenen Raum stehen an diesem Raum.
         (Teil::Raum(a), Teil::Raum(b)) => merke(!a.lage.gleich(&b.lage), Feld::Lage),
-        _ => {}
+        _ => {
+            for (ja, feld) in super::weitere::anders(soll, ist).into_iter().zip(WEITERE) {
+                merke(ja, feld);
+            }
+        }
     }
     f
 }
@@ -251,6 +267,9 @@ pub(super) fn mischen(typ: &Teil, ist: Option<&Teil>, eigen: &Felder) -> Teil {
             if hat(Feld::Wandfuss) {
                 n.wandfuss = i.wandfuss;
             }
+            if hat(Feld::Ausfuehrung) {
+                n.kreis.clone_from(&i.kreis);
+            }
             if hat(Feld::Bauteiltyp) {
                 n.bauteiltyp = i.bauteiltyp;
             } else if let (Some(t), Some(j)) = (&mut n.bauteiltyp, i.bauteiltyp) {
@@ -282,7 +301,7 @@ pub(super) fn mischen(typ: &Teil, ist: Option<&Teil>, eigen: &Felder) -> Teil {
                 n.lage = i.lage;
             }
         }
-        _ => {}
+        (n, i) => super::weitere::mischen(n, i, WEITERE.map(hat)),
     }
     n
 }

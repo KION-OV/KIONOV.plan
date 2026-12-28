@@ -3,7 +3,8 @@
 //! Seiteneffekt und dient deshalb auch als Vorschau. Jeder Auftrag ist ein
 //! Schritt im Verlauf.
 use super::erfassen::{raumangaben, Auswahl};
-use super::lesen::{auf_achse, lokale_masse, unterschiede};
+use super::aendern::teil_aendern;
+use super::lesen::{auf_achse, unterschiede};
 use super::schreiben::{Vorgaben, Werkbank};
 use super::*;
 use crate::app::Plan;
@@ -28,8 +29,12 @@ pub(crate) struct Dazu {
     pub moebel: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ausbau: Vec<u32>,
+    /// Auch Stützen, Träger, Treppen, Schächte, Leitungen und Maße in den Räumen.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub weitere: bool,
 }
-/// Neue Maße eines Teils in Metern. Was fehlt, bleibt.
+/// Neue Maße eines Teils in Metern, Punkte in den Koordinaten des Typs. Was
+/// fehlt, bleibt.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Teilwerte {
@@ -42,6 +47,22 @@ pub(crate) struct Teilwerte {
     /// Abstand der Öffnungsmitte vom Anfang der Wand im Typ.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mitte: Option<f64>,
+    /// Achse einer Wand. Anschließende Wände und Öffnungen folgen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub von: Option<Pt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bis: Option<Pt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dicke: Option<f64>,
+    /// Bauteiltyp des Projekts, bringt Dicke und Schichten mit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wandtyp: Option<u32>,
+    /// Mitte eines Möbels oder Fußpunkt einer Stütze.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ort: Option<Pt>,
+    /// Drehung in Grad im Typ.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub winkel: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -133,8 +154,15 @@ fn anzahl(n: usize, eins: &str, viele: &str) -> String {
         format!("{n} {viele}")
     }
 }
-fn auswahl(w: &Werkbank, ix: usize, d: &Dazu) -> R<Auswahl> {
-    Auswahl::bauteile(w.blick(), ix, &d.ids, &d.moebel, &d.ausbau)
+/// `rahmen` ist der Bereich des Vorkommens, ohne Angabe gelten die Bauteile.
+fn auswahl(w: &Werkbank, ix: usize, d: &Dazu, rahmen: Option<(Pt, Pt)>) -> R<Auswahl> {
+    let mut a = Auswahl::bauteile(w.blick(), ix, &d.ids, &d.moebel, &d.ausbau)?;
+    if d.weitere {
+        let r = rahmen.or_else(|| a.umriss(plan(&w.d, &w.b, ix)));
+        let r = r.ok_or("Für weitere Bauteile zuerst Wände des Raums angeben.")?;
+        a.weitere_im(w.blick(), ix, r);
+    }
+    Ok(a)
 }
 fn freier_name(rt: &Raumtypen, name: &str, ausser: Option<u32>) -> R<()> {
     pruefe_name(name)?;
@@ -167,7 +195,7 @@ impl Auftrag {
                 let (art, wahl) = match quelle {
                     Quelle::Geschoss {} => (Art::Geschoss, None),
                     Quelle::Raeume { punkte } => (Art::Raum, Some(Auswahl::raeume(w.blick(), ix, punkte)?)),
-                    Quelle::Bauteile(d) => (Art::Raum, Some(auswahl(&w, ix, d)?)),
+                    Quelle::Bauteile(d) => (Art::Raum, Some(auswahl(&w, ix, d, None)?)),
                 };
                 let (_, vid) = w.typ_anlegen(name, art, ix, wahl)?;
                 zeigen.push(vid);
@@ -212,8 +240,9 @@ impl Auftrag {
                     let id = w.einsetzen(*typ, w.b.level_name(*ix).to_string(), token, Lage::default(), &Vorgaben::new())?;
                     zeigen.push(id);
                 }
-                for _ in 0..*neue {
-                    let ix = neues_geschoss(&mut w, &t)?;
+                // Zuerst alle Geschosse, damit Treppen und Schächte ihr Ziel finden.
+                let neu = (0..*neue).map(|_| neues_geschoss(&mut w, &t)).collect::<R<Vec<_>>>()?;
+                for ix in neu {
                     let name = w.b.level_name(ix).to_string();
                     zeigen.push(w.einsetzen(*typ, name, format!("{NEU}{ix}"), Lage::default(), &Vorgaben::new())?);
                 }
@@ -222,7 +251,7 @@ impl Auftrag {
             Self::TeilAendern { typ, teil, werte } => {
                 let vorher = w.rt.typ(*typ)?.clone();
                 let mut t = vorher.clone();
-                let titel = teil_aendern(&mut t, *teil, werte)?;
+                let titel = teil_aendern(&mut t, *teil, werte, &w.b)?;
                 if t == vorher {
                     return Err("Diese Maße hat der Typ schon.".into());
                 }
@@ -338,17 +367,25 @@ impl Auftrag {
         if p.proposal.is_some() {
             return Err("Bitte zuerst den offenen Vorschlag abschließen.".into());
         }
-        let e = self.anwenden(&p.doc, &p.book)?;
-        if e.doc == p.doc && e.book == p.book {
+        self.anwenden(&p.doc, &p.book)?.eintragen(p)
+    }
+}
+impl Ergebnis {
+    /// Schreibt den fertig gerechneten Stand. Er muss zum Projekt passen.
+    pub(super) fn eintragen(self, p: &mut Plan) -> R<String> {
+        if p.proposal.is_some() {
+            return Err("Bitte zuerst den offenen Vorschlag abschließen.".into());
+        }
+        if self.doc == p.doc && self.book == p.book {
             return Err("Das Projekt ist schon auf diesem Stand.".into());
         }
-        p.install_ready(e.doc, e.book, true);
-        let mut text = e.text;
-        if !e.abweichend.is_empty() {
-            text += &format!(". Bewusst abweichend: {}", liste(&e.abweichend, 3));
+        p.install_ready(self.doc, self.book, true);
+        let mut text = self.text;
+        if !self.abweichend.is_empty() {
+            text += &format!(". Bewusst abweichend: {}", liste(&self.abweichend, 3));
         }
         let mut meldung = format!("{text}. Strg+Z nimmt es zurück.");
-        for h in &e.hinweise {
+        for h in &self.hinweise {
             meldung += &format!("\n{h}");
         }
         p.note(meldung, false);
@@ -388,9 +425,16 @@ fn feldwert(teil: &Teil, f: Feld) -> String {
     });
     match (wert, teil.item()) {
         (Some(v), _) => format!("{} m", zahl(v, 3)),
-        (None, Some(i)) if f == Feld::Lage => format!("x {} · y {} m", zahl(mitte(i).x, 2), zahl(mitte(i).y, 2)),
+        (None, Some(i)) if f == Feld::Lage => ort(mitte(i)),
+        (None, None) if f == Feld::Lage => match teil {
+            Teil::Moebel(m) => format!("{}, {}°", ort(m.mitte()), zahl(m.winkel().to_degrees().rem_euclid(360.), 0)),
+            t => weitere::ort(t).map_or("anders".into(), ort),
+        },
         _ => "anders".into(),
     }
+}
+fn ort(p: Pt) -> String {
+    format!("x {} · y {} m", zahl(p.x, 2), zahl(p.y, 2))
 }
 
 /// Setzt ein leeres Geschoss auf das oberste.
@@ -419,55 +463,6 @@ fn verteilen(w: &mut Werkbank, typ: u32, vorher: &Typ, ausser: Option<u32>) -> R
     Ok(())
 }
 
-fn teil_aendern(typ: &mut Typ, nr: u32, werte: &Teilwerte) -> R<String> {
-    let name = typ.name.clone();
-    let vorher = typ.teile.get(&nr).cloned().ok_or_else(|| format!("Der Typ „{name}“ hat kein Teil {nr}."))?;
-    let titel = vorher.titel(nr);
-    let Teil::Bauteil(mut b) = vorher.clone() else {
-        return Err(format!("{titel} im Vorkommen ändern und dann in den Typ übernehmen."));
-    };
-    let masse = [werte.breite, werte.hoehe, werte.bruestung, werte.mitte];
-    if masse.iter().all(Option::is_none) {
-        return Err("Mindestens ein neues Maß angeben.".into());
-    }
-    if masse.iter().flatten().any(|v| !v.is_finite() || !(0. ..=100.).contains(v)) {
-        return Err("Maße in Metern zwischen 0 und 100 angeben.".into());
-    }
-    if let Some(h) = werte.hoehe {
-        b.item.height = h;
-    }
-    if b.item.kind.is_opening() {
-        if let Some(s) = werte.bruestung {
-            b.item.sill = s;
-        }
-        if werte.breite.is_some() || werte.mitte.is_some() {
-            let breite = werte.breite.unwrap_or(b.item.a.dist(b.item.b));
-            match typ.wirt(&b).cloned() {
-                Some(w) => {
-                    let m = werte.mitte.unwrap_or(b.item.opening_center(&w));
-                    b.item.set_opening_span(&w, m, breite);
-                }
-                None if werte.mitte.is_none() => {
-                    let (m, halb) = (mitte(&b.item), richtung(&b.item) * (breite * 0.5));
-                    (b.item.a, b.item.b) = (m - halb, m + halb);
-                }
-                None => return Err(format!("{titel} liegt in einem enthaltenen Raum. Dort die Lage im Raumtyp ändern.")),
-            }
-        }
-    } else if werte.breite.is_some() || werte.bruestung.is_some() || werte.mitte.is_some() {
-        return Err(format!("{titel} hat weder Breite noch Brüstung. Lage und Aufbau im Vorkommen ändern und übernehmen."));
-    }
-    let mut neu = Teil::Bauteil(b);
-    let felder = unterschiede(&vorher, &neu);
-    let bits = lokale_masse(&neu, &felder);
-    if let Teil::Bauteil(b) = &mut neu {
-        if let Some(t) = &mut b.bauteiltyp {
-            t.lokal |= bits;
-        }
-    }
-    typ.teile.insert(nr, neu);
-    Ok(titel)
-}
 
 /// Der Stand eines Vorkommens wird zum Stand des Typs.
 fn uebernehmen(w: &mut Werkbank, vid: u32, vorher: &Typ, dazu: Option<&Dazu>) -> R<()> {
@@ -476,11 +471,12 @@ fn uebernehmen(w: &mut Werkbank, vid: u32, vorher: &Typ, dazu: Option<&Dazu>) ->
     let mut typ = vorher.clone();
     let mut weg: BTreeSet<u32> = BTreeSet::new();
     for (nr, b) in &v.teile {
-        if b.ziel == Ziel::Fehlt || b.eigen.contains(&Feld::Entfernt) {
+        if b.eigen.contains(&Feld::Entfernt) {
             weg.insert(*nr);
             continue;
         }
-        if b.anschluss {
+        // Was hier nur keinen Platz fand, bleibt im Typ.
+        if b.anschluss || b.ziel == Ziel::Fehlt {
             continue;
         }
         if let Some(ist) = w.blick().teil(&w.rt, vorher, &v, ix, *nr) {
@@ -492,11 +488,23 @@ fn uebernehmen(w: &mut Werkbank, vid: u32, vorher: &Typ, dazu: Option<&Dazu>) ->
     // Was an einem entfernten Teil hängt, entfällt ebenfalls.
     let haengt = |t: &Teil| match t {
         Teil::Bauteil(b) => weg.contains(&b.item.host) || b.wirt.is_some_and(|[r, _]| weg.contains(&r)),
+        Teil::Leitung(l) => weg.contains(&l.a) || weg.contains(&l.b),
         _ => false,
     };
     let mit: Vec<u32> = typ.teile.iter().filter(|(_, t)| haengt(t)).map(|(nr, _)| *nr).collect();
     weg.extend(mit);
     typ.teile.retain(|nr, _| !weg.contains(nr));
+    for t in typ.teile.values_mut() {
+        match t {
+            Teil::Traeger(t) => {
+                for ende in [&mut t.von, &mut t.bis] {
+                    *ende = ende.filter(|nr| !weg.contains(nr));
+                }
+            }
+            Teil::Netzpunkt(n) if n.anker().is_some_and(|nr| weg.contains(&nr)) => n.anker_loesen(),
+            _ => {}
+        }
+    }
     typ.teile.retain(|_, t| {
         let Teil::Ausbau(a) = t else { return true };
         let hatte = !a.waende.is_empty();
@@ -513,12 +521,22 @@ fn uebernehmen(w: &mut Werkbank, vid: u32, vorher: &Typ, dazu: Option<&Dazu>) ->
             }
         }
     }
+    // Netzpunkte, die im Vorkommen nicht eigens versetzt wurden, folgen Leuchte
+    // und Wand.
+    let gleich: BTreeSet<u32> =
+        typ.teile.iter().filter(|(nr, t)| vorher.teile.get(nr) == Some(*t)).map(|(nr, _)| *nr).collect();
+    for (nr, neu) in &waende {
+        if let Some(alt) = vorher.teile.get(nr).and_then(Teil::item).filter(|alt| *alt != neu) {
+            typ.wandpunkte_nachziehen(alt, neu, |nr| gleich.contains(&nr));
+        }
+    }
+    typ.anker_nachziehen();
     v.teile.retain(|nr, _| typ.teile.contains_key(nr));
     for b in v.teile.values_mut() {
         b.eigen.clear();
     }
     if let Some(d) = dazu {
-        let wahl = auswahl(w, ix, d)?;
+        let wahl = auswahl(w, ix, d, Some(v.lage.rahmen(&typ)))?;
         w.aufnehmen(&mut typ, &mut v, ix, &wahl)?;
     }
     if typ.art == Art::Geschoss {

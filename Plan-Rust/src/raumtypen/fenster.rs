@@ -8,6 +8,7 @@ use super::auftrag::Ergebnis;
 use super::*;
 use crate::app::{bold, sem, txt, Plan, EDGE, HAUPT, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::*;
+use std::sync::mpsc;
 
 mod formular;
 mod spalte;
@@ -30,6 +31,14 @@ struct Vorschau {
     auftrag: R<Auftrag>,
     ergebnis: R<Box<Ergebnis>>,
 }
+/// Vorschau, die im Hintergrund entsteht. Das Fenster bleibt bedienbar.
+struct Rechnung {
+    revision: [u64; 2],
+    auftrag: Auftrag,
+    empfang: mpsc::Receiver<R<Box<Ergebnis>>>,
+}
+/// Bis zu so vielen Bauteilen rechnet die Vorschau sofort.
+const SOFORT: usize = 400;
 
 #[derive(Default)]
 pub(crate) struct Editor {
@@ -39,6 +48,7 @@ pub(crate) struct Editor {
     pub(super) formular: Option<Formular>,
     blick: Blickfeld,
     vorschau: Option<Vorschau>,
+    rechnung: Option<Rechnung>,
     verwerfen: bool,
     fehler: String,
     /// Planstand nach dem letzten Schritt aus diesem Bereich.
@@ -52,6 +62,7 @@ impl Editor {
     fn beenden(&mut self) {
         self.formular = None;
         self.vorschau = None;
+        self.rechnung = None;
         self.verwerfen = false;
         self.fehler.clear();
     }
@@ -147,19 +158,47 @@ impl Plan {
         }
     }
 
-    /// Rechnet nur bei geändertem Plan oder geänderter Eingabe.
-    fn raumtypen_rechnen(&self, e: &mut Editor) {
+    /// Rechnet nur bei geändertem Plan oder geänderter Eingabe. Mit `c` läuft
+    /// ein großes Projekt im Hintergrund, die letzte Vorschau bleibt sichtbar.
+    fn raumtypen_rechnen(&self, c: Option<&Context>, e: &mut Editor) {
         let Some(f) = &e.formular else {
-            e.vorschau = None;
+            (e.vorschau, e.rechnung) = (None, None);
             return;
         };
         let revision = self.raumtypen_stand();
         let auftrag = f.auftrag(&self.book, e.ebene);
         if e.vorschau.as_ref().is_some_and(|v| v.revision == revision && v.auftrag == auftrag) {
+            e.rechnung = None;
             return;
         }
-        let ergebnis = auftrag.clone().and_then(|a| a.anwenden(&self.doc, &self.book)).map(Box::new);
-        e.vorschau = Some(Vorschau { revision, auftrag, ergebnis });
+        let umfang = || (0..ebenen(&self.book)).map(|ix| plan(&self.doc, &self.book, ix).items.len()).sum::<usize>();
+        let (Some(c), Ok(neu)) = (c.filter(|_| umfang() > SOFORT), &auftrag) else {
+            let ergebnis = auftrag.clone().and_then(|a| a.anwenden(&self.doc, &self.book)).map(Box::new);
+            e.rechnung = None;
+            e.vorschau = Some(Vorschau { revision, auftrag, ergebnis });
+            return;
+        };
+        if let Some(r) = &e.rechnung {
+            let ergebnis = match r.empfang.try_recv() {
+                Ok(ergebnis) => ergebnis,
+                // Eine Rechnung nach der anderen, auch bei schneller Eingabe.
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => Err("Die Vorschau ließ sich nicht berechnen. Eine Angabe ändern und erneut prüfen.".into()),
+            };
+            let passt = r.revision == revision && r.auftrag == *neu;
+            e.rechnung = None;
+            if passt {
+                e.vorschau = Some(Vorschau { revision, auftrag, ergebnis });
+                return;
+            }
+        }
+        let (tx, empfang) = mpsc::channel();
+        let (a, d, b, c) = (neu.clone(), self.doc.clone(), self.book.clone(), c.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(a.anwenden(&d, &b).map(Box::new));
+            c.request_repaint();
+        });
+        e.rechnung = Some(Rechnung { revision, auftrag: neu.clone(), empfang });
     }
 
     fn raumtypen_tat(&mut self, e: &mut Editor, tat: Tat) -> R<()> {
@@ -167,7 +206,7 @@ impl Plan {
         match tat {
             Tat::Formular(f) => {
                 e.verwerfen = false;
-                e.vorschau = None;
+                (e.vorschau, e.rechnung) = (None, None);
                 e.wahl = f.vorkommen().or(e.wahl);
                 e.formular = Some(f);
             }
@@ -187,10 +226,11 @@ impl Plan {
                 }
             }
             Tat::Uebernehmen => {
-                self.raumtypen_rechnen(e);
-                let auftrag = e.vorschau.take().ok_or("Die Angaben sind noch nicht vollständig.")?.auftrag?;
+                // Die geprüfte Vorschau gilt, sie wird nicht noch einmal gerechnet.
+                self.raumtypen_rechnen(None, e);
+                let v = e.vorschau.take().ok_or("Die Angaben sind noch nicht vollständig.")?;
                 let bisher = self.book.raumtypen.letztes_vorkommen;
-                auftrag.ausfuehren(self)?;
+                v.ergebnis?.eintragen(self)?;
                 e.beenden();
                 let rt = &self.book.raumtypen;
                 if rt.letztes_vorkommen > bisher {
@@ -218,7 +258,7 @@ impl Plan {
         }
         let mut e = std::mem::take(&mut self.raumtypen);
         e.ebene = e.ebene.min(ebenen(&self.book) - 1);
-        self.raumtypen_rechnen(&mut e);
+        self.raumtypen_rechnen(Some(c), &mut e);
         let id = Id::new("raumtypen");
         let zurueck = e.formular.is_none() && e.letzter == Some(self.raumtypen_stand());
         let u = Umfeld {
@@ -313,7 +353,7 @@ fn grundriss(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> Option<T
     let (r, p) = ui.allocate_painter(groesse, Sense::click_and_drag());
     let flaeche = r.rect;
     p.rect_filled(flaeche, 9, WHITE);
-    let Editor { blick, wahl, formular, vorschau, ebene: ix, .. } = e;
+    let Editor { blick, wahl, formular, vorschau, rechnung, ebene: ix, .. } = e;
     let vorher = plan(u.doc, u.book, *ix);
     let neu = vorschau.as_ref().and_then(|v| v.ergebnis.as_ref().ok());
     // Entfällt das Geschoss der Vorschau, bleibt der Projektstand sichtbar.
@@ -357,8 +397,9 @@ fn grundriss(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> Option<T
     p.rect_stroke(flaeche, 9, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
     let hinweis = formular.as_ref().map_or("Klick wählt ein Vorkommen.", Formular::hinweis);
     p.text(flaeche.left_bottom() + vec2(10., -8.), Align2::LEFT_BOTTOM, hinweis, FontId::proportional(12.), SUB);
-    if neu.is_some() {
-        p.text(flaeche.center_top() + vec2(0., 14.), Align2::CENTER_TOP, "Vorschau", sem(13.), TEAL);
+    if neu.is_some() || rechnung.is_some() {
+        let text = if rechnung.is_some() { "Vorschau wird berechnet …" } else { "Vorschau" };
+        p.text(flaeche.center_top() + vec2(0., 14.), Align2::CENTER_TOP, text, sem(13.), TEAL);
     }
     let klick = r.clicked().then(|| r.interact_pointer_pos()).flatten().map(|q| {
         let q = (q - o) / scale;

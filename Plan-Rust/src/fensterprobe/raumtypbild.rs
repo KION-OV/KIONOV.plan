@@ -15,7 +15,7 @@ use crate::{
     referenzgebaeude::{alle, aussenwand, geschoss, innenwand, leer, wand, zeichnen, Achse},
 };
 
-pub(super) const NAMEN: [&str; 7] = [
+pub(super) const NAMEN: [&str; 8] = [
     "Raumtypen-Uebersicht",
     "Raumtypen-Anlegen",
     "Raumtypen-Einsetzen",
@@ -23,6 +23,7 @@ pub(super) const NAMEN: [&str; 7] = [
     "Raumtypen-Abweichung",
     "Raumtypen-Grundriss",
     "Raumtypen-Geschosstyp",
+    "Raumtypen-Wand",
 ];
 type R<T> = Result<T, String>;
 
@@ -72,8 +73,8 @@ pub(crate) fn vorbild(p: &mut Plan) -> R<()> {
     zeichnen(p, HOEHE, &waende)?;
     let ids = alle(p, &TRENN)?;
     p.wandtyp_zuweisen("Innenwand 20", &innenwand(12.5, 175.), &ids)?;
-    let ids = alle(p, &BAD)?;
-    p.wandtyp_zuweisen("Trennwand 10", &innenwand(10., 80.), &ids)?;
+    // Die 10 cm dicken Badwände bleiben ohne Schichten. Ein Wandtyp beginnt bei
+    // 10 cm Tragschicht zuzüglich Putz.
     oeffnung(p, AUSSEN[0], 6., "fenster_dk", [1.40, 1.40, 0.90])?;
     oeffnung(p, FLUR, 7., "tuer_innen", [0.90, 2.10, 0.])?;
     oeffnung(p, BAD[1], 1., "tuer_innen", [0.80, 2.00, 0.])?;
@@ -116,7 +117,7 @@ pub(crate) fn breite_tuer(p: &mut Plan, ix: usize, x: f64) -> R<u32> {
 pub(crate) fn neues_fenster(p: &Plan) -> R<Auftrag> {
     let typ = p.book.raumtypen.typen.get(&1).ok_or("Der Typ fehlt.")?;
     let (teil, _) = typ.fenster().next().ok_or("Das Fenster fehlt.")?;
-    let werte = Teilwerte { breite: Some(1.80), hoehe: Some(1.50), bruestung: Some(0.80), mitte: None };
+    let werte = Teilwerte { breite: Some(1.80), hoehe: Some(1.50), bruestung: Some(0.80), ..Teilwerte::default() };
     Ok(Auftrag::TeilAendern { typ: 1, teil, werte })
 }
 
@@ -157,6 +158,13 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             p.raumtypen_waehlen(id);
         }
         5 => {}
+        7 => {
+            let typ = &p.book.raumtypen.typen[&1];
+            let badwand = |t: &crate::raumtypen::Teil| t.item().is_some_and(|i| i.kind == Kind::Wall && i.thick < 0.15);
+            let teil = typ.teile.iter().find(|(_, t)| badwand(t)).map(|(nr, _)| *nr);
+            let f = teil.and_then(|nr| Formular::teil(&p.book.raumtypen, 1, nr));
+            p.raumtypen_oeffnen(f);
+        }
         _ => {
             let a = Auftrag::Anlegen { name: "Regelgeschoss".into(), geschoss: Some(0), quelle: Quelle::Geschoss {} };
             p.raumtypen_oeffnen(Some(Formular::Fest(a)));

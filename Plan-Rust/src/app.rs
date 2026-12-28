@@ -807,6 +807,7 @@ impl Plan {
     }
     fn prepare_followed(&self,d:&Doc,mut book:crate::detail::Book)->Result<crate::detail::Book,String>{
         crate::identitaet::reconcile(&self.doc,&self.book,d,&mut book);
+        crate::raumtypen::kopie::festlegen(d,&mut book); // BIM-35
         Self::checked_identified(&self.doc,&self.book,d,book)
     }
     // Der Bauteilbezug eines Scanvorschlags ist bereits an genau diese Kennungen gebunden.

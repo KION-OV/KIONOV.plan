@@ -48,6 +48,10 @@ fn m(x: f64) -> String {
 #[serde(transparent)]
 pub struct Constraints(Vec<Link>);
 impl Constraints {
+    /// Gehört diese Maßkette zu einer Bindung?
+    pub(crate) fn gebunden(&self, dim: u32) -> bool {
+        self.0.iter().any(|l| l.dim == dim)
+    }
     pub(crate) fn check_division(
         &self,
         ids: &std::collections::BTreeSet<u32>,

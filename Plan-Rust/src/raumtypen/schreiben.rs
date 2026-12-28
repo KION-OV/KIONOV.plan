@@ -3,6 +3,7 @@
 use super::lesen::{abbilden, auf_achse, gegenlaeufig, mischen, teilung_spiegeln, unterschiede, Blick, BODEN};
 use super::*;
 use crate::{app::Plan, raumdaten::stelle};
+mod weitere;
 
 /// Vorgaben für einzelne Teile: Felder und Werte, die ein Vorkommen behält.
 /// `None` nimmt die Abweichung zurück.
@@ -142,6 +143,7 @@ impl Werkbank {
                 Teil::Moebel(m) => Ok(self.moebel(stand, m)),
                 Teil::Ausbau(a) => self.innenausbau(stand, a),
                 Teil::Raum(r) => self.raum(stand, r, vorher.teile.get(&nr)),
+                weiteres => self.weiteres(stand, weiteres),
             };
             let bindung = bindung.map_err(|e| format!("{}: {e}", v.name))?;
             neu.teile.insert(nr, bindung);
@@ -169,14 +171,14 @@ impl Werkbank {
             let teil = self.blick().teil(&self.rt, &typ, &v, ix, *nr);
             vorgaben.insert(*nr, Some(Eigen { felder: b.eigen.clone(), teil }));
         }
-        let eigene: Vec<(u32, u32)> = v
-            .teile
-            .iter()
-            .filter(|(nr, b)| !b.anschluss && typ.teile.get(nr).is_some_and(Teil::wand))
-            .filter_map(|(nr, b)| if let Ziel::Bauteil(id) = b.ziel { Some((*nr, id)) } else { None })
-            .collect();
-        for (nr, id) in eigene {
-            if self.weitergeben(ix, id) {
+        let teilbar = |nr: &u32| match typ.teile.get(nr) {
+            Some(Teil::Stuetze(_) | Teil::Traeger(_) | Teil::Treppe(_) | Teil::Schacht(_)) => true,
+            t => t.is_some_and(Teil::wand),
+        };
+        let eigene: Vec<(u32, Ziel)> =
+            v.teile.iter().filter(|(nr, b)| !b.anschluss && teilbar(nr)).map(|(nr, b)| (*nr, b.ziel.clone())).collect();
+        for (nr, ziel) in eigene {
+            if self.weitergeben(ix, &ziel) {
                 v.teile.remove(&nr);
             }
         }
@@ -224,10 +226,8 @@ impl Werkbank {
             Ziel::Ausbau(id) => {
                 self.b.ausbau.liste.remove(id);
             }
+            ziel if self.weitergeben(ix, ziel) => {}
             Ziel::Bauteil(id) => {
-                if self.weitergeben(ix, *id) {
-                    return Ok(());
-                }
                 if self.plan(ix).items.iter().any(|o| o.host == *id) {
                     self.hinweis(format!("{name}: Wand {id} trägt weitere Öffnungen und bleibt als freie Wand stehen."));
                     return Ok(());
@@ -235,21 +235,21 @@ impl Werkbank {
                 self.plan_mut(ix).items.retain(|i| i.id != *id);
                 self.beruehrt.remove(id);
             }
+            ziel => self.weiteres_entfernen(ix, ziel)?,
         }
         Ok(())
     }
-    /// Übergibt eine gemeinsame Wand an den Nachbarn, der an sie anschließt.
-    fn weitergeben(&mut self, ix: usize, id: u32) -> bool {
-        let ziel = Ziel::Bauteil(id);
+    /// Übergibt ein gemeinsames Bauteil an den Nachbarn, der daran anschließt.
+    fn weitergeben(&mut self, ix: usize, ziel: &Ziel) -> bool {
         let nachbar = self.rt.vorkommen.iter().find_map(|(k, v)| {
-            let (nr, _) = v.teile.iter().find(|(_, b)| b.anschluss && b.ziel == ziel)?;
+            let (nr, _) = v.teile.iter().find(|(_, b)| b.anschluss && b.ziel == *ziel)?;
             Some((*k, *nr))
         });
         let Some((k, nr)) = nachbar else { return false };
         let v = self.rt.vorkommen[&k].clone();
         let soll = self.rt.typen.get(&v.typ).and_then(|t| Some((t, t.teile.get(&nr)?)));
         let eigen = soll.and_then(|(t, soll)| Some(unterschiede(soll, &self.blick().teil(&self.rt, t, &v, ix, nr)?)));
-        let b = Bindung { ziel, anschluss: false, eigen: eigen.unwrap_or_default() };
+        let b = Bindung { ziel: ziel.clone(), anschluss: false, eigen: eigen.unwrap_or_default() };
         if let Some(v) = self.rt.vorkommen.get_mut(&k) {
             v.teile.insert(nr, b);
         }
@@ -407,6 +407,8 @@ impl Werkbank {
             None => self.b.feet.remove(&id),
         };
         self.b.freiraeume.eintragen(id, soll.freiraum.clone());
+        let lage = &s.v.lage;
+        self.b.tech.kreis_setzen(id, soll.kreis.as_ref(), |p| lage.punkt(p), lage.quer());
         match soll.ausstattung.clone() {
             Some(mut a) => {
                 if s.v.lage.gespiegelt {
@@ -459,7 +461,8 @@ impl Werkbank {
     fn moebel(&mut self, s: Stand, soll: &Piece) -> Bindung {
         let lage = &s.v.lage;
         let level = self.b.identity.part("storey", s.ix);
-        let neu = |id: String| soll.an_stelle(id, level.clone(), lage.punkt(soll.mitte()), lage.moebelwinkel(soll.winkel()));
+        let hier = if lage.gespiegelt { soll.gespiegelt() } else { soll.clone() };
+        let neu = |id: String| hier.an_stelle(id, level.clone(), lage.punkt(soll.mitte()), lage.moebelwinkel(soll.winkel()));
         let liste = &mut self.b.volumes.furniture;
         if let (Some(Bindung { ziel: Ziel::Moebel(id), .. }), Some(ist)) = (s.bisher, s.ist) {
             if !unterschiede(&Teil::Moebel(Box::new(soll.clone())), ist).is_empty() {
@@ -471,7 +474,7 @@ impl Werkbank {
         }
         let ziel = neu(crate::baukoerper::uid());
         let da = liste.iter().find(|m| {
-            m.level == level && m.gleiche_ausfuehrung(soll) && m.mitte().dist(ziel.mitte()) <= 1e-3
+            m.level == level && m.gleiche_ausfuehrung(&ziel) && m.mitte().dist(ziel.mitte()) <= 1e-3
         });
         if let Some(id) = da.map(|m| m.id.clone()) {
             let frei = Ziel::Moebel(id);
@@ -530,7 +533,16 @@ impl Werkbank {
                 a.typ == soll.typ && (a.hoehe, a.feld) == (soll.hoehe, soll.feld) && a.waende == waende && matches!(&a.ort, Ort::Raum { punkt } if darin(punkt))
             });
             if let Some(id) = da.map(|a| a.id).filter(|id| !self.vergeben(&Ziel::Ausbau(*id))) {
-                return Ok(Bindung { ziel: Ziel::Ausbau(id), anschluss: false, eigen: s.eigen });
+                // Jeder Punkt im Raum meint dieselbe Bekleidung. Andere
+                // Revisionsöffnungen bleiben als bewusste Abweichung.
+                if let Some(a) = self.b.ausbau.liste.get_mut(&id) {
+                    a.ort = ort.clone();
+                }
+                let mut eigen = s.eigen.clone();
+                if let Some(ist) = self.blick().ausbau(lage, id, |w| s.v.nummer(&Ziel::Bauteil(w))) {
+                    eigen.extend(unterschiede(&Teil::Ausbau(Box::new(soll.clone())), &Teil::Ausbau(Box::new(ist))));
+                }
+                return Ok(Bindung { ziel: Ziel::Ausbau(id), anschluss: false, eigen });
             }
         }
         let id = self.b.ausbau.naechste_id();
@@ -614,15 +626,25 @@ impl Werkbank {
     }
     /// Neue Teile dürfen keine fremden Wände überlagern.
     fn ueberlagerung(&self) -> R<()> {
+        // Rand um die Achse, der jede Überlagerung enthält.
+        let rand = |i: &Item| i.thick * 0.5 + 0.01;
         for ix in 0..ebenen(&self.b) {
             let doc = self.plan(ix);
-            let teile: Vec<&Item> = doc.items.iter().filter(|i| i.kind == Kind::Wall || i.kind.is_opening()).collect();
-            for t in teile.iter().filter(|i| self.beruehrt.contains(&i.id)) {
-                for o in &teile {
+            // Nach dem linken Rand geordnet genügt der Vergleich mit Bauteilen,
+            // die im selben Streifen beginnen.
+            let mut teile: Vec<(&Item, f64, f64)> = doc
+                .items
+                .iter()
+                .filter(|i| i.kind == Kind::Wall || i.kind.is_opening())
+                .map(|i| (i, i.a.x.min(i.b.x) - rand(i), i.a.x.max(i.b.x) + rand(i)))
+                .collect();
+            teile.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.id.cmp(&b.0.id)));
+            for (n, (t, _, bis)) in teile.iter().enumerate() {
+                for (o, _, _) in teile[n + 1..].iter().take_while(|(_, von, _)| von <= bis) {
+                    let neu = [t, o].into_iter().find(|i| self.beruehrt.contains(&i.id));
                     let wand = t.kind == Kind::Wall || o.kind == Kind::Wall;
-                    if o.id == t.id || !wand || !crate::gruppe::conflicts(t, o) {
-                        continue;
-                    }
+                    let Some(neu) = neu.filter(|_| wand && crate::gruppe::conflicts(t, o)) else { continue };
+                    let (t, o) = if neu.id == t.id { (*t, *o) } else { (*o, *t) };
                     let name = self.rt.besitzer(t.id).map_or_else(String::new, |(v, _)| format!("{}: ", self.rt.vorkommen[&v].name));
                     let titel = |i: &Item| format!("{} {}", crate::app::name(i.kind), i.id);
                     return Err(format!(
@@ -648,11 +670,7 @@ impl Werkbank {
         crate::identitaet::reconcile(d0, b0, &d, &mut b);
         let geschosse: Vec<Option<usize>> = raumbuch.iter().map(|r| ebene(&b, &r.geschoss)).collect();
         rt.geschosse_festlegen(&b);
-        for m in &mut b.volumes.furniture {
-            if let Some(ix) = m.level.strip_prefix(NEU).and_then(|n| n.parse::<usize>().ok()) {
-                m.level = b.identity.part("storey", ix);
-            }
-        }
+        hinweise.extend(kopie::festlegen(&d, &mut b));
         let mut b = Plan::checked_identified(d0, b0, &d, b)?;
         for (ix, id) in &ausbau {
             if b.ausbau.get(*id).is_some() {

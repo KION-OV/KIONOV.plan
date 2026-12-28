@@ -13,12 +13,33 @@ pub(super) struct Auswahl {
     moebel: Vec<String>,
     ausbau: Vec<u32>,
     raeume: Vec<Pt>,
+    /// Stützen, Träger, Treppen, Schächte, Netzpunkte und Leitungen.
+    weitere: Vec<Ziel>,
+    hinweise: Vec<String>,
 }
 #[derive(Clone, Debug, PartialEq)]
 struct Stueck {
     id: u32,
     /// Achsabschnitt der Wand, wenn sie nicht ganz dazugehört.
     abschnitt: Option<(Pt, Pt)>,
+}
+
+/// Liegt der Punkt im Rechteck um die Achsen, den Rand eingeschlossen?
+fn im_rahmen((lo, hi): (Pt, Pt), p: Pt) -> bool {
+    let t = 1e-3;
+    p.x >= lo.x - t && p.x <= hi.x + t && p.y >= lo.y - t && p.y <= hi.y + t
+}
+fn rahmen(punkte: impl Iterator<Item = Pt>) -> Option<(Pt, Pt)> {
+    punkte.fold(None, |r, p| {
+        let (l, h) = r.unwrap_or((p, p));
+        Some((Pt::new(l.x.min(p.x), l.y.min(p.y)), Pt::new(h.x.max(p.x), h.y.max(p.y))))
+    })
+}
+/// Maßketten ohne Bindung, deren Enden beide im Rahmen liegen.
+fn masse_im<'a>(b: Blick<'a>, ix: usize, r: (Pt, Pt)) -> impl Iterator<Item = u32> + 'a {
+    let doc = plan(b.d, b.b, ix);
+    let frei = move |i: &&Item| i.kind == Kind::Dim && !b.b.constraints.gebunden(i.id);
+    doc.items.iter().filter(frei).filter(move |i| im_rahmen(r, i.a) && im_rahmen(r, i.b)).map(|i| i.id)
 }
 
 fn raum_um<'a>(raeume: &'a [crate::raeume::Raum], p: Pt) -> Option<&'a crate::raeume::Raum> {
@@ -32,8 +53,8 @@ impl Auswahl {
         let mut alle = BTreeSet::new();
         for id in ids {
             let i = finde(doc, id).ok_or_else(|| format!("Bauteil {id} gibt es im {} nicht.", b.b.level_name(ix)))?;
-            if i.kind == Kind::Dim {
-                continue;
+            if i.kind == Kind::Dim && b.b.constraints.gebunden(id) {
+                return Err(format!("Maß {id} hält eine Bindung im Projekt. Sie zuerst lösen oder das Maß auslassen."));
             }
             // Eine Öffnung bringt ihre Wand mit.
             if i.kind.is_opening() {
@@ -53,7 +74,21 @@ impl Auswahl {
             }
         }
         let stuecke = alle.into_iter().map(|id| Stueck { id, abschnitt: None }).collect();
-        Ok(Self { stuecke, moebel: moebel.to_vec(), ausbau: ausbau.to_vec(), raeume: Vec::new() })
+        Ok(Self { stuecke, moebel: moebel.to_vec(), ausbau: ausbau.to_vec(), ..Self::default() })
+    }
+    /// Umgebendes Rechteck der gewählten Bauteile.
+    pub fn umriss(&self, doc: &Doc) -> Option<(Pt, Pt)> {
+        let enden = |s: &Stueck| s.abschnitt.or_else(|| finde(doc, s.id).map(|i| (i.a, i.b)));
+        rahmen(self.stuecke.iter().filter_map(enden).flat_map(|(a, e)| [a, e]))
+    }
+    /// Nimmt Stützen, Träger, Treppen, Schächte, Leitungen und Maße im
+    /// Rechteck dazu.
+    pub fn weitere_im(&mut self, b: Blick, ix: usize, r: (Pt, Pt)) {
+        let darin = |p: Pt| im_rahmen(r, p);
+        self.weitere = b.weitere_im(ix, darin, darin);
+        let schon: BTreeSet<u32> = self.stuecke.iter().map(|s| s.id).collect();
+        let masse = masse_im(b, ix, r).filter(|id| !schon.contains(id));
+        self.stuecke.extend(masse.map(|id| Stueck { id, abschnitt: None }));
     }
 
     /// Räume um die Punkte: ihre Wände, soweit sie den Raum begrenzen, die
@@ -138,29 +173,52 @@ impl Auswahl {
             Ort::Raum { punkt } => darin(*punkt),
             Ort::Bereich { kontur } => kontur.iter().all(|p| darin(*p)),
         });
-        Ok(Self {
+        let mut wahl = Self {
             moebel: moebel.map(|m| m.id.clone()).collect(),
             ausbau: ausbau.map(|a| a.id).collect(),
             raeume: raeume.iter().map(|r| r.mitte).collect(),
             stuecke,
-        })
+            ..Self::default()
+        };
+        if let Some(r) = wahl.umriss(doc) {
+            // Steckdosen sitzen genau auf der Wandoberfläche.
+            let t = 2e-3;
+            let nah = |p: Pt| [(0., 0.), (t, 0.), (-t, 0.), (0., t), (0., -t)].iter().any(|(x, y)| darin(p + Pt::new(*x, *y)));
+            wahl.weitere = b.weitere_im(ix, nah, |p| im_rahmen(r, p));
+            wahl.stuecke.extend(masse_im(b, ix, r).map(|id| Stueck { id, abschnitt: None }));
+            let punkte: BTreeSet<u32> =
+                wahl.weitere.iter().filter_map(|z| if let Ziel::Netzpunkt(id) = z { Some(*id) } else { None }).collect();
+            let hinaus = b.b.network.strecken().filter(|(_, l)| punkte.contains(&l.a) != punkte.contains(&l.b)).count();
+            if hinaus > 0 {
+                let was = if hinaus == 1 { "1 Leitung führt".into() } else { format!("{hinaus} Leitungen führen") };
+                wahl.hinweise.push(format!("{was} aus dem Raum heraus und bleibt außerhalb des Typs. In jedem Vorkommen neu verbinden."));
+            }
+            let durch = b.b.erschliessung.schaechte.values().filter(|s| s.angabe.von < ix && ix <= s.angabe.bis);
+            if durch.filter(|s| s.angabe.kontur.iter().all(|p| nah(*p))).count() > 0 {
+                wahl.hinweise.push("Ein Schacht beginnt in einem unteren Geschoss und bleibt außerhalb des Typs.".into());
+            }
+        }
+        Ok(wahl)
     }
 
     /// Alles im Geschoss, was nicht schon zu einem Raumtyp gehört.
     pub fn geschoss(b: Blick, rt: &Raumtypen, ix: usize) -> Self {
         let frei = |z: Ziel| !rt.vorkommen.values().any(|v| v.teile.values().any(|b| !b.anschluss && b.ziel == z));
         let token = b.b.identity.part("storey", ix);
-        let items = plan(b.d, b.b, ix).items.iter().filter(|i| i.kind != Kind::Dim && frei(Ziel::Bauteil(i.id)));
+        let frei_mass = |i: &Item| i.kind != Kind::Dim || !b.b.constraints.gebunden(i.id);
+        let items = plan(b.d, b.b, ix).items.iter().filter(|i| frei_mass(i) && frei(Ziel::Bauteil(i.id)));
         let moebel = b.b.volumes.furniture.iter().filter(|m| m.level == token && frei(Ziel::Moebel(m.id.clone())));
         Self {
             stuecke: items.map(|i| Stueck { id: i.id, abschnitt: None }).collect(),
             moebel: moebel.map(|m| m.id.clone()).collect(),
             ausbau: b.b.ausbau.auf_ebene(ix).filter(|a| frei(Ziel::Ausbau(a.id))).map(|a| a.id).collect(),
             raeume: stelle::eingetragene(b.d, b.b, ix),
+            weitere: b.weitere_im(ix, |_| true, |_| true).into_iter().filter(|z| frei(z.clone())).collect(),
+            hinweise: Vec::new(),
         }
     }
     fn leer(&self) -> bool {
-        self.stuecke.is_empty() && self.moebel.is_empty() && self.ausbau.is_empty()
+        self.stuecke.is_empty() && self.moebel.is_empty() && self.ausbau.is_empty() && self.weitere.is_empty()
     }
 }
 
@@ -204,7 +262,7 @@ impl Werkbank {
             .collect();
         let blick = Blick { d: &self.d, b: &self.b };
         let doc = plan(&self.d, &self.b, ix);
-        let mut hinweise = Vec::new();
+        let mut hinweise = auswahl.hinweise.clone();
         let schon = |v: &Vorkommen, z: &Ziel| v.teile.values().any(|b| b.ziel == *z);
         // Wände zuerst, damit Öffnungen ihren Bezug finden.
         let mut stuecke: Vec<(&Stueck, &Item)> =
@@ -258,8 +316,7 @@ impl Werkbank {
             if vergeben.contains(&ziel) || schon(v, &ziel) {
                 continue;
             }
-            let nummer = |w: u32| v.teile.iter().find(|(_, b)| b.ziel == Ziel::Bauteil(w)).map(|(nr, _)| *nr);
-            let a = blick.ausbau(&v.lage, *id, nummer).ok_or("Ein Innenausbau fehlt.")?;
+            let a = blick.ausbau(&v.lage, *id, |w| v.nummer(&Ziel::Bauteil(w))).ok_or("Ein Innenausbau fehlt.")?;
             let soll = self.b.ausbau.get(*id).map_or(0, |a| a.waende.len());
             if a.waende.len() != soll {
                 hinweise.push(format!("Innenausbau A-{id:02} bleibt außerhalb des Typs, weil nicht alle Wände dazugehören."));
@@ -268,6 +325,18 @@ impl Werkbank {
             let nr = typ.neue_nummer();
             typ.teile.insert(nr, Teil::Ausbau(Box::new(a)));
             v.teile.insert(nr, Bindung { ziel, anschluss: false, eigen: Felder::new() });
+        }
+        // Stützen stehen vor Trägern und Netzpunkte vor Leitungen.
+        for ziel in &auswahl.weitere {
+            let anschluss = vergeben.contains(ziel);
+            if schon(v, ziel) || anschluss && matches!(ziel, Ziel::Netzpunkt(_) | Ziel::Leitung(_)) {
+                continue;
+            }
+            // Eine Leitung zu einem Punkt des Nachbarn bleibt außerhalb.
+            let Some(teil) = blick.weiteres(ix, &v.lage, ziel, |z| v.nummer(z)) else { continue };
+            let nr = typ.neue_nummer();
+            typ.teile.insert(nr, teil);
+            v.teile.insert(nr, Bindung { ziel: ziel.clone(), anschluss, eigen: Felder::new() });
         }
         for h in hinweise {
             self.hinweis(h);

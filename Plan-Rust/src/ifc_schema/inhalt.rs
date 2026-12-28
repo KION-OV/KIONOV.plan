@@ -306,8 +306,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Balkone, Loggien und Terrassen", stand: [T, T], zaehlen: balkone,
         hinweis: "Platte mit Gefälle, Abdichtung, Belag, thermische Trennung und Geländer werden geschrieben; Rinnen, Abläufe und Lagen ohne Dicke fehlen" }, // BIM-32
-    Inhalt { titel: "Raum- und Geschosstypen", stand: [N, N], zaehlen: raumtypen,
-        hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
+    Inhalt { titel: "Raum- und Geschosstypen", stand: [T, T], zaehlen: raumtypen,
+        hinweis: "Typ und Vorkommen werden als Gruppen ihrer Bauteile geschrieben, Netzpunkte stehen nur in ihrer Anlage" }, // BIM-35
     Inhalt { titel: "Häuser und Gebäudefugen", stand: [V, V], zaehlen: haeuser,
         hinweis: "Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück" }, // BIM-40
     Inhalt { titel: "Hallen und Tiefgaragen", stand: [T, T], zaehlen: hallenbau,
