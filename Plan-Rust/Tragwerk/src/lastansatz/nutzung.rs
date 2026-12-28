@@ -60,6 +60,16 @@ fn vorschlag(nutzung: &str, quer: Option<bool>) -> R<&'static str> {
         )),
     }
 }
+/// LIVE-02 · Katalogwert zur Nutzung im Raumbuch. Stahlbetondecken verteilen
+/// quer, deshalb gilt beim Wohnen A2.
+pub(crate) fn raumlast(nutzung: &str) -> R<(&'static str, f64)> {
+    kategorielast(vorschlag(nutzung, Some(true))?)
+}
+pub(crate) fn kategorielast(code: &str) -> R<(&'static str, f64)> {
+    let z = katalogzeile("DE", code)?;
+    let q = z.q.ok_or_else(|| format!("Kategorie „{code}“ hat keinen festen Katalogwert"))?;
+    Ok((z.code, q))
+}
 fn katalogzeile(land: &str, code: &str) -> R<Zeile> {
     let raum = if land == "DE" {
         code.starts_with(['A', 'B', 'C', 'D', 'T', 'Z']) || matches!(code, "E1.1" | "E1.2" | "E2.1")
