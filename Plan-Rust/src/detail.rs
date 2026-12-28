@@ -575,6 +575,9 @@ pub struct Book {
     /// geführte Bereiche in `teilebenen`.
     #[serde(default, skip_serializing_if = "crate::erschliessung::Erschliessung::is_empty")]
     pub(crate) erschliessung: crate::erschliessung::Erschliessung,
+    /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
+    #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
+    pub(crate) keller: crate::keller::Keller,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -850,6 +853,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.oeffnungen.pruefe(doc, book)?; // BIM-14
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.erschliessung.pruefe(&book.teilebenen, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-16
+    book.keller.pruefe(book.house.is_some())?; // BIM-37
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01

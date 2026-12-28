@@ -155,6 +155,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Holzbalkendecken | teilweise | teilweise | Balken und Beplankung werden als eine Platte geschrieben |
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
+| Kellerabdichtung, Drainage und Lichtschächte | teilweise | teilweise | Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -207,14 +208,14 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCDOOR | teilweise | vollständig | teilweise | vollständig | Rahmen und Blatt als einfache Körper |
 | IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte und freie Platten |
 | IFCROOF | vollständig | vollständig | vollständig | vollständig | Flachdach als Zusammenstellung, geneigtes Dach mit eigenem Körper |
-| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht |
+| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht; Kellerabdichtung und Schutzschicht |
 | IFCSTAIR | teilweise | vollständig | teilweise | vollständig | Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte |
 | IFCSTAIRFLIGHT | teilweise | vollständig | teilweise | vollständig | Gerader Lauf mit Stufen und Wangen |
 | IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen und Rampen |
 | IFCFOOTING | vollständig | vollständig | vollständig | vollständig | Streifen- und Einzelfundament mit Abtreppung |
 | IFCCOLUMN | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
 | IFCBEAM | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
-| IFCBUILDINGELEMENTPROXY | vollständig | vollständig | vollständig | vollständig | Freie Profilkörper und Netzpunkte ohne eigene Klasse |
+| IFCBUILDINGELEMENTPROXY | vollständig | vollständig | vollständig | vollständig | Freie Profilkörper, Netzpunkte, Lichtschächte und Durchdringungen ohne eigene Klasse |
 | IFCFURNISHINGELEMENT | teilweise | vollständig | teilweise | vollständig | Möbel ohne die genauere Klasse IFCFURNITURE |
 | IFCFURNITURE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCCURTAINWALL | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |

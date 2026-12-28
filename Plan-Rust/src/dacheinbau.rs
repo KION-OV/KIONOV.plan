@@ -27,7 +27,7 @@ pub(crate) use crate::solar::Beleg;
 pub(crate) use ansicht::{berichtszeilen, flaechen, schnitt, tabelle};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe};
+pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe, Stueck}; // Stueck: BIM-37
 pub(crate) use pruefung::{abzug, auswerten, oeffnen, pruefhinweis, umrisse, Stand, Umriss};
 pub(crate) use vorgang::{Vorgang, Wechsel};
 

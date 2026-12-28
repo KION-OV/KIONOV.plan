@@ -14,6 +14,7 @@ use std::fmt::Write;
 mod giebel; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
+mod keller; // BIM-37
 mod profilkoerper;
 mod solar; // BIM-22
 mod tragwerk;
@@ -177,6 +178,8 @@ struct File {
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
     duplicate: bool,
+    /// BIM-37: einmal je Ausgabe gerechnet.
+    keller: Option<std::rc::Rc<crate::keller::Stand>>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -1520,6 +1523,9 @@ impl File {
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
+        if let Some(s) = self.keller.clone() {
+            self.keller(&s, m, level, i, z, &mut contained); // BIM-37
+        }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
@@ -1802,6 +1808,8 @@ pub fn write_schema(
         schema,
         uid: meta.uid.clone(),
         identity: book.identity.clone(),
+        // BIM-37
+        keller: (!book.keller.is_empty()).then(|| crate::keller::auswerten(doc, book)).transpose()?.map(std::rc::Rc::new),
         ..Default::default()
     };
     if let Some(g) = &book.coordinates {

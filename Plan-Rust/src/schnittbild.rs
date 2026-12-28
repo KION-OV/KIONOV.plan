@@ -1669,6 +1669,9 @@ fn stack(
     let (grube, kopf) = crate::erschliessung::spanne(&erschliessung).unwrap_or((lower, peak));
     let grube_unten = grube < lower;
     (lower, peak) = (lower.min(grube), peak.max(kopf));
+    // BIM-37: Drainage und Bodenabdichtung liegen unter der Platte.
+    let keller = crate::keller::schnitt(doc, book, p.a, p.b);
+    lower = keller.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(lower, f64::min);
     // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
     // an First und Platte.
     let sohle = lower;
@@ -1951,6 +1954,11 @@ fn stack(
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in &erschliessung {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
+    // BIM-37: geschnittene Abdichtung, Lichtschächte und Drainage.
+    for (q, farbe) in &keller {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
     }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {

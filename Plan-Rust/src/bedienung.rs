@@ -196,6 +196,7 @@ impl Plan {
             || self.dacheinbau.open // BIM-24
             || self.dachsicherheit.open // BIM-26
             || self.erschliessung.open // BIM-16
+            || self.keller.open // BIM-37
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -682,6 +683,7 @@ impl Plan {
         self.dacheinbau_ui(c); // BIM-24
         self.dachsicherheit_ui(c); // BIM-26
         self.erschliessung_ui(c); // BIM-16
+        crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
         if self.costs.open {
             self.costs_ui(c)
         }

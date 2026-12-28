@@ -41,6 +41,7 @@ mod wandtest;
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
 pub(crate) use flaechen::{clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25
 pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
+pub(crate) use umriss::{aus_waenden, versatz}; // BIM-37
 pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.

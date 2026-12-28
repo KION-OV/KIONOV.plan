@@ -193,6 +193,10 @@ impl Plan {
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
                 self.run_entry_action(Action::Erschliessung);
             }
+            // BIM-37
+            if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {
+                self.run_entry_action(Action::Keller);
+            }
         }
     }
 }

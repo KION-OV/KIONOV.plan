@@ -17,6 +17,12 @@ pub(crate) enum Farbe {
     Mauerwerk,
     Ungueltig,
     Oeffnung,
+    // BIM-37: Keller und Schornstein.
+    Abdichtung,
+    Schutzschicht,
+    Beton,
+    Rost,
+    Rohr,
 }
 impl Farbe {
     pub fn rgb(self) -> [u8; 3] {
@@ -27,6 +33,11 @@ impl Farbe {
             Self::Metall => [146, 156, 164],
             Self::Mauerwerk => [170, 108, 84],
             Self::Ungueltig => [196, 44, 32],
+            Self::Abdichtung => [38, 62, 92],
+            Self::Schutzschicht => [122, 146, 126],
+            Self::Beton => [184, 184, 178],
+            Self::Rost => [104, 112, 120],
+            Self::Rohr => [214, 160, 60],
         }
     }
     pub fn zahl(self) -> u32 {
