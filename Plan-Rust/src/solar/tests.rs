@@ -92,7 +92,7 @@ fn flachdach() -> Dach {
         form: Dachform::Flach,
         umriss: ring.clone(),
         teile: vec![Teil { ring, kanten: vec![Kante::Traufe, g, g, g], neigung: FLACH }],
-        attika: Some(Attika { hoehe: 0.25, breite: 0.36 }),
+        attika: Some(Attika { hoehe: 0.25, breite: 0.36, abdeckung: None }),
         ..satteldach(FLACH)
     }
 }

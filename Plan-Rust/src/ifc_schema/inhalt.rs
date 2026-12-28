@@ -119,6 +119,13 @@ fn ausbauteile(_: &Doc, b: &Book) -> usize {
 fn gruendaecher(_: &Doc, b: &Book) -> usize {
     crate::gruendach::alle(b).len()
 }
+/// Rinnen, Fallrohre und Abdeckungen mit eingetragenen Maßen.
+fn dachraender(_: &Doc, b: &Book) -> usize {
+    let e = &b.regenwasser;
+    e.rinnen.iter().filter(|r| !r.masse.is_empty()).count()
+        + e.fallrohre.iter().filter(|f| !f.masse.is_empty()).count()
+        + crate::baukoerper::dach::daecher(b).iter().filter(|d| d.attika.is_some_and(|a| a.abdeckung.is_some())).count()
+}
 fn solaranlagen(_: &Doc, b: &Book) -> usize {
     b.solar.felder.len()
 }
@@ -236,6 +243,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [N, N], zaehlen: gruendaecher,
         hinweis: "Substrat, Dränschicht und Kiesstreifen fehlen" },
+    Inhalt { titel: "Dachrinnen, Fallrohre und Attikaabdeckung", stand: [N, N], zaehlen: dachraender,
+        hinweis: "Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben" }, // BIM-13
     Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
         hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,

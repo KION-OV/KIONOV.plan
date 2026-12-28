@@ -247,6 +247,11 @@ fn innenwand(book: &Book, w: &Item) -> bool {
     book.walls.get(&w.id).is_some_and(|s| s.partition())
 }
 
+/// Kann das Dach diese Wand führen, wenn sie in der Flucht steht?
+pub(crate) fn fuehrbar(book: &Book, w: &Item) -> bool {
+    !innenwand(book, w) && !eigene_form(book, w)
+}
+
 /// Geschossindex eines Dachs.
 pub(crate) fn ebene_von(book: &Book, d: &Dach) -> Option<usize> {
     let n = book.house.as_ref().map_or(1, |h| h.levels.len());

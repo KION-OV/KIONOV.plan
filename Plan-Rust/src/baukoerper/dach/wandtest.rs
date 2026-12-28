@@ -135,7 +135,7 @@ fn attika_steht_auf_der_dachplatte_und_begrenzt_das_dach() {
     let d = dach(&mut p, Pt::new(4., 4.), Form::Flach, AUF_PLATTE);
     p.dach_attika(&d.id, Some(0.25)).unwrap();
     let d = daecher(&p.book)[0].clone();
-    assert_eq!(d.attika, Some(Attika { hoehe: 0.25, breite: 0.36 }));
+    assert_eq!(d.attika, Some(Attika { hoehe: 0.25, breite: 0.36, abdeckung: None }));
     // Dachfläche innerhalb der Wände: 7,64 · 2 + 11,64 · 5,64 m².
     let f = d.flaechen().unwrap();
     near(f.iter().map(|x| x.grundflaeche()).sum(), 80.9296, 1e-6);

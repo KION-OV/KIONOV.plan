@@ -361,6 +361,7 @@ impl Plan {
             || self.office.pending()
             || self.regeln.pending() // EUR-03
             || self.entwaesserung.pending() // REG-01
+            || self.dachrand.pending() // BIM-13
             || self.gruendach.pending() // BIM-23
             || self.solar.pending() // BIM-22
             || self.costs.pending()

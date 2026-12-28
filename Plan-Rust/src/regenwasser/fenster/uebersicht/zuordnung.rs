@@ -123,6 +123,7 @@ fn neue_rinne(b: &Book, dach: &str, traufen: Vec<Traufe>) -> Formular {
             dach: dach.into(),
             traufen,
             ablaeufe: Vec::new(),
+            masse: Default::default(),
         },
     }))
 }

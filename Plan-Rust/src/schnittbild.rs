@@ -12,6 +12,7 @@ mod leitungen;
 mod einrichtung;
 mod zellen;
 mod dachschnitt; // BIM-21
+mod dachrand;
 mod gruendach; // BIM-23
 mod ausbau; // BIM-17
 use zellen::{Art, Zellen};
@@ -1615,6 +1616,11 @@ fn stack(
     for &(a, c) in &roof {
         extents(a, c);
     }
+    let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
+    let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
+    if let Some((a, c, ..)) = dachrand_grenzen {
+        extents(a, c);
+    }
     if !lo.is_finite() || hi <= lo || p.len <= 0.0001 {
         b.text(
             500.,
@@ -1646,6 +1652,13 @@ fn stack(
     }
     let begruenung = crate::gruendach::schnitt(book, p.a, p.b); // BIM-23
     peak = crate::gruendach::hoechster_punkt(&begruenung).map_or(peak, |h| peak.max(h));
+    // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
+    // an First und Platte.
+    let (first, sohle) = (peak, lower);
+    if let Some((.., unten, oben)) = dachrand_grenzen {
+        lower = lower.min(unten);
+        peak = peak.max(oben);
+    }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1874,6 +1887,7 @@ fn stack(
     gruendach::zeichnen(&mut b, &mut zellen, &absolut, &begruenung); // BIM-23
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
+    dachrand::zeichnen(&mut b, &absolut, &dachrand_teile); // BIM-13
     if !roof.is_empty() && !compact {
         labels.push((cap.ff, upper, "OK Dach".to_string(), false));
         b.line([outline.1 + 5., cap.ff], [971., cap.ff], 0.65, FINE);
@@ -1923,11 +1937,11 @@ fn stack(
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [view.x(x), view.y(z)]); // BRA-01
     leitungen::draw(&mut b, book, p, &view, [lo, hi], model);
     if compact { return (b, hits); }
-    if peak > upper + 0.001 {
-        labels.push((ordinate(peak), peak, "OK First".into(), false));
+    if first > upper + 0.001 {
+        labels.push((ordinate(first), first, "OK First".into(), false));
     }
-    if lower < house.z(0) - base.slab - base.finish - 0.001 {
-        labels.push((ordinate(lower), lower, "UK Platte".into(), false));
+    if sohle < house.z(0) - base.slab - base.finish - 0.001 {
+        labels.push((ordinate(sohle), sohle, "UK Platte".into(), false));
     }
     // Bei stark unterschiedlichen Höhen sind die aktive Kote und die
     // Bezugsebene wichtiger als eine lückenlose Folge von Beschriftungen.

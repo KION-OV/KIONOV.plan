@@ -3,17 +3,34 @@
 use super::{fachbild, technikbild};
 use crate::{
     app::{Plan, Tool},
-    baukoerper::dach::{daecher, vorgabe, Form},
+    baukoerper::dach::{
+        daecher, rand, randfenster::Wahl, vorgabe, Abdeckung, Abdeckungsart, Ablauf, Aenderung, Attika, Form,
+    },
     gebaeude::House,
     kern::Pt,
     querschnitt::Axis,
+    regenwasser::{Bauform, Rinnenmass, Rohrmass},
 };
 
-pub(super) const NAMEN: [&str; 6] =
-    ["Dachgiebel", "Dachkehle", "Giebelschnitt", "Traufschnitt", "Attika-3D", "Dachwerkzeug"];
+pub(super) const NAMEN: [&str; 12] = [
+    "Dachgiebel",
+    "Dachkehle",
+    "Giebelschnitt",
+    "Traufschnitt",
+    "Attika-3D",
+    "Dachwerkzeug",
+    // Rinne, Fallrohr und Attikaabdeckung.
+    "Traufe-3D",
+    "Traufe-Aufsicht",
+    "Traufe-Schnitt",
+    "Traufe-Angaben",
+    "Attikaabdeckung-3D",
+    "Attikaabdeckung-Schnitt",
+];
 
 /// Haus am Hof mit Dachplatte, ohne die Fenster der vorigen Bilder.
 pub(super) fn haus(p: &mut Plan) {
+    *p.dachrand = Default::default();
     technikbild::schliessen(p);
     fachbild::wohnhaus(p);
     p.section.open = false;
@@ -34,6 +51,49 @@ pub(super) fn schnitt(p: &mut Plan, a: Pt, b: Pt) {
     p.book.section = Some(Axis { a, b });
     p.perspective = false;
     p.open_section();
+}
+
+/// Rinne und Fallrohr an jeder Traufe. Alle Maße sind frei gewählte Prüfwerte.
+fn traufe(p: &mut Plan) -> String {
+    let id = dach(p, Form::Kombiniert);
+    let f = daecher(&p.book)[0].flaechen().expect("Flächen");
+    let ab = rand::abschnitte(&f);
+    let masse = Rinnenmass {
+        bauform: Some(Bauform::Halbrund),
+        zuschnitt: Some(333.),
+        breite: Some(150.),
+        gefaelle: Some(5.),
+        absenkung: Some(30.),
+        ..Default::default()
+    };
+    for a in &ab {
+        p.dach_setzen(Aenderung::Rinne { dach: id.clone(), teil: a.teil, kante: a.kante, masse }).expect("Rinne");
+    }
+    for a in &ab {
+        // Am Anbau in der Ebene des Schnitts, 10 cm vor der Wandflucht.
+        let ort = a.punkt(a.lage(Pt::new(10.2, a.a.y)).clamp(0.6, a.laenge() - 0.6));
+        let ablauf = Ablauf { id: String::new(), name: String::new(), ort };
+        let wand = ort + a.normale() * -0.4;
+        let masse = Rohrmass { durchmesser: Some(100.), ort: Some(wand), unten: Some(0.) };
+        p.dach_setzen(Aenderung::Fallrohr { dach: id.clone(), ablauf, masse }).expect("Fallrohr");
+    }
+    id
+}
+fn krone(p: &mut Plan) {
+    let id = dach(p, Form::Flach);
+    p.dach_attika(&id, Some(0.25)).expect("Attika");
+    let attika = daecher(&p.book)[0].attika.map(|a| Attika {
+        abdeckung: Some(Abdeckung {
+            dicke: Some(40.),
+            innen: Some(40.),
+            aussen: Some(40.),
+            tropfkante: Some(15.),
+            gefaelle: Some(5.),
+            ..Abdeckung::neu(Abdeckungsart::Platte)
+        }),
+        ..a
+    });
+    p.dach_setzen(Aenderung::Attika { dach: id, attika }).expect("Abdeckung");
 }
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
@@ -61,6 +121,37 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             p.view.pitch = 0.5;
             p.view.yaw = -0.65;
         }
+        6 => {
+            traufe(p);
+            p.perspective = true;
+            p.view.pitch = 0.3;
+            p.view.yaw = 0.75;
+        }
+        7 => {
+            traufe(p);
+            p.perspective = false;
+            p.tool(Tool::Select);
+        }
+        8 => {
+            traufe(p);
+            schnitt(p, Pt::new(10.2, 0.), Pt::new(10.2, 10.));
+        }
+        9 => {
+            let id = traufe(p);
+            p.perspective = false;
+            let (teil, kante) = daecher(&p.book)[0].flaechen().map(|f| (f[0].teil, f[0].kante)).expect("Fläche");
+            p.dachrand_oeffnen(Some(&id), Wahl::Rinne(teil, kante));
+        }
+        10 => {
+            krone(p);
+            p.perspective = true;
+            p.view.pitch = 0.5;
+            p.view.yaw = -0.65;
+        }
+        11 => {
+            krone(p);
+            schnitt(p, Pt::new(10.2, 0.), Pt::new(10.2, 10.));
+        }
         _ => {
             p.perspective = false;
             p.tool(Tool::Select);
@@ -87,7 +178,7 @@ mod tests {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
             assert_eq!(daecher(&p.book).len(), 1, "{}", NAMEN[ix]);
-            assert_eq!(p.section.open, (2..=3).contains(&ix), "{}", NAMEN[ix]);
+            assert_eq!(p.section.open, matches!(ix, 2 | 3 | 8 | 11), "{}", NAMEN[ix]);
             assert!(!crate::baukoerper::dach::wand::koepfe(&p.doc, &p.book).is_empty(), "{}", NAMEN[ix]);
         }
     }

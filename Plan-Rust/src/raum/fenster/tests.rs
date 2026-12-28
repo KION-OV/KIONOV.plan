@@ -331,8 +331,21 @@ fn ausgestattet() -> Plan {
     .ausfuehren(&mut p)
     .unwrap();
     crate::solar::tests::anlage(&mut p); // BIM-22
+    rinne(&mut p); // BIM-13
     p.bau.cap = true;
     p
+}
+/// BIM-13: Rinne vor der ersten Traufe.
+fn rinne(p: &mut Plan) {
+    use crate::baukoerper::dach::{daecher, rand, Aenderung};
+    let d = daecher(&p.book)[0].clone();
+    let a = rand::abschnitte(&d.flaechen().unwrap())[0];
+    let masse = crate::regenwasser::Rinnenmass {
+        bauform: Some(crate::regenwasser::Bauform::Halbrund),
+        breite: Some(150.),
+        ..Default::default()
+    };
+    p.dach_setzen(Aenderung::Rinne { dach: d.id, teil: a.teil, kante: a.kante, masse }).unwrap();
 }
 fn fenster_ausstatten(p: &mut Plan) {
     let bauart = crate::oeffnung::standard(crate::kern::Kind::Window);
@@ -433,7 +446,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 7] = [
+    let felder: [(&str, fn(&mut Book)); 8] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -441,6 +454,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("teilebenen", |b| b.teilebenen = Default::default()),
         ("fassaden", |b| b.fassaden = Default::default()),
         ("solar", |b| b.solar = Default::default()), // BIM-22
+        ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
     ];
     for single in [false, true] {
         p.view.single = single;

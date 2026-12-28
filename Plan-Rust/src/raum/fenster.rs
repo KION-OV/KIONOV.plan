@@ -121,6 +121,12 @@ impl Source {
             ausbau: b.ausbau.clone(),
             tragwerk: b.tragwerk.clone(),
             solar: b.solar.clone(), // BIM-22
+            // BIM-13: Nur Lage und Maße, die Regendaten braucht die Szene nicht.
+            regenwasser: crate::regenwasser::Entwaesserung {
+                rinnen: b.regenwasser.rinnen.clone(),
+                fallrohre: b.regenwasser.fallrohre.clone(),
+                ..Default::default()
+            },
             teilebenen: b.teilebenen.clone(),
             ..Book::default()
         };
@@ -173,6 +179,8 @@ impl Source {
             && self.book.ausbau == p.book.ausbau
             && self.book.tragwerk == p.book.tragwerk
             && self.book.solar == p.book.solar // BIM-22
+            && self.book.regenwasser.rinnen == p.book.regenwasser.rinnen // BIM-13
+            && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre
             && self.book.teilebenen == p.book.teilebenen
             && raumbelag(&self.book) == belag
             && (!belag

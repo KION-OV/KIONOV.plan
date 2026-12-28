@@ -274,6 +274,7 @@ impl Liste<'_> {
                     name: neuer_name("Fallrohr", alle.map(|f| f.name.as_str())),
                     ablaeufe: Vec::new(),
                     ziel: None,
+                    masse: Default::default(),
                 },
             }))
         });

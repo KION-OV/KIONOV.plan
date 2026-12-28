@@ -280,6 +280,7 @@ pub(crate) enum Action {
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
+    Dachrand, // BIM-13
     Gruendach, // BIM-23
     Solaranlage, // BIM-22
     Heizlast, // HEI-01
@@ -708,6 +709,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Rinnen, Abläufe, Fallrohre, Regenspende und Summen je Fallrohr"
+    ),
+    cmd!(
+        Action::Dachrand,
+        "Traufe und Attika",
+        "",
+        "rect",
+        "Rinne, Fallrohr und Attikaabdeckung mit Maßen, Gefälle und Mengen"
     ),
     cmd!(
         Action::Gruendach,
@@ -1259,6 +1267,7 @@ impl Plan {
             }
             Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
             Action::Strangschema => self.strangschema_oeffnen(), // SAN-06
+            Action::Dachrand => self.dachrand_oeffnen(None, Default::default()), // BIM-13
             Action::Gruendach => self.gruendach_oeffnen(None), // BIM-23
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             // HEI-01

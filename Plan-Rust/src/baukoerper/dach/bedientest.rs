@@ -6,13 +6,13 @@ use crate::kontext::Ziel;
 use super::werkzeug::Feld;
 use eframe::egui::{vec2, Context, Event, Id, Key, Modifiers, PointerButton, Pos2, RawInput, Rect};
 
-struct TestUi {
-    ctx: Context,
-    plan: Plan,
+pub(super) struct TestUi {
+    pub ctx: Context,
+    pub plan: Plan,
     time: f64,
 }
 impl TestUi {
-    fn haus() -> Self {
+    pub fn haus() -> Self {
         let ctx = Context::default();
         let mut plan = Plan::new(&ctx);
         plan.replace(crate::beispiel::haus(), "Haus");
@@ -24,7 +24,7 @@ impl TestUi {
         assert!(ui.plan.area.is_positive() && ui.plan.scale > 0.);
         ui
     }
-    fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers) {
+    pub fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers) {
         self.time += 1. / 30.;
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.))),
@@ -36,34 +36,34 @@ impl TestUi {
         };
         let _ = self.ctx.run(input, |ctx| self.plan.ui(ctx));
     }
-    fn hover(&mut self, x: f64, y: f64) -> Pos2 {
+    pub fn hover(&mut self, x: f64, y: f64) -> Pos2 {
         let p = &self.plan;
         let pos = p.area.center() + vec2((x - p.center.x) as f32, (y - p.center.y) as f32) * p.scale;
         assert!(p.area.contains(pos), "außerhalb der Zeichenfläche bei {x}, {y}");
         self.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
         pos
     }
-    fn maus(&mut self, pos: Pos2, button: PointerButton) {
+    pub fn maus(&mut self, pos: Pos2, button: PointerButton) {
         for pressed in [true, false] {
             let e = Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
             self.frame(vec![e], Modifiers::NONE);
         }
     }
-    fn click(&mut self, x: f64, y: f64) {
+    pub fn click(&mut self, x: f64, y: f64) {
         let pos = self.hover(x, y);
         self.maus(pos, PointerButton::Primary);
     }
-    fn key(&mut self, key: Key, ctrl: bool) {
+    pub fn key(&mut self, key: Key, ctrl: bool) {
         let modifiers = Modifiers { ctrl, command: ctrl, ..Default::default() };
         for pressed in [true, false] {
             let e = Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
             self.frame(vec![e], modifiers);
         }
     }
-    fn tippen(&mut self, s: &str) {
+    pub fn tippen(&mut self, s: &str) {
         self.frame(vec![Event::Text(s.into())], Modifiers::NONE);
     }
-    fn daecher(&self) -> &[Dach] {
+    pub fn daecher(&self) -> &[Dach] {
         daecher(&self.plan.book)
     }
 }
