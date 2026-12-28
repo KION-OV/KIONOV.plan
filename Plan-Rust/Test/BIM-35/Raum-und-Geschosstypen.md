@@ -90,7 +90,7 @@ Die Fensterprobe hat sieben neue Bilder: Übersicht, Anlegen, Einsetzen, Vorscha
 
 ## Stand
 
-@@STAND@@
+Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Programm und Tests übersetzen fehlerfrei. Gelaufen sind die Tests noch nicht, auch der Vergleich mit dem Prüfblatt steht aus. Die Bilder der Fensterprobe sind nicht aufgenommen, das Fenster ist also noch nicht am Bildschirm geprüft.
 
 ## Offene Punkte
 
