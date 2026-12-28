@@ -50,9 +50,11 @@ fn lauf_hinter_der_ebene_von_hand_gerechnet() {
     }
     nah(von(&t, 16), 0.0128);
     nah(summe(&t), 0.032 + 15. * 0.044 + 0.0128);
-    // Die Schnittlinie beginnt bei x = 23, die Treppe reicht von 3,00 bis 7,08.
+    // Die Schnittlinie beginnt bei x = 23, die Treppe bei 3,00. Die Unterseite
+    // der letzten Stufe erreicht die Decke nach 0,8 Auftritten, sichtbar ist sie
+    // bis 3,00 + 16,8 · 0,24 = 7,032.
     let (l, r) = spanne(t.iter().flat_map(|t| &t.ecken).map(|q| q[0]));
-    nah(l, 23. - 7.08);
+    nah(l, 23. - 7.032);
     nah(r, 20.);
     // Die Kante an der Decke gehört nicht zur Treppe.
     let oben = t.iter().find(|t| t.stufe == 16).unwrap();
@@ -112,7 +114,10 @@ fn blick_die_treppe_hinauf() {
 }
 
 /// U-Treppe: Der Schnitt durch den ersten Lauf zeigt den zweiten dahinter.
-/// Eine Wand im Treppenauge verdeckt ihn bis zu ihrer Höhe.
+/// Eine Wand im Treppenauge verdeckt ihn bis zu ihrer Höhe. Steigung 3,00 / 16
+/// = 0,1875. Die letzte Stufe reicht bis 15 · 0,1875 = 2,8125 und steht in der
+/// Deckenöffnung. Über einer 2,70 m hohen Wand bleiben 0,28 · 0,1125 = 0,0315
+/// m², abzüglich des Dreiecks unter der Laufplatte 0,28 / 15 · 0,0125 / 2.
 #[test]
 fn zweiter_lauf_einer_u_treppe() {
     use crate::treppe::{form::Form, probe};
@@ -126,7 +131,14 @@ fn zweiter_lauf_einer_u_treppe() {
     // Blick nach +x zum zweiten Lauf, danach in den Rücken.
     assert!(oben(&ansicht(&doc, &book, a, b)) > 3);
     assert_eq!(oben(&ansicht(&doc, &book, b, a)), 0);
+    let offen = book.clone();
     wand(&mut book, pt(8.55, 1.), pt(8.55, 11.), 2.7);
+    let t = ansicht(&doc, &book, a, b);
+    assert_eq!(oben(&t), 1, "{t:?}");
+    nah(von(&t, 14), 0.0315 - 0.28 / 15. * 0.0125 / 2.);
+    // Eine Wand bis zur Oberkante der Decke verdeckt auch diesen Rest.
+    let mut book = offen;
+    wand(&mut book, pt(8.55, 1.), pt(8.55, 11.), 3.);
     assert_eq!(oben(&ansicht(&doc, &book, a, b)), 0);
 }
 
