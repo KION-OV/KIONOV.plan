@@ -25,6 +25,8 @@ mod pruefung;
 mod tests;
 #[cfg(test)]
 mod landtest; // LAND-03
+#[cfg(test)]
+mod umfeldtest; // LAND-13
 pub(crate) mod umgebung; // LAND-03
 
 pub(crate) use bezug::{Bezug, XY};
@@ -425,7 +427,7 @@ impl Grundstueck {
             if !(-180.0..=180.).contains(&k.nord) || !(0.99..=1.01).contains(&k.faktor) {
                 return Err(format!("{}: Nordrichtung oder Maßstabsfaktor prüfen.", k.quelle.datei));
             }
-            if k.linien.iter().any(|l| l.punkte.len() < 2 || !l.punkte.iter().all(|&p| endlich(p) && self.bezug.plausibel(p))) {
+            if k.linien.iter().any(|l| l.punkte.len() < einlesen::mindestpunkte(&l.art) || !l.punkte.iter().all(|&p| endlich(p) && self.bezug.plausibel(p))) {
                 return Err(format!("Falsches Bezugssystem: Kontext {} passt nicht zu {}.", k.quelle.datei, self.bezug.text()));
             }
             match (k.art, &k.karte, k.massstab) {
@@ -777,7 +779,7 @@ pub(crate) fn kontext_lesen(datei: &str, bytes: &[u8], gewaehlt: Option<Bezug>, 
         }
     }
     for l in &roh.linien {
-        if l.punkte.len() >= 2 {
+        if l.punkte.len() >= einlesen::mindestpunkte(&l.art) {
             linien.push(Linie { art: l.art.clone(), punkte: projizieren(&l.punkte, von, nach)?, geschlossen: l.geschlossen });
         }
     }
@@ -830,14 +832,8 @@ pub(crate) fn karte_zuordnen(datei: &str, bytes: &[u8], a: &KartenAngabe, ziel: 
     if !(-180.0..=180.).contains(&a.nord) {
         return Err("Nordrichtung zwischen −180° und 180° angeben.".into());
     }
-    let m = a.massstab as f64 * 0.0254 / a.dpi;
     let karte = Karte { breite_px: a.breite_px, hoehe_px: a.hoehe_px, dpi: a.dpi, ursprung: a.ursprung };
-    let (s, c) = a.nord.to_radians().sin_cos();
-    let oben = [s, c];
-    let rechts = [c, -s];
-    let ecke = |u: f64, v: f64| [a.ursprung[0] + u * m * rechts[0] - v * m * oben[0], a.ursprung[1] + u * m * rechts[1] - v * m * oben[1]];
-    let (w, h) = (a.breite_px as f64, a.hoehe_px as f64);
-    let rahmen = vec![ecke(0., 0.), ecke(w, 0.), ecke(w, h), ecke(0., h)];
+    let rahmen = umgebung::Luftbild { karte: karte.clone(), nord: a.nord, massstab: a.massstab }.ecken().to_vec();
     let faktor = bezug::abbildung_bei(ziel, rahmen[0]).map_or(1., |x| x.faktor);
     let k = Kontext {
         bezug: ziel,

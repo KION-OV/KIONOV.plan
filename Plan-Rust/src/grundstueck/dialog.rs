@@ -11,6 +11,7 @@ use std::path::Path;
 mod auflagen; // LAND-04
 mod austausch; // LAND-15
 mod flurstuecke; // LAND-03
+mod luftbild; // LAND-13
 mod umgebung; // LAND-03
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -33,6 +34,7 @@ enum Reiter {
 #[derive(Default)]
 struct KarteEingabe {
     datei: String,
+    pfad: std::path::PathBuf,
     bytes: Vec<u8>,
     breite: u32,
     hoehe: u32,
@@ -66,6 +68,8 @@ pub(crate) struct Ansicht {
     bau: auflagen::Eingabe,
     /// LAND-15 · Format der Austauschdatei.
     ausgabe: Option<Format>,
+    /// LAND-13 · Ordner der Projektdatei, dort liegen Luftbilder.
+    ordner: Option<std::path::PathBuf>,
 }
 
 pub(crate) enum Ende {
@@ -109,6 +113,7 @@ impl Ansicht {
             gemessen: 0.,
             toleranz: 0.03,
             zoom: 1.,
+            ordner: p.files.project_path().and_then(Path::parent).map(Path::to_owned),
             ..Self::default()
         }
     }
@@ -127,6 +132,13 @@ impl Ansicht {
             }
             3 => a.reiter = Reiter::Umgebung,
             4 => a.hauslage_zeigen(beispiel::LAGE_B, false),
+            // LAND-13
+            8 => {
+                a.reiter = Reiter::Umgebung;
+                if let Err(e) = luftbild::probe(&mut a) {
+                    a.fehler = e;
+                }
+            }
             5 => a.hauslage_zeigen(beispiel::LAGE_B, true),
             // LAND-15
             _ => {
@@ -222,7 +234,7 @@ impl Ansicht {
                 .into_dimensions()
                 .map_err(|_| "Bildgröße nicht lesbar.".to_owned())?;
             let mitte = self.entwurf.as_ref().and_then(|g| g.lage).map_or([0.; 2], |l| l.ursprung);
-            Ok(KarteEingabe { datei: name(&path)?, bytes, breite, hoehe, massstab: 1000, dpi: 96., e: mitte[0], n: mitte[1], nord: 0. })
+            Ok(KarteEingabe { datei: name(&path)?, pfad: path.clone(), bytes, breite, hoehe, massstab: 1000, dpi: 96., e: mitte[0], n: mitte[1], nord: 0. })
         })();
         match r {
             Ok(k) => self.karte = Some(k),
@@ -299,7 +311,10 @@ impl Ansicht {
                         hinweis: self.hinweis.clone(),
                     };
                     match karte_zuordnen(&k.datei, &k.bytes, &a, ziel) {
-                        Ok(c) => self.mit_bezug(ziel, Schritt::Kontext(c)),
+                        Ok(c) => {
+                            luftbild::merken(&c.quelle.pruefsumme, k.pfad);
+                            self.mit_bezug(ziel, Schritt::Kontext(c))
+                        }
                         Err(e) => {
                             self.fehler = e;
                             self.karte = Some(k);
@@ -573,11 +588,17 @@ impl Ansicht {
         let zentrum = r.center() + self.versatz;
         let bild = |p: XY| zentrum + vec2(((p[0] - mitte[0]) as f32) * massstab, -((p[1] - mitte[1]) as f32) * massstab);
         let welt = |q: Pos2| [mitte[0] + ((q.x - zentrum.x) / massstab) as f64, mitte[1] - ((q.y - zentrum.y) / massstab) as f64];
+        // LAND-13 · Das Luftbild liegt unter allem anderen.
+        let luftbild = self.luftbilder_zeichnen(&painter, &g, &bild);
         // Kontext zuerst, gestrichelt und gedämpft.
         let kontext_farbe = Color32::from_rgb(196, 120, 40);
         for c in &g.kontext {
             for l in &c.linien {
                 let mut pts: Vec<Pos2> = l.punkte.iter().map(|&p| bild(p)).collect();
+                if let [p] = pts[..] {
+                    painter.circle_stroke(p, 4., Stroke::new(1.2_f32, kontext_farbe)); // Baum aus OSM
+                    continue;
+                }
                 if l.geschlossen {
                     pts.push(pts[0]);
                 }
@@ -591,7 +612,12 @@ impl Ansicht {
         if let Some(k) = &g.kataster {
             for f in &k.flurstuecke {
                 let an = g.auswahl.contains(&f.kennung);
-                flaeche(&painter, f, &bild, if an { SOFT } else { WHITE });
+                // Über einem Luftbild bleibt nur ein Hauch der Auswahl.
+                if !luftbild {
+                    flaeche(&painter, f, &bild, if an { SOFT } else { WHITE });
+                } else if an {
+                    flaeche(&painter, f, &bild, SOFT.gamma_multiply(0.3));
+                }
                 for ring in std::iter::once(&f.aussen).chain(f.innen.iter()) {
                     painter.add(Shape::closed_line(ring.iter().map(|&p| bild(p)).collect(), Stroke::new(if an { 2.0_f32 } else { 1.2 }, if an { TEAL } else { INK })));
                 }
@@ -688,6 +714,11 @@ impl Ansicht {
             }
         }
     }
+}
+
+#[cfg(test)]
+pub(crate) fn ebenen_probe(painter: &Painter, g: &Grundstueck, bild: &impl Fn(XY) -> Pos2) {
+    umgebung::ebenen_zeichnen(painter, g, bild);
 }
 
 fn flaeche(painter: &Painter, f: &Flurstueck, bild: &impl Fn(XY) -> Pos2, farbe: Color32) {

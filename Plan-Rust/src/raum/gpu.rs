@@ -131,7 +131,9 @@ impl Model {
             .camera_points
             .markers
             .iter()
-            .map(|(p, _, _)| p.dot(*p))
+            .map(|(p, _, _)| *p)
+            .chain(sc.volumes[sc.eigene().len()..].iter().flat_map(|(t, _)| *t)) // LAND-13
+            .map(|p| p.dot(p))
             .fold(1_f32, f32::max)
             .sqrt();
         let data = Mesh::new(sc, fast, config.max_bytes)?;

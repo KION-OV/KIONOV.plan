@@ -551,6 +551,25 @@ fn garten_baum_der_umgebung_zaehlt_nur_einmal() {
     assert_eq!(f.b().pflanzliste(f.g()).len(), 1);
     f.fehler(nimm(1, "Linde 2"), "schon übernommen");
     f.fehler(nimm(9, "Linde 2"), "gibt es in der Ebene");
+    // LAND-13 · In 3D steht er einmal. Ohne Krone zeigt ihn die Umgebung, mit
+    // Krone der Garten. Entfällt er, zeigt ihn niemand.
+    let in_3d = |f: &Fall| {
+        let u = crate::grundstueck::umgebung::koerper::bilden(&f.s.site);
+        (u.ebenen[0].gezeigt.len(), u.ebenen[0].im_garten)
+    };
+    assert_eq!(in_3d(&f), (3, 0));
+    let mut q = f.linde();
+    q.krone = Some(Angabe {
+        wert: 5.,
+        quelle: "Prüfwert, synthetisch".into(),
+    });
+    f.tu(&[Gartenvorgang::BaumSetzen { baum: q }]).unwrap();
+    assert_eq!(in_3d(&f), (2, 1));
+    for zustand in [Zustand::Entfall, Zustand::Bestand] {
+        let name = "Linde".into();
+        f.tu(&[Gartenvorgang::ZustandSetzen { name, zustand }]).unwrap();
+        assert_eq!(in_3d(&f), (2, 1));
+    }
     // Rückt der Baum in der Umgebung, meldet es der Garten.
     assert!(f.s.verwaiste_baeume().is_empty());
     let mut site = f.s.site.clone();

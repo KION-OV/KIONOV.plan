@@ -66,6 +66,7 @@ impl Ansicht {
             });
             let stand = if e.stand.is_empty() { "Stand unbekannt" } else { &e.stand };
             ui.label(txt(format!("{} · {stand} · {} Objekte", e.quelle, e.objekte.len())));
+            self.luftbild_zeile(ui, &g, e); // LAND-13
         }
         ui.separator();
 
@@ -177,6 +178,9 @@ impl Ansicht {
 pub(super) fn ebenen_zeichnen(painter: &Painter, g: &Grundstueck, bild: &impl Fn(XY) -> Pos2) {
     for e in g.ebenen.iter().filter(|e| e.sichtbar) {
         let farbe = farbe(e.art);
+        // LAND-13 · Name und Quelle eines Luftbilds stehen an seinem Rand.
+        let namen = e.objekte.len() <= 40 && e.bild.is_none();
+        let hoch = matches!(e.art, Ebenenart::Nachbar | Ebenenart::Baum);
         for o in &e.objekte {
             let mut pts: Vec<Pos2> = o.punkte.iter().map(|&p| bild(p)).collect();
             match o.form {
@@ -195,9 +199,9 @@ pub(super) fn ebenen_zeichnen(painter: &Painter, g: &Grundstueck, bild: &impl Fn
                 }
             }
             // Bei vielen Objekten bleibt die Karte ohne Namen lesbar.
-            if e.objekte.len() <= 40 {
+            if namen {
                 let m = pts.iter().fold(Vec2::ZERO, |s, p| s + p.to_vec2()) / pts.len() as f32;
-                let h = o.hoehen.oben.map_or(String::new(), |h| format!("\n{} m", de(h, 2)));
+                let h = o.hoehen.oben.map_or(if hoch { "\nHöhe offen".into() } else { String::new() }, |h| format!("\n{} m", de(h, 2)));
                 painter.text(m.to_pos2() + vec2(0., if o.form == Form::Punkt { 16. } else { 0. }), Align2::CENTER_CENTER, format!("{}{h}", o.name), sem(10.), farbe);
             }
         }

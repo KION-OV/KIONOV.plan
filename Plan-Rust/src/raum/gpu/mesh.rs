@@ -395,7 +395,9 @@ impl Mesh {
         }
         // CPU-Vorschau enthält bereits Licht. Putz im Shader erhält die
         // ursprüngliche Farbe und dieselbe Lichtfunktion wie Wandsegmente.
-        let huellen = kappen::huellen(&sc.volumes);
+        // LAND-13 · Die Umgebung bekommt im Schnitt keine Kappen.
+        let mut huellen = kappen::huellen(&sc.volumes[..sc.volumes.len() - sc.umfeld]);
+        huellen.resize(sc.volumes.len(), kappen::Huelle::Offen);
         for ((lit, plain), huellen) in fast
             .volumes
             .chunks(STEP)

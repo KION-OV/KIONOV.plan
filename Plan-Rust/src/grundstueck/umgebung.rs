@@ -5,6 +5,10 @@ use super::flurstuecke::{lot, weg};
 use super::pruefung::m;
 use super::*;
 
+pub(crate) mod bildlage; // LAND-13
+pub(crate) mod koerper; // LAND-13
+pub(crate) mod legende; // LAND-13
+
 const MAX_EBENEN: usize = 24;
 const MAX_OBJEKTE: usize = 5000;
 
@@ -251,10 +255,11 @@ fn aus_kontext(g: &mut Grundstueck, ix: usize, stand: &str) -> R<String> {
         "Straße" => Some(Ebenenart::Strasse),
         "Gebäude" => Some(Ebenenart::Nachbar),
         "Gewässer" => Some(Ebenenart::Gewaesser),
+        einlesen::BAUM => Some(Ebenenart::Baum),
         _ => None,
     };
     let mut ebenen = Vec::new();
-    for a in [Ebenenart::Strasse, Ebenenart::Nachbar, Ebenenart::Gewaesser] {
+    for a in [Ebenenart::Strasse, Ebenenart::Nachbar, Ebenenart::Baum, Ebenenart::Gewaesser] {
         let objekte: Vec<Objekt> = k
             .linien
             .iter()
@@ -263,7 +268,13 @@ fn aus_kontext(g: &mut Grundstueck, ix: usize, stand: &str) -> R<String> {
             .map(|(i, l)| {
                 // Eine Fläche ohne gültigen Umriss bleibt als Linie erhalten.
                 let punkte = if l.geschlossen { einlesen::ring_schliessen(l.punkte.clone()) } else { l.punkte.clone() };
-                let form = if l.geschlossen && ring_pruefen(&punkte, "").is_ok() { Form::Flaeche } else { Form::Linie };
+                let form = if punkte.len() == 1 {
+                    Form::Punkt
+                } else if l.geschlossen && ring_pruefen(&punkte, "").is_ok() {
+                    Form::Flaeche
+                } else {
+                    Form::Linie
+                };
                 Objekt { name: format!("{} {}", l.art, i + 1), form, punkte, hoehen: Hoehen::default() }
             })
             .collect();
@@ -272,7 +283,7 @@ fn aus_kontext(g: &mut Grundstueck, ix: usize, stand: &str) -> R<String> {
         }
     }
     if ebenen.is_empty() {
-        return Err(format!("{datei} enthält keine Straßen, Gebäude oder Gewässer mit erkennbarer Art."));
+        return Err(format!("{datei} enthält keine Straßen, Gebäude, Bäume oder Gewässer mit erkennbarer Art."));
     }
     let t = format!("{datei} auf {} zugeordnet.", if ebenen.len() == 1 { "eine Ebene".into() } else { format!("{} Ebenen", ebenen.len()) });
     g.ebenen.extend(ebenen);

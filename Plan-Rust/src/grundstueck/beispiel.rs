@@ -71,6 +71,17 @@ pub(crate) fn grundstueck() -> R<Grundstueck> {
     })))?;
     Ok(g)
 }
+/// LAND-13 · Birke und Schuppen ohne Höhe nach `Test/LAND-13/Handrechnung.md`.
+pub(crate) fn ohne_hoehe() -> Vec<Schritt> {
+    let neu = |art: Ebenenart, name: &str, form, punkte| {
+        let objekt = Objekt { name: name.into(), form, punkte, hoehen: Hoehen::default() };
+        Schritt::Umgebung(umgebung::Vorgang::Objekt { ebene: art.titel().into(), objekt })
+    };
+    vec![
+        neu(Ebenenart::Baum, "Birke", Form::Punkt, vec![xy(40., 20.)]),
+        neu(Ebenenart::Nachbar, "Schuppen", Form::Flaeche, feld([62., 66.], [0., 4.])),
+    ]
+}
 pub(crate) fn verbinden() -> Schritt {
     Schritt::Flurstuecke(flurstuecke::Vorgang::Eingriff(Eingriff::Verbinden { parzellen: vec!["201/1".into(), "201/2".into()], kennung: "V1".into() }))
 }

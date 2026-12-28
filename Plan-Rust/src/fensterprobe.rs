@@ -551,6 +551,7 @@ impl Plan {
                         | "Haeuser-3D" // BIM-40
                         | "MFH-3D-Suedseite" // BIM-30
                         | "MFH-3D-Nordseite"
+                        | "Umgebung-3D" // LAND-13
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;

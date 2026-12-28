@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Frei erfundener Auszug für LAND-13, keine Daten von OpenStreetMap. -->
+<osm version="0.6" generator="KIONOV Prüffall" attribution="Synthetische Testdaten KIONOV">
+  <node id="-1" lat="46.479547" lon="11.345653"/>
+  <node id="-2" lat="46.479547" lon="11.345783"/>
+  <node id="-3" lat="46.479637" lon="11.345783"/>
+  <node id="-4" lat="46.479637" lon="11.345653"/>
+  <node id="-5" lat="46.479455" lon="11.344870"/>
+  <node id="-6" lat="46.479455" lon="11.345910"/>
+  <node id="-7" lat="46.479800" lon="11.344870"/>
+  <node id="-8" lat="46.479830" lon="11.345910"/>
+  <node id="-20" lat="46.479700" lon="11.345100">
+    <tag k="natural" v="tree"/>
+    <tag k="height" v="12"/>
+  </node>
+  <node id="-21" lat="46.479637" lon="11.345783">
+    <tag k="natural" v="tree"/>
+  </node>
+  <node id="-22" lat="46.479460" lon="11.345200">
+    <tag k="highway" v="street_lamp"/>
+  </node>
+  <way id="-30">
+    <nd ref="-1"/>
+    <nd ref="-2"/>
+    <nd ref="-3"/>
+    <nd ref="-4"/>
+    <nd ref="-1"/>
+    <tag k="building" v="yes"/>
+  </way>
+  <way id="-31">
+    <nd ref="-5"/>
+    <nd ref="-6"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="-32">
+    <nd ref="-7"/>
+    <nd ref="-8"/>
+    <tag k="waterway" v="stream"/>
+  </way>
+</osm>

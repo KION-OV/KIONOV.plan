@@ -21,6 +21,7 @@ pub(crate) use fokus::Target;
 mod gpu;
 pub(crate) mod messfenster;
 mod navigation;
+mod umfeld; // LAND-13
 mod treffer;
 pub(crate) use treffer::Hit3d;
 pub(crate) mod werkstueck;
@@ -97,6 +98,9 @@ struct Scene {
     lines: Vec<Segment>,
     markers: Vec<(V, Kind, bool)>,
     decks: Vec<Deck>,
+    /// LAND-13 · So viele Dreiecke am Ende von `volumes` gehören zur Umgebung.
+    umfeld: usize,
+    umfeldbild: Vec<crate::grundstueck::umgebung::koerper::Ebenenbild>,
 }
 
 impl Scene {
@@ -1163,7 +1167,7 @@ impl std::ops::DerefMut for Camera {
 }
 impl Camera {
     fn new(sc: &Scene, yaw: f32, pitch: f32, w: usize, h: usize) -> Self {
-        let punkte = sc.volumes.iter().flat_map(|(tri, _)| *tri)
+        let punkte = sc.eigene().iter().flat_map(|(tri, _)| *tri)
             .chain(sc.bricks.iter().flat_map(|b| b.floor.into_iter().chain(b.upper())))
             .chain(sc.decks.iter().flat_map(|d|
                 d.outline.iter().flat_map(|p| [p.z(d.low),p.z(d.top)])))

@@ -1,9 +1,9 @@
-//! LAND-03, LAND-04, LAND-15 · Flurstücke, Umgebung und Baufenster im echten Fenster,
+//! LAND-03, LAND-04, LAND-13, LAND-15 · Flurstücke, Umgebung und Baufenster im echten Fenster,
 //! auf dem erfundenen Prüffall mit der erfundenen Ortsregel.
 use super::technikbild;
 use crate::{app::Plan, grundstueck::dialog::Ansicht};
 
-pub(super) const NAMEN: [&str; 7] = [
+pub(super) const NAMEN: [&str; 9] = [
     "Flurstuecke-Kataster",
     "Flurstuecke-Verbunden",
     "Flurstuecke-Geteilt",
@@ -11,7 +11,12 @@ pub(super) const NAMEN: [&str; 7] = [
     "Auflagen-Lageplan",
     "Auflagen-Schnitt",
     "Flurstuecke-Weitergeben",
+    "Umgebung-3D", // LAND-13
+    "Umgebung-Luftbild",
 ];
+
+/// LAND-13 · Umgebung in der 3D-Ansicht, ohne Arbeitsbereich.
+const DREI_D: usize = 7;
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
@@ -23,6 +28,13 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.doc = Default::default();
     p.book = Default::default();
     p.grundstueck_beispiel().expect("Prüffall Grundstück");
+    p.perspective = ix == DREI_D;
+    if ix == DREI_D {
+        // Ein Baum und ein Gebäude ohne Höhe neben den belegten.
+        p.grundstueck_anwenden(None, crate::grundstueck::beispiel::ohne_hoehe()).expect("Umgebung");
+        p.view.home();
+        return;
+    }
     let a = Ansicht::probe(p, ix);
     p.grundstueck_zeigen(a);
 }
@@ -44,7 +56,7 @@ mod tests {
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            assert!(p.site.open, "{}", NAMEN[ix]);
+            assert_eq!((p.site.open, p.perspective), (ix != DREI_D, ix == DREI_D), "{}", NAMEN[ix]);
         }
     }
 }

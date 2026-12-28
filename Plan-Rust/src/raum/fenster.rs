@@ -38,7 +38,7 @@ pub(crate) fn check_cut_scene(p: &Plan) -> Result<serde_json::Value, String> {
             reduced.cap = false
         }
         let draw = reduced.build(None);
-        let got = &draw.scene.volumes;
+        let got = &draw.scene.volumes[..draw.scene.volumes.len() - draw.scene.umfeld];
         let wanted = &normal.volumes;
         let check = |rows: &[([super::V; 3], [u8; 3])]| {
             rows.iter()
@@ -71,6 +71,11 @@ pub(crate) fn check_cut_scene(p: &Plan) -> Result<serde_json::Value, String> {
         Ok([check(got), edge])
     };
     Ok(serde_json::json!({"haus":count(false)?,"geschoss":count(true)?}))
+}
+/// Szene des Fensters für Prüfungen der Umgebung.
+#[cfg(test)]
+pub(super) fn umfeldprobe(p: &Plan) -> Scene {
+    Source::for_view(p, true).build(None).scene
 }
 pub(super) fn render_source(p:&Plan)->(Doc,Book){let s=Source::new(p);(s.doc,s.book)}
 /// Zeigt ein Raum im Raumbuch seinen Belag? Nur dann teilt die Szene die Böden
@@ -237,7 +242,7 @@ impl Source {
         }))
     }
     fn build(&self, config: Option<gpu::Config>) -> Prepared {
-        let scene = if let Some(h) = self.book.house.as_ref().filter(|_| self.single) {
+        let mut scene = if let Some(h) = self.book.house.as_ref().filter(|_| self.single) {
             super::storey_scene(
                 &self.doc,
                 h,
@@ -251,6 +256,9 @@ impl Source {
         } else {
             prepare(&self.doc, &self.book, self.sel, self.gap, self.cap)
         };
+        if !self.single {
+            scene.add_umfeld(&self.doc, &self.book); // LAND-13
+        }
         if let Some(config) = config {
             let fast = Preview::projection(&scene);
             if let Some(model) = gpu::Model::new(&scene, &fast, config) {
@@ -607,6 +615,13 @@ impl Viewport {
             f.big,
             self.visual,
         ))
+    }
+    /// LAND-13 · Ebenen der Umgebung im gezeigten Bild.
+    pub(crate) fn umfeld(&self) -> &[crate::grundstueck::umgebung::koerper::Ebenenbild] {
+        match &self.scene {
+            Some(s) => &s.scene.umfeldbild,
+            None => &[],
+        }
     }
     pub(crate) fn failed(&self) -> bool {
         self.failed
