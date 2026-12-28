@@ -25,6 +25,7 @@ pub(in super::super::super) struct Bilanz {
     pub senken: Vec<Fuellung>,
 }
 impl Bilanz {
+    #[cfg(test)]
     pub fn an(&self, z: Ziel) -> f64 {
         self.ziele.get(&z).copied().unwrap_or(0.)
     }
@@ -32,6 +33,7 @@ impl Bilanz {
         self.senken.iter().map(|s| s.bleibt).sum()
     }
     /// Zulauf minus Verbleib. Null, wenn kein Wasser verloren geht.
+    #[cfg(test)]
     pub fn rest(&self) -> f64 {
         self.gesamt - self.ziele.values().sum::<f64>() - self.in_senken()
     }

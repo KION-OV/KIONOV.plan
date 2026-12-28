@@ -92,7 +92,10 @@ impl Editor {
             let m2 = b.stand.einzug(Ziel::Anlage(k)).values().sum::<f64>();
             let text = format!("{} · {} m²", a.name, netz::meter(m2));
             let n = a.punkte.len() as f64;
-            let m = a.punkte.iter().fold(Pt::default(), |m, &p| m + p * (1. / n));
+            let m = a
+                .punkte
+                .iter()
+                .fold(Pt::default(), |m, &p| m + p * (1. / n));
             schild(hoch(m) + vec2(0., 16.), text, TEAL);
         }
         for (i, s) in b.stand.lauf.senken.iter().enumerate() {
@@ -149,7 +152,7 @@ fn anlage_malen(pen: &Painter, hoch: &impl Fn(Pt) -> Pos2, a: &Anlage, ist: bool
             pen.line_segment([p, q], strich);
         }
         _ => {
-            pen.add(Shape::closed_line(pts, strich));
+            pen.add(Shape::closed_line(pts.clone(), strich));
         }
     }
 }

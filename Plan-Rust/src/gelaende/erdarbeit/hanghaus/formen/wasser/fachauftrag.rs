@@ -58,7 +58,8 @@ fn schema() -> Value {
     let objekt = |noetig: &[&str], felder: Value| json!({"type": "object", "additionalProperties": false, "required": noetig, "properties": felder});
     let ort = json!({"type": "array", "items": zahl, "minItems": 2, "maxItems": 2});
     let orte = json!({"type": "array", "items": ort});
-    let belag = json!({"type": "string", "enum": ["zufahrt", "weg", "stellplatz", "terrasse", "gruen"]});
+    let belag =
+        json!({"type": "string", "enum": ["zufahrt", "weg", "stellplatz", "terrasse", "gruen"]});
     let art =
         json!({"type": "string", "enum": ["ablauf", "rinne", "mulde", "rigole", "rueckhalt"]});
     let abgabe = json!({"anyOf": [
@@ -90,21 +91,25 @@ fn auszug(p: &Plan) -> R<Value> {
         "grenze": liste(t.limits.iter().map(|&i| {
             let n = &t.points[i];
             json!([rund(n.p.x), rund(n.p.y), rund(n.z)])
-        }), 500),
-        "m2_je_ziel": liste(paare(w.flaechen()), 700),
+        }), 400),
+        "m2_je_ziel": liste(paare(w.flaechen()), 600),
         "belaege_m2": liste(paare(w.summe(|_| true).into_iter().map(|(b, x)| (b.titel().into(), x)).collect()), 300),
         "felder_je_senke": "X, Y, tiefster Punkt, Überlaufhöhe, m³",
         "senken": liste(w.lauf.senken.iter().filter(|s| s.volumen >= 0.01 || s.spiegel.is_none()).map(|s| {
             json!([rund(s.ort[0]), rund(s.ort[1]), rund(s.ort[2]), s.spiegel.map(rund), rund(s.volumen)])
         }), 500),
-        "meldungen": liste(w.meldungen(&umgebung.regen).into_iter().map(|m| json!(m.text)), 1200),
+        "meldungen": liste(w.meldungen(&umgebung.regen).into_iter().map(|m| json!(m.text)), 900),
         "regen": liste(umgebung.regen.iter().map(|e| json!([e.name, e.spende, e.dauer])), 300),
     });
     if !w.beiwerte.is_empty() {
-        v["beiwerte"] = json!(w.beiwerte);
+        let zeilen = w.beiwerte.iter();
+        v["beiwerte"] = liste(
+            zeilen.map(|(b, q)| json!([b.titel(), q.wert, q.quelle])),
+            400,
+        );
     }
     if !w.anlagen.is_empty() {
-        v["anlagen"] = liste(uebergabe(&p.book)?.iter().map(|u| json!(u)), 900);
+        v["anlagen"] = liste(uebergabe(&p.book)?.iter().map(|u| json!(u)), 700);
     }
     Ok(v)
 }

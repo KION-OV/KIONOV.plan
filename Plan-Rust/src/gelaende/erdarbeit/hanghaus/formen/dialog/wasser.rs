@@ -346,7 +346,10 @@ impl Editor {
                 self.anlage_fertig();
             }
             if ui
-                .add_enabled(!pts.is_empty(), egui::Button::new("Letzten Punkt entfernen"))
+                .add_enabled(
+                    !pts.is_empty(),
+                    egui::Button::new("Letzten Punkt entfernen"),
+                )
                 .clicked()
             {
                 if let Some((_, pts)) = &mut self.wasser.neu {
@@ -383,13 +386,7 @@ impl Editor {
             return;
         }
         w.ereignis = w.ereignis.min(regen.len() - 1);
-        let text = |e: &Ereignis| {
-            format!(
-                "{} l/(s·ha) · {} min",
-                meter(e.spende),
-                meter(e.dauer)
-            )
-        };
+        let text = |e: &Ereignis| format!("{} l/(s·ha) · {} min", meter(e.spende), meter(e.dauer));
         ui.strong("Regen");
         egui::ComboBox::from_id_salt("Regenereignis")
             .selected_text(text(&regen[w.ereignis]))
@@ -471,16 +468,15 @@ impl Editor {
                 })
             });
             egui::CollapsingHeader::new(titel)
-                .id_salt(("Abflussbeiwert", b))
+                .id_salt(("Abflussbeiwert", b.titel()))
                 .show(ui, |ui| {
                     let [wert, quelle] = feld;
                     ui.add(egui::TextEdit::singleline(wert).hint_text("Wert von 0 bis 1"));
                     ui.add(egui::TextEdit::singleline(quelle).hint_text("Quelle mit Stand"));
                     let zahl = wert.trim().replace(',', ".").parse::<f64>().ok();
                     let zahl = zahl.filter(|z| (0. ..=1.).contains(z));
-                    let anders = da.is_none_or(|w| {
-                        Some(w.wert) != zahl || w.quelle != quelle.trim()
-                    });
+                    let anders =
+                        da.is_none_or(|w| Some(w.wert) != zahl || w.quelle != quelle.trim());
                     let gut = zahl.filter(|_| !quelle.trim().is_empty() && anders);
                     if ui
                         .add_enabled(gut.is_some(), egui::Button::new("Beiwert eintragen"))
@@ -528,16 +524,22 @@ impl Editor {
             }
         }
         let w = &self.wasser;
-        if let (Some(a), Some(n), true) =
-            (&w.vorher, &w.nachher, w.stand.as_ref() == Some(&self.params))
-        {
+        if let (Some(a), Some(n), true) = (
+            &w.vorher,
+            &w.nachher,
+            w.stand.as_ref() == Some(&self.params),
+        ) {
             for (name, x, y) in gegenueber(&a.stand.flaechen(), &n.stand.flaechen()) {
                 if (x.unwrap_or(0.) - y.unwrap_or(0.)).abs() >= KLEIN {
                     let text = |x: Option<f64>| x.map(|x| format!("{} m² Einzugsgebiet", meter(x)));
                     out.push((format!("Wasser · {name}"), text(x), text(y)));
                 }
             }
-            for m in w.meldungen.iter().filter(|m| m.urteil == Urteil::Abweichung) {
+            for m in w
+                .meldungen
+                .iter()
+                .filter(|m| m.urteil == Urteil::Abweichung)
+            {
                 out.push(("Starkregen".into(), None, Some(m.text.clone())));
             }
         }
@@ -578,16 +580,8 @@ fn anlage_panel(ui: &mut Ui, a: &mut Anlage) {
         .selected_text(text)
         .show_ui(ui, |ui| {
             ui.selectable_value(&mut a.abgabe, None, "offen");
-            ui.selectable_value(
-                &mut a.abgabe,
-                Some(Abgabe::Rueckhaltung {}),
-                "Rückhaltung",
-            );
-            ui.selectable_value(
-                &mut a.abgabe,
-                Some(Abgabe::Versickerung {}),
-                "Versickerung",
-            );
+            ui.selectable_value(&mut a.abgabe, Some(Abgabe::Rueckhaltung {}), "Rückhaltung");
+            ui.selectable_value(&mut a.abgabe, Some(Abgabe::Versickerung {}), "Versickerung");
             let ist = matches!(a.abgabe, Some(Abgabe::Einleitung { .. }));
             if ui.selectable_label(ist, "Einleitung").clicked() && !ist {
                 a.abgabe = Some(Abgabe::Einleitung {

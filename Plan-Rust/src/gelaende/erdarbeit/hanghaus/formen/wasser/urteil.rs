@@ -173,7 +173,10 @@ impl Stand {
             if o.oberkante.is_none() {
                 m.push(neu(
                     Urteil::Offen,
-                    format!("Für {} fehlt die Höhe. Gerechnet wird ohne Schwelle.", o.titel()),
+                    format!(
+                        "Für {} fehlt die Höhe. Gerechnet wird ohne Schwelle.",
+                        o.titel()
+                    ),
                     "Unter „Anschlüsse“ die Höhe des Bauteils eintragen.",
                     ort,
                 ));
@@ -213,9 +216,10 @@ impl Stand {
                 continue;
             }
             let text = format!(
-                "In Senke {} {} sammelt sich Wasser, bis {} m tief und {} m³. Bei {} m läuft sie {} über.",
+                "In Senke {} {} sammelt sich Wasser auf {} m², bis {} m tief und {} m³. Bei {} m läuft sie {} über.",
                 k + 1,
                 beim(&s.ort),
+                meter(s.flaeche),
                 meter(tiefe),
                 meter(s.volumen),
                 meter(s.spiegel.unwrap_or(s.ort[2])),
@@ -254,10 +258,8 @@ impl Stand {
                         "Die Höhenpunkte in der Anlage absenken.",
                     )
                 } else {
-                    let text = format!(
-                        "{titel} fasst im Gelände {} m³ bis zum Überlauf.",
-                        meter(v)
-                    );
+                    let text =
+                        format!("{titel} fasst im Gelände {} m³ bis zum Überlauf.", meter(v));
                     (Urteil::Gut, text, "")
                 };
                 m.push(neu(urteil, text, rat, ort));
@@ -282,10 +284,7 @@ impl Stand {
         for (seite, m2) in seiten.into_iter().filter(|s| s.1 >= KLEIN) {
             m.push(neu(
                 Urteil::Offen,
-                format!(
-                    "{} m² entwässern über die Grenze nach {seite}.",
-                    meter(m2)
-                ),
+                format!("{} m² entwässern über die Grenze nach {seite}.", meter(m2)),
                 "Klären, ob das Wasser dorthin abfließen darf.",
                 None,
             ));

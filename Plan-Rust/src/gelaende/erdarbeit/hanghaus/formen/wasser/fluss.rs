@@ -531,7 +531,11 @@ impl Lauf {
         } else {
             (2, (q - wc) / -wc)
         };
-        let ort = if ort.is_finite() { ort.clamp(0., 1.) } else { 0.5 };
+        let ort = if ort.is_finite() {
+            ort.clamp(0., 1.)
+        } else {
+            0.5
+        };
         ((e + kante) % 3, ort)
     }
     /// Nächster Schritt eines einzelnen Tropfens, der eine Kante erreicht.
@@ -829,6 +833,7 @@ impl Lauf {
         z
     }
     /// Gelände ohne Häuser in m².
+    #[cfg(test)]
     pub fn flaeche(&self) -> f64 {
         self.stuecke.iter().map(|s| s.flaeche).sum()
     }

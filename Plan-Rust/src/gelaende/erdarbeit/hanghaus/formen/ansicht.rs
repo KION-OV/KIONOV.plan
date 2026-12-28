@@ -744,7 +744,10 @@ impl Editor {
         }
         if response.drag_started() {
             if let Some(start) = ui.input(|i| i.pointer.press_origin()) {
-                let mode = if matches!(self.tool, Tool::Edge | Tool::Hang | Tool::Wege | Tool::Wasser) {
+                let mode = if matches!(
+                    self.tool,
+                    Tool::Edge | Tool::Hang | Tool::Wege | Tool::Wasser
+                ) {
                     Knob::Rotate
                 } else {
                     nearest(start).map_or(Knob::Rotate, |q| q.1)

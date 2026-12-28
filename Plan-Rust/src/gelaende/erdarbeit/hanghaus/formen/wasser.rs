@@ -192,7 +192,9 @@ impl Wasser {
                     a.art.titel()
                 ));
             }
-            if a.punkte.iter().any(|p| !p.x.is_finite() || !p.y.is_finite())
+            if a.punkte
+                .iter()
+                .any(|p| !p.x.is_finite() || !p.y.is_finite())
                 || a.punkte.iter().any(|&p| !terrain::inside(p, &plot))
             {
                 return Err(format!("{} liegt außerhalb des Grundstücks.", a.name));

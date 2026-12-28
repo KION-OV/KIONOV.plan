@@ -20,9 +20,7 @@ use crate::trinkwasser::{
 };
 use eframe::egui::{vec2, Context};
 use serde_json::json;
-use verkehr::{
-    vorgang::Wegvorgang, Borde, Grenzen, Knoten, Nutzung, Schwelle, Strecke,
-};
+use verkehr::{vorgang::Wegvorgang, Borde, Grenzen, Knoten, Nutzung, Schwelle, Strecke};
 
 const CSV: &str = include_str!("../../../../../../Test/LAND-05/Hanggrundstueck.csv");
 
@@ -148,7 +146,8 @@ fn menge(v: &[(String, f64)], name: &str) -> f64 {
     v.iter().find(|z| z.0 == name).map_or(0., |z| z.1)
 }
 fn hat(v: &[Meldung], urteil: Urteil, text: &str) -> bool {
-    v.iter().any(|m| m.urteil == urteil && m.text.contains(text))
+    v.iter()
+        .any(|m| m.urteil == urteil && m.text.contains(text))
 }
 
 /// Abnahme: Zufahrt ändern, Fließweg zum Keller und Wassermengen vergleichen.
@@ -383,7 +382,10 @@ fn wasser_agent_und_hand_mit_gleicher_wirkung() {
     };
     let v = probe::ablauf(&mut p, &fall);
     let weg = |v: &crate::agent::fachauftraege::Vorschau| {
-        let z = v.aenderungen.iter().find(|z| z.titel.starts_with("Fließweg"));
+        let z = v
+            .aenderungen
+            .iter()
+            .find(|z| z.titel.starts_with("Fließweg"));
         z.and_then(|z| z.nachher.clone()).unwrap()
     };
     assert_eq!(weg(&v), "in „Mulde Nord“");
@@ -417,7 +419,10 @@ fn wasser_bedienung_am_einstieg() {
         t.klick(at);
     }
     let w = t.e().params.wasser.clone().expect("Rinne");
-    assert_eq!((w.anlagen[0].name.as_str(), w.anlagen[0].art), ("Rinne", Bauform::Rinne));
+    assert_eq!(
+        (w.anlagen[0].name.as_str(), w.anlagen[0].art),
+        ("Rinne", Bauform::Rinne)
+    );
     assert_eq!(t.e().wasser.gewaehlt.as_deref(), Some("Rinne"));
     t.waehle("Änderungen prüfen");
     t.waehle("Gelände übernehmen");

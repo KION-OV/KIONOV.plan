@@ -3,7 +3,6 @@
 //! eigene Eingaben neben den Fallrohren. So folgt die Bemessung jeder Änderung
 //! am Gelände.
 use super::speicher::Anlage;
-use super::*;
 use crate::detail::Book;
 use crate::gelaende::erdarbeit::hanghaus::formen::wasser;
 use crate::rechnung::{Art, Eingabe, Rechenmodell};
