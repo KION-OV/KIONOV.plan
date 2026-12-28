@@ -18,6 +18,8 @@ pub(crate) const REICHWEITE: f64 = 500.;
 const DREIECKE: usize = 20_000;
 /// Straßen folgen dem Gelände in Stücken dieser Länge.
 const STUECK: f64 = 5.;
+/// So weit darf ein in den Garten übernommener Baum neben seinem Objekt stehen.
+const GLEICHER_ORT: f64 = 0.05;
 
 type Farbe = [u8; 3];
 pub(crate) const HAUS: Farbe = [158, 134, 118];
@@ -49,6 +51,8 @@ pub(crate) struct Ebenenbild {
     /// Etwa ein Gebäude, das nur als Linie vorliegt.
     pub ohne_koerper: usize,
     pub entfernt: usize,
+    /// LAND-09 · Übernommene Bäume, für die der Garten zuständig ist.
+    pub im_garten: usize,
 }
 impl Ebenenbild {
     pub(crate) fn angenommen(&self) -> usize {
@@ -89,6 +93,7 @@ pub(crate) fn bilden(site: &Site) -> Umfeld {
         return out;
     }
     let boden = Boden { feld: site.hoehenfeld(), null: site.projektnull() };
+    let garten = site.garten_statt_umgebung();
     let mut liste = Vec::new();
     for e in g.ebenen.iter().filter(|e| e.sichtbar && raeumlich(e.art)) {
         let ix = out.ebenen.len();
@@ -96,6 +101,11 @@ pub(crate) fn bilden(site: &Site) -> Umfeld {
         for o in &e.objekte {
             let mut punkte: Vec<Pt> = o.punkte.iter().map(|&p| lage.lokal(p)).collect();
             if !punkte.iter().all(|p| p.x.is_finite() && p.y.is_finite()) {
+                continue;
+            }
+            let uebernommen = |(ebene, objekt, ort): &(String, String, Pt)| *ebene == e.name && *objekt == o.name && ort.dist(punkte[0]) <= GLEICHER_ORT;
+            if e.art == Ebenenart::Baum && o.form == Form::Punkt && garten.iter().any(uebernommen) {
+                out.ebenen[ix].im_garten += 1;
                 continue;
             }
             if o.form == Form::Flaeche && signiert(&punkte) < 0. {

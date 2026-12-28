@@ -15,6 +15,9 @@ pub(crate) fn offen(b: &Ebenenbild) -> String {
     if b.angenommen() > 0 {
         t.push(anzahl(b.angenommen(), "Höhe angenommen", "Höhen angenommen"));
     }
+    if b.im_garten > 0 {
+        t.push(format!("{} im Garten geführt", b.im_garten));
+    }
     if b.ohne_koerper > 0 {
         t.push(format!("{} nur im Lageplan", b.ohne_koerper));
     }

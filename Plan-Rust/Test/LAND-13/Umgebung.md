@@ -24,6 +24,7 @@ Der KI-Agent schaltet Ebenen mit dem Vorgang `ebene_zeigen` im Fachauftrag **Flu
 - Nachbargebäude reichen bis zum belegten obersten Punkt. Über der Traufe ist der Körper heller, weil die Dachform unbekannt ist. Am Hang reicht er bis zum tiefsten Geländepunkt an seinen Ecken.
 - Fehlt eine Höhe, zeigt PLAN Gebäude 6 m und Bäume 8 m hoch in blassem Gelb. Der Lageplan schreibt „Höhe offen“. Die Annahme gelangt nicht ins Projekt.
 - Fehlt die Geländehöhe, steht das Objekt auf dem aufgenommenen Gelände, außerhalb auf der Höhe des nächsten Geländerands und ganz ohne Gelände auf Projekt-Null.
+- Übernimmt der Garten einen Baum und zeigt ihn selbst, lässt die Umgebung ihn in 3D weg. So steht er nur einmal da. Ohne Kronendurchmesser zeigt ihn weiter die Umgebung. Die Legende nennt die im Garten geführten Bäume.
 - Straßen sind 4 m und Bäche 2 m breit gezeichnet. Das sind Zeichen, die Quellen nennen keine Breite.
 - In 3D erscheint die Umgebung bis 500 m um den Projektursprung, das Nächste zuerst. Was fehlt, zählt die Legende.
 - Das Projektformat ist unverändert. Ältere Projekte bleiben lesbar.

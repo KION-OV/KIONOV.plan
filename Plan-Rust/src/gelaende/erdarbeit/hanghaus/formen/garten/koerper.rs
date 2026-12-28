@@ -190,6 +190,29 @@ impl Site {
         let k = self.forms().garten_koerper(t, tin).unwrap_or_default();
         k.into_iter().map(|f| f.face(self.datum)).collect()
     }
+    /// LAND-13 · Übernommene Bäume, die der Garten im Bild selbst zeigt oder
+    /// entfallen lässt: Ebene, Objekt und Ort. Die Umgebung lässt sie weg.
+    pub(crate) fn garten_statt_umgebung(&self) -> Vec<(String, String, Pt)> {
+        if !self.show_land || !self.garten_sichtbar() {
+            return vec![];
+        }
+        let forms = self.work.as_ref().and_then(|w| w.forms.as_ref());
+        let Some(g) = forms.and_then(|f| f.garten.as_ref()) else {
+            return vec![];
+        };
+        let Some(t) = self.visible_surface() else {
+            return vec![];
+        };
+        let tin = t.triangulate().unwrap_or_default();
+        g.baeume
+            .iter()
+            .filter(|b| b.zustand == Zustand::Entfall || !b.koerper(&t, &tin).is_empty())
+            .filter_map(|b| {
+                let h = b.umgebung.as_ref()?;
+                Some((h.ebene.clone(), h.objekt.clone(), b.ort))
+            })
+            .collect()
+    }
     /// Sichtbar mit dem geplanten Gelände.
     fn garten_sichtbar(&self) -> bool {
         self.work.as_ref().is_some_and(|w| {
