@@ -134,7 +134,7 @@ impl Plan {
         let id = base.base.wall;
         let ix = self.book.level(id);
         let spec = w.spec.as_ref().unwrap_or(&base.spec);
-        if a.ziegel && !spec.partition() {
+        if a.ziegel && !spec.gemauerte_innenwand() {
             return Err("Für Ziegel bitte den Innenwandaufbau angeben.".into());
         }
         let mut book = self.book.clone();

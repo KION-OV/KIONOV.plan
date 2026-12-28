@@ -110,7 +110,8 @@ fn rooms_with_cut(doc: &Doc, loecher: Vec<(Pt, Pt)>) -> impl Iterator<Item = (ra
         let cut = loecher
             .iter()
             .map(|rect| room_cut(&r.punkte, *rect))
-            .sum::<f64>()
+            // Ab 0 addieren: Die leere Summe wäre −0 und stünde so im Blatt.
+            .fold(0., |a, b| a + b)
             .min(r.flaeche);
         (r, cut)
     })
@@ -206,7 +207,7 @@ fn plate_row(
     loecher: &[(Pt, Pt)],
     luft: f64,
 ) {
-    let cut: f64 = loecher.iter().map(|(lo, hi)| (hi.x - lo.x) * (hi.y - lo.y)).sum();
+    let cut = loecher.iter().fold(0., |s, (lo, hi)| s + (hi.x - lo.x) * (hi.y - lo.y));
     let geometry = match loecher {
         [] => format!(
             "{} {}",

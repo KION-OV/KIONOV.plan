@@ -167,10 +167,19 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie wurden aus dem Ent
 
 **Streifenfundamente.** Die Streifen stoßen stumpf aneinander. Die nördlichen und südlichen laufen 12 + 0,65 = 12,65 m durch, die beiden anderen messen 10 − 0,65 = 9,35 m. Beim Anbau läuft der nördliche 4,50 + 0,65 = 5,15 m durch. Die beiden anderen beginnen an der Außenkante des Hausfundaments und messen 4,00 − 2 × 0,325 = 3,35 m. Kein Stück liegt doppelt.
 
+## Prüfstand
+
+Stand 28.12.2026, Commit 587cfa3, Testlauf unter Linux:
+
+- Alle 92 Werte des Prüfblatts stimmen im ersten vollständigen Lauf mit dem Modell überein. Kein Sollwert wurde geändert.
+- Alle acht Tests des Referenzumbaus und der Test zum Herstellen der elf Prüfbilder bestehen.
+- Der Aufbau hat einen Fehler in PLAN gezeigt: Bei mehreren Geschossen konnte die Ausstattung einer neuen Tür oder eines neuen Fensters bei einer Öffnung in einem anderen Geschoss landen. Er ist in der Fachoperation behoben und hat einen eigenen Test.
+- Offen sind der Lauf unter Windows und die Durchsicht der Prüfbilder. Die technische Prüfung ist keine fachliche Abnahme.
+
 ## Grenzen
 
 - Das Umbauregister erfasst Wände, Türen und Fenster. Platten, Dächer, Treppen und Fundamente haben dort keinen Bauzustand. Das Prüfblatt misst sie am Modell.
-- Nach dem Teilabbruch in R2 stehen im Obergeschoss zwei Wandstücke frei im Raum. PLAN rechnet die Raumfläche dann bis zu den Wandachsen. Deshalb prüft das Prüfblatt die Raumflächen für R1 und R4, wenn alle Räume wieder geschlossene Umrisse haben.
-- Räume haben im Modell noch keine Namen. Das gehört zu BIM-27.
+- Nach dem Teilabbruch in R2 stehen im Obergeschoss zwei Wandstücke frei im Raum. Als das Prüfblatt entstand, rechnete PLAN solche Räume bis zu den Wandachsen. Seit BIM-20 führt die Raumkontur um die Wandstücke herum. Das Prüfblatt enthält weiterhin nur Raumflächen für R1 und R4.
+- Die Räume haben in diesem Beispiel keine Namen. Die Fachoperation dafür gibt es seit BIM-27.
 - Der Dachausbau nutzt nur Giebelfenster. Dachfenster und Gauben sind nicht Teil dieses Beispiels.
 - Der Aufbau des Bestandsdachs bleibt unverändert. Vorübergehende Bauzustände wie Abstützungen sind nicht dargestellt.

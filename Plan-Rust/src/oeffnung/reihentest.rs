@@ -23,8 +23,14 @@ fn reihe(bauart: &str, breite: f64, abschnitte: Vec<Abschnitt>) -> Reihe {
 fn fenster(p: &Plan) -> Vec<&Item> {
     p.doc.items.iter().filter(|i| i.kind.is_opening()).collect()
 }
-fn stand(p: &Plan) -> (Doc, Oeffnungen) {
+fn ganz(p: &Plan) -> (Doc, Oeffnungen) {
     (p.doc.clone(), p.book.oeffnungen.clone())
+}
+/// Die Abnahme zeichnet zwischendurch eine fremde Wand. Verglichen werden
+/// deshalb nur die Öffnungen und ihre Ausstattung.
+fn stand(p: &Plan) -> (Vec<Item>, Oeffnungen) {
+    let offen = p.doc.items.iter().filter(|i| i.kind.is_opening()).cloned();
+    (offen.collect(), p.book.oeffnungen.clone())
 }
 
 #[test]
@@ -69,7 +75,7 @@ fn halle_mit_120_fenstern_bis_zum_leeren_blatt() {
 
     let schritte = p.back.len() - anfang;
     assert!(schritte <= 5, "{schritte} Schritte");
-    let voll = stand(&p);
+    let voll = ganz(&p);
     for _ in 0..schritte {
         p.history(false);
     }
@@ -77,7 +83,7 @@ fn halle_mit_120_fenstern_bis_zum_leeren_blatt() {
     for _ in 0..schritte {
         p.history(true);
     }
-    assert!(stand(&p) == voll);
+    assert!(ganz(&p) == voll);
 }
 
 /// Die Reihe ergibt denselben Stand wie einzeln gesetzte Öffnungen.
@@ -112,7 +118,7 @@ fn reihe_gleicht_einzeln_gesetzten_oeffnungen() {
 fn eine_unpassende_oeffnung_verwirft_die_ganze_reihe() {
     let mut p = raum();
     reihe("fenster_dk", 1., vec![abschnitt(1, 3., 0., 1)]).ausfuehren(&mut p).unwrap();
-    let (vorher, schritte) = (stand(&p), p.back.len());
+    let (vorher, schritte) = (ganz(&p), p.back.len());
     let faelle = [
         // Die letzte Öffnung läge hinter dem Wandende.
         (reihe("fenster_dk", 1., vec![abschnitt(3, 1., 2., 4)]), "Wandanfang"),
@@ -130,7 +136,7 @@ fn eine_unpassende_oeffnung_verwirft_die_ganze_reihe() {
     for (r, teil) in faelle {
         let e = r.ausfuehren(&mut p).unwrap_err();
         assert!(e.contains(teil), "{teil}: {e}");
-        assert!(stand(&p) == vorher && p.back.len() == schritte, "{e}");
+        assert!(ganz(&p) == vorher && p.back.len() == schritte, "{e}");
     }
 }
 
@@ -180,7 +186,7 @@ fn ki_agent_setzt_dieselbe_reihe() {
     let (mut hand, mut agent) = (raum(), raum());
     reihe("fenster_dk", 1., vec![abschnitt(1, 1., 2., 3), abschnitt(3, 2., 0., 1)]).ausfuehren(&mut hand).unwrap();
     (REIHENAUFTRAG.ausfuehren)(&mut agent, &gut.to_string()).unwrap();
-    assert!(stand(&hand) == stand(&agent));
+    assert!(ganz(&hand) == ganz(&agent));
 
     // Ohne Abschnitte und mit fremden Feldern entsteht nichts.
     let mut ohne = gut.clone();

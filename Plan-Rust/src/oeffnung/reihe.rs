@@ -6,7 +6,7 @@
 //! Die Reihe ist nur die Eingabe. Danach ist jede Öffnung ein eigenes Bauteil
 //! und lässt sich einzeln ändern. Sollmaße vorhandener Öffnungen bearbeitet
 //! weiterhin die Öffnungsserie.
-use super::auftrag::{ausstattung, endlich, oeffnung};
+use super::auftrag::{ausstattung, endlich, freie_nummer, oeffnung};
 use super::{
     anschlag, anschlag_setzen, aussenseite_aus, bauarten, kennung, komma, pruefe, vorlage, Ausstattung, Oeffnungen,
     Richtung, Seite, Verschattung, R,
@@ -181,8 +181,7 @@ impl Reihe {
         let richtung = self.richtung.or(m.richtung);
         // Freie Nummern über alle Geschosse, damit die Ausstattung ihrer
         // Öffnung sicher zugeordnet bleibt.
-        let ebenen = book.house.iter().flat_map(|h| h.levels.iter().flat_map(|l| l.plan.items.iter()));
-        let mut id = doc.items.iter().chain(ebenen).map(|i| i.id).max().unwrap_or(0);
+        let mut naechste = freie_nummer(doc, book)?;
         let raeume = crate::raeume::mit_oeffnung(doc, None, 0);
         let mut ops = Vec::with_capacity(gesamt);
         let mut neue: Vec<(u32, Ausstattung)> = Vec::with_capacity(gesamt);
@@ -216,7 +215,8 @@ impl Reihe {
                     a.aussen = aussenseite_aus(&raeume, w, ort);
                 }
                 anschlag_setzen(&mut item, w, &mut a, band, richtung);
-                id = id.checked_add(1).ok_or("Keine freie Kennung verfügbar.")?;
+                let id = naechste;
+                naechste = id.checked_add(1).ok_or("Keine freie Kennung verfügbar.")?;
                 item.id = id;
                 ops.push(Op::Add { item });
                 neue.push((id, a));
