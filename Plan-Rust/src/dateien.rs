@@ -301,6 +301,7 @@ impl Plan {
             Ok(s) => {
                 self.files.recovery = s.latest();
                 self.workspace.restore(s.root.clone());
+                self.mitrechnung.wiederherstellen(s.root.clone()); // LIVE-01
                 self.files.recent = read(&s.root.join("zuletzt.json"), 65536)
                     .ok()
                     .and_then(|v| serde_json::from_slice::<PathBuf>(&v).ok());

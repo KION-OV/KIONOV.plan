@@ -5,11 +5,21 @@
 //! Oberfläche. Ein Ergebnis gilt nur für den Modellstand, für den es entstand.
 #![allow(dead_code)]
 
+mod anzeige;
+pub(crate) mod dienst;
+mod einzelheiten;
 pub(crate) mod energie;
 pub(crate) mod kosten;
+pub(crate) mod leiste;
 pub(crate) mod mengenliste;
+pub(crate) mod messlauf;
+pub(crate) mod prueffach;
 pub(crate) mod raumluft;
+#[cfg(test)]
+mod tests;
 pub(crate) mod tragwerk;
+
+pub(crate) use leiste::Mitrechnung;
 
 use crate::{detail::Book, kern::Doc};
 use std::sync::{
@@ -88,6 +98,10 @@ impl Abbruch {
     pub fn gesetzt(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }
+    /// Dasselbe Zeichen für Rechenkerne, die es selbst abfragen.
+    pub fn zeichen(&self) -> &AtomicBool {
+        &self.0
+    }
 }
 
 /// Kopie des Projekts, auf der alle Fächer eines Laufs rechnen.
@@ -100,6 +114,11 @@ pub(crate) struct Modellstand {
 
 pub(crate) trait Rechner: Send + Sync {
     fn fach(&self) -> Fach;
+    /// Schnelle erste Rückmeldung vor [`Rechner::rechne`], etwa erkannte
+    /// Spannweiten. `Ok(None)` heißt: kein Zwischenergebnis.
+    fn sofort(&self, _m: &Modellstand, _abbruch: &Abbruch) -> Result<Option<Stand>, String> {
+        Ok(None)
+    }
     /// Rechnet ohne Oberfläche. `Ok(None)` heißt abgebrochen.
     fn rechne(&self, m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Stand>, String>;
 }

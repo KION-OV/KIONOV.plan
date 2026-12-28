@@ -488,6 +488,14 @@ fn main() {
         }
         return;
     }
+    if std::env::args_os().any(|a| a == "--mitrechnung-test") {
+        // LIVE-01: Messung am Referenzwohnhaus
+        if let Err(e) = mitrechnung::messlauf::run() {
+            eprintln!("{e}");
+            std::process::exit(1)
+        }
+        return;
+    }
     if std::env::args_os().any(|a| a == "--kern-probe") {
         if let Err(e) = modellkern::probe() {
             let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Test/KER-03");
