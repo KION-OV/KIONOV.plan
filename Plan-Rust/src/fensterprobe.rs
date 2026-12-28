@@ -451,6 +451,8 @@ impl Plan {
                         | "Dacheinbau-Flachdach-3D"
                         | "Dachsicherheit-3D"
                         | "Flachdachgefaelle-3D"
+                        | "Hotel-3D" // BIM-28
+                        | "Hotel-3D-Dach"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
