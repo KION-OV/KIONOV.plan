@@ -381,7 +381,9 @@ impl Plan {
         ui.label(bold(format!("{} · {} · {:.1}°", d.name, d.form.kurz(), d.neigung()).replace('.', ","), 12.5).color(SUB));
         ui.separator();
         ui.menu_button("Neigung", |ui| {
-            for g in [15., 22., 30., 35., 40., 45., 50.] {
+            // Am Mansard- und Tonnendach gilt die Neigung an der Traufe.
+            let steil = matches!(d.form, Form::Mansard | Form::Tonne);
+            for g in if steil { [45., 50., 55., 60., 65., 70., 75.] } else { [15., 22., 30., 35., 40., 45., 50.] } {
                 if ui.selectable_label((d.neigung() - g).abs() < 1e-9, format!("{g:.0}°")).clicked() {
                     let r = self.dach_setzen(Aenderung::Neigung { dach: d.id.clone(), grad: g });
                     self.dach_melden(r);

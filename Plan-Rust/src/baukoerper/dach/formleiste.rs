@@ -2,11 +2,18 @@
 //! nächste Dach, Maße und Sparrenlage im Rechtsklickmenü für ein vorhandenes.
 use super::*;
 use crate::app::{txt, Plan};
-use eframe::egui::{ComboBox, DragValue, Id, Ui};
+use eframe::egui::{ComboBox, DragValue, Id, Response, Ui};
 
 /// Achsabstände im Menü. Andere Werte setzt der Fachauftrag.
 const ABSTAENDE: [f64; 8] = [0.5, 0.6, 0.625, 0.7, 0.75, 0.8, 0.9, 1.];
 
+/// Lage der Bedienelemente für die Tests mit Zeigerereignissen.
+fn geklickt(ui: &Ui, name: &str, r: Response) -> bool {
+    #[cfg(test)]
+    ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Dachform", name)), r.rect));
+    let _ = (ui, name);
+    r.clicked()
+}
 /// Länge oder Winkel. 0 bedeutet bei einem neuen Dach „Vorschlag“.
 fn zahl(ui: &mut Ui, titel: &str, wert: &mut Option<f64>, max: f64, einheit: &'static str, neu: bool) {
     ui.label(txt(titel));
@@ -69,11 +76,16 @@ impl Plan {
     pub(super) fn formwahl(&self, ui: &mut Ui, v: &mut vorgang::Vorgabe) {
         ui.label(txt("Dachform"));
         let mut wahl = v.form;
-        ComboBox::from_id_salt("Dachform").width(150.).selected_text(v.form.titel()).show_ui(ui, |ui| {
+        // Hoch genug, damit alle Formen ohne Scrollen sichtbar sind.
+        let liste = ComboBox::from_id_salt("Dachform").width(150.).height(340.).selected_text(v.form.titel()).show_ui(ui, |ui| {
             for f in Form::ALLE {
-                ui.selectable_value(&mut wahl, f, f.titel());
+                let r = ui.selectable_label(wahl == f, f.titel());
+                if geklickt(ui, f.titel(), r) {
+                    wahl = f;
+                }
             }
         });
+        geklickt(ui, "Liste", liste.response);
         if wahl != v.form {
             v.neigung = wahl.neigung_nach(v.form, v.neigung);
             if (v.ueberstand - v.form.startueberstand()).abs() < 1e-9 {
@@ -113,17 +125,19 @@ impl Plan {
             return;
         }
         let jetzt = sparren::lage(&self.book, &d.id).map(|s| s.abstand);
-        ui.menu_button("Sparrenlage", |ui| {
+        let menue = ui.menu_button("Sparrenlage", |ui| {
             ui.label(txt("Größter Achsabstand"));
             let wahl = std::iter::once(None).chain(ABSTAENDE.map(Some));
             for a in wahl {
                 let text = a.map_or("Keine Sparrenlage".into(), |a| format!("{:.1} cm", a * 100.).replace(".0 ", " ").replace('.', ","));
-                if ui.selectable_label(jetzt == a, text).clicked() && jetzt != a {
+                let r = ui.selectable_label(jetzt == a, text.as_str());
+                if geklickt(ui, &text, r) && jetzt != a {
                     let r = self.dach_setzen(Aenderung::Sparren { dach: d.id.clone(), abstand: a });
                     self.dach_melden(r);
                     ui.close_menu();
                 }
             }
         });
+        geklickt(ui, "Sparrenlage", menue.response);
     }
 }
