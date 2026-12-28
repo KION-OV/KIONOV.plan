@@ -94,7 +94,7 @@ impl Plan {
     }
 }
 
-fn farbe(u: Urteil) -> egui::Color32 {
+pub(super) fn farbe(u: Urteil) -> egui::Color32 {
     match u {
         Urteil::Gut => SUB,
         Urteil::Offen => WARNUNG,
