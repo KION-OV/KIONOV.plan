@@ -271,7 +271,7 @@ fn rohr(a: [f64; 3], b: [f64; 3], radius: f64, f: &mut impl FnMut(Dreieck)) {
     let u = if flach < 1e-9 { [1., 0., 0.] } else { [-d[1] / flach, d[0] / flach, 0.] };
     let v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
     let ring = |m: [f64; 3], i: usize| {
-        let (s, c) = (i as f64 / ECKEN as f64 * std::f64::consts::TAU).sin_cos();
+        let (s, c) = ((i % ECKEN) as f64 / ECKEN as f64 * std::f64::consts::TAU).sin_cos();
         let p: [f64; 3] = std::array::from_fn(|k| m[k] + radius * (c * u[k] + s * v[k]));
         (Pt::new(p[0], p[1]), p[2])
     };

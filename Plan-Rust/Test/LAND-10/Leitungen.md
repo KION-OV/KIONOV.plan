@@ -4,7 +4,7 @@
 
 ## Stand der Prüfung
 
-Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests in `aussenleitungen/tests` enthalten sie. Ausgeführt werden sie mit dem zusammengeführten LAND-Block. Bis dahin ist nur geprüft, ob Tests und App übersetzen. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests in `aussenleitungen/tests` enthalten sie. Übersetzt und ausgeführt werden sie mit dem zusammengeführten LAND-Block. Beides steht noch aus. Am Bildschirm ist die Bedienung noch nicht abgenommen.
 
 ## Was die Aufgabe leistet
 
