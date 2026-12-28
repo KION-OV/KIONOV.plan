@@ -185,6 +185,13 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-38: Vordächer und Glasdächer der Wintergärten. Ohne Dachdeckel
+    /// bleibt der Blick in den Wintergarten frei.
+    fn add_vorbauten(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>, cap: bool) {
+        crate::vorbau::flaechen(doc, book, gap.max(0.) as f64, single, cap, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-16: Rampen, Schachtwände und Kabinen.
     fn add_erschliessung(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::erschliessung::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -1000,6 +1007,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
         result.add_erschliessung(book, origin, gap, None); // BIM-16
+        result.add_vorbauten(doc, book, origin, gap, None, cap); // BIM-38
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1030,6 +1038,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, Some(ix)); // BIM-17
         result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
         result.add_erschliessung(book, origin, gap, Some(ix)); // BIM-16
+        result.add_vorbauten(doc, book, origin, gap, Some(ix), cap); // BIM-38
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1580,6 +1589,7 @@ fn prepare(
             && book.decken.is_empty()
             && book.oeffnungen.is_empty()
             && book.fassaden.is_empty() // BIM-15
+            && book.vorbauten.is_empty() // BIM-38
             && book.ausbau.is_empty()
             && book.tragwerk.is_empty()
         {
@@ -1591,6 +1601,7 @@ fn prepare(
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
+        sc.add_vorbauten(doc, book, origin, 0., None, cap); // BIM-38
         if cap {
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
             sc.add_dachrand(doc, book, origin, 0.); // BIM-13

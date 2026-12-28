@@ -37,6 +37,13 @@ pub(crate) enum Art {
     DeckeUnten,
     Dach,
     Boden,
+    // BIM-38
+    /// Verglastes Dach eines Wintergartens.
+    Glasdach,
+    /// Dreiecke zwischen Seitenwand und Glasdach.
+    Giebel,
+    /// Lichtband oder Glasdach in der Dachfläche.
+    Lichtband,
 }
 impl Art {
     pub fn name(self) -> &'static str {
@@ -49,6 +56,9 @@ impl Art {
             Self::DeckeUnten => "Decke nach unten",
             Self::Dach => "Dach oder oberste Decke",
             Self::Boden => "Boden",
+            Self::Glasdach => "Glasdach",
+            Self::Giebel => "Giebelverglasung",
+            Self::Lichtband => "Verglasung im Dach",
         }
     }
 }
@@ -228,6 +238,11 @@ impl Raumhuelle {
                 });
             }
         }
+        // BIM-38: Glasflächen im Dach mit ihrem Anteil an der Dachebene.
+        let lichter: Vec<_> = crate::dacheinbau::auswerten(book)
+            .into_iter()
+            .filter(|s| s.gueltig() && s.einbau.art.verglast())
+            .collect();
         let dachraum: Vec<bool> = (m.zones.iter())
             .map(|z| !unter_dachhuelle(z.floor) && geneigtes_dach(book, z))
             .collect();
@@ -244,9 +259,32 @@ impl Raumhuelle {
                 (None, false) if z.floor <= erdgeschoss => (Art::Boden, Nach::Erdreich),
                 (None, false) => (Art::Boden, Nach::Aussen),
             };
+            let mut flaeche = d.area;
+            if let Some(form) = m.vorbau.get(&d.from).filter(|_| d.top && d.to.is_none()) {
+                for (art, a) in [(Art::Glasdach, d.area - form.giebel), (Art::Giebel, form.giebel)] {
+                    let objekt = format!("{}/{}", art.name(), kurzhash(&key));
+                    sammler[d.from].dazu(&key, art, Nach::Aussen, &objekt, a, kurzhash(&a), || {
+                        aufbau(&m, book, &inv, &key, None).or_else(|| produktwert(form.produkt.as_ref()))
+                    });
+                }
+                continue;
+            }
+            if nach == Nach::Aussen && d.top {
+                for s in lichter.iter().filter(|s| s.ebene == Some(z.floor)) {
+                    let grund = crate::platte::flaeche(&s.umriss).max(KLEIN);
+                    let a = schnittflaeche(&z.contour, &s.umriss) * s.flaeche / grund;
+                    let a = a.min(flaeche);
+                    flaeche -= a;
+                    let key = format!("R-{}", s.einbau.id);
+                    let geo = kurzhash(&(&s.umriss, a));
+                    sammler[d.from].dazu(&key, Art::Lichtband, nach, &s.einbau.id, a, geo, || {
+                        aufbau(&m, book, &inv, &key, None).or_else(|| produktwert(s.einbau.produkt.as_ref()))
+                    });
+                }
+            }
             let objekt = format!("{}/{}", art.name(), kurzhash(&key));
-            let geo = kurzhash(&d.area);
-            sammler[d.from].dazu(&key, art, nach, &objekt, d.area, geo, || {
+            let geo = kurzhash(&flaeche);
+            sammler[d.from].dazu(&key, art, nach, &objekt, flaeche, geo, || {
                 aufbau(&m, book, &inv, &key, None)
             });
         }
@@ -452,6 +490,17 @@ impl Sammler {
             })
             .collect()
     }
+}
+
+/// BIM-38: U-Wert aus den belegten Produktdaten einer Verglasung.
+fn produktwert(p: Option<&crate::dacheinbau::Produkt>) -> Option<Aufbau> {
+    let p = p?;
+    Some(Aufbau::U {
+        wert: p.u_wert?,
+        kennung: kuerzen(&format!("{} {}", p.hersteller.trim(), p.bezeichnung.trim())),
+        version: kurzhash(p),
+        quelle: kuerzen(&p.beleg.text()),
+    })
 }
 
 /// Wärmeschutz eines Bauteils. `innenwand` nennt Wand und Dicke im Plan.

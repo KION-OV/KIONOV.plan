@@ -209,6 +209,13 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
             d.line(q(von), q(bis), 0.15, GREY);
         }
     }
+    // BIM-38: Vordächer und Glasdächer der Wintergärten.
+    for (umriss, farbe) in crate::vorbau::ansicht(doc, b, ax) {
+        let mut q: Vec<_> = umriss.iter().map(|&[s, z]| pos2((s - x0) as f32 * unit, -z as f32 * unit)).collect();
+        d.path(q.clone(), farbe, 0.);
+        q.extend(q.first().copied());
+        d.path(q, GREY, 0.15);
+    }
     if d.marks.is_empty() {
         return Err("Keine projizierbare Fassade.".into());
     }

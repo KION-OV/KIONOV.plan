@@ -194,6 +194,7 @@ impl Plan {
             || self.flachdach.open // BIM-25
             || self.solar.open // BIM-22
             || self.dacheinbau.open // BIM-24
+            || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
             || self.erschliessung.open // BIM-16
             || self.costs.open
@@ -680,6 +681,7 @@ impl Plan {
         self.flachdach_ui(c); // BIM-25
         self.solar_ui(c); // BIM-22
         self.dacheinbau_ui(c); // BIM-24
+        self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
         self.erschliessung_ui(c); // BIM-16
         if self.costs.open {

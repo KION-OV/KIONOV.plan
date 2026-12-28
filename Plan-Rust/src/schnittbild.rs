@@ -1662,6 +1662,8 @@ fn stack(
     let first = peak;
     let einbauten = crate::dacheinbau::schnitt(book, p.a, p.b);
     peak = einbauten.iter().flat_map(|e| &e.0).map(|q| q[1]).fold(peak, f64::max);
+    let vorbauten = crate::vorbau::schnitt(doc, book, p.a, p.b); // BIM-38
+    peak = vorbauten.iter().flat_map(|e| &e.0).map(|q| q[1]).fold(peak, f64::max);
     let sicherung = crate::dachsicherheit::schnitt(book, p.a, p.b); // BIM-26
     peak = crate::dachsicherheit::hoechster_punkt(&sicherung).map_or(peak, |h| peak.max(h));
     // BIM-16: Schachtgrube und Schachtkopf können über das Gebäude hinausreichen.
@@ -1944,7 +1946,8 @@ fn stack(
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 1.2);
     }
     // BIM-24: geschnittene Dachfenster, Lichtkuppeln und Durchdringungen.
-    for (q, farbe) in &einbauten {
+    // BIM-38: ebenso Vordächer und Glasdächer der Wintergärten.
+    for (q, farbe) in einbauten.iter().chain(&vorbauten) {
         let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
         b.poly(&q, *farbe, INK, 0.7);
     }

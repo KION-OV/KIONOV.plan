@@ -16,8 +16,8 @@ const EINZELN: usize = 6;
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "dacheinbauten",
     titel: "Dachfenster und Einbauten",
-    beschreibung: "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter oder Kamin in eine Dachfläche einsetzen, ändern, versetzen oder entfernen. Die Vorschau nennt Öffnungsfläche und offene Angaben.",
-    anleitung: "Fachauftrag Dachfenster und Einbauten. Alle Maße und Lagen in Metern, die Lage „ort“ ist die Mitte im Grundriss und liegt innerhalb der Flächen aus „daten“. Für einen neuen Einbau ist „id“ gleich „neu“. Bei vorhandenen Einbauten nennst du nur, was sich ändert.\n„dachfenster“ braucht mehr als 5° Dachneigung, „lichtkuppel“ und „dachausstieg“ ein Dach bis 5°. „luefter“ und „kamin“ stehen lotrecht in jeder Fläche. „breite“ läuft entlang der Traufe, „laenge“ bergauf in der Dachfläche, bei Lüfter und Kamin waagerecht. „rund“ gibt es bei Lichtkuppel, Lüfter und Kamin, dann ist „breite“ gleich „laenge“ der Durchmesser. „hoehe“ ist die Höhe von Aufkeilrahmen oder Aufsatzkranz über der Dachfläche, bei Lüfter und Kamin die Oberkante über der Dachfläche in der Mitte.\n„abstand“ ist ein verlangter Mindestabstand, „produkt“ nennt Hersteller und Kennwerte. Beide brauchen einen „beleg“ mit „quelle“ und „stand“. Werte und Belege müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Werte aus dem Gedächtnis ein. Genau ein Vorgang je Antwort. Keine Aussage zu Wärme-, Schall- oder Brandschutz, Tragwerk oder Freigabe.",
+    beschreibung: "Dachfenster, Glasdach, Lichtband, Lichtkuppel, Dachausstieg, Lüfter oder Kamin in eine Dachfläche einsetzen, ändern, versetzen oder entfernen. Die Vorschau nennt Öffnungsfläche und offene Angaben.",
+    anleitung: "Fachauftrag Dachfenster und Einbauten. Alle Maße und Lagen in Metern, die Lage „ort“ ist die Mitte im Grundriss und liegt innerhalb der Flächen aus „daten“. Für einen neuen Einbau ist „id“ gleich „neu“. Bei vorhandenen Einbauten nennst du nur, was sich ändert.\n„dachfenster“ und „glasdach“ brauchen mehr als 5° Dachneigung, „lichtband“, „lichtkuppel“ und „dachausstieg“ ein Dach bis 5°. „luefter“ und „kamin“ stehen lotrecht in jeder Fläche. „breite“ läuft entlang der Traufe, „laenge“ bergauf in der Dachfläche, bei Lüfter und Kamin waagerecht. „rund“ gibt es bei Lichtkuppel, Lüfter und Kamin, dann ist „breite“ gleich „laenge“ der Durchmesser. „hoehe“ ist die Höhe von Aufkeilrahmen oder Aufsatzkranz über der Dachfläche, bei Lüfter und Kamin die Oberkante über der Dachfläche in der Mitte.\n„verglasung“ gibt es nur bei „lichtband“ und „glasdach“: „felder“ entlang „breite“, „reihen“ entlang „laenge“, „sprosse“ und „rand“ als Ansichtsbreite in Metern, „lueftung“ als Liste von [Feld, Reihe] ab 1, „sonnenschutz“ ist „aussen“ oder „innen“.\n„abstand“ ist ein verlangter Mindestabstand, „produkt“ nennt Hersteller und Kennwerte. Beide brauchen einen „beleg“ mit „quelle“ und „stand“. Werte und Belege müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Werte aus dem Gedächtnis ein. Genau ein Vorgang je Antwort. Keine Aussage zu Wärme-, Schall- oder Brandschutz, Tragwerk oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -38,7 +38,8 @@ fn schema() -> Value {
     let einbau = objekt(
         &["id"],
         json!({"id": text, "name": text, "dach": text, "ort": ort,
-            "art": wahl(&["dachfenster", "lichtkuppel", "dachausstieg", "luefter", "kamin"]),
+            "art": wahl(&["dachfenster", "lichtkuppel", "dachausstieg", "luefter", "kamin", "lichtband", "glasdach"]),
+            "verglasung": crate::vorbau::glas::schema(),
             "breite": zahl, "laenge": zahl, "hoehe": zahl, "rund": {"type": "boolean"},
             "oeffnung": wahl(&["fest", "schwing", "klapp", "klapp_schwing", "aufstellbar"]),
             "abstand": objekt(&["meter"], json!({"meter": zahl, "beleg": beleg})),
@@ -144,6 +145,12 @@ fn vollstaendig(v: &Value) -> R<()> {
         braucht("/einbau/abstand/beleg/quelle", "Quelle des Mindestabstands");
         braucht("/einbau/abstand/beleg/stand", "Stand der Quelle");
     }
+    if !leer(v.pointer("/einbau/verglasung")) {
+        braucht("/einbau/verglasung/felder", "Glasfelder in der Breite");
+        braucht("/einbau/verglasung/reihen", "Glasfelder im Gefälle");
+        braucht("/einbau/verglasung/sprosse", "Sprossenbreite");
+        braucht("/einbau/verglasung/rand", "Randprofil");
+    }
     if !leer(v.pointer("/einbau/produkt")) {
         braucht("/einbau/produkt/hersteller", "Hersteller");
         braucht("/einbau/produkt/bezeichnung", "Produktbezeichnung");
@@ -179,7 +186,7 @@ fn lesen(b: &Book, text: &str) -> R<(Vorgang, Vec<String>)> {
                 e.insert("id".into(), json!(crate::baukoerper::uid()));
             } else {
                 let alt = json!(b.dacheinbauten.einbau(&id).ok_or("Diesen Dacheinbau gibt es nicht.")?);
-                for teil in ["abstand", "produkt"] {
+                for teil in ["abstand", "produkt", "verglasung"] {
                     if let Some(x) = e.get_mut(teil).and_then(Value::as_object_mut) {
                         ergaenzen(x, &alt[teil]);
                     }
@@ -213,6 +220,9 @@ fn eintraege(stand: &[Stand]) -> Vec<Eintrag> {
             t += &format!(" · Öffnungsart {}", e.oeffnung.map_or("offen", Oeffnung::titel));
         }
         eintrag("bauteil", "Bauteil", t);
+        if let Some(v) = &e.verglasung {
+            eintrag("verglasung", "Verglasung", v.text());
+        }
         if let Some(a) = &e.abstand {
             eintrag("abstand", "Mindestabstand", format!("{} m · Quelle: {}", komma(a.meter), a.beleg.text()));
         }

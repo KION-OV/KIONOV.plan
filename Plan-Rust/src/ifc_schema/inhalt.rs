@@ -142,6 +142,10 @@ fn solaranlagen(_: &Doc, b: &Book) -> usize {
 fn dacheinbauten(_: &Doc, b: &Book) -> usize {
     b.dacheinbauten.liste.len()
 }
+/// BIM-38
+fn vorbauten(_: &Doc, b: &Book) -> usize {
+    b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
+}
 /// BIM-26
 fn dachsicherheit(_: &Doc, b: &Book) -> usize {
     b.dachsicherheit.bauteile.len()
@@ -268,6 +272,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
     Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,
         hinweis: "Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen" }, // BIM-24
+    Inhalt { titel: "Vordächer und Wintergärten", stand: [T, T], zaehlen: vorbauten,
+        hinweis: "Dachkörper mit Sprossen und Angaben als Dach; Lüftungsflügel ohne Öffnung, Rinnen und Fallrohre nur als Angabe" }, // BIM-38
     Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
         hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
     Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,

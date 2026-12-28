@@ -113,6 +113,10 @@ fn keypart(s: &str) -> bool {
 }
 
 impl RoomBook {
+    /// BIM-38: Der Raum verschwindet mit seinem Wintergarten.
+    pub(crate) fn vergessen(&mut self, key: &str) {
+        self.records.retain(|r| r.key != key);
+    }
     /// Nur für den synthetischen H1-Entwurf mit übereinstimmenden Grundrissen.
     pub(crate) fn h1_levels(d:&Doc,b:&Book)->Result<Self,String>{
         let all=places(d,b);

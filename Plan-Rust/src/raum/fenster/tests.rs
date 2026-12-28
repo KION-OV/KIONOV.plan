@@ -332,6 +332,7 @@ fn ausgestattet() -> Plan {
     .unwrap();
     crate::solar::tests::anlage(&mut p); // BIM-22
     crate::dacheinbau::tests::im_satteldach(&mut p); // BIM-24
+    crate::vorbau::tests::vordach_ansetzen(&mut p); // BIM-38
     rinne(&mut p); // BIM-13
     crate::dachsicherheit::tests::anlage(&mut p); // BIM-26
     crate::flachdach::tests::anlage(&mut p); // BIM-25
@@ -450,7 +451,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 12] = [
+    let felder: [(&str, fn(&mut Book)); 13] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -459,6 +460,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("fassaden", |b| b.fassaden = Default::default()),
         ("solar", |b| b.solar = Default::default()), // BIM-22
         ("dacheinbauten", |b| b.dacheinbauten = Default::default()), // BIM-24
+        ("vorbauten", |b| b.vorbauten = Default::default()), // BIM-38
         ("dachsicherheit", |b| b.dachsicherheit = Default::default()), // BIM-26
         ("flachdach", |b| b.flachdach = Default::default()), // BIM-25
         ("erschliessung", |b| b.erschliessung = Default::default()), // BIM-16

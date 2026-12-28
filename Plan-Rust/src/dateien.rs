@@ -369,6 +369,7 @@ impl Plan {
             || self.flachdach.pending() // BIM-25
             || self.solar.pending() // BIM-22
             || self.dacheinbau.pending() // BIM-24
+            || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
             || self.erschliessung.pending() // BIM-16
             || self.costs.pending()

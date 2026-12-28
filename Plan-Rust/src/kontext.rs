@@ -20,6 +20,8 @@ pub(crate) enum Ziel {
     Dach(usize),
     /// Dachfenster oder anderer Einbau, Nummer in der Liste (BIM-24).
     Dacheinbau(usize),
+    /// BIM-38
+    Vorbau(usize),
     /// Bewegungsfläche (BAA-01).
     Bewegung(u32),
     Leer,
@@ -69,7 +71,7 @@ impl Plan {
         self.masse.offen = None;
         match ziel {
             Ziel::Bauteil(id) if self.sel != Some(id) => self.select(Some(id)),
-            Ziel::Leer | Ziel::Treppe(_) | Ziel::Dach(_) | Ziel::Dacheinbau(_) => self.select(None),
+            Ziel::Leer | Ziel::Treppe(_) | Ziel::Dach(_) | Ziel::Dacheinbau(_) | Ziel::Vorbau(_) => self.select(None),
             Ziel::Decke(id) => {
                 self.select(None);
                 self.decke.gewaehlt = Some(id);
@@ -165,6 +167,7 @@ impl Plan {
                 self.kontext_dachsicherheit(ui, m.punkt); // BIM-26
             }
             Ziel::Dacheinbau(ix) => self.kontext_dacheinbau(ui, ix), // BIM-24
+            Ziel::Vorbau(ix) => self.kontext_vorbau(ui, ix), // BIM-38
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),
         }
@@ -224,6 +227,7 @@ impl Plan {
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)
                 }
+                self.kontext_vorbauten(ui, m.punkt); // BIM-38
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }

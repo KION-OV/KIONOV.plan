@@ -300,6 +300,7 @@ pub(crate) enum Action {
     Flachdach, // BIM-25
     Solaranlage, // BIM-22
     Dacheinbauten, // BIM-24
+    Vorbauten, // BIM-38
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
     Heizlast, // HEI-01
@@ -764,6 +765,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
+    ),
+    // BIM-38
+    cmd!(
+        Action::Vorbauten,
+        "Vordächer und Wintergärten",
+        "",
+        "rect",
+        "Vordach oder Wintergarten an einer Wand mit Glasdach, Sprossen, Gefälle, Entwässerung und Raum"
     ),
     cmd!(
         Action::Dachsicherheit,
@@ -1363,6 +1372,7 @@ impl Plan {
             Action::Flachdach => self.flachdach_oeffnen(None), // BIM-25
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
+            Action::Vorbauten => self.vorbau_oeffnen(None), // BIM-38
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             // HEI-01

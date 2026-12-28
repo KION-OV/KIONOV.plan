@@ -565,6 +565,9 @@ pub struct Book {
     /// BIM-24: Dachfenster, Lichtkuppeln, Ausstiege und Durchdringungen.
     #[serde(default, skip_serializing_if = "crate::dacheinbau::Dacheinbauten::is_empty")]
     pub(crate) dacheinbauten: crate::dacheinbau::Dacheinbauten,
+    /// BIM-38: Vordächer und Wintergärten.
+    #[serde(default, skip_serializing_if = "crate::vorbau::Vorbauten::is_empty")]
+    pub(crate) vorbauten: crate::vorbau::Vorbauten,
     /// BIM-26: Anschlagpunkte, Seile, Geländer, Wartungswege und Schneefänge.
     #[serde(default, skip_serializing_if = "crate::dachsicherheit::Dachsicherheit::is_empty")]
     pub(crate) dachsicherheit: crate::dachsicherheit::Dachsicherheit,
@@ -866,6 +869,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.regenwasser.pruefe()?; // REG-01
     book.solar.pruefe()?; // BIM-22
     book.dacheinbauten.pruefe()?; // BIM-24
+    book.vorbauten.pruefe()?; // BIM-38
     book.dachsicherheit.pruefe()?; // BIM-26
     book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01

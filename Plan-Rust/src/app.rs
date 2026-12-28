@@ -143,6 +143,7 @@ pub struct Plan {
     pub(crate) flachdach: Box<crate::flachdach::Editor>, // BIM-25
     pub(crate) solar: Box<crate::solar::Editor>, // BIM-22
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
+    pub(crate) vorbau: Box<crate::vorbau::Editor>, // BIM-38
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub costs: Box<crate::kosten::Editor>,
@@ -361,6 +362,7 @@ impl Plan {
             flachdach: Default::default(), // BIM-25
             solar: Default::default(), // BIM-22
             dacheinbau: Default::default(), // BIM-24
+            vorbau: Default::default(), // BIM-38
             dachsicherheit: Default::default(), // BIM-26
             erschliessung: Default::default(), // BIM-16
             costs: Default::default(),
@@ -854,6 +856,7 @@ impl Plan {
         network.update(d, &book)?;
         book.network = network;
         crate::raumdaten::reconcile(initial, before, d, &mut book);
+        crate::vorbau::nachfuehren(initial, before, d, &mut book); // BIM-38
         Ok(book)
     }
     pub(crate) fn commit_identified(
@@ -1067,6 +1070,7 @@ impl Plan {
         self.flachdach = Default::default(); // BIM-25
         self.solar = Default::default(); // BIM-22
         self.dacheinbau = Default::default(); // BIM-24
+        self.vorbau = Default::default(); // BIM-38
         self.dachsicherheit = Default::default(); // BIM-26
         self.erschliessung = Default::default(); // BIM-16
         self.costs = Default::default();

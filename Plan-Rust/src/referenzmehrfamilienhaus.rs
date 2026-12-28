@@ -417,6 +417,7 @@ fn dachfenster(p: &mut Plan, dach: &str) -> R<()> {
                 oeffnung: Some(dacheinbau::Oeffnung::Schwing),
                 abstand: None,
                 produkt: None,
+                verglasung: None,
             },
         })
         .collect();

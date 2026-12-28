@@ -185,6 +185,10 @@ impl Plan {
             if zeile(ui, "Dachfenster und Einbauten …", "", self.dacheinbau.open, false) && frei {
                 self.run_entry_action(Action::Dacheinbauten);
             }
+            // BIM-38
+            if zeile(ui, "Vordächer und Wintergärten …", "", self.vorbau.open, false) && frei {
+                self.run_entry_action(Action::Vorbauten);
+            }
             // BIM-26
             if zeile(ui, "Dachsicherheit …", "", self.dachsicherheit.open, false) && frei {
                 self.run_entry_action(Action::Dachsicherheit);

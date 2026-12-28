@@ -125,6 +125,7 @@ mod gruendach; // BIM-23
 mod flachdach; // BIM-25
 mod solar; // BIM-22
 mod dacheinbau; // BIM-24
+mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
 mod erschliessung; // BIM-16
 mod schichten;
