@@ -13,6 +13,7 @@ mod hotelbild; // BIM-28
 mod buerobild; // BIM-29
 mod mehrfamilienbild; // BIM-30
 mod kennzahlenbild; // LIVE-01
+mod entscheidungsbild; // LIVE-04
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -126,8 +127,10 @@ const HOTELBILD: usize = UMBAUBILD + umbaubild::NAMEN.len();
 const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
 /// BIM-30: Erstes Bild des Referenzmehrfamilienhauses.
 const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
-/// LIVE-01: Erstes Bild der Kennzahlenleiste. Danach folgt nur noch „Erststart“.
+/// LIVE-01: Erstes Bild der Kennzahlenleiste.
 const KENNZAHLENBILD: usize = MEHRFAMILIENBILD + mehrfamilienbild::NAMEN.len();
+/// LIVE-04: Erstes Bild der Entscheidungen. Danach folgt nur noch „Erststart“.
+const ENTSCHEIDUNGSBILD: usize = KENNZAHLENBILD + kennzahlenbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -392,6 +395,7 @@ impl Plan {
         names.extend(buerobild::NAMEN); // BIM-29
         names.extend(mehrfamilienbild::NAMEN); // BIM-30
         names.extend(kennzahlenbild::NAMEN); // LIVE-01
+        names.extend(entscheidungsbild::NAMEN); // LIVE-04
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -553,6 +557,7 @@ impl Plan {
                             || *n == BUEROBILD // BIM-29
                             || *n == MEHRFAMILIENBILD // BIM-30
                             || *n == KENNZAHLENBILD // LIVE-01
+                            || *n == ENTSCHEIDUNGSBILD // LIVE-04
                     })
                 {
                     r.index = first;
@@ -665,6 +670,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ENTSCHEIDUNGSBILD => entscheidungsbild::screen(self, n - ENTSCHEIDUNGSBILD), // LIVE-04
                 n if n >= KENNZAHLENBILD => kennzahlenbild::screen(self, n - KENNZAHLENBILD), // LIVE-01
                 n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
                 n if n >= BUEROBILD => buerobild::screen(self, n - BUEROBILD), // BIM-29

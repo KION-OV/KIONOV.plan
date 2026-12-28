@@ -71,6 +71,14 @@ impl Gesamtstand {
             .iter()
             .all(|f| self.faecher.get(f).is_some_and(|e| e.revision == self.revision))
     }
+    /// Fächer mit einer Antwort, auch wenn sie ein Fehler ist.
+    pub fn anzahl(&self) -> usize {
+        self.faecher.len()
+    }
+    /// Gleiche Ergebnisse, unabhängig von der Nummer des Modellstands.
+    pub fn gleich(&self, o: &Self) -> bool {
+        FAECHER.iter().all(|f| self.lage(*f) == o.lage(*f))
+    }
     /// Meldungen aller Fächer mit gültigem Ergebnis.
     pub fn meldungen(&self) -> impl Iterator<Item = (Fach, &Meldung)> {
         FAECHER.into_iter().flat_map(|f| {
@@ -241,6 +249,15 @@ impl Fachvergleich {
         }
         v
     }
+    /// Hinweise, die wirklich dazukommen. Nennt eine Meldung zum selben Bauteil
+    /// nur eine neue Zahl, zählt sie nicht als neu.
+    pub fn dazu(&self) -> Vec<&Meldung> {
+        ohne(&self.neu, &self.geloest)
+    }
+    /// Hinweise, die wirklich wegfallen.
+    pub fn erledigt(&self) -> Vec<&Meldung> {
+        ohne(&self.geloest, &self.neu)
+    }
     /// Der Wert für den kurzen Satz. In der Statik ist das der höchste
     /// geänderte Ausnutzungsgrad, sonst der Hauptwert des Fachs.
     pub fn hauptwert(&self) -> Option<&Wertvergleich> {
@@ -295,6 +312,10 @@ impl Fachvergleich {
             }
         })
     }
+}
+
+fn ohne<'a>(a: &'a [Meldung], b: &[Meldung]) -> Vec<&'a Meldung> {
+    a.iter().filter(|m| !b.iter().any(|n| n.ort == m.ort && n.stufe >= m.stufe)).collect()
 }
 
 #[derive(Clone, Debug, PartialEq)]

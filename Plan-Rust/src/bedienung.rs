@@ -195,6 +195,7 @@ impl Plan {
             || self.solar.open // BIM-22
             || self.dacheinbau.open // BIM-24
             || self.dachsicherheit.open // BIM-26
+            || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
             || self.costs.open
             || self.site.open
@@ -577,6 +578,7 @@ impl Plan {
         }
         self.poll(c);
         self.mitrechnung_takt(c); // LIVE-01
+        self.entscheidungen_takt(Some(c)); // LIVE-04
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -682,6 +684,7 @@ impl Plan {
         self.solar_ui(c); // BIM-22
         self.dacheinbau_ui(c); // BIM-24
         self.dachsicherheit_ui(c); // BIM-26
+        self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         if self.costs.open {
             self.costs_ui(c)
