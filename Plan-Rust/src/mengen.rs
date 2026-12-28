@@ -773,6 +773,9 @@ fn material_label(m: &Meta, name: &str) -> &'static str {
             "Enduit intérieur",
         ),
         "Mauerwerk" => m.t("Mauerwerk", "Muratura", "Masonry", "Maçonnerie"),
+        // BIM-39
+        "Trennwandglas" => m.t("Glas der Trennwand", "Vetro della parete divisoria", "Partition glass", "Verre de la cloison"),
+        "Trennwandprofil" => m.t("Profile der Trennwand", "Profili della parete divisoria", "Partition profiles", "Profilés de la cloison"),
         "Brettsperrholz" => m.t(
             "Brettsperrholz",
             "Legno a strati incrociati",

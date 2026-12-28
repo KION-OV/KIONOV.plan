@@ -149,7 +149,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Wände mit abweichender Schichtsumme | teilweise | teilweise | Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben |
 | Bauteile mit Typ ohne Typobjekt | nicht | nicht | Nur Wandtypen mit gemeinsamem Aufbau und Fensterfamilien ergeben ein IFC-Typobjekt; Maße bleiben am Bauteil |
 | Wände mit lokaler Abweichung vom Typ | teilweise | teilweise | Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug |
-| Ausstattung von Türen und Fenstern | nicht | nicht | Teilung, Beschlag und Verschattung fehlen; Öffnung, Rahmen und Blatt werden geschrieben |
+| Ausstattung von Türen und Fenstern | nicht | nicht | Teilung und Verschattung fehlen; Öffnung, Rahmen, Blatt, Torschienen sowie Beschlag, Schließung und Schutz mit Quelle werden geschrieben |
 | Türübergänge und Schwellen | nicht | nicht | Profile fehlen |
 | Mehrschichtige Decken | teilweise | teilweise | Rohplatte und Bodenaufbau werden als je ein Körper geschrieben, ohne Schichten, Gefälle und Schichtränder |
 | Holzbalkendecken | teilweise | teilweise | Balken und Beplankung werden als eine Platte geschrieben |
