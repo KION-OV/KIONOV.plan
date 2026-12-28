@@ -9,12 +9,12 @@ use crate::app::{bold, txt, Plan, HAUPT, INK, PAPER, RED, WHITE};
 use crate::kern::Doc;
 use eframe::egui::*;
 
-mod formular;
-mod grundriss;
+pub(crate) mod formular;
+pub(crate) mod grundriss;
 mod spalte;
 
 pub(super) use formular::Formular;
-pub(super) use grundriss::Blick;
+pub(crate) use grundriss::Blick;
 pub(super) use spalte::werte;
 
 /// Womit der Bereich beginnt.
@@ -99,7 +99,7 @@ struct Umfeld<'a> {
     zurueck: bool,
 }
 
-fn knopf(text: &str, haupt: bool) -> Button<'static> {
+pub(crate) fn knopf(text: &str, haupt: bool) -> Button<'static> {
     Button::new(bold(text, 13.).color(if haupt { WHITE } else { INK }))
         .fill(if haupt { HAUPT } else { PAPER })
         .min_size(vec2(0., 36.))
@@ -388,7 +388,7 @@ fn inhalt(ui: &mut Ui, c: &Context, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     tat.or(neu)
 }
 
-fn teil<T>(ui: &mut Ui, groesse: Vec2, add: impl FnOnce(&mut Ui) -> T) -> T {
+pub(crate) fn teil<T>(ui: &mut Ui, groesse: Vec2, add: impl FnOnce(&mut Ui) -> T) -> T {
     ui.allocate_ui_with_layout(groesse, Layout::top_down(Align::Min), |ui| {
         ui.set_width(groesse.x);
         add(ui)

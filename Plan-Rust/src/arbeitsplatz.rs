@@ -340,7 +340,7 @@ const LINKS: &[(&str, &[Link])] = &[
         "ERGEBNISSE",
         &[
             link("ausgabe", "Planausgabe", 10, Action::Output),
-            link("mengen", "Mengen und Kosten", 22, Action::Costs),
+            link("mengen", "Baukosten", 22, Action::Costs),
             link("baustelle", "Baustelle", 23, Action::Field),
         ],
     ),
@@ -365,11 +365,11 @@ impl Plan {
             || self.bestandsluecken.open // KI-09
         {
             "aufmass"
-        } else if self.site.open || self.grading.open || self.survey_frame.open {
+        } else if self.site.open || self.grading.open || self.survey_frame.open || self.aussenleitungen.open {
             "standort"
         } else if self.phases.open {
             "umbau"
-        } else if self.costs.open {
+        } else if self.costs.open || self.richtpreise.open {
             "mengen"
         } else if self.references.open || self.bcf.open {
             "koordination"
@@ -387,8 +387,8 @@ impl Plan {
             "ausbau"
         } else if self.dachsicherheit.open {
             "ausbau" // BIM-26
-        } else if self.gruendach.open || self.dacheinbau.open || self.flachdach.open || self.erschliessung.open || self.dachrand.open {
-            "entwurf" // BIM-23, BIM-24, BIM-25, BIM-16, BIM-13
+        } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open || self.balkone.open {
+            "entwurf" // BIM-23, BIM-24, BIM-38, BIM-25, BIM-16, BIM-13, BIM-35, BIM-40, BIM-42, BIM-32
         } else if self.out.open {
             "ausgabe"
         } else {
@@ -718,6 +718,8 @@ impl Plan {
         self.work_header(c);
         self.left_panel(c);
         self.statuszeile(c);
+        self.kennzahlenleiste(c); // LIVE-01
+        self.wirkungszeile(c); // LIVE-04
         self.cad_spalte(c);
         crate::bereich::festlegen(c, c.available_rect());
         if self.tech.open || self.out.open || self.tragwerk.open {

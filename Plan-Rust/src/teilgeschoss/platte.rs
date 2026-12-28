@@ -22,13 +22,15 @@ fn ring(p: &[Pt]) -> Ring {
     p.iter().map(|p| [p.x, p.y]).collect()
 }
 
-/// Konturen der Lufträume und Rücksprünge, die die Platte von `ebene` öffnen.
+/// Konturen der Lufträume und Rücksprünge, die die Platte von `ebene` öffnen,
+/// dazu die Ausschnitte für Schachtgruben (BIM-16).
 pub(crate) fn loecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
     book.teilebenen
         .bereiche
         .values()
         .filter(|b| b.offen_auf(ebene))
         .map(|b| b.kontur.clone())
+        .chain(crate::erschliessung::grube::loecher(book, ebene))
         .collect()
 }
 
@@ -111,9 +113,13 @@ pub(crate) fn abzug(book: &Book, ebene: usize, umriss: &[Pt]) -> f64 {
 }
 
 /// Geschnittene Strecken der Platte ohne die Strecken über Lufträumen.
-pub(crate) fn strecken(book: &Book, ebene: usize, mut spans: Vec<(f64, f64)>, a: Pt, b: Pt) -> Vec<(f64, f64)> {
-    for l in loecher(book, ebene) {
-        for (von, bis) in crate::platte::strecken(&l, a, b) {
+pub(crate) fn strecken(book: &Book, ebene: usize, spans: Vec<(f64, f64)>, a: Pt, b: Pt) -> Vec<(f64, f64)> {
+    ohne(&loecher(book, ebene), spans, a, b)
+}
+/// Strecken entlang a → b ohne die Abschnitte in den Umrissen `loecher`.
+pub(crate) fn ohne(loecher: &[Vec<Pt>], mut spans: Vec<(f64, f64)>, a: Pt, b: Pt) -> Vec<(f64, f64)> {
+    for l in loecher {
+        for (von, bis) in crate::platte::strecken(l, a, b) {
             let mut neu = Vec::with_capacity(spans.len() + 1);
             for (x0, x1) in spans {
                 if x1.min(von) - x0 > EPS {

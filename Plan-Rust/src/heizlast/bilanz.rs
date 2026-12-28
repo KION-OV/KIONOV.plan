@@ -10,7 +10,7 @@ use crate::rechnung::{Lauf, Rechenstand, Zustand};
 
 /// Fläche mit Rechenwerten. `None` heißt offen.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Teilzeile {
+pub(crate) struct Teilzeile {
     pub angaben: Teilaufbau,
     pub u: Option<f64>,
     pub dt: Option<f64>,
@@ -18,7 +18,7 @@ pub(super) struct Teilzeile {
 }
 /// Zuströmende Luft.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Luftzeile {
+pub(crate) struct Luftzeile {
     pub name: String,
     pub herkunft: String,
     pub strom: Option<f64>,
@@ -26,7 +26,7 @@ pub(super) struct Luftzeile {
     pub phi: Option<f64>,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Raumzeile {
+pub(crate) struct Raumzeile {
     pub key: String,
     pub kurz: String,
     pub ix: Option<usize>,
@@ -69,7 +69,7 @@ impl Raumzeile {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Bilanz {
+pub(crate) struct Bilanz {
     pub raeume: Vec<Raumzeile>,
     /// Eingaben zu Bauteilen, die es im Modell nicht mehr gibt: Schlüssel und
     /// Name bei der Eingabe.

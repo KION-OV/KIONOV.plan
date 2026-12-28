@@ -16,7 +16,7 @@ pub(super) fn malen(p: &Painter, s: &Stand, scale: f32, betont: bool, map: impl 
     let art = s.einbau.art;
     let (fuellung, stift) = if s.gueltig() {
         let [r, g, b] = match art {
-            Art::Dachfenster | Art::Lichtkuppel => Farbe::Glas.rgb(),
+            Art::Dachfenster | Art::Lichtkuppel | Art::Lichtband | Art::Glasdach => Farbe::Glas.rgb(),
             Art::Dachausstieg => Farbe::Deckel.rgb(),
             Art::Luefter | Art::Kamin => [255; 3],
         };
@@ -34,7 +34,23 @@ pub(super) fn malen(p: &Painter, s: &Stand, scale: f32, betont: bool, map: impl 
             p.line_segment(d, duenn);
         }
     }
-    if s.gueltig() && !art.lotrecht() {
+    // BIM-38: Randprofil und Sprossen in der Teilung, sonst eine Innenkante.
+    if let (true, Some(l), Some(v)) = (s.gueltig(), &s.lage, &s.einbau.verglasung) {
+        let e = &s.einbau;
+        let (b, t, r) = (e.breite, e.laenge, v.rand);
+        let ecke = |x: f64, y: f64| map(l.grund(x - b * 0.5, (y - t * 0.5) * l.cos));
+        let mut linien = vec![[r, b - r, r, t - r]];
+        linien.extend(v.sprossen(b, t));
+        for [x0, x1, y0, y1] in linien {
+            let ring = vec![ecke(x0, y0), ecke(x1, y0), ecke(x1, y1), ecke(x0, y1)];
+            p.add(Shape::closed_line(ring, duenn));
+        }
+        for [x0, x1, y0, y1] in v.fluegel(b, t) {
+            let spitze = ecke((x0 + x1) * 0.5, y1);
+            p.line_segment([ecke(x0, y0), spitze], duenn);
+            p.line_segment([spitze, ecke(x1, y0)], duenn);
+        }
+    } else if s.gueltig() && !art.lotrecht() {
         // Innenkante von Rahmen oder Kranz.
         let innen = ecken.iter().map(|e| mitte + (*e - mitte) * 0.84).collect();
         p.add(Shape::closed_line(innen, duenn));
@@ -171,6 +187,8 @@ pub(crate) fn tabelle(b: &Book, m: &crate::ausgabe::Meta) -> Option<crate::menge
         Art::Dachausstieg => s("Dachausstieg", "Botola", "Roof hatch", "Trappe de toit"),
         Art::Luefter => s("Lüfter", "Sfiato", "Vent", "Ventilation"),
         Art::Kamin => s("Kamin", "Camino", "Chimney", "Cheminée"),
+        Art::Lichtband => s("Lichtband", "Lucernario continuo", "Continuous rooflight", "Lanterneau filant"),
+        Art::Glasdach => s("Glasdach", "Copertura vetrata", "Glazed roof", "Verrière"),
     };
     let fluegel = |o: Oeffnung| match o {
         Oeffnung::Fest => s("fest", "fissa", "fixed", "fixe"),
@@ -212,6 +230,11 @@ pub(crate) fn tabelle(b: &Book, m: &crate::ausgabe::Meta) -> Option<crate::menge
                 punkt(zahl(x.neigung, 1)),
                 match e.oeffnung {
                     _ if e.art.lotrecht() => "–".into(),
+                    // BIM-38: Anzahl der Lüftungsflügel in der Verglasung.
+                    _ if e.verglasung.is_some() => match e.verglasung.as_ref().map_or(0, |v| v.lueftung.len()) {
+                        0 => fluegel(Oeffnung::Fest),
+                        n => format!("{n} × {}", fluegel(Oeffnung::Aufstellbar)),
+                    },
                     Some(o) => fluegel(o),
                     None => offen(),
                 },
@@ -254,8 +277,15 @@ pub(super) fn kennwerte(s: &Stand) -> Vec<String> {
     if s.gueltig() {
         out.push(format!("Öffnung in der Dachfläche {} m²", zahl(s.flaeche, 3)));
     }
+    if let Some(d) = &s.platte {
+        out.push(format!("Öffnung in der Dachplatte {} m², {} mm dick", zahl(d.flaeche, 3), komma(mm(d.oben - d.unten))));
+    }
     if let Some(o) = e.oeffnung {
         out.push(o.titel().into());
+    }
+    if let (Some(v), Some(g)) = (&e.verglasung, s.glas()) {
+        out.push(v.text());
+        out.push(format!("Glas {} m² · Rahmen und Sprossen {} m²", zahl(g.glas, 3), zahl(g.rahmen, 3)));
     }
     if !s.abstaende.is_empty() {
         let t: Vec<_> = s.abstaende.iter().map(|a| format!("{}: {} m", a.zu, zahl(a.meter, 2))).collect();

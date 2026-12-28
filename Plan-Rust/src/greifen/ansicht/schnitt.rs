@@ -9,6 +9,8 @@ fn shade(q: Lage) -> Color32 {
         Lage::Kern | Lage::Massiv | Lage::Randbeton | Lage::Randfuss => Color32::from_rgb(163, 183, 191),
         Lage::Daemmung | Lage::Randdaemmung => Color32::from_rgb(249, 218, 162),
         Lage::Innen => Color32::from_rgb(228, 232, 235),
+        Lage::Glas => GLASS, // BIM-39
+        Lage::Profil => DARK,
         _ => LIME,
     }
 }

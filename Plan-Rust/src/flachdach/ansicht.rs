@@ -297,9 +297,11 @@ pub(crate) fn flaechennetz(b: &Book, d: &Dach, z: f64) -> Vec<Face> {
             }
         }
     }
+    // BIM-24: Dacheinbauten unterbrechen den Aufbau.
+    let offen = luecken::ringe(b, d);
+    out.extend(luecken::laibungen(k, &offen, z, [UNTEN, DAEMMUNG, HAUT]));
     for f in &k.flaechen {
-        for i in 2..f.ring.len() {
-            let ecken = [f.ring[0], f.ring[i - 1], f.ring[i]];
+        for ecken in luecken::dreiecke(&f.ring, &offen) {
             out.push(Face { points: ecken.map(|p| (p, unten + f.ebene.at(p) + deckung)), color: OBEN[f.kante % 4] });
             out.push(Face { points: [ecken[2], ecken[1], ecken[0]].map(|p| (p, sohle)), color: UNTEN });
         }
@@ -355,9 +357,11 @@ pub(crate) fn schnitt(b: &Book, a: Pt, e: Pt) -> Schnittbild {
         let Some((g, s)) = finden(b, &d.id).zip(gueltig(b, d)) else { continue };
         let Some(ix) = wand::ebene_von(b, d) else { continue };
         let (k, z) = (&s.keil, wand::hoehe_von(b, ix));
+        let offen = luecken::ringe(b, d); // BIM-24
         let mut alle: Vec<(usize, f64, f64)> = Vec::new();
         for (i, f) in k.flaechen.iter().enumerate() {
-            alle.extend(crate::platte::strecken(&f.ring, a, e).into_iter().map(|(x, y)| (i, x, y)));
+            let ganz = crate::platte::strecken(&f.ring, a, e);
+            alle.extend(crate::teilgeschoss::platte::ohne(&offen, ganz, a, e).into_iter().map(|(x, y)| (i, x, y)));
         }
         // Ebene Schichten laufen unter allen Gefälleflächen durch.
         for (_, x0, x1) in zusammen(alle.iter().map(|&(_, x, y)| (0, x, y)).collect()) {
@@ -415,6 +419,9 @@ pub(crate) struct Mengenzeile {
     /// Schichtdicke in Metern, bei der Dämmung im Mittel.
     pub dicke: f64,
     pub flaeche: f64,
+    /// KOS-02 · Dauerhafte Kennung des Dachs und Bezeichnung der Schicht.
+    pub dach: String,
+    pub schicht: String,
 }
 /// Je Schicht eine Zeile. Sie ersetzen den gleichmäßig dicken Dachkörper.
 pub(crate) fn mengenzeilen(b: &Book, m: &Meta) -> Vec<Mengenzeile> {
@@ -423,19 +430,20 @@ pub(crate) fn mengenzeilen(b: &Book, m: &Meta) -> Vec<Mengenzeile> {
         let Some((g, s)) = finden(b, &d.id).zip(gueltig(b, d)) else { continue };
         let Some(ebene) = wand::ebene_von(b, d) else { continue };
         let k = &s.keil;
+        let n = luecken::netto(k, &luecken::ringe(b, d)); // BIM-24
         let mut zeile = |name: String, geometrie: String, dicke: f64, flaeche: f64| {
-            out.push(Mengenzeile { ebene, name: format!("{} · {name}", d.name), geometrie, dicke, flaeche })
+            let dach = d.id.clone();
+            out.push(Mengenzeile { ebene, name: format!("{} · {name}", d.name), geometrie, dicke, flaeche, dach, schicht: name })
         };
         let eben = m.t("Eben", "Piano", "Level", "Plan");
         for &(name, dicke) in &k.unter {
-            zeile(name.into(), eben.into(), dicke, k.grund);
+            zeile(name.into(), eben.into(), dicke, n.grund);
         }
         let bereich = format!("{}  ·  {}–{} mm", prozent(g.gefaelle), mm(k.kleinste), mm(k.groesste));
         let mittel = m.t("im Mittel", "in media", "on average", "en moyenne");
-        zeile(format!("{} {mittel}", k.daemmung), bereich, k.mittlere(), k.grund);
-        let wahr: f64 = k.flaechen.iter().map(Flaeche::dachflaeche).sum();
+        zeile(format!("{} {mittel}", k.daemmung), bereich, n.mittlere(), n.grund);
         for &(name, dicke) in &k.ueber {
-            zeile(name.into(), prozent(g.gefaelle), dicke, wahr);
+            zeile(name.into(), prozent(g.gefaelle), dicke, n.geneigt);
         }
     }
     out
@@ -471,9 +479,9 @@ pub(crate) fn tabelle(b: &Book, m: &Meta) -> Option<crate::mengen::Table> {
             ebene.clone(),
             d.name.clone(),
             k.daemmung.into(),
-            format!("{} · {}–{} mm · Ø {} mm", prozent(g.gefaelle), mm(k.kleinste), mm(k.groesste), wert(k.mittlere() * 1000., 1)),
-            wert(k.grund, 2),
-            wert(k.volumen, 3),
+            format!("{} · {}–{} mm · Ø {} mm", prozent(g.gefaelle), mm(k.kleinste), mm(k.groesste), wert(e.netto.mittlere() * 1000., 1)),
+            wert(e.netto.grund, 2),
+            wert(e.netto.volumen, 3),
             strich(),
             strich(),
             hinweise,

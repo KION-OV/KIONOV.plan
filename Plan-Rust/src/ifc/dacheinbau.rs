@@ -15,6 +15,22 @@ pub(super) fn huelle(book: &Book, v: &Body) -> Body {
 }
 
 impl File {
+    /// Öffnungen der Einbauten in der Dachplatte `host` des Gebäudes.
+    pub(super) fn dachplattenloecher(&mut self, book: &Book, m: &Meta, host: Location, dicke: f64) {
+        // So weit reicht der Öffnungskörper über beide Plattenseiten hinaus.
+        const UEBER: f64 = 0.01;
+        for l in crate::dacheinbau::platte::loecher(book) {
+            let at = self.place(host.place, 0., 0., -UEBER, None);
+            let profil = self.profile(&l.ring, &[]);
+            let shape = self.prism(profil, dicke + 2. * UEBER, Farbe::Oeffnung.zahl());
+            let key = format!("roofslab-cut/{}", l.id);
+            let name = format!("{} {}", tr(m, ["Öffnung", "Apertura", "Opening", "Ouverture"]), l.name);
+            let tag = format!("P-{}", l.id);
+            let cut = self.root("OPENINGELEMENT", &key, &name, &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)));
+            self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
+            self.properties(cut, &key, &tag, &[("Area", area(l.flaeche))]);
+        }
+    }
     /// Öffnungen und Einbauten zur Dachfläche `v`, deren IFC-Objekt `dach` ist.
     pub(super) fn dacheinbauten(
         &mut self,
@@ -34,7 +50,7 @@ impl File {
             }
         }
     }
-    fn dacheinbau(&mut self, m: &Meta, s: &Stand, v: &Body, dach: Id, level: Location, contained: &mut Vec<Id>) {
+    pub(super) fn dacheinbau(&mut self, m: &Meta, s: &Stand, v: &Body, dach: Id, level: Location, contained: &mut Vec<Id>) {
         let Some(loch) = oeffnungskoerper(s) else { return };
         let e = &s.einbau;
         let shape = self.triangulated(&loch.dreiecke(0.), Farbe::Oeffnung.zahl());
@@ -63,6 +79,7 @@ impl File {
         let pos = self.place(level.place, 0., 0., 0., None);
         let (kind, tail) = match e.art {
             Art::Dachfenster => ("WINDOW", ".SKYLIGHT.,.NOTDEFINED.,$"),
+            Art::Lichtband | Art::Glasdach => ("WINDOW", ".SKYLIGHT.,.NOTDEFINED.,$"), // BIM-38
             Art::Lichtkuppel => ("WINDOW", ".LIGHTDOME.,.NOTDEFINED.,$"),
             Art::Dachausstieg => ("DOOR", ".TRAPDOOR.,.NOTDEFINED.,$"),
             Art::Kamin => ("CHIMNEY", ".NOTDEFINED."),
@@ -88,6 +105,11 @@ impl File {
         ];
         if let Some(o) = e.oeffnung {
             data.push(("Operation", identifier(o.titel())));
+        }
+        if let (Some(v), Some(g)) = (&e.verglasung, s.glas()) {
+            data.push(("Glazing", identifier(&v.text())));
+            data.push(("GlassArea", area(g.glas)));
+            data.push(("FrameArea", area(g.rahmen)));
         }
         if let Some(p) = &e.produkt {
             data.push(("Product", identifier(&p.text())));

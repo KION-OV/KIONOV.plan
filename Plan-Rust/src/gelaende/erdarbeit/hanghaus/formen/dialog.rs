@@ -2,7 +2,9 @@ use super::*;
 mod abschnitt;
 pub(super) mod anschluesse;
 pub(super) mod erdbau; // LAND-06, LAND-07
+pub(super) mod garten; // LAND-09
 pub(super) mod netzwerk;
+pub(super) mod wasser; // LAND-11
 pub(super) mod wege;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::{self, vec2, Context, Ui};
@@ -26,11 +28,17 @@ pub(super) enum Tool {
     Hang,
     // LAND-08
     Wege,
+    // LAND-09
+    Garten,
+    // LAND-11
+    Wasser,
 }
 pub(crate) struct Editor {
     pub(super) netz: netzwerk::Netz,
     pub(super) hang: anschluesse::Leiste,
     pub(super) wege: wege::Leiste,
+    pub(super) garten: garten::Leiste,
+    pub(super) wasser: wasser::Leiste,
     pub(super) erdbau: erdbau::Eingabe,
     netz_tasten: Option<bool>,
     uid: String,
@@ -158,6 +166,8 @@ impl Editor {
             netz: netzwerk::Netz::neu(&base, &original),
             hang: anschluesse::Leiste::neu(p),
             wege: wege::Leiste::neu(p),
+            garten: garten::Leiste::neu(p),
+            wasser: wasser::Leiste::neu(p),
             erdbau: Default::default(),
             netz_tasten: None,
             walls,
@@ -303,6 +313,14 @@ impl Editor {
                 self.wege_controls(ui);
                 return;
             }
+            Tool::Garten => {
+                self.garten_controls(ui);
+                return;
+            }
+            Tool::Wasser => {
+                self.wasser_controls(ui);
+                return;
+            }
             _ => {}
         }
         let p = &mut self.params;
@@ -348,7 +366,9 @@ impl Editor {
             | Tool::Zone
             | Tool::Query
             | Tool::Hang
-            | Tool::Wege => unreachable!(),
+            | Tool::Wege
+            | Tool::Garten
+            | Tool::Wasser => unreachable!(),
             Tool::Bore => {
                 ui.label(bold("Baugrund", 19.));
                 ui.label("Tiefen in m unter Bestand. Angaben gelten nur am Bohrpunkt.");
@@ -775,6 +795,8 @@ impl Editor {
             .into_iter()
             .chain(self.hang_aenderungen())
             .chain(self.wege_aenderungen())
+            .chain(self.garten_aenderungen())
+            .chain(self.wasser_aenderungen())
             .chain(self.erdbau_aenderungen())
         {
             row(&name, a, b);
@@ -1033,6 +1055,7 @@ impl Editor {
                         ui.set_width(ui.available_width());
                         if self.review {
                             ui.label(bold("Änderungen prüfen", 18.));
+                            self.wasser_vergleichen();
                             self.review_changes(ui);
                         } else {
                             ui.add_enabled_ui(!self.discard, |ui| self.controls(ui));
@@ -1062,6 +1085,8 @@ impl Editor {
                             for (tool, name) in [
                                 (Tool::Hang, "Anschlüsse"),
                                 (Tool::Wege, "Wege & Zufahrt"),
+                                (Tool::Garten, "Freianlagen"),
+                                (Tool::Wasser, "Oberflächenwasser"),
                                 (Tool::Point, "Höhenpunkt"),
                                 (Tool::Edge, "Bruchkante"),
                                 (Tool::Contour, "Höhenlinie"),

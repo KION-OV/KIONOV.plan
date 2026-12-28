@@ -221,6 +221,11 @@ pub fn auskunft(daten: &[u8]) -> Result<Auskunft, String> {
         umfang,
     })
 }
+/// LIVE-02 · Lasteingaben des gesicherten Standes, nur lesend.
+pub(crate) fn lastansatz(daten: &[u8]) -> Result<Option<crate::lastansatz::Eingabe>, String> {
+    let (_, s) = lesen(daten)?;
+    Ok(s.system.lastansatz.map(|a| a.eingabe))
+}
 /// Vorschau des Abgleichs. Weder Stand noch Modell ändern sich.
 pub fn vergleichen(daten: &[u8], bild: &Abbild, stop: &AtomicBool) -> Result<Abgleich, String> {
     let (alt, s) = lesen(daten)?;

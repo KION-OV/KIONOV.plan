@@ -474,6 +474,9 @@ pub struct Book {
     pub office: crate::buero::Office,
     #[serde(default, skip_serializing_if = "crate::kosten::Costs::is_empty")]
     pub costs: crate::kosten::Costs,
+    // KOS-01: Ausgabe und Preisstand der Richtpreise.
+    #[serde(default, skip_serializing_if = "crate::richtpreise::Projektpreise::is_empty")]
+    pub(crate) richtpreise: crate::richtpreise::Projektpreise,
     #[serde(default, skip_serializing_if = "crate::gelaende::Site::is_empty")]
     pub site: crate::gelaende::Site,
     #[serde(default, skip_serializing_if = "crate::planbuch::Sheets::is_empty")]
@@ -531,6 +534,9 @@ pub struct Book {
     // BIM-15: Bekleidungsraster, Pfosten und Riegel vor Außenwänden.
     #[serde(default, skip_serializing_if = "crate::fassade::Fassaden::is_empty")]
     pub(crate) fassaden: crate::fassade::Fassaden,
+    // BIM-39: Raster der Glastrennwände.
+    #[serde(default, skip_serializing_if = "crate::glaswand::Glaswaende::is_empty")]
+    pub(crate) glaswaende: crate::glaswand::Glaswaende,
     // DET-01: offene Detailaufträge nach Modelländerungen.
     #[serde(default, skip_serializing_if = "crate::detailauftrag::Register::is_empty")]
     pub(crate) detailauftraege: crate::detailauftrag::Register,
@@ -576,6 +582,9 @@ pub struct Book {
     /// BIM-24: Dachfenster, Lichtkuppeln, Ausstiege und Durchdringungen.
     #[serde(default, skip_serializing_if = "crate::dacheinbau::Dacheinbauten::is_empty")]
     pub(crate) dacheinbauten: crate::dacheinbau::Dacheinbauten,
+    /// BIM-38: Vordächer und Wintergärten.
+    #[serde(default, skip_serializing_if = "crate::vorbau::Vorbauten::is_empty")]
+    pub(crate) vorbauten: crate::vorbau::Vorbauten,
     /// BIM-26: Anschlagpunkte, Seile, Geländer, Wartungswege und Schneefänge.
     #[serde(default, skip_serializing_if = "crate::dachsicherheit::Dachsicherheit::is_empty")]
     pub(crate) dachsicherheit: crate::dachsicherheit::Dachsicherheit,
@@ -586,12 +595,30 @@ pub struct Book {
     /// geführte Bereiche in `teilebenen`.
     #[serde(default, skip_serializing_if = "crate::erschliessung::Erschliessung::is_empty")]
     pub(crate) erschliessung: crate::erschliessung::Erschliessung,
+    /// BIM-33: Gebäudeachsen und die daran gebundenen Bauteile.
+    #[serde(default, skip_serializing_if = "crate::achsen::Achsraster::is_empty")]
+    pub(crate) achsen: crate::achsen::Achsraster,
+    /// BIM-35: Raum- und Geschosstypen mit ihren Vorkommen.
+    #[serde(default, skip_serializing_if = "crate::raumtypen::Raumtypen::is_empty")]
+    pub(crate) raumtypen: crate::raumtypen::Raumtypen,
+    /// BIM-42: Hallen und Tiefgaragen.
+    #[serde(default, skip_serializing_if = "crate::halle::Hallenbau::is_empty")]
+    pub(crate) hallenbau: crate::halle::Hallenbau,
+    /// BIM-32: Balkone, Loggien und Terrassen.
+    #[serde(default, skip_serializing_if = "crate::balkon::Balkone::is_empty")]
+    pub(crate) balkone: crate::balkon::Balkone,
+    /// LAND-10: Leitungen, Schächte und Ortungen im Außenbereich.
+    #[serde(default, skip_serializing_if = "crate::aussenleitungen::Aussenleitungen::is_empty")]
+    pub(crate) aussenleitungen: crate::aussenleitungen::Aussenleitungen,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
     // BRA-01: Brandabschnitte und Belege zum Feuerwiderstand.
     #[serde(default, skip_serializing_if = "crate::brandschutz::Brandschutz::is_empty")]
     pub(crate) brandschutz: crate::brandschutz::Brandschutz,
+    // BIM-34: Wohnungen und Nutzungseinheiten mit Rechenregel.
+    #[serde(default, skip_serializing_if = "crate::einheiten::Einheiten::is_empty")]
+    pub(crate) einheiten: crate::einheiten::Einheiten,
     // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
     #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
     pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
@@ -601,6 +628,9 @@ pub struct Book {
     // STR-13: Tragwerksstand der Bibliothek und Freigaben je Fach.
     #[serde(default, skip_serializing_if = "crate::tragwerksstand::Tragwerksstand::is_empty")]
     pub(crate) tragwerksstand: crate::tragwerksstand::Tragwerksstand,
+    /// BIM-40: Weitere Häuser des Projekts und die Gebäudefugen dazwischen.
+    #[serde(default, skip_serializing_if = "crate::hausgruppe::Hausgruppe::unbenutzt")]
+    pub(crate) hausgruppe: crate::hausgruppe::Hausgruppe,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -662,6 +692,7 @@ impl Book {
         self.feet.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.thresholds.retain(|id,_| all.get(id)==Some(&Kind::Door));
         self.oeffnungen.abgleichen(&all); // BIM-14
+        self.glaswaende.abgleichen(&all); // BIM-39
         self.freiraeume.abgleichen(&all); // DET-02
         self.anschlussdetails.abgleichen(&all); // DET-03
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
@@ -692,6 +723,7 @@ impl Book {
         if let Some(form) = self.volumes.forms.0.get(&b.wall) {
             out.volumes.forms.0.insert(b.wall, form.clone());
         }
+        out.glaswaende = self.glaswaende.auszug(b.wall); // BIM-39
         out
     }
     pub fn store(&mut self, b: &Basis, s: &Spec) {
@@ -851,6 +883,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.analysis.validate()?;
     book.office.validate()?;
     book.costs.validate()?;
+    book.richtpreise.pruefe()?; // KOS-01
     book.site.validate()?;
     book.sheets.validate()?;
     book.network.validate()?;
@@ -861,8 +894,14 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.oeffnungen.pruefe(doc, book)?; // BIM-14
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.erschliessung.pruefe(&book.teilebenen, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-16
+    book.achsen.pruefe()?; // BIM-33
+    book.raumtypen.pruefe()?; // BIM-35
+    book.hallenbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-42
+    book.balkone.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-32
+    book.aussenleitungen.pruefe()?; // LAND-10
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
+    book.glaswaende.pruefe(doc, book)?; // BIM-39
     book.detailauftraege.pruefe()?; // DET-01
     book.freiraeume.pruefe()?; // DET-02
     book.anschlussdetails.pruefe()?; // DET-03
@@ -877,13 +916,16 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.regenwasser.pruefe()?; // REG-01
     book.solar.pruefe()?; // BIM-22
     book.dacheinbauten.pruefe()?; // BIM-24
+    book.vorbauten.pruefe()?; // BIM-38
     book.dachsicherheit.pruefe()?; // BIM-26
     book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
+    book.einheiten.pruefe()?; // BIM-34
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
     book.tragwerksstand.pruefe()?; // STR-13
+    book.hausgruppe.pruefe()?; // BIM-40
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }
     book.volumes.footings.verify(doc, book)?;
     book.sketches.validate(book)?;

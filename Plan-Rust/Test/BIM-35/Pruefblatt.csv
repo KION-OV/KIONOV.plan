@@ -1,0 +1,32 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+Z1;Zimmer gesamt;12;Stk;0;3 * 4
+Z2;davon gespiegelt;4;Stk;0;2 + 2 + 0
+A1;Achslaenge Aussenwaende je Geschoss;48;m;0.0005;2 * (16 + 8)
+A2;Achslaenge Flurwand je Geschoss;16;m;0.0005;16
+A3;Achslaenge Trennwaende je Geschoss;18;m;0.0005;3 * 6
+A4;Achslaenge Badwaende je Geschoss;16;m;0.0005;4 * (2 + 2)
+A5;Achslaenge aller Waende je Geschoss;98;m;0.0005;48 + 16 + 18 + 16
+A6;Achslaenge der Waende in den Vorkommen;102;m;0.0005;3 * (18 + 16)
+R1;Zimmer in der Mitte;18.0475;m2;0.0005;3.80 * 5.75 - 1.95 * 1.95
+R2;Bad in der Mitte;3.4225;m2;0.0005;1.85 * 1.85
+R3;Endzimmer mit Bad an der Aussenwand;17.8575;m2;0.0005;3.75 * 5.75 - 1.90 * 1.95
+R4;Bad an der Aussenwand;3.33;m2;0.0005;1.80 * 1.85
+R5;Endzimmer mit Bad an der Trennwand;17.76;m2;0.0005;3.75 * 5.75 - 1.95 * 1.95
+R6;Zimmer und Baeder 1. und 2. Geschoss je;85.315;m2;0.0005;2 * (18.0475 + 3.4225) + 2 * (17.8575 + 3.33)
+R7;Zimmer und Baeder 3. Geschoss;85.31;m2;0.0005;2 * (18.0475 + 3.4225) + 17.8575 + 3.33 + 17.76 + 3.4225
+F1;Fensterflaeche vorher;23.52;m2;0.0005;12 * 1.40 * 1.40
+F2;Fensterflaeche nach der Aenderung am Typ;32.4;m2;0.0005;12 * 1.80 * 1.50
+T1;Tuerflaeche Zimmertueren vor der Abweichung;22.68;m2;0.0005;12 * 0.90 * 2.10
+T2;Tuerflaeche Zimmertueren mit breiterer Tuer;22.911;m2;0.0005;11 * 0.90 * 2.10 + 1.01 * 2.10
+T3;Tuerflaeche Badtueren;19.2;m2;0.0005;12 * 0.80 * 2.00
+F3;Breite der Fenster nach der Aenderung;1.8;m;0.0005;1.80
+F4;Bruestung der Fenster nach der Aenderung;0.8;m;0.0005;0.80
+T4;Breite der abweichenden Tuer;1.01;m;0.0005;1.01
+V1;Zimmer ohne Abweichung nach der Aenderung;11;Stk;0;12 - 1
+V2;Zimmer mit Abweichung nach der Aenderung;1;Stk;0;1
+S1;Schritte im Verlauf fuer die Aenderung am Typ;1;Stk;0;1
+G1;Regelgeschoss Achslaenge Waende je Geschoss;98;m;0.0005;48 + 16 + 18 + 16
+G2;Regelgeschoss Oeffnungen je Geschoss;12;Stk;0;4 * 3
+G3;Zimmer nach zwei weiteren Geschossen;12;Stk;0;3 * 4
+D1;Gedrehtes Zimmer Mitte Fenster x;30;m;0.0005;30 - 0 bei 90 Grad gilt x = 30 - y mit y = 0 am Fenster
+D2;Gedrehtes Zimmer Mitte Fenster y;2;m;0.0005;0 + 2 bei 90 Grad gilt y = x mit x = 2 am Fenster

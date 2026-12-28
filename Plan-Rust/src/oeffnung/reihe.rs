@@ -327,7 +327,7 @@ fn auszug(p: &Plan) -> R<Value> {
     Ok(json!({
         "geschoss": p.book.level_name(p.book.index()),
         "waende": liste(waende, 2300),
-        "bauarten": liste(arten, 1400),
+        "bauarten": liste(arten, 2000),
     }))
 }
 

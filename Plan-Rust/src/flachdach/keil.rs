@@ -158,6 +158,8 @@ fn aussenrand(f: &[Flaeche]) -> Vec<(usize, Pt, Pt)> {
 }
 
 impl Keil {
+    /// Ohne Abzug der Dacheinbauten, siehe [`luecken::Netto`].
+    #[cfg(test)]
     pub fn mittlere(&self) -> f64 {
         self.volumen / self.grund
     }

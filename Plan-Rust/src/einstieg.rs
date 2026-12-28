@@ -270,6 +270,8 @@ pub(crate) enum Action {
     /// EUR-03 · Regelprofile und eingefrorene Regelstände.
     Regeln,
     Costs,
+    /// KOS-01 · Südtiroler Richtpreisverzeichnis.
+    Richtpreise,
     Impact,
     /// KI-09 · Offene Lücken im Bestand nach Dringlichkeit.
     Bestandsluecken,
@@ -292,6 +294,8 @@ pub(crate) enum Action {
     Schmutzwasser, // SAN-04
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
+    Kennzahlen, // LIVE-01
+    Entscheidungen, // LIVE-04
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
@@ -300,8 +304,14 @@ pub(crate) enum Action {
     Flachdach, // BIM-25
     Solaranlage, // BIM-22
     Dacheinbauten, // BIM-24
+    Vorbauten, // BIM-38
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
+    Raumtypen, // BIM-35
+    Haeuser, // BIM-40
+    Hallenbau, // BIM-42
+    Balkone, // BIM-32
+    Aussenleitungen, // LAND-10
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -322,6 +332,8 @@ pub(crate) enum Action {
     Phases,
     /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
     FireSections,
+    /// BIM-34 · Wohnungen und Nutzungseinheiten mit laufenden Flächen.
+    Units,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -446,6 +458,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Luftraum, Rücksprung oder Halbebene (Split-Level) im Grundriss"
     ),
+    // BIM-33
+    cmd!(
+        Action::Palette(crate::rahmen::Werkzeug::Achsen),
+        "Achsraster zeichnen",
+        "I",
+        "rect",
+        "Gebäudeachsen 1, 2, 3 und A, B, C, Zwischenachsen und Teilraster, Bauteile an Achsen binden"
+    ),
     cmd!(
         Action::Palette(crate::rahmen::Werkzeug::Stuetze),
         "Stütze oder Träger setzen",
@@ -568,10 +588,17 @@ const ACTIONS: &[Cmd<'static>] = &[
     ),
     cmd!(
         Action::Costs,
-        "Mengen und Kosten",
+        "Baukosten",
         "",
         "rect",
-        "Wandmaterial, Öffnungen und Rückbau mit Projektpreisen bewerten"
+        "Mengen und Kosten des ganzen Gebäudes, Preise zuordnen und Kostentreiber finden"
+    ),
+    cmd!(
+        Action::Richtpreise,
+        "Richtpreise",
+        "",
+        "rect",
+        "Südtiroler Richtpreisverzeichnis durchsuchen und für das Projekt festlegen"
     ),
     cmd!(
         Action::Bridges,
@@ -694,6 +721,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Gewähltes Bauteil im Tragwerk öffnen"
     ),
     cmd!(
+        Action::Kennzahlen,
+        "Kennzahlen ein- oder ausblenden",
+        "",
+        "dim",
+        "Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen mitrechnen"
+    ),
+    cmd!(
+        Action::Entscheidungen,
+        "Entscheidungen und Varianten vergleichen",
+        "",
+        "dim",
+        "Wirkung auf Kosten, Statik, Energie und Raumluft ansehen"
+    ),
+    cmd!(
         Action::Tragwerkslauf,
         "Tragwerk · Probelauf",
         "",
@@ -765,12 +806,28 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
     ),
+    // BIM-38
+    cmd!(
+        Action::Vorbauten,
+        "Vordächer und Wintergärten",
+        "",
+        "rect",
+        "Vordach oder Wintergarten an einer Wand mit Glasdach, Sprossen, Gefälle, Entwässerung und Raum"
+    ),
     cmd!(
         Action::Dachsicherheit,
         "Dachsicherheit",
         "",
         "rect",
         "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
+    ),
+    // BIM-32
+    cmd!(
+        Action::Balkone,
+        "Balkone, Loggien und Terrassen",
+        "",
+        "rect",
+        "Platte mit Gefälle, Abdichtung, Belag, Geländer, Entwässerung und Angaben für das Tragwerk"
     ),
     // BIM-16
     cmd!(
@@ -779,6 +836,38 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Rampen, Schächte und Aufzüge mit Deckenöffnungen, erreichbare Ebenen vom Keller bis zum Dach"
+    ),
+    // BIM-35
+    cmd!(
+        Action::Raumtypen,
+        "Raum- und Geschosstypen",
+        "",
+        "rect",
+        "Hotelzimmer, Bad, Wohnung oder Regelgeschoss als Typ mehrfach einsetzen, auch gespiegelt und gedreht"
+    ),
+    // BIM-40
+    cmd!(
+        Action::Haeuser,
+        "Häuser und Gebäudefugen",
+        "",
+        "rect",
+        "Mehrere Häuser im Projekt: Reihenhaus, Doppelhaus, Lage, Drehung, Höhe und Haustrennwände"
+    ),
+    // BIM-42
+    cmd!(
+        Action::Hallenbau,
+        "Hallen und Tiefgaragen",
+        "",
+        "rect",
+        "Hallenrahmen, Sandwichpaneele, Trapezblech, Fertigteile, Stückliste, Stellplätze, Fahrgassen und lichte Höhe"
+    ),
+    // LAND-10
+    cmd!(
+        Action::Aussenleitungen,
+        "Leitungen & Hausanschlüsse",
+        "",
+        "rect",
+        "Bestandsleitungen, Hausanschlüsse, Schächte und Ortung mit Überdeckung, Baugrube und Stützmauer"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -905,6 +994,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
+    ),
+    cmd!(
+        Action::Units,
+        "Nutzungseinheiten und Flächen",
+        "",
+        "rect",
+        "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
     ),
     cmd!(
         Action::References,
@@ -1313,6 +1409,7 @@ impl Plan {
             Action::Office => self.open_office(),
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
+            Action::Richtpreise => self.open_richtpreise(), // KOS-01
             Action::Impact => self.open_impact(),
             Action::Bestandsluecken => self.bestandsluecken_oeffnen(None),
             Action::Checks => self.open_checks(None),
@@ -1341,6 +1438,8 @@ impl Plan {
                 self.tragwerk_oeffnen(); // STR-12
             }
             Action::TragwerkZeigen => self.tragwerk_zeigen(), // STR-12
+            Action::Kennzahlen => self.kennzahlen_umschalten(), // LIVE-01
+            Action::Entscheidungen => self.entscheidungen_oeffnen(), // LIVE-04
             Action::Tragwerkslauf => {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);
@@ -1363,8 +1462,14 @@ impl Plan {
             Action::Flachdach => self.flachdach_oeffnen(None), // BIM-25
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
+            Action::Vorbauten => self.vorbau_oeffnen(None), // BIM-38
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
+            Action::Haeuser => self.hausgruppe_oeffnen(), // BIM-40
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
+            Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
+            Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
+            Action::Balkone => self.balkone_oeffnen(crate::balkon::Einstieg::Uebersicht), // BIM-32
+            Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
@@ -1388,6 +1493,7 @@ impl Plan {
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
+            Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),

@@ -9,7 +9,7 @@ const RASTER: f64 = 0.05;
 
 /// Zahl mit Komma. Ein Punkt wird abgelehnt, weil „1.200“ sonst als 1,2
 /// gelesen würde.
-fn zahl_lesen(t: &str, name: &str) -> R<f64> {
+pub(crate) fn zahl_lesen(t: &str, name: &str) -> R<f64> {
     let t = t.trim();
     if t.is_empty() {
         return Err(format!("{name} eingeben."));
@@ -19,17 +19,17 @@ fn zahl_lesen(t: &str, name: &str) -> R<f64> {
         .ok_or_else(|| format!("{name} als Zahl mit Komma eingeben, ohne Tausenderpunkt."))
 }
 /// Kürzeste Schreibweise, mindestens zwei Nachkommastellen.
-fn komma(v: f64) -> String {
+pub(crate) fn komma(v: f64) -> String {
     let kurz = zahl(v, 6);
     let kurz = kurz.trim_end_matches('0');
     let stellen = kurz.split(',').nth(1).map_or(0, str::len).max(2);
     zahl(v, stellen)
 }
-fn punkte_text(p: &[Pt]) -> String {
+pub(crate) fn punkte_text(p: &[Pt]) -> String {
     p.iter().map(|p| format!("{}; {}", komma(p.x), komma(p.y))).collect::<Vec<_>>().join("\n")
 }
 /// Ein Punkt je Zeile, x und y durch Strichpunkt getrennt.
-fn punkte_lesen(t: &str) -> R<Vec<Pt>> {
+pub(crate) fn punkte_lesen(t: &str) -> R<Vec<Pt>> {
     t.lines()
         .filter(|z| !z.trim().is_empty())
         .enumerate()
@@ -40,7 +40,7 @@ fn punkte_lesen(t: &str) -> R<Vec<Pt>> {
         })
         .collect()
 }
-fn raster(p: Pt) -> Pt {
+pub(crate) fn raster(p: Pt) -> Pt {
     let r = |v: f64| ((v / RASTER).round() * RASTER * 1e3).round() / 1e3;
     Pt::new(r(p.x), r(p.y))
 }
@@ -124,6 +124,8 @@ struct Schachtform {
     /// Kabinenbreite, Kabinentiefe, Türbreite, Türhöhe, Grube, Kopf, freie
     /// Fläche.
     zahlen: [String; 7],
+    /// Dicke von Grubensohle und Grubenwänden, leer ist offen.
+    grubenbau: [String; 2],
     tuerseite: usize,
     /// Zwischengeschosse ohne Halt.
     ohne: Vec<usize>,
@@ -135,6 +137,9 @@ impl Schachtform {
             return Err("Zwei gegenüberliegende Ecken im Grundriss anklicken oder die lichte Kontur eintragen.".into());
         }
         let [b, t, tb, th, g, k, v] = &self.zahlen;
+        let wahlweise = |t: &str, name: &str| {
+            if t.trim().is_empty() { Ok(None) } else { zahl_lesen(t, name).map(Some) }
+        };
         let aufzug = if self.aufzug {
             Some(Aufzug {
                 kabine_breite: zahl_lesen(b, "Kabinenbreite")?,
@@ -144,6 +149,8 @@ impl Schachtform {
                 tuer_hoehe: zahl_lesen(th, "Türhöhe")?,
                 halte: (self.von..=self.bis).filter(|i| self.haelt(*i)).collect(),
                 grube: zahl_lesen(g, "Schachtgrube")?,
+                sohle: wahlweise(&self.grubenbau[0], "Dicke der Grubensohle")?,
+                grubenwand: wahlweise(&self.grubenbau[1], "Dicke der Grubenwände")?,
                 kopf: zahl_lesen(k, "Schachtkopf")?,
                 vorplatz: zahl_lesen(v, "Freie Fläche vor der Tür")?,
             })
@@ -266,6 +273,9 @@ impl Formular {
                     zahlen: x.map_or(leer.zahlen.clone(), |x| {
                         [x.kabine_breite, x.kabine_tiefe, x.tuer_breite, x.tuer_hoehe, x.grube, x.kopf, x.vorplatz]
                             .map(komma)
+                    }),
+                    grubenbau: x.map_or(Default::default(), |x| {
+                        [x.sohle, x.grubenwand].map(|d| d.map_or(String::new(), komma))
                     }),
                     tuerseite: x.map_or(0, |x| x.tuerseite),
                     ohne: x.map_or_else(Vec::new, |x| (a.von..=a.bis).filter(|i| !x.halte.contains(i)).collect()),
@@ -394,12 +404,12 @@ pub(super) fn zeigen(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor) -> Option<
     tat
 }
 
-fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
+pub(crate) fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
     let l = ui.label(bold(name, 13.));
     ui.add(TextEdit::singleline(wert).hint_text(hinweis).desired_width(300.)).labelled_by(l.id);
 }
 /// Zwei kurze Zahlenfelder nebeneinander.
-fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
+pub(crate) fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
     ui.horizontal(|ui| {
         for (name, wert) in [a, b] {
             ui.vertical(|ui| {
@@ -410,14 +420,14 @@ fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
         }
     });
 }
-fn abschnitt(ui: &mut Ui, text: &str) {
+pub(crate) fn abschnitt(ui: &mut Ui, text: &str) {
     ui.add_space(10.);
     ui.label(bold(text, 15.));
 }
 fn vorschlag(ui: &mut Ui) {
     ui.label(txt("Startwerte sind Vorschläge zum Weiterarbeiten, keine Normwerte.").color(SUB));
 }
-fn geschosswahl(ui: &mut Ui, b: &Book, id: &str, name: &str, wert: &mut usize, bereich: std::ops::Range<usize>) {
+pub(crate) fn geschosswahl(ui: &mut Ui, b: &Book, id: &str, name: &str, wert: &mut usize, bereich: std::ops::Range<usize>) {
     ui.label(bold(name, 13.));
     ComboBox::from_id_salt(id).selected_text(befund::geschoss(b, *wert)).width(300.).show_ui(ui, |ui| {
         for i in bereich {
@@ -428,7 +438,7 @@ fn geschosswahl(ui: &mut Ui, b: &Book, id: &str, name: &str, wert: &mut usize, b
 fn anzahl(b: &Book) -> usize {
     b.house.as_ref().map_or(1, |h| h.levels.len())
 }
-fn punktefeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
+pub(crate) fn punktefeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
     let l = ui.label(bold(name, 13.));
     ui.add(TextEdit::multiline(wert).hint_text(hinweis).desired_rows(3).desired_width(300.)).labelled_by(l.id);
 }
@@ -536,6 +546,9 @@ fn schachtfelder(ui: &mut Ui, b: &Book, f: &mut Schachtform) {
     let [.., grube, kopf, _] = &mut f.zahlen;
     paar(ui, ("Schachtgrube in m", grube), ("Schachtkopf in m", kopf));
     ui.label(txt("Grube unter dem untersten, Kopf über dem Fußboden des obersten Halts, nach Angabe des Herstellers."));
+    let [sohle, wand] = &mut f.grubenbau;
+    paar(ui, ("Grubensohle in m", sohle), ("Grubenwände in m", wand));
+    ui.label(txt("Die Grube schneidet die Bodenplatte aus. Leere Felder bleiben offen, leere Grubenwände folgen der Wanddicke."));
 }
 
 /// Kontur für die Seitennamen, in der Reihenfolge des Textfelds.

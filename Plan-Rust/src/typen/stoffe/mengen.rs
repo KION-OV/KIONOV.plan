@@ -35,7 +35,7 @@ impl Body {
                 Lage::Kern => b.layers[2] += v,
                 Lage::Innen => b.layers[3] += v,
                 Lage::Sturz => b.lintel += v,
-                Lage::Massiv => return None,
+                Lage::Massiv | Lage::Glas | Lage::Profil => return None,
                 Lage::Randbeton | Lage::Randfuss | Lage::Randholz | Lage::Randputz | Lage::Randdaemmung => {}
             }
         }

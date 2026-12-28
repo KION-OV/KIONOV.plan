@@ -1,0 +1,202 @@
+//! Eingaben des Überschlags. Projektangaben gehen vor, jede Startannahme
+//! steht mit ihrer Herkunft in der Liste.
+use super::{projektlasten, Modellstand};
+use crate::{
+    detail::{material::System, Spec},
+    kern::{Item, Kind},
+    platte::{balken::Balkenlage, boden::Foot},
+    tragangaben,
+};
+use std::collections::BTreeMap;
+use tragwerk::{
+    ueberschlag::{self, Vorgaben},
+    Angabe,
+};
+
+/// Ab dieser Dicke der Tragschicht in m gilt eine Wand ohne Angabe als tragend.
+const AB_MAUERWERK: f64 = 0.15;
+const AB_BETON: f64 = 0.12;
+const AB_HOLZ: f64 = 0.08;
+/// Wichten in kN/m³ für den Überschlag.
+const PUTZ: f64 = 20.;
+const DAEMMUNG: f64 = 1.;
+const ESTRICH: f64 = 22.;
+const BELAG: f64 = 22.;
+const HOLZ: f64 = 5.;
+/// Gilt, solange im Raumbuch keine zuordenbare Nutzung steht.
+const ERSATZ: &str = "A2";
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Eingaben {
+    pub vorgaben: Vorgaben,
+    pub annahmen: Vec<String>,
+    pub offen: Vec<String>,
+    /// Kennung der Wand zu Geschoss und Objektnummer.
+    pub orte: BTreeMap<String, (usize, u32)>,
+    /// Wände, deren Tragfunktion nur aus der Dicke folgt.
+    pub vermutet: usize,
+}
+
+fn wichte(s: System) -> f64 {
+    match s {
+        System::Masonry => 18.,
+        System::Reinforced | System::TimberComposite => ueberschlag::WICHTE_BETON,
+        System::Clt => HOLZ,
+        // Doppelt beplankte Ständerwand, auf die Tragschicht bezogen.
+        System::SteelFrame => 5.,
+    }
+}
+/// Vermutung ohne Angabe im Projekt. `kern` in m.
+fn vermutlich_tragend(s: System, kern: f64) -> bool {
+    let ab = match s {
+        System::Masonry => AB_MAUERWERK,
+        System::Reinforced | System::TimberComposite => AB_BETON,
+        System::Clt => AB_HOLZ,
+        System::SteelFrame => return false,
+    };
+    kern >= ab - 1e-9
+}
+fn wandgewicht(s: &Spec, dicke: f64) -> f64 {
+    let m = |x: f32| f64::from(x) / 1000.;
+    let g = wichte(s.material()) * m(s.core) + PUTZ * m(s.inside + s.outside) + DAEMMUNG * m(s.insulation);
+    // Ohne eigenen Aufbau kann die gezeichnete Wand dünner sein.
+    g * (dicke / m(s.total()).max(1e-3)).min(1.)
+}
+fn balkenlage(b: &Balkenlage) -> (f64, f64) {
+    let g = HOLZ * (b.breite * b.hoehe / b.abstand + b.beplankung)
+        + DAEMMUNG * b.fuellung * (1. - b.breite / b.abstand)
+        + HOLZ * b.untersicht;
+    (b.richtung.to_radians(), g)
+}
+
+pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
+    let (doc, book) = (&m.doc, &m.book);
+    let mut e = Eingaben::default();
+    let v = &mut e.vorgaben;
+    v.ersatz = ERSATZ.into();
+    let projekt: Vec<_> = crate::agent::tragwerk::vorgaben(doc, book)
+        .into_iter()
+        .filter(|v| v.gilt)
+        .collect();
+    let zu = |key: &str| {
+        projekt
+            .iter()
+            .filter(|v| v.bauteil == key)
+            .map(|v| &v.angabe)
+            .collect::<Vec<_>>()
+    };
+
+    // Wände
+    let mut wand = |ix: usize, w: &Item| {
+        let key = tragangaben::wand(book, w.id);
+        let eigen = book.walls.get(&w.id);
+        let muster;
+        let spec = match eigen {
+            Some(s) => s,
+            None => {
+                muster = Spec::for_wall(w.thick as f32 * 1000.);
+                &muster
+            }
+        };
+        let angabe = book.tragangaben.zu(&key).map(|a| a.tragend).or_else(|| {
+            zu(&key).into_iter().find_map(|a| match a {
+                Angabe::Tragfunktion(t) => Some(*t),
+                _ => None,
+            })
+        });
+        let geplant = book.feet.get(&w.id) == Some(&Foot::Tragabsicht);
+        let tragend = angabe.unwrap_or_else(|| {
+            geplant || {
+                e.vermutet += 1;
+                let kern = eigen.map_or(w.thick, |s| f64::from(s.core) / 1000.);
+                vermutlich_tragend(spec.material(), kern)
+            }
+        });
+        if tragend {
+            v.tragend.insert(key.clone());
+        }
+        v.wandgewicht.insert(key.clone(), wandgewicht(spec, w.thick));
+        e.orte.insert(key, (ix, w.id));
+    };
+    let ebenen = book.house.as_ref().map_or(1, |h| h.levels.len());
+    for ix in 0..ebenen {
+        let d = book.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
+        for w in d.items.iter().filter(|w| w.kind == Kind::Wall) {
+            wand(ix, w);
+        }
+    }
+
+    // Decken
+    let mut aufbau_angenommen = false;
+    if let Some(h) = &book.house {
+        let platten = h
+            .levels
+            .iter()
+            .enumerate()
+            .skip(1)
+            .map(|(i, l)| (book.identity.key(&format!("slab/{i}")), &l.plate))
+            .chain(std::iter::once((book.identity.key("roof-slab"), &h.roof)));
+        for (key, p) in platten {
+            let schichten = BELAG * p.top + ESTRICH * p.screed + DAEMMUNG * (p.finish - p.top - p.screed).max(0.);
+            v.aufbau.insert(key.clone(), schichten);
+            let mut aus_projekt = false;
+            for a in zu(&key) {
+                match a {
+                    Angabe::Auflast(g) => {
+                        v.aufbau.insert(key.clone(), *g);
+                        aus_projekt = true;
+                    }
+                    Angabe::Nutzungskategorie(k) if ueberschlag::kategorielast(k.trim()).is_some() => {
+                        v.kategorie.insert(key.clone(), k.trim().into());
+                    }
+                    Angabe::Nutzungskategorie(k) => e.offen.push(format!(
+                        "Nutzungskategorie „{k}“ steht nicht im Lastkatalog. Es gilt die Nutzung der Räume."
+                    )),
+                    Angabe::Material(b) if p.holz.is_none() && !b.starts_with("C25/30") => e.offen.push(format!(
+                        "Der Überschlag rechnet mit C25/30. Im Projekt steht {b}."
+                    )),
+                    _ => {}
+                }
+            }
+            aufbau_angenommen |= !aus_projekt && schichten > 0.;
+            if let Some(b) = &p.holz {
+                v.balken.insert(key, balkenlage(b));
+            }
+        }
+    }
+    match projektlasten(m) {
+        Ok(l) => v.lasten = l,
+        Err(_) => e
+            .offen
+            .push("Der gespeicherte Tragwerksstand ist nicht lesbar. Schnee und eigene Nutzlasten fehlen deshalb.".into()),
+    }
+
+    let a = &mut e.annahmen;
+    if e.vermutet > 0 {
+        a.push(format!(
+            "{} ohne Angabe im Projekt: Mauerwerk gilt ab 15 cm Tragschicht als tragend, Stahlbeton ab 12 cm, Brettsperrholz ab 8 cm, Ständerwände nie · Startannahme",
+            if e.vermutet == 1 { "1 Wand".into() } else { format!("{} Wände", e.vermutet) }
+        ));
+    }
+    a.push(format!("{} · {}", ueberschlag::BETON, ueberschlag::BETONNORM));
+    a.push("Eigengewicht: Stahlbeton 25 kN/m³ · DIN EN 1991-1-1 Anhang A".into());
+    a.push(
+        "Eigengewicht der Wände aus ihren Schichten: Mauerwerk 18, Brettsperrholz 5, Putz 20, Dämmung 1 kN/m³, Öffnungen nicht abgezogen · Annahme ohne Beleg"
+            .into(),
+    );
+    if aufbau_angenommen {
+        a.push("Bodenaufbau aus seinen Schichten: Belag und Estrich 22, Dämmung 1 kN/m³ · Annahme ohne Beleg".into());
+    }
+    for (name, (code, q)) in &v.lasten.nutzung {
+        a.push(format!("Nutzlast für „{name}“: {code}, {} kN/m² · aus dem Projekt", super::meldungen::zahl(*q, 1)));
+    }
+    a.push(format!(
+        "Nutzlast aus der Raumnutzung, ohne passende Angabe {ERSATZ} für Wohnen mit {} kN/m² · DIN EN 1991-1-1/NA:2010-12 Tab. 6.1DE",
+        super::meldungen::zahl(ueberschlag::kategorielast(ERSATZ).unwrap_or_default(), 1)
+    ));
+    if let Some((s, beleg)) = &v.lasten.schnee {
+        a.push(format!("Schnee {} kN/m² auf flachem Dach · {beleg}", super::meldungen::zahl(*s, 2)));
+    }
+    a.push("Decken liegen frei drehbar auf Wänden und Trägern. Träger gelten als starr. Die Nutzlast steht überall gleichzeitig. · Startannahme".into());
+    e
+}
