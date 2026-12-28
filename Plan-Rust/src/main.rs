@@ -127,6 +127,7 @@ mod solar; // BIM-22
 mod dacheinbau; // BIM-24
 mod dachsicherheit; // BIM-26
 mod erschliessung; // BIM-16
+mod aussenleitungen; // LAND-10
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

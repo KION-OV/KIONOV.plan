@@ -365,7 +365,7 @@ impl Plan {
             || self.bestandsluecken.open // KI-09
         {
             "aufmass"
-        } else if self.site.open || self.grading.open || self.survey_frame.open {
+        } else if self.site.open || self.grading.open || self.survey_frame.open || self.aussenleitungen.open {
             "standort"
         } else if self.phases.open {
             "umbau"

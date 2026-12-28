@@ -15,6 +15,7 @@ mod erdtest;
 pub(crate) mod fachauftrag;
 mod grube;
 pub(crate) mod hang; // LAND-05
+pub(crate) mod koordination; // LAND-10
 mod nachweis;
 mod netz;
 #[cfg(test)]

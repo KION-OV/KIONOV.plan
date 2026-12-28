@@ -193,6 +193,10 @@ impl Plan {
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
                 self.run_entry_action(Action::Erschliessung);
             }
+            // LAND-10
+            if zeile(ui, "Leitungen & Hausanschlüsse …", "", self.aussenleitungen.open, false) && frei {
+                self.run_entry_action(Action::Aussenleitungen);
+            }
         }
     }
 }

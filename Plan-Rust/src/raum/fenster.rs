@@ -132,6 +132,7 @@ impl Source {
             },
             teilebenen: b.teilebenen.clone(),
             erschliessung: b.erschliessung.clone(), // BIM-16
+            aussenleitungen: b.aussenleitungen.clone(), // LAND-10
             ..Book::default()
         };
         Self {
@@ -190,6 +191,7 @@ impl Source {
             && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre
             && self.book.teilebenen == p.book.teilebenen
             && self.book.erschliessung == p.book.erschliessung // BIM-16
+            && self.book.aussenleitungen == p.book.aussenleitungen // LAND-10
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

@@ -14,6 +14,7 @@ use std::fmt::Write;
 mod giebel; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
+mod aussenleitungen; // LAND-10
 mod profilkoerper;
 mod solar; // BIM-22
 mod tragwerk;
@@ -1520,6 +1521,10 @@ impl File {
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
+        // LAND-10: Der Außenbereich gehört einmal zum untersten Geschoss.
+        if i == 0 {
+            self.aussenleitungen(level, d, book, z, &mut contained);
+        }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);

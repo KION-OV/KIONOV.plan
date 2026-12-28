@@ -956,6 +956,11 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.9);
     }
+    // LAND-10: Rohre und Schächte im Außenbereich.
+    for (q, farbe) in crate::aussenleitungen::schnitt(doc, book, p.a, p.b) {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [v.x(x), v.y(z)]).collect();
+        b.poly(&q, farbe, INK, 0.7);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
@@ -1676,6 +1681,11 @@ fn stack(
         lower = lower.min(unten);
         peak = peak.max(oben);
     }
+    // LAND-10: Leitungen unter dem Haus brauchen ebenfalls Platz.
+    let aussenleitungen = crate::aussenleitungen::schnitt(doc, book, p.a, p.b);
+    if let Some((unten, oben)) = crate::aussenleitungen::spanne(&aussenleitungen) {
+        (lower, peak) = (lower.min(unten), peak.max(oben));
+    }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1951,6 +1961,11 @@ fn stack(
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in &erschliessung {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
+    // LAND-10: Rohre und Schächte im Außenbereich.
+    for (q, farbe) in &aussenleitungen {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
     }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
