@@ -541,20 +541,56 @@ fn contains(poly: &[Pos2], p: Pos2) -> bool {
     inside
 }
 
+/// Freie Stelle für ein Schild ganz im Polygon, möglichst nah an der Mitte.
+pub(crate) fn platz(poly: &[Pos2], mid: Pos2, size: Vec2, avoid: &[Rect]) -> Option<Pos2> {
+    let mut r = Rect::NOTHING;
+    for &p in poly {
+        r.extend_with(p);
+    }
+    let inset = r.shrink2(size * 0.5 + Vec2::splat(0.55));
+    if !inset.is_positive() {
+        return None;
+    }
+    let fits = |c: Pos2| {
+        let box_ = Rect::from_center_size(c, size).expand(0.50);
+        [
+            box_.left_top(),
+            box_.left_bottom(),
+            box_.right_top(),
+            box_.right_bottom(),
+            c,
+        ]
+        .into_iter()
+        .all(|p| contains(poly, p))
+            && !avoid.iter().any(|a| a.intersects(box_))
+            && !poly.iter().any(|&p| box_.contains(p))
+    };
+    let mut candidates = vec![mid];
+    for j in 0..=12 {
+        for i in 0..=12 {
+            candidates.push(
+                inset.min
+                    + vec2(
+                        inset.width() * i as f32 / 12.,
+                        inset.height() * j as f32 / 12.,
+                    ),
+            );
+        }
+    }
+    candidates.sort_by(|p, q| p.distance_sq(mid).total_cmp(&q.distance_sq(mid)));
+    candidates.into_iter().find(|&c| fits(c))
+}
+
 fn room_tags(
     d: &mut Drawing,
     m: &Meta,
     v: &View,
     rooms: &[raeume::Raum],
     stamps: &[crate::raumdaten::Stamp],
-    mut avoid: Vec<Rect>,
+    avoid: &mut Vec<Rect>,
 ) {
     for (stamp, room) in stamps.iter().zip(rooms) {
         let poly = room.punkte.iter().map(|&p| v.at(p)).collect::<Vec<_>>();
-        let mut r = Rect::NOTHING;
-        for &p in &poly {
-            r.extend_with(p);
-        }
         let mid = v.at(room.mitte);
         let area = format!(
             "{} m²{}",
@@ -578,38 +614,7 @@ fn room_tags(
             } else {
                 vec2(width(&area, 2.95, true).max(nw) + 2.5, 8.2)
             };
-            let inset = r.shrink2(size * 0.5 + Vec2::splat(0.55));
-            if !inset.is_positive() {
-                continue;
-            }
-            let fits = |c: Pos2| {
-                let box_ = Rect::from_center_size(c, size).expand(0.50);
-                [
-                    box_.left_top(),
-                    box_.left_bottom(),
-                    box_.right_top(),
-                    box_.right_bottom(),
-                    c,
-                ]
-                .into_iter()
-                .all(|p| contains(&poly, p))
-                    && !avoid.iter().any(|a| a.intersects(box_))
-                    && !poly.iter().any(|&p| box_.contains(p))
-            };
-            let mut candidates = vec![mid];
-            for j in 0..=12 {
-                for i in 0..=12 {
-                    candidates.push(
-                        inset.min
-                            + vec2(
-                                inset.width() * i as f32 / 12.,
-                                inset.height() * j as f32 / 12.,
-                            ),
-                    );
-                }
-            }
-            candidates.sort_by(|p, q| p.distance_sq(mid).total_cmp(&q.distance_sq(mid)));
-            if let Some(c) = candidates.into_iter().find(|&c| fits(c)) {
+            if let Some(c) = platz(&poly, mid, size, avoid) {
                 avoid.push(Rect::from_center_size(c, size));
                 d.text(
                     c.x,
@@ -1007,6 +1012,10 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
         mm: 1000. / m.scale as f32,
     };
     let mut d = Drawing::default();
+    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
+    if let Some(e) = &einheiten {
+        e.flaechen(&mut d, |p| v.at(p));
+    }
     let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
     blocked.extend(hallen);
@@ -1039,7 +1048,12 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
-    room_tags(&mut d, m, &v, &rooms, &stamps, blocked);
+    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked);
+    if let Some(e) = &einheiten {
+        let fehlt = e.namen(&mut d, |p| v.at(p), &mut blocked);
+        let r = d.bounds();
+        d.field(r.left(), r.bottom() + 4., &e.hinweis(&fehlt), 2.7, r.width(), false);
+    }
     // CAD-14: Texte und Beschriftungen in Papier-mm.
     crate::text::zeichnen::ausgabe(&mut d, doc, book, ix, |p| v.at(p));
     Ok(d)
@@ -1072,6 +1086,10 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
             poly.push(v.at(first));
             d.path(poly, SUB, 0.2);
         }
+    }
+    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
+    if let Some(e) = &einheiten {
+        e.flaechen(&mut d, |p| v.at(p));
     }
     let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
@@ -1110,8 +1128,13 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
-    room_tags(&mut d, m, &v, &rooms, &stamps, blocked);
+    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked);
+    let fehlt = einheiten.as_ref().map(|e| e.namen(&mut d, |p| v.at(p), &mut blocked));
     d.translate(window.center() - extent.center());
+    if let (Some(e), Some(fehlt)) = (&einheiten, fehlt) {
+        // Zwischen Zeichnung und Maßstabsleiste.
+        d.field(20., h - 25.6, &e.hinweis(&fehlt), 2.7, rail - 30., false);
+    }
     let mut page = Page { w, h, d };
     title_block(&mut page, book, m, ix, &rooms, rail)?;
     Ok(page)

@@ -57,7 +57,9 @@ pub(super) fn hauptraeume(s: &Ergebnis, ebene: usize) -> BTreeMap<u32, &str> {
 impl Plan {
     pub(crate) fn einheiten_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         let angaben = &self.book.einheiten;
-        if angaben.verborgen || (angaben.liste.is_empty() && !self.einheiten.fenster) {
+        // Beim Wählen im Plan sieht man immer, was schon zugeordnet ist.
+        let ausgeblendet = angaben.verborgen && self.einheiten.wahl_fuer().is_none();
+        if ausgeblendet || (angaben.liste.is_empty() && !self.einheiten.fenster) {
             return;
         }
         let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
@@ -88,7 +90,7 @@ impl Plan {
                 // Unter dem Raumstempel, damit Name und Fläche lesbar bleiben.
                 marke(p, map(r.mitte) + vec2(0., 30.), &text, ton(id));
             }
-            if self.einheiten.zeiger.as_deref() == Some(r.key.as_str()) {
+            if self.einheiten.hervorgehoben(&r.key) {
                 rand(&r.punkte, TEAL, 3.);
             }
         }
@@ -100,7 +102,7 @@ impl Plan {
                     if f.einheit.is_some() {
                         fuellung(p, &ring, farbe.gamma_multiply(0.12), &map);
                     }
-                    if self.einheiten.zeiger.as_deref() == Some(f.key.as_str()) {
+                    if self.einheiten.hervorgehoben(&f.key) {
                         rand(&ring, TEAL, 3.);
                     }
                 }

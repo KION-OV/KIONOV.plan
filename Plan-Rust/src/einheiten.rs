@@ -30,8 +30,10 @@ macro_rules! auswahl {
 mod ansicht;
 mod auftrag;
 mod dachraum;
+mod druck;
 mod fachauftrag;
 mod fenster;
+mod planwahl;
 pub(crate) mod pruefhaus;
 pub(crate) mod profil;
 pub(crate) mod rechnung;
@@ -40,9 +42,12 @@ mod tabelle;
 #[cfg(test)]
 mod bedientest;
 #[cfg(test)]
+mod drucktest;
+#[cfg(test)]
 pub(crate) mod tests;
 
 pub(crate) use auftrag::{Auftrag, Raumbezug};
+pub(crate) use druck::Blattplan;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Werkzeug;
 pub(crate) use rechnung::rechnen;
@@ -188,6 +193,9 @@ pub struct Einheiten {
     /// Farbiger Plan ausgeschaltet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) verborgen: bool,
+    /// Farbiger Plan auch auf Planblatt, im Planbuch und im PDF.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) auf_blatt: bool,
 }
 impl Einheiten {
     pub fn is_empty(&self) -> bool {

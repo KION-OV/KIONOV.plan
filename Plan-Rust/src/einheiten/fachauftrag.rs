@@ -12,7 +12,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "nutzungseinheiten",
     titel: "Nutzungseinheiten und Flächen",
     beschreibung: "Räume zu Wohnungen und anderen Nutzungseinheiten zusammenfassen, auch über mehrere Geschosse, mit Nummer, Name, Nutzung und Lage. Balkone und Terrassen zuordnen, Räume einstufen und die Rechenregel für die Wohnfläche wählen.",
-    anleitung: "Fachauftrag Nutzungseinheiten. „anlegen“ erzeugt eine Einheit und ordnet gleich Räume zu, „zuordnen“ und „loesen“ ändern die Räume, „aendern“ setzt nur die genannten Angaben, „entfernen“ löst die Einheit auf. „einheit“ ist die Zahl „id“ aus „daten“. Ein Raum steht als „geschoss“, von unten ab 0, und „raum“ mit „nummer“ aus „daten“ oder „punkt“ mit x und y in Metern, y zeigt nach unten. Jeder Raum gehört höchstens zu einer Einheit. Die Nummer hat höchstens 16 Zeichen, der Name 40, die Lage 60. „einstufen“ setzt Flächenart und Wohnart, was fehlt, folgt wieder dem Raumnamen. „freiflaeche“ ordnet eine Platte oder einen Rücksprung aus „freiflaechen“ zu. Einen eigenen „anteil“ von 0 bis 1 nur nennen, wenn er im Auftrag steht. „profil_waehlen“ nimmt einen Schlüssel aus „profile“. Flächen rechnet das Programm. Nenne keine eigenen Flächen, Anteile oder Rechtsaussagen. Offene Regeln bleiben offen.",
+    anleitung: "Fachauftrag Nutzungseinheiten. „anlegen“ erzeugt eine Einheit und ordnet gleich Räume zu, „zuordnen“ und „loesen“ ändern die Räume, „aendern“ setzt nur die genannten Angaben, „entfernen“ löst die Einheit auf. „einheit“ ist die Zahl „id“ aus „daten“. Ein Raum steht als „geschoss“, von unten ab 0, und „raum“ mit „nummer“ aus „daten“ oder „punkt“ mit x und y in Metern, y zeigt nach unten. Jeder Raum gehört höchstens zu einer Einheit. Die Nummer hat höchstens 16 Zeichen, der Name 40, die Lage 60. „einstufen“ setzt Flächenart und Wohnart, was fehlt, folgt wieder dem Raumnamen. „freiflaeche“ ordnet eine Platte oder einen Rücksprung aus „freiflaechen“ zu. Einen eigenen „anteil“ von 0 bis 1 nur nennen, wenn er im Auftrag steht. „profil_waehlen“ nimmt einen Schlüssel aus „profile“. „anzeigen“ schaltet den farbigen Plan am Bildschirm, „drucken“ auf Planblatt und PDF. Flächen rechnet das Programm. Nenne keine eigenen Flächen, Anteile oder Rechtsaussagen. Offene Regeln bleiben offen.",
     schema,
     auszug,
     vorschau,
@@ -54,6 +54,7 @@ fn schema() -> Value {
         v("profil_regel", &["profil", "posten"], json!({"profil": text, "posten": worte(Posten::ALLE), "wert": zahl, "fundstelle": text})),
         v("profil_entfernen", &["profil"], json!({"profil": text})),
         v("anzeigen", &["sichtbar"], json!({"sichtbar": {"type": "boolean"}})),
+        v("drucken", &["sichtbar"], json!({"sichtbar": {"type": "boolean"}})),
     ]})
 }
 

@@ -564,6 +564,7 @@ impl Plan {
         self.st.zeichnen.aktiv = false;
         self.stuetze.beenden();
         self.achsen.beenden(); // BIM-33
+        self.einheiten.wahl_beenden(); // BIM-34
         self.text.aktiv = false;
         self.ausbau.bereich = None; // BIM-17
         self.ausbau.zeichnen.abbrechen();

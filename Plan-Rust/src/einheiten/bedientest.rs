@@ -1,6 +1,8 @@
 //! BIM-34 · Arbeitsablauf im Fenster mit echten Zeiger- und Tastatureingaben.
 use super::pruefhaus;
 use crate::brandschutz::tisch::Tisch;
+use crate::kern::Pt;
+use eframe::egui::Key;
 
 #[test]
 fn einheit_im_fenster_anlegen_und_raeume_zuordnen() {
@@ -47,4 +49,47 @@ fn farbiger_plan_laesst_sich_ausblenden() {
     assert!(t.p.book.einheiten.verborgen);
     t.p.history(false);
     assert!(!t.p.book.einheiten.verborgen);
+}
+
+#[test]
+fn raeume_im_grundriss_anklicken() {
+    let mut t = Tisch::neu(|_| pruefhaus::haus().unwrap());
+    t.p.einheiten.zeigen(0, Some(2));
+    t.anker("Letzte Änderung");
+    t.waehle("Im Plan wählen");
+    assert!(t.sieht("Raum oder Balkon im Grundriss anklicken"));
+    assert!(!t.p.perspective);
+    let (doc, schritte) = (t.p.doc.clone(), t.p.back.len());
+    let raeume = |t: &Tisch, id: u32| t.p.book.einheiten.liste[&id].raeume.len();
+
+    // Wohnen West wechselt von A nach B, der zweite Klick löst den Raum.
+    let west = Pt::new(1.5, 8.5);
+    t.links(west);
+    assert_eq!((raeume(&t, 1), raeume(&t, 2)), (0, 2));
+    t.links(west);
+    assert_eq!((raeume(&t, 1), raeume(&t, 2)), (0, 1));
+    assert_eq!(t.p.back.len(), schritte + 2);
+
+    // Ein Klick auf eine Wand wählt sie nicht aus und ändert nichts.
+    let wand = Pt::new(0., 6.);
+    t.links(wand);
+    assert_eq!((t.p.sel, t.p.back.len()), (None, schritte + 2));
+
+    // Nach Esc gilt wieder die normale Auswahl.
+    t.taste(Key::Escape, false);
+    assert!(!t.sieht("Raum oder Balkon im Grundriss anklicken"));
+    t.links(west);
+    assert_eq!(raeume(&t, 2), 1);
+    t.links(wand);
+    assert!(t.p.sel.is_some());
+    assert!(t.p.doc == doc, "Die Zeichnung bleibt");
+}
+
+#[test]
+fn farbiger_plan_fuer_blaetter_im_fenster_schalten() {
+    let mut t = Tisch::neu(|_| pruefhaus::haus().unwrap());
+    t.p.einheiten.zeigen(0, None);
+    t.anker("Letzte Änderung");
+    t.waehle("Auch auf Planblatt und PDF");
+    assert!(t.p.book.einheiten.auf_blatt && !t.p.book.einheiten.verborgen);
 }
