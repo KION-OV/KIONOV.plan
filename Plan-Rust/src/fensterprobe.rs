@@ -13,6 +13,7 @@ mod hotelbild; // BIM-28
 mod buerobild; // BIM-29
 mod mehrfamilienbild; // BIM-30
 pub(crate) mod raumtypbild; // BIM-35
+mod einheitenbild; // BIM-34
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -137,6 +138,8 @@ const ERDBAUBILD: usize = GRUNDSTUECKBILD + grundstueckbild::NAMEN.len();
 const ACHSENBILD: usize = ERDBAUBILD + erdbaubild::NAMEN.len();
 /// BIM-35: Erstes Bild der Raum- und Geschosstypen.
 const RAUMTYPBILD: usize = ACHSENBILD + achsenbild::NAMEN.len();
+/// BIM-34: Erstes Bild der Nutzungseinheiten.
+const EINHEITENBILD: usize = RAUMTYPBILD + raumtypbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -404,6 +407,7 @@ impl Plan {
         names.extend(erdbaubild::NAMEN); // LAND-06, LAND-07
         names.extend(achsenbild::NAMEN); // BIM-33
         names.extend(raumtypbild::NAMEN); // BIM-35
+        names.extend(einheitenbild::NAMEN); // BIM-34
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -569,6 +573,7 @@ impl Plan {
                             || *n == ERDBAUBILD // LAND-06, LAND-07
                             || *n == ACHSENBILD // BIM-33
                             || *n == RAUMTYPBILD // BIM-35
+                            || *n == EINHEITENBILD // BIM-34
                     })
                 {
                     r.index = first;
@@ -681,6 +686,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= EINHEITENBILD => einheitenbild::screen(self, n - EINHEITENBILD), // BIM-34
                 n if n >= RAUMTYPBILD => raumtypbild::screen(self, n - RAUMTYPBILD), // BIM-35
                 n if n >= ACHSENBILD => achsenbild::screen(self, n - ACHSENBILD), // BIM-33
                 n if n >= ERDBAUBILD => erdbaubild::screen(self, n - ERDBAUBILD), // LAND-06, LAND-07

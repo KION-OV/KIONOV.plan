@@ -19,6 +19,7 @@ mod profilkoerper;
 mod solar; // BIM-22
 mod tragwerk;
 mod dacheinbau; // BIM-24
+mod einheiten; // BIM-34
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -175,6 +176,8 @@ struct File {
     axis_view: Id,
     model: Id, // BIM-33
     wall_groups: BTreeMap<u32, (String, Id, Vec<Id>)>,
+    /// BIM-34: Geschriebene Räume mit ihrem Raumbuchschlüssel.
+    raeume: BTreeMap<String, Id>,
     window_groups: BTreeMap<String, (String, Vec<Id>)>,
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
@@ -1215,6 +1218,7 @@ impl File {
                 &format!("$,#{at},#{rep},{title},.ELEMENT.,.NOTDEFINED.,$"),
             );
             rooms.push(id);
+            self.raeume.insert(key.clone(), id); // BIM-34
             let mut props = vec![
                 ("NetFloorArea", area(net)),
                 ("Height", length(clear)),
@@ -1845,6 +1849,7 @@ pub fn write_schema(
     file.achsraster(book, building); // BIM-33
     file.wall_types();
     file.net_systems();
+    file.nutzungseinheiten(doc, book); // BIM-34
     file.group("building", building.obj, &storeys);
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());

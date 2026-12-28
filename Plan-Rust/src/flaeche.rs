@@ -1072,6 +1072,7 @@ impl Plan {
         self.tragwerkslauf_zeichnen(&p, o, scale); // STR-10
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
+        self.einheiten_zeichnen(&p, o, scale); // BIM-34
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {

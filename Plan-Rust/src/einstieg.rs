@@ -323,6 +323,8 @@ pub(crate) enum Action {
     Phases,
     /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
     FireSections,
+    /// BIM-34 · Wohnungen und Nutzungseinheiten mit laufenden Flächen.
+    Units,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -924,6 +926,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
     ),
     cmd!(
+        Action::Units,
+        "Nutzungseinheiten und Flächen",
+        "",
+        "rect",
+        "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
+    ),
+    cmd!(
         Action::References,
         "IFC überlagern",
         "",
@@ -1406,6 +1415,7 @@ impl Plan {
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
+            Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),

@@ -817,6 +817,7 @@ impl Plan {
             // BIM-11
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
+            self.einheiten_fenster(c); // BIM-34
         }
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
