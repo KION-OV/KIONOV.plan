@@ -38,6 +38,11 @@ impl Clock {
     pub fn next(&self) -> u64 {
         self.high + 1
     }
+    /// BIM-40: Ein anderes Haus liegt in der Zeichnung. Zwischenstände der
+    /// Fachbereiche gelten nicht mehr, der Verlauf schon.
+    pub fn neue_ansicht(&mut self) {
+        self.epoch += 1;
+    }
     fn advance(&mut self) -> [u64; 2] {
         let old = self.current;
         self.high += 1;
@@ -52,6 +57,8 @@ pub(crate) struct Step {
     pub revisions: [u64; 2],
     uid: [String; 2],
     active: [usize; 2],
+    /// BIM-40: Haus in der Zeichnung vor und nach dem Schritt.
+    haus: [Option<String>; 2],
     floors: [usize; 2],
     levels: Vec<Level>,
     meta: Meta,
@@ -67,6 +74,7 @@ impl Step {
             title: title.into(),
             uid: [b.meta.uid.clone(), t.meta.uid.clone()],
             active: [b.index(), t.index()],
+            haus: [b, t].map(|b| crate::hausgruppe::aktives(b).map(str::to_owned)),
             floors: [delta::count(b), delta::count(t)],
             revisions: clock.advance(),
             agent: None,
@@ -185,8 +193,25 @@ impl Plan {
         let Some(next) = src.last() else {
             return Ok(false);
         };
-        next.check(&self.doc, &self.book, self.revision.current(), 1 - to)?;
+        // BIM-40: Der Schritt gilt dem Haus, an dem er entstanden ist.
+        let vorher = crate::hausgruppe::aktives(&self.book).map(str::to_owned);
+        let gewechselt = match &next.haus[1 - to] {
+            Some(h) if self.revision.current() == next.revisions[1 - to] => {
+                crate::hausgruppe::wechseln(&mut self.doc, &mut self.book, h)?
+            }
+            _ => false,
+        };
+        if let Err(e) = next.check(&self.doc, &self.book, self.revision.current(), 1 - to) {
+            if let Some(h) = vorher.filter(|_| gewechselt) {
+                crate::hausgruppe::wechseln(&mut self.doc, &mut self.book, &h)?;
+            }
+            return Err(e);
+        }
         let mut step = src.pop().expect("Schritt vor der Prüfung vorhanden");
+        if gewechselt {
+            self.view.renderer.invalidate();
+            self.fit = true;
+        }
         step.apply(&mut self.doc, &mut self.book, to);
         self.revision.current = step.revisions[to];
         self.revision.epoch += 1;

@@ -17,6 +17,10 @@ pub(crate) enum Farbe {
     Mauerwerk,
     Ungueltig,
     Oeffnung,
+    // BIM-38
+    Holz,
+    Beton,
+    Behang,
 }
 impl Farbe {
     pub fn rgb(self) -> [u8; 3] {
@@ -27,6 +31,9 @@ impl Farbe {
             Self::Metall => [146, 156, 164],
             Self::Mauerwerk => [170, 108, 84],
             Self::Ungueltig => [196, 44, 32],
+            Self::Holz => [219, 175, 125],
+            Self::Beton => [195, 202, 206],
+            Self::Behang => [206, 198, 178],
         }
     }
     pub fn zahl(self) -> u32 {
@@ -44,6 +51,15 @@ pub(crate) struct Stueck {
     pub farbe: Farbe,
 }
 impl Stueck {
+    /// BIM-38: Beide Umrisse in beliebigem, aber gleichem Umlaufsinn.
+    pub fn neu(mut unten: Vec<Punkt>, mut oben: Vec<Punkt>, farbe: Farbe) -> Self {
+        let ring: Vec<Pt> = unten.iter().map(|p| p.0).collect();
+        if crate::baukoerper::dach::signed(&ring) < 0. {
+            unten.reverse();
+            oben.reverse();
+        }
+        Self { unten, oben, farbe }
+    }
     pub fn dreiecke(&self, z: f64) -> Vec<Face> {
         let color = self.farbe.rgb();
         let mut out = Vec::new();
@@ -94,6 +110,10 @@ impl Stueck {
         }
         let innen = kappen(huelle(punkte), |p| p[0]);
         kappen(innen, |p| laenge - p[0])
+    }
+    /// BIM-38: Umriss in einer Ansicht. `weg` gibt die Lage auf dem Blatt.
+    pub fn ansicht(&self, weg: impl Fn(Pt) -> f64, z: f64) -> Vec<[f64; 2]> {
+        huelle(self.unten.iter().chain(&self.oben).map(|&(p, h)| [weg(p), h + z]).collect())
     }
 }
 
@@ -174,6 +194,12 @@ fn schacht(s: &Stand, l: &Lage) -> Vec<Stueck> {
 fn aufsatz(e: &Einbau, l: &Lage) -> Vec<Stueck> {
     const GLAS: f64 = 0.03;
     let h = e.hoehe.max(0.04);
+    // BIM-38: Randprofil, Sprossen und Glas aus der Teilung.
+    if let Some(v) = &e.verglasung {
+        let profil = h.min(0.06);
+        let ecke = |x: f64, y: f64, h: f64| l.punkt(x - e.breite * 0.5, y - e.laenge * 0.5, h);
+        return v.koerper([e.breite, e.laenge], [0., h - profil, profil], ecke);
+    }
     let kurz = e.breite.min(e.laenge);
     let rand = (kurz * 0.2).min(0.06);
     let aussen = e.kontur();

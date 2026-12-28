@@ -113,7 +113,7 @@ impl Piece {
             .ok_or("Ungültige Wandanschlüsse.")?;
         let mut scene = Scene::default();
         super::wall(&mut scene, host, &cuts, host.a, Some(item.id), &layers);
-        if scene.bricks.is_empty() {
+        if scene.bricks.is_empty() && scene.panes.is_empty() {
             return Err("Leere Wand. Aufbau und Rohbaumaße prüfen.".into());
         }
         Ok(Self::from_scene(ctx, scene, [host.a.x, host.a.y, 0.]))

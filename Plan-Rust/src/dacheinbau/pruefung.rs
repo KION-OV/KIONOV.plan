@@ -4,7 +4,7 @@
 //! Überschneiden sich zwei Einbauten, sind beide ungültig, gleich in welcher
 //! Reihenfolge sie entstanden sind. Abstände gelten in der Dachebene.
 use super::*;
-use crate::baukoerper::dach::{daecher, innen, linien, signed, umschliesst, wand, Dach, Ebene, Flaeche, Linie, Linienart};
+use crate::baukoerper::dach::{bereinigen, daecher, innen, linien, signed, umschliesst, wand, Dach, Ebene, Flaeche, Linie, Linienart};
 use crate::baukoerper::{Body, Cut};
 
 /// So viel Dachfläche bleibt zwischen Öffnung und Kante der Fläche, Gaube oder
@@ -110,6 +110,11 @@ pub(crate) struct Stand {
     pub offen: Vec<String>,
 }
 impl Stand {
+    /// BIM-38: Glas und Rahmen, sobald die Sprossenteilung feststeht.
+    pub fn glas(&self) -> Option<crate::vorbau::glas::Glasmengen> {
+        let e = &self.einbau;
+        e.verglasung.as_ref().filter(|_| self.gueltig()).map(|v| v.mengen(e.breite, e.laenge))
+    }
     pub fn gueltig(&self) -> bool {
         self.gruende.is_empty()
     }
@@ -123,6 +128,9 @@ impl Stand {
         }
         if !e.art.oeffnungen().is_empty() && e.oeffnung.is_none() {
             offen.push("Öffnungsart".to_owned());
+        }
+        if e.art.verglast() && e.verglasung.is_none() {
+            offen.push("Sprossenteilung".to_owned());
         }
         if e.produkt.is_none() {
             offen.push("Hersteller und Kennwerte".to_owned());
@@ -239,7 +247,7 @@ fn pruefen(d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
         }
         let Bezug { teil, kante } = e.flaeche;
         let ebene = s.stueck.map(|i| f[i].ebene).or_else(|| {
-            let t = d.teile.get(teil).filter(|t| kante < t.ring.len())?;
+            let t = d.teile.get(teil).filter(|t| t.dachkanten().contains(&kante))?;
             Some(t.ebene(kante, d.traufe))
         });
         let lage = Lage::neu(e.ort, ebene.unwrap_or(Ebene { gx: 0., gy: 0., c: d.traufe }));
@@ -249,6 +257,10 @@ fn pruefen(d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
         s.umriss = e.umriss(&lage);
         s.flaeche = signed(&s.umriss).abs() / lage.cos;
         s.lage = Some(lage);
+        if s.stueck.is_some_and(|i| gebogen(d, &f[i])) {
+            let teile = stuecke(d, &f, s);
+            s.flaeche = teile.iter().map(|(i, p)| signed(p).abs() / f[*i].neigung.to_radians().cos()).sum();
+        }
     }
     for i in 0..out.len() {
         let (gruende, abstaende) = einzeln(d, &f, &kanten, &out, i);
@@ -256,6 +268,22 @@ fn pruefen(d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
         out[i].abstaende = abstaende;
     }
     out
+}
+
+/// BIM-36: Ein Tonnendach besteht aus ebenen Streifen, die ein Einbau
+/// gemeinsam durchdringt.
+fn gebogen(d: &Dach, f: &Flaeche) -> bool {
+    d.teile.get(f.teil).is_some_and(|t| t.gebogen())
+}
+/// Dachflächen unter dem Einbau mit ihrem Anteil an der Öffnung.
+fn stuecke(d: &Dach, f: &[Flaeche], s: &Stand) -> Vec<(usize, Vec<Pt>)> {
+    let Some(hier) = s.stueck else { return Vec::new() };
+    if !gebogen(d, &f[hier]) {
+        return vec![(hier, s.umriss.clone())];
+    }
+    let gleich = f.iter().enumerate().filter(|(_, x)| x.teil == f[hier].teil);
+    let anteil = gleich.map(|(i, x)| (i, bereinigen(wand::und(s.umriss.clone(), &x.ring), 1e-7)));
+    anteil.filter(|(_, p)| p.len() > 2 && signed(p).abs() > 1e-4).collect()
 }
 
 fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) -> (Vec<String>, Vec<Abstand>) {
@@ -268,12 +296,14 @@ fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) 
     let flaeche = &f[stueck];
     if !e.art.passt(s.neigung) {
         gruende.push(match e.art {
-            Art::Dachfenster => format!("braucht mehr als {}° Dachneigung", komma(FLACH_BIS)),
+            Art::Dachfenster | Art::Glasdach => format!("braucht mehr als {}° Dachneigung", komma(FLACH_BIS)),
             _ => format!("braucht ein Flachdach bis {}°", komma(FLACH_BIS)),
         });
     }
     // Ganz in einer Fläche, mit einem schmalen Steg bis zu ihrem Rand.
-    let ring = &flaeche.ring;
+    let tonne = gebogen(d, flaeche).then(|| d.teile[flaeche.teil].aussen(d.randmass()).ok()).flatten();
+    let ring = tonne.as_ref().unwrap_or(&flaeche.ring);
+    let verwandt = |x: &Flaeche| gleiche_ebene(x, flaeche) || (tonne.is_some() && x.teil == flaeche.teil);
     if !umschliesst(ring, &s.umriss) || zug_abstand_rand(&s.umriss, ring) < STEG {
         let mut namen: Vec<&str> = Vec::new();
         for l in kanten.iter().filter(|l| zug_abstand(&s.umriss, &[l.a, l.b]) < STEG) {
@@ -303,7 +333,7 @@ fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) 
         Some(a) => a.meter = a.meter.min(meter),
         None => abstaende.push(Abstand { zu: zu.to_owned(), meter }),
     };
-    let nachbarn: Vec<&Flaeche> = f.iter().filter(|x| gleiche_ebene(x, flaeche)).collect();
+    let nachbarn: Vec<&Flaeche> = f.iter().filter(|x| verwandt(x)).collect();
     for l in kanten {
         for strecke in nachbarn.iter().flat_map(|x| am_rand(l, &x.ring)) {
             merken(linienname(d, f, l, s.neigung), zug_abstand(&umriss, &eben(&strecke)));
@@ -333,7 +363,7 @@ fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) 
         if zug_abstand(&s.umriss, &x.umriss) < STEG {
             gruende.push(format!("überschneidet {}", x.einbau.name));
         }
-        if x.stueck.is_some_and(|j| gleiche_ebene(&f[j], flaeche)) {
+        if x.stueck.is_some_and(|j| verwandt(&f[j])) {
             merken(&x.einbau.name, zug_abstand(&umriss, &eben(&x.umriss)));
         }
     }
@@ -389,12 +419,28 @@ pub(crate) fn auswerten(b: &Book) -> Vec<Stand> {
 /// Setzt die Öffnungen der gültigen Einbauten in frisch erzeugte Dachkörper
 /// und führt den Flächenbezug nach. `neu` steht in der Reihenfolge der Flächen.
 pub(crate) fn oeffnen(b: &mut Book, d: &Dach, neu: &mut [Body]) -> R<()> {
+    let flaechen = d.flaechen()?;
     for s in pruefen(d, &b.dacheinbauten.liste) {
         if let Some(e) = b.dacheinbauten.liste.iter_mut().find(|e| e.id == s.einbau.id) {
             e.flaeche = s.einbau.flaeche;
         }
-        if let Some(v) = s.stueck.filter(|_| s.gueltig()).and_then(|i| neu.get_mut(i)) {
-            v.cuts.push(Cut::aus_umriss(s.einbau.oeffnung_id(), s.umriss.clone()));
+        if !s.gueltig() {
+            continue;
+        }
+        let teile = stuecke(d, &flaechen, &s);
+        let tonne = s.stueck.is_some_and(|i| gebogen(d, &flaechen[i]));
+        for (n, (i, umriss)) in teile.into_iter().enumerate() {
+            let Some(v) = neu.get_mut(i) else { continue };
+            // Die Öffnung in der Fläche unter der Mitte trägt die Kennung des
+            // Einbaus, die Anteile der Nachbarstreifen eine Nummer.
+            let id = s.einbau.oeffnung_id();
+            let id = if Some(i) == s.stueck { id } else { format!("{id}-{n}") };
+            let mut c = Cut::aus_umriss(id, umriss.clone());
+            if tonne {
+                // Ein Anteil darf bis an den Rand seines Streifens reichen.
+                c.form = umriss;
+            }
+            v.cuts.push(c);
         }
     }
     Ok(())

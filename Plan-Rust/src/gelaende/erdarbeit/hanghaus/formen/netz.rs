@@ -101,7 +101,7 @@ pub(super) enum Eingriff {
 }
 
 /// Kreuzung einer neuen Kante mit einer vorhandenen.
-struct Kreuzung {
+pub(super) struct Kreuzung {
     ort: Pt,
     kante: String,
     vorhanden: f64,
@@ -132,7 +132,7 @@ fn hoehe_auf(t: &Terrain, e: [usize; 2], q: Pt) -> f64 {
 fn gleich(e: &[usize; 2], a: usize, b: usize) -> bool {
     *e == [a, b] || *e == [b, a]
 }
-fn punkte(v: &[[f64; 2]]) -> R<Vec<Pt>> {
+pub(super) fn punkte(v: &[[f64; 2]]) -> R<Vec<Pt>> {
     if v.iter().flatten().any(|x| !x.is_finite() || x.abs() > 1e5) {
         return Err("Koordinaten in lokalen Metern bis ±100 km angeben.".into());
     }
@@ -290,6 +290,10 @@ impl Forms {
         if !movable(&s.surface, k) {
             return Some("liegt auf der Grundstücksgrenze und bleibt fest");
         }
+        let grund = self.hang_sperrt(s, k).or_else(|| self.verkehr_sperrt(s, k));
+        if grund.is_some() {
+            return grund;
+        }
         let ring = self.zonenring(&s.surface)?;
         (!terrain::within(s.surface.points[k].p, &ring))
             .then_some("liegt nicht innerhalb der Bearbeitungsgrenze")
@@ -317,7 +321,7 @@ impl Forms {
             self.moves.insert(k, p);
         }
     }
-    fn hebe(&mut self, k: usize, mm: i32) -> R<()> {
+    pub(super) fn hebe(&mut self, k: usize, mm: i32) -> R<()> {
         let neu = self.changes.get(&k).copied().unwrap_or(0) + mm;
         if neu.abs() > 5000 {
             return Err("Je Punkt ist ein Höhenversatz bis ±5 m möglich.".into());
@@ -330,7 +334,7 @@ impl Forms {
         Ok(())
     }
     /// Vorhandener Punkt am selben Ort.
-    fn fang(&self, s: &Study, p: Pt) -> Option<usize> {
+    pub(super) fn fang(&self, s: &Study, p: Pt) -> Option<usize> {
         let n = s.grund.points.len();
         (0..n)
             .map(|i| (i, s.surface.points[i].p))
@@ -339,7 +343,13 @@ impl Forms {
             .min_by(|a, b| a.1.dist(p).total_cmp(&b.1.dist(p)))
             .map(|(i, _)| i)
     }
-    fn neuer_punkt(&mut self, s: &Study, vorsilbe: &str, p: Pt, z: Option<f64>) -> R<usize> {
+    pub(super) fn neuer_punkt(
+        &mut self,
+        s: &Study,
+        vorsilbe: &str,
+        p: Pt,
+        z: Option<f64>,
+    ) -> R<usize> {
         let t = &s.surface;
         if !terrain::within(p, &t.plot()) {
             return Err(format!("{} liegt nicht innerhalb des Grundstücks.", ort(p)));
@@ -387,7 +397,7 @@ impl Forms {
         }
         Ok(ids)
     }
-    fn stelle(&self, s: &Study, k: usize) -> Pt {
+    pub(super) fn stelle(&self, s: &Study, k: usize) -> Pt {
         let n = s.grund.points.len();
         if k < n {
             s.surface.points[k].p
@@ -395,7 +405,7 @@ impl Forms {
             self.nodes[k - n].p
         }
     }
-    fn hoehe(&self, s: &Study, k: usize) -> f64 {
+    pub(super) fn hoehe(&self, s: &Study, k: usize) -> f64 {
         match s.surface.points.get(k) {
             Some(n) if k < s.ansprechbar => n.z,
             _ => self.nodes[k - s.grund.points.len()].z,
@@ -411,7 +421,7 @@ impl Forms {
         }
     }
     /// Eine Kante eintragen. Kreuzungen sind nur mit gemeinsamem Punkt möglich.
-    fn kante(
+    pub(super) fn kante(
         &mut self,
         s: &Study,
         [a, b]: [usize; 2],
@@ -481,6 +491,12 @@ impl Forms {
             .is_some_and(|z| z.punkte().any(|i| i == k))
         {
             Some("die Bearbeitungsgrenze")
+        } else if self
+            .hang
+            .as_ref()
+            .is_some_and(|h| h.anschluesse.iter().any(|a| a.punkte.contains(&k)))
+        {
+            Some("einen Anschluss")
         } else {
             None
         }
@@ -508,6 +524,9 @@ impl Forms {
         }
         if let Some(z) = &mut self.zone {
             z.entferne(k);
+        }
+        if let Some(h) = &mut self.hang {
+            h.entferne(k);
         }
     }
     /// Entfernt die Punkte eines Rings, die nur für ihn entstanden sind.

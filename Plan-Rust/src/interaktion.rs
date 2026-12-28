@@ -12,6 +12,7 @@ mod feldeingabe;
 // UX-05 · Bedienrunde: Haus von Hand.
 mod handhaus;
 mod stuetzen;
+mod achsen; // BIM-33
 mod typwahl;
 
 fn pending(ui: &mut TestUi) {

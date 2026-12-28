@@ -557,8 +557,18 @@ impl Plan {
             }
             layers(ui, &s);
             if partition {
-                ui.label(txt("Mauerwerk · gleicher Putz auf beiden Seiten"));
-                crate::typen::stoffe::interior_ui(ui,&mut s.interior);
+                ui.horizontal(|ui| {
+                    ComboBox::from_id_salt("Kern innen")
+                        .selected_text(s.core_name())
+                        .show_ui(ui, |ui| {
+                            for mat in crate::detail::material::System::INNEN {
+                                if ui.selectable_label(mat==s.material(),mat.name()).clicked(){s.kern_wechseln(mat)}
+                            }
+                        });
+                    ui.label(txt("Putz beidseitig gleich"));
+                });
+                let kern = s.material();
+                crate::typen::stoffe::interior_ui(ui,&mut s.interior,kern);
                 fields(ui, &mut s, current, &[2, 3]);
                 s.outside = s.inside;
             } else {

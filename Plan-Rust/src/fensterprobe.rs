@@ -7,17 +7,28 @@ mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
+mod tuerbild; // BIM-39
+mod ausbaubild; // BIM-41
+mod hausgruppebild; // BIM-40
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
 mod buerobild; // BIM-29
 mod mehrfamilienbild; // BIM-30
+pub(crate) mod raumtypbild; // BIM-35
+mod einheitenbild; // BIM-34
+mod dachformbild; // BIM-36
+mod vorbaubild; // BIM-38
+pub(crate) mod hallenbild; // BIM-42
 mod richtpreisbild; // KOS-01
 mod kennzahlenbild; // LIVE-01
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
+mod grundstueckbild; // LAND-03, LAND-04
+mod erdbaubild; // LAND-06, LAND-07
 pub(crate) mod erschliessungsbild; // BIM-16
+pub(crate) mod achsenbild; // BIM-33
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -127,8 +138,29 @@ const HOTELBILD: usize = UMBAUBILD + umbaubild::NAMEN.len();
 const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
 /// BIM-30: Erstes Bild des Referenzmehrfamilienhauses.
 const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
+/// LAND-03, LAND-04: Erstes Bild zu Flurstücken und Auflagen.
+const GRUNDSTUECKBILD: usize = MEHRFAMILIENBILD + mehrfamilienbild::NAMEN.len();
+/// LAND-06, LAND-07: Erstes Bild zu Baugrund und Baugrube.
+const ERDBAUBILD: usize = GRUNDSTUECKBILD + grundstueckbild::NAMEN.len();
+/// BIM-33: Erstes Bild zum Achsraster.
+const ACHSENBILD: usize = ERDBAUBILD + erdbaubild::NAMEN.len();
+/// BIM-35: Erstes Bild der Raum- und Geschosstypen.
+const RAUMTYPBILD: usize = ACHSENBILD + achsenbild::NAMEN.len();
+/// BIM-34: Erstes Bild der Nutzungseinheiten.
+const EINHEITENBILD: usize = RAUMTYPBILD + raumtypbild::NAMEN.len();
+/// BIM-36: Erstes Bild der Dachformen.
+const DACHFORMBILD: usize = EINHEITENBILD + einheitenbild::NAMEN.len();
+/// BIM-38: Erstes Bild der Vordächer und Wintergärten.
+const VORBAUBILD: usize = DACHFORMBILD + dachformbild::NAMEN.len();
+/// BIM-39: Erstes Bild zu Türen und Trennwänden.
+const TUERBILD: usize = VORBAUBILD + vorbaubild::NAMEN.len();
+/// BIM-41: Erstes Bild zum Ausbau.
+const AUSBAUBILD: usize = TUERBILD + tuerbild::NAMEN.len();
+/// BIM-40: Erstes Bild der Reihe aus drei Häusern.
+const HAUSGRUPPENBILD: usize = AUSBAUBILD + ausbaubild::NAMEN.len();
+const HALLENBILD: usize = HAUSGRUPPENBILD + hausgruppebild::NAMEN.len();
 /// KOS-01: Erstes Bild der Richtpreise.
-const RICHTPREISBILD: usize = MEHRFAMILIENBILD + mehrfamilienbild::NAMEN.len();
+const RICHTPREISBILD: usize = HALLENBILD + hallenbild::NAMEN.len();
 /// LIVE-01: Erstes Bild der Kennzahlenleiste. Danach folgt nur noch „Erststart“.
 const KENNZAHLENBILD: usize = RICHTPREISBILD + richtpreisbild::NAMEN.len();
 /// Erstes Fachbild.
@@ -394,6 +426,17 @@ impl Plan {
         names.extend(hotelbild::NAMEN); // BIM-28
         names.extend(buerobild::NAMEN); // BIM-29
         names.extend(mehrfamilienbild::NAMEN); // BIM-30
+        names.extend(grundstueckbild::NAMEN); // LAND-03, LAND-04
+        names.extend(erdbaubild::NAMEN); // LAND-06, LAND-07
+        names.extend(achsenbild::NAMEN); // BIM-33
+        names.extend(raumtypbild::NAMEN); // BIM-35
+        names.extend(einheitenbild::NAMEN); // BIM-34
+        names.extend(dachformbild::NAMEN); // BIM-36
+        names.extend(vorbaubild::NAMEN); // BIM-38
+        names.extend(tuerbild::NAMEN); // BIM-39
+        names.extend(ausbaubild::NAMEN); // BIM-41
+        names.extend(hausgruppebild::NAMEN); // BIM-40
+        names.extend(hallenbild::NAMEN); // BIM-42
         names.extend(richtpreisbild::NAMEN); // KOS-01
         names.extend(kennzahlenbild::NAMEN); // LIVE-01
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
@@ -466,6 +509,8 @@ impl Plan {
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
                         | "Erschliessung-3D"
+                        | "Achsraster-3D" // BIM-33
+                        | "Halle-3D"
                         | "Solar-Flachdach-3D"
                         | "Dacheinbau-Satteldach-3D"
                         | "Dacheinbau-Flachdach-3D"
@@ -480,6 +525,7 @@ impl Plan {
                         | "Hotel-3D-Dach"
                         | "Buero-Eingang-3D"
                         | "Buero-Dach-3D"
+                        | "Haeuser-3D" // BIM-40
                         | "MFH-3D-Suedseite" // BIM-30
                         | "MFH-3D-Nordseite"
                 ) || self.view.renderer.settled())
@@ -556,6 +602,17 @@ impl Plan {
                             || *n == HOTELBILD // BIM-28
                             || *n == BUEROBILD // BIM-29
                             || *n == MEHRFAMILIENBILD // BIM-30
+                            || *n == GRUNDSTUECKBILD // LAND-03, LAND-04
+                            || *n == ERDBAUBILD // LAND-06, LAND-07
+                            || *n == ACHSENBILD // BIM-33
+                            || *n == RAUMTYPBILD // BIM-35
+                            || *n == EINHEITENBILD // BIM-34
+                            || *n == DACHFORMBILD // BIM-36
+                            || *n == VORBAUBILD // BIM-38
+                            || *n == TUERBILD // BIM-39
+                            || *n == AUSBAUBILD // BIM-41
+                            || *n == HAUSGRUPPENBILD // BIM-40
+                            || *n == HALLENBILD // BIM-42
                             || *n == KENNZAHLENBILD // LIVE-01
                     })
                 {
@@ -671,6 +728,17 @@ impl Plan {
                 }
                 n if n >= KENNZAHLENBILD => kennzahlenbild::screen(self, n - KENNZAHLENBILD), // LIVE-01
                 n if n >= RICHTPREISBILD => richtpreisbild::screen(self, c, n - RICHTPREISBILD), // KOS-01
+                n if n >= HALLENBILD => hallenbild::screen(self, n - HALLENBILD), // BIM-42
+                n if n >= HAUSGRUPPENBILD => hausgruppebild::screen(self, n - HAUSGRUPPENBILD), // BIM-40
+                n if n >= AUSBAUBILD => ausbaubild::screen(self, n - AUSBAUBILD), // BIM-41
+                n if n >= TUERBILD => tuerbild::screen(self, n - TUERBILD), // BIM-39
+                n if n >= VORBAUBILD => vorbaubild::screen(self, n - VORBAUBILD), // BIM-38
+                n if n >= DACHFORMBILD => dachformbild::screen(self, n - DACHFORMBILD), // BIM-36
+                n if n >= EINHEITENBILD => einheitenbild::screen(self, n - EINHEITENBILD), // BIM-34
+                n if n >= RAUMTYPBILD => raumtypbild::screen(self, n - RAUMTYPBILD), // BIM-35
+                n if n >= ACHSENBILD => achsenbild::screen(self, n - ACHSENBILD), // BIM-33
+                n if n >= ERDBAUBILD => erdbaubild::screen(self, n - ERDBAUBILD), // LAND-06, LAND-07
+                n if n >= GRUNDSTUECKBILD => grundstueckbild::screen(self, n - GRUNDSTUECKBILD), // LAND-03, LAND-04
                 n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
                 n if n >= BUEROBILD => buerobild::screen(self, n - BUEROBILD), // BIM-29
                 n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28

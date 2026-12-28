@@ -448,6 +448,7 @@ fn dachtechnik(p: &mut Plan, dach: &str) -> R<()> {
         oeffnung: Some(dacheinbau::Oeffnung::Klapp),
         abstand: None,
         produkt: None,
+        verglasung: None,
     };
     let luefter = Einbau {
         id: "buero-luefter".into(),

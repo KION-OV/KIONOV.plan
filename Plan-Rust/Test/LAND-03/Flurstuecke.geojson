@@ -1,0 +1,22 @@
+{
+  "type": "FeatureCollection",
+  "name": "Synthetisches Kataster LAND-03",
+  "attribution": "Synthetische Testdaten KIONOV, keine amtlichen Daten",
+  "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::25832"}},
+  "features": [
+    {"type": "Feature", "properties": {"kennung": "200"},
+     "geometry": {"type": "Polygon", "coordinates": [[[679980,5150000],[680000,5150000],[680000,5150026],[679980,5150026],[679980,5150000]]]}},
+    {"type": "Feature", "properties": {"kennung": "201/1"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680000,5150000],[680024,5150000],[680024,5150030],[680000,5150026],[680000,5150000]]]}},
+    {"type": "Feature", "properties": {"kennung": "201/2"},
+     "geometry": {"type": "Polygon", "coordinates": [
+       [[680024,5150000],[680054,5150000],[680054,5150034],[680024,5150030],[680024,5150000]],
+       [[680036,5150012],[680036,5150018],[680042,5150018],[680042,5150012],[680036,5150012]]]}},
+    {"type": "Feature", "properties": {"kennung": "201/3"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680036,5150012],[680042,5150012],[680042,5150018],[680036,5150018],[680036,5150012]]]}},
+    {"type": "Feature", "properties": {"kennung": "202"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680000,5150026],[680024,5150030],[680054,5150034],[680054,5150060],[680000,5150060],[680000,5150026]]]}},
+    {"type": "Feature", "properties": {"kennung": "203"},
+     "geometry": {"type": "Polygon", "coordinates": [[[680000,5149992],[680054,5149992],[680054,5150000],[680000,5150000],[680000,5149992]]]}}
+  ]
+}

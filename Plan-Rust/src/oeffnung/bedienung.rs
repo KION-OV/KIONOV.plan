@@ -438,7 +438,7 @@ impl Plan {
                         reihe = Some((n, zum_anfang));
                     }
                 }
-                ui.label(txt("Abstand und Anzahl stehen in den Eigenschaften."));
+                ui.label(txt("Abstand und Anzahl stehen in den Eigenschaften unter „Reihe …“."));
             });
             if let Some((n, zum_anfang)) = reihe {
                 self.oeffnung_reihe(id, abstand, n, zum_anfang);
@@ -463,7 +463,7 @@ impl Plan {
     }
     /// Eingaben „Reihe“ in den Eigenschaften, für Fenster und Türen gleich.
     fn reihe_eigenschaften(&mut self, ui: &mut Ui, item: &Item, wand: &Item) {
-        ui.add_space(4.);
+        ui.set_min_width(230.);
         ui.label(bold("Reihe in dieser Wand", 12.));
         let abstand = self.reihenabstand(item);
         let [anfang, ende] = [true, false].map(|z| Reihe::platz(item, wand, abstand, z));
@@ -493,6 +493,7 @@ impl Plan {
             }
         });
         if let Some((n, zum_anfang)) = setzen {
+            ui.close_menu();
             self.oeffnung_reihe(item.id, abstand, n, zum_anfang);
         }
     }
@@ -509,21 +510,28 @@ impl Plan {
         let titel = a.as_ref().map_or(EINFACH.to_owned(), |a| {
             vorlage(&a.vorlage).map_or_else(|| a.vorlage.clone(), |v| v.titel.to_owned())
         });
-        ComboBox::from_id_salt(("oeffnung-eigenschaft-bauart", id))
-            .selected_text(titel)
-            .width(ui.available_width() - 8.)
-            .show_ui(ui, |ui| {
-                if ui.selectable_label(a.is_none(), EINFACH).clicked() && a.is_some() {
-                    auftraege.push(Auftrag::Zuruecksetzen { id });
-                }
-                for v in bauarten(item.kind) {
-                    let an = a.as_ref().is_some_and(|a| a.vorlage == v.id);
-                    if ui.selectable_label(an, v.titel).clicked() && !an {
-                        auftraege.push(Auftrag::Bauart { id, bauart: v.id.into() });
+        ui.horizontal(|ui| {
+            ComboBox::from_id_salt(("oeffnung-eigenschaft-bauart", id))
+                .selected_text(titel)
+                .width((ui.available_width() - 82.).max(90.))
+                .truncate()
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(a.is_none(), EINFACH).clicked() && a.is_some() {
+                        auftraege.push(Auftrag::Zuruecksetzen { id });
                     }
-                }
-            });
-        self.reihe_eigenschaften(ui, &item, &wand);
+                    for v in bauarten(item.kind) {
+                        let an = a.as_ref().is_some_and(|a| a.vorlage == v.id);
+                        if ui.selectable_label(an, v.titel).clicked() && !an {
+                            auftraege.push(Auftrag::Bauart { id, bauart: v.id.into() });
+                        }
+                    }
+                });
+            // BIM-27: Das Menü hält die Eigenschaften so hoch wie bisher.
+            let r = ui.menu_button("Reihe …", |ui| self.reihe_eigenschaften(ui, &item, &wand)).response;
+            #[cfg(test)]
+            ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Öffnung", "Reihe …".to_owned())), r.rect));
+            r.on_hover_text("Gleiche Öffnungen mit festem Achsabstand in dieser Wand setzen");
+        });
         let Some(a) = a else {
             ui.label(txt("Eine Bauart ergänzt Anschlag, Teilung, Rahmen und Verschattung."));
             for auftrag in auftraege {
@@ -597,8 +605,10 @@ impl Plan {
 
         ui.add_space(4.);
         ui.label(bold("Teilung von innen gesehen", 12.));
-        let arten: &[Fluegelart] = if item.kind == Kind::Door {
-            &[Fluegelart::Dreh, Fluegelart::Schiebe, Fluegelart::Fest]
+        let arten: &[Fluegelart] = if crate::tuer::tor(&a).is_some() {
+            &Fluegelart::TOR // BIM-39
+        } else if item.kind == Kind::Door {
+            &Fluegelart::TUER
         } else {
             &Fluegelart::ALLE
         };
@@ -617,6 +627,7 @@ impl Plan {
                     },
                 );
                 if !matches!(f.art, Fluegelart::Fest | Fluegelart::Kipp)
+                    && !f.art.tor()
                     && ui.small_button(f.band.titel()).on_hover_text("Bandseite, bei Schiebeflügeln die Schieberichtung").clicked()
                 {
                     f.band = f.band.andere();
@@ -631,7 +642,7 @@ impl Plan {
             teilung.remove(n);
             neu = true;
         }
-        if teilung.len() < 6 && ui.small_button("+ Feld").clicked() {
+        if teilung.len() < 6 && crate::tuer::tor(&a).is_none() && ui.small_button("+ Feld").clicked() {
             let art = if item.kind == Kind::Door { Fluegelart::Dreh } else { Fluegelart::Fest };
             teilung.push(Fluegel::neu(art, Seite::Rechts));
             neu = true;
@@ -662,6 +673,7 @@ impl Plan {
             auftraege.push(Auftrag::Rahmen { id, rahmen });
         }
 
+        self.tuer_eigenschaften(ui, &item, &a, &mut auftraege); // BIM-39
         ui.add_space(4.);
         ui.label(bold("Verschattung", 12.));
         let art = a.verschattung.map(|v| v.art);

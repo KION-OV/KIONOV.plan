@@ -13,7 +13,7 @@ pub(crate) type Formen = Vec<Vec<Ring>>;
 /// Kleinste zählende Teilfläche in m².
 const SPLITTER: f64 = 1e-4;
 
-pub(super) fn punkte(r: &Ring) -> Vec<Pt> {
+pub(crate) fn punkte(r: &Ring) -> Vec<Pt> {
     r.iter().map(|p| Pt::new(p[0], p[1])).collect()
 }
 fn teilflaeche(form: &[Ring]) -> f64 {
@@ -32,14 +32,14 @@ fn teilflaeche(form: &[Ring]) -> f64 {
 }
 
 /// Fläche eines einfachen Polygons.
-pub(super) fn aus(kontur: &[Pt]) -> Formen {
+pub(crate) fn aus(kontur: &[Pt]) -> Formen {
     if kontur.len() < 3 || crate::platte::flaeche(kontur) <= SPLITTER {
         return Vec::new();
     }
     let k = crate::platte::decke::werkzeug::ausrichten(kontur.to_vec());
     vec![vec![k.iter().map(|p| [p.x, p.y]).collect()]]
 }
-pub(super) fn rechteck((lo, hi): (Pt, Pt)) -> Formen {
+pub(crate) fn rechteck((lo, hi): (Pt, Pt)) -> Formen {
     aus(&[lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)])
 }
 fn rechne(a: &Formen, b: &Formen, regel: OverlayRule) -> Formen {
@@ -48,19 +48,19 @@ fn rechne(a: &Formen, b: &Formen, regel: OverlayRule) -> Formen {
         .filter(|f| teilflaeche(f) > SPLITTER)
         .collect()
 }
-pub(super) fn schnitt(a: &Formen, b: &Formen) -> Formen {
+pub(crate) fn schnitt(a: &Formen, b: &Formen) -> Formen {
     if a.is_empty() || b.is_empty() {
         return Vec::new();
     }
     rechne(a, b, OverlayRule::Intersect)
 }
-pub(super) fn ohne(a: &Formen, b: &Formen) -> Formen {
+pub(crate) fn ohne(a: &Formen, b: &Formen) -> Formen {
     if a.is_empty() || b.is_empty() {
         return a.clone();
     }
     rechne(a, b, OverlayRule::Difference)
 }
-pub(super) fn vereint(a: &Formen, b: &Formen) -> Formen {
+pub(crate) fn vereint(a: &Formen, b: &Formen) -> Formen {
     if a.is_empty() {
         return b.clone();
     }
@@ -121,7 +121,7 @@ pub(super) fn strecken(f: &Formen, a: Pt, b: Pt) -> Vec<(f64, f64)> {
 /// Punkt in der Teilfläche, für Marken. Nimmt den Schwerpunkt des äußeren
 /// Rings und weicht bei Winkeln oder Löchern auf die längste waagrechte
 /// Strecke aus.
-pub(super) fn innenpunkt(form: &[Ring]) -> Pt {
+pub(crate) fn innenpunkt(form: &[Ring]) -> Pt {
     let Some(aussen) = form.first().filter(|r| r.len() >= 3) else {
         return Pt::new(0., 0.);
     };

@@ -332,10 +332,15 @@ fn ausgestattet() -> Plan {
     .unwrap();
     crate::solar::tests::anlage(&mut p); // BIM-22
     crate::dacheinbau::tests::im_satteldach(&mut p); // BIM-24
+    crate::vorbau::tests::vordach_ansetzen(&mut p); // BIM-38
     rinne(&mut p); // BIM-13
     crate::dachsicherheit::tests::anlage(&mut p); // BIM-26
     crate::flachdach::tests::anlage(&mut p); // BIM-25
     crate::erschliessung::tests::schacht_setzen(&mut p, Pt::new(4.6, 0.6), Pt::new(5.4, 1.2)); // BIM-16
+    crate::fensterprobe::achsenbild::teilraster().ausfuehren(&mut p).unwrap(); // BIM-33
+    crate::glaswand::tests::trennwand(&mut p); // BIM-39
+    crate::hausgruppe::tests::nachbar(&mut p); // BIM-40
+    crate::halle::tests::halle_setzen(&mut p); // BIM-42
     p.bau.cap = true;
     p
 }
@@ -450,7 +455,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 12] = [
+    let felder: [(&str, fn(&mut Book)); 17] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -459,10 +464,15 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("fassaden", |b| b.fassaden = Default::default()),
         ("solar", |b| b.solar = Default::default()), // BIM-22
         ("dacheinbauten", |b| b.dacheinbauten = Default::default()), // BIM-24
+        ("vorbauten", |b| b.vorbauten = Default::default()), // BIM-38
         ("dachsicherheit", |b| b.dachsicherheit = Default::default()), // BIM-26
         ("flachdach", |b| b.flachdach = Default::default()), // BIM-25
         ("erschliessung", |b| b.erschliessung = Default::default()), // BIM-16
+        ("achsen", |b| b.achsen = Default::default()), // BIM-33
+        ("hallenbau", |b| b.hallenbau = Default::default()), // BIM-42
         ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
+        ("glaswaende", |b| b.glaswaende = Default::default()), // BIM-39
+        ("hausgruppe", |b| b.hausgruppe = Default::default()), // BIM-40
     ];
     for single in [false, true] {
         p.view.single = single;

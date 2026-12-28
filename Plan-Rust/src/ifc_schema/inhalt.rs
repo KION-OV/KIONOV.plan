@@ -106,6 +106,14 @@ fn teilgeschosse(_: &Doc, b: &Book) -> usize {
 fn erschliessung(_: &Doc, b: &Book) -> usize {
     b.erschliessung.liste().len()
 }
+/// BIM-35: Vorkommen von Raum- und Geschosstypen.
+fn raumtypen(_: &Doc, b: &Book) -> usize {
+    b.raumtypen.vorkommen.len()
+}
+/// BIM-42: Hallen und Tiefgaragen.
+fn hallenbau(_: &Doc, b: &Book) -> usize {
+    b.hallenbau.liste().len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -141,6 +149,19 @@ fn solaranlagen(_: &Doc, b: &Book) -> usize {
 }
 fn dacheinbauten(_: &Doc, b: &Book) -> usize {
     b.dacheinbauten.liste.len()
+}
+/// BIM-34
+fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
+    b.einheiten.liste.len()
+}
+
+/// BIM-38
+fn vorbauten(_: &Doc, b: &Book) -> usize {
+    b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
+}
+/// BIM-40
+fn haeuser(_: &Doc, b: &Book) -> usize {
+    b.hausgruppe.haeuser.len()
 }
 /// BIM-26
 fn dachsicherheit(_: &Doc, b: &Book) -> usize {
@@ -180,6 +201,10 @@ fn gelaende(_: &Doc, b: &Book) -> usize {
 }
 fn gliederung(_: &Doc, b: &Book) -> usize {
     usize::from(!b.structure.is_empty())
+}
+/// BIM-33
+fn achsbindungen(_: &Doc, b: &Book) -> usize {
+    b.achsen.bindungen.len()
 }
 fn skizzen(_: &Doc, b: &Book) -> usize {
     b.sketches
@@ -243,7 +268,7 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Wände mit lokaler Abweichung vom Typ", stand: [T, T], zaehlen: typen_mit_abweichung,
         hinweis: "Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug" },
     Inhalt { titel: "Ausstattung von Türen und Fenstern", stand: [N, N], zaehlen: oeffnungen,
-        hinweis: "Teilung, Beschlag und Verschattung fehlen; Öffnung, Rahmen und Blatt werden geschrieben" },
+        hinweis: "Teilung und Verschattung fehlen; Öffnung, Rahmen, Blatt, Torschienen sowie Beschlag, Schließung und Schutz mit Quelle werden geschrieben" }, // BIM-39
     Inhalt { titel: "Türübergänge und Schwellen", stand: [N, N], zaehlen: tuerprofile,
         hinweis: "Profile fehlen" },
     Inhalt { titel: "Mehrschichtige Decken", stand: [T, T], zaehlen: decken,
@@ -254,10 +279,16 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
     Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
         hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
+    Inhalt { titel: "Raum- und Geschosstypen", stand: [N, N], zaehlen: raumtypen,
+        hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
+    Inhalt { titel: "Häuser und Gebäudefugen", stand: [V, V], zaehlen: haeuser,
+        hinweis: "Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück" }, // BIM-40
+    Inhalt { titel: "Hallen und Tiefgaragen", stand: [T, T], zaehlen: hallenbau,
+        hinweis: "Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen" }, // BIM-42
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
-    Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
-        hinweis: "Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen" },
+    Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,
+        hinweis: "Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen" },
     Inhalt { titel: "Podeste, Dachausbau und Dachschichten", stand: [N, N], zaehlen: ausbauteile,
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,
@@ -268,8 +299,12 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
     Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,
         hinweis: "Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen" }, // BIM-24
+    Inhalt { titel: "Vordächer und Wintergärten", stand: [T, T], zaehlen: vorbauten,
+        hinweis: "Dachkörper mit Sprossen und Angaben als Dach; Lüftungsflügel ohne Öffnung, Rinnen und Fallrohre nur als Angabe" }, // BIM-38
     Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
         hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
+    Inhalt { titel: "Nutzungseinheiten", stand: [T, T], zaehlen: nutzungseinheiten,
+        hinweis: "IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen" }, // BIM-34
     Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
         hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
@@ -280,6 +315,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "IfcSite bleibt ohne Form" },
     Inhalt { titel: "Projektgliederung", stand: [N, N], zaehlen: gliederung,
         hinweis: "Eigene Gliederung und Zuordnungen fehlen" },
+    Inhalt { titel: "Bindungen an Achsen", stand: [N, N], zaehlen: achsbindungen,
+        hinweis: "Achsen und Bauteile werden geschrieben, ihre Verknüpfung nicht" },
     Inhalt { titel: "Profilskizzen ohne Körper", stand: [N, N], zaehlen: skizzen,
         hinweis: "Nur fertige Profilkörper werden geschrieben" },
     Inhalt { titel: "Technikstrecken im früheren Format", stand: [N, N], zaehlen: alte_technik,

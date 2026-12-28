@@ -36,6 +36,7 @@ fn einbau(id: &str, name: &str, art: Art, dach: &str, (x, y): (f64, f64), [breit
         oeffnung: None,
         abstand: None,
         produkt: None,
+        verglasung: None,
     }
 }
 fn einsetzen(p: &mut Plan, liste: Vec<Einbau>) {

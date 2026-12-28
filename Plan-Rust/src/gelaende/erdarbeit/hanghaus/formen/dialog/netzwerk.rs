@@ -691,6 +691,7 @@ impl Editor {
                     );
                 }
             }
+            self.baugrund_an(ui, p); // LAND-06
         }
         if self.netz.messung.len() > 1 {
             ui.separator();

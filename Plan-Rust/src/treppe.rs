@@ -492,7 +492,7 @@ impl House {
             .unwrap_or(u32::MAX)
     }
     pub fn cut_area(&self, ix: usize) -> f64 {
-        self.treppen_in(ix).map(Stair::area).sum()
+        self.treppen_in(ix).map(Stair::area).fold(0., |a, b| a + b)
     }
     pub fn net_m3(&self, ix: usize) -> f64 {
         let p = &self.levels[ix].plate;

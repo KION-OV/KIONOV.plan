@@ -28,6 +28,7 @@ fn rechteck(id: &str, x: [f64; 2], y: [f64; 2], traufe: f64, flach: bool) -> Dac
             ring,
             kanten: vec![Kante::Traufe, Kante::Giebel, nord, Kante::Giebel],
             neigung: if flach { FLACH } else { 35. },
+            profil: None,
         }],
         gauben: Vec::new(),
         ablaeufe: Vec::new(),

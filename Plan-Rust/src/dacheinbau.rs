@@ -1,4 +1,5 @@
 //! BIM-24 · Dachfenster, Lichtkuppeln, Dachausstiege und Durchdringungen.
+//! BIM-38 · Glasdächer und Lichtbänder mit Sprossenteilung.
 //!
 //! Ein Einbau sitzt mit seiner Mitte fest im Grundriss und gehört zu einer
 //! Fläche des Dachmodells (BIM-13). Seine Öffnung steht als Aussparung im
@@ -12,6 +13,7 @@
 //! hierher. Geändert wird nur über [`Vorgang`].
 use crate::detail::Book;
 use crate::kern::Pt;
+use crate::vorbau::glas::Verglasung; // BIM-38
 use serde::{Deserialize, Serialize};
 
 mod ansicht;
@@ -27,7 +29,7 @@ pub(crate) use crate::solar::Beleg;
 pub(crate) use ansicht::{berichtszeilen, flaechen, schnitt, tabelle};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe};
+pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe, Stueck}; // Stueck: BIM-38
 pub(crate) use pruefung::{abzug, auswerten, oeffnen, pruefhinweis, umrisse, Stand, Umriss};
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
@@ -51,10 +53,21 @@ pub(crate) enum Art {
     Dachausstieg,
     Luefter,
     Kamin,
+    /// BIM-38: Verglastes Band auf einem Aufsatzkranz im Flachdach.
+    Lichtband,
+    /// BIM-38: Verglaste Fläche im geneigten Dach.
+    Glasdach,
 }
 impl Art {
-    pub const ALLE: [Self; 5] =
-        [Self::Dachfenster, Self::Lichtkuppel, Self::Dachausstieg, Self::Luefter, Self::Kamin];
+    pub const ALLE: [Self; 7] = [
+        Self::Dachfenster,
+        Self::Glasdach,
+        Self::Lichtkuppel,
+        Self::Lichtband,
+        Self::Dachausstieg,
+        Self::Luefter,
+        Self::Kamin,
+    ];
     pub fn titel(self) -> &'static str {
         match self {
             Self::Dachfenster => "Dachfenster",
@@ -62,7 +75,13 @@ impl Art {
             Self::Dachausstieg => "Dachausstieg",
             Self::Luefter => "Lüfter",
             Self::Kamin => "Kamin",
+            Self::Lichtband => "Lichtband",
+            Self::Glasdach => "Glasdach",
         }
+    }
+    /// BIM-38: Verglasung mit Randprofil und Sprossen.
+    pub fn verglast(self) -> bool {
+        matches!(self, Self::Lichtband | Self::Glasdach)
     }
     /// Durchdringungen stehen lotrecht. Ihre Maße gelten waagerecht.
     pub fn lotrecht(self) -> bool {
@@ -71,19 +90,20 @@ impl Art {
     /// Passt die Art zu dieser Dachneigung?
     pub fn passt(self, neigung: f64) -> bool {
         match self {
-            Self::Dachfenster => neigung > FLACH_BIS,
-            Self::Lichtkuppel | Self::Dachausstieg => neigung <= FLACH_BIS,
+            Self::Dachfenster | Self::Glasdach => neigung > FLACH_BIS,
+            Self::Lichtkuppel | Self::Dachausstieg | Self::Lichtband => neigung <= FLACH_BIS,
             Self::Luefter | Self::Kamin => true,
         }
     }
     /// Runde Dachfenster in der geneigten Fläche sind nicht vorgesehen.
     pub fn rund(self) -> bool {
-        !matches!(self, Self::Dachfenster | Self::Dachausstieg)
+        matches!(self, Self::Lichtkuppel | Self::Luefter | Self::Kamin)
     }
     pub fn hoehenname(self) -> &'static str {
         match self {
             Self::Dachfenster => "Höhe des Aufkeilrahmens",
-            Self::Lichtkuppel | Self::Dachausstieg => "Höhe des Aufsatzkranzes",
+            Self::Glasdach => "Höhe des Randprofils",
+            Self::Lichtkuppel | Self::Dachausstieg | Self::Lichtband => "Höhe des Aufsatzkranzes",
             Self::Luefter | Self::Kamin => "Höhe über der Dachfläche",
         }
     }
@@ -92,7 +112,8 @@ impl Art {
             Self::Dachfenster => &[Oeffnung::Fest, Oeffnung::Schwing, Oeffnung::Klapp, Oeffnung::KlappSchwing],
             Self::Lichtkuppel => &[Oeffnung::Fest, Oeffnung::Aufstellbar],
             Self::Dachausstieg => &[Oeffnung::Klapp, Oeffnung::Aufstellbar],
-            Self::Luefter | Self::Kamin => &[],
+            // Lüftungsflügel von Lichtband und Glasdach stehen bei der Verglasung.
+            Self::Luefter | Self::Kamin | Self::Lichtband | Self::Glasdach => &[],
         }
     }
 }
@@ -153,6 +174,20 @@ pub(crate) struct Produkt {
     pub beleg: Beleg,
 }
 impl Produkt {
+    pub fn pruefe(&self, was: &str) -> R<()> {
+        text(&self.hersteller, 60, &format!("{was} · Hersteller"))?;
+        text(&self.bezeichnung, 80, &format!("{was} · Produktbezeichnung"))?;
+        for (v, min, max, name) in [
+            (self.u_wert, 0.1, 10., "U-Wert"),
+            (self.g_wert, 0., 1., "g-Wert"),
+            (self.schall, 1., 90., "Schalldämmmaß"),
+        ] {
+            if v.is_some_and(|v| !(min..=max).contains(&v)) {
+                return Err(format!("{was} · {name} von {} bis {} eingeben.", komma(min), komma(max)));
+            }
+        }
+        beleg(&self.beleg, &format!("{was} · Produktdaten"))
+    }
     /// Kennwerte in Textform, ohne Quelle.
     pub fn text(&self) -> String {
         let mut t = format!("{} {}", self.hersteller.trim(), self.bezeichnung.trim());
@@ -197,6 +232,9 @@ pub(crate) struct Einbau {
     pub abstand: Option<Mindestabstand>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub produkt: Option<Produkt>,
+    /// BIM-38: Sprossenteilung von Lichtband und Glasdach.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verglasung: Option<Verglasung>,
 }
 impl Einbau {
     pub fn pruefe(&self) -> R<()> {
@@ -219,8 +257,10 @@ impl Einbau {
             }
         };
         let (klein, hoch) = if self.art.lotrecht() { (0.05, 15.) } else { (0.2, 1.5) };
-        meter(self.breite, klein, 6., if self.rund { "Durchmesser" } else { "Breite" })?;
-        meter(self.laenge, klein, 6., "Länge")?;
+        // Glasdach und Lichtband laufen über mehrere Felder.
+        let gross = if self.art.verglast() { 40. } else { 6. };
+        meter(self.breite, klein, gross, if self.rund { "Durchmesser" } else { "Breite" })?;
+        meter(self.laenge, klein, gross, "Länge")?;
         meter(self.hoehe, 0., hoch, self.art.hoehenname())?;
         if self.rund && !self.art.rund() {
             return Err(format!("{was} · {} gibt es hier nur rechteckig.", self.art.titel()));
@@ -231,26 +271,23 @@ impl Einbau {
         if let Some(o) = self.oeffnung.filter(|o| !self.art.oeffnungen().contains(o)) {
             return Err(format!("{was} · „{}“ passt nicht zu {}.", o.titel(), self.art.titel()));
         }
+        if let Some(v) = &self.verglasung {
+            if !self.art.verglast() {
+                return Err(format!("{was} · Eine Sprossenteilung gibt es nur bei Lichtband und Glasdach."));
+            }
+            v.pruefe(self.breite, self.laenge).map_err(|e| format!("{was} · {e}"))?;
+        }
         if let Some(a) = &self.abstand {
             meter(a.meter, 0., 10., "Mindestabstand")?;
             beleg(&a.beleg, &format!("{was} · Mindestabstand"))?;
         }
         if let Some(p) = &self.produkt {
-            text(&p.hersteller, 60, &format!("{was} · Hersteller"))?;
-            text(&p.bezeichnung, 80, &format!("{was} · Produktbezeichnung"))?;
-            for (v, min, max, name) in [
-                (p.u_wert, 0.1, 10., "U-Wert"),
-                (p.g_wert, 0., 1., "g-Wert"),
-                (p.schall, 1., 90., "Schalldämmmaß"),
-            ] {
-                if v.is_some_and(|v| !(min..=max).contains(&v)) {
-                    return Err(format!("{was} · {name} von {} bis {} eingeben.", komma(min), komma(max)));
-                }
+            p.pruefe(was)?;
+            for (v, name) in [(p.u_wert, "U-Wert"), (p.g_wert, "g-Wert"), (p.schall, "Schalldämmmaß")] {
                 if v.is_some() && self.art.lotrecht() {
                     return Err(format!("{was} · {name} gibt es nur bei Fenster, Kuppel und Ausstieg."));
                 }
             }
-            beleg(&p.beleg, &format!("{was} · Produktdaten"))?;
         }
         Ok(())
     }
@@ -294,7 +331,7 @@ impl Dacheinbauten {
     }
 }
 
-fn text(t: &str, max: usize, was: &str) -> R<()> {
+pub(crate) fn text(t: &str, max: usize, was: &str) -> R<()> {
     if t.trim().is_empty() {
         return Err(format!("{was} fehlt."));
     }
@@ -303,19 +340,19 @@ fn text(t: &str, max: usize, was: &str) -> R<()> {
     }
     Ok(())
 }
-fn beleg(b: &Beleg, was: &str) -> R<()> {
+pub(crate) fn beleg(b: &Beleg, was: &str) -> R<()> {
     text(&b.quelle, 120, &format!("{was} · Quelle"))?;
     text(&b.stand, 60, &format!("{was} · Stand der Quelle"))
 }
 /// Zahl in deutscher Schreibweise mit fester Stellenzahl.
-fn zahl(v: f64, stellen: usize) -> String {
+pub(crate) fn zahl(v: f64, stellen: usize) -> String {
     format!("{v:.stellen$}").replace('.', ",")
 }
 /// Zahl ohne überflüssige Nachkommastellen.
-fn komma(v: f64) -> String {
+pub(crate) fn komma(v: f64) -> String {
     v.to_string().replace('.', ",")
 }
 /// Meter in Millimetern, ohne Rechenrest hinter dem Zehntel.
-fn mm(v: f64) -> f64 {
+pub(crate) fn mm(v: f64) -> f64 {
     (v * 10_000.).round() / 10.
 }

@@ -61,6 +61,7 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     let mut mit = a.clone();
     let mut begruenung = Vec::new();
     nicht_enthalten.extend(gruen.fehlt);
+    nicht_enthalten.extend(crate::vorbau::lasten(doc, book)); // BIM-38
     if !a.dach_mit_gruen {
         nicht_enthalten.extend(gruen.offen);
         if a.dach > 0. {

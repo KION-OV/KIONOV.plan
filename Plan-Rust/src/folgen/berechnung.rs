@@ -178,6 +178,7 @@ impl Analysis {
                         .collect(),
                     limits: q.limits(),
                     band: q.band(),
+                    glas: b.glaswaende.zu(wall.id).cloned(), // BIM-39
                 };
                 let at = Place {
                     storey: level.clone(),

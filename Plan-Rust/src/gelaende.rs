@@ -14,6 +14,7 @@ mod dialog;
 mod einlesen;
 pub(crate) mod erdarbeit;
 mod freiform;
+pub(crate) mod hauslagen; // LAND-04
 mod terrain;
 #[cfg(test)]
 mod tests;
@@ -291,14 +292,14 @@ impl Site {
             if let Some(t) = self.visible_surface() {
                 if let Ok(tin) = t.triangulate() {
                     out.extend(self.wall_faces(&t, &tin));
-                    let paved = self.hill_cover();
+                    let belaege = self.belaege(&t, &tin);
                     for tri in tin {
                         let p = t.xyz(tri);
                         let n = normal(p[0], p[1], p[2]);
                         let g = (8. * (n[0] - n[1]) / norm(n).max(1e-9)) as i16;
                         out.push(Face {
                             points: p.map(|a| (Pt::new(a[0], a[1]), a[2] - self.datum)),
-                            color: (if paved { erdarbeit::hanghaus::cover(p) } else { None })
+                            color: belaege.farbe(p)
                                 .unwrap_or([(177 + g) as u8, (196 + g) as u8, (159 + g) as u8]),
                         });
                     }

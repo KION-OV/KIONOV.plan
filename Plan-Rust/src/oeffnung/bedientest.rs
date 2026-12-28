@@ -336,6 +336,7 @@ fn reihe_aus_den_eigenschaften_ist_ein_schritt() {
     ui.klick(1., 0.);
     let schritte = ui.plan.back.len();
     // Vorschlag: doppelte Breite als Achsabstand, 1,60 m, zwei passen noch.
+    ui.element("Reihe …");
     ui.element("Zum Wandende");
     let fenster = |p: &Plan| p.doc.items.iter().filter(|i| i.kind == Kind::Window).count();
     assert_eq!(fenster(&ui.plan), 3);

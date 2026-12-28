@@ -50,9 +50,14 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.entwaesserung = Default::default();
     p.solar = Default::default(); // BIM-22
     p.dacheinbau = Default::default(); // BIM-24
+    p.vorbau = Default::default(); // BIM-38
     p.dachsicherheit = Default::default(); // BIM-26
+    p.einheiten = Default::default(); // BIM-34
+    p.hausgruppe = Default::default(); // BIM-40
     p.flachdach = Default::default(); // BIM-25
     p.erschliessung = Default::default(); // BIM-16
+    p.achsen = Default::default(); // BIM-33
+    p.halle = Default::default(); // BIM-42
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
     p.field = Default::default();
@@ -86,6 +91,7 @@ fn dach(p: &Plan) -> Dach {
             ring,
             kanten: vec![Kante::Traufe, Kante::Giebel, Kante::Traufe, Kante::Giebel],
             neigung: 35.,
+            profil: None,
         }],
         gauben: vec![],
         ablaeufe: vec![ablauf("a-sued", "Ablauf Süd", -0.5), ablauf("a-nord", "Ablauf Nord", y + 0.5)],

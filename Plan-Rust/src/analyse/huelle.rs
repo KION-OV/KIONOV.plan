@@ -24,6 +24,9 @@ pub(super) struct Model {
     pub faces: Vec<Face>,
     pub horizontal: Vec<Deck>,
     pub gaps: Vec<Gap>,
+    /// BIM-38: Zonen unter dem Glasdach eines Wintergartens.
+    #[serde(skip)]
+    pub vorbau: std::collections::BTreeMap<usize, crate::vorbau::Raumform>,
 }
 #[derive(Serialize)]
 pub(super) struct Gap {
@@ -125,6 +128,10 @@ impl Model {
             fingerprint,
             ..Self::default()
         };
+        let formen = crate::vorbau::raumformen(doc, book); // BIM-38
+        if !book.vorbauten.is_empty() {
+            m.fingerprint = hash(&(&m.fingerprint, &book.vorbauten));
+        }
         let h = book.house.as_ref();
         if book.rooms.pending() > 0 {
             m.gap(0, None, Pt::default(), "Raumzuordnung prüfen.");
@@ -149,6 +156,12 @@ impl Model {
             }
             for (r, label) in rooms.iter().zip(labels) {
                 let label_text = label.info.label();
+                // BIM-38: Unter dem Glasdach gilt die mittlere Raumhöhe.
+                let form = formen.iter().find(|f| f.ebene == ix && f.waende.iter().all(|w| r.waende.contains(w)));
+                let height = form.map_or(height, |f| f.mittlere(&r.punkte));
+                if let Some(f) = form {
+                    m.vorbau.insert(m.zones.len(), f.clone());
+                }
                 if !r.innen || r.flaeche < EPS {
                     m.gap(
                         ix,
@@ -183,7 +196,8 @@ impl Model {
                 continue;
             }
             for &w in &walls {
-                if (w.height - height).abs() > EPS {
+                let vorbau = formen.iter().any(|f| f.ebene == ix && f.waende.contains(&w.id)); // BIM-38
+                if !vorbau && (w.height - height).abs() > EPS {
                     m.gap(
                         ix,
                         Some(w.id),
@@ -211,6 +225,7 @@ impl Model {
             }
         }
         m.decks();
+        let streifen = m.vorbau_huelle(); // BIM-38
         if let Some(parts)=&book.physics{
             m.fingerprint=hash(&(&m.fingerprint,parts));
             m.parts=parts.clone();m.explicit_parts=true;
@@ -218,7 +233,7 @@ impl Model {
             for (&id,s) in &book.walls{
                 if let Some(e)=s.library_entry(){
                     let k=crate::library::components::wall(id,true);
-                    if m.faces.iter().any(|f|f.wall==id&&f.to.is_none()){
+                    if m.faces.iter().chain(&streifen).any(|f|f.wall==id&&f.to.is_none()){
                         if let Err(reason)=m.parts.set(&k,&crate::library::components::Spec::old(e)){
                             m.gap(0,Some(id),Pt::default(),&reason);
                         }
@@ -227,8 +242,49 @@ impl Model {
             }
         }
         m.envelope(book);
+        // Erst nach den Anschlüssen: Der Streifen endet am Glasdach und nicht
+        // an den Knoten des Grundrisses.
+        m.faces.extend(streifen);
         m.trace = folgen::Trace::from_plan(doc, book, &m);
         m
+    }
+    /// BIM-38: Glasdach mit Giebeln statt flacher Decke. Die Hauswand trennt
+    /// die Räume nur bis zum Anschluss, darüber liegt sie an der Außenluft.
+    /// Diese Streifen gibt die Funktion zurück.
+    fn vorbau_huelle(&mut self) -> Vec<Face> {
+        let mut streifen = Vec::new();
+        for (&i, form) in &self.vorbau {
+            for d in self.horizontal.iter_mut().filter(|d| d.from == i && d.top && d.to.is_none() && !d.junction) {
+                d.area = form.dach(d.area) + form.giebel;
+            }
+            for f in self.faces.iter_mut().filter(|f| f.wall == form.hauswand) {
+                let Some(to) = f.to.filter(|to| *to == i || f.from == i) else { continue };
+                let laenge = f.a.dist(f.b);
+                let frei = f.gross - laenge * form.anschluss;
+                if frei <= EPS {
+                    continue;
+                }
+                f.gross -= frei;
+                f.opaque = (f.opaque - frei).max(0.);
+                if to == i {
+                    streifen.push(Face {
+                        wall: f.wall,
+                        token: f.token.clone(),
+                        from: f.from,
+                        to: None,
+                        a: f.a,
+                        b: f.b,
+                        outward: f.outward,
+                        plan_angle_deg: f.plan_angle_deg,
+                        thickness: f.thickness,
+                        gross: frei,
+                        opaque: frei,
+                        openings: vec![],
+                    });
+                }
+            }
+        }
+        streifen
     }
     pub(super) fn gap(&mut self, ix: usize, wall: Option<u32>, position: Pt, reason: &str) {
         self.gaps.push(Gap {

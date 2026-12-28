@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #[path="../../Bibliothek/bibliothek.rs"]
 mod library;
+mod achsen; // BIM-33
 mod agent;
 mod analyse;
 mod anschluss;
@@ -127,8 +128,14 @@ mod gruendach; // BIM-23
 mod flachdach; // BIM-25
 mod solar; // BIM-22
 mod dacheinbau; // BIM-24
+mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
+mod einheiten; // BIM-34
+mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
+mod raumtypen; // BIM-35
+mod halle; // BIM-42
+mod stellplatz; // BIM-42
 mod schichten;
 mod schnitt;
 mod schnitt_ui;
@@ -143,6 +150,8 @@ mod studiotest;
 mod stuetze;
 // BIM-14: Öffnung und Verschattung.
 mod oeffnung;
+mod tuer; // BIM-39
+mod glaswand; // BIM-39
 mod teilgeschoss;
 mod stufen;
 mod symbol;

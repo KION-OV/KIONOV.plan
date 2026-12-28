@@ -209,7 +209,7 @@ struct Feldform {
 impl Feldform {
     fn neigung(&self, b: &Book) -> Option<f64> {
         let d = daecher(b).iter().find(|d| d.id == self.dach)?;
-        d.teile.get(self.teil).map(|t| t.neigung)
+        d.teile.get(self.teil).map(|t| t.neigung_von(self.kante))
     }
     fn lesen(&self, b: &Book) -> R<Vorgang> {
         if self.name.trim().is_empty() {

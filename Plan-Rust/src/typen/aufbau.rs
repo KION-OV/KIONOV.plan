@@ -170,7 +170,21 @@ impl Edit {
                 ui.selectable_value(&mut a.wood, true, "Holzfaser");
             });
         } else {
-            ui.label(txt("Mauerwerk · ohne Dämmung"));
+            let mut kern = a.material;
+            ComboBox::from_id_salt("aufbau-material-innen")
+                .selected_text(kern.name())
+                .width(ui.available_width() - 5.)
+                .show_ui(ui, |ui| {
+                    for m in System::INNEN {
+                        ui.selectable_value(&mut kern, m, m.name());
+                    }
+                });
+            if kern != a.material {
+                let mut s = a.spec();
+                s.kern_wechseln(kern);
+                *a = Assembly::from_spec(&s);
+            }
+            ui.label(txt("Ohne Dämmung"));
         }
         use crate::library::Library;
         let key = Id::new("kionov.library");
@@ -290,7 +304,7 @@ impl Edit {
             ui.end_row();
         }
         if partition {
-            super::stoffe::interior_ui(ui,&mut a.interior);
+            super::stoffe::interior_ui(ui,&mut a.interior,a.material);
         }
         Grid::new("Wandlagen")
             .num_columns(2)

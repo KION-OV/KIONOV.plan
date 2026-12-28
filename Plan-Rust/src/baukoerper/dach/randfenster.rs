@@ -280,7 +280,7 @@ impl Plan {
         let Some(d) = daecher(&self.book).iter().find(|d| d.id == e.dach) else { return };
         let gibt_es = match &e.wahl {
             Wahl::Nichts => true,
-            Wahl::Rinne(t, k) => d.teile.get(*t).is_some_and(|t| t.kanten.get(*k) == Some(&Kante::Traufe)),
+            Wahl::Rinne(t, k) => d.teile.get(*t).is_some_and(|t| matches!(t.kanten.get(*k), Some(Kante::Traufe | Kante::Krueppelwalm))),
             Wahl::Rohr(id) => d.ablaeufe.iter().any(|a| a.id == *id),
             Wahl::Krone => d.attika.is_some(),
         };
