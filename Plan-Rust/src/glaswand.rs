@@ -136,6 +136,9 @@ fn frei(book: &Book, wand: u32) -> R<()> {
     if book.feet.get(&wand) == Some(&crate::platte::boden::Foot::Tragabsicht) {
         return Err("Die Wand ist als tragend geplant. Eine Glastrennwand trägt nicht. Zuerst die Tragabsicht entfernen.".into());
     }
+    if book.fassaden.liste.values().any(|f| f.wand == wand) {
+        return Err("An der Wand hängt eine Fassade. Zuerst die Fassade entfernen.".into());
+    }
     Ok(())
 }
 
