@@ -313,11 +313,11 @@ fn affected_items(ui: &mut Ui, d: &Doc, b: &Book, h: &House, next: &Book, ix: us
         )
         .replace('.', ","),
     );
-    if let Some(s) = h.stair(ix - 1) {
+    for s in h.treppen_in(ix) {
         let hole = format!("{:.2} m²", s.area()).replace('.', ",");
         row(
             ui,
-            &format!("Treppe ab {}", h.name(ix - 1)),
+            &format!("{} ab {}", s.kennung().wort(), h.name(ix - 1)),
             format!("{} Steigungen   ·   Öffnung {hole}", s.rises),
         );
     }

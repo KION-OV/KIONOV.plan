@@ -11,6 +11,7 @@ use crate::trinkwasser::{Angabe, Quelle};
 use eframe::egui::Context;
 
 mod agent; // KI-10
+mod bauteile;
 mod bedienung;
 
 /// Wahre Fläche je Grundfläche bei 2 % Gefälle: √(1 + 0,02²).
@@ -32,7 +33,7 @@ fn werte(liste: &[(&str, f64)]) -> Block {
     b
 }
 fn ablauf(id: &str, x: f64, y: f64) -> Ablauf {
-    Ablauf { id: id.into(), name: format!("Ablauf {id}"), ort: pt(x, y) }
+    Ablauf { id: id.into(), name: format!("Ablauf {id}"), ort: pt(x, y), durchmesser: None }
 }
 /// L-Haus 12 × 8 m ohne die Ecke 4 × 2 m. Hinter der 0,25 m breiten Attika
 /// bleiben 11,5 × 7,5 − 4 × 2 = 78,25 m² Dachfläche, Gefälle 2 % nach Y.
@@ -54,7 +55,7 @@ fn l_dach() -> Dach {
         ablaeufe: vec![ablauf("ab-west", 2., 4.), ablauf("ab-ost", 10., 4.)],
         flaechen: Vec::new(),
         waende: false,
-        attika: Some(Attika { hoehe: 0.25, breite: 0.25 }),
+        attika: Some(Attika { hoehe: 0.25, breite: 0.25, abdeckung: None }),
     }
 }
 fn feld(id: &str, umriss: &[(f64, f64)]) -> Feld {
@@ -64,6 +65,7 @@ fn feld(id: &str, umriss: &[(f64, f64)]) -> Feld {
         art: Art::Extensiv,
         umriss: umriss.iter().map(|p| pt(p.0, p.1)).collect(),
         schichten: Schichten { substrat: 100., draen: 25., schutz: 5., ..Default::default() },
+        schwellen: None,
         angaben: werte(&[("trocken", 1.2), ("nass", 1.6), ("beiwert", 0.4), ("neigung", 5.), ("substrat", 80.)]),
     }
 }
@@ -80,7 +82,7 @@ const DACHWERTE: [(&str, f64); 7] = [
     ("kies_beiwert", 0.8),
 ];
 fn begruenung() -> Gruendach {
-    Gruendach { dach: "dach-l".into(), felder: vec![feld("gruen", &[])], kies: 50., durchdringungen: vec![kuppel()], angaben: werte(&DACHWERTE) }
+    Gruendach { dach: "dach-l".into(), felder: vec![feld("gruen", &[])], kies: 50., durchdringungen: vec![kuppel()], rand: None, angaben: werte(&DACHWERTE) }
 }
 /// 300 l/(s·ha), Dachbeiwert 0,9 und je Ablauf ein Fallrohr.
 fn regen() -> Entwaesserung {
@@ -90,6 +92,7 @@ fn regen() -> Entwaesserung {
         name: format!("Fallrohr {id}"),
         ablaeufe: vec![a.into()],
         ziel: Some(Ziel::Einleitung { name: "Übergabeschacht".into() }),
+        masse: Default::default(),
     };
     Entwaesserung {
         revision: 1,
@@ -125,6 +128,20 @@ fn plan_in(c: &Context, g: Option<Gruendach>) -> Box<Plan> {
     let d = p.doc.clone();
     p.try_commit_all(d, b, false).unwrap();
     p
+}
+/// L-Dach mit Begrünung auf der Dachplatte des Beispielhauses.
+pub(crate) fn haus_mit_gruendach() -> Box<Plan> {
+    let mut p = plan(Some(begruenung()));
+    p.book.house = Some(crate::gebaeude::House::new(&p.doc).unwrap());
+    p
+}
+/// Dasselbe Dach auf dem obersten Geschoss eines anderen Gebäudes.
+pub(crate) fn aufsetzen(b: &mut Book) {
+    let mut d = l_dach();
+    d.level = b.identity.part("storey", b.house.as_ref().unwrap().levels.len() - 1);
+    let fit = b.volumes.fit.get_or_insert_with(Default::default);
+    fit.daecher.push(d);
+    fit.gruendaecher.push(begruenung());
 }
 fn erg(b: &Book) -> Ergebnis {
     auswerten(b, finden(b, "dach-l").unwrap()).unwrap()
@@ -164,7 +181,9 @@ fn flaechen_volumen_last_und_abfluss_von_hand() {
     // Höchste Stelle der Begrünung 1 cm unter der höchsten Dachhaut.
     near(f.attika.unwrap(), 0.25 + 0.01 - 0.13 * SCHRAEG, 1e-9);
     near(e.attika.unwrap(), f.attika.unwrap(), 1e-9);
-    assert!(e.meldungen.is_empty(), "{:?}", e.meldungen);
+    // Ohne Durchmesser zählt der Streifen ab der Ablaufmitte.
+    assert_eq!(e.meldungen.len(), 1, "{:?}", e.meldungen);
+    assert!(meldet(&e, Stufe::Hinweis, "2 Abläufe haben keinen Durchmesser"));
     // West (29,485 · 0,4 + 12,64 · 0,8 + 1 · 0,9) · 0,03 = 0,68418 l/s.
     // Ost (25,485 · 0,4 + 9,64 · 0,8) · 0,03 = 0,53718 l/s.
     let [west, ost] = abfluss(&b);
@@ -234,7 +253,7 @@ fn verschobener_ablauf_zieht_streifen_und_regenwasser_mit() {
 fn attika_und_neigung_werden_gemeldet() {
     // Attika 10 cm: 10 + 1 − 13,0026 = −2,0 cm.
     let mut d = l_dach();
-    d.attika = Some(Attika { hoehe: 0.1, breite: 0.25 });
+    d.attika = Some(Attika { hoehe: 0.1, breite: 0.25, abdeckung: None });
     let e = erg(&buch(d, Some(begruenung())));
     assert!(meldet(&e, Stufe::Warnung, "Der Aufbau überragt die Attika um 2,0 cm"), "{:?}", e.meldungen);
     // Mindestüberstand 15 cm: Begrünung 13,0 cm, der Kies hat 20,0 cm.
@@ -261,7 +280,7 @@ fn attika_und_neigung_werden_gemeldet() {
     gruen.durchdringungen.clear();
     let e = erg(&buch(d, Some(gruen)));
     assert!(meldet(&e, Stufe::Warnung, "mit 35,0° zu steil"));
-    assert!(meldet(&e, Stufe::Hinweis, "keine Attika"));
+    assert!(meldet(&e, Stufe::Offen, "keine Attika"));
     // Der First bleibt begrünt: 9 × 5 m im Grundriss, in der Neigung mehr.
     near(e.gruen, 45., 1e-6);
     near(e.felder[0].dach, 45. / 35f64.to_radians().cos(), 1e-6);
@@ -282,7 +301,7 @@ fn fehlende_angaben_bleiben_offen() {
         "Größte Dachneigung fehlt",
         "Mindestdicke des Substrats fehlt",
         "Streifen um Abläufe: Die Breite fehlt",
-        "Streifen um Durchdringungen: Die Breite fehlt",
+        "Streifen um Durchdringungen und Gauben: Die Breite fehlt",
         "Eigenlast Kies trocken fehlt",
         "Abflussbeiwert Kiesstreifen fehlt",
         "Mindestüberstand der Attika fehlt",
@@ -326,6 +345,7 @@ fn retentionsdach_liefert_speicher() {
     g.felder[0].art = Art::Retention;
     g.felder[0].schichten.retention = 40.;
     g.felder[0].angaben.angaben.extend(werte(&[("rueckhaltung", 30.)]).angaben);
+    g.felder[0].angaben.wahl.insert(SPEICHERWAHL.0.into(), "getrennt".into());
     let mut b = buch(l_dach(), Some(g));
     // 54,97 m² · 30 l/m²
     near(erg(&b).felder[0].rueckhaltung.unwrap(), 1.6491, 1e-6);
@@ -347,6 +367,21 @@ fn retentionsdach_liefert_speicher() {
     near(v("ueberlauf"), 0., 1e-9);
     near(v("speicher"), 0.2273556, 1e-6);
     assert!(x.meldungen.iter().any(|m| m.stufe == Stufe::Hinweis && m.text.contains("0,88 m³")), "{:?}", x.meldungen);
+    // Enthält der Beiwert die Rückhaltung schon, zählt sie nicht doppelt. Ohne
+    // diese Angabe bleibt sie offen.
+    for (wahl, stufe, text) in [
+        (Some("enthalten"), Stufe::Hinweis, "enthält die Rückhaltung des Dachs schon"),
+        (None, Stufe::Offen, "fehlt, ob der Abflussbeiwert die Rückhaltung schon enthält"),
+    ] {
+        let mut b = b.clone();
+        let w = &mut b.volumes.fit.as_mut().unwrap().gruendaecher[0].felder[0].angaben.wahl;
+        w.clear();
+        w.extend(wahl.map(|t| (SPEICHERWAHL.0.to_string(), t.to_string())));
+        let x = rechnen(&b, Anlage::Rueckhaltung).unwrap();
+        assert!(x.wert("rueck-bilanz-000.speicher").is_none());
+        assert!(x.meldungen.iter().any(|m| m.stufe == stufe && m.text.contains(text)), "{:?}", x.meldungen);
+        assert_eq!(meldet(&erg(&b), Stufe::Offen, "Es fehlt, ob der Abflussbeiwert"), wahl.is_none());
+    }
     // Extensiv zählt nicht als Speicher.
     let fit = b.volumes.fit.as_mut().unwrap();
     fit.gruendaecher[0].felder[0].art = Art::Extensiv;
@@ -386,7 +421,7 @@ fn jede_operation_ist_ein_ruecknehmbarer_schritt() {
     let neu = Feld { id: String::new(), ..feld("x", &[]) };
     let vorgaenge = |id: &str| {
         [
-            Vorgang::Angaben { dach: dach(), kies: 50., angaben: werte(&DACHWERTE) },
+            Vorgang::Angaben { dach: dach(), kies: 50., angaben: werte(&DACHWERTE), rand: None },
             Vorgang::Durchdringung { dach: dach(), durchdringung: kuppel() },
             Vorgang::DurchdringungEntfernen { dach: dach(), id: "kuppel".into() },
             Vorgang::FeldEntfernen { dach: dach(), id: id.into() },
@@ -504,7 +539,7 @@ fn ausgabepaket_mit_last_und_quelle() {
 fn raum_schnitt_und_mengen() {
     let p = plan(Some(begruenung()));
     let d = &daecher(&p.book)[0];
-    let netz = flaechennetz(alle(&p.book), d, 0.);
+    let netz = flaechennetz(&p.book, alle(&p.book), d, 0.);
     // Deckflächen über dem Grundriss, senkrechte Flächen zählen nicht.
     let grund = |f: &crate::baukoerper::Face| {
         let [a, b, c] = f.points.map(|x| x.0);
@@ -530,4 +565,38 @@ fn raum_schnitt_und_mengen() {
     assert_eq!(zeilen.len(), 4);
     near(zeilen[0].dicke * zeilen[0].flaeche, e.felder[0].lagen[0].volumen, 1e-9);
     near(zeilen[3].dicke * zeilen[3].flaeche, e.kies_volumen, 1e-9);
+}
+
+/// BIM-24, BIM-26: Eine Lichtkuppel aus den Dacheinbauten zählt wie die eigene
+/// Durchdringung an derselben Stelle. Ein Wartungsweg bleibt ohne Begrünung.
+#[test]
+fn dacheinbau_und_wartungsweg_sind_ausgeschnitten() {
+    let eigen = erg(&buch(l_dach(), Some(begruenung())));
+    let mut g = begruenung();
+    g.durchdringungen.clear();
+    let leer = buch(l_dach(), Some(g.clone()));
+    assert!(erg(&leer).gruen > eigen.gruen + 1.);
+    // Die Länge zählt in der Dachneigung, im Grundriss bleibt genau 1 m.
+    let b = crate::dacheinbau::tests::lichtkuppel_in(&leer, "dach-l", pt(4., 6.), 1., SCHRAEG);
+    let e = erg(&b);
+    near(e.gruen, 54.97, 1e-6);
+    near(e.durchdringung, 1., 1e-6);
+    near(e.kies, eigen.kies, 1e-6);
+    // Wie im Handbeispiel bleibt nur der Hinweis zu den Abläufen.
+    assert_eq!(e.meldungen.len(), 1, "{:?}", e.meldungen);
+    assert!(meldet(&e, Stufe::Hinweis, "2 Abläufe haben keinen Durchmesser"));
+    // Ohne Breite des Streifens ist die Fläche vorläufig.
+    let mut ohne = b.clone();
+    ohne.volumes.fit.as_mut().unwrap().gruendaecher[0].angaben.angaben.remove("durchdringung");
+    assert!(meldet(&erg(&ohne), Stufe::Offen, "Durchdringungen"), "{:?}", erg(&ohne).meldungen);
+
+    // Weg 3 m lang und 0,6 m breit, quer zum Gefälle im Grundriss 0,6 / 1,0002.
+    let b = crate::dachsicherheit::tests::weg_in(&b, "dach-l", 0.6, &[(5.5, 6.), (8.5, 6.)]);
+    let e = erg(&b);
+    let weg = 3. * 0.6 / SCHRAEG;
+    near(e.gruen, 54.97 - weg, 1e-6);
+    near(e.rest, weg, 1e-6);
+    near(e.gesamt, e.gruen + e.kies + e.durchdringung + e.rest, 1e-6);
+    assert!(meldet(&e, Stufe::Hinweis, "1,80 m² bleiben für Wartungswege"), "{:?}", e.meldungen);
+    assert_eq!(e.meldungen.len(), 2, "{:?}", e.meldungen);
 }

@@ -9,6 +9,8 @@ fn art(name: &str) -> Art {
     match name {
         "Substrat" => Art::Substrat,
         "Kies" => Art::Kies,
+        "Schubschwelle" => Art::Holz,
+        "Randprofil" => Art::Deckung,
         "Schutzlage" | "Wurzelschutzbahn" => Art::Abdichtung,
         // Dränschicht und Retentionslage.
         _ => Art::Luft,

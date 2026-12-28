@@ -18,8 +18,14 @@ pub(crate) enum Vorgang {
         dachtyp: Option<String>,
     },
     FeldEntfernen { dach: String, id: String },
-    /// Kiesdicke und belegte Angaben für das ganze Dach ersetzen.
-    Angaben { dach: String, kies: f64, angaben: Block },
+    /// Kiesdicke, Randprofil und belegte Angaben für das ganze Dach ersetzen.
+    Angaben {
+        dach: String,
+        kies: f64,
+        angaben: Block,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rand: Option<Randprofil>,
+    },
     Durchdringung { dach: String, durchdringung: Durchdringung },
     DurchdringungEntfernen { dach: String, id: String },
     /// Entfernt die ganze Begrünung. Das Dach bleibt.
@@ -88,8 +94,9 @@ impl Vorgang {
                 let i = g.felder.iter().position(|f| f.id == *id).ok_or("Die begrünte Fläche fehlt.")?;
                 format!("{} entfernt", g.felder.remove(i).name)
             }
-            Self::Angaben { kies, angaben, .. } => {
+            Self::Angaben { kies, angaben, rand, .. } => {
                 g.kies = *kies;
+                g.rand = *rand;
                 g.angaben = angaben.clone();
                 "Streifen, Attika und Kies geändert".into()
             }
@@ -153,7 +160,8 @@ impl Plan {
             }
             _ => self.book.clone(),
         };
-        let text = v.anwenden(&mut book)? + &zusatz;
+        // BIM-22: Eine Durchdringung kann Module ungültig machen.
+        let text = v.anwenden(&mut book)? + &zusatz + &crate::solar::pruefhinweis(&self.book, &book);
         let ergebnis = finden(&book, v.dach()).map(|g| auswerten(&book, g)).transpose()?;
         Ok(Wechsel { book, text, ergebnis, epoch: self.revision.epoch() })
     }

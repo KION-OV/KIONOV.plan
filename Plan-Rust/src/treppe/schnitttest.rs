@@ -88,3 +88,40 @@ fn schnittbild_mit_formtreppe_im_haus() {
         let _ = zeichne(&doc, &book, &p, None);
     }
 }
+
+/// BIM-27: Zwei Treppen im selben Geschosspaar. Sollwerte in
+/// `Test/BIM-27/Referenzgrundlagen.md`.
+#[test]
+fn schnitt_quer_und_laengs_durch_zwei_treppen() {
+    let doc = crate::beispiel::haus();
+    let mut house = House::new(&doc).unwrap();
+    house.add(&doc, true).unwrap();
+    house.stairs = vec![Stair::sample(), crate::treppe::mehrfachtest::lauf_b()];
+    house.check(&doc).unwrap();
+    let quer = berechne(&doc, Pt::new(-1., 5.), Pt::new(13., 5.));
+    // Die Decke zerfällt in drei Strecken, die Bodenplatte bleibt ganz.
+    let decke = plate_spans(&house, 1, &quer);
+    let laengen: Vec<f64> = decke.iter().map(|(a, b)| b - a).collect();
+    assert_eq!(laengen.len(), 3, "{decke:?}");
+    for (ist, soll) in laengen.iter().zip([8.21, 0.80, 0.79]) {
+        assert!((ist - soll).abs() < 1e-7, "{laengen:?}");
+    }
+    assert_eq!(plate_spans(&house, 0, &quer).len(), 1);
+    let total = house.z(1) - house.z(0);
+    let book = Book {
+        house: Some(house),
+        ..Book::default()
+    };
+    // Der Längsschnitt trifft nur den eigenen Lauf und dessen Öffnung.
+    for (n, x) in [(0, 10.65), (1, 8.75)] {
+        let p = berechne(&doc, Pt::new(x, 9.), Pt::new(x, 1.));
+        let h = book.house.as_ref().unwrap();
+        for (m, s) in h.stairs.iter().enumerate() {
+            let run = steps(s, total, &p);
+            assert_eq!(run.len(), if m == n { s.rises - 1 } else { 0 });
+        }
+        assert_eq!(plate_spans(h, 1, &p).len(), 2);
+        let _ = zeichne(&doc, &book, &p, None);
+    }
+    let _ = zeichne(&doc, &book, &quer, None);
+}

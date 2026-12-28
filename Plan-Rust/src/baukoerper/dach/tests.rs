@@ -95,11 +95,22 @@ fn dachaufsicht_zeigt_rueckspruch_grat_kehle_und_first() {
     let grat = von(Art::Grat);
     let projiziert: f64 = grat.iter().map(|x| x.a.dist(x.b)).sum();
     near(projiziert, 14.5 * 2f64.sqrt(), 1e-6);
-    // Die Grate des Walms laufen über die Spitze durch. Der Südwestgrat
-    // reicht bis zum Anbaufirst, der Nordostgrat liegt unter dem Anbau.
-    assert!(grat.iter().any(|x| gleiche_strecke(x, pt(-0.5, -0.5), pt(5., 5.))), "{grat:?}");
-    assert!(grat.iter().any(|x| gleiche_strecke(x, pt(-0.5, 8.5), pt(8.5, -0.5))), "{grat:?}");
-    assert_eq!(grat.len(), 2);
+    // Vier Grate treffen sich in der Walmspitze (4|4), dort wechselt die
+    // Steigung. Der nordöstliche endet am Anbaufirst.
+    for (a, b) in [
+        (pt(-0.5, -0.5), pt(4., 4.)),
+        (pt(-0.5, 8.5), pt(4., 4.)),
+        (pt(8.5, -0.5), pt(4., 4.)),
+        (pt(5., 5.), pt(4., 4.)),
+    ] {
+        assert!(grat.iter().any(|x| gleiche_strecke(x, a, b)), "{grat:?}");
+    }
+    assert_eq!(grat.len(), 4);
+    // Je Meter Grundmaß steigt der Grat um tan 35° auf √2 m Grundriss:
+    // 14,5 · √(2 + tan² 35°) = 22,882 m.
+    let wahr: f64 = grat.iter().map(|x| x.laenge()).sum();
+    near(wahr, 14.5 * (2. + t * t).sqrt(), 1e-6);
+    near(wahr, 22.882, 1e-3);
     let ortgang: f64 = von(Art::Ortgang).iter().map(|x| x.a.dist(x.b)).sum();
     near(ortgang, 7., 1e-6); // Giebel des Anbaus bei x = 12,5
     assert!(von(Art::Versatz).is_empty());
@@ -143,8 +154,8 @@ fn zwei_schnitte_durch_haupthaus_rueckspruch_und_anbau() {
 fn ablauf_erhaelt_die_zugehoerigen_dachteilflaechen() {
     let mut d = l_dach(Form::Kombiniert);
     d.ablaeufe = vec![
-        Ablauf { id: "ablauf-a".into(), name: "Fallrohr Südost".into(), ort: pt(12.5, 1.5) },
-        Ablauf { id: "ablauf-b".into(), name: "Fallrohr Nordwest".into(), ort: pt(-0.5, 8.5) },
+        Ablauf { id: "ablauf-a".into(), name: "Fallrohr Südost".into(), ort: pt(12.5, 1.5), durchmesser: None },
+        Ablauf { id: "ablauf-b".into(), name: "Fallrohr Nordwest".into(), ort: pt(-0.5, 8.5), durchmesser: None },
     ];
     let f = d.flaechen().unwrap();
     let e = d.einzuege(&f);
@@ -168,8 +179,8 @@ fn flachdach_teilt_einzugsflaechen_nach_naechstem_ablauf() {
     assert_eq!(d.teile.len(), 1);
     d.ueberstand = 0.;
     d.ablaeufe = vec![
-        Ablauf { id: "ablauf-a".into(), name: "A".into(), ort: pt(2., 4.) },
-        Ablauf { id: "ablauf-b".into(), name: "B".into(), ort: pt(10., 4.) },
+        Ablauf { id: "ablauf-a".into(), name: "A".into(), ort: pt(2., 4.), durchmesser: None },
+        Ablauf { id: "ablauf-b".into(), name: "B".into(), ort: pt(10., 4.), durchmesser: None },
     ];
     let f = d.flaechen().unwrap();
     near(f.iter().map(|x| x.grundflaeche()).sum::<f64>(), 88., 1e-6);
@@ -207,11 +218,31 @@ fn formen_flach_pult_sattel_walm_auf_dem_rechteck() {
             }
             Form::Sattel => {
                 assert_eq!(anzahl(Art::First), 1);
-                assert_eq!(anzahl(Art::Ortgang), 2);
+                // Je Giebel steigt ein Ortgang zum First und einer fällt ab.
+                assert_eq!(anzahl(Art::Ortgang), 4);
             }
             _ => assert_eq!(f.len(), 1),
         }
     }
+}
+
+#[test]
+fn ortgang_steht_mit_der_wahren_laenge_im_mengenbericht() {
+    // Satteldach auf 10 × 6 m, 35°, ohne Überstand. Je Giebel zwei Schrägen
+    // über 3 m: 2 · 6 / cos 35° = 14,649 m, im Grundriss nur 12 m.
+    let r = vec![pt(0., 0.), pt(10., 0.), pt(10., 6.), pt(0., 6.)];
+    let mut d = l_dach(Form::Sattel);
+    d.teile = umriss::teile(&r, Form::Sattel, 35.).unwrap();
+    d.umriss = r;
+    d.ueberstand = 0.;
+    let m = d.mengen().unwrap();
+    let von = |a: Art| m.linien.iter().find(|x| x.0 == a).unwrap().1;
+    near(von(Art::Ortgang), 12. / 35f64.to_radians().cos(), 1e-6);
+    near(von(Art::Ortgang), 14.649, 1e-3);
+    near(von(Art::First), 10., 1e-6);
+    near(von(Art::Traufe), 20., 1e-6);
+    let s = d.bericht(&Book::default()).unwrap();
+    assert!(s.contains("Ortgang 14,65 m") || s.contains("Ortgang 14.65 m"), "{s}");
 }
 
 #[test]
@@ -334,8 +365,77 @@ fn gauben_schneiden_die_dachflaeche_und_liefern_mengen() {
     assert!(anwenden(&mut b, Aenderung::Gaube { dach: id, gaube: g }).is_err());
 }
 
+/// Die Traufflucht des Anbaus liegt bei y = 1,5 und teilt die Westfläche des
+/// Haupthauses nicht. Eine Gaube von y = 1,1 bis 2,9 hat dort Platz.
 #[test]
-fn waende_unter_einer_dachflaeche_reichen_bis_zum_dach() {
+fn gaube_ueber_der_anbautraufe_liegt_in_einer_durchgehenden_flaeche() {
+    let mut b = Book::default();
+    let mut d = l_dach(Form::Sattel);
+    d.id = neue_id();
+    let f = d.flaechen().unwrap();
+    let west: Vec<_> = f.iter().filter(|x| (x.teil, x.kante) == (0, 3)).collect();
+    assert_eq!(west.len(), 1, "{west:?}");
+    near(west[0].grundflaeche(), 4.5 * 9., 1e-6);
+    near(f.iter().map(|x| x.grundflaeche()).sum::<f64>(), 81. + 28., 1e-6);
+    let id = d.id.clone();
+    anwenden(&mut b, Aenderung::Neu(d)).unwrap();
+    let gaube = |mitte: f64| Gaube {
+        id: String::new(),
+        art: Gaubenart::Schlepp,
+        teil: 0,
+        kante: 3,
+        mitte,
+        abstand: 0.7,
+        breite: 1.8,
+        hoehe: 0.8,
+        neigung: 12.,
+    };
+    // Die Kante läuft von y = 8 nach y = 0.
+    anwenden(&mut b, Aenderung::Gaube { dach: id.clone(), gaube: gaube(6.) }).unwrap();
+    assert_eq!(b.volumes.bodies.iter().map(|v| v.cuts.len()).sum::<usize>(), 1);
+    // Über den Ortgang hinaus bleibt sie abgelehnt.
+    assert!(anwenden(&mut b, Aenderung::Gaube { dach: id, gaube: gaube(8.) }).is_err());
+}
+
+/// Ältere Dateien enthalten die Westfläche in zwei Stücken. Beim nächsten
+/// Ändern rücken die Nummern auf, der Wandanschluss bleibt am Anbau.
+#[test]
+fn wandanschluss_folgt_der_flaeche_und_nicht_ihrer_nummer() {
+    let mut b = Book::default();
+    let mut d = l_dach(Form::Sattel);
+    d.id = neue_id();
+    anwenden(&mut b, Aenderung::Neu(d)).unwrap();
+    let d = daecher(&b)[0].clone();
+    let mut alt = b.volumes.bodies.clone();
+    let west = alt.iter().position(|v| v.ring.iter().all(|q| q.x < 4. + 1e-6)).unwrap();
+    let mut nord = alt[west].clone();
+    for q in &mut alt[west].ring {
+        q.y = q.y.min(1.5);
+    }
+    for q in &mut nord.ring {
+        q.y = q.y.max(1.5);
+    }
+    alt.insert(west + 1, nord);
+    for (n, v) in alt.iter_mut().enumerate() {
+        v.id = d.flaechen_id(n);
+    }
+    let letzte = alt.len() - 1;
+    let ring = &alt[letzte].ring;
+    let ort = ring.iter().fold(Pt::default(), |s, q| s + *q) * (1. / ring.len() as f64);
+    b.volumes.fit.as_mut().unwrap().daecher[0].flaechen = alt.iter().map(|v| v.id.clone()).collect();
+    b.volumes.bodies = alt;
+    let head = Some(crate::baukoerper::wandform::Head { roof: d.flaechen_id(letzte), gap: 0. });
+    b.volumes.forms.0.insert(7, crate::baukoerper::wandform::Profile { head, ..Default::default() });
+    anwenden(&mut b, Aenderung::Neigung { dach: d.id.clone(), grad: 36. }).unwrap();
+    assert_eq!(b.volumes.bodies.len(), letzte);
+    let roof = &b.volumes.forms.0[&7].head.as_ref().unwrap().roof;
+    assert_eq!(*roof, d.flaechen_id(letzte - 1));
+    let v = b.volumes.bodies.iter().find(|v| v.id == *roof).unwrap();
+    assert!(super::flaechen::innen(&v.ring, ort));
+}
+
+#[test]
+fn innenwaende_reichen_bis_zum_dach() {
     let mut p = Plan::new(&Default::default());
     p.replace(crate::beispiel::haus(), "Haus");
     let v = Vorgabe { form: Form::Kombiniert, ..Default::default() };
@@ -346,8 +446,9 @@ fn waende_unter_einer_dachflaeche_reichen_bis_zum_dach() {
     // Wand 11 steht ganz unter der Nordfläche des Haupthauses.
     let head = p.book.volumes.forms.0.get(&11).and_then(|f| f.head.as_ref()).expect(&msg);
     assert!(daecher(&p.book)[0].flaechen.contains(&head.roof));
-    // Wände unter Grat oder Kehle bleiben stehen, der Grund steht im Bericht.
-    assert!(msg.contains("Nicht angeschlossen"), "{msg}");
+    // Wände unter Grat oder Kehle führt das Dach selbst.
+    assert!(!msg.contains("Nicht angeschlossen"), "{msg}");
+    assert!(super::wand::koepfe(&p.doc, &p.book).iter().any(|k| k.innen), "{msg}");
     p.history(false);
     assert_eq!(p.book, vorher);
 }
@@ -355,9 +456,33 @@ fn waende_unter_einer_dachflaeche_reichen_bis_zum_dach() {
 #[test]
 fn bericht_nennt_linien_schichten_und_ablaeufe() {
     let mut d = l_dach(Form::Kombiniert);
-    d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Fallrohr".into(), ort: pt(12.5, 1.5) }];
-    let s = d.bericht().unwrap();
+    d.ablaeufe = vec![Ablauf { id: "ablauf-a".into(), name: "Fallrohr".into(), ort: pt(12.5, 1.5), durchmesser: None }];
+    let s = d.bericht(&Book::default()).unwrap();
     for soll in ["Kehle", "Grat", "First", "Dachziegel", "Fallrohr · Grundfläche 109,00 m²"] {
         assert!(s.contains(soll), "{soll} fehlt in\n{s}");
+    }
+}
+
+/// IfcRoofTypeEnum folgt der Dachform. Ein Flachdach war früher ein Satteldach.
+#[test]
+fn ifc_nennt_die_dachform() {
+    let faelle = [
+        (Form::Flach, "FLAT_ROOF"),
+        (Form::Pult, "SHED_ROOF"),
+        (Form::Sattel, "GABLE_ROOF"),
+        (Form::Walm, "HIP_ROOF"),
+        (Form::Kombiniert, "HIP_ROOF"),
+    ];
+    for (form, soll) in faelle {
+        let mut p = Plan::new(&eframe::egui::Context::default());
+        p.replace(crate::beispiel::haus(), "IFC");
+        let vorher = crate::ifc::write(&p.doc, &p.book, &p.book.meta).unwrap();
+        p.dach_aus_gebaeude(pt(4., 4.), &Vorgabe { form, ..Default::default() }).unwrap();
+        let nachher = crate::ifc::write(&p.doc, &p.book, &p.book.meta).unwrap();
+        for art in ["FLAT_ROOF", "SHED_ROOF", "GABLE_ROOF", "HIP_ROOF"] {
+            let mehr = |t: &str| t.matches(&format!(".{art}.")).count() as i64;
+            let neu = if art == soll { daecher(&p.book)[0].flaechen.len() as i64 } else { 0 };
+            assert_eq!(mehr(&nachher) - mehr(&vorher), neu, "{form:?} · {art}");
+        }
     }
 }

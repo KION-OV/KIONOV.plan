@@ -3,6 +3,7 @@
 //!
 //! Jede Änderung ist ein [`Vorgang`]. Aufsicht und Spalte zeigen sie zuerst
 //! als Vorschau. „Übernehmen“ schreibt einen Schritt, Strg+Z nimmt ihn zurück.
+use super::schatten::{schatten, Schatten};
 use super::*;
 use crate::app::{bold, txt, Plan, HAUPT, INK, PAPER, RED, WHITE};
 use crate::baukoerper::dach::{daecher, innen, linien, Dach, Flaeche, Linie};
@@ -63,6 +64,8 @@ struct Bild {
     revision: [u64; 2],
     daecher: Vec<Dachbild>,
     bisher: Rc<Auswertung>,
+    /// Besonnung der übernommenen Belegung, `None` ohne Modulfeld.
+    schatten: Option<R<Schatten>>,
     vorgang: Option<R<Vorgang>>,
     vorschau: Option<R<Wechsel>>,
 }
@@ -91,6 +94,10 @@ pub(crate) struct Editor {
     pub(super) formular: Option<Formular>,
     pub(super) blick: Blick,
     bild: Option<Bild>,
+    /// Schatten am 21. Dezember in der Aufsicht.
+    pub(super) schatten_zeigen: bool,
+    /// Abschnitt, bei dem die Spalte bis zur ersten Handlung steht.
+    pub(super) ziel: Option<&'static str>,
     verwerfen: bool,
     fehler: String,
     /// Planstand nach dem letzten Schritt aus diesem Bereich.
@@ -154,6 +161,7 @@ enum Tat {
     Verwerfen,
     Weiter,
     Zurueck,
+    Schatten(bool),
     DachZeichnen,
     Schliessen,
 }
@@ -200,6 +208,21 @@ impl Plan {
         }
     }
 
+    /// Schaltet den Schatten am 21. Dezember in der Aufsicht ein.
+    pub(crate) fn solar_schatten_zeigen(&mut self) {
+        self.solar.schatten_zeigen = true;
+    }
+    /// Blättert die Spalte einmal bis zu diesem Abschnitt.
+    pub(crate) fn solar_blaettern(&mut self, abschnitt: &'static str) {
+        self.solar.ziel = Some(abschnitt);
+    }
+    /// Öffnet das Formular eines vorhandenen Strangs.
+    pub(crate) fn solar_strang_bearbeiten(&mut self, id: &str) {
+        if let Some(x) = self.book.solar.straenge.iter().find(|x| x.id == *id) {
+            self.solar.formular = Some(Formular::strang(x));
+        }
+    }
+
     /// Kontextmenü am Dach.
     pub(crate) fn kontext_solar(&mut self, ui: &mut Ui, punkt: Pt) {
         if crate::kontext::punkt(ui, "Solaranlage …", "") {
@@ -216,15 +239,19 @@ impl Plan {
             e.bild = alt;
             return;
         }
-        let (daecher, bisher) = match alt {
-            Some(b) => (b.daecher, b.bisher),
-            None => (daecher(&self.book).iter().map(Dachbild::neu).collect(), Rc::new(auswerten(&self.book))),
+        let (daecher, bisher, schatten) = match alt {
+            Some(b) => (b.daecher, b.bisher, b.schatten),
+            None => {
+                let a = Rc::new(auswerten(&self.book));
+                let s = (!a.felder.is_empty()).then(|| schatten(&self.book, &a));
+                (daecher(&self.book).iter().map(Dachbild::neu).collect(), a, s)
+            }
         };
         let vorschau = vorgang.as_ref().map(|v| match v {
             Ok(v) => self.solar_pruefen(std::slice::from_ref(v)),
             Err(f) => Err(f.clone()),
         });
-        e.bild = Some(Bild { revision, daecher, bisher, vorgang, vorschau });
+        e.bild = Some(Bild { revision, daecher, bisher, schatten, vorgang, vorschau });
     }
 
     /// Übernimmt genau die gezeigte Vorschau als einen Schritt.
@@ -248,6 +275,7 @@ impl Plan {
 
     fn solar_tat(&mut self, c: &Context, e: &mut Editor, tat: Tat) -> R<()> {
         e.fehler.clear();
+        e.ziel = None;
         match tat {
             Tat::Formular(f) => {
                 e.verwerfen = false;
@@ -270,6 +298,7 @@ impl Plan {
                 e.auswahl = Auswahl::Nichts;
                 e.letzter = None;
             }
+            Tat::Schatten(an) => e.schatten_zeigen = an,
             Tat::DachZeichnen => self.gehe_zu(c, Action::Palette(crate::rahmen::Werkzeug::Dach)),
             Tat::Schliessen => {}
         }

@@ -2,12 +2,12 @@
 //! gekennzeichneten Raum.
 //!
 //! Gesucht wird mit der gemeinsamen Wegsuche, ohne Treppen. Geschosse
-//! verbinden nur eingetragene Rampen und Aufzüge. Fehlt ein solcher Weg,
-//! nennt der Befund die Stelle, an der er endet, und den Grund. Dafür fallen
+//! verbinden nur gezeichnete (BIM-16) und eingetragene Rampen und Aufzüge.
+//! Fehlt ein solcher Weg, nennt der Befund die Stelle, an der er endet, und den Grund. Dafür fallen
 //! die Forderungen der Reihe nach weg: erst die Maße, dann die
 //! Stufenfreiheit, zuletzt Möbel und andere Einbauten.
 use super::breiten::{abschliessen, mindestens, pflicht, sollwert, wert};
-use super::wege::{Anlagenart, Groesse};
+use super::wege::{alle_anlagen, Anlagenart, Groesse};
 use super::{komma, lage, umgebung, Hindernisart, R};
 use crate::ausbau::geometrie as bau;
 use crate::detail::Book;
@@ -110,8 +110,9 @@ pub(crate) fn wegstand(doc: &Doc, book: &Book) -> R<Wegstand> {
             )),
         }
     }
+    let alle = alle_anlagen(book);
     for a in &anlagen {
-        let fehlt = w.anlagen[&a.id].halte.len() - a.halte.len();
+        let fehlt = alle[&a.id].halte.len() - a.halte.len();
         if fehlt > 0 {
             hinweise.push(format!(
                 "{}: Anschlüsse in entfernten Geschossen: {fehlt}.",
@@ -180,7 +181,7 @@ fn hoechstens(ist: f64, grenze: &R<&Grenzwert>) -> Urteil {
 fn anlagen(book: &Book) -> Vec<Anlagenbefund> {
     let w = &book.barrierefrei.wege;
     let steigung = w.grenze(book, Groesse::Rampensteigung);
-    w.anlagen
+    alle_anlagen(book)
         .iter()
         .map(|(id, a)| {
             let halte = a.lagen(book);
@@ -210,17 +211,20 @@ fn anlagen(book: &Book) -> Vec<Anlagenbefund> {
 /// Gehweg. Die Rampe zählt mit ihrer schrägen Länge, Podeste fehlen darin.
 fn verbindungen(book: &Book, anlagen: &[Anlagenbefund]) -> Vec<Verbindung> {
     let mut out = Vec::new();
+    let alle = alle_anlagen(book);
     for a in anlagen {
-        let lauf = book.barrierefrei.wege.anlagen[&a.id].lauf;
+        let lauf = alle[&a.id].lauf;
+        // BIM-16: Eine gezeichnete Rampe kennt Podeste und Lauflinie.
+        let bauteil = crate::erschliessung::laufweg(book, a.id);
         for h in a.halte.windows(2) {
             out.push(Verbindung {
                 art: Verbindungsart::Stufenlos(a.id),
                 titel: a.titel.clone(),
                 von: h[0],
                 nach: h[1],
-                laenge: lauf.map_or(0., |l| l.hypot(a.hoehe)),
+                laenge: bauteil.as_ref().map_or_else(|| lauf.map_or(0., |l| l.hypot(a.hoehe)), |b| b.0),
                 breite: None,
-                linie: vec![h[0].1, h[1].1],
+                linie: bauteil.as_ref().map_or_else(|| vec![h[0].1, h[1].1], |b| b.1.clone()),
             });
         }
     }
@@ -657,6 +661,7 @@ fn rechnen(
     book: &Book,
 ) -> R<Rechenstand> {
     let w = &book.barrierefrei.wege;
+    let alle = alle_anlagen(book);
     let mut m = Rechenmodell::default();
     for b in befunde {
         if let Some(weg) = &b.weg {
@@ -666,7 +671,7 @@ fn rechnen(
         }
     }
     for a in anlagen {
-        let anlage = &w.anlagen[&a.id];
+        let anlage = &alle[&a.id];
         let name = anlagenschritt(a.id);
         let quelle: String = anlage.quelle.beleg.chars().take(192).collect();
         let mut e = Vec::new();

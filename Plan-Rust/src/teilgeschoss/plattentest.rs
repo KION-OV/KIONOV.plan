@@ -65,7 +65,7 @@ fn geschossplatte_ist_in_mengen_und_schnitt_offen() {
         .unwrap();
     let ab = platte::abzug(&p.book, 1, &umriss);
     assert!(ab > 7.5 && ab < 7. + 12., "{ab}");
-    let teile = platte::ringe(&umriss, None, &platte::loecher(&p.book, 1));
+    let teile = platte::ringe(&umriss, &[], &platte::loecher(&p.book, 1));
     assert_eq!(teile.len(), 1);
     assert_eq!(teile[0].len(), 2, "Außenrand mit Rücksprung und ein Loch für den Luftraum");
     assert!(teile[0][0].len() > umriss.len());
@@ -204,4 +204,31 @@ fn hoehenkote_und_stuetzen_stehen_je_einmal_im_schnitt() {
         assert_eq!((m.0, o.0), (1, 1));
         assert_eq!(m.1 - o.1, crate::stuetze::ansicht::schnitt(&flach, a, b).len());
     }
+}
+
+/// Der Raumstempel im Schnitt nennt die Fläche mit Boden, wie der Grundriss.
+#[test]
+fn raumflaeche_im_schnitt_ohne_luftraum() {
+    use crate::papier::Mark;
+    let mut p = haus_ohne_decken();
+    let profil = crate::schnitt::berechne(&p.doc, Pt::new(-1., 1.5), Pt::new(12., 1.5));
+    let flaeche = |p: &Plan| {
+        let h = p.book.house.as_ref().unwrap();
+        let rooms = super::raeume(h.doc(&p.doc, 1), &p.book, 1);
+        rooms.into_iter().find(|r| super::innen(&r.punkte, Pt::new(2.5, 1.5))).unwrap().flaeche
+    };
+    let zaehlen = |p: &Plan, a: f64| {
+        let text = format!("{a:.2} m²").replace('.', ",");
+        let bild = crate::schnittbild::canvas(&p.doc, &p.book, &profil, None).0;
+        bild.marks.iter().filter(|m| matches!(m, Mark::Text(_, t, ..) if *t == text)).count()
+    };
+    let alt = flaeche(&p);
+    let vorher = zaehlen(&p, alt);
+    assert!(vorher > 0, "{alt}");
+    Auftrag::Bereich { art: Art::Luftraum, ebene: 0, bis: None, kontur: rechteck(2., 1., 3., 1.4) }
+        .ausfuehren(&mut p)
+        .unwrap();
+    let neu = flaeche(&p);
+    nah(neu, alt - 0.4);
+    assert_eq!((zaehlen(&p, alt), zaehlen(&p, neu)), (vorher - 1, 1));
 }

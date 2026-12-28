@@ -121,6 +121,107 @@ pub(crate) struct Rinne {
     pub traufen: Vec<Traufe>,
     /// Kennungen der Abläufe aus dem Dachmodell.
     pub ablaeufe: Vec<String>,
+    /// BIM-13: Maße an der Traufe. Die Rechnung liest sie nicht.
+    #[serde(default, skip_serializing_if = "Rinnenmass::is_empty")]
+    pub masse: Rinnenmass,
+}
+
+/// BIM-13: Querschnitt einer vorgehängten Rinne.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Bauform {
+    Halbrund,
+    Kasten,
+}
+impl Bauform {
+    pub const ALLE: [Self; 2] = [Self::Halbrund, Self::Kasten];
+    pub fn titel(self) -> &'static str {
+        match self {
+            Self::Halbrund => "Halbrundrinne",
+            Self::Kasten => "Kastenrinne",
+        }
+    }
+}
+
+/// BIM-13: Maße der vorgehängten Rinne. Was fehlt, bleibt offen. Aus dem
+/// Zuschnitt folgt keine Breite, dafür fehlt eine belegte Zuordnung.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Rinnenmass {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bauform: Option<Bauform>,
+    /// Zuschnitt oder Nennmaß in mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zuschnitt: Option<f64>,
+    /// Obere Breite außen in mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub breite: Option<f64>,
+    /// Tiefe der Kastenrinne in mm. Halbrund ist die Tiefe die halbe Breite.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tiefe: Option<f64>,
+    /// Längsgefälle in mm/m. Die Richtung folgt aus den Abläufen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gefaelle: Option<f64>,
+    /// Oberkante am Hochpunkt unter OK Dachhaut der Traufe in mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub absenkung: Option<f64>,
+}
+impl Rinnenmass {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+    /// Bauform, Breite und Tiefe in Metern, sobald der Querschnitt feststeht.
+    pub fn querschnitt(&self) -> Option<(Bauform, f64, f64)> {
+        let (form, b) = (self.bauform?, self.breite? / 1000.);
+        let t = match form {
+            Bauform::Halbrund => b * 0.5,
+            Bauform::Kasten => self.tiefe? / 1000.,
+        };
+        Some((form, b, t))
+    }
+    fn pruefe(&self, name: &str) -> R<()> {
+        grenzen(self.zuschnitt, 100., 2000., name, "Zuschnitt", "mm")?;
+        grenzen(self.breite, 40., 800., name, "Breite", "mm")?;
+        grenzen(self.tiefe, 20., 800., name, "Tiefe", "mm")?;
+        grenzen(self.gefaelle, 0., 100., name, "Gefälle", "mm/m")?;
+        grenzen(self.absenkung, 0., 500., name, "Absenkung", "mm")
+    }
+}
+
+/// BIM-13: Maße und Lage eines Fallrohrs. Was fehlt, bleibt offen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Rohrmass {
+    /// Außendurchmesser in mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub durchmesser: Option<f64>,
+    /// Achse im Grundriss. Ohne Angabe steht das Rohr unter dem Ablauf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ort: Option<Pt>,
+    /// Unteres Ende über Projekt-Null in m.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unten: Option<f64>,
+}
+impl Rohrmass {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+    fn pruefe(&self, name: &str) -> R<()> {
+        grenzen(self.durchmesser, 30., 400., name, "Durchmesser", "mm")?;
+        grenzen(self.unten, -100., 1000., name, "Unteres Ende", "m")?;
+        for v in self.ort.iter().flat_map(|p| [p.x, p.y]) {
+            grenzen(Some(v), -1e5, 1e5, name, "Lage", "m")?;
+        }
+        Ok(())
+    }
+}
+fn grenzen(v: Option<f64>, von: f64, bis: f64, name: &str, was: &str, einheit: &str) -> R<()> {
+    match v {
+        Some(v) if !(von..=bis).contains(&v) => {
+            Err(format!("{name} · {was} zwischen {von} und {bis} {einheit} eingeben."))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Wohin ein Fallrohr entwässert.
@@ -142,6 +243,9 @@ pub(crate) struct Fallrohr {
     /// Ohne Angabe bleibt die Einleitstelle erkennbar offen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ziel: Option<Ziel>,
+    /// BIM-13: Maße und Lage am Gebäude. Die Rechnung liest sie nicht.
+    #[serde(default, skip_serializing_if = "Rohrmass::is_empty")]
+    pub masse: Rohrmass,
 }
 
 /// Gespeicherte Angaben zur Dachentwässerung.
@@ -208,6 +312,7 @@ impl Entwaesserung {
                 }
             }
             liste(&r.ablaeufe, &r.name)?;
+            r.masse.pruefe(&r.name)?;
         }
         let mut vergeben = BTreeSet::new();
         for f in &self.fallrohre {
@@ -217,6 +322,7 @@ impl Entwaesserung {
                 return Err(format!("{} · Die Kennung ist doppelt.", f.name));
             }
             liste(&f.ablaeufe, &f.name)?;
+            f.masse.pruefe(&f.name)?;
             for a in &f.ablaeufe {
                 if !vergeben.insert(a) {
                     return Err(format!(

@@ -37,7 +37,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     if ix == 0 {
         technikbild::schliessen(p);
         p.section.open = false;
-        p.open_entry();
+        p.run_entry_action(Action::Referenzgebaeude);
         return;
     }
     p.entry.open = false;

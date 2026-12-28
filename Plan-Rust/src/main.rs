@@ -119,7 +119,11 @@ mod referenzwohnhaus; // BIM-20
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
 mod gruendach; // BIM-23
+mod flachdach; // BIM-25
 mod solar; // BIM-22
+mod dacheinbau; // BIM-24
+mod dachsicherheit; // BIM-26
+mod erschliessung; // BIM-16
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

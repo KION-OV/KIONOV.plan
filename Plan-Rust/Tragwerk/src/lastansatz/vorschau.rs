@@ -15,6 +15,7 @@ pub(crate) enum Herkunft {
     Schichten,
     Aufbau,
     Trennwand,
+    Solaranlage,
     Nutzung,
     Wartung,
     Schnee,
@@ -28,6 +29,7 @@ impl Herkunft {
             Self::Schichten => "Wand- und Dachschichten",
             Self::Aufbau => "Bodenaufbau",
             Self::Trennwand => "Trennwand",
+            Self::Solaranlage => "Solaranlage",
             Self::Nutzung => "Nutzlast",
             Self::Wartung => "Wartung",
             Self::Schnee => "Schnee",
@@ -142,9 +144,17 @@ fn herkunft(l: &Last, s: &System, p: &Plan) -> Herkunft {
         Herkunft::Schichten
     } else if l.linie.is_some() && p.index(&l.quelle).is_some_and(|i| p.teile[i].art == "Wand") {
         Herkunft::Trennwand
+    } else if dachlast(l, s).is_some() {
+        Herkunft::Solaranlage
     } else {
         Herkunft::Eigene
     }
+}
+/// Modulreihe, aus der diese Zeile stammt.
+fn dachlast<'a>(l: &Last, s: &'a System) -> Option<&'a String> {
+    let d = &s.lastansatz.as_ref()?.dachlasten;
+    l.linie.as_ref().filter(|_| !d.is_empty())?;
+    d.get(&hash(l))
 }
 /// Alle Lastzeilen des Fachmodells. Nicht auswertbare Zeilen tragen NaN, damit
 /// eine Summe nie unvollständig und trotzdem plausibel aussieht.
@@ -157,7 +167,7 @@ pub(super) fn zeilen(s: &System, p: &Plan) -> Vec<Zeile> {
             let mut quelle = match (&l.raum, &l.modell) {
                 (Some(r), _) if !l.eigengewicht => format!("{} · {}", r.raum, r.herkunft),
                 (_, Some(m)) => m.ursprung.clone(),
-                _ if l.quelle.is_empty() => l.id.clone(),
+                _ if l.quelle.is_empty() => dachlast(l, s).unwrap_or(&l.id).clone(),
                 _ => l.quelle.clone(),
             };
             let werte = teile

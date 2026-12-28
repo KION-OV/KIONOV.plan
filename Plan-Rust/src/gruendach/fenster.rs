@@ -131,12 +131,17 @@ impl Plan {
         let dach = dach.map(str::to_string).or_else(erstes).unwrap_or_default();
         *self.gruendach = Editor { open: true, dach, ..Default::default() };
     }
-    /// Prüfbild: Formular der ersten Fläche.
-    pub(crate) fn gruendach_formular_probe(&mut self) {
+    /// Prüfbild: Formular der ersten Fläche, der Streifen oder der ersten
+    /// Durchdringung.
+    pub(crate) fn gruendach_formular_probe(&mut self, was: usize) {
         let e = &mut self.gruendach;
         let d = super::dach(&self.book, &e.dach).ok();
-        let f = finden(&self.book, &e.dach).and_then(|g| g.felder.first());
-        e.formular = d.zip(f).map(|(d, f)| Formular::feld(d, f));
+        let g = finden(&self.book, &e.dach);
+        e.formular = d.zip(g).and_then(|(d, g)| match was {
+            0 => g.felder.first().map(|f| Formular::feld(d, f)),
+            1 => Some(Formular::angaben(d, g)),
+            _ => Some(Formular::durchdringung(g.durchdringungen.first())),
+        });
     }
     /// Kontextmenü am Dach.
     pub(crate) fn kontext_gruendach(&mut self, ui: &mut Ui, ix: usize) {

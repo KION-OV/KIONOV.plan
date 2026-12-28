@@ -166,10 +166,7 @@ pub(super) fn surface(
                 front = front.max(t);
             }
         }
-        for ring in [
-            deck.outline.as_slice(),
-            deck.well.as_ref().map(|q| q.as_slice()).unwrap_or_default(),
-        ] {
+        for ring in std::iter::once(deck.outline.as_slice()).chain(deck.wells.iter().map(|q| q.as_slice())) {
             let edges = ring.iter().zip(ring.iter().cycle().skip(1));
             for (&a, &b) in edges {
                 let (a, b, c, d) = (a.z(deck.low), b.z(deck.low), b.z(deck.top), a.z(deck.top));

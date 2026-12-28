@@ -32,10 +32,10 @@ pub(crate) fn loecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
         .collect()
 }
 
-/// Platte ohne Treppenloch und ohne die Konturen in `loecher`.
-pub(crate) fn ringe(umriss: &[Pt], treppe: Option<(Pt, Pt)>, loecher: &[Vec<Pt>]) -> Vec<Teil> {
+/// Platte ohne Treppenlöcher und ohne die Konturen in `loecher`.
+pub(crate) fn ringe(umriss: &[Pt], treppen: &[(Pt, Pt)], loecher: &[Vec<Pt>]) -> Vec<Teil> {
     let mut ab: Vec<Ring> = loecher.iter().map(|l| ring(l)).collect();
-    if let Some((lo, hi)) = treppe.filter(|&(lo, hi)| crate::platte::loch_ok(umriss, lo, hi).is_ok()) {
+    for &(lo, hi) in treppen.iter().filter(|(lo, hi)| crate::platte::loch_ok(umriss, *lo, *hi).is_ok()) {
         ab.push(vec![[lo.x, lo.y], [hi.x, lo.y], [hi.x, hi.y], [lo.x, hi.y]]);
     }
     let basis: Vec<Vec<Ring>> = vec![vec![ring(umriss)]];
@@ -97,7 +97,7 @@ pub(crate) fn schneiden(tri: [Pt; 3], loecher: &[Vec<Pt>]) -> Vec<[Pt; 3]> {
     if nah.is_empty() {
         return vec![tri];
     }
-    dreiecke(&ringe(&tri, None, &nah))
+    dreiecke(&ringe(&tri, &[], &nah))
 }
 
 /// Fläche, die Lufträume und Rücksprünge aus der Platte von `ebene` nehmen.
@@ -106,7 +106,7 @@ pub(crate) fn abzug(book: &Book, ebene: usize, umriss: &[Pt]) -> f64 {
     if l.is_empty() {
         return 0.;
     }
-    let rest: f64 = dreiecke(&ringe(umriss, None, &l)).iter().map(|t| flaeche(t)).sum();
+    let rest: f64 = dreiecke(&ringe(umriss, &[], &l)).iter().map(|t| flaeche(t)).sum();
     (flaeche(umriss) - rest).max(0.)
 }
 

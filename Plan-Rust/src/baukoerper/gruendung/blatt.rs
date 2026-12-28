@@ -165,16 +165,8 @@ impl Set {
             let d = base.resolve(b)?;
             let intervals = match base {
                 Base::Floor { .. } => {
-                    let hole = d
-                        .level
-                        .checked_sub(1)
-                        .and_then(|i| b.house.as_ref()?.stair(i))
-                        .map(|s| s.hole());
-                    if let Some((l, h)) = hole {
-                        platte::schnitt_mit_loch(&d.perimeter, l, h, a, end)
-                    } else {
-                        platte::strecken(&d.perimeter, a, end)
-                    }
+                    let loecher = b.house.as_ref().map_or(vec![], |h| h.loecher(d.level));
+                    platte::schnitt_mit_loechern(&d.perimeter, &loecher, a, end)
                 }
                 Base::Body { key } => {
                     let slab = b

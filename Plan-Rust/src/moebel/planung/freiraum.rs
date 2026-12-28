@@ -310,13 +310,7 @@ impl Space {
                     return Some(m.conflict(f, ("Raumgrenze", "limite del locale")));
                 }
                 if let Some(h) = &b.house {
-                    for (lo, hi) in [
-                        h.stair(ix).map(|s| s.bounds()),
-                        ix.checked_sub(1).and_then(|i| h.stair(i)).map(|s| s.hole()),
-                    ]
-                    .into_iter()
-                    .flatten()
-                    {
+                    for (lo, hi) in h.laeufe(ix).map(|s| s.bounds()).chain(h.loecher(ix)) {
                         if m.against(Box2 {
                             c: (lo + hi) * 0.5,
                             u: Pt::new(1., 0.),

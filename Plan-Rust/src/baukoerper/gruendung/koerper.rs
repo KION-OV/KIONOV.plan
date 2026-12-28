@@ -244,12 +244,7 @@ impl Set {
         if let Some(h) = &b.house {
             for (i, l) in h.levels.iter().enumerate() {
                 let p = &l.plate;
-                let cut = i.checked_sub(1).and_then(|n| h.stair(n)).map(|s| s.hole());
-                let tris = if let Some((lo, hi)) = cut {
-                    platte::mit_loch(&p.outline, lo, hi)
-                } else {
-                    platte::dreiecke(&p.outline)
-                };
+                let tris = platte::mit_loechern(&p.outline, &h.loecher(i));
                 plate(
                     format!("Platte {}", b.level_name(i)),
                     h.z(i),
@@ -309,12 +304,7 @@ pub(super) fn new_plates(b: &Book, fresh: &[Body]) -> R<()> {
                 if z.min(top) <= (z - plate.depth).max(top - p.depth()) + EPS {
                     continue;
                 }
-                let cut = i.checked_sub(1).and_then(|n| h.stair(n)).map(|s| s.hole());
-                let tris = if let Some((lo, hi)) = cut {
-                    platte::mit_loch(&p.outline, lo, hi)
-                } else {
-                    platte::dreiecke(&p.outline)
-                };
+                let tris = platte::mit_loechern(&p.outline, &h.loecher(i));
                 if hit(top, p.depth(), &tris) {
                     return Err(format!("{} überschneidet die Platte im {}. Die vorhandene Platte als Bezug wählen oder die Kontur anpassen.",plate.label,b.level_name(i)));
                 }

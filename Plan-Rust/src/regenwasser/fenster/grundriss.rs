@@ -212,8 +212,7 @@ impl Blatt<'_> {
     fn flaechen(&self, map: &impl Fn(Pt) -> Pos2) {
         let fuellen = |stuecke: &[Vec<Pt>], f: Color32| {
             for s in stuecke {
-                let punkte = s.iter().map(|q| map(*q)).collect();
-                self.p.add(Shape::convex_polygon(punkte, f, Stroke::NONE));
+                self.p.add(Shape::mesh(netz(s, f, map)));
             }
         };
         for x in &self.n.anteile {
@@ -359,5 +358,42 @@ fn rand(t: &Teilflaeche, mut linie: impl FnMut(Pt, Pt)) {
                 }
             }
         }
+    }
+}
+
+/// Gefüllte Fläche in Dreiecken. Beim Flachdach hat der Umriss Innenecken.
+fn netz(ring: &[Pt], farbe: Color32, map: impl Fn(Pt) -> Pos2) -> Mesh {
+    let mut out = Mesh::default();
+    for t in crate::platte::dreiecke(ring) {
+        let i = out.vertices.len() as u32;
+        for q in t {
+            out.colored_vertex(map(q), farbe);
+        }
+        out.add_triangle(i, i + 1, i + 2);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Die Füllung eines L-Dachs endet an der Innenecke.
+    #[test]
+    fn fuellung_bleibt_im_umriss_mit_innenecke() {
+        let l = [(0., 0.), (8., 0.), (8., 2.), (12., 2.), (12., 8.), (0., 8.)].map(|(x, y)| Pt::new(x, y));
+        let n = netz(&l, WARNUNG, |q| pos2(q.x as f32, q.y as f32));
+        let summe: f32 = n
+            .indices
+            .chunks(3)
+            .map(|t| {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| n.vertices[i as usize].pos);
+                let (u, v) = (b - a, c - a);
+                let mitte = a + (u + v) / 3.;
+                assert!(!(mitte.x > 8. && mitte.y < 2.), "{mitte:?}");
+                (u.x * v.y - u.y * v.x).abs() * 0.5
+            })
+            .sum();
+        assert!((summe - 88.).abs() < 1e-3, "{summe}");
     }
 }

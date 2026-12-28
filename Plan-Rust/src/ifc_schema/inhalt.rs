@@ -100,7 +100,11 @@ fn oeffnungen(_: &Doc, b: &Book) -> usize {
     b.oeffnungen.0.len()
 }
 fn teilgeschosse(_: &Doc, b: &Book) -> usize {
-    b.teilebenen.teile.len() + b.teilebenen.bereiche.len()
+    b.teilebenen.teile.len() + b.teilebenen.bereiche.values().filter(|b| !b.art.gefuehrt()).count()
+}
+/// BIM-16: Rampen, Schächte und Aufzüge mit ihren geführten Öffnungen.
+fn erschliessung(_: &Doc, b: &Book) -> usize {
+    b.erschliessung.liste().len()
 }
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
@@ -112,6 +116,8 @@ fn ausbauteile(_: &Doc, b: &Book) -> usize {
         let mut rest = f.as_ref().clone();
         rest.daecher.clear();
         rest.gruendaecher.clear();
+        rest.giebel.clear(); // BIM-13: Fenster im Giebel werden geschrieben.
+        rest.innenwaende.clear();
         usize::from(rest != Default::default())
     })
 }
@@ -119,8 +125,26 @@ fn ausbauteile(_: &Doc, b: &Book) -> usize {
 fn gruendaecher(_: &Doc, b: &Book) -> usize {
     crate::gruendach::alle(b).len()
 }
+// BIM-25
+fn flachdaecher(_: &Doc, b: &Book) -> usize {
+    b.flachdach.daecher.len()
+}
+/// Rinnen, Fallrohre und Abdeckungen mit eingetragenen Maßen.
+fn dachraender(_: &Doc, b: &Book) -> usize {
+    let e = &b.regenwasser;
+    e.rinnen.iter().filter(|r| !r.masse.is_empty()).count()
+        + e.fallrohre.iter().filter(|f| !f.masse.is_empty()).count()
+        + crate::baukoerper::dach::daecher(b).iter().filter(|d| d.attika.is_some_and(|a| a.abdeckung.is_some())).count()
+}
 fn solaranlagen(_: &Doc, b: &Book) -> usize {
     b.solar.felder.len()
+}
+fn dacheinbauten(_: &Doc, b: &Book) -> usize {
+    b.dacheinbauten.liste.len()
+}
+/// BIM-26
+fn dachsicherheit(_: &Doc, b: &Book) -> usize {
+    b.dachsicherheit.bauteile.len()
 }
 fn tuerprofile(_: &Doc, b: &Book) -> usize {
     b.thresholds.len()
@@ -228,16 +252,26 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Balken und Beplankung werden als eine Platte geschrieben" },
     Inhalt { titel: "Teilgeschosse, Lufträume und Rücksprünge", stand: [N, N], zaehlen: teilgeschosse,
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
+    Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
+        hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
         hinweis: "Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen" },
     Inhalt { titel: "Podeste, Dachausbau und Dachschichten", stand: [N, N], zaehlen: ausbauteile,
         hinweis: "Die Dachflächen selbst werden geschrieben" },
-    Inhalt { titel: "Gründach", stand: [N, N], zaehlen: gruendaecher,
-        hinweis: "Substrat, Dränschicht und Kiesstreifen fehlen" },
-    Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
-        hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
+    Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,
+        hinweis: "Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen" },
+    Inhalt { titel: "Dachrinnen, Fallrohre und Attikaabdeckung", stand: [N, N], zaehlen: dachraender,
+        hinweis: "Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben" }, // BIM-13
+    Inhalt { titel: "Solaranlagen", stand: [T, T], zaehlen: solaranlagen,
+        hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
+    Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,
+        hinweis: "Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen" }, // BIM-24
+    Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
+        hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
+    Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
+        hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,
         hinweis: "Befundangaben fehlen, die Wände werden geschrieben" },
     Inhalt { titel: "Umbauphasen", stand: [N, N], zaehlen: umbau,

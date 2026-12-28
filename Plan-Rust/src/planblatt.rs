@@ -867,7 +867,13 @@ fn title_block(
     }
     if let Some(house) = &book.house {
         let mut y = foot + 12.;
-        if let Some(s) = house.stair(ix) {
+        let offen = house.cut_area(ix);
+        // BIM-27: Eine Zeile je Treppe, solange über dem Schriftfeld Platz ist.
+        let grenze = bottom - 75. - if offen > 0. { 10. } else { 3. };
+        for (n, s) in house.laeufe(ix).enumerate() {
+            if n > 0 && y > grenze {
+                break;
+            }
             d.text(
                 x,
                 y,
@@ -893,7 +899,7 @@ fn title_block(
             );
             y += 7.;
         }
-        if let Some(s) = ix.checked_sub(1).and_then(|i| house.stair(i)) {
+        if offen > 0. {
             d.text(
                 x,
                 y,
@@ -906,7 +912,7 @@ fn title_block(
             d.text(
                 right,
                 y,
-                format!("–{} m²", decimal(m, s.area(), 2)),
+                format!("–{} m²", decimal(m, offen, 2)),
                 2.75,
                 INK,
                 false,
@@ -1018,6 +1024,7 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
         }
     }
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
+    crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
@@ -1062,6 +1069,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     let mut blocked = structures(&mut d, model, book, &v, m);
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
+    crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err(m

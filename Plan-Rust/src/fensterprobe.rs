@@ -3,12 +3,16 @@
 pub(crate) mod bedienbild;
 mod dachbild;
 mod gruendachbild; // BIM-23
+mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
+mod dacheinbaubild; // BIM-24
+mod dachsicherheitbild; // BIM-26
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
+pub(crate) mod erschliessungsbild; // BIM-16
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -100,8 +104,16 @@ const GRUENDACHBILD: usize = DACHBILD + dachbild::NAMEN.len();
 const GELAENDEBILD: usize = GRUENDACHBILD + gruendachbild::NAMEN.len();
 /// BIM-22: Erstes Bild der Solaranlage.
 const SOLARBILD: usize = GELAENDEBILD + gelaendebild::NAMEN.len();
+/// BIM-24: Erstes Bild der Dacheinbauten.
+const DACHEINBAUBILD: usize = SOLARBILD + solarbild::NAMEN.len();
+/// BIM-26: Erstes Bild zur Dachsicherheit.
+const DACHSICHERHEITBILD: usize = DACHEINBAUBILD + dacheinbaubild::NAMEN.len();
+/// BIM-25: Erstes Bild zum Flachdachgefälle.
+const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len();
+/// BIM-16: Erstes Bild der Erschließung.
+const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
 /// BIM-20: Erstes Bild des Referenzwohnhauses.
-const REFERENZBILD: usize = SOLARBILD + solarbild::NAMEN.len();
+const REFERENZBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
 /// BIM-31: Erstes Bild des Referenzumbaus. Danach folgt nur noch „Erststart“.
 const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// Erstes Fachbild.
@@ -358,6 +370,10 @@ impl Plan {
         names.extend(gruendachbild::NAMEN); // BIM-23
         names.extend(gelaendebild::NAMEN); // LAND-02
         names.extend(solarbild::NAMEN); // BIM-22
+        names.extend(dacheinbaubild::NAMEN); // BIM-24
+        names.extend(dachsicherheitbild::NAMEN); // BIM-26
+        names.extend(flachdachbild::NAMEN); // BIM-25
+        names.extend(erschliessungsbild::NAMEN); // BIM-16
         names.extend(referenzbild::NAMEN); // BIM-20
         names.extend(umbaubild::NAMEN); // BIM-31
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
@@ -424,9 +440,17 @@ impl Plan {
                         | "Dachgiebel"
                         | "Dachkehle"
                         | "Attika-3D"
+                        | "Giebelfenster-3D"
+                        | "Traufe-3D"
+                        | "Attikaabdeckung-3D"
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
+                        | "Erschliessung-3D"
                         | "Solar-Flachdach-3D"
+                        | "Dacheinbau-Satteldach-3D"
+                        | "Dacheinbau-Flachdach-3D"
+                        | "Dachsicherheit-3D"
+                        | "Flachdachgefaelle-3D"
                         | "Umbau-R1-3D"
                         | "Umbau-R3-3D"
                         | "Umbau-R4-3D"
@@ -495,6 +519,10 @@ impl Plan {
                             || *n == GRUENDACHBILD
                             || *n == GELAENDEBILD // LAND-02
                             || *n == SOLARBILD // BIM-22
+                            || *n == DACHEINBAUBILD // BIM-24
+                            || *n == DACHSICHERHEITBILD // BIM-26
+                            || *n == FLACHDACHBILD // BIM-25
+                            || *n == ERSCHLIESSUNGSBILD // BIM-16
                             || *n == REFERENZBILD // BIM-20
                             || *n == UMBAUBILD // BIM-31
                     })
@@ -611,6 +639,10 @@ impl Plan {
                 }
                 n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
+                n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
+                n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25
+                n if n >= DACHSICHERHEITBILD => dachsicherheitbild::screen(self, n - DACHSICHERHEITBILD), // BIM-26
+                n if n >= DACHEINBAUBILD => dacheinbaubild::screen(self, n - DACHEINBAUBILD), // BIM-24
                 n if n >= SOLARBILD => solarbild::screen(self, n - SOLARBILD), // BIM-22
                 n if n >= GELAENDEBILD => gelaendebild::screen(self, n - GELAENDEBILD), // LAND-02
                 n if n >= GRUENDACHBILD => gruendachbild::screen(self, n - GRUENDACHBILD), // BIM-23

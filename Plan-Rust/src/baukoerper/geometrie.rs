@@ -61,8 +61,20 @@ pub(super) fn divide(ring: &[Pt], distance: impl Fn(Pt) -> f64) -> [Vec<Pt>; 2] 
     }
     out
 }
+/// BIM-24: Überschneiden oder berühren sich zwei konvexe Umrisse?
+pub(crate) fn ueberlappt(a: &[Pt], b: &[Pt]) -> bool {
+    let trennt = |p: &[Pt], q: &[Pt]| {
+        let s = if positive(p) { 1. } else { -1. };
+        edges(p).any(|(u, v)| q.iter().all(|&x| cross(v - u, x - u) * s < 0.))
+    };
+    !trennt(a, b) && !trennt(b, a)
+}
 fn subtract(parts: Vec<Vec<Pt>>, hole: &Cut) -> Vec<Vec<Pt>> {
     let mut next = Vec::new();
+    // BIM-24: Eine Öffnung mit eigenem Umriss hat eine Halbebene je Kante.
+    let form = &hole.form;
+    let seite = if form.is_empty() || positive(form) { 1. } else { -1. };
+    let kanten = if form.is_empty() { 4 } else { form.len() };
     for mut poly in parts {
         if poly.iter().all(|p| p.x <= hole.lo.x)
             || poly.iter().all(|p| p.x >= hole.hi.x)
@@ -72,8 +84,12 @@ fn subtract(parts: Vec<Vec<Pt>>, hole: &Cut) -> Vec<Vec<Pt>> {
             next.push(poly);
             continue;
         }
-        for i in 0..4 {
+        for i in 0..kanten {
             let [outer, inner] = divide(&poly, |p| match i {
+                _ if !form.is_empty() => {
+                    let (a, b) = (form[i], form[(i + 1) % kanten]);
+                    cross(b - a, p - a) * seite
+                }
                 0 => p.x - hole.lo.x,
                 1 => hole.hi.x - p.x,
                 2 => p.y - hole.lo.y,
@@ -212,7 +228,7 @@ impl Body {
         let b = p + direction * extent;
         let mut spans = platte::strecken(&self.ring, a, b);
         for c in &self.cuts {
-            spans = intervals(spans, platte::strecken(&c.ring(), a, b))
+            spans = intervals(spans, platte::strecken(&c.rand(), a, b))
         }
         spans
             .into_iter()
@@ -257,7 +273,7 @@ impl Body {
         let mut spans = cut.clone();
         let mut out = Vec::new();
         for hole in &self.cuts {
-            spans = intervals(spans, platte::strecken(&hole.ring(), a, b));
+            spans = intervals(spans, platte::strecken(&hole.rand(), a, b));
         }
         for (x, y) in spans {
             let mut add = |u: f64, v: f64| {
@@ -361,7 +377,7 @@ impl Body {
         };
         border(&self.ring, false);
         for c in &self.cuts {
-            border(&c.ring(), true);
+            border(&c.rand(), true);
         }
         if self.kind == Kind::Basement {
             if let Ok(inner) = self.inner() {
@@ -420,10 +436,12 @@ impl Volumes {
     }
     pub(crate) fn mesh_with_cabinets(&self, b:&Book, explode:f64, cap:bool,
         mut register:impl FnMut(usize,std::ops::Range<usize>))->Vec<Face>{
+        let keile = crate::flachdach::ersetzte(b); // BIM-25
         let mut faces: Vec<_> = self
             .bodies
             .iter()
             .filter(|v| cap || v.kind != Kind::Roof)
+            .filter(|v| !keile.contains(&v.id.as_str()))
             .flat_map(|v| {
                 let i = if v.kind == Kind::Basement {
                     -1.

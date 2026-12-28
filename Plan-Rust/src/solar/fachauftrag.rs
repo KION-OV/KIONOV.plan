@@ -2,6 +2,7 @@
 //! [`Vorgang`] selbst. Bei vorhandenen Einträgen bleiben nicht genannte
 //! Angaben stehen, neue Werte brauchen eine neue Quelle.
 use super::belegung::{auswerten, Auswertung, Feldstand};
+use super::strang::auslegen;
 use super::*;
 use crate::agent::fachauftraege::{liste, rund, variante, Fachauftrag, Ruecknahme, Vorschau};
 use crate::app::Plan;
@@ -18,8 +19,8 @@ const EINZELN: usize = 6;
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "solaranlage",
     titel: "Solaranlage",
-    beschreibung: "Module nach Datenblatt eintragen und Modulfelder für Photovoltaik oder Solarthermie auf einer Dachfläche belegen, ändern oder entfernen. Die Vorschau nennt Modulzahl, Fläche, Leistung und Eigenlast.",
-    anleitung: "Fachauftrag Solaranlage. Modulmaße, Dicke und Fuge in Millimetern, Masse in Kilogramm, Leistung in Watt, Abstände in Metern, Winkel in Grad. „modul“, „abstand“, „brandschutz“ und „unterbau“ brauchen einen „beleg“ mit „quelle“ und „stand“. Werte und Belege müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Werte aus dem Gedächtnis ein.\nFür einen neuen Eintrag ist „id“ gleich „neu“. Bei vorhandenen Einträgen nennst du nur, was sich ändert. Eine Dachfläche besteht aus „teil“ und „kante“, wie in „daten“. Bis 5° Dachneigung ist die Aufstellung „aufgestaendert“, darüber „dachparallel“. „ausrichtung“ ist die Blickrichtung im Planblatt, 0 oben, 90 rechts, 180 unten. Die „sonnenhoehe“ bestimmt den Reihenabstand. „leistung“ gibt es nur bei Photovoltaik. Ein Brandschutzabstand von 0 bedeutet, dass laut Quelle keiner nötig ist. „belegen“ verlegt ein Feld neu, „bereinigen“ entfernt nur ungültige Module, „weglassen“ entfernt Plätze als Spalte und Reihe ab 0. Genau ein Vorgang je Antwort. Keine Aussage zu Ertrag, elektrischer Auslegung, Nachweis oder Freigabe.",
+    beschreibung: "Module nach Datenblatt eintragen, Modulfelder für Photovoltaik oder Solarthermie auf einer Dachfläche belegen, ändern oder entfernen und PV-Stränge am Wechselrichter prüfen. Die Vorschau nennt Modulzahl, Fläche, Leistung, Eigenlast und Strangspannungen.",
+    anleitung: "Fachauftrag Solaranlage. Modulmaße, Dicke und Fuge in Millimetern, Masse in Kilogramm, Leistung in Watt, Abstände in Metern, Winkel in Grad. „modul“, „abstand“, „brandschutz“, „unterbau“, „wechselrichter“ und „temperatur“ brauchen einen „beleg“ mit „quelle“ und „stand“. Werte und Belege müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Werte aus dem Gedächtnis ein.\nFür einen neuen Eintrag ist „id“ gleich „neu“. Bei vorhandenen Einträgen nennst du nur, was sich ändert. Eine Dachfläche besteht aus „teil“ und „kante“, wie in „daten“. Bis 5° Dachneigung ist die Aufstellung „aufgestaendert“, darüber „dachparallel“. „ausrichtung“ ist die Blickrichtung im Planblatt, 0 oben, 90 rechts, 180 unten. Die „sonnenhoehe“ bestimmt den Reihenabstand. „ost_west“ stellt Doppelreihen Rücken an Rücken, „spalt“ in Millimetern zwischen den Oberkanten, „gasse“ in Metern zwischen den Doppelreihen. „leistung“ und „strom“ gibt es nur bei Photovoltaik, „apertur“ in m² nur beim Kollektor. „tk_uoc“ und „tk_umpp“ stehen in Prozent je Kelvin. Werte des Wechselrichters gelten je MPP-Eingang. „seite“ ist 1 für die Gegenseite einer Doppelreihe, sonst 0. „temperatur“ sind Zelltemperaturen. Ein Brandschutzabstand von 0 bedeutet, dass laut Quelle keiner nötig ist. „belegen“ verlegt ein Feld neu, „bereinigen“ entfernt nur ungültige Module, „weglassen“ entfernt Plätze als Spalte und Reihe ab 0. Genau ein Vorgang je Antwort. Keine Aussage zu Ertrag, Leitungen, Schutzorganen, Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -36,16 +37,34 @@ fn schema() -> Value {
             "required": noetig, "properties": felder})
     };
     let beleg = objekt(&["quelle", "stand"], json!({"quelle": text, "stand": text}));
+    let strom = objekt(
+        &["uoc", "umpp", "isc", "impp", "tk_uoc"],
+        json!({"uoc": zahl, "umpp": zahl, "isc": zahl, "impp": zahl, "tk_uoc": zahl, "tk_umpp": zahl}),
+    );
     let modul = objekt(
         &["id"],
         json!({"id": text, "name": text, "art": wahl(&["photovoltaik", "solarthermie"]),
-            "breite": zahl, "laenge": zahl, "dicke": zahl, "leistung": zahl, "masse": zahl, "beleg": beleg}),
+            "breite": zahl, "laenge": zahl, "dicke": zahl, "leistung": zahl, "masse": zahl,
+            "apertur": zahl, "strom": strom, "beleg": beleg}),
     );
     let aufstellung = json!({"anyOf": [
         variante("art", "dachparallel", &[], json!({})),
         variante("art", "aufgestaendert", &["neigung", "ausrichtung", "sonnenhoehe"],
             json!({"neigung": zahl, "ausrichtung": zahl, "sonnenhoehe": zahl})),
+        variante("art", "ost_west", &["neigung", "ausrichtung", "spalt", "gasse"],
+            json!({"neigung": zahl, "ausrichtung": zahl, "spalt": zahl, "gasse": zahl})),
     ]});
+    let wechselrichter = objekt(
+        &["id"],
+        json!({"id": text, "name": text, "umax": zahl, "imax": zahl, "iscmax": zahl, "eingaenge": nr,
+            "mpp": {"type": "array", "items": zahl, "minItems": 2, "maxItems": 2}, "beleg": beleg}),
+    );
+    let strang = objekt(
+        &["id"],
+        json!({"id": text, "name": text, "feld": text, "seite": nr, "module": nr, "parallel": nr,
+            "wechselrichter": text, "eingang": nr}),
+    );
+    let temperatur = objekt(&["min", "max"], json!({"min": zahl, "max": zahl, "beleg": beleg}));
     let kanten = json!({"type": "array",
         "items": objekt(&["teil", "kante"], json!({"teil": nr, "kante": nr}))});
     let angabe = objekt(
@@ -58,15 +77,22 @@ fn schema() -> Value {
     );
     let platz = json!({"type": "array", "items": nr, "minItems": 2, "maxItems": 2});
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("vorgang", wert, noetig, felder);
+    // Vorgänge, die nur eine Kennung brauchen, teilen sich eine Variante. So
+    // bleibt das Schema unter der Grenze der Freigabe.
+    let nur_id = objekt(
+        &["vorgang", "id"],
+        json!({"id": text, "vorgang": wahl(&["modul_entfernen", "feld_entfernen", "belegen", "bereinigen",
+            "wechselrichter_entfernen", "strang_entfernen"])}),
+    );
     json!({"anyOf": [
+        nur_id,
         v("modul", &["modul"], json!({"modul": modul})),
-        v("modul_entfernen", &["id"], json!({"id": text})),
         v("feld", &["id", "angabe"], json!({"id": text, "name": text, "angabe": angabe})),
-        v("feld_entfernen", &["id"], json!({"id": text})),
-        v("belegen", &["id"], json!({"id": text})),
         v("weglassen", &["id", "plaetze"],
             json!({"id": text, "plaetze": {"type": "array", "items": platz}})),
-        v("bereinigen", &["id"], json!({"id": text})),
+        v("wechselrichter", &["wechselrichter"], json!({"wechselrichter": wechselrichter})),
+        v("strang", &["strang"], json!({"strang": strang})),
+        v("temperatur", &["temperatur"], json!({"temperatur": temperatur})),
     ]})
 }
 
@@ -117,19 +143,27 @@ fn auszug(p: &Plan) -> R<Value> {
             "module": x.anzahl, "ungueltig": x.ungueltig()})
     });
     Ok(json!({
-        "daecher": liste(daecher(b).iter().map(dach), 1700),
-        "module": liste(b.solar.module.iter().map(ohne_beleg), 700),
-        "felder": liste(felder, 1200),
-        "offen": liste(offenes(&a).iter().map(|t| json!(t)), 400),
+        "daecher": liste(daecher(b).iter().map(dach), 1450),
+        "module": liste(b.solar.module.iter().map(ohne_beleg), 600),
+        "felder": liste(felder, 950),
+        "wechselrichter": liste(b.solar.wechselrichter.iter().map(ohne_beleg), 300),
+        "straenge": liste(b.solar.straenge.iter().map(ohne_beleg), 400),
+        "temperatur": b.solar.temperatur.as_ref().map(ohne_beleg),
+        "offen": liste(offenes(b, &a).iter().map(|t| json!(t)), 300),
     }))
 }
 
-/// Ungültige Module und fehlende Angaben je Feld.
-fn offenes(a: &Auswertung) -> Vec<String> {
+/// Ungültige Module, fehlende Angaben und Befunde der Stränge.
+fn offenes(b: &Book, a: &Auswertung) -> Vec<String> {
     let mut out: Vec<String> = a.felder.iter().filter_map(Feldstand::meldung).collect();
     for f in &a.felder {
         out.extend(f.offen.iter().map(|o| format!("{} · {o}", f.name)));
     }
+    let s = auslegen(b, a);
+    for p in s.straenge.iter().chain(&s.eingaenge) {
+        out.extend(p.befunde().into_iter().chain(p.offen.clone()).map(|t| format!("{} · {t}", p.name)));
+    }
+    out.extend(s.offen);
     out
 }
 
@@ -175,6 +209,30 @@ fn vollstaendig(v: &Value) -> R<()> {
             braucht("/modul/beleg/quelle", "Quelle der Moduldaten");
             braucht("/modul/beleg/stand", "Stand der Quelle");
         }
+        Some("wechselrichter") => {
+            braucht("/wechselrichter/name", "Name des Wechselrichters");
+            braucht("/wechselrichter/umax", "Höchste Eingangsspannung");
+            braucht("/wechselrichter/mpp", "MPP-Bereich");
+            braucht("/wechselrichter/imax", "Größter Betriebsstrom");
+            braucht("/wechselrichter/iscmax", "Größter Kurzschlussstrom");
+            braucht("/wechselrichter/eingaenge", "Zahl der MPP-Eingänge");
+            braucht("/wechselrichter/beleg/quelle", "Quelle des Wechselrichters");
+            braucht("/wechselrichter/beleg/stand", "Stand der Quelle");
+        }
+        Some("strang") => {
+            braucht("/strang/name", "Name des Strangs");
+            braucht("/strang/feld", "Modulfeld");
+            braucht("/strang/module", "Module in Reihe");
+            braucht("/strang/parallel", "Parallele Stränge");
+            braucht("/strang/wechselrichter", "Wechselrichter");
+            braucht("/strang/eingang", "MPP-Eingang");
+        }
+        Some("temperatur") => {
+            braucht("/temperatur/min", "Niedrigste Zelltemperatur");
+            braucht("/temperatur/max", "Höchste Zelltemperatur");
+            braucht("/temperatur/beleg/quelle", "Quelle der Zelltemperaturen");
+            braucht("/temperatur/beleg/stand", "Stand der Quelle");
+        }
         Some("feld") => {
             braucht("/name", "Name des Modulfelds");
             braucht("/angabe/dach", "Dach");
@@ -219,7 +277,14 @@ fn lesen(b: &Book, text: &str) -> R<(Vorgang, Vec<String>)> {
             }
         }
     };
-    for pfad in ["/modul/beleg", "/angabe/abstand/beleg", "/angabe/brandschutz/beleg", "/angabe/unterbau/beleg"] {
+    for pfad in [
+        "/modul/beleg",
+        "/angabe/abstand/beleg",
+        "/angabe/brandschutz/beleg",
+        "/angabe/unterbau/beleg",
+        "/wechselrichter/beleg",
+        "/temperatur/beleg",
+    ] {
         merken(v.pointer(pfad));
     }
     match v["vorgang"].as_str() {
@@ -230,9 +295,37 @@ fn lesen(b: &Book, text: &str) -> R<(Vorgang, Vec<String>)> {
                     m.insert("id".into(), json!(crate::baukoerper::uid()));
                 } else {
                     let alt = b.solar.modul(&id).ok_or("Dieses Modul gibt es nicht.")?;
-                    let werte = ["art", "breite", "laenge", "dicke", "leistung", "masse"];
+                    let werte = ["art", "breite", "laenge", "dicke", "leistung", "masse", "apertur", "strom"];
                     ergaenzen(m, &json!(alt), &werte);
                 }
+            }
+        }
+        Some("wechselrichter") => {
+            if let Some(w) = v["wechselrichter"].as_object_mut() {
+                let id = w.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+                if id == NEU {
+                    w.insert("id".into(), json!(crate::baukoerper::uid()));
+                } else {
+                    let alt = b.solar.wechselrichter.iter().find(|x| x.id == id);
+                    let alt = alt.ok_or("Diesen Wechselrichter gibt es nicht.")?;
+                    ergaenzen(w, &json!(alt), &["umax", "mpp", "imax", "iscmax", "eingaenge"]);
+                }
+            }
+        }
+        Some("strang") => {
+            if let Some(x) = v["strang"].as_object_mut() {
+                let id = x.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+                if id == NEU {
+                    x.insert("id".into(), json!(crate::baukoerper::uid()));
+                } else {
+                    let alt = b.solar.straenge.iter().find(|x| x.id == id).ok_or("Diesen Strang gibt es nicht.")?;
+                    ergaenzen(x, &json!(alt), &[]);
+                }
+            }
+        }
+        Some("temperatur") => {
+            if let (Some(t), Some(alt)) = (v["temperatur"].as_object_mut(), &b.solar.temperatur) {
+                ergaenzen(t, &json!(alt), &["min", "max"]);
             }
         }
         Some("feld") => {
@@ -274,6 +367,11 @@ fn eintraege(b: &Book, a: &Auswertung) -> Vec<Eintrag> {
         t += &format!(" · Dicke {} · Masse {}", wert(m.dicke, "mm"), wert(m.masse, "kg"));
         if m.art == Art::Photovoltaik {
             t += &format!(" · Leistung {}", wert(m.leistung, "W"));
+        } else {
+            t += &format!(" · Aperturfläche {}", wert(m.apertur, "m²"));
+        }
+        if let Some(s) = &m.strom {
+            t += &format!(" · {}", s.text());
         }
         t += &format!(" · Quelle: {}", m.beleg.text());
         out.push((format!("modul/{}", m.id), format!("Modul · {}", m.name), t));
@@ -289,6 +387,13 @@ fn eintraege(b: &Book, a: &Auswertung) -> Vec<Eintrag> {
                 komma(neigung),
                 komma(ausrichtung),
                 komma(sonnenhoehe)
+            ),
+            Aufstellung::OstWest { neigung, ausrichtung, spalt, gasse } => format!(
+                "Doppelreihen {}°, Ausrichtung im Plan {}° und gegenüber, Oberkanten {} mm, Gasse {} m",
+                komma(neigung),
+                komma(ausrichtung),
+                komma(spalt),
+                komma(gasse)
             ),
         };
         let mut eintrag = |key: &str, titel: &str, text: String| {
@@ -315,6 +420,23 @@ fn eintraege(b: &Book, a: &Auswertung) -> Vec<Eintrag> {
             eintrag("unterbau", "Unterkonstruktion", t);
         }
     }
+    for w in &b.solar.wechselrichter {
+        let t = format!("{} · Quelle: {}", w.text(), w.beleg.text());
+        out.push((format!("wechselrichter/{}", w.id), format!("Wechselrichter · {}", w.name), t));
+    }
+    let s = auslegen(b, a);
+    for (x, p) in b.solar.straenge.iter().zip(&s.straenge) {
+        let titel = format!("Strang · {}", x.name);
+        out.push((format!("strang/{}", x.id), titel.clone(), x.text(&b.solar)));
+        out.push((format!("strangpruefung/{}", x.id), format!("{titel} · Prüfung"), p.zeile()));
+    }
+    for p in &s.eingaenge {
+        out.push((format!("eingang/{}", p.name), format!("{} · Prüfung", p.name), p.zeile()));
+    }
+    if let Some(t) = &b.solar.temperatur {
+        let text = format!("{} bis {} °C · Quelle: {}", komma(t.min), komma(t.max), t.beleg.text());
+        out.push(("temperatur".into(), "Zelltemperaturen".into(), text));
+    }
     out
 }
 
@@ -338,7 +460,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         folge("Eigenlast der Module", |f| f.last_module, "kN");
         folge("Eigenlast der Unterkonstruktion", |f| f.last_unterbau, "kN");
     }
-    let offen = offenes(&w.ergebnis);
+    let offen = offenes(&w.book, &w.ergebnis);
     v.unsicher.extend(offen.iter().take(EINZELN).map(|t| format!("Noch offen: {t}")));
     if offen.len() > EINZELN {
         v.unsicher.push(format!("Noch offen: {} weitere Punkte.", offen.len() - EINZELN));

@@ -29,7 +29,7 @@ impl Model {
                     slab: l.plate.depth(),
                     outline: ring(&l.plate.outline),
                 });
-                if let Some(t) = h.stair(i) {
+                for t in h.laeufe(i) {
                     let (a, b) = t.hole();
                     s.voids.entry(i + 1).or_default().push(vec![
                         xy(a),
@@ -76,11 +76,11 @@ impl Model {
                     },
                 depth: v.depth,
                 ring: ring(&v.ring),
-                holes: v.cuts.iter().map(|c| ring(&c.ring())).collect(),
+                holes: v.cuts.iter().map(|c| ring(&c.rand())).collect(),
                 pitch: v.pitch,
                 normal: [-sin, cos],
                 ridge: lo + (hi - lo) * v.ridge,
-                area: v.net(),
+                area: v.gross() - crate::baukoerper::dach::abzug(book, v), // BIM-13
             });
         }
         let last = s.levels.len().saturating_sub(1);
@@ -127,7 +127,7 @@ impl Model {
                 || z.axes
                     .iter()
                     .any(|p| v.level(xy(*p)) < z.z + z.height - 1e-6)
-                || (huelle::intersect(&t, &cover, None) - platte::flaeche(&z.axes)).abs() > 1e-5
+                || (huelle::intersect(&t, &cover, &[]) - platte::flaeche(&z.axes)).abs() > 1e-5
             {
                 return false;
             }

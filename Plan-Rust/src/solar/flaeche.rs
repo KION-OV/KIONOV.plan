@@ -211,8 +211,34 @@ pub(super) fn planwinkel(p: Pt) -> f64 {
     }
 }
 
-/// Bereitet die Dachfläche für diese Angaben vor.
-pub(super) fn grund(d: &Dach, a: &Angabe) -> R<Grund> {
+/// Stelle, die ein anderes Fachteil schon belegt.
+pub(super) struct Belegung {
+    pub name: String,
+    /// Umriss im Grundriss oder eine einzelne Stelle.
+    pub ring: Vec<Pt>,
+    /// Gilt der eingegebene Abstand zu Hindernissen? Ein Wartungsweg und der
+    /// Freiraum eines Anschlagpunkts enthalten ihren Platz schon.
+    pub mit_abstand: bool,
+}
+/// Durchdringungen des Gründachs, Dachfenster, Kamine und andere Einbauten,
+/// Wartungswege und Anschlagpunkte eines Dachs.
+pub(super) fn belegungen(b: &crate::detail::Book, dach: &str) -> Vec<Belegung> {
+    let fest = |(name, ring)| Belegung { name, ring, mit_abstand: true };
+    let mut out: Vec<Belegung> = crate::gruendach::durchdringungen(b, dach).into_iter().map(fest).collect();
+    out.extend(crate::dacheinbau::umrisse(b, dach).into_iter().map(|x| fest((x.name, x.ring))));
+    for x in crate::dachsicherheit::belegte_flaechen(b, dach) {
+        match (x.ring.is_empty(), x.ort) {
+            (false, _) => out.push(Belegung { name: x.name, ring: x.ring, mit_abstand: false }),
+            (true, Some(p)) => out.push(fest((x.name, vec![p]))),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Bereitet die Dachfläche für diese Angaben vor. `hoeher` sind andere Dächer
+/// mit höherer Traufe. Ihr Umriss ist dort Gebäude und kein freies Dach.
+pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung], hoeher: &[&Dach]) -> R<Grund> {
     let alle = d.flaechen()?;
     let gruppe = ebene(&alle, a.teil, a.kante);
     let teil = d.teile.get(a.teil);
@@ -225,7 +251,8 @@ pub(super) fn grund(d: &Dach, a: &Angabe) -> R<Grund> {
         Aufstellung::Dachparallel {} if neigung > FLACH_BIS => {
             (Kreuz { a: ecke, u, m, k: 1. / neigung.to_radians().cos() }, false)
         }
-        Aufstellung::Aufgestaendert { ausrichtung, .. } if neigung <= FLACH_BIS => {
+        Aufstellung::Aufgestaendert { ausrichtung, .. } | Aufstellung::OstWest { ausrichtung, .. }
+            if neigung <= FLACH_BIS => {
             let v = blick(ausrichtung) * -1.;
             (Kreuz { a: ecke, u: Pt::new(v.y, -v.x), m: v, k: 1. }, true)
         }
@@ -236,7 +263,7 @@ pub(super) fn grund(d: &Dach, a: &Angabe) -> R<Grund> {
                 zahl(FLACH_BIS, 0)
             ))
         }
-        Aufstellung::Aufgestaendert { .. } => {
+        Aufstellung::Aufgestaendert { .. } | Aufstellung::OstWest { .. } => {
             return Err(format!(
                 "Die Dachfläche ist {}° geneigt. Über {}° liegen Module parallel zum Dach.",
                 zahl(neigung, 1),
@@ -263,6 +290,17 @@ pub(super) fn grund(d: &Dach, a: &Angabe) -> R<Grund> {
         let name = if x.name.starts_with("Ablauf") { x.name.clone() } else { format!("Ablauf {}", x.name) };
         let auf = format!("liegt auf {name}");
         sperren.push(Sperre { name, auf, abstand: a.abstand.hindernis, form });
+    }
+    for x in belegt {
+        let ring: Vec<Pt> = x.ring.iter().map(|p| kreuz.lokal(*p)).collect();
+        let form = if let [p] = ring[..] { Form::Punkt(p) } else { Form::Polygon(ring) };
+        let abstand = if x.mit_abstand { a.abstand.hindernis } else { 0. };
+        sperren.push(Sperre { name: x.name.clone(), auf: format!("liegt auf {}", x.name), abstand, form });
+    }
+    for x in hoeher {
+        let ring = x.umriss.iter().map(|p| kreuz.lokal(*p)).collect();
+        let auf = format!("liegt unter {}", x.name);
+        sperren.push(Sperre { name: x.name.clone(), auf, abstand: a.abstand.hindernis, form: Form::Polygon(ring) });
     }
     if let Some(b) = a.brandschutz.as_ref().filter(|b| b.abstand > 0.) {
         for k in &b.kanten {

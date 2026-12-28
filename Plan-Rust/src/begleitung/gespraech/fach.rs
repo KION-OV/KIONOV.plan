@@ -70,14 +70,14 @@ struct Contact {
 
 impl Contact {
     fn measure(w: &Item, openings: &[[f64; 4]], plate: &crate::gebaeude::Plate,
-               hole: Option<(Pt, Pt)>, head: bool) -> Option<Self> {
+               loecher: &[(Pt, Pt)], head: bool) -> Option<Self> {
         let mut cuts = openings.to_vec();
         if head {
             for cut in &mut cuts {
                 cut[2] = w.height - cut[3];
             }
         }
-        let (total, field) = crate::platte::boden::contact_field(w, &cuts, plate, hole)?;
+        let (total, field) = crate::platte::boden::contact_field(w, &cuts, plate, loecher)?;
         let area = field.area().min(total);
         let len = w.a.dist(w.b);
         let u = (w.b - w.a) * (1. / len);
@@ -114,21 +114,22 @@ impl Contact {
     }
 }
 
+/// Treppenlöcher der Platte von Ebene `ix` aus dem gemerkten Geschossbezug.
+fn treppenloecher(f: &crate::gebaeude::Reference, ix: usize) -> Vec<(Pt, Pt)> {
+    f.stairs.iter().filter(|s| s.lower + 1 == ix).map(|s| s.hole()).collect()
+}
 fn ceiling(t: &Target, w: &Item) -> (bool, String) {
     let (Some(f), Some(plate)) = (&t.floor, &t.ceiling) else {
         return (true, "Deckenbezug fehlt · Anschluss offen".into());
     };
-    let hole = f.stairs.iter().find(|s| s.lower == f.ix).map(|s| s.hole());
-    let conflict = hole.is_some_and(|h| crate::treppe::hits(w, h));
+    let loecher = treppenloecher(f, f.ix + 1);
+    let conflict = loecher.iter().any(|h| crate::treppe::hits(w, *h));
     let len = w.a.dist(w.b);
     let d = (w.b - w.a) * (0.5 * w.thick / len);
     let n = Pt::new(-d.y, d.x);
     let coverage = [0., 1., -1.].map(|side| {
         let (a, b) = (w.a + n * side, w.b + n * side);
-        let spans = match hole {
-            Some((lo, hi)) => crate::platte::schnitt_mit_loch(&plate.outline, lo, hi, a, b),
-            None => crate::platte::strecken(&plate.outline, a, b),
-        };
+        let spans = crate::platte::schnitt_mit_loechern(&plate.outline, &loecher, a, b);
         spans.iter().map(|(a, b)| b - a).sum::<f64>()
     });
     let gap = f.height - w.height;
@@ -263,8 +264,7 @@ impl Report {
             self.lines.push("Wandfuß · kein Geschossbezug".into());
             return;
         };
-        let hole = f.stairs.iter().find(|s| s.lower + 1 == f.ix).map(|s| s.hole());
-        self.foot = Contact::measure(w, &self.elevation.openings, &f.plate, hole, false);
+        self.foot = Contact::measure(w, &self.elevation.openings, &f.plate, &treppenloecher(f, f.ix), false);
         let Some(&Contact { total, area, .. }) = self.foot.as_ref() else {
             self.warning = true;
             self.lines.push("Wandfuß · Plattenüberdeckung ungeklärt".into());
@@ -304,8 +304,7 @@ impl Report {
             ))
         })?;
         let head = t.floor.as_ref().zip(t.ceiling.as_ref()).and_then(|(f, plate)| {
-            let hole = f.stairs.iter().find(|s| s.lower == f.ix).map(|s| s.hole());
-            Contact::measure(w, &elevation.openings, plate, hole, true)
+            Contact::measure(w, &elevation.openings, plate, &treppenloecher(f, f.ix + 1), true)
         });
         let warning = warning || head.as_ref().is_none_or(|c| c.total < 1e-6 || c.total - c.area > 1e-6);
         let projection = match &head {
@@ -648,14 +647,14 @@ mod tests {
         let wall = Item { kind: Kind::Wall, a: Pt::new(1.,2.), b: Pt::new(5.,2.),
             thick: 0.28, height: 3., ..Default::default() };
         let cuts = [[1.55,2.45,0.,2.1], [3.,3.5,0.,3.]];
-        let head = Contact::measure(&wall,&cuts,&plate,None,true).unwrap();
-        let foot = Contact::measure(&wall,&cuts,&plate,None,false).unwrap();
+        let head = Contact::measure(&wall,&cuts,&plate,&[],true).unwrap();
+        let foot = Contact::measure(&wall,&cuts,&plate,&[],false).unwrap();
         assert!((head.total - 0.98).abs() < 1e-8);
         assert!((foot.total - 0.728).abs() < 1e-8);
         assert_eq!(head.voids, vec![[0.75,0.875]]);
         assert_eq!(foot.voids.len(),2);
-        let hole = Some((Pt::new(1.25,2.02),Pt::new(1.75,2.12)));
-        let split = Contact::measure(&wall,&cuts,&plate,hole,true).unwrap();
+        let hole = [(Pt::new(1.25,2.02),Pt::new(1.75,2.12))];
+        let split = Contact::measure(&wall,&cuts,&plate,&hole,true).unwrap();
         assert!((split.area - 0.93).abs() < 1e-6);
         for [x,y] in split.faces.into_iter().flatten() {
             assert!((-0.00001..=1.00001).contains(&x) && (-0.00001..=1.00001).contains(&y));

@@ -325,6 +325,8 @@ pub(super) fn prepare(doc: Doc, book: Book, r: &Request) -> Result<Change> {
         1=>notes.push("Eine Ansicht verliert den Geschossbezug. Das betroffene Blatt vor der Ausgabe neu zuordnen.".into()),
         _=>notes.push(format!("{orphans} Ansichten verlieren den Geschossbezug. Betroffene Blätter vor der Ausgabe neu zuordnen.")),
     }
+    // BIM-16: Rampen, Schächte und Aufzüge folgen der neuen Ordnung.
+    notes.extend(crate::erschliessung::Erschliessung::umordnen(&mut next, &positions)?);
     next.sync(&drawing);
     next.references.bind_ids(&next.identity);
     next.volumes.validate_levels(&next)?;

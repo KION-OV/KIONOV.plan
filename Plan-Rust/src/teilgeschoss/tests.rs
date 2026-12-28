@@ -115,7 +115,7 @@ fn abnahme_zwischenpodest_in_zwei_schnitten() {
     assert!(boden.oeffnungen.is_empty(), "der eigene Boden bleibt geschlossen");
 
     // Noch nicht auf dem Podest: die Kontrolle bleibt still, bis gebunden wird.
-    Auftrag::Podest { teil: 1, treppe: Some(0) }.ausfuehren(&mut p).unwrap();
+    Auftrag::Podest { teil: 1, treppe: Some(0), nr: 0 }.ausfuehren(&mut p).unwrap();
     let t = p.book.teilebenen.teile[&1].clone();
     nah(t.versatz, ph);
     assert_eq!(t.podest, Some(0));
@@ -326,7 +326,7 @@ fn ungueltige_auftraege_aendern_nichts() {
         (Auftrag::Teilgeschoss { ebene: 5, kontur: rechteck(6., 5., 9., 7.), versatz: 1., name: String::new(), typ: typ() }, "gibt es nicht"),
         (Auftrag::Teilgeschoss { ebene: 0, kontur: rechteck(6., 5., 9., 7.), versatz: 1., name: String::new(), typ: "XX".into() }, "unbekannt"),
         (Auftrag::Versatz { teil: 9, versatz: 1. }, "gibt es nicht"),
-        (Auftrag::Podest { teil: 9, treppe: Some(0) }, "gibt es nicht"),
+        (Auftrag::Podest { teil: 9, treppe: Some(0), nr: 0 }, "gibt es nicht"),
         (Auftrag::Bis { bereich: 1, bis: 4 }, "Geschoss über"),
         (Auftrag::Entfernen { ziel: Ziel::Bereich(7) }, "gibt es nicht"),
     ] {
@@ -342,7 +342,7 @@ fn ungueltige_auftraege_aendern_nichts() {
         .ausfuehren(&mut p)
         .unwrap_err();
     assert!(e.contains("überdeckt"), "{e}");
-    let e = Auftrag::Podest { teil: 1, treppe: Some(0) }.ausfuehren(&mut p).unwrap_err();
+    let e = Auftrag::Podest { teil: 1, treppe: Some(0), nr: 0 }.ausfuehren(&mut p).unwrap_err();
     assert!(e.contains("kein Podest"), "{e}");
     assert!(Auftrag::aus_json("{\"auftrag\":\"bereich\",\"ebene\":0,\"kontur\":[],\"fremd\":1}").is_err());
 }
@@ -374,4 +374,34 @@ fn alter_bestand_bleibt_unveraendert() {
     let mut decken = book.decken.clone();
     assert_eq!(book.teilebenen.abgleichen(&mut decken), Ok(0));
     assert_eq!(decken, book.decken);
+}
+
+/// BIM-27: Eine Halbebene bindet an das Podest genau einer Treppe.
+#[test]
+fn podest_der_zweiten_treppe() {
+    let mut p = haus(2);
+    u_treppe(&mut p);
+    let mut book = p.book.clone();
+    book.house.as_mut().unwrap().stairs[0].nr = 1;
+    let doc = p.doc.clone();
+    p.load_project(doc, book, "Zweite Treppe");
+    let k = crate::treppe::Kennung { lower: 0, nr: 1 };
+    assert_eq!(podesthoehe(&p.book, 0), None);
+    let ph = podesthoehe(&p.book, k).unwrap();
+    let (lo, hi) = crate::treppe::form::rahmen(&super::podestflaeche(&p.book, k).unwrap());
+    let kontur = rechteck(lo.x - 3., lo.y, lo.x, hi.y);
+    Auftrag::Teilgeschoss { ebene: 0, kontur, versatz: 1.0, name: String::new(), typ: decke::werkzeug::STANDARDTYP.into() }
+        .ausfuehren(&mut p)
+        .unwrap();
+    let e = Auftrag::Podest { teil: 1, treppe: Some(0), nr: 0 }.ausfuehren(&mut p).unwrap_err();
+    assert!(e.contains("Podest"), "{e}");
+    Auftrag::Podest { teil: 1, treppe: Some(0), nr: 1 }.ausfuehren(&mut p).unwrap();
+    let t = p.book.teilebenen.teile[&1].clone();
+    assert_eq!(t.podesttreppe(), Some(k));
+    nah(t.versatz, ph);
+    // Die Nummer steht nur bei weiteren Treppen in der Datei.
+    let mut erste = t.clone();
+    erste.podest_nr = 0;
+    assert!(serde_json::to_string(&t).unwrap().contains("podest_nr"));
+    assert!(!serde_json::to_string(&erste).unwrap().contains("podest_nr"));
 }

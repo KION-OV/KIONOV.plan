@@ -50,6 +50,9 @@ pub(crate) struct Annahmen {
     pub aufbau: f64,
     pub nutzlast: f64,
     pub dach: f64,
+    /// BIM-23: Die Dachauflast enthält die Begrünung schon. Sonst kommt die
+    /// wassergesättigte Eigenlast des Gründachs dazu.
+    pub dach_mit_gruen: bool,
     pub treppe_g: f64,
     pub treppe_q: f64,
     pub oeffnung: f64,
@@ -74,6 +77,7 @@ impl Annahmen {
             aufbau: 2.,
             nutzlast: 2.,
             dach: 1.5,
+            dach_mit_gruen: false,
             treppe_g: 5.,
             treppe_q: 3.,
             oeffnung: 0.5,

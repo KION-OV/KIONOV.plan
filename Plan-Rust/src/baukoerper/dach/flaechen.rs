@@ -70,6 +70,13 @@ pub(crate) fn innen(p: &[Pt], q: Pt) -> bool {
     }
     yes
 }
+/// BIM-24: Liegt `form` ganz im Umriss? Kanten auf dem Rand zählen dazu.
+pub(crate) fn umschliesst(ring: &[Pt], form: &[Pt]) -> bool {
+    (0..form.len()).all(|i| {
+        let (a, b) = (form[i], form[(i + 1) % form.len()]);
+        matches!(crate::platte::strecken(ring, a, b)[..], [(u, v)] if u < 1e-7 && v > a.dist(b) - 1e-7)
+    })
+}
 
 /// Lineare Funktion a·x + b·y + c.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,7 +105,7 @@ impl Ebene {
     }
 }
 /// Behält den Teil mit f(p) ≤ 0.
-pub(super) fn clip(p: &[Pt], f: Ebene) -> Vec<Pt> {
+pub(crate) fn clip(p: &[Pt], f: Ebene) -> Vec<Pt> {
     let n = p.len();
     let mut out = Vec::with_capacity(n + 2);
     for i in 0..n {
@@ -120,6 +127,12 @@ pub(super) fn clip(p: &[Pt], f: Ebene) -> Vec<Pt> {
 }
 /// Konvexes Stück ohne den konvexen Bereich aller `f ≤ 0`.
 fn ohne(p: Vec<Pt>, bereich: &[Ebene]) -> Vec<Vec<Pt>> {
+    // Berührt der Bereich die Fläche nicht, bleibt sie ganz. Sonst entstünde
+    // eine Teilung entlang seiner verlängerten Kanten.
+    let gemeinsam = bereich.iter().fold(p.clone(), |r, f| if r.is_empty() { r } else { clip(&r, *f) });
+    if signed(&gemeinsam).abs() <= REST {
+        return vec![p];
+    }
     let mut out = Vec::new();
     let mut rest = p;
     for f in bereich {
@@ -394,7 +407,9 @@ pub(crate) fn linien(f: &[Flaeche]) -> Vec<Linie> {
     zusammenfassen(out)
 }
 
-/// Fügt gerade fortlaufende Linien gleicher Art zusammen.
+/// Fügt gerade fortlaufende Linien gleicher Art und Steigung zusammen. Über
+/// First und Walmspitze hinweg bleiben zwei Linien, sonst ginge mit der Höhe
+/// am Knick auch die wahre Länge verloren.
 fn zusammenfassen(mut l: Vec<Linie>) -> Vec<Linie> {
     'neu: loop {
         for i in 0..l.len() {
@@ -413,6 +428,10 @@ fn zusammenfassen(mut l: Vec<Linie>) -> Vec<Linie> {
                 let u = x.b - x.a;
                 let v = y.b - y.a;
                 if cross(u, v).abs() > 1e-9 * u.dist(Pt::default()) * v.dist(Pt::default()) || dot(u, v) <= 0. {
+                    continue;
+                }
+                let steigung = |l: Linie| (l.zb - l.za) / l.a.dist(l.b);
+                if (steigung(x) - steigung(y)).abs() > 1e-6 {
                     continue;
                 }
                 let neu = Linie { a: x.a, b: y.b, za: x.za, zb: y.zb, art: x.art };

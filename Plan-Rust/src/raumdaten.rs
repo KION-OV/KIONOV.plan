@@ -13,6 +13,12 @@ use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
+pub(crate) mod auftrag;
+mod fachauftrag;
+
+use auftrag::{Angabe, Auftrag, Bezug};
+pub(crate) use fachauftrag::FACHAUFTRAG;
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Info {
@@ -463,16 +469,12 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
             }
             continue;
         };
-        // Geometrie, Kennungen, Treppenloch und zugeordnete Datensätze
+        // Geometrie, Kennungen, Treppenlöcher und zugeordnete Datensätze
         // gehören zusammen. Ein identischer Grundriss allein genügt nicht.
-        let hole = |book: &Book| {
-            ix.checked_sub(1)
-                .and_then(|i| book.house.as_ref()?.stair(i))
-                .map(|s| s.hole())
-        };
+        let loecher = |book: &Book| book.house.as_ref().map_or(vec![], |h| h.loecher(ix));
         let linked = |r: &&Record| r.ix == ix && r.state == Status::Linked;
         if before == Some(now)
-            && hole(base) == hole(b)
+            && loecher(base) == loecher(b)
             && base
                 .rooms
                 .records
@@ -572,17 +574,20 @@ struct Place {
     stamp: Stamp,
 }
 fn places(d: &Doc, b: &Book) -> Vec<Place> {
-    let mut all = Vec::new();
-    for ix in 0..levels(b) {
-        let Some(source) = plan(d, b, ix) else {
-            continue;
-        };
-        let rooms = raeume::mit_oeffnung(source, b.house.as_ref(), ix);
-        for (stamp, room) in stamps(b, ix, &rooms).into_iter().zip(rooms) {
-            all.push(Place { ix, room, stamp });
-        }
-    }
-    all
+    (0..levels(b)).flat_map(|ix| places_auf(d, b, ix)).collect()
+}
+/// Räume eines einzelnen Geschosses mit ihren Stempeln.
+fn places_auf(d: &Doc, b: &Book, ix: usize) -> Vec<Place> {
+    let Some(source) = plan(d, b, ix) else {
+        return Vec::new();
+    };
+    let rooms = raeume::mit_oeffnung(source, b.house.as_ref(), ix);
+    let stamps = stamps(b, ix, &rooms);
+    stamps
+        .into_iter()
+        .zip(rooms)
+        .map(|(stamp, room)| Place { ix, room, stamp })
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -665,7 +670,8 @@ impl RoomUI {
             self.select(item, b)
         }
     }
-    fn update(&self, d: &Doc, b: &Book, archive: bool) -> Result<Book, String> {
+    /// Die Eingaben als Fachauftrag, wie ihn auch der KI-Agent sendet.
+    fn auftrag(&self, d: &Doc, b: &Book, archive: bool) -> Result<Auftrag, String> {
         if !self
             .base
             .as_ref()
@@ -673,48 +679,38 @@ impl RoomUI {
         {
             return Err("Das Projekt wurde inzwischen geändert. Raumbuch neu öffnen.".into());
         }
-        let mut next = b.clone();
-        let (target, record) = match self.selected.ok_or("Bitte einen Raum wählen.")? {
-            Choice::Current(i) => (i, self.rows[i].stamp.index),
-            Choice::Prior(i) if archive => {
-                next.rooms.records[i].state = Status::Archived;
-                return Ok(next);
+        let (target, bisher) = match self.selected.ok_or("Bitte einen Raum wählen.")? {
+            Choice::Current(i) => (i, None),
+            Choice::Prior(i) => {
+                let schluessel = b.rooms.records[i].key.clone();
+                if archive {
+                    return Ok(Auftrag::Ablegen { schluessel });
+                }
+                let ziel = self
+                    .target
+                    .ok_or("Einen Raum für die bisherigen Daten wählen.")?;
+                (ziel, Some(schluessel))
             }
-            Choice::Prior(i) => (
-                self.target
-                    .ok_or("Einen Raum für die bisherigen Daten wählen.")?,
-                Some(i),
-            ),
         };
         let place = &self.rows[target];
-        if place.stamp.index.is_some() && place.stamp.index != record {
-            return Err("Für diesen Raum ist schon ein eigener Stempel vorhanden.".into());
-        }
-        let mut info = self.fields.clone();
-        for s in [
-            &mut info.number,
-            &mut info.name,
-            &mut info.usage,
-            &mut info.finish,
-        ] {
-            *s = s.trim().to_owned();
-        }
-        info.check()?;
-        let mut entry = Record {
-            key: place.stamp.key.clone(),
-            slot: place.stamp.slot.clone(),
-            ix: place.ix,
-            info,
-            state: Status::Linked,
-            last_area: place.room.flaeche,
-        };
-        if let Some(n) = record {
-            entry.key = next.rooms.records[n].key.clone();
-            next.rooms.records[n] = entry;
-        } else {
-            next.rooms.records.push(entry);
-        }
-        next.rooms.validate(d, &next)?;
+        let i = &self.fields;
+        Ok(Auftrag::Benennen {
+            raeume: vec![Angabe {
+                bisher,
+                nummer: Some(i.number.clone()),
+                name: Some(i.name.clone()),
+                nutzung: Some(i.usage.clone()),
+                sollflaeche: Some(i.target),
+                hoehenbezug: Some(i.offset),
+                bodenbelag: Some(i.finish.clone()),
+                ..Angabe::neu(place.ix, Bezug::Schluessel(place.stamp.key.clone()))
+            }],
+        })
+    }
+    #[cfg(test)]
+    fn update(&self, d: &Doc, b: &Book, archive: bool) -> Result<Book, String> {
+        let mut next = b.clone();
+        next.rooms = self.auftrag(d, b, archive)?.anwenden(d, b)?.0;
         Ok(next)
     }
 }
@@ -1029,15 +1025,9 @@ fn preview(ui: &mut Ui, doc: &Doc, b: &Book, place: &Place, height: f32) {
     let map = |q| o + xy(q) * scale;
     crate::planbild::draw(&p, &layout, o, scale, None, &[], None);
     let ring = &place.room.punkte;
-    let hole = place
-        .ix
-        .checked_sub(1)
-        .and_then(|i| b.house.as_ref()?.stair(i))
-        .map(|s| s.hole());
-    let triangles = match hole.filter(|&(lo, hi)| platte::loch_ok(ring, lo, hi).is_ok()) {
-        Some((lo, hi)) => platte::mit_loch(ring, lo, hi),
-        None => platte::dreiecke(ring),
-    };
+    let mut loecher = b.house.as_ref().map_or(vec![], |h| h.loecher(place.ix));
+    loecher.retain(|&(lo, hi)| platte::loch_ok(ring, lo, hi).is_ok());
+    let triangles = platte::mit_loechern(ring, &loecher);
     for t in triangles {
         p.add(Shape::convex_polygon(
             t.map(map).to_vec(),
@@ -1358,21 +1348,16 @@ impl Plan {
             }
             s.error = "Bitte die Eingaben übernehmen oder zurücksetzen.".into();
         } else if apply || archive {
-            match s.update(&self.doc, &self.book, archive) {
+            let auftrag = s.auftrag(&self.doc, &self.book, archive);
+            match auftrag.and_then(|a| a.ausfuehren(self)) {
                 Err(error) => s.error = error,
-                Ok(book) => {
+                Ok(_) => {
                     let next = if archive {
                         None
                     } else {
                         s.target.map(Choice::Current).or(s.selected)
                     };
-                    match self.try_commit_all(self.doc.clone(), book, false) {
-                        Err(error) => s.error = error,
-                        Ok(()) => {
-                            self.ng.stamps = true;
-                            s.show(&self.doc, &self.book, next);
-                        }
-                    }
+                    s.show(&self.doc, &self.book, next);
                 }
             }
         }
@@ -1382,3 +1367,5 @@ impl Plan {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod auftragstest;

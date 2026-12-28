@@ -121,6 +121,7 @@ impl Network {
         if self.points.is_empty() {
             let mut files = crate::regenwasser::dateien(b); // REG-02, auch ohne Leitungsnetz
             files.extend(crate::gruendach::dateien(b)); // BIM-23
+            files.extend(crate::flachdach::dateien(b)); // BIM-25
             return Ok(files);
         }
         let products = self.products(d, b)?;
@@ -237,6 +238,7 @@ impl Network {
         files.extend(crate::strangschema::dateien(d, b)); // SAN-06
         files.extend(crate::regenwasser::dateien(b)); // REG-02
         files.extend(crate::gruendach::dateien(b)); // BIM-23
+        files.extend(crate::flachdach::dateien(b)); // BIM-25
         Ok(files)
     }
 }

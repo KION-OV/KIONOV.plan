@@ -5,8 +5,14 @@ impl Plan {
             self.note("Zuerst zwei Geschosse anlegen.", false);
             return;
         };
-        if let Some(s) = h.stair(h.active) {
-            self.pick_model_stair(s.lower);
+        // BIM-27: Ist schon eine Treppe dieses Geschosses gewählt, entsteht
+        // eine weitere. Sonst wählt der erste Griff die vorhandene Treppe.
+        let gewaehlt = self.stair_selected()
+            && self.section.panes.picked.as_ref().is_some_and(|s| s.lower == h.active);
+        let vorhanden = h.laeufe(h.active).next().map(Stair::kennung);
+        if let Some(k) = vorhanden.filter(|_| !gewaehlt) {
+            self.pick_model_stair(k);
+            self.note("Treppe gewählt. Mit G zeichnest du eine weitere Treppe.", false);
             return;
         }
         if h.active + 1 >= h.levels.len() {
@@ -16,12 +22,13 @@ impl Plan {
         // BIM-16: echtes Treppenwerkzeug mit Formen und Feldeingabe.
         self.treppe_starten();
     }
-    pub(crate) fn pick_model_stair(&mut self, lower: usize) {
+    pub(crate) fn pick_model_stair(&mut self, k: impl Into<crate::treppe::Kennung>) {
+        let k = k.into();
         let Some(s) = self
             .book
             .house
             .as_ref()
-            .and_then(|h| h.stair(lower))
+            .and_then(|h| h.treppe(k))
             .cloned()
         else {
             return;
@@ -109,6 +116,7 @@ impl Plan {
             .as_ref()
             .filter(|h| stair.lower + 1 < h.levels.len())
         {
+            stair.nr = h.freie_nr(stair.lower);
             stair.rises = (stair.height(h) / 0.18).round().clamp(3., 48.) as usize;
             stair.covered = 0;
             let _ = stair.optimize(h, 2.1);
@@ -134,7 +142,7 @@ impl Plan {
                 match self.update_flight(None, Some(s.clone())) {
                     Ok(()) => {
                         self.section.panes.tool = None;
-                        self.pick_model_stair(s.lower);
+                        self.pick_model_stair(s.kennung());
                     }
                     Err(e) => self.note(e, true),
                 }
@@ -153,16 +161,17 @@ impl Plan {
         {
             return Err("Laufende Änderung zuerst abschließen.".into());
         }
-        let ix = old.or(new.as_ref()).ok_or("Treppe fehlt.")?.lower;
+        let k = old.or(new.as_ref()).ok_or("Treppe fehlt.")?.kennung();
+        let ix = k.lower;
         let mut book = self.book.clone();
         let h = book.house.as_mut().ok_or("Geschosse fehlen.")?;
-        if h.stair(ix) != old
+        if h.treppe(k) != old
             || ix + 1 >= h.levels.len()
-            || new.as_ref().is_some_and(|s| s.lower != ix)
+            || new.as_ref().is_some_and(|s| s.kennung() != k)
         {
             return Err("Treppenstand geändert. Lauf neu auswählen.".into());
         }
-        h.set_stair(ix, new.clone());
+        h.set_stair(k, new.clone());
         h.stair_log.push(crate::treppe::Log {
             original: old.cloned(),
             applied: new,
@@ -186,7 +195,7 @@ impl Plan {
             && self.proposal.is_none()
             && self.section.panes.picked.as_ref().is_some_and(|s| {
                 self.book.house.as_ref().is_some_and(|h| {
-                    (h.active == s.lower || h.active == s.lower + 1) && h.stair(s.lower) == Some(s)
+                    (h.active == s.lower || h.active == s.lower + 1) && h.treppe(s) == Some(s)
                 })
             })
     }
@@ -199,9 +208,10 @@ impl Plan {
             return;
         };
         let mut s = original.clone();
+        let k = s.kennung();
         let lower = s.lower;
         ui.label(bold(
-            format!("Treppe · {} → {}", h.name(lower), h.name(lower + 1)),
+            format!("Treppe · {} → {}{}", h.name(lower), h.name(lower + 1), k.zusatz()),
             16.,
         ));
         ui.label(txt(format!(
@@ -212,7 +222,7 @@ impl Plan {
         .replace('.', ",")));
         ui.add_space(6.);
         let mut length = s.len();
-        Grid::new(("Laufmaße", lower))
+        Grid::new(("Laufmaße", k))
             .spacing(vec2(8., 7.))
             .show(ui, |ui| {
                 for (name, value, range) in [
@@ -301,12 +311,12 @@ impl Plan {
                 Err(e) => self.note(e, true),
             }
         } else if cut {
-            let link = crate::querschnitt::Link::stair(&self.book, lower);
+            let link = crate::querschnitt::Link::stair(&self.book, k);
             self.set_linked_axis(s.line(),Some(link));
             self.split_view(None, self.section.panes.horizontal);
-            self.pick_model_stair(lower);
+            self.pick_model_stair(k);
         } else if advanced {
-            self.open_stair(lower);
+            self.open_stair(k);
         }
     }
 }

@@ -36,6 +36,18 @@ pub(crate) struct Feldwerte {
     pub rueckhaltung: Option<f64>,
     /// Attika über der höchsten Stelle der Fläche in Metern.
     pub attika: Option<f64>,
+    pub schwellen: Option<Schwellenwerte>,
+}
+
+/// Schubschwellen einer Fläche.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Schwellenwerte {
+    pub anzahl: usize,
+    /// Gesamte Länge in Metern.
+    pub laenge: f64,
+    /// Hangabtrieb des wassergesättigten Aufbaus je Meter Schwelle in kN/m,
+    /// ohne Reibung und ohne Teilsicherheitsbeiwert. Angabe für das Tragwerk.
+    pub hangabtrieb: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +58,11 @@ pub(crate) struct Ergebnis {
     pub gruen: f64,
     pub kies: f64,
     pub durchdringung: f64,
+    pub gaube: f64,
+    /// Nicht begrünt, einschließlich Wartungswegen und Freiräumen.
     pub rest: f64,
+    /// Freie Dachkante an Begrünung und Kies ohne Attika, in Metern.
+    pub dachkante: f64,
     pub felder: Vec<Feldwerte>,
     pub kies_volumen: f64,
     pub kies_trocken: Option<f64>,
@@ -83,7 +99,7 @@ pub(super) fn zahl(v: f64, stellen: usize) -> String {
 
 pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
     let d = dach(b, &g.dach)?;
-    let a = aufteilen(d, g)?;
+    let a = aufteilen(b, d, g)?;
     let oben = d.attika_oben();
     let mut m: Vec<Meldung> = Vec::new();
     let mut melde = |stufe: Stufe, text: String| m.push(Meldung::neu(stufe, None, text));
@@ -130,6 +146,43 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
         if f.schichten.wurzelschutz <= 0. && !wurzelfest(d.dachtyp()) {
             melde(Stufe::Offen, format!("{n} · Der Wurzelschutz fehlt. Weder der Dachtyp noch der Aufbau enthält ihn."));
         }
+        // Schubsicherung: Der Grenzwert ist eine Eingabe. Ein Flachdach braucht
+        // die Angabe nicht.
+        let noetig = w("schub").map(|x| neigung > x + 1e-6);
+        match (noetig, f.schwellen) {
+            (None, None) if d.form != crate::baukoerper::dach::Form::Flach => melde(
+                Stufe::Offen,
+                format!("{n} · Schubsicherung: Die Dachneigung, ab der sie nötig ist, fehlt."),
+            ),
+            (Some(true), None) => melde(
+                Stufe::Warnung,
+                format!("{n} · Bei {}° ist nach Eingabe eine Schubsicherung nötig. Schubschwellen eintragen.", zahl(neigung, 1)),
+            ),
+            _ => {}
+        }
+        let schwellen = f.schwellen.map(|s| {
+            if s.hoehe > f.schichten.dicke() * 1000. + 1e-6 {
+                melde(
+                    Stufe::Warnung,
+                    format!("{n} · Die Schubschwellen sind mit {} mm höher als der Aufbau mit {} mm.", zahl(s.hoehe, 0), zahl(f.schichten.dicke() * 1000., 0)),
+                );
+            }
+            let liste = a.schwellen(i, s.abstand);
+            if liste.is_empty() && grund > REST {
+                melde(Stufe::Hinweis, format!("{n} · Bei diesem Abstand liegt keine Schubschwelle in der Fläche."));
+            }
+            Schwellenwerte {
+                anzahl: liste.len(),
+                laenge: liste.iter().map(|x| x.a.dist(x.b)).sum(),
+                hangabtrieb: w("nass").map(|g| g * s.abstand * neigung.to_radians().sin()),
+            }
+        });
+        if f.art == Art::Retention && f.angaben.text(SPEICHERWAHL.0).is_none() {
+            melde(
+                Stufe::Offen,
+                format!("{n} · Es fehlt, ob der Abflussbeiwert die Rückhaltung schon enthält. Bis dahin zählt sie nicht als Speicher."),
+            );
+        }
         felder.push(Feldwerte {
             id: f.id.clone(),
             name: n.clone(),
@@ -143,6 +196,7 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
             nass: w("nass").map(|x| x * flaeche),
             rueckhaltung: w("rueckhaltung").map(|x| x * grund / 1000.),
             attika: attika(bereich, f.schichten.dicke()),
+            schwellen,
         });
     }
 
@@ -152,13 +206,18 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
         for (key, noetig) in [
             ("rand", true),
             ("ablauf", !d.ablaeufe.is_empty()),
-            ("durchdringung", !g.durchdringungen.is_empty()),
+            ("durchdringung", !g.durchdringungen.is_empty() || !d.gauben.is_empty() || a.fremd.iter().any(|x| x.einbau)),
         ] {
             if noetig && w(key).is_none() {
                 let name = kennfeld(&DACH, key).name;
                 melde(Stufe::Offen, format!("{name}: Die Breite fehlt. Die begrünte Fläche ist vorläufig."));
             }
         }
+    }
+    let ohne = d.ablaeufe.iter().filter(|a| a.durchmesser.is_none()).count();
+    if ohne > 0 && !g.felder.is_empty() && w("ablauf").is_some() {
+        let was = if ohne == 1 { "Ein Ablauf hat".to_string() } else { format!("{ohne} Abläufe haben") };
+        melde(Stufe::Hinweis, format!("{was} keinen Durchmesser. Dort zählt der Streifen ab der Ablaufmitte."));
     }
     if kies > REST {
         if g.kies <= 0. {
@@ -190,8 +249,28 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
                 );
             }
         }
-    } else if !g.felder.is_empty() {
-        melde(Stufe::Hinweis, "Das Dach hat keine Attika. Der Randabschluss für Substrat und Kies ist noch zu planen.".into());
+    }
+    let kanten = if d.attika.is_some() { Vec::new() } else { a.dachkanten() };
+    let dachkante = kanten.iter().map(|&(_, i, p, q)| a.laenge(i, p, q)).sum::<f64>();
+    match g.rand {
+        Some(_) if d.attika.is_some() => {
+            melde(Stufe::Hinweis, "Das Dach hat eine Attika. Das Randprofil entfällt.".into());
+        }
+        None if dachkante > 1e-3 => melde(
+            Stufe::Offen,
+            format!("Das Dach hat keine Attika. Für {} m Dachkante fehlt das Randprofil.", zahl(dachkante, 2)),
+        ),
+        Some(r) => {
+            let dicke = |b: Bereich| if let Bereich::Feld(i) = b { g.felder[i].schichten.dicke() * 1000. } else { g.kies };
+            let hoch = kanten.iter().map(|k| dicke(k.0)).fold(0., f64::max);
+            if hoch > r.hoehe + 1e-6 {
+                melde(
+                    Stufe::Warnung,
+                    format!("Das Randprofil ist mit {} mm niedriger als der Aufbau an der Dachkante mit {} mm.", zahl(r.hoehe, 0), zahl(hoch, 0)),
+                );
+            }
+        }
+        None => {}
     }
 
     if !geeignet(d.dachtyp()) && !g.felder.is_empty() {
@@ -201,8 +280,22 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
             format!("Der Dachtyp „{}“ hat schon eine eigene Deckschicht. Für die Begrünung passt „{}“.", jetzt.name, neu.name),
         );
     }
-    if !d.gauben.is_empty() {
-        melde(Stufe::Offen, "Gauben sind in der begrünten Fläche nicht abgezogen.".into());
+    // BIM-22: Module über der Begrünung.
+    for (name, anzahl, flaeche, parallel) in uebergabe::solar_ueber(b, d, &a) {
+        let was = format!("{name} · {anzahl} Module stehen auf {} m² über der Begrünung", zahl(flaeche, 2));
+        if parallel {
+            melde(Stufe::Warnung, format!("{was} und liegen parallel zum Dach. Dort die Begrünung aussparen."));
+        } else {
+            melde(Stufe::Hinweis, format!("{was}. Ihre Eigenlast ist hier nicht enthalten."));
+        }
+    }
+    // BIM-26: Wartungswege und Freiräume bleiben ohne Begrünung.
+    let weg = a.grund(Bereich::Weg);
+    if weg > REST && !g.felder.is_empty() {
+        melde(
+            Stufe::Hinweis,
+            format!("{} m² bleiben für Wartungswege und Anschlagpunkte frei. Ihr Belag ist hier nicht enthalten.", zahl(weg, 2)),
+        );
     }
     let rest = a.grund(Bereich::Rest);
     if rest > REST && !g.felder.is_empty() {
@@ -225,7 +318,9 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
         gruen: felder.iter().map(|f| f.grund).sum(),
         kies,
         durchdringung: a.grund(Bereich::Durchdringung),
-        rest,
+        gaube: a.grund(Bereich::Gaube),
+        rest: rest + weg,
+        dachkante,
         attika: felder.iter().map(|f| f.attika).chain([kies_attika]).flatten().reduce(f64::min),
         felder,
         kies_volumen: kies_dach * g.kies / 1000.,
@@ -246,32 +341,40 @@ pub(crate) fn dateien(b: &Book) -> crate::ausgabe::Files {
     let mut t = format!("Gründach · {} · Planindex {}\n\n", b.meta.project, b.meta.revision);
     for g in alle(b) {
         match auswerten(b, g) {
-            Ok(e) => t += &bericht(&e),
+            Ok(e) => t += &bericht(g, &e),
             Err(e) => t += &format!("Noch kein Ergebnis. {e}\n"),
         }
-        let namen = Namen::default();
+        let namen = feldnamen();
         let felder = g.felder.iter().flat_map(|f| eintraege(&f.angaben, &FELD, &namen, &f.name));
-        for (_, titel, text) in felder.chain(eintraege(&g.angaben, &DACH, &namen, "Gründach")) {
+        for (_, titel, text) in felder.chain(eintraege(&g.angaben, &DACH, &Namen::default(), "Gründach")) {
             t += &format!("{titel} · {text}\n");
         }
         t.push('\n');
     }
     t += "Geometrie und eingetragene Kennwerte. Keine fachliche Freigabe, kein Nachweis der Tragfähigkeit.\n";
-    vec![("Gruendach.txt".into(), t.into_bytes())]
+    let mut out = vec![("Gruendach.txt".to_string(), Vec::new())];
+    match blatt::pdf(b) {
+        Ok(Some(pdf)) => out.push(("Gruendach.pdf".into(), pdf)),
+        Ok(None) => {}
+        Err(e) => t += &format!("Das Planblatt fehlt. {e}\n"),
+    }
+    out[0].1 = t.into_bytes();
+    out
 }
 
-fn bericht(e: &Ergebnis) -> String {
+fn bericht(g: &Gruendach, e: &Ergebnis) -> String {
     let wert = |v: Option<f64>, n: usize, einheit: &str| v.map_or("offen".to_string(), |v| format!("{} {einheit}", zahl(v, n)));
     let mut s = format!(
-        "{} · Dachfläche {} m² · begrünt {} m² · Kiesstreifen {} m² · Durchdringungen {} m² · übrig {} m²\n",
+        "{} · Dachfläche {} m² · begrünt {} m² · Kiesstreifen {} m² · Durchdringungen {} m² · Gauben {} m² · übrig {} m²\n",
         e.name,
         zahl(e.gesamt, 2),
         zahl(e.gruen, 2),
         zahl(e.kies, 2),
         zahl(e.durchdringung, 2),
+        zahl(e.gaube, 2),
         zahl(e.rest, 2)
     );
-    for f in &e.felder {
+    for (f, plan) in e.felder.iter().zip(&g.felder) {
         s += &format!(
             "{} · {} · {} m² · Aufbau {} mm · trocken {} · wassergesättigt {} · Rückhaltung {}\n",
             f.name,
@@ -285,6 +388,20 @@ fn bericht(e: &Ergebnis) -> String {
         for l in &f.lagen {
             s += &format!("  {} · {} mm · {} m³\n", l.name, zahl(l.mm, 0), zahl(l.volumen, 3));
         }
+        if let (Some(w), Some(p)) = (&f.schwellen, &plan.schwellen) {
+            s += &format!(
+                "  Schubschwellen {} × {} mm · Abstand {} m · {} Stück · {} m · Hangabtrieb ohne Reibung {}\n",
+                zahl(p.breite, 0),
+                zahl(p.hoehe, 0),
+                zahl(p.abstand, 2),
+                w.anzahl,
+                zahl(w.laenge, 2),
+                wert(w.hangabtrieb, 2, "kN/m")
+            );
+        }
+    }
+    if let Some(r) = g.rand.filter(|_| e.dachkante > 0.) {
+        s += &format!("Randprofil {} × {} mm · {} m\n", zahl(r.breite, 1), zahl(r.hoehe, 0), zahl(e.dachkante, 2));
     }
     s += &format!(
         "Kies · {} m³ · trocken {} · wassergesättigt {}\n",

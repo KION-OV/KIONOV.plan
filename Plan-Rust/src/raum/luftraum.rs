@@ -48,20 +48,20 @@ fn im_dreieck([p, q, r]: [Pt; 3], a: Pt, b: Pt) -> Option<(f64, f64)> {
 }
 
 impl Deck {
-    pub(super) fn oeffnen(&mut self, plate: &crate::gebaeude::Plate, origin: Pt, hole: Option<(Pt, Pt)>, loecher: &[Vec<Pt>]) {
+    pub(super) fn oeffnen(&mut self, plate: &crate::gebaeude::Plate, origin: Pt, treppen: &[(Pt, Pt)], loecher: &[Vec<Pt>]) {
         if loecher.is_empty() {
             return;
         }
         let local = |p: Pt| V::from(p - origin);
-        let teile = tp::ringe(&plate.outline, hole, loecher);
+        let teile = tp::ringe(&plate.outline, treppen, loecher);
         let tris = tp::dreiecke(&teile);
         if tris.is_empty() {
             return;
         }
         self.triangles = tris.into_iter().map(|t| t.map(local)).collect();
-        // Die Treppenöffnung bleibt in `well`. Hier stehen die übrigen Ränder.
+        // Die Treppenöffnungen bleiben in `wells`. Hier stehen die übrigen Ränder.
         self.luft.clear();
-        for (n, teil) in tp::ringe(&plate.outline, None, loecher).into_iter().enumerate() {
+        for (n, teil) in tp::ringe(&plate.outline, &[], loecher).into_iter().enumerate() {
             for (i, r) in teil.into_iter().enumerate() {
                 let r: Vec<V> = r.into_iter().map(local).collect();
                 if n == 0 && i == 0 {
@@ -185,7 +185,7 @@ mod tests {
             .ausfuehren(&mut p)
             .unwrap();
         let house = p.book.house.as_ref().unwrap();
-        let voll = Deck::new(&house.levels[1].plate, Pt::default(), 0., false, false, None);
+        let voll = Deck::new(&house.levels[1].plate, Pt::default(), 0., false, false, &[]);
         for (cap, gap) in [(false, 0.), (true, 0.), (false, 1.5)] {
             let bild = building_scene_with_book(&p.doc, house, None, gap, cap, &p.book);
             assert!(bild.decks[0].luft.is_empty(), "der Boden im EG bleibt");

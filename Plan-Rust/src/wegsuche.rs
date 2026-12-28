@@ -87,9 +87,9 @@ impl Tuer {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Verbindungsart {
-    /// Treppe ab diesem Geschoss.
-    Treppe(usize),
-    /// Eingetragene Rampe oder Aufzug aus BAA-03.
+    /// Treppe mit Geschoss und Nummer.
+    Treppe(crate::treppe::Kennung),
+    /// Gezeichnete oder eingetragene Rampe oder Aufzug aus BAA-03.
     Stufenlos(u32),
 }
 
@@ -331,7 +331,7 @@ impl Netz {
     fn treppen_lesen(&mut self, book: &Book) {
         let Some(h) = &book.house else { return };
         for s in &h.stairs {
-            let titel = format!("Treppe {}", ebenenname(book, s.lower));
+            let titel = format!("{} {}", s.kennung().wort(), ebenenname(book, s.lower));
             if s.art.ziel.is_some() || s.lower + 1 >= h.levels.len() {
                 self.hinweise.push(format!(
                     "{titel} endet auf einem Teilgeschoss und zählt nicht als Verbindung."
@@ -342,7 +342,7 @@ impl Netz {
             let laeufe = s.stufen().iter().filter(|x| !x.podest).count() as f64 * s.going();
             let podest = (s.len() - laeufe).max(0.);
             self.verbindungen.push(Verbindung {
-                art: Verbindungsart::Treppe(s.lower),
+                art: Verbindungsart::Treppe(s.kennung()),
                 titel,
                 von: (s.lower, s.start),
                 nach: (s.lower + 1, s.end),
@@ -370,10 +370,10 @@ impl Netz {
             .filter_map(|t| Vieleck::neu(t.kontur()))
             .collect();
         if let Some(h) = &book.house {
-            if let Some(s) = h.stair(ebene) {
+            for s in h.laeufe(ebene) {
                 out.extend(s.stufen().into_iter().filter_map(|x| Vieleck::neu(x.ecken)));
             }
-            if let Some(s) = ebene.checked_sub(1).and_then(|u| h.stair(u)) {
+            for s in h.treppen_in(ebene) {
                 if s.art.ziel.is_none() {
                     let (lo, hi) = s.hole();
                     out.extend(Vieleck::neu(vec![
@@ -391,6 +391,8 @@ impl Netz {
             .values()
             .filter(|b| b.offen_auf(ebene));
         out.extend(offen.filter_map(|b| Vieleck::neu(b.kontur.clone())));
+        // BIM-16: Rampen und Schächte.
+        out.extend(crate::erschliessung::hindernisse(book, ebene).into_iter().filter_map(Vieleck::neu));
         for t in book.teilebenen.teile_auf(ebene) {
             self.hinweise.push(format!(
                 "{}: {} liegt auf eigener Höhe und wird nicht durchsucht.",

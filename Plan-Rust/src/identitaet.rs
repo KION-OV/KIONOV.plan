@@ -6,6 +6,7 @@ use crate::{
     detail::Book,
     kern::{Doc, Kind},
 };
+use crate::treppe::Kennung;
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -44,7 +45,7 @@ fn slots(d: &Doc, b: &Book) -> Slots {
             }
         }
         for s in &h.stairs {
-            all.insert(format!("stair/{}", s.lower), "STAIR");
+            all.insert(format!("stair/{}", s.kennung().schluessel()), "STAIR");
         }
     }
     for i in d.items.iter().chain(
@@ -69,13 +70,15 @@ fn slots(d: &Doc, b: &Book) -> Slots {
 /// Alte Dateien können den Platz selbst als Kennung verwenden. Nach einer
 /// Umordnung ist z.B. "storey/0" weiterhin das ursprüngliche Geschoss, auch
 /// wenn es nun an Position 1 steht. Nur kanonische, passende Rollen sind erlaubt.
-fn level_slot(slot: &str) -> Option<(&str, usize)> {
+/// Weitere Treppen tragen hinter dem Geschoss ihre Nummer, "stair/0/1" (BIM-27).
+fn level_slot(slot: &str) -> Option<(&str, Kennung)> {
     let (role, name) = slot.split_once('/')?;
     if !matches!(role, "storey" | "stair" | "slab" | "floor") {
         return None;
     }
-    let n: usize = name.parse().ok()?;
-    (n < crate::gebaeude::MAX_LEVELS && name == n.to_string()).then_some((role, n))
+    let k = Kennung::lesen(name)?;
+    (k.lower < crate::gebaeude::MAX_LEVELS && name == k.schluessel() && (k.nr == 0 || role == "stair"))
+        .then_some((role, k))
 }
 fn historic_position(slot: &str, token: &str) -> bool {
     matches!((level_slot(slot),level_slot(token)), (Some((a,_)),Some((b,_))) if a==b)
@@ -94,10 +97,10 @@ impl Registry {
         for (slot, kind) in slots(d, b) {
             let original = match level_slot(&slot) {
                 Some((role, at)) => order
-                    .get(at)
+                    .get(at.lower)
                     .copied()
                     .flatten()
-                    .map(|n| format!("{role}/{n}")),
+                    .map(|lower| format!("{role}/{}", Kennung { lower, ..at }.schluessel())),
                 None => Some(slot.clone()),
             };
             let token = original
@@ -138,8 +141,8 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
                 a.levels.len() == b.levels.len()
                     && a.stairs
                         .iter()
-                        .map(|s| s.lower)
-                        .eq(b.stairs.iter().map(|s| s.lower))
+                        .map(|s| s.kennung())
+                        .eq(b.stairs.iter().map(|s| s.kennung()))
                     && a.levels.iter().zip(&b.levels).all(|(x, y)| {
                         (x.plate.finish > 0.) == (y.plate.finish > 0.)
                             && unchanged(&x.plan, &y.plan)
@@ -310,14 +313,15 @@ impl Registry {
 }
 fn title(b: &Book, slot: &str, kind: &str) -> String {
     let n = slot.split_once('/').map_or("", |(_, x)| x);
-    let level = || b.level_name(n.parse().unwrap_or(0));
+    let k = Kennung::lesen(n).unwrap_or_default();
+    let level = || b.level_name(k.lower);
     match kind {
         "BUILDINGSTOREY" => format!("Geschoss {}", level()),
         "SLAB" if slot == "roof-slab" => "Dachplatte".into(),
         "SLAB" => format!("Platte {}", level()),
         "ROOF" => "Dach".into(),
         "COVERING" => format!("Boden {}", level()),
-        "STAIR" => format!("Treppe ab {}", level()),
+        "STAIR" => format!("{} ab {}", k.wort(), level()),
         _ => format!(
             "{} {n}",
             match kind {

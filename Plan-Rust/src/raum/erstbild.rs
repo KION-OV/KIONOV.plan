@@ -117,8 +117,8 @@ mod tests {
             assert_eq!(a.volumes.len(), z.volumes.len());
             for (p, q) in a.decks.iter().zip(&z.decks) {
                 assert_eq!(
-                    (p.low, p.top, p.well.is_some()),
-                    (q.low, q.top, q.well.is_some())
+                    (p.low, p.top, p.wells.len()),
+                    (q.low, q.top, q.wells.len())
                 );
             }
         }

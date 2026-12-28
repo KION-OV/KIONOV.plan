@@ -148,6 +148,7 @@ fn arbeitsblatt_braucht_ein_modell_aus_plan() {
         rows: Default::default(),
         nummer: 0,
         digest: String::new(),
+        solar: vec![],
     }));
     geht(&offen).unwrap();
 }

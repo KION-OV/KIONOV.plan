@@ -5,6 +5,7 @@ use crate::app::{sem, EDGE, SUB, TEAL};
 use crate::baukoerper::dach::Linienart;
 use crate::solar::ansicht::{self, malen, richtungspfeil, Betonung};
 use crate::solar::flaeche::{brandstreifen, ebene};
+use crate::solar::schatten::Feldschatten;
 
 const DACH: Color32 = Color32::from_rgb(236, 232, 224);
 const FREI: Color32 = Color32::from_rgb(196, 188, 174);
@@ -24,11 +25,22 @@ impl Default for Blick {
     }
 }
 
+/// Fußzeile der Aufsicht. Rote Module nennt sie nur, wenn welche da sind.
+fn hinweis(felder: &[Feldstand]) -> &'static str {
+    if felder.iter().any(|f| f.ungueltig() > 0) {
+        "Rote Module passen nicht mehr. Klick wählt Dachfläche oder Modul."
+    } else if felder.iter().any(|f| !f.plaetze.is_empty()) {
+        "Klick wählt Dachfläche oder Modul."
+    } else {
+        "Klick wählt eine Dachfläche."
+    }
+}
+
 pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     let (r, p) = ui.allocate_painter(groesse, Sense::click_and_drag());
     let flaeche = r.rect;
     p.rect_filled(flaeche, 9, WHITE);
-    let Editor { bild, blick, auswahl, formular, .. } = e;
+    let Editor { bild, blick, auswahl, formular, schatten_zeigen, .. } = e;
     let bild = bild.as_ref()?;
     let punkte = bild.daecher.iter().flat_map(|d| d.flaechen.iter().flat_map(|f| f.ring.iter().copied()));
     let (min, max) = ansicht::rahmen(punkte);
@@ -37,7 +49,9 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
         return None;
     }
     let mitte = (min + max) * 0.5;
-    let frei = flaeche.size() - vec2(70., 80.);
+    // Unten bleibt Platz für die Hinweiszeile.
+    let zentrum = flaeche.center() - vec2(0., 10.);
+    let frei = flaeche.size() - vec2(70., 100.);
     let passend = (frei.x / ((max.x - min.x) as f32).max(1.)).min(frei.y / ((max.y - min.y) as f32).max(1.)).max(0.01);
     if r.dragged() {
         blick.verschub += r.drag_delta();
@@ -46,11 +60,11 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
         let alt = blick.zoom;
         blick.zoom = (alt * ui.input(|i| i.zoom_delta())).clamp(0.4, 24.);
         // Die Stelle unter dem Zeiger bleibt stehen.
-        let ab = zeiger - flaeche.center() - blick.verschub;
+        let ab = zeiger - zentrum - blick.verschub;
         blick.verschub += ab * (1. - blick.zoom / alt);
     }
     let scale = passend * blick.zoom;
-    let o = flaeche.center() + blick.verschub - vec2(mitte.x as f32, mitte.y as f32) * scale;
+    let o = zentrum + blick.verschub - vec2(mitte.x as f32, mitte.y as f32) * scale;
     blick.lage = (o, scale);
     let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
 
@@ -80,23 +94,36 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
             richtungspfeil(&p, f, ort, 30., TEAL);
         }
     }
+    // Der Schatten gehört zur übernommenen Belegung, nicht zur Vorschau.
+    let mit_schatten = *schatten_zeigen && formular.is_none();
+    let mut mit_zahlen = false;
+    if let Some(Ok(s)) = bild.schatten.as_ref().filter(|_| mit_schatten) {
+        for (f, x) in bild.bisher.felder.iter().zip(&s.felder) {
+            mit_zahlen |= schattenbild(&p, f, x, scale, map);
+        }
+    }
     p.rect_stroke(flaeche, 9, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
     let klein = FontId::proportional(11.);
-    p.text(
-        flaeche.left_bottom() + vec2(10., -8.),
-        Align2::LEFT_BOTTOM,
-        "Rote Module passen nicht mehr. Klick wählt Dachfläche oder Modul.",
-        klein.clone(),
-        SUB,
-    );
+    let hinweis = if mit_schatten && bild.schatten.as_ref().is_some_and(|s| s.is_ok()) {
+        if mit_zahlen {
+            "Zahl im Modul: Stunden mit Schatten am 21. Dezember."
+        } else {
+            "21. Dezember: gelb ohne Schatten, dunkel ab vier Stunden Schatten."
+        }
+    } else {
+        hinweis(&bild.gezeigt().felder)
+    };
+    // Maß- und Bezugslinien dürfen nicht durch die Hinweise laufen.
+    let hinweiszeile = |ort: Pos2, seite: Align2, text: &str| {
+        let text = p.layout_no_wrap(text.to_owned(), klein.clone(), SUB);
+        let r = seite.anchor_size(ort, text.size());
+        p.rect_filled(r.expand2(vec2(4., 2.)), 2, WHITE);
+        p.galley(r.min, text, SUB);
+    };
+    hinweiszeile(flaeche.left_bottom() + vec2(10., -8.), Align2::LEFT_BOTTOM, hinweis);
     if flaeche.width() > 700. {
-        p.text(
-            flaeche.right_bottom() + vec2(-10., -8.),
-            Align2::RIGHT_BOTTOM,
-            "Ziehen verschiebt, Strg+Mausrad zoomt",
-            klein,
-            SUB,
-        );
+        let ort = flaeche.right_bottom() + vec2(-10., -8.);
+        hinweiszeile(ort, Align2::RIGHT_BOTTOM, "Ziehen verschiebt, Strg+Mausrad zoomt");
     }
     let klick = r.clicked().then(|| r.interact_pointer_pos()).flatten().map(|q| {
         let q = (q - o) / scale;
@@ -144,9 +171,14 @@ fn dach(p: &Painter, d: &Dachbild, wahl: Option<(usize, usize)>, scale: f32, map
     for (e, name) in &d.gauben {
         let e = e.map(&map);
         p.add(Shape::convex_polygon(e.to_vec(), FREI, Stroke::new(1.5_f32, INK)));
-        if scale > 16. {
-            let c = e.iter().fold(Vec2::ZERO, |a, b| a + b.to_vec2()) / 4.;
-            p.text(c.to_pos2(), Align2::CENTER_CENTER, *name, sem(11.), INK);
+        // Der Name steht nur da, wenn er in die Gaube passt.
+        let innen = Rect::from_points(&e);
+        for groesse in [11., 9.] {
+            let text = p.layout_no_wrap((*name).to_owned(), sem(groesse), INK);
+            if text.size().x + 4. <= innen.width() && text.size().y + 4. <= innen.height() {
+                p.galley(innen.center() - text.size() * 0.5, text, INK);
+                break;
+            }
         }
     }
     for (ort, name) in &d.ablaeufe {
@@ -157,6 +189,32 @@ fn dach(p: &Painter, d: &Dachbild, wahl: Option<(usize, usize)>, scale: f32, map
             p.text(at + vec2(8., 0.), Align2::LEFT_CENTER, name, sem(10.), TEAL);
         }
     }
+}
+
+/// Gelb ohne Schatten, je länger im Schatten, desto dunkler. Sagt, ob die
+/// Stunden dabei stehen.
+fn schattenbild(p: &Painter, f: &Feldstand, s: &Feldschatten, scale: f32, map: impl Fn(Pt) -> Pos2) -> bool {
+    let mut mit_zahlen = false;
+    let hell = |t: f32| {
+        let k = |a: f32, b: f32| (a + (b - a) * t) as u8;
+        Color32::from_rgb(k(250., 58.), k(214., 62.), k(92., 92.))
+    };
+    for (x, tage) in f.plaetze.iter().zip(&s.module).filter(|(x, _)| x.grund.is_none()) {
+        let tag = tage[0];
+        // Ab vier Stunden Schatten gilt die dunkelste Stufe.
+        let t = (tag.schatten / 4.).clamp(0., 1.) as f32;
+        let e = x.ecken.map(&map);
+        p.add(Shape::convex_polygon(e.to_vec(), hell(t), Stroke::new(1_f32, WHITE)));
+        let platz = Rect::from_points(&e).size();
+        if platz.x > 26. && platz.y > 13. && scale > 14. {
+            let farbe = if t > 0.45 { WHITE } else { INK };
+            let mitte = Rect::from_points(&e).center();
+            let text = if tag.moeglich == 0. { "–".into() } else { zahl(tag.schatten, 2) };
+            p.text(mitte, Align2::CENTER_CENTER, text, sem(10.), farbe);
+            mit_zahlen = true;
+        }
+    }
+    mit_zahlen
 }
 
 /// Brandschutzstreifen der Felder.

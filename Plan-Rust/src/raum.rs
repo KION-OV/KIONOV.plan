@@ -153,11 +153,41 @@ impl Scene {
                     self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
                 }
             }
+            // Fenster im Giebel, Glas wie an der Gaube.
+            for (t, glas) in k.fenster.iter().flat_map(|e| &e.teile) {
+                for f in wand::dreiecke(std::slice::from_ref(t), z, if *glas { [110, 166, 194] } else { METAL }) {
+                    self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
+                }
+            }
         }
+    }
+    /// BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
+    fn add_dachrand(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::baukoerper::dach::rand::flaechen3d(doc, book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
     }
     /// BIM-22: Module auf dem Dach. Sie rücken mit ihrem Dach nach oben.
     fn add_solar(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
         crate::solar::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-24: Einbauten rücken mit ihrem Dach nach oben.
+    fn add_dacheinbauten(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::dacheinbau::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-26: Anschlagpunkte, Seile, Geländer, Wege und Schneefänge.
+    fn add_dachsicherheit(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::dachsicherheit::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-16: Rampen, Schachtwände und Kabinen.
+    fn add_erschliessung(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::erschliessung::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
@@ -178,7 +208,8 @@ impl Scene {
 // Rand und Fläche bleiben getrennt. Nur echte Polygonkanten erhalten Stirnseiten.
 struct Deck {
     outline: Vec<V>,
-    well: Option<[V; 4]>,
+    /// Treppenlöcher der Platte, seit BIM-27 auch mehrere.
+    wells: Vec<[V; 4]>,
     triangles: Vec<[V; 3]>,
     low: f32,
     joint: f32,
@@ -202,7 +233,7 @@ impl Deck {
         elevation: f32,
         active: bool,
         roof: bool,
-        hole: Option<(Pt, Pt)>,
+        loecher: &[(Pt, Pt)],
     ) -> Self {
         let structural = plate.slab as f32;
         let finish = plate.finish as f32;
@@ -214,14 +245,13 @@ impl Deck {
         let low = if roof { elevation } else { joint - structural };
         let top = if roof { joint + finish } else { elevation };
         let local = |p: Pt| V::from(p - origin);
-        let triangles = match hole {
-            Some((lo, hi)) => crate::platte::mit_loch(&plate.outline, lo, hi),
-            None => crate::platte::dreiecke(&plate.outline),
-        };
+        let triangles = crate::platte::mit_loechern(&plate.outline, loecher);
         Self {
             outline: plate.outline.iter().copied().map(local).collect(),
-            well: hole
-                .map(|(lo, hi)| [lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)].map(local)),
+            wells: loecher
+                .iter()
+                .map(|&(lo, hi)| [lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)].map(local))
+                .collect(),
             triangles: triangles.into_iter().map(|t| t.map(local)).collect(),
             low,
             joint,
@@ -713,7 +743,9 @@ fn wall(
             Lage::Randholz => holzdecke::HOLZ, // BIM-04
             Lage::Randdaemmung => [212, 184, 139],
             Lage::Randputz => {
-                if schichten.sockel {
+                // BIM-13: Im eingeschossigen Haus trägt dieselbe Wand Sockel
+                // und Dachrand. Grau ist nur der Sockel unter dem Fußboden.
+                if schichten.sockel && t.unten < 0. {
                     [187, 197, 196]
                 } else {
                     WHITE
@@ -967,9 +999,13 @@ fn storey_scene(
         result.add_oeffnungen(doc, book, origin, gap, None); // BIM-14
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
+        result.add_erschliessung(book, origin, gap, None); // BIM-16
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
+            result.add_dachrand(doc, book, origin, gap); // BIM-13
             result.add_solar(book, origin, gap); // BIM-22
+            result.add_dacheinbauten(book, origin, gap); // BIM-24
+            result.add_dachsicherheit(book, origin, gap); // BIM-26
         }
     } else {
         let ix = house.active;
@@ -993,32 +1029,29 @@ fn storey_scene(
         result.add_oeffnungen(doc, book, origin, gap, Some(ix)); // BIM-14
         result.add_ausbau(doc, book, origin, gap, Some(ix)); // BIM-17
         result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
+        result.add_erschliessung(book, origin, gap, Some(ix)); // BIM-16
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
             continue;
         }
         let z = house.z(ix) as f32 + gap * ix as f32;
-        let hole = house
-            .stairs
-            .iter()
-            .find(|s| s.lower.checked_add(1) == Some(ix))
-            .map(|s| s.hole());
-        let mut deck = Deck::new(&floor.plate, origin, z, ix == house.active, false, hole);
+        let loecher = house.loecher(ix);
+        let mut deck = Deck::new(&floor.plate, origin, z, ix == house.active, false, &loecher);
         let mut content = content_at(house.doc(doc, ix), selected, origin, book);
         holzdecke::balken(&mut content, &floor.plate, origin, &crate::platte::balken::im_geschoss(house, book, ix)); // BIM-04
         // Das grobe Erstbild enthält noch keine Schichtstöße.
         if !content.plans.is_empty() {
-            deck.finish = crate::platte::boden::layout(house.doc(doc, ix), book, &floor.plate, hole)
+            deck.finish = crate::platte::boden::layout(house.doc(doc, ix), book, &floor.plate, &loecher)
                 .map(|layout| {
                     let parts = crate::platte::boden::belag::split(house.doc(doc, ix), book, ix, &layout.floor);
                     std::sync::Arc::new(boden::mesh(layout, origin, &floor.plate, z, parts))
                 });
         }
         // BIM-11: Lufträume und Rücksprünge öffnen auch die Geschossplatte.
-        deck.oeffnen(&floor.plate, origin, hole, &crate::teilgeschoss::platte::loecher(book, ix));
+        deck.oeffnen(&floor.plate, origin, &loecher, &crate::teilgeschoss::platte::loecher(book, ix));
         if ix + 1 < house.levels.len() {
-            if let Some(s) = house.stairs.iter().find(|s| s.lower == ix) {
+            for s in house.laeufe(ix) {
                 // BIM-16: Steighöhe, auch bis zu einem Teilgeschoss.
                 stairs(&mut content, s, origin, s.height(house));
             }
@@ -1030,7 +1063,7 @@ fn storey_scene(
         let height = (house.z(count - 1) + last.clear) as f32 + gap * count as f32;
         result
             .decks
-            .push(Deck::new(&house.roof, origin, height, false, true, None));
+            .push(Deck::new(&house.roof, origin, height, false, true, &[]));
     }
     result
 }
@@ -1306,12 +1339,9 @@ impl Canvas {
         // Plattenrand weg. Beide Konturen sind unabhängig vom Umlaufsinn.
         for (ring, inside) in [
             (d.outline.as_slice(), false),
-            (
-                d.well.as_ref().map(|q| q.as_slice()).unwrap_or_default(),
-                true,
-            ),
         ]
         .into_iter()
+        .chain(d.wells.iter().map(|q| (q.as_slice(), true)))
         .chain(d.luft.iter().map(|(r, i)| (r.as_slice(), *i))) // BIM-11
         {
             let boundary = || {
@@ -1563,7 +1593,10 @@ fn prepare(
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
         if cap {
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
+            sc.add_dachrand(doc, book, origin, 0.); // BIM-13
             sc.add_solar(book, origin, 0.); // BIM-22
+            sc.add_dacheinbauten(book, origin, 0.); // BIM-24
+            sc.add_dachsicherheit(book, origin, 0.); // BIM-26
         }
         return sc;
     };
@@ -1721,9 +1754,9 @@ mod tests {
         h.add(&doc, true).unwrap();
         h.stairs.push(Stair::sample());
         let sc = building_scene(&doc, &h, None, 0., true);
-        assert!(sc.decks[0].well.is_none() && sc.decks[2].well.is_none());
+        assert!(sc.decks[0].wells.is_empty() && sc.decks[2].wells.is_empty());
         let upper = &sc.decks[1];
-        let hole = upper.well.unwrap();
+        let hole = upper.wells[0];
         let area = upper
             .triangles
             .iter()
@@ -1759,7 +1792,7 @@ mod tests {
         h.stairs.push(s);
         let model = building_scene(&doc, &h, None, 0., false);
         let apart = building_scene(&doc, &h, None, 1.25, false);
-        assert!(apart.decks[1].well.is_none() && apart.decks[2].well.is_some());
+        assert!(apart.decks[1].wells.is_empty() && apart.decks[2].wells.len() == 1);
         let first = |sc: &Scene| sc.bricks.iter().find(|b| b.color == STEP).unwrap().top;
         assert!((first(&apart) - first(&model) - 1.25).abs() < 1e-5);
         assert!((apart.decks[2].top - model.decks[2].top - 2.5).abs() < 1e-5);
@@ -1846,9 +1879,9 @@ mod tests {
         );
         let mut sc = Scene::default();
         sc.decks
-            .push(Deck::new(&plate, Pt::default(), 0., true, false, None));
+            .push(Deck::new(&plate, Pt::default(), 0., true, false, &[]));
         sc.decks
-            .push(Deck::new(&plate, Pt::default(), 3., false, true, None));
+            .push(Deck::new(&plate, Pt::default(), 3., false, true, &[]));
         let roof = sc.decks.last().unwrap();
         let [a, b, c] = roof.triangles[0];
         let pos = ((a + b + c) * (1. / 3.)).z(roof.low - 0.08);
@@ -1952,7 +1985,7 @@ mod tests {
         let plate = Plate::from_outline(pts, false);
         let mut sc = Scene::default();
         sc.decks
-            .push(Deck::new(&plate, Pt::default(), 0., true, false, None));
+            .push(Deck::new(&plate, Pt::default(), 0., true, false, &[]));
         let cam = Camera::new(&sc, 0., std::f32::consts::FRAC_PI_2, 180, 160);
         let ground = Ground::new(&cam, &sc, 180, 160, 1);
         let mut image = Canvas::new(180, 160, 1, &cam, &ground);

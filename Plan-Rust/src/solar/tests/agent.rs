@@ -67,6 +67,38 @@ fn jede_operation_mit_fehlender_angabe() {
     for (gut, luecke, fehlt) in faelle {
         operation(&mut p, &FACHAUFTRAG, &gut, Some((luecke, fehlt)), merkmal);
     }
+    // Stränge: elektrische Kennwerte, Zelltemperaturen, Wechselrichter, Strang.
+    let strom = json!({"vorgang": "modul", "modul": {"id": "pv", "beleg": quelle(),
+        "strom": {"uoc": 37, "umpp": 31, "isc": 13.9, "impp": 12.9, "tk_uoc": -0.28, "tk_umpp": -0.35}}});
+    let temperatur = json!({"vorgang": "temperatur", "temperatur": {"min": -10, "max": 70, "beleg": quelle()}});
+    let wr = json!({"vorgang": "wechselrichter", "wechselrichter": {"id": "neu", "name": "Probewechselrichter",
+        "umax": 1000, "mpp": [200, 800], "imax": 26, "iscmax": 40, "eingaenge": 2, "beleg": quelle()}});
+    for (gut, luecke, fehlt) in [
+        (strom.clone(), ohne(strom.clone(), "/modul", "beleg"), "Quelle der Moduldaten"),
+        (temperatur.clone(), ohne(temperatur.clone(), "/temperatur", "beleg"), "Quelle der Zelltemperaturen"),
+        (wr.clone(), ohne(wr.clone(), "/wechselrichter", "umax"), "Höchste Eingangsspannung"),
+    ] {
+        operation(&mut p, &FACHAUFTRAG, &gut, Some((luecke, fehlt)), merkmal);
+    }
+    for v in [&strom, &temperatur, &wr] {
+        (FACHAUFTRAG.ausfuehren)(&mut p, &v.to_string()).unwrap();
+    }
+    let id = p.book.solar.wechselrichter[0].id.clone();
+    let strang = json!({"vorgang": "strang", "strang": {"id": "neu", "name": "Strang 1", "feld": "a",
+        "module": 12, "parallel": 1, "wechselrichter": id, "eingang": 1}});
+    let v = (FACHAUFTRAG.vorschau)(&p, &strang.to_string()).unwrap();
+    let z = v.aenderungen.iter().find(|z| z.titel == "Strang · Strang 1 · Prüfung").unwrap();
+    assert!(z.nachher.as_deref().unwrap().starts_with("Leerlaufspannung 487,5 V, höchstens 1000,0 V"), "{z:?}");
+    operation(&mut p, &FACHAUFTRAG, &strang, Some((ohne(strang.clone(), "/strang", "module"), "Module in Reihe")), merkmal);
+    (FACHAUFTRAG.ausfuehren)(&mut p, &strang.to_string()).unwrap();
+    let strang = p.book.solar.straenge[0].id.clone();
+    let kuerzer = json!({"vorgang": "strang", "strang": {"id": strang, "module": 11}});
+    operation(&mut p, &FACHAUFTRAG, &kuerzer, Some((json!({"vorgang": "strang", "strang": {"id": "x"}}), "gibt es nicht")), merkmal);
+    let weg = |art: &str, id: &str| json!({"vorgang": art, "id": id});
+    operation(&mut p, &FACHAUFTRAG, &weg("strang_entfernen", &strang), Some((json!({"vorgang": "strang_entfernen"}), "`id`")), merkmal);
+    (FACHAUFTRAG.ausfuehren)(&mut p, &weg("strang_entfernen", &strang).to_string()).unwrap();
+    let luecke = json!({"vorgang": "wechselrichter_entfernen"});
+    operation(&mut p, &FACHAUFTRAG, &weg("wechselrichter_entfernen", &id), Some((luecke, "`id`")), merkmal);
     // Nach verschobener Gaube: neu belegen und bereinigen.
     p.dach_setzen(Aenderung::Gaube { dach: "sattel".into(), gaube: gaube(2.) }).unwrap();
     for art in ["belegen", "bereinigen"] {

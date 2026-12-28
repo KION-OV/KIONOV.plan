@@ -189,8 +189,13 @@ impl Plan {
             || self.regeln.open // EUR-03
             || self.entwaesserung.open // REG-01
             || self.strangschema.open // SAN-06
+            || self.dachrand.open // BIM-13
             || self.gruendach.open // BIM-23
+            || self.flachdach.open // BIM-25
             || self.solar.open // BIM-22
+            || self.dacheinbau.open // BIM-24
+            || self.dachsicherheit.open // BIM-26
+            || self.erschliessung.open // BIM-16
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -670,8 +675,13 @@ impl Plan {
         self.regeln_ui(c); // EUR-03
         self.entwaesserung_ui(c); // REG-01
         self.strangschema_ui(c); // SAN-06
+        self.dachrand_ui(c); // BIM-13
         self.gruendach_ui(c); // BIM-23
+        self.flachdach_ui(c); // BIM-25
         self.solar_ui(c); // BIM-22
+        self.dacheinbau_ui(c); // BIM-24
+        self.dachsicherheit_ui(c); // BIM-26
+        self.erschliessung_ui(c); // BIM-16
         if self.costs.open {
             self.costs_ui(c)
         }
@@ -790,6 +800,7 @@ impl Plan {
             self.stuetze_fenster(c);
             self.ausbau_fenster(c); // BIM-17
             self.fassade_fenster(c); // BIM-15
+            self.giebel_fenster(c); // BIM-13
             self.luft_fenster(c); // LUE-03
             self.trinkwasser_fenster(c); // SAN-01
             self.abwasser_fenster(c); // SAN-04

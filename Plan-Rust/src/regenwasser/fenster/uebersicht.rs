@@ -118,6 +118,7 @@ fn neuer_ablauf(dach: &str) -> Formular {
             // Ohne Namen zählt das Dachmodell die Abläufe durch.
             name: String::new(),
             ort: Pt::default(),
+            durchmesser: None,
         },
     })
 }
@@ -274,6 +275,7 @@ impl Liste<'_> {
                     name: neuer_name("Fallrohr", alle.map(|f| f.name.as_str())),
                     ablaeufe: Vec::new(),
                     ziel: None,
+                    masse: Default::default(),
                 },
             }))
         });

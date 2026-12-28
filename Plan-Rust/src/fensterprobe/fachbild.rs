@@ -49,6 +49,10 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.tragwerk = Default::default(); // STR-12
     p.entwaesserung = Default::default();
     p.solar = Default::default(); // BIM-22
+    p.dacheinbau = Default::default(); // BIM-24
+    p.dachsicherheit = Default::default(); // BIM-26
+    p.flachdach = Default::default(); // BIM-25
+    p.erschliessung = Default::default(); // BIM-16
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
     p.field = Default::default();
@@ -67,6 +71,7 @@ fn dach(p: &Plan) -> Dach {
         id: id.into(),
         name: name.into(),
         ort: Pt::new(-0.4, y),
+        durchmesser: None,
     };
     Dach {
         id: "dach-probe".into(),

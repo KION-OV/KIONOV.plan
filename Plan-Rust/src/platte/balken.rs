@@ -78,21 +78,20 @@ impl Verlegung {
     }
 }
 
-/// Aussparungen einer Geschossplatte: Treppenloch, wenn es in der Platte
-/// liegt, und die Konturen von Lufträumen und Rücksprüngen.
-pub fn aussparungen(outline: &[Pt], treppe: Option<(Pt, Pt)>, mut luft: Vec<Vec<Pt>>) -> Vec<Vec<Pt>> {
-    if let Some((lo, hi)) = treppe.filter(|&(lo, hi)| super::loch_ok(outline, lo, hi).is_ok()) {
+/// Aussparungen einer Geschossplatte: Treppenlöcher, soweit sie in der Platte
+/// liegen, und die Konturen von Lufträumen und Rücksprüngen.
+pub fn aussparungen(outline: &[Pt], treppen: &[(Pt, Pt)], mut luft: Vec<Vec<Pt>>) -> Vec<Vec<Pt>> {
+    for &(lo, hi) in treppen.iter().filter(|(lo, hi)| super::loch_ok(outline, *lo, *hi).is_ok()) {
         luft.push(vec![lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)]);
     }
     luft
 }
 
-/// Aussparungen der Geschossplatte `ix` im Haus: Treppenloch der Treppe
+/// Aussparungen der Geschossplatte `ix` im Haus: Löcher der Treppen
 /// darunter sowie Lufträume und Rücksprünge.
 pub(crate) fn im_geschoss(house: &crate::gebaeude::House, book: &crate::detail::Book, ix: usize) -> Vec<Vec<Pt>> {
     let Some(level) = house.levels.get(ix) else { return Vec::new() };
-    let treppe = house.stairs.iter().find(|s| s.lower.checked_add(1) == Some(ix)).map(|s| s.hole());
-    aussparungen(&level.plate.outline, treppe, crate::teilgeschoss::platte::loecher(book, ix))
+    aussparungen(&level.plate.outline, &house.loecher(ix), crate::teilgeschoss::platte::loecher(book, ix))
 }
 
 /// Mengenposten einer Schicht. Die Balken haben zusätzlich laufende Meter.
@@ -376,6 +375,6 @@ mod tests {
         let v = b.verlegen(&rechteck(), &[schmal]);
         assert!(v.wechsel.is_empty() && v.balken.len() == 6);
         // Treppenloch zählt nur, wenn es in der Platte liegt.
-        assert_eq!(aussparungen(&rechteck(), Some((Pt::new(2., 1.5), Pt::new(3., 2.8))), Vec::new()).len(), 1);
+        assert_eq!(aussparungen(&rechteck(), &[(Pt::new(2., 1.5), Pt::new(3., 2.8))], Vec::new()).len(), 1);
     }
 }

@@ -165,6 +165,14 @@ impl Plan {
             if zeile(ui, "Strangschema …", "", self.strangschema.open, false) && frei {
                 self.run_entry_action(Action::Strangschema);
             }
+            // BIM-25
+            if zeile(ui, "Flachdachgefälle …", "", self.flachdach.open, false) && frei {
+                self.run_entry_action(Action::Flachdach);
+            }
+            // BIM-13
+            if zeile(ui, "Traufe und Attika …", "", self.dachrand.open, false) && frei {
+                self.run_entry_action(Action::Dachrand);
+            }
             // BIM-23
             if zeile(ui, "Gründach …", "", self.gruendach.open, false) && frei {
                 self.run_entry_action(Action::Gruendach);
@@ -172,6 +180,18 @@ impl Plan {
             // BIM-22
             if zeile(ui, "Solaranlage …", "", self.solar.open, false) && frei {
                 self.run_entry_action(Action::Solaranlage);
+            }
+            // BIM-24
+            if zeile(ui, "Dachfenster und Einbauten …", "", self.dacheinbau.open, false) && frei {
+                self.run_entry_action(Action::Dacheinbauten);
+            }
+            // BIM-26
+            if zeile(ui, "Dachsicherheit …", "", self.dachsicherheit.open, false) && frei {
+                self.run_entry_action(Action::Dachsicherheit);
+            }
+            // BIM-16
+            if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
+                self.run_entry_action(Action::Erschliessung);
             }
         }
     }

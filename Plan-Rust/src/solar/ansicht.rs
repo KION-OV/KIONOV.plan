@@ -7,7 +7,7 @@ use crate::app::{sem, Plan, INK, RED, WHITE};
 use crate::baukoerper::dach::wand;
 use crate::detail::Book;
 use crate::kern::Pt;
-use eframe::egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Shape, Stroke};
+use eframe::egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 use std::rc::Rc;
 
 /// Abstand der Module von der Dachhaut in 3D. Nur Darstellung, die Höhe der
@@ -51,7 +51,8 @@ pub(super) fn malen(p: &Painter, f: &Feldstand, scale: f32, b: Betonung, map: im
             p.line_segment([e[1], e[3]], stift);
         } else if f.reihen.is_some() {
             // Dicke Kante oben, dort steht das aufgeständerte Modul hoch.
-            p.line_segment([e[2], e[3]], Stroke::new(2.5_f32, WHITE.gamma_multiply(0.85)));
+            let oben = if x.seite == 1 { [e[0], e[1]] } else { [e[2], e[3]] };
+            p.line_segment(oben, Stroke::new(2.5_f32, WHITE.gamma_multiply(0.85)));
         }
         if gewaehlt {
             p.add(Shape::closed_line(e, Stroke::new(3_f32, Color32::from_rgb(67, 213, 230))));
@@ -63,9 +64,20 @@ pub(super) fn malen(p: &Painter, f: &Feldstand, scale: f32, b: Betonung, map: im
             p.add(Shape::closed_line(e, Stroke::new(1_f32, INK)));
         }
     }
-    // Die Beschriftung braucht Platz.
+    if let Some((r, g, farbe)) = schild(p, f, scale, map) {
+        p.rect_filled(r, 2, WHITE.gamma_multiply(0.9));
+        p.galley(r.min + vec2(4., 1.), g, farbe);
+    }
+}
+/// Beschriftung über einem Feld. Im kleinen Maßstab fehlt der Platz dafür.
+fn schild(
+    p: &Painter,
+    f: &Feldstand,
+    scale: f32,
+    map: impl Fn(Pt) -> Pos2,
+) -> Option<(Rect, std::sync::Arc<eframe::egui::Galley>, Color32)> {
     if scale < 14. || f.plaetze.is_empty() {
-        return;
+        return None;
     }
     let mut text = format!("{} · {} × {}", f.name, f.anzahl, f.art.kurz());
     if f.ungueltig() > 0 {
@@ -76,8 +88,7 @@ pub(super) fn malen(p: &Painter, f: &Feldstand, scale: f32, b: Betonung, map: im
     let (min, max) = rahmen(f.plaetze.iter().flat_map(|x| x.ecken));
     let (a, z) = (map(min), map(max));
     let r = Align2::CENTER_BOTTOM.anchor_size(pos2((a.x + z.x) * 0.5, a.y - 4.), g.size());
-    p.rect_filled(r.expand2(vec2(4., 1.)), 2, WHITE.gamma_multiply(0.9));
-    p.galley(r.min, g, farbe);
+    Some((r.expand2(vec2(4., 1.)), g, farbe))
 }
 
 /// Umschließendes Rechteck im Grundriss.
@@ -104,6 +115,16 @@ impl Plan {
             }
         }
     }
+    /// Beschriftungen der Modulfelder, damit Raumschilder ausweichen.
+    pub(crate) fn solar_schilder(&self, p: &Painter, o: Pos2, scale: f32) -> Vec<Rect> {
+        if self.book.solar.felder.is_empty() {
+            return Vec::new();
+        }
+        let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
+        let stand = self.solar_stand();
+        let hier = stand.felder.iter().filter(|f| f.ebene == Some(self.book.index()));
+        hier.filter_map(|f| schild(p, f, scale, map)).map(|x| x.0).collect()
+    }
     /// Module in der Dachaufsicht des aktiven Geschosses.
     pub(crate) fn solar_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         if self.book.solar.felder.is_empty() {
@@ -128,11 +149,12 @@ pub(crate) fn flaechen(b: &Book, gap: f64, mut melden: impl FnMut([(Pt, f64); 3]
         let Some(ix) = f.ebene else { continue };
         let z = wand::hoehe_von(b, ix) + gap * (ix + 1) as f64;
         for x in &f.plaetze {
-            modul(f, x, z, &mut melden);
+            modulkoerper(f, x, z, &mut melden);
         }
     }
 }
-fn modul(f: &Feldstand, x: &Platz, z: f64, melden: &mut impl FnMut([(Pt, f64); 3], [u8; 3])) {
+/// Ein Modul als Körper mit Rahmen, `z` ist die Höhe des Bezugsgeschosses.
+pub(crate) fn modulkoerper(f: &Feldstand, x: &Platz, z: f64, mut melden: impl FnMut([(Pt, f64); 3], [u8; 3])) {
     const RAHMEN: [u8; 3] = [150, 156, 164];
     let oben = if x.grund.is_some() { [196, 44, 32] } else { farbe(f.art) };
     let dicke = f.dicke.unwrap_or(DICKE);
@@ -150,7 +172,8 @@ fn modul(f: &Feldstand, x: &Platz, z: f64, melden: &mut impl FnMut([(Pt, f64); 3
     }
     // Seitliche Stützdreiecke, damit aufgeständerte Module nicht schweben.
     if let Some(r) = &f.reihen {
-        for (vorn, hinten) in [(0, 3), (1, 2)] {
+        let paare = if x.seite == 1 { [(3, 0), (2, 1)] } else { [(0, 3), (1, 2)] };
+        for (vorn, hinten) in paare {
             let (p, h) = unten(hinten);
             melden([unten(vorn), (p, h), (p, h - r.hoehe)], RAHMEN);
         }
@@ -236,7 +259,10 @@ pub(crate) fn tabelle(b: &Book, m: &crate::ausgabe::Meta) -> Option<crate::menge
                 wert(f.modulflaeche, 2),
                 wert(f.belegt, 2),
                 wert(f.neigung, 1),
-                f.azimut.map_or_else(offen, |a| wert(a, 0)),
+                {
+                    let a: Option<Vec<_>> = f.seiten.iter().map(|s| s.azimut.map(|a| wert(a, 0))).collect();
+                    a.filter(|a| !a.is_empty()).map_or_else(offen, |a| a.join(" / "))
+                },
                 f.reihen.map_or_else(|| "–".into(), |r| wert(r.abstand, 3)),
                 match (f.art, f.leistung) {
                     (Art::Solarthermie, _) => "–".into(),
@@ -275,9 +301,13 @@ pub(crate) fn tabelle(b: &Book, m: &crate::ausgabe::Meta) -> Option<crate::menge
     })
 }
 
-/// Pfeil in Blickrichtung der Module.
+/// Pfeil je Blickrichtung der Module.
 pub(super) fn richtungspfeil(p: &Painter, f: &Feldstand, mitte: Pos2, laenge: f32, farbe: Color32) {
-    let v = blick(f.plan);
-    let d = vec2(v.x as f32, v.y as f32) * laenge;
-    p.arrow(mitte - d * 0.5, d, Stroke::new(2_f32, farbe));
+    for s in &f.seiten {
+        let v = blick(s.plan);
+        let d = vec2(v.x as f32, v.y as f32) * laenge;
+        // Zwei Pfeile gehen von der Mitte weg, einer liegt mittig.
+        let von = if f.doppelt() { mitte + d * 0.1 } else { mitte - d * 0.5 };
+        p.arrow(von, d, Stroke::new(2_f32, farbe));
+    }
 }
