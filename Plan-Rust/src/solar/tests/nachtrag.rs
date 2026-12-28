@@ -108,7 +108,7 @@ fn ost_west_von_hand_gerechnet() {
     assert_eq!(f.seiten[0].anzahl, f.seiten[1].anzahl);
 }
 fn ablauf() -> Ablauf {
-    Ablauf { id: "ablauf".into(), name: "Ablauf".into(), ort: pt(4., 4.) }
+    Ablauf { id: "ablauf".into(), name: "Ablauf".into(), ort: pt(4., 4.), durchmesser: None }
 }
 
 /// 46,5° Nord: mittags 90 − 46,5 − 23,44 = 20,06° im Winter, 43,5° zur

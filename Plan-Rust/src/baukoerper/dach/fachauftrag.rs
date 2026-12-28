@@ -1,4 +1,4 @@
-//! KI-10 · Wände unter dem Dach im Verzeichnis der Fachaufträge. Der Agent
+//! KI-10 · Wände und Attika am Dach im Verzeichnis der Fachaufträge. Der Agent
 //! nennt nur, was sich ändert. Ausgeführt wird dieselbe Fachoperation wie im
 //! Rechtsklickmenü.
 use super::giebel::{Giebelart, Giebeloeffnung, STURZ};
@@ -13,9 +13,9 @@ const NEU: &str = "neu";
 
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "dachwaende",
-    titel: "Wände unter dem Dach",
-    beschreibung: "Außen- und Innenwände bis zur Dachunterseite führen, Fenster und Öffnungen im Giebel setzen, ändern oder entfernen. Die Vorschau nennt Maße und Wandvolumen.",
-    anleitung: "Fachauftrag Wände unter dem Dach. Längen in Metern. „mitte“ zählt ab Wandanfang entlang der Wand, „unten“ ist die Unterkante über dem Fertigfußboden des Geschosses. Die Lage der Wände steht in „daten“ mit X nach rechts und Y nach unten.\n„giebelfenster“ setzt oder ändert eine Öffnung über der Wandkrone. Für eine neue ist „id“ gleich „neu“, dann sind „mitte“, „unten“, „breite“ und „hoehe“ nötig. Sonst nenne nur, was sich ändert. „art“ ist „fenster“ oder „oeffnung“. Die Öffnung muss samt „sturz“ zwischen „beginn“ und Dachunterseite liegen. „hoechste“ gilt nur an der höchsten Stelle der Wand, zu den Seiten fällt das Dach ab. „sturz“ ist ein Entwurfsmaß und keine Bemessung.\n„waende_fuehren“ führt alle Wände unter dem Dach bis zu dessen Unterseite. Genau ein Vorgang je Antwort. Fehlt ein Maß, frage nach. Keine Aussage zu Tragfähigkeit, Nachweis oder Freigabe.",
+    titel: "Wände und Attika am Dach",
+    beschreibung: "Außen- und Innenwände bis zur Dachunterseite führen, Fenster und Öffnungen im Giebel setzen, ändern oder entfernen, Attika mit Blech oder Platte abdecken. Die Vorschau nennt Maße und Wandvolumen.",
+    anleitung: "Fachauftrag Wände und Attika am Dach. Längen in Metern, nur die Maße der Attikaabdeckung in Millimetern. „mitte“ zählt ab Wandanfang entlang der Wand, „unten“ ist die Unterkante über dem Fertigfußboden des Geschosses. Die Lage der Wände steht in „daten“ mit X nach rechts und Y nach unten.\n„giebelfenster“ setzt oder ändert eine Öffnung über der Wandkrone. Für eine neue ist „id“ gleich „neu“, dann sind „mitte“, „unten“, „breite“ und „hoehe“ nötig. Sonst nenne nur, was sich ändert. „art“ ist „fenster“ oder „oeffnung“. Die Öffnung muss samt „sturz“ zwischen „beginn“ und Dachunterseite liegen. „hoechste“ gilt nur an der höchsten Stelle der Wand, zu den Seiten fällt das Dach ab. „sturz“ ist ein Entwurfsmaß und keine Bemessung.\n„waende_fuehren“ führt alle Wände unter dem Dach bis zu dessen Unterseite.\n„attikaabdeckung“ setzt oder ändert die Abdeckung einer vorhandenen Attika. „art“ ist „blech“ oder „platte“, für eine neue Abdeckung nötig. „innen“ und „aussen“ sind Überstände, „gefaelle“ gilt in Prozent zum Dach hin. Nicht genannte Maße bleiben, fehlende bleiben offen. Schlage keine Maße vor. Genau ein Vorgang je Antwort. Fehlt ein Maß, frage nach. Keine Aussage zu Tragfähigkeit, Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -41,6 +41,17 @@ enum Auftrag {
     },
     GiebelEntfernen { dach: String, id: String },
     WaendeFuehren { dach: String },
+    /// Maße in Millimetern, Gefälle in Prozent.
+    Attikaabdeckung {
+        dach: String,
+        art: Option<Abdeckungsart>,
+        dicke: Option<f64>,
+        innen: Option<f64>,
+        aussen: Option<f64>,
+        tropfkante: Option<f64>,
+        gefaelle: Option<f64>,
+    },
+    AttikaabdeckungEntfernen { dach: String },
 }
 impl Auftrag {
     fn aus_json(text: &str) -> R<Self> {
@@ -48,7 +59,11 @@ impl Auftrag {
     }
     fn dach(&self) -> &str {
         match self {
-            Self::Giebelfenster { dach, .. } | Self::GiebelEntfernen { dach, .. } | Self::WaendeFuehren { dach } => dach,
+            Self::Giebelfenster { dach, .. }
+            | Self::GiebelEntfernen { dach, .. }
+            | Self::WaendeFuehren { dach }
+            | Self::Attikaabdeckung { dach, .. }
+            | Self::AttikaabdeckungEntfernen { dach } => dach,
         }
     }
     /// Geprüfter Wechsel, noch nicht übernommen.
@@ -80,8 +95,35 @@ impl Auftrag {
                 let w = p.dach_waende_pruefen(&dach)?;
                 if w.book == p.book { Err("Alle Wände unter diesem Dach sind schon angeschlossen.".into()) } else { Ok(w) }
             }
+            Self::Attikaabdeckung { dach, art, dicke, innen, aussen, tropfkante, gefaelle } => {
+                let a = attika(p, &dach)?;
+                let art = art.or(a.abdeckung.map(|x| x.art)).ok_or_else(|| fehlt("Art der Abdeckung, Blech oder Platte"))?;
+                let alt = a.abdeckung.unwrap_or(Abdeckung::neu(art));
+                let abdeckung = Some(Abdeckung {
+                    art,
+                    dicke: dicke.or(alt.dicke),
+                    innen: innen.or(alt.innen),
+                    aussen: aussen.or(alt.aussen),
+                    tropfkante: tropfkante.or(alt.tropfkante),
+                    gefaelle: gefaelle.or(alt.gefaelle),
+                });
+                p.dach_pruefen(Aenderung::Attika { dach, attika: Some(Attika { abdeckung, ..a }) })
+            }
+            Self::AttikaabdeckungEntfernen { dach } => {
+                let a = attika(p, &dach)?;
+                if a.abdeckung.is_none() {
+                    return Err("Diese Attika hat keine Abdeckung.".into());
+                }
+                p.dach_pruefen(Aenderung::Attika { dach, attika: Some(Attika { abdeckung: None, ..a }) })
+            }
         }
     }
+}
+
+/// Attika eines Dachs. Ohne Attika gibt es nichts abzudecken.
+fn attika(p: &Plan, dach: &str) -> R<Attika> {
+    let d = daecher(&p.book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?;
+    d.attika.ok_or_else(|| "Das Dach hat keine Attika.".into())
 }
 
 fn schema() -> Value {
@@ -94,6 +136,10 @@ fn schema() -> Value {
             "mitte": zahl, "unten": zahl, "breite": zahl, "hoehe": zahl, "sturz": zahl})),
         v("giebel_entfernen", &["dach", "id"], json!({"dach": text, "id": text})),
         v("waende_fuehren", &["dach"], json!({"dach": text})),
+        v("attikaabdeckung", &["dach"], json!({
+            "dach": text, "art": {"type": "string", "enum": ["blech", "platte"]},
+            "dicke": zahl, "innen": zahl, "aussen": zahl, "tropfkante": zahl, "gefaelle": zahl})),
+        v("attikaabdeckung_entfernen", &["dach"], json!({"dach": text})),
     ]})
 }
 
@@ -116,7 +162,7 @@ fn auszug(p: &Plan) -> R<Value> {
             "unten": rund(o.unten), "breite": rund(o.breite), "hoehe": rund(o.hoehe), "sturz": rund(o.sturz)})
     });
     Ok(json!({
-        "daecher": liste(daecher(b).iter().map(|d| json!({"dach": d.id, "name": d.name, "waende_gefuehrt": d.waende})), 500),
+        "daecher": liste(daecher(b).iter().map(|d| json!({"dach": d.id, "name": d.name, "waende_gefuehrt": d.waende, "attika": d.attika})), 800),
         "waende": liste(waende, LISTE_BYTES),
         "oeffnungen": liste(oeffnungen, 1200),
     }))
@@ -131,6 +177,20 @@ fn eintraege(p: &Plan, b: &Book, d: &Dach) -> Vec<(String, String, String)> {
         let masse = komma(format!("{:.2} × {:.2} m", o.breite, o.hoehe));
         let lage = komma(format!("Mitte bei {:.2} m, Unterkante {:.2} m, Sturz {:.2} m", o.mitte, o.unten, o.sturz));
         out.push((format!("oeffnung/{}", o.name), o.name.clone(), format!("{} · {masse} · {lage}", o.art.titel())));
+    }
+    if let Some(a) = d.attika.and_then(|a| a.abdeckung) {
+        let masse = [
+            ("Dicke", a.dicke, "mm"),
+            ("Überstand innen", a.innen, "mm"),
+            ("Überstand außen", a.aussen, "mm"),
+            ("Tropfkante", a.tropfkante, "mm"),
+            ("Gefälle", a.gefaelle, "%"),
+        ];
+        let mut wert = a.art.titel().to_string();
+        for (was, zahl, einheit) in masse {
+            wert += &zahl.map_or(format!(" · {was} offen"), |z| komma(format!(" · {was} {z} {einheit}")));
+        }
+        out.push(("abdeckung".into(), "Attikaabdeckung".into(), wert));
     }
     for k in wand::koepfe(&p.doc, b).iter().filter(|k| k.dach == d.id) {
         let art = if k.innen { "Innenwand" } else { "Außenwand" };
@@ -156,7 +216,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
                 v.unsicher.push(format!("Sturzhöhe {STURZ:.2} m angenommen, nicht bemessen").replace('.', ","));
             }
         }
-        Auftrag::GiebelEntfernen { .. } => {}
+        Auftrag::GiebelEntfernen { .. } | Auftrag::Attikaabdeckung { .. } | Auftrag::AttikaabdeckungEntfernen { .. } => {}
         Auftrag::WaendeFuehren { .. } => v.unsicher.push("Betrifft alle Wände unter diesem Dach".into()),
     }
     let w = auftrag.wechsel(p)?;

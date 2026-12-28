@@ -55,7 +55,7 @@ fn l_dach() -> Dach {
         ablaeufe: vec![ablauf("ab-west", 2., 4.), ablauf("ab-ost", 10., 4.)],
         flaechen: Vec::new(),
         waende: false,
-        attika: Some(Attika { hoehe: 0.25, breite: 0.25 }),
+        attika: Some(Attika { hoehe: 0.25, breite: 0.25, abdeckung: None }),
     }
 }
 fn feld(id: &str, umriss: &[(f64, f64)]) -> Feld {
@@ -92,6 +92,7 @@ fn regen() -> Entwaesserung {
         name: format!("Fallrohr {id}"),
         ablaeufe: vec![a.into()],
         ziel: Some(Ziel::Einleitung { name: "Übergabeschacht".into() }),
+        masse: Default::default(),
     };
     Entwaesserung {
         revision: 1,
@@ -252,7 +253,7 @@ fn verschobener_ablauf_zieht_streifen_und_regenwasser_mit() {
 fn attika_und_neigung_werden_gemeldet() {
     // Attika 10 cm: 10 + 1 − 13,0026 = −2,0 cm.
     let mut d = l_dach();
-    d.attika = Some(Attika { hoehe: 0.1, breite: 0.25 });
+    d.attika = Some(Attika { hoehe: 0.1, breite: 0.25, abdeckung: None });
     let e = erg(&buch(d, Some(begruenung())));
     assert!(meldet(&e, Stufe::Warnung, "Der Aufbau überragt die Attika um 2,0 cm"), "{:?}", e.meldungen);
     // Mindestüberstand 15 cm: Begrünung 13,0 cm, der Kies hat 20,0 cm.

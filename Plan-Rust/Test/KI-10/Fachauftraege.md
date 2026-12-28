@@ -21,7 +21,7 @@ Dreiundzwanzig Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src
 | [Tragwerksangaben](../../src/agent/tragwerk/fachauftrag.rs) | Eingaben für das Tragwerk, ohne Rechnung und Freigabe | Strg+Z |
 | [Fenster- und Türanschluss](../../src/anschlussdetail/fachauftrag.rs) | Dämmung, Abdichtung, Befestigung und Sonnenschutz mit Quelle | Strg+Z |
 | [Strangschema](../../src/strangschema/fachauftrag.rs) | Medium, Kennzeichen der Stränge, Nennweiten mit Quelle und Planstand ([SAN-06](../SAN-06/Strangschema.md)) | Strg+Z |
-| [Wände unter dem Dach](../../src/baukoerper/dach/fachauftrag.rs) | Außen- und Innenwände bis zum Dach führen, Fenster und Öffnungen im Giebel setzen, ändern oder entfernen ([BIM-13](../BIM-13/Dach.md)) | Strg+Z |
+| [Wände und Attika am Dach](../../src/baukoerper/dach/fachauftrag.rs) | Außen- und Innenwände bis zum Dach führen, Fenster und Öffnungen im Giebel setzen, ändern oder entfernen, Attika abdecken ([BIM-13](../BIM-13/Dach.md)) | Strg+Z |
 | [Gründach](../../src/gruendach/fachauftrag.rs) | begrünte Flächen, Schichten, Streifen, Kies und Durchdringungen, Lasten und Beiwerte mit Quelle ([BIM-23](../BIM-23/Gruendach.md)) | Strg+Z |
 | [Solaranlage](../../src/solar/fachauftrag.rs) | Module nach Datenblatt, Modulfelder belegen, ändern oder entfernen ([BIM-22](../BIM-22/Solaranlage.md)) | Strg+Z |
 | [Stromlaufplan](../../src/elektro/fachauftrag.rs) | Verteilerwechsel, Schutzgeräte mit Quelle, Klemmen, Planstand | Strg+Z |

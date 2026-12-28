@@ -290,6 +290,7 @@ impl Plan {
             let Ok(f) = d.flaechen() else { continue };
             crate::gruendach::zeichnen(p, &self.book, d, map); // BIM-23
             crate::flachdach::zeichnen(p, &self.book, d, map); // BIM-25
+            rand::zeichnen(p, &self.doc, &self.book, d, map);
             aufsicht(p, d, &f, map);
         }
         if !self.dach_aktiv() {
@@ -508,12 +509,14 @@ impl Plan {
                 }
             });
         }
+        self.kontext_rand(ui, &d, &f, p);
         if punkt(ui, "Mengen anzeigen", "") {
             match d.bericht(&self.book) {
                 Ok(mut s) => {
                     for k in super::wand::koepfe(&self.doc, &self.book).iter().filter(|k| k.dach == d.id) {
                         s += &format!("Wand #{} bis Dach · {:.3} m³\n", k.wand, k.volumen()).replace('.', ",");
                     }
+                    s += &rand::bericht(&self.doc, &self.book, &d);
                     self.note(s, false)
                 }
                 Err(e) => self.note(e, true),
@@ -543,7 +546,7 @@ pub(crate) fn abstand(p: Pt, a: Pt, b: Pt) -> f64 {
 }
 
 /// Dachaufsicht: Linien nach Art, Gauben und Abläufe mit Teilfläche.
-fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
+pub(super) fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
     let kehle = Color32::from_rgb(52, 104, 168);
     for l in linien(f) {
         let (a, b) = (map(l.a), map(l.b));

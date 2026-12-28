@@ -124,6 +124,12 @@ impl Source {
             dacheinbauten: b.dacheinbauten.clone(), // BIM-24
             dachsicherheit: b.dachsicherheit.clone(), // BIM-26
             flachdach: b.flachdach.clone(), // BIM-25
+            // BIM-13: Nur Lage und Maße, die Regendaten braucht die Szene nicht.
+            regenwasser: crate::regenwasser::Entwaesserung {
+                rinnen: b.regenwasser.rinnen.clone(),
+                fallrohre: b.regenwasser.fallrohre.clone(),
+                ..Default::default()
+            },
             teilebenen: b.teilebenen.clone(),
             erschliessung: b.erschliessung.clone(), // BIM-16
             ..Book::default()
@@ -180,6 +186,8 @@ impl Source {
             && self.book.dacheinbauten == p.book.dacheinbauten // BIM-24
             && self.book.dachsicherheit == p.book.dachsicherheit // BIM-26
             && self.book.flachdach == p.book.flachdach // BIM-25
+            && self.book.regenwasser.rinnen == p.book.regenwasser.rinnen // BIM-13
+            && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre
             && self.book.teilebenen == p.book.teilebenen
             && self.book.erschliessung == p.book.erschliessung // BIM-16
             && raumbelag(&self.book) == belag

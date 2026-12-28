@@ -21,6 +21,8 @@ mod gaube;
 pub(crate) mod giebel;
 mod giebelfenster;
 pub(crate) mod innenwand;
+pub(crate) mod rand;
+pub(crate) mod randfenster;
 mod umriss;
 mod vorgang;
 pub(crate) mod wand;
@@ -29,6 +31,7 @@ pub(crate) mod werkzeug;
 mod bedientest;
 #[cfg(test)]
 mod giebeltest;
+mod randtest;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -192,6 +195,81 @@ pub(crate) struct Attika {
     pub hoehe: f64,
     /// Breite ab der Außenwandflucht, in der Regel die Wanddicke.
     pub breite: f64,
+    /// Ohne Angabe bleibt die Abdeckung offen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abdeckung: Option<Abdeckung>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Abdeckungsart {
+    Blech,
+    Platte,
+}
+impl Abdeckungsart {
+    pub const ALLE: [Self; 2] = [Self::Blech, Self::Platte];
+    pub fn titel(self) -> &'static str {
+        match self {
+            Self::Blech => "Blech",
+            Self::Platte => "Platte",
+        }
+    }
+}
+
+/// Abdeckung der Attikakrone. Maße in mm. Was fehlt, bleibt offen.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Abdeckung {
+    pub art: Abdeckungsart,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dicke: Option<f64>,
+    /// Überstand über die Innenseite der Attika.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub innen: Option<f64>,
+    /// Überstand über die Außenwandflucht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aussen: Option<f64>,
+    /// Beim Blech die Höhe der Abkantung an beiden Rändern, bei der Platte
+    /// der Abstand der Wassernase vom Rand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tropfkante: Option<f64>,
+    /// Gefälle zum Dach hin in Prozent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gefaelle: Option<f64>,
+}
+impl Abdeckung {
+    pub fn neu(art: Abdeckungsart) -> Self {
+        Self { art, dicke: None, innen: None, aussen: None, tropfkante: None, gefaelle: None }
+    }
+    fn pruefen(&self) -> R<()> {
+        let dick = match self.art {
+            Abdeckungsart::Blech => (0.3, 10.),
+            Abdeckungsart::Platte => (5., 300.),
+        };
+        for (wert, von, bis, was) in [
+            (self.dicke, dick.0, dick.1, "Dicke in mm"),
+            (self.innen, 0., 300., "Überstand innen in mm"),
+            (self.aussen, 0., 300., "Überstand außen in mm"),
+            (self.tropfkante, 1., 300., "Tropfkante in mm"),
+            (self.gefaelle, 0., 60., "Gefälle in Prozent"),
+        ] {
+            if wert.is_some_and(|v| !(von..=bis).contains(&v)) {
+                return Err(format!("Attikaabdeckung · {was} zwischen {von} und {bis} eingeben.").replace("0.3", "0,3"));
+            }
+        }
+        let Some(t) = self.tropfkante else { return Ok(()) };
+        for (rand, was) in [(self.innen, "innen"), (self.aussen, "außen")] {
+            let passt = rand.is_none_or(|u| match self.art {
+                // Die Abkantung hängt vor der Wand.
+                Abdeckungsart::Blech => u > self.dicke.unwrap_or(0.),
+                Abdeckungsart::Platte => t < u,
+            });
+            if !passt {
+                return Err(format!("Attikaabdeckung · Für die Tropfkante reicht der Überstand {was} nicht."));
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -395,6 +473,9 @@ impl Dach {
             }
             if !(0.05..=3.).contains(&a.hoehe) || !(0.05..=1.5).contains(&a.breite) {
                 return Err("Die Attika braucht eine Höhe von 5 cm bis 3 m und eine Breite von 5 cm bis 1,5 m.".into());
+            }
+            if let Some(x) = a.abdeckung {
+                x.pruefen()?;
             }
         }
         if Dachtyp::finden(&self.typ).is_none() {

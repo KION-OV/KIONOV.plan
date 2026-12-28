@@ -8,6 +8,7 @@ use super::*;
 use crate::app::Plan;
 use crate::baukoerper::wandform::Head;
 use crate::kern::Kind as ItemKind;
+use crate::regenwasser::{Entwaesserung, Fallrohr, Rinne, Rinnenmass, Rohrmass, Traufe};
 
 /// Eine Änderung an einem Dach. `dach` ist die Dachkennung.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +30,14 @@ pub(crate) enum Aenderung {
     /// Fenster oder Öffnung im Giebel einer geführten Außenwand.
     Giebel { dach: String, oeffnung: giebel::Giebeloeffnung },
     GiebelEntfernen { dach: String, id: String },
+    /// Maße der Rinne an einer Traufe. Ohne Rinne entsteht eine neue in der
+    /// Dachentwässerung, mit den Abläufen der Fläche dahinter.
+    Rinne { dach: String, teil: usize, kante: usize, masse: Rinnenmass },
+    RinneEntfernen { dach: String, id: String },
+    /// Fallrohr an einem Ablauf. Beide entstehen, wenn sie fehlen, und der
+    /// Ablauf kommt zur Rinne, vor der er liegt.
+    Fallrohr { dach: String, ablauf: Ablauf, masse: Rohrmass },
+    FallrohrEntfernen { dach: String, id: String },
     Loeschen { dach: String },
 }
 
@@ -151,6 +160,22 @@ fn teile_umriss(u: &[Pt]) -> Vec<Pt> {
     flaechen::bereinigen(flaechen::ccw(u.to_vec()), 1e-6)
 }
 
+/// Ändert die Angaben der Dachentwässerung als eine Änderung. `false`, wenn
+/// alles beim Alten bleibt.
+fn entwaesserung(b: &mut Book, f: impl FnOnce(&mut Entwaesserung)) -> R<bool> {
+    let mut e = b.regenwasser.clone();
+    f(&mut e);
+    if e == b.regenwasser {
+        return Ok(false);
+    }
+    e.revision = e.revision.saturating_add(1);
+    e.pruefe()?;
+    b.regenwasser = e;
+    Ok(true)
+}
+/// Bis zu diesem Abstand von der Traufe gehört ein Ablauf zur Rinne davor.
+const AN_RINNE: f64 = 0.6;
+
 /// Ersetzt die Dachkörper eines Dachs durch neu erzeugte.
 fn erzeugen(b: &mut Book, id: &str) -> R<()> {
     let d = daecher(b).iter().find(|d| d.id == id).ok_or("Das Dach fehlt.")?.clone();
@@ -210,6 +235,10 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         | Aenderung::Attika { dach, .. }
         | Aenderung::Giebel { dach, .. }
         | Aenderung::GiebelEntfernen { dach, .. }
+        | Aenderung::Rinne { dach, .. }
+        | Aenderung::RinneEntfernen { dach, .. }
+        | Aenderung::Fallrohr { dach, .. }
+        | Aenderung::FallrohrEntfernen { dach, .. }
         | Aenderung::Loeschen { dach } => dach.clone(),
     };
     let was = match a {
@@ -336,10 +365,106 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 // Die Attika ist die Fortsetzung der Außenwand.
                 Some(a) => {
                     d.waende = true;
-                    format!("Attika {:.0} cm über Dachhaut", a.hoehe * 100.)
+                    let mut t = format!("Attika {:.0} cm über Dachhaut", a.hoehe * 100.);
+                    if let Some(x) = a.abdeckung {
+                        t += &format!(" · Abdeckung {}", x.art.titel());
+                    }
+                    t
                 }
                 None => "Attika entfernt".into(),
             }
+        }
+        Aenderung::Rinne { dach, teil, kante, masse } => {
+            let d = finden(b, &dach)?.clone();
+            if d.attika.is_some() {
+                return Err("Hinter einer Attika gibt es keine vorgehängte Rinne. Die Attika zuerst entfernen.".into());
+            }
+            let f = d.flaechen()?;
+            if !rand::abschnitte(&f).iter().any(|a| (a.teil, a.kante) == (teil, kante)) {
+                return Err("An dieser Kante gibt es keine sichtbare Traufe.".into());
+            }
+            let t = Traufe { teil, kante };
+            let name = d.teilname((teil, kante));
+            let ablaeufe = || d.einzuege(&f).into_iter().filter(|z| z.teile.iter().any(|x| x.0 == name)).map(|z| z.ablauf).collect();
+            let mut titel = String::new();
+            let neu = entwaesserung(b, |e| {
+                let da = e.rinnen.iter().position(|r| r.dach == dach && r.traufen.contains(&t));
+                let i = da.unwrap_or_else(|| {
+                    e.rinnen.push(Rinne {
+                        id: neue_id(),
+                        name: format!("Rinne {name}"),
+                        dach: dach.clone(),
+                        traufen: vec![t],
+                        ablaeufe: ablaeufe(),
+                        masse,
+                    });
+                    e.rinnen.len() - 1
+                });
+                e.rinnen[i].masse = masse;
+                titel = e.rinnen[i].name.clone();
+            })?;
+            if !neu {
+                return Err("Die Angaben zur Rinne sind unverändert.".into());
+            }
+            format!("{titel} gesetzt")
+        }
+        Aenderung::RinneEntfernen { dach, id } => {
+            if !entwaesserung(b, |e| e.rinnen.retain(|r| r.id != id || r.dach != dach))? {
+                return Err("Die Rinne fehlt.".into());
+            }
+            "Rinne entfernt".into()
+        }
+        Aenderung::Fallrohr { dach, mut ablauf, masse } => {
+            if ablauf.id.is_empty() {
+                ablauf.id = neue_id();
+            }
+            let d = finden(b, &dach)?;
+            if ablauf.name.trim().is_empty() {
+                ablauf.name = format!("Ablauf {}", d.ablaeufe.len() + 1);
+            }
+            let alt = d.ablaeufe.clone();
+            match d.ablaeufe.iter_mut().find(|x| x.id == ablauf.id) {
+                Some(x) => *x = ablauf.clone(),
+                None => d.ablaeufe.push(ablauf.clone()),
+            }
+            let bewegt = d.ablaeufe != alt;
+            let nah: Vec<(f64, Traufe)> = rand::abschnitte(&d.flaechen()?)
+                .iter()
+                .map(|a| (werkzeug::abstand(ablauf.ort, a.a, a.b), Traufe { teil: a.teil, kante: a.kante }))
+                .filter(|x| x.0 <= AN_RINNE)
+                .collect();
+            let neu = entwaesserung(b, |e| {
+                if !e.rinnen.iter().any(|r| r.ablaeufe.contains(&ablauf.id)) {
+                    let passend = nah
+                        .iter()
+                        .filter_map(|(w, t)| Some((*w, e.rinnen.iter().position(|r| r.dach == dach && r.traufen.contains(t))?)))
+                        .min_by(|a, b| a.0.total_cmp(&b.0));
+                    if let Some((_, i)) = passend {
+                        e.rinnen[i].ablaeufe.push(ablauf.id.clone());
+                    }
+                }
+                match e.fallrohre.iter_mut().find(|f| f.ablaeufe.contains(&ablauf.id)) {
+                    Some(f) => f.masse = masse,
+                    None => e.fallrohre.push(Fallrohr {
+                        id: neue_id(),
+                        name: ablauf.name.replacen("Ablauf", "Fallrohr", 1),
+                        ablaeufe: vec![ablauf.id.clone()],
+                        ziel: None,
+                        masse,
+                    }),
+                }
+            })?;
+            if !neu && !bewegt {
+                return Err("Die Angaben zum Fallrohr sind unverändert.".into());
+            }
+            format!("Fallrohr an {} gesetzt", ablauf.name)
+        }
+        Aenderung::FallrohrEntfernen { dach, id } => {
+            finden(b, &dach)?;
+            if !entwaesserung(b, |e| e.fallrohre.retain(|f| f.id != id))? {
+                return Err("Das Fallrohr fehlt.".into());
+            }
+            "Fallrohr entfernt".into()
         }
         Aenderung::Loeschen { dach } => {
             let alt = finden(b, &dach)?.flaechen.clone();
@@ -797,7 +922,11 @@ impl Plan {
                 let ix = wand::ebene_von(&self.book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
                 let doc = self.book.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
                 let breite = wand::aussenwaende(doc, d).iter().map(|(w, _)| w.thick).reduce(f64::min);
-                Some(Attika { hoehe, breite: breite.ok_or("Unter diesem Dach steht keine Außenwand für eine Attika.")? })
+                Some(Attika {
+                    hoehe,
+                    breite: breite.ok_or("Unter diesem Dach steht keine Außenwand für eine Attika.")?,
+                    abdeckung: d.attika.and_then(|a| a.abdeckung),
+                })
             }
         };
         self.dach_setzen(Aenderung::Attika { dach: dach.into(), attika })

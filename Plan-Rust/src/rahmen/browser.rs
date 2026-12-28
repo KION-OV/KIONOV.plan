@@ -169,6 +169,10 @@ impl Plan {
             if zeile(ui, "Flachdachgefälle …", "", self.flachdach.open, false) && frei {
                 self.run_entry_action(Action::Flachdach);
             }
+            // BIM-13
+            if zeile(ui, "Traufe und Attika …", "", self.dachrand.open, false) && frei {
+                self.run_entry_action(Action::Dachrand);
+            }
             // BIM-23
             if zeile(ui, "Gründach …", "", self.gruendach.open, false) && frei {
                 self.run_entry_action(Action::Gruendach);

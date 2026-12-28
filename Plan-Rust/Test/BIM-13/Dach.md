@@ -58,7 +58,7 @@ Stand 27. Dezember 2026. Über der Dachplatte oder der Wandkrone nimmt jede gef�
 - **Prüfung.** Öffnung und Sturz müssen über die ganze Wanddicke im Giebel liegen. Die Meldung nennt, was fehlt, zum Beispiel „Bis zur Dachunterseite fehlen 3 cm für Öffnung und Sturz“. Öffnungen dürfen sich nicht überschneiden. Eine Dachänderung, die einem Fenster den Platz nimmt, lehnt das Programm mit dessen Namen ab.
 - **Sturzhöhe.** 20 cm sind ein Entwurfsmaß als Vorgabe, änderbar von 0 bis 1 m. Es ist kein Normwert und keine Bemessung.
 - **Ein Modell.** Die Öffnung teilt die Wandköpfe. 3D, Schnitt, Ansicht im Planbuch, Mengenliste mit Abzug und Öffnungszeile, Materialauszug und IFC (`IfcOpeningElement` und `IfcWindow` in der `IfcWall`) lesen dieselben Körper. Die Ansicht zeigt dafür erstmals die Wände über der Wandkrone. Wand und Sockel darunter reichen dort bis zur Außenkante statt nur bis zur Wandachse.
-- **Agent.** Der [Fachauftrag „Wände unter dem Dach“](../../src/baukoerper/dach/fachauftrag.rs) setzt, ändert und entfernt Öffnungen und führt die Wände bis zum Dach, über dieselbe Fachoperation wie von Hand.
+- **Agent.** Der [Fachauftrag „Wände und Attika am Dach“](../../src/baukoerper/dach/fachauftrag.rs) setzt, ändert und entfernt Öffnungen und führt die Wände bis zum Dach, über dieselbe Fachoperation wie von Hand.
 - **Bestehende Projekte.** Ohne Giebelöffnung und ohne geführte Innenwand steht nichts Neues in der Projektdatei.
 
 ## Innenwände unter First, Grat und Kehle

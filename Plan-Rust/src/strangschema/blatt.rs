@@ -200,7 +200,7 @@ impl Blatt {
         p.rect_filled(r, 0, WHITE);
         let o = pos2(r.left() - RAND / 2. * k, o.y);
         Self::malen(&self.formen[..self.geschosse], &p, o, k);
-        p.line_segment([r.right_top(), r.right_bottom()], Stroke::new(2., EDGE));
+        p.line_segment([r.right_top(), r.right_bottom()], Stroke::new(2_f32, EDGE));
     }
 
     fn malen(formen: &[Form], p: &Painter, o: Pos2, k: f32) {

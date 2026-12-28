@@ -241,7 +241,7 @@ fn ortgang_steht_mit_der_wahren_laenge_im_mengenbericht() {
     near(von(Art::Ortgang), 14.649, 1e-3);
     near(von(Art::First), 10., 1e-6);
     near(von(Art::Traufe), 20., 1e-6);
-    let s = d.bericht().unwrap();
+    let s = d.bericht(&Book::default()).unwrap();
     assert!(s.contains("Ortgang 14,65 m") || s.contains("Ortgang 14.65 m"), "{s}");
 }
 

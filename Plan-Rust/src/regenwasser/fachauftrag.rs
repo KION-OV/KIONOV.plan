@@ -19,7 +19,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "dachentwaesserung",
     titel: "Dachentwässerung",
     beschreibung: "Regenspende und Abflussbeiwerte mit Quelle eintragen, Rinnen und Fallrohre setzen, ergänzen oder entfernen. Die Vorschau nennt Flächen und Abfluss je Fallrohr.",
-    anleitung: "Fachauftrag Dachentwässerung. Regenspende in l/(s·ha), Regendauer in Minuten, Abflussbeiwert als Zahl bis 1. „regen“ und „beiwert“ brauchen immer einen „beleg“ mit „quelle“ und „stand“. Werte und Belege müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Werte aus dem Gedächtnis ein.\n„rinne“ und „fallrohr“ ersetzen den Eintrag mit derselben „id“, übernimm deshalb unveränderte Angaben aus „daten“. Für einen neuen Eintrag ist „id“ gleich „neu“. Eine Traufe besteht aus „teil“ und „kante“, wie in „daten“. Abläufe nennst du mit ihrer Kennung, sie gehören zum Dachmodell und ändern sich hier nicht. „ziel“ ist eine benannte Einleitung oder ein Punkt auf einem tieferen Dach, X nach rechts, Y nach unten, in Metern. „vorschlag“ ergänzt fehlende Rinnen und Fallrohre nach dem Dachmodell. Genau ein Vorgang je Antwort. Rohre und Rinnen werden nicht bemessen. Keine Aussage zu Nachweis oder Freigabe.",
+    anleitung: "Fachauftrag Dachentwässerung. Regenspende in l/(s·ha), Regendauer in Minuten, Abflussbeiwert als Zahl bis 1. „regen“ und „beiwert“ brauchen immer einen „beleg“ mit „quelle“ und „stand“. Werte und Belege müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Werte aus dem Gedächtnis ein.\n„rinne“ und „fallrohr“ ersetzen den Eintrag mit derselben „id“, übernimm deshalb unveränderte Angaben aus „daten“. Für einen neuen Eintrag ist „id“ gleich „neu“. Eine Traufe besteht aus „teil“ und „kante“, wie in „daten“. Abläufe nennst du mit ihrer Kennung, sie gehören zum Dachmodell und ändern sich hier nicht. „ziel“ ist eine benannte Einleitung oder ein Punkt auf einem tieferen Dach, X nach rechts, Y nach unten, in Metern. „vorschlag“ ergänzt fehlende Rinnen und Fallrohre nach dem Dachmodell. „masse“ an Rinne und Fallrohr ist freigestellt und dient nur der Zeichnung: „zuschnitt“, „breite“, „tiefe“, „absenkung“ und „durchmesser“ in mm, „gefaelle“ in mm/m, „ort“ und „unten“ in Metern. Ohne „masse“ bleiben die bisherigen Maße. Mit „masse“ nenne alle Maße, die gelten sollen. Fehlende Maße bleiben offen, schätze sie nie. Genau ein Vorgang je Antwort. Rohre und Rinnen werden nicht bemessen. Keine Aussage zu Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -45,19 +45,26 @@ fn schema() -> Value {
         json!({"spende": zahl, "dauer": zahl, "beleg": beleg}),
     );
     let traufe = objekt(&["teil", "kante"], json!({"teil": nr, "kante": nr}));
+    // BIM-13: Maße für Aufsicht, 3D, Schnitt und Mengen.
+    let rinnenmass = objekt(
+        &[],
+        json!({"bauform": {"type": "string", "enum": ["halbrund", "kasten"]}, "zuschnitt": zahl,
+            "breite": zahl, "tiefe": zahl, "gefaelle": zahl, "absenkung": zahl}),
+    );
     let rinne = objekt(
         &["id", "name", "dach", "traufen", "ablaeufe"],
         json!({"id": text, "name": text, "dach": text, "ablaeufe": texte,
-            "traufen": {"type": "array", "items": traufe}}),
+            "traufen": {"type": "array", "items": traufe}, "masse": rinnenmass}),
     );
     let ort = objekt(&["x", "y"], json!({"x": zahl, "y": zahl}));
     let ziel = json!({"anyOf": [
         variante("art", "einleitung", &["name"], json!({"name": text})),
         variante("art", "dach", &["dach", "ort"], json!({"dach": text, "ort": ort})),
     ]});
+    let rohrmass = objekt(&[], json!({"durchmesser": zahl, "ort": ort, "unten": zahl}));
     let fallrohr = objekt(
         &["id", "name", "ablaeufe"],
-        json!({"id": text, "name": text, "ablaeufe": texte, "ziel": ziel}),
+        json!({"id": text, "name": text, "ablaeufe": texte, "ziel": ziel, "masse": rohrmass}),
     );
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("vorgang", wert, noetig, felder);
     json!({"anyOf": [
@@ -196,8 +203,13 @@ fn lesen(b: &Book, text: &str) -> R<(Vorgang, Option<String>)> {
         Vorgang::Rinne { rinne } => {
             if rinne.id == NEU {
                 rinne.id = crate::baukoerper::uid();
-            } else if !e.rinnen.iter().any(|r| r.id == rinne.id) {
-                return Err("Diese Rinne gibt es nicht.".into());
+            } else {
+                let alt = e.rinnen.iter().find(|r| r.id == rinne.id);
+                let alt = alt.ok_or("Diese Rinne gibt es nicht.")?;
+                // BIM-13: Nicht genannte Maße bleiben.
+                if daten.pointer("/rinne/masse").is_none() {
+                    rinne.masse = alt.masse;
+                }
             }
         }
         Vorgang::Fallrohr { fallrohr } => {
@@ -209,6 +221,9 @@ fn lesen(b: &Book, text: &str) -> R<(Vorgang, Option<String>)> {
                 // Ein nicht genanntes Ziel bleibt. Mit null entfällt es.
                 if daten.pointer("/fallrohr/ziel").is_none() {
                     fallrohr.ziel = alt.ziel.clone();
+                }
+                if daten.pointer("/fallrohr/masse").is_none() {
+                    fallrohr.masse = alt.masse;
                 }
             }
         }
@@ -227,6 +242,11 @@ fn mit_art(art: &str, name: &str) -> String {
     } else {
         format!("{art} · {name}")
     }
+}
+/// BIM-13: Eingetragene Maße, offene fehlen.
+fn masstext(m: &[(Option<f64>, &str, &str)]) -> String {
+    let da = m.iter().filter_map(|(v, name, einheit)| Some(format!(" · {name} {} {einheit}", komma((*v)?))));
+    da.collect()
 }
 /// Alle Angaben einzeln. Kennungen dienen nur dem Vergleich.
 fn eintraege(b: &Book) -> Vec<Eintrag> {
@@ -270,6 +290,13 @@ fn eintraege(b: &Book) -> Vec<Eintrag> {
             traufen.join(", "),
             ablaeufe(&r.ablaeufe)
         );
+        let text = text + &masstext(&[
+            (r.masse.zuschnitt, "Zuschnitt", "mm"),
+            (r.masse.breite, "Breite", "mm"),
+            (r.masse.tiefe, "Tiefe", "mm"),
+            (r.masse.gefaelle, "Gefälle", "mm/m"),
+            (r.masse.absenkung, "unter Dachhaut", "mm"),
+        ]) + &r.masse.bauform.map_or(String::new(), |f| format!(" · {}", f.titel()));
         out.push((format!("rinne/{}", r.id), mit_art("Rinne", &r.name), text));
     }
     for f in &e.fallrohre {
@@ -286,7 +313,13 @@ fn eintraege(b: &Book) -> Vec<Eintrag> {
         out.push((
             format!("fallrohr/{}", f.id),
             mit_art("Fallrohr", &f.name),
-            format!("{} → {ziel}", ablaeufe(&f.ablaeufe)),
+            format!("{} → {ziel}", ablaeufe(&f.ablaeufe))
+                + &masstext(&[
+                    (f.masse.durchmesser, "Durchmesser", "mm"),
+                    (f.masse.ort.map(|p| p.x), "X", "m"),
+                    (f.masse.ort.map(|p| p.y), "Y", "m"),
+                    (f.masse.unten, "unteres Ende", "m"),
+                ]),
         ));
     }
     out

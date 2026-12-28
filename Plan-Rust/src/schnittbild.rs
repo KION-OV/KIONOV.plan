@@ -12,6 +12,7 @@ mod leitungen;
 mod einrichtung;
 mod zellen;
 mod dachschnitt; // BIM-21
+mod dachrand;
 mod gruendach; // BIM-23
 mod dachsicherheit; // BIM-26
 mod flachdach; // BIM-25
@@ -1623,6 +1624,11 @@ fn stack(
     for &(a, c) in &roof {
         extents(a, c);
     }
+    let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
+    let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
+    if let Some((a, c, ..)) = dachrand_grenzen {
+        extents(a, c);
+    }
     if !lo.is_finite() || hi <= lo || p.len <= 0.0001 {
         b.text(
             500.,
@@ -1667,6 +1673,13 @@ fn stack(
     let (grube, kopf) = crate::erschliessung::spanne(&erschliessung).unwrap_or((lower, peak));
     let grube_unten = grube < lower;
     (lower, peak) = (lower.min(grube), peak.max(kopf));
+    // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
+    // an First und Platte.
+    let sohle = lower;
+    if let Some((.., unten, oben)) = dachrand_grenzen {
+        lower = lower.min(unten);
+        peak = peak.max(oben);
+    }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1897,6 +1910,7 @@ fn stack(
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
     dachsicherheit::zeichnen(&mut b, &absolut, &sicherung); // BIM-26
+    dachrand::zeichnen(&mut b, &absolut, &dachrand_teile); // BIM-13
     if !roof.is_empty() && !compact {
         labels.push((cap.ff, upper, "OK Dach".to_string(), false));
         b.line([outline.1 + 5., cap.ff], [971., cap.ff], 0.65, FINE);
@@ -1958,9 +1972,9 @@ fn stack(
     if first > upper + 0.001 {
         labels.push((ordinate(first), first, "OK First".into(), false));
     }
-    if lower < house.z(0) - base.slab - base.finish - 0.001 {
+    if sohle < house.z(0) - base.slab - base.finish - 0.001 {
         let text = if grube_unten { "UK Schachtgrube" } else { "UK Platte" }; // BIM-16
-        labels.push((ordinate(lower), lower, text.into(), false));
+        labels.push((ordinate(sohle), sohle, text.into(), false));
     }
     // Bei stark unterschiedlichen Höhen sind die aktive Kote und die
     // Bezugsebene wichtiger als eine lückenlose Folge von Beschriftungen.
