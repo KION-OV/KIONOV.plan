@@ -462,6 +462,7 @@ impl Plan {
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
                         | "Erschliessung-3D"
+                        | "Achsraster-3D" // BIM-33
                         | "Solar-Flachdach-3D"
                         | "Dacheinbau-Satteldach-3D"
                         | "Dacheinbau-Flachdach-3D"
@@ -552,6 +553,7 @@ impl Plan {
                             || *n == HOTELBILD // BIM-28
                             || *n == BUEROBILD // BIM-29
                             || *n == MEHRFAMILIENBILD // BIM-30
+                            || *n == ACHSENBILD // BIM-33
                     })
                 {
                     r.index = first;

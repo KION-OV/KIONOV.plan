@@ -281,7 +281,9 @@ impl Plan {
         if !aktiv {
             return;
         }
-        let am_zeiger = zeiger.map(|z| o + vec(z) * scale);
+        // Ohne Zeiger steht die Angabe an der gewählten Achse.
+        let gewaehlt = || a.alle().find(|x| Some(x.2.id) == self.achsen.gewaehlt).map(|x| (x.3.a + x.3.b) * 0.5);
+        let am_zeiger = zeiger.or_else(gewaehlt).map(|z| o + vec(z) * scale);
         let schild = |t: &str, ok: bool| {
             if let Some(at) = am_zeiger {
                 crate::flaeche::tag(p, r, at + vec2(14., 16.), t, if ok { TEAL } else { RED });

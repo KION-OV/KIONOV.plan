@@ -3,7 +3,7 @@
 //! Test/BIM-33/Achsraster.md. Dieselben Aufträge laufen in den Tests.
 use super::{dachbild, fachbild, technikbild};
 use crate::{
-    achsen::{werkzeug::Modus, werkzeug::Zug, Auftrag},
+    achsen::{werkzeug::Modus, Auftrag},
     app::{Plan, Tool},
     baukoerper::gruendung::{Base, Footing, Form},
     detail::Book,
@@ -140,7 +140,6 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             p.achsen_starten();
             let id = achse(p, "5");
             p.achsen.gewaehlt = Some(id);
-            p.achsen.zug = Some(Zug { achse: id, griff: 0., um: 0.6 });
             p.achsen.eingabe = "0,6".into();
         }
         2 => {
