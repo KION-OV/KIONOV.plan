@@ -122,6 +122,7 @@ mod referenzmehrfamilienhaus; // BIM-30
 mod referenzwohnhaus; // BIM-20
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
+mod richtpreise; // KOS-01
 mod gruendach; // BIM-23
 mod flachdach; // BIM-25
 mod solar; // BIM-22

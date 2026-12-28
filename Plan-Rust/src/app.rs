@@ -146,6 +146,7 @@ pub struct Plan {
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub costs: Box<crate::kosten::Editor>,
+    pub(crate) richtpreise: Box<crate::richtpreise::Fenster>, // KOS-01
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
     pub(crate) grading: crate::gelaende::erdarbeit::Editor,
@@ -364,6 +365,7 @@ impl Plan {
             dachsicherheit: Default::default(), // BIM-26
             erschliessung: Default::default(), // BIM-16
             costs: Default::default(),
+            richtpreise: Default::default(), // KOS-01
             site: Default::default(),
             grading: Default::default(),
             land_tools: None,
@@ -1070,6 +1072,7 @@ impl Plan {
         self.dachsicherheit = Default::default(); // BIM-26
         self.erschliessung = Default::default(); // BIM-16
         self.costs = Default::default();
+        self.richtpreise.zuruecksetzen(); // KOS-01
         self.site = Default::default();
         self.grading = Default::default();
         self.land_tools = None;
