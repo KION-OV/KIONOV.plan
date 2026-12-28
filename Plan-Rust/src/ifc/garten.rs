@@ -34,6 +34,15 @@ impl File {
         let Some(grund) = self.grund else {
             return;
         };
+        // BIM-40: Der Garten liegt im Nullpunkt seines Hauses. Beim Bezugshaus
+        // und ohne Gruppe ist das der Nullpunkt des Projekts.
+        let (ort, z, dir) = match book.hausgruppe.aktiv() {
+            Some(h) => {
+                let dir = (h.drehung != 0.).then(|| h.drehen(Pt::new(1., 0.)));
+                (h.lage, h.hoehe, dir)
+            }
+            None => (Pt::default(), 0., None),
+        };
         let mut drin = vec![];
         for q in teile(book) {
             // Ein Baum ohne Höhe und Krone hat Angaben, aber keinen Körper.
@@ -43,7 +52,7 @@ impl File {
                 let rgb = q.rgb.iter().fold(0, |n, c| (n << 8) | u32::from(*c));
                 format!("#{}", self.triangulated(&q.faces, rgb))
             };
-            let at = self.place(grund.place, 0., 0., 0., None);
+            let at = self.place(grund.place, ort.x, 0. - ort.y, z, dir);
             let key = format!("garden/{}", q.kennung);
             let (kind, ende) = klasse(&q);
             let tail = format!(

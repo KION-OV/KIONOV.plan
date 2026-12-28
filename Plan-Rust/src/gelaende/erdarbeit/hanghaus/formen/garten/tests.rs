@@ -387,7 +387,7 @@ fn garten_im_bild_und_als_koerper() {
     nahe(inhalt("Bank"), 1.6 * 0.5 * 0.45);
 }
 
-/// Projekt mit einer Wand, damit der Export ein Gebäude hat.
+/// Projekt mit dem Beispielhaus und einer weiteren Wand.
 fn projekt(f: &Fall) -> Box<Plan> {
     let mut p = Box::new(Plan::new(&Context::default()));
     p.entry.open = false;
@@ -395,6 +395,22 @@ fn projekt(f: &Fall) -> Box<Plan> {
     probe::weiterzeichnen(&mut p);
     p.book.site = f.s.site.clone();
     p
+}
+/// Bauteile des Gartens im IFC-Export. Türen und Möbel der Häuser stehen in
+/// denselben Klassen, deshalb zählt der Unterschied zum Projekt ohne Garten.
+#[track_caller]
+fn garten_im_ifc(mit: &str, ohne: &str) {
+    for (k, n) in [
+        ("IFCCOVERING", 2),
+        ("IFCGEOGRAPHICELEMENT", 3),
+        ("IFCRAILING", 1),
+        ("IFCDOOR", 1),
+        ("IFCLIGHTFIXTURE", 1),
+        ("IFCFURNISHINGELEMENT", 1),
+    ] {
+        let zahl = |t: &str| t.matches(&format!("={k}(")).count();
+        assert_eq!(zahl(mit), zahl(ohne) + n, "{k}");
+    }
 }
 #[test]
 fn garten_in_mengen_ifc_und_versiegelung() {
@@ -421,26 +437,62 @@ fn garten_in_mengen_ifc_und_versiegelung() {
         nahe(bau::inhalt(&q.flaeche), q.m2);
     }
 
+    let mut leer = p.book.clone();
+    leer.site = Site::default();
     for s in crate::ifc_schema::Schema::ALLE {
-        let (text, inv) =
-            crate::ifc_check::checked_schema(&p.doc, &p.book, &p.book.meta, s).unwrap();
-        let zahl = |k: &str| {
-            let z = text.lines().filter(|l| l.contains(&format!("={k}(")));
-            z.count()
-        };
-        for (k, n) in [
-            ("IFCCOVERING", 2),
-            ("IFCGEOGRAPHICELEMENT", 3),
-            ("IFCRAILING", 1),
-            ("IFCDOOR", 1),
-            ("IFCLIGHTFIXTURE", 1),
-            ("IFCFURNISHINGELEMENT", 1),
-        ] {
-            assert_eq!(zahl(k), n, "{k}");
-        }
+        let ifc = |b| crate::ifc_check::checked_schema(&p.doc, b, &p.book.meta, s).unwrap();
+        let ((text, inv), (ohne, _)) = (ifc(&p.book), ifc(&leer));
+        garten_im_ifc(&text, &ohne);
         assert!(text.contains(&kennung(beet.id)));
         assert!(!inv.objects.is_empty());
     }
+}
+
+/// BIM-40: Der Export läuft je Haus. Der Garten steht trotzdem nur einmal in
+/// der Datei und in den Mengen, und zwar bei dem Haus, zu dem er gehört.
+#[test]
+fn garten_bei_mehreren_haeusern_nur_einmal() {
+    let mut f = Fall::garten();
+    f.tu(&[beispiel::verschieben()]).unwrap();
+    let mut p = projekt(&f);
+    let anzahl = koerper::teile(&p.book).len();
+    crate::hausgruppe::tests::nachbar(&mut p);
+    p.book.hausgruppe.haeuser[1].hoehe = 0.4;
+    let ifc = |p: &Plan| {
+        let s = crate::ifc_schema::Schema::Ifc4;
+        let t = crate::ifc::write_schema(&p.doc, &p.book, &p.book.meta, s).unwrap();
+        // Doppelte Kennungen weist die Inventur ab.
+        crate::ifc_check::read(t.as_bytes()).unwrap();
+        t
+    };
+    // Lage des zweiten Hauses. Ohne Garten steht dort nur das Gebäude.
+    let am_nachbarn = |t: &str| t.matches("IFCCARTESIANPOINT((40.,0.,0.4))").count();
+
+    let mit = ifc(&p);
+    let garten = std::mem::take(&mut p.book.site);
+    let ohne = ifc(&p);
+    garten_im_ifc(&mit, &ohne);
+    assert_eq!((am_nachbarn(&mit), am_nachbarn(&ohne)), (1, 1));
+
+    // Gehört das Gelände zum zweiten Haus, liegt der Garten dort.
+    let zweites = p.book.hausgruppe.haeuser[1].inhalt.take().unwrap();
+    let mut b = zweites.book().clone();
+    b.site = garten.clone();
+    let neu = crate::hausgruppe::Ruhend::neu(zweites.doc().clone(), b);
+    p.book.hausgruppe.haeuser[1].inhalt = Some(neu);
+    let mit = ifc(&p);
+    garten_im_ifc(&mit, &ohne);
+    assert_eq!(am_nachbarn(&mit), 1 + anzahl);
+
+    // Auch in den Mengen aller Häuser zählt jede Fläche einmal.
+    p.book.hausgruppe.haeuser[1].inhalt = Some(zweites);
+    p.book.site = garten;
+    let titel = tabelle::tabellen(&p.book, &p.book.meta).remove(0).title;
+    let m = &p.book.meta;
+    let v = crate::hausgruppe::mengen::tabellen(&p.doc, &p.book, m, &Default::default());
+    let t = v.iter().find(|t| t.title == titel).unwrap();
+    let beet = kennung(f.teil("Staudenbeet").id);
+    assert_eq!(t.rows.iter().filter(|r| r[1] == beet).count(), 1);
 }
 
 #[test]
