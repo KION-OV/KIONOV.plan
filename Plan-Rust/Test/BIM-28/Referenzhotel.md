@@ -14,7 +14,7 @@ Koordinaten in Metern, x nach Osten, y nach Süden. Der Fußboden im Erdgeschoss
 | Flur | Zwischen den Achsen y 6 und y 8 über die ganze Länge, 1,80 m licht |
 | Treppen | Zwei Treppenhäuser an den Enden des Flurs, je Geschoss eine U-Treppe mit Podest |
 | Aufzug | Ein Schacht zwischen x 15 und 17, vier Halte |
-| Dach | Flachdach mit Attika, Gefälledämmung, vier Abläufen, Notüberlauf, zwei Gründachfeldern und Seilsystem |
+| Dach | Flachdach mit Attika, Gefälledämmung, vier Abläufen, vier Notüberläufen, zwei Gründachfeldern und Seilsystem |
 | Gründung | Streifenfundamente 65 × 50 cm unter Außenwänden und Flurwänden |
 
 ### Wandaufbauten
@@ -77,7 +77,7 @@ Die Mitte ist die Lage auf der Achse. Breite × Höhe in Metern.
 
 ### Dach
 
-Das Dach reicht über das Außenmaß von 36,40 × 14,40 m. Die Attika ist 50 cm hoch und 40 cm breit. Die Abläufe liegen auf y 7 bei x 4,65, 13,55, 22,45 und 31,35. Die Gefälledämmung beginnt am Ablauf mit 6 cm und steigt mit 2 % zu den Rändern. Der Notüberlauf sitzt in der südlichen Attika. Zwei extensiv begrünte Felder liegen zwischen x 1 und 17, eines von y 1 bis 6, das andere von y 8 bis 13. Fünf Anschlagpunkte auf y 7 bei x 2, 10, 18, 26 und 34 tragen ein Seilsystem.
+Das Dach reicht über das Außenmaß von 36,40 × 14,40 m. Die Attika ist 50 cm hoch und 40 cm breit. Die Abläufe liegen auf y 7 bei x 4,65, 13,55, 22,45 und 31,35. Die Gefälledämmung beginnt am Ablauf mit 6 cm und steigt mit 2 % zu den Rändern. Jedem Ablauf ist ein Notüberlauf von 40 × 10 cm in der südlichen Attika zugeordnet. Zwei extensiv begrünte Felder liegen zwischen x 1 und 17, eines von y 1 bis 6, das andere von y 8 bis 13. Fünf Anschlagpunkte auf y 7 bei x 2, 10, 18, 26 und 34 tragen ein Seilsystem.
 
 ### Brandabschnitte und Bewegungsflächen
 
@@ -112,10 +112,50 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie wurden aus dem Ent
 
 **Treppen.** 3,50 / 20 = 0,175 m und 3,10 / 20 = 0,155 m. Der Lauf ist 9 × 0,29 = 2,61 m lang, dazu kommt das Podest mit 1,25 m. Mit 2 cm Rand an den beiden Seiten und hinter dem Podest ist die Öffnung 2 × 1,25 + 0,10 + 0,04 = 2,64 m breit und 2,61 + 1,25 + 0,02 = 3,88 m tief.
 
-**Wände.** Volumen = (Achslänge × lichte Höhe − Öffnungen) × Gesamtdicke. Überschneidungen an den Ecken sind nicht abgezogen. Das entspricht der Regel im Umbauregister.
+**Wände.** Volumen = (Achslänge × lichte Höhe − Öffnungen) × Gesamtdicke. Überschneidungen an den Ecken sind nicht abgezogen. Das entspricht der Regel im Umbauregister. Der Sollwert „je OG“ für die Außenwände (M2) gilt für das 1. und 2. Obergeschoss. Im 3. Obergeschoss läuft die Außenwand als Attika über die Dachplatte weiter. Ihr Volumen steht deshalb nicht im Prüfblatt.
 
 **Geschossplatten.** PLAN führt den Umriss der Geschossplatte auf den Wandachsen. Brutto sind das 36 × 14 = 504 m². In den Decken über Erdgeschoss, 1. und 2. Obergeschoss fehlen je zwei Treppenöffnungen, der Aufzug und der Installationsschacht. Die Ergebnisse dürfen nicht als Außenmaß der Decke gelesen werden.
 
 **Gefälledämmung.** Innerhalb der Attika liegen 35,60 × 13,60 m. Jeder Ablauf entwässert ein Feld von 8,90 × 13,60 m. Von der Mitte aus bleiben a = 6,80 m und b = 4,45 m bis zum Rand des Feldes. Die Dicke wächst mit dem größeren der beiden Abstände in x und y. Über ein Viertelfeld ergibt dieser Abstand das Integral b³ / 6 + a² × b / 2 = 14,686854 + 102,884 = 117,570854 m³. 16 Viertel mit 2 % Gefälle sind 37,622673 m³. Dazu kommt die Mindestdicke mit 484,16 × 0,06 = 29,0496 m³.
 
 **Streifenfundamente.** Die Streifen stoßen an den Ecken stumpf aneinander. Nord und Süd laufen mit 36 + 0,65 = 36,65 m durch, Ost und West messen 14 − 0,65 = 13,35 m. Unter den Flurwänden bleiben zwischen den äußeren Streifen je 36 − 0,65 = 35,35 m.
+
+## Aufbau in PLAN
+
+Das Modell steht in `src/referenzhotel.rs`. Es verwendet dieselben Fachoperationen wie die Bedienung von Hand. Jede Operation ist ein eigener Schritt, der sich zurücknehmen lässt.
+
+| Bauabschnitt | Operationen | Schritte |
+| --- | --- | --- |
+| Erdgeschoss | Wände zeichnen, Wandtypen zuweisen | 5 |
+| Öffnungen im Erdgeschoss | Öffnungsreihen | 8 |
+| Erstes Zimmergeschoss | Geschoss anlegen, lichte Höhe, Wände, Wandtypen | 7 |
+| Öffnungen im Zimmergeschoss | Öffnungsreihen | 6 |
+| Weitere Zimmergeschosse | Geschoss zweimal kopieren, Verbindungstür der Suite | 3 |
+| Treppen, Aufzug und Schacht | Sechs Treppen, zwei Schächte | 8 |
+| Dach | Flachdach, Attika, Abläufe, Gefälledämmung, Notüberläufe, Gründach, Seilsystem | 14 |
+| Gründung | Streifenfundamente | 1 |
+| Räume | 121 Raumnamen mit Nummer und Nutzung | 1 |
+| Brandabschnitte und Bewegungsflächen | Sieben Abschnitte, vier Flächen | 11 |
+| Planblatt | Blatt A2, Maßstab 1:100 | 1 |
+
+Aus dem Quelltext gezählt sind das 65 Schritte. Der Verlauf fasst 100.
+
+## Stand
+
+Entwurf, Prüfblatt, Modell und Tests sind geschrieben. Das Modell ist noch nicht übersetzt und nicht gelaufen. Der Vergleich mit dem Prüfblatt, die Rücknahme bis zum leeren Blatt, das Speichern und die Prüfbilder stehen aus.
+
+## Offene Punkte
+
+| Thema | Stand |
+| --- | --- |
+| Tragwerk | Unterzüge und Abfangungen über dem Restaurant fehlen. Decken, Wände und Fundamente sind nicht bemessen. |
+| Küche | Für Küchentechnik und Möblierung nutzt das Modell keine Fachoperation. Die Küche ist nur ein benannter Raum. |
+| Lüftung | Luftmengen und Geräte sind nicht eingetragen. Küchenabluft und Technikzentrale sind zu planen. |
+| Installation | Es gibt einen gemeinsamen Schacht. Eigene Schächte für die Bäder fehlen. |
+| Aufzug | Die Kontrolle meldet je Halt die Flurwand vor der Aufzugtür, weil die Schachtwände im Grundriss stehen. Die Maße sind Entwurfsannahmen. |
+| Dach | Regenspende, Abflussleistung, Anschlusshöhe, Lasten und Kennwerte des Gründachs sind offen. Ein Dachausstieg fehlt. |
+| Dachsicherheit | Randabstände, Seillänge und Nachweise der Anschlagpunkte fehlen. |
+| Solaranlage | Nicht enthalten. |
+| Brandschutz | Die Abschnitte haben keine Belege zu Wänden, Türen und Schotts. Rettungswege sind nicht geprüft. |
+| Barrierefreiheit | Die Bewegungsflächen sind Entwurfsannahmen ohne Normbezug. |
+| Fachliche Abnahme | Offen |
