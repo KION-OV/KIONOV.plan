@@ -96,3 +96,70 @@ Ursprung (30 | 0), Drehung 30°, zwei Achsen 6 und 7 im Abstand 5,00 m, zwei Ach
 - 6/F: (30 − 4 · 0,5 | 4 · 0,866 025) = (28,000 000 | 3,464 102)
 - 7/F: (32,330 127 | 5,964 102)
 - Achse 7 um 0,60 m: 7/F rückt um (0,519 615 | 0,300 000) auf (32,849 742 | 6,264 102)
+
+## Umsetzung
+
+| Teil | Quelle |
+|---|---|
+| Raster, Achsen, Bezeichnungen, Prüfung gespeicherter Stände | [`achsen.rs`](../../src/achsen.rs) |
+| Bindung an Achsen, Abgleich nach jeder Änderung | [`achsen/bindung.rs`](../../src/achsen/bindung.rs) |
+| Mitgehende Bauteile, Maße, Platten und Hinweise | [`achsen/folgen.rs`](../../src/achsen/folgen.rs) |
+| Gemeinsame Fachoperation | [`achsen/auftrag.rs`](../../src/achsen/auftrag.rs) |
+| Fachauftrag des KI-Agenten | [`achsen/fachauftrag.rs`](../../src/achsen/fachauftrag.rs) |
+| Grundriss, Druck, Schnitt, Ansicht, 3D und Mengenauszug | [`achsen/ansicht.rs`](../../src/achsen/ansicht.rs) |
+| Werkzeug, Fang, Fenster und Rechtsklickmenü | [`achsen/werkzeug.rs`](../../src/achsen/werkzeug.rs), [`bedienung.rs`](../../src/achsen/bedienung.rs), [`fenster.rs`](../../src/achsen/fenster.rs) |
+| `IfcGrid`, `IfcGridAxis` | [`ifc/achsen.rs`](../../src/ifc/achsen.rs) |
+
+- **Speicherung.** Achsen und Bindungen stehen im Projekt unter `achsen`. Ohne Achsraster fehlt das Feld, vorhandene Dateien bleiben unverändert.
+- **Bindung.** Neue Bauteile, die genau auf einer Achse liegen, werden von selbst gebunden. Das lässt sich abschalten. Kopien übernehmen die Bindung. Ein von Hand verschobenes Bauteil bleibt bis zu 1 m Abstand gebunden und behält den neuen Abstand.
+- **Wände.** Öffnungen, Maßlinien an den Wandenden, Räume, Teilgeschosse und automatisch gestellte Möbel folgen wie bei jeder anderen Wandänderung.
+- **Hinweise.** Liegt ein Plattenrand nicht genau auf den Außenwänden, endet eine freie Wand an einer verschobenen Wand oder gibt es ein Dach, nennt die Meldung das Bauteil und was zu prüfen ist. Hält ein festgelegtes Maß eine Wand zurück, ändert sich nichts und die Meldung nennt den Grund.
+- **IFC.** Jedes Raster ist ein `IfcGrid` am Gebäude. Achsen 1, 2, 3 stehen in `UAxes`, Achsen A, B, C in `VAxes`. Die Bindung der Bauteile kennt der Austausch nicht, der Begleitbericht nennt das.
+
+## Bedienung
+
+1. Werkzeug **Achsen** in der Palette oder Taste **I**. Ohne Raster beginnt es mit einem neuen Raster.
+2. Rechts die Feldweiten eintragen, etwa `4 x 6,00` oder `6; 6; 4,5; 6`. Ein Klick im Grundriss setzt die Ecke 1/A.
+3. Eine Achse an Linie oder Blase anfassen und ziehen. Oder anklicken, das Maß tippen und Enter drücken. Am Zeiger steht, welche Bauteile in wie vielen Geschossen mitrücken.
+4. Im Fenster lassen sich Feldweiten und Namen direkt ändern, Zwischenachsen einfügen, Achsen löschen und Teilraster mit Drehung anlegen.
+5. Alle Zeichenwerkzeuge fangen an Achsen und Achskreuzen. „Stützen auf Achskreuze“ besetzt alle freien Kreuze des gezeigten Geschosses.
+6. Rechtsklick auf Wand, Stütze oder Träger bindet das Bauteil an die nächsten Achsen oder löst es.
+
+Strg+Z nimmt jede Änderung in einem Schritt zurück.
+
+## Tests
+
+Die Tests stehen in [`achsen/tests.rs`](../../src/achsen/tests.rs) und [`interaktion/achsen.rs`](../../src/interaktion/achsen.rs), das Prüfgebäude in [`fensterprobe/achsenbild.rs`](../../src/fensterprobe/achsenbild.rs).
+
+| Test | Prüft |
+|---|---|
+| `raster_bindet_zwanzig_stuetzen_und_vier_waende_je_geschoss` | Ausgangslage, 60 Stützen und 12 Wände gebunden, freie Bauteile frei |
+| `achse_5_rueckt_in_allen_geschossen` | Geometrie, Fenster, Platten, Träger, Fundament und freie Bauteile |
+| `mengen_folgen_der_achse` | Wandfläche 675,00 → 685,80 m², Platte, Träger, Tabelle der Achsen |
+| `ruecknahme_wiederholen_und_erneut_oeffnen` | Ein Rücknahmeschritt, Wiederholen, Speichern und Öffnen |
+| `innere_achse_bewegt_nur_ihre_stuetzen` | Achse 3 |
+| `folgende_achsen_behalten_ihre_felder` | Achse 4 mit allen folgenden |
+| `gedrehtes_teilraster_nimmt_seine_stuetze_mit` | Achskreuze und Verschiebung unter 30° |
+| `zwischenachsen_namen_und_abgelehnte_eingaben` | Zwischenachsen, Zählung, sieben abgelehnte Eingaben |
+| `bindung_folgt_der_zeichnung` | Abstand nach Handverschiebung, Lösen, Löschen |
+| `eingabe_der_feldweiten_und_fang` | Schreibweisen der Felder, Achskreuz und Achse |
+| `darstellungen_zeigen_dieselben_achsmasse` | Grundriss, Schnitt, Ansicht und 3D |
+| `ifc_enthaelt_die_achsen_beider_schemata` | Endpunkte der Achsen in IFC4 und IFC4.3, gleichbleibende Kennung |
+| `projekte_ohne_achsen_bleiben_gleich` | Dateien und IFC ohne Raster |
+| `hand_und_agent_liefern_denselben_stand` | Vorschau, Übernahme und Rücknahme des Fachauftrags |
+| `raster_setzen_achse_ziehen_tippen_und_stuetze_am_achskreuz` | Echte Maus- und Tastatureingaben |
+| `jedes_achsbild_laesst_sich_herstellen` | Sechs Ansichten der Fensterprobe |
+
+Die Bruttowandfläche der Außenwände im Gebäude ergibt sich aus der Handrechnung: 3 · 225,00 = 675,00 m² und 3 · 228,60 = 685,80 m².
+
+## Prüfstand
+
+Stand 28. Dezember 2026: Anwendung und Tests dieses Zweigs übersetzen fehlerfrei. Die Tests sind geschrieben, aber noch nicht ausgeführt. Damit ist auch der Vergleich mit der Handrechnung noch offen. Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kein Sprachmodell.
+
+## Offen
+
+- Alle Tests und die sechs Bilder der Fensterprobe im gemeinsamen Lauf ausführen und die Bilder ansehen: Grundriss, Verschieben, Teilraster, neues Raster, Schnitt und 3D.
+- IFC-Datei mit Achsraster in einem zweiten Programm öffnen.
+- Das Dach behält beim Verschieben einer Achse seinen Umriss. Die Meldung weist darauf hin.
+- Fundamente mit Wandbindung folgen ihrer Wand. Ein Rechtsklick zum Binden freier Fundamente fehlt noch, „Alles auf Achsen binden“ und der Fachauftrag erfassen sie.
+- Achsraster aus fremden IFC-Dateien erscheinen weiterhin nur in der Liste.

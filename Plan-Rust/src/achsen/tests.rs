@@ -136,10 +136,14 @@ fn mengen_folgen_der_achse() {
         (waende, platte, zahl(&r[4]), zahl(&r[5]))
     };
     let (w, f, l, v) = lesen(&p);
-    [(w, 675.), (f, 337.5), (l, 6.), (v, 0.9)].map(|(a, b)| nah(a, b));
+    for (a, b) in [(w, 675.), (f, 337.5), (l, 6.), (v, 0.9)] {
+        nah(a, b);
+    }
     schieben("5", 0.6).ausfuehren(&mut p).unwrap();
     let (w, f, l, v) = lesen(&p);
-    [(w, 685.8), (f, 346.5), (l, 6.6), (v, 0.99)].map(|(a, b)| nah(a, b));
+    for (a, b) in [(w, 685.8), (f, 346.5), (l, 6.6), (v, 0.99)] {
+        nah(a, b);
+    }
     let t = tabelle(&p.doc, &p.book, &p.book.meta).unwrap();
     let zeile = |n: &str| t.rows.iter().find(|r| r[1] == n).unwrap().clone();
     assert_eq!(zeile("5")[2..], ["23,10", "", "9", "12", "1", "1"].map(String::from));
