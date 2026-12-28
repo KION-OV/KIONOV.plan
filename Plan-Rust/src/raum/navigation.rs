@@ -327,10 +327,11 @@ impl Preview {
         }
         drop(simple);
         let mut volumes = Vec::with_capacity(sc.volumes.len());
+        // LAND-13 · Die Umgebung verändert den Bildausschnitt nicht.
+        for p in sc.eigene().iter().flat_map(|(tri, _)| *tri) {
+            extrema.add(p);
+        }
         for &(tri, rgb) in &sc.volumes {
-            for p in tri {
-                extrema.add(p);
-            }
             let [a, b, c] = tri;
             let u = b - a;
             let v = c - a;

@@ -611,6 +611,13 @@ pub(crate) const OSM_HINWEIS: &str = "© OpenStreetMap-Mitwirkende, ODbL 1.0";
 
 /// Lokaler OSM-XML-Auszug. Wege werden als Kontextlinien gelesen,
 /// Multipolygon-Relationen über ihre äußeren und inneren Wege.
+/// Art eines einzelnen Baums. Nur er darf aus einem Punkt bestehen.
+pub(crate) const BAUM: &str = "Baum";
+const MAX_BAEUME: usize = 5000;
+pub(crate) fn mindestpunkte(art: &str) -> usize {
+    if art == BAUM { 1 } else { 2 }
+}
+
 pub(crate) fn osm(text: &str) -> R<Roh> {
     use xml::reader::{EventReader, ParserConfig, XmlEvent};
     let reader = EventReader::new_with_config(text.as_bytes(), ParserConfig::new().trim_whitespace(true));
@@ -620,6 +627,10 @@ pub(crate) fn osm(text: &str) -> R<Roh> {
     let mut wege: HashMap<String, Vec<String>> = HashMap::new();
     let mut weg: Option<(String, Vec<String>, BTreeMap<String, String>)> = None;
     let mut relation: Option<(Vec<(String, String)>, BTreeMap<String, String>)> = None;
+    // LAND-13 · Knoten mit eigenen Merkmalen, hier nur einzelne Bäume.
+    let mut punkt: Option<(XY, BTreeMap<String, String>)> = None;
+    let mut baeume: Vec<XY> = Vec::new();
+    let mut baumhoehen = 0;
     let mut wurzel = false;
     let mut liste = Vec::new();
     let mut relationen = Vec::new();
@@ -635,11 +646,13 @@ pub(crate) fn osm(text: &str) -> R<Roh> {
                         }
                     }
                     "node" => {
+                        punkt = None;
                         let (Some(id), Some(lat), Some(lon)) = (a("id"), a("lat"), a("lon")) else { continue };
                         let p: XY = [lon.parse().map_err(|_| "OSM: Länge nicht lesbar.")?, lat.parse().map_err(|_| "OSM: Breite nicht lesbar.")?];
                         if !Bezug::Wgs84.plausibel(p) {
                             return Err("OSM: Koordinaten außerhalb von Länge/Breite.".into());
                         }
+                        punkt = Some((p, BTreeMap::new()));
                         knoten.insert(id, p);
                         if knoten.len() > 500_000 {
                             return Err("OSM-Auszug zu groß. Bitte enger zuschneiden.".into());
@@ -663,12 +676,22 @@ pub(crate) fn osm(text: &str) -> R<Roh> {
                             w.2.insert(k, v);
                         } else if let Some(r) = relation.as_mut() {
                             r.1.insert(k, v);
+                        } else if let Some(n) = punkt.as_mut() {
+                            n.1.insert(k, v);
                         }
                     }
                     _ => {}
                 }
             }
             XmlEvent::EndElement { name } => match name.local_name.as_str() {
+                "node" => {
+                    if let Some((p, tags)) = punkt.take() {
+                        if tags.get("natural").is_some_and(|v| v == "tree") {
+                            baeume.push(p);
+                            baumhoehen += usize::from(tags.contains_key("height"));
+                        }
+                    }
+                }
                 "way" => {
                     if let Some((id, nds, tags)) = weg.take() {
                         wege.insert(id, nds.clone());
@@ -719,6 +742,14 @@ pub(crate) fn osm(text: &str) -> R<Roh> {
             roh.linien.push(RohLinie { art: art.clone(), punkte: p, geschlossen: false });
         }
     }
+    if baeume.len() > MAX_BAEUME {
+        roh.meldungen.push(format!("Nur {MAX_BAEUME} von {} Bäumen eingelesen. Den Auszug enger zuschneiden.", baeume.len()));
+        baeume.truncate(MAX_BAEUME);
+    }
+    if baumhoehen > 0 {
+        roh.meldungen.push(format!("Bäume mit Höhe über Boden: {baumhoehen}. PLAN speichert absolute Höhen, sie bleiben deshalb offen."));
+    }
+    roh.linien.extend(baeume.into_iter().map(|p| RohLinie { art: BAUM.into(), punkte: vec![p], geschlossen: false }));
     if fehlend > 0 {
         roh.meldungen.push(format!("{fehlend} Wege mit fehlenden Knoten außerhalb des Auszugs übersprungen."));
     }

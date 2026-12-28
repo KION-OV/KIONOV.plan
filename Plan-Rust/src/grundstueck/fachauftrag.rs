@@ -17,7 +17,7 @@ pub(crate) static FLURSTUECKE: Fachauftrag = Fachauftrag {
     name: "flurstuecke",
     titel: "Flurstücke und Umgebung",
     beschreibung: "Flurstücke als Entwurf verbinden, trennen und teilen, Grenzpunkte versetzen und die Umgebung in Ebenen eintragen.",
-    anleitung: "Fachauftrag Flurstücke. Koordinaten in lokalen Metern, X nach Osten bei ungedrehter Lage, Y nach unten. Norden ist −Y. Absolute Höhen in Metern.\nDas Kataster bleibt unverändert, jeder Eingriff ist ein Entwurf. „verbinden“ braucht eine gemeinsame Grenze und eine neue Kennung. „trennen“ nimmt eine Verbindung zurück. „teilen“ schneidet mit einer Linie, die an beiden Enden über das Flurstück hinausreicht. Die erste Kennung bekommt der westliche Teil. „grenzpunkt_versetzen“ gilt für alle Flurstücke an diesem Punkt, „von“ steht in „daten“. „schritt_aufheben“ nennt die Nummer aus „entwurfsschritte“.\n„ebene_anlegen“ braucht eine Quelle. Ist ihr Datum unbekannt, lass „stand“ leer. „objekt_eintragen“ trägt Straße, Nachbargebäude, Baum, Gewässer oder Messpunkt ein. Höhen nur, wenn sie im Auftrag stehen.\n„pruefen“ gibt nur Auskunft. Genau ein Vorgang je Antwort. Fehlt eine Kennung, ein Maß oder die Quelle, frage nach.",
+    anleitung: "Fachauftrag Flurstücke. Koordinaten in lokalen Metern, X nach Osten bei ungedrehter Lage, Y nach unten. Norden ist −Y. Absolute Höhen in Metern.\nDas Kataster bleibt unverändert, jeder Eingriff ist ein Entwurf. „verbinden“ braucht eine gemeinsame Grenze und eine neue Kennung. „trennen“ nimmt eine Verbindung zurück. „teilen“ schneidet mit einer Linie, die an beiden Enden über das Flurstück hinausreicht. Die erste Kennung bekommt der westliche Teil. „grenzpunkt_versetzen“ gilt für alle Flurstücke an diesem Punkt, „von“ steht in „daten“. „schritt_aufheben“ nennt die Nummer aus „entwurfsschritte“.\n„ebene_anlegen“ braucht eine Quelle. Ist ihr Datum unbekannt, lass „stand“ leer. „objekt_eintragen“ trägt Straße, Nachbargebäude, Baum, Gewässer oder Messpunkt ein. Höhen nur, wenn sie im Auftrag stehen. „ebene_zeigen“ blendet eine Ebene im Lageplan und in 3D ein oder aus.\n„pruefen“ gibt nur Auskunft. Genau ein Vorgang je Antwort. Fehlt eine Kennung, ein Maß oder die Quelle, frage nach.",
     schema: flurstuecke_schema,
     auszug: flurstuecke_auszug,
     vorschau: flurstuecke_vorschau,
@@ -66,6 +66,8 @@ enum Flurauftrag {
         traufe: Option<f64>,
         oben: Option<f64>,
     },
+    /// LAND-13
+    EbeneZeigen { ebene: String, an: bool },
     Pruefen {},
 }
 #[derive(Clone, Copy, Deserialize)]
@@ -153,6 +155,7 @@ fn flurstuecke_lesen(p: &Plan, text: &str) -> R<Auftrag> {
             let punkte = punkte.iter().map(|&q| gitter(l, q)).collect::<R<Vec<_>>>()?;
             Auftrag::Schritt(Schritt::Umgebung(U::Objekt { ebene, objekt: Objekt { name, form, punkte, hoehen: Hoehen { gelaende, traufe, oben } } }))
         }
+        Flurauftrag::EbeneZeigen { ebene, an } => Auftrag::Schritt(Schritt::Umgebung(U::Sichtbar { ebene, an })),
         Flurauftrag::Pruefen {} => Auftrag::Auskunft(String::new()),
     })
 }
@@ -242,6 +245,7 @@ fn flurstuecke_schema() -> Value {
         v("schritt_aufheben", &["nummer"], json!({"nummer": {"type": "integer"}})),
         v("ebene_anlegen", &["name", "art", "quelle"], json!({"name": text, "art": {"type": "string", "enum": arten}, "quelle": text, "stand": text, "hoehensystem": text})),
         v("objekt_eintragen", &["ebene", "name", "form", "punkte"], json!({"ebene": text, "name": text, "form": {"type": "string", "enum": ["punkt", "linie", "flaeche"]}, "punkte": orte, "gelaende": zahl, "traufe": zahl, "oben": zahl})),
+        v("ebene_zeigen", &["ebene", "an"], json!({"ebene": text, "an": {"type": "boolean"}})),
         v("pruefen", &[], json!({})),
     ]})
 }
@@ -289,7 +293,7 @@ fn flurstuecke_auszug(p: &Plan) -> R<Value> {
         "flurstuecke": flurliste(g, l, &stand, LISTE_BYTES),
         "gewaehlt": g.auswahl,
         "entwurfsschritte": liste(g.entwurf.iter().enumerate().map(|(i, e)| json!([i + 1, e.titel()])), 500),
-        "ebenen": liste(g.ebenen.iter().map(|e| json!({"name": e.name, "art": e.art, "stand": e.stand, "objekte": e.objekte.len()})), 700),
+        "ebenen": liste(g.ebenen.iter().map(|e| json!({"name": e.name, "art": e.art, "stand": e.stand, "objekte": e.objekte.len(), "sichtbar": e.sichtbar})), 700),
     }))
 }
 fn auflagen_auszug(p: &Plan) -> R<Value> {
@@ -331,11 +335,14 @@ fn flurstuecke_vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         }
     };
     let grenze = matches!(s, Schritt::Flurstuecke(_));
+    let ansicht = matches!(s, Schritt::Umgebung(umgebung::Vorgang::Sichtbar { .. }));
     let (n, titel) = danach(g, s)?;
     let mut v = Vorschau { aenderungen: vec![zeile("Schritt", None, Some(titel))], ..Default::default() };
     if !grenze {
         v.betroffen.push("Umgebung".into());
-        v.unsicher.push("Lage und Höhen der Umgebung mit der Quelle vergleichen.".into());
+        if !ansicht {
+            v.unsicher.push("Lage und Höhen der Umgebung mit der Quelle vergleichen.".into());
+        }
         return Ok(v);
     }
     let (alt, neu) = (g.parzellen()?, n.parzellen()?);

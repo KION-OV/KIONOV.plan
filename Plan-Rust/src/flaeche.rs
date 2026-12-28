@@ -435,6 +435,7 @@ impl Plan {
             };
             self.model_scope(ui, area, reserved + reserved_lod);
             renderer.section_tools(ui, self, area);
+            self.umfeld_legende(ui, area, renderer.umfeld()); // LAND-13
         }
         let allowed =
             big && self.proposal.is_none() && self.tool == Tool::Select && !self.group_active();
