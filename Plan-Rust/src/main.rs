@@ -112,6 +112,7 @@ mod raum;
 mod raumdaten;
 mod raumstempel;
 mod rechnung;
+mod referenzbuero; // BIM-29
 mod referenzen;
 mod referenzgebaeude; // BIM-20
 mod referenzwohnhaus; // BIM-20

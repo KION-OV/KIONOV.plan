@@ -1,8 +1,9 @@
-//! BIM-29 · Referenzbüro im echten Fenster: Einstieg, Ansichten von außen,
+//! BIM-29 · Referenzbüro im echten Fenster: Auswahl, Ansichten von außen,
 //! alle verschiedenen Grundrisse, zwei Schnitte und die Planausgabe.
 use super::technikbild;
 use crate::{
     app::Plan,
+    einstieg::Action,
     kern::Pt,
     querschnitt::Axis,
     referenzbuero::{GEBAEUDE, NAME},
@@ -10,7 +11,7 @@ use crate::{
 };
 
 pub(super) const NAMEN: [&str; 9] = [
-    "Buero-Einstieg",
+    "Buero-Auswahl",
     "Buero-Eingang-3D",
     "Buero-Dach-3D",
     "Buero-EG",
@@ -26,7 +27,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.out.open = false;
     if ix == 0 {
         technikbild::schliessen(p);
-        p.open_entry();
+        p.run_entry_action(Action::Referenzgebaeude);
         return;
     }
     p.entry.open = false;
