@@ -78,6 +78,13 @@ impl Kennung {
         };
         Some(Self { lower: lower.parse().ok()?, nr })
     }
+    /// „Treppe“ für die erste Treppe eines Geschosspaars, danach „Treppe 2“.
+    pub fn wort(self) -> String {
+        match self.nr {
+            0 => "Treppe".into(),
+            n => format!("Treppe {}", n + 1),
+        }
+    }
     /// Zusatz hinter einem Namen, leer bei der ersten Treppe.
     pub fn zusatz(self) -> String {
         match self.nr {

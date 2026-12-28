@@ -65,11 +65,15 @@ fn collect(b: &Book) -> BTreeMap<String, Outline> {
                 vec![v.start, v.end],
                 vec![u + side * 0.45, v.end, u - side * 0.45],
             ]);
+            let mut key = format!("Treppe/{}", b.identity.part("storey", ix));
+            if v.nr > 0 {
+                key += &format!("/{}", v.nr); // BIM-27
+            }
             out.insert(
-                format!("Treppe/{}", b.identity.part("storey", ix)),
+                key,
                 Outline {
                     ix,
-                    label: "Treppe · Projektion".into(),
+                    label: format!("{} · Projektion", v.kennung().wort()),
                     z: h.z(ix),
                     thickness: v.height(h),
                     area: v.width * v.start.dist(v.end),

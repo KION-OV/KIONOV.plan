@@ -318,6 +318,7 @@ impl Plan {
         for lower in [0, 1] {
             let mut s = Stair {
                 lower,
+                nr: 0,
                 start: Pt::new(right - 4.32, y),
                 end: Pt::new(right, y),
                 width: 1.0,

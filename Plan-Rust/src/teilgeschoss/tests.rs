@@ -115,7 +115,7 @@ fn abnahme_zwischenpodest_in_zwei_schnitten() {
     assert!(boden.oeffnungen.is_empty(), "der eigene Boden bleibt geschlossen");
 
     // Noch nicht auf dem Podest: die Kontrolle bleibt still, bis gebunden wird.
-    Auftrag::Podest { teil: 1, treppe: Some(0) }.ausfuehren(&mut p).unwrap();
+    Auftrag::Podest { teil: 1, treppe: Some(0), nr: 0 }.ausfuehren(&mut p).unwrap();
     let t = p.book.teilebenen.teile[&1].clone();
     nah(t.versatz, ph);
     assert_eq!(t.podest, Some(0));
@@ -326,7 +326,7 @@ fn ungueltige_auftraege_aendern_nichts() {
         (Auftrag::Teilgeschoss { ebene: 5, kontur: rechteck(6., 5., 9., 7.), versatz: 1., name: String::new(), typ: typ() }, "gibt es nicht"),
         (Auftrag::Teilgeschoss { ebene: 0, kontur: rechteck(6., 5., 9., 7.), versatz: 1., name: String::new(), typ: "XX".into() }, "unbekannt"),
         (Auftrag::Versatz { teil: 9, versatz: 1. }, "gibt es nicht"),
-        (Auftrag::Podest { teil: 9, treppe: Some(0) }, "gibt es nicht"),
+        (Auftrag::Podest { teil: 9, treppe: Some(0), nr: 0 }, "gibt es nicht"),
         (Auftrag::Bis { bereich: 1, bis: 4 }, "Geschoss über"),
         (Auftrag::Entfernen { ziel: Ziel::Bereich(7) }, "gibt es nicht"),
     ] {
@@ -342,7 +342,7 @@ fn ungueltige_auftraege_aendern_nichts() {
         .ausfuehren(&mut p)
         .unwrap_err();
     assert!(e.contains("überdeckt"), "{e}");
-    let e = Auftrag::Podest { teil: 1, treppe: Some(0) }.ausfuehren(&mut p).unwrap_err();
+    let e = Auftrag::Podest { teil: 1, treppe: Some(0), nr: 0 }.ausfuehren(&mut p).unwrap_err();
     assert!(e.contains("kein Podest"), "{e}");
     assert!(Auftrag::aus_json("{\"auftrag\":\"bereich\",\"ebene\":0,\"kontur\":[],\"fremd\":1}").is_err());
 }

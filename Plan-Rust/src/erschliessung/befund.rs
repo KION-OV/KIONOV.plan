@@ -67,18 +67,17 @@ fn bodenloecher(book: &Book, ebene: usize, eigen: Option<u32>) -> Vec<Vec<Pt>> {
     let bereiche = book.teilebenen.bereiche.values();
     let mut out: Vec<Vec<Pt>> =
         bereiche.filter(|b| Some(b.id) != eigen && b.offen_auf(ebene)).map(|b| b.kontur.clone()).collect();
-    out.extend(treppenloch(book, ebene));
+    out.extend(treppenloecher(book, ebene));
     out
 }
-fn treppenloch(book: &Book, ebene: usize) -> Option<Vec<Pt>> {
-    let s = book.house.as_ref()?.stair(ebene.checked_sub(1)?)?;
-    let (lo, hi) = s.hole();
-    Some(vec![lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)])
+fn treppenloecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
+    let loecher = book.house.as_ref().map_or(vec![], |h| h.loecher(ebene));
+    loecher.into_iter().map(|(lo, hi)| vec![lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)]).collect()
 }
-/// Stufen der Treppe, die auf `ebene` beginnt.
+/// Stufen aller Treppen, die auf `ebene` beginnen.
 fn stufen(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
-    let s = book.house.as_ref().and_then(|h| h.stair(ebene));
-    s.map_or_else(Vec::new, |s| s.stufen().into_iter().map(|x| x.ecken).collect())
+    let treppen = book.house.iter().flat_map(|h| h.laeufe(ebene));
+    treppen.flat_map(|s| s.stufen()).map(|x| x.ecken).collect()
 }
 fn umriss(book: &Book, ebene: usize) -> Option<&Vec<Pt>> {
     let u = &book.house.as_ref()?.levels.get(ebene)?.plate.outline;
@@ -182,7 +181,7 @@ impl<'a> Sammler<'a> {
             if trifft_wand(plan(doc, book, oben), &k) {
                 self.neu(b, Thema::Wand, false, format!("Die Öffnung schneidet in {} eine Wand", name(oben)));
             }
-            if trifft(&k, &stufen(book, oben)) || treppenloch(book, oben).is_some_and(|l| trifft(&k, &[l])) {
+            if trifft(&k, &stufen(book, oben)) || trifft(&k, &treppenloecher(book, oben)) {
                 self.neu(b, Thema::Treppe, false, format!("Die Öffnung überschneidet in {} eine Treppe", name(oben)));
             }
             if ueber_rand(book, oben, &k) {
@@ -219,7 +218,7 @@ impl<'a> Sammler<'a> {
             self.neu(b, Thema::Wand, false, format!("Überschneidet eine Wand in {wo}"));
         }
         let treppe = |i: usize| {
-            trifft(&k, &stufen(book, i)) || treppenloch(book, i).is_some_and(|l| trifft(&k, &[l]))
+            trifft(&k, &stufen(book, i)) || trifft(&k, &treppenloecher(book, i))
         };
         if let Some(wo) = ebenen(&treppe) {
             self.neu(b, Thema::Treppe, false, format!("Überschneidet eine Treppe in {wo}"));
@@ -342,7 +341,7 @@ pub(crate) fn uebersicht(book: &Book) -> Vec<Ebenenstand> {
     // Verbindung, Name, stufenlos
     let mut kanten: Vec<(usize, usize, String, bool)> = Vec::new();
     for s in h.stairs.iter().filter(|s| s.lower + 1 < n && s.art.ziel.is_none()) {
-        kanten.push((s.lower, s.lower + 1, "Treppe".into(), false));
+        kanten.push((s.lower, s.lower + 1, s.kennung().wort(), false));
     }
     for r in e.rampen.values().filter(|r| r.angabe.hoehe.is_none()) {
         kanten.push((r.angabe.von, r.angabe.nach(), format!("Rampe {}", r.titel()), true));

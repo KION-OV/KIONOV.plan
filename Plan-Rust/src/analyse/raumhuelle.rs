@@ -175,7 +175,7 @@ impl Raumhuelle {
                     // steht dort trotzdem. Die Analyse rechnet mit der
                     // Bodenfläche, unter einem gedämmten Dach aber bis zur
                     // Schräge.
-                    volumen: if z.stair_opening.is_some() && !unter_dachhuelle(z.floor) {
+                    volumen: if !z.stair_openings.is_empty() && !unter_dachhuelle(z.floor) {
                         crate::platte::flaeche(&z.contour) * z.height
                     } else {
                         z.volume

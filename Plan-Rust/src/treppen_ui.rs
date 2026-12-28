@@ -7,7 +7,7 @@ use crate::{
     kern::{Doc, Pt},
     stufen::{Edit, BRIEF},
     symbol::icon,
-    treppe::Stair,
+    treppe::{Kennung, Stair},
 };
 use eframe::egui::*;
 const WOOD: Color32 = Color32::from_rgb(241, 203, 156);
@@ -489,12 +489,19 @@ fn head(ui: &mut Ui, a: &str, b: &str) {
         });
     });
 }
+/// Öffnungsfläche der übrigen Treppen in derselben Platte.
+fn weitere_oeffnungen(h: &House, e: &Edit) -> f64 {
+    let k = e.base.kennung();
+    h.treppen_in(k.lower + 1).filter(|s| s.kennung() != k).map(Stair::area).sum()
+}
 fn stats(ui: &mut Ui, r: Rect, h: &House, e: &Edit) {
     let s = &e.stair;
     let p = ui.painter_at(r);
     panel(&p, r);
     let qty = if e.remove { 0. } else { s.area() };
     let pl = &h.levels[s.lower + 1].plate;
+    // BIM-27: Der Beton der Platte enthält auch die Öffnungen der übrigen Treppen.
+    let andere = weitere_oeffnungen(h, e);
     let list = [
         ("Steigung", mm(s.rise(h))),
         ("Auftritt", mm(s.going())),
@@ -502,7 +509,7 @@ fn stats(ui: &mut Ui, r: Rect, h: &House, e: &Edit) {
         ("Öffnung", format!("{} m²", dec(qty, 3))),
         (
             "Beton netto",
-            format!("{} m³", dec(pl.volume() - qty * pl.slab, 3)),
+            format!("{} m³", dec(pl.volume() - (qty + andere) * pl.slab, 3)),
         ),
     ];
     let w = r.width() / list.len() as f32;
@@ -671,6 +678,7 @@ fn properties(ui: &mut Ui, h: &House, e: &mut Edit) {
         let p = &h.levels[ix + 1].plate;
         let old = was.map_or(0., Stair::area);
         let new = if e.remove { 0. } else { s.area() };
+        let andere = weitere_oeffnungen(h, e);
         if let Some(v) = was.filter(|_| !e.remove) {
             if v.rises != s.rises {
                 ui.label(txt(format!(
@@ -709,8 +717,8 @@ fn properties(ui: &mut Ui, h: &House, e: &mut Edit) {
         );
         ui.label(txt(format!(
             "Beton   {} → {} m³",
-            dec(p.volume() - old * p.slab, 3),
-            dec(p.volume() - new * p.slab, 3)
+            dec(p.volume() - (old + andere) * p.slab, 3),
+            dec(p.volume() - (new + andere) * p.slab, 3)
         )));
         if let Some(v) = &e.suggested {
             if v != s {
@@ -727,7 +735,7 @@ fn properties(ui: &mut Ui, h: &House, e: &mut Edit) {
         l.original
             .as_ref()
             .or(l.applied.as_ref())
-            .is_some_and(|s| s.lower == ix)
+            .is_some_and(|s| s.kennung() == e.base.kennung())
     }) {
         ui.collapsing("Letzte Übernahme", |ui| {
             ui.label(txt(if l.task.is_empty() {
@@ -759,14 +767,19 @@ fn properties(ui: &mut Ui, h: &House, e: &mut Edit) {
 impl Plan {
     pub fn stair_link(&mut self) {
         if let Some(h) = self.book.house.as_ref().filter(|h| h.levels.len() > 1) {
-            let j = self
+            let k = self
                 .st
                 .edit
                 .as_ref()
                 .filter(|e| e.changed() || self.st.job.is_some())
-                .map(|e| e.base.ix)
-                .unwrap_or(h.active.min(h.levels.len() - 2));
-            self.open_stair(j)
+                .map(|e| e.base.kennung())
+                .unwrap_or_else(|| {
+                    // Ab dem aktiven Geschoss die erste vorhandene Treppe.
+                    let lower = h.active.min(h.levels.len() - 2);
+                    let erste = h.laeufe(lower).next();
+                    erste.map_or(lower.into(), |s| s.kennung())
+                });
+            self.open_stair(k)
         } else {
             self.note("Lege in 3D zuerst zwei Geschosse an.", false)
         }
@@ -787,6 +800,7 @@ impl Plan {
             return;
         };
         let ix = e.base.ix;
+        let k = e.base.kennung();
         let strip = || {
             Frame::new()
                 .fill(WHITE)
@@ -794,7 +808,7 @@ impl Plan {
                 .inner_margin(Margin::symmetric(16, 0))
         };
         let mut view = false;
-        let mut level = ix;
+        let mut wahl = k;
         let mut cut = false;
         let mut start = false;
         let mut reset = false;
@@ -807,15 +821,25 @@ impl Plan {
                     ui.label(bold("Treppe", 17.));
                     ui.add_enabled_ui(!e.changed() && self.st.job.is_none(), |ui| {
                         ComboBox::from_id_salt("Treppenpaar")
-                            .selected_text(format!("{}  →  {}", h.name(ix), h.name(ix + 1)))
-                            .width(123.)
+                            .selected_text(format!("{}  →  {}{}", h.name(ix), h.name(ix + 1), k.zusatz()))
+                            .width(if k.nr > 0 { 176. } else { 123. })
                             .show_ui(ui, |ui| {
-                                for j in 0..h.levels.len() - 1 {
-                                    ui.selectable_value(
-                                        &mut level,
-                                        j,
-                                        format!("{}  →  {}", h.name(j), h.name(j + 1)),
-                                    );
+                                for lower in 0..h.levels.len() - 1 {
+                                    let paar = format!("{}  →  {}", h.name(lower), h.name(lower + 1));
+                                    let mut vorhanden: Vec<Kennung> =
+                                        h.laeufe(lower).map(Stair::kennung).collect();
+                                    let voll = vorhanden.len() >= crate::treppe::JE_PAAR;
+                                    if vorhanden.is_empty() {
+                                        vorhanden.push(lower.into());
+                                    }
+                                    let neu = Kennung { lower, nr: h.freie_nr(lower) };
+                                    let weitere = !voll && !vorhanden.contains(&neu);
+                                    for k in vorhanden {
+                                        ui.selectable_value(&mut wahl, k, format!("{paar}{}", k.zusatz()));
+                                    }
+                                    if weitere {
+                                        ui.selectable_value(&mut wahl, neu, format!("{paar} · weitere Treppe"));
+                                    }
                                 }
                             });
                     });
@@ -978,17 +1002,17 @@ impl Plan {
                 stats(ui, info, &h, &e);
             });
         self.st.edit = Some(e);
-        if level != ix {
-            self.open_stair(level);
+        if wahl != k {
+            self.open_stair(wahl);
             return;
         }
         if reset {
-            if h.stair(ix).is_none() {
+            if h.treppe(k).is_none() {
                 self.cancel_stair();
                 self.st.edit = None;
                 self.tool(Tool::Select);
             } else {
-                self.reset_stair(ix)
+                self.reset_stair(k)
             }
         }
         if apply {
@@ -1011,7 +1035,7 @@ impl Plan {
             self.view.renderer.invalidate();
         }
         if cut {
-            if let Some(s) = h.stair(ix) {
+            if let Some(s) = h.treppe(k) {
                 self.switch_floor(ix);
                 self.open_section();
                 self.set_axis(s.line())

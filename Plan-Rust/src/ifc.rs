@@ -332,10 +332,14 @@ impl File {
         ids.push(ids[0]);
         self.entity(format!("IFCPOLYLINE(({}))", refs(&ids)))
     }
-    fn profile(&mut self, outline: &[Pt], hole: Option<(Pt, Pt)>) -> Id {
+    fn profile(&mut self, outline: &[Pt], loecher: &[(Pt, Pt)]) -> Id {
         let outer = self.ring(outline.iter().map(|p| Pt::new(p.x, -p.y)).collect(), true);
-        if let Some((a, b)) = hole {
-            let inner = self.ring(
+        if loecher.is_empty() {
+            return self.entity(format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{outer})"));
+        }
+        let mut inner = Vec::new();
+        for (a, b) in loecher {
+            inner.push(self.ring(
                 vec![
                     Pt::new(a.x, -a.y),
                     Pt::new(a.x, -b.y),
@@ -343,13 +347,12 @@ impl File {
                     Pt::new(b.x, -a.y),
                 ],
                 false,
-            );
-            self.entity(format!(
-                "IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,#{outer},(#{inner}))"
-            ))
-        } else {
-            self.entity(format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{outer})"))
+            ));
         }
+        self.entity(format!(
+            "IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,#{outer},({}))",
+            refs(&inner)
+        ))
     }
     fn prism(&mut self, profile: Id, h: f64, rgb: u32) -> Id {
         let pos = self.axis(0., 0., 0., None);
@@ -947,19 +950,15 @@ impl File {
                 },
             )
         };
-        let hole = if roof {
-            None
-        } else {
-            i.checked_sub(1).and_then(|j| h.stair(j)).map(|s| s.hole())
-        };
+        let loecher = if roof { vec![] } else { h.loecher(i) };
         let gross = platte::flaeche(&p.outline);
         let deducted = if roof {
             0.
         } else {
-            h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, hole) // BIM-16
+            h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, &loecher) // BIM-16
         };
         let net = gross - deducted;
-        let profile = self.profile(&p.outline, hole);
+        let profile = self.profile(&p.outline, &loecher);
         let key = if roof {
             "roof-slab".to_string()
         } else {
@@ -1063,20 +1062,36 @@ impl File {
     }
 
     fn stair(&mut self, m: &Meta, h: &House, i: usize, level: Location, contained: &mut Vec<Id>) {
-        let Some(s) = h.stair(i) else { return };
+        for s in h.laeufe(i) {
+            self.treppe(m, h, s, level, contained);
+        }
+    }
+
+    fn treppe(
+        &mut self,
+        m: &Meta,
+        h: &House,
+        s: &crate::treppe::Stair,
+        level: Location,
+        contained: &mut Vec<Id>,
+    ) {
+        // BIM-27: Die erste Treppe behält Schlüssel, Name und Kennzeichen.
+        let i = s.kennung().schluessel();
+        let tag = i.replace('/', "-");
+        let zusatz = if s.nr > 0 { format!(" {}", s.nr + 1) } else { String::new() };
         let at = self.place(level.place, s.start.x, -s.start.y, 0., Some(s.axis()));
         let key = format!("stair/{i}");
-        let name = tr(m, ["Treppe", "Scala", "Stair", "Escalier"]);
+        let name = format!("{}{zusatz}", tr(m, ["Treppe", "Scala", "Stair", "Escalier"]));
         let stair = self.root(
             "STAIR",
             &key,
-            name,
-            &format!("$,#{at},$,'STAIR-{i}',.STRAIGHT_RUN_STAIR."),
+            &name,
+            &format!("$,#{at},$,'STAIR-{tag}',.STRAIGHT_RUN_STAIR."),
         );
         self.properties(
             stair,
             &key,
-            &format!("STAIR-{i}"),
+            &format!("STAIR-{tag}"),
             &[
                 ("Width", length(s.width)),
                 ("Rise", length(s.height(h))),
@@ -1130,9 +1145,9 @@ impl File {
         let id = self.root(
             "STAIRFLIGHT",
             &format!("flight/{i}"),
-            tr(m, ["Treppenlauf", "Rampa", "Stair flight", "Volée"]),
+            &format!("{}{zusatz}", tr(m, ["Treppenlauf", "Rampa", "Stair flight", "Volée"])),
             &format!(
-                "$,#{at},#{rep},'FLIGHT-{i}',{},{},{},{},.STRAIGHT.",
+                "$,#{at},#{rep},'FLIGHT-{tag}',{},{},{},{},.STRAIGHT.",
                 s.rises,
                 s.rises - 1,
                 real(rise),
@@ -1142,7 +1157,7 @@ impl File {
         self.properties(
             id,
             &format!("flight/{i}"),
-            &format!("FLIGHT-{i}"),
+            &format!("FLIGHT-{tag}"),
             &[("Width", length(s.width)), ("Length", length(s.len()))],
         );
         self.group(&key, stair, &[id]);
@@ -1160,7 +1175,7 @@ impl File {
     ) {
         let mut rooms = Vec::new();
         let h = book.house.as_ref();
-        let opening = i.checked_sub(1).and_then(|j| h?.stair(j)).map(|s| s.hole());
+        let oeffnungen = h.map_or(vec![], |h| h.loecher(i));
         let geometry = raeume::mit_oeffnung(d, h, i);
         let stamps = crate::raumdaten::stamps(book, i, &geometry);
         for (n, (stamp, r)) in stamps.into_iter().zip(&geometry).enumerate() {
@@ -1184,9 +1199,10 @@ impl File {
             } else {
                 label(&info.name)
             };
-            let hole = opening.filter(|&(a, b)| platte::loch_ok(&r.punkte, a, b).is_ok());
+            let mut loecher = oeffnungen.clone();
+            loecher.retain(|&(a, b)| platte::loch_ok(&r.punkte, a, b).is_ok());
             let net = r.flaeche;
-            let prof = self.profile(&r.punkte, hole);
+            let prof = self.profile(&r.punkte, &loecher);
             let rep = self.prism(prof, clear, SPACE);
             let at = self.place(level.place, 0., 0., 0., None);
             let id = self.root(

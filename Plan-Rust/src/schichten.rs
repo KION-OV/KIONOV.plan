@@ -983,9 +983,7 @@ pub(crate) fn target_height(doc: &Doc, book: &Book, w: &Item) -> Result<f64, Str
             return Err("Platte oder passender Randaufbau fehlt am Wandkopf.".into());
         }
     }
-    if h.stair(ix)
-        .is_some_and(|s| crate::treppe::hits(w, s.hole()))
-    {
+    if h.laeufe(ix).any(|s| crate::treppe::hits(w, s.hole())) {
         return Err("Wandkopf trifft die Treppenöffnung.".into());
     }
     Ok(h.levels[ix].clear)

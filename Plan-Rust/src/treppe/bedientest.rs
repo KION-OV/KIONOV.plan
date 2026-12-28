@@ -160,7 +160,7 @@ fn g_ziehen_tippen_form_wechseln_und_zuruecknehmen() {
 
     // Typwechsel wie im Rechtsklickmenü, dann zweimal Strg+Z.
     let gesetzt = ui.plan.book.clone();
-    super::auftrag::Auftrag::Bauart { geschoss: 0, bauart: super::form::Bauart::Holz }
+    super::auftrag::Auftrag::Bauart { geschoss: 0, nr: 0, bauart: super::form::Bauart::Holz }
         .ausfuehren(&mut ui.plan)
         .unwrap();
     ui.frame(vec![], Modifiers::NONE);
@@ -184,7 +184,7 @@ fn rechtsklick_auf_die_treppe_zeigt_die_treppenbefehle() {
     ui.frame(vec![], Modifiers::NONE);
     let menue = ui.plan.masse.menue.as_ref().map(|m| m.ziel);
     assert!(
-        matches!(menue, Some(crate::kontext::Ziel::Treppe(0))),
+        matches!(menue, Some(crate::kontext::Ziel::Treppe(k)) if k == crate::treppe::Kennung::from(0usize)),
         "Menü für die Treppe: {menue:?}"
     );
 }

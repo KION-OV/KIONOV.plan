@@ -46,7 +46,8 @@ pub(super) struct Zone {
     pub contour: Vec<Pt>,
     pub axes: Vec<Pt>,
     pub inside: bool,
-    pub stair_opening: Option<(Pt, Pt)>,
+    /// Öffnungen aller Treppen im Boden (BIM-27).
+    pub stair_openings: Vec<(Pt, Pt)>,
 }
 #[derive(Serialize)]
 pub(super) struct Face {
@@ -169,10 +170,7 @@ impl Model {
                     contour: r.punkte.clone(),
                     axes: r.achsen.clone(),
                     inside: r.innen,
-                    stair_opening: ix
-                        .checked_sub(1)
-                        .and_then(|i| h?.stair(i))
-                        .map(|s| s.hole()),
+                    stair_openings: h.map_or(vec![], |h| h.loecher(ix)),
                 });
             }
             if walls.len() > 1000 {
@@ -377,10 +375,10 @@ impl Model {
                     return;
                 };
                 budget = next;
-                let area = intersect(&tris[i], &tris[j], s.stair_opening);
+                let area = intersect(&tris[i], &tris[j], &s.stair_openings);
                 // Eine anders gesetzte Trennwand über dem Raum ist kein Dach.
-                covered_above[i] += intersect(&tris[i], &axes[j], s.stair_opening);
-                covered_below[j] += intersect(&axes[i], &tris[j], s.stair_opening);
+                covered_above[i] += intersect(&tris[i], &axes[j], &s.stair_openings);
+                covered_below[j] += intersect(&axes[i], &tris[j], &s.stair_openings);
                 above[i] += area;
                 below[j] += area;
                 if area > EPS {
@@ -402,13 +400,12 @@ impl Model {
             }
         }
         for (i, r) in self.zones.iter().enumerate() {
-            let hole = (0..self.zones.len()).find_map(|j| {
-                (self.zones[j].floor == r.floor + 1)
-                    .then_some(self.zones[j].stair_opening)
-                    .flatten()
-            });
             let ceiling = platte::flaeche(&r.contour)
-                - hole.map_or(0., |h| crate::mengen::room_cut(&r.contour, h));
+                - self
+                    .zones
+                    .iter()
+                    .find(|z| z.floor == r.floor + 1)
+                    .map_or(0., |z| ausgeschnitten(&r.contour, &z.stair_openings));
             for (top, total, covered, shared) in [
                 (true, ceiling, covered_above[i], above[i]),
                 (false, r.area, covered_below[i], below[i]),
@@ -439,8 +436,13 @@ impl Model {
     }
 }
 
+/// Anteil der Treppenöffnungen an einer Kontur. Die Öffnungen einer Platte
+/// überlagern sich nie, ihre Flächen lassen sich addieren.
+fn ausgeschnitten(kontur: &[Pt], loecher: &[(Pt, Pt)]) -> f64 {
+    loecher.iter().map(|l| crate::mengen::room_cut(kontur, *l)).sum()
+}
 // Sutherland-Hodgman auf disjunkten Dreiecken auch für konkave Raumkonturen.
-pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], hole: Option<(Pt, Pt)>) -> f64 {
+pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], loecher: &[(Pt, Pt)]) -> f64 {
     let mut total = 0.;
     for a in left {
         for b in right {
@@ -464,9 +466,7 @@ pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], hole: Option<(Pt, P
                 }
             }
             if p.len() >= 3 {
-                total += (platte::flaeche(&p)
-                    - hole.map_or(0., |h| crate::mengen::room_cut(&p, h)))
-                .max(0.);
+                total += (platte::flaeche(&p) - ausgeschnitten(&p, loecher)).max(0.);
             }
         }
     }

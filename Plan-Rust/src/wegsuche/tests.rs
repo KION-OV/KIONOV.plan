@@ -71,6 +71,7 @@ pub(crate) fn haus_mit_treppe() -> (Doc, Book) {
         0,
         Some(Stair {
             lower: 0,
+            nr: 0,
             start: pt(8., 1.),
             end: pt(5., 1.),
             width: 1.,
