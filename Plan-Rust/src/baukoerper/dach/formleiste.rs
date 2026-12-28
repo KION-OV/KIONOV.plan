@@ -121,6 +121,7 @@ impl Plan {
                 }
             });
         }
+        self.kontext_shedglas(ui, d);
         if d.form == Form::Flach {
             return;
         }

@@ -42,6 +42,8 @@ pub(crate) enum Aenderung {
     Formmasse { dach: String, masse: Formmasse },
     /// BIM-36: größter Achsabstand der Sparren, `None` nimmt die Lage weg.
     Sparren { dach: String, abstand: Option<f64> },
+    /// BIM-36: Angaben zur Shedverglasung, `None` nimmt sie weg.
+    Shedglas { dach: String, angaben: Option<shedglas::Angaben> },
     Loeschen { dach: String },
 }
 
@@ -253,9 +255,10 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         | Aenderung::FallrohrEntfernen { dach, .. }
         | Aenderung::Formmasse { dach, .. }
         | Aenderung::Sparren { dach, .. }
+        | Aenderung::Shedglas { dach, .. }
         | Aenderung::Loeschen { dach } => dach.clone(),
     };
-    let was = match a {
+    let mut was = match a {
         Aenderung::Neu(d) => {
             if daecher(b).iter().any(|x| x.id == d.id) {
                 return Err("Ein Dach mit dieser Kennung gibt es schon.".into());
@@ -316,6 +319,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 None => "Sparrenlage entfernt".into(),
             }
         }
+        Aenderung::Shedglas { dach, angaben } => shedglas::setzen(b, &dach, angaben)?,
         Aenderung::Traufe { dach, hoehe } => {
             let d = finden(b, &dach)?;
             let alt = d.traufe;
@@ -506,6 +510,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             if let Some(f) = &mut b.volumes.fit {
                 f.gruendaecher.retain(|g| g.dach != dach); // BIM-23
                 f.sparrenlagen.retain(|s| s.dach != dach); // BIM-36
+                f.shedglas.retain(|s| s.dach != dach); // BIM-36
                 f.giebel.retain(|o| o.dach != dach);
                 f.innenwaende.retain(|w| w.dach != dach);
             }
@@ -518,6 +523,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             return Ok("Dach gelöscht".into());
         }
     };
+    was += shedglas::aufraeumen(b, &id); // BIM-36
     erzeugen(b, &id)?;
     b.volumes.validate()?;
     b.volumes.validate_levels(b)?;
@@ -748,6 +754,7 @@ impl Dach {
             s += &format!("{} {:.2} m\n", art.titel(), l);
         }
         s += &sparren::bericht(b, self); // BIM-36
+        s += &shedglas::bericht(b, self); // BIM-36
         for (n, a, v) in &m.schichten {
             s += &format!("{n} · {a:.2} m² · {v:.3} m³\n");
         }

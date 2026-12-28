@@ -29,6 +29,7 @@ pub(crate) mod innenwand;
 pub(crate) mod rand;
 pub(crate) mod randfenster;
 mod shed; // BIM-36
+pub(crate) mod shedglas; // BIM-36
 pub(crate) mod sparren; // BIM-36
 mod umriss;
 mod vorgang;

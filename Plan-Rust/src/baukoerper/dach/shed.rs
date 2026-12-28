@@ -27,6 +27,18 @@ pub(crate) struct Glasband {
     pub laenge: f64,
     pub hoehe: f64,
     pub flaeche: f64,
+    /// Beginn der Außenseite im Grundriss und Richtung entlang der Fläche.
+    pub start: Pt,
+    pub entlang: Pt,
+    /// Wohin das Glas zeigt.
+    pub blick: Pt,
+}
+impl Glasband {
+    /// Innenseite des Glases im Grundriss, vom Anfang bis zum Ende.
+    pub(crate) fn innenseite(&self) -> (Pt, Pt) {
+        let a = self.start - self.blick * TIEFE;
+        (a, a + self.entlang * self.laenge)
+    }
 }
 
 fn rechteck(p: &[Pt]) -> bool {
@@ -139,6 +151,9 @@ impl Dach {
                 laenge,
                 hoehe,
                 flaeche: laenge * hoehe,
+                start: a,
+                entlang: u,
+                blick: m * -1.,
             })
         });
         baender.collect()
