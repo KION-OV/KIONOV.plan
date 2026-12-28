@@ -105,10 +105,12 @@ pub(crate) fn room_cut(poly: &[Pt], (lo, hi): (Pt, Pt)) -> f64 {
     platte::flaeche(&ring)
 }
 
-fn rooms_with_cut(doc: &Doc, hole: Option<(Pt, Pt)>) -> impl Iterator<Item = (raeume::Raum, f64)> {
+fn rooms_with_cut(doc: &Doc, loecher: Vec<(Pt, Pt)>) -> impl Iterator<Item = (raeume::Raum, f64)> {
     raeume::erkennen(doc).into_iter().map(move |r| {
-        let cut = hole
-            .map_or(0., |rect| room_cut(&r.punkte, rect))
+        let cut = loecher
+            .iter()
+            .map(|rect| room_cut(&r.punkte, *rect))
+            .sum::<f64>()
             .min(r.flaeche);
         (r, cut)
     })
@@ -119,11 +121,11 @@ fn room_rows(
     m: &Meta,
     level: &str,
     doc: &Doc,
-    hole: Option<(Pt, Pt)>,
+    loecher: Vec<(Pt, Pt)>,
     book: &Book,
     ix: usize,
 ) {
-    let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, hole).unzip();
+    let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, loecher).unzip();
     // BIM-11: Über Lufträumen und Rücksprüngen zählt die Fläche nicht.
     let cuts: Vec<f64> = rooms.iter().zip(cuts).map(|(r, c)| (c + book.teilebenen.abzug(ix, &r.punkte)).min(r.flaeche)).collect();
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
@@ -201,28 +203,23 @@ fn plate_row(
     level: &str,
     code: String,
     plate: &Plate,
-    hole: Option<(Pt, Pt)>,
+    loecher: &[(Pt, Pt)],
     luft: f64,
 ) {
-    let (geometry, cut) = if let Some((lo, hi)) = hole {
-        let d = hi - lo;
-        (
-            format!(
-                "{} {}",
-                m.t("Loch", "Foro", "Void", "Trémie"),
-                dimensions(m, d.x, d.y)
-            ),
-            d.x * d.y,
-        )
-    } else {
-        (
-            format!(
-                "{} {}",
-                m.t("U", "P", "P", "P"),
-                metres(m, perimeter(&plate.outline))
-            ),
-            0.,
-        )
+    let cut: f64 = loecher.iter().map(|(lo, hi)| (hi.x - lo.x) * (hi.y - lo.y)).sum();
+    let geometry = match loecher {
+        [] => format!(
+            "{} {}",
+            m.t("U", "P", "P", "P"),
+            metres(m, perimeter(&plate.outline))
+        ),
+        [(lo, hi)] => format!(
+            "{} {}",
+            m.t("Loch", "Foro", "Void", "Trémie"),
+            dimensions(m, hi.x - lo.x, hi.y - lo.y)
+        ),
+        // BIM-27: Die Einzelmaße stehen in der Tabelle „Treppen“.
+        _ => format!("{} {}", loecher.len(), m.t("Löcher", "fori", "voids", "trémies")),
     };
     quantity(
         table,
@@ -544,11 +541,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             let level = floor(book, m, index);
             // Nur die aktive Ebene liegt im übergebenen Dokument.
             let plan = h.doc(doc, index);
-            let hole = index
-                .checked_sub(1)
-                .and_then(|i| h.stair(i))
-                .map(|s| s.hole());
-            room_rows(&mut rooms, m, &level, plan, hole, book, index);
+            let loecher = h.loecher(index);
+            room_rows(&mut rooms, m, &level, plan, loecher.clone(), book, index);
             walls_and_openings(&mut quantities, &mut openings, m, &level, plan, book);
             dachwaende(&mut quantities, &mut openings, m, &level, plan, book);
             let id = format!(
@@ -571,7 +565,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
                 id
             };
             let luft = crate::teilgeschoss::platte::abzug(book, index, &f.plate.outline); // BIM-11
-            plate_row(&mut quantities, m, &level, id, &f.plate, hole, luft);
+            plate_row(&mut quantities, m, &level, id, &f.plate, &loecher, luft);
         }
         plate_row(
             &mut quantities,
@@ -921,8 +915,7 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
         }
         if let Some(house) = h {
             let plate = &house.levels[ix].plate;
-            let hole = ix.checked_sub(1).and_then(|i| house.stair(i)).map(|s| s.hole());
-            if let Some(layout) = crate::platte::boden::layout(house.doc(doc, ix), book, plate, hole) {
+            if let Some(layout) = crate::platte::boden::layout(house.doc(doc, ix), book, plate, &house.loecher(ix)) {
                 let area = layout.floor.area();
                 let raised = layout.raised.area();
                 let substrate = area + raised;
@@ -998,13 +991,7 @@ fn holzdecke(t: &mut Table, m: &Meta, level: &str, house: &crate::gebaeude::Hous
     use crate::platte::balken::Teil;
     let plate = &house.levels[ix].plate;
     let Some(h) = &plate.holz else { return };
-    let hole = ix
-        .checked_sub(1)
-        .and_then(|i| house.stair(i))
-        .map_or(0., |s| {
-            let (lo, hi) = s.hole();
-            (hi.x - lo.x) * (hi.y - lo.y)
-        });
+    let hole = house.cut_area(ix);
     let luft = crate::teilgeschoss::platte::abzug(book, ix, &plate.outline);
     let netto = (platte::flaeche(&plate.outline) - hole - luft).max(0.);
     let verlegung = h.verlegen(&plate.outline, &platte::balken::im_geschoss(house, book, ix));
@@ -1056,12 +1043,9 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
     let house = book.house.as_ref();
     for ix in 0..house.map_or(1, |h| h.levels.len()) {
         let plan = house.map_or(doc, |h| h.doc(doc, ix));
-        let hole = ix
-            .checked_sub(1)
-            .and_then(|i| house?.stair(i))
-            .map(|s| s.hole());
+        let loecher = house.map_or(vec![], |h| h.loecher(ix));
         if tab == 1 {
-            for (r, cut) in rooms_with_cut(plan, hole) {
+            for (r, cut) in rooms_with_cut(plan, loecher) {
                 rooms += 1;
                 room_area += r.flaeche - cut;
                 void_area += cut;
@@ -1094,7 +1078,7 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
         }
         if let (2, Some(h)) = (tab, house) {
             let plate = &h.levels[ix].plate;
-            let cut = hole.map_or(0., |(lo, hi)| (hi.x - lo.x) * (hi.y - lo.y));
+            let cut = h.cut_area(ix);
             let net = platte::flaeche(&plate.outline) - cut - crate::teilgeschoss::platte::abzug(book, ix, &plate.outline); // BIM-11
             slab_area += net;
             slab_volume += net * plate.slab;

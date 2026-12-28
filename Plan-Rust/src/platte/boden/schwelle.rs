@@ -434,7 +434,7 @@ fn hanghaus_bodenprofil_durchgehend() -> Result<(), String> {
     let verify = |d: &Doc, b: &Book, k: Profile| -> Result<(), String> {
         let h = b.house.as_ref().unwrap();
         let plan = h.doc(d, 1);
-        let l = layout(plan, b, &h.levels[1].plate, h.stair(0).map(|s| s.hole()))
+        let l = layout(plan, b, &h.levels[1].plate, &h.loecher(1))
             .ok_or("Zuschnitt fehlt.")?;
         let parts = belag::split(plan, b, 1, &l.floor).ok_or("Flächenaufteilung fehlt.")?;
         let field = parts

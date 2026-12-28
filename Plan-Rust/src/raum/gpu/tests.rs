@@ -53,11 +53,11 @@ fn gpu_covers_stairs_openings_and_decks_and_rejects_small_buffers() {
     assert_eq!(m.glass.len(), sc.panes.len());
     assert!(!m.glass.is_empty());
     assert!(sc.bricks.iter().any(|b| b.rise > 0.));
-    assert!(sc.decks.iter().any(|d| d.well.is_some()));
+    assert!(sc.decks.iter().any(|d| !d.wells.is_empty()));
     let mut count = 3 * sc.volumes.len();
     for d in &sc.decks {
         let luft: usize = d.luft.iter().map(|(ring, _)| ring.len()).sum();
-        let edges = d.outline.len() + if d.well.is_some() { 4 } else { 0 } + luft;
+        let edges = d.outline.len() + 4 * d.wells.len() + luft;
         let slab = d.holz.map_or(1, |b| b.iter().filter(|b| b.1 > b.0).count());
         let top = d.finish.as_ref().map_or(d.triangles.len(), |f| f.len());
         count += 3 * top + edges * 6 * (slab + usize::from(d.trim_top() > d.joint));

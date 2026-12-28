@@ -1,7 +1,7 @@
 //! Deckenöffnung und Kopfhöhe. Die Geschossplatte erhält die Öffnung wie
 //! bisher aus [`Stair::hole`]. Mehrschichtige Decken aus BIM-12 bekommen eine
 //! gleichnamige Öffnung ausschließlich über deren öffentlichen Auftrag.
-use super::Stair;
+use super::{Kennung, Stair};
 use crate::{
     detail::Book,
     gebaeude::House,
@@ -12,9 +12,15 @@ use crate::{
 /// Mindestmaß für die Kopfhöhe über der Stufenvorderkante.
 pub const KOPFHOEHE: f64 = 2.10;
 
-/// Name der Treppenöffnung in einer Decke.
-pub fn name(h: &House, lower: usize) -> String {
-    format!("Treppe {} → {}", h.name(lower), h.name(lower + 1))
+/// Name einer Treppe und ihrer Öffnung in einer Decke. BIM-27: Weitere
+/// Treppen desselben Geschosspaars tragen ihre laufende Nummer.
+pub fn name(h: &House, k: impl Into<Kennung>) -> String {
+    let k = k.into();
+    let paar = format!("{} → {}", h.name(k.lower), h.name(k.lower + 1));
+    match k.nr {
+        0 => format!("Treppe {paar}"),
+        n => format!("Treppe {} {paar}", n + 1),
+    }
 }
 
 fn innen(poly: &[Pt], q: Pt) -> bool {
@@ -51,7 +57,7 @@ pub fn unter_decke(s: &Stair, h: &House, d: &Decke) -> Option<f64> {
 }
 /// Wie [`unter_decke`], die Treppenöffnung der Decke ersetzt durch `loch`.
 fn unter_decke_mit(s: &Stair, h: &House, d: &Decke, loch: Option<(Pt, Pt)>) -> Option<f64> {
-    let titel = name(h, s.lower);
+    let titel = name(h, s);
     let ersatz = loch.map(rechteck);
     let rise = s.rise(h);
     let ffb = h.z(s.lower);
@@ -112,6 +118,7 @@ pub fn einpassen(s: &mut Stair, h: &House, decken: &Decken, ziel: f64) -> Result
 #[derive(Clone, Debug, PartialEq)]
 pub struct Befund {
     pub lower: usize,
+    pub nr: u32,
     pub kopfhoehe_mm: i64,
     /// Decken über dem Lauf ohne passende Treppenöffnung.
     pub ohne_oeffnung: Vec<u32>,
@@ -122,6 +129,9 @@ pub struct Befund {
     pub ziel: Option<String>,
 }
 impl Befund {
+    pub fn kennung(&self) -> Kennung {
+        Kennung { lower: self.lower, nr: self.nr }
+    }
     /// Mindestauftritt gewendelter Stufen nach DIN 18065 eingehalten.
     pub fn ziel_ok(&self) -> bool {
         self.ziel.is_none()
@@ -158,12 +168,13 @@ pub fn befunde(book: &Book) -> Vec<Befund> {
             let soll = rechteck(s.hole());
             Befund {
                 lower: s.lower,
+                nr: s.nr,
                 kopfhoehe_mm: (kopfhoehe(s, h, &book.decken) * 1000.).round() as i64,
                 ohne_oeffnung: decken_ueber(&book.decken, s)
                     .filter(|d| {
                         !d.oeffnungen
                             .iter()
-                            .any(|o| o.name == name(h, s.lower) && o.kontur == soll)
+                            .any(|o| o.name == name(h, *s) && o.kontur == soll)
                     })
                     .map(|d| d.id)
                     .collect(),
@@ -179,12 +190,12 @@ pub fn befunde(book: &Book) -> Vec<Befund> {
 pub fn nachfuehren(
     decken: &Decken,
     h: &House,
-    lower: usize,
+    k: Kennung,
     neu: Option<&Stair>,
 ) -> Result<Decken, String> {
-    let titel = name(h, lower);
+    let titel = name(h, k);
     let mut out = decken.clone();
-    let ids: Vec<u32> = out.auf_ebene(lower + 1).map(|d| d.id).collect();
+    let ids: Vec<u32> = out.auf_ebene(k.lower + 1).map(|d| d.id).collect();
     for id in ids {
         let d = out.get(id).ok_or("Decke fehlt.")?;
         let alt = d.oeffnungen.iter().find(|o| o.name == titel).map(|o| o.id);

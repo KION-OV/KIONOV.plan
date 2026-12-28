@@ -91,7 +91,7 @@ mod tests {
     fn areas(d: &Doc, b: &Book) -> BTreeMap<String, f64> {
         let h = b.house.as_ref().unwrap();
         let doc = h.doc(d, 1);
-        let l = layout(doc, b, &h.levels[1].plate, h.stair(0).map(|s| s.hole())).unwrap();
+        let l = layout(doc, b, &h.levels[1].plate, &h.loecher(1)).unwrap();
         let parts = split(doc, b, 1, &l.floor).unwrap();
         let result = parts
             .into_iter()

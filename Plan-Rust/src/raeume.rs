@@ -563,7 +563,7 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
 // Dieselbe geometrische Schnittfläche für Planblatt, Mengen- und Raumstempel.
 pub fn mit_oeffnung(doc: &Doc, h: Option<&crate::gebaeude::House>, ix: usize) -> Vec<Raum> {
     let mut rooms = erkennen(doc);
-    if let Some(s) = ix.checked_sub(1).and_then(|i| h?.stair(i)) {
+    for s in h.into_iter().flat_map(|h| h.treppen_in(ix)) {
         let (lo, hi) = s.hole();
         for r in &mut rooms {
             r.flaeche = (r.flaeche - crate::mengen::room_cut(&r.punkte, (lo, hi))).max(0.);

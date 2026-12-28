@@ -24,6 +24,10 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Stair {
     pub lower: usize,
+    /// BIM-27 · Nummer im Geschosspaar. 0 ist die erste Treppe und steht
+    /// nicht in der Datei.
+    #[serde(default, skip_serializing_if = "null")]
+    pub nr: u32,
     pub start: Pt,
     pub end: Pt,
     pub width: f64,
@@ -34,6 +38,53 @@ pub struct Stair {
     /// Treppen aus älteren Projekten.
     #[serde(default, skip_serializing_if = "Art::is_default")]
     pub art: Art,
+}
+pub(crate) fn null(n: &u32) -> bool {
+    *n == 0
+}
+/// BIM-27 · Größte Zahl der Treppen zwischen zwei Geschossen.
+pub const JE_PAAR: usize = 8;
+/// BIM-27 · Dauerhafte Kennung einer Treppe. Eine einfache Geschosszahl meint
+/// die erste Treppe ab diesem Geschoss.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Kennung {
+    pub lower: usize,
+    pub nr: u32,
+}
+impl From<usize> for Kennung {
+    fn from(lower: usize) -> Self {
+        Self { lower, nr: 0 }
+    }
+}
+impl From<&Stair> for Kennung {
+    fn from(s: &Stair) -> Self {
+        s.kennung()
+    }
+}
+impl Kennung {
+    /// Schlüssel für Dateien, IFC und Verweise. Die erste Treppe behält den
+    /// bisherigen Schlüssel ohne Nummer.
+    pub fn schluessel(self) -> String {
+        match self.nr {
+            0 => self.lower.to_string(),
+            n => format!("{}/{n}", self.lower),
+        }
+    }
+    /// Liest [`Self::schluessel`]. Eine ausgeschriebene Nummer 0 gilt nicht.
+    pub fn lesen(text: &str) -> Option<Self> {
+        let (lower, nr) = match text.split_once('/') {
+            None => (text, 0),
+            Some((l, n)) => (l, n.parse().ok().filter(|n| *n > 0)?),
+        };
+        Some(Self { lower: lower.parse().ok()?, nr })
+    }
+    /// Zusatz hinter einem Namen, leer bei der ersten Treppe.
+    pub fn zusatz(self) -> String {
+        match self.nr {
+            0 => String::new(),
+            n => format!(" · Treppe {}", n + 1),
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Log {
@@ -53,6 +104,11 @@ pub fn rect(a: Pt, b: Pt) -> (Pt, Pt) {
 }
 fn overlap((a, b): (Pt, Pt), (x, y): (Pt, Pt)) -> bool {
     a.x < y.x && a.y < y.y && b.x > x.x && b.y > x.y
+}
+/// Überlappung oder Berührung. Benachbarte Plattenöffnungen brauchen einen Steg.
+fn beruehrt((a, b): (Pt, Pt), (x, y): (Pt, Pt)) -> bool {
+    const STEG: f64 = 0.01;
+    a.x < y.x + STEG && a.y < y.y + STEG && b.x > x.x - STEG && b.y > x.y - STEG
 }
 pub(crate) fn hits(i: &Item, (lo, hi): (Pt, Pt)) -> bool {
     // Trennachsen der achsparallelen Aussparung und der beliebig gedrehten Wand.
@@ -77,6 +133,7 @@ impl Stair {
     pub fn sample() -> Self {
         Self {
             lower: 0,
+            nr: 0,
             start: Pt::new(10.65, 7.10),
             end: Pt::new(10.65, 3.02),
             rises: 18,
@@ -85,6 +142,9 @@ impl Stair {
             margin: 0.04,
             art: Art::default(),
         }
+    }
+    pub fn kennung(&self) -> Kennung {
+        Kennung { lower: self.lower, nr: self.nr }
     }
     /// Gerade Treppe ohne Knick, wie vor BIM-16.
     pub fn gerade(&self) -> bool {
@@ -261,6 +321,21 @@ impl Stair {
         }
         true
     }
+    /// Überlagern sich zwei Läufe im Grundriss? Bei Wendungen zählt jede Stufe.
+    fn laeuft_durch(&self, other: &Stair) -> bool {
+        if !overlap(self.bounds(), other.bounds()) {
+            return false;
+        }
+        let flaechen = |s: &Stair| -> Vec<(Pt, Pt)> {
+            if s.gerade() {
+                vec![s.bounds()]
+            } else {
+                s.stufen().iter().map(Stufe::rahmen).collect()
+            }
+        };
+        let b = flaechen(other);
+        flaechen(self).iter().any(|a| b.iter().any(|b| overlap(*a, *b)))
+    }
     pub fn hole(&self) -> (Pt, Pt) {
         if self.gerade() {
             let s = self.perp() * (self.width / 2. + self.margin);
@@ -378,28 +453,70 @@ impl Stair {
     }
 }
 impl House {
+    /// Erste Treppe ab `lower`. Nur für Tests mit einer Treppe. Im Programm
+    /// gelten [`Self::laeufe`], [`Self::treppen_in`] und [`Self::treppe`].
+    #[cfg(test)]
     pub fn stair(&self, lower: usize) -> Option<&Stair> {
-        self.stairs.iter().find(|s| s.lower == lower)
+        self.laeufe(lower).next()
+    }
+    /// BIM-27 · Alle Treppen, die auf Geschoss `lower` beginnen.
+    pub fn laeufe(&self, lower: usize) -> impl Iterator<Item = &Stair> + '_ {
+        self.stairs.iter().filter(move |s| s.lower == lower)
+    }
+    /// BIM-27 · Alle Treppen, die durch die Platte von Geschoss `ix` führen.
+    pub fn treppen_in(&self, ix: usize) -> impl Iterator<Item = &Stair> + '_ {
+        self.stairs.iter().filter(move |s| s.lower.checked_add(1) == Some(ix))
+    }
+    /// BIM-27 · Treppenöffnungen der Platte von Geschoss `ix`.
+    pub fn loecher(&self, ix: usize) -> Vec<(Pt, Pt)> {
+        self.treppen_in(ix).map(Stair::hole).collect()
+    }
+    /// BIM-27 · Genau eine Treppe.
+    pub fn treppe(&self, k: impl Into<Kennung>) -> Option<&Stair> {
+        let k = k.into();
+        self.stairs.iter().find(|s| s.kennung() == k)
+    }
+    /// BIM-27 · Kleinste freie Nummer für eine weitere Treppe ab `lower`.
+    pub fn freie_nr(&self, lower: usize) -> u32 {
+        (0..)
+            .find(|&nr| self.treppe(Kennung { lower, nr }).is_none())
+            .unwrap_or(u32::MAX)
     }
     pub fn cut_area(&self, ix: usize) -> f64 {
-        ix.checked_sub(1)
-            .and_then(|j| self.stair(j))
-            .map_or(0., Stair::area)
+        self.treppen_in(ix).map(Stair::area).sum()
     }
     pub fn net_m3(&self, ix: usize) -> f64 {
         let p = &self.levels[ix].plate;
         p.volume() - p.slab * self.cut_area(ix)
     }
     pub fn check_stairs(&self, d: &Doc) -> Result<(), String> {
-        if self.stairs.len() >= self.levels.len() || self.stair_log.len() > 100 {
+        let paare = self.levels.len().saturating_sub(1);
+        if self.stairs.len() > paare * JE_PAAR || self.stair_log.len() > 100 {
             return Err("Zu viele Treppen oder Änderungen.".into());
         }
         for (ix, s) in self.stairs.iter().enumerate() {
             s.check(self, d)?;
-            if self.stairs[..ix].iter().any(|a| a.lower == s.lower) {
-                return Err("Nur ein Lauf je Geschosspaar möglich.".into());
+            for a in self.stairs[..ix].iter().filter(|a| a.lower == s.lower) {
+                if a.nr == s.nr {
+                    return Err("Zwei Treppen haben dieselbe Kennung.".into());
+                }
+                if a.laeuft_durch(s) {
+                    return Err(format!(
+                        "Zwei Treppenläufe ab {} überlagern sich.",
+                        self.name(s.lower)
+                    ));
+                }
+                if beruehrt(a.hole(), s.hole()) {
+                    return Err(format!(
+                        "Zwei Treppenöffnungen im {} brauchen Abstand zueinander.",
+                        self.name(s.lower + 1)
+                    ));
+                }
             }
-            if let Some(below) = s.lower.checked_sub(1).and_then(|k| self.stair(k)) {
+            if self.laeufe(s.lower).count() > JE_PAAR {
+                return Err(format!("Höchstens {JE_PAAR} Treppen je Geschosspaar anlegen."));
+            }
+            for below in self.treppen_in(s.lower) {
                 if overlap(below.hole(), s.bounds()) && !s.above(below,self) {
                     return Err("Der Treppenlauf überlagert die darunterliegende Öffnung.".into());
                 }
@@ -407,11 +524,14 @@ impl House {
         }
         Ok(())
     }
-    pub fn set_stair(&mut self, lower: usize, new: Option<Stair>) {
-        self.stairs.retain(|s| s.lower != lower);
+    /// Ersetzt oder entfernt genau eine Treppe. Die Reihenfolge nach Geschoss
+    /// und Nummer bleibt erhalten.
+    pub fn set_stair(&mut self, k: impl Into<Kennung>, new: Option<Stair>) {
+        let k = k.into();
+        self.stairs.retain(|s| s.kennung() != k);
         if let Some(s) = new {
             self.stairs.push(s);
-            self.stairs.sort_by_key(|s| s.lower)
+            self.stairs.sort_by_key(Stair::kennung)
         }
     }
 }

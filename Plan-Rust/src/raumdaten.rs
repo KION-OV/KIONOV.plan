@@ -463,16 +463,12 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
             }
             continue;
         };
-        // Geometrie, Kennungen, Treppenloch und zugeordnete Datensätze
+        // Geometrie, Kennungen, Treppenlöcher und zugeordnete Datensätze
         // gehören zusammen. Ein identischer Grundriss allein genügt nicht.
-        let hole = |book: &Book| {
-            ix.checked_sub(1)
-                .and_then(|i| book.house.as_ref()?.stair(i))
-                .map(|s| s.hole())
-        };
+        let loecher = |book: &Book| book.house.as_ref().map_or(vec![], |h| h.loecher(ix));
         let linked = |r: &&Record| r.ix == ix && r.state == Status::Linked;
         if before == Some(now)
-            && hole(base) == hole(b)
+            && loecher(base) == loecher(b)
             && base
                 .rooms
                 .records
@@ -1029,15 +1025,9 @@ fn preview(ui: &mut Ui, doc: &Doc, b: &Book, place: &Place, height: f32) {
     let map = |q| o + xy(q) * scale;
     crate::planbild::draw(&p, &layout, o, scale, None, &[], None);
     let ring = &place.room.punkte;
-    let hole = place
-        .ix
-        .checked_sub(1)
-        .and_then(|i| b.house.as_ref()?.stair(i))
-        .map(|s| s.hole());
-    let triangles = match hole.filter(|&(lo, hi)| platte::loch_ok(ring, lo, hi).is_ok()) {
-        Some((lo, hi)) => platte::mit_loch(ring, lo, hi),
-        None => platte::dreiecke(ring),
-    };
+    let mut loecher = b.house.as_ref().map_or(vec![], |h| h.loecher(place.ix));
+    loecher.retain(|&(lo, hi)| platte::loch_ok(ring, lo, hi).is_ok());
+    let triangles = platte::mit_loechern(ring, &loecher);
     for t in triangles {
         p.add(Shape::convex_polygon(
             t.map(map).to_vec(),

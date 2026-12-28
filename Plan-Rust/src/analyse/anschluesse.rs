@@ -29,7 +29,7 @@ impl Model {
                     slab: l.plate.depth(),
                     outline: ring(&l.plate.outline),
                 });
-                if let Some(t) = h.stair(i) {
+                for t in h.laeufe(i) {
                     let (a, b) = t.hole();
                     s.voids.entry(i + 1).or_default().push(vec![
                         xy(a),

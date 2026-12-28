@@ -91,10 +91,10 @@ fn visible_stairs(
         })
     })
 }
-fn stair_hit(book: &crate::detail::Book, pos: Pt) -> Option<usize> {
+fn stair_hit(book: &crate::detail::Book, pos: Pt) -> Option<crate::treppe::Kennung> {
     visible_stairs(book).find_map(|(s, upper)| {
         let (lo, hi) = if upper { s.hole() } else { s.bounds() };
-        (pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y).then_some(s.lower)
+        (pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y).then_some(s.kennung())
     })
 }
 fn paper(p: &Painter, r: Rect, o: Pos2, s: f32, grid: f64) {
@@ -884,8 +884,8 @@ impl Plan {
             if self.tool == Tool::Select && self.drag.is_none() {
                 let ziel = if let Some(id) = hit {
                     Ziel::Bauteil(id)
-                } else if let Some(ix) = stair_hit(&self.book, raw) {
-                    Ziel::Treppe(ix)
+                } else if let Some(k) = stair_hit(&self.book, raw) {
+                    Ziel::Treppe(k)
                 } else if let Some(t) = self.tragwerk_bei(raw) {
                     Ziel::Tragwerk(t)
                 } else if let Some(ix) = self.dacheinbau_bei(raw, 8. / self.scale as f64) {
@@ -1112,8 +1112,8 @@ impl Plan {
         }
         if idle && !placing {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
-                if let Some(lower) = stair {
-                    self.pick_model_stair(lower);
+                if let Some(k) = stair {
+                    self.pick_model_stair(k);
                     return;
                 }
             }
@@ -1122,8 +1122,8 @@ impl Plan {
                 && !grouped
                 && !ui.input(|i| i.modifiers.shift)
             {
-                if let Some(lower) = stair {
-                    self.pick_model_stair(lower);
+                if let Some(k) = stair {
+                    self.pick_model_stair(k);
                     return;
                 }
                 if let Some(id) = hit.filter(|&id| crate::detail::Basis::read(doc, id).is_some()) {

@@ -50,11 +50,10 @@ impl Datum {
     fn holes(&self, b: &Book) -> Vec<[Pt; 4]> {
         let rect = |a: Pt, d: Pt| [a, Pt::new(d.x, a.y), d, Pt::new(a.x, d.y)];
         match &self.key {
-            Base::Floor { .. } => self
-                .level
-                .checked_sub(1)
-                .and_then(|i| b.house.as_ref()?.stair(i))
-                .map(|s| s.hole())
+            Base::Floor { .. } => b
+                .house
+                .as_ref()
+                .map_or(vec![], |h| h.loecher(self.level))
                 .into_iter()
                 .map(|(a, d)| rect(a, d))
                 .collect(),
@@ -71,11 +70,8 @@ impl Datum {
     fn triangles(&self, b: &Book) -> R<Vec<[Pt; 3]>> {
         Ok(match &self.key {
             Base::Floor { .. } => {
-                if let Some([a, _, d, _]) = self.holes(b).first().copied() {
-                    platte::mit_loch(&self.perimeter, a, d)
-                } else {
-                    platte::dreiecke(&self.perimeter)
-                }
+                let loecher: Vec<_> = self.holes(b).into_iter().map(|[a, _, d, _]| (a, d)).collect();
+                platte::mit_loechern(&self.perimeter, &loecher)
             }
             Base::Body { key } => b
                 .volumes
@@ -154,17 +150,13 @@ impl Base {
                     .as_ref()
                     .ok_or("Die Geschossplatte der Gründung fehlt.")?;
                 let p = &h.levels[i].plate;
-                let hole = i.checked_sub(1).and_then(|n| h.stair(n)).map_or(0., |s| {
-                    let (u, v) = s.hole();
-                    (v.x - u.x) * (v.y - u.y)
-                });
                 (
                     i,
                     format!("{} · Rohplatte", b.level_name(i)),
                     h.z(i) - p.depth(),
                     p.outline.clone(),
                     p.slab,
-                    platte::flaeche(&p.outline) - hole,
+                    platte::flaeche(&p.outline) - h.cut_area(i),
                 )
             }
             Self::Body { key } => {

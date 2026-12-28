@@ -24,7 +24,7 @@ pub(super) struct Level {
 
 struct Source {
     plate: Plate,
-    hole: Option<(Pt, Pt)>,
+    loecher: Vec<(Pt, Pt)>,
     walls: Vec<(Option<Spec>, Option<Foot>)>,
     windows: Vec<Option<Spec>>,
 }
@@ -49,11 +49,7 @@ impl Level {
     fn sync(&mut self, doc: &Doc, book: &Book, house: &House, i: usize) {
         self.sync_rooms(doc);
         let plate = &house.levels[i].plate;
-        let hole = house
-            .stairs
-            .iter()
-            .find(|s| s.lower + 1 == i)
-            .map(|s| s.hole());
+        let loecher = house.loecher(i);
         let wall_specs = self
             .elements
             .walls
@@ -67,7 +63,7 @@ impl Level {
         // Die Flügelteilung betrifft nur den Fensterrahmen, keine Bodenfläche.
         if self.source.as_ref().is_some_and(|s| {
             &s.plate == plate
-                && s.hole == hole
+                && s.loecher == loecher
                 && s.walls
                     .iter()
                     .map(|(spec, foot)| (spec.as_ref(), *foot))
@@ -78,7 +74,7 @@ impl Level {
         }
         self.source = Some(Source {
             plate: plate.clone(),
-            hole,
+            loecher,
             walls: wall_specs
                 .map(|(spec, foot)| (spec.cloned(), foot))
                 .collect(),

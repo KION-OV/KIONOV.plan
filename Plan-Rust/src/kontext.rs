@@ -9,7 +9,7 @@ pub(crate) enum Ziel {
     Warten,
     Bauteil(u32),
     Auswahl,
-    Treppe(usize),
+    Treppe(crate::treppe::Kennung),
     /// Mehrschichtige Decke (BIM-12).
     Decke(u32),
     /// Text oder Beschriftung (CAD-14).
@@ -129,17 +129,21 @@ impl Plan {
                 None => ui.close_menu(),
             },
             Ziel::Auswahl => self.kontext_auswahl(ui),
-            Ziel::Treppe(ix) => {
-                kopf(ui, "Treppe".into());
+            Ziel::Treppe(k) => {
+                kopf(ui, format!("Treppe{}", k.zusatz()));
                 if punkt(ui, "Treppe bearbeiten", "G") {
-                    self.pick_model_stair(ix)
+                    self.pick_model_stair(k)
+                }
+                // BIM-27: weiteres Treppenhaus im selben Geschosspaar.
+                if punkt(ui, "Weitere Treppe zeichnen", "") {
+                    self.treppe_starten()
                 }
                 if punkt(ui, "L- oder U-Treppe …", "") {
                     self.open_turns()
                 }
                 // BIM-16: Form, Breite, Laufrichtung, Geländer, Typ, Öffnung.
                 ui.separator();
-                self.treppe_kontext(ui, ix);
+                self.treppe_kontext(ui, k);
             }
             Ziel::Decke(id) => {
                 self.kontext_decke(ui, id, m.punkt);

@@ -328,7 +328,7 @@ impl Raumhuelle {
     /// Nennt, was die Flächen eines Raums nicht enthalten. Das Ergebnis bleibt
     /// nutzbar, die Lücke ist aber sichtbar.
     fn grenzen(&mut self, m: &Model, book: &Book) {
-        let loch = |i: usize| Some(book.house.as_ref()?.stair(i)?.hole());
+        let loecher = |i: usize| book.house.as_ref().map_or(vec![], |h| h.loecher(i));
         for (i, z) in self.zonen.iter_mut().enumerate() {
             let verdeckt: f64 = m
                 .horizontal
@@ -343,10 +343,9 @@ impl Raumhuelle {
                     "{menge} m² Decke oder Boden liegen an Wänden der Nachbarebene und fehlen in der Hülle."
                 ));
             }
-            let treppe = [z.ix.checked_sub(1), Some(z.ix)]
+            let treppe = [z.ix, z.ix + 1]
                 .into_iter()
-                .flatten()
-                .filter_map(loch)
+                .flat_map(loecher)
                 .any(|l| room_cut(&z.kontur, l) > KLEIN);
             if treppe {
                 z.hinweise.push(

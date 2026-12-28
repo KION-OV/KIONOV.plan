@@ -17,7 +17,7 @@ pub(super) struct Map {
     pub bottom: f32,
     pub clear: f32,
     pub plate: Vec<Pt>,
-    pub hole: Option<(Pt, Pt)>,
+    pub holes: Vec<(Pt, Pt)>,
     pub walls: Vec<Wall>,
     pub windows: Vec<(Pt, Pt, f32)>,
     pub lo: Pt,
@@ -46,25 +46,20 @@ impl Map {
     pub fn from(src: &Source, idx: usize) -> Self {
         let origin = src.origin();
         let data = src.book.house.as_ref();
-        let (doc, plate, bottom, clear, hole) =
+        let (doc, plate, bottom, clear, holes) =
             if let Some(h) = data.filter(|h| idx < h.levels.len()) {
                 let level = &h.levels[idx];
-                let hole = h
-                    .stairs
-                    .iter()
-                    .find(|s| s.lower.checked_add(1) == Some(idx))
-                    .map(|s| s.hole());
                 (
                     h.doc(&src.doc, idx),
                     level.plate.outline.clone(),
                     h.z(idx) as f32,
                     level.clear as f32,
-                    hole,
+                    h.loecher(idx),
                 )
             } else {
-                (&src.doc, Vec::new(), 0., 80., None)
+                (&src.doc, Vec::new(), 0., 80., Vec::new())
             };
-        Self::make(doc, idx, origin, plate, bottom, clear, hole)
+        Self::make(doc, idx, origin, plate, bottom, clear, holes)
     }
     pub fn index(src: &Source, c: &Camera, scope: Scope) -> usize {
         let Some(h) = &src.book.house else { return 0 };
@@ -85,7 +80,7 @@ impl Map {
         plate: Vec<Pt>,
         bottom: f32,
         clear: f32,
-        hole: Option<(Pt, Pt)>,
+        holes: Vec<(Pt, Pt)>,
     ) -> Self {
         let mut walls = Vec::new();
         let mut windows = Vec::new();
@@ -133,7 +128,7 @@ impl Map {
             bottom,
             clear,
             plate,
-            hole,
+            holes,
             walls,
             windows,
             lo: lo - extra,
@@ -159,8 +154,9 @@ impl Map {
             return Err("Standpunkt außerhalb der Übersicht.".into());
         }
         if self
-            .hole
-            .is_some_and(|(lo, hi)| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y)
+            .holes
+            .iter()
+            .any(|(lo, hi)| p.x > lo.x && p.x < hi.x && p.y > lo.y && p.y < hi.y)
         {
             return Err("Hier liegt die Aussparung der Treppe.".into());
         }
