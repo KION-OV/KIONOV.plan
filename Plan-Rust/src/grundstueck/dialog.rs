@@ -8,11 +8,25 @@ use eframe::egui::*;
 use std::io::Read;
 use std::path::Path;
 
+mod auflagen; // LAND-04
+mod flurstuecke; // LAND-03
+mod umgebung; // LAND-03
+
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Werkzeug {
     #[default]
     Waehlen,
     Kontrolle,
+    /// Punkte für Teilungslinie, Objekt oder Verlauf einer Auflage.
+    Zeichnen,
+}
+#[derive(Clone, Copy, PartialEq, Default)]
+enum Reiter {
+    #[default]
+    Kataster,
+    Flurstuecke,
+    Umgebung,
+    Baufenster,
 }
 
 #[derive(Default)]
@@ -45,6 +59,10 @@ pub(crate) struct Ansicht {
     versatz: Vec2,
     protokoll: Vec<String>,
     fehler: String,
+    reiter: Reiter,
+    flur: flurstuecke::Eingabe,
+    umfeld: umgebung::Eingabe,
+    bau: auflagen::Eingabe,
 }
 
 pub(crate) enum Ende {
@@ -90,6 +108,45 @@ impl Ansicht {
             zoom: 1.,
             ..Self::default()
         }
+    }
+    /// LAND-03, LAND-04 · Zustände für die Fensterprobe auf dem erfundenen
+    /// Prüffall.
+    pub(crate) fn probe(p: &Plan, ix: usize) -> Self {
+        let mut a = Self::neu(p);
+        match ix {
+            0 => a.reiter = Reiter::Flurstuecke,
+            1 | 2 => {
+                a.reiter = Reiter::Flurstuecke;
+                a.schritt(beispiel::verbinden());
+                if ix == 2 {
+                    a.schritt(beispiel::teilen());
+                }
+            }
+            3 => a.reiter = Reiter::Umgebung,
+            4 => a.hauslage_zeigen(beispiel::LAGE_B, false),
+            _ => a.hauslage_zeigen(beispiel::LAGE_B, true),
+        }
+        a
+    }
+    #[cfg(test)]
+    pub(crate) fn meldung(&self) -> &str {
+        &self.fehler
+    }
+    fn zeichnen_zeile(&mut self, ui: &mut Ui, was: &str) {
+        ui.horizontal(|ui| {
+            if ui.selectable_label(self.werkzeug == Werkzeug::Zeichnen, format!("{was} zeichnen")).on_hover_text("Punkte in der Karte anklicken. Grenzpunkte werden gefangen.").clicked() {
+                self.werkzeug = if self.werkzeug == Werkzeug::Zeichnen { Werkzeug::Waehlen } else { Werkzeug::Zeichnen };
+                self.punkte.clear();
+            }
+            ui.label(txt(format!("{} Punkte", self.punkte.len())));
+            if ui.add_enabled(!self.punkte.is_empty(), Button::new("Letzten entfernen").small()).clicked() {
+                self.punkte.pop();
+            }
+        });
+    }
+    fn zeichnen_beenden(&mut self) {
+        self.punkte.clear();
+        self.werkzeug = Werkzeug::Waehlen;
     }
     pub(crate) fn offen_geaendert(&self) -> bool {
         self.entwurf.as_ref() != self.basis.as_deref()
@@ -363,6 +420,9 @@ impl Ansicht {
         let w = crate::bereich::breite(c, 620.);
         let h = crate::bereich::hoehe(c, id, 300., 320.);
         let umrisse = p.gebaeude_umrisse();
+        if self.reiter == Reiter::Baufenster {
+            self.auflagen_rechnen(p);
+        }
         let meldungen = self.entwurf.as_ref().map(|g| g.pruefen(&umrisse, p.book.coordinates.as_ref())).unwrap_or_default();
         let mut schliessen = false;
         let mut uebernehmen = false;
@@ -372,7 +432,18 @@ impl Ansicht {
             ui.set_width(w);
             ui.horizontal(|ui| {
                 ui.label(crate::bereich::titel(c, "Grundstück").color(NAVY));
-                ui.label(bold("Kataster und Kontext", 16.).color(SUB));
+                let vorher = self.reiter;
+                for (r, t) in [
+                    (Reiter::Kataster, "Kataster und Kontext"),
+                    (Reiter::Flurstuecke, "Flurstücke"),
+                    (Reiter::Umgebung, "Umgebung"),
+                    (Reiter::Baufenster, "Baufenster"),
+                ] {
+                    ui.selectable_value(&mut self.reiter, r, t);
+                }
+                if vorher != self.reiter {
+                    self.zeichnen_beenden();
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     schliessen = crate::bedienung::key(ui, 30., 29., "close", "", false, false).clicked();
                 });
@@ -380,11 +451,22 @@ impl Ansicht {
             ui.separator();
             self.werkzeugleiste(ui, plan);
             ui.horizontal_top(|ui| {
-                ui.allocate_ui_with_layout(vec2(w - 366., h), Layout::top_down(Align::Min), |ui| self.karte_zeichnen(ui, h, &umrisse, &meldungen));
+                ui.allocate_ui_with_layout(vec2(w - 366., h), Layout::top_down(Align::Min), |ui| {
+                    if self.reiter == Reiter::Baufenster && self.bau.im_schnitt {
+                        self.schnitt_zeichnen(ui, h);
+                    } else {
+                        self.karte_zeichnen(ui, h, &umrisse, &meldungen);
+                    }
+                });
                 ui.allocate_ui_with_layout(vec2(354., h), Layout::top_down(Align::Min), |ui| {
                     ScrollArea::vertical().id_salt("grundstueck.seite").max_height(h).auto_shrink([false, false]).show(ui, |ui| {
                         ui.set_width(333.);
-                        self.seitenleiste(ui, plan);
+                        match self.reiter {
+                            Reiter::Kataster => self.seitenleiste(ui, plan),
+                            Reiter::Flurstuecke => self.flurstuecke_seite(ui),
+                            Reiter::Umgebung => self.umgebung_seite(ui),
+                            Reiter::Baufenster => self.auflagen_seite(ui, plan),
+                        }
                     });
                 });
             });
@@ -413,6 +495,18 @@ impl Ansicht {
                 });
             });
         });
+        if let Some([lage, person, rolle]) = self.bau.freigeben.take() {
+            match p.auflagen_freigeben(&lage, &person, &rolle, &crate::ausgabe::calendar()) {
+                Ok(t) => {
+                    // Der gespeicherte Stand ist jetzt die neue Grundlage.
+                    self.basis = p.book.site.grundstueck.clone();
+                    self.entwurf = self.basis.as_deref().cloned();
+                    self.protokoll.push(t);
+                    self.fehler.clear();
+                }
+                Err(e) => self.fehler = e,
+            }
+        }
         if verwerfen {
             return Ende::Schliessen;
         }
@@ -447,6 +541,7 @@ impl Ansicht {
             .iter()
             .flat_map(|k| k.flurstuecke.iter().flat_map(|f| f.aussen.iter().copied()))
             .chain(g.kontext.iter().flat_map(|c| c.linien.iter().flat_map(|l| l.punkte.iter().copied())))
+            .chain(g.ebenen.iter().flat_map(|e| e.objekte.iter().flat_map(|o| o.punkte.iter().copied())))
             .collect();
         let Some(mut rahmen) = alle.first().map(|&p| [p, p]) else { return };
         // Bei Kataster zählt der amtliche Bestand. Kontext darf größer sein.
@@ -462,7 +557,7 @@ impl Ansicht {
                 self.zoom = (self.zoom * (1. + s * 0.002)).clamp(0.05, 200.);
             }
         }
-        if res.dragged() && self.werkzeug == Werkzeug::Waehlen {
+        if res.dragged() && self.werkzeug != Werkzeug::Kontrolle {
             self.versatz += res.drag_delta();
         }
         let massstab = (r.width().min(r.height()) - 60.) / ausdehnung * self.zoom;
@@ -480,6 +575,9 @@ impl Ansicht {
                 painter.extend(Shape::dashed_line(&pts, Stroke::new(1.2_f32, kontext_farbe.gamma_multiply(0.8)), 6., 4.));
             }
         }
+        umgebung::ebenen_zeichnen(&painter, &g, &bild);
+        // Aktueller Stand mit Entwürfen. Ohne Entwurf ist es das Kataster.
+        let stand = g.parzellen().unwrap_or_default();
         // Amtliche Flurstücke
         if let Some(k) = &g.kataster {
             for f in &k.flurstuecke {
@@ -488,10 +586,18 @@ impl Ansicht {
                 for ring in std::iter::once(&f.aussen).chain(f.innen.iter()) {
                     painter.add(Shape::closed_line(ring.iter().map(|&p| bild(p)).collect(), Stroke::new(if an { 2.0_f32 } else { 1.2 }, if an { TEAL } else { INK })));
                 }
-                let m = pruefung::mitte(f.aussen.iter());
-                let m = if innen_punkt(m, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(m, h)) { m } else { f.aussen[0] };
-                painter.text(bild(m), Align2::CENTER_CENTER, &f.kennung, sem(11.), if an { TEAL } else { SUB });
             }
+        }
+        self.entwurf_zeichnen(&painter, &g, &stand, &bild);
+        for p in &stand {
+            let f = &p.flurstueck;
+            let m = pruefung::mitte(f.aussen.iter());
+            let m = if innen_punkt(m, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(m, h)) { m } else { f.aussen[0] };
+            let farbe = if p.entwurf { WARNUNG } else if g.auswahl.contains(&f.kennung) { TEAL } else { SUB };
+            painter.text(bild(m), Align2::CENTER_CENTER, if p.entwurf { format!("{}\nEntwurf", f.kennung) } else { f.kennung.clone() }, sem(11.), farbe);
+        }
+        if self.reiter == Reiter::Baufenster {
+            self.auflagen_zeichnen(&painter, &g, &bild);
         }
         // Gebäude
         let ueber = meldungen.iter().any(|m| m.stufe == Stufe::Fehler && m.thema == Thema::Grenze);
@@ -514,6 +620,9 @@ impl Ansicht {
         }
         for &p in &self.punkte {
             painter.circle_filled(bild(p), 5., TEAL);
+        }
+        if self.werkzeug == Werkzeug::Zeichnen {
+            painter.add(Shape::line(self.punkte.iter().map(|&p| bild(p)).collect(), Stroke::new(2_f32, TEAL)));
         }
         // Nordpfeil (Gitternord) und Maßstabsbalken
         let n = r.right_top() + vec2(-26., 18.);
@@ -540,22 +649,30 @@ impl Ansicht {
                         Some(_) => self.punkte = vec![],
                         None => self.fehler = "Dort liegt kein amtlicher Grenzpunkt.".into(),
                     },
+                    Werkzeug::Zeichnen => {
+                        // Grenzpunkte innerhalb von 10 Pixeln fangen.
+                        let fang = stand
+                            .iter()
+                            .flat_map(|p| p.flurstueck.punkte())
+                            .copied()
+                            .filter(|&p| bild(p).distance(q) < 10.)
+                            .min_by(|&a, &b| bild(a).distance(q).total_cmp(&bild(b).distance(q)));
+                        self.punkte.push(fang.unwrap_or(w));
+                    }
                     Werkzeug::Waehlen => {
-                        if let Some(k) = &g.kataster {
-                            let treffer = k
-                                .flurstuecke
-                                .iter()
-                                .filter(|f| innen_punkt(w, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(w, h)))
-                                .min_by(|a, b| a.flaeche().total_cmp(&b.flaeche()));
-                            if let Some(f) = treffer {
-                                let mut a = g.auswahl.clone();
-                                if a.contains(&f.kennung) {
-                                    a.retain(|x| x != &f.kennung);
-                                } else {
-                                    a.push(f.kennung.clone());
-                                }
-                                self.schritt(Schritt::Waehlen(a));
+                        let treffer = stand
+                            .iter()
+                            .map(|p| &p.flurstueck)
+                            .filter(|f| innen_punkt(w, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(w, h)))
+                            .min_by(|a, b| a.flaeche().total_cmp(&b.flaeche()));
+                        if let Some(f) = treffer {
+                            let mut a = g.auswahl.clone();
+                            if a.contains(&f.kennung) {
+                                a.retain(|x| x != &f.kennung);
+                            } else {
+                                a.push(f.kennung.clone());
                             }
+                            self.schritt(Schritt::Waehlen(a));
                         }
                     }
                 }
