@@ -1,0 +1,7 @@
+Kennung;Schritt;Soll;Einheit;Aenderung;Rechnung
+K1;Wand 5 m;500;EUR;+500;5 * 100
+K2;Fenster 1,00 x 1,20 m;1100;EUR;+600;500 + 1.00 * 1.20 * 500
+K3;Fenster auf 2,00 m verbreitert;1700;EUR;+600;500 + 2.00 * 1.20 * 500
+K4;Ruecknahme;1100;EUR;-600;wie K2
+K5;Wiederholen;1700;EUR;+600;wie K3
+K6;Anderes Projekt mit Wand 3 m;300;EUR;keine;3 * 100

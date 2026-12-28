@@ -5,11 +5,21 @@
 //! Oberfläche. Ein Ergebnis gilt nur für den Modellstand, für den es entstand.
 #![allow(dead_code)]
 
+mod anzeige;
+pub(crate) mod dienst;
+mod einzelheiten;
 pub(crate) mod energie;
 pub(crate) mod kosten;
+pub(crate) mod leiste;
 pub(crate) mod mengenliste;
+pub(crate) mod messlauf;
+pub(crate) mod prueffach;
 pub(crate) mod raumluft;
+#[cfg(test)]
+mod tests;
 pub(crate) mod tragwerk;
+
+pub(crate) use leiste::Mitrechnung;
 
 use crate::{detail::Book, kern::Doc};
 use std::sync::{
