@@ -94,7 +94,7 @@ Die Tests liegen in [`src/halle/tests.rs`](../../src/halle/tests.rs), dazu [Bedi
 
 ## Prüfstand
 
-Die Tests sind geschrieben und noch nicht gelaufen. Sie laufen im gemeinsamen Prüflauf mit den übrigen Paketen.
+App und Tests übersetzen fehlerfrei. Die Tests sind noch nicht gelaufen. Sie laufen im gemeinsamen Prüflauf mit den übrigen Paketen.
 
 Die Fensterprobe enthält acht neue Bilder: Übersicht, Formular der Halle, Engstelle, Formular der Tiefgarage, Grundriss der Halle, Grundriss der Tiefgarage, Schnitt und 3D. Sie sind vorbereitet und noch nicht angesehen.
 
