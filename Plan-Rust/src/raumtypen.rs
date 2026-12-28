@@ -163,6 +163,13 @@ pub(crate) struct Ausbauteil {
     /// Teilnummern der bekleideten Wände. Leer bedeutet alle Raumwände.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     waende: Vec<u32>,
+    /// BIM-41: Höhe, Feldmaß und Revisionsöffnungen wie am Bauteil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hoehe: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    feld: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    revision: Vec<crate::ausbau::Revision>,
 }
 /// Raum in einem Geschosstyp. Er bleibt ein Vorkommen seines Raumtyps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

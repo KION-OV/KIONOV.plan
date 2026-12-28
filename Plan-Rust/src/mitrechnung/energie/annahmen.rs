@@ -30,6 +30,8 @@ pub(super) const UEBERGANG: Belegt = (0.13, "Bauteilbibliothek, Innenwände");
 pub(super) const FX_DACHRAUM: Belegt = (0.8, ABMINDERUNG);
 pub(super) const FX_UNBEHEIZT: Belegt = (0.5, ABMINDERUNG);
 pub(super) const FX_ERDREICH: Belegt = (0.6, ABMINDERUNG);
+/// BIM-40: Beheiztes Nachbarhaus. Heizlast und Analyse verlangen die Temperatur.
+pub(super) const FX_NACHBARHAUS: Belegt = (0., "Das beheizte Nachbarhaus gilt nur für den Überschlag als gleich warm, ohne Beleg");
 /// Bezug für die Abminderung, wenn das Bauteil keinen eigenen Raum nennt.
 pub(super) const INNEN: f64 = 20.;
 

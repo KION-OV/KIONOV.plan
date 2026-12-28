@@ -87,7 +87,7 @@ Das Tonnendach rechnet PLAN mit dem Kreis selbst. Handrechnung, Entscheidung und
 ### Übergabe
 
 - **Mengen:** Jede Dachfläche bleibt ein Dachkörper mit Kennung und Schichten, am Tonnendach steht eine Zeile je Traufe. Neu ist die Tabelle für Sparrenlage und Shedverglasung mit Kennung, Stück, Länge, Fläche, Baustoff und offenen Angaben.
-- **Tragwerk und Raumhülle** lesen weiter Dachkörper und Neigung, darüber kommen auch die neuen Flächen an. Einzelne Sparren sind dort noch nicht enthalten. Die [Shedverglasung](Shedverglasung.md) steht in der Raumhülle als Fenster.
+- **Tragwerk und Raumhülle** lesen weiter Dachkörper und Neigung, darüber kommen auch die neuen Flächen an. Einzelne Sparren stehen in den Tragangaben, siehe [Sparrenlage.md](Sparrenlage.md). Die [Shedverglasung](Shedverglasung.md) steht in der Raumhülle als Fenster.
 - **IFC:** Jede Dachfläche trägt den Typ des ganzen Dachs. Das Tonnendach ist ein einziges Bauteil. Die Shedverglasung ist je Glasfläche ein `IfcWindow`.
 
 | Dachform | `PredefinedType` |
@@ -128,5 +128,5 @@ Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf For
 
 - Die Tests zu diesem Paket sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen.
 - Dachkörper enden an First, Grat und Knick lotrecht wie bisher. Bei unterschiedlichen Neigungen ergibt das an der Unterseite einen kleinen Absatz.
-- Auswechslungen an Gauben und Dachfenstern sind von der Sparrenlage nicht abgezogen. Querschnitte bleiben offen.
+- Querschnitte der Sparren bleiben offen.
 - Die Raumhülle nimmt die Shedverglasung als Fenster auf, siehe [Shedverglasung.md](Shedverglasung.md). Rahmen und Sprossen sind offen.

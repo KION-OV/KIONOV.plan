@@ -97,7 +97,7 @@ fn auszug(p: &Plan) -> R<Value> {
 
 fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     let a = lesen(text)?;
-    let (d, oeffnungen, id, was) = a.anwenden(&p.doc, &p.book.oeffnungen, p.linked)?;
+    let (d, oeffnungen, id, was) = a.anwenden(&p.doc, &p.book, p.linked)?;
     let id = id.ok_or("Der Auftrag nennt keine Tür.")?;
     let mut book: Book = p.book.clone();
     book.oeffnungen = oeffnungen;

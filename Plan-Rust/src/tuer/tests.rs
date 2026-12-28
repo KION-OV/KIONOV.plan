@@ -6,7 +6,7 @@ use super::*;
 use crate::app::Plan;
 use crate::detail::Book;
 use crate::kern::{Doc, Pt};
-use crate::oeffnung::{Auftrag, Bezug};
+use crate::oeffnung::{Auftrag, Bezug, Seite};
 
 fn near(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-9, "{a} != {b}");

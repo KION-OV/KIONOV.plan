@@ -193,7 +193,7 @@ fn kuerzen(t: &str) -> String {
 
 impl Raumhuelle {
     pub fn lesen(doc: &Doc, book: &Book) -> Self {
-        Self::aus(&Model::from_plan(doc, book), book, &mut None)
+        Self::aus(&Model::from_plan(doc, book), (doc, book), &mut None)
     }
     /// LIVE-03: Lesart für den Überschlag beim Zeichnen. Offene Stellen, die
     /// dabei ständig vorkommen, sperren keinen Raum, sondern stehen einzeln in
@@ -201,7 +201,7 @@ impl Raumhuelle {
     pub fn ueberschlag(doc: &Doc, book: &Book) -> Ueberschlag {
         let m = Model::from_plan(doc, book);
         let mut vorlaeufig = Some(vec![]);
-        let huelle = Self::aus(&m, book, &mut vorlaeufig);
+        let huelle = Self::aus(&m, (doc, book), &mut vorlaeufig);
         let mut richtung = BTreeMap::new();
         for f in m.faces.iter().filter(|f| f.to.is_none()) {
             richtung.insert(wall(f.wall, true), f.plan_angle_deg);
@@ -237,7 +237,7 @@ impl Raumhuelle {
         }
     }
     /// `vorlaeufig` sammelt im Überschlag, was sonst den Raum sperrt.
-    fn aus(m: &Model, book: &Book, vorlaeufig: &mut Option<Vec<String>>) -> Self {
+    fn aus(m: &Model, (doc, book): (&Doc, &Book), vorlaeufig: &mut Option<Vec<String>>) -> Self {
         let inv = m.inventory();
         let erdgeschoss = book.house.as_ref().map_or(0, |h| h.datum.ground);
         let rand = &m.shell.boundary;

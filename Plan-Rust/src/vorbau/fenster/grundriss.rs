@@ -63,7 +63,9 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
             let plan = ohne_masse(&w.doc);
             crate::planbild::draw_layers(&p, &plan, &w.book, o, scale, None, &[], None);
         }
-        _ => crate::planbild::draw_layers(&p, &bild.plan, u.book, o, scale, None, &[], None),
+        _ => {
+            crate::planbild::draw_layers(&p, &bild.plan, u.book, o, scale, None, &[], None);
+        }
     }
     let gewaehlt = match (&*formular, &*auswahl) {
         (Some(f), _) => Some(f.id()),

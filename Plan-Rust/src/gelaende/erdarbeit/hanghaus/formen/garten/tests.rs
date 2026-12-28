@@ -461,7 +461,7 @@ fn garten_baum_der_umgebung_zaehlt_nur_einmal() {
     };
     let mut site = Fall::mit_zugang().s.site;
     site.grundstueck = Some(Box::new(Grundstueck {
-        bezug: Bezug::erkennen("EPSG:25832").unwrap(),
+        bezug: Bezug::erkennen("EPSG:25832").unwrap().bezug,
         kataster: None,
         kontext: vec![],
         auswahl: vec![],

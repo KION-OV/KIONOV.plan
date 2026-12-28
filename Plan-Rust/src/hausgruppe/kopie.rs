@@ -70,7 +70,14 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             flachdach => "Flachdachgefälle",
             erschliessung => "Rampen, Schächte und Aufzüge",
             brandschutz => "Brandabschnitte",
-            barrierefrei => "Bewegungsflächen",;
+            barrierefrei => "Bewegungsflächen",
+            glaswaende => "Glastrennwände",
+            vorbauten => "Vordächer und Wintergärten",
+            achsen => "Gebäudeachsen",
+            raumtypen => "Raum- und Geschosstypen",
+            hallenbau => "Hallen und Tiefgaragen",
+            balkone => "Balkone, Loggien und Terrassen",
+            einheiten => "Wohnungen und Nutzungseinheiten",;
         lassen
             coordinates => "Vermessung",
             cameras => "Kameraprofile",
@@ -98,8 +105,9 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             blender => "Blender-Varianten",
             tragangaben => "Tragangaben",
             tragwerksstand => "Tragwerksstand",
+            aussenleitungen => "Leitungen im Außenbereich",
             history => "Detailverlauf",;
-        projekt meta releases agent office regelwerk hausgruppe;
+        projekt meta releases agent office regelwerk richtpreise hausgruppe;
     }
 }
 

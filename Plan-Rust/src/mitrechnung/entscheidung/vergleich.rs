@@ -92,7 +92,7 @@ impl Gesamtstand {
 }
 
 /// Wohin sich ein Wert bewegen soll. Unbekannte Werte bleiben ohne Urteil.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Ziel {
     Weniger,
     Mehr,

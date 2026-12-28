@@ -1470,7 +1470,7 @@ impl File {
     }
     fn storey(
         &mut self,
-        d: &Doc,
+        (doc, d): (&Doc, &Doc),
         book: &Book,
         m: &Meta,
         building: Location,
@@ -1925,7 +1925,7 @@ fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Locati
     let profiles = profilkoerper::products(book)?;
     for i in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
         let d = book.house.as_ref().map_or(doc, |h| h.doc(doc, i));
-        storeys.push(file.storey(d, book, meta, building, i, &network, &profiles));
+        storeys.push(file.storey((doc, d), book, meta, building, i, &network, &profiles));
     }
     file.achsraster(book, building); // BIM-33
     file.wall_types();
