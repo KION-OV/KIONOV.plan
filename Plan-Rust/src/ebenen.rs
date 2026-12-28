@@ -1030,6 +1030,7 @@ if ui.available_width()>812.{                    ui.label(txt(format!("{}    /  
                 });
         }
         crate::raum::messfenster::mark("Geschosse");
+        self.kennzahlenzeilen(c); // LIVE-01
         CentralPanel::default()
             .frame(
                 Frame::new()

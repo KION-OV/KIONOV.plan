@@ -651,6 +651,7 @@ impl Plan {
             if self.rahmen.agent.offen || self.inspector_open(c) {
                 self.side(c);
             }
+            self.kennzahlenzeilen(c); // LIVE-01
             CentralPanel::default()
                 .frame(Frame::new().fill(PAPER))
                 .show(c, |ui| {

@@ -414,6 +414,64 @@ fn leiste_passt_in_alle_fenster_und_fuehrt_zum_bauteil() {
     }
 }
 
+/// Die Zeilen liegen nur unter der Zeichnung. Spalten und Fenster behalten
+/// ihre Höhe, und jede Kennzahl bleibt erreichbar.
+#[test]
+fn seitenspalte_und_fenster_behalten_ihre_hoehe() {
+    for groesse in [vec2(720., 640.), vec2(1024., 720.), vec2(1440., 900.)] {
+        let mut t = Tisch::neu(&[&Prueffach::neu(Fach::Kosten, Art::Zaehlen, SOFORT)], groesse);
+        wandzug(&mut t.p, WAND);
+        t.p.workspace.inspector = Some(true);
+        t.fertig();
+        let lage = |t: &Tisch| {
+            let spalte = containers::panel::PanelState::load(&t.c, Id::new("detail")).expect("Spalte").rect;
+            (spalte, crate::bereich::feld(&t.c))
+        };
+        let mit = lage(&t);
+        let kanten = t.p.mitrechnung.kanten.clone();
+        assert_eq!(kanten.len(), 5, "{groesse}");
+        assert!(kanten.iter().all(|(_, r)| r.right() <= mit.0.left() + 0.5), "{groesse} {kanten:?}");
+        let betrag = t.texte().iter().any(|(s, _)| s.contains("ca. 500 €"));
+        assert!(betrag, "{groesse}: Der Betrag steht nicht vollständig in der Leiste.");
+        if groesse.x < 1000. {
+            t.klick_auf("+2");
+            t.klick_auf("Raumluft");
+            assert_eq!(t.p.mitrechnung.offen, Some(Feld::Fach(Fach::Raumluft)));
+        }
+        t.p.kennzahlen_umschalten();
+        for _ in 0..3 {
+            t.bild(vec![]);
+        }
+        assert!(t.p.mitrechnung.kanten.is_empty());
+        assert_eq!(lage(&t), mit, "{groesse}");
+    }
+}
+
+/// Im niedrigen Fenster weicht die Leiste der Sprachbegleitung. Über die
+/// Statuszeile kommt sie zurück, die gespeicherte Wahl bleibt gleich.
+#[test]
+fn leiste_weicht_der_sprachbegleitung_im_niedrigen_fenster() {
+    let mut t = Tisch::neu(&[&Prueffach::neu(Fach::Kosten, Art::Zaehlen, SOFORT)], vec2(1280., 720.));
+    wandzug(&mut t.p, WAND);
+    t.fertig();
+    let kanten = |t: &mut Tisch| {
+        for _ in 0..3 {
+            t.bild(vec![]);
+        }
+        t.p.mitrechnung.kanten.len()
+    };
+    assert_eq!(kanten(&mut t), 5);
+    for _ in 0..2 {
+        t.p.live.open = true;
+        assert_eq!(kanten(&mut t), 0);
+        assert!(t.p.mitrechnung.sichtbar);
+        t.klick_auf("Kennzahlen");
+        assert_eq!(kanten(&mut t), 5);
+        t.p.live.open = false;
+        assert_eq!(kanten(&mut t), 5);
+    }
+}
+
 #[test]
 fn sprung_wartet_auf_eine_offene_bearbeitung_und_meldet_fehlende_bauteile() {
     let mut p = plan(&[]);
