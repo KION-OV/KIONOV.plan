@@ -53,6 +53,7 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.vorbau = Default::default(); // BIM-38
     p.dachsicherheit = Default::default(); // BIM-26
     p.einheiten = Default::default(); // BIM-34
+    p.hausgruppe = Default::default(); // BIM-40
     p.flachdach = Default::default(); // BIM-25
     p.erschliessung = Default::default(); // BIM-16
     p.achsen = Default::default(); // BIM-33

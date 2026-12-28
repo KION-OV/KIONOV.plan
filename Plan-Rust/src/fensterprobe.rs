@@ -9,6 +9,7 @@ mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
 mod tuerbild; // BIM-39
 mod ausbaubild; // BIM-41
+mod hausgruppebild; // BIM-40
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
@@ -152,6 +153,8 @@ const VORBAUBILD: usize = DACHFORMBILD + dachformbild::NAMEN.len();
 const TUERBILD: usize = VORBAUBILD + vorbaubild::NAMEN.len();
 /// BIM-41: Erstes Bild zum Ausbau.
 const AUSBAUBILD: usize = TUERBILD + tuerbild::NAMEN.len();
+/// BIM-40: Erstes Bild der Reihe aus drei Häusern.
+const HAUSGRUPPENBILD: usize = AUSBAUBILD + ausbaubild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -424,6 +427,7 @@ impl Plan {
         names.extend(vorbaubild::NAMEN); // BIM-38
         names.extend(tuerbild::NAMEN); // BIM-39
         names.extend(ausbaubild::NAMEN); // BIM-41
+        names.extend(hausgruppebild::NAMEN); // BIM-40
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -509,6 +513,7 @@ impl Plan {
                         | "Hotel-3D-Dach"
                         | "Buero-Eingang-3D"
                         | "Buero-Dach-3D"
+                        | "Haeuser-3D" // BIM-40
                         | "MFH-3D-Suedseite" // BIM-30
                         | "MFH-3D-Nordseite"
                 ) || self.view.renderer.settled())
@@ -594,6 +599,7 @@ impl Plan {
                             || *n == VORBAUBILD // BIM-38
                             || *n == TUERBILD // BIM-39
                             || *n == AUSBAUBILD // BIM-41
+                            || *n == HAUSGRUPPENBILD // BIM-40
                     })
                 {
                     r.index = first;
@@ -706,6 +712,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= HAUSGRUPPENBILD => hausgruppebild::screen(self, n - HAUSGRUPPENBILD), // BIM-40
                 n if n >= AUSBAUBILD => ausbaubild::screen(self, n - AUSBAUBILD), // BIM-41
                 n if n >= TUERBILD => tuerbild::screen(self, n - TUERBILD), // BIM-39
                 n if n >= VORBAUBILD => vorbaubild::screen(self, n - VORBAUBILD), // BIM-38

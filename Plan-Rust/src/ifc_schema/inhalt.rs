@@ -154,6 +154,9 @@ fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
 /// BIM-38
 fn vorbauten(_: &Doc, b: &Book) -> usize {
     b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
+/// BIM-40
+fn haeuser(_: &Doc, b: &Book) -> usize {
+    b.hausgruppe.haeuser.len()
 }
 /// BIM-26
 fn dachsicherheit(_: &Doc, b: &Book) -> usize {
@@ -273,6 +276,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Raum- und Geschosstypen", stand: [N, N], zaehlen: raumtypen,
         hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
+    Inhalt { titel: "Häuser und Gebäudefugen", stand: [V, V], zaehlen: haeuser,
+        hinweis: "Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück" }, // BIM-40
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,

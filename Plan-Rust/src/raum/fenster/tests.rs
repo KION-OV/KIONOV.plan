@@ -339,6 +339,7 @@ fn ausgestattet() -> Plan {
     crate::erschliessung::tests::schacht_setzen(&mut p, Pt::new(4.6, 0.6), Pt::new(5.4, 1.2)); // BIM-16
     crate::fensterprobe::achsenbild::teilraster().ausfuehren(&mut p).unwrap(); // BIM-33
     crate::glaswand::tests::trennwand(&mut p); // BIM-39
+    crate::hausgruppe::tests::nachbar(&mut p); // BIM-40
     p.bau.cap = true;
     p
 }
@@ -469,6 +470,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("achsen", |b| b.achsen = Default::default()), // BIM-33
         ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
         ("glaswaende", |b| b.glaswaende = Default::default()), // BIM-39
+        ("hausgruppe", |b| b.hausgruppe = Default::default()), // BIM-40
     ];
     for single in [false, true] {
         p.view.single = single;

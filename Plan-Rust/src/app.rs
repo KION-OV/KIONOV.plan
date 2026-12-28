@@ -145,6 +145,7 @@ pub struct Plan {
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
     pub(crate) vorbau: Box<crate::vorbau::Editor>, // BIM-38
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
+    pub(crate) hausgruppe: Box<crate::hausgruppe::Editor>, // BIM-40
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
     pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
@@ -368,6 +369,7 @@ impl Plan {
             dacheinbau: Default::default(), // BIM-24
             vorbau: Default::default(), // BIM-38
             dachsicherheit: Default::default(), // BIM-26
+            hausgruppe: Default::default(), // BIM-40
             erschliessung: Default::default(), // BIM-16
             achsen: Default::default(), // BIM-33
             raumtypen: Default::default(), // BIM-35
@@ -1062,6 +1064,13 @@ impl Plan {
         self.view.renderer.reset_section();
         self.files.reset_project();
         self.entry = Default::default();
+        self.hausgruppe = Default::default(); // BIM-40
+        self.bereiche_zuruecksetzen();
+        self.projekt_einsetzen(d, book, title)
+    }
+    /// Schließt alle Fachbereiche und verwirft ihre Zwischenstände.
+    /// BIM-40: Auch beim Wechsel zu einem anderen Haus des Projekts.
+    pub(crate) fn bereiche_zuruecksetzen(&mut self) {
         self.join = Default::default();
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
@@ -1147,6 +1156,8 @@ impl Plan {
         self.bau = Default::default();
         self.section = Default::default();
         self.identity_open = false;
+    }
+    fn projekt_einsetzen(&mut self, d: Doc, book: crate::detail::Book, title: &str) {
         self.install_state(d, book, false, false);
         self.revision = Default::default();
         self.journal = Default::default();

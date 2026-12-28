@@ -24,6 +24,7 @@ mod tragwerk;
 mod dacheinbau; // BIM-24
 mod einheiten; // BIM-34
 mod vorbau; // BIM-38
+mod hausgruppe; // BIM-40
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -186,6 +187,8 @@ struct File {
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
     duplicate: bool,
+    /// BIM-40: Wände, die zu einem anderen Haus zählen.
+    fremd: std::collections::BTreeSet<u32>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -489,15 +492,7 @@ impl File {
             &format!("$,#{site_pos},$,$,.ELEMENT.,$,$,$,$,$"),
         );
         self.group("project", project, &[site]);
-        let place = self.place(site_pos, 0., 0., 0., None);
-        let obj = self.root(
-            "BUILDING",
-            "building",
-            tr(m, ["Gebäude", "Edificio", "Building", "Bâtiment"]),
-            &format!("$,#{place},$,$,.ELEMENT.,$,$,$"),
-        );
-        self.group("site", site, &[obj]);
-        Location { obj, place }
+        Location { obj: site, place: site_pos }
     }
 
     // Lokales +Y zeigt nach der Spiegelung des Bildschirms nach außen.
@@ -1508,6 +1503,7 @@ impl File {
         let mut contained = Vec::new();
         for item in &d.items {
             match item.kind {
+                Kind::Wall if self.fremd.contains(&item.id) => {} // BIM-40
                 Kind::Wall => {
                     let cuts = openings
                         .get(&item.id)
@@ -1801,6 +1797,38 @@ pub fn write_schema(
     meta: &Meta,
     schema: Schema,
 ) -> Result<String, String> {
+    // BIM-40: Alle Häuser des Projekts in einer Datei.
+    if !book.hausgruppe.is_empty() {
+        return hausgruppe::schreiben(doc, book, meta, schema, None);
+    }
+    gepruft(doc, book, meta)?;
+    let mut file = File {
+        schema,
+        uid: meta.uid.clone(),
+        identity: book.identity.clone(),
+        ..Default::default()
+    };
+    if let Some(g) = &book.coordinates {
+        g.validate()?
+    }
+    let site = file.project(meta, book.coordinates.as_ref());
+    let building = file.building(tr(meta, ["Gebäude", "Edificio", "Building", "Bâtiment"]), site, None);
+    file.group("site", site.obj, &[building.obj]);
+    inhalt(&mut file, doc, book, meta, building)?;
+    ausgeben(file, meta)
+}
+/// BIM-40: ein einzelnes Haus der Gruppe an seiner Stelle im Projekt.
+pub(crate) fn write_house(
+    doc: &Doc,
+    book: &Book,
+    meta: &Meta,
+    schema: Schema,
+    haus: &str,
+) -> Result<String, String> {
+    hausgruppe::schreiben(doc, book, meta, schema, Some(haus))
+}
+/// Prüft alles, was der Export eines Hauses voraussetzt.
+fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
     meta.validate()?;
     book.types.validate(doc, book.house.as_ref())?;
     book.types.validate_assemblies(&book.walls)?;
@@ -1839,16 +1867,11 @@ pub fn write_schema(
             return Err("Für den IFC-Export fehlt ein Bauteil.".into());
         }
     }
-    let mut file = File {
-        schema,
-        uid: meta.uid.clone(),
-        identity: book.identity.clone(),
-        ..Default::default()
-    };
-    if let Some(g) = &book.coordinates {
-        g.validate()?
-    }
-    let building = file.project(meta, book.coordinates.as_ref());
+    Ok(())
+}
+/// Geschosse und Bauteile eines Hauses.
+fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Location) -> Result<(), String> {
+    file.fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let mut storeys = Vec::new();
     for v in book
         .volumes
@@ -1885,6 +1908,10 @@ pub fn write_schema(
     file.net_systems();
     file.nutzungseinheiten(doc, book); // BIM-34
     file.group("building", building.obj, &storeys);
+    Ok(())
+}
+fn ausgeben(file: File, meta: &Meta) -> Result<String, String> {
+    let schema = file.schema;
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());
     }

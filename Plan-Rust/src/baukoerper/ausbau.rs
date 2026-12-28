@@ -29,6 +29,12 @@ pub(crate) struct Fit {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) sparrenlagen: Vec<super::dach::sparren::Sparrenlage>,
 }
+impl Fit {
+    /// BIM-40: Weder Podest noch Dachausbau noch Dachschichten.
+    pub(crate) fn nur_daecher(&self) -> bool {
+        self.landing.is_none() && self.attic.is_none() && self.layers.is_none()
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Landing {

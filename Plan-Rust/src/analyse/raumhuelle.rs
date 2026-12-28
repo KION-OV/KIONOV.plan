@@ -76,6 +76,9 @@ pub(crate) enum Nach {
     Untergeschoss,
     /// Oberste Decke unter einem geneigten Dach, das nicht selbst die Hülle ist.
     Dachraum,
+    /// BIM-40: Haustrennwand vor dem beheizten Bereich eines Nachbarhauses.
+    /// Dessen Temperatur ist einzugeben, Außenluft liegt dort nicht an.
+    Nachbarhaus,
     /// Position in [`Raumhuelle::zonen`].
     Zone(usize),
 }
@@ -198,6 +201,7 @@ impl Raumhuelle {
                 })
                 .collect(),
         };
+        let nachbarn = crate::hausgruppe::fuge::warme_nachbarn(doc, book); // BIM-40
         let mut sammler: Vec<Sammler> = m.zones.iter().map(|_| Sammler::default()).collect();
         for f in &m.faces {
             let nach = f.to.map_or(Nach::Aussen, Nach::Zone);
@@ -208,7 +212,20 @@ impl Raumhuelle {
             } else {
                 Art::Innenwand
             };
-            let geo = kurzhash(&(f.a, f.b, f.gross, f.opaque));
+            // BIM-40: Der Teil vor einem beheizten Nachbarhaus steht für sich.
+            let z = m.zones[f.from].z;
+            let hoch = [z, z + f.gross / f.a.dist(f.b).max(KLEIN)];
+            let nachbar = if aussen && !nachbarn.is_empty() {
+                crate::hausgruppe::fuge::an_nachbar(&nachbarn, f.a, f.b, f.outward, f.thickness, hoch).min(f.opaque)
+            } else {
+                0.
+            };
+            let frei = f.opaque - nachbar;
+            let geo = if nachbar > KLEIN {
+                kurzhash(&(f.a, f.b, f.gross, f.opaque, nachbar))
+            } else {
+                kurzhash(&(f.a, f.b, f.gross, f.opaque))
+            };
             // Fenster und Türen eines Untergeschosses liegen an Außenluft.
             let unten = m.zones[f.from].floor < erdgeschoss || rand.buried.contains(&f.wall);
             let wandseite = if aussen && unten {
@@ -216,15 +233,21 @@ impl Raumhuelle {
             } else {
                 nach
             };
-            sammler[f.from].dazu(&key, art, wandseite, &f.token, f.opaque, geo, || {
-                aufbau(
-                    &m,
-                    book,
-                    &inv,
-                    &key,
-                    (!aussen).then_some((f.wall, f.thickness)),
-                )
-            });
+            for (seite, q) in [(Nach::Nachbarhaus, nachbar), (wandseite, frei)] {
+                // Eine Wand ganz vor dem Nachbarn hat keinen Teil außen.
+                if q <= KLEIN && (seite == Nach::Nachbarhaus || nachbar > KLEIN) {
+                    continue;
+                }
+                sammler[f.from].dazu(&key, art, seite, &f.token, q, geo.clone(), || {
+                    aufbau(
+                        &m,
+                        book,
+                        &inv,
+                        &key,
+                        (!aussen).then_some((f.wall, f.thickness)),
+                    )
+                });
+            }
             for o in &f.openings {
                 let glas = o.kind == crate::kern::Kind::Window;
                 let (key, art) = if glas {

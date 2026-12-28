@@ -189,6 +189,9 @@ impl Scene {
     /// bleibt der Blick in den Wintergarten frei.
     fn add_vorbauten(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>, cap: bool) {
         crate::vorbau::flaechen(doc, book, gap.max(0.) as f64, single, cap, |tri, farbe| {
+    /// BIM-40: Andere Häuser des Projekts und die Gebäudefugen.
+    fn add_nachbarhaeuser(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, cap: bool) {
+        crate::hausgruppe::ansicht::flaechen(doc, book, gap.max(0.) as f64, cap, |tri, farbe| {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
@@ -1040,6 +1043,7 @@ fn storey_scene(
         result.add_erschliessung(book, origin, gap, None); // BIM-16
         result.add_achsen(book, origin, gap, None); // BIM-33
         result.add_vorbauten(doc, book, origin, gap, None, cap); // BIM-38
+        result.add_nachbarhaeuser(doc, book, origin, gap, cap); // BIM-40
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1626,6 +1630,7 @@ fn prepare(
             && book.glaswaende.is_empty() // BIM-39
             && book.ausbau.is_empty()
             && book.tragwerk.is_empty()
+            && book.hausgruppe.is_empty() // BIM-40
         {
             return scene(doc, selected);
         }
@@ -1636,6 +1641,7 @@ fn prepare(
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
         sc.add_vorbauten(doc, book, origin, 0., None, cap); // BIM-38
+        sc.add_nachbarhaeuser(doc, book, origin, 0., cap); // BIM-40
         if cap {
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
             sc.add_dachrand(doc, book, origin, 0.); // BIM-13

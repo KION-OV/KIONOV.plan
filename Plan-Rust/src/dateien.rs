@@ -348,7 +348,7 @@ impl Plan {
         }
         Ok(())
     }
-    fn unsaved_tools(&self) -> bool {
+    pub(crate) fn unsaved_tools(&self) -> bool {
         self.tech.pending()
             || self.series.open
             || self.offset.is_some()
@@ -371,6 +371,7 @@ impl Plan {
             || self.dacheinbau.pending() // BIM-24
             || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
+            || self.hausgruppe.pending() // BIM-40
             || self.erschliessung.pending() // BIM-16
             || self.raumtypen.pending() // BIM-35
             || self.costs.pending()

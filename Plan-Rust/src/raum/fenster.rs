@@ -125,6 +125,7 @@ impl Source {
             dacheinbauten: b.dacheinbauten.clone(), // BIM-24
             vorbauten: b.vorbauten.clone(), // BIM-38
             dachsicherheit: b.dachsicherheit.clone(), // BIM-26
+            hausgruppe: b.hausgruppe.clone(), // BIM-40
             flachdach: b.flachdach.clone(), // BIM-25
             // BIM-13: Nur Lage und Maße, die Regendaten braucht die Szene nicht.
             regenwasser: crate::regenwasser::Entwaesserung {
@@ -190,6 +191,7 @@ impl Source {
             && self.book.dacheinbauten == p.book.dacheinbauten // BIM-24
             && self.book.vorbauten == p.book.vorbauten // BIM-38
             && self.book.dachsicherheit == p.book.dachsicherheit // BIM-26
+            && self.book.hausgruppe == p.book.hausgruppe // BIM-40
             && self.book.flachdach == p.book.flachdach // BIM-25
             && self.book.regenwasser.rinnen == p.book.regenwasser.rinnen // BIM-13
             && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre

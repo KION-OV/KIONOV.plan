@@ -304,6 +304,7 @@ pub(crate) enum Action {
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
     Raumtypen, // BIM-35
+    Haeuser, // BIM-40
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -807,6 +808,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Hotelzimmer, Bad, Wohnung oder Regelgeschoss als Typ mehrfach einsetzen, auch gespiegelt und gedreht"
+    // BIM-40
+    cmd!(
+        Action::Haeuser,
+        "Häuser und Gebäudefugen",
+        "",
+        "rect",
+        "Mehrere Häuser im Projekt: Reihenhaus, Doppelhaus, Lage, Drehung, Höhe und Haustrennwände"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1400,6 +1408,7 @@ impl Plan {
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
             Action::Vorbauten => self.vorbau_oeffnen(None), // BIM-38
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
+            Action::Haeuser => self.hausgruppe_oeffnen(), // BIM-40
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
             // HEI-01
