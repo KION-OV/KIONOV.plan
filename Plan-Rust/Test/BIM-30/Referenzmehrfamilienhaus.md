@@ -204,7 +204,7 @@ Diese Punkte sind im Modell nicht gelöst. Sie sind keine Mängel des Prüfblatt
 
 ## Stand der Umsetzung
 
-Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben, aber noch nicht übersetzt und nicht getestet. Kein Wert im Prüfblatt ist bisher mit dem Modell verglichen. rustfmt hat nur die Syntax geprüft.
+Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben und eingehängt. Die Übersetzungsprüfung unter Linux läuft ohne Fehler, die neuen Dateien melden keine Warnungen. Die Tests sind noch nicht gelaufen. Kein Wert im Prüfblatt ist bisher mit dem Modell verglichen, und die Prüfbilder sind noch nicht erzeugt.
 
 | Datei | Inhalt |
 | --- | --- |
@@ -213,12 +213,6 @@ Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben, aber no
 | `src/fensterprobe/mehrfamilienbild.rs` | Acht Prüfbilder: zwei Ansichten in 3D, vier Grundrisse, zwei Schnitte |
 | `src/baukoerper/plattenserie.rs` | `Plan::platten_setzen` legt mehrere freie Platten in einem Schritt an, mit derselben Prüfung wie das Baukörperfenster |
 
-Modell und Tests bauen auf den Bausteinen aus BIM-20 auf und sind deshalb noch nicht eingebunden. Sobald BIM-20 und BIM-27 in `main` sind, fehlen diese Einträge:
-
-1. `src/main.rs`: `mod referenzmehrfamilienhaus;`
-2. `src/referenzgebaeude.rs`: `GEBAEUDE` in `LISTE`.
-3. `src/einstieg.rs`: Befehl mit der Nummer aus `LISTE` und der Name im Test der Projektauswahl. Dabei prüfen, ob das Startfenster in beiden Größen noch Platz hat.
-4. `src/fensterprobe.rs`: Modul `mehrfamilienbild` und seine Bilder vor „Erststart“.
-5. `src/baukoerper.rs`: `#[allow(dead_code)]` an `plattenserie` entfernen.
+Das Haus steht in der Auswahl „Referenzgebäude“ am Einstieg und in der Befehlssuche. In `referenzgebaeude::LISTE` hat es vorläufig die Nummer 1. Vorgesehen ist die 4, sobald Umbau, Hotel und Büro dazukommen. Dann ändern sich der Eintrag in `LISTE` und `Action::Reference` in `src/einstieg.rs` gemeinsam. Die Prüfbilder stehen in der Fensterprobe nach denen des Referenzwohnhauses.
 
 Mit der Umgebungsvariable `KIONOV_MFH_PLAENE` schreibt der Test `vom_leeren_blatt_bis_zu_den_plaenen` die Pläne in einen Ordner, damit sie angesehen werden können.
