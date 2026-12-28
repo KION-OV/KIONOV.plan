@@ -144,6 +144,7 @@ fn treppen(p: &mut Plan) -> R<()> {
     for lower in [UG, EG] {
         let treppe = Stair {
             lower,
+            nr: 0, // BIM-27: einzige Treppe je Geschosspaar
             start: Pt::new(3.5, 4.2),
             end: Pt::new(7.82, 4.2),
             width: 1.,
