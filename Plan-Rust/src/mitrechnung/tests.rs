@@ -220,6 +220,33 @@ fn langsames_fach_laesst_die_oberflaeche_frei_und_bricht_ab() {
     }
 }
 
+/// Die erste Rückmeldung gilt für den heutigen Stand, ersetzt aber weder das
+/// Ergebnis noch den Bezug der Änderung.
+#[test]
+fn erste_rueckmeldung_kommt_vor_dem_ergebnis() {
+    let mut f = Prueffach::neu(Fach::Kosten, Art::Zweistufig, SOFORT);
+    let mut p = plan(&[&f]);
+    wandzug(&mut p, WAND);
+    fertig(&mut p);
+    soll(&p, "ca. 500 €", None);
+    assert!(p.mitrechnung.dienst.zwischen(Fach::Kosten, p.modellrevision()).is_none());
+    // Gleiches Fach, nun mit langer Rechnung.
+    f.dauer = EWIG;
+    p.mitrechnung.dienst = dienst(&[&f]);
+    wandzug(&mut p, (Pt::new(0., 4.), Pt::new(5., 4.)));
+    warten(&mut p, |p| p.mitrechnung.dienst.zwischen(Fach::Kosten, p.modellrevision()).is_some());
+    let r = p.modellrevision();
+    let d = &p.mitrechnung.dienst;
+    let m = meldungen(d, r);
+    assert_eq!((m.len(), m[0].1, m[0].2.text.as_str()), (1, false, "Wände: 2"));
+    assert!(!d.fertig(r) && d.ergebnis(Fach::Kosten).is_none() && d.vorher(Fach::Kosten).is_none());
+    assert_eq!(kosten(&p).wert, "Wird berechnet");
+    // Nach dem nächsten Schritt gilt sie nicht mehr.
+    p.projektschritt(false);
+    let r = p.modellrevision();
+    assert!(meldungen(&p.mitrechnung.dienst, r).is_empty());
+}
+
 #[test]
 fn ein_gescheitertes_fach_betrifft_nur_sich_selbst() {
     for (art, grund) in [
