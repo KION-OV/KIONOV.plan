@@ -3,7 +3,6 @@
 use super::*;
 use crate::app::{sem, Plan, INK, RED, WHITE};
 use crate::baukoerper::dach::{innen, wand};
-use crate::dacheinbau::Farbe;
 use crate::planblatt::Drawing;
 use eframe::egui::{pos2, vec2, Align2, Color32, Galley, Painter, Pos2, Rect, Shape, Stroke, Vec2};
 use std::rc::Rc;
@@ -295,9 +294,4 @@ pub(super) fn kennwerte(book: &Book, s: &Stand) -> Vec<String> {
         out.push(format!("{} · Regenfläche {} m²", e.text(), zahl(w.regen, 2)));
     }
     out
-}
-
-/// Farbe für IFC, Glas ist dort durchsichtig.
-pub(crate) fn glasig(f: Farbe) -> bool {
-    f == Farbe::Glas
 }

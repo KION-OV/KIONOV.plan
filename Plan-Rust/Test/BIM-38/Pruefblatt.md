@@ -57,7 +57,14 @@ mit dem um 5 cm verkleinerten Inkreisradius.
 | L1 | Lichtband, Fläche | 5,760000 m² |
 | L2 | Lichtband, Glas | 4,860000 m² |
 | L3 | Lichtband, Rahmen und Sprossen | 0,900000 m² |
-| L4 | Dachfläche 10 × 8 m ohne Lichtband | 74,240000 m² |
+| L4 | Dachfläche 10 × 8 m ohne Lichtband, Dach ohne Gefälle | 74,240000 m² |
+| L5 | Dieselbe Dachfläche in der Dachebene bei 2 % Gefälle | 74,255998 m² |
+
+Vermerk vom 29. Dezember 2026: L5 kam nach dem ersten Testlauf dazu. Die
+Ausgangslage nannte kein Gefälle, das Flachdach hat aber 2 %. In der Dachebene
+gilt 10 · 8 · √(1 + 0,02²) − 1,20 · 4,80 = 74,255998 m². L4 bleibt der Wert
+ohne Gefälle. Der Test vergleicht mit L5. Seine frühere Formel rechnete das
+Gefälle falsch zurück und ergab 74,2423 m².
 
 ### Nach dem Verbreitern auf 5,00 m
 
