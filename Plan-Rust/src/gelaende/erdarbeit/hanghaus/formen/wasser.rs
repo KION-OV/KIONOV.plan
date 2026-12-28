@@ -370,6 +370,7 @@ impl Stand {
         grenze.extend(t.hole_rings());
         let mut e = Eingabe {
             orte: t.points.iter().map(|n| v(n.p, n.z)).collect(),
+            tin: tin.clone(),
             belag: tin
                 .iter()
                 .map(|&d| {
