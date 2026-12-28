@@ -60,6 +60,7 @@ fields! {
     Flachdach(flachdach : crate::flachdach::Flachdaecher) => "Flachdachgefälle", // BIM-25
     Erschliessung(erschliessung : crate::erschliessung::Erschliessung) => "Rampen, Schächte und Aufzüge", // BIM-16
     Achsen(achsen : crate::achsen::Achsraster) => "Achsraster", // BIM-33
+    Raumtypen(raumtypen : crate::raumtypen::Raumtypen) => "Raum- und Geschosstypen", // BIM-35
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01

@@ -589,6 +589,9 @@ pub struct Book {
     /// BIM-33: Gebäudeachsen und die daran gebundenen Bauteile.
     #[serde(default, skip_serializing_if = "crate::achsen::Achsraster::is_empty")]
     pub(crate) achsen: crate::achsen::Achsraster,
+    /// BIM-35: Raum- und Geschosstypen mit ihren Vorkommen.
+    #[serde(default, skip_serializing_if = "crate::raumtypen::Raumtypen::is_empty")]
+    pub(crate) raumtypen: crate::raumtypen::Raumtypen,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -865,6 +868,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.erschliessung.pruefe(&book.teilebenen, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-16
     book.achsen.pruefe()?; // BIM-33
+    book.raumtypen.pruefe()?; // BIM-35
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01

@@ -1063,6 +1063,7 @@ impl Plan {
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.erschliessung_zeichnen(&p, o, scale); // BIM-16
         self.achsen_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-33
+        self.raumtypen_zeichnen(&p, o, scale); // BIM-35
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03

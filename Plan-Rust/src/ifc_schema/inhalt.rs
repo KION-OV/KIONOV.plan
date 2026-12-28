@@ -106,6 +106,10 @@ fn teilgeschosse(_: &Doc, b: &Book) -> usize {
 fn erschliessung(_: &Doc, b: &Book) -> usize {
     b.erschliessung.liste().len()
 }
+/// BIM-35: Vorkommen von Raum- und Geschosstypen.
+fn raumtypen(_: &Doc, b: &Book) -> usize {
+    b.raumtypen.vorkommen.len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -258,6 +262,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
     Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
         hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
+    Inhalt { titel: "Raum- und Geschosstypen", stand: [N, N], zaehlen: raumtypen,
+        hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
