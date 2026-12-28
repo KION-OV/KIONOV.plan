@@ -31,10 +31,11 @@ fn schema() -> Value {
         json!({"type": "object", "additionalProperties": false, "required": noetig, "properties": felder})
     };
     let punkt = objekt(&["x", "y"], json!({"x": zahl, "y": zahl}));
+    // Das Schema hat eine feste Größengrenze. Der innere Raumschlüssel steht
+    // nicht in den Daten für den Agenten und fehlt deshalb auch hier.
     let raum = json!({"anyOf": [
         objekt(&["nummer"], json!({"nummer": text})),
         objekt(&["punkt"], json!({"punkt": punkt})),
-        objekt(&["schluessel"], json!({"schluessel": text})),
     ]});
     let raeume = json!({"type": "array", "items": objekt(&["geschoss", "raum"], json!({"geschoss": ganz, "raum": raum}))});
     let nutzung = worte(Nutzung::ALLE);
@@ -48,13 +49,11 @@ fn schema() -> Value {
         v("einstufen", &["raeume"], json!({"raeume": raeume, "flaechenart": worte(Flaechenart::ALLE), "wohnart": worte(Wohnart::ALLE)})),
         v("freiflaeche", &["einheit", "flaeche", "art"], json!({"einheit": ganz, "flaeche": text, "art": worte(Freiart::ALLE), "anteil": zahl})),
         v("freiflaeche_loesen", &["flaeche"], json!({"flaeche": text})),
-        v("profil_waehlen", &["profil"], json!({"profil": text})),
+        objekt(&["auftrag", "profil"], json!({"auftrag": worte(&["profil_waehlen", "profil_entfernen"]), "profil": text})),
         v("profil_anlegen", &["vorlage", "schluessel", "name", "quelle", "stand"],
             json!({"vorlage": text, "schluessel": text, "name": text, "quelle": text, "stand": text})),
         v("profil_regel", &["profil", "posten"], json!({"profil": text, "posten": worte(Posten::ALLE), "wert": zahl, "fundstelle": text})),
-        v("profil_entfernen", &["profil"], json!({"profil": text})),
-        v("anzeigen", &["sichtbar"], json!({"sichtbar": {"type": "boolean"}})),
-        v("drucken", &["sichtbar"], json!({"sichtbar": {"type": "boolean"}})),
+        objekt(&["auftrag", "sichtbar"], json!({"auftrag": worte(&["anzeigen", "drucken"]), "sichtbar": {"type": "boolean"}})),
     ]})
 }
 

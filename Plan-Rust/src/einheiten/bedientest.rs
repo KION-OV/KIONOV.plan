@@ -1,12 +1,22 @@
 //! BIM-34 · Arbeitsablauf im Fenster mit echten Zeiger- und Tastatureingaben.
 use super::pruefhaus;
+use crate::app::Plan;
 use crate::brandschutz::tisch::Tisch;
 use crate::kern::Pt;
 use eframe::egui::Key;
 
+/// Öffnet das Prüfhaus in einem Fenster mit den Schriften der Anwendung.
+fn tisch(mut haus: Box<Plan>) -> Tisch {
+    Tisch::neu(|c| {
+        let mut p = Box::new(Plan::new(c));
+        p.load_project(std::mem::take(&mut haus.doc), std::mem::take(&mut haus.book), pruefhaus::NAME);
+        p
+    })
+}
+
 #[test]
 fn einheit_im_fenster_anlegen_und_raeume_zuordnen() {
-    let mut t = Tisch::neu(|_| pruefhaus::rohbau().unwrap());
+    let mut t = tisch(pruefhaus::rohbau().unwrap());
     t.p.einheiten.zeigen(0, None);
     assert!(t.sieht("Nutzungseinheiten und Flächen"));
     let schritte = t.p.back.len();
@@ -28,7 +38,7 @@ fn einheit_im_fenster_anlegen_und_raeume_zuordnen() {
 
 #[test]
 fn versetzte_wand_zeigt_die_differenz_ohne_klick() {
-    let mut t = Tisch::neu(|_| pruefhaus::haus().unwrap());
+    let mut t = tisch(pruefhaus::haus().unwrap());
     t.p.einheiten.zeigen(0, None);
     assert!(t.sieht("Noch keine Flächenänderung"));
     pruefhaus::trennwand_versetzen(&mut t.p).unwrap();
@@ -42,7 +52,7 @@ fn versetzte_wand_zeigt_die_differenz_ohne_klick() {
 
 #[test]
 fn farbiger_plan_laesst_sich_ausblenden() {
-    let mut t = Tisch::neu(|_| pruefhaus::haus().unwrap());
+    let mut t = tisch(pruefhaus::haus().unwrap());
     t.p.einheiten.zeigen(0, None);
     t.anker("Letzte Änderung");
     t.waehle("Farbiger Plan");
@@ -53,7 +63,7 @@ fn farbiger_plan_laesst_sich_ausblenden() {
 
 #[test]
 fn raeume_im_grundriss_anklicken() {
-    let mut t = Tisch::neu(|_| pruefhaus::haus().unwrap());
+    let mut t = tisch(pruefhaus::haus().unwrap());
     t.p.einheiten.zeigen(0, Some(2));
     t.anker("Letzte Änderung");
     t.waehle("Im Plan wählen");
@@ -98,7 +108,7 @@ fn raeume_im_grundriss_anklicken() {
 
 #[test]
 fn farbiger_plan_fuer_blaetter_im_fenster_schalten() {
-    let mut t = Tisch::neu(|_| pruefhaus::haus().unwrap());
+    let mut t = tisch(pruefhaus::haus().unwrap());
     t.p.einheiten.zeigen(0, None);
     t.anker("Letzte Änderung");
     t.waehle("Auch auf Planblatt und PDF");

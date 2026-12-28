@@ -167,7 +167,7 @@ fn suedtirol_rechnet_belegtes_und_nennt_offenes() {
 #[test]
 fn landesbeispiel_ergibt_124_quadratmeter() {
     let mut p = leer("Landesbeispiel");
-    let (x, y) = (17.05, 8.2);
+    let (x, y) = (16.85, 8.2);
     let aussen = [(pt(0., 0.), pt(x, 0.)), (pt(x, 0.), pt(x, y)), (pt(x, y), pt(0., y)), (pt(0., y), pt(0., 0.))];
     // Lichte Breiten 10,00 · 2,50 · 3,75 bei 8,00 m Tiefe.
     let innen = [(pt(10.2, 0.), pt(10.2, y)), (pt(12.9, 0.), pt(12.9, y))];

@@ -289,6 +289,7 @@ fn woflv() -> Profil {
         (Posten::Schwimmbad, regel(0.5, Amtlich, "§ 4 Nr. 3")),
         (Posten::Stellplatz, regel(None, Offen, "In der Verordnung nicht genannt")),
         (Posten::Arkade, regel(None, Offen, "In der Verordnung nicht genannt")),
+        (Posten::DachbodenHoehe, regel(None, Offen, "Nicht genannt, Dachböden zählen nach § 2 Abs. 3 Nr. 1 nicht")),
     ]);
     for p in [Posten::Balkon, Posten::Loggia, Posten::Terrasse, Posten::Dachgarten] {
         let r = regel(0.25, Amtlich, "§ 4 Nr. 4: in der Regel ein Viertel, höchstens die Hälfte");
