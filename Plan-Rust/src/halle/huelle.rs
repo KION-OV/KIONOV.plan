@@ -440,7 +440,7 @@ pub(crate) fn flaechen(a: &Hallenangabe) -> R<Rc<Vec<Bauflaeche>>> {
         }
         let neu = rechnen(a).map(Rc::new);
         if stand.len() >= 12 {
-            stand.remove(0);
+            drop(stand.remove(0));
         }
         stand.push((a.clone(), neu.clone()));
         neu
