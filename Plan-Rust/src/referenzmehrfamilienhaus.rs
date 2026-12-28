@@ -106,7 +106,9 @@ pub(crate) const NEUBAU: [Abschnitt; 12] = [
 
 fn leicht(p: &mut Plan, achsen: &[Achse]) -> R<()> {
     let ids = alle(p, achsen)?;
-    p.wandtyp_zuweisen("Innenwand 12", &innenwand(10., 100.), &ids)
+    // „Innenwand 12“ heißt schon der Grundtyp des leeren Blatts, der keine
+    // Schichten führt. Ein gleicher Name würde ihn ohne Aufbau übernehmen.
+    p.wandtyp_zuweisen("Innenwand leicht 12", &innenwand(10., 100.), &ids)
 }
 /// Treppenraum, Schacht und Wohnungstrennwände, alle 24 cm.
 fn kernwaende(p: &mut Plan) -> R<()> {
