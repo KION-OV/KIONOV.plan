@@ -719,6 +719,7 @@ impl Plan {
         self.left_panel(c);
         self.statuszeile(c);
         self.kennzahlenleiste(c); // LIVE-01
+        self.wirkungszeile(c); // LIVE-04
         self.cad_spalte(c);
         crate::bereich::festlegen(c, c.available_rect());
         if self.tech.open || self.out.open || self.tragwerk.open {

@@ -22,6 +22,7 @@ mod vorbaubild; // BIM-38
 pub(crate) mod hallenbild; // BIM-42
 mod richtpreisbild; // KOS-01
 mod kennzahlenbild; // LIVE-01
+mod entscheidungsbild; // LIVE-04
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -172,6 +173,8 @@ const LEITUNGSBILD: usize = GARTENBILD + gartenbild::NAMEN.len();
 const RICHTPREISBILD: usize = LEITUNGSBILD + leitungsbild::NAMEN.len();
 /// LIVE-01: Erstes Bild der Kennzahlenleiste.
 const KENNZAHLENBILD: usize = RICHTPREISBILD + richtpreisbild::NAMEN.len();
+/// LIVE-04: Erstes Bild der Entscheidungen.
+const ENTSCHEIDUNGSBILD: usize = KENNZAHLENBILD + kennzahlenbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -451,6 +454,7 @@ impl Plan {
         names.extend(leitungsbild::NAMEN); // LAND-10
         names.extend(richtpreisbild::NAMEN); // KOS-01
         names.extend(kennzahlenbild::NAMEN); // LIVE-01
+        names.extend(entscheidungsbild::NAMEN); // LIVE-04
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -629,6 +633,7 @@ impl Plan {
                             || *n == GARTENBILD // LAND-09
                             || *n == LEITUNGSBILD // LAND-10
                             || *n == KENNZAHLENBILD // LIVE-01
+                            || *n == ENTSCHEIDUNGSBILD // LIVE-04
                     })
                 {
                     r.index = first;
@@ -741,6 +746,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ENTSCHEIDUNGSBILD => entscheidungsbild::screen(self, n - ENTSCHEIDUNGSBILD), // LIVE-04
                 n if n >= KENNZAHLENBILD => kennzahlenbild::screen(self, n - KENNZAHLENBILD), // LIVE-01
                 n if n >= RICHTPREISBILD => richtpreisbild::screen(self, c, n - RICHTPREISBILD), // KOS-01
                 n if n >= LEITUNGSBILD => leitungsbild::screen(self, n - LEITUNGSBILD), // LAND-10

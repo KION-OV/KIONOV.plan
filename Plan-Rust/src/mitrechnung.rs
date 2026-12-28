@@ -8,6 +8,7 @@
 mod anzeige;
 pub(crate) mod dienst;
 mod einzelheiten;
+pub(crate) mod entscheidung; // LIVE-04
 pub(crate) mod energie;
 pub(crate) mod kosten;
 pub(crate) mod leiste;

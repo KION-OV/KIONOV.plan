@@ -295,6 +295,7 @@ pub(crate) enum Action {
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
     Kennzahlen, // LIVE-01
+    Entscheidungen, // LIVE-04
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
@@ -725,6 +726,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "dim",
         "Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen mitrechnen"
+    ),
+    cmd!(
+        Action::Entscheidungen,
+        "Entscheidungen und Varianten vergleichen",
+        "",
+        "dim",
+        "Wirkung auf Kosten, Statik, Energie und Raumluft ansehen"
     ),
     cmd!(
         Action::Tragwerkslauf,
@@ -1431,6 +1439,7 @@ impl Plan {
             }
             Action::TragwerkZeigen => self.tragwerk_zeigen(), // STR-12
             Action::Kennzahlen => self.kennzahlen_umschalten(), // LIVE-01
+            Action::Entscheidungen => self.entscheidungen_oeffnen(), // LIVE-04
             Action::Tragwerkslauf => {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);

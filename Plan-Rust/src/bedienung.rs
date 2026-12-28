@@ -196,6 +196,7 @@ impl Plan {
             || self.dacheinbau.open // BIM-24
             || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
+            || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
             || self.raumtypen.open // BIM-35
             || self.hausgruppe.open // BIM-40
@@ -587,6 +588,7 @@ impl Plan {
         }
         self.poll(c);
         self.mitrechnung_takt(c); // LIVE-01
+        self.entscheidungen_takt(Some(c)); // LIVE-04
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -693,6 +695,7 @@ impl Plan {
         self.dacheinbau_ui(c); // BIM-24
         self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
+        self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
         self.hausgruppe_ui(c); // BIM-40

@@ -40,6 +40,9 @@ pub(super) struct Snapshot {
     windows: BTreeMap<u32, Spec>,
     rooms: crate::raumdaten::RoomBook,
     ids: Vec<Entry>,
+    /// LIVE-04: Übrige Bauteile des Stands. Ältere Stände nennen sie nicht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    teile: Option<Box<super::varianten::Teile>>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,7 +82,31 @@ impl Snapshot {
             windows: b.windows.clone(),
             rooms: b.rooms.clone(),
             ids: b.identity.entries(d, b),
+            teile: Some(Box::new(super::varianten::Teile::aus(b))),
         })
+    }
+    /// LIVE-04: Der Stand nennt alle Bauteile.
+    pub(super) fn vollstaendig(&self) -> bool {
+        self.teile.is_some()
+    }
+    /// LIVE-04: Der Stand mit den Projektdaten von heute, etwa Preisen und
+    /// Klima. So wird er übernommen, und so wird er gerechnet.
+    pub(super) fn im_projekt(&self, projekt: &Book) -> R<(Doc, Book)> {
+        let (d, s) = self.model()?;
+        let mut b = projekt.clone();
+        b.house = s.house;
+        b.site = s.site;
+        b.volumes = s.volumes;
+        b.walls = s.walls;
+        b.windows = s.windows;
+        b.identity = s.identity;
+        b.rooms = s.rooms;
+        if let Some(t) = &self.teile {
+            b.feet = s.feet;
+            t.setzen(&mut b);
+        }
+        b.sync(&d);
+        Ok((d, b))
     }
     pub fn title(&self) -> String {
         format!(
@@ -256,10 +283,9 @@ impl Plan {
     }
     pub(super) fn restore_state(&mut self, r: u32) -> R<()> {
         self.floor_change_ready()?;
-        let mut b = self.book.clone();
+        let akte = self.book.renovation.as_ref().ok_or("Akte fehlt.")?;
+        let (d, mut b) = akte.state(r)?.im_projekt(&self.book)?;
         let a = b.renovation.as_mut().ok_or("Akte fehlt.")?;
-        let v = a.state(r)?;
-        let (d, s) = v.model()?;
         let backup = Snapshot::capture(
             &self.doc,
             &self.book,
@@ -269,14 +295,6 @@ impl Plan {
         )?;
         a.states.push(backup);
         a.validate()?;
-        b.house = s.house;
-        b.site = s.site;
-        b.volumes = s.volumes;
-        b.walls = s.walls;
-        b.windows = s.windows;
-        b.identity = s.identity;
-        b.rooms = s.rooms;
-        b.sync(&d);
         let b = Self::checked_identified(&self.doc, &self.book, &d, b)?;
         crate::detail::validate_geometry_edit(&d, &b)?;
         self.commit_identified(d, b, false)?;

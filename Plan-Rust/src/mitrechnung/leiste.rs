@@ -82,7 +82,8 @@ impl Plan {
     }
     /// Einmal je Bild, vor den Tasten und vor dem Zeichnen.
     pub(crate) fn mitrechnung_takt(&mut self, c: &Context) {
-        if !self.mitrechnung.sichtbar {
+        // LIVE-04: Der Vergleich der Varianten braucht die Ergebnisse ebenfalls.
+        if !self.mitrechnung.sichtbar && !self.entscheidungen.open {
             self.mitrechnung.dienst.ruhen();
             return;
         }
