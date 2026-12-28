@@ -142,7 +142,7 @@ Aus dem Quelltext gezählt sind das 65 Schritte. Der Verlauf fasst 100.
 
 ## Stand
 
-Entwurf, Prüfblatt, Modell und Tests sind geschrieben. Das Modell ist noch nicht übersetzt und nicht gelaufen. Der Vergleich mit dem Prüfblatt, die Rücknahme bis zum leeren Blatt, das Speichern und die Prüfbilder stehen aus.
+Entwurf, Prüfblatt, Modell und Tests sind geschrieben. Programm und Tests übersetzen fehlerfrei, gelaufen ist das Modell noch nicht. Der Vergleich mit dem Prüfblatt, die Rücknahme bis zum leeren Blatt, das Speichern und die Prüfbilder stehen aus.
 
 ## Offene Punkte
 
