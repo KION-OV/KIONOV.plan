@@ -1,17 +1,593 @@
 //! KOS-02 · Baukosten des ganzen Gebäudes ab dem ersten Strich.
+//!
+//! Mengen kommen aus [`super::mengenliste`], Preise aus dem
+//! [`katalog::Katalog`]. Für jedes Bauteil gilt der Reihe nach: Preis am
+//! einzelnen Bauteil, Wahl für den Bauteiltyp, Vorschlag der App. Fehlt ein
+//! Preis, bleibt der Betrag offen und zählt nie als null.
 
-use super::{Abbruch, Fach, Modellstand, Rechner, Stand};
+mod ansicht;
+pub(crate) mod auftrag;
+mod fachauftrag;
+pub(crate) mod katalog;
+#[cfg(test)]
+mod tests;
+mod zuordnung;
+
+pub(crate) use ansicht::Uebersicht;
+pub(crate) use fachauftrag::FACHAUFTRAG;
+pub(crate) use zuordnung::{typ, vorschlag, Ansaetze, Ansatz, OhneStufe, Preis, Zuordnung};
+
+use super::{
+    mengenliste::{self, Einheit, Posten, Speicher, Zustand},
+    Abbruch, Fach, Guete, Kennwert, Meldung, Modellstand, Rechner, Stand, Stufe,
+};
+use crate::kosten::{abrechnung, Costs};
+use katalog::Katalog;
+use std::{collections::BTreeMap, sync::Mutex};
+
+/// Woher der Preis eines Bauteils kommt.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Herkunft {
+    /// Preis am einzelnen Bauteil aus den Einzelpreisen.
+    Einzelpreis,
+    /// Im Projekt für alle gleichen Bauteile gewählt.
+    Gewaehlt,
+    /// Vorschlag der App, noch nicht bestätigt.
+    Vorschlag,
+    Fehlt,
+}
+impl Herkunft {
+    pub fn titel(&self) -> &'static str {
+        match self {
+            Self::Einzelpreis => "Einzelpreis",
+            Self::Gewaehlt => "gewählt",
+            Self::Vorschlag => "Vorschlag",
+            Self::Fehlt => "offen",
+        }
+    }
+}
+
+/// Eine Preisposition an einem Bauteil.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Zeile {
+    pub leistung: String,
+    pub kodex: Option<String>,
+    pub quelle: String,
+    pub menge: Option<f64>,
+    pub einheit: Einheit,
+    /// Euro je Einheit.
+    pub preis: Option<f64>,
+    /// Betrag in Cent, je Zeile gerundet.
+    pub cent: Option<i64>,
+    /// Warum der Betrag fehlt.
+    pub offen: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Bauteil {
+    pub posten: Posten,
+    pub typ: String,
+    /// Die Dämmung derselben Wand enthält schon den Außenputz.
+    pub im_daemmsystem: bool,
+    pub herkunft: Herkunft,
+    pub zeilen: Vec<Zeile>,
+    /// Grund, warum das Bauteil keinen eigenen Preis hat.
+    pub ohne: Option<String>,
+    /// Warum das Bauteil als Ganzes offen ist.
+    pub offen: Option<String>,
+}
+impl Bauteil {
+    pub fn cent(&self) -> i64 {
+        self.zeilen.iter().filter_map(|z| z.cent).sum()
+    }
+    /// Zählt zur Summe. Bestand kostet nichts.
+    pub fn zaehlt(&self) -> bool {
+        self.posten.zustand != Zustand::Bestand
+    }
+    pub fn vollstaendig(&self) -> bool {
+        self.offen.is_none() && self.zeilen.iter().all(|z| z.cent.is_some())
+    }
+    /// Erster Grund für einen fehlenden Betrag.
+    pub fn grund(&self) -> Option<&str> {
+        self.offen.as_deref().or_else(|| self.zeilen.iter().find_map(|z| z.offen.as_deref()))
+    }
+    pub fn ort(&self) -> Option<(usize, u32)> {
+        self.posten.objekt.map(|id| (self.posten.geschoss, id))
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Summe {
+    pub titel: String,
+    pub cent: i64,
+    pub bauteile: usize,
+    pub offen: usize,
+}
+
+/// Gleiche Bauteile mit gemeinsamer Zuordnung.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Typsumme {
+    pub typ: String,
+    pub titel: String,
+    pub cent: i64,
+    pub offen: usize,
+    /// Nummern in [`Gebaeudekosten::bauteile`], das teuerste zuerst.
+    pub bauteile: Vec<usize>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Gebaeudekosten {
+    pub bauteile: Vec<Bauteil>,
+    /// Alle Summen in Cent.
+    pub netto: i64,
+    /// Nur nach ausdrücklicher Wahl.
+    pub nebenkosten: Option<i64>,
+    pub mwst: Option<i64>,
+    pub gruppen: Vec<Summe>,
+    pub geschosse: Vec<(usize, Summe)>,
+    /// Bauteile, die zur Summe zählen, und davon ohne vollständigen Preis.
+    pub gezaehlt: usize,
+    pub offen: usize,
+    /// Offene Mengen je Einheit.
+    pub offene_mengen: BTreeMap<Einheit, f64>,
+    pub vorschlaege: usize,
+    pub bestand: usize,
+    pub ungeklaert: usize,
+    /// Bruttogrundfläche in m².
+    pub bgf: Option<f64>,
+    pub quelle: Option<String>,
+}
+impl Gebaeudekosten {
+    pub fn gesamt(&self) -> i64 {
+        self.netto + self.nebenkosten.unwrap_or(0) + self.mwst.unwrap_or(0)
+    }
+    /// Netto in Euro je m² Bruttogrundfläche.
+    pub fn je_quadratmeter(&self) -> Option<f64> {
+        self.bgf.filter(|_| self.netto > 0).map(|f| euro(self.netto) / f)
+    }
+    /// Anteil der Bauteile ohne vollständigen Preis in Prozent.
+    pub fn offener_anteil(&self) -> Option<f64> {
+        (self.gezaehlt > 0).then(|| self.offen as f64 / self.gezaehlt as f64 * 100.)
+    }
+    /// Vorschlag der App für einen Bauteiltyp. `None`, wenn es keinen gibt oder
+    /// er sich zwischen den Bauteilen unterscheidet.
+    pub fn vorschlag(&self, typ: &str) -> Option<Zuordnung> {
+        let mut alle =
+            self.bauteile.iter().filter(|b| b.typ == typ && b.zaehlt()).map(|b| vorschlag(&b.posten, b.im_daemmsystem));
+        let erster = alle.next()??;
+        alle.all(|v| v.as_ref() == Some(&erster)).then_some(erster)
+    }
+    /// Größte Kostentreiber zuerst, danach Typen ohne Preis.
+    pub fn typen(&self) -> Vec<Typsumme> {
+        let mut je: BTreeMap<&str, Typsumme> = BTreeMap::new();
+        for (i, b) in self.bauteile.iter().enumerate().filter(|(_, b)| b.zaehlt()) {
+            let t = je.entry(&b.typ).or_insert_with(|| Typsumme {
+                typ: b.typ.clone(),
+                titel: typtitel(&b.typ),
+                cent: 0,
+                offen: 0,
+                bauteile: Vec::new(),
+            });
+            t.cent += b.cent();
+            t.offen += usize::from(!b.vollstaendig());
+            t.bauteile.push(i);
+        }
+        let mut out: Vec<_> = je.into_values().collect();
+        for t in &mut out {
+            t.bauteile.sort_by_key(|i| std::cmp::Reverse(self.bauteile[*i].cent()));
+        }
+        out.sort_by(|a, b| b.cent.cmp(&a.cent).then(b.bauteile.len().cmp(&a.bauteile.len())).then(a.typ.cmp(&b.typ)));
+        out
+    }
+}
+
+pub(crate) fn euro(cent: i64) -> f64 {
+    cent as f64 / 100.
+}
+fn cent(betrag: f64) -> i64 {
+    (betrag * 100.).round() as i64
+}
+/// Betrag in deutscher Schreibweise, etwa „12.585,26 EUR“.
+pub(crate) fn geld(cent: i64) -> String {
+    let ganz = (cent.abs() / 100).to_string();
+    let mut text = String::new();
+    for (i, c) in ganz.chars().enumerate() {
+        if i > 0 && (ganz.len() - i) % 3 == 0 {
+            text.push('.');
+        }
+        text.push(c);
+    }
+    format!("{}{text},{:02} EUR", if cent < 0 { "−" } else { "" }, cent.abs() % 100)
+}
+
+/// Bauteilgruppen in der Reihenfolge der Übersicht. Bewusst keine Gliederung
+/// nach Norm, solange die Zuordnung dazu nicht belegt ist.
+const GRUPPEN: [(&str, &[&str]); 14] = [
+    ("Erdarbeiten", &["erdbau"]),
+    ("Gründung", &["gruendung"]),
+    ("Wände", &["wand"]),
+    ("Fenster und Türen", &["oeffnung"]),
+    ("Decken und Böden", &["decke", "boden"]),
+    ("Treppen", &["treppe"]),
+    ("Stützen und Träger", &["tragwerk"]),
+    ("Dach", &["dach"]),
+    ("Fassade", &["fassade"]),
+    ("Ausbau", &["ausbau"]),
+    ("Haustechnik", &["technik"]),
+    ("Rampen und Schächte", &["rampe", "schacht"]),
+    ("Möbel", &["moebel"]),
+    ("Rückbau", &["rueckbau"]),
+];
+fn gruppe(p: &Posten) -> &'static str {
+    GRUPPEN.iter().find(|g| g.1.contains(&p.gruppe())).map_or("Weitere Bauteile", |g| g.0)
+}
+
+/// Lesbarer Name einer Bauteilart.
+fn arttitel(art: &str) -> &str {
+    match art {
+        "wand/kern" => "Tragschicht der Wand",
+        "wand/daemmung" => "Wanddämmung",
+        "wand/innenputz" => "Innenputz",
+        "wand/aussenputz" => "Außenputz",
+        "wand/sockelputz" => "Sockelputz",
+        "wand/perimeterdaemmung" => "Dämmung im Erdreich",
+        "wand/randdaemmung" => "Dämmung am Deckenrand",
+        "wand/sturz" => "Sturz",
+        "wand/fuss" => "Wandfuß im Bodenaufbau",
+        "wand/ungeschichtet" => "Wand ohne Aufbau",
+        "wand/schliessung" => "Alte Öffnung schließen",
+        "oeffnung/fenster" => "Fenster",
+        "oeffnung/innentuer" => "Innentür",
+        "oeffnung/aussentuer" => "Außentür",
+        "oeffnung/verschattung" => "Verschattung",
+        "decke/platte" => "Geschossdecke",
+        "decke/rand" => "Deckenrand",
+        "decke/randbohle" => "Randbohle",
+        "decke/balken" => "Deckenbalken",
+        "decke/fuellung" => "Füllung der Balkendecke",
+        "decke/beplankung" => "Beplankung der Decke",
+        "decke/untersicht" => "Deckenuntersicht",
+        "boden/belag" => "Bodenbelag",
+        "boden/estrich" => "Estrich",
+        "boden/trockenestrich" => "Trockenestrich",
+        "boden/trittschall" => "Trittschalldämmung",
+        "boden/daemmung" => "Bodendämmung",
+        "boden/aufbau" => "Fußbodenaufbau",
+        "gruendung/bodenplatte" => "Bodenplatte",
+        "gruendung/streifenfundament" => "Streifenfundament",
+        "gruendung/einzelfundament" => "Einzelfundament",
+        "gruendung/kellerwand" => "Kellerwand",
+        "treppe/massiv" => "Massivtreppe",
+        "treppe/holz" => "Holztreppe",
+        "treppe/stahl" => "Stahltreppe",
+        "treppe/belag" => "Treppenbelag",
+        "treppe/gelaender" => "Treppengeländer",
+        "tragwerk/stuetze" => "Stütze",
+        "tragwerk/traeger" => "Träger",
+        "dach/platte" => "Dachplatte",
+        "dach/tragschicht" => "Tragschicht des Dachs",
+        "dach/sparren" => "Sparrenlage",
+        "dach/eindeckung" => "Dachdeckung",
+        "dach/daemmung" => "Dachdämmung",
+        "dach/abdichtung" => "Dachabdichtung",
+        "dach/dampfsperre" => "Dampfsperre",
+        "dach/lattung" => "Lattung und Schalung",
+        "dach/bekleidung" => "Dachbekleidung innen",
+        "dach/kies" => "Kies auf dem Dach",
+        "dach/begruenung" => "Dachbegrünung",
+        "dach/aufbau" => "Dachaufbau",
+        "dach/giebel" => "Giebel und Dachrand",
+        "dach/einbau" => "Dacheinbau",
+        "dach/rinne" => "Dachrinne",
+        "dach/fallrohr" => "Fallrohr",
+        "dach/abdeckung" => "Attikaabdeckung",
+        "dach/anschlagpunkt" => "Anschlagpunkt",
+        "dach/seilsystem" => "Seilsystem",
+        "dach/gelaender" => "Geländer am Dachrand",
+        "dach/wartungsweg" => "Wartungsweg",
+        "dach/schneefang" => "Schneefang",
+        "fassade/bekleidung" => "Fassadenbekleidung",
+        "fassade/pfosten_riegel" => "Pfosten-Riegel-Fassade",
+        "fassade/profil" => "Fassadenprofile",
+        "ausbau/daemmung" => "Dämmung im Ausbau",
+        "ausbau/wandbekleidung" => "Wandbekleidung",
+        "ausbau/deckenbekleidung" => "Deckenbekleidung",
+        "ausbau/deckenputz" => "Deckenputz",
+        "ausbau/bauteil" => "Innenausbau",
+        "moebel/stueck" => "Möbel",
+        "technik/leitung" => "Leitung",
+        "technik/anschluss" => "Anschluss",
+        "technik/leuchte" => "Leuchte",
+        "technik/luftauslass" => "Luftauslass",
+        "technik/sanitaerobjekt" => "Sanitärobjekt",
+        "technik/solar" => "Solaranlage",
+        "erdbau/abtrag" => "Aushub und Abtrag",
+        "erdbau/auftrag" => "Auftrag",
+        "rampe/platte" => "Rampe",
+        "rampe/belag" => "Rampenbelag",
+        "rampe/handlauf" => "Handlauf der Rampe",
+        "rampe/gelaender" => "Geländer der Rampe",
+        "schacht/wand" => "Schachtwand",
+        "schacht/aufzug" => "Aufzug",
+        "rueckbau/wand" => "Wand abbrechen",
+        "rueckbau/fenster" => "Fenster ausbauen",
+        "rueckbau/tuer" => "Tür ausbauen",
+        "rueckbau/technik" => "Technik ausbauen",
+        a => a,
+    }
+}
+/// Lesbarer Name eines Bauteiltyps, etwa „Innenputz · 20 mm“.
+pub(crate) fn typtitel(typ: &str) -> String {
+    let mut teile = typ.split('|');
+    let art = arttitel(teile.next().unwrap_or_default());
+    let stoff = teile.next().unwrap_or_default();
+    let mm = teile.next().unwrap_or_default();
+    let mut out = art.to_owned();
+    if !stoff.is_empty() && stoff != art {
+        out.push_str(&format!(" · {stoff}"));
+    }
+    if !mm.is_empty() {
+        out.push_str(&format!(" · {} mm", mm.replace('.', ",")));
+    }
+    out
+}
+
+fn zeile(p: &Posten, a: &Ansatz, k: Option<&dyn Katalog>) -> Zeile {
+    let mut z = Zeile {
+        leistung: a.leistung.clone(),
+        kodex: None,
+        quelle: String::new(),
+        menge: p.menge_in(a.aus).zip(a.faktor).map(|(m, f)| m * f),
+        einheit: a.einheit,
+        preis: None,
+        cent: None,
+        offen: None,
+    };
+    let preis = match &a.preis {
+        Preis::Kodex(kodex) => {
+            z.kodex = Some(kodex.clone());
+            match k {
+                Some(k) => {
+                    z.quelle = k.quelle();
+                    k.preis(kodex, a.einheit, p.dicke)
+                }
+                None => Err("Es ist kein Preisverzeichnis geladen.".into()),
+            }
+        }
+        Preis::Eigen(r) => {
+            z.quelle = format!("{}, {}", r.source, r.date);
+            match r.unit {
+                Some(_) if r.currency != "EUR" => {
+                    Err(format!("Der Preis steht in {}. Eine Umrechnung gibt es nicht.", r.currency))
+                }
+                Some(v) => Ok(v),
+                None => Err("Der Preis fehlt.".into()),
+            }
+        }
+    };
+    match preis {
+        Ok(v) => z.preis = Some(v),
+        Err(e) => z.offen = Some(e),
+    }
+    if z.menge.is_none() {
+        z.offen = Some(if a.faktor.is_none() {
+            format!("Der Wert in {} je {} fehlt.", a.einheit.kurz(), a.aus.kurz())
+        } else {
+            format!("Für dieses Bauteil gibt es keine Menge in {}.", a.aus.kurz())
+        });
+    }
+    z.cent = z.menge.zip(z.preis).map(|(m, v)| cent(m * v));
+    z
+}
+
+/// Preis am einzelnen Bauteil. Rechnet wie die Einzelpreise.
+fn einzelpreis(p: &Posten, c: &Costs) -> Option<Zeile> {
+    let e = p.einzel.as_ref()?;
+    let r = c.rates().get(&e.schluessel).filter(|r| r.unit.is_some())?;
+    let menge = abrechnung(e.basis, &e.oeffnungen, e.tiefe, r);
+    let offen = match r.check() {
+        Err(m) => Some(m),
+        Ok(()) if r.currency != "EUR" => {
+            Some(format!("Der Einzelpreis steht in {}. Eine Umrechnung gibt es nicht.", r.currency))
+        }
+        Ok(()) => None,
+    };
+    Some(Zeile {
+        leistung: "Einzelpreis am Bauteil".into(),
+        kodex: None,
+        quelle: format!("{}, {}", r.source, r.date),
+        menge: Some(menge),
+        einheit: e.einheit,
+        preis: r.unit,
+        cent: r.unit.filter(|_| offen.is_none()).map(|v| cent(menge * v)),
+        offen,
+    })
+}
+
+fn bewerten(mut p: Posten, c: &Costs, k: Option<&dyn Katalog>, im_daemmsystem: bool) -> Bauteil {
+    let a = &c.gebaeude;
+    if let (Zustand::Ungeklaert, Some(w)) = (p.zustand, a.ohne_stufe) {
+        p.zustand = w.zustand();
+    }
+    let typ = typ(&p);
+    let mut b = Bauteil {
+        offen: p.offen.clone(),
+        typ,
+        im_daemmsystem,
+        herkunft: Herkunft::Fehlt,
+        zeilen: Vec::new(),
+        ohne: None,
+        posten: p,
+    };
+    match b.posten.zustand {
+        Zustand::Bestand => return b,
+        Zustand::Ungeklaert => {
+            b.offen = Some("Offen ist, ob dieses Bauteil schon steht oder neu gebaut wird.".into());
+            return b;
+        }
+        Zustand::Neubau | Zustand::Rueckbau => {}
+    }
+    if b.offen.is_some() {
+        return b;
+    }
+    if let Some(z) = einzelpreis(&b.posten, c) {
+        b.herkunft = Herkunft::Einzelpreis;
+        b.zeilen.push(z);
+        return b;
+    }
+    let (herkunft, z) = match a.typen.get(&b.typ) {
+        Some(z) => (Herkunft::Gewaehlt, Some(z.clone())),
+        None => (Herkunft::Vorschlag, vorschlag(&b.posten, im_daemmsystem)),
+    };
+    match z {
+        Some(Zuordnung::Positionen { liste }) => {
+            b.zeilen = liste.iter().map(|x| zeile(&b.posten, x, k)).collect();
+            b.herkunft = herkunft;
+        }
+        Some(Zuordnung::Ohne { grund }) => {
+            b.ohne = Some(grund);
+            b.herkunft = herkunft;
+        }
+        None => b.offen = Some("Es ist noch keine Preisposition gewählt.".into()),
+    }
+    b
+}
+
+/// Kosten aus Mengen, Ansätzen und Preisverzeichnis. Rechnet ohne Geometrie und
+/// ist deshalb auch für einen Entwurf im Bereich „Baukosten“ schnell genug.
+pub(crate) fn berechnen(
+    posten: Vec<Posten>,
+    c: &Costs,
+    k: Option<&dyn Katalog>,
+    bgf: Option<f64>,
+) -> Gebaeudekosten {
+    let systeme = zuordnung::daemmsysteme(&posten, &c.gebaeude);
+    let mut g = Gebaeudekosten { bgf, quelle: k.map(|k| k.quelle()), ..Default::default() };
+    let mut gruppen: BTreeMap<&str, Summe> = BTreeMap::new();
+    let mut geschosse: BTreeMap<usize, Summe> = BTreeMap::new();
+    for p in posten {
+        let im_system = systeme.contains(&p.kennung);
+        let b = bewerten(p, c, k, im_system);
+        if !b.zaehlt() {
+            g.bestand += 1;
+            g.bauteile.push(b);
+            continue;
+        }
+        let (betrag, offen) = (b.cent(), !b.vollstaendig());
+        g.netto += betrag;
+        g.gezaehlt += 1;
+        g.offen += usize::from(offen);
+        g.ungeklaert += usize::from(b.posten.zustand == Zustand::Ungeklaert);
+        g.vorschlaege += usize::from(b.herkunft == Herkunft::Vorschlag && b.ohne.is_none());
+        if offen && b.posten.offen.is_none() {
+            *g.offene_mengen.entry(b.posten.einheit).or_default() += b.posten.menge;
+        }
+        for s in [
+            gruppen.entry(gruppe(&b.posten)).or_default(),
+            geschosse.entry(b.posten.geschoss).or_default(),
+        ] {
+            s.cent += betrag;
+            s.bauteile += 1;
+            s.offen += usize::from(offen);
+        }
+        g.bauteile.push(b);
+    }
+    let reihe = GRUPPEN.iter().map(|x| x.0).chain(["Weitere Bauteile"]);
+    g.gruppen = reihe.filter_map(|t| gruppen.remove(t).map(|s| Summe { titel: t.into(), ..s })).collect();
+    g.geschosse = geschosse.into_iter().collect();
+    let anteil = |v: i64, p: f64| (v as f64 * p / 100.).round() as i64;
+    g.nebenkosten = c.gebaeude.nebenkosten.map(|p| anteil(g.netto, p));
+    g.mwst = c.gebaeude.mwst.map(|p| anteil(g.netto + g.nebenkosten.unwrap_or(0), p));
+    g
+}
+
+/// Ergebnis für die Kennzahlenleiste. Der erste Wert heißt immer
+/// „Baukosten netto“ und steht in EUR.
+pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
+    let mut s = Stand::default();
+    if g.gezaehlt == 0 {
+        s.offen.push("Noch keine neuen Bauteile gezeichnet.".into());
+        return s;
+    }
+    let wert = |name: &str, wert, einheit: &str| Kennwert { name: name.into(), wert, einheit: einheit.into() };
+    let bepreist = g.bauteile.iter().any(|b| b.zeilen.iter().any(|z| z.cent.is_some()));
+    if bepreist {
+        s.werte.push(wert("Baukosten netto", euro(g.netto), "EUR"));
+        if let Some(v) = g.je_quadratmeter() {
+            s.werte.push(wert("Kosten je m² Bruttogrundfläche", v, "EUR/m²"));
+        }
+        if g.nebenkosten.is_some() || g.mwst.is_some() {
+            s.werte.push(wert("Baukosten mit Aufschlägen", euro(g.gesamt()), "EUR"));
+        }
+    }
+    if let Some(v) = g.offener_anteil() {
+        s.werte.push(wert("Bauteile ohne vollständigen Preis", v, "%"));
+    }
+    s.guete = if !bepreist {
+        // Ohne Betrag stünde sonst der offene Anteil in der Leiste.
+        s.werte.clear();
+        Guete::Offen
+    } else if g.offen > 0 || g.vorschlaege > 0 {
+        Guete::Ueberschlag
+    } else {
+        Guete::Gerechnet
+    };
+    if g.vorschlaege > 0 {
+        let quelle = g.quelle.as_deref().unwrap_or("ohne Preisverzeichnis");
+        s.annahmen.push(format!("{} Bauteile rechnen mit einem Preisvorschlag der App. Quelle: {quelle}.", g.vorschlaege));
+    }
+    if g.quelle.is_none() {
+        s.offen.push("Es ist kein Preisverzeichnis geladen. Eigene Preise gelten trotzdem.".into());
+    }
+    if g.bgf.is_none() {
+        s.offen.push("Die Bruttogrundfläche steht erst fest, wenn die Außenwände in jedem Geschoss einen Raum umschließen.".into());
+    }
+    if g.ungeklaert > 0 {
+        s.meldungen.push(Meldung {
+            stufe: Stufe::Warnung,
+            text: format!("Bei {} Bauteilen ist offen, ob sie schon stehen oder neu gebaut werden.", g.ungeklaert),
+            rat: Some("Im Bereich „Baukosten“ Bestand oder Neubau wählen.".into()),
+            ort: None,
+        });
+    }
+    // Die Typen mit den meisten offenen Bauteilen zuerst.
+    let mut typen: Vec<_> = g.typen().into_iter().filter(|t| t.offen > 0).collect();
+    typen.sort_by_key(|t| std::cmp::Reverse(t.offen));
+    for t in typen.iter().take(8) {
+        let bauteil = t.bauteile.iter().map(|i| &g.bauteile[*i]).find(|b| !b.vollstaendig());
+        let grund = bauteil.and_then(Bauteil::grund).unwrap_or("Der Preis fehlt.");
+        s.offen.push(format!("{} ({} Bauteile): {grund}", t.titel, t.offen));
+    }
+    if typen.len() > 8 {
+        s.offen.push(format!("Dazu {} weitere Bauteiltypen ohne vollständigen Preis.", typen.len() - 8));
+    }
+    s
+}
+
+/// Mengen, Bruttogrundfläche und Kosten in einem Lauf. `None` heißt abgebrochen.
+pub(crate) fn gebaeude(
+    speicher: &mut Speicher,
+    doc: &crate::kern::Doc,
+    book: &crate::detail::Book,
+    k: Option<&dyn Katalog>,
+    abbruch: &Abbruch,
+) -> Option<Gebaeudekosten> {
+    let posten = speicher.liste(doc, book, abbruch)?;
+    let bgf = mengenliste::bruttogrundflaeche(doc, book);
+    (!abbruch.gesetzt()).then(|| berechnen(posten, &book.costs, k, bgf))
+}
 
 pub(crate) struct Kosten;
+/// Mengen des letzten Laufs. Nur Geändertes rechnet neu.
+static SPEICHER: Mutex<Option<Speicher>> = Mutex::new(None);
 
 impl Rechner for Kosten {
     fn fach(&self) -> Fach {
         Fach::Kosten
     }
-    fn rechne(&self, _m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Stand>, String> {
-        if abbruch.gesetzt() {
-            return Ok(None);
-        }
-        Ok(Some(Stand { offen: vec!["Noch nicht angebunden.".into()], ..Default::default() }))
+    fn rechne(&self, m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Stand>, String> {
+        let mut speicher = SPEICHER.lock().unwrap_or_else(|e| e.into_inner());
+        let k = katalog::aktiv();
+        Ok(gebaeude(speicher.get_or_insert_with(Speicher::default), &m.doc, &m.book, k.as_deref(), abbruch).map(|g| stand(&g)))
     }
 }

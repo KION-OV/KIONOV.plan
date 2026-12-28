@@ -568,10 +568,10 @@ const ACTIONS: &[Cmd<'static>] = &[
     ),
     cmd!(
         Action::Costs,
-        "Mengen und Kosten",
+        "Baukosten",
         "",
         "rect",
-        "Wandmaterial, Öffnungen und Rückbau mit Projektpreisen bewerten"
+        "Mengen und Kosten des ganzen Gebäudes, Preise zuordnen und Kostentreiber finden"
     ),
     cmd!(
         Action::Bridges,

@@ -204,9 +204,8 @@ fn plate_row(
     code: String,
     plate: &Plate,
     loecher: &[(Pt, Pt)],
-    luft: f64,
+    cut: f64,
 ) {
-    let cut: f64 = loecher.iter().map(|(lo, hi)| (hi.x - lo.x) * (hi.y - lo.y)).sum();
     let geometry = match loecher {
         [] => format!(
             "{} {}",
@@ -229,8 +228,26 @@ fn plate_row(
         geometry,
         plate.slab,
         platte::flaeche(&plate.outline),
-        cut + luft, // BIM-11: ohne Lufträume und Rücksprünge
+        cut,
     );
+}
+
+/// Abzug der Geschossplatte in m²: Treppenlöcher, Lufträume und Rücksprünge.
+/// Tabelle und Mengenliste (KOS-02) rechnen mit demselben Wert.
+pub(crate) fn plattenabzug(h: &crate::gebaeude::House, book: &Book, ix: usize) -> f64 {
+    let loecher: f64 = h.loecher(ix).iter().map(|(lo, hi)| (hi.x - lo.x) * (hi.y - lo.y)).sum();
+    // BIM-11: ohne Lufträume und Rücksprünge
+    loecher + crate::teilgeschoss::platte::abzug(book, ix, &h.levels[ix].plate.outline)
+}
+/// Dicke in Metern und Nettofläche in m² von Belag, Estrich und Trittschalldämmung.
+pub(crate) fn bodenschichten(plate: &Plate, layout: &platte::boden::Layout) -> [(f64, f64); 3] {
+    let area = layout.floor.area();
+    let substrate = area + layout.raised.area();
+    [
+        (plate.top, area),
+        (plate.screed, substrate),
+        (plate.finish - plate.screed - plate.top, substrate),
+    ]
 }
 
 fn openings_by_wall(doc: &Doc) -> HashMap<u32, Vec<&Item>> {
@@ -564,8 +581,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             } else {
                 id
             };
-            let luft = crate::teilgeschoss::platte::abzug(book, index, &f.plate.outline); // BIM-11
-            plate_row(&mut quantities, m, &level, id, &f.plate, &loecher, luft);
+            plate_row(&mut quantities, m, &level, id, &f.plate, &loecher, plattenabzug(h, book, index));
         }
         plate_row(
             &mut quantities,
@@ -916,15 +932,12 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
         if let Some(house) = h {
             let plate = &house.levels[ix].plate;
             if let Some(layout) = crate::platte::boden::layout(house.doc(doc, ix), book, plate, &house.loecher(ix)) {
-                let area = layout.floor.area();
-                let raised = layout.raised.area();
-                let substrate = area + raised;
-                let parts = [
-                    (m.t("Belag","Pavimento","Floor finish","Revêtement"),plate.top,area),
-                    (m.t("Estrich","Massetto","Screed","Chape"),plate.screed,substrate),
-                    (m.t("Trittschalldämmung","Isolante anticalpestio","Impact insulation","Isolant acoustique"),plate.finish-plate.screed-plate.top,substrate),
+                let names = [
+                    m.t("Belag","Pavimento","Floor finish","Revêtement"),
+                    m.t("Estrich","Massetto","Screed","Chape"),
+                    m.t("Trittschalldämmung","Isolante anticalpestio","Impact insulation","Isolant acoustique"),
                 ];
-                for (j,(name,thickness,net)) in parts.into_iter().enumerate() {
+                for (j,(name,(thickness,net))) in names.into_iter().zip(bodenschichten(plate, &layout)).enumerate() {
                     if thickness <= 1e-8 || net <= 1e-8 { continue; }
                     let mut source = m.t("Wandaufstand","Appoggio parete","Wall support","Appui mural").to_owned();
                     if j == 0 {

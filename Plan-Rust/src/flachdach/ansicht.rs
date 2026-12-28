@@ -415,6 +415,9 @@ pub(crate) struct Mengenzeile {
     /// Schichtdicke in Metern, bei der Dämmung im Mittel.
     pub dicke: f64,
     pub flaeche: f64,
+    /// KOS-02 · Dauerhafte Kennung des Dachs und Bezeichnung der Schicht.
+    pub dach: String,
+    pub schicht: String,
 }
 /// Je Schicht eine Zeile. Sie ersetzen den gleichmäßig dicken Dachkörper.
 pub(crate) fn mengenzeilen(b: &Book, m: &Meta) -> Vec<Mengenzeile> {
@@ -424,7 +427,8 @@ pub(crate) fn mengenzeilen(b: &Book, m: &Meta) -> Vec<Mengenzeile> {
         let Some(ebene) = wand::ebene_von(b, d) else { continue };
         let k = &s.keil;
         let mut zeile = |name: String, geometrie: String, dicke: f64, flaeche: f64| {
-            out.push(Mengenzeile { ebene, name: format!("{} · {name}", d.name), geometrie, dicke, flaeche })
+            let dach = d.id.clone();
+            out.push(Mengenzeile { ebene, name: format!("{} · {name}", d.name), geometrie, dicke, flaeche, dach, schicht: name })
         };
         let eben = m.t("Eben", "Piano", "Level", "Plan");
         for &(name, dicke) in &k.unter {

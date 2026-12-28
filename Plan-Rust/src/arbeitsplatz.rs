@@ -340,7 +340,7 @@ const LINKS: &[(&str, &[Link])] = &[
         "ERGEBNISSE",
         &[
             link("ausgabe", "Planausgabe", 10, Action::Output),
-            link("mengen", "Mengen und Kosten", 22, Action::Costs),
+            link("mengen", "Baukosten", 22, Action::Costs),
             link("baustelle", "Baustelle", 23, Action::Field),
         ],
     ),

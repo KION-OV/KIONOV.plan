@@ -810,6 +810,8 @@ pub(crate) fn flaechen3d(doc: &Doc, book: &Book, gap: f64, mut f: impl FnMut([P3
 #[derive(Clone, Debug)]
 pub(crate) struct Zeile {
     pub ix: usize,
+    /// KOS-02 · Bauteilart für die Mengenliste.
+    pub art: &'static str,
     /// Kennung von Rinne oder Fallrohr, leer bei der Abdeckung.
     pub id: String,
     pub dach: String,
@@ -862,6 +864,7 @@ pub(crate) fn zeilen(doc: &Doc, book: &Book, d: &Dach, sprache: usize) -> Vec<Ze
         }
         out.push(Zeile {
             ix: x.ix,
+            art: "dach/rinne",
             id: x.rinne.id.clone(),
             dach: d.name.clone(),
             bauteil: x.rinne.name.clone(),
@@ -882,6 +885,7 @@ pub(crate) fn zeilen(doc: &Doc, book: &Book, d: &Dach, sprache: usize) -> Vec<Ze
         }
         out.push(Zeile {
             ix: x.ix,
+            art: "dach/fallrohr",
             id: x.rohr.id.clone(),
             dach: d.name.clone(),
             bauteil: x.rohr.name.clone(),
@@ -913,6 +917,7 @@ pub(crate) fn zeilen(doc: &Doc, book: &Book, d: &Dach, sprache: usize) -> Vec<Ze
         }
         out.push(Zeile {
             ix: x.ix,
+            art: "dach/abdeckung",
             id: String::new(),
             dach: d.name.clone(),
             bauteil: s(["Attikaabdeckung", "Copertina dell'attico", "Parapet coping", "Couvertine d'acrotère"]).into(),

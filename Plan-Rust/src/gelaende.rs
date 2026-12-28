@@ -124,6 +124,10 @@ pub(crate) fn contains_path(ring:&[Pt],path:&[Pt])->bool{
     terrain::enclosed(path,ring)
 }
 impl Site {
+    /// KOS-02 · Gespeicherte Erdmassen: Abtrag, Auftrag, nur teilweise überdeckt.
+    pub(crate) fn erdmassen(&self) -> Option<(f64, f64, bool)> {
+        self.work.as_ref().map(|w| w.massen())
+    }
     pub(crate) fn covers_roof(&self, ring: &[Pt]) -> bool {
         self.land.as_ref().is_none_or(|t| contains_path(&t.plot(), ring))
     }
