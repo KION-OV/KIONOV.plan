@@ -111,11 +111,23 @@ Der Keller hat drei Türen 1,01 × 2,135 in den Treppenraumwänden an denselben 
 
 Drei gleiche Treppen mit Zwischenpodest liegen übereinander. Jede hat 17 Steigungen zu 18 cm, Auftritt 27 cm, Laufbreite 1,20 m und 10 cm Auge. Der Antritt liegt bei x 9,30 und y 3,66, der Lauf führt nach Norden, das Podest reicht von y 0,30 bis 1,50. Der zweite Lauf liegt bei x 10,60 und endet bei y 3,39. Östlich der Treppe bleibt der Weg von der Haustür zum Aufzug frei.
 
-Der Aufzug hält in allen vier Geschossen. Der Schacht misst licht 1,76 × 1,96 m, die Kabine 1,10 × 1,40 m, die Tür 0,90 × 2,10 m. Die Grube ist 1,10 m tief.
+Der Aufzug hält in allen vier Geschossen. Der Schacht misst licht 1,76 × 1,96 m, die Kabine 1,10 × 1,40 m, die Tür 0,90 × 2,10 m. Die Grube ist 1,10 m tief. Sohle und Grubenwände sind mit je 25 cm angenommen.
 
 ### Balkone und Terrassen
 
-Vor den Südfassaden liegen auskragende Betonplatten, 20 cm dick und 4,00 × 1,80 m groß, ab der Außenkante bei y 12,20. In x reichen sie im Westen von 1,00 bis 5,00, in der Mitte von 9,20 bis 13,20 und im Osten von 14,40 bis 18,40. Ihre Oberseite liegt 2 cm unter dem Fußboden der Wohnung. Im Erdgeschoss liegen an denselben Stellen Terrassenplatten von 4,00 × 3,00 m, 15 cm dick.
+Vor den Südfassaden liegen auskragende Balkone mit 20 cm dicker Betonplatte, 4,00 × 1,80 m groß, ab der Außenkante bei y 12,20. In x reichen sie im Westen von 1,00 bis 5,00, in der Mitte von 9,20 bis 13,20 und im Osten von 14,40 bis 18,40. Ihre Oberseite liegt 2 cm unter dem Fußboden der Wohnung. Im Erdgeschoss liegen an denselben Stellen Terrassen von 4,00 × 3,00 m mit 15 cm dicker Platte auf dem Erdreich.
+
+| Teil | Balkone | Terrassen |
+| --- | --- | --- |
+| Gefälle | 2 % nach Süden, vom Haus weg | 2 % nach Süden, vom Haus weg |
+| Abdichtung | 5 mm | nicht vorgesehen |
+| Belag | 40 mm | 40 mm |
+| Geländer | 1,00 m hoch an drei Seiten | nicht vorgesehen |
+| Thermische Trennung | 80 mm in der Dämmebene | entfällt |
+| Entwässerung | Rinne an der Südkante | frei über die Kante |
+| Lasten | 4,0 und 1,0 kN/m², am Geländer 0,5 kN/m | 4,0 und 1,0 kN/m² |
+
+Schichtdicken, Geländerhöhe, Gefälle und Lasten sind erfundene Prüfwerte ohne Bezug zu einer Norm.
 
 ### Dach
 
@@ -165,7 +177,11 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie wurden aus diesem 
 
 **Streifenfundamente.** Die Streifen stoßen an den Ecken stumpf aneinander. Die nördlichen und südlichen laufen 21 + 0,65 = 21,65 m durch, die westlichen und östlichen messen 12 − 0,65 = 11,35 m. Innen stehen zwei Streifen von je 11,35 m bei x 8,50 und x 14,00, dazwischen einer von 5,50 − 0,65 = 4,85 m bei y 6,00.
 
-**Geschossplatten.** PLAN führt den Umriss der Geschossplatte auf den Wandachsen. Brutto sind das 21 × 12 = 252 m². Das Außenmaß der Decke ist das nicht. Balkone und Terrassen sind eigene Platten und stehen nicht in dieser Fläche.
+**Geschossplatten.** PLAN führt den Umriss der Geschossplatte auf den Wandachsen. Brutto sind das 21 × 12 = 252 m². Das Außenmaß der Decke ist das nicht. Balkone und Terrassen sind eigene Bauteile und stehen nicht in dieser Fläche.
+
+**Balkone und Terrassen.** Die Unterseite ist waagrecht, das Gefälle nimmt der Platte an der Südkante 1,80 × 2 % = 3,6 cm, bei der Terrasse 3,00 × 2 % = 6,0 cm. Im Mittel fehlen 1,8 und 3,0 cm, die mittleren Dicken sind 18,2 und 12,0 cm. Unter der Oberkante von −0,02 m liegen 4,0 cm Belag und 0,5 cm Abdichtung. Die Balkonplatte reicht an der Wand also von −0,065 bis −0,265 m, die Rohdecke von −0,11 bis −0,33 m. Gemeinsam sind 0,155 m. Vor dem Mauerwerk liegen 15 + 130 = 145 mm Putz und Dämmung, davon 80 mm thermische Trennung und 65 mm Beton.
+
+Am 28. Dezember 2026 wurden B2 und B4 mit dem Gefälle neu gerechnet, vorher 43,2 × 0,20 und 36 × 0,15 m³ ohne Gefälle. B5 bis B7 kamen dazu. Das geschah vor dem ersten Vergleich mit dem Modell.
 
 ## Bauabschnitte
 
@@ -193,14 +209,14 @@ Diese Punkte sind im Modell nicht gelöst. Sie sind keine Mängel des Prüfblatt
 | Brandschutz | Der Treppenraum, der Schacht, der Keller und jede Wohnung sind als Raumgruppe angelegt. Anforderungen und vorhandene Feuerwiderstände fehlen, alle Bauteile der Grenzen bleiben ungeklärt. Gebäudeklasse, Rettungswege, Rauchableitung und Feuerschutztüren sind nicht bearbeitet. PLAN nennt die Gruppen „Brandabschnitt“, gemeint sind hier Nutzungseinheiten. |
 | Schallschutz | Es gibt nur Wand- und Deckenaufbauten. Schalldämmmaße, Trittschall, entkoppelte Treppenläufe und die Lage des Aufzugsschachts neben Wohnräumen sind nicht bewertet. |
 | Barrierefreiheit | Wohnung 0.3 ist mit breiten Türen und Bewegungsflächen von 1,50 × 1,50 m geplant. Eine Quelle für die Maße fehlt, die Bewegungsflächen sind deshalb als unbelegt gekennzeichnet. Hauszugang, Schwellen und Ausstattung sind offen. |
-| Balkone | PLAN hat keinen eigenen Balkon. Die Platten sind freie Baukörper mit Namen. Geländer, Abdichtung, Gefälle, thermische Trennung und Tragwerk fehlen. |
+| Balkone | Bemessung der Kragplatten, Nachweis der thermischen Trennung, Höhe und Befestigung der Geländer, Aufkantung an den Türen und das Ziel der Rinnen sind offen. |
 | Dachraum | Ein Zugang zum Dachraum fehlt. PLAN führt über dem obersten Geschoss eine geschlossene Dachplatte. |
-| Aufzug | Die Schachtgrube und die Überfahrt sind nicht mit Gründung und Dachplatte abgestimmt. |
+| Aufzug | Die Grube schneidet die Bodenplatte aus, ist aber nicht mit den Fundamenten abgestimmt. Die Überfahrt ist nicht mit der Dachplatte abgestimmt. |
 | Keller | Kellerfenster, Lüftung und eine Rampe für Fahrräder fehlen. |
 | Lüftung | Das Bad der mittleren Wohnungen liegt innen und braucht eine Lüftung. |
 | Dachentwässerung | PLAN ordnet jede geneigte Dachfläche einem Ablauf zu, obwohl jede Rinne zwei Fallrohre hat. Regenspende, Nachweis der Rinnen und Einleitstelle fehlen. |
 | Solaranlage | Wechselrichter, Stränge, Masse der Module, Unterkonstruktion und Lasten sind nicht angegeben. |
-| Gelände | Das Gelände ist nicht modelliert. Die Terrassenplatten liegen ohne Unterbau vor dem Haus. |
+| Gelände | Das Gelände ist nicht modelliert. Die Terrassen liegen ohne Unterbau vor dem Haus. |
 
 ## Stand der Umsetzung
 
@@ -213,9 +229,10 @@ Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben und eing
 | Datei | Inhalt |
 | --- | --- |
 | `src/referenzmehrfamilienhaus.rs` | Zwölf Bauabschnitte, nach Zählung im Quelltext 67 Schritte |
-| `src/referenzmehrfamilienhaus/tests.rs` | Vergleich aller 91 Zeilen des Prüfblatts, Baustoffe, Angaben ohne Nachweis, Verlauf, Speichern, Ausgabe, Gleichlauf, Einstieg |
+| `src/referenzmehrfamilienhaus/tests.rs` | Vergleich aller 94 Zeilen des Prüfblatts, Baustoffe, Angaben ohne Nachweis, Verlauf, Speichern, Ausgabe, Gleichlauf, Einstieg |
 | `src/fensterprobe/mehrfamilienbild.rs` | Acht Prüfbilder: zwei Ansichten in 3D, vier Grundrisse, zwei Schnitte |
-| `src/baukoerper/plattenserie.rs` | `Plan::platten_setzen` legt mehrere freie Platten in einem Schritt an, mit derselben Prüfung wie das Baukörperfenster |
+| `src/balkon.rs` | Balkone und Terrassen aus [BIM-32](../BIM-32/Balkone.md), hier neun in einem Auftrag |
+| `src/baukoerper/plattenserie.rs` | `Plan::platten_setzen` legt mehrere freie Platten in einem Schritt an. Das Haus benutzt sie nicht mehr |
 
 Das Haus steht in der Auswahl „Referenzgebäude“ am Einstieg und in der Befehlssuche. In `referenzgebaeude::LISTE` hat es die Nummer 4, passend zu `Action::Reference` in `src/einstieg.rs`. Die Prüfbilder stehen in der Fensterprobe nach denen des Referenzwohnhauses.
 

@@ -49,6 +49,8 @@ mod giebeltest;
 #[cfg(test)]
 mod randtest;
 #[cfg(test)]
+mod traufetest;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wandtest;
@@ -59,6 +61,7 @@ pub(crate) use flaechen::{bereinigen, clip, konvex, umschliesst, Ebene}; // BIM-
 pub(crate) use formauftrag::FACHAUFTRAG as FORMAUFTRAG; // BIM-36
 pub(crate) use formen::{Formmasse, Profil, Richtung}; // BIM-36
 pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
+pub(crate) use rand::traufe::{Fusspfette, Traufbrett, Traufholz}; // BIM-13
 pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
@@ -357,6 +360,9 @@ pub(crate) struct Dach {
     pub waende: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attika: Option<Attika>,
+    /// Fußpfette und Traufbrett an allen sichtbaren Traufen.
+    #[serde(default, skip_serializing_if = "Traufholz::leer")]
+    pub traufholz: Traufholz,
 }
 
 /// Dachtyp mit Schichten von außen nach innen in Millimetern.
@@ -534,6 +540,7 @@ impl Dach {
                 x.pruefen()?;
             }
         }
+        rand::traufe::pruefen(self)?;
         if Dachtyp::finden(&self.typ).is_none() {
             return Err(format!("Unbekannter Dachtyp „{}“.", self.typ));
         }

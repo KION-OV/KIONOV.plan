@@ -579,7 +579,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
             &[],
-            0.,
+            crate::dacheinbau::platte::abzug(book), // BIM-24
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
@@ -762,6 +762,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     // BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
     out.extend(crate::baukoerper::dach::rand::tabelle(doc, book, m));
     out.extend(crate::baukoerper::dach::sparren::tabelle(book, m)); // BIM-36
+    out.extend(crate::baukoerper::dach::rand::traufe::tabelle(book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
     out.extend(crate::solar::strangtabelle(book, m));
@@ -783,6 +784,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::einheiten::tabellen(doc, book, m));
     // BIM-42: Platten, Fugen, Stellplätze und Stückliste.
     out.extend(crate::halle::tabellen(book, m));
+    // BIM-32: Balkone mit Aufbau, Geländer und Wandanschluss.
+    out.extend(crate::balkon::tabelle(doc, book, m));
     out
 }
 
@@ -1147,8 +1150,9 @@ pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
         }
     }
     // Die Dachplatte steht einmal in der Mengenliste und hat kein Treppenloch.
+    // BIM-24: Dacheinbauten öffnen sie.
     if let (2, Some(h)) = (tab, house) {
-        let area = platte::flaeche(&h.roof.outline);
+        let area = platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(book);
         slab_area += area;
         slab_volume += area * h.roof.slab;
     }

@@ -200,6 +200,7 @@ impl Plan {
             || self.raumtypen.open // BIM-35
             || self.hausgruppe.open // BIM-40
             || self.halle.open // BIM-42
+            || self.balkone.open // BIM-32
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -693,6 +694,7 @@ impl Plan {
         self.raumtypen_ui(c); // BIM-35
         self.hausgruppe_ui(c); // BIM-40
         self.halle_ui(c); // BIM-42
+        self.balkone_ui(c); // BIM-32
         if self.costs.open {
             self.costs_ui(c)
         }

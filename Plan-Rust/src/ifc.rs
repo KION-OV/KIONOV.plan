@@ -15,9 +15,11 @@ mod achsen; // BIM-33
 mod giebel; // BIM-13
 mod glaswand; // BIM-39
 mod ausbau; // BIM-41
+mod traufe; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
 mod halle; // BIM-42
+mod balkon; // BIM-32
 mod profilkoerper;
 mod shed; // BIM-36
 mod solar; // BIM-22
@@ -966,7 +968,7 @@ impl File {
         let loecher = if roof { vec![] } else { h.loecher(i) };
         let gross = platte::flaeche(&p.outline);
         let deducted = if roof {
-            0.
+            crate::dacheinbau::platte::abzug(book) // BIM-24
         } else {
             h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, &loecher) // BIM-16
         };
@@ -1032,6 +1034,7 @@ impl File {
         );
         if roof {
             self.group("roof", parent.obj, &[id]);
+            self.dachplattenloecher(book, m, Location { obj: id, place: at }, p.slab); // BIM-24
         } else {
             contained.push(id);
             self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
@@ -1548,6 +1551,7 @@ impl File {
         self.erschliessung(level, book, i, &mut contained); // BIM-16
         self.vorbauten(doc, book, level, i, &mut contained); // BIM-38
         self.hallenbau(level, book, i, &mut contained); // BIM-42
+        self.balkone(level, d, book, i, &mut contained); // BIM-32
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
@@ -1685,6 +1689,7 @@ impl File {
         }
         self.gruendach(level, book, i, &mut contained); // BIM-23
         self.innenausbau(level, d, book, i, z, &mut contained); // BIM-41
+        self.traufhoelzer(level, book, i, &mut contained); // BIM-13
         for t in &book.volumes.turns {
             let lower = t
                 .base

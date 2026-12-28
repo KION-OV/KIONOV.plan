@@ -268,6 +268,7 @@ fn mit_dach(d: &Doc, b: &Book, flach: bool, traufe: f64) -> (Doc, Book, String) 
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     };
     let mut p = crate::app::Plan::new(&Default::default());
     p.doc = d.clone();

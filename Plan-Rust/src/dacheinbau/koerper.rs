@@ -177,12 +177,13 @@ pub(crate) fn koerper(s: &Stand) -> Vec<Stueck> {
     out
 }
 
-/// Lotrechter Körper von der Dachunterseite bis zur Oberkante.
+/// Lotrechter Körper von der Unterseite des Dachs bis zur Oberkante. Liegt der
+/// Dachaufbau auf der Dachplatte, beginnt er an deren Unterseite.
 fn schacht(s: &Stand, l: &Lage) -> Vec<Stueck> {
     let e = &s.einbau;
     let oben = l.ebene.at(e.ort) + e.hoehe;
     vec![Stueck {
-        unten: s.umriss.iter().map(|&p| (p, l.ebene.at(p) - s.dicke - s.tiefer)).collect(),
+        unten: s.umriss.iter().map(|&p| (p, s.platte.map_or(l.ebene.at(p) - s.dicke - s.tiefer, |d| d.unten))).collect(),
         // Eine zu kurze Durchdringung ist ungültig, bleibt aber sichtbar.
         oben: s.umriss.iter().map(|&p| (p, oben.max(l.ebene.at(p) + 0.01))).collect(),
         farbe: if e.art == Art::Kamin { Farbe::Mauerwerk } else { Farbe::Metall },

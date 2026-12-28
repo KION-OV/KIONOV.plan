@@ -126,6 +126,17 @@ pub(crate) fn bauteile(doc: &Doc, book: &Book) -> Vec<Bauteil> {
             Ziel::Stab(teil),
         );
     }
+    // BIM-32: Auskragung, Stützen oder Auflager klärt das Tragwerk.
+    for b in book.balkone.liste.values() {
+        let a = &b.angabe;
+        neu(
+            format!("balkon/{}", b.id),
+            format!("{} {}", a.art.titel(), b.titel()),
+            a.ebene,
+            mitte(&a.umriss),
+            Ziel::Ort,
+        );
+    }
     for d in daecher(book) {
         let ebene = (0..ebenen).find(|i| book.identity.part("storey", *i) == d.level);
         neu(

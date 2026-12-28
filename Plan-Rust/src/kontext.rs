@@ -154,6 +154,7 @@ impl Plan {
                 self.kontext_erschliessung(ui, m.punkt); // BIM-16
                 self.kontext_raumtyp(ui, m.punkt); // BIM-35
                 self.kontext_halle(ui, m.punkt); // BIM-42
+                self.kontext_balkon(ui, m.punkt); // BIM-32
                 self.kontext_ausbau(ui, m.punkt); // BIM-17
                 self.kontext_bewegung_raum(ui, m.punkt); // BAA-01
             }
@@ -445,6 +446,7 @@ impl Plan {
         self.kontext_erschliessung(ui, p); // BIM-16
         self.kontext_raumtyp(ui, p); // BIM-35
         self.kontext_halle(ui, p); // BIM-42
+        self.kontext_balkon(ui, p); // BIM-32
         ui.separator();
         if aktiv(ui, !self.doc.items.is_empty(), "Alles auswählen", "Strg+A") {
             let ids: Vec<_> = self.doc.items.iter().map(|i| i.id).collect();

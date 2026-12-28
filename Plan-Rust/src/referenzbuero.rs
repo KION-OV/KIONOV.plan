@@ -262,6 +262,9 @@ fn schaechte(p: &mut Plan) -> R<()> {
         halte: (0..GESCHOSSE).collect(),
         // Angenommene reduzierte Ausführung, Herstellerangabe offen.
         grube: 0.3,
+        // Die Grube endet in der Bodenplatte, darunter bleiben 11 cm.
+        sohle: None,
+        grubenwand: None,
         kopf: 3.,
         vorplatz: 1.5,
     };

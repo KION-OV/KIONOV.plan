@@ -137,6 +137,7 @@ impl Source {
             erschliessung: b.erschliessung.clone(), // BIM-16
             achsen: b.achsen.clone(), // BIM-33
             hallenbau: b.hallenbau.clone(), // BIM-42
+            balkone: b.balkone.clone(), // BIM-32
             ..Book::default()
         };
         Self {
@@ -200,6 +201,7 @@ impl Source {
             && self.book.erschliessung == p.book.erschliessung // BIM-16
             && self.book.achsen == p.book.achsen // BIM-33
             && self.book.hallenbau == p.book.hallenbau // BIM-42
+            && self.book.balkone == p.book.balkone // BIM-32
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

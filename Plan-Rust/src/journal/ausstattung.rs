@@ -64,6 +64,7 @@ fields! {
     Achsen(achsen : crate::achsen::Achsraster) => "Achsraster", // BIM-33
     Raumtypen(raumtypen : crate::raumtypen::Raumtypen) => "Raum- und Geschosstypen", // BIM-35
     Hallenbau(hallenbau : crate::halle::Hallenbau) => "Hallen und Tiefgaragen", // BIM-42
+    Balkone(balkone : crate::balkon::Balkone) => "Balkone, Loggien und Terrassen", // BIM-32
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34

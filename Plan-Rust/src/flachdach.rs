@@ -24,6 +24,7 @@ mod ergebnis;
 mod fachauftrag; // KI-10
 mod fenster;
 mod keil;
+mod luecken; // BIM-24
 #[cfg(test)]
 pub(crate) mod tests;
 mod vorgang;

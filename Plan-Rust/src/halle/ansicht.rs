@@ -3,7 +3,7 @@
 //! Tragwerk selbst.
 use super::garage::Umfeld;
 use super::*;
-use crate::erschliessung::{dreiecke, form_drucken, form_malen, Form, Koerper};
+use crate::erschliessung::{dreiecke, formen_drucken, formen_malen, Form, Koerper};
 use crate::fassade::ansicht::Ansichtsteil;
 use crate::kern::Doc;
 use crate::planblatt::Drawing;
@@ -174,7 +174,7 @@ pub(super) fn malen(
 ) {
     for (b, formen) in zeichnung(doc, book, ebene) {
         let betont = wahl == Some(b);
-        formen.into_iter().for_each(|f| form_malen(p, f, scale, betont, &map));
+        formen_malen(p, formen, scale, betont, &map);
     }
 }
 
@@ -186,7 +186,7 @@ pub(super) fn tragwerk_malen(p: &Painter, book: &Book, ebene: usize, scale: f32,
         let k = s.kontur();
         [Form::Flaeche(k.clone(), GRAU), linie(ring(&k), TINTE, true, false)]
     });
-    binder.chain(stuetzen).for_each(|f| form_malen(p, f, scale, false, &map));
+    formen_malen(p, binder.chain(stuetzen).collect(), scale, false, &map);
 }
 
 /// Grundriss auf Papier. `mm` sind Millimeter je Meter. Nennt die Flächen, die
@@ -202,7 +202,7 @@ pub(crate) fn drucken(
         return Vec::new();
     }
     for (_, formen) in zeichnung(doc, book, ebene) {
-        formen.into_iter().for_each(|f| form_drucken(d, f, mm, &at));
+        formen_drucken(d, formen, mm, &at);
     }
     belegt(book, ebene).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))).collect()
 }

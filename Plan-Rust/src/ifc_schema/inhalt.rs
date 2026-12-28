@@ -114,6 +114,10 @@ fn raumtypen(_: &Doc, b: &Book) -> usize {
 fn hallenbau(_: &Doc, b: &Book) -> usize {
     b.hallenbau.liste().len()
 }
+/// BIM-32: Balkone, Loggien und Terrassen.
+fn balkone(_: &Doc, b: &Book) -> usize {
+    b.balkone.liste.len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -136,6 +140,10 @@ fn gruendaecher(_: &Doc, b: &Book) -> usize {
 // BIM-25
 fn flachdaecher(_: &Doc, b: &Book) -> usize {
     b.flachdach.daecher.len()
+}
+/// Dächer mit Fußpfette oder Traufbrett.
+fn traufhoelzer(_: &Doc, b: &Book) -> usize {
+    crate::baukoerper::dach::daecher(b).iter().filter(|d| !d.traufholz.leer()).count()
 }
 /// Rinnen, Fallrohre und Abdeckungen mit eingetragenen Maßen.
 fn dachraender(_: &Doc, b: &Book) -> usize {
@@ -278,7 +286,9 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Teilgeschosse, Lufträume und Rücksprünge", stand: [N, N], zaehlen: teilgeschosse,
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
     Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
-        hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
+        hinweis: "Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
+    Inhalt { titel: "Balkone, Loggien und Terrassen", stand: [T, T], zaehlen: balkone,
+        hinweis: "Platte mit Gefälle, Abdichtung, Belag, thermische Trennung und Geländer werden geschrieben; Rinnen, Abläufe und Lagen ohne Dicke fehlen" }, // BIM-32
     Inhalt { titel: "Raum- und Geschosstypen", stand: [N, N], zaehlen: raumtypen,
         hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
     Inhalt { titel: "Häuser und Gebäudefugen", stand: [V, V], zaehlen: haeuser,
@@ -294,7 +304,9 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,
         hinweis: "Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen" },
     Inhalt { titel: "Dachrinnen, Fallrohre und Attikaabdeckung", stand: [N, N], zaehlen: dachraender,
-        hinweis: "Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben" }, // BIM-13
+        hinweis: "Rinne, Fallrohr und Attikakrone fehlen, Dach und Wände werden geschrieben" }, // BIM-13
+    Inhalt { titel: "Fußpfette und Traufbrett", stand: [T, T], zaehlen: traufhoelzer,
+        hinweis: "Je gerader Traufe ein Körper mit Querschnitt; die Kerve im Sparren und Hölzer ohne vollständige Maße fehlen" }, // BIM-13
     Inhalt { titel: "Solaranlagen", stand: [T, T], zaehlen: solaranlagen,
         hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
     Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,

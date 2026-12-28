@@ -40,6 +40,7 @@ fn satteldach() -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 /// Schleppgaube 2 m breit, im Grundriss von x 4 bis 6 und y 5 bis 7.

@@ -18,6 +18,8 @@ use crate::kern::Doc;
 use crate::regenwasser::{Bauform, Fallrohr, Rinne};
 use eframe::egui::{vec2, Align2, Color32, Painter, Pos2, Shape, Stroke, Vec2};
 
+pub(crate) mod traufe;
+
 const WANDUNG: f64 = 0.004;
 const BOGEN: usize = 10;
 const ROHR: usize = 12;
@@ -60,6 +62,11 @@ pub(crate) enum Offen {
     Innen,
     Tropfkante,
     Umriss,
+    Hoehe,
+    Kerve,
+    Abstand,
+    Auskragung,
+    Sparren,
 }
 impl Offen {
     /// Deutsch, Italienisch, Englisch, Französisch.
@@ -89,6 +96,15 @@ impl Offen {
             Self::Innen => ["Überstand innen", "sporto interno", "inner overhang", "débord intérieur"],
             Self::Tropfkante => ["Tropfkante", "gocciolatoio", "drip edge", "larmier"],
             Self::Umriss => ["Umriss für den Überstand zu eng", "contorno troppo stretto", "outline too tight", "contour trop étroit"],
+            Self::Hoehe => ["Höhe", "altezza", "height", "hauteur"],
+            Self::Kerve => ["Kerventiefe", "profondità dell'intaglio", "birdsmouth depth", "profondeur d'entaille"],
+            Self::Abstand => {
+                ["Abstand von der Außenwandflucht", "distanza dal filo esterno", "distance from outer wall face", "distance au nu extérieur"]
+            }
+            Self::Auskragung => ["Überstand am Giebel", "sporto sul timpano", "overhang at gable", "débord au pignon"],
+            Self::Sparren => {
+                ["Dachtyp ohne Sparren, nicht dargestellt", "copertura senza puntoni, non rappresentata", "roof type without rafters, not shown", "toiture sans chevrons, non représentée"]
+            }
         }
     }
     pub fn text(self) -> &'static str {
@@ -408,6 +424,28 @@ fn hat_traufe(r: &Rinne, a: &Abschnitt) -> bool {
     r.traufen.iter().any(|t| (t.teil, t.kante) == (a.teil, a.kante))
 }
 
+/// Ecke am Anfang (0) oder Ende (1) eines Abschnitts zwischen den Traufen
+/// `alle`, dazu der Längsversatz der Gehrung je Meter Abstand vor der Traufe.
+fn ecke(alle: &[Abschnitt], a: &Abschnitt, ende: usize) -> (Ecke, f64) {
+    let nachbar = alle.iter().find(|q| {
+        (q.z - a.z).abs() < 1e-4 && if ende == 0 { q.b.dist(a.a) < 1e-6 } else { q.a.dist(a.b) < 1e-6 }
+    });
+    let Some(q) = nachbar else { return (Ecke::Ende, 0.) };
+    let (n1, n2) = (a.normale(), q.normale());
+    let c = 1. + dot(n1, n2);
+    if c < 0.05 {
+        return (Ecke::Ende, 0.);
+    }
+    let k = dot((n1 + n2) * (1. / c), a.richtung());
+    let dreht = if ende == 0 { cross(q.richtung(), a.richtung()) } else { cross(a.richtung(), q.richtung()) };
+    let art = match dreht {
+        x if x > 1e-6 => Ecke::Aussen,
+        x if x < -1e-6 => Ecke::Innen,
+        _ => Ecke::Gerade,
+    };
+    (art, k)
+}
+
 /// Alle Rinnen eines Dachs mit Lage, Ecken und Gefälle.
 pub(crate) fn laeufe<'a>(book: &'a Book, d: &Dach) -> Vec<Lauf<'a>> {
     let rinnen: Vec<&Rinne> = book.regenwasser.rinnen.iter().filter(|r| r.dach == d.id).collect();
@@ -416,25 +454,6 @@ pub(crate) fn laeufe<'a>(book: &'a Book, d: &Dach) -> Vec<Lauf<'a>> {
     let alle = d.flaechen().map(|f| abschnitte(&f)).unwrap_or_default();
     // Traufen mit Rinne. An gemeinsamen Ecken laufen sie auf Gehrung.
     let belegt: Vec<Abschnitt> = alle.iter().copied().filter(|a| rinnen.iter().any(|r| hat_traufe(r, a))).collect();
-    let ecke = |a: &Abschnitt, ende: usize| -> (Ecke, f64) {
-        let nachbar = belegt.iter().find(|q| {
-            (q.z - a.z).abs() < 1e-4 && if ende == 0 { q.b.dist(a.a) < 1e-6 } else { q.a.dist(a.b) < 1e-6 }
-        });
-        let Some(q) = nachbar else { return (Ecke::Ende, 0.) };
-        let (n1, n2) = (a.normale(), q.normale());
-        let c = 1. + dot(n1, n2);
-        if c < 0.05 {
-            return (Ecke::Ende, 0.);
-        }
-        let k = dot((n1 + n2) * (1. / c), a.richtung());
-        let dreht = if ende == 0 { cross(q.richtung(), a.richtung()) } else { cross(a.richtung(), q.richtung()) };
-        let art = match dreht {
-            x if x > 1e-6 => Ecke::Aussen,
-            x if x < -1e-6 => Ecke::Innen,
-            _ => Ecke::Gerade,
-        };
-        (art, k)
-    };
     rinnen
         .into_iter()
         .map(|rinne| {
@@ -472,7 +491,7 @@ pub(crate) fn laeufe<'a>(book: &'a Book, d: &Dach) -> Vec<Lauf<'a>> {
             let mut stuecke: Vec<Rinnenstueck> = eigene
                 .iter()
                 .map(|a| {
-                    let (e0, e1) = (ecke(a, 0), ecke(a, 1));
+                    let (e0, e1) = (ecke(&belegt, a, 0), ecke(&belegt, a, 1));
                     Rinnenstueck { ab: *a, ecken: [e0.0, e1.0], gehrung: [e0.1, e1.1], verlauf: vec![(0., 0., 0.), (a.laenge(), 0., 0.)] }
                 })
                 .collect();
@@ -793,6 +812,7 @@ pub(crate) fn koerper(doc: &Doc, book: &Book) -> Vec<(usize, Koerper)> {
         out.extend(l.iter().filter_map(|x| Some((x.ix, x.koerper()?))));
         out.extend(rohre(book, d, &l).iter().filter_map(|x| Some((x.ix, x.koerper()?))));
         out.extend(krone(doc, book, d).and_then(|x| Some((x.ix, x.koerper?))));
+        out.extend(traufe::hoelzer(book, d).iter().flat_map(|h| h.koerper().into_iter().map(|k| (h.ix, k))));
     }
     out
 }
@@ -1002,7 +1022,7 @@ pub(crate) fn bericht(doc: &Doc, book: &Book, d: &Dach) -> String {
         }
         s.push('\n');
     }
-    s
+    s + &traufe::bericht(book, d)
 }
 
 /// Rinnen mit Gefällerichtung, Fallrohre und Abdeckung in der Dachaufsicht.
@@ -1028,6 +1048,7 @@ pub(crate) fn zeichnen(p: &Painter, doc: &Doc, book: &Book, d: &Dach, map: impl 
             }
         }
     }
+    traufe::zeichnen(p, book, d, &map);
     let l = laeufe(book, d);
     for x in &l {
         let breite = x.rinne.masse.breite.map(|v| v / 1000.);

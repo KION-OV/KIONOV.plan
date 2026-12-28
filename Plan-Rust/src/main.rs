@@ -134,6 +134,7 @@ mod erschliessung; // BIM-16
 mod raumtypen; // BIM-35
 mod halle; // BIM-42
 mod stellplatz; // BIM-42
+mod balkon; // BIM-32
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

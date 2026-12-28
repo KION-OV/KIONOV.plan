@@ -211,6 +211,10 @@ impl Plan {
             if zeile(ui, "Hallen und Tiefgaragen …", "", self.halle.open, false) && frei {
                 self.run_entry_action(Action::Hallenbau);
             }
+            // BIM-32
+            if zeile(ui, "Balkone …", "", self.balkone.open, false) && frei {
+                self.run_entry_action(Action::Balkone);
+            }
         }
     }
 }
