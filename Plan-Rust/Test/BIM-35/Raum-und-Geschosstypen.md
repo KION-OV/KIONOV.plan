@@ -120,7 +120,7 @@ Die Fensterprobe hat acht neue Bilder: Übersicht, Anlegen, Einsetzen, Vorschau,
 
 ## Stand
 
-Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Programm und Tests übersetzen fehlerfrei. Gelaufen sind die Tests noch nicht, auch der Vergleich mit dem Prüfblatt steht aus. Die Bilder der Fensterprobe sind nicht aufgenommen, das Fenster ist also noch nicht am Bildschirm geprüft.
+Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Die erste Fassung übersetzt fehlerfrei. Die Erweiterung mit Kopien, Änderungen am Typ, gespiegelten Möbeln, weiteren Bauteilen und IFC-Gruppen ist noch nicht übersetzt. Gelaufen sind die Tests noch nicht, auch der Vergleich mit beiden Prüfblättern steht aus. Die Bilder der Fensterprobe sind nicht aufgenommen, das Fenster ist also noch nicht am Bildschirm geprüft.
 
 ## Offene Punkte
 

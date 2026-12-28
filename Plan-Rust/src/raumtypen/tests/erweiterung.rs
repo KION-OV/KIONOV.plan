@@ -184,7 +184,11 @@ fn badwand(ist: &mut pruefung::Masse) {
     let (nr, _, dicke) = p.book.types.wandtypen().into_iter().find(|(_, n, _)| n == "Trennwand 10").unwrap();
     let werte = Teilwerte { wandtyp: Some(nr), ..Default::default() };
     Auftrag::TeilAendern { typ: 1, teil: wand, werte }.ausfuehren(&mut p).unwrap();
-    let ziele: Vec<u32> = p.book.raumtypen.vorkommen.values().filter_map(|v| v.eigenes(wand)).collect();
+    let eigene = |v: &Vorkommen| match v.teile[&wand] {
+        Bindung { ziel: Ziel::Bauteil(id), anschluss: false, .. } => Some(id),
+        _ => None,
+    };
+    let ziele: Vec<u32> = p.book.raumtypen.vorkommen.values().filter_map(eigene).collect();
     assert_eq!(ziele.len(), 2);
     for id in ziele {
         assert!((finde(&p.doc, id).unwrap().thick - dicke).abs() < 1e-9);
