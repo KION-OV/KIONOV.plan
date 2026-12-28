@@ -414,6 +414,11 @@ impl Raumhuelle {
             let wand = g.wall.map_or(String::new(), |w| format!(" (Wand {w})"));
             let text = format!("{}{wand} · {}", book.level_name(g.floor), g.reason);
             if let Some(v) = vorlaeufig.as_mut().filter(|_| g.vorlaeufig()) {
+                let text = if g.reason == super::huelle::INNENFLAECHE {
+                    format!("{text} Gerechnet ist die Fläche bis zu den Wandachsen.")
+                } else {
+                    text
+                };
                 if !v.contains(&text) {
                     v.push(text);
                 }

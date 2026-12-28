@@ -1,6 +1,6 @@
 # LIVE-03 · Wärmeverluste und Raumluft beim Zeichnen
 
-**Stand: Entwurf. Der Code ist noch nicht übersetzt, die Tests sind geschrieben und noch nicht gelaufen. Rechenzeiten sind noch nicht gemessen.**
+**Stand: Entwurf. Im ersten gemeinsamen Testlauf am 28. Dezember 2026 schlug ein Prüffall fehl. Die Ursache ist behoben, der nächste Lauf steht aus. Rechenzeiten sind noch nicht gemessen.**
 
 Sobald Wände einen Raum bilden, zeigt die Kennzahlenleiste den Wärmeverlust, die Heizlast je Raum und die Luftmengen. Fehlende Angaben ergänzt ein Überschlag mit Startannahmen. Jede Annahme steht mit Quelle unter „Damit wurde gerechnet“. Eine Angabe im Projekt geht immer vor. Ins Projekt wird nichts geschrieben.
 
@@ -20,7 +20,7 @@ Sobald Wände einen Raum bilden, zeigt die Kennzahlenleiste den Wärmeverlust, d
 
 ## Offene Stellen der Raumhülle
 
-Freie Wandenden, abweichende Wandhöhen und Wandstücke ohne geschlossenen Raum kommen beim Zeichnen ständig vor. Der Überschlag rechnet darüber hinweg und nennt sie. Das gilt auch für gebogene, geneigte oder an das Dach angepasste Wände. Die Fenster „Heizlast“ und „Analyse“ bleiben streng und lassen solche Räume offen. Räume mit Luftraum oder Teilgeschoss bleiben auch im Überschlag offen.
+Freie Wandenden, abweichende Wandhöhen und Wandstücke ohne geschlossenen Raum kommen beim Zeichnen ständig vor. Der Überschlag rechnet darüber hinweg und nennt sie. Steht eine Wand frei im Raum, ist die lichte Fläche nicht eindeutig. Dann zählt die Fläche bis zu den Wandachsen, im Abnahmefall 22,85 statt 20,00 m². Der Überschlag nennt auch das. Die Toleranz gilt außerdem für gebogene, geneigte oder an das Dach angepasste Wände. Die Fenster „Heizlast“ und „Analyse“ bleiben streng und lassen solche Räume offen. Räume mit Luftraum oder Teilgeschoss bleiben auch im Überschlag offen.
 
 ## Startannahmen
 
@@ -34,6 +34,7 @@ Freie Wandenden, abweichende Wandhöhen und Wandstücke ohne geschlossenen Raum 
 | Schichten und Wärmeleitfähigkeiten | Wandtyp und Dachtyp des Projekts, sonst Beispielbibliothek | synthetische Beispielwerte, ohne Beleg |
 | Abluft | 45 m³/h je Küche und Bad, 25 m³/h je WC und Hauswirtschaftsraum | verbreitete Werte zu DIN 1946-6, nicht an der Norm geprüft. Andere Quellen nennen 40 und 20 m³/h |
 | Zuluft | gleich groß wie die Abluft, nach Fläche auf Wohn- und Schlafräume verteilt | ohne Beleg |
+| Beheiztes Nachbarhaus | gleich warm, also 20 °C hinter der Haustrennwand | ohne Beleg, nur für den Überschlag |
 | Keller, Garage, Technik, Lager | unbeheizt | ohne Beleg |
 
 Keine der genannten Normen lag im Original vor. Vor einer Freigabe sind die Werte dort zu prüfen.
@@ -62,6 +63,7 @@ Die [Prüffälle](../../src/mitrechnung/energie/tests.rs) decken außerdem ab: f
 
 - Heizwärmebedarf und Überhitzung rechnet PLAN nicht. Beides steht als offen in der Leiste.
 - Wärmebrücken, Aufheizen und innere Gewinne fehlen wie in HEI-01.
+- Glasdach, Lichtband, Giebel und Shedverglasung bleiben ohne belegten U-Wert offen. Der Raum darunter fehlt dann in der Summe.
 - Die Raumart folgt Stichwörtern in Name und Nutzung.
 - Für Büros und Gasträume fehlen Luftmengen, weil die Personenzahl fehlt.
 - Zu- und Abluft gleichen sich im ganzen Gebäude aus, nicht je Wohnung. Überströmung ergänzt der Überschlag nicht.

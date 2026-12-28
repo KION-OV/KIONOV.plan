@@ -39,6 +39,9 @@ pub(crate) struct Aussenteil {
     pub ix: usize,
     pub key: String,
     pub art: Art,
+    /// Gegenseite. Eine Wand kann an mehrere grenzen, etwa an ein Nachbarhaus
+    /// und an Außenluft. Bei Räumen steht der Schlüssel.
+    pub gegen: String,
     pub flaeche: f64,
     pub u: f64,
     /// Kennung des Aufbaus. Der U-Wert eines Fensters hängt auch von seiner
@@ -82,7 +85,7 @@ pub(crate) struct Wirkung {
     pub temperatur: f64,
 }
 pub(crate) fn wirkung(alt: &[Aussenteil], neu: &[Aussenteil]) -> Wirkung {
-    let name = |t: &Aussenteil| (t.raum.clone(), t.key.clone(), t.art);
+    let name = |t: &Aussenteil| (t.raum.clone(), t.key.clone(), t.art, t.gegen.clone());
     let mut alt: BTreeMap<_, &Aussenteil> = alt.iter().map(|t| (name(t), t)).collect();
     let mut w = Wirkung::default();
     for t in neu {
@@ -360,6 +363,12 @@ fn aufbauten_ergaenzen(
     let grad = |h: &Heizung, key: &str| h.raeume.get(key).and_then(|r| r.temperatur.as_ref()).map(|k| k.wert);
     let schluessel: Vec<String> = u.huelle.zonen.iter().map(|z| z.key.clone()).collect();
     let mut innen_schichten = false;
+    // Die Gegentemperatur gilt je Wand. Grenzt eine Wand auch an ein
+    // Nachbarhaus, gehört sie diesem Teil.
+    let am_nachbarhaus: BTreeSet<String> = (u.huelle.zonen.iter().flat_map(|z| &z.teile))
+        .filter(|t| t.nach == Nach::Nachbarhaus)
+        .map(|t| t.key.clone())
+        .collect();
     for z in &mut u.huelle.zonen {
         // Ein unbeheizter Raum hat keine Heizlast, seine Hülle zählt nicht.
         if h.raeume.get(&z.key).is_some_and(|r| r.unbeheizt) {
@@ -422,6 +431,8 @@ fn aufbauten_ergaenzen(
                 // Die Dämmung liegt im Dach, der Dachraum darunter bleibt warm.
                 Nach::Dachraum if unter_dachhuelle.contains(&t.key) => (1., "Die Dämmung liegt in der Dachfläche, gerechnet mit der waagerechten Fläche"),
                 Nach::Dachraum => an::FX_DACHRAUM,
+                // Der übrige Teil bleibt offen, das meldet die Heizlast.
+                Nach::Untergeschoss if am_nachbarhaus.contains(&t.key) => continue,
                 Nach::Untergeschoss => an::FX_ERDREICH,
                 Nach::Nachbarhaus => an::FX_NACHBARHAUS, // BIM-40
                 _ => continue,
@@ -545,6 +556,10 @@ fn auswerten(
                 ix: z.ix,
                 key: t.key.clone(),
                 art: t.art,
+                gegen: match t.nach {
+                    Nach::Zone(i) => u.huelle.zonen[i].key.clone(),
+                    nach => format!("{nach:?}"),
+                },
                 flaeche: t.flaeche,
                 u: wert,
                 aufbau: match &t.aufbau {

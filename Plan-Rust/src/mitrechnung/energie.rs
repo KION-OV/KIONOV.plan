@@ -93,7 +93,9 @@ struct Bauteil<'a> {
 }
 fn bauteile(e: &Entwurf) -> Vec<Bauteil<'_>> {
     let mut v: BTreeMap<(Art, &str), Bauteil> = BTreeMap::new();
-    for t in &e.teile {
+    // Flächen ohne Temperaturunterschied verlieren nichts und würden den
+    // Mittelwert verfälschen, etwa die Wand zum beheizten Nachbarhaus.
+    for t in e.teile.iter().filter(|t| t.faktor != 0.) {
         let key = if matches!(t.art, Art::Dach | Art::Boden) { "" } else { t.key.as_str() };
         let raum = Some(t.raum.as_str());
         let b = v.entry((t.art, key)).or_insert(Bauteil { teil: t, raum, flaeche: 0., verlust: 0. });
