@@ -97,6 +97,28 @@ Ursprung (30 | 0), Drehung 30°, zwei Achsen 6 und 7 im Abstand 5,00 m, zwei Ach
 - 7/F: (32,330 127 | 5,964 102)
 - Achse 7 um 0,60 m: 7/F rückt um (0,519 615 | 0,300 000) auf (32,849 742 | 6,264 102)
 
+### Dach über dem Gebäude
+
+Die Außenwände sind 0,30 m dick, der Dachumriss liegt in ihrer Außenflucht. Achse 5 rückt um 0,60 m.
+
+| Größe | vorher | nachher | Rechnung |
+|---|---|---|---|
+| Umriss in x | −0,15 bis 22,65 m | −0,15 bis 23,25 m | 23,10 + 0,15 |
+| Umriss in y | −0,15 bis 15,15 m | −0,15 bis 15,15 m | |
+| Grundfläche ohne Überstand | 348,84 m² | 358,02 m² | 22,80 · 15,30 und 23,40 · 15,30 |
+
+Ein Dachablauf bei (22,00 | 7,50) liegt 0,65 m vor der Außenflucht auf Achse 5 und rückt mit ihr auf (22,60 | 7,50). Ein Ablauf bei (10,00 | 7,50) bleibt stehen. Traufe, Giebel, Neigung und Überstand bleiben gleich.
+
+### Achsraster aus einer IFC-Datei
+
+Eine von Hand geschriebene Datei in Millimetern mit den Achsen 1, 2 und 3 bei x = 0, 6.000 und 10.500 mm und den Achsen A, B bei y = 0 und 5.000 mm. Das Raster steht bei (2.000 | 1.000) mm. In IFC zeigt y nach oben, im Plan nach unten.
+
+- Feldweiten 6,00 und 4,50 m zwischen den Zahlen, 5,00 m zwischen den Buchstaben
+- Achskreuz 1/A im Plan: (2,00 | −1,00), 3/B: (12,50 | −6,00)
+- Achse B liegt im Plan oberhalb von A. Von oben nach unten folgen B und A.
+
+Der eigene Export des Prüfgebäudes mit Teilraster muss beim Einlesen dieselben Lagen, Drehungen und Namen ergeben.
+
 ## Umsetzung
 
 | Teil | Quelle |
