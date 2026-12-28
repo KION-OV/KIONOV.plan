@@ -1,6 +1,6 @@
 # LIVE-03 · Wärmeverluste und Raumluft beim Zeichnen
 
-**Stand: Entwurf. Die Tests sind geschrieben, aber noch nicht gelaufen. Rechenzeiten sind noch nicht gemessen.**
+**Stand: Entwurf. Der Code ist noch nicht übersetzt, die Tests sind geschrieben und noch nicht gelaufen. Rechenzeiten sind noch nicht gemessen.**
 
 Sobald Wände einen Raum bilden, zeigt die Kennzahlenleiste den Wärmeverlust, die Heizlast je Raum und die Luftmengen. Fehlende Angaben ergänzt ein Überschlag mit Startannahmen. Jede Annahme steht mit Quelle unter „Damit wurde gerechnet“. Eine Angabe im Projekt geht immer vor. Ins Projekt wird nichts geschrieben.
 

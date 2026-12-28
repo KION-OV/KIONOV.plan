@@ -194,7 +194,7 @@ impl Speicher {
 fn schluessel(m: &Modellstand) -> String {
     let b = &m.book;
     pruefsumme(&(
-        (&m.doc, &b.house, &b.meta.uid, &b.meta.revision, &b.identity),
+        (&m.doc, &b.house, &b.meta.uid, &b.meta.revision, format!("{:?}", b.identity)),
         (&b.walls, &b.windows, &b.volumes, &b.rooms, &b.teilebenen),
         (&b.physics, &b.analysis, &b.heizung, &b.lueftung),
     ))

@@ -25,7 +25,7 @@ mod rechnen;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use bilanz::{Bilanz, Raumzeile, Teilzeile}; // LIVE-03
+pub(crate) use bilanz::Bilanz; // LIVE-03
 pub(crate) use fenster::Fenster;
 
 type R<T> = Result<T, String>;
