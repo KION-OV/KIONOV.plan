@@ -66,7 +66,7 @@ cargo test --release --locked --offline ifc_schema
 | `bericht_stimmt_mit_den_tabellen_ueberein` | Tabellen in dieser Datei gleichen dem Code |
 | `begleitbericht_nennt_beide_schemata` | Auslassungen je Schema im gespeicherten Bericht |
 
-Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft.
+Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft. `IfcGeographicElement` folgt mit LAND-09 als 146. Klasse, der Abgleich mit dem Schemaregister steht noch aus.
 
 ## Offener Schritt: Gegenprüfung mit einem dritten Werkzeug
 
@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 29 | 53 | 15 |
-| IFC4 | Lesen | 60 | 41 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 29 | 64 | 3 |
-| IFC4.3 | Lesen | 62 | 49 | 32 | 3 |
+| IFC4 | Schreiben | 49 | 30 | 53 | 15 |
+| IFC4 | Lesen | 60 | 42 | 30 | 15 |
+| IFC4.3 | Schreiben | 50 | 30 | 64 | 3 |
+| IFC4.3 | Lesen | 62 | 50 | 32 | 3 |
 
 <!-- Ende Summen -->
 
@@ -167,6 +167,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
 | Gelände und Grundstück | nicht | nicht | IfcSite bleibt ohne Form |
+| Freianlagen | teilweise | teilweise | Beläge, Pflanzflächen, Mauern, Zäune, Tore, Bäume, Leuchten und Ausstattung als eigene Körper; Schichten nur als Eigenschaft, Entfallendes und Wege ohne Aufbau fehlen |
 | Projektgliederung | nicht | nicht | Eigene Gliederung und Zuordnungen fehlen |
 | Profilskizzen ohne Körper | nicht | nicht | Nur fertige Profilkörper werden geschrieben |
 | Technikstrecken im früheren Format | nicht | nicht | Nur das Leitungsnetz wird geschrieben |
@@ -225,6 +226,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCRAMPFLIGHT | teilweise | teilweise | teilweise | teilweise | Trianguliert, je Lauf ein Bauteil |
 | IFCTRANSPORTELEMENT | teilweise | teilweise | teilweise | teilweise | Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen |
 | IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt |
+| IFCGEOGRAPHICELEMENT | teilweise | teilweise | teilweise | teilweise | Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände fehlt |
 | IFCREINFORCINGBAR | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCELEMENTASSEMBLY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCBUILTELEMENT | nicht im Schema | nicht im Schema | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |

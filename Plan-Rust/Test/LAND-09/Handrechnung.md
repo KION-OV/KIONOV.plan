@@ -2,7 +2,7 @@
 
 28. Dezember 2026 · vor dem ersten Vergleich mit dem Programm festgelegt · nur synthetische Daten
 
-Stand: Die Umsetzung von LAND-09 fehlt noch. Dieses Blatt enthält nur die Sollwerte.
+Dieses Blatt enthält nur die Sollwerte. Umfang und Stand der Prüfung stehen unter [Freianlagen](Freianlagen.md).
 
 Grundlage ist das [Hanggrundstück 24 × 24 m](../LAND-05/Hanggrundstueck.csv) aus LAND-05 mit 576,00 m². Alle Flächen gelten im Grundriss, Schichtdicken lotrecht. Versiegelungsgrade, Wurzelbereich und Schutzabstand sind Prüfwerte und keine Normwerte.
 

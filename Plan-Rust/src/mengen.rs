@@ -751,6 +751,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::flachdach::tabelle(book, m));
     // BIM-16: Rampen, Schächte und Aufzüge mit ihren Öffnungen.
     out.extend(crate::erschliessung::tabelle(book, m));
+    // LAND-09: Außenanlagen, Pflanzliste und Versiegelung.
+    out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
     out
 }
 

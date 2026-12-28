@@ -18,6 +18,7 @@ mod profilkoerper;
 mod solar; // BIM-22
 mod tragwerk;
 mod dacheinbau; // BIM-24
+mod garten; // LAND-09
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -177,6 +178,8 @@ struct File {
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
     duplicate: bool,
+    /// LAND-09 · Grundstück für die Freianlagen.
+    grund: Option<Location>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -479,6 +482,7 @@ impl File {
             &format!("$,#{site_pos},$,$,.ELEMENT.,$,$,$,$,$"),
         );
         self.group("project", project, &[site]);
+        self.grund = Some(Location { obj: site, place: site_pos }); // LAND-09
         let place = self.place(site_pos, 0., 0., 0., None);
         let obj = self.root(
             "BUILDING",
@@ -1841,6 +1845,7 @@ pub fn write_schema(
     }
     file.wall_types();
     file.net_systems();
+    file.garten(book); // LAND-09
     file.group("building", building.obj, &storeys);
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());
