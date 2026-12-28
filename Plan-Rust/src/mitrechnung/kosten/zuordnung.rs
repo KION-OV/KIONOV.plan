@@ -150,8 +150,8 @@ pub(crate) fn daemmsysteme(posten: &[Posten], a: &Ansaetze) -> BTreeSet<String> 
         .collect()
 }
 
-fn kodex(leistung: &str, kodex: &str, einheit: Einheit, aus: Einheit, faktor: impl Into<Option<f64>>) -> Ansatz {
-    Ansatz { leistung: leistung.into(), preis: Preis::Kodex(kodex.into()), einheit, aus, faktor: faktor.into() }
+fn kodex(leistung: &str, kodex: &str, einheit: Einheit, aus: Einheit, faktor: f64) -> Ansatz {
+    Ansatz { leistung: leistung.into(), preis: Preis::Kodex(kodex.into()), einheit, aus, faktor: Some(faktor) }
 }
 /// Position, die das Bauteil in ihrer eigenen Einheit abrechnet.
 fn eins(leistung: &str, k: &str, einheit: Einheit) -> Vec<Ansatz> {
@@ -159,7 +159,8 @@ fn eins(leistung: &str, k: &str, einheit: Einheit) -> Vec<Ansatz> {
 }
 /// Der Stahlgehalt folgt aus der Statik. Ohne Eingabe bleibt er offen.
 fn bewehrung() -> Ansatz {
-    kodex("Betonstahl, Gehalt in kg je m³ Beton angeben", "02.05.01.01.A", Kilogramm, Kubikmeter, None)
+    let a = kodex("Betonstahl, Gehalt in kg je m³ Beton angeben", "02.05.01.01.A", Kilogramm, Kubikmeter, 1.);
+    Ansatz { faktor: None, ..a }
 }
 fn beton(gruendung: bool) -> Ansatz {
     let k = if gruendung { "02.04.80.15.E" } else { "02.04.80.15.D" };
