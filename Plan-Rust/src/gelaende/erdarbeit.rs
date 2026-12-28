@@ -17,6 +17,7 @@ mod bilanz;
 mod datei;
 mod karte;
 mod keller;
+pub(crate) mod profil; // BIM-37
 pub(crate) mod hanghaus;
 pub(crate) mod probe;
 #[cfg(test)]

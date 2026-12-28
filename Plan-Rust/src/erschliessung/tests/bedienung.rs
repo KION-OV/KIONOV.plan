@@ -6,7 +6,7 @@ use eframe::egui::{
     vec2, Event, FullOutput, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, Rect, Shape, Vec2,
 };
 
-const GROSS: Vec2 = vec2(1440., 900.);
+pub(crate) const GROSS: Vec2 = vec2(1440., 900.);
 pub(crate) const STRG: Modifiers = Modifiers { ctrl: true, command: true, ..Modifiers::NONE };
 
 pub(crate) struct Tisch {
@@ -52,7 +52,7 @@ impl Tisch {
         }
     }
     /// Mitte des zuletzt gezeichneten, vollständig sichtbaren Texts.
-    fn ort(&mut self, text: &str) -> Option<Pos2> {
+    pub fn ort(&mut self, text: &str) -> Option<Pos2> {
         let schirm = Rect::from_min_size(Pos2::ZERO, self.groesse);
         let out = self.bild(vec![], Modifiers::NONE);
         out.shapes.iter().rev().find_map(|s| {

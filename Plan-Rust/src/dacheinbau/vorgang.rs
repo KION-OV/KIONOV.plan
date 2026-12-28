@@ -25,6 +25,11 @@ impl Vorgang {
     /// Reine Fachoperation ohne Seiteneffekt. Ein Einbau, der nicht passt,
     /// wird mit Grund abgelehnt.
     pub fn anwenden(&self, alt: &Book) -> R<(Book, String)> {
+        // BIM-37: Eine übernommene Durchdringung wird am Schornstein geändert.
+        let (Self::Setzen { einbau: Einbau { id, .. } } | Self::Versetzen { id, .. } | Self::Entfernen { id }) = self;
+        if let Some(zug) = crate::schornstein::fuehrt(alt, id) {
+            return Err(format!("Diese Dachöffnung folgt {zug}. Bitte am Schornstein ändern."));
+        }
         let mut book = alt.clone();
         let liste = &mut book.dacheinbauten.liste;
         let platz = |id: &str| -> R<usize> {

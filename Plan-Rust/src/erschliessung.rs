@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod anschluss;
-mod ansicht;
+pub(crate) mod ansicht; // Form: BIM-37
 mod auftrag;
 mod befund;
 mod fachauftrag;

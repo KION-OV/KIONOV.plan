@@ -312,6 +312,8 @@ pub(crate) enum Action {
     Hallenbau, // BIM-42
     Balkone, // BIM-32
     Aussenleitungen, // LAND-10
+    Keller, // BIM-37
+    Schornstein, // BIM-37
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -868,6 +870,22 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Bestandsleitungen, Hausanschlüsse, Schächte und Ortung mit Überdeckung, Baugrube und Stützmauer"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Keller,
+        "Kellerabdichtung",
+        "",
+        "rect",
+        "Bauwerksabdichtung, Drainage, Lichtschächte und Durchdringungen am Keller"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Schornstein,
+        "Schornstein und Feuerstätte",
+        "",
+        "rect",
+        "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1470,6 +1488,8 @@ impl Plan {
             Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
             Action::Balkone => self.balkone_oeffnen(crate::balkon::Einstieg::Uebersicht), // BIM-32
             Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
+            Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
+            Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

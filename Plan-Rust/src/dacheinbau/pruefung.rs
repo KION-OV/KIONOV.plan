@@ -113,6 +113,8 @@ pub(crate) struct Stand {
     /// Der Größe nach.
     pub abstaende: Vec<Abstand>,
     pub offen: Vec<String>,
+    /// BIM-37: Öffnung eines Schornsteins. Körper und Angaben gehören dem Zug.
+    pub gefuehrt: bool,
 }
 impl Stand {
     /// BIM-38: Glas und Rahmen, sobald die Sprossenteilung feststeht.
@@ -156,6 +158,7 @@ impl Stand {
             gruende: Vec::new(),
             abstaende: Vec::new(),
             offen,
+            gefuehrt: false,
         }
     }
 }
@@ -405,16 +408,37 @@ fn zug_abstand_rand(umriss: &[Pt], ring: &[Pt]) -> f64 {
     (0..n).map(|i| zug_abstand(umriss, &[ring[i], ring[(i + 1) % n]])).fold(f64::INFINITY, f64::min)
 }
 
-/// Alle Einbauten am aktuellen Dach, in der Reihenfolge der Liste.
+/// Eigene Einbauten, danach die Durchführungen der Schornsteine aus BIM-37.
+fn liste(b: &Book) -> Vec<Einbau> {
+    let mut l = b.dacheinbauten.liste.clone();
+    l.extend(crate::schornstein::durchfuehrungen(b));
+    l
+}
+/// Prüft eigene und geführte Einbauten eines Dachs zusammen.
+fn pruefen_im(b: &Book, d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
+    let mut out = pruefen(d, liste);
+    for s in out.iter_mut().filter(|s| b.dacheinbauten.einbau(&s.einbau.id).is_none()) {
+        s.gefuehrt = true;
+        s.offen.clear();
+    }
+    out
+}
+/// Weder Einbauten noch Schornsteine im Projekt.
+pub(crate) fn leer(b: &Book) -> bool {
+    b.dacheinbauten.is_empty() && b.schornsteine.zuege.is_empty()
+}
+
+/// Alle Einbauten am aktuellen Dach, in der Reihenfolge der Liste, danach die
+/// geführten.
 pub(crate) fn auswerten(b: &Book) -> Vec<Stand> {
-    let liste = &b.dacheinbauten.liste;
-    if liste.is_empty() {
+    if leer(b) {
         return Vec::new();
     }
+    let liste = &liste(b);
     let mut out: Vec<Stand> = Vec::new();
     for d in daecher(b) {
         let ebene = wand::ebene_von(b, d);
-        for mut s in pruefen(d, liste) {
+        for mut s in pruefen_im(b, d, liste) {
             s.ebene = ebene;
             s.platte = platte::unter(b, &s);
             out.push(s);
@@ -432,7 +456,7 @@ pub(crate) fn auswerten(b: &Book) -> Vec<Stand> {
 /// und führt den Flächenbezug nach. `neu` steht in der Reihenfolge der Flächen.
 pub(crate) fn oeffnen(b: &mut Book, d: &Dach, neu: &mut [Body]) -> R<()> {
     let flaechen = d.flaechen()?;
-    for s in pruefen(d, &b.dacheinbauten.liste) {
+    for s in pruefen_im(b, d, &liste(b)) {
         if let Some(e) = b.dacheinbauten.liste.iter_mut().find(|e| e.id == s.einbau.id) {
             e.flaeche = s.einbau.flaeche;
         }
@@ -461,7 +485,7 @@ pub(crate) fn oeffnen(b: &mut Book, d: &Dach, neu: &mut [Body]) -> R<()> {
 /// Öffnungsfläche der gültigen Einbauten eines Dachs, in der Dachebene.
 pub(crate) fn abzug(b: &Book, dach: &str) -> f64 {
     let d = daecher(b).iter().find(|d| d.id == dach);
-    let stand = d.map_or(Vec::new(), |d| pruefen(d, &b.dacheinbauten.liste));
+    let stand = d.map_or(Vec::new(), |d| pruefen_im(b, d, &liste(b)));
     stand.iter().filter(|s| s.gueltig()).map(|s| s.flaeche).sum()
 }
 
@@ -486,8 +510,10 @@ pub(crate) fn umrisse(b: &Book, dach: &str) -> Vec<Umriss> {
     let Some(d) = daecher(b).iter().find(|d| d.id == dach) else { return Vec::new() };
     let umriss = |s: Stand| {
         let hoehen = koerper(&s).into_iter().flat_map(|k| k.oben).map(|p| p.1);
+        // Der Zug endet waagerecht, seinen Körper kennt nur BIM-37.
+        let zug = s.lage.filter(|_| s.gefuehrt).map(|l| l.ebene.at(l.ort) + s.einbau.hoehe);
         Umriss {
-            oben: hoehen.fold(f64::MIN, f64::max),
+            oben: hoehen.chain(zug).fold(f64::MIN, f64::max),
             gueltig: s.gueltig(),
             id: s.einbau.id,
             name: s.einbau.name,
@@ -496,14 +522,14 @@ pub(crate) fn umrisse(b: &Book, dach: &str) -> Vec<Umriss> {
             ring: s.umriss,
         }
     };
-    pruefen(d, &b.dacheinbauten.liste).into_iter().map(umriss).collect()
+    pruefen_im(b, d, &liste(b)).into_iter().map(umriss).collect()
 }
 
 /// Was eine Dachänderung an den Einbauten bewirkt, für die Meldung am Dach.
 pub(crate) fn pruefhinweis(alt: &Book, neu: &Book) -> String {
     let vorher = auswerten(alt);
     let mut t = String::new();
-    let weg = vorher.iter().filter(|s| neu.dacheinbauten.einbau(&s.einbau.id).is_none()).count();
+    let weg = vorher.iter().filter(|s| !s.gefuehrt && neu.dacheinbauten.einbau(&s.einbau.id).is_none()).count();
     if weg > 0 {
         t += &match weg {
             1 => " · 1 Dacheinbau mit entfernt".to_owned(),

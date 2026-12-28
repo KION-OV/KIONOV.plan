@@ -21,6 +21,8 @@ mod erschliessung; // BIM-16
 mod halle; // BIM-42
 mod balkon; // BIM-32
 mod aussenleitungen; // LAND-10
+mod keller; // BIM-37
+mod schornstein; // BIM-37
 mod profilkoerper;
 mod shed; // BIM-36
 mod solar; // BIM-22
@@ -197,6 +199,9 @@ struct File {
     fremd: std::collections::BTreeSet<u32>,
     /// LAND-09 · Grundstück für die Freianlagen.
     grund: Option<Location>,
+    /// BIM-37: einmal je Ausgabe gerechnet.
+    keller: Option<std::rc::Rc<crate::keller::Stand>>,
+    schornstein: Option<std::rc::Rc<crate::schornstein::Stand>>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -1040,6 +1045,7 @@ impl File {
         if roof {
             self.group("roof", parent.obj, &[id]);
             self.dachplattenloecher(book, m, Location { obj: id, place: at }, p.slab); // BIM-24
+            self.zugoeffnungen(book, h.levels.len(), Location { obj: id, place: at }, p.slab, "roof"); // BIM-37
         } else {
             contained.push(id);
             self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
@@ -1470,7 +1476,7 @@ impl File {
     }
     fn storey(
         &mut self,
-        d: &Doc,
+        (doc, d): (&Doc, &Doc),
         book: &Book,
         m: &Meta,
         building: Location,
@@ -1560,6 +1566,12 @@ impl File {
         // LAND-10: Der Außenbereich gehört einmal zum untersten Geschoss.
         if i == 0 {
             self.aussenleitungen(level, d, book, z, &mut contained);
+        }
+        if let Some(s) = self.keller.clone() {
+            self.keller(&s, m, level, i, z, &mut contained); // BIM-37
+        }
+        if let Some(s) = self.schornstein.clone() {
+            self.schornstein(&s, m, level, i, z, &mut contained); // BIM-37
         }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
@@ -1896,6 +1908,11 @@ fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
 /// Geschosse und Bauteile eines Hauses.
 fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Location) -> Result<(), String> {
     file.fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
+    // BIM-37: je Haus einmal gerechnet.
+    let keller = (!book.keller.is_empty()).then(|| crate::keller::auswerten(doc, book)).transpose()?;
+    let schornstein = (!book.schornsteine.is_empty()).then(|| crate::schornstein::auswerten(doc, book)).transpose()?;
+    file.keller = keller.map(std::rc::Rc::new);
+    file.schornstein = schornstein.map(std::rc::Rc::new);
     let mut storeys = Vec::new();
     for v in book
         .volumes
@@ -1925,7 +1942,7 @@ fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Locati
     let profiles = profilkoerper::products(book)?;
     for i in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
         let d = book.house.as_ref().map_or(doc, |h| h.doc(doc, i));
-        storeys.push(file.storey(d, book, meta, building, i, &network, &profiles));
+        storeys.push(file.storey((doc, d), book, meta, building, i, &network, &profiles));
     }
     file.achsraster(book, building); // BIM-33
     file.wall_types();

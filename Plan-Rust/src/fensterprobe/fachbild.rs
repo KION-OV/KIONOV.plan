@@ -60,6 +60,8 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.halle = Default::default(); // BIM-42
     p.balkone = Default::default(); // BIM-32
     p.aussenleitungen = Default::default(); // LAND-10
+    p.keller = Default::default(); // BIM-37
+    p.schornstein = Default::default(); // BIM-37
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
     p.field = Default::default();

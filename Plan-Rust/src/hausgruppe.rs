@@ -359,6 +359,7 @@ struct Projektweit {
     agent: crate::rahmen::agent::Protokoll,
     office: crate::buero::Office,
     regelwerk: crate::regelwerk::Regelwerk,
+    richtpreise: crate::richtpreise::Projektpreise, // KOS-01
 }
 impl Projektweit {
     fn nehmen(b: &mut Book) -> Self {
@@ -368,6 +369,7 @@ impl Projektweit {
             agent: std::mem::take(&mut b.agent),
             office: std::mem::take(&mut b.office),
             regelwerk: std::mem::take(&mut b.regelwerk),
+            richtpreise: std::mem::take(&mut b.richtpreise),
         }
     }
     fn setzen(self, b: &mut Book) {
@@ -376,6 +378,7 @@ impl Projektweit {
         b.agent = self.agent;
         b.office = self.office;
         b.regelwerk = self.regelwerk;
+        b.richtpreise = self.richtpreise;
     }
 }
 

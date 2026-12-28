@@ -1658,7 +1658,7 @@ fn stack(
         spans.push(cut);
     }
     let roof = crate::platte::strecken(&house.roof.outline, p.a, p.b);
-    // BIM-24: Lichtkuppel, Ausstieg und Lüfter öffnen auch die Dachplatte.
+    // BIM-24, BIM-37: Dacheinbauten und Schornsteine öffnen auch die Dachplatte.
     let roof = crate::dacheinbau::platte::strecken(book, roof, p.a, p.b);
     let extra = book.volumes.sections(book, p.a, p.b);
     for s in &extra {
@@ -1735,6 +1735,11 @@ fn stack(
     // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
     // an First und Platte.
     let sohle = lower;
+    // BIM-37: Drainage und Lichtschächte unter der Platte, der Zug über Dach.
+    let keller = crate::keller::schnitt(doc, book, p.a, p.b);
+    lower = keller.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(lower, f64::min);
+    let schornstein = crate::schornstein::schnitt(doc, book, p.a, p.b);
+    peak = schornstein.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(peak, f64::max);
     if let Some((unten, oben)) = crate::balkon::spanne(&balkone) {
         lower = lower.min(unten);
         peak = peak.max(oben);
@@ -2046,6 +2051,11 @@ fn stack(
     }
     // LAND-10: Rohre und Schächte im Außenbereich.
     for (q, farbe) in &aussenleitungen {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
+    }
+    // BIM-37: Abdichtung, Lichtschächte, Drainage, Schornstein und Feuerstätten.
+    for (q, farbe) in keller.iter().chain(&schornstein) {
         let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
         b.poly(&q, *farbe, INK, 0.7);
     }

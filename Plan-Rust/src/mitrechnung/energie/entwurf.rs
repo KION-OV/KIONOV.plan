@@ -423,12 +423,17 @@ fn aufbauten_ergaenzen(
                 Nach::Dachraum if unter_dachhuelle.contains(&t.key) => (1., "Die Dämmung liegt in der Dachfläche, gerechnet mit der waagerechten Fläche"),
                 Nach::Dachraum => an::FX_DACHRAUM,
                 Nach::Untergeschoss => an::FX_ERDREICH,
+                Nach::Nachbarhaus => an::FX_NACHBARHAUS, // BIM-40
                 _ => continue,
             };
             let b = h.bauteile.entry(t.key.clone()).or_insert_with(|| Bauteilwerte { name: t.name(), ..Default::default() });
             if b.rand.is_none() {
                 b.rand = Some(kennwert(an::INNEN - fx * (an::INNEN - aussen), quelle));
-                let wo = if t.nach == Nach::Dachraum { "Decke unter dem Dach" } else { "Wand im Untergeschoss" };
+                let wo = match t.nach {
+                    Nach::Dachraum => "Decke unter dem Dach",
+                    Nach::Nachbarhaus => "Wand zum Nachbarhaus",
+                    _ => "Wand im Untergeschoss",
+                };
                 let text = format!("{wo}: {} der Temperaturdifferenz nach außen. {quelle}", zahl(fx));
                 bauteile.entry(text).or_default().insert(t.key.clone());
             }
@@ -486,6 +491,9 @@ fn annahme(t: &Teil, dicke: f64, book: &Book, dach: Option<&Annahme>) -> R<Annah
         Art::DeckeOben | Art::DeckeUnten => aus("GD01"),
         Art::Dach => dach.cloned().map_or_else(|| aus("DA01"), Ok),
         Art::Boden => aus("BP01"),
+        // BIM-38: Verglasung bekommt keinen Startwert, sonst wirkt sie belegt.
+        Art::Glasdach | Art::Lichtband => Err("Der U-Wert der Verglasung fehlt".into()),
+        Art::Giebel => Err("Der U-Wert der Giebelfläche fehlt".into()),
     }
 }
 
@@ -496,6 +504,7 @@ fn abminderung(nach: Nach, dach_huellt: bool) -> f64 {
         Nach::Aussen | Nach::Dachraum => return 1.,
         Nach::Erdreich | Nach::Untergeschoss => an::FX_ERDREICH,
         Nach::Zone(_) => an::FX_UNBEHEIZT,
+        Nach::Nachbarhaus => an::FX_NACHBARHAUS,
     };
     fx
 }

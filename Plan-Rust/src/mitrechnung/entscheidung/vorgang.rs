@@ -144,7 +144,7 @@ impl Vorgang {
         let (mut d, mut b) = match self {
             Self::Daemmung { wand, dicke, .. } => gedaemmt(&d0, &b0, *wand, *dicke)?,
             Self::Fensterbreite { fenster, breite, .. } => {
-                let (d, o, _, _) = masse(*fenster, *breite).anwenden(&d0, &b0.oeffnungen, linked)?;
+                let (d, o, _, _) = masse(*fenster, *breite).anwenden(&d0, &b0, linked)?;
                 let mut b = b0.clone();
                 b.oeffnungen = o;
                 b.sync(&d);

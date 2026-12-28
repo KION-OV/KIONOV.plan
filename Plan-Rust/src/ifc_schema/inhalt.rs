@@ -122,6 +122,16 @@ fn balkone(_: &Doc, b: &Book) -> usize {
 fn aussenleitungen(_: &Doc, b: &Book) -> usize {
     b.aussenleitungen.liste().len()
 }
+/// BIM-37: Bauteile am Keller. Wassereinwirkung und Gelände sind Angaben.
+fn keller(_: &Doc, b: &Book) -> usize {
+    let k = &b.keller;
+    let einzeln = usize::from(k.abdichtung.is_some()) + usize::from(k.drainage.is_some());
+    einzeln + k.lichtschaechte.len() + k.durchdringungen.len()
+}
+/// BIM-37: Züge und Feuerstätten.
+fn schornsteine(_: &Doc, b: &Book) -> usize {
+    b.schornsteine.zuege.len() + b.schornsteine.feuerstaetten.len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -304,6 +314,10 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen" }, // BIM-42
     Inhalt { titel: "Leitungen und Schächte im Außenbereich", stand: [T, T], zaehlen: aussenleitungen,
         hinweis: "Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen" }, // LAND-10
+    Inhalt { titel: "Kellerabdichtung, Drainage und Lichtschächte", stand: [T, T], zaehlen: keller,
+        hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
+    Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,
+        hinweis: "Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen" }, // BIM-37
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,

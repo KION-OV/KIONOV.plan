@@ -806,6 +806,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
     // LAND-10: Rohrlängen, Schächte und Grabenaushub.
     out.extend(crate::aussenleitungen::tabelle(doc, book, m));
+    out.extend(crate::keller::tabelle(doc, book, m)); // BIM-37
+    out.extend(crate::schornstein::tabelle(doc, book, m)); // BIM-37
     out
 }
 

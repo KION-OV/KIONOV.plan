@@ -39,6 +39,7 @@ fn projekt(form: Form, neigung: f64, masse: Formmasse, abstand: f64) -> Plan {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     };
     p.dach_setzen(Aenderung::Neu(d)).unwrap();
     p.dach_setzen(Aenderung::Sparren { dach: "dach-lage".into(), abstand: Some(abstand) }).unwrap();

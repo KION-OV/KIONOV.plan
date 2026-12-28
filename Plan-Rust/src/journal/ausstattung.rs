@@ -66,6 +66,8 @@ fields! {
     Hallenbau(hallenbau : crate::halle::Hallenbau) => "Hallen und Tiefgaragen", // BIM-42
     Balkone(balkone : crate::balkon::Balkone) => "Balkone, Loggien und Terrassen", // BIM-32
     Aussenleitungen(aussenleitungen : crate::aussenleitungen::Aussenleitungen) => "Leitungen im Außenbereich", // LAND-10
+    Keller(keller : crate::keller::Keller) => "Kellerabdichtung", // BIM-37
+    Schornstein(schornsteine : crate::schornstein::Schornsteine) => "Schornsteine und Feuerstätten", // BIM-37
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34

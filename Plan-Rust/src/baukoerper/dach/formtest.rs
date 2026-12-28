@@ -45,6 +45,7 @@ pub(super) fn form(form: Form, neigung: f64, masse: Formmasse) -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 fn mansard(giebel: bool) -> Dach {

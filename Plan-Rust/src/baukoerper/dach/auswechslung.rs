@@ -307,7 +307,8 @@ fn mm(v: f64) -> i64 {
 }
 /// Name der Öffnung, wie ihn die Dachbauteile führen.
 fn oeffnungsname(b: &Book, d: &Dach, id: &str) -> String {
-    let einbau = b.dacheinbauten.liste.iter().find(|e| e.oeffnung_id() == id).map(|e| e.name.trim().to_owned());
+    let zuege = crate::schornstein::durchfuehrungen(b); // BIM-37
+    let einbau = b.dacheinbauten.liste.iter().chain(&zuege).find(|e| e.oeffnung_id() == id).map(|e| e.name.trim().to_owned());
     let gaube = || d.gauben.iter().find(|g| format!("{}-o", g.id) == id).map(|g| g.art.titel().to_owned());
     einbau.or_else(gaube).unwrap_or_else(|| "Dachöffnung".into())
 }

@@ -501,7 +501,20 @@ impl Werkbank {
             self.hinweis(format!("{}: {} entfällt, weil die Wände dazu fehlen.", s.v.name, soll.typ.name));
             return Ok(Bindung::entfernt());
         }
-        let neu = |id: u32| crate::ausbau::Ausbau { id, ebene: s.ix, typ: soll.typ.clone(), ort: ort.clone(), waende: waende.clone() };
+        let neu = |id: u32| crate::ausbau::Ausbau {
+            id,
+            ebene: s.ix,
+            typ: soll.typ.clone(),
+            ort: ort.clone(),
+            waende: waende.clone(),
+            hoehe: soll.hoehe,
+            feld: soll.feld,
+            revision: soll
+                .revision
+                .iter()
+                .map(|r| crate::ausbau::Revision { punkt: lage.punkt(r.punkt), mass: r.mass })
+                .collect(),
+        };
         if let (Some(Bindung { ziel: Ziel::Ausbau(id), .. }), Some(ist)) = (s.bisher, s.ist) {
             if !unterschiede(&Teil::Ausbau(Box::new(soll.clone())), ist).is_empty() {
                 self.b.ausbau.liste.insert(*id, neu(*id));
@@ -514,7 +527,7 @@ impl Werkbank {
             let raum = crate::ausbau::geometrie::raum(self.plan(s.ix), *punkt);
             let da = self.b.ausbau.auf_ebene(s.ix).find(|a| {
                 let darin = |p: &Pt| raum.as_ref().is_some_and(|r| crate::gelaende::contains_path(&r.kontur, &[*p]));
-                a.typ == soll.typ && a.waende == waende && matches!(&a.ort, Ort::Raum { punkt } if darin(punkt))
+                a.typ == soll.typ && (a.hoehe, a.feld) == (soll.hoehe, soll.feld) && a.waende == waende && matches!(&a.ort, Ort::Raum { punkt } if darin(punkt))
             });
             if let Some(id) = da.map(|a| a.id).filter(|id| !self.vergeben(&Ziel::Ausbau(*id))) {
                 return Ok(Bindung { ziel: Ziel::Ausbau(id), anschluss: false, eigen: s.eigen });
