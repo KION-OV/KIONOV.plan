@@ -573,12 +573,12 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             m.t("Dach", "Tetto", "Roof", "Toit"),
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
-            None,
+            &[],
             0.,
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
-        room_rows(&mut rooms, m, level, doc, None, book, 0);
+        room_rows(&mut rooms, m, level, doc, vec![], book, 0);
         walls_and_openings(&mut quantities, &mut openings, m, level, doc, book);
         dachwaende(&mut quantities, &mut openings, m, level, doc, book);
     }

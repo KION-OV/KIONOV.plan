@@ -490,8 +490,7 @@ fn head(ui: &mut Ui, a: &str, b: &str) {
     });
 }
 /// Öffnungsfläche der übrigen Treppen in derselben Platte.
-fn weitere_oeffnungen(h: &House, e: &Edit) -> f64 {
-    let k = e.base.kennung();
+fn weitere_oeffnungen(h: &House, k: crate::treppe::Kennung) -> f64 {
     h.treppen_in(k.lower + 1).filter(|s| s.kennung() != k).map(Stair::area).sum()
 }
 fn stats(ui: &mut Ui, r: Rect, h: &House, e: &Edit) {
@@ -501,7 +500,7 @@ fn stats(ui: &mut Ui, r: Rect, h: &House, e: &Edit) {
     let qty = if e.remove { 0. } else { s.area() };
     let pl = &h.levels[s.lower + 1].plate;
     // BIM-27: Der Beton der Platte enthält auch die Öffnungen der übrigen Treppen.
-    let andere = weitere_oeffnungen(h, e);
+    let andere = weitere_oeffnungen(h, e.base.kennung());
     let list = [
         ("Steigung", mm(s.rise(h))),
         ("Auftritt", mm(s.going())),
@@ -678,7 +677,7 @@ fn properties(ui: &mut Ui, h: &House, e: &mut Edit) {
         let p = &h.levels[ix + 1].plate;
         let old = was.map_or(0., Stair::area);
         let new = if e.remove { 0. } else { s.area() };
-        let andere = weitere_oeffnungen(h, e);
+        let andere = weitere_oeffnungen(h, e.base.kennung());
         if let Some(v) = was.filter(|_| !e.remove) {
             if v.rises != s.rises {
                 ui.label(txt(format!(

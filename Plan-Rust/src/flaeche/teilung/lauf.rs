@@ -9,7 +9,8 @@ impl Plan {
         // eine weitere. Sonst wählt der erste Griff die vorhandene Treppe.
         let gewaehlt = self.stair_selected()
             && self.section.panes.picked.as_ref().is_some_and(|s| s.lower == h.active);
-        if let Some(k) = h.laeufe(h.active).next().map(Stair::kennung).filter(|_| !gewaehlt) {
+        let vorhanden = h.laeufe(h.active).next().map(Stair::kennung);
+        if let Some(k) = vorhanden.filter(|_| !gewaehlt) {
             self.pick_model_stair(k);
             self.note("Treppe gewählt. Mit G zeichnest du eine weitere Treppe.", false);
             return;
