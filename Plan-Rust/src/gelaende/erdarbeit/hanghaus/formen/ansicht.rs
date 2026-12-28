@@ -2,6 +2,7 @@ use super::*;
 use crate::app::{INK, SUB, TEAL, WHITE};
 use dialog::{Editor, Tool};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Stroke, Ui, Vec2};
+mod hangbild;
 mod netzbild;
 
 #[derive(Clone, Copy)]
@@ -475,8 +476,8 @@ impl Editor {
             // Grundlinien der tatsächlichen EG-Wände als Orientierung.
             for &(a, b) in &self.walls {
                 stroke(
-                    cam.project(v(a, self.base.datum)),
-                    cam.project(v(b, self.base.datum)),
+                    cam.project(v(a, data.site.datum)),
+                    cam.project(v(b, data.site.datum)),
                     1.6,
                     Color32::from_black_alpha(128),
                 );
@@ -511,6 +512,7 @@ impl Editor {
         }
         if dig.is_none() {
             self.netz_malen(&pen, cam, data);
+            self.hang_malen(&pen, cam, data);
         }
         let mut handles = vec![];
         if interactive && self.drawing.is_none() && (self.tool == Tool::Pit) == self.excavation {
@@ -523,6 +525,11 @@ impl Editor {
                 | Tool::Hole
                 | Tool::Zone
                 | Tool::Query => {}
+                Tool::Hang => {
+                    let hilf = self.params.hilfspunkte();
+                    let frei = (0..data.ansprechbar).filter(|i| !hilf.contains(i));
+                    handles.extend(frei.map(|i| (point(i), Knob::Point(i), "")));
+                }
                 Tool::Point | Tool::Edge => {
                     let hilf = self.params.hilfspunkte();
                     for i in (0..data.ansprechbar).filter(|i| !hilf.contains(i)) {
@@ -568,7 +575,7 @@ impl Editor {
                 }
                 Tool::Pit => {
                     if let Some(q) = self.params.pit.get(self.item) {
-                        let z = q.floor(self.base.datum);
+                        let z = q.floor(self.current.site.datum);
                         let corners = q
                             .ring()
                             .iter()
@@ -601,6 +608,7 @@ impl Editor {
         for &(p, knob, name) in &handles {
             let active = match knob {
                 Knob::Point(j) if self.tool == Tool::Edge => self.edge_from == Some(j),
+                Knob::Point(j) if self.tool == Tool::Hang => self.hang.auswahl.contains(&j),
                 Knob::Point(j) | Knob::Lage(j) => j == self.point,
                 Knob::Vertex(i) => i == self.corner,
                 _ => true,
@@ -668,7 +676,9 @@ impl Editor {
                     }
                 }
             } else if let Some((_, Knob::Point(i) | Knob::Lage(i), _)) = hover.and_then(nearest) {
-                if self.tool == Tool::Edge {
+                if self.tool == Tool::Hang {
+                    self.hang.waehle(i);
+                } else if self.tool == Tool::Edge {
                     if let Some(a) = self.edge_from.take() {
                         if a != i {
                             let [von, bis] = [a, i].map(|k| ground.points[k].code.clone());
@@ -723,7 +733,7 @@ impl Editor {
         }
         if response.drag_started() {
             if let Some(start) = ui.input(|i| i.pointer.press_origin()) {
-                let mode = if self.tool == Tool::Edge {
+                let mode = if matches!(self.tool, Tool::Edge | Tool::Hang) {
                     Knob::Rotate
                 } else {
                     nearest(start).map_or(Knob::Rotate, |q| q.1)

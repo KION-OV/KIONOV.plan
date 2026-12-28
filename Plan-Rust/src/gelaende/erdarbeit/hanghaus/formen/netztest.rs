@@ -17,7 +17,7 @@ use serde_json::json;
 const CSV: &str = include_str!("../../../../../Test/LAND-02/Boeschung-Hof.csv");
 const GRUBE: [[f64; 2]; 4] = [[14., 21.], [26., 21.], [26., 27.], [14., 27.]];
 
-fn standort(csv: &str, datum: f64) -> Site {
+pub(super) fn standort(csv: &str, datum: f64) -> Site {
     Site {
         land: Some(Terrain::parse(csv, "Prüfgelände".into()).unwrap()),
         datum,
@@ -104,7 +104,7 @@ fn ruecke(code: &str, dx: f64, dy: f64, dz: f64) -> Eingriff {
     }
 }
 #[track_caller]
-fn nahe(a: f64, b: f64) {
+pub(super) fn nahe(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6, "{a} statt {b}");
 }
 
@@ -653,14 +653,14 @@ fn gelaendenetz_agent_und_hand_mit_gleicher_wirkung() {
 }
 
 /// Fenster mit Maus und Tastatur, gezeichnet über die echte Oberfläche.
-struct Tisch {
-    p: Box<Plan>,
+pub(super) struct Tisch {
+    pub(super) p: Box<Plan>,
     c: Context,
     size: Vec2,
     time: f64,
 }
 impl Tisch {
-    fn neu(site: Site, size: Vec2) -> Self {
+    pub(super) fn neu(site: Site, size: Vec2) -> Self {
         let c = Context::default();
         let mut p = Box::new(Plan::new(&c));
         p.entry.open = false;
@@ -703,7 +703,7 @@ impl Tisch {
             modifiers: Modifiers::NONE,
         }]);
     }
-    fn klick(&mut self, pos: Pos2) {
+    pub(super) fn klick(&mut self, pos: Pos2) {
         self.bild(vec![Event::PointerMoved(pos)]);
         self.maus(pos, true);
         self.maus(pos, false);
@@ -734,7 +734,7 @@ impl Tisch {
         }
     }
     /// Klickt eine sichtbare Beschriftung an.
-    fn waehle(&mut self, text: &str) {
+    pub(super) fn waehle(&mut self, text: &str) {
         for _ in 0..3 {
             self.bild(vec![]);
         }
@@ -753,10 +753,10 @@ impl Tisch {
         let at = at.unwrap_or_else(|| panic!("Nicht sichtbar bei {:?} · {text}", self.size));
         self.klick(at);
     }
-    fn e(&mut self) -> &mut Editor {
+    pub(super) fn e(&mut self) -> &mut Editor {
         self.p.land_tools.as_mut().unwrap()
     }
-    fn ort(&mut self, x: f64, y: f64) -> Pos2 {
+    pub(super) fn ort(&mut self, x: f64, y: f64) -> Pos2 {
         self.bild(vec![]);
         let e = self.e();
         let z = e

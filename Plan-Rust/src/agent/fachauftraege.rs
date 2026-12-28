@@ -104,6 +104,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
     &crate::gelaende::erdarbeit::hanghaus::formen::fachauftrag::FACHAUFTRAG, // LAND-02
+    &crate::gelaende::erdarbeit::hanghaus::formen::hang::fachauftrag::FACHAUFTRAG, // LAND-05
 ];
 
 /// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.

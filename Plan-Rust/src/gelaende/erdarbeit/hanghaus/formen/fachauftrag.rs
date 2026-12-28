@@ -71,14 +71,14 @@ fn schema() -> Value {
     ]})
 }
 
-fn studie(p: &Plan) -> R<(Forms, Study)> {
+pub(super) fn studie(p: &Plan) -> R<(Forms, Study)> {
     let mut forms = p.book.site.forms();
     forms.reference = None;
     let s = Study::prepare(&p.book.site, &forms)?;
     Ok((forms, s))
 }
 /// Eine offene Vorschau im Editor gehört zu einem anderen Stand.
-fn frei(p: &Plan) -> R<()> {
+pub(super) fn frei(p: &Plan) -> R<()> {
     if p.land_tools.is_some() {
         return Err("Zuerst „Gelände in 3D“ schließen.".into());
     }

@@ -1,5 +1,6 @@
 use super::*;
 mod abschnitt;
+pub(super) mod anschluesse;
 pub(super) mod netzwerk;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::{self, vec2, Context, Ui};
@@ -19,9 +20,12 @@ pub(super) enum Tool {
     Hole,
     Zone,
     Query,
+    // LAND-05
+    Hang,
 }
 pub(crate) struct Editor {
     pub(super) netz: netzwerk::Netz,
+    pub(super) hang: anschluesse::Leiste,
     netz_tasten: Option<bool>,
     uid: String,
     epoch: u64,
@@ -146,6 +150,7 @@ impl Editor {
         let source = base.land.as_ref().unwrap().source.clone();
         let mut e = Self {
             netz: netzwerk::Netz::neu(&base, &original),
+            hang: anschluesse::Leiste::neu(p),
             netz_tasten: None,
             walls,
             before,
@@ -281,6 +286,10 @@ impl Editor {
                 self.netz_controls(ui);
                 return;
             }
+            Tool::Hang => {
+                self.hang_controls(ui);
+                return;
+            }
             _ => {}
         }
         let p = &mut self.params;
@@ -324,7 +333,8 @@ impl Editor {
             | Tool::Contour
             | Tool::Hole
             | Tool::Zone
-            | Tool::Query => unreachable!(),
+            | Tool::Query
+            | Tool::Hang => unreachable!(),
             Tool::Bore => {
                 ui.label(bold("Baugrund", 19.));
                 ui.label("Tiefen in m unter Bestand. Angaben gelten nur am Bohrpunkt.");
@@ -545,7 +555,7 @@ impl Editor {
                     }
                     number(ui, "Tiefe ab Bezug", &mut q.depth, 0.1, 10., " m");
                     number(ui, "Ausladung je m Höhe", &mut q.run, 0.1, 4., " m");
-                    ui.label(format!("Sohle   {:.2} m", q.floor(self.base.datum)));
+                    ui.label(format!("Sohle   {:.2} m", q.floor(self.current.site.datum)));
                     if ui.button("Grube entfernen").clicked() {
                         p.pit.remove(item);
                     }
@@ -692,11 +702,12 @@ impl Editor {
             if old.pit.get(i) == new.pit.get(i) {
                 continue;
             }
-            let describe = |q: &Pit| q.describe(self.base.datum);
             row(
                 &format!("Baugrube {}", i + 1),
-                old.pit.get(i).map(describe),
-                new.pit.get(i).map(describe),
+                old.pit.get(i).map(|q| q.describe(self.base.datum)),
+                new.pit
+                    .get(i)
+                    .map(|q| q.describe(self.current.site.datum)),
             );
         }
         for id in 1..=16 {
@@ -743,7 +754,11 @@ impl Editor {
                 );
             }
         }
-        for (name, a, b) in self.netz_aenderungen() {
+        for (name, a, b) in self
+            .netz_aenderungen()
+            .into_iter()
+            .chain(self.hang_aenderungen())
+        {
             row(&name, a, b);
         }
         for i in 0..old.bores.len().max(new.bores.len()) {
@@ -807,7 +822,7 @@ impl Editor {
                 };
                 for (j, pit) in self.params.pit.iter().enumerate() {
                     if terrain::inside(b.at, &pit.ring()) {
-                        let delta = (z - depth) - pit.floor(self.base.datum);
+                        let delta = (z - depth) - pit.floor(self.current.site.datum);
                         ui.colored_label(
                             if delta >= 0. { RED } else { SUB },
                             format!(
@@ -1024,6 +1039,7 @@ impl Editor {
                     |ui| {
                         ui.horizontal_wrapped(|ui| {
                             for (tool, name) in [
+                                (Tool::Hang, "Anschlüsse"),
                                 (Tool::Point, "Höhenpunkt"),
                                 (Tool::Edge, "Bruchkante"),
                                 (Tool::Contour, "Höhenlinie"),

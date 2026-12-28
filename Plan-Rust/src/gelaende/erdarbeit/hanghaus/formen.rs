@@ -8,6 +8,7 @@ mod boden;
 mod dialog;
 pub(crate) mod fachauftrag;
 mod grube;
+pub(crate) mod hang; // LAND-05
 mod nachweis;
 mod netz;
 #[cfg(test)]
@@ -50,6 +51,9 @@ pub(in crate::gelaende) struct Forms {
     joined: std::collections::BTreeSet<[usize; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     zone: Option<netz::Zone>,
+    /// LAND-05 · Anschlüsse am Haus und Höhenvarianten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hang: Option<Box<hang::Hang>>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -265,6 +269,7 @@ impl Forms {
             }
             t.points[k].z += f64::from(mm) / 1000.;
         }
+        self.hang_anwenden(&mut t)?;
         self.schnittpunkte(&mut t)?;
         for (i, b) in self.bores.iter().enumerate() {
             let valid = |s: &str| {
@@ -445,6 +450,7 @@ impl Site {
         let Target::Points(t) = &w.design else {
             return Err("Geländeparameter ohne Zielnetz.".into());
         };
+        f.hang_bezug(self.datum)?;
         if let Some((origin, trace)) = &f.reference {
             let stock = self.land.as_ref().ok_or("Bestand fehlt.")?;
             let r = match origin {
@@ -495,6 +501,8 @@ struct Study {
     /// ansprechen lassen. Danach folgen nur berechnete Schnittpunkte.
     grund: Terrain,
     ansprechbar: usize,
+    /// LAND-05 · Punkte, deren Höhe ein Anschluss bestimmt.
+    gekoppelt: HashSet<usize>,
     hill: bool,
     site: Site,
     surface: Terrain,
@@ -511,15 +519,15 @@ impl Study {
             .land
             .as_ref()
             .ok_or("Zuerst ein Grundstück mit Höhenpunkten übernehmen.")?;
-        let hill = base.hill_cm();
+        let hill = base.hill_cm().filter(|_| forms.hang.is_none());
         let mut saved = forms.clone();
         let (grund, surface) = if let Some(cm) = hill {
             (design(cm)?, forms.surface(cm)?)
         } else {
-            let reference = base.forms().reference.unwrap_or_else(|| match &base.work {
-                Some(w) => (w.design.clone(), w.origin.clone()),
-                None => (Target::Points(stock.clone()), None),
-            });
+            let reference = match base.forms().reference {
+                Some(r) => r,
+                None => hang::grundlage(base, forms)?,
+            };
             let baseline = match &reference.0 {
                 Target::Plane(g) => g.surface(stock)?,
                 Target::Points(t) => t.clone(),
@@ -541,7 +549,9 @@ impl Study {
         let calc = Calculation::build(stock, &target)?;
         let mut site = base.clone();
         site.show_land = true;
-
+        if let Some(h) = &forms.hang {
+            site.datum = h.variante().eg;
+        }
         site.work = Some(Box::new(Work {
             version: VER,
             source: code(stock),
@@ -574,6 +584,7 @@ impl Study {
             .collect();
         Ok(Self {
             ansprechbar: grund.points.len() + forms.nodes.len(),
+            gekoppelt: forms.hang_punkte(&surface, grund.points.len() + forms.nodes.len()),
             grund,
             hill: hill.is_some(),
             site,

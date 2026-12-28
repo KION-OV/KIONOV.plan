@@ -3,19 +3,26 @@
 use super::technikbild;
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 6] = [
+pub(super) const NAMEN: [&str; 9] = [
     "Gelaendenetz-Lageplan",
     "Gelaendenetz-Raum",
     "Gelaendenetz-Abfrage",
     "Gelaendenetz-Pruefen",
     "Gelaendenetz-Diagonale",
     "Gelaendenetz-Gross",
+    // LAND-05
+    "Hanganschluesse-Raum",
+    "Hangvarianten-Vergleich",
+    "Hangvarianten-Pruefen",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
     p.land_tools = None;
-    p.gelaendenetz_zeigen(ix);
+    match ix {
+        0..=5 => p.gelaendenetz_zeigen(ix),
+        _ => p.hang_zeigen(ix - 6),
+    }
 }
 
 #[cfg(test)]
