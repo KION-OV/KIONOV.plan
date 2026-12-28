@@ -138,6 +138,63 @@ fn fuge_geht_vom_fundament_bis_zum_dach() {
     let b = befunde(&p.doc, &p.book);
     assert_eq!(b.len(), 4, "{b:?}");
     assert!(b.iter().all(|t| t.starts_with("Auf 4,00 m² steht nur")), "{b:?}");
+    // Haus 2 steht an beiden Fugen allein, das sind zwei Befunde.
+    for (allein, nachbar) in [(1, 2), (2, 1), (2, 3), (3, 2)] {
+        let paar = format!("Haus {allein} und nicht Haus {nachbar}.");
+        assert!(b.iter().any(|t| t.contains(&paar)), "{paar}: {b:?}");
+    }
+}
+
+#[test]
+fn gelaende_und_aussenleitungen_bleiben_beim_bezugshaus() {
+    let mut p = plan();
+    p.sample_site();
+    crate::aussenleitungen::tests::kanal_setzen(&mut p);
+    let w = p.hausgruppe_pruefen(&beispiel::reihe()).unwrap();
+    let fehlt = |t: &String| t.contains("Gelände") && t.contains("Leitungen im Außenbereich");
+    assert!(w.hinweise.iter().any(fehlt), "{:?}", w.hinweise);
+    p.hausgruppe_uebernehmen(w).unwrap();
+    let (gelaende, leitungen) = (p.book.site.clone(), p.book.aussenleitungen.clone());
+    assert!(!gelaende.is_empty() && !leitungen.is_empty());
+    // Die Ausgabe der Richtpreise gilt dagegen für alle Häuser.
+    p.book.richtpreise.preisstand = "2026-01-01".into();
+    let preise = p.book.richtpreise.clone();
+    for n in [2, 3] {
+        let k = kennung(&p, n);
+        assert!(p.haus_wechseln(&k));
+        assert!(p.book.site.is_empty() && p.book.aussenleitungen.is_empty());
+        assert!(p.book.richtpreise == preise);
+        let bezug = p.book.hausgruppe.haeuser[0].inhalt.as_ref().unwrap().book();
+        assert!(bezug.site == gelaende && bezug.aussenleitungen == leitungen);
+    }
+    assert!(p.haus_wechseln("haus-1"));
+    assert!(p.book.site == gelaende && p.book.aussenleitungen == leitungen && p.book.richtpreise == preise);
+}
+
+#[test]
+fn gespiegelt_wird_ganz_oder_gar_nicht() {
+    use crate::fassade::Ausrichtung;
+    let mut p = plan();
+    let glas = crate::glaswand::Glaswand { ausrichtung: Ausrichtung::Anfang, ..Default::default() };
+    p.book.glaswaende.0.insert(5, glas);
+    let k = kopie::gespiegelt(&p.doc, &p.book).unwrap();
+    assert!(!k.fehlend.contains(&"Glastrennwände"));
+    assert_eq!(k.book.glaswaende.zu(5).unwrap().ausrichtung, Ausrichtung::Ende);
+    let mengen = |d: &Doc, b: &Book| {
+        let w = d.items.iter().find(|i| i.id == 5).unwrap();
+        crate::glaswand::raster(d, b, w).unwrap().mengen()
+    };
+    let (vor, nach) = (mengen(&p.doc, &p.book), mengen(&k.doc, &k.book));
+    assert_eq!(vor.felder, nach.felder);
+    near(vor.glas, nach.glas);
+    near(vor.profil, nach.profil);
+    // Stützen und Binder der Halle stehen im Tragwerk. Ohne Hülle wäre sie halb.
+    let mut p = plan();
+    crate::halle::tests::halle_setzen(&mut p);
+    let e = p.hausgruppe_pruefen(&beispiel::reihe()).unwrap_err();
+    assert!(e.contains("Hallen und Tiefgaragen mit Stützen"), "{e}");
+    let k = kopie::gleich(&p.doc, &p.book).unwrap();
+    assert!(k.book.hallenbau == p.book.hallenbau && k.book.tragwerk == p.book.tragwerk);
 }
 
 /// Alle Flächen zum Nachbarhaus je Raum, dazu der Rest derselben Wände.
@@ -401,10 +458,13 @@ fn fachauftrag_von_der_antwort_bis_zur_ruecknahme() {
     let mut ohne = auftrag();
     ohne.as_object_mut().unwrap().remove("fuge");
     operation(&mut plan(), &FACHAUFTRAG, &auftrag(), Some((ohne, "Breite der Gebäudefuge")), gruppe);
-    // Handbedienung und KI-Agent führen zum selben Ergebnis.
-    let mut p = plan();
+    // Handbedienung und KI-Agent führen zum selben Ergebnis. Beide beginnen
+    // mit demselben Projekt, denn jedes neue vergibt eigene Bauteilkennungen.
+    let (mut p, mut hand) = (plan(), plan());
+    (hand.doc, hand.book) = (p.doc.clone(), p.book.clone());
     (FACHAUFTRAG.ausfuehren)(&mut p, &auftrag().to_string()).unwrap();
-    assert_eq!(p.book.hausgruppe, reihe().book.hausgruppe);
+    hand.hausgruppe_setzen(&beispiel::reihe()).unwrap();
+    assert!(p.book.hausgruppe == hand.book.hausgruppe);
     let k = kennung(&p, 2);
     let hoeher = json!({"vorgang": "setzen", "haus": k, "hoehe": 0.6});
     let ohne = json!({"vorgang": "setzen", "hoehe": 0.6});

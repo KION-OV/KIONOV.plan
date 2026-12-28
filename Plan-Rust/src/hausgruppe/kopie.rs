@@ -7,6 +7,7 @@
 //! Bau, bis es entschieden ist.
 use super::*;
 use crate::baukoerper::gruendung::Step;
+use crate::fassade::Ausrichtung;
 use crate::kern::Kind;
 use crate::treppe::form::Seiten;
 
@@ -44,7 +45,8 @@ macro_rules! felder {
 fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
     felder! { alt, spiegeln;
         nehmen house identity types rooms volumes walls windows feet thresholds physics
-            section section_lines decken tragwerk oeffnungen teilebenen analysis profiles;
+            section section_lines decken tragwerk oeffnungen teilebenen analysis profiles
+            glaswaende;
         gleich
             section_links => "Schnittbezüge",
             tech => "Technikstrecken",
@@ -73,7 +75,6 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             schornsteine => "Schornsteine und Feuerstätten",
             brandschutz => "Brandabschnitte",
             barrierefrei => "Bewegungsflächen",
-            glaswaende => "Glastrennwände",
             vorbauten => "Vordächer und Wintergärten",
             achsen => "Gebäudeachsen",
             raumtypen => "Raum- und Geschosstypen",
@@ -183,6 +184,18 @@ fn hindernisse(doc: &Doc, book: &Book) -> R<()> {
     }
     if !book.schornsteine.is_empty() {
         return Err("Schornsteine und Feuerstätten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());
+    }
+    // Ihre Wände und Stützen stehen im Plan und im Tragwerk und blieben ohne
+    // Dach und Hülle zurück.
+    if !book.vorbauten.wintergaerten.is_empty() {
+        return Err("Wintergärten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());
+    }
+    if book.vorbauten.vordaecher.iter().any(|v| !v.tragart.stuetzen().is_empty()) {
+        return Err("Vordächer auf Stützen lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());
+    }
+    let h = &book.hallenbau;
+    if !h.hallen.is_empty() || h.garagen.values().any(|g| !g.teile.is_empty()) {
+        return Err("Hallen und Tiefgaragen mit Stützen lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());
     }
     if !book.dacheinbauten.is_empty() {
         return Err("Dachfenster und andere Dacheinbauten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder die Einbauten vorher entfernen und danach neu setzen.".into());
@@ -327,5 +340,13 @@ impl Spiegel {
         b.teilebenen.teile.values_mut().for_each(|t| self.ring(&mut t.kontur));
         b.teilebenen.bereiche.values_mut().for_each(|t| self.ring(&mut t.kontur));
         b.oeffnungen.0.values_mut().for_each(|o| o.spiegeln());
+        // Die Wand läuft in der Gegenrichtung, ihr Raster beginnt am anderen Ende.
+        for g in b.glaswaende.0.values_mut() {
+            g.ausrichtung = match g.ausrichtung {
+                Ausrichtung::Anfang => Ausrichtung::Ende,
+                Ausrichtung::Ende => Ausrichtung::Anfang,
+                beide => beide,
+            };
+        }
     }
 }
