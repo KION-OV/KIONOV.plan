@@ -187,7 +187,7 @@ Die Bruttowandfläche der Außenwände im Gebäude ergibt sich aus der Handrechn
 
 ## Prüfstand
 
-Stand 28. Dezember 2026: Anwendung und Tests dieses Zweigs übersetzen fehlerfrei. Die Tests sind geschrieben, aber noch nicht ausgeführt. Damit ist auch der Vergleich mit der Handrechnung noch offen. Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kein Sprachmodell.
+Stand 28. Dezember 2026: Raster, Bindung, Darstellung und IFC-Ausgabe übersetzen mit ihren Tests fehlerfrei. Das mitrückende Dach, Fundamente im Rechtsklick und das Einlesen von Achsrastern kamen danach hinzu und sind noch nicht übersetzt. Alle Tests sind geschrieben, aber noch nicht ausgeführt. Damit ist auch der Vergleich mit der Handrechnung noch offen. Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kein Sprachmodell.
 
 ## Offen
 
