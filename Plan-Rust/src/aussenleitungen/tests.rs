@@ -418,6 +418,29 @@ fn hausanschluss_folgt_dem_leitungsnetz() {
     finde(&pruefen(&d, &b), KANAL, "Übergabepunkt im Haus fehlt");
 }
 
+/// Eine Linie aus einem DXF im Grundstück wird zum Verlauf, ohne Höhe und mit
+/// der Datei als Quelle. Ursprung des Plans bei 676000 | 5151000.
+#[test]
+fn linie_aus_einem_eingelesenen_plan() {
+    use crate::grundstueck::{kontext_lesen, Bezug, Grundstueck, Lage, Schritt};
+    let dxf = "0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nGASLEITUNG\n90\n2\n70\n0\n10\n676002\n20\n5150995\n10\n676010\n20\n5150990\n0\nENDSEC\n0\nEOF\n";
+    let k = kontext_lesen("Leitungsplan.dxf", dxf.as_bytes(), Some(Bezug::Utm32), None, "Synthetische Testdaten").unwrap();
+    let mut g = Grundstueck::neu(Bezug::Utm32).unwrap();
+    g.anwenden(Schritt::Kontext(k)).unwrap();
+    let mut b = Book::default();
+    b.site.grundstueck = Some(Box::new(g.clone()));
+    assert_eq!(vorlage::vorlagen(&b).count(), 0, "Ohne Lage im Projekt gibt es keinen Verlauf");
+    g.anwenden(Schritt::Lage(Lage { ursprung: [676000., 5151000.], drehung: 0. })).unwrap();
+    b.site.grundstueck = Some(Box::new(g));
+    let v: Vec<_> = vorlage::vorlagen(&b).collect();
+    assert_eq!(v.len(), 1);
+    // Norden liegt im Plan oben, y zeigt nach unten.
+    for (p, soll) in v[0].punkte.iter().zip([pt(2., 5.), pt(10., 10.)]) {
+        nah(p.dist(soll), 0.);
+    }
+    assert_eq!((v[0].quelle.titel.as_str(), v[0].quelle.stand.as_str()), ("Leitungsplan.dxf", ""));
+}
+
 #[test]
 fn koerper_in_3d_mit_denselben_hoehen() {
     let (d, b) = projekt();

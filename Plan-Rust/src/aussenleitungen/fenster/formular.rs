@@ -4,12 +4,15 @@
 use super::super::auftrag::Messung;
 use super::*;
 use crate::app::{SUB, TEAL, WARNUNG};
+use super::super::vorlage::{vorlagen, Vorlage};
 use crate::netze::uebergabe::uebergaben;
 
 /// Raster für Klicks im Lageplan.
 const RASTER: f64 = 0.05;
 /// Fang an Schacht und Übergabepunkt in m.
 const FANG: f64 = 0.6;
+/// Längste Liste mit Linien aus einem eingelesenen Plan.
+const VORLAGEN: usize = 200;
 
 /// Zahl mit Komma. Ein Punkt wird abgelehnt, weil „1.200“ sonst als 1,2
 /// gelesen würde.
@@ -151,6 +154,12 @@ struct Leitungsform {
     trasse: String,
 }
 impl Leitungsform {
+    /// Verlauf aus einem eingelesenen Plan. Höhen stehen dort nicht.
+    fn uebernehmen(&mut self, v: &Vorlage) {
+        let punkt = |p: &Pt| Punktform::aus(&Punkt { ort: *p, hoehe: None, an: None, lage: None });
+        self.punkte = v.punkte.iter().map(punkt).collect();
+        self.lage = Belegform::aus(&Beleg { herkunft: Herkunft::Plan, genauigkeit: None, quelle: v.quelle.clone() });
+    }
     fn lesen(&self) -> R<Leitung> {
         if self.punkte.len() < 2 {
             return Err("Den Verlauf im Lageplan anklicken, Abwasser in Fließrichtung.".into());
@@ -586,6 +595,19 @@ fn leitungsfelder(ui: &mut Ui, u: &Umfeld, f: &mut Leitungsform) {
 
     abschnitt(ui, "Verlauf");
     ui.label(txt("Punkte im Lageplan anklicken, Abwasser in Fließrichtung. Unbekannte Höhen leer lassen."));
+    if vorlagen(u.book).next().is_some() {
+        ui.label(bold("Aus eingelesenem Plan", 13.));
+        ComboBox::from_id_salt("vorlage").selected_text("Linie wählen …").width(300.).show_ui(ui, |ui| {
+            for v in vorlagen(u.book).take(VORLAGEN) {
+                if ui.selectable_label(false, format!("{} · {}", v.name, v.quelle.titel)).clicked() {
+                    f.uebernehmen(&v);
+                }
+            }
+            if vorlagen(u.book).nth(VORLAGEN).is_some() {
+                ui.label("Weitere Linien passen nicht in die Liste. Nur den Leitungsplan einlesen.");
+            }
+        });
+    }
     let haus = uebergaben(u.doc, u.book);
     let mut weg = None;
     for (i, p) in f.punkte.iter_mut().enumerate() {

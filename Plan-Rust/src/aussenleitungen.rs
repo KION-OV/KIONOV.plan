@@ -23,6 +23,7 @@ mod fenster;
 mod lauf;
 mod mengen;
 mod pruefung;
+mod vorlage;
 #[cfg(test)]
 pub(crate) mod tests;
 
