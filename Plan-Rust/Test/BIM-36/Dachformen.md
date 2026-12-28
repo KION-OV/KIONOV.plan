@@ -56,10 +56,14 @@ Das Tonnendach rechnet PLAN mit dem Kreis selbst. Handrechnung, Entscheidung und
 | Krüppelwalm, First und Ortgang | 10 − 2 · 2 und 4 · 2 · √2 | 6,00 m und 11,314 m |
 | Mansarddach, Knick mit Giebeln und abgewalmt | 2 · 10 und 2 · 8 + 2 · 6 | 20,00 m und 28,00 m |
 | Sheddach, Versatz und freie Firstkante | 3 · 8 und 1 · 8 | 24,00 m und 8,00 m |
+| Sheddach, Ortgang | 2 · 4 · 2,5 · √1,16 | 21,541 m |
 | **Gaube in der unteren Mansardfläche** | 1,60 × 1,00 m, 0,20 m hinter der Traufe, Dach 1 : 4 | |
 | Tiefe | 1 / (2 − 0,25) | 0,571 m |
 | Abzug an der Dachfläche | 1,6 · 0,571429 · √5 | 2,044 m² |
 | Gaubendach, Front, Wangen | 1,6 · 0,571429 · √1,0625, 1,6 · 1, 1 · 0,571429 | 0,942, 1,600 und 0,571 m² |
+| Knick auf 1,50 m, die Gaube passt nicht | 1,5 / 2 gegen 0,2 + 0,571429 | 0,750 < 0,771 m |
+| Untere Neigung 45°, die Gaube passt | 2 / 1 gegen 0,2 + 1 / 0,75 | 2,000 > 1,533 m |
+| Abzug und Dachfläche bei 45° | 1,6 · 1,333333 · √2 und 40 · √2 + 40 · √13 / 3 − 3,017 | 3,017 und 101,626 m² |
 | **Dachfenster im Tonnendach** | 780 × 1400 mm, Mitte im fünften Streifen | |
 | Neigung in der Mitte | arcsin (1,969959 / 5) | 23,203° |
 | Öffnung auf dem Bogen | 0,78 · 5 · (0,549977 − 0,268531) | 1,098 m² |
@@ -126,7 +130,11 @@ Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf For
 
 ## Grenzen und offene Punkte
 
-- Die Tests zu diesem Paket sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen.
+- **Erster gemeinsamer Testlauf am 28. Dezember 2026:** Sechs Tests zu den Dachformen schlugen fehl. Die Korrekturen sind geschrieben, der zweite Lauf steht aus.
+  - Am Sheddach verband PLAN die Ortgänge benachbarter Sheds über den Höhensprung hinweg zu einer Linie und nannte 20,100 statt 21,541 m. Linien verbinden sich jetzt nur noch bei gleicher Höhe.
+  - Fehler in der Vorgabe: Am Mansarddach mit Gaube war erwartet, dass 45° abgelehnt werden. Dabei fehlte, dass mit der Neigung auch der Knick weiter hinten liegt. Die Gaube passt. Die Ablehnung prüft jetzt ein tieferer Knick.
+  - Nach einer Rücknahme bleibt das Gespräch mit dem KI-Agenten im Projekt. Der Test zur Shedverglasung vergleicht deshalb alles außer dem Gespräch.
+  - Die drei Punkte zum Tonnendach stehen in [Tonnendach.md](Tonnendach.md).
 - Dachkörper enden an First, Grat und Knick lotrecht wie bisher. Bei unterschiedlichen Neigungen ergibt das an der Unterseite einen kleinen Absatz.
 - Querschnitte der Sparren bleiben offen.
 - Die Raumhülle nimmt die Shedverglasung als Fenster auf, siehe [Shedverglasung.md](Shedverglasung.md). Rahmen und Sprossen sind offen.

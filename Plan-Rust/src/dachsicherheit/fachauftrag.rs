@@ -87,8 +87,14 @@ fn auszug(p: &Plan) -> R<Value> {
                     "neigung": rund(neigung), "umriss": ringe})
             })
             .collect();
+        // Am Tonnendach steht jeder Giebel als ein Rand da, nicht je Streifen.
+        let raender = if d.teile.iter().any(|t| t.gebogen()) {
+            h.gerade_raender()
+        } else {
+            h.rand.iter().map(|r| (r.name, r.a, r.b)).collect()
+        };
         let rand: Vec<_> =
-            h.rand.iter().map(|r| json!({"name": r.name, "von": stelle(r.a), "bis": stelle(r.b)})).collect();
+            raender.iter().map(|(name, a, b)| json!({"name": name, "von": stelle(*a), "bis": stelle(*b)})).collect();
         json!({"dach": d.id, "name": d.name, "flaechen": flaechen, "rand": rand, "gauben": h.gauben.len()})
     };
     let s = &b.dachsicherheit;

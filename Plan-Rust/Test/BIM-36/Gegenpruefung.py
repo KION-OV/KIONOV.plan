@@ -108,6 +108,26 @@ for i in range(n):
     sehnen += hypot(b - a, sqrt(R * R - b * b) - sqrt(R * R - a * a))
 assert abs(0.78 * sehnen - 0.78 * R * (o - u)) < 1e-8
 
+# Dachkörper aus der IFC-Datei, wenn der Leser jeden Bogen mit 5 Sehnen
+# zeichnet. Die Unterseite steht dort schon in 64 Sehnen.
+dicke = 0.389
+
+
+def oben(x):
+    return sqrt(R * R - x * x)
+
+
+def unten(x):
+    return oben(x) - dicke * R / oben(x)
+
+
+def querschnitt(f, zahl):
+    x = [R * sin(phi * (2 * i / zahl - 1)) for i in range(zahl + 1)]
+    return sum((b - a) * (f(a) + f(b)) / 2 for a, b in zip(x, x[1:]))
+
+
+print("  Volumen genau", R * 2 * phi * L * dicke, "mit 10 Sehnen oben", L * (querschnitt(oben, 10) - querschnitt(unten, 64)))
+
 # Bis zum Kreisbogen galten 2 x 8 Sehnen als Sollwert. Sie teilen das Dach
 # weiter in Dachkörper.
 p = [(4 - R * sin(phi * (1 - i / 8)), R * (cos(phi * (1 - i / 8)) - cos(phi))) for i in range(9)]
@@ -136,3 +156,7 @@ t0, h, ta, tb, br = 0.2, 1.0, 2.0, 0.25, 1.6
 tief = h / (ta - tb)
 print("\nSchleppgaube: Tiefe", tief, "Abzug", br * tief * sqrt(1 + ta * ta))
 print("  Dach", br * tief * sqrt(1 + tb * tb), "Front", br * h, "Wangen", h * tief)
+for name, tan_unten, hoehe in (("Knick 2,00 m", 2.0, 2.0), ("Knick 1,50 m", 2.0, 1.5), ("45°, Knick 2,00 m", 1.0, 2.0)):
+    print(f"  {name}: Knick {hoehe / tan_unten:.6f} m, Gaube bis {t0 + h / (tan_unten - tb):.6f} m hinter der Traufe")
+ab = br * h / (1 - tb) * sqrt(2)
+print("  45°: Abzug", ab, "Dachfläche", 40 * sqrt(2) + 40 * sqrt(13) / 3 - ab)

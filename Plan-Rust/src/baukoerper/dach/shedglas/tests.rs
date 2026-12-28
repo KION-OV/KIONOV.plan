@@ -124,8 +124,12 @@ fn hand_und_agent_setzen_dieselben_angaben() {
     assert_eq!((zeile.vorher.as_deref(), zeile.nachher.as_deref()), (None, Some("1,3 W/(m²K)")));
 
     // Der Prüfablauf nimmt seinen Schritt zurück. Direkt ausgeführt ergibt der
-    // Auftrag denselben Stand wie die Eingabe von Hand.
-    assert_eq!(p.book, vorher);
+    // Auftrag denselben Stand wie die Eingabe von Hand. Nur das Gespräch bleibt
+    // nach der Rücknahme im Projekt stehen.
+    let mut danach = p.book.clone();
+    assert!(danach.agent != vorher.agent, "Der Auftrag steht im Gespräch");
+    danach.agent = vorher.agent.clone();
+    assert_eq!(danach, vorher);
     (FORMAUFTRAG.ausfuehren)(&mut p, &auftrag.to_string()).unwrap();
     assert_eq!(stand(&p), von_hand);
     let auszug = (FORMAUFTRAG.auszug)(&p).unwrap().to_string();

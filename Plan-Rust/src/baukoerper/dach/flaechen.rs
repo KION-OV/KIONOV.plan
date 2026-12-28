@@ -452,6 +452,10 @@ fn zusammenfassen(mut l: Vec<Linie>) -> Vec<Linie> {
                 if (steigung(x) - steigung(y)).abs() > 1e-6 {
                     continue;
                 }
+                // Zwischen zwei Sheds springt der Ortgang in der Höhe.
+                if (x.zb - y.za).abs() > 1e-6 {
+                    continue;
+                }
                 let neu = Linie { a: x.a, b: y.b, za: x.za, zb: y.zb, art: x.art };
                 let (hi, lo) = (i.max(j), i.min(j));
                 l.remove(hi);

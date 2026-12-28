@@ -44,6 +44,11 @@ Festgelegt vor dem ersten Vergleich mit dem Programm. Grundriss 10 × 8 m ohne �
 | Öffnung auf dem Bogen | 0,78 · 5 · (0,549977 − 0,268531) | 1,0976 m² |
 | Abstand zu First und Traufe | 5 · 0,268531 und 5 · (0,927295 − 0,549977) | 1,3427 und 1,8866 m |
 | Dachfläche mit Fenster | 92,7295 − 1,0976 | 91,6319 m² |
+| **Darstellung in 64 Sehnen** | | |
+| Größter Abstand zum Kreis, senkrecht zur Sehne | 5 · (1 − cos (0,927295 / 64)) | 0,525 mm |
+| **Dachkörper in IFC**, Dicke 389 mm | | |
+| Volumen genau | 92,7295 · 0,389 | 36,0718 m³ |
+| Volumen, wenn der Leser je Bogen 5 Sehnen zeichnet | Querschnitt mit 10 Sehnen oben und 64 unten, mal 10 | 34,7834 m³ |
 
 Die bisherigen Sollwerte in `dach/formtest.rs`, 92,678 m² und 111,305 m³, waren die Handrechnung für das Vieleck. Die Aufgabe ist jetzt der Kreis. Die neuen Werte standen schon in [Dachformen.md](Dachformen.md) als Kreiswerte und sind nicht aus dem Programm übernommen. Auch die Neigung des Dachfensters ändert sich von 23,244° (Sehne) auf 23,203° (Tangente).
 
@@ -88,7 +93,11 @@ Der Aufbau wurde an einer handgeschriebenen Datei mit IfcOpenShell 0.8.5 geprüf
 
 ## Grenzen und offene Punkte
 
-- **Prüfstand 28. Dezember 2026:** App und Tests sind mit dieser Änderung noch nicht übersetzt, kein Test ist gelaufen. Geprüft sind die Syntax aller geänderten Rust-Dateien, die Handrechnung und der IFC-Aufbau an der handgeschriebenen Datei. Übersetzung und Tests folgen im gemeinsamen Lauf des BIM-Blocks.
+- **Erster gemeinsamer Testlauf am 28. Dezember 2026:** Drei Tests in `dach/tonnentest.rs` schlugen fehl. Die Korrekturen sind geschrieben, der zweite Lauf steht aus.
+  - Der Auszug zur Absturzsicherung nannte je Giebel 16 Randstücke. Er wurde dadurch zu lang, und das Dach fehlte für den KI-Agenten ganz. Jetzt steht jeder Giebel als ein Rand darin und heißt auch am flachen Scheitel Ortgang.
+  - Fehler in der Vorgabe: Die Grenze für die Sehnen gilt senkrecht zur Sehne, gemessen wurde lotrecht. An der Traufe ergibt derselbe Abstand lotrecht 0,858 mm.
+  - Fehler in der Vorgabe: Der IFC-Leser in PLAN zeichnet je angefangene 11,25° eine Sehne. Damit fehlen 3,6 % am Volumen, angenommen war höchstens 1 %. In der Datei stehen die genauen Bögen und das genaue Volumen.
+- In der IFC-Ansicht von PLAN erscheint der Bogen deshalb kantiger als im eigenen 3D.
 - Die Prüfbilder „Dachform-Tonnendach-Fenster“ und „Dachform-Tonnendach-Schnitt“ sind vorbereitet, aber noch nicht aufgenommen und angesehen.
 - Raumhülle und Tragangaben lesen weiter die ebenen Streifen. Ihre Dachfläche liegt im Beispiel um 0,06 % unter dem Kreis. Im Überstand liegen die Streifen etwas flacher als der gezeichnete Bogen.
 - Die Unterseite steht in IFC als Linienzug aus 64 Sehnen. Sie ist geometrisch kein Kreis, weil die lotrechte Dicke mit der Neigung wächst. Über einem schrägen Giebel ist das ganze Dach ein Dreiecksnetz.
