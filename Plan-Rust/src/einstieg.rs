@@ -1877,7 +1877,7 @@ impl Plan {
         // In niedrigen Fenstern stehen die Projekte zweispaltig. Alle Einstiege
         // bleiben so ohne Scrollen sichtbar.
         let raum = crate::bereich::feld(c).size();
-        let flach = !state.commands && raum.y < 700.;
+        let flach = !state.commands && raum.y < 900.;
         let auswahl = state.referenzen.filter(|_| !state.commands); // BIM-27
         let mut zurueck = false;
         let w = if auswahl.is_some() {
