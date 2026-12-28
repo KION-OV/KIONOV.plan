@@ -17,7 +17,7 @@ const REGEL: (&str, &str) = (
 
 /// Fläche eines Raums mit den Angaben, die in die Rechnung gehen.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Teilaufbau {
+pub(crate) struct Teilaufbau {
     /// Name im Rechenstand, etwa `phi_<kurz>`.
     pub kurz: String,
     pub key: String,

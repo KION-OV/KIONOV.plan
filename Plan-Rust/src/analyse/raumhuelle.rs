@@ -138,6 +138,26 @@ pub(crate) struct Raumhuelle {
     pub zonen: Vec<Zone>,
 }
 
+/// LIVE-03: Raumhülle für den Überschlag mit allem, was zum Ergänzen fehlender
+/// Aufbauten nötig ist.
+pub(crate) struct Ueberschlag {
+    pub huelle: Raumhuelle,
+    pub inventar: Inventory,
+    /// Name ohne Geschoss und Nutzung je Raumschlüssel.
+    pub raeume: BTreeMap<String, (String, String)>,
+    /// Im Projekt zugeordnete Aufbauten.
+    pub aufbauten: BTreeMap<String, crate::library::components::Spec>,
+    /// Außennormale je Bauteil in Grad, ab Planoben rechtsherum.
+    pub richtung: BTreeMap<String, f64>,
+    /// In der Analyse als unbeheizt gewählte Räume.
+    pub unbeheizt: Vec<String>,
+    /// U-Werte der Analyse für Fenster, Tür, Boden und Dach, nur mit Quelle
+    /// und Version.
+    pub huellwerte: Option<([f64; 4], String, String)>,
+    /// Offene Stellen, über die nur der Überschlag hinwegsieht.
+    pub vorlaeufig: Vec<String>,
+}
+
 fn kurzhash(data: &impl Serialize) -> String {
     hash(data)[..16].to_string()
 }
@@ -152,7 +172,51 @@ fn kuerzen(t: &str) -> String {
 
 impl Raumhuelle {
     pub fn lesen(doc: &Doc, book: &Book) -> Self {
+        Self::aus(&Model::from_plan(doc, book), book, &mut None)
+    }
+    /// LIVE-03: Lesart für den Überschlag beim Zeichnen. Offene Stellen, die
+    /// dabei ständig vorkommen, sperren keinen Raum, sondern stehen einzeln in
+    /// `vorlaeufig`. Für Nachweis und Fachfenster gilt nur [`Self::lesen`].
+    pub fn ueberschlag(doc: &Doc, book: &Book) -> Ueberschlag {
         let m = Model::from_plan(doc, book);
+        let mut vorlaeufig = Some(vec![]);
+        let huelle = Self::aus(&m, book, &mut vorlaeufig);
+        let mut richtung = BTreeMap::new();
+        for f in m.faces.iter().filter(|f| f.to.is_none()) {
+            richtung.insert(wall(f.wall, true), f.plan_angle_deg);
+            for o in &f.openings {
+                let glas = o.kind == crate::kern::Kind::Window;
+                let key = if glas { window(o.id) } else { door(o.id) };
+                richtung.insert(key, f.plan_angle_deg);
+            }
+        }
+        let inventar = m.inventory();
+        let aufbauten = (inventar.0.keys())
+            .filter_map(|k| Some((k.clone(), m.parts.get(k)?.clone())))
+            .collect();
+        let raeume = (m.zones.iter())
+            .map(|z| {
+                let ebene = format!("{} · ", book.level_name(z.floor));
+                let name = z.name.strip_prefix(&ebene).unwrap_or(&z.name);
+                (z.id.clone(), (name.to_owned(), z.usage.clone()))
+            })
+            .collect();
+        Ueberschlag {
+            huelle,
+            inventar,
+            raeume,
+            aufbauten,
+            richtung,
+            unbeheizt: m.shell.boundary.unheated.iter().cloned().collect(),
+            huellwerte: book.analysis.values::<8>(0).ok().map(|v| {
+                let g = &book.analysis.groups[0];
+                ([v[4], v[5], v[6], v[7]], kuerzen(&g.source), kuerzen(&g.version))
+            }),
+            vorlaeufig: vorlaeufig.unwrap_or_default(),
+        }
+    }
+    /// `vorlaeufig` sammelt im Überschlag, was sonst den Raum sperrt.
+    fn aus(m: &Model, book: &Book, vorlaeufig: &mut Option<Vec<String>>) -> Self {
         let inv = m.inventory();
         let erdgeschoss = book.house.as_ref().map_or(0, |h| h.datum.ground);
         let rand = &m.shell.boundary;
@@ -208,7 +272,7 @@ impl Raumhuelle {
             };
             sammler[f.from].dazu(&key, art, wandseite, &f.token, f.opaque, geo, || {
                 aufbau(
-                    &m,
+                    m,
                     book,
                     &inv,
                     &key,
@@ -224,7 +288,7 @@ impl Raumhuelle {
                 };
                 let geo = kurzhash(&(o.a, o.b, o.sill, o.height));
                 sammler[f.from].dazu(&key, art, nach, &o.token, o.area, geo, || {
-                    aufbau(&m, book, &inv, &key, None)
+                    aufbau(m, book, &inv, &key, None)
                 });
             }
         }
@@ -247,14 +311,14 @@ impl Raumhuelle {
             let objekt = format!("{}/{}", art.name(), kurzhash(&key));
             let geo = kurzhash(&d.area);
             sammler[d.from].dazu(&key, art, nach, &objekt, d.area, geo, || {
-                aufbau(&m, book, &inv, &key, None)
+                aufbau(m, book, &inv, &key, None)
             });
         }
         for (z, s) in out.zonen.iter_mut().zip(sammler) {
             z.teile = s.teile();
         }
-        out.luecken(&m, book);
-        out.grenzen(&m, book);
+        out.luecken(m, book, vorlaeufig);
+        out.grenzen(m, book);
         out
     }
 
@@ -272,12 +336,18 @@ impl Raumhuelle {
     /// Eine offene Stelle kann einen Raum verstecken. Seine Nachbarn hätten
     /// dann scheinbar eine Außenfläche. Deshalb betrifft sie alle Räume dieser
     /// Ebene und der Ebenen direkt darüber und darunter.
-    fn luecken(&mut self, m: &Model, book: &Book) {
+    fn luecken(&mut self, m: &Model, book: &Book, vorlaeufig: &mut Option<Vec<String>>) {
         for g in &m.gaps {
             // Meldungen zum ganzen Modell tragen keinen Ort.
             let ueberall = g.position == Pt::default();
             let wand = g.wall.map_or(String::new(), |w| format!(" (Wand {w})"));
             let text = format!("{}{wand} · {}", book.level_name(g.floor), g.reason);
+            if let Some(v) = vorlaeufig.as_mut().filter(|_| g.vorlaeufig()) {
+                if !v.contains(&text) {
+                    v.push(text);
+                }
+                continue;
+            }
             for z in &mut self.zonen {
                 if (ueberall || z.ix.abs_diff(g.floor) <= 1) && !z.unklar.contains(&text) {
                     z.unklar.push(text.clone());
@@ -296,9 +366,12 @@ impl Raumhuelle {
                 "Wand {} ist gebogen, geneigt oder nicht überall gleich dick und hoch. Diese Form bildet die Analyse nicht ab.",
                 f.wall
             );
-            let unklar = &mut self.zonen[f.from].unklar;
-            if form && !unklar.contains(&text) {
-                unklar.push(text);
+            let ziel = match vorlaeufig {
+                Some(v) => v,
+                None => &mut self.zonen[f.from].unklar,
+            };
+            if form && !ziel.contains(&text) {
+                ziel.push(text);
             }
         }
         let t = &book.teilebenen;

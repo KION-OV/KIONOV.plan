@@ -15,8 +15,14 @@ use crate::{
 };
 use std::{sync::Arc, time::Duration};
 
-pub(super) const NAMEN: [&str; 4] =
-    ["Kennzahlen-Leiste", "Kennzahlen-Baukosten", "Kennzahlen-Hinweise", "Kennzahlen-Alter-Stand"];
+pub(super) const NAMEN: [&str; 6] = [
+    "Kennzahlen-Leiste",
+    "Kennzahlen-Baukosten",
+    "Kennzahlen-Hinweise",
+    "Kennzahlen-Alter-Stand",
+    "Kennzahlen-Energie",  // LIVE-03
+    "Kennzahlen-Raumluft", // LIVE-03
+];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
@@ -32,6 +38,8 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.mitrechnung.offen = match ix {
         1 => Some(Feld::Fach(Fach::Kosten)),
         2 => Some(Feld::Hinweise),
+        4 => Some(Feld::Fach(Fach::Energie)),
+        5 => Some(Feld::Fach(Fach::Raumluft)),
         _ => None,
     };
     if ix == 3 {
@@ -41,6 +49,9 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         p.kennzahlen_abwarten(Duration::from_secs(20));
         p.projektschritt(false);
     } else {
+        if ix > 3 {
+            p.mitrechnung.dienst = Dienst::default();
+        }
         p.kennzahlen_abwarten(Duration::from_secs(60));
     }
 }
@@ -60,7 +71,7 @@ mod tests {
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            assert_eq!(p.mitrechnung.offen.is_some(), ix == 1 || ix == 2, "{}", NAMEN[ix]);
+            assert_eq!(p.mitrechnung.offen.is_some(), ![0, 3].contains(&ix), "{}", NAMEN[ix]);
         }
     }
 }

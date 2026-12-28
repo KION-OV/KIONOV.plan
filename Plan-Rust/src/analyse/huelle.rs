@@ -32,6 +32,17 @@ pub(super) struct Gap {
     pub position: Pt,
     pub reason: String,
 }
+// LIVE-03: Offene Stellen, die beim Zeichnen ständig vorkommen. Nur der
+// Überschlag darf darüber hinwegsehen, siehe `Raumhuelle::ueberschlag`.
+const OHNE_ZONE: &str = "Keine geschlossene Zone.";
+const WANDHOEHE: &str = "Wand reicht nicht exakt bis zur lichten Geschosshöhe.";
+const WANDENDE: &str = "Freies Wandende. Hülle oder Teilwand prüfen.";
+const WANDSTUECK: &str = "Wandabschnitt ohne geschlossene Zone.";
+impl Gap {
+    pub fn vorlaeufig(&self) -> bool {
+        [OHNE_ZONE, WANDHOEHE, WANDENDE, WANDSTUECK].contains(&self.reason.as_str())
+    }
+}
 #[derive(Serialize)]
 pub(super) struct Zone {
     pub id: String,
@@ -144,7 +155,7 @@ impl Model {
                     ix,
                     None,
                     walls.first().map_or_else(Pt::default, |w| w.a),
-                    "Keine geschlossene Zone.",
+                    OHNE_ZONE,
                 );
             }
             for (r, label) in rooms.iter().zip(labels) {
@@ -188,7 +199,7 @@ impl Model {
                         ix,
                         Some(w.id),
                         w.a,
-                        "Wand reicht nicht exakt bis zur lichten Geschosshöhe.",
+                        WANDHOEHE,
                     );
                 }
                 for p in [w.a, w.b] {
@@ -203,7 +214,7 @@ impl Model {
                             ix,
                             Some(w.id),
                             p,
-                            "Freies Wandende. Hülle oder Teilwand prüfen.",
+                            WANDENDE,
                         );
                     }
                 }
@@ -278,7 +289,7 @@ impl Model {
                     ix,
                     Some(w.id),
                     at(mid),
-                    "Wandabschnitt ohne geschlossene Zone.",
+                    WANDSTUECK,
                 );
                 continue;
             }
