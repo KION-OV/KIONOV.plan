@@ -29,7 +29,9 @@ pub(crate) const ANGENOMMEN: Farbe = [232, 214, 150];
 const STRASSE: Farbe = [128, 132, 140];
 const WASSER: Farbe = [92, 142, 196];
 
-/// Ein gezeigtes Objekt mit Höhen über Projekt-Null.
+/// Ein gezeigtes Objekt mit Höhen über Projekt-Null. Ort und Höhen dienen
+/// dem Vergleich mit dem Lageplan in den Tests.
+#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Gezeigt {
     pub name: String,
@@ -44,8 +46,6 @@ pub(crate) struct Ebenenbild {
     pub name: String,
     /// Nur Gebäude und Bäume haben Höhen.
     pub gezeigt: Vec<Gezeigt>,
-    /// Linien und Flächen auf dem Gelände.
-    pub flach: usize,
     /// Etwa ein Gebäude, das nur als Linie vorliegt.
     pub ohne_koerper: usize,
     pub entfernt: usize,
@@ -114,10 +114,7 @@ pub(crate) fn bilden(site: &Site) -> Umfeld {
             Some(_) if out.flaechen.len() + neu.len() > DREIECKE => bild.entfernt += 1,
             None => bild.entfernt += 1,
             Some(Teil::Ohne) => bild.ohne_koerper += 1,
-            Some(Teil::Flach) => {
-                bild.flach += 1;
-                out.flaechen.extend(neu);
-            }
+            Some(Teil::Flach) => out.flaechen.extend(neu),
             Some(Teil::Hoch(g)) => {
                 bild.gezeigt.push(g);
                 out.flaechen.extend(neu);

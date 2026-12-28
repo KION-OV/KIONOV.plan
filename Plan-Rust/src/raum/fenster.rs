@@ -589,7 +589,10 @@ impl Viewport {
     }
     /// LAND-13 · Ebenen der Umgebung im gezeigten Bild.
     pub(crate) fn umfeld(&self) -> &[crate::grundstueck::umgebung::koerper::Ebenenbild] {
-        self.scene.as_ref().map_or(&[], |s| s.scene.umfeldbild.as_slice())
+        match &self.scene {
+            Some(s) => &s.scene.umfeldbild,
+            None => &[],
+        }
     }
     pub(crate) fn failed(&self) -> bool {
         self.failed
