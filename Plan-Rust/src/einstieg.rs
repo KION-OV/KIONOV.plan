@@ -1137,14 +1137,6 @@ const ACTIONS: &[Cmd<'static>] = &[
         "cube",
         "Beispiel mit Prüfblatt · Neubau, Bestand, Rückbau und Umbau ab dem leeren Blatt"
     ),
-    // BIM-28 · Endgültig die Nummer 2, sobald der Umbau in der Liste steht.
-    cmd!(
-        Action::Reference(2),
-        "Referenzhotel",
-        "",
-        "cube",
-        "Beispiel mit Prüfblatt · Hotel mit Restaurant, 42 Zimmern, zwei Treppenhäusern und Aufzug"
-    ),
     cmd!(
         Action::Reference(1),
         "Referenzumbau",
@@ -1153,12 +1145,19 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Beispiel mit Prüfblatt · Umnutzung, Rückbau, Anbau und Dachausbau in vier Bauzuständen"
     ),
     cmd!(
-        Action::Reference(3), // BIM-29, vorläufige Nummer bis zum Zusammenführen
+        Action::Reference(2),
+        "Referenzhotel",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Hotel mit Restaurant, 42 Zimmern, zwei Treppenhäusern und Aufzug"
+    ),
+    cmd!(
+        Action::Reference(3),
         "Referenzbüro",
         "",
         "cube",
         "Beispiel mit Prüfblatt · Bürogebäude mit Kern, zwei Treppenhäusern und Technik auf dem Dach"
-    // BIM-30 · vorläufige Nummer, vorgesehen ist die 4.
+    ),
     cmd!(
         Action::Reference(4),
         "Referenzmehrfamilienhaus",

@@ -463,6 +463,8 @@ impl Plan {
                         | "Dacheinbau-Flachdach-3D"
                         | "Dachsicherheit-3D"
                         | "Flachdachgefaelle-3D"
+                        | "Referenz-3D" // BIM-20
+                        | "Referenz-3D-Anbau"
                         | "Umbau-R1-3D"
                         | "Umbau-R3-3D"
                         | "Umbau-R4-3D"
