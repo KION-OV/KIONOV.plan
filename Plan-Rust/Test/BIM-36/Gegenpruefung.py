@@ -5,7 +5,7 @@ beim Tonnendach der echte Kreisbogen. Fläche und Inhalt kommen aus einem
 Raster und stehen neben den Formeln der Handrechnung.
 Aufruf: python Gegenpruefung.py
 """
-from math import acos, asin, atan, cos, hypot, sin, sqrt, tan
+from math import acos, asin, atan, cos, degrees, hypot, pi, sin, sqrt, tan
 
 L, B = 10.0, 8.0
 N = 400  # Rasterfelder je Richtung
@@ -87,15 +87,36 @@ print("Zelt             ", 4 * sqrt(5**2 + 4**2 + 3**2))
 print("Krüppelwalm      ", 4 * sqrt(2**2 + 2**2 + 2**2))
 print("Mansard abgewalmt", 4 * sqrt(1 + 1 + 4) + 4 * sqrt(3**2 + 3**2 + 2**2))
 
-# Tonnendach aus 2 x 8 Sehnen, wie PLAN es zeichnet.
+# Tonnendach als Kreisbogen, siehe Tonnendach.md.
 phi = asin(4 / R)
+print("\nTonnendach aus dem Kreis")
+print("  Fläche", R * 2 * phi * L, "Inhalt", R * R / 2 * (2 * phi - sin(2 * phi)) * L, "Ortgang", 2 * R * 2 * phi)
+r45 = 4 / sin(pi / 4)
+print("  45° an der Traufe: Radius", r45, "Fläche", r45 * pi / 2 * L, "Inhalt", r45**2 / 2 * (pi / 2 - 1) * L, "First", r45 - 4)
+print("  Überstand 0,50 m: Fläche", (R * 2 * phi + 2 * 0.5 / cos(phi)) * (L + 1), "Ortgang", 2 * (R * 2 * phi + 2 * 0.5 / cos(phi)))
+print("  Pfeil über einer von 64 Sehnen", R * (1 - cos(phi / 64)), "m")
+x = 4 - 2.030041
+w = asin(x / R)
+u, o = asin((x - 0.7 * cos(w)) / R), asin((x + 0.7 * cos(w)) / R)
+print("  Dachfenster: Neigung", degrees(w), "Öffnung", 0.78 * R * (o - u), "bis First", R * u, "bis Traufe", R * (phi - o))
+print("  Anteile", [0.78 * R * t for t in (o - phi / 2, phi / 8, phi * 3 / 8 - u)])
+# Dieselbe Öffnung ohne Formel: Summe kleiner Sehnen.
+n = 100000
+sehnen = 0.0
+for i in range(n):
+    a, b = (R * sin(u) + (R * sin(o) - R * sin(u)) * k / n for k in (i, i + 1))
+    sehnen += hypot(b - a, sqrt(R * R - b * b) - sqrt(R * R - a * a))
+assert abs(0.78 * sehnen - 0.78 * R * (o - u)) < 1e-8
+
+# Bis zum Kreisbogen galten 2 x 8 Sehnen als Sollwert. Sie teilen das Dach
+# weiter in Dachkörper.
 p = [(4 - R * sin(phi * (1 - i / 8)), R * (cos(phi * (1 - i / 8)) - cos(phi))) for i in range(9)]
 sehnen = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(p, p[1:])]
 flaeche = 2 * L * sum(hypot(*s) for s in sehnen)
 inhalt = 2 * L * sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in zip(p, p[1:]))
 print("\nTonnendach aus 16 Streifen: Fläche", flaeche, "Inhalt", inhalt)
 
-# Dachfenster 780 x 1400 mm, Mitte im fünften Streifen von der Traufe.
+# Dachfenster 780 x 1400 mm im Vieleck, Mitte im fünften Streifen von der Traufe.
 m = (p[4][0] + p[5][0]) / 2
 neigung = atan(sehnen[4][1] / sehnen[4][0])
 halb = 0.7 * cos(neigung)

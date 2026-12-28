@@ -199,6 +199,10 @@ impl Plan {
             if zeile(ui, "Häuser und Fugen …", "", self.hausgruppe.open, false) && frei {
                 self.run_entry_action(Action::Haeuser);
             }
+            // LIVE-04
+            if zeile(ui, "Entscheidungen …", "", self.entscheidungen.open, false) && frei {
+                self.run_entry_action(Action::Entscheidungen);
+            }
             // BIM-16
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
                 self.run_entry_action(Action::Erschliessung);
