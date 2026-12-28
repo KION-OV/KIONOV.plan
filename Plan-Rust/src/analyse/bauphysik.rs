@@ -40,6 +40,10 @@ fn snapshot(path: &Path) -> Result<Vec<u8>, String> {
         data["catalog"] = serde_json::json!(catalog);
     }
     data["junctions"] = serde_json::json!(&model.joints);
+    // BIM-22: Modulfelder für PV- und Solarthermieertrag.
+    if let Some(solar) = crate::solar::uebergabe(&book) {
+        data["solar"] = solar;
+    }
     serde_json::to_vec(&data).map_err(|e| e.to_string())
 }
 pub(crate) fn run() -> Result<(), String> {

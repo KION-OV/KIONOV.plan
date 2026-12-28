@@ -364,6 +364,7 @@ impl Plan {
                 rows: bild.rows,
                 nummer: rev.number,
                 digest: rev.digest,
+                solar: vec![],
             },
             stop,
         )?;

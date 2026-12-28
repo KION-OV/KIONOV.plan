@@ -215,6 +215,10 @@ impl Settings {
     pub(crate) fn nordwinkel(&self) -> Option<f64> {
         self.values::<7>(3).ok().map(|v| v[2])
     }
+    /// BIM-22: Breitengrad und Nordwinkel, nur mit Quelle.
+    pub(crate) fn sonnenort(&self) -> Option<(f64, f64)> {
+        self.values::<7>(3).ok().map(|v| (v[0], v[2]))
+    }
     fn signature(&self) -> String {
         hash(&(SCHEMA, &self.groups, &self.date))
     }

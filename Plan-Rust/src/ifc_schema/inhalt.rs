@@ -255,8 +255,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,
         hinweis: "Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen" },
-    Inhalt { titel: "Solaranlagen", stand: [N, N], zaehlen: solaranlagen,
-        hinweis: "Modulfelder fehlen, das Dach wird geschrieben" }, // BIM-22
+    Inhalt { titel: "Solaranlagen", stand: [T, T], zaehlen: solaranlagen,
+        hinweis: "Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen" }, // BIM-22
     Inhalt { titel: "Dachfenster, Lichtkuppeln und Durchdringungen", stand: [T, T], zaehlen: dacheinbauten,
         hinweis: "Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen" }, // BIM-24
     Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,

@@ -14,6 +14,7 @@ use eframe::egui::Context;
 
 mod agent;
 mod bedienung;
+mod nachtrag;
 
 fn pt(x: f64, y: f64) -> Pt {
     Pt::new(x, y)
@@ -34,6 +35,8 @@ fn pv() -> Modul {
         dicke: Some(35.),
         leistung: Some(400.),
         masse: Some(22.),
+        apertur: None,
+        strom: None,
         beleg: beleg("Synthetisches Datenblatt"),
     }
 }
@@ -167,8 +170,8 @@ fn satteldach_ohne_gaube() {
     assert_eq!((f.anzahl, f.ungueltig()), (20, 0));
     near(f.modulflaeche, 34., 1e-9);
     near(f.neigung, steil(), 1e-9);
-    near(f.plan, 180., 1e-9);
-    assert!(f.azimut.is_none() && f.reihen.is_none());
+    near(f.seiten[0].plan, 180., 1e-9);
+    assert!(f.seiten[0].azimut.is_none() && f.reihen.is_none());
     // Quer: 6 Spalten zu 1,72 m und 4 Reihen zu 1,02 m.
     let f = stand(&setzen(&b, &feld("a", angabe(Format::Quer))), "a");
     assert_eq!(f.anzahl, 24);
@@ -256,7 +259,7 @@ fn flachdach_mit_attika_von_hand_gerechnet() {
     near(f.modulflaeche, 34., 1e-9);
     near(f.belegt, 32.841478, 1e-5);
     near(f.neigung, 15., 1e-12);
-    near(f.plan, 0., 1e-12);
+    near(f.seiten[0].plan, 0., 1e-12);
     for p in &f.plaetze {
         for e in p.ecken {
             assert!(e.x >= 0.86 - 1e-6 && e.x <= 11.14 + 1e-6, "{e:?}");
@@ -491,11 +494,11 @@ fn unterkonstruktion_und_himmelsrichtung_mit_quelle() {
     let mut mit = b.clone();
     mit.analysis = serde_json::from_value(v.clone()).unwrap();
     let f = stand(&mit, "a");
-    near(f.azimut.unwrap(), 150., 1e-9);
+    near(f.seiten[0].azimut.unwrap(), 150., 1e-9);
     assert_eq!(f.richtung(), "Südost (150°)");
     v["groups"][3]["source"] = "".into();
     mit.analysis = serde_json::from_value(v).unwrap();
-    assert!(stand(&mit, "a").azimut.is_none(), "Ohne Quelle bleibt die Richtung offen");
+    assert!(stand(&mit, "a").seiten[0].azimut.is_none(), "Ohne Quelle bleibt die Richtung offen");
 }
 
 #[test]

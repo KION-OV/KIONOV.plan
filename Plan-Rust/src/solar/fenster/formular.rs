@@ -40,6 +40,10 @@ struct Modulform {
     art: Art,
     /// Breite, Länge, Dicke, Masse, Leistung.
     zahlen: [String; 5],
+    apertur: String,
+    /// Leerlaufspannung, MPP-Spannung, Kurzschlussstrom, MPP-Strom und die
+    /// Temperaturkoeffizienten von Leerlauf und MPP.
+    strom: Option<[String; 6]>,
     beleg: Beleg,
 }
 impl Modulform {
@@ -48,6 +52,18 @@ impl Modulform {
             return Err("Name des Moduls eingeben.".into());
         }
         let [b, l, d, m, w] = &self.zahlen;
+        let pv = self.art == Art::Photovoltaik;
+        let strom = match &self.strom {
+            Some([uoc, umpp, isc, impp, tk, tk_mpp]) if pv => Some(Strom {
+                uoc: zahl_lesen(uoc, "Leerlaufspannung")?,
+                umpp: zahl_lesen(umpp, "MPP-Spannung")?,
+                isc: zahl_lesen(isc, "Kurzschlussstrom")?,
+                impp: zahl_lesen(impp, "MPP-Strom")?,
+                tk_uoc: zahl_lesen(tk, "Temperaturkoeffizient der Leerlaufspannung")?,
+                tk_umpp: wahlweise(tk_mpp, "Temperaturkoeffizient der MPP-Spannung")?,
+            }),
+            _ => None,
+        };
         Ok(Vorgang::Modul {
             modul: Modul {
                 id: self.id.clone(),
@@ -57,11 +73,100 @@ impl Modulform {
                 laenge: zahl_lesen(l, "Länge")?,
                 dicke: wahlweise(d, "Dicke")?,
                 masse: wahlweise(m, "Masse")?,
-                leistung: match self.art {
-                    Art::Photovoltaik => wahlweise(w, "Nennleistung")?,
-                    Art::Solarthermie => None,
-                },
+                leistung: if pv { wahlweise(w, "Nennleistung")? } else { None },
+                apertur: if pv { None } else { wahlweise(&self.apertur, "Aperturfläche")? },
+                strom,
                 beleg: beleg_lesen(&self.beleg, "Datenblatt")?,
+            },
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Wechselform {
+    id: String,
+    name: String,
+    /// Höchste Spannung, MPP von und bis, Betriebs- und Kurzschlussstrom,
+    /// Zahl der Eingänge.
+    zahlen: [String; 6],
+    beleg: Beleg,
+}
+/// Ganze Zahl ab 1.
+fn anzahl_lesen(t: &str, name: &str) -> R<u32> {
+    let v = t.trim().parse::<u32>().ok().filter(|v| *v > 0);
+    v.ok_or_else(|| if t.trim().is_empty() { format!("{name} eingeben.") } else { format!("{name} als ganze Zahl ab 1 eingeben.") })
+}
+impl Wechselform {
+    fn lesen(&self) -> R<Vorgang> {
+        if self.name.trim().is_empty() {
+            return Err("Name des Wechselrichters eingeben.".into());
+        }
+        let [umax, von, bis, imax, iscmax, eingaenge] = &self.zahlen;
+        Ok(Vorgang::Wechselrichter {
+            wechselrichter: Wechselrichter {
+                id: self.id.clone(),
+                name: self.name.trim().into(),
+                umax: zahl_lesen(umax, "Höchste Eingangsspannung")?,
+                mpp: [zahl_lesen(von, "Unteren Rand des MPP-Bereichs")?, zahl_lesen(bis, "Oberen Rand des MPP-Bereichs")?],
+                imax: zahl_lesen(imax, "Größten Betriebsstrom")?,
+                iscmax: zahl_lesen(iscmax, "Größten Kurzschlussstrom")?,
+                eingaenge: anzahl_lesen(eingaenge, "Zahl der MPP-Eingänge")?,
+                beleg: beleg_lesen(&self.beleg, "Datenblatt")?,
+            },
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Strangform {
+    id: String,
+    name: String,
+    feld: String,
+    seite: usize,
+    module: String,
+    parallel: String,
+    wechselrichter: String,
+    eingang: u32,
+}
+impl Strangform {
+    fn lesen(&self) -> R<Vorgang> {
+        if self.name.trim().is_empty() {
+            return Err("Name des Strangs eingeben.".into());
+        }
+        if self.feld.is_empty() {
+            return Err("Modulfeld wählen.".into());
+        }
+        if self.wechselrichter.is_empty() {
+            return Err("Wechselrichter wählen.".into());
+        }
+        Ok(Vorgang::Strang {
+            strang: Strang {
+                id: self.id.clone(),
+                name: self.name.trim().into(),
+                feld: self.feld.clone(),
+                seite: self.seite,
+                module: anzahl_lesen(&self.module, "Module in Reihe")?,
+                parallel: anzahl_lesen(&self.parallel, "Parallele Stränge")?,
+                wechselrichter: self.wechselrichter.clone(),
+                eingang: self.eingang,
+            },
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Temperaturform {
+    min: String,
+    max: String,
+    beleg: Beleg,
+}
+impl Temperaturform {
+    fn lesen(&self) -> R<Vorgang> {
+        Ok(Vorgang::Temperatur {
+            temperatur: Temperatur {
+                min: zahl_lesen(&self.min, "Niedrigste Zelltemperatur")?,
+                max: zahl_lesen(&self.max, "Höchste Zelltemperatur")?,
+                beleg: beleg_lesen(&self.beleg, "Zelltemperaturen")?,
             },
         })
     }
@@ -88,6 +193,10 @@ struct Feldform {
     fuge: String,
     /// Modulneigung, Ausrichtung, Sonnenhöhe.
     staender: [String; 3],
+    /// Doppelreihen Rücken an Rücken.
+    ost_west: bool,
+    /// Abstand der Oberkanten und freie Gasse.
+    doppel: [String; 2],
     rand: String,
     hindernis: String,
     beleg: Beleg,
@@ -114,10 +223,13 @@ impl Feldform {
             Aufstellung::Dachparallel {}
         } else {
             let [n, a, s] = &self.staender;
-            Aufstellung::Aufgestaendert {
-                neigung: zahl_lesen(n, "Modulneigung")?,
-                ausrichtung: zahl_lesen(a, "Ausrichtung im Plan")?,
-                sonnenhoehe: zahl_lesen(s, "Sonnenhöhe")?,
+            let [spalt, gasse] = &self.doppel;
+            let (neigung, ausrichtung) = (zahl_lesen(n, "Modulneigung")?, zahl_lesen(a, "Ausrichtung im Plan")?);
+            if self.ost_west {
+                let spalt = zahl_lesen(spalt, "Abstand der Oberkanten")?;
+                Aufstellung::OstWest { neigung, ausrichtung, spalt, gasse: zahl_lesen(gasse, "Gasse")? }
+            } else {
+                Aufstellung::Aufgestaendert { neigung, ausrichtung, sonnenhoehe: zahl_lesen(s, "Sonnenhöhe")? }
             }
         };
         let brandschutz = match self.brand {
@@ -168,6 +280,9 @@ impl Feldform {
 enum Eingabe {
     Modul(Modulform),
     Feld(Box<Feldform>),
+    Wechselrichter(Wechselform),
+    Strang(Strangform),
+    Temperatur(Temperaturform),
     /// Nur Bestätigung mit Vorschau.
     Vorgang { titel: String, aktion: &'static str, vorgang: Vorgang },
 }
@@ -191,9 +306,51 @@ impl Formular {
             f.name = m.name.clone();
             f.art = m.art;
             f.zahlen = [komma(m.breite), komma(m.laenge), t(m.dicke), t(m.masse), t(m.leistung)];
+            f.apertur = t(m.apertur);
+            f.strom = m.strom.as_ref().map(|s| {
+                [komma(s.uoc), komma(s.umpp), komma(s.isc), komma(s.impp), komma(s.tk_uoc), t(s.tk_umpp)]
+            });
             f.beleg = m.beleg.clone();
         }
         Self::neu(Eingabe::Modul(f))
+    }
+    pub(super) fn wechselrichter(id: String, w: Option<&Wechselrichter>) -> Self {
+        let mut f = Wechselform { id, ..Default::default() };
+        if let Some(w) = w {
+            f.name = w.name.clone();
+            let werte = [w.umax, w.mpp[0], w.mpp[1], w.imax, w.iscmax].map(komma);
+            let [a, b, c, d, e] = werte;
+            f.zahlen = [a, b, c, d, e, w.eingaenge.to_string()];
+            f.beleg = w.beleg.clone();
+        }
+        Self::neu(Eingabe::Wechselrichter(f))
+    }
+    pub(super) fn strang_neu(id: String, name: String, b: &Book) -> Self {
+        let mut f = Strangform { id, name, eingang: 1, ..Default::default() };
+        let pv: Vec<_> = pv_felder(b).collect();
+        if let [x] = pv[..] {
+            f.feld = x.id.clone();
+        }
+        if let [w] = b.solar.wechselrichter.as_slice() {
+            f.wechselrichter = w.id.clone();
+        }
+        Self::neu(Eingabe::Strang(f))
+    }
+    pub(super) fn strang(x: &Strang) -> Self {
+        Self::neu(Eingabe::Strang(Strangform {
+            id: x.id.clone(),
+            name: x.name.clone(),
+            feld: x.feld.clone(),
+            seite: x.seite,
+            module: x.module.to_string(),
+            parallel: x.parallel.to_string(),
+            wechselrichter: x.wechselrichter.clone(),
+            eingang: x.eingang,
+        }))
+    }
+    pub(super) fn temperatur(t: Option<&Temperatur>) -> Self {
+        let f = t.map(|t| Temperaturform { min: komma(t.min), max: komma(t.max), beleg: t.beleg.clone() });
+        Self::neu(Eingabe::Temperatur(f.unwrap_or_default()))
     }
     pub(super) fn feld_neu(id: String, name: String, b: &Book, ort: Option<(String, usize, usize)>) -> Self {
         let mut f = Feldform { id, name, ..Default::default() };
@@ -212,10 +369,13 @@ impl Formular {
     }
     pub(super) fn feld(x: &Feld) -> Self {
         let a = &x.angabe;
-        let staender = match a.aufstellung {
+        let (staender, doppel) = match a.aufstellung {
             Aufstellung::Dachparallel {} => Default::default(),
             Aufstellung::Aufgestaendert { neigung, ausrichtung, sonnenhoehe } => {
-                [komma(neigung), komma(ausrichtung), komma(sonnenhoehe)]
+                ([neigung, ausrichtung, sonnenhoehe].map(komma), Default::default())
+            }
+            Aufstellung::OstWest { neigung, ausrichtung, spalt, gasse } => {
+                ([komma(neigung), komma(ausrichtung), String::new()], [spalt, gasse].map(komma))
             }
         };
         let (brand, brandabstand, brandkanten, brandbeleg) = match &a.brandschutz {
@@ -233,6 +393,8 @@ impl Formular {
             format: a.format,
             fuge: komma(a.fuge),
             staender,
+            ost_west: matches!(a.aufstellung, Aufstellung::OstWest { .. }),
+            doppel,
             rand: komma(a.abstand.rand),
             hindernis: komma(a.abstand.hindernis),
             beleg: a.abstand.beleg.clone(),
@@ -251,6 +413,9 @@ impl Formular {
         match &self.eingabe {
             Eingabe::Modul(f) => f.lesen(),
             Eingabe::Feld(f) => f.lesen(b),
+            Eingabe::Wechselrichter(f) => f.lesen(),
+            Eingabe::Strang(f) => f.lesen(),
+            Eingabe::Temperatur(f) => f.lesen(),
             Eingabe::Vorgang { vorgang, .. } => Ok(vorgang.clone()),
         }
     }
@@ -258,10 +423,18 @@ impl Formular {
     pub(super) fn feld_id(&self) -> Option<&String> {
         match &self.eingabe {
             Eingabe::Feld(f) => Some(&f.id),
+            Eingabe::Strang(f) => Some(&f.feld),
             Eingabe::Vorgang {
                 vorgang: Vorgang::Belegen { id } | Vorgang::Bereinigen { id } | Vorgang::FeldEntfernen { id },
                 ..
             } => Some(id),
+            _ => None,
+        }
+    }
+    /// Kennung des bearbeiteten Strangs. Seine Werte erscheinen vollständig.
+    fn strang_id(&self) -> Option<&String> {
+        match &self.eingabe {
+            Eingabe::Strang(f) => Some(&f.id),
             _ => None,
         }
     }
@@ -297,6 +470,9 @@ pub(super) fn zeigen(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor) -> Option<
             match &mut f.eingabe {
                 Eingabe::Modul(m) => modulfelder(ui, m),
                 Eingabe::Feld(x) => feldfelder(ui, u.book, x),
+                Eingabe::Wechselrichter(w) => wechselfelder(ui, w),
+                Eingabe::Strang(x) => strangfelder(ui, u.book, &bild.bisher, x),
+                Eingabe::Temperatur(t) => temperaturfelder(ui, t),
                 Eingabe::Vorgang { titel, .. } => {
                     ui.label(bold(titel.as_str(), 18.));
                 }
@@ -305,7 +481,7 @@ pub(super) fn zeigen(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor) -> Option<
             match &bild.vorschau {
                 Some(Ok(w)) => {
                     ui.label(txt(format!("Vorschau: {}", w.text)).size(13.).color(TEAL));
-                    let id = f.feld_id();
+                    let id = f.feld_id().filter(|_| !matches!(f.eingabe, Eingabe::Strang(_)));
                     for x in w.ergebnis.felder.iter().filter(|x| Some(&x.id) == id) {
                         match &x.fehler {
                             Some(g) => {
@@ -319,6 +495,9 @@ pub(super) fn zeigen(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor) -> Option<
                         for t in w.ergebnis.felder.iter().filter_map(Feldstand::meldung) {
                             ui.label(txt(t).size(13.).color(RED));
                         }
+                    }
+                    if !matches!(f.eingabe, Eingabe::Feld(_)) {
+                        spalte::strangbefunde(ui, &w.book, &w.ergebnis, f.strang_id());
                     }
                 }
                 Some(Err(g)) => {
@@ -380,8 +559,89 @@ fn modulfelder(ui: &mut Ui, m: &mut Modulform) {
     textfeld(ui, "Masse in kg", "Masse, sonst offen", masse);
     if m.art == Art::Photovoltaik {
         textfeld(ui, "Nennleistung in W", "Leistung, sonst offen", w);
+        let mut an = m.strom.is_some();
+        if ui.checkbox(&mut an, "Elektrische Kennwerte für Stränge").changed() {
+            m.strom = an.then(Default::default);
+        }
+        if let Some([uoc, umpp, isc, impp, tk, tk_mpp]) = &mut m.strom {
+            ui.label(txt("Werte bei Standardprüfbedingungen"));
+            textfeld(ui, "Leerlaufspannung in V", "Uoc in V", uoc);
+            textfeld(ui, "MPP-Spannung in V", "Umpp in V", umpp);
+            textfeld(ui, "Kurzschlussstrom in A", "Isc in A", isc);
+            textfeld(ui, "MPP-Strom in A", "Impp in A", impp);
+            textfeld(ui, "Temperaturkoeffizient Leerlaufspannung in % je K", "negativer Wert, Uoc", tk);
+            textfeld(ui, "Temperaturkoeffizient MPP-Spannung in % je K", "negativer Wert, sonst offen", tk_mpp);
+        }
+    } else {
+        textfeld(ui, "Aperturfläche in m²", "Aperturfläche, sonst offen", &mut m.apertur);
     }
     belegfelder(ui, "der Moduldaten", &mut m.beleg);
+}
+
+fn wechselfelder(ui: &mut Ui, w: &mut Wechselform) {
+    ui.label(bold("Wechselrichter nach Datenblatt", 18.));
+    textfeld(ui, "Name", "Bezeichnung laut Datenblatt", &mut w.name);
+    let [umax, von, bis, imax, iscmax, n] = &mut w.zahlen;
+    ui.label(txt("Spannungen und Ströme gelten je MPP-Eingang."));
+    textfeld(ui, "Höchste Eingangsspannung in V", "Umax in V", umax);
+    textfeld(ui, "MPP-Bereich ab V", "MPP von", von);
+    textfeld(ui, "MPP-Bereich bis V", "MPP bis", bis);
+    textfeld(ui, "Größter Betriebsstrom in A", "Imax in A", imax);
+    textfeld(ui, "Größter Kurzschlussstrom in A", "Isc,max in A", iscmax);
+    textfeld(ui, "Zahl der MPP-Eingänge", "Anzahl", n);
+    belegfelder(ui, "des Wechselrichters", &mut w.beleg);
+}
+
+fn pv_felder(b: &Book) -> impl Iterator<Item = &Feld> {
+    b.solar.felder.iter().filter(|f| b.solar.modul(&f.angabe.modul).is_some_and(|m| m.art == Art::Photovoltaik))
+}
+fn strangfelder(ui: &mut Ui, b: &Book, a: &Auswertung, f: &mut Strangform) {
+    ui.label(bold("Strang", 18.));
+    textfeld(ui, "Name", "Name des Strangs", &mut f.name);
+    ui.label(bold("Modulfeld", 13.));
+    let name = b.solar.feld(&f.feld).map_or("Modulfeld wählen", |x| x.name.as_str());
+    ComboBox::from_id_salt("solar-strangfeld").selected_text(name).width(300.).show_ui(ui, |ui| {
+        for x in pv_felder(b) {
+            ui.selectable_value(&mut f.feld, x.id.clone(), x.name.as_str());
+        }
+    });
+    match a.felder.iter().find(|x| x.id == f.feld) {
+        Some(x) if x.doppelt() => {
+            for (i, s) in x.seiten.iter().enumerate() {
+                ui.radio_value(&mut f.seite, i, format!("{} · {} Module", s.text(), s.anzahl));
+            }
+        }
+        Some(x) => {
+            f.seite = 0;
+            ui.label(txt(format!("Gültige Module im Feld: {}", x.anzahl)));
+        }
+        None => {}
+    }
+    textfeld(ui, "Module in Reihe", "Module je Strang", &mut f.module);
+    textfeld(ui, "Gleiche Stränge parallel", "Anzahl parallel", &mut f.parallel);
+    ui.label(bold("Wechselrichter", 13.));
+    let w = b.solar.wechselrichter.iter().find(|w| w.id == f.wechselrichter);
+    let name = w.map_or("Wechselrichter wählen", |w| w.name.as_str());
+    ComboBox::from_id_salt("solar-strangwechselrichter").selected_text(name).width(300.).show_ui(ui, |ui| {
+        for x in &b.solar.wechselrichter {
+            ui.selectable_value(&mut f.wechselrichter, x.id.clone(), x.name.as_str());
+        }
+    });
+    if let Some(w) = w {
+        f.eingang = f.eingang.clamp(1, w.eingaenge);
+        ui.horizontal(|ui| {
+            ui.label(bold("MPP-Eingang", 13.));
+            ui.add(DragValue::new(&mut f.eingang).range(1..=w.eingaenge));
+            ui.label(txt(format!("von {}", w.eingaenge)));
+        });
+    }
+}
+fn temperaturfelder(ui: &mut Ui, t: &mut Temperaturform) {
+    ui.label(bold("Zelltemperaturen für Stränge", 18.));
+    ui.label(txt("Die niedrigste bestimmt die Leerlaufspannung, die höchste den unteren Rand des MPP-Bereichs."));
+    textfeld(ui, "Niedrigste Zelltemperatur in °C", "Tiefstwert in °C", &mut t.min);
+    textfeld(ui, "Höchste Zelltemperatur in °C", "Höchstwert in °C", &mut t.max);
+    belegfelder(ui, "der Zelltemperaturen", &mut t.beleg);
 }
 
 fn feldfelder(ui: &mut Ui, b: &Book, f: &mut Feldform) {
@@ -403,16 +663,31 @@ fn feldfelder(ui: &mut Ui, b: &Book, f: &mut Feldform) {
     textfeld(ui, "Fuge zwischen Modulen in mm", "Fuge in mm", &mut f.fuge);
     if f.neigung(b).is_some_and(|n| n <= FLACH_BIS) {
         abschnitt(ui, "Aufständerung");
+        ui.horizontal_wrapped(|ui| {
+            ui.radio_value(&mut f.ost_west, false, "Nach einer Seite");
+            ui.radio_value(&mut f.ost_west, true, "Ost-West, Rücken an Rücken");
+        });
+        let doppelt = f.ost_west;
         let [n, a, s] = &mut f.staender;
         textfeld(ui, "Modulneigung in °", "gegen die Waagerechte", n);
         textfeld(ui, "Ausrichtung im Plan in °", "0 oben, 90 rechts, 180 unten", a);
         if let (Some(nord), Ok(a)) = (b.analysis.nordwinkel(), zahl_lesen(a, "")) {
             let azimut = (a - nord).rem_euclid(360.);
-            let t = format!("Himmelsrichtung {} ({}°)", crate::solar::belegung::himmelsrichtung(azimut), zahl(azimut, 0));
+            let mut t = format!("Himmelsrichtung {} ({}°)", crate::solar::belegung::himmelsrichtung(azimut), zahl(azimut, 0));
+            if doppelt {
+                let g = (azimut + 180.).rem_euclid(360.);
+                t += &format!(" und {} ({}°)", crate::solar::belegung::himmelsrichtung(g), zahl(g, 0));
+            }
             ui.label(txt(t));
         }
-        textfeld(ui, "Sonnenhöhe für den Reihenabstand in °", "Sonnenhöhe in °", s);
-        ui.label(txt("Bei dieser Sonnenhöhe von vorn verschattet keine Reihe die nächste."));
+        if doppelt {
+            let [spalt, gasse] = &mut f.doppel;
+            textfeld(ui, "Abstand der beiden Oberkanten in mm", "Oberkanten in mm", spalt);
+            textfeld(ui, "Freie Gasse zwischen Doppelreihen in m", "Gasse in m", gasse);
+        } else {
+            textfeld(ui, "Sonnenhöhe für den Reihenabstand in °", "Sonnenhöhe in °", s);
+            ui.label(txt("Bei dieser Sonnenhöhe von vorn verschattet keine Reihe die nächste."));
+        }
     }
     abschnitt(ui, "Abstände");
     if let Some(x) = b.solar.felder.iter().rev().find(|x| x.id != f.id) {

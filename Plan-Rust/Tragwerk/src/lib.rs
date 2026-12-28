@@ -119,12 +119,38 @@ pub use plan::uebergabe::{uebergabe, Meldung, Position, Uebergabe};
 pub use vorgabe::{Angabe, Vorgabe};
 
 /// Ein Projektstand von PLAN mit seiner Revision, ohne Umweg über eine Datei.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Abbild {
     pub project: Vec<u8>,
     pub rows: BTreeMap<String, Zeile>,
     pub nummer: u64,
     pub digest: String,
+    /// BIM-22 · Eigenlasten der Solaranlage, von PLAN aus der aktuellen
+    /// Belegung gebildet. Leer beim Lesen einer Datei ohne PLAN.
+    pub solar: Vec<Dachlast>,
+}
+
+/// BIM-22 · Ständige Last einer Anlage auf dem Dach mit ihrer Herkunft.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Dachlast {
+    /// Kennung des Modulfelds in PLAN.
+    pub id: String,
+    pub name: String,
+    pub quelle: String,
+    pub linien: Vec<Dachlinie>,
+    /// Warum Lasten fehlen oder unvollständig sind.
+    pub offen: Vec<String>,
+}
+/// Gleichmäßige lotrechte Last auf einer Dachfläche, im Grundriss angegeben.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Dachlinie {
+    /// Bauteilkennung der Dachfläche.
+    pub bauteil: String,
+    pub name: String,
+    pub a: [f64; 2],
+    pub b: [f64; 2],
+    /// Summe der Linie in kN.
+    pub kn: f64,
 }
 
 /// Aufträge der Kommandozeile, unverändert aus KIONOV.struct.

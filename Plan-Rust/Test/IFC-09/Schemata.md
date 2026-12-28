@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 28 | 53 | 15 |
-| IFC4 | Lesen | 59 | 41 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 28 | 64 | 3 |
-| IFC4.3 | Lesen | 61 | 49 | 32 | 3 |
+| IFC4 | Schreiben | 49 | 29 | 53 | 15 |
+| IFC4 | Lesen | 60 | 41 | 30 | 15 |
+| IFC4.3 | Schreiben | 50 | 29 | 64 | 3 |
+| IFC4.3 | Lesen | 62 | 49 | 32 | 3 |
 
 <!-- Ende Summen -->
 
@@ -159,7 +159,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
 | Gründach | teilweise | teilweise | Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen |
-| Solaranlagen | nicht | nicht | Modulfelder fehlen, das Dach wird geschrieben |
+| Solaranlagen | teilweise | teilweise | Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen |
 | Dachfenster, Lichtkuppeln und Durchdringungen | teilweise | teilweise | Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen |
 | Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
 | Gefälledämmung und Notentwässerung | nicht | nicht | Dachkörper mit gleichmäßiger Dicke, Notwege fehlen |
@@ -244,6 +244,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCCABLECARRIERFITTING | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCAIRTERMINAL | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCLIGHTFIXTURE | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
+| IFCSOLARDEVICE | teilweise | vollständig | teilweise | vollständig | Modul oder Kollektor in Lage und Größe; Anschlüsse (Ports) fehlen |
 | IFCOUTLET | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCSWITCHINGDEVICE | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCELECTRICDISTRIBUTIONBOARD | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |

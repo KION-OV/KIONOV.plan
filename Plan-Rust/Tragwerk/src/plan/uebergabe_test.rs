@@ -70,6 +70,7 @@ pub(crate) fn bild(extra: Value) -> Abbild {
         rows,
         nummer: 1,
         digest: hash(&book),
+        solar: vec![],
     }
 }
 pub(crate) fn plan(extra: Value) -> Plan {
@@ -104,6 +105,7 @@ pub(crate) fn referenz(koerper: bool) -> Plan {
         rows: rows.collect(),
         nummer: 1,
         digest: "Referenzhaus".into(),
+        solar: vec![],
     };
     Plan::lesen(&bild, &AtomicBool::new(false)).unwrap()
 }

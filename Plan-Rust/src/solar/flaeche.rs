@@ -236,8 +236,9 @@ pub(super) fn belegungen(b: &crate::detail::Book, dach: &str) -> Vec<Belegung> {
     out
 }
 
-/// Bereitet die Dachfläche für diese Angaben vor.
-pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung]) -> R<Grund> {
+/// Bereitet die Dachfläche für diese Angaben vor. `hoeher` sind andere Dächer
+/// mit höherer Traufe. Ihr Umriss ist dort Gebäude und kein freies Dach.
+pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung], hoeher: &[&Dach]) -> R<Grund> {
     let alle = d.flaechen()?;
     let gruppe = ebene(&alle, a.teil, a.kante);
     let teil = d.teile.get(a.teil);
@@ -250,7 +251,8 @@ pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung]) -> R<Grund> {
         Aufstellung::Dachparallel {} if neigung > FLACH_BIS => {
             (Kreuz { a: ecke, u, m, k: 1. / neigung.to_radians().cos() }, false)
         }
-        Aufstellung::Aufgestaendert { ausrichtung, .. } if neigung <= FLACH_BIS => {
+        Aufstellung::Aufgestaendert { ausrichtung, .. } | Aufstellung::OstWest { ausrichtung, .. }
+            if neigung <= FLACH_BIS => {
             let v = blick(ausrichtung) * -1.;
             (Kreuz { a: ecke, u: Pt::new(v.y, -v.x), m: v, k: 1. }, true)
         }
@@ -261,7 +263,7 @@ pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung]) -> R<Grund> {
                 zahl(FLACH_BIS, 0)
             ))
         }
-        Aufstellung::Aufgestaendert { .. } => {
+        Aufstellung::Aufgestaendert { .. } | Aufstellung::OstWest { .. } => {
             return Err(format!(
                 "Die Dachfläche ist {}° geneigt. Über {}° liegen Module parallel zum Dach.",
                 zahl(neigung, 1),
@@ -294,6 +296,11 @@ pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung]) -> R<Grund> {
         let form = if let [p] = ring[..] { Form::Punkt(p) } else { Form::Polygon(ring) };
         let abstand = if x.mit_abstand { a.abstand.hindernis } else { 0. };
         sperren.push(Sperre { name: x.name.clone(), auf: format!("liegt auf {}", x.name), abstand, form });
+    }
+    for x in hoeher {
+        let ring = x.umriss.iter().map(|p| kreuz.lokal(*p)).collect();
+        let auf = format!("liegt unter {}", x.name);
+        sperren.push(Sperre { name: x.name.clone(), auf, abstand: a.abstand.hindernis, form: Form::Polygon(ring) });
     }
     if let Some(b) = a.brandschutz.as_ref().filter(|b| b.abstand > 0.) {
         for k in &b.kanten {
