@@ -1,6 +1,6 @@
 # KOS-02 · Baukosten des ganzen Gebäudes
 
-Stand 28. Dezember 2026. Die Tests sind geschrieben, aber noch nicht gelaufen. Das geschieht gemeinsam für alle Pakete.
+Stand 28. Dezember 2026. App und Tests sind noch nicht übersetzt, die Tests noch nicht gelaufen. Beides geschieht im gemeinsamen Lauf aller Pakete.
 
 ## Was sich ändert
 
@@ -9,6 +9,22 @@ Der Bereich „Mengen und Kosten“ heißt jetzt „Baukosten“ und beginnt mit
 ## Mengenliste
 
 [`mengenliste.rs`](../../src/mitrechnung/mengenliste.rs) führt alle Bauteile mit dauerhafter Kennung, Menge, Einheit, Dicke und Rechenweg. Ein neues Bauteil braucht eine Zeile in `QUELLEN` und eine Funktion, die vorhandene Zahlen übersetzt. Geometrie rechnet die Liste nicht. Wo ein Modul bisher nur Text lieferte, ist die Zahl herausgelöst und dient jetzt beiden: Bodenaufbau und Plattenabzug, Netze, Erdarbeiten, Dachrand, Flachdach, Begrünung, Fassade und Umbau.
+
+Aus den neueren Modulen kommen dazu:
+
+| Modul | In den Kosten |
+|---|---|
+| Balkone (BIM-32) | Platte mit Anschluss, Abdichtung, Belag, Geländer, thermische Trennung |
+| Dachformen (BIM-36) | Bogenfläche des Tonnendachs, Gratsparren, Kehlsparren, Wechsel, Shedverglasung |
+| Dachrand (BIM-13) | Fußpfette und Traufbrett |
+| Vorbauten (BIM-38) | Dachfläche, Giebel, Lüftungsflügel, Sonnenschutz, Zugstangen, Rinne und Fallrohr |
+| Glaswände und Türen (BIM-39) | Glas, Profillänge, Glastüren, Türen mit Feuer- oder Rauchschutz |
+| Innenausbau (BIM-41) | Sockelleisten und Revisionsöffnungen |
+| Hallen und Garagen (BIM-42) | Wand, Dach, Fugen, Stöße und Stellplätze |
+
+Was schon als eigenes Bauteil im Projekt steht, zählt nur dort. Das betrifft Wände, Fenster und Bodenplatte des Wintergartens, Stützen und Binder der Halle, Glasdächer als Dacheinbau und die Sparren, wenn der Dachtyp eine Sparrenschicht hat. Die gemeinsame Wand zweier Häuser zählt nur beim ersten Haus.
+
+Die Bruttogrundfläche kommt aus „Nutzungseinheiten und Flächen“ (BIM-34). Damit steht überall dieselbe Zahl.
 
 Bestand, Rückbau und Neubau sind getrennt. Bestand kostet nichts. Der festgehaltene Bestand kennt nur Wände, Öffnungen, Leuchten und Luftauslässe. Bei allen anderen Bauteilen in solchen Geschossen fragt der Bereich einmal, ob sie schon stehen.
 
@@ -20,9 +36,11 @@ Es gilt der Reihe nach:
 2. Wahl für den Bauteiltyp aus Bauteilart, Baustoff und Dicke
 3. Vorschlag der App, als solcher gekennzeichnet
 
-Eine Wahl gilt für alle gleichen Bauteile. Ein Bauteil kann mehrere Positionen haben, etwa Putz und Anstrich. Vorschläge gibt es nur, wenn Baustoff und Dicke zu einer Position passen. Ohne passenden Preis bleibt der Betrag offen und zählt nie als null. Das gilt auch für den Stahlgehalt im Beton, fremde Währungen und Mengen, die sich nicht bestimmen lassen.
+Eine Wahl gilt für alle gleichen Bauteile. Ein Bauteil kann mehrere Positionen haben, etwa Putz und Anstrich. Vorschläge gibt es nur, wenn Baustoff und Dicke zu einer Position passen. Fehlt eine Mauerdicke im Verzeichnis, gilt die nächste bis 30 mm darüber, und der Text sagt das. Ohne passenden Preis bleibt der Betrag offen und zählt nie als null. Das gilt auch für den Stahlgehalt im Beton, fremde Währungen und Mengen, die sich nicht bestimmen lassen.
 
 Beträge werden je Bauteil und Position auf Cent gerundet und in ganzen Cent addiert. Nebenkosten und Mehrwertsteuer erscheinen nur nach ausdrücklicher Wahl.
+
+Die Preise kommen aus dem Richtpreisverzeichnis (KOS-01). Im Projekt steht nur der Bezug auf die Position, kein Text und kein Preis daraus. Eine neue Ausgabe findet die Position über diesen Bezug wieder. Hat sich ihr amtlicher Text geändert, erscheint eine Warnung. Fehlt das Verzeichnis auf dem Rechner, sagt der Bereich, wo man es lädt. Ein später geladenes Verzeichnis stößt die Rechnung neu an.
 
 Hand und KI-Agent verwenden dieselbe Fachoperation. Jede Übernahme ist ein Schritt im Änderungsverlauf. Projekte ohne Zuordnungen bleiben in der Datei unverändert.
 
@@ -37,7 +55,9 @@ Grundlage ist das [Prüfblatt](Pruefblatt.md). Es entstand vor der Berechnung im
 | Umbau | Rückbau, Neubau, Bestand und ungeklärte Bodenplatte |
 | Reihenfolge der Preise | Einzelpreis vor Wahl vor Vorschlag |
 | Offene Preise | Kein Verzeichnis, fremde Währung, unbestimmte Menge |
-| Vorschläge | Nur bei passender Dicke und passendem Baustoff |
+| Vorschläge | Nur bei passender Dicke und passendem Baustoff, Rinne und Fallrohr nach Maß, Estrich mit Mehrdicke |
+| Neue Ausgabe | Die Wahl gilt weiter, ein geänderter Text wird gemeldet |
+| Neuere Module | Balkon, Halle mit Garage, Vordach, Glastrennwand, Sockelleiste, Zeltdach, Sheddach, Haustrennwand |
 | Datei und Verlauf | Sichern, Öffnen, Rückgängig, Wiederholen, ältere Projekte |
 | KI-Agent | Gemeinsamer Prüfablauf für Fachaufträge |
 | Speicher und Laufzeit | Nach jedem Abschnitt des Referenzwohnhauses gleich wie neu gerechnet. Ziel unter 0,3 s nach einer Änderung |
@@ -46,9 +66,12 @@ Die Laufzeit ist noch nicht gemessen.
 
 ## Grenzen
 
-- **Preisverzeichnis.** Die Schnittstelle steht in [`katalog.rs`](../../src/mitrechnung/kosten/katalog.rs). Bis KOS-01 angeschlossen ist, gelten nur eigene Preise.
+- **Mehrere Häuser.** Gerechnet ist das Haus in der Zeichnung. Der Bereich nennt es und sagt, dass die übrigen Häuser und die Fugen dazwischen nicht mitzählen.
+- **Außenanlagen.** Freianlagen und Außenleitungen (LAND-09, LAND-10) sind nicht in den Baukosten.
+- **Neuere Module ohne Vorschlag.** Vorbauten, Hallen, Glastrennwände, Glastüren, Türen mit Feuer- oder Rauchschutz, Sparrenholz, Shedverglasung und Sockelleisten erscheinen offen, bis jemand eine Position wählt. Vorschläge gibt es dort nur für Platte und Geländer des Balkons.
+- **Balkon.** Rinne und Ablauf sind dort nur eine Angabe und haben keine Menge.
 - **Positionen ohne Preis.** Im Südtiroler Verzeichnis 2026 hat rund ein Viertel der Positionen keinen Preis, darunter Putz, Holzbau, Dämmung im Erdreich, Trittschalldämmung, Parkett und Abbruch. Sie erscheinen als offen.
 - **Keine Position gefunden.** Für Erdarbeiten, Sanitär, Elektro, Heizung und Lüftung schlägt die App nichts vor. Ein eigener Preis ist möglich.
 - **Gliederung.** Die Bauteilgruppen folgen dem Modell. Eine Gliederung nach DIN 276 oder einer italienischen Norm fehlt, weil die Zuordnung noch nicht belegt ist.
-- **Dämmsystem.** Das Verzeichnis führt die Aufpreise nur für gerade Zentimeter ab 10 cm. Andere Dicken bleiben offen. Die Position gilt laut Verzeichnis auf Mauerwerk. Auf anderem Untergrund den Vorschlag prüfen.
+- **Dämmsystem.** Das Verzeichnis führt die Aufpreise nur für gerade Zentimeter ab 10 cm. Andere Dicken rechnen mit dem nächsten geraden Zentimeter darüber, und der Text sagt das. Unter 10 cm bleibt der Preis offen. Die Position gilt laut Verzeichnis auf Mauerwerk. Auf anderem Untergrund den Vorschlag prüfen.
 - **Schätzung.** Das Ergebnis ist eine Schätzung aus dem Modell und ersetzt kein Angebot. Baustelleneinrichtung und Gerüst sind nicht enthalten.

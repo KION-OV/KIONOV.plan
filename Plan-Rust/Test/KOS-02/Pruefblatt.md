@@ -93,3 +93,24 @@ Alle übrigen Bauteile bleiben unverändert. Erlaubte Abweichung bei Mengen: 0,0
 ## Bestand, Rückbau und Neubau
 
 Derselbe Raum als festgehaltener Bestand, danach Fenster 1 verbreitert. Bestehende Wände zählen nicht zu den Kosten. Erwartet werden: Rückbau des alten Fensters 1 Stück, Durchbruch im Mauerwerk auf der Wandachse 0,60 × 1,40 × 0,39 = 0,3276 m³, neues Fenster 2,52 m². Die Bodenplatte gilt als ungeklärt, bis jemand Bestand oder Neubau wählt.
+
+## Neuere Module
+
+Diese Sollwerte stammen aus den Handrechnungen der Fachmodule. Hier steht nur, was davon in die Kosten eingeht. Festgelegt vor dem ersten Lauf.
+
+| Fall | Rechnung | Sollwert |
+|---|---|---|
+| Balkon, Beton ([BIM-32](../BIM-32/Balkone.md)) | 1,3104 + 0,0231 | 1,3335 m³ |
+| Balkon, Umfang der Platte | 2 · (4,00 + 1,80) | 11,60 m |
+| Balkon, Belag und Abdichtung | 4,00 · 1,80 | je 7,20 m² |
+| Balkon, Geländer und Trennung | 4,00 + 2 · 1,80 und 4,00 | 7,60 m und 4,00 m |
+| Halle, Wand ohne Tor ([BIM-42](../BIM-42/Hallen-und-Tiefgaragen.md)) | 422,832 + 212,520 − 18,00 | 617,352 m² |
+| Garage, Stellplätze | 4 · 5 | 20 Stück |
+| Glastrennwand, Glas ([BIM-39](../BIM-39/Pruefblatt.md)) | siehe dort, Fall B | 14,285 m² |
+| Glastrennwand, Profile | 21,00 + 11,30 | 32,30 m |
+| Sockelleiste ([BIM-41](../BIM-41/Pruefblatt.md)) | 22,00 − 1,00, Höhe 0,06 m | 21,00 m und 1,26 m² |
+| Vordach 0,60 × 0,50 m, 3° | 0,60 · 0,50 ÷ cos 3° | 0,300412 m² |
+| Zeltdach, Gratsparren ([BIM-36](../BIM-36/Dachformen.md)) | 4 · √(5² + 4² + 3²) | 28,284 m |
+| Zeltdach, Sparrenschicht | 2 · ½ · 10 · 5 + 2 · ½ · 8 · √34 | 96,648 m² |
+| Sheddach, Glas | 3 · 4,424251 | 13,272752 m² |
+| Zwei Häuser mit einschaliger Trennwand | eine Wand je Geschoss, zwei Geschosse | 2 Wände nur beim ersten Haus |
