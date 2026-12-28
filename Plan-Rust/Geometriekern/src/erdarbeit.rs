@@ -90,6 +90,50 @@ pub struct Surface {
     pub low: f64,
     pub high: f64,
 }
+/// Findet Dreiecke, deren Rahmen sich berühren, in ihrer Reihenfolge.
+struct Raster {
+    lo: Point,
+    zelle: Point,
+    n: usize,
+    zellen: Vec<Vec<usize>>,
+}
+impl Raster {
+    fn neu(faces: &[Face]) -> Self {
+        let mut b = faces[0].bounds;
+        for f in faces {
+            b.add(f.bounds.lo);
+            b.add(f.bounds.hi);
+        }
+        let n = ((faces.len() as f64 / 2.).sqrt() as usize).clamp(1, 64);
+        let mut out = Self {
+            lo: b.lo,
+            zelle: Point::new(b.size().x / n as f64, b.size().y / n as f64),
+            n,
+            zellen: vec![vec![]; n * n],
+        };
+        for (i, f) in faces.iter().enumerate() {
+            for z in out.bereich(f.bounds) {
+                out.zellen[z].push(i);
+            }
+        }
+        out
+    }
+    fn bereich(&self, b: Bounds) -> impl Iterator<Item = usize> {
+        let (n, lo, zelle) = (self.n, self.lo, self.zelle);
+        let k = move |x: f64, lo: f64, w: f64| ((x - lo) / w).clamp(0., n as f64 - 1.) as usize;
+        let spalten = k(b.lo.x, lo.x, zelle.x)..=k(b.hi.x, lo.x, zelle.x);
+        (k(b.lo.y, lo.y, zelle.y)..=k(b.hi.y, lo.y, zelle.y))
+            .flat_map(move |j| spalten.clone().map(move |i| j * n + i))
+    }
+    fn suche(&self, b: Bounds, out: &mut Vec<usize>) {
+        out.clear();
+        for z in self.bereich(b) {
+            out.extend(&self.zellen[z]);
+        }
+        out.sort_unstable();
+        out.dedup();
+    }
+}
 fn nearer<T: Copy>(
     v: &[T],
     mut inside: impl FnMut(T) -> f64,
@@ -183,6 +227,8 @@ impl Surface {
         let mut bounds = faces[0].bounds;
         let mut total = Sum::default();
         let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+        let raster = Raster::neu(&faces);
+        let mut nahe = Vec::new();
         for (i, &a) in faces.iter().enumerate() {
             total.put(a.area);
             bounds.add(a.bounds.lo);
@@ -191,14 +237,12 @@ impl Surface {
                 low = low.min(z);
                 high = high.max(z)
             }
-            for &b in &faces[i + 1..] {
-                if b.bounds.lo.x > a.bounds.hi.x + XY {
-                    break;
-                }
-                consume(&mut remaining)?;
+            raster.suche(a.bounds.pad(2. * XY), &mut nahe);
+            for b in nahe.iter().filter(|&&j| j > i).map(|&j| faces[j]) {
                 if !b.bounds.pad(XY).overlaps(a.bounds) {
                     continue;
                 }
+                consume(&mut remaining)?;
                 let q = overlap(a, b);
                 if area(&q) > 1e-10_f64.max(a.area.min(b.area) * 1e-10) {
                     return Err(Fault::Overlap(a.index, b.index));
@@ -326,14 +370,14 @@ impl Earthwork {
         );
         let (mut min_rise, mut max_rise) = (f64::INFINITY, f64::NEG_INFINITY);
         let mut remaining = VOLUME_BUDGET;
-        let mut first = 0;
+        let raster = Raster::neu(&planned.faces);
+        let mut nahe = Vec::new();
         for &a in &stock.faces {
-            while first < planned.faces.len() && planned.faces[first].bounds.hi.x < a.bounds.lo.x {
-                first += 1
-            }
-            for &b in &planned.faces[first..] {
-                if b.bounds.lo.x > a.bounds.hi.x {
-                    break;
+            raster.suche(a.bounds, &mut nahe);
+            for b in nahe.iter().map(|&j| planned.faces[j]) {
+                // Ohne gemeinsamen Bereich gibt es nichts zu rechnen.
+                if !a.bounds.overlaps(b.bounds) {
+                    continue;
                 }
                 consume(&mut remaining)?;
                 let q = overlap(a, b);

@@ -3,7 +3,7 @@
 use super::{
     abfrage::{profil, stelle},
     dialog::Tool,
-    netz::Eingriff,
+    netz::{self, Eingriff},
     *,
 };
 use crate::agent::fachauftraege::probe;
@@ -178,7 +178,7 @@ fn gelaendenetz_kante_der_boeschung_versetzen() {
     nahe(q.hoehe, 102.);
     nahe(q.gefaelle[0].prozent, 40.);
     // Mitte 20 m · 2 m · 4 m / 2, dazu zwei Enden mit je 13 1/3 m³.
-    let w = f.w.unwrap();
+    let w = f.w.clone().unwrap();
     nahe(w.abtrag, 80. + 80. / 3.);
     nahe(w.auftrag, 0.);
     nahe(w.tiefer, -0.8);
@@ -213,7 +213,7 @@ fn gelaendenetz_kante_der_boeschung_versetzen() {
     let mut g = Fall::neu(hof());
     g.tu(quer("O2", "O3", -2., true)).unwrap();
     assert!(g.text.contains("fest bleiben") && g.text.contains("O1") && g.text.contains("O4"));
-    nahe(g.w.unwrap().abtrag, 80. + 80. / 3.);
+    nahe(g.w.clone().unwrap().abtrag, 80. + 80. / 3.);
     // Nur die Höhe: 0,50 m tiefer an O2 und O3.
     let e = Eingriff::KanteVersetzen {
         von: "O2".into(),
@@ -474,7 +474,10 @@ fn gelaendenetz_bearbeitungsgrenze_schuetzt_aussen() {
     let ring = vec![[5., 5.], [35., 5.], [35., 28.], [5., 28.]];
     f.tu(Eingriff::GrenzeSetzen { ring }).unwrap();
     assert_eq!(f.text, "Bearbeitungsgrenze um 690,00 m² gesetzt");
-    nahe(f.w.unwrap().abtrag + f.w.unwrap().auftrag, 0.);
+    nahe(
+        f.w.clone().unwrap().abtrag + f.w.clone().unwrap().auftrag,
+        0.,
+    );
     let punkte = |f: &Fall| {
         let mut v = vec![];
         for i in 0..80 {
@@ -488,9 +491,11 @@ fn gelaendenetz_bearbeitungsgrenze_schuetzt_aussen() {
         v
     };
     let aussen = punkte(&f);
-    // Enden jetzt je 5 m breit: 80 + 2 · 6 2/3 m³.
+    // Enden jetzt je 5 m breit. Wo die Diagonale O1–U2 die Grenze kreuzt,
+    // hält ein Punkt bei (5|14|102) das Netz außerhalb fest. Damit gehen je
+    // Ende 10 m³ ab, zwischen 6 2/3 und 13 1/3 m³ der beiden Teilungen.
     f.tu(quer("O2", "O3", -2., false)).unwrap();
-    nahe(f.w.unwrap().abtrag, 80. + 40. / 3.);
+    nahe(f.w.clone().unwrap().abtrag, 80. + 2. * 10.);
     for (a, b) in aussen.iter().zip(punkte(&f)) {
         nahe(*a, b);
     }
@@ -534,7 +539,7 @@ fn gelaendenetz_grenze_am_hanghaus() {
         .unwrap();
     let code = f.s.surface.points[k].code.clone();
     f.tu(ruecke(&code, 0.2, 0.1, 0.3)).unwrap();
-    assert!(f.w.unwrap().auftrag > 0.);
+    assert!(f.w.clone().unwrap().auftrag > 0.);
     assert_eq!(f.s.site.hill_cm(), Some(0));
     f.s.site.validate().unwrap();
 }
@@ -563,7 +568,10 @@ fn gelaendenetz_hoehenlinien() {
     f.fehler(h(101., &[[3., 5.], [10., 5.]], false), "Kreuzt");
     f.fehler(h(101., &[[5., 2.], [10., 5.]], false), "trifft Punkt H1.1");
     f.tu(h(101., &[[10., 2.], [10., 18.]], false)).unwrap();
-    nahe(f.w.unwrap().auftrag + f.w.unwrap().abtrag, 0.);
+    nahe(
+        f.w.clone().unwrap().auftrag + f.w.clone().unwrap().abtrag,
+        0.,
+    );
     // Eine Kuppe ohne Höhenpunkt bleibt oben flach und wird gemeldet.
     f.tu(h(103., &[[7., 7.], [9., 7.], [9., 9.], [7., 9.]], true))
         .unwrap();
@@ -599,6 +607,19 @@ fn gelaendenetz_agent_und_hand_mit_gleicher_wirkung() {
             .any(|z| z.nachher.as_deref() == Some("106,67 m³")),
         "{v:?}"
     );
+    // Der Agent nennt, wovon die Menge noch abhängt, und kann es festlegen.
+    let mut p = plan();
+    let v = (fachauftrag::FACHAUFTRAG.vorschau)(&p, &auftrag.to_string()).unwrap();
+    assert!(
+        v.unsicher.iter().any(|m| m.contains("2 freien Diagonalen")),
+        "{v:?}"
+    );
+    (fachauftrag::FACHAUFTRAG.ausfuehren)(&mut p, &auftrag.to_string()).unwrap();
+    let drehen = json!({"vorgang": "diagonale_drehen", "von": "O1", "bis": "U2"});
+    (fachauftrag::FACHAUFTRAG.ausfuehren)(&mut p, &drehen.to_string()).unwrap();
+    nahe(p.book.site.masses().unwrap().cut, 80. + 80. / 3. + 40. / 3.);
+    assert!(p.apply_step(false).unwrap());
+    nahe(p.book.site.masses().unwrap().cut, 80. + 80. / 3.);
 
     let mut p = plan();
     (fachauftrag::FACHAUFTRAG.ausfuehren)(&mut p, &auftrag.to_string()).unwrap();
@@ -854,4 +875,330 @@ fn gelaendenetz_zeichnen_und_ziehen_mit_der_maus() {
     let a = t.ort(30., 18.);
     t.zieh(a, pos2(a.x, a.y - 20.));
     assert!(t.e().params.changes.values().all(|mm| *mm > 0) && t.e().params.changes.len() == 1);
+}
+
+#[test]
+fn gelaendenetz_freie_diagonalen() {
+    let drehe = |von: &str, bis: &str| Eingriff::DiagonaleDrehen {
+        von: von.into(),
+        bis: bis.into(),
+    };
+    let mut f = Fall::neu(hof());
+    f.tu(quer("O2", "O3", -2., false)).unwrap();
+    // Viereck O1 (0|10|104), O2 (10|8|104), U2 (10|18|100), U1 (0|18|100).
+    // Tetraeder aus den vier Ecken: |−80| / 6 = 13 1/3 m³. Rechts ebenso.
+    let w = f.w.clone().unwrap();
+    assert_eq!(w.diagonalen.len(), 2, "{:?}", w.diagonalen);
+    for d in &w.diagonalen {
+        nahe(d.volumen, -40. / 3.);
+    }
+    let text = w.offen(&f.s).unwrap();
+    assert!(
+        text.contains("2 freien Diagonalen") && text.contains("26,67"),
+        "{text}"
+    );
+    // Links gilt O1–U2. Gedreht liegt das Gelände dort tiefer.
+    nahe(f.z(5., 14.), 102.);
+    let vorher = f.forms.clone();
+    f.tu(drehe("O1", "U2")).unwrap();
+    assert_eq!(f.text, "Diagonale O1–U2 gedreht, jetzt gilt U1–O2");
+    let w = f.w.clone().unwrap();
+    nahe(w.abtrag, 40. / 3.);
+    nahe(w.auftrag, 0.);
+    // Ebene O2, U2, U1: 104 − 0,4 · 6.
+    nahe(f.z(5., 14.), 101.6);
+    nahe(f.s.site.masses().unwrap().cut, 80. + 40.);
+    // Festhalten statt drehen: Die Höhen bleiben, die Diagonale ist fest.
+    f.tu(zwinge("O4", "U3", false)).unwrap();
+    nahe(f.w.clone().unwrap().abtrag, 0.);
+    f.fehler(drehe("O4", "U3"), "keine freie Diagonale");
+    f.fehler(drehe("O2", "O3"), "keine freie Diagonale");
+    f.fehler(drehe("A", "B"), "keine freie Diagonale");
+    f.tu(Eingriff::KanteLoesen {
+        von: "O4".into(),
+        bis: "U3".into(),
+    })
+    .unwrap();
+    f.tu(Eingriff::KanteLoesen {
+        von: "U1".into(),
+        bis: "O2".into(),
+    })
+    .unwrap();
+    assert_eq!(f.forms, vorher);
+    // Eine ebene Fläche kennt keine Diagonale mit Einfluss.
+    let eben = Fall::neu(hof());
+    assert!(netz::diagonale::freie(&eben.s.surface, &eben.s.tin)
+        .iter()
+        .all(|d| d.volumen.abs() < 1e-9));
+}
+
+/// Höhen in einem Raster außerhalb des Rings.
+fn aussen(f: &Fall, ring: &[[f64; 2]]) -> Vec<f64> {
+    let ring = ring.iter().map(|&[x, y]| Pt::new(x, y)).collect::<Vec<_>>();
+    let mut v = vec![];
+    for i in 0..60 {
+        for j in 0..60 {
+            let p = Pt::new(0.13 + i as f64 * 0.66, 0.17 + j as f64 * 0.49);
+            if !terrain::inside(p, &ring) {
+                v.push(f.z(p.x, p.y));
+            }
+        }
+    }
+    v
+}
+
+#[test]
+fn gelaendenetz_grenze_haelt_das_aussennetz() {
+    // Verwundenes Gelände: Die Enden sind keine Ebenen mehr.
+    let mut f = Fall::neu(hof());
+    f.tu(quer("O2", "O3", -2., false)).unwrap();
+    f.tu(ruecke("U2", 0., 0., 0.7)).unwrap();
+    f.tu(zwinge("O2", "U3", false)).unwrap();
+    f.tu(zwinge("O3", "U2", true)).unwrap();
+    assert!(f.s.surface.points.iter().any(|n| n.code == "K1"));
+    let ohne = f.forms.clone();
+    // Die Grenze läuft schräg durch das verwundene linke Ende und lässt
+    // den berechneten Punkt K1 außerhalb.
+    let ring = [[3., 6.], [17., 5.], [15., 24.], [4., 22.5]];
+    let vorher = aussen(&f, &ring);
+    f.tu(Eingriff::GrenzeSetzen {
+        ring: ring.to_vec(),
+    })
+    .unwrap();
+    for (a, b) in vorher.iter().zip(aussen(&f, &ring)) {
+        nahe(*a, b);
+    }
+    // Hilfskanten sind weder Bruchkanten noch Griffe.
+    let sichtbar = f.forms.bruchkanten(&f.s.surface).len();
+    assert!(sichtbar < f.s.surface.breaks.len());
+    assert!(!f.forms.hilfspunkte().is_empty());
+    let mit = f.forms.clone();
+    for e in [
+        ruecke("O2", 1., 1.5, -0.8),
+        ruecke("U2", 0.5, -1., 0.4),
+        punkt(9., 12., Some(103.)),
+    ] {
+        f.tu(e).unwrap();
+        for (a, b) in vorher.iter().zip(aussen(&f, &ring)) {
+            nahe(*a, b);
+        }
+    }
+    f.s.site.validate().unwrap();
+    // Eine neue Grenze übernimmt den Stand, den die alte geschützt hat.
+    let neu = [[5., 7.], [16., 7.], [14., 23.], [6., 21.]];
+    let jetzt = aussen(&f, &neu);
+    f.tu(Eingriff::GrenzeSetzen { ring: neu.to_vec() }).unwrap();
+    for (a, b) in jetzt.iter().zip(aussen(&f, &neu)) {
+        nahe(*a, b);
+    }
+    f.s.site.validate().unwrap();
+    // Nach dem Aufheben bleibt kein Hilfspunkt zurück, auch keiner der
+    // ersten Grenze.
+    f.tu(Eingriff::GrenzeAufheben {}).unwrap();
+    assert!(f.forms.nodes.iter().all(|n| !n.code.starts_with("BG")));
+    f.s.site.validate().unwrap();
+    let mut g = Fall::neu(f.base.clone());
+    g.s = Study::prepare(&g.base, &mit).unwrap();
+    g.forms = mit;
+    g.tu(Eingriff::GrenzeAufheben {}).unwrap();
+    assert_eq!(g.forms, ohne);
+    // Knapp an einem Punkt vorbei gibt es keine saubere Grenze.
+    let mut h = Fall::neu(hof());
+    let ring = vec![[5., 9.9995], [35., 9.9995], [35., 20.], [5., 20.]];
+    h.fehler(Eingriff::GrenzeSetzen { ring }, "1 mm an Punkt");
+}
+
+#[test]
+fn gelaendenetz_grenze_schuetzt_mauern_und_gruben() {
+    let mauer = |x0: f64, x1: f64| Wall {
+        a: Pt::new(x0, 22.),
+        b: Pt::new(x1, 22.),
+        height: 1.,
+        width: 0.3,
+    };
+    // Sohle 2 × 2 m, 1 m tief, Flanken 1 : 1. Oben also 4 × 4 m.
+    let grube = |x: f64| Pit {
+        center: Pt::new(x, 26.),
+        width: 2.,
+        length: 2.,
+        depth: 1.,
+        run: 1.,
+        ..Pit::default()
+    };
+    let mut f = Fall::neu(hof());
+    f.forms.wall = vec![mauer(2., 8.)];
+    f.forms.pit = vec![grube(4.)];
+    f.s = Study::prepare(&f.base, &f.forms).unwrap();
+    let ring = vec![[5., 5.], [35., 5.], [35., 29.], [5., 29.]];
+    f.tu(Eingriff::GrenzeSetzen { ring }).unwrap();
+    assert!(f.forms.schuetzt_bauten());
+    let base = f.base.clone();
+    let geht = |forms: &Forms| Study::prepare(&base, forms).map(|_| ());
+    let nicht = |forms: &Forms, soll: &str| {
+        let m = geht(forms).unwrap_err();
+        assert!(m.contains(soll), "„{m}“ statt „{soll}“");
+    };
+    // Was hinausreicht, bleibt. Der Nachweis zur Grube ist keine Lage.
+    let mut n = f.forms.clone();
+    n.wall[0].height = 1.2;
+    nicht(&n, "Eine Stützmauer reicht");
+    n.wall.clear();
+    nicht(&n, "Eine Stützmauer reicht");
+    let mut n = f.forms.clone();
+    n.pit[0].depth = 1.1;
+    nicht(&n, "Eine Baugrube reicht");
+    // Neues muss ganz hinein, bei der Grube zählen die Flanken.
+    let mut n = f.forms.clone();
+    n.wall.push(mauer(20., 30.));
+    geht(&n).unwrap();
+    n.wall[1] = mauer(20., 34.95);
+    geht(&n).unwrap();
+    n.wall[1] = mauer(20., 35.2);
+    nicht(&n, "Stützmauer 2");
+    let mut n = f.forms.clone();
+    n.pit.push(grube(32.9));
+    geht(&n).unwrap();
+    n.pit[1] = grube(33.2);
+    nicht(&n, "Baugrube 2 reicht mit ihren Flanken");
+    // Gespeichert gilt dieselbe Regel.
+    let mut site = f.s.site.clone();
+    site.validate().unwrap();
+    site.work
+        .as_mut()
+        .unwrap()
+        .forms
+        .as_mut()
+        .unwrap()
+        .wall
+        .clear();
+    assert!(site.validate().is_err());
+    f.tu(Eingriff::GrenzeAufheben {}).unwrap();
+    f.forms.wall.clear();
+    geht(&f.forms).unwrap();
+}
+
+#[test]
+fn gelaendenetz_grenze_ohne_festes_netz_oeffnet_weiter() {
+    // So hat die erste Fassung gespeichert: ohne das Feld „fest“.
+    let mut f = Fall::neu(hof());
+    let ring = vec![[5., 5.], [35., 5.], [35., 28.], [5., 28.]];
+    f.tu(Eingriff::GrenzeSetzen { ring: ring.clone() }).unwrap();
+    let mut alt = serde_json::to_value(&f.forms).unwrap();
+    let zone = alt["zone"].as_object_mut().unwrap();
+    assert!(zone.remove("fest").is_some());
+    // Punkte an freien Netzkanten gab es damals nicht.
+    let grund = f.s.grund.points.len();
+    for k in (grund..grund + f.forms.nodes.len()).rev() {
+        let k = k as u64;
+        let zone = ["ring", "cuts"];
+        if zone.iter().any(|z| zahlen(&alt["zone"][z]).contains(&k)) {
+            continue;
+        }
+        alt["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .remove(k as usize - grund);
+        for z in zone {
+            nachruecken(&mut alt["zone"][z], k);
+        }
+    }
+    let forms: Forms = serde_json::from_value(alt.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&forms).unwrap(), alt);
+    let mut g = Fall::neu(hof());
+    g.s = Study::prepare(&g.base, &forms).unwrap();
+    g.forms = forms;
+    assert!(!g.forms.schuetzt_bauten());
+    g.tu(quer("O2", "O3", -2., false)).unwrap();
+    nahe(g.w.clone().unwrap().abtrag, 80. + 40. / 3.);
+    g.s.site.validate().unwrap();
+    // Neu gezeichnet schützt sie auch die Bauten.
+    g.tu(Eingriff::GrenzeSetzen { ring }).unwrap();
+    assert!(g.forms.schuetzt_bauten());
+}
+fn nachruecken(v: &mut serde_json::Value, k: u64) {
+    match v {
+        serde_json::Value::Array(a) => a.iter_mut().for_each(|v| nachruecken(v, k)),
+        v => {
+            if let Some(i) = v.as_u64().filter(|&i| i > k) {
+                *v = json!(i - 1);
+            }
+        }
+    }
+}
+fn zahlen(v: &serde_json::Value) -> Vec<u64> {
+    match v {
+        serde_json::Value::Array(a) => a.iter().flat_map(zahlen).collect(),
+        v => v.as_u64().into_iter().collect(),
+    }
+}
+
+#[test]
+fn gelaendenetz_grosse_aufnahme() {
+    // Dieselbe Aufnahme wie im Prüfbild, 58 × 58 Punkte.
+    let base = Site {
+        land: Some(dialog::netzwerk::gross()),
+        datum: 100.,
+        ..Default::default()
+    };
+    let mut f = Fall::neu(base);
+    assert_eq!(f.s.surface.points.len(), 3364);
+    let ring = vec![[40.3, 40.1], [120.2, 41.7], [118.4, 122.9], [42.6, 119.3]];
+    let zeit = std::time::Instant::now();
+    f.tu(Eingriff::GrenzeSetzen { ring }).unwrap();
+    println!("Grenze setzen {:?}", zeit.elapsed());
+    let zeit = std::time::Instant::now();
+    f.tu(ruecke("V25.25", 0.4, -0.3, 0.8)).unwrap();
+    println!("Punkt versetzen {:?}", zeit.elapsed());
+    assert!(f.w.clone().unwrap().auftrag > 1.);
+    // Gespeichert und geprüft wie im Projekt.
+    f.s.site.validate().unwrap();
+}
+
+#[test]
+fn gelaendenetz_diagonale_mit_der_maus() {
+    for size in [vec2(1440., 900.), vec2(720., 640.)] {
+        let mut t = Tisch::neu(hof(), size);
+        t.waehle("Lageplan");
+        t.waehle("Bruchkante");
+        let mitte = t.ort(20., 10.);
+        t.klick(mitte);
+        t.e().netz.quer = -2.;
+        t.waehle("Kante versetzen");
+        assert!(
+            t.e().netz.meldung.contains("2 freien Diagonalen"),
+            "{}",
+            t.e().netz.meldung
+        );
+        // Die Diagonale O1–U2 im linken Ende anklicken und drehen.
+        let at = t.ort(5., 14.);
+        t.klick(at);
+        assert_eq!(t.e().netz.diagonale, Some(["O1".into(), "U2".into()]));
+        t.waehle("Diagonale drehen");
+        let e = t.e();
+        nahe(
+            e.current
+                .surface
+                .height(&e.current.tin, Pt::new(5., 14.))
+                .unwrap(),
+            101.6,
+        );
+        // Dasselbe über die Fachoperation des Agenten.
+        let mut f = Fall::neu(hof());
+        f.tu(quer("O2", "O3", -2., false)).unwrap();
+        f.tu(Eingriff::DiagonaleDrehen {
+            von: "O1".into(),
+            bis: "U2".into(),
+        })
+        .unwrap();
+        assert_eq!(t.e().params, f.forms);
+        t.taste(Key::Z);
+        let e = t.e();
+        nahe(
+            e.current
+                .surface
+                .height(&e.current.tin, Pt::new(5., 14.))
+                .unwrap(),
+            102.,
+        );
+    }
 }

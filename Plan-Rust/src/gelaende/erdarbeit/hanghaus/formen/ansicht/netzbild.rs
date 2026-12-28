@@ -1,13 +1,29 @@
 //! LAND-02 · Höhenlinien, Aussparungen, Grenze, Kanten und Profil im Bild.
 use super::*;
 use crate::app::PAPER;
-use dialog::netzwerk::Art;
+use dialog::netzwerk::{Art, LISTE};
 use eframe::egui::{pos2, Painter, Shape};
 
 const LINIE: Color32 = Color32::from_rgb(122, 92, 58);
 const GRENZE: Color32 = Color32::from_rgb(145, 71, 7);
 const LOCH: Color32 = Color32::from_rgb(180, 35, 24);
 
+impl Camera {
+    /// Verkleinert Punkte und Griffe, die im Bild enger als 12 Punkte liegen.
+    /// Sonst verdeckt eine große Aufnahme ihr eigenes Gelände.
+    pub(super) fn punktmass(&self, t: &Terrain) -> f32 {
+        let ring = t.plot();
+        let flaeche = ring
+            .iter()
+            .zip(ring.iter().cycle().skip(1))
+            .map(|(a, b)| a.x * b.y - a.y * b.x)
+            .sum::<f64>()
+            .abs()
+            / 2.;
+        let weite = (flaeche / t.points.len().max(1) as f64).sqrt() as f32 * self.k;
+        (weite / 12.).clamp(0.3, 1.)
+    }
+}
 impl Editor {
     /// Aktive Kamera. Der Lageplan ist die Ansicht senkrecht von oben.
     pub(super) fn im_lageplan(&self) -> bool {
@@ -42,7 +58,7 @@ impl Editor {
             Tool::Edge | Tool::Contour | Tool::Hole | Tool::Zone | Tool::Query
         );
         if self.netz.lageplan || werkzeug {
-            for &[a, b] in &t.breaks {
+            for [a, b] in self.formen().bruchkanten(t) {
                 pen.line_segment(
                     [punkt(a), punkt(b)],
                     Stroke::new(1.6_f32, INK.gamma_multiply(0.6)),
@@ -72,12 +88,7 @@ impl Editor {
                 }
             }
         }
-        let forms = if self.original_view {
-            &self.original
-        } else {
-            &self.params
-        };
-        if let Some(ring) = forms.zonenring(t) {
+        if let Some(ring) = self.formen().zonenring(t) {
             let mut pts = ring.iter().map(|&p| hoch(p)).collect::<Vec<_>>();
             pts.push(pts[0]);
             pen.extend(Shape::dashed_line(
@@ -88,6 +99,24 @@ impl Editor {
             ));
         }
         if self.tool == Tool::Edge && !self.original_view {
+            // Freie Diagonalen, von denen die Menge abhängt.
+            for (i, d) in self.netz.diagonalen.iter().enumerate() {
+                let code = d.kante.map(|k| &t.points[k].code);
+                let ist = self
+                    .netz
+                    .diagonale
+                    .as_ref()
+                    .is_some_and(|c| code == [&c[0], &c[1]]);
+                if ist || i < LISTE && d.volumen.abs() >= 0.005 {
+                    let w = if ist { 3.5_f32 } else { 1.8 };
+                    pen.extend(Shape::dashed_line(
+                        &d.kante.map(punkt),
+                        Stroke::new(w, GRENZE),
+                        6.,
+                        4.,
+                    ));
+                }
+            }
             if let Some([a, b]) = &self.netz.kante {
                 if let (Ok(a), Ok(b)) = (Forms::finde(data, a), Forms::finde(data, b)) {
                     pen.line_segment([punkt(a), punkt(b)], Stroke::new(4_f32, TEAL));
@@ -110,8 +139,10 @@ impl Editor {
             }
         }
         if self.netz.art.is_some() || matches!(self.tool, Tool::Hole | Tool::Zone | Tool::Contour) {
-            for i in 0..data.ansprechbar {
-                pen.circle_filled(punkt(i), 2.6, INK);
+            let hilf = self.formen().hilfspunkte();
+            let mass = cam.punktmass(t);
+            for i in (0..data.ansprechbar).filter(|i| !hilf.contains(i)) {
+                pen.circle_filled(punkt(i), 2.6 * mass, INK);
             }
         }
         if self.tool == Tool::Query && !self.original_view {
@@ -170,13 +201,27 @@ impl Editor {
             }
         }
     }
+    fn formen(&self) -> &Forms {
+        if self.original_view {
+            &self.original
+        } else {
+            &self.params
+        }
+    }
     /// Nächste Bruchkante unter dem Zeiger.
     pub(super) fn kante_unter(&self, cam: Camera, at: Pos2) -> Option<[String; 2]> {
+        self.naechste(cam, at, self.params.bruchkanten(&self.current.surface))
+    }
+    pub(super) fn diagonale_unter(&self, cam: Camera, at: Pos2) -> Option<[String; 2]> {
+        let v = self.netz.diagonalen.iter().map(|d| d.kante).collect();
+        self.naechste(cam, at, v)
+    }
+    fn naechste(&self, cam: Camera, at: Pos2, kanten: Vec<[usize; 2]>) -> Option<[String; 2]> {
         let t = &self.current.surface;
         let punkt = |i: usize| cam.project(v(t.points[i].p, t.points[i].z));
-        t.breaks
-            .iter()
-            .map(|&[a, b]| {
+        kanten
+            .into_iter()
+            .map(|[a, b]| {
                 let (p, q) = (punkt(a), punkt(b));
                 let d = q - p;
                 let s = ((at - p).dot(d) / d.length_sq().max(1e-6)).clamp(0., 1.);

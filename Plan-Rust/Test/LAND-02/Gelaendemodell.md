@@ -1,10 +1,10 @@
 # LAND-02 · Geländemodell bearbeiten
 
-26. Dezember 2026 · nur synthetische Daten · [Prüffall](Boeschung-Hof.csv) · [Netz und Eingriffe](../../src/gelaende/erdarbeit/hanghaus/formen/netz.rs) · [Abfragen](../../src/gelaende/erdarbeit/hanghaus/formen/abfrage.rs) · [Tests](../../src/gelaende/erdarbeit/hanghaus/formen/netztest.rs)
+27. Dezember 2026 · nur synthetische Daten · [Prüffall](Boeschung-Hof.csv) · [Netz und Eingriffe](../../src/gelaende/erdarbeit/hanghaus/formen/netz.rs) · [Abfragen](../../src/gelaende/erdarbeit/hanghaus/formen/abfrage.rs) · [Tests](../../src/gelaende/erdarbeit/hanghaus/formen/netztest.rs)
 
 Der Bericht ergänzt [die erste Hangstudie](Pruefbericht.md) und [das freie Gelände](Freies-Gelaende.md). Dort waren innere Aussparungen und Bearbeitungsgrenzen offen.
 
-**Prüfstand:** Release-Testprogramm mit 2.346 Tests, Windows, 26. Dezember 2026. 2.274 bestanden, 70 sind im Projekt als ignoriert markiert, 2 fehlgeschlagen. Die beiden Fehlschläge liegen im Anschlussdetail (`beide_pakete_brauchen_eine_quelle_und_lassen_sich_zuruecknehmen`, `erzeugte_texte_haben_einen_eintrag_in_der_tabelle`), das dieses Paket nicht ändert. Alle 12 Tests `gelaendenetz_*` und der Test der Prüfbilder haben bestanden.
+**Prüfstand:** Release-Testprogramm mit 2.467 Tests, Windows, 27. Dezember 2026. 2.396 bestanden, 71 sind im Projekt als ignoriert markiert, keiner ist fehlgeschlagen. Darin enthalten sind 18 Tests `gelaendenetz_*`, die Tests des Imports und der Test der Prüfbilder. Im Geometriekern haben alle 50 Tests bestanden.
 
 ## Was neu ist
 
@@ -15,7 +15,9 @@ Der Bericht ergänzt [die erste Hangstudie](Pruefbericht.md) und [das freie Gel�
 | Kante erzwingen | Zwei Punkte anklicken. Kreuzt die Kante eine andere, nennt die Meldung Ort und beide Höhen. **Mit gemeinsamem Punkt verbinden** setzt dort einen Punkt. | Die vorhandene Kante gibt die Höhe vor. |
 | Höhenlinie | **Höhenlinie zeichnen** mit einer Höhe, offen oder als Ring. Auch als Zeile `H` in der [CSV-Datei](../../src/gelaende/Austausch.md). | Kreuzt keine Kante mit anderer Höhe. |
 | Aussparung | **Aussparung zeichnen**, vorhandene Punkte rasten ein. Auch als Zeile `L` in der CSV-Datei. | Höchstens 16 mit je 64 Ecken, Abstand zum Rand und untereinander. |
-| Bearbeitungsgrenze | **Grenze zeichnen**. Außerhalb und auf der Grenze bleiben Höhen und Kanten gleich. | Gilt für das Geländenetz. Mauern und Baugruben prüft man gesondert. |
+| Freie Diagonale | **Bruchkante**, gestrichelte Linie anklicken, **Diagonale drehen** oder **Festhalten**. Die Liste nennt den Unterschied in m³. | Berechnete Schnittpunkte und einspringende Vierecke lassen sich nicht drehen. |
+| Bearbeitungsgrenze | **Grenze zeichnen**. Außerhalb und auf der Grenze bleiben Höhen, Kanten, Stützmauern und Baugruben gleich. | Mindestens 1 mm Abstand zu vorhandenen Punkten oder genau darauf. |
+| Vermessung einlesen | **Gelände öffnen** mit LandXML, DXF, XYZ, ASC oder CSV, auf Wunsch auf das Grundstück zugeschnitten. [Formate](../../src/gelaende/Austausch.md) | Bis 64 MiB je Datei und 4.000 Punkte im Gelände. |
 | Abfragen | **Abfrage**, Orte anklicken. Ein Punkt zeigt Höhe und Gefälle in Bestand und Planung, mehrere Punkte ergeben ein Profil unter dem Modell. | Werte aus den ebenen Dreiecken, ohne Glättung. |
 
 **Lageplan** und **3D** zeigen dasselbe Netz. **Höhenlinien** blendet Linien mit wählbarem Abstand ein. **Rückgängig** und **Wiederholen** (Strg+Z, Strg+Y) wirken innerhalb der Vorschau. **Gelände übernehmen** schreibt einen einzigen Schritt in den Projektverlauf.
@@ -37,7 +39,7 @@ Die Messung bleibt immer unverändert. Verschobene Punkte, Aussparungen und die 
 | Abtrag in der Mitte | 20 · (2 · 4 / 2) | 80,00 m³ |
 | Abtrag je Ende, 10 m breit | 200 − (50 · 8/3 + 40 · 4/3) | 13,33 m³ |
 | Abtrag gesamt | 80 + 2 · 13⅓ | 106,67 m³ |
-| Mit Grenze bei X 5 und X 35 | 80 + 2 · 6⅔ | 93,33 m³ |
+| Mit Grenze bei X 5 und X 35, Hilfspunkt auf O1–U2 | 80 + 2 · 10 | 100,00 m³ |
 
 An den Enden zählt der Körper über 100 m Höhe. Bisher sind es 10 · 2 · 4 + 10 · 8 · 4 / 2 abzüglich des unveränderten Dreiecks, zusammen 200 m³. Danach liegen dort zwei Dreiecke mit 50 und 40 m² Grundfläche und mittleren Höhen von 8/3 und 4/3 m.
 
@@ -67,7 +69,7 @@ Dass kein Dreieck die Aussparung überspannt, prüft der Test nach jedem Eingrif
 
 ## Prüfbilder
 
-Aufgenommen mit der Fensterprobe des Programms (`--fensterprobe=<Breite> --pruefab=257`) bei 1440, 1280 und 720 Punkten Breite. Gezeigt sind Lageplan, 3D, Abfrage und **Änderungen prüfen** nach dem Versetzen der Oberkante um 2 m mit gesetzter Bearbeitungsgrenze. Die Bilder wurden einzeln angesehen, bei 1280 stichprobenartig.
+Aufgenommen mit der Fensterprobe des Programms (`--fensterprobe=<Breite> --pruefab=274`) bei 1440, 1280 und 720 Punkten Breite. Gezeigt sind Lageplan, 3D, Abfrage, freie Diagonalen und **Änderungen prüfen** nach dem Versetzen der Oberkante um 2 m mit gesetzter Bearbeitungsgrenze, dazu ein großes Netz. Die Bilder wurden einzeln angesehen, bei 1280 stichprobenartig.
 
 ![Abfrage im Lageplan mit Profil durch Böschung, Hof und Aussparung](Gelaendenetz-Abfrage.png)
 
@@ -75,13 +77,66 @@ Aufgenommen mit der Fensterprobe des Programms (`--fensterprobe=<Breite> --pruef
 
 Die erste Aufnahme zeigte Mängel, die behoben sind: Höhenzahlen überdeckten sich, im kleinen Fenster blieb kaum Platz für den Lageplan, Meldungen blieben nach dem Werkzeugwechsel stehen, und das Profil nannte eine Stauchung „überhöht“. Bei 720 Punkten Breite liegen weiterhin eine Höhenzahl über dem Richtungspfeil der Kante und der Nordpfeil an der Geländeecke. In 3D ragt die Beschriftung der Aussparung dort leicht über ihren Rand.
 
+## Nachtrag: Größe, Diagonalen, Grenze und Import
+
+Die erste Fassung ließ vier fachliche Punkte offen. Sie sind gelöst.
+
+### Größe des Netzes
+
+Das Netz fasst jetzt 4.000 Punkte und 12.000 Bruchkanten statt 128 und 384. Das Verfahren ist dasselbe geblieben: Kürzere Verbindungen kommen zuerst, gespeicherte Projekte behalten ihr Netz und ihre Mengen. Neu sind nur die Suche nach Kreuzungen in einem Punktgitter und ein Zellraster in der Mengenrechnung.
+
+Ein Vergleichsprogramm hat altes und neues Verfahren gegeneinander gerechnet:
+
+| Vergleich | Umfang | Abweichungen |
+| --- | --- | ---: |
+| Triangulation, zufällige und regelmäßige Netze mit Kanten und Aussparungen | 6.407 Netze, rund 559.000 Dreiecke | 0 |
+| Mengenrechnung zwischen zwei Netzen | 2.516 Vergleiche, rund 1.036.000 Teilflächen | 0 |
+
+Der Test `gelaendenetz_grosse_aufnahme` setzt in einem Netz mit 3.364 Punkten eine Bearbeitungsgrenze, versetzt darin einen Punkt und prüft das gespeicherte Ergebnis erneut.
+
+![Bearbeitungsgrenze in einem großen Netz](Gelaendenetz-Gross.png)
+
+In der ersten Aufnahme verdeckten die Punkte im kleinen Fenster das Gelände und die Grenze. Punkte und Griffe werden deshalb kleiner gezeichnet, sobald sie im Bild dicht liegen. Der Griff unter dem Zeiger behält seine Größe.
+
+### Freie Diagonalen
+
+Wo keine Bruchkante liegt, lässt sich ein Viereck aus zwei Dreiecken auf zwei Arten teilen. Der Unterschied ist das Volumen des Tetraeders aus den vier Ecken. Am linken Ende der versetzten Oberkante liegen O1 (0 | 10 | 104), O2 (10 | 8 | 104), U2 (10 | 18 | 100) und U1 (0 | 18 | 100). Das Volumen beträgt 80 / 6 = 13,33 m³, an beiden Enden zusammen 26,67 m³.
+
+Die Meldung nach einem Eingriff nennt diesen Betrag und die Kante mit dem größten Anteil. Das gilt auch für den KI-Agenten. Liegen zwei Vierecke am selben Dreieck, zählt nur das größere, weil sich nicht beide drehen lassen.
+
+Als offen gilt eine Teilung, wenn die andere Diagonale höchstens doppelt so lang ist. Das ist eine eigene Festlegung. O2–U2 (10 m) trennt die ebene Böschung vom verwundenen Ende. Die Gegendiagonale O1–U3 wäre mit 31 m gut dreimal so lang und würde die Ebene zerschneiden. Sie steht deshalb nicht in der Meldung und der Liste, lässt sich im Bild aber weiterhin anklicken und drehen. **Diagonale drehen** legt die andere Teilung fest: Bei X 5 und Y 14 sinkt die Höhe von 102,00 auf 101,60 m, der Abtrag steigt von 106,67 auf 120,00 m³. **Festhalten** erzwingt die gezeigte Teilung.
+
+Das Bild zeigt den Prüffall mit gesetzter Bearbeitungsgrenze. Der Hilfspunkt teilt jedes Ende, offen sind dann noch vier Diagonalen mit je 3,33 m³. Zusammen zählen 6,67 m³, weil sich je Ende nur eine drehen lässt.
+
+![Vier freie Diagonalen an den Enden der versetzten Oberkante](Gelaendenetz-Diagonale.png)
+
+### Bearbeitungsgrenze
+
+Beim Setzen hält die Grenze jetzt auch das Netz außerhalb fest. Kreuzt eine Netzkante die Grenze, entsteht dort ein Hilfspunkt auf der vorhandenen Fläche. Im Prüffall mit der Grenze bei X 5 und X 35 liegt er auf O1–U2 bei (5 | 14 | 102). Der Abtrag je Ende beträgt damit 10 m³, zwischen den 6,67 und 13,33 m³ der beiden Teilungen ohne diesen Punkt. Insgesamt sind es 80 + 2 · 10 = 100 m³ statt 93,33 m³ in der ersten Fassung. Im verwundenen Gelände des Tests bleiben die Höhen außerhalb auf einem Raster von rund 0,5 m beim Setzen, bei drei Eingriffen und beim Neuzeichnen der Grenze gleich. **Grenze aufheben** entfernt alle Hilfspunkte und stellt den Stand vor dem Setzen wieder her.
+
+Innerhalb der Grenze kann sich verwundenes Gelände beim Setzen leicht ändern, weil dort neu geteilt wird. Die Meldung nennt den Betrag. Im großen Netz oben sind es höchstens 0,01 m und 0,08 m³ auf 5.735,50 m².
+
+Stützmauern und Baugruben, die beim Setzen außerhalb liegen oder hinausreichen, sind bis zum Aufheben gesperrt. Neue müssen ganz innerhalb liegen, bei Baugruben einschließlich der Flanken. Ältere Projekte öffnen unverändert. Ihre Grenze schützt weiterhin nur das Netz, ein Hinweis empfiehlt das Neuzeichnen.
+
+### Import
+
+Die Beispiele sind synthetisch: [Hang.xml](Import/Hang.xml) und [Hang.dxf](Import/Hang.dxf) zeigen dieselbe Böschung mit einer Teilung, die das eigene Verfahren anders legen würde. [Kuppe.asc](Import/Kuppe.asc) ist ein Raster mit 61 × 51 Punkten.
+
+| Fall | Sollwert von Hand | Ergebnis |
+| --- | --- | --- |
+| Dreiecksnetz der Datei bleibt erhalten | 12 Punkte, 14 Dreiecke, 101,60 m im linken Ende | gleich |
+| Zuschnitt auf 16 × 20 m | 16 · (4 · 4 + 10 · 4 / 2) = 576 m³ über 100 m | gleich |
+| Um 30° gedrehtes Grundstück | Höhen aus der Lage im Gitter | gleich |
+| Datei in UTM 33, Projekt in UTM 32 | wird umgerechnet und gemeldet | erfüllt |
+| Raster mit 3.111 Punkten | auf 2 m ausgedünnt, Abweichung wird genannt | erfüllt |
+| Raster auf 30 × 20 m | 31 · 21 = 651 Punkte, Abweichung 0 | gleich |
+| Aufnahme deckt das Grundstück nicht ab | Abweisung mit Grund | erfüllt |
+| Fuß, binäres DXF, senkrechte Flächen, sich überdeckende Dreiecke, fehlende Punkte | Abweisung mit Grund | erfüllt |
+
 ## Offene Punkte
 
-- Das Netz fasst weiterhin 128 Punkte und 384 Bruchkanten. Für größere Vermessungen braucht es ein anderes Verfahren und eine schnellere Rechnung. Das Verfahren wurde hier bewusst nicht gewechselt, weil gespeicherte Projekte ihre Mengen beim Öffnen gegen das neu gerechnete Netz prüfen.
-- Die Triangulation verbindet kurze Strecken zuerst. An den Enden einer versetzten Kante hängt die Menge deshalb von der gewählten Diagonale ab. Wer eine bestimmte Form braucht, erzwingt die Kante.
-- Beim Setzen einer Bearbeitungsgrenze entstehen auf ihr neue feste Punkte und Kanten. In Gelände mit verwundenen Flächen kann sich das Netz entlang der Grenze dadurch leicht ändern. Die Meldung nennt die Höhenänderung. Danach bleibt außerhalb alles gleich.
-- Die Grenze schützt das Geländenetz. Für Mauern und Baugruben sperrt sie nichts.
-- Höhenlinien kommen als CSV-Zeilen oder von Hand. Import aus DXF, LandXML oder einem amtlichen Höhenmodell fehlt.
 - „Gelände in 3D“ gibt es bisher nur auf Deutsch. Die neuen Texte sind ebenfalls nicht übersetzt.
 - Touch-Bedienung, Tastaturbedienung der Zeichenfläche, Linux und das Fenster in Grat sind nicht geprüft.
-- Mit einem echten Sprachmodell und mit echten Vermessungsdaten wurde nicht geprüft. Eine unabhängige fachliche Abnahme steht aus.
+- Mit einem echten Sprachmodell und mit echten Vermessungsdaten wurde nicht geprüft. Die Importformate sind nach ihrer Beschreibung umgesetzt und mit synthetischen Dateien geprüft, nicht mit Ausgaben bestimmter Vermessungsprogramme.
+- Eine unabhängige fachliche Abnahme steht aus.
+- Aussparungen aus LandXML-Dateien ohne Dreiecke werden gemeldet, nicht übernommen. GeoTIFF und binäres DXF werden nicht gelesen. Gauß-Boaga braucht ein amtliches Gitter und wird abgewiesen.

@@ -15,7 +15,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "gelaende",
     titel: "Gelände bearbeiten",
     beschreibung: "Punkte setzen und versetzen, Bruchkanten und Höhenlinien erzwingen, Aussparungen und eine Bearbeitungsgrenze setzen. Höhe, Gefälle und Profile abfragen.",
-    anleitung: "Fachauftrag Gelände. Alle Koordinaten und Höhen in lokalen Metern, X nach rechts, Y nach unten, Z nach oben. Norden ist −Y. Punkte und Kanten nennst du mit ihren Kennungen aus „daten“.\n„punkte_versetzen“ verschiebt um dx, dy und dz. „kante_versetzen“ verschiebt die Bruchkante von → bis um „quer“ Meter, positiv nach rechts in Laufrichtung, und um dz in der Höhe. „zug“ nimmt die geradeaus anschließenden Kanten mit. „kante_erzwingen“ mit „verbinden“ setzt an Kreuzungen einen gemeinsamen Punkt auf der vorhandenen Kante, sonst wird die Kreuzung abgewiesen. „aussparung_setzen“ nimmt eine Fläche aus dem Gelände, der Ring darf den Rand nicht berühren. „grenze_setzen“ begrenzt die Bearbeitung, außerhalb bleibt alles unverändert. Den ersten Ringpunkt nicht wiederholen.\n„hoehe_abfragen“ und „profil_abfragen“ geben nur Auskunft.\nMaße und Höhen müssen im Auftrag stehen, sonst frage nach. Punkte auf der Grundstücksgrenze und die Vermessung bleiben unverändert. Genau ein Vorgang je Antwort. Standsicherheit, Baugrund und Entwässerung beurteilst du nicht.",
+    anleitung: "Fachauftrag Gelände. Alle Koordinaten und Höhen in lokalen Metern, X nach rechts, Y nach unten, Z nach oben. Norden ist −Y. Punkte und Kanten nennst du mit ihren Kennungen aus „daten“.\n„punkte_versetzen“ verschiebt um dx, dy und dz. „kante_versetzen“ verschiebt die Bruchkante von → bis um „quer“ Meter, positiv nach rechts in Laufrichtung, und um dz in der Höhe. „zug“ nimmt die geradeaus anschließenden Kanten mit. „kante_erzwingen“ mit „verbinden“ setzt an Kreuzungen einen gemeinsamen Punkt auf der vorhandenen Kante, sonst wird die Kreuzung abgewiesen. „diagonale_drehen“ ersetzt eine freie Netzkante durch die andere Diagonale ihres Vierecks, „kante_erzwingen“ hält sie fest. Freie Diagonalen mit Einfluss auf die Menge stehen in „daten“. „aussparung_setzen“ nimmt eine Fläche aus dem Gelände, der Ring darf den Rand nicht berühren. „grenze_setzen“ begrenzt die Bearbeitung, außerhalb bleibt alles unverändert, auch Stützmauern und Baugruben. Den ersten Ringpunkt nicht wiederholen.\n„hoehe_abfragen“ und „profil_abfragen“ geben nur Auskunft.\nMaße und Höhen müssen im Auftrag stehen, sonst frage nach. Punkte auf der Grundstücksgrenze und die Vermessung bleiben unverändert. Genau ein Vorgang je Antwort. Standsicherheit, Baugrund und Entwässerung beurteilst du nicht.",
     schema,
     auszug,
     vorschau,
@@ -59,6 +59,7 @@ fn schema() -> Value {
         v("punkt_loeschen", &["punkt"], json!({"punkt": text})),
         v("kante_erzwingen", &["von", "bis"], json!({"von": text, "bis": text, "verbinden": ja})),
         v("kante_loesen", &["von", "bis"], json!({"von": text, "bis": text})),
+        v("diagonale_drehen", &["von", "bis"], json!({"von": text, "bis": text})),
         v("kante_versetzen", &["von", "bis"], json!({"von": text, "bis": text, "quer": zahl, "dz": zahl, "zug": ja})),
         v("hoehenlinie", &["hoehe", "linie"], json!({"hoehe": zahl, "linie": orte, "geschlossen": ja})),
         v("aussparung_setzen", &["ring"], json!({"ring": orte})),
@@ -88,7 +89,8 @@ fn auszug(p: &Plan) -> R<Value> {
     let (forms, s) = studie(p)?;
     let t = &s.surface;
     let code = |k: usize| t.points[k].code.as_str();
-    let punkte = (0..s.ansprechbar).map(|k| {
+    let hilf = forms.hilfspunkte();
+    let punkte = (0..s.ansprechbar).filter(|k| !hilf.contains(k)).map(|k| {
         let n = &t.points[k];
         let mut v = json!([n.code, rund(n.p.x), rund(n.p.y), rund(n.z)]);
         if forms.gesperrt(&s, k).is_some() {
@@ -96,7 +98,17 @@ fn auszug(p: &Plan) -> R<Value> {
         }
         v
     });
-    let kanten = t.breaks.iter().map(|&[a, b]| json!([code(a), code(b)]));
+    let bruchkanten = forms.bruchkanten(t);
+    let kanten = bruchkanten.iter().map(|&[a, b]| json!([code(a), code(b)]));
+    let frei = netz::diagonale::freie(t, &s.tin);
+    let frei = frei
+        .iter()
+        .filter(|d| {
+            d.offen && d.volumen.abs() >= 0.005 && d.kante.iter().all(|&k| k < s.ansprechbar)
+        })
+        .take(8)
+        .map(|d| json!([code(d.kante[0]), code(d.kante[1]), rund(d.volumen)]))
+        .collect::<Vec<_>>();
     let ring = |r: Vec<Pt>| json!(r.iter().map(|q| [rund(q.x), rund(q.y)]).collect::<Vec<_>>());
     let loecher = t.hole_rings().into_iter().map(&ring);
     let mut v = json!({
@@ -105,6 +117,9 @@ fn auszug(p: &Plan) -> R<Value> {
         "bruchkanten": liste(kanten, 900),
         "aussparungen": liste(loecher, 600),
     });
+    if !frei.is_empty() {
+        v["freie_diagonalen_mit_m3_beim_drehen"] = json!(frei);
+    }
     if let Some(r) = forms.zonenring(t) {
         v["bearbeitungsgrenze"] = ring(r);
     }
@@ -152,6 +167,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     }
     v.unsicher
         .push("Vorentwurf. Standsicherheit, Baugrund und Entwässerung sind nicht geprüft.".into());
+    v.unsicher.extend(w.offen(&neu));
     let flach = neu.waagrechte();
     if flach > 0 {
         v.unsicher.push(format!("{flach} Dreiecke liegen waagrecht zwischen Punkten derselben Höhenlinie. Kuppen, Mulden und Rinnen brauchen eigene Höhenpunkte."));
@@ -182,6 +198,16 @@ fn auskunft(p: &Plan, s: &Study, a: &Abfrage) -> R<Vorschau> {
             ));
             for g in &neu.gefaelle {
                 v.aenderungen.push(zeile("Gefälle", None, Some(g.text())));
+            }
+            // In großen Aufnahmen stehen nicht alle Punkte im Auszug.
+            let mut nah = s.surface.points[..s.ansprechbar].iter().collect::<Vec<_>>();
+            nah.sort_by(|a, b| a.p.dist(q).total_cmp(&b.p.dist(q)));
+            for n in nah.into_iter().take(3) {
+                v.aenderungen.push(zeile(
+                    format!("Punkt {} in {} m", n.code, meter(n.p.dist(q))),
+                    None,
+                    Some(hoehe(n.z)),
+                ));
             }
         }
         Abfrage::ProfilAbfragen { linie } => {

@@ -21,6 +21,8 @@ pub struct Editor {
     status: String,
     error: String,
     old: Option<Free>,
+    /// LAND-02 · Neue Höhen für das vorhandene Grundstück einlesen.
+    pub(super) behalten: bool,
     /// ENT-02 · Arbeitsbereich für Kataster und Kontext innerhalb des Standorts.
     kataster: Option<Box<crate::grundstueck::dialog::Ansicht>>,
 }
@@ -40,6 +42,7 @@ impl Editor {
             draft: b.site.clone(),
             yaw: -0.39,
             angle: 0.66,
+            behalten: true,
             ..Self::default()
         };
         s.refresh();
@@ -62,11 +65,12 @@ impl Editor {
             .file_name()
             .and_then(|x| x.to_str())
             .ok_or("Dateinamen prüfen.")?;
-        let data = read_local(path)?;
+        let mut hinweise = vec![];
         if self.free {
             if !ext.eq_ignore_ascii_case("obj") {
                 return Err("Eine OBJ-Datei auswählen.".into());
             }
+            let data = read_local(path)?;
             let prior = if update {
                 Some(
                     self.draft
@@ -82,31 +86,36 @@ impl Editor {
             self.draft.free = Some(next);
             self.draft.show_free = true;
         } else {
-            if !ext.eq_ignore_ascii_case("csv") {
-                return Err("Eine Gelände-CSV auswählen.".into());
-            }
-            let land = Terrain::parse(&data, file.into())?;
-            self.draft.land = Some(land);
+            let e = einlesen::datei(path, &self.draft.vorgabe(self.behalten))?;
+            hinweise = e.meldungen;
+            self.draft.land = Some(e.land);
             self.draft.work = None;
             self.draft.show_land = true;
             self.generate = false;
         }
         self.refresh();
         self.status = format!("{file} eingelesen. Bitte die Vorschau prüfen.");
+        for h in hinweise {
+            self.status.push('\n');
+            self.status.push_str(&h);
+        }
         if !self.free
             && self
                 .base
                 .as_ref()
                 .is_some_and(|(_, b)| b.site.work.is_some())
         {
-            self.status =
-                "Neuer Bestand. Die Übernahme entfernt die bisherige Massenbilanz, Geländeformen und Bohrprofile.".into();
+            self.status.push_str("\nNeuer Bestand. Die Übernahme entfernt die bisherige Massenbilanz, Geländeformen und Bohrprofile.");
         }
         Ok(())
     }
     fn pick(&mut self, update: bool) {
-        let ext = if self.free { "obj" } else { "csv" };
-        if let Some(path) = rfd::FileDialog::new().add_filter(ext, &[ext]).pick_file() {
+        let (name, ext) = if self.free {
+            ("OBJ", vec!["obj"])
+        } else {
+            ("Gelände", [&["csv"], einlesen::ENDUNGEN.as_slice()].concat())
+        };
+        if let Some(path) = rfd::FileDialog::new().add_filter(name, &ext).pick_file() {
             if let Err(e) = self.load(&path, update) {
                 self.error = e;
             }
@@ -424,7 +433,7 @@ fn scene(ui: &mut Ui, s: &mut Editor, h: f32) {
             if s.free {
                 "OBJ öffnen oder das asymmetrische Dach als Beispiel laden."
             } else {
-                "Gelände-CSV öffnen oder die drei Hofvarianten laden."
+                "Gelände als CSV, LandXML, DXF, XYZ oder ASC öffnen oder die drei Hofvarianten laden."
             }
             .into(),
             sem(13.),
@@ -711,7 +720,8 @@ impl Plan {
             });
             ui.separator();
             ui.horizontal_wrapped(|ui|{
-                if ui.button(if s.free{"OBJ öffnen"}else{"Gelände-CSV öffnen"}).clicked(){s.pick(false);}
+                if ui.button(if s.free{"OBJ öffnen"}else{"Gelände öffnen"}).clicked(){s.pick(false);}
+                if !s.free&&s.draft.land.is_some(){ui.checkbox(&mut s.behalten,"Grundstücksgrenze behalten").on_hover_text("LandXML, DXF, XYZ und ASC werden auf das vorhandene Grundstück zugeschnitten. Eine CSV-Datei bringt ihre eigene Grenze mit.");}
                 if s.free&&ui.add_enabled(s.draft.free.is_some(),Button::new("OBJ aktualisieren")).clicked(){s.pick(true);}
                 let exists=if s.free{s.draft.free.is_some()}else{s.draft.land.is_some()};
                 if ui.add_enabled(exists,Button::new(if s.free{"OBJ exportieren"}else{"CSV exportieren"})).clicked(){

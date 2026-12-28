@@ -132,7 +132,7 @@ fn fault(e: Fault) -> String {
         }
     }
 }
-fn surface(t: &Terrain) -> R<Surface> {
+pub(super) fn surface(t: &Terrain) -> R<Surface> {
     let rows = t
         .triangulate()?
         .into_iter()

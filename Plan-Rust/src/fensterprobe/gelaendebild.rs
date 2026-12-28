@@ -3,11 +3,13 @@
 use super::technikbild;
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 4] = [
+pub(super) const NAMEN: [&str; 6] = [
     "Gelaendenetz-Lageplan",
     "Gelaendenetz-Raum",
     "Gelaendenetz-Abfrage",
     "Gelaendenetz-Pruefen",
+    "Gelaendenetz-Diagonale",
+    "Gelaendenetz-Gross",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {

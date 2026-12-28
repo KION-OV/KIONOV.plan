@@ -205,8 +205,8 @@ impl Forms {
             || self.wall.len() > 32
             || self.pit.len() > 16
             || self.bores.len() > 32
-            || self.edges.len() > 384
-            || self.nodes.len() + t.points.len() > 128
+            || self.edges.len() > netz::KANTEN
+            || self.nodes.len() + t.points.len() > terrain::PUNKTE
         {
             return Err("Zu viele Formen oder Punkte für dieses Geländenetz.".into());
         }
@@ -241,13 +241,14 @@ impl Forms {
         }
         self.ringe_einsetzen(&mut t)?;
         let mut occupied = std::collections::BTreeSet::new();
+        let fest = self.festpunkte();
         for bank in &self.slope {
             let (a, b) = span(&t, bank.a, bank.b)?;
             if !(-150. ..=150.).contains(&bank.grade) {
                 return Err("Böschungsneigung prüfen.".into());
             }
             let start = t.points[bank.a].z;
-            for k in 0..t.points.len() {
+            for k in (0..t.points.len()).filter(|k| !fest.contains(k)) {
                 let p = t.points[k].p;
                 if (a.x..=b.x).contains(&p.x) && (a.y..=b.y).contains(&p.y) && !boundary(&t, p) {
                     if !occupied.insert(k) {
@@ -469,6 +470,7 @@ impl Site {
             wall.build(t, &tin)?;
         }
         let dig = grube::group(&f.pit, t, &tin, self.datum)?;
+        f.bauten_pruefen(t, &tin, self.datum)?;
         phasen::analyse(f, self.land.as_ref().ok_or("Bestand fehlt.")?, dig.as_ref())?;
         Ok(())
     }
@@ -558,6 +560,7 @@ impl Study {
             wall.extend(m.build(&surface, &tin)?);
         }
         let dig = grube::group(&forms.pit, &surface, &tin, site.datum)?;
+        forms.bauten_pruefen(&surface, &tin, site.datum)?;
         let (soil, bills) = phasen::analyse(forms, stock, dig.as_ref())?;
         let terrain = tin
             .iter()

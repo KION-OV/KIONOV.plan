@@ -144,7 +144,7 @@ impl Editor {
                 .unwrap_or(0)
         };
         let source = base.land.as_ref().unwrap().source.clone();
-        Ok(Self {
+        let mut e = Self {
             netz: netzwerk::Netz::neu(&base, &original),
             netz_tasten: None,
             walls,
@@ -178,7 +178,9 @@ impl Editor {
             discard: false,
             exit: false,
             drag: None,
-        })
+        };
+        e.diagonalen_rechnen();
+        Ok(e)
     }
     pub(crate) fn pending(&self) -> bool {
         self.params != self.original || self.drawing.is_some()
@@ -199,6 +201,7 @@ impl Editor {
                 }
                 self.current = s;
                 self.linien_rechnen();
+                self.diagonalen_rechnen();
             }
             Err(e) => self.error = e,
         }
@@ -393,7 +396,7 @@ impl Editor {
                     if ui.button("Abbrechen").clicked() {
                         self.placing = false;
                     }
-                } else if t.points.len() < 128 && ui.button("Neuen Punkt setzen").clicked() {
+                } else if t.points.len() < terrain::PUNKTE && ui.button("Neuen Punkt setzen").clicked() {
                     self.placing = true;
                     self.original_view = false;
                     self.excavation = false;
@@ -717,14 +720,26 @@ impl Editor {
                 );
             }
         }
-        for i in 0..old.nodes.len().max(new.nodes.len()) {
-            if old.nodes.get(i) != new.nodes.get(i) {
+        // Hilfspunkte zählt die Zeile zur Bearbeitungsgrenze.
+        let grund = self.current.grund.points.len();
+        let eigene = |f: &Forms| {
+            let hilf = f.hilfspunkte();
+            f.nodes
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !hilf.contains(&(grund + i)))
+                .map(|(_, n)| n.clone())
+                .collect::<Vec<_>>()
+        };
+        let (alt, neu) = (eigene(old), eigene(new));
+        for i in 0..alt.len().max(neu.len()) {
+            if alt.get(i) != neu.get(i) {
                 let desc =
                     |n: &terrain::Node| format!("{} · {} · {:.3} m", n.code, point(n.p), n.z);
                 row(
                     "Planungspunkt",
-                    old.nodes.get(i).map(desc),
-                    new.nodes.get(i).map(desc),
+                    alt.get(i).map(desc),
+                    neu.get(i).map(desc),
                 );
             }
         }
