@@ -157,6 +157,7 @@ pub(crate) fn run() -> R<()> {
     let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
     std::fs::write(ordner.join("Messung.json"), &text).map_err(|e| e.to_string())?;
     println!("{text}");
+    super::energie::messung::run()?; // LIVE-03: alle Referenzgebäude
     match verfehlt(&v) {
         z if z.is_empty() => Ok(()),
         z => Err(format!("Zeitziel verfehlt: {}.", z.join(", "))),

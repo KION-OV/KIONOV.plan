@@ -26,7 +26,9 @@ mod rechnen;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use bilanz::{Befundart, Bilanz, Ort}; // LIVE-03
 pub(crate) use fenster::Fenster;
+pub(crate) use grundlage::Modell; // LIVE-03
 
 type R<T> = Result<T, String>;
 
