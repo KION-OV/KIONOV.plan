@@ -1523,7 +1523,7 @@ impl File {
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
-        self.balkone(level, m, book, i, &mut contained); // BIM-32
+        self.balkone(level, d, book, i, &mut contained); // BIM-32
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
