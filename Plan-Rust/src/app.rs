@@ -145,6 +145,7 @@ pub struct Plan {
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
+    pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -363,6 +364,7 @@ impl Plan {
             dacheinbau: Default::default(), // BIM-24
             dachsicherheit: Default::default(), // BIM-26
             erschliessung: Default::default(), // BIM-16
+            raumtypen: Default::default(), // BIM-35
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -582,6 +584,7 @@ impl Plan {
             || !self.book.constraints.is_empty()
             || self.book.physics.is_some()
             || !self.book.types.is_empty()
+            || !self.book.raumtypen.is_empty() // BIM-35
             || !self.book.rooms.is_empty()
         {
             return false;
@@ -889,6 +892,9 @@ impl Plan {
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
+        if record {
+            crate::raumtypen::abgleich::nachfuehren(&self.book, &d, &mut book); // BIM-35
+        }
         if self.doc == d && self.book == book {
             return;
         }
@@ -1069,6 +1075,7 @@ impl Plan {
         self.dacheinbau = Default::default(); // BIM-24
         self.dachsicherheit = Default::default(); // BIM-26
         self.erschliessung = Default::default(); // BIM-16
+        self.raumtypen = Default::default(); // BIM-35
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();

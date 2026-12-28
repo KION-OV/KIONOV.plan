@@ -193,6 +193,10 @@ impl Plan {
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
                 self.run_entry_action(Action::Erschliessung);
             }
+            // BIM-35
+            if zeile(ui, "Raum- und Geschosstypen …", "", self.raumtypen.open, false) && frei {
+                self.run_entry_action(Action::Raumtypen);
+            }
         }
     }
 }

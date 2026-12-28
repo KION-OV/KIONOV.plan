@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 
 pub(crate) mod auftrag;
 mod fachauftrag;
+pub(crate) mod stelle; // BIM-35
 
 use auftrag::{Angabe, Auftrag, Bezug};
 pub(crate) use fachauftrag::FACHAUFTRAG;

@@ -408,14 +408,17 @@ impl Plan {
         }
         let h = book.house.as_mut().unwrap();
         if let Some(copy) = copy {
-            let source = h.doc(&self.doc, h.levels.len() - 1).clone();
+            let von = h.levels.len() - 1;
+            let source = h.doc(&self.doc, von).clone();
             h.add(&self.doc, copy)?;
             if copy {
+                let mut nummern = std::collections::HashMap::new(); // BIM-35
                 for (i, j) in source
                     .items
                     .iter()
                     .zip(&h.levels.last().unwrap().plan.items)
                 {
+                    nummern.insert(i.id, j.id);
                     book.types.copy(i.id, j.id);
                     book.oeffnungen.kopieren(i.id, j.id); // BIM-14
                     book.freiraeume.kopieren(i.id, j.id); // DET-02
@@ -426,6 +429,7 @@ impl Plan {
                         book.windows.insert(j.id, s);
                     }
                 }
+                crate::raumtypen::abgleich::geschoss_kopieren(&mut book, von, von + 1, &nummern);
             }
         }
         h.check(&self.doc)?;

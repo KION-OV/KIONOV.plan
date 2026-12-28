@@ -30,6 +30,7 @@ mod grundtypen;
 mod vergleich;
 pub(crate) mod zeichnen;
 mod zuweisen; // BIM-20
+mod raumbezug; // BIM-35
 use aufbau::Assembly;
 
 const EPS: f64 = 0.00001;

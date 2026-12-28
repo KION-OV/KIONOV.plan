@@ -302,6 +302,7 @@ pub(crate) enum Action {
     Dacheinbauten, // BIM-24
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
+    Raumtypen, // BIM-35
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -779,6 +780,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Rampen, Schächte und Aufzüge mit Deckenöffnungen, erreichbare Ebenen vom Keller bis zum Dach"
+    ),
+    // BIM-35
+    cmd!(
+        Action::Raumtypen,
+        "Raum- und Geschosstypen",
+        "",
+        "rect",
+        "Hotelzimmer, Bad, Wohnung oder Regelgeschoss als Typ mehrfach einsetzen, auch gespiegelt und gedreht"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1365,6 +1374,7 @@ impl Plan {
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
+            Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

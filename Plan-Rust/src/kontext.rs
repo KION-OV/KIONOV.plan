@@ -150,6 +150,7 @@ impl Plan {
                 // BIM-11: Auch über einer Decke lässt sich der Raum als Luftraum wählen.
                 self.kontext_teilgeschoss_bei(ui, m.punkt);
                 self.kontext_erschliessung(ui, m.punkt); // BIM-16
+                self.kontext_raumtyp(ui, m.punkt); // BIM-35
                 self.kontext_ausbau(ui, m.punkt); // BIM-17
                 self.kontext_bewegung_raum(ui, m.punkt); // BAA-01
             }
@@ -309,6 +310,7 @@ impl Plan {
                 self.open_impact()
             }
         }
+        self.kontext_raumtypteil(ui, id); // BIM-35
         ui.separator();
         // UX-06: Das Bauteil ist gewählt und wird der Bezug des Auftrags.
         if punkt(ui, "Agent fragen …", "Strg+J") {
@@ -431,6 +433,7 @@ impl Plan {
         let kontur = raum.map(|r| r.punkte.clone());
         self.kontext_teilgeschoss(ui, kontur, p);
         self.kontext_erschliessung(ui, p); // BIM-16
+        self.kontext_raumtyp(ui, p); // BIM-35
         ui.separator();
         if aktiv(ui, !self.doc.items.is_empty(), "Alles auswählen", "Strg+A") {
             let ids: Vec<_> = self.doc.items.iter().map(|i| i.id).collect();
