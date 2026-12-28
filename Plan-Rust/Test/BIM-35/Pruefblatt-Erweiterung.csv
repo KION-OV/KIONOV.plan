@@ -1,0 +1,32 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+K1;Zimmer nach der Geschosskopie;2;Stk;0;1 + 1
+K2;Moebel nach der Geschosskopie;2;Stk;0;1 + 1
+K3;Innenausbau nach der Geschosskopie;2;Stk;0;1 + 1
+K4;Waschtisch im kopierten Geschoss x;5;m;0.0005;gleiche Stelle wie im Vorbild
+K5;Ursprung des kopierten Zimmers x;40;m;0.0005;30 + 10
+K6;Zimmer nach der Gruppenkopie;3;Stk;0;Vorbild + eingesetzt + kopiert
+K7;Waschtisch im kopierten Zimmer x;41;m;0.0005;30 + 1 + 10
+K8;Innenausbau nach der Gruppenkopie;3;Stk;0;1 + 1 + 1
+K9;Stuetzen nach der Geschosskopie ohne Typ;4;Stk;0;2 + 2
+K10;Traeger nach der Geschosskopie ohne Typ;2;Stk;0;1 + 1
+W1;Bad nach dem Versetzen der Badwand;4.1625;m2;0.0005;(6.40 - 0.05 - 4.10) * 1.85
+W2;Zimmer nach dem Versetzen der Badwand;17.2675;m2;0.0005;3.80 * 5.75 - (2.25 + 0.10) * 1.95
+W3;Bad mit der Badwand 20 cm;3.33;m2;0.0005;(6.00 - 0.10 - 4.10) * 1.85
+W4;Zimmer mit der Badwand 20 cm;17.95;m2;0.0005;3.80 * 5.75 - (1.80 + 0.20) * 1.95
+W5;Waschtisch im gespiegelten Zimmer nach dem Versetzen x;10.8;m;0.0005;12 - 1.20
+S1;Mitte der Spuele ab links in der Kuechenzeile;0.3;m;0.0005;0.60 / 2
+S2;Mitte der Spuele in der gespiegelten Zeile;2.4;m;0.0005;2.70 - 0.30
+T1;Stuetzen in zwei Zimmern;4;Stk;0;2 * 2
+T2;Stuetze im gespiegelten Zimmer x;9;m;0.0005;12 - 3
+T3;Laenge der Traeger in zwei Zimmern;4;m;0.0005;2 * (7 - 5)
+T4;Laenge der Masslinien in zwei Zimmern;7.6;m;0.0005;2 * (7.90 - 4.10)
+T5;Lichte Flaeche der Schaechte in zwei Zimmern;0.32;m2;0.0005;2 * 0.40 * 0.40
+T6;Treppen in zwei Zimmern;2;Stk;0;1 + 1
+T7;Treppe im gespiegelten Zimmer x;8.7;m;0.0005;12 - 3.30
+N1;Netzpunkte mit der Zentrale im Flur;7;Stk;0;2 * 3 + 1
+N2;Leitungslaenge in zwei Zimmern;8.90408;m;0.0005;2 * (2 + Wurzel aus (0.90 * 0.90 + 1 + 2.05 * 2.05))
+N3;Steckdose im gespiegelten Zimmer x;11.9;m;0.0005;12 - 0.10
+N4;Leistung der Leuchten in zwei Zimmern;48;W;0;2 * 24
+I1;Gruppen im IFC fuer Typ und Vorkommen;13;Stk;0;1 + 12
+Z1;Zimmer im freien Feld mit Vorbild;101;Stk;0;1 + 100
+Z2;Fensterflaeche nach der Aenderung am Typ;272.7;m2;0.0005;101 * 1.80 * 1.50
