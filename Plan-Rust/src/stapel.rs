@@ -327,6 +327,7 @@ pub(super) fn prepare(doc: Doc, book: Book, r: &Request) -> Result<Change> {
     }
     // BIM-16: Rampen, Schächte und Aufzüge folgen der neuen Ordnung.
     notes.extend(crate::erschliessung::Erschliessung::umordnen(&mut next, &positions)?);
+    notes.extend(crate::balkon::Balkone::umordnen(&mut next, &positions)); // BIM-32
     next.sync(&drawing);
     next.references.bind_ids(&next.identity);
     next.volumes.validate_levels(&next)?;

@@ -23,7 +23,7 @@ mod ansicht;
 mod auftrag;
 mod befund;
 mod fachauftrag;
-mod fenster;
+pub(crate) mod fenster;
 mod flaechen;
 pub(crate) mod grube;
 mod rampe;
@@ -33,9 +33,11 @@ pub(crate) mod tests;
 mod tuerwand;
 
 pub(crate) use anschluss::{anlagen, bauteil, hindernisse, laufweg};
-pub(crate) use ansicht::{dreiecke, drucken, flaechen, gelaender, rechtecke, schnitt, spanne, tabelle};
+pub(crate) use ansicht::{
+    dreiecke, drucken, flaechen, formen_drucken, formen_malen, gelaender, rechtecke, schnitt, spanne, tabelle, Form,
+};
 pub(crate) use auftrag::Auftrag;
-pub(crate) use befund::{befunde, uebersicht};
+pub(crate) use befund::{befunde, geschoss, uebersicht};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::{Editor, Einstieg};
 pub(crate) use rampe::{Koerper, Verlauf};

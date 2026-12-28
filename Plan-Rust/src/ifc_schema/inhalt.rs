@@ -106,6 +106,10 @@ fn teilgeschosse(_: &Doc, b: &Book) -> usize {
 fn erschliessung(_: &Doc, b: &Book) -> usize {
     b.erschliessung.liste().len()
 }
+/// BIM-32: Balkone, Loggien und Terrassen.
+fn balkone(_: &Doc, b: &Book) -> usize {
+    b.balkone.liste.len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -258,6 +262,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
     Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
         hinweis: "Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
+    Inhalt { titel: "Balkone, Loggien und Terrassen", stand: [T, T], zaehlen: balkone,
+        hinweis: "Platte mit Gefälle, Abdichtung, Belag, thermische Trennung und Geländer werden geschrieben; Rinnen, Abläufe und Lagen ohne Dicke fehlen" }, // BIM-32
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,

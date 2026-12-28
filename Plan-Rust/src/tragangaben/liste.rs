@@ -54,6 +54,10 @@ impl Liste {
         for t in crate::flachdach::anstautexte(book) {
             ui.label(txt(t).color(SUB));
         }
+        // BIM-32: Lage und Lasten der Balkone, nur zum Ablesen.
+        for t in crate::balkon::lastzeilen(book) {
+            ui.label(txt(t).color(SUB));
+        }
         ui.checkbox(&mut self.alle, "Auch geklärte Bauteile zeigen");
         let alle = self.alle;
         let zeilen: Vec<&Bauteil> = teile

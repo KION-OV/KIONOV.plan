@@ -193,6 +193,10 @@ impl Plan {
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
                 self.run_entry_action(Action::Erschliessung);
             }
+            // BIM-32
+            if zeile(ui, "Balkone …", "", self.balkone.open, false) && frei {
+                self.run_entry_action(Action::Balkone);
+            }
         }
     }
 }

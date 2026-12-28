@@ -7,17 +7,17 @@ use eframe::egui::{
 };
 
 const GROSS: Vec2 = vec2(1440., 900.);
-const STRG: Modifiers = Modifiers { ctrl: true, command: true, ..Modifiers::NONE };
+pub(crate) const STRG: Modifiers = Modifiers { ctrl: true, command: true, ..Modifiers::NONE };
 
-struct Tisch {
-    p: Box<Plan>,
+pub(crate) struct Tisch {
+    pub p: Box<Plan>,
     c: Context,
     groesse: Vec2,
     zeit: f64,
 }
 impl Tisch {
     /// Projekt im Fenster, ohne den Bereich zu öffnen.
-    fn decken(groesse: Vec2, p: Box<Plan>) -> Self {
+    pub(crate) fn decken(groesse: Vec2, p: Box<Plan>) -> Self {
         let c = Context::default();
         // Der Programmstart richtet Schriften und Stil des Fensters ein.
         drop(Box::new(Plan::new(&c)));
@@ -46,7 +46,7 @@ impl Tisch {
             |c| self.p.ui(c),
         )
     }
-    fn ruhe(&mut self) {
+    pub(crate) fn ruhe(&mut self) {
         for _ in 0..6 {
             self.bild(vec![], Modifiers::NONE);
         }
@@ -73,7 +73,7 @@ impl Tisch {
         self.ruhe();
     }
     /// Sucht den Text und blättert dafür die Spalte durch.
-    fn finden(&mut self, text: &str) -> Pos2 {
+    pub(crate) fn finden(&mut self, text: &str) -> Pos2 {
         if let Some(q) = self.ort(text) {
             return q;
         }
@@ -88,7 +88,7 @@ impl Tisch {
         }
         panic!("Nicht erreichbar bei {:?}: {text}", self.groesse)
     }
-    fn maus(&mut self, q: Pos2, button: PointerButton) {
+    pub(crate) fn maus(&mut self, q: Pos2, button: PointerButton) {
         self.bild(vec![Event::PointerMoved(q)], Modifiers::NONE);
         for pressed in [true, false] {
             let e = Event::PointerButton { pos: q, button, pressed, modifiers: Modifiers::NONE };
@@ -96,7 +96,7 @@ impl Tisch {
         }
         self.ruhe();
     }
-    fn klick(&mut self, text: &str) {
+    pub(crate) fn klick(&mut self, text: &str) {
         let q = self.finden(text);
         self.maus(q, PointerButton::Primary);
     }
@@ -105,7 +105,7 @@ impl Tisch {
         let (o, scale) = self.p.erschliessung.blick.lage;
         self.maus(o + vec2(x, y) * scale, PointerButton::Primary);
     }
-    fn taste(&mut self, key: Key, modifiers: Modifiers) {
+    pub(crate) fn taste(&mut self, key: Key, modifiers: Modifiers) {
         for pressed in [true, false] {
             let e = Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
             self.bild(vec![e], modifiers);
@@ -113,7 +113,7 @@ impl Tisch {
         self.ruhe();
     }
     /// Klickt das leere Feld mit diesem Hinweistext an und schreibt hinein.
-    fn schreiben(&mut self, feld: &str, text: &str) {
+    pub(crate) fn schreiben(&mut self, feld: &str, text: &str) {
         self.klick(feld);
         self.bild(vec![Event::Text(text.into())], Modifiers::NONE);
         self.ruhe();

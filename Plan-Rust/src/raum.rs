@@ -191,6 +191,12 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-32: Balkonplatten, Aufbau und Geländer.
+    fn add_balkone(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::balkon::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::fassade::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -1000,6 +1006,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
         result.add_erschliessung(book, origin, gap, None); // BIM-16
+        result.add_balkone(doc, book, origin, gap, None); // BIM-32
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1030,6 +1037,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, Some(ix)); // BIM-17
         result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
         result.add_erschliessung(book, origin, gap, Some(ix)); // BIM-16
+        result.add_balkone(doc, book, origin, gap, Some(ix)); // BIM-32
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {

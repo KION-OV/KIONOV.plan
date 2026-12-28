@@ -12,7 +12,7 @@ use eframe::egui::Context;
 use serde_json::{json, Value};
 
 mod agent;
-mod bedienung;
+pub(crate) mod bedienung;
 mod grube;
 
 fn pt(x: f64, y: f64) -> Pt {

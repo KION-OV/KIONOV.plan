@@ -15,6 +15,7 @@ mod giebel; // BIM-13
 mod traufe; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
+mod balkon; // BIM-32
 mod profilkoerper;
 mod solar; // BIM-22
 mod tragwerk;
@@ -1522,6 +1523,7 @@ impl File {
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
+        self.balkone(level, m, book, i, &mut contained); // BIM-32
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);

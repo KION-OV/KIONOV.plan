@@ -155,6 +155,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Holzbalkendecken | teilweise | teilweise | Balken und Beplankung werden als eine Platte geschrieben |
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
+| Balkone, Loggien und Terrassen | teilweise | teilweise | Platte mit Gefälle, Abdichtung, Belag, thermische Trennung und Geländer werden geschrieben; Rinnen, Abläufe und Lagen ohne Dicke fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -206,12 +207,12 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach |
 | IFCWINDOW | teilweise | vollständig | teilweise | vollständig | Rahmen und Glas als einfache Körper |
 | IFCDOOR | teilweise | vollständig | teilweise | vollständig | Rahmen und Blatt als einfache Körper |
-| IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte und freie Platten |
+| IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte, Balkone und freie Platten |
 | IFCROOF | vollständig | vollständig | vollständig | vollständig | Flachdach als Zusammenstellung, geneigtes Dach mit eigenem Körper |
-| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht |
+| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach und Balkon je Schicht |
 | IFCSTAIR | teilweise | vollständig | teilweise | vollständig | Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte |
 | IFCSTAIRFLIGHT | teilweise | vollständig | teilweise | vollständig | Gerader Lauf mit Stufen und Wangen |
-| IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen und Rampen |
+| IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen, Rampen und Balkone |
 | IFCFOOTING | vollständig | vollständig | vollständig | vollständig | Streifen- und Einzelfundament mit Abtreppung |
 | IFCCOLUMN | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
 | IFCBEAM | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |

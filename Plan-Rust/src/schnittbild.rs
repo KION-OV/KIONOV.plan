@@ -957,6 +957,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.9);
     }
+    // BIM-32: geschnittene Balkone.
+    for (q, farbe) in crate::balkon::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
@@ -1623,6 +1627,10 @@ fn stack(
     for &(a, c) in &roof {
         extents(a, c);
     }
+    let balkone = crate::balkon::schnitt(doc, book, p.a, p.b); // BIM-32
+    for [s, _] in balkone.iter().flat_map(|(q, _)| q) {
+        extents(*s, *s);
+    }
     let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
     let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
     if let Some((a, c, ..)) = dachrand_grenzen {
@@ -1675,6 +1683,10 @@ fn stack(
     // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
     // an First und Platte.
     let sohle = lower;
+    if let Some((unten, oben)) = crate::balkon::spanne(&balkone) {
+        lower = lower.min(unten);
+        peak = peak.max(oben);
+    }
     if let Some((.., unten, oben)) = dachrand_grenzen {
         lower = lower.min(unten);
         peak = peak.max(oben);
@@ -1957,6 +1969,10 @@ fn stack(
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in &erschliessung {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
+    // BIM-32: geschnittene Balkone.
+    for (q, farbe) in &balkone {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.7);
     }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {

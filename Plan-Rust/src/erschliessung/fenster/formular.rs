@@ -9,7 +9,7 @@ const RASTER: f64 = 0.05;
 
 /// Zahl mit Komma. Ein Punkt wird abgelehnt, weil „1.200“ sonst als 1,2
 /// gelesen würde.
-fn zahl_lesen(t: &str, name: &str) -> R<f64> {
+pub(crate) fn zahl_lesen(t: &str, name: &str) -> R<f64> {
     let t = t.trim();
     if t.is_empty() {
         return Err(format!("{name} eingeben."));
@@ -19,17 +19,17 @@ fn zahl_lesen(t: &str, name: &str) -> R<f64> {
         .ok_or_else(|| format!("{name} als Zahl mit Komma eingeben, ohne Tausenderpunkt."))
 }
 /// Kürzeste Schreibweise, mindestens zwei Nachkommastellen.
-fn komma(v: f64) -> String {
+pub(crate) fn komma(v: f64) -> String {
     let kurz = zahl(v, 6);
     let kurz = kurz.trim_end_matches('0');
     let stellen = kurz.split(',').nth(1).map_or(0, str::len).max(2);
     zahl(v, stellen)
 }
-fn punkte_text(p: &[Pt]) -> String {
+pub(crate) fn punkte_text(p: &[Pt]) -> String {
     p.iter().map(|p| format!("{}; {}", komma(p.x), komma(p.y))).collect::<Vec<_>>().join("\n")
 }
 /// Ein Punkt je Zeile, x und y durch Strichpunkt getrennt.
-fn punkte_lesen(t: &str) -> R<Vec<Pt>> {
+pub(crate) fn punkte_lesen(t: &str) -> R<Vec<Pt>> {
     t.lines()
         .filter(|z| !z.trim().is_empty())
         .enumerate()
@@ -40,7 +40,7 @@ fn punkte_lesen(t: &str) -> R<Vec<Pt>> {
         })
         .collect()
 }
-fn raster(p: Pt) -> Pt {
+pub(crate) fn raster(p: Pt) -> Pt {
     let r = |v: f64| ((v / RASTER).round() * RASTER * 1e3).round() / 1e3;
     Pt::new(r(p.x), r(p.y))
 }
@@ -404,12 +404,12 @@ pub(super) fn zeigen(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor) -> Option<
     tat
 }
 
-fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
+pub(crate) fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
     let l = ui.label(bold(name, 13.));
     ui.add(TextEdit::singleline(wert).hint_text(hinweis).desired_width(300.)).labelled_by(l.id);
 }
 /// Zwei kurze Zahlenfelder nebeneinander.
-fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
+pub(crate) fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
     ui.horizontal(|ui| {
         for (name, wert) in [a, b] {
             ui.vertical(|ui| {
@@ -420,14 +420,14 @@ fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
         }
     });
 }
-fn abschnitt(ui: &mut Ui, text: &str) {
+pub(crate) fn abschnitt(ui: &mut Ui, text: &str) {
     ui.add_space(10.);
     ui.label(bold(text, 15.));
 }
 fn vorschlag(ui: &mut Ui) {
     ui.label(txt("Startwerte sind Vorschläge zum Weiterarbeiten, keine Normwerte.").color(SUB));
 }
-fn geschosswahl(ui: &mut Ui, b: &Book, id: &str, name: &str, wert: &mut usize, bereich: std::ops::Range<usize>) {
+pub(crate) fn geschosswahl(ui: &mut Ui, b: &Book, id: &str, name: &str, wert: &mut usize, bereich: std::ops::Range<usize>) {
     ui.label(bold(name, 13.));
     ComboBox::from_id_salt(id).selected_text(befund::geschoss(b, *wert)).width(300.).show_ui(ui, |ui| {
         for i in bereich {
@@ -438,7 +438,7 @@ fn geschosswahl(ui: &mut Ui, b: &Book, id: &str, name: &str, wert: &mut usize, b
 fn anzahl(b: &Book) -> usize {
     b.house.as_ref().map_or(1, |h| h.levels.len())
 }
-fn punktefeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
+pub(crate) fn punktefeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
     let l = ui.label(bold(name, 13.));
     ui.add(TextEdit::multiline(wert).hint_text(hinweis).desired_rows(3).desired_width(300.)).labelled_by(l.id);
 }
