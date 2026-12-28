@@ -1,6 +1,6 @@
 # LIVE-02 · Handrechnung zum Abnahmefall
 
-Stand 28. Dezember 2026 · Diese Werte stehen vor dem ersten Programmlauf fest. **Das Programm dazu ist noch nicht geschrieben, es gibt noch keinen Vergleich.**
+Stand 28. Dezember 2026 · Diese Werte stehen vor dem ersten Programmlauf fest. Den Stand des Vergleichs nennt der [Bericht](Tragwerk.md).
 
 ## Aufgabe
 
