@@ -23,6 +23,7 @@ mod wanddecke;
 #[cfg(test)]
 mod randfuss; // BIM-04
 mod holzdecke; // BIM-04
+mod treppenansicht; // BIM-16
 pub(crate) use geschosse::Prepared;
 const INK: u32 = 0x172b37;
 const SUB: u32 = 0x465f6c;
@@ -1712,7 +1713,10 @@ fn stack(
             Some(data)=> &data.level(i).elements,
             None=>{fresh=Elements::new(d); &fresh}
         };
-        let mask = background(&mut b, &v, profile, d, by_id);
+        let mut mask = background(&mut b, &v, profile, d, by_id);
+        // BIM-16: Läufe hinter der Schnittebene, vor allem Geschnittenen.
+        let laeufe = treppenansicht::sichtbar(house, doc, book, p, i, (lo, hi));
+        mask.extend(treppenansicht::zeichnen(&mut b, &v, &laeufe));
         let color = |rank| match rank { 1 => WOOL, 2 => 0xf7f8f4, _ => CORE };
         let mut feet=Vec::new();
         if let Some(cache)=prepared {
