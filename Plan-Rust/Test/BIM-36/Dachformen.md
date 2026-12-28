@@ -9,7 +9,7 @@
 - Sparrenlage für alle geneigten Formen, auch Pult-, Sattel- und Walmdach: Sparren, Schifter, Grat- und Kehlsparren mit Lage, Anzahl und Länge je Dach. Der größte Achsabstand ist eine Eingabe, PLAN schlägt keinen vor.
 - Passt eine Form oder Funktion fachlich nicht, nennt PLAN den Grund und eine Abhilfe.
 
-Nicht enthalten: Querschnitte und Nachweise der Sparren und Binder (Tragwerk), Tragwerk von Tonnen- und Sheddach, Auswechslungen an Gauben und Dachfenstern, Preise (Baukosten).
+Nicht enthalten: Querschnitte und Nachweise der Sparren und Binder (Tragwerk), Tragwerk von Tonnen- und Sheddach, Preise (Baukosten). Auswechslungen an Dachöffnungen beschreibt [Sparrenlage.md](Sparrenlage.md).
 
 ### Datenmodell
 

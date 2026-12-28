@@ -77,3 +77,61 @@ Neigung 3 : 4 an den langen Seiten, Spitze 3,00 m über der Traufe. Die Fensterm
 | Oberer Wechsel | vom Grat bei 1,96 · 5 / 4 = 2,45 m bis 4,00 m | 1,550 m |
 | Gratsparren | √(5² + 4² + 3²) und arctan(3 / √41) | 7,071 m und 25,10° |
 | Mittlere Einzugsbreite am Grat | halbe Grundfläche je Grat 80 / 8 = 10 m², geteilt durch √41 | 1,562 m |
+
+## Ergebnis
+
+### So rechnet das Programm
+
+- **Öffnungen** liest PLAN aus den Dachkörpern. Dort stehen Gauben, Dachfenster, Glasdächer, Lüfter, Kamine und alle weiteren Dachöffnungen mit ihrer Kennung. Maßgebend ist die Achse des Sparrens, weil sein Querschnitt offen ist.
+- **Wechsel** liegen waagerecht am unteren und oberen Rand der Öffnung und reichen bis zu den nächsten durchlaufenden Sparren. Endet die Dachfläche vorher an Grat oder Kehle, reicht der Wechsel bis dorthin. An einer runden Öffnung liegen sie am untersten und obersten Punkt.
+- **Mehrere Öffnungen** teilen sich die Wechsel, wenn zwischen ihnen kein Sparren durchläuft und sie auf gleicher Höhe liegen oder höchstens 5 cm Abstand haben.
+- **Reststücke** unter 5 cm Länge entfallen. Endet an einer Seite kein Sparren, gibt es dort keinen Wechsel.
+- **Waagerechte Kehlen** zählen nicht mehr als Kehlsparren. Dort liegt eine Rinne im Dach.
+
+### Angaben je Stab
+
+| Angabe | Bedeutung |
+|---|---|
+| Lage | Beide Enden an der Dachhaut im Grundriss und über dem Bezugsgeschoss, der untere Punkt zuerst |
+| Länge und Neigung | Wahre Länge zwischen diesen Punkten, Neigung in Grad |
+| Einzugsbreite am Sparren und Schifter | Halber Abstand zu beiden Nachbarachsen, im Grundriss gemessen |
+| Einzugsbreite am Wechsel | Halbe waagerechte Länge der Sparren, die an ihm enden, bei verschiedenen Längen der Mittelwert |
+| Mittlere Einzugsbreite an Grat und Kehle | Halbe Grundfläche der Dachstreifen, die dort enden, geteilt durch die Länge im Grundriss |
+
+Die Einzugsbreite ist reine Geometrie. Öffnungen sind nicht abgezogen, Pfetten und Überstände sind nicht berücksichtigt. Lasten, statisches System und Nachweis gehören ins Tragwerk.
+
+### Kennungen
+
+| Stab | Kennung |
+|---|---|
+| Sparren und Schifter | `dach/<Dach>/sparren/<Dachteil>_<Traufe>_<Lage entlang der Traufe>_<Abstand von der Traufe>` |
+| Grat- und Kehlsparren | `dach/<Dach>/gratsparren/…` und `…/kehlsparren/…` mit beiden Enden, bezogen auf die erste Ecke des Dachumrisses |
+| Wechsel | `dach/<Dach>/wechsel/<Öffnung>/unten` und `…/oben` |
+
+Alle Maße in einer Kennung sind ganze Millimeter. Ein Sparren heißt also nach seinem Fußpunkt. Kürzt ihn eine Öffnung, behält er die Kennung. Das Stück darüber erhält eine eigene. Ändert sich der Achsabstand, erbt kein Sparren die Angabe eines anderen. Ein Wechsel gehört zu seiner Öffnung und wandert mit ihr. Teilen sich mehrere Öffnungen einen Wechsel, zählt die alphabetisch erste Kennung.
+
+### Wo die Lage erscheint
+
+- **Grundriss:** Sparren sind an Öffnungen unterbrochen, die Wechsel sind eingezeichnet.
+- **Mengen und Bericht am Dach:** Neu ist die Zeile „Wechsel“. Schifter zählen dort weiter als Sparren.
+- **Tragangaben:** Jeder Stab steht einzeln in der Liste vor der Übergabe. Länge, Neigung und Einzugsbreite zeigt der Hinweis an der Zeile. Das Dach selbst bleibt als eigenes Bauteil stehen.
+- **KI-Agent:** Die Vorschau der Sparrenlage nennt Stück und Länge der Wechsel. Der Auszug für das Tragwerk enthält Länge, Neigung und Einzugsbreite je Stab.
+
+Gespeichert wird weiterhin nur der größte Achsabstand. Bestehende Projekte bleiben unverändert.
+
+## Tests
+
+[auswechseltest.rs](../../src/baukoerper/dach/auswechseltest.rs) vergleicht die Handrechnung mit Lage, Mengen, Bericht und Tragangaben. Enthalten sind Versetzen, Rücknahme, Wiederholen und erneutes Öffnen, zwei Fenster nebeneinander, der Wechsel am Grat und eine Tragangabe, die an ihrem Sparren bleibt. Das vorbereitete Prüfbild mit dem Dachwerkzeug zeigt die Sparrenlage jetzt mit Gaube.
+
+```sh
+cargo test --locked --offline --release -p kionov-plan baukoerper::dach::auswechseltest::
+```
+
+## Grenzen und offene Punkte
+
+- Code und Tests sind geschrieben, aber noch nicht übersetzt und nicht gelaufen. Beides geschieht gemeinsam mit den anderen Paketen. Das Prüfbild ist noch nicht aufgenommen.
+- KIONOV.struct und der Probelauf lesen die einzelnen Stäbe noch nicht. Eine Tragangabe zu einem Sparren meldet das Tragwerk vorerst als Bauteil ohne Entsprechung.
+- Querschnitt, Material, Anschlüsse, Pfetten und Auflager sind offen.
+- An einer Satteldachgaube liegt der obere Wechsel am Ende der rechteckigen Dachöffnung. Kehlsparren und Sparren des Gaubendachs sind nicht enthalten.
+- Liegt eine Öffnung knapp neben einer Achse, kann der Sparren mit seiner Breite trotzdem hineinragen. PLAN kennt den Querschnitt nicht und meldet das nicht.
+- In der IFC-Datei gibt es weiterhin nur die Dachflächen, keine einzelnen Sparren.
