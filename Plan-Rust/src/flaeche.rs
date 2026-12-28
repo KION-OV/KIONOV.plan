@@ -1396,6 +1396,7 @@ mod tests {
         h.add(&doc, false).unwrap();
         h.add(&doc, false).unwrap();
         let s = crate::treppe::Stair::sample();
+        let kennung = s.kennung();
         let first = (s.at(0) + s.at(1)) * 0.5;
         let (a, b) = s.hole();
         let opening = (a + b) * 0.5;
@@ -1404,11 +1405,11 @@ mod tests {
             house: Some(h),
             ..Default::default()
         };
-        assert_eq!(stair_hit(&book, first), Some(0));
+        assert_eq!(stair_hit(&book, first), Some(kennung));
         book.house.as_mut().unwrap().switch(&mut doc, 1);
         assert!(doc.items.is_empty());
         assert_eq!(stair_hit(&book, first), None);
-        assert_eq!(stair_hit(&book, opening), Some(0));
+        assert_eq!(stair_hit(&book, opening), Some(kennung));
         let plate = &book.house.as_ref().unwrap().levels[1].plate.outline;
         assert_eq!(bounds(&doc, plate), (Pt::new(6., 4.), 12., 8.));
         book.house.as_mut().unwrap().switch(&mut doc, 2);

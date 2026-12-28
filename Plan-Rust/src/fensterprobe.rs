@@ -7,6 +7,7 @@ mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
+mod referenzbild; // BIM-20
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -108,8 +109,10 @@ const DACHEINBAUBILD: usize = SOLARBILD + solarbild::NAMEN.len();
 const DACHSICHERHEITBILD: usize = DACHEINBAUBILD + dacheinbaubild::NAMEN.len();
 /// BIM-25: Erstes Bild zum Flachdachgefälle.
 const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len();
-/// BIM-16: Erstes Bild der Erschließung. Danach folgt nur noch „Erststart“.
+/// BIM-16: Erstes Bild der Erschließung.
 const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
+/// BIM-20: Erstes Bild des Referenzwohnhauses. Danach folgt nur noch „Erststart“.
+const REFERENZBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -368,6 +371,7 @@ impl Plan {
         names.extend(dachsicherheitbild::NAMEN); // BIM-26
         names.extend(flachdachbild::NAMEN); // BIM-25
         names.extend(erschliessungsbild::NAMEN); // BIM-16
+        names.extend(referenzbild::NAMEN); // BIM-20
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -512,6 +516,7 @@ impl Plan {
                             || *n == DACHSICHERHEITBILD // BIM-26
                             || *n == FLACHDACHBILD // BIM-25
                             || *n == ERSCHLIESSUNGSBILD // BIM-16
+                            || *n == REFERENZBILD // BIM-20
                     })
                 {
                     r.index = first;
@@ -624,6 +629,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
                 n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
                 n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25
                 n if n >= DACHSICHERHEITBILD => dachsicherheitbild::screen(self, n - DACHSICHERHEITBILD), // BIM-26

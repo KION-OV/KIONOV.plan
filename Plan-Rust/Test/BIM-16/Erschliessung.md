@@ -79,6 +79,7 @@ Die Fensterprobe erzeugt sieben Bilder bei 1440 × 900: Übersicht, Rampe, Aufzu
 - **Rampe im selben Geschoss.** Sie zählt nicht als stufenlose Verbindung, die Wegsuche wertet ihre Höhe nicht aus.
 - **Übersicht.** Sie kennt Treppen aus dem Treppenwerkzeug, Rampen und Aufzüge. Treppen eines Baukörperentwurfs fehlen darin.
 - **IFC.** Aufzugtüren, Öffnungen in mehrschichtigen Decken und der Abzug in `IfcSpace` fehlen. Der Abgleich mit einem fremden IFC-Programm steht aus.
+- **Schnitt.** Liegt eine Schachtwand über einem Raumschild, verdeckt sie einen Teil der Fläche.
 - **DXF.** Rampen und Schächte fehlen in der Ausgabe.
 - **Treppe.** Läufe hinter der Schnittebene fehlen weiter. Der Schnitt zeichnet nur Geschnittenes. Eine Ansicht braucht zuerst die Verdeckung durch Wände und Decken dazwischen.
 - **Abnahme.** Fachliche Prüfung und Praxistest mit einem echten Projekt stehen aus.

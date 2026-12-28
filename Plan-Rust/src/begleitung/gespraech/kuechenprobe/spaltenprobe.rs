@@ -134,16 +134,19 @@ enum Case {
     Placement,
     Parts,
 }
+#[cfg(windows)]
 #[test]
 #[ignore = "Lokale Spracherkennung mit synthetischen Stimmen DE und IT"]
 fn schrank_einzel_audio() -> R<()> {
     row_audio(false)
 }
+#[cfg(windows)]
 #[test]
 #[ignore = "Lokale Spracherkennung mit synthetischen Stimmen DE und IT"]
 fn schrank_reihen_audio() -> R<()> {
     row_audio(true)
 }
+#[cfg(windows)]
 fn row_audio(copy: bool) -> R<()> {
     use std::time::Duration;
     let lines = if copy {

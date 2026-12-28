@@ -174,7 +174,7 @@ pub fn befunde(book: &Book) -> Vec<Befund> {
                     .filter(|d| {
                         !d.oeffnungen
                             .iter()
-                            .any(|o| o.name == name(h, *s) && o.kontur == soll)
+                            .any(|o| o.name == name(h, s) && o.kontur == soll)
                     })
                     .map(|d| d.id)
                     .collect(),

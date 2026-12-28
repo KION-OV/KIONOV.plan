@@ -647,14 +647,14 @@ mod tests {
         let wall = Item { kind: Kind::Wall, a: Pt::new(1.,2.), b: Pt::new(5.,2.),
             thick: 0.28, height: 3., ..Default::default() };
         let cuts = [[1.55,2.45,0.,2.1], [3.,3.5,0.,3.]];
-        let head = Contact::measure(&wall,&cuts,&plate,None,true).unwrap();
-        let foot = Contact::measure(&wall,&cuts,&plate,None,false).unwrap();
+        let head = Contact::measure(&wall,&cuts,&plate,&[],true).unwrap();
+        let foot = Contact::measure(&wall,&cuts,&plate,&[],false).unwrap();
         assert!((head.total - 0.98).abs() < 1e-8);
         assert!((foot.total - 0.728).abs() < 1e-8);
         assert_eq!(head.voids, vec![[0.75,0.875]]);
         assert_eq!(foot.voids.len(),2);
-        let hole = Some((Pt::new(1.25,2.02),Pt::new(1.75,2.12)));
-        let split = Contact::measure(&wall,&cuts,&plate,hole,true).unwrap();
+        let hole = [(Pt::new(1.25,2.02),Pt::new(1.75,2.12))];
+        let split = Contact::measure(&wall,&cuts,&plate,&hole,true).unwrap();
         assert!((split.area - 0.93).abs() < 1e-6);
         for [x,y] in split.faces.into_iter().flatten() {
             assert!((-0.00001..=1.00001).contains(&x) && (-0.00001..=1.00001).contains(&y));

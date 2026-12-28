@@ -220,7 +220,8 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         Auftrag::WaendeFuehren { .. } => v.unsicher.push("Betrifft alle Wände unter diesem Dach".into()),
     }
     let w = auftrag.wechsel(p)?;
-    let (alt, neu) = (eintraege(p, &p.book, d), eintraege(p, &w.book, d));
+    let danach = daecher(&w.book).iter().find(|x| x.id == d.id).unwrap_or(d);
+    let (alt, neu) = (eintraege(p, &p.book, d), eintraege(p, &w.book, danach));
     for (k, titel, wert) in &neu {
         let vorher = alt.iter().find(|x| x.0 == *k).map(|x| x.2.clone());
         if vorher.as_ref() != Some(wert) {
