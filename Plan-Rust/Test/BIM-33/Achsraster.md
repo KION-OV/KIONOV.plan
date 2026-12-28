@@ -150,7 +150,7 @@ Der eigene Export des Prüfgebäudes mit Teilraster muss beim Einlesen dieselben
 6. Rechtsklick auf Wand, Stütze oder Träger bindet das Bauteil an die nächsten Achsen oder löst es. Liegt darunter ein freies Fundament, steht es im selben Menü. Beim Arbeiten an Achsen zeigt ein gestrichelter Umriss die Fundamente.
 7. Ein Raster aus einer fremden IFC-Datei kommt über die IFC-Referenzen: Datei laden, verorten, Achsraster anhaken, übernehmen. Schiefwinklige und gebogene Achsen lehnt PLAN mit Begründung ab.
 
-Strg+Z nimmt jede Änderung in einem Schritt zurück.
+Strg+Z nimmt jede Änderung in einem Schritt zurück. Das Achsenwerkzeug bleibt dabei aktiv.
 
 ## Tests
 
@@ -187,7 +187,11 @@ Die Bruttowandfläche der Außenwände im Gebäude ergibt sich aus der Handrechn
 
 ## Prüfstand
 
-Stand 28. Dezember 2026: Raster, Bindung, Darstellung und IFC-Ausgabe übersetzen mit ihren Tests fehlerfrei. Das mitrückende Dach, Fundamente im Rechtsklick und das Einlesen von Achsrastern kamen danach hinzu und sind noch nicht übersetzt. Alle Tests sind geschrieben, aber noch nicht ausgeführt. Damit ist auch der Vergleich mit der Handrechnung noch offen. Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kein Sprachmodell.
+Stand 29. Dezember 2026: Im gemeinsamen Testlauf des Blocks (`f23d2bd`) übersetzt alles, und 23 der 24 Tests zu BIM-33 bestehen. Damit stimmen Geometrie, Mengen, Dach, IFC-Ausgabe und eingelesene Raster im Abnahmefall mit der Handrechnung überein.
+
+Der Test mit echten Maus- und Tastatureingaben schlug fehl. Strg+Z beendete das Achsenwerkzeug, ein danach getipptes Maß blieb ohne Wirkung. Jetzt bleibt das Werkzeug nach Rücknahme und Wiederholen aktiv. Diese Korrektur ist noch nicht übersetzt und nicht erneut geprüft.
+
+Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kein Sprachmodell.
 
 ## Offen
 

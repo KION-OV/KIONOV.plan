@@ -31,6 +31,13 @@ impl Plan {
         self.note(format!("Achsen · {}", self.achsen.modus.hinweis()), false);
     }
 
+    /// Nach Strg+Z und Strg+Y bleibt das Achsenwerkzeug in der Hand, damit
+    /// die nächste Achse ohne Umweg folgt.
+    pub(crate) fn achsen_fortsetzen(&mut self) {
+        self.tool = Tool::Pan;
+        self.achsen.aktiv = true;
+    }
+
     /// I bei aktivem Werkzeug: nächste Art.
     pub(crate) fn achsen_modus_weiter(&mut self) {
         let i = Modus::ALLE.iter().position(|m| *m == self.achsen.modus).unwrap_or(0);
