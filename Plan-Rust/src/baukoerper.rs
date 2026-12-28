@@ -23,6 +23,8 @@ pub(crate) mod gruendung;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod wandform;
 mod mehrlauf;
+// BIM-30 · Mehrere freie Platten in einem Schritt.
+pub(crate) mod plattenserie;
 mod treppenfenster;
 pub(crate) use mehrlauf::{Form, Turn};
 #[cfg(test)]

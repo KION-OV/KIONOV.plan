@@ -11,6 +11,7 @@ mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
 mod buerobild; // BIM-29
+mod mehrfamilienbild; // BIM-30
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -120,8 +121,10 @@ const REFERENZBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len()
 const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// BIM-28: Erstes Bild des Referenzhotels.
 const HOTELBILD: usize = UMBAUBILD + umbaubild::NAMEN.len();
-/// BIM-29: Erstes Bild des Referenzbüros. Danach folgt nur noch „Erststart“.
+/// BIM-29: Erstes Bild des Referenzbüros.
 const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
+/// BIM-30: Erstes Bild des Referenzmehrfamilienhauses. Danach folgt nur noch „Erststart“.
+const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -384,6 +387,7 @@ impl Plan {
         names.extend(umbaubild::NAMEN); // BIM-31
         names.extend(hotelbild::NAMEN); // BIM-28
         names.extend(buerobild::NAMEN); // BIM-29
+        names.extend(mehrfamilienbild::NAMEN); // BIM-30
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -466,6 +470,8 @@ impl Plan {
                         | "Hotel-3D-Dach"
                         | "Buero-Eingang-3D"
                         | "Buero-Dach-3D"
+                        | "MFH-3D-Suedseite" // BIM-30
+                        | "MFH-3D-Nordseite"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -539,6 +545,7 @@ impl Plan {
                             || *n == UMBAUBILD // BIM-31
                             || *n == HOTELBILD // BIM-28
                             || *n == BUEROBILD // BIM-29
+                            || *n == MEHRFAMILIENBILD // BIM-30
                     })
                 {
                     r.index = first;
@@ -651,6 +658,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
                 n if n >= BUEROBILD => buerobild::screen(self, n - BUEROBILD), // BIM-29
                 n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28
                 n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
