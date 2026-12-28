@@ -294,6 +294,7 @@ pub(crate) enum Action {
     Schmutzwasser, // SAN-04
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
+    Kennzahlen, // LIVE-01
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
@@ -717,6 +718,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "select",
         "Gewähltes Bauteil im Tragwerk öffnen"
+    ),
+    cmd!(
+        Action::Kennzahlen,
+        "Kennzahlen ein- oder ausblenden",
+        "",
+        "dim",
+        "Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen mitrechnen"
     ),
     cmd!(
         Action::Tragwerkslauf,
@@ -1422,6 +1430,7 @@ impl Plan {
                 self.tragwerk_oeffnen(); // STR-12
             }
             Action::TragwerkZeigen => self.tragwerk_zeigen(), // STR-12
+            Action::Kennzahlen => self.kennzahlen_umschalten(), // LIVE-01
             Action::Tragwerkslauf => {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);
