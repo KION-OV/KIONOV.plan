@@ -65,23 +65,20 @@ impl Schnitt {
 /// Grenzpunkt und Richtung zum Nachbarn.
 fn achse(l: &Lagebild) -> R<(XY, XY)> {
     // Steht das Haus über der Grenze, zeigt der Schnitt den Überstand.
+    // Bei gleichem Abstand zählt die Wandmitte vor der Ecke.
     let mut ueber: Option<(f64, XY, XY)> = None;
-    for (a, b) in l.hauskanten() {
-        for q in [[(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5], a] {
-            if l.auf_land(q) {
-                continue;
-            }
-            let naechste = l
-                .grenzen()
-                .map(|(c, d)| {
-                    let (x, t) = lot(q, c, d);
-                    (x, [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t])
-                })
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((x, g)) = naechste {
-                if x > 0.01 && ueber.is_none_or(|u| x > u.0 + 1e-6) {
-                    ueber = Some((x, q, g));
-                }
+    let mitten = l.hauskanten().map(|(a, b)| [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
+    for q in mitten.chain(l.hauskanten().map(|k| k.0)).filter(|&q| !l.auf_land(q)) {
+        let naechste = l
+            .grenzen()
+            .map(|(c, d)| {
+                let (x, t) = lot(q, c, d);
+                (x, [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t])
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((x, g)) = naechste {
+            if x > 0.01 && ueber.is_none_or(|u| x > u.0 + 1e-6) {
+                ueber = Some((x, q, g));
             }
         }
     }

@@ -180,7 +180,7 @@ fn aufstieg(teile: &[Dachteil], d: &Dachteil, a: Pt, u: Pt, innen: Pt, [von, bis
     for s in stationen {
         let fuss = a + u * s;
         let zuege: Vec<(f64, f64, &Dachteil)> =
-            eigene.iter().flat_map(|t| strecken(&t.ring, fuss, fuss + innen * 1000.).into_iter().map(|(x, y)| (x, y, *t))).collect();
+            eigene.iter().flat_map(|t| strecken(&t.ring, fuss, fuss + innen * 1000.).into_iter().map(move |(x, y)| (x, y, *t))).collect();
         let z0 = d.hoehe(fuss);
         let (mut ort, mut z) = (VERSATZ, d.hoehe(fuss + innen * VERSATZ));
         for _ in 0..=zuege.len() {

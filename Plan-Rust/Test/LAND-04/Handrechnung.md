@@ -28,6 +28,8 @@ Das Gelände ist eine schiefe Ebene, Höhe = 100,00 + 0,05 · Ost. Beide Häuser
 | Geschossflächenzahl | höchstens 0,14 |
 | Überfahrt laut alter Urkunde | Verlauf ungeklärt |
 
+Mit [LAND-14](../LAND-14/Handrechnung.md) sagt eine Regel auch etwas zu den Gebäudeecken. Die erfundene Regel sieht hier ausdrücklich keine Bögen vor. Die Sollwerte bleiben dadurch gleich.
+
 ## Sollwerte
 
 | Prüfung | Lage A | Lage B |

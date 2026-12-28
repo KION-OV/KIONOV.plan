@@ -47,8 +47,8 @@ Der KI-Agent trägt über **Baufenster und Auflagen** Auflagen ein und gibt Ausk
 ## Grenzen
 
 - Längen gelten im Gitter der Flurstücke. Gegenüber der Örtlichkeit sind das höchstens rund 0,4 mm je Meter.
-- Die Abstandsfläche ist ein Rechteck vor jeder geraden Wand, ohne Bögen an den Ecken. Dachanteile, Vorbauten, Erleichterungen an Straßen und schmale Seiten sind nicht berücksichtigt. Hat das Haus ein Dach, bleibt die Abstandsfläche deshalb offen, solange keine Abweichung feststeht.
-- Untergeschosse sind nicht geprüft. Bei freien Platten bleiben Wandhöhe und Geschossflächenzahl offen.
+- Vorbauten, Erleichterungen an Straßen und schmale Seiten sind bei der Abstandsfläche nicht berücksichtigt. Dachanteile, Eckbögen und Untergeschosse ergänzt [LAND-14](../LAND-14/Abstandsflaechen.md).
+- Bei freien Platten bleiben Wandhöhe und Geschossflächenzahl offen.
 - Der Höhenvergleich mit dem Nachbarn setzt voraus, dass Gelände und Nachbarebene dasselbe Höhensystem verwenden. Der Schnitt nennt das System des Nachbarn.
 - Das Ergebnis ist eine Vorprüfung und ersetzt keinen Nachweis im Verfahren.
 
