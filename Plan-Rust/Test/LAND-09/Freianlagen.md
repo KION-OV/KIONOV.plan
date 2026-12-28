@@ -4,7 +4,7 @@
 
 ## Stand der Prüfung
 
-Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests `garten_…` enthalten sie. Ausgeführt werden sie mit dem zusammengeführten LAND-Block. Bis dahin ist nur geprüft, ob Tests und App übersetzen. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests `garten_…` enthalten sie. Übersetzt und ausgeführt werden sie erst mit dem zusammengeführten LAND-Block. Bis dahin ist nichts davon geprüft. Am Bildschirm ist die Bedienung noch nicht abgenommen.
 
 ## Was die Aufgabe leistet
 
