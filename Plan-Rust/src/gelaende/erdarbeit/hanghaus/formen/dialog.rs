@@ -390,6 +390,7 @@ impl Editor {
                         date: String::new(),
                         layers: vec![(String::new(), 1.)],
                         water: None,
+                        mehr: Default::default(),
                     });
                 }
             }

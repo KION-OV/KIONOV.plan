@@ -535,8 +535,10 @@ fn erdbau_agent_und_hand_mit_gleicher_wirkung() {
     );
     assert!(v.unsicher.is_empty() && format!("{v:?}").contains("± 0,20 m"));
     p.open_terrain_tools();
-    let e = (BAUGRUND.ausfuehren)(&mut p, &bilanz.replace("bilanz", "boden"));
-    assert!(e.is_err());
+    // Eine offene Vorschau im Editor hat Vorrang.
+    let ort = json!({"vorgang": "boden_abfragen", "x": 5.0, "y": 5.0}).to_string();
+    let e = (BAUGRUND.vorschau)(&p, &ort).unwrap_err();
+    assert!(e.contains("schließen"), "{e}");
 }
 
 #[test]
