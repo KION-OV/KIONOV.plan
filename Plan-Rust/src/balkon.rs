@@ -34,7 +34,7 @@ pub(crate) use auftrag::Auftrag;
 pub(crate) use befund::befunde;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::{Editor, Einstieg};
-pub(crate) use koerper::{bauteil, Koerper, Teil};
+pub(crate) use koerper::{alle, bauteil, Koerper, Teil};
 pub(crate) use mengen::{lastzeilen, tabelle};
 
 type R<T> = Result<T, String>;

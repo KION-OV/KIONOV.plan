@@ -31,7 +31,6 @@ fn betonvolumen(a: &Aufbau, s: &[Stoffmenge]) -> Option<Option<f64>> {
 
 /// Alle Mengen je Bauteil. Stützen und Binder führt das Tragwerk mit eigenen
 /// Kennungen, sie kommen hier nicht noch einmal vor.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn positionen(book: &Book) -> Vec<Position> {
     let mut out = Vec::new();
     for h in book.hallenbau.hallen.values() {

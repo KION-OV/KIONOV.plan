@@ -5,6 +5,7 @@ use crate::{
     detail::{Book, Spec},
     kern::{Item, Kind},
     kosten,
+    tuer::Angabenart,
 };
 use std::collections::BTreeMap;
 
@@ -20,6 +21,8 @@ fn schichtart(stoff: &str) -> &'static str {
         "Randbohle" => "decke/randbohle",
         "Sturzbereich (Entwurf)" => "wand/sturz",
         "Ungeschichtet" => "wand/ungeschichtet",
+        "Trennwandglas" => "wand/glastrennwand",
+        "Trennwandprofil" => "wand/glasprofil",
         s if s.contains(" · ") => "wand/randdaemmung",
         _ => "wand/kern",
     }
@@ -29,6 +32,8 @@ fn baustoff(stoff: &str) -> &str {
     match stoff {
         "Plattenrand" | "Dachrand" => "Stahlbeton",
         "Deckenrandputz" | "Dachrandputz" => "Außenputz",
+        "Trennwandglas" => "Glas",
+        "Trennwandprofil" => "Pfosten und Riegel",
         s => s.rsplit(" · ").next().unwrap_or(s),
     }
 }
@@ -37,7 +42,7 @@ fn baustoff(stoff: &str) -> &str {
 fn aussenwand(book: &Book, w: &Item) -> bool {
     let mm = (w.thick * 1000.) as f32;
     let s = book.walls.get(&w.id).cloned().unwrap_or_else(|| Spec::for_wall(mm));
-    (s.total() - mm).abs() < 0.05 && s.insulation > 0.
+    book.glaswaende.zu(w.id).is_none() && (s.total() - mm).abs() < 0.05 && s.insulation > 0.
 }
 
 pub(super) fn schichten(u: &Umgebung) -> Vec<Posten> {
@@ -47,8 +52,11 @@ pub(super) fn schichten(u: &Umgebung) -> Vec<Posten> {
         loecher.entry(v.host).or_default().push((v.id, v.a.dist(v.b) * v.height));
     }
     let mut gesehen = BTreeMap::new();
+    // BIM-40: Die gemeinsame Haustrennwand zählt nur beim ersten Haus.
+    let fremd = crate::hausgruppe::fremde_waende(u.doc, u.book);
     crate::schichten::mengen(plan, u.book)
         .into_iter()
+        .filter(|m| !fremd.contains(&m.wall))
         .map(|m| {
             let schluessel = kosten::schichtschluessel(u.book, &m, &mut gesehen);
             let oeffnungen =
@@ -79,6 +87,13 @@ pub(super) fn schichten(u: &Umgebung) -> Vec<Posten> {
                 oeffnungen,
                 tiefe: m.mm / 1000.,
             });
+            if art == "wand/glasprofil" {
+                // BIM-39: Profile kosten nach Länge.
+                let w = plan.items.iter().find(|w| w.id == m.wall);
+                if let Some(q) = w.and_then(|w| crate::glaswand::raster(plan, u.book, w)).map(|r| r.mengen()) {
+                    p = p.auch(q.pfosten + q.riegel, Meter);
+                }
+            }
             p
         })
         .collect()
@@ -88,10 +103,19 @@ pub(super) fn schichten(u: &Umgebung) -> Vec<Posten> {
 pub(super) fn objekte(u: &Umgebung) -> Vec<Posten> {
     let plan = u.plan();
     let mut out = Vec::new();
-    for v in &plan.items {
+    let fremd = crate::hausgruppe::fremde_waende(u.doc, u.book);
+    for v in plan.items.iter().filter(|v| !(v.kind.is_opening() && fremd.contains(&v.host))) {
         let wand = || plan.items.iter().find(|w| w.id == v.host);
+        let bauart = u.book.oeffnungen.zu(v.id);
+        // Diese Türen haben andere Preise als eine übliche Innentür.
+        let schutz = bauart.and_then(|a| {
+            let schutz = [Angabenart::Feuerschutz, Angabenart::Rauchschutz];
+            schutz.iter().find_map(|art| a.tuer.angaben.get(art))
+        });
         let (art, name) = match v.kind {
             Kind::Window => ("oeffnung/fenster", "Fenster"),
+            Kind::Door if schutz.is_some() => ("oeffnung/schutztuer", "Tür mit Feuer- oder Rauchschutz"),
+            Kind::Door if bauart.is_some_and(crate::tuer::glasblatt) => ("oeffnung/glastuer", "Glastür"),
             Kind::Door if wand().is_some_and(|w| aussenwand(u.book, w)) => ("oeffnung/aussentuer", "Außentür"),
             Kind::Door => ("oeffnung/innentuer", "Innentür"),
             Kind::Light => ("technik/leuchte", "Leuchte"),
@@ -112,9 +136,12 @@ pub(super) fn objekte(u: &Umgebung) -> Vec<Posten> {
                 tiefe: 0.,
             });
             p = p.auch(b * h, Quadratmeter);
-            if let Some(a) = u.book.oeffnungen.zu(v.id) {
-                p.baustoff =
-                    Some(crate::oeffnung::vorlage(&a.vorlage).map_or_else(|| a.vorlage.clone(), |x| x.titel.into()));
+            if let Some(a) = bauart {
+                let mut titel = crate::oeffnung::vorlage(&a.vorlage).map_or_else(|| a.vorlage.clone(), |x| x.titel.into());
+                if let Some(s) = schutz {
+                    titel.push_str(&format!(" · {}", s.wert));
+                }
+                p.baustoff = Some(titel);
                 if let Some(s) = a.verschattung {
                     out.push(
                         Posten::neu(

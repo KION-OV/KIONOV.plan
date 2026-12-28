@@ -302,6 +302,12 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             kodex("Schalung am Plattenrand", "02.04.71.01.A", Quadratmeter, Meter, mm / 1000.),
             bewehrung(),
         ],
+        // Bis 30 cm Dicke wie eine Geschossdecke, nach der Fläche geschalt.
+        "balkon/platte" if mm <= 300.5 => vec![
+            beton(false),
+            kodex("Schalung der Balkonplatte", "02.04.73.01.A", Quadratmeter, Quadratmeter, 1.),
+            bewehrung(),
+        ],
         "gruendung/streifenfundament" | "gruendung/einzelfundament" => vec![beton(true), bewehrung()],
         "decke/platte" | "dach/platte" | "dach/tragschicht" if stoff == "Stahlbeton" => {
             let mut l = vec![beton(false)];
@@ -407,7 +413,7 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             kodex("Schalung der Treppe mit Stufen", "02.04.73.03.A", Meter, Meter, 1.),
             bewehrung(),
         ],
-        "treppe/gelaender" | "rampe/gelaender" => eins("Stahlgeländer", "03.03.02.01.A", Meter),
+        "treppe/gelaender" | "rampe/gelaender" | "balkon/gelaender" => eins("Stahlgeländer", "03.03.02.01.A", Meter),
         "rampe/handlauf" => eins("Handlauf aus Stahl", "03.03.01.01.A", Meter),
         "tragwerk/stuetze" | "tragwerk/traeger" if stoff == "Stahl" => {
             eins("Stahlbau aus Walzprofilen", "03.01.01.01.N", Kilogramm)

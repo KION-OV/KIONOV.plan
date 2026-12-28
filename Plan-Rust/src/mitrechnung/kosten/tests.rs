@@ -399,6 +399,10 @@ fn vorschlag_nur_bei_passender_position() {
     let boden = Posten::neu("x", 0, "boden/estrich", "", (10., Quadratmeter)).dick(0.06);
     // 10 m² × 20 EUR + 10 m² × 1 cm × 3 EUR.
     assert_eq!(berechnen(vec![boden], &Costs::default(), Some(&k), None).netto, 23_000);
+    // Glastür und Schutztür kosten anders als eine übliche Innentür.
+    for art in ["oeffnung/glastuer", "oeffnung/schutztuer"] {
+        assert!(vorschlag(&Posten::neu("x", 0, art, "", (1., Stueck)), false).is_none());
+    }
     // Eine Wand aus Beton wird auf zwei Seiten geschalt.
     let beton = liste(p("wand/kern", "Stahlbeton", 200.));
     assert_eq!(beton.iter().map(|a| a.faktor).collect::<Vec<_>>(), [Some(1.), Some(2.), None]);

@@ -598,3 +598,20 @@ fn fachauftrag_dachform() {
         assert!(v.aenderungen.iter().all(|z| z.vorher.is_none()), "{v:?}");
     }
 }
+
+/// KOS-02: Was die Baukosten vom Zeltdach und vom Sheddach übernehmen. Die
+/// Sparren selbst stecken in der Sparrenschicht des Dachtyps.
+#[test]
+fn baukosten_zaehlen_gratsparren_und_shedglas() {
+    let summe = |p: &Plan, art: &str| -> f64 {
+        let l = crate::mitrechnung::mengenliste::Speicher::default().liste(&p.doc, &p.book, &Default::default()).unwrap();
+        l.iter().filter(|p| p.art == art).map(|p| p.menge).sum()
+    };
+    let mut p = projekt(form(Form::Zelt, grad(0.75), Formmasse::default()));
+    let dach = erstes(&p).id.clone();
+    p.dach_setzen(Aenderung::Sparren { dach, abstand: Some(1.) }).unwrap();
+    near(summe(&p, "dach/sparrenholz"), 28.284_271, 1e-4);
+    near(summe(&p, "dach/sparren"), 96.647_616, 1e-3);
+    let p = projekt(sheds());
+    near(summe(&p, "dach/shedverglasung"), 13.272_752, 1e-4);
+}

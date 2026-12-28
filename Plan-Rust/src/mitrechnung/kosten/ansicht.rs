@@ -45,6 +45,8 @@ pub(crate) struct Uebersicht {
     katalog: Option<Arc<Katalog>>,
     /// Was am Preisverzeichnis zu tun ist.
     hinweis: Option<String>,
+    /// Bei mehreren Häusern: welches gerechnet ist.
+    haus: Option<String>,
     posten: Vec<Posten>,
     typen: BTreeSet<String>,
     bgf: Option<f64>,
@@ -65,6 +67,7 @@ impl Uebersicht {
         Self {
             typen: posten.iter().map(typ).collect(),
             bgf: mengenliste::bruttogrundflaeche(doc, book),
+            haus: super::nur_dieses_haus(book),
             posten,
             ..Default::default()
         }
@@ -218,6 +221,9 @@ impl Uebersicht {
                 ui.label(txt(format!("Preise: {q}"))).on_hover_text(k.kopf.quellenangabe());
             }
         });
+        if let Some(t) = &self.haus {
+            ui.label(txt(t));
+        }
         if let Some(t) = &self.hinweis {
             ui.label(txt(t).color(RED));
         }

@@ -92,6 +92,7 @@ fn auszug(p: &Plan) -> R<Value> {
         "mehrwertsteuer_prozent": p.book.costs.gebaeude.mwst,
         "bestand_oder_neubau_offen": g.ungeklaert,
         "preisverzeichnis": g.quelle,
+        "umfang": super::nur_dieses_haus(&p.book),
         "bauteile": liste(eintraege, 3300),
     }))
 }

@@ -154,7 +154,8 @@ pub(super) fn dachplatte(u: &Umgebung) -> Vec<Posten> {
         "Dachplatte",
         (0., Kubikmeter),
     );
-    vec![betonplatte(p, &h.roof.outline, h.roof.slab, platte::flaeche(&h.roof.outline), 0.)]
+    let abzug = crate::dacheinbau::platte::abzug(u.book); // BIM-24
+    vec![betonplatte(p, &h.roof.outline, h.roof.slab, platte::flaeche(&h.roof.outline), abzug)]
 }
 
 /// BIM-12 · Eigene Decken mit Schichtfolge.

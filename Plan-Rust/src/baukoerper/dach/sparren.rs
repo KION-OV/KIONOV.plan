@@ -154,22 +154,22 @@ pub(super) fn zeichnen(p: &Painter, b: &Book, d: &Dach, f: &[Flaeche], map: impl
 }
 
 /// Eine Mengenzeile mit dauerhafter Kennung.
-struct Zeile {
-    id: String,
+pub(crate) struct Zeile {
+    pub id: String,
     /// Deutsch, Italienisch, Englisch, Französisch.
-    bauteil: [&'static str; 4],
-    baustoff: [&'static str; 4],
-    stueck: usize,
-    laenge: f64,
-    flaeche: Option<f64>,
-    offen: [&'static str; 4],
+    pub bauteil: [&'static str; 4],
+    pub baustoff: [&'static str; 4],
+    pub stueck: usize,
+    pub laenge: f64,
+    pub flaeche: Option<f64>,
+    pub offen: [&'static str; 4],
 }
 const HOLZ: [&str; 4] = ["Holz", "legno", "timber", "bois"];
 const GLAS: [&str; 4] = ["Glas", "vetro", "glass", "verre"];
 const QUERSCHNITT: [&str; 4] = ["Querschnitt", "sezione", "cross-section", "section"];
 const AUFBAU: [&str; 4] = ["Aufbau, U-Wert", "stratigrafia, valore U", "build-up, U-value", "composition, valeur U"];
 
-fn zeilen(b: &Book, d: &Dach) -> Vec<Zeile> {
+pub(crate) fn zeilen(b: &Book, d: &Dach) -> Vec<Zeile> {
     let mut out: Vec<Zeile> = d
         .glasbaender()
         .into_iter()

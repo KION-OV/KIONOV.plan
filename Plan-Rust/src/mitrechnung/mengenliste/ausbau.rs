@@ -28,6 +28,7 @@ fn schichtart(art: Art, stoff: Stoff) -> &'static str {
         (Art::Decke, Stoff::Putz) => "ausbau/deckenputz",
         (Art::Decke, Stoff::Daemmung) => "ausbau/daemmung",
         (Art::Decke, _) => "ausbau/deckenbekleidung",
+        (Art::Sockel, _) => "ausbau/sockelleiste",
     }
 }
 
@@ -47,6 +48,15 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
                 continue;
             }
         };
+        // BIM-41: Revisionsöffnungen kommen zur Fläche dazu.
+        if !l.luken.is_empty() {
+            let flaeche: f64 = l.luken.iter().map(|k| k.mass[0] * k.mass[1]).sum();
+            let name = format!("{} · Revisionsöffnungen", a.name());
+            out.push(
+                Posten::neu(&kennung, u.ix, "ausbau/revision", name, (l.luken.len() as f64, Stueck))
+                    .auch(flaeche, Quadratmeter),
+            );
+        }
         for t in l.teile.iter().filter(|t| !t.stoff.hohl()) {
             let laibung: f64 = l
                 .laibungen
@@ -55,6 +65,17 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
                 .map(|x| x.flaeche)
                 .sum();
             let flaeche = schichtflaeche(&l, t);
+            if l.art == Art::Sockel {
+                let name = format!("{} · {}", a.name(), t.name);
+                out.push(
+                    Posten::neu(&kennung, u.ix, schichtart(l.art, t.stoff), name, (l.laenge, Meter))
+                        .aus(&t.name)
+                        .dick(t.dicke)
+                        .auch(flaeche, Quadratmeter)
+                        .weil(format!("Umfang {} m ohne Türen", zahl(l.umfang, 3))),
+                );
+                continue;
+            }
             let weg = if laibung > 1e-9 {
                 format!("{} m² Ansicht + {} m² Laibungen", zahl(flaeche, 3), zahl(laibung, 3))
             } else {

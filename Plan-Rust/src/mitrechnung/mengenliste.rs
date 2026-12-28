@@ -6,10 +6,13 @@
 //! für alle Quellen gleich zu.
 
 mod abdruck;
+mod anbau;
 mod ausbau;
 mod dach;
 mod platten;
 mod technik;
+#[cfg(test)]
+mod tests;
 mod tragwerk;
 mod waende;
 
@@ -234,6 +237,8 @@ static QUELLEN: &[Quelle] = &[
     quelle(Umfang::Projekt, false, dach::gefaelledaemmung),
     quelle(Umfang::Projekt, false, dach::begruenung),
     quelle(Umfang::Projekt, false, dach::einbauten),
+    quelle(Umfang::Projekt, false, dach::sparrenlage),
+    quelle(Umfang::Projekt, false, dach::traufholz),
     quelle(Umfang::Alles, false, dach::raender),
     quelle(Umfang::Alles, false, dach::sicherheit),
     quelle(Umfang::Projekt, false, tragwerk::staebe),
@@ -245,6 +250,9 @@ static QUELLEN: &[Quelle] = &[
     quelle(Umfang::Alles, false, technik::netz),
     quelle(Umfang::Projekt, false, technik::solar),
     quelle(Umfang::Projekt, false, technik::erdbau),
+    quelle(Umfang::Alles, false, anbau::balkone),
+    quelle(Umfang::Alles, false, anbau::vorbauten),
+    quelle(Umfang::Projekt, false, anbau::hallen),
 ];
 
 /// Ergebnisse des letzten Laufs. Unveränderte Teile gelten weiter.
@@ -321,21 +329,11 @@ pub(crate) fn liste(m: &Modellstand) -> Vec<Posten> {
     Speicher::default().liste(&m.doc, &m.book, &Abbruch::default()).unwrap_or_default()
 }
 
-/// Bruttogrundfläche aller Geschosse in der Außenwandflucht, ohne Lufträume.
-/// `None`, solange ein Geschoss keinen geschlossenen Außenumriss hat.
+/// Bruttogrundfläche aller Geschosse aus den Einheiten und Flächen (BIM-34),
+/// damit überall dieselbe Zahl steht. `None`, solange ein Geschoss keinen
+/// geschlossenen Außenumriss hat.
 pub(crate) fn bruttogrundflaeche(doc: &Doc, book: &Book) -> Option<f64> {
-    let geschosse = book.house.as_ref().map_or(1, |h| h.levels.len());
-    (0..geschosse)
-        .map(|ix| {
-            let umriss = crate::baukoerper::dach::aus_waenden(Umgebung { doc, book, ix }.plan()).ok()?;
-            let luft = match &book.house {
-                Some(_) => crate::teilgeschoss::platte::abzug(book, ix, &umriss),
-                None => 0.,
-            };
-            Some(crate::platte::flaeche(&umriss) - luft)
-        })
-        .sum::<Option<f64>>()
-        .filter(|f| *f > 1e-6)
+    crate::einheiten::rechnen(doc, book).gebaeude().bgf.filter(|f| *f > 1e-6)
 }
 
 /// Zahl in deutscher Schreibweise für Rechenwege.
