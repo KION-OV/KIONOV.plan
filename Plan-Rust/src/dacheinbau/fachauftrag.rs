@@ -86,6 +86,9 @@ fn auszug(p: &Plan) -> R<Value> {
             }
             o.remove("flaeche");
             o.insert("gueltig".into(), json!(s.gueltig()));
+            if s.gefuehrt {
+                o.insert("folgt".into(), "Schornstein, hier nicht änderbar".into());
+            }
         }
         v
     });

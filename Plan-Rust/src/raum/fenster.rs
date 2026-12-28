@@ -139,6 +139,8 @@ impl Source {
             hallenbau: b.hallenbau.clone(), // BIM-42
             balkone: b.balkone.clone(), // BIM-32
             aussenleitungen: b.aussenleitungen.clone(), // LAND-10
+            keller: b.keller.clone(), // BIM-37
+            schornsteine: b.schornsteine.clone(), // BIM-37
             ..Book::default()
         };
         Self {
@@ -204,6 +206,8 @@ impl Source {
             && self.book.hallenbau == p.book.hallenbau // BIM-42
             && self.book.balkone == p.book.balkone // BIM-32
             && self.book.aussenleitungen == p.book.aussenleitungen // LAND-10
+            && self.book.keller == p.book.keller // BIM-37
+            && self.book.schornsteine == p.book.schornsteine // BIM-37
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

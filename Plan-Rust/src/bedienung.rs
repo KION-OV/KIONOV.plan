@@ -203,6 +203,8 @@ impl Plan {
             || self.halle.open // BIM-42
             || self.balkone.open // BIM-32
             || self.aussenleitungen.open // LAND-10
+            || self.keller.open // BIM-37
+            || self.schornstein.open // BIM-37
             || self.costs.open
             || self.richtpreise.open // KOS-01
             || self.site.open
@@ -702,6 +704,8 @@ impl Plan {
         self.halle_ui(c); // BIM-42
         self.balkone_ui(c); // BIM-32
         self.aussenleitungen_ui(c); // LAND-10
+        crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
+        crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
         if self.costs.open {
             self.costs_ui(c)
         }

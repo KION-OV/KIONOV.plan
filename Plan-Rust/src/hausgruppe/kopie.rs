@@ -69,6 +69,8 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             dachsicherheit => "Dachsicherheit",
             flachdach => "Flachdachgefälle",
             erschliessung => "Rampen, Schächte und Aufzüge",
+            keller => "Kellerabdichtung",
+            schornsteine => "Schornsteine und Feuerstätten",
             brandschutz => "Brandabschnitte",
             barrierefrei => "Bewegungsflächen",
             glaswaende => "Glastrennwände",
@@ -178,6 +180,9 @@ fn hindernisse(doc: &Doc, book: &Book) -> R<()> {
     }
     if !book.erschliessung.is_empty() {
         return Err("Rampen, Schächte und Aufzüge lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren.".into());
+    }
+    if !book.schornsteine.is_empty() {
+        return Err("Schornsteine und Feuerstätten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());
     }
     if !book.dacheinbauten.is_empty() {
         return Err("Dachfenster und andere Dacheinbauten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder die Einbauten vorher entfernen und danach neu setzen.".into());

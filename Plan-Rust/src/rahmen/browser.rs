@@ -223,6 +223,14 @@ impl Plan {
             if zeile(ui, "Leitungen & Hausanschlüsse …", "", self.aussenleitungen.open, false) && frei {
                 self.run_entry_action(Action::Aussenleitungen);
             }
+            // BIM-37
+            if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {
+                self.run_entry_action(Action::Keller);
+            }
+            // BIM-37
+            if zeile(ui, "Schornstein …", "", self.schornstein.open, false) && frei {
+                self.run_entry_action(Action::Schornstein);
+            }
         }
     }
 }
