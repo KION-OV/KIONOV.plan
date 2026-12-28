@@ -1032,7 +1032,11 @@ impl Plan {
                 .filter(|id| self.perspective && delta.as_ref().is_some_and(|q| q.after.id == *id));
             self.view.renderer.changed(delta);
             self.bau.inputs = None;
+            let achsen = self.achsen_aktiv();
             self.tool(Tool::Select);
+            if achsen {
+                self.achsen_fortsetzen(); // BIM-33
+            }
             self.perspective = orbit;
             self.out.open = output;
             self.tech.open = tech;

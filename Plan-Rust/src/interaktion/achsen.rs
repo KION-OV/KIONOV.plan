@@ -49,6 +49,7 @@ fn raster_setzen_achse_ziehen_tippen_und_stuetze_am_achskreuz() {
     assert_eq!(ui.plan.center, mitte, "Das Blatt bleibt beim Ziehen einer Achse stehen");
     ui.key(Key::Z, true);
     nah(ui.achsen_lage("3"), 12.);
+    assert!(ui.plan.achsen_aktiv(), "Nach der Rücknahme geht es mit Achsen weiter");
 
     // Anklicken, Maß tippen, Enter. Minus verschiebt nach links.
     ui.click(14., 4.5);
