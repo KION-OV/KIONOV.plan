@@ -800,7 +800,8 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     let by_id = Elements::new(doc);
     let first = p.parts.iter().find_map(|q| by_id.get(&q.wall));
     let extra = book.volumes.sections(book, p.a, p.b);
-    if p.len <= 0.0001 || (first.is_none() && p.rooms.is_empty() && extra.is_empty()) {
+    let hallen = crate::halle::schnitt(book, p.a, p.b); // BIM-42
+    if p.len <= 0.0001 || (first.is_none() && p.rooms.is_empty() && extra.is_empty() && hallen.is_empty()) {
         b.text(
             500.,
             249.,
@@ -854,6 +855,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
         bottom = bottom.min(s.underside(s.z0.min(s.z1)));
         upper = upper.max(s.z0.max(s.z1));
         marks.extend([s.x0, s.x1]);
+    }
+    for (q, _) in &hallen {
+        marks.extend([q[0][0], q[1][0]]);
+        upper = upper.max(q[2][1]);
     }
     let lo = marks.iter().copied().fold(p.len, f64::min);
     let hi = marks.iter().copied().fold(0., f64::max);
@@ -972,6 +977,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     // CAD-13: geschnittene Stützen und Träger.
     for (q, farbe) in crate::stuetze::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 1.2);
+    }
+    // BIM-42: geschnittene Wand- und Dachplatten.
+    for (q, farbe) in &hallen {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), *farbe, INK, 0.7);
     }
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
@@ -1656,6 +1665,10 @@ fn stack(
     if let Some((a, c, ..)) = dachrand_grenzen {
         extents(a, c);
     }
+    let hallen = crate::halle::schnitt(book, p.a, p.b); // BIM-42
+    for (q, _) in &hallen {
+        extents(q[0][0], q[1][0]);
+    }
     if !lo.is_finite() || hi <= lo || p.len <= 0.0001 {
         b.text(
             500.,
@@ -1702,6 +1715,7 @@ fn stack(
     let (grube, kopf) = crate::erschliessung::spanne(&erschliessung).unwrap_or((lower, peak));
     let grube_unten = grube < lower;
     (lower, peak) = (lower.min(grube), peak.max(kopf));
+    peak = crate::erschliessung::spanne(&hallen).map_or(peak, |(_, oben)| peak.max(oben)); // BIM-42
     // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
     // an First und Platte.
     let sohle = lower;
@@ -1989,6 +2003,10 @@ fn stack(
     for (q, farbe) in einbauten.iter().chain(&vorbauten) {
         let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
         b.poly(&q, *farbe, INK, 0.7);
+    }
+    // BIM-42: geschnittene Wand- und Dachplatten.
+    for (q, farbe) in &hallen {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.7);
     }
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in &erschliessung {

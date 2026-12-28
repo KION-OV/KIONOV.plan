@@ -130,9 +130,9 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 52 | 30 | 52 | 15 |
+| IFC4 | Schreiben | 52 | 31 | 51 | 15 |
 | IFC4 | Lesen | 60 | 41 | 33 | 15 |
-| IFC4.3 | Schreiben | 53 | 30 | 63 | 3 |
+| IFC4.3 | Schreiben | 53 | 31 | 62 | 3 |
 | IFC4.3 | Lesen | 62 | 49 | 35 | 3 |
 
 <!-- Ende Summen -->
@@ -155,6 +155,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Holzbalkendecken | teilweise | teilweise | Balken und Beplankung werden als eine Platte geschrieben |
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
+| Hallen und Tiefgaragen | teilweise | teilweise | Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | teilweise | teilweise | Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -190,7 +191,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCSITE | teilweise | teilweise | teilweise | teilweise | Breite, Länge und Höhe werden beim Lesen angezeigt, aber nicht geschrieben; Gelände fehlt |
 | IFCBUILDING | teilweise | teilweise | teilweise | teilweise | Adresse und Höhenbezug des Gebäudes fehlen |
 | IFCBUILDINGSTOREY | vollständig | vollständig | vollständig | vollständig | Höhe als Elevation und Platzierung |
-| IFCSPACE | vollständig | vollständig | vollständig | vollständig | Nur innenliegende Räume; Raumgrenzen siehe IFCRELSPACEBOUNDARY |
+| IFCSPACE | vollständig | vollständig | vollständig | vollständig | Innenliegende Räume, Stellplätze und Fahrgassen; Raumgrenzen siehe IFCRELSPACEBOUNDARY |
 | IFCSPATIALZONE | nicht | teilweise | nicht | teilweise | Nur in der Raumstruktur gelistet |
 | IFCZONE | teilweise | nicht | teilweise | nicht | Nutzungseinheit mit ihren Räumen und Flächen; Freiflächen als Summe, Rechenregel als Name |
 | IFCFACILITY | nicht im Schema | nicht im Schema | nicht | teilweise | Nur in der Raumstruktur gelistet |
@@ -223,7 +224,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCFURNITURE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCCURTAINWALL | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCMEMBER | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCPLATE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
+| IFCPLATE | teilweise | teilweise | teilweise | teilweise | Bekleidung einer Halle, je Platte ein Bauteil; Profilform und Schichten fehlen |
 | IFCPILE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCRAMP | teilweise | teilweise | teilweise | teilweise | Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen |
 | IFCRAMPFLIGHT | teilweise | teilweise | teilweise | teilweise | Trianguliert, je Lauf ein Bauteil |

@@ -132,6 +132,8 @@ mod einheiten; // BIM-34
 mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
 mod raumtypen; // BIM-35
+mod halle; // BIM-42
+mod stellplatz; // BIM-42
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

@@ -390,6 +390,7 @@ impl Plan {
         } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.dachrand.open || self.raumtypen.open {
             "entwurf" // BIM-23, BIM-24, BIM-38, BIM-25, BIM-16, BIM-13, BIM-35
         } else if self.gruendach.open || self.dacheinbau.open || self.flachdach.open || self.erschliessung.open || self.dachrand.open {
+        } else if self.gruendach.open || self.dacheinbau.open || self.flachdach.open || self.erschliessung.open || self.halle.open || self.dachrand.open {
             "entwurf" // BIM-23, BIM-24, BIM-25, BIM-16, BIM-13
         } else if self.hausgruppe.open {
             "entwurf" // BIM-40

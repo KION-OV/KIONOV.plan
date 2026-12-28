@@ -598,6 +598,9 @@ pub struct Book {
     /// BIM-35: Raum- und Geschosstypen mit ihren Vorkommen.
     #[serde(default, skip_serializing_if = "crate::raumtypen::Raumtypen::is_empty")]
     pub(crate) raumtypen: crate::raumtypen::Raumtypen,
+    /// BIM-42: Hallen und Tiefgaragen.
+    #[serde(default, skip_serializing_if = "crate::halle::Hallenbau::is_empty")]
+    pub(crate) hallenbau: crate::halle::Hallenbau,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -883,6 +886,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.erschliessung.pruefe(&book.teilebenen, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-16
     book.achsen.pruefe()?; // BIM-33
     book.raumtypen.pruefe()?; // BIM-35
+    book.hallenbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-42
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.glaswaende.pruefe(doc, book)?; // BIM-39

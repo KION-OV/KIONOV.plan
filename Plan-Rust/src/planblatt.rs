@@ -1007,7 +1007,9 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
         mm: 1000. / m.scale as f32,
     };
     let mut d = Drawing::default();
+    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
+    blocked.extend(hallen);
     for wall in crate::schichten::modell(model, book).values() {
         use crate::schichten::Lage;
         for t in wall.teile.iter().filter(|t| t.im_plan) {
@@ -1071,7 +1073,9 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
             d.path(poly, SUB, 0.2);
         }
     }
+    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
+    blocked.extend(hallen);
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
     crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38

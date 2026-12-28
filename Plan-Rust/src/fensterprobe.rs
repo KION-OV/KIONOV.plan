@@ -19,6 +19,7 @@ pub(crate) mod raumtypbild; // BIM-35
 mod einheitenbild; // BIM-34
 mod dachformbild; // BIM-36
 mod vorbaubild; // BIM-38
+pub(crate) mod hallenbild; // BIM-42
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -155,6 +156,7 @@ const TUERBILD: usize = VORBAUBILD + vorbaubild::NAMEN.len();
 const AUSBAUBILD: usize = TUERBILD + tuerbild::NAMEN.len();
 /// BIM-40: Erstes Bild der Reihe aus drei Häusern.
 const HAUSGRUPPENBILD: usize = AUSBAUBILD + ausbaubild::NAMEN.len();
+const HALLENBILD: usize = HAUSGRUPPENBILD + hausgruppebild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -428,6 +430,7 @@ impl Plan {
         names.extend(tuerbild::NAMEN); // BIM-39
         names.extend(ausbaubild::NAMEN); // BIM-41
         names.extend(hausgruppebild::NAMEN); // BIM-40
+        names.extend(hallenbild::NAMEN); // BIM-42
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -499,6 +502,7 @@ impl Plan {
                         | "Solar-Satteldach-3D"
                         | "Erschliessung-3D"
                         | "Achsraster-3D" // BIM-33
+                        | "Halle-3D"
                         | "Solar-Flachdach-3D"
                         | "Dacheinbau-Satteldach-3D"
                         | "Dacheinbau-Flachdach-3D"
@@ -600,6 +604,7 @@ impl Plan {
                             || *n == TUERBILD // BIM-39
                             || *n == AUSBAUBILD // BIM-41
                             || *n == HAUSGRUPPENBILD // BIM-40
+                            || *n == HALLENBILD // BIM-42
                     })
                 {
                     r.index = first;
@@ -712,6 +717,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= HALLENBILD => hallenbild::screen(self, n - HALLENBILD), // BIM-42
                 n if n >= HAUSGRUPPENBILD => hausgruppebild::screen(self, n - HAUSGRUPPENBILD), // BIM-40
                 n if n >= AUSBAUBILD => ausbaubild::screen(self, n - AUSBAUBILD), // BIM-41
                 n if n >= TUERBILD => tuerbild::screen(self, n - TUERBILD), // BIM-39

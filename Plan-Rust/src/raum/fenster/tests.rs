@@ -340,6 +340,7 @@ fn ausgestattet() -> Plan {
     crate::fensterprobe::achsenbild::teilraster().ausfuehren(&mut p).unwrap(); // BIM-33
     crate::glaswand::tests::trennwand(&mut p); // BIM-39
     crate::hausgruppe::tests::nachbar(&mut p); // BIM-40
+    crate::halle::tests::halle_setzen(&mut p); // BIM-42
     p.bau.cap = true;
     p
 }
@@ -468,6 +469,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("flachdach", |b| b.flachdach = Default::default()), // BIM-25
         ("erschliessung", |b| b.erschliessung = Default::default()), // BIM-16
         ("achsen", |b| b.achsen = Default::default()), // BIM-33
+        ("hallenbau", |b| b.hallenbau = Default::default()), // BIM-42
         ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
         ("glaswaende", |b| b.glaswaende = Default::default()), // BIM-39
         ("hausgruppe", |b| b.hausgruppe = Default::default()), // BIM-40

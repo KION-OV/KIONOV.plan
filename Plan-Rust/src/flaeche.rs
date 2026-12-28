@@ -798,6 +798,8 @@ impl Plan {
                 }
             }
             plate.extend(self.achsen_umfang()); // BIM-33
+            // BIM-42: Eine Halle steht auch ohne Wände im Ausschnitt.
+            plate.extend(crate::halle::rechtecke(&self.book, self.book.index()).into_iter().flat_map(|(a, b)| [a, b]));
             let (center, w, h) = bounds(&extent, &plate);
             self.center = center;
             self.scale = ((r.width() - 110.) / w)
@@ -1017,6 +1019,7 @@ impl Plan {
             .map(|v| &v.doc)
             .or_else(|| self.drag.as_ref().and_then(|d| d.trial.as_ref().ok()))
             .unwrap_or(self.current());
+        self.halle_zeichnen(&p, o, scale); // BIM-42, unter Wänden und Stützen
         let zahlen = planbild::draw_layers(
             &p,
             doc,
@@ -1114,6 +1117,10 @@ impl Plan {
                     }
                     // BIM-16: Rampen und Schächte behalten ihren Platz.
                     for (a, b) in crate::erschliessung::rechtecke(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
+                    // BIM-42: Stellplatzreihen.
+                    for (a, b) in crate::halle::belegt(&self.book, self.book.index()) {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
                     // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.

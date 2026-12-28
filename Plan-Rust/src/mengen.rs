@@ -768,6 +768,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::raumtypen::tabelle(doc, book, m));
     // BIM-34: Einheiten mit Wohnfläche, Geschosse mit Grundflächen und Rauminhalt.
     out.extend(crate::einheiten::tabellen(doc, book, m));
+    // BIM-42: Platten, Fugen, Stellplätze und Stückliste.
+    out.extend(crate::halle::tabellen(book, m));
     out
 }
 

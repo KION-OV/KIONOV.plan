@@ -109,6 +109,9 @@ fn erschliessung(_: &Doc, b: &Book) -> usize {
 /// BIM-35: Vorkommen von Raum- und Geschosstypen.
 fn raumtypen(_: &Doc, b: &Book) -> usize {
     b.raumtypen.vorkommen.len()
+/// BIM-42: Hallen und Tiefgaragen.
+fn hallenbau(_: &Doc, b: &Book) -> usize {
+    b.hallenbau.liste().len()
 }
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
@@ -278,6 +281,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
     Inhalt { titel: "Häuser und Gebäudefugen", stand: [V, V], zaehlen: haeuser,
         hinweis: "Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück" }, // BIM-40
+    Inhalt { titel: "Hallen und Tiefgaragen", stand: [T, T], zaehlen: hallenbau,
+        hinweis: "Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen" }, // BIM-42
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,

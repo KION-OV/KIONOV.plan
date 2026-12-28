@@ -17,6 +17,7 @@ mod glaswand; // BIM-39
 mod ausbau; // BIM-41
 mod gruendach;
 mod erschliessung; // BIM-16
+mod halle; // BIM-42
 mod profilkoerper;
 mod shed; // BIM-36
 mod solar; // BIM-22
@@ -1545,6 +1546,7 @@ impl File {
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
         self.vorbauten(doc, book, level, i, &mut contained); // BIM-38
+        self.hallenbau(level, book, i, &mut contained); // BIM-42
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);

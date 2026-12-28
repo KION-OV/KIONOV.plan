@@ -149,6 +149,7 @@ pub struct Plan {
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
     pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
+    pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -373,6 +374,7 @@ impl Plan {
             erschliessung: Default::default(), // BIM-16
             achsen: Default::default(), // BIM-33
             raumtypen: Default::default(), // BIM-35
+            halle: Default::default(), // BIM-42
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -1100,6 +1102,7 @@ impl Plan {
         self.erschliessung = Default::default(); // BIM-16
         self.achsen = Default::default(); // BIM-33
         self.raumtypen = Default::default(); // BIM-35
+        self.halle = Default::default(); // BIM-42
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();

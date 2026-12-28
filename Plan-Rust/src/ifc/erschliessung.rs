@@ -26,7 +26,7 @@ fn bauart(v: &Verlauf) -> &'static str {
 }
 
 impl File {
-    fn koerper(&mut self, teile: &[Koerper], dz: f64, rgb: u32) -> Id {
+    pub(super) fn koerper(&mut self, teile: &[Koerper], dz: f64, rgb: u32) -> Id {
         let mut faces = Vec::new();
         for k in teile {
             dreiecke(k, dz, |points| faces.push(crate::baukoerper::Face { points, color: [0; 3] }));

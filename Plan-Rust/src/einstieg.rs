@@ -305,6 +305,7 @@ pub(crate) enum Action {
     Erschliessung, // BIM-16
     Raumtypen, // BIM-35
     Haeuser, // BIM-40
+    Hallenbau, // BIM-42
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -815,6 +816,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Mehrere Häuser im Projekt: Reihenhaus, Doppelhaus, Lage, Drehung, Höhe und Haustrennwände"
+    // BIM-42
+    cmd!(
+        Action::Hallenbau,
+        "Hallen und Tiefgaragen",
+        "",
+        "rect",
+        "Hallenrahmen, Sandwichpaneele, Trapezblech, Fertigteile, Stückliste, Stellplätze, Fahrgassen und lichte Höhe"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1411,6 +1419,7 @@ impl Plan {
             Action::Haeuser => self.hausgruppe_oeffnen(), // BIM-40
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
+            Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
