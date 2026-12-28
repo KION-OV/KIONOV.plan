@@ -1,0 +1,7 @@
+# LAND-10 · synthetischer Prüffall · 40 × 30 m, Gelände fällt mit 5 % nach Süden
+# z = 102 − 0,05 · y · Lokale Meter · X rechts · Y abwärts · Z aufwärts
+P;A;0;0;102
+P;B;40;0;102
+P;C;40;30;100.5
+P;D;0;30;100.5
+G;A;B;C;D

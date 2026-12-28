@@ -11,6 +11,8 @@ pub(crate) struct Ergebnis {
     /// Namen der Abläufe in der Reihenfolge des Dachs.
     pub ablaeufe: Vec<String>,
     pub stand: Arc<Stand>,
+    /// Mengen ohne die Öffnungen der Dacheinbauten.
+    pub netto: luecken::Netto,
     /// Anschlusshöhe am höchsten Punkt des Dachrands in Metern: Oberkante
     /// Attika über Oberkante Belag. `None` ohne Attika.
     pub anschluss: Option<f64>,
@@ -174,7 +176,8 @@ pub(crate) fn auswerten(b: &Book, g: &Flachdach) -> R<Ergebnis> {
         );
     }
     ordne(&mut m);
-    Ok(Ergebnis { name: d.name.clone(), ablaeufe, anschluss, ueber_abdichtung, meldungen: m, stand })
+    let netto = luecken::netto(k, &luecken::ringe(b, d));
+    Ok(Ergebnis { name: d.name.clone(), ablaeufe, anschluss, ueber_abdichtung, meldungen: m, netto, stand })
 }
 
 /// Zusatz zum Bericht einer Dachänderung, wenn danach etwas Neues nicht passt.
@@ -331,13 +334,13 @@ fn bericht(e: &Ergebnis, g: &Flachdach) -> String {
     let mut s = format!(
         "{} · {} m² · Gefälle {} · {} {} bis {} mm, im Mittel {} mm · {} m³\n",
         e.name,
-        zahl(k.grund, 2),
+        zahl(e.netto.grund, 2),
         prozent(g.gefaelle),
         k.daemmung,
         mm(k.kleinste),
         mm(k.groesste),
-        zahl(k.mittlere() * 1000., 1),
-        zahl(k.volumen, 3)
+        zahl(e.netto.mittlere() * 1000., 1),
+        zahl(e.netto.volumen, 3)
     );
     for (i, n) in e.ablaeufe.iter().enumerate() {
         s += &format!("Teilfläche {n} · {} m²\n", zahl(e.stand.stau.gebiete[i].grund, 2));

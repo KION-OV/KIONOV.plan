@@ -222,7 +222,7 @@ fn vergleich(ui: &mut Ui, alt: Option<&Ergebnis>, neu: Option<&Ergebnis>) {
     type Wert = fn(&Ergebnis) -> Option<f64>;
     let zeilen: [(&str, Wert, usize, &str); 6] = [
         ("Größte Dicke", |e| Some(e.stand.keil.groesste * 1000.), 0, "mm"),
-        ("Dämmung", |e| Some(e.stand.keil.volumen), 3, "m³"),
+        ("Dämmung", |e| Some(e.netto.volumen), 3, "m³"),
         ("Anschlusshöhe über Belag", |e| e.anschluss.map(|a| a * 1000.), 0, "mm"),
         ("Anstau am Ablauf", |e| e.anstau().map(|a| a.0 * 1000.), 0, "mm"),
         ("Wasser bis zum Überlauf", |e| e.anstau().map(|a| a.1), 3, "m³"),

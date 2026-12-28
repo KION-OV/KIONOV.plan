@@ -27,7 +27,7 @@ mod eigenschaftsdialog;
 mod fluchtdialog;
 mod fluchtrechnung;
 pub(crate) mod fluchtwege;
-mod formen;
+pub(crate) mod formen; // BIM-34 rechnet mit denselben Flächen
 mod grenze;
 mod luecken;
 mod rechenstand;

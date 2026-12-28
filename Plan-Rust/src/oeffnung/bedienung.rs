@@ -605,8 +605,10 @@ impl Plan {
 
         ui.add_space(4.);
         ui.label(bold("Teilung von innen gesehen", 12.));
-        let arten: &[Fluegelart] = if item.kind == Kind::Door {
-            &[Fluegelart::Dreh, Fluegelart::Schiebe, Fluegelart::Fest]
+        let arten: &[Fluegelart] = if crate::tuer::tor(&a).is_some() {
+            &Fluegelart::TOR // BIM-39
+        } else if item.kind == Kind::Door {
+            &Fluegelart::TUER
         } else {
             &Fluegelart::ALLE
         };
@@ -625,6 +627,7 @@ impl Plan {
                     },
                 );
                 if !matches!(f.art, Fluegelart::Fest | Fluegelart::Kipp)
+                    && !f.art.tor()
                     && ui.small_button(f.band.titel()).on_hover_text("Bandseite, bei Schiebeflügeln die Schieberichtung").clicked()
                 {
                     f.band = f.band.andere();
@@ -639,7 +642,7 @@ impl Plan {
             teilung.remove(n);
             neu = true;
         }
-        if teilung.len() < 6 && ui.small_button("+ Feld").clicked() {
+        if teilung.len() < 6 && crate::tuer::tor(&a).is_none() && ui.small_button("+ Feld").clicked() {
             let art = if item.kind == Kind::Door { Fluegelart::Dreh } else { Fluegelart::Fest };
             teilung.push(Fluegel::neu(art, Seite::Rechts));
             neu = true;
@@ -670,6 +673,7 @@ impl Plan {
             auftraege.push(Auftrag::Rahmen { id, rahmen });
         }
 
+        self.tuer_eigenschaften(ui, &item, &a, &mut auftraege); // BIM-39
         ui.add_space(4.);
         ui.label(bold("Verschattung", 12.));
         let art = a.verschattung.map(|v| v.art);

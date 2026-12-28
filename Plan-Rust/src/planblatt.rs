@@ -230,7 +230,7 @@ impl View {
     }
 }
 
-fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64, building: Option<Pos2>) {
+pub(crate) fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64, building: Option<Pos2>) {
     let len = a.distance(b);
     if len < 0.0001 {
         return;
@@ -1007,7 +1007,9 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
         mm: 1000. / m.scale as f32,
     };
     let mut d = Drawing::default();
+    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
+    blocked.extend(hallen);
     for wall in crate::schichten::modell(model, book).values() {
         use crate::schichten::Lage;
         for t in wall.teile.iter().filter(|t| t.im_plan) {
@@ -1016,6 +1018,8 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
                 Lage::Daemmung => 0xefd9a5,
                 Lage::Kern => 0x425968,
                 Lage::Innen => 0xcfd7db,
+                Lage::Glas => 0xcfe7f0, // BIM-39
+                Lage::Profil => 0x425968,
                 _ => continue,
             };
             let [a, b, c1, d1] = t.polygon.map(|p| v.at(p));
@@ -1025,12 +1029,18 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     }
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
+    crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
+    crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10
+    crate::keller::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    crate::schornstein::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
     }
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
+    crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     room_tags(&mut d, m, &v, &rooms, &stamps, blocked);
@@ -1067,9 +1077,16 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
             d.path(poly, SUB, 0.2);
         }
     }
+    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
+    blocked.extend(hallen);
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
+    crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
+    crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10
+    crate::keller::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    crate::schornstein::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err(m
@@ -1083,6 +1100,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
+    crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let extent = d.bounds();
     if !extent.is_finite() || extent.width() > window.width() || extent.height() > window.height() {
         return Err(format!(

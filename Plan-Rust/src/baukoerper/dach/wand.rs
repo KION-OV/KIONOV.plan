@@ -354,6 +354,9 @@ pub(crate) fn aussenwaende<'a>(doc: &'a Doc, d: &Dach) -> Vec<(&'a Item, Vec<(f6
 /// Gaubenöffnungen.
 fn unterseiten(d: &Dach) -> Vec<(Vec<Pt>, Ebene)> {
     let Ok(f) = d.flaechen() else { return Vec::new() };
+    if let Some(s) = tonne::stuecke(d, &f) {
+        return s.into_iter().map(|s| (s.ring, s.unten)).collect(); // BIM-36
+    }
     let dicke = d.dachtyp().dicke();
     let mut cuts: Vec<Vec<Vec<Pt>>> = vec![Vec::new(); f.len()];
     for g in &d.gauben {
@@ -388,6 +391,8 @@ pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
         // Dachplatte im obersten Geschoss oder die Platte des Geschosses darüber.
         let platte = haus.map(|h| h.levels.get(ix + 1).map_or(&h.roof, |l| &l.plate));
         let attika = d.attika_oben();
+        // Unter der Fußpfette endet die Wand an deren Unterkante.
+        let pfetten = rand::traufe::pfettenstuecke(book, d);
         // Innenwände unter First, Grat und Kehle führt das Dach auf Wunsch mit.
         let aussen = aussenwaende(doc, d)
             .into_iter()
@@ -489,7 +494,7 @@ pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
                         out.extend(rest.into_iter().map(|p| Kopf { lage, ring: ccw(p), unten, oben: eben(z) }));
                     }
                 }
-                out
+                rand::traufe::unter_pfetten(out, &pfetten)
             };
             let teile: Vec<Kopf> = schichten.iter().flat_map(|t| bau(t.polygon, t.lage)).collect();
             if teile.is_empty() {

@@ -24,6 +24,8 @@ pub(super) struct Bild {
     pub meldungen: Vec<String>,
     /// Sanitärobjekte: Kennung, Bezeichnung, Geschoss.
     pub objekte: Vec<(String, String, usize)>,
+    /// BIM-34: Bezeichnungen der Nutzungseinheiten des Projekts.
+    pub gemeinsame: Vec<String>,
 }
 impl Bild {
     fn neu(book: &Book, straenge: Vec<Auswertung>) -> Self {
@@ -54,6 +56,7 @@ impl Bild {
             texte: vec![],
             folgen: vec![],
             meldungen: objekte::meldungen(book, &netze),
+            gemeinsame: book.einheiten.liste.values().map(|e| e.titel()).collect(), // BIM-34
             objekte: crate::moebel::sanitaerobjekte(book)
                 .into_iter()
                 .enumerate()

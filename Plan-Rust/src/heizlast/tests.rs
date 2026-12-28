@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 mod app;
 mod bedienung;
 mod durchsicht;
+mod shedglas; // BIM-36
 
 fn quelle() -> Quelle {
     Quelle {

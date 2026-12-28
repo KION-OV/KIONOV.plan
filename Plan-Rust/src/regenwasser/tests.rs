@@ -111,11 +111,13 @@ fn l_dach() -> Dach {
                 ring: vec![pt(0., 0.), pt(8., 0.), pt(8., 8.), pt(0., 8.)],
                 kanten: vec![t; 4],
                 neigung: 35.,
+                profil: None,
             },
             Teil {
                 ring: vec![pt(4., 2.), pt(12., 2.), pt(12., 8.), pt(4., 8.)],
                 kanten: vec![t, Kante::Giebel, t, Kante::Anschluss],
                 neigung: 35.,
+                profil: None,
             },
         ],
         gauben: Vec::new(),
@@ -128,6 +130,7 @@ fn l_dach() -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 /// L-Haus mit vier Rinnen und vier Fallrohren, 300 l/(s·ha) und C = 0,9.

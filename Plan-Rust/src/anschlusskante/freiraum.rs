@@ -75,6 +75,13 @@ impl Freiraeume {
             self.0.insert(nach, f);
         }
     }
+    /// BIM-35 · Übernimmt die Freiräume eines Raumtyps oder entfernt sie.
+    pub(crate) fn eintragen(&mut self, id: u32, wert: Option<Freiraum>) {
+        match wert {
+            Some(f) => self.0.insert(id, f),
+            None => self.0.remove(&id),
+        };
+    }
     /// Nur die Einträge der genannten Bauteile.
     pub(crate) fn auszug(&self, ids: impl Iterator<Item = u32>) -> Self {
         Self(ids.filter_map(|id| self.0.get(&id).map(|f| (id, f.clone()))).collect())

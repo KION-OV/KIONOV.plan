@@ -14,6 +14,8 @@ pub(crate) enum Werkzeug {
     Dach,
     Treppe,
     Stuetze,
+    /// BIM-33: Gebäudeachsen.
+    Achsen,
     /// BIM-11: Luftraum, Rücksprung und Teilgeschoss.
     Luftraum,
     Raum,
@@ -59,6 +61,7 @@ pub(crate) const GRUPPEN: &[(&str, &[Eintrag])] = &[
             e(Werkzeug::Dach, "Dach", Some(Key::U), "roof", "Flach-, Pult-, Sattel- und Walmdach mit Gauben und Abläufen"),
             e(Werkzeug::Treppe, "Treppe", Some(Key::G), "stair", "Treppe zeichnen: gerade, L, U oder gewendelt, mit Deckenöffnung"),
             e(Werkzeug::Stuetze, "Stütze", Some(Key::C), "column", "Stütze, Stützenraster oder Träger setzen"),
+            e(Werkzeug::Achsen, "Achsen", Some(Key::I), "axes", "Achsraster 1, 2, 3 und A, B, C zeichnen, Bauteile daran binden"),
             e(Werkzeug::Luftraum, "Luftraum", Some(Key::Q), "void", "Luftraum, Rücksprung oder Teilgeschoss (Split-Level) zeichnen"),
             e(Werkzeug::Raum, "Raum", Some(Key::R), "rect", "Raum aus vier Wänden über zwei Ecken"),
         ],
@@ -152,6 +155,7 @@ impl Plan {
             Werkzeug::Text => self.text_starten(),
             // CAD-13: Stützen, Stützenraster und Träger im Grundriss.
             Werkzeug::Stuetze => self.stuetze_starten(),
+            Werkzeug::Achsen => self.achsen_starten(), // BIM-33
             // BIM-11: Luftraum, Rücksprung und Teilgeschoss im Grundriss.
             Werkzeug::Luftraum => self.teilgeschoss_palette(),
             Werkzeug::Schnitt => {
@@ -169,6 +173,7 @@ impl Plan {
             Werkzeug::Treppe => self.st.open || self.treppe_aktiv(),
             Werkzeug::Text => self.text_aktiv(),
             Werkzeug::Stuetze => self.stuetze_aktiv(),
+            Werkzeug::Achsen => self.achsen_aktiv(), // BIM-33
             Werkzeug::Luftraum => self.teilgeschoss_aktiv(),
             Werkzeug::Schnitt => self.section.panes.section_visible(),
             _ => w.tool() == Some(self.tool) && !self.perspective,

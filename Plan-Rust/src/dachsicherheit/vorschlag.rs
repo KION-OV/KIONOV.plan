@@ -181,7 +181,7 @@ pub(super) fn schneefang(
     let d = dach(b, dach_id)?;
     let h = Haut::mit_einbauten(b, d)?;
     let r = Rahmen::neu(d, &h.f, teil, kante)?;
-    if d.teile[teil].neigung <= FLACH_BIS {
+    if d.teile[teil].neigung_von(kante) <= FLACH_BIS {
         return Err("Ein Schneefang gehört auf eine geneigte Dachfläche.".into());
     }
     bereich(hoehe, 0., r.tiefe, "Schneefang", "Abstand zur Traufe", "m")?;

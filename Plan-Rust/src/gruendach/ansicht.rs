@@ -389,6 +389,9 @@ pub(crate) struct Mengenzeile {
     /// Schichtdicke in Metern.
     pub dicke: f64,
     pub flaeche: f64,
+    /// KOS-02 · Dauerhafte Kennung von Dach oder Fläche, dazu die Lage auf Deutsch.
+    pub kennung: String,
+    pub lage: &'static str,
 }
 fn lagenname(m: &Meta, name: &'static str) -> &'static str {
     match name {
@@ -460,6 +463,8 @@ pub(crate) fn mengenzeilen(b: &Book, m: &Meta) -> Vec<Mengenzeile> {
                     geometrie: art.into(),
                     dicke: l.mm / 1000.,
                     flaeche: f.dach,
+                    kennung: format!("{}/{}", d.id, f.id),
+                    lage: l.name,
                 });
             }
         }
@@ -471,6 +476,8 @@ pub(crate) fn mengenzeilen(b: &Book, m: &Meta) -> Vec<Mengenzeile> {
                 geometrie: m.t("Vegetationsfreier Streifen", "Fascia senza vegetazione", "Vegetation-free strip", "Bande stérile").into(),
                 dicke: g.kies / 1000.,
                 flaeche: kies,
+                kennung: d.id.clone(),
+                lage: "Kies",
             });
         }
     }

@@ -7,7 +7,7 @@ use crate::platte::decke::werkzeug::innen;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
-pub(super) struct Raumort {
+pub(crate) struct Raumort {
     pub ix: usize,
     pub key: String,
     /// Kurzer Name für den Rechenstand, siehe [`kurz`].
@@ -18,7 +18,7 @@ pub(super) struct Raumort {
     pub kontur: Vec<Pt>,
 }
 #[derive(Clone, Debug)]
-pub(super) struct Tuerort {
+pub(crate) struct Tuerort {
     pub id: u32,
     pub kennung: String,
     pub mitte: Pt,
@@ -28,13 +28,13 @@ pub(super) struct Tuerort {
     pub seiten: [Option<usize>; 2],
 }
 #[derive(Clone, Debug)]
-pub(super) struct Geschossort {
+pub(crate) struct Geschossort {
     pub name: String,
     /// Dauerhafte Kennung wie im Raumschlüssel.
     pub teil: String,
 }
 #[derive(Clone, Debug, Default)]
-pub(super) struct Modell {
+pub(crate) struct Modell {
     pub kennung: String,
     pub index: String,
     pub geschosse: Vec<Geschossort>,

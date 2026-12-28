@@ -1,7 +1,9 @@
 //! BIM-16 · Rampen als IfcRamp mit Läufen, Podesten und Geländer,
-//! Schachtwände je Geschoss, die Kabine als IfcTransportElement und die
+//! Schachtwände je Geschoss, die Schachtgrube, die Kabine als
+//! IfcTransportElement und die
 //! geführten Öffnungen der Geschossplatten als IfcOpeningElement.
 use super::*;
+use crate::erschliessung::grube::{auf_ebene, Grube};
 use crate::erschliessung::{dreiecke, gelaender, Gelaender, Koerper, Rampe, Schacht, Verlauf};
 use crate::stuetze::Hoehen;
 
@@ -26,7 +28,7 @@ fn bauart(v: &Verlauf) -> &'static str {
 }
 
 impl File {
-    fn koerper(&mut self, teile: &[Koerper], dz: f64, rgb: u32) -> Id {
+    pub(super) fn koerper(&mut self, teile: &[Koerper], dz: f64, rgb: u32) -> Id {
         let mut faces = Vec::new();
         for k in teile {
             dreiecke(k, dz, |points| faces.push(crate::baukoerper::Face { points, color: [0; 3] }));
@@ -128,6 +130,9 @@ impl File {
             ]);
             contained.push(obj);
         }
+        if let Some(g) = a.grube(book, h).filter(|_| a.von == i) {
+            self.grube(level, s, &g, -h.z(i), contained);
+        }
         let (Some(x), Ok(Some(ecken))) = (a.aufzug.as_ref().filter(|_| a.von == i), a.kabine()) else { return };
         let kabine = Koerper { ecken, unten: [0.; 4], oben: [x.kabinenhoehe(); 4] };
         let shape = self.koerper(&[kabine], 0., KABINE);
@@ -152,22 +157,68 @@ impl File {
         contained.push(obj);
     }
 
-    /// Geführte Öffnungen in Rohplatte oder Bodenaufbau von Geschoss `i`.
+    /// Wände und Sohle der Schachtgrube. Was offen ist, fehlt in der Datei.
+    fn grube(&mut self, level: Location, s: &Schacht, g: &Grube, dz: f64, contained: &mut Vec<Id>) {
+        let tag = format!("{}-G", s.bauteil().kennung());
+        for (teile, dicke, key, name, klasse, art) in [
+            (&g.waende, g.wand, "pit-wall", "Grubenwände", "WALL", "SOLIDWALL"),
+            (&g.sohle, g.dicke, "pit-slab", "Grubensohle", "SLAB", "BASESLAB"),
+        ] {
+            let Some(dicke) = dicke.filter(|_| !teile.is_empty()) else { continue };
+            let shape = self.koerper(teile, dz, WAND);
+            let at = self.place(level.place, 0., 0., 0., None);
+            let key = format!("{key}/{}", s.id);
+            let titel = format!("{name} {}", s.titel());
+            let obj = self.root(klasse, &key, &titel, &format!("$,#{at},#{shape},{},.{art}.", label(&tag)));
+            self.properties(obj, &key, &tag, &[("Thickness", length(dicke)), ("NetVolume", volume(Grube::volumen(teile)))]);
+            contained.push(obj);
+        }
+    }
+
+    /// Geführte Öffnungen in Rohplatte oder Bodenaufbau von Geschoss `i`,
+    /// dazu der Ausschnitt für eine Schachtgrube.
     pub(super) fn deckenoeffnungen(&mut self, book: &Book, i: usize, host: Location, dicke: f64, teil: &str) {
-        for b in book.teilebenen.bereiche.values().filter(|b| b.art.gefuehrt() && b.offen_auf(i)) {
+        let gefuehrt = book.teilebenen.bereiche.values().filter(|b| b.art.gefuehrt() && b.offen_auf(i));
+        let mut liste: Vec<(String, String, String, Vec<Pt>)> = gefuehrt
+            .map(|b| {
+                let key = format!("{teil}-cut/{}/{}", b.id, book.identity.part("storey", i));
+                (key, b.kennung(), b.oeffnung(), b.kontur.clone())
+            })
+            .collect();
+        for (s, g) in auf_ebene(book, i) {
+            let kennung = s.bauteil().kennung();
+            let name = format!("Ausschnitt für Schachtgrube {kennung}");
+            liste.push((format!("{teil}-pit/{}", s.id), format!("{kennung}-A"), name, g.kontur));
+        }
+        for (key, tag, name, kontur) in liste {
             let at = self.place(host.place, 0., 0., -UEBER, None);
-            let profil = self.profile(&b.kontur, &[]);
+            let profil = self.profile(&kontur, &[]);
             let shape = self.prism(profil, dicke + 2. * UEBER, 0);
-            let key = format!("{teil}-cut/{}/{}", b.id, book.identity.part("storey", i));
-            let tag = b.kennung();
-            let cut = self.root(
-                "OPENINGELEMENT",
-                &key,
-                &b.oeffnung(),
-                &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)),
-            );
+            let cut =
+                self.root("OPENINGELEMENT", &key, &name, &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)));
             self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
-            self.properties(cut, &key, &tag, &[("Area", area(b.flaeche()))]);
+            self.properties(cut, &key, &tag, &[("Area", area(platte::flaeche(&kontur)))]);
+        }
+        self.zugoeffnungen(book, i, host, dicke, teil);
+    }
+    /// BIM-37: Öffnungen der Schornsteine. Die Zahl der Geschosse steht für
+    /// die Dachplatte.
+    pub(super) fn zugoeffnungen(&mut self, book: &Book, i: usize, host: Location, dicke: f64, teil: &str) {
+        for (id, kontur) in crate::schornstein::oeffnung::je_zug(book, i) {
+            let at = self.place(host.place, 0., 0., -UEBER, None);
+            let profil = self.profile(&kontur, &[]);
+            let shape = self.prism(profil, dicke + 2. * UEBER, 0);
+            let tag = crate::schornstein::zugkennung(id);
+            // Dauerhaft auch nach einer neuen Geschossordnung.
+            let ort = match &book.house {
+                Some(h) if i < h.levels.len() => book.identity.part("storey", i),
+                _ => "roof".into(),
+            };
+            let key = format!("{teil}-flue/{tag}/{ort}");
+            let name = crate::schornstein::oeffnung::deckenname(id);
+            let cut = self.root("OPENINGELEMENT", &key, &name, &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)));
+            self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
+            self.properties(cut, &key, &tag, &[("Area", area(crate::platte::flaeche(&kontur)))]);
         }
     }
 }
@@ -183,6 +234,9 @@ pub(super) fn offene_flaeche(book: &Book, i: usize, umriss: &[Pt], loecher: &[(P
         .bereiche
         .values()
         .filter(|b| b.art.gefuehrt() && b.offen_auf(i))
-        .map(|b| schnittflaeche(&b.kontur, umriss) - treppen(&b.kontur))
+        .map(|b| b.kontur.clone())
+        .chain(crate::erschliessung::grube::loecher(book, i))
+        .chain(crate::schornstein::oeffnungen(book, i)) // BIM-37
+        .map(|k| schnittflaeche(&k, umriss) - treppen(&k))
         .sum()
 }

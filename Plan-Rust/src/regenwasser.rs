@@ -21,6 +21,7 @@ mod fachauftrag; // KI-10
 mod fenster;
 mod flaechen;
 mod netz;
+mod oberflaeche; // LAND-11
 mod rechenstand;
 pub(crate) mod speicher; // REG-02
 #[cfg(test)]

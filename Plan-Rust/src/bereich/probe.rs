@@ -47,7 +47,7 @@ fn alle_ziele_direkt_hintereinander_ohne_schliessen() {
             ("Planausgabe", "ausgabe", |p| p.sheets.open || p.out.open),
             ("Koordination", "koordination", |p| p.references.open),
             ("Analyse", "analyse", |p| p.analysis.open),
-            ("Mengen und Kosten", "mengen", |p| p.costs.open),
+            ("Baukosten", "mengen", |p| p.costs.open),
             ("Baustelle", "baustelle", |p| p.field.open),
             ("Projekt", "projekt", |p| p.entry.open),
             ("Aufmaß", "aufmass", |p| p.survey.open),
@@ -95,7 +95,7 @@ fn offene_eingabe_haelt_den_bereich_fest() {
 #[test]
 fn esc_und_befehlssuche_im_bereich() {
     let mut d = Desk::haus(vec2(1440., 900.));
-    d.navigate("Mengen und Kosten");
+    d.navigate("Baukosten");
     d.ruhe();
     d.taste(Key::K, Modifiers::COMMAND);
     assert!(d.p.entry.open && d.p.costs.open);

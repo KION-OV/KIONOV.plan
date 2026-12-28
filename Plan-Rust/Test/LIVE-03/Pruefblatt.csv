@@ -1,0 +1,32 @@
+Größe;Rechenweg;Sollwert;Einheit
+Wand Nord je Raum;5,24 x 2,50;13,1000;m²
+Wand Seite je Raum;4,36 x 2,50;10,9000;m²
+U Außenwand;1/(0,17 + 0,010/0,8 + 0,160/0,036 + 0,175/0,42 + 0,015/0,7);0,1974;W/(m²K)
+U Außenwand mit 4 cm mehr Dämmung;Dämmung 0,200 statt 0,160;0,1619;W/(m²K)
+U Fenster 1,50 x 1,20;Glas 0,61, Rahmen 1,05 mit 95 mm, Rand 0,038;0,8245;W/(m²K)
+U Fenster 2,50 x 1,20;wie oben;0,7919;W/(m²K)
+U Dach;Warmdach mit 220 mm Dämmung;0,1516;W/(m²K)
+U Dach mit 4 cm mehr Dämmung;260 mm Dämmung;0,1292;W/(m²K)
+U Boden;Bodenplatte mit 140 mm Dämmung;0,2006;W/(m²K)
+U Innenwand;100 mm Mauerwerk, zweimal 10 mm Putz;2,5627;W/(m²K)
+Leitwert Außenwände;(4 x 13,10 + 2 x 10,90 - 1,80) x U;14,2941;W/K
+Leitwert Fenster;1,80 x U;1,4842;W/K
+Leitwert Dach;40,00 x U;6,0650;W/K
+Leitwert Boden;40,00 x U x 0,6;4,8135;W/K
+Leitwert Hülle;Summe;26,6568;W/K
+Hüllverlust bei -12 °C;Leitwert x 32 K;853,0163;W
+Lüftung je Raum;0,5/h x 50 m³ x 0,34 Wh/(m³K);8,5000;W/K
+Lüftung Gebäude;0,25/h x 100 m³ x 0,34 Wh/(m³K);8,5000;W/K
+Wärmeverlust Gebäude je Grad;Hülle + Lüftung;35,1568;W/K
+Wärmeverlust Gebäude bei -12 °C;x 32 K;1125,0163;W
+Heizlast Raum mit Fenster;Wand, Fenster, Dach, Boden, Luft x 32 K;716,5686;W
+Heizlast Raum ohne Fenster;Wand, Dach, Boden, Luft x 32 K;680,4477;W
+Fenster 1,00 m breiter;neuer minus alter Leitwert x 32 K;20,9498;W
+Danach 4 cm mehr Wanddämmung;Wandfläche x (U neu - U alt) x 32 K;-80,9257;W
+Kleinere Räume durch dickere Wände;2 x (4,98 x 3,96 - 20,00) x (U Dach + 0,6 x U Boden) x 32 K;-4,8597;W
+Beide Schritte zusammen;Summe der drei Wirkungen;-64,8356;W
+Rat Außenwände im Ausgangsfall;Wandfläche x (U alt - U neu) x 32 K;82,2897;W
+Rat Dach im Ausgangsfall;40,00 x (U alt - U neu) x 32 K;28,6645;W
+Trennwand zum Bad;4,36 x 2,50 x U x 4 K;111,7348;W
+Heizlast als Bad mit 24 °C;36 K außen, 23,2 K zum Boden, dazu Trennwand;883,6564;W
+Nachbarraum neben dem Bad;bisherige Heizlast minus Trennwand;604,8339;W

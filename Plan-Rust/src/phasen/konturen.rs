@@ -46,8 +46,11 @@ fn collect(b: &Book) -> BTreeMap<String, Outline> {
                         label: "Dachplatte".into(),
                         z: h.z(ix) + f.clear,
                         thickness: h.roof.slab,
-                        area: crate::platte::flaeche(&h.roof.outline),
-                        lines: vec![ring(&h.roof.outline)],
+                        // BIM-24: ohne die Öffnungen der Dacheinbauten.
+                        area: crate::platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(b),
+                        lines: std::iter::once(ring(&h.roof.outline))
+                            .chain(crate::dacheinbau::platte::ringe(b).iter().map(|r| ring(r)))
+                            .collect(),
                         stair: false,
                     },
                 );
@@ -93,7 +96,7 @@ fn collect(b: &Book) -> BTreeMap<String, Outline> {
                 label: v.label.clone(),
                 z: v.z(b),
                 thickness: v.depth,
-                area: v.gross() - crate::baukoerper::dach::abzug(b, v), // BIM-13
+                area: crate::baukoerper::dach::brutto(b, v) - crate::baukoerper::dach::abzug(b, v), // BIM-13
                 lines,
                 stair: false,
             },

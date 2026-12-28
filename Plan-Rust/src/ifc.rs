@@ -11,13 +11,28 @@ use crate::{
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
+mod achsen; // BIM-33
 mod giebel; // BIM-13
+mod glaswand; // BIM-39
+mod ausbau; // BIM-41
+mod traufe; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
+mod halle; // BIM-42
+mod balkon; // BIM-32
+mod aussenleitungen; // LAND-10
+mod keller; // BIM-37
+mod schornstein; // BIM-37
 mod profilkoerper;
+mod shed; // BIM-36
 mod solar; // BIM-22
+mod tonnendach; // BIM-36
 mod tragwerk;
 mod dacheinbau; // BIM-24
+mod einheiten; // BIM-34
+mod vorbau; // BIM-38
+mod hausgruppe; // BIM-40
+mod garten; // LAND-09
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -172,11 +187,21 @@ struct File {
     identity: crate::identitaet::Registry,
     colors: BTreeMap<u32, Id>,
     axis_view: Id,
+    model: Id, // BIM-33
     wall_groups: BTreeMap<u32, (String, Id, Vec<Id>)>,
+    /// BIM-34: Geschriebene Räume mit ihrem Raumbuchschlüssel.
+    raeume: BTreeMap<String, Id>,
     window_groups: BTreeMap<String, (String, Vec<Id>)>,
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
     duplicate: bool,
+    /// BIM-40: Wände, die zu einem anderen Haus zählen.
+    fremd: std::collections::BTreeSet<u32>,
+    /// LAND-09 · Grundstück für die Freianlagen.
+    grund: Option<Location>,
+    /// BIM-37: einmal je Ausgabe gerechnet.
+    keller: Option<std::rc::Rc<crate::keller::Stand>>,
+    schornstein: Option<std::rc::Rc<crate::schornstein::Stand>>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -422,6 +447,7 @@ impl File {
                 format!("IFCMAPCONVERSIONSCALED({base},{k},{k},1.)")
             });
         }
+        self.model = model; // BIM-33
         self.body=self.entity(format!("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,#{model},$,.MODEL_VIEW.,$)"));
         self.axis_view=self.entity(format!("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Axis','Model',*,*,*,*,#{model},$,.GRAPH_VIEW.,$)"));
         let project = self.root(
@@ -479,15 +505,8 @@ impl File {
             &format!("$,#{site_pos},$,$,.ELEMENT.,$,$,$,$,$"),
         );
         self.group("project", project, &[site]);
-        let place = self.place(site_pos, 0., 0., 0., None);
-        let obj = self.root(
-            "BUILDING",
-            "building",
-            tr(m, ["Gebäude", "Edificio", "Building", "Bâtiment"]),
-            &format!("$,#{place},$,$,.ELEMENT.,$,$,$"),
-        );
-        self.group("site", site, &[obj]);
-        Location { obj, place }
+        self.grund = Some(Location { obj: site, place: site_pos }); // LAND-09
+        Location { obj: site, place: site_pos }
     }
 
     // Lokales +Y zeigt nach der Spiegelung des Bildschirms nach außen.
@@ -819,7 +838,11 @@ impl File {
             )
         } else {
             let d = 0.048_f64.min(depth);
-            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], OAK));
+            let glas = book.oeffnungen.zu(id).is_some_and(crate::tuer::glasblatt); // BIM-39
+            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], if glas { GLASS } else { OAK }));
+            for (p, mass, rgb) in crate::tuer::ansicht::wandteile(book, w, o) {
+                solids.push(self.brick([p[0], p[1] - offset, p[2] - bottom], mass, rgb));
+            }
             (
                 "DOOR",
                 tr(m, ["Tür", "Porta", "Door", "Porte"]),
@@ -921,6 +944,7 @@ impl File {
                 ),
             ]);
         }
+        glaswand::tuerangaben(book, w, o, &mut data); // BIM-39
         self.properties(elem, &key, &id.to_string(), &data);
         elem
     }
@@ -934,6 +958,7 @@ impl File {
         level: Location,
         roof: bool,
         founding: bool,
+        raeume: &crate::ausbau::geometrie::Flaeche, // BIM-41: raumbezogene Fußböden
         contained: &mut Vec<Id>,
     ) {
         let f = &h.levels[i];
@@ -953,7 +978,7 @@ impl File {
         let loecher = if roof { vec![] } else { h.loecher(i) };
         let gross = platte::flaeche(&p.outline);
         let deducted = if roof {
-            0.
+            crate::dacheinbau::platte::abzug(book) // BIM-24
         } else {
             h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, &loecher) // BIM-16
         };
@@ -1019,13 +1044,20 @@ impl File {
         );
         if roof {
             self.group("roof", parent.obj, &[id]);
+            self.dachplattenloecher(book, m, Location { obj: id, place: at }, p.slab); // BIM-24
+            self.zugoeffnungen(book, h.levels.len(), Location { obj: id, place: at }, p.slab, "roof"); // BIM-37
         } else {
             contained.push(id);
             self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
         }
         if p.finish > 0. {
             let at = self.place(level.place, 0., 0., -p.finish, None);
-            let body = self.prism(profile, p.finish, 0xe5d6be);
+            let (body, raumweise) = if raeume.is_empty() {
+                (Some(self.prism(profile, p.finish, 0xe5d6be)), 0.)
+            } else {
+                self.restboden(&p.outline, &loecher, raeume, p.finish, 0xe5d6be)
+            };
+            let Some(body) = body else { return };
             let tag = format!("FLOOR-{i}");
             let key = format!("floor/{i}");
             let id = self.root(
@@ -1051,7 +1083,7 @@ impl File {
                     ("Finish", length(p.top)),
                     ("Screed", length(p.screed)),
                     ("ImpactInsulation", length(p.finish - p.top - p.screed)),
-                    ("NetArea", area(net)),
+                    ("NetArea", area(net - raumweise)),
                 ],
             );
             contained.push(id);
@@ -1212,6 +1244,7 @@ impl File {
                 &format!("$,#{at},#{rep},{title},.ELEMENT.,.NOTDEFINED.,$"),
             );
             rooms.push(id);
+            self.raeume.insert(key.clone(), id); // BIM-34
             let mut props = vec![
                 ("NetFloorArea", area(net)),
                 ("Height", length(clear)),
@@ -1435,14 +1468,15 @@ impl File {
             kind,
             &key,
             &v.label,
-            &format!("$,#{at},#{rep},{},.{role}.", label(&v.id)),
+            // BIM-36: Ein eigener Typ braucht seinen Namen im ObjectType.
+            &format!("{},#{at},#{rep},{},.{role}.", if role == "USERDEFINED" { label("Sheddach") } else { "$".into() }, label(&v.id)),
         );
         self.properties(obj, &key, &v.id, &properties);
         contained.push(obj);
     }
     fn storey(
         &mut self,
-        d: &Doc,
+        (doc, d): (&Doc, &Doc),
         book: &Book,
         m: &Meta,
         building: Location,
@@ -1485,12 +1519,17 @@ impl File {
         let mut contained = Vec::new();
         for item in &d.items {
             match item.kind {
+                Kind::Wall if self.fremd.contains(&item.id) => {} // BIM-40
                 Kind::Wall => {
                     let cuts = openings
                         .get(&item.id)
                         .map(Vec::as_slice)
                         .unwrap_or_default();
-                    let id = self.wall(level, m, item, cuts, book, &mut contained);
+                    // BIM-39: Glastrennwände mit Pfosten, Riegeln und Glasfeldern.
+                    let id = match self.glastrennwand(level, m, d, item, cuts, book, &mut contained) {
+                        Some(id) => id,
+                        None => self.wall(level, m, item, cuts, book, &mut contained),
+                    };
                     walls.insert(item.id, id);
                 }
                 Kind::Light | Kind::Air if !network.iter().any(|v| v.anchor == Some(item.id)) => {
@@ -1510,16 +1549,30 @@ impl File {
                 book.volumes
                     .footings
                     .is_base(&crate::baukoerper::gruendung::Base::floor(book, i)),
+                &ausbau::raumboeden(d, book, i),
                 &mut contained,
             );
             if i + 1 == h.levels.len() {
-                self.deck(m, book, h, i, level, true, false, &mut contained);
+                self.deck(m, book, h, i, level, true, false, &vec![], &mut contained);
             }
             self.stair(m, h, i, level, &mut contained);
         }
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
         self.erschliessung(level, book, i, &mut contained); // BIM-16
+        self.vorbauten(doc, book, level, i, &mut contained); // BIM-38
+        self.hallenbau(level, book, i, &mut contained); // BIM-42
+        self.balkone(level, d, book, i, &mut contained); // BIM-32
+        // LAND-10: Der Außenbereich gehört einmal zum untersten Geschoss.
+        if i == 0 {
+            self.aussenleitungen(level, d, book, z, &mut contained);
+        }
+        if let Some(s) = self.keller.clone() {
+            self.keller(&s, m, level, i, z, &mut contained); // BIM-37
+        }
+        if let Some(s) = self.schornstein.clone() {
+            self.schornstein(&s, m, level, i, z, &mut contained); // BIM-37
+        }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
@@ -1574,8 +1627,16 @@ impl File {
             self.properties(obj, &key, &f.id, &props);
             contained.push(obj);
         }
+        self.shedglas(book, m, i, level, &mut contained); // BIM-36
         for v in &book.volumes.bodies {
             if v.kind != crate::baukoerper::Kind::Basement && v.ix(book).unwrap_or(0) == i {
+                // BIM-36: Ein Tonnendach ist ein Bauteil, nicht eines je Streifen.
+                if let Some(dach) = crate::baukoerper::dach::tonne::ganzes(book, v) {
+                    if let Some(d) = dach {
+                        self.tonnendach(book, m, d, v, level, &mut contained);
+                    }
+                    continue;
+                }
                 self.free_body(
                     v,
                     &dacheinbau::huelle(book, v), // BIM-24
@@ -1648,6 +1709,8 @@ impl File {
             self.giebelfenster(Location { obj: id, place: pos }, m, &k, &mut contained);
         }
         self.gruendach(level, book, i, &mut contained); // BIM-23
+        self.innenausbau(level, d, book, i, z, &mut contained); // BIM-41
+        self.traufhoelzer(level, book, i, &mut contained); // BIM-13
         for t in &book.volumes.turns {
             let lower = t
                 .base
@@ -1732,11 +1795,21 @@ impl File {
 /// ganzen Dachs. Das kombinierte Dach zählt nach seinem Hauptdach als Walm.
 fn dachform(book: &Book, v: &crate::baukoerper::Body) -> &'static str {
     use crate::baukoerper::dach::{daecher, Form};
-    match daecher(book).iter().find(|d| d.flaechen.contains(&v.id)).map(|d| d.form) {
+    let dach = daecher(book).iter().find(|d| d.flaechen.contains(&v.id));
+    let giebel = dach.is_some_and(|d| d.formmasse().giebel == Some(true));
+    match dach.map(|d| d.form) {
         Some(Form::Flach) => "FLAT_ROOF",
         Some(Form::Pult) => "SHED_ROOF",
         Some(Form::Sattel) => "GABLE_ROOF",
         Some(Form::Walm | Form::Kombiniert) => "HIP_ROOF",
+        // BIM-36. `SHED_ROOF` ist im Schema das Pultdach. Für das Sheddach gibt
+        // es keinen eigenen Wert, sein Name steht im ObjectType.
+        Some(Form::Zelt) => "PAVILION_ROOF",
+        Some(Form::Krueppelwalm) => "HIPPED_GABLE_ROOF",
+        Some(Form::Mansard) if giebel => "GAMBREL_ROOF",
+        Some(Form::Mansard) => "MANSARD_ROOF",
+        Some(Form::Tonne) => "BARREL_ROOF",
+        Some(Form::Shed) => "USERDEFINED",
         // Einzelner Dachkörper ohne Dachmodell.
         None if v.pitch.abs() < 1e-9 => "FLAT_ROOF",
         None if v.ridge <= 1e-9 || v.ridge >= 1. - 1e-9 => "SHED_ROOF",
@@ -1760,6 +1833,38 @@ pub fn write_schema(
     meta: &Meta,
     schema: Schema,
 ) -> Result<String, String> {
+    // BIM-40: Alle Häuser des Projekts in einer Datei.
+    if !book.hausgruppe.is_empty() {
+        return hausgruppe::schreiben(doc, book, meta, schema, None);
+    }
+    gepruft(doc, book, meta)?;
+    let mut file = File {
+        schema,
+        uid: meta.uid.clone(),
+        identity: book.identity.clone(),
+        ..Default::default()
+    };
+    if let Some(g) = &book.coordinates {
+        g.validate()?
+    }
+    let site = file.project(meta, book.coordinates.as_ref());
+    let building = file.building(tr(meta, ["Gebäude", "Edificio", "Building", "Bâtiment"]), site, None);
+    file.group("site", site.obj, &[building.obj]);
+    inhalt(&mut file, doc, book, meta, building)?;
+    ausgeben(file, meta)
+}
+/// BIM-40: ein einzelnes Haus der Gruppe an seiner Stelle im Projekt.
+pub(crate) fn write_house(
+    doc: &Doc,
+    book: &Book,
+    meta: &Meta,
+    schema: Schema,
+    haus: &str,
+) -> Result<String, String> {
+    hausgruppe::schreiben(doc, book, meta, schema, Some(haus))
+}
+/// Prüft alles, was der Export eines Hauses voraussetzt.
+fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
     meta.validate()?;
     book.types.validate(doc, book.house.as_ref())?;
     book.types.validate_assemblies(&book.walls)?;
@@ -1798,16 +1903,16 @@ pub fn write_schema(
             return Err("Für den IFC-Export fehlt ein Bauteil.".into());
         }
     }
-    let mut file = File {
-        schema,
-        uid: meta.uid.clone(),
-        identity: book.identity.clone(),
-        ..Default::default()
-    };
-    if let Some(g) = &book.coordinates {
-        g.validate()?
-    }
-    let building = file.project(meta, book.coordinates.as_ref());
+    Ok(())
+}
+/// Geschosse und Bauteile eines Hauses.
+fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Location) -> Result<(), String> {
+    file.fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
+    // BIM-37: je Haus einmal gerechnet.
+    let keller = (!book.keller.is_empty()).then(|| crate::keller::auswerten(doc, book)).transpose()?;
+    let schornstein = (!book.schornsteine.is_empty()).then(|| crate::schornstein::auswerten(doc, book)).transpose()?;
+    file.keller = keller.map(std::rc::Rc::new);
+    file.schornstein = schornstein.map(std::rc::Rc::new);
     let mut storeys = Vec::new();
     for v in book
         .volumes
@@ -1837,11 +1942,18 @@ pub fn write_schema(
     let profiles = profilkoerper::products(book)?;
     for i in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
         let d = book.house.as_ref().map_or(doc, |h| h.doc(doc, i));
-        storeys.push(file.storey(d, book, meta, building, i, &network, &profiles));
+        storeys.push(file.storey((doc, d), book, meta, building, i, &network, &profiles));
     }
+    file.achsraster(book, building); // BIM-33
     file.wall_types();
     file.net_systems();
+    file.nutzungseinheiten(doc, book); // BIM-34
+    file.garten(book); // LAND-09
     file.group("building", building.obj, &storeys);
+    Ok(())
+}
+fn ausgeben(file: File, meta: &Meta) -> Result<String, String> {
+    let schema = file.schema;
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());
     }

@@ -8,10 +8,14 @@ use super::*;
 pub(in crate::gelaende) const ASPHALT: [u8; 3] = [145, 155, 161];
 pub(in crate::gelaende) const PFLASTER: [u8; 3] = [217, 209, 187];
 pub(in crate::gelaende) const STELLPLATZ: [u8; 3] = [176, 186, 178];
+/// Terrasse im Beispiel H1 und Farbe jeder Terrasse aus LAND-09.
+pub(in crate::gelaende) const TERRASSE: [u8; 3] = [196, 159, 117];
 
 #[derive(Default)]
 pub(in crate::gelaende) struct Belaege {
     h1: bool,
+    /// LAND-09 · Eine eigene Terrasse löst die gezeichnete aus H1 ab.
+    terrasse: bool,
     flaechen: Vec<(Vec<Pt>, [u8; 3])>,
 }
 impl Belaege {
@@ -32,7 +36,11 @@ impl Belaege {
                 }
             }
         }
-        Self { h1, flaechen }
+        Self {
+            h1,
+            terrasse: forms.garten.as_ref().is_some_and(|g| g.hat_terrasse()),
+            flaechen,
+        }
     }
     /// Farbe eines Geländedreiecks. `None` ist Grünfläche.
     pub(in crate::gelaende) fn farbe(&self, p: [V; 3]) -> Option<[u8; 3]> {
@@ -41,7 +49,7 @@ impl Belaege {
             .iter()
             .find(|(r, _)| terrain::inside(Pt::new(x, y), r))
             .map(|(_, f)| *f)
-            .or_else(|| cover(p).filter(|_| self.h1))
+            .or_else(|| cover(p).filter(|f| self.h1 && !(self.terrasse && *f == TERRASSE)))
     }
 }
 impl Forms {

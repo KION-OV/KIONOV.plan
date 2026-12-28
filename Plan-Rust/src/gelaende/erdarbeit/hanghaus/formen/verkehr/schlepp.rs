@@ -110,4 +110,11 @@ pub(super) fn beruehrt(a: &[Pt], b: &[Pt]) -> bool {
         .any(|(p, q)| sb.iter().any(|&(r, s)| terrain::crossing_point(p, q, r, s).is_some()))
         || a.iter().any(|&p| terrain::within(p, b))
         || b.iter().any(|&p| terrain::within(p, a))
+        // Gleiche oder bündig eingepasste Flächen berühren sich nur an Kanten
+        // und Ecken. Ein gemeinsamer Mittelpunkt zeigt die Überdeckung.
+        || [a, b].into_iter().any(|v| {
+            let n = v.len().max(1) as f64;
+            let m = Pt::new(v.iter().map(|p| p.x).sum::<f64>() / n, v.iter().map(|p| p.y).sum::<f64>() / n);
+            terrain::within(m, a) && terrain::within(m, b)
+        })
 }

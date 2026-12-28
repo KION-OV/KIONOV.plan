@@ -278,7 +278,7 @@ fn dachkoerper(d: &Dach, z: f64, eigen: Option<(usize, usize)>) -> Vec<Hindernis
     if let Some(oben) = d.attika_oben() {
         // Die Innenseite genügt. Ein Strahl über ihre Oberkante steigt weiter.
         let innen = linien(&f);
-        let innen = innen.iter().filter(|l| !matches!(l.art, Linienart::Grat | Linienart::Kehle | Linienart::Versatz));
+        let innen = innen.iter().filter(|l| !matches!(l.art, Linienart::Grat | Linienart::Kehle | Linienart::Versatz | Linienart::Knick));
         out.extend(innen.filter_map(|l| {
             Hindernis::neu("Attika", viereck(l.a, l.b, [z + l.za, z + l.zb], [z + oben; 2]), None)
         }));

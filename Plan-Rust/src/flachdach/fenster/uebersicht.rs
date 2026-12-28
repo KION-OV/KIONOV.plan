@@ -44,7 +44,7 @@ pub(super) fn kopf(ui: &mut Ui, c: &Context, u: &Umfeld, e: &Editor) -> Option<T
     if let Some(x) = e.bild.as_ref().and_then(Bild::gezeigt) {
         let k = &x.stand.keil;
         ui.horizontal_wrapped(|ui| {
-            ui.label(bold(format!("Dämmung {} bis {} mm, {} m³", mm(k.kleinste), mm(k.groesste), zahl(k.volumen, 2)), 13.));
+            ui.label(bold(format!("Dämmung {} bis {} mm, {} m³", mm(k.kleinste), mm(k.groesste), zahl(x.netto.volumen, 2)), 13.));
             ui.separator();
             match x.anstau() {
                 Some((h, v)) => ui.label(bold(format!("Anstau bis {} mm, {} m³", mm(h), zahl(v, 2)), 13.)),
@@ -148,8 +148,8 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
     zeile(ui, "Gefälle in der Kehle", &prozent(g.gefaelle / std::f64::consts::SQRT_2));
     zeile(ui, "Dicke am Ablauf", &format!("{} mm", mm(k.kleinste)));
     zeile(ui, "Größte Dicke", &format!("{} mm", mm(k.groesste)));
-    zeile(ui, "Mittlere Dicke", &format!("{} mm", zahl(k.mittlere() * 1000., 1)));
-    zeile(ui, "Fläche und Volumen", &format!("{} m² · {} m³", zahl(k.grund, 2), zahl(k.volumen, 3)));
+    zeile(ui, "Mittlere Dicke", &format!("{} mm", zahl(x.netto.mittlere() * 1000., 1)));
+    zeile(ui, "Fläche und Volumen", &format!("{} m² · {} m³", zahl(x.netto.grund, 2), zahl(x.netto.volumen, 3)));
     if x.ablaeufe.len() > 1 {
         for (n, f) in x.ablaeufe.iter().zip(&x.stand.stau.gebiete) {
             zeile(ui, &format!("Teilfläche {n}"), &format!("{} m²", zahl(f.grund, 2)));

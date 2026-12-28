@@ -4,6 +4,8 @@ use super::*;
 use crate::detail::Book;
 use crate::kern::Doc;
 
+mod ausbau41; // BIM-41
+
 /// Haus am Hof mit einem Geschoss. Innenwand 9 bei x = 5,60 m trennt zwei Räume.
 fn haus() -> (Doc, Book) {
     let d = crate::beispiel::haus();

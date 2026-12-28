@@ -117,7 +117,8 @@ fn auszug(p: &Plan) -> R<Value> {
     }
     let dach = |d: &Dach| {
         let f = d.flaechen().unwrap_or_default();
-        let flaechen: Vec<_> = Dach::teilflaechen(&f)
+        let flaechen: Vec<_> = d
+            .benannte_flaechen(&f)
             .into_iter()
             .map(|(k, stuecke)| {
                 let x = &f[stuecke[0]];

@@ -93,7 +93,10 @@ fn satteldach_fuehrt_giebel_und_traufwaende_auf_gehrung() {
 
 #[test]
 fn jede_dachform_schliesst_die_aussenwaende_des_l_hauses() {
-    for (form, haus) in Form::ALLE.into_iter().flat_map(|f| [(f, false), (f, true)]) {
+    // Zelt, Tonne und Shed lehnen das L ab, das Mansarddach hat zwei Neigungen.
+    // Sie stehen in `formtest.rs`.
+    let formen = [Form::Flach, Form::Pult, Form::Sattel, Form::Walm, Form::Kombiniert, Form::Krueppelwalm];
+    for (form, haus) in formen.into_iter().flat_map(|f| [(f, false), (f, true)]) {
         let mut p = plan(crate::beispiel::haus(), haus);
         let typ = if form == Form::Flach { AUF_PLATTE } else { TYPEN[0].key };
         let d = dach(&mut p, Pt::new(4., 4.), form, typ);
