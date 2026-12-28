@@ -1,0 +1,71 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+G1;Achslänge Nordwand;36;m;0.001;12 × 3.00
+G2;Achslänge Westwand;18;m;0.001;5.00 + 2.00 + 5.50 + 5.50
+G3;Außenmaß in x;36.4;m;0.001;36.00 + 2 × 0.20
+G4;Außenmaß in y;18.4;m;0.001;18.00 + 2 × 0.20
+G5;Außenwandachsen je Geschoss;108;m;0.001;2 × (36.00 + 18.00)
+G6;Geschosse;4;Stück;0;Erdgeschoss und drei Obergeschosse
+G7;Geschosshöhe;3.5;m;0.001;3.09 + 0.30 + 0.11
+G8;Fertigfußboden 3. Obergeschoss;10.5;m;0.001;3 × 3.50
+G9;Oberkante Dachplatte;13.89;m;0.001;10.50 + 3.09 + 0.30
+G10;Geschossplatte brutto auf den Wandachsen;648;m²;0.005;36.00 × 18.00
+G11;Grundfläche in der Außenwandflucht;669.76;m²;0.005;36.40 × 18.40
+R1;Zellenbüro an der Gebäudeecke;12.9876;m²;0.005;(3.00 − 0.20 − 0.06) × (5.00 − 0.20 − 0.06)
+R2;Zellenbüro in der Reihe;13.6512;m²;0.005;(3.00 − 0.12) × 4.74
+R3;Besprechung im Obergeschoss;27.8712;m²;0.005;(6.00 − 0.12) × 4.74
+R4;Technik im Erdgeschoss;27.2076;m²;0.005;(6.00 − 0.20 − 0.06) × 4.74
+R5;Flur;66.04;m²;0.005;35.60 × 1.88 − 12.00 × 0.06 − 2.80 × 0.06
+R6;Großraumbüro;298.0544;m²;0.005;35.60 × 10.74 − 12.24 × 5.56 − 2.92 × 5.56
+R7;Foyer;154.6932;m²;0.005;(21.00 − 0.20 − 0.06) × 10.74 − 12.24 × 5.56
+R8;Konferenz;142.0724;m²;0.005;(15.00 − 0.06 − 0.20) × 10.74 − 2.92 × 5.56
+R9;Treppenhaus 1;14.5176;m²;0.005;(3.00 − 0.24) × (5.50 − 0.24)
+R10;Aufzugsvorraum mit Aufzug;14.5176;m²;0.005;2.76 × 5.26
+R11;WC Damen;7.9524;m²;0.005;(3.00 − 0.12 − 0.06) × (3.00 − 0.12 − 0.06)
+R12;WC Herren;7.9524;m²;0.005;(3.00 − 0.06 − 0.12) × 2.82
+R13;Installationsschacht;1.9024;m²;0.005;(1.00 − 0.12 − 0.06) × (2.50 − 0.06 − 0.12)
+R14;Putzmittel;4.3616;m²;0.005;(2.00 − 0.12) × 2.32
+R15;Teeküche;6.5424;m²;0.005;(3.00 − 0.06 − 0.12) × 2.32
+R16;Treppenhaus 2;14.0968;m²;0.005;(3.00 − 0.12 − 0.20) × 5.26
+R17;Räume im Erdgeschoss;17;Stück;0;6 im Norden + Flur + 2 im Süden + 7 im Kern + Treppenhaus 2
+R18;Räume je Obergeschoss;21;Stück;0;11 im Norden + Flur + Großraum + 7 im Kern + Treppenhaus 2
+R19;Raumflächen Erdgeschoss;600.5488;m²;0.05;165.90 + 66.04 + 296.7656 + 71.8432
+R20;Raumflächen je Obergeschoss;598.9936;m²;0.05;163.056 + 66.04 + 298.0544 + 71.8432
+R21;Benannte Räume;80;Stück;0;17 + 3 × 21
+O1;Fenster Erdgeschoss;31;Stück;0;12 + 11 + 5 + 3
+O2;Fenster je Obergeschoss;32;Stück;0;12 + 12 + 5 + 3
+O3;Türen Erdgeschoss;17;Stück;0;6 + 5 + 2 + 2 + 2 nach außen
+O4;Türen je Obergeschoss;20;Stück;0;11 + 5 + 2 + 2
+O5;Öffnungen in den Außenwänden Erdgeschoss;86.38955;m²;0.005;20 × 1.51 × 1.385 + 11 × 2.51 × 1.385 + 1.76 × 2.135 + 1.135 × 2.26
+O6;Öffnungen in den Außenwänden je Obergeschoss;83.5432;m²;0.005;20 × 1.51 × 1.385 + 12 × 2.51 × 1.385
+T1;Treppen;6;Stück;0;2 × 3
+T2;Steigung;0.175;m;0.0001;3.50 / 20
+T3;Auftritt;0.28;m;0.0001;2.52 / 9
+T4;Lauflinie einer Treppe;7.54;m;0.001;2 × (2.52 + 0.60) + 1.30
+T5;Deckenöffnung einer Treppe;9.802;m²;0.002;(2.50 + 2 × 0.05) × (2.52 + 1.20 + 0.05)
+E1;Deckenöffnung Aufzug;4.3896;m²;0.002;2.36 × 1.86
+E2;Deckenöffnung Installationsschacht;1.9024;m²;0.002;0.82 × 2.32
+E3;Halte des Aufzugs;4;Stück;0;ein Halt je Geschoss
+E4;Geschossdecke netto;622.104;m²;0.01;648.00 − 2 × 9.802 − 4.3896 − 1.9024
+E5;Rohdecke netto;186.6312;m³;0.01;622.104 × 0.30
+K1;Stützen je Geschoss;4;Stück;0;2 × 2
+K2;Stützen gesamt;16;Stück;0;4 × 4
+K3;Volumen aller Stützen;4.4496;m³;0.001;16 × 0.30 × 0.30 × 3.09
+K4;Außenwände Erdgeschoss netto;98.93218;m³;0.01;(108.00 × 3.09 − 86.38955) × 0.40
+K5;Außenwände 1. Obergeschoss netto;100.07072;m³;0.01;(108.00 × 3.09 − 83.5432) × 0.40
+K6;Kernwände Erdgeschoss netto;39.653532;m³;0.01;(57.50 × 3.09 − 7 × 0.885 × 2.01) × 0.24
+K7;Streifenfundamente Länge;153.85;m;0.001;108.00 + 35.00 + 2 × 3.00 + 4.85
+K8;Streifenfundamente Volumen;50.00125;m³;0.005;153.85 × 0.65 × 0.50
+K9;Einzelfundamente Volumen;6.48;m³;0.001;4 × 1.80 × 1.80 × 0.50
+K10;Sohle der Fundamente;-0.91;m;0.001;−0.11 − 0.30 − 0.50
+D1;Dachfläche zwischen den Attiken;626.56;m²;0.005;35.60 × 17.60
+D2;Dämmung am Ablauf;0.12;m;0.0001;Mindestdicke
+D3;Größte Dicke der Dämmung;0.374;m;0.0001;0.12 + 12.70 × 0.02
+D4;Volumen der Gefälledämmung;158.614013;m³;0.005;0.02 × 4 × (219.5805 + 823.254667) + 0.12 × 626.56
+D5;Einzugsfläche je Ablauf;313.28;m²;0.005;17.80 × 17.60
+D6;Wassertiefe am verschlossenen Ablauf;0.05;m;0.0001;1.00 × 0.02 + 0.03
+D7;Benetzte Fläche je Ablauf;25;m²;0.005;(2 × 0.05 / 0.02)²
+D8;Wasser bis zum Notablauf je Ablauf;0.416667;m³;0.0005;25.00 × 0.05 / 3
+D9;Module;152;Stück;0;11 × 2 × 7 − 2
+D10;Nennleistung;60.8;kWp;0.001;152 × 0.400
+D11;Abstand der Doppelreihen;2.819616;m;0.0001;2 × 1.00 × cos 10° + 0.05 + 0.80
+P1;Grundrissblätter im Planpaket;4;Stück;0;ein Blatt je Geschoss
