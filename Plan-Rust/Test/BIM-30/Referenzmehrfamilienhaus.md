@@ -171,7 +171,7 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie wurden aus diesem 
 
 Jede Zeile ist ein Abschnitt aus einer oder mehreren Fachoperationen. Der Verlauf fasst 100 Schritte. Deshalb stehen alle Öffnungen, die sich wiederholen, im Erdgeschoss, bevor die Geschosse kopiert werden.
 
-1. **Erdgeschoss.** Außenwände, Treppenraum, Schacht, Wohnungen West und Mitte, mit Wandtypen.
+1. **Erdgeschoss.** Außenwände, Treppenraum, Schacht, Wohnungen West und Mitte und die gemeinsamen Wände der Wohnungen Ost, mit Wandtypen.
 2. **Öffnungen.** Fenster und Türen, die in allen Wohngeschossen gleich sind, als Reihen.
 3. **1. Obergeschoss.** Kopie, dazu Wohnung Ost mit drei Zimmern und das Fenster im Treppenraum.
 4. **2. Obergeschoss.** Kopie, danach der große Wohnraum in Wohnung 2.1.
@@ -198,3 +198,27 @@ Diese Punkte sind im Modell nicht gelöst. Sie sind keine Mängel des Prüfblatt
 | Aufzug | Die Schachtgrube und die Überfahrt sind nicht mit Gründung und Dachplatte abgestimmt. |
 | Keller | Kellerfenster, Lüftung und eine Rampe für Fahrräder fehlen. |
 | Lüftung | Das Bad der mittleren Wohnungen liegt innen und braucht eine Lüftung. |
+| Dachentwässerung | PLAN ordnet jede geneigte Dachfläche einem Ablauf zu, obwohl jede Rinne zwei Fallrohre hat. Regenspende, Nachweis der Rinnen und Einleitstelle fehlen. |
+| Solaranlage | Wechselrichter, Stränge, Masse der Module, Unterkonstruktion und Lasten sind nicht angegeben. |
+| Gelände | Das Gelände ist nicht modelliert. Die Terrassenplatten liegen ohne Unterbau vor dem Haus. |
+
+## Stand der Umsetzung
+
+Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben, aber noch nicht übersetzt und nicht getestet. Kein Wert im Prüfblatt ist bisher mit dem Modell verglichen. rustfmt hat nur die Syntax geprüft.
+
+| Datei | Inhalt |
+| --- | --- |
+| `src/referenzmehrfamilienhaus.rs` | Zwölf Bauabschnitte, nach Zählung im Quelltext 67 Schritte |
+| `src/referenzmehrfamilienhaus/tests.rs` | Vergleich aller 91 Zeilen des Prüfblatts, Baustoffe, Angaben ohne Nachweis, Verlauf, Speichern, Ausgabe, Gleichlauf, Einstieg |
+| `src/fensterprobe/mehrfamilienbild.rs` | Acht Prüfbilder: zwei Ansichten in 3D, vier Grundrisse, zwei Schnitte |
+| `src/baukoerper/plattenserie.rs` | `Plan::platten_setzen` legt mehrere freie Platten in einem Schritt an, mit derselben Prüfung wie das Baukörperfenster |
+
+Modell und Tests bauen auf den Bausteinen aus BIM-20 auf und sind deshalb noch nicht eingebunden. Sobald BIM-20 und BIM-27 in `main` sind, fehlen diese Einträge:
+
+1. `src/main.rs`: `mod referenzmehrfamilienhaus;`
+2. `src/referenzgebaeude.rs`: `GEBAEUDE` in `LISTE`.
+3. `src/einstieg.rs`: Befehl mit der Nummer aus `LISTE` und der Name im Test der Projektauswahl. Dabei prüfen, ob das Startfenster in beiden Größen noch Platz hat.
+4. `src/fensterprobe.rs`: Modul `mehrfamilienbild` und seine Bilder vor „Erststart“.
+5. `src/baukoerper.rs`: `#[allow(dead_code)]` an `plattenserie` entfernen.
+
+Mit der Umgebungsvariable `KIONOV_MFH_PLAENE` schreibt der Test `vom_leeren_blatt_bis_zu_den_plaenen` die Pläne in einen Ordner, damit sie angesehen werden können.
