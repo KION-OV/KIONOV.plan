@@ -271,10 +271,8 @@ struct DxfPoly {
     bogen: bool,
 }
 
-/// ASCII-DXF mit LWPOLYLINE oder POLYLINE/VERTEX und TEXT/MTEXT als
-/// Flurstücksnummer. Ineinanderliegende geschlossene Linien werden zu
-/// Außen- und Innenringen. Offene Linien bleiben unberücksichtigt.
-pub(crate) fn dxf(text: &str) -> R<Roh> {
+/// Zeilenpaare aus Gruppencode und Wert einer ASCII-DXF.
+pub(super) fn dxf_paare(text: &str) -> R<Vec<(i32, &str)>> {
     let mut lines: Vec<&str> = text.lines().map(str::trim).collect();
     while lines.last().is_some_and(|l| l.is_empty()) {
         lines.pop();
@@ -282,12 +280,19 @@ pub(crate) fn dxf(text: &str) -> R<Roh> {
     if lines.len() % 2 != 0 {
         return Err("DXF unvollständig. Bitte als ASCII-DXF speichern.".into());
     }
-    let pairs: Vec<(i32, &str)> = lines
+    lines
         .chunks(2)
         .filter(|c| c.len() == 2)
         .map(|c| c[0].parse::<i32>().map(|k| (k, c[1])))
         .collect::<Result<_, _>>()
-        .map_err(|_| "DXF nicht lesbar. Binäres DXF wird nicht unterstützt.")?;
+        .map_err(|_| "DXF nicht lesbar. Binäres DXF wird nicht unterstützt.".into())
+}
+
+/// ASCII-DXF mit LWPOLYLINE oder POLYLINE/VERTEX und TEXT/MTEXT als
+/// Flurstücksnummer. Ineinanderliegende geschlossene Linien werden zu
+/// Außen- und Innenringen. Offene Linien bleiben unberücksichtigt.
+pub(crate) fn dxf(text: &str) -> R<Roh> {
+    let pairs = dxf_paare(text)?;
     let mut roh = Roh::default();
     let mut einheit = 6;
     let mut polys: Vec<DxfPoly> = Vec::new();

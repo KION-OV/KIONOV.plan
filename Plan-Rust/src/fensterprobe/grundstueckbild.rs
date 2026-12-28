@@ -1,15 +1,16 @@
-//! LAND-03, LAND-04 · Flurstücke, Umgebung und Baufenster im echten Fenster,
+//! LAND-03, LAND-04, LAND-15 · Flurstücke, Umgebung und Baufenster im echten Fenster,
 //! auf dem erfundenen Prüffall mit der erfundenen Ortsregel.
 use super::technikbild;
 use crate::{app::Plan, grundstueck::dialog::Ansicht};
 
-pub(super) const NAMEN: [&str; 6] = [
+pub(super) const NAMEN: [&str; 7] = [
     "Flurstuecke-Kataster",
     "Flurstuecke-Verbunden",
     "Flurstuecke-Geteilt",
     "Umgebung-Ebenen",
     "Auflagen-Lageplan",
     "Auflagen-Schnitt",
+    "Flurstuecke-Weitergeben",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {

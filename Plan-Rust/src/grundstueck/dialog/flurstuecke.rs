@@ -1,5 +1,5 @@
 //! LAND-03 · Reiter „Flurstücke“: verbinden, trennen, teilen, Grenzpunkte und
-//! Flächen, dazu der Austausch als Datei.
+//! Flächen. Der Austausch als Datei steht in `austausch.rs`.
 use super::*;
 use crate::grundstueck::flurstuecke::{finden, grenzpunkte, Eingriff, Flaechenangabe, Parzelle, Vorgang};
 use crate::wegsuche::grenzwert::{feldzeile, meter};
@@ -21,7 +21,7 @@ impl Ansicht {
         self.fehler.is_empty()
     }
     pub(super) fn flurstuecke_seite(&mut self, ui: &mut Ui) {
-        self.austausch_zeile(ui);
+        self.einlesen_zeile(ui);
         let Some(g) = self.entwurf.clone().filter(|g| g.kataster.is_some()) else {
             ui.label(txt("Zuerst ein Kataster einlesen oder eine Austauschdatei öffnen."));
             return;
@@ -33,6 +33,7 @@ impl Ansicht {
                 return;
             }
         };
+        self.ausgabe_zeile(ui, &g, &stand);
         ui.label(bold("Flurstücke", 14.));
         self.auswahl_liste(ui, &g, &stand);
         ui.separator();
@@ -91,48 +92,6 @@ impl Ansicht {
         ui.separator();
         self.schritte_liste(ui, &g);
         self.flaechen_zeile(ui, &g, &stand);
-    }
-
-    fn austausch_zeile(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            let da = self.entwurf.as_ref().is_some_and(|g| g.kataster.is_some());
-            if ui
-                .add_enabled(da, Button::new("Datei schreiben …"))
-                .on_hover_text("GeoJSON mit Grenzen, Entwürfen, Flächen, Quellen und Umgebung. Auflagen und Freigaben sind nicht enthalten.")
-                .clicked()
-            {
-                self.austausch_schreiben();
-            }
-            if ui.button("Austausch einlesen …").on_hover_text("Eine von PLAN geschriebene GeoJSON-Datei").clicked() {
-                self.austausch_lesen();
-            }
-        });
-        ui.separator();
-    }
-    fn austausch_schreiben(&mut self) {
-        let Some(g) = &self.entwurf else { return };
-        let text = match g.schreiben() {
-            Ok(t) => t,
-            Err(e) => {
-                self.fehler = e;
-                return;
-            }
-        };
-        let Some(path) = rfd::FileDialog::new().add_filter("GeoJSON", &["geojson"]).set_file_name("Grundstueck.geojson").save_file() else { return };
-        match std::fs::write(&path, text) {
-            Ok(()) => {
-                self.fehler.clear();
-                self.protokoll.push("Austauschdatei geschrieben.".into());
-            }
-            Err(e) => self.fehler = format!("Datei nicht geschrieben: {e}"),
-        }
-    }
-    fn austausch_lesen(&mut self) {
-        let Some(path) = rfd::FileDialog::new().add_filter("GeoJSON", &["geojson", "json"]).pick_file() else { return };
-        match lesen_lokal(&path).and_then(|b| crate::grundstueck::austausch::lesen(&b)) {
-            Ok(neu) => self.mit_bezug(neu.bezug, Schritt::Einlesen(Box::new(neu))),
-            Err(e) => self.fehler = e,
-        }
     }
 
     fn auswahl_liste(&mut self, ui: &mut Ui, g: &Grundstueck, stand: &[Parzelle]) {

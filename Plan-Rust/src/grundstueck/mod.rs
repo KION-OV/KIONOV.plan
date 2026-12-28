@@ -689,7 +689,7 @@ pub(crate) fn kataster_lesen(datei: &str, bytes: &[u8], gewaehlt: Option<Bezug>,
         return Err("Kataster als GeoJSON, DXF oder GML einlesen. OSM ist Kontext, kein amtlicher Bestand.".into());
     }
     let text = std::str::from_utf8(bytes).map_err(|_| "Bitte UTF-8 verwenden.")?;
-    if format == Format::GeoJson && austausch::erkannt(text) {
+    if austausch::erkannt(text) {
         return Err("Diese Datei hat PLAN geschrieben und kann Entwürfe enthalten. Bitte unter „Flurstücke“ mit „Austausch einlesen“ öffnen.".into());
     }
     let roh = einlesen::lesen(format, text)?;
