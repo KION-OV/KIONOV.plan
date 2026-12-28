@@ -2,6 +2,7 @@
 //! Dokumente und vor allem die Zahlen der „Ortsregel“ sind frei erfunden. Sie
 //! gelten nirgends. Die Rechnung dazu steht in `Test/LAND-03/Handrechnung.md`
 //! und `Test/LAND-04/Handrechnung.md`.
+use super::auflagen::ansatz::{Ansatz, Posten};
 use super::auflagen::{Art, Auflage, Gelaendebezug, Herkunft};
 use super::flurstuecke::{Eingriff, Flaechenangabe};
 use super::umgebung::{Ebene, Ebenenart, Form, Hoehen, Objekt};
@@ -13,15 +14,15 @@ use crate::wegsuche::grenzwert::{Angabe, Grenzwert};
 
 pub(crate) const GEOJSON: &str = include_str!("../../Test/LAND-03/Flurstuecke.geojson");
 const O: XY = [680_000., 5_150_000.];
-const PROFIL: &str = "muster-ortsregel";
-const PLAN: &str = "Erfundener Lageplan zur Musterregel";
-const STAND: &str = "2026-11-03";
+pub(super) const PROFIL: &str = "muster-ortsregel";
+pub(super) const PLAN: &str = "Erfundener Lageplan zur Musterregel";
+pub(super) const STAND: &str = "2026-11-03";
 
 /// Punkt aus Ost und Nord der Handrechnung.
 pub(crate) fn xy(ost: f64, nord: f64) -> XY {
     [O[0] + ost, O[1] + nord]
 }
-fn feld(o: [f64; 2], n: [f64; 2]) -> Vec<XY> {
+pub(super) fn feld(o: [f64; 2], n: [f64; 2]) -> Vec<XY> {
     vec![xy(o[0], n[0]), xy(o[1], n[0]), xy(o[1], n[1]), xy(o[0], n[1])]
 }
 
@@ -123,13 +124,15 @@ pub(crate) fn auflagen(r: &Regelwerk) -> R<Vec<Auflage>> {
     let wert = |wert: f64, abschnitt: &str| -> R<Option<Grenzwert>> {
         Angabe { wert, fundstelle: format!("Erfundene Ortsregel, Abschnitt {abschnitt}"), stand: "2026".into(), profil: PROFIL.into() }.binden(r).map(Some)
     };
+    // LAND-14: Die erfundene Ortsregel sieht ausdrücklich keine Eckbögen vor.
+    let ohne_bogen = Ansatz::binden(&Angabe { wert: 0., fundstelle: "Erfundene Ortsregel, Abschnitt 4.3".into(), stand: "2026".into(), profil: PROFIL.into() }, r)?;
     let herkunft = || Some(Herkunft { dokument: PLAN.into(), stand: STAND.into() });
     let neu = Auflage::neu;
     Ok(vec![
         Auflage { verlauf: vec![xy(5., 8.), xy(33., 8.)], herkunft: herkunft(), wert: wert(0.15, "4.1")?, ..neu("Baulinie Süd", Art::Baulinie) },
         Auflage { verlauf: feld([5., 33.], [5., 22.]), geschlossen: true, herkunft: herkunft(), ..neu("Baugrenze", Art::Baugrenze) },
         Auflage { wert: wert(3.25, "4.2")?, ..neu("Grenzabstand", Art::Grenzabstand) },
-        Auflage { wert: wert(0.55, "4.3")?, mindest: wert(3.25, "4.3")?, bezug: Some(Gelaendebezug::TiefsterPunkt), ..neu("Abstandsfläche", Art::Abstandsflaeche) },
+        Auflage { wert: wert(0.55, "4.3")?, mindest: wert(3.25, "4.3")?, bezug: Some(Gelaendebezug::TiefsterPunkt), ansaetze: [(Posten::Ecken, ohne_bogen)].into(), ..neu("Abstandsfläche", Art::Abstandsflaeche) },
         Auflage { wert: wert(8.5, "4.4")?, bezug: Some(Gelaendebezug::Eckenmittel), ..neu("Gebäudehöhe", Art::Hoehe) },
         Auflage { verlauf: vec![xy(0., 3.), xy(54., 3.)], herkunft: herkunft(), wert: wert(3.2, "4.5")?, ..neu("Wegerecht", Art::Wegerecht) },
         Auflage { verlauf: vec![xy(19., 0.), xy(19., 29.)], herkunft: herkunft(), wert: wert(1.75, "4.6")?, ..neu("Schutzstreifen Leitung", Art::Schutzstreifen) },

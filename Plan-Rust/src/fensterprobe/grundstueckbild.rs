@@ -1,15 +1,18 @@
 //! LAND-03, LAND-04 · Flurstücke, Umgebung und Baufenster im echten Fenster,
-//! auf dem erfundenen Prüffall mit der erfundenen Ortsregel.
+//! auf dem erfundenen Prüffall mit der erfundenen Ortsregel. LAND-14 zeigt
+//! Dach und Keller am eigenen Prüfhaus.
 use super::technikbild;
 use crate::{app::Plan, grundstueck::dialog::Ansicht};
 
-pub(super) const NAMEN: [&str; 6] = [
+pub(super) const NAMEN: [&str; 8] = [
     "Flurstuecke-Kataster",
     "Flurstuecke-Verbunden",
     "Flurstuecke-Geteilt",
     "Umgebung-Ebenen",
     "Auflagen-Lageplan",
     "Auflagen-Schnitt",
+    "Abstandsflaechen-Lageplan", // LAND-14
+    "Abstandsflaechen-Schnitt", // LAND-14
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
@@ -21,7 +24,11 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     // Das Gebäude der vorigen Bilder gehört nicht zu diesem Grundstück.
     p.doc = Default::default();
     p.book = Default::default();
-    p.grundstueck_beispiel().expect("Prüffall Grundstück");
+    if ix < 6 {
+        p.grundstueck_beispiel().expect("Prüffall Grundstück");
+    } else {
+        p.abstandsflaechen_beispiel(crate::baukoerper::dach::Form::Sattel, 45.).expect("Prüffall Abstandsflächen");
+    }
     let a = Ansicht::probe(p, ix);
     p.grundstueck_zeigen(a);
 }

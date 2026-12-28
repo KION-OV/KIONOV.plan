@@ -4,14 +4,25 @@
 //! mit Fundstelle ein, gebunden an ein gewähltes Regelprofil. Fehlt der Wert,
 //! der Verlauf oder die Quelle, bleibt die Auflage offen und sperrt die
 //! Freigabe. Eine Ausnahme wirkt nur mit Begründung, Beleg und Wert.
+//!
+//! LAND-14 ergänzt Dachanteil, Giebel, Eckbögen, Dachüberstand und
+//! Untergeschosse. Auch diese Ansätze kommen aus dem gewählten Regelprofil.
 use super::*;
 use crate::regelwerk;
 use crate::wegsuche::grenzwert::Grenzwert;
+use ansatz::{Ansatz, Giebelform, Posten};
+use std::collections::BTreeMap;
 
+pub(crate) mod ansatz; // LAND-14
+pub(crate) mod feld; // LAND-14
 pub(crate) mod freigabe;
 pub(crate) mod haus;
+pub(crate) mod musterhaus; // LAND-14
 pub(crate) mod pruefung;
 pub(crate) mod schnitt;
+mod wandkopf; // LAND-14
+#[cfg(test)]
+mod dachtests; // LAND-14
 #[cfg(test)]
 mod tests;
 
@@ -158,16 +169,28 @@ pub(crate) struct Auflage {
     pub mindest: Option<Grenzwert>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bezug: Option<Gelaendebezug>,
+    /// LAND-14: Wie Dach, Ecken, Überstand und Untergeschosse zählen.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ansaetze: BTreeMap<Posten, Ansatz>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub giebelform: Option<Giebelform>,
     /// Warum die Auflage ungeklärt ist. Leer, wenn sie geklärt ist.
     #[serde(default)]
     pub unsicher: String,
 }
 impl Auflage {
     pub(crate) fn neu(name: &str, art: Art) -> Self {
-        Self { name: name.into(), art, verlauf: vec![], geschlossen: false, herkunft: None, wert: None, mindest: None, bezug: None, unsicher: String::new() }
+        Self { name: name.into(), art, verlauf: vec![], geschlossen: false, herkunft: None, wert: None, mindest: None, bezug: None, ansaetze: BTreeMap::new(), giebelform: None, unsicher: String::new() }
     }
     pub(crate) fn werte(&self) -> impl Iterator<Item = &Grenzwert> {
         self.wert.iter().chain(&self.mindest)
+    }
+    /// Alle Zahlen der Auflage mit Bedeutung und Quelle.
+    pub(crate) fn angaben(&self) -> impl Iterator<Item = (&'static str, &Grenzwert)> {
+        let art = self.art;
+        let wert = self.wert.iter().map(move |w| (art.wert(), w));
+        let mindest = self.mindest.iter().map(|w| ("Mindesttiefe in m", w));
+        wert.chain(mindest).chain(self.ansaetze.iter().map(move |(p, x)| (p.titel(art), x.quelle())))
     }
     /// Form der Eingabe. Fehlende Angaben sind erlaubt und bleiben offen.
     fn pruefen(&self, bezug: Bezug) -> R<()> {
@@ -188,6 +211,12 @@ impl Auflage {
         }
         if self.mindest.is_some() && self.art != Art::Abstandsflaeche {
             return Err(wo("Eine Mindesttiefe gibt es nur bei Abstandsflächen.".into()));
+        }
+        for (p, x) in &self.ansaetze {
+            x.pruefen(*p, self.art).map_err(wo)?;
+        }
+        if self.giebelform.is_some() && self.art != Art::Abstandsflaeche {
+            return Err(wo("Eine Form der Giebelfläche gibt es nur bei Abstandsflächen.".into()));
         }
         if self.bezug.is_some() && !self.art.mit_bezug() {
             return Err(wo("Diese Auflage hat keinen Höhenbezug.".into()));
@@ -228,6 +257,9 @@ impl Auflage {
 pub(crate) struct Ausnahme {
     pub auflage: String,
     pub hauslage: String,
+    /// LAND-14: Die Ausnahme gilt für die Untergeschosse.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unten: bool,
     /// Zugelassenes Ergebnis in der Einheit der Auflage.
     #[serde(default)]
     pub wert: Option<f64>,
@@ -250,6 +282,13 @@ impl Ausnahme {
     }
     pub(crate) fn belegt(&self) -> bool {
         self.fehlt().is_empty()
+    }
+    /// Auflage und Hauslage in Worten.
+    pub(crate) fn wofuer(&self) -> String {
+        format!("{} für {}{}", self.auflage, self.hauslage, if self.unten { ", Untergeschosse" } else { "" })
+    }
+    pub(crate) fn gleiche(&self, auflage: &str, hauslage: &str, unten: bool) -> bool {
+        self.auflage == auflage && self.hauslage == hauslage && self.unten == unten
     }
 }
 
@@ -276,7 +315,7 @@ pub(crate) enum Vorgang {
     Auflage(Auflage),
     Entfernen { name: String },
     Ausnahme(Ausnahme),
-    AusnahmeEntfernen { auflage: String, hauslage: String },
+    AusnahmeEntfernen { auflage: String, hauslage: String, unten: bool },
 }
 
 fn text(t: &str, max: usize, was: &str) -> R<()> {
@@ -372,18 +411,17 @@ pub(super) fn anwenden(g: &mut Grundstueck, v: Vorgang) -> R<String> {
             }
             let fehlt = neu.fehlt();
             let t = format!(
-                "Ausnahme von {} für {} eingetragen{}.",
-                neu.auflage,
-                neu.hauslage,
+                "Ausnahme von {} eingetragen{}.",
+                neu.wofuer(),
                 if fehlt.is_empty() { String::new() } else { format!(", noch ohne {}. Sie wirkt nicht und sperrt die Freigabe", fehlt.join(" und ")) }
             );
-            a.ausnahmen.retain(|x| x.auflage != neu.auflage || x.hauslage != neu.hauslage);
+            a.ausnahmen.retain(|x| !x.gleiche(&neu.auflage, &neu.hauslage, neu.unten));
             a.ausnahmen.push(neu);
             t
         }
-        Vorgang::AusnahmeEntfernen { auflage, hauslage } => {
+        Vorgang::AusnahmeEntfernen { auflage, hauslage, unten } => {
             let n = a.ausnahmen.len();
-            a.ausnahmen.retain(|x| x.auflage != auflage || x.hauslage != hauslage);
+            a.ausnahmen.retain(|x| !x.gleiche(&auflage, &hauslage, unten));
             if n == a.ausnahmen.len() {
                 return Err(format!("Für {hauslage} gibt es keine Ausnahme von {auflage}."));
             }

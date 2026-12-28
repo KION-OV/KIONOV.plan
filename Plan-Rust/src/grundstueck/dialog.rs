@@ -124,6 +124,7 @@ impl Ansicht {
             }
             3 => a.reiter = Reiter::Umgebung,
             4 => a.hauslage_zeigen(beispiel::LAGE_B, false),
+            6 | 7 => a.hauslage_zeigen(super::auflagen::haus::BESTAND, ix == 7), // LAND-14
             _ => a.hauslage_zeigen(beispiel::LAGE_B, true),
         }
         a

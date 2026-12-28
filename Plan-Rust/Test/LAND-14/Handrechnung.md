@@ -108,6 +108,6 @@ Der Schnitt läuft bei Nord 8 durch First und Keller. Station 0 ist die Westgren
 | Grenzabstand 3,75 m, Überstand bis 0,40 m bleibt außer Betracht | der Überstand zählt voll, 3,50 m, **Abweichung**, es fehlen 0,25 m |
 | Kein Ansatz für Untergeschosse | Grenzabstand, Baugrenze und Schutzstreifen der Untergeschosse **offen**, das Haus bleibt eingehalten |
 | Unbelegte Ausnahme für das Untergeschoss | wirkt nicht und sperrt die Freigabe |
-| Untergeschoss genau unter dem Haus | kein eigener Befund, Geschossflächenzahl (80 + 0,40 · 80) / 1.596 = 0,07018 |
+| Untergeschoss genau unter dem Haus, Grenzabstand ohne Ansatz für Untergeschosse | kein eigener Befund beim Grenzabstand, Geschossflächenzahl (80 + 0,40 · 80) / 1.596 = 0,07018 |
 
 Die Werte aus [LAND-04](../LAND-04/Handrechnung.md) bleiben unverändert. Deren erfundene Regel sieht ausdrücklich keine Eckbögen vor.

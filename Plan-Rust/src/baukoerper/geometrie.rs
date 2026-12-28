@@ -216,6 +216,29 @@ impl Body {
     pub fn summit(&self) -> f64 {
         Ridge::new(self).rise
     }
+    /// LAND-14: Ebene Stücke der Dachhaut mit z = e\[0\]·x + e\[1\]·y + e\[2\],
+    /// gemessen ab dem Höhenbezug des Körpers. Öffnungen bleiben unberücksichtigt.
+    pub(crate) fn dachebenen(&self) -> Vec<(Vec<Pt>, [f64; 3])> {
+        if self.kind != Kind::Roof || self.ring.len() < 3 {
+            return Vec::new();
+        }
+        let g = Ridge::new(self);
+        let teile = if dach::konvex(&self.ring) {
+            vec![self.ring.clone()]
+        } else {
+            platte::dreiecke(&self.ring).into_iter().map(|t| t.to_vec()).collect()
+        };
+        let mut out = Vec::new();
+        for t in teile {
+            // Vor dem First steigt die Fläche in Richtung der Normalen.
+            for (ring, s) in divide(&t, |p| g.distance(p)).into_iter().zip([g.slope, -g.slope]) {
+                if ring.len() >= 3 && platte::flaeche(&ring) > 1e-6 {
+                    out.push((ring, [g.normal.x * s, g.normal.y * s, g.rise - g.centre * s]));
+                }
+            }
+        }
+        out
+    }
     pub fn ridge_lines(&self) -> Vec<(Pt, Pt)> {
         if self.kind != Kind::Roof || self.ring.len() < 3 {
             return Vec::new();

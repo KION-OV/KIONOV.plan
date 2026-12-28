@@ -1,10 +1,14 @@
 //! LAND-04 · Reiter „Baufenster“: Auflagen eintragen, Hauslagen vergleichen,
-//! den engsten Punkt im Schnitt zeigen und eine Lage freigeben.
+//! den engsten Punkt im Schnitt zeigen und eine Lage freigeben. LAND-14
+//! ergänzt Dachanteile, Eckbögen, Dachüberstand und Untergeschosse.
 use super::*;
 use crate::detail::Book;
+use crate::grundstueck::auflagen::ansatz::{Ansatz, Giebelform, Posten};
 use crate::grundstueck::auflagen::{freigabe, haus, pruefung as rechnung, schnitt, Art, Auflage, Ausnahme, Gelaendebezug, Herkunft, Verlauf, Vorgang};
+use crate::kern::Doc;
 use crate::regelwerk::Regelwerk;
 use crate::wegsuche::grenzwert::{feldzeile, meter, Angabe, Grenzwert, Urteil};
+use std::collections::BTreeMap;
 
 /// Ergebnis einer Hauslage samt Schnitt und Freigabe.
 struct Ergebnis {
@@ -14,8 +18,10 @@ struct Ergebnis {
     sperren: Vec<String>,
     freigabe: Option<String>,
 }
-/// Zwischenspeicher, gültig für genau diesen Entwurf und dieses Regelwerk.
+/// Zwischenspeicher, gültig für genau diesen Entwurf, dieses Regelwerk und
+/// diesen Stand des Modells.
 struct Rechenstand {
+    revision: u64,
     grundstueck: Grundstueck,
     regelwerk: Regelwerk,
     ergebnisse: Vec<Ergebnis>,
@@ -37,6 +43,8 @@ pub(super) struct Eingabe {
     name: String,
     wert: String,
     mindest: String,
+    ansaetze: BTreeMap<Posten, String>,
+    giebelform: Option<Giebelform>,
     profil: String,
     fundstelle: String,
     ausgabe: String,
@@ -47,6 +55,7 @@ pub(super) struct Eingabe {
     bezugshoehe: String,
     unsicher: String,
     ausnahme: String,
+    ausnahme_unten: bool,
     zugelassen: String,
     begruendung: String,
     beleg: String,
@@ -66,6 +75,8 @@ impl Default for Eingabe {
             name: leer(),
             wert: leer(),
             mindest: leer(),
+            ansaetze: BTreeMap::new(),
+            giebelform: None,
             profil: leer(),
             fundstelle: leer(),
             ausgabe: leer(),
@@ -76,6 +87,7 @@ impl Default for Eingabe {
             bezugshoehe: leer(),
             unsicher: leer(),
             ausnahme: leer(),
+            ausnahme_unten: false,
             zugelassen: leer(),
             begruendung: leer(),
             beleg: leer(),
@@ -86,10 +98,10 @@ impl Default for Eingabe {
     }
 }
 
-fn rechnen(book: &Book, g: &Grundstueck) -> Rechenstand {
+fn rechnen(doc: &Doc, book: &Book, g: &Grundstueck, revision: u64) -> Rechenstand {
     let mut b = book.clone();
     b.site.grundstueck = Some(Box::new(g.clone()));
-    let ergebnisse = haus::hauslagen(&b)
+    let ergebnisse = haus::hauslagen(doc, &b)
         .into_iter()
         .map(|haus| {
             let pruefung = rechnung::pruefen(&b, &haus);
@@ -104,7 +116,7 @@ fn rechnen(book: &Book, g: &Grundstueck) -> Rechenstand {
             Ergebnis { haus, pruefung, schnitt, sperren, freigabe }
         })
         .collect();
-    Rechenstand { grundstueck: g.clone(), regelwerk: book.regelwerk.clone(), ergebnisse }
+    Rechenstand { revision, grundstueck: g.clone(), regelwerk: book.regelwerk.clone(), ergebnisse }
 }
 
 impl Ansicht {
@@ -118,15 +130,16 @@ impl Ansicht {
         self.schritt(Schritt::Auflagen(v));
         self.fehler.is_empty()
     }
-    /// Rechnet nur neu, wenn sich Grundstück oder Regelwerk geändert haben.
+    /// Rechnet nur neu, wenn sich Grundstück, Regelwerk oder Modell geändert
+    /// haben.
     pub(super) fn auflagen_rechnen(&mut self, p: &Plan) {
         let Some(g) = &self.entwurf else {
             self.bau.stand = None;
             return;
         };
-        let aktuell = self.bau.stand.as_ref().is_some_and(|s| s.grundstueck == *g && s.regelwerk == p.book.regelwerk);
+        let aktuell = self.bau.stand.as_ref().is_some_and(|s| s.revision == p.revision.current() && s.grundstueck == *g && s.regelwerk == p.book.regelwerk);
         if !aktuell {
-            self.bau.stand = Some(rechnen(&p.book, g));
+            self.bau.stand = Some(rechnen(&p.doc, &p.book, g, p.revision.current()));
         }
         let namen: Vec<&str> = self.bau.stand.iter().flat_map(|s| &s.ergebnisse).map(|e| e.haus.name.as_str()).collect();
         if !namen.contains(&self.bau.lage.as_str()) {
@@ -193,12 +206,15 @@ impl Ansicht {
         match &e.pruefung {
             Ok(p) => {
                 for b in &p.befunde {
-                    ui.label(bold(&b.auflage, 12.5));
+                    ui.label(bold(b.titel(), 12.5));
                     ui.label(txt(format!("Ist {} · Soll {}", b.ist, b.soll)));
                     ui.label(txt(b.urteil.text()).color(if b.urteil == Urteil::Eingehalten { GUT } else { b.urteil.farbe() }));
                     if b.ausnahme == Some(false) {
                         ui.label(txt("Ausnahme ohne Beleg. Sie wirkt nicht.").color(WARNUNG));
                     }
+                }
+                for t in &p.ueberbau {
+                    ui.label(txt(t).color(RED));
                 }
                 for h in &p.hinweise {
                     ui.label(txt(h));
@@ -220,8 +236,11 @@ impl Ansicht {
                     self.auflage(Vorgang::Entfernen { name: a.name.clone() });
                 }
             });
-            for w in a.werte() {
-                ui.label(txt(format!("{} · {}", de(w.wert, 3), w.herkunft())).color(SUB));
+            for (was, w) in a.angaben() {
+                ui.label(txt(format!("{was} {} · {}", de(w.wert, 3), w.herkunft())).color(SUB));
+            }
+            if let Some(f) = a.giebelform {
+                ui.label(txt(format!("Giebelseite: {}", f.titel())).color(SUB));
             }
         }
         ui.separator();
@@ -237,7 +256,8 @@ impl Ansicht {
             }
         });
         feldzeile(ui, "Name", &mut b.name, b.art.titel());
-        if !b.art.wert().is_empty() {
+        let posten = Posten::fuer(b.art);
+        if !b.art.wert().is_empty() || !posten.is_empty() {
             let profile = p.book.regelwerk.auswahl_profile();
             if profile.is_empty() {
                 ui.label(txt("Kein Regelprofil gewählt. Für einen Wert zuerst unter „Regelprofile“ eines wählen.").color(WARNUNG));
@@ -250,9 +270,25 @@ impl Ansicht {
                         ui.selectable_value(&mut b.profil, r.kennung.clone(), r.schluessel());
                     }
                 });
-                feldzeile(ui, "Wert", &mut b.wert, b.art.wert());
+                if !b.art.wert().is_empty() {
+                    feldzeile(ui, "Wert", &mut b.wert, b.art.wert());
+                }
                 if b.art == Art::Abstandsflaeche {
                     feldzeile(ui, "Mindesttiefe", &mut b.mindest, "In m, sonst leer");
+                }
+                for p in posten {
+                    feldzeile(ui, p.kurz(), b.ansaetze.entry(*p).or_default(), p.titel(b.art));
+                }
+                if b.art == Art::Abstandsflaeche {
+                    ComboBox::from_id_salt("auflage.giebelform").width(300.).selected_text(b.giebelform.map_or("Form der Giebelseite offen", Giebelform::titel)).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut b.giebelform, None, "Form der Giebelseite offen");
+                        for f in Giebelform::ALLE {
+                            ui.selectable_value(&mut b.giebelform, Some(f), f.titel());
+                        }
+                    });
+                }
+                if !posten.is_empty() {
+                    ui.label(txt("0 heißt, dass etwas nicht zählt. Leere Ansätze bleiben offen.").color(SUB));
                 }
                 feldzeile(ui, "Fundstelle", &mut b.fundstelle, "Dokument und Abschnitt");
                 feldzeile(ui, "Ausgabe", &mut b.ausgabe, "Ausgabe oder Datum");
@@ -298,6 +334,8 @@ impl Ansicht {
                         for t in [&mut b.name, &mut b.wert, &mut b.mindest, &mut b.unsicher] {
                             t.clear();
                         }
+                        b.ansaetze.clear();
+                        b.giebelform = None;
                     }
                 }
                 Err(e) => self.fehler = e,
@@ -307,12 +345,18 @@ impl Ansicht {
     }
     fn auflage_bilden(&self, r: &Regelwerk) -> R<Auflage> {
         let b = &self.bau;
+        let angabe = |t: &str| -> R<Angabe> { Ok(Angabe { wert: meter(t)?, fundstelle: b.fundstelle.clone(), stand: b.ausgabe.clone(), profil: b.profil.clone() }) };
         let wert = |t: &str| -> R<Option<Grenzwert>> {
             if t.trim().is_empty() || b.art.wert().is_empty() {
                 return Ok(None);
             }
-            Angabe { wert: meter(t)?, fundstelle: b.fundstelle.clone(), stand: b.ausgabe.clone(), profil: b.profil.clone() }.binden(r).map(Some)
+            angabe(t)?.binden(r).map(Some)
         };
+        let ansaetze = Posten::fuer(b.art)
+            .iter()
+            .filter_map(|p| Some((*p, b.ansaetze.get(p).filter(|t| !t.trim().is_empty())?)))
+            .map(|(p, t)| Ok((p, Ansatz::binden(&angabe(t)?, r)?)))
+            .collect::<R<BTreeMap<_, _>>>()?;
         let verlauf = b.art.verlauf();
         let name = if b.name.trim().is_empty() { b.art.titel() } else { b.name.trim() };
         Ok(Auflage {
@@ -329,6 +373,8 @@ impl Ansicht {
                 Bezugswahl::Mittel => Some(Gelaendebezug::Eckenmittel),
                 Bezugswahl::Fest => Some(Gelaendebezug::Fest(meter(&b.bezugshoehe)?)),
             },
+            ansaetze,
+            giebelform: b.giebelform.filter(|_| b.art == Art::Abstandsflaeche),
             unsicher: b.unsicher.trim().into(),
             ..Auflage::neu(name, b.art)
         })
@@ -340,9 +386,9 @@ impl Ansicht {
             ui.horizontal_wrapped(|ui| {
                 let fehlt = a.fehlt();
                 let t = if fehlt.is_empty() { format!("belegt durch {}", a.angaben.beleg) } else { format!("nicht belegt, es fehlt {}", fehlt.join(" und ")) };
-                ui.label(txt(format!("{} für {}: {t}", a.auflage, a.hauslage)).color(if fehlt.is_empty() { INK } else { WARNUNG }));
+                ui.label(txt(format!("{}: {t}", a.wofuer())).color(if fehlt.is_empty() { INK } else { WARNUNG }));
                 if ui.small_button("Entfernen").clicked() {
-                    self.auflage(Vorgang::AusnahmeEntfernen { auflage: a.auflage.clone(), hauslage: a.hauslage.clone() });
+                    self.auflage(Vorgang::AusnahmeEntfernen { auflage: a.auflage.clone(), hauslage: a.hauslage.clone(), unten: a.unten });
                 }
             });
         }
@@ -361,6 +407,7 @@ impl Ansicht {
         });
         let einheit = g.auflagen.finden(&b.ausnahme).map_or("", |a| a.art.einheit());
         feldzeile(ui, "Zugelassen", &mut b.zugelassen, if einheit.is_empty() { "Zahl laut Beleg" } else if einheit == "m" { "In m laut Beleg" } else { "In m² laut Beleg" });
+        ui.checkbox(&mut b.ausnahme_unten, "Für die Untergeschosse");
         feldzeile(ui, "Begründung", &mut b.begruendung, "Warum sie nötig ist");
         feldzeile(ui, "Beleg", &mut b.beleg, "Bescheid mit Datum");
         if ui.button(format!("Ausnahme für {} eintragen", b.lage)).clicked() {
@@ -370,6 +417,7 @@ impl Ansicht {
                     let a = Ausnahme {
                         auflage: b.ausnahme.clone(),
                         hauslage: b.lage.clone(),
+                        unten: b.ausnahme_unten,
                         wert,
                         angaben: crate::regelwerk::Ausnahme {
                             gegenstand: format!("{} · {}", b.ausnahme, b.lage),
@@ -382,6 +430,7 @@ impl Ansicht {
                         for t in [&mut b.zugelassen, &mut b.begruendung, &mut b.beleg] {
                             t.clear();
                         }
+                        b.ausnahme_unten = false;
                     }
                 }
                 Err(e) => self.fehler = e,
@@ -427,7 +476,14 @@ impl Ansicht {
         let befund = |n: &str| e.and_then(|e| e.pruefung.as_ref().ok()).and_then(|p| p.finden(n));
         if let Some(p) = e.and_then(|e| e.pruefung.as_ref().ok()) {
             for w in &p.waende {
-                painter.add(Shape::convex_polygon(w.feld().map(bild).to_vec(), TEAL.gamma_multiply(0.10), Stroke::new(1_f32, TEAL.gamma_multiply(0.6))));
+                // Vor einem Giebel ist die Fläche nicht konvex.
+                for s in w.streifen() {
+                    painter.add(Shape::convex_polygon(s.map(bild).to_vec(), TEAL.gamma_multiply(0.10), Stroke::NONE));
+                }
+                painter.add(Shape::closed_line(w.feld().into_iter().map(bild).collect(), Stroke::new(1_f32, TEAL.gamma_multiply(0.6))));
+            }
+            for e in &p.ecken {
+                painter.add(Shape::convex_polygon(e.feld().into_iter().map(bild).collect(), TEAL.gamma_multiply(0.10), Stroke::new(1_f32, TEAL.gamma_multiply(0.6))));
             }
         }
         for a in g.auflagen.liste.iter().filter(|a| a.verlauf.len() >= 2) {
@@ -440,6 +496,17 @@ impl Ansicht {
             painter.text(pts[pts.len() - 1] + vec2(4., -4.), Align2::LEFT_BOTTOM, &a.name, sem(10.5), farbe);
         }
         if let Some(e) = e {
+            let ring = |r: &[Pt]| r.iter().chain(r.first()).map(|&p| bild(lage.gitter(p))).collect::<Vec<_>>();
+            for d in &e.haus.dach {
+                painter.extend(Shape::dashed_line(&ring(&d.ring), Stroke::new(1_f32, SUB), 5., 4.));
+            }
+            let ausserhalb = e.pruefung.as_ref().is_ok_and(|p| !p.ueberbau.is_empty() || p.befunde.iter().any(|b| b.unten && b.urteil.rang() == 2));
+            for u in &e.haus.untergeschosse {
+                let farbe = if ausserhalb { RED } else { NAVY };
+                let pts = ring(&u.ring);
+                painter.text(pts[0] + vec2(4., -4.), Align2::LEFT_BOTTOM, &u.name, sem(10.5), farbe);
+                painter.extend(Shape::dashed_line(&pts, Stroke::new(1.8_f32, farbe), 7., 4.));
+            }
             for k in &e.haus.koerper {
                 let pts = k.ring.iter().map(|&p| bild(lage.gitter(p))).collect();
                 painter.add(Shape::closed_line(pts, Stroke::new(2.4_f32, NAVY)));
@@ -470,12 +537,12 @@ impl Ansicht {
             }
         };
         let (links, rechts) = (
-            s.haus.iter().map(|t| t.von).fold(-10., f64::min) - 3.,
-            s.nachbarn.iter().map(|n| n.bis).chain(s.abstandsflaeche.map(|a| a[1])).chain([s.hauskante()]).fold(8., f64::max) + 3.,
+            s.haus.iter().chain(&s.unten).map(|t| t.von).fold(-10., f64::min) - 3.,
+            s.nachbarn.iter().map(|n| n.bis).chain(s.abstandsflaeche.map(|a| a[1])).chain(s.unten.iter().map(|t| t.bis)).chain([s.hauskante()]).fold(8., f64::max) + 3.,
         );
-        let boden: Vec<f64> = s.gelaende.iter().flatten().filter(|p| (links..=rechts).contains(&p[0])).map(|p| p[1]).chain(s.haus.iter().map(|t| t.unten)).collect();
+        let boden: Vec<f64> = s.gelaende.iter().flatten().filter(|p| (links..=rechts).contains(&p[0])).map(|p| p[1]).chain(s.haus.iter().chain(&s.unten).map(|t| t.unten)).collect();
         let unten = boden.into_iter().fold(f64::INFINITY, f64::min) - 2.;
-        let oben = s.haus.iter().map(|t| t.oben).chain(s.nachbarn.iter().filter_map(|n| n.hoehen.oben)).fold(f64::NEG_INFINITY, f64::max) + 2.;
+        let oben = s.haus.iter().chain(&s.unten).map(|t| t.oben).chain(s.dach.iter().flatten().map(|p| p[1])).chain(s.nachbarn.iter().filter_map(|n| n.hoehen.oben)).fold(f64::NEG_INFINITY, f64::max) + 2.;
         let m = ((r.width() - 40.) as f64 / (rechts - links)).min((r.height() - 60.) as f64 / (oben - unten));
         let x0 = r.center().x as f64 - (links + rechts) * 0.5 * m;
         let y0 = r.center().y as f64 + (unten + oben) * 0.5 * m;
@@ -491,6 +558,13 @@ impl Ansicht {
         for z in &s.gelaende {
             let pts: Vec<Pos2> = z.iter().filter(|p| (links..=rechts).contains(&p[0])).map(|p| bei(p[0], p[1])).collect();
             painter.add(Shape::line(pts, Stroke::new(2_f32, Color32::from_rgb(126, 84, 60))));
+        }
+        for t in &s.unten {
+            let farbe = if t.bis > 0.01 { RED } else { NAVY };
+            painter.rect(Rect::from_two_pos(bei(t.von, t.unten), bei(t.bis, t.oben)), 0, farbe.gamma_multiply(0.12), Stroke::new(1.6_f32, farbe), StrokeKind::Middle);
+        }
+        for d in &s.dach {
+            painter.line_segment(d.map(|p| bei(p[0], p[1])), Stroke::new(2.4_f32, NAVY));
         }
         for t in &s.haus {
             painter.rect(Rect::from_two_pos(bei(t.von, t.unten), bei(t.bis, t.oben)), 0, SOFT, Stroke::new(2_f32, NAVY), StrokeKind::Middle);
@@ -518,6 +592,13 @@ impl Ansicht {
         if let Some(a) = s.abstand {
             painter.extend(Shape::dashed_line(&[bei(a, unten + 1.), bei(a, oben - 1.)], Stroke::new(1.6_f32, WARNUNG), 8., 4.));
             painter.text(bei(a, oben - 1.), Align2::RIGHT_BOTTOM, format!("gefordert {} m", de(-a, 2)), sem(10.5), WARNUNG);
+        }
+        if let Some(a) = s.abstand_unten {
+            painter.extend(Shape::dashed_line(&[bei(a, unten + 0.3), bei(a, grund(a))], Stroke::new(1.6_f32, WARNUNG), 4., 3.));
+            painter.text(bei(a, unten + 0.3), Align2::RIGHT_BOTTOM, format!("Keller gefordert {} m", de(-a, 2)), sem(10.5), WARNUNG);
+        }
+        if let Some(t) = s.unten.iter().max_by(|x, y| x.bis.total_cmp(&y.bis)).filter(|t| t.bis > 0.01) {
+            painter.text(bei(t.bis, t.unten), Align2::LEFT_BOTTOM, format!(" Keller {} m über der Grenze", de(t.bis, 2)), sem(10.5), RED);
         }
         let z = grund(kante) + 1.;
         painter.line_segment([bei(kante, z), bei(0., z)], Stroke::new(1.6_f32, INK));
