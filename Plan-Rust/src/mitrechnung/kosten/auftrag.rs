@@ -37,7 +37,7 @@ pub(crate) enum Auftrag {
 
 impl Auftrag {
     /// Ändert die Kostenansätze. `typen` sind die Bauteiltypen im Modell.
-    pub fn anwenden(&self, c: &mut Costs, typen: &BTreeSet<String>, k: Option<&dyn Katalog>) -> Result<(), String> {
+    pub fn anwenden(&self, c: &mut Costs, typen: &BTreeSet<String>, k: Option<&Katalog>) -> Result<(), String> {
         let bekannt = |t: &String| {
             if typen.contains(t) {
                 Ok(())
@@ -49,14 +49,13 @@ impl Auftrag {
         match self {
             Self::Zuordnen { bauteiltyp, positionen } => {
                 bekannt(bauteiltyp)?;
-                for a in positionen {
-                    if let (Preis::Kodex(kodex), Some(k)) = (&a.preis, k) {
-                        if k.position(kodex).is_none() {
-                            return Err(format!("Die Position {kodex} steht nicht im Verzeichnis „{}“.", k.quelle()));
-                        }
+                let mut liste = positionen.clone();
+                for a in &mut liste {
+                    if let Preis::Kodex(kodex) = &a.preis {
+                        a.preis = Preis::Position(katalog::bezug(k, kodex)?);
                     }
                 }
-                neu.typen.insert(bauteiltyp.clone(), Zuordnung::Positionen { liste: positionen.clone() });
+                neu.typen.insert(bauteiltyp.clone(), Zuordnung::Positionen { liste });
             }
             Self::OhnePreis { bauteiltyp, grund } => {
                 bekannt(bauteiltyp)?;

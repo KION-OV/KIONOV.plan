@@ -153,6 +153,13 @@ pub(super) fn raender(u: &Umgebung) -> Vec<Posten> {
                 (z.laenge.unwrap_or_default(), Meter),
             )
             .weil(z.ausfuehrung);
+            // Zuschnitt der Rinne und Durchmesser des Rohrs bestimmen den Preis.
+            if let Some(mm) = z.mass {
+                p = p.dick(mm / 1000.);
+            }
+            if let Some(form) = z.form {
+                p = p.aus(form);
+            }
             if let Some(Some(f)) = z.flaeche {
                 p = p.auch(f, Quadratmeter);
             }

@@ -1,6 +1,6 @@
 //! KOS-02 · Prüfungen gegen die Handrechnung im Prüfblatt unter
 //! `Plan-Rust/Test/KOS-02/Pruefblatt.md`. Alle Preise sind erfunden.
-use super::{auftrag::Auftrag, katalog::Position, *};
+use super::{auftrag::Auftrag, *};
 use crate::{
     app::Plan,
     baukoerper::{gruendung::Base, Body, Kind as Koerper},
@@ -9,9 +9,10 @@ use crate::{
     kosten::Rate,
     mitrechnung::mengenliste::Einheit::*,
     phasen::Baseline,
+    richtpreise::probe,
 };
 use serde_json::json;
-use std::{collections::BTreeSet, time::Instant};
+use std::{collections::BTreeSet, sync::LazyLock, time::Instant};
 
 /// Kodex, Einheit und erfundener Preis aus dem Prüfblatt.
 const PREISE: [(&str, Einheit, f64); 9] = [
@@ -25,28 +26,36 @@ const PREISE: [(&str, Einheit, f64); 9] = [
     ("02.04.71.01.A", Quadratmeter, 30.),
     ("02.05.01.01.A", Kilogramm, 2.),
 ];
-struct Erfunden;
-impl Katalog for Erfunden {
-    fn quelle(&self) -> String {
-        "Erfundene Prüfpreise".into()
+/// Eine Zeile im Prüfkatalog der Richtpreise.
+fn position(stamm: &'static str, einheit: Einheit, euro: f64, text: &'static str) -> probe::Zeile {
+    let e = match einheit {
+        Stueck => ["St", "cad"],
+        Meter => ["m", "m"],
+        Quadratmeter => ["m2", "m2"],
+        Kubikmeter => ["m3", "m3"],
+        Kilogramm => ["kg", "kg"],
+    };
+    probe::Zeile {
+        stamm,
+        gruppe: ["Prüfgruppe", "Gruppo di prova"],
+        haupt: ["Prüfposition", "Voce di prova"],
+        kurz: [text, "di prova"],
+        lang: [text, "di prova"],
+        einheit: e,
+        cent: (euro * 100.).round() as i64,
+        umweltkriterien: false,
+        analyse: None,
     }
-    fn position(&self, kodex: &str) -> Option<Position> {
-        PREISE.iter().find(|p| p.0 == kodex).map(|p| Position {
-            kodex: p.0.into(),
-            text: format!("Prüfposition {}", p.0),
-            einheit: Some(p.1),
-        })
-    }
-    fn preis(&self, kodex: &str, einheit: Einheit, _: Option<f64>) -> Result<f64, String> {
-        match PREISE.iter().find(|p| p.0 == kodex) {
-            Some(p) if p.1 == einheit => Ok(p.2),
-            Some(_) => Err("Die Einheit passt nicht zur Position.".into()),
-            None => Err("Diese Position hat keinen Preis.".into()),
-        }
-    }
-    fn suche(&self, _: &str, _: Option<Einheit>, hoechstens: usize) -> Vec<Position> {
-        PREISE.iter().take(hoechstens).filter_map(|p| self.position(p.0)).collect()
-    }
+}
+fn katalog_mit(jahr: u16, aendern: impl FnOnce(&mut Vec<probe::Zeile>)) -> Katalog {
+    let mut z: Vec<_> = PREISE.iter().map(|p| position(p.0, p.1, p.2, "erfunden")).collect();
+    aendern(&mut z);
+    probe::bauen(jahr, &z).unwrap()
+}
+/// Der Katalog mit den Preisen aus dem Prüfblatt.
+fn erfunden() -> &'static Katalog {
+    static K: LazyLock<Katalog> = LazyLock::new(|| katalog_mit(2026, |_| {}));
+    &K
 }
 
 const FENSTER: u32 = 5;
@@ -113,10 +122,11 @@ fn raum(breite: f64) -> (Doc, Book) {
     (doc, book)
 }
 fn rechne(doc: &Doc, book: &Book) -> Gebaeudekosten {
-    gebaeude(&mut Speicher::default(), doc, book, Some(&Erfunden), &Abbruch::default()).unwrap()
+    gebaeude(&mut Speicher::default(), doc, book, Some(erfunden()), &Abbruch::default()).unwrap()
 }
 fn plan(breite: f64) -> Box<Plan> {
     let (doc, book) = raum(breite);
+    probe::geladen();
     let mut p = Box::new(Plan::new(&eframe::egui::Context::default()));
     p.load_project(doc, book, "KOS-02");
     p
@@ -150,7 +160,7 @@ fn mit_stahl(doc: &Doc, book: &mut Book) {
     let stahl = liste.iter_mut().find(|a| a.faktor.is_none()).unwrap();
     stahl.faktor = Some(80.);
     let a = Auftrag::Zuordnen { bauteiltyp: t.clone(), positionen: liste };
-    a.anwenden(&mut book.costs, &BTreeSet::from([t]), Some(&Erfunden)).unwrap();
+    a.anwenden(&mut book.costs, &BTreeSet::from([t]), Some(erfunden())).unwrap();
 }
 fn eigener(preis: f64) -> Rate {
     Rate {
@@ -299,7 +309,7 @@ fn einzelpreis_vor_wahl_vor_vorschlag() {
             faktor: Some(1.),
         }],
     };
-    a.anwenden(&mut book.costs, &BTreeSet::from([t.clone()]), Some(&Erfunden)).unwrap();
+    a.anwenden(&mut book.costs, &BTreeSet::from([t.clone()]), Some(erfunden())).unwrap();
     let g = rechne(&doc, &book);
     assert!((1..=4).all(|id| kern(&g, id).herkunft == Herkunft::Gewaehlt));
     assert_eq!(kern(&g, 1).cent(), 28_915);
@@ -341,7 +351,7 @@ fn fehlender_preis_ist_offen_und_nie_null() {
     let g = berechnen(vec![p], &Costs::default(), None, None);
     assert_eq!((g.offen, g.bauteile[0].grund()), (1, Some("Umriss fehlt")));
 
-    let leer = berechnen(Vec::new(), &Costs::default(), Some(&Erfunden), None);
+    let leer = berechnen(Vec::new(), &Costs::default(), Some(erfunden()), None);
     assert_eq!((stand(&leer).guete, leer.offener_anteil()), (Guete::Offen, None));
 }
 
@@ -359,7 +369,6 @@ fn vorschlag_nur_bei_passender_position() {
     assert_eq!(liste(p("wand/daemmung", "Holzfaser", 100.)).len(), 1);
     for (art, stoff, mm) in [
         ("wand/daemmung", "Mineralwolle", 80.),
-        ("wand/daemmung", "Mineralwolle", 150.),
         ("wand/kern", "Mauerwerk", 200.),
         ("wand/kern", "Brettsperrholz", 90.),
         ("boden/estrich", "", 60.),
@@ -367,9 +376,81 @@ fn vorschlag_nur_bei_passender_position() {
     ] {
         assert!(liste(p(art, stoff, mm)).is_empty(), "{art} {stoff} {mm}");
     }
+    // Fehlt die Dicke knapp, gilt die nächste größere und der Text sagt es.
+    let naechste = |art: &str, stoff: &str, mm: f64| {
+        let l = liste(p(art, stoff, mm));
+        assert!(l[0].leistung.contains("nächste Dicke"), "{}", l[0].leistung);
+        l
+    };
+    assert_eq!(naechste("wand/daemmung", "Mineralwolle", 90.).len(), 1);
+    assert_eq!(naechste("wand/daemmung", "Mineralwolle", 150.)[1].faktor, Some(6.));
+    assert_eq!(naechste("wand/kern", "Mauerwerk", 100.)[0].preis.stamm(), Some("02.07.03.03.B"));
+    assert_eq!(naechste("wand/kern", "Mauerwerk", 210.)[0].preis.stamm(), Some("02.07.01.08.E"));
     // Eine Wand aus Beton wird auf zwei Seiten geschalt.
     let beton = liste(p("wand/kern", "Stahlbeton", 200.));
     assert_eq!(beton.iter().map(|a| a.faktor).collect::<Vec<_>>(), [Some(1.), Some(2.), None]);
+}
+
+#[test]
+fn rinne_und_fallrohr_nach_mass() {
+    let p = |art: &str, form: &str, mm: f64| Posten::neu("x", 0, art, "", (1., Meter)).aus(form).dick(mm / 1000.);
+    let kodex = |p: Posten| match vorschlag(&p, false) {
+        Some(Zuordnung::Positionen { liste }) => liste[0].preis.stamm().map(str::to_owned),
+        _ => None,
+    };
+    assert_eq!(kodex(p("dach/rinne", "Halbrund", 330.)).as_deref(), Some("08.20.01.02.A"));
+    assert_eq!(kodex(p("dach/rinne", "Kasten", 400.)).as_deref(), Some("08.20.02.03.A"));
+    assert_eq!(kodex(p("dach/fallrohr", "", 100.)).as_deref(), Some("08.20.11.02.A"));
+    for x in [p("dach/rinne", "", 330.), p("dach/rinne", "Kasten", 250.), p("dach/fallrohr", "", 0.)] {
+        assert_eq!(kodex(x), None);
+    }
+}
+
+/// Im Projekt steht nur der Bezug. Er findet die Position in der nächsten
+/// Ausgabe wieder und meldet, was sich geändert hat.
+#[test]
+fn wahl_uebersteht_eine_neue_ausgabe() {
+    let (doc, mut book) = raum(1.2);
+    let g = rechne(&doc, &book);
+    let t = typ_von(&g, "oeffnung/fenster");
+    let Some(Zuordnung::Positionen { liste }) = g.vorschlag(&t) else { panic!("Vorschlag fehlt") };
+    let waehlen = Auftrag::Zuordnen { bauteiltyp: t.clone(), positionen: liste };
+    // Ohne Verzeichnis gibt es keinen Bezug und damit keine Wahl.
+    assert!(waehlen.anwenden(&mut book.costs, &BTreeSet::from([t.clone()]), None).is_err());
+    waehlen.anwenden(&mut book.costs, &BTreeSet::from([t.clone()]), Some(erfunden())).unwrap();
+    book.costs.validate().unwrap();
+    let Zuordnung::Positionen { liste } = &book.costs.gebaeude.typen[&t] else { panic!() };
+    assert!(matches!(&liste[0].preis, Preis::Position(b) if b.stamm == "03.05.02.01.A"));
+    let text = crate::detail::encode(&doc, &book);
+    assert!(text.contains("03.05.02.01.A") && !text.contains("TST26_"));
+
+    const FENSTER_KODEX: &str = "03.05.02.01.A";
+    let fenster = |k: &Katalog| {
+        let g = gebaeude(&mut Speicher::default(), &doc, &book, Some(k), &Abbruch::default()).unwrap();
+        g.bauteile.iter().find(|b| b.typ == t).unwrap().zeilen[0].clone()
+    };
+    let neu = |z: Option<probe::Zeile>| {
+        katalog_mit(2027, |l| {
+            l.retain(|x| x.stamm != FENSTER_KODEX);
+            l.extend(z);
+        })
+    };
+    // Neuer Preis, gleicher Text: 1,68 m² × 600 EUR.
+    let z = fenster(&neu(Some(position(FENSTER_KODEX, Quadratmeter, 600., "erfunden"))));
+    assert_eq!((z.cent, z.hinweis.is_some()), (Some(100_800), false));
+    assert!(z.quelle.contains("2027"), "{}", z.quelle);
+    // Anderer Text: Der Preis gilt, ist aber zu prüfen.
+    let z = fenster(&neu(Some(position(FENSTER_KODEX, Quadratmeter, 600., "anders"))));
+    assert_eq!((z.cent, z.hinweis.is_some()), (Some(100_800), true));
+    // Andere Einheit, fehlender Preis oder entfallene Position bleiben offen.
+    for p in [
+        Some(position(FENSTER_KODEX, Stueck, 600., "erfunden")),
+        Some(position(FENSTER_KODEX, Quadratmeter, 0., "erfunden")),
+        None,
+    ] {
+        let z = fenster(&neu(p));
+        assert!(z.cent.is_none() && z.offen.is_some(), "{z:?}");
+    }
 }
 
 #[test]
@@ -416,7 +497,8 @@ fn unsinnige_auftraege_aendern_nichts() {
     for a in [
         zuordnen("wand/kern|Gold|240", vec![position("02.07.01.08.E", Some(1.))]),
         zuordnen(&t, vec![]),
-        zuordnen(&t, vec![position("99.99.99", Some(1.))]),
+        zuordnen(&t, vec![position("99.99.99.99.A", Some(1.))]),
+        zuordnen(&t, vec![position("BOL25_02.07.01.08.E", Some(1.))]),
         zuordnen(&t, vec![position("02.07.01.08.E", Some(0.))]),
         zuordnen(&t, vec![position("02.07.01.08.E", Some(f64::NAN))]),
         Auftrag::OhnePreis { bauteiltyp: t.clone(), grund: "  ".into() },
@@ -424,7 +506,7 @@ fn unsinnige_auftraege_aendern_nichts() {
         Auftrag::Aufschlaege { nebenkosten: Some(-1.), mehrwertsteuer: None },
         Auftrag::Aufschlaege { nebenkosten: None, mehrwertsteuer: Some(101.) },
     ] {
-        assert!(a.anwenden(&mut c, &typen, Some(&Erfunden)).is_err(), "{a:?}");
+        assert!(a.anwenden(&mut c, &typen, Some(erfunden())).is_err(), "{a:?}");
         assert!(c.is_empty());
     }
 }
@@ -456,6 +538,7 @@ fn agent_schlaegt_vor_und_der_mensch_uebernimmt() {
 fn bereich_zeigt_die_uebersicht() {
     use eframe::egui::{vec2, Context, Pos2, RawInput, Rect};
     let c = Context::default();
+    probe::geladen();
     let mut p = Plan::new(&c);
     let (doc, book) = raum(1.2);
     p.load_project(doc, book, "KOS-02");
@@ -498,7 +581,7 @@ fn speicher_rechnet_wie_neu_und_schnell_genug() {
     let w = doc.items.iter_mut().find(|i| i.kind == Kind::Wall).unwrap();
     w.height -= 0.1;
     let start = Instant::now();
-    let g = gebaeude(&mut speicher, &doc, &p.book, Some(&Erfunden), &ab).unwrap();
+    let g = gebaeude(&mut speicher, &doc, &p.book, Some(erfunden()), &ab).unwrap();
     let dauer = start.elapsed();
     assert!(speicher.gleich > 0 && g.gezaehlt > 0);
     println!("Neu gerechnet nach einer Änderung: {} ms, {} Teile neu, {} gleich", dauer.as_millis(), speicher.neu, speicher.gleich);

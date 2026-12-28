@@ -3,7 +3,7 @@
 use super::{
     auftrag::Auftrag,
     berechnen, geld,
-    katalog::{self, Katalog},
+    katalog::{self, Katalog, Treffer},
     typ, Ansatz, Bauteil, Gebaeudekosten, Herkunft, OhneStufe, Preis,
     Zuordnung,
 };
@@ -39,18 +39,16 @@ struct Eigen {
     quelle: String,
     datum: String,
 }
-struct Treffer {
-    position: katalog::Position,
-    preis: Result<f64, String>,
-}
 
 #[derive(Default)]
 pub(crate) struct Uebersicht {
-    katalog: Option<Arc<dyn Katalog>>,
+    katalog: Option<Arc<Katalog>>,
+    /// Was am Preisverzeichnis zu tun ist.
+    hinweis: Option<String>,
     posten: Vec<Posten>,
     typen: BTreeSet<String>,
     bgf: Option<f64>,
-    /// Kosten zum Entwurf und Preisverzeichnis in `fuer`.
+    /// Kosten zum Entwurf und zum Inhalt des Preisverzeichnisses in `fuer`.
     kosten: Gebaeudekosten,
     fuer: Option<(Costs, Option<String>)>,
     liste: Liste,
@@ -73,19 +71,22 @@ impl Uebersicht {
     }
     /// Rechnet nur, wenn sich Entwurf oder Preisverzeichnis geändert haben.
     fn nachrechnen(&mut self, c: &Costs) {
-        let quelle = self.katalog.as_ref().map(|k| k.quelle());
-        if self.fuer.as_ref().is_some_and(|f| f.0 == *c && f.1 == quelle) {
+        let inhalt = self.katalog.as_ref().map(|k| k.kopf.inhalt.clone());
+        let anderer = self.fuer.as_ref().is_none_or(|f| f.1 != inhalt);
+        if !anderer && self.fuer.as_ref().is_some_and(|f| f.0 == *c) {
             return;
         }
         self.kosten = berechnen(self.posten.clone(), c, self.katalog.as_deref(), self.bgf);
-        self.fuer = Some((c.clone(), quelle));
+        self.fuer = Some((c.clone(), inhalt));
         if self.wahl.is_none() {
             let erster = self.kosten.typen().first().map(|t| t.typ.clone());
             self.waehlen(erster);
+        } else if anderer {
+            self.suchen();
         }
     }
     fn waehlen(&mut self, t: Option<String>) {
-        self.suche = t.as_deref().map(super::typtitel).unwrap_or_default().replace(" · ", " ");
+        self.suche = t.as_deref().map(suchwort).unwrap_or_default();
         self.wahl = t;
         self.eigen = Eigen::default();
         self.grund.clear();
@@ -94,18 +95,7 @@ impl Uebersicht {
     fn suchen(&mut self) {
         self.treffer.clear();
         let (Some(k), Some(b)) = (self.katalog.clone(), self.muster()) else { return };
-        let dicke = b.posten.dicke;
-        self.treffer = k
-            .suche(&self.suche, None, TREFFER)
-            .into_iter()
-            .map(|position| Treffer {
-                preis: match position.einheit {
-                    Some(e) => k.preis(&position.kodex, e, dicke),
-                    None => Err("Diese Einheit lässt sich nicht aus dem Modell ermitteln.".into()),
-                },
-                position,
-            })
-            .collect();
+        self.treffer = katalog::suche(&k, &self.suche, (b.posten.einheit, b.posten.dicke), TREFFER);
     }
     /// Ein Bauteil des gewählten Typs. Alle haben dieselben Einheiten.
     fn muster(&self) -> Option<&Bauteil> {
@@ -117,6 +107,7 @@ impl Uebersicht {
     /// springen soll.
     pub fn zeigen(&mut self, ui: &mut Ui, c: &mut Costs, book: &Book, w: f32, h: f32) -> Option<(usize, u32)> {
         self.katalog = katalog::fuer(book);
+        self.hinweis = book.richtpreise.stand().hinweis().map(|(was, hilft)| format!("{was} {hilft}"));
         self.nachrechnen(c);
         let mut tun: Option<Auftrag> = None;
         let mut sprung = None;
@@ -223,11 +214,13 @@ impl Uebersicht {
             if g.gesamt() != g.netto {
                 ui.label(bold(format!("Zusammen {}", geld(g.gesamt())), 14.).color(TEAL));
             }
-            ui.label(txt(match &g.quelle {
-                Some(q) => format!("Preise: {q}"),
-                None => "Kein Preisverzeichnis geladen. Eigene Preise gelten trotzdem.".into(),
-            }));
+            if let (Some(q), Some(k)) = (&g.quelle, &self.katalog) {
+                ui.label(txt(format!("Preise: {q}"))).on_hover_text(k.kopf.quellenangabe());
+            }
         });
+        if let Some(t) = &self.hinweis {
+            ui.label(txt(t).color(RED));
+        }
         if g.ungeklaert > 0 || a.ohne_stufe.is_some() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(txt("Decken, Böden, Dach und Technik in Geschossen mit Bestand:"));
@@ -332,7 +325,7 @@ impl Uebersicht {
                     geld(z.cent.unwrap_or_default())
                 )));
             }
-            if let Some(m) = &z.offen {
+            for m in [&z.offen, &z.hinweis].into_iter().flatten() {
                 ui.label(txt(m).color(RED));
             }
             // Zeilen und Ansätze laufen nur ohne Einzelpreis parallel.
@@ -383,18 +376,17 @@ impl Uebersicht {
             self.suchen();
         }
         for t in &self.treffer {
-            let p = &t.position;
-            ui.label(txt(&p.text));
+            ui.label(txt(&t.text));
             ui.horizontal(|ui| {
                 ui.label(txt(match &t.preis {
-                    Ok(v) => format!("{} · {} EUR/{}", p.kodex, zahl(*v, 2), p.einheit.map_or("", Einheit::kurz)),
-                    Err(m) => format!("{} · {m}", p.kodex),
+                    Ok(v) => format!("{} · {} EUR/{}", t.kodex, zahl(*v, 2), t.einheit.map_or("", Einheit::kurz)),
+                    Err(m) => format!("{} · {m}", t.kodex),
                 }));
-                let Some(einheit) = p.einheit else { return };
+                let Some(einheit) = t.einheit else { return };
                 let passt = b.posten.menge_in(einheit).is_some();
                 let a = Ansatz {
-                    leistung: p.text.chars().filter(|c| !c.is_control()).take(200).collect(),
-                    preis: Preis::Kodex(p.kodex.clone()),
+                    leistung: t.text.chars().filter(|c| !c.is_control()).take(200).collect(),
+                    preis: Preis::Kodex(t.kodex.clone()),
                     einheit,
                     aus: if passt { einheit } else { b.posten.einheit },
                     faktor: passt.then_some(1.),
@@ -475,6 +467,15 @@ impl Uebersicht {
             ui.label(txt(format!("Dazu {} weitere.", alle.len() - BAUTEILE)));
         }
     }
+}
+
+/// Vorbelegte Suche: der Baustoff, sonst die Bauteilart. Das Verzeichnis sucht
+/// nach allen Wörtern zugleich, deshalb nur eines.
+fn suchwort(typ: &str) -> String {
+    let mut teile = typ.split('|');
+    let art = super::arttitel(teile.next().unwrap_or_default());
+    let stoff = teile.next().filter(|s| !s.is_empty()).unwrap_or(art);
+    stoff.split_whitespace().next().unwrap_or_default().trim_end_matches(',').to_owned()
 }
 
 fn summen<'a>(ui: &mut Ui, zeilen: impl Iterator<Item = (String, &'a super::Summe)>) {

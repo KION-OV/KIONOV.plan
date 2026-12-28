@@ -4,6 +4,7 @@
 use crate::{
     kosten::Rate,
     mitrechnung::mengenliste::{Einheit, Einheit::*, Posten, Zustand},
+    richtpreise::Bezug,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -64,10 +65,22 @@ pub(crate) struct Ansatz {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Preis {
-    /// Position im Preisverzeichnis, ohne Jahrespräfix.
+    /// Position ohne Jahrespräfix. Steht nur in Vorschlägen und Aufträgen.
     Kodex(String),
+    /// Position im Projekt. Sie findet sich auch in einer neuen Ausgabe wieder.
+    Position(Bezug),
     /// Eigener Preis mit Quelle und Datum.
     Eigen(Rate),
+}
+impl Preis {
+    /// Kodex der Position ohne Jahrespräfix.
+    pub fn stamm(&self) -> Option<&str> {
+        match self {
+            Self::Kodex(k) => Some(k),
+            Self::Position(b) => Some(&b.stamm),
+            Self::Eigen(_) => None,
+        }
+    }
 }
 
 impl Ansaetze {
@@ -109,8 +122,8 @@ impl Zuordnung {
                     return Err(format!("{}: Der Umrechnungswert muss größer als 0 und höchstens 100.000 sein.", a.leistung));
                 }
                 match &a.preis {
-                    Preis::Kodex(k) if kodex_ok(k) => Ok(()),
-                    Preis::Kodex(_) => Err(format!("{}: Der Kodex der Position ist ungültig.", a.leistung)),
+                    Preis::Position(b) => b.pruefe(),
+                    Preis::Kodex(_) => Err(format!("{}: Der Bezug zum Richtpreisverzeichnis fehlt.", a.leistung)),
                     Preis::Eigen(r) if r.unit.is_none() => Err(format!("{}: Der Preis fehlt.", a.leistung)),
                     Preis::Eigen(r) => r.check(),
                 }
@@ -120,11 +133,8 @@ impl Zuordnung {
     /// Ein Dämmsystem enthält Kleber, Armierung und Außenputz.
     pub fn daemmsystem(&self) -> bool {
         matches!(self, Self::Positionen { liste }
-            if liste.iter().any(|a| matches!(&a.preis, Preis::Kodex(k) if k.starts_with("02.12.03."))))
+            if liste.iter().any(|a| a.preis.stamm().is_some_and(|k| k.starts_with("02.12.03."))))
     }
-}
-fn kodex_ok(k: &str) -> bool {
-    (4..=40).contains(&k.len()) && k.contains('.') && k.bytes().all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c))
 }
 
 /// Schlüssel für gleiche Bauteile: Bauteilart, Baustoff und Dicke in Millimetern.
@@ -167,8 +177,23 @@ fn beton(gruendung: bool) -> Ansatz {
     kodex("Beton C25/30", k, Kubikmeter, Kubikmeter, 1.)
 }
 
-/// Mauerwerk nach der Dicke der Position. Dazwischen gibt es keinen Vorschlag.
+/// Steht im Vorschlag, wenn das Verzeichnis die genaue Dicke nicht führt.
+const NAECHSTE: &str = "nächste Dicke im Verzeichnis";
+
+/// Mauerwerk nach der Dicke der Position. Fehlt sie im Verzeichnis, gilt die
+/// nächste größere bis 30 mm darüber, darüber hinaus gibt es keinen Vorschlag.
 fn mauerwerk(mm: f64) -> Option<Vec<Ansatz>> {
+    if let Some(l) = mauerwerk_genau(mm) {
+        return Some(l);
+    }
+    let naechste = [80., 120., 175., 240.].into_iter().find(|d| (mm..=mm + 30.5).contains(d))?;
+    let mut l = mauerwerk_genau(naechste)?;
+    for a in &mut l {
+        a.leistung.push_str(&format!(" ({NAECHSTE})"));
+    }
+    Some(l)
+}
+fn mauerwerk_genau(mm: f64) -> Option<Vec<Ansatz>> {
     let passt = |v: f64| (mm - v).abs() < 0.5;
     let bereich = |a: f64, b: f64| (a - 0.5..=b + 0.5).contains(&mm);
     Some(if passt(80.) {
@@ -194,21 +219,25 @@ fn mauerwerk(mm: f64) -> Option<Vec<Ansatz>> {
     })
 }
 /// Dämmsystem mit 10 cm Grunddicke und Aufpreis je weiterem Zentimeter. Das
-/// Verzeichnis führt nur gerade Zentimeter.
+/// Verzeichnis führt nur gerade Zentimeter, sonst gilt der nächste volle.
 fn daemmsystem(stoff: &str, mm: f64) -> Option<Vec<Ansatz>> {
     let stamm = match stoff {
         "Mineralwolle" => "02.12.03.01",
         "Holzfaser" => "02.12.03.04",
         _ => return None,
     };
-    let mehr = mm / 10. - 10.;
-    if mehr < -0.05 || (mehr / 2. - (mehr / 2.).round()).abs() > 0.03 {
+    // Fehlende Zentimeter über der Grunddicke, aufgerundet auf gerade Werte.
+    let mehr = ((mm / 10. - 10.) / 2. - 0.03).ceil() * 2.;
+    let zugabe = 100. + mehr * 10. - mm;
+    if mehr < 0. || zugabe > 10.5 {
         return None;
     }
-    let mut out = eins(&format!("Dämmsystem mit {stoff}, 10 cm, mit Außenputz"), &format!("{stamm}.A"), Quadratmeter);
-    if mehr.round() > 0. {
+    let genau = if zugabe > 0.6 { format!(" ({NAECHSTE})") } else { String::new() };
+    let text = format!("Dämmsystem mit {stoff}, 10 cm, mit Außenputz{genau}");
+    let mut out = eins(&text, &format!("{stamm}.A"), Quadratmeter);
+    if mehr > 0. {
         let text = format!("Dämmsystem, Aufpreis für {mehr:.0} cm mehr Dicke");
-        out.push(kodex(&text, &format!("{stamm}.B"), Quadratmeter, Quadratmeter, mehr.round()));
+        out.push(kodex(&text, &format!("{stamm}.B"), Quadratmeter, Quadratmeter, mehr));
     }
     Some(out)
 }
@@ -216,6 +245,12 @@ fn daemmsystem(stoff: &str, mm: f64) -> Option<Vec<Ansatz>> {
 fn nach_dicke(leistung: &str, stamm: &str, mm: f64, reihe: &[(f64, &str)]) -> Option<Vec<Ansatz>> {
     let (dicke, k) = reihe.iter().find(|r| (r.0 - mm).abs() < 0.5)?;
     Some(eins(&format!("{leistung}, {dicke:.0} mm"), &format!("{stamm}.{k}"), Quadratmeter))
+}
+
+/// Wie [`nach_dicke`], abgerechnet nach Länge.
+fn nach_mass(leistung: &str, stamm: &str, mm: f64, reihe: &[(f64, &str)]) -> Option<Vec<Ansatz>> {
+    let (mass, k) = reihe.iter().find(|r| (r.0 - mm).abs() < 0.5)?;
+    Some(eins(&format!("{leistung} {mass:.0} mm"), &format!("{stamm}.{k}"), Meter))
 }
 
 /// Vorschlag der App für ein Bauteil. `im_daemmsystem` ist wahr, wenn die
@@ -307,6 +342,49 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             eins("Zweilagige Dachabdichtung, wurzelfest", "02.11.20.03.D", Quadratmeter)
         }
         "dach/abdichtung" => eins("Zweilagige Dachabdichtung", "02.11.20.03.A", Quadratmeter),
+        // Gefälledämmung und Mineralwolle auf dem Flachdach. Für Holzfaser
+        // nennt das Verzeichnis keinen Preis.
+        "dach/daemmung" if hat("gefälle") || hat("mineral") => nach_dicke(
+            "Druckfeste Mineralfaserdämmung",
+            "07.01.04.02",
+            mm,
+            &[(60., "F"), (80., "G"), (100., "H"), (120., "I"), (140., "J"), (160., "K"), (180., "L"), (200., "M")],
+        )?,
+        "dach/sparren" if hat("mineralwolle") => {
+            let mut l = nach_dicke(
+                "Mineralfaserdämmung zwischen den Sparren",
+                "07.01.04.03",
+                mm,
+                &[
+                    (80., "A"),
+                    (100., "B"),
+                    (120., "C"),
+                    (140., "D"),
+                    (160., "E"),
+                    (180., "F"),
+                    (200., "G"),
+                    (240., "H"),
+                ],
+            )?;
+            // Der Holzbedarf folgt aus Abstand und Querschnitt der Sparren.
+            let holz = kodex("Sparren, Holz in m³ je m² Dach angeben", "07.01.02.02.A", Kubikmeter, Quadratmeter, 1.);
+            l.push(Ansatz { faktor: None, ..holz });
+            l
+        }
+        "dach/rinne" => {
+            let (name, stamm) = match stoff {
+                "Halbrund" => ("Halbrunde Dachrinne, verzinkt, Zuschnitt", "08.20.01"),
+                "Kasten" => ("Kastenrinne, verzinkt, Zuschnitt", "08.20.02"),
+                _ => return None,
+            };
+            nach_mass(name, stamm, mm, &[(280., "01.A"), (330., "02.A"), (400., "03.A")])?
+        }
+        "dach/fallrohr" => nach_mass(
+            "Rundes Fallrohr, verzinkt, Durchmesser",
+            "08.20.11",
+            mm,
+            &[(80., "01.A"), (100., "02.A"), (120., "03.A")],
+        )?,
         "dach/dampfsperre" => eins("Dampfsperre", "02.11.70.02.A", Quadratmeter),
         "dach/kies" if (mm - 50.).abs() < 0.5 => eins("Schutzschicht aus Kies, 5 cm", "02.11.92.01.A", Quadratmeter),
         "dach/schneefang" => eins("Schneefang", "08.50.02.01.A", Meter),

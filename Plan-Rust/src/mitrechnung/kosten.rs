@@ -1,7 +1,7 @@
 //! KOS-02 · Baukosten des ganzen Gebäudes ab dem ersten Strich.
 //!
 //! Mengen kommen aus [`super::mengenliste`], Preise aus dem
-//! [`katalog::Katalog`]. Für jedes Bauteil gilt der Reihe nach: Preis am
+//! Richtpreisverzeichnis in [`katalog`]. Für jedes Bauteil gilt der Reihe nach: Preis am
 //! einzelnen Bauteil, Wahl für den Bauteiltyp, Vorschlag der App. Fehlt ein
 //! Preis, bleibt der Betrag offen und zählt nie als null.
 
@@ -61,6 +61,8 @@ pub(crate) struct Zeile {
     pub cent: Option<i64>,
     /// Warum der Betrag fehlt.
     pub offen: Option<String>,
+    /// Die Position hat in der heutigen Ausgabe einen anderen Text.
+    pub hinweis: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -332,7 +334,7 @@ pub(crate) fn typtitel(typ: &str) -> String {
     out
 }
 
-fn zeile(p: &Posten, a: &Ansatz, k: Option<&dyn Katalog>) -> Zeile {
+fn zeile(p: &Posten, a: &Ansatz, k: Option<&Katalog>) -> Zeile {
     let mut z = Zeile {
         leistung: a.leistung.clone(),
         kodex: None,
@@ -342,14 +344,18 @@ fn zeile(p: &Posten, a: &Ansatz, k: Option<&dyn Katalog>) -> Zeile {
         preis: None,
         cent: None,
         offen: None,
+        hinweis: None,
     };
     let preis = match &a.preis {
-        Preis::Kodex(kodex) => {
-            z.kodex = Some(kodex.clone());
+        Preis::Kodex(_) | Preis::Position(_) => {
+            z.kodex = a.preis.stamm().map(str::to_owned);
             match k {
                 Some(k) => {
-                    z.quelle = k.quelle();
-                    k.preis(kodex, a.einheit, p.dicke)
+                    z.quelle = katalog::quelle(k);
+                    katalog::preis(k, &a.preis, a.einheit, p.dicke).map(|(euro, hinweis)| {
+                        z.hinweis = hinweis;
+                        euro
+                    })
                 }
                 None => Err("Es ist kein Preisverzeichnis geladen.".into()),
             }
@@ -401,10 +407,11 @@ fn einzelpreis(p: &Posten, c: &Costs) -> Option<Zeile> {
         preis: r.unit,
         cent: r.unit.filter(|_| offen.is_none()).map(|v| cent(menge * v)),
         offen,
+        hinweis: None,
     })
 }
 
-fn bewerten(mut p: Posten, c: &Costs, k: Option<&dyn Katalog>, im_daemmsystem: bool) -> Bauteil {
+fn bewerten(mut p: Posten, c: &Costs, k: Option<&Katalog>, im_daemmsystem: bool) -> Bauteil {
     let a = &c.gebaeude;
     if let (Zustand::Ungeklaert, Some(w)) = (p.zustand, a.ohne_stufe) {
         p.zustand = w.zustand();
@@ -458,11 +465,11 @@ fn bewerten(mut p: Posten, c: &Costs, k: Option<&dyn Katalog>, im_daemmsystem: b
 pub(crate) fn berechnen(
     posten: Vec<Posten>,
     c: &Costs,
-    k: Option<&dyn Katalog>,
+    k: Option<&Katalog>,
     bgf: Option<f64>,
 ) -> Gebaeudekosten {
     let systeme = zuordnung::daemmsysteme(&posten, &c.gebaeude);
-    let mut g = Gebaeudekosten { bgf, quelle: k.map(|k| k.quelle()), ..Default::default() };
+    let mut g = Gebaeudekosten { bgf, quelle: k.map(katalog::quelle), ..Default::default() };
     let mut gruppen: BTreeMap<&str, Summe> = BTreeMap::new();
     let mut geschosse: BTreeMap<usize, Summe> = BTreeMap::new();
     for p in posten {
@@ -537,7 +544,7 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
         s.annahmen.push(format!("{} Bauteile rechnen mit einem Preisvorschlag der App. Quelle: {quelle}.", g.vorschlaege));
     }
     if g.quelle.is_none() {
-        s.offen.push("Es ist kein Preisverzeichnis geladen. Eigene Preise gelten trotzdem.".into());
+        s.offen.push("Das Richtpreisverzeichnis fehlt auf diesem Rechner. Unter „Richtpreise“ laden. Eigene Preise gelten trotzdem.".into());
     }
     if g.bgf.is_none() {
         s.offen.push("Die Bruttogrundfläche steht erst fest, wenn die Außenwände in jedem Geschoss einen Raum umschließen.".into());
@@ -547,6 +554,15 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
             stufe: Stufe::Warnung,
             text: format!("Bei {} Bauteilen ist offen, ob sie schon stehen oder neu gebaut werden.", g.ungeklaert),
             rat: Some("Im Bereich „Baukosten“ Bestand oder Neubau wählen.".into()),
+            ort: None,
+        });
+    }
+    let geaendert = g.bauteile.iter().filter(|b| b.zeilen.iter().any(|z| z.hinweis.is_some())).count();
+    if geaendert > 0 {
+        s.meldungen.push(Meldung {
+            stufe: Stufe::Warnung,
+            text: format!("Bei {geaendert} Bauteilen hat sich der amtliche Text der Preisposition geändert."),
+            rat: Some("Im Bereich „Baukosten“ prüfen, ob die Position noch passt.".into()),
             ort: None,
         });
     }
@@ -569,7 +585,7 @@ pub(crate) fn gebaeude(
     speicher: &mut Speicher,
     doc: &crate::kern::Doc,
     book: &crate::detail::Book,
-    k: Option<&dyn Katalog>,
+    k: Option<&Katalog>,
     abbruch: &Abbruch,
 ) -> Option<Gebaeudekosten> {
     let posten = speicher.liste(doc, book, abbruch)?;
@@ -588,6 +604,14 @@ impl Rechner for Kosten {
     fn rechne(&self, m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Stand>, String> {
         let mut speicher = SPEICHER.lock().unwrap_or_else(|e| e.into_inner());
         let k = katalog::fuer(&m.book);
-        Ok(gebaeude(speicher.get_or_insert_with(Speicher::default), &m.doc, &m.book, k.as_deref(), abbruch).map(|g| stand(&g)))
+        let g = gebaeude(speicher.get_or_insert_with(Speicher::default), &m.doc, &m.book, k.as_deref(), abbruch);
+        Ok(g.map(|g| {
+            let mut s = stand(&g);
+            // Etwa eine noch nicht festgelegte Ausgabe der Richtpreise.
+            if let (Some(_), Some((was, _))) = (&k, m.book.richtpreise.stand().hinweis()) {
+                s.annahmen.push(was);
+            }
+            s
+        }))
     }
 }

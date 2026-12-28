@@ -54,7 +54,7 @@ fn schema() -> Value {
 
 /// Das Preisverzeichnis gehört nicht zum Projekt, bestimmt aber die Vorschau.
 fn stand(p: &Plan) -> R<String> {
-    Ok(katalog::fuer(&p.book).map_or(String::new(), |k| k.quelle()))
+    Ok(katalog::fuer(&p.book).map_or(String::new(), |k| k.kopf.inhalt.clone()))
 }
 
 fn rechnen(p: &Plan, c: &Costs) -> Gebaeudekosten {
@@ -108,6 +108,7 @@ fn positionstext(z: &Zuordnung) -> String {
             .iter()
             .map(|a| match &a.preis {
                 Preis::Kodex(k) => format!("{} ({k})", a.leistung),
+                Preis::Position(b) => format!("{} ({})", a.leistung, b.stamm),
                 Preis::Eigen(r) => format!(
                     "{} ({} EUR/{}, Quelle: {}, {})",
                     a.leistung,
