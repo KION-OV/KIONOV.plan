@@ -34,7 +34,9 @@ fn jede_operation_mit_fehlender_angabe() {
         v
     };
     let zweite = probe::halle(1, 0., 60.);
-    let zweite_garage = probe::garage(false);
+    // Im Untergeschoss stehen schon die Stützen von TG-01.
+    let mut zweite_garage = probe::garage(false);
+    zweite_garage["angabe"]["ebene"] = json!(1);
     let abstand = json!({"auftrag": "halle", "bauteil": "HA-01", "angabe": {"achsen": {"art": "abstand", "abstand": 5.0}}});
     let vorgabe = json!({"auftrag": "garage", "bauteil": "TG-01", "angabe": {
         "vorgaben": {"platzbreite": {"wert": 2.3, "quelle": "Prüfauftrag", "stand": "2026-12-28"}}}});
