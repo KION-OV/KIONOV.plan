@@ -50,5 +50,5 @@ Die Laufzeit ist noch nicht gemessen.
 - **Positionen ohne Preis.** Im Südtiroler Verzeichnis 2026 hat rund ein Viertel der Positionen keinen Preis, darunter Putz, Holzbau, Dämmung im Erdreich, Trittschalldämmung, Parkett und Abbruch. Sie erscheinen als offen.
 - **Keine Position gefunden.** Für Erdarbeiten, Sanitär, Elektro, Heizung und Lüftung schlägt die App nichts vor. Ein eigener Preis ist möglich.
 - **Gliederung.** Die Bauteilgruppen folgen dem Modell. Eine Gliederung nach DIN 276 oder einer italienischen Norm fehlt, weil die Zuordnung noch nicht belegt ist.
-- **Dämmsystem.** Das Verzeichnis führt die Aufpreise nur für gerade Zentimeter ab 10 cm. Andere Dicken bleiben offen.
+- **Dämmsystem.** Das Verzeichnis führt die Aufpreise nur für gerade Zentimeter ab 10 cm. Andere Dicken bleiben offen. Die Position gilt laut Verzeichnis auf Mauerwerk. Auf anderem Untergrund den Vorschlag prüfen.
 - **Schätzung.** Das Ergebnis ist eine Schätzung aus dem Modell und ersetzt kein Angebot. Baustelleneinrichtung und Gerüst sind nicht enthalten.
