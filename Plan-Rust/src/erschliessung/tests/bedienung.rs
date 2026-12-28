@@ -158,8 +158,9 @@ fn rampe_und_aufzug_mit_der_maus() {
     let a = &t.bauteile().schaechte[&1].angabe;
     assert_eq!((a.von, a.bis, a.seitenname(a.aufzug.as_ref().unwrap().tuerseite)), (0, 3, "unten".into()));
     nah(crate::platte::flaeche(&a.kontur), 2.88);
-    // Der vorgeschlagene Schachtkopf ist höher als das Geschoss.
-    t.finden("1 offener Punkt");
+    // Der vorgeschlagene Schachtkopf ist höher als das Geschoss, die Dicke der
+    // Grubensohle hat keinen Vorschlag.
+    t.finden("2 offene Punkte");
     t.finden("Alle Ebenen sind stufenlos erreichbar.");
     // Strg+Z nimmt genau diesen Schritt zurück.
     t.taste(Key::Z, STRG);
@@ -247,7 +248,7 @@ fn bedienung_ist_in_jeder_fenstergroesse_erreichbar() {
             t.finden(text);
         }
         t.klick("Neuer Aufzug …");
-        for text in ["Kabinenbreite in m", "Freie Fläche vor der Tür in m", "Schachtkopf in m"] {
+        for text in ["Kabinenbreite in m", "Freie Fläche vor der Tür in m", "Schachtkopf in m", "Grubensohle in m", "Grubenwände in m"] {
             t.finden(text);
         }
         // Die Übernahme bleibt beim Blättern sichtbar.

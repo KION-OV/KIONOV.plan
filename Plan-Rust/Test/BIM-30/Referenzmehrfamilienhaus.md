@@ -111,7 +111,7 @@ Der Keller hat drei Türen 1,01 × 2,135 in den Treppenraumwänden an denselben 
 
 Drei gleiche Treppen mit Zwischenpodest liegen übereinander. Jede hat 17 Steigungen zu 18 cm, Auftritt 27 cm, Laufbreite 1,20 m und 10 cm Auge. Der Antritt liegt bei x 9,30 und y 3,66, der Lauf führt nach Norden, das Podest reicht von y 0,30 bis 1,50. Der zweite Lauf liegt bei x 10,60 und endet bei y 3,39. Östlich der Treppe bleibt der Weg von der Haustür zum Aufzug frei.
 
-Der Aufzug hält in allen vier Geschossen. Der Schacht misst licht 1,76 × 1,96 m, die Kabine 1,10 × 1,40 m, die Tür 0,90 × 2,10 m. Die Grube ist 1,10 m tief.
+Der Aufzug hält in allen vier Geschossen. Der Schacht misst licht 1,76 × 1,96 m, die Kabine 1,10 × 1,40 m, die Tür 0,90 × 2,10 m. Die Grube ist 1,10 m tief. Sohle und Grubenwände sind mit je 25 cm angenommen.
 
 ### Balkone und Terrassen
 
@@ -195,7 +195,7 @@ Diese Punkte sind im Modell nicht gelöst. Sie sind keine Mängel des Prüfblatt
 | Barrierefreiheit | Wohnung 0.3 ist mit breiten Türen und Bewegungsflächen von 1,50 × 1,50 m geplant. Eine Quelle für die Maße fehlt, die Bewegungsflächen sind deshalb als unbelegt gekennzeichnet. Hauszugang, Schwellen und Ausstattung sind offen. |
 | Balkone | PLAN hat keinen eigenen Balkon. Die Platten sind freie Baukörper mit Namen. Geländer, Abdichtung, Gefälle, thermische Trennung und Tragwerk fehlen. |
 | Dachraum | Ein Zugang zum Dachraum fehlt. PLAN führt über dem obersten Geschoss eine geschlossene Dachplatte. |
-| Aufzug | Die Schachtgrube und die Überfahrt sind nicht mit Gründung und Dachplatte abgestimmt. |
+| Aufzug | Die Grube schneidet die Bodenplatte aus, ist aber nicht mit den Fundamenten abgestimmt. Die Überfahrt ist nicht mit der Dachplatte abgestimmt. |
 | Keller | Kellerfenster, Lüftung und eine Rampe für Fahrräder fehlen. |
 | Lüftung | Das Bad der mittleren Wohnungen liegt innen und braucht eine Lüftung. |
 | Dachentwässerung | PLAN ordnet jede geneigte Dachfläche einem Ablauf zu, obwohl jede Rinne zwei Fallrohre hat. Regenspende, Nachweis der Rinnen und Einleitstelle fehlen. |

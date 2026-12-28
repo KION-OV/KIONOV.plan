@@ -253,7 +253,7 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Teilgeschosse, Lufträume und Rücksprünge", stand: [N, N], zaehlen: teilgeschosse,
         hinweis: "Die Geschossplatte bleibt ungeteilt" },
     Inhalt { titel: "Rampen, Schächte und Aufzüge", stand: [T, T], zaehlen: erschliessung,
-        hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
+        hinweis: "Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,

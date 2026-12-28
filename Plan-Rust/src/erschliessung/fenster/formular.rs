@@ -124,6 +124,8 @@ struct Schachtform {
     /// Kabinenbreite, Kabinentiefe, Türbreite, Türhöhe, Grube, Kopf, freie
     /// Fläche.
     zahlen: [String; 7],
+    /// Dicke von Grubensohle und Grubenwänden, leer ist offen.
+    grubenbau: [String; 2],
     tuerseite: usize,
     /// Zwischengeschosse ohne Halt.
     ohne: Vec<usize>,
@@ -135,6 +137,9 @@ impl Schachtform {
             return Err("Zwei gegenüberliegende Ecken im Grundriss anklicken oder die lichte Kontur eintragen.".into());
         }
         let [b, t, tb, th, g, k, v] = &self.zahlen;
+        let wahlweise = |t: &str, name: &str| {
+            if t.trim().is_empty() { Ok(None) } else { zahl_lesen(t, name).map(Some) }
+        };
         let aufzug = if self.aufzug {
             Some(Aufzug {
                 kabine_breite: zahl_lesen(b, "Kabinenbreite")?,
@@ -144,6 +149,8 @@ impl Schachtform {
                 tuer_hoehe: zahl_lesen(th, "Türhöhe")?,
                 halte: (self.von..=self.bis).filter(|i| self.haelt(*i)).collect(),
                 grube: zahl_lesen(g, "Schachtgrube")?,
+                sohle: wahlweise(&self.grubenbau[0], "Dicke der Grubensohle")?,
+                grubenwand: wahlweise(&self.grubenbau[1], "Dicke der Grubenwände")?,
                 kopf: zahl_lesen(k, "Schachtkopf")?,
                 vorplatz: zahl_lesen(v, "Freie Fläche vor der Tür")?,
             })
@@ -266,6 +273,9 @@ impl Formular {
                     zahlen: x.map_or(leer.zahlen.clone(), |x| {
                         [x.kabine_breite, x.kabine_tiefe, x.tuer_breite, x.tuer_hoehe, x.grube, x.kopf, x.vorplatz]
                             .map(komma)
+                    }),
+                    grubenbau: x.map_or(Default::default(), |x| {
+                        [x.sohle, x.grubenwand].map(|d| d.map_or(String::new(), komma))
                     }),
                     tuerseite: x.map_or(0, |x| x.tuerseite),
                     ohne: x.map_or_else(Vec::new, |x| (a.von..=a.bis).filter(|i| !x.halte.contains(i)).collect()),
@@ -536,6 +546,9 @@ fn schachtfelder(ui: &mut Ui, b: &Book, f: &mut Schachtform) {
     let [.., grube, kopf, _] = &mut f.zahlen;
     paar(ui, ("Schachtgrube in m", grube), ("Schachtkopf in m", kopf));
     ui.label(txt("Grube unter dem untersten, Kopf über dem Fußboden des obersten Halts, nach Angabe des Herstellers."));
+    let [sohle, wand] = &mut f.grubenbau;
+    paar(ui, ("Grubensohle in m", sohle), ("Grubenwände in m", wand));
+    ui.label(txt("Die Grube schneidet die Bodenplatte aus. Leere Felder bleiben offen, leere Grubenwände folgen der Wanddicke."));
 }
 
 /// Kontur für die Seitennamen, in der Reihenfolge des Textfelds.

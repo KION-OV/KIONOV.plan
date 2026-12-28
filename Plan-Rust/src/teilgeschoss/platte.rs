@@ -22,13 +22,15 @@ fn ring(p: &[Pt]) -> Ring {
     p.iter().map(|p| [p.x, p.y]).collect()
 }
 
-/// Konturen der Lufträume und Rücksprünge, die die Platte von `ebene` öffnen.
+/// Konturen der Lufträume und Rücksprünge, die die Platte von `ebene` öffnen,
+/// dazu die Ausschnitte für Schachtgruben (BIM-16).
 pub(crate) fn loecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
     book.teilebenen
         .bereiche
         .values()
         .filter(|b| b.offen_auf(ebene))
         .map(|b| b.kontur.clone())
+        .chain(crate::erschliessung::grube::loecher(book, ebene))
         .collect()
 }
 

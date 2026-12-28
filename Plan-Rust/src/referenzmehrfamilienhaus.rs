@@ -327,6 +327,8 @@ fn treppen(p: &mut Plan) -> R<()> {
             tuer_hoehe: 2.1,
             halte: vec![KG, EG, OG1, OG2],
             grube: 1.1,
+            sohle: Some(0.25),
+            grubenwand: Some(0.25),
             kopf: 3.4,
             vorplatz: 1.5,
         }),

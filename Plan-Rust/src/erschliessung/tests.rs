@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 mod agent;
 mod bedienung;
+mod grube;
 
 fn pt(x: f64, y: f64) -> Pt {
     Pt::new(x, y)
@@ -175,7 +176,8 @@ fn schacht_und_aufzug_von_hand_gerechnet() {
         let a = &p.book.erschliessung.schaechte[&id].angabe;
         (0..4).map(|i| a.wandvolumen(i, &h)).sum()
     };
-    nah(volumen(1), 1.52 * 12. - 4. * 0.378);
+    // Unter dem Keller stehen Grubenwände, siehe tests/grube.rs.
+    nah(volumen(1), 1.52 * 10.8 - 4. * 0.378);
     // 1,00 · 0,80 − 0,80 · 0,60 = 0,32 m² auf 4 · 2,70 m.
     nah(volumen(2), 0.32 * 10.8);
     nah(oeffnung(&p, Bauteil::Schacht(1)), 2.88);
@@ -223,15 +225,15 @@ fn abnahme_vom_keller_bis_ins_dachgeschoss() {
     // Alle Decken sind an derselben Stelle offen.
     let h = p.book.house.as_ref().unwrap();
     let weg = |i: usize| abzug(&p.book, i, &h.levels[i].plate.outline);
-    nah(weg(0), 0.);
+    nah(weg(0), 2.88);
     nah(weg(1), 47.25 + 2.88 + 0.48);
     nah(weg(2), 3.36);
     nah(weg(3), 3.36);
 
-    // Der Schnitt reicht von der Schachtgrube bis zum Schachtkopf.
+    // Der Schnitt reicht von der Grubensohle bis zum Schachtkopf.
     let teile = schnitt(&p.book, pt(9.8, -1.), pt(9.8, 13.));
     let (u, o) = spanne(&teile).unwrap();
-    nah(u, -3. - 1.2);
+    nah(u, -3. - 1.2 - 0.25);
     nah(o, 6. + 2.7);
     let mut dreiecke = 0;
     flaechen(&p.book, 0., Some(0), |_, _| dreiecke += 1);
@@ -469,14 +471,15 @@ fn mengen_in_vier_sprachen() {
     for lang in 0..4 {
         p.book.meta.lang = lang;
         let t = tabelle(&p.book, &p.book.meta).unwrap();
-        // Rampe und Handlauf, zweimal Schacht mit vier Wandzeilen, sieben Öffnungen.
-        assert_eq!(t.rows.len(), 2 + 2 * 5 + 7);
+        // Rampe und Handlauf, zweimal Schacht mit vier Wandzeilen, drei Zeilen
+        // der Schachtgrube, sieben Öffnungen.
+        assert_eq!(t.rows.len(), 2 + 2 * 5 + 3 + 7);
         assert!(t.rows.iter().all(|r| r.len() == t.columns.len()));
         let soll = [
             ["30,00", "58,72", "11,400"],
             ["78,30", "", ""],
             ["9,00", "", ""],
-            ["", "", "5,550"],
+            ["", "", "3,726"],
             ["", "", "3,726"],
         ];
         for (r, s) in t.rows.iter().zip(soll) {
@@ -499,14 +502,15 @@ fn ifc_mit_rampe_aufzug_und_oeffnungen() {
     for schema in Schema::ALLE {
         let zaehlen = |p: &Plan| {
             let (t, _) = crate::ifc_check::checked_schema(&p.doc, &p.book, &p.book.meta, schema).unwrap();
-            ["RAMP", "RAMPFLIGHT", "TRANSPORTELEMENT", "RAILING", "WALL", "OPENINGELEMENT"]
+            ["RAMP", "RAMPFLIGHT", "TRANSPORTELEMENT", "RAILING", "WALL", "OPENINGELEMENT", "SLAB"]
                 .map(|k| t.matches(&format!("=IFC{k}(")).count())
         };
         let (mit, vorher) = (zaehlen(&p), zaehlen(&ohne));
         let dazu: Vec<usize> = mit.iter().zip(vorher).map(|(a, b)| a - b).collect();
-        // Zwei Schächte mit Wänden in vier Geschossen. Sieben Öffnungen, je in
-        // Rohplatte und Bodenaufbau.
-        assert_eq!(dazu, [1, 7, 1, 1, 8, 14], "{schema:?}");
+        // Zwei Schächte mit Wänden in vier Geschossen, dazu die Grubenwände.
+        // Sieben Öffnungen und der Ausschnitt der Grube, je in Rohplatte und
+        // Bodenaufbau. Sechs Podeste und die Grubensohle.
+        assert_eq!(dazu, [1, 7, 1, 1, 9, 16, 7], "{schema:?}");
     }
 }
 

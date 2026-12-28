@@ -2,6 +2,7 @@
 //! und im Druck, Körper für 3D, Schnittflächen und Mengentabelle.
 use super::rampe::Stueck;
 use super::*;
+use super::grube::Grube;
 use crate::ausgabe::Meta;
 use crate::planblatt::Drawing;
 use crate::stuetze::ansicht::durchgang;
@@ -406,6 +407,9 @@ fn koerper(book: &Book, mut f: impl FnMut(usize, Koerper, u32)) {
         for i in a.von..=a.bis {
             a.waende(i, &h).into_iter().for_each(|k| f(i, k, WAND));
         }
+        if let Some(g) = a.grube(book, &h) {
+            g.koerper().for_each(|k| f(a.von, k.clone(), WAND));
+        }
         // Die Kabine steht am untersten Halt.
         if let (Some(x), Ok(Some(k))) = (&a.aufzug, a.kabine()) {
             let z = h.z(a.von);
@@ -553,6 +557,31 @@ pub(crate) fn tabelle(book: &Book, m: &Meta) -> Option<crate::mengen::Table> {
                     leer(),
                 ]);
             }
+        }
+        if let Some(g) = a.grube(book, &h) {
+            let kennung = s.bauteil().kennung();
+            let mut zeile = |was: &str, masse: String, flaeche: String, volumen: String| {
+                rows.push(vec![ort(a.von), format!("{was} {kennung}"), masse, "1".into(), leer(), flaeche, volumen, leer()]);
+            };
+            let dick = |d: Option<f64>| match d {
+                Some(d) => format!("{} {} m", m.t("Dicke", "Spessore", "Thickness", "Épaisseur"), n(d, 3)),
+                None => m.t("Dicke offen", "Spessore da definire", "Thickness open", "Épaisseur à définir").into(),
+            };
+            zeile(
+                m.t("Ausschnitt für Schachtgrube", "Foro per fossa", "Slab cut-out for pit", "Réservation pour fosse"),
+                format!("{} {} m", m.t("Tiefe", "Profondità", "Depth", "Profondeur"), n(a.aufzug.as_ref().map_or(0., |x| x.grube), 2)),
+                n(crate::platte::flaeche(&g.kontur), 2),
+                leer(),
+            );
+            if g.wand != Some(0.) {
+                let v = if g.waende.is_empty() { leer() } else { n(Grube::volumen(&g.waende), 3) };
+                zeile(m.t("Grubenwände", "Pareti fossa", "Pit walls", "Parois de fosse"), dick(g.wand), leer(), v);
+            }
+            let (fl, v) = match g.dicke {
+                Some(_) => (n(g.sohlflaeche(), 2), n(Grube::volumen(&g.sohle), 3)),
+                None => (leer(), leer()),
+            };
+            zeile(m.t("Grubensohle", "Fondo fossa", "Pit slab", "Radier de fosse"), dick(g.dicke), fl, v);
         }
     }
     for (b, _) in e.liste() {

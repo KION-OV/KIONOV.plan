@@ -76,7 +76,7 @@ pub(crate) fn aufzug() -> Value {
     json!({"auftrag": "schacht", "angabe": {
         "von": 0, "bis": 3, "kontur": punkte(&[(9., 7.), (10.6, 7.), (10.6, 8.8), (9., 8.8)]), "wand": 0.2,
         "aufzug": {"kabine_breite": 1.1, "kabine_tiefe": 1.4, "tuerseite": 2, "tuer_breite": 0.9,
-            "tuer_hoehe": 2.1, "halte": [0, 1, 2, 3], "grube": 1.2, "kopf": 2.7, "vorplatz": 1.5}}})
+            "tuer_hoehe": 2.1, "halte": [0, 1, 2, 3], "grube": 1.2, "sohle": 0.25, "kopf": 2.7, "vorplatz": 1.5}}})
 }
 /// Installationsschacht über alle Geschosse.
 pub(crate) fn schacht() -> Value {

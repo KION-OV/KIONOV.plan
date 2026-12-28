@@ -250,6 +250,7 @@ fn angaben_bleiben_ohne_behauptete_nachweise() {
     assert_eq!(p.book.barrierefrei.liste.len(), 4);
     for b in erschliessung::befunde(&p.doc, &p.book) {
         println!("{b:?}");
+        assert!(!b.text.contains("vor der Aufzugtür") && !b.text.contains("offen"), "{b:?}");
     }
 }
 

@@ -237,6 +237,22 @@ impl<'a> Sammler<'a> {
             let text = format!("Die Schachtgrube ragt {} m nach {}", zahl(x.grube, 2), name(a.von - 1));
             self.neu(b, Thema::Grube, false, text);
         }
+        if let Some(g) = a.grube(book, &h) {
+            for t in g.offen() {
+                self.neu(b, Thema::Grube, false, t.into());
+            }
+            // Eine mehrschichtige Decke hat eigene Öffnungen.
+            let zu: Vec<String> = book
+                .decken
+                .auf_ebene(a.von)
+                .filter(|d| treffer(d, &g.kontur) > EPS_FLAECHE)
+                .filter(|d| !d.oeffnungen.iter().any(|o| o.schichten.is_none() && ausserhalb(&g.kontur, &o.kontur) <= EPS_FLAECHE))
+                .map(|d| format!("D-{:02}", d.id))
+                .collect();
+            if !zu.is_empty() {
+                self.neu(b, Thema::Grube, false, format!("{} ist über der Schachtgrube geschlossen", zu.join(", ")));
+            }
+        }
         let licht = h.decke_unten(a.bis) - h.z(a.bis);
         if x.kopf > licht + 5e-4 {
             let text = format!(
@@ -257,9 +273,10 @@ impl<'a> Sammler<'a> {
 
     /// Was die freie Fläche vor der Tür in Geschoss `i` stört.
     fn vorplatz(&self, s: &Schacht, i: usize) -> R<Option<&'static str>> {
-        let Some(v) = s.angabe.vorplatz() else { return Ok(None) };
+        let doc = plan(self.doc, self.book, i);
+        let Some(v) = s.angabe.vorplatz_hinter(s.angabe.schachtwand(doc)) else { return Ok(None) };
         let v = [v.to_vec()];
-        if trifft_wand(plan(self.doc, self.book, i), &v) {
+        if trifft_wand(doc, &v) {
             return Ok(Some("Eine Wand steht"));
         }
         if ueber_rand(self.book, i, &v) || trifft(&v, &bodenloecher(self.book, i, Some(s.bereich))) {
