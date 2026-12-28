@@ -31,6 +31,7 @@ mod gaube;
 pub(crate) mod giebel;
 mod giebelfenster;
 pub(crate) mod innenwand;
+pub(crate) mod nachzug; // BIM-33
 pub(crate) mod rand;
 pub(crate) mod randfenster;
 mod shed; // BIM-36

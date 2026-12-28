@@ -286,3 +286,19 @@ pub(crate) fn abgleichen(alt_doc: &Doc, alt_book: &Book, doc: &Doc, book: &mut B
     b.extend(dazu);
     book.achsen.bindungen = b;
 }
+
+/// Freie Fundamente eines Geschosses mit ihrem Umriss im Grundriss.
+pub(crate) fn fundamente(book: &Book, ebene: usize) -> Vec<(Glied, [Pt; 4])> {
+    let frei = book.volumes.footings.items.iter().filter(|f| f.tie.is_none());
+    frei.filter(|f| f.base.resolve(book).map_or(0, |r| r.level) == ebene)
+        .map(|f| {
+            let u = (f.b - f.a) * (1. / f.a.dist(f.b).max(1e-9));
+            let q = Pt::new(-u.y, u.x) * (f.width * 0.5);
+            (Glied::Fundament(f.id.clone()), [f.a + q, f.b + q, f.b - q, f.a - q])
+        })
+        .collect()
+}
+/// Freies Fundament unter einem Punkt.
+pub(crate) fn fundament_bei(book: &Book, ebene: usize, p: Pt) -> Option<Glied> {
+    fundamente(book, ebene).into_iter().find(|(_, u)| crate::baukoerper::dach::innen(u, p)).map(|x| x.0)
+}

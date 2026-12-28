@@ -97,6 +97,28 @@ Ursprung (30 | 0), Drehung 30°, zwei Achsen 6 und 7 im Abstand 5,00 m, zwei Ach
 - 7/F: (32,330 127 | 5,964 102)
 - Achse 7 um 0,60 m: 7/F rückt um (0,519 615 | 0,300 000) auf (32,849 742 | 6,264 102)
 
+### Dach über dem Gebäude
+
+Die Außenwände sind 0,30 m dick, der Dachumriss liegt in ihrer Außenflucht. Achse 5 rückt um 0,60 m.
+
+| Größe | vorher | nachher | Rechnung |
+|---|---|---|---|
+| Umriss in x | −0,15 bis 22,65 m | −0,15 bis 23,25 m | 23,10 + 0,15 |
+| Umriss in y | −0,15 bis 15,15 m | −0,15 bis 15,15 m | |
+| Grundfläche ohne Überstand | 348,84 m² | 358,02 m² | 22,80 · 15,30 und 23,40 · 15,30 |
+
+Ein Dachablauf bei (22,00 | 7,50) liegt 0,65 m vor der Außenflucht auf Achse 5 und rückt mit ihr auf (22,60 | 7,50). Ein Ablauf bei (10,00 | 7,50) bleibt stehen. Traufe, Giebel, Neigung und Überstand bleiben gleich.
+
+### Achsraster aus einer IFC-Datei
+
+Eine von Hand geschriebene Datei in Millimetern mit den Achsen 1, 2 und 3 bei x = 0, 6.000 und 10.500 mm und den Achsen A, B bei y = 0 und 5.000 mm. Das Raster steht bei (2.000 | 1.000) mm. In IFC zeigt y nach oben, im Plan nach unten.
+
+- Feldweiten 6,00 und 4,50 m zwischen den Zahlen, 5,00 m zwischen den Buchstaben
+- Achskreuz 1/A im Plan: (2,00 | −1,00), 3/B: (12,50 | −6,00)
+- Achse B liegt im Plan oberhalb von A. Von oben nach unten folgen B und A.
+
+Der eigene Export des Prüfgebäudes mit Teilraster muss beim Einlesen dieselben Lagen, Drehungen und Namen ergeben.
+
 ## Umsetzung
 
 | Teil | Quelle |
@@ -104,6 +126,8 @@ Ursprung (30 | 0), Drehung 30°, zwei Achsen 6 und 7 im Abstand 5,00 m, zwei Ach
 | Raster, Achsen, Bezeichnungen, Prüfung gespeicherter Stände | [`achsen.rs`](../../src/achsen.rs) |
 | Bindung an Achsen, Abgleich nach jeder Änderung | [`achsen/bindung.rs`](../../src/achsen/bindung.rs) |
 | Mitgehende Bauteile, Maße, Platten und Hinweise | [`achsen/folgen.rs`](../../src/achsen/folgen.rs) |
+| Dach über den Außenwänden folgt | [`dach/nachzug.rs`](../../src/baukoerper/dach/nachzug.rs) |
+| Achsraster aus IFC-Referenzen | [`modell/achsen.rs`](../../src/referenzen/modell/achsen.rs), [`referenzen/achsen.rs`](../../src/referenzen/achsen.rs), [`achsen/uebernahme.rs`](../../src/achsen/uebernahme.rs) |
 | Gemeinsame Fachoperation | [`achsen/auftrag.rs`](../../src/achsen/auftrag.rs) |
 | Fachauftrag des KI-Agenten | [`achsen/fachauftrag.rs`](../../src/achsen/fachauftrag.rs) |
 | Grundriss, Druck, Schnitt, Ansicht, 3D und Mengenauszug | [`achsen/ansicht.rs`](../../src/achsen/ansicht.rs) |
@@ -123,13 +147,14 @@ Ursprung (30 | 0), Drehung 30°, zwei Achsen 6 und 7 im Abstand 5,00 m, zwei Ach
 3. Eine Achse an Linie oder Blase anfassen und ziehen. Oder anklicken, das Maß tippen und Enter drücken. Am Zeiger steht, welche Bauteile in wie vielen Geschossen mitrücken.
 4. Im Fenster lassen sich Feldweiten und Namen direkt ändern, Zwischenachsen einfügen, Achsen löschen und Teilraster mit Drehung anlegen.
 5. Alle Zeichenwerkzeuge fangen an Achsen und Achskreuzen. „Stützen auf Achskreuze“ besetzt alle freien Kreuze des gezeigten Geschosses.
-6. Rechtsklick auf Wand, Stütze oder Träger bindet das Bauteil an die nächsten Achsen oder löst es.
+6. Rechtsklick auf Wand, Stütze oder Träger bindet das Bauteil an die nächsten Achsen oder löst es. Liegt darunter ein freies Fundament, steht es im selben Menü. Beim Arbeiten an Achsen zeigt ein gestrichelter Umriss die Fundamente.
+7. Ein Raster aus einer fremden IFC-Datei kommt über die IFC-Referenzen: Datei laden, verorten, Achsraster anhaken, übernehmen. Schiefwinklige und gebogene Achsen lehnt PLAN mit Begründung ab.
 
 Strg+Z nimmt jede Änderung in einem Schritt zurück.
 
 ## Tests
 
-Die Tests stehen in [`achsen/tests.rs`](../../src/achsen/tests.rs) und [`interaktion/achsen.rs`](../../src/interaktion/achsen.rs), das Prüfgebäude in [`fensterprobe/achsenbild.rs`](../../src/fensterprobe/achsenbild.rs).
+Die Tests stehen in [`achsen/tests.rs`](../../src/achsen/tests.rs), [`interaktion/achsen.rs`](../../src/interaktion/achsen.rs), [`dach/nachzug.rs`](../../src/baukoerper/dach/nachzug.rs) und [`referenzen/achsen.rs`](../../src/referenzen/achsen.rs), das Prüfgebäude in [`fensterprobe/achsenbild.rs`](../../src/fensterprobe/achsenbild.rs).
 
 | Test | Prüft |
 |---|---|
@@ -146,6 +171,14 @@ Die Tests stehen in [`achsen/tests.rs`](../../src/achsen/tests.rs) und [`interak
 | `darstellungen_zeigen_dieselben_achsmasse` | Grundriss, Schnitt, Ansicht und 3D |
 | `ifc_enthaelt_die_achsen_beider_schemata` | Endpunkte der Achsen in IFC4 und IFC4.3, gleichbleibende Kennung |
 | `projekte_ohne_achsen_bleiben_gleich` | Dateien und IFC ohne Raster |
+| `fundament_unter_dem_zeiger_binden_und_loesen` | Fundament unter dem Zeiger, frei und mit Abstand gebunden |
+| `flachdach_folgt_achse_5_mit_ablauf_am_rand` | Dachumriss, Grundfläche, Abläufe und Rücknahme |
+| `satteldach_behaelt_rollen_und_neigung` | Traufen, Giebel, Neigung und Überstand |
+| `unverformtes_dach_nimmt_alle_ablaeufe_mit` | Gedrehtes Raster |
+| `freies_dach_bleibt_mit_hinweis` | Eigener Dachumriss |
+| `eigener_export_liefert_dieselben_raster` | Einlesen der eigenen Datei mit Zwischenachse und Teilraster |
+| `fremde_datei_in_millimetern_wird_ein_raster` | Handgeschriebene Datei, Achskreuze, doppelte Namen, Rücknahme |
+| `schiefe_und_gebogene_achsen_nennen_den_grund` | Abgelehnte Raster |
 | `hand_und_agent_liefern_denselben_stand` | Vorschau, Übernahme und Rücknahme des Fachauftrags |
 | `raster_setzen_achse_ziehen_tippen_und_stuetze_am_achskreuz` | Echte Maus- und Tastatureingaben |
 | `jedes_achsbild_laesst_sich_herstellen` | Sechs Ansichten der Fensterprobe |
@@ -160,6 +193,6 @@ Stand 28. Dezember 2026: Anwendung und Tests dieses Zweigs übersetzen fehlerfre
 
 - Alle Tests und die sechs Bilder der Fensterprobe im gemeinsamen Lauf ausführen und die Bilder ansehen: Grundriss, Verschieben, Teilraster, neues Raster, Schnitt und 3D.
 - IFC-Datei mit Achsraster in einem zweiten Programm öffnen.
-- Das Dach behält beim Verschieben einer Achse seinen Umriss. Die Meldung weist darauf hin.
-- Fundamente mit Wandbindung folgen ihrer Wand. Ein Rechtsklick zum Binden freier Fundamente fehlt noch, „Alles auf Achsen binden“ und der Fachauftrag erfassen sie.
-- Achsraster aus fremden IFC-Dateien erscheinen weiterhin nur in der Liste.
+- Das Dach folgt, wenn sein Umriss genau auf den Außenwänden lag und sich gleich aufteilt. Sonst bleibt es mit einem Hinweis stehen. Dachfenster und Solarmodule behalten ihren Ort, die Meldung nennt Konflikte.
+- Fundamente mit Wandbindung folgen ihrer Wand und hängen nicht selbst an Achsen.
+- Aus fremden IFC-Dateien kommen nur gerade, rechtwinklige Raster mit zwei Richtungen. Dateien anderer Programme sind noch nicht erprobt.

@@ -131,9 +131,9 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
 | IFC4 | Schreiben | 54 | 31 | 51 | 15 |
-| IFC4 | Lesen | 60 | 43 | 33 | 15 |
+| IFC4 | Lesen | 60 | 44 | 32 | 15 |
 | IFC4.3 | Schreiben | 55 | 31 | 62 | 3 |
-| IFC4.3 | Lesen | 62 | 51 | 35 | 3 |
+| IFC4.3 | Lesen | 62 | 52 | 34 | 3 |
 
 <!-- Ende Summen -->
 
@@ -380,8 +380,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCCOLOURRGB | vollständig | nicht | vollständig | nicht | Die Referenzansicht färbt nach Bauteilklasse, nicht nach der Datei |
 | IFCPRESENTATIONLAYERASSIGNMENT | nicht | nicht | nicht | nicht | Layer werden nicht ausgetauscht |
 | IFCANNOTATION | nicht | teilweise | nicht | teilweise | Nur gelistet; Texte und Maße gehören zu den Plänen |
-| IFCGRID | vollständig | teilweise | vollständig | teilweise | Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gelistet |
-| IFCGRIDAXIS | vollständig | nicht | vollständig | nicht | Eine Achse mit Bezeichnung |
+| IFCGRID | vollständig | teilweise | vollständig | teilweise | Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gerade, rechtwinklige Raster |
+| IFCGRIDAXIS | vollständig | teilweise | vollständig | teilweise | Achse mit Bezeichnung; beim Lesen nur gerade |
 | IFCOWNERHISTORY | nicht | nicht | nicht | nicht | Autor und Datum stehen im Dateikopf und im Satz KIONOV |
 
 <!-- Ende Klassen -->

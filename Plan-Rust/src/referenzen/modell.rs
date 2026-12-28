@@ -1,4 +1,5 @@
 use super::{add, fingerabdruck::sha256, norm, rotate, sub, Alignment, V};
+pub(super) mod achsen; // BIM-33
 use ifc_lite_core::{attribute_names_for_schema, parse_entity, EntityScanner, Token};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -256,6 +257,8 @@ pub(super) struct Model {
     pub schema: String,
     pub records: BTreeMap<String, Element>,
     pub warnings: Vec<String>,
+    /// Achsraster der Datei (BIM-33).
+    pub raster: Vec<achsen::Fremdraster>,
     /// Sachangaben für die IDS-Prüfung. Ein Fehler sperrt nur diese Prüfung.
     pub fakten: Result<std::sync::Arc<crate::ids::Modell>, String>,
 }
@@ -267,6 +270,7 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
     warnings.extend(scene.warnings);
     let scale = scene.unit.metres;
     let mut context = Context::default();
+    let mut raster = achsen::Sammler::default(); // BIM-33
     let mut relations = BTreeMap::<u32, Vec<u32>>::new();
     let mut storeys = BTreeMap::<u32, Vec<u32>>::new();
     let mut products = BTreeMap::new();
@@ -284,6 +288,7 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
         let (_, _, t) =
             parse_entity(&bytes[a..b]).map_err(|_| format!("STEP #{step} unlesbar."))?;
         let class = raw.to_ascii_uppercase();
+        raster.nimm(&class, step, &t);
         match class.as_str() {
             "IFCEXTRUDEDAREASOLID" => {
                 if let (Some(profile), Some(axis), Some(up), Some(h)) = (
@@ -453,6 +458,7 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
     }
     let fakten = crate::ids::Modell::lesen(&bytes, stop).map(std::sync::Arc::new);
     Ok(Model {
+        raster: raster.raster(&context, scale),
         fakten,
         schema: inv.schema,
         unit: scene.unit.label.into(),
