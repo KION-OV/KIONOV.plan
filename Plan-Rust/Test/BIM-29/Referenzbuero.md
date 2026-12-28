@@ -80,7 +80,8 @@ Das Geländer steht am Auge, 1,00 über den Stufenvorderkanten.
 **Aufzug.** Eigener Schacht aus 20 cm dicken Wänden im Aufzugsvorraum, lichte
 Kontur x 9,32 bis 11,68 und y 10,32 bis 12,18. Die Tür zeigt nach Norden. Vier
 Halte. Kabine 1,10 × 1,40, Tür 0,90 × 2,10. Grube 0,30 und Schachtkopf 3,00
-sind eine angenommene reduzierte Ausführung.
+sind eine angenommene reduzierte Ausführung. Die Grube endet in der
+Bodenplatte, darunter bleiben 11 cm stehen.
 
 **Installationsschacht.** Die Kontur ist der lichte Raum, x 12,12 bis 12,94 und
 y 10,06 bis 12,38. Er führt vom Erdgeschoss bis zum dritten Obergeschoss.
@@ -189,8 +190,8 @@ führt bis zum leeren Blatt.
    sich nur im Fenster anlegen. Deshalb endet das Gebäude beim Planpaket.
 4. **Dachgeräte:** Für ein Lüftungsgerät mit Aufstellfläche gibt es keine
    Fachoperation. Als Technik stehen Photovoltaik und Lüfter auf dem Dach.
-5. **Dachplatte:** Zu prüfen ist, ob Dachausstieg und Lüfter auch die Dachplatte
-   öffnen. Die Fachoperation beschreibt nur die Öffnung im Dachaufbau.
+5. **Dachplatte:** Dachausstieg und Lüfter öffnen seit dem 28. Dezember 2026
+   auch die Dachplatte, siehe [BIM-24](../BIM-24/Dacheinbau.md).
 6. **Aufzug:** Reduzierte Grube und Schachtkopf brauchen Angaben des Herstellers.
 7. **Entwässerung:** Regenspende, Abflussleistung, Leitungen und Fallrohre sind
    nicht angegeben.

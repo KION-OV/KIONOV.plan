@@ -129,6 +129,7 @@ impl Plan {
             .or(self.decke_aktiv().then_some(Werkzeug::Decke))
             .or(self.text_aktiv().then_some(Werkzeug::Text))
             .or(self.stuetze_aktiv().then_some(Werkzeug::Stuetze))
+            .or(self.achsen_aktiv().then_some(Werkzeug::Achsen)) // BIM-33
             .or(self.treppe_aktiv().then_some(Werkzeug::Treppe))
             .or(self.teilgeschoss_aktiv().then_some(Werkzeug::Luftraum)) // BIM-11
             .or(self.dach_aktiv().then_some(Werkzeug::Dach));
@@ -217,6 +218,7 @@ impl Plan {
             // BIM-12: Deckentyp, Konturart und Geschossplatte.
             // CAD-13: Stützentyp, Raster und Träger.
             Tool::Pan if self.stuetze_aktiv() => self.typwahl_platz(ui),
+            Tool::Pan if self.achsen_aktiv() => self.achsen_leiste(ui), // BIM-33
             Tool::Select if self.sel.is_none() && self.stuetze.gewaehlt.is_some() => self.typwahl_platz(ui),
             Tool::Pan if self.decke_aktiv() => self.typwahl_platz(ui),
             // BIM-16: Treppentyp, Form, Laufmaße und Schrittmaß.

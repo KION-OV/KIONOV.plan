@@ -104,6 +104,7 @@ pub(crate) fn abgleichen(book: &mut Book) {
             ("stuetze", Ok(id)) => tragwerk.stuetzen.contains_key(&id),
             ("traeger", Ok(id)) => tragwerk.traeger.contains_key(&id),
             ("decke", Ok(id)) => decken.liste.contains_key(&id),
+            ("balkon", Ok(id)) => book.balkone.liste.contains_key(&id), // BIM-32
             _ => true,
         }
     });

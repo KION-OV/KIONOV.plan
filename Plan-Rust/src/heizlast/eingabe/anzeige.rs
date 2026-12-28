@@ -259,7 +259,7 @@ fn bauteil(ui: &mut Ui, f: &mut Felder, b: &Bild, taten: &mut Vec<Tat>) {
             ui.label("Eigene Temperatur der Gegenseite");
             // Für Dachraum und Untergeschosswand gibt es keinen Projektwert.
             let hinweis = match t.nach {
-                Nach::Dachraum | Nach::Untergeschoss => "offen",
+                Nach::Dachraum | Nach::Untergeschoss | Nach::Nachbarhaus => "offen",
                 _ => "Projektwert",
             };
             feld(ui, &mut f.gegen.text, hinweis, 90.);

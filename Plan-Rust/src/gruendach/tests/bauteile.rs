@@ -14,7 +14,7 @@ fn sattel() -> Dach {
     d.form = Dachform::Sattel;
     d.umriss = vec![pt(0., 0.), pt(10., 0.), pt(10., 6.), pt(0., 6.)];
     let (t, g) = (Kante::Traufe, Kante::Giebel);
-    d.teile = vec![Teil { ring: d.umriss.clone(), kanten: vec![t, g, t, g], neigung: NEIGUNG }];
+    d.teile = vec![Teil { ring: d.umriss.clone(), kanten: vec![t, g, t, g], neigung: NEIGUNG, profil: None }];
     d.ablaeufe.clear();
     d
 }

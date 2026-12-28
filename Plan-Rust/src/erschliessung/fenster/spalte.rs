@@ -162,6 +162,19 @@ pub(in crate::erschliessung) fn werte(b: &Book, x: Bauteil) -> Vec<(&'static str
                 out.push(("Kabine", format!("{} × {} m", zahl(k.kabine_breite, 2), zahl(k.kabine_tiefe, 2))));
                 out.push(("Tür", format!("{} × {} m, {}", zahl(k.tuer_breite, 2), zahl(k.tuer_hoehe, 2), a.seitenname(k.tuerseite))));
                 out.push(("Halte", k.halte.len().to_string()));
+                if let Some(g) = a.grube(b, &h) {
+                    let dick = |was: &str, d: Option<f64>| match d {
+                        Some(d) => format!("{was} {} m", zahl(d, 2)),
+                        None => format!("{was} offen"),
+                    };
+                    let mut t = vec![format!("{} m tief", zahl(k.grube, 2)), dick("Sohle", g.dicke)];
+                    if g.wand != Some(0.) {
+                        t.push(dick("Wände", g.wand));
+                    }
+                    let flaeche = zahl(crate::platte::flaeche(&g.kontur), 2);
+                    t.push(format!("Ausschnitt der Platte {flaeche} m²"));
+                    out.push(("Schachtgrube", t.join(", ")));
+                }
             }
         }
     }

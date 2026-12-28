@@ -1,5 +1,5 @@
-//! Arbeitsbereich „Traufe und Attika“: Dachaufsicht mit Rinnen, Fallrohren und
-//! Attikaabdeckung, daneben die Angaben zum gewählten Bauteil.
+//! Arbeitsbereich „Traufe und Attika“: Dachaufsicht mit Rinnen, Fallrohren,
+//! Fußpfette, Traufbrett und Attikaabdeckung, daneben die Angaben zum gewählten Bauteil.
 //!
 //! Ein leeres Feld heißt offen. Jede Übernahme ist eine [`Aenderung`] am Dach
 //! und damit ein Schritt, Strg+Z nimmt ihn zurück.
@@ -22,6 +22,10 @@ pub(crate) enum Wahl {
     /// Kennung des Ablaufs.
     Rohr(String),
     Krone,
+    /// Fußpfette an allen Traufen des Dachs.
+    Pfette,
+    /// Traufbrett an allen Traufen des Dachs.
+    Brett,
 }
 
 /// Eingaben als Text. `art` ist Bauform oder Art der Abdeckung.
@@ -51,6 +55,15 @@ const KRONE: [(&str, &str); 5] = [
     ("Tropfkante", "mm"),
     ("Gefälle nach innen", "%"),
 ];
+const PFETTE: [(&str, &str); 5] = [
+    ("Breite", "mm"),
+    ("Höhe", "mm"),
+    ("Kerventiefe", "mm"),
+    ("Abstand von der Außenwandflucht", "mm"),
+    ("Überstand am Giebel", "mm"),
+];
+/// Ein Feld ohne Namen entfällt.
+const BRETT: [(&str, &str); 5] = [("Dicke", "mm"), ("Höhe", "mm"), ("", ""), ("", ""), ("", "")];
 
 /// Leer ist offen. Ein Punkt wird abgelehnt, weil „1.200“ sonst 1,2 wäre.
 fn lesen(t: &str, was: &str) -> R<Option<f64>> {
@@ -105,6 +118,14 @@ impl Felder {
                     werte: [a.dicke, a.aussen, a.innen, a.tropfkante, a.gefaelle].map(text),
                 }
             }
+            Wahl::Pfette => {
+                let p = d.traufholz.pfette.unwrap_or_default();
+                Self { art: None, werte: [p.breite, p.hoehe, p.kerve, p.abstand, p.auskragung].map(text) }
+            }
+            Wahl::Brett => {
+                let x = d.traufholz.brett.unwrap_or_default();
+                Self { art: None, werte: [x.dicke, x.hoehe, None, None, None].map(text) }
+            }
         }
     }
     /// Die Änderung aus den Eingaben. `alt` sind die geladenen Texte.
@@ -112,6 +133,8 @@ impl Felder {
         let namen = match w {
             Wahl::Rohr(_) => ROHR,
             Wahl::Krone => KRONE,
+            Wahl::Pfette => PFETTE,
+            Wahl::Brett => BRETT,
             _ => RINNE,
         };
         let mut v = [None; 5];
@@ -157,6 +180,11 @@ impl Felder {
                 };
                 Ok(Aenderung::Attika { dach, attika: Some(Attika { abdeckung: Some(abdeckung), ..attika }) })
             }
+            Wahl::Pfette => {
+                let pfette = Fusspfette { breite: v[0], hoehe: v[1], kerve: v[2], abstand: v[3], auskragung: v[4] };
+                Ok(Aenderung::Fusspfette { dach, pfette: Some(pfette) })
+            }
+            Wahl::Brett => Ok(Aenderung::Traufbrett { dach, brett: Some(Traufbrett { dicke: v[0], hoehe: v[1] }) }),
         }
     }
 }
@@ -262,6 +290,9 @@ impl Plan {
         if punkt(ui, "Rinne und Fallrohr …", "") {
             self.dachrand_oeffnen(Some(&d.id), Wahl::Rinne(a.teil, a.kante));
         }
+        if traufholz_waehlbar(d) && punkt(ui, "Fußpfette und Traufbrett …", "") {
+            self.dachrand_oeffnen(Some(&d.id), Wahl::Pfette);
+        }
         if rinne_an(&self.book, d, a.teil, a.kante).is_some() && punkt(ui, "Fallrohr hier setzen", "") {
             let ablauf = Ablauf { id: String::new(), name: String::new(), ort: a.punkt(a.lage(p)), durchmesser: None };
             let r = self.dach_setzen(Aenderung::Fallrohr { dach: d.id.clone(), ablauf, masse: Rohrmass::default() });
@@ -280,9 +311,10 @@ impl Plan {
         let Some(d) = daecher(&self.book).iter().find(|d| d.id == e.dach) else { return };
         let gibt_es = match &e.wahl {
             Wahl::Nichts => true,
-            Wahl::Rinne(t, k) => d.teile.get(*t).is_some_and(|t| t.kanten.get(*k) == Some(&Kante::Traufe)),
+            Wahl::Rinne(t, k) => d.teile.get(*t).is_some_and(|t| matches!(t.kanten.get(*k), Some(Kante::Traufe | Kante::Krueppelwalm))),
             Wahl::Rohr(id) => d.ablaeufe.iter().any(|a| a.id == *id),
             Wahl::Krone => d.attika.is_some(),
+            Wahl::Pfette | Wahl::Brett => traufholz_waehlbar(d),
         };
         if !gibt_es {
             e.wahl = Wahl::Nichts;
@@ -362,6 +394,8 @@ impl Plan {
                     Wahl::Rinne(t, k) => Aenderung::RinneEntfernen { dach, id: rinne_an(&self.book, d, *t, *k).ok_or("Hier gibt es keine Rinne.")?.id.clone() },
                     Wahl::Rohr(id) => Aenderung::FallrohrEntfernen { dach, id: rohr_an(&self.book, id).ok_or("Hier gibt es kein Fallrohr.")?.id.clone() },
                     Wahl::Krone => Aenderung::Attika { dach, attika: d.attika.map(|a| Attika { abdeckung: None, ..a }) },
+                    Wahl::Pfette => Aenderung::Fusspfette { dach, pfette: None },
+                    Wahl::Brett => Aenderung::Traufbrett { dach, brett: None },
                     Wahl::Nichts => return Ok(()),
                 };
                 self.dachrand_uebernommen(e, |p| p.dach_setzen(a))?;
@@ -434,6 +468,11 @@ impl Plan {
     }
 }
 
+/// Sparrendach mit freier Traufe, oder Angaben aus einem früheren Dachtyp.
+fn traufholz_waehlbar(d: &Dach) -> bool {
+    d.attika.is_none() && (rand::traufe::sparren(d.dachtyp()).is_some() || !d.traufholz.leer())
+}
+
 fn kopf(ui: &mut Ui, c: &Context, u: &Umfeld, e: &Editor) -> Option<Tat> {
     let mut tat = None;
     ui.horizontal(|ui| {
@@ -478,7 +517,7 @@ fn inhalt(ui: &mut Ui, c: &Context, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     if daecher(u.book).is_empty() {
         ui.add_space(12.);
         ui.label(bold("Es gibt noch kein Dach.", 16.));
-        ui.label(txt("Rinnen, Fallrohre und Attikaabdeckung gehören zu einem Dach."));
+        ui.label(txt("Rinnen, Fallrohre, Fußpfette, Traufbrett und Attikaabdeckung gehören zu einem Dach."));
         ui.add_space(8.);
         return if ui.add(knopf("Dach zeichnen", true)).clicked() { Some(Tat::DachZeichnen) } else { tat };
     }
@@ -549,6 +588,12 @@ fn aufsicht(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &Editor) -> Option<Tat> {
         }
         Wahl::Krone => {
             p.add(Shape::closed_line(d.umriss.iter().map(|q| map(*q)).collect(), marke));
+        }
+        Wahl::Pfette | Wahl::Brett => {
+            let art = if e.wahl == Wahl::Pfette { rand::traufe::Holzart::Pfette } else { rand::traufe::Holzart::Brett };
+            for s in rand::traufe::hoelzer(book, d).iter().filter(|h| h.art == art).flat_map(|h| &h.stuecke) {
+                p.line_segment([map((s.grund[0] + s.grund[3]) * 0.5), map((s.grund[1] + s.grund[2]) * 0.5)], marke);
+            }
         }
         Wahl::Nichts => {}
     }
@@ -638,6 +683,15 @@ fn liste(ui: &mut Ui, b: &Book, d: &Dach, e: &Editor) -> Option<Tat> {
         let stand = format!("{laenge:.2} m · {stand}").replace('.', ",");
         tat = tat.or(eintrag(ui, e, Wahl::Rinne(key.0, key.1), &d.teilname(key), &stand));
     }
+    if traufholz_waehlbar(d) {
+        abschnitt(ui, "Holz an allen Traufen");
+        for (w, name, da) in [
+            (Wahl::Pfette, "Fußpfette", d.traufholz.pfette.is_some()),
+            (Wahl::Brett, "Traufbrett", d.traufholz.brett.is_some()),
+        ] {
+            tat = tat.or(eintrag(ui, e, w, name, if da { "eingetragen" } else { "nicht angelegt" }));
+        }
+    }
     if !d.ablaeufe.is_empty() {
         abschnitt(ui, "Abläufe und Fallrohre");
     }
@@ -669,6 +723,8 @@ fn formular(ui: &mut Ui, u: &Umfeld, d: &Dach, e: &mut Editor) -> Option<Tat> {
             Abdeckungsart::ALLE.map(Abdeckungsart::titel).to_vec(),
             d.attika.and_then(|a| a.abdeckung).map(|_| "Abdeckung entfernen"),
         ),
+        Wahl::Pfette => ("Fußpfette".to_string(), PFETTE, Vec::new(), d.traufholz.pfette.map(|_| "Fußpfette entfernen")),
+        Wahl::Brett => ("Traufbrett".to_string(), BRETT, Vec::new(), d.traufholz.brett.map(|_| "Traufbrett entfernen")),
         Wahl::Nichts => return None,
     };
     ui.label(bold(titel, 16.));
@@ -690,7 +746,7 @@ fn formular(ui: &mut Ui, u: &Umfeld, d: &Dach, e: &mut Editor) -> Option<Tat> {
     };
     for (i, (name, einheit)) in namen.into_iter().enumerate() {
         // Die Halbrundrinne ist halb so tief wie breit.
-        if i == 2 && halbrund || i == 1 && !in_rinne {
+        if name.is_empty() || i == 2 && halbrund || i == 1 && !in_rinne {
             continue;
         }
         ui.horizontal(|ui| {
@@ -749,11 +805,24 @@ fn ergebnis(ui: &mut Ui, u: &Umfeld, e: &Editor) {
     };
     let book = vorschau.unwrap_or(u.book);
     let Some(d) = daecher(book).iter().find(|d| d.id == e.dach) else { return };
+    if matches!(e.wahl, Wahl::Pfette | Wahl::Brett) {
+        let art = if e.wahl == Wahl::Pfette { rand::traufe::Holzart::Pfette } else { rand::traufe::Holzart::Brett };
+        let Some(h) = rand::traufe::hoelzer(book, d).into_iter().find(|h| h.art == art) else {
+            ui.label(txt("Noch nicht angelegt. Ein Maß eintragen und übernehmen.").size(13.));
+            return;
+        };
+        let text = format!("{}{}", if vorschau.is_some() { "Vorschau: " } else { "" }, rand::traufe::zeile(&h));
+        ui.label(txt(text).size(13.).color(if vorschau.is_some() { TEAL } else { INK }));
+        if !h.offen.is_empty() {
+            ui.label(txt(format!("Offen: {}", rand::traufe::offen(&h))).size(13.).color(WARNUNG));
+        }
+        return;
+    }
     let id = match &e.wahl {
         Wahl::Rinne(t, k) => rinne_an(book, d, *t, *k).map(|r| r.id.clone()),
         Wahl::Rohr(id) => rohr_an(book, id).map(|r| r.id.clone()),
         Wahl::Krone => Some(String::new()),
-        Wahl::Nichts => None,
+        Wahl::Nichts | Wahl::Pfette | Wahl::Brett => None,
     };
     let Some(id) = id else {
         ui.label(txt("Noch nicht angelegt. Ein Maß eintragen und übernehmen.").size(13.));

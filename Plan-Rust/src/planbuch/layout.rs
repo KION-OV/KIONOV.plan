@@ -77,7 +77,7 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     Ok((d, k))
 }
 
-fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String> {
+fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result<Drawing, String> {
     let mut d = Drawing::default();
     let ax = |p: Pt| match dir {
         0 => (p.x, p.y),
@@ -154,6 +154,16 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
             }
             d.fill(r, 0xf5f2ea);
             d.border(r, BLACK, 0.26);
+            // BIM-39: Raster einer Glastrennwand.
+            if let Some(raster) = crate::glaswand::raster(level, b, w) {
+                let e = (w.b - w.a) * (1. / w.a.dist(w.b).max(1e-9));
+                for t in &raster.teile {
+                    let q = rect(w.a + e * t.x[0], w.a + e * t.x[1], t.z[0], t.z[1] - t.z[0]);
+                    let glas = t.art == crate::glaswand::Teilart::Glas;
+                    d.fill(q, if glas { crate::glaswand::ansicht::GLAS } else { crate::glaswand::ansicht::PROFIL });
+                    d.border(q, GREY, 0.1);
+                }
+            }
             for item in level
                 .items
                 .iter()
@@ -209,10 +219,35 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
             d.line(q(von), q(bis), 0.15, GREY);
         }
     }
+    // BIM-38: Vordächer und Glasdächer der Wintergärten.
+    for (umriss, farbe) in crate::vorbau::ansicht(doc, b, ax) {
+        let mut q: Vec<_> = umriss.iter().map(|&[s, z]| pos2((s - x0) as f32 * unit, -z as f32 * unit)).collect();
+        d.path(q.clone(), farbe, 0.);
+        q.extend(q.first().copied());
+        d.path(q, GREY, 0.15);
+    }
+    // BIM-42: Wand- und Dachplatten der Hallen.
+    for t in crate::halle::ansicht(b, ax) {
+        let q = |[s, z]: [f64; 2]| pos2((s - x0) as f32 * unit, -z as f32 * unit);
+        for tri in t.dreiecke {
+            d.path(tri.map(q), t.farbe, 0.);
+        }
+        for [von, bis] in t.kanten {
+            d.line(q(von), q(bis), 0.15, GREY);
+        }
+    }
+    // BIM-32: Balkone vor der Fassade, von hinten nach vorn.
+    for t in crate::balkon::ansicht(doc, b, ax) {
+        let q = |s: f64, z: f64| pos2((s - x0) as f32 * unit, -z as f32 * unit);
+        let r = Rect::from_two_pos(q(t.s[0], t.z[0]), q(t.s[1], t.z[1]));
+        d.fill(r, t.farbe);
+        d.border(r, GREY, 0.15);
+    }
     if d.marks.is_empty() {
         return Err("Keine projizierbare Fassade.".into());
     }
     let r = d.bounds();
+    crate::achsen::ansicht::ansicht_zeichnen(&mut d, b, ax, bis_aussen, numbers == 2); // BIM-33
     d.line(
         r.left_bottom() - vec2(4., 0.),
         r.right_bottom() + vec2(4., 0.),
@@ -238,7 +273,7 @@ fn source(
     let mut links = Vec::new();
     let mut d = match v.source {
         Source::Plan(ix) => crate::planblatt::grundriss(doc, b, &m, ix)?,
-        Source::Elevation(dir) => elevation(doc, b, dir, v.scale)?,
+        Source::Elevation(dir) => elevation(doc, b, dir, v.scale, numbers)?,
         Source::Section(ix) => {
             let axis = b
                 .section

@@ -125,6 +125,10 @@ pub(crate) fn contains_path(ring:&[Pt],path:&[Pt])->bool{
     terrain::enclosed(path,ring)
 }
 impl Site {
+    /// KOS-02 · Gespeicherte Erdmassen: Abtrag, Auftrag, nur teilweise überdeckt.
+    pub(crate) fn erdmassen(&self) -> Option<(f64, f64, bool)> {
+        self.work.as_ref().map(|w| w.massen())
+    }
     pub(crate) fn covers_roof(&self, ring: &[Pt]) -> bool {
         self.land.as_ref().is_none_or(|t| contains_path(&t.plot(), ring))
     }
@@ -289,15 +293,20 @@ impl Site {
                 if let Ok(tin) = t.triangulate() {
                     out.extend(self.wall_faces(&t, &tin));
                     let belaege = self.belaege(&t, &tin);
+                    out.extend(self.garten_faces(&t, &tin)); // LAND-09
+                    let garten = self.garten_flaechen(&t, &tin);
                     for tri in tin {
                         let p = t.xyz(tri);
                         let n = normal(p[0], p[1], p[2]);
                         let g = (8. * (n[0] - n[1]) / norm(n).max(1e-9)) as i16;
-                        out.push(Face {
-                            points: p.map(|a| (Pt::new(a[0], a[1]), a[2] - self.datum)),
-                            color: belaege.farbe(p)
-                                .unwrap_or([(177 + g) as u8, (196 + g) as u8, (159 + g) as u8]),
-                        });
+                        let sonst = belaege.farbe(p)
+                            .unwrap_or([(177 + g) as u8, (196 + g) as u8, (159 + g) as u8]);
+                        for (p, farbe) in garten.teilen(p) {
+                            out.push(Face {
+                                points: p.map(|a| (Pt::new(a[0], a[1]), a[2] - self.datum)),
+                                color: farbe.unwrap_or(sonst),
+                            });
+                        }
                     }
                 }
             }

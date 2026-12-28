@@ -62,7 +62,11 @@ impl Plan {
         let mut zeichnen: Option<String> = None;
         let titel = format!("Innenausbau · {}", raumname(&self.doc, &self.book, ix, punkt));
         let lagen = ansicht::ebene(&self.doc, &self.book, ix);
-        let hoehe = geometrie::raumhoehe(&lagen, geometrie::hoehen(&self.doc, &self.book, ix), punkt);
+        let hoehen = geometrie::hoehen(&self.doc, &self.book, ix);
+        let hoehe = geometrie::raumhoehe(&lagen, hoehen, punkt);
+        // BIM-41
+        let schwellen = geometrie::schwellen(&self.doc, &self.book, &lagen, hoehen, punkt);
+        let mut eingabe = self.ausbau.hoehe;
         Window::new(titel)
             .id(Id::new("innenausbau"))
             .open(&mut offen)
@@ -96,10 +100,22 @@ impl Plan {
                             .color(WARN),
                         );
                     }
+                    for s in schwellen.iter().filter(|s| s.stufe.abs() > 5e-4) {
+                        ui.label(
+                            txt(format!(
+                                "Tür {}: Der Fußboden liegt {} mm {} als auf der anderen Seite. Lichte Durchgangshöhe {} m. Aufbauhöhen angleichen oder eine Rampe vorsehen.",
+                                s.tuer,
+                                komma(s.stufe.abs() * 1000., 0),
+                                if s.stufe > 0. { "höher" } else { "tiefer" },
+                                komma(s.durchgang, 3)
+                            ))
+                            .color(WARN),
+                        );
+                    }
                     for art in Art::ALLE {
                         ui.add_space(8.);
-                        abschnitt(ui, &self.doc, &self.book, ix, art, punkt, raum, &lagen, &mut auftraege);
-                        if art != Art::Wand {
+                        abschnitt(ui, &self.doc, &self.book, ix, art, punkt, raum, &lagen, &mut eingabe, &mut auftraege);
+                        if !art.an_wand() {
                             bereich_wahl(ui, art, &mut zeichnen);
                         }
                     }
@@ -107,6 +123,7 @@ impl Plan {
                     ui.label(txt("Jede Änderung ist ein Schritt im Verlauf. Strg+Z nimmt sie zurück.").color(SUB));
                 });
             });
+        self.ausbau.hoehe = eingabe.filter(|_| offen);
         if !offen {
             self.ausbau.fenster = false;
         }
@@ -131,6 +148,92 @@ fn bereich_wahl(ui: &mut Ui, art: Art, zeichnen: &mut Option<String>) {
     .on_hover_text("Ecken im Grundriss setzen. Der Bereich endet an Wänden und Wandbekleidungen.");
 }
 
+/// BIM-41: Höhe, Felder und Revisionsöffnungen eines Bauteils. Eine Höhe gilt,
+/// sobald die Eingabe endet.
+fn masse(
+    ui: &mut Ui,
+    a: &Ausbau,
+    punkt: Pt,
+    h: geometrie::Hoehen,
+    lage: Option<&geometrie::Lage>,
+    eingabe: &mut Option<(u32, f64)>,
+    auftraege: &mut Vec<Auftrag>,
+) {
+    let art = a.art();
+    if art == Art::Wand {
+        let mut voll = a.hoehe.is_none();
+        if ui.checkbox(&mut voll, "Von Rohdecke bis Rohdecke").changed() {
+            auftraege.push(Auftrag::Hoehe { ausbau: a.id, hoehe: (!voll).then_some(2.) });
+        }
+    }
+    let ist = match art {
+        Art::Boden | Art::Decke if !a.typ.einstellbar() => None,
+        Art::Boden => Some(a.hoehe.unwrap_or(a.typ.dicke())),
+        Art::Decke => Some(a.hoehe.unwrap_or(h.decke - h.ffb - a.typ.dicke())),
+        Art::Wand | Art::Sockel => a.hoehe,
+    };
+    if let Some(ist) = ist {
+        ui.horizontal(|ui| {
+            ui.label(txt(match art {
+                Art::Boden => "Aufbauhöhe",
+                Art::Decke => "Unterkante über Fußboden des Geschosses",
+                Art::Wand => "Höhe über dem Fußboden",
+                Art::Sockel => "Höhe der Leiste",
+            }));
+            let mut mm = eingabe.filter(|e| e.0 == a.id).map_or(ist, |e| e.1) * 1000.;
+            let r = ui.add(DragValue::new(&mut mm).speed(1.).range(10.0..=20_000.).max_decimals(1).suffix(" mm"));
+            if r.changed() {
+                *eingabe = Some((a.id, mm / 1000.));
+            }
+            if r.drag_stopped() || r.lost_focus() {
+                if let Some((_, neu)) = eingabe.take_if(|e| e.0 == a.id).filter(|e| (e.1 - ist).abs() > 5e-5) {
+                    auftraege.push(Auftrag::Hoehe { ausbau: a.id, hoehe: Some(neu) });
+                }
+            }
+        });
+    }
+    if art.an_wand() {
+        return;
+    }
+    let name = |f: Option<[f64; 2]>| f.map_or("ohne".to_owned(), |f| format!("{:.0} × {:.0} mm", f[0] * 1000., f[1] * 1000.));
+    ui.horizontal(|ui| {
+        ui.label(txt("Felder"));
+        ComboBox::from_id_salt(("ausbau-feld", art)).selected_text(name(a.feld)).show_ui(ui, |ui| {
+            for f in [None, Some([0.6, 0.6]), Some([0.625, 0.625]), Some([1.2, 0.6]), Some([1.25, 0.625])] {
+                if ui.selectable_label(a.feld == f, name(f)).clicked() && a.feld != f {
+                    auftraege.push(Auftrag::Feld { ausbau: a.id, feld: f });
+                }
+            }
+        });
+        if let Some(f) = lage.and_then(|l| l.felder.as_ref()) {
+            ui.label(txt(format!("{} ganze · {} am Rand", f.ganz, f.rand)).color(SUB));
+        }
+    });
+    if !a.typ.einstellbar() {
+        return;
+    }
+    for (i, r) in a.revision.iter().enumerate() {
+        ui.horizontal(|ui| {
+            let mass = lage.and_then(|l| l.luken.get(i)).map_or(r.mass, |k| k.mass);
+            ui.label(txt(format!("Revisionsöffnung {} · {}", i + 1, name(Some(mass)))));
+            if ui.small_button("×").on_hover_text("Revisionsöffnung entfernen").clicked() {
+                let mut rest = a.revision.clone();
+                rest.remove(i);
+                auftraege.push(Auftrag::Revision { ausbau: a.id, oeffnungen: rest });
+            }
+        });
+    }
+    if ui
+        .button("Revisionsöffnung am gewählten Punkt")
+        .on_hover_text("Der Punkt ist die Stelle, an der Sie im Raum rechts geklickt haben. Mit Feldern wird das ganze Feld herausnehmbar.")
+        .clicked()
+    {
+        let mut alle = a.revision.clone();
+        alle.push(Revision { punkt, mass: a.feld.unwrap_or([0.4, 0.4]) });
+        auftraege.push(Auftrag::Revision { ausbau: a.id, oeffnungen: alle });
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn abschnitt(
     ui: &mut Ui,
@@ -141,6 +244,7 @@ fn abschnitt(
     punkt: Pt,
     raum: &Raum,
     lagen: &[(u32, R<geometrie::Lage>)],
+    eingabe: &mut Option<(u32, f64)>,
     auftraege: &mut Vec<Auftrag>,
 ) {
     let jetzt = im_raum(doc, &book.ausbau, ix, art, punkt);
@@ -168,21 +272,29 @@ fn abschnitt(
             });
     });
     let Some(a) = jetzt else {
-        ui.label(txt(format!("Kein {} in diesem Raum.", art.label())).color(SUB));
+        ui.label(txt(format!("{}: in diesem Raum nicht angelegt.", art.label())).color(SUB));
         return;
     };
     ui.label(txt(format!("Schichten {}", art.richtung())).color(SUB));
     Grid::new(("ausbau-schichten", art)).striped(true).num_columns(3).show(ui, |ui| {
-        for s in &a.typ.schichten {
+        let teile = lagen.iter().find(|(id, _)| *id == a.id).and_then(|(_, l)| l.as_ref().ok()).map(|l| &l.teile);
+        for (i, s) in a.typ.schichten.iter().enumerate() {
+            // BIM-41: Der Hohlraum folgt der eingestellten Höhe.
+            let dicke = teile.and_then(|t| t.get(i)).map_or(s.dicke, |t| t.dicke) * 1000.;
             let (r, _) = ui.allocate_exact_size(vec2(12., 12.), Sense::hover());
             let [cr, cg, cb] = s.stoff.rgb();
             ui.painter().rect_filled(r, 2, Color32::from_rgb(cr, cg, cb));
             ui.painter().rect_stroke(r, 2, Stroke::new(0.6_f32, SUB), StrokeKind::Inside);
             ui.label(format!("{} · {}", s.stoff.label(), s.name));
-            ui.label(format!("{} mm", komma(s.dicke * 1000., if (s.dicke * 1000.).fract().abs() > 1e-6 { 1 } else { 0 })));
+            ui.label(format!("{} mm", komma(dicke, usize::from((dicke - dicke.round()).abs() > 1e-6))));
             ui.end_row();
         }
     });
+    let lage = lagen.iter().find(|(id, _)| *id == a.id).and_then(|(_, l)| l.as_ref().ok());
+    masse(ui, a, punkt, geometrie::hoehen(doc, book, ix), lage, eingabe, auftraege);
+    if let Some(l) = lage.filter(|l| l.art == Art::Sockel) {
+        ui.label(txt(format!("{} m Leiste · {} m Öffnungen abgezogen", komma(l.laenge, 2), komma(l.umfang - l.laenge, 2))).color(SUB));
+    }
     match lagen.iter().find(|(id, _)| *id == a.id) {
         Some((_, Err(e))) => {
             ui.label(txt(e).color(RED));
@@ -207,7 +319,7 @@ fn abschnitt(
         }
         None => {}
     }
-    if art == Art::Wand {
+    if art.an_wand() {
         let mut waende: Vec<u32> = raum.kanten.iter().filter_map(|k| k.wand).collect();
         waende.sort_unstable();
         waende.dedup();

@@ -59,7 +59,7 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
         ansicht::randprofil(&p, d, g, &erg.aufteilung, &map);
     }
     for l in linien(&f) {
-        let breite = if matches!(l.art, Linienart::First | Linienart::Grat | Linienart::Kehle) { 1_f32 } else { 1.8 };
+        let breite = if matches!(l.art, Linienart::First | Linienart::Knick | Linienart::Grat | Linienart::Kehle) { 1_f32 } else { 1.8 };
         p.line_segment([map(l.a), map(l.b)], Stroke::new(breite, INK));
     }
     // Außenkante der Attika.

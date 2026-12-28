@@ -2,6 +2,7 @@
 //! bis sie lesbar sind. Es gibt keine Vorgabewerte für Maße und Kennwerte.
 use super::*;
 use crate::app::{SUB, TEAL, WARNUNG};
+use crate::vorbau::glas::Glasform;
 
 /// Zahl mit Komma. Ein Punkt wird abgelehnt, weil „1.200“ sonst als 1,2
 /// gelesen würde.
@@ -55,6 +56,8 @@ struct Einbauform {
     oeffnung: Option<Oeffnung>,
     abstand: Option<(String, Beleg)>,
     produkt: Option<Produktform>,
+    /// BIM-38
+    verglasung: Option<Glasform>,
 }
 impl Einbauform {
     fn lesen(&self) -> R<Vorgang> {
@@ -98,6 +101,8 @@ impl Einbauform {
                 })
             }
         };
+        let verglasung = self.verglasung.as_ref().filter(|_| self.art.verglast());
+        let verglasung = verglasung.map(Glasform::lesen).transpose()?;
         Ok(Vorgang::Setzen {
             einbau: Einbau {
                 id: self.id.clone(),
@@ -113,6 +118,7 @@ impl Einbauform {
                 oeffnung: self.oeffnung.filter(|o| self.art.oeffnungen().contains(o)),
                 abstand,
                 produkt,
+                verglasung,
             },
         })
     }
@@ -164,6 +170,7 @@ impl Formular {
                 werte: [t(p.u_wert), t(p.g_wert), t(p.schall)],
                 beleg: p.beleg.clone(),
             }),
+            verglasung: e.verglasung.as_ref().map(Glasform::neu),
         })))
     }
 
@@ -336,6 +343,18 @@ fn felder(ui: &mut Ui, b: &Book, bild: &Bild, f: &mut Einbauform) {
         ui.radio_value(&mut f.oeffnung, None, "Noch offen");
         for o in f.art.oeffnungen() {
             ui.radio_value(&mut f.oeffnung, Some(*o), o.titel());
+        }
+    }
+
+    // BIM-38
+    if f.art.verglast() {
+        abschnitt(ui, "Verglasung");
+        let mut an = f.verglasung.is_some();
+        if ui.checkbox(&mut an, "Sprossenteilung festlegen").changed() {
+            f.verglasung = an.then(Default::default);
+        }
+        if let Some(v) = &mut f.verglasung {
+            v.zeigen(ui);
         }
     }
 

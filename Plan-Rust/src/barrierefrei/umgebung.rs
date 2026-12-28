@@ -272,8 +272,19 @@ fn fluegel(book: &Book, tuer: &Item, wand: &Item) -> Vec<Teil> {
     a.fluegel
         .iter()
         .zip(&m.fluegel)
-        .filter(|(f, _)| f.art.dreht())
-        .map(|(f, (x, w))| {
+        // BIM-39: Eine Pendeltür schlägt nach beiden Seiten, eine Falttür mit
+        // halber Breite.
+        .flat_map(|(f, m)| {
+            use oeffnung::Fluegelart::{Falt, Pendel};
+            let seiten: &[f64] = match f.art {
+                a if a.dreht() => &[1.],
+                Pendel => &[1., -1.],
+                Falt => &[0.5],
+                _ => &[],
+            };
+            seiten.iter().map(move |s| (f, m, *s))
+        })
+        .map(|(f, (x, w), anteil)| {
             let (xl, xr) = (links + x, links + x + w);
             let (band, frei) = if f.band == Seite::Links {
                 (xl, xr)
@@ -282,8 +293,8 @@ fn fluegel(book: &Book, tuer: &Item, wand: &Item) -> Vec<Teil> {
             };
             Teil::Sektor {
                 band: lage.punkt(band, t),
-                zu: lage.punkt(frei, t),
-                auf: lage.punkt(band, t + auf * *w),
+                zu: lage.punkt(band + (frei - band) * anteil.abs(), t),
+                auf: lage.punkt(band, t + auf * *w * anteil),
             }
         })
         .collect()

@@ -231,12 +231,9 @@ fn treppenhaeuser_und_aufzug_verbinden_alle_geschosse() {
         assert_eq!(s.halte.len(), 1, "Geschoss {}", s.ebene);
         assert!(s.erreichbar && s.stufenlos, "Geschoss {}", s.ebene);
     }
-    // Bekannte Grenze: Die Kontrolle kennt den Schacht zwischen Wänden des
-    // Grundrisses und meldet je Halt die Flurwand vor der Aufzugtür. Alles
-    // andere wäre ein Fehler im Entwurf.
-    for b in erschliessung::befunde(&p.doc, &p.book) {
-        assert!(b.text.contains("vor der Aufzugtür"), "{}", b.text);
-    }
+    // Die Flurwand ist Schachtwand und hat an jedem Halt die Aufzugtür.
+    let befunde = erschliessung::befunde(&p.doc, &p.book);
+    assert!(befunde.is_empty(), "{befunde:?}");
 }
 
 #[test]

@@ -242,6 +242,7 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
         };
         befunde.push(Meldung::neu(Stufe::Offen, None, grund));
     }
+    let zulaeufe = oberflaeche::zulaeufe(b, a, &mut befunde); // LAND-11
     if befunde.is_empty() {
         // BIM-23: Retentionsdächer vor der Rückhaltung.
         let (gruen, sonst) = match a {
@@ -249,6 +250,7 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
             _ => Default::default(),
         };
         a.schritte(&mut r, angaben, &gruen);
+        oberflaeche::eintragen(&mut r, a, &zulaeufe);
         for s in &gruen {
             let text = format!(
                 "{} · {} m³ Rückhaltung auf dem Dach zählen als vorhandener Speicher. Der Abflussbeiwert dieser Fläche enthält sie nach Eingabe nicht.",

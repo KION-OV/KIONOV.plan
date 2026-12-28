@@ -1,0 +1,41 @@
+Gruppe;Größe;Sollwert;Einheit
+Raum EG;Flur;13,1750;m²
+Raum EG;Technik;3,1110;m²
+Raum EG;A;36,0360;m²
+Raum EG;B;36,6520;m²
+Raum EG;C;44,9280;m²
+Raum DG;Dachboden;92,9280;m²
+Raum DG;C oben;44,9280;m²
+C oben;unter 1 m;0,9360;m²
+C oben;1 m bis unter 2 m;9,3600;m²
+C oben;ab 2 m mit Treppenöffnung;34,6320;m²
+C oben;ab lichter Geschosshöhe mit Treppenöffnung;29,9520;m²
+EG;BGF;160,1600;m²
+EG;NRF;133,9020;m²
+EG;KGF;26,2580;m²
+DG;BGF;160,1600;m²
+DG;NRF;137,8560;m²
+DG;KGF;22,3040;m²
+EG;VF;13,1750;m²
+EG;TF;3,1110;m²
+EG;NUF;117,6160;m²
+DG;NUF;137,8560;m²
+DG;Balkon;6,0000;m²
+EG;BRI;480,4800;m³
+DG;BRI;643,3465;m³
+Gebäude;BGF;320,3200;m²
+Gebäude;NRF;271,7580;m²
+Gebäude;BRI;1123,8265;m³
+WoFlV;C;79,1600;m²
+Südtirol;A;45,0450;m²
+Südtirol;C belegter Teil;86,8750;m²
+Südtirol;C ohne Regel;14,9760;m²
+WoFlV vorher;A;36,0360;m²
+WoFlV vorher;B;36,6520;m²
+WoFlV nachher;A;39,8860;m²
+WoFlV nachher;B;32,8020;m²
+Gaube;BRI DG;645,3136;m³
+Gaube;C oben ab 2 m ohne Treppenöffnung;32,8320;m²
+Gaube;WoFlV C;79,6600;m²
+Teilgeschoss;WoFlV A;34,0360;m²
+Landesbeispiel;80 Wohnfläche, 20 Garage, 30 Keller, 12 Balkon;124,0000;m²

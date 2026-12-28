@@ -267,6 +267,18 @@ impl Streifen {
 }
 type Faelle<'a> = BTreeMap<&'a str, (&'a str, BTreeMap<usize, &'a Last>)>;
 
+/// Gleichungen 7.16a und 7.16b ohne nationale Grenze und Korrekturen.
+pub(crate) fn grundwert(system_k: f64, fck: f64, rho: f64, rho_druck: f64) -> f64 {
+    let f = fck.sqrt();
+    let rho0 = 0.001 * f;
+    system_k
+        * if rho <= rho0 {
+            11. + 1.5 * f * rho0 / rho + 3.2 * f * (rho0 / rho - 1.).powf(1.5)
+        } else {
+            11. + 1.5 * f * rho0 / (rho - rho_druck) + f * (rho_druck / rho0).sqrt() / 12.
+        }
+}
+
 fn schlankheit(
     s: &Streifen,
     k: &Kontext<'_>,
@@ -343,8 +355,7 @@ fn schlankheit(
     }
     let rho = as_erf / (1000. * d);
     let rho_druck = c.as_druck / (1000. * d);
-    let f = k.fck.sqrt();
-    let rho0 = 0.001 * f;
+    let rho0 = 0.001 * k.fck.sqrt();
     let system_k = if de {
         s.system.k()
     } else {
@@ -354,12 +365,7 @@ fn schlankheit(
         )?;
         c.k
     };
-    let formel = system_k
-        * if rho <= rho0 {
-            11. + 1.5 * f * rho0 / rho + 3.2 * f * (rho0 / rho - 1.).powf(1.5)
-        } else {
-            11. + 1.5 * f * rho0 / (rho - rho_druck) + f * (rho_druck / rho0).sqrt() / 12.
-        };
+    let formel = grundwert(system_k, k.fck, rho, rho_druck);
     let sigma_korrektur = 500. * as_vorh / (k.fyk * as_erf);
     let l = a.laenge_mm / 1000.;
     let grenze = if s.system == System::Flachdecke {

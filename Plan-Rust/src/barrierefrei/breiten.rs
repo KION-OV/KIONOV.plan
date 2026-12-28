@@ -196,6 +196,9 @@ fn tueren<'g>(
         let Some(plan) = ebenen_doc(doc, book, ebene) else {
             continue;
         };
+        // BIM-41: Ein hoher Fußbodenaufbau verkleinert die Durchgangshöhe.
+        let lagen = bau::ebene(doc, book, ebene);
+        let hoehen = bau::hoehen(doc, book, ebene);
         for t in plan.items.iter().filter(|t| t.kind == Kind::Door) {
             let wand = plan
                 .items
@@ -215,7 +218,8 @@ fn tueren<'g>(
                 hoehe: nur_rohbau(rohbau[1], &h),
             };
             if let (Some(a), Some(wand)) = (book.oeffnungen.zu(t.id), wand) {
-                let m = wandform::masse_an(book, t, wand, a);
+                let mut m = wandform::masse_an(book, t, wand, a);
+                m.licht[1] -= bau::boden_an(t, wand, &lagen, hoehen).max(0.);
                 x.licht = Some(m.licht);
                 x.blaetter = m.fluegel.iter().map(|f| f.1).collect();
                 x.groesstes = a

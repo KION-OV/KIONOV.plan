@@ -291,6 +291,7 @@ impl Plan {
             crate::gruendach::zeichnen(p, &self.book, d, map); // BIM-23
             crate::flachdach::zeichnen(p, &self.book, d, map); // BIM-25
             rand::zeichnen(p, &self.doc, &self.book, d, map);
+            sparren::zeichnen(p, &self.book, d, &f, map); // BIM-36
             aufsicht(p, d, &f, map);
         }
         if !self.dach_aktiv() {
@@ -343,20 +344,7 @@ impl Plan {
     /// Werte des Dachwerkzeugs in der Infoleiste.
     pub(crate) fn dach_infoleiste(&mut self, ui: &mut Ui) {
         let mut v = self.rahmen.dach.vorgabe.clone();
-        for f in Form::ALLE {
-            if ui
-                .selectable_label(v.form == f, f.kurz())
-                .on_hover_text(f.titel())
-                .clicked()
-            {
-                v.form = f;
-                // Ziegel auf 2 % Gefälle passen nicht, Kies auf 35° auch nicht.
-                let flach = Dachtyp::finden(&v.typ).is_some_and(|t| t.flach);
-                if flach != (f == Form::Flach) {
-                    v.typ = typ_fuer(f, self.book.house.is_some()).into();
-                }
-            }
-        }
+        self.formwahl(ui, &mut v); // BIM-36
         trenner(ui);
         ui.label(txt("Neigung"));
         ui.add_sized([58., 26.], DragValue::new(&mut v.neigung).speed(0.5).range(1.0..=75.).suffix("°"));
@@ -393,7 +381,9 @@ impl Plan {
         ui.label(bold(format!("{} · {} · {:.1}°", d.name, d.form.kurz(), d.neigung()).replace('.', ","), 12.5).color(SUB));
         ui.separator();
         ui.menu_button("Neigung", |ui| {
-            for g in [15., 22., 30., 35., 40., 45., 50.] {
+            // Am Mansard- und Tonnendach gilt die Neigung an der Traufe.
+            let steil = matches!(d.form, Form::Mansard | Form::Tonne);
+            for g in if steil { [45., 50., 55., 60., 65., 70., 75.] } else { [15., 22., 30., 35., 40., 45., 50.] } {
                 if ui.selectable_label((d.neigung() - g).abs() < 1e-9, format!("{g:.0}°")).clicked() {
                     let r = self.dach_setzen(Aenderung::Neigung { dach: d.id.clone(), grad: g });
                     self.dach_melden(r);
@@ -411,6 +401,7 @@ impl Plan {
                 }
             }
         });
+        self.kontext_form(ui, &d); // BIM-36
         // Nächste Umrisskante zum Klickpunkt.
         let kante = d
             .teile
@@ -440,18 +431,27 @@ impl Plan {
             let (a, u, m) = d.teile[x.teil].innen_normale(x.kante);
             let s = (p.x - a.x) * u.x + (p.y - a.y) * u.y;
             let t = (p.x - a.x) * m.x + (p.y - a.y) * m.y;
-            for art in [Gaubenart::Schlepp, Gaubenart::Sattel] {
+            // Am Tonnendach und am Krüppelwalm gibt es keine Gaube.
+            let teil = &d.teile[x.teil];
+            let gaube = !teil.gebogen() && teil.kanten[teil.basis(x.kante)] == Kante::Traufe;
+            for art in [Gaubenart::Schlepp, Gaubenart::Sattel].into_iter().filter(|_| gaube) {
                 if punkt(ui, &format!("{} hier einfügen", art.titel()), "") {
+                    // Die untere Mansardfläche ist im Grundriss nur schmal.
+                    let steil = x.neigung > 55.;
                     let g = Gaube {
                         id: String::new(),
                         art,
                         teil: x.teil,
                         kante: x.kante,
                         mitte: s,
-                        abstand: (t - 0.65).max(0.3),
+                        abstand: if steil { 0.1 } else { (t - 0.65).max(0.3) },
                         breite: 1.6,
                         hoehe: 1.3,
-                        neigung: if art == Gaubenart::Schlepp { (x.neigung * 0.4).max(5.) } else { 30. },
+                        neigung: match art {
+                            Gaubenart::Schlepp if steil => 5.,
+                            Gaubenart::Schlepp => (x.neigung * 0.4).max(5.),
+                            Gaubenart::Sattel => 30.,
+                        },
                     };
                     let r = self.dach_setzen(Aenderung::Gaube { dach: d.id.clone(), gaube: g });
                     self.dach_melden(r);
@@ -568,6 +568,9 @@ pub(super) fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) ->
             }
             Art::Versatz => {
                 p.add(Shape::dashed_line(&[a, b], Stroke::new(1.3f32, RED), 3., 3.));
+            }
+            Art::Knick => {
+                p.line_segment([a, b], Stroke::new(1.3f32, TEAL));
             }
         }
     }
