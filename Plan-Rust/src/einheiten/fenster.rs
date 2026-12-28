@@ -157,7 +157,7 @@ impl Plan {
                     ui.add_enabled_ui(frei, |ui| match w.bereich {
                         Bereich::Einheiten => {
                             aenderung(ui, &stand, vergleich.as_ref().map(|(v, g)| (&**v, *g)), &mut merken);
-                            liste(ui, &self.book, &stand, &mut w);
+                            liste(ui, &self.book, &stand, &mut w, &mut sofort);
                             maske(ui, &self.book, &mut w, &mut sofort);
                             raeume(ui, &stand, &mut w, &mut sofort);
                             freiflaechen(ui, &self.book, &stand, &mut w, &mut sofort);
@@ -255,7 +255,7 @@ pub(super) fn ergebnis(e: &Einheitwert, mass: &str) -> (String, bool) {
     }
 }
 
-fn liste(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug) {
+fn liste(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug, sofort: &mut Option<Auftrag>) {
     if s.einheiten.is_empty() {
         ui.label(
             txt("Noch keine Einheit. Unten anlegen und danach Räume aus einem oder mehreren Geschossen wählen.").color(SUB),
@@ -291,6 +291,10 @@ fn liste(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug) {
     let p = book.einheiten.profil(Profilart::Wohnflaeche);
     ui.label(txt(format!("Entwurf · {} nach {} ({})", p.ergebnis, p.name, p.stand)).size(11.).color(SUB))
         .on_hover_text(p.quelle.as_str());
+    let mut sichtbar = !book.einheiten.verborgen;
+    if ui.checkbox(&mut sichtbar, txt("Farbiger Plan")).on_hover_text("Einheiten im Grundriss farbig und mit Namen zeigen").changed() {
+        *sofort = Some(Auftrag::Anzeigen { sichtbar });
+    }
 }
 
 fn auswahl<T: Copy + PartialEq>(
