@@ -131,7 +131,7 @@ fn rinne_faellt_zum_ablauf_und_das_rohr_reicht_bis_unten() {
     let d = dach(&mut p, Form::Sattel);
     let a = abschnitte(&d.flaechen().unwrap())[0];
     p.dach_setzen(Aenderung::Rinne { dach: d.id.clone(), teil: a.teil, kante: a.kante, masse: halbrund() }).unwrap();
-    let ablauf = Ablauf { id: "ab".into(), name: String::new(), ort: a.punkt(2.), durchmesser: None };
+    let ablauf = Ablauf { id: "ablauf-1".into(), name: String::new(), ort: a.punkt(2.), durchmesser: None };
     let mut masse = Rohrmass { durchmesser: Some(100.), ort: None, unten: Some(0.) };
     p.dach_setzen(Aenderung::Fallrohr { dach: d.id.clone(), ablauf: ablauf.clone(), masse }).unwrap();
     let d = daecher(&p.book)[0].clone();
@@ -421,6 +421,10 @@ fn attikaabdeckung_im_arbeitsbereich() {
     let id = ui.daecher()[0].id.clone();
     ui.plan.dach_attika(&id, Some(0.25)).unwrap();
     ui.plan.dachrand_oeffnen(Some(&id), Wahl::Krone);
+    // Das erste Bild misst nur die Größe, danach steht die Aufteilung.
+    for _ in 0..3 {
+        ui.frame(vec![], Modifiers::NONE);
+    }
     druecken(&mut ui, "Platte");
     for (name, wert) in [("Dicke", "40"), ("Überstand außen", "30"), ("Überstand innen", "30"), ("Tropfkante", "15")] {
         eintragen(&mut ui, name, wert);

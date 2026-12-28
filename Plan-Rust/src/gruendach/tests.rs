@@ -582,7 +582,9 @@ fn dacheinbau_und_wartungsweg_sind_ausgeschnitten() {
     near(e.gruen, 54.97, 1e-6);
     near(e.durchdringung, 1., 1e-6);
     near(e.kies, eigen.kies, 1e-6);
-    assert!(e.meldungen.is_empty(), "{:?}", e.meldungen);
+    // Wie im Handbeispiel bleibt nur der Hinweis zu den Abläufen.
+    assert_eq!(e.meldungen.len(), 1, "{:?}", e.meldungen);
+    assert!(meldet(&e, Stufe::Hinweis, "2 Abläufe haben keinen Durchmesser"));
     // Ohne Breite des Streifens ist die Fläche vorläufig.
     let mut ohne = b.clone();
     ohne.volumes.fit.as_mut().unwrap().gruendaecher[0].angaben.angaben.remove("durchdringung");
@@ -596,5 +598,5 @@ fn dacheinbau_und_wartungsweg_sind_ausgeschnitten() {
     near(e.rest, weg, 1e-6);
     near(e.gesamt, e.gruen + e.kies + e.durchdringung + e.rest, 1e-6);
     assert!(meldet(&e, Stufe::Hinweis, "1,80 m² bleiben für Wartungswege"), "{:?}", e.meldungen);
-    assert_eq!(e.meldungen.len(), 1, "{:?}", e.meldungen);
+    assert_eq!(e.meldungen.len(), 2, "{:?}", e.meldungen);
 }
