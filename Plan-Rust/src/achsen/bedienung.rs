@@ -281,6 +281,13 @@ impl Plan {
         if !aktiv {
             return;
         }
+        // Fundamente liegen unter dem Grundriss. Beim Arbeiten an Achsen
+        // zeigt ein gestrichelter Umriss, wo sie stehen.
+        for (_, u) in super::bindung::fundamente(&self.book, self.book.index()) {
+            let mut u: Vec<Pos2> = u.iter().map(|q| o + vec(*q) * scale).collect();
+            u.push(u[0]);
+            p.extend(Shape::dashed_line(&u, Stroke::new(1.2f32, SUB), 6., 4.));
+        }
         // Ohne Zeiger steht die Angabe an der gewählten Achse.
         let gewaehlt = || a.alle().find(|x| Some(x.2.id) == self.achsen.gewaehlt).map(|x| (x.3.a + x.3.b) * 0.5);
         let am_zeiger = zeiger.or_else(gewaehlt).map(|z| o + vec(z) * scale);
@@ -391,6 +398,18 @@ impl Plan {
     }
 
     /// Einträge im Rechtsklickmenü eines Bauteils.
+    /// Freies Fundament unter dem Zeiger. Im Grundriss ist es verdeckt, darum
+    /// ergänzt es das Menü des Bauteils darüber.
+    pub(crate) fn kontext_achsen_fundament(&mut self, ui: &mut Ui, m: crate::kontext::Menue) {
+        if m.modell || self.book.achsen.raster.is_empty() {
+            return;
+        }
+        if let Some(g) = super::bindung::fundament_bei(&self.book, self.book.index(), m.punkt) {
+            ui.separator();
+            ui.label(crate::app::bold(g.titel(&self.book), 12.5).color(SUB));
+            self.kontext_achsen(ui, g);
+        }
+    }
     pub(crate) fn kontext_achsen(&mut self, ui: &mut Ui, g: Glied) {
         use crate::kontext::punkt;
         let a = &self.book.achsen;

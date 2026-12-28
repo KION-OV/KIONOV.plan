@@ -168,6 +168,7 @@ impl Plan {
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),
         }
+        self.kontext_achsen_fundament(ui, m); // BIM-33
     }
     fn kontext_bauteil(&mut self, ui: &mut Ui, i: Item, m: Menue) {
         let id = i.id;

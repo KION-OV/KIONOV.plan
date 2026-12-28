@@ -15,6 +15,19 @@ use std::collections::BTreeSet;
 fn ja() -> bool {
     true
 }
+fn ueberstand() -> f64 {
+    UEBERSTAND
+}
+
+/// Achse mit Bezeichnung und Abstand vom Ursprung des Rasters.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Achsort {
+    pub name: String,
+    pub lage: f64,
+    #[serde(default)]
+    pub zwischen: bool,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "auftrag", deny_unknown_fields)]
@@ -29,6 +42,19 @@ pub(crate) enum Auftrag {
         /// Felder zwischen den Achsen A, B, C in Metern.
         felder_buchstaben: Vec<f64>,
         /// Bauteile, die schon genau auf den Achsen liegen, gleich binden.
+        #[serde(default = "ja")]
+        binden: bool,
+    },
+    /// Raster mit eigenen Bezeichnungen und Lagen, etwa aus einer IFC-Datei.
+    Uebernehmen {
+        name: String,
+        ursprung: Pt,
+        #[serde(default)]
+        drehung: f64,
+        zahlen: Vec<Achsort>,
+        buchstaben: Vec<Achsort>,
+        #[serde(default = "ueberstand")]
+        ueberstand: f64,
         #[serde(default = "ja")]
         binden: bool,
     },
@@ -94,6 +120,13 @@ impl Auftrag {
     /// Einstieg für Agenten.
     pub(crate) fn aus_json(text: &str) -> R<Self> {
         serde_json::from_str(text).map_err(|e| format!("Auftrag zum Achsraster unlesbar: {e}"))
+    }
+
+    /// Vorprüfung ohne Bauteile, schnell genug für jedes Bild.
+    pub(crate) fn vorpruefen(&self, doc: &Doc, book: &Book) -> R<String> {
+        let mut a = book.achsen.clone();
+        let text = self.achsen(&mut a, doc, book)?;
+        a.pruefe().map(|()| text)
     }
 
     /// Reine Fachoperation ohne Seiteneffekt.
@@ -162,13 +195,45 @@ impl Auftrag {
                     ueberstand: UEBERSTAND,
                 });
                 a.pruefe()?;
-                let n = if *gleich { alle_binden(a, doc, book) } else { 0 };
-                let dazu = match n {
-                    0 => String::new(),
-                    1 => " · 1 Bauteil gebunden".into(),
-                    n => format!(" · {n} Bauteile gebunden"),
-                };
+                let dazu = gleich_binden(*gleich, a, doc, book);
                 format!("{name} mit {} × {} Achsen angelegt{dazu}", anzahl.0, anzahl.1)
+            }
+            Self::Uebernehmen { name, ursprung, drehung, zahlen, buchstaben, ueberstand, binden: gleich } => {
+                let id = a.raster.iter().map(|r| r.id).max().unwrap_or(0) + 1;
+                let mut nr = a.naechste_id();
+                let mut namen = a.namen();
+                namen.extend(zahlen.iter().chain(buchstaben).map(|x| x.name.trim().to_lowercase()));
+                let mut schar = |s: Schar, v: &[Achsort]| -> Vec<Achse> {
+                    let mut v: Vec<Achse> = v
+                        .iter()
+                        .map(|x| {
+                            // Achsen ohne Bezeichnung erhalten die nächste freie.
+                            let name = if x.name.trim().is_empty() { freier_name(s, &namen) } else { x.name.trim().to_owned() };
+                            namen.insert(name.to_lowercase());
+                            nr += 1;
+                            Achse { id: nr - 1, name, lage: rund(x.lage), zwischen: x.zwischen }
+                        })
+                        .collect();
+                    v.sort_by(|a, b| a.lage.total_cmp(&b.lage));
+                    v
+                };
+                let (zahlen, buchstaben) = (schar(Schar::Zahlen, zahlen), schar(Schar::Buchstaben, buchstaben));
+                let anzahl = (zahlen.len(), buchstaben.len());
+                if !drehung.is_finite() {
+                    return Err("Bitte einen Winkel in Grad eingeben.".into());
+                }
+                a.raster.push(Raster {
+                    id,
+                    name: name.trim().into(),
+                    ursprung: *ursprung,
+                    drehung: drehung.rem_euclid(360.),
+                    zahlen,
+                    buchstaben,
+                    ueberstand: *ueberstand,
+                });
+                a.pruefe()?;
+                let dazu = gleich_binden(*gleich, a, doc, book);
+                format!("{} mit {} × {} Achsen übernommen{dazu}", name.trim(), anzahl.0, anzahl.1)
             }
             Self::Achse { raster, schar, lage, zwischen, name } => {
                 let mut namen = a.namen();
@@ -387,7 +452,7 @@ impl Auftrag {
 }
 
 /// Auf ein Tausendstel Millimeter, damit Feldweiten glatt bleiben.
-fn rund(v: f64) -> f64 {
+pub(super) fn rund(v: f64) -> f64 {
     (v * 1e6).round() / 1e6
 }
 fn geloest(n: usize) -> String {
@@ -428,6 +493,13 @@ fn alle_binden(a: &mut Achsraster, doc: &Doc, book: &Book) -> usize {
         }
     }
     n
+}
+fn gleich_binden(an: bool, a: &mut Achsraster, doc: &Doc, book: &Book) -> String {
+    match if an { alle_binden(a, doc, book) } else { 0 } {
+        0 => String::new(),
+        1 => " · 1 Bauteil gebunden".into(),
+        n => format!(" · {n} Bauteile gebunden"),
+    }
 }
 /// Entfernt die Halte an gelöschten Achsen.
 fn bindungen_kuerzen(a: &mut Achsraster, ids: &BTreeSet<u32>) {

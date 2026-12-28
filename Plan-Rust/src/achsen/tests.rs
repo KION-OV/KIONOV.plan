@@ -435,3 +435,24 @@ fn hand_und_agent_liefern_denselben_stand() {
     (FACHAUFTRAG.ausfuehren)(&mut agent, &auftrag.to_string()).unwrap();
     assert!(stand(&hand) == stand(&agent));
 }
+
+/// Der Rechtsklick findet das Fundament unter Stütze und Decke. Gelöst bleibt
+/// es stehen, gebunden rückt es mit.
+#[test]
+fn fundament_unter_dem_zeiger_binden_und_loesen() {
+    let mut p = gebaeude();
+    let g = Glied::Fundament(probe::FUNDAMENT.into());
+    let bei = |p: &Plan, x: f64, y: f64| super::bindung::fundament_bei(&p.book, 0, pt(x, y));
+    // 1,20 × 1,20 m um (22,50 | 5,00).
+    assert_eq!(bei(&p, 22., 5.5), Some(g.clone()));
+    assert_eq!(bei(&p, 21.8, 5.), None);
+    assert_eq!(super::bindung::fundament_bei(&p.book, 1, pt(22.5, 5.)), None);
+    Auftrag::Loesen { bauteile: vec![g.clone()] }.ausfuehren(&mut p).unwrap();
+    schieben("5", 0.6).ausfuehren(&mut p).unwrap();
+    assert_eq!(bei(&p, 22., 5.5), Some(g.clone()), "Frei bleibt es stehen");
+    Auftrag::Binden { bauteile: vec![g.clone()], bis: 1. }.ausfuehren(&mut p).unwrap();
+    schieben("5", 0.4).ausfuehren(&mut p).unwrap();
+    // Der Abstand von 0,60 m zur Achse bleibt, die Mitte liegt bei 22,90 m.
+    let f = &p.book.volumes.footings.items[0];
+    am((f.a + f.b) * 0.5, pt(22.9, 5.));
+}

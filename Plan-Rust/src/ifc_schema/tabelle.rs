@@ -236,7 +236,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BILD, "IFCCOLOURRGB", [V, V], [N, N], FARBE),
     z(BILD, "IFCPRESENTATIONLAYERASSIGNMENT", [N, N], [N, N], "Layer werden nicht ausgetauscht"),
     z(BILD, "IFCANNOTATION", [N, N], [T, T], "Nur gelistet; Texte und Maße gehören zu den Plänen"),
-    z(BILD, "IFCGRID", [V, V], [T, T], "Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gelistet"),
-    z(BILD, "IFCGRIDAXIS", [V, V], [N, N], "Eine Achse mit Bezeichnung"),
+    z(BILD, "IFCGRID", [V, V], [T, T], "Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gerade, rechtwinklige Raster"),
+    z(BILD, "IFCGRIDAXIS", [V, V], [T, T], "Achse mit Bezeichnung; beim Lesen nur gerade"),
     z(BILD, "IFCOWNERHISTORY", [N, N], [N, N], "Autor und Datum stehen im Dateikopf und im Satz KIONOV"),
 ];
