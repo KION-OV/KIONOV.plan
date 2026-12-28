@@ -92,6 +92,49 @@ pub(crate) fn stueckliste(f: &Fassade, l: &Lage) -> Vec<Zeile> {
     out
 }
 
+/// KOS-02 · Bekleidung und Profile einer Fassade in einem Geschoss.
+pub(crate) struct Fassadenmenge {
+    pub id: u32,
+    pub wand: u32,
+    pub ebene: usize,
+    pub titel: String,
+    pub stoff: &'static str,
+    pub dicke: f64,
+    pub pfosten_riegel: bool,
+    /// Fläche in m² ohne Ausschnitte und Länge aller Profile in m. Der
+    /// Fehlertext steht, wenn sich die Fassade nicht auswerten lässt.
+    pub werte: Result<(f64, f64), String>,
+}
+pub(crate) fn je_geschoss(doc: &Doc, book: &Book) -> Vec<Fassadenmenge> {
+    let mut out = Vec::new();
+    for (f, l) in alle(doc, book) {
+        let zeile = |ebene, werte| Fassadenmenge {
+            id: f.id,
+            wand: f.wand,
+            ebene,
+            titel: format!("{} · {}", f.name(), f.typ.titel()),
+            stoff: f.typ.stoff.label(),
+            dicke: f.typ.dicke,
+            pfosten_riegel: f.typ.aufbau.pfosten_riegel(),
+            werte,
+        };
+        match &*l {
+            Ok(l) => {
+                let mut je: BTreeMap<usize, (f64, f64)> = BTreeMap::new();
+                for s in &l.stuecke {
+                    je.entry(s.ebene).or_default().0 += s.inhalt;
+                }
+                for s in &l.staebe {
+                    je.entry(s.ebene).or_default().1 += s.laenge();
+                }
+                out.extend(je.into_iter().map(|(ebene, w)| zeile(ebene, Ok(w))));
+            }
+            Err(e) => out.push(zeile(book.level(f.wand), Err(e.clone()))),
+        }
+    }
+    out
+}
+
 pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
     alle(doc, book)
         .into_iter()

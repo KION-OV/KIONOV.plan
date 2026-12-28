@@ -185,6 +185,19 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-38: Vordächer und Glasdächer der Wintergärten. Ohne Dachdeckel
+    /// bleibt der Blick in den Wintergarten frei.
+    fn add_vorbauten(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>, cap: bool) {
+        crate::vorbau::flaechen(doc, book, gap.max(0.) as f64, single, cap, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-40: Andere Häuser des Projekts und die Gebäudefugen.
+    fn add_nachbarhaeuser(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, cap: bool) {
+        crate::hausgruppe::ansicht::flaechen(doc, book, gap.max(0.) as f64, cap, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-16: Rampen, Schachtwände und Kabinen.
     fn add_erschliessung(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::erschliessung::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -196,6 +209,32 @@ impl Scene {
         crate::achsen::ansicht::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
+    }
+    /// BIM-42: Wand- und Dachplatten der Hallen, Markierung der Stellplätze.
+    fn add_hallenbau(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::halle::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-32: Balkonplatten, Aufbau und Geländer.
+    fn add_balkone(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::balkon::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// LAND-10: Rohre und Schächte im Außenbereich.
+    fn add_aussenleitungen(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, single: Option<usize>) {
+        crate::aussenleitungen::flaechen(doc, book, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-37: Abdichtung, Lichtschächte, Drainage, Schornstein und Feuerstätten.
+    fn add_keller(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        let mut neu = |tri: [(Pt, f64); 3], farbe: [u8; 3]| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        };
+        crate::keller::flaechen(doc, book, gap.max(0.) as f64, single, &mut neu);
+        crate::schornstein::flaechen(doc, book, gap.max(0.) as f64, single, &mut neu);
     }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
@@ -573,6 +612,8 @@ struct Cutout {
     head: f32,
     kind: Kind,
     picked: bool,
+    /// BIM-39: Tür mit gläsernem Blatt.
+    glas: bool,
 }
 impl Cutout {
     fn build(
@@ -667,6 +708,16 @@ impl Cutout {
                     selected: self.picked,
                 });
             }
+        } else if self.glas {
+            // BIM-39: Glasblatt der Trennwand mit Griff, ohne Holzfüllung.
+            sc.panes.push(Pane {
+                owner: 0,
+                corners: [ax.p(a, 0., c), ax.p(b, 0., c), ax.p(b, 0., d), ax.p(a, 0., d)],
+                selected: self.picked,
+            });
+            let x = if self.reversed { a + (b - a) * 0.08 } else { b - (b - a) * 0.08 };
+            let h = c + (d - c).min(2.) * 0.49;
+            ax.brick(sc, [x - 0.012, x + 0.012], [-0.05, 0.05], [h - 0.15, h + 0.15], frame);
         } else {
             let face = if self.picked { [87, 196, 202] } else { OAK };
             let t = half.min(0.024);
@@ -739,11 +790,22 @@ fn wall(
     let h = (wall.height as f32).max(0.001);
     sc.plans.push(ax.rect(0., length, -half, half, 0.));
     for t in &schichten.teile {
+        // BIM-39: Glas der Trennwand als durchsichtige Fläche.
+        if t.lage == Lage::Glas {
+            let e = |i: usize, j: usize, z: f64| V::from((t.polygon[i] + t.polygon[j]) * 0.5 - origin).z(z as f32);
+            sc.panes.push(Pane {
+                owner: wall.id,
+                corners: [e(0, 3, t.unten), e(1, 2, t.unten), e(1, 2, t.oben), e(0, 3, t.oben)],
+                selected: selected == Some(wall.id),
+            });
+            continue;
+        }
         let color = match t.lage {
             Lage::Aussen | Lage::Massiv => WHITE,
             Lage::Innen => [247, 248, 244],
             Lage::Kern | Lage::Randfuss => [164, 180, 189],
             Lage::Sturz => [198, 137, 69],
+            Lage::Glas | Lage::Profil => [72, 84, 94], // BIM-39
             Lage::Daemmung => [230, 199, 139],
             Lage::Randbeton => [155, 166, 175],
             Lage::Randholz => holzdecke::HOLZ, // BIM-04
@@ -792,6 +854,7 @@ fn wall(
                 head,
                 kind: o.kind,
                 picked: selected == Some(o.id),
+                glas: schichten.glastueren.contains(&o.id),
             }
             .build(sc, ax, half, frame);
             for b in &mut sc.bricks[start as usize..] {
@@ -814,7 +877,8 @@ fn wall(
                             1 << 63
                         } else {
                             0
-                        },
+                        }
+                        ^ if schichten.glastueren.contains(&o.id) { 1 << 62 } else { 0 }, // BIM-39
                 });
             }
         }
@@ -1007,6 +1071,12 @@ fn storey_scene(
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
         result.add_erschliessung(book, origin, gap, None); // BIM-16
         result.add_achsen(book, origin, gap, None); // BIM-33
+        result.add_vorbauten(doc, book, origin, gap, None, cap); // BIM-38
+        result.add_nachbarhaeuser(doc, book, origin, gap, cap); // BIM-40
+        result.add_hallenbau(book, origin, gap, None); // BIM-42
+        result.add_balkone(doc, book, origin, gap, None); // BIM-32
+        result.add_aussenleitungen(doc, book, origin, None); // LAND-10
+        result.add_keller(doc, book, origin, gap, None); // BIM-37
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1038,6 +1108,11 @@ fn storey_scene(
         result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
         result.add_erschliessung(book, origin, gap, Some(ix)); // BIM-16
         result.add_achsen(book, origin, gap, Some(ix)); // BIM-33
+        result.add_vorbauten(doc, book, origin, gap, Some(ix), cap); // BIM-38
+        result.add_hallenbau(book, origin, gap, Some(ix)); // BIM-42
+        result.add_balkone(doc, book, origin, gap, Some(ix)); // BIM-32
+        result.add_aussenleitungen(doc, book, origin, Some(ix)); // LAND-10
+        result.add_keller(doc, book, origin, gap, Some(ix)); // BIM-37
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1069,9 +1144,9 @@ fn storey_scene(
     if cap && !single {
         let count = house.levels.len();
         let height = (house.z(count - 1) + last.clear) as f32 + gap * count as f32;
-        result
-            .decks
-            .push(Deck::new(&house.roof, origin, height, false, true, &[]));
+        let mut deck = Deck::new(&house.roof, origin, height, false, true, &[]);
+        deck.oeffnen(&house.roof, origin, &[], &crate::dacheinbau::platte::ringe(book)); // BIM-24
+        result.decks.push(deck);
     }
     result
 }
@@ -1588,8 +1663,12 @@ fn prepare(
             && book.decken.is_empty()
             && book.oeffnungen.is_empty()
             && book.fassaden.is_empty() // BIM-15
+            && book.vorbauten.is_empty() // BIM-38
+            && book.glaswaende.is_empty() // BIM-39
             && book.ausbau.is_empty()
             && book.tragwerk.is_empty()
+            && book.hausgruppe.is_empty() // BIM-40
+            && book.hallenbau.is_empty() // BIM-42
         {
             return scene(doc, selected);
         }
@@ -1599,7 +1678,10 @@ fn prepare(
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
+        sc.add_vorbauten(doc, book, origin, 0., None, cap); // BIM-38
+        sc.add_nachbarhaeuser(doc, book, origin, 0., cap); // BIM-40
         if cap {
+            sc.add_hallenbau(book, origin, 0., None); // BIM-42
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
             sc.add_dachrand(doc, book, origin, 0.); // BIM-13
             sc.add_solar(book, origin, 0.); // BIM-22

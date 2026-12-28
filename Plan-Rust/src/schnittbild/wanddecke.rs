@@ -262,12 +262,13 @@ fn mit_dach(d: &Doc, b: &Book, flach: bool, traufe: f64) -> (Doc, Book, String) 
         typ: TYPEN[typ].key.into(),
         form,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten, neigung }],
+        teile: vec![Teil { ring, kanten, neigung, profil: None }],
         gauben: Vec::new(),
         ablaeufe: Vec::new(),
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     };
     let mut p = crate::app::Plan::new(&Default::default());
     p.doc = d.clone();

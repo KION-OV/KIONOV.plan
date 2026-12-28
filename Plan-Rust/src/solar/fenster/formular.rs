@@ -209,7 +209,7 @@ struct Feldform {
 impl Feldform {
     fn neigung(&self, b: &Book) -> Option<f64> {
         let d = daecher(b).iter().find(|d| d.id == self.dach)?;
-        d.teile.get(self.teil).map(|t| t.neigung)
+        d.teile.get(self.teil).map(|t| t.neigung_von(self.kante))
     }
     fn lesen(&self, b: &Book) -> R<Vorgang> {
         if self.name.trim().is_empty() {
@@ -361,7 +361,7 @@ impl Formular {
         if let Some((dach, teil, kante)) = ort {
             (f.dach, f.teil, f.kante) = (dach, teil, kante);
         } else if let [d] = daecher(b) {
-            if let [(k, _)] = Dach::teilflaechen(&d.flaechen().unwrap_or_default())[..] {
+            if let [(k, _)] = d.benannte_flaechen(&d.flaechen().unwrap_or_default())[..] {
                 (f.dach, f.teil, f.kante) = (d.id.clone(), k.0, k.1);
             }
         }
@@ -733,7 +733,7 @@ fn flaechenwahl(ui: &mut Ui, b: &Book, f: &mut Feldform) {
         .width(300.)
         .show_ui(ui, |ui| {
             for d in daecher(b) {
-                for (k, _) in Dach::teilflaechen(&d.flaechen().unwrap_or_default()) {
+                for (k, _) in d.benannte_flaechen(&d.flaechen().unwrap_or_default()) {
                     let an = f.dach == d.id && (f.teil, f.kante) == k;
                     if ui.selectable_label(an, text(d, k)).clicked() {
                         neu = Some((d.id.clone(), k));

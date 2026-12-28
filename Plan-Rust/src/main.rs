@@ -90,6 +90,7 @@ mod lueftung; // LUE-03
 mod masszahl;
 mod mengen;
 mod menue;
+mod mitrechnung; // LIVE-01
 mod messung;
 mod mikro;
 mod modellkern;
@@ -122,12 +123,24 @@ mod referenzmehrfamilienhaus; // BIM-30
 mod referenzwohnhaus; // BIM-20
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
+mod richtpreise; // KOS-01
 mod gruendach; // BIM-23
 mod flachdach; // BIM-25
 mod solar; // BIM-22
 mod dacheinbau; // BIM-24
+mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
+mod einheiten; // BIM-34
+mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
+mod raumtypen; // BIM-35
+mod halle; // BIM-42
+mod stellplatz; // BIM-42
+mod balkon; // BIM-32
+mod aussenleitungen; // LAND-10
+mod keller; // BIM-37
+mod schornstein; // BIM-37
+mod werkbereich; // BIM-37
 mod schichten;
 mod schnitt;
 mod schnitt_ui;
@@ -142,6 +155,8 @@ mod studiotest;
 mod stuetze;
 // BIM-14: Öffnung und Verschattung.
 mod oeffnung;
+mod tuer; // BIM-39
+mod glaswand; // BIM-39
 mod teilgeschoss;
 mod stufen;
 mod symbol;
@@ -482,6 +497,14 @@ fn main() {
             let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Test/Wohnhaus");
             let _ = std::fs::create_dir_all(&dir);
             let _ = std::fs::write(dir.join("Fehler.txt"), &e);
+            eprintln!("{e}");
+            std::process::exit(1)
+        }
+        return;
+    }
+    if std::env::args_os().any(|a| a == "--mitrechnung-test") {
+        // LIVE-01: Messung am Referenzwohnhaus
+        if let Err(e) = mitrechnung::messlauf::run() {
             eprintln!("{e}");
             std::process::exit(1)
         }

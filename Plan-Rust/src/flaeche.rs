@@ -798,6 +798,8 @@ impl Plan {
                 }
             }
             plate.extend(self.achsen_umfang()); // BIM-33
+            // BIM-42: Eine Halle steht auch ohne Wände im Ausschnitt.
+            plate.extend(crate::halle::rechtecke(&self.book, self.book.index()).into_iter().flat_map(|(a, b)| [a, b]));
             let (center, w, h) = bounds(&extent, &plate);
             self.center = center;
             self.scale = ((r.width() - 110.) / w)
@@ -899,6 +901,8 @@ impl Plan {
                     Ziel::Treppe(k)
                 } else if let Some(t) = self.tragwerk_bei(raw) {
                     Ziel::Tragwerk(t)
+                } else if let Some(ix) = self.vorbau_bei(raw) {
+                    Ziel::Vorbau(ix) // BIM-38
                 } else if let Some(ix) = self.dacheinbau_bei(raw, 8. / self.scale as f64) {
                     Ziel::Dacheinbau(ix) // BIM-24
                 } else if let Some(ix) = self.dach_bei(raw, 8. / self.scale as f64) {
@@ -1015,6 +1019,7 @@ impl Plan {
             .map(|v| &v.doc)
             .or_else(|| self.drag.as_ref().and_then(|d| d.trial.as_ref().ok()))
             .unwrap_or(self.current());
+        self.halle_zeichnen(&p, o, scale); // BIM-42, unter Wänden und Stützen
         let zahlen = planbild::draw_layers(
             &p,
             doc,
@@ -1049,12 +1054,14 @@ impl Plan {
                 }
             }
         }
+        self.hausgruppe_zeichnen(&p, o, scale); // BIM-40
         self.decken_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.ausbau_zeichnen(&p, o, scale); // BIM-17
         self.fassaden_zeichnen(&p, o, scale); // BIM-15
         self.dach_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.solar_zeichnen(&p, o, scale); // BIM-22
         self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
+        self.vorbau_zeichnen(&p, o, scale); // BIM-38
         self.dachsicherheit_zeichnen(&p, o, scale); // BIM-26
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
@@ -1063,6 +1070,11 @@ impl Plan {
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.erschliessung_zeichnen(&p, o, scale); // BIM-16
         self.achsen_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-33
+        self.raumtypen_zeichnen(&p, o, scale); // BIM-35
+        self.balkone_zeichnen(&p, o, scale); // BIM-32
+        self.aussenleitungen_zeichnen(&p, o, scale); // LAND-10
+        crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
+        crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1071,6 +1083,7 @@ impl Plan {
         self.tragwerkslauf_zeichnen(&p, o, scale); // STR-10
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
+        self.einheiten_zeichnen(&p, o, scale); // BIM-34
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
@@ -1110,10 +1123,25 @@ impl Plan {
                     for (a, b) in crate::erschliessung::rechtecke(&self.book, self.book.index()) {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
+                    // BIM-42: Stellplatzreihen.
+                    for (a, b) in crate::halle::belegt(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
+                    // BIM-32: Balkone behalten ihren Platz.
+                    for (a, b) in crate::balkon::rechtecke(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
+                    // BIM-37: Lichtschächte, Schornstein und Feuerstätten behalten ihren Platz.
+                    let mut fest = crate::werkbereich::rechtecke::<crate::keller::Bereich>(self);
+                    fest.extend(crate::werkbereich::rechtecke::<crate::schornstein::Bereich>(self));
+                    for (a, b) in fest {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
                     // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.
                     let mut belegt = self.dach_schilder(&p, o, scale);
                     belegt.extend(self.solar_schilder(&p, o, scale));
                     belegt.extend(self.dacheinbau_schilder(&p, o, scale)); // BIM-24
+                    belegt.extend(self.vorbau_schilder(&p, o, scale)); // BIM-38
                     belegt.extend(self.dachsicherheit_schilder(&p, o, scale)); // BIM-26
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale, &belegt);
                 }

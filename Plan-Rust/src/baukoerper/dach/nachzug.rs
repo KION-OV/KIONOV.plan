@@ -91,7 +91,7 @@ fn umziehen(d: &Dach, neu: &[Pt], doc: &Doc, book: &Book) -> R<Book> {
     x.teile = roh
         .into_iter()
         .zip(&d.teile)
-        .map(|(t, alt)| Teil { ring: t.ring, kanten: alt.kanten.clone(), neigung: alt.neigung })
+        .map(|(t, alt)| Teil { ring: t.ring, kanten: alt.kanten.clone(), neigung: alt.neigung, profil: alt.profil })
         .collect();
     for a in &mut x.ablaeufe {
         a.ort = mit_rand(a.ort, &d.umriss, &u);

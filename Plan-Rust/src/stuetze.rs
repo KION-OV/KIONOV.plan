@@ -537,7 +537,8 @@ impl Traeger {
         if self.ebene >= h.anzahl() {
             return Err(format!("Geschoss {} gibt es nicht.", self.ebene + 1));
         }
-        if !self.unter_decke.is_finite() || !(0. ..=3.).contains(&self.unter_decke) {
+        // BIM-42: Der Binder einer Halle liegt über der Geschossdecke.
+        if !self.unter_decke.is_finite() || !(-20. ..=3.).contains(&self.unter_decke) {
             return Err("Der Abstand unter der Decke liegt zwischen 0 und 3 m.".into());
         }
         let (u, _) = self.z(h);

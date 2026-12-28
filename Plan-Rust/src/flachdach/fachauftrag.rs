@@ -205,7 +205,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         ergebnis(&mut v, name, (alt.as_ref().and_then(f), neu.and_then(f)), einheit);
     };
     zeige("Größte Dämmdicke", &|e| Some(e.stand.keil.groesste * 1000.), "mm");
-    zeige("Dämmung", &|e| Some(e.stand.keil.volumen), "m³");
+    zeige("Dämmung", &|e| Some(e.netto.volumen), "m³");
     zeige("Anschlusshöhe über Belag", &|e| e.anschluss.map(|a| a * 1000.), "mm");
     zeige("Anstau am Ablauf", &|e| e.anstau().map(|a| a.0 * 1000.), "mm");
     zeige("Wasser bis zum Überlauf", &|e| e.anstau().map(|a| a.1), "m³");

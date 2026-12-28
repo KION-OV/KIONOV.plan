@@ -115,6 +115,7 @@ impl Source {
             site: b.site.clone(),
             decken: b.decken.clone(),
             fassaden: b.fassaden.clone(), // BIM-15
+            glaswaende: b.glaswaende.clone(), // BIM-39
             blender: b.blender.sichtbare(), // CAD-12
             oeffnungen: b.oeffnungen.clone(),
             freiraeume: b.freiraeume.clone(), // DET-05
@@ -122,7 +123,9 @@ impl Source {
             tragwerk: b.tragwerk.clone(),
             solar: b.solar.clone(), // BIM-22
             dacheinbauten: b.dacheinbauten.clone(), // BIM-24
+            vorbauten: b.vorbauten.clone(), // BIM-38
             dachsicherheit: b.dachsicherheit.clone(), // BIM-26
+            hausgruppe: b.hausgruppe.clone(), // BIM-40
             flachdach: b.flachdach.clone(), // BIM-25
             // BIM-13: Nur Lage und Maße, die Regendaten braucht die Szene nicht.
             regenwasser: crate::regenwasser::Entwaesserung {
@@ -133,6 +136,11 @@ impl Source {
             teilebenen: b.teilebenen.clone(),
             erschliessung: b.erschliessung.clone(), // BIM-16
             achsen: b.achsen.clone(), // BIM-33
+            hallenbau: b.hallenbau.clone(), // BIM-42
+            balkone: b.balkone.clone(), // BIM-32
+            aussenleitungen: b.aussenleitungen.clone(), // LAND-10
+            keller: b.keller.clone(), // BIM-37
+            schornsteine: b.schornsteine.clone(), // BIM-37
             ..Book::default()
         };
         Self {
@@ -178,6 +186,7 @@ impl Source {
             && self.book.site == p.book.site
             && self.book.decken == p.book.decken
             && self.book.fassaden == p.book.fassaden // BIM-15
+            && self.book.glaswaende == p.book.glaswaende // BIM-39
             && self.book.blender.gleiche_ansicht(&p.book.blender) // CAD-12
             && self.book.oeffnungen == p.book.oeffnungen
             && self.book.freiraeume == p.book.freiraeume // DET-05
@@ -185,13 +194,20 @@ impl Source {
             && self.book.tragwerk == p.book.tragwerk
             && self.book.solar == p.book.solar // BIM-22
             && self.book.dacheinbauten == p.book.dacheinbauten // BIM-24
+            && self.book.vorbauten == p.book.vorbauten // BIM-38
             && self.book.dachsicherheit == p.book.dachsicherheit // BIM-26
+            && self.book.hausgruppe == p.book.hausgruppe // BIM-40
             && self.book.flachdach == p.book.flachdach // BIM-25
             && self.book.regenwasser.rinnen == p.book.regenwasser.rinnen // BIM-13
             && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre
             && self.book.teilebenen == p.book.teilebenen
             && self.book.erschliessung == p.book.erschliessung // BIM-16
             && self.book.achsen == p.book.achsen // BIM-33
+            && self.book.hallenbau == p.book.hallenbau // BIM-42
+            && self.book.balkone == p.book.balkone // BIM-32
+            && self.book.aussenleitungen == p.book.aussenleitungen // LAND-10
+            && self.book.keller == p.book.keller // BIM-37
+            && self.book.schornsteine == p.book.schornsteine // BIM-37
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

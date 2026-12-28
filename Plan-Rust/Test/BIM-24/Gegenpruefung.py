@@ -18,7 +18,13 @@ DACH = {
     "Satteldach": (11 * 5.625, 1.092 + math.pi * 0.01 / 0.8 + 0.16 / 0.8),
     # Innen 11,28 × 7,28 m, 2 % Gefälle
     "Flachdach": (11.28 * 7.28 * math.hypot(1, 0.02), 2 * 1.44),
+    "Plattendach": (
+        11.28 * 7.28 * math.hypot(1, 0.02),
+        1.44 + 0.84 + math.pi * 0.01 * math.hypot(1, 0.02),
+    ),
 }
+# Dachplatte darunter: Fläche ohne Abzug, Öffnungen im Grundriss und Dicke
+PLATTE = {"Plattendach": (88.0, 2.28 / math.hypot(1, 0.02) + math.pi * 0.01, 0.2)}
 # Klasse, PredefinedType, Oberkante, füllt eine Öffnung
 TEILE = {
     "Satteldach": [
@@ -27,6 +33,11 @@ TEILE = {
         ("IfcChimney", None, 5.7, False),
     ],
     "Flachdach": [("IfcWindow", "LIGHTDOME", None, True), ("IfcDoor", "TRAPDOOR", None, True)],
+    "Plattendach": [
+        ("IfcWindow", "LIGHTDOME", None, True),
+        ("IfcDoor", "TRAPDOOR", None, True),
+        ("IfcBuildingElementProxy", None, None, False),
+    ],
 }
 
 
@@ -74,6 +85,18 @@ def pruefen(datei):
     dicke = brutto / flaeche
     soll("Öffnungsfläche", (brutto - netto) / dicke, offen)
     print(f"  Dicke des Dachs {dicke:.4f} m")
+    if name in PLATTE:
+        flaeche, offen, hoehe = PLATTE[name]
+        platten = {
+            r.RelatingBuildingElement.id(): r.RelatingBuildingElement
+            for r in f.by_type("IfcRelVoidsElement")
+            if (r.RelatedOpeningElement.Tag or "").startswith("P-")
+        }
+        if len(platten) != 1:
+            fehler.append(f"{len(platten)} Dachplatten mit Öffnung")
+        for p in platten.values():
+            soll("Dachplatte ohne Abzug", form(p, True)[1], flaeche * hoehe)
+            soll("Dachplatte mit Öffnungen", form(p)[1], (flaeche - offen) * hoehe)
     for klasse, art, oben, fuellt in TEILE[name]:
         treffer = [t for t in f.by_type(klasse) if art is None or t.PredefinedType == art]
         if len(treffer) != 1:
@@ -96,6 +119,6 @@ def pruefen(datei):
 
 if __name__ == "__main__":
     dateien = sorted(pathlib.Path(sys.argv[1]).glob("*dach-*.ifc"))
-    if len(dateien) != 4:
-        sys.exit(f"4 Dateien erwartet, {len(dateien)} gefunden")
+    if len(dateien) != 6:
+        sys.exit(f"6 Dateien erwartet, {len(dateien)} gefunden")
     sys.exit(0 if all([pruefen(d) for d in dateien]) else 1)

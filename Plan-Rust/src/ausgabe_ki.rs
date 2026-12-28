@@ -44,11 +44,14 @@ pub struct Output {
     pub filter: String,
     pub approved_source: Option<(Doc, Book)>,
     pub last_folder: String,
+    /// BIM-40: gewähltes Haus und gemerkte Liste.
+    pub haeuser: crate::hausgruppe::mengen::Ablage,
 }
 impl Default for Output {
     fn default() -> Self {
         Self {
             package_open: false,
+            haeuser: Default::default(), // BIM-40
             fix: None,
             open: false,
             tab: 0,

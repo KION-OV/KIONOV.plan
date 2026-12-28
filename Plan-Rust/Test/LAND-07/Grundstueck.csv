@@ -1,0 +1,7 @@
+# LAND-07 · synthetischer Prüffall · 60 × 40 m, eben auf 100,00 m
+# Lokale Meter · X rechts · Y abwärts · Z aufwärts
+P;A;0;0;100
+P;B;60;0;100
+P;C;60;40;100
+P;D;0;40;100
+G;A;B;C;D

@@ -1,6 +1,7 @@
-//! Kostenermittlung für Wandmaterial, Öffnungen und Rückbau.
+//! Bereich „Baukosten“ mit der Übersicht über das ganze Gebäude (KOS-02) und
+//! den Einzelpreisen für Wandmaterial, Öffnungen und Rückbau (MEN-01).
 //! Projektregel zum Übermessen kleiner Öffnungen, kein normativer Rechenansatz.
-use crate::{app::*, ausgabe, detail::Book, detail_ui::button, kern::Doc};
+use crate::{app::*, ausgabe, detail::Book, detail_ui::button, kern::Doc, mitrechnung::kosten::{Ansaetze, Uebersicht}};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -9,6 +10,9 @@ use std::fmt::Write as _;
 #[serde(default, deny_unknown_fields)]
 pub struct Costs {
     rates: BTreeMap<String, Rate>,
+    /// KOS-02 · Zuordnung zu Preispositionen je Bauteiltyp und Aufschläge.
+    #[serde(skip_serializing_if = "Ansaetze::is_empty")]
+    pub(crate) gebaeude: Ansaetze,
 }
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -54,8 +58,25 @@ fn date_ok(v: &str) -> bool {
             31,
         ][m - 1]
 }
+/// Abrechnungsmenge: Geometrie plus übermessene Öffnungen mal Schichtdicke.
+pub(crate) fn abrechnung(basis: f64, oeffnungen: &[(u32, f64)], tiefe: f64, r: &Rate) -> f64 {
+    basis + oeffnungen.iter().filter(|(_, a)| *a <= r.threshold).map(|(_, a)| a * tiefe).sum::<f64>()
+}
+/// Dauerhafte Schlüssel der Einzelpreise. Die Mengenliste (KOS-02) nutzt dieselben.
+pub(crate) fn oeffnungsschluessel(b: &Book, id: u32) -> String {
+    format!("open/{}", b.identity.key(&format!("item/{id}")))
+}
+pub(crate) fn schichtschluessel(b: &Book, m: &crate::schichten::Menge, seen: &mut BTreeMap<String, u32>) -> String {
+    let k = format!("{}/{}/{:.3}", b.identity.key(&format!("item/{}", m.wall)), m.material, m.mm);
+    let occurrence = seen.entry(k.clone()).or_insert(0_u32);
+    *occurrence += 1;
+    format!("layer/{k}/{occurrence}")
+}
+pub(crate) fn rueckbauschluessel(kennung: &str, id: u32) -> String {
+    format!("remove/{kennung}/{id}")
+}
 impl Rate {
-    fn check(&self) -> Result<(), String> {
+    pub(crate) fn check(&self) -> Result<(), String> {
         if self.unit.is_some_and(|v| !(0.0..=1e8).contains(&v))
             || !(0.0..=1000.).contains(&self.threshold)
         {
@@ -86,7 +107,7 @@ impl Costs {
         &self.rates
     }
     pub fn is_empty(&self) -> bool {
-        self.rates.is_empty()
+        self.rates.is_empty() && self.gebaeude.is_empty()
     }
     pub fn validate(&self) -> Result<(), String> {
         if self.rates.len() > 50000 {
@@ -98,7 +119,7 @@ impl Costs {
             }
             v.check()?;
         }
-        Ok(())
+        self.gebaeude.pruefe()
     }
 }
 #[derive(Clone, Debug)]
@@ -116,13 +137,7 @@ struct Row {
 }
 impl Row {
     fn billed(&self, r: &Rate) -> f64 {
-        self.base
-            + self
-                .openings
-                .iter()
-                .filter(|(_, a)| *a <= r.threshold)
-                .map(|(_, a)| a * self.depth)
-                .sum::<f64>()
+        abrechnung(self.base, &self.openings, self.depth, r)
     }
     fn charge(&self, r: &Rate) -> Option<f64> {
         r.check().ok()?;
@@ -212,7 +227,7 @@ impl Position {
 }
 fn opening_row(v: &crate::kern::Item, b: &Book, ix: usize, area: f64) -> Row {
     Row {
-        key: format!("open/{}", b.identity.key(&format!("item/{}", v.id))),
+        key: oeffnungsschluessel(b, v.id),
         ix,
         id: v.id,
         label: name(v.kind).into(),
@@ -231,20 +246,11 @@ fn layer_row(
     seen: &mut BTreeMap<String, u32>,
     holes: &[(u32, f64)],
 ) -> Row {
-    let id = m.wall;
-    let k = format!(
-        "{}/{}/{:.3}",
-        b.identity.key(&format!("item/{id}")),
-        m.material,
-        m.mm
-    );
-    let occurrence = seen.entry(k.clone()).or_insert(0_u32);
-    *occurrence += 1;
     let edge = m.edge_band;
     Row {
-        key: format!("layer/{k}/{occurrence}"),
+        key: schichtschluessel(b, m, seen),
         ix,
-        id,
+        id: m.wall,
         label: if matches!(m.material, "Stahlständer" | "Holz-Beton-Verbund") {
             format!("{} · Systemvolumen", m.material)
         } else {
@@ -333,7 +339,7 @@ fn rows(d: &Doc, b: &Book) -> Vec<Row> {
     }
     for (ix, id, key, label, base) in crate::phasen::demolition(d, b) {
         list.push(Row {
-            key: format!("remove/{key}/{id}"),
+            key: rueckbauschluessel(&key, id),
             ix,
             id,
             label,
@@ -405,6 +411,9 @@ pub struct Editor {
     sel: usize,
     phase: usize,
     note: String,
+    /// KOS-02 · Übersicht über das ganze Gebäude statt der Einzelpreise.
+    gebaeude: bool,
+    uebersicht: Uebersicht,
 }
 impl Editor {
     pub fn pending(&self) -> bool {
@@ -420,12 +429,15 @@ impl Plan {
             base: Some((self.doc.clone(), self.book.clone())),
             draft: self.book.costs.clone(),
             items: rows(&self.doc, &self.book),
+            gebaeude: true,
+            uebersicht: Uebersicht::neu(&self.doc, &self.book),
             ..Default::default()
         };
     }
     pub fn sample_costs(&mut self) {
         self.sample_workshop();
         self.open_costs();
+        self.costs.gebaeude = false;
         if let Some(first) = self.costs.items.iter().find(|r| r.phase == 0) {
             let id = first.id;
             for (k, r) in self
@@ -453,15 +465,20 @@ impl Plan {
         let mut close = false;
         let mut save = false;
         let mut export = false;
+        let mut sprung = None;
         let width = crate::bereich::breite(c, 676.);
         let h = crate::bereich::hoehe(c, eframe::egui::Id::new("prices"), 246., 284.);
         let modal=crate::bereich::show(c, eframe::egui::Id::new("prices"),|ui|{
             ui.set_width(width);
             ui.horizontal(|ui|{
-                ui.label(crate::bereich::titel(c, "Mengen und Kosten"));ui.separator();
-                for (i,t) in PHASE.iter().enumerate(){if ui.selectable_value(&mut e.phase,i,*t).changed(){e.sel=e.items.iter().position(|v|v.phase==i).unwrap_or(usize::MAX);}}
+                ui.label(crate::bereich::titel(c, "Baukosten"));ui.separator();
+                if ui.selectable_label(e.gebaeude,"Übersicht").clicked(){e.gebaeude=true;}
+                for (i,t) in PHASE.iter().enumerate(){if ui.selectable_label(!e.gebaeude&&e.phase==i,*t).clicked(){e.gebaeude=false;e.phase=i;e.sel=e.items.iter().position(|v|v.phase==i).unwrap_or(usize::MAX);}}
             });
             ui.separator();
+            if e.gebaeude{
+                sprung=e.uebersicht.zeigen(ui,&mut e.draft,&self.book,width,h);
+            }else{
             let mut missing=0;let mut totals=BTreeMap::new();
             for row in e.items.iter().filter(|r|r.phase==e.phase){let rate=row.rate(&e.draft);if let Some(value)=row.charge(&rate){*totals.entry(rate.currency).or_insert(0.)+=value;}else{missing+=1;}}
             let summary=totals.iter().map(|(k,v)|format!("{v:.2} {k}")).collect::<Vec<_>>().join("   ·   ");
@@ -517,10 +534,11 @@ impl Plan {
                     });
                 });
             });
+            }
             ui.separator();
-            ui.add(Label::new(txt(if e.note.is_empty(){"Wandschichten zeigen den gesamten aktuellen Stand. Alle Preise und Öffnungsgrenzen sind eigene Projektannahmen."}else{&e.note})).truncate()).on_hover_text(&e.note);
+            ui.add(Label::new(txt(if e.note.is_empty()&&e.gebaeude{"Schätzung aus dem Modell. Sie ersetzt kein Angebot."}else if e.note.is_empty(){"Wandschichten zeigen den gesamten aktuellen Stand. Alle Preise und Öffnungsgrenzen sind eigene Projektannahmen."}else{&e.note})).truncate()).on_hover_text(&e.note);
             ui.horizontal(|ui|{
-                export=button(ui,196.,"Entwurf als CSV",false).clicked();
+                export=button(ui,196.,"Einzelpreise als CSV",false).clicked();
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
                     save=ui.add_enabled_ui(e.pending(),|ui|button(ui,168.,"Übernehmen",true)).inner.clicked();
                     close=button(ui,125.,if e.pending(){"Verwerfen"}else{"Schließen"},false).clicked();
@@ -563,6 +581,9 @@ impl Plan {
         }
         if !close && (!modal.should_close() || e.pending()) {
             self.costs = e;
+        }
+        if let Some((ix, id)) = sprung {
+            self.gehe_zu(c, crate::einstieg::Action::Focus(ix, id));
         }
     }
 }

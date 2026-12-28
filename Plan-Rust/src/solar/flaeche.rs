@@ -245,7 +245,13 @@ pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung], hoeher: &[&Dach])
     let (Some(teil), Some(erste)) = (teil, gruppe.first()) else {
         return Err(format!("{} hat keine Dachfläche {}.", d.name, d.teilname((a.teil, a.kante))));
     };
-    let neigung = teil.neigung;
+    if teil.gebogen() {
+        return Err(format!(
+            "{} ist ein Tonnendach. Ebene Module liegen auf der gebogenen Fläche nicht auf. Eine andere Dachfläche oder Dachform wählen.",
+            d.name
+        ));
+    }
+    let neigung = teil.neigung_von(a.kante);
     let (ecke, u, m) = teil.innen_normale(a.kante);
     let (kreuz, flach) = match a.aufstellung {
         Aufstellung::Dachparallel {} if neigung > FLACH_BIS => {
@@ -372,7 +378,7 @@ fn raender(d: &Dach, alle: &[Flaeche], gruppe: &[&Flaeche], flach: bool, mut mel
 fn randname(d: &Dach, l: &[crate::baukoerper::dach::Linie], p: Pt, flach: bool) -> String {
     let art = l.iter().filter(|x| punkt_strecke(p, x.a, x.b) < 1e-4).map(|x| x.art).next();
     match art {
-        Some(a @ (Linienart::Grat | Linienart::Kehle | Linienart::Versatz)) => a.titel(),
+        Some(a @ (Linienart::Grat | Linienart::Kehle | Linienart::Versatz | Linienart::Knick)) => a.titel(),
         _ if d.attika.is_some() => "Attika",
         _ if flach => "Dachrand",
         Some(a) => a.titel(),

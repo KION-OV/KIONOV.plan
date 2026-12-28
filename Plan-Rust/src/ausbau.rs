@@ -24,11 +24,14 @@ pub(crate) mod ansicht;
 pub(crate) mod auftrag;
 pub(crate) mod bereich;
 pub(crate) mod dialog;
+mod fachauftrag;
+pub(crate) mod felder;
 pub(crate) mod geometrie;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use auftrag::Auftrag;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 
 type R<T> = Result<T, String>;
 
@@ -39,14 +42,21 @@ pub enum Art {
     Boden,
     Wand,
     Decke,
+    /// BIM-41: Sockelleiste entlang der Raumwände, Türen ausgespart.
+    Sockel,
 }
 impl Art {
-    pub const ALLE: [Self; 3] = [Self::Boden, Self::Wand, Self::Decke];
+    pub const ALLE: [Self; 4] = [Self::Boden, Self::Wand, Self::Decke, Self::Sockel];
+    /// Bauteile entlang der Wände statt in der Fläche.
+    pub fn an_wand(self) -> bool {
+        matches!(self, Self::Wand | Self::Sockel)
+    }
     pub fn label(self) -> &'static str {
         match self {
             Self::Boden => "Fußbodenaufbau",
             Self::Wand => "Wandbekleidung",
             Self::Decke => "Deckenbekleidung",
+            Self::Sockel => "Sockelleiste",
         }
     }
     /// Reihenfolge der Schichten im Typ.
@@ -55,6 +65,7 @@ impl Art {
             Self::Boden => "von der Rohdecke nach oben",
             Self::Wand => "von der Wandfläche in den Raum",
             Self::Decke => "von der Rohdecke nach unten",
+            Self::Sockel => "von der Wand in den Raum",
         }
     }
 }
@@ -137,6 +148,10 @@ impl Typ {
     pub fn dicke(&self) -> f64 {
         self.schichten.iter().map(|s| s.dicke).sum()
     }
+    /// BIM-41: Aufbauten mit Hohlraum lassen sich auf eine Höhe einstellen.
+    pub fn einstellbar(&self) -> bool {
+        self.schichten.iter().any(|s| s.stoff.hohl())
+    }
     pub fn titel(&self) -> String {
         format!("{} · {} · {:.0} mm", self.id, self.name, self.dicke() * 1000.)
     }
@@ -169,6 +184,9 @@ impl Typ {
             if s.name.trim().is_empty() || s.name.chars().count() > 48 {
                 return Err(format!("{}: Schichtname mit 1 bis 48 Zeichen angeben.", self.id));
             }
+        }
+        if self.art == Art::Sockel && self.schichten.iter().any(|s| s.stoff.hohl()) {
+            return Err(format!("{}: Eine Sockelleiste hat keinen Hohlraum.", self.id));
         }
         if self.art != Art::Decke && self.schichten.last().is_some_and(|s| s.stoff.hohl()) {
             return Err(format!("{}: Die raumseitige Schicht darf kein Hohlraum sein.", self.id));
@@ -236,12 +254,43 @@ pub fn typen() -> &'static [Typ] {
                 s(Daemmung, "Mineralwolle-Auflage", 40.),
                 s(Platte, "Gipskarton-Lochplatte", 12.5),
             ]),
+            // BIM-41: Doppel- und Hohlboden, Wandfliesen, Rasterdecke und Sockel.
+            // Beispielaufbauten ohne Herstellerbezug.
+            t("FB-05", "Doppelboden mit Platten 600 × 600", Art::Boden, vec![
+                s(Hohlraum, "Installationsraum mit Stützen", 107.),
+                s(Platte, "Doppelbodenplatte Calciumsulfat", 36.),
+                s(Belag, "Teppichfliesen", 7.),
+            ]),
+            t("FB-06", "Hohlboden mit Fließestrich", Art::Boden, vec![
+                s(Hohlraum, "Installationsraum mit Stützfüßen", 100.),
+                s(Platte, "Gipsfaser-Schalungsplatte", 18.),
+                s(Estrich, "Calciumsulfat-Fließestrich", 35.),
+                s(Belag, "Teppichbelag", 7.),
+            ]),
+            t("WB-04", "Wandfliesen im Dünnbett", Art::Wand, vec![s(Belag, "Steinzeugfliese im Dünnbett", 12.)]),
+            t("DB-04", "Rasterdecke mit Feldern 625 × 625", Art::Decke, vec![
+                s(Hohlraum, "Abhängung mit Tragschienen", 200.),
+                s(Platte, "Mineralfaserplatte", 15.),
+            ]),
+            t("SL-01", "Sockelleiste Holz", Art::Sockel, vec![s(Belag, "Eichenleiste", 15.)]),
+            t("SL-02", "Fliesensockel", Art::Sockel, vec![s(Belag, "Steinzeugsockel im Dünnbett", 12.)]),
         ]
     })
 }
 
 pub fn typ(id: &str) -> Option<&'static Typ> {
     typen().iter().find(|t| t.id == id)
+}
+
+/// BIM-41: Höhe und Feldmaß, mit denen ein Typ angelegt wird.
+pub fn vorgabe(typ: &str) -> (Option<f64>, Option<[f64; 2]>) {
+    match typ {
+        "FB-05" => (None, Some([0.6, 0.6])),
+        "DB-04" => (None, Some([0.625, 0.625])),
+        "WB-04" => (Some(2.), None),
+        "SL-01" | "SL-02" => (Some(0.06), None),
+        _ => (None, None),
+    }
 }
 
 pub fn typen_fuer(art: Art) -> impl Iterator<Item = &'static Typ> {
@@ -256,6 +305,15 @@ pub enum Ort {
     Bereich { kontur: Vec<Pt> },
 }
 
+/// BIM-41: Revisionsöffnung mit Deckel in einem Hohl- oder Doppelboden oder
+/// einer abgehängten Decke. Bei einem Feldraster gilt das Feld am Punkt.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Revision {
+    pub punkt: Pt,
+    pub mass: [f64; 2],
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ausbau {
@@ -265,9 +323,20 @@ pub struct Ausbau {
     /// Bauteil nicht still.
     pub typ: Typ,
     pub ort: Ort,
-    /// Nur Wandbekleidung: diese Wände. Leer bedeutet alle Raumwände.
+    /// Nur Wandbekleidung und Sockel: diese Wände. Leer bedeutet alle Raumwände.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waende: Vec<u32>,
+    /// BIM-41: Boden: Aufbauhöhe ab OK Rohdecke. Decke: Unterkante über OK FFB
+    /// des Geschosses. Wand: Höhe über dem Fertigfußboden. Sockel: Höhe der
+    /// Leiste. Ohne Angabe gelten die Dicke des Typs und die volle Wandhöhe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hoehe: Option<f64>,
+    /// BIM-41: Feldmaß von Rasterdecke oder Doppelboden, das erste Maß entlang
+    /// der längsten Raumkante.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feld: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revision: Vec<Revision>,
 }
 impl Ausbau {
     pub fn art(&self) -> Art {
@@ -281,12 +350,45 @@ impl Ausbau {
         self.typ.pruefe()?;
         if let Ort::Bereich { kontur } = &self.ort {
             crate::platte::pruefe(kontur)?;
-            if self.art() == Art::Wand {
-                return Err("Eine Wandbekleidung gehört zu einem Raum.".into());
+            if self.art().an_wand() {
+                return Err(format!("Eine {} gehört zu einem Raum.", self.art().label()));
             }
         }
-        if !self.waende.is_empty() && self.art() != Art::Wand {
-            return Err("Wände lassen sich nur bei einer Wandbekleidung wählen.".into());
+        if !self.waende.is_empty() && !self.art().an_wand() {
+            return Err("Wände lassen sich nur bei Wandbekleidung und Sockelleiste wählen.".into());
+        }
+        // BIM-41
+        let (name, von, bis) = match self.art() {
+            Art::Boden => ("Die Aufbauhöhe", 0.02, 1.6),
+            Art::Decke => ("Die Unterkante der Decke", 1.5, 20.),
+            Art::Wand => ("Die Höhe der Bekleidung", 0.05, 20.),
+            Art::Sockel => ("Die Höhe der Sockelleiste", 0.02, 0.5),
+        };
+        if let Some(h) = self.hoehe {
+            if !h.is_finite() || !(von - 1e-9..=bis + 1e-9).contains(&h) {
+                return Err(format!("{name} liegt zwischen {} und {} m.", ansicht::komma(von, 2), ansicht::komma(bis, 2)));
+            }
+            if !self.art().an_wand() && !self.typ.einstellbar() {
+                return Err(format!("{} hat keinen Hohlraum und damit eine feste Höhe.", self.typ.id));
+            }
+        } else if self.art() == Art::Sockel {
+            return Err("Die Höhe der Sockelleiste fehlt.".into());
+        }
+        if self.feld.is_some() && self.art().an_wand() {
+            return Err("Felder gibt es nur bei Böden und Decken.".into());
+        }
+        if self.feld.is_some_and(|f| f.iter().any(|v| !v.is_finite() || !(0.2..=3.).contains(v))) {
+            return Err("Ein Feld ist zwischen 0,20 und 3,00 m lang und breit.".into());
+        }
+        if !self.revision.is_empty() && (self.art().an_wand() || !self.typ.einstellbar()) {
+            return Err("Eine Revisionsöffnung braucht einen Hohlraum in Boden oder Decke.".into());
+        }
+        if self.revision.len() > 64
+            || self.revision.iter().any(|r| {
+                !r.punkt.x.is_finite() || !r.punkt.y.is_finite() || r.mass.iter().any(|v| !v.is_finite() || !(0.1..=2.).contains(v))
+            })
+        {
+            return Err("Höchstens 64 Revisionsöffnungen mit 0,10 bis 2,00 m Kantenlänge möglich.".into());
         }
         Ok(())
     }
@@ -331,6 +433,8 @@ pub(crate) struct Werkzeug {
     pub punkt: Option<Pt>,
     /// Freier Bereich in Arbeit: Typ des neuen Bauteils.
     pub bereich: Option<String>,
+    /// BIM-41: Höhe in Eingabe, gilt für das Bauteil mit dieser Nummer.
+    pub hoehe: Option<(u32, f64)>,
     /// Ecken des freien Bereichs. Gleiche Eingabe wie das Deckenwerkzeug.
     pub zeichnen: crate::platte::decke::werkzeug::Werkzeug,
 }

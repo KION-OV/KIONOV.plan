@@ -17,7 +17,7 @@ const REGEL: (&str, &str) = (
 
 /// Fläche eines Raums mit den Angaben, die in die Rechnung gehen.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Teilaufbau {
+pub(crate) struct Teilaufbau {
     /// Name im Rechenstand, etwa `phi_<kurz>`.
     pub kurz: String,
     pub key: String,
@@ -75,6 +75,7 @@ pub(super) fn teilname(h: &Raumhuelle, t: &Teil) -> String {
         Nach::Erdreich => "erdreich",
         Nach::Untergeschoss => "untergeschoss",
         Nach::Dachraum => "dachraum",
+        Nach::Nachbarhaus => "nachbarhaus", // BIM-40
         Nach::Zone(i) => h.zonen[i].key.as_str(),
     };
     format!("b{}", &pruefsumme(&(&t.key, nach, t.art.name()))[..12])
@@ -254,14 +255,17 @@ fn gegenwert<'a>(
         let k = h.raeume.get(key)?.temperatur.as_ref()?;
         return Some((Groesse::Raumtemperatur, k, raumobjekt(key)));
     }
-    let rand = h.bauteile.get(&t.key).and_then(|e| e.rand.as_ref());
+    // BIM-40: Grenzt nur ein Teil der Wand an ein Nachbarhaus, gilt die eigene
+    // Temperatur der Gegenseite nur für diesen Teil.
+    let geteilt = t.nach != Nach::Nachbarhaus && m.teile(&t.key).any(|x| x.nach == Nach::Nachbarhaus);
+    let rand = h.bauteile.get(&t.key).and_then(|e| e.rand.as_ref()).filter(|_| !geteilt);
     if let Some(k) = rand {
         return Some((Groesse::Randtemperatur, k, t.objekt.clone()));
     }
     let g = match t.nach {
         Nach::Aussen => Groesse::Aussentemperatur,
         Nach::Erdreich => Groesse::Erdreichtemperatur,
-        Nach::Untergeschoss | Nach::Dachraum | Nach::Zone(_) => return None,
+        Nach::Untergeschoss | Nach::Dachraum | Nach::Nachbarhaus | Nach::Zone(_) => return None,
     };
     let k = h.projekt.get(&g)?;
     Some((g, k, format!("Heizlast/{}", g.name())))
@@ -284,6 +288,7 @@ fn teil(
         Nach::Erdreich => "unter dem Boden".to_string(),
         Nach::Untergeschoss => "Erdreich oder Außenluft".to_string(),
         Nach::Dachraum => "Dachraum".to_string(),
+        Nach::Nachbarhaus => "beheiztes Nachbarhaus".to_string(), // BIM-40
         Nach::Zone(i) => m.zonen[i].name.clone(),
     };
     if matches!(t.nach, Nach::Zone(_)) && e.is_some_and(|e| e.rand.is_some()) {
@@ -305,6 +310,7 @@ fn teil(
                 format!("{name} · Temperatur der Gegenseite fehlt, Erdreich oder Außenluft")
             }
             Nach::Dachraum => format!("{name} · Temperatur im Dachraum fehlt"),
+            Nach::Nachbarhaus => format!("{name} · Temperatur im Nachbarhaus fehlt, als eigene Temperatur der Gegenseite eingeben"),
             Nach::Zone(_) => format!("{} von {gegenseite} fehlt", Groesse::Raumtemperatur.name()),
         });
     }

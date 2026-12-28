@@ -42,13 +42,13 @@ impl Stand {
         Self { doc: raum(), o: Oeffnungen::default() }
     }
     fn tu(&mut self, a: Auftrag) -> u32 {
-        let (d, o, id, _) = a.anwenden(&self.doc, &self.o, true).unwrap();
+        let (d, o, id, _) = a.anwenden(&self.doc, &self.book(), true).unwrap();
         self.doc = d;
         self.o = o;
         id.unwrap_or(0)
     }
     fn fehler(&self, a: Auftrag) -> String {
-        a.anwenden(&self.doc, &self.o, true).unwrap_err()
+        a.anwenden(&self.doc, &self.book(), true).unwrap_err()
     }
     fn item(&self, id: u32) -> &Item {
         self.doc.items.iter().find(|i| i.id == id).unwrap()
@@ -682,4 +682,35 @@ fn wandform_schraege_laibung_und_geneigter_wandkopf() {
     // Ohne Wandform bleibt die Wandhöhe der Zeichnung maßgebend.
     let w3 = p.doc.items[2].clone();
     assert_eq!(wandform::wandkopf(&p.doc, &p.book, &item, &w3), w3.height);
+}
+
+/// Jedes Geschoss zählt seine Nummern für sich weiter. Die Ausstattung muss
+/// trotzdem bei der neuen Öffnung bleiben und darf keine fremde ersetzen.
+#[test]
+fn ausstattung_bleibt_ueber_geschosse_bei_ihrer_oeffnung() {
+    let mut p = Plan::new(&Context::default());
+    p.replace(raum(), "Raum");
+    p.create_building(Some(true)).unwrap();
+    let setze = |p: &mut Plan, ebene: usize, mitte: f64, bauart: &str| {
+        assert!(p.switch_floor(ebene));
+        let wand = p.doc.items.iter().find(|w| w.kind == Kind::Wall && w.a == Pt::new(0., 0.)).unwrap().id;
+        let vorher: Vec<u32> = p.doc.items.iter().map(|i| i.id).collect();
+        voll(wand, mitte, bauart, None, None).ausfuehren(p).unwrap();
+        p.doc.items.iter().map(|i| i.id).find(|id| !vorher.contains(id)).unwrap()
+    };
+    // Abwechselnd, damit die im Geschoss nächste Nummer oben oder unten
+    // schon vergeben ist.
+    let mut gesetzt = Vec::new();
+    for (ebene, mitte, bauart) in
+        [(0, 1.5, "tuer_haus"), (1, 1.5, "fenster_dk"), (0, 4.5, "fenster_2"), (1, 4.5, "tuer_innen")]
+    {
+        gesetzt.push((setze(&mut p, ebene, mitte, bauart), bauart));
+        assert_eq!(p.book.oeffnungen.0.len(), gesetzt.len());
+        for (id, bauart) in &gesetzt {
+            let a = p.book.oeffnungen.zu(*id).unwrap_or_else(|| panic!("{bauart} {id} ohne Ausstattung"));
+            assert_eq!(a.fluegel, vorlage(bauart).unwrap().ausstattung().fluegel, "{bauart} {id}");
+        }
+        p.book.oeffnungen.pruefe(&p.doc, &p.book).unwrap();
+    }
+    crate::modellkern::BuildingModel::new(&p.doc, &p.book).unwrap();
 }

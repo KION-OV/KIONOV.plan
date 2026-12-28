@@ -27,6 +27,8 @@ struct Source {
     loecher: Vec<(Pt, Pt)>,
     walls: Vec<(Option<Spec>, Option<Foot>)>,
     windows: Vec<Option<Spec>>,
+    /// BIM-32: Auskragende Balkone öffnen Dämmung und Putz am Deckenrand.
+    balkone: Vec<crate::balkon::Balkon>,
 }
 
 fn openings(doc: &Doc) -> impl Iterator<Item = &Item> {
@@ -69,6 +71,7 @@ impl Level {
                     .map(|(spec, foot)| (spec.as_ref(), *foot))
                     .eq(wall_specs.clone())
                 && s.windows.iter().map(Option::as_ref).eq(window_specs())
+                && s.balkone.iter().eq(book.balkone.auf(i))
         }) {
             return;
         }
@@ -79,6 +82,7 @@ impl Level {
                 .map(|(spec, foot)| (spec.cloned(), foot))
                 .collect(),
             windows: window_specs().map(|spec| spec.cloned()).collect(),
+            balkone: book.balkone.auf(i).cloned().collect(),
         });
         self.rim = crate::schichten::randkoerper(doc, book, plate, i == 0);
         self.feet = FootprintIndex::new(doc, book, plate);

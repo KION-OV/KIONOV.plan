@@ -61,14 +61,14 @@ pub fn parse(d: &Draft, s: &str) -> Result<Draft, String> {
                     .into_iter()
                     .find(|m| m.code() == key)
                     .ok_or("Unbekannter Baustoffschlüssel.")?;
-                next.spec.assign_material(m);
+                next.spec.kern_wechseln(m);
             }
             "concrete" => {
                 if d.spec.system.is_some() {
                     return Err("Für diesen Wandtyp den Baustoffschlüssel material angeben.".into());
                 }
                 next.spec
-                    .assign_material(if v.as_bool().ok_or("Ungültiger Baustoff.")? {
+                    .kern_wechseln(if v.as_bool().ok_or("Ungültiger Baustoff.")? {
                         material::System::Reinforced
                     } else {
                         material::System::Masonry

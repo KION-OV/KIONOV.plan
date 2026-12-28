@@ -293,6 +293,8 @@ fn analyse(target: Target, steps: Vec<Step>) -> Result<ResultWall, String> {
                 if spec.partition() { continue; }
                 spec.core = 115.;
                 spec.inside = 15.;
+                // Der Auftrag „Innenwand“ meint ohne weitere Angabe Mauerwerk.
+                spec.kern_wechseln(crate::detail::material::System::Masonry);
                 spec.set_partition(true);
                 item.thick = spec.total() as f64 / 1000.;
                 store = true;

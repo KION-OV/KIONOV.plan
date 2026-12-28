@@ -194,9 +194,19 @@ impl Plan {
             || self.flachdach.open // BIM-25
             || self.solar.open // BIM-22
             || self.dacheinbau.open // BIM-24
+            || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
+            || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
+            || self.raumtypen.open // BIM-35
+            || self.hausgruppe.open // BIM-40
+            || self.halle.open // BIM-42
+            || self.balkone.open // BIM-32
+            || self.aussenleitungen.open // LAND-10
+            || self.keller.open // BIM-37
+            || self.schornstein.open // BIM-37
             || self.costs.open
+            || self.richtpreise.open // KOS-01
             || self.site.open
             || self.grading.open
             || self.survey_frame.open
@@ -579,6 +589,8 @@ impl Plan {
             self.ng.open = false;
         }
         self.poll(c);
+        self.mitrechnung_takt(c); // LIVE-01
+        self.entscheidungen_takt(Some(c)); // LIVE-04
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -683,11 +695,21 @@ impl Plan {
         self.flachdach_ui(c); // BIM-25
         self.solar_ui(c); // BIM-22
         self.dacheinbau_ui(c); // BIM-24
+        self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
+        self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
+        self.raumtypen_ui(c); // BIM-35
+        self.hausgruppe_ui(c); // BIM-40
+        self.halle_ui(c); // BIM-42
+        self.balkone_ui(c); // BIM-32
+        self.aussenleitungen_ui(c); // LAND-10
+        crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
+        crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
         if self.costs.open {
             self.costs_ui(c)
         }
+        self.richtpreise_ui(c); // KOS-01
         if self.journal.open {
             self.journal_ui(c)
         } else if self.impact.open {
@@ -804,6 +826,7 @@ impl Plan {
             self.achsen_fenster(c); // BIM-33
             self.ausbau_fenster(c); // BIM-17
             self.fassade_fenster(c); // BIM-15
+            self.glaswand_fenster(c); // BIM-39
             self.giebel_fenster(c); // BIM-13
             self.luft_fenster(c); // LUE-03
             self.trinkwasser_fenster(c); // SAN-01
@@ -815,7 +838,9 @@ impl Plan {
             // BIM-11
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
+            self.einheiten_fenster(c); // BIM-34
         }
+        self.kennzahlen_fenster(c); // LIVE-01
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
                 // UX-06: Über einem geöffneten Bereich, Dialog oder Fenster wird

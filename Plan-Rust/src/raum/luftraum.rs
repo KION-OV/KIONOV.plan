@@ -171,6 +171,26 @@ mod tests {
         assert!(flaeche(&eck.decks[1]) < flaeche(&offen.decks[1]) - 0.5);
     }
 
+    /// BIM-24: Lichtkuppel, Ausstieg und Lüfter öffnen die Dachplatte. Die
+    /// Laibung ist rundum geschlossen, die Handrechnung steht bei den
+    /// Dacheinbauten.
+    #[test]
+    fn dacheinbauten_oeffnen_die_dachplatte_im_3d_bild() {
+        use crate::dacheinbau::tests::platte::{drei, flach_auf_platte};
+        let mut p = flach_auf_platte();
+        let bild = |p: &crate::app::Plan| {
+            building_scene_with_book(&p.doc, p.book.house.as_ref().unwrap(), None, 0., true, &p.book)
+        };
+        let zu = bild(&p);
+        p.dacheinbau_setzen(&drei()).unwrap();
+        let offen = bild(&p);
+        let (zu, dach) = (zu.decks.last().unwrap(), offen.decks.last().unwrap());
+        assert!((flaeche(zu) - 88.).abs() < 1e-3 && zu.luft.is_empty());
+        assert!((flaeche(zu) - flaeche(dach) - 2.310_96).abs() < 1e-3);
+        assert_eq!(dach.luft.iter().map(|l| l.0.len()).collect::<Vec<_>>(), [4, 4, 24]);
+        assert!(offen.decks[0].luft.is_empty(), "der Boden bleibt");
+    }
+
     /// Mehrere Geschosse: Jede Platte über dem Boden des Luftraums ist offen,
     /// mit und ohne Deckel, auch in der Explosionsansicht.
     #[test]

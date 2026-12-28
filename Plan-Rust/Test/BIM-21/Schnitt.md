@@ -133,10 +133,12 @@ Gesamtlauf `cargo test --workspace --locked --offline --release --no-fail-fast` 
 
 Stand nach dem zweiten Durchgang. Erledigt sind Randbeton bis OK FFB (BIM-04), Dachrand, Abbruchkante und Detailverweise der Arbeitsansicht.
 
+**Randbeton unter dem Wandfuß, nachgesehen am 28. Dezember.** Der Punkt ist im Modell erledigt. Der Randbeton endet an der Oberkante der Rohdecke, darüber steht der Wandfuß im Baustoff des Wandkerns. Das prüfen `schnittbild::randfuss` für Modell, Mengen, Arbeitsansicht und Druck sowie `raum::randfuss` für 3D, beschrieben im [Bericht BIM-04](../BIM-04/Deckenrand.md). Geändert wurde hier nichts. Im IFC fehlen Randbeton, Wandfuß, Randdämmung und Randputz noch: Die Geschossplatte endet dort an der Wandachse, die Wand beginnt an OK FFB.
+
 1. **Holzbalkendecke.** BIM-04 baut sie gerade auf Grundlage der Schichtzellen. Der Holzfall dieses Pakets prüft weiter eine Holzrahmenwand mit Stahlbetondecke.
 2. **Fensterprofile und Fensterbank** (BIM-14). BIM-14 hat sie in 4611919 und 28d7582 nachgezogen. Hier ist das nicht erneut geprüft.
 3. **Hausdachplatte unter einem BIM-13-Dach.** Unter einem geneigten Dach gilt die Dachplatte als oberste Geschossdecke, das Dach liegt seit dem 26. Dezember auf ihr auf. Für Flachdächer gibt es den Dachtyp „Warmdach auf Dachplatte“ ohne eigenen Beton. Bestehende Flachdächer mit „Beton, Warmdach“ über einer Dachplatte zeigen den Beton weiter doppelt, bis der Typ getauscht wird.
-4. **Traufe.** Auflagerhöhe und Attika sind am 26. Dezember in [BIM-13](../BIM-13/Dach.md#wandanschluss-auflager-und-attika) ergänzt. Offen bleiben Fußpfette, Dämmanschluss an die Sparrendämmung, Traufbrett und Rinne.
+4. **Traufe.** Auflagerhöhe und Attika sind am 26. Dezember in [BIM-13](../BIM-13/Dach.md#wandanschluss-auflager-und-attika) ergänzt. Rinne, [Fußpfette und Traufbrett](../BIM-13/Dach.md#fußpfette-und-traufbrett) sind am 28. Dezember dazugekommen und erscheinen im Schnitt. Offen bleibt der Dämmanschluss an die Sparrendämmung.
 5. **Dachdicke.** Korrigiert am 26. Dezember: Der Hinweis, die Schichten seien bei 35° rund 18 % zu dünn, war falsch. Der Dachkörper rechnet die Dachtypdicke senkrecht zur Fläche. Das prüft jetzt ein Test (415 mm senkrecht, 507 mm lotrecht).
 6. **Sparren und Dämmung in einer Schicht.** „Sparren mit Mineralwolle“ ist als Dämmung gezeichnet. Quer geschnittene Sparren wären eigene Holzquerschnitte. Es fehlt eine Regel zum Sparrenabstand.
 7. **Giebelwände unter dem First.** Erledigt am 26. Dezember. Das Dach führt die Außenwände selbst über First, Grat und Kehle bis an seine Unterseite, im Schnitt mit allen Schichten.

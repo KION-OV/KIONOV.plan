@@ -225,8 +225,12 @@ pub(crate) fn raum(doc: &Doc, punkt: Pt) -> Option<Raum> {
 
 /// Aussparung für Türen: durch die ganze Wand und das Band beidseits.
 fn tueren(doc: &Doc) -> Flaeche {
+    durchgaenge(doc, 1.6, |i| i.kind == Kind::Door)
+}
+/// Aussparung für die gewählten Öffnungen, `tief` Meter vor jeder Wandfläche.
+fn durchgaenge(doc: &Doc, tief: f64, nimm: impl Fn(&Item) -> bool) -> Flaeche {
     let mut out = Vec::new();
-    for t in doc.items.iter().filter(|i| i.kind == Kind::Door) {
+    for t in doc.items.iter().filter(|i| i.kind.is_opening() && nimm(i)) {
         let l = t.a.dist(t.b);
         let host = if t.host != 0 { Some(t.host) } else { wand_an(doc, t.a, t.b) };
         let Some(w) = host.and_then(|id| doc.items.iter().find(|w| w.id == id && w.kind == Kind::Wall)) else {
@@ -236,7 +240,7 @@ fn tueren(doc: &Doc) -> Flaeche {
             continue;
         }
         let u = (t.b - t.a) * l.recip();
-        let n = Pt::new(-u.y, u.x) * (w.thick * 0.5 + 1.6);
+        let n = Pt::new(-u.y, u.x) * (w.thick * 0.5 + tief);
         out.push(vec![ring(&[t.a - n, t.b - n, t.b + n, t.a + n])]);
     }
     out
@@ -423,6 +427,12 @@ pub(crate) struct Lage {
     pub laibungen: Vec<Laibung>,
     /// Hinweis zur Bearbeitung, etwa übernommener Wandputz.
     pub hinweis: String,
+    /// BIM-41: Tiefe der Bekleidung je Raumkante, damit der Sockel davor steht.
+    pub tiefen: Vec<(Pt, Pt, f64)>,
+    /// BIM-41: Sockelleiste: Länge der gewählten Wände ohne Abzug.
+    pub umfang: f64,
+    pub felder: Option<super::felder::Felder>,
+    pub luken: Vec<super::felder::Luke>,
 }
 
 impl Lage {
@@ -463,8 +473,8 @@ pub(crate) fn auswerten(d: &Doc, alle: &Innenausbau, ix: usize, h: Hoehen, rb: &
     let ohne = tueren(d);
     let mut out = Vec::new();
     let mut baender: Flaeche = Vec::new();
-    for a in alle.auf_ebene(ix).filter(|a| a.art() == Art::Wand) {
-        let r = wand(d, a, h, &ohne, rb);
+    for a in alle.auf_ebene(ix).filter(|a| a.art() == Art::Wand && a.hoehe.is_none()) {
+        let r = wand(d, a, h, [h.rohdecke, h.decke], &ohne, rb);
         if let Ok(l) = &r {
             baender.extend(l.umriss.iter().cloned());
         }
@@ -472,9 +482,33 @@ pub(crate) fn auswerten(d: &Doc, alle: &Innenausbau, ix: usize, h: Hoehen, rb: &
     }
     let baender = vereinigen(&baender, &vec![]);
     let mut waende = None;
-    for a in alle.auf_ebene(ix).filter(|a| a.art() != Art::Wand) {
+    for a in alle.auf_ebene(ix).filter(|a| !a.art().an_wand()) {
         let w = waende.get_or_insert_with(|| wandflaechen(d));
         out.push((a.id, flaechig(d, a, h, &baender, w)));
+    }
+    // BIM-41: Bekleidung mit eigener Höhe und Sockel stehen auf dem fertigen
+    // Fußboden und enden spätestens an der fertigen Decke.
+    for art in [Art::Wand, Art::Sockel] {
+        for a in alle.auf_ebene(ix).filter(|a| a.art() == art) {
+            let (Some(hoch), Ort::Raum { punkt }) = (a.hoehe, &a.ort) else { continue };
+            let rh = raumhoehe(&out, h, *punkt);
+            let z = [rh.okff, (rh.okff + hoch).min(rh.ukfd)];
+            let r = if z[1] - z[0] <= EPS {
+                Err("Zwischen Fußboden und Decke bleibt keine Höhe.".into())
+            } else if art == Art::Wand {
+                let ohne = durchgaenge(d, a.typ.dicke() + 0.01, |i| i.kind == Kind::Door && h.ffb + i.sill + i.height >= z[1] - EPS);
+                wand(d, a, h, z, &ohne, rb).map(|mut l| {
+                    if rh.okff + hoch > rh.ukfd + EPS {
+                        let t = format!("Endet an der Decke bei {} m Höhe.", super::ansicht::komma(z[1] - z[0], 3));
+                        l.hinweis = if l.hinweis.is_empty() { t } else { format!("{} {t}", l.hinweis) };
+                    }
+                    l
+                })
+            } else {
+                sockel(d, a, h, z, &out)
+            };
+            out.push((a.id, r));
+        }
     }
     out.sort_by_key(|(id, _)| *id);
     out
@@ -501,7 +535,95 @@ fn auf_kante(o: &Item, k: &Kante) -> Option<(f64, f64)> {
     (-1e-3..=l + 1e-3).contains(&m).then_some((t0.max(0.), t1.min(l)))
 }
 
-fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> {
+/// BIM-41: Sockelleiste vor Wand oder Bekleidung. Türen und bodentiefe Fenster
+/// unterbrechen sie auf ihrer Öffnungsbreite.
+fn sockel(d: &Doc, a: &Ausbau, h: Hoehen, z: [f64; 2], lagen: &[(u32, R<Lage>)]) -> R<Lage> {
+    let Ort::Raum { punkt } = &a.ort else {
+        return Err("Eine Sockelleiste gehört zu einem Raum.".into());
+    };
+    let r = raum(d, *punkt).ok_or(VERWAIST)?;
+    if let Some(w) = a.waende.iter().find(|w| !r.kanten.iter().any(|k| k.wand == Some(**w))) {
+        return Err(format!("Wand {w} begrenzt den Raum nicht. Zuordnung prüfen."));
+    }
+    let gewaehlt = |k: &Kante| k.wand.is_some_and(|w| a.waende.is_empty() || a.waende.contains(&w));
+    let vor: Vec<f64> = r
+        .kanten
+        .iter()
+        .map(|k| {
+            lagen
+                .iter()
+                .filter_map(|(_, l)| l.as_ref().ok())
+                .flat_map(|l| &l.tiefen)
+                .filter(|(p, q, _)| p.dist(k.a) < 1e-6 && q.dist(k.b) < 1e-6)
+                .map(|t| t.2)
+                .fold(0., f64::max)
+        })
+        .collect();
+    let dicke = a.typ.dicke();
+    let tief = vor.iter().copied().fold(0., f64::max) + dicke + 0.01;
+    let ohne = durchgaenge(d, tief, |i| h.ffb + i.sill < z[1] - EPS && h.ffb + i.sill + i.height > z[0] + EPS);
+    let mut innen = band(&r, &vor, &vec![]);
+    let alle = innen.clone();
+    let mut teile = Vec::new();
+    let mut summe = 0.;
+    for (i, s) in a.typ.schichten.iter().enumerate() {
+        summe += s.dicke;
+        let tiefen: Vec<f64> = r.kanten.iter().zip(&vor).map(|(k, v)| if gewaehlt(k) { v + summe } else { *v }).collect();
+        let aussen = band(&r, &tiefen, &vec![]);
+        let flaeche = abziehen(&abziehen(&aussen, &innen), &ohne);
+        innen = aussen;
+        teile.push(Teil {
+            schicht: i,
+            stoff: s.stoff,
+            name: s.name.clone(),
+            dicke: s.dicke,
+            flaeche,
+            unten: z[0],
+            oben: z[1],
+            ansicht: 0.,
+        });
+    }
+    let umriss = abziehen(&abziehen(&innen, &alle), &ohne);
+    if inhalt(&umriss) <= 1e-6 {
+        return Err("Der Raum hat keine passende Wand für die Sockelleiste.".into());
+    }
+    let (mut laenge, mut umfang) = (0., 0.);
+    let ganz = abziehen(&innen, &alle);
+    for (k, v) in r.kanten.iter().zip(&vor).filter(|(k, _)| gewaehlt(k)) {
+        // Länge an der Rückseite der Leiste.
+        let (p, q) = (k.a + k.innen * (v + 1e-4), k.b + k.innen * (v + 1e-4));
+        let summe = |f: &Flaeche| strecken(f, p, q).iter().map(|(l, r)| r - l).sum::<f64>();
+        laenge += summe(&umriss);
+        umfang += summe(&ganz);
+    }
+    for t in &mut teile {
+        t.ansicht = laenge * (z[1] - z[0]);
+    }
+    Ok(Lage {
+        id: a.id,
+        art: Art::Sockel,
+        teile,
+        umriss,
+        hoehen: h,
+        laenge,
+        fenster: 0.,
+        aussparungen: vec![],
+        laibungen: vec![],
+        hinweis: String::new(),
+        tiefen: vec![],
+        umfang,
+        felder: None,
+        luken: vec![],
+    })
+}
+
+/// Wandbekleidung zwischen den Höhen `z`. Türen, die darunter enden, zählen wie
+/// Fenster als Ausschnitt, höhere stehen in `ohne`.
+fn wand(d: &Doc, a: &Ausbau, ganz: Hoehen, z: [f64; 2], ohne: &Flaeche, rb: &Rohbau) -> R<Lage> {
+    let h = Hoehen { rohdecke: z[0], decke: z[1], ..ganz };
+    let teilhoch = a.hoehe.is_some();
+    let ausschnitt =
+        |o: &Item| o.kind == Kind::Window || (teilhoch && o.kind == Kind::Door && h.ffb + o.sill + o.height < h.decke - EPS);
     let Ort::Raum { punkt } = &a.ort else {
         return Err("Eine Wandbekleidung gehört zu einem Raum.".into());
     };
@@ -540,7 +662,7 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> 
             let mitte = (k.a + k.b) * 0.5 + k.innen * 0.001;
             let streifen = strecken(&aussen, mitte - (k.b - k.a) * 0.5, mitte + (k.b - k.a) * 0.5);
             laenge += streifen.iter().map(|(l, r)| r - l).sum::<f64>();
-            fenster += fensterflaeche(d, k, h, seiten[j]);
+            fenster += fensterflaeche(d, k, h, seiten[j], &ausschnitt);
         }
         innen = aussen;
         teile.push(Teil {
@@ -572,10 +694,10 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> 
             let mitte = (k.a + k.b) * 0.5 + k.innen * 0.001;
             let streifen = strecken(&innen, mitte - (k.b - k.a) * 0.5, mitte + (k.b - k.a) * 0.5);
             laenge += streifen.iter().map(|(l, r)| r - l).sum::<f64>();
-            fenster += fensterflaeche(d, k, h, seiten[j]);
+            fenster += fensterflaeche(d, k, h, seiten[j], &ausschnitt);
         }
         let Some((wid, sj)) = seiten[j] else { continue };
-        for o in d.items.iter().filter(|o| o.kind == Kind::Window) {
+        for o in d.items.iter().filter(|o| ausschnitt(o)) {
             let host = if o.host != 0 { Some(o.host) } else { wand_an(d, o.a, o.b) };
             if host != Some(wid) {
                 continue;
@@ -588,7 +710,9 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> 
             if tiefen[j] > EPS {
                 aussparungen.push(Koerper { flaeche: an_kante(k, t0, t1, -1e-3, tiefen[j] + 1e-3), unten: z0, oben: z1 });
             }
-            let Some(s) = abschluss else { continue };
+            let Some(s) = abschluss.filter(|_| o.kind == Kind::Window) else { continue };
+            // BIM-41: Endet die Bekleidung unter dem Sturz, bleibt er frei.
+            let sturz = h.ffb + o.sill + o.height <= h.decke + EPS;
             let rl = rb.fenster.get(&o.id).copied().unwrap_or_default();
             let (tf, p) = (rl.tiefe[sj], rl.putz[sj]);
             if tf <= EPS {
@@ -598,7 +722,12 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> 
             let (b0, b1) = (t0 + p, t1 - p);
             let mut koerper = Vec::new();
             let mut flaeche = 0.;
-            if !nur_bruestung {
+            if !nur_bruestung && !sturz {
+                for (x0, x1) in [(b0, b0 + s.dicke), (b1 - s.dicke, b1)] {
+                    koerper.push(Koerper { flaeche: an_kante(k, x0, x1, -tf, 0.), unten: z0, oben: z1 });
+                }
+                flaeche += tf * 2. * (z1 - z0);
+            } else if !nur_bruestung {
                 for (x0, x1) in [(b0, b0 + s.dicke), (b1 - s.dicke, b1)] {
                     koerper.push(Koerper { flaeche: an_kante(k, x0, x1, -tf, 0.), unten: z0, oben: z1 - p });
                 }
@@ -632,15 +761,31 @@ fn wand(d: &Doc, a: &Ausbau, h: Hoehen, ohne: &Flaeche, rb: &Rohbau) -> R<Lage> 
     } else {
         String::new()
     };
-    Ok(Lage { id: a.id, art: Art::Wand, teile, umriss: innen, hoehen: h, laenge, fenster, aussparungen, laibungen, hinweis })
+    let tiefen = r.kanten.iter().zip(&tiefen).map(|(k, t)| (k.a, k.b, *t)).collect();
+    Ok(Lage {
+        id: a.id,
+        art: Art::Wand,
+        teile,
+        umriss: innen,
+        hoehen: ganz,
+        laenge,
+        fenster,
+        aussparungen,
+        laibungen,
+        hinweis,
+        tiefen,
+        umfang: 0.,
+        felder: None,
+        luken: vec![],
+    })
 }
 
 /// Fensterfläche an einer Kante zwischen Rohdecke und Decke.
-fn fensterflaeche(d: &Doc, k: &Kante, h: Hoehen, seite: Option<(u32, usize)>) -> f64 {
+fn fensterflaeche(d: &Doc, k: &Kante, h: Hoehen, seite: Option<(u32, usize)>, nimm: &dyn Fn(&Item) -> bool) -> f64 {
     let Some((wid, _)) = seite else { return 0. };
     d.items
         .iter()
-        .filter(|o| o.kind == Kind::Window)
+        .filter(|o| nimm(o))
         .filter(|o| (if o.host != 0 { Some(o.host) } else { wand_an(d, o.a, o.b) }) == Some(wid))
         .filter_map(|o| auf_kante(o, k).map(|(t0, t1)| (o, t1 - t0)))
         .map(|(o, b)| {
@@ -648,6 +793,30 @@ fn fensterflaeche(d: &Doc, k: &Kante, h: Hoehen, seite: Option<(u32, usize)>) ->
             b * (oben - o.sill.max(h.rohdecke - h.ffb)).max(0.)
         })
         .sum()
+}
+
+/// BIM-41: Schichten mit angepasstem Hohlraum, wenn eine Höhe vorgegeben ist.
+fn schichten(a: &Ausbau, h: Hoehen) -> R<Vec<Schicht>> {
+    let mut out = a.typ.schichten.clone();
+    let Some(soll) = a.hoehe else { return Ok(out) };
+    let i = out.iter().position(|s| s.stoff.hohl()).ok_or("Der Aufbau hat keinen Hohlraum und damit eine feste Höhe.")?;
+    let rest = a.typ.dicke() - out[i].dicke;
+    let (lo, hi) = Stoff::Hohlraum.bereich();
+    let gesamt = if a.art() == Art::Boden { soll } else { h.decke - h.ffb - soll };
+    let hohl = gesamt - rest;
+    let m = |v: f64| super::ansicht::komma(v, 3);
+    if hohl < lo - 1e-9 {
+        return Err(if a.art() == Art::Boden {
+            format!("{} m Aufbauhöhe reichen nicht. {} braucht mindestens {} m.", m(soll), a.typ.id, m(rest + lo))
+        } else {
+            format!("Eine Unterkante auf {} m passt nicht unter die Rohdecke. Höchstens {} m möglich.", m(soll), m(h.decke - h.ffb - rest - lo))
+        });
+    }
+    if hohl > hi + 1e-9 {
+        return Err(format!("Der Hohlraum wäre {} m hoch. Höchstens {} m möglich.", m(hohl), m(hi)));
+    }
+    out[i].dicke = hohl;
+    Ok(out)
 }
 
 fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche) -> R<Lage> {
@@ -661,7 +830,7 @@ fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche)
     }
     let mut teile = Vec::new();
     let mut z = if a.art() == Art::Boden { h.rohdecke } else { h.decke };
-    for (i, s) in a.typ.schichten.iter().enumerate() {
+    for (i, s) in schichten(a, h)?.iter().enumerate() {
         let (unten, oben) = if a.art() == Art::Boden { (z, z + s.dicke) } else { (z - s.dicke, z) };
         z = if a.art() == Art::Boden { oben } else { unten };
         teile.push(Teil {
@@ -675,6 +844,7 @@ fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche)
             ansicht: 0.,
         });
     }
+    let (felder, luken, hinweis) = super::felder::auswerten(a, &umriss);
     Ok(Lage {
         id: a.id,
         art: a.art(),
@@ -685,7 +855,11 @@ fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche)
         fenster: 0.,
         aussparungen: vec![],
         laibungen: vec![],
-        hinweis: String::new(),
+        hinweis,
+        tiefen: vec![],
+        umfang: 0.,
+        felder,
+        luken,
     })
 }
 
@@ -705,7 +879,7 @@ pub(crate) fn pruefe_ebene(doc: &Doc, book: &Book, ix: usize, pflicht: &[u32]) -
             if p.art == q.art && inhalt(&schneiden(&p.umriss, &q.umriss)) > 1e-4 {
                 let n = |id| book.ausbau.get(id).map_or(String::new(), |a| a.name());
                 return Err(format!(
-                    "{} und {} überlagern sich. Je Raum und Bereich ist nur ein {} möglich.",
+                    "{} und {} überlagern sich. An derselben Stelle ist nur ein Bauteil der Art {} möglich.",
                     n(p.id),
                     n(q.id),
                     p.art.label()
@@ -714,6 +888,66 @@ pub(crate) fn pruefe_ebene(doc: &Doc, book: &Book, ix: usize, pflicht: &[u32]) -
         }
     }
     Ok(())
+}
+
+/// BIM-41: Jede Revisionsöffnung liegt vollständig im Bauteil und überdeckt
+/// keine andere.
+pub(crate) fn pruefe_revision(doc: &Doc, book: &Book, ix: usize, id: u32) -> R<()> {
+    let lagen = ebene(doc, book, ix);
+    let Some(l) = lagen.iter().find(|(i, _)| *i == id).and_then(|(_, r)| r.as_ref().ok()) else { return Ok(()) };
+    for (i, p) in l.luken.iter().enumerate() {
+        if !p.passt {
+            return Err(format!("Revisionsöffnung {} liegt nicht vollständig in der Fläche. Punkt weiter in den Raum legen oder kleiner wählen.", i + 1));
+        }
+        let q = aus_kontur(&p.ecken);
+        if let Some(j) = l.luken[..i].iter().position(|o| inhalt(&schneiden(&aus_kontur(&o.ecken), &q)) > 1e-6) {
+            return Err(format!("Die Revisionsöffnungen {} und {} überdecken sich.", j + 1, i + 1));
+        }
+    }
+    Ok(())
+}
+
+/// BIM-41: Höchster Fußboden beiderseits einer Tür über ihrer Unterkante.
+/// Ohne eigenen Aufbau 0 oder kleiner.
+pub(crate) fn boden_an(t: &Item, w: &Item, lagen: &[(u32, R<Lage>)], h: Hoehen) -> f64 {
+    if lagen.is_empty() {
+        return 0.;
+    }
+    let len = w.a.dist(w.b).max(1e-9);
+    let n = Pt::new(-(w.b.y - w.a.y), w.b.x - w.a.x) * ((w.thick * 0.5 + 0.2) / len);
+    let m = (t.a + t.b) * 0.5;
+    let boden = |p: Pt| raumhoehe(lagen, h, p).okff;
+    boden(m + n).max(boden(m - n)) - h.ffb - t.sill
+}
+
+/// BIM-41: Übergang an einer Tür des Raums.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Schwelle {
+    pub tuer: u32,
+    /// Fußboden dieses Raums gegenüber der anderen Seite. Positiv ist höher.
+    pub stufe: f64,
+    /// Lichte Durchgangshöhe über dem höheren der beiden Fußböden.
+    pub durchgang: f64,
+}
+/// Schwellen an allen Türen des Raums am Punkt. Ohne eigenen Aufbau auf der
+/// anderen Seite gilt dort OK FFB des Geschosses.
+pub(crate) fn schwellen(d: &Doc, book: &Book, lagen: &[(u32, R<Lage>)], h: Hoehen, punkt: Pt) -> Vec<Schwelle> {
+    let Some(r) = raum(d, punkt) else { return vec![] };
+    let mut out = Vec::new();
+    for t in d.items.iter().filter(|i| i.kind == Kind::Door) {
+        let Some(w) = d.items.iter().find(|w| w.id == t.host && w.kind == Kind::Wall) else { continue };
+        let Some(k) = r.kanten.iter().find(|k| k.wand == Some(w.id) && auf_kante(t, k).is_some()) else { continue };
+        let m = (t.a + t.b) * 0.5;
+        let weit = w.thick * 0.5 + 0.2;
+        let boden = |p: Pt| raumhoehe(lagen, h, p).okff;
+        let (hier, dort) = (boden(m + k.innen * weit), boden(m - k.innen * weit));
+        let oben = match book.oeffnungen.zu(t.id) {
+            Some(a) => crate::oeffnung::masse(t, a).sturz - a.rahmen.fuge - a.rahmen.ansicht,
+            None => t.sill + t.height,
+        };
+        out.push(Schwelle { tuer: t.id, stufe: hier - dort, durchgang: h.ffb + oben - hier.max(dort) });
+    }
+    out
 }
 
 /// Raumbezogene Kennwerte für Dialog und Mengen.
@@ -737,7 +971,7 @@ pub(crate) fn raumhoehe(lagen: &[(u32, R<Lage>)], h: Hoehen, punkt: Pt) -> Raumh
     let mut ukfd = h.decke;
     let mut versatz = 0.;
     for l in lagen.iter().filter_map(|(_, r)| r.as_ref().ok()) {
-        if l.art == Art::Wand || !dreiecke(&l.umriss).iter().any(|t| in_dreieck(t, punkt)) {
+        if l.art.an_wand() || !dreiecke(&l.umriss).iter().any(|t| in_dreieck(t, punkt)) {
             continue;
         }
         let dicke: f64 = l.teile.iter().map(|t| t.dicke).sum();

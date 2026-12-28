@@ -87,6 +87,11 @@ fn auszug(p: &Plan) -> R<Value> {
             v["dicke"] = json!(rund(dicke));
             v["hoehe"] = json!(rund(hoehe));
         }
+        if let Some(s) = &t.stab {
+            v["laenge"] = json!(rund(s.laenge)); // BIM-36
+            v["neigung"] = json!(rund(s.neigung));
+            v["einzugsbreite"] = json!(rund(s.einzug));
+        }
         if t.geplant {
             v["tragend_geplant"] = json!(true);
         }

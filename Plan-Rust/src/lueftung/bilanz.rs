@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 /// Luftmengen in m³/h. `None` heißt offen.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(super) struct Mengen {
+pub(crate) struct Mengen {
     pub zu: Option<f64>,
     pub ab: Option<f64>,
     pub ein: Option<f64>,
@@ -31,7 +31,7 @@ impl Mengen {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Ort {
+pub(crate) enum Ort {
     /// Raumschlüssel
     Raum(String),
     Weg(u32),
@@ -40,13 +40,13 @@ pub(super) enum Ort {
     Geschoss(usize),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Befundart {
+pub(crate) enum Befundart {
     Offen,
     Unwucht,
     Hinweis,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Befund {
+pub(crate) struct Befund {
     pub ort: Ort,
     pub art: Befundart,
     pub text: String,
@@ -54,7 +54,7 @@ pub(super) struct Befund {
 
 /// Raum oder Geschoss.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Zeile {
+pub(crate) struct Zeile {
     /// Raumschlüssel. Bei Geschossen leer.
     pub key: String,
     pub ix: Option<usize>,
@@ -77,7 +77,7 @@ impl Zeile {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Wegzeile {
+pub(crate) struct Wegzeile {
     pub id: u32,
     pub titel: String,
     /// Raumschlüssel in eingetragener Richtung.
@@ -92,7 +92,7 @@ pub(super) struct Wegzeile {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Bilanz {
+pub(crate) struct Bilanz {
     pub raeume: Vec<Zeile>,
     pub wege: Vec<Wegzeile>,
     pub geschosse: Vec<Zeile>,

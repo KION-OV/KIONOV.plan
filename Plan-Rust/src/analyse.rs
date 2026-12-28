@@ -112,6 +112,17 @@ impl Settings {
     pub fn is_empty(&self) -> bool {
         self == &Self::default()
     }
+    // BIM-38: Randbedingung eines Wintergartens.
+    pub(crate) fn unbeheizt(&self, raum: &str) -> bool {
+        self.boundary.unheated.contains(raum)
+    }
+    pub(crate) fn unbeheizt_setzen(&mut self, raum: &str, kalt: bool) {
+        if kalt {
+            self.boundary.unheated.insert(raum.into());
+        } else {
+            self.boundary.unheated.remove(raum);
+        }
+    }
     fn example() -> Self {
         let mut s = Self {
             date: "2026-09-21".into(),
