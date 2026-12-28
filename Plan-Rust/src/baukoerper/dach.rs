@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 
 mod flaechen;
 mod ansicht;
+pub(crate) mod auswechslung; // BIM-36
+#[cfg(test)]
+mod auswechseltest; // BIM-36
 mod fachauftrag;
 mod formauftrag; // BIM-36
 #[cfg(test)]

@@ -93,8 +93,9 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         3 | 6 => shed(p),
         4 | 7 => tonne(p),
         _ => {
-            // Infoleiste mit den Maßen der Form, im Plan die Sparrenlage.
-            let d = dach(p, Form::Mansard, Formmasse::default());
+            // Infoleiste mit den Maßen der Form, im Plan die Sparrenlage mit den
+            // Wechseln an der Gaube.
+            let d = mansard(p);
             p.dach_setzen(Aenderung::Sparren { dach: d, abstand: Some(0.8) }).expect("Sparrenlage");
             p.perspective = false;
             p.tool(Tool::Select);

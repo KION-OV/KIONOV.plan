@@ -154,10 +154,14 @@ impl Liste {
                     self.wahl.remove(&t.key);
                 }
             }
-            r.on_hover_text(match angabe {
-                Some(a) => format!("{text}\n{}", a.herkunft()),
-                None => text.clone(),
-            });
+            let mut hinweis = text.clone();
+            if let Some(s) = &t.stab {
+                hinweis += &format!("\n{}", s.text()); // BIM-36
+            }
+            if let Some(a) = angabe {
+                hinweis += &format!("\n{}", a.herkunft());
+            }
+            r.on_hover_text(hinweis);
             zeigen
         })
         .inner
