@@ -30,15 +30,17 @@ pub(crate) const fn ab(titel: &'static str, tun: fn(&mut Plan) -> R<()>) -> Absc
 /// Ein Gebäude der Serie. `umbau` darf leer sein.
 pub(crate) struct Gebaeude {
     pub name: &'static str,
-    /// Zeile unter dem Namen im Startfenster.
+    /// Zeile unter dem Namen in der Auswahl.
     pub hinweis: &'static str,
     pub neubau: &'static [Abschnitt],
     pub umbau: &'static [Abschnitt],
     /// Geschoss, das nach dem Öffnen aktiv ist.
     pub start: usize,
 }
-/// Alle Gebäude in der Reihenfolge des Startfensters. Jedes braucht außerdem
-/// einen Eintrag `Action::Reference(Nummer)` in der Befehlsliste.
+/// Alle Gebäude in der Reihenfolge der Auswahl „Referenzgebäude“ am Einstieg.
+/// Vorgesehen sind 0 Wohnhaus, 1 Umbau, 2 Hotel, 3 Büro, 4 Mehrfamilienhaus.
+/// Jedes braucht außerdem einen Eintrag `Action::Reference(Nummer)` in der
+/// Befehlsliste.
 pub(crate) const LISTE: &[Gebaeude] = &[crate::referenzwohnhaus::GEBAEUDE];
 
 /// Führt Bauabschnitte aus. Bei einem Fehler nennt die Meldung den Abschnitt.

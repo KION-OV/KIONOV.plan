@@ -10,7 +10,7 @@ use crate::{
     referenzwohnhaus::{GEBAEUDE, NAME},
 };
 
-pub(super) const NAMEN: [&str; 9] = [
+pub(super) const NAMEN: [&str; 10] = [
     "Referenz-Einstieg",
     "Referenz-3D",
     "Referenz-3D-Anbau",
@@ -20,6 +20,7 @@ pub(super) const NAMEN: [&str; 9] = [
     "Referenz-Schnitt",
     "Referenz-Umbau-EG",
     "Referenz-Umbau-OG",
+    "Referenz-Auswahl", // BIM-27
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
@@ -27,6 +28,13 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         technikbild::schliessen(p);
         p.section.open = false;
         p.open_entry();
+        return;
+    }
+    if ix == 9 {
+        technikbild::schliessen(p);
+        p.section.open = false;
+        p.phases.open = false;
+        p.run_entry_action(Action::Referenzgebaeude);
         return;
     }
     p.entry.open = false;
@@ -76,9 +84,9 @@ mod tests {
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            assert_eq!(p.entry.open, ix == 0, "{}", NAMEN[ix]);
+            assert_eq!(p.entry.open, ix == 0 || ix == 9, "{}", NAMEN[ix]);
             assert_eq!(p.section.open, ix == 6, "{}", NAMEN[ix]);
-            assert_eq!(p.phases.open, ix >= 7, "{}", NAMEN[ix]);
+            assert_eq!(p.phases.open, ix == 7 || ix == 8, "{}", NAMEN[ix]);
         }
     }
 }
