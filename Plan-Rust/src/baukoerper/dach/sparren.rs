@@ -8,7 +8,9 @@
 //! * Jeder Sparren läuft in Falllinie und endet an First, Grat, Kehle, Knick
 //!   oder Dachrand. Oberhalb eines Knicks sitzt er in derselben Achse.
 //! * Grat- und Kehlsparren liegen auf den Dachlinien.
-//! * Auswechslungen an Gauben und Dachfenstern sind nicht abgezogen.
+//! * Auswechslungen an Gauben, Dachfenstern und anderen Dachöffnungen ergänzt
+//!   `auswechslung.rs`.
+use super::auswechslung::{schraeg, verlegen};
 use super::flaechen::{linien, Art, Flaeche};
 use super::formen::dot;
 use super::*;
@@ -16,7 +18,7 @@ use crate::app::SUB;
 use eframe::egui::{Painter, Pos2, Stroke};
 
 /// Kürzere Stücke an Grat und Kehle sind keine eigenen Sparren.
-const KLEIN: f64 = 0.05;
+pub(super) const KLEIN: f64 = 0.05;
 
 /// Eingabe zur Sparrenlage eines Dachs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -27,12 +29,33 @@ pub(crate) struct Sparrenlage {
     pub abstand: f64,
 }
 
-/// Achse eines Sparrens im Grundriss mit wahrer Länge.
+/// Achse eines Sparrens im Grundriss mit wahrer Länge. `a` liegt unten.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Sparren {
     pub a: Pt,
     pub b: Pt,
     pub laenge: f64,
+    /// Einzugsbreite: die halben Felder links und rechts.
+    pub einzug: f64,
+    /// Dachteil, Nummer der Dachebene und Stelle in den Dachflächen.
+    pub teil: usize,
+    pub kante: usize,
+    pub flaeche: usize,
+    /// Nummer der Achse über ihrer Traufe, ab 0.
+    pub achse: usize,
+    /// Lage entlang der Traufe und waagerecht ins Dach, ab der Umrisskante.
+    pub s: f64,
+    pub t: (f64, f64),
+    /// Lage der ersten Achse und Abstand der Achsen über dieser Traufe.
+    pub raster: (f64, f64),
+}
+impl Sparren {
+    /// Teilstück zwischen zwei Wechseln.
+    pub(super) fn abschnitt(self, d: &Dach, t: (f64, f64)) -> Self {
+        let (a, u, m) = d.teile[self.teil].umrisskante(self.kante);
+        let laenge = self.laenge * (t.1 - t.0) / (self.t.1 - self.t.0);
+        Self { a: a + u * self.s + m * t.0, b: a + u * self.s + m * t.1, laenge, t, ..self }
+    }
 }
 
 pub(crate) fn lage<'a>(b: &'a Book, dach: &str) -> Option<&'a Sparrenlage> {
@@ -69,7 +92,7 @@ fn moeglich(d: &Dach, abstand: f64) -> R<()> {
     Ok(())
 }
 
-/// Alle Sparren eines Dachs, Traufe für Traufe.
+/// Alle Sparren eines Dachs ohne Rücksicht auf Öffnungen, Traufe für Traufe.
 pub(crate) fn legen(d: &Dach, f: &[Flaeche], abstand: f64) -> Vec<Sparren> {
     let mut out = Vec::new();
     for ((teil, kante), ix) in d.wasserflaechen(f) {
@@ -80,10 +103,13 @@ pub(crate) fn legen(d: &Dach, f: &[Flaeche], abstand: f64) -> Vec<Sparren> {
         };
         let ((s0, s1), (t0, t1)) = (spanne(u), spanne(m));
         let felder = ((s1 - s0) / abstand - 1e-9).ceil().max(1.);
-        for i in 0..=felder as usize {
+        let feld = (s1 - s0) / felder;
+        for achse in 0..=felder as usize {
+            let am_rand = achse == 0 || achse == felder as usize;
+            let einzug = if am_rand { feld * 0.5 } else { feld };
             // Die Randsparren liegen eine Spur innen, sonst träfe ihre Achse
             // nur die Kante der Fläche.
-            let s = (s0 + (s1 - s0) * i as f64 / felder).clamp(s0 + 1e-6, s1 - 1e-6);
+            let s = (s0 + (s1 - s0) * achse as f64 / felder).clamp(s0 + 1e-6, s1 - 1e-6);
             let (p, q) = (a + u * s + m * (t0 - 1.), a + u * s + m * (t1 + 1.));
             let mut teile: Vec<(f64, f64, usize)> = Vec::new();
             for &i in &ix {
@@ -100,18 +126,30 @@ pub(crate) fn legen(d: &Dach, f: &[Flaeche], abstand: f64) -> Vec<Sparren> {
             }
             out.extend(lauf.into_iter().filter_map(|(x, y, i)| {
                 let laenge = (y - x) / f[i].neigung.to_radians().cos();
-                (laenge > KLEIN).then(|| Sparren { a: p + m * x, b: p + m * y, laenge })
+                (laenge > KLEIN).then(|| Sparren {
+                    a: p + m * x,
+                    b: p + m * y,
+                    laenge,
+                    einzug,
+                    teil,
+                    kante: f[i].kante,
+                    flaeche: i,
+                    achse,
+                    s,
+                    t: (t0 - 1. + x, t0 - 1. + y),
+                    raster: (s0, feld),
+                })
             }));
         }
     }
     out
 }
 
-/// Sparrenlage in der Aufsicht.
+/// Sparrenlage mit Auswechslungen in der Aufsicht.
 pub(super) fn zeichnen(p: &Painter, b: &Book, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
-    let Some(s) = lage(b, &d.id) else { return };
-    for x in legen(d, f, s.abstand) {
-        p.line_segment([map(x.a), map(x.b)], Stroke::new(0.8_f32, SUB.gamma_multiply(0.7)));
+    let Some(l) = verlegen(b, d, f) else { return };
+    for (x, y) in l.sparren.iter().map(|s| (s.a, s.b)).chain(l.wechsel.iter().map(|w| (w.a, w.b))) {
+        p.line_segment([map(x), map(y)], Stroke::new(0.8_f32, SUB.gamma_multiply(0.7)));
     }
 }
 
@@ -128,8 +166,7 @@ struct Zeile {
 }
 const HOLZ: [&str; 4] = ["Holz", "legno", "timber", "bois"];
 const GLAS: [&str; 4] = ["Glas", "vetro", "glass", "verre"];
-const QUERSCHNITT: [&str; 4] =
-    ["Querschnitt, Auswechslungen", "sezione, interruzioni", "cross-section, trimmers", "section, chevêtres"];
+const QUERSCHNITT: [&str; 4] = ["Querschnitt", "sezione", "cross-section", "section"];
 const AUFBAU: [&str; 4] = ["Aufbau, U-Wert", "stratigrafia, valore U", "build-up, U-value", "composition, valeur U"];
 
 fn zeilen(b: &Book, d: &Dach) -> Vec<Zeile> {
@@ -146,7 +183,8 @@ fn zeilen(b: &Book, d: &Dach) -> Vec<Zeile> {
             offen: AUFBAU,
         })
         .collect();
-    let (Some(s), Ok(f)) = (lage(b, &d.id), d.flaechen()) else { return out };
+    let Ok(f) = d.flaechen() else { return out };
+    let Some(l) = verlegen(b, d, &f) else { return out };
     let mut holz = |key: &str, bauteil: [&'static str; 4], l: Vec<f64>| {
         if !l.is_empty() {
             out.push(Zeile {
@@ -161,10 +199,11 @@ fn zeilen(b: &Book, d: &Dach) -> Vec<Zeile> {
         }
     };
     let linie = linien(&f);
-    let auf = |art: Art| linie.iter().filter(|l| l.art == art).map(|l| l.laenge()).collect::<Vec<_>>();
-    holz("sparren", ["Sparren", "travetti", "rafters", "chevrons"], legen(d, &f, s.abstand).iter().map(|x| x.laenge).collect());
+    let auf = |art: Art| linie.iter().filter(|l| schraeg(l, art)).map(|l| l.laenge()).collect::<Vec<_>>();
+    holz("sparren", ["Sparren", "travetti", "rafters", "chevrons"], l.sparren.iter().map(|x| x.laenge).collect());
     holz("gratsparren", ["Gratsparren", "puntoni di displuvio", "hip rafters", "arêtiers"], auf(Art::Grat));
     holz("kehlsparren", ["Kehlsparren", "puntoni di compluvio", "valley rafters", "noues"], auf(Art::Kehle));
+    holz("wechsel", ["Wechsel", "bilancini", "trimmers", "chevêtres"], l.wechsel.iter().map(|x| x.laenge).collect());
     out
 }
 
@@ -224,10 +263,10 @@ pub(crate) fn tabelle(book: &Book, meta: &crate::ausgabe::Meta) -> Option<crate:
         ],
         rows,
         info: s(
-            "Wahre Längen in der Dachfläche, Überstand eingeschlossen. Auswechslungen an Gauben und Dachfenstern sind nicht abgezogen. Entwurf ohne Bemessung.",
-            "Lunghezze reali nella falda, sporto incluso. Le interruzioni per abbaini e lucernari non sono detratte. Progetto senza dimensionamento.",
-            "True lengths in the roof plane including overhang. Trimmed openings at dormers and roof windows are not deducted. Design without sizing.",
-            "Longueurs réelles dans le plan du toit, débord compris. Les chevêtres aux lucarnes et fenêtres de toit ne sont pas déduits. Projet sans dimensionnement.",
+            "Wahre Längen in der Dachfläche, Überstand eingeschlossen. Sparren enden an Dachöffnungen an einem Wechsel. Entwurf ohne Bemessung.",
+            "Lunghezze reali nella falda, sporto incluso. Alle aperture nel tetto i travetti terminano su un bilancino. Progetto senza dimensionamento.",
+            "True lengths in the roof plane including overhang. At roof openings, rafters end at a trimmer. Design without sizing.",
+            "Longueurs réelles dans le plan du toit, débord compris. Aux ouvertures du toit, les chevrons s’arrêtent sur un chevêtre. Projet sans dimensionnement.",
         ),
     })
 }

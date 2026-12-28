@@ -1,6 +1,7 @@
 //! Bauteile, zu denen KIONOV.struct eine Tragangabe braucht. Nur eine Liste
 //! des vorhandenen Modells, keine Aussage über das Tragwerk.
 use super::{decke, stab, wand};
+use crate::baukoerper::dach::auswechslung::{staebe, Stab as Dachstab};
 use crate::baukoerper::dach::daecher;
 use crate::baukoerper::Kind as Koerperart;
 use crate::detail::Book;
@@ -27,6 +28,8 @@ pub(crate) struct Bauteil {
     pub ziel: Ziel,
     /// Am Wandfuß als tragend geplant. Ein Hinweis, keine belegte Angabe.
     pub geplant: bool,
+    /// BIM-36: Lage und Maße eines Stabs der Sparrenlage, sonst leer.
+    pub stab: Option<Dachstab>,
 }
 
 /// Mitte des umschließenden Rechtecks.
@@ -42,7 +45,8 @@ fn mitte(ring: &[Pt]) -> Pt {
     (a + b) * 0.5
 }
 
-/// Alle Wände, Decken, Stützen, Träger und Dächer, nach Geschoss geordnet.
+/// Alle Wände, Decken, Stützen, Träger, Dächer und Stäbe der Sparrenlage, nach
+/// Geschoss geordnet.
 pub(crate) fn bauteile(doc: &Doc, book: &Book) -> Vec<Bauteil> {
     let mut out = Vec::new();
     let mut neu = |key: String, titel: String, ebene: usize, ort: Pt, ziel: Ziel| {
@@ -55,6 +59,7 @@ pub(crate) fn bauteile(doc: &Doc, book: &Book) -> Vec<Bauteil> {
             ort,
             ziel,
             geplant,
+            stab: None,
         });
     };
     let ebenen = book.house.as_ref().map_or(1, |h| h.levels.len());
@@ -147,6 +152,19 @@ pub(crate) fn bauteile(doc: &Doc, book: &Book) -> Vec<Bauteil> {
                 Ziel::Ort,
             );
         }
+    }
+    // BIM-36: Mit einer Sparrenlage kommt jeder Stab einzeln dazu.
+    for d in daecher(book) {
+        let ebene = (0..ebenen).find(|i| book.identity.part("storey", *i) == d.level);
+        out.extend(staebe(book, d).into_iter().map(|s| Bauteil {
+            key: s.key.clone(),
+            titel: s.name.clone(),
+            ebene: ebene.unwrap_or(0),
+            ort: Pt::new((s.von[0] + s.bis[0]) * 0.5, (s.von[1] + s.bis[1]) * 0.5),
+            ziel: Ziel::Ort,
+            geplant: false,
+            stab: Some(s),
+        }));
     }
     out.sort_by_key(|t| t.ebene);
     out

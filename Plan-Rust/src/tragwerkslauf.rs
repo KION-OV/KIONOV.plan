@@ -117,7 +117,8 @@ fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
     use crate::tragangaben::{bauteile, Ziel};
     let mut fehlt = Vec::new();
     let mut offen = Vec::new();
-    for t in bauteile(doc, book) {
+    // BIM-36: Ein Dach fehlt als Ganzes, seine Sparren stehen nicht einzeln da.
+    for t in bauteile(doc, book).into_iter().filter(|t| t.stab.is_none()) {
         if p.index(&t.key).is_some_and(|i| !p.teile[i].frei()) {
             continue;
         }

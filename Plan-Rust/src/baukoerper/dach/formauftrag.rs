@@ -135,10 +135,15 @@ fn eintraege(b: &Book, d: &Dach) -> Vec<(String, String)> {
             out.push((format!("{} Länge", art.titel()), komma(format!("{l:.2} m"))));
         }
     }
-    if let (Some(s), Ok(f)) = (sparren::lage(b, &d.id), d.flaechen()) {
-        let l = sparren::legen(d, &f, s.abstand);
-        let lang: f64 = l.iter().map(|s| s.laenge).sum();
-        out.push(("Sparrenlage".into(), komma(format!("höchstens {:.3} m · {} Stück · {lang:.2} m", s.abstand, l.len()))));
+    let l = d.flaechen().ok().and_then(|f| auswechslung::verlegen(b, d, &f));
+    if let (Some(s), Some(l)) = (sparren::lage(b, &d.id), l) {
+        let lang: f64 = l.sparren.iter().map(|s| s.laenge).sum();
+        let mut t = format!("höchstens {:.3} m · {} Stück · {lang:.2} m", s.abstand, l.sparren.len());
+        if !l.wechsel.is_empty() {
+            let lang: f64 = l.wechsel.iter().map(|w| w.laenge).sum();
+            t += &format!(" · {} Wechsel · {lang:.2} m", l.wechsel.len());
+        }
+        out.push(("Sparrenlage".into(), komma(t)));
     }
     out
 }
