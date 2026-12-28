@@ -149,6 +149,8 @@ fn dacheinbauten(_: &Doc, b: &Book) -> usize {
 /// BIM-34
 fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
     b.einheiten.liste.len()
+}
+
 /// BIM-38
 fn vorbauten(_: &Doc, b: &Book) -> usize {
     b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
