@@ -701,6 +701,7 @@ impl Plan {
         if self.live.open { self.live_bar(c); } else { self.section_prompt(c, &p); }
         self.section_side(c);
         if state!=(self.revision.epoch(),self.book.index(),self.axis()){p=self.shared_profile();}
+        self.kennzahlenzeilen(c); // LIVE-01
         CentralPanel::default()
             .frame(
                 Frame::new()

@@ -12,6 +12,14 @@ use std::path::PathBuf;
 const FOKUS: Color32 = Color32::from_rgb(0, 127, 150);
 /// Unterhalb dieser Breite nennt jedes Feld nur seinen wichtigsten Zusatz.
 const AB_BREIT: f32 = 1080.;
+/// Schmaler wird kein Feld, sonst wäre ein Betrag nicht mehr ganz lesbar.
+/// Was dann keinen Platz hat, steht im Menü „+2“.
+const MINDEST: f32 = 108.;
+/// Breite des Knopfs zum Ausblenden und des Menüs.
+const KNOPF: f32 = 28.;
+const MEHR: f32 = 40.;
+/// Unter dieser Fensterhöhe geht während der Sprachbegleitung die Zeichnung vor.
+const AB_HOCH: f32 = 1000.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Feld {
@@ -42,11 +50,13 @@ pub(crate) struct Mitrechnung {
     pub offen: Option<Feld>,
     /// Lage der Felder im letzten Bild, leer ohne sichtbare Leiste.
     pub(super) kanten: Vec<(Feld, Rect)>,
+    /// Von Hand eingeblendet, obwohl die Sprachbegleitung den Platz braucht.
+    trotzdem: bool,
     pfad: Option<PathBuf>,
 }
 impl Default for Mitrechnung {
     fn default() -> Self {
-        Self { dienst: Dienst::default(), sichtbar: true, offen: None, kanten: vec![], pfad: None }
+        Self { dienst: Dienst::default(), sichtbar: true, offen: None, kanten: vec![], trotzdem: false, pfad: None }
     }
 }
 impl Mitrechnung {
@@ -82,6 +92,9 @@ impl Plan {
     }
     /// Einmal je Bild, vor den Tasten und vor dem Zeichnen.
     pub(crate) fn mitrechnung_takt(&mut self, c: &Context) {
+        // Jede Ansicht setzt die Leiste neu. Ohne sie gibt es auch keine Lage.
+        self.mitrechnung.kanten.clear();
+        self.mitrechnung.trotzdem &= self.live.open;
         // LIVE-04: Der Vergleich der Varianten braucht die Ergebnisse ebenfalls.
         if !self.mitrechnung.sichtbar && !self.entscheidungen.open {
             self.mitrechnung.dienst.ruhen();
@@ -128,26 +141,45 @@ impl Plan {
             && !self.furnishing.open
             && !crate::bereich::offen(c)
     }
-    /// Knopf in der Statuszeile, solange die Leiste ausgeblendet ist.
+    /// Mit der Sprachbegleitung bliebe in niedrigen Fenstern zu wenig Zeichnung
+    /// übrig. Die Leiste weicht dann, bis sie jemand über die Statuszeile holt.
+    fn kennzahlen_weichen(&self, c: &Context) -> bool {
+        self.live.open
+            && !self.mitrechnung.trotzdem
+            && c.screen_rect().height() < AB_HOCH
+            && !self.tech.open
+            && !self.tragwerk.open
+    }
+    /// Knopf in der Statuszeile, solange die Leiste nicht zu sehen ist.
     pub(crate) fn kennzahlen_schalter(&mut self, ui: &mut Ui) {
-        if !self.mitrechnung.sichtbar
-            && ui
-                .button(txt("Kennzahlen"))
-                .on_hover_text("Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen anzeigen")
-                .clicked()
-        {
-            self.kennzahlen_umschalten();
+        let aus = !self.mitrechnung.sichtbar;
+        if !aus && !(self.kennzahlen_moeglich(ui.ctx()) && self.kennzahlen_weichen(ui.ctx())) {
+            return;
+        }
+        let hilfe = "Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen anzeigen";
+        if ui.button(txt("Kennzahlen")).on_hover_text(hilfe).clicked() {
+            self.mitrechnung.trotzdem = true;
+            if aus {
+                self.kennzahlen_umschalten();
+            }
         }
     }
 
-    pub(crate) fn kennzahlenleiste(&mut self, c: &Context) {
+    /// Kennzahlen und Wirkung des letzten Schritts, unter der Zeichnung. Jede
+    /// Ansicht ruft sie nach ihren Seitenspalten und vor der Mitte auf. So
+    /// behalten Palette, Eigenschaften und Agent ihre volle Höhe.
+    pub(crate) fn kennzahlenzeilen(&mut self, c: &Context) {
+        self.kennzahlenleiste(c);
+        self.wirkungszeile(c); // LIVE-04
+    }
+    fn kennzahlenleiste(&mut self, c: &Context) {
         self.mitrechnung.kanten.clear();
-        if !self.mitrechnung.sichtbar || !self.kennzahlen_moeglich(c) {
+        if !self.mitrechnung.sichtbar || !self.kennzahlen_moeglich(c) || self.kennzahlen_weichen(c) {
             return;
         }
         let revision = self.modellrevision();
         let fenster = c.screen_rect();
-        let flach = fenster.height() < 700. || fenster.width() < 900.;
+        let flach = fenster.height() < 860. || fenster.width() < 1000.;
         let hoehe = if flach { 34. } else { 44. };
         let m = &mut self.mitrechnung;
         let mut aus = false;
@@ -164,8 +196,16 @@ impl Plan {
                     ui.spacing_mut().item_spacing.x = 0.;
                     let platz = ui.available_width();
                     let schmal = platz < AB_BREIT;
-                    let breite = ((platz - 28.) / FELDER.len() as f32).max(60.);
-                    for feld in FELDER {
+                    let (gezeigt, breite) = aufteilen(platz);
+                    let (vorne, im_menue) = FELDER[..FELDER.len() - 1].split_at(gezeigt - 1);
+                    let mut felder = vorne.to_vec();
+                    // Die Hinweise bleiben immer sichtbar.
+                    felder.push(Feld::Hinweise);
+                    for feld in felder {
+                        if feld == Feld::Hinweise && !im_menue.is_empty() {
+                            let r = weitere(ui, vec2(MEHR, hoehe), im_menue, &mut m.offen);
+                            m.kanten.extend(im_menue.iter().map(|f| (*f, r)));
+                        }
                         let t = match feld {
                             Feld::Fach(f) => anzeige::feldtext(&m.dienst, f, revision, schmal),
                             Feld::Hinweise => anzeige::hinweisfeld(&m.dienst, revision),
@@ -202,6 +242,8 @@ impl Plan {
         let raum = crate::bereich::feld(c);
         let breite = (raum.width() - 24.).clamp(240., 420.);
         let x = kante.left().min(raum.right() - breite - 24.).max(raum.left() + 4.);
+        // Titel und Ränder brauchen rund 60 px über der Leiste.
+        let hoehe = (kante.top() - raum.top() - 66.).clamp(100., 460.);
         let mut offen = true;
         let mut ziel = None;
         let dienst = &self.mitrechnung.dienst;
@@ -217,7 +259,7 @@ impl Plan {
                 ui.set_width(breite);
                 ScrollArea::vertical()
                     .id_salt(feld.name())
-                    .max_height((raum.height() - 90.).clamp(100., 460.))
+                    .max_height(hoehe)
                     .auto_shrink([false, true])
                     .show(ui, |ui| ziel = einzelheiten::zeigen(ui, dienst, feld, revision));
             });
@@ -240,6 +282,35 @@ impl Plan {
     }
 }
 
+/// Zahl der sichtbaren Felder samt Hinweisen und ihre Breite.
+fn aufteilen(platz: f32) -> (usize, f32) {
+    let alle = FELDER.len();
+    let frei = platz - KNOPF;
+    if frei >= MINDEST * alle as f32 {
+        return (alle, frei / alle as f32);
+    }
+    let frei = frei - MEHR;
+    let n = ((frei / MINDEST) as usize).clamp(1, alle - 1);
+    (n, (frei / n as f32).max(60.))
+}
+/// Menü mit den Feldern, für die der Platz nicht reicht.
+fn weitere(ui: &mut Ui, groesse: Vec2, felder: &[Feld], offen: &mut Option<Feld>) -> Rect {
+    let feld = ui.allocate_exact_size(groesse, Sense::hover()).0;
+    let mut u = ui.new_child(
+        UiBuilder::new().max_rect(feld).layout(Layout::left_to_right(Align::Center)),
+    );
+    u.menu_button(txt(format!("+{}", felder.len())), |ui| {
+        for f in felder {
+            if ui.selectable_label(*offen == Some(*f), f.name()).clicked() {
+                *offen = Some(*f);
+                ui.close_menu();
+            }
+        }
+    })
+    .response
+    .on_hover_text("Weitere Kennzahlen");
+    feld
+}
 /// Eine Zeile, die am Feldrand mit „…“ endet.
 fn zeile(ui: &Ui, breite: f32, teile: &[(&str, FontId, Color32)]) -> std::sync::Arc<Galley> {
     let mut job = LayoutJob::default();
