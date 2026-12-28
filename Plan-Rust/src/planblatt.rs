@@ -92,7 +92,7 @@ pub(crate) fn width(t: &str, size: f32, bold: bool) -> f32 {
 
 #[derive(Clone, Debug)]
 pub(crate) enum Mark {
-    // Strichstärke 0 bezeichnet eine geschlossene, konvexe Füllfläche.
+    // Strichstärke 0 bezeichnet eine geschlossene Füllfläche ohne Löcher.
     Path(Vec<Pos2>, u32, f32),
     Text(Pos2, String, f32, u32, bool, f32),
 }
@@ -1052,7 +1052,10 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     if let Some(e) = &einheiten {
         let fehlt = e.namen(&mut d, |p| v.at(p), &mut blocked);
         let r = d.bounds();
-        d.field(r.left(), r.bottom() + 4., &e.hinweis(&fehlt), 2.7, r.width(), false);
+        for (i, t) in e.hinweis(&fehlt, r.width()).iter().enumerate() {
+            let y = r.bottom() + 4. + 3.6 * i as f32;
+            d.field(r.left(), y, t, crate::einheiten::HINWEIS, r.width(), false);
+        }
     }
     // CAD-14: Texte und Beschriftungen in Papier-mm.
     crate::text::zeichnen::ausgabe(&mut d, doc, book, ix, |p| v.at(p));
@@ -1132,8 +1135,13 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     let fehlt = einheiten.as_ref().map(|e| e.namen(&mut d, |p| v.at(p), &mut blocked));
     d.translate(window.center() - extent.center());
     if let (Some(e), Some(fehlt)) = (&einheiten, fehlt) {
-        // Zwischen Zeichnung und Maßstabsleiste.
-        d.field(20., h - 25.6, &e.hinweis(&fehlt), 2.7, rail - 30., false);
+        // Zwischen Zeichnung und Maßstabsleiste ist Platz für zwei Zeilen.
+        // Mehr Text kürzt `field`, die Anzahl steht am Anfang der Zeile.
+        let zeilen = e.hinweis(&fehlt, rail - 30.);
+        let rest = zeilen[1..].join(" ");
+        for (t, y) in [(zeilen[0].as_str(), h - 28.), (rest.as_str(), h - 24.4)] {
+            d.field(20., y, t, crate::einheiten::HINWEIS, rail - 30., false);
+        }
     }
     let mut page = Page { w, h, d };
     title_block(&mut page, book, m, ix, &rooms, rail)?;

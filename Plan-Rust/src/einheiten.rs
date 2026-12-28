@@ -47,7 +47,7 @@ mod drucktest;
 pub(crate) mod tests;
 
 pub(crate) use auftrag::{Auftrag, Raumbezug};
-pub(crate) use druck::Blattplan;
+pub(crate) use druck::{Blattplan, HINWEIS};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Werkzeug;
 pub(crate) use rechnung::rechnen;

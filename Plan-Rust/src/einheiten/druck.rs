@@ -160,9 +160,10 @@ impl<'a> Blattplan<'a> {
     }
 
     /// Rechenregel und Stand, dazu alles, was im Plan keinen Platz fand.
-    pub fn hinweis(&self, fehlt: &[String]) -> String {
+    /// Zeilen mit höchstens dieser Breite in Papier-mm.
+    pub fn hinweis(&self, fehlt: &[String], breite: f32) -> Vec<String> {
         let (m, p) = (self.m, self.book.einheiten.profil(Profilart::Wohnflaeche));
-        let mut t = format!(
+        let regel = format!(
             "{} · {}: {} ({}) · {}",
             m.t("Nutzungseinheiten", "Unità immobiliari", "Units", "Unités"),
             self.stand.mass,
@@ -170,15 +171,31 @@ impl<'a> Blattplan<'a> {
             p.stand,
             m.t("Entwurf", "Progetto", "Draft", "Étude"),
         );
+        let mut zeilen = umbrechen(&regel, breite);
         if !fehlt.is_empty() {
-            t += &format!(
-                " · {}: {}",
-                m.t("Ohne Platz im Plan", "Senza spazio in pianta", "No space on plan", "Sans place sur le plan"),
-                fehlt.join(", ")
-            );
+            let ohne = m.t("Ohne Platz im Plan", "Senza spazio in pianta", "No space on plan", "Sans place sur le plan");
+            zeilen.extend(umbrechen(&format!("{ohne} ({}): {}", fehlt.len(), fehlt.join(", ")), breite));
         }
-        t
+        zeilen
     }
+}
+
+/// Schriftgröße der Hinweiszeilen.
+pub(crate) const HINWEIS: f32 = 2.45;
+
+fn umbrechen(text: &str, breite: f32) -> Vec<String> {
+    let mut zeilen = vec![String::new()];
+    for wort in text.split(' ') {
+        let zeile = zeilen.last_mut().unwrap();
+        if zeile.is_empty() {
+            *zeile = wort.to_owned();
+        } else if width(&format!("{zeile} {wort}"), HINWEIS, false) <= breite {
+            *zeile += &format!(" {wort}");
+        } else {
+            zeilen.push(wort.to_owned());
+        }
+    }
+    zeilen
 }
 
 /// Setzt ein Schild in die Fläche, wenn es ganz hineinpasst.

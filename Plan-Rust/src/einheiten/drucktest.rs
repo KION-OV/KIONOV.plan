@@ -100,7 +100,8 @@ fn ohne_platz_nennt_der_hinweis_die_einheit() {
     Auftrag::Drucken { sichtbar: true }.ausfuehren(&mut p).unwrap();
     // 1,50 m Balkonbreite sind bei 1:200 nur 7,5 mm.
     let d = blatt(&p, 1, 200);
-    assert!(hat(&d, "Ohne Platz im Plan"), "{:?}", texte(&d));
+    // Lange Hinweise brechen um und verlieren keinen Namen.
+    assert!(hat(&d, "Ohne Platz im Plan (") && texte(&d).join(" ").contains(name), "{:?}", texte(&d));
 }
 
 #[test]
