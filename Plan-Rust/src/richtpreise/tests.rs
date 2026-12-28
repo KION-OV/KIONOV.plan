@@ -198,7 +198,7 @@ fn falsche_dateien_werden_mit_grund_abgelehnt() {
     let mut doppelt = zeilen();
     doppelt.push(doppelt[0].clone());
     assert!(bauen(2026, &doppelt).is_err());
-    assert!(grund(&de[..de.len() / 2], &it).contains("Zeile"));
+    assert!(grund(de.split_once("</EASY:Contenuto>").unwrap().0, &it).contains("Zeile"));
     assert!(grund("<Prezzario/>", &it).contains("kein Richtpreisverzeichnis"));
     assert!(grund("", &it).contains("beschädigt"));
     let komma = de.replace("<EASY:prezzo>200.00", "<EASY:prezzo>200,00");
