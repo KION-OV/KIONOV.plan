@@ -19,6 +19,8 @@ pub(crate) enum Art {
     Absturz,
     Fehler,
     KeineZahl,
+    /// Meldet sofort die Zahl der Wände und rechnet dann wie `Zaehlen`.
+    Zweistufig,
 }
 #[derive(Default)]
 pub(crate) struct Zaehler {
@@ -50,6 +52,18 @@ impl Rechner for Prueffach {
     fn fach(&self) -> Fach {
         self.fach
     }
+    fn sofort(&self, m: &Modellstand, _: &Abbruch) -> Result<Option<Stand>, String> {
+        let waende = m.doc.items.iter().filter(|i| i.kind == Kind::Wall).count();
+        Ok((self.art == Art::Zweistufig).then(|| Stand {
+            meldungen: vec![Meldung {
+                stufe: Stufe::Info,
+                text: format!("Wände: {waende}"),
+                rat: None,
+                ort: None,
+            }],
+            ..Default::default()
+        }))
+    }
     fn rechne(&self, m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Stand>, String> {
         let z = &self.zaehler;
         z.begonnen.fetch_add(1, Ordering::SeqCst);
@@ -71,7 +85,7 @@ impl Rechner for Prueffach {
             Art::Absturz => panic!("Künstlicher Absturz im Prüffach"),
             Art::Fehler => return Err("Künstlicher Fehler im Prüffach.".into()),
             Art::KeineZahl => wert = f64::NAN,
-            Art::Zaehlen | Art::Teilsumme => {}
+            Art::Zaehlen | Art::Teilsumme | Art::Zweistufig => {}
         }
         let teil = self.art == Art::Teilsumme;
         let geschoss = m.book.index();

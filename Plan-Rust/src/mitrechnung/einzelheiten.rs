@@ -48,11 +48,23 @@ fn fach(ui: &mut Ui, d: &Dienst, f: Fach, revision: [u64; 2]) -> Option<Ort> {
     if lage == Lage::Fehler {
         umbrechen(ui, txt(d.fehler(f).unwrap_or("Die Rechnung ist gescheitert.")).color(RED));
     }
+    let mut ziel = None;
+    if let Some(s) = d.zwischen(f, revision) {
+        abschnitt(ui, "Erste Prüfung des heutigen Stands");
+        for k in &s.werte {
+            ui.label(txt(format!("{}: {}", k.name, anzeige::wert(k))).color(INK));
+        }
+        if s.meldungen.is_empty() {
+            ui.label(txt("Bisher ist nichts aufgefallen."));
+        }
+        ziel = ui.push_id("erste", |ui| meldungsliste(ui, &s.meldungen)).inner;
+        ui.separator();
+    }
     let Some(e) = d.ergebnis(f) else {
         if lage != Lage::Fehler {
             ui.label(txt("Die erste Rechnung läuft."));
         }
-        return None;
+        return ziel;
     };
     let s = &e.stand;
     let gilt = lage == Lage::Aktuell;
@@ -94,15 +106,9 @@ fn fach(ui: &mut Ui, d: &Dienst, f: Fach, revision: [u64; 2]) -> Option<Ort> {
             );
         }
     }
-    let mut ziel = None;
     if !s.meldungen.is_empty() {
         abschnitt(ui, "Hinweise");
-        let mut m: Vec<&Meldung> = s.meldungen.iter().collect();
-        m.sort_by(|a, b| b.stufe.cmp(&a.stufe));
-        for (i, m) in m.iter().take(HOECHSTENS).enumerate() {
-            ziel = meldung(ui, i, m, None).or(ziel);
-        }
-        weitere(ui, m.len());
+        ziel = meldungsliste(ui, &s.meldungen).or(ziel);
     }
     liste(ui, "Das fehlt noch", &s.offen);
     liste(ui, "Damit wurde gerechnet", &s.annahmen);
@@ -111,6 +117,16 @@ fn fach(ui: &mut Ui, d: &Dienst, f: Fach, revision: [u64; 2]) -> Option<Ort> {
     ziel
 }
 
+fn meldungsliste(ui: &mut Ui, meldungen: &[Meldung]) -> Option<Ort> {
+    let mut m: Vec<&Meldung> = meldungen.iter().collect();
+    m.sort_by(|a, b| b.stufe.cmp(&a.stufe));
+    let mut ziel = None;
+    for (i, m) in m.iter().take(HOECHSTENS).enumerate() {
+        ziel = meldung(ui, i, m, None).or(ziel);
+    }
+    weitere(ui, m.len());
+    ziel
+}
 fn hinweise(ui: &mut Ui, d: &Dienst, revision: [u64; 2]) -> Option<Ort> {
     for f in anzeige::FAECHER {
         if d.lage(f, revision) == Lage::Fehler {
