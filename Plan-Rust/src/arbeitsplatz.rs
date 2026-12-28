@@ -369,7 +369,7 @@ impl Plan {
             "standort"
         } else if self.phases.open {
             "umbau"
-        } else if self.costs.open {
+        } else if self.costs.open || self.richtpreise.open {
             "mengen"
         } else if self.references.open || self.bcf.open {
             "koordination"

@@ -104,6 +104,11 @@ impl Katalog {
     /// Passende Positionen, die besten zuerst. Bei gleicher Güte stehen
     /// Positionen mit Preis vorn, danach gilt die amtliche Reihenfolge.
     pub fn suche(&self, f: &Frage) -> Vec<&Position> {
+        let nummern = self.suche_nummern(f).into_iter();
+        nummern.map(|i| &self.positionen[i as usize]).collect()
+    }
+    /// Wie [`Katalog::suche`], aber mit den Nummern der Positionen.
+    pub(super) fn suche_nummern(&self, f: &Frage) -> Vec<u32> {
         let mut text = String::new();
         falten(&f.text, &mut text);
         let einzeln = text.split_whitespace().count() == 1;
@@ -130,8 +135,8 @@ impl Katalog {
             f.einheit.is_empty()
                 || self.einheiten[p.einheit as usize].iter().any(|e| **e == *f.einheit)
         };
-        let mut liste = Vec::<(u32, bool, &Position)>::new();
-        for p in &self.positionen {
+        let mut liste = Vec::<(u32, bool, u32)>::new();
+        for (i, p) in self.positionen.iter().enumerate() {
             let ohne = !matches!(p.preis, Preis::Betrag(_));
             if (f.nur_mit_preis && ohne)
                 || (f.umweltkriterien && !p.umweltkriterien)
@@ -142,7 +147,7 @@ impl Katalog {
                 continue;
             }
             if let Some(g) = worte.iter().try_fold(0, |g, w| Some(g + w.passt(p)?)) {
-                liste.push((g, ohne, p));
+                liste.push((g, ohne, i as u32));
             }
         }
         liste.sort_by_key(|(g, ohne, _)| (*g, *ohne));

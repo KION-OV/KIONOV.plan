@@ -38,6 +38,9 @@ pub(crate) struct Kopf {
     pub lizenz: String,
     /// Deutsch, Italienisch.
     pub quellen: [Quelldatei; 2],
+    /// SHA-256 über alle Texte und Preise. Gleich, egal ob die Dateien
+    /// gepackt oder entpackt eingelesen wurden.
+    pub inhalt: String,
 }
 impl Kopf {
     pub fn gueltigkeit(&self) -> Gueltigkeit {

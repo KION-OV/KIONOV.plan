@@ -463,6 +463,9 @@ pub struct Book {
     pub office: crate::buero::Office,
     #[serde(default, skip_serializing_if = "crate::kosten::Costs::is_empty")]
     pub costs: crate::kosten::Costs,
+    // KOS-01: Ausgabe und Preisstand der Richtpreise.
+    #[serde(default, skip_serializing_if = "crate::richtpreise::Projektpreise::is_empty")]
+    pub(crate) richtpreise: crate::richtpreise::Projektpreise,
     #[serde(default, skip_serializing_if = "crate::gelaende::Site::is_empty")]
     pub site: crate::gelaende::Site,
     #[serde(default, skip_serializing_if = "crate::planbuch::Sheets::is_empty")]
@@ -840,6 +843,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.analysis.validate()?;
     book.office.validate()?;
     book.costs.validate()?;
+    book.richtpreise.pruefe()?; // KOS-01
     book.site.validate()?;
     book.sheets.validate()?;
     book.network.validate()?;

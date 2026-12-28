@@ -197,6 +197,7 @@ impl Plan {
             || self.dachsicherheit.open // BIM-26
             || self.erschliessung.open // BIM-16
             || self.costs.open
+            || self.richtpreise.open // KOS-01
             || self.site.open
             || self.grading.open
             || self.survey_frame.open
@@ -685,6 +686,7 @@ impl Plan {
         if self.costs.open {
             self.costs_ui(c)
         }
+        self.richtpreise_ui(c); // KOS-01
         if self.journal.open {
             self.journal_ui(c)
         } else if self.impact.open {
