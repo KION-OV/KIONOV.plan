@@ -1,6 +1,6 @@
 //! Trefferliste und amtlicher Text einer Position.
 use super::{knopf, Fenster};
-use crate::app::{bold, txt, INK, LINE, SUB, TEAL, WARNUNG};
+use crate::app::{bold, txt, EDGE, INK, SUB, TEAL, WARNUNG};
 use crate::mitrechnung::mengenliste::Einheit;
 use crate::richtpreise::{Bezug, KeinPreis, Katalog, Position, Preis, Sprache};
 use eframe::egui::*;
@@ -110,7 +110,7 @@ fn zeile(ui: &mut Ui, w: f32, k: &Katalog, p: &Position, s: Sprache, an: bool) -
     if antwort.has_focus() {
         maler.rect_stroke(r.shrink(2.), 6, Stroke::new(2., TEAL), StrokeKind::Inside);
     }
-    maler.hline(r.x_range(), r.bottom(), Stroke::new(1., LINE));
+    maler.hline(r.x_range(), r.bottom(), Stroke::new(1., EDGE));
     let farbe = if matches!(p.preis, Preis::Betrag(_)) { INK } else { WARNUNG };
     let rechts = maler.text(
         r.right_center() - vec2(8., 0.),
