@@ -9,7 +9,7 @@
 - Sparrenlage für alle geneigten Formen, auch Pult-, Sattel- und Walmdach: Sparren, Schifter, Grat- und Kehlsparren mit Lage, Anzahl und Länge je Dach. Der größte Achsabstand ist eine Eingabe, PLAN schlägt keinen vor.
 - Passt eine Form oder Funktion fachlich nicht, nennt PLAN den Grund und eine Abhilfe.
 
-Nicht enthalten: Querschnitte und Nachweise der Sparren und Binder (Tragwerk), Tragwerk von Tonnen- und Sheddach, Auswechslungen an Gauben und Dachfenstern, Preise (Baukosten).
+Nicht enthalten: Querschnitte und Nachweise der Sparren und Binder (Tragwerk), Tragwerk von Tonnen- und Sheddach, Preise (Baukosten). Auswechslungen an Dachöffnungen beschreibt [Sparrenlage.md](Sparrenlage.md).
 
 ### Datenmodell
 
@@ -87,7 +87,7 @@ PLAN zeichnet das Tonnendach aus 16 ebenen Streifen, deren Ecken auf dem Kreis l
 ### Übergabe
 
 - **Mengen:** Jede Dachfläche bleibt ein Dachkörper mit Kennung und Schichten. Neu ist die Tabelle für Sparrenlage und Shedverglasung mit Kennung, Stück, Länge, Fläche, Baustoff und offenen Angaben.
-- **Tragwerk und Raumhülle** lesen weiter Dachkörper und Neigung, darüber kommen auch die neuen Flächen an. Einzelne Sparren und die Shedverglasung sind dort noch nicht enthalten.
+- **Tragwerk und Raumhülle** lesen weiter Dachkörper und Neigung, darüber kommen auch die neuen Flächen an. Die Shedverglasung ist dort noch nicht enthalten. Einzelne Sparren stehen in den Tragangaben, siehe [Sparrenlage.md](Sparrenlage.md).
 - **IFC:** Jede Dachfläche trägt den Typ des ganzen Dachs. Die Shedverglasung ist je Glasfläche ein `IfcWindow`.
 
 | Dachform | `PredefinedType` |
@@ -129,5 +129,5 @@ Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf For
 - Die Tests zu diesem Paket sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen.
 - Das Tonnendach bleibt auch in 3D und IFC ein Vieleck aus 16 Streifen. Ein echter Bogen bräuchte gekrümmte Dachkörper.
 - Dachkörper enden an First, Grat und Knick lotrecht wie bisher. Bei unterschiedlichen Neigungen ergibt das an der Unterseite einen kleinen Absatz.
-- Auswechslungen an Gauben und Dachfenstern sind von der Sparrenlage nicht abgezogen. Querschnitte bleiben offen.
+- Querschnitte der Sparren bleiben offen.
 - Aufbau, U-Wert und Sprossen der Shedverglasung sind offen. Für die Energieberechnung muss die Raumhülle sie noch als Fenster aufnehmen.
