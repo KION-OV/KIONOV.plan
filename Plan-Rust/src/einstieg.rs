@@ -446,6 +446,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Luftraum, Rücksprung oder Halbebene (Split-Level) im Grundriss"
     ),
+    // BIM-33
+    cmd!(
+        Action::Palette(crate::rahmen::Werkzeug::Achsen),
+        "Achsraster zeichnen",
+        "I",
+        "rect",
+        "Gebäudeachsen 1, 2, 3 und A, B, C, Zwischenachsen und Teilraster, Bauteile an Achsen binden"
+    ),
     cmd!(
         Action::Palette(crate::rahmen::Werkzeug::Stuetze),
         "Stütze oder Träger setzen",

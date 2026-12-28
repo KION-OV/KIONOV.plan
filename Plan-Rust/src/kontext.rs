@@ -224,6 +224,7 @@ impl Plan {
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)
                 }
+                self.kontext_achsen(ui, crate::achsen::Glied::Wand(id)); // BIM-33
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }

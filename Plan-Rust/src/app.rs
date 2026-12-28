@@ -145,6 +145,7 @@ pub struct Plan {
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
+    pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -363,6 +364,7 @@ impl Plan {
             dacheinbau: Default::default(), // BIM-24
             dachsicherheit: Default::default(), // BIM-26
             erschliessung: Default::default(), // BIM-16
+            achsen: Default::default(), // BIM-33
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -549,6 +551,7 @@ impl Plan {
         self.st.zeichnen.beenden();
         self.st.zeichnen.aktiv = false;
         self.stuetze.beenden();
+        self.achsen.beenden(); // BIM-33
         self.text.aktiv = false;
         self.ausbau.bereich = None; // BIM-17
         self.ausbau.zeichnen.abbrechen();
@@ -893,6 +896,7 @@ impl Plan {
             return;
         }
         if record {
+            crate::achsen::abgleichen(&self.doc, &self.book, &d, &mut book); // BIM-33
             // DET-01: betroffene Anschlüsse vormerken, bevor der Schritt entsteht
             // und bevor die Hintergrundbearbeitung daraus ihre Arbeit plant.
             let mut auftraege = std::mem::take(&mut book.detailauftraege);
@@ -1069,6 +1073,7 @@ impl Plan {
         self.dacheinbau = Default::default(); // BIM-24
         self.dachsicherheit = Default::default(); // BIM-26
         self.erschliessung = Default::default(); // BIM-16
+        self.achsen = Default::default(); // BIM-33
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();

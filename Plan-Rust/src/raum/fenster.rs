@@ -132,6 +132,7 @@ impl Source {
             },
             teilebenen: b.teilebenen.clone(),
             erschliessung: b.erschliessung.clone(), // BIM-16
+            achsen: b.achsen.clone(), // BIM-33
             ..Book::default()
         };
         Self {
@@ -190,6 +191,7 @@ impl Source {
             && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre
             && self.book.teilebenen == p.book.teilebenen
             && self.book.erschliessung == p.book.erschliessung // BIM-16
+            && self.book.achsen == p.book.achsen // BIM-33
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms
@@ -391,6 +393,17 @@ impl Viewport {
             cam.scale * area.x * scale / w as f32,
             f.zoom,
         ))
+    }
+    /// BIM-33: Bildpunkt eines Punkts im Plan mit seiner Höhe in Metern.
+    pub(crate) fn bildpunkt(&self, p: &Plan, area: Rect, q: Pt, z: f64) -> Option<eframe::egui::Pos2> {
+        let sc = self.scene.as_ref()?;
+        let f = self.desired?;
+        let [w, h] = f.size;
+        let mut cam = Camera::new(&sc.fast.camera_points, f.yaw, f.pitch, w, h);
+        cam.adjust(w, h, f.zoom, f.pan);
+        let origin = super::fokus::origin(p.current(), &p.book);
+        let at = cam.project(super::V::from(q - origin).z(z as f32));
+        Some(area.min + area.size() * Vec2::new(at.0 / w as f32, at.1 / h as f32))
     }
     pub(super) fn detail_log(&self) -> [u64; 13] {
         self.stats.lod.lock().map(|v| *v).unwrap_or_default()

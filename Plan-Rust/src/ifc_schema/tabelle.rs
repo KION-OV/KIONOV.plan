@@ -208,7 +208,8 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(FORM, "IFCAXIS2PLACEMENT2D", [N, N], [T, T], BIB),
     z(FORM, "IFCCARTESIANPOINT", [V, V], [V, V], "Koordinaten in Metern"),
     z(FORM, "IFCDIRECTION", [V, V], [V, V], "Richtungen"),
-    z(FORM, "IFCPOLYLINE", [V, V], [V, V], "Umrisse und Wandachse"),
+    z(FORM, "IFCPOLYLINE", [V, V], [V, V], "Umrisse, Wandachse und Achslinien"),
+    z(FORM, "IFCGEOMETRICCURVESET", [V, V], [N, N], "Achslinien des Achsrasters"),
     z(FORM, "IFCPRODUCTDEFINITIONSHAPE", [V, V], [V, V], "Darstellungen eines Bauteils"),
     z(FORM, "IFCSHAPEREPRESENTATION", [V, V], [T, T], "Body wird ausgewertet, Axis und weitere Darstellungen nicht"),
     z(FORM, "IFCEXTRUDEDAREASOLID", [V, V], [V, V], "Gerade Körper"),
@@ -235,6 +236,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BILD, "IFCCOLOURRGB", [V, V], [N, N], FARBE),
     z(BILD, "IFCPRESENTATIONLAYERASSIGNMENT", [N, N], [N, N], "Layer werden nicht ausgetauscht"),
     z(BILD, "IFCANNOTATION", [N, N], [T, T], "Nur gelistet; Texte und Maße gehören zu den Plänen"),
-    z(BILD, "IFCGRID", [N, N], [T, T], "Nur gelistet"),
+    z(BILD, "IFCGRID", [V, V], [T, T], "Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gelistet"),
+    z(BILD, "IFCGRIDAXIS", [V, V], [N, N], "Eine Achse mit Bezeichnung"),
     z(BILD, "IFCOWNERHISTORY", [N, N], [N, N], "Autor und Datum stehen im Dateikopf und im Satz KIONOV"),
 ];

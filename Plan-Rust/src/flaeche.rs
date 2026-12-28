@@ -366,6 +366,7 @@ impl Plan {
                 WHITE,
             );
         }
+        self.achsen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // BIM-33
         let mut reserved_lod = 0.;
         if big && area.width() >= 210. && area.height() >= 134. {
             if let Some(backend) = renderer.backend(ui.ctx()) {
@@ -711,6 +712,7 @@ impl Plan {
                     self.grid,
                     Some(i.id),
                 );
+                (q, *label) = self.achsen_fang(near + delta, (q, *label), 8. / self.scale as f64); // BIM-33
                 delta = q - near
             }
             if lock {
@@ -792,6 +794,7 @@ impl Plan {
                     plate.extend_from_slice(&v.ring);
                 }
             }
+            plate.extend(self.achsen_umfang()); // BIM-33
             let (center, w, h) = bounds(&extent, &plate);
             self.center = center;
             self.scale = ((r.width() - 110.) / w)
@@ -813,7 +816,7 @@ impl Plan {
                 self.center = self.center + point(v / old - v / self.scale)
             }
             if resp.dragged_by(PointerButton::Middle)
-                || (self.tool == Tool::Pan && !self.treppe_aktiv() && resp.dragged_by(PointerButton::Primary))
+                || (self.tool == Tool::Pan && !self.treppe_aktiv() && !self.achsen_haelt(ui) && resp.dragged_by(PointerButton::Primary))
             {
                 self.center = self.center - point(resp.drag_delta() / self.scale)
             }
@@ -840,6 +843,9 @@ impl Plan {
         } else {
             (raw, "Frei")
         };
+        if self.snap && !alt && inside {
+            (q, label) = self.achsen_fang(raw, (q, label), tol); // BIM-33
+        }
         if let Some(a) = self.anchor {
             if shift
                 || (!alt
@@ -872,6 +878,8 @@ impl Plan {
         let text = text || (can && !grouped && !decke && self.bewegung_eingabe(ui, &resp, raw, o));
         // CAD-13: Stützen und Träger setzen und wählen.
         let stuetze = can && !grouped && !decke && !text && self.stuetze_eingabe(ui, &resp, raw, q, hit);
+        // BIM-33: Achsen ziehen, einfügen und Raster setzen.
+        let stuetze = stuetze || (can && !grouped && !decke && !text && self.achsen_eingabe(ui, &resp, raw, q, o));
         // BIM-16: Treppenwerkzeug mit Formen und Feldeingabe.
         let treppe = can && !grouped && !decke && !text && !stuetze && self.treppe_eingabe(ui, &resp, q);
         // BIM-13: Dachwerkzeug.
@@ -1051,6 +1059,7 @@ impl Plan {
         self.oeffnungen_zeichnen(&p, o, scale, inside.then_some(q));
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.erschliessung_zeichnen(&p, o, scale); // BIM-16
+        self.achsen_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-33
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1180,7 +1189,7 @@ impl Plan {
         if inside {
             let icon = if self.group.drawing() {
                 CursorIcon::Crosshair
-            } else if self.tool == Tool::Pan && !self.decke_aktiv() && !self.ausbau_bereich_aktiv() && !self.stuetze_aktiv() && !self.treppe_aktiv() && !self.dach_aktiv() && !self.text_aktiv() && !self.teilgeschoss_aktiv() {
+            } else if self.tool == Tool::Pan && !self.decke_aktiv() && !self.ausbau_bereich_aktiv() && !self.stuetze_aktiv() && !self.achsen_aktiv() && !self.treppe_aktiv() && !self.dach_aktiv() && !self.text_aktiv() && !self.teilgeschoss_aktiv() {
                 CursorIcon::Grab
             } else if self.tool != Tool::Select {
                 CursorIcon::Crosshair

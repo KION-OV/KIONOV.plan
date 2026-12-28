@@ -181,6 +181,10 @@ fn gelaende(_: &Doc, b: &Book) -> usize {
 fn gliederung(_: &Doc, b: &Book) -> usize {
     usize::from(!b.structure.is_empty())
 }
+/// BIM-33
+fn achsbindungen(_: &Doc, b: &Book) -> usize {
+    b.achsen.bindungen.len()
+}
 fn skizzen(_: &Doc, b: &Book) -> usize {
     b.sketches
         .0
@@ -280,6 +284,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "IfcSite bleibt ohne Form" },
     Inhalt { titel: "Projektgliederung", stand: [N, N], zaehlen: gliederung,
         hinweis: "Eigene Gliederung und Zuordnungen fehlen" },
+    Inhalt { titel: "Bindungen an Achsen", stand: [N, N], zaehlen: achsbindungen,
+        hinweis: "Achsen und Bauteile werden geschrieben, ihre Verknüpfung nicht" },
     Inhalt { titel: "Profilskizzen ohne Körper", stand: [N, N], zaehlen: skizzen,
         hinweis: "Nur fertige Profilkörper werden geschrieben" },
     Inhalt { titel: "Technikstrecken im früheren Format", stand: [N, N], zaehlen: alte_technik,

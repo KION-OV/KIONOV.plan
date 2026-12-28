@@ -333,6 +333,7 @@ impl Plan {
                 (Key::U, crate::rahmen::Werkzeug::Dach),
                 (Key::C, crate::rahmen::Werkzeug::Stuetze),
                 (Key::X, crate::rahmen::Werkzeug::Text),
+                (Key::I, crate::rahmen::Werkzeug::Achsen), // BIM-33
                 (Key::Q, crate::rahmen::Werkzeug::Luftraum), // BIM-11
             ] {
                 if hit(k) {
@@ -341,6 +342,8 @@ impl Plan {
                         self.decke_modus_weiter();
                     } else if k == Key::C && self.stuetze_aktiv() {
                         self.stuetze_modus_weiter();
+                    } else if k == Key::I && self.achsen_aktiv() {
+                        self.achsen_modus_weiter(); // BIM-33
                     } else if k == Key::Q && self.teilgeschoss_aktiv() {
                         self.teilgeschoss_modus_weiter(); // BIM-11
                     } else {
@@ -798,6 +801,7 @@ impl Plan {
             self.masszahl_ui(c);
             self.decke_fenster(c);
             self.stuetze_fenster(c);
+            self.achsen_fenster(c); // BIM-33
             self.ausbau_fenster(c); // BIM-17
             self.fassade_fenster(c); // BIM-15
             self.giebel_fenster(c); // BIM-13
