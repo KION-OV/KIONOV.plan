@@ -2,6 +2,7 @@ use super::*;
 mod abschnitt;
 pub(super) mod anschluesse;
 pub(super) mod netzwerk;
+pub(super) mod wege;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::{self, vec2, Context, Ui};
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -22,10 +23,13 @@ pub(super) enum Tool {
     Query,
     // LAND-05
     Hang,
+    // LAND-08
+    Wege,
 }
 pub(crate) struct Editor {
     pub(super) netz: netzwerk::Netz,
     pub(super) hang: anschluesse::Leiste,
+    pub(super) wege: wege::Leiste,
     netz_tasten: Option<bool>,
     uid: String,
     epoch: u64,
@@ -151,6 +155,7 @@ impl Editor {
         let mut e = Self {
             netz: netzwerk::Netz::neu(&base, &original),
             hang: anschluesse::Leiste::neu(p),
+            wege: wege::Leiste::neu(p),
             netz_tasten: None,
             walls,
             before,
@@ -290,6 +295,10 @@ impl Editor {
                 self.hang_controls(ui);
                 return;
             }
+            Tool::Wege => {
+                self.wege_controls(ui);
+                return;
+            }
             _ => {}
         }
         let p = &mut self.params;
@@ -334,7 +343,8 @@ impl Editor {
             | Tool::Hole
             | Tool::Zone
             | Tool::Query
-            | Tool::Hang => unreachable!(),
+            | Tool::Hang
+            | Tool::Wege => unreachable!(),
             Tool::Bore => {
                 ui.label(bold("Baugrund", 19.));
                 ui.label("Tiefen in m unter Bestand. Angaben gelten nur am Bohrpunkt.");
@@ -758,6 +768,7 @@ impl Editor {
             .netz_aenderungen()
             .into_iter()
             .chain(self.hang_aenderungen())
+            .chain(self.wege_aenderungen())
         {
             row(&name, a, b);
         }
@@ -1040,6 +1051,7 @@ impl Editor {
                         ui.horizontal_wrapped(|ui| {
                             for (tool, name) in [
                                 (Tool::Hang, "Anschlüsse"),
+                                (Tool::Wege, "Wege & Zufahrt"),
                                 (Tool::Point, "Höhenpunkt"),
                                 (Tool::Edge, "Bruchkante"),
                                 (Tool::Contour, "Höhenlinie"),

@@ -290,8 +290,9 @@ impl Forms {
         if !movable(&s.surface, k) {
             return Some("liegt auf der Grundstücksgrenze und bleibt fest");
         }
-        if let Some(grund) = self.hang_sperrt(s, k) {
-            return Some(grund);
+        let grund = self.hang_sperrt(s, k).or_else(|| self.verkehr_sperrt(s, k));
+        if grund.is_some() {
+            return grund;
         }
         let ring = self.zonenring(&s.surface)?;
         (!terrain::within(s.surface.points[k].p, &ring))

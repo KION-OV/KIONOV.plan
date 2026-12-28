@@ -16,6 +16,7 @@ mod netztest;
 mod phasen;
 #[cfg(test)]
 mod tests;
+pub(crate) mod verkehr; // LAND-08
 pub(crate) use dialog::Editor;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -54,6 +55,9 @@ pub(in crate::gelaende) struct Forms {
     /// LAND-05 · Anschlüsse am Haus und Höhenvarianten.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hang: Option<Box<hang::Hang>>,
+    /// LAND-08 · Zufahrten, Wege, Stellplätze und Bewegungsflächen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    verkehr: Option<Box<verkehr::Verkehr>>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -271,6 +275,7 @@ impl Forms {
         }
         self.hang_anwenden(&mut t)?;
         self.schnittpunkte(&mut t)?;
+        self.verkehr_einsetzen(&mut t)?;
         for (i, b) in self.bores.iter().enumerate() {
             let valid = |s: &str| {
                 !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
@@ -503,6 +508,8 @@ struct Study {
     ansprechbar: usize,
     /// LAND-05 · Punkte, deren Höhe ein Anschluss bestimmt.
     gekoppelt: HashSet<usize>,
+    /// LAND-08 · Achsen und Flächen auf dem fertigen Gelände.
+    verkehr: verkehr::Stand,
     hill: bool,
     site: Site,
     surface: Terrain,
@@ -585,6 +592,7 @@ impl Study {
         Ok(Self {
             ansprechbar: grund.points.len() + forms.nodes.len(),
             gekoppelt: forms.hang_punkte(&surface, grund.points.len() + forms.nodes.len()),
+            verkehr: verkehr::Stand::neu(forms, &surface, &tin)?,
             grund,
             hill: hill.is_some(),
             site,

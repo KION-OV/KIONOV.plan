@@ -4,6 +4,7 @@ use dialog::{Editor, Tool};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Stroke, Ui, Vec2};
 mod hangbild;
 mod netzbild;
+mod wegbild;
 
 #[derive(Clone, Copy)]
 pub(super) struct Orbit {
@@ -513,6 +514,7 @@ impl Editor {
         if dig.is_none() {
             self.netz_malen(&pen, cam, data);
             self.hang_malen(&pen, cam, data);
+            self.wege_malen(&pen, cam, data);
         }
         let mut handles = vec![];
         if interactive && self.drawing.is_none() && (self.tool == Tool::Pit) == self.excavation {
@@ -524,7 +526,8 @@ impl Editor {
                 | Tool::Contour
                 | Tool::Hole
                 | Tool::Zone
-                | Tool::Query => {}
+                | Tool::Query
+                | Tool::Wege => {}
                 Tool::Hang => {
                     let hilf = self.params.hilfspunkte();
                     let frei = (0..data.ansprechbar).filter(|i| !hilf.contains(i));
@@ -668,6 +671,10 @@ impl Editor {
                     y: p.y,
                     hoehe: None,
                 });
+            } else if self.tool == Tool::Wege {
+                if let Some(p) = ort {
+                    self.weg_klick(p);
+                }
             } else if self.tool == Tool::Query {
                 if let Some(p) = ort {
                     let v = &mut self.netz.messung;
@@ -733,7 +740,7 @@ impl Editor {
         }
         if response.drag_started() {
             if let Some(start) = ui.input(|i| i.pointer.press_origin()) {
-                let mode = if matches!(self.tool, Tool::Edge | Tool::Hang) {
+                let mode = if matches!(self.tool, Tool::Edge | Tool::Hang | Tool::Wege) {
                     Knob::Rotate
                 } else {
                     nearest(start).map_or(Knob::Rotate, |q| q.1)

@@ -3,7 +3,7 @@
 use super::technikbild;
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 9] = [
+pub(super) const NAMEN: [&str; 12] = [
     "Gelaendenetz-Lageplan",
     "Gelaendenetz-Raum",
     "Gelaendenetz-Abfrage",
@@ -14,6 +14,10 @@ pub(super) const NAMEN: [&str; 9] = [
     "Hanganschluesse-Raum",
     "Hangvarianten-Vergleich",
     "Hangvarianten-Pruefen",
+    // LAND-08
+    "Wege-Laengsprofil",
+    "Wege-Schleppkurve",
+    "Wege-Pruefen",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
@@ -21,7 +25,8 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.land_tools = None;
     match ix {
         0..=5 => p.gelaendenetz_zeigen(ix),
-        _ => p.hang_zeigen(ix - 6),
+        6..=8 => p.hang_zeigen(ix - 6),
+        _ => p.wege_zeigen(ix - 9),
     }
 }
 
