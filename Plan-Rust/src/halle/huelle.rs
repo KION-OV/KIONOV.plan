@@ -6,7 +6,7 @@
 //! Stützen, die Längswände laufen an den Ecken durch. Das Dach deckt Binder
 //! und Wände bis zur Außenkante.
 use super::*;
-use crate::fassade::raster::{teilung, Ausrichtung};
+use crate::fassade::{raster::teilung, Ausrichtung};
 use crate::stellplatz::{quer, richtung};
 use crate::stuetze::{stoff, STAHL};
 use std::cell::RefCell;
