@@ -5,7 +5,7 @@ use super::*;
 
 /// Gehört diese Klasse zu den Bauteilen, die ein Vorkommen führt?
 pub(super) fn merken(kind: &str, key: &str) -> bool {
-    const TEILE: [&str; 7] = ["item/", "furniture/", "column/", "beam/", "shaft/", "lift/", "stair/"];
+    const TEILE: [&str; 8] = ["item/", "furniture/", "ausbau/", "column/", "beam/", "shaft/", "lift/", "stair/"];
     let bauteil = !kind.starts_with("REL") && !kind.ends_with("TYPE") && kind != "PROPERTYSET" && kind != "OPENINGELEMENT";
     bauteil && TEILE.iter().any(|t| key.starts_with(t))
 }

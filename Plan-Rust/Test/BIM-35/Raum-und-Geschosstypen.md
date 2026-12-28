@@ -14,6 +14,7 @@ Das Prüfhaus ist erfunden und beruht auf keinem realen Projekt.
 | Anschlüsse | Liegt am Rand schon eine passende Wand, teilen sich beide Räume diese Wand. So bleibt eine durchgehende Außen- oder Flurwand ein Bauteil, und nur Fenster und Türen darin gehören zum Zimmer. Ohne Wand an dieser Stelle setzt der Typ sein eigenes Wandstück. |
 | Teil am Typ ändern | Öffnungen mit Breite, Höhe, Brüstung und Lage, Wände mit Lage, Höhe, Dicke oder Wandtyp, Möbel und Stützen mit Ort und Drehung. Anschließende Wände, Öffnungen und Punkte an der Wandoberfläche folgen. |
 | Spiegeln | Möbel werden seitenverkehrt gebaut: Anschlag, Reihenfolge der Module, Spüle und Schenkel wechseln die Seite. Das Geländer einer Treppe und die Türseite eines Aufzugs wechseln mit. |
+| Innenausbau | Höhe, Feldmaß und Revisionsöffnungen gehören zum Typ. Gespiegelt und gedreht wandert nur der Ort der Öffnung mit, denn Feld und Größe richten sich nach der längsten Raumkante. Hat ein Raum die gleiche Decke schon mit anderen Öffnungen, gehört sie ab jetzt dazu und gilt als bewusste Abweichung. |
 | Kopieren | Eine Geschosskopie nimmt Möbel, Innenausbau, Stützen und Träger mit, auch ohne Typ. Kopierte Zimmer bleiben Vorkommen. Eine Gruppenkopie macht das ebenso, wenn alle eigenen Wände und Öffnungen des Zimmers dabei sind. |
 | IFC | Eine IfcGroup je Typ und je Vorkommen mit Spiegelung, Drehung und Abweichungen |
 | Änderung am Typ | Die Vorschau nennt, wer folgt und wer welche Abweichung behält. Die Übernahme ist ein Schritt im Verlauf. |
@@ -57,7 +58,7 @@ Koordinaten in Metern. Drei Geschosse, Achsmaß 16,00 × 8,00 m, lichte Höhe 2,
 | Außenwände | 30 cm auf den Achsen x 0 und 16, y 0 und 8 |
 | Flurwand | 20 cm auf y 6 |
 | Trennwände | 20 cm auf x 4, 8 und 12 von y 0 bis 6 |
-| Bäder | Je Zimmer zwei Wände mit 10 cm und 2,00 m Achslänge in der Ecke zum Flur |
+| Bäder | Je Zimmer zwei Wände mit 10 cm und 2,00 m Achslänge in der Ecke zum Flur, ohne Schichtaufbau |
 | Fenster | 1,40 × 1,40 m mit 0,90 m Brüstung, nach der Änderung am Typ 1,80 × 1,50 m mit 0,80 m |
 | Türen | Zimmer 0,90 × 2,10 m, Bad 0,80 × 2,00 m, eine Zimmertür 1,01 × 2,10 m |
 | Gespiegelt | Je zwei Zimmer im ersten und zweiten Geschoss, keines im dritten |
@@ -90,6 +91,8 @@ Die Sollwerte stehen in [Pruefblatt-Erweiterung.csv](Pruefblatt-Erweiterung.csv)
 
 **Viele Zimmer.** 101 × 1,80 × 1,50 = 272,70 m² Fensterfläche.
 
+**Revisionsöffnung.** Im Vorbild liegt sie bei (7,00, 1,70), vom Ursprung des Typs aus bei (3,00, 1,70). Gespiegelt an x 8 wird daraus x 9,00. Bei 90° um (30, 0) wird daraus (28,30, 3,00) und in der um 10 m versetzten Kopie x 38,30. Diese fünf Werte E1 bis E5 kamen nach dem ersten gemeinsamen Testlauf dazu, von Hand gerechnet und vor dem ersten Lauf dieser Prüfung festgelegt.
+
 ## Tests
 
 Die Tests stehen in `src/raumtypen/tests.rs` und `src/raumtypen/tests/erweiterung.rs`. Jeder Wert aus dem Prüfblatt wird mit dem Modell verglichen. Ein fehlender oder zusätzlicher Wert lässt den Test fehlschlagen.
@@ -114,13 +117,16 @@ Die Tests stehen in `src/raumtypen/tests.rs` und `src/raumtypen/tests/erweiterun
 | Leitungen | Leuchte, Schalter und Steckdose mit Leitungen und Stromkreis, auch nach dem Entfernen |
 | IFC-Gruppen | 13 Gruppen in jedem Schema, jede Tür und jedes Fenster in genau einer |
 | 101 Zimmer | Eine Änderung am Typ erreicht alle, die Vorschau stimmt mit dem Ergebnis überein |
+| Revisionsöffnung | Rasterdecke gespiegelt, gedreht, kopiert und bewusst abweichend, im IFC je Decke genau eine Gruppe |
 | KI-Agent | Vollständiger Ablauf von der Antwort über die Vorschau bis zur Rücknahme |
 
 Die Fensterprobe hat acht neue Bilder: Übersicht, Anlegen, Einsetzen, Vorschau, Abweichung, Grundriss, Geschosstyp und Wand am Typ.
 
 ## Stand
 
-Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Die erste Fassung übersetzt fehlerfrei. Die Erweiterung mit Kopien, Änderungen am Typ, gespiegelten Möbeln, weiteren Bauteilen und IFC-Gruppen ist noch nicht übersetzt. Gelaufen sind die Tests noch nicht, auch der Vergleich mit beiden Prüfblättern steht aus. Die Bilder der Fensterprobe sind nicht aufgenommen, das Fenster ist also noch nicht am Bildschirm geprüft.
+Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Die erste Fassung übersetzt fehlerfrei. Die Erweiterung mit Kopien, Änderungen am Typ, gespiegelten Möbeln, weiteren Bauteilen und IFC-Gruppen ist noch nicht übersetzt.
+
+Im ersten gemeinsamen Testlauf brachen alle Prüfungen am Prüfhaus schon beim Aufbau des Prüfhauses ab. Die Badwände hatten einen Wandtyp mit 80 mm Tragschicht, PLAN verlangt mindestens 100 mm. Die Wände bleiben 10 cm dick wie in der Handrechnung und haben jetzt keinen Schichtaufbau. Ein weiterer Lauf steht aus, ebenso der Vergleich mit beiden Prüfblättern. Die Bilder der Fensterprobe sind nicht aufgenommen, das Fenster ist also noch nicht am Bildschirm geprüft.
 
 ## Offene Punkte
 
@@ -131,6 +137,8 @@ Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Die erste Fa
 | Maßbindungen | Maße, die eine Bindung halten, bleiben außerhalb des Typs. |
 | Möbel | Eine Wohninsel mit einseitiger Verlängerung und ein Modulaufbau, der sich gespiegelt nicht bauen lässt, behalten ihre Form. |
 | Leitungen beim Kopieren | Geschoss- und Gruppenkopie nehmen Netzpunkte und Leitungen nur aus Vorkommen mit. |
-| IFC | Netzpunkte stehen in ihrer Anlage und nicht in der Gruppe des Zimmers. Innenausbau schreibt PLAN noch nicht nach IFC. Beim Lesen entsteht aus den Gruppen kein Typ. |
+| IFC | Netzpunkte stehen in ihrer Anlage und nicht in der Gruppe des Zimmers. Beim Lesen entsteht aus den Gruppen kein Typ. |
+| Dünne Wände | Ein Schichtaufbau braucht mindestens 100 mm Tragschicht. Trennwände mit 10 cm samt Putz sind nur ohne Schichten möglich. |
+| Glastrennwände | Das Raster einer Glastrennwand gehört noch nicht zum Typ und wird nicht mitkopiert. |
 | Große Projekte | Ab 400 Bauteilen rechnet die Vorschau im Hintergrund, die Übernahme nutzt das fertige Ergebnis. Die Dauer ist noch nicht gemessen. |
 | Fachliche Abnahme | Offen |

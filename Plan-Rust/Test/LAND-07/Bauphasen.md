@@ -17,7 +17,7 @@ Alle Maße, Bodenprofile und Kennwerte sind synthetisch. Der Fall prüft die Sof
 
 Im unveränderten Projekt **Baugrube → Freie Sohle zeichnen** wählen. Nacheinander drei bis 64 Punkte auf die Geländeoberfläche setzen. Über **Kontur schließen** abschließen. Jede Ecke lässt sich als Griff oder numerisch bearbeiten. Das Werkzeug erlaubt auch einspringende Ecken. Im Modell sind bis zu 16 Gruben und 16 Phasennummern möglich. Die Böschung hat je Grube ein einheitliches Verhältnis von horizontaler Ausladung zu Höhe. Die Eckanschlüsse werden auf Gehrung berechnet.
 
-Die Sohle muss vollständig unter dem Ausgangsgelände bleiben. Selbstüberschneidungen, sehr spitze Winkel und Anschnitte der Grundstücksgrenze können eine Korrektur erfordern. Gleichzeitige Gruben dürfen sich nicht im Aushubvolumen überschneiden. Zeitlich gestaffelte Gruben werden vom jeweils verbleibenden Gelände abgezogen. Bei zu aufwendigen Verschneidungen fordert der Editor eine Vereinfachung an. Innere Aussparungen, vertikale Verbauelemente und phasenweise geometrische Verfüllung sind offen.
+Die Sohle muss vollständig unter dem Ausgangsgelände bleiben. Selbstüberschneidungen, sehr spitze Winkel und Anschnitte der Grundstücksgrenze können eine Korrektur erfordern. Gleichzeitige Gruben dürfen sich nicht im Aushubvolumen überschneiden. Zeitlich gestaffelte Gruben werden vom jeweils verbleibenden Gelände abgezogen. Bei zu aufwendigen Verschneidungen fordert der Editor eine Vereinfachung an. Innere Aussparungen sind offen. Verbau, Arbeitsraum und Hinterfüllung beschreibt [Baugrube und Erdmassen](Baugrube.md).
 
 ## Bilanz in Kubikmetern
 

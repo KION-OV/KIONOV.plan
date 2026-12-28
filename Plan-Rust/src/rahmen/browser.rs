@@ -79,6 +79,7 @@ impl Plan {
                 // BIM-11: Teilgeschosse des aktiven Geschosses und Einstieg für Lufträume.
                 self.teilgeschoss_browser(ui, frei);
                 self.brandschutz_browser(ui, frei); // BRA-01
+                self.einheiten_browser(ui, frei); // BIM-34
                 // Umbrechen statt die Spalte zu verbreitern.
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(6.);
@@ -98,6 +99,7 @@ impl Plan {
                     ui.add_space(6.);
                     ui.add_enabled_ui(frei, |ui| self.level_picker(ui));
                 });
+                self.einheiten_browser(ui, frei); // BIM-34
             }
             ui.add_space(4.);
         }
@@ -185,9 +187,21 @@ impl Plan {
             if zeile(ui, "Dachfenster und Einbauten …", "", self.dacheinbau.open, false) && frei {
                 self.run_entry_action(Action::Dacheinbauten);
             }
+            // BIM-38
+            if zeile(ui, "Vordächer und Wintergärten …", "", self.vorbau.open, false) && frei {
+                self.run_entry_action(Action::Vorbauten);
+            }
             // BIM-26
             if zeile(ui, "Dachsicherheit …", "", self.dachsicherheit.open, false) && frei {
                 self.run_entry_action(Action::Dachsicherheit);
+            }
+            // BIM-40
+            if zeile(ui, "Häuser und Fugen …", "", self.hausgruppe.open, false) && frei {
+                self.run_entry_action(Action::Haeuser);
+            }
+            // LIVE-04
+            if zeile(ui, "Entscheidungen …", "", self.entscheidungen.open, false) && frei {
+                self.run_entry_action(Action::Entscheidungen);
             }
             // BIM-16
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
@@ -196,6 +210,26 @@ impl Plan {
             // BIM-35
             if zeile(ui, "Raum- und Geschosstypen …", "", self.raumtypen.open, false) && frei {
                 self.run_entry_action(Action::Raumtypen);
+            }
+            // BIM-42
+            if zeile(ui, "Hallen und Tiefgaragen …", "", self.halle.open, false) && frei {
+                self.run_entry_action(Action::Hallenbau);
+            }
+            // BIM-32
+            if zeile(ui, "Balkone …", "", self.balkone.open, false) && frei {
+                self.run_entry_action(Action::Balkone);
+            }
+            // LAND-10
+            if zeile(ui, "Leitungen & Hausanschlüsse …", "", self.aussenleitungen.open, false) && frei {
+                self.run_entry_action(Action::Aussenleitungen);
+            }
+            // BIM-37
+            if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {
+                self.run_entry_action(Action::Keller);
+            }
+            // BIM-37
+            if zeile(ui, "Schornstein …", "", self.schornstein.open, false) && frei {
+                self.run_entry_action(Action::Schornstein);
             }
         }
     }

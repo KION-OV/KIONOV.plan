@@ -89,22 +89,48 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::regenwasser::FACHAUFTRAG,             // REG-01
     &crate::regenwasser::ANLAGENAUFTRAG,          // REG-02, REG-03
     &crate::baukoerper::dach::FACHAUFTRAG,        // BIM-13
+    &crate::baukoerper::dach::FORMAUFTRAG,        // BIM-36
     &crate::gruendach::FACHAUFTRAG,               // BIM-23
     &crate::flachdach::FACHAUFTRAG,               // BIM-25
     &crate::solar::FACHAUFTRAG,                   // BIM-22
     &crate::dacheinbau::FACHAUFTRAG,              // BIM-24
+    &crate::vorbau::FACHAUFTRAG,                  // BIM-38
     &crate::dachsicherheit::FACHAUFTRAG,          // BIM-26
     &crate::erschliessung::FACHAUFTRAG,           // BIM-16
+    &crate::achsen::FACHAUFTRAG,                  // BIM-33
+    &crate::hausgruppe::FACHAUFTRAG,              // BIM-40
+    &crate::halle::HALLENAUFTRAG,                 // BIM-42
+    &crate::halle::GARAGENAUFTRAG,                // BIM-42
+    &crate::balkon::FACHAUFTRAG,                  // BIM-32
+    &crate::keller::FACHAUFTRAG,                  // BIM-37
+    &crate::schornstein::FACHAUFTRAG,             // BIM-37
     &crate::raumdaten::FACHAUFTRAG,               // BIM-27
     &crate::raumtypen::FACHAUFTRAG,               // BIM-35
+    &crate::einheiten::FACHAUFTRAG,               // BIM-34
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
+    &crate::tuer::FACHAUFTRAG,                    // BIM-39
+    &crate::glaswand::FACHAUFTRAG,                // BIM-39
+    &crate::ausbau::FACHAUFTRAG,                  // BIM-41
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
     &crate::elektro::FACHAUFTRAG,                 // ELT-09
     &crate::regelwerk::FACHAUFTRAG,
+    &crate::richtpreise::FACHAUFTRAG, // KOS-01
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
     &crate::gelaende::erdarbeit::hanghaus::formen::fachauftrag::FACHAUFTRAG, // LAND-02
+    &crate::gelaende::erdarbeit::hanghaus::formen::hang::fachauftrag::FACHAUFTRAG, // LAND-05
+    &crate::gelaende::erdarbeit::hanghaus::formen::verkehr::fachauftrag::FACHAUFTRAG, // LAND-08
+    &crate::grundstueck::fachauftrag::FLURSTUECKE, // LAND-03
+    &crate::grundstueck::fachauftrag::AUFLAGEN,    // LAND-04
+    &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUND,     // LAND-06
+    &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUBE,     // LAND-07
+    &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::FREIANLAGEN, // LAND-09
+    &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::BAEUME,      // LAND-09
+    &crate::aussenleitungen::FACHAUFTRAG, // LAND-10
+    &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11
+    &crate::mitrechnung::entscheidung::fachauftrag::FACHAUFTRAG, // LIVE-04
+    &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
 ];
 
 /// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.
@@ -168,7 +194,8 @@ impl Stand {
             None => String::new(),
         };
         Ok(Self {
-            projekt: p.book.meta.uid.clone(),
+            // BIM-40: Der Vorschlag gilt dem Haus, für das er entstand.
+            projekt: crate::hausgruppe::namensraum(&p.book, &p.book.meta.uid),
             revision: p.revision.current(),
             geschoss: p.book.index(),
             modul,

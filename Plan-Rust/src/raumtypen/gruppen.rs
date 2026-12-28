@@ -27,13 +27,13 @@ fn schluessel(ix: Option<usize>, ziel: &Ziel) -> Vec<String> {
         Ziel::Moebel(id) => vec![format!("furniture/{id}")],
         Ziel::Stuetze(id) => vec![format!("column/{id}")],
         Ziel::Traeger(id) => vec![format!("beam/{id}")],
+        Ziel::Ausbau(id) => vec![format!("ausbau/{id}")],
         Ziel::Schacht(id) => vec![format!("shaft/{id}/"), format!("lift/{id}")],
         Ziel::Treppe(nr) => {
             let kennung = ix.map(|lower| crate::treppe::Kennung { lower, nr: *nr }.schluessel());
             kennung.map(|k| format!("stair/{k}")).into_iter().collect()
         }
-        // Netzpunkte und Leitungen stehen in ihrer Anlage, Innenausbau wird
-        // nicht geschrieben.
+        // Netzpunkte und Leitungen stehen in ihrer Anlage.
         _ => Vec::new(),
     }
 }

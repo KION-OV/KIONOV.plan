@@ -51,6 +51,25 @@ impl Rahmen {
         let (s, t) = self.lokal(p);
         self.dach(t).max(self.gaube(s, t))
     }
+    /// BIM-34: Gaubendach als ebene Stücke im Grundriss. Über jedem gilt die
+    /// höhere aus diesem Stück und der Dachfläche.
+    pub fn stuecke(&self) -> Vec<([Pt; 4], Ebene)> {
+        let ebene = |c0: f64, cs: f64, ct: f64| {
+            let g = self.u * cs + self.m * ct;
+            Ebene { gx: g.x, gy: g.y, c: c0 - g.x * self.a.x - g.y * self.a.y }
+        };
+        let feld = |s0: f64, s1: f64| {
+            [self.punkt(s0, self.t0), self.punkt(s1, self.t0), self.punkt(s1, self.t1), self.punkt(s0, self.t1)]
+        };
+        if !self.sattel {
+            return vec![(feld(self.s0, self.s1), ebene(self.e - self.tb * self.t0, 0., self.tb))];
+        }
+        let m = (self.s0 + self.s1) * 0.5;
+        vec![
+            (feld(self.s0, m), ebene(self.r - self.tb * m, self.tb, 0.)),
+            (feld(m, self.s1), ebene(self.r + self.tb * m, -self.tb, 0.)),
+        ]
+    }
     pub fn ecken(&self) -> [Pt; 4] {
         [
             self.punkt(self.s0, self.t0),
@@ -78,22 +97,27 @@ impl Gaube {
     }
     pub fn rahmen(&self, d: &Dach) -> R<Rahmen> {
         let t = d.teile.get(self.teil).ok_or("Das Dachteil der Gaube fehlt.")?;
-        if t.kanten.get(self.kante) != Some(&Kante::Traufe) {
+        if t.gebogen() {
+            return Err("Auf dem gebogenen Tonnendach gibt es keine Gaube. Ein Dachfenster setzen.".into());
+        }
+        if t.kanten[t.basis(self.kante)] != Kante::Traufe || !t.dachkanten().contains(&self.kante) {
             return Err("Gauben sitzen in der Fläche einer Traufe.".into());
         }
         let (a, u, m) = t.innen_normale(self.kante);
         if u.x.abs().min(u.y.abs()) > 1e-9 {
             return Err("Gauben gehen nur an achsparallelen Traufen.".into());
         }
-        let ta = t.neigung.to_radians().tan();
+        let ta = t.neigung_von(self.kante).to_radians().tan();
+        // Über einem Knick zählt der Abstand ab der Knicklinie.
+        let traufe = d.traufe + t.beginn(self.kante).1;
         let tb = self.neigung.to_radians().tan();
         let t0 = self.abstand;
-        let e = d.traufe + ta * t0 + self.hoehe;
+        let e = traufe + ta * t0 + self.hoehe;
         let sattel = self.art == Gaubenart::Sattel;
         let (s0, s1) = (self.mitte - self.breite * 0.5, self.mitte + self.breite * 0.5);
         let (t1, r, te) = if sattel {
             let r = e + tb * self.breite * 0.5;
-            ((r - d.traufe) / ta, r, (e - d.traufe) / ta)
+            ((r - traufe) / ta, r, (e - traufe) / ta)
         } else {
             if ta - tb < 0.05 {
                 return Err("Die Schleppgaube braucht eine flachere Neigung als das Dach.".into());
@@ -101,7 +125,7 @@ impl Gaube {
             let t1 = t0 + self.hoehe / (ta - tb);
             (t1, e, t1)
         };
-        Ok(Rahmen { a, u, m, s0, s1, t0, t1, e, r, te, traufe: d.traufe, ta, tb, sattel })
+        Ok(Rahmen { a, u, m, s0, s1, t0, t1, e, r, te, traufe, ta, tb, sattel })
     }
     /// Öffnung als achsparalleles Rechteck.
     pub fn oeffnung(&self, d: &Dach) -> R<Cut> {

@@ -37,6 +37,12 @@ impl System {
             Self::TimberComposite => "TIMBER_CONCRETE_COMPOSITE",
         }
     }
+    /// Tragschichten, die ohne Dämmung als verputzte Innenwand vorkommen. Bei
+    /// Ständern und Verbund beschreibt der Schlüssel nur den Systemraum.
+    pub const INNEN: [System; 3] = [Self::Masonry, Self::Reinforced, Self::Clt];
+    pub fn innenwand(self) -> bool {
+        Self::INNEN.contains(&self)
+    }
     pub fn envelope(self) -> bool {
         matches!(self, Self::SteelFrame | Self::TimberComposite)
     }
@@ -70,6 +76,14 @@ impl Spec {
             System::Masonry | System::Reinforced => None,
             _ => Some(mat),
         };
+    }
+    /// Wechselt den Kern auf Wunsch des Nutzers oder des KI-Agenten. Ein
+    /// Baustoff, der zum bisherigen Kern gehört, wird dabei gelöst.
+    pub(crate) fn kern_wechseln(&mut self, mat: System) {
+        if mat != self.material() {
+            self.interior = self.interior.take().and_then(|i| i.ohne_kern()).map(Box::new);
+        }
+        self.assign_material(mat);
     }
     pub(crate) fn layers(&self) -> [(&'static str, &'static str, f32); 4] {
         [

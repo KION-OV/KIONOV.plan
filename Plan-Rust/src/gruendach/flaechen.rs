@@ -371,11 +371,13 @@ impl Aufteilung {
         let mut out: std::collections::BTreeMap<Bereich, f64> = Default::default();
         for s in &self.stuecke {
             let f = &self.dach[s.flaeche];
-            if (f.teil, f.kante) != (teil, kante) {
+            // Flächen desselben Dachteils überdecken sich nicht. Zur selben
+            // Traufe gehören am Mansarddach zwei davon (BIM-36).
+            if f.teil != teil {
                 continue;
             }
             let a: f64 = stuecke.iter().map(|p| signed(&und(ccw(p.clone()), &s.ring)).abs()).sum();
-            if a > 0. {
+            if a > if f.kante == kante { 0. } else { 1e-6 } {
                 *out.entry(s.bereich).or_default() += a;
             }
         }

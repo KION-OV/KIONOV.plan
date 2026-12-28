@@ -137,7 +137,7 @@ impl Liste<'_> {
         let (d, b) = (self.d, self.u.book);
         let (teil, kante) = (*teil, *kante);
         abschnitt(ui, "Gewählte Dachfläche");
-        let neigung = d.teile.get(teil).map_or(0., |t| t.neigung);
+        let neigung = d.teile.get(teil).map_or(0., |t| t.neigung_von(kante));
         ui.label(txt(format!("{} · Neigung {}°", d.teilname((teil, kante)), zahl(neigung, 1))).size(14.).color(INK));
         let s = &b.dachsicherheit;
         if s.grenze(dach, Grenze::Randabstand).is_some() && s.grenze(dach, Grenze::Seillaenge).is_some() {

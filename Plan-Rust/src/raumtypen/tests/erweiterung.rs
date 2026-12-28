@@ -26,6 +26,7 @@ fn kopien_typaenderungen_und_weitere_bauteile_treffen_die_handrechnung() {
     leitungen(&mut ist);
     ifc_gruppen(&mut ist);
     hundert(&mut ist);
+    revisionsoeffnung(&mut ist);
     pruefung::vergleichen(BLATT, ist);
 }
 
@@ -181,7 +182,9 @@ fn badwand(ist: &mut pruefung::Masse) {
     let tuer = art(&p, Kind::Door).into_iter().filter(|i| !am_flur(i)).map(|i| i.thick);
     assert!((gleich(tuer) - 0.20).abs() < 1e-9, "Die Badtür sitzt in der dickeren Wand.");
     // Ein Wandtyp des Projekts bringt Dicke und Schichten mit.
-    let (nr, _, dicke) = p.book.types.wandtypen().into_iter().find(|(_, n, _)| n == "Trennwand 10").unwrap();
+    assert!(p.apply_step(false).unwrap());
+    let (nr, _, dicke) = p.book.types.wandtypen().into_iter().find(|(_, n, _)| n == "Innenwand 20").unwrap();
+    assert!((dicke - 0.20).abs() < 1e-9);
     let werte = Teilwerte { wandtyp: Some(nr), ..Default::default() };
     Auftrag::TeilAendern { typ: 1, teil: wand, werte }.ausfuehren(&mut p).unwrap();
     let eigene = |v: &Vorkommen| match v.teile[&wand] {
@@ -193,6 +196,7 @@ fn badwand(ist: &mut pruefung::Masse) {
     for id in ziele {
         assert!((finde(&p.doc, id).unwrap().thick - dicke).abs() < 1e-9);
         assert_eq!(p.book.types.zuordnung(id).map(|(n, _)| n), Some(nr));
+        assert!(p.book.walls.contains_key(&id), "Der Wandtyp bringt seine Schichten mit.");
     }
 
     let tisch = teil(&p, |t| matches!(t, Teil::Moebel(_)));
@@ -350,6 +354,73 @@ fn hundert(ist: &mut pruefung::Masse) {
     ist.insert("Z2", flaeche(fenster(&p).iter()));
 }
 
+/// Rasterdecke mit Revisionsöffnung: gespiegelt, gedreht, kopiert und bewusst
+/// abweichend. Feld und Größe richten sich nach der längsten Raumkante und
+/// bleiben gleich, nur der Punkt wandert mit.
+fn revisionsoeffnung(ist: &mut pruefung::Masse) {
+    use crate::ausbau::{geometrie::pruefe_revision, Revision};
+    let mut p = leer("Decke");
+    rohbau(&mut p, 0).unwrap();
+    vorbild(&mut p).unwrap();
+    let ort = Ort::Raum { punkt: PUNKTE[0] };
+    let luke = Revision { punkt: Pt::new(7., 1.7), mass: [0.4, 0.6] };
+    for a in [
+        Ausbauauftrag::Anlegen { ebene: 0, typ: "DB-04".into(), ort, waende: vec![] },
+        Ausbauauftrag::Hoehe { ausbau: 1, hoehe: Some(2.3) },
+        Ausbauauftrag::Revision { ausbau: 1, oeffnungen: vec![luke.clone()] },
+    ] {
+        a.ausfuehren(&mut p).unwrap();
+    }
+    anlegen().ausfuehren(&mut p).unwrap();
+    einsetzen(&mut p, 0, &[(8., true)]).unwrap();
+    let lage = Lage { ursprung: Pt::new(30., 0.), winkel: 90., gespiegelt: false };
+    Auftrag::Einsetzen { typ: 1, geschoss: None, lagen: vec![lage] }.ausfuehren(&mut p).unwrap();
+    let gedreht = p.book.raumtypen.vorkommen.values().next_back().unwrap();
+    let eigene = gedreht.teile.values().filter(|b| !b.anschluss);
+    let ids: Vec<u32> = eigene.filter_map(|b| if let Ziel::Bauteil(id) = b.ziel { Some(id) } else { None }).collect();
+    p.start_group(&ids);
+    p.preview_group(true, Pt::new(10., 0.));
+    p.finish_group();
+    let decken = &p.book.ausbau.liste;
+    assert_eq!(decken.len(), 4);
+    for a in decken.values() {
+        assert_eq!((a.feld, a.revision.len(), a.revision[0].mass), (Some([0.625, 0.625]), 1, luke.mass));
+        pruefe_revision(&p.doc, &p.book, 0, a.id).unwrap();
+    }
+    ist.insert("E1", decken[&2].revision[0].punkt.x);
+    ist.insert("E2", decken[&3].revision[0].punkt.x);
+    ist.insert("E3", decken[&3].revision[0].punkt.y);
+    ist.insert("E4", decken[&4].revision[0].punkt.x);
+    ist.insert("E5", gleich(decken.values().map(|a| a.hoehe.unwrap())));
+    ohne_abweichung(&p);
+    dauerhaft(&p, "Decke");
+    // Jede Decke steht im IFC in genau einer Gruppe.
+    let (text, _) = crate::ifc_check::checked_schema(&p.doc, &p.book, &p.book.meta, Schema::ALLE[0]).unwrap();
+    let nummern: Vec<&str> = text.lines().filter(|z| z.contains("=IFCCOVERING(")).filter_map(|z| z.split('=').next()).collect();
+    assert_eq!(nummern.len(), 4);
+    for n in nummern {
+        let nennt = |z: &&str| z.contains("=IFCRELASSIGNSTOGROUP(") && z.split(['(', ')', ',', ';']).any(|t| t == n);
+        assert_eq!(text.lines().filter(nennt).count(), 1, "{n}");
+    }
+
+    // Eine Handänderung bleibt nach der nächsten Typänderung erhalten.
+    Ausbauauftrag::Revision { ausbau: 2, oeffnungen: vec![] }.ausfuehren(&mut p).unwrap();
+    assert_eq!(p.book.raumtypen.vorkommen.values().filter(|v| v.abweichend()).count(), 1);
+    typ_aendern(&mut p, Teilwerte { breite: Some(1.60), ..Default::default() });
+    assert!(p.book.ausbau.get(2).unwrap().revision.is_empty());
+    assert!([1, 3, 4].iter().all(|id| p.book.ausbau.get(*id).unwrap().revision.len() == 1));
+
+    // Hat der Raum schon eine Decke ohne Öffnung, gehört sie dazu und weicht ab.
+    let id = nummer(&p, "Zimmer 2");
+    Auftrag::Loesen { vorkommen: id }.ausfuehren(&mut p).unwrap();
+    let typ = &p.book.raumtypen.typen[&1];
+    let wieder = Auftrag::Einsetzen { typ: 1, geschoss: None, lagen: vec![Lage::an_ecke(typ, Pt::new(8., 0.), 0., true)] };
+    let e = wieder.anwenden(&p.doc, &p.book).unwrap();
+    assert_eq!((e.book.ausbau.liste.len(), e.abweichend.len()), (4, 1), "{:?}", e.abweichend);
+    wieder.ausfuehren(&mut p).unwrap();
+    assert!(e.book.raumtypen == p.book.raumtypen, "Die Vorschau nennt dieselben Abweichungen.");
+}
+
 #[test]
 fn unpassende_werte_und_zu_kurze_waende_aendern_nichts() {
     let mut p = eingerichtet(0);
@@ -385,5 +456,5 @@ fn der_agent_aendert_wand_und_moebel_am_typ() {
     a.ausfuehren(&mut p).unwrap();
     assert!((moebel_x(&p)[0] - 5.2).abs() < 1e-9);
     let auszug = (fachauftrag::FACHAUFTRAG.auszug)(&p).unwrap();
-    assert!(auszug["wandtypen"].to_string().contains("Trennwand 10"));
+    assert!(auszug["wandtypen"].to_string().contains("Innenwand 20"));
 }

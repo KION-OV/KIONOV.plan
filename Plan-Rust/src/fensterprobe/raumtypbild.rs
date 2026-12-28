@@ -73,8 +73,8 @@ pub(crate) fn vorbild(p: &mut Plan) -> R<()> {
     zeichnen(p, HOEHE, &waende)?;
     let ids = alle(p, &TRENN)?;
     p.wandtyp_zuweisen("Innenwand 20", &innenwand(12.5, 175.), &ids)?;
-    let ids = alle(p, &BAD)?;
-    p.wandtyp_zuweisen("Trennwand 10", &innenwand(10., 80.), &ids)?;
+    // Die 10 cm dicken Badwände bleiben ohne Schichten. Ein Wandtyp beginnt bei
+    // 10 cm Tragschicht zuzüglich Putz.
     oeffnung(p, AUSSEN[0], 6., "fenster_dk", [1.40, 1.40, 0.90])?;
     oeffnung(p, FLUR, 7., "tuer_innen", [0.90, 2.10, 0.])?;
     oeffnung(p, BAD[1], 1., "tuer_innen", [0.80, 2.00, 0.])?;

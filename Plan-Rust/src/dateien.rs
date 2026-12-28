@@ -301,6 +301,7 @@ impl Plan {
             Ok(s) => {
                 self.files.recovery = s.latest();
                 self.workspace.restore(s.root.clone());
+                self.mitrechnung.wiederherstellen(s.root.clone()); // LIVE-01
                 self.files.recent = read(&s.root.join("zuletzt.json"), 65536)
                     .ok()
                     .and_then(|v| serde_json::from_slice::<PathBuf>(&v).ok());
@@ -348,7 +349,7 @@ impl Plan {
         }
         Ok(())
     }
-    fn unsaved_tools(&self) -> bool {
+    pub(crate) fn unsaved_tools(&self) -> bool {
         self.tech.pending()
             || self.series.open
             || self.offset.is_some()
@@ -369,9 +370,16 @@ impl Plan {
             || self.flachdach.pending() // BIM-25
             || self.solar.pending() // BIM-22
             || self.dacheinbau.pending() // BIM-24
+            || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
+            || self.hausgruppe.pending() // BIM-40
             || self.erschliessung.pending() // BIM-16
             || self.raumtypen.pending() // BIM-35
+            || self.halle.pending() // BIM-42
+            || self.balkone.pending() // BIM-32
+            || self.aussenleitungen.pending() // LAND-10
+            || self.keller.pending() // BIM-37
+            || self.schornstein.pending() // BIM-37
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()

@@ -7,7 +7,7 @@
 //! Traufe, Ortgang und Dachrand enden lotrecht wie der Dachkörper im Modell.
 use super::zellen::{Art, Zellen};
 use super::*;
-use crate::baukoerper::dach::{daecher, Dachtyp};
+use crate::baukoerper::dach::{daecher, tonne, Dachtyp};
 
 /// Geschnittene Dachfläche in Modellkoordinaten entlang der Schnittlinie.
 pub(super) struct Spur {
@@ -16,20 +16,26 @@ pub(super) struct Spur {
     /// Oberkante Dachhaut an `x0` und `x1`.
     pub z0: f64,
     pub z1: f64,
-    /// Senkrechte Dicke des Dachkörpers.
-    pub dicke: f64,
+    /// Senkrechte Dicke des Dachkörpers an `x0` und `x1`. Nur am Tonnendach
+    /// ist sie an beiden Enden verschieden.
+    pub dicke: [f64; 2],
     pub typ: &'static Dachtyp,
     /// BIM-25: Eine Gefälledämmung ersetzt diese Fläche im Bild.
     pub keil: bool,
 }
 impl Spur {
+    fn anteil(&self, x: f64) -> f64 {
+        if self.x1 - self.x0 > 1e-9 { (x - self.x0) / (self.x1 - self.x0) } else { 0. }
+    }
     fn oben(&self, x: f64) -> f64 {
-        let q = if self.x1 - self.x0 > 1e-9 { (x - self.x0) / (self.x1 - self.x0) } else { 0. };
-        self.z0 + (self.z1 - self.z0) * q
+        self.z0 + (self.z1 - self.z0) * self.anteil(x)
+    }
+    fn dicke(&self, x: f64) -> f64 {
+        self.dicke[0] + (self.dicke[1] - self.dicke[0]) * self.anteil(x)
     }
     /// Unterseite des Dachkörpers an der Stelle `x`.
     pub fn unterseite(&self, x: f64) -> f64 {
-        self.oben(x) - self.dicke
+        self.oben(x) - self.dicke(x)
     }
     /// Dieselbe Fläche wie ein allgemeiner Körperschnitt.
     pub fn gleich(&self, s: &crate::baukoerper::Span) -> bool {
@@ -49,11 +55,25 @@ pub(super) fn spuren(book: &Book, a: Pt, e: Pt) -> Vec<Spur> {
         for id in &d.flaechen {
             let Some(v) = book.volumes.bodies.iter().find(|v| &v.id == id) else { continue };
             let keil = keile.contains(&id.as_str());
+            if let Some(bogen) = tonne::schnitt(book, v, a, e) {
+                // BIM-36: das ganze Tonnendach in feinen Sehnen.
+                out.extend(bogen.into_iter().map(|s| Spur {
+                    x0: s.x[0],
+                    x1: s.x[1],
+                    z0: s.oben[0],
+                    z1: s.oben[1],
+                    dicke: [s.oben[0] - s.unten[0], s.oben[1] - s.unten[1]],
+                    typ,
+                    keil,
+                }));
+                continue;
+            }
             for s in v.sections(v.z(book), a, e) {
                 if s.kind != crate::baukoerper::Kind::Roof || s.x1 - s.x0 < 1e-4 {
                     continue;
                 }
-                out.push(Spur { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, dicke: s.z0 - s.underside(s.z0), typ, keil });
+                let dicke = [s.z0 - s.underside(s.z0); 2];
+                out.push(Spur { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, dicke, typ, keil });
             }
         }
     }
@@ -116,8 +136,8 @@ pub(super) fn zeichnen(b: &mut Bild, z: &mut Zellen, v: &Page, spuren: &[Spur]) 
         let summe: f64 = s.typ.schichten.iter().map(|q| q.1).sum::<f64>().max(1e-6);
         let mut tiefe = 0.;
         for &(name, mm) in s.typ.schichten {
-            let d = s.dicke * mm / summe;
-            let y = |x: f64, t: f64| v.y(s.oben(x) - t);
+            let d = mm / summe;
+            let y = |x: f64, t: f64| v.y(s.oben(x) - s.dicke(x) * t);
             z.schraeg(
                 b,
                 v.x(s.x0),
@@ -182,6 +202,16 @@ pub(super) fn wandkoepfe(
 pub(super) fn dachwaende(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book: &Book, a: Pt, e: Pt) {
     use crate::baukoerper::dach::wand;
     use crate::schichten::Lage;
+    // BIM-36: Glas zwischen den Sheds.
+    for d in daecher(book) {
+        let hoehe = wand::hoehe_von(book, wand::ebene_von(book, d).unwrap_or(0));
+        for g in d.glasbaender() {
+            for (x0, x1, unten, o0, o1) in wand::schnitt(&g.kopf, a, e) {
+                let (l, r, u) = (v.x(x0), v.x(x1), v.y(hoehe + unten));
+                b.poly(&[[l, v.y(hoehe + o0)], [r, v.y(hoehe + o1)], [r, u], [l, u]], 0xa9cfdb, INK, 0.7);
+            }
+        }
+    }
     for k in wand::koepfe(doc, book) {
         let level = book.house.as_ref().map_or(doc, |h| h.doc(doc, k.ix));
         let Some(w) = level.items.iter().find(|w| w.id == k.wand) else { continue };

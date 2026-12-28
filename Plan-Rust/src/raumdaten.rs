@@ -114,6 +114,10 @@ fn keypart(s: &str) -> bool {
 }
 
 impl RoomBook {
+    /// BIM-38: Der Raum verschwindet mit seinem Wintergarten.
+    pub(crate) fn vergessen(&mut self, key: &str) {
+        self.records.retain(|r| r.key != key);
+    }
     /// Nur für den synthetischen H1-Entwurf mit übereinstimmenden Grundrissen.
     pub(crate) fn h1_levels(d:&Doc,b:&Book)->Result<Self,String>{
         let all=places(d,b);
@@ -281,6 +285,38 @@ impl RoomBook {
     }
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
+    }
+    /// BIM-40: Raumbuch eines gespiegelten Hauses. Die Wände behalten ihre
+    /// Kennungen, ihre Reihenfolge um den Raum ändert sich. Ein Raum ohne
+    /// eindeutiges Gegenstück steht zur Zuordnung an.
+    pub(crate) fn umgezogen(&self, alt: (&Doc, &Book), neu: (&Doc, &Book), punkt: impl Fn(Pt) -> Pt) -> Self {
+        type Stelle = (String, Vec<u32>, Pt);
+        let lesen = |(d, b): (&Doc, &Book), ix: usize| -> Vec<Stelle> {
+            let Some(p) = plan(d, b, ix) else { return Vec::new() };
+            let rooms = raeume::mit_oeffnung(p, b.house.as_ref(), ix);
+            let slots = slots(b, ix, &rooms);
+            let stelle = |(s, r): (String, Raum)| {
+                let mut w = r.waende.clone();
+                w.sort_unstable();
+                (s, w, r.mitte)
+            };
+            slots.into_iter().zip(rooms).map(stelle).collect()
+        };
+        let mut je: HashMap<usize, (Vec<Stelle>, Vec<Stelle>)> = HashMap::new();
+        let mut out = self.clone();
+        for r in out.records.iter_mut().filter(|r| r.state == Status::Linked) {
+            let (vorher, nachher) = je.entry(r.ix).or_insert_with(|| (lesen(alt, r.ix), lesen(neu, r.ix)));
+            let ziel = vorher.iter().find(|s| s.0 == r.slot).and_then(|(_, w, m)| {
+                let m = punkt(*m);
+                let gleich = nachher.iter().filter(|s| s.1 == *w);
+                gleich.min_by(|x, y| x.2.dist(m).total_cmp(&y.2.dist(m)))
+            });
+            match ziel {
+                Some(s) => r.slot.clone_from(&s.0),
+                None => r.state = Status::Review,
+            }
+        }
+        out
     }
     pub fn pending(&self) -> usize {
         self.records

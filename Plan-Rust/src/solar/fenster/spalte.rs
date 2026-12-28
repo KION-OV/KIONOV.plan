@@ -149,7 +149,7 @@ impl Liste<'_> {
             Auswahl::Flaeche(dach, teil, kante) => {
                 let Some(d) = daecher(b).iter().find(|d| d.id == *dach) else { return };
                 abschnitt(ui, "Gewählte Dachfläche");
-                let neigung = d.teile.get(*teil).map_or(0., |t| t.neigung);
+                let neigung = d.teile.get(*teil).map_or(0., |t| t.neigung_von(*kante));
                 let art = if neigung <= FLACH_BIS { "aufgeständert" } else { "dachparallel" };
                 ui.label(txt(format!("{} · {}", d.name, d.teilname((*teil, *kante)))).size(14.).color(INK));
                 ui.label(txt(format!("Neigung {}°, Module liegen {art}", zahl(neigung, 1))));

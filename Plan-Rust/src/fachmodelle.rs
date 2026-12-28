@@ -85,6 +85,7 @@ impl Fachbereich {
 const FELDER: &[(&str, Fachbereich)] = &[
     ("tragwerk", Fachbereich::Tragwerk),
     ("network", Fachbereich::Leitungsnetz),
+    ("aussenleitungen", Fachbereich::Leitungsnetz), // LAND-10
     ("elektro", Fachbereich::Elektro),
     ("lueftung", Fachbereich::Lueftung),
     ("heizung", Fachbereich::Heizung),

@@ -177,6 +177,25 @@ impl Ridge {
     }
 }
 
+/// Abschnitte der Kante p → q, die auf keiner Kante der anderen Umrisse liegen.
+fn freie_seiten(p: Pt, q: Pt, andere: &[Vec<Pt>]) -> Vec<(Pt, Pt)> {
+    let len = p.dist(q);
+    let u = (q - p) * (1. / len.max(EPS));
+    let belegt: Vec<(f64, f64)> = andere
+        .iter()
+        .flat_map(|r| edges(r))
+        .filter(|(a, b)| cross(u, *a - p).abs() < 1e-7 && cross(u, *b - p).abs() < 1e-7)
+        .map(|(a, b)| (dot(a - p, u), dot(b - p, u)))
+        .map(|(x, y)| (x.min(y), x.max(y)))
+        .filter(|(x, y)| *y > 1e-7 && *x < len - 1e-7)
+        .collect();
+    if belegt.is_empty() {
+        return vec![(p, q)];
+    }
+    let frei = intervals(vec![(0., len)], belegt);
+    frei.into_iter().filter(|(x, y)| y - x > 1e-7).map(|(x, y)| (p + u * x, p + u * y)).collect()
+}
+
 impl Body {
     /// Innere Kellerwandkante als echter Parallelversatz, auch an Innenecken.
     pub fn inner(&self) -> Result<Vec<Pt>, String> {
@@ -352,9 +371,13 @@ impl Body {
                 color,
             });
         };
+        // BIM-36: Reicht eine Öffnung bis an den Rand ihrer Fläche, entfallen
+        // dort beide Seitenflächen. Die Öffnung geht im Nachbarstreifen weiter.
+        let raender: Vec<Vec<Pt>> = self.cuts.iter().filter(|c| !c.form.is_empty()).map(|c| c.rand()).collect();
         let mut border = |ring: &[Pt], hole: bool| {
             let flip = positive(ring) == hole;
-            for (p, q) in edges(ring) {
+            let gegen = if hole { std::slice::from_ref(&self.ring) } else { &raender[..] };
+            for (p, q) in edges(ring).flat_map(|(p, q)| freie_seiten(p, q, gegen)) {
                 let (p, q) = if flip { (q, p) } else { (p, q) };
                 let mut side = |u, v| {
                     let (zu, zv) = (height(u), height(v));
@@ -399,7 +422,7 @@ impl Volumes {
         let mut spans: Vec<_> = self
             .bodies
             .iter()
-            .flat_map(|v| v.sections(v.z(b), a, end))
+            .flat_map(|v| dach::tonne::spannen(b, v, a, end).unwrap_or_else(|| v.sections(v.z(b), a, end))) // BIM-36
             .chain(self.footings.spans(b, a, end))
             .collect();
         if let Some(f) = &self.fit {
@@ -448,7 +471,7 @@ impl Volumes {
                 } else {
                     v.ix(b).unwrap_or(0) as f64 + if v.kind == Kind::Roof { 1. } else { 0. }
                 };
-                v.mesh(v.z(b) + explode * i)
+                dach::tonne::netz_im(b, v, explode * i).unwrap_or_else(|| v.mesh(v.z(b) + explode * i)) // BIM-36
             })
             .collect();
         faces.extend(self.footings.mesh(b, explode));

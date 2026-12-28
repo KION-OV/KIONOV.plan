@@ -35,6 +35,10 @@ pub(crate) enum Lage {
     Randholz,
     Randputz,
     Randdaemmung,
+    /// BIM-39: Füllung einer Glastrennwand.
+    Glas,
+    /// BIM-39: Pfosten und Riegel einer Glastrennwand.
+    Profil,
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Stueck {
@@ -129,6 +133,10 @@ pub(crate) struct Wand {
     pub rahmen: HashMap<u32, Rahmen>,
     pub sockel: bool,
     pub(crate) lagen: Vec<(Lage, &'static str, f64)>,
+    /// BIM-39: Raster einer Glastrennwand.
+    pub(crate) glas: Option<crate::glaswand::Raster>,
+    /// BIM-39: Türen dieser Wand mit gläsernem Blatt.
+    pub(crate) glastueren: Vec<u32>,
     /// BIM-21: Lagen des Dachrands mit eigener Mengenzeile. Im eingeschossigen
     /// Haus liegen dort Sockel und Dachrand mit verschiedener Dicke.
     dachlagen: Vec<(Lage, &'static str, f64)>,
@@ -155,6 +163,8 @@ struct Achse<'a> {
     len: f64,
     spec: Option<Spec>,
     gespeichert: bool,
+    /// BIM-39: Diese Wand ist eine Glastrennwand.
+    glas: bool,
 }
 impl<'a> Achse<'a> {
     fn neu(wand: &'a Item, book: &Book) -> Option<Self> {
@@ -168,8 +178,9 @@ impl<'a> Achse<'a> {
         let stored = book.walls.get(&wand.id);
         let s = stored.cloned().unwrap_or_else(|| Spec::for_wall(mm));
         // Widersprüche niemals durch Skalieren oder Erfinden von Schichten kaschieren.
-        let spec = ((s.total() - mm).abs() < 0.05 && s.range().is_ok()).then_some(s);
-        let gespeichert = stored.is_some() && spec.is_some();
+        let glas = book.glaswaende.zu(wand.id).is_some(); // BIM-39
+        let spec = (!glas && (s.total() - mm).abs() < 0.05 && s.range().is_ok()).then_some(s);
+        let gespeichert = glas || (stored.is_some() && spec.is_some());
         Some(Self {
             wand,
             u,
@@ -177,6 +188,7 @@ impl<'a> Achse<'a> {
             len,
             spec,
             gespeichert,
+            glas,
         })
     }
     fn pos(&self, x: f64, d: f64) -> Pt {
@@ -279,6 +291,14 @@ fn versatz(
     let Some(k) = partner else { return 0. };
     let n = &a[k.partner];
     let mut t = k.ende == 0;
+    // BIM-39: An einer Glastrennwand gibt es keine Gehrung. Die massive Wand
+    // läuft an der Ecke gerade bis zur Außenkante der Glaswand.
+    if n.glas && !w.glas && !t && knoten.len() == 1 {
+        let offset = d - w.wand.thick * 0.5;
+        let q = -dot(w.u * richtung, n.v).signum() * n.wand.thick * 0.5;
+        let x = cross(n.v * q - w.v * offset, n.u) / cross(w.u, n.u);
+        return x.clamp(-w.len * 0.49, w.len * 0.49);
+    }
     if knoten.len() > 1 && !t {
         if gerade {
             // Bei einem Rücksprung hat die durchgehende dickere Hülle Vorrang.
@@ -359,6 +379,8 @@ impl Wand {
             rahmen: HashMap::new(),
             sockel: false,
             dachlagen: Vec::new(),
+            glas: None,
+            glastueren: Vec::new(),
         };
         let mut ausschnitte = Vec::new();
         for &item in oeffnungen {
@@ -379,12 +401,48 @@ impl Wand {
             }
         }
         ausschnitte.sort_by(|a, b| a.links.total_cmp(&b.links));
+        r.glastueren = oeffnungen
+            .iter()
+            .filter(|o| book.oeffnungen.zu(o.id).is_some_and(crate::tuer::glasblatt))
+            .map(|o| o.id)
+            .collect(); // BIM-39
         let grenze = |d, ix| {
             [
                 versatz(achsen, i, 0, &knoten[0], d, ix),
                 w.len + versatz(achsen, i, 1, &knoten[1], d, ix),
             ]
         };
+        // BIM-39: Pfosten, Riegel und Glas anstelle der Schichten.
+        if let Some(g) = book.glaswaende.zu(w.wand.id) {
+            let (p, q) = (grenze(0., 0), grenze(w.wand.thick, r.lagen.len()));
+            // An der Ecke zweier Glaswände läuft die erste durch.
+            let vorrang = |s: usize| {
+                matches!(knoten[s].as_slice(), [k] if k.ende != 0 && achsen[k.partner].glas && i < k.partner)
+            };
+            let von = if vorrang(0) { p[0].min(q[0]) } else { p[0].max(q[0]) };
+            let bis = if vorrang(1) { p[1].max(q[1]) } else { p[1].min(q[1]) };
+            let cuts: Vec<_> = ausschnitte.iter().map(|o| ([o.links, o.rechts], [o.unten, o.oben])).collect();
+            let raster = crate::glaswand::Raster::neu(g, [von, bis], w.wand.height, w.wand.thick, &cuts);
+            r.lagen = vec![(Lage::Glas, "Trennwandglas", g.glas), (Lage::Profil, "Trennwandprofil", raster.tiefe)];
+            r.teile.extend(raster.teile.iter().map(|t| {
+                let (lage, halb) = match t.art {
+                    crate::glaswand::Teilart::Glas => (Lage::Glas, g.glas / 2.),
+                    _ => (Lage::Profil, raster.tiefe / 2.),
+                };
+                let (a, b) = (w.wand.thick / 2. - halb, w.wand.thick / 2. + halb);
+                Stueck {
+                    tuer: None,
+                    polygon: [w.pos(t.x[0], a), w.pos(t.x[1], a), w.pos(t.x[1], b), w.pos(t.x[0], b)],
+                    unten: t.z[0],
+                    oben: t.z[1],
+                    lage,
+                    im_plan: raster.im_plan(t),
+                    laibung: false,
+                }
+            }));
+            r.glas = Some(raster);
+            return r;
+        }
         let mut d = 0.;
         let mut a = grenze(d, 0);
         for (j, &(lage, _, staerke)) in r.lagen.iter().enumerate() {
@@ -871,8 +929,12 @@ impl<'a> Bezug<'a> {
     }
     pub fn build(&self) -> Wand {
         let mut wand = Wand::neu(self.achsen, self.i, self.knoten, self.openings, self.book);
+        if wand.glas.is_some() {
+            return wand; // BIM-39
+        }
         if let Some((p, eg)) = self.deck.filter(|_| !self.spec().is_some_and(Spec::partition)) {
-            wand.platte(&self.achsen[self.i], p, eg)
+            wand.platte(&self.achsen[self.i], p, eg);
+            crate::balkon::rand_oeffnen(&mut wand.teile, self.book, self.wall()); // BIM-32
         }
         if let Some((p, unten)) = self.dach.filter(|_| !self.spec().is_some_and(Spec::partition)) {
             wand.dachrand(&self.achsen[self.i], p, unten)
@@ -1027,7 +1089,10 @@ pub(crate) fn randkoerper(
     for wall in doc.items.iter().filter(|w| w.kind == Kind::Wall) {
         let Some(axis) = Achse::neu(wall, book) else { continue };
         if axis.spec.as_ref().is_some_and(|s| !s.partition()) {
-            rim.platte(&axis, plate, base);
+            let mut teile = Wand::default();
+            teile.platte(&axis, plate, base);
+            crate::balkon::rand_oeffnen(&mut teile.teile, book, wall); // BIM-32
+            rim.teile.append(&mut teile.teile);
         }
     }
     rim.teile
@@ -1102,6 +1167,7 @@ pub(crate) fn vorschau(doc: &Doc, book: &Book, b: &Basis, s: &Spec) -> Vec<Menge
     details.house = book.house.clone();
     details.oeffnungen = book.oeffnungen.clone(); // DET-05
     details.freiraeume = book.freiraeume.clone();
+    details.glaswaende = book.glaswaende.clone(); // BIM-39
     if let Some(w) = d.items.iter_mut().find(|v| v.id == b.wall) {
         w.thick = s.total() as f64 / 1000.
     }

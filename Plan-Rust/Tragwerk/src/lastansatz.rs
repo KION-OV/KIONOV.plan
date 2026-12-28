@@ -23,6 +23,7 @@ mod solar;
 #[cfg(test)]
 pub(crate) mod tests;
 mod vorschau;
+pub(crate) use nutzung::{kategorielast, raumlast}; // LIVE-02
 pub(crate) use sicht::Sicht;
 pub(crate) use vorschau::Fallbild;
 

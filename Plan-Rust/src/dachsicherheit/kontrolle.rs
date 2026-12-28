@@ -673,7 +673,7 @@ fn tueren(doc: &Doc, b: &Book, d: &Dach, h: &Haut, x: &mut Dachstand) {
             let faenge: Vec<(f64, f64)> = x
                 .faenge
                 .iter()
-                .filter(|f| h.flaeche_an((f.von + f.bis) * 0.5).is_some_and(|f| (f.teil, f.kante) == (i, k)))
+                .filter(|f| h.flaeche_an((f.von + f.bis) * 0.5).is_some_and(|f| (f.teil, t.basis(f.kante)) == (i, k)))
                 .map(|f| (dot(f.von - a, u), dot(f.bis - a, u)))
                 .map(|(p, q)| (p.min(q), p.max(q)))
                 .collect();

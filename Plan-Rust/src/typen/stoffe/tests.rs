@@ -234,3 +234,46 @@ fn stoffe_datei_rolle_und_pruefsumme() -> R<()> {
     assert_eq!(key.layer(&e), None);
     Ok(())
 }
+
+/// BIM-27: Innenwand mit 220 mm Stahlbeton und 2 × 10 mm Putz. Von Hand:
+/// 0,02 / 0,7 + 0,22 / 2,2 = 0,128571 m²K/W.
+#[test]
+fn stoffe_betoninnenwand_mit_waermewiderstand() -> R<()> {
+    use crate::analyse::raumhuelle::{Aufbau, Raumhuelle};
+    use crate::detail::material::System;
+    let mut s = Spec::default();
+    s.set_partition(true);
+    (s.outside, s.inside, s.core) = (10., 10., 220.);
+    s.assign_material(System::Reinforced);
+
+    // Der Baustoff des Kerns muss zur Tragschicht passen.
+    s.interior = Some(Box::new(Interior::example()));
+    assert!(s.range().is_err());
+    s.interior = Some(Box::new(Interior::beispiel(System::Reinforced)));
+    s.range()?;
+    assert_eq!(s.layer_material(2).unwrap().role, "REINFORCED_CONCRETE");
+
+    let mut d = crate::beispiel::haus();
+    let mut b = Book::default();
+    let innen = |d: &Doc, b: &Book| {
+        let h = Raumhuelle::lesen(d, b);
+        let t = h.zonen.iter().flat_map(|z| &z.teile).find(|t| t.key.starts_with("I-")).cloned();
+        t.expect("Innenwand zwischen zwei Räumen")
+    };
+    let t = innen(&d, &b);
+    let id: u32 = t.key[2..].parse().unwrap();
+    assert!(t.aufbau.is_none());
+    d.items.iter_mut().find(|i| i.id == id).unwrap().thick = 0.24;
+    b.walls.insert(id, s.clone());
+    match innen(&d, &b).aufbau {
+        Some(Aufbau::Schichten { r, .. }) => assert!((r - 0.128571).abs() < 1e-6, "{r}"),
+        a => panic!("{a:?}"),
+    }
+
+    // Ein anderer Kern löst nur die Zuordnung des Kerns.
+    s.kern_wechseln(System::Clt);
+    s.range()?;
+    assert!(s.layer_material(2).is_none());
+    assert_eq!(s.layer_material(3).unwrap().role, "INTERIOR_PLASTER");
+    Ok(())
+}

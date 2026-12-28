@@ -319,6 +319,8 @@ fn erschliessen(p: &mut Plan) -> R<()> {
         tuer_hoehe: AUFZUGTUER.1,
         halte: (EG..=OG3).collect(),
         grube: 1.1,
+        sohle: Some(0.25),
+        grubenwand: Some(0.25),
         kopf: HOEHE_OG,
         vorplatz: 1.5,
     };

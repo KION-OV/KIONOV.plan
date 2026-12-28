@@ -36,13 +36,16 @@ fn moebel(book: &mut Book, paare: &mut Paare, quelle: &str, ziel: &str, delta: P
 }
 fn ausbau(book: &mut Book, paare: &mut Paare, von: usize, nach: usize, delta: Pt, waehlen: impl Fn(&Ort) -> bool) {
     let vorbild: Vec<_> = book.ausbau.auf_ebene(von).filter(|a| waehlen(&a.ort)).cloned().collect();
-    for a in vorbild {
+    for mut a in vorbild {
         // Ohne ihre Wände hätte die Bekleidung keinen Träger.
         let Some(waende) = a.waende.iter().map(|w| bauteil(paare, *w)).collect::<Option<Vec<_>>>() else { continue };
         let ort = match a.ort {
             Ort::Raum { punkt } => Ort::Raum { punkt: punkt + delta },
             Ort::Bereich { kontur } => Ort::Bereich { kontur: kontur.into_iter().map(|p| p + delta).collect() },
         };
+        for r in &mut a.revision {
+            r.punkt = r.punkt + delta;
+        }
         let id = book.ausbau.naechste_id();
         paare.insert(Ziel::Ausbau(a.id), Ziel::Ausbau(id));
         book.ausbau.liste.insert(id, crate::ausbau::Ausbau { id, ebene: nach, ort, waende, ..a });

@@ -2,7 +2,12 @@ use super::*;
 use crate::app::{INK, SUB, TEAL, WHITE};
 use dialog::{Editor, Tool};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Stroke, Ui, Vec2};
+mod hangbild;
+mod erdbild; // LAND-06, LAND-07
+mod gartenbild; // LAND-09
 mod netzbild;
+mod wasserbild; // LAND-11
+mod wegbild;
 
 #[derive(Clone, Copy)]
 pub(super) struct Orbit {
@@ -199,6 +204,7 @@ fn move_knob(
                     for p in &mut q.outline {
                         *p = *p + delta;
                     }
+                    q.bau_schieben(delta);
                 } else {
                     q.width = (q.width + 2. * shift.x).clamp(0.25, 24.);
                     q.length = (q.length + 2. * shift.y).clamp(0.25, 24.);
@@ -367,7 +373,13 @@ impl Editor {
         }
         let mut cam = orbit.camera(r, &self.before.surface);
         let mut auftrag = None;
+        let mut wegpunkt = None;
+        let mut gartenpunkt = None;
         if self.tool == Tool::Layers && !self.review {
+            if self.erdbau.bohrschnitt {
+                self.bohrschnitt_malen(ui, r);
+                return;
+            }
             if self.section {
                 self.profile(ui, r);
                 return;
@@ -449,13 +461,8 @@ impl Editor {
                 .find(|q| q.phase == self.phase)
                 .map_or(d.mesh.as_slice(), |s| s.mesh.as_slice())
         });
-        projected_faces(
-            ui,
-            r,
-            cam,
-            faces,
-            if dig.is_none() { &data.wall } else { &[] },
-        );
+        let mauern = dig.map(|_| self.mauern_im_aushub(data));
+        projected_faces(ui, r, cam, faces, mauern.as_ref().unwrap_or(&data.wall));
         let point = |i: usize| {
             let n = &ground.points[i];
             cam.project(v(n.p, n.z))
@@ -475,8 +482,8 @@ impl Editor {
             // Grundlinien der tatsächlichen EG-Wände als Orientierung.
             for &(a, b) in &self.walls {
                 stroke(
-                    cam.project(v(a, self.base.datum)),
-                    cam.project(v(b, self.base.datum)),
+                    cam.project(v(a, data.site.datum)),
+                    cam.project(v(b, data.site.datum)),
                     1.6,
                     Color32::from_black_alpha(128),
                 );
@@ -511,7 +518,12 @@ impl Editor {
         }
         if dig.is_none() {
             self.netz_malen(&pen, cam, data);
+            self.hang_malen(&pen, cam, data);
+            self.wege_malen(&pen, cam, data);
+            self.garten_malen(&pen, cam, data);
+            self.wasser_malen(&pen, cam, data);
         }
+        self.erdbau_malen(&pen, cam, data, dig.is_some());
         let mut handles = vec![];
         if interactive && self.drawing.is_none() && (self.tool == Tool::Pit) == self.excavation {
             match self.tool {
@@ -522,7 +534,15 @@ impl Editor {
                 | Tool::Contour
                 | Tool::Hole
                 | Tool::Zone
-                | Tool::Query => {}
+                | Tool::Query
+                | Tool::Wege
+                | Tool::Garten
+                | Tool::Wasser => {}
+                Tool::Hang => {
+                    let hilf = self.params.hilfspunkte();
+                    let frei = (0..data.ansprechbar).filter(|i| !hilf.contains(i));
+                    handles.extend(frei.map(|i| (point(i), Knob::Point(i), "")));
+                }
                 Tool::Point | Tool::Edge => {
                     let hilf = self.params.hilfspunkte();
                     for i in (0..data.ansprechbar).filter(|i| !hilf.contains(i)) {
@@ -568,7 +588,7 @@ impl Editor {
                 }
                 Tool::Pit => {
                     if let Some(q) = self.params.pit.get(self.item) {
-                        let z = q.floor(self.base.datum);
+                        let z = q.floor(self.current.site.datum);
                         let corners = q
                             .ring()
                             .iter()
@@ -601,6 +621,7 @@ impl Editor {
         for &(p, knob, name) in &handles {
             let active = match knob {
                 Knob::Point(j) if self.tool == Tool::Edge => self.edge_from == Some(j),
+                Knob::Point(j) if self.tool == Tool::Hang => self.hang.auswahl.contains(&j),
                 Knob::Point(j) | Knob::Lage(j) => j == self.point,
                 Knob::Vertex(i) => i == self.corner,
                 _ => true,
@@ -660,6 +681,10 @@ impl Editor {
                     y: p.y,
                     hoehe: None,
                 });
+            } else if matches!(self.tool, Tool::Wege | Tool::Wasser) {
+                wegpunkt = ort;
+            } else if self.tool == Tool::Garten {
+                gartenpunkt = ort;
             } else if self.tool == Tool::Query {
                 if let Some(p) = ort {
                     let v = &mut self.netz.messung;
@@ -668,7 +693,9 @@ impl Editor {
                     }
                 }
             } else if let Some((_, Knob::Point(i) | Knob::Lage(i), _)) = hover.and_then(nearest) {
-                if self.tool == Tool::Edge {
+                if self.tool == Tool::Hang {
+                    self.hang.waehle(i);
+                } else if self.tool == Tool::Edge {
                     if let Some(a) = self.edge_from.take() {
                         if a != i {
                             let [von, bis] = [a, i].map(|k| ground.points[k].code.clone());
@@ -723,7 +750,10 @@ impl Editor {
         }
         if response.drag_started() {
             if let Some(start) = ui.input(|i| i.pointer.press_origin()) {
-                let mode = if self.tool == Tool::Edge {
+                let mode = if matches!(
+                    self.tool,
+                    Tool::Edge | Tool::Hang | Tool::Wege | Tool::Garten | Tool::Wasser
+                ) {
                     Knob::Rotate
                 } else {
                     nearest(start).map_or(Knob::Rotate, |q| q.1)
@@ -808,6 +838,16 @@ impl Editor {
             FontId::proportional(12.),
             INK,
         );
+        if let Some(p) = wegpunkt {
+            if self.tool == Tool::Wasser {
+                self.wasser_klick(p);
+            } else {
+                self.weg_klick(p);
+            }
+        }
+        if let Some(p) = gartenpunkt {
+            self.garten_klick(p);
+        }
         if let Some(e) = auftrag {
             let setzt = matches!(e, netz::Eingriff::PunktSetzen { .. });
             if self.eingriff(&e) && setzt {

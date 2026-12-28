@@ -25,6 +25,7 @@ mod rechnen;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use bilanz::Bilanz; // LIVE-03
 pub(crate) use fenster::Fenster;
 
 type R<T> = Result<T, String>;
@@ -221,6 +222,39 @@ pub(crate) struct Heizung {
     pub bauteile: BTreeMap<String, Bauteilwerte>,
 }
 impl Heizung {
+    // BIM-38: Ein Wintergarten trägt dieselbe Angabe wie sein Raum.
+    pub fn unbeheizt(&self, raum: &str) -> bool {
+        self.raeume.get(raum).is_some_and(|r| r.unbeheizt)
+    }
+    pub fn unbeheizt_setzen(&mut self, raum: &str, name: &str, kalt: bool) {
+        if self.unbeheizt(raum) == kalt {
+            return;
+        }
+        self.eingabe = self.eingabe.saturating_add(1);
+        let r = self.raeume.entry(raum.into()).or_default();
+        if r.name.trim().is_empty() {
+            r.name = name.into();
+        }
+        r.unbeheizt = kalt;
+        if r.leer() {
+            self.raeume.remove(raum);
+        }
+    }
+    /// Der Raum ist derselbe, hat aber einen neuen Schlüssel.
+    pub fn umschluesseln(&mut self, alt: &str, neu: &str) {
+        if self.raeume.contains_key(neu) {
+            return;
+        }
+        if let Some(r) = self.raeume.remove(alt) {
+            self.eingabe = self.eingabe.saturating_add(1);
+            self.raeume.insert(neu.into(), r);
+        }
+    }
+    pub fn raum_vergessen(&mut self, raum: &str) {
+        if self.raeume.remove(raum).is_some() {
+            self.eingabe = self.eingabe.saturating_add(1);
+        }
+    }
     pub fn is_empty(&self) -> bool {
         self.eingabe == 0 && self.leer()
     }

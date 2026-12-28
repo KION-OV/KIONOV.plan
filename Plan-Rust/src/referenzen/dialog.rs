@@ -378,7 +378,10 @@ impl Editor {
             .show(&mut opts, |ui| {
                 ui.spacing_mut().item_spacing = vec2(5., 5.);
                 match self.tab {
-                    0 => self.files(ui),
+                    0 => {
+                        self.files(ui);
+                        self.achsen_ui(ui); // BIM-33
+                    }
                     1 => self.results(ui),
                     3 => self.transfer_ui(ui),
                     4 => self.bcf_ui(ui),
