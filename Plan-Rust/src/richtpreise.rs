@@ -32,7 +32,7 @@ mod fenster;
 mod katalog;
 mod kodex;
 mod preis;
-#[cfg(test)]
+// Auch für die Bilder der Fensterprobe, deshalb nicht nur in Tests.
 pub(crate) mod probe;
 mod projekt;
 mod suche;

@@ -45,8 +45,8 @@ pub(super) fn aufnehmen(k: Arc<Katalog>) {
 /// wird nur vom eigenen Rechner gelesen, nie aus dem Netz.
 pub(crate) fn anfordern(c: &Context) {
     static EINMAL: Once = Once::new();
-    // Tests hängen nie von Dateien im Benutzerkonto ab.
-    if cfg!(test) {
+    // Tests und Prüfbilder hängen nie von Dateien im Benutzerkonto ab.
+    if cfg!(test) || crate::fensterprobe::size().is_some() {
         return;
     }
     EINMAL.call_once(|| {
