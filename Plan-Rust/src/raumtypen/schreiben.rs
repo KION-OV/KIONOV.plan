@@ -513,7 +513,7 @@ impl Werkbank {
             // Hat der Raum diese Bekleidung schon, gehört sie ab jetzt dazu.
             let raum = crate::ausbau::geometrie::raum(self.plan(s.ix), *punkt);
             let da = self.b.ausbau.auf_ebene(s.ix).find(|a| {
-                let darin = |p: &Pt| raum.as_ref().is_some_and(|r| crate::gelaende::contains_path(&r.punkte, &[*p]));
+                let darin = |p: &Pt| raum.as_ref().is_some_and(|r| crate::gelaende::contains_path(&r.kontur, &[*p]));
                 a.typ == soll.typ && a.waende == waende && matches!(&a.ort, Ort::Raum { punkt } if darin(punkt))
             });
             if let Some(id) = da.map(|a| a.id).filter(|id| !self.vergeben(&Ziel::Ausbau(*id))) {

@@ -137,7 +137,8 @@ impl Formular {
                 Auftrag::Zuruecksetzen { .. } => "Auf den Typ zurücksetzen",
                 Auftrag::Loesen { .. } => "Vom Typ lösen",
                 Auftrag::Entfernen { .. } => "Vorkommen entfernen",
-                _ => "Typ entfernen",
+                Auftrag::TypEntfernen { .. } => "Typ entfernen",
+                _ => "Änderung prüfen",
             },
         }
     }
@@ -343,7 +344,8 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
                 Auftrag::Zuruecksetzen { .. } => "Das Vorkommen folgt danach wieder dem Typ.",
                 Auftrag::Loesen { .. } => "Die Bauteile bleiben stehen und folgen dem Typ nicht mehr.",
                 Auftrag::Entfernen { .. } => "Das Vorkommen und seine eigenen Bauteile entfallen. Gemeinsame Wände bleiben beim Nachbarn.",
-                _ => "Alle Vorkommen werden gelöst. Ihre Bauteile bleiben stehen.",
+                Auftrag::TypEntfernen { .. } => "Alle Vorkommen werden gelöst. Ihre Bauteile bleiben stehen.",
+                _ => "Die Vorschau zeigt den Stand nach der Übernahme.",
             };
             ui.label(RichText::new(text).size(14.));
         }

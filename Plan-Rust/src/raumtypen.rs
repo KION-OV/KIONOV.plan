@@ -46,7 +46,7 @@ mod uebergabe;
 
 pub(crate) use auftrag::{Auftrag, Quelle, Teilwerte};
 pub(crate) use fachauftrag::FACHAUFTRAG;
-pub(crate) use fenster::Editor;
+pub(crate) use fenster::{Editor, Formular};
 pub(crate) use lage::Lage;
 pub(crate) use mengen::tabelle;
 #[allow(unused_imports)] // Übergabe an die Einheiten aus BIM-34.
@@ -263,6 +263,10 @@ impl Typ {
             return None;
         }
         self.bauteil(b.item.host).map(|w| &w.item).filter(|w| w.kind == Kind::Wall)
+    }
+    /// Fenster des Typs mit ihrer Teilnummer.
+    pub(crate) fn fenster(&self) -> impl Iterator<Item = (u32, &crate::kern::Item)> {
+        self.teile.iter().filter_map(|(nr, t)| Some((*nr, t.item().filter(|i| i.kind == Kind::Window)?)))
     }
     /// Umgebendes Rechteck der Wandachsen in den Koordinaten des Typs.
     pub(crate) fn rahmen(&self) -> (Pt, Pt) {

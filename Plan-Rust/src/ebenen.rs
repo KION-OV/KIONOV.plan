@@ -432,6 +432,7 @@ impl Plan {
                 crate::raumtypen::abgleich::geschoss_kopieren(&mut book, von, von + 1, &nummern);
             }
         }
+        let h = book.house.as_ref().unwrap();
         h.check(&self.doc)?;
         let ix = h.levels.len() - 1;
         self.try_commit_all(self.doc.clone(), book, false)?;

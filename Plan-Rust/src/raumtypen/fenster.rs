@@ -12,7 +12,7 @@ use eframe::egui::*;
 mod formular;
 mod spalte;
 
-pub(super) use formular::Formular;
+pub(crate) use formular::Formular;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Blickfeld {
@@ -101,6 +101,15 @@ impl Plan {
         *self.raumtypen = Editor { open: true, ebene: self.book.index(), wahl, formular, ..Default::default() };
     }
 
+    /// Wählt ein Vorkommen und zeigt sein Geschoss.
+    pub(crate) fn raumtypen_waehlen(&mut self, id: Option<u32>) {
+        self.raumtypen.wahl = id;
+        let v = id.and_then(|id| self.book.raumtypen.vorkommen.get(&id));
+        if let Some(ix) = v.and_then(|v| ebene(&self.book, &v.geschoss)) {
+            self.raumtypen.ebene = ix;
+        }
+    }
+
     /// Kontextmenü im Raum: Typ anlegen oder das Vorkommen öffnen.
     pub(crate) fn kontext_raumtyp(&mut self, ui: &mut Ui, punkt: Pt) {
         use crate::kontext::punkt as zeile;
@@ -108,7 +117,7 @@ impl Plan {
             let name = self.book.raumtypen.vorkommen[&id].name.clone();
             if zeile(ui, &format!("{name} · Typ und Abweichungen …"), "") {
                 self.raumtypen_oeffnen(None);
-                self.raumtypen.wahl = Some(id);
+                self.raumtypen_waehlen(Some(id));
             }
         } else if crate::raeume::erkennen(&self.doc).iter().any(|r| r.innen && crate::gelaende::contains_path(&r.punkte, &[punkt]))
             && zeile(ui, "Raumtyp aus diesem Raum …", "")
@@ -126,7 +135,7 @@ impl Plan {
         ui.separator();
         if zeile(ui, &format!("{name} · Typ und Abweichungen …"), "") {
             self.raumtypen_oeffnen(None);
-            self.raumtypen.wahl = Some(vorkommen);
+            self.raumtypen_waehlen(Some(vorkommen));
         }
         if eigen {
             if zeile(ui, "Änderung in den Typ übernehmen …", "") {

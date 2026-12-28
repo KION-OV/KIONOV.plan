@@ -104,7 +104,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     if vor != nach {
         v.aenderungen.push(zeile("Bauteile im Projekt", Some(vor.to_string()), Some(nach.to_string())));
     }
-    v.betroffen = e.folgen;
+    v.betroffen = if e.folgen.is_empty() { vec![e.text.clone()] } else { e.folgen };
     v.unsicher = e.abweichend.iter().map(|a| format!("Abweichung bleibt: {a}")).chain(e.hinweise).collect();
     Ok(v)
 }
