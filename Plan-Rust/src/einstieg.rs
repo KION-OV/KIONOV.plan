@@ -1153,6 +1153,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Beispiel mit Prüfblatt · Umnutzung, Rückbau, Anbau und Dachausbau in vier Bauzuständen"
     ),
     cmd!(
+        Action::Reference(3), // BIM-29, vorläufige Nummer bis zum Zusammenführen
+        "Referenzbüro",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Bürogebäude mit Kern, zwei Treppenhäusern und Technik auf dem Dach"
+    ),
+    cmd!(
         Action::Campus,
         "Büropark",
         "",
