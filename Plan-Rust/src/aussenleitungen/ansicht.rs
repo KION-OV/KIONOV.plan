@@ -1,7 +1,7 @@
 //! Darstellung im Grundriss, auf dem Planblatt, im Gebäudeschnitt und in 3D.
 //! Alle Ansichten lesen dieselben aufgelösten Leitungen. Ohne Höhe gibt es eine
 //! Linie im Grundriss, aber keinen Körper in Schnitt und 3D.
-use super::lauf::{kreuzung, ACHSE};
+use super::lauf::{kreuzung, Stelle, ACHSE};
 use super::*;
 use crate::app::{INK, TEAL, WHITE};
 use crate::kern::Doc;
@@ -225,6 +225,15 @@ pub(crate) fn schnitt(d: &Doc, b: &Book, von: Pt, bis: Pt) -> Vec<Schnittteil> {
             let Some([t, u]) = kreuzung([p.ort, q.ort], [von, bis]) else { continue };
             let s = p.station + (q.station - p.station) * t;
             if !(l.aussen[0] - EPS..=l.aussen[1] + EPS).contains(&s) {
+                continue;
+            }
+            // Das Rohr endet an der Schachtwand. Im Schacht steht kein Rohr.
+            let ort = p.ort + (q.ort - p.ort) * t;
+            let im_schacht = |s: &Stelle| {
+                let Some(Anschluss::Schacht(i)) = &s.an else { return false };
+                e.schaechte.get(i).is_some_and(|x| x.durchmesser.is_some_and(|dm| x.ort.dist(ort) < dm / 2.))
+            };
+            if im_schacht(p) || im_schacht(q) {
                 continue;
             }
             let richtung = (q.ort - p.ort) * (1. / p.ort.dist(q.ort));

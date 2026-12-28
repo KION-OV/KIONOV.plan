@@ -178,7 +178,11 @@ fn urteilen(ist: f64, soll: f64, g: Guete) -> Urteil {
     }
 }
 fn soll_text(a: &Angabe, einheit: &str) -> String {
-    format!("verlangt sind {} {einheit} ({})", zahl(a.wert, 2), a.quelle.kurz())
+    format!("verlangt sind {} {einheit}{}", zahl(a.wert, 2), quelle_text(&a.quelle))
+}
+/// Quelle hinter einem verlangten Wert.
+pub(super) fn quelle_text(q: &Quelle) -> String {
+    format!(" ({})", q.kurz())
 }
 fn station(s: f64) -> String {
     format!("Station {} m", zahl(s, 2))

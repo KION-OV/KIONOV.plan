@@ -533,9 +533,17 @@ pub(super) fn zeigen(ui: &mut Ui, h: f32, u: &Umfeld, e: &mut Editor) -> Option<
     tat
 }
 
-fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
+/// Feld mit Beschriftung darüber. Ein Klick auf die Beschriftung setzt den
+/// Cursor in das Feld.
+fn beschriftet(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String, breite: f32) {
     let l = ui.label(bold(name, 13.));
-    ui.add(TextEdit::singleline(wert).hint_text(hinweis).desired_width(300.)).labelled_by(l.id);
+    let feld = ui.add(TextEdit::singleline(wert).hint_text(hinweis).desired_width(breite)).labelled_by(l.id);
+    if l.clicked() {
+        feld.request_focus();
+    }
+}
+fn textfeld(ui: &mut Ui, name: &str, hinweis: &str, wert: &mut String) {
+    beschriftet(ui, name, hinweis, wert, 300.);
 }
 /// Zwei kurze Felder nebeneinander.
 fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
@@ -543,8 +551,7 @@ fn paar(ui: &mut Ui, a: (&str, &mut String), b: (&str, &mut String)) {
         for (name, wert) in [a, b] {
             ui.vertical(|ui| {
                 ui.set_width(180.);
-                let l = ui.label(bold(name, 13.));
-                ui.add(TextEdit::singleline(wert).hint_text(name).desired_width(150.)).labelled_by(l.id);
+                beschriftet(ui, name, name, wert, 150.);
             });
         }
     });

@@ -16,7 +16,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "aussenleitungen",
     titel: "Leitungen & Hausanschlüsse",
     beschreibung: "Vorhandene und geplante Leitungen, Schächte und Hausanschlüsse im Außenbereich eintragen, Ortungen anfordern und Messungen übernehmen. Die Vorschau nennt Gefälle, Überdeckung, Querungen mit Baugrube und Stützmauer und fehlende Tiefen.",
-    anleitung: "Fachauftrag Leitungen im Außenbereich. Längen und Durchmesser in Metern, Gefälle in Prozent, Höhen absolut wie das Gelände. Koordinaten wie im Plan, y zeigt nach unten. Eine unbekannte Tiefe bleibt weg. Nie eine Tiefe aus üblichen Verlegetiefen, Nachbarleitungen oder dem Gedächtnis eintragen, sondern „ortung_anfordern“. Mindestmaße nur mit Quelle.\n„herkunft“ ist „gemessen“, „plan“ oder „vermutet“, „genauigkeit“ die mögliche Abweichung in Metern. „hoehe“ hat „z“, „bezug“ (sohle innen, achse, scheitel außen) und „beleg“. „punkte“ folgt bei Abwasser der Fließrichtung. „an“ ist {\"schacht\":1} oder {\"haus\":\"Kennung aus uebergaben\"}. Ohne „teil“ entsteht ein neues Teil. Mit „teil“, etwa AL-01 oder AS-01, nennst du nur die Angaben, die sich ändern. „punkte“ ersetzt den ganzen Verlauf. „graben“ nur bei geplanten Leitungen, in einer gemeinsamen „trasse“ nur bei einer. „ortung_eintragen“ übernimmt eine bestätigte Messung aus einem Protokoll, „messung“ ist {\"ueberdeckung\":m}, {\"scheitel\":z} oder {\"sohle\":z}. Genau ein Vorgang je Antwort. Keine Aussage zu Zulässigkeit, Leitungsfreiheit oder Freigabe von Erdarbeiten.",
+    anleitung: "Fachauftrag Leitungen im Außenbereich. Längen und Durchmesser in Metern, Gefälle in Prozent, Höhen absolut wie das Gelände. Koordinaten wie im Plan, y zeigt nach unten. Eine unbekannte Tiefe bleibt weg. Nie eine Tiefe aus üblichen Verlegetiefen, Nachbarleitungen oder dem Gedächtnis eintragen, sondern „ortung_anfordern“. Mindestmaße nur mit Quelle.\n„herkunft“ ist „gemessen“, „plan“ oder „vermutet“, „genauigkeit“ die mögliche Abweichung in Metern. „hoehe“ hat „z“, „bezug“ (sohle innen, achse, scheitel außen) und „beleg“. „punkte“ folgt bei Abwasser der Fließrichtung. „an“ ist {\"schacht\":1} oder {\"haus\":\"Kennung aus uebergaben\"}. Ohne „teil“ entsteht ein neues Teil. Mit „teil“, etwa AL-01 oder AS-01, nennst du nur die Angaben, die sich ändern. „punkte“ ersetzt den ganzen Verlauf. „ort“, „durchmesser“, „deckel“ und „sohle“ gelten nur für „schacht_setzen“, „aussen“, „innen“, „punkte“, „vorgaben“, „graben“ und „trasse“ nur für „leitung_setzen“. „graben“ nur bei geplanten Leitungen, in einer gemeinsamen „trasse“ nur bei einer. „ortung_eintragen“ übernimmt eine bestätigte Messung aus einem Protokoll, „messung“ ist {\"ueberdeckung\":m}, {\"scheitel\":z} oder {\"sohle\":z}. Genau ein Vorgang je Antwort. Keine Aussage zu Zulässigkeit, Leitungsfreiheit oder Freigabe von Erdarbeiten.",
     schema,
     auszug,
     vorschau,
@@ -31,7 +31,7 @@ fn schema() -> Value {
         json!({"type": "object", "additionalProperties": false, "required": noetig, "properties": felder})
     };
     let wahl = |werte: &[&str]| json!({"type": "string", "enum": werte});
-    let quelle = objekt(&["titel", "stand"], json!({"titel": text, "stand": text, "fundstelle": text}));
+    let quelle = objekt(&["titel", "stand"], json!({"titel": text, "stand": text}));
     let beleg = objekt(
         &["herkunft", "quelle"],
         json!({"herkunft": wahl(&["gemessen", "plan", "vermutet"]), "genauigkeit": zahl, "quelle": quelle}),
@@ -45,23 +45,24 @@ fn schema() -> Value {
         objekt(&["schacht"], json!({"schacht": {"type": "integer"}})),
         objekt(&["haus"], json!({"haus": text})),
     ]});
-    let punkt = objekt(&["ort"], json!({"ort": ort, "hoehe": hoehe, "an": an, "lage": beleg}));
-    let angabe = objekt(&["wert", "quelle"], json!({"wert": zahl, "quelle": quelle}));
+    let punkt = objekt(&["ort"], json!({"ort": ort, "hoehe": hoehe, "an": an}));
+    let vorgabe = objekt(
+        &["art", "wert", "quelle"],
+        json!({"art": wahl(&["ueberdeckung", "gefaelle", "abstand", "schutzraum"]), "wert": zahl, "quelle": quelle}),
+    );
     let sparte = wahl(&[
         "schmutzwasser", "regenwasser", "mischwasser", "trinkwasser", "gas", "strom", "telekom", "fernwaerme", "sonstige",
     ]);
     let zustand = wahl(&["bestand", "geplant", "stillgelegt"]);
-    let leitung = objekt(
+    // Leitung und Schacht teilen sich die Angaben, sonst sprengt das Schema die
+    // Grenze der Anfrage. Ein Feld des anderen Teils weist das Einlesen ab.
+    let angabe = objekt(
         &[],
-        json!({"name": text, "sparte": sparte, "zustand": zustand, "betreiber": text, "baustoff": text,
-            "aussen": zahl, "innen": zahl, "lage": beleg, "punkte": {"type": "array", "items": punkt},
-            "vorgaben": objekt(&[], json!({"ueberdeckung": angabe, "gefaelle": angabe, "abstand": angabe, "schutzraum": angabe})),
-            "graben": objekt(&["breite", "bettung"], json!({"breite": zahl, "bettung": zahl})), "trasse": text}),
-    );
-    let schacht = objekt(
-        &[],
-        json!({"name": text, "sparte": sparte, "zustand": zustand, "betreiber": text, "baustoff": text,
-            "ort": ort, "lage": beleg, "durchmesser": zahl, "deckel": hoehe, "sohle": hoehe}),
+        json!({"name": text, "sparte": sparte, "zustand": zustand, "betreiber": text, "baustoff": text, "lage": beleg,
+            "aussen": zahl, "innen": zahl, "punkte": {"type": "array", "items": punkt},
+            "vorgaben": {"type": "array", "items": vorgabe},
+            "graben": objekt(&["breite", "bettung"], json!({"breite": zahl, "bettung": zahl})), "trasse": text,
+            "ort": ort, "durchmesser": zahl, "deckel": hoehe, "sohle": hoehe}),
     );
     let messung = json!({"anyOf": [
         objekt(&["ueberdeckung"], json!({"ueberdeckung": zahl})),
@@ -69,9 +70,10 @@ fn schema() -> Value {
         objekt(&["sohle"], json!({"sohle": zahl})),
     ]});
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("vorgang", wert, noetig, felder);
+    let mut setzen = v("leitung_setzen", &["angabe"], json!({"teil": text, "angabe": angabe}));
+    setzen["properties"]["vorgang"] = wahl(&["leitung_setzen", "schacht_setzen"]);
     json!({"anyOf": [
-        v("leitung_setzen", &["angabe"], json!({"teil": text, "angabe": leitung})),
-        v("schacht_setzen", &["angabe"], json!({"teil": text, "angabe": schacht})),
+        setzen,
         v("entfernen", &["teil"], json!({"teil": text})),
         v("ortung_anfordern", &["teil", "ort", "grund", "datum"],
             json!({"teil": text, "ort": ort, "grund": text, "datum": text})),
@@ -102,7 +104,9 @@ fn auszug(p: &Plan) -> R<Value> {
     let r = pruefen(d, b);
     let null = b.site.projektnull();
     let leitungen = e.leitungen.iter().map(|(i, l)| {
-        json!({"teil": Teil::Leitung(*i).kennung(), "angabe": schlank(json!(l))})
+        let mut angabe = schlank(json!(l));
+        vorgaben_als_liste(&mut angabe);
+        json!({"teil": Teil::Leitung(*i).kennung(), "angabe": angabe})
     });
     let schaechte = e.schaechte.iter().map(|(i, s)| {
         json!({"teil": Teil::Schacht(*i).kennung(), "nr": i, "angabe": schlank(json!(s))})
@@ -121,8 +125,57 @@ fn auszug(p: &Plan) -> R<Value> {
         "uebergaben": liste(uebergaben, 500),
         "ortungen": liste(angefordert, 250),
         "ortung_noetig": liste(noetig, 400),
-        "offen": liste(offen(&r).into_iter().map(|t| json!(t)), 500),
+        "offen": liste(offen(&r).into_iter().map(|t| json!(ohne_quellen(e, t))), 500),
     }))
+}
+/// Befunde nennen hinter einer Vorgabe deren Quelle. Sie bleibt auf dem Rechner.
+fn ohne_quellen(e: &Aussenleitungen, text: String) -> String {
+    let mut text = text;
+    for l in e.leitungen.values() {
+        for a in l.vorgaben.liste().into_iter().filter_map(|x| x.2) {
+            text = text.replace(&pruefung::quelle_text(&a.quelle), "");
+        }
+    }
+    text
+}
+
+/// In Auszug und Auftrag stehen Vorgaben als Liste mit „art“, gespeichert sind
+/// sie nach Namen.
+fn vorgaben_als_liste(angabe: &mut Value) {
+    let Some(v) = angabe.get_mut("vorgaben") else { return };
+    let liste = v.as_object().into_iter().flatten().map(|(art, a)| json!({"art": art, "wert": a["wert"]})).collect();
+    *v = Value::Array(liste);
+}
+fn vorgaben_nach_namen(angabe: &mut Map<String, Value>) -> R<()> {
+    let Some(Value::Array(liste)) = angabe.get("vorgaben").cloned() else { return Ok(()) };
+    let mut namen = Map::new();
+    for mut a in liste {
+        let art = a.as_object_mut().and_then(|m| m.remove("art"));
+        let Some(art) = art.as_ref().and_then(Value::as_str) else {
+            return Err("Im Auftrag fehlt: Art der Vorgabe. Bitte ergänzen.".into());
+        };
+        if namen.insert(art.to_owned(), a).is_some() {
+            return Err(format!("Die Vorgabe „{art}“ steht doppelt im Auftrag."));
+        }
+    }
+    angabe.insert("vorgaben".into(), Value::Object(namen));
+    Ok(())
+}
+
+/// Ein Punkt, der an seiner Stelle bleibt, behält den eigenen Beleg der Lage.
+/// Sonst verlöre ein neuer Verlauf die gemessenen Stellen.
+fn lagebelege_behalten(neu: &mut Map<String, Value>, alt: &Leitung) {
+    for p in neu.get_mut("punkte").and_then(Value::as_array_mut).into_iter().flatten() {
+        let (x, y) = (p["ort"]["x"].as_f64(), p["ort"]["y"].as_f64());
+        let (Some(x), Some(y)) = (x, y) else { continue };
+        // Der Auszug nennt Orte auf Millimeter gerundet.
+        let gleich = |q: &&Punkt| (q.ort.x - x).abs() < 1e-3 && (q.ort.y - y).abs() < 1e-3;
+        let beleg = alt.punkte.iter().find(gleich).and_then(|q| q.lage.as_ref());
+        let ohne = p["lage"]["quelle"].is_null();
+        if let (Some(b), true, Some(m)) = (beleg, ohne, p.as_object_mut()) {
+            m.insert("lage".into(), json!(b));
+        }
+    }
 }
 fn offen(r: &pruefung::Ergebnis) -> Vec<String> {
     let alle = r.befunde.iter().filter(|b| b.urteil != Urteil::Gut);
@@ -224,14 +277,22 @@ fn lesen(b: &Book, text: &str) -> R<(Vorgang, Vec<String>)> {
         serde_json::from_str(text).map_err(|e| format!("Auftrag zu den Außenleitungen unlesbar: {e}"))?;
     let mut genannt = Vec::new();
     quellen(&v, &mut genannt);
+    if let Some(a) = v.get_mut("angabe").and_then(Value::as_object_mut) {
+        vorgaben_nach_namen(a)?;
+    }
     if let (Some(t), Some(_)) = (v["teil"].as_str(), v["angabe"].as_object()) {
         let e = &b.aussenleitungen;
-        let alt = match Teil::try_from(t.to_owned())? {
+        let teil = Teil::try_from(t.to_owned())?;
+        let leitung = if let Teil::Leitung(i) = teil { e.leitungen.get(&i) } else { None };
+        let alt = match teil {
             Teil::Leitung(i) => e.leitungen.get(&i).map(|l| json!(l)),
             Teil::Schacht(i) => e.schaechte.get(&i).map(|s| json!(s)),
         };
         let alt = alt.ok_or_else(|| format!("{t} gibt es nicht."))?;
         if let Some(a) = v["angabe"].as_object_mut() {
+            if let Some(l) = leitung {
+                lagebelege_behalten(a, l);
+            }
             ergaenzen(a, &alt);
         }
     }
