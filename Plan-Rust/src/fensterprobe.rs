@@ -14,6 +14,7 @@ mod buerobild; // BIM-29
 mod mehrfamilienbild; // BIM-30
 pub(crate) mod raumtypbild; // BIM-35
 mod einheitenbild; // BIM-34
+mod dachformbild; // BIM-36
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -140,6 +141,8 @@ const ACHSENBILD: usize = ERDBAUBILD + erdbaubild::NAMEN.len();
 const RAUMTYPBILD: usize = ACHSENBILD + achsenbild::NAMEN.len();
 /// BIM-34: Erstes Bild der Nutzungseinheiten.
 const EINHEITENBILD: usize = RAUMTYPBILD + raumtypbild::NAMEN.len();
+/// BIM-36: Erstes Bild der Dachformen.
+const DACHFORMBILD: usize = EINHEITENBILD + einheitenbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -408,6 +411,7 @@ impl Plan {
         names.extend(achsenbild::NAMEN); // BIM-33
         names.extend(raumtypbild::NAMEN); // BIM-35
         names.extend(einheitenbild::NAMEN); // BIM-34
+        names.extend(dachformbild::NAMEN); // BIM-36
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -574,6 +578,7 @@ impl Plan {
                             || *n == ACHSENBILD // BIM-33
                             || *n == RAUMTYPBILD // BIM-35
                             || *n == EINHEITENBILD // BIM-34
+                            || *n == DACHFORMBILD // BIM-36
                     })
                 {
                     r.index = first;
@@ -686,6 +691,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= DACHFORMBILD => dachformbild::screen(self, n - DACHFORMBILD), // BIM-36
                 n if n >= EINHEITENBILD => einheitenbild::screen(self, n - EINHEITENBILD), // BIM-34
                 n if n >= RAUMTYPBILD => raumtypbild::screen(self, n - RAUMTYPBILD), // BIM-35
                 n if n >= ACHSENBILD => achsenbild::screen(self, n - ACHSENBILD), // BIM-33

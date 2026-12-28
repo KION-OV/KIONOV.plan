@@ -175,7 +175,7 @@ fn anlagentext(name: &str, angabe: &Block) -> String {
 
 fn rinne_pruefen(d: &Dach, r: &Rinne) -> R<()> {
     let f = d.flaechen()?;
-    let vorhanden = Dach::teilflaechen(&f);
+    let vorhanden = d.wasserflaechen(&f);
     for t in &r.traufen {
         if !vorhanden.iter().any(|(k, _)| *k == (t.teil, t.kante)) {
             return Err(format!(
@@ -223,7 +223,7 @@ fn vorschlag(d: &Dach, e: &mut Entwaesserung) -> R<String> {
     let f = d.flaechen()?;
     let einzuege = d.einzuege(&f);
     let (rinnen, rohre) = (e.rinnen.len(), e.fallrohre.len());
-    for ((teil, kante), _) in Dach::teilflaechen(&f) {
+    for ((teil, kante), _) in d.wasserflaechen(&f) {
         let t = Traufe { teil, kante };
         let belegt = e
             .rinnen
@@ -241,7 +241,7 @@ fn vorschlag(d: &Dach, e: &mut Entwaesserung) -> R<String> {
         };
         e.rinnen.push(Rinne {
             id: crate::baukoerper::uid(),
-            name: format!("Rinne {name}"),
+            name: format!("{} {name}", if d.shedrinne(teil) { "Shedrinne" } else { "Rinne" }),
             dach: d.id.clone(),
             traufen: vec![t],
             ablaeufe: vec![z.ablauf.clone()],

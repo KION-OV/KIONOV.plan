@@ -118,7 +118,7 @@ fn blatt(m: &Meta, d: &Dach, g: &Gruendach, e: &Ergebnis) -> R<Page> {
         }
     }
     for l in linien(&a.dach) {
-        let w = if matches!(l.art, Linienart::First | Linienart::Grat | Linienart::Kehle) { 0.25 } else { 0.5 };
+        let w = if matches!(l.art, Linienart::First | Linienart::Knick | Linienart::Grat | Linienart::Kehle) { 0.25 } else { 0.5 };
         z.line(map(l.a), map(l.b), w, TINTE);
     }
     if d.attika.is_some() {

@@ -16,6 +16,7 @@ mod giebel; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
 mod profilkoerper;
+mod shed; // BIM-36
 mod solar; // BIM-22
 mod tragwerk;
 mod dacheinbau; // BIM-24
@@ -1442,7 +1443,8 @@ impl File {
             kind,
             &key,
             &v.label,
-            &format!("$,#{at},#{rep},{},.{role}.", label(&v.id)),
+            // BIM-36: Ein eigener Typ braucht seinen Namen im ObjectType.
+            &format!("{},#{at},#{rep},{},.{role}.", if role == "USERDEFINED" { label("Sheddach") } else { "$".into() }, label(&v.id)),
         );
         self.properties(obj, &key, &v.id, &properties);
         contained.push(obj);
@@ -1581,6 +1583,7 @@ impl File {
             self.properties(obj, &key, &f.id, &props);
             contained.push(obj);
         }
+        self.shedglas(book, m, i, level, &mut contained); // BIM-36
         for v in &book.volumes.bodies {
             if v.kind != crate::baukoerper::Kind::Basement && v.ix(book).unwrap_or(0) == i {
                 self.free_body(
@@ -1739,11 +1742,21 @@ impl File {
 /// ganzen Dachs. Das kombinierte Dach zählt nach seinem Hauptdach als Walm.
 fn dachform(book: &Book, v: &crate::baukoerper::Body) -> &'static str {
     use crate::baukoerper::dach::{daecher, Form};
-    match daecher(book).iter().find(|d| d.flaechen.contains(&v.id)).map(|d| d.form) {
+    let dach = daecher(book).iter().find(|d| d.flaechen.contains(&v.id));
+    let giebel = dach.is_some_and(|d| d.formmasse().giebel == Some(true));
+    match dach.map(|d| d.form) {
         Some(Form::Flach) => "FLAT_ROOF",
         Some(Form::Pult) => "SHED_ROOF",
         Some(Form::Sattel) => "GABLE_ROOF",
         Some(Form::Walm | Form::Kombiniert) => "HIP_ROOF",
+        // BIM-36. `SHED_ROOF` ist im Schema das Pultdach. Für das Sheddach gibt
+        // es keinen eigenen Wert, sein Name steht im ObjectType.
+        Some(Form::Zelt) => "PAVILION_ROOF",
+        Some(Form::Krueppelwalm) => "HIPPED_GABLE_ROOF",
+        Some(Form::Mansard) if giebel => "GAMBREL_ROOF",
+        Some(Form::Mansard) => "MANSARD_ROOF",
+        Some(Form::Tonne) => "BARREL_ROOF",
+        Some(Form::Shed) => "USERDEFINED",
         // Einzelner Dachkörper ohne Dachmodell.
         None if v.pitch.abs() < 1e-9 => "FLAT_ROOF",
         None if v.ridge <= 1e-9 || v.ridge >= 1. - 1e-9 => "SHED_ROOF",

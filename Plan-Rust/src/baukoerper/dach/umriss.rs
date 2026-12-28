@@ -201,6 +201,10 @@ fn rollen(n: usize, k: Kante) -> Vec<Kante> {
 
 /// Dachteile mit Kantenrollen für eine Dachform.
 pub(crate) fn teile(umriss: &[Pt], form: Form, neigung: f64) -> R<Vec<Teil>> {
+    teile_mit(umriss, form, neigung, &Formmasse::default())
+}
+/// Wie [`teile`], mit eigenen Maßen der Dachform (BIM-36).
+pub(super) fn teile_mit(umriss: &[Pt], form: Form, neigung: f64, masse: &Formmasse) -> R<Vec<Teil>> {
     let ring = bereinigen(ccw(umriss.to_vec()), 1e-6);
     crate::platte::pruefe(&ring)?;
     if signed(&ring) < 0.5 {
@@ -222,6 +226,9 @@ pub(crate) fn teile(umriss: &[Pt], form: Form, neigung: f64) -> R<Vec<Teil>> {
             .collect()
     };
     match form {
+        Form::Zelt | Form::Krueppelwalm | Form::Mansard | Form::Shed | Form::Tonne => {
+            formen::teile(&ring, form, neigung, masse)
+        }
         Form::Flach | Form::Pult => {
             let mut kanten = rollen(n, Kante::Giebel);
             kanten[laengste] = Kante::Traufe;
@@ -239,6 +246,7 @@ pub(crate) fn teile(umriss: &[Pt], form: Form, neigung: f64) -> R<Vec<Teil>> {
                 ring,
                 kanten,
                 neigung: if form == Form::Flach { FLACH } else { neigung },
+                profil: None,
             }])
         }
         _ if konvex(&ring) => {
@@ -251,7 +259,7 @@ pub(crate) fn teile(umriss: &[Pt], form: Form, neigung: f64) -> R<Vec<Teil>> {
                     kanten[k] = Kante::Traufe;
                 }
             }
-            Ok(vec![Teil { ring, kanten, neigung }])
+            Ok(vec![Teil { ring, kanten, neigung, profil: None }])
         }
         _ if rechtwinklig(&ring) => {
             let (haupt, anbauten) = zerlegen(&ring)?;
@@ -275,7 +283,7 @@ pub(crate) fn teile(umriss: &[Pt], form: Form, neigung: f64) -> R<Vec<Teil>> {
                 _ => rollen(4, Kante::Traufe),
             };
             let mut rechtecke = vec![haupt];
-            out.push(Teil { ring: haupt.ring(), kanten, neigung });
+            out.push(Teil { ring: haupt.ring(), kanten, neigung, profil: None });
             for (r, host, seite) in anbauten {
                 let h = rechtecke[host];
                 let mut e = r;
@@ -299,7 +307,7 @@ pub(crate) fn teile(umriss: &[Pt], form: Form, neigung: f64) -> R<Vec<Teil>> {
                     kanten[(seite + 2) % 4] = Kante::Giebel;
                 }
                 rechtecke.push(r);
-                out.push(Teil { ring: e.ring(), kanten, neigung });
+                out.push(Teil { ring: e.ring(), kanten, neigung, profil: None });
             }
             Ok(out)
         }

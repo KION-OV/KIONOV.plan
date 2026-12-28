@@ -50,7 +50,7 @@ fn l_dach() -> Dach {
         typ: "gruendach-platte".into(),
         form: Dachform::Flach,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten, neigung: FLACH }],
+        teile: vec![Teil { ring, kanten, neigung: FLACH, profil: None }],
         gauben: Vec::new(),
         ablaeufe: vec![ablauf("ab-west", 2., 4.), ablauf("ab-ost", 10., 4.)],
         flaechen: Vec::new(),
@@ -274,7 +274,7 @@ fn attika_und_neigung_werden_gemeldet() {
     d.form = Dachform::Sattel;
     d.umriss = vec![pt(0., 0.), pt(10., 0.), pt(10., 6.), pt(0., 6.)];
     let (t, g) = (Kante::Traufe, Kante::Giebel);
-    d.teile = vec![Teil { ring: d.umriss.clone(), kanten: vec![t, g, t, g], neigung: 35. }];
+    d.teile = vec![Teil { ring: d.umriss.clone(), kanten: vec![t, g, t, g], neigung: 35., profil: None }];
     d.ablaeufe.clear();
     let mut gruen = begruenung();
     gruen.durchdringungen.clear();

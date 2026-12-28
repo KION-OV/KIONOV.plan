@@ -182,6 +182,16 @@ pub(super) fn wandkoepfe(
 pub(super) fn dachwaende(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book: &Book, a: Pt, e: Pt) {
     use crate::baukoerper::dach::wand;
     use crate::schichten::Lage;
+    // BIM-36: Glas zwischen den Sheds.
+    for d in daecher(book) {
+        let hoehe = wand::hoehe_von(book, wand::ebene_von(book, d).unwrap_or(0));
+        for g in d.glasbaender() {
+            for (x0, x1, unten, o0, o1) in wand::schnitt(&g.kopf, a, e) {
+                let (l, r, u) = (v.x(x0), v.x(x1), v.y(hoehe + unten));
+                b.poly(&[[l, v.y(hoehe + o0)], [r, v.y(hoehe + o1)], [r, u], [l, u]], 0xa9cfdb, INK, 0.7);
+            }
+        }
+    }
     for k in wand::koepfe(doc, book) {
         let level = book.house.as_ref().map_or(doc, |h| h.doc(doc, k.ix));
         let Some(w) = level.items.iter().find(|w| w.id == k.wand) else { continue };

@@ -38,7 +38,7 @@ fn satteldach() -> Dach {
         typ: TYPEN[0].key.into(),
         form: Dachform::Sattel,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten: vec![t, g, t, g], neigung: 0.75f64.atan().to_degrees() }],
+        teile: vec![Teil { ring, kanten: vec![t, g, t, g], neigung: 0.75f64.atan().to_degrees(), profil: None }],
         gauben: Vec::new(),
         ablaeufe: Vec::new(),
         flaechen: Vec::new(),
@@ -55,7 +55,7 @@ fn flachdach() -> Dach {
         name: "Flachdach".into(),
         form: Dachform::Flach,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten: vec![Kante::Traufe, g, g, g], neigung: FLACH }],
+        teile: vec![Teil { ring, kanten: vec![Kante::Traufe, g, g, g], neigung: FLACH, profil: None }],
         attika: Some(Attika { hoehe: 0.25, breite: 0.36, abdeckung: None }),
         ..satteldach()
     }
@@ -347,6 +347,7 @@ fn grat_und_kehle_begrenzen_die_flaeche() {
         ring: vec![pt(3., 4.), pt(7., 4.), pt(7., 12.), pt(3., 12.)],
         kanten: vec![Kante::Anschluss, Kante::Traufe, Kante::Giebel, Kante::Traufe],
         neigung: d.teile[0].neigung,
+        profil: None,
     });
     let mut b = Book::default();
     b.volumes.fit.get_or_insert_with(Default::default).daecher.push(d);

@@ -88,6 +88,7 @@ fn dach(p: &Plan) -> Dach {
             ring,
             kanten: vec![Kante::Traufe, Kante::Giebel, Kante::Traufe, Kante::Giebel],
             neigung: 35.,
+            profil: None,
         }],
         gauben: vec![],
         ablaeufe: vec![ablauf("a-sued", "Ablauf Süd", -0.5), ablauf("a-nord", "Ablauf Nord", y + 0.5)],
