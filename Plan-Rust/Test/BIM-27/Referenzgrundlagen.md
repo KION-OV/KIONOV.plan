@@ -1,6 +1,6 @@
 # BIM-27 · Grundlagen für große Referenzgebäude
 
-Stand 28. Dezember 2026. **Entwurf. Code und Tests sind noch nicht übersetzt.**
+Stand 28. Dezember 2026. **Quelltext und Tests zu den Abschnitten 1 bis 3 liegen vor. Sie sind noch nicht übersetzt und nicht getestet.**
 
 Hotel, Bürohaus und Mehrfamilienhaus brauchen zwei Treppenhäuser, benannte Räume und einige Hundert Öffnungen. Dieses Paket schafft dafür die Grundlagen. Alle Angaben in diesem Bericht sind synthetisch.
 
@@ -83,3 +83,38 @@ Der Verlauf wird nicht verlängert. Eine Verlängerung kostet Speicher bei jedem
 ## 4 · Auswahl am Einstieg
 
 Der Einstieg bekommt einen Eintrag „Referenzgebäude“ mit eigener Auswahl, nutzbar bei 1024 × 620. Er baut auf BIM-20 auf und folgt, sobald BIM-20 in `main` ist.
+
+## 5 · Stand der Umsetzung
+
+| Teil | Quelltext | Tests | Übersetzt und geprüft |
+|---|---|---|---|
+| Mehrere Treppen je Geschosspaar | fertig | geschrieben | offen |
+| Raumnamen als Fachoperation | fertig | geschrieben | offen |
+| Öffnungsreihe in einem Schritt | fertig | geschrieben | offen |
+| Auswahl am Einstieg | wartet auf BIM-20 in `main` | offen | offen |
+| Prüfbilder | offen | | offen |
+
+Bisher lief nur eine Syntaxprüfung mit `rustfmt`. Sie erkennt weder Typfehler noch falsche Ergebnisse.
+
+### Neue Tests
+
+| Datei | Inhalt |
+|---|---|
+| `src/treppe/mehrfachtest.rs` | Kennung, Öffnung, Prüfregeln, Speichern, Mengen, Planblatt, IFC |
+| `src/treppe/schnitttest.rs`, `src/treppe/raumtest.rs` | Schnitt quer und längs, Decke und Läufe in 3D |
+| `src/treppe/bedientest.rs` | Rechtsklick auf jede der beiden Treppen |
+| `src/wegsuche/tests.rs`, `src/teilgeschoss/tests.rs` | Weg über die nähere Treppe, Podest der zweiten Treppe |
+| `src/raumdaten/auftragstest.rs` | Raumbuch und KI-Agent mit gleichem Stand, mehrere Räume, Ablehnung |
+| `src/oeffnung/reihentest.rs`, `src/oeffnung/bedientest.rs` | 120 Fenster bis zum leeren Blatt, Gleichstand mit einzeln gesetzten Fenstern, Reihe aus den Eigenschaften |
+
+### Aufrufe für weitere Gebäude
+
+- Zweite Treppe: `treppe::auftrag::Auftrag::Setzen` mit `nr: house.freie_nr(lower)`.
+- Raumnamen: `raumdaten::auftrag::Auftrag::Benennen` mit einer `Angabe` je Raum. Ein Punkt im Raum genügt als Bezug, auch in anderen Geschossen.
+- Öffnungen: `oeffnung::reihe::Reihe` mit `bauart` oder `wie` und einem `Abschnitt` je Wand. Höchstens 1.000 Öffnungen je Auftrag, nur im aktiven Geschoss.
+
+### Bekannte Grenzen
+
+- Die Fotodarstellung hält im Bildboden auf Geländehöhe nur eine Treppenöffnung frei. Bei zwei Kellertreppen ist es die erste. Das 3D-Modell zeigt alle Öffnungen.
+- Das Planblatt listet Treppen, solange über dem Schriftfeld Platz ist. Die Mengentabelle „Treppen“ enthält immer alle.
+- Eine Reihe ist nur eine Eingabe. Danach ist jede Öffnung ein eigenes Bauteil.
