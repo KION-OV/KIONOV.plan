@@ -105,8 +105,11 @@ fn sehnen_liegen_auf_dem_kreis() {
         // Lotrecht unter der Dachhaut um Dicke / cos der Neigung.
         near(s.unten.at(p), T + kreis(p.y) - dicke * 5. / (kreis(p.y) + 3.), 1e-9);
         let mitte = s.ring.iter().fold(Pt::default(), |a, b| a + *b) * (1. / s.ring.len() as f64);
-        let pfeil = T + kreis(mitte.y) - s.oben.at(mitte);
-        assert!((-1e-9..0.0006).contains(&pfeil), "{pfeil} m neben dem Kreis");
+        // Der Abstand zum Kreis zählt senkrecht zur Sehne, lotrecht ist er an der
+        // Traufe um 1 / cos größer. Größter Wert 5 · (1 − cos (0,927295 / 64)).
+        let lotrecht = T + kreis(mitte.y) - s.oben.at(mitte);
+        let pfeil = lotrecht / s.oben.steigung().dist(Pt::default()).hypot(1.);
+        assert!((-1e-9..0.000_525).contains(&pfeil), "{pfeil} m neben dem Kreis");
     }
 }
 
@@ -310,6 +313,19 @@ fn fachauftraege_nennen_eine_flaeche_je_traufe() {
         let namen: Vec<_> = flaechen.iter().map(|f| f["name"].as_str().unwrap()).collect();
         assert_eq!(namen, ["Teil 1 · Traufe 1", "Teil 1 · Traufe 3"], "{name}");
     }
+    // Der Dachrand steht als zwei Traufen und zwei ganze Giebel im Auszug. Mit
+    // 16 Stücken je Giebel war er zu lang, und das Dach fehlte darin.
+    let v = (crate::dachsicherheit::FACHAUFTRAG.auszug)(&p).unwrap();
+    let rand = v["daecher"][0]["rand"].as_array().unwrap();
+    assert_eq!(rand.len(), 4, "{rand:?}");
+    for (name, soll) in [("Traufe", 10.), ("Ortgang", 8.)] {
+        let hier: Vec<_> = rand.iter().filter(|r| r["name"] == name).collect();
+        assert_eq!(hier.len(), 2, "{rand:?}");
+        for r in hier {
+            let weg = |k: &str| r["bis"][k].as_f64().unwrap() - r["von"][k].as_f64().unwrap();
+            near(weg("x").hypot(weg("y")), soll, 1e-9);
+        }
+    }
 }
 
 /// Die IFC-Datei enthält ein Dach mit zwei Kreisbögen, in dem das Fenster
@@ -325,8 +341,10 @@ fn ifc_enthaelt_ein_dach_mit_kreisbogen() {
         assert_eq!(t.matches(".BARREL_ROOF.").count(), 1);
         assert_eq!(t.matches("IFCARCINDEX(").count(), 2);
         assert!(zeile(&t).contains(&format!("'{}'", erstes(&ohne).flaechen[0])), "{}", zeile(&t));
-        // Der Körper steht am richtigen Ort und hat die Größe des Dachs. Der
-        // Leser löst jeden Bogen gröber auf, deshalb 1 %.
+        // Der Körper steht am richtigen Ort und hat die Größe des Dachs. In der
+        // Datei stehen echte Bögen. Der Leser zeichnet jeden mit 5 Sehnen, je
+        // angefangene 11,25° eine. Aus 10 Sehnen oben und 64 unten folgt von
+        // Hand 34,783418 m³ statt 36,071784 m³, siehe Tonnendach.md.
         let modell = crate::ifc_modell::reference_mesh(t.clone().into_bytes(), &Default::default()).unwrap();
         let (_, tri) = modell.bodies.iter().find(|b| b.0 == guid(&t)).expect("Dach im Modell");
         let spanne = |i: usize| {
@@ -340,7 +358,8 @@ fn ifc_enthaelt_ein_dach_mit_kreisbogen() {
             near(b - a, soll, 1e-3);
         }
         let netz: Vec<Face> = tri.iter().map(|t| Face { points: t.map(|p| (pt(p[0], p[1]), p[2])), color: [0; 3] }).collect();
-        near(inhalt(&netz), FLAECHE * dicke, 0.01 * FLAECHE * dicke);
+        near(dicke, 0.389, 1e-9);
+        near(inhalt(&netz), 34.783_418, 1e-3);
 
         let f = schreiben(&mit, s);
         assert_eq!(f.matches(".BARREL_ROOF.").count(), 1);

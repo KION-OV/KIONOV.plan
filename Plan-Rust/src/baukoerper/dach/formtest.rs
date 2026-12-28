@@ -328,12 +328,22 @@ fn mansarddach_mit_gaube() {
     near(wangen, 0.571_429, 1e-6);
     assert_eq!(wieder_geoeffnet(&p.book), p.book);
 
-    // Flacher wird die Gaube tiefer und passt nicht mehr unter den Knick.
+    // Mit dem Knick auf 1,50 m ist die untere Fläche nur noch 0,75 m tief. Die
+    // Gaube reicht bis 0,771429 m und passt nicht mehr darunter.
     let mit = p.book.clone();
-    let e = p.dach_setzen(Aenderung::Neigung { dach: id.clone(), grad: 45. }).unwrap_err();
-    assert!(e.contains("Dachfläche") || e.contains("Gaube"), "{e}");
+    let masse = Formmasse { hoehe: Some(1.5), ..Default::default() };
+    let e = p.dach_setzen(Aenderung::Formmasse { dach: id.clone(), masse }).unwrap_err();
+    assert!(e.contains("nicht ganz in einer Dachfläche"), "{e}");
     assert_eq!(p.book, mit);
-    // Steiler passt sie.
+    // Flacher wird die Gaube tiefer, die Fläche unter dem Knick aber auch: Bei
+    // 45° reicht die Gaube bis 1,533333 m und der Knick liegt 2 m hinter der
+    // Traufe. Abzug 1,6 · 1,333333 · √2.
+    p.dach_setzen(Aenderung::Neigung { dach: id.clone(), grad: 45. }).unwrap();
+    let m = erstes(&p).mengen().unwrap();
+    near(m.abzug, 3.016_989, 1e-6);
+    near(m.dach, 101.625_571, 1e-4);
+    p.history(false);
+    assert_eq!(p.book, mit);
     p.dach_setzen(Aenderung::Neigung { dach: id.clone(), grad: 65. }).unwrap();
     assert_eq!(erstes(&p).gauben.len(), 1);
     p.history(false);
