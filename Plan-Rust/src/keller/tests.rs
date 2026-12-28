@@ -366,6 +366,15 @@ fn jede_operation_mit_fehlender_angabe() {
     }
 }
 
+/// Wer nur wiederholt, was schon eingetragen ist, bekommt keinen Vorschlag.
+#[test]
+fn unveraenderte_angaben_sind_kein_vorschlag() {
+    let p = voll();
+    for v in [probe::wasser(), json!({"vorgang": "drainage", "angabe": {"abstand": 0.5}})] {
+        assert_eq!((FACHAUFTRAG.vorschau)(&p, &v.to_string()).unwrap_err(), "Die Angaben sind unverändert.");
+    }
+}
+
 /// Handbedienung und KI-Agent führen zum selben Ergebnis.
 #[test]
 fn gleiche_fachoperation_wie_von_hand() {

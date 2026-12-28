@@ -6,7 +6,7 @@ use crate::agent::fachauftraege::{liste, rund, variante, Fachauftrag, Ruecknahme
 use crate::app::Plan;
 use crate::trinkwasser::block::auftrag::{ergebnis, herkunft, vergleiche, Eintrag};
 use crate::werkbereich::ergaenzen::{ergaenzen, objekt, ohne_quellen, quellen, vollstaendig};
-use crate::werkbereich::{offene_punkte, Fach};
+use crate::werkbereich::{geaendert, offene_punkte, Fach};
 use serde_json::{json, Value};
 
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
@@ -173,6 +173,7 @@ fn eintraege(d: &Doc, b: &Book) -> Vec<Eintrag> {
 fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     let (vorgang, quellen) = lesen(&p.book, text)?;
     let (book, _) = vorgang.anwenden(&p.doc, &p.book)?;
+    geaendert(p, &book)?;
     let (alt, neu) = (auswerten(&p.doc, &p.book)?, auswerten(&p.doc, &book)?);
     let mut v = Vorschau::default();
     vergleiche(&mut v, &eintraege(&p.doc, &p.book), &eintraege(&p.doc, &book));

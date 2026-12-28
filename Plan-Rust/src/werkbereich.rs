@@ -232,10 +232,15 @@ pub(crate) fn ausfuehren<F: Fach>(p: &mut Plan, a: &F::Auftrag) -> R<String> {
     let (book, text) = F::anwenden(a, &p.doc, &p.book)?;
     uebernehmen(p, book, text)
 }
-fn uebernehmen(p: &mut Plan, book: Book, text: String) -> R<String> {
-    if book == p.book {
+/// Ein Auftrag ohne Wirkung ist weder Vorschlag noch Schritt.
+pub(crate) fn geaendert(p: &Plan, book: &Book) -> R<()> {
+    if *book == p.book {
         return Err("Die Angaben sind unverändert.".into());
     }
+    Ok(())
+}
+fn uebernehmen(p: &mut Plan, book: Book, text: String) -> R<String> {
+    geaendert(p, &book)?;
     p.try_commit_all(p.doc.clone(), book, false)?;
     p.note(format!("{text}. Strg+Z nimmt es zurück."), false);
     Ok(text)
@@ -277,14 +282,21 @@ pub(crate) fn flaechenrechtecke(formen: &[Form]) -> Vec<(Pt, Pt)> {
 /// Prüft nach jeder Modelländerung erneut und nennt, was eine Änderung an
 /// Geschoss, Wand, Fenster, Gelände oder Dach neu offen lässt.
 pub(crate) fn nachpruefen<F: Fach>(p: &mut Plan) {
+    // Ohne Bauteile gibt es keinen Vergleichsstand, das erste Bauteil bleibt
+    // ohne Meldung.
+    if F::leer(&p.book) {
+        F::editor(p).geprueft = None;
+        return;
+    }
     let revision = stand(p);
     if F::editor_ref(p).geprueft.as_ref().is_some_and(|g| g.0 == revision) {
         return;
     }
-    let neu = if F::leer(&p.book) { Vec::new() } else { F::bericht(&p.doc, &p.book).befunde };
+    let neu = F::bericht(&p.doc, &p.book).befunde;
     let alt = F::editor(p).geprueft.replace((revision, neu.clone()));
-    // Ein anderes Projekt beginnt ohne Meldung, das erste Bauteil auch.
-    let Some((_, alt)) = alt.filter(|a| a.0[0] == revision[0] && !a.1.is_empty()) else { return };
+    // Ein anderes Projekt beginnt ohne Meldung. War vorher alles in Ordnung,
+    // ist jeder Mangel neu.
+    let Some((_, alt)) = alt.filter(|a| a.0[0] == revision[0]) else { return };
     let dazu: Vec<&Befund> =
         neu.iter().filter(|b| b.stufe == Stufe::Fehler && !alt.iter().any(|a| a.satz() == b.satz())).collect();
     if let [erster, rest @ ..] = dazu.as_slice() {
