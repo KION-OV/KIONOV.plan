@@ -72,10 +72,19 @@ pub(crate) fn durchdringungen(b: &Book, dach: &str) -> Vec<(String, Vec<Pt>)> {
     let liste = finden(b, dach).map_or(&[][..], |g| g.durchdringungen.as_slice());
     liste.iter().map(|x| (x.name.clone(), x.ring(0.))).collect()
 }
+/// Dacheinbauten, Wartungswege und Anschlagpunkte mit Freiraum, die auf diesem
+/// Dach schon Platz belegen.
+pub(super) fn fremde(b: &Book, dach: &str) -> Vec<Fremd> {
+    let einbauten = crate::dacheinbau::umrisse(b, dach).into_iter();
+    let einbauten = einbauten.map(|x| Fremd { name: x.name, ring: ccw(x.ring), einbau: true });
+    // Ohne belegten Freiraum hat ein Anschlagpunkt keine Fläche.
+    let wege = crate::dachsicherheit::belegte_flaechen(b, dach).into_iter().filter(|x| x.ring.len() > 2);
+    einbauten.chain(wege.map(|x| Fremd { name: x.name, ring: ccw(x.ring), einbau: false })).collect()
+}
 /// Größte senkrechte Höhe von Begrünung und Kies unter diesen Vierecken.
 pub(crate) fn hoehe_unter<'a>(b: &Book, id: &str, ringe: impl Iterator<Item = &'a [Pt; 4]>) -> f64 {
     let (Ok(d), Some(g)) = (dach(b, id), finden(b, id)) else { return 0. };
-    let Ok(a) = aufteilen(d, g) else { return 0. };
+    let Ok(a) = aufteilen(b, d, g) else { return 0. };
     let ringe: Vec<Vec<Pt>> = ringe.map(|r| ccw(r.to_vec())).collect();
     let belegt = |s: &&flaechen::Stueck| ringe.iter().any(|r| signed(&und(r.clone(), &s.ring)).abs() > 1e-6);
     a.stuecke.iter().filter(belegt).map(|s| ansicht::dicke(g, s.bereich) / a.cos(s)).fold(0., f64::max)

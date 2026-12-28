@@ -211,8 +211,33 @@ pub(super) fn planwinkel(p: Pt) -> f64 {
     }
 }
 
+/// Stelle, die ein anderes Fachteil schon belegt.
+pub(super) struct Belegung {
+    pub name: String,
+    /// Umriss im Grundriss oder eine einzelne Stelle.
+    pub ring: Vec<Pt>,
+    /// Gilt der eingegebene Abstand zu Hindernissen? Ein Wartungsweg und der
+    /// Freiraum eines Anschlagpunkts enthalten ihren Platz schon.
+    pub mit_abstand: bool,
+}
+/// Durchdringungen des Gründachs, Dachfenster, Kamine und andere Einbauten,
+/// Wartungswege und Anschlagpunkte eines Dachs.
+pub(super) fn belegungen(b: &crate::detail::Book, dach: &str) -> Vec<Belegung> {
+    let fest = |(name, ring)| Belegung { name, ring, mit_abstand: true };
+    let mut out: Vec<Belegung> = crate::gruendach::durchdringungen(b, dach).into_iter().map(fest).collect();
+    out.extend(crate::dacheinbau::umrisse(b, dach).into_iter().map(|x| fest((x.name, x.ring))));
+    for x in crate::dachsicherheit::belegte_flaechen(b, dach) {
+        match (x.ring.is_empty(), x.ort) {
+            (false, _) => out.push(Belegung { name: x.name, ring: x.ring, mit_abstand: false }),
+            (true, Some(p)) => out.push(fest((x.name, vec![p]))),
+            _ => {}
+        }
+    }
+    out
+}
+
 /// Bereitet die Dachfläche für diese Angaben vor.
-pub(super) fn grund(d: &Dach, a: &Angabe, loecher: &[(String, Vec<Pt>)]) -> R<Grund> {
+pub(super) fn grund(d: &Dach, a: &Angabe, belegt: &[Belegung]) -> R<Grund> {
     let alle = d.flaechen()?;
     let gruppe = ebene(&alle, a.teil, a.kante);
     let teil = d.teile.get(a.teil);
@@ -264,11 +289,11 @@ pub(super) fn grund(d: &Dach, a: &Angabe, loecher: &[(String, Vec<Pt>)]) -> R<Gr
         let auf = format!("liegt auf {name}");
         sperren.push(Sperre { name, auf, abstand: a.abstand.hindernis, form });
     }
-    // BIM-23: Lichtkuppel, Schacht und andere Durchdringungen des Gründachs.
-    for (name, ring) in loecher {
-        let ring = ring.iter().map(|p| kreuz.lokal(*p)).collect();
-        let auf = format!("liegt auf {name}");
-        sperren.push(Sperre { name: name.clone(), auf, abstand: a.abstand.hindernis, form: Form::Polygon(ring) });
+    for x in belegt {
+        let ring: Vec<Pt> = x.ring.iter().map(|p| kreuz.lokal(*p)).collect();
+        let form = if let [p] = ring[..] { Form::Punkt(p) } else { Form::Polygon(ring) };
+        let abstand = if x.mit_abstand { a.abstand.hindernis } else { 0. };
+        sperren.push(Sperre { name: x.name.clone(), auf: format!("liegt auf {}", x.name), abstand, form });
     }
     if let Some(b) = a.brandschutz.as_ref().filter(|b| b.abstand > 0.) {
         for k in &b.kanten {

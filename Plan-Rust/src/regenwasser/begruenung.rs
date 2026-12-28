@@ -32,7 +32,7 @@ impl<'a> Daecher<'a> {
         let mut out = BTreeMap::new();
         for d in daecher(b) {
             if let Some(g) = finden(b, &d.id).filter(|g| !g.felder.is_empty()) {
-                out.insert(d.id.as_str(), (g, aufteilen(d, g)?));
+                out.insert(d.id.as_str(), (g, aufteilen(b, d, g)?));
             }
         }
         Ok(Self(out))
@@ -115,8 +115,8 @@ pub(crate) fn dachbeiwert_noetig(b: &Book, dach: &str) -> bool {
     let (Some(d), Some(g)) = (d, finden(b, dach)) else {
         return true;
     };
-    aufteilen(d, g).map_or(true, |a| {
-        let uebrig = [Bereich::Rest, Bereich::Durchdringung, Bereich::Gaube];
+    aufteilen(b, d, g).map_or(true, |a| {
+        let uebrig = [Bereich::Rest, Bereich::Durchdringung, Bereich::Gaube, Bereich::Weg];
         g.felder.is_empty() || uebrig.map(|b| a.grund(b)).iter().sum::<f64>() > 10. * REST
     })
 }

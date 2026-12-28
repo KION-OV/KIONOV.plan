@@ -129,7 +129,6 @@ Diese Bereiche lesen weiter die einseitig geneigte Dachfläche aus BIM-13. Bei G
 
 - **IFC:** Der Dachkörper wird mit gleichmäßiger Dicke geschrieben, Notwege fehlen. Die Tabelle in IFC-09 nennt das.
 - **Gefälle:** Ein Wert gilt für alle Flächen eines Dachs. Der Gegenkeil zwischen zwei Abläufen in einer Kehle und eine Linienentwässerung fehlen.
-- **Linienlängen in BIM-13:** Das Dachwerkzeug fasst geradlinig fortlaufende Linien auch über einen Höhenknick zusammen. Die Gefälledämmung trennt sie wieder. Am Walmdach über quadratischem Grundriss nennt BIM-13 damit voraussichtlich zu kurze Grate. Das ist noch zu prüfen.
 - **Einspringende Ecken:** Läuft das Gefälle gegen die Attika, meldet das Programm die Länge. Abhilfe ist ein weiterer Ablauf, ein Gegengefälle bildet es nicht.
 - **Dachaufbauten:** Gauben schließen eine Gefälledämmung aus. Lichtkuppeln und Schächte unterbrechen Dämmung und Wasserfläche nicht.
 - **Wassermenge:** Kies und Begrünung werden nicht abgezogen, die Menge liegt damit auf der größeren Seite.

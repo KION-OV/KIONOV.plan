@@ -212,7 +212,7 @@ mod tests {
             assert_eq!((g.len(), g[0].felder.len()), (1, if ix < 8 { 2 } else { 1 }), "{}", NAMEN[ix]);
             // Der Streifen am Dachrand hält jede Begrünung von der Kante fern.
             let d = daecher(&p.book).iter().find(|d| d.id == g[0].dach).unwrap();
-            let rand = crate::gruendach::aufteilen(d, &g[0]).unwrap().dachkanten();
+            let rand = crate::gruendach::aufteilen(&p.book, d, &g[0]).unwrap().dachkanten();
             assert!(rand.iter().all(|k| k.0 == crate::gruendach::Bereich::Kies), "{}: {rand:?}", NAMEN[ix]);
             assert_eq!(p.section.open, ix == 1, "{}", NAMEN[ix]);
             assert_eq!(p.gruendach.open, (3..=6).contains(&ix) || ix == 9, "{}", NAMEN[ix]);

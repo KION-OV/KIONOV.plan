@@ -107,6 +107,9 @@ fn am_ring(ring: &[Pt], p: Pt) -> bool {
 pub(super) struct Haut {
     pub f: Vec<Flaeche>,
     pub gauben: Vec<([Pt; 4], &'static str)>,
+    /// BIM-24: Dachfenster, Kamine und andere Einbauten mit Namen. Ein
+    /// Dachausstieg fehlt, er ist der Zugang zum Weg.
+    pub einbauten: Vec<(Vec<Pt>, String)>,
     pub rand: Vec<Rand>,
     /// Länge der Höhenversätze zwischen Dachteilen.
     pub versatz: f64,
@@ -161,7 +164,13 @@ impl Haut {
             }
         }
         let gauben = d.gauben.iter().filter_map(|g| Some((g.rahmen(d).ok()?.ecken(), g.art.titel()))).collect();
-        Ok(Self { f, gauben, rand, versatz })
+        Ok(Self { f, gauben, einbauten: Vec::new(), rand, versatz })
+    }
+    /// Wie [`Self::neu`], dazu die Einbauten aus dem Projekt.
+    pub fn mit_einbauten(b: &crate::detail::Book, d: &Dach) -> R<Self> {
+        let stoert = |x: &crate::dacheinbau::Umriss| x.art != crate::dacheinbau::Art::Dachausstieg;
+        let einbauten = crate::dacheinbau::umrisse(b, &d.id).into_iter().filter(stoert);
+        Ok(Self { einbauten: einbauten.map(|x| (x.ring, x.name)).collect(), ..Self::neu(d)? })
     }
     /// Oberste Dachfläche an dieser Stelle, am Rand mit 1 cm Toleranz.
     pub fn flaeche_an(&self, p: Pt) -> Option<&Flaeche> {

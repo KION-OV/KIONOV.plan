@@ -68,7 +68,7 @@ fn dachrandstreifen_laeuft_ueber_den_first() {
             .map(|(x, y)| pt(3.7 + x * cos - y * sin, -1.9 + x * sin + y * cos))
             .to_vec();
         d.teile[0].ring = d.umriss.clone();
-        let a = aufteilen(&d, &ohne_kuppel()).unwrap();
+        let a = aufteilen(&Book::default(), &d, &ohne_kuppel()).unwrap();
         let am_rand = a.dachkanten();
         assert!(!am_rand.is_empty() && am_rand.iter().all(|k| k.0 == Bereich::Kies), "Lage {i}: {am_rand:?}");
         if d.ueberstand == 0. {

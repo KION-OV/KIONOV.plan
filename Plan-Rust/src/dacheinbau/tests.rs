@@ -664,3 +664,17 @@ fn ifc_pruefdateien_schreiben() {
         }
     }
 }
+
+/// Dachfenster „Dachfenster a“ im Dach „sattel“, im Grundriss 0,78 × 1,12 m.
+/// Für Tests anderer Fachteile.
+pub(crate) fn dachfenster_in(b: &Book, x: f64, y: f64) -> Book {
+    let mut b = b.clone();
+    b.dacheinbauten.liste.push(fenster("a", x, y));
+    b
+}
+/// Lichtkuppel mit diesen Maßen in der Dachfläche.
+pub(crate) fn lichtkuppel_in(b: &Book, dach: &str, ort: Pt, breite: f64, laenge: f64) -> Book {
+    let mut b = b.clone();
+    b.dacheinbauten.liste.push(Einbau { dach: dach.into(), breite, laenge, ..kuppel(ort.x, ort.y) });
+    b
+}

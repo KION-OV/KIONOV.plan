@@ -186,6 +186,7 @@ Bewusste Grenzen dieser Fassung:
 - Ein Ablauf wird als Kreis mit seinem Durchmesser geführt, der freie Streifen darum als Quadrat.
 - Im Schnitt bleibt zwischen Dachplatte und Gefälledämmung zur hohen Seite Luft. Das Dachmodell aus BIM-13 rechnet mit gleichmäßiger Dicke und führt den Punkt im eigenen Bericht.
 - Die Eigenlast der Solarmodule ist in der Last der Begrünung nicht enthalten.
+- Dacheinbauten bekommen denselben Streifen wie eigene Durchdringungen. Wartungswege und der Freiraum um Anschlagpunkte bleiben ohne Begrünung und ohne Kies. Ihr Belag fehlt in Mengen und Eigenlast, ein Hinweis nennt die Fläche.
 
 ## Vorschlag für die Roadmap
 

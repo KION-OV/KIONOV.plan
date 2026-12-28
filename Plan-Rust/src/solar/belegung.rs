@@ -4,7 +4,7 @@
 //! kommen infrage, je Achse bündig unten, mittig und bündig oben. Es gilt die
 //! Lage mit den meisten Modulen, bei Gleichstand die mittige.
 //! [`auswerten`] prüft jeden gespeicherten Platz neu.
-use super::flaeche::{blick, grund, planwinkel, Grund, Kasten};
+use super::flaeche::{belegungen, blick, grund, planwinkel, Grund, Kasten};
 use super::*;
 use crate::baukoerper::dach::{daecher, wand, Dach};
 use crate::detail::Book;
@@ -52,7 +52,7 @@ struct Raster {
 }
 impl Raster {
     fn neu(b: &Book, d: &Dach, a: &Angabe, m: &Modul) -> R<Self> {
-        let g = grund(d, a, &crate::gruendach::durchdringungen(b, &d.id))?;
+        let g = grund(d, a, &belegungen(b, &d.id))?;
         let (breit, lang) = m.mass(a.format);
         let fuge = a.fuge / 1000.;
         let (reihen, tief, schritt) = match a.aufstellung {

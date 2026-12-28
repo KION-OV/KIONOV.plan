@@ -148,6 +148,16 @@ fn blatt(m: &Meta, d: &Dach, g: &Gruendach, e: &Ergebnis) -> R<Page> {
         z.path([&r[..], &r[..1]].concat(), TINTE, 0.35);
         schild(&mut z, pos2(map(x.ort).x, r[2].y + 3.), &x.name, 2.6, TINTE);
     }
+    // BIM-24, BIM-26: Dacheinbauten und Wartungswege.
+    for x in &a.fremd {
+        let r: Vec<Pos2> = x.ring.iter().map(|q| map(*q)).collect();
+        z.path(r.clone(), 0xffffff, 0.);
+        let (farbe, breite) = if x.einbau { (TINTE, 0.35) } else { (GRAU, 0.18) };
+        z.path([&r[..], &r[..1]].concat(), farbe, breite);
+        let unten = r.iter().map(|q| q.y).fold(f32::MIN, f32::max);
+        let mitte = r.iter().map(|q| q.x).sum::<f32>() / r.len() as f32;
+        schild(&mut z, pos2(mitte, unten + 3.), &x.name, 2.6, TINTE);
+    }
     for x in &d.ablaeufe {
         let p = map(x.ort);
         let r = x.durchmesser.map_or(1., |d| (d / 2000. * mm) as f32).max(0.8);

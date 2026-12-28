@@ -462,3 +462,27 @@ fn bericht_nennt_linien_schichten_und_ablaeufe() {
         assert!(s.contains(soll), "{soll} fehlt in\n{s}");
     }
 }
+
+/// IfcRoofTypeEnum folgt der Dachform. Ein Flachdach war früher ein Satteldach.
+#[test]
+fn ifc_nennt_die_dachform() {
+    let faelle = [
+        (Form::Flach, "FLAT_ROOF"),
+        (Form::Pult, "SHED_ROOF"),
+        (Form::Sattel, "GABLE_ROOF"),
+        (Form::Walm, "HIP_ROOF"),
+        (Form::Kombiniert, "HIP_ROOF"),
+    ];
+    for (form, soll) in faelle {
+        let mut p = Plan::new(&eframe::egui::Context::default());
+        p.replace(crate::beispiel::haus(), "IFC");
+        let vorher = crate::ifc::write(&p.doc, &p.book, &p.book.meta).unwrap();
+        p.dach_aus_gebaeude(pt(4., 4.), &Vorgabe { form, ..Default::default() }).unwrap();
+        let nachher = crate::ifc::write(&p.doc, &p.book, &p.book.meta).unwrap();
+        for art in ["FLAT_ROOF", "SHED_ROOF", "GABLE_ROOF", "HIP_ROOF"] {
+            let mehr = |t: &str| t.matches(&format!(".{art}.")).count() as i64;
+            let neu = if art == soll { daecher(&p.book)[0].flaechen.len() as i64 } else { 0 };
+            assert_eq!(mehr(&nachher) - mehr(&vorher), neu, "{form:?} · {art}");
+        }
+    }
+}

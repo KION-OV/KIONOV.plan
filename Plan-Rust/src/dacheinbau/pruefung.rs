@@ -408,8 +408,7 @@ pub(crate) fn abzug(b: &Book, dach: &str) -> f64 {
 }
 
 /// Umriss eines Einbaus als Hindernis für andere Belegungen der Dachfläche.
-/// Solaranlage und Gründach lesen ihn noch nicht.
-#[allow(dead_code)]
+/// Solaranlage, Gründach und Dachsicherheit halten ihn frei.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Umriss {
     pub id: String,
@@ -424,8 +423,7 @@ pub(crate) struct Umriss {
     /// Platz, bis sie versetzt oder entfernt sind.
     pub gueltig: bool,
 }
-/// Umrisse aller Einbauten eines Dachs, für Solaranlage und Gründach.
-#[allow(dead_code)]
+/// Umrisse aller Einbauten eines Dachs, für die anderen Fachteile am Dach.
 pub(crate) fn umrisse(b: &Book, dach: &str) -> Vec<Umriss> {
     let Some(d) = daecher(b).iter().find(|d| d.id == dach) else { return Vec::new() };
     let umriss = |s: Stand| {

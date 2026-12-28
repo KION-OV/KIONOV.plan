@@ -95,6 +95,11 @@ pub(super) fn aufsicht(p: &Painter, g: &Gruendach, a: &Aufteilung, wahl: Option<
         p.line_segment([r[0], r[2]], Stroke::new(0.8_f32, SUB));
         p.line_segment([r[1], r[3]], Stroke::new(0.8_f32, SUB));
     }
+    for x in &a.fremd {
+        let r: Vec<Pos2> = x.ring.iter().map(|q| map(*q)).collect();
+        let stift = if x.einbau { Stroke::new(1.5_f32, INK) } else { Stroke::new(0.8_f32, SUB) };
+        p.add(Shape::convex_polygon(r, WHITE, stift));
+    }
     for (i, f) in g.felder.iter().enumerate() {
         for s in f.schwellen.map_or(Vec::new(), |s| a.schwellen(i, s.abstand)) {
             p.add(Shape::dashed_line(&[map(s.a), map(s.b)], Stroke::new(1.6_f32, ton(ERDE)), 8., 4.));
@@ -128,7 +133,7 @@ pub(super) fn randprofil(p: &Painter, d: &Dach, g: &Gruendach, a: &Aufteilung, m
 /// Dachwerkzeug darüber.
 pub(crate) fn zeichnen(p: &Painter, b: &Book, d: &Dach, map: impl Fn(Pt) -> Pos2) {
     let Some(g) = finden(b, &d.id) else { return };
-    if let Ok(a) = aufteilen(d, g) {
+    if let Ok(a) = aufteilen(b, d, g) {
         aufsicht(p, g, &a, None, &map);
         randprofil(p, d, g, &a, &map);
     }
@@ -139,7 +144,7 @@ pub(super) fn dicke(g: &Gruendach, b: Bereich) -> f64 {
     match b {
         Bereich::Feld(i) => g.felder[i].schichten.dicke(),
         Bereich::Kies => g.kies / 1000.,
-        Bereich::Durchdringung | Bereich::Gaube | Bereich::Rest => 0.,
+        Bereich::Durchdringung | Bereich::Gaube | Bereich::Weg | Bereich::Rest => 0.,
     }
 }
 fn bereiche(g: &Gruendach) -> Vec<Bereich> {
@@ -221,7 +226,7 @@ pub(crate) fn fachteile(b: &Book, ebene: usize) -> Vec<Fachteil> {
     let mut out = Vec::new();
     for d in daecher(b).iter().filter(|d| wand::ebene_von(b, d) == Some(ebene)) {
         let Some(g) = finden(b, &d.id) else { continue };
-        let Ok(a) = aufteilen(d, g) else { continue };
+        let Ok(a) = aufteilen(b, d, g) else { continue };
         let mut schicht = |bereich: Bereich, key: String, name: String, farbe, unten: f64, mm: f64| {
             let flaeche = a.dachflaeche(bereich);
             if mm <= 0. || flaeche <= 1e-4 {
@@ -268,9 +273,9 @@ pub(crate) fn fachteile(b: &Book, ebene: usize) -> Vec<Fachteil> {
 }
 
 /// Begrünung und Kies als Körper auf der Dachhaut.
-pub(crate) fn flaechennetz(gruendaecher: &[Gruendach], d: &Dach, z: f64) -> Vec<Face> {
+pub(crate) fn flaechennetz(b: &Book, gruendaecher: &[Gruendach], d: &Dach, z: f64) -> Vec<Face> {
     let Some(g) = gruendaecher.iter().find(|g| g.dach == d.id) else { return Vec::new() };
-    let Ok(a) = aufteilen(d, g) else { return Vec::new() };
+    let Ok(a) = aufteilen(b, d, g) else { return Vec::new() };
     let mut out = Vec::new();
     for b in bereiche(g) {
         let t = dicke(g, b);
@@ -309,7 +314,7 @@ pub(crate) fn schnitt(b: &Book, a: Pt, e: Pt) -> Vec<Schnittlage> {
     let u = (e - a) * (1. / laenge);
     for d in daecher(b) {
         let Some(g) = finden(b, &d.id) else { continue };
-        let (Ok(auf), Some(ix)) = (aufteilen(d, g), wand::ebene_von(b, d)) else { continue };
+        let (Ok(auf), Some(ix)) = (aufteilen(b, d, g), wand::ebene_von(b, d)) else { continue };
         let z = wand::hoehe_von(b, ix);
         for bereich in bereiche(g) {
             let lagen: Vec<(&'static str, f64)> = match bereich {

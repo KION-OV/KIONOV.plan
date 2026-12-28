@@ -59,6 +59,7 @@ pub(crate) struct Ergebnis {
     pub kies: f64,
     pub durchdringung: f64,
     pub gaube: f64,
+    /// Nicht begrünt, einschließlich Wartungswegen und Freiräumen.
     pub rest: f64,
     /// Freie Dachkante an Begrünung und Kies ohne Attika, in Metern.
     pub dachkante: f64,
@@ -98,7 +99,7 @@ pub(super) fn zahl(v: f64, stellen: usize) -> String {
 
 pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
     let d = dach(b, &g.dach)?;
-    let a = aufteilen(d, g)?;
+    let a = aufteilen(b, d, g)?;
     let oben = d.attika_oben();
     let mut m: Vec<Meldung> = Vec::new();
     let mut melde = |stufe: Stufe, text: String| m.push(Meldung::neu(stufe, None, text));
@@ -205,7 +206,7 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
         for (key, noetig) in [
             ("rand", true),
             ("ablauf", !d.ablaeufe.is_empty()),
-            ("durchdringung", !g.durchdringungen.is_empty() || !d.gauben.is_empty()),
+            ("durchdringung", !g.durchdringungen.is_empty() || !d.gauben.is_empty() || a.fremd.iter().any(|x| x.einbau)),
         ] {
             if noetig && w(key).is_none() {
                 let name = kennfeld(&DACH, key).name;
@@ -288,6 +289,14 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
             melde(Stufe::Hinweis, format!("{was}. Ihre Eigenlast ist hier nicht enthalten."));
         }
     }
+    // BIM-26: Wartungswege und Freiräume bleiben ohne Begrünung.
+    let weg = a.grund(Bereich::Weg);
+    if weg > REST && !g.felder.is_empty() {
+        melde(
+            Stufe::Hinweis,
+            format!("{} m² bleiben für Wartungswege und Anschlagpunkte frei. Ihr Belag ist hier nicht enthalten.", zahl(weg, 2)),
+        );
+    }
     let rest = a.grund(Bereich::Rest);
     if rest > REST && !g.felder.is_empty() {
         melde(Stufe::Hinweis, format!("{} m² Dachfläche sind nicht begrünt.", zahl(rest, 2)));
@@ -310,7 +319,7 @@ pub(crate) fn auswerten(b: &Book, g: &Gruendach) -> R<Ergebnis> {
         kies,
         durchdringung: a.grund(Bereich::Durchdringung),
         gaube: a.grund(Bereich::Gaube),
-        rest,
+        rest: rest + weg,
         dachkante,
         attika: felder.iter().map(|f| f.attika).chain([kies_attika]).flatten().reduce(f64::min),
         felder,

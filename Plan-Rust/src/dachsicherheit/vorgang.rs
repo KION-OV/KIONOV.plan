@@ -233,7 +233,8 @@ impl Plan {
             texte.push(text);
         }
         let ergebnis = auswerten(&self.doc, &book);
-        Ok(Wechsel { ergebnis, book, text: texte.join(" · "), epoch: self.revision.epoch() })
+        let text = texte.join(" · ") + &crate::solar::pruefhinweis(&self.book, &book);
+        Ok(Wechsel { ergebnis, book, text, epoch: self.revision.epoch() })
     }
     pub(crate) fn dachsicherheit_uebernehmen(&mut self, w: Wechsel) -> R<String> {
         if w.epoch != self.revision.epoch() {

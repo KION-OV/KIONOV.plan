@@ -2,7 +2,8 @@
 //! und übrige Dachfläche.
 //!
 //! Alle Stücke sind konvex und überdecken das Dach genau einmal:
-//! 1. Durchdringungen und Gauben werden ausgeschnitten.
+//! 1. Durchdringungen, Dacheinbauten, Gauben und Wartungswege werden
+//!    ausgeschnitten.
 //! 2. Flächen mit eigenem Umriss nehmen ihren Teil, danach die Fläche für das
 //!    übrige Dach den Rest.
 //! 3. Was davon in einem freizuhaltenden Streifen liegt, wird Kies.
@@ -17,7 +18,20 @@ pub(crate) enum Bereich {
     Kies,
     Durchdringung,
     Gaube,
+    /// Wartungsweg oder Freiraum um einen Anschlagpunkt.
+    Weg,
     Rest,
+}
+
+/// Belegte Stelle aus einem anderen Fachteil. Sie bleibt ohne Begrünung.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Fremd {
+    pub name: String,
+    /// Konvex, im Grundriss.
+    pub ring: Vec<Pt>,
+    /// Ein Dacheinbau bekommt den Streifen um Durchdringungen, ein
+    /// Wartungsweg oder Freiraum nicht.
+    pub einbau: bool,
 }
 
 /// Konvexes Stück einer Dachfläche.
@@ -43,6 +57,7 @@ pub(crate) struct Schwelle {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Aufteilung {
     pub dach: Vec<Flaeche>,
+    pub fremd: Vec<Fremd>,
     pub stuecke: Vec<Stueck>,
 }
 
@@ -69,6 +84,28 @@ fn gaubenring(d: &Dach, g: &Gaube, rand: f64) -> R<Vec<Pt>> {
     Ok(rechteck(m, (c[2].x - c[0].x).abs() * 0.5 + rand, (c[2].y - c[0].y).abs() * 0.5 + rand))
 }
 
+/// Konvexer Ring, dessen Kanten um `w` nach außen rücken.
+fn weiter(ring: &[Pt], w: f64) -> Vec<Pt> {
+    let r = ccw(ring.to_vec());
+    let n = r.len();
+    let kante = |i: usize| {
+        let (a, b) = (r[i], r[(i + 1) % n]);
+        let u = (b - a) * (1. / a.dist(b).max(1e-12));
+        (a + Pt::new(u.y, -u.x) * w, u)
+    };
+    (0..n)
+        .map(|i| {
+            let ((a, u), (b, v)) = (kante((i + n - 1) % n), kante(i));
+            let kreuz = u.x * v.y - u.y * v.x;
+            if kreuz.abs() < 1e-9 {
+                return b;
+            }
+            let d = b - a;
+            a + u * ((d.x * v.y - d.y * v.x) / kreuz)
+        })
+        .collect()
+}
+
 /// Teilt eine Dachlinie an den Ecken der Dachflächen. Ein Ortgang läuft über
 /// den First hinweg, seine Mitte läge sonst auf der Grenze zweier Flächen.
 fn abschnitte(l: &Linie, f: &[Flaeche]) -> Vec<(Linie, Pt, Pt)> {
@@ -93,7 +130,7 @@ fn abschnitte(l: &Linie, f: &[Flaeche]) -> Vec<(Linie, Pt, Pt)> {
 /// Freizuhaltende Streifen als konvexe Bereiche: am Dachrand, an
 /// Höhenversätzen, um Abläufe, Durchdringungen und Gauben. Um einen Ablauf
 /// zählt die Breite ab seinem Rand, ohne Durchmesser ab der Mitte.
-pub(super) fn streifen(d: &Dach, g: &Gruendach, f: &[Flaeche]) -> R<Vec<Vec<Pt>>> {
+pub(super) fn streifen(d: &Dach, g: &Gruendach, f: &[Flaeche], fremd: &[Fremd]) -> R<Vec<Vec<Pt>>> {
     let breite = |key: &str| g.angaben.wert(key).filter(|w| *w > 0.);
     let mut out = Vec::new();
     if let Some(w) = breite("rand") {
@@ -126,6 +163,7 @@ pub(super) fn streifen(d: &Dach, g: &Gruendach, f: &[Flaeche]) -> R<Vec<Vec<Pt>>
     }
     if let Some(w) = breite("durchdringung") {
         out.extend(g.durchdringungen.iter().map(|x| x.ring(w)));
+        out.extend(fremd.iter().filter(|x| x.einbau).map(|x| weiter(&x.ring, w)));
         for x in &d.gauben {
             out.push(gaubenring(d, x, w)?);
         }
@@ -133,7 +171,10 @@ pub(super) fn streifen(d: &Dach, g: &Gruendach, f: &[Flaeche]) -> R<Vec<Vec<Pt>>
     Ok(out)
 }
 
-pub(crate) fn aufteilen(d: &Dach, g: &Gruendach) -> R<Aufteilung> {
+/// Teilt das Dach auf. Dacheinbauten, Wartungswege und Anschlagpunkte liest
+/// die Funktion aus dem Projekt.
+pub(crate) fn aufteilen(b: &Book, d: &Dach, g: &Gruendach) -> R<Aufteilung> {
+    let fremd = uebergabe::fremde(b, &d.id);
     let dach = d.flaechen()?;
     let mut frei: Vec<(usize, Vec<Pt>)> = Vec::new();
     for (i, f) in dach.iter().enumerate() {
@@ -148,12 +189,22 @@ pub(crate) fn aufteilen(d: &Dach, g: &Gruendach) -> R<Aufteilung> {
         lege(Bereich::Durchdringung, drin);
         frei = rest;
     }
+    for x in fremd.iter().filter(|x| x.einbau) {
+        let [drin, rest] = teile(frei, &x.ring);
+        lege(Bereich::Durchdringung, drin);
+        frei = rest;
+    }
     for x in &d.gauben {
         let [drin, rest] = teile(frei, &gaubenring(d, x, 0.)?);
         lege(Bereich::Gaube, drin);
         frei = rest;
     }
-    let zonen = streifen(d, g, &dach)?;
+    for x in fremd.iter().filter(|x| !x.einbau) {
+        let [drin, rest] = teile(frei, &x.ring);
+        lege(Bereich::Weg, drin);
+        frei = rest;
+    }
+    let zonen = streifen(d, g, &dach, &fremd)?;
     // Eigene Umrisse zuerst, das übrige Dach zuletzt.
     let mut folge: Vec<usize> = (0..g.felder.len()).collect();
     folge.sort_by_key(|&i| g.felder[i].umriss.is_empty());
@@ -177,7 +228,7 @@ pub(crate) fn aufteilen(d: &Dach, g: &Gruendach) -> R<Aufteilung> {
         lege(Bereich::Feld(i), feld);
     }
     lege(Bereich::Rest, frei);
-    Ok(Aufteilung { dach, stuecke })
+    Ok(Aufteilung { dach, fremd, stuecke })
 }
 
 impl Aufteilung {

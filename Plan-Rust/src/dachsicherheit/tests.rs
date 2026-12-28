@@ -622,3 +622,27 @@ fn im_projekt_mit_ruecknahme_mengen_3d_und_schnitt() {
     near(hoehe[0], grund + 4.98, 1e-9);
     near(hoechster_punkt(&z).unwrap(), grund + 5.03, 1e-9);
 }
+
+/// Wartungsweg für Tests anderer Fachteile.
+pub(crate) fn weg_in(b: &Book, dach: &str, breite: f64, punkte: &[(f64, f64)]) -> Book {
+    setzen(b, &[weg("weg", dach, breite, punkte)])
+}
+
+/// BIM-24: Ein Dachfenster 0,78 × 1,12 m bei (2 | 6) stört Punkt und Weg.
+#[test]
+fn dachfenster_versperrt_punkt_und_weg() {
+    let liste = [punkt("a", "sattel", 2., 6.), weg("w", "sattel", 0.6, &[(1., 6.), (9., 6.)])];
+    let frei = setzen(&buch(satteldach()), &liste);
+    assert!(stand(&frei).wege[0].unterbrechungen.is_empty());
+    let b = crate::dacheinbau::tests::dachfenster_in(&frei, 2., 6.);
+    let d = stand(&b);
+    assert!(texte(&d, Stufe::Mangel).contains(&"Teil a liegt auf Dachfenster a."), "{:?}", d.befunde);
+    assert!(!d.punkte[0].gueltig);
+    let u = &d.wege[0].unterbrechungen;
+    assert_eq!((u.len(), u[0].grund.as_str()), (1, "Dachfenster a"));
+    near(u[0].laenge, 0.78, 1e-9);
+    // Ein Weg neben dem Fenster bleibt frei: Rand bei 4,9 + 0,24 m, das
+    // Fenster beginnt bei 5,44 m.
+    let b = setzen(&b, &[weg("w", "sattel", 0.6, &[(1., 4.9), (9., 4.9)])]);
+    assert!(stand(&b).wege[0].unterbrechungen.is_empty());
+}

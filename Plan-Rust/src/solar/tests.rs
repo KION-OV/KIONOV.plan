@@ -592,3 +592,61 @@ fn im_projekt_mit_ruecknahme_mengen_und_3d() {
     assert_eq!(n, 12 * 12);
     assert_eq!(daecher(&p.book).len(), 1);
 }
+
+/// Abstand zweier achsparalleler Rechtecke in der Dachfläche, Kosinus 0,8.
+fn dachabstand(e: &[Pt; 4], lo: Pt, hi: Pt) -> f64 {
+    let (x, y) = (e.map(|p| p.x), e.map(|p| p.y));
+    let ab = |v: [f64; 4], u: f64, o: f64| {
+        let (a, z) = (v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(f64::MIN, f64::max));
+        (a - o).max(u - z).max(0.)
+    };
+    ab(x, lo.x, hi.x).hypot(ab(y, lo.y, hi.y) / 0.8)
+}
+
+/// BIM-24, BIM-26: Module halten Dachfenster und Wartungswege frei.
+#[test]
+fn module_weichen_dachfenster_und_wartungsweg() {
+    let leer = buch(satteldach(steil()));
+    let voll = setzen(&leer, &feld("a", angabe(Format::Hoch)));
+    let n = stand(&voll, "a").anzahl;
+    // Fenster im Grundriss 0,78 × 1,12 m um (2 | 6).
+    let (lo, hi) = (pt(1.61, 5.44), pt(2.39, 6.56));
+    let spaet = crate::dacheinbau::tests::dachfenster_in(&voll, 2., 6.);
+    let f = stand(&spaet, "a");
+    assert!(f.plaetze.iter().any(|p| p.grund.as_deref() == Some("liegt auf Dachfenster a")));
+    assert_eq!(f.anzahl + f.ungueltig(), n);
+    // Betroffen ist genau, was näher als 0,2 m liegt.
+    for p in &f.plaetze {
+        assert_eq!(p.grund.is_some(), dachabstand(&p.ecken, lo, hi) < 0.2 - 1e-6, "{p:?}");
+    }
+    assert!(pruefhinweis(&voll, &spaet).contains("Solaranlage prüfen"));
+    // Neu verlegt bleibt der Abstand überall frei.
+    let neu = stand(&setzen(&crate::dacheinbau::tests::dachfenster_in(&leer, 2., 6.), &feld("a", angabe(Format::Hoch))), "a");
+    assert!(neu.ungueltig() == 0 && neu.anzahl > 0 && neu.anzahl < n);
+    assert!(neu.plaetze.iter().all(|p| dachabstand(&p.ecken, lo, hi) >= 0.2 - 1e-6));
+
+    // Ein 0,6 m breiter Weg entlang der Traufe misst im Grundriss 0,48 m. Er
+    // braucht keinen Abstand, Module dürfen ihn berühren.
+    let b = crate::dachsicherheit::tests::weg_in(&leer, "sattel", 0.6, &[(0., 6.), (10., 6.)]);
+    let f = stand(&setzen(&b, &feld("a", angabe(Format::Hoch))), "a");
+    assert!(f.anzahl > 0 && f.anzahl < n && f.ungueltig() == 0);
+    for p in &f.plaetze {
+        let y = p.ecken.map(|e| e.y);
+        let (u, o) = (y.iter().copied().fold(f64::MAX, f64::min), y.iter().copied().fold(f64::MIN, f64::max));
+        assert!(o <= 5.76 + 1e-6 || u >= 6.24 - 1e-6 || p.ecken.iter().all(|e| e.x <= 1e-6 || e.x >= 10. - 1e-6), "{p:?}");
+    }
+    let spaet = crate::dachsicherheit::tests::weg_in(&voll, "sattel", 0.6, &[(0., 6.), (10., 6.)]);
+    assert!(stand(&spaet, "a").plaetze.iter().any(|p| p.grund.as_deref() == Some("liegt auf Teil weg")));
+}
+
+/// Der Dacheinbau meldet betroffene Module schon beim Setzen.
+#[test]
+fn dachfenster_meldet_betroffene_module() {
+    let mut p = plan();
+    anlage(&mut p);
+    let vorher = p.solar_stand().felder[0].ungueltig();
+    crate::dacheinbau::tests::im_satteldach(&mut p);
+    assert_eq!(vorher, 0);
+    assert!(p.solar_stand().felder[0].ungueltig() > 0);
+    assert!(p.notice.as_ref().is_some_and(|n| format!("{n:?}").contains("Solaranlage prüfen")));
+}

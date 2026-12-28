@@ -31,7 +31,7 @@ pub(crate) use ergebnis::{auswerten, dateien, Ergebnis};
 pub(crate) use uebergabe::{dachlast, durchdringungen, eigenlasten, hoehe_unter};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use flaechen::{aufteilen, Aufteilung, Bereich};
+pub(crate) use flaechen::{aufteilen, Aufteilung, Bereich, Fremd};
 pub(crate) use vorgang::Vorgang;
 
 type R<T> = Result<T, String>;

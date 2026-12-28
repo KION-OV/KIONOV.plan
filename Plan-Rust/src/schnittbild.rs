@@ -1552,8 +1552,10 @@ fn stack(
         } else {
             crate::schnitt::berechne(house.doc(doc, i), p.a, p.b)
         };
-        if !compact && (house.cut_area(i) > 0. || !book.rooms.is_empty()) {
-            let rooms = crate::raeume::mit_oeffnung(house.doc(doc, i), Some(house), i);
+        let offen = house.cut_area(i) > 0. || !book.teilebenen.bereiche.is_empty();
+        if !compact && (offen || !book.rooms.is_empty()) {
+            // BIM-11, BIM-16: ohne Lufträume, Schächte und Rampenöffnungen.
+            let rooms = crate::teilgeschoss::raeume(house.doc(doc, i), book, i);
             room_labels.push(crate::raumdaten::stamps(book, i, &rooms));
             for z in &mut drawn.rooms {
                 if let Some(room) = rooms.get(z.nr - 1) {

@@ -28,8 +28,7 @@ pub(crate) use ansicht::{berichtszeilen, flaechen, schnitt, tabelle};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
 pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe};
-#[allow(unused_imports)] // `umrisse` wartet auf Solaranlage und Gründach.
-pub(crate) use pruefung::{abzug, auswerten, oeffnen, pruefhinweis, umrisse, Stand};
+pub(crate) use pruefung::{abzug, auswerten, oeffnen, pruefhinweis, umrisse, Stand, Umriss};
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;

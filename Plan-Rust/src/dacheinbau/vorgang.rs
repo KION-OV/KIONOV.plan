@@ -115,7 +115,8 @@ impl Plan {
         }
         // Innenwände mit Dachanschluss dürfen nicht unter einer Öffnung enden.
         book.volumes.forms.verify(&self.doc, &book)?;
-        Ok(Wechsel { ergebnis: auswerten(&book), book, text: texte.join(" · "), epoch: self.revision.epoch() })
+        let text = texte.join(" · ") + &crate::solar::pruefhinweis(&self.book, &book);
+        Ok(Wechsel { ergebnis: auswerten(&book), book, text, epoch: self.revision.epoch() })
     }
     pub(crate) fn dacheinbau_uebernehmen(&mut self, w: Wechsel) -> R<String> {
         if w.epoch != self.revision.epoch() {

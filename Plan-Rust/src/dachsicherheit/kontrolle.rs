@@ -314,7 +314,8 @@ pub(super) fn baender(h: &Haut, punkte: &[Pt], breite: f64) -> Vec<[Pt; 4]> {
         .collect()
 }
 
-/// Unterbrechungen eines Wegstücks: Dachrand, Gauben und Solarmodule.
+/// Unterbrechungen eines Wegstücks: Dachrand, Gauben, Dacheinbauten und
+/// Solarmodule.
 fn unterbrechungen(h: &Haut, module: &[&Modul], p: Pt, q: Pt, breite: f64) -> Vec<Unterbrechung> {
     let l = p.dist(q);
     let u = richtung(p, q);
@@ -329,6 +330,9 @@ fn unterbrechungen(h: &Haut, module: &[&Modul], p: Pt, q: Pt, breite: f64) -> Ve
     }
     for (ring, art) in &h.gauben {
         stellen.extend(versperrt(ring, p, q, b).map(|(x, y)| (x, y, art.to_string())));
+    }
+    for (ring, name) in &h.einbauten {
+        stellen.extend(versperrt(ring, p, q, b).map(|(x, y)| (x, y, name.clone())));
     }
     for m in module {
         stellen.extend(versperrt(&m.ecken, p, q, b).map(|(x, y)| (x, y, format!("Solarmodule {}", m.feld))));
@@ -401,7 +405,7 @@ fn meter(v: f64) -> String {
 
 fn pruefen(doc: &Doc, b: &Book, d: &Dach, module: &[Modul], x: &mut Dachstand) -> R<()> {
     let s = &b.dachsicherheit;
-    let h = Haut::neu(d)?;
+    let h = Haut::mit_einbauten(b, d)?;
     let grenze = |g: Grenze| s.grenze(&d.id, g);
     let seil = grenze(Grenze::Seillaenge);
     let module: Vec<&Modul> = module.iter().filter(|m| m.dach == d.id).collect();
@@ -512,8 +516,10 @@ fn punkt(h: &Haut, module: &[&Modul], t: &Bauteil, p: Pt, grenze: &impl Fn(Grenz
     if let Some(g) = hindernis(h, module, p, grenze(Grenze::Freiraum)) {
         x.melden(Stufe::Mangel, id, format!("{} {g}.", t.name));
     }
-    if let Some(g) = h.gaube_an(p) {
-        x.melden(Stufe::Mangel, id, format!("{} liegt auf der {g}.", t.name));
+    let gaube = h.gaube_an(p).map(|g| format!("der {g}"));
+    let einbau = || h.einbauten.iter().find(|e| innen(&e.0, p)).map(|e| e.1.clone());
+    if let Some(g) = gaube.or_else(einbau) {
+        x.melden(Stufe::Mangel, id, format!("{} liegt auf {g}.", t.name));
     } else {
         neu.gueltig = true;
         if let Some(l) = grenze(Grenze::Seillaenge) {

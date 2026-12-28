@@ -138,7 +138,7 @@ impl Fit {
                 }
                 // BIM-23: wandert beim Auseinanderziehen mit den Dachkörpern.
                 let stufe = super::dach::wand::ebene_von(b, d).unwrap_or(0) + 1;
-                faces.extend(crate::gruendach::flaechennetz(&self.gruendaecher, d, z + gap * stufe as f64));
+                faces.extend(crate::gruendach::flaechennetz(b, &self.gruendaecher, d, z + gap * stufe as f64));
                 faces.extend(crate::flachdach::flaechennetz(b, d, z + gap * stufe as f64)); // BIM-25
             }
         }

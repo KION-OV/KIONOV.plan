@@ -63,7 +63,7 @@ pub(super) fn punkte(b: &Book, id: &str, dach_id: &str, (teil, kante): (usize, u
         return Err("Die Seillänge muss größer sein als der Randabstand, sonst ist kein Dachrand erreichbar.".into());
     }
     let halb = (seil * seil - rand * rand).sqrt();
-    let h = Haut::neu(d)?;
+    let h = Haut::mit_einbauten(b, d)?;
     let r = Rahmen::neu(d, &h.f, teil, kante)?;
     let ringe: Vec<&[Pt]> =
         h.f.iter().filter(|f| (f.teil, f.kante) == (teil, kante)).map(|f| f.ring.as_slice()).collect();
@@ -135,6 +135,7 @@ pub(super) fn punkte(b: &Book, id: &str, dach_id: &str, (teil, kante): (usize, u
     stellen.retain(|p| {
         h.randabstand(*p).is_some_and(|a| a >= rand - 1e-6)
             && h.gaube_an(*p).is_none()
+            && !h.einbauten.iter().any(|e| innen(&e.0, *p))
             && hindernis(&h, &module, *p, frei).is_none()
             && !vorhanden.iter().any(|v| v.dist(*p) < 0.05)
     });
@@ -168,7 +169,7 @@ pub(super) fn punkte(b: &Book, id: &str, dach_id: &str, (teil, kante): (usize, u
 }
 
 /// Schneefang im Abstand `hoehe` von der Traufe, in der Dachfläche gemessen.
-/// `seite` bleibt an den Enden und an Gauben und Modulen frei.
+/// `seite` bleibt an den Enden und an Gauben, Einbauten und Modulen frei.
 pub(super) fn schneefang(
     b: &Book,
     id: &str,
@@ -178,7 +179,7 @@ pub(super) fn schneefang(
     seite: f64,
 ) -> R<(Vec<Bauteil>, String)> {
     let d = dach(b, dach_id)?;
-    let h = Haut::neu(d)?;
+    let h = Haut::mit_einbauten(b, d)?;
     let r = Rahmen::neu(d, &h.f, teil, kante)?;
     if d.teile[teil].neigung <= FLACH_BIS {
         return Err("Ein Schneefang gehört auf eine geneigte Dachfläche.".into());
@@ -191,6 +192,7 @@ pub(super) fn schneefang(
     let ganz = vereinen(ringe.flat_map(|f| strecken(&f.ring, a, e)).collect());
     let alle = module(b);
     let mut stoert: Vec<(f64, f64)> = h.gauben.iter().flat_map(|g| strecken(&g.0, a, e)).collect();
+    stoert.extend(h.einbauten.iter().flat_map(|g| strecken(&g.0, a, e)));
     stoert.extend(alle.iter().filter(|m| m.dach == dach_id).flat_map(|m| strecken(&m.ecken, a, e)));
     let frei: Vec<(f64, f64)> = ganz
         .into_iter()

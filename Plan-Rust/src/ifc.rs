@@ -1332,6 +1332,7 @@ impl File {
         v: &crate::baukoerper::Body,
         // BIM-24: Dachkörper ohne die Öffnungen, die eigene Objekte sind.
         form: &crate::baukoerper::Body,
+        dachform: &'static str,
         is_base: bool,
         level: Location,
         z: f64,
@@ -1352,7 +1353,7 @@ impl File {
             properties.push(("RidgeHeight", length(v.summit())));
             (
                 "ROOF",
-                "GABLE_ROOF",
+                dachform,
                 self.place(level.place, 0., 0., z, None),
                 rep,
             )
@@ -1560,6 +1561,7 @@ impl File {
                 self.free_body(
                     v,
                     &dacheinbau::huelle(book, v), // BIM-24
+                    dachform(book, v),
                     book.volumes
                         .footings
                         .is_base(&crate::baukoerper::gruendung::Base::body(&v.id)),
@@ -1708,6 +1710,21 @@ impl File {
     }
 }
 
+/// BIM-13: Dachform nach IfcRoofTypeEnum. Jede Dachfläche nennt die Form des
+/// ganzen Dachs. Das kombinierte Dach zählt nach seinem Hauptdach als Walm.
+fn dachform(book: &Book, v: &crate::baukoerper::Body) -> &'static str {
+    use crate::baukoerper::dach::{daecher, Form};
+    match daecher(book).iter().find(|d| d.flaechen.contains(&v.id)).map(|d| d.form) {
+        Some(Form::Flach) => "FLAT_ROOF",
+        Some(Form::Pult) => "SHED_ROOF",
+        Some(Form::Sattel) => "GABLE_ROOF",
+        Some(Form::Walm | Form::Kombiniert) => "HIP_ROOF",
+        // Einzelner Dachkörper ohne Dachmodell.
+        None if v.pitch.abs() < 1e-9 => "FLAT_ROOF",
+        None if v.ridge <= 1e-9 || v.ridge >= 1. - 1e-9 => "SHED_ROOF",
+        None => "GABLE_ROOF",
+    }
+}
 pub fn global_id(uid: &str, kind: &str, key: &str) -> String {
     compressed(uuid5(&format!(
         "urn:kionov:{}:{uid}/{kind}/{key}",
@@ -1789,7 +1806,7 @@ pub fn write_schema(
             &format!("$,#{place},$,$,.ELEMENT.,{}", real(v.z)),
         );
         let mut contained = Vec::new();
-        file.free_body(v, v, true, Location { obj, place }, 0., &mut contained);
+        file.free_body(v, v, "NOTDEFINED", true, Location { obj, place }, 0., &mut contained);
         file.root(
             "RELCONTAINEDINSPATIALSTRUCTURE",
             &key,

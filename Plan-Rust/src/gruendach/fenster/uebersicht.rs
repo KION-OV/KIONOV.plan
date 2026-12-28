@@ -148,7 +148,7 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
     if !d.ablaeufe.is_empty() {
         zeile(ui, "Streifen um Abläufe", &breite("ablauf"));
     }
-    if !g.durchdringungen.is_empty() || !d.gauben.is_empty() {
+    if !g.durchdringungen.is_empty() || !d.gauben.is_empty() || x.aufteilung.fremd.iter().any(|x| x.einbau) {
         zeile(ui, "Streifen um Durchdringungen und Gauben", &breite("durchdringung"));
     }
     zeile(ui, "Kiesstreifen", &format!("{} m² · {} m³", zahl(x.kies, 2), zahl(x.kies_volumen, 3)));

@@ -107,7 +107,7 @@ Die erste Bildreihe zeigte vier Mängel, die behoben sind: Die Meldung lag unter
 
 ## Offen
 
-- Solaranlage (`src/solar/`) und Gründach (`src/gruendach/`) lesen die Einbauten noch nicht als Hindernis. Module und Begrünung können darüber liegen. Die Lesefunktion `umrisse` steht dafür bereit.
+- Solaranlage, Gründach und Dachsicherheit halten die Einbauten seit dem gemeinsamen Dachstand frei. Der Umriss gilt auch für ungültige Einbauten, bis sie versetzt oder entfernt sind. Die Gefälledämmung unterbrechen sie noch nicht.
 - Auf einem Flachdach mit Dachplatte öffnet der Einbau nur den Dachaufbau, nicht die Platte des Gebäudes darunter. Die Spalte und die Vorschau nennen das als offen.
 - Das Dachmodell teilt eine Dachfläche neben einem Anbau manchmal in zwei Stücke. Ein Einbau über dieser Trennlinie wird abgelehnt. Die Linie ist in der Aufsicht blass zu sehen.
 - Die Öffnung geht lotrecht durch das Dach. Eine unten lotrechte und oben waagrechte Laibung ist nicht abgebildet.
@@ -120,7 +120,6 @@ Die erste Bildreihe zeigte vier Mängel, die behoben sind: Die Meldung lag unter
 - Der Arbeitsbereich ist nur deutsch. Die Mengentabelle gibt es in vier Sprachen.
 - Praxistest, Fachabnahme und ein Test mit echtem Sprachmodell stehen aus. Die IFC-Dateien sind mit IfcOpenShell geprüft, aber in keinem anderen CAD- oder BIM-Programm geöffnet.
 - Öffnet man einen Einbau zum Ändern, steht „Die Angaben zum Dacheinbau sind unverändert.“ sofort in Rot. Das ist ein Hinweis und kein Fehler, die Farbe ist noch anzupassen.
-- Der IFC-Export gibt jedes Dach als `GABLE_ROOF` aus, auch ein Flachdach. Das war schon vor diesem Paket so.
 
 ## Berührungspunkte
 

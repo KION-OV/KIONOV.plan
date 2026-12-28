@@ -129,15 +129,14 @@ Schnitt durch die Westtraufe. Schneefang und Belag stehen auf der Dachhaut, das 
 
 ## Offen
 
-- **Freihalteflächen.** Solaranlage (BIM-22) und Gründach (BIM-23) lesen die belegten Flächen noch nicht. Umgekehrt meldet die Kontrolle schon jetzt Punkte und Wege, die unter Solarmodulen liegen.
+- **Freihalteflächen.** Solaranlage und Gründach halten Wartungswege und den belegten Freiraum um Anschlagpunkte frei. Fehlt der Freiraum, gilt für Module der eingegebene Abstand zu Hindernissen, die Begrünung reicht dann bis an den Punkt.
 - **Blitzschutz** gehört nicht zu diesem Paket.
 - **Nachweis.** Lastannahmen, Befestigung, Auffangsystem, Pendelsturz, Freiraum unter der Kante und Schneelast sind nicht geprüft.
 - **Seilumlenkung.** Hinter Gauben und Kanten rechnet das Programm keine Reichweite. Der tatsächlich begehbare Bereich kann dort anders aussehen.
 - **Höhenversätze.** Ränder an Höhenversätzen zwischen Dachteilen sind nicht bewertet. Der Bereich nennt ihre Länge als offenen Punkt.
-- **Öffnungen.** Lichtkuppeln, Dachfenster und andere Durchsturzstellen kennt die Kontrolle nicht.
+- **Öffnungen.** Dachfenster, Lichtkuppeln, Lüfter und Kamine stören Wege und Anschlagpunkte. Ein Dachausstieg gilt als Zugang. Als Durchsturzstelle bewertet die Kontrolle keine Öffnung, und die Reichweite eines Seils endet nur an Gauben.
 - **Gehwege** gibt es im Modell nicht. Der Hinweis zum Schneefang bezieht sich nur auf Türen.
 - **Darstellung.** In 3D und Schnitt ist nur die Höhe des Geländers eine Angabe. Anschlagpunkt, Seil, Schneefang und Belag sind Sinnbilder. Das Geländer steht genau auf dem Dachrand, eine Einrückung lässt sich nicht eingeben.
 - **IFC.** Der Export enthält die Bauteile nicht. Die [Übersicht der Schemata](../IFC-09/Schemata.md) nennt sie als ausgelassen.
 - **Sprache.** Der Arbeitsbereich ist nur auf Deutsch vorhanden, die Mengentabelle in vier Sprachen.
-- **Ortgang im Mengenbericht des Dachs.** `linien` in [`dach/flaechen.rs`](../../src/baukoerper/dach/flaechen.rs) fasst die beiden Ortgangstücke eines Satteldachs über den First hinweg zusammen. Der Mengenbericht aus BIM-13 nennt dadurch die Länge im Grundriss statt der wahren Länge. Die Dachsicherheit teilt den Rand selbst und ist nicht betroffen.
 - **Praxistest** und fachliche Gegenprobe stehen aus.

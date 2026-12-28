@@ -538,7 +538,7 @@ fn ausgabepaket_mit_last_und_quelle() {
 fn raum_schnitt_und_mengen() {
     let p = plan(Some(begruenung()));
     let d = &daecher(&p.book)[0];
-    let netz = flaechennetz(alle(&p.book), d, 0.);
+    let netz = flaechennetz(&p.book, alle(&p.book), d, 0.);
     // Deckflächen über dem Grundriss, senkrechte Flächen zählen nicht.
     let grund = |f: &crate::baukoerper::Face| {
         let [a, b, c] = f.points.map(|x| x.0);
@@ -564,4 +564,36 @@ fn raum_schnitt_und_mengen() {
     assert_eq!(zeilen.len(), 4);
     near(zeilen[0].dicke * zeilen[0].flaeche, e.felder[0].lagen[0].volumen, 1e-9);
     near(zeilen[3].dicke * zeilen[3].flaeche, e.kies_volumen, 1e-9);
+}
+
+/// BIM-24, BIM-26: Eine Lichtkuppel aus den Dacheinbauten zählt wie die eigene
+/// Durchdringung an derselben Stelle. Ein Wartungsweg bleibt ohne Begrünung.
+#[test]
+fn dacheinbau_und_wartungsweg_sind_ausgeschnitten() {
+    let eigen = erg(&buch(l_dach(), Some(begruenung())));
+    let mut g = begruenung();
+    g.durchdringungen.clear();
+    let leer = buch(l_dach(), Some(g.clone()));
+    assert!(erg(&leer).gruen > eigen.gruen + 1.);
+    // Die Länge zählt in der Dachneigung, im Grundriss bleibt genau 1 m.
+    let b = crate::dacheinbau::tests::lichtkuppel_in(&leer, "dach-l", pt(4., 6.), 1., SCHRAEG);
+    let e = erg(&b);
+    near(e.gruen, 54.97, 1e-6);
+    near(e.durchdringung, 1., 1e-6);
+    near(e.kies, eigen.kies, 1e-6);
+    assert!(e.meldungen.is_empty(), "{:?}", e.meldungen);
+    // Ohne Breite des Streifens ist die Fläche vorläufig.
+    let mut ohne = b.clone();
+    ohne.volumes.fit.as_mut().unwrap().gruendaecher[0].angaben.angaben.remove("durchdringung");
+    assert!(meldet(&erg(&ohne), Stufe::Offen, "Durchdringungen"), "{:?}", erg(&ohne).meldungen);
+
+    // Weg 3 m lang und 0,6 m breit, quer zum Gefälle im Grundriss 0,6 / 1,0002.
+    let b = crate::dachsicherheit::tests::weg_in(&b, "dach-l", 0.6, &[(5.5, 6.), (8.5, 6.)]);
+    let e = erg(&b);
+    let weg = 3. * 0.6 / SCHRAEG;
+    near(e.gruen, 54.97 - weg, 1e-6);
+    near(e.rest, weg, 1e-6);
+    near(e.gesamt, e.gruen + e.kies + e.durchdringung + e.rest, 1e-6);
+    assert!(meldet(&e, Stufe::Hinweis, "1,80 m² bleiben für Wartungswege"), "{:?}", e.meldungen);
+    assert_eq!(e.meldungen.len(), 1, "{:?}", e.meldungen);
 }
