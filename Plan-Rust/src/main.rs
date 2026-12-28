@@ -135,6 +135,7 @@ mod raumtypen; // BIM-35
 mod halle; // BIM-42
 mod stellplatz; // BIM-42
 mod balkon; // BIM-32
+mod aussenleitungen; // LAND-10
 mod schichten;
 mod schnitt;
 mod schnitt_ui;

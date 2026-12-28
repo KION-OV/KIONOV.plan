@@ -118,6 +118,10 @@ fn hallenbau(_: &Doc, b: &Book) -> usize {
 fn balkone(_: &Doc, b: &Book) -> usize {
     b.balkone.liste.len()
 }
+/// LAND-10: Leitungen und Schächte im Außenbereich.
+fn aussenleitungen(_: &Doc, b: &Book) -> usize {
+    b.aussenleitungen.liste().len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -298,6 +302,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück" }, // BIM-40
     Inhalt { titel: "Hallen und Tiefgaragen", stand: [T, T], zaehlen: hallenbau,
         hinweis: "Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen" }, // BIM-42
+    Inhalt { titel: "Leitungen und Schächte im Außenbereich", stand: [T, T], zaehlen: aussenleitungen,
+        hinweis: "Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen" }, // LAND-10
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,

@@ -20,6 +20,7 @@ mod gruendach;
 mod erschliessung; // BIM-16
 mod halle; // BIM-42
 mod balkon; // BIM-32
+mod aussenleitungen; // LAND-10
 mod profilkoerper;
 mod shed; // BIM-36
 mod solar; // BIM-22
@@ -1556,6 +1557,10 @@ impl File {
         self.vorbauten(doc, book, level, i, &mut contained); // BIM-38
         self.hallenbau(level, book, i, &mut contained); // BIM-42
         self.balkone(level, d, book, i, &mut contained); // BIM-32
+        // LAND-10: Der Außenbereich gehört einmal zum untersten Geschoss.
+        if i == 0 {
+            self.aussenleitungen(level, d, book, z, &mut contained);
+        }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);

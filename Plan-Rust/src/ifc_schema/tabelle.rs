@@ -135,6 +135,8 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(TECHNIK, "IFCDUCTSEGMENT", [T, T], [V, V], PORTE),
     z(TECHNIK, "IFCPIPESEGMENT", [T, T], [V, V], PORTE),
     z(TECHNIK, "IFCCABLECARRIERSEGMENT", [T, T], [V, V], PORTE),
+    z(TECHNIK, "IFCCABLESEGMENT", [T, T], [T, T], "Leitung im Außenbereich, trianguliert; Anschlüsse (Ports) fehlen"), // LAND-10
+    z(TECHNIK, "IFCDISTRIBUTIONCHAMBERELEMENT", [T, T], [T, T], "Schacht im Außenbereich als einfacher Körper; Gerinne und Abdeckung fehlen"), // LAND-10
     z(TECHNIK, "IFCDUCTFITTING", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCPIPEFITTING", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCCABLECARRIERFITTING", [T, T], [V, V], SYMBOL),

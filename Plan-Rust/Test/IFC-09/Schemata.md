@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 54 | 32 | 51 | 15 |
-| IFC4 | Lesen | 60 | 45 | 32 | 15 |
-| IFC4.3 | Schreiben | 55 | 32 | 62 | 3 |
-| IFC4.3 | Lesen | 62 | 53 | 34 | 3 |
+| IFC4 | Schreiben | 54 | 34 | 51 | 15 |
+| IFC4 | Lesen | 60 | 47 | 32 | 15 |
+| IFC4.3 | Schreiben | 55 | 34 | 62 | 3 |
+| IFC4.3 | Lesen | 62 | 55 | 34 | 3 |
 
 <!-- Ende Summen -->
 
@@ -157,6 +157,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
 | Balkone, Loggien und Terrassen | teilweise | teilweise | Platte mit Gefälle, Abdichtung, Belag, thermische Trennung und Geländer werden geschrieben; Rinnen, Abläufe und Lagen ohne Dicke fehlen |
 | Hallen und Tiefgaragen | teilweise | teilweise | Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen |
+| Leitungen und Schächte im Außenbereich | teilweise | teilweise | Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | teilweise | teilweise | Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -249,6 +250,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCDUCTSEGMENT | teilweise | vollständig | teilweise | vollständig | Körper, Anlage und Eigenschaften; Anschlüsse (Ports) fehlen |
 | IFCPIPESEGMENT | teilweise | vollständig | teilweise | vollständig | Körper, Anlage und Eigenschaften; Anschlüsse (Ports) fehlen |
 | IFCCABLECARRIERSEGMENT | teilweise | vollständig | teilweise | vollständig | Körper, Anlage und Eigenschaften; Anschlüsse (Ports) fehlen |
+| IFCCABLESEGMENT | teilweise | teilweise | teilweise | teilweise | Leitung im Außenbereich, trianguliert; Anschlüsse (Ports) fehlen |
+| IFCDISTRIBUTIONCHAMBERELEMENT | teilweise | teilweise | teilweise | teilweise | Schacht im Außenbereich als einfacher Körper; Gerinne und Abdeckung fehlen |
 | IFCDUCTFITTING | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCPIPEFITTING | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |
 | IFCCABLECARRIERFITTING | teilweise | vollständig | teilweise | vollständig | Symbolkörper statt Herstellerform; Anschlüsse (Ports) fehlen |

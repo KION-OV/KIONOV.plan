@@ -342,6 +342,7 @@ fn ausgestattet() -> Plan {
     crate::hausgruppe::tests::nachbar(&mut p); // BIM-40
     crate::halle::tests::halle_setzen(&mut p); // BIM-42
     crate::balkon::tests::terrasse_setzen(&mut p, Pt::new(-4., -4.), Pt::new(-2., -2.)); // BIM-32
+    crate::aussenleitungen::tests::kanal_setzen(&mut p); // LAND-10
     p.bau.cap = true;
     p
 }
@@ -456,7 +457,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 18] = [
+    let felder: [(&str, fn(&mut Book)); 19] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -472,6 +473,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("achsen", |b| b.achsen = Default::default()), // BIM-33
         ("hallenbau", |b| b.hallenbau = Default::default()), // BIM-42
         ("balkone", |b| b.balkone = Default::default()), // BIM-32
+        ("aussenleitungen", |b| b.aussenleitungen = Default::default()), // LAND-10
         ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
         ("glaswaende", |b| b.glaswaende = Default::default()), // BIM-39
         ("hausgruppe", |b| b.hausgruppe = Default::default()), // BIM-40

@@ -201,6 +201,7 @@ impl Plan {
             || self.hausgruppe.open // BIM-40
             || self.halle.open // BIM-42
             || self.balkone.open // BIM-32
+            || self.aussenleitungen.open // LAND-10
             || self.costs.open
             || self.site.open
             || self.grading.open
@@ -695,6 +696,7 @@ impl Plan {
         self.hausgruppe_ui(c); // BIM-40
         self.halle_ui(c); // BIM-42
         self.balkone_ui(c); // BIM-32
+        self.aussenleitungen_ui(c); // LAND-10
         if self.costs.open {
             self.costs_ui(c)
         }

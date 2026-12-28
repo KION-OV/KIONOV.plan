@@ -215,6 +215,10 @@ impl Plan {
             if zeile(ui, "Balkone …", "", self.balkone.open, false) && frei {
                 self.run_entry_action(Action::Balkone);
             }
+            // LAND-10
+            if zeile(ui, "Leitungen & Hausanschlüsse …", "", self.aussenleitungen.open, false) && frei {
+                self.run_entry_action(Action::Aussenleitungen);
+            }
         }
     }
 }

@@ -151,6 +151,7 @@ pub struct Plan {
     pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
     pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
     pub(crate) balkone: Box<crate::balkon::Editor>, // BIM-32
+    pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -377,6 +378,7 @@ impl Plan {
             raumtypen: Default::default(), // BIM-35
             halle: Default::default(), // BIM-42
             balkone: Default::default(), // BIM-32
+            aussenleitungen: Default::default(), // LAND-10
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -1106,6 +1108,7 @@ impl Plan {
         self.raumtypen = Default::default(); // BIM-35
         self.halle = Default::default(); // BIM-42
         self.balkone = Default::default(); // BIM-32
+        self.aussenleitungen = Default::default(); // LAND-10
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();

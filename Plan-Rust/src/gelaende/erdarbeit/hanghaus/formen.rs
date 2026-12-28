@@ -16,6 +16,7 @@ pub(crate) mod fachauftrag;
 pub(crate) mod garten; // LAND-09
 mod grube;
 pub(crate) mod hang; // LAND-05
+pub(crate) mod koordination; // LAND-10
 mod nachweis;
 mod netz;
 #[cfg(test)]

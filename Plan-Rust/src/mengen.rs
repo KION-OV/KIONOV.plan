@@ -788,6 +788,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::balkon::tabelle(doc, book, m));
     // LAND-09: Außenanlagen, Pflanzliste und Versiegelung.
     out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
+    // LAND-10: Rohrlängen, Schächte und Grabenaushub.
+    out.extend(crate::aussenleitungen::tabelle(doc, book, m));
     out
 }
 
