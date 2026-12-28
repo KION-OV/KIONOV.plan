@@ -91,10 +91,10 @@ fn visible_stairs(
         })
     })
 }
-fn stair_hit(book: &crate::detail::Book, pos: Pt) -> Option<usize> {
+fn stair_hit(book: &crate::detail::Book, pos: Pt) -> Option<crate::treppe::Kennung> {
     visible_stairs(book).find_map(|(s, upper)| {
         let (lo, hi) = if upper { s.hole() } else { s.bounds() };
-        (pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y).then_some(s.lower)
+        (pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y).then_some(s.kennung())
     })
 }
 fn paper(p: &Painter, r: Rect, o: Pos2, s: f32, grid: f64) {
@@ -884,8 +884,8 @@ impl Plan {
             if self.tool == Tool::Select && self.drag.is_none() {
                 let ziel = if let Some(id) = hit {
                     Ziel::Bauteil(id)
-                } else if let Some(ix) = stair_hit(&self.book, raw) {
-                    Ziel::Treppe(ix)
+                } else if let Some(k) = stair_hit(&self.book, raw) {
+                    Ziel::Treppe(k)
                 } else if let Some(t) = self.tragwerk_bei(raw) {
                     Ziel::Tragwerk(t)
                 } else if let Some(ix) = self.dacheinbau_bei(raw, 8. / self.scale as f64) {
@@ -1112,8 +1112,8 @@ impl Plan {
         }
         if idle && !placing {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
-                if let Some(lower) = stair {
-                    self.pick_model_stair(lower);
+                if let Some(k) = stair {
+                    self.pick_model_stair(k);
                     return;
                 }
             }
@@ -1122,8 +1122,8 @@ impl Plan {
                 && !grouped
                 && !ui.input(|i| i.modifiers.shift)
             {
-                if let Some(lower) = stair {
-                    self.pick_model_stair(lower);
+                if let Some(k) = stair {
+                    self.pick_model_stair(k);
                     return;
                 }
                 if let Some(id) = hit.filter(|&id| crate::detail::Basis::read(doc, id).is_some()) {
@@ -1396,6 +1396,7 @@ mod tests {
         h.add(&doc, false).unwrap();
         h.add(&doc, false).unwrap();
         let s = crate::treppe::Stair::sample();
+        let kennung = s.kennung();
         let first = (s.at(0) + s.at(1)) * 0.5;
         let (a, b) = s.hole();
         let opening = (a + b) * 0.5;
@@ -1404,11 +1405,11 @@ mod tests {
             house: Some(h),
             ..Default::default()
         };
-        assert_eq!(stair_hit(&book, first), Some(0));
+        assert_eq!(stair_hit(&book, first), Some(kennung));
         book.house.as_mut().unwrap().switch(&mut doc, 1);
         assert!(doc.items.is_empty());
         assert_eq!(stair_hit(&book, first), None);
-        assert_eq!(stair_hit(&book, opening), Some(0));
+        assert_eq!(stair_hit(&book, opening), Some(kennung));
         let plate = &book.house.as_ref().unwrap().levels[1].plate.outline;
         assert_eq!(bounds(&doc, plate), (Pt::new(6., 4.), 12., 8.));
         book.house.as_mut().unwrap().switch(&mut doc, 2);

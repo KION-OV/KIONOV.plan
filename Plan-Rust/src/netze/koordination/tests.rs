@@ -256,10 +256,10 @@ fn rechteckiger_steigstrang_muss_mit_beiden_kanten_durch_die_oeffnung() {
         z1: 4.,
     };
     let hole = Some((Pt::new(2.8, 1.8), Pt::new(3.2, 2.2)));
-    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., hole).is_none());
-    assert!(plate_hit(e, 0.23, 0.09, &plate, 3., hole).is_some());
-    assert!(plate_hit(e, 0.12, 0.23, &plate, 3., hole).is_some());
-    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., None).is_some());
+    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., hole.as_slice()).is_none());
+    assert!(plate_hit(e, 0.23, 0.09, &plate, 3., hole.as_slice()).is_some());
+    assert!(plate_hit(e, 0.12, 0.23, &plate, 3., hole.as_slice()).is_some());
+    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., &[]).is_some());
 }
 #[test]
 fn maus_zieht_einen_vorschlag_ohne_die_zweite_variante_zu_aendern() {

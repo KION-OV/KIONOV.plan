@@ -385,13 +385,7 @@ impl Layout {
         }
         if let Some(h) = &b.house {
             for (i, lv) in h.levels.iter().enumerate() {
-                let triangles = match i.checked_sub(1).and_then(|i| h.stair(i)) {
-                    Some(s) => {
-                        let (lo, hi) = s.hole();
-                        platte::mit_loch(&lv.plate.outline, lo, hi)
-                    }
-                    None => platte::dreiecke(&lv.plate.outline),
-                };
+                let triangles = platte::mit_loechern(&lv.plate.outline, &h.loecher(i));
                 if let Some(x) = hit(
                     &format!("Platte {}", b.level_name(i)),
                     &triangles,

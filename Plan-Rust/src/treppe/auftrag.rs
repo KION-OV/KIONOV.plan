@@ -3,7 +3,7 @@
 //! Projektstand wechselt, und landet mit Lauf, Plattenöffnung und den
 //! Deckenöffnungen als ein Schritt im Verlauf (Strg+Z).
 use super::form::{Bauart, Entwurf, Form, Gelaender, Nutzung};
-use super::{oeffnung, Log, Stair};
+use super::{null, oeffnung, Kennung, Log, Stair};
 use crate::{detail::Book, gebaeude::House, kern::Doc};
 use serde::{Deserialize, Serialize};
 
@@ -12,39 +12,77 @@ type R<T> = Result<T, String>;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "auftrag", deny_unknown_fields)]
 pub enum Auftrag {
-    /// Neue oder ersetzte Treppe ab Geschoss `treppe.lower`.
+    /// Neue oder ersetzte Treppe ab Geschoss `treppe.lower`. BIM-27: `nr`
+    /// unterscheidet mehrere Treppen desselben Geschosspaars, 0 oder keine
+    /// Angabe meint die erste.
     Setzen { treppe: Stair },
-    Entfernen { geschoss: usize },
+    Entfernen {
+        geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
+    },
     /// Neue Form ab demselben Antritt in derselben Laufrichtung.
     Form {
         geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
         form: Form,
         #[serde(default)]
         links: bool,
     },
-    Breite { geschoss: usize, breite: f64 },
+    Breite {
+        geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
+        breite: f64,
+    },
     /// Antritt und Austritt tauschen.
-    Umkehren { geschoss: usize },
-    Gelaender { geschoss: usize, gelaender: Gelaender },
-    Bauart { geschoss: usize, bauart: Bauart },
+    Umkehren {
+        geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
+    },
+    Gelaender {
+        geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
+        gelaender: Gelaender,
+    },
+    Bauart {
+        geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
+        bauart: Bauart,
+    },
     /// Verzogene Stufen statt Keilstufen bei gewendelten Treppen.
     Verziehen {
         geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
         #[serde(default = "an")]
         an: bool,
     },
     /// Gebäudeart für den Mindestauftritt nach DIN 18065.
-    Nutzung { geschoss: usize, nutzung: Nutzung },
+    Nutzung {
+        geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
+        nutzung: Nutzung,
+    },
     /// Austritt auf Teilgeschoss `teil` (BIM-11) oder ohne `teil` wieder auf
     /// dem nächsten Geschoss. Die Steigungszahl folgt der neuen Steighöhe.
     Ziel {
         geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
         #[serde(default)]
         teil: Option<u32>,
     },
     /// Öffnung auf die Kopfhöhe einpassen und Deckenöffnungen nachführen.
     Oeffnung {
         geschoss: usize,
+        #[serde(default, skip_serializing_if = "null")]
+        nr: u32,
         #[serde(default = "kopf")]
         kopfhoehe: f64,
     },
@@ -106,45 +144,46 @@ impl Auftrag {
     pub fn aus_json(text: &str) -> R<Self> {
         serde_json::from_str(text).map_err(|e| format!("Treppenauftrag unlesbar: {e}"))
     }
-    pub fn geschoss(&self) -> usize {
+    pub fn kennung(&self) -> Kennung {
         match self {
-            Self::Setzen { treppe } => treppe.lower,
-            Self::Entfernen { geschoss }
-            | Self::Form { geschoss, .. }
-            | Self::Breite { geschoss, .. }
-            | Self::Umkehren { geschoss }
-            | Self::Gelaender { geschoss, .. }
-            | Self::Bauart { geschoss, .. }
-            | Self::Verziehen { geschoss, .. }
-            | Self::Nutzung { geschoss, .. }
-            | Self::Ziel { geschoss, .. }
-            | Self::Oeffnung { geschoss, .. } => *geschoss,
+            Self::Setzen { treppe } => treppe.kennung(),
+            Self::Entfernen { geschoss, nr }
+            | Self::Form { geschoss, nr, .. }
+            | Self::Breite { geschoss, nr, .. }
+            | Self::Umkehren { geschoss, nr }
+            | Self::Gelaender { geschoss, nr, .. }
+            | Self::Bauart { geschoss, nr, .. }
+            | Self::Verziehen { geschoss, nr, .. }
+            | Self::Nutzung { geschoss, nr, .. }
+            | Self::Ziel { geschoss, nr, .. }
+            | Self::Oeffnung { geschoss, nr, .. } => Kennung { lower: *geschoss, nr: *nr },
         }
     }
     fn neu(&self, h: &House, book: &Book) -> R<(Option<Stair>, String)> {
         let decken = &book.decken;
-        let ix = self.geschoss();
-        let alt = h.stair(ix).cloned();
-        let vorhanden = || alt.clone().ok_or_else(|| format!("Keine Treppe ab {}.", h.name(ix)));
-        let titel = format!("{} → {}", h.name(ix), h.name(ix + 1));
+        let k = self.kennung();
+        let ix = k.lower;
+        let alt = h.treppe(k).cloned();
+        let vorhanden = || alt.clone().ok_or_else(|| format!("Keine Treppe ab {}{}.", h.name(ix), k.zusatz()));
+        let titel = oeffnung::name(h, k);
         Ok(match self {
             Self::Setzen { treppe } => (
                 Some(treppe.clone()),
                 format!(
-                    "Treppe {titel} · {} · {} Steigungen",
+                    "{titel} · {} · {} Steigungen",
                     treppe.art.form.label(),
                     treppe.rises
                 ),
             ),
             Self::Entfernen { .. } => {
                 vorhanden()?;
-                (None, format!("Treppe {titel} entfernt"))
+                (None, format!("{titel} entfernt"))
             }
             Self::Form { form, links, .. } => {
                 let s = vorhanden()?;
                 let mut n = umformen(&s, *form, Some(*links), s.width)?;
                 oeffnung::einpassen(&mut n, h, decken, oeffnung::KOPFHOEHE)?;
-                (Some(n), format!("Treppe {titel} · {}", form.label()))
+                (Some(n), format!("{titel} · {}", form.label()))
             }
             Self::Breite { breite, .. } => {
                 let s = vorhanden()?;
@@ -161,7 +200,7 @@ impl Auftrag {
                 oeffnung::einpassen(&mut n, h, decken, oeffnung::KOPFHOEHE)?;
                 (
                     Some(n),
-                    format!("Treppe {titel} · Laufbreite {:.2} m", breite).replace('.', ","),
+                    format!("{titel} · Laufbreite {:.2} m", breite).replace('.', ","),
                 )
             }
             Self::Umkehren { .. } => {
@@ -169,7 +208,7 @@ impl Auftrag {
                 std::mem::swap(&mut n.start, &mut n.end);
                 n.art.knicke.reverse();
                 oeffnung::einpassen(&mut n, h, decken, oeffnung::KOPFHOEHE)?;
-                (Some(n), format!("Treppe {titel} · Laufrichtung umgekehrt"))
+                (Some(n), format!("{titel} · Laufrichtung umgekehrt"))
             }
             Self::Gelaender { gelaender, .. } => {
                 let mut n = vorhanden()?;
@@ -179,13 +218,13 @@ impl Auftrag {
                 n.art.gelaender = gelaender.clone();
                 (
                     Some(n),
-                    format!("Treppe {titel} · Geländer {}", gelaender.seiten.label().to_lowercase()),
+                    format!("{titel} · Geländer {}", gelaender.seiten.label().to_lowercase()),
                 )
             }
             Self::Bauart { bauart, .. } => {
                 let mut n = vorhanden()?;
                 n.art.bauart = *bauart;
-                (Some(n), format!("Treppe {titel} · {}", bauart.label()))
+                (Some(n), format!("{titel} · {}", bauart.label()))
             }
             Self::Verziehen { an, .. } => {
                 let mut n = vorhanden()?;
@@ -196,13 +235,13 @@ impl Auftrag {
                 oeffnung::einpassen(&mut n, h, decken, oeffnung::KOPFHOEHE)?;
                 (
                     Some(n),
-                    format!("Treppe {titel} · {}", if *an { "Stufen verzogen" } else { "Keilstufen" }),
+                    format!("{titel} · {}", if *an { "Stufen verzogen" } else { "Keilstufen" }),
                 )
             }
             Self::Nutzung { nutzung, .. } => {
                 let mut n = vorhanden()?;
                 n.art.nutzung = *nutzung;
-                (Some(n), format!("Treppe {titel} · {}", nutzung.label()))
+                (Some(n), format!("{titel} · {}", nutzung.label()))
             }
             Self::Ziel { teil, .. } => {
                 let mut n = vorhanden()?;
@@ -216,12 +255,12 @@ impl Auftrag {
                     Some(id) => format!("endet auf TG-{id:02}"),
                     None => format!("endet im {}", h.name(ix + 1)),
                 };
-                (Some(n.clone()), format!("Treppe {titel} · {wo} · {} Steigungen", n.rises))
+                (Some(n.clone()), format!("{titel} · {wo} · {} Steigungen", n.rises))
             }
             Self::Oeffnung { kopfhoehe, .. } => {
                 let mut n = vorhanden()?;
                 oeffnung::einpassen(&mut n, h, decken, *kopfhoehe)?;
-                (Some(n), format!("Treppe {titel} · Öffnung eingepasst"))
+                (Some(n), format!("{titel} · Öffnung eingepasst"))
             }
         })
     }
@@ -230,21 +269,22 @@ impl Auftrag {
     pub fn anwenden(&self, book: &Book, doc: &Doc) -> R<(Book, String)> {
         let mut next = book.clone();
         let h = next.house.as_mut().ok_or("Zuerst zwei Geschosse anlegen.")?;
-        let ix = self.geschoss();
+        let k = self.kennung();
+        let ix = k.lower;
         if ix + 1 >= h.levels.len() {
             return Err("Für den Austritt fehlt die nächste Ebene.".into());
         }
         let (neu, mut text) = self.neu(h, book)?;
         if let Some(s) = &neu {
-            if s.lower != ix {
+            if s.kennung() != k {
                 return Err("Treppe und Geschoss passen nicht zusammen.".into());
             }
         }
-        let alt = h.stair(ix).cloned();
+        let alt = h.treppe(k).cloned();
         if alt == neu && !matches!(self, Self::Oeffnung { .. }) {
             return Err("Keine Änderung.".into());
         }
-        h.set_stair(ix, neu.clone());
+        h.set_stair(k, neu.clone());
         h.stair_log.push(Log {
             original: alt,
             proposed: None,
@@ -258,7 +298,7 @@ impl Auftrag {
             h.stair_log.remove(0);
         }
         h.check(doc)?;
-        let decken = oeffnung::nachfuehren(&next.decken, next.house.as_ref().unwrap(), ix, neu.as_ref())?;
+        let decken = oeffnung::nachfuehren(&next.decken, next.house.as_ref().unwrap(), k, neu.as_ref())?;
         if decken != next.decken {
             next.decken = decken;
         } else if alt_gleich(book, &next) {
@@ -295,8 +335,8 @@ impl Auftrag {
         p.st.befunde = oeffnung::befunde(&p.book);
         if gewaehlt {
             p.section.panes.clear_stair();
-            if p.book.house.as_ref().is_some_and(|h| h.stair(self.geschoss()).is_some()) {
-                p.pick_model_stair(self.geschoss());
+            if p.book.house.as_ref().is_some_and(|h| h.treppe(self.kennung()).is_some()) {
+                p.pick_model_stair(self.kennung());
             }
         }
         let fehlt = text.contains("unter 2,10 m") || text.contains("nach DIN 18065");

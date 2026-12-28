@@ -339,22 +339,13 @@ impl Space {
             }
         }
         if let Some(h) = &b.house {
-            for (a,z) in [
-                h.stair(ix).map(|s|s.landing(false)),
-                ix.checked_sub(1).and_then(|i|h.stair(i)).map(|s|s.landing(true))
-            ].into_iter().flatten(){
+            for (a,z) in h.laeufe(ix).map(|s|s.landing(false)).chain(h.treppen_in(ix).map(|s|s.landing(true))){
                 let area=Box2{c:(a+z)*0.5,u:Pt::new(1.,0.),w:(z.x-a.x)*0.5,d:(z.y-a.y)*0.5};
                 if zone.overlaps(area,0.01)||Box2::drawers(f).any(|s|s.overlaps(area,0.01)){
                     return Err("Antritt und Austritt der Treppe freihalten.");
                 }
             }
-            for (lo, hi) in [
-                h.stair(ix).map(|s| s.bounds()),
-                ix.checked_sub(1).and_then(|i| h.stair(i)).map(|s| s.hole()),
-            ]
-            .into_iter()
-            .flatten()
-            {
+            for (lo, hi) in h.laeufe(ix).map(|s| s.bounds()).chain(h.loecher(ix)) {
                 let r = Box2 {
                     c: (lo + hi) * 0.5,
                     u: Pt::new(1., 0.),

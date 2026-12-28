@@ -228,7 +228,7 @@ mod tests {
             false,
         );
         (plate.slab, plate.finish, plate.screed, plate.top) = (0.2, 0.11, 0.065, 0.005);
-        let d = Deck::new(&plate, Default::default(), 3., true, false, None);
+        let d = Deck::new(&plate, Default::default(), 3., true, false, &[]);
         let mut out = Vec::new();
         platte(&d, &mut out);
         let mut lagen: Vec<_> = out.iter().map(|b| b.hoehen()).collect();

@@ -153,7 +153,7 @@ fn einzelgeschoss_hat_nur_eine_platte_und_zeigt_das_treppenloch() {
     assert!(!empty.matches(&p));
     assert!(empty.build(None).scene.volumes.is_empty());
     assert_eq!(s.scene.decks.len(), 1);
-    assert!(s.scene.decks[0].well.is_some());
+    assert!(s.scene.decks[0].wells.len() == 1);
     p.select(Some(124));
     p.aim_selection();
     assert!(p.view.target.is_some());
@@ -161,7 +161,7 @@ fn einzelgeschoss_hat_nur_eine_platte_und_zeigt_das_treppenloch() {
     assert!(p.view.target.is_none());
     assert!(p.view.single);
     assert!(!src.matches(&p));
-    assert!(Source::new(&p).build(None).scene.decks[0].well.is_none());
+    assert!(Source::new(&p).build(None).scene.decks[0].wells.is_empty());
 }
 
 #[test]

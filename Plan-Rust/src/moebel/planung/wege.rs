@@ -103,20 +103,13 @@ impl Grid {
         let doors=doorways.len();
         if let Some(h) = &b.house {
             let ix = b.index();
-            for (t,upper) in [(h.stair(ix),false),(ix.checked_sub(1).and_then(|i|h.stair(i)),true)]{
-                let Some(t)=t else{continue};
+            for (t,upper) in h.laeufe(ix).map(|t|(t,false)).chain(h.treppen_in(ix).map(|t|(t,true))){
                 let (point,u,label)=if upper{(t.end,t.axis(),"Austritt")}else{(t.start,t.axis()*(-1.),"Antritt")};
                 if s.contains(point+u*0.05){
                     doorways.push((point,u,0.,t.width,format!("Treppe · {label}")));
                 }
             }
-            for (a, b) in [
-                h.stair(ix).map(|t| t.bounds()),
-                ix.checked_sub(1).and_then(|i| h.stair(i)).map(|t| t.hole()),
-            ]
-            .into_iter()
-            .flatten()
-            {
+            for (a, b) in h.laeufe(ix).map(|t| t.bounds()).chain(h.loecher(ix)) {
                 walls.push(Box2 {
                     c: (a + b) * 0.5,
                     u: Pt::new(1., 0.),

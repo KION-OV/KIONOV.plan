@@ -33,9 +33,10 @@ impl Link {
             radius: radius + 0.5,
         }
     }
-    pub(crate) fn stair(book: &Book, lower: usize) -> Self {
+    pub(crate) fn stair(book: &Book, k: impl Into<crate::treppe::Kennung>) -> Self {
+        let k: crate::treppe::Kennung = k.into();
         Self::Flight {
-            key: book.identity.key(&format!("stair/{lower}")),
+            key: book.identity.key(&format!("stair/{}", k.schluessel())),
         }
     }
     pub(super) fn caption(&self) -> String {
@@ -54,7 +55,7 @@ impl Link {
                 .as_ref()?
                 .stairs
                 .iter()
-                .find(|s| b.identity.key(&format!("stair/{}", s.lower)) == *key)?
+                .find(|s| b.identity.key(&format!("stair/{}", s.kennung().schluessel())) == *key)?
                 .line(),
             Self::Element { id, key, radius } | Self::Anschluss { id,key,radius,.. } => {
                 if b.identity.key(&format!("item/{id}")) != *key || *radius < 0.025 {

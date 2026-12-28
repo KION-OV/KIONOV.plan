@@ -34,8 +34,8 @@ struct Landing {
 }
 impl Landing {
     fn outline(&self, h: &House) -> R<[Pt; 4]> {
-        let a = h.stair(0).ok_or("Kellerlauf fehlt.")?;
-        let b = h.stair(1).ok_or("Obergeschosslauf fehlt.")?;
+        let a = h.treppe(0).ok_or("Kellerlauf fehlt.")?;
+        let b = h.treppe(1).ok_or("Obergeschosslauf fehlt.")?;
         if !(0.6..=2.).contains(&self.depth)
             || !(1.5..=3.).contains(&self.head)
             || a.end.x <= a.start.x
@@ -176,6 +176,7 @@ pub(crate) fn flights(
     for lower in 0..2 {
         let mut s = Stair {
             lower,
+            nr: 0,
             start: Pt::new(x, y),
             end: Pt::new(x + 4.5, y),
             rises: 16,

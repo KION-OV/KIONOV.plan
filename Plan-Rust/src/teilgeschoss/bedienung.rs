@@ -440,8 +440,10 @@ impl Plan {
         let geschosse = h.anzahl();
         let halb = (h.z(ebene + 1) - h.z(ebene)) / 2.;
         let mehrere = self.book.house.as_ref().is_some_and(|x| x.levels.len() > 1);
-        let podeste: Vec<(usize, f64)> = (0..geschosse)
-            .filter_map(|l| podesthoehe(&self.book, l).map(|p| (l, h.z(l) + p)))
+        let treppen = self.book.house.iter().flat_map(|x| x.stairs.iter().map(|s| s.kennung()));
+        let podeste: Vec<(crate::treppe::Kennung, f64)> = treppen
+            .filter(|k| k.lower < geschosse)
+            .filter_map(|k| podesthoehe(&self.book, k).map(|p| (k, h.z(k.lower) + p)))
             .collect();
         let befunde = kontrolle(&self.book);
         let zeilen = ansicht::flaechen(&self.doc, &self.book);
@@ -504,10 +506,10 @@ impl Plan {
                             ui.label(txt(format!("OKFF {}", crate::gebaeude::elevation(t.z(&h)))).color(SUB));
                         });
                         ui.horizontal_wrapped(|ui| {
-                            for (l, z) in &podeste {
-                                let text = format!("Auf Podest {}", crate::gebaeude::elevation(*z));
-                                if knopf(ui, t.podest != Some(*l), &text, "Höhe vom Zwischenpodest der Treppe übernehmen und binden") {
-                                    auftraege.push(Auftrag::Podest { teil: t.id, treppe: Some(*l) });
+                            for (k, z) in &podeste {
+                                let text = format!("Auf Podest {}{}", crate::gebaeude::elevation(*z), k.zusatz());
+                                if knopf(ui, t.podesttreppe() != Some(*k), &text, "Höhe vom Zwischenpodest der Treppe übernehmen und binden") {
+                                    auftraege.push(Auftrag::Podest { teil: t.id, treppe: Some(k.lower), nr: k.nr });
                                 }
                             }
                             if knopf(ui, true, &format!("{} entfernen", t.kennung()), "Halbebene und ihren Boden entfernen") {

@@ -279,7 +279,7 @@ impl Mesh {
     pub(super) fn within(sc: &Scene, fast: &Preview, limit: u64, budget: u64) -> Option<Self> {
         let edges = |d: &Deck| {
             let luft: usize = d.luft.iter().map(|(ring, _)| ring.len()).sum();
-            d.outline.len() + if d.well.is_some() { 4 } else { 0 } + luft
+            d.outline.len() + 4 * d.wells.len() + luft
         };
         let mut strokes = sc.markers.len().checked_add(sc.lines.len())?;
         // Untere Schranke vor der teureren Zuordnung. Mehr als alle Teile
@@ -509,12 +509,9 @@ impl Mesh {
         let slab = d.holz.unwrap_or([(d.low, d.joint, concrete), plain, plain]); // BIM-04
         for (ring, inside) in [
             (d.outline.as_slice(), false),
-            (
-                d.well.as_ref().map(|q| q.as_slice()).unwrap_or_default(),
-                true,
-            ),
         ]
         .into_iter()
+        .chain(d.wells.iter().map(|q| (q.as_slice(), true)))
         // BIM-11: Lufträume und Rücksprünge
         .chain(
             d.luft

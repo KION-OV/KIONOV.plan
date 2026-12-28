@@ -5,7 +5,8 @@ use super::*;
 pub(crate) enum Pick {
     Item(u32),
     Network(u32),
-    Stair,
+    /// Nummer der Treppe im Geschosspaar (BIM-27).
+    Stair(u32),
     Plate,
     Roof,
 }

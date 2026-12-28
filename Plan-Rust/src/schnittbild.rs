@@ -1080,12 +1080,7 @@ fn form_steps(s: &Stair, rise_total: f64, p: &Profil) -> Vec<Step> {
 
 fn plate_spans(house: &House, ix: usize, p: &Profil) -> Vec<(f64, f64)> {
     let outline = &house.levels[ix].plate.outline;
-    if let Some(s) = house.stairs.iter().find(|s| s.lower + 1 == ix) {
-        let (lo, hi) = s.hole();
-        crate::platte::schnitt_mit_loch(outline, lo, hi, p.a, p.b)
-    } else {
-        crate::platte::strecken(outline, p.a, p.b)
-    }
+    crate::platte::schnitt_mit_loechern(outline, &house.loecher(ix), p.a, p.b)
 }
 
 /// Die Wange liegt in Ansicht hinter den geschnittenen Tritt- und Setzstufen.
@@ -1576,11 +1571,11 @@ fn stack(
         rims.push(rim);
         // BIM-11: Über Lufträumen und Rücksprüngen ist die Geschossplatte offen.
         let cut = crate::teilgeschoss::platte::strecken(book, i, plate_spans(house, i, p), p.a, p.b);
-        let run = house
-            .stairs
-            .iter()
-            .find(|s| s.lower == i && i + 1 < house.levels.len())
-            .and_then(|s| {
+        // BIM-27: Eine Schnittlinie kann mehrere Treppen des Geschosses treffen.
+        let run: Vec<_> = house
+            .laeufe(i)
+            .filter(|_| i + 1 < house.levels.len())
+            .filter_map(|s| {
                 // BIM-16: Steighöhe, auch bis zu einem Teilgeschoss.
                 let rise_total = s.height(house);
                 let steps = steps(s, rise_total, p);
@@ -1591,7 +1586,8 @@ fn stack(
                     marks.extend([start, end]);
                 }
                 Some((s, steps, rise_total))
-            });
+            })
+            .collect();
         runs.push(run);
         for &(a, c) in &cut {
             extents(a, c);
@@ -1715,13 +1711,12 @@ fn stack(
             None=>{fresh=Elements::new(d); &fresh}
         };
         let mask = background(&mut b, &v, profile, d, by_id);
-        let hole = house.stairs.iter().find(|s| s.lower + 1 == i).map(|s| s.hole());
         let color = |rank| match rank { 1 => WOOL, 2 => 0xf7f8f4, _ => CORE };
         let mut feet=Vec::new();
         if let Some(cache)=prepared {
             feet.extend(cache.level(i).feet.spans(p.a,p.b).into_iter()
                 .map(|(a,b,raised,rank)|(a,b,raised,color(rank))));
-        } else if let Some(layout)=crate::platte::boden::layout(d,book,&f.plate,hole) {
+        } else if let Some(layout)=crate::platte::boden::layout(d,book,&f.plate,&house.loecher(i)) {
             for layer in &layout.layers {
                 feet.extend(layer.field.spans(p.a,p.b).into_iter().map(|(a,b)|(a,b,layer.raised,color(layer.rank))));
             }
@@ -1753,16 +1748,15 @@ fn stack(
                 .and_then(|t| book.walls.get(&t.wall))
                 .is_some_and(|s| s.wood)
         });
-        let protected = if let Some((s, steps, total)) = &runs[i] {
+        let mut protected = Vec::new();
+        for (s, steps, total) in &runs[i] {
             if let Some(view) = model.as_deref_mut() {
                 for step in steps {
-                    view.add(i, Pick::Stair, [v.x(step.a), v.y(step.top)], [v.x(step.b), v.y(step.top - 0.04)]);
+                    view.add(i, Pick::Stair(s.nr), [v.x(step.a), v.y(step.top)], [v.x(step.b), v.y(step.top - 0.04)]);
                 }
             }
-            stair_section(&mut b, &v, s, steps, *total)
-        } else {
-            Vec::new()
-        };
+            protected.extend(stair_section(&mut b, &v, s, steps, *total));
+        }
         let (spots, _, mut edge) = parts(
             &mut b,
             &mut zellen,
@@ -2037,8 +2031,8 @@ fn stack(
         );
     }
     if let Some((s, _, total)) = runs[ix]
-        .as_ref()
-        .or_else(|| ix.checked_sub(1).and_then(|i| runs[i].as_ref()))
+        .first()
+        .or_else(|| ix.checked_sub(1).and_then(|i| runs[i].first()))
     {
         let rise = total * 100. / s.rises as f64;
         let pitch = s.going() * 100.;

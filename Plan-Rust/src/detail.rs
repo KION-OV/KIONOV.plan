@@ -971,10 +971,11 @@ impl Draft {
                 let delta = (self.spec.floor() - self.was.floor()) as f64 / 1000.;
                 if delta.abs() > 0.000001 {
                     if r.ix > 0 {
-                        if let Some(s) = r.stairs.iter().find(|s| s.lower + 1 == r.ix) {
+                        for s in r.stairs.iter().filter(|s| s.lower + 1 == r.ix) {
                             list.push(
                                 format!(
-                                    "Treppe   ·   Steigung {:+.2} mm je Stufe",
+                                    "Treppe{}   ·   Steigung {:+.2} mm je Stufe",
+                                    s.kennung().zusatz(),
                                     delta * 1000. / s.rises as f64
                                 )
                                 .replace('.', ","),

@@ -175,16 +175,16 @@ fn fachoperation_ruecknahme_und_json() {
     assert_eq!(haus(&p).stair(0), Some(&s));
     assert!(haus(&p).cut_area(1) > 0.);
     let gesetzt = p.book.clone();
-    Auftrag::Form { geschoss: 0, form: Form::UPodest, links: false }
+    Auftrag::Form { geschoss: 0, nr: 0, form: Form::UPodest, links: false }
         .ausfuehren(&mut p)
         .unwrap();
     assert_eq!(haus(&p).stair(0).unwrap().art.form, Form::UPodest);
-    Auftrag::Umkehren { geschoss: 0 }.ausfuehren(&mut p).unwrap_or_default();
-    Auftrag::Bauart { geschoss: 0, bauart: Bauart::Holz }.ausfuehren(&mut p).unwrap();
+    Auftrag::Umkehren { geschoss: 0, nr: 0 }.ausfuehren(&mut p).unwrap_or_default();
+    Auftrag::Bauart { geschoss: 0, nr: 0, bauart: Bauart::Holz }.ausfuehren(&mut p).unwrap();
     let g = Gelaender { seiten: Seiten::Beide, hoehe: 1.0 };
-    Auftrag::Gelaender { geschoss: 0, gelaender: g }.ausfuehren(&mut p).unwrap();
+    Auftrag::Gelaender { geschoss: 0, nr: 0, gelaender: g }.ausfuehren(&mut p).unwrap();
     assert_eq!(haus(&p).stair(0).unwrap().art.bauart, Bauart::Holz);
-    assert!(Auftrag::Breite { geschoss: 0, breite: 9. }.ausfuehren(&mut p).is_err());
+    assert!(Auftrag::Breite { geschoss: 0, nr: 0, breite: 9. }.ausfuehren(&mut p).is_err());
     // Strg+Z nimmt jeden Schritt einzeln zurück.
     while p.book != gesetzt {
         p.history(false);
@@ -247,7 +247,7 @@ fn kopfhoehe_nach_deckenaenderung() {
     let note = p.notice.as_ref().map(|n| n.0.clone()).unwrap_or_default();
     assert!(note.contains("Öffnung fehlt"), "{note}");
     // Nachführen über die Fachoperation: Öffnung in der Decke, Kopfhöhe ok.
-    Auftrag::Oeffnung { geschoss: 0, kopfhoehe: oeffnung::KOPFHOEHE }
+    Auftrag::Oeffnung { geschoss: 0, nr: 0, kopfhoehe: oeffnung::KOPFHOEHE }
         .ausfuehren(&mut p)
         .unwrap();
     let d = p.book.decken.auf_ebene(1).next().unwrap();
@@ -269,13 +269,13 @@ fn kopfhoehe_nach_deckenaenderung() {
     let note = p.notice.as_ref().map(|n| n.0.clone()).unwrap_or_default();
     assert!(note.contains("unter 2,10 m"), "{note}");
     // Einpassen vergrößert die Öffnung, bis die Kopfhöhe wieder reicht.
-    Auftrag::Oeffnung { geschoss: 0, kopfhoehe: oeffnung::KOPFHOEHE }
+    Auftrag::Oeffnung { geschoss: 0, nr: 0, kopfhoehe: oeffnung::KOPFHOEHE }
         .ausfuehren(&mut p)
         .unwrap();
     p.treppen_nachpruefen();
     assert!(p.st.befunde[0].ok(), "{:?}", p.st.befunde);
     // Entfernen schließt die Öffnung in der Decke wieder.
-    Auftrag::Entfernen { geschoss: 0 }.ausfuehren(&mut p).unwrap();
+    Auftrag::Entfernen { geschoss: 0, nr: 0 }.ausfuehren(&mut p).unwrap();
     assert!(p.book.decken.auf_ebene(1).next().unwrap().oeffnungen.is_empty());
 }
 
@@ -358,7 +358,7 @@ fn verzogene_stufen_halten_den_mindestauftritt_ein() {
         assert!(!oeffnung::befunde(&book)[0].auftritt_ok(), "{f:?}");
         let h = s.auftritt_hinweis().unwrap();
         assert!(h.contains("unter 5 cm") && h.contains("Stufen verziehen"), "{h}");
-        let (neu, text) = Auftrag::Verziehen { geschoss: 0, an: true }.anwenden(&book, &p.doc).unwrap();
+        let (neu, text) = Auftrag::Verziehen { geschoss: 0, nr: 0, an: true }.anwenden(&book, &p.doc).unwrap();
         assert!(text.contains("Stufen verzogen") && !text.contains("DIN 18065"), "{text}");
         // Nachher: keine Verletzung mehr.
         let v = neu.house.as_ref().unwrap().stair(0).unwrap().clone();
@@ -381,7 +381,7 @@ fn verzogene_stufen_halten_den_mindestauftritt_ein() {
         assert!(json.contains("\"verzogen\":true"), "{json}");
         assert_eq!(serde_json::from_str::<Stair>(&json).unwrap(), v);
         // Zurück zu Keilstufen meldet wieder.
-        let (z, text) = Auftrag::Verziehen { geschoss: 0, an: false }.anwenden(&neu, &p.doc).unwrap();
+        let (z, text) = Auftrag::Verziehen { geschoss: 0, nr: 0, an: false }.anwenden(&neu, &p.doc).unwrap();
         assert!(text.contains("nach DIN 18065"), "{text}");
         assert!(!oeffnung::befunde(&z)[0].auftritt_ok());
     }
@@ -393,16 +393,16 @@ fn nutzung_bestimmt_den_mindestauftritt() {
     let p = plan();
     let s = form(&p, Form::Viertel, false);
     assert!(!serde_json::to_string(&s).unwrap().contains("nutzung"));
-    let (b, text) = Auftrag::Nutzung { geschoss: 0, nutzung: Nutzung::Sonstige }
+    let (b, text) = Auftrag::Nutzung { geschoss: 0, nr: 0, nutzung: Nutzung::Sonstige }
         .anwenden(&mit(&p, &s), &p.doc)
         .unwrap();
     assert!(text.contains("unter 10 cm"), "{text}");
-    let (b, _) = Auftrag::Verziehen { geschoss: 0, an: true }.anwenden(&b, &p.doc).unwrap();
+    let (b, _) = Auftrag::Verziehen { geschoss: 0, nr: 0, an: true }.anwenden(&b, &p.doc).unwrap();
     let v = b.house.as_ref().unwrap().stair(0).unwrap();
     assert!(v.innenauftritt().unwrap() >= 0.10, "{:?}", v.innenauftritt());
     // Nur gewendelte Treppen lassen sich verziehen.
     let l = form(&p, Form::LPodest, false);
-    assert!(Auftrag::Verziehen { geschoss: 0, an: true }.anwenden(&mit(&p, &l), &p.doc).is_err());
+    assert!(Auftrag::Verziehen { geschoss: 0, nr: 0, an: true }.anwenden(&mit(&p, &l), &p.doc).is_err());
     assert!(l.auftritt_hinweis().is_none());
     // Formwechsel auf eine Podesttreppe setzt das Verziehen zurück.
     assert!(!umformen(v, Form::LPodest, Some(false), 1.0).unwrap().art.verzogen);
@@ -440,10 +440,11 @@ fn treppe_endet_auf_teilgeschoss_und_meldet_aenderungen() {
         kontur,
         decke: None,
         podest: None,
+        podest_nr: 0,
     };
     let mut book = mit(&p, &s);
     book.teilebenen.teile.insert(1, tg(1, -0.7, rechteck(e.x - 1., e.y - 1., e.x + 1., e.y + 1.)));
-    let (b, text) = Auftrag::Ziel { geschoss: 0, teil: Some(1) }.anwenden(&book, &p.doc).unwrap();
+    let (b, text) = Auftrag::Ziel { geschoss: 0, nr: 0, teil: Some(1) }.anwenden(&book, &p.doc).unwrap();
     assert!(text.contains("endet auf TG-01"), "{text}");
     let v = b.house.as_ref().unwrap().stair(0).unwrap().clone();
     let hb = b.house.as_ref().unwrap();
@@ -458,7 +459,7 @@ fn treppe_endet_auf_teilgeschoss_und_meldet_aenderungen() {
     c.teilebenen.teile.get_mut(&1).unwrap().versatz = -0.5;
     let f = oeffnung::befunde(&c)[0].ziel.clone().expect("Befund");
     assert!(f.contains("TG-01 liegt jetzt"), "{f}");
-    let (d, _) = Auftrag::Ziel { geschoss: 0, teil: Some(1) }.anwenden(&c, &p.doc).unwrap();
+    let (d, _) = Auftrag::Ziel { geschoss: 0, nr: 0, teil: Some(1) }.anwenden(&c, &p.doc).unwrap();
     let hd = d.house.as_ref().unwrap();
     assert!(gleich(hd.stair(0).unwrap().height(hd), voll - 0.5));
     assert!(oeffnung::befunde(&d)[0].ziel_ok());
@@ -466,16 +467,16 @@ fn treppe_endet_auf_teilgeschoss_und_meldet_aenderungen() {
     c.teilebenen.teile.clear();
     assert!(oeffnung::befunde(&c)[0].ziel.as_ref().unwrap().contains("gibt es nicht"));
     // Zurück auf das Geschoss.
-    let (z, text) = Auftrag::Ziel { geschoss: 0, teil: None }.anwenden(&b, &p.doc).unwrap();
+    let (z, text) = Auftrag::Ziel { geschoss: 0, nr: 0, teil: None }.anwenden(&b, &p.doc).unwrap();
     let hz = z.house.as_ref().unwrap();
     assert!(text.contains("endet im"), "{text}");
     assert!(hz.stair(0).unwrap().art.ziel.is_none() && gleich(hz.stair(0).unwrap().height(hz), voll));
     // Abgelehnt: Halbebene im selben Geschoss und Austritt neben der Kontur.
     let mut g = mit(&p, &s);
     g.teilebenen.teile.insert(1, tg(0, 1.2, rechteck(e.x - 1., e.y - 1., e.x + 1., e.y + 1.)));
-    let err = Auftrag::Ziel { geschoss: 0, teil: Some(1) }.anwenden(&g, &p.doc).unwrap_err();
+    let err = Auftrag::Ziel { geschoss: 0, nr: 0, teil: Some(1) }.anwenden(&g, &p.doc).unwrap_err();
     assert!(err.contains("selben Geschoss"), "{err}");
     g.teilebenen.teile.insert(1, tg(1, -0.7, rechteck(e.x + 2., e.y + 2., e.x + 3., e.y + 3.)));
-    let err = Auftrag::Ziel { geschoss: 0, teil: Some(1) }.anwenden(&g, &p.doc).unwrap_err();
+    let err = Auftrag::Ziel { geschoss: 0, nr: 0, teil: Some(1) }.anwenden(&g, &p.doc).unwrap_err();
     assert!(err.contains("Austritt"), "{err}");
 }

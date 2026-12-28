@@ -977,7 +977,7 @@ impl Plan {
             let output = self.out.open;
             let tech = self.tech.open;
             let stair = self.st.open;
-            let step = self.st.edit.as_ref().map(|e| e.base.ix);
+            let step = self.st.edit.as_ref().map(|e| e.base.kennung());
             let preserve =
                 self.st.edit.as_ref().is_some_and(|e| e.changed()) || self.st.job.is_some();
             let orbit = self.perspective;
@@ -1008,13 +1008,13 @@ impl Plan {
                 self.st.edit = None
             }
             if stair {
-                if let Some(ix) = step.filter(|ix| {
+                if let Some(k) = step.filter(|k| {
                     self.book
                         .house
                         .as_ref()
-                        .is_some_and(|h| *ix + 1 < h.levels.len())
+                        .is_some_and(|h| k.lower + 1 < h.levels.len())
                 }) {
-                    self.open_stair(ix);
+                    self.open_stair(k);
                 }
             }
             if cutting {

@@ -191,7 +191,8 @@ pub(crate) fn revise_layers(doc:&Doc, book:&Book,e:&Edit,layers:Option<[f64;3]>,
         if (s.rise(h) - s.rise(&old)).abs() > 1e-8 {
             follows.push(
                 format!(
-                    "Treppe   ·   {:.1} → {:.1} mm je Stufe",
+                    "{}   ·   {:.1} → {:.1} mm je Stufe",
+                    s.kennung().wort(),
                     s.rise(&old) * 1000.,
                     s.rise(h) * 1000.
                 )
@@ -370,7 +371,7 @@ fn plan_stamp(ui: &mut Ui, pts: &[Pt], doc: &Doc, height: f32, h: &House) {
         pts.iter().copied().map(at).collect(),
         Stroke::new(1.6f32, TEAL),
     ));
-    if let Some(s) = h.active.checked_sub(1).and_then(|i| h.stair(i)) {
+    for s in h.treppen_in(h.active) {
         let (a, b) = s.hole();
         pen.rect(
             Rect::from_two_pos(at(a), at(b)),

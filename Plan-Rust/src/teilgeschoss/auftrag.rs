@@ -42,7 +42,13 @@ pub enum Auftrag {
     Name { teil: u32, name: String },
     /// Legt die Halbebene auf das Zwischenpodest der Treppe ab Geschoss
     /// `treppe` und merkt die Bindung für die Kontrolle. `None` löst sie.
-    Podest { teil: u32, treppe: Option<usize> },
+    /// `nr` wählt eine weitere Treppe desselben Geschosspaars.
+    Podest {
+        teil: u32,
+        treppe: Option<usize>,
+        #[serde(default, skip_serializing_if = "crate::treppe::null")]
+        nr: u32,
+    },
     /// Neuer Luftraum oder Rücksprung über dem Boden von `ebene`. Ohne `bis`
     /// reicht er ein Geschoss hoch.
     Bereich {
@@ -121,6 +127,7 @@ impl Auftrag {
                     kontur: kontur.clone(),
                     decke: None,
                     podest: None,
+                    podest_nr: 0,
                 };
                 t.pruefe(&h).map_err(|e| format!("{e} Keine Änderung."))?;
                 let typ = decke::deckentyp(typ).ok_or_else(|| format!("Deckentyp {typ} unbekannt."))?;
@@ -148,6 +155,7 @@ impl Auftrag {
                 let t = teil(&mut neu, *id)?;
                 t.versatz = *versatz;
                 t.podest = None;
+                t.podest_nr = 0;
                 let t = t.clone();
                 boden_setzen(&mut decken, &t, &h)?;
                 format!("{} · Höhe {}", t.kennung(), meter(*versatz))
@@ -157,23 +165,27 @@ impl Auftrag {
                 t.name = name.trim().into();
                 format!("{} · Name „{}“", t.kennung(), t.name)
             }
-            Self::Podest { teil: id, treppe } => {
+            Self::Podest { teil: id, treppe, nr } => {
                 let t = teil(&mut neu, *id)?;
                 match treppe {
                     None => {
                         t.podest = None;
+                        t.podest_nr = 0;
                         format!("{} · Bindung an das Podest gelöst", t.kennung())
                     }
                     Some(lower) => {
                         let name = crate::gebaeude::name(*lower);
-                        let p = podesthoehe(book, *lower)
-                            .ok_or_else(|| format!("Die Treppe ab {name} fehlt oder hat kein Podest."))?;
+                        let k = crate::treppe::Kennung { lower: *lower, nr: *nr };
+                        let wort = k.wort();
+                        let p = podesthoehe(book, k)
+                            .ok_or_else(|| format!("Die {wort} ab {name} fehlt oder hat kein Podest."))?;
                         t.versatz = h.z(*lower) + p - h.z(t.ebene);
                         t.podest = Some(*lower);
+                        t.podest_nr = *nr;
                         let t = t.clone();
                         boden_setzen(&mut decken, &t, &h)?;
                         format!(
-                            "{} · auf dem Podest der Treppe ab {name} · {}",
+                            "{} · auf dem Podest der {wort} ab {name} · {}",
                             t.kennung(),
                             crate::gebaeude::elevation(t.z(&h))
                         )

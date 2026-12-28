@@ -156,7 +156,7 @@ impl File {
     pub(super) fn deckenoeffnungen(&mut self, book: &Book, i: usize, host: Location, dicke: f64, teil: &str) {
         for b in book.teilebenen.bereiche.values().filter(|b| b.art.gefuehrt() && b.offen_auf(i)) {
             let at = self.place(host.place, 0., 0., -UEBER, None);
-            let profil = self.profile(&b.kontur, None);
+            let profil = self.profile(&b.kontur, &[]);
             let shape = self.prism(profil, dicke + 2. * UEBER, 0);
             let key = format!("{teil}-cut/{}/{}", b.id, book.identity.part("storey", i));
             let tag = b.kennung();
@@ -173,14 +173,16 @@ impl File {
 }
 
 /// Fläche der geführten Öffnungen in der Platte von Geschoss `i`, ohne den
-/// Teil in der Treppenöffnung.
-pub(super) fn offene_flaeche(book: &Book, i: usize, umriss: &[Pt], loch: Option<(Pt, Pt)>) -> f64 {
+/// Teil in den Treppenöffnungen.
+pub(super) fn offene_flaeche(book: &Book, i: usize, umriss: &[Pt], loecher: &[(Pt, Pt)]) -> f64 {
     use crate::teilgeschoss::schnittflaeche;
-    let loch = loch.map(|(a, b)| [a, Pt::new(b.x, a.y), b, Pt::new(a.x, b.y)]);
+    let treppen = |k: &[Pt]| -> f64 {
+        loecher.iter().map(|&(a, b)| schnittflaeche(k, &[a, Pt::new(b.x, a.y), b, Pt::new(a.x, b.y)])).sum()
+    };
     book.teilebenen
         .bereiche
         .values()
         .filter(|b| b.art.gefuehrt() && b.offen_auf(i))
-        .map(|b| schnittflaeche(&b.kontur, umriss) - loch.map_or(0., |l| schnittflaeche(&b.kontur, &l)))
+        .map(|b| schnittflaeche(&b.kontur, umriss) - treppen(&b.kontur))
         .sum()
 }

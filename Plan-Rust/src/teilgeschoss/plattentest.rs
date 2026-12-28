@@ -65,7 +65,7 @@ fn geschossplatte_ist_in_mengen_und_schnitt_offen() {
         .unwrap();
     let ab = platte::abzug(&p.book, 1, &umriss);
     assert!(ab > 7.5 && ab < 7. + 12., "{ab}");
-    let teile = platte::ringe(&umriss, None, &platte::loecher(&p.book, 1));
+    let teile = platte::ringe(&umriss, &[], &platte::loecher(&p.book, 1));
     assert_eq!(teile.len(), 1);
     assert_eq!(teile[0].len(), 2, "Außenrand mit Rücksprung und ein Loch für den Luftraum");
     assert!(teile[0][0].len() > umriss.len());

@@ -22,14 +22,18 @@ use std::collections::BTreeMap;
 pub(crate) mod ansicht;
 pub(crate) mod auftrag;
 pub(crate) mod bedienung;
+pub(crate) mod reihe;
 pub(crate) mod wandform;
 pub(crate) mod werkzeug;
 #[cfg(test)]
 mod bedientest;
 #[cfg(test)]
+mod reihentest;
+#[cfg(test)]
 mod tests;
 
 pub(crate) use auftrag::Auftrag;
+pub(crate) use reihe::REIHENAUFTRAG;
 
 type R<T> = Result<T, String>;
 
@@ -871,9 +875,12 @@ pub(crate) fn anschlag_setzen(
 /// Außenseite einer Wand aus den erkannten Räumen: die Seite ohne Raum.
 /// Bei Innenwänden und frei stehenden Wänden gilt die Plusseite.
 pub(crate) fn aussenseite(doc: &Doc, wand: &Item, ort: Pt) -> Wandseite {
+    aussenseite_aus(&crate::raeume::mit_oeffnung(doc, None, 0), wand, ort)
+}
+/// Wie [`aussenseite`], mit bereits erkannten Räumen.
+pub(crate) fn aussenseite_aus(raeume: &[crate::raeume::Raum], wand: &Item, ort: Pt) -> Wandseite {
     let l = wand.a.dist(wand.b).max(1e-12);
     let n = Pt::new(-(wand.b.y - wand.a.y) / l, (wand.b.x - wand.a.x) / l);
-    let raeume = crate::raeume::mit_oeffnung(doc, None, 0);
     let drin = |p: Pt| raeume.iter().any(|r| werkzeug::innen(&r.punkte, p));
     let d = wand.thick * 0.5 + 0.25;
     match (drin(ort + n * d), drin(ort + n * -d)) {

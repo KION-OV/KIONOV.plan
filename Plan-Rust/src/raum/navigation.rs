@@ -90,7 +90,7 @@ impl Bounds {
     fn slab(d: &Deck) -> Option<Self> {
         // Nur vollständig geschlossene, achsparallele Rechtecke. Bei einem
         // Treppenloch oder Rücksprung allein den Pixel-Tiefentest verwenden.
-        if d.well.is_some() || d.outline.len() != 4 || d.triangles.len() != 2 {
+        if !d.wells.is_empty() || d.outline.len() != 4 || d.triangles.len() != 2 {
             return None;
         }
         let mut b = Self::point(d.outline[0].z(d.top));
@@ -272,7 +272,7 @@ impl Preview {
             }
             decks.push(Deck {
                 outline: d.outline.clone(),
-                well: d.well,
+                wells: d.wells.clone(),
                 triangles: d.triangles.clone(),
                 low: d.low,
                 joint: d.joint,
@@ -553,7 +553,7 @@ mod tests {
             3.,
             true,
             false,
-            hole.then_some((Pt::new(3., 3.), Pt::new(5., 5.))),
+            hole.then_some((Pt::new(3., 3.), Pt::new(5., 5.))).as_slice(),
         )
     }
     #[test]

@@ -113,7 +113,7 @@ impl Session {
                 Stroke::new(1_f32, Color32::from_rgb(122, 145, 151)),
             ));
         }
-        if let Some((a, b)) = map.hole {
+        for &(a, b) in &map.holes {
             let sq = Rect::from_two_pos(draw(a), draw(b));
             let stroke = Stroke::new(0.9_f32, SUB);
             g.rect_stroke(sq, 0., stroke, egui::StrokeKind::Inside);

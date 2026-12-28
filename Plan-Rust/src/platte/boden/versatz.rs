@@ -146,13 +146,8 @@ pub(crate) fn report(
         });
         return Ok(result + &joints);
     }
-    let hole = |house: &crate::gebaeude::House| {
-        ix.checked_sub(1)
-            .and_then(|i| house.stair(i))
-            .map(|s| s.hole())
-    };
-    let change = layout(a, book, &level.plate, hole(h)).and_then(|old| {
-        let new = layout(b, updated, &new_level.plate, hole(n))?;
+    let change = layout(a, book, &level.plate, &h.loecher(ix)).and_then(|old| {
+        let new = layout(b, updated, &new_level.plate, &n.loecher(ix))?;
         let mut text = layers(&old, &new, &new_level.plate, it)?;
         if new_level.plate.top > EPS {
             if let (Some(before), Some(after)) = (
@@ -211,7 +206,7 @@ mod tests {
         println!("Manuell {:?}", p.notice);
         let h = book.house.as_ref().unwrap();
         let plate = &h.levels[1].plate;
-        let hole = h.stair(0).map(|s| s.hole());
+        let hole = h.loecher(1);
         let w = before.items.iter().find(|w| w.id == 9).unwrap();
         let mid = (w.a + w.b) * 0.5;
         let cut = |l: &Layout| l.floor.spans(mid - Pt::new(1., 0.), mid + Pt::new(1., 0.));
@@ -220,7 +215,7 @@ mod tests {
             if raised {
                 b.feet.insert(9, Foot::Estrich);
             }
-            let calc = |d: &Doc| layout(d, &b, plate, hole).unwrap();
+            let calc = |d: &Doc| layout(d, &b, plate, &hole).unwrap();
             let (old, new) = (calc(&before), calc(&p.doc));
             let (u, v) = (cut(&old), cut(&new));
             println!("Schnitt {u:?} => {v:?}");

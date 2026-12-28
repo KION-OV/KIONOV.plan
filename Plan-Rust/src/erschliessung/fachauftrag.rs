@@ -70,10 +70,12 @@ fn auszug(p: &Plan) -> R<Value> {
     let ebenen = stand.iter().map(|s| {
         let u = &house.levels[s.ebene].plate.outline;
         let ecken: Vec<_> = u.iter().take(12).map(|p| json!([rund(p.x), rund(p.y)])).collect();
-        let treppe = house.stair(s.ebene).map(|t| {
-            let (lo, hi) = t.hole();
+        let loch = |(lo, hi): (crate::kern::Pt, crate::kern::Pt)| {
             json!([rund(lo.x), rund(lo.y), rund(hi.x), rund(hi.y)])
-        });
+        };
+        // BIM-27: Eine Treppe steht wie bisher als ein Rechteck da.
+        let mut treppen: Vec<Value> = house.loecher(s.ebene + 1).into_iter().map(loch).collect();
+        let treppe = if treppen.len() > 1 { json!(treppen) } else { treppen.pop().unwrap_or(Value::Null) };
         json!({"nr": s.ebene, "name": geschoss(b, s.ebene), "z": rund(h.z(s.ebene)),
             "licht": rund(h.decke_unten(s.ebene) - h.z(s.ebene)), "umriss": ecken, "treppe": treppe,
             "erreichbar": s.erreichbar, "stufenlos": s.stufenlos})

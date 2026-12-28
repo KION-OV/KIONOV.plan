@@ -122,7 +122,7 @@ fn check_cover(initial: &Doc, before: &Book, doc: &Doc, book: &Book) -> Result<(
     for ix in 0..old.levels.len() {
         let a = old.levels.get(ix + 1).map_or(&old.roof, |f| &f.plate);
         let b = new.levels.get(ix + 1).map_or(&new.roof, |f| &f.plate);
-        let deck_changed = a.outline != b.outline || old.stair(ix) != new.stair(ix);
+        let deck_changed = a.outline != b.outline || !old.laeufe(ix).eq(new.laeufe(ix));
         let floor = new.doc(doc, ix);
         let prev = old.doc(initial, ix);
         let mut previous = None;

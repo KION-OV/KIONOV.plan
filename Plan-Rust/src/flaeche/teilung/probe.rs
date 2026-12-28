@@ -177,8 +177,8 @@ fn hanghaus_bauteile_direkt_im_schnitt() {
     d.run(vec![]);
     assert_eq!(d.p.book.index(),2);
     assert_eq!(d.p.sel,Some(id));
-    let (lower,_,_,_)=model.2.targets.iter().copied().find(|(_,t,_,_)|*t==Pick::Stair).unwrap();
-    d.press(point(&d,lower,Pick::Stair));
+    let (lower,_,_,_)=model.2.targets.iter().copied().find(|(_,t,_,_)|*t==Pick::Stair(0)).unwrap();
+    d.press(point(&d,lower,Pick::Stair(0)));
     d.run(vec![]);
     assert_eq!(d.p.book.index(),lower);
     assert_eq!(d.p.section.panes.picked_stair().unwrap().lower,lower);
@@ -236,7 +236,7 @@ fn schnittarchiv_vergleich_am_hang() {
     assert_eq!(d.p.section.prepared.counts(), [1,1,2]);
     assert!(!std::sync::Arc::ptr_eq(&first,&after));
     let has_stair=|v:&crate::querschnitt::Drawing| v.2.targets.iter().any(|(i,k,_,_)|
-        *i==1 && *k==crate::schnittbild::Pick::Stair);
+        *i==1 && *k==crate::schnittbild::Pick::Stair(0));
     assert!(has_stair(&first) && !has_stair(&after));
     d.click("Schnitte");
     d.click_front("Treppenhaus");
