@@ -20,7 +20,7 @@ Ein Dachteil hat ein neues, freiwilliges Feld `profil`. Bisherige Dächer schrei
 | `profil: zelt` | Eine Spitze über dem Schwerpunkt, alle Traufen gleich hoch |
 | `profil: krueppelwalm` | Höhe über der Traufe, in der der Walm beginnt |
 | `profil: mansarde` | Höhe des Knicks über der Traufe und obere Neigung |
-| `profil: tonne` | Zahl der ebenen Streifen je Seite |
+| `profil: tonne` | Zahl der Dachkörper je Seite des Bogens |
 | Dachform `shed` | Mehrere Pultdachteile hintereinander, ohne eigenes Profil |
 | `sparrenlagen` | Dach und größter Achsabstand |
 
@@ -48,7 +48,7 @@ Festgelegt vor dem ersten Vergleich mit dem Programm. Grundriss 10 × 8 m ohne D
 | Sheddach | 4 Sheds je 2,50 m, 2 : 5 | 80 · √1,16 = **86,163 m²** | 2,5 · 0,4 = **1,00 m** | 0 | 80 · ½ = **40,000 m³** |
 | Tonnendach | Radius 5 m, Stich 2 m, an der Traufe 53,13° | 5 · 2 · arcsin 0,8 · 10 = **92,730 m²** | 5 − 3 = **2,00 m** | 0 | 12,5 · (1,85459 − 0,96) · 10 = **111,824 m³** |
 
-PLAN zeichnet das Tonnendach aus 16 ebenen Streifen, deren Ecken auf dem Kreis liegen. Dafür ergeben sich von Hand 92,678 m² (0,06 % weniger) und 111,305 m³ (0,46 % weniger). Der Test vergleicht mit diesen Werten.
+Das Tonnendach rechnet PLAN mit dem Kreis selbst. Handrechnung, Entscheidung und Grenzen dazu stehen in [Tonnendach.md](Tonnendach.md).
 
 | Größe | Rechnung | Ergebnis |
 |---|---|---|
@@ -61,8 +61,8 @@ PLAN zeichnet das Tonnendach aus 16 ebenen Streifen, deren Ecken auf dem Kreis l
 | Abzug an der Dachfläche | 1,6 · 0,571429 · √5 | 2,044 m² |
 | Gaubendach, Front, Wangen | 1,6 · 0,571429 · √1,0625, 1,6 · 1, 1 · 0,571429 | 0,942, 1,600 und 0,571 m² |
 | **Dachfenster im Tonnendach** | 780 × 1400 mm, Mitte im fünften Streifen | |
-| Neigung in der Mitte | Sehne von Ecke 4 nach Ecke 5 | 23,244° |
-| Öffnung über Streifen 4, 5 und 6 | 0,33923 + 0,45180 + 0,30691 | 1,098 m² |
+| Neigung in der Mitte | arcsin (1,969959 / 5) | 23,203° |
+| Öffnung auf dem Bogen | 0,78 · 5 · (0,549977 − 0,268531) | 1,098 m² |
 | **Glas im Sheddach** | Dachdicke 415 mm | |
 | Freie Höhe unter der hohen Kante | 1 − 0,415 · √1,16 | 0,553 m |
 | Drei Glasflächen | 3 · 8 · 0,553031 | 13,273 m² |
@@ -80,15 +80,15 @@ PLAN zeichnet das Tonnendach aus 16 ebenen Streifen, deren Ecken auf dem Kreis l
 - **Krüppelwalmdach:** Über dem Giebel beginnt der Walm auf der eingegebenen Höhe, ohne Eingabe auf halber Firsthöhe. Die Rolle „Krüppelwalm“ gibt es auch für einen einzelnen Giebel am Satteldach.
 - **Mansarddach:** Die Neigung gilt unten, die obere ist eine eigene Eingabe. Ohne Eingabe liegt der Knick auf halber Höhe der steilen Flächen, höchstens 2,30 m über der Traufe, und die obere Neigung beträgt 30°. Alle Dachteile knicken auf derselben Höhe, auch bei einem L-Grundriss.
 - **Sheddach:** Gleich tiefe Streifen über einem Rechteck, 2 bis 8 Stück. Ohne Eingabe sind sie etwa 5 m tief und liegen quer zur längeren Seite. Die Glasfläche zwischen zwei Streifen ist ein eigenes Bauteil mit Kennung. Über der Außenwand führt das Dach die Wand hoch.
-- **Tonnendach:** Die Neigung gilt an der Traufe, möglich sind 20° bis 75°. Der Bogen besteht aus 16 ebenen Streifen. Der Bericht am Dach nennt Radius und Stich.
+- **Tonnendach:** Die Neigung gilt an der Traufe, möglich sind 20° bis 75°. Alle Maße kommen aus dem Kreisbogen. Der Bericht am Dach nennt Radius und Stich.
 - **Sparrenlage:** Je Traufe gleiche Felder, höchstens so breit wie der eingegebene Achsabstand. Sparren enden an First, Grat, Kehle, Knick oder Dachrand. Grat- und Kehlsparren zählen eigens.
 - **Entwässerung:** Alle Flächen über einer Traufe entwässern gemeinsam dorthin. Zwischen zwei Sheds liegt eine Shedrinne im Dach.
 
 ### Übergabe
 
-- **Mengen:** Jede Dachfläche bleibt ein Dachkörper mit Kennung und Schichten. Neu ist die Tabelle für Sparrenlage und Shedverglasung mit Kennung, Stück, Länge, Fläche, Baustoff und offenen Angaben.
+- **Mengen:** Jede Dachfläche bleibt ein Dachkörper mit Kennung und Schichten, am Tonnendach steht eine Zeile je Traufe. Neu ist die Tabelle für Sparrenlage und Shedverglasung mit Kennung, Stück, Länge, Fläche, Baustoff und offenen Angaben.
 - **Tragwerk und Raumhülle** lesen weiter Dachkörper und Neigung, darüber kommen auch die neuen Flächen an. Einzelne Sparren und die Shedverglasung sind dort noch nicht enthalten.
-- **IFC:** Jede Dachfläche trägt den Typ des ganzen Dachs. Die Shedverglasung ist je Glasfläche ein `IfcWindow`.
+- **IFC:** Jede Dachfläche trägt den Typ des ganzen Dachs. Das Tonnendach ist ein einziges Bauteil. Die Shedverglasung ist je Glasfläche ein `IfcWindow`.
 
 | Dachform | `PredefinedType` |
 |---|---|
@@ -127,7 +127,6 @@ Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf For
 ## Grenzen und offene Punkte
 
 - Die Tests zu diesem Paket sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen.
-- Das Tonnendach bleibt auch in 3D und IFC ein Vieleck aus 16 Streifen. Ein echter Bogen bräuchte gekrümmte Dachkörper.
 - Dachkörper enden an First, Grat und Knick lotrecht wie bisher. Bei unterschiedlichen Neigungen ergibt das an der Unterseite einen kleinen Absatz.
 - Auswechslungen an Gauben und Dachfenstern sind von der Sparrenlage nicht abgezogen. Querschnitte bleiben offen.
 - Aufbau, U-Wert und Sprossen der Shedverglasung sind offen. Für die Energieberechnung muss die Raumhülle sie noch als Fenster aufnehmen.

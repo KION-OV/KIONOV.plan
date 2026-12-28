@@ -305,9 +305,10 @@ fn fachauftraege_nennen_eine_flaeche_je_traufe() {
         ("Solar", &crate::solar::FACHAUFTRAG),
     ] {
         let v = (fach.auszug)(&p).unwrap();
-        let text = v.to_string();
-        assert!(!text.contains("Streifen"), "{name}: {text}");
-        assert_eq!(text.matches("\"name\":\"Teil 1 · Traufe").count(), 2, "{name}: {text}");
+        assert!(!v.to_string().contains("Streifen"), "{name}: {v}");
+        let flaechen = v["daecher"][0]["flaechen"].as_array().unwrap();
+        let namen: Vec<_> = flaechen.iter().map(|f| f["name"].as_str().unwrap()).collect();
+        assert_eq!(namen, ["Teil 1 · Traufe 1", "Teil 1 · Traufe 3"], "{name}");
     }
 }
 
