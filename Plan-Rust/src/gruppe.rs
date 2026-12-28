@@ -391,6 +391,8 @@ impl Plan {
                     book.windows.insert(new, s.clone());
                 }
             }
+            let delta = self.group.step.map(|s| s.delta).unwrap_or_default();
+            crate::raumtypen::kopie::gruppe(&mut book, &self.doc, delta, &change.ids); // BIM-35
         }
         if self
             .group

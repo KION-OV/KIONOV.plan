@@ -15,6 +15,8 @@ use crate::{
 };
 use serde_json::json;
 
+mod erweiterung;
+
 const BLATT: &str = include_str!("../../Test/BIM-35/Pruefblatt.csv");
 
 fn haus() -> Box<Plan> {

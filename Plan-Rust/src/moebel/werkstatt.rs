@@ -13,6 +13,11 @@ use schubkasten::Drawer;
 mod tests;
 mod zuschnitt;
 pub(super) use editor::{Action, Studio};
+/// Küchenzeile aus der Vorlage, Spüle links außen.
+#[cfg(test)]
+pub(super) fn kuechenzeile() -> Design {
+    Design::line()
+}
 use lieferanten::*;
 // V liegt bei den Rückwänden in Faserrichtung. Dieselben Koordinaten wie
 // beim Übergang vom 3D-Modell zur Werkstatt auf ganze Millimeter runden.
@@ -536,6 +541,44 @@ impl Design {
         bay.width-=amount;
         self.rebuild()?;
         Ok(index+1)
+    }
+    /// BIM-35 · Seitenverkehrte Konstruktion. Ein Modulaufbau ordnet seine
+    /// Module um und leitet die Teile neu ab. Bei freien Teilen wechseln Lage,
+    /// Bohrbild und Kanten die Seite.
+    pub(super) fn spiegeln(&mut self) {
+        let vorher = self.clone();
+        if let Some(s) = &mut self.system {
+            s.bays.reverse();
+            for b in &mut s.bays {
+                b.kind = match b.kind {
+                    Front::Left => Front::Right,
+                    Front::Right => Front::Left,
+                    k => k,
+                };
+            }
+            if self.rebuild().is_err() {
+                *self = vorher;
+            }
+            return;
+        }
+        let breite = self.boards.iter().map(|b| b.pos[0] + b.dims[0]).max().unwrap_or(0);
+        for b in &mut self.boards {
+            b.pos[0] = breite - b.pos[0] - b.dims[0];
+            let [u, _, _] = b.uv();
+            for h in &mut b.holes {
+                if b.axis == 0 {
+                    h.reverse = !h.reverse;
+                } else {
+                    h.u = u - h.u;
+                }
+            }
+            if b.axis != 0 {
+                b.edge.swap(0, 1);
+            }
+            if let Some(o) = &mut b.origin {
+                o.spiegeln(breite);
+            }
+        }
     }
     pub(super) fn sink_bay(&self) -> Option<(usize, f64, f64, f64, f64)> {
         self.unique_bay(Front::Sink)

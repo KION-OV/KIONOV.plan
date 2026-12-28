@@ -111,6 +111,12 @@ impl Origin {
                     && self.start_um[k] < self.end_um[k]
             })
     }
+    /// BIM-35 · Seitenverkehrt in einem Möbel dieser Breite in mm.
+    pub(super) fn spiegeln(&mut self, breite: i32) {
+        let (a, e) = (self.start_um[0], self.end_um[0]);
+        self.start_um[0] = (1000 * breite - e).max(0);
+        self.end_um[0] = self.start_um[0] + e - a;
+    }
     fn uvt(&self) -> [i32; 3] {
         uv(
             std::array::from_fn(|k| self.end_um[k] - self.start_um[k]),

@@ -79,6 +79,22 @@ impl Lage {
             w - d
         }
     }
+    /// Drehung eines Bauteils in Grad, sonst wie [`Self::moebelwinkel`].
+    pub fn grad(&self, w: f64) -> f64 {
+        (if self.gespiegelt { self.winkel - w } else { self.winkel + w }).rem_euclid(360.)
+    }
+    pub fn grad_zurueck(&self, w: f64) -> f64 {
+        (if self.gespiegelt { self.winkel - w } else { w - self.winkel }).rem_euclid(360.)
+    }
+    /// Vielfaches von 90°.
+    pub fn rechtwinklig(&self) -> bool {
+        let r = self.winkel.rem_euclid(90.);
+        r.min(90. - r) <= 1e-9
+    }
+    /// Vertauscht die Drehung die x- und die y-Richtung?
+    pub fn quer(&self) -> bool {
+        self.drehung().0.abs() < 0.5
+    }
     /// Lage eines Raums in einem Geschosstyp, gesehen vom Projekt.
     pub fn nach(&self, innen: &Self) -> Self {
         let w = if self.gespiegelt { self.winkel - innen.winkel } else { self.winkel + innen.winkel };

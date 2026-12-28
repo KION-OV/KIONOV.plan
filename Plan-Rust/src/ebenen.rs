@@ -429,7 +429,7 @@ impl Plan {
                         book.windows.insert(j.id, s);
                     }
                 }
-                crate::raumtypen::abgleich::geschoss_kopieren(&mut book, von, von + 1, &nummern);
+                crate::raumtypen::kopie::geschoss(&mut book, von, von + 1, &nummern);
             }
         }
         let h = book.house.as_ref().unwrap();

@@ -19,12 +19,27 @@ pub(crate) struct Reihe {
     wechsel: bool,
 }
 
+/// Eingaben zu einem Teil des Typs. Welche davon gelten, sagt die Art.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Teilfelder {
+    breite: String,
+    hoehe: String,
+    bruestung: String,
+    mitte: String,
+    /// Anfang und Ende einer Wand, sonst nur der Ort.
+    von: [String; 2],
+    bis: [String; 2],
+    dicke: String,
+    wandtyp: Option<u32>,
+    winkel: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Formular {
     Anlegen { name: String, geschoss: bool, punkte: Vec<Pt> },
     Einsetzen { typ: u32, reihe: Reihe },
     Geschosse { typ: u32, ziele: BTreeSet<usize>, neue: String },
-    Teil { typ: u32, teil: u32, breite: String, hoehe: String, bruestung: String, mitte: String },
+    Teil { typ: u32, teil: u32, felder: Box<Teilfelder> },
     Versetzen { vorkommen: u32, reihe: Reihe },
     Umbenennen { typ: u32, name: String },
     /// Auftrag ohne weitere Angaben, nur Vorschau und Übernahme.
@@ -43,6 +58,117 @@ fn ganz(text: &str, was: &str) -> R<usize> {
 }
 fn kurz(v: f64) -> String {
     zahl(v, 3).trim_end_matches('0').trim_end_matches(',').to_owned()
+}
+
+fn paar(p: Pt) -> [String; 2] {
+    [kurz(p.x), kurz(p.y)]
+}
+impl Teilfelder {
+    /// `None`, wenn sich das Teil nur im Vorkommen ändern lässt.
+    fn neu(t: &Typ, teil: u32) -> Option<Self> {
+        Some(match t.teile.get(&teil)? {
+            Teil::Bauteil(b) if b.item.kind.is_opening() => Self {
+                breite: kurz(b.item.a.dist(b.item.b)),
+                hoehe: kurz(b.item.height),
+                bruestung: kurz(b.item.sill),
+                mitte: t.wirt(b).map(|w| kurz(b.item.opening_center(w))).unwrap_or_default(),
+                ..Self::default()
+            },
+            Teil::Bauteil(b) if b.item.kind == Kind::Wall => Self {
+                hoehe: kurz(b.item.height),
+                von: paar(b.item.a),
+                bis: paar(b.item.b),
+                dicke: kurz(b.item.thick),
+                ..Self::default()
+            },
+            Teil::Moebel(m) => {
+                Self { von: paar(m.mitte()), winkel: kurz(m.winkel().to_degrees().rem_euclid(360.)), ..Self::default() }
+            }
+            Teil::Stuetze(s) => Self { von: paar(s.fuss), winkel: kurz(s.drehung), ..Self::default() },
+            Teil::Netzpunkt(n) if n.anker().is_none() => Self { von: paar(n.ort()), ..Self::default() },
+            _ => return None,
+        })
+    }
+    /// Nur geänderte Felder gehen in den Auftrag.
+    fn werte(&self, t: &Typ, teil: u32) -> R<Teilwerte> {
+        let weg = "Dieses Teil gibt es nicht mehr.";
+        let alt = Self::neu(t, teil).ok_or(weg)?;
+        let zahl = |neu: &str, alt: &str, was: &str| if neu.trim() == alt { Ok(None) } else { lesen(neu, was).map(Some) };
+        let punkt = |neu: &[String; 2], alt: &[String; 2], ist: Pt, was: &str| -> R<Option<Pt>> {
+            let (x, y) = (zahl(&neu[0], &alt[0], &format!("{was} x"))?, zahl(&neu[1], &alt[1], &format!("{was} y"))?);
+            Ok((x.is_some() || y.is_some()).then(|| Pt::new(x.unwrap_or(ist.x), y.unwrap_or(ist.y))))
+        };
+        let mut w = Teilwerte {
+            breite: zahl(&self.breite, &alt.breite, "Breite")?,
+            hoehe: zahl(&self.hoehe, &alt.hoehe, "Höhe")?,
+            bruestung: zahl(&self.bruestung, &alt.bruestung, "Brüstung")?,
+            mitte: zahl(&self.mitte, &alt.mitte, "Lage auf der Wand")?,
+            winkel: zahl(&self.winkel, &alt.winkel, "Drehung")?,
+            wandtyp: self.wandtyp,
+            ..Teilwerte::default()
+        };
+        if self.wandtyp.is_none() {
+            w.dicke = zahl(&self.dicke, &alt.dicke, "Dicke")?;
+        }
+        match t.teile.get(&teil).ok_or(weg)? {
+            Teil::Bauteil(b) if b.item.kind == Kind::Wall => {
+                w.von = punkt(&self.von, &alt.von, b.item.a, "Anfang")?;
+                w.bis = punkt(&self.bis, &alt.bis, b.item.b, "Ende")?;
+            }
+            Teil::Moebel(m) => w.ort = punkt(&self.von, &alt.von, m.mitte(), "Mitte")?,
+            Teil::Stuetze(s) => w.ort = punkt(&self.von, &alt.von, s.fuss, "Fußpunkt")?,
+            Teil::Netzpunkt(n) => w.ort = punkt(&self.von, &alt.von, n.ort(), "Ort")?,
+            _ => {}
+        }
+        if w == Teilwerte::default() {
+            return Err("Mindestens ein Maß ändern.".into());
+        }
+        Ok(w)
+    }
+    fn zeigen(&mut self, ui: &mut Ui, u: &Umfeld, t: &Typ, teil: u32) {
+        let Some(p) = t.teile.get(&teil) else { return };
+        if p.oeffnung() {
+            zeile(ui, "Breite", &mut self.breite, "m");
+            zeile(ui, "Höhe", &mut self.hoehe, "m");
+            zeile(ui, "Brüstung", &mut self.bruestung, "m");
+            if t.bauteil(teil).is_some_and(|b| t.wirt(b).is_some()) {
+                zeile(ui, "Mitte ab Wandanfang", &mut self.mitte, "m");
+            }
+            return;
+        }
+        if p.wand() {
+            zeile(ui, "Anfang x", &mut self.von[0], "m");
+            zeile(ui, "Anfang y", &mut self.von[1], "m");
+            zeile(ui, "Ende x", &mut self.bis[0], "m");
+            zeile(ui, "Ende y", &mut self.bis[1], "m");
+            zeile(ui, "Höhe", &mut self.hoehe, "m");
+            let typen = u.book.types.wandtypen();
+            let titel = |(_, name, dicke): &(u32, String, f64)| format!("{name} · {} cm", kurz(dicke * 100.));
+            if !typen.is_empty() {
+                let gewaehlt = typen.iter().find(|w| Some(w.0) == self.wandtyp).map_or("Aufbau beibehalten".into(), titel);
+                ui.horizontal(|ui| {
+                    ui.add_sized([150., 36.], Label::new(RichText::new("Wandtyp").size(14.)));
+                    ComboBox::from_id_salt("raumtyp-wandtyp").selected_text(gewaehlt).width(220.).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.wandtyp, None, "Aufbau beibehalten");
+                        for w in &typen {
+                            ui.selectable_value(&mut self.wandtyp, Some(w.0), titel(w));
+                        }
+                    });
+                });
+            }
+            if self.wandtyp.is_none() {
+                zeile(ui, "Dicke", &mut self.dicke, "m");
+            }
+            ui.label(txt("Anschließende Wände, Öffnungen und Steckdosen folgen. Maße gelten in den Koordinaten des Typs."));
+            return;
+        }
+        zeile(ui, "Mitte x", &mut self.von[0], "m");
+        zeile(ui, "Mitte y", &mut self.von[1], "m");
+        if !matches!(p, Teil::Netzpunkt(_)) {
+            zeile(ui, "Drehung", &mut self.winkel, "°");
+        }
+        ui.label(txt("Maße gelten in den Koordinaten des Typs, ohne Spiegelung und Drehung des Vorkommens."));
+    }
 }
 
 impl Reihe {
@@ -87,17 +213,8 @@ impl Formular {
         Self::Einsetzen { typ, reihe: Reihe::neu(breite) }
     }
     pub fn teil(rt: &Raumtypen, typ: u32, teil: u32) -> Option<Self> {
-        let t = rt.typen.get(&typ)?;
-        let b = t.bauteil(teil)?;
-        let m = t.wirt(b).map(|w| b.item.opening_center(w));
-        Some(Self::Teil {
-            typ,
-            teil,
-            breite: kurz(b.item.a.dist(b.item.b)),
-            hoehe: kurz(b.item.height),
-            bruestung: kurz(b.item.sill),
-            mitte: m.map(kurz).unwrap_or_default(),
-        })
+        let felder = Teilfelder::neu(rt.typen.get(&typ)?, teil)?;
+        Some(Self::Teil { typ, teil, felder: Box::new(felder) })
     }
     pub fn versetzen(rt: &Raumtypen, vorkommen: u32) -> Option<Self> {
         let v = rt.vorkommen.get(&vorkommen)?;
@@ -170,22 +287,8 @@ impl Formular {
             Self::Geschosse { typ, ziele, neue } => {
                 Auftrag::GeschossEinsetzen { typ: *typ, geschosse: ziele.iter().copied().collect(), neue: ganz(neue, "Neue Geschosse")? }
             }
-            Self::Teil { typ, teil, breite, hoehe, bruestung, mitte } => {
-                let vorher = Self::teil(rt, *typ, *teil).ok_or("Dieses Teil gibt es nicht mehr.")?;
-                let Self::Teil { breite: b0, hoehe: h0, bruestung: s0, mitte: m0, .. } = vorher else {
-                    return Err("Dieses Teil gibt es nicht mehr.".into());
-                };
-                // Nur geänderte Felder gehen in den Auftrag.
-                let neu = |t: &str, alt: &str, was: &str| if t.trim() == alt { Ok(None) } else { lesen(t, was).map(Some) };
-                let werte = Teilwerte {
-                    breite: neu(breite, &b0, "Breite")?,
-                    hoehe: neu(hoehe, &h0, "Höhe")?,
-                    bruestung: neu(bruestung, &s0, "Brüstung")?,
-                    mitte: neu(mitte, &m0, "Lage auf der Wand")?,
-                };
-                if werte == Teilwerte::default() {
-                    return Err("Mindestens ein Maß ändern.".into());
-                }
+            Self::Teil { typ, teil, felder } => {
+                let werte = felder.werte(rt.typ(*typ)?, *teil)?;
                 Auftrag::TeilAendern { typ: *typ, teil: *teil, werte }
             }
             Self::Versetzen { vorkommen, reihe } => {
@@ -322,19 +425,10 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
             }
             zeile(ui, "Neue Geschosse", neue, "obenauf");
         }
-        Formular::Teil { typ, teil, breite, hoehe, bruestung, mitte } => {
+        Formular::Teil { typ, teil, felder } => {
             if let Some((t, p)) = rt.typen.get(typ).and_then(|t| Some((t, t.teile.get(teil)?))) {
                 ui.label(bold(format!("{} · {}", t.name, p.titel(*teil)), 14.));
-                if p.oeffnung() {
-                    zeile(ui, "Breite", breite, "m");
-                }
-                zeile(ui, "Höhe", hoehe, "m");
-                if p.oeffnung() {
-                    zeile(ui, "Brüstung", bruestung, "m");
-                }
-                if t.bauteil(*teil).is_some_and(|b| t.wirt(b).is_some()) {
-                    zeile(ui, "Mitte ab Wandanfang", mitte, "m");
-                }
+                felder.zeigen(ui, u, t, *teil);
             }
         }
         Formular::Umbenennen { name, .. } => zeile(ui, "Name", name, ""),
@@ -353,7 +447,11 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     ui.add_space(10.);
     ui.separator();
     let mut bereit = false;
-    match e.vorschau.as_ref().map(|v| (&v.auftrag, &v.ergebnis)) {
+    let rechnet = e.rechnung.is_some();
+    if rechnet {
+        ui.label(RichText::new("Die Vorschau wird berechnet …").size(14.));
+    }
+    match e.vorschau.as_ref().filter(|_| !rechnet).map(|v| (&v.auftrag, &v.ergebnis)) {
         Some((Err(offen), _)) => {
             ui.label(txt(offen.as_str()).size(14.));
         }

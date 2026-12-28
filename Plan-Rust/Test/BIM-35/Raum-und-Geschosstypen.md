@@ -8,10 +8,14 @@ Das Prüfhaus ist erfunden und beruht auf keinem realen Projekt.
 
 | Teil | Verhalten |
 | --- | --- |
-| Raumtyp | Entsteht aus einem oder mehreren gezeichneten Räumen oder aus gewählten Bauteilen. Er umfasst Wände, Öffnungen mit Ausstattung, Möbel, Innenausbau, Raumname, Nutzung und Bodenbelag. |
+| Raumtyp | Entsteht aus einem oder mehreren gezeichneten Räumen oder aus gewählten Bauteilen. Er umfasst Wände, Öffnungen mit Ausstattung, Möbel, Innenausbau, Stützen, Träger, Treppen, Schächte, Leuchten mit Stromkreis, Netzpunkte, Leitungen, Maßketten, Raumname, Nutzung und Bodenbelag. |
 | Geschosstyp | Entsteht aus einem ganzen Geschoss. Raumtypen darin bleiben enthalten und folgen weiter ihrem eigenen Typ. |
 | Einsetzen | An einer oder mehreren Lagen, auch gedreht und gespiegelt. Geschosstypen gehen in leere Geschosse oder auf neue Geschosse obenauf. |
 | Anschlüsse | Liegt am Rand schon eine passende Wand, teilen sich beide Räume diese Wand. So bleibt eine durchgehende Außen- oder Flurwand ein Bauteil, und nur Fenster und Türen darin gehören zum Zimmer. Ohne Wand an dieser Stelle setzt der Typ sein eigenes Wandstück. |
+| Teil am Typ ändern | Öffnungen mit Breite, Höhe, Brüstung und Lage, Wände mit Lage, Höhe, Dicke oder Wandtyp, Möbel und Stützen mit Ort und Drehung. Anschließende Wände, Öffnungen und Punkte an der Wandoberfläche folgen. |
+| Spiegeln | Möbel werden seitenverkehrt gebaut: Anschlag, Reihenfolge der Module, Spüle und Schenkel wechseln die Seite. Das Geländer einer Treppe und die Türseite eines Aufzugs wechseln mit. |
+| Kopieren | Eine Geschosskopie nimmt Möbel, Innenausbau, Stützen und Träger mit, auch ohne Typ. Kopierte Zimmer bleiben Vorkommen. Eine Gruppenkopie macht das ebenso, wenn alle eigenen Wände und Öffnungen des Zimmers dabei sind. |
+| IFC | Eine IfcGroup je Typ und je Vorkommen mit Spiegelung, Drehung und Abweichungen |
 | Änderung am Typ | Die Vorschau nennt, wer folgt und wer welche Abweichung behält. Die Übernahme ist ein Schritt im Verlauf. |
 | Abweichung | Wird bei jeder Änderung von Hand erkannt und je Eigenschaft gemerkt: Lage, Breite, Höhe, Brüstung, Aufbau, Ausstattung oder entfernt. Alles andere folgt weiter dem Typ. |
 | Zurück zum Typ | Je Abweichung oder für das ganze Vorkommen |
@@ -27,8 +31,13 @@ Der Kern steht in `src/raumtypen/`. Fenster, Kontextmenü und KI-Agent verwenden
 | `raumtypen.rs` | Daten von Typ, Teil, Vorkommen und Abweichung, Prüfung beim Laden |
 | `lage.rs` | Verschieben, Drehen und Spiegeln, auch verschachtelt |
 | `lesen.rs`, `schreiben.rs` | Bauteile mit dem Typ vergleichen und in das Modell schreiben |
+| `weitere.rs`, `schreiben/weitere.rs` | Stützen, Träger, Treppen, Schächte, Netzpunkte und Leitungen lesen, vergleichen und schreiben |
 | `erfassen.rs` | Räume, Auswahl oder Geschoss als Vorbild aufnehmen |
-| `abgleich.rs` | Abweichungen nach jeder Änderung nachführen, Vorkommen beim Kopieren eines Geschosses mitnehmen |
+| `aendern.rs` | Ein Teil direkt am Typ ändern |
+| `abgleich.rs` | Abweichungen nach jeder Änderung nachführen |
+| `kopie.rs` | Geschoss- und Gruppenkopie mit Typbezug |
+| `gruppen.rs`, `ifc/raumtypen.rs` | Zugehörigkeit im IFC |
+| `netze/raumtyp.rs`, `technik/raumtyp.rs` | Netzpunkte, Leitungen und Stromkreise für Typen |
 | `auftrag.rs`, `fachauftrag.rs` | Fachoperation und Auftrag des KI-Agenten |
 | `mengen.rs`, `uebergabe.rs` | Mengen je Typ und Übergabe der Räume an andere Fachteile |
 | `ansicht.rs`, `fenster.rs`, `fenster/` | Umrisse im Plan, Fenster mit Liste, Formularen und Vorschau |
@@ -67,9 +76,23 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie sind vor der Umset
 
 **Drehung.** Bei 90° wird aus der Stelle (x, y) im Typ die Stelle (30 − y, x) im Plan. Die Fenstermitte (2, 0) liegt dann bei (30, 2).
 
+### Rechenwege der Erweiterung
+
+Die Sollwerte stehen in [Pruefblatt-Erweiterung.csv](Pruefblatt-Erweiterung.csv), ebenfalls vor der Umsetzung gerechnet.
+
+**Badwand.** Rückt sie am Typ um 40 cm, misst das Bad 2,25 × 1,85 = 4,1625 m² und das Zimmer 3,80 × 5,75 − 2,35 × 1,95 = 17,2675 m². Mit 20 cm Dicke sind es 1,80 × 1,85 = 3,33 m² und 21,85 − 2,00 × 1,95 = 17,95 m².
+
+**Spiegelung an x 8.** Aus x wird 16 − x. Im Typ gemessen liegt ein Teil mit dem Abstand a von der linken Achse danach bei 12 − a.
+
+**Küchenzeile.** Module 0,60, 0,60, 0,90 und 0,60 m, zusammen 2,70 m. Die Spüle sitzt bei 0,30 m und gespiegelt bei 2,40 m.
+
+**Leitungen.** Je Zimmer 2,00 m an der Wand und √(0,90² + 1,00² + 2,05²) = 2,45204 m zur Leuchte.
+
+**Viele Zimmer.** 101 × 1,80 × 1,50 = 272,70 m² Fensterfläche.
+
 ## Tests
 
-Die Tests stehen in `src/raumtypen/tests.rs`. Jeder Wert aus dem Prüfblatt wird mit dem Modell verglichen. Ein fehlender oder zusätzlicher Wert lässt den Test fehlschlagen.
+Die Tests stehen in `src/raumtypen/tests.rs` und `src/raumtypen/tests/erweiterung.rs`. Jeder Wert aus dem Prüfblatt wird mit dem Modell verglichen. Ein fehlender oder zusätzlicher Wert lässt den Test fehlschlagen.
 
 | Prüfung | Inhalt |
 | --- | --- |
@@ -84,9 +107,16 @@ Die Tests stehen in `src/raumtypen/tests.rs`. Jeder Wert aus dem Prüfblatt wird
 | Geschoss kopieren | Die Kopie folgt dem Typ |
 | Unpassende Aufträge | Sieben Fälle, das Projekt bleibt unverändert |
 | Bestehende Projekte | Ohne Typen unverändert lesbar |
+| Kopien | Geschoss und Gruppe mit Möbeln, Innenausbau und Typbezug, Stützen und Träger auch ohne Typ, ein Schritt zurück |
+| Wand und Möbel am Typ | Badwand versetzen, dicker machen und einem Wandtyp zuordnen, Waschtisch versetzen, sieben unpassende Angaben |
+| Gespiegelte Möbel | Küchenzeile mit Spüle, Ecksofa, Regal und einfache Zeile. Zweimal gespiegelt ergibt das Ausgangsstück. |
+| Weitere Bauteile | Stützen, Träger, Maß, Schacht und Treppe gespiegelt. Ohne Geschoss darüber bleiben Treppe und Schacht mit Hinweis offen. |
+| Leitungen | Leuchte, Schalter und Steckdose mit Leitungen und Stromkreis, auch nach dem Entfernen |
+| IFC-Gruppen | 13 Gruppen in jedem Schema, jede Tür und jedes Fenster in genau einer |
+| 101 Zimmer | Eine Änderung am Typ erreicht alle, die Vorschau stimmt mit dem Ergebnis überein |
 | KI-Agent | Vollständiger Ablauf von der Antwort über die Vorschau bis zur Rücknahme |
 
-Die Fensterprobe hat sieben neue Bilder: Übersicht, Anlegen, Einsetzen, Vorschau, Abweichung, Grundriss und Geschosstyp.
+Die Fensterprobe hat acht neue Bilder: Übersicht, Anlegen, Einsetzen, Vorschau, Abweichung, Grundriss, Geschosstyp und Wand am Typ.
 
 ## Stand
 
@@ -96,11 +126,11 @@ Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Programm und
 
 | Thema | Stand |
 | --- | --- |
-| Weitere Bauteile | Treppen, Schächte, Stützen, Leitungen, Maßketten und Bedingungen gehören noch nicht zum Typ. |
-| Wandaufbau am Typ | Direkt am Typ ändern sich Maße und Lage von Öffnungen. Wanddicke, Aufbau, Wandlage und Möbel ändert man in einem Vorkommen und übernimmt sie in den Typ. |
-| Möbel | Ihre Stelle und Richtung werden gespiegelt. In sich unsymmetrische Möbel behalten ihre Form. |
-| Gruppe kopieren | Kopierte Bauteile sind frei und folgen keinem Typ. |
-| Geschoss kopieren | „Geschoss kopieren“ übernimmt weiterhin keine Möbel und keinen Innenausbau. In der Kopie erscheinen sie als entfernt und lassen sich zurücksetzen. Der Geschosstyp nimmt sie mit. |
-| IFC | Bauteile, Räume und Öffnungen werden ausgegeben. Die Zugehörigkeit zum Raumtyp fehlt noch. |
-| Große Projekte | Die Vorschau rechnet nur bei neuer Eingabe oder geändertem Plan, aber im Fensterablauf. Die Dauer bei vielen Hundert Vorkommen ist nicht gemessen. |
+| Treppen und Schächte | Sie brauchen ein Geschoss darüber, Treppen dazu eine Drehung um ein Vielfaches von 90°. Sonst bleiben sie im Vorkommen offen, ein Hinweis nennt den Grund. Schächte aus unteren Geschossen gehören nicht zum Typ. |
+| Leitungen | Eine Leitung aus dem Raum hinaus, etwa zum Verteiler im Flur, bleibt außerhalb und ist je Vorkommen zu verbinden. Bindungen von Netzpunkten an Spüle oder Gerät und Angaben aus den Fachregistern für Elektro und Trinkwasser werden nicht kopiert. |
+| Maßbindungen | Maße, die eine Bindung halten, bleiben außerhalb des Typs. |
+| Möbel | Eine Wohninsel mit einseitiger Verlängerung und ein Modulaufbau, der sich gespiegelt nicht bauen lässt, behalten ihre Form. |
+| Leitungen beim Kopieren | Geschoss- und Gruppenkopie nehmen Netzpunkte und Leitungen nur aus Vorkommen mit. |
+| IFC | Netzpunkte stehen in ihrer Anlage und nicht in der Gruppe des Zimmers. Innenausbau schreibt PLAN noch nicht nach IFC. Beim Lesen entsteht aus den Gruppen kein Typ. |
+| Große Projekte | Ab 400 Bauteilen rechnet die Vorschau im Hintergrund, die Übernahme nutzt das fertige Ergebnis. Die Dauer ist noch nicht gemessen. |
 | Fachliche Abnahme | Offen |

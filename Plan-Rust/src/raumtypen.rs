@@ -3,9 +3,10 @@
 //! Projekt. Ein [`Vorkommen`] setzt den Typ an eine Stelle, auch gedreht oder
 //! gespiegelt.
 //!
-//! Wände, Öffnungen, Möbel und Innenausbau eines Vorkommens bleiben normale
-//! Bauteile des Projekts mit ihrer dauerhaften Kennung. Grundriss, Schnitt,
-//! Ansicht, 3D, Mengen und IFC lesen sie deshalb ohne Sonderweg. Das
+//! Wände, Öffnungen, Möbel, Innenausbau, Stützen, Träger, Treppen, Schächte
+//! und Leitungen eines Vorkommens bleiben normale Bauteile des Projekts mit
+//! ihrer dauerhaften Kennung. Grundriss, Schnitt, Ansicht, 3D, Mengen und IFC
+//! lesen sie deshalb ohne Sonderweg. Das
 //! Vorkommen merkt sich nur, welches Bauteil zu welchem Teil des Typs gehört
 //! und welche Felder bewusst abweichen ([`Feld`]).
 //!
@@ -22,10 +23,15 @@ use crate::{
     anschlusskante::Freiraum,
     ausbau::Ort,
     detail::{Book, Spec},
+    erschliessung::Schachtangabe,
     kern::{Doc, Item, Kind, Pt},
     moebel::Piece,
+    netze::raumtyp::{Leitung, Netzpunkt},
     oeffnung::Ausstattung,
     platte::boden::Foot,
+    stuetze::{Stuetze, Traeger},
+    technik::Kreis,
+    treppe::Stair,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,6 +42,7 @@ mod auftrag;
 mod erfassen;
 mod fachauftrag;
 mod fenster;
+pub(crate) mod kopie;
 mod lage;
 mod lesen;
 mod mengen;
@@ -43,6 +50,9 @@ mod schreiben;
 #[cfg(test)]
 mod tests;
 mod uebergabe;
+mod aendern;
+pub(crate) mod gruppen;
+mod weitere;
 
 pub(crate) use auftrag::{Auftrag, Quelle, Teilwerte};
 pub(crate) use fachauftrag::FACHAUFTRAG;
@@ -154,6 +164,9 @@ pub(crate) struct Bauteil {
     /// und Teil des Raumtyps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wirt: Option<[u32; 2]>,
+    /// Stromkreis oder Luftsystem einer Leuchte oder eines Luftauslasses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kreis: Option<Kreis>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -191,6 +204,14 @@ pub(crate) enum Teil {
     Moebel(Box<Piece>),
     Ausbau(Box<Ausbauteil>),
     Raum(Box<Raumteil>),
+    Stuetze(Box<Stuetze>),
+    /// `von` und `bis` nennen Teilnummern der Stützen.
+    Traeger(Box<Traeger>),
+    Treppe(Box<Stair>),
+    /// Geschosse zählen ab dem Geschoss des Vorkommens.
+    Schacht(Box<Schachtangabe>),
+    Netzpunkt(Box<Netzpunkt>),
+    Leitung(Leitung),
 }
 impl Teil {
     fn item(&self) -> Option<&Item> {
@@ -211,8 +232,10 @@ impl Teil {
             Self::Bauteil(_) if self.wand() => 0,
             Self::Raum(_) => 1,
             Self::Bauteil(_) => 2,
-            Self::Moebel(_) => 3,
-            Self::Ausbau(_) => 4,
+            Self::Moebel(_) | Self::Stuetze(_) => 3,
+            Self::Ausbau(_) | Self::Traeger(_) | Self::Treppe(_) | Self::Schacht(_) => 4,
+            Self::Netzpunkt(_) => 5,
+            Self::Leitung(_) => 6,
         }
     }
     pub(crate) fn titel(&self, nr: u32) -> String {
@@ -222,6 +245,12 @@ impl Teil {
             Self::Ausbau(a) => format!("{} {nr}", a.typ.art.label()),
             Self::Raum(r) if !r.name.is_empty() => r.name.clone(),
             Self::Raum(_) => format!("Raum {nr}"),
+            Self::Stuetze(_) => format!("Stütze {nr}"),
+            Self::Traeger(_) => format!("Träger {nr}"),
+            Self::Treppe(_) => format!("Treppe {nr}"),
+            Self::Schacht(a) => format!("{} {nr}", a.art()),
+            Self::Netzpunkt(n) => n.titel(nr),
+            Self::Leitung(_) => format!("Leitung {nr}"),
         }
     }
 }
@@ -277,7 +306,7 @@ impl Typ {
             hi = Pt::new(hi.x.max(q.x), hi.y.max(q.y));
         };
         for t in self.teile.values() {
-            if let Some(i) = t.item() {
+            if let Some(i) = t.item().filter(|i| i.kind != Kind::Dim) {
                 p(i.a);
                 p(i.b);
             }
@@ -302,6 +331,13 @@ pub(crate) enum Ziel {
     Ausbau(u32),
     /// Nummer des Raumvorkommens in einem Geschosstyp.
     Raum(u32),
+    Stuetze(u32),
+    Traeger(u32),
+    /// Nummer der Treppe ab dem Geschoss des Vorkommens.
+    Treppe(u32),
+    Schacht(u32),
+    Netzpunkt(u32),
+    Leitung(u32),
     Fehlt,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -319,6 +355,11 @@ impl Bindung {
     fn entfernt() -> Self {
         Self { ziel: Ziel::Fehlt, anschluss: false, eigen: [Feld::Entfernt].into() }
     }
+    /// Hier nicht möglich, etwa eine Treppe ohne Geschoss darüber. Das ist keine
+    /// Abweichung. Die nächste Änderung am Typ versucht es wieder.
+    fn offen() -> Self {
+        Self { ziel: Ziel::Fehlt, anschluss: false, eigen: Felder::new() }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -332,6 +373,10 @@ pub(crate) struct Vorkommen {
     pub teile: BTreeMap<u32, Bindung>,
 }
 impl Vorkommen {
+    /// Teilnummer, die in diesem Vorkommen auf das Ziel zeigt.
+    fn nummer(&self, ziel: &Ziel) -> Option<u32> {
+        self.teile.iter().find(|(_, b)| b.ziel == *ziel).map(|(nr, _)| *nr)
+    }
     /// Bauteil, das dieses Vorkommen selbst mitbringt.
     fn eigenes(&self, id: u32) -> Option<u32> {
         self.teile
@@ -424,6 +469,9 @@ impl Raumtypen {
                     if i.id != *nr || i.kind.is_opening() && i.host != 0 && !t.teile.get(&i.host).is_some_and(Teil::wand) {
                         return Err(format!("Im Typ „{}“ fehlt der Bezug von Teil {nr}.", t.name));
                     }
+                }
+                if !weitere::bezug_ok(teil, &t.teile) {
+                    return Err(format!("Im Typ „{}“ fehlt der Bezug von Teil {nr}.", t.name));
                 }
                 if let Teil::Raum(r) = teil {
                     let raum = self.typen.get(&r.typ).is_some_and(|u| u.art == Art::Raum);

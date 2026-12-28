@@ -48,13 +48,17 @@ pub(super) fn malen(p: &Painter, doc: &Doc, b: &Book, ix: usize, scale: f32, all
             let da = match &bindung.ziel {
                 Ziel::Bauteil(id) => finde(doc, *id).map(mitte),
                 Ziel::Moebel(id) => b.volumes.furniture.iter().find(|m| m.id == *id).map(|m| m.mitte()),
-                _ => None,
+                Ziel::Fehlt | Ziel::Ausbau(_) | Ziel::Raum(_) => None,
+                z => super::lesen::Blick { d: doc, b }
+                    .weiteres(ix, &v.lage, z, |z| v.nummer(z))
+                    .and_then(|t| super::weitere::ort(&t))
+                    .map(|p| v.lage.punkt(p)),
             };
             let soll = || match typ.teile.get(nr)? {
                 Teil::Bauteil(b) => Some(v.lage.punkt(mitte(&b.item))),
                 Teil::Moebel(m) => Some(v.lage.punkt(m.mitte())),
                 Teil::Raum(r) => Some(v.lage.punkt(r.lage.ursprung)),
-                Teil::Ausbau(_) => None,
+                t => super::weitere::ort(t).map(|p| v.lage.punkt(p)),
             };
             let Some(ort) = da.or_else(soll).map(&map) else { continue };
             p.circle_filled(ort, 7., WHITE);

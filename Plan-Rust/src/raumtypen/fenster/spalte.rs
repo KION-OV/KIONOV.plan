@@ -109,8 +109,10 @@ fn typ(ui: &mut Ui, u: &Umfeld, e: &Editor, nr: u32, t: &Typ) -> Option<Tat> {
                         format!("{} m", zahl(i.a.dist(i.b), 2))
                     };
                     ui.label(txt(masse));
-                    if (teil.oeffnung() || teil.wand()) && ui.small_button("Ändern …").clicked() {
-                        tat = Formular::teil(rt, nr, *k).map(Tat::Formular);
+                }
+                if let Some(f) = Formular::teil(rt, nr, *k) {
+                    if ui.small_button("Ändern …").clicked() {
+                        tat = Some(Tat::Formular(f));
                     }
                 }
             });

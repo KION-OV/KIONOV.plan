@@ -9,7 +9,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "raumtypen",
     titel: "Raum- und Geschosstypen",
     beschreibung: "Wiederkehrende Räume und ganze Geschosse als Typ führen: aus vorhandenen Räumen anlegen, mehrfach einsetzen, spiegeln, drehen und am Typ ändern. Bewusste Abweichungen einzelner Vorkommen bleiben erhalten.",
-    anleitung: "Fachauftrag Raum- und Geschosstypen. Genau ein Auftrag je Antwort. Maße in Metern, Winkel in Grad, Geschosse von unten ab 0, y zeigt nach unten.\n„anlegen“ macht vorhandene Bauteile zum Typ, sie werden das erste Vorkommen. „quelle“ nennt entweder „raeume“ mit einem Punkt je Raum aus „raeume“, bei einem Hotelzimmer also Zimmer und Bad, oder „bauteile“ mit Nummern, oder „geschoss“ für ein Regelgeschoss.\n„einsetzen“ setzt einen Raumtyp in ein Geschoss. Je Lage ist „ursprung“ der Punkt, auf den die Ecke mit den kleinsten Koordinaten des ungedrehten Typs kommt. „gespiegelt“ spiegelt links und rechts an diesem Punkt, danach dreht „winkel“ um ihn. Ein gespiegeltes Zimmer liegt ohne Drehung also links vom Ursprung. Gemeinsame Wände entstehen einmal, wenn die Achsen aufeinander liegen.\n„geschoss_einsetzen“ setzt einen Geschosstyp in vorhandene „geschosse“ oder legt „neue“ obenauf an.\n„teil_aendern“ ändert Breite, Höhe, Brüstung oder die Mitte einer Öffnung am Typ, alle Vorkommen folgen. „uebernehmen“ macht den Stand eines geänderten Vorkommens zum Typ, „dazu“ nimmt weitere Bauteile auf. „zuruecksetzen“ nimmt Abweichungen zurück, ohne „teil“ alle. „loesen“ trennt ein Vorkommen vom Typ, „entfernen“ löscht es mit seinen Bauteilen.\nMaße und Lagen nur aus dem Auftrag oder aus „daten“ nehmen. Unter „abweichend“ stehen bewusste Abweichungen, sie nur auf ausdrücklichen Wunsch zurücksetzen oder übernehmen.",
+    anleitung: "Fachauftrag Raum- und Geschosstypen. Genau ein Auftrag je Antwort. Maße in Metern, Winkel in Grad, Geschosse von unten ab 0, y zeigt nach unten.\n„anlegen“ macht vorhandene Bauteile zum Typ, sie werden das erste Vorkommen. „quelle“ nennt entweder „raeume“ mit einem Punkt je Raum aus „raeume“, bei einem Hotelzimmer also Zimmer und Bad, oder „bauteile“ mit Nummern, oder „geschoss“ für ein Regelgeschoss.\n„einsetzen“ setzt einen Raumtyp in ein Geschoss. Je Lage ist „ursprung“ der Punkt, auf den die Ecke mit den kleinsten Koordinaten des ungedrehten Typs kommt. „gespiegelt“ spiegelt links und rechts an diesem Punkt, danach dreht „winkel“ um ihn. Ein gespiegeltes Zimmer liegt ohne Drehung also links vom Ursprung. Gemeinsame Wände entstehen einmal, wenn die Achsen aufeinander liegen.\n„geschoss_einsetzen“ setzt einen Geschosstyp in vorhandene „geschosse“ oder legt „neue“ obenauf an.\n„teil_aendern“ ändert ein Teil am Typ, alle Vorkommen folgen. Bei Öffnungen gelten „breite“, „hoehe“, „bruestung“ und „mitte“, bei Wänden „von“, „bis“, „hoehe“ und entweder „dicke“ oder „wandtyp“ aus „wandtypen“, bei Möbeln und Stützen „ort“ und „winkel“. Punkte stehen in den Koordinaten des Typs, wie unter „teile“. Anschließende Wände und Öffnungen folgen.\n„uebernehmen“ macht den Stand eines geänderten Vorkommens zum Typ, „dazu“ nimmt weitere Bauteile auf, mit „weitere“ auch Stützen, Träger, Treppen, Schächte, Leitungen und Maße in den Räumen. „zuruecksetzen“ nimmt Abweichungen zurück, ohne „teil“ alle. „loesen“ trennt ein Vorkommen vom Typ, „entfernen“ löscht es mit seinen Bauteilen.\nMaße und Lagen nur aus dem Auftrag oder aus „daten“ nehmen. Unter „abweichend“ stehen bewusste Abweichungen, sie nur auf ausdrücklichen Wunsch zurücksetzen oder übernehmen.",
     schema,
     auszug,
     vorschau,
@@ -26,13 +26,14 @@ fn schema() -> Value {
     let feld = |i: &Value| json!({"type": "array", "items": i});
     let punkt = objekt(&["x", "y"], json!({"x": zahl, "y": zahl}));
     let lage = objekt(&["ursprung"], json!({"ursprung": punkt, "winkel": zahl, "gespiegelt": {"type": "boolean"}}));
-    let dazu = objekt(&[], json!({"ids": feld(&nr), "moebel": feld(&text), "ausbau": feld(&nr)}));
+    let dazu = objekt(&[], json!({"ids": feld(&nr), "moebel": feld(&text), "ausbau": feld(&nr), "weitere": {"type": "boolean"}}));
     let quelle = json!({"anyOf": [
         objekt(&["raeume"], json!({"raeume": objekt(&["punkte"], json!({"punkte": feld(&punkt)}))})),
         objekt(&["bauteile"], json!({"bauteile": dazu})),
         objekt(&["geschoss"], json!({"geschoss": objekt(&[], json!({}))})),
     ]});
-    let werte = objekt(&[], json!({"breite": zahl, "hoehe": zahl, "bruestung": zahl, "mitte": zahl}));
+    let werte = objekt(&[], json!({"breite": zahl, "hoehe": zahl, "bruestung": zahl, "mitte": zahl,
+        "von": punkt, "bis": punkt, "dicke": zahl, "wandtyp": nr, "ort": punkt, "winkel": zahl}));
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("auftrag", wert, noetig, felder);
     json!({"anyOf": [
         v("anlegen", &["name", "quelle"], json!({"name": text, "geschoss": nr, "quelle": quelle})),
@@ -59,14 +60,27 @@ fn auszug(p: &Plan) -> R<Value> {
     });
     let typen = rt.typen.iter().map(|(k, t)| {
         let (lo, hi) = t.rahmen();
-        let teile = t.teile.iter().filter(|(_, t)| t.wand() || t.oeffnung()).map(|(nr, teil)| {
+        let teile = t.teile.iter().filter_map(|(nr, teil)| {
+            let xy = |p: Pt| json!([rund(p.x), rund(p.y)]);
+            match teil {
+                Teil::Moebel(m) => {
+                    let winkel = rund(m.winkel().to_degrees().rem_euclid(360.));
+                    return Some(json!({"teil": nr, "art": teil.titel(*nr), "ort": xy(m.mitte()), "winkel": winkel}));
+                }
+                Teil::Stuetze(s) => return Some(json!({"teil": nr, "art": teil.titel(*nr), "ort": xy(s.fuss), "winkel": rund(s.drehung)})),
+                t if !t.wand() && !t.oeffnung() => return None,
+                _ => {}
+            }
             let i = teil.item();
             let l = i.map_or(0., |i| i.a.dist(i.b));
             let mut z = json!({"teil": nr, "art": teil.titel(*nr), "breite": rund(l), "hoehe": rund(i.map_or(0., |i| i.height))});
             if let (true, Some(i)) = (teil.oeffnung(), i) {
                 z["bruestung"] = json!(rund(i.sill));
             }
-            z
+            if let (true, Some(i)) = (teil.wand(), i) {
+                (z["von"], z["bis"], z["dicke"]) = (xy(i.a), xy(i.b), json!(rund(i.thick)));
+            }
+            Some(z)
         });
         json!({"typ": k, "name": t.name, "art": t.art, "groesse": [rund(hi.x - lo.x), rund(hi.y - lo.y)], "teile": liste(teile, 700)})
     });
@@ -80,12 +94,14 @@ fn auszug(p: &Plan) -> R<Value> {
         z
     });
     let ebenen = (0..ebenen(b)).map(|i| json!({"nr": i, "name": b.level_name(i)}));
+    let wandtypen = b.types.wandtypen().into_iter().map(|(nr, name, d)| json!({"nr": nr, "name": name, "dicke": rund(d)}));
     Ok(json!({
         "aktives_geschoss": aktiv,
         "ebenen": liste(ebenen, 400),
         "typen": liste(typen, 1600),
-        "vorkommen": liste(vorkommen, 1400),
-        "raeume": liste(raeume, 700),
+        "vorkommen": liste(vorkommen, 1200),
+        "raeume": liste(raeume, 600),
+        "wandtypen": liste(wandtypen, 250),
     }))
 }
 

@@ -160,6 +160,7 @@ const CONCRETE: u32 = 0xc3cace;
 const SPACE: u32 = 0xe0f3f5;
 
 mod netz;
+mod raumtypen; // BIM-35
 #[derive(Default)]
 struct File {
     schema: Schema,
@@ -177,6 +178,8 @@ struct File {
     materials: BTreeMap<String, Id>,
     guids: HashSet<String>,
     duplicate: bool,
+    /// Bauteile nach Schlüssel für die Gruppen der Raumtypen.
+    elemente: BTreeMap<String, Id>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -209,7 +212,11 @@ impl File {
         } else {
             label(name)
         };
-        self.entity(format!("IFC{kind}('{guid}',$,{name},$,{tail})"))
+        let id = self.entity(format!("IFC{kind}('{guid}',$,{name},$,{tail})"));
+        if raumtypen::merken(kind, key) {
+            self.elemente.insert(key.into(), id);
+        }
+        id
     }
     fn group(&mut self, key: &str, parent: Id, items: &[Id]) {
         if !items.is_empty() {
@@ -1841,6 +1848,7 @@ pub fn write_schema(
     }
     file.wall_types();
     file.net_systems();
+    file.raumtypen(book);
     file.group("building", building.obj, &storeys);
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());

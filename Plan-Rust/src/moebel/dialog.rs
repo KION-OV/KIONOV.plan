@@ -693,6 +693,7 @@ impl Panel {
                 id: String::new(),
                 offset: 0.,
                 automatic: false,
+                gespiegelt: false,
             };
             f.paint(
                 ui.painter(),

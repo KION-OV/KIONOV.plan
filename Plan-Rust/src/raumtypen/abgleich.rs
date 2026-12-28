@@ -3,7 +3,6 @@
 //! als entfernt. Verschiebt jemand alle Wände gemeinsam, wandert das Vorkommen.
 use super::lesen::{abbilden, mischen, unterschiede, Blick};
 use super::*;
-use std::collections::HashMap;
 
 /// `alt` ist der Projektstand vor der Änderung. Der Aufruf steht vor dem
 /// Eintrag in den Verlauf, damit alles ein Rücknahmeschritt bleibt.
@@ -17,34 +16,6 @@ pub(crate) fn nachfuehren(alt: &Book, d: &Doc, book: &mut Book) {
     book.raumtypen = rt;
 }
 
-/// Kopiert ein Geschoss des Gebäudes. `nummern` ordnet jedem Bauteil der
-/// Vorlage seine Kopie zu.
-pub(crate) fn geschoss_kopieren(book: &mut Book, von: usize, nach: usize, nummern: &HashMap<u32, u32>) {
-    if book.raumtypen.is_empty() {
-        return;
-    }
-    let quelle = book.identity.part("storey", von);
-    let rt = &mut book.raumtypen;
-    let vorlagen: Vec<(u32, Vorkommen)> =
-        rt.vorkommen.iter().filter(|(_, v)| v.geschoss == quelle).map(|(k, v)| (*k, v.clone())).collect();
-    let kopien: HashMap<u32, u32> = vorlagen.iter().map(|(k, _)| (*k, rt.neues_vorkommen())).collect();
-    for (k, mut v) in vorlagen {
-        v.geschoss = format!("{NEU}{nach}");
-        for b in v.teile.values_mut() {
-            let ziel = match &b.ziel {
-                Ziel::Bauteil(id) => nummern.get(id).map(|n| Ziel::Bauteil(*n)),
-                Ziel::Raum(id) => kopien.get(id).map(|n| Ziel::Raum(*n)),
-                // Möbel und Innenausbau kopiert das Gebäude nicht mit.
-                _ => None,
-            };
-            match ziel {
-                Some(z) => b.ziel = z,
-                None => *b = Bindung::entfernt(),
-            }
-        }
-        rt.vorkommen.insert(kopien[&k], v);
-    }
-}
 
 impl Raumtypen {
     fn abgleichen(&mut self, alt: &Book, b: Blick) {
