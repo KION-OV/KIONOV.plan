@@ -65,12 +65,13 @@ Vor dem ersten Vergleich festgelegt, mit frei gewählten Prüfwerten: [Keller](H
 
 ## Prüfstand
 
-Stand 28. Dezember 2026, Arbeitszweig auf Grundlage ef8f87c.
+Stand 28. Dezember 2026, Arbeitszweig mit dem gemeinsamen Stand e61e2c0.
 
-- **Keller:** Tests und App übersetzen. Die Tests sind noch nicht ausgeführt.
+- **Keller:** Tests und App ließen sich vor dem Zusammenführen übersetzen. Die Tests sind noch nicht ausgeführt.
 - **Schornstein:** Noch nicht übersetzt und nicht ausgeführt. Das geschieht im gemeinsamen Prüflauf.
+- **Zusammengeführter Stand:** Nur gelesen, noch nicht übersetzt.
 
-Geschrieben sind 17 Tests zum Keller, 19 zum Schornstein, zwei zur gemeinsamen Maske und zwei zu den Prüfbildern. Sie decken Handrechnung, Speichern und Öffnen, Zurücknehmen, alte Projekte, Meldungen, Mengen, Schnitt, IFC in beiden Fassungen, Fachaufträge und die Bedienung mit der Maus in vier Fenstergrößen ab.
+Geschrieben sind 17 Tests zum Keller, 20 zum Schornstein, zwei zur gemeinsamen Maske und zwei zu den Prüfbildern. Sie decken Handrechnung, Speichern und Öffnen, Zurücknehmen, alte Projekte, Meldungen, Mengen, Schnitt, IFC in beiden Fassungen, Fachaufträge und die Bedienung mit der Maus in vier Fenstergrößen ab.
 
 ### Bilder
 
@@ -95,19 +96,22 @@ Die Prüfbilder sind vorbereitet, aber noch nicht aufgenommen und nicht angesehe
 - Einzelne Sparren und Wechsel sind nicht im Modell. Ausgespart wird der Dachaufbau mit seiner Sparrenlage.
 - Mehrzügige Schornsteine, Formstücke, Abdeckung und Verwahrung fehlen.
 - Der Zug verkleinert die Raumfläche noch nicht.
+- Ein Haus mit Schornstein oder Feuerstätte lässt sich kopieren, aber nicht spiegeln. Die Kellerabdichtung fehlt im Spiegelbild und wird in der Vorschau genannt.
 - Öffnungen in mehrschichtigen Decken fehlen in der IFC-Datei.
 - Der Arbeitsbereich ist nur deutsch. Die Mengentabelle gibt es in vier Sprachen.
 - Praxistest, Fachabnahme und das Öffnen der IFC-Dateien in einem anderen Programm stehen aus.
 
 ## Berührungspunkte
 
-Einhängezeilen, mit „BIM-37“ markiert: `agent/fachauftraege.rs`, `app.rs`, `arbeitsplatz.rs`, `baukoerper/dach.rs`, `baukoerper/dach/umriss.rs`, `bedienung.rs`, `brandschutz/grenze.rs`, `dateien.rs`, `detail.rs`, `einstieg.rs`, `erschliessung.rs`, `erschliessung/ansicht.rs`, `fensterprobe.rs`, `fensterprobe/fachbild.rs`, `flaeche.rs`, `gelaende/erdarbeit.rs`, `gelaende/erdarbeit/profil.rs`, `ifc.rs`, `ifc/erschliessung.rs`, `ifc_schema/inhalt.rs`, `ifc_schema/tabelle.rs`, `journal/ausstattung.rs`, `main.rs`, `mengen.rs`, `planblatt.rs`, `platte/decke/auftrag.rs`, `rahmen/browser.rs`, `raum.rs`, `raum/fenster.rs`, `schnittbild.rs`, `stapel.rs`, `stufen.rs`, `teilgeschoss/platte.rs`.
+Einhängezeilen, mit „BIM-37“ markiert: `agent/fachauftraege.rs`, `app.rs`, `arbeitsplatz.rs`, `baukoerper/dach.rs`, `baukoerper/dach/auswechslung.rs`, `baukoerper/dach/umriss.rs`, `bedienung.rs`, `brandschutz/grenze.rs`, `dateien.rs`, `detail.rs`, `einstieg.rs`, `erschliessung.rs`, `fensterprobe.rs`, `fensterprobe/fachbild.rs`, `flaeche.rs`, `gelaende/erdarbeit.rs`, `gelaende/erdarbeit/profil.rs`, `hausgruppe/kopie.rs`, `ifc.rs`, `ifc/erschliessung.rs`, `ifc_schema/inhalt.rs`, `ifc_schema/tabelle.rs`, `journal/ausstattung.rs`, `main.rs`, `mengen.rs`, `planblatt.rs`, `platte/decke/auftrag.rs`, `rahmen/browser.rs`, `raum.rs`, `raum/fenster.rs`, `schnittbild.rs`, `stapel.rs`, `stufen.rs`, `teilgeschoss/platte.rs`.
 
 Beim Zusammenführen zu beachten:
 
 - `dacheinbau/pruefung.rs`: `auswerten`, `oeffnen`, `abzug` und `umrisse` kennen jetzt auch die Durchführungen der Schornsteine. `Stand.gefuehrt` kennzeichnet sie. Ob es Einbauten gibt, sagt `dacheinbau::leer`.
 - `teilgeschoss/platte.rs`: `loecher` liefert auch Schornsteine. Die Zahl der Geschosse steht für die Dachplatte.
-- `agent/fachauftraege/tests.rs` zählt 27 Fachaufträge.
-- `raum/fenster/tests.rs`: Die Liste der Szenenfelder hat 14 Einträge.
+- `dacheinbau/platte.rs`: `ringe`, `strecken` und `abzug` enthalten eigene Einbauten und Schornsteine. 3D, Schnitt, Mengen, Umbauregister und IFC lesen nur diese Stelle. `loecher` nennt allein die eigenen Einbauten, ein geführter Kamin zählt damit einmal.
+- `ifc.rs`: `inhalt` rechnet Keller und Schornstein je Haus neu.
+- `agent/fachauftraege/tests.rs` zählt 45 Fachaufträge.
+- `raum/fenster/tests.rs`: Die Liste der Szenenfelder hat 20 Einträge.
 - `fensterprobe.rs`: Die Bilder von Keller und Schornstein stehen vor den Referenzgebäuden.
 - `ifc_schema/inhalt.rs`, `ifc_schema/tabelle.rs` und `Test/IFC-09/Schemata.md` gehören zusammen.

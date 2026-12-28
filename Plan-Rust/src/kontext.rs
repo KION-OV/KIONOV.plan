@@ -20,6 +20,8 @@ pub(crate) enum Ziel {
     Dach(usize),
     /// Dachfenster oder anderer Einbau, Nummer in der Liste (BIM-24).
     Dacheinbau(usize),
+    /// BIM-38
+    Vorbau(usize),
     /// Bewegungsfläche (BAA-01).
     Bewegung(u32),
     Leer,
@@ -69,7 +71,7 @@ impl Plan {
         self.masse.offen = None;
         match ziel {
             Ziel::Bauteil(id) if self.sel != Some(id) => self.select(Some(id)),
-            Ziel::Leer | Ziel::Treppe(_) | Ziel::Dach(_) | Ziel::Dacheinbau(_) => self.select(None),
+            Ziel::Leer | Ziel::Treppe(_) | Ziel::Dach(_) | Ziel::Dacheinbau(_) | Ziel::Vorbau(_) => self.select(None),
             Ziel::Decke(id) => {
                 self.select(None);
                 self.decke.gewaehlt = Some(id);
@@ -150,6 +152,9 @@ impl Plan {
                 // BIM-11: Auch über einer Decke lässt sich der Raum als Luftraum wählen.
                 self.kontext_teilgeschoss_bei(ui, m.punkt);
                 self.kontext_erschliessung(ui, m.punkt); // BIM-16
+                self.kontext_raumtyp(ui, m.punkt); // BIM-35
+                self.kontext_halle(ui, m.punkt); // BIM-42
+                self.kontext_balkon(ui, m.punkt); // BIM-32
                 self.kontext_ausbau(ui, m.punkt); // BIM-17
                 self.kontext_bewegung_raum(ui, m.punkt); // BAA-01
             }
@@ -165,9 +170,11 @@ impl Plan {
                 self.kontext_dachsicherheit(ui, m.punkt); // BIM-26
             }
             Ziel::Dacheinbau(ix) => self.kontext_dacheinbau(ui, ix), // BIM-24
+            Ziel::Vorbau(ix) => self.kontext_vorbau(ui, ix), // BIM-38
             Ziel::Bewegung(id) => self.kontext_bewegung(ui, id), // BAA-01
             Ziel::Leer => self.kontext_leer(ui, m),
         }
+        self.kontext_achsen_fundament(ui, m); // BIM-33
     }
     fn kontext_bauteil(&mut self, ui: &mut Ui, i: Item, m: Menue) {
         let id = i.id;
@@ -223,6 +230,11 @@ impl Plan {
                 // BIM-15: Bekleidung oder Pfosten und Riegel vor dieser Wand.
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)
+                }
+                self.kontext_achsen(ui, crate::achsen::Glied::Wand(id)); // BIM-33
+                self.kontext_vorbauten(ui, m.punkt); // BIM-38
+                if punkt(ui, "Glastrennwand …", "") {
+                    self.glaswand_oeffnen(id) // BIM-39
                 }
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
@@ -309,6 +321,7 @@ impl Plan {
                 self.open_impact()
             }
         }
+        self.kontext_raumtypteil(ui, id); // BIM-35
         ui.separator();
         // UX-06: Das Bauteil ist gewählt und wird der Bezug des Auftrags.
         if punkt(ui, "Agent fragen …", "Strg+J") {
@@ -431,6 +444,9 @@ impl Plan {
         let kontur = raum.map(|r| r.punkte.clone());
         self.kontext_teilgeschoss(ui, kontur, p);
         self.kontext_erschliessung(ui, p); // BIM-16
+        self.kontext_raumtyp(ui, p); // BIM-35
+        self.kontext_halle(ui, p); // BIM-42
+        self.kontext_balkon(ui, p); // BIM-32
         ui.separator();
         if aktiv(ui, !self.doc.items.is_empty(), "Alles auswählen", "Strg+A") {
             let ids: Vec<_> = self.doc.items.iter().map(|i| i.id).collect();

@@ -202,6 +202,7 @@ fn einheit_bereich_und_bauteilart_werden_geprueft() {
         key: "platte/probe".into(),
         titel: "Unterste Platte".into(),
         flaeche: true,
+        stab: None,
         boden: true,
         wand: None,
         ..da[0].clone()

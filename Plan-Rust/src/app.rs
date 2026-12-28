@@ -143,8 +143,14 @@ pub struct Plan {
     pub(crate) flachdach: Box<crate::flachdach::Editor>, // BIM-25
     pub(crate) solar: Box<crate::solar::Editor>, // BIM-22
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
+    pub(crate) vorbau: Box<crate::vorbau::Editor>, // BIM-38
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
+    pub(crate) hausgruppe: Box<crate::hausgruppe::Editor>, // BIM-40
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
+    pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
+    pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
+    pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
+    pub(crate) balkone: Box<crate::balkon::Editor>, // BIM-32
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
     pub costs: Box<crate::kosten::Editor>,
@@ -216,6 +222,7 @@ pub struct Plan {
     pub(crate) stuetze: crate::stuetze::werkzeug::Werkzeug,
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
+    pub(crate) glaswand: crate::glaswand::dialog::Werkzeug, // BIM-39
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) abwasser: crate::abwasser::Fenster, // SAN-04
@@ -231,6 +238,7 @@ pub struct Plan {
     // BIM-11: Teilgeschoss, Luftraum und Rücksprung zeichnen.
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
+    pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -363,8 +371,14 @@ impl Plan {
             flachdach: Default::default(), // BIM-25
             solar: Default::default(), // BIM-22
             dacheinbau: Default::default(), // BIM-24
+            vorbau: Default::default(), // BIM-38
             dachsicherheit: Default::default(), // BIM-26
+            hausgruppe: Default::default(), // BIM-40
             erschliessung: Default::default(), // BIM-16
+            achsen: Default::default(), // BIM-33
+            raumtypen: Default::default(), // BIM-35
+            halle: Default::default(), // BIM-42
+            balkone: Default::default(), // BIM-32
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
             costs: Default::default(),
@@ -437,6 +451,7 @@ impl Plan {
             stuetze: Default::default(),
             ausbau: Default::default(),
             fassade: Default::default(), // BIM-15
+            glaswand: Default::default(), // BIM-39
             luft: Default::default(),
             trinkwasser: Default::default(), // SAN-01
             abwasser: Default::default(), // SAN-04
@@ -450,6 +465,7 @@ impl Plan {
             oeffnung: Default::default(),
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
+            einheiten: Default::default(), // BIM-34
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -553,6 +569,7 @@ impl Plan {
         self.st.zeichnen.beenden();
         self.st.zeichnen.aktiv = false;
         self.stuetze.beenden();
+        self.achsen.beenden(); // BIM-33
         self.text.aktiv = false;
         self.ausbau.bereich = None; // BIM-17
         self.ausbau.zeichnen.abbrechen();
@@ -586,6 +603,7 @@ impl Plan {
             || !self.book.constraints.is_empty()
             || self.book.physics.is_some()
             || !self.book.types.is_empty()
+            || !self.book.raumtypen.is_empty() // BIM-35
             || !self.book.rooms.is_empty()
         {
             return false;
@@ -858,6 +876,7 @@ impl Plan {
         network.update(d, &book)?;
         book.network = network;
         crate::raumdaten::reconcile(initial, before, d, &mut book);
+        crate::vorbau::nachfuehren(initial, before, d, &mut book); // BIM-38
         Ok(book)
     }
     pub(crate) fn commit_identified(
@@ -893,10 +912,14 @@ impl Plan {
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
+        if record {
+            crate::raumtypen::abgleich::nachfuehren(&self.book, &d, &mut book); // BIM-35
+        }
         if self.doc == d && self.book == book {
             return;
         }
         if record {
+            crate::achsen::abgleichen(&self.doc, &self.book, &d, &mut book); // BIM-33
             // DET-01: betroffene Anschlüsse vormerken, bevor der Schritt entsteht
             // und bevor die Hintergrundbearbeitung daraus ihre Arbeit plant.
             let mut auftraege = std::mem::take(&mut book.detailauftraege);
@@ -1049,14 +1072,23 @@ impl Plan {
         self.view.renderer.reset_section();
         self.files.reset_project();
         self.entry = Default::default();
+        self.hausgruppe = Default::default(); // BIM-40
+        self.bereiche_zuruecksetzen();
+        self.projekt_einsetzen(d, book, title)
+    }
+    /// Schließt alle Fachbereiche und verwirft ihre Zwischenstände.
+    /// BIM-40: Auch beim Wechsel zu einem anderen Haus des Projekts.
+    pub(crate) fn bereiche_zuruecksetzen(&mut self) {
         self.join = Default::default();
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
+        self.einheiten = Default::default(); // BIM-34
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
         self.types = Default::default();
         self.fassade = Default::default(); // BIM-15
+        self.glaswand = Default::default(); // BIM-39
         self.constraints = Default::default();
         self.field = Default::default();
         self.help_open = false;
@@ -1071,8 +1103,13 @@ impl Plan {
         self.flachdach = Default::default(); // BIM-25
         self.solar = Default::default(); // BIM-22
         self.dacheinbau = Default::default(); // BIM-24
+        self.vorbau = Default::default(); // BIM-38
         self.dachsicherheit = Default::default(); // BIM-26
         self.erschliessung = Default::default(); // BIM-16
+        self.achsen = Default::default(); // BIM-33
+        self.raumtypen = Default::default(); // BIM-35
+        self.halle = Default::default(); // BIM-42
+        self.balkone = Default::default(); // BIM-32
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
         self.costs = Default::default();
@@ -1131,6 +1168,8 @@ impl Plan {
         self.bau = Default::default();
         self.section = Default::default();
         self.identity_open = false;
+    }
+    fn projekt_einsetzen(&mut self, d: Doc, book: crate::detail::Book, title: &str) {
         self.install_state(d, book, false, false);
         self.revision = Default::default();
         self.journal = Default::default();

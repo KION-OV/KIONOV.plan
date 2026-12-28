@@ -110,12 +110,14 @@ fn haus() -> Box<Plan> {
                 dach::Kante::Giebel,
             ],
             neigung: 30.,
+            profil: None,
         }],
         gauben: vec![],
         ablaeufe: vec![],
         flaechen: vec![],
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     };
     p.dach_setzen(dach::Aenderung::Neu(d)).unwrap();
     p

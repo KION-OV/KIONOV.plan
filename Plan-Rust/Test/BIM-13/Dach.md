@@ -139,6 +139,37 @@ Aufgenommen im Programmfenster mit 1440 Pixeln Breite, Haus am Hof. Die Maße si
 |---|---|
 | ![Abdeckung in 3D](Attikaabdeckung-3D.png) | ![Abdeckung im Schnitt](Attikaabdeckung-Schnitt.png) |
 
+## Fußpfette und Traufbrett
+
+Stand 28. Dezember 2026. An den Traufen eines Sparrendachs gibt es jetzt eine Fußpfette und ein Traufbrett. Die Geometrie steht in [traufe.rs](../../src/baukoerper/dach/rand/traufe.rs), die Eingabe im Arbeitsbereich „Traufe und Attika“.
+
+- **Angaben.** Fußpfette mit Breite, Höhe, Kerventiefe, Abstand von der Außenwandflucht und Überstand am Giebel. Traufbrett mit Dicke und Höhe. Beide gelten für alle sichtbaren Traufen des Dachs. Kein Maß ist vorbelegt.
+- **Lage der Fußpfette.** Sie steht lotrecht. Ihre äußere obere Kante greift um die Kerventiefe in den Sparren, rechtwinklig zu ihm gemessen. Daraus folgen Oberkante und waagerechte Auflagerbreite. Die Traufhöhe des Dachs ändert sich dadurch nicht.
+- **Lage des Traufbretts.** Es sitzt an den Sparrenköpfen, seine Außenseite liegt in der Dachkante. Die Oberkante schließt außen an die Schicht über dem Sparren an. Die Rinne hängt wie bisher vor der Dachkante und damit vor dem Brett.
+- **Ecken und Enden.** An Außen- und Innenecken laufen beide auf Gehrung, Traufen in einer Flucht ergeben ein Stück. Am Giebel endet die Pfette in der Wandflucht oder um ihren Überstand davor. Das Brett reicht bis zur Dachkante.
+- **Wand.** Eine bis zum Dach geführte Wand endet unter der Fußpfette. 3D, Schnitt, Mengen und IFC lesen dieselbe gekürzte Wand.
+- **Offen bleibt offen.** Ohne Querschnitt oder Höhenlage gibt es keinen Körper. Fehlt der Überstand am Giebel, endet der Körper in der Wandflucht, Länge und Volumen bleiben offen. Am Walmdach wird er nicht gebraucht.
+- **Ohne Sparren keine Fußpfette.** Dachtypen ohne Sparren und Dächer mit Attika lehnen beides ab. Wechselt der Dachtyp später, bleiben die Angaben erhalten und werden als nicht dargestellt genannt.
+- **IFC.** Je gerader Traufe ein `IfcMember` mit Querschnitt, Länge, Unterkante und Volumen, die Fußpfette als `PURLIN`.
+- **Agent.** Der Fachauftrag „Wände und Attika am Dach“ kennt „fusspfette“ und „traufbrett“ und nutzt dieselbe Fachoperation wie die Eingabe. Nicht genannte Maße bleiben erhalten.
+- **Alte Projekte.** Dateien ohne die neuen Angaben laden und speichern unverändert.
+
+Handrechnung vor dem ersten Lauf. Ziegeldach mit 170 mm über dem Sparren und 200 mm Sparren, 35°, Überstand 0,50 m. Pfette 140 × 100 mm, Kerve 30 mm, 60 mm hinter der Wandflucht, 400 mm Überstand am Giebel. Brett 24 × 180 mm. T ist die Traufhöhe in der Wandflucht.
+
+| Prüfung | Sollwert |
+|---|---|
+| Rechteckhaus 10,36 × 6,36 m, Satteldach | Pfette 2 · (10,36 + 0,80) = 22,32 m und 22,32 · 0,014 = 0,31248 m³. Brett 2 · 11,36 = 22,72 m und 0,09815 m³ |
+| Oberkante der Pfette | T + 0,06 · tan 35° − (0,370 − 0,030) / cos 35° = T − 0,37305 m |
+| Auflager in der Kerve | 30 / sin 35° = 52,30 mm |
+| Oberkante des Bretts | T − 0,50 · tan 35° − 0,170 / cos 35° = T − 0,55764 m |
+| L-Haus, Pfettenachse 0,13 m hinter der Wandflucht | 41,44 − 6,36 = 35,08 m Wandflucht, drei Außenecken und eine Innenecke − 2 · 0,26 m, am Giebel + 0,80 m, zusammen 35,36 m in fünf Stücken. 0,49504 m³ |
+| L-Haus, Traufbrett | 38,08 m an der Dachkante, Achse 38,08 − 4 · 0,012 = 38,032 m. 0,16430 m³ |
+| Walmdach ohne Angabe zum Giebel | 2 · (10,36 + 6,36) − 8 · 0,13 = 32,40 m, nichts offen |
+| Wand unter der Pfette, deren Unterkante 5 cm über der Wandkrone liegt | Es entfallen im Mittel 0,07 · tan 35° − 0,075 / cos 35° + 0,100 = 57,456 mm auf 0,14 · 20,72 m², zusammen 0,16667 m³. Die Wandkörper bleiben geschlossen |
+| Schnitt quer durch das Haus | Pfette 6 bis 20 cm hinter der Wandflucht, Brett 0 bis 24 mm hinter der Dachkante |
+
+Die Inhalte rechnet der Test zusätzlich aus der Oberfläche der 3D-Körper nach. Dazu kommen Mengenliste, IFC, eine Rücknahme je Änderung, abgelehnte Maße, Dateiformat, Eingabe mit echter Tastatur und der Auftrag des Agenten ([traufetest.rs](../../src/baukoerper/dach/traufetest.rs)). Die Tests übersetzen. Gelaufen sind sie noch nicht, das geschieht im gemeinsamen Lauf. Dort entstehen auch die Bilder „Traufholz-Schnitt“ und „Traufholz-Angaben“.
+
 ## Abnahmefall L-Haus mit Rücksprung
 
 Haupthaus 8 × 8 m, Anbau 4 × 6 m östlich, um 2 m hinter die Hausfront gesetzt: Umriss (0|0), (8|0), (8|2), (12|2), (12|8), (0|8). Traufhöhe 3,0 m, Neigung 35°, Überstand 0,5 m. Haupthaus als Walm, Anbau als Sattel mit Giebel nach Osten. Die Sollwerte sind von Hand gerechnet.
@@ -193,7 +224,9 @@ Beim Bedientest fiel auf, dass egui bei Tab ohne Fokus dem ersten Bedienelement 
 - Unter einer Gaubenöffnung endet auch eine geführte Innenwand an der Wandkrone.
 - Die Ansicht im Planbuch zeigt Giebel und Traufwände, aber noch keine Dachfläche und keine Gaube. Steht hinter einem höheren Bauteil ein niedrigerer Giebel, zeichnet sie ihn darüber statt verdeckt.
 - Gauben fehlen im IFC-Export. Die Dachfläche dort enthält die ganze rechteckige Gaubenöffnung.
-- Die Traufe hat noch keine Fußpfette und kein Traufbrett. Die Wanddämmung endet an der Dachunterseite und schließt nicht an die Sparrendämmung an.
+- Kerve und Sparrenkopf werden vom Sparrenholz nicht abgezogen. Zwischen Pfettenoberkante und Dachunterseite kann innen ein schmaler Keil offen bleiben.
+- Fußpfette und Traufbrett gelten für alle Traufen eines Dachs gemeinsam. Eine Gaube in der Wandflucht unterbricht sie nicht. Liegt die Pfette tiefer als die Wandkrone, meldet das Programm das nicht. Die Mengenliste nennt ihre Unterkante.
+- Die Wanddämmung endet an der Dachunterseite und schließt nicht an die Sparrendämmung an.
 - Der Attika fehlt die innere Bekleidung. Ein Flachdach mit 2 % Gefälle behält eine gleichmäßige Dicke, zur hohen Seite bleibt Luft über der Dachplatte. Eine [Gefälledämmung auf ebener Platte](../BIM-25/Flachdach.md) vermeidet das.
 - Die Rinne liegt mit der Rückseite an der Dachkante, Rinnenhalter und Einlaufblech fehlen.
 - Hinter der Attika gibt es keine vorgehängte Rinne, vorhandene Einträge der Dachentwässerung werden dort nur in den Mengen als offen genannt.

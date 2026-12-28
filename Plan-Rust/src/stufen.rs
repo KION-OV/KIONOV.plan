@@ -421,6 +421,7 @@ impl Plan {
     pub fn watch_stair(&mut self, c: &Context) {
         self.treppen_nachpruefen();
         self.erschliessung_nachpruefen(); // BIM-16
+        self.halle_nachpruefen(); // BIM-42
         crate::werkbereich::nachpruefen::<crate::keller::Bereich>(self); // BIM-37
         crate::werkbereich::nachpruefen::<crate::schornstein::Bereich>(self); // BIM-37
         let Some(j) = self.st.job.as_ref() else {

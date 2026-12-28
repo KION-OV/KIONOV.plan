@@ -23,17 +23,22 @@ pub(crate) mod ansicht; // Form: BIM-37
 mod auftrag;
 mod befund;
 mod fachauftrag;
-mod fenster;
+pub(crate) mod fenster;
 mod flaechen;
+pub(crate) mod grube;
 mod rampe;
 mod schacht;
 #[cfg(test)]
 pub(crate) mod tests;
+mod tuerwand;
 
 pub(crate) use anschluss::{anlagen, bauteil, hindernisse, laufweg};
-pub(crate) use ansicht::{dreiecke, drucken, flaechen, gelaender, rechtecke, schnitt, spanne, tabelle};
+pub(crate) use ansicht::{
+    dreiecke, drucken, flaechen, formen_drucken, formen_malen, gelaender, rechtecke, schnitt,
+    spanne, tabelle, Form,
+};
 pub(crate) use auftrag::Auftrag;
-pub(crate) use befund::{befunde, uebersicht};
+pub(crate) use befund::{befunde, geschoss, uebersicht};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::{Editor, Einstieg};
 pub(crate) use rampe::{Koerper, Verlauf};
@@ -171,6 +176,12 @@ pub struct Aufzug {
     pub halte: Vec<usize>,
     /// Tiefe der Schachtgrube unter dem untersten Halt.
     pub grube: f64,
+    /// Dicke der Grubensohle. Ohne Angabe offen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sohle: Option<f64>,
+    /// Dicke der Grubenwände. Ohne Angabe wie die Schachtwände.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grubenwand: Option<f64>,
     /// Höhe des Schachtkopfs über dem Fußboden des obersten Halts.
     pub kopf: f64,
     /// Seitenlänge der freien Fläche vor jeder Tür.
@@ -329,6 +340,13 @@ impl Schachtangabe {
         mass(a.tuer_breite, 0.3, 10., "Die lichte Türbreite")?;
         mass(a.tuer_hoehe, 0.5, 6., "Die Türhöhe")?;
         mass(a.grube, 0., 10., "Die Schachtgrube")?;
+        if let Some(d) = a.sohle {
+            mass(d, 0.05, 3., "Die Dicke der Grubensohle")?;
+        }
+        if let Some(d) = a.grubenwand {
+            mass(d, 0.05, 2., "Die Dicke der Grubenwände")?;
+            self.aussen_mit(d)?;
+        }
         mass(a.kopf, 0., 20., "Der Schachtkopf")?;
         mass(a.vorplatz, 0.3, 10., "Die freie Fläche vor der Tür")?;
         let halte = &a.halte;

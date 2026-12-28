@@ -300,8 +300,13 @@ pub(crate) enum Action {
     Flachdach, // BIM-25
     Solaranlage, // BIM-22
     Dacheinbauten, // BIM-24
+    Vorbauten, // BIM-38
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
+    Raumtypen, // BIM-35
+    Haeuser, // BIM-40
+    Hallenbau, // BIM-42
+    Balkone, // BIM-32
     Keller, // BIM-37
     Schornstein, // BIM-37
     Heizlast, // HEI-01
@@ -324,6 +329,8 @@ pub(crate) enum Action {
     Phases,
     /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
     FireSections,
+    /// BIM-34 · Wohnungen und Nutzungseinheiten mit laufenden Flächen.
+    Units,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -447,6 +454,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Q",
         "rect",
         "Luftraum, Rücksprung oder Halbebene (Split-Level) im Grundriss"
+    ),
+    // BIM-33
+    cmd!(
+        Action::Palette(crate::rahmen::Werkzeug::Achsen),
+        "Achsraster zeichnen",
+        "I",
+        "rect",
+        "Gebäudeachsen 1, 2, 3 und A, B, C, Zwischenachsen und Teilraster, Bauteile an Achsen binden"
     ),
     cmd!(
         Action::Palette(crate::rahmen::Werkzeug::Stuetze),
@@ -767,12 +782,28 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
     ),
+    // BIM-38
+    cmd!(
+        Action::Vorbauten,
+        "Vordächer und Wintergärten",
+        "",
+        "rect",
+        "Vordach oder Wintergarten an einer Wand mit Glasdach, Sprossen, Gefälle, Entwässerung und Raum"
+    ),
     cmd!(
         Action::Dachsicherheit,
         "Dachsicherheit",
         "",
         "rect",
         "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
+    ),
+    // BIM-32
+    cmd!(
+        Action::Balkone,
+        "Balkone, Loggien und Terrassen",
+        "",
+        "rect",
+        "Platte mit Gefälle, Abdichtung, Belag, Geländer, Entwässerung und Angaben für das Tragwerk"
     ),
     // BIM-16
     cmd!(
@@ -781,6 +812,30 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Rampen, Schächte und Aufzüge mit Deckenöffnungen, erreichbare Ebenen vom Keller bis zum Dach"
+    ),
+    // BIM-35
+    cmd!(
+        Action::Raumtypen,
+        "Raum- und Geschosstypen",
+        "",
+        "rect",
+        "Hotelzimmer, Bad, Wohnung oder Regelgeschoss als Typ mehrfach einsetzen, auch gespiegelt und gedreht"
+    ),
+    // BIM-40
+    cmd!(
+        Action::Haeuser,
+        "Häuser und Gebäudefugen",
+        "",
+        "rect",
+        "Mehrere Häuser im Projekt: Reihenhaus, Doppelhaus, Lage, Drehung, Höhe und Haustrennwände"
+    ),
+    // BIM-42
+    cmd!(
+        Action::Hallenbau,
+        "Hallen und Tiefgaragen",
+        "",
+        "rect",
+        "Hallenrahmen, Sandwichpaneele, Trapezblech, Fertigteile, Stückliste, Stellplätze, Fahrgassen und lichte Höhe"
     ),
     // BIM-37
     cmd!(
@@ -923,6 +978,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
+    ),
+    cmd!(
+        Action::Units,
+        "Nutzungseinheiten und Flächen",
+        "",
+        "rect",
+        "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
     ),
     cmd!(
         Action::References,
@@ -1381,8 +1443,13 @@ impl Plan {
             Action::Flachdach => self.flachdach_oeffnen(None), // BIM-25
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
+            Action::Vorbauten => self.vorbau_oeffnen(None), // BIM-38
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
+            Action::Haeuser => self.hausgruppe_oeffnen(), // BIM-40
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
+            Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
+            Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
+            Action::Balkone => self.balkone_oeffnen(crate::balkon::Einstieg::Uebersicht), // BIM-32
             Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
             Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
             // HEI-01
@@ -1408,6 +1475,7 @@ impl Plan {
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
+            Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),

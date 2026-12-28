@@ -147,6 +147,8 @@ pub(crate) struct Teil {
     pub geplant: bool,
     /// Länge, Dicke und Höhe einer Wand in Metern.
     pub wand: Option<[f64; 3]>,
+    /// BIM-36: Stab der Sparrenlage mit Lage und Maßen.
+    pub stab: Option<crate::baukoerper::dach::auswechslung::Stab>,
     /// Ändert sich mit dem Bauteil. Angaben zum alten Bauteil gelten dann
     /// nicht mehr, auch wenn eine Nummer neu vergeben wurde.
     pub abdruck: String,
@@ -187,11 +189,13 @@ pub(super) fn teile(doc: &Doc, book: &Book) -> Vec<Teil> {
                 Ziel::Stab(Stab::Stuetze(id)) => json(book.tragwerk.stuetzen.get(&id)),
                 Ziel::Stab(Stab::Traeger(id)) => json(book.tragwerk.traeger.get(&id)),
                 Ziel::Decke(id) => json(book.decken.liste.get(&id)),
+                Ziel::Ort if t.stab.is_some() => json(t.stab.as_ref()), // BIM-36
                 Ziel::Ort => ort(book, &t.key),
             };
             let abdruck = Sha256::digest(format!("{}\n{inhalt}", t.key).as_bytes());
             Teil {
-                flaeche: matches!(t.ziel, Ziel::Decke(_) | Ziel::Ort),
+                flaeche: matches!(t.ziel, Ziel::Decke(_) | Ziel::Ort) && t.stab.is_none(),
+                stab: t.stab,
                 boden: t.key == boden,
                 geschoss: book.level_name(t.ebene),
                 geplant: t.geplant,

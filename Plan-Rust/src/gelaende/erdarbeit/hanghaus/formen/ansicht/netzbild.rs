@@ -248,6 +248,7 @@ impl Editor {
     }
     pub(in crate::gelaende::erdarbeit::hanghaus::formen) fn zeigt_profil(&self) -> bool {
         self.tool == Tool::Query && self.netz.messung.len() > 1 && !self.review
+            || self.wegprofil_da()
     }
     /// Längsprofil unter dem Modell, Bestand und Planung übereinander.
     pub(in crate::gelaende::erdarbeit::hanghaus::formen) fn profilbild(&self, ui: &mut Ui) {
@@ -255,6 +256,10 @@ impl Editor {
         let pen = ui.painter_at(r);
         pen.rect_filled(r, 6., WHITE);
         let font = FontId::proportional(12.);
+        if self.wegprofil_da() {
+            self.wegprofil(&pen, r);
+            return;
+        }
         let linie = &self.netz.messung;
         let neu = abfrage::profil(&self.current.surface, &self.current.tin, linie);
         let stock = self

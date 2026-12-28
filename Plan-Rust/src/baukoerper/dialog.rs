@@ -390,10 +390,10 @@ fn inspect(ui: &mut Ui, s: &mut Editor, b: &Book) {
             "Plattenfläche"
         };
         let abzug = super::dach::abzug(b, v); // BIM-13
-        let netto = v.gross() - abzug;
+        let brutto = super::dach::brutto(b, v); // BIM-36
+        let netto = brutto - abzug;
         ui.label(txt(format!(
-            "{units}   ·   {:.2} − {abzug:.2} m²",
-            v.gross()
+            "{units}   ·   {brutto:.2} − {abzug:.2} m²"
         )
         .replace('.', ",")));
         ui.label(

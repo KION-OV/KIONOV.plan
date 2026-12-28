@@ -44,7 +44,11 @@ impl Schachtangabe {
 
     /// Außenkante der Schachtwände, Ecke für Ecke zur lichten Kontur.
     pub fn aussen(&self) -> R<Vec<Pt>> {
-        if self.wand < EPS {
+        self.aussen_mit(self.wand)
+    }
+    /// Außenkante bei dieser Wanddicke.
+    pub(super) fn aussen_mit(&self, wand: f64) -> R<Vec<Pt>> {
+        if wand < EPS {
             return Ok(self.kontur.clone());
         }
         let n = self.kontur.len();
@@ -56,7 +60,7 @@ impl Schachtangabe {
             if c < 0.05 {
                 return Err(falsch());
             }
-            out.push(self.kontur[i] + (v + w) * (self.wand / c));
+            out.push(self.kontur[i] + (v + w) * (wand / c));
         }
         crate::platte::pruefe(&out).map_err(|_| falsch())?;
         if crate::platte::flaeche(&out) <= crate::platte::flaeche(&self.kontur) {
@@ -117,9 +121,18 @@ impl Schachtangabe {
 
     /// Freie Fläche vor der Tür.
     pub fn vorplatz(&self) -> Option<[Pt; 4]> {
+        self.vorplatz_hinter(0.)
+    }
+    /// Freie Fläche hinter einer gezeichneten Schachtwand dieser Tiefe.
+    pub(super) fn vorplatz_hinter(&self, tiefe: f64) -> Option<[Pt; 4]> {
         let a = self.aufzug.as_ref()?;
-        let b = a.vorplatz.max(a.tuer_breite);
-        Some(self.seite(a.tuerseite).rechteck(b, self.wand, self.wand + a.vorplatz))
+        let (b, ab) = (a.vorplatz.max(a.tuer_breite), self.wand + tiefe);
+        Some(self.seite(a.tuerseite).rechteck(b, ab, ab + a.vorplatz))
+    }
+    /// Mitte der Schachtseite `i`, Richtung der Seite und Richtung nach außen.
+    pub(super) fn tuerachse(&self, i: usize) -> (Pt, Pt, Pt) {
+        let s = self.seite(i);
+        (s.mitte, s.laengs, s.aussen)
     }
 
     /// Punkt auf der freien Fläche vor der Tür.
@@ -130,18 +143,14 @@ impl Schachtangabe {
     }
 
     /// Unter- und Oberkante der Schachtwände in Geschoss `i`, absolut. Die
-    /// Decken laufen bis an die lichte Kontur durch.
+    /// Decken laufen bis an die lichte Kontur durch. Unter dem untersten Halt
+    /// folgt die [`Grube`](super::grube::Grube).
     pub(super) fn wandhoehe(&self, i: usize, h: &Hoehen) -> (f64, f64) {
-        let (mut u, mut o) = (h.z(i), h.decke_unten(i));
-        if let Some(a) = &self.aufzug {
-            if i == self.von {
-                u -= a.grube;
-            }
-            if i == self.bis {
-                o = o.max(h.z(i) + a.kopf);
-            }
+        let mut o = h.decke_unten(i);
+        if let Some(a) = self.aufzug.as_ref().filter(|_| i == self.bis) {
+            o = o.max(h.z(i) + a.kopf);
         }
-        (u, o)
+        (h.z(i), o)
     }
 
     /// Wandstücke in Geschoss `i` mit absoluten Höhen, Türöffnungen
@@ -169,7 +178,6 @@ impl Schachtangabe {
             let [p, q, r, s] = self.seite(k).rechteck(x.tuer_breite, 0., self.wand);
             stueck([a, p, s, d], u, o);
             stueck([q, b, c, r], u, o);
-            stueck([p, q, r, s], u, h.z(i));
             stueck([p, q, r, s], h.z(i) + x.tuer_hoehe, o);
         }
         out

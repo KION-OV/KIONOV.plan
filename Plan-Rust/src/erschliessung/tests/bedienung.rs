@@ -17,7 +17,7 @@ pub(crate) struct Tisch {
 }
 impl Tisch {
     /// Projekt im Fenster, ohne den Bereich zu öffnen.
-    pub fn decken(groesse: Vec2, p: Box<Plan>) -> Self {
+    pub(crate) fn decken(groesse: Vec2, p: Box<Plan>) -> Self {
         let c = Context::default();
         // Der Programmstart richtet Schriften und Stil des Fensters ein.
         drop(Box::new(Plan::new(&c)));
@@ -46,7 +46,7 @@ impl Tisch {
             |c| self.p.ui(c),
         )
     }
-    pub fn ruhe(&mut self) {
+    pub(crate) fn ruhe(&mut self) {
         for _ in 0..6 {
             self.bild(vec![], Modifiers::NONE);
         }
@@ -73,7 +73,7 @@ impl Tisch {
         self.ruhe();
     }
     /// Sucht den Text und blättert dafür die Spalte durch.
-    pub fn finden(&mut self, text: &str) -> Pos2 {
+    pub(crate) fn finden(&mut self, text: &str) -> Pos2 {
         if let Some(q) = self.ort(text) {
             return q;
         }
@@ -88,7 +88,7 @@ impl Tisch {
         }
         panic!("Nicht erreichbar bei {:?}: {text}", self.groesse)
     }
-    fn maus(&mut self, q: Pos2, button: PointerButton) {
+    pub(crate) fn maus(&mut self, q: Pos2, button: PointerButton) {
         self.bild(vec![Event::PointerMoved(q)], Modifiers::NONE);
         for pressed in [true, false] {
             let e = Event::PointerButton { pos: q, button, pressed, modifiers: Modifiers::NONE };
@@ -96,7 +96,7 @@ impl Tisch {
         }
         self.ruhe();
     }
-    pub fn klick(&mut self, text: &str) {
+    pub(crate) fn klick(&mut self, text: &str) {
         let q = self.finden(text);
         self.maus(q, PointerButton::Primary);
     }
@@ -105,7 +105,7 @@ impl Tisch {
         let (o, scale) = self.p.erschliessung.blick.lage;
         self.maus(o + vec2(x, y) * scale, PointerButton::Primary);
     }
-    pub fn taste(&mut self, key: Key, modifiers: Modifiers) {
+    pub(crate) fn taste(&mut self, key: Key, modifiers: Modifiers) {
         for pressed in [true, false] {
             let e = Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
             self.bild(vec![e], modifiers);
@@ -113,7 +113,7 @@ impl Tisch {
         self.ruhe();
     }
     /// Klickt das leere Feld mit diesem Hinweistext an und schreibt hinein.
-    pub fn schreiben(&mut self, feld: &str, text: &str) {
+    pub(crate) fn schreiben(&mut self, feld: &str, text: &str) {
         self.klick(feld);
         self.bild(vec![Event::Text(text.into())], Modifiers::NONE);
         self.ruhe();
@@ -158,8 +158,9 @@ fn rampe_und_aufzug_mit_der_maus() {
     let a = &t.bauteile().schaechte[&1].angabe;
     assert_eq!((a.von, a.bis, a.seitenname(a.aufzug.as_ref().unwrap().tuerseite)), (0, 3, "unten".into()));
     nah(crate::platte::flaeche(&a.kontur), 2.88);
-    // Der vorgeschlagene Schachtkopf ist höher als das Geschoss.
-    t.finden("1 offener Punkt");
+    // Der vorgeschlagene Schachtkopf ist höher als das Geschoss, die Dicke der
+    // Grubensohle hat keinen Vorschlag.
+    t.finden("2 offene Punkte");
     t.finden("Alle Ebenen sind stufenlos erreichbar.");
     // Strg+Z nimmt genau diesen Schritt zurück.
     t.taste(Key::Z, STRG);
@@ -247,7 +248,7 @@ fn bedienung_ist_in_jeder_fenstergroesse_erreichbar() {
             t.finden(text);
         }
         t.klick("Neuer Aufzug …");
-        for text in ["Kabinenbreite in m", "Freie Fläche vor der Tür in m", "Schachtkopf in m"] {
+        for text in ["Kabinenbreite in m", "Freie Fläche vor der Tür in m", "Schachtkopf in m", "Grubensohle in m", "Grubenwände in m"] {
             t.finden(text);
         }
         // Die Übernahme bleibt beim Blättern sichtbar.

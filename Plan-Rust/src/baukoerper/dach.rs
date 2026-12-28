@@ -16,13 +16,28 @@ use serde::{Deserialize, Serialize};
 
 mod flaechen;
 mod ansicht;
+pub(crate) mod auswechslung; // BIM-36
+#[cfg(test)]
+mod auswechseltest; // BIM-36
 mod fachauftrag;
+mod formauftrag; // BIM-36
+#[cfg(test)]
+mod formtest; // BIM-36
+#[cfg(test)]
+mod tonnentest; // BIM-36
+mod formen; // BIM-36
+mod formleiste; // BIM-36
 mod gaube;
 pub(crate) mod giebel;
 mod giebelfenster;
 pub(crate) mod innenwand;
+pub(crate) mod nachzug; // BIM-33
 pub(crate) mod rand;
 pub(crate) mod randfenster;
+mod shed; // BIM-36
+pub(crate) mod shedglas; // BIM-36
+pub(crate) mod sparren; // BIM-36
+pub(crate) mod tonne; // BIM-36
 mod umriss;
 mod vorgang;
 pub(crate) mod wand;
@@ -34,19 +49,25 @@ mod giebeltest;
 #[cfg(test)]
 mod randtest;
 #[cfg(test)]
+mod traufetest;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
-pub(crate) use flaechen::{clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25
+pub(crate) use umriss::an_waenden; // BIM-34
+pub(crate) use flaechen::{bereinigen, clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25, BIM-36
+pub(crate) use formauftrag::FACHAUFTRAG as FORMAUFTRAG; // BIM-36
+pub(crate) use formen::{Formmasse, Profil, Richtung}; // BIM-36
 pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
+pub(crate) use rand::traufe::{Fusspfette, Traufbrett, Traufholz}; // BIM-13
 pub(crate) use umriss::{aus_waenden, versatz}; // BIM-37
 pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
 pub(crate) fn vorgabe(p: &crate::app::Plan, form: Form) -> vorgang::Vorgabe {
-    let mut v = vorgang::Vorgabe { form, ..Default::default() };
+    let mut v = vorgang::Vorgabe { form, neigung: form.startneigung(), ueberstand: form.startueberstand(), ..Default::default() };
     v.typ = typ_fuer(form, p.book.house.is_some()).into();
     v.traufe = p.dach_auflage(p.book.index(), Dachtyp::finden(&v.typ).unwrap_or(&TYPEN[0]), v.anfangsneigung());
     v
@@ -57,6 +78,8 @@ pub(crate) fn typ_fuer(form: Form, dachplatte: bool) -> &'static str {
     match (form, dachplatte) {
         (Form::Flach, true) => AUF_PLATTE,
         (Form::Flach, false) => "flach-beton-warm",
+        // Blech folgt dem Bogen, Ziegel lägen am Scheitel fast flach.
+        (Form::Tonne, _) => TYPEN[1].key,
         _ => TYPEN[0].key,
     }
 }
@@ -80,15 +103,18 @@ pub(crate) enum Kante {
     Pultfirst,
     /// Innere Kante eines Anbaus, die im Hauptdach liegt. Ohne Überstand.
     Anschluss,
+    /// BIM-36: Giebel, über dem ein Walm auf halber Höhe beginnt.
+    Krueppelwalm,
 }
 impl Kante {
-    pub const ALLE: [Self; 3] = [Self::Traufe, Self::Giebel, Self::Pultfirst];
+    pub const ALLE: [Self; 4] = [Self::Traufe, Self::Giebel, Self::Pultfirst, Self::Krueppelwalm];
     pub fn titel(self) -> &'static str {
         match self {
             Self::Traufe => "Traufe",
             Self::Giebel => "Giebel",
             Self::Pultfirst => "Pultfirst",
             Self::Anschluss => "Anschluss",
+            Self::Krueppelwalm => "Krüppelwalm",
         }
     }
 }
@@ -104,9 +130,26 @@ pub(crate) enum Form {
     Walm,
     /// Hauptdach als Walm, Anbauten als Sattel.
     Kombiniert,
+    // BIM-36
+    Zelt,
+    Krueppelwalm,
+    Mansard,
+    Shed,
+    Tonne,
 }
 impl Form {
-    pub const ALLE: [Self; 5] = [Self::Flach, Self::Pult, Self::Sattel, Self::Walm, Self::Kombiniert];
+    pub const ALLE: [Self; 10] = [
+        Self::Flach,
+        Self::Pult,
+        Self::Sattel,
+        Self::Walm,
+        Self::Kombiniert,
+        Self::Zelt,
+        Self::Krueppelwalm,
+        Self::Mansard,
+        Self::Shed,
+        Self::Tonne,
+    ];
     pub fn titel(self) -> &'static str {
         match self {
             Self::Flach => "Flachdach",
@@ -114,6 +157,11 @@ impl Form {
             Self::Sattel => "Satteldach",
             Self::Walm => "Walmdach",
             Self::Kombiniert => "Walm mit Sattelanbau",
+            Self::Zelt => "Zeltdach",
+            Self::Krueppelwalm => "Krüppelwalmdach",
+            Self::Mansard => "Mansarddach",
+            Self::Shed => "Sheddach",
+            Self::Tonne => "Tonnendach",
         }
     }
     pub fn kurz(self) -> &'static str {
@@ -123,6 +171,11 @@ impl Form {
             Self::Sattel => "Sattel",
             Self::Walm => "Walm",
             Self::Kombiniert => "Kombiniert",
+            Self::Zelt => "Zelt",
+            Self::Krueppelwalm => "Krüppelwalm",
+            Self::Mansard => "Mansard",
+            Self::Shed => "Shed",
+            Self::Tonne => "Tonne",
         }
     }
 }
@@ -134,8 +187,13 @@ pub(crate) struct Teil {
     /// Nur ein Dach aus einem einzigen Teil darf konkav sein.
     pub ring: Vec<Pt>,
     pub kanten: Vec<Kante>,
-    /// Dachneigung in Grad.
+    /// Dachneigung in Grad. Am Mansarddach gilt sie unten, am Tonnendach an
+    /// der Traufe, am Zeltdach für die steilste Seite.
     pub neigung: f64,
+    /// BIM-36: Lage der Ebenen über den Kanten. Ohne Angabe steigt über jeder
+    /// Traufe eine Ebene mit der Dachneigung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profil: Option<Profil>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -303,6 +361,9 @@ pub(crate) struct Dach {
     pub waende: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attika: Option<Attika>,
+    /// Fußpfette und Traufbrett an allen sichtbaren Traufen.
+    #[serde(default, skip_serializing_if = "Traufholz::leer")]
+    pub traufholz: Traufholz,
 }
 
 /// Dachtyp mit Schichten von außen nach innen in Millimetern.
@@ -480,6 +541,7 @@ impl Dach {
                 x.pruefen()?;
             }
         }
+        rand::traufe::pruefen(self)?;
         if Dachtyp::finden(&self.typ).is_none() {
             return Err(format!("Unbekannter Dachtyp „{}“.", self.typ));
         }
@@ -515,6 +577,7 @@ impl Dach {
                 ));
             }
         }
+        self.form_pruefen()?; // BIM-36
         if self.gauben.len() > 12 || self.ablaeufe.len() > 24 {
             return Err("Bis zu 12 Gauben und 24 Abläufe je Dach.".into());
         }
@@ -551,7 +614,15 @@ pub(crate) fn abzug(b: &Book, v: &Body) -> f64 {
         let hier = d.gauben.iter().filter(|g| g.flaeche(d, &f) == Ok(ix));
         Some(hier.filter_map(|g| g.rest(d).ok()).sum::<f64>() * v.area_factor())
     };
+    if let Some((_, offen)) = tonne::masse(b, v) {
+        return offen; // BIM-36
+    }
     v.deduction() - rest().unwrap_or(0.)
+}
+/// BIM-36: Dachfläche eines Körpers ohne Abzug. Am Tonnendach zählt der Bogen
+/// über seinem Streifen.
+pub(crate) fn brutto(b: &Book, v: &Body) -> f64 {
+    tonne::masse(b, v).map_or_else(|| v.gross(), |m| m.0)
 }
 pub(crate) fn neue_id() -> String {
     // Kurz halten, damit die Flächenkennungen unter 72 Zeichen bleiben.

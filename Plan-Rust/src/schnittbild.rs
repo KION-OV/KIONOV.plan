@@ -23,6 +23,7 @@ mod wanddecke;
 #[cfg(test)]
 mod randfuss; // BIM-04
 mod holzdecke; // BIM-04
+mod treppenansicht; // BIM-16
 pub(crate) use geschosse::Prepared;
 const INK: u32 = 0x172b37;
 const SUB: u32 = 0x465f6c;
@@ -272,6 +273,7 @@ fn background(
     v: &Page,
     p: &Profil,
     doc: &Doc,
+    book: &Book,
     by_id: &Elements,
 ) -> Vec<(f32, f32)> {
     let mut mask = Vec::new();
@@ -342,6 +344,20 @@ fn background(
             b.rect(l, top, r - l, v.ff - top, fill, 0xb7c6cb, 0.65);
             if !face.shift.is_finite() {
                 continue;
+            }
+            // BIM-39: Glas, Pfosten und Riegel einer Trennwand in der Ansicht.
+            if let Some(raster) = crate::glaswand::raster(doc, book, wall) {
+                let e = (wall.b - wall.a) * (1. / wall.a.dist(wall.b).max(1e-9));
+                for t in &raster.teile {
+                    let [a, z] = t.x.map(|x| v.x(u(wall.a + e * x)) + face.shift);
+                    let (x0, x1) = (a.min(z).max(l), a.max(z).min(r));
+                    let (y0, y1) = (v.y(t.z[1]).max(top), v.y(t.z[0]));
+                    if x1 - x0 > 0.05 && y1 - y0 > 0.05 {
+                        let glas = t.art == crate::glaswand::Teilart::Glas;
+                        let farbe = if glas { crate::glaswand::ansicht::GLAS } else { crate::glaswand::ansicht::PROFIL };
+                        b.rect(x0, y0, x1 - x0, y1 - y0, farbe, 0x98aab1, 0.4);
+                    }
+                }
             }
             for o in by_id.children(face.id) {
                 let a = v.x(u(o.a)) + face.shift;
@@ -643,6 +659,7 @@ fn parts(
         let layered = (wall.thick >= 0.165 || (book.walls.contains_key(&wall.id) && s.partition()))
             && (s.total() - wall.thick as f32 * 1000.).abs() < 0.05 && s.range().is_ok();
         let left = part.outside_left;
+        let glas = book.glaswaende.zu(wall.id).is_some(); // BIM-39
         let center = (a + c) * 0.5;
         let mut elevations = vec![0., wall.height];
         if let Some(o) = part.opening.and_then(|id| by_id.get(&id)) {
@@ -653,8 +670,11 @@ fn parts(
         if let Some(o) = part.opening.and_then(|id| by_id.get(&id)) {
             let y = v.y(o.sill + o.height);
             let end = v.y(o.sill);
-            masonry(b, z, band, top, y, &s, layered, wall.id);
-            masonry(b, z, band, end, v.ff, &s, layered, wall.id);
+            // BIM-39: Glastrennwände zeichnen ihr eigenes Raster.
+            if !glas {
+                masonry(b, z, band, top, y, &s, layered, wall.id);
+                masonry(b, z, band, end, v.ff, &s, layered, wall.id);
+            }
             let on = selected == Some(o.id);
             if o.kind == Kind::Window {
                 if let Some(win) = book.windows.get(&o.id) {
@@ -704,7 +724,9 @@ fn parts(
                 b.rect(a, y, c - a, (k * 0.055).min(end - y), 0xd2bd9e, INK, 1.);
             }
         } else {
-            masonry(b, z, band, top, v.ff, &s, layered, wall.id);
+            if !glas {
+                masonry(b, z, band, top, v.ff, &s, layered, wall.id);
+            }
             if layered
                 && s.floor() < wall.height as f32 * 1000.
                 && !p
@@ -779,7 +801,8 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     let by_id = Elements::new(doc);
     let first = p.parts.iter().find_map(|q| by_id.get(&q.wall));
     let extra = book.volumes.sections(book, p.a, p.b);
-    if p.len <= 0.0001 || (first.is_none() && p.rooms.is_empty() && extra.is_empty()) {
+    let hallen = crate::halle::schnitt(book, p.a, p.b); // BIM-42
+    if p.len <= 0.0001 || (first.is_none() && p.rooms.is_empty() && extra.is_empty() && hallen.is_empty()) {
         b.text(
             500.,
             249.,
@@ -834,6 +857,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
         upper = upper.max(s.z0.max(s.z1));
         marks.extend([s.x0, s.x1]);
     }
+    for (q, _) in &hallen {
+        marks.extend([q[0][0], q[1][0]]);
+        upper = upper.max(q[2][1]);
+    }
     let lo = marks.iter().copied().fold(p.len, f64::min);
     let hi = marks.iter().copied().fold(0., f64::max);
     let k = (786. / (hi - lo).max(0.001) as f32).min(248. / ((upper - bottom) as f32 + 0.9));
@@ -855,7 +882,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
             .unwrap_or_else(|| Spec::for_wall(wall.thick as f32 * 1000.))
     };
     let fallback = chosen.or(first).map(spec).unwrap_or_default();
-    let mask = background(&mut b, &v, p, doc, &by_id);
+    let mask = background(&mut b, &v, p, doc, book, &by_id);
     body_spans(&mut b, &v, &extra);
     let mut zellen = Zellen::neu(selected);
     let stamps = if book.rooms.is_empty() {
@@ -952,9 +979,17 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::stuetze::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 1.2);
     }
+    // BIM-42: geschnittene Wand- und Dachplatten.
+    for (q, farbe) in &hallen {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), *farbe, INK, 0.7);
+    }
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.9);
+    }
+    // BIM-32: geschnittene Balkone.
+    for (q, farbe) in crate::balkon::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
     }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
@@ -964,7 +999,12 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::fassade::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
     }
+    // BIM-39: geschnittene Glastrennwände.
+    for (q, farbe) in crate::glaswand::ansicht::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
+    }
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [v.x(x), v.y(z)]); // BRA-01
+    crate::achsen::ansicht::schnitt_zeichnen(&mut b, book, [p.a, p.b], |s| v.x(s), v.y(upper), v.y(bottom)); // BIM-33
     leitungen::draw(&mut b,book,p,&v,[lo,hi],targets);
     let marks = b.marks.len();
     let hits = references(&mut b, refs, selected, &v);
@@ -1613,8 +1653,8 @@ fn stack(
         spans.push(cut);
     }
     let roof = crate::platte::strecken(&house.roof.outline, p.a, p.b);
-    // BIM-37: Der Schornstein öffnet auch die Dachplatte.
-    let roof = crate::teilgeschoss::platte::strecken(book, house.levels.len(), roof, p.a, p.b);
+    // BIM-24, BIM-37: Dacheinbauten und Schornsteine öffnen auch die Dachplatte.
+    let roof = crate::dacheinbau::platte::strecken(book, roof, p.a, p.b);
     let extra = book.volumes.sections(book, p.a, p.b);
     for s in &extra {
         extents(s.x0, s.x1);
@@ -1622,10 +1662,23 @@ fn stack(
     for &(a, c) in &roof {
         extents(a, c);
     }
+    // BIM-40: geschnittene Nachbarhäuser und Gebäudefugen.
+    let nachbarn = crate::hausgruppe::ansicht::schnitt(doc, book, p.a, p.b);
+    for [x, _] in nachbarn.iter().flat_map(|n| &n.0) {
+        extents(*x, *x);
+    }
+    let balkone = crate::balkon::schnitt(doc, book, p.a, p.b); // BIM-32
+    for [s, _] in balkone.iter().flat_map(|(q, _)| q) {
+        extents(*s, *s);
+    }
     let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
     let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
     if let Some((a, c, ..)) = dachrand_grenzen {
         extents(a, c);
+    }
+    let hallen = crate::halle::schnitt(book, p.a, p.b); // BIM-42
+    for (q, _) in &hallen {
+        extents(q[0][0], q[1][0]);
     }
     if !lo.is_finite() || hi <= lo || p.len <= 0.0001 {
         b.text(
@@ -1664,6 +1717,8 @@ fn stack(
     let first = peak;
     let einbauten = crate::dacheinbau::schnitt(book, p.a, p.b);
     peak = einbauten.iter().flat_map(|e| &e.0).map(|q| q[1]).fold(peak, f64::max);
+    let vorbauten = crate::vorbau::schnitt(doc, book, p.a, p.b); // BIM-38
+    peak = vorbauten.iter().flat_map(|e| &e.0).map(|q| q[1]).fold(peak, f64::max);
     let sicherung = crate::dachsicherheit::schnitt(book, p.a, p.b); // BIM-26
     peak = crate::dachsicherheit::hoechster_punkt(&sicherung).map_or(peak, |h| peak.max(h));
     // BIM-16: Schachtgrube und Schachtkopf können über das Gebäude hinausreichen.
@@ -1671,17 +1726,25 @@ fn stack(
     let (grube, kopf) = crate::erschliessung::spanne(&erschliessung).unwrap_or((lower, peak));
     let grube_unten = grube < lower;
     (lower, peak) = (lower.min(grube), peak.max(kopf));
-    // BIM-37: Drainage und Bodenabdichtung liegen unter der Platte.
+    peak = crate::erschliessung::spanne(&hallen).map_or(peak, |(_, oben)| peak.max(oben)); // BIM-42
+    // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
+    // an First und Platte.
+    let sohle = lower;
+    // BIM-37: Drainage und Lichtschächte unter der Platte, der Zug über Dach.
     let keller = crate::keller::schnitt(doc, book, p.a, p.b);
     lower = keller.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(lower, f64::min);
     let schornstein = crate::schornstein::schnitt(doc, book, p.a, p.b);
     peak = schornstein.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(peak, f64::max);
-    // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
-    // an First und Platte.
-    let sohle = lower;
+    if let Some((unten, oben)) = crate::balkon::spanne(&balkone) {
+        lower = lower.min(unten);
+        peak = peak.max(oben);
+    }
     if let Some((.., unten, oben)) = dachrand_grenzen {
         lower = lower.min(unten);
         peak = peak.max(oben);
+    }
+    for [_, z] in nachbarn.iter().flat_map(|n| &n.0) {
+        (lower, peak) = (lower.min(*z), peak.max(*z)); // BIM-40
     }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
@@ -1717,7 +1780,10 @@ fn stack(
             Some(data)=> &data.level(i).elements,
             None=>{fresh=Elements::new(d); &fresh}
         };
-        let mask = background(&mut b, &v, profile, d, by_id);
+        let mut mask = background(&mut b, &v, profile, d, book, by_id);
+        // BIM-16: Läufe hinter der Schnittebene, vor allem Geschnittenen.
+        let laeufe = treppenansicht::sichtbar(house, doc, book, p, i, (lo, hi));
+        mask.extend(treppenansicht::zeichnen(&mut b, &v, &laeufe));
         let color = |rank| match rank { 1 => WOOL, 2 => 0xf7f8f4, _ => CORE };
         let mut feet=Vec::new();
         if let Some(cache)=prepared {
@@ -1937,6 +2003,11 @@ fn stack(
     );
     let view = Page { left, k, ff: ordinate(0.), top: ordinate(peak) };
     einrichtung::draw(&mut b, book, p, &view);
+    // BIM-40: Die Fuge steht nach den Häusern in der Liste und bleibt sichtbar.
+    for (q, farbe) in &nachbarn {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
+    }
     // BIM-12: Schichten mehrschichtiger Decken.
     for (q, farbe) in crate::platte::decke::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, SUB, 0.64);
@@ -1951,13 +2022,22 @@ fn stack(
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 1.2);
     }
     // BIM-24: geschnittene Dachfenster, Lichtkuppeln und Durchdringungen.
-    for (q, farbe) in &einbauten {
+    // BIM-38: ebenso Vordächer und Glasdächer der Wintergärten.
+    for (q, farbe) in einbauten.iter().chain(&vorbauten) {
         let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
         b.poly(&q, *farbe, INK, 0.7);
+    }
+    // BIM-42: geschnittene Wand- und Dachplatten.
+    for (q, farbe) in &hallen {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.7);
     }
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in &erschliessung {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
+    // BIM-32: geschnittene Balkone.
+    for (q, farbe) in &balkone {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.7);
     }
     // BIM-37: Abdichtung, Lichtschächte, Drainage, Schornstein und Feuerstätten.
     for (q, farbe) in keller.iter().chain(&schornstein) {
@@ -1972,7 +2052,12 @@ fn stack(
     for (q, farbe) in crate::fassade::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
     }
+    // BIM-39: geschnittene Glastrennwände.
+    for (q, farbe) in crate::glaswand::ansicht::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
+    }
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [view.x(x), view.y(z)]); // BRA-01
+    crate::achsen::ansicht::schnitt_zeichnen(&mut b, book, [p.a, p.b], |s| view.x(s), ordinate(peak), ordinate(lower)); // BIM-33
     leitungen::draw(&mut b, book, p, &view, [lo, hi], model);
     if compact { return (b, hits); }
     if first > upper + 0.001 {

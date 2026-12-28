@@ -194,8 +194,13 @@ impl Plan {
             || self.flachdach.open // BIM-25
             || self.solar.open // BIM-22
             || self.dacheinbau.open // BIM-24
+            || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
             || self.erschliessung.open // BIM-16
+            || self.raumtypen.open // BIM-35
+            || self.hausgruppe.open // BIM-40
+            || self.halle.open // BIM-42
+            || self.balkone.open // BIM-32
             || self.keller.open // BIM-37
             || self.schornstein.open // BIM-37
             || self.costs.open
@@ -335,6 +340,7 @@ impl Plan {
                 (Key::U, crate::rahmen::Werkzeug::Dach),
                 (Key::C, crate::rahmen::Werkzeug::Stuetze),
                 (Key::X, crate::rahmen::Werkzeug::Text),
+                (Key::I, crate::rahmen::Werkzeug::Achsen), // BIM-33
                 (Key::Q, crate::rahmen::Werkzeug::Luftraum), // BIM-11
             ] {
                 if hit(k) {
@@ -343,6 +349,8 @@ impl Plan {
                         self.decke_modus_weiter();
                     } else if k == Key::C && self.stuetze_aktiv() {
                         self.stuetze_modus_weiter();
+                    } else if k == Key::I && self.achsen_aktiv() {
+                        self.achsen_modus_weiter(); // BIM-33
                     } else if k == Key::Q && self.teilgeschoss_aktiv() {
                         self.teilgeschoss_modus_weiter(); // BIM-11
                     } else {
@@ -682,8 +690,13 @@ impl Plan {
         self.flachdach_ui(c); // BIM-25
         self.solar_ui(c); // BIM-22
         self.dacheinbau_ui(c); // BIM-24
+        self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
         self.erschliessung_ui(c); // BIM-16
+        self.raumtypen_ui(c); // BIM-35
+        self.hausgruppe_ui(c); // BIM-40
+        self.halle_ui(c); // BIM-42
+        self.balkone_ui(c); // BIM-32
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
         if self.costs.open {
@@ -802,8 +815,10 @@ impl Plan {
             self.masszahl_ui(c);
             self.decke_fenster(c);
             self.stuetze_fenster(c);
+            self.achsen_fenster(c); // BIM-33
             self.ausbau_fenster(c); // BIM-17
             self.fassade_fenster(c); // BIM-15
+            self.glaswand_fenster(c); // BIM-39
             self.giebel_fenster(c); // BIM-13
             self.luft_fenster(c); // LUE-03
             self.trinkwasser_fenster(c); // SAN-01
@@ -815,6 +830,7 @@ impl Plan {
             // BIM-11
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
+            self.einheiten_fenster(c); // BIM-34
         }
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {

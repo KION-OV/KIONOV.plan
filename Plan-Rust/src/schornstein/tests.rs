@@ -189,12 +189,28 @@ fn kamin() -> Einbau {
         oeffnung: None,
         abstand: None,
         produkt: None,
+        verglasung: None,
     }
 }
 fn mit_kamin() -> Box<Plan> {
     let mut p = leer();
     p.dacheinbau_setzen(&[Einbauvorgang::Setzen { einbau: kamin() }]).unwrap();
     p
+}
+
+/// Auf der Dachplatte zählen die Einbauten aus BIM-24 und der Zug je einmal:
+/// 2,310960 + 0,48² = 2,541360 m².
+#[test]
+fn einbauten_und_zug_oeffnen_dieselbe_dachplatte() {
+    use crate::dacheinbau::{platte, tests::platte as flach};
+    let mut p = flach::flach_auf_platte();
+    p.dacheinbau_setzen(&flach::drei()).unwrap();
+    probe::tu(&mut p, &mit(probe::zug(), "/angabe/ort", json!({"x": 2.0, "y": 1.5})));
+    assert_eq!(platte::loecher(&p.book).len(), 3);
+    assert_eq!(platte::ringe(&p.book).len(), 4);
+    assert!((platte::abzug(&p.book) - 2.541_360).abs() < 1e-6);
+    let stand = crate::dacheinbau::auswerten(&p.book);
+    assert!(stand.len() == 4 && stand.iter().all(|s| s.gueltig() && s.gefuehrt == s.platte.is_none()));
 }
 
 /// Der Zug übernimmt den Kamin am Dach und gibt ihn unverändert zurück.

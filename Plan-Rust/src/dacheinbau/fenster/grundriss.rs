@@ -142,7 +142,7 @@ fn dach(p: &Painter, d: &Dachbild, scale: f32, map: impl Fn(Pt) -> Pos2) {
     p.extend(Shape::dashed_line(&haus, Stroke::new(1_f32, SUB), 6., 4.));
     for l in &d.linien {
         let stift = match l.art {
-            Linienart::First | Linienart::Grat | Linienart::Kehle => Stroke::new(2_f32, INK),
+            Linienart::First | Linienart::Knick | Linienart::Grat | Linienart::Kehle => Stroke::new(2_f32, INK),
             _ => Stroke::new(1.2_f32, SUB),
         };
         p.line_segment([map(l.a), map(l.b)], stift);

@@ -157,6 +157,7 @@ pub(crate) fn durchfuehrungen(b: &Book) -> Vec<Einbau> {
                 // Der verlangte Abstand eines übernommenen Kamins gilt weiter.
                 abstand: z.kamin.as_ref().and_then(|k| k.abstand.clone()),
                 produkt: z.kamin.as_ref().and_then(|k| k.produkt.clone()),
+                verglasung: None,
             });
         }
     }

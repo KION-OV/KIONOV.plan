@@ -285,7 +285,7 @@ impl Rahmen {
             punkte().map(|p| dot(p - a, r)).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)))
         };
         let ((s0, s1), (t0, t1)) = (spanne(u), spanne(m));
-        let cos = d.teile[teil].neigung.to_radians().cos();
+        let cos = d.teile[teil].neigung_von(kante).to_radians().cos();
         Ok(Self { a, u, m, cos, s0, t0, breite: s1 - s0, tiefe: (t1 - t0) / cos })
     }
     pub fn punkt(&self, s: f64, v: f64) -> Pt {

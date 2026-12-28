@@ -258,7 +258,7 @@ fn aktuelle_formen<F: Fach>(p: &Plan) -> Rc<Vec<Form>> {
 /// Bauteile im Grundriss des aktiven Geschosses.
 pub(crate) fn zeichnen<F: Fach>(p: &Plan, painter: &Painter, o: Pos2, scale: f32) {
     let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
-    formen_malen(painter, &aktuelle_formen::<F>(p), false, scale, map);
+    formen_malen(painter, aktuelle_formen::<F>(p).to_vec(), scale, false, &map);
 }
 /// Umschließende Rechtecke der Bauteile, für freie Textplätze.
 pub(crate) fn rechtecke<F: Fach>(p: &Plan) -> Vec<(Pt, Pt)> {
@@ -628,7 +628,7 @@ fn grundriss<F: Fach>(ui: &mut Ui, groesse: Vec2, plan: &Plan, e: &mut Editor<F>
     let mut blass = p.clone();
     blass.multiply_opacity(0.45);
     crate::planbild::draw_layers(&blass, doc, book, o, scale, None, &[], None);
-    formen_malen(&p, &bild.formen, false, scale, map);
+    formen_malen(&p, bild.formen.to_vec(), scale, false, &map);
     // Befunde mit Lage, bei einer Vorschau schon die neuen.
     let befunde = match &bild.vorschau {
         Some(Ok(v)) => &v.2.befunde,

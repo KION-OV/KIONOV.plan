@@ -92,8 +92,8 @@ fn stand_fuer(doc: &Doc, book: &Book) -> Option<Stand> {
 pub(crate) fn drucken(d: &mut Drawing, doc: &Doc, book: &Book, ebene: usize, mm: f32, avoid: &mut Vec<Rect>, at: impl Fn(Pt) -> Pos2) {
     let Some(s) = stand_fuer(doc, book) else { return };
     let f = formen(&s, ebene);
-    formen_drucken(d, &f, mm, &at);
     avoid.extend(crate::werkbereich::flaechenrechtecke(&f).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))));
+    formen_drucken(d, f, mm, &at);
 }
 
 /// Dreiecke für die 3D-Ansicht. `single` zeigt nur eine Ebene.

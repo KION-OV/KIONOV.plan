@@ -35,12 +35,13 @@ pub(crate) fn dach(p: &mut Plan) {
         typ: TYPEN[0].key.into(),
         form: Form::Sattel,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten: vec![t, g, t, g], neigung: 0.75f64.atan().to_degrees() }],
+        teile: vec![Teil { ring, kanten: vec![t, g, t, g], neigung: 0.75f64.atan().to_degrees(), profil: None }],
         gauben: Vec::new(),
         ablaeufe: Vec::new(),
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     };
     p.dach_setzen(Aenderung::Neu(d)).expect("Satteldach");
 }

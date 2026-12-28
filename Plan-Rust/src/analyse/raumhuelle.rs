@@ -20,6 +20,9 @@ use crate::mengen::room_cut;
 use crate::teilgeschoss::schnittflaeche;
 use std::collections::BTreeMap;
 
+mod shedglas; // BIM-36
+pub(crate) use shedglas::Glas;
+
 const KLEIN: f64 = 1e-6;
 /// Bis zu dieser Neigung in Grad gilt ein Dach als flach, wie in
 /// `baukoerper::dach`.
@@ -37,6 +40,13 @@ pub(crate) enum Art {
     DeckeUnten,
     Dach,
     Boden,
+    // BIM-38
+    /// Verglastes Dach eines Wintergartens.
+    Glasdach,
+    /// Dreiecke zwischen Seitenwand und Glasdach.
+    Giebel,
+    /// Lichtband oder Glasdach in der Dachfläche.
+    Lichtband,
 }
 impl Art {
     pub fn name(self) -> &'static str {
@@ -49,6 +59,9 @@ impl Art {
             Self::DeckeUnten => "Decke nach unten",
             Self::Dach => "Dach oder oberste Decke",
             Self::Boden => "Boden",
+            Self::Glasdach => "Glasdach",
+            Self::Giebel => "Giebelverglasung",
+            Self::Lichtband => "Verglasung im Dach",
         }
     }
 }
@@ -66,6 +79,9 @@ pub(crate) enum Nach {
     Untergeschoss,
     /// Oberste Decke unter einem geneigten Dach, das nicht selbst die Hülle ist.
     Dachraum,
+    /// BIM-40: Haustrennwand vor dem beheizten Bereich eines Nachbarhauses.
+    /// Dessen Temperatur ist einzugeben, Außenluft liegt dort nicht an.
+    Nachbarhaus,
     /// Position in [`Raumhuelle::zonen`].
     Zone(usize),
 }
@@ -103,9 +119,14 @@ pub(crate) struct Teil {
     /// Prüfsumme der Geometrie.
     pub geometrie: String,
     pub aufbau: Option<Aufbau>,
+    /// BIM-36: Lage und Kennwerte einer Glasfläche im Sheddach.
+    pub glas: Option<Glas>,
 }
 impl Teil {
     pub fn name(&self) -> String {
+        if let Some(g) = &self.glas {
+            return g.name.clone();
+        }
         match self.key.split_once('-').map(|(_, n)| n.parse::<u32>()) {
             Some(Ok(n)) => format!("{} {n}", self.art.name()),
             _ => self.art.name().into(),
@@ -188,6 +209,7 @@ impl Raumhuelle {
                 })
                 .collect(),
         };
+        let nachbarn = crate::hausgruppe::fuge::warme_nachbarn(doc, book); // BIM-40
         let mut sammler: Vec<Sammler> = m.zones.iter().map(|_| Sammler::default()).collect();
         for f in &m.faces {
             let nach = f.to.map_or(Nach::Aussen, Nach::Zone);
@@ -198,7 +220,20 @@ impl Raumhuelle {
             } else {
                 Art::Innenwand
             };
-            let geo = kurzhash(&(f.a, f.b, f.gross, f.opaque));
+            // BIM-40: Der Teil vor einem beheizten Nachbarhaus steht für sich.
+            let z = m.zones[f.from].z;
+            let hoch = [z, z + f.gross / f.a.dist(f.b).max(KLEIN)];
+            let nachbar = if aussen && !nachbarn.is_empty() {
+                crate::hausgruppe::fuge::an_nachbar(&nachbarn, f.a, f.b, f.outward, f.thickness, hoch).min(f.opaque)
+            } else {
+                0.
+            };
+            let frei = f.opaque - nachbar;
+            let geo = if nachbar > KLEIN {
+                kurzhash(&(f.a, f.b, f.gross, f.opaque, nachbar))
+            } else {
+                kurzhash(&(f.a, f.b, f.gross, f.opaque))
+            };
             // Fenster und Türen eines Untergeschosses liegen an Außenluft.
             let unten = m.zones[f.from].floor < erdgeschoss || rand.buried.contains(&f.wall);
             let wandseite = if aussen && unten {
@@ -206,15 +241,21 @@ impl Raumhuelle {
             } else {
                 nach
             };
-            sammler[f.from].dazu(&key, art, wandseite, &f.token, f.opaque, geo, || {
-                aufbau(
-                    &m,
-                    book,
-                    &inv,
-                    &key,
-                    (!aussen).then_some((f.wall, f.thickness)),
-                )
-            });
+            for (seite, q) in [(Nach::Nachbarhaus, nachbar), (wandseite, frei)] {
+                // Eine Wand ganz vor dem Nachbarn hat keinen Teil außen.
+                if q <= KLEIN && (seite == Nach::Nachbarhaus || nachbar > KLEIN) {
+                    continue;
+                }
+                sammler[f.from].dazu(&key, art, seite, &f.token, q, geo.clone(), || {
+                    aufbau(
+                        &m,
+                        book,
+                        &inv,
+                        &key,
+                        (!aussen).then_some((f.wall, f.thickness)),
+                    )
+                });
+            }
             for o in &f.openings {
                 let glas = o.kind == crate::kern::Kind::Window;
                 let (key, art) = if glas {
@@ -228,6 +269,11 @@ impl Raumhuelle {
                 });
             }
         }
+        // BIM-38: Glasflächen im Dach mit ihrem Anteil an der Dachebene.
+        let lichter: Vec<_> = crate::dacheinbau::auswerten(book)
+            .into_iter()
+            .filter(|s| s.gueltig() && s.einbau.art.verglast())
+            .collect();
         let dachraum: Vec<bool> = (m.zones.iter())
             .map(|z| !unter_dachhuelle(z.floor) && geneigtes_dach(book, z))
             .collect();
@@ -244,14 +290,39 @@ impl Raumhuelle {
                 (None, false) if z.floor <= erdgeschoss => (Art::Boden, Nach::Erdreich),
                 (None, false) => (Art::Boden, Nach::Aussen),
             };
+            let mut flaeche = d.area;
+            if let Some(form) = m.vorbau.get(&d.from).filter(|_| d.top && d.to.is_none()) {
+                for (art, a) in [(Art::Glasdach, d.area - form.giebel), (Art::Giebel, form.giebel)] {
+                    let objekt = format!("{}/{}", art.name(), kurzhash(&key));
+                    sammler[d.from].dazu(&key, art, Nach::Aussen, &objekt, a, kurzhash(&a), || {
+                        aufbau(&m, book, &inv, &key, None).or_else(|| produktwert(form.produkt.as_ref()))
+                    });
+                }
+                continue;
+            }
+            if nach == Nach::Aussen && d.top {
+                for s in lichter.iter().filter(|s| s.ebene == Some(z.floor)) {
+                    let grund = crate::platte::flaeche(&s.umriss).max(KLEIN);
+                    let a = schnittflaeche(&z.contour, &s.umriss) * s.flaeche / grund;
+                    let a = a.min(flaeche);
+                    flaeche -= a;
+                    let key = format!("R-{}", s.einbau.id);
+                    let geo = kurzhash(&(&s.umriss, a));
+                    sammler[d.from].dazu(&key, Art::Lichtband, nach, &s.einbau.id, a, geo, || {
+                        aufbau(&m, book, &inv, &key, None).or_else(|| produktwert(s.einbau.produkt.as_ref()))
+                    });
+                }
+            }
             let objekt = format!("{}/{}", art.name(), kurzhash(&key));
-            let geo = kurzhash(&d.area);
-            sammler[d.from].dazu(&key, art, nach, &objekt, d.area, geo, || {
+            let geo = kurzhash(&flaeche);
+            sammler[d.from].dazu(&key, art, nach, &objekt, flaeche, geo, || {
                 aufbau(&m, book, &inv, &key, None)
             });
         }
+        let mut shedglas = shedglas::lesen(&m, book).into_iter(); // BIM-36
         for (z, s) in out.zonen.iter_mut().zip(sammler) {
             z.teile = s.teile();
+            shedglas::eintragen(z, shedglas.next());
         }
         out.luecken(&m, book);
         out.grenzen(&m, book);
@@ -437,6 +508,7 @@ impl Sammler {
                     flaeche: 0.,
                     geometrie: String::new(),
                     aufbau: aufbau(),
+                    glas: None,
                 };
                 (teil, vec![])
             });
@@ -452,6 +524,17 @@ impl Sammler {
             })
             .collect()
     }
+}
+
+/// BIM-38: U-Wert aus den belegten Produktdaten einer Verglasung.
+fn produktwert(p: Option<&crate::dacheinbau::Produkt>) -> Option<Aufbau> {
+    let p = p?;
+    Some(Aufbau::U {
+        wert: p.u_wert?,
+        kennung: kuerzen(&format!("{} {}", p.hersteller.trim(), p.bezeichnung.trim())),
+        version: kurzhash(p),
+        quelle: kuerzen(&p.beleg.text()),
+    })
 }
 
 /// Wärmeschutz eines Bauteils. `innenwand` nennt Wand und Dicke im Plan.

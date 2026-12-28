@@ -149,6 +149,11 @@ fn proposal(t: &Target, a: &Action) -> R<ResultWall> {
         }
         w.item.thick = s.total() as f64 / 1000.;
     }
+    // Ziegel an einer Innenwand mit anderem Kern wechselt den Baustoff.
+    let jetzt = w.spec.as_ref().unwrap_or(&t.spec);
+    if a.ziegel && jetzt.partition() && !jetzt.gemauerte_innenwand() {
+        w.spec.get_or_insert_with(|| t.spec.clone()).kern_wechseln(crate::detail::material::System::Masonry);
+    }
     if a.bis_uk_decke && a.hoehe_mm.is_some() {
         return Err("Absolute Wandhöhe und Deckenbezug schließen sich aus.".into());
     }
@@ -165,7 +170,7 @@ fn proposal(t: &Target, a: &Action) -> R<ResultWall> {
         if !spec.partition() || !door { return Err("Sturzbereich benötigt eine Innenwand mit Tür.".into()); }
         w.spec.get_or_insert_with(|| t.spec.clone()).set_door_lintel(door_id,Some(mm));
     } else if bearing && door && (a.tragend || a.tuer_mm.is_some() || a.innenwand)
-        && spec.partition() && spec.lintel_mm.is_none() && !a.tragabsicht_aufheben {
+        && spec.gemauerte_innenwand() && spec.lintel_mm.is_none() && !a.tragabsicht_aufheben {
         // Platzhalter am Türkopf, ausdrücklich keine statische Dimensionierung.
         w.spec.get_or_insert_with(|| t.spec.clone()).lintel_mm = Some([200,150]);
     }
@@ -173,12 +178,13 @@ fn proposal(t: &Target, a: &Action) -> R<ResultWall> {
     if let Some(s) = w.spec.as_ref() {
         s.dimensions((w.item.height * 1000.) as f32, None)?;
         change.push(format!(
-            "{:.0} → {:.0} mm · {:.0}/{:.0}/{:.0} Putz/Mauerwerk/Putz",
+            "{:.0} → {:.0} mm · {:.0}/{:.0}/{:.0} Putz/{}/Putz",
             t.base.thickness,
             s.total(),
             s.inside,
             s.core,
-            s.outside
+            s.outside,
+            s.core_name()
         ));
     }
     if a.spiegeln {
@@ -3635,6 +3641,22 @@ mod tests {
         let manual = p.doc.clone();
         assert!(p.undo_package().is_err());
         assert_eq!(p.doc, manual);
+    }
+    /// BIM-27: Eine Betoninnenwand bleibt Beton, bis Ziegel verlangt sind.
+    #[test]
+    fn betoninnenwand_wird_nur_auf_wunsch_gemauert() {
+        use crate::detail::material::System;
+        let (_, p) = scene();
+        let mut t = p.live.target.clone().unwrap();
+        t.spec.set_partition(true);
+        t.spec.assign_material(System::Reinforced);
+        let w = proposal(&t, &Action { innenwand: true, ..Default::default() }).unwrap();
+        assert!(w.spec.is_none());
+        let w = proposal(&t, &Action { kern_mm: Some(200), ..Default::default() }).unwrap();
+        assert!(w.summary.contains("Putz/Stahlbeton/Putz"), "{}", w.summary);
+        assert_eq!(w.spec.unwrap().material(), System::Reinforced);
+        let w = proposal(&t, &Action { innenwand: true, ziegel: true, ..Default::default() }).unwrap();
+        assert!(w.spec.unwrap().gemauerte_innenwand());
     }
     #[test]
     fn conflict() {

@@ -77,7 +77,7 @@ fn ort_text(doc: &Doc, book: &Book, a: &Ausbau) -> String {
 /// Fläche einer Schicht für Mengen. Wandbekleidung als Ansichtsfläche.
 pub(crate) fn schichtflaeche(l: &Lage, t: &geometrie::Teil) -> f64 {
     match l.art {
-        Art::Wand => t.ansicht,
+        Art::Wand | Art::Sockel => t.ansicht,
         _ => inhalt(&t.flaeche),
     }
 }
@@ -104,12 +104,43 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
                     koerper(&mut f, k, b.stoff.rgb(), dz);
                 }
             }
+            for (k, farbe) in linien3d(&l) {
+                koerper(&mut f, &k, farbe, dz);
+            }
         }
     }
 }
 
+/// BIM-41: Fugen des Rasters und Rand der Revisionsöffnungen als flache
+/// Streifen auf der sichtbaren Seite. Nur Anzeige, ohne Menge.
+fn linien3d(l: &Lage) -> Vec<(geometrie::Koerper, [u8; 3])> {
+    let Some(z) = l.teile.last().map(|t| if l.art == Art::Boden { t.oben } else { t.unten }) else { return vec![] };
+    let (unten, oben) = if l.art == Art::Boden { (z, z + 0.002) } else { (z - 0.002, z) };
+    let streifen = |a: Pt, b: Pt, breit: f64| {
+        let n = Pt::new(-(b.y - a.y), b.x - a.x) * (breit * 0.5 / a.dist(b).max(1e-9));
+        geometrie::Koerper { flaeche: geometrie::aus_kontur(&[a - n, b - n, b + n, a + n]), unten, oben }
+    };
+    let fugen = l.felder.iter().flat_map(|f| &f.fugen).map(|(a, b)| (streifen(*a, *b, 0.012), [176, 182, 186]));
+    let luken = l
+        .luken
+        .iter()
+        .flat_map(|k| (0..4).map(move |i| (k.ecken[i], k.ecken[(i + 1) % 4])))
+        .map(|(a, b)| (streifen(a, b, 0.03), [70, 95, 108]));
+    fugen.chain(luken).collect()
+}
+
+/// Umriss einer Raumhöhe als Text, etwa „lichte Höhe 2,600 m“.
+fn hoehentext(l: &Lage, lagen: &[(u32, R<Lage>)], punkt: Pt) -> String {
+    let h = geometrie::raumhoehe(lagen, l.hoehen, punkt);
+    let mut t = format!("lichte Höhe {} m", komma(h.frei(), 3));
+    if l.art == Art::Boden && h.versatz.abs() > 5e-4 {
+        t.push_str(&format!(" · OK FF {:+.0} mm", h.versatz * 1000.));
+    }
+    t
+}
+
 /// Prisma mit Deckel, Boden und Mantel.
-fn koerper(f: &mut impl FnMut([(Pt, f64); 3], [u8; 3]), k: &geometrie::Koerper, farbe: [u8; 3], dz: f64) {
+pub(crate) fn koerper(f: &mut impl FnMut([(Pt, f64); 3], [u8; 3]), k: &geometrie::Koerper, farbe: [u8; 3], dz: f64) {
     let (u, o) = (k.unten + dz, k.oben + dz);
     for tri in dreiecke(&k.flaeche) {
         f(tri.map(|p| (p, o)), farbe);
@@ -134,6 +165,11 @@ pub(crate) struct Zeile {
     /// Leer für Hohlräume.
     pub volumen: Option<f64>,
     pub hinweis: String,
+    /// BIM-41: Dauerhafte Kennung der Position, etwa „A-03/2“.
+    pub kennung: String,
+    /// Menge mit Einheit, an der eine Preisposition hängen kann.
+    pub menge: f64,
+    pub einheit: &'static str,
 }
 
 pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
@@ -156,13 +192,16 @@ pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
                         dicke: a.typ.dicke(),
                         volumen: None,
                         hinweis: e.clone(),
+                        kennung: a.name(),
+                        menge: 0.,
+                        einheit: "m²",
                     });
                     continue;
                 }
             };
             let hinweis = match (l.art, &a.ort) {
                 (Art::Wand, _) => {
-                    let mut t = format!("Abwicklung {} m · Höhe {} m", komma(l.laenge, 2), komma(l.hoehen.decke - l.hoehen.rohdecke, 2));
+                    let mut t = format!("Abwicklung {} m · Höhe {} m", komma(l.laenge, 2), komma(l.teile.first().map_or(0., |t| t.oben - t.unten), 2));
                     if l.fenster > 0. {
                         t.push_str(&format!(" · Fenster −{} m²", komma(l.fenster, 2)));
                     }
@@ -171,15 +210,15 @@ pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
                     }
                     t
                 }
-                (_, Ort::Raum { punkt }) => {
-                    let h = geometrie::raumhoehe(&lagen, l.hoehen, *punkt);
-                    let mut t = format!("lichte Höhe {} m", komma(h.frei(), 3));
-                    if l.art == Art::Boden && h.versatz.abs() > 5e-4 {
-                        t.push_str(&format!(" · OK FF {:+.0} mm", h.versatz * 1000.));
-                    }
-                    t
-                }
-                _ => String::new(),
+                (Art::Sockel, _) => format!(
+                    "Umfang {} m · Öffnungen −{} m · Höhe {} mm",
+                    komma(l.umfang, 2),
+                    komma(l.umfang - l.laenge, 2),
+                    komma(l.teile.first().map_or(0., |t| t.oben - t.unten) * 1000., 0)
+                ),
+                (_, Ort::Raum { punkt }) if l.hinweis.is_empty() => hoehentext(l, &lagen, *punkt),
+                (_, Ort::Raum { punkt }) => format!("{} · {}", hoehentext(l, &lagen, *punkt), l.hinweis),
+                _ => l.hinweis.clone(),
             };
             let n = l.teile.len();
             for t in &l.teile {
@@ -193,6 +232,42 @@ pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
                     dicke: t.dicke,
                     volumen: (!t.stoff.hohl()).then_some(fl * t.dicke),
                     hinweis: hinweis.clone(),
+                    kennung: format!("{}/{}", a.name(), t.schicht + 1),
+                    menge: if l.art == Art::Sockel { l.laenge } else { fl },
+                    einheit: if l.art == Art::Sockel { "m" } else { "m²" },
+                });
+            }
+            // BIM-41: Felder und Revisionsöffnungen zählen als Stück.
+            let deckschicht = l.teile.iter().rev().find(|t| !t.stoff.hohl());
+            let mm = |v: [f64; 2]| format!("{} × {} mm", komma(v[0] * 1000., 0), komma(v[1] * 1000., 0));
+            if let (Some(f), Some(t)) = (&l.felder, deckschicht) {
+                out.push(Zeile {
+                    ebene: ix,
+                    bauteil: bauteil.clone(),
+                    schicht: format!("Felder {}", mm(f.mass)),
+                    stoff: t.stoff,
+                    flaeche: inhalt(&l.umriss),
+                    dicke: t.dicke,
+                    volumen: None,
+                    hinweis: format!("{} ganze Felder · {} Randfelder", f.ganz, f.rand),
+                    kennung: format!("{}/F", a.name()),
+                    menge: (f.ganz + f.rand) as f64,
+                    einheit: "Stück",
+                });
+            }
+            if let (false, Some(t)) = (l.luken.is_empty(), deckschicht) {
+                out.push(Zeile {
+                    ebene: ix,
+                    bauteil: bauteil.clone(),
+                    schicht: "Revisionsöffnungen".into(),
+                    stoff: t.stoff,
+                    flaeche: l.luken.iter().map(|k| k.mass[0] * k.mass[1]).sum(),
+                    dicke: t.dicke,
+                    volumen: None,
+                    hinweis: l.luken.iter().map(|k| mm(k.mass)).collect::<Vec<_>>().join(" · "),
+                    kennung: format!("{}/R", a.name()),
+                    menge: l.luken.len() as f64,
+                    einheit: "Stück",
                 });
             }
             // Laibungen je Material in einer Zeile.
@@ -213,6 +288,9 @@ pub(crate) fn mengenzeilen(doc: &Doc, book: &Book) -> Vec<Zeile> {
                     dicke: b.dicke,
                     volumen: Some(flaeche * b.dicke),
                     hinweis: text,
+                    kennung: format!("{}/L", a.name()),
+                    menge: flaeche,
+                    einheit: "m²",
                 });
             }
         }
@@ -228,6 +306,7 @@ pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &crate::ausgabe::Meta) -> Optio
         let s = format!("{v:.n$}");
         if m.lang == 2 { s } else { s.replace('.', ",") }
     };
+    let einheit = |e: &'static str| if e == "Stück" { m.t("Stück", "pz.", "pcs", "pce") } else { e };
     let rows = mengenzeilen(doc, book)
         .into_iter()
         .map(|z| {
@@ -239,7 +318,7 @@ pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &crate::ausgabe::Meta) -> Optio
                 zahl(z.dicke * 1000., 1),
                 z.volumen.map_or("–".into(), |v| zahl(v, 3)),
                 z.hinweis,
-                String::new(),
+                format!("{} {}", zahl(z.menge, if z.einheit == "Stück" { 0 } else { 2 }), einheit(z.einheit)),
             ]
         })
         .collect();
@@ -254,11 +333,11 @@ pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &crate::ausgabe::Meta) -> Optio
             s("Dicke mm", "Spessore mm", "Thickness mm", "Épaisseur mm"),
             s("Volumen m³", "Volume m³", "Volume m³", "Volume m³"),
             s("Kennwert", "Valore", "Value", "Valeur"),
-            String::new(),
+            s("Menge", "Quantità", "Quantity", "Quantité"),
         ],
         rows,
         info: s(
-            "Fußbodenaufbau auf der Rohdecke bis zur Wandinnenseite bzw. Bekleidung. Wandbekleidung als Abwicklung ohne Türbreiten × Höhe von OK Rohdecke bis UK Rohdecke, abzüglich Fenster. Hohlräume ohne Volumen.",
+            "Fußbodenaufbau auf der Rohdecke bis zur Wandinnenseite bzw. Bekleidung. Wandbekleidung als Abwicklung ohne Türbreiten × Höhe von OK Rohdecke bis UK Rohdecke, abzüglich Fenster. Hohlräume ohne Volumen. Sockelleisten ohne Öffnungsbreiten. Eine Bekleidung mit eigener Höhe beginnt auf dem fertigen Fußboden.",
             "Sottofondo sul solaio grezzo fino al filo interno della parete o del rivestimento. Rivestimento a parete come sviluppo senza porte × altezza tra i solai grezzi, meno le finestre. Intercapedini senza volume.",
             "Floor build-up on the structural slab up to the inner wall face or lining. Wall lining as developed length without doors × height between structural slabs, less windows. Cavities without volume.",
             "Complexe de sol sur dalle brute jusqu'au nu intérieur du mur ou du doublage. Doublage en développé sans portes × hauteur entre dalles brutes, moins les fenêtres. Vides sans volume.",
@@ -310,6 +389,18 @@ pub(crate) fn grundriss(
             Ok(l) => {
                 let an = gewaehlt_in(&l.umriss);
                 let rand = if an { TEAL } else { SUB };
+                let hoehe: f64 = l.teile.iter().map(|t| t.dicke).sum();
+                // BIM-41: Fugen des Rasters, Revisionsöffnungen mit Diagonalen.
+                for (x, y) in l.felder.iter().flat_map(|f| &f.fugen) {
+                    p.line_segment([map(*x), map(*y)], Stroke::new(0.5_f32, SUB.gamma_multiply(0.55)));
+                }
+                for k in &l.luken {
+                    let e = k.ecken.map(&map);
+                    let s = Stroke::new(1.3_f32, if k.passt { rand } else { RED });
+                    for (i, j) in [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)] {
+                        p.line_segment([e[i], e[j]], s);
+                    }
+                }
                 match l.art {
                     Art::Wand => {
                         // Schnitthöhe 1 m über FFB: Fenster unterbrechen das Band.
@@ -329,6 +420,12 @@ pub(crate) fn grundriss(
                             p.line_segment([map(x), map(y)], Stroke::new(if an { 1.4_f32 } else { 0.8 }, rand));
                         }
                     }
+                    Art::Sockel => {
+                        fuellen(&l.umriss, farbe(l.teile.last().map_or([200; 3], |t| t.stoff.rgb()), 0.95));
+                        for (x, y) in raender(&l.umriss) {
+                            p.line_segment([map(x), map(y)], Stroke::new(if an { 1.2_f32 } else { 0.6 }, rand));
+                        }
+                    }
                     Art::Boden => {
                         let belag = l.teile.last().map_or([200, 200, 200], |t| t.stoff.rgb());
                         fuellen(&l.umriss, farbe(belag, 0.22));
@@ -336,7 +433,7 @@ pub(crate) fn grundriss(
                             p.text(
                                 map(c) + eframe::egui::vec2(0., 26.),
                                 Align2::CENTER_CENTER,
-                                format!("{} · {:.0} mm", a.typ.id, a.typ.dicke() * 1000.),
+                                format!("{} · {:.0} mm", a.typ.id, hoehe * 1000.),
                                 FontId::proportional(10.5),
                                 if an { TEAL } else { INK.gamma_multiply(0.75) },
                             );
@@ -350,7 +447,7 @@ pub(crate) fn grundriss(
                             p.text(
                                 map(c) + eframe::egui::vec2(0., 40.),
                                 Align2::CENTER_CENTER,
-                                format!("{} · UK −{:.0} mm", a.typ.id, a.typ.dicke() * 1000.),
+                                format!("{} · UK −{:.0} mm", a.typ.id, hoehe * 1000.),
                                 FontId::proportional(10.5),
                                 if an { TEAL } else { SUB },
                             );

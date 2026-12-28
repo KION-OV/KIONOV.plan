@@ -1,13 +1,25 @@
 //! Stufenweiser Aushub über einer stückweise linearen Oberfläche.
 //! Die Sohle besteht aus Dreiecken. Jede Kante liefert einen geneigten
 //! Streifen. Bei einspringenden Ecken zählt jeweils die tiefere Fläche.
+//!
+//! LAND-07 · Verbaute Kanten stehen senkrecht. Nach dem Aushub einer Phase
+//! folgt ihre Hinterfüllung. Jede Kachel kennt dafür neben der Oberfläche den
+//! gewachsenen Boden darunter und das Endgelände darüber.
 use super::*;
+use baugrube::Art;
+mod stufen;
+use stufen::{merken, Linie};
 
 pub(super) struct Step {
     pub phase: u8,
     pub mesh: Vec<Facet>,
     pub volume: f64,
-    // Die beiden Höhen liegen paarweise auf denselben XY-Koordinaten.
+    /// Davon wieder ausgehobene Hinterfüllung.
+    pub rueck: f64,
+    /// Hinterfüllung in dieser Phase, nach dem Aushub.
+    pub fuellung: f64,
+    // Gewachsener Boden. Die beiden Höhen liegen paarweise auf denselben
+    // XY-Koordinaten.
     pub pieces: Vec<([V; 3], [V; 3])>,
 }
 
@@ -17,20 +29,26 @@ pub(super) struct Cut {
     pub floor: f64,
     pub extent: f64,
     pub volumes: Vec<f64>,
+    /// Je Grube die Verbaufläche gegen das Endgelände und die Hinterfüllung.
+    pub verbau: Vec<f64>,
+    pub gefuellt: Vec<f64>,
     pub steps: Vec<Step>,
 }
 
 const LIMIT: usize = 100_000;
 const BUSY: &str = "Grubenschnitt zu aufwendig. Konturen oder Bauphasen vereinfachen.";
+const UNTER: &str = "Der Aushub greift unter ein bereits errichtetes Bauwerk. Sohle oder Bauphase ändern, eine Unterfangung gehört ins Tragwerk.";
 type Tri = [V; 3];
+/// X, Y, Oberfläche, gewachsener Boden, Endgelände
+type W = [f64; 5];
 
-fn area([a, b, c]: Tri) -> f64 {
+fn area<const N: usize>([a, b, c]: [[f64; N]; 3]) -> f64 {
     ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])).abs() / 2.
 }
 fn cross(a: Pt, b: Pt) -> f64 {
     a.x * b.y - a.y * b.x
 }
-fn xy(p: V) -> Pt {
+fn xy<const N: usize>(p: [f64; N]) -> Pt {
     Pt::new(p[0], p[1])
 }
 
@@ -39,15 +57,20 @@ enum SurfaceType {
     Ground,
     Floor,
     Slope(usize),
+    Fill,
 }
 #[derive(Clone, Copy)]
 struct Tile {
-    v: Tri,
+    v: [W; 3],
     face: SurfaceType,
+    /// Hier steht seit der Hinterfüllung ein Bauwerk.
+    haus: bool,
 }
 impl Tile {
     fn facet(self) -> Facet {
         let rgb = match self.face {
+            _ if self.haus => [214, 211, 203],
+            SurfaceType::Fill => [201, 189, 150],
             SurfaceType::Ground => [161, 193, 157],
             SurfaceType::Floor => [226, 192, 145],
             SurfaceType::Slope(i) => [
@@ -57,10 +80,13 @@ impl Tile {
                 [211, 161, 110],
             ][i % 4],
         };
-        Facet { v: self.v, rgb }
+        Facet {
+            v: self.v.map(|p| [p[0], p[1], p[2]]),
+            rgb,
+        }
     }
 }
-fn triangles(poly: &[V]) -> impl Iterator<Item = Tri> + '_ {
+fn triangles(poly: &[W]) -> impl Iterator<Item = [W; 3]> + '_ {
     poly.windows(3)
         .map(|w| [poly[0], w[1], w[2]])
         .filter(|&t| area(t) > 1e-10)
@@ -80,7 +106,7 @@ enum Patch {
     },
 }
 impl Patch {
-    fn margins(&self, p: V, low: f64, run: f64) -> [f64; 4] {
+    fn margins(&self, p: W, low: f64, run: f64) -> [f64; 4] {
         match *self {
             Self::Floor([a, b, c]) => {
                 let q = xy(p);
@@ -120,7 +146,7 @@ impl Patch {
 }
 
 // Die beiden Hälften teilen sich ihre Schnittpunkte exakt.
-fn split(poly: &[V], distance: impl Fn(V) -> f64) -> (Vec<V>, Vec<V>) {
+fn split(poly: &[W], distance: impl Fn(W) -> f64) -> (Vec<W>, Vec<W>) {
     let mut positive = Vec::new();
     let mut negative = Vec::new();
     for (&a, &b) in poly.iter().zip(poly.iter().cycle().skip(1)) {
@@ -139,9 +165,50 @@ fn split(poly: &[V], distance: impl Fn(V) -> f64) -> (Vec<V>, Vec<V>) {
     }
     (positive, negative)
 }
+// Liegt alles auf einer Seite, bleibt das Polygon ganz. Auch bei Abstand null
+// zählt jede Fläche nur einmal.
+fn halbieren(poly: Vec<W>, distance: impl Fn(W) -> f64) -> (Vec<W>, Vec<W>) {
+    if poly.iter().all(|&p| distance(p) >= -1e-9) {
+        (poly, vec![])
+    } else if poly.iter().all(|&p| distance(p) <= 1e-9) {
+        (vec![], poly)
+    } else {
+        split(&poly, distance)
+    }
+}
+// Teil der Kachel mit durchweg positiven Abständen. Der Rest geht
+// unverändert weiter. Ein reiner Kontakt zerteilt das Netz nicht.
+fn innen(tile: &Tile, margins: impl Fn(W) -> [f64; 4], next: &mut Vec<Tile>) -> Option<Vec<W>> {
+    let at = tile.v.map(&margins);
+    if (0..4).any(|k| at.iter().all(|d| d[k] <= 1e-10)) {
+        next.push(*tile);
+        return None;
+    }
+    let mark = next.len();
+    let mut inside = tile.v.to_vec();
+    for k in 0..4 {
+        if at.iter().all(|d| d[k] >= 0.) {
+            continue;
+        }
+        let (kept, rest) = split(&inside, |p| margins(p)[k]);
+        next.extend(triangles(&rest).map(|v| Tile { v, ..*tile }));
+        inside = kept;
+        if inside.len() < 3 {
+            break;
+        }
+    }
+    if triangles(&inside).next().is_none() {
+        next.truncate(mark);
+        next.push(*tile);
+        return None;
+    }
+    Some(inside)
+}
 
 struct Cutter {
     patches: Vec<Patch>,
+    /// Senkrechte Flanken
+    linien: Vec<Linie>,
     low: f64,
     run: f64,
     floor: f64,
@@ -172,12 +239,15 @@ impl Pit {
         if floor < 1e-5 || !terrain::enclosed(&ring, &t.plot()) {
             return Err("Die Sohle ist zu klein oder liegt außerhalb des Grundstücks.".into());
         }
+        self.bau_pruefen(&ring, low)?;
+        let mut art = (0..n).map(|k| self.senkrecht(k)).collect::<Vec<_>>();
         let signed = ring
             .windows(2)
             .map(|e| cross(e[0] - ring[0], e[1] - ring[0]))
             .sum::<f64>();
         if signed < 0. {
-            ring.reverse()
+            ring.reverse();
+            art = (0..n).map(|k| art[(2 * n - 2 - k) % n]).collect();
         }
         let mut patches = platte::dreiecke(&ring)
             .into_iter()
@@ -209,9 +279,35 @@ impl Pit {
                 (1. - c) / s
             }
         };
+        // Neben einer senkrechten Kante endet die Böschung rechtwinklig oder
+        // in der Verlängerung dieser Kante.
+        let ende = |ecke: usize, nachbar: usize| {
+            if art[nachbar].is_none() {
+                return miter(ecke);
+            }
+            let (u, v) = (dirs[(ecke + n - 1) % n], dirs[ecke]);
+            let (s, c) = (cross(u, v), u.x * v.x + u.y * v.y);
+            if s <= 1e-9 {
+                0.
+            } else {
+                (-c / s).max(0.)
+            }
+        };
+        let mut linien = Vec::new();
         for i in 0..n {
             let j = (i + 1) % n;
-            let (left, right) = (miter(i), miter(j));
+            let vor = (i + n - 1) % n;
+            if let Some(a) = art[i] {
+                merken(&mut linien, Linie::neu(ring[i], dirs[i], a));
+                continue;
+            }
+            for (ecke, nachbar) in [(i, vor), (j, j)] {
+                if let Some(a) = art[nachbar] {
+                    let quer = Pt::new(dirs[i].y, -dirs[i].x);
+                    merken(&mut linien, Linie::neu(ring[ecke], quer, a));
+                }
+            }
+            let (left, right) = (ende(i, vor), ende(j, j));
             if left > 1e5 || right > 1e5 {
                 return Err("Die Ecke der Baugrube ist zu spitz.".into());
             }
@@ -226,6 +322,7 @@ impl Pit {
         }
         Ok(Cutter {
             patches,
+            linien,
             low,
             run: self.run,
             floor,
@@ -237,6 +334,7 @@ struct ResultMesh {
     tiles: Vec<Tile>,
     pieces: Vec<(Tri, Tri)>,
     volume: f64,
+    rueck: f64,
 }
 
 impl Cutter {
@@ -244,39 +342,22 @@ impl Cutter {
         let mut tiles = mesh.to_vec();
         let mut pieces = Vec::new();
         let mut volume = 0.;
+        let mut rueck = 0.;
         let expected = t.net_area();
         let holes = t.hole_rings();
         for patch in &self.patches {
             *budget = budget.checked_sub(tiles.len()).ok_or(BUSY)?;
             let mut next = Vec::with_capacity(tiles.len());
-            let margins = |p| patch.margins(p, self.low, self.run);
+            let margins = |p: W| patch.margins(p, self.low, self.run);
             for tile in tiles {
                 if next.len() > LIMIT || pieces.len() > LIMIT {
                     return Err(BUSY.into());
                 }
-                let at = tile.v.map(margins);
-                if (0..4).any(|k| at.iter().all(|d| d[k] <= 1e-10)) {
-                    next.push(tile);
+                let Some(inside) = innen(&tile, margins, &mut next) else {
                     continue;
-                }
-                let mark = next.len();
-                let mut inside = tile.v.to_vec();
-                for k in 0..4 {
-                    if at.iter().all(|d| d[k] >= 0.) {
-                        continue;
-                    }
-                    let (kept, rest) = split(&inside, |p| margins(p)[k]);
-                    next.extend(triangles(&rest).map(|v| Tile { v, face: tile.face }));
-                    inside = kept;
-                    if inside.len() < 3 {
-                        break;
-                    }
-                }
-                // Ein reiner Kontakt zerteilt das Netz nicht.
-                if triangles(&inside).next().is_none() {
-                    next.truncate(mark);
-                    next.push(tile);
-                    continue;
+                };
+                if tile.haus {
+                    return Err(UNTER.into());
                 }
                 if inside.iter().any(|&p| boundary(t, xy(p))) {
                     return Err("Baugrube schneidet die Grundstücksgrenze. Sohle verschieben oder Flanken ändern.".into());
@@ -287,16 +368,44 @@ impl Cutter {
                 {
                     return Err("Baugrube schneidet eine Aussparung im Gelände. Abstand halten oder die Aussparung entfernen.".into());
                 }
-                for top in triangles(&inside) {
-                    let depth = top.map(|p| margins(p)[3].max(0.));
-                    let bottom =
-                        std::array::from_fn(|i| [top[i][0], top[i][1], top[i][2] - depth[i]]);
-                    volume += area(top) * depth.iter().sum::<f64>() / 3.;
-                    pieces.push((top, bottom));
-                    next.push(Tile {
-                        v: bottom,
-                        face: patch.face(),
-                    });
+                let unten = |p: W| p[2] - margins(p)[3].max(0.);
+                // Über gewachsenem Boden kann Hinterfüllung einer früheren
+                // Phase liegen. Sie zählt getrennt.
+                let (boden, nur) = if inside.iter().all(|p| p[2] - p[3] <= 1e-9) {
+                    (inside, vec![])
+                } else {
+                    halbieren(inside, |p| p[3] - unten(p))
+                };
+                for (teil, gewachsen) in [(boden, true), (nur, false)] {
+                    for top in triangles(&teil) {
+                        let tief = top.map(unten);
+                        let oben: [f64; 3] = std::array::from_fn(|i| {
+                            if gewachsen {
+                                top[i][2].min(top[i][3]).max(tief[i])
+                            } else {
+                                tief[i]
+                            }
+                        });
+                        let menge = |hoch: [f64; 3]| area(top) * hoch.iter().sum::<f64>() / 3.;
+                        let alt = menge(std::array::from_fn(|i| top[i][2] - oben[i]));
+                        volume += menge(std::array::from_fn(|i| oben[i] - tief[i])) + alt;
+                        rueck += alt;
+                        if gewachsen {
+                            pieces.push((
+                                std::array::from_fn(|i| [top[i][0], top[i][1], oben[i]]),
+                                std::array::from_fn(|i| [top[i][0], top[i][1], tief[i]]),
+                            ));
+                        }
+                        next.push(Tile {
+                            v: std::array::from_fn(|i| {
+                                let [x, y, _, grund, ziel] = top[i];
+                                let grund = if gewachsen { tief[i] } else { grund };
+                                [x, y, tief[i], grund, ziel]
+                            }),
+                            face: patch.face(),
+                            haus: false,
+                        });
+                    }
                 }
             }
             tiles = next;
@@ -309,7 +418,89 @@ impl Cutter {
             tiles,
             pieces,
             volume,
+            rueck,
         })
+    }
+    /// Verfüllt den Aushubbereich bis zum Endgelände oder bis zu einer Höhe.
+    /// Der Grundriss des Bauwerks bleibt frei.
+    fn fuellen(
+        &self,
+        haus: &[[Pt; 3]],
+        hoehe: Option<f64>,
+        mesh: &[Tile],
+        budget: &mut usize,
+    ) -> R<(Vec<Tile>, f64)> {
+        let mut tiles = mesh.to_vec();
+        for &[a, b, c] in haus {
+            *budget = budget.checked_sub(tiles.len()).ok_or(BUSY)?;
+            let mut next = Vec::with_capacity(tiles.len());
+            let rand = |p: W| {
+                let q = xy(p);
+                [
+                    cross(b - a, q - a),
+                    cross(c - b, q - b),
+                    cross(a - c, q - c),
+                    1.,
+                ]
+            };
+            for tile in tiles {
+                if tile.haus {
+                    next.push(tile);
+                } else if let Some(poly) = innen(&tile, rand, &mut next) {
+                    next.extend(triangles(&poly).map(|v| Tile {
+                        v,
+                        haus: true,
+                        ..tile
+                    }));
+                }
+            }
+            tiles = next;
+        }
+        let mut volumen = 0.;
+        for patch in &self.patches {
+            *budget = budget.checked_sub(tiles.len()).ok_or(BUSY)?;
+            let mut next = Vec::with_capacity(tiles.len());
+            let bereich = |p: W| {
+                let oben = [p[0], p[1], p[4], p[4], p[4]];
+                patch.margins(oben, self.low, self.run)
+            };
+            for tile in tiles {
+                if next.len() > LIMIT {
+                    return Err(BUSY.into());
+                }
+                if tile.haus {
+                    next.push(tile);
+                    continue;
+                }
+                let Some(poly) = innen(&tile, bereich, &mut next) else {
+                    continue;
+                };
+                let (frei, gekappt) = match hoehe {
+                    Some(h) => halbieren(poly, |p| h - p[4]),
+                    None => (poly, vec![]),
+                };
+                for (teil, grenze) in [(frei, None), (gekappt, hoehe)] {
+                    let ziel = |p: W| grenze.unwrap_or(p[4]);
+                    let (heben, bleibt) = halbieren(teil, |p| ziel(p) - p[2]);
+                    next.extend(triangles(&bleibt).map(|v| Tile { v, ..tile }));
+                    for v in triangles(&heben) {
+                        let hub = v.map(|p| (ziel(p) - p[2]).max(0.));
+                        if hub.iter().all(|h| *h <= 1e-9) {
+                            next.push(Tile { v, ..tile });
+                            continue;
+                        }
+                        volumen += area(v) * hub.iter().sum::<f64>() / 3.;
+                        next.push(Tile {
+                            v: v.map(|p| [p[0], p[1], ziel(p).max(p[2]), p[3], p[4]]),
+                            face: SurfaceType::Fill,
+                            haus: false,
+                        });
+                    }
+                }
+            }
+            tiles = next;
+        }
+        Ok((tiles, volumen))
     }
 }
 fn measure(tiles: &[Tile], test: impl Fn(SurfaceType) -> bool) -> f64 {
@@ -327,28 +518,38 @@ pub(super) fn group(pits: &[Pit], t: &Terrain, tin: &[[usize; 3]], datum: f64) -
     if pits.len() > 16 {
         return Err("Höchstens 16 Baugruben je Studie.".into());
     }
-    let mut order = std::collections::BTreeMap::<u8, Vec<usize>>::new();
+    // Je Phase zuerst der Aushub, danach die Hinterfüllung.
+    let mut order = BTreeMap::<u8, [Vec<usize>; 2]>::new();
     for (i, pit) in pits.iter().enumerate() {
-        order.entry(pit.phase).or_default().push(i)
+        order.entry(pit.phase).or_default()[0].push(i);
+        if let Some(f) = pit.fuellung() {
+            order.entry(f.phase).or_default()[1].push(i);
+        }
     }
     let original = tin
         .iter()
         .map(|&tri| Tile {
-            v: t.xyz(tri),
+            v: t.xyz(tri).map(|[x, y, z]| [x, y, z, z, z]),
             face: SurfaceType::Ground,
+            haus: false,
         })
         .collect::<Vec<_>>();
     let mut tiles = original.clone();
     let mut steps = Vec::new();
     let mut volumes = vec![0.; pits.len()];
+    let mut verbau = vec![0.; pits.len()];
+    let mut gefuellt = vec![0.; pits.len()];
+    let mut linien = Vec::new();
     let mut budget = 2_000_000;
     let mut retained = 0;
-    for (phase, indices) in order {
+    for (phase, [indices, fuellen]) in order {
         let start = tiles.clone();
         let mut step = Step {
             phase,
             mesh: vec![],
             volume: 0.,
+            rueck: 0.,
+            fuellung: 0.,
             pieces: vec![],
         };
         for (j, i) in indices.into_iter().enumerate() {
@@ -362,6 +563,12 @@ pub(super) fn group(pits: &[Pit], t: &Terrain, tin: &[[usize; 3]], datum: f64) -
                     "Die Sohle liegt teilweise über dem Gelände. Tiefe oder Lage korrigieren."
                         .into(),
                 ));
+            }
+            for l in &cutter.linien {
+                if l.verbau {
+                    verbau[i] += l.stufen(&check.tiles).0;
+                }
+                merken(&mut linien, *l);
             }
             let change = if j == 0 && steps.is_empty() {
                 check
@@ -381,6 +588,7 @@ pub(super) fn group(pits: &[Pit], t: &Terrain, tin: &[[usize; 3]], datum: f64) -
             };
             volumes[i] = change.volume;
             step.volume += change.volume;
+            step.rueck += change.rueck;
             retained += change.pieces.len();
             if retained > 2 * LIMIT {
                 return Err(BUSY.into());
@@ -388,19 +596,45 @@ pub(super) fn group(pits: &[Pit], t: &Terrain, tin: &[[usize; 3]], datum: f64) -
             step.pieces.extend(change.pieces);
             tiles = change.tiles;
         }
+        for i in fuellen {
+            let label = |e: String| format!("Grube {} · Hinterfüllung · {e}", i + 1);
+            let cutter = pits[i].cutter(t, datum).map_err(label)?;
+            let haus = pits[i].bauwerk();
+            let dreiecke = if haus.is_empty() {
+                vec![]
+            } else {
+                platte::dreiecke(haus)
+            };
+            let hoehe = pits[i].fuellung().and_then(|f| f.bis);
+            let (neu, menge) = cutter
+                .fuellen(&dreiecke, hoehe, &tiles, &mut budget)
+                .map_err(label)?;
+            for (&a, &b) in haus.iter().zip(haus.iter().cycle().skip(1)) {
+                let dir = (b - a) * (1. / a.dist(b));
+                merken(&mut linien, Linie::neu(a, dir, Art::Bauwerk));
+            }
+            gefuellt[i] = menge;
+            step.fuellung += menge;
+            tiles = neu;
+        }
         retained += tiles.len();
         if retained > 2 * LIMIT {
             return Err(BUSY.into());
         }
         step.mesh = tiles.iter().map(|x| x.facet()).collect();
+        for l in &linien {
+            step.mesh.extend(l.stufen(&tiles).1);
+        }
         steps.push(step);
     }
     Ok(Some(Cut {
-        mesh: tiles.iter().map(|x| x.facet()).collect(),
+        mesh: steps.last().map(|s| s.mesh.clone()).unwrap_or_default(),
         volume: volumes.iter().sum(),
         floor: measure(&tiles, |k| k == SurfaceType::Floor),
         extent: measure(&tiles, |k| k != SurfaceType::Ground),
         volumes,
+        verbau,
+        gefuellt,
         steps,
     }))
 }

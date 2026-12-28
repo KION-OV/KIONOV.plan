@@ -2,7 +2,7 @@
 //! übergeben dieselbe Änderung. Die Prüfung läuft gegen das ganze Modell, die
 //! Übernahme ist ein Schritt der Projektgeschichte und lässt sich mit Strg+Z
 //! zurücknehmen.
-use super::flaechen::{self, innen, laengen, linien, Flaeche};
+use super::flaechen::{self, innen, linien, Flaeche};
 use super::umriss;
 use super::*;
 use crate::app::Plan;
@@ -27,6 +27,10 @@ pub(crate) enum Aenderung {
     /// Das Dach führt die Außenwände bis an seine Unterseite.
     Waende { dach: String, an: bool },
     Attika { dach: String, attika: Option<Attika> },
+    /// Fußpfette an allen Traufen. `None` nimmt sie weg.
+    Fusspfette { dach: String, pfette: Option<Fusspfette> },
+    /// Traufbrett an allen Traufen. `None` nimmt es weg.
+    Traufbrett { dach: String, brett: Option<Traufbrett> },
     /// Fenster oder Öffnung im Giebel einer geführten Außenwand.
     Giebel { dach: String, oeffnung: giebel::Giebeloeffnung },
     GiebelEntfernen { dach: String, id: String },
@@ -38,6 +42,12 @@ pub(crate) enum Aenderung {
     /// Ablauf kommt zur Rinne, vor der er liegt.
     Fallrohr { dach: String, ablauf: Ablauf, masse: Rohrmass },
     FallrohrEntfernen { dach: String, id: String },
+    /// BIM-36: eigene Maße der Dachform. Nicht genannte bleiben.
+    Formmasse { dach: String, masse: Formmasse },
+    /// BIM-36: größter Achsabstand der Sparren, `None` nimmt die Lage weg.
+    Sparren { dach: String, abstand: Option<f64> },
+    /// BIM-36: Angaben zur Shedverglasung, `None` nimmt sie weg.
+    Shedglas { dach: String, angaben: Option<shedglas::Angaben> },
     Loeschen { dach: String },
 }
 
@@ -56,6 +66,8 @@ pub(crate) struct Vorgabe {
     pub traufe: f64,
     pub ueberstand: f64,
     pub typ: String,
+    /// BIM-36: eigene Maße der Dachform, sonst gelten Vorschläge.
+    pub masse: Formmasse,
 }
 impl Default for Vorgabe {
     fn default() -> Self {
@@ -65,17 +77,33 @@ impl Default for Vorgabe {
             traufe: 3.,
             ueberstand: 0.5,
             typ: TYPEN[0].key.into(),
+            masse: Formmasse::default(),
         }
     }
+}
+
+/// Fußpfette und Traufbrett gehören zu Sparren an einer freien Traufe.
+fn traufholz_moeglich(d: &Dach) -> R<()> {
+    if d.attika.is_some() {
+        return Err("Hinter einer Attika gibt es keine freie Traufe. Die Attika zuerst entfernen.".into());
+    }
+    if rand::traufe::sparren(d.dachtyp()).is_none() {
+        return Err(format!("Der Dachtyp „{}“ hat keine Sparren.", d.dachtyp().name));
+    }
+    Ok(())
 }
 
 /// Bis zu diesem Abstand gilt ein Dach als aufliegend.
 const AUFLIEGEND: f64 = 0.005;
 
 impl Vorgabe {
-    /// Neigung, die das neue Dach bekommt. Ein Flachdach hat immer 2 %.
+    /// Neigung, die das neue Dach an der Traufe bekommt. Ein Flachdach hat
+    /// immer 2 %.
     pub(crate) fn anfangsneigung(&self) -> f64 {
-        if self.form == Form::Flach { FLACH } else { self.neigung }
+        match self.form {
+            Form::Flach => FLACH,
+            _ => self.neigung,
+        }
     }
 }
 
@@ -89,7 +117,7 @@ fn finden<'a>(b: &'a mut Book, id: &str) -> R<&'a mut Dach> {
 impl Dach {
     /// Neues Dach über einem Umriss in der Außenwandflucht.
     pub(crate) fn neu(b: &Book, ix: usize, umriss: Vec<Pt>, v: &Vorgabe) -> R<Self> {
-        let teile = umriss::teile(&umriss, v.form, v.neigung)?;
+        let teile = umriss::teile_mit(&umriss, v.form, v.neigung, &v.masse)?;
         let n = daecher(b).len() + 1;
         let d = Self {
             id: neue_id(),
@@ -106,6 +134,7 @@ impl Dach {
             flaechen: Vec::new(),
             waende: true,
             attika: None,
+            traufholz: Default::default(),
         };
         Ok(d)
     }
@@ -233,15 +262,20 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         | Aenderung::AblaufEntfernen { dach, .. }
         | Aenderung::Waende { dach, .. }
         | Aenderung::Attika { dach, .. }
+        | Aenderung::Fusspfette { dach, .. }
+        | Aenderung::Traufbrett { dach, .. }
         | Aenderung::Giebel { dach, .. }
         | Aenderung::GiebelEntfernen { dach, .. }
         | Aenderung::Rinne { dach, .. }
         | Aenderung::RinneEntfernen { dach, .. }
         | Aenderung::Fallrohr { dach, .. }
         | Aenderung::FallrohrEntfernen { dach, .. }
+        | Aenderung::Formmasse { dach, .. }
+        | Aenderung::Sparren { dach, .. }
+        | Aenderung::Shedglas { dach, .. }
         | Aenderung::Loeschen { dach } => dach.clone(),
     };
-    let was = match a {
+    let mut was = match a {
         Aenderung::Neu(d) => {
             if daecher(b).iter().any(|x| x.id == d.id) {
                 return Err("Ein Dach mit dieser Kennung gibt es schon.".into());
@@ -266,7 +300,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         }
         Aenderung::Form { dach, form } => {
             let d = finden(b, &dach)?;
-            let neigung = if d.neigung() <= FLACH_BIS { 35. } else { d.neigung() };
+            let neigung = form.neigung_nach(d.form, d.neigung());
             d.teile = umriss::teile(&d.umriss, form, neigung)?;
             let alt = d.form;
             d.form = form;
@@ -277,15 +311,32 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
         }
         Aenderung::Kante { dach, teil, kante, rolle } => {
             let d = finden(b, &dach)?;
-            let t = d.teile.get_mut(teil).ok_or("Das Dachteil fehlt.")?;
-            let k = t.kanten.get_mut(kante).ok_or("Die Dachkante fehlt.")?;
-            if *k == Kante::Anschluss || rolle == Kante::Anschluss {
-                return Err("Innere Anschlusskanten bleiben, wie sie sind.".into());
-            }
-            let alt = *k;
-            *k = rolle;
+            let alt = d.rolle_setzen(teil, kante, rolle)?;
             format!("Kante {} von Teil {} · {} → {}", kante + 1, teil + 1, alt.titel(), rolle.titel())
         }
+        Aenderung::Formmasse { dach, masse } => {
+            let d = finden(b, &dach)?;
+            let was = d.masse_setzen(&masse)?;
+            for g in &d.gauben {
+                g.rahmen(d).map_err(|e| format!("{} · {e} Gaube zuerst entfernen.", g.art.titel()))?;
+            }
+            was
+        }
+        Aenderung::Sparren { dach, abstand } => {
+            finden(b, &dach)?;
+            let l = &mut b.volumes.fit.get_or_insert_with(Default::default).sparrenlagen;
+            let vorher = l.len();
+            l.retain(|s| s.dach != dach);
+            match abstand {
+                Some(abstand) => {
+                    l.push(sparren::Sparrenlage { dach, abstand });
+                    format!("Sparrenlage mit höchstens {abstand:.2} m Achsabstand")
+                }
+                None if l.len() == vorher => return Err("Dieses Dach hat keine Sparrenlage.".into()),
+                None => "Sparrenlage entfernt".into(),
+            }
+        }
+        Aenderung::Shedglas { dach, angaben } => shedglas::setzen(b, &dach, angaben)?,
         Aenderung::Traufe { dach, hoehe } => {
             let d = finden(b, &dach)?;
             let alt = d.traufe;
@@ -374,12 +425,43 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
                 None => "Attika entfernt".into(),
             }
         }
+        Aenderung::Fusspfette { dach, pfette } => {
+            let d = finden(b, &dach)?;
+            if let Some(p) = pfette {
+                traufholz_moeglich(d)?;
+                if p == Fusspfette::default() {
+                    return Err("Ein Maß der Fußpfette eingeben.".into());
+                }
+            }
+            if d.traufholz.pfette == pfette {
+                return Err(if pfette.is_some() { "Die Angaben zur Fußpfette sind unverändert." } else { "Dieses Dach hat keine Fußpfette." }.into());
+            }
+            d.traufholz.pfette = pfette;
+            if pfette.is_some() { "Fußpfette gesetzt".into() } else { "Fußpfette entfernt".into() }
+        }
+        Aenderung::Traufbrett { dach, brett } => {
+            let d = finden(b, &dach)?;
+            if let Some(x) = brett {
+                traufholz_moeglich(d)?;
+                if x == Traufbrett::default() {
+                    return Err("Ein Maß des Traufbretts eingeben.".into());
+                }
+            }
+            if d.traufholz.brett == brett {
+                return Err(if brett.is_some() { "Die Angaben zum Traufbrett sind unverändert." } else { "Dieses Dach hat kein Traufbrett." }.into());
+            }
+            d.traufholz.brett = brett;
+            if brett.is_some() { "Traufbrett gesetzt".into() } else { "Traufbrett entfernt".into() }
+        }
         Aenderung::Rinne { dach, teil, kante, masse } => {
             let d = finden(b, &dach)?.clone();
             if d.attika.is_some() {
                 return Err("Hinter einer Attika gibt es keine vorgehängte Rinne. Die Attika zuerst entfernen.".into());
             }
             let f = d.flaechen()?;
+            if d.shedrinne(teil) {
+                return Err("Zwischen zwei Sheds liegt eine Shedrinne im Dach, keine vorgehängte Rinne. Dort Abläufe setzen und in der Dachentwässerung zuordnen.".into());
+            }
             if !rand::abschnitte(&f).iter().any(|a| (a.teil, a.kante) == (teil, kante)) {
                 return Err("An dieser Kante gibt es keine sichtbare Traufe.".into());
             }
@@ -472,6 +554,8 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             fit(b).retain(|d| d.id != dach);
             if let Some(f) = &mut b.volumes.fit {
                 f.gruendaecher.retain(|g| g.dach != dach); // BIM-23
+                f.sparrenlagen.retain(|s| s.dach != dach); // BIM-36
+                f.shedglas.retain(|s| s.dach != dach); // BIM-36
                 f.giebel.retain(|o| o.dach != dach);
                 f.innenwaende.retain(|w| w.dach != dach);
             }
@@ -484,6 +568,7 @@ pub(crate) fn anwenden(b: &mut Book, a: Aenderung) -> R<String> {
             return Ok("Dach gelöscht".into());
         }
     };
+    was += shedglas::aufraeumen(b, &id); // BIM-36
     erzeugen(b, &id)?;
     b.volumes.validate()?;
     b.volumes.validate_levels(b)?;
@@ -507,6 +592,10 @@ pub(crate) struct Einzug {
 pub(crate) struct Mengen {
     pub grund: f64,
     pub dach: f64,
+    /// BIM-36: First über der Traufe und Rauminhalt zwischen Traufhöhe und
+    /// Dachhaut, in der Außenwandflucht.
+    pub first: f64,
+    pub inhalt: f64,
     /// Öffnungen in der Dachfläche (wahre Fläche).
     pub abzug: f64,
     pub linien: Vec<(flaechen::Art, f64)>,
@@ -529,8 +618,35 @@ impl Dach {
         }
         out
     }
+    /// BIM-36: Dachflächen, wie sie heißen und zählen. Am Tonnendach ist das
+    /// eine je Traufe, sonst eine je Ebene.
+    pub(crate) fn benannte_flaechen(&self, f: &[Flaeche]) -> Vec<((usize, usize), Vec<usize>)> {
+        if self.form == Form::Tonne { self.wasserflaechen(f) } else { Self::teilflaechen(f) }
+    }
+    /// BIM-36: Stücke, deren Wasser zur selben Traufe läuft. Am Mansard- und
+    /// Tonnendach gehören dazu alle Ebenen über dieser Traufe.
+    pub(crate) fn wasserflaechen(&self, f: &[Flaeche]) -> Vec<((usize, usize), Vec<usize>)> {
+        let mut out: Vec<((usize, usize), Vec<usize>)> = Vec::new();
+        for ((teil, kante), ix) in Self::teilflaechen(f) {
+            let key = (teil, self.teile[teil].basis(kante));
+            match out.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, v)) => v.extend(ix),
+                None => out.push((key, ix)),
+            }
+        }
+        out
+    }
     pub(crate) fn teilname(&self, (teil, kante): (usize, usize)) -> String {
-        format!("Teil {} · Traufe {}", teil + 1, kante + 1)
+        let Some(t) = self.teile.get(teil) else {
+            return format!("Teil {} · Traufe {}", teil + 1, kante + 1);
+        };
+        let (basis, stufe) = (t.basis(kante), t.stufe(kante));
+        let rolle = if t.kanten[basis] == Kante::Krueppelwalm { "Krüppelwalm" } else { "Traufe" };
+        let zusatz = match t.profil {
+            Some(Profil::Mansarde { .. }) if stufe > 0 => " oben".to_owned(),
+            _ => String::new(),
+        };
+        format!("Teil {} · {rolle} {}{zusatz}", teil + 1, basis + 1)
     }
     /// Abläufe mit ihren Dachteilflächen. Geneigte Teilflächen gehen ganz an
     /// den Ablauf, der ihrer Traufmitte am nächsten liegt. Flache Teilflächen
@@ -549,10 +665,11 @@ impl Dach {
                 .min_by(|i, j| self.ablaeufe[*i].ort.dist(p).total_cmp(&self.ablaeufe[*j].ort.dist(p)))
                 .unwrap()
         };
-        for (key, ix) in Self::teilflaechen(f) {
+        for (key, ix) in self.wasserflaechen(f) {
             let name = self.teilname(key);
             let neigung = f[ix[0]].neigung;
-            let cos = neigung.to_radians().cos();
+            let faktor = ix.iter().map(|&i| self.dachflaeche(&f[i])).sum::<f64>()
+                / ix.iter().map(|&i| f[i].grundflaeche()).sum::<f64>();
             let mut anteile = vec![0.; out.len()];
             if neigung <= FLACH_BIS {
                 for &i in &ix {
@@ -605,9 +722,9 @@ impl Dach {
             }
             for (k, g) in anteile.into_iter().enumerate() {
                 if g > 1e-6 {
-                    out[k].teile.push((name.clone(), g, g / cos));
+                    out[k].teile.push((name.clone(), g, g * faktor));
                     out[k].grund += g;
-                    out[k].dach += g / cos;
+                    out[k].dach += g * faktor;
                 }
             }
         }
@@ -616,12 +733,12 @@ impl Dach {
     pub(crate) fn mengen(&self) -> R<Mengen> {
         let f = self.flaechen()?;
         let grund: f64 = f.iter().map(Flaeche::grundflaeche).sum();
-        let brutto: f64 = f.iter().map(Flaeche::dachflaeche).sum();
+        let brutto: f64 = f.iter().map(|x| self.dachflaeche(x)).sum();
         let mut abzug = 0.;
         let mut gauben = Vec::new();
         for g in &self.gauben {
             let c = g.oeffnung(self)?;
-            let cos = self.teile[g.teil].neigung.to_radians().cos();
+            let cos = self.teile[g.teil].neigung_von(g.kante).to_radians().cos();
             abzug += (c.area() - g.rest(self)?) / cos;
             let (d, v, w) = g.mengen(self)?;
             gauben.push((g.art.titel().to_string(), d, v, w));
@@ -633,11 +750,14 @@ impl Dach {
             .iter()
             .map(|(n, mm)| (n.to_string(), dach, dach * mm / 1000.))
             .collect();
+        let (first, inhalt) = self.raum(&f);
         Ok(Mengen {
             grund,
             dach,
+            first,
+            inhalt,
             abzug,
-            linien: laengen(&linien(&f)),
+            linien: self.wahre_laengen(&linien(&f)),
             schichten,
             gauben,
             einzuege: self.einzuege(&f),
@@ -675,9 +795,15 @@ impl Dach {
         let m = self.mengen_im(b)?;
         let mut s = format!("{} · {}\n", self.name, self.kurzbericht(b)?);
         s += &crate::dacheinbau::berichtszeilen(b, &self.id); // BIM-24
+        if let Some(z) = self.masszeile() {
+            s += &format!("{z}\n");
+        }
+        s += &format!("First {:.2} m über der Traufe · Rauminhalt darunter {:.2} m³\n", m.first, m.inhalt);
         for (art, l) in &m.linien {
             s += &format!("{} {:.2} m\n", art.titel(), l);
         }
+        s += &sparren::bericht(b, self); // BIM-36
+        s += &shedglas::bericht(b, self); // BIM-36
         for (n, a, v) in &m.schichten {
             s += &format!("{n} · {a:.2} m² · {v:.3} m³\n");
         }
@@ -718,11 +844,12 @@ impl Plan {
             _ => None,
         };
         let mut bericht = anwenden(&mut book, a)?;
+        let hinweis = id.as_ref().and_then(|id| daecher(&book).iter().find(|d| &d.id == id)?.formhinweis()); // BIM-36
         if let Some(dach) = folgt {
             let (traufe, hoehe) = {
                 let d = daecher(&book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?;
                 let ix = wand::ebene_von(&book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
-                (d.traufe, self.dach_auflage(ix, d.dachtyp(), d.neigung()))
+                (d.traufe, self.dach_auflage(ix, d.dachtyp(), d.traufneigung()))
             };
             if (hoehe - traufe).abs() > 5e-4 {
                 anwenden(&mut book, Aenderung::Traufe { dach, hoehe })?;
@@ -735,6 +862,9 @@ impl Plan {
                     (-x * 100.).max(1.)
                 );
             }
+        }
+        if let Some(h) = hinweis {
+            bericht += &format!(" · Hinweis: {h}");
         }
         book.volumes.forms.verify(&self.doc, &book)?;
         giebel::pruefen(&self.doc, &book)?;
@@ -904,13 +1034,13 @@ impl Plan {
     /// Negativ, wenn das Dach in Platte oder Wand schneidet.
     pub(crate) fn dach_luft(&self, d: &Dach) -> Option<f64> {
         let ix = wand::ebene_von(&self.book, d)?;
-        Some(d.traufe - self.dach_auflage(ix, d.dachtyp(), d.neigung()))
+        Some(d.traufe - self.dach_auflage(ix, d.dachtyp(), d.traufneigung()))
     }
     /// Setzt die Traufe so, dass das Dach genau aufliegt.
     pub(crate) fn dach_auflegen(&mut self, dach: &str) -> R<String> {
         let d = daecher(&self.book).iter().find(|d| d.id == dach).ok_or("Das Dach fehlt.")?;
         let ix = wand::ebene_von(&self.book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
-        let hoehe = self.dach_auflage(ix, d.dachtyp(), d.neigung());
+        let hoehe = self.dach_auflage(ix, d.dachtyp(), d.traufneigung());
         self.dach_setzen(Aenderung::Traufe { dach: dach.into(), hoehe })
     }
     /// Attika in der Dicke der Außenwände. `None` nimmt sie weg.
