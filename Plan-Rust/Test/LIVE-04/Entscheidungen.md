@@ -1,6 +1,6 @@
 # LIVE-04 · Entscheidungen mit sofortiger Rückmeldung
 
-**Stand: Entwurf. App und Tests lassen sich übersetzen. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen.**
+**Stand: Entwurf, noch nicht übersetzt. Die Tests sind geschrieben, aber nicht gelaufen. Die Prüfbilder sind vorbereitet, aber nicht aufgenommen.**
 
 ## Was dazukommt
 
