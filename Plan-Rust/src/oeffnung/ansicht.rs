@@ -142,6 +142,9 @@ pub(crate) fn grundriss(
     let einfache_tuer = tuer && !eigen;
     for (f, (x, w)) in a.fluegel.iter().zip(&m.fluegel) {
         let (xl, xr) = (links + x, links + x + w);
+        if f.art.nur_tuer() {
+            continue; // BIM-39, eigene Symbole unten
+        }
         if f.art.dreht() && !einfache_tuer {
             // Türen und bodentiefe Fenster zeigen den vollen Bogen, Fenster
             // mit Brüstung einen angedeuteten Öffnungswinkel.
@@ -169,6 +172,10 @@ pub(crate) fn grundriss(
             let tp = t + if tuer { auf * 0.09 } else { -0.07 };
             pfeil(p, map(lage.punkt(mitte - s * w * 0.3, tp)), map(lage.punkt(mitte + s * w * 0.3, tp)), duenn);
         }
+    }
+    // BIM-39: Pendel-, Falt- und Taschentüren sowie Tore.
+    for (k, _) in a.fluegel.iter().enumerate().filter(|(_, f)| f.art.nur_tuer()) {
+        crate::tuer::ansicht::grundriss(p, map, &lage, item, a, &m, k, tf, auf, farbe);
     }
     let Some(v) = a.verschattung else { return };
     let h = lage.dicke / 2.;
@@ -230,7 +237,7 @@ pub(crate) fn ansicht(p: &Painter, r: Rect, item: &Item, wand: &Item, a: &Aussta
     let strich = Stroke::new(0.9f32, INK.gamma_multiply(0.75));
     for (f, (x, w)) in a.fluegel.iter().zip(&m.fluegel) {
         let feld = Rect::from_two_pos(pt(links + x, licht_unten), pt(links + x + w, licht_oben));
-        let fuellung = if tuer && f.art != Fluegelart::Fest {
+        let fuellung = if tuer && f.art != Fluegelart::Fest && !crate::tuer::glasblatt(a) {
             Color32::from_rgb(232, 222, 206)
         } else {
             Color32::from_rgb(222, 239, 247)
@@ -265,6 +272,7 @@ pub(crate) fn ansicht(p: &Painter, r: Rect, item: &Item, wand: &Item, a: &Aussta
             let l = feld.width() * 0.28;
             pfeil(p, c - vec2(s * l, 0.), c + vec2(s * l, 0.), strich);
         }
+        crate::tuer::ansicht::ansicht(p, feld, f.art, f.band, [licht_unten, licht_oben], strich); // BIM-39
         p.text(
             feld.center_bottom() + vec2(0., -3.),
             Align2::CENTER_BOTTOM,
@@ -374,7 +382,7 @@ pub(crate) fn koerper(book: &Book, e: &Eintrag, dz: f64, f: &mut impl FnMut(Drei
     for (i, (fl, (x, w))) in a.fluegel.iter().zip(&m.fluegel).enumerate() {
         let (xl, xr) = (links + x, links + x + w);
         if tuer {
-            if fl.art.schiebt() {
+            if fl.art == Fluegelart::Schiebe {
                 let t0 = auf * (lage.dicke / 2. + 0.015);
                 let t1 = t0 + auf * 0.04;
                 quader(&lage, [xl - 0.03, xr + 0.03], [t0.min(t1), t0.max(t1)], [z(unten), z(oben + 0.03)], &mut |d| {
@@ -423,6 +431,15 @@ pub(crate) fn koerper(book: &Book, e: &Eintrag, dz: f64, f: &mut impl FnMut(Drei
                 });
             }
         }
+    }
+    // BIM-39: Schienen, Welle oder Rollkasten eines Tors und die Fugen im Blatt.
+    for t in crate::tuer::ansicht::teile(item, a, lage.dicke) {
+        let (t0, t1) = (auf * t.t[0], auf * t.t[1]);
+        quader(&lage, t.x, [t0.min(t1), t0.max(t1)], [z(t.z[0]), z(t.z[1])], &mut |d| f(d, t.rgb));
+    }
+    let breit = m.licht[0] / 2.;
+    for t in crate::tuer::ansicht::blattfugen(a, [-breit, breit], tf, [unten, oben]) {
+        quader(&lage, t.x, t.t, [z(t.z[0]), z(t.z[1])], &mut |d| f(d, t.rgb));
     }
     let Some(v) = a.verschattung else { return };
     let h = lage.dicke / 2.;
@@ -488,6 +505,15 @@ pub(crate) fn schnitt(doc: &Doc, book: &Book, a: Pt, b: Pt) -> Vec<([[f64; 2]; 4
             let poly = feld(k[0] / 2., [(h - kasten.tiefe).max(-h), h]);
             if let Some(s) = crate::stuetze::ansicht::durchgang(&poly, a, b) {
                 viereck(s, m.kasten_z, 0xd2d6d8);
+            }
+        }
+        // BIM-39: geschnittene Schienen, Welle oder Rollkasten eines Tors.
+        let auf = if anschlag(e.item, e.wand, e.a).1 == Richtung::Aussen { 1. } else { -1. };
+        for t in crate::tuer::ansicht::teile(e.item, e.a, lage.dicke) {
+            let ecke = |x: f64, y: f64| lage.punkt(x, auf * y);
+            let poly = [ecke(t.x[0], t.t[0]), ecke(t.x[1], t.t[0]), ecke(t.x[1], t.t[1]), ecke(t.x[0], t.t[1])];
+            if let Some(s) = crate::stuetze::ansicht::durchgang(&poly, a, b) {
+                viereck(s, t.z, u32::from_be_bytes([0, t.rgb[0], t.rgb[1], t.rgb[2]]));
             }
         }
     }

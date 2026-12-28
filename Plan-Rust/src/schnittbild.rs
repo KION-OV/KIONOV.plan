@@ -272,6 +272,7 @@ fn background(
     v: &Page,
     p: &Profil,
     doc: &Doc,
+    book: &Book,
     by_id: &Elements,
 ) -> Vec<(f32, f32)> {
     let mut mask = Vec::new();
@@ -342,6 +343,20 @@ fn background(
             b.rect(l, top, r - l, v.ff - top, fill, 0xb7c6cb, 0.65);
             if !face.shift.is_finite() {
                 continue;
+            }
+            // BIM-39: Glas, Pfosten und Riegel einer Trennwand in der Ansicht.
+            if let Some(raster) = crate::glaswand::raster(doc, book, wall) {
+                let e = (wall.b - wall.a) * (1. / wall.a.dist(wall.b).max(1e-9));
+                for t in &raster.teile {
+                    let [a, z] = t.x.map(|x| v.x(u(wall.a + e * x)) + face.shift);
+                    let (x0, x1) = (a.min(z).max(l), a.max(z).min(r));
+                    let (y0, y1) = (v.y(t.z[1]).max(top), v.y(t.z[0]));
+                    if x1 - x0 > 0.05 && y1 - y0 > 0.05 {
+                        let glas = t.art == crate::glaswand::Teilart::Glas;
+                        let farbe = if glas { crate::glaswand::ansicht::GLAS } else { crate::glaswand::ansicht::PROFIL };
+                        b.rect(x0, y0, x1 - x0, y1 - y0, farbe, 0x98aab1, 0.4);
+                    }
+                }
             }
             for o in by_id.children(face.id) {
                 let a = v.x(u(o.a)) + face.shift;
@@ -643,6 +658,7 @@ fn parts(
         let layered = (wall.thick >= 0.165 || (book.walls.contains_key(&wall.id) && s.partition()))
             && (s.total() - wall.thick as f32 * 1000.).abs() < 0.05 && s.range().is_ok();
         let left = part.outside_left;
+        let glas = book.glaswaende.zu(wall.id).is_some(); // BIM-39
         let center = (a + c) * 0.5;
         let mut elevations = vec![0., wall.height];
         if let Some(o) = part.opening.and_then(|id| by_id.get(&id)) {
@@ -653,8 +669,11 @@ fn parts(
         if let Some(o) = part.opening.and_then(|id| by_id.get(&id)) {
             let y = v.y(o.sill + o.height);
             let end = v.y(o.sill);
-            masonry(b, z, band, top, y, &s, layered, wall.id);
-            masonry(b, z, band, end, v.ff, &s, layered, wall.id);
+            // BIM-39: Glastrennwände zeichnen ihr eigenes Raster.
+            if !glas {
+                masonry(b, z, band, top, y, &s, layered, wall.id);
+                masonry(b, z, band, end, v.ff, &s, layered, wall.id);
+            }
             let on = selected == Some(o.id);
             if o.kind == Kind::Window {
                 if let Some(win) = book.windows.get(&o.id) {
@@ -704,7 +723,9 @@ fn parts(
                 b.rect(a, y, c - a, (k * 0.055).min(end - y), 0xd2bd9e, INK, 1.);
             }
         } else {
-            masonry(b, z, band, top, v.ff, &s, layered, wall.id);
+            if !glas {
+                masonry(b, z, band, top, v.ff, &s, layered, wall.id);
+            }
             if layered
                 && s.floor() < wall.height as f32 * 1000.
                 && !p
@@ -855,7 +876,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
             .unwrap_or_else(|| Spec::for_wall(wall.thick as f32 * 1000.))
     };
     let fallback = chosen.or(first).map(spec).unwrap_or_default();
-    let mask = background(&mut b, &v, p, doc, &by_id);
+    let mask = background(&mut b, &v, p, doc, book, &by_id);
     body_spans(&mut b, &v, &extra);
     let mut zellen = Zellen::neu(selected);
     let stamps = if book.rooms.is_empty() {
@@ -962,6 +983,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     }
     // BIM-15: geschnittene Bekleidung, Tragprofile, Pfosten und Riegel.
     for (q, farbe) in crate::fassade::ansicht::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
+    }
+    // BIM-39: geschnittene Glastrennwände.
+    for (q, farbe) in crate::glaswand::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
     }
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [v.x(x), v.y(z)]); // BRA-01
@@ -1710,7 +1735,7 @@ fn stack(
             Some(data)=> &data.level(i).elements,
             None=>{fresh=Elements::new(d); &fresh}
         };
-        let mask = background(&mut b, &v, profile, d, by_id);
+        let mask = background(&mut b, &v, profile, d, book, by_id);
         let color = |rank| match rank { 1 => WOOL, 2 => 0xf7f8f4, _ => CORE };
         let mut feet=Vec::new();
         if let Some(cache)=prepared {
@@ -1958,6 +1983,10 @@ fn stack(
     }
     // BIM-15: geschnittene Bekleidung, Tragprofile, Pfosten und Riegel.
     for (q, farbe) in crate::fassade::ansicht::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
+    }
+    // BIM-39: geschnittene Glastrennwände.
+    for (q, farbe) in crate::glaswand::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
     }
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [view.x(x), view.y(z)]); // BRA-01

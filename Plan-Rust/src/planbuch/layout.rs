@@ -154,6 +154,16 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
             }
             d.fill(r, 0xf5f2ea);
             d.border(r, BLACK, 0.26);
+            // BIM-39: Raster einer Glastrennwand.
+            if let Some(raster) = crate::glaswand::raster(level, b, w) {
+                let e = (w.b - w.a) * (1. / w.a.dist(w.b).max(1e-9));
+                for t in &raster.teile {
+                    let q = rect(w.a + e * t.x[0], w.a + e * t.x[1], t.z[0], t.z[1] - t.z[0]);
+                    let glas = t.art == crate::glaswand::Teilart::Glas;
+                    d.fill(q, if glas { crate::glaswand::ansicht::GLAS } else { crate::glaswand::ansicht::PROFIL });
+                    d.border(q, GREY, 0.1);
+                }
+            }
             for item in level
                 .items
                 .iter()

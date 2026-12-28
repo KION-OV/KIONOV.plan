@@ -224,6 +224,9 @@ impl Plan {
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)
                 }
+                if punkt(ui, "Glastrennwand …", "") {
+                    self.glaswand_oeffnen(id) // BIM-39
+                }
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }

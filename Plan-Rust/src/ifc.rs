@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
 mod giebel; // BIM-13
+mod glaswand; // BIM-39
 mod gruendach;
 mod erschliessung; // BIM-16
 mod profilkoerper;
@@ -819,7 +820,11 @@ impl File {
             )
         } else {
             let d = 0.048_f64.min(depth);
-            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], OAK));
+            let glas = book.oeffnungen.zu(id).is_some_and(crate::tuer::glasblatt); // BIM-39
+            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], if glas { GLASS } else { OAK }));
+            for (p, mass, rgb) in crate::tuer::ansicht::wandteile(book, w, o) {
+                solids.push(self.brick([p[0], p[1] - offset, p[2] - bottom], mass, rgb));
+            }
             (
                 "DOOR",
                 tr(m, ["Tür", "Porta", "Door", "Porte"]),
@@ -921,6 +926,7 @@ impl File {
                 ),
             ]);
         }
+        glaswand::tuerangaben(book, w, o, &mut data); // BIM-39
         self.properties(elem, &key, &id.to_string(), &data);
         elem
     }
@@ -1490,7 +1496,11 @@ impl File {
                         .get(&item.id)
                         .map(Vec::as_slice)
                         .unwrap_or_default();
-                    let id = self.wall(level, m, item, cuts, book, &mut contained);
+                    // BIM-39: Glastrennwände mit Pfosten, Riegeln und Glasfeldern.
+                    let id = match self.glastrennwand(level, m, d, item, cuts, book, &mut contained) {
+                        Some(id) => id,
+                        None => self.wall(level, m, item, cuts, book, &mut contained),
+                    };
                     walls.insert(item.id, id);
                 }
                 Kind::Light | Kind::Air if !network.iter().any(|v| v.anchor == Some(item.id)) => {

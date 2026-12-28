@@ -7,6 +7,7 @@ mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
+mod tuerbild; // BIM-39
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
@@ -123,8 +124,10 @@ const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 const HOTELBILD: usize = UMBAUBILD + umbaubild::NAMEN.len();
 /// BIM-29: Erstes Bild des Referenzbüros.
 const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
-/// BIM-30: Erstes Bild des Referenzmehrfamilienhauses. Danach folgt nur noch „Erststart“.
+/// BIM-30: Erstes Bild des Referenzmehrfamilienhauses.
 const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
+/// BIM-39: Erstes Bild zu Türen und Trennwänden. Danach folgt nur noch „Erststart“.
+const TUERBILD: usize = MEHRFAMILIENBILD + mehrfamilienbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -388,6 +391,7 @@ impl Plan {
         names.extend(hotelbild::NAMEN); // BIM-28
         names.extend(buerobild::NAMEN); // BIM-29
         names.extend(mehrfamilienbild::NAMEN); // BIM-30
+        names.extend(tuerbild::NAMEN); // BIM-39
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -548,6 +552,7 @@ impl Plan {
                             || *n == HOTELBILD // BIM-28
                             || *n == BUEROBILD // BIM-29
                             || *n == MEHRFAMILIENBILD // BIM-30
+                            || *n == TUERBILD // BIM-39
                     })
                 {
                     r.index = first;
@@ -660,6 +665,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= TUERBILD => tuerbild::screen(self, n - TUERBILD), // BIM-39
                 n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
                 n if n >= BUEROBILD => buerobild::screen(self, n - BUEROBILD), // BIM-29
                 n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28

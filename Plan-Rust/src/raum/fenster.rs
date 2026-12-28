@@ -115,6 +115,7 @@ impl Source {
             site: b.site.clone(),
             decken: b.decken.clone(),
             fassaden: b.fassaden.clone(), // BIM-15
+            glaswaende: b.glaswaende.clone(), // BIM-39
             blender: b.blender.sichtbare(), // CAD-12
             oeffnungen: b.oeffnungen.clone(),
             freiraeume: b.freiraeume.clone(), // DET-05
@@ -177,6 +178,7 @@ impl Source {
             && self.book.site == p.book.site
             && self.book.decken == p.book.decken
             && self.book.fassaden == p.book.fassaden // BIM-15
+            && self.book.glaswaende == p.book.glaswaende // BIM-39
             && self.book.blender.gleiche_ansicht(&p.book.blender) // CAD-12
             && self.book.oeffnungen == p.book.oeffnungen
             && self.book.freiraeume == p.book.freiraeume // DET-05
