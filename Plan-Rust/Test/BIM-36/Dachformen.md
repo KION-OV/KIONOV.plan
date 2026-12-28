@@ -71,3 +71,63 @@ PLAN zeichnet das Tonnendach aus 16 ebenen Streifen, deren Ecken auf dem Kreis l
 | Länge | 32 · √5 + 32 · √13 | 186,932 m |
 | Zeltdach, höchstens 1,00 m | 2 · 9 + 2 · 7 Schifter, 4 Gratsparren | 32 und 4 Stück |
 | Länge der Schifter und Gratsparren | Dachfläche / 1,00 m und Gratlänge | 96,648 m und 28,284 m |
+
+## Ergebnis
+
+### So rechnet das Programm
+
+- **Zeltdach:** Alle Flächen treffen sich über dem Schwerpunkt des Grundrisses. Die eingegebene Neigung gilt für die steilste Seite, die anderen sind flacher. Vor flacheren Seiten steht das Dach entsprechend weiter über, damit die Traufe ringsum gleich hoch liegt.
+- **Krüppelwalmdach:** Über dem Giebel beginnt der Walm auf der eingegebenen Höhe, ohne Eingabe auf halber Firsthöhe. Die Rolle „Krüppelwalm“ gibt es auch für einen einzelnen Giebel am Satteldach.
+- **Mansarddach:** Die Neigung gilt unten, die obere ist eine eigene Eingabe. Ohne Eingabe liegt der Knick auf halber Höhe der steilen Flächen, höchstens 2,30 m über der Traufe, und die obere Neigung beträgt 30°. Alle Dachteile knicken auf derselben Höhe, auch bei einem L-Grundriss.
+- **Sheddach:** Gleich tiefe Streifen über einem Rechteck, 2 bis 8 Stück. Ohne Eingabe sind sie etwa 5 m tief und liegen quer zur längeren Seite. Die Glasfläche zwischen zwei Streifen ist ein eigenes Bauteil mit Kennung. Über der Außenwand führt das Dach die Wand hoch.
+- **Tonnendach:** Die Neigung gilt an der Traufe, möglich sind 20° bis 75°. Der Bogen besteht aus 16 ebenen Streifen. Der Bericht am Dach nennt Radius und Stich.
+- **Sparrenlage:** Je Traufe gleiche Felder, höchstens so breit wie der eingegebene Achsabstand. Sparren enden an First, Grat, Kehle, Knick oder Dachrand. Grat- und Kehlsparren zählen eigens.
+- **Entwässerung:** Alle Flächen über einer Traufe entwässern gemeinsam dorthin. Zwischen zwei Sheds liegt eine Shedrinne im Dach.
+
+### Übergabe
+
+- **Mengen:** Jede Dachfläche bleibt ein Dachkörper mit Kennung und Schichten. Neu ist die Tabelle für Sparrenlage und Shedverglasung mit Kennung, Stück, Länge, Fläche, Baustoff und offenen Angaben.
+- **Tragwerk und Raumhülle** lesen weiter Dachkörper und Neigung, darüber kommen auch die neuen Flächen an. Einzelne Sparren und die Shedverglasung sind dort noch nicht enthalten.
+- **IFC:** Jede Dachfläche trägt den Typ des ganzen Dachs. Die Shedverglasung ist je Glasfläche ein `IfcWindow`.
+
+| Dachform | `PredefinedType` |
+|---|---|
+| Zeltdach | `PAVILION_ROOF` |
+| Krüppelwalmdach | `HIPPED_GABLE_ROOF` |
+| Mansarddach mit Giebeln, abgewalmt | `GAMBREL_ROOF`, `MANSARD_ROOF` |
+| Tonnendach | `BARREL_ROOF` |
+| Sheddach | `USERDEFINED` mit dem Namen „Sheddach“ |
+
+`SHED_ROOF` bezeichnet im Schema das Pultdach und bleibt deshalb beim Pultdach.
+
+### Bedienung
+
+Das Dachwerkzeug hat eine Auswahlliste für alle zehn Formen. Daneben stehen nur die Maße der gewählten Form, ein leeres Maß heißt „Vorschlag“. Am fertigen Dach stehen im Rechtsklickmenü „Maße der Dachform“ und „Sparrenlage“. Der KI-Agent verwendet den Fachauftrag „Dachform und Sparrenlage“ mit derselben Fachoperation.
+
+### Was PLAN ablehnt
+
+| Fall | Hinweis im Programm |
+|---|---|
+| Zelt- oder Tonnendach über einspringenden Ecken | Walmdach wählen, statt der Tonne auch ein Satteldach |
+| Sheddach über einem anderen Umriss als einem Rechteck | Rechteck zeichnen oder mehrere Dächer |
+| Krüppelwalm oder Knick über dem First | Tiefer beginnen oder Neigung vergrößern |
+| Untere Mansardfläche weniger als 10° steiler als die obere | Beide Neigungen werden genannt |
+| Unter 0,20 m Glashöhe am Sheddach | Neigung vergrößern oder weniger Sheds |
+| Gaube auf dem Tonnendach | Dachfenster setzen |
+| Solarmodule auf dem Tonnendach | Andere Fläche oder Dachform wählen |
+| Sparrenlage am Tonnendach | Binder als Träger im Tragwerk anlegen |
+| Vorgehängte Rinne zwischen zwei Sheds | Abläufe in der Shedrinne setzen |
+
+Dachziegel auf dem Tonnendach bleiben möglich. PLAN weist darauf hin, dass der Scheitel fast waagerecht ist.
+
+## Prüfbilder
+
+Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf Formen in 3D, davon das Mansarddach mit Gaube und das Tonnendach mit Dachfenster, drei Schnitte und das Dachwerkzeug mit Sparrenlage. Sie sind vorbereitet, aber noch nicht aufgenommen und angesehen.
+
+## Grenzen und offene Punkte
+
+- Die Tests zu diesem Paket sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen.
+- Das Tonnendach bleibt auch in 3D und IFC ein Vieleck aus 16 Streifen. Ein echter Bogen bräuchte gekrümmte Dachkörper.
+- Dachkörper enden an First, Grat und Knick lotrecht wie bisher. Bei unterschiedlichen Neigungen ergibt das an der Unterseite einen kleinen Absatz.
+- Auswechslungen an Gauben und Dachfenstern sind von der Sparrenlage nicht abgezogen. Querschnitte bleiben offen.
+- Aufbau, U-Wert und Sprossen der Shedverglasung sind offen. Für die Energieberechnung muss die Raumhülle sie noch als Fenster aufnehmen.

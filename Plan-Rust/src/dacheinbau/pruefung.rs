@@ -426,7 +426,7 @@ pub(crate) fn oeffnen(b: &mut Book, d: &Dach, neu: &mut [Body]) -> R<()> {
             // Die Öffnung in der Fläche unter der Mitte trägt die Kennung des
             // Einbaus, die Anteile der Nachbarstreifen eine Nummer.
             let id = s.einbau.oeffnung_id();
-            let id = if Some(i) == s.stueck { id } else { format!("{id}{n}") };
+            let id = if Some(i) == s.stueck { id } else { format!("{id}-{n}") };
             let mut c = Cut::aus_umriss(id, umriss.clone());
             if tonne {
                 // Ein Anteil darf bis an den Rand seines Streifens reichen.
