@@ -89,6 +89,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::regenwasser::FACHAUFTRAG,             // REG-01
     &crate::regenwasser::ANLAGENAUFTRAG,          // REG-02, REG-03
     &crate::baukoerper::dach::FACHAUFTRAG,        // BIM-13
+    &crate::baukoerper::dach::FORMAUFTRAG,        // BIM-36
     &crate::gruendach::FACHAUFTRAG,               // BIM-23
     &crate::flachdach::FACHAUFTRAG,               // BIM-25
     &crate::solar::FACHAUFTRAG,                   // BIM-22

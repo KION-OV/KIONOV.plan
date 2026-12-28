@@ -45,7 +45,7 @@ fn dach_ueber(ring: &[(f64, f64)], ablaeufe: &[(f64, f64)], attika: bool) -> Dac
         typ: "gruendach-platte".into(),
         form: Dachform::Flach,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten, neigung: FLACH }],
+        teile: vec![Teil { ring, kanten, neigung: FLACH, profil: None }],
         gauben: Vec::new(),
         ablaeufe: ablaeufe.iter().enumerate().map(ablauf).collect(),
         flaechen: Vec::new(),

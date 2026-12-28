@@ -199,7 +199,7 @@ fn dach(p: &Painter, d: &Dachbild, wahl: Option<(usize, usize)>, scale: f32, map
     }
     for l in &d.linien {
         let stift = match l.art {
-            Linienart::First | Linienart::Grat | Linienart::Kehle => Stroke::new(2_f32, INK),
+            Linienart::First | Linienart::Knick | Linienart::Grat | Linienart::Kehle => Stroke::new(2_f32, INK),
             _ => Stroke::new(1.2_f32, SUB),
         };
         p.line_segment([map(l.a), map(l.b)], stift);

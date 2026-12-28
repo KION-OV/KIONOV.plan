@@ -57,7 +57,7 @@ fn satteldach(neigung: f64) -> Dach {
         typ: TYPEN[0].key.into(),
         form: Dachform::Sattel,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten: vec![t, g, t, g], neigung }],
+        teile: vec![Teil { ring, kanten: vec![t, g, t, g], neigung, profil: None }],
         gauben: Vec::new(),
         ablaeufe: Vec::new(),
         flaechen: Vec::new(),
@@ -94,7 +94,7 @@ fn flachdach() -> Dach {
         name: "Flachdach".into(),
         form: Dachform::Flach,
         umriss: ring.clone(),
-        teile: vec![Teil { ring, kanten: vec![Kante::Traufe, g, g, g], neigung: FLACH }],
+        teile: vec![Teil { ring, kanten: vec![Kante::Traufe, g, g, g], neigung: FLACH, profil: None }],
         attika: Some(Attika { hoehe: 0.25, breite: 0.36, abdeckung: None }),
         ..satteldach(FLACH)
     }

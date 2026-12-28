@@ -27,7 +27,7 @@ pub(crate) fn ccw(mut p: Vec<Pt>) -> Vec<Pt> {
     p
 }
 /// Entfernt doppelte und gerade durchlaufende Punkte.
-pub(super) fn bereinigen(mut p: Vec<Pt>, tol: f64) -> Vec<Pt> {
+pub(crate) fn bereinigen(mut p: Vec<Pt>, tol: f64) -> Vec<Pt> {
     loop {
         let n = p.len();
         if n < 3 {
@@ -89,7 +89,7 @@ impl Ebene {
     pub fn at(self, p: Pt) -> f64 {
         self.gx * p.x + self.gy * p.y + self.c
     }
-    fn minus(self, o: Self, t: f64) -> Self {
+    pub(super) fn minus(self, o: Self, t: f64) -> Self {
         Self {
             gx: self.gx - o.gx,
             gy: self.gy - o.gy,
@@ -161,24 +161,33 @@ pub(super) fn halbebenen(ring: &[Pt]) -> Vec<Ebene> {
 }
 
 impl Teil {
-    pub(crate) fn innen_normale(&self, k: usize) -> (Pt, Pt, Pt) {
+    /// Anfang der Umrisskante unter der Dachebene `k`, Richtung und Normale
+    /// ins Dach.
+    pub(crate) fn umrisskante(&self, k: usize) -> (Pt, Pt, Pt) {
         let n = self.ring.len();
-        let (a, b) = (self.ring[k], self.ring[(k + 1) % n]);
+        let (a, b) = (self.ring[k % n], self.ring[(k + 1) % n]);
         let u = (b - a) * (1. / a.dist(b));
         (a, u, Pt::new(-u.y, u.x))
+    }
+    /// Wie [`Self::umrisskante`], aber ab der Linie, an der die Ebene beginnt.
+    /// Über der Traufe ist das die Umrisskante, sonst die Knicklinie.
+    pub(crate) fn innen_normale(&self, k: usize) -> (Pt, Pt, Pt) {
+        let (a, u, m) = self.umrisskante(k);
+        (a + m * self.beginn(k).0, u, m)
     }
     /// Dachebene der Traufkante `k`. Höhe über dem Bezugsgeschoss.
     pub(crate) fn ebene(&self, k: usize, traufe: f64) -> Ebene {
         let (a, _, m) = self.innen_normale(k);
-        let s = self.neigung.to_radians().tan();
-        Ebene { gx: s * m.x, gy: s * m.y, c: traufe - s * dot(a, m) }
+        let (_, z, s) = self.beginn(k);
+        Ebene { gx: s * m.x, gy: s * m.y, c: traufe + z - s * dot(a, m) }
     }
     /// Umriss mit Überstand. Innere Anschlusskanten bleiben stehen.
     pub(crate) fn aussen(&self, ueberstand: f64) -> R<Vec<Pt>> {
         let d: Vec<f64> = self
-            .kanten
+            .ring
             .iter()
-            .map(|k| if *k == Kante::Anschluss { 0. } else { ueberstand })
+            .enumerate()
+            .map(|(k, _)| self.ueberstand(k, ueberstand))
             .collect();
         super::umriss::versatz(&self.ring, &d)
             .map(ccw)
@@ -222,10 +231,8 @@ impl Dach {
         let mut teile = Vec::new();
         for (i, t) in self.teile.iter().enumerate() {
             let ext = t.aussen(self.randmass()).map_err(|e| format!("Dachteil {} · {e}", i + 1))?;
-            let ebenen: Vec<(usize, Ebene)> = (0..t.ring.len())
-                .filter(|k| t.kanten[*k] == Kante::Traufe)
-                .map(|k| (k, t.ebene(k, self.traufe)))
-                .collect();
+            let ebenen: Vec<(usize, Ebene)> =
+                t.dachkanten().into_iter().map(|k| (k, t.ebene(k, self.traufe))).collect();
             teile.push((ext, ebenen));
         }
         let mut out = Vec::new();
@@ -259,7 +266,7 @@ impl Dach {
                 for ring in stuecke {
                     let ring = bereinigen(ccw(ring), 1e-7);
                     if ring.len() >= 3 && signed(&ring).abs() > REST {
-                        out.push(Flaeche { teil: i, kante: k, ebene: e, neigung: self.teile[i].neigung, ring });
+                        out.push(Flaeche { teil: i, kante: k, ebene: e, neigung: self.teile[i].neigung_von(k), ring });
                     }
                 }
             }
@@ -305,6 +312,9 @@ pub(crate) enum Art {
     Kehle,
     /// Höhenversatz zwischen zwei Dachteilen.
     Versatz,
+    /// BIM-36: waagerechte Linie zwischen einer steilen und einer flacheren
+    /// Fläche, die weiter steigt.
+    Knick,
 }
 impl Art {
     pub fn titel(self) -> &'static str {
@@ -315,6 +325,7 @@ impl Art {
             Self::Grat => "Grat",
             Self::Kehle => "Kehle",
             Self::Versatz => "Versatz",
+            Self::Knick => "Knick",
         }
     }
 }
@@ -390,7 +401,14 @@ pub(crate) fn linien(f: &[Flaeche]) -> Vec<Linie> {
                             let aussen_z = y.ebene.at(m + nrm * 0.1);
                             if 2. * z > innen_z + aussen_z + 1e-9 {
                                 if (x.ebene.at(p) - x.ebene.at(q)).abs() < 1e-6 {
-                                    Art::First
+                                    if innen_z.max(aussen_z) <= z + 1e-9 {
+                                        Art::First
+                                    } else if (x.neigung - y.neigung).abs() < super::formen::KNICKWINKEL - 1e-6 {
+                                        // Zwei Streifen eines Bogens.
+                                        continue;
+                                    } else {
+                                        Art::Knick
+                                    }
                                 } else {
                                     Art::Grat
                                 }

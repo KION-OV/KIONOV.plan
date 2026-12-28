@@ -740,6 +740,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::gruendach::tabelle(book, m));
     // BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
     out.extend(crate::baukoerper::dach::rand::tabelle(doc, book, m));
+    out.extend(crate::baukoerper::dach::sparren::tabelle(book, m)); // BIM-36
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
     out.extend(crate::solar::strangtabelle(book, m));
