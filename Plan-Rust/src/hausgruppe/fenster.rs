@@ -374,7 +374,7 @@ impl Plan {
             if e.pending() {
                 e.fehler = "Zuerst die Eingaben übernehmen oder verwerfen.".into();
             } else {
-                e = Editor::default();
+                *e = Editor::default();
             }
         }
         self.hausgruppe = e;
