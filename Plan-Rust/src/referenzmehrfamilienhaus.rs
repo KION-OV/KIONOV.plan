@@ -11,8 +11,8 @@ use crate::{
     baukoerper::{
         dach::{self, vorgabe, Ablauf, Aenderung, Dach, Form, Kante},
         gruendung::serie::Streifen,
-        plattenserie::Platte,
     },
+    balkon::{self, Entwaesserung, Gefaelle, Gelaender, Lage, Lagerung, Lasten, Wasserweg},
     brandschutz,
     dacheinbau::{self, Einbau},
     detail::{material::System, Spec},
@@ -341,27 +341,49 @@ fn rechteck(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<Pt> {
 
 // ---- Balkone, Dach, Gründung ----
 
-/// Westliches Ende der drei Platten vor der Südfassade.
+/// Westliches Ende der drei Balkone oder Terrassen vor der Südfassade.
 const PLATTEN: [f64; 3] = [1., 9.2, 14.4];
 
 fn balkone(p: &mut Plan) -> R<()> {
-    let mut platten = Vec::new();
+    let Beleg { quelle, stand } = erfunden();
+    let schicht = |stoff: &str, dicke| Some(Lage::Schicht { stoff: stoff.into(), dicke: Some(dicke) });
+    let mut liste = Vec::new();
     for ebene in [EG, OG1, OG2] {
-        // Terrassen sind tiefer und dünner als Balkone.
-        let (art, tiefe, dicke) = if ebene == EG { ("Terrasse", 3., 0.15) } else { ("Balkon", 1.8, 0.20) };
+        // Terrassen sind tiefer und dünner als Balkone und liegen auf.
+        let terrasse = ebene == EG;
+        let (art, tiefe, dicke) = if terrasse { (balkon::Art::Terrasse, 3., 0.15) } else { (balkon::Art::Balkon, 1.8, 0.20) };
         for (i, x) in PLATTEN.into_iter().enumerate() {
-            platten.push(Platte {
-                name: format!("{art} Wohnung {}.{}", ebene - EG, i + 1),
+            liste.push(balkon::Angabe {
+                name: format!("Wohnung {}.{}", ebene - EG, i + 1),
+                art,
                 ebene,
                 umriss: rechteck(x, 12.2, x + 4., 12.2 + tiefe),
                 oberkante: -0.02,
                 dicke,
+                // Vom Haus weg nach Süden.
+                gefaelle: Some(Gefaelle { prozent: 2., nach: 2 }),
+                abdichtung: if terrasse { Some(Lage::Keine) } else { schicht("Abdichtungsbahn", 0.005) },
+                belag: schicht("Betonwerkstein", 0.04),
+                gelaender: Some(if terrasse { Gelaender::Keins } else { Gelaender::Gelaender { hoehe: 1., ohne: vec![] } }),
+                lagerung: Some(if terrasse { Lagerung::Erdreich } else { Lagerung::Auskragend }),
+                trennung: (!terrasse).then_some(0.08),
+                entwaesserung: Some(Entwaesserung {
+                    weg: if terrasse { Wasserweg::Kante } else { Wasserweg::Rinne },
+                    ziel: String::new(),
+                }),
+                lasten: Some(Lasten {
+                    nutzlast: Some(4.),
+                    ausbaulast: Some(1.),
+                    holmlast: (!terrasse).then_some(0.5),
+                    quelle: quelle.clone(),
+                    stand: stand.clone(),
+                }),
             });
         }
     }
-    p.platten_setzen(&platten)
+    balkon::Auftrag::Mehrere { balkone: liste }.ausfuehren(p).map(|_| ())
 }
-/// Quelle aller Produktwerte an Dach und Solaranlage.
+/// Quelle aller Lasten der Balkone und Produktwerte an Dach und Solaranlage.
 fn erfunden() -> Beleg {
     Beleg { quelle: "Erfundener Prüfwert für das Referenzgebäude".into(), stand: "BIM-30".into() }
 }
