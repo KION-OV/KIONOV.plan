@@ -107,10 +107,11 @@ pub(crate) enum Holzart {
 impl Holzart {
     /// Deutsch, Italienisch, Englisch, Französisch.
     pub fn titel(self, sprache: usize) -> &'static str {
-        match self {
+        let namen = match self {
             Self::Pfette => ["Fußpfette", "Banchina", "Eaves purlin", "Panne sablière"],
             Self::Brett => ["Traufbrett", "Tavola di gronda", "Fascia board", "Planche de rive"],
-        }[sprache.min(3)]
+        };
+        namen[sprache.min(3)]
     }
 }
 

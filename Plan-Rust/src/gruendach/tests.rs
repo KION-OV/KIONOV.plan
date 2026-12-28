@@ -56,6 +56,7 @@ fn l_dach() -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: Some(Attika { hoehe: 0.25, breite: 0.25, abdeckung: None }),
+        traufholz: Default::default(),
     }
 }
 fn feld(id: &str, umriss: &[(f64, f64)]) -> Feld {

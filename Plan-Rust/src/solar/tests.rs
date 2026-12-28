@@ -63,6 +63,7 @@ fn satteldach(neigung: f64) -> Dach {
         flaechen: Vec::new(),
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     }
 }
 /// 3 : 4 geneigt, der Kosinus ist genau 0,8.

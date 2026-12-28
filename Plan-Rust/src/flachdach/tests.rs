@@ -51,6 +51,7 @@ fn dach_ueber(ring: &[(f64, f64)], ablaeufe: &[(f64, f64)], attika: bool) -> Dac
         flaechen: Vec::new(),
         waende: false,
         attika: attika.then_some(Attika { hoehe: 0.25, breite: 0.25, abdeckung: None }),
+        traufholz: Default::default(),
     }
 }
 /// Dachfläche b × t ab dem Nullpunkt, mit Attika außen herum.
