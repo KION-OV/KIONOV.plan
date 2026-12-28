@@ -206,6 +206,7 @@ impl Plan {
             // BIM-35
             if zeile(ui, "Raum- und Geschosstypen …", "", self.raumtypen.open, false) && frei {
                 self.run_entry_action(Action::Raumtypen);
+            }
             // BIM-42
             if zeile(ui, "Hallen und Tiefgaragen …", "", self.halle.open, false) && frei {
                 self.run_entry_action(Action::Hallenbau);

@@ -189,6 +189,9 @@ impl Scene {
     /// bleibt der Blick in den Wintergarten frei.
     fn add_vorbauten(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>, cap: bool) {
         crate::vorbau::flaechen(doc, book, gap.max(0.) as f64, single, cap, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-40: Andere Häuser des Projekts und die Gebäudefugen.
     fn add_nachbarhaeuser(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, cap: bool) {
         crate::hausgruppe::ansicht::flaechen(doc, book, gap.max(0.) as f64, cap, |tri, farbe| {
@@ -204,6 +207,9 @@ impl Scene {
     /// BIM-33: Achslinien am Boden.
     fn add_achsen(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::achsen::ansicht::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-42: Wand- und Dachplatten der Hallen, Markierung der Stellplätze.
     fn add_hallenbau(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::halle::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {

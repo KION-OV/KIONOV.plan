@@ -809,6 +809,7 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Hotelzimmer, Bad, Wohnung oder Regelgeschoss als Typ mehrfach einsetzen, auch gespiegelt und gedreht"
+    ),
     // BIM-40
     cmd!(
         Action::Haeuser,
@@ -816,6 +817,7 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Mehrere Häuser im Projekt: Reihenhaus, Doppelhaus, Lage, Drehung, Höhe und Haustrennwände"
+    ),
     // BIM-42
     cmd!(
         Action::Hallenbau,

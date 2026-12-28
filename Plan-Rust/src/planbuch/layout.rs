@@ -225,6 +225,7 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
         d.path(q.clone(), farbe, 0.);
         q.extend(q.first().copied());
         d.path(q, GREY, 0.15);
+    }
     // BIM-42: Wand- und Dachplatten der Hallen.
     for t in crate::halle::ansicht(b, ax) {
         let q = |[s, z]: [f64; 2]| pos2((s - x0) as f32 * unit, -z as f32 * unit);

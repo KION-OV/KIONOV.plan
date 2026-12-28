@@ -109,6 +109,7 @@ fn erschliessung(_: &Doc, b: &Book) -> usize {
 /// BIM-35: Vorkommen von Raum- und Geschosstypen.
 fn raumtypen(_: &Doc, b: &Book) -> usize {
     b.raumtypen.vorkommen.len()
+}
 /// BIM-42: Hallen und Tiefgaragen.
 fn hallenbau(_: &Doc, b: &Book) -> usize {
     b.hallenbau.liste().len()
@@ -157,6 +158,7 @@ fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
 /// BIM-38
 fn vorbauten(_: &Doc, b: &Book) -> usize {
     b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
+}
 /// BIM-40
 fn haeuser(_: &Doc, b: &Book) -> usize {
     b.hausgruppe.haeuser.len()
