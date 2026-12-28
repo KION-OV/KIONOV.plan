@@ -14,6 +14,7 @@ mod dialog;
 mod einlesen;
 pub(crate) mod erdarbeit;
 mod freiform;
+pub(crate) mod hauslagen; // LAND-04
 mod terrain;
 #[cfg(test)]
 mod tests;

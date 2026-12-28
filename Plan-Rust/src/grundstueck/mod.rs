@@ -12,12 +12,18 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+pub(crate) mod auflagen; // LAND-04
+pub(crate) mod austausch; // LAND-03
+pub(crate) mod beispiel;
 pub(crate) mod bezug;
 pub(crate) mod dialog;
 pub(crate) mod einlesen;
+pub(crate) mod fachauftrag;
+pub(crate) mod flurstuecke; // LAND-03
 mod pruefung;
 #[cfg(test)]
 mod tests;
+pub(crate) mod umgebung; // LAND-03
 
 pub(crate) use bezug::{Bezug, XY};
 pub(crate) use einlesen::Format;
@@ -202,6 +208,16 @@ pub(crate) struct Grundstueck {
     pub lage: Option<Lage>,
     #[serde(default)]
     pub kontrollen: Vec<Kontrollstrecke>,
+    /// LAND-03 · Eingriffe auf dem unveränderten Kataster.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entwurf: Vec<flurstuecke::Eingriff>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flaechen: Vec<flurstuecke::Flaechenangabe>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ebenen: Vec<umgebung::Ebene>,
+    /// LAND-04
+    #[serde(default, skip_serializing_if = "auflagen::Auflagen::ist_leer")]
+    pub auflagen: auflagen::Auflagen,
 }
 
 /// Gemeinsame Fachoperationen für Oberfläche und Agenten.
@@ -215,6 +231,13 @@ pub(crate) enum Schritt {
     Lage(Lage),
     Kontrolle(Kontrollstrecke),
     KontrolleEntfernen(usize),
+    /// LAND-03
+    Flurstuecke(flurstuecke::Vorgang),
+    Umgebung(umgebung::Vorgang),
+    /// Von PLAN geschriebene Austauschdatei übernehmen.
+    Einlesen(Box<Grundstueck>),
+    /// LAND-04
+    Auflagen(auflagen::Vorgang),
 }
 
 fn sha(bytes: &[u8]) -> String {
@@ -222,6 +245,20 @@ fn sha(bytes: &[u8]) -> String {
 }
 fn sauber(s: &str, n: usize) -> String {
     s.chars().filter(|c| !c.is_control()).take(n).collect::<String>().trim().to_owned()
+}
+/// Zahl mit Dezimalkomma, ohne negative Null.
+pub(crate) fn de(v: f64, stellen: usize) -> String {
+    let t = format!("{v:.stellen$}");
+    let null = !t.bytes().any(|c| (b'1'..=b'9').contains(&c));
+    t.strip_prefix('-').filter(|_| null).unwrap_or(&t).replace('.', ",")
+}
+/// Datum als JJJJ-MM-TT oder leer, wenn es nicht bekannt ist.
+fn stand_pruefen(t: &str, was: &str) -> R<()> {
+    if t.is_empty() || crate::ausgabe::date_ok(t) {
+        Ok(())
+    } else {
+        Err(format!("{was}: Datum als JJJJ-MM-TT eingeben oder leer lassen."))
+    }
 }
 fn endlich(p: XY) -> bool {
     p.iter().all(|v| v.is_finite())
@@ -321,10 +358,10 @@ impl Grundstueck {
         if !bezug.metrisch() {
             return Err("Das Grundstück braucht ein metrisches Bezugssystem.".into());
         }
-        Ok(Self { bezug, kataster: None, kontext: vec![], auswahl: vec![], lage: None, kontrollen: vec![] })
+        Ok(Self { bezug, kataster: None, kontext: vec![], auswahl: vec![], lage: None, kontrollen: vec![], entwurf: vec![], flaechen: vec![], ebenen: vec![], auflagen: Default::default() })
     }
     pub(crate) fn ist_leer(&self) -> bool {
-        self.kataster.is_none() && self.kontext.is_empty()
+        self.kataster.is_none() && self.kontext.is_empty() && self.ebenen.is_empty() && self.auflagen.ist_leer()
     }
     pub(crate) fn validate(&self) -> R<()> {
         if !self.bezug.metrisch() {
@@ -346,6 +383,19 @@ impl Grundstueck {
                 }
             }
         }
+        if self.kataster.is_none() && !self.entwurf.is_empty() {
+            return Err("Ein Entwurf braucht das Kataster, auf dem er beruht.".into());
+        }
+        let stand = if self.entwurf.is_empty() { vec![] } else { self.parzellen()? };
+        if !self.entwurf.is_empty() {
+            namen = stand.iter().map(|p| p.flurstueck.kennung.as_str()).collect();
+        }
+        if self.flaechen.len() > 500 {
+            return Err("Höchstens 500 Flächenangaben.".into());
+        }
+        self.flaechen.iter().try_for_each(|a| a.pruefen())?;
+        self.ebenen_validieren()?;
+        self.auflagen.validate(self.bezug)?;
         if self.auswahl.len() > MAX_AUSWAHL {
             return Err(format!("Höchstens {MAX_AUSWAHL} Flurstücke wählen."));
         }
@@ -410,8 +460,10 @@ impl Grundstueck {
                 if k.bezug != self.bezug {
                     return Err(format!("Falsches Bezugssystem: Kataster liegt in {}, das Grundstück in {}.", k.bezug.text(), self.bezug.text()));
                 }
-                let fehlend: Vec<String> = n.auswahl.iter().filter(|a| k.finden(a).is_none()).cloned().collect();
-                n.auswahl.retain(|a| k.finden(a).is_some());
+                // Ein Entwurf muss auch auf dem neuen Bestand aufgehen.
+                let stand = flurstuecke::rechnen(&k, &n.entwurf).map_err(|e| format!("Die Entwürfe passen nicht zum neuen Kataster. Zuerst aufheben. {e}"))?;
+                let fehlend: Vec<String> = n.auswahl.iter().filter(|a| flurstuecke::finden(&stand, a).is_none()).cloned().collect();
+                n.auswahl.retain(|a| flurstuecke::finden(&stand, a).is_some());
                 let t = format!(
                     "Kataster {} mit {} Flurstücken eingelesen{}.",
                     k.quelle.datei,
@@ -422,6 +474,9 @@ impl Grundstueck {
                 t
             }
             Schritt::KatasterEntfernen => {
+                if !n.entwurf.is_empty() {
+                    return Err("Auf dem Kataster beruhen Entwürfe. Diese zuerst aufheben.".into());
+                }
                 n.kataster = None;
                 n.auswahl.clear();
                 "Kataster entfernt. Kontext, Lage und Kontrollstrecken bleiben.".into()
@@ -441,11 +496,14 @@ impl Grundstueck {
                 format!("Kontext {} entfernt.", n.kontext.remove(i).quelle.datei)
             }
             Schritt::Waehlen(liste) => {
-                let k = n.kataster.as_ref().ok_or("Zuerst ein Kataster einlesen.")?;
+                let stand = n.parzellen()?;
+                if stand.is_empty() {
+                    return Err("Zuerst ein Kataster einlesen.".into());
+                }
                 let mut neu: Vec<String> = Vec::new();
                 for a in liste {
                     let a = a.trim().to_owned();
-                    if k.finden(&a).is_none() {
+                    if flurstuecke::finden(&stand, &a).is_none() {
                         return Err(format!("Flurstück {a} ist im Kataster nicht enthalten."));
                     }
                     if !neu.contains(&a) {
@@ -455,8 +513,8 @@ impl Grundstueck {
                 if n.lage.is_none() && !neu.is_empty() {
                     // Erste Lage: linke untere Ecke der Auswahl auf ganze Meter.
                     let mut min = [f64::INFINITY; 2];
-                    for f in neu.iter().filter_map(|a| k.finden(a)) {
-                        for p in &f.aussen {
+                    for f in neu.iter().filter_map(|a| flurstuecke::finden(&stand, a)) {
+                        for p in &f.flurstueck.aussen {
                             min = [min[0].min(p[0]), min[1].min(p[1])];
                         }
                     }
@@ -488,17 +546,27 @@ impl Grundstueck {
                 }
                 format!("Kontrollstrecke {} entfernt.", n.kontrollen.remove(i).name)
             }
+            Schritt::Flurstuecke(v) => flurstuecke::anwenden(&mut n, v)?,
+            Schritt::Umgebung(v) => umgebung::anwenden(&mut n, v)?,
+            Schritt::Einlesen(neu) => austausch::uebernehmen(&mut n, *neu)?,
+            Schritt::Auflagen(v) => auflagen::anwenden(&mut n, v)?,
         };
         n.validate()?;
         *self = n;
         Ok(text)
     }
 
-    pub(crate) fn gewaehlt(&self) -> Vec<&Flurstueck> {
-        self.kataster
-            .as_ref()
-            .map(|k| self.auswahl.iter().filter_map(|a| k.finden(a)).collect())
-            .unwrap_or_default()
+    /// Gewählte Flurstücke im aktuellen Stand aus Kataster und Entwurf.
+    pub(crate) fn gewaehlt(&self) -> Vec<Flurstueck> {
+        if self.entwurf.is_empty() {
+            return self
+                .kataster
+                .as_ref()
+                .map(|k| self.auswahl.iter().filter_map(|a| k.finden(a)).cloned().collect())
+                .unwrap_or_default();
+        }
+        let stand = self.parzellen().unwrap_or_default();
+        self.auswahl.iter().filter_map(|a| flurstuecke::finden(&stand, a)).map(|p| p.flurstueck.clone()).collect()
     }
 
     /// Nächster amtlicher Grenzpunkt innerhalb von 0,5 m.
@@ -517,7 +585,7 @@ impl Grundstueck {
     /// Handskizze (ENT-03) und Flurstücksbearbeitung (LAND-03).
     pub(crate) fn umriss_lokal(&self) -> R<Vec<Vec<Vec<Pt>>>> {
         let lage = self.lage.ok_or("Zuerst Flurstücke wählen.")?;
-        let teile = pruefung::vereinigung(&self.gewaehlt());
+        let teile = pruefung::vereinigung(&self.gewaehlt().iter().collect::<Vec<_>>());
         if teile.is_empty() {
             return Err("Zuerst Flurstücke wählen.".into());
         }
@@ -619,6 +687,9 @@ pub(crate) fn kataster_lesen(datei: &str, bytes: &[u8], gewaehlt: Option<Bezug>,
         return Err("Kataster als GeoJSON, DXF oder GML einlesen. OSM ist Kontext, kein amtlicher Bestand.".into());
     }
     let text = std::str::from_utf8(bytes).map_err(|_| "Bitte UTF-8 verwenden.")?;
+    if format == Format::GeoJson && austausch::erkannt(text) {
+        return Err("Diese Datei hat PLAN geschrieben und kann Entwürfe enthalten. Bitte unter „Flurstücke“ mit „Austausch einlesen“ öffnen.".into());
+    }
     let roh = einlesen::lesen(format, text)?;
     if roh.osm {
         return Err("Die Datei stammt aus OpenStreetMap. Als Kontext zuordnen, nicht als Kataster.".into());

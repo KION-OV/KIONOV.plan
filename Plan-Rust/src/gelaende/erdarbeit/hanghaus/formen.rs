@@ -17,6 +17,12 @@ mod phasen;
 mod tests;
 pub(crate) use dialog::Editor;
 
+/// LAND-04 · Bestandsgelände entlang einer Linie, Station und Höhe.
+pub(in crate::gelaende) fn bestandsprofil(t: &Terrain, linie: &[Pt]) -> R<Vec<Vec<[f64; 2]>>> {
+    let tin = t.triangulate()?;
+    abfrage::profil(t, &tin, linie).map(|p| p.zuege)
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::gelaende) struct Forms {
