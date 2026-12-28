@@ -170,7 +170,7 @@ const GARTENBILD: usize = BALKONBILD + balkonbild::NAMEN.len();
 const LEITUNGSBILD: usize = GARTENBILD + gartenbild::NAMEN.len();
 /// KOS-01: Erstes Bild der Richtpreise.
 const RICHTPREISBILD: usize = LEITUNGSBILD + leitungsbild::NAMEN.len();
-/// LIVE-01: Erstes Bild der Kennzahlenleiste. Danach folgt nur noch „Erststart“.
+/// LIVE-01: Erstes Bild der Kennzahlenleiste.
 const KENNZAHLENBILD: usize = RICHTPREISBILD + richtpreisbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =

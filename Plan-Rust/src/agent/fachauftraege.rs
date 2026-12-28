@@ -126,6 +126,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::FREIANLAGEN, // LAND-09
     &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::BAEUME,      // LAND-09
     &crate::aussenleitungen::FACHAUFTRAG, // LAND-10
+    &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11
     &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
 ];
 

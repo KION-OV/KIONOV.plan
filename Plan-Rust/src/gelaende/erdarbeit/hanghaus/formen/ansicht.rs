@@ -6,6 +6,7 @@ mod hangbild;
 mod erdbild; // LAND-06, LAND-07
 mod gartenbild; // LAND-09
 mod netzbild;
+mod wasserbild; // LAND-11
 mod wegbild;
 
 #[derive(Clone, Copy)]
@@ -520,6 +521,7 @@ impl Editor {
             self.hang_malen(&pen, cam, data);
             self.wege_malen(&pen, cam, data);
             self.garten_malen(&pen, cam, data);
+            self.wasser_malen(&pen, cam, data);
         }
         self.erdbau_malen(&pen, cam, data, dig.is_some());
         let mut handles = vec![];
@@ -534,7 +536,8 @@ impl Editor {
                 | Tool::Zone
                 | Tool::Query
                 | Tool::Wege
-                | Tool::Garten => {}
+                | Tool::Garten
+                | Tool::Wasser => {}
                 Tool::Hang => {
                     let hilf = self.params.hilfspunkte();
                     let frei = (0..data.ansprechbar).filter(|i| !hilf.contains(i));
@@ -678,7 +681,7 @@ impl Editor {
                     y: p.y,
                     hoehe: None,
                 });
-            } else if self.tool == Tool::Wege {
+            } else if matches!(self.tool, Tool::Wege | Tool::Wasser) {
                 wegpunkt = ort;
             } else if self.tool == Tool::Garten {
                 gartenpunkt = ort;
@@ -749,7 +752,7 @@ impl Editor {
             if let Some(start) = ui.input(|i| i.pointer.press_origin()) {
                 let mode = if matches!(
                     self.tool,
-                    Tool::Edge | Tool::Hang | Tool::Wege | Tool::Garten
+                    Tool::Edge | Tool::Hang | Tool::Wege | Tool::Garten | Tool::Wasser
                 ) {
                     Knob::Rotate
                 } else {
@@ -836,7 +839,11 @@ impl Editor {
             INK,
         );
         if let Some(p) = wegpunkt {
-            self.weg_klick(p);
+            if self.tool == Tool::Wasser {
+                self.wasser_klick(p);
+            } else {
+                self.weg_klick(p);
+            }
         }
         if let Some(p) = gartenpunkt {
             self.garten_klick(p);
