@@ -576,6 +576,7 @@ impl Plan {
             self.ng.open = false;
         }
         self.poll(c);
+        self.mitrechnung_takt(c); // LIVE-01
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -812,6 +813,7 @@ impl Plan {
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
         }
+        self.kennzahlen_fenster(c); // LIVE-01
         if let Some((s, err, t)) = &self.notice {
             if t.elapsed() < Duration::from_secs(if *err { 16 } else { 5 }) {
                 // UX-06: Über einem geöffneten Bereich, Dialog oder Fenster wird
