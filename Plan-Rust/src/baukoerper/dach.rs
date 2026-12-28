@@ -31,6 +31,7 @@ pub(crate) mod werkzeug;
 mod bedientest;
 #[cfg(test)]
 mod giebeltest;
+#[cfg(test)]
 mod randtest;
 #[cfg(test)]
 mod tests;

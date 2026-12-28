@@ -187,7 +187,3 @@ Bewusste Grenzen dieser Fassung:
 - Im Schnitt bleibt zwischen Dachplatte und Gefälledämmung zur hohen Seite Luft. Das Dachmodell aus BIM-13 rechnet mit gleichmäßiger Dicke und führt den Punkt im eigenen Bericht.
 - Die Eigenlast der Solarmodule ist in der Last der Begrünung nicht enthalten.
 - Dacheinbauten bekommen denselben Streifen wie eigene Durchdringungen. Wartungswege und der Freiraum um Anschlagpunkte bleiben ohne Begrünung und ohne Kies. Ihr Belag fehlt in Mengen und Eigenlast, ein Hinweis nennt die Fläche.
-
-## Vorschlag für die Roadmap
-
-| BIM-23 | Gründach planen | In Prüfung | P1 | M | BIM-13, REG-01, REG-02 | Extensive und intensive Begrünung und Retentionsdach auf flachen und geneigten Dächern, freie Streifen um Rand, Abläufe, Durchdringungen und Gauben, Kies, Schubschwellen, Randprofil, Schichtmengen, Eigenlast, Übergabe an Regenwasser, Probelauf im Tragwerk, IFC und Planblatt, Abstimmung mit der Solaranlage | Flächen, Mengen, Last, Hangabtrieb und Abfluss von Hand nachgerechnet, Tests und Prüfbilder im [Bericht](Test/BIM-23/Gruendach.md). Fachliche Durchsicht offen. |

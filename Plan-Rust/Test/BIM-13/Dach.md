@@ -58,7 +58,7 @@ Stand 27. Dezember 2026. Über der Dachplatte oder der Wandkrone nimmt jede gef�
 - **Prüfung.** Öffnung und Sturz müssen über die ganze Wanddicke im Giebel liegen. Die Meldung nennt, was fehlt, zum Beispiel „Bis zur Dachunterseite fehlen 3 cm für Öffnung und Sturz“. Öffnungen dürfen sich nicht überschneiden. Eine Dachänderung, die einem Fenster den Platz nimmt, lehnt das Programm mit dessen Namen ab.
 - **Sturzhöhe.** 20 cm sind ein Entwurfsmaß als Vorgabe, änderbar von 0 bis 1 m. Es ist kein Normwert und keine Bemessung.
 - **Ein Modell.** Die Öffnung teilt die Wandköpfe. 3D, Schnitt, Ansicht im Planbuch, Mengenliste mit Abzug und Öffnungszeile, Materialauszug und IFC (`IfcOpeningElement` und `IfcWindow` in der `IfcWall`) lesen dieselben Körper. Die Ansicht zeigt dafür erstmals die Wände über der Wandkrone. Wand und Sockel darunter reichen dort bis zur Außenkante statt nur bis zur Wandachse.
-- **Agent.** Der [Fachauftrag „Wände und Attika am Dach“](../../src/baukoerper/dach/fachauftrag.rs) setzt, ändert und entfernt Öffnungen und führt die Wände bis zum Dach, über dieselbe Fachoperation wie von Hand.
+- **Agent.** Der [Fachauftrag „Wände und Attika am Dach“](../../src/baukoerper/dach/fachauftrag.rs) setzt, ändert und entfernt Öffnungen führt die Wände bis zum Dach und deckt die Attika ab, über dieselben Fachoperationen wie von Hand.
 - **Bestehende Projekte.** Ohne Giebelöffnung und ohne geführte Innenwand steht nichts Neues in der Projektdatei.
 
 ## Innenwände unter First, Grat und Kehle
@@ -98,6 +98,46 @@ Aufgenommen am 27. Dezember im Programmfenster mit 1440 Pixeln Breite, Haus am H
 Die Flurwand läuft ungeteilt unter dem First des Haupthauses und der Kehle zum Anbau durch:
 
 ![Innenwand unter First und Kehle](Innenwand-First-Schnitt.png)
+
+## Rinne, Fallrohr und Attikaabdeckung
+
+Stand 28. Dezember 2026. Die Traufe erhält vorgehängte Rinnen und Fallrohre, die Attikakrone eine Abdeckung. Die Geometrie steht in [rand.rs](../../src/baukoerper/dach/rand.rs), der Arbeitsbereich „Traufe und Attika“ in [randfenster.rs](../../src/baukoerper/dach/randfenster.rs).
+
+- **Kein zweites Modell.** Rinnen und Fallrohre sind die Einträge der Dachentwässerung (REG-01), Abläufe bleiben am Dach. Neu sind dort nur freigestellte Maße. Flächen, Abflüsse und Einleitstellen rechnet weiter REG-01.
+- **Rinne.** Halbrund oder Kasten mit Zuschnitt oder Nennmaß, Breite, Tiefe, Gefälle und Lage unter der Dachhaut. Sie folgt der sichtbaren Traufe, Ecken laufen auf Gehrung, freie Enden erhalten Endstücke. Das Gefälle zeigt zum nächsten Ablauf derselben Rinne. Ohne Ablauf ist die Richtung offen und die Rinne liegt waagerecht.
+- **Fallrohr.** Durchmesser, Lage der Rohrachse und unteres Ende. Steht das Rohr neben dem Ablauf, zeichnet und zählt das Programm einen Versatz unter 45°.
+- **Attikaabdeckung.** Blech oder Platte mit Dicke, Überstand außen und innen, Tropfkante und Gefälle nach innen. Je gerader Kante ein Stück, an Außen- und Innenecken auf Gehrung geschlossen. Beim Blech ist die Tropfkante die Höhe der Abkantung an beiden Rändern.
+- **Offen bleibt offen.** Kein Maß ist vorbelegt. Ohne Querschnitt steht vor der Traufe nur eine gestrichelte Linie, ohne vollständige Höhen bleibt die Rohrlänge offen, ohne beide Überstände die Fläche der Abdeckung. Zum Zuschnitt schlägt das Programm keine Breite vor, weil dafür keine geprüfte Quelle vorliegt.
+- **Bedienung.** Rechtsklick am Dach, Suche oder Projektbaum. Der Bereich zeigt die Aufsicht mit Vorschau und nimmt den letzten Schritt mit „Rückgängig“ oder Strg+Z zurück.
+- **Agent.** Der Fachauftrag Dachentwässerung setzt die Maße von Rinne und Fallrohr, „Wände und Attika am Dach“ die Abdeckung. Nicht genannte Maße bleiben erhalten.
+- **Alte Projekte.** Dateien ohne die neuen Angaben laden und speichern unverändert.
+
+| Prüfung | Sollwert | Ergebnis |
+|---|---|---|
+| Rechteckhaus 10,36 × 6,36 m, Satteldach, Überstand 0,50 m | Je Traufe 11,36 m, zusammen 22,72 m, vier Endstücke | bestanden |
+| L-Haus, Kastenrinne 200 × 100 mm umlaufend | 3 · 9,36 + 2 + 2 · 4 = 38,08 m, drei Außenecken, eine Innenecke, zwei Endstücke. Blechinhalt 0,001568 m² · 38,48 m und zwei Endböden | bestanden |
+| Rinne 11,36 m, Ablauf bei 2,00 m, 5 mm/m | Hochpunkt am fernen Ende, 46,8 mm über dem Ablauf, nahes Ende 10 mm über dem Ablauf | bestanden |
+| Fallrohr mit 0,40 m Versatz | Länger um 0,40 · (√2 − 1) = 0,166 m | bestanden |
+| Abdeckung am Rechteckhaus, Attika 36 cm, je 3 cm Überstand | Länge 32,00 m, Grundfläche 32 · 0,42 = 13,44 m², bei 5 % Gefälle · √1,0025 | bestanden |
+| Dieselbe Abdeckung am L-Haus mit Innenecke | Länge 41,44 − 8 · 0,18 = 40,00 m, Grundfläche 16,80 m² | bestanden |
+| Blech mit 40 mm Abkantung | 13,44 + 2 · 32 · 0,04 = 16,00 m² und 16,80 + 2 · 40 · 0,04 = 20,00 m² | bestanden |
+| Platte 40 mm im Schnitt | 0,42 m breit, Unterseite 1,5 mm unter bis 19,5 mm über der Krone | bestanden |
+
+Die Inhalte stammen aus der Oberfläche der 3D-Körper. Sie stimmen nur, wenn die Körper an den Ecken geschlossen sind.
+
+Aufgenommen im Programmfenster mit 1440 Pixeln Breite, Haus am Hof. Die Maße sind Prüfwerte.
+
+| Rinne und Fallrohre in 3D | Dachaufsicht mit Gefällerichtung |
+|---|---|
+| ![Traufe in 3D](Traufe-3D.png) | ![Dachaufsicht](Traufe-Aufsicht.png) |
+
+| Schnitt durch beide Traufen | Arbeitsbereich |
+|---|---|
+| ![Schnitt an der Traufe](Traufe-Schnitt.png) | ![Traufe und Attika](Traufe-Angaben.png) |
+
+| Attikaabdeckung in 3D | Schnitt durch die Abdeckung |
+|---|---|
+| ![Abdeckung in 3D](Attikaabdeckung-3D.png) | ![Abdeckung im Schnitt](Attikaabdeckung-Schnitt.png) |
 
 ## Abnahmefall L-Haus mit Rücksprung
 
@@ -153,8 +193,15 @@ Beim Bedientest fiel auf, dass egui bei Tab ohne Fokus dem ersten Bedienelement 
 - Unter einer Gaubenöffnung endet auch eine geführte Innenwand an der Wandkrone.
 - Die Ansicht im Planbuch zeigt Giebel und Traufwände, aber noch keine Dachfläche und keine Gaube. Steht hinter einem höheren Bauteil ein niedrigerer Giebel, zeichnet sie ihn darüber statt verdeckt.
 - Gauben fehlen im IFC-Export. Die Dachfläche dort enthält die ganze rechteckige Gaubenöffnung.
-- Die Traufe hat noch keine Fußpfette, kein Traufbrett und keine Rinne. Die Wanddämmung endet an der Dachunterseite und schließt nicht an die Sparrendämmung an.
-- Der Attika fehlen Abdeckung und innere Bekleidung. Ein Flachdach mit 2 % Gefälle behält eine gleichmäßige Dicke, zur hohen Seite bleibt deshalb Luft über der Dachplatte.
+- Die Traufe hat noch keine Fußpfette und kein Traufbrett. Die Wanddämmung endet an der Dachunterseite und schließt nicht an die Sparrendämmung an.
+- Der Attika fehlt die innere Bekleidung. Ein Flachdach mit 2 % Gefälle behält eine gleichmäßige Dicke, zur hohen Seite bleibt Luft über der Dachplatte. Eine [Gefälledämmung auf ebener Platte](../BIM-25/Flachdach.md) vermeidet das.
+- Die Rinne liegt mit der Rückseite an der Dachkante, Rinnenhalter und Einlaufblech fehlen.
+- Hinter der Attika gibt es keine vorgehängte Rinne, vorhandene Einträge der Dachentwässerung werden dort nur in den Mengen als offen genannt.
+- Fallrohre haben einen Versatz unter 45° ohne einzelne Bögen. Hängen mehrere Abläufe an einem Rohr, ist nur der erste gezeichnet.
+- Die Wandung der Rinne ist mit 4 mm gezeichnet und keine Blechdicke.
+- Der Keil unter der geneigten Attikaabdeckung ist nicht modelliert. Bei der Platte steht die Wassernase nur in den Daten.
+- Rinnen, Fallrohre und Attikaabdeckung fehlen in IFC. Der Export nennt sie als nicht enthalten.
+- In der Aufsicht überlagern sich Beschriftungen von Rinne, Ablauf und Fallrohr mit Maßketten, wenn Abläufe eng beieinanderliegen.
 - Gauben nur auf achsparallelen Traufen.
 - Mehrteilige Dächer brauchen einen rechtwinkligen oder konvexen Umriss. Schräge Grundrisse gehen als Flach- oder Pultdach.
 - Der alte Hausausbau (H1) erwartet weiterhin genau einen Dachkörper.

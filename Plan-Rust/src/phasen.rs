@@ -22,6 +22,7 @@ mod staende;
 mod studio;
 pub(crate) use staende::Register;
 mod schnitte;
+pub(crate) mod serie; // BIM-20
 #[cfg(test)]
 mod tests;
 mod werkzeug;

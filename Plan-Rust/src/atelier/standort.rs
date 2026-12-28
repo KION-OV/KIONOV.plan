@@ -400,7 +400,7 @@ mod tests {
             vec![at(0., 0.), at(6., 0.), at(6., 4.), at(0., 4.)],
             -2.85,
             2.4,
-            Some((at(4., 1.), at(5., 3.))),
+            vec![(at(4., 1.), at(5., 3.))],
         );
         map.walls.push(Wall {
             a: at(3., 0.),
