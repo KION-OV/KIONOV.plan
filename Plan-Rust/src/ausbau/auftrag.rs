@@ -75,7 +75,7 @@ impl Auftrag {
                 // BIM-41: Eingestellte Höhe und Felder bleiben, wenn der neue Typ sie kennt.
                 let (hoehe, feld) = super::vorgabe(&t.id);
                 let hohl = !a.art().an_wand() && t.einstellbar();
-                a.hoehe = if hohl || hoehe.is_some() { a.hoehe.or(hoehe) } else { None };
+                a.hoehe = if hohl || a.art().an_wand() { a.hoehe.or(hoehe) } else { None };
                 a.feld = feld.and_then(|f| a.feld.or(Some(f)));
                 if !hohl {
                     a.revision.clear();
