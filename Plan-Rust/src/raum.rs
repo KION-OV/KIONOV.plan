@@ -191,6 +191,12 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-42: Wand- und Dachplatten der Hallen, Markierung der Stellplätze.
+    fn add_hallenbau(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::halle::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::fassade::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -1000,6 +1006,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
         result.add_erschliessung(book, origin, gap, None); // BIM-16
+        result.add_hallenbau(book, origin, gap, None); // BIM-42
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1030,6 +1037,7 @@ fn storey_scene(
         result.add_ausbau(doc, book, origin, gap, Some(ix)); // BIM-17
         result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
         result.add_erschliessung(book, origin, gap, Some(ix)); // BIM-16
+        result.add_hallenbau(book, origin, gap, Some(ix)); // BIM-42
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1582,6 +1590,7 @@ fn prepare(
             && book.fassaden.is_empty() // BIM-15
             && book.ausbau.is_empty()
             && book.tragwerk.is_empty()
+            && book.hallenbau.is_empty() // BIM-42
         {
             return scene(doc, selected);
         }
@@ -1592,6 +1601,7 @@ fn prepare(
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
         if cap {
+            sc.add_hallenbau(book, origin, 0., None); // BIM-42
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
             sc.add_dachrand(doc, book, origin, 0.); // BIM-13
             sc.add_solar(book, origin, 0.); // BIM-22

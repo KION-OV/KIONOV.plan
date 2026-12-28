@@ -145,6 +145,7 @@ pub struct Plan {
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
+    pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
     pub costs: Box<crate::kosten::Editor>,
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
@@ -363,6 +364,7 @@ impl Plan {
             dacheinbau: Default::default(), // BIM-24
             dachsicherheit: Default::default(), // BIM-26
             erschliessung: Default::default(), // BIM-16
+            halle: Default::default(), // BIM-42
             costs: Default::default(),
             site: Default::default(),
             grading: Default::default(),
@@ -1069,6 +1071,7 @@ impl Plan {
         self.dacheinbau = Default::default(); // BIM-24
         self.dachsicherheit = Default::default(); // BIM-26
         self.erschliessung = Default::default(); // BIM-16
+        self.halle = Default::default(); // BIM-42
         self.costs = Default::default();
         self.site = Default::default();
         self.grading = Default::default();

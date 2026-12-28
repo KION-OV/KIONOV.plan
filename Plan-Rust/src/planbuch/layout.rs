@@ -209,6 +209,16 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
             d.line(q(von), q(bis), 0.15, GREY);
         }
     }
+    // BIM-42: Wand- und Dachplatten der Hallen.
+    for t in crate::halle::ansicht(b, ax) {
+        let q = |[s, z]: [f64; 2]| pos2((s - x0) as f32 * unit, -z as f32 * unit);
+        for tri in t.dreiecke {
+            d.path(tri.map(q), t.farbe, 0.);
+        }
+        for [von, bis] in t.kanten {
+            d.line(q(von), q(bis), 0.15, GREY);
+        }
+    }
     if d.marks.is_empty() {
         return Err("Keine projizierbare Fassade.".into());
     }

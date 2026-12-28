@@ -31,7 +31,9 @@ mod schacht;
 pub(crate) mod tests;
 
 pub(crate) use anschluss::{anlagen, bauteil, hindernisse, laufweg};
-pub(crate) use ansicht::{dreiecke, drucken, flaechen, gelaender, rechtecke, schnitt, spanne, tabelle};
+pub(crate) use ansicht::{
+    dreiecke, drucken, flaechen, form_drucken, form_malen, gelaender, rechtecke, schnitt, spanne, tabelle, Form,
+};
 pub(crate) use auftrag::Auftrag;
 pub(crate) use befund::{befunde, uebersicht};
 pub(crate) use fachauftrag::FACHAUFTRAG;

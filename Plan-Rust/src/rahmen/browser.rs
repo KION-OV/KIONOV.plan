@@ -193,6 +193,10 @@ impl Plan {
             if zeile(ui, "Erschließung …", "", self.erschliessung.open, false) && frei {
                 self.run_entry_action(Action::Erschliessung);
             }
+            // BIM-42
+            if zeile(ui, "Hallen und Tiefgaragen …", "", self.halle.open, false) && frei {
+                self.run_entry_action(Action::Hallenbau);
+            }
         }
     }
 }

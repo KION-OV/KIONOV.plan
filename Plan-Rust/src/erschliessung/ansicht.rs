@@ -21,7 +21,7 @@ const SCHNITTHOEHE: f64 = 1.0;
 
 /// Grundriss in Zeichnungselementen, unabhängig von Bildschirm und Papier.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Form {
+pub(crate) enum Form {
     Flaeche(Vec<Pt>, u32),
     Linie { punkte: Vec<Pt>, farbe: u32, kraeftig: bool, gestrichelt: bool },
     /// Spitze in `ort`, `von` liegt dahinter.
@@ -233,41 +233,43 @@ fn konvex(k: Vec<Pt>) -> Vec<Vec<Pt>> {
 pub(super) fn malen(p: &Painter, book: &Book, ebene: usize, scale: f32, wahl: Option<Bauteil>, map: impl Fn(Pt) -> Pos2) {
     for (b, formen) in zeichnung(book, ebene) {
         let betont = wahl == Some(b);
-        for f in formen {
-            match f {
-                Form::Flaeche(k, c) => {
-                    for t in konvex(k) {
-                        p.add(Shape::convex_polygon(t.into_iter().map(&map).collect(), farbe(c), Stroke::NONE));
-                    }
-                }
-                Form::Linie { punkte, farbe: c, kraeftig, gestrichelt } => {
-                    let c = if betont { farbe(BLAU) } else { farbe(c) };
-                    let stift = Stroke::new(if kraeftig { 1.6f32 } else { 0.9 } + if betont { 0.6 } else { 0. }, c);
-                    let k: Vec<Pos2> = punkte.into_iter().map(&map).collect();
-                    if gestrichelt {
-                        p.extend(Shape::dashed_line(&k, stift, 5., 4.));
-                    } else {
-                        p.add(Shape::line(k, stift));
-                    }
-                }
-                Form::Pfeil { ort, von, breite } => {
-                    let l = (breite as f32 * scale * 0.22).clamp(4., 11.);
-                    p.add(Shape::convex_polygon(pfeil(map(ort), map(von), l).to_vec(), farbe(BLAU), Stroke::NONE));
-                }
-                Form::Kreis { ort, breite } => {
-                    let r = (breite as f32 * scale * 0.1).clamp(2.6, 5.);
-                    p.circle_stroke(map(ort), r, Stroke::new(1.4f32, farbe(BLAU)));
-                }
-                Form::Text { ort, text, platz } => {
-                    let g = p.layout_no_wrap(text, FontId::proportional(11.), farbe(TINTE));
-                    if g.size().x + 6. > platz as f32 * scale {
-                        continue;
-                    }
-                    let r = Align2::CENTER_CENTER.anchor_size(map(ort), g.size() + vec2(6., 2.));
-                    p.rect_filled(r, 3, Color32::WHITE.gamma_multiply(0.88));
-                    p.galley(r.min + vec2(3., 1.), g, farbe(TINTE));
-                }
+        formen.into_iter().for_each(|f| form_malen(p, f, scale, betont, &map));
+    }
+}
+/// Ein Zeichnungselement am Bildschirm, auch für Hallen und Tiefgaragen.
+pub(crate) fn form_malen(p: &Painter, f: Form, scale: f32, betont: bool, map: &impl Fn(Pt) -> Pos2) {
+    match f {
+        Form::Flaeche(k, c) => {
+            for t in konvex(k) {
+                p.add(Shape::convex_polygon(t.into_iter().map(map).collect(), farbe(c), Stroke::NONE));
             }
+        }
+        Form::Linie { punkte, farbe: c, kraeftig, gestrichelt } => {
+            let c = if betont { farbe(BLAU) } else { farbe(c) };
+            let stift = Stroke::new(if kraeftig { 1.6f32 } else { 0.9 } + if betont { 0.6 } else { 0. }, c);
+            let k: Vec<Pos2> = punkte.into_iter().map(map).collect();
+            if gestrichelt {
+                p.extend(Shape::dashed_line(&k, stift, 5., 4.));
+            } else {
+                p.add(Shape::line(k, stift));
+            }
+        }
+        Form::Pfeil { ort, von, breite } => {
+            let l = (breite as f32 * scale * 0.22).clamp(4., 11.);
+            p.add(Shape::convex_polygon(pfeil(map(ort), map(von), l).to_vec(), farbe(BLAU), Stroke::NONE));
+        }
+        Form::Kreis { ort, breite } => {
+            let r = (breite as f32 * scale * 0.1).clamp(2.6, 5.);
+            p.circle_stroke(map(ort), r, Stroke::new(1.4f32, farbe(BLAU)));
+        }
+        Form::Text { ort, text, platz } => {
+            let g = p.layout_no_wrap(text, FontId::proportional(11.), farbe(TINTE));
+            if g.size().x + 6. > platz as f32 * scale {
+                return;
+            }
+            let r = Align2::CENTER_CENTER.anchor_size(map(ort), g.size() + vec2(6., 2.));
+            p.rect_filled(r, 3, Color32::WHITE.gamma_multiply(0.88));
+            p.galley(r.min + vec2(3., 1.), g, farbe(TINTE));
         }
     }
 }
@@ -275,40 +277,42 @@ pub(super) fn malen(p: &Painter, book: &Book, ebene: usize, scale: f32, wahl: Op
 /// Grundriss auf Papier. `mm` sind Millimeter je Meter.
 pub(crate) fn drucken(d: &mut Drawing, book: &Book, ebene: usize, mm: f32, avoid: &mut Vec<Rect>, at: impl Fn(Pt) -> Pos2) {
     for (_, formen) in zeichnung(book, ebene) {
-        for f in formen {
-            match f {
-                Form::Flaeche(k, c) => {
-                    for t in konvex(k) {
-                        d.path(t.into_iter().map(&at).collect::<Vec<_>>(), c, 0.);
-                    }
+        formen.into_iter().for_each(|f| form_drucken(d, f, mm, &at));
+    }
+    avoid.extend(rechtecke(book, ebene).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))));
+}
+/// Dasselbe Zeichnungselement auf Papier.
+pub(crate) fn form_drucken(d: &mut Drawing, f: Form, mm: f32, at: &impl Fn(Pt) -> Pos2) {
+    match f {
+        Form::Flaeche(k, c) => {
+            for t in konvex(k) {
+                d.path(t.into_iter().map(at).collect::<Vec<_>>(), c, 0.);
+            }
+        }
+        Form::Linie { punkte, farbe, kraeftig, gestrichelt } => {
+            let w = if kraeftig { 0.35 } else { 0.18 };
+            let k: Vec<Pos2> = punkte.into_iter().map(at).collect();
+            if gestrichelt {
+                for s in k.windows(2) {
+                    striche(s[0], s[1], |a, b| d.line(a, b, w, farbe));
                 }
-                Form::Linie { punkte, farbe, kraeftig, gestrichelt } => {
-                    let w = if kraeftig { 0.35 } else { 0.18 };
-                    let k: Vec<Pos2> = punkte.into_iter().map(&at).collect();
-                    if gestrichelt {
-                        for s in k.windows(2) {
-                            striche(s[0], s[1], |a, b| d.line(a, b, w, farbe));
-                        }
-                    } else {
-                        d.path(k, farbe, w);
-                    }
-                }
-                Form::Pfeil { ort, von, breite } => {
-                    d.path(pfeil(at(ort), at(von), (breite as f32 * mm * 0.22).min(2.4)), BLAU, 0.);
-                }
-                Form::Kreis { ort, breite } => d.circle(at(ort), (breite as f32 * mm * 0.1).min(0.7), BLAU, 0.25),
-                Form::Text { ort, text, platz } => {
-                    let b = crate::planblatt::width(&text, 2.2, false);
-                    if b + 1. <= platz as f32 * mm {
-                        let m = at(ort);
-                        d.fill(Rect::from_center_size(m, vec2(b + 1., 3.)), PAPIER);
-                        d.text(m.x, m.y, text, 2.2, TINTE, false, 0);
-                    }
-                }
+            } else {
+                d.path(k, farbe, w);
+            }
+        }
+        Form::Pfeil { ort, von, breite } => {
+            d.path(pfeil(at(ort), at(von), (breite as f32 * mm * 0.22).min(2.4)), BLAU, 0.);
+        }
+        Form::Kreis { ort, breite } => d.circle(at(ort), (breite as f32 * mm * 0.1).min(0.7), BLAU, 0.25),
+        Form::Text { ort, text, platz } => {
+            let b = crate::planblatt::width(&text, 2.2, false);
+            if b + 1. <= platz as f32 * mm {
+                let m = at(ort);
+                d.fill(Rect::from_center_size(m, vec2(b + 1., 3.)), PAPIER);
+                d.text(m.x, m.y, text, 2.2, TINTE, false, 0);
             }
         }
     }
-    avoid.extend(rechtecke(book, ebene).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))));
 }
 fn striche(a: Pos2, b: Pos2, mut f: impl FnMut(Pos2, Pos2)) {
     let l = a.distance(b);

@@ -99,6 +99,15 @@ fn tragtyp(id: &str, art: Art) -> R<&'static super::Tragtyp> {
     Ok(t)
 }
 
+/// Von Hand oder im Auftrag liegt ein Träger unter der Decke. Nur die Halle
+/// legt ihre Binder darüber (BIM-42).
+fn unter_decke_pruefen(v: f64) -> R<()> {
+    if v.is_finite() && (0. ..=3.).contains(&v) {
+        return Ok(());
+    }
+    Err("Der Abstand unter der Decke liegt zwischen 0 und 3 m.".into())
+}
+
 impl Auftrag {
     /// Einstieg für Agenten. Der Agentenkanal ist noch nicht angeschlossen.
     #[cfg_attr(not(test), allow(dead_code))]
@@ -126,6 +135,7 @@ impl Auftrag {
                 format!("Raster {nx} × {ny} · {t}")
             }
             Self::Traeger { ebene, typ, a, b, unter_decke } => {
+                unter_decke_pruefen(*unter_decke)?;
                 let t = tragtyp(typ, Art::Traeger)?;
                 let id = neu.naechster_traeger();
                 let von = neu.stuetze_an(*ebene, *a, GLEICH).map(|s| s.id);
@@ -200,6 +210,7 @@ impl Auftrag {
                 format!("S-{id:02} · Unterkante {} · Oberkante {}", unten.text(), oben.text())
             }
             Self::TraegerHoehe { traeger: id, unter_decke } => {
+                unter_decke_pruefen(*unter_decke)?;
                 traeger(&mut neu, *id)?.unter_decke = *unter_decke;
                 format!("T-{id:02} · {:.2} m unter der Decke", unter_decke).replace('.', ",")
             }
