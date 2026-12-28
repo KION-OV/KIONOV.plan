@@ -217,6 +217,7 @@ pub struct Plan {
     pub(crate) stuetze: crate::stuetze::werkzeug::Werkzeug,
     pub(crate) ausbau: crate::ausbau::Werkzeug, // BIM-17
     pub(crate) fassade: crate::fassade::dialog::Werkzeug, // BIM-15
+    pub(crate) glaswand: crate::glaswand::dialog::Werkzeug, // BIM-39
     pub(crate) luft: crate::lueftung::Fenster, // LUE-03
     pub(crate) trinkwasser: crate::trinkwasser::Fenster, // SAN-01
     pub(crate) abwasser: crate::abwasser::Fenster, // SAN-04
@@ -440,6 +441,7 @@ impl Plan {
             stuetze: Default::default(),
             ausbau: Default::default(),
             fassade: Default::default(), // BIM-15
+            glaswand: Default::default(), // BIM-39
             luft: Default::default(),
             trinkwasser: Default::default(), // SAN-01
             abwasser: Default::default(), // SAN-04
@@ -1069,6 +1071,7 @@ impl Plan {
         self.rooms = Default::default();
         self.types = Default::default();
         self.fassade = Default::default(); // BIM-15
+        self.glaswand = Default::default(); // BIM-39
         self.constraints = Default::default();
         self.field = Default::default();
         self.help_open = false;

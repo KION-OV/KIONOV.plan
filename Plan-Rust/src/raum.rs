@@ -580,6 +580,8 @@ struct Cutout {
     head: f32,
     kind: Kind,
     picked: bool,
+    /// BIM-39: Tür mit gläsernem Blatt.
+    glas: bool,
 }
 impl Cutout {
     fn build(
@@ -674,6 +676,16 @@ impl Cutout {
                     selected: self.picked,
                 });
             }
+        } else if self.glas {
+            // BIM-39: Glasblatt der Trennwand mit Griff, ohne Holzfüllung.
+            sc.panes.push(Pane {
+                owner: 0,
+                corners: [ax.p(a, 0., c), ax.p(b, 0., c), ax.p(b, 0., d), ax.p(a, 0., d)],
+                selected: self.picked,
+            });
+            let x = if self.reversed { a + (b - a) * 0.08 } else { b - (b - a) * 0.08 };
+            let h = c + (d - c).min(2.) * 0.49;
+            ax.brick(sc, [x - 0.012, x + 0.012], [-0.05, 0.05], [h - 0.15, h + 0.15], frame);
         } else {
             let face = if self.picked { [87, 196, 202] } else { OAK };
             let t = half.min(0.024);
@@ -746,11 +758,22 @@ fn wall(
     let h = (wall.height as f32).max(0.001);
     sc.plans.push(ax.rect(0., length, -half, half, 0.));
     for t in &schichten.teile {
+        // BIM-39: Glas der Trennwand als durchsichtige Fläche.
+        if t.lage == Lage::Glas {
+            let e = |i: usize, j: usize, z: f64| V::from((t.polygon[i] + t.polygon[j]) * 0.5 - origin).z(z as f32);
+            sc.panes.push(Pane {
+                owner: wall.id,
+                corners: [e(0, 3, t.unten), e(1, 2, t.unten), e(1, 2, t.oben), e(0, 3, t.oben)],
+                selected: selected == Some(wall.id),
+            });
+            continue;
+        }
         let color = match t.lage {
             Lage::Aussen | Lage::Massiv => WHITE,
             Lage::Innen => [247, 248, 244],
             Lage::Kern | Lage::Randfuss => [164, 180, 189],
             Lage::Sturz => [198, 137, 69],
+            Lage::Glas | Lage::Profil => [72, 84, 94], // BIM-39
             Lage::Daemmung => [230, 199, 139],
             Lage::Randbeton => [155, 166, 175],
             Lage::Randholz => holzdecke::HOLZ, // BIM-04
@@ -799,6 +822,7 @@ fn wall(
                 head,
                 kind: o.kind,
                 picked: selected == Some(o.id),
+                glas: schichten.glastueren.contains(&o.id),
             }
             .build(sc, ax, half, frame);
             for b in &mut sc.bricks[start as usize..] {
@@ -821,7 +845,8 @@ fn wall(
                             1 << 63
                         } else {
                             0
-                        },
+                        }
+                        ^ if schichten.glastueren.contains(&o.id) { 1 << 62 } else { 0 }, // BIM-39
                 });
             }
         }
@@ -1598,6 +1623,7 @@ fn prepare(
             && book.oeffnungen.is_empty()
             && book.fassaden.is_empty() // BIM-15
             && book.vorbauten.is_empty() // BIM-38
+            && book.glaswaende.is_empty() // BIM-39
             && book.ausbau.is_empty()
             && book.tragwerk.is_empty()
         {

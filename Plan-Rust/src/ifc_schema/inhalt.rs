@@ -258,7 +258,7 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Wände mit lokaler Abweichung vom Typ", stand: [T, T], zaehlen: typen_mit_abweichung,
         hinweis: "Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug" },
     Inhalt { titel: "Ausstattung von Türen und Fenstern", stand: [N, N], zaehlen: oeffnungen,
-        hinweis: "Teilung, Beschlag und Verschattung fehlen; Öffnung, Rahmen und Blatt werden geschrieben" },
+        hinweis: "Teilung und Verschattung fehlen; Öffnung, Rahmen, Blatt, Torschienen sowie Beschlag, Schließung und Schutz mit Quelle werden geschrieben" }, // BIM-39
     Inhalt { titel: "Türübergänge und Schwellen", stand: [N, N], zaehlen: tuerprofile,
         hinweis: "Profile fehlen" },
     Inhalt { titel: "Mehrschichtige Decken", stand: [T, T], zaehlen: decken,
@@ -273,8 +273,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt" }, // BIM-35
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
-    Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
-        hinweis: "Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen" },
+    Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,
+        hinweis: "Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen" },
     Inhalt { titel: "Podeste, Dachausbau und Dachschichten", stand: [N, N], zaehlen: ausbauteile,
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,

@@ -808,6 +808,7 @@ impl Plan {
             self.achsen_fenster(c); // BIM-33
             self.ausbau_fenster(c); // BIM-17
             self.fassade_fenster(c); // BIM-15
+            self.glaswand_fenster(c); // BIM-39
             self.giebel_fenster(c); // BIM-13
             self.luft_fenster(c); // LUE-03
             self.trinkwasser_fenster(c); // SAN-01

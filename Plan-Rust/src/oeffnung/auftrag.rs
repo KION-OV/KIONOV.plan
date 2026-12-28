@@ -68,6 +68,12 @@ pub enum Auftrag {
     Rahmen { id: u32, rahmen: Rahmen },
     /// Setzt, ändert oder entfernt (`null`) die Verschattung.
     Verschattung { id: u32, verschattung: Option<Verschattung> },
+    /// BIM-39: Setzt oder entfernt (`null`) eine Angabe wie Beschlag oder
+    /// Feuerschutz mit ihrer Quelle.
+    Angabe { id: u32, art: crate::tuer::Angabenart, angabe: Option<crate::tuer::Angabe> },
+    /// BIM-39: Platzbedarf eines Tors oder einer in der Wand laufenden Tür.
+    /// Ohne Angabe (`null`) gilt er als offen und wird nicht geprüft.
+    Raumbedarf { id: u32, raumbedarf: Option<crate::tuer::Raumbedarf> },
     /// Legt fest, welche Wandseite an dieser Öffnung außen ist.
     Aussenseite { id: u32, seite: Wandseite },
     /// Entfernt die Ausstattung. Die Öffnung selbst bleibt.
@@ -185,6 +191,11 @@ impl Auftrag {
                 let mut a = v.ausstattung();
                 a.aussen = alt_a.aussen;
                 a.verschattung = alt_a.verschattung;
+                // BIM-39: Angaben bleiben. Der Raumbedarf gehört zur Flügelart.
+                a.tuer.angaben = alt_a.tuer.angaben.clone();
+                if crate::tuer::besonders(&a) == crate::tuer::besonders(&alt_a) {
+                    a.tuer.raumbedarf = alt_a.tuer.raumbedarf.clone();
+                }
                 // Fenster behalten Öffnungsrichtung und Bandseite. Bei Türen
                 // bestimmt beides das Bauteil der Zeichnung.
                 if item.kind != Kind::Door && alt.zu(*id).is_some() {
@@ -250,7 +261,9 @@ impl Auftrag {
                 let (item, wand) = oeffnung(doc, *id)?;
                 let mut a = ausstattung(doc, alt, item, wand);
                 let mut n = item.clone();
-                if item.kind == Kind::Door {
+                if crate::tuer::besonders(&a).is_some() {
+                    a.spiegeln(); // BIM-39
+                } else if item.kind == Kind::Door {
                     let band = anschlag(item, wand, &a).0.andere();
                     anschlag_setzen(&mut n, wand, &mut a, Some(band), None);
                 } else {
@@ -265,7 +278,11 @@ impl Auftrag {
             Self::Teilung { id, fluegel } => {
                 let (item, wand) = oeffnung(doc, *id)?;
                 let mut a = ausstattung(doc, alt, item, wand);
+                let vorher = crate::tuer::besonders(&a);
                 a.fluegel = fluegel.clone();
+                if crate::tuer::besonders(&a) != vorher {
+                    a.tuer.raumbedarf = crate::tuer::besonders(&a).and_then(crate::tuer::raumbedarf); // BIM-39
+                }
                 let text = format!("{} · Teilung {}", kennung(item), a.teilung());
                 neu.0.insert(*id, a);
                 (doc.clone(), Some(*id), text)
@@ -288,6 +305,30 @@ impl Auftrag {
                 };
                 neu.0.insert(*id, a);
                 (doc.clone(), Some(*id), text)
+            }
+            Self::Angabe { id, art, angabe } => {
+                let (item, wand) = oeffnung(doc, *id)?;
+                let mut a = ausstattung(doc, alt, item, wand);
+                let text = match angabe {
+                    Some(x) => {
+                        a.tuer.angaben.insert(*art, x.clone());
+                        format!("{} · {}: {}", kennung(item), art.titel(), x.wert)
+                    }
+                    None => {
+                        a.tuer.angaben.remove(art);
+                        format!("{} · {} offen", kennung(item), art.titel())
+                    }
+                };
+                neu.0.insert(*id, a);
+                (doc.clone(), Some(*id), text)
+            }
+            Self::Raumbedarf { id, raumbedarf } => {
+                let (item, wand) = oeffnung(doc, *id)?;
+                let mut a = ausstattung(doc, alt, item, wand);
+                a.tuer.raumbedarf = raumbedarf.clone();
+                neu.0.insert(*id, a);
+                let was = if raumbedarf.is_some() { "Raumbedarf eingetragen" } else { "Raumbedarf offen" };
+                (doc.clone(), Some(*id), format!("{} · {was}", kennung(item)))
             }
             Self::Aussenseite { id, seite } => {
                 let (item, wand) = oeffnung(doc, *id)?;
@@ -342,6 +383,11 @@ impl Auftrag {
                 Some(format!(" · Stock {} × {} mm", super::mm(m.stock[0]), super::mm(m.stock[1])))
             })
             .unwrap_or_default();
+        // BIM-39: Zu wenig Platz für ein Tor steht sofort in der Meldung.
+        if let Some(h) = id.and_then(|id| crate::tuer::pruefung::pruefe(&p.doc, &p.book, id)?.hinweise.into_iter().next()) {
+            p.note(format!("{text}{zusatz}. {h}"), true);
+            return Ok(text);
+        }
         p.note(format!("{text}{zusatz}. Strg+Z nimmt es zurück."), false);
         Ok(text)
     }

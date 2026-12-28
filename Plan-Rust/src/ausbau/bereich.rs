@@ -16,7 +16,7 @@ impl Plan {
 
     /// Startet das Zeichnen eines freien Bereichs mit diesem Typ.
     pub(crate) fn ausbau_bereich_starten(&mut self, typ: &str) {
-        let Some(t) = super::typ(typ).filter(|t| t.art != Art::Wand) else {
+        let Some(t) = super::typ(typ).filter(|t| !t.art.an_wand()) else {
             self.note(format!("{typ} lässt sich nicht als freier Bereich zeichnen."), true);
             return;
         };

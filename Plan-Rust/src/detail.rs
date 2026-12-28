@@ -531,6 +531,9 @@ pub struct Book {
     // BIM-15: Bekleidungsraster, Pfosten und Riegel vor Außenwänden.
     #[serde(default, skip_serializing_if = "crate::fassade::Fassaden::is_empty")]
     pub(crate) fassaden: crate::fassade::Fassaden,
+    // BIM-39: Raster der Glastrennwände.
+    #[serde(default, skip_serializing_if = "crate::glaswand::Glaswaende::is_empty")]
+    pub(crate) glaswaende: crate::glaswand::Glaswaende,
     // DET-01: offene Detailaufträge nach Modelländerungen.
     #[serde(default, skip_serializing_if = "crate::detailauftrag::Register::is_empty")]
     pub(crate) detailauftraege: crate::detailauftrag::Register,
@@ -674,6 +677,7 @@ impl Book {
         self.feet.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.thresholds.retain(|id,_| all.get(id)==Some(&Kind::Door));
         self.oeffnungen.abgleichen(&all); // BIM-14
+        self.glaswaende.abgleichen(&all); // BIM-39
         self.freiraeume.abgleichen(&all); // DET-02
         self.anschlussdetails.abgleichen(&all); // DET-03
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
@@ -704,6 +708,7 @@ impl Book {
         if let Some(form) = self.volumes.forms.0.get(&b.wall) {
             out.volumes.forms.0.insert(b.wall, form.clone());
         }
+        out.glaswaende = self.glaswaende.auszug(b.wall); // BIM-39
         out
     }
     pub fn store(&mut self, b: &Basis, s: &Spec) {
@@ -877,6 +882,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.raumtypen.pruefe()?; // BIM-35
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
+    book.glaswaende.pruefe(doc, book)?; // BIM-39
     book.detailauftraege.pruefe()?; // DET-01
     book.freiraeume.pruefe()?; // DET-02
     book.anschlussdetails.pruefe()?; // DET-03

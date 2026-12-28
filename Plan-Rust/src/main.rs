@@ -145,6 +145,8 @@ mod studiotest;
 mod stuetze;
 // BIM-14: Öffnung und Verschattung.
 mod oeffnung;
+mod tuer; // BIM-39
+mod glaswand; // BIM-39
 mod teilgeschoss;
 mod stufen;
 mod symbol;

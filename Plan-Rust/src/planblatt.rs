@@ -1016,6 +1016,8 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
                 Lage::Daemmung => 0xefd9a5,
                 Lage::Kern => 0x425968,
                 Lage::Innen => 0xcfd7db,
+                Lage::Glas => 0xcfe7f0, // BIM-39
+                Lage::Profil => 0x425968,
                 _ => continue,
             };
             let [a, b, c1, d1] = t.polygon.map(|p| v.at(p));

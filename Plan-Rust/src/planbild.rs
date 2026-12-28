@@ -158,7 +158,7 @@ impl Model {
                     && self
                         .einbau
                         .as_ref()
-                        .is_some_and(|(o, f)| b.oeffnungen == *o && b.freiraeume == *f)
+                        .is_some_and(|(o, f, g)| b.oeffnungen == *o && b.freiraeume == *f && b.glaswaende == *g)
             }
             _ => false,
         };
@@ -183,6 +183,7 @@ impl Model {
                 types: b.types.clone(),
                 oeffnungen: b.oeffnungen.clone(),
                 freiraeume: b.freiraeume.clone(),
+                glaswaende: b.glaswaende.clone(), // BIM-39
                 ..Default::default()
             };
             layers = crate::schichten::modell(&parts, &input);
@@ -192,7 +193,7 @@ impl Model {
             }
             (input.walls, input.windows, input.types)
         });
-        let einbau = book.map(|b| (b.oeffnungen.clone(), b.freiraeume.clone()));
+        let einbau = book.map(|b| (b.oeffnungen.clone(), b.freiraeume.clone(), b.glaswaende.clone()));
         let mut walls = HashMap::new();
         let mut nodes = HashMap::<Corner, Vec<usize>>::new();
         let mut next = Vec::new();
@@ -736,11 +737,15 @@ fn layer_wall(p: &Painter, w: &crate::schichten::Wand, v: View, style: Style, ha
             Lage::Daemmung => Col::from_rgb(232, 211, 162),
             Lage::Aussen => Col::from_rgb(219, 214, 199),
             Lage::Innen => Col::from_rgb(230, 232, 231),
+            Lage::Glas => Col::from_rgb(170, 214, 232), // BIM-39
+            Lage::Profil => Col::from_rgb(70, 87, 101),
             Lage::Sturz | Lage::Randbeton | Lage::Randfuss | Lage::Randholz | Lage::Randdaemmung | Lage::Randputz => continue,
         };
-        let color = if half < 3. {
+        let color = if t.lage == Lage::Glas {
+            grey
+        } else if half < 3. {
             style.color(INK)
-        } else if matches!(t.lage, Lage::Kern | Lage::Massiv) {
+        } else if matches!(t.lage, Lage::Kern | Lage::Massiv | Lage::Profil) {
             style.color(grey)
         } else {
             grey

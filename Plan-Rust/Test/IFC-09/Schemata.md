@@ -149,14 +149,14 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Wände mit abweichender Schichtsumme | teilweise | teilweise | Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben |
 | Bauteile mit Typ ohne Typobjekt | nicht | nicht | Nur Wandtypen mit gemeinsamem Aufbau und Fensterfamilien ergeben ein IFC-Typobjekt; Maße bleiben am Bauteil |
 | Wände mit lokaler Abweichung vom Typ | teilweise | teilweise | Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug |
-| Ausstattung von Türen und Fenstern | nicht | nicht | Teilung, Beschlag und Verschattung fehlen; Öffnung, Rahmen und Blatt werden geschrieben |
+| Ausstattung von Türen und Fenstern | nicht | nicht | Teilung und Verschattung fehlen; Öffnung, Rahmen, Blatt, Torschienen sowie Beschlag, Schließung und Schutz mit Quelle werden geschrieben |
 | Türübergänge und Schwellen | nicht | nicht | Profile fehlen |
 | Mehrschichtige Decken | teilweise | teilweise | Rohplatte und Bodenaufbau werden als je ein Körper geschrieben, ohne Schichten, Gefälle und Schichtränder |
 | Holzbalkendecken | teilweise | teilweise | Balken und Beplankung werden als eine Platte geschrieben |
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
-| Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
+| Innenausbau | teilweise | teilweise | Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
 | Gründach | teilweise | teilweise | Schichten, Kies und Randteile als eigene Körper, Durchdringungen und Quellen fehlen |
 | Dachrinnen, Fallrohre und Attikaabdeckung | nicht | nicht | Traufe und Attikakrone fehlen, Dach und Wände werden geschrieben |
@@ -211,7 +211,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCDOOR | teilweise | vollständig | teilweise | vollständig | Rahmen und Blatt als einfache Körper |
 | IFCSLAB | vollständig | vollständig | vollständig | vollständig | Rohplatte, Dachplatte und freie Platten |
 | IFCROOF | vollständig | vollständig | vollständig | vollständig | Flachdach als Zusammenstellung, geneigtes Dach mit eigenem Körper |
-| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Gründach je Schicht |
+| IFCCOVERING | teilweise | vollständig | teilweise | vollständig | Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Innenausbau und Gründach je Schicht |
 | IFCSTAIR | teilweise | vollständig | teilweise | vollständig | Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte |
 | IFCSTAIRFLIGHT | teilweise | vollständig | teilweise | vollständig | Gerader Lauf mit Stufen und Wangen |
 | IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen und Rampen |

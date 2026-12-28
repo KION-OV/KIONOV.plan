@@ -7,6 +7,8 @@ mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
+mod tuerbild; // BIM-39
+mod ausbaubild; // BIM-41
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
@@ -146,6 +148,10 @@ const EINHEITENBILD: usize = RAUMTYPBILD + raumtypbild::NAMEN.len();
 const DACHFORMBILD: usize = EINHEITENBILD + einheitenbild::NAMEN.len();
 /// BIM-38: Erstes Bild der Vordächer und Wintergärten.
 const VORBAUBILD: usize = DACHFORMBILD + dachformbild::NAMEN.len();
+/// BIM-39: Erstes Bild zu Türen und Trennwänden.
+const TUERBILD: usize = VORBAUBILD + vorbaubild::NAMEN.len();
+/// BIM-41: Erstes Bild zum Ausbau.
+const AUSBAUBILD: usize = TUERBILD + tuerbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -416,6 +422,8 @@ impl Plan {
         names.extend(einheitenbild::NAMEN); // BIM-34
         names.extend(dachformbild::NAMEN); // BIM-36
         names.extend(vorbaubild::NAMEN); // BIM-38
+        names.extend(tuerbild::NAMEN); // BIM-39
+        names.extend(ausbaubild::NAMEN); // BIM-41
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -584,6 +592,8 @@ impl Plan {
                             || *n == EINHEITENBILD // BIM-34
                             || *n == DACHFORMBILD // BIM-36
                             || *n == VORBAUBILD // BIM-38
+                            || *n == TUERBILD // BIM-39
+                            || *n == AUSBAUBILD // BIM-41
                     })
                 {
                     r.index = first;
@@ -696,6 +706,8 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= AUSBAUBILD => ausbaubild::screen(self, n - AUSBAUBILD), // BIM-41
+                n if n >= TUERBILD => tuerbild::screen(self, n - TUERBILD), // BIM-39
                 n if n >= VORBAUBILD => vorbaubild::screen(self, n - VORBAUBILD), // BIM-38
                 n if n >= DACHFORMBILD => dachformbild::screen(self, n - DACHFORMBILD), // BIM-36
                 n if n >= EINHEITENBILD => einheitenbild::screen(self, n - EINHEITENBILD), // BIM-34

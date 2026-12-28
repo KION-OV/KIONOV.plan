@@ -230,6 +230,9 @@ impl Plan {
                 }
                 self.kontext_achsen(ui, crate::achsen::Glied::Wand(id)); // BIM-33
                 self.kontext_vorbauten(ui, m.punkt); // BIM-38
+                if punkt(ui, "Glastrennwand …", "") {
+                    self.glaswand_oeffnen(id) // BIM-39
+                }
                 if punkt(ui, "Querschnitt hier", "") {
                     self.section_at(&i)
                 }

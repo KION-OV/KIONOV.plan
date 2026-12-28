@@ -729,6 +729,9 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::stuetze::ansicht::tabelle(book, m));
     // BIM-14: Bestellliste der ausgestatteten Fenster und Türen.
     out.extend(crate::oeffnung::ansicht::tabelle(doc, book, m));
+    // BIM-39: alle Türen und Fenster mit Bauart, Maß, Anschlag und Beschlag, dazu die Glastrennwände.
+    out.extend(crate::tuer::liste::tabelle(doc, book, m));
+    out.extend(crate::glaswand::ansicht::tabelle(doc, book, m));
     // BIM-16: Treppen mit Form, Steigungen, Flächen, Geländer und Volumen.
     out.extend(crate::treppe::ausstattung::tabelle(book, m));
     // BIM-11: Flächen je Geschoss und Teilgeschoss, Lufträume und Rücksprünge.
@@ -780,6 +783,9 @@ fn material_label(m: &Meta, name: &str) -> &'static str {
             "Enduit intérieur",
         ),
         "Mauerwerk" => m.t("Mauerwerk", "Muratura", "Masonry", "Maçonnerie"),
+        // BIM-39
+        "Trennwandglas" => m.t("Glas der Trennwand", "Vetro della parete divisoria", "Partition glass", "Verre de la cloison"),
+        "Trennwandprofil" => m.t("Profile der Trennwand", "Profili della parete divisoria", "Partition profiles", "Profilés de la cloison"),
         "Brettsperrholz" => m.t(
             "Brettsperrholz",
             "Legno a strati incrociati",

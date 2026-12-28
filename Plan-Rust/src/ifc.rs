@@ -13,6 +13,8 @@ use std::fmt::Write;
 
 mod achsen; // BIM-33
 mod giebel; // BIM-13
+mod glaswand; // BIM-39
+mod ausbau; // BIM-41
 mod gruendach;
 mod erschliessung; // BIM-16
 mod profilkoerper;
@@ -827,7 +829,11 @@ impl File {
             )
         } else {
             let d = 0.048_f64.min(depth);
-            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], OAK));
+            let glas = book.oeffnungen.zu(id).is_some_and(crate::tuer::glasblatt); // BIM-39
+            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], if glas { GLASS } else { OAK }));
+            for (p, mass, rgb) in crate::tuer::ansicht::wandteile(book, w, o) {
+                solids.push(self.brick([p[0], p[1] - offset, p[2] - bottom], mass, rgb));
+            }
             (
                 "DOOR",
                 tr(m, ["Tür", "Porta", "Door", "Porte"]),
@@ -929,6 +935,7 @@ impl File {
                 ),
             ]);
         }
+        glaswand::tuerangaben(book, w, o, &mut data); // BIM-39
         self.properties(elem, &key, &id.to_string(), &data);
         elem
     }
@@ -942,6 +949,7 @@ impl File {
         level: Location,
         roof: bool,
         founding: bool,
+        raeume: &crate::ausbau::geometrie::Flaeche, // BIM-41: raumbezogene Fußböden
         contained: &mut Vec<Id>,
     ) {
         let f = &h.levels[i];
@@ -1033,7 +1041,12 @@ impl File {
         }
         if p.finish > 0. {
             let at = self.place(level.place, 0., 0., -p.finish, None);
-            let body = self.prism(profile, p.finish, 0xe5d6be);
+            let (body, raumweise) = if raeume.is_empty() {
+                (Some(self.prism(profile, p.finish, 0xe5d6be)), 0.)
+            } else {
+                self.restboden(&p.outline, &loecher, raeume, p.finish, 0xe5d6be)
+            };
+            let Some(body) = body else { return };
             let tag = format!("FLOOR-{i}");
             let key = format!("floor/{i}");
             let id = self.root(
@@ -1059,7 +1072,7 @@ impl File {
                     ("Finish", length(p.top)),
                     ("Screed", length(p.screed)),
                     ("ImpactInsulation", length(p.finish - p.top - p.screed)),
-                    ("NetArea", area(net)),
+                    ("NetArea", area(net - raumweise)),
                 ],
             );
             contained.push(id);
@@ -1500,7 +1513,11 @@ impl File {
                         .get(&item.id)
                         .map(Vec::as_slice)
                         .unwrap_or_default();
-                    let id = self.wall(level, m, item, cuts, book, &mut contained);
+                    // BIM-39: Glastrennwände mit Pfosten, Riegeln und Glasfeldern.
+                    let id = match self.glastrennwand(level, m, d, item, cuts, book, &mut contained) {
+                        Some(id) => id,
+                        None => self.wall(level, m, item, cuts, book, &mut contained),
+                    };
                     walls.insert(item.id, id);
                 }
                 Kind::Light | Kind::Air if !network.iter().any(|v| v.anchor == Some(item.id)) => {
@@ -1520,10 +1537,11 @@ impl File {
                 book.volumes
                     .footings
                     .is_base(&crate::baukoerper::gruendung::Base::floor(book, i)),
+                &ausbau::raumboeden(d, book, i),
                 &mut contained,
             );
             if i + 1 == h.levels.len() {
-                self.deck(m, book, h, i, level, true, false, &mut contained);
+                self.deck(m, book, h, i, level, true, false, &vec![], &mut contained);
             }
             self.stair(m, h, i, level, &mut contained);
         }
@@ -1660,6 +1678,7 @@ impl File {
             self.giebelfenster(Location { obj: id, place: pos }, m, &k, &mut contained);
         }
         self.gruendach(level, book, i, &mut contained); // BIM-23
+        self.innenausbau(level, d, book, i, z, &mut contained); // BIM-41
         for t in &book.volumes.turns {
             let lower = t
                 .base
