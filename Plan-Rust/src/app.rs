@@ -153,6 +153,7 @@ pub struct Plan {
     pub(crate) balkone: Box<crate::balkon::Editor>, // BIM-32
     pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
     pub costs: Box<crate::kosten::Editor>,
+    pub(crate) richtpreise: Box<crate::richtpreise::Fenster>, // KOS-01
     pub site: Box<crate::gelaende::Editor>,
     pub(crate) blender: crate::blender::Editor, // CAD-12
     pub(crate) grading: crate::gelaende::erdarbeit::Editor,
@@ -380,6 +381,7 @@ impl Plan {
             balkone: Default::default(), // BIM-32
             aussenleitungen: Default::default(), // LAND-10
             costs: Default::default(),
+            richtpreise: Default::default(), // KOS-01
             site: Default::default(),
             grading: Default::default(),
             land_tools: None,
@@ -1110,6 +1112,7 @@ impl Plan {
         self.balkone = Default::default(); // BIM-32
         self.aussenleitungen = Default::default(); // LAND-10
         self.costs = Default::default();
+        self.richtpreise.zuruecksetzen(); // KOS-01
         self.site = Default::default();
         self.grading = Default::default();
         self.land_tools = None;

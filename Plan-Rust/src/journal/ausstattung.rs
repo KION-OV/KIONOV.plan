@@ -92,6 +92,7 @@ fields! {
     Analysis(analysis : crate::analyse::Settings) => "Analyse",
     Office(office : crate::buero::Office) => "Bürostandard",
     Costs(costs : crate::kosten::Costs) => "Kosten",
+    Richtpreise(richtpreise : crate::richtpreise::Projektpreise) => "Richtpreise", // KOS-01
     Site(site : crate::gelaende::Site) => "Gelände",
     Sheets(sheets : crate::planbuch::Sheets) => "Planblätter",
     Network(network : crate::netze::Network) => "Leitungsnetz",

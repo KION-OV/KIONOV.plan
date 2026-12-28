@@ -270,6 +270,8 @@ pub(crate) enum Action {
     /// EUR-03 · Regelprofile und eingefrorene Regelstände.
     Regeln,
     Costs,
+    /// KOS-01 · Südtiroler Richtpreisverzeichnis.
+    Richtpreise,
     Impact,
     /// KI-09 · Offene Lücken im Bestand nach Dringlichkeit.
     Bestandsluecken,
@@ -588,6 +590,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Wandmaterial, Öffnungen und Rückbau mit Projektpreisen bewerten"
+    ),
+    cmd!(
+        Action::Richtpreise,
+        "Richtpreise",
+        "",
+        "rect",
+        "Südtiroler Richtpreisverzeichnis durchsuchen und für das Projekt festlegen"
     ),
     cmd!(
         Action::Bridges,
@@ -1384,6 +1393,7 @@ impl Plan {
             Action::Office => self.open_office(),
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
+            Action::Richtpreise => self.open_richtpreise(), // KOS-01
             Action::Impact => self.open_impact(),
             Action::Bestandsluecken => self.bestandsluecken_oeffnen(None),
             Action::Checks => self.open_checks(None),

@@ -20,6 +20,7 @@ mod einheitenbild; // BIM-34
 mod dachformbild; // BIM-36
 mod vorbaubild; // BIM-38
 pub(crate) mod hallenbild; // BIM-42
+mod richtpreisbild; // KOS-01
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -166,6 +167,8 @@ const BALKONBILD: usize = HALLENBILD + hallenbild::NAMEN.len();
 const GARTENBILD: usize = BALKONBILD + balkonbild::NAMEN.len();
 /// LAND-10: Erstes Bild zu den Außenleitungen.
 const LEITUNGSBILD: usize = GARTENBILD + gartenbild::NAMEN.len();
+/// KOS-01: Erstes Bild der Richtpreise.
+const RICHTPREISBILD: usize = LEITUNGSBILD + leitungsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -443,6 +446,7 @@ impl Plan {
         names.extend(balkonbild::NAMEN); // BIM-32
         names.extend(gartenbild::NAMEN); // LAND-09
         names.extend(leitungsbild::NAMEN); // LAND-10
+        names.extend(richtpreisbild::NAMEN); // KOS-01
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -732,6 +736,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= RICHTPREISBILD => richtpreisbild::screen(self, c, n - RICHTPREISBILD), // KOS-01
                 n if n >= LEITUNGSBILD => leitungsbild::screen(self, n - LEITUNGSBILD), // LAND-10
                 n if n >= GARTENBILD => gartenbild::screen(self, n - GARTENBILD), // LAND-09
                 n if n >= BALKONBILD => balkonbild::screen(self, n - BALKONBILD), // BIM-32

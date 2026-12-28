@@ -90,6 +90,7 @@ mod lueftung; // LUE-03
 mod masszahl;
 mod mengen;
 mod menue;
+mod mitrechnung; // LIVE-01
 mod messung;
 mod mikro;
 mod modellkern;
@@ -122,6 +123,7 @@ mod referenzmehrfamilienhaus; // BIM-30
 mod referenzwohnhaus; // BIM-20
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
+mod richtpreise; // KOS-01
 mod gruendach; // BIM-23
 mod flachdach; // BIM-25
 mod solar; // BIM-22

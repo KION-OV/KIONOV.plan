@@ -112,6 +112,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
     &crate::elektro::FACHAUFTRAG,                 // ELT-09
     &crate::regelwerk::FACHAUFTRAG,
+    &crate::richtpreise::FACHAUFTRAG, // KOS-01
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
