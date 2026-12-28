@@ -365,7 +365,7 @@ fn messen(l: &Lagebild, a: &Auflage, waende: &mut Vec<Wand>) -> Messung {
             }
             if !l.haus.flaeche_offen.is_empty() {
                 m.mindestens = true;
-                m.offen.push(l.haus.wand_offen.clone());
+                m.offen.push(l.haus.flaeche_offen.clone());
             }
         }
         Art::Abstandsflaeche => {
