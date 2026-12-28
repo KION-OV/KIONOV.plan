@@ -21,6 +21,8 @@ Wärmeverlust Gebäude je Grad;Hülle + Lüftung;35,1568;W/K
 Wärmeverlust Gebäude bei -12 °C;x 32 K;1125,0163;W
 Heizlast Raum mit Fenster;Wand, Fenster, Dach, Boden, Luft x 32 K;716,5686;W
 Heizlast Raum ohne Fenster;Wand, Dach, Boden, Luft x 32 K;680,4477;W
+Raum mit Fenster bis zu den Wandachsen;5,24 x 4,36;22,8464;m²
+Heizlast Raum mit Fenster und freier Wand;Dach, Boden und Luft mit 22,85 m² statt 20,00 m²;780,0514;W
 Fenster 1,00 m breiter;neuer minus alter Leitwert x 32 K;20,9498;W
 Danach 4 cm mehr Wanddämmung;Wandfläche x (U neu - U alt) x 32 K;-80,9257;W
 Kleinere Räume durch dickere Wände;2 x (4,98 x 3,96 - 20,00) x (U Dach + 0,6 x U Boden) x 32 K;-4,8597;W

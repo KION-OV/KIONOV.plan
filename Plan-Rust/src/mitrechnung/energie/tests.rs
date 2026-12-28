@@ -3,7 +3,7 @@
 //! und Quellen sind frei gewählte Prüfangaben.
 use super::{
     annahmen::Nutzung,
-    entwurf::{wirkung, Entwurf, Speicher},
+    entwurf::{wirkung, Aussenteil, Entwurf, Speicher},
     *,
 };
 use crate::{
@@ -100,7 +100,8 @@ fn wert(s: &Stand, name: &str) -> Kennwert {
 }
 fn bedarf(e: &Entwurf, m: &Modellstand, ort: Pt) -> f64 {
     let h = Raumhuelle::ueberschlag(&m.doc, &m.book).huelle;
-    let z = h.zonen.iter().find(|z| (z.mitte.x - ort.x).abs() < 1.).unwrap();
+    let abstand = |x: f64| (x - ort.x).abs();
+    let z = h.zonen.iter().min_by(|a, b| abstand(a.mitte.x).total_cmp(&abstand(b.mitte.x))).unwrap();
     e.raeume.iter().find(|r| r.key == z.key).unwrap().bedarf
 }
 fn enthaelt(v: &[String], teil: &str) -> bool {
@@ -288,9 +289,40 @@ fn nur_der_ueberschlag_sieht_ueber_offene_wandenden_hinweg() {
     assert_eq!(e.raeume.len(), 2, "{:?}", e.offen_waerme);
     let hinweis = e.annahmen_waerme.iter().find(|t| t.starts_with("Nur für den Überschlag")).unwrap();
     assert!(hinweis.contains("Wand 7") && hinweis.contains("Freies Wandende"), "{hinweis}");
+    // Die Wand steht frei im linken Raum. Nur seine Fläche reicht bis zu den
+    // Achsen, und der Hinweis sagt das.
+    assert!(hinweis.contains("Fläche bis zu den Wandachsen"), "{hinweis}");
+    nah(bedarf(&e, &m, LINKS), "Heizlast Raum mit Fenster und freier Wand");
+    nah(bedarf(&e, &m, RECHTS), "Heizlast Raum ohne Fenster");
     // Ohne offene Stelle fehlt der Hinweis.
     let e = einmal(&modell(zeichnung(1.5, 0.36), kalt()));
     assert!(!enthaelt(&e.annahmen_waerme, "Nur für den Überschlag"));
+}
+
+#[test]
+fn geteilte_wand_am_nachbarhaus_bleibt_ohne_scheinwirkung() {
+    let teil = |gegen: &str, flaeche: f64, faktor: f64| Aussenteil {
+        raum: "r".into(),
+        ix: 0,
+        key: "W-1".into(),
+        art: Art::Aussenwand,
+        gegen: gegen.into(),
+        flaeche,
+        u: 0.2,
+        aufbau: "a".into(),
+        faktor,
+    };
+    // 10 m² an Außenluft mit 32 K, 30 m² vor dem gleich warmen Nachbarhaus.
+    let alt = vec![teil("Aussen", 10., 32.), teil("Nachbarhaus", 30., 0.)];
+    assert_eq!(wirkung(&alt, &alt), Wirkung::default());
+    // 5 m² mehr an Außenluft: 5 × 0,2 × 32 = 32 W.
+    let neu = vec![teil("Aussen", 15., 32.), teil("Nachbarhaus", 25., 0.)];
+    assert!((wirkung(&alt, &neu).flaeche - 32.).abs() < 1e-9);
+    // Der Teil ohne Verlust zählt nicht zur Fläche des Mittelwerts.
+    let mut e = Entwurf::default();
+    e.teile = alt;
+    let b = bauteile(&e);
+    assert_eq!((b.len(), b[0].flaeche), (1, 10.));
 }
 
 #[test]

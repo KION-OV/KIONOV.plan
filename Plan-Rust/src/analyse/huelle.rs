@@ -41,9 +41,12 @@ const OHNE_ZONE: &str = "Keine geschlossene Zone.";
 const WANDHOEHE: &str = "Wand reicht nicht exakt bis zur lichten Geschosshöhe.";
 const WANDENDE: &str = "Freies Wandende. Hülle oder Teilwand prüfen.";
 const WANDSTUECK: &str = "Wandabschnitt ohne geschlossene Zone.";
+/// Etwa eine Wand mitten im Raum. Die Raumfläche reicht dann bis zu den
+/// Wandachsen.
+pub(super) const INNENFLAECHE: &str = "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen.";
 impl Gap {
     pub fn vorlaeufig(&self) -> bool {
-        [OHNE_ZONE, WANDHOEHE, WANDENDE, WANDSTUECK].contains(&self.reason.as_str())
+        [OHNE_ZONE, WANDHOEHE, WANDENDE, WANDSTUECK, INNENFLAECHE].contains(&self.reason.as_str())
     }
 }
 #[derive(Serialize)]
@@ -173,13 +176,10 @@ impl Model {
                 if let Some(f) = form {
                     m.vorbau.insert(m.zones.len(), f.clone());
                 }
-                if !r.innen || r.flaeche < EPS {
-                    m.gap(
-                        ix,
-                        None,
-                        r.mitte,
-                        "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen.",
-                    );
+                if r.flaeche < EPS {
+                    m.gap(ix, None, r.mitte, "Raum ohne Fläche. Raumkontur prüfen.");
+                } else if !r.innen {
+                    m.gap(ix, None, r.mitte, INNENFLAECHE);
                 }
                 m.zones.push(Zone {
                     id: label.key,

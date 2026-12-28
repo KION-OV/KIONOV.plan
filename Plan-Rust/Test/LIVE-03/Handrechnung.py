@@ -80,6 +80,11 @@ wand1 = 2 * nord + seite
 links = zeile("Heizlast Raum mit Fenster", "Wand, Fenster, Dach, Boden, Luft x 32 K", ((wand1 - af) * uw + af * uf + rest) * DT, "W")
 rechts = zeile("Heizlast Raum ohne Fenster", "Wand, Dach, Boden, Luft x 32 K", (wand1 * uw + rest) * DT, "W")
 
+# Eine Wand mitten im linken Raum. Seine Fläche reicht dann bis zu den Wandachsen.
+achse = L * B
+zeile("Raum mit Fenster bis zu den Wandachsen", "5,24 x 4,36", achse, "m²")
+zeile("Heizlast Raum mit Fenster und freier Wand", "Dach, Boden und Luft mit 22,85 m² statt 20,00 m²", ((wand1 - af) * uw + af * uf + achse * (ud + u_boden * FB + 0.5 * H * 0.34)) * DT, "W")
+
 # Zwei Wirkungen, getrennt und zusammen.
 h1 = huelle(af2, uf2, uw)
 h2 = huelle(af2, uf2, uw4)
