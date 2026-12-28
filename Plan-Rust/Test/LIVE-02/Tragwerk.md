@@ -1,6 +1,6 @@
 # LIVE-02 · Tragwerk rechnet beim Zeichnen mit
 
-Stand 28. Dezember 2026. **Die Tests sind geschrieben, aber noch nicht gelaufen. Es gibt noch keinen Vergleich mit der Handrechnung und keine gemessenen Rechenzeiten.** Beides folgt im gemeinsamen Prüflauf.
+Stand 28. Dezember 2026. **Die Tests sind geschrieben, aber noch nicht gelaufen. Es gibt noch keinen Vergleich mit der Handrechnung und keine gemessenen Rechenzeiten.** Der Tragwerkskern ist ohne seine Tests übersetzt. Die vollständige Übersetzung der App und aller Tests steht noch aus. Alles folgt im gemeinsamen Prüflauf.
 
 ## Was neu ist
 
@@ -11,7 +11,7 @@ Sobald ein Gebäude mit Decken gezeichnet ist, gibt das Tragwerk von selbst Rüc
 
 Das Ergebnis heißt immer Überschlag und ist nie ein Nachweis. Tragangaben, Tragwerksstand und gespeicherte Ergebnisse werden nur gelesen.
 
-Die erste Rückmeldung erscheint vor dem Überschlag, sobald der Rechendienst `sofort` aufruft. Bis dahin kommen beide Teile gemeinsam.
+Der Rechendienst zeigt die erste Rückmeldung an, während der Überschlag noch läuft.
 
 ## Woher die Eingaben kommen
 
