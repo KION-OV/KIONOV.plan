@@ -123,6 +123,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCRAMPFLIGHT", [T, T], [T, T], "Trianguliert, je Lauf ein Bauteil"),
     z(BAU, "IFCTRANSPORTELEMENT", [T, T], [T, T], "Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen"),
     z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt"), // BIM-24
+    z(BAU, "IFCGEOGRAPHICELEMENT", [T, T], [T, T], "Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände fehlt"), // LAND-09
     z(BAU, "IFCREINFORCINGBAR", [N, N], [T, T], FREMD),
     z(BAU, "IFCELEMENTASSEMBLY", [N, N], [T, T], FREMD),
     z(BAU, "IFCBUILTELEMENT", [F, N], [F, T], FREMD),

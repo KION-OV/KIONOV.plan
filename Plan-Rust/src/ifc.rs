@@ -29,6 +29,7 @@ mod dacheinbau; // BIM-24
 mod einheiten; // BIM-34
 mod vorbau; // BIM-38
 mod hausgruppe; // BIM-40
+mod garten; // LAND-09
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -193,6 +194,8 @@ struct File {
     duplicate: bool,
     /// BIM-40: Wände, die zu einem anderen Haus zählen.
     fremd: std::collections::BTreeSet<u32>,
+    /// LAND-09 · Grundstück für die Freianlagen.
+    grund: Option<Location>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -496,6 +499,7 @@ impl File {
             &format!("$,#{site_pos},$,$,.ELEMENT.,$,$,$,$,$"),
         );
         self.group("project", project, &[site]);
+        self.grund = Some(Location { obj: site, place: site_pos }); // LAND-09
         Location { obj: site, place: site_pos }
     }
 
@@ -1922,6 +1926,7 @@ fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Locati
     file.wall_types();
     file.net_systems();
     file.nutzungseinheiten(doc, book); // BIM-34
+    file.garten(book); // LAND-09
     file.group("building", building.obj, &storeys);
     Ok(())
 }

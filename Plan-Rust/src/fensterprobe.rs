@@ -25,6 +25,7 @@ mod technikbild;
 mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
 mod erdbaubild; // LAND-06, LAND-07
+mod gartenbild; // LAND-09
 pub(crate) mod erschliessungsbild; // BIM-16
 pub(crate) mod achsenbild; // BIM-33
 pub(crate) mod balkonbild; // BIM-32
@@ -160,6 +161,8 @@ const HAUSGRUPPENBILD: usize = AUSBAUBILD + ausbaubild::NAMEN.len();
 const HALLENBILD: usize = HAUSGRUPPENBILD + hausgruppebild::NAMEN.len();
 /// BIM-32: Erstes Bild der Balkone.
 const BALKONBILD: usize = HALLENBILD + hallenbild::NAMEN.len();
+/// LAND-09: Erstes Bild zu den Freianlagen.
+const GARTENBILD: usize = BALKONBILD + balkonbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -435,6 +438,7 @@ impl Plan {
         names.extend(hausgruppebild::NAMEN); // BIM-40
         names.extend(hallenbild::NAMEN); // BIM-42
         names.extend(balkonbild::NAMEN); // BIM-32
+        names.extend(gartenbild::NAMEN); // LAND-09
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -610,6 +614,7 @@ impl Plan {
                             || *n == HAUSGRUPPENBILD // BIM-40
                             || *n == HALLENBILD // BIM-42
                             || *n == BALKONBILD // BIM-32
+                            || *n == GARTENBILD // LAND-09
                     })
                 {
                     r.index = first;
@@ -722,6 +727,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= GARTENBILD => gartenbild::screen(self, n - GARTENBILD), // LAND-09
                 n if n >= BALKONBILD => balkonbild::screen(self, n - BALKONBILD), // BIM-32
                 n if n >= HALLENBILD => hallenbild::screen(self, n - HALLENBILD), // BIM-42
                 n if n >= HAUSGRUPPENBILD => hausgruppebild::screen(self, n - HAUSGRUPPENBILD), // BIM-40

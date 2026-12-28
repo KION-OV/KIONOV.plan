@@ -207,6 +207,9 @@ fn umbau(_: &Doc, b: &Book) -> usize {
 fn gelaende(_: &Doc, b: &Book) -> usize {
     usize::from(!b.site.is_empty())
 }
+fn garten(_: &Doc, b: &Book) -> usize {
+    b.site.garten_anzahl()
+}
 fn gliederung(_: &Doc, b: &Book) -> usize {
     usize::from(!b.structure.is_empty())
 }
@@ -325,6 +328,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Bestand, Abbruch und Neubau werden nicht unterschieden" },
     Inhalt { titel: "Gelände und Grundstück", stand: [N, N], zaehlen: gelaende,
         hinweis: "IfcSite bleibt ohne Form" },
+    Inhalt { titel: "Freianlagen", stand: [T, T], zaehlen: garten,
+        hinweis: "Beläge, Pflanzflächen, Mauern, Zäune, Tore, Bäume, Leuchten und Ausstattung als eigene Körper; Schichten nur als Eigenschaft, Entfallendes und Wege ohne Aufbau fehlen" }, // LAND-09
     Inhalt { titel: "Projektgliederung", stand: [N, N], zaehlen: gliederung,
         hinweis: "Eigene Gliederung und Zuordnungen fehlen" },
     Inhalt { titel: "Bindungen an Achsen", stand: [N, N], zaehlen: achsbindungen,

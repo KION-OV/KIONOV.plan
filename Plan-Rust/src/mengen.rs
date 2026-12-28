@@ -786,6 +786,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::halle::tabellen(book, m));
     // BIM-32: Balkone mit Aufbau, Geländer und Wandanschluss.
     out.extend(crate::balkon::tabelle(doc, book, m));
+    // LAND-09: Außenanlagen, Pflanzliste und Versiegelung.
+    out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
     out
 }
 
