@@ -142,6 +142,10 @@ fn solaranlagen(_: &Doc, b: &Book) -> usize {
 fn dacheinbauten(_: &Doc, b: &Book) -> usize {
     b.dacheinbauten.liste.len()
 }
+/// BIM-34
+fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
+    b.einheiten.liste.len()
+}
 /// BIM-26
 fn dachsicherheit(_: &Doc, b: &Book) -> usize {
     b.dachsicherheit.bauteile.len()
@@ -270,6 +274,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen" }, // BIM-24
     Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
         hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
+    Inhalt { titel: "Nutzungseinheiten", stand: [T, T], zaehlen: nutzungseinheiten,
+        hinweis: "IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen" }, // BIM-34
     Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
         hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,

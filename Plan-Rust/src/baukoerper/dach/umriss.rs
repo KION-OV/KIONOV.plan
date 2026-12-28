@@ -37,7 +37,11 @@ pub(super) fn versatz(ring: &[Pt], d: &[f64]) -> R<Vec<Pt>> {
 /// Umriss der Außenwände in der Außenwandflucht. Grundlage ist die Hülle
 /// der Wandachsen, jede Kante rückt um die halbe Dicke ihrer Wand nach außen.
 pub(crate) fn aus_waenden(doc: &Doc) -> R<Vec<Pt>> {
-    let achse = bereinigen(ccw(crate::platte::umriss(doc)?), 1e-6);
+    an_waenden(doc, crate::platte::umriss(doc)?)
+}
+/// BIM-34: Rückt eine geschlossene Hülle aus Wandachsen auf die Außenwandflucht.
+pub(crate) fn an_waenden(doc: &Doc, achse: Vec<Pt>) -> R<Vec<Pt>> {
+    let achse = bereinigen(ccw(achse), 1e-6);
     let n = achse.len();
     let d: Vec<f64> = (0..n)
         .map(|i| {

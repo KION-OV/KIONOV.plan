@@ -61,6 +61,7 @@ fields! {
     Erschliessung(erschliessung : crate::erschliessung::Erschliessung) => "Rampen, Schächte und Aufzüge", // BIM-16
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
+    Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Tragangaben(tragangaben : crate::tragangaben::Tragangaben) => "Tragangaben", // STR-01
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",

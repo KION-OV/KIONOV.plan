@@ -57,6 +57,15 @@ pub(super) fn warmwasser(
                 taten.push(Tat::Einheit(Some(name.clone())));
             }
         }
+        // BIM-34: Gemeinsame Einheiten des Projekts, die hier noch fehlen.
+        for name in &b.gemeinsame {
+            if warm.is_some_and(|w| w.einheiten.contains_key(name)) || f.warm.einheit.as_ref() == Some(name) {
+                continue;
+            }
+            if ui.button(format!("+ {}", kurz(name, 24))).on_hover_text("Nutzungseinheit aus dem Projekt übernehmen").clicked() {
+                taten.push(Tat::Einheit(Some(name.clone())));
+            }
+        }
         feld(ui, &mut f.warm.neu, "Neue Nutzungseinheit", 180.);
         let name = f.warm.neu.trim().to_string();
         if ui

@@ -88,6 +88,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(RAUM, "IFCBUILDINGSTOREY", [V, V], [V, V], "Höhe als Elevation und Platzierung"),
     z(RAUM, "IFCSPACE", [V, V], [V, V], "Nur innenliegende Räume; Raumgrenzen siehe IFCRELSPACEBOUNDARY"),
     z(RAUM, "IFCSPATIALZONE", [N, N], [T, T], LISTE),
+    z(RAUM, "IFCZONE", [T, T], [N, N], "Nutzungseinheit mit ihren Räumen und Flächen; Freiflächen als Summe, Rechenregel als Name"),
     z(RAUM, "IFCFACILITY", [F, N], [F, T], LISTE),
     z(RAUM, "IFCFACILITYPART", [F, N], [F, T], LISTE),
     z(RAUM, "IFCBRIDGE", [F, N], [F, T], LISTE),

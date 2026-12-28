@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 29 | 53 | 15 |
-| IFC4 | Lesen | 60 | 41 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 29 | 64 | 3 |
-| IFC4.3 | Lesen | 62 | 49 | 32 | 3 |
+| IFC4 | Schreiben | 49 | 30 | 53 | 15 |
+| IFC4 | Lesen | 60 | 41 | 31 | 15 |
+| IFC4.3 | Schreiben | 50 | 30 | 64 | 3 |
+| IFC4.3 | Lesen | 62 | 49 | 33 | 3 |
 
 <!-- Ende Summen -->
 
@@ -163,6 +163,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Solaranlagen | teilweise | teilweise | Gültige Module mit Kennwerten; Unterkonstruktion und ungültige Module fehlen |
 | Dachfenster, Lichtkuppeln und Durchdringungen | teilweise | teilweise | Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen |
 | Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
+| Nutzungseinheiten | teilweise | teilweise | IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen |
 | Gefälledämmung und Notentwässerung | nicht | nicht | Dachkörper mit gleichmäßiger Dicke, Notwege fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
@@ -189,6 +190,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCBUILDINGSTOREY | vollständig | vollständig | vollständig | vollständig | Höhe als Elevation und Platzierung |
 | IFCSPACE | vollständig | vollständig | vollständig | vollständig | Nur innenliegende Räume; Raumgrenzen siehe IFCRELSPACEBOUNDARY |
 | IFCSPATIALZONE | nicht | teilweise | nicht | teilweise | Nur in der Raumstruktur gelistet |
+| IFCZONE | teilweise | nicht | teilweise | nicht | Nutzungseinheit mit ihren Räumen und Flächen; Freiflächen als Summe, Rechenregel als Name |
 | IFCFACILITY | nicht im Schema | nicht im Schema | nicht | teilweise | Nur in der Raumstruktur gelistet |
 | IFCFACILITYPART | nicht im Schema | nicht im Schema | nicht | teilweise | Nur in der Raumstruktur gelistet |
 | IFCBRIDGE | nicht im Schema | nicht im Schema | nicht | teilweise | Nur in der Raumstruktur gelistet |

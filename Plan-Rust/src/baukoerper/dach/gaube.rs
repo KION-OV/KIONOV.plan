@@ -51,6 +51,25 @@ impl Rahmen {
         let (s, t) = self.lokal(p);
         self.dach(t).max(self.gaube(s, t))
     }
+    /// BIM-34: Gaubendach als ebene Stücke im Grundriss. Über jedem gilt die
+    /// höhere aus diesem Stück und der Dachfläche.
+    pub fn stuecke(&self) -> Vec<([Pt; 4], Ebene)> {
+        let ebene = |c0: f64, cs: f64, ct: f64| {
+            let g = self.u * cs + self.m * ct;
+            Ebene { gx: g.x, gy: g.y, c: c0 - g.x * self.a.x - g.y * self.a.y }
+        };
+        let feld = |s0: f64, s1: f64| {
+            [self.punkt(s0, self.t0), self.punkt(s1, self.t0), self.punkt(s1, self.t1), self.punkt(s0, self.t1)]
+        };
+        if !self.sattel {
+            return vec![(feld(self.s0, self.s1), ebene(self.e - self.tb * self.t0, 0., self.tb))];
+        }
+        let m = (self.s0 + self.s1) * 0.5;
+        vec![
+            (feld(self.s0, m), ebene(self.r - self.tb * m, self.tb, 0.)),
+            (feld(m, self.s1), ebene(self.r + self.tb * m, -self.tb, 0.)),
+        ]
+    }
     pub fn ecken(&self) -> [Pt; 4] {
         [
             self.punkt(self.s0, self.t0),
