@@ -109,8 +109,11 @@ Diese Sollwerte stammen aus den Handrechnungen der Fachmodule. Hier steht nur, w
 | Glastrennwand, Glas ([BIM-39](../BIM-39/Pruefblatt.md)) | siehe dort, Fall B | 14,285 m² |
 | Glastrennwand, Profile | 21,00 + 11,30 | 32,30 m |
 | Sockelleiste ([BIM-41](../BIM-41/Pruefblatt.md)) | 22,00 − 1,00, Höhe 0,06 m | 21,00 m und 1,26 m² |
+| Doppelboden, Hohlboden und Decken, Raum 6,00 × 5,00 m ([BIM-41](../BIM-41/Pruefblatt.md)) | 6,00 · 5,00 | je Schicht 30,00 m² |
 | Vordach 0,60 × 0,50 m, 3° | 0,60 · 0,50 ÷ cos 3° | 0,300412 m² |
 | Zeltdach, Gratsparren ([BIM-36](../BIM-36/Dachformen.md)) | 4 · √(5² + 4² + 3²) | 28,284 m |
 | Zeltdach, Sparrenschicht | 2 · ½ · 10 · 5 + 2 · ½ · 8 · √34 | 96,648 m² |
 | Sheddach, Glas | 3 · 4,424251 | 13,272752 m² |
 | Zwei Häuser mit einschaliger Trennwand | eine Wand je Geschoss, zwei Geschosse | 2 Wände nur beim ersten Haus |
+
+Ergänzt am 29. Dezember 2026 nach dem ersten gemeinsamen Lauf: die Zeile zu Doppelboden, Hohlboden und Decken. Der Prüfkatalog hat eine weitere erfundene Zeile je Stück, damit der Import die Sprache erkennt. Sie gehört zu keinem Bauteil. Kein Sollwert wurde geändert.

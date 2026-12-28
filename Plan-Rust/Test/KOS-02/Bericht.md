@@ -1,6 +1,12 @@
 # KOS-02 · Baukosten des ganzen Gebäudes
 
-Stand 28. Dezember 2026. App und Tests sind noch nicht übersetzt, die Tests noch nicht gelaufen. Beides geschieht im gemeinsamen Lauf aller Pakete.
+Stand 29. Dezember 2026. Im ersten gemeinsamen Lauf vom 28. Dezember scheiterten zwölf Kostentests, bevor sie einen Sollwert erreichten. Die Ursache ist behoben, ein neuer Lauf steht aus.
+
+## Erster gemeinsamer Lauf
+
+Der Import erkennt die Sprache einer Preisdatei an ihren Einheiten, etwa „St“ und „cad“. Der erfundene Prüfkatalog enthielt nur m², m³ und kg, die in beiden Sprachen gleich heißen. Er ließ sich deshalb nicht einlesen, und alle Tests mit diesem Katalog brachen ab. Der Katalog hat jetzt eine zusätzliche Zeile je Stück. Import, Berechnung und Sollwerte sind unverändert.
+
+In diesem Lauf fehlten noch die Mengen zu Balkonen, Hallen, Vorbauten, Glaswänden und Sparrenlagen samt ihren Tests. Sie sind bisher weder übersetzt noch gelaufen.
 
 ## Was sich ändert
 
@@ -19,7 +25,7 @@ Aus den neueren Modulen kommen dazu:
 | Dachrand (BIM-13) | Fußpfette und Traufbrett |
 | Vorbauten (BIM-38) | Dachfläche, Giebel, Lüftungsflügel, Sonnenschutz, Zugstangen, Rinne und Fallrohr |
 | Glaswände und Türen (BIM-39) | Glas, Profillänge, Glastüren, Türen mit Feuer- oder Rauchschutz |
-| Innenausbau (BIM-41) | Sockelleisten und Revisionsöffnungen |
+| Innenausbau (BIM-41) | Sockelleisten nach Länge, Doppel- und Hohlböden, abgehängte Decken, Rasterdecken, Revisionsöffnungen |
 | Hallen und Garagen (BIM-42) | Wand, Dach, Fugen, Stöße und Stellplätze |
 
 Was schon als eigenes Bauteil im Projekt steht, zählt nur dort. Das betrifft Wände, Fenster und Bodenplatte des Wintergartens, Stützen und Binder der Halle, Glasdächer als Dacheinbau und die Sparren, wenn der Dachtyp eine Sparrenschicht hat. Die gemeinsame Wand zweier Häuser zählt nur beim ersten Haus.
@@ -57,6 +63,7 @@ Grundlage ist das [Prüfblatt](Pruefblatt.md). Es entstand vor der Berechnung im
 | Offene Preise | Kein Verzeichnis, fremde Währung, unbestimmte Menge |
 | Vorschläge | Nur bei passender Dicke und passendem Baustoff, Rinne und Fallrohr nach Maß, Estrich mit Mehrdicke |
 | Neue Ausgabe | Die Wahl gilt weiter, ein geänderter Text wird gemeldet |
+| Doppelboden und Decken | Doppelboden, Hohlboden und Rasterdecke bleiben offen, die abgehängte Gipskartondecke und der keramische Sockel haben je einen Vorschlag |
 | Neuere Module | Balkon, Halle mit Garage, Vordach, Glastrennwand, Sockelleiste, Zeltdach, Sheddach, Haustrennwand |
 | Datei und Verlauf | Sichern, Öffnen, Rückgängig, Wiederholen, ältere Projekte |
 | KI-Agent | Gemeinsamer Prüfablauf für Fachaufträge |
@@ -69,7 +76,9 @@ Die Laufzeit ist noch nicht gemessen.
 - **Mehrere Häuser.** Gerechnet ist das Haus in der Zeichnung. Der Bereich nennt es und sagt, dass die übrigen Häuser und die Fugen dazwischen nicht mitzählen.
 - **Keller und Schornstein.** Abdichtung, Drainage, Lichtschächte, Schornsteine und Feuerstätten (BIM-37) fehlen noch. Das Modul gibt diese Mengen bisher nur als Tabellentext aus.
 - **Außenanlagen.** Freianlagen und Außenleitungen (LAND-09, LAND-10) sind nicht in den Baukosten.
-- **Neuere Module ohne Vorschlag.** Vorbauten, Hallen, Glastrennwände, Glastüren, Türen mit Feuer- oder Rauchschutz, Sparrenholz, Shedverglasung und Sockelleisten erscheinen offen, bis jemand eine Position wählt. Vorschläge gibt es dort nur für Platte und Geländer des Balkons.
+- **Neuere Module ohne Vorschlag.** Vorbauten, Hallen, Glastrennwände, Glastüren, Türen mit Feuer- oder Rauchschutz, Sparrenholz, Shedverglasung, Doppel- und Hohlböden, Rasterdecken und Revisionsöffnungen erscheinen offen, bis jemand eine Position wählt. Vorschläge gibt es dort nur für Platte und Geländer des Balkons und für keramische Sockelleisten.
+- **Sockelleisten aus Holz.** Das Verzeichnis 2026 führt sie nach Metern, aber ohne Preis. Sie bleiben offen.
+- **Doppelboden.** Das Verzeichnis 2026 nennt auch dafür keinen Preis. Die Positionen beschreiben zudem Holzspanplatten mit PVC-Belag und passen nicht zum Aufbau in der App.
 - **Balkon.** Rinne und Ablauf sind dort nur eine Angabe und haben keine Menge.
 - **Positionen ohne Preis.** Im Südtiroler Verzeichnis 2026 hat rund ein Viertel der Positionen keinen Preis, darunter Putz, Holzbau, Dämmung im Erdreich, Trittschalldämmung, Parkett und Abbruch. Sie erscheinen als offen.
 - **Keine Position gefunden.** Für Erdarbeiten, Sanitär, Elektro, Heizung und Lüftung schlägt die App nichts vor. Ein eigener Preis ist möglich.

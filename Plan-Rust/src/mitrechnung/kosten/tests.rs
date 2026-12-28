@@ -49,6 +49,9 @@ fn position(stamm: &'static str, einheit: Einheit, euro: f64, text: &'static str
 }
 fn katalog_mit(jahr: u16, aendern: impl FnOnce(&mut Vec<probe::Zeile>)) -> Katalog {
     let mut z: Vec<_> = PREISE.iter().map(|p| position(p.0, p.1, p.2, "erfunden")).collect();
+    // Der Import erkennt die Sprache einer Datei an ihren Einheiten. m², m³ und
+    // kg heißen in beiden Sprachen gleich, ein Stück nicht.
+    z.push(position("99.01.01.01.A", Stueck, 1., "Zeile zum Erkennen der Sprache"));
     aendern(&mut z);
     probe::bauen(jahr, &z).unwrap()
 }
@@ -406,6 +409,53 @@ fn vorschlag_nur_bei_passender_position() {
     // Eine Wand aus Beton wird auf zwei Seiten geschalt.
     let beton = liste(p("wand/kern", "Stahlbeton", 200.));
     assert_eq!(beton.iter().map(|a| a.faktor).collect::<Vec<_>>(), [Some(1.), Some(2.), None]);
+}
+
+/// BIM-41 · Raum 6,00 × 5,00 m. Was über einem Hohlraum liegt, bekommt nicht
+/// den Preis eines einfachen Estrichs oder einer einfachen Decke.
+#[test]
+fn doppelboden_und_abgehaengte_decken_nach_ihrer_bauart() {
+    use crate::ausbau::{self, Ort};
+    // Bauteilart, Menge, Einheit und Kodex je Schicht eines Ausbautyps.
+    let schichten = |typ: &str| {
+        let (mut p, _) = crate::glaswand::tests::buero_plan();
+        let ort = Ort::Raum { punkt: Pt::new(3., 2.5) };
+        ausbau::Auftrag::Anlegen { ebene: 0, typ: typ.into(), ort, waende: vec![] }.ausfuehren(&mut p).unwrap();
+        let l = Speicher::default().liste(&p.doc, &p.book, &Abbruch::default()).unwrap();
+        l.iter()
+            .filter(|q| q.kennung.starts_with("ausbau/"))
+            .map(|q| {
+                let kodex = match vorschlag(q, false) {
+                    Some(Zuordnung::Positionen { liste }) => liste[0].preis.stamm().map(str::to_owned),
+                    _ => None,
+                };
+                assert_ne!(arttitel(&q.art), q.art);
+                (q.art.to_string(), q.menge, q.einheit, kodex)
+            })
+            .collect::<Vec<_>>()
+    };
+    for (typ, soll) in [
+        ("DB-02", vec![("ausbau/unterdecke", 30., Quadratmeter, Some("04.05.01.02.A"))]),
+        ("DB-04", vec![("ausbau/rasterdecke", 30., Quadratmeter, None)]),
+        ("FB-05", vec![("boden/hohlboden", 30., Quadratmeter, None), ("boden/belag", 30., Quadratmeter, None)]),
+        (
+            "FB-06",
+            vec![
+                ("boden/hohlboden", 30., Quadratmeter, None),
+                ("boden/hohlboden", 30., Quadratmeter, None),
+                ("boden/belag", 30., Quadratmeter, None),
+            ],
+        ),
+        ("SL-01", vec![("ausbau/sockelleiste", 21., Meter, None)]),
+        ("SL-02", vec![("ausbau/sockelleiste", 21., Meter, Some("05.10.03.01.A"))]),
+    ] {
+        let ist = schichten(typ);
+        assert_eq!(ist.len(), soll.len(), "{typ}: {ist:?}");
+        for (i, (art, menge, einheit, kodex)) in ist.iter().zip(soll) {
+            assert_eq!((i.0.as_str(), i.2, i.3.as_deref()), (art, einheit, kodex), "{typ}");
+            nah(i.1, menge);
+        }
+    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! Innenausbau, Fassaden und Möbel.
 use super::{zahl, Einheit::*, Posten, Umgebung};
-use crate::ausbau::{ansicht::schichtflaeche, geometrie, Art, Stoff};
+use crate::ausbau::{ansicht::schichtflaeche, geometrie, geometrie::Lage, Art, Stoff};
 
 /// Grundfläche aller eigenen Fußböden eines Geschosses in m².
 pub(super) fn bodenflaeche(u: &Umgebung) -> f64 {
@@ -15,9 +15,13 @@ pub(super) fn bodenflaeche(u: &Umgebung) -> f64 {
         .sum()
 }
 
-fn schichtart(art: Art, stoff: Stoff) -> &'static str {
-    match (art, stoff) {
+/// Bauteilart einer Schicht. Aufbauten über einem Hohlraum haben eigene Arten,
+/// weil Stützen, Abhänger und Tragschienen mit im Preis stehen.
+fn schichtart(l: &Lage, stoff: Stoff) -> &'static str {
+    let hohl = l.teile.iter().any(|t| t.stoff.hohl());
+    match (l.art, stoff) {
         (Art::Boden, Stoff::Belag) => "boden/belag",
+        (Art::Boden, Stoff::Estrich | Stoff::Platte) if hohl => "boden/hohlboden",
         (Art::Boden, Stoff::Estrich) => "boden/estrich",
         (Art::Boden, Stoff::Trittschall) => "boden/trittschall",
         (Art::Boden, Stoff::Daemmung) => "boden/daemmung",
@@ -27,6 +31,8 @@ fn schichtart(art: Art, stoff: Stoff) -> &'static str {
         (Art::Wand, _) => "ausbau/wandbekleidung",
         (Art::Decke, Stoff::Putz) => "ausbau/deckenputz",
         (Art::Decke, Stoff::Daemmung) => "ausbau/daemmung",
+        (Art::Decke, _) if l.felder.is_some() => "ausbau/rasterdecke",
+        (Art::Decke, _) if hohl => "ausbau/unterdecke",
         (Art::Decke, _) => "ausbau/deckenbekleidung",
         (Art::Sockel, _) => "ausbau/sockelleiste",
     }
@@ -68,7 +74,7 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
             if l.art == Art::Sockel {
                 let name = format!("{} · {}", a.name(), t.name);
                 out.push(
-                    Posten::neu(&kennung, u.ix, schichtart(l.art, t.stoff), name, (l.laenge, Meter))
+                    Posten::neu(&kennung, u.ix, schichtart(&l, t.stoff), name, (l.laenge, Meter))
                         .aus(&t.name)
                         .dick(t.dicke)
                         .auch(flaeche, Quadratmeter)
@@ -85,7 +91,7 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
                 Posten::neu(
                     &kennung,
                     u.ix,
-                    schichtart(l.art, t.stoff),
+                    schichtart(&l, t.stoff),
                     format!("{} · {}", a.name(), t.name),
                     (flaeche + laibung, Quadratmeter),
                 )

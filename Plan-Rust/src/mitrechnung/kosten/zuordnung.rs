@@ -345,12 +345,19 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             }
             l
         }
-        "boden/belag" if hat("feinsteinzeug") || hat("fliesen") => {
+        // Teppichfliesen sind keine Keramik.
+        "boden/belag" if hat("feinsteinzeug") || (hat("fliesen") && !hat("teppich")) => {
             eins("Bodenfliesen 30 × 30 cm", "05.10.01.01.B", Quadratmeter)
         }
         "boden/belag" if hat("parkett") => eins("Fertigparkett Eiche", "06.03.02.10.A", Quadratmeter),
-        "ausbau/deckenbekleidung" if hat("gipskarton") && (mm - 12.5).abs() < 0.1 && !hat("loch") => {
+        // Der Preis enthält die Abhänger. Eine Rasterdecke und eine direkt
+        // befestigte Bekleidung sind andere Leistungen.
+        "ausbau/unterdecke" if hat("gipskarton") && (mm - 12.5).abs() < 0.1 && !hat("loch") => {
             eins("Abgehängte Gipskartondecke", "04.05.01.02.A", Quadratmeter)
+        }
+        // Holzleisten führt das Verzeichnis 2026 ohne Preis.
+        "ausbau/sockelleiste" if hat("steinzeug") || hat("keramik") => {
+            eins("Sockelleiste aus Keramik", "05.10.03.01.A", Meter)
         }
         "dach/eindeckung" if hat("ziegel") => eins("Dachziegel", "07.02.01.01.A", Quadratmeter),
         "dach/eindeckung" if hat("stehfalz") => eins("Stehfalzdeckung", "08.23.01.01.A", Quadratmeter),
