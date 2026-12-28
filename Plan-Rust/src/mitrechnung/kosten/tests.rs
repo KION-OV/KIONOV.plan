@@ -371,7 +371,7 @@ fn vorschlag_nur_bei_passender_position() {
         ("wand/daemmung", "Mineralwolle", 80.),
         ("wand/kern", "Mauerwerk", 200.),
         ("wand/kern", "Brettsperrholz", 90.),
-        ("boden/estrich", "", 60.),
+        ("boden/estrich", "", 40.),
         ("technik/leitung", "", 0.),
     ] {
         assert!(liste(p(art, stoff, mm)).is_empty(), "{art} {stoff} {mm}");
@@ -386,6 +386,19 @@ fn vorschlag_nur_bei_passender_position() {
     assert_eq!(naechste("wand/daemmung", "Mineralwolle", 150.)[1].faktor, Some(6.));
     assert_eq!(naechste("wand/kern", "Mauerwerk", 100.)[0].preis.stamm(), Some("02.07.03.03.B"));
     assert_eq!(naechste("wand/kern", "Mauerwerk", 210.)[0].preis.stamm(), Some("02.07.01.08.E"));
+    // Aufpreis je m² und Zentimeter: nur für die 10 mm über den ersten 5 cm.
+    let estrich = liste(p("boden/estrich", "", 60.));
+    assert_eq!((estrich.len(), estrich[1].einheit, estrich[1].aus), (2, Kubikmeter, Quadratmeter));
+    nah(estrich[1].faktor.unwrap(), 0.01);
+    let k = katalog_mit(2026, |z| {
+        let mut a = position("02.10.03.04.A", Quadratmeter, 3., "Aufpreis");
+        a.einheit = ["m2/cm", "m2/cm"];
+        z.push(a);
+        z.push(position("02.10.03.01A.01", Quadratmeter, 20., "Estrich"));
+    });
+    let boden = Posten::neu("x", 0, "boden/estrich", "", (10., Quadratmeter)).dick(0.06);
+    // 10 m² × 20 EUR + 10 m² × 1 cm × 3 EUR.
+    assert_eq!(berechnen(vec![boden], &Costs::default(), Some(&k), None).netto, 23_000);
     // Eine Wand aus Beton wird auf zwei Seiten geschalt.
     let beton = liste(p("wand/kern", "Stahlbeton", 200.));
     assert_eq!(beton.iter().map(|a| a.faktor).collect::<Vec<_>>(), [Some(1.), Some(2.), None]);

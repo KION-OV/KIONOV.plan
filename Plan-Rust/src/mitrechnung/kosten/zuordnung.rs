@@ -274,7 +274,9 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             mm,
             &[(80., "A"), (100., "B"), (120., "C"), (140., "D"), (160., "E")],
         )?,
-        "wand/daemmung" => daemmsystem(stoff, mm)?,
+        // Am Deckenrand läuft das Dämmsystem der Wand durch.
+        "wand/daemmung" | "wand/randdaemmung" => daemmsystem(stoff, mm)?,
+        "decke/rand" if stoff == "Stahlbeton" => vec![beton(false), bewehrung()],
         "wand/aussenputz" if im_daemmsystem => {
             return Some(Zuordnung::Ohne { grund: "Im Dämmsystem enthalten".into() });
         }
@@ -327,8 +329,16 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             ],
         )?,
         "decke/balken" => eins("Deckenbalken aus Fichte", "07.01.11.01.A", Kubikmeter),
-        // Der Aufschlag für dickere Estriche steht nicht fest.
-        "boden/estrich" if (mm - 50.).abs() < 0.5 => eins("Schwimmender Estrich, 5 cm", "02.10.03.01A.01", Quadratmeter),
+        "boden/estrich" if (49.5..=100.5).contains(&mm) => {
+            let mut l = eins("Schwimmender Estrich, 5 cm", "02.10.03.01A.01", Quadratmeter);
+            let mehr = mm - 50.;
+            if mehr > 0.5 {
+                // Der Aufpreis steht je m² und Zentimeter. Als Volumen der
+                // Mehrdicke zählt er nicht noch einmal die ersten 5 cm.
+                l.push(kodex("Estrich, Aufpreis für die Mehrdicke", "02.10.03.04.A", Kubikmeter, Quadratmeter, mehr / 1000.));
+            }
+            l
+        }
         "boden/belag" if hat("feinsteinzeug") || hat("fliesen") => {
             eins("Bodenfliesen 30 × 30 cm", "05.10.01.01.B", Quadratmeter)
         }
@@ -385,6 +395,9 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             mm,
             &[(80., "01.A"), (100., "02.A"), (120., "03.A")],
         )?,
+        "dach/bekleidung" if hat("gipskarton") => {
+            eins("Verkleidung der Dachschräge mit Gipskarton, 12,5 mm", "04.05.01.04.A", Quadratmeter)
+        }
         "dach/dampfsperre" => eins("Dampfsperre", "02.11.70.02.A", Quadratmeter),
         "dach/kies" if (mm - 50.).abs() < 0.5 => eins("Schutzschicht aus Kies, 5 cm", "02.11.92.01.A", Quadratmeter),
         "dach/schneefang" => eins("Schneefang", "08.50.02.01.A", Meter),
