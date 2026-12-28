@@ -249,7 +249,7 @@ fn hang_grenzfaelle() {
     }
     // Ohne Anschlüsse steht nichts Neues in der Datei.
     let text = serde_json::to_string(&Forms::stages()).unwrap();
-    assert!(!text.contains("hang"));
+    assert!(!text.contains("\"hang\":"));
 }
 
 #[test]

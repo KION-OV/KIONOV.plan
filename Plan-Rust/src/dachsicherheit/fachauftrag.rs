@@ -78,13 +78,13 @@ fn auszug(p: &Plan) -> R<Value> {
     }
     let dach = |d: &Dach| {
         let Ok(h) = Haut::neu(d) else { return json!({"dach": d.id, "name": d.name, "flaechen": []}) };
-        let flaechen: Vec<_> = Dach::teilflaechen(&h.f)
+        let flaechen: Vec<_> = d
+            .flaechenliste(&h.f)
             .into_iter()
-            .map(|(k, stuecke)| {
-                let ringe: Vec<Vec<Value>> =
-                    stuecke.iter().map(|i| h.f[*i].ring.iter().map(|q| stelle(*q)).collect()).collect();
+            .map(|(k, neigung, ringe)| {
+                let ringe: Vec<Vec<Value>> = ringe.iter().map(|r| r.iter().map(|q| stelle(*q)).collect()).collect();
                 json!({"teil": k.0, "kante": k.1, "name": d.teilname(k),
-                    "neigung": rund(h.f[stuecke[0]].neigung), "umriss": ringe})
+                    "neigung": rund(neigung), "umriss": ringe})
             })
             .collect();
         let rand: Vec<_> =

@@ -15,17 +15,22 @@ mod achsen; // BIM-33
 mod giebel; // BIM-13
 mod glaswand; // BIM-39
 mod ausbau; // BIM-41
+mod traufe; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
 mod halle; // BIM-42
+mod balkon; // BIM-32
+mod aussenleitungen; // LAND-10
 mod profilkoerper;
 mod shed; // BIM-36
 mod solar; // BIM-22
+mod tonnendach; // BIM-36
 mod tragwerk;
 mod dacheinbau; // BIM-24
 mod einheiten; // BIM-34
 mod vorbau; // BIM-38
 mod hausgruppe; // BIM-40
+mod garten; // LAND-09
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -190,6 +195,8 @@ struct File {
     duplicate: bool,
     /// BIM-40: Wände, die zu einem anderen Haus zählen.
     fremd: std::collections::BTreeSet<u32>,
+    /// LAND-09 · Grundstück für die Freianlagen.
+    grund: Option<Location>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -493,6 +500,7 @@ impl File {
             &format!("$,#{site_pos},$,$,.ELEMENT.,$,$,$,$,$"),
         );
         self.group("project", project, &[site]);
+        self.grund = Some(Location { obj: site, place: site_pos }); // LAND-09
         Location { obj: site, place: site_pos }
     }
 
@@ -965,7 +973,7 @@ impl File {
         let loecher = if roof { vec![] } else { h.loecher(i) };
         let gross = platte::flaeche(&p.outline);
         let deducted = if roof {
-            0.
+            crate::dacheinbau::platte::abzug(book) // BIM-24
         } else {
             h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, &loecher) // BIM-16
         };
@@ -1031,6 +1039,7 @@ impl File {
         );
         if roof {
             self.group("roof", parent.obj, &[id]);
+            self.dachplattenloecher(book, m, Location { obj: id, place: at }, p.slab); // BIM-24
         } else {
             contained.push(id);
             self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
@@ -1547,6 +1556,11 @@ impl File {
         self.erschliessung(level, book, i, &mut contained); // BIM-16
         self.vorbauten(doc, book, level, i, &mut contained); // BIM-38
         self.hallenbau(level, book, i, &mut contained); // BIM-42
+        self.balkone(level, d, book, i, &mut contained); // BIM-32
+        // LAND-10: Der Außenbereich gehört einmal zum untersten Geschoss.
+        if i == 0 {
+            self.aussenleitungen(level, d, book, z, &mut contained);
+        }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
@@ -1604,6 +1618,13 @@ impl File {
         self.shedglas(book, m, i, level, &mut contained); // BIM-36
         for v in &book.volumes.bodies {
             if v.kind != crate::baukoerper::Kind::Basement && v.ix(book).unwrap_or(0) == i {
+                // BIM-36: Ein Tonnendach ist ein Bauteil, nicht eines je Streifen.
+                if let Some(dach) = crate::baukoerper::dach::tonne::ganzes(book, v) {
+                    if let Some(d) = dach {
+                        self.tonnendach(book, m, d, v, level, &mut contained);
+                    }
+                    continue;
+                }
                 self.free_body(
                     v,
                     &dacheinbau::huelle(book, v), // BIM-24
@@ -1677,6 +1698,7 @@ impl File {
         }
         self.gruendach(level, book, i, &mut contained); // BIM-23
         self.innenausbau(level, d, book, i, z, &mut contained); // BIM-41
+        self.traufhoelzer(level, book, i, &mut contained); // BIM-13
         for t in &book.volumes.turns {
             let lower = t
                 .base
@@ -1909,6 +1931,7 @@ fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Locati
     file.wall_types();
     file.net_systems();
     file.nutzungseinheiten(doc, book); // BIM-34
+    file.garten(book); // LAND-09
     file.group("building", building.obj, &storeys);
     Ok(())
 }

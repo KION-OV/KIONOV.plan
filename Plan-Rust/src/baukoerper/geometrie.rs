@@ -422,7 +422,7 @@ impl Volumes {
         let mut spans: Vec<_> = self
             .bodies
             .iter()
-            .flat_map(|v| v.sections(v.z(b), a, end))
+            .flat_map(|v| dach::tonne::spannen(b, v, a, end).unwrap_or_else(|| v.sections(v.z(b), a, end))) // BIM-36
             .chain(self.footings.spans(b, a, end))
             .collect();
         if let Some(f) = &self.fit {
@@ -471,7 +471,7 @@ impl Volumes {
                 } else {
                     v.ix(b).unwrap_or(0) as f64 + if v.kind == Kind::Roof { 1. } else { 0. }
                 };
-                v.mesh(v.z(b) + explode * i)
+                dach::tonne::netz_im(b, v, explode * i).unwrap_or_else(|| v.mesh(v.z(b) + explode * i)) // BIM-36
             })
             .collect();
         faces.extend(self.footings.mesh(b, explode));

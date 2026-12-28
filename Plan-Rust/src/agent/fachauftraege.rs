@@ -101,6 +101,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::hausgruppe::FACHAUFTRAG,              // BIM-40
     &crate::halle::HALLENAUFTRAG,                 // BIM-42
     &crate::halle::GARAGENAUFTRAG,                // BIM-42
+    &crate::balkon::FACHAUFTRAG,                  // BIM-32
     &crate::raumdaten::FACHAUFTRAG,               // BIM-27
     &crate::raumtypen::FACHAUFTRAG,               // BIM-35
     &crate::einheiten::FACHAUFTRAG,               // BIM-34
@@ -122,6 +123,9 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::grundstueck::fachauftrag::AUFLAGEN,    // LAND-04
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUND,     // LAND-06
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUBE,     // LAND-07
+    &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::FREIANLAGEN, // LAND-09
+    &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::BAEUME,      // LAND-09
+    &crate::aussenleitungen::FACHAUFTRAG, // LAND-10
     &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
 ];
 

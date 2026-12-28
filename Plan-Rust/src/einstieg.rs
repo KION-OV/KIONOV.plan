@@ -309,6 +309,8 @@ pub(crate) enum Action {
     Raumtypen, // BIM-35
     Haeuser, // BIM-40
     Hallenbau, // BIM-42
+    Balkone, // BIM-32
+    Aussenleitungen, // LAND-10
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -811,6 +813,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
     ),
+    // BIM-32
+    cmd!(
+        Action::Balkone,
+        "Balkone, Loggien und Terrassen",
+        "",
+        "rect",
+        "Platte mit Gefälle, Abdichtung, Belag, Geländer, Entwässerung und Angaben für das Tragwerk"
+    ),
     // BIM-16
     cmd!(
         Action::Erschliessung,
@@ -842,6 +852,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Hallenrahmen, Sandwichpaneele, Trapezblech, Fertigteile, Stückliste, Stellplätze, Fahrgassen und lichte Höhe"
+    ),
+    // LAND-10
+    cmd!(
+        Action::Aussenleitungen,
+        "Leitungen & Hausanschlüsse",
+        "",
+        "rect",
+        "Bestandsleitungen, Hausanschlüsse, Schächte und Ortung mit Überdeckung, Baugrube und Stützmauer"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1441,6 +1459,8 @@ impl Plan {
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
             Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
+            Action::Balkone => self.balkone_oeffnen(crate::balkon::Einstieg::Uebersicht), // BIM-32
+            Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

@@ -17,7 +17,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "achsraster",
     titel: "Achsraster",
     beschreibung: "Gebäudeachsen anlegen, einfügen, umbenennen oder verschieben und Wände, Stützen, Träger und Fundamente an Achsen binden. Die Vorschau nennt neue Feldweiten und alle Bauteile, die in allen Geschossen mitrücken.",
-    anleitung: "Fachauftrag Achsraster. Alle Maße in Metern, Winkel in Grad im Uhrzeigersinn. Koordinaten wie im Plan: x nach rechts, y nach unten. Die Schar „zahlen“ sind die Achsen 1, 2, 3 von links nach rechts, „buchstaben“ die Achsen A, B, C von oben nach unten. „lage“ ist der Abstand vom Ursprung des Rasters.\n„anlegen“ nimmt die Feldweiten der Reihe nach, fünf Achsen haben vier Felder. Ein weiteres Raster ist ein Teilraster. „achse“ fügt eine Achse ein, zwischen zwei Achsen wird sie zur Zwischenachse, etwa 2.1. „verschieben“ bewegt eine Achse um „um“ Meter, positiv zu höheren Achsen hin. Gebundene Bauteile rücken in allen Geschossen mit, freie bleiben stehen. Mit „folgende“ rücken auch alle höheren Achsen um dasselbe Maß. Das ist richtig, wenn ein Feld breiter werden soll und die übrigen Felder gleich bleiben. Ist das unklar, frage nach. „binden“ nimmt Bauteilkennungen aus „daten“ und den größten Abstand „bis“, höchstens 1. Ohne „bauteile“ bindet es alles, was genau auf Achsen liegt. „loesen“ macht Bauteile frei. Achsen immer mit ihrer Bezeichnung nennen. Genau ein Auftrag je Antwort. Fehlende Feldweiten erfragen, nicht schätzen. Keine Aussage zu Spannweiten oder Tragfähigkeit.",
+    anleitung: "Fachauftrag Achsraster. Alle Maße in Metern, Winkel in Grad im Uhrzeigersinn. Koordinaten wie im Plan: x nach rechts, y nach unten. Die Schar „zahlen“ sind die Achsen 1, 2, 3 von links nach rechts, „buchstaben“ die Achsen A, B, C von oben nach unten. „lage“ ist der Abstand vom Ursprung des Rasters.\n„anlegen“ nimmt die Feldweiten der Reihe nach, fünf Achsen haben vier Felder. Ein weiteres Raster ist ein Teilraster. „uebernehmen“ legt ein Raster mit vorgegebenen Bezeichnungen und Lagen an, etwa nach einem fremden Plan. „achse“ fügt eine Achse ein, zwischen zwei Achsen wird sie zur Zwischenachse, etwa 2.1. „verschieben“ bewegt eine Achse um „um“ Meter, positiv zu höheren Achsen hin. Gebundene Bauteile rücken in allen Geschossen mit, freie bleiben stehen. Mit „folgende“ rücken auch alle höheren Achsen um dasselbe Maß. Das ist richtig, wenn ein Feld breiter werden soll und die übrigen Felder gleich bleiben. Ist das unklar, frage nach. „binden“ nimmt Bauteilkennungen aus „daten“ und den größten Abstand „bis“, höchstens 1. Ohne „bauteile“ bindet es alles, was genau auf Achsen liegt. „loesen“ macht Bauteile frei. Achsen immer mit ihrer Bezeichnung nennen. Genau ein Auftrag je Antwort. Fehlende Feldweiten erfragen, nicht schätzen. Keine Aussage zu Spannweiten oder Tragfähigkeit.",
     schema,
     auszug,
     vorschau,
@@ -34,10 +34,14 @@ fn schema() -> Value {
     let schar = json!({"type": "string", "enum": ["zahlen", "buchstaben"]});
     let zahlen = json!({"type": "array", "items": z});
     let namen = json!({"type": "array", "items": text});
+    let achsen = json!({"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "lage"],
+        "properties": {"name": text, "lage": z, "zwischen": ja}}});
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("auftrag", wert, noetig, felder);
     json!({"anyOf": [
         v("anlegen", &["ursprung", "felder_zahlen", "felder_buchstaben"], json!({"ursprung": punkt, "drehung": z,
             "felder_zahlen": zahlen, "felder_buchstaben": zahlen, "binden": ja})),
+        v("uebernehmen", &["name", "ursprung", "zahlen", "buchstaben"], json!({"name": text, "ursprung": punkt, "drehung": z,
+            "zahlen": achsen, "buchstaben": achsen, "ueberstand": z, "binden": ja})),
         v("achse", &["raster", "schar", "lage"], json!({"raster": nr, "schar": schar, "lage": z, "zwischen": ja, "name": text})),
         v("verschieben", &["achse", "um"], json!({"achse": text, "um": z, "folgende": ja})),
         v("umbenennen", &["achse", "name"], json!({"achse": text, "name": text})),

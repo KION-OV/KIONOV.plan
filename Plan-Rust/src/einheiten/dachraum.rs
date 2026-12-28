@@ -99,7 +99,7 @@ impl Daecher {
     }
     fn aufnehmen(&mut self, d: &Dach, z: f64) -> Result<(), String> {
         let typ = Dachtyp::finden(&d.typ).ok_or("Der Dachaufbau ist unbekannt.")?;
-        let flaechen = d.flaechen()?;
+        let flaechen = d.feinflaechen()?; // BIM-36: Bogen des Tonnendachs in feinen Sehnen
         let mut offen: Vec<Formen> = flaechen.iter().map(|f| formen::aus(&f.ring)).collect();
         let mut neu = Vec::new();
         for g in &d.gauben {

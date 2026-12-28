@@ -256,7 +256,7 @@ impl Plan {
                 self.achsen_stuetzen();
             }
         });
-        ui.label(txt("Einzelne Bauteile bindet oder löst der Rechtsklick im Grundriss.").color(SUB));
+        ui.label(txt("Einzelne Bauteile bindet oder löst der Rechtsklick im Grundriss, auch Fundamente unter Stützen und Decken.").color(SUB));
     }
 
     /// Eine Stütze an jedes freie Kreuz der Hauptachsen.

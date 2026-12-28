@@ -63,11 +63,12 @@ fn auszug(p: &Plan) -> R<Value> {
     let punkte = |r: &[Pt]| r.iter().map(|q| json!([rund(q.x), rund(q.y)])).collect::<Vec<_>>();
     let dach = |d: &Dach| {
         let f = d.flaechen().unwrap_or_default();
-        let flaechen: Vec<_> = f
-            .iter()
-            .map(|x| {
-                json!({"name": d.teilname((x.teil, x.kante)), "neigung": rund(x.neigung),
-                    "umriss": punkte(&x.ring)})
+        let flaechen: Vec<_> = d
+            .flaechenliste(&f)
+            .into_iter()
+            .flat_map(|(k, neigung, ringe)| {
+                let eintrag = |r: &Vec<Pt>| json!({"name": d.teilname(k), "neigung": rund(neigung), "umriss": punkte(r)});
+                ringe.iter().map(eintrag).collect::<Vec<_>>()
             })
             .collect();
         json!({"dach": d.id, "name": d.name, "gebaeude": punkte(&d.umriss), "flaechen": flaechen,
@@ -244,6 +245,10 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         let vorher = daecher(&p.book).iter().any(|x| x.id == d.id).then(|| abzug(&p.book, &d.id));
         let titel = format!("{} · Öffnungen in der Dachfläche", d.name);
         ergebnis(&mut v, &titel, (vorher, Some(abzug(&w.book, &d.id))), "m²");
+    }
+    let platte = [&p.book, &w.book].map(platte::abzug);
+    if platte != [0.; 2] {
+        ergebnis(&mut v, "Dachplatte · Öffnungen unter Dacheinbauten", (Some(platte[0]), Some(platte[1])), "m²");
     }
     let offen = offenes(&w.ergebnis);
     v.unsicher.extend(offen.iter().take(EINZELN).map(|t| format!("Noch offen: {t}")));

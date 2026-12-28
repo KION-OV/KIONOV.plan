@@ -236,6 +236,13 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
             d.line(q(von), q(bis), 0.15, GREY);
         }
     }
+    // BIM-32: Balkone vor der Fassade, von hinten nach vorn.
+    for t in crate::balkon::ansicht(doc, b, ax) {
+        let q = |s: f64, z: f64| pos2((s - x0) as f32 * unit, -z as f32 * unit);
+        let r = Rect::from_two_pos(q(t.s[0], t.z[0]), q(t.s[1], t.z[1]));
+        d.fill(r, t.farbe);
+        d.border(r, GREY, 0.15);
+    }
     if d.marks.is_empty() {
         return Err("Keine projizierbare Fassade.".into());
     }

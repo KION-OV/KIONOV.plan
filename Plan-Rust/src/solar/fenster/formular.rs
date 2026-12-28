@@ -361,7 +361,7 @@ impl Formular {
         if let Some((dach, teil, kante)) = ort {
             (f.dach, f.teil, f.kante) = (dach, teil, kante);
         } else if let [d] = daecher(b) {
-            if let [(k, _)] = Dach::teilflaechen(&d.flaechen().unwrap_or_default())[..] {
+            if let [(k, _)] = d.benannte_flaechen(&d.flaechen().unwrap_or_default())[..] {
                 (f.dach, f.teil, f.kante) = (d.id.clone(), k.0, k.1);
             }
         }
@@ -733,7 +733,7 @@ fn flaechenwahl(ui: &mut Ui, b: &Book, f: &mut Feldform) {
         .width(300.)
         .show_ui(ui, |ui| {
             for d in daecher(b) {
-                for (k, _) in Dach::teilflaechen(&d.flaechen().unwrap_or_default()) {
+                for (k, _) in d.benannte_flaechen(&d.flaechen().unwrap_or_default()) {
                     let an = f.dach == d.id && (f.teil, f.kante) == k;
                     if ui.selectable_label(an, text(d, k)).clicked() {
                         neu = Some((d.id.clone(), k));

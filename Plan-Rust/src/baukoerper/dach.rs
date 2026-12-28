@@ -16,20 +16,28 @@ use serde::{Deserialize, Serialize};
 
 mod flaechen;
 mod ansicht;
+pub(crate) mod auswechslung; // BIM-36
+#[cfg(test)]
+mod auswechseltest; // BIM-36
 mod fachauftrag;
 mod formauftrag; // BIM-36
 #[cfg(test)]
 mod formtest; // BIM-36
+#[cfg(test)]
+mod tonnentest; // BIM-36
 mod formen; // BIM-36
 mod formleiste; // BIM-36
 mod gaube;
 pub(crate) mod giebel;
 mod giebelfenster;
 pub(crate) mod innenwand;
+pub(crate) mod nachzug; // BIM-33
 pub(crate) mod rand;
 pub(crate) mod randfenster;
 mod shed; // BIM-36
+pub(crate) mod shedglas; // BIM-36
 pub(crate) mod sparren; // BIM-36
+pub(crate) mod tonne; // BIM-36
 mod umriss;
 mod vorgang;
 pub(crate) mod wand;
@@ -41,18 +49,20 @@ mod giebeltest;
 #[cfg(test)]
 mod randtest;
 #[cfg(test)]
+mod traufetest;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
-pub(crate) use flaechen::{clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25
 pub(crate) use umriss::an_waenden; // BIM-34
 pub(crate) use flaechen::{bereinigen, clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25, BIM-36
 pub(crate) use formauftrag::FACHAUFTRAG as FORMAUFTRAG; // BIM-36
 pub(crate) use formen::{Formmasse, Profil, Richtung}; // BIM-36
 pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
 pub(crate) use umriss::aus_waenden; // KOS-02
+pub(crate) use rand::traufe::{Fusspfette, Traufbrett, Traufholz}; // BIM-13
 pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
@@ -351,6 +361,9 @@ pub(crate) struct Dach {
     pub waende: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attika: Option<Attika>,
+    /// Fußpfette und Traufbrett an allen sichtbaren Traufen.
+    #[serde(default, skip_serializing_if = "Traufholz::leer")]
+    pub traufholz: Traufholz,
 }
 
 /// Dachtyp mit Schichten von außen nach innen in Millimetern.
@@ -528,6 +541,7 @@ impl Dach {
                 x.pruefen()?;
             }
         }
+        rand::traufe::pruefen(self)?;
         if Dachtyp::finden(&self.typ).is_none() {
             return Err(format!("Unbekannter Dachtyp „{}“.", self.typ));
         }
@@ -600,7 +614,15 @@ pub(crate) fn abzug(b: &Book, v: &Body) -> f64 {
         let hier = d.gauben.iter().filter(|g| g.flaeche(d, &f) == Ok(ix));
         Some(hier.filter_map(|g| g.rest(d).ok()).sum::<f64>() * v.area_factor())
     };
+    if let Some((_, offen)) = tonne::masse(b, v) {
+        return offen; // BIM-36
+    }
     v.deduction() - rest().unwrap_or(0.)
+}
+/// BIM-36: Dachfläche eines Körpers ohne Abzug. Am Tonnendach zählt der Bogen
+/// über seinem Streifen.
+pub(crate) fn brutto(b: &Book, v: &Body) -> f64 {
+    tonne::masse(b, v).map_or_else(|| v.gross(), |m| m.0)
 }
 pub(crate) fn neue_id() -> String {
     // Kurz halten, damit die Flächenkennungen unter 72 Zeichen bleiben.

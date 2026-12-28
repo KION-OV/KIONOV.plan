@@ -1,5 +1,5 @@
 //! Gebundene Bauteile rücken mit ihrer Achse, in allen Geschossen zugleich.
-//! Danach folgen Maße, Raumkonturen und Plattenränder. Lässt sich ein Bauteil
+//! Danach folgen Maße, Raumkonturen, Plattenränder und Dächer. Lässt sich ein Bauteil
 //! nicht mitführen, bleibt der bisherige Stand vollständig erhalten.
 use super::bindung::{orte, ziel, Glied, Ort};
 use super::{GENAU, R};
@@ -17,6 +17,7 @@ pub(crate) struct Folgen {
     pub traeger: usize,
     pub fundamente: usize,
     pub platten: usize,
+    pub daecher: usize,
     pub geschosse: BTreeSet<usize>,
     /// Was stehen bleibt und einen Blick braucht.
     pub hinweise: Vec<String>,
@@ -51,6 +52,7 @@ impl Folgen {
             n(self.waende, "Wand", "Wände"),
             n(self.traeger, "Träger", "Träger"),
             n(self.fundamente, "Fundament", "Fundamente"),
+            n(self.daecher, "Dach", "Dächer"),
         ]
         .into_iter()
         .flatten()
@@ -60,7 +62,7 @@ impl Folgen {
             Some((letztes, [])) => letztes.clone(),
             Some((letztes, rest)) => format!("{} und {letztes}", rest.join(", ")),
         };
-        let verb = if self.bauteile() == 1 { "rückt" } else { "rücken" };
+        let verb = if self.bauteile() + self.daecher == 1 { "rückt" } else { "rücken" };
         match self.geschosse.len() {
             0 | 1 => format!("{liste} {verb} mit"),
             g => format!("{liste} {verb} in {g} Geschossen mit"),
@@ -179,8 +181,10 @@ pub(crate) fn nachziehen(alt_doc: &Doc, alt_book: &Book, doc: &mut Doc, book: &m
         crate::teilgeschoss::folgen::nachfuehren(&vor, &nach, book, i);
     }
     platten(alt_doc, alt_book, doc, book, &geaendert, &mut f)?;
-    if !geaendert.is_empty() && !crate::baukoerper::dach::daecher(book).is_empty() {
-        f.hinweise.push("Das Dach behält seinen Umriss. Lage und Überstand am Dach prüfen.".into());
+    if !geaendert.is_empty() {
+        let (n, hinweise) = crate::baukoerper::dach::nachzug::nachfuehren(alt_doc, alt_book, doc, book);
+        f.daecher = n;
+        f.hinweise.extend(hinweise);
     }
     Ok(f)
 }

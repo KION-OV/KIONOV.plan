@@ -216,6 +216,18 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
+    /// BIM-32: Balkonplatten, Aufbau und Geländer.
+    fn add_balkone(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::balkon::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// LAND-10: Rohre und Schächte im Außenbereich.
+    fn add_aussenleitungen(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, single: Option<usize>) {
+        crate::aussenleitungen::flaechen(doc, book, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
         crate::fassade::ansicht::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
@@ -1054,6 +1066,8 @@ fn storey_scene(
         result.add_vorbauten(doc, book, origin, gap, None, cap); // BIM-38
         result.add_nachbarhaeuser(doc, book, origin, gap, cap); // BIM-40
         result.add_hallenbau(book, origin, gap, None); // BIM-42
+        result.add_balkone(doc, book, origin, gap, None); // BIM-32
+        result.add_aussenleitungen(doc, book, origin, None); // LAND-10
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1087,6 +1101,8 @@ fn storey_scene(
         result.add_achsen(book, origin, gap, Some(ix)); // BIM-33
         result.add_vorbauten(doc, book, origin, gap, Some(ix), cap); // BIM-38
         result.add_hallenbau(book, origin, gap, Some(ix)); // BIM-42
+        result.add_balkone(doc, book, origin, gap, Some(ix)); // BIM-32
+        result.add_aussenleitungen(doc, book, origin, Some(ix)); // LAND-10
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1118,9 +1134,9 @@ fn storey_scene(
     if cap && !single {
         let count = house.levels.len();
         let height = (house.z(count - 1) + last.clear) as f32 + gap * count as f32;
-        result
-            .decks
-            .push(Deck::new(&house.roof, origin, height, false, true, &[]));
+        let mut deck = Deck::new(&house.roof, origin, height, false, true, &[]);
+        deck.oeffnen(&house.roof, origin, &[], &crate::dacheinbau::platte::ringe(book)); // BIM-24
+        result.decks.push(deck);
     }
     result
 }

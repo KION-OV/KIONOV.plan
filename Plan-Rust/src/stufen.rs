@@ -422,6 +422,7 @@ impl Plan {
         self.treppen_nachpruefen();
         self.erschliessung_nachpruefen(); // BIM-16
         self.halle_nachpruefen(); // BIM-42
+        self.aussenleitungen_nachpruefen(); // LAND-10
         let Some(j) = self.st.job.as_ref() else {
             return;
         };

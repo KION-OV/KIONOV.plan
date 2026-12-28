@@ -9,7 +9,8 @@
 //! * Krüppelwalm: Die Ebene am Giebel beginnt um `hoehe` über der Traufe.
 //! * Mansarde: über jeder Traufe eine steile Ebene bis zum Knick, darüber eine
 //!   flachere.
-//! * Tonne: Kreisbogen aus ebenen Streifen. Ihre Kanten liegen auf dem Bogen.
+//! * Tonne: Kreisbogen. Seine Dachkörper sind ebene Streifen mit Kanten auf dem
+//!   Bogen, Maße und Darstellung kommen aus `tonne.rs`.
 //! * Shed: mehrere Pultstreifen hintereinander, siehe `shed.rs`.
 //!
 //! Mehrere Ebenen über derselben Kante unterscheidet die Stufe. Die Nummer
@@ -18,8 +19,8 @@
 use super::flaechen::{ccw, clip, konvex, Ebene, Flaeche};
 use super::*;
 
-/// Streifen des Tonnendachs je Seite. Die Fläche weicht damit auch beim
-/// steilsten Bogen um weniger als 0,2 % vom Kreis ab.
+/// Streifen des Tonnendachs je Seite. Sie teilen das Dach für Öffnungen und
+/// Wandanschlüsse. Gemessen wird am Kreisbogen, siehe `tonne.rs`.
 const STREIFEN: usize = 8;
 /// So viel steiler muss die untere Fläche am Mansarddach mindestens sein.
 /// Ein kleinerer Winkel gilt in `flaechen.rs` als gerundet, ohne Knicklinie.
@@ -138,10 +139,6 @@ fn schwerpunkt(p: &[Pt]) -> Pt {
     p[0] + s * (1. / f)
 }
 
-/// Neigung des untersten Streifens, wenn der Bogen mit `neigung` beginnt.
-pub(super) fn tonnenfuss(neigung: f64) -> f64 {
-    neigung * (1. - 0.5 / STREIFEN as f64)
-}
 /// Eckpunkt `i` des Bogens über der Breite `b`: Abstand von der Traufe, Höhe.
 fn bogen(b: f64, neigung: f64, streifen: usize, i: usize) -> (f64, f64) {
     let a = neigung.to_radians();
@@ -151,9 +148,15 @@ fn bogen(b: f64, neigung: f64, streifen: usize, i: usize) -> (f64, f64) {
 }
 
 impl Teil {
-    /// Tonnendach aus ebenen Streifen über einem Bogen.
+    /// Tonnendach über einem Kreisbogen.
     pub(crate) fn gebogen(&self) -> bool {
-        matches!(self.profil, Some(Profil::Tonne { .. }))
+        self.streifen().is_some()
+    }
+    pub(super) fn streifen(&self) -> Option<usize> {
+        match self.profil {
+            Some(Profil::Tonne { streifen }) => Some(streifen),
+            _ => None,
+        }
     }
     fn stufen(&self) -> usize {
         match self.profil {
@@ -182,7 +185,7 @@ impl Teil {
             .collect()
     }
     /// Breite des Dachteils quer zur Umrisskante `k`.
-    fn breite(&self, k: usize) -> f64 {
+    pub(super) fn breite(&self, k: usize) -> f64 {
         let (a, _, m) = self.umrisskante(k);
         self.ring.iter().map(|p| dot(*p - a, m)).fold(0., f64::max)
     }
@@ -394,6 +397,9 @@ impl Dach {
     /// Außenwandflucht ist und auf welcher Höhe es aufliegt.
     pub(crate) fn traufneigung(&self) -> f64 {
         let traufe = |t: &Teil| {
+            if t.gebogen() {
+                return t.neigung;
+            }
             let k = (0..t.ring.len()).filter(|k| t.kanten[*k] == Kante::Traufe);
             k.map(|k| t.neigung_von(k)).fold(0., f64::max)
         };
@@ -501,8 +507,8 @@ impl Dach {
             Form::Tonne => {
                 let t = self.teile.first()?;
                 let k = t.kanten.iter().position(|k| *k == Kante::Traufe)?;
-                let r = t.breite(k) * 0.5 / t.neigung.to_radians().sin();
-                Some(format!("Radius {}, Stich {}", meter(r), meter(t.firsthoehe(true))))
+                let b = tonne::bogen(self, k)?;
+                Some(format!("Radius {}, Stich {}", meter(b.radius), meter(b.stich())))
             }
             _ => None,
         }
@@ -514,8 +520,13 @@ impl Dach {
         let (mut hoch, mut inhalt) = (0f64, 0.);
         for x in f {
             let h = |p: Pt| x.ebene.at(p) - self.traufe;
+            let bogen = tonne::bogen(self, x.kante);
             for p in haus.iter().map(|k| wand::und(x.ring.clone(), k)).filter(|p| p.len() > 2) {
                 hoch = p.iter().map(|q| h(*q)).fold(hoch, f64::max);
+                if let Some(b) = &bogen {
+                    inhalt += b.inhalt(&p);
+                    continue;
+                }
                 for i in 2..p.len() {
                     let (a, b, c) = (p[0], p[i - 1], p[i]);
                     let (u, v) = (b - a, c - a);

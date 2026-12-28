@@ -4,12 +4,12 @@
 use super::dachbild::{haus, schnitt};
 use crate::{
     app::{Plan, Tool},
-    baukoerper::dach::{daecher, vorgabe, Aenderung, Form, Formmasse, Gaube, Gaubenart},
+    baukoerper::dach::{daecher, shedglas, vorgabe, Aenderung, Form, Formmasse, Gaube, Gaubenart},
     dacheinbau::{Art, Bezug, Einbau, Vorgang},
     kern::{Doc, Item, Kind as ItemKind, Pt},
 };
 
-pub(super) const NAMEN: [&str; 9] = [
+pub(super) const NAMEN: [&str; 10] = [
     "Dachform-Zeltdach",
     "Dachform-Krueppelwalmdach",
     "Dachform-Mansarddach-Gaube",
@@ -19,6 +19,7 @@ pub(super) const NAMEN: [&str; 9] = [
     "Dachform-Sheddach-Schnitt",
     "Dachform-Tonnendach-Schnitt",
     "Dachform-Werkzeug-Sparrenlage",
+    "Dachform-Sheddach-Heizlast",
 ];
 
 /// Vier Außenwände mit 36 cm, außen 10 × 8 m.
@@ -80,21 +81,38 @@ fn tonne(p: &mut Plan) {
         oeffnung: None,
         abstand: None,
         produkt: None,
+        verglasung: None,
     };
     p.dacheinbau_setzen(&[Vorgang::Setzen { einbau }]).expect("Dachfenster");
 }
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.dacheinbau = Default::default();
+    p.heizlast.offen = false;
     match ix {
         0 => drop(dach(p, Form::Zelt, Formmasse::default())),
         1 => drop(dach(p, Form::Krueppelwalm, Formmasse::default())),
         2 | 5 => drop(mansard(p)),
         3 | 6 => shed(p),
         4 | 7 => tonne(p),
+        9 => {
+            // Glasflächen als Bauteile des Raums, Kennwerte frei gewählt.
+            shed(p);
+            let angaben = shedglas::Angaben {
+                aufbau: Some("Prüfverglasung".into()),
+                u_wert: Some(1.3),
+                g_wert: Some(0.5),
+                beleg: shedglas::Beleg { quelle: "Frei gewählter Prüfwert".into(), stand: "Index A".into() },
+            };
+            let dach = daecher(&p.book)[0].id.clone();
+            p.dach_setzen(Aenderung::Shedglas { dach, angaben: Some(angaben) }).expect("Shedverglasung");
+            p.perspective = false;
+            p.heizlast_oeffnen(Some(Pt::new(5., 4.)));
+        }
         _ => {
-            // Infoleiste mit den Maßen der Form, im Plan die Sparrenlage.
-            let d = dach(p, Form::Mansard, Formmasse::default());
+            // Infoleiste mit den Maßen der Form, im Plan die Sparrenlage mit den
+            // Wechseln an der Gaube.
+            let d = mansard(p);
             p.dach_setzen(Aenderung::Sparren { dach: d, abstand: Some(0.8) }).expect("Sparrenlage");
             p.perspective = false;
             p.tool(Tool::Select);

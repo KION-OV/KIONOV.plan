@@ -65,9 +65,12 @@ O4;Anzahl Oeffnungen 2. OG;30;Stk;0;14 aussen + 3 + 1 + 5 + 2 + 5
 O5;Oeffnungsflaeche Aussenwaende EG;35.7214;m2;0.001;8 * 2.09135 + 2 * 1.39885 + 2 * 5.6726 + 2.2826 + 2.5651
 O6;Oeffnungsflaeche Aussenwaende je OG;35.24765;m2;0.001;9 * 2.09135 + 2 * 1.39885 + 2 * 5.6726 + 2.2826
 B1;Balkone Flaeche;43.2;m2;0.001;6 * 4.00 * 1.80
-B2;Balkone Beton;8.64;m3;0.001;43.2 * 0.20
+B2;Balkone Beton der Platten;7.8624;m3;0.001;43.2 * (0.20 - 1.80 * 0.02 / 2)
 B3;Terrassen Flaeche;36;m2;0.001;3 * 4.00 * 3.00
-B4;Terrassen Beton;5.4;m3;0.001;36 * 0.15
+B4;Terrassen Beton;4.32;m3;0.001;36 * (0.15 - 3.00 * 0.02 / 2)
+B5;Balkone Gelaender;45.6;m;0.001;6 * (4.00 + 2 * 1.80)
+B6;Balkone und Terrassen Wandanschluss;36;m;0.001;9 * 4.00
+B7;Balkone Beton in der Fassade;0.2418;m3;0.0001;6 * 4.00 * (0.145 - 0.08) * (0.265 - 0.11)
 D1;Satteldach Grundflaeche;300.16;m2;0.005;22.40 * 13.40
 D2;Satteldach Dachflaeche;366.4277;m2;0.01;300.16 / cos 35
 D3;Rinnenlaenge;44.8;m;0.001;2 * 22.40

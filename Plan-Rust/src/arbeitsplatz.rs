@@ -365,7 +365,7 @@ impl Plan {
             || self.bestandsluecken.open // KI-09
         {
             "aufmass"
-        } else if self.site.open || self.grading.open || self.survey_frame.open {
+        } else if self.site.open || self.grading.open || self.survey_frame.open || self.aussenleitungen.open {
             "standort"
         } else if self.phases.open {
             "umbau"
@@ -387,8 +387,8 @@ impl Plan {
             "ausbau"
         } else if self.dachsicherheit.open {
             "ausbau" // BIM-26
-        } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open {
-            "entwurf" // BIM-23, BIM-24, BIM-38, BIM-25, BIM-16, BIM-13, BIM-35, BIM-40, BIM-42
+        } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open || self.balkone.open {
+            "entwurf" // BIM-23, BIM-24, BIM-38, BIM-25, BIM-16, BIM-13, BIM-35, BIM-40, BIM-42, BIM-32
         } else if self.out.open {
             "ausgabe"
         } else {

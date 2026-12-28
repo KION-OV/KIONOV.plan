@@ -150,6 +150,8 @@ pub struct Plan {
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
     pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
     pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
+    pub(crate) balkone: Box<crate::balkon::Editor>, // BIM-32
+    pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
     pub costs: Box<crate::kosten::Editor>,
     pub(crate) richtpreise: Box<crate::richtpreise::Fenster>, // KOS-01
     pub site: Box<crate::gelaende::Editor>,
@@ -377,6 +379,8 @@ impl Plan {
             achsen: Default::default(), // BIM-33
             raumtypen: Default::default(), // BIM-35
             halle: Default::default(), // BIM-42
+            balkone: Default::default(), // BIM-32
+            aussenleitungen: Default::default(), // LAND-10
             costs: Default::default(),
             richtpreise: Default::default(), // KOS-01
             site: Default::default(),
@@ -1107,6 +1111,8 @@ impl Plan {
         self.achsen = Default::default(); // BIM-33
         self.raumtypen = Default::default(); // BIM-35
         self.halle = Default::default(); // BIM-42
+        self.balkone = Default::default(); // BIM-32
+        self.aussenleitungen = Default::default(); // LAND-10
         self.costs = Default::default();
         self.richtpreise.zuruecksetzen(); // KOS-01
         self.site = Default::default();

@@ -117,6 +117,7 @@ fn haus() -> Box<Plan> {
         flaechen: vec![],
         waende: false,
         attika: None,
+        traufholz: Default::default(),
     };
     p.dach_setzen(dach::Aenderung::Neu(d)).unwrap();
     p

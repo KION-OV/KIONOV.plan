@@ -1071,6 +1071,8 @@ impl Plan {
         self.erschliessung_zeichnen(&p, o, scale); // BIM-16
         self.achsen_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-33
         self.raumtypen_zeichnen(&p, o, scale); // BIM-35
+        self.balkone_zeichnen(&p, o, scale); // BIM-32
+        self.aussenleitungen_zeichnen(&p, o, scale); // LAND-10
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1121,6 +1123,10 @@ impl Plan {
                     }
                     // BIM-42: Stellplatzreihen.
                     for (a, b) in crate::halle::belegt(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
+                    // BIM-32: Balkone behalten ihren Platz.
+                    for (a, b) in crate::balkon::rechtecke(&self.book, self.book.index()) {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
                     // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.

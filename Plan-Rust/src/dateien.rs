@@ -376,6 +376,8 @@ impl Plan {
             || self.erschliessung.pending() // BIM-16
             || self.raumtypen.pending() // BIM-35
             || self.halle.pending() // BIM-42
+            || self.balkone.pending() // BIM-32
+            || self.aussenleitungen.pending() // LAND-10
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()

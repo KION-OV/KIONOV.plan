@@ -595,7 +595,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
             &[],
-            0.,
+            crate::dacheinbau::platte::abzug(book), // BIM-24
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
@@ -612,7 +612,12 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         if v.kind == crate::baukoerper::Kind::Basement {
             level = m.t("UG", "Interrato", "Basement", "Sous-sol").into();
         }
-        let label = format!("B-{:02} {}", n + 1, v.label);
+        // BIM-36: Ein Tonnendach zählt je Traufe einmal, nicht je Streifen.
+        let bogen = match crate::baukoerper::dach::tonne::mengenzeile(book, v) {
+            Some(None) => continue,
+            zeile => zeile.flatten(),
+        };
+        let label = format!("B-{:02} {}", n + 1, bogen.as_ref().map_or(&v.label, |b| &b.name));
         let label = if book
             .volumes
             .footings
@@ -626,7 +631,15 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         } else {
             label
         };
-        let geometry = if v.kind == crate::baukoerper::Kind::Roof {
+        let geometry = if let Some(b) = &bogen {
+            format!(
+                "{} {}  ·  {}°  ·  z {}",
+                m.t("Bogen R", "Arco R", "Arc R", "Arc R"),
+                metres(m, b.radius),
+                number(m, b.neigung, 1),
+                metres(m, b.unten + v.z(book) - v.z)
+            )
+        } else if v.kind == crate::baukoerper::Kind::Roof {
             format!("{}°  ·  z {}", number(m, v.pitch, 1), metres(m, v.z(book)))
         } else {
             format!(
@@ -642,8 +655,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             label.clone(),
             geometry,
             v.depth,
-            v.gross(),
-            crate::baukoerper::dach::abzug(book, v), // BIM-13
+            bogen.as_ref().map_or_else(|| v.gross(), |b| b.brutto),
+            bogen.as_ref().map_or_else(|| crate::baukoerper::dach::abzug(book, v), |b| b.abzug), // BIM-13
         );
         if let Ok(Some(g)) = v.gable(book) {
             let name = m.t(
@@ -765,6 +778,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     // BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
     out.extend(crate::baukoerper::dach::rand::tabelle(doc, book, m));
     out.extend(crate::baukoerper::dach::sparren::tabelle(book, m)); // BIM-36
+    out.extend(crate::baukoerper::dach::rand::traufe::tabelle(book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
     out.extend(crate::solar::strangtabelle(book, m));
@@ -786,6 +800,12 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::einheiten::tabellen(doc, book, m));
     // BIM-42: Platten, Fugen, Stellplätze und Stückliste.
     out.extend(crate::halle::tabellen(book, m));
+    // BIM-32: Balkone mit Aufbau, Geländer und Wandanschluss.
+    out.extend(crate::balkon::tabelle(doc, book, m));
+    // LAND-09: Außenanlagen, Pflanzliste und Versiegelung.
+    out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
+    // LAND-10: Rohrlängen, Schächte und Grabenaushub.
+    out.extend(crate::aussenleitungen::tabelle(doc, book, m));
     out
 }
 
@@ -1147,14 +1167,15 @@ pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
         }
     }
     // Die Dachplatte steht einmal in der Mengenliste und hat kein Treppenloch.
+    // BIM-24: Dacheinbauten öffnen sie.
     if let (2, Some(h)) = (tab, house) {
-        let area = platte::flaeche(&h.roof.outline);
+        let area = platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(book);
         slab_area += area;
         slab_volume += area * h.roof.slab;
     }
     if tab == 2 {
         for v in &book.volumes.bodies {
-            let net = v.gross() - crate::baukoerper::dach::abzug(book, v); // BIM-13
+            let net = crate::baukoerper::dach::brutto(book, v) - crate::baukoerper::dach::abzug(book, v); // BIM-13
             slab_area += net;
             slab_volume += net * v.depth;
             wall_volume += v.wall_volume();

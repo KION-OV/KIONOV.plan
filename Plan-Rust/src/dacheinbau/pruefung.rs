@@ -4,7 +4,7 @@
 //! Überschneiden sich zwei Einbauten, sind beide ungültig, gleich in welcher
 //! Reihenfolge sie entstanden sind. Abstände gelten in der Dachebene.
 use super::*;
-use crate::baukoerper::dach::{bereinigen, daecher, innen, linien, signed, umschliesst, wand, Dach, Ebene, Flaeche, Linie, Linienart};
+use crate::baukoerper::dach::{bereinigen, daecher, innen, linien, signed, tonne, umschliesst, wand, Dach, Ebene, Flaeche, Linie, Linienart};
 use crate::baukoerper::{Body, Cut};
 
 /// So viel Dachfläche bleibt zwischen Öffnung und Kante der Fläche, Gaube oder
@@ -99,10 +99,15 @@ pub(crate) struct Stand {
     pub lage: Option<Lage>,
     /// Dachdicke, lotrecht gemessen.
     pub dicke: f64,
+    /// BIM-36: So viel tiefer als die Ebene des Einbaus liegt ein Tonnendach
+    /// höchstens unter seinem Rand. Sonst null.
+    pub tiefer: f64,
     /// Öffnung im Grundriss, gegen den Uhrzeigersinn.
     pub umriss: Vec<Pt>,
     /// Öffnungsfläche in der Dachebene.
     pub flaeche: f64,
+    /// Durchbruch in der Dachplatte darunter, wenn der Aufbau darauf liegt.
+    pub platte: Option<platte::Durchbruch>,
     /// Warum der Einbau nicht passt. Leer, wenn er gültig ist.
     pub gruende: Vec<String>,
     /// Der Größe nach.
@@ -144,8 +149,10 @@ impl Stand {
             stueck: None,
             lage: None,
             dicke: 0.,
+            tiefer: 0.,
             umriss: Vec::new(),
             flaeche: 0.,
+            platte: None,
             gruende: Vec::new(),
             abstaende: Vec::new(),
             offen,
@@ -250,6 +257,9 @@ fn pruefen(d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
             let t = d.teile.get(teil).filter(|t| t.dachkanten().contains(&kante))?;
             Some(t.ebene(kante, d.traufe))
         });
+        // BIM-36: Am Tonnendach berührt der Einbau den Bogen in seiner Mitte.
+        let tonne = s.stueck.is_some_and(|i| gebogen(d, &f[i]));
+        let ebene = tonne.then(|| Some(tonne::bogen_an(d, e.ort)?.tangente(e.ort))).flatten().or(ebene);
         let lage = Lage::neu(e.ort, ebene.unwrap_or(Ebene { gx: 0., gy: 0., c: d.traufe }));
         s.neigung = (lage.sin / lage.cos).atan().to_degrees();
         s.flaechenname = d.teilname((teil, kante));
@@ -257,9 +267,9 @@ fn pruefen(d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
         s.umriss = e.umriss(&lage);
         s.flaeche = signed(&s.umriss).abs() / lage.cos;
         s.lage = Some(lage);
-        if s.stueck.is_some_and(|i| gebogen(d, &f[i])) {
-            let teile = stuecke(d, &f, s);
-            s.flaeche = teile.iter().map(|(i, p)| signed(p).abs() / f[*i].neigung.to_radians().cos()).sum();
+        if tonne {
+            s.flaeche = tonne::hautflaeche(d, &s.umriss).unwrap_or(s.flaeche);
+            s.tiefer = tonne::woelbung(d, s.einbau.ort, &s.umriss);
         }
     }
     for i in 0..out.len() {
@@ -270,7 +280,7 @@ fn pruefen(d: &Dach, liste: &[Einbau]) -> Vec<Stand> {
     out
 }
 
-/// BIM-36: Ein Tonnendach besteht aus ebenen Streifen, die ein Einbau
+/// BIM-36: Die Dachkörper eines Tonnendachs sind ebene Streifen, die ein Einbau
 /// gemeinsam durchdringt.
 fn gebogen(d: &Dach, f: &Flaeche) -> bool {
     d.teile.get(f.teil).is_some_and(|t| t.gebogen())
@@ -327,7 +337,13 @@ fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) 
             gruende.push("endet unter der Dachfläche".into());
         }
     }
-    let eben = |p: &[Pt]| p.iter().map(|q| lage.eben(*q)).collect::<Vec<_>>();
+    // Am Tonnendach gelten Abstände auf dem abgewickelten Bogen.
+    let bogen = tonne.as_ref().and_then(|_| tonne::bogen_an(d, e.ort));
+    let eben = |p: Pt| {
+        let q = lage.eben(p);
+        bogen.map_or(q, |b| Pt::new(q.x, b.abwicklung(p) - b.abwicklung(e.ort)))
+    };
+    let eben = |p: &[Pt]| p.iter().map(|q| eben(*q)).collect::<Vec<_>>();
     let umriss = eben(&s.umriss);
     let mut merken = |zu: &str, meter: f64| match abstaende.iter_mut().find(|a| a.zu == zu) {
         Some(a) => a.meter = a.meter.min(meter),
@@ -357,7 +373,7 @@ fn einzeln(d: &Dach, f: &[Flaeche], kanten: &[Linie], alle: &[Stand], i: usize) 
         if zug_abstand(&s.umriss, &[a.ort]) < STEG {
             gruende.push(format!("liegt auf {name}"));
         }
-        merken(&name, zug_abstand(&umriss, &[lage.eben(a.ort)]));
+        merken(&name, zug_abstand(&umriss, &eben(&[a.ort])));
     }
     for (_, x) in alle.iter().enumerate().filter(|(j, _)| *j != i) {
         if zug_abstand(&s.umriss, &x.umriss) < STEG {
@@ -398,13 +414,9 @@ pub(crate) fn auswerten(b: &Book) -> Vec<Stand> {
     let mut out: Vec<Stand> = Vec::new();
     for d in daecher(b) {
         let ebene = wand::ebene_von(b, d);
-        let platte = b.house.as_ref().is_some_and(|h| ebene == Some(h.levels.len() - 1) && h.roof.depth() > 0.);
         for mut s in pruefen(d, liste) {
             s.ebene = ebene;
-            // Auf einem Flachdach liegt der Dachaufbau auf der Dachplatte.
-            if platte && s.neigung <= FLACH_BIS {
-                s.offen.push("Öffnung in der Dachplatte unter dem Aufbau".into());
-            }
+            s.platte = platte::unter(b, &s);
             out.push(s);
         }
     }
@@ -502,7 +514,7 @@ pub(crate) fn pruefhinweis(alt: &Book, neu: &Book) -> String {
         let v = vorher.iter().find(|v| v.einbau.id == s.einbau.id);
         if let Some(m) = s.meldung().filter(|_| v.is_none_or(|v| v.gruende != s.gruende)) {
             t += &format!(" · Dacheinbau prüfen: {m}");
-        } else if v.is_some_and(|v| s.gueltig() && v.einbau.flaeche != s.einbau.flaeche) {
+        } else if v.is_some_and(|v| s.gueltig() && v.einbau.flaeche != s.einbau.flaeche && v.flaechenname != s.flaechenname) {
             t += &format!(" · {} liegt jetzt in {}", s.einbau.name, s.flaechenname);
         }
     }

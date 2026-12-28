@@ -173,14 +173,18 @@ fn aus_dach(d: &Dach, z: f64, out: &mut Vec<Teilflaeche>) -> R<()> {
             .map(|(u, v)| summe(&streifen(&stuecke, entlang, *u, *v)))
             .sum();
         let punkt = |t: f64| entlang * t + auf * quer;
+        // BIM-36: Am Tonnendach gilt an der Traufe der Bogen, nicht der Streifen.
+        let bogen = crate::baukoerper::dach::tonne::bogen(d, kante).map(|b| b.tangente(punkt(von)));
+        let neigung = if bogen.is_some() { t.neigung } else { t.neigung_von(kante) };
+        let e = bogen.unwrap_or(e);
         out.push(Teilflaeche {
             dach: d.id.clone(),
             dachname: d.name.clone(),
             traufe: Traufe { teil, kante },
             flach: t.form() == Form::Flach,
-            neigung: t.neigung_von(kante),
+            neigung,
             grund,
-            geneigt: ix.iter().map(|&i| f[i].dachflaeche()).sum(),
+            geneigt: ix.iter().map(|&i| d.dachflaeche(&f[i])).sum(),
             fliessrichtung: auf * -1.,
             schwerpunkt: schwerpunkt(&stuecke),
             traufhoehe: e.at(punkt(von)) + z,

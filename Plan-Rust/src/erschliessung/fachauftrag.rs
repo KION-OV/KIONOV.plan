@@ -16,7 +16,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "erschliessung",
     titel: "Rampen, Schächte und Aufzüge",
     beschreibung: "Rampen, Installationsschächte und Aufzüge anlegen, ändern oder entfernen und ihre Deckenöffnungen nachführen. Die Vorschau nennt Steigung, Lauflänge, Öffnungen, offene Punkte und erreichbare Ebenen.",
-    anleitung: "Fachauftrag Erschließung. Alle Maße in Metern, die größte Steigung in Prozent. Geschosse zählen von unten ab 0, siehe „ebenen“. Koordinaten wie im Plan, y zeigt nach unten. Fehlende Maße erfragen, nie übliche Werte oder Normwerte aus dem Gedächtnis eintragen.\nOhne „bauteil“ entsteht ein neues Bauteil. Mit „bauteil“, etwa RA-01 oder SC-01, nennst du nur die Angaben, die sich ändern. Eine Rampe folgt „punkte“ vom unteren zum oberen Ende, waagrecht oder senkrecht im Plan. „lauf“ ist die größte Lauflänge zwischen Podesten, „dicke“ lotrecht gemessen. Ohne „hoehe“ führt sie ins Geschoss darüber. „grenze“ braucht „quelle“ und „stand“. Ein Schacht reicht von „von“ bis „bis“, „kontur“ ist die lichte Kontur, „wand“ 0 bei vorhandenen Wänden. Ohne „aufzug“ ist es ein Installationsschacht. „tuerseite“ zählt die Kanten der Kontur ab 0. „halte“ nennt alle Geschosse mit Tür, das erste ist „von“, das letzte „bis“. „nachfuehren“ passt Öffnungen und Steigung an geänderte Decken und Geschosshöhen an. Genau ein Auftrag je Antwort. Keine Aussage zu Zulässigkeit, Nachweis oder Freigabe.",
+    anleitung: "Fachauftrag Erschließung. Alle Maße in Metern, die größte Steigung in Prozent. Geschosse zählen von unten ab 0, siehe „ebenen“. Koordinaten wie im Plan, y zeigt nach unten. Fehlende Maße erfragen, nie übliche Werte oder Normwerte aus dem Gedächtnis eintragen.\nOhne „bauteil“ entsteht ein neues Bauteil. Mit „bauteil“, etwa RA-01 oder SC-01, nennst du nur die Angaben, die sich ändern. Eine Rampe folgt „punkte“ vom unteren zum oberen Ende, waagrecht oder senkrecht im Plan. „lauf“ ist die größte Lauflänge zwischen Podesten, „dicke“ lotrecht gemessen. Ohne „hoehe“ führt sie ins Geschoss darüber. „grenze“ braucht „quelle“ und „stand“. Ein Schacht reicht von „von“ bis „bis“, „kontur“ ist die lichte Kontur, „wand“ 0 bei vorhandenen Wänden. Ohne „aufzug“ ist es ein Installationsschacht. „tuerseite“ zählt die Kanten der Kontur ab 0. „halte“ nennt alle Geschosse mit Tür, das erste ist „von“, das letzte „bis“. Die Grube schneidet die Platte des untersten Halts aus. „sohle“ und „grubenwand“ sind die Dicken von Grubensohle und Grubenwänden, ohne Angabe im Auftrag weglassen. Ohne „grubenwand“ gilt „wand“. „nachfuehren“ passt Öffnungen und Steigung an geänderte Decken und Geschosshöhen an. Genau ein Auftrag je Antwort. Keine Aussage zu Zulässigkeit, Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -46,6 +46,7 @@ fn schema() -> Value {
         &[],
         json!({"kabine_breite": zahl, "kabine_tiefe": zahl, "tuerseite": nr, "tuer_breite": zahl,
             "tuer_hoehe": zahl, "halte": {"type": "array", "items": nr}, "grube": zahl, "kopf": zahl,
+            "sohle": {"type": ["number", "null"]}, "grubenwand": {"type": ["number", "null"]},
             "vorplatz": zahl}),
     );
     let schacht = objekt(

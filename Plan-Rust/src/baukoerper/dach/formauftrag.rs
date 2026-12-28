@@ -10,8 +10,8 @@ use serde_json::{json, Value};
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "dachform",
     titel: "Dachform und Sparrenlage",
-    beschreibung: "Ein Dach über dem Gebäude anlegen, Dachform, Neigung und eigene Maße der Form ändern, Sparrenlage mit größtem Achsabstand festlegen. Die Vorschau nennt Fläche, First, Grate und Rauminhalt.",
-    anleitung: "Fachauftrag Dachform und Sparrenlage. Längen in Metern, Neigungen in Grad.\n„neues_dach“ legt ein Dach über den Außenwänden des aktiven Geschosses an. Die Traufe setzt PLAN auf das Auflager.\n„dachform“ ändert die Form eines vorhandenen Dachs, ihre Maße beginnen mit Vorschlägen.\n„neigung“ gilt am Mansarddach für die untere Fläche, am Tonnendach an der Traufe (20 bis 75), am Zeltdach für die steilste Seite.\n„formmasse“ ändert nur die genannten Maße. „hoehe“ ist beim Krüppelwalmdach der Beginn des Walms und beim Mansarddach der Knick, jeweils über der Traufe. „oben“ ist die obere Neigung am Mansarddach, „giebel“ falsch walmt es ringsum ab. „sheds“ ist die Zahl der Streifen am Sheddach (2 bis 8), „richtung“ sagt, wohin das Glas im Plan zeigt.\n„sparrenlage“ setzt den größten Achsabstand (0,30 bis 1,50). „sparrenlage_entfernen“ nimmt sie weg.\nZeltdach und Tonnendach brauchen einen Grundriss ohne einspringende Ecken, das Sheddach ein Rechteck. Schlage keinen Sparrenabstand vor, frage danach. Genau ein Vorgang je Antwort. Keine Aussage zu Tragfähigkeit, Nachweis oder Freigabe.",
+    beschreibung: "Ein Dach über dem Gebäude anlegen, Dachform, Neigung und eigene Maße der Form ändern, Sparrenlage mit größtem Achsabstand festlegen, belegte Angaben zur Shedverglasung hinterlegen. Die Vorschau nennt Fläche, First, Grate und Rauminhalt.",
+    anleitung: "Fachauftrag Dachform und Sparrenlage. Längen in Metern, Neigungen in Grad.\n„neues_dach“ legt ein Dach über den Außenwänden des aktiven Geschosses an. Die Traufe setzt PLAN auf das Auflager.\n„dachform“ ändert die Form eines vorhandenen Dachs, ihre Maße beginnen mit Vorschlägen.\n„neigung“ gilt am Mansarddach für die untere Fläche, am Tonnendach an der Traufe (20 bis 75), am Zeltdach für die steilste Seite.\n„formmasse“ ändert nur die genannten Maße. „hoehe“ ist beim Krüppelwalmdach der Beginn des Walms und beim Mansarddach der Knick, jeweils über der Traufe. „oben“ ist die obere Neigung am Mansarddach, „giebel“ falsch walmt es ringsum ab. „sheds“ ist die Zahl der Streifen am Sheddach (2 bis 8), „richtung“ sagt, wohin das Glas im Plan zeigt.\n„sparrenlage“ setzt den größten Achsabstand (0,30 bis 1,50). „sparrenlage_entfernen“ nimmt sie weg.\n„shedverglasung“ hinterlegt am Sheddach Aufbau, U-Wert in W/(m²K) und g-Wert (0 bis 1) aller Glasflächen mit einer gemeinsamen Quelle und ihrem Stand. Der Vorgang ersetzt alle bisherigen Angaben, deshalb jeden weiter geltenden Wert nennen. „shedverglasung_entfernen“ nimmt sie weg. Schlage dafür weder Werte noch eine Quelle vor, frage danach.\nZeltdach und Tonnendach brauchen einen Grundriss ohne einspringende Ecken, das Sheddach ein Rechteck. Schlage keinen Sparrenabstand vor, frage danach. Genau ein Vorgang je Antwort. Keine Aussage zu Tragfähigkeit, Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -36,6 +36,8 @@ enum Auftrag {
     },
     Sparrenlage { dach: String, abstand: Option<f64> },
     SparrenlageEntfernen { dach: String },
+    Shedverglasung { dach: String, aufbau: Option<String>, u_wert: Option<f64>, g_wert: Option<f64>, beleg: Option<shedglas::Beleg> },
+    ShedverglasungEntfernen { dach: String },
 }
 impl Auftrag {
     fn aus_json(text: &str) -> R<Self> {
@@ -48,6 +50,8 @@ impl Auftrag {
             | Self::Neigung { dach, .. }
             | Self::Formmasse { dach, .. }
             | Self::Sparrenlage { dach, .. }
+            | Self::Shedverglasung { dach, .. }
+            | Self::ShedverglasungEntfernen { dach }
             | Self::SparrenlageEntfernen { dach } => Some(dach),
         }
     }
@@ -79,6 +83,11 @@ impl Auftrag {
                 Aenderung::Sparren { dach, abstand: Some(abstand) }
             }
             Self::SparrenlageEntfernen { dach } => Aenderung::Sparren { dach, abstand: None },
+            Self::Shedverglasung { dach, aufbau, u_wert, g_wert, beleg } => {
+                let beleg = beleg.ok_or("Im Auftrag fehlt: Quelle und Stand der Shedverglasung. Bitte ergänzen.")?;
+                Aenderung::Shedglas { dach, angaben: Some(shedglas::Angaben { aufbau, u_wert, g_wert, beleg }) }
+            }
+            Self::ShedverglasungEntfernen { dach } => Aenderung::Shedglas { dach, angaben: None },
         };
         p.dach_pruefen(a)
     }
@@ -97,6 +106,11 @@ fn schema() -> Value {
             "richtung": {"type": "string", "enum": Richtung::ALLE}})),
         v("sparrenlage", &["dach", "abstand"], json!({"dach": text, "abstand": zahl})),
         v("sparrenlage_entfernen", &["dach"], json!({"dach": text})),
+        v("shedverglasung", &["dach", "beleg"], json!({
+            "dach": text, "aufbau": text, "u_wert": zahl, "g_wert": zahl,
+            "beleg": {"type": "object", "additionalProperties": false, "required": ["quelle", "stand"],
+                "properties": {"quelle": text, "stand": text}}})),
+        v("shedverglasung_entfernen", &["dach"], json!({"dach": text})),
     ]})
 }
 
@@ -109,6 +123,7 @@ fn auszug(p: &Plan) -> R<Value> {
             "dach": d.id, "name": d.name, "form": d.form, "neigung": rund(d.neigung()), "masse": d.formmasse(),
             "traufe": rund(d.traufe), "ueberstand": rund(d.ueberstand), "dachtyp": d.dachtyp().name,
             "sparrenabstand": sparren::lage(b, &d.id).map(|s| s.abstand),
+            "shedverglasung": shedglas::auszug(b, d),
             "first_ueber_traufe": m.as_ref().map(|m| rund(m.first)),
             "dachflaeche": m.as_ref().map(|m| rund(m.dach)),
         })
@@ -135,10 +150,16 @@ fn eintraege(b: &Book, d: &Dach) -> Vec<(String, String)> {
             out.push((format!("{} Länge", art.titel()), komma(format!("{l:.2} m"))));
         }
     }
-    if let (Some(s), Ok(f)) = (sparren::lage(b, &d.id), d.flaechen()) {
-        let l = sparren::legen(d, &f, s.abstand);
-        let lang: f64 = l.iter().map(|s| s.laenge).sum();
-        out.push(("Sparrenlage".into(), komma(format!("höchstens {:.3} m · {} Stück · {lang:.2} m", s.abstand, l.len()))));
+    out.extend(shedglas::eintraege(b, d));
+    let l = d.flaechen().ok().and_then(|f| auswechslung::verlegen(b, d, &f));
+    if let (Some(s), Some(l)) = (sparren::lage(b, &d.id), l) {
+        let lang: f64 = l.sparren.iter().map(|s| s.laenge).sum();
+        let mut t = format!("höchstens {:.3} m · {} Stück · {lang:.2} m", s.abstand, l.sparren.len());
+        if !l.wechsel.is_empty() {
+            let lang: f64 = l.wechsel.iter().map(|w| w.laenge).sum();
+            t += &format!(" · {} Wechsel · {lang:.2} m", l.wechsel.len());
+        }
+        out.push(("Sparrenlage".into(), komma(t)));
     }
     out
 }
