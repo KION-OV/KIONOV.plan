@@ -82,6 +82,30 @@ fn gleiche_fachoperation_wie_von_hand() {
     assert_eq!(merkmal(&agent), soll);
 }
 
+/// Vorgaben kommen als Liste. Ein neuer Verlauf behält gemessene Stellen, ein
+/// Feld des anderen Teils wird abgewiesen.
+#[test]
+fn vorgaben_und_gemessene_lage_im_auftrag() {
+    let mut p = plan();
+    assert!((FACHAUFTRAG.auszug)(&p).unwrap().to_string().contains(r#""art":"abstand""#));
+    (FACHAUFTRAG.ausfuehren)(&mut p, &messung("AL-02").to_string()).unwrap();
+    let setzen = |angabe: Value| json!({"vorgang": "leitung_setzen", "teil": "AL-02", "angabe": angabe}).to_string();
+    let neu = setzen(json!({
+        "vorgaben": [{"art": "schutzraum", "wert": 1.0, "quelle": quelle()}],
+        "punkte": [{"ort": {"x": 20.0, "y": 30.0}}, {"ort": {"x": 20.0, "y": 22.0}}, {"ort": {"x": 20.0, "y": 2.0}}],
+    }));
+    (FACHAUFTRAG.ausfuehren)(&mut p, &neu).unwrap();
+    let e = merkmal(&p);
+    let l = &e.leitungen[&2];
+    assert_eq!(l.punkte[1].lage.as_ref().map(|b| b.herkunft), Some(Herkunft::Gemessen));
+    assert!(l.punkte[2].lage.is_none());
+    nah(l.vorgaben.schutzraum.as_ref().unwrap().wert, 1.);
+    nah(l.vorgaben.abstand.as_ref().unwrap().wert, 0.2);
+    assert!((FACHAUFTRAG.vorschau)(&p, &setzen(json!({"durchmesser": 1.0}))).is_err());
+    let doppelt = json!({"art": "abstand", "wert": 0.3, "quelle": quelle()});
+    assert!((FACHAUFTRAG.vorschau)(&p, &setzen(json!({"vorgaben": [doppelt, doppelt]}))).is_err());
+}
+
 /// Eine fehlende Tiefe bleibt als offener Punkt sichtbar, Quellen bleiben hier.
 #[test]
 fn auszug_nennt_noetige_ortungen_ohne_quellen() {

@@ -4,7 +4,14 @@
 
 ## Stand der Prüfung
 
-Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests in `aussenleitungen/tests` enthalten sie. Übersetzt und ausgeführt werden sie mit dem zusammengeführten LAND-Block. Beides steht noch aus. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests in `aussenleitungen/tests` enthalten sie. Im ersten gemeinsamen Testlauf vom 28. Dezember 2026 schlugen fünf Tests fehl. Die Sollwerte der Handrechnung blieben unverändert. Die Korrekturen sind eingearbeitet, der nächste Testlauf steht noch aus. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+
+| Befund im Testlauf | Korrektur |
+| --- | --- |
+| Der Auszug für den KI-Agenten enthielt Quellen von Vorgaben. | Quellen bleiben auf dem Rechner. |
+| Das Antwortschema war mit rund 8.200 Bytes größer als die erlaubten 6.000. | Leitung und Schacht teilen sich die Angaben, Vorgaben stehen als Liste. Rund 5.800 Bytes. |
+| Ein Klick auf eine Feldbeschriftung setzte den Cursor nicht in das Feld. | Beschriftung und Feld gehören jetzt zusammen. |
+| Im Schnitt durch den Schacht erschien das angeschlossene Rohr bis zur Schachtmitte. | Das Rohr endet an der Schachtwand. |
 
 ## Was die Aufgabe leistet
 
