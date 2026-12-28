@@ -4,7 +4,7 @@
 //! Überschneiden sich zwei Einbauten, sind beide ungültig, gleich in welcher
 //! Reihenfolge sie entstanden sind. Abstände gelten in der Dachebene.
 use super::*;
-use crate::baukoerper::dach::{daecher, innen, linien, signed, umschliesst, wand, Dach, Ebene, Flaeche, Linie, Linienart};
+use crate::baukoerper::dach::{bereinigen, daecher, innen, linien, signed, umschliesst, wand, Dach, Ebene, Flaeche, Linie, Linienart};
 use crate::baukoerper::{Body, Cut};
 
 /// So viel Dachfläche bleibt zwischen Öffnung und Kante der Fläche, Gaube oder

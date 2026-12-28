@@ -6,7 +6,7 @@ use crate::{
     app::{Plan, Tool},
     baukoerper::dach::{daecher, vorgabe, Aenderung, Form, Formmasse, Gaube, Gaubenart},
     dacheinbau::{Art, Bezug, Einbau, Vorgang},
-    kern::{Doc, Item, ItemKind, Pt},
+    kern::{Doc, Item, Kind as ItemKind, Pt},
 };
 
 pub(super) const NAMEN: [&str; 9] = [

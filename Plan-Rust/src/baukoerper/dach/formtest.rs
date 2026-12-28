@@ -185,7 +185,7 @@ fn hoehen_an_ausgewaehlten_stellen() {
     // Die Ecken der Streifen liegen auf dem Kreis um (4 | −3) mit 5 m Radius.
     let f = tonne().flaechen().unwrap();
     assert_eq!(f.len(), 16);
-    for p in f.iter().flat_map(|x| x.ring.iter().map(|p| (x, *p))).map(|(x, p)| pt(p.y - 4., x.ebene.at(p) - T + 3.)) {
+    for p in f.iter().flat_map(|x| x.ring.iter().map(move |p| (x, *p))).map(|(x, p)| pt(p.y - 4., x.ebene.at(p) - T + 3.)) {
         near(p.dist(Pt::default()), 5., 1e-9);
     }
     let f = sheds().flaechen().unwrap();
