@@ -1,5 +1,6 @@
 use super::*;
 mod abschnitt;
+pub(super) mod erdbau; // LAND-06, LAND-07
 pub(super) mod netzwerk;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::{self, vec2, Context, Ui};
@@ -22,6 +23,7 @@ pub(super) enum Tool {
 }
 pub(crate) struct Editor {
     pub(super) netz: netzwerk::Netz,
+    pub(super) erdbau: erdbau::Eingabe,
     netz_tasten: Option<bool>,
     uid: String,
     epoch: u64,
@@ -146,6 +148,7 @@ impl Editor {
         let source = base.land.as_ref().unwrap().source.clone();
         let mut e = Self {
             netz: netzwerk::Netz::neu(&base, &original),
+            erdbau: Default::default(),
             netz_tasten: None,
             walls,
             before,
@@ -241,6 +244,7 @@ impl Editor {
     fn close(&mut self) {
         if self.drawing.take().is_some() {
             self.netz.art = None;
+            self.erdbau.ziel = None;
             self.hint.clear();
             return;
         }
@@ -587,6 +591,7 @@ impl Editor {
         if let Some(e) = auftrag {
             self.eingriff(&e);
         }
+        self.erdbau_controls(ui);
         if !self.hint.is_empty() {
             ui.colored_label(SUB, &self.hint);
         }
@@ -743,7 +748,11 @@ impl Editor {
                 );
             }
         }
-        for (name, a, b) in self.netz_aenderungen() {
+        for (name, a, b) in self
+            .netz_aenderungen()
+            .into_iter()
+            .chain(self.erdbau_aenderungen())
+        {
             row(&name, a, b);
         }
         for i in 0..old.bores.len().max(new.bores.len()) {
@@ -875,6 +884,9 @@ impl Editor {
                     }
                 }
             }
+        }
+        if self.review {
+            self.offene_punkte(ui);
         }
         ui.colored_label(
             egui::Color32::from_rgb(145, 71, 7),
@@ -1155,9 +1167,8 @@ impl Editor {
             self.schritt(vor);
         }
         if self.params != prev {
-            self.params
-                .flows
-                .retain(|id, _| self.params.pit.iter().any(|q| q.phase == *id));
+            let phasen = self.params.phasen();
+            self.params.flows.retain(|id, _| phasen.contains(id));
             self.recalc();
             c.request_repaint();
         }

@@ -4,8 +4,14 @@ use super::*;
 use std::collections::BTreeMap;
 mod abfrage;
 mod ansicht;
+mod baugrube; // LAND-07
+mod baugrund; // LAND-06
+mod beispiel;
 mod boden;
 mod dialog;
+pub(crate) mod erdauftrag; // LAND-06, LAND-07
+#[cfg(test)]
+mod erdtest;
 pub(crate) mod fachauftrag;
 mod grube;
 mod nachweis;
@@ -50,6 +56,11 @@ pub(in crate::gelaende) struct Forms {
     joined: std::collections::BTreeSet<[usize; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     zone: Option<netz::Zone>,
+    /// LAND-06 · Eigene Einstufung der Schichten und belastete Flächen.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    klassen: BTreeMap<String, baugrund::Klasse>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    lasten: Vec<baugrund::Belastung>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +77,9 @@ struct Wall {
     b: Pt,
     height: f64,
     width: f64,
+    /// LAND-07 · Ab dieser Phase steht die Mauer. Ohne Angabe offen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bauphase: Option<u8>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +97,9 @@ struct Pit {
     length: f64,
     depth: f64,
     run: f64,
+    /// LAND-07 · Bauwerk, Arbeitsraum, Verbau und Hinterfüllung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bau: Option<Box<baugrube::Bau>>,
 }
 
 impl Default for Bank {
@@ -102,6 +119,7 @@ impl Default for Wall {
             b: Pt::new(0., 11.5),
             height: 1.10,
             width: 0.28,
+            bauphase: None,
         }
     }
 }
@@ -122,6 +140,7 @@ impl Default for Pit {
             length: 9.,
             depth: 3.4,
             run: 0.65,
+            bau: None,
         }
     }
 }
@@ -150,6 +169,8 @@ struct Bore {
     date: String,
     layers: Vec<(String, f64)>,
     water: Option<f64>,
+    #[serde(default, skip_serializing_if = "baugrund::Zusatz::leer")]
+    mehr: baugrund::Zusatz,
 }
 
 fn bounds(t: &Terrain) -> (V, f64, f64, f64) {
@@ -304,6 +325,7 @@ impl Forms {
             b: Pt::new(16.5, 11.5),
             height: 0.8,
             width: 0.24,
+            ..Default::default()
         });
         f.pit.push(Pit {
             reference: None,
@@ -325,6 +347,7 @@ impl Forms {
                 ("Schluff".into(), 5.),
             ],
             water: Some(1.6),
+            mehr: Default::default(),
         });
         f
     }
@@ -503,6 +526,8 @@ struct Study {
     dig: Option<grube::Cut>,
     soil: boden::Model,
     bills: Vec<phasen::Bill>,
+    /// LAND-07 · Was fachlich noch offen ist.
+    offen: Vec<String>,
     wall: Vec<Facet>,
 }
 impl Study {
@@ -572,7 +597,17 @@ impl Study {
                 }
             })
             .collect();
+        let offen = baugrube::offen(
+            forms,
+            stock,
+            &surface,
+            &tin,
+            dig.as_ref(),
+            &bills,
+            site.datum,
+        )?;
         Ok(Self {
+            offen,
             ansprechbar: grund.points.len() + forms.nodes.len(),
             grund,
             hill: hill.is_some(),

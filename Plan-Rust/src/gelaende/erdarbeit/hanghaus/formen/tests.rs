@@ -235,6 +235,7 @@ fn hanghaus_freies_grundstueck_mit_mehreren_formen() {
         source: "Übungsprofil".into(),
         date: "2026-12-14".into(),
         water: Some(1.75),
+        mehr: Default::default(),
         layers: vec![("A".into(), 1.), ("B".into(), 2.5)],
     }];
     f.changes.insert(6, 220);

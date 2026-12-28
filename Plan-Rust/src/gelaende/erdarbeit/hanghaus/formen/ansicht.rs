@@ -2,6 +2,7 @@ use super::*;
 use crate::app::{INK, SUB, TEAL, WHITE};
 use dialog::{Editor, Tool};
 use eframe::egui::{self, vec2, Align2, Color32, FontId, Pos2, Stroke, Ui, Vec2};
+mod erdbild; // LAND-06, LAND-07
 mod netzbild;
 
 #[derive(Clone, Copy)]
@@ -199,6 +200,7 @@ fn move_knob(
                     for p in &mut q.outline {
                         *p = *p + delta;
                     }
+                    q.bau_schieben(delta);
                 } else {
                     q.width = (q.width + 2. * shift.x).clamp(0.25, 24.);
                     q.length = (q.length + 2. * shift.y).clamp(0.25, 24.);
@@ -368,6 +370,10 @@ impl Editor {
         let mut cam = orbit.camera(r, &self.before.surface);
         let mut auftrag = None;
         if self.tool == Tool::Layers && !self.review {
+            if self.erdbau.bohrschnitt {
+                self.bohrschnitt_malen(ui, r);
+                return;
+            }
             if self.section {
                 self.profile(ui, r);
                 return;
@@ -449,13 +455,8 @@ impl Editor {
                 .find(|q| q.phase == self.phase)
                 .map_or(d.mesh.as_slice(), |s| s.mesh.as_slice())
         });
-        projected_faces(
-            ui,
-            r,
-            cam,
-            faces,
-            if dig.is_none() { &data.wall } else { &[] },
-        );
+        let mauern = dig.map(|_| self.mauern_im_aushub(data));
+        projected_faces(ui, r, cam, faces, mauern.as_ref().unwrap_or(&data.wall));
         let point = |i: usize| {
             let n = &ground.points[i];
             cam.project(v(n.p, n.z))
@@ -512,6 +513,7 @@ impl Editor {
         if dig.is_none() {
             self.netz_malen(&pen, cam, data);
         }
+        self.erdbau_malen(&pen, cam, data, dig.is_some());
         let mut handles = vec![];
         if interactive && self.drawing.is_none() && (self.tool == Tool::Pit) == self.excavation {
             match self.tool {
