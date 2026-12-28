@@ -1,6 +1,6 @@
 //! Innenausbau, Fassaden und Möbel.
 use super::{zahl, Einheit::*, Posten, Umgebung};
-use crate::ausbau::{ansicht::schichtflaeche, geometrie, Art, Stoff};
+use crate::ausbau::{ansicht::schichtflaeche, geometrie, geometrie::Lage, Art, Stoff};
 
 /// Grundfläche aller eigenen Fußböden eines Geschosses in m².
 pub(super) fn bodenflaeche(u: &Umgebung) -> f64 {
@@ -15,9 +15,13 @@ pub(super) fn bodenflaeche(u: &Umgebung) -> f64 {
         .sum()
 }
 
-fn schichtart(art: Art, stoff: Stoff) -> &'static str {
-    match (art, stoff) {
+/// Bauteilart einer Schicht. Aufbauten über einem Hohlraum haben eigene Arten,
+/// weil Stützen, Abhänger und Tragschienen mit im Preis stehen.
+fn schichtart(l: &Lage, stoff: Stoff) -> &'static str {
+    let hohl = l.teile.iter().any(|t| t.stoff.hohl());
+    match (l.art, stoff) {
         (Art::Boden, Stoff::Belag) => "boden/belag",
+        (Art::Boden, Stoff::Estrich | Stoff::Platte) if hohl => "boden/hohlboden",
         (Art::Boden, Stoff::Estrich) => "boden/estrich",
         (Art::Boden, Stoff::Trittschall) => "boden/trittschall",
         (Art::Boden, Stoff::Daemmung) => "boden/daemmung",
@@ -27,8 +31,10 @@ fn schichtart(art: Art, stoff: Stoff) -> &'static str {
         (Art::Wand, _) => "ausbau/wandbekleidung",
         (Art::Decke, Stoff::Putz) => "ausbau/deckenputz",
         (Art::Decke, Stoff::Daemmung) => "ausbau/daemmung",
+        (Art::Decke, _) if l.felder.is_some() => "ausbau/rasterdecke",
+        (Art::Decke, _) if hohl => "ausbau/unterdecke",
         (Art::Decke, _) => "ausbau/deckenbekleidung",
-        (Art::Sockel, _) => "ausbau/sockelleiste", // BIM-41
+        (Art::Sockel, _) => "ausbau/sockelleiste",
     }
 }
 
@@ -48,6 +54,15 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
                 continue;
             }
         };
+        // BIM-41: Revisionsöffnungen kommen zur Fläche dazu.
+        if !l.luken.is_empty() {
+            let flaeche: f64 = l.luken.iter().map(|k| k.mass[0] * k.mass[1]).sum();
+            let name = format!("{} · Revisionsöffnungen", a.name());
+            out.push(
+                Posten::neu(&kennung, u.ix, "ausbau/revision", name, (l.luken.len() as f64, Stueck))
+                    .auch(flaeche, Quadratmeter),
+            );
+        }
         for t in l.teile.iter().filter(|t| !t.stoff.hohl()) {
             let laibung: f64 = l
                 .laibungen
@@ -56,6 +71,17 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
                 .map(|x| x.flaeche)
                 .sum();
             let flaeche = schichtflaeche(&l, t);
+            if l.art == Art::Sockel {
+                let name = format!("{} · {}", a.name(), t.name);
+                out.push(
+                    Posten::neu(&kennung, u.ix, schichtart(&l, t.stoff), name, (l.laenge, Meter))
+                        .aus(&t.name)
+                        .dick(t.dicke)
+                        .auch(flaeche, Quadratmeter)
+                        .weil(format!("Umfang {} m ohne Türen", zahl(l.umfang, 3))),
+                );
+                continue;
+            }
             let weg = if laibung > 1e-9 {
                 format!("{} m² Ansicht + {} m² Laibungen", zahl(flaeche, 3), zahl(laibung, 3))
             } else {
@@ -65,7 +91,7 @@ pub(super) fn bekleidungen(u: &Umgebung) -> Vec<Posten> {
                 Posten::neu(
                     &kennung,
                     u.ix,
-                    schichtart(l.art, t.stoff),
+                    schichtart(&l, t.stoff),
                     format!("{} · {}", a.name(), t.name),
                     (flaeche + laibung, Quadratmeter),
                 )

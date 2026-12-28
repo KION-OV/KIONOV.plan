@@ -204,7 +204,7 @@ pub(crate) fn geld(cent: i64) -> String {
 
 /// Bauteilgruppen in der Reihenfolge der Übersicht. Bewusst keine Gliederung
 /// nach Norm, solange die Zuordnung dazu nicht belegt ist.
-const GRUPPEN: [(&str, &[&str]); 14] = [
+const GRUPPEN: [(&str, &[&str]); 16] = [
     ("Erdarbeiten", &["erdbau"]),
     ("Gründung", &["gruendung"]),
     ("Wände", &["wand"]),
@@ -214,6 +214,8 @@ const GRUPPEN: [(&str, &[&str]); 14] = [
     ("Stützen und Träger", &["tragwerk"]),
     ("Dach", &["dach"]),
     ("Fassade", &["fassade"]),
+    ("Balkone und Vorbauten", &["balkon", "vorbau"]),
+    ("Halle und Garage", &["halle"]),
     ("Ausbau", &["ausbau"]),
     ("Haustechnik", &["technik"]),
     ("Rampen und Schächte", &["rampe", "schacht"]),
@@ -238,10 +240,14 @@ fn arttitel(art: &str) -> &str {
         "wand/fuss" => "Wandfuß im Bodenaufbau",
         "wand/ungeschichtet" => "Wand ohne Aufbau",
         "wand/schliessung" => "Alte Öffnung schließen",
+        "wand/glastrennwand" => "Glas der Trennwand",
+        "wand/glasprofil" => "Profile der Glastrennwand",
         "oeffnung/fenster" => "Fenster",
         "oeffnung/innentuer" => "Innentür",
         "oeffnung/aussentuer" => "Außentür",
         "oeffnung/verschattung" => "Verschattung",
+        "oeffnung/schutztuer" => "Tür mit Feuer- oder Rauchschutz",
+        "oeffnung/glastuer" => "Glastür",
         "decke/platte" => "Geschossdecke",
         "decke/rand" => "Deckenrand",
         "decke/randbohle" => "Randbohle",
@@ -252,6 +258,7 @@ fn arttitel(art: &str) -> &str {
         "boden/belag" => "Bodenbelag",
         "boden/estrich" => "Estrich",
         "boden/trockenestrich" => "Trockenestrich",
+        "boden/hohlboden" => "Doppel- oder Hohlboden",
         "boden/trittschall" => "Trittschalldämmung",
         "boden/daemmung" => "Bodendämmung",
         "boden/aufbau" => "Fußbodenaufbau",
@@ -288,15 +295,39 @@ fn arttitel(art: &str) -> &str {
         "dach/gelaender" => "Geländer am Dachrand",
         "dach/wartungsweg" => "Wartungsweg",
         "dach/schneefang" => "Schneefang",
+        "dach/sparrenholz" => "Sparrenholz",
+        "dach/shedverglasung" => "Shedverglasung",
+        "dach/fusspfette" => "Fußpfette",
+        "dach/traufbrett" => "Traufbrett",
         "fassade/bekleidung" => "Fassadenbekleidung",
         "fassade/pfosten_riegel" => "Pfosten-Riegel-Fassade",
         "fassade/profil" => "Fassadenprofile",
         "ausbau/daemmung" => "Dämmung im Ausbau",
         "ausbau/wandbekleidung" => "Wandbekleidung",
         "ausbau/deckenbekleidung" => "Deckenbekleidung",
+        "ausbau/unterdecke" => "Abgehängte Decke",
+        "ausbau/rasterdecke" => "Rasterdecke",
         "ausbau/sockelleiste" => "Sockelleiste",
         "ausbau/deckenputz" => "Deckenputz",
         "ausbau/bauteil" => "Innenausbau",
+        "ausbau/revision" => "Revisionsöffnung",
+        "balkon/platte" => "Balkonplatte",
+        "balkon/abdichtung" => "Abdichtung des Balkons",
+        "balkon/belag" => "Balkonbelag",
+        "balkon/gelaender" => "Balkongeländer",
+        "balkon/trennung" => "Thermische Trennung am Balkon",
+        "vorbau/dach" => "Vordach oder Glasdach",
+        "vorbau/lueftung" => "Lüftungsflügel",
+        "vorbau/sonnenschutz" => "Sonnenschutz am Vorbau",
+        "vorbau/zugstange" => "Zugstange",
+        "vorbau/rinne" => "Rinne am Vorbau",
+        "vorbau/fallrohr" => "Fallrohr am Vorbau",
+        "vorbau/giebel" => "Giebelverglasung",
+        "halle/wand" => "Hallenwand",
+        "halle/dach" => "Hallendach",
+        "halle/fuge" => "Längsfuge der Hallenplatten",
+        "halle/stoss" => "Stoß der Hallenplatten",
+        "halle/stellplatz" => "Stellplatz",
         "moebel/stueck" => "Möbel",
         "technik/leitung" => "Leitung",
         "technik/anschluss" => "Anschluss",
@@ -581,6 +612,13 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
     s
 }
 
+/// Hinweis bei mehreren Häusern. Gerechnet wird das Haus in der Zeichnung.
+pub(crate) fn nur_dieses_haus(book: &crate::detail::Book) -> Option<String> {
+    let g = &book.hausgruppe;
+    let h = g.aktiv().filter(|_| g.haeuser.len() > 1)?;
+    Some(format!("Gerechnet ist nur {}. Die übrigen Häuser und die Fugen dazwischen zählen hier nicht mit.", h.name))
+}
+
 /// Mengen, Bruttogrundfläche und Kosten in einem Lauf. `None` heißt abgebrochen.
 pub(crate) fn gebaeude(
     speicher: &mut Speicher,
@@ -612,6 +650,7 @@ impl Rechner for Kosten {
             if let (Some(_), Some((was, _))) = (&k, m.book.richtpreise.stand().hinweis()) {
                 s.annahmen.push(was);
             }
+            s.annahmen.extend(nur_dieses_haus(&m.book));
             s
         }))
     }

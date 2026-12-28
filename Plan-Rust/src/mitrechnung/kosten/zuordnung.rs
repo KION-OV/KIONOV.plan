@@ -302,6 +302,12 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             kodex("Schalung am Plattenrand", "02.04.71.01.A", Quadratmeter, Meter, mm / 1000.),
             bewehrung(),
         ],
+        // Bis 30 cm Dicke wie eine Geschossdecke, nach der Fläche geschalt.
+        "balkon/platte" if mm <= 300.5 => vec![
+            beton(false),
+            kodex("Schalung der Balkonplatte", "02.04.73.01.A", Quadratmeter, Quadratmeter, 1.),
+            bewehrung(),
+        ],
         "gruendung/streifenfundament" | "gruendung/einzelfundament" => vec![beton(true), bewehrung()],
         "decke/platte" | "dach/platte" | "dach/tragschicht" if stoff == "Stahlbeton" => {
             let mut l = vec![beton(false)];
@@ -339,12 +345,19 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             }
             l
         }
-        "boden/belag" if hat("feinsteinzeug") || hat("fliesen") => {
+        // Teppichfliesen sind keine Keramik.
+        "boden/belag" if hat("feinsteinzeug") || (hat("fliesen") && !hat("teppich")) => {
             eins("Bodenfliesen 30 × 30 cm", "05.10.01.01.B", Quadratmeter)
         }
         "boden/belag" if hat("parkett") => eins("Fertigparkett Eiche", "06.03.02.10.A", Quadratmeter),
-        "ausbau/deckenbekleidung" if hat("gipskarton") && (mm - 12.5).abs() < 0.1 && !hat("loch") => {
+        // Der Preis enthält die Abhänger. Eine Rasterdecke und eine direkt
+        // befestigte Bekleidung sind andere Leistungen.
+        "ausbau/unterdecke" if hat("gipskarton") && (mm - 12.5).abs() < 0.1 && !hat("loch") => {
             eins("Abgehängte Gipskartondecke", "04.05.01.02.A", Quadratmeter)
+        }
+        // Holzleisten führt das Verzeichnis 2026 ohne Preis.
+        "ausbau/sockelleiste" if hat("steinzeug") || hat("keramik") => {
+            eins("Sockelleiste aus Keramik", "05.10.03.01.A", Meter)
         }
         "dach/eindeckung" if hat("ziegel") => eins("Dachziegel", "07.02.01.01.A", Quadratmeter),
         "dach/eindeckung" if hat("stehfalz") => eins("Stehfalzdeckung", "08.23.01.01.A", Quadratmeter),
@@ -407,7 +420,7 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             kodex("Schalung der Treppe mit Stufen", "02.04.73.03.A", Meter, Meter, 1.),
             bewehrung(),
         ],
-        "treppe/gelaender" | "rampe/gelaender" => eins("Stahlgeländer", "03.03.02.01.A", Meter),
+        "treppe/gelaender" | "rampe/gelaender" | "balkon/gelaender" => eins("Stahlgeländer", "03.03.02.01.A", Meter),
         "rampe/handlauf" => eins("Handlauf aus Stahl", "03.03.01.01.A", Meter),
         "tragwerk/stuetze" | "tragwerk/traeger" if stoff == "Stahl" => {
             eins("Stahlbau aus Walzprofilen", "03.01.01.01.N", Kilogramm)

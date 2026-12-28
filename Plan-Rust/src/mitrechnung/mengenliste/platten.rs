@@ -156,6 +156,7 @@ pub(super) fn dachplatte(u: &Umgebung) -> Vec<Posten> {
     );
     // BIM-24, BIM-37: Dacheinbauten und Schornsteine öffnen sie.
     let abzug = crate::dacheinbau::platte::abzug(u.book);
+    let abzug = crate::dacheinbau::platte::abzug(u.book); // BIM-24
     vec![betonplatte(p, &h.roof.outline, h.roof.slab, platte::flaeche(&h.roof.outline), abzug)]
 }
 

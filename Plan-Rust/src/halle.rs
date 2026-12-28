@@ -28,7 +28,7 @@ mod fachauftrag;
 mod fenster;
 mod garage;
 mod huelle;
-mod mengen;
+pub(crate) mod mengen; // KOS-02
 mod tragwerk;
 #[cfg(test)]
 pub(crate) mod tests;

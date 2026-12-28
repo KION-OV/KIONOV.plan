@@ -27,7 +27,7 @@ mod fenster;
 mod geometrie;
 pub(crate) mod glas;
 mod huelle;
-mod mengen;
+pub(crate) mod mengen; // KOS-02
 mod nachfuehren;
 #[cfg(test)]
 pub(crate) mod tests;

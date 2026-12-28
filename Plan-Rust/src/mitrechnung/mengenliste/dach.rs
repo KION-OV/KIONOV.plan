@@ -3,7 +3,13 @@ use super::{platten::betonplatte, zahl, Einheit::*, Posten, Umgebung};
 use crate::{
     ausgabe::Meta,
     baukoerper::{
-        dach::{abzug, daecher, rand, wand::ebene_von, Dachtyp},
+        dach::{
+            abzug, brutto, daecher,
+            rand::{self, traufe},
+            sparren,
+            wand::ebene_von,
+            Dachtyp,
+        },
         gruendung::Base,
         Kind,
     },
@@ -54,7 +60,8 @@ pub(super) fn koerper(u: &Umgebung) -> Vec<Posten> {
     let mut out = Vec::new();
     for v in b.volumes.bodies.iter().filter(|v| !keile.contains(&v.id.as_str())) {
         let (kennung, ix) = (format!("koerper/{}", v.id), v.ix(b).unwrap_or(0));
-        let (brutto, weg) = (v.gross(), abzug(b, v));
+        // BIM-36: Am Tonnendach zählt der Bogen über dem Streifen.
+        let (brutto, weg) = (brutto(b, v), abzug(b, v));
         match v.kind {
             Kind::Slab | Kind::Basement => {
                 let gruendung = v.kind == Kind::Basement || b.volumes.footings.is_base(&Base::body(&v.id));
@@ -165,6 +172,60 @@ pub(super) fn raender(u: &Umgebung) -> Vec<Posten> {
             }
             if z.laenge.is_none() {
                 p = p.fehlt("Die Länge steht erst fest, wenn Rinne und Fallrohr verbunden sind.");
+            }
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// BIM-36 · Grat- und Kehlsparren, Wechsel und Shedverglasung. Die Sparren
+/// selbst stecken meist schon in der Sparrenschicht des Dachtyps.
+pub(super) fn sparrenlage(u: &Umgebung) -> Vec<Posten> {
+    let mut out = Vec::new();
+    for d in daecher(u.book) {
+        let ix = ebene_von(u.book, d).unwrap_or(0);
+        let im_aufbau = d.dachtyp().schichten.iter().any(|s| s.0.contains("Sparren"));
+        for z in sparren::zeilen(u.book, d) {
+            let name = format!("{} · {}", d.name, z.bauteil[0]);
+            let kennung = format!("dach/{}", z.id);
+            out.push(match z.flaeche {
+                Some(f) => Posten::neu(kennung, ix, "dach/shedverglasung", name, (f, Quadratmeter))
+                    .aus(z.baustoff[0])
+                    .auch(z.laenge, Meter)
+                    .weil("Sichtbare Glasfläche zwischen den Shedstreifen"),
+                None if im_aufbau && z.id.ends_with("-sparren") => continue,
+                None => Posten::neu(kennung, ix, "dach/sparrenholz", name, (z.laenge, Meter))
+                    .aus(z.bauteil[0])
+                    .auch(z.stueck as f64, Stueck)
+                    .weil(format!("{} Stück in wahrer Länge, Querschnitt offen", z.stueck)),
+            });
+        }
+    }
+    out
+}
+
+/// BIM-13 · Fußpfette und Traufbrett.
+pub(super) fn traufholz(u: &Umgebung) -> Vec<Posten> {
+    let mut out = Vec::new();
+    for d in daecher(u.book) {
+        for h in traufe::hoelzer(u.book, d) {
+            let art = match h.art {
+                traufe::Holzart::Pfette => "dach/fusspfette",
+                traufe::Holzart::Brett => "dach/traufbrett",
+            };
+            let name = format!("{} · {}", d.name, h.art.titel(0));
+            let mut p = Posten::neu(format!("{art}/{}", d.id), h.ix, art, name, (h.laenge.unwrap_or(0.), Meter));
+            // Der Querschnitt bestimmt den Preis je Meter.
+            if let (Some(b), Some(hoehe)) = h.quer {
+                p = p.aus(format!("{} × {} mm", zahl(b, 0), zahl(hoehe, 0)));
+            }
+            if let Some(v) = h.volumen() {
+                p = p.auch(v, Kubikmeter);
+            }
+            if h.laenge.is_none() {
+                let offen: Vec<_> = h.offen.iter().map(|o| o.text()).collect();
+                p = p.fehlt(format!("Offen: {}", offen.join(", ")));
             }
             out.push(p);
         }

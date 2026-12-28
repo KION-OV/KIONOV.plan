@@ -26,6 +26,9 @@ impl Abdruck {
         rest.costs = Default::default();
         rest.phases = Default::default();
         rest.renovation = None;
+        // Achsen und Nutzungseinheiten sind Bezug und Auswertung, keine Bauteile.
+        rest.achsen = Default::default();
+        rest.einheiten = Default::default();
         // Aufnahmen, Protokolle und Ausgaben enthalten keine Bauteilmengen.
         rest.media = Default::default();
         rest.images = Default::default();
