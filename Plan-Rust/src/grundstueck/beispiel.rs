@@ -81,6 +81,14 @@ pub(crate) fn teilen() -> Schritt {
         kennungen: ["V1 West".into(), "V1 Ost".into()],
     }))
 }
+/// LAND-15 · Teilt 201/2 bei Ost 48, der Innenring bleibt im Westen.
+pub(crate) fn teilen_innenring() -> Schritt {
+    Schritt::Flurstuecke(flurstuecke::Vorgang::Eingriff(Eingriff::Teilen {
+        parzelle: "201/2".into(),
+        linie: vec![xy(48., -1.), xy(48., 40.)],
+        kennungen: ["T West".into(), "T Ost".into()],
+    }))
+}
 
 /// Erfundenes Regelprofil, als Beispiel gekennzeichnet und damit nie
 /// freigabefähig.

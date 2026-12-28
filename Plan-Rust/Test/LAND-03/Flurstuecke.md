@@ -16,7 +16,7 @@ Unter **Standort → Kataster und OSM** gibt es die Reiter **Kataster und Kontex
 | Grenzpunkt versetzen | Punkt anklicken, neue Lage eingeben | Gilt für alle Flurstücke an diesem Punkt. Neue Überlappungen werden abgelehnt. |
 | Fläche vergleichen | Fläche mit Quelle und Toleranz eintragen | Ohne belegte Toleranz gibt es kein Urteil. |
 | Umgebung | Ebene mit Quelle und Stand anlegen, Objekte zeichnen oder einen OSM-Auszug verteilen | Ein unbekannter Stand bleibt leer und wird gemeldet. |
-| Weitergeben | **Datei schreiben …** und **Austausch einlesen …** | GeoJSON, ohne Auflagen, Freigaben und Kontextdateien |
+| Weitergeben | **Datei schreiben …** und **Austausch einlesen …** | GeoJSON, seit [LAND-15](../LAND-15/Austauschformate.md) auch DXF und GML, ohne Auflagen, Freigaben und Kontextdateien |
 
 Der KI-Agent nutzt den Fachauftrag **Flurstücke und Umgebung** mit denselben Fachoperationen. Er sieht lokale Meter und keine Gitterkoordinaten.
 
@@ -42,7 +42,7 @@ Der KI-Agent nutzt den Fachauftrag **Flurstücke und Umgebung** mit denselben Fa
 
 - Testlauf und Prüfbilder. Vorbereitet sind `Flurstuecke-Kataster`, `Flurstuecke-Verbunden`, `Flurstuecke-Geteilt` und `Umgebung-Ebenen`.
 - Echte Katasterdaten, amtliche Toleranzen und die Fachabnahme.
-- Austausch als DXF oder GML. Geschrieben wird bisher nur GeoJSON.
+- Austausch als DXF und GML. Umgesetzt in [LAND-15](../LAND-15/Austauschformate.md), Testlauf steht aus.
 - Ein Luftbild erscheint nur mit seinem Rahmen. Das Bild selbst wird noch nicht gezeichnet.
 - Einzelne Bäume aus OSM liest der vorhandene Import nicht. Sie lassen sich von Hand eintragen.
 - Die Umgebung erscheint im Lageplan und im Grenzschnitt, noch nicht im 3D-Modell.

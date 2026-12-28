@@ -397,13 +397,44 @@ pub fn dxf_book(doc: &Doc, book: &Book) -> String {
     dxf_plan(base, crate::profil::export::paths(book))
 }
 
+/// Kopf und Tabellen einer DXF-Datei in Metern bis zum Beginn der Objekte.
+/// Die Ecken zählen wie die Zeichnung mit Y nach unten. `programme` meldet
+/// Namen für eigene Zusatzdaten an.
+pub(crate) fn dxf_anfang(lo: Pt, hi: Pt, layers: &[(&str, u8)], programme: &[&str]) -> String {
+    let mut out=String::from("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n6\n9\n$MEASUREMENT\n70\n1\n9\n$EXTMIN\n");
+    point(&mut out, 0, Pt::new(lo.x, hi.y));
+    out.push_str("9\n$EXTMAX\n");
+    point(&mut out, 0, Pt::new(hi.x, lo.y));
+    out.push_str("0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n5\n1\n100\nAcDbSymbolTable\n70\n1\n0\nLTYPE\n5\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n2\nCONTINUOUS\n70\n0\n3\nSolid\n72\n65\n73\n0\n40\n0\n0\nENDTAB\n");
+    writeln!(
+        out,
+        "0\nTABLE\n2\nLAYER\n5\n3\n100\nAcDbSymbolTable\n70\n{}",
+        layers.len() + 1
+    )
+    .unwrap();
+    for (idx, (name, color)) in std::iter::once(&("0", 7)).chain(layers).enumerate() {
+        writeln!(out,"0\nLAYER\n5\n{:X}\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{name}\n70\n0\n62\n{color}\n6\nCONTINUOUS",idx+16).unwrap();
+    }
+    out.push_str("0\nENDTAB\n");
+    if !programme.is_empty() {
+        writeln!(
+            out,
+            "0\nTABLE\n2\nAPPID\n5\n4\n100\nAcDbSymbolTable\n70\n{}",
+            programme.len()
+        )
+        .unwrap();
+        for (idx, name) in programme.iter().enumerate() {
+            writeln!(out,"0\nAPPID\n5\n{:X}\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n2\n{name}\n70\n0",idx+5).unwrap();
+        }
+        out.push_str("0\nENDTAB\n");
+    }
+    out.push_str("0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+    out
+}
+pub(crate) const DXF_ENDE: &str = "0\nENDSEC\n0\nEOF\n";
+
 fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
     let (a, b) = bounds(&plan, &curves);
-    let mut out=String::from("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n6\n9\n$MEASUREMENT\n70\n1\n9\n$EXTMIN\n");
-    point(&mut out, 0, Pt::new(a.x, b.y));
-    out.push_str("9\n$EXTMAX\n");
-    point(&mut out, 0, Pt::new(b.x, a.y));
-    out.push_str("0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n5\n1\n100\nAcDbSymbolTable\n70\n1\n0\nLTYPE\n5\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n2\nCONTINUOUS\n70\n0\n3\nSolid\n72\n65\n73\n0\n40\n0\n0\nENDTAB\n");
     let mut layers: Vec<_> = LAYERS
         .iter()
         .enumerate()
@@ -413,16 +444,7 @@ fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
     if !curves.is_empty() {
         layers.extend([("KIONOV_PROFILE", 4), ("KIONOV_CUT", 5)]);
     }
-    writeln!(
-        out,
-        "0\nTABLE\n2\nLAYER\n5\n3\n100\nAcDbSymbolTable\n70\n{}",
-        layers.len() + 1
-    )
-    .unwrap();
-    for (idx, (name, color)) in std::iter::once(("0", 7)).chain(layers).enumerate() {
-        writeln!(out,"0\nLAYER\n5\n{:X}\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{name}\n70\n0\n62\n{color}\n6\nCONTINUOUS",idx+16).unwrap();
-    }
-    out.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+    let mut out = dxf_anfang(a, b, &layers, &[]);
     let mut handle = 256u32;
     for ((name, _, _, _), shapes) in LAYERS.into_iter().zip(plan) {
         for s in shapes {
@@ -482,7 +504,7 @@ fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
     for c in curves {
         crate::profil::export::dxf_body(&mut out, c, &mut handle)
     }
-    out.push_str("0\nENDSEC\n0\nEOF\n");
+    out.push_str(DXF_ENDE);
     out.replace('\n', "\r\n")
 }
 

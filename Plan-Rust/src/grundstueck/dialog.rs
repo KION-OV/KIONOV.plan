@@ -9,6 +9,7 @@ use std::io::Read;
 use std::path::Path;
 
 mod auflagen; // LAND-04
+mod austausch; // LAND-15
 mod flurstuecke; // LAND-03
 mod umgebung; // LAND-03
 
@@ -63,6 +64,8 @@ pub(crate) struct Ansicht {
     flur: flurstuecke::Eingabe,
     umfeld: umgebung::Eingabe,
     bau: auflagen::Eingabe,
+    /// LAND-15 · Format der Austauschdatei.
+    ausgabe: Option<Format>,
 }
 
 pub(crate) enum Ende {
@@ -124,7 +127,13 @@ impl Ansicht {
             }
             3 => a.reiter = Reiter::Umgebung,
             4 => a.hauslage_zeigen(beispiel::LAGE_B, false),
-            _ => a.hauslage_zeigen(beispiel::LAGE_B, true),
+            5 => a.hauslage_zeigen(beispiel::LAGE_B, true),
+            // LAND-15
+            _ => {
+                a.reiter = Reiter::Flurstuecke;
+                a.ausgabe = Some(Format::Dxf);
+                a.schritt(beispiel::teilen_innenring());
+            }
         }
         a
     }
