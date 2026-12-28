@@ -67,6 +67,7 @@ Die Laufzeit ist noch nicht gemessen.
 ## Grenzen
 
 - **Mehrere Häuser.** Gerechnet ist das Haus in der Zeichnung. Der Bereich nennt es und sagt, dass die übrigen Häuser und die Fugen dazwischen nicht mitzählen.
+- **Keller und Schornstein.** Abdichtung, Drainage, Lichtschächte, Schornsteine und Feuerstätten (BIM-37) fehlen noch. Das Modul gibt diese Mengen bisher nur als Tabellentext aus.
 - **Außenanlagen.** Freianlagen und Außenleitungen (LAND-09, LAND-10) sind nicht in den Baukosten.
 - **Neuere Module ohne Vorschlag.** Vorbauten, Hallen, Glastrennwände, Glastüren, Türen mit Feuer- oder Rauchschutz, Sparrenholz, Shedverglasung und Sockelleisten erscheinen offen, bis jemand eine Position wählt. Vorschläge gibt es dort nur für Platte und Geländer des Balkons.
 - **Balkon.** Rinne und Ablauf sind dort nur eine Angabe und haben keine Menge.
