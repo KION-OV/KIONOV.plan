@@ -11,7 +11,7 @@ fn cross(a: Pt, b: Pt) -> f64 {
 }
 
 /// Parallelversatz nach außen je Kante (gegen den Uhrzeigersinn).
-pub(super) fn versatz(ring: &[Pt], d: &[f64]) -> R<Vec<Pt>> {
+pub(crate) fn versatz(ring: &[Pt], d: &[f64]) -> R<Vec<Pt>> {
     let n = ring.len();
     let lines: Vec<(Pt, Pt)> = (0..n)
         .map(|i| {

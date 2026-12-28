@@ -20,13 +20,21 @@ mod einheitenbild; // BIM-34
 mod dachformbild; // BIM-36
 mod vorbaubild; // BIM-38
 pub(crate) mod hallenbild; // BIM-42
+mod richtpreisbild; // KOS-01
+mod kennzahlenbild; // LIVE-01
+mod entscheidungsbild; // LIVE-04
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
 mod erdbaubild; // LAND-06, LAND-07
+mod gartenbild; // LAND-09
+mod leitungsbild; // LAND-10
 pub(crate) mod erschliessungsbild; // BIM-16
 pub(crate) mod achsenbild; // BIM-33
+pub(crate) mod balkonbild; // BIM-32
+pub(crate) mod kellerbild; // BIM-37
+pub(crate) mod schornsteinbild; // BIM-37
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -126,8 +134,11 @@ const DACHSICHERHEITBILD: usize = DACHEINBAUBILD + dacheinbaubild::NAMEN.len();
 const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len();
 /// BIM-16: Erstes Bild der Erschließung.
 const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
+/// BIM-37: Erstes Bild zum Keller, danach das erste zum Schornstein.
+const KELLERBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
+const SCHORNSTEINBILD: usize = KELLERBILD + kellerbild::NAMEN.len();
 /// BIM-20: Erstes Bild des Referenzwohnhauses.
-const REFERENZBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
+const REFERENZBILD: usize = SCHORNSTEINBILD + schornsteinbild::NAMEN.len();
 /// BIM-31: Erstes Bild des Referenzumbaus.
 const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// BIM-28: Erstes Bild des Referenzhotels.
@@ -157,6 +168,18 @@ const AUSBAUBILD: usize = TUERBILD + tuerbild::NAMEN.len();
 /// BIM-40: Erstes Bild der Reihe aus drei Häusern.
 const HAUSGRUPPENBILD: usize = AUSBAUBILD + ausbaubild::NAMEN.len();
 const HALLENBILD: usize = HAUSGRUPPENBILD + hausgruppebild::NAMEN.len();
+/// BIM-32: Erstes Bild der Balkone.
+const BALKONBILD: usize = HALLENBILD + hallenbild::NAMEN.len();
+/// LAND-09: Erstes Bild zu den Freianlagen.
+const GARTENBILD: usize = BALKONBILD + balkonbild::NAMEN.len();
+/// LAND-10: Erstes Bild zu den Außenleitungen.
+const LEITUNGSBILD: usize = GARTENBILD + gartenbild::NAMEN.len();
+/// KOS-01: Erstes Bild der Richtpreise.
+const RICHTPREISBILD: usize = LEITUNGSBILD + leitungsbild::NAMEN.len();
+/// LIVE-01: Erstes Bild der Kennzahlenleiste.
+const KENNZAHLENBILD: usize = RICHTPREISBILD + richtpreisbild::NAMEN.len();
+/// LIVE-04: Erstes Bild der Entscheidungen.
+const ENTSCHEIDUNGSBILD: usize = KENNZAHLENBILD + kennzahlenbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -415,6 +438,8 @@ impl Plan {
         names.extend(dachsicherheitbild::NAMEN); // BIM-26
         names.extend(flachdachbild::NAMEN); // BIM-25
         names.extend(erschliessungsbild::NAMEN); // BIM-16
+        names.extend(kellerbild::NAMEN); // BIM-37
+        names.extend(schornsteinbild::NAMEN); // BIM-37
         names.extend(referenzbild::NAMEN); // BIM-20
         names.extend(umbaubild::NAMEN); // BIM-31
         names.extend(hotelbild::NAMEN); // BIM-28
@@ -431,6 +456,12 @@ impl Plan {
         names.extend(ausbaubild::NAMEN); // BIM-41
         names.extend(hausgruppebild::NAMEN); // BIM-40
         names.extend(hallenbild::NAMEN); // BIM-42
+        names.extend(balkonbild::NAMEN); // BIM-32
+        names.extend(gartenbild::NAMEN); // LAND-09
+        names.extend(leitungsbild::NAMEN); // LAND-10
+        names.extend(richtpreisbild::NAMEN); // KOS-01
+        names.extend(kennzahlenbild::NAMEN); // LIVE-01
+        names.extend(entscheidungsbild::NAMEN); // LIVE-04
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -589,6 +620,8 @@ impl Plan {
                             || *n == DACHSICHERHEITBILD // BIM-26
                             || *n == FLACHDACHBILD // BIM-25
                             || *n == ERSCHLIESSUNGSBILD // BIM-16
+                            || *n == KELLERBILD // BIM-37
+                            || *n == SCHORNSTEINBILD // BIM-37
                             || *n == REFERENZBILD // BIM-20
                             || *n == UMBAUBILD // BIM-31
                             || *n == HOTELBILD // BIM-28
@@ -605,6 +638,11 @@ impl Plan {
                             || *n == AUSBAUBILD // BIM-41
                             || *n == HAUSGRUPPENBILD // BIM-40
                             || *n == HALLENBILD // BIM-42
+                            || *n == BALKONBILD // BIM-32
+                            || *n == GARTENBILD // LAND-09
+                            || *n == LEITUNGSBILD // LAND-10
+                            || *n == KENNZAHLENBILD // LIVE-01
+                            || *n == ENTSCHEIDUNGSBILD // LIVE-04
                     })
                 {
                     r.index = first;
@@ -717,6 +755,12 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ENTSCHEIDUNGSBILD => entscheidungsbild::screen(self, n - ENTSCHEIDUNGSBILD), // LIVE-04
+                n if n >= KENNZAHLENBILD => kennzahlenbild::screen(self, n - KENNZAHLENBILD), // LIVE-01
+                n if n >= RICHTPREISBILD => richtpreisbild::screen(self, c, n - RICHTPREISBILD), // KOS-01
+                n if n >= LEITUNGSBILD => leitungsbild::screen(self, n - LEITUNGSBILD), // LAND-10
+                n if n >= GARTENBILD => gartenbild::screen(self, n - GARTENBILD), // LAND-09
+                n if n >= BALKONBILD => balkonbild::screen(self, n - BALKONBILD), // BIM-32
                 n if n >= HALLENBILD => hallenbild::screen(self, n - HALLENBILD), // BIM-42
                 n if n >= HAUSGRUPPENBILD => hausgruppebild::screen(self, n - HAUSGRUPPENBILD), // BIM-40
                 n if n >= AUSBAUBILD => ausbaubild::screen(self, n - AUSBAUBILD), // BIM-41
@@ -733,6 +777,8 @@ impl Plan {
                 n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28
                 n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
+                n if n >= SCHORNSTEINBILD => schornsteinbild::screen(self, n - SCHORNSTEINBILD), // BIM-37
+                n if n >= KELLERBILD => kellerbild::screen(self, n - KELLERBILD), // BIM-37
                 n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
                 n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25
                 n if n >= DACHSICHERHEITBILD => dachsicherheitbild::screen(self, n - DACHSICHERHEITBILD), // BIM-26

@@ -270,6 +270,8 @@ pub(crate) enum Action {
     /// EUR-03 · Regelprofile und eingefrorene Regelstände.
     Regeln,
     Costs,
+    /// KOS-01 · Südtiroler Richtpreisverzeichnis.
+    Richtpreise,
     Impact,
     /// KI-09 · Offene Lücken im Bestand nach Dringlichkeit.
     Bestandsluecken,
@@ -292,6 +294,8 @@ pub(crate) enum Action {
     Schmutzwasser, // SAN-04
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
+    Kennzahlen, // LIVE-01
+    Entscheidungen, // LIVE-04
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
@@ -306,6 +310,10 @@ pub(crate) enum Action {
     Raumtypen, // BIM-35
     Haeuser, // BIM-40
     Hallenbau, // BIM-42
+    Balkone, // BIM-32
+    Aussenleitungen, // LAND-10
+    Keller, // BIM-37
+    Schornstein, // BIM-37
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -582,10 +590,17 @@ const ACTIONS: &[Cmd<'static>] = &[
     ),
     cmd!(
         Action::Costs,
-        "Mengen und Kosten",
+        "Baukosten",
         "",
         "rect",
-        "Wandmaterial, Öffnungen und Rückbau mit Projektpreisen bewerten"
+        "Mengen und Kosten des ganzen Gebäudes, Preise zuordnen und Kostentreiber finden"
+    ),
+    cmd!(
+        Action::Richtpreise,
+        "Richtpreise",
+        "",
+        "rect",
+        "Südtiroler Richtpreisverzeichnis durchsuchen und für das Projekt festlegen"
     ),
     cmd!(
         Action::Bridges,
@@ -708,6 +723,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Gewähltes Bauteil im Tragwerk öffnen"
     ),
     cmd!(
+        Action::Kennzahlen,
+        "Kennzahlen ein- oder ausblenden",
+        "",
+        "dim",
+        "Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen mitrechnen"
+    ),
+    cmd!(
+        Action::Entscheidungen,
+        "Entscheidungen und Varianten vergleichen",
+        "",
+        "dim",
+        "Wirkung auf Kosten, Statik, Energie und Raumluft ansehen"
+    ),
+    cmd!(
         Action::Tragwerkslauf,
         "Tragwerk · Probelauf",
         "",
@@ -794,6 +823,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
     ),
+    // BIM-32
+    cmd!(
+        Action::Balkone,
+        "Balkone, Loggien und Terrassen",
+        "",
+        "rect",
+        "Platte mit Gefälle, Abdichtung, Belag, Geländer, Entwässerung und Angaben für das Tragwerk"
+    ),
     // BIM-16
     cmd!(
         Action::Erschliessung,
@@ -825,6 +862,30 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Hallenrahmen, Sandwichpaneele, Trapezblech, Fertigteile, Stückliste, Stellplätze, Fahrgassen und lichte Höhe"
+    ),
+    // LAND-10
+    cmd!(
+        Action::Aussenleitungen,
+        "Leitungen & Hausanschlüsse",
+        "",
+        "rect",
+        "Bestandsleitungen, Hausanschlüsse, Schächte und Ortung mit Überdeckung, Baugrube und Stützmauer"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Keller,
+        "Kellerabdichtung",
+        "",
+        "rect",
+        "Bauwerksabdichtung, Drainage, Lichtschächte und Durchdringungen am Keller"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Schornstein,
+        "Schornstein und Feuerstätte",
+        "",
+        "rect",
+        "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1366,6 +1427,7 @@ impl Plan {
             Action::Office => self.open_office(),
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
+            Action::Richtpreise => self.open_richtpreise(), // KOS-01
             Action::Impact => self.open_impact(),
             Action::Bestandsluecken => self.bestandsluecken_oeffnen(None),
             Action::Checks => self.open_checks(None),
@@ -1394,6 +1456,8 @@ impl Plan {
                 self.tragwerk_oeffnen(); // STR-12
             }
             Action::TragwerkZeigen => self.tragwerk_zeigen(), // STR-12
+            Action::Kennzahlen => self.kennzahlen_umschalten(), // LIVE-01
+            Action::Entscheidungen => self.entscheidungen_oeffnen(), // LIVE-04
             Action::Tragwerkslauf => {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);
@@ -1422,6 +1486,10 @@ impl Plan {
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
             Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
+            Action::Balkone => self.balkone_oeffnen(crate::balkon::Einstieg::Uebersicht), // BIM-32
+            Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
+            Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
+            Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

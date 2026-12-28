@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    baukoerper::dach::Linienart,
+    baukoerper::{dach::Linienart, plattenserie::Platte},
     kern::Item,
     modellkern, platte,
     referenzgebaeude::pruefung::{self, *},
@@ -62,12 +62,26 @@ fn messen(p: &mut Plan) -> Masse {
     let schacht = platte::flaeche(&oeffnung.kontur);
     let halte = aufzug.angabe.aufzug.as_ref().expect("Aufzug").halte.len() as f64;
 
-    // Grundfläche und Beton aller Platten einer Art.
-    let platten = |art: &str| {
-        let b = p.book.volumes.bodies.iter().filter(|b| b.label.starts_with(art));
-        b.fold((0., 0.), |(f, v), b| (f + b.net(), v + b.net() * b.depth))
+    // Grundfläche, Beton der Platte, Geländer, Wandanschluss und Beton in der
+    // Fassade aller Balkone einer Art.
+    let platten = |art: balkon::Art| {
+        let mut summe = [0.; 5];
+        for b in p.book.balkone.liste.values().filter(|b| b.angabe.art == art) {
+            let (a, an) = (&b.angabe, balkon::strecken(&p.doc, &p.book, &b.angabe));
+            let koerper = balkon::bauteil(&p.doc, &p.book, b);
+            let beton = |t| koerper.iter().filter(|k| k.teil == t).map(|k| k.volumen()).sum::<f64>();
+            let werte = [
+                a.flaeche(),
+                beton(balkon::Teil::Platte),
+                a.gelaenderlaenge(&an),
+                a.anschlusslaenge(&an),
+                beton(balkon::Teil::Anschluss),
+            ];
+            summe.iter_mut().zip(werte).for_each(|(s, w)| *s += w);
+        }
+        summe
     };
-    let (balkone, terrassen) = (platten("Balkon Wohnung"), platten("Terrasse Wohnung"));
+    let (balkone, terrassen) = (platten(balkon::Art::Balkon), platten(balkon::Art::Terrasse));
 
     let [dach] = dach::daecher(&p.book) else { panic!("Ein Dach erwartet") };
     let mengen = dach.mengen().unwrap();
@@ -169,10 +183,13 @@ fn messen(p: &mut Plan) -> Masse {
         ("O4", anzahl(OG2)),
         ("O5", oeffnungsflaeche(eg, &aussen[EG])),
         ("O6", gleich("Öffnungen", [OG1, OG2].map(|i| oeffnungsflaeche(geschosse[i], &aussen[i])))),
-        ("B1", balkone.0),
-        ("B2", balkone.1),
-        ("B3", terrassen.0),
-        ("B4", terrassen.1),
+        ("B1", balkone[0]),
+        ("B2", balkone[1]),
+        ("B3", terrassen[0]),
+        ("B4", terrassen[1]),
+        ("B5", balkone[2] + terrassen[2]),
+        ("B6", balkone[3] + terrassen[3]),
+        ("B7", balkone[4] + terrassen[4]),
         ("D1", mengen.grund),
         ("D2", mengen.dach),
         ("D3", traufen),
@@ -254,7 +271,19 @@ fn angaben_bleiben_ohne_behauptete_nachweise() {
     assert_eq!(p.book.barrierefrei.liste.len(), 4);
     for b in erschliessung::befunde(&p.doc, &p.book) {
         println!("{b:?}");
+        assert!(!b.text.contains("vor der Aufzugtür") && !b.text.contains("offen"), "{b:?}");
     }
+}
+
+/// Jeder Balkon liegt an der Wand, hat eine Tür, trifft die Rohdecke und
+/// führt kein Wasser zum Haus.
+#[test]
+fn balkone_sind_angeschlossen_und_erreichbar() {
+    let p = haus();
+    assert_eq!(p.book.balkone.liste.len(), 9);
+    let befunde = balkon::befunde(&p.doc, &p.book);
+    assert!(befunde.is_empty(), "{befunde:?}");
+    assert!(p.book.volumes.bodies.iter().all(|b| !b.label.contains("Wohnung")), "Keine freie Platte bleibt übrig");
 }
 
 #[test]

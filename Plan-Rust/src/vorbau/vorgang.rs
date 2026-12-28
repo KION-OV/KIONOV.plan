@@ -418,6 +418,7 @@ fn bauen(doc: &mut Doc, book: &mut Book, a: &Wintergartenangabe, f: &Flucht, ach
             aussen: aussenseite(achsen[i], aussen),
             rahmen,
             verschattung: None,
+            tuer: Default::default(),
         };
         book.oeffnungen.0.insert(id, ausstattung);
     }

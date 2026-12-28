@@ -94,7 +94,7 @@ impl Plan {
     }
 }
 
-fn farbe(u: Urteil) -> egui::Color32 {
+pub(super) fn farbe(u: Urteil) -> egui::Color32 {
     match u {
         Urteil::Gut => SUB,
         Urteil::Offen => WARNUNG,
@@ -212,7 +212,7 @@ impl Editor {
         }
     }
     /// Vorhandene Punkte und die Grundstücksgrenze fangen den Klick ein.
-    fn weg_ort(&self, p: Pt) -> Pt {
+    pub(super) fn weg_ort(&self, p: Pt) -> Pt {
         let t = &self.current.surface;
         let punkt = t.points[..self.current.ansprechbar.min(t.points.len())]
             .iter()

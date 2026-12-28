@@ -64,6 +64,10 @@ fields! {
     Achsen(achsen : crate::achsen::Achsraster) => "Achsraster", // BIM-33
     Raumtypen(raumtypen : crate::raumtypen::Raumtypen) => "Raum- und Geschosstypen", // BIM-35
     Hallenbau(hallenbau : crate::halle::Hallenbau) => "Hallen und Tiefgaragen", // BIM-42
+    Balkone(balkone : crate::balkon::Balkone) => "Balkone, Loggien und Terrassen", // BIM-32
+    Aussenleitungen(aussenleitungen : crate::aussenleitungen::Aussenleitungen) => "Leitungen im Außenbereich", // LAND-10
+    Keller(keller : crate::keller::Keller) => "Kellerabdichtung", // BIM-37
+    Schornstein(schornsteine : crate::schornstein::Schornsteine) => "Schornsteine und Feuerstätten", // BIM-37
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34
@@ -90,6 +94,7 @@ fields! {
     Analysis(analysis : crate::analyse::Settings) => "Analyse",
     Office(office : crate::buero::Office) => "Bürostandard",
     Costs(costs : crate::kosten::Costs) => "Kosten",
+    Richtpreise(richtpreise : crate::richtpreise::Projektpreise) => "Richtpreise", // KOS-01
     Site(site : crate::gelaende::Site) => "Gelände",
     Sheets(sheets : crate::planbuch::Sheets) => "Planblätter",
     Network(network : crate::netze::Network) => "Leitungsnetz",

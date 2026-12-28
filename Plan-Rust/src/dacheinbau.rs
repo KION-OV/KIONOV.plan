@@ -20,6 +20,7 @@ mod ansicht;
 mod fachauftrag;
 mod fenster;
 mod koerper;
+pub(crate) mod platte;
 mod pruefung;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -29,8 +30,9 @@ pub(crate) use crate::solar::Beleg;
 pub(crate) use ansicht::{berichtszeilen, flaechen, schnitt, tabelle};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe, Stueck}; // Stueck: BIM-38
+pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe, Stueck}; // Stueck: BIM-37, BIM-38
 pub(crate) use pruefung::{abzug, auswerten, oeffnen, pruefhinweis, umrisse, Stand, Umriss};
+pub(crate) use pruefung::leer; // BIM-37
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;

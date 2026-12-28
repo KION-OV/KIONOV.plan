@@ -398,6 +398,16 @@ impl Plan {
                 .sagen(Rolle::Agent, "Ich arbeite noch am vorigen Auftrag. Du kannst ihn oben abbrechen.");
             return;
         }
+        // LIVE-04: Fragen zum letzten Schritt beantwortet PLAN selbst. Es geht nichts hinaus.
+        if let Some(antwort) = self.wirkung_erklaeren(&text) {
+            let kontext = self.agent_kontext();
+            let a = &mut self.rahmen.agent;
+            a.verlauf.push(Eintrag { rolle: Rolle::Nutzer, text, kontext, karte: None });
+            a.sagen(Rolle::Agent, antwort);
+            self.prompt.clear();
+            self.agent_beobachten();
+            return;
+        }
         if self.fach_verweisen() {
             return;
         }

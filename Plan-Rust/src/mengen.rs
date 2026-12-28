@@ -208,9 +208,8 @@ fn plate_row(
     code: String,
     plate: &Plate,
     loecher: &[(Pt, Pt)],
-    luft: f64,
+    cut: f64,
 ) {
-    let cut = loecher.iter().fold(0., |s, (lo, hi)| s + (hi.x - lo.x) * (hi.y - lo.y));
     let geometry = match loecher {
         [] => format!(
             "{} {}",
@@ -233,8 +232,26 @@ fn plate_row(
         geometry,
         plate.slab,
         platte::flaeche(&plate.outline),
-        cut + luft, // BIM-11: ohne Lufträume und Rücksprünge
+        cut,
     );
+}
+
+/// Abzug der Geschossplatte in m²: Treppenlöcher, Lufträume und Rücksprünge.
+/// Tabelle und Mengenliste (KOS-02) rechnen mit demselben Wert.
+pub(crate) fn plattenabzug(h: &crate::gebaeude::House, book: &Book, ix: usize) -> f64 {
+    let loecher = h.loecher(ix).iter().fold(0., |s, (lo, hi)| s + (hi.x - lo.x) * (hi.y - lo.y));
+    // BIM-11: ohne Lufträume und Rücksprünge
+    loecher + crate::teilgeschoss::platte::abzug(book, ix, &h.levels[ix].plate.outline)
+}
+/// Dicke in Metern und Nettofläche in m² von Belag, Estrich und Trittschalldämmung.
+pub(crate) fn bodenschichten(plate: &Plate, layout: &platte::boden::Layout) -> [(f64, f64); 3] {
+    let area = layout.floor.area();
+    let substrate = area + layout.raised.area();
+    [
+        (plate.top, area),
+        (plate.screed, substrate),
+        (plate.finish - plate.screed - plate.top, substrate),
+    ]
 }
 
 fn openings_by_wall(doc: &Doc) -> HashMap<u32, Vec<&Item>> {
@@ -569,8 +586,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             } else {
                 id
             };
-            let luft = crate::teilgeschoss::platte::abzug(book, index, &f.plate.outline); // BIM-11
-            plate_row(&mut quantities, m, &level, id, &f.plate, &loecher, luft);
+            plate_row(&mut quantities, m, &level, id, &f.plate, &loecher, plattenabzug(h, book, index));
         }
         plate_row(
             &mut quantities,
@@ -579,7 +595,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
             &[],
-            0.,
+            crate::dacheinbau::platte::abzug(book), // BIM-24
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
@@ -762,6 +778,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     // BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
     out.extend(crate::baukoerper::dach::rand::tabelle(doc, book, m));
     out.extend(crate::baukoerper::dach::sparren::tabelle(book, m)); // BIM-36
+    out.extend(crate::baukoerper::dach::rand::traufe::tabelle(book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
     out.extend(crate::solar::strangtabelle(book, m));
@@ -783,6 +800,14 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::einheiten::tabellen(doc, book, m));
     // BIM-42: Platten, Fugen, Stellplätze und Stückliste.
     out.extend(crate::halle::tabellen(book, m));
+    // BIM-32: Balkone mit Aufbau, Geländer und Wandanschluss.
+    out.extend(crate::balkon::tabelle(doc, book, m));
+    // LAND-09: Außenanlagen, Pflanzliste und Versiegelung.
+    out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
+    // LAND-10: Rohrlängen, Schächte und Grabenaushub.
+    out.extend(crate::aussenleitungen::tabelle(doc, book, m));
+    out.extend(crate::keller::tabelle(doc, book, m)); // BIM-37
+    out.extend(crate::schornstein::tabelle(doc, book, m)); // BIM-37
     out
 }
 
@@ -968,15 +993,12 @@ pub(crate) fn schichtliste(doc: &Doc, book: &Book, m: &Meta) -> (Table, [f64; 3]
         if let Some(house) = h {
             let plate = &house.levels[ix].plate;
             if let Some(layout) = crate::platte::boden::layout(house.doc(doc, ix), book, plate, &house.loecher(ix)) {
-                let area = layout.floor.area();
-                let raised = layout.raised.area();
-                let substrate = area + raised;
-                let parts = [
-                    (m.t("Belag","Pavimento","Floor finish","Revêtement"),plate.top,area),
-                    (m.t("Estrich","Massetto","Screed","Chape"),plate.screed,substrate),
-                    (m.t("Trittschalldämmung","Isolante anticalpestio","Impact insulation","Isolant acoustique"),plate.finish-plate.screed-plate.top,substrate),
+                let names = [
+                    m.t("Belag","Pavimento","Floor finish","Revêtement"),
+                    m.t("Estrich","Massetto","Screed","Chape"),
+                    m.t("Trittschalldämmung","Isolante anticalpestio","Impact insulation","Isolant acoustique"),
                 ];
-                for (j,(name,thickness,net)) in parts.into_iter().enumerate() {
+                for (j,(name,(thickness,net))) in names.into_iter().zip(bodenschichten(plate, &layout)).enumerate() {
                     if thickness <= 1e-8 || net <= 1e-8 { continue; }
                     let mut source = m.t("Wandaufstand","Appoggio parete","Wall support","Appui mural").to_owned();
                     if j == 0 {
@@ -1147,8 +1169,9 @@ pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
         }
     }
     // Die Dachplatte steht einmal in der Mengenliste und hat kein Treppenloch.
+    // BIM-24: Dacheinbauten öffnen sie.
     if let (2, Some(h)) = (tab, house) {
-        let area = platte::flaeche(&h.roof.outline);
+        let area = platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(book);
         slab_area += area;
         slab_volume += area * h.roof.slab;
     }

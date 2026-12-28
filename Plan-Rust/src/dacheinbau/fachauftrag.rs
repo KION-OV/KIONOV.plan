@@ -86,6 +86,9 @@ fn auszug(p: &Plan) -> R<Value> {
             }
             o.remove("flaeche");
             o.insert("gueltig".into(), json!(s.gueltig()));
+            if s.gefuehrt {
+                o.insert("folgt".into(), "Schornstein, hier nicht änderbar".into());
+            }
         }
         v
     });
@@ -245,6 +248,10 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
         let vorher = daecher(&p.book).iter().any(|x| x.id == d.id).then(|| abzug(&p.book, &d.id));
         let titel = format!("{} · Öffnungen in der Dachfläche", d.name);
         ergebnis(&mut v, &titel, (vorher, Some(abzug(&w.book, &d.id))), "m²");
+    }
+    let platte = [&p.book, &w.book].map(platte::abzug);
+    if platte != [0.; 2] {
+        ergebnis(&mut v, "Dachplatte · Öffnungen unter Dacheinbauten", (Some(platte[0]), Some(platte[1])), "m²");
     }
     let offen = offenes(&w.ergebnis);
     v.unsicher.extend(offen.iter().take(EINZELN).map(|t| format!("Noch offen: {t}")));

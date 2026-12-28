@@ -137,7 +137,7 @@ struct Model {
     parts: Doc,
     specs: Option<(Specs, Specs, crate::typen::TypeBook)>,
     /// DET-05: Fenstertyp und Freiräume bestimmen Fuge und Rahmentiefe.
-    einbau: Option<(crate::oeffnung::Oeffnungen, crate::anschlusskante::Freiraeume)>,
+    einbau: Option<(crate::oeffnung::Oeffnungen, crate::anschlusskante::Freiraeume, crate::glaswand::Glaswaende)>,
     layers: BTreeMap<u32, crate::schichten::Wand>,
     walls: HashMap<u32, usize>,
     nodes: HashMap<Corner, Vec<usize>>,

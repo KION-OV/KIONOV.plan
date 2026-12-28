@@ -474,6 +474,9 @@ pub struct Book {
     pub office: crate::buero::Office,
     #[serde(default, skip_serializing_if = "crate::kosten::Costs::is_empty")]
     pub costs: crate::kosten::Costs,
+    // KOS-01: Ausgabe und Preisstand der Richtpreise.
+    #[serde(default, skip_serializing_if = "crate::richtpreise::Projektpreise::is_empty")]
+    pub(crate) richtpreise: crate::richtpreise::Projektpreise,
     #[serde(default, skip_serializing_if = "crate::gelaende::Site::is_empty")]
     pub site: crate::gelaende::Site,
     #[serde(default, skip_serializing_if = "crate::planbuch::Sheets::is_empty")]
@@ -601,6 +604,18 @@ pub struct Book {
     /// BIM-42: Hallen und Tiefgaragen.
     #[serde(default, skip_serializing_if = "crate::halle::Hallenbau::is_empty")]
     pub(crate) hallenbau: crate::halle::Hallenbau,
+    /// BIM-32: Balkone, Loggien und Terrassen.
+    #[serde(default, skip_serializing_if = "crate::balkon::Balkone::is_empty")]
+    pub(crate) balkone: crate::balkon::Balkone,
+    /// LAND-10: Leitungen, Schächte und Ortungen im Außenbereich.
+    #[serde(default, skip_serializing_if = "crate::aussenleitungen::Aussenleitungen::is_empty")]
+    pub(crate) aussenleitungen: crate::aussenleitungen::Aussenleitungen,
+    /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
+    #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
+    pub(crate) keller: crate::keller::Keller,
+    /// BIM-37: Schornsteine und Feuerstätten. Deckenöffnungen folgen aus dem Zug.
+    #[serde(default, skip_serializing_if = "crate::schornstein::Schornsteine::is_empty")]
+    pub(crate) schornsteine: crate::schornstein::Schornsteine,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -874,6 +889,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.analysis.validate()?;
     book.office.validate()?;
     book.costs.validate()?;
+    book.richtpreise.pruefe()?; // KOS-01
     book.site.validate()?;
     book.sheets.validate()?;
     book.network.validate()?;
@@ -887,6 +903,10 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.achsen.pruefe()?; // BIM-33
     book.raumtypen.pruefe()?; // BIM-35
     book.hallenbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-42
+    book.balkone.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-32
+    book.aussenleitungen.pruefe()?; // LAND-10
+    book.keller.pruefe(book.house.is_some())?; // BIM-37
+    book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.glaswaende.pruefe(doc, book)?; // BIM-39

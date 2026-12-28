@@ -304,12 +304,17 @@ fn deckenoeffnungen(book: &Book, ebene: usize, g: &mut Grenzen) -> Vec<Deckenoef
             formen: formen::rechteck(l),
         });
     }
+    // BIM-37: Der Schornstein durchdringt die Decke.
+    let zuege: Vec<_> = crate::schornstein::oeffnung::je_zug(book, ebene).collect();
+    let zugname = crate::schornstein::oeffnung::deckenname;
+    out.extend(zuege.iter().map(|(id, k)| Deckenoeffnung { name: zugname(*id), durchbruch: true, formen: formen::aus(k) }));
     let verwaltet: Vec<String> = book
         .teilebenen
         .bereiche
         .values()
         .filter(|b| b.offen_auf(ebene))
         .map(|b| b.oeffnung())
+        .chain(zuege.iter().map(|z| zugname(z.0)))
         .collect();
     for b in book
         .teilebenen

@@ -2,19 +2,36 @@
 //! IfcChimney oder IfcBuildingElementProxy.
 use super::*;
 use crate::baukoerper::{Body, Face};
-use crate::dacheinbau::{auswerten, koerper, oeffnungskoerper, Art, Farbe, Stand};
+use crate::dacheinbau::{auswerten, koerper, leer, oeffnungskoerper, Art, Farbe, Stand};
 
 /// Dachkörper ohne die Öffnungen der Einbauten. Diese stehen in der Datei als
 /// eigene IfcOpeningElement, sonst wären sie doppelt abgezogen.
 pub(super) fn huelle(book: &Book, v: &Body) -> Body {
     let mut v = v.clone();
-    if !book.dacheinbauten.is_empty() {
-        v.cuts.retain(|c| !book.dacheinbauten.liste.iter().any(|e| e.oeffnung_id() == c.id));
+    if !leer(book) && !v.cuts.is_empty() {
+        let zuege = crate::schornstein::durchfuehrungen(book); // BIM-37
+        v.cuts.retain(|c| !book.dacheinbauten.liste.iter().chain(&zuege).any(|e| e.oeffnung_id() == c.id));
     }
     v
 }
 
 impl File {
+    /// Öffnungen der Einbauten in der Dachplatte `host` des Gebäudes.
+    pub(super) fn dachplattenloecher(&mut self, book: &Book, m: &Meta, host: Location, dicke: f64) {
+        // So weit reicht der Öffnungskörper über beide Plattenseiten hinaus.
+        const UEBER: f64 = 0.01;
+        for l in crate::dacheinbau::platte::loecher(book) {
+            let at = self.place(host.place, 0., 0., -UEBER, None);
+            let profil = self.profile(&l.ring, &[]);
+            let shape = self.prism(profil, dicke + 2. * UEBER, Farbe::Oeffnung.zahl());
+            let key = format!("roofslab-cut/{}", l.id);
+            let name = format!("{} {}", tr(m, ["Öffnung", "Apertura", "Opening", "Ouverture"]), l.name);
+            let tag = format!("P-{}", l.id);
+            let cut = self.root("OPENINGELEMENT", &key, &name, &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)));
+            self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
+            self.properties(cut, &key, &tag, &[("Area", area(l.flaeche))]);
+        }
+    }
     /// Öffnungen und Einbauten zur Dachfläche `v`, deren IFC-Objekt `dach` ist.
     pub(super) fn dacheinbauten(
         &mut self,
@@ -25,7 +42,7 @@ impl File {
         level: Location,
         contained: &mut Vec<Id>,
     ) {
-        if book.dacheinbauten.is_empty() {
+        if leer(book) {
             return;
         }
         for s in auswerten(book) {
@@ -49,6 +66,10 @@ impl File {
         );
         self.root("RELVOIDSELEMENT", &key, "", &format!("#{dach},#{cut}"));
         self.properties(cut, &key, &e.oeffnung_id(), &[("Host", identifier(&v.id)), ("Area", area(s.flaeche))]);
+        // BIM-37: Der Zug steht als eigenes Bauteil in der Datei.
+        if s.gefuehrt {
+            return;
+        }
 
         // Eine Darstellung je Farbe, zusammen ein Körper.
         let mut gruppen: BTreeMap<Farbe, Vec<Face>> = BTreeMap::new();

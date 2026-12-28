@@ -130,7 +130,7 @@ Diese Bereiche lesen weiter die einseitig geneigte Dachfläche aus BIM-13. Bei G
 - **IFC:** Der Dachkörper wird mit gleichmäßiger Dicke geschrieben, Notwege fehlen. Die Tabelle in IFC-09 nennt das.
 - **Gefälle:** Ein Wert gilt für alle Flächen eines Dachs. Der Gegenkeil zwischen zwei Abläufen in einer Kehle und eine Linienentwässerung fehlen.
 - **Einspringende Ecken:** Läuft das Gefälle gegen die Attika, meldet das Programm die Länge. Abhilfe ist ein weiterer Ablauf, ein Gegengefälle bildet es nicht.
-- **Dachaufbauten:** Gauben schließen eine Gefälledämmung aus. Lichtkuppeln und Schächte unterbrechen Dämmung und Wasserfläche nicht.
+- **Dachaufbauten:** Gauben schließen eine Gefälledämmung aus. Lichtkuppeln und andere Dacheinbauten unterbrechen die Dämmung ([BIM-24](../BIM-24/Dacheinbau.md)). Von der Wasserfläche werden sie nicht abgezogen.
 - **Wassermenge:** Kies und Begrünung werden nicht abgezogen, die Menge liegt damit auf der größeren Seite.
 - **Dach ohne Attika:** Das Notwasser läuft über den Rand. Ein Randabschluss mit wechselnder Höhe fehlt.
 - **Planblätter:** Der Gefälleplan auf gedruckten Plänen ist nicht geprüft.

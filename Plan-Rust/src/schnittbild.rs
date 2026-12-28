@@ -23,6 +23,7 @@ mod wanddecke;
 #[cfg(test)]
 mod randfuss; // BIM-04
 mod holzdecke; // BIM-04
+mod treppenansicht; // BIM-16
 pub(crate) use geschosse::Prepared;
 const INK: u32 = 0x172b37;
 const SUB: u32 = 0x465f6c;
@@ -986,6 +987,15 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.9);
     }
+    // BIM-32: geschnittene Balkone.
+    for (q, farbe) in crate::balkon::schnitt(doc, book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
+    }
+    // LAND-10: Rohre und Schächte im Außenbereich.
+    for (q, farbe) in crate::aussenleitungen::schnitt(doc, book, p.a, p.b) {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [v.x(x), v.y(z)]).collect();
+        b.poly(&q, farbe, INK, 0.7);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
@@ -1648,6 +1658,8 @@ fn stack(
         spans.push(cut);
     }
     let roof = crate::platte::strecken(&house.roof.outline, p.a, p.b);
+    // BIM-24, BIM-37: Dacheinbauten und Schornsteine öffnen auch die Dachplatte.
+    let roof = crate::dacheinbau::platte::strecken(book, roof, p.a, p.b);
     let extra = book.volumes.sections(book, p.a, p.b);
     for s in &extra {
         extents(s.x0, s.x1);
@@ -1659,6 +1671,10 @@ fn stack(
     let nachbarn = crate::hausgruppe::ansicht::schnitt(doc, book, p.a, p.b);
     for [x, _] in nachbarn.iter().flat_map(|n| &n.0) {
         extents(*x, *x);
+    }
+    let balkone = crate::balkon::schnitt(doc, book, p.a, p.b); // BIM-32
+    for [s, _] in balkone.iter().flat_map(|(q, _)| q) {
+        extents(*s, *s);
     }
     let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
     let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
@@ -1719,12 +1735,26 @@ fn stack(
     // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
     // an First und Platte.
     let sohle = lower;
+    // BIM-37: Drainage und Lichtschächte unter der Platte, der Zug über Dach.
+    let keller = crate::keller::schnitt(doc, book, p.a, p.b);
+    lower = keller.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(lower, f64::min);
+    let schornstein = crate::schornstein::schnitt(doc, book, p.a, p.b);
+    peak = schornstein.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(peak, f64::max);
+    if let Some((unten, oben)) = crate::balkon::spanne(&balkone) {
+        lower = lower.min(unten);
+        peak = peak.max(oben);
+    }
     if let Some((.., unten, oben)) = dachrand_grenzen {
         lower = lower.min(unten);
         peak = peak.max(oben);
     }
     for [_, z] in nachbarn.iter().flat_map(|n| &n.0) {
         (lower, peak) = (lower.min(*z), peak.max(*z)); // BIM-40
+    }
+    // LAND-10: Leitungen unter dem Haus brauchen ebenfalls Platz.
+    let aussenleitungen = crate::aussenleitungen::schnitt(doc, book, p.a, p.b);
+    if let Some((unten, oben)) = crate::aussenleitungen::spanne(&aussenleitungen) {
+        (lower, peak) = (lower.min(unten), peak.max(oben));
     }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
@@ -1760,7 +1790,10 @@ fn stack(
             Some(data)=> &data.level(i).elements,
             None=>{fresh=Elements::new(d); &fresh}
         };
-        let mask = background(&mut b, &v, profile, d, book, by_id);
+        let mut mask = background(&mut b, &v, profile, d, book, by_id);
+        // BIM-16: Läufe hinter der Schnittebene, vor allem Geschnittenen.
+        let laeufe = treppenansicht::sichtbar(house, doc, book, p, i, (lo, hi));
+        mask.extend(treppenansicht::zeichnen(&mut b, &v, &laeufe));
         let color = |rank| match rank { 1 => WOOL, 2 => 0xf7f8f4, _ => CORE };
         let mut feet=Vec::new();
         if let Some(cache)=prepared {
@@ -2011,6 +2044,20 @@ fn stack(
     // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
     for (q, farbe) in &erschliessung {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
+    // BIM-32: geschnittene Balkone.
+    for (q, farbe) in &balkone {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.7);
+    }
+    // LAND-10: Rohre und Schächte im Außenbereich.
+    for (q, farbe) in &aussenleitungen {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
+    }
+    // BIM-37: Abdichtung, Lichtschächte, Drainage, Schornstein und Feuerstätten.
+    for (q, farbe) in keller.iter().chain(&schornstein) {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
     }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {

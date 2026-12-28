@@ -152,7 +152,7 @@ Entwurf, Prüfblatt, Modell und Tests sind geschrieben. Programm und Tests über
 | Küche | Für Küchentechnik und Möblierung nutzt das Modell keine Fachoperation. Die Küche ist nur ein benannter Raum. |
 | Lüftung | Luftmengen und Geräte sind nicht eingetragen. Küchenabluft und Technikzentrale sind zu planen. |
 | Installation | Es gibt einen gemeinsamen Schacht. Eigene Schächte für die Bäder fehlen. |
-| Aufzug | Die Kontrolle meldet je Halt die Flurwand vor der Aufzugtür, weil die Schachtwände im Grundriss stehen. Die Maße sind Entwurfsannahmen. |
+| Aufzug | Die Maße sind Entwurfsannahmen, auch 25 cm für Grubensohle und Grubenwände. Die Flurwand mit der Aufzugtür zählt als Schachtwand. |
 | Dach | Regenspende, Abflussleistung, Anschlusshöhe, Lasten und Kennwerte des Gründachs sind offen. Ein Dachausstieg fehlt. |
 | Dachsicherheit | Randabstände, Seillänge und Nachweise der Anschlagpunkte fehlen. |
 | Solaranlage | Nicht enthalten. |

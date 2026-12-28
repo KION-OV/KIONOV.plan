@@ -103,26 +103,27 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCOPENINGELEMENT", [V, V], [V, V], "Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach"),
     z(BAU, "IFCWINDOW", [T, T], [V, V], "Rahmen und Glas als einfache Körper"),
     z(BAU, "IFCDOOR", [T, T], [V, V], "Rahmen und Blatt als einfache Körper"),
-    z(BAU, "IFCSLAB", [V, V], [V, V], "Rohplatte, Dachplatte und freie Platten"),
+    z(BAU, "IFCSLAB", [V, V], [V, V], "Rohplatte, Dachplatte, Balkone und freie Platten"),
     z(BAU, "IFCROOF", [V, V], [V, V], "Flachdach als Zusammenstellung, geneigtes Dach mit eigenem Körper"),
-    z(BAU, "IFCCOVERING", [T, T], [V, V], "Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Innenausbau und Gründach je Schicht"),
+    z(BAU, "IFCCOVERING", [T, T], [V, V], "Bodenaufbau als ein Körper, Schichtdicken als Eigenschaft; Innenausbau, Gründach und Balkon je Schicht; Kellerabdichtung und Schutzschicht"),
     z(BAU, "IFCSTAIR", [T, T], [V, V], "Gerade Läufe und Podesttreppen; andere Formen siehe Modellinhalte"),
     z(BAU, "IFCSTAIRFLIGHT", [T, T], [V, V], "Gerader Lauf mit Stufen und Wangen"),
-    z(BAU, "IFCRAILING", [V, V], [V, V], "Geländer der Podesttreppen und Rampen"),
+    z(BAU, "IFCRAILING", [V, V], [V, V], "Geländer der Podesttreppen, Rampen und Balkone"),
     z(BAU, "IFCFOOTING", [V, V], [V, V], "Streifen- und Einzelfundament mit Abtreppung"),
     z(BAU, "IFCCOLUMN", [V, V], [V, V], "Trianguliert, Querschnitt als Eigenschaft"),
     z(BAU, "IFCBEAM", [V, V], [V, V], "Trianguliert, Querschnitt als Eigenschaft"),
-    z(BAU, "IFCBUILDINGELEMENTPROXY", [V, V], [V, V], "Freie Profilkörper und Netzpunkte ohne eigene Klasse"),
+    z(BAU, "IFCBUILDINGELEMENTPROXY", [V, V], [V, V], "Freie Profilkörper, Netzpunkte, Lichtschächte und Durchdringungen ohne eigene Klasse"),
     z(BAU, "IFCFURNISHINGELEMENT", [T, T], [V, V], "Möbel ohne die genauere Klasse IFCFURNITURE"),
     z(BAU, "IFCFURNITURE", [N, N], [T, T], FREMD),
     z(BAU, "IFCCURTAINWALL", [N, N], [T, T], FREMD),
-    z(BAU, "IFCMEMBER", [N, N], [T, T], FREMD),
+    z(BAU, "IFCMEMBER", [V, V], [T, T], "Fußpfette und Traufbrett trianguliert, Querschnitt als Eigenschaft; beim Lesen kein eigener Prüffall"), // BIM-13
     z(BAU, "IFCPLATE", [T, T], [T, T], "Bekleidung einer Halle, je Platte ein Bauteil; Profilform und Schichten fehlen"),
     z(BAU, "IFCPILE", [N, N], [T, T], FREMD),
     z(BAU, "IFCRAMP", [T, T], [T, T], "Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen"),
     z(BAU, "IFCRAMPFLIGHT", [T, T], [T, T], "Trianguliert, je Lauf ein Bauteil"),
     z(BAU, "IFCTRANSPORTELEMENT", [T, T], [T, T], "Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen"),
-    z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt"), // BIM-24
+    z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Schornstein als durchgehender Körper je Schale, Kamin ohne Zug als einfacher Körper ab Dachunterseite; Formstücke und Abdeckung fehlen"), // BIM-24
+    z(BAU, "IFCGEOGRAPHICELEMENT", [T, T], [T, T], "Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände fehlt"), // LAND-09
     z(BAU, "IFCREINFORCINGBAR", [N, N], [T, T], FREMD),
     z(BAU, "IFCELEMENTASSEMBLY", [N, N], [T, T], FREMD),
     z(BAU, "IFCBUILTELEMENT", [F, N], [F, T], FREMD),
@@ -134,6 +135,8 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(TECHNIK, "IFCDUCTSEGMENT", [T, T], [V, V], PORTE),
     z(TECHNIK, "IFCPIPESEGMENT", [T, T], [V, V], PORTE),
     z(TECHNIK, "IFCCABLECARRIERSEGMENT", [T, T], [V, V], PORTE),
+    z(TECHNIK, "IFCCABLESEGMENT", [T, T], [T, T], "Leitung im Außenbereich, trianguliert; Anschlüsse (Ports) fehlen"), // LAND-10
+    z(TECHNIK, "IFCDISTRIBUTIONCHAMBERELEMENT", [T, T], [T, T], "Schacht im Außenbereich als einfacher Körper; Gerinne und Abdeckung fehlen"), // LAND-10
     z(TECHNIK, "IFCDUCTFITTING", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCPIPEFITTING", [T, T], [V, V], SYMBOL),
     z(TECHNIK, "IFCCABLECARRIERFITTING", [T, T], [V, V], SYMBOL),

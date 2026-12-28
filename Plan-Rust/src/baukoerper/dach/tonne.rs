@@ -10,9 +10,11 @@
 //!
 //! Vor der Außenwand läuft das Dach geradeaus weiter, mit der Neigung an der
 //! Traufe. Der unterste Streifen ist dort etwas flacher. Er bleibt trotzdem der
-//! Körper dieses Stücks, damit alle Kennungen gleich bleiben. Die Dachdicke steht wie bei allen Dächern senkrecht zur Dachhaut und
-//! die Unterseite liegt um Dicke / cos der Neigung lotrecht darunter. Damit ist
-//! das Volumen genau Dachfläche mal Dicke.
+//! Körper dieses Stücks, damit alle Kennungen gleich bleiben.
+//!
+//! Die Dachdicke steht wie bei allen Dächern senkrecht zur Dachhaut und die
+//! Unterseite liegt um Dicke / cos der Neigung lotrecht darunter. Damit ist das
+//! Volumen genau Dachfläche mal Dicke.
 use super::flaechen::{ccw, clip, innen, laengen, signed, Ebene, Flaeche, Linie};
 use super::formen::dot;
 use super::*;
@@ -176,7 +178,7 @@ pub(crate) fn bogen_an(d: &Dach, p: Pt) -> Option<Bogen> {
 }
 /// Beide Seiten des Dachs mit ihrer Umrisskante.
 fn seiten<'a>(d: &'a Dach, t: &'a Teil) -> impl Iterator<Item = (usize, Bogen)> + 'a {
-    (0..t.ring.len()).filter(|k| t.kanten[*k] == Kante::Traufe).map(|k| (k, ueber(d, t, k)))
+    (0..t.ring.len()).filter(move |k| t.kanten[*k] == Kante::Traufe).map(move |k| (k, ueber(d, t, k)))
 }
 /// Wahre Fläche der Dachhaut über einem Vieleck, das über den Scheitel reichen
 /// darf.

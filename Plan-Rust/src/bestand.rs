@@ -9,7 +9,7 @@ use crate::kern::{Item, Kind, Pt};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-mod ansicht;
+pub(crate) mod ansicht;
 mod befund;
 mod vorgang;
 #[cfg(test)]

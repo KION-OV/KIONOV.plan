@@ -13,8 +13,10 @@ pub(crate) mod erdauftrag; // LAND-06, LAND-07
 #[cfg(test)]
 mod erdtest;
 pub(crate) mod fachauftrag;
+pub(crate) mod garten; // LAND-09
 mod grube;
 pub(crate) mod hang; // LAND-05
+pub(crate) mod koordination; // LAND-10
 mod nachweis;
 mod netz;
 #[cfg(test)]
@@ -23,6 +25,7 @@ mod phasen;
 #[cfg(test)]
 mod tests;
 pub(crate) mod verkehr; // LAND-08
+pub(crate) mod wasser; // LAND-11
 pub(crate) use dialog::Editor;
 
 /// LAND-04 · Bestandsgelände entlang einer Linie, Station und Höhe.
@@ -70,6 +73,12 @@ pub(in crate::gelaende) struct Forms {
     /// LAND-08 · Zufahrten, Wege, Stellplätze und Bewegungsflächen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verkehr: Option<Box<verkehr::Verkehr>>,
+    /// LAND-09 · Terrassen, Pflanzen, Mauern, Zäune und Ausstattung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    garten: Option<Box<garten::Garten>>,
+    /// LAND-11 · Anlagen für Regenwasser und Abflussbeiwerte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wasser: Option<Box<wasser::Wasser>>,
     /// LAND-06 · Eigene Einstufung der Schichten und belastete Flächen.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     klassen: BTreeMap<String, baugrund::Klasse>,
@@ -303,6 +312,7 @@ impl Forms {
         self.hang_anwenden(&mut t)?;
         self.schnittpunkte(&mut t)?;
         self.verkehr_einsetzen(&mut t)?;
+        self.wasser_pruefen(&t)?;
         for (i, b) in self.bores.iter().enumerate() {
             let valid = |s: &str| {
                 !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
@@ -409,6 +419,11 @@ impl Wall {
         if !t.clear_of_holes(&[self.a - half, self.b - half, self.b + half, self.a + half]) {
             return Err("Mauer führt durch eine Aussparung im Gelände.".into());
         }
+        self.koerper(t, tin)
+    }
+    fn koerper(self, t: &Terrain, tin: &[[usize; 3]]) -> R<Vec<Facet>> {
+        let edge = self.b - self.a;
+        let half = Pt::new(-edge.y, edge.x) * (self.width / 2. / self.a.dist(self.b));
         let cross = |a: Pt, b: Pt| a.x * b.y - a.y * b.x;
         let mut stations = vec![0., 1.];
         for &[a, b, c] in tin {
@@ -512,6 +527,7 @@ impl Site {
         let dig = grube::group(&f.pit, t, &tin, self.datum)?;
         f.bauten_pruefen(t, &tin, self.datum)?;
         phasen::analyse(f, self.land.as_ref().ok_or("Bestand fehlt.")?, dig.as_ref())?;
+        f.garten_koerper(t, &tin)?;
         Ok(())
     }
     pub(in crate::gelaende) fn wall_faces(&self, t: &Terrain, tin: &[[usize; 3]]) -> Vec<Face> {
@@ -608,19 +624,23 @@ impl Study {
         for m in &forms.wall {
             wall.extend(m.build(&surface, &tin)?);
         }
+        wall.extend(forms.garten_koerper(&surface, &tin)?); // LAND-09
         let dig = grube::group(&forms.pit, &surface, &tin, site.datum)?;
         forms.bauten_pruefen(&surface, &tin, site.datum)?;
         let (soil, bills) = phasen::analyse(forms, stock, dig.as_ref())?;
         let stand = verkehr::Stand::neu(forms, &surface, &tin)?;
         let belaege = verkehr::belag::Belaege::neu(h1, forms, &stand);
+        let bild = forms.garten_bild(&surface, &stand); // LAND-09
         let terrain = tin
             .iter()
-            .map(|&tri| {
-                let v = surface.xyz(tri);
-                Facet {
-                    rgb: belaege.farbe(v).unwrap_or([161, 193, 157]),
+            .flat_map(|&tri| {
+                let ganz = surface.xyz(tri);
+                let sonst = belaege.farbe(ganz).unwrap_or([161, 193, 157]);
+                let teile = bild.teilen(ganz).into_iter();
+                teile.map(move |(v, rgb)| Facet {
+                    rgb: rgb.unwrap_or(sonst),
                     v,
-                }
+                })
             })
             .collect();
         let offen = baugrube::offen(

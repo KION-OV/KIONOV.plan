@@ -933,7 +933,8 @@ impl<'a> Bezug<'a> {
             return wand; // BIM-39
         }
         if let Some((p, eg)) = self.deck.filter(|_| !self.spec().is_some_and(Spec::partition)) {
-            wand.platte(&self.achsen[self.i], p, eg)
+            wand.platte(&self.achsen[self.i], p, eg);
+            crate::balkon::rand_oeffnen(&mut wand.teile, self.book, self.wall()); // BIM-32
         }
         if let Some((p, unten)) = self.dach.filter(|_| !self.spec().is_some_and(Spec::partition)) {
             wand.dachrand(&self.achsen[self.i], p, unten)
@@ -1088,7 +1089,10 @@ pub(crate) fn randkoerper(
     for wall in doc.items.iter().filter(|w| w.kind == Kind::Wall) {
         let Some(axis) = Achse::neu(wall, book) else { continue };
         if axis.spec.as_ref().is_some_and(|s| !s.partition()) {
-            rim.platte(&axis, plate, base);
+            let mut teile = Wand::default();
+            teile.platte(&axis, plate, base);
+            crate::balkon::rand_oeffnen(&mut teile.teile, book, wall); // BIM-32
+            rim.teile.append(&mut teile.teile);
         }
     }
     rim.teile
