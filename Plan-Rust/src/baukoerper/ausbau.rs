@@ -28,6 +28,9 @@ pub(crate) struct Fit {
     /// BIM-36 · Eingaben zur Sparrenlage je Dach.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) sparrenlagen: Vec<super::dach::sparren::Sparrenlage>,
+    /// BIM-36 · Belegte Angaben zur Shedverglasung je Dach.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) shedglas: Vec<super::dach::shedglas::Shedglas>,
 }
 impl Fit {
     /// BIM-40: Weder Podest noch Dachausbau noch Dachschichten.
@@ -110,6 +113,7 @@ impl Fit {
         super::dach::giebel::angaben_pruefen(&self.giebel, &self.daecher)?; // BIM-13
         super::dach::innenwand::pruefen(&self.innenwaende, &self.daecher)?; // BIM-13
         super::dach::sparren::pruefen(&self.sparrenlagen, &self.daecher)?; // BIM-36
+        super::dach::shedglas::pruefen(&self.shedglas, &self.daecher)?; // BIM-36
         if let Some(a) = &self.attic {
             a.faces(b, 0.)?;
         }

@@ -20,6 +20,9 @@ use crate::mengen::room_cut;
 use crate::teilgeschoss::schnittflaeche;
 use std::collections::BTreeMap;
 
+mod shedglas; // BIM-36
+pub(crate) use shedglas::Glas;
+
 const KLEIN: f64 = 1e-6;
 /// Bis zu dieser Neigung in Grad gilt ein Dach als flach, wie in
 /// `baukoerper::dach`.
@@ -116,9 +119,14 @@ pub(crate) struct Teil {
     /// Prüfsumme der Geometrie.
     pub geometrie: String,
     pub aufbau: Option<Aufbau>,
+    /// BIM-36: Lage und Kennwerte einer Glasfläche im Sheddach.
+    pub glas: Option<Glas>,
 }
 impl Teil {
     pub fn name(&self) -> String {
+        if let Some(g) = &self.glas {
+            return g.name.clone();
+        }
         match self.key.split_once('-').map(|(_, n)| n.parse::<u32>()) {
             Some(Ok(n)) => format!("{} {n}", self.art.name()),
             _ => self.art.name().into(),
@@ -311,8 +319,10 @@ impl Raumhuelle {
                 aufbau(&m, book, &inv, &key, None)
             });
         }
+        let mut shedglas = shedglas::lesen(&m, book).into_iter(); // BIM-36
         for (z, s) in out.zonen.iter_mut().zip(sammler) {
             z.teile = s.teile();
+            shedglas::eintragen(z, shedglas.next());
         }
         out.luecken(&m, book);
         out.grenzen(&m, book);
@@ -498,6 +508,7 @@ impl Sammler {
                     flaeche: 0.,
                     geometrie: String::new(),
                     aufbau: aufbau(),
+                    glas: None,
                 };
                 (teil, vec![])
             });
