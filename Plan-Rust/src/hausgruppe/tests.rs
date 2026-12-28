@@ -13,6 +13,8 @@ use crate::kern::Kind;
 use eframe::egui::Context;
 use serde_json::{json, Value};
 
+mod bedienung;
+
 fn near(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6, "{a} != {b}");
 }
