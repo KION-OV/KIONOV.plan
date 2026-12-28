@@ -130,14 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 52 | 29 | 52 | 15 |
-| IFC4 | Lesen | 60 | 41 | 32 | 15 |
-| IFC4.3 | Schreiben | 53 | 29 | 63 | 3 |
-| IFC4.3 | Lesen | 62 | 49 | 34 | 3 |
-| IFC4 | Schreiben | 49 | 30 | 53 | 15 |
-| IFC4 | Lesen | 60 | 41 | 31 | 15 |
-| IFC4.3 | Schreiben | 50 | 30 | 64 | 3 |
-| IFC4.3 | Lesen | 62 | 49 | 33 | 3 |
+| IFC4 | Schreiben | 52 | 30 | 52 | 15 |
+| IFC4 | Lesen | 60 | 41 | 33 | 15 |
+| IFC4.3 | Schreiben | 53 | 30 | 63 | 3 |
+| IFC4.3 | Lesen | 62 | 49 | 35 | 3 |
 
 <!-- Ende Summen -->
 
