@@ -23,6 +23,7 @@ mod phasen;
 #[cfg(test)]
 mod tests;
 pub(crate) mod verkehr; // LAND-08
+pub(crate) mod wasser; // LAND-11
 pub(crate) use dialog::Editor;
 
 /// LAND-04 · Bestandsgelände entlang einer Linie, Station und Höhe.
@@ -70,6 +71,9 @@ pub(in crate::gelaende) struct Forms {
     /// LAND-08 · Zufahrten, Wege, Stellplätze und Bewegungsflächen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verkehr: Option<Box<verkehr::Verkehr>>,
+    /// LAND-11 · Anlagen für Regenwasser und Abflussbeiwerte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wasser: Option<Box<wasser::Wasser>>,
     /// LAND-06 · Eigene Einstufung der Schichten und belastete Flächen.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     klassen: BTreeMap<String, baugrund::Klasse>,
@@ -303,6 +307,7 @@ impl Forms {
         self.hang_anwenden(&mut t)?;
         self.schnittpunkte(&mut t)?;
         self.verkehr_einsetzen(&mut t)?;
+        self.wasser_pruefen(&t)?;
         for (i, b) in self.bores.iter().enumerate() {
             let valid = |s: &str| {
                 !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
