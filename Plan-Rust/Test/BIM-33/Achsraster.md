@@ -195,7 +195,8 @@ Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kei
 
 ## Offen
 
-- Alle Tests und die sechs Bilder der Fensterprobe im gemeinsamen Lauf ausführen und die Bilder ansehen: Grundriss, Verschieben, Teilraster, neues Raster, Schnitt und 3D.
+- Den Test mit Maus- und Tastatureingaben erneut ausführen.
+- Die sechs Bilder der Fensterprobe aufnehmen und ansehen: Grundriss, Verschieben, Teilraster, neues Raster, Schnitt und 3D.
 - IFC-Datei mit Achsraster in einem zweiten Programm öffnen.
 - Das Dach folgt, wenn sein Umriss genau auf den Außenwänden lag und sich gleich aufteilt. Sonst bleibt es mit einem Hinweis stehen. Dachfenster und Solarmodule behalten ihren Ort, die Meldung nennt Konflikte.
 - Fundamente mit Wandbindung folgen ihrer Wand und hängen nicht selbst an Achsen.
