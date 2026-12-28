@@ -212,7 +212,7 @@ impl Default for Dienst {
     }
 }
 impl Dienst {
-    pub(super) fn mit(rechner: Vec<Arc<dyn Rechner>>) -> Self {
+    pub(crate) fn mit(rechner: Vec<Arc<dyn Rechner>>) -> Self {
         let kerne = std::thread::available_parallelism().map_or(2, |n| n.get());
         Self {
             plaetze: rechner.into_iter().map(Platz::neu).collect(),
