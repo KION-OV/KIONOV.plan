@@ -596,7 +596,12 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         if v.kind == crate::baukoerper::Kind::Basement {
             level = m.t("UG", "Interrato", "Basement", "Sous-sol").into();
         }
-        let label = format!("B-{:02} {}", n + 1, v.label);
+        // BIM-36: Ein Tonnendach zählt je Traufe einmal, nicht je Streifen.
+        let bogen = match crate::baukoerper::dach::tonne::mengenzeile(book, v) {
+            Some(None) => continue,
+            zeile => zeile.flatten(),
+        };
+        let label = format!("B-{:02} {}", n + 1, bogen.as_ref().map_or(&v.label, |b| &b.name));
         let label = if book
             .volumes
             .footings
@@ -610,7 +615,15 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         } else {
             label
         };
-        let geometry = if v.kind == crate::baukoerper::Kind::Roof {
+        let geometry = if let Some(b) = &bogen {
+            format!(
+                "{} {}  ·  {}°  ·  z {}",
+                m.t("Bogen R", "Arco R", "Arc R", "Arc R"),
+                metres(m, b.radius),
+                number(m, b.neigung, 1),
+                metres(m, b.unten + v.z(book) - v.z)
+            )
+        } else if v.kind == crate::baukoerper::Kind::Roof {
             format!("{}°  ·  z {}", number(m, v.pitch, 1), metres(m, v.z(book)))
         } else {
             format!(
@@ -626,8 +639,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             label.clone(),
             geometry,
             v.depth,
-            v.gross(),
-            crate::baukoerper::dach::abzug(book, v), // BIM-13
+            bogen.as_ref().map_or_else(|| v.gross(), |b| b.brutto),
+            bogen.as_ref().map_or_else(|| crate::baukoerper::dach::abzug(book, v), |b| b.abzug), // BIM-13
         );
         if let Ok(Some(g)) = v.gable(book) {
             let name = m.t(
@@ -1141,7 +1154,7 @@ pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
     }
     if tab == 2 {
         for v in &book.volumes.bodies {
-            let net = v.gross() - crate::baukoerper::dach::abzug(book, v); // BIM-13
+            let net = crate::baukoerper::dach::brutto(book, v) - crate::baukoerper::dach::abzug(book, v); // BIM-13
             slab_area += net;
             slab_volume += net * v.depth;
             wall_volume += v.wall_volume();

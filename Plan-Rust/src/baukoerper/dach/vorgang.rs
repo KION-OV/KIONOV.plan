@@ -2,7 +2,7 @@
 //! übergeben dieselbe Änderung. Die Prüfung läuft gegen das ganze Modell, die
 //! Übernahme ist ein Schritt der Projektgeschichte und lässt sich mit Strg+Z
 //! zurücknehmen.
-use super::flaechen::{self, innen, laengen, linien, Flaeche};
+use super::flaechen::{self, innen, linien, Flaeche};
 use super::umriss;
 use super::*;
 use crate::app::Plan;
@@ -81,11 +81,10 @@ const AUFLIEGEND: f64 = 0.005;
 
 impl Vorgabe {
     /// Neigung, die das neue Dach an der Traufe bekommt. Ein Flachdach hat
-    /// immer 2 %, der unterste Streifen eines Tonnendachs ist etwas flacher.
+    /// immer 2 %.
     pub(crate) fn anfangsneigung(&self) -> f64 {
         match self.form {
             Form::Flach => FLACH,
-            Form::Tonne => formen::tonnenfuss(self.neigung),
             _ => self.neigung,
         }
     }
@@ -567,6 +566,11 @@ impl Dach {
         }
         out
     }
+    /// BIM-36: Dachflächen, wie sie heißen und zählen. Am Tonnendach ist das
+    /// eine je Traufe, sonst eine je Ebene.
+    pub(crate) fn benannte_flaechen(&self, f: &[Flaeche]) -> Vec<((usize, usize), Vec<usize>)> {
+        if self.form == Form::Tonne { self.wasserflaechen(f) } else { Self::teilflaechen(f) }
+    }
     /// BIM-36: Stücke, deren Wasser zur selben Traufe läuft. Am Mansard- und
     /// Tonnendach gehören dazu alle Ebenen über dieser Traufe.
     pub(crate) fn wasserflaechen(&self, f: &[Flaeche]) -> Vec<((usize, usize), Vec<usize>)> {
@@ -588,7 +592,6 @@ impl Dach {
         let rolle = if t.kanten[basis] == Kante::Krueppelwalm { "Krüppelwalm" } else { "Traufe" };
         let zusatz = match t.profil {
             Some(Profil::Mansarde { .. }) if stufe > 0 => " oben".to_owned(),
-            Some(Profil::Tonne { .. }) => format!(", Streifen {}", stufe + 1),
             _ => String::new(),
         };
         format!("Teil {} · {rolle} {}{zusatz}", teil + 1, basis + 1)
@@ -613,8 +616,8 @@ impl Dach {
         for (key, ix) in self.wasserflaechen(f) {
             let name = self.teilname(key);
             let neigung = f[ix[0]].neigung;
-            let summe = |w: fn(&Flaeche) -> f64| ix.iter().map(|&i| w(&f[i])).sum::<f64>();
-            let faktor = summe(Flaeche::dachflaeche) / summe(Flaeche::grundflaeche);
+            let faktor = ix.iter().map(|&i| self.dachflaeche(&f[i])).sum::<f64>()
+                / ix.iter().map(|&i| f[i].grundflaeche()).sum::<f64>();
             let mut anteile = vec![0.; out.len()];
             if neigung <= FLACH_BIS {
                 for &i in &ix {
@@ -678,7 +681,7 @@ impl Dach {
     pub(crate) fn mengen(&self) -> R<Mengen> {
         let f = self.flaechen()?;
         let grund: f64 = f.iter().map(Flaeche::grundflaeche).sum();
-        let brutto: f64 = f.iter().map(Flaeche::dachflaeche).sum();
+        let brutto: f64 = f.iter().map(|x| self.dachflaeche(x)).sum();
         let mut abzug = 0.;
         let mut gauben = Vec::new();
         for g in &self.gauben {
@@ -702,7 +705,7 @@ impl Dach {
             first,
             inhalt,
             abzug,
-            linien: laengen(&linien(&f)),
+            linien: self.wahre_laengen(&linien(&f)),
             schichten,
             gauben,
             einzuege: self.einzuege(&f),

@@ -80,6 +80,7 @@ fn tonne(p: &mut Plan) {
         oeffnung: None,
         abstand: None,
         produkt: None,
+        verglasung: None,
     };
     p.dacheinbau_setzen(&[Vorgang::Setzen { einbau }]).expect("Dachfenster");
 }

@@ -354,6 +354,9 @@ pub(crate) fn aussenwaende<'a>(doc: &'a Doc, d: &Dach) -> Vec<(&'a Item, Vec<(f6
 /// Gaubenöffnungen.
 fn unterseiten(d: &Dach) -> Vec<(Vec<Pt>, Ebene)> {
     let Ok(f) = d.flaechen() else { return Vec::new() };
+    if let Some(s) = tonne::stuecke(d, &f) {
+        return s.into_iter().map(|s| (s.ring, s.unten)).collect(); // BIM-36
+    }
     let dicke = d.dachtyp().dicke();
     let mut cuts: Vec<Vec<Vec<Pt>>> = vec![Vec::new(); f.len()];
     for g in &d.gauben {

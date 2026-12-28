@@ -34,7 +34,7 @@ impl File {
             }
         }
     }
-    fn dacheinbau(&mut self, m: &Meta, s: &Stand, v: &Body, dach: Id, level: Location, contained: &mut Vec<Id>) {
+    pub(super) fn dacheinbau(&mut self, m: &Meta, s: &Stand, v: &Body, dach: Id, level: Location, contained: &mut Vec<Id>) {
         let Some(loch) = oeffnungskoerper(s) else { return };
         let e = &s.einbau;
         let shape = self.triangulated(&loch.dreiecke(0.), Farbe::Oeffnung.zahl());
