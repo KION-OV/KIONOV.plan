@@ -965,6 +965,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
     }
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [v.x(x), v.y(z)]); // BRA-01
+    crate::achsen::ansicht::schnitt_zeichnen(&mut b, book, [p.a, p.b], |s| v.x(s), v.y(upper), v.y(bottom)); // BIM-33
     leitungen::draw(&mut b,book,p,&v,[lo,hi],targets);
     let marks = b.marks.len();
     let hits = references(&mut b, refs, selected, &v);
@@ -1961,6 +1962,7 @@ fn stack(
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
     }
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [view.x(x), view.y(z)]); // BRA-01
+    crate::achsen::ansicht::schnitt_zeichnen(&mut b, book, [p.a, p.b], |s| view.x(s), ordinate(peak), ordinate(lower)); // BIM-33
     leitungen::draw(&mut b, book, p, &view, [lo, hi], model);
     if compact { return (b, hits); }
     if first > upper + 0.001 {

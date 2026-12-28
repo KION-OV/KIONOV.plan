@@ -66,7 +66,7 @@ cargo test --release --locked --offline ifc_schema
 | `bericht_stimmt_mit_den_tabellen_ueberein` | Tabellen in dieser Datei gleichen dem Code |
 | `begleitbericht_nennt_beide_schemata` | Auslassungen je Schema im gespeicherten Bericht |
 
-Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft.
+Ohne Build wurde bisher nur Folgendes mit IfcOpenShell 0.8.5 abgeglichen: Alle 144 Klassen der Tabelle sind in den Schemata IFC4 und IFC4X3_ADD2 so vorhanden wie angegeben. Die Attributfolge von `IfcMapConversionScaled`, `IfcRigidOperation` und `IfcCartesianPointList3D` stimmt. Das ist keine Prüfung einer exportierten Datei. `IfcTransportElement` kam mit BIM-16 als 145. Klasse hinzu und ist nur gegen das Schemaregister der Tests geprüft. Dasselbe gilt für `IfcGridAxis` und `IfcGeometricCurveSet` aus BIM-33.
 
 ## Offener Schritt: Gegenprüfung mit einem dritten Werkzeug
 
@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 49 | 29 | 53 | 15 |
-| IFC4 | Lesen | 60 | 41 | 30 | 15 |
-| IFC4.3 | Schreiben | 50 | 29 | 64 | 3 |
-| IFC4.3 | Lesen | 62 | 49 | 32 | 3 |
+| IFC4 | Schreiben | 52 | 29 | 52 | 15 |
+| IFC4 | Lesen | 60 | 41 | 32 | 15 |
+| IFC4.3 | Schreiben | 53 | 29 | 63 | 3 |
+| IFC4.3 | Lesen | 62 | 49 | 34 | 3 |
 
 <!-- Ende Summen -->
 
@@ -168,6 +168,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |
 | Gelände und Grundstück | nicht | nicht | IfcSite bleibt ohne Form |
 | Projektgliederung | nicht | nicht | Eigene Gliederung und Zuordnungen fehlen |
+| Bindungen an Achsen | nicht | nicht | Achsen und Bauteile werden geschrieben, ihre Verknüpfung nicht |
 | Profilskizzen ohne Körper | nicht | nicht | Nur fertige Profilkörper werden geschrieben |
 | Technikstrecken im früheren Format | nicht | nicht | Nur das Leitungsnetz wird geschrieben |
 | Linien, Kreise und Maße | nicht | nicht | Zeichnungsinhalte stehen in den Plänen |
@@ -341,7 +342,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCAXIS2PLACEMENT2D | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCCARTESIANPOINT | vollständig | vollständig | vollständig | vollständig | Koordinaten in Metern |
 | IFCDIRECTION | vollständig | vollständig | vollständig | vollständig | Richtungen |
-| IFCPOLYLINE | vollständig | vollständig | vollständig | vollständig | Umrisse und Wandachse |
+| IFCPOLYLINE | vollständig | vollständig | vollständig | vollständig | Umrisse, Wandachse und Achslinien |
+| IFCGEOMETRICCURVESET | vollständig | nicht | vollständig | nicht | Achslinien des Achsrasters |
 | IFCPRODUCTDEFINITIONSHAPE | vollständig | vollständig | vollständig | vollständig | Darstellungen eines Bauteils |
 | IFCSHAPEREPRESENTATION | vollständig | teilweise | vollständig | teilweise | Body wird ausgewertet, Axis und weitere Darstellungen nicht |
 | IFCEXTRUDEDAREASOLID | vollständig | vollständig | vollständig | vollständig | Gerade Körper |
@@ -372,7 +374,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCCOLOURRGB | vollständig | nicht | vollständig | nicht | Die Referenzansicht färbt nach Bauteilklasse, nicht nach der Datei |
 | IFCPRESENTATIONLAYERASSIGNMENT | nicht | nicht | nicht | nicht | Layer werden nicht ausgetauscht |
 | IFCANNOTATION | nicht | teilweise | nicht | teilweise | Nur gelistet; Texte und Maße gehören zu den Plänen |
-| IFCGRID | nicht | teilweise | nicht | teilweise | Nur gelistet |
+| IFCGRID | vollständig | teilweise | vollständig | teilweise | Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gelistet |
+| IFCGRIDAXIS | vollständig | nicht | vollständig | nicht | Eine Achse mit Bezeichnung |
 | IFCOWNERHISTORY | nicht | nicht | nicht | nicht | Autor und Datum stehen im Dateikopf und im Satz KIONOV |
 
 <!-- Ende Klassen -->

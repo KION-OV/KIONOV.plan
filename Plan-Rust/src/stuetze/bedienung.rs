@@ -325,6 +325,11 @@ impl Plan {
                 self.stuetze.start = Some(s.fuss);
             }
         }
+        // BIM-33
+        self.kontext_achsen(ui, match teil {
+            Teil::Stuetze(id) => crate::achsen::Glied::Stuetze(id),
+            Teil::Traeger(id) => crate::achsen::Glied::Traeger(id),
+        });
         ui.separator();
         if punkt(ui, if art == Art::Stuetze { "Stütze löschen" } else { "Träger löschen" }, "Entf") {
             auftrag = Some(Auftrag::Entfernen { teil });

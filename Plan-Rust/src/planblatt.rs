@@ -230,7 +230,7 @@ impl View {
     }
 }
 
-fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64, building: Option<Pos2>) {
+pub(crate) fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64, building: Option<Pos2>) {
     let len = a.distance(b);
     if len < 0.0001 {
         return;
@@ -1031,6 +1031,7 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     }
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
+    crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     room_tags(&mut d, m, &v, &rooms, &stamps, blocked);
@@ -1083,6 +1084,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
+    crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let extent = d.bounds();
     if !extent.is_finite() || extent.width() > window.width() || extent.height() > window.height() {
         return Err(format!(

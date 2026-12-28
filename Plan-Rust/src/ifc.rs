@@ -11,6 +11,7 @@ use crate::{
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
+mod achsen; // BIM-33
 mod giebel; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
@@ -172,6 +173,7 @@ struct File {
     identity: crate::identitaet::Registry,
     colors: BTreeMap<u32, Id>,
     axis_view: Id,
+    model: Id, // BIM-33
     wall_groups: BTreeMap<u32, (String, Id, Vec<Id>)>,
     window_groups: BTreeMap<String, (String, Vec<Id>)>,
     materials: BTreeMap<String, Id>,
@@ -422,6 +424,7 @@ impl File {
                 format!("IFCMAPCONVERSIONSCALED({base},{k},{k},1.)")
             });
         }
+        self.model = model; // BIM-33
         self.body=self.entity(format!("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,#{model},$,.MODEL_VIEW.,$)"));
         self.axis_view=self.entity(format!("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Axis','Model',*,*,*,*,#{model},$,.GRAPH_VIEW.,$)"));
         let project = self.root(
@@ -1839,6 +1842,7 @@ pub fn write_schema(
         let d = book.house.as_ref().map_or(doc, |h| h.doc(doc, i));
         storeys.push(file.storey(d, book, meta, building, i, &network, &profiles));
     }
+    file.achsraster(book, building); // BIM-33
     file.wall_types();
     file.net_systems();
     file.group("building", building.obj, &storeys);

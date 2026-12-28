@@ -18,6 +18,7 @@ mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
 mod erdbaubild; // LAND-06, LAND-07
 pub(crate) mod erschliessungsbild; // BIM-16
+pub(crate) mod achsenbild; // BIM-33
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -129,8 +130,10 @@ const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
 const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
 /// LAND-03, LAND-04: Erstes Bild zu Flurstücken und Auflagen.
 const GRUNDSTUECKBILD: usize = MEHRFAMILIENBILD + mehrfamilienbild::NAMEN.len();
-/// LAND-06, LAND-07: Erstes Bild zu Baugrund und Baugrube. Danach folgt nur noch „Erststart“.
+/// LAND-06, LAND-07: Erstes Bild zu Baugrund und Baugrube.
 const ERDBAUBILD: usize = GRUNDSTUECKBILD + grundstueckbild::NAMEN.len();
+/// BIM-33: Erstes Bild zum Achsraster.
+const ACHSENBILD: usize = ERDBAUBILD + erdbaubild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -396,6 +399,7 @@ impl Plan {
         names.extend(mehrfamilienbild::NAMEN); // BIM-30
         names.extend(grundstueckbild::NAMEN); // LAND-03, LAND-04
         names.extend(erdbaubild::NAMEN); // LAND-06, LAND-07
+        names.extend(achsenbild::NAMEN); // BIM-33
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -466,6 +470,7 @@ impl Plan {
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
                         | "Erschliessung-3D"
+                        | "Achsraster-3D" // BIM-33
                         | "Solar-Flachdach-3D"
                         | "Dacheinbau-Satteldach-3D"
                         | "Dacheinbau-Flachdach-3D"
@@ -558,6 +563,7 @@ impl Plan {
                             || *n == MEHRFAMILIENBILD // BIM-30
                             || *n == GRUNDSTUECKBILD // LAND-03, LAND-04
                             || *n == ERDBAUBILD // LAND-06, LAND-07
+                            || *n == ACHSENBILD // BIM-33
                     })
                 {
                     r.index = first;
@@ -670,6 +676,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ACHSENBILD => achsenbild::screen(self, n - ACHSENBILD), // BIM-33
                 n if n >= ERDBAUBILD => erdbaubild::screen(self, n - ERDBAUBILD), // LAND-06, LAND-07
                 n if n >= GRUNDSTUECKBILD => grundstueckbild::screen(self, n - GRUNDSTUECKBILD), // LAND-03, LAND-04
                 n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30

@@ -77,7 +77,7 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     Ok((d, k))
 }
 
-fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String> {
+fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result<Drawing, String> {
     let mut d = Drawing::default();
     let ax = |p: Pt| match dir {
         0 => (p.x, p.y),
@@ -213,6 +213,7 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
         return Err("Keine projizierbare Fassade.".into());
     }
     let r = d.bounds();
+    crate::achsen::ansicht::ansicht_zeichnen(&mut d, b, ax, bis_aussen, numbers == 2); // BIM-33
     d.line(
         r.left_bottom() - vec2(4., 0.),
         r.right_bottom() + vec2(4., 0.),
@@ -238,7 +239,7 @@ fn source(
     let mut links = Vec::new();
     let mut d = match v.source {
         Source::Plan(ix) => crate::planblatt::grundriss(doc, b, &m, ix)?,
-        Source::Elevation(dir) => elevation(doc, b, dir, v.scale)?,
+        Source::Elevation(dir) => elevation(doc, b, dir, v.scale, numbers)?,
         Source::Section(ix) => {
             let axis = b
                 .section
