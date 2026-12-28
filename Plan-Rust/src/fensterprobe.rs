@@ -8,6 +8,9 @@ mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
 mod referenzbild; // BIM-20
+mod umbaubild; // BIM-31
+mod hotelbild; // BIM-28
+mod buerobild; // BIM-29
 mod mehrfamilienbild; // BIM-30
 mod fachbild;
 mod technikbild;
@@ -114,8 +117,14 @@ const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len(
 const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
 /// BIM-20: Erstes Bild des Referenzwohnhauses.
 const REFERENZBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
+/// BIM-31: Erstes Bild des Referenzumbaus.
+const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
+/// BIM-28: Erstes Bild des Referenzhotels.
+const HOTELBILD: usize = UMBAUBILD + umbaubild::NAMEN.len();
+/// BIM-29: Erstes Bild des Referenzbüros.
+const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
 /// BIM-30: Erstes Bild des Referenzmehrfamilienhauses. Danach folgt nur noch „Erststart“.
-const MEHRFAMILIENBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
+const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -375,6 +384,9 @@ impl Plan {
         names.extend(flachdachbild::NAMEN); // BIM-25
         names.extend(erschliessungsbild::NAMEN); // BIM-16
         names.extend(referenzbild::NAMEN); // BIM-20
+        names.extend(umbaubild::NAMEN); // BIM-31
+        names.extend(hotelbild::NAMEN); // BIM-28
+        names.extend(buerobild::NAMEN); // BIM-29
         names.extend(mehrfamilienbild::NAMEN); // BIM-30
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
@@ -451,6 +463,15 @@ impl Plan {
                         | "Dacheinbau-Flachdach-3D"
                         | "Dachsicherheit-3D"
                         | "Flachdachgefaelle-3D"
+                        | "Referenz-3D" // BIM-20
+                        | "Referenz-3D-Anbau"
+                        | "Umbau-R1-3D"
+                        | "Umbau-R3-3D"
+                        | "Umbau-R4-3D"
+                        | "Hotel-3D" // BIM-28
+                        | "Hotel-3D-Dach"
+                        | "Buero-Eingang-3D"
+                        | "Buero-Dach-3D"
                         | "MFH-3D-Suedseite" // BIM-30
                         | "MFH-3D-Nordseite"
                 ) || self.view.renderer.settled())
@@ -523,6 +544,9 @@ impl Plan {
                             || *n == FLACHDACHBILD // BIM-25
                             || *n == ERSCHLIESSUNGSBILD // BIM-16
                             || *n == REFERENZBILD // BIM-20
+                            || *n == UMBAUBILD // BIM-31
+                            || *n == HOTELBILD // BIM-28
+                            || *n == BUEROBILD // BIM-29
                             || *n == MEHRFAMILIENBILD // BIM-30
                     })
                 {
@@ -637,6 +661,9 @@ impl Plan {
                     self.konto.erststart_ansicht();
                 }
                 n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
+                n if n >= BUEROBILD => buerobild::screen(self, n - BUEROBILD), // BIM-29
+                n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28
+                n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
                 n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
                 n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25

@@ -1,0 +1,78 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+A1;Laenge Nordachse;36;m;0.0005;36
+A2;Laenge Westachse;14;m;0.0005;14
+A3;Aussenmass in x;36.4;m;0.0005;36 + 2 * 0.20
+A4;Aussenmass in y;14.4;m;0.0005;14 + 2 * 0.20
+A5;Achslaenge Aussenwaende;100;m;0.0005;2 * (36 + 14)
+A6;Achslaenge tragende Innenwaende EG;142;m;0.0005;36 + 36 + 8 * 6 + 2 + 2 + 3 * 6
+A7;Achslaenge leichte Innenwaende EG;16;m;0.0005;6 + 4 + 6
+A8;Achslaenge tragende Innenwaende je OG;170;m;0.0005;36 + 36 + 9 * 6 + 2 + 7 * 6
+A9;Achslaenge leichte Innenwaende je OG;60.8;m;0.0005;12 * (2.0 + 2.2) + 2 * (2.6 + 2.6)
+N1;Anzahl Raeume EG;19;Stk;0;12 + 2 + 5
+N2;Anzahl Raeume 1. OG;34;Stk;0;2 + 3 + 12 + 1 + 16
+N3;Anzahl Raeume 2. OG;34;Stk;0;2 + 3 + 12 + 1 + 16
+N4;Anzahl Raeume 3. OG;34;Stk;0;2 + 3 + 12 + 1 + 16
+R1;EG Treppenhaus West;15.39;m2;0.0005;2.70 * 5.70
+R2;EG WC Damen;10.488;m2;0.0005;1.84 * 5.70
+R3;EG WC barrierefrei;10.792;m2;0.0005;3.80 * 2.84
+R4;EG Putzmittel;10.412;m2;0.0005;3.80 * 2.74
+R5;EG Technikzentrale;21.66;m2;0.0005;3.80 * 5.70
+R6;EG Aufzug;3.6;m2;0.0005;1.80 * 2.00
+R7;EG Installationsraum;6.3;m2;0.0005;1.80 * 3.50
+R8;EG Kueche;44.46;m2;0.0005;7.80 * 5.70
+R9;EG Flur West;37.26;m2;0.0005;20.70 * 1.80
+R10;EG Flur Ost;26.46;m2;0.0005;14.70 * 1.80
+R11;EG Umkleide;15.618;m2;0.0005;2.74 * 5.70
+R12;EG Personalraum;16.188;m2;0.0005;2.84 * 5.70
+R13;EG Rezeption;21.66;m2;0.0005;3.80 * 5.70
+R14;EG Foyer;44.46;m2;0.0005;7.80 * 5.70
+R15;EG Restaurant;100.89;m2;0.0005;17.70 * 5.70
+R16;EG Summe der Raeume;454.836;m2;0.002;35.60 * 13.60 - 29.324
+R17;1. OG Flur;64.08;m2;0.0005;35.60 * 1.80
+R18;1. OG Zimmer 101 ohne Bad;17.4264;m2;0.0005;3.80 * 5.70 - 1.96 * 2.16
+R19;1. OG Bad 101;3.7536;m2;0.0005;1.84 * 2.04
+R20;1. OG Zimmer 113 ohne Bad;17.4264;m2;0.0005;3.80 * 5.70 - 1.96 * 2.16
+R21;1. OG barrierefreies Zimmer 114 ohne Bad;25.9364;m2;0.0005;5.70 * 5.70 - 2.56 * 2.56
+R22;1. OG barrierefreies Bad 114;5.9536;m2;0.0005;2.44 * 2.44
+R23;1. OG Lager;21.66;m2;0.0005;3.80 * 5.70
+R24;2. OG Summe der Raeume;444.36;m2;0.002;35.60 * 13.60 - 39.80
+R25;3. OG Summe der Raeume;444.36;m2;0.002;35.60 * 13.60 - 39.80
+H1;Oberkante Fussboden EG;0;m;0.0005;0
+H2;Oberkante Fussboden 1. OG;3.5;m;0.0005;3.17 + 0.33
+H3;Oberkante Fussboden 2. OG;6.6;m;0.0005;3.50 + 2.77 + 0.33
+H4;Oberkante Fussboden 3. OG;9.7;m;0.0005;6.60 + 2.77 + 0.33
+H5;Oberkante Dachplatte;12.67;m;0.0005;9.70 + 2.77 + 0.20
+H6;Unterkante Bodenplatte EG;-0.33;m;0.0005;0 - 0.33
+T1;Treppen EG Steigung;0.175;m;0.0005;3.50 / 20
+T2;Treppen OG Steigung;0.155;m;0.0005;3.10 / 20
+T3;Treppen Auftritt;0.29;m;0.0005;2.61 / 9
+T4;Oeffnung je Treppe;10.2432;m2;0.0005;(2 * 1.25 + 0.10 + 2 * 0.02) * (2.61 + 1.25 + 0.02)
+T5;Anzahl Treppen;6;Stk;0;2 * 3
+S1;Schachtoeffnung Aufzug;3.6;m2;0.0005;1.80 * 2.00
+S2;Schachtoeffnung Installation;0.48;m2;0.0005;0.80 * 0.60
+O1;Anzahl Oeffnungen EG;45;Stk;0;21 + 24
+O2;Anzahl Oeffnungen 1. OG;52;Stk;0;19 + 19 + 14
+O3;Anzahl Oeffnungen 2. OG;52;Stk;0;19 + 19 + 14
+O4;Anzahl Oeffnungen 3. OG;53;Stk;0;19 + 19 + 14 + 1
+O5;Oeffnungsflaeche Aussenwaende EG;55.79085;m2;0.001;8 * 1.39885 + 5 * 2.09135 + 3 * 2.5651 + 3.7576 + 4 * 5.6726
+O6;Oeffnungsflaeche Aussenwaende je OG;39.73565;m2;0.001;13 * 2.09135 + 2 * 3.47635 + 4 * 1.39885
+O7;Oeffnungsflaeche tragende Innenwaende EG;53.03945;m2;0.001;17 * 1.77885 + 5 * 3.7576 + 2.121 + 1.89
+O8;Oeffnungsflaeche tragende Innenwaende 1. OG;34.25145;m2;0.001;17 * 1.77885 + 2.121 + 1.89
+O9;Oeffnungsflaeche leichte Innenwaende 1. OG;25.24605;m2;0.001;13 * 1.77885 + 2.121
+D1;Dachflaeche innerhalb der Attika;484.16;m2;0.005;35.60 * 13.60
+D2;Gefaelledaemmung;66.672273;m3;0.005;484.16 * 0.06 + 0.02 * 16 * (4.45 ** 3 / 6 + 6.80 ** 2 * 4.45 / 2)
+D3;Groesste Dicke der Gefaelledaemmung;0.196;m;0.0005;0.06 + 0.02 * 6.80
+D4;Kleinste Dicke der Gefaelledaemmung;0.06;m;0.0005;0.06
+D5;Begruente Flaeche;160;m2;0.005;2 * 16 * 5
+D6;Laenge Seilsystem;32;m;0.0005;34 - 2
+M1;Aussenwaende EG;104.48366;m3;0.001;(100 * 3.17 - 55.79085) * 0.40
+M2;Aussenwaende je OG;94.90574;m3;0.001;(100 * 2.77 - 39.73565) * 0.40
+M3;Tragende Innenwaende EG;79.42011;m3;0.001;(142 * 3.17 - 53.03945) * 0.20
+M4;Leichte Innenwaende EG;6.0864;m3;0.001;16 * 3.17 * 0.12
+M5;Tragende Innenwaende 1. OG;87.32971;m3;0.001;(170 * 2.77 - 34.25145) * 0.20
+M6;Leichte Innenwaende 1. OG;17.180394;m3;0.001;(60.8 * 2.77 - 25.24605) * 0.12
+M7;Tragende Innenwaende 3. OG;86.97394;m3;0.001;(170 * 2.77 - 34.25145 - 1.77885) * 0.20
+M8;Geschossplatte brutto;504;m2;0.001;36 * 14
+M9;Geschossplatte je OG ohne Treppen und Schaechte;479.4336;m2;0.001;504 - 2 * 10.2432 - 3.60 - 0.48
+M10;Streifenfundamente Aussenwaende;32.5;m3;0.001;(2 * 36.65 + 2 * 13.35) * 0.65 * 0.50
+M11;Streifenfundamente Flurwaende;22.9775;m3;0.001;2 * (36 - 2 * 0.325) * 0.65 * 0.50

@@ -1137,9 +1137,29 @@ const ACTIONS: &[Cmd<'static>] = &[
         "cube",
         "Beispiel mit Prüfblatt · Neubau, Bestand, Rückbau und Umbau ab dem leeren Blatt"
     ),
-    // BIM-30 · vorläufige Nummer, vorgesehen ist die 4.
     cmd!(
         Action::Reference(1),
+        "Referenzumbau",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Umnutzung, Rückbau, Anbau und Dachausbau in vier Bauzuständen"
+    ),
+    cmd!(
+        Action::Reference(2),
+        "Referenzhotel",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Hotel mit Restaurant, 42 Zimmern, zwei Treppenhäusern und Aufzug"
+    ),
+    cmd!(
+        Action::Reference(3),
+        "Referenzbüro",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Bürogebäude mit Kern, zwei Treppenhäusern und Technik auf dem Dach"
+    ),
+    cmd!(
+        Action::Reference(4),
         "Referenzmehrfamilienhaus",
         "",
         "cube",
@@ -1857,7 +1877,7 @@ impl Plan {
         // In niedrigen Fenstern stehen die Projekte zweispaltig. Alle Einstiege
         // bleiben so ohne Scrollen sichtbar.
         let raum = crate::bereich::feld(c).size();
-        let flach = !state.commands && raum.y < 700.;
+        let flach = !state.commands && raum.y < 900.;
         let auswahl = state.referenzen.filter(|_| !state.commands); // BIM-27
         let mut zurueck = false;
         let w = if auswahl.is_some() {

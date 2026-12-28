@@ -41,7 +41,7 @@ pub(crate) struct Gebaeude {
 /// Vorgesehen sind 0 Wohnhaus, 1 Umbau, 2 Hotel, 3 Büro, 4 Mehrfamilienhaus.
 /// Jedes braucht außerdem einen Eintrag `Action::Reference(Nummer)` in der
 /// Befehlsliste.
-pub(crate) const LISTE: &[Gebaeude] = &[crate::referenzwohnhaus::GEBAEUDE, crate::referenzmehrfamilienhaus::GEBAEUDE];
+pub(crate) const LISTE: &[Gebaeude] = &[crate::referenzwohnhaus::GEBAEUDE, crate::referenzumbau::GEBAEUDE, crate::referenzhotel::GEBAEUDE, crate::referenzbuero::GEBAEUDE, crate::referenzmehrfamilienhaus::GEBAEUDE];
 
 /// Führt Bauabschnitte aus. Bei einem Fehler nennt die Meldung den Abschnitt.
 pub(crate) fn ausfuehren(p: &mut Plan, abschnitte: &[Abschnitt]) -> R<()> {
