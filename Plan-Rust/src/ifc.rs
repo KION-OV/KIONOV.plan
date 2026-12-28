@@ -13,6 +13,7 @@ use std::fmt::Write;
 
 mod giebel; // BIM-13
 mod glaswand; // BIM-39
+mod ausbau; // BIM-41
 mod gruendach;
 mod erschliessung; // BIM-16
 mod profilkoerper;
@@ -940,6 +941,7 @@ impl File {
         level: Location,
         roof: bool,
         founding: bool,
+        raeume: &crate::ausbau::geometrie::Flaeche, // BIM-41: raumbezogene Fußböden
         contained: &mut Vec<Id>,
     ) {
         let f = &h.levels[i];
@@ -1031,7 +1033,12 @@ impl File {
         }
         if p.finish > 0. {
             let at = self.place(level.place, 0., 0., -p.finish, None);
-            let body = self.prism(profile, p.finish, 0xe5d6be);
+            let (body, raumweise) = if raeume.is_empty() {
+                (Some(self.prism(profile, p.finish, 0xe5d6be)), 0.)
+            } else {
+                self.restboden(&p.outline, &loecher, raeume, p.finish, 0xe5d6be)
+            };
+            let Some(body) = body else { return };
             let tag = format!("FLOOR-{i}");
             let key = format!("floor/{i}");
             let id = self.root(
@@ -1057,7 +1064,7 @@ impl File {
                     ("Finish", length(p.top)),
                     ("Screed", length(p.screed)),
                     ("ImpactInsulation", length(p.finish - p.top - p.screed)),
-                    ("NetArea", area(net)),
+                    ("NetArea", area(net - raumweise)),
                 ],
             );
             contained.push(id);
@@ -1520,10 +1527,11 @@ impl File {
                 book.volumes
                     .footings
                     .is_base(&crate::baukoerper::gruendung::Base::floor(book, i)),
+                &ausbau::raumboeden(d, book, i),
                 &mut contained,
             );
             if i + 1 == h.levels.len() {
-                self.deck(m, book, h, i, level, true, false, &mut contained);
+                self.deck(m, book, h, i, level, true, false, &vec![], &mut contained);
             }
             self.stair(m, h, i, level, &mut contained);
         }
@@ -1658,6 +1666,7 @@ impl File {
             self.giebelfenster(Location { obj: id, place: pos }, m, &k, &mut contained);
         }
         self.gruendach(level, book, i, &mut contained); // BIM-23
+        self.innenausbau(level, d, book, i, z, &mut contained); // BIM-41
         for t in &book.volumes.turns {
             let lower = t
                 .base

@@ -1,7 +1,7 @@
 //! Gemeinsame Fachoperation für den Innenausbau. Dialog und Agent senden
 //! denselben Auftrag. Er wird mit den Wänden der Ebene vollständig geprüft,
 //! bevor der Projektstand wechselt, und landet als ein Schritt im Verlauf.
-use super::{geometrie, typ, Ausbau, Innenausbau, Ort, R};
+use super::{geometrie, typ, Art, Ausbau, Innenausbau, Ort, Revision, R};
 use crate::detail::Book;
 use crate::kern::Doc;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,13 @@ pub enum Auftrag {
     Ort { ausbau: u32, ort: Ort },
     /// Wandbekleidung nur an diesen Wänden. Leer: alle Raumwände.
     Waende { ausbau: u32, waende: Vec<u32> },
+    /// BIM-41: Aufbauhöhe, Unterkante der Decke, Höhe der Bekleidung oder der
+    /// Sockelleiste, siehe [`Ausbau::hoehe`]. `null`: Dicke des Typs, volle Wandhöhe.
+    Hoehe { ausbau: u32, hoehe: Option<f64> },
+    /// BIM-41: Feldraster von Decke oder Doppelboden, `null` ohne Raster.
+    Feld { ausbau: u32, feld: Option<[f64; 2]> },
+    /// BIM-41: Alle Revisionsöffnungen des Bauteils.
+    Revision { ausbau: u32, oeffnungen: Vec<Revision> },
     Entfernen { ausbau: u32 },
 }
 
@@ -51,6 +58,9 @@ impl Auftrag {
                     typ: t.clone(),
                     ort: ort.clone(),
                     waende: waende.clone(),
+                    hoehe: super::vorgabe(&t.id).0,
+                    feld: super::vorgabe(&t.id).1,
+                    revision: vec![],
                 };
                 let text = format!("{} angelegt · {}", a.name(), t.titel());
                 (Some(a), text)
@@ -62,6 +72,14 @@ impl Auftrag {
                     return Err(format!("{} ist kein {}.", t.id, a.art().label()));
                 }
                 a.typ = t.clone();
+                // BIM-41: Eingestellte Höhe und Felder bleiben, wenn der neue Typ sie kennt.
+                let (hoehe, feld) = super::vorgabe(&t.id);
+                let hohl = !a.art().an_wand() && t.einstellbar();
+                a.hoehe = if hohl || hoehe.is_some() { a.hoehe.or(hoehe) } else { None };
+                a.feld = feld.and_then(|f| a.feld.or(Some(f)));
+                if !hohl {
+                    a.revision.clear();
+                }
                 let text = format!("{} · Typ {}", a.name(), t.titel());
                 (Some(a), text)
             }
@@ -91,6 +109,35 @@ impl Auftrag {
                 };
                 (Some(a), text)
             }
+            Self::Hoehe { ausbau, hoehe } => {
+                let mut a = nehmen(&mut neu, *ausbau)?;
+                a.hoehe = if a.art() == Art::Sockel { hoehe.or(super::vorgabe(&a.typ.id).0) } else { *hoehe };
+                let was = match a.art() {
+                    Art::Boden => "Aufbauhöhe",
+                    Art::Decke => "Unterkante",
+                    Art::Wand | Art::Sockel => "Höhe",
+                };
+                let text = match a.hoehe {
+                    Some(h) => format!("{} · {was} {} m", a.name(), super::ansicht::komma(h, 3)),
+                    None => format!("{} · {was} wie im Typ", a.name()),
+                };
+                (Some(a), text)
+            }
+            Self::Feld { ausbau, feld } => {
+                let mut a = nehmen(&mut neu, *ausbau)?;
+                a.feld = *feld;
+                let text = match feld {
+                    Some([b, l]) => format!("{} · Felder {:.0} × {:.0} mm", a.name(), b * 1000., l * 1000.),
+                    None => format!("{} · ohne Felder", a.name()),
+                };
+                (Some(a), text)
+            }
+            Self::Revision { ausbau, oeffnungen } => {
+                let mut a = nehmen(&mut neu, *ausbau)?;
+                a.revision = oeffnungen.clone();
+                let text = format!("{} · Revisionsöffnungen: {}", a.name(), a.revision.len());
+                (Some(a), text)
+            }
             Self::Entfernen { ausbau } => {
                 let a = nehmen(&mut neu, *ausbau)?;
                 (None, format!("{} entfernt", a.name()))
@@ -103,6 +150,11 @@ impl Auftrag {
             let mut probe = book.clone();
             probe.ausbau = neu.clone();
             geometrie::pruefe_ebene(doc, &probe, ebene, &[id]).map_err(|e| format!("{e} Keine Änderung."))?;
+            // BIM-41: Beim Setzen muss jede Öffnung passen. Nach einem späteren
+            // Umbau bleibt sie erhalten und wird nur gemeldet.
+            if matches!(self, Self::Revision { .. } | Self::Feld { .. }) {
+                geometrie::pruefe_revision(doc, &probe, ebene, id).map_err(|e| format!("{e} Keine Änderung."))?;
+            }
         }
         Ok((neu, text))
     }

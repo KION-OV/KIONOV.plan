@@ -47,7 +47,10 @@ pub(super) fn draw(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book: &Boo
     }
     let lagen = crate::ausbau::ansicht::ebene(doc, book, ix);
     let ok: Vec<_> = lagen.iter().filter_map(|(_, r)| r.as_ref().ok()).collect();
-    for l in ok.iter().filter(|l| l.art != Art::Decke) {
+    // BIM-41: Sockel und Bekleidung mit eigener Höhe stehen auf dem fertigen
+    // Fußboden und lassen seine Schichten stehen.
+    let am_rohbau = |l: &geometrie::Lage| l.teile.first().is_some_and(|t| t.unten < l.hoehen.rohdecke + 1e-6);
+    for l in ok.iter().filter(|l| l.art != Art::Decke && am_rohbau(l)) {
         let h = l.hoehen;
         let (oben, unten) = (v.y(0.), v.y(h.rohdecke - h.ffb));
         for (s0, s1) in geometrie::strecken(&l.umriss, a, e) {
@@ -72,6 +75,23 @@ pub(super) fn draw(b: &mut Bild, z: &mut Zellen, v: &Page, doc: &Doc, book: &Boo
             let Some(art) = zellart(lb.stoff) else { continue };
             for k in &lb.koerper {
                 zelle(b, k, art);
+            }
+        }
+        // BIM-41: Fugen des Rasters in der Deckschicht.
+        if let (Some(f), Some(t)) = (&l.felder, l.teile.iter().rev().find(|t| !t.stoff.hohl())) {
+            let len = a.dist(e).max(1e-9);
+            let u = (e - a) * (1. / len);
+            let quer = |p: Pt| (p.x - a.x) * u.y - (p.y - a.y) * u.x;
+            for (p, q) in &f.fugen {
+                let (dp, dq) = (quer(*p), quer(*q));
+                if dp * dq >= 0. {
+                    continue;
+                }
+                let s = *p + (*q - *p) * (dp / (dp - dq));
+                let x = (s.x - a.x) * u.x + (s.y - a.y) * u.y;
+                if (0.0..=len).contains(&x) {
+                    b.line([v.x(x), v.y(t.oben - h.ffb)], [v.x(x), v.y(t.unten - h.ffb)], 0.6, INK);
+                }
             }
         }
     }

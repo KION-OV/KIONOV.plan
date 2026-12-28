@@ -256,8 +256,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
-    Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,
-        hinweis: "Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen" },
+    Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,
+        hinweis: "Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen" },
     Inhalt { titel: "Podeste, Dachausbau und Dachschichten", stand: [N, N], zaehlen: ausbauteile,
         hinweis: "Die Dachflächen selbst werden geschrieben" },
     Inhalt { titel: "Gründach", stand: [T, T], zaehlen: gruendaecher,
