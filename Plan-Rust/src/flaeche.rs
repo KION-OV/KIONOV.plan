@@ -712,7 +712,10 @@ impl Plan {
                     self.grid,
                     Some(i.id),
                 );
-                (q, *label) = self.achsen_fang(near + delta, (q, *label), 8. / self.scale as f64); // BIM-33
+                // BIM-33: verschobene Bauteile fangen auch an Achsen.
+                if !self.achsen.verborgen {
+                    (q, *label) = crate::achsen::werkzeug::fang(&self.book.achsen, near + delta, (q, *label), 8. / self.scale as f64);
+                }
                 delta = q - near
             }
             if lock {

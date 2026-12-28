@@ -9,7 +9,7 @@ use crate::kern::Doc;
 use crate::papier::Bild;
 use crate::planblatt::Drawing;
 use eframe::egui::{
-    epaint::TextShape, pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
+    epaint::TextShape, pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, Vec2,
 };
 
 const TINTE: u32 = 0x24343d;

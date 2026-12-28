@@ -395,7 +395,7 @@ impl Viewport {
         ))
     }
     /// BIM-33: Bildpunkt eines Punkts im Plan mit seiner Höhe in Metern.
-    pub(crate) fn bildpunkt(&self, p: &Plan, area: Rect, q: Pt, z: f64) -> Option<eframe::egui::Pos2> {
+    pub(crate) fn bildpunkt(&self, p: &Plan, area: Rect, q: crate::kern::Pt, z: f64) -> Option<eframe::egui::Pos2> {
         let sc = self.scene.as_ref()?;
         let f = self.desired?;
         let [w, h] = f.size;
