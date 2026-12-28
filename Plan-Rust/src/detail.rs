@@ -6,6 +6,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub(crate) mod material;
+#[cfg(test)]
+mod innenwandtest;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Cut {
@@ -130,7 +132,10 @@ impl Spec {
         self.catalogue = None;
         self.interior = None;
         if inside {
-            self.assign_material(material::System::Masonry);
+            // Stahlbeton und Brettsperrholz bleiben auch innen, was sie sind.
+            if !self.material().innenwand() {
+                self.assign_material(material::System::Masonry);
+            }
             self.wood = false;
             self.outside = self.inside;
             self.insulation = 0.;
@@ -242,9 +247,15 @@ impl Spec {
     pub(crate) fn library_entry(&self) -> Option<&crate::library::Entry> {
         self.catalogue.as_deref().filter(|e| e.check().is_ok() && self.layers().iter().enumerate().all(|(i,(key,_,mm))|*key==e.materials[i].role && *mm==e.wall.mm[i]))
     }
+    /// Innenwand: auf beiden Seiten gleich verputzt und ohne Dämmung. Der Kern
+    /// steht in `material()` und ist Mauerwerk, Stahlbeton oder Brettsperrholz.
     pub(crate) fn partition(&self) -> bool {
         self.insulation == 0. && self.inside == self.outside && self.catalogue.is_none()
-            && !self.concrete && !self.wood && self.system.is_none()
+            && !self.wood && self.material().innenwand()
+    }
+    /// Innenwand mit einem Kern aus Mauerwerk.
+    pub(crate) fn gemauerte_innenwand(&self) -> bool {
+        self.partition() && self.material() == material::System::Masonry
     }
     pub(crate) fn lintel_for(&self, door: u32) -> Option<[u16;2]> {
         self.lintels.as_ref().and_then(|m| m.get(&door)).copied().unwrap_or(self.lintel_mm)
@@ -269,7 +280,7 @@ impl Spec {
         if let Some(e)=&self.catalogue { e.check()?; }
         if let Some(m)=&self.interior {
             if !self.partition(){return Err("Innenwandmaterialien nur für beidseitig verputzte Innenwände verwenden.".into())}
-            m.validate()?;
+            m.validate(self.material().code())?;
         }
         if self.system.is_some()
             && (self.concrete
