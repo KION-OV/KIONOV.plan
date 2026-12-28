@@ -38,4 +38,19 @@ Gaube;BRI DG;645,3136;m³
 Gaube;C oben ab 2 m ohne Treppenöffnung;32,8320;m²
 Gaube;WoFlV C;79,6600;m²
 Teilgeschoss;WoFlV A;34,0360;m²
+Satteldachgaube;BRI DG;644,9425;m³
+Satteldachgaube;C oben ab 2 m ohne Treppenöffnung;33,2320;m²
+Satteldachgaube;WoFlV C;79,8600;m²
+Flaches Haus EG;BGF;85,4900;m²
+Flaches Haus EG;NRF;74,6900;m²
+Rücksprung OG;BGF;78,7175;m²
+Rücksprung OG;NRF;69,4175;m²
+Rücksprung OG;Terrasse;6,7725;m²
+Rücksprung OG;WoFlV mit Terrasse;71,1106;m²
+Rücksprung EG;BRI;258,7049;m³
+Rücksprung OG;BRI;238,5140;m³
+Zurückgesetzt OG;BGF;54,5900;m²
+Zurückgesetzt OG;NRF;45,5900;m²
+Zurückgesetzt EG;BRI;266,6670;m³
+Zurückgesetzt OG;BRI;165,4077;m³
 Landesbeispiel;80 Wohnfläche, 20 Garage, 30 Keller, 12 Balkon;124,0000;m²
