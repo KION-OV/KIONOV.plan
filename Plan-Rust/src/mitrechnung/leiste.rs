@@ -88,6 +88,7 @@ impl Plan {
             return;
         }
         let revision = self.modellrevision();
+        self.mitrechnung.dienst.preisstand(crate::richtpreise::bestand::fassung()); // KOS-02
         self.mitrechnung.dienst.takt(revision, &self.doc, &self.book, Some(c));
         // Esc schließt die Einzelheiten. Beim Zeichnen beendet es zuerst das
         // Werkzeug, bei Eingaben, Menüs und Dialogen gilt es diesen.

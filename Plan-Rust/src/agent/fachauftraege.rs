@@ -128,6 +128,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::aussenleitungen::FACHAUFTRAG, // LAND-10
     &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11
     &crate::mitrechnung::entscheidung::fachauftrag::FACHAUFTRAG, // LIVE-04
+    &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
 ];
 
 /// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.

@@ -109,6 +109,13 @@ pub(super) struct Work {
     design_3d: bool,
     totals: Totals,
 }
+impl Work {
+    /// KOS-02 · Abtrag und Auftrag in m³. Der dritte Wert ist wahr, wenn
+    /// Gelände und Planung sich nur teilweise überdecken.
+    pub(super) fn massen(&self) -> (f64, f64, bool) {
+        (self.totals.cut, self.totals.fill, bilanz::partial(self.totals))
+    }
+}
 fn code(t: &Terrain) -> String {
     format!("{:x}", Sha256::digest(t.csv().as_bytes()))
 }

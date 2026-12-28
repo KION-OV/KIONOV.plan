@@ -82,7 +82,9 @@ pub(crate) fn xml(jahr: u16, sprache: usize, zeilen: &[Zeile]) -> String {
 </EASY:intestazione><EASY:Contenuto>"#
     );
     for z in zeilen {
-        let k = kapitel[sprache][z.stamm[1..2].parse::<usize>().unwrap() - 1];
+        // Andere Fächer prüfen auch mit Kodexen aus weiteren Kapiteln.
+        let nr = z.stamm[..2].parse::<usize>().unwrap();
+        let k = kapitel[sprache].get(nr - 1).copied().unwrap_or(["Musterarbeiten", "Lavori di prova"][sprache]);
         let cam = u8::from(z.umweltkriterien);
         let _ = write!(x, r#"<EASY:Articolo cam="{cam}" codice="TST{}_{}">"#, jahr % 100, z.stamm);
         for (i, (kurz, lang)) in [

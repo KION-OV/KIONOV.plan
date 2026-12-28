@@ -33,6 +33,8 @@ const KEINE_ZAHL: &str = "Die Rechnung lieferte keinen gültigen Zahlenwert.";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Marke {
     projekt: u64,
+    /// KOS-02: Fassung der geladenen Preiskataloge.
+    preise: u64,
     revision: [u64; 2],
 }
 
@@ -197,6 +199,7 @@ impl Platz {
 pub(crate) struct Dienst {
     plaetze: Vec<Platz>,
     projekt: u64,
+    preise: u64,
     /// Zuletzt gesehener Stand und Zeitpunkt, seit dem er unverändert ist.
     heute: Option<(Marke, Instant)>,
     kopie: Option<Arc<Modellstand>>,
@@ -217,6 +220,7 @@ impl Dienst {
         Self {
             plaetze: rechner.into_iter().map(Platz::neu).collect(),
             projekt: 0,
+            preise: 0,
             heute: None,
             kopie: None,
             parallel: kerne.saturating_sub(1).clamp(2, 4),
@@ -224,9 +228,13 @@ impl Dienst {
             kopierzeit: None,
         }
     }
+    /// KOS-02: Mit einem neu geladenen Preiskatalog gilt kein früheres Ergebnis mehr.
+    pub(super) fn preisstand(&mut self, fassung: u64) {
+        self.preise = fassung;
+    }
     /// Einmal je Bild. Kostet ohne Änderung nur einen Zahlenvergleich je Fach.
     pub(super) fn takt(&mut self, revision: [u64; 2], doc: &Doc, book: &Book, c: Option<&Context>) {
-        let marke = Marke { projekt: self.projekt, revision };
+        let marke = Marke { projekt: self.projekt, preise: self.preise, revision };
         if self.heute.is_none_or(|(m, _)| m != marke) {
             self.heute = Some((marke, Instant::now()));
             self.kopie = None;
@@ -297,7 +305,7 @@ impl Dienst {
     /// `revision` ist der Stand im Augenblick des Zeichnens. Ändert sich das
     /// Modell nach `takt` im selben Bild, gilt der Wert schon als veraltet.
     pub(crate) fn lage(&self, fach: Fach, revision: [u64; 2]) -> Lage {
-        let marke = Marke { projekt: self.projekt, revision };
+        let marke = Marke { projekt: self.projekt, preise: self.preise, revision };
         match self.platz(fach) {
             Some(p) if p.erledigt == Some(marke) && p.fehler.is_some() => Lage::Fehler,
             Some(p) if p.ergebnis.as_ref().is_some_and(|e| e.marke == marke) => Lage::Aktuell,
@@ -311,7 +319,7 @@ impl Dienst {
     }
     /// Erste Rückmeldung zum genannten Stand, solange die Rechnung läuft.
     pub(crate) fn zwischen(&self, fach: Fach, revision: [u64; 2]) -> Option<&Stand> {
-        let marke = Marke { projekt: self.projekt, revision };
+        let marke = Marke { projekt: self.projekt, preise: self.preise, revision };
         self.platz(fach)?.zwischen.as_ref().filter(|(m, _)| *m == marke).map(|(_, s)| s)
     }
     pub(crate) fn vorher(&self, fach: Fach) -> Option<&Vorher> {
@@ -325,7 +333,7 @@ impl Dienst {
     }
     /// Alle Fächer haben zum gezeigten Stand geantwortet.
     pub(crate) fn fertig(&self, revision: [u64; 2]) -> bool {
-        let marke = Marke { projekt: self.projekt, revision };
+        let marke = Marke { projekt: self.projekt, preise: self.preise, revision };
         self.plaetze.iter().all(|p| p.erledigt == Some(marke))
     }
     pub(super) fn laeufe(&self) -> usize {
