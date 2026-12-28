@@ -182,7 +182,10 @@ fn vom_leeren_blatt_bis_zu_den_umbauplaenen() {
     assert!(blaetter.iter().filter(|(n, _)| n.ends_with(".svg")).count() >= 15);
     let csv = blaetter.iter().find(|(n, _)| n == "Phasen.csv").expect("Phasen.csv");
     let csv = String::from_utf8_lossy(&csv.1);
-    assert!(csv.contains("Teilabbruch") && csv.contains("Durchbruch"), "{csv}");
+    // Der Teilabbruch steht als entferntes Wandstück mit dem Volumen aus U1, der Durchbruch als Wandarbeit.
+    let zeile = |teile: &[&str]| csv.lines().any(|z| teile.iter().all(|t| z.contains(t)));
+    assert!(zeile(&["Rückbau;\"EG\"", ";Wand;entfernt;", ";0,982800;"]), "{csv}");
+    assert!(zeile(&["Rückbau;\"1. OG\"", ";Durchbruch;", ";0,503586;"]), "{csv}");
 }
 
 #[test]
