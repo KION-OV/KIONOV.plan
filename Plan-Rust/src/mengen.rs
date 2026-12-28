@@ -1435,11 +1435,15 @@ mod tests {
     fn openings_link_to_wall_and_deduct_once() {
         let doc = beispiel::haus();
         let t = tables(&doc, &Book::default(), &meta(0));
-        assert_eq!(t.len(), 3);
+        // BIM-39: Die Tür- und Fensterliste steht hinter den Öffnungen und
+        // nennt dieselben zwölf, hier alle ohne Bauart.
+        assert_eq!(t.len(), 4);
+        assert_eq!(t[3].title, "Tür- und Fensterliste");
         assert_eq!(
-            (t[0].rows.len(), t[1].rows.len(), t[2].rows.len()),
-            (5, 12, 12)
+            (t[0].rows.len(), t[1].rows.len(), t[2].rows.len(), t[3].rows.len()),
+            (5, 12, 12, 12)
         );
+        assert!(t[3].rows.iter().all(|r| r[1].ends_with("ohne Bauart")));
         for table in &t {
             assert_eq!(table.columns.len(), 8);
             assert!(table.rows.iter().all(|r| r.len() == 8));
