@@ -220,11 +220,18 @@ Diese Punkte sind im Modell nicht gelöst. Sie sind keine Mängel des Prüfblatt
 
 ## Stand der Umsetzung
 
-Stand 28. Dezember 2026: Modell, Tests und Prüfbilder sind geschrieben und eingehängt. Die Übersetzungsprüfung unter Linux läuft ohne Fehler, die neuen Dateien melden keine Warnungen. Der erste gemeinsame Testlauf bricht im Abschnitt „Erdgeschoss“ ab. Kein Wert im Prüfblatt ist bisher mit dem Modell verglichen, und die Prüfbilder sind noch nicht erzeugt.
+Stand 28. Dezember 2026, erster vollständiger Testlauf unter Linux mit Commit `cb180c8`:
 
-**Ursache des Abbruchs.** PLAN lehnt eine Innenwand mit Betonkern ohne Dämmung ab. Das betrifft Treppenraum und Schacht. Die Prüfung in `src/detail.rs` nimmt bisher nur Innenwände ohne Betonkern von der Mindestdämmung aus. Das Gebäude bleibt unverändert, die Grenze wird im Programm behoben.
+- Alle 91 Werte des Prüfblatts stimmen mit dem Modell überein. Kein Sollwert wurde geändert.
+- 2626 Tests bestehen, zwei schlagen fehl.
+- `baustoffe_folgen_den_wandtypen` hat einen Fehler im Gebäude gezeigt. Der Typ der leichten Wände hieß „Innenwand 12“ wie der Grundtyp des leeren Blatts. PLAN hat deshalb diesen Grundtyp ohne Schichten verwendet. Der Typ heißt jetzt „Innenwand leicht 12“, und der Test verlangt für jede Wand einen Schichtaufbau aus dem erwarteten Baustoff. **Nach dieser Korrektur gab es noch keinen Testlauf.**
+- `bildspuren_bleiben_korrigierbar_und_gebunden` gehört zur Bildserie. Die Kennung der Zuordnung weicht von der gespeicherten Testreihe ab. Die Bildserie und ihre Testdaten sind gegenüber dem Hauptzweig unverändert. Ob es am Wechsel von Windows zu Linux liegt, ist nicht geprüft.
 
-**Durchsicht der übrigen Schritte.** Alle weiteren Angaben sind am Quelltext gegen die Grenzen der Fachoperationen geprüft: Wandaufbauten, Öffnungen, Treppen, Aufzug, Platten, Dach, Rinnen, Fallrohre, Dachfenster, Solaranlage, Gründung, Raumbuch, Raumgruppen, Bewegungsflächen und Planformat. Ein weiterer Verstoß ist dabei nicht aufgefallen. Diese Durchsicht ersetzt den Testlauf nicht.
+Offen sind der Testlauf nach der Korrektur, der Lauf unter Windows und die Durchsicht der acht Prüfbilder und der Pläne. Die technische Prüfung ist keine fachliche Abnahme.
+
+**Früherer Abbruch.** PLAN lehnte Innenwände mit Betonkern ohne Dämmung zunächst ab. Das betraf Treppenraum und Schacht und ist seit BIM-27 behoben.
+
+**Hinweis zu PLAN.** `Plan::wandtyp_zuweisen` verwendet einen vorhandenen Typ gleichen Namens, auch wenn dessen Aufbau vom übergebenen abweicht. Eine Meldung gibt es dabei nicht.
 
 | Datei | Inhalt |
 | --- | --- |
