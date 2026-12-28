@@ -129,7 +129,7 @@ cargo test --locked --offline --release -p kionov-plan baukoerper::dach::auswech
 
 ## Grenzen und offene Punkte
 
-- Die Tests sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen. Das Prüfbild ist noch nicht aufgenommen.
+- Code und Tests sind geschrieben, aber noch nicht übersetzt und nicht gelaufen. Beides geschieht gemeinsam mit den anderen Paketen. Das Prüfbild ist noch nicht aufgenommen.
 - KIONOV.struct und der Probelauf lesen die einzelnen Stäbe noch nicht. Eine Tragangabe zu einem Sparren meldet das Tragwerk vorerst als Bauteil ohne Entsprechung.
 - Querschnitt, Material, Anschlüsse, Pfetten und Auflager sind offen.
 - An einer Satteldachgaube liegt der obere Wechsel am Ende der rechteckigen Dachöffnung. Kehlsparren und Sparren des Gaubendachs sind nicht enthalten.
