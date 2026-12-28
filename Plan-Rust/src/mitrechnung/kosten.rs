@@ -587,7 +587,7 @@ impl Rechner for Kosten {
     }
     fn rechne(&self, m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Stand>, String> {
         let mut speicher = SPEICHER.lock().unwrap_or_else(|e| e.into_inner());
-        let k = katalog::aktiv();
+        let k = katalog::fuer(&m.book);
         Ok(gebaeude(speicher.get_or_insert_with(Speicher::default), &m.doc, &m.book, k.as_deref(), abbruch).map(|g| stand(&g)))
     }
 }

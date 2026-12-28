@@ -53,14 +53,14 @@ fn schema() -> Value {
 }
 
 /// Das Preisverzeichnis gehört nicht zum Projekt, bestimmt aber die Vorschau.
-fn stand(_: &Plan) -> R<String> {
-    Ok(katalog::aktiv().map_or(String::new(), |k| k.quelle()))
+fn stand(p: &Plan) -> R<String> {
+    Ok(katalog::fuer(&p.book).map_or(String::new(), |k| k.quelle()))
 }
 
 fn rechnen(p: &Plan, c: &Costs) -> Gebaeudekosten {
     let posten = mengenliste::Speicher::default().liste(&p.doc, &p.book, &Abbruch::default()).unwrap_or_default();
     let bgf = mengenliste::bruttogrundflaeche(&p.doc, &p.book);
-    berechnen(posten, c, katalog::aktiv().as_deref(), bgf)
+    berechnen(posten, c, katalog::fuer(&p.book).as_deref(), bgf)
 }
 
 /// Bauteiltypen mit Menge, Positionen und Betrag. Quellen eigener Preise
@@ -125,7 +125,7 @@ fn positionstext(z: &Zuordnung) -> String {
 fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     let a = lesen(text)?;
     let mut neu = p.book.costs.clone();
-    a.anwenden(&mut neu, &typen(p), katalog::aktiv().as_deref())?;
+    a.anwenden(&mut neu, &typen(p), katalog::fuer(&p.book).as_deref())?;
     if neu == p.book.costs {
         return Err("An den Kostenansätzen ändert sich nichts.".into());
     }

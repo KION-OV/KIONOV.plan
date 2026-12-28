@@ -101,7 +101,7 @@ impl Plan {
     /// Führt den Auftrag als einen Schritt im Änderungsverlauf aus.
     pub(crate) fn baukosten_aendern(&mut self, a: &Auftrag) -> Result<String, String> {
         let mut book = self.book.clone();
-        a.anwenden(&mut book.costs, &typen(self), katalog::aktiv().as_deref())?;
+        a.anwenden(&mut book.costs, &typen(self), katalog::fuer(&self.book).as_deref())?;
         if book.costs == self.book.costs {
             return Err("An den Kostenansätzen ändert sich nichts.".into());
         }

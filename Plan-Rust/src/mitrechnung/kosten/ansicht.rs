@@ -1,7 +1,10 @@
 //! KOS-02 · Übersicht im Bereich „Baukosten“. Jede Eingabe ist ein
 //! [`Auftrag`] am Entwurf. Ins Projekt kommt er erst mit „Übernehmen“.
 use super::{
-    auftrag::Auftrag, berechnen, geld, katalog, typ, Ansatz, Bauteil, Gebaeudekosten, Herkunft, OhneStufe, Preis,
+    auftrag::Auftrag,
+    berechnen, geld,
+    katalog::{self, Katalog},
+    typ, Ansatz, Bauteil, Gebaeudekosten, Herkunft, OhneStufe, Preis,
     Zuordnung,
 };
 use crate::{
@@ -16,7 +19,7 @@ use crate::{
     },
 };
 use eframe::egui::*;
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::Arc};
 
 /// So viele einzelne Bauteile zeigt die rechte Spalte.
 const BAUTEILE: usize = 60;
@@ -43,6 +46,7 @@ struct Treffer {
 
 #[derive(Default)]
 pub(crate) struct Uebersicht {
+    katalog: Option<Arc<dyn Katalog>>,
     posten: Vec<Posten>,
     typen: BTreeSet<String>,
     bgf: Option<f64>,
@@ -69,12 +73,11 @@ impl Uebersicht {
     }
     /// Rechnet nur, wenn sich Entwurf oder Preisverzeichnis geändert haben.
     fn nachrechnen(&mut self, c: &Costs) {
-        let k = katalog::aktiv();
-        let quelle = k.as_ref().map(|k| k.quelle());
+        let quelle = self.katalog.as_ref().map(|k| k.quelle());
         if self.fuer.as_ref().is_some_and(|f| f.0 == *c && f.1 == quelle) {
             return;
         }
-        self.kosten = berechnen(self.posten.clone(), c, k.as_deref(), self.bgf);
+        self.kosten = berechnen(self.posten.clone(), c, self.katalog.as_deref(), self.bgf);
         self.fuer = Some((c.clone(), quelle));
         if self.wahl.is_none() {
             let erster = self.kosten.typen().first().map(|t| t.typ.clone());
@@ -90,7 +93,7 @@ impl Uebersicht {
     }
     fn suchen(&mut self) {
         self.treffer.clear();
-        let (Some(k), Some(b)) = (katalog::aktiv(), self.muster()) else { return };
+        let (Some(k), Some(b)) = (self.katalog.clone(), self.muster()) else { return };
         let dicke = b.posten.dicke;
         self.treffer = k
             .suche(&self.suche, None, TREFFER)
@@ -113,6 +116,7 @@ impl Uebersicht {
     /// Zeichnet die Übersicht. Die Antwort nennt ein Bauteil, zu dem der Plan
     /// springen soll.
     pub fn zeigen(&mut self, ui: &mut Ui, c: &mut Costs, book: &Book, w: f32, h: f32) -> Option<(usize, u32)> {
+        self.katalog = katalog::fuer(book);
         self.nachrechnen(c);
         let mut tun: Option<Auftrag> = None;
         let mut sprung = None;
@@ -150,7 +154,7 @@ impl Uebersicht {
             ui.label(txt(&self.meldung).color(RED));
         }
         if let Some(a) = tun {
-            self.meldung = a.anwenden(c, &self.typen, katalog::aktiv().as_deref()).err().unwrap_or_default();
+            self.meldung = a.anwenden(c, &self.typen, self.katalog.as_deref()).err().unwrap_or_default();
             ui.ctx().request_repaint();
         }
         sprung
@@ -370,7 +374,7 @@ impl Uebersicht {
 
         ui.add_space(6.);
         ui.label(bold("Position suchen", 14.));
-        if katalog::aktiv().is_none() {
+        if self.katalog.is_none() {
             ui.label(txt("Es ist kein Preisverzeichnis geladen."));
         } else if ui
             .add(TextEdit::singleline(&mut self.suche).desired_width(360.).hint_text("Leistung oder Kodex"))
