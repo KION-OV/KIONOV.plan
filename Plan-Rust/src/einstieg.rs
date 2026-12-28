@@ -1137,6 +1137,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "cube",
         "Beispiel mit Prüfblatt · Neubau, Bestand, Rückbau und Umbau ab dem leeren Blatt"
     ),
+    // BIM-28 · Endgültig die Nummer 2, sobald der Umbau in der Liste steht.
+    cmd!(
+        Action::Reference(2),
+        "Referenzhotel",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Hotel mit Restaurant, 42 Zimmern, zwei Treppenhäusern und Aufzug"
+    ),
     cmd!(
         Action::Reference(1),
         "Referenzumbau",
