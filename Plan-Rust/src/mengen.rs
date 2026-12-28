@@ -574,7 +574,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
             &[],
-            0.,
+            crate::teilgeschoss::platte::abzug(book, h.levels.len(), &h.roof.outline), // BIM-37
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
@@ -752,6 +752,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     // BIM-16: Rampen, Schächte und Aufzüge mit ihren Öffnungen.
     out.extend(crate::erschliessung::tabelle(book, m));
     out.extend(crate::keller::tabelle(doc, book, m)); // BIM-37
+    out.extend(crate::schornstein::tabelle(doc, book, m)); // BIM-37
     out
 }
 
@@ -1087,7 +1088,8 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
     }
     // Die Dachplatte steht einmal in der Mengenliste und hat kein Treppenloch.
     if let (2, Some(h)) = (tab, house) {
-        let area = platte::flaeche(&h.roof.outline);
+        let durchbruch = crate::teilgeschoss::platte::abzug(book, h.levels.len(), &h.roof.outline); // BIM-37
+        let area = platte::flaeche(&h.roof.outline) - durchbruch;
         slab_area += area;
         slab_volume += area * h.roof.slab;
     }

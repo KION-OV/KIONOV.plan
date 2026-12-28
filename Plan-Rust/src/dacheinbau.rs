@@ -29,6 +29,7 @@ pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
 pub(crate) use koerper::{koerper, oeffnungskoerper, Farbe, Stueck}; // Stueck: BIM-37
 pub(crate) use pruefung::{abzug, auswerten, oeffnen, pruefhinweis, umrisse, Stand, Umriss};
+pub(crate) use pruefung::leer; // BIM-37
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;

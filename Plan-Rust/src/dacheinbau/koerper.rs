@@ -156,9 +156,10 @@ fn kappen(p: Vec<[f64; 2]>, f: impl Fn([f64; 2]) -> f64) -> Vec<[f64; 2]> {
     out
 }
 
-/// Alle Körper eines Einbaus. Ungültige sind einheitlich rot.
+/// Alle Körper eines Einbaus. Ungültige sind einheitlich rot. Für eine geführte
+/// Durchführung liefert der Schornstein seinen Körper selbst.
 pub(crate) fn koerper(s: &Stand) -> Vec<Stueck> {
-    let Some(l) = &s.lage else { return Vec::new() };
+    let Some(l) = s.lage.as_ref().filter(|_| !s.gefuehrt) else { return Vec::new() };
     let mut out = if s.einbau.art.lotrecht() { schacht(s, l) } else { aufsatz(&s.einbau, l) };
     if !s.gueltig() {
         for k in &mut out {

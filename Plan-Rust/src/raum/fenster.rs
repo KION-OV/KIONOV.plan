@@ -133,6 +133,7 @@ impl Source {
             teilebenen: b.teilebenen.clone(),
             erschliessung: b.erschliessung.clone(), // BIM-16
             keller: b.keller.clone(), // BIM-37
+            schornsteine: b.schornsteine.clone(), // BIM-37
             ..Book::default()
         };
         Self {
@@ -192,6 +193,7 @@ impl Source {
             && self.book.teilebenen == p.book.teilebenen
             && self.book.erschliessung == p.book.erschliessung // BIM-16
             && self.book.keller == p.book.keller // BIM-37
+            && self.book.schornsteine == p.book.schornsteine // BIM-37
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

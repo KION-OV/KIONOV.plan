@@ -39,6 +39,7 @@ macro_rules! auswahl {
         }
     };
 }
+pub(crate) use auswahl;
 
 auswahl!(
     /// Art der Abdichtung.

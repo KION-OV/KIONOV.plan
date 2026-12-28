@@ -112,6 +112,10 @@ fn keller(_: &Doc, b: &Book) -> usize {
     let einzeln = usize::from(k.abdichtung.is_some()) + usize::from(k.drainage.is_some());
     einzeln + k.lichtschaechte.len() + k.durchdringungen.len()
 }
+/// BIM-37: Züge und Feuerstätten.
+fn schornsteine(_: &Doc, b: &Book) -> usize {
+    b.schornsteine.zuege.len() + b.schornsteine.feuerstaetten.len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -262,6 +266,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen" }, // BIM-16
     Inhalt { titel: "Kellerabdichtung, Drainage und Lichtschächte", stand: [T, T], zaehlen: keller,
         hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
+    Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,
+        hinweis: "Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen" }, // BIM-37
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [N, N], zaehlen: ausbau,

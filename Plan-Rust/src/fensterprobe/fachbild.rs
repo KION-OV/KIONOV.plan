@@ -54,6 +54,7 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.flachdach = Default::default(); // BIM-25
     p.erschliessung = Default::default(); // BIM-16
     p.keller = Default::default(); // BIM-37
+    p.schornstein = Default::default(); // BIM-37
     p.elektro = Default::default();
     p.bestandsluecken = Default::default();
     p.field = Default::default();

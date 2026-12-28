@@ -17,6 +17,7 @@ mod technikbild;
 mod gelaendebild; // LAND-02
 pub(crate) mod erschliessungsbild; // BIM-16
 pub(crate) mod kellerbild; // BIM-37
+pub(crate) mod schornsteinbild; // BIM-37
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -116,10 +117,11 @@ const DACHSICHERHEITBILD: usize = DACHEINBAUBILD + dacheinbaubild::NAMEN.len();
 const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len();
 /// BIM-16: Erstes Bild der Erschließung.
 const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
-/// BIM-37: Erstes Bild zu Keller und Schornstein.
+/// BIM-37: Erstes Bild zum Keller, danach das erste zum Schornstein.
 const KELLERBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
+const SCHORNSTEINBILD: usize = KELLERBILD + kellerbild::NAMEN.len();
 /// BIM-20: Erstes Bild des Referenzwohnhauses.
-const REFERENZBILD: usize = KELLERBILD + kellerbild::NAMEN.len();
+const REFERENZBILD: usize = SCHORNSTEINBILD + schornsteinbild::NAMEN.len();
 /// BIM-31: Erstes Bild des Referenzumbaus.
 const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// BIM-28: Erstes Bild des Referenzhotels.
@@ -387,6 +389,7 @@ impl Plan {
         names.extend(flachdachbild::NAMEN); // BIM-25
         names.extend(erschliessungsbild::NAMEN); // BIM-16
         names.extend(kellerbild::NAMEN); // BIM-37
+        names.extend(schornsteinbild::NAMEN); // BIM-37
         names.extend(referenzbild::NAMEN); // BIM-20
         names.extend(umbaubild::NAMEN); // BIM-31
         names.extend(hotelbild::NAMEN); // BIM-28
@@ -548,6 +551,7 @@ impl Plan {
                             || *n == FLACHDACHBILD // BIM-25
                             || *n == ERSCHLIESSUNGSBILD // BIM-16
                             || *n == KELLERBILD // BIM-37
+                            || *n == SCHORNSTEINBILD // BIM-37
                             || *n == REFERENZBILD // BIM-20
                             || *n == UMBAUBILD // BIM-31
                             || *n == HOTELBILD // BIM-28
@@ -670,6 +674,7 @@ impl Plan {
                 n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28
                 n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
+                n if n >= SCHORNSTEINBILD => schornsteinbild::screen(self, n - SCHORNSTEINBILD), // BIM-37
                 n if n >= KELLERBILD => kellerbild::screen(self, n - KELLERBILD), // BIM-37
                 n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
                 n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25

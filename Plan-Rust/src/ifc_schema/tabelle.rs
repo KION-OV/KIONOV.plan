@@ -119,7 +119,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCRAMP", [T, T], [T, T], "Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen"),
     z(BAU, "IFCRAMPFLIGHT", [T, T], [T, T], "Trianguliert, je Lauf ein Bauteil"),
     z(BAU, "IFCTRANSPORTELEMENT", [T, T], [T, T], "Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen"),
-    z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt"), // BIM-24
+    z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Schornstein als durchgehender Körper je Schale, Kamin ohne Zug als einfacher Körper ab Dachunterseite; Formstücke und Abdeckung fehlen"), // BIM-24
     z(BAU, "IFCREINFORCINGBAR", [N, N], [T, T], FREMD),
     z(BAU, "IFCELEMENTASSEMBLY", [N, N], [T, T], FREMD),
     z(BAU, "IFCBUILTELEMENT", [F, N], [F, T], FREMD),

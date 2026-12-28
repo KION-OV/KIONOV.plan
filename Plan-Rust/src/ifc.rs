@@ -15,6 +15,7 @@ mod giebel; // BIM-13
 mod gruendach;
 mod erschliessung; // BIM-16
 mod keller; // BIM-37
+mod schornstein; // BIM-37
 mod profilkoerper;
 mod solar; // BIM-22
 mod tragwerk;
@@ -180,6 +181,7 @@ struct File {
     duplicate: bool,
     /// BIM-37: einmal je Ausgabe gerechnet.
     keller: Option<std::rc::Rc<crate::keller::Stand>>,
+    schornstein: Option<std::rc::Rc<crate::schornstein::Stand>>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -956,7 +958,7 @@ impl File {
         let loecher = if roof { vec![] } else { h.loecher(i) };
         let gross = platte::flaeche(&p.outline);
         let deducted = if roof {
-            0.
+            erschliessung::zugflaeche(book, h.levels.len(), &p.outline, &[]) // BIM-37
         } else {
             h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, &loecher) // BIM-16
         };
@@ -1022,6 +1024,7 @@ impl File {
         );
         if roof {
             self.group("roof", parent.obj, &[id]);
+            self.zugoeffnungen(book, h.levels.len(), Location { obj: id, place: at }, p.slab, "roof"); // BIM-37
         } else {
             contained.push(id);
             self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
@@ -1526,6 +1529,9 @@ impl File {
         if let Some(s) = self.keller.clone() {
             self.keller(&s, m, level, i, z, &mut contained); // BIM-37
         }
+        if let Some(s) = self.schornstein.clone() {
+            self.schornstein(&s, m, level, i, z, &mut contained); // BIM-37
+        }
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
@@ -1810,6 +1816,10 @@ pub fn write_schema(
         identity: book.identity.clone(),
         // BIM-37
         keller: (!book.keller.is_empty()).then(|| crate::keller::auswerten(doc, book)).transpose()?.map(std::rc::Rc::new),
+        schornstein: (!book.schornsteine.is_empty())
+            .then(|| crate::schornstein::auswerten(doc, book))
+            .transpose()?
+            .map(std::rc::Rc::new),
         ..Default::default()
     };
     if let Some(g) = &book.coordinates {

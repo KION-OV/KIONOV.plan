@@ -578,6 +578,9 @@ pub struct Book {
     /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
     #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
     pub(crate) keller: crate::keller::Keller,
+    /// BIM-37: Schornsteine und Feuerstätten. Deckenöffnungen folgen aus dem Zug.
+    #[serde(default, skip_serializing_if = "crate::schornstein::Schornsteine::is_empty")]
+    pub(crate) schornsteine: crate::schornstein::Schornsteine,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -854,6 +857,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
     book.erschliessung.pruefe(&book.teilebenen, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-16
     book.keller.pruefe(book.house.is_some())?; // BIM-37
+    book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01

@@ -60,6 +60,7 @@ fields! {
     Flachdach(flachdach : crate::flachdach::Flachdaecher) => "Flachdachgefälle", // BIM-25
     Erschliessung(erschliessung : crate::erschliessung::Erschliessung) => "Rampen, Schächte und Aufzüge", // BIM-16
     Keller(keller : crate::keller::Keller) => "Kellerabdichtung", // BIM-37
+    Schornstein(schornsteine : crate::schornstein::Schornsteine) => "Schornsteine und Feuerstätten", // BIM-37
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01

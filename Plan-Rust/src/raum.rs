@@ -191,11 +191,13 @@ impl Scene {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
-    /// BIM-37: Abdichtung, Lichtschächte und Drainage.
+    /// BIM-37: Abdichtung, Lichtschächte, Drainage, Schornstein und Feuerstätten.
     fn add_keller(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
-        crate::keller::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
+        let mut neu = |tri: [(Pt, f64); 3], farbe: [u8; 3]| {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
-        });
+        };
+        crate::keller::flaechen(doc, book, gap.max(0.) as f64, single, &mut neu);
+        crate::schornstein::flaechen(doc, book, gap.max(0.) as f64, single, &mut neu);
     }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
@@ -1069,9 +1071,9 @@ fn storey_scene(
     if cap && !single {
         let count = house.levels.len();
         let height = (house.z(count - 1) + last.clear) as f32 + gap * count as f32;
-        result
-            .decks
-            .push(Deck::new(&house.roof, origin, height, false, true, &[]));
+        let mut deck = Deck::new(&house.roof, origin, height, false, true, &[]);
+        deck.oeffnen(&house.roof, origin, &[], &crate::teilgeschoss::platte::loecher(book, count)); // BIM-37
+        result.decks.push(deck);
     }
     result
 }

@@ -303,6 +303,7 @@ pub(crate) enum Action {
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
     Keller, // BIM-37
+    Schornstein, // BIM-37
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -788,6 +789,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Bauwerksabdichtung, Drainage, Lichtschächte und Durchdringungen am Keller"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Schornstein,
+        "Schornstein und Feuerstätte",
+        "",
+        "rect",
+        "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1375,6 +1384,7 @@ impl Plan {
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
+            Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

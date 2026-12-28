@@ -372,6 +372,7 @@ impl Plan {
             || self.dachsicherheit.pending() // BIM-26
             || self.erschliessung.pending() // BIM-16
             || self.keller.pending() // BIM-37
+            || self.schornstein.pending() // BIM-37
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()

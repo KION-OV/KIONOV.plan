@@ -96,6 +96,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::dachsicherheit::FACHAUFTRAG,          // BIM-26
     &crate::erschliessung::FACHAUFTRAG,           // BIM-16
     &crate::keller::FACHAUFTRAG,                // BIM-37
+    &crate::schornstein::FACHAUFTRAG,           // BIM-37
     &crate::raumdaten::FACHAUFTRAG,               // BIM-27
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04

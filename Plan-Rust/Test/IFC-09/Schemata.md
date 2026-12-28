@@ -156,6 +156,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
 | Kellerabdichtung, Drainage und Lichtschächte | teilweise | teilweise | Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen |
+| Schornsteine und Feuerstätten | teilweise | teilweise | Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | nicht | nicht | Bodenaufbauten je Raum, Wand- und Deckenbekleidungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -225,7 +226,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCRAMP | teilweise | teilweise | teilweise | teilweise | Zusammenstellung aus Läufen, Podesten und Geländer; Bauart nur bei höchstens zwei Läufen |
 | IFCRAMPFLIGHT | teilweise | teilweise | teilweise | teilweise | Trianguliert, je Lauf ein Bauteil |
 | IFCTRANSPORTELEMENT | teilweise | teilweise | teilweise | teilweise | Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen |
-| IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Kamin am Dach als einfacher Körper ab Dachunterseite; der Schacht im Gebäude fehlt |
+| IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Schornstein als durchgehender Körper je Schale, Kamin ohne Zug als einfacher Körper ab Dachunterseite; Formstücke und Abdeckung fehlen |
 | IFCREINFORCINGBAR | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCELEMENTASSEMBLY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCBUILTELEMENT | nicht im Schema | nicht im Schema | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |

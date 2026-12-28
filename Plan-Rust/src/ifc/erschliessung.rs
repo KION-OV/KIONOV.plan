@@ -169,6 +169,27 @@ impl File {
             self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
             self.properties(cut, &key, &tag, &[("Area", area(b.flaeche()))]);
         }
+        self.zugoeffnungen(book, i, host, dicke, teil);
+    }
+    /// BIM-37: Öffnungen der Schornsteine. Die Zahl der Geschosse steht für
+    /// die Dachplatte.
+    pub(super) fn zugoeffnungen(&mut self, book: &Book, i: usize, host: Location, dicke: f64, teil: &str) {
+        for (id, kontur) in crate::schornstein::oeffnung::je_zug(book, i) {
+            let at = self.place(host.place, 0., 0., -UEBER, None);
+            let profil = self.profile(&kontur, &[]);
+            let shape = self.prism(profil, dicke + 2. * UEBER, 0);
+            let tag = crate::schornstein::zugkennung(id);
+            // Dauerhaft auch nach einer neuen Geschossordnung.
+            let ort = match &book.house {
+                Some(h) if i < h.levels.len() => book.identity.part("storey", i),
+                _ => "roof".into(),
+            };
+            let key = format!("{teil}-flue/{tag}/{ort}");
+            let name = crate::schornstein::oeffnung::deckenname(id);
+            let cut = self.root("OPENINGELEMENT", &key, &name, &format!("$,#{at},#{shape},{},.OPENING.", label(&tag)));
+            self.root("RELVOIDSELEMENT", &key, "", &format!("#{},#{cut}", host.obj));
+            self.properties(cut, &key, &tag, &[("Area", area(crate::platte::flaeche(&kontur)))]);
+        }
     }
 }
 
@@ -184,5 +205,14 @@ pub(super) fn offene_flaeche(book: &Book, i: usize, umriss: &[Pt], loecher: &[(P
         .values()
         .filter(|b| b.art.gefuehrt() && b.offen_auf(i))
         .map(|b| schnittflaeche(&b.kontur, umriss) - treppen(&b.kontur))
-        .sum()
+        .sum::<f64>()
+        + zugflaeche(book, i, umriss, loecher)
+}
+/// BIM-37: Fläche der Schornsteinöffnungen ohne den Teil in Treppenöffnungen.
+pub(super) fn zugflaeche(book: &Book, i: usize, umriss: &[Pt], loecher: &[(Pt, Pt)]) -> f64 {
+    use crate::teilgeschoss::schnittflaeche;
+    let treppe = |k: &[Pt], (a, b): (Pt, Pt)| schnittflaeche(k, &[a, Pt::new(b.x, a.y), b, Pt::new(a.x, b.y)]);
+    let konturen = crate::schornstein::oeffnungen(book, i);
+    let je = |k: &Vec<Pt>| schnittflaeche(k, umriss) - loecher.iter().map(|l| treppe(k, *l)).sum::<f64>();
+    konturen.iter().map(je).sum()
 }

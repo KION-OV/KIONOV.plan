@@ -119,13 +119,14 @@ pub(crate) fn lichte_hoehe(p: &mut Plan, ebene: usize, licht: f64) {
     p.try_commit_all(doc, book, false).expect("Geschosshöhe");
 }
 
-fn haus(p: &mut Plan) {
+/// Prüfhaus mit allen Kellerbauteilen in der Übersicht.
+pub(super) fn haus(p: &mut Plan, name: &str) {
     technikbild::schliessen(p);
     fachbild::wohnhaus(p);
     p.section.open = false;
     let (doc, mut book) = am_hang();
-    book.meta = crate::ausgabe::Meta::project("Keller am Hang");
-    p.load_project(doc, book, "Keller am Hang");
+    book.meta = crate::ausgabe::Meta::project(name);
+    p.load_project(doc, book, name);
     p.ng.agenda = false;
     p.bau.gap = 0.;
     p.bau.cap = true;
@@ -141,7 +142,7 @@ fn haus(p: &mut Plan) {
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.keller = Default::default();
-    haus(p);
+    haus(p, "Keller am Hang");
     match ix {
         0 => werkbereich::oeffnen::<Bereich>(p),
         1 => werkbereich::bearbeiten::<Bereich>(p, "LS-02"),

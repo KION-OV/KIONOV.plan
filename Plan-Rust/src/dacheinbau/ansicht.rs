@@ -91,7 +91,7 @@ impl Plan {
             return;
         }
         let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
-        for s in self.dacheinbau_stand().iter().filter(|s| s.ebene == Some(self.book.index())) {
+        for s in self.dacheinbau_stand().iter().filter(|s| !s.gefuehrt && s.ebene == Some(self.book.index())) {
             malen(p, s, scale, false, map);
         }
     }
@@ -102,7 +102,7 @@ impl Plan {
         }
         let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
         let stand = self.dacheinbau_stand();
-        let hier = stand.iter().filter(|s| s.ebene == Some(self.book.index()));
+        let hier = stand.iter().filter(|s| !s.gefuehrt && s.ebene == Some(self.book.index()));
         hier.filter_map(|s| schild(p, s, scale, map)).map(|x| x.0).collect()
     }
     /// Einbau unter dem Zeiger, als Nummer in der Liste. `tol` in Metern
@@ -112,7 +112,7 @@ impl Plan {
             return None;
         }
         let stand = self.dacheinbau_stand();
-        let hier = |s: &Stand| s.ebene == Some(self.book.index());
+        let hier = |s: &Stand| !s.gefuehrt && s.ebene == Some(self.book.index());
         stand.iter().position(|s| hier(s) && (innen(&s.umriss, q) || s.einbau.ort.dist(q) < tol))
     }
 }
@@ -183,6 +183,7 @@ pub(crate) fn tabelle(b: &Book, m: &crate::ausgabe::Meta) -> Option<crate::menge
     };
     let rows = auswerten(b)
         .iter()
+        .filter(|x| !x.gefuehrt) // BIM-37
         .map(|x| {
             let e = &x.einbau;
             let mut hinweis = Vec::new();

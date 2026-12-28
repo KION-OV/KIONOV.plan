@@ -22,13 +22,15 @@ fn ring(p: &[Pt]) -> Ring {
     p.iter().map(|p| [p.x, p.y]).collect()
 }
 
-/// Konturen der Lufträume und Rücksprünge, die die Platte von `ebene` öffnen.
+/// Konturen der Lufträume, Rücksprünge und Schornsteine, die die Platte von
+/// `ebene` öffnen. Die Zahl der Geschosse steht für die Dachplatte.
 pub(crate) fn loecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
     book.teilebenen
         .bereiche
         .values()
         .filter(|b| b.offen_auf(ebene))
         .map(|b| b.kontur.clone())
+        .chain(crate::schornstein::oeffnungen(book, ebene)) // BIM-37
         .collect()
 }
 

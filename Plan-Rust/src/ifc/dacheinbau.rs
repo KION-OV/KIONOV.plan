@@ -2,14 +2,15 @@
 //! IfcChimney oder IfcBuildingElementProxy.
 use super::*;
 use crate::baukoerper::{Body, Face};
-use crate::dacheinbau::{auswerten, koerper, oeffnungskoerper, Art, Farbe, Stand};
+use crate::dacheinbau::{auswerten, koerper, leer, oeffnungskoerper, Art, Farbe, Stand};
 
 /// Dachkörper ohne die Öffnungen der Einbauten. Diese stehen in der Datei als
 /// eigene IfcOpeningElement, sonst wären sie doppelt abgezogen.
 pub(super) fn huelle(book: &Book, v: &Body) -> Body {
     let mut v = v.clone();
-    if !book.dacheinbauten.is_empty() {
-        v.cuts.retain(|c| !book.dacheinbauten.liste.iter().any(|e| e.oeffnung_id() == c.id));
+    if !leer(book) && !v.cuts.is_empty() {
+        let zuege = crate::schornstein::durchfuehrungen(book); // BIM-37
+        v.cuts.retain(|c| !book.dacheinbauten.liste.iter().chain(&zuege).any(|e| e.oeffnung_id() == c.id));
     }
     v
 }
@@ -25,7 +26,7 @@ impl File {
         level: Location,
         contained: &mut Vec<Id>,
     ) {
-        if book.dacheinbauten.is_empty() {
+        if leer(book) {
             return;
         }
         for s in auswerten(book) {
@@ -49,6 +50,10 @@ impl File {
         );
         self.root("RELVOIDSELEMENT", &key, "", &format!("#{dach},#{cut}"));
         self.properties(cut, &key, &e.oeffnung_id(), &[("Host", identifier(&v.id)), ("Area", area(s.flaeche))]);
+        // BIM-37: Der Zug steht als eigenes Bauteil in der Datei.
+        if s.gefuehrt {
+            return;
+        }
 
         // Eine Darstellung je Farbe, zusammen ein Körper.
         let mut gruppen: BTreeMap<Farbe, Vec<Face>> = BTreeMap::new();

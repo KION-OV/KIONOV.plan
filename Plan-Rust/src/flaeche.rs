@@ -1052,6 +1052,7 @@ impl Plan {
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.erschliessung_zeichnen(&p, o, scale); // BIM-16
         crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
+        crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1099,8 +1100,10 @@ impl Plan {
                     for (a, b) in crate::erschliessung::rechtecke(&self.book, self.book.index()) {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
-                    // BIM-37: Lichtschächte behalten ihren Platz.
-                    for (a, b) in crate::werkbereich::rechtecke::<crate::keller::Bereich>(self) {
+                    // BIM-37: Lichtschächte, Schornstein und Feuerstätten behalten ihren Platz.
+                    let mut fest = crate::werkbereich::rechtecke::<crate::keller::Bereich>(self);
+                    fest.extend(crate::werkbereich::rechtecke::<crate::schornstein::Bereich>(self));
+                    for (a, b) in fest {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
                     // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.

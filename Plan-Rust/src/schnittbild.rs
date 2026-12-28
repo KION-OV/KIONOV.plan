@@ -1613,6 +1613,8 @@ fn stack(
         spans.push(cut);
     }
     let roof = crate::platte::strecken(&house.roof.outline, p.a, p.b);
+    // BIM-37: Der Schornstein öffnet auch die Dachplatte.
+    let roof = crate::teilgeschoss::platte::strecken(book, house.levels.len(), roof, p.a, p.b);
     let extra = book.volumes.sections(book, p.a, p.b);
     for s in &extra {
         extents(s.x0, s.x1);
@@ -1672,6 +1674,8 @@ fn stack(
     // BIM-37: Drainage und Bodenabdichtung liegen unter der Platte.
     let keller = crate::keller::schnitt(doc, book, p.a, p.b);
     lower = keller.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(lower, f64::min);
+    let schornstein = crate::schornstein::schnitt(doc, book, p.a, p.b);
+    peak = schornstein.iter().flat_map(|k| &k.0).map(|q| q[1]).fold(peak, f64::max);
     // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
     // an First und Platte.
     let sohle = lower;
@@ -1955,8 +1959,8 @@ fn stack(
     for (q, farbe) in &erschliessung {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
     }
-    // BIM-37: geschnittene Abdichtung, Lichtschächte und Drainage.
-    for (q, farbe) in &keller {
+    // BIM-37: Abdichtung, Lichtschächte, Drainage, Schornstein und Feuerstätten.
+    for (q, farbe) in keller.iter().chain(&schornstein) {
         let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
         b.poly(&q, *farbe, INK, 0.7);
     }
