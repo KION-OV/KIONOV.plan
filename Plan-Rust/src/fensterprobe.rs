@@ -5,6 +5,7 @@ mod dachbild;
 mod gruendachbild; // BIM-23
 mod solarbild; // BIM-22
 mod referenzbild; // BIM-20
+mod umbaubild; // BIM-31
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -99,8 +100,10 @@ const GRUENDACHBILD: usize = DACHBILD + dachbild::NAMEN.len();
 const GELAENDEBILD: usize = GRUENDACHBILD + gruendachbild::NAMEN.len();
 /// BIM-22: Erstes Bild der Solaranlage.
 const SOLARBILD: usize = GELAENDEBILD + gelaendebild::NAMEN.len();
-/// BIM-20: Erstes Bild des Referenzwohnhauses. Danach folgt nur noch „Erststart“.
+/// BIM-20: Erstes Bild des Referenzwohnhauses.
 const REFERENZBILD: usize = SOLARBILD + solarbild::NAMEN.len();
+/// BIM-31: Erstes Bild des Referenzumbaus. Danach folgt nur noch „Erststart“.
+const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -356,6 +359,7 @@ impl Plan {
         names.extend(gelaendebild::NAMEN); // LAND-02
         names.extend(solarbild::NAMEN); // BIM-22
         names.extend(referenzbild::NAMEN); // BIM-20
+        names.extend(umbaubild::NAMEN); // BIM-31
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -423,6 +427,9 @@ impl Plan {
                         | "Gruendach-3D"
                         | "Solar-Satteldach-3D"
                         | "Solar-Flachdach-3D"
+                        | "Umbau-R1-3D"
+                        | "Umbau-R3-3D"
+                        | "Umbau-R4-3D"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -489,6 +496,7 @@ impl Plan {
                             || *n == GELAENDEBILD // LAND-02
                             || *n == SOLARBILD // BIM-22
                             || *n == REFERENZBILD // BIM-20
+                            || *n == UMBAUBILD // BIM-31
                     })
                 {
                     r.index = first;
@@ -601,6 +609,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
                 n if n >= SOLARBILD => solarbild::screen(self, n - SOLARBILD), // BIM-22
                 n if n >= GELAENDEBILD => gelaendebild::screen(self, n - GELAENDEBILD), // LAND-02
