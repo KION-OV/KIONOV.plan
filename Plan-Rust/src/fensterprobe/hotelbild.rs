@@ -3,6 +3,7 @@
 use super::technikbild;
 use crate::{
     app::Plan,
+    einstieg::Action,
     kern::Pt,
     querschnitt::Axis,
     referenzgebaeude::bauen,
@@ -10,7 +11,7 @@ use crate::{
 };
 
 pub(super) const NAMEN: [&str; 9] = [
-    "Hotel-Einstieg",
+    "Hotel-Auswahl",
     "Hotel-3D",
     "Hotel-3D-Dach",
     "Hotel-EG",
@@ -25,7 +26,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     if ix == 0 {
         technikbild::schliessen(p);
         p.section.open = false;
-        p.open_entry();
+        p.run_entry_action(Action::Referenzgebaeude);
         return;
     }
     p.entry.open = false;
