@@ -8,6 +8,7 @@ mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
 mod referenzbild; // BIM-20
+mod mehrfamilienbild; // BIM-30
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -111,8 +112,10 @@ const DACHSICHERHEITBILD: usize = DACHEINBAUBILD + dacheinbaubild::NAMEN.len();
 const FLACHDACHBILD: usize = DACHSICHERHEITBILD + dachsicherheitbild::NAMEN.len();
 /// BIM-16: Erstes Bild der Erschließung.
 const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
-/// BIM-20: Erstes Bild des Referenzwohnhauses. Danach folgt nur noch „Erststart“.
+/// BIM-20: Erstes Bild des Referenzwohnhauses.
 const REFERENZBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
+/// BIM-30: Erstes Bild des Referenzmehrfamilienhauses. Danach folgt nur noch „Erststart“.
+const MEHRFAMILIENBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -372,6 +375,7 @@ impl Plan {
         names.extend(flachdachbild::NAMEN); // BIM-25
         names.extend(erschliessungsbild::NAMEN); // BIM-16
         names.extend(referenzbild::NAMEN); // BIM-20
+        names.extend(mehrfamilienbild::NAMEN); // BIM-30
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -447,6 +451,8 @@ impl Plan {
                         | "Dacheinbau-Flachdach-3D"
                         | "Dachsicherheit-3D"
                         | "Flachdachgefaelle-3D"
+                        | "MFH-3D-Suedseite" // BIM-30
+                        | "MFH-3D-Nordseite"
                 ) || self.view.renderer.settled())
             {
                 r.awaiting = true;
@@ -517,6 +523,7 @@ impl Plan {
                             || *n == FLACHDACHBILD // BIM-25
                             || *n == ERSCHLIESSUNGSBILD // BIM-16
                             || *n == REFERENZBILD // BIM-20
+                            || *n == MEHRFAMILIENBILD // BIM-30
                     })
                 {
                     r.index = first;
@@ -629,6 +636,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
                 n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16
                 n if n >= FLACHDACHBILD => flachdachbild::screen(self, n - FLACHDACHBILD), // BIM-25

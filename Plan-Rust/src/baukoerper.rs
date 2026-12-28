@@ -24,7 +24,6 @@ pub(crate) mod gruendung;
 pub(crate) mod wandform;
 mod mehrlauf;
 // BIM-30 · Mehrere freie Platten in einem Schritt.
-#[allow(dead_code)] // Bis das Referenzmehrfamilienhaus im Startfenster steht.
 pub(crate) mod plattenserie;
 mod treppenfenster;
 pub(crate) use mehrlauf::{Form, Turn};
