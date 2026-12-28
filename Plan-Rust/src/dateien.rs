@@ -106,6 +106,7 @@ enum Next {
     Example,
     Campus,
     Residence,
+    Reference, // BIM-20
     Hill,
     Open(PathBuf),
     Recover(PathBuf),
@@ -120,6 +121,7 @@ impl Next {
             Next::Campus => "Büropark öffnen".into(),
             Next::Residence => "Wohnhaus mit Anbau öffnen".into(),
             Next::Hill => "Wohnhaus am Hang öffnen".into(),
+            Next::Reference => "Referenzwohnhaus öffnen".into(),
             Next::Open(path) => format!("{} öffnen", name(path)),
             Next::Recover(_) => "Arbeitsstand wiederherstellen".into(),
             Next::Quit => "CAD NG schließen".into(),
@@ -427,6 +429,9 @@ impl Plan {
     pub(crate) fn request_hill(&mut self) {
         self.request(Next::Hill)
     }
+    pub(crate) fn request_reference_house(&mut self) {
+        self.request(Next::Reference)
+    }
     pub fn request_residence(&mut self) {
         self.request(Next::Residence)
     }
@@ -485,10 +490,12 @@ impl Plan {
         let mut buffer = None;
         let mut recovered = None;
         let mut campus = None;
+        let mut serie = None;
         match &to {
             Next::Campus => campus = Some(crate::messung::campus::example()?),
             Next::Hill => campus = Some(crate::gelaende::erdarbeit::hanghaus::project()?),
             Next::Residence => campus = Some(crate::baukoerper::giebelprobe::demo()?),
+            Next::Reference => serie = Some(crate::referenzwohnhaus::bauen()?),
             Next::Open(path) => {
                 if path
                     .extension()
@@ -546,6 +553,7 @@ impl Plan {
                 let (d, b) = campus.unwrap();
                 self.show_residence(d, b);
             }
+            Next::Reference => self.show_reference_house(serie.unwrap()),
             Next::Example => {
                 self.sample_workshop();
                 // UX-05: Beispielwände folgen Grundtypen statt „Ohne Typ“.

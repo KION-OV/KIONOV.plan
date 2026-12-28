@@ -222,6 +222,7 @@ pub(crate) enum Action {
     Example,
     Campus,
     Residence,
+    ReferenceHouse, // BIM-20
     Hill,
     TerrainTools,
     Recovery,
@@ -1067,6 +1068,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Keller, Bestand, Anbau, Haustechnik und Satteldach"
     ),
     cmd!(
+        Action::ReferenceHouse,
+        "Referenzwohnhaus",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Neubau, Bestand, Rückbau und Umbau ab dem leeren Blatt"
+    ),
+    cmd!(
         Action::Campus,
         "Büropark",
         "",
@@ -1297,6 +1305,7 @@ impl Plan {
             Action::Hill => self.request_hill(),
             Action::TerrainTools => self.open_terrain_tools(),
             Action::Residence => self.request_residence(),
+            Action::ReferenceHouse => self.request_reference_house(),
             Action::Recovery => {
                 self.request_recovery();
             }
@@ -1798,6 +1807,11 @@ impl Plan {
                                     true,
                                 ),
                                 (
+                                    Action::ReferenceHouse,
+                                    "Neubau und Umbau · mit Strg+Z bis zum leeren Blatt",
+                                    true,
+                                ),
+                                (
                                     Action::Example,
                                     "Das Beispiel mit zwei Geschossen erkunden",
                                     true,
@@ -2257,6 +2271,7 @@ mod tests {
                 "Haus am Hof",
                 "Wohnhaus mit Anbau",
                 "Wohnhaus am Hang",
+                "Referenzwohnhaus",
                 "Büropark",
                 "Datei öffnen …",
                 "Befehl suchen    Strg+K",
