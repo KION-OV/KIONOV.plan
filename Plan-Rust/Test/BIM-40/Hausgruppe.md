@@ -77,7 +77,7 @@ Die Tabelle zeigt Sollwerte. Ein Vergleich mit dem Programm liegt noch nicht vor
 
 Die [Tests](../../src/hausgruppe/tests.rs) vergleichen Mengen, Fuge, Raumhülle, Schnitt, 3D und IFC mit der Handrechnung. Dazu kommen Rücknahme, Speichern, Fachauftrag, Ablehnungen und das Projekt mit einem Haus.
 
-PRUEFSTAND
+Noch kein Test ist gelaufen. Der erste Übersetzungslauf der Tests ergab zwei Fehler, beide sind behoben. Ein fehlerfreier Übersetzungslauf von Tests und Anwendung steht noch aus.
 
 ## Prüfbilder
 
