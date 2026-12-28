@@ -413,6 +413,8 @@ fn wasser_bedienung_am_einstieg() {
     let at = t.ort(12., 3.);
     t.klick(at);
     assert_eq!(t.e().wasser.tropfen.len(), 1);
+    // Die Rechnung lief durch und zeigt den Weg im Bild.
+    assert!(t.e().wasser.nachher.is_some());
     t.waehle("Rinne setzen");
     for (x, y) in [(9., 7.), (15., 7.)] {
         let at = t.ort(x, y);

@@ -718,7 +718,12 @@ impl Lauf {
             for b in &mut fertig {
                 b.0.sort_by(f64::total_cmp);
             }
-            fertig.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+            // Bei gleichem Anfang der schmalere zuerst. Sonst fiele die Fläche an
+            // einen Streifen, der nur durch Rundung eine Breite hat.
+            fertig.sort_by(|a, b| {
+                let ende = a.0[1].total_cmp(&b.0[1]);
+                a.0[0].total_cmp(&b.0[0]).then(ende)
+            });
             fertig.dedup_by(|b, a| {
                 let gleich = (a.1, a.2) == (b.1, b.2);
                 if gleich {
