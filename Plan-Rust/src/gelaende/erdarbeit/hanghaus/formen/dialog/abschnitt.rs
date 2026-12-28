@@ -34,11 +34,13 @@ pub(super) fn outline_controls(ui: &mut Ui, p: &mut Pit, corner: &mut usize) {
             if p.outline.len() < 64 && ui.button("Ecke einfügen").clicked() {
                 let j = (*corner + 1) % p.outline.len();
                 let q = (p.outline[*corner] + p.outline[j]) * 0.5;
+                p.kante_teilen(*corner);
                 *corner += 1;
                 p.outline.insert(*corner, q);
             }
             if p.outline.len() > 3 && ui.button("Ecke entfernen").clicked() {
                 p.outline.remove(*corner);
+                p.ecke_entfernt(*corner);
                 *corner = (*corner).min(p.outline.len() - 1);
             }
         });
@@ -52,6 +54,7 @@ pub(super) fn outline_controls(ui: &mut Ui, p: &mut Pit, corner: &mut usize) {
 impl Editor {
     pub(in crate::gelaende::erdarbeit::hanghaus::formen) fn start_outline(&mut self) {
         self.drawing = Some(Vec::new());
+        self.erdbau.ziel = None;
         self.placing = false;
         self.original_view = false;
         self.excavation = false;
@@ -98,6 +101,9 @@ impl Editor {
         Ok(())
     }
     pub(super) fn drawing_panel(&mut self, ui: &mut Ui) {
+        if let Some(ziel) = self.erdbau.ziel {
+            return self.erdbau_zeichnen(ui, ziel);
+        }
         ui.label(bold("Freie Sohle", 19.));
         ui.label(
             "Ecken nacheinander auf dem Gelände anklicken. Zum Abschluss die Kontur schließen.",
@@ -143,8 +149,7 @@ impl Editor {
                 ui.add(egui::DragValue::new(&mut p.phase).range(1..=16));
             });
         }
-        let phases: std::collections::BTreeSet<_> =
-            self.params.pit.iter().map(|p| p.phase).collect();
+        let phases = self.params.phasen();
         if !phases.contains(&self.phase) {
             self.phase = *phases.first().unwrap();
         }
@@ -178,6 +183,7 @@ impl Editor {
             }
         }
         ui.separator();
+        ui.small("Mengen ohne Bodenklasse und Zufuhr");
         let mut flow = self.params.flows.get(&id).cloned().unwrap_or_default();
         number(ui, "Wiedereinbau", &mut flow.reuse, 0., 1e9, " m³");
         number(ui, "Abfuhr", &mut flow.haul, 0., 1e9, " m³");
@@ -191,15 +197,28 @@ impl Editor {
             self.params.flows.insert(id, flow);
         }
         ui.small("Mengenplanung ohne Auflockerungsfaktor. Zufuhr wird separat verbucht. Wiedereinbau ändert die Grubengeometrie nicht.");
+        self.klassen_panel(ui);
     }
 
     pub(super) fn layer_controls(&mut self, ui: &mut Ui) {
         ui.label(bold("Schichtmodell", 19.));
         ui.label(&self.current.soil.info);
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.section, false, "Körper");
-            ui.selectable_value(&mut self.section, true, "Profilschnitt");
+            let ist = (self.section, self.erdbau.bohrschnitt);
+            for (wahl, name) in [
+                ((false, false), "Körper"),
+                ((true, false), "Profilschnitt"),
+                ((false, true), "Bohrschnitt"),
+            ] {
+                if ui.selectable_label(ist == wahl, name).clicked() {
+                    (self.section, self.erdbau.bohrschnitt) = wahl;
+                }
+            }
         });
+        if self.erdbau.bohrschnitt {
+            self.bohrschnitt_panel(ui);
+            return;
+        }
         if self.section {
             if self.current.bills.len() > 1 {
                 ui.horizontal_wrapped(|ui| {
@@ -304,6 +323,7 @@ impl Editor {
                 let _ = writeln!(s, "{}", q.report(p));
             }
         }
+        s.push_str(&self.erdbau_blatt());
         s.push_str("\nKeine Prüfung der Gesamtstabilität, des Verbaus oder der Stützmauern. Unabhängige Fachprüfung ausstehend.\n");
         s
     }

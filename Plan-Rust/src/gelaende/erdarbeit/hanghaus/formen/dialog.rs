@@ -1,6 +1,7 @@
 use super::*;
 mod abschnitt;
 pub(super) mod anschluesse;
+pub(super) mod erdbau; // LAND-06, LAND-07
 pub(super) mod netzwerk;
 pub(super) mod wege;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
@@ -30,6 +31,7 @@ pub(crate) struct Editor {
     pub(super) netz: netzwerk::Netz,
     pub(super) hang: anschluesse::Leiste,
     pub(super) wege: wege::Leiste,
+    pub(super) erdbau: erdbau::Eingabe,
     netz_tasten: Option<bool>,
     uid: String,
     epoch: u64,
@@ -156,6 +158,7 @@ impl Editor {
             netz: netzwerk::Netz::neu(&base, &original),
             hang: anschluesse::Leiste::neu(p),
             wege: wege::Leiste::neu(p),
+            erdbau: Default::default(),
             netz_tasten: None,
             walls,
             before,
@@ -251,6 +254,7 @@ impl Editor {
     fn close(&mut self) {
         if self.drawing.take().is_some() {
             self.netz.art = None;
+            self.erdbau.ziel = None;
             self.hint.clear();
             return;
         }
@@ -406,6 +410,7 @@ impl Editor {
                         date: String::new(),
                         layers: vec![(String::new(), 1.)],
                         water: None,
+                        mehr: Default::default(),
                     });
                 }
             }
@@ -607,6 +612,7 @@ impl Editor {
         if let Some(e) = auftrag {
             self.eingriff(&e);
         }
+        self.erdbau_controls(ui);
         if !self.hint.is_empty() {
             ui.colored_label(SUB, &self.hint);
         }
@@ -769,6 +775,7 @@ impl Editor {
             .into_iter()
             .chain(self.hang_aenderungen())
             .chain(self.wege_aenderungen())
+            .chain(self.erdbau_aenderungen())
         {
             row(&name, a, b);
         }
@@ -901,6 +908,9 @@ impl Editor {
                     }
                 }
             }
+        }
+        if self.review {
+            self.offene_punkte(ui);
         }
         ui.colored_label(
             egui::Color32::from_rgb(145, 71, 7),
@@ -1183,9 +1193,8 @@ impl Editor {
             self.schritt(vor);
         }
         if self.params != prev {
-            self.params
-                .flows
-                .retain(|id, _| self.params.pit.iter().any(|q| q.phase == *id));
+            let phasen = self.params.phasen();
+            self.params.flows.retain(|id, _| phasen.contains(id));
             self.recalc();
             c.request_repaint();
         }

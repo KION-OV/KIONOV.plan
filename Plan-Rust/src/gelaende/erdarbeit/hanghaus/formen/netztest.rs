@@ -1015,6 +1015,7 @@ fn gelaendenetz_grenze_schuetzt_mauern_und_gruben() {
         b: Pt::new(x1, 22.),
         height: 1.,
         width: 0.3,
+        bauphase: None,
     };
     // Sohle 2 × 2 m, 1 m tief, Flanken 1 : 1. Oben also 4 × 4 m.
     let grube = |x: f64| Pit {

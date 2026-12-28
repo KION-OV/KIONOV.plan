@@ -16,6 +16,7 @@ mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
+mod erdbaubild; // LAND-06, LAND-07
 pub(crate) mod erschliessungsbild; // BIM-16
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
@@ -126,8 +127,10 @@ const HOTELBILD: usize = UMBAUBILD + umbaubild::NAMEN.len();
 const BUEROBILD: usize = HOTELBILD + hotelbild::NAMEN.len();
 /// BIM-30: Erstes Bild des Referenzmehrfamilienhauses.
 const MEHRFAMILIENBILD: usize = BUEROBILD + buerobild::NAMEN.len();
-/// LAND-03, LAND-04: Erstes Bild zu Flurstücken und Auflagen. Danach folgt nur noch „Erststart“.
+/// LAND-03, LAND-04: Erstes Bild zu Flurstücken und Auflagen.
 const GRUNDSTUECKBILD: usize = MEHRFAMILIENBILD + mehrfamilienbild::NAMEN.len();
+/// LAND-06, LAND-07: Erstes Bild zu Baugrund und Baugrube. Danach folgt nur noch „Erststart“.
+const ERDBAUBILD: usize = GRUNDSTUECKBILD + grundstueckbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -392,6 +395,7 @@ impl Plan {
         names.extend(buerobild::NAMEN); // BIM-29
         names.extend(mehrfamilienbild::NAMEN); // BIM-30
         names.extend(grundstueckbild::NAMEN); // LAND-03, LAND-04
+        names.extend(erdbaubild::NAMEN); // LAND-06, LAND-07
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -553,6 +557,7 @@ impl Plan {
                             || *n == BUEROBILD // BIM-29
                             || *n == MEHRFAMILIENBILD // BIM-30
                             || *n == GRUNDSTUECKBILD // LAND-03, LAND-04
+                            || *n == ERDBAUBILD // LAND-06, LAND-07
                     })
                 {
                     r.index = first;
@@ -665,6 +670,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ERDBAUBILD => erdbaubild::screen(self, n - ERDBAUBILD), // LAND-06, LAND-07
                 n if n >= GRUNDSTUECKBILD => grundstueckbild::screen(self, n - GRUNDSTUECKBILD), // LAND-03, LAND-04
                 n if n >= MEHRFAMILIENBILD => mehrfamilienbild::screen(self, n - MEHRFAMILIENBILD), // BIM-30
                 n if n >= BUEROBILD => buerobild::screen(self, n - BUEROBILD), // BIM-29

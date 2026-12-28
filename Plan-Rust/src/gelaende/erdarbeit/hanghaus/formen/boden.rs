@@ -4,7 +4,7 @@
 use super::*;
 
 const UNKNOWN: &str = "Unbekannt";
-const PALETTE: [[u8; 3]; 8] = [
+pub(super) const PALETTE: [[u8; 3]; 8] = [
     [143, 102, 66],
     [220, 179, 105],
     [138, 165, 176],
@@ -19,6 +19,10 @@ pub(super) struct Model {
     pub mesh: Vec<Facet>,
     pub info: String,
     pub colors: Vec<(String, [u8; 3])>,
+    /// Bohrdreiecke. Nur bei gleicher Schichtfolge entstehen Zellen.
+    pub netz: Vec<([usize; 3], bool)>,
+    /// Abgeleitete Fläche in m²
+    pub flaeche: f64,
     cells: Vec<Cell>,
 }
 
@@ -177,13 +181,86 @@ fn shell(cells: &[Cell], colors: &[(String, [u8; 3])]) -> Vec<Facet> {
     mesh
 }
 
+// Dreieck gleicher Schichtfolge mit jedem Bestandsdreieck schneiden.
+fn zellen(
+    xy: [Pt; 3],
+    bands: &[(usize, Plane)],
+    stock: &Terrain,
+    stock_tin: &[[usize; 3]],
+    cells: &mut Vec<Cell>,
+) -> f64 {
+    let mut area = 0.;
+    for &tri in stock_tin {
+        let pts = tri.map(|i| stock.points[i].p);
+        let mut ring = xy.to_vec();
+        for (a, b) in edges(&pts) {
+            ring = clip(&ring, |p| side(a, b, p));
+            if ring.len() < 3 {
+                break;
+            }
+        }
+        let size = platte::flaeche(&ring);
+        if size <= 1e-10 {
+            continue;
+        }
+        let ground = Plane::new(pts, tri.map(|i| stock.points[i].z));
+        let (min, max) = extent(&ring);
+        let layers = bands.iter().map(|&(id, d)| (id, ground.below(d))).collect();
+        cells.push(Cell {
+            ring,
+            min,
+            max,
+            ground,
+            layers,
+        });
+        area += size;
+    }
+    area
+}
+
+const BELASTET: &str = "Belastet";
+
 impl Model {
+    /// Körper unter einer Fläche zwischen zwei Tiefen unter Bestand.
+    pub(super) fn zone(stock: &Terrain, ring: &[Pt], von: f64, bis: f64) -> R<Self> {
+        let tin = stock.triangulate()?;
+        let mut cells = vec![];
+        let mut flaeche = 0.;
+        for xy in platte::dreiecke(ring) {
+            let eben = |d: f64| Plane::new(xy, [d; 3]);
+            let mut bands = vec![(1, eben(bis))];
+            if von > 0. {
+                bands.insert(0, (0, eben(von)));
+            }
+            flaeche += zellen(xy, &bands, stock, &tin, &mut cells);
+        }
+        Ok(Self {
+            mesh: vec![],
+            info: String::new(),
+            colors: vec![
+                ("Darüber".into(), PALETTE[1]),
+                (BELASTET.into(), PALETTE[3]),
+            ],
+            netz: vec![],
+            flaeche,
+            cells,
+        })
+    }
+    pub(super) fn belastet(&self, pieces: &[([V; 3], [V; 3])]) -> R<f64> {
+        let q = self.quantities(pieces)?;
+        Ok(q.iter()
+            .filter(|(s, _)| s == BELASTET)
+            .map(|(_, m)| m)
+            .sum())
+    }
     pub(super) fn build(stock: &Terrain, bores: &[Bore]) -> R<Self> {
         let unknown = |reason: &str| {
             Ok(Self {
                 mesh: vec![],
                 cells: vec![],
                 colors: vec![],
+                netz: vec![],
+                flaeche: 0.,
                 info: format!("{reason} · Materialmengen unbekannt"),
             })
         };
@@ -221,6 +298,7 @@ impl Model {
         let mut cells = Vec::new();
         let mut colors: Vec<(String, [u8; 3])> = Vec::new();
         let mut gaps = 0;
+        let mut netz = Vec::new();
         let mut area = 0.;
         let plot = stock.plot();
         for ids in tin {
@@ -234,6 +312,7 @@ impl Model {
                         .zip(&b.layers)
                         .all(|((s, _), (name, _))| s.trim() == name.trim())
             });
+            netz.push((ids, !first.is_empty() && same));
             if first.is_empty() || !same {
                 gaps += 1;
                 continue;
@@ -259,34 +338,13 @@ impl Model {
                 }
                 bands.push((id, Plane::new(xy, depth)));
             }
-            for &tri in &stock_tin {
-                let pts = tri.map(|i| stock.points[i].p);
-                let mut ring = xy.to_vec();
-                for (a, b) in edges(&pts) {
-                    ring = clip(&ring, |p| side(a, b, p));
-                    if ring.len() < 3 {
-                        break;
-                    }
-                }
-                let size = platte::flaeche(&ring);
-                if size <= 1e-10 {
-                    continue;
-                }
-                let ground = Plane::new(pts, tri.map(|i| stock.points[i].z));
-                let (min, max) = extent(&ring);
-                let layers = bands.iter().map(|&(id, d)| (id, ground.below(d))).collect();
-                cells.push(Cell {
-                    ring,
-                    min,
-                    max,
-                    ground,
-                    layers,
-                });
-                area += size;
-            }
+            area += zellen(xy, &bands, stock, &stock_tin, &mut cells);
         }
         if cells.is_empty() {
-            return unknown("Keine Fläche mit gleicher Schichtenfolge");
+            return Ok(Self {
+                netz,
+                ..unknown("Keine Fläche mit gleicher Schichtenfolge")?
+            });
         }
         let mut info = format!("{area:.2} m² · Schichttiefen zwischen Bohrungen interpoliert");
         if gaps > 0 {
@@ -297,6 +355,8 @@ impl Model {
             mesh,
             info,
             colors,
+            netz,
+            flaeche: area,
             cells,
         })
     }
@@ -466,6 +526,7 @@ mod tests {
             date: "2026-12-14".into(),
             layers: vec![("Kies".into(), 1.), ("Ton".into(), 3.)],
             water: None,
+            mehr: Default::default(),
         }
     }
     fn prism(z: f64, base: f64) -> ([V; 3], [V; 3]) {
