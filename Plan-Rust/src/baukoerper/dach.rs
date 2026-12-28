@@ -603,6 +603,10 @@ impl Dach {
 pub(crate) fn daecher(b: &Book) -> &[Dach] {
     b.volumes.fit.as_ref().map_or(&[][..], |f| f.daecher.as_slice())
 }
+/// LAND-14: Umriss der Außenwände eines Geschosses in der Außenwandflucht.
+pub(crate) fn aussenflucht(doc: &crate::kern::Doc) -> R<Vec<Pt>> {
+    umriss::aus_waenden(doc)
+}
 /// Abzug eines Körpers in m² mit Rücksicht auf Gauben: Das Hauptdach hinter
 /// den Kehlen einer Satteldachgaube zählt mit. Damit gleicht die Fläche des
 /// Dachkörpers der aus [`Dach::mengen`].

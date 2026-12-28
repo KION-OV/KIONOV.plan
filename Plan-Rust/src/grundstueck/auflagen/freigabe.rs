@@ -70,21 +70,24 @@ pub(crate) fn sperren(book: &Book, p: &Pruefung) -> Vec<String> {
     }
     for b in &p.befunde {
         match &b.urteil {
-            Urteil::Abweichung(t) => out.push(format!("{}: Abweichung, {t}.", b.auflage)),
-            Urteil::Offen(t) => out.push(format!("{} ist offen: {t}.", b.auflage)),
+            Urteil::Abweichung(t) => out.push(format!("{}: Abweichung, {t}.", b.titel())),
+            Urteil::Offen(t) => out.push(format!("{} ist offen: {t}.", b.titel())),
             Urteil::Eingehalten => {}
         }
     }
+    // LAND-14: Was außerhalb steht, ist mit den Auflagen dieses Grundstücks
+    // nicht geprüft. Eine Ausnahme von einer Auflage hilft hier nicht.
+    out.extend(p.ueberbau.iter().map(|t| format!("{t}.")));
     // Auch eine unnötige Ausnahme muss belegt sein, sonst bleibt sie als
     // stillschweigende Zusage im Projekt stehen.
     for x in a.ausnahmen.iter().filter(|x| x.hauslage == p.hauslage && !x.belegt()) {
-        out.push(format!("Unbelegte Ausnahme von {}: Es fehlt {}.", x.auflage, x.fehlt().join(" und ")));
+        out.push(format!("Unbelegte Ausnahme von {}{}: Es fehlt {}.", x.auflage, if x.unten { " · Untergeschosse" } else { "" }, x.fehlt().join(" und ")));
     }
     if !p.entwurf.is_empty() {
         out.push(format!("Das Baugrundstück ist ein Entwurf: {}.", p.entwurf.join(", ")));
     }
     let r = &book.regelwerk;
-    let genutzt: BTreeSet<(&str, &str)> = a.liste.iter().flat_map(|x| x.werte()).map(|w| (w.profil.as_str(), w.fassung.as_str())).collect();
+    let genutzt: BTreeSet<(&str, &str)> = a.liste.iter().flat_map(|x| x.angaben()).map(|(_, w)| (w.profil.as_str(), w.fassung.as_str())).collect();
     for (k, f) in &genutzt {
         if let Some(q) = r.profil(k, f) {
             out.extend(q.sperren(&r.bezug).iter().map(|s| s.zeile()));
@@ -111,7 +114,7 @@ impl crate::app::Plan {
     /// Gibt eine Hauslage frei. Nur aus der Oberfläche durch eine Person, der
     /// Agent hat dafür keinen Auftrag.
     pub(crate) fn auflagen_freigeben(&mut self, hauslage: &str, person: &str, rolle: &str, datum: &str) -> R<String> {
-        let haus = haus::finden(&self.book, hauslage)?;
+        let haus = haus::finden(&self.doc, &self.book, hauslage)?;
         let p = pruefen(&self.book, &haus)?;
         let offen = sperren(&self.book, &p);
         if !offen.is_empty() {

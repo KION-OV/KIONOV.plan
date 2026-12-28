@@ -3,13 +3,20 @@
 //! Gerechnet wird im Gitter der Flurstücke mit dem Maßstab 1 der Projektlage.
 //! Gegenüber der Örtlichkeit weicht eine Länge um den Abbildungsfaktor ab,
 //! höchstens 0,4 mm je Meter. Höhen beziehen sich auf das Bestandsgelände.
+//!
+//! LAND-14: Wände, Dachüberstand und Untergeschosse werden getrennt gemessen.
+//! Ob und wie weit Überstand und Untergeschosse zählen, sagt die Auflage. Zu
+//! Balkonen, Vordächern und Wintergärten gibt es keinen Ansatz. Hängt das
+//! Ergebnis davon ab, bleibt die Auflage offen.
+use super::ansatz::Posten;
+use super::feld::{abstandsflaechen, Ecke, Felder, Vorgaben, Wand};
 use super::haus::Hauslage;
 use super::*;
 use crate::detail::Book;
 use crate::wegsuche::grenzwert::{gueltig, Urteil, RUNDUNG};
 use flurstuecke::{finden, kanten, lot, weg};
 use i_overlay::core::overlay_rule::OverlayRule;
-use super::super::pruefung::{inhalt, op, vereinigung, Ring, Shape};
+use super::super::pruefung::{inhalt, op, vereinigung, zurueck, Ring, Shape};
 use umgebung::abstand_strecken;
 
 /// Flächen unter diesem Wert entstehen durch Rundung.
@@ -17,31 +24,12 @@ const FLAECHE: f64 = 0.01;
 /// Größte Schräge zwischen Baulinie und Außenwand in rad, rund 0,5°.
 const PARALLEL: f64 = 0.0087;
 
-/// Außenwand eines Geschosses mit ihrer Abstandsfläche.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Wand {
-    pub von: XY,
-    pub bis: XY,
-    pub hoehe: f64,
-    pub tiefe: f64,
-}
-impl Wand {
-    /// Einheitsvektor vom Haus weg.
-    pub(super) fn aussen(&self) -> XY {
-        let l = weg(self.von, self.bis);
-        [(self.bis[1] - self.von[1]) / l, -(self.bis[0] - self.von[0]) / l]
-    }
-    pub(crate) fn feld(&self) -> [XY; 4] {
-        let n = self.aussen();
-        let ab = |p: XY| [p[0] + n[0] * self.tiefe, p[1] + n[1] * self.tiefe];
-        [self.von, ab(self.von), ab(self.bis), self.bis]
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Befund {
     pub auflage: String,
     pub art: Art,
+    /// Der Befund gilt für die Untergeschosse.
+    pub unten: bool,
     /// Ergebnis in der Einheit der Auflage, wenn es sich messen lässt.
     pub mass: Option<f64>,
     /// Grenze einschließlich belegter Ausnahme.
@@ -52,6 +40,11 @@ pub(crate) struct Befund {
     /// Ausnahme für diese Hauslage und ob sie belegt ist.
     pub ausnahme: Option<bool>,
 }
+impl Befund {
+    pub(crate) fn titel(&self) -> String {
+        if self.unten { format!("{} · Untergeschosse", self.auflage) } else { self.auflage.clone() }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Pruefung {
@@ -59,13 +52,20 @@ pub(crate) struct Pruefung {
     pub befunde: Vec<Befund>,
     /// Abstandsflächen der ersten auswertbaren Auflage.
     pub waende: Vec<Wand>,
+    /// Bögen an den Gebäudeecken dazu.
+    pub ecken: Vec<Ecke>,
+    /// Teile des Hauses außerhalb des Baugrundstücks.
+    pub ueberbau: Vec<String>,
     /// Kennungen des Baugrundstücks, die nur Entwurf sind.
     pub entwurf: Vec<String>,
     pub hinweise: Vec<String>,
 }
 impl Pruefung {
     pub(crate) fn finden(&self, auflage: &str) -> Option<&Befund> {
-        self.befunde.iter().find(|b| b.auflage == auflage)
+        self.befunde.iter().find(|b| b.auflage == auflage && !b.unten)
+    }
+    pub(crate) fn finden_unten(&self, auflage: &str) -> Option<&Befund> {
+        self.befunde.iter().find(|b| b.auflage == auflage && b.unten)
     }
     /// Abweichungen und offene Auflagen.
     pub(crate) fn zahlen(&self) -> (usize, usize) {
@@ -82,25 +82,34 @@ pub(super) struct Lagebild<'a> {
     pub haus: &'a Hauslage,
     /// Vereinigtes Baugrundstück mit Innenringen.
     pub land: Vec<Shape>,
-    /// Vereinigte Grundfläche des Hauses, außen gegen den Uhrzeigersinn.
+    /// Vereinigte Grundfläche der Wände und Platten, außen gegen den
+    /// Uhrzeigersinn.
     pub umriss: Vec<Shape>,
+    /// Dieselbe Fläche mit Dachüberstand.
+    pub mit_dach: Vec<Shape>,
+    /// Vereinigte Untergeschosse.
+    pub unten: Vec<Shape>,
     pub entwurf: Vec<String>,
-    o: XY,
+    pub o: XY,
 }
 fn minus(r: &[XY], o: XY) -> Ring {
     r.iter().map(|p| [p[0] - o[0], p[1] - o[1]]).collect()
 }
-fn plus(s: Vec<Shape>, o: XY) -> Vec<Shape> {
-    super::super::pruefung::zurueck(s, o)
-}
-/// Vereinigt Ringe rund um `o`. Außenringe laufen gegen den Uhrzeigersinn.
-fn vereint(ringe: impl Iterator<Item = Vec<XY>>, o: XY) -> Vec<Shape> {
+/// Vereinigt Ringe und rechnet dabei rund um `o`. Außenringe laufen gegen den
+/// Uhrzeigersinn.
+pub(super) fn vereint(ringe: impl Iterator<Item = Vec<XY>>, o: XY) -> Vec<Shape> {
     let mut acc: Vec<Shape> = Vec::new();
     for r in ringe {
         let r = vec![minus(&r, o)];
         acc = if acc.is_empty() { op(&vec![r], &vec![], OverlayRule::Union) } else { op(&acc, &r, OverlayRule::Union) };
     }
-    acc
+    zurueck(acc, o)
+}
+fn formkanten(s: &[Shape]) -> impl Iterator<Item = (XY, XY)> + '_ {
+    s.iter().flatten().flat_map(|r| kanten(r))
+}
+fn enthalten(p: XY, s: &[Shape]) -> bool {
+    s.iter().any(|s| innen_punkt(p, &s[0]) && !s[1..].iter().any(|h| innen_punkt(p, h)))
 }
 
 impl<'a> Lagebild<'a> {
@@ -120,33 +129,100 @@ impl<'a> Lagebild<'a> {
         let entwurf = teile.iter().filter(|p| p.entwurf).map(|p| p.flurstueck.kennung.clone()).collect();
         let o = land.first().and_then(|s| s.first()).and_then(|r| r.first()).map(|p| [p[0].floor(), p[1].floor()]).ok_or("Das Baugrundstück hat keine Fläche.")?;
         let gitter = |r: &Vec<Pt>| r.iter().map(|&p| lage.gitter(p)).collect::<Vec<_>>();
-        let umriss = plus(vereint(haus.koerper.iter().map(|k| gitter(&k.ring)), o), o);
+        let waende = || haus.koerper.iter().map(|k| gitter(&k.ring));
+        let mit_dach = vereint(waende().chain(haus.dach.iter().map(|d| gitter(&d.ring))), o);
+        let umriss = if haus.koerper.is_empty() { mit_dach.clone() } else { vereint(waende(), o) };
         if umriss.is_empty() {
-            return Err(format!("{} hat keine Grundfläche.", haus.name));
+            return Err(format!("{} hat über dem Gelände keine Grundfläche.", haus.name));
         }
-        Ok(Self { book, g, lage, haus, land, umriss, entwurf, o })
+        let unten = vereint(haus.untergeschosse.iter().map(|u| gitter(&u.ring)), o);
+        Ok(Self { book, g, lage, haus, land, umriss, mit_dach, unten, entwurf, o })
     }
     /// Fläche außerhalb des Baugrundstücks oder eines anderen Umrisses.
     fn ausserhalb(&self, was: &[Shape], von: &[Shape]) -> f64 {
+        if was.is_empty() {
+            return 0.;
+        }
         let klein = |s: &[Shape]| s.iter().map(|x| x.iter().map(|r| minus(r, self.o)).collect()).collect::<Vec<Shape>>();
         let innen: Vec<Ring> = klein(von).into_iter().flatten().collect();
         inhalt(&op(&klein(was), &innen, OverlayRule::Difference))
     }
+    /// Kanten der Wände und der Untergeschosse, soweit diese darüber
+    /// hinausragen.
     pub(super) fn hauskanten(&self) -> impl Iterator<Item = (XY, XY)> + '_ {
-        self.umriss.iter().flatten().flat_map(|r| kanten(r))
+        let unten: &[Shape] = if self.unten_ragt() { &self.unten } else { &[] };
+        formkanten(&self.umriss).chain(formkanten(unten))
     }
     pub(super) fn grenzen(&self) -> impl Iterator<Item = (XY, XY)> + '_ {
-        self.land.iter().flatten().flat_map(|r| kanten(r))
+        formkanten(&self.land)
     }
     /// Liegt der Punkt auf dem Baugrundstück?
     pub(super) fn auf_land(&self, p: XY) -> bool {
-        self.land.iter().any(|s| innen_punkt(p, &s[0]) && !s[1..].iter().any(|h| innen_punkt(p, h)))
+        enthalten(p, &self.land)
     }
-    fn im_haus(&self, p: XY) -> bool {
-        self.umriss.iter().any(|s| innen_punkt(p, &s[0]) && !s[1..].iter().any(|h| innen_punkt(p, h)))
+    /// Ragen die Untergeschosse über die Grundfläche darüber hinaus?
+    fn unten_ragt(&self) -> bool {
+        self.ausserhalb(&self.unten, &self.umriss) > FLAECHE
     }
-    pub(super) fn draussen(&self) -> f64 {
-        self.ausserhalb(&self.umriss, &self.land)
+    fn unterbau(&self, u: &haus::Unterbau) -> Vec<Shape> {
+        vereint(std::iter::once(self.im_gitter(&u.ring)), self.o)
+    }
+    fn im_gitter(&self, ring: &[Pt]) -> Vec<XY> {
+        ring.iter().map(|&p| self.lage.gitter(p)).collect()
+    }
+    /// Umriss zusammen mit allen Vorbauten.
+    fn mit_vorbauten(&self, form: &[Shape]) -> Vec<Shape> {
+        let mut acc: Vec<Shape> = form.iter().map(|s| s.iter().map(|r| minus(r, self.o)).collect()).collect();
+        for v in &self.haus.vorbauten {
+            acc = op(&acc, &vec![minus(&self.im_gitter(&v.ring), self.o)], OverlayRule::Union);
+        }
+        zurueck(acc, self.o)
+    }
+    /// Größte Entfernung von der Grenze außerhalb des Baugrundstücks.
+    fn jenseits(&self, was: &[Shape]) -> f64 {
+        let bis_grenze = |p: XY| self.grenzen().map(|(c, d)| lot(p, c, d).0).fold(f64::INFINITY, f64::min);
+        was.iter().flatten().flatten().filter(|&&p| !self.auf_land(p)).map(|&p| bis_grenze(p)).fold(0.01, f64::max)
+    }
+    /// Teile außerhalb des Baugrundstücks mit Fläche und Tiefe.
+    fn ueberbau(&self) -> Vec<String> {
+        let zeile = |was: &str, m2: f64, form: &[Shape]| {
+            (m2 > FLAECHE).then(|| format!("{was}: {} m² außerhalb des Baugrundstücks, bis {} m über die Grenze", de(m2, 2), de(self.jenseits(form), 2)))
+        };
+        let wand = self.ausserhalb(&self.umriss, &self.land);
+        let mut out = Vec::new();
+        out.extend(zeile("Haus", wand, &self.umriss));
+        out.extend(zeile("Dachüberstand", self.ausserhalb(&self.mit_dach, &self.land) - wand, &self.mit_dach));
+        for v in &self.haus.vorbauten {
+            let form = vereint(std::iter::once(self.im_gitter(&v.ring)), self.o);
+            out.extend(zeile(&v.name, self.ausserhalb(&form, &self.land), &form));
+        }
+        for u in &self.haus.untergeschosse {
+            let form = self.unterbau(u);
+            out.extend(zeile(&u.name, self.ausserhalb(&form, &self.land), &form));
+        }
+        out
+    }
+    /// So weit steht das Dach rechtwinklig über Wände und Platten hinaus.
+    fn dachueberstand(&self) -> f64 {
+        formkanten(&self.mit_dach)
+            .map(|(a, b)| formkanten(&self.umriss).map(|(c, d)| abstand_strecken(a, b, c, d)).fold(f64::INFINITY, f64::min))
+            .fold(0., f64::max)
+    }
+    /// Untergeschosse neben dem Haus, die über das Gelände ragen.
+    fn unten_ueber_gelaende(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for u in &self.haus.untergeschosse {
+            let form = self.unterbau(u);
+            if self.ausserhalb(&form, &self.umriss) <= FLAECHE {
+                continue;
+            }
+            match self.bezug(&form, Gelaendebezug::TiefsterPunkt) {
+                Ok(g) if u.oben <= g + 0.01 => {}
+                Ok(g) => out.push(format!("„{}“ ragt neben dem Haus bis {} m über das Gelände. Die Abstandsfläche davor ist nicht berücksichtigt", u.name, de(u.oben - g, 2))),
+                Err(_) => out.push(format!("Ob „{}“ neben dem Haus über das Gelände ragt, ist ohne Gelände nicht prüfbar", u.name)),
+            }
+        }
+        out
     }
     /// Höhen des Bestandsgeländes entlang einer Strecke, lückenlos.
     fn gelaende(&self, a: XY, b: XY) -> R<Vec<[f64; 2]>> {
@@ -158,7 +234,7 @@ impl<'a> Lagebild<'a> {
         }
     }
     /// Bezugshöhe an einer Wand.
-    fn bezug_wand(&self, b: Gelaendebezug, von: XY, bis: XY) -> R<f64> {
+    pub(super) fn bezug_wand(&self, b: Gelaendebezug, von: XY, bis: XY) -> R<f64> {
         if let Gelaendebezug::Fest(h) = b {
             return Ok(h);
         }
@@ -168,14 +244,14 @@ impl<'a> Lagebild<'a> {
             _ => z.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min),
         })
     }
-    /// Bezugshöhe für das ganze Haus.
-    fn bezug_haus(&self, b: Gelaendebezug) -> R<f64> {
+    /// Bezugshöhe für einen ganzen Umriss.
+    fn bezug(&self, was: &[Shape], b: Gelaendebezug) -> R<f64> {
         if let Gelaendebezug::Fest(h) = b {
             return Ok(h);
         }
         let mut tief = f64::INFINITY;
         let (mut summe, mut n) = (0., 0.);
-        for (a, e) in self.umriss.iter().flat_map(|s| kanten(&s[0])) {
+        for (a, e) in was.iter().flat_map(|s| kanten(&s[0])) {
             let z = self.gelaende(a, e)?;
             summe += z[0][1];
             n += 1.;
@@ -183,54 +259,48 @@ impl<'a> Lagebild<'a> {
         }
         Ok(if b == Gelaendebezug::Eckenmittel { summe / n } else { tief })
     }
-    /// Außenwände aller Geschosse mit Höhe und Tiefe der Abstandsfläche.
-    pub(super) fn waende(&self, b: Gelaendebezug, faktor: f64, mindest: f64) -> R<Vec<Wand>> {
-        let mut out = Vec::new();
-        for k in self.haus.koerper.iter().filter(|k| k.geschoss) {
-            let ring: Vec<XY> = k.ring.iter().map(|&p| self.lage.gitter(p)).collect();
-            for s in plus(vereint(std::iter::once(ring), self.o), self.o) {
-                for (von, bis) in kanten(&s[0]) {
-                    let hoehe = k.oben - self.bezug_wand(b, von, bis)?;
-                    out.push(Wand { von, bis, hoehe, tiefe: (hoehe * faktor).max(mindest) });
-                }
-            }
-        }
-        Ok(out)
-    }
-    /// Kleinster Abstand des Hauses zu einer Grenze des Baugrundstücks.
-    pub(super) fn grenzabstand(&self) -> f64 {
-        if self.draussen() > FLAECHE {
-            return 0.;
+    /// Kleinster Abstand zu einer Grenze des Baugrundstücks. Jenseits der
+    /// Grenze ist er negativ.
+    fn grenzabstand(&self, was: &[Shape]) -> f64 {
+        if self.ausserhalb(was, &self.land) > FLAECHE {
+            return -self.jenseits(was);
         }
         let mut min = f64::INFINITY;
-        for (a, b) in self.hauskanten() {
+        for (a, b) in formkanten(was) {
             for (c, d) in self.grenzen() {
                 min = min.min(abstand_strecken(a, b, c, d));
             }
         }
         min
     }
-    /// Abstand des Hauses zu einem Verlauf. Null, wenn er darunter liegt.
-    fn abstand_verlauf(&self, a: &Auflage) -> f64 {
+    /// Abstand zu einem Verlauf. Null, wenn er darunter liegt.
+    fn abstand_verlauf(&self, a: &Auflage, was: &[Shape]) -> f64 {
         let n = if a.geschlossen { a.verlauf.len() } else { a.verlauf.len() - 1 };
         let strecke = |i: usize| (a.verlauf[i], a.verlauf[(i + 1) % a.verlauf.len()]);
-        let darin = a.verlauf.iter().any(|&p| self.im_haus(p))
-            || a.geschlossen && self.umriss.iter().any(|s| s[0].iter().any(|&p| innen_punkt(p, &a.verlauf)));
+        let darin = a.verlauf.iter().any(|&p| enthalten(p, was)) || a.geschlossen && was.iter().any(|s| s[0].iter().any(|&p| innen_punkt(p, &a.verlauf)));
         if darin {
             return 0.;
         }
         let mut min = f64::INFINITY;
-        for (p, q) in self.hauskanten() {
+        for (p, q) in formkanten(was) {
             for (c, d) in (0..n).map(strecke) {
                 min = min.min(abstand_strecken(p, q, c, d));
             }
         }
         min
     }
+    /// Ergebnis der räumlichen Auflagen für einen Umriss.
+    fn raeumlich(&self, a: &Auflage, was: &[Shape]) -> f64 {
+        match a.art {
+            Art::Grenzabstand => self.grenzabstand(was),
+            Art::Baugrenze => self.ausserhalb(was, &[vec![a.verlauf.clone()]]),
+            _ => self.abstand_verlauf(a, was),
+        }
+    }
     /// Abstand der Außenwand, die der Baulinie am nächsten liegt.
     fn baulinie(&self, a: &Auflage) -> Option<f64> {
         let mut best: Option<f64> = None;
-        for (p, q) in self.hauskanten() {
+        for (p, q) in formkanten(&self.umriss) {
             for w in a.verlauf.windows(2) {
                 let (c, d) = (w[0], w[1]);
                 let l = weg(c, d);
@@ -249,30 +319,97 @@ impl<'a> Lagebild<'a> {
     }
 }
 
+const OHNE_MASS: &str = "nicht bestimmbar";
+
 /// Zwischenergebnis: Maß, Grenze und Beschreibung.
 struct Messung {
     mass: Option<f64>,
     /// Grenze aus der Auflage, ohne Ausnahme.
     grenze: Option<f64>,
     ist: String,
-    /// Fehlende Angaben. Nicht leer heißt offen.
+    soll: String,
+    /// Fehlende Angaben, ohne die nichts feststeht.
     offen: Vec<String>,
-    /// Das Maß ist eine untere Schranke. Eine Abweichung steht damit fest,
-    /// ein Einhalten nicht.
-    mindestens: bool,
+    /// Was im Maß noch fehlt. Es kann nur schlechter werden: Eine Abweichung
+    /// steht damit fest, ein Einhalten nicht.
+    schranke: Vec<String>,
+    /// Maß mit Dachüberstand, wenn die Auflage ihn nicht regelt.
+    mit_dach: Option<f64>,
+    /// Maß mit allen Vorbauten, dahinter zusätzlich mit einem ungeregelten
+    /// Dachüberstand.
+    mit_vorbau: Option<[f64; 2]>,
+}
+impl Messung {
+    fn neu(a: &Auflage) -> Self {
+        let mut m = Self { mass: None, grenze: None, ist: OHNE_MASS.into(), soll: String::new(), offen: vec![], schranke: vec![], mit_dach: None, mit_vorbau: None };
+        if !a.unsicher.trim().is_empty() {
+            m.offen.push(a.unsicher.trim().to_owned());
+        }
+        if a.art.verlauf() != Verlauf::Keiner {
+            if a.verlauf.is_empty() {
+                m.offen.push("Der Verlauf fehlt".into());
+            }
+            match &a.herkunft {
+                None => m.offen.push("Das Dokument zum Verlauf fehlt".into()),
+                Some(h) if h.stand.is_empty() => m.offen.push("Der Stand des Dokuments fehlt".into()),
+                Some(_) => {}
+            }
+        }
+        m
+    }
+    /// Ansatz der Auflage. Ist er eingetragen, gilt aber nicht mehr, bleibt
+    /// alles offen.
+    fn ansatz(&mut self, a: &Auflage, regeln: &regelwerk::Regelwerk, posten: Posten) -> Option<f64> {
+        match a.ansaetze.get(&posten)?.gueltig(regeln, posten.titel(a.art)) {
+            Ok(w) => Some(w),
+            Err(e) => {
+                self.offen.push(e);
+                None
+            }
+        }
+    }
+}
+fn fehlt(a: &Auflage, posten: Posten) -> String {
+    format!("Ansatz fehlt: {}", posten.titel(a.art))
+}
+fn beschreiben(art: Art, x: f64) -> String {
+    match art {
+        Art::Baugrenze => format!("{} außerhalb", art.mass(x)),
+        Art::Wegerecht => format!("{} bis zur Achse", art.mass(x)),
+        Art::Grenzabstand if x < 0. => format!("{} jenseits der Grenze", art.mass(-x)),
+        _ => art.mass(x),
+    }
+}
+fn summe<'a>(ringe: impl Iterator<Item = &'a Vec<Pt>>) -> f64 {
+    ringe.map(|r| crate::platte::flaeche(r).abs()).sum()
 }
 
 pub(crate) fn pruefen(book: &Book, haus: &Hauslage) -> R<Pruefung> {
     let l = Lagebild::neu(book, haus)?;
-    let mut out = Pruefung { hauslage: haus.name.clone(), befunde: vec![], waende: vec![], entwurf: l.entwurf.clone(), hinweise: haus.hinweise.clone() };
+    let mut out = Pruefung {
+        hauslage: haus.name.clone(),
+        befunde: vec![],
+        waende: vec![],
+        ecken: vec![],
+        ueberbau: l.ueberbau(),
+        entwurf: l.entwurf.clone(),
+        hinweise: haus.hinweise.clone(),
+    };
     if !l.entwurf.is_empty() {
         out.hinweise.push(format!("Das Baugrundstück enthält Entwürfe: {}. Sie sind kein amtlicher Bestand.", l.entwurf.join(", ")));
     }
     let auflagen = &l.g.auflagen;
+    let mut felder = None;
     for a in &auflagen.liste {
-        let m = messen(&l, a, &mut out.waende);
-        let ausnahme = auflagen.ausnahmen.iter().find(|x| x.auflage == a.name && x.hauslage == haus.name);
-        out.befunde.push(urteilen(a, m, ausnahme));
+        let oben = messen(&l, a, &mut felder);
+        for (m, unten) in [(Some(oben), false), (messen_unten(&l, a), true)] {
+            let Some(m) = m else { continue };
+            let ausnahme = auflagen.ausnahmen.iter().find(|x| x.auflage == a.name && x.hauslage == haus.name && x.unten == unten);
+            out.befunde.push(urteilen(a, m, unten, ausnahme, &haus.vorbauten));
+        }
+    }
+    if let Some(f) = felder {
+        (out.waende, out.ecken) = (f.waende, f.ecken);
     }
     let ohne: Vec<&str> = Art::ALLE.into_iter().filter(|x| !auflagen.liste.iter().any(|a| a.art == *x)).map(Art::titel).collect();
     if !ohne.is_empty() {
@@ -281,12 +418,10 @@ pub(crate) fn pruefen(book: &Book, haus: &Hauslage) -> R<Pruefung> {
     Ok(out)
 }
 
-fn messen(l: &Lagebild, a: &Auflage, waende: &mut Vec<Wand>) -> Messung {
+fn messen(l: &Lagebild, a: &Auflage, felder: &mut Option<Felder>) -> Messung {
     let regeln = &l.book.regelwerk;
-    let mut m = Messung { mass: None, grenze: None, ist: "nicht bestimmbar".into(), offen: vec![], mindestens: false };
-    if !a.unsicher.trim().is_empty() {
-        m.offen.push(a.unsicher.trim().to_owned());
-    }
+    let mut m = Messung::neu(a);
+    m.soll = soll(a);
     // Vorgaben
     let mut wert = None;
     if !a.art.wert().is_empty() {
@@ -295,161 +430,236 @@ fn messen(l: &Lagebild, a: &Auflage, waende: &mut Vec<Wand>) -> Messung {
             Err(e) => m.offen.push(e),
         }
     }
-    let verlauf = if a.art.verlauf() == Verlauf::Keiner {
-        true
-    } else {
-        if a.verlauf.is_empty() {
-            m.offen.push("Der Verlauf fehlt".into());
-        }
-        match &a.herkunft {
-            None => m.offen.push("Das Dokument zum Verlauf fehlt".into()),
-            Some(h) if h.stand.is_empty() => m.offen.push("Der Stand des Dokuments fehlt".into()),
-            Some(_) => {}
-        }
-        !a.verlauf.is_empty()
-    };
     if a.art.mit_bezug() && a.bezug.is_none() {
         m.offen.push("Der Höhenbezug fehlt".into());
     }
-    if !verlauf {
+    if a.art.verlauf() != Verlauf::Keiner && a.verlauf.is_empty() {
         return m;
     }
-    match a.art {
-        Art::Baulinie => {
-            m.grenze = wert;
-            match l.baulinie(a) {
-                Some(x) => m.mass = Some(x),
-                None => {
-                    m.ist = "keine Außenwand entlang der Linie".into();
-                    m.mass = Some(l.abstand_verlauf(a));
-                    m.grenze = wert.map(|_| -1.);
-                }
+    m.grenze = match a.art {
+        Art::Baugrenze | Art::Abstandsflaeche => Some(0.),
+        Art::Wegerecht => wert.map(|w| w * 0.5),
+        _ => wert,
+    };
+    // Grundfläche der Wände oder mit Dachüberstand, je nach Ansatz.
+    let mut form = &l.umriss;
+    let mut ueberstand = 0.;
+    let mut vergleich = false;
+    if Posten::fuer(a.art).contains(&Posten::Ueberstand) {
+        ueberstand = l.dachueberstand();
+        if ueberstand > 0.001 {
+            match m.ansatz(a, regeln, Posten::Ueberstand) {
+                Some(u) if ueberstand <= u + 0.001 => {}
+                Some(_) => form = &l.mit_dach,
+                None => vergleich = !a.ansaetze.contains_key(&Posten::Ueberstand),
             }
         }
-        Art::Baugrenze => {
-            m.grenze = Some(0.);
-            m.mass = Some(l.ausserhalb(&l.umriss, &[vec![a.verlauf.clone()]]));
-        }
-        Art::Grenzabstand => {
-            m.grenze = wert;
-            m.mass = Some(l.grenzabstand());
-        }
-        Art::Wegerecht => {
-            m.grenze = wert.map(|w| w * 0.5);
-            m.mass = Some(l.abstand_verlauf(a));
-        }
-        Art::Schutzstreifen => {
-            m.grenze = wert;
-            m.mass = Some(l.abstand_verlauf(a));
+    }
+    let vorbauten = (!l.haus.vorbauten.is_empty()).then(|| [l.mit_vorbauten(form), l.mit_vorbauten(if vergleich { &l.mit_dach } else { form })]);
+    match a.art {
+        Art::Baulinie => match l.baulinie(a) {
+            Some(x) => m.mass = Some(x),
+            None => {
+                m.ist = "keine Außenwand entlang der Linie".into();
+                m.mass = Some(l.abstand_verlauf(a, &l.umriss));
+                m.grenze = wert.map(|_| -1.);
+            }
+        },
+        Art::Baugrenze | Art::Grenzabstand | Art::Wegerecht | Art::Schutzstreifen => {
+            m.mass = Some(l.raeumlich(a, form));
+            m.mit_dach = vergleich.then(|| l.raeumlich(a, &l.mit_dach));
+            m.mit_vorbau = vorbauten.map(|v| v.map(|f| l.raeumlich(a, &f)));
         }
         Art::Grundflaechenzahl => {
-            m.grenze = wert;
-            m.mass = Some(inhalt(&l.umriss) / inhalt(&l.land));
+            let mut anteil = 0.;
+            if l.unten_ragt() {
+                anteil = m.ansatz(a, regeln, Posten::Unten).unwrap_or(0.);
+                if !a.ansaetze.contains_key(&Posten::Unten) {
+                    m.schranke.push(fehlt(a, Posten::Unten));
+                }
+            }
+            let zahl = |form: &[Shape]| (inhalt(form) + anteil * l.ausserhalb(&l.unten, form)) / inhalt(&l.land);
+            m.mass = Some(zahl(form));
+            m.mit_dach = vergleich.then(|| zahl(&l.mit_dach));
+            m.mit_vorbau = vorbauten.map(|v| v.map(|f| zahl(&f)));
         }
         Art::Geschossflaechenzahl => {
-            m.grenze = wert;
-            let summe: f64 = l.haus.koerper.iter().filter(|k| k.geschoss).map(|k| crate::platte::flaeche(&k.ring).abs()).sum();
-            m.mass = Some(summe / inhalt(&l.land));
+            let mut m2 = summe(l.haus.koerper.iter().filter(|k| k.geschoss).map(|k| &k.ring));
+            if !l.haus.untergeschosse.is_empty() {
+                m2 += m.ansatz(a, regeln, Posten::Unten).unwrap_or(0.) * summe(l.haus.untergeschosse.iter().map(|u| &u.ring));
+                if !a.ansaetze.contains_key(&Posten::Unten) {
+                    m.schranke.push(fehlt(a, Posten::Unten));
+                }
+            }
+            m.mass = Some(m2 / inhalt(&l.land));
+            for v in l.haus.vorbauten.iter().filter(|v| v.raum) {
+                m.schranke.push(format!("Ob „{}“ zur Geschossfläche zählt, ist nicht festgelegt", v.name));
+            }
             if !l.haus.flaeche_offen.is_empty() {
-                m.mindestens = true;
-                m.offen.push(l.haus.flaeche_offen.clone());
+                m.schranke.push(l.haus.flaeche_offen.clone());
             }
         }
         Art::Hoehe => {
-            m.grenze = wert;
             if let Some(b) = a.bezug {
-                match l.bezug_haus(b) {
+                match l.bezug(&l.umriss, b) {
                     Ok(h) => m.mass = Some(l.haus.oben() - h),
                     Err(e) => m.offen.push(e),
                 }
             }
             if !l.haus.flaeche_offen.is_empty() {
-                m.mindestens = true;
-                m.offen.push(l.haus.flaeche_offen.clone());
+                m.schranke.push(l.haus.flaeche_offen.clone());
             }
         }
-        Art::Abstandsflaeche => {
-            m.grenze = Some(0.);
-            let mindest = match &a.mindest {
-                None => Some(0.),
-                w => match gueltig(w.as_ref(), regeln, "Mindesttiefe") {
-                    Ok(w) => Some(w.wert),
-                    Err(e) => {
-                        m.offen.push(e);
-                        None
-                    }
-                },
-            };
-            if let (Some(b), Some(f), Some(t)) = (a.bezug, wert, mindest) {
-                match l.waende(b, f, t) {
-                    Ok(w) => {
-                        let alle = plus(vereint(w.iter().filter(|w| w.tiefe > 0.).map(|w| w.feld().to_vec()), l.o), l.o);
-                        let fremd = l.ausserhalb(&alle, &l.land);
-                        m.mass = Some(fremd);
-                        if let Some(x) = w.iter().max_by(|x, y| x.tiefe.total_cmp(&y.tiefe)) {
-                            m.ist = format!("{} auf fremdem Grund, größte Tiefe {} m bei {} m Wandhöhe", a.art.mass(fremd), de(x.tiefe, 2), de(x.hoehe, 2));
-                        }
-                        if waende.is_empty() {
-                            *waende = w;
-                        }
-                    }
-                    Err(e) => m.offen.push(e),
-                }
-            }
-            if !l.haus.wand_offen.is_empty() {
-                m.mindestens = true;
-                m.offen.push(l.haus.wand_offen.clone());
-            }
+        Art::Abstandsflaeche => flaeche_messen(l, a, wert, &mut m, felder),
+    }
+    if let (Some(x), true) = (m.mass, m.ist == OHNE_MASS) {
+        m.ist = beschreiben(a.art, x);
+        if let Some(y) = m.mit_dach.filter(|y| (x - y).abs() > RUNDUNG) {
+            m.ist = format!("{}, mit Dachüberstand {}", m.ist, beschreiben(a.art, y));
+        } else if !std::ptr::eq(form, &l.umriss) {
+            m.ist = format!("{}, einschließlich {} m Dachüberstand", m.ist, de(ueberstand, 2));
+        }
+        if let Some([y, _]) = m.mit_vorbau.filter(|y| (x - y[0]).abs() > RUNDUNG) {
+            m.ist = format!("{}, mit Vorbauten {}", m.ist, beschreiben(a.art, y));
         }
     }
-    if let (Some(x), true) = (m.mass, m.ist == "nicht bestimmbar") {
-        m.ist = match a.art {
-            Art::Baugrenze => format!("{} außerhalb", a.art.mass(x)),
-            Art::Wegerecht => format!("{} bis zur Achse", a.art.mass(x)),
-            _ => a.art.mass(x),
-        };
+    if !l.haus.weitere.is_empty() {
+        m.schranke.push(format!("Weitere Häuser im Projekt sind nicht enthalten: {}", l.haus.weitere.join(", ")));
     }
     m
 }
 
-fn urteilen(a: &Auflage, m: Messung, ausnahme: Option<&Ausnahme>) -> Befund {
+fn flaeche_messen(l: &Lagebild, a: &Auflage, wert: Option<f64>, m: &mut Messung, felder: &mut Option<Felder>) {
+    let regeln = &l.book.regelwerk;
+    let mindest = match &a.mindest {
+        None => Some(0.),
+        w => match gueltig(w.as_ref(), regeln, "Mindesttiefe") {
+            Ok(w) => Some(w.wert),
+            Err(e) => {
+                m.offen.push(e);
+                None
+            }
+        },
+    };
+    let [traufe, giebel, neigung, ecken] = [Posten::Traufe, Posten::Giebel, Posten::Neigung, Posten::Ecken].map(|p| m.ansatz(a, regeln, p));
+    if let (Some(bezug), Some(faktor), Some(mindest)) = (a.bezug, wert, mindest) {
+        match abstandsflaechen(l, &Vorgaben { bezug, faktor, mindest, traufe, giebel, form: a.giebelform, neigung, ecken }) {
+            Ok(f) => {
+                let fremd = l.ausserhalb(&vereint(f.raender(), l.o), &l.land);
+                m.mass = Some(fremd);
+                if let Some(x) = f.waende.iter().max_by(|x, y| x.tiefe.total_cmp(&y.tiefe)) {
+                    let dach = if x.dach > 0.005 { format!(", davon {} m Dachanteil", de(x.dach, 2)) } else { String::new() };
+                    m.ist = format!("{} auf fremdem Grund, größte Tiefe {} m bei {} m Wandhöhe{dach}", a.art.mass(fremd), de(x.tiefe, 2), de(x.hoehe, 2));
+                }
+                m.schranke.extend(f.fehlt.iter().filter(|p| !a.ansaetze.contains_key(*p)).map(|&p| fehlt(a, p)));
+                m.schranke.extend(f.gruende.iter().cloned());
+                if felder.is_none() {
+                    *felder = Some(f);
+                }
+            }
+            Err(e) => m.offen.push(e),
+        }
+    }
+    if !l.haus.wand_offen.is_empty() {
+        m.schranke.push(l.haus.wand_offen.clone());
+    }
+    m.schranke.extend(l.unten_ueber_gelaende());
+}
+
+/// Untergeschosse gegen dieselbe Auflage. Sie bekommen keinen eigenen Befund,
+/// wenn sie nicht über das Haus hinausragen und die Auflage nichts Eigenes
+/// dazu sagt.
+fn messen_unten(l: &Lagebild, a: &Auflage) -> Option<Messung> {
+    if l.unten.is_empty() || !matches!(a.art, Art::Baugrenze | Art::Grenzabstand | Art::Wegerecht | Art::Schutzstreifen) {
+        return None;
+    }
+    if a.art.verlauf() != Verlauf::Keiner && a.verlauf.is_empty() {
+        return None;
+    }
+    let geregelt = a.ansaetze.contains_key(&Posten::Unten);
+    let mut mass = l.raeumlich(a, &l.unten);
+    if !geregelt && (!l.unten_ragt() || a.art == Art::Baugrenze && mass <= FLAECHE) {
+        return None;
+    }
+    let mut m = Messung::neu(a);
+    m.ist = beschreiben(a.art, mass);
+    if !geregelt {
+        m.offen.push(fehlt(a, Posten::Unten));
+    }
+    m.soll = "nicht festgelegt".into();
+    if let Some(w) = m.ansatz(a, &l.book.regelwerk, Posten::Unten) {
+        let zahl = de(w, 2);
+        (m.grenze, m.soll) = match a.art {
+            Art::Baugrenze => {
+                mass *= w;
+                (Some(0.), if w > 0. { format!("vollständig innerhalb, die Fläche außerhalb zählt zu {zahl}") } else { "Untergeschosse zählen nicht".into() })
+            }
+            Art::Wegerecht => (Some(w * 0.5), format!("mindestens {} m bis zur Achse bei {zahl} m Breite", de(w * 0.5, 2))),
+            _ => (Some(w), format!("mindestens {zahl} m")),
+        };
+    }
+    m.mass = Some(mass);
+    Some(m)
+}
+
+/// Vorgabe der Auflage in Worten.
+fn soll(a: &Auflage) -> String {
+    let art = a.art;
+    let regel = match (art, &a.wert) {
+        (Art::Baugrenze, _) => "vollständig innerhalb".to_owned(),
+        (_, None) => format!("{} fehlt", art.wert()),
+        (Art::Abstandsflaeche, Some(w)) => {
+            let anteil = |p: Posten, was: &str| a.ansaetze.get(&p).filter(|x| x.wert() > 0.).map_or(String::new(), |x| format!(" + {} × {was}", de(x.wert(), 2)));
+            let dach = format!("{}{}", anteil(Posten::Traufe, "Dachhöhe an der Traufseite"), anteil(Posten::Giebel, "Giebelhöhe an der Giebelseite"));
+            let hoehe = if dach.is_empty() { "Wandhöhe".to_owned() } else { format!("(Wandhöhe{dach})") };
+            format!("{} × {hoehe}{}, auf eigenem Grund", de(w.wert, 2), a.mindest.as_ref().map_or(String::new(), |x| format!(", mindestens {} m", de(x.wert, 2))))
+        }
+        (Art::Wegerecht, Some(w)) => format!("mindestens {} m bis zur Achse bei {} m Breite", de(w.wert * 0.5, 2), de(w.wert, 2)),
+        (_, Some(w)) => format!("{} {}", if art.mindestens() { "mindestens" } else { "höchstens" }, art.mass(w.wert)),
+    };
+    match a.bezug {
+        Some(b) if art.mit_bezug() => format!("{regel}, {}", b.titel()),
+        _ => regel,
+    }
+}
+
+fn urteilen(a: &Auflage, m: Messung, unten: bool, ausnahme: Option<&Ausnahme>, vorbauten: &[haus::Vorbau]) -> Befund {
     let art = a.art;
     let belegt = ausnahme.map(Ausnahme::belegt);
     // Eine belegte Ausnahme ersetzt die Grenze. Ohne Beleg ändert sie nichts.
     let zugelassen = ausnahme.filter(|x| x.belegt()).and_then(|x| x.wert);
     let grenze = m.grenze.map(|g| zugelassen.unwrap_or(g));
     let toleranz = if art.einheit() == "m²" { FLAECHE } else { RUNDUNG };
-    let abweichung = match (m.mass, grenze) {
+    let vergleichen = |mass: Option<f64>| match (mass, grenze) {
         (Some(x), Some(g)) if art.mindestens() && x < g - toleranz => Some(format!("es fehlen {}", art.mass(g - x))),
         (Some(x), Some(g)) if !art.mindestens() && x > g + toleranz => Some(if g < 0. { "die Baulinie ist nicht eingehalten".into() } else { format!("{} zu viel", art.mass(x - g)) }),
         _ => None,
     };
-    let urteil = match (&abweichung, m.offen.is_empty()) {
-        (Some(t), true) => Urteil::Abweichung(t.clone()),
-        (Some(t), false) if m.mindestens && m.offen.len() == 1 => Urteil::Abweichung(t.clone()),
-        (_, false) => Urteil::Offen(m.offen.join(". ")),
-        (None, true) if m.mass.is_none() || grenze.is_none() => Urteil::Offen("Angaben fehlen".into()),
-        (None, true) => Urteil::Eingehalten,
-    };
-    let regel = match (art, &a.wert) {
-        (Art::Baugrenze, _) => "vollständig innerhalb".to_owned(),
-        (_, None) => format!("{} fehlt", art.wert()),
-        (Art::Abstandsflaeche, Some(w)) => format!(
-            "{} × Wandhöhe{}, auf eigenem Grund",
-            de(w.wert, 2),
-            a.mindest.as_ref().map_or(String::new(), |x| format!(", mindestens {} m", de(x.wert, 2)))
-        ),
-        (Art::Wegerecht, Some(w)) => format!("mindestens {} m bis zur Achse bei {} m Breite", de(w.wert * 0.5, 2), de(w.wert, 2)),
-        (_, Some(w)) => format!("{} {}", if art.mindestens() { "mindestens" } else { "höchstens" }, art.mass(w.wert)),
-    };
-    let mut soll = regel;
-    if let (true, Some(b)) = (art.mit_bezug(), a.bezug) {
-        soll = format!("{soll}, {}", b.titel());
+    let abweichung = vergleichen(m.mass);
+    let mut schranke = m.schranke;
+    if abweichung.is_none() {
+        // Reicht erst beides zusammen für eine Abweichung, wird beides genannt.
+        let dach = vergleichen(m.mit_dach).is_some();
+        let [vorbau, beides] = m.mit_vorbau.map_or([false; 2], |v| v.map(|x| vergleichen(Some(x)).is_some()));
+        if dach || beides && !vorbau {
+            schranke.push(fehlt(a, Posten::Ueberstand));
+        }
+        if vorbau || beides && !dach {
+            let namen: Vec<String> = vorbauten.iter().map(|v| format!("„{}“", v.name)).collect();
+            schranke.push(format!("Nicht festgelegt ist, wie Vorbauten zählen: {}", namen.join(", ")));
+        }
     }
+    let urteil = match abweichung {
+        Some(t) if m.offen.is_empty() => Urteil::Abweichung(t),
+        _ if !m.offen.is_empty() || !schranke.is_empty() => Urteil::Offen(m.offen.into_iter().chain(schranke).collect::<Vec<_>>().join(". ")),
+        _ if m.mass.is_none() || grenze.is_none() => Urteil::Offen("Angaben fehlen".into()),
+        _ => Urteil::Eingehalten,
+    };
+    let mut soll = m.soll;
     if let Some(z) = zugelassen {
         soll = format!("{soll}. Belegte Ausnahme: {}", art.mass(z));
     }
-    Befund { auflage: a.name.clone(), art, mass: m.mass, grenze, ist: m.ist, soll, urteil, ausnahme: belegt }
+    Befund { auflage: a.name.clone(), art, unten, mass: m.mass, grenze, ist: m.ist, soll, urteil, ausnahme: belegt }
 }
 
 /// Punkt am Haus, Punkt auf der Grenze und die Grenzstrecke dazu.

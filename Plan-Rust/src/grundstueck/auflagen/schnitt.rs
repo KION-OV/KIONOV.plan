@@ -32,10 +32,15 @@ pub(crate) struct Schnitt {
     pub ort: XY,
     pub richtung: XY,
     pub haus: Vec<Teil>,
+    /// LAND-14: Untergeschosse und Linien der Dachhaut.
+    pub unten: Vec<Teil>,
+    pub dach: Vec<[[f64; 2]; 2]>,
     /// Stationen und absolute Höhen des Bestandsgeländes.
     pub gelaende: Vec<Vec<[f64; 2]>>,
     /// Station, bis zu der das Haus nach dem Mindestabstand reichen darf.
     pub abstand: Option<f64>,
+    /// Dasselbe für Untergeschosse.
+    pub abstand_unten: Option<f64>,
     /// Anfang und Ende der Abstandsfläche.
     pub abstandsflaeche: Option<[f64; 2]>,
     pub nachbarn: Vec<Nachbar>,
@@ -43,9 +48,11 @@ pub(crate) struct Schnitt {
     pub drueben: Option<String>,
 }
 impl Schnitt {
-    /// Station der Hauskante, die dem Nachbarn am nächsten liegt.
+    /// Station der Hauskante, die dem Nachbarn am nächsten liegt. Trifft der
+    /// Schnitt nur den Keller, zählt dieser.
     pub(crate) fn hauskante(&self) -> f64 {
-        self.haus.iter().map(|t| t.bis).fold(f64::NEG_INFINITY, f64::max)
+        let teile = if self.haus.is_empty() { &self.unten } else { &self.haus };
+        teile.iter().map(|t| t.bis).fold(f64::NEG_INFINITY, f64::max)
     }
     pub(crate) fn gelaende_bei(&self, s: f64) -> Option<f64> {
         self.gelaende.iter().flat_map(|z| z.windows(2)).find_map(|w| {
@@ -58,23 +65,20 @@ impl Schnitt {
 /// Grenzpunkt und Richtung zum Nachbarn.
 fn achse(l: &Lagebild) -> R<(XY, XY)> {
     // Steht das Haus über der Grenze, zeigt der Schnitt den Überstand.
+    // Bei gleichem Abstand zählt die Wandmitte vor der Ecke.
     let mut ueber: Option<(f64, XY, XY)> = None;
-    for (a, b) in l.hauskanten() {
-        for q in [[(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5], a] {
-            if l.auf_land(q) {
-                continue;
-            }
-            let naechste = l
-                .grenzen()
-                .map(|(c, d)| {
-                    let (x, t) = lot(q, c, d);
-                    (x, [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t])
-                })
-                .min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((x, g)) = naechste {
-                if x > 0.01 && ueber.is_none_or(|u| x > u.0 + 1e-6) {
-                    ueber = Some((x, q, g));
-                }
+    let mitten = l.hauskanten().map(|(a, b)| [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
+    for q in mitten.chain(l.hauskanten().map(|k| k.0)).filter(|&q| !l.auf_land(q)) {
+        let naechste = l
+            .grenzen()
+            .map(|(c, d)| {
+                let (x, t) = lot(q, c, d);
+                (x, [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t])
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((x, g)) = naechste {
+            if x > 0.01 && ueber.is_none_or(|u| x > u.0 + 1e-6) {
+                ueber = Some((x, q, g));
             }
         }
     }
@@ -98,18 +102,24 @@ pub(crate) fn schneiden(book: &Book, haus: &Hauslage, p: &Pruefung) -> R<Schnitt
     let bei = |s: f64| [ort[0] + richtung[0] * s, ort[1] + richtung[1] * s];
     let (a, b) = (bei(-WEITE), bei(WEITE));
     let station = |t: f64| t * 2. * WEITE - WEITE;
-    let mut teile = Vec::new();
-    for k in &haus.koerper {
-        let ring: Vec<XY> = k.ring.iter().map(|&q| l.lage.gitter(q)).collect();
+    let teil = |ring: &[Pt], unten: f64, oben: f64| {
+        let ring: Vec<XY> = ring.iter().map(|&q| l.lage.gitter(q)).collect();
         let (lo, hi) = kanten(&ring)
             .filter_map(|(c, d)| treffpunkt(a, b, c, d))
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), t| (lo.min(t), hi.max(t)));
-        if hi > lo {
-            teile.push(Teil { von: station(lo), bis: station(hi), unten: k.unten, oben: k.oben });
-        }
-    }
-    if teile.is_empty() {
+        (hi > lo).then(|| Teil { von: station(lo), bis: station(hi), unten, oben })
+    };
+    let teile: Vec<Teil> = haus.koerper.iter().filter_map(|k| teil(&k.ring, k.unten, k.oben)).collect();
+    let unten: Vec<Teil> = haus.untergeschosse.iter().filter_map(|u| teil(&u.ring, u.unten, u.oben)).collect();
+    if teile.is_empty() && unten.is_empty() {
         return Err("Der Schnitt trifft das Haus nicht.".into());
+    }
+    let (p0, p1) = (l.lage.lokal(a), l.lage.lokal(b));
+    let mut dach = Vec::new();
+    for d in &haus.dach {
+        for (x, y) in crate::platte::strecken(&d.ring, p0, p1) {
+            dach.push([x, y].map(|x| [x - WEITE, d.hoehe(p0 + (p1 - p0) * (x / (2. * WEITE)))]));
+        }
     }
     let gelaende = book
         .site
@@ -125,6 +135,12 @@ pub(crate) fn schneiden(book: &Book, haus: &Hauslage, p: &Pruefung) -> R<Schnitt
         .filter_map(|a| gueltig(a.wert.as_ref(), &book.regelwerk, "").ok())
         .map(|w| -w.wert)
         .min_by(f64::total_cmp);
+    let abstand_unten = auflagen
+        .iter()
+        .filter(|a| a.art == Art::Grenzabstand && !unten.is_empty())
+        .filter_map(|a| a.ansaetze.get(&Posten::Unten)?.gueltig(&book.regelwerk, "").ok())
+        .map(|w| -w)
+        .min_by(f64::total_cmp);
     // Nur Wände, die zur Grenze zeigen, reichen mit ihrer Fläche hinüber.
     let abstandsflaeche = p
         .waende
@@ -133,7 +149,8 @@ pub(crate) fn schneiden(book: &Book, haus: &Hauslage, p: &Pruefung) -> R<Schnitt
             let n = w.aussen();
             let c = n[0] * richtung[0] + n[1] * richtung[1];
             let t = treffpunkt(a, b, w.von, w.bis)?;
-            (c > 0.01).then(|| [station(t), station(t) + w.tiefe / c])
+            let tiefe = w.tiefe_bei(weg(w.von, bei(station(t))));
+            (c > 0.01).then(|| [station(t), station(t) + tiefe / c])
         })
         .max_by(|x, y| x[1].total_cmp(&y[1]));
     let nachbarn = l
@@ -156,5 +173,5 @@ pub(crate) fn schneiden(book: &Book, haus: &Hauslage, p: &Pruefung) -> R<Schnitt
         .map(|p| p.flurstueck)
         .find(|f| innen_punkt(q, &f.aussen) && !f.innen.iter().any(|h| innen_punkt(q, h)))
         .map(|f| f.kennung);
-    Ok(Schnitt { ort, richtung, haus: teile, gelaende, abstand, abstandsflaeche, nachbarn, drueben })
+    Ok(Schnitt { ort, richtung, haus: teile, unten, dach, gelaende, abstand, abstand_unten, abstandsflaeche, nachbarn, drueben })
 }

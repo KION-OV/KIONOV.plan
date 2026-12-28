@@ -24,7 +24,7 @@ fn plan() -> Box<Plan> {
     p
 }
 fn gerechnet(p: &Plan, lage: &str) -> Pruefung {
-    pruefen(&p.book, &haus::finden(&p.book, lage).unwrap()).unwrap()
+    pruefen(&p.book, &haus::finden(&p.doc, &p.book, lage).unwrap()).unwrap()
 }
 fn sperren(p: &Plan, lage: &str) -> Vec<String> {
     freigabe::sperren(&p.book, &gerechnet(p, lage))
@@ -39,6 +39,7 @@ fn ausnahme(auflage: &str, lage: &str, wert: Option<f64>, beleg: &str) -> Vorgan
     Vorgang::Ausnahme(Ausnahme {
         auflage: auflage.into(),
         hauslage: lage.into(),
+        unten: false,
         wert,
         angaben: regelwerk::Ausnahme { gegenstand: "Erfundener Testfall".into(), begruendung: "Erfundene Begründung".into(), beleg: beleg.into() },
     })
@@ -84,7 +85,7 @@ fn zwei_hauslagen_nach_handrechnung() {
 #[test]
 fn grenzkonflikt_im_schnitt() {
     let p = plan();
-    let h = haus::finden(&p.book, LAGE_B).unwrap();
+    let h = haus::finden(&p.doc, &p.book, LAGE_B).unwrap();
     let s = schnitt::schneiden(&p.book, &h, &gerechnet(&p, LAGE_B)).unwrap();
     near(s.ort[0], beispiel::xy(0., 13.)[0], 1e-4);
     near(s.ort[1], beispiel::xy(0., 13.)[1], 1e-4);
@@ -208,7 +209,7 @@ fn belegte_ausnahme_freigabe_und_ihr_verfall() {
     p.auflagen_freigeben(LAGE_B, "Erika Muster", "Fachplanung", "2026-12-28").unwrap();
     assert_eq!(p.back.len(), schritte + 1);
     let gilt = |p: &Plan| {
-        let h = haus::finden(&p.book, LAGE_B).unwrap();
+        let h = haus::finden(&p.doc, &p.book, LAGE_B).unwrap();
         freigabe::gilt(&p.book, &h, &pruefen(&p.book, &h).unwrap()).is_some()
     };
     assert!(gilt(&p));

@@ -139,6 +139,7 @@ impl Ansicht {
                     a.fehler = e;
                 }
             }
+            9 | 10 => a.hauslage_zeigen(super::auflagen::haus::BESTAND, ix == 10), // LAND-14
             5 => a.hauslage_zeigen(beispiel::LAGE_B, true),
             // LAND-15
             _ => {

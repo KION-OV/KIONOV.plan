@@ -1,9 +1,10 @@
 //! LAND-03, LAND-04, LAND-13, LAND-15 · Flurstücke, Umgebung und Baufenster im echten Fenster,
-//! auf dem erfundenen Prüffall mit der erfundenen Ortsregel.
+//! auf dem erfundenen Prüffall mit der erfundenen Ortsregel. LAND-14 zeigt
+//! Dach und Keller am eigenen Prüfhaus.
 use super::technikbild;
 use crate::{app::Plan, grundstueck::dialog::Ansicht};
 
-pub(super) const NAMEN: [&str; 9] = [
+pub(super) const NAMEN: [&str; 11] = [
     "Flurstuecke-Kataster",
     "Flurstuecke-Verbunden",
     "Flurstuecke-Geteilt",
@@ -13,10 +14,14 @@ pub(super) const NAMEN: [&str; 9] = [
     "Flurstuecke-Weitergeben",
     "Umgebung-3D", // LAND-13
     "Umgebung-Luftbild",
+    "Abstandsflaechen-Lageplan", // LAND-14
+    "Abstandsflaechen-Schnitt", // LAND-14
 ];
 
 /// LAND-13 · Umgebung in der 3D-Ansicht, ohne Arbeitsbereich.
 const DREI_D: usize = 7;
+/// LAND-14 · Ab hier steht das Prüfhaus mit Dach und Keller auf dem Grundstück.
+const ABSTAND: usize = 9;
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
@@ -27,7 +32,11 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     // Das Gebäude der vorigen Bilder gehört nicht zu diesem Grundstück.
     p.doc = Default::default();
     p.book = Default::default();
-    p.grundstueck_beispiel().expect("Prüffall Grundstück");
+    if ix < ABSTAND {
+        p.grundstueck_beispiel().expect("Prüffall Grundstück");
+    } else {
+        p.abstandsflaechen_beispiel(crate::baukoerper::dach::Form::Sattel, 45.).expect("Prüffall Abstandsflächen");
+    }
     p.perspective = ix == DREI_D;
     if ix == DREI_D {
         // Ein Baum und ein Gebäude ohne Höhe neben den belegten.
