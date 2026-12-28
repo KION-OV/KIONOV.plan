@@ -19,9 +19,8 @@ fn bestand_messen(p: &Plan) -> Masse {
     let anbau_waende = waende(eg, &ANBAU);
     let laenge = |w: &[Item]| w.iter().map(|w| w.a.dist(w.b)).sum::<f64>();
     let umriss = &h.levels[EG].plate.outline;
-    let spanne = |f: fn(&Pt) -> f64| {
-        umriss.iter().map(f).fold(f64::MIN, f64::max) - umriss.iter().map(f).fold(f64::MAX, f64::min)
-    };
+    // Außenmaß an den Wänden: Achse und halbe Wanddicke auf beiden Seiten.
+    let [nord, ost, sued, west] = [0, 1, 2, 3].map(|i| &aussen[1][i]);
     let anzahl = |d: &Doc| d.items.iter().filter(|i| i.kind.is_opening()).count() as f64;
     let dach = |form: Form| dachliste(&p.book).iter().find(|d| d.form == form).expect("Dach");
     let (sattel, pult) = (dach(Form::Sattel), dach(Form::Pult));
@@ -50,8 +49,8 @@ fn bestand_messen(p: &Plan) -> Masse {
     BTreeMap::from([
         ("A1", laenge(&aussen[1][..1])),
         ("A2", laenge(&aussen[1][3..])),
-        ("A3", spanne(|p| p.x)),
-        ("A4", spanne(|p| p.y)),
+        ("A3", ost.a.x - west.a.x + (ost.thick + west.thick) * 0.5),
+        ("A4", sued.a.y - nord.a.y + (sued.thick + nord.thick) * 0.5),
         ("A5", laenge(&aussen[1])),
         ("A6", laenge(&anbau_waende)),
         ("R1", raum(ug, 5., 1.)),

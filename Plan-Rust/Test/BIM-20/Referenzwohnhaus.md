@@ -12,7 +12,7 @@ Koordinaten in Metern, x nach Osten, y nach Süden. Der Fußboden im Erdgeschoss
 | --- | --- |
 | Haupthaus | Achsen x 0 bis 10 und y 0 bis 9, Außenwände 36 cm |
 | Geschosse | Keller 2,73 m licht, Erdgeschoss 2,73 m, Obergeschoss 2,50 m |
-| Geschossplatten | 22 cm Rohdecke und 11 cm Fußboden, Dachplatte 20 cm |
+| Geschossplatten | 22 cm Rohdecke und 11 cm Fußboden, Dachplatte 20 cm, Umriss auf den Wandachsen |
 | Innenwände | A bei y 3,50 mit 24 cm, B bei y 5,90 mit 12 cm, C bei x 6,00 im Norden und D bei x 4,00 im Süden mit je 12 cm. Der Keller hat nur A und B. |
 | Treppe | Zwei gerade Läufe übereinander, je 17 Steigungen zu 18 cm, Auftritt 27 cm, Laufbreite 1,00 m, von x 3,50 bis 7,82 auf y 4,20 |
 | Satteldach | 35 Grad, Überstand 50 cm rundum, First von West nach Ost |
@@ -77,3 +77,18 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie wurden aus dem Ent
 **Wände.** Volumen = (Achslänge × lichte Höhe − Öffnungen) × Gesamtdicke. Überschneidungen an den Ecken sind nicht abgezogen. Das entspricht der Regel im Umbauregister.
 
 **Streifenfundamente.** Die Streifen stoßen an den Ecken stumpf aneinander. Im Keller laufen die nördlichen und südlichen 10 + 0,65 = 10,65 m lang durch, die beiden anderen messen 9 − 0,65 = 8,35 m. Beim Anbau läuft der östliche 4 + 0,65 = 4,65 m durch. Die beiden anderen reichen von der Außenkante des Haupthauses bei x 10,18 bis x 13,675 und sind je 3,495 m lang.
+
+**Geschossplatten.** PLAN führt den Umriss der Geschossplatte auf den Wandachsen, siehe „Kontur aus Wandachsen“ in den Geschosseinstellungen. Brutto sind das 10 × 9 = 90 m². Ohne die Treppenöffnung bleiben 90 − 3,861 = 86,139 m². Die Ergebnisse dürfen nicht als Außenmaß der Decke gelesen werden.
+
+### Berichtigungen vor dem ersten Vergleich
+
+Beide Punkte fielen beim Gegenlesen des Quelltexts auf. Zu diesem Zeitpunkt war das Modell noch nicht gelaufen. Die neuen Werte sind von Hand gerechnet.
+
+| Kennung | Alt | Neu | Grund |
+| --- | --- | --- | --- |
+| M7 | 96,9696 m² | 90 m² | Falsche Bezugskante im Handansatz: Außenmaß 10,36 × 9,36 statt Achsmaß 10 × 9 |
+| M8 | 93,1086 m² | 86,139 m² | Folge aus M7, die Treppenöffnung von 3,861 m² bleibt |
+| A3, A4 | 10,36 m, 9,36 m | unverändert | Das Außenmaß ist richtig. Der Test hat es am Plattenumriss gemessen, jetzt an Achse und Dicke der Außenwände |
+| U4 | 38,2344 m² | unverändert | Der Sollwert ist richtig, das Programm rechnete anders |
+
+**Ursache bei U4.** Nach dem Teilabbruch stehen zwei Reste von Wand B frei im Raum. Die Raumerkennung gab in diesem Fall die Fläche bis zu den Wandachsen aus, also einen zu großen Wert, gekennzeichnet als „Achsfläche“. Jetzt führt die Raumkontur um freie Wandstücke herum, wenn sie an eine Raumwand anschließen. Der neue Test in `src/raeume.rs` prüft das mit eigenen Handwerten. Zwei Fälle bleiben bei der gekennzeichneten Achsfläche: eine Wand ohne jeden Anschluss im Raum und ein freies Ende, das im Körper einer anderen Wand steckt.

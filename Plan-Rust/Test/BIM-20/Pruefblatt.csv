@@ -40,8 +40,8 @@ M3;Aussenwaende OG Holzwand;27.922626;m3;0.001;(95 - 17.43715) * 0.36
 M4;Aussenwaende Anbau Holzwand;8.100315;m3;0.001;(32.76 - 5.75895) * 0.30
 M5;Tragende Innenwand EG;5.698152;m3;0.001;(27.3 - 2 * 1.77885) * 0.24
 M6;Leichte Innenwaende EG;5.011236;m3;0.001;2.849076 + 1.1466 + 1.01556
-M7;Geschossplatte brutto;96.9696;m2;0.001;10.36 * 9.36
-M8;Geschossplatte OG ohne Treppenoeffnung;93.1086;m2;0.001;96.9696 - 3.861
+M7;Geschossplatte brutto;90;m2;0.001;10 * 9 auf den Wandachsen
+M8;Geschossplatte OG ohne Treppenoeffnung;86.139;m2;0.001;90 - 3.861
 M9;Bodenplatte Anbau;4.26775;m3;0.001;17.071 * 0.25
 M10;Streifenfundamente Keller;12.35;m3;0.001;(2 * 10.65 + 2 * 8.35) * 0.65 * 0.50
 M11;Streifenfundamente Anbau;3.783;m3;0.001;(4.65 + 2 * 3.495) * 0.65 * 0.50
