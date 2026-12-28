@@ -88,6 +88,8 @@ pub(crate) enum Auftrag {
     ProfilEntfernen { profil: String },
     /// Farbigen Plan im Grundriss zeigen oder ausblenden.
     Anzeigen { sichtbar: bool },
+    /// Farbigen Plan auf Planblatt, im Planbuch und im PDF ausgeben.
+    Drucken { sichtbar: bool },
 }
 
 /// Gefundener Raum mit dauerhaftem Schlüssel.
@@ -335,6 +337,10 @@ impl Auftrag {
             Self::Anzeigen { sichtbar } => {
                 b.einheiten.verborgen = !sichtbar;
                 format!("Farbiger Plan {}", if *sichtbar { "eingeblendet" } else { "ausgeblendet" })
+            }
+            Self::Drucken { sichtbar } => {
+                b.einheiten.auf_blatt = *sichtbar;
+                format!("Farbiger Plan auf Planblatt und PDF {}geschaltet", if *sichtbar { "ein" } else { "aus" })
             }
         };
         b.einheiten.pruefe()?;

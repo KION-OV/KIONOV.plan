@@ -74,7 +74,7 @@ pub(crate) fn flaeche(f: &Formen) -> f64 {
 }
 
 /// Gerade-ungerade Regel über alle Ringe, Löcher zählen als außen.
-pub(super) fn enthaelt(f: &Formen, p: Pt) -> bool {
+pub(crate) fn enthaelt(f: &Formen, p: Pt) -> bool {
     f.iter()
         .flatten()
         .filter(|r| crate::teilgeschoss::innen(&punkte(r), p))

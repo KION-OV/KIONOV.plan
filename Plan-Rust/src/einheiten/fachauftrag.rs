@@ -12,7 +12,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "nutzungseinheiten",
     titel: "Nutzungseinheiten und Flächen",
     beschreibung: "Räume zu Wohnungen und anderen Nutzungseinheiten zusammenfassen, auch über mehrere Geschosse, mit Nummer, Name, Nutzung und Lage. Balkone und Terrassen zuordnen, Räume einstufen und die Rechenregel für die Wohnfläche wählen.",
-    anleitung: "Fachauftrag Nutzungseinheiten. „anlegen“ erzeugt eine Einheit und ordnet gleich Räume zu, „zuordnen“ und „loesen“ ändern die Räume, „aendern“ setzt nur die genannten Angaben, „entfernen“ löst die Einheit auf. „einheit“ ist die Zahl „id“ aus „daten“. Ein Raum steht als „geschoss“, von unten ab 0, und „raum“ mit „nummer“ aus „daten“ oder „punkt“ mit x und y in Metern, y zeigt nach unten. Jeder Raum gehört höchstens zu einer Einheit. Die Nummer hat höchstens 16 Zeichen, der Name 40, die Lage 60. „einstufen“ setzt Flächenart und Wohnart, was fehlt, folgt wieder dem Raumnamen. „freiflaeche“ ordnet eine Platte oder einen Rücksprung aus „freiflaechen“ zu. Einen eigenen „anteil“ von 0 bis 1 nur nennen, wenn er im Auftrag steht. „profil_waehlen“ nimmt einen Schlüssel aus „profile“. Flächen rechnet das Programm. Nenne keine eigenen Flächen, Anteile oder Rechtsaussagen. Offene Regeln bleiben offen.",
+    anleitung: "Fachauftrag Nutzungseinheiten. „anlegen“ erzeugt eine Einheit und ordnet gleich Räume zu, „zuordnen“ und „loesen“ ändern die Räume, „aendern“ setzt nur die genannten Angaben, „entfernen“ löst die Einheit auf. „einheit“ ist die Zahl „id“ aus „daten“. Ein Raum steht als „geschoss“, von unten ab 0, und „raum“ mit „nummer“ aus „daten“ oder „punkt“ mit x und y in Metern, y zeigt nach unten. Jeder Raum gehört höchstens zu einer Einheit. Die Nummer hat höchstens 16 Zeichen, der Name 40, die Lage 60. „einstufen“ setzt Flächenart und Wohnart, was fehlt, folgt wieder dem Raumnamen. „freiflaeche“ ordnet eine Platte oder einen Rücksprung aus „freiflaechen“ zu. Einen eigenen „anteil“ von 0 bis 1 nur nennen, wenn er im Auftrag steht. „profil_waehlen“ nimmt einen Schlüssel aus „profile“. „anzeigen“ schaltet den farbigen Plan am Bildschirm, „drucken“ auf Planblatt und PDF. Flächen rechnet das Programm. Nenne keine eigenen Flächen, Anteile oder Rechtsaussagen. Offene Regeln bleiben offen.",
     schema,
     auszug,
     vorschau,
@@ -31,10 +31,11 @@ fn schema() -> Value {
         json!({"type": "object", "additionalProperties": false, "required": noetig, "properties": felder})
     };
     let punkt = objekt(&["x", "y"], json!({"x": zahl, "y": zahl}));
+    // Das Schema hat eine feste Größengrenze. Der innere Raumschlüssel steht
+    // nicht in den Daten für den Agenten und fehlt deshalb auch hier.
     let raum = json!({"anyOf": [
         objekt(&["nummer"], json!({"nummer": text})),
         objekt(&["punkt"], json!({"punkt": punkt})),
-        objekt(&["schluessel"], json!({"schluessel": text})),
     ]});
     let raeume = json!({"type": "array", "items": objekt(&["geschoss", "raum"], json!({"geschoss": ganz, "raum": raum}))});
     let nutzung = worte(Nutzung::ALLE);
@@ -48,12 +49,11 @@ fn schema() -> Value {
         v("einstufen", &["raeume"], json!({"raeume": raeume, "flaechenart": worte(Flaechenart::ALLE), "wohnart": worte(Wohnart::ALLE)})),
         v("freiflaeche", &["einheit", "flaeche", "art"], json!({"einheit": ganz, "flaeche": text, "art": worte(Freiart::ALLE), "anteil": zahl})),
         v("freiflaeche_loesen", &["flaeche"], json!({"flaeche": text})),
-        v("profil_waehlen", &["profil"], json!({"profil": text})),
+        objekt(&["auftrag", "profil"], json!({"auftrag": worte(&["profil_waehlen", "profil_entfernen"]), "profil": text})),
         v("profil_anlegen", &["vorlage", "schluessel", "name", "quelle", "stand"],
             json!({"vorlage": text, "schluessel": text, "name": text, "quelle": text, "stand": text})),
         v("profil_regel", &["profil", "posten"], json!({"profil": text, "posten": worte(Posten::ALLE), "wert": zahl, "fundstelle": text})),
-        v("profil_entfernen", &["profil"], json!({"profil": text})),
-        v("anzeigen", &["sichtbar"], json!({"sichtbar": {"type": "boolean"}})),
+        objekt(&["auftrag", "sichtbar"], json!({"auftrag": worte(&["anzeigen", "drucken"]), "sichtbar": {"type": "boolean"}})),
     ]})
 }
 

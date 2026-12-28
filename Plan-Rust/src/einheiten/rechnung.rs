@@ -111,6 +111,13 @@ pub(crate) struct Freiwert {
     pub flaeche: f64,
     pub wohn: Betrag,
 }
+impl Freiwert {
+    /// Gewählte Art. Über einem Rücksprung liegt meist eine Terrasse.
+    pub fn art_oder_vorschlag(&self) -> Freiart {
+        let vorschlag = if self.key.starts_with("ruecksprung/") { Freiart::Terrasse } else { Freiart::Balkon };
+        self.art.unwrap_or(vorschlag)
+    }
+}
 
 /// Werte eines Geschosses. Ohne geschlossene Außenwand fehlen BGF, KGF und BRI.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -504,7 +511,14 @@ fn freiflaechen(book: &Book, ebenen: &[Ebene], p: &Profil) -> Vec<Freiwert> {
         Some((b.ix(book)?, format!("platte/{}", b.id), b.label.clone(), form))
     });
     let bereiche = book.teilebenen.bereiche.values().filter(|b| b.art == Art::Ruecksprung);
-    let bereiche = bereiche.map(|b| (b.ebene, format!("ruecksprung/{}", b.id), b.oeffnung(), formen::aus(&b.kontur)));
+    // Die Terrasse liegt auf dem Geschoss unter dem Rücksprung und zählt im
+    // zurückgesetzten Geschoss. Was über das Haus hinausragt, ist keine Fläche.
+    let bereiche = bereiche.map(|b| {
+        let darunter = ebenen.get(b.ebene).and_then(|e| e.huelle.as_ref());
+        let kontur = formen::aus(&b.kontur);
+        let form = darunter.map_or_else(Vec::new, |h| formen::schnitt(&kontur, h));
+        (b.ebene + 1, format!("ruecksprung/{}", b.id), b.oeffnung(), form)
+    });
     platten
         .chain(bereiche)
         .filter_map(|(ebene, key, label, form)| {

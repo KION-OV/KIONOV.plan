@@ -578,6 +578,7 @@ impl Plan {
         self.st.zeichnen.aktiv = false;
         self.stuetze.beenden();
         self.achsen.beenden(); // BIM-33
+        self.einheiten.wahl_beenden(); // BIM-34
         self.text.aktiv = false;
         self.ausbau.bereich = None; // BIM-17
         self.ausbau.zeichnen.abbrechen();
@@ -1033,10 +1034,12 @@ impl Plan {
             self.view.renderer.changed(delta);
             self.bau.inputs = None;
             let achsen = self.achsen_aktiv();
+            let raumwahl = self.einheiten.wahl;
             self.tool(Tool::Select);
             if achsen {
                 self.achsen_fortsetzen(); // BIM-33
             }
+            self.einheiten.wahl = raumwahl; // BIM-34: nach einem Fehlklick weiterwählen
             self.perspective = orbit;
             self.out.open = output;
             self.tech.open = tech;

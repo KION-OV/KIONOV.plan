@@ -65,6 +65,34 @@ Ergänzt am 28. Dezember 2026, bevor das Programm zum ersten Mal lief.
 
 **Luftraum im Dachboden**, 2,00 × 2,00: NRF und BGF je 4,00 m² kleiner, KGF und BRI gleich. **Stütze in A**: 0,30 × 0,30 = 0,09 m² liegt unter 0,1 m² und mindert die Wohnfläche nicht, 0,40 × 0,40 mindert sie um 0,16 m². Beide zählen zur Konstruktionsfläche.
 
+## Satteldachgaube, Rücksprung und zurückgesetztes Obergeschoss
+
+Ergänzt am 28. Dezember 2026, bevor die zugehörigen Tests geschrieben waren.
+
+**Satteldachgaube über C**, x = 11,30 bis 13,70 auf der Nordseite, Front 0,50 hinter der Außenflucht und 0,50 über der Dachfläche, Neigung 45°. Der Abstand vom Gaubenfirst heißt a, höchstens 1,20.
+
+- Oberkante über der Traufe des Hauptdachs: Gaube 0,50 + 0,50 + 1,20 − a = 2,20 − a, Hauptdach t im Abstand t von der Außenflucht. Die Gaube liegt bis t = 2,20 − a höher.
+- Zusätzlicher Rauminhalt: 2 × ∫ (1,70 − a)² ÷ 2 über a von 0 bis 1,20 = (1,70³ − 0,50³) ÷ 3 = **1,596 m³**, BRI DG = **644,942 m³**
+- Dachunterseite unter der Gaube: 0,50 + 2,20 − a = 2,70 − a. Sie liegt bis a = 0,70 mindestens auf 2,00 m. Im Hauptdach beginnt diese Höhe bei t = 1,50. Vom Streifen t = 0,50 bis 1,50 zählen damit 1,40 × 1,00 = 1,40 m² voll statt halb.
+- C im DG: 33,232 m² ab 2 m, 7,960 m² von 1 bis 2 m, 0,936 m² darunter. Wohnfläche C = 79,160 + 0,700 = **79,860 m²**
+
+**Flaches Haus mit zwei Geschossen** für die beiden nächsten Fälle: Außenwände 0,30 dick auf den Achsen 0 bis 10,00 und 0 bis 8,00, lichte Höhe 2,67 und 2,50, Geschossplatten 0,33, Dachplatte 0,20. Je Geschoss ein Raum.
+
+- EG: BGF = 10,30 × 8,30 = **85,490 m²**, NRF = 9,70 × 7,70 = **74,690 m²**, KGF = **10,800 m²**
+
+**Rücksprung** über dem EG an der Südwestecke, Kontur x = −1,00 bis 3,00 und y = 6,00 bis 9,00. Die Außenwände des OG bleiben gezeichnet.
+
+- Teil im Gebäude: 3,15 × 2,15 = 6,7725 m². Teil im Raum: 2,85 × 1,85 = 5,2725 m².
+- OG: BGF = **78,718 m²**, NRF = **69,418 m²**, KGF = **9,300 m²**
+- Die Terrasse liegt im OG auf dem EG: **6,773 m²** bis zur Außenkante der Wand darunter. Der Streifen der Kontur außerhalb des Hauses zählt nicht.
+- Wohnfläche einer Einheit aus Raum und Terrasse: 69,4175 + 6,7725 ÷ 4 = **71,111 m²**
+- BRI EG = 85,49 × 3,00 + 6,7725 × 0,33 = **258,705 m³**. Unter der Terrasse zählt deren Platte mit (Annahme). BRI OG = 78,7175 × (0,33 + 2,50 + 0,20) = **238,514 m³**
+
+**Zurückgesetztes OG**, Außenwände auf den Achsen 0 bis 10,00 und 0 bis 5,00, Dachplatte bis y = 5,00. Die Platte über dem EG bleibt vollständig.
+
+- OG: BGF = 10,30 × 5,30 = **54,590 m²**, NRF = 9,70 × 4,70 = **45,590 m²**, KGF = **9,000 m²**
+- BRI EG = 256,470 + (85,490 − 54,590) × 0,33 = **266,667 m³**, BRI OG = 54,590 × 3,03 = **165,408 m³**
+
 ## Zweites Beispiel zur Konventionalfläche
 
 Ein [Vortrag zur Südtiroler Wohnbauförderung](https://slideplayer.org/slide/14806517/) rechnet 80 m² Wohnfläche, 20 m² Garage, 30 m² Keller und 12 m² Balkon zu **124 m²**: 80 × 1,25 + 20 × 0,60 + 30 × 0,30 + 12 × 0,25.

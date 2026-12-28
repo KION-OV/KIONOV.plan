@@ -109,12 +109,21 @@ impl Tisch {
     pub fn klick_bei(&mut self, pos: Pos2) {
         self.knopf(pos, PointerButton::Primary);
     }
-    /// Rechtsklick auf einen Punkt im Grundriss.
-    pub fn rechts(&mut self, ort: Pt) {
+    fn stelle(&self, ort: Pt) -> Pos2 {
         let (c, s) = (self.p.center, self.p.scale);
         let pos = self.p.area.center() + vec2((ort.x - c.x) as f32, (ort.y - c.y) as f32) * s;
         assert!(self.p.area.contains(pos), "Außerhalb der Zeichenfläche");
+        pos
+    }
+    /// Rechtsklick auf einen Punkt im Grundriss.
+    pub fn rechts(&mut self, ort: Pt) {
+        let pos = self.stelle(ort);
         self.knopf(pos, PointerButton::Secondary);
+    }
+    /// BIM-34: Klick auf einen Punkt im Grundriss.
+    pub fn links(&mut self, ort: Pt) {
+        let pos = self.stelle(ort);
+        self.knopf(pos, PointerButton::Primary);
     }
     fn knopf(&mut self, pos: Pos2, button: PointerButton) {
         self.bild(vec![Event::PointerMoved(pos)], Modifiers::NONE);

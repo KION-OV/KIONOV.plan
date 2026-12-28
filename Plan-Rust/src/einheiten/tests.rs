@@ -167,7 +167,7 @@ fn suedtirol_rechnet_belegtes_und_nennt_offenes() {
 #[test]
 fn landesbeispiel_ergibt_124_quadratmeter() {
     let mut p = leer("Landesbeispiel");
-    let (x, y) = (17.05, 8.2);
+    let (x, y) = (16.85, 8.2);
     let aussen = [(pt(0., 0.), pt(x, 0.)), (pt(x, 0.), pt(x, y)), (pt(x, y), pt(0., y)), (pt(0., y), pt(0., 0.))];
     // Lichte Breiten 10,00 · 2,50 · 3,75 bei 8,00 m Tiefe.
     let innen = [(pt(10.2, 0.), pt(10.2, y)), (pt(12.9, 0.), pt(12.9, y))];
@@ -333,9 +333,9 @@ fn teilgeschoss_rechnet_mit_eigener_hoehe() {
     nah(raum(&e, "Wohnen West"), 36.036, "Netto-Raumfläche bleibt");
 }
 
-#[test]
-fn schleppgaube_bringt_hoehe_und_rauminhalt() {
-    use crate::baukoerper::dach::{daecher, Aenderung, Gaube, Gaubenart};
+/// Gaube über Wohnung C auf der Nordseite, Mitte bei x = 12,50.
+fn mit_gaube(art: crate::baukoerper::dach::Gaubenart, [abstand, breite, hoehe, neigung]: [f64; 4]) -> Ergebnis {
+    use crate::baukoerper::dach::{daecher, Aenderung, Gaube};
     let mut p = pruefhaus::haus().unwrap();
     let d = daecher(&p.book)[0].clone();
     // Traufe auf der Nordseite: Die Dachfläche steigt nach Süden.
@@ -347,22 +347,104 @@ fn schleppgaube_bringt_hoehe_und_rauminhalt() {
         .unwrap();
     let gaube = Gaube {
         id: String::new(),
-        art: Gaubenart::Schlepp,
+        art,
         teil: 0,
         kante,
         mitte: (12.5 - a.x).abs(),
-        abstand: 1.,
-        breite: 2.,
-        hoehe: 1.2,
-        neigung: 15.,
+        abstand,
+        breite,
+        hoehe,
+        neigung,
     };
     p.dach_setzen(Aenderung::Gaube { dach: d.id, gaube }).unwrap();
+    stand(&p)
+}
+
+#[test]
+fn gauben_bringen_hoehe_und_rauminhalt() {
+    use crate::baukoerper::dach::Gaubenart;
+    for (art, masse, [voll, teil, wohnen, bri]) in [
+        (Gaubenart::Schlepp, [1., 2., 1.2, 15.], [32.832, 8.36, 79.66, 645.3136]),
+        (Gaubenart::Sattel, [0.5, 2.4, 0.5, 45.], [33.232, 7.96, 79.86, 644.9425]),
+    ] {
+        let e = mit_gaube(art, masse);
+        let galerie = e.raeume.iter().find(|r| r.label.ends_with("Galerie")).unwrap();
+        nah(galerie.zonen.voll, voll, "ab 2 m");
+        nah(galerie.zonen.teil, teil, "1 bis 2 m");
+        nah(galerie.zonen.niedrig, 0.936, "unter 1 m");
+        nah(flaeche(&e, 3), wohnen, "C mit Gaube");
+        nah(e.geschosse[1].bri.unwrap(), bri, "BRI mit Gaube");
+        nah(e.geschosse[1].nrf, 137.856, "Netto-Raumfläche bleibt");
+    }
+}
+
+/// Zwei Geschosse mit flacher Dachplatte. `tiefe` ist die Achse der südlichen
+/// Außenwand im Obergeschoss.
+fn flaches_haus(tiefe: f64) -> Box<Plan> {
+    let ring = |y: f64| {
+        let e = [pt(0., 0.), pt(10., 0.), pt(10., y), pt(0., y)];
+        [0, 1, 2, 3].map(|i| ((e[i], e[(i + 1) % 4]), 0.3))
+    };
+    let mut p = leer("Flaches Haus");
+    zeichnen(&mut p, 2.67, &ring(8.)).unwrap();
+    p.create_building(Some(false)).unwrap();
+    let mut e = crate::ebenen::Edit::from(p.book.house.as_ref().unwrap());
+    e.height = 2.5;
+    e.cap = vec![pt(0., 0.), pt(10., 0.), pt(10., tiefe), pt(0., tiefe)];
+    let v = crate::ebenen::revise(&p.doc, &p.book, &e).unwrap();
+    p.try_commit_all(v.doc, v.book, false).unwrap();
+    p.height = p.current_height();
+    zeichnen(&mut p, 2.5, &ring(tiefe)).unwrap();
+    p
+}
+
+#[test]
+fn ruecksprung_ergibt_eine_terrasse_im_geschoss_darueber() {
+    let mut p = flaches_haus(8.);
+    crate::teilgeschoss::auftrag::Auftrag::Bereich {
+        art: crate::teilgeschoss::Art::Ruecksprung,
+        ebene: 0,
+        bis: None,
+        kontur: vec![pt(-1., 6.), pt(3., 6.), pt(3., 9.), pt(-1., 9.)],
+    }
+    .ausfuehren(&mut p)
+    .unwrap();
+    anlegen("Oben", vec![bei(1, 6., 3.)]).ausfuehren(&mut p).unwrap();
+    let f = stand(&p).freie[0].clone();
+    assert_eq!((f.ebene, f.art_oder_vorschlag()), (1, Freiart::Terrasse));
+    nah(f.flaeche, 6.7725, "Terrasse");
+    Auftrag::Freiflaeche { einheit: 1, flaeche: f.key, art: Freiart::Terrasse, anteil: None }.ausfuehren(&mut p).unwrap();
     let e = stand(&p);
-    let galerie = e.raeume.iter().find(|r| r.label.ends_with("Galerie")).unwrap();
-    nah(galerie.zonen.voll, 32.832, "ab 2 m");
-    nah(galerie.zonen.teil, 8.36, "1 bis 2 m");
-    nah(flaeche(&e, 3), 79.66, "C mit Gaube");
-    nah(e.geschosse[1].bri.unwrap(), 645.3136, "BRI mit Gaube");
+    geschosswert(&e.geschosse[0], [85.49, 10.8, 74.69, 74.69, 0., 0., 0., 258.7049]);
+    geschosswert(&e.geschosse[1], [78.7175, 9.3, 69.4175, 69.4175, 0., 0., 6.7725, 238.514]);
+    nah(flaeche(&e, 1), 71.1106, "Raum und Terrasse");
+}
+
+#[test]
+fn zurueckgesetztes_obergeschoss() {
+    let p = flaches_haus(5.);
+    let e = stand(&p);
+    geschosswert(&e.geschosse[0], [85.49, 10.8, 74.69, 74.69, 0., 0., 0., 266.667]);
+    geschosswert(&e.geschosse[1], [54.59, 9., 45.59, 45.59, 0., 0., 0., 165.4077]);
+}
+
+#[test]
+fn klick_im_plan_trifft_raum_oder_freiflaeche() {
+    use super::planwahl::treffer;
+    let p = pruefhaus::haus().unwrap();
+    let e = stand(&p);
+    let key = |ebene, x, y| treffer(&e, ebene, pt(x, y)).map(|t| t.key().to_owned());
+    let raum = |name: &str| e.raeume.iter().find(|r| r.label.ends_with(name)).map(|r| r.key.clone());
+    assert_eq!(key(0, 2.5, 6.), raum("Wohnen West"));
+    assert_eq!(key(1, 12.5, 5.), raum("Galerie"));
+    assert_eq!(key(1, 16., 5.), Some(e.freie[0].key.clone()));
+    // Der Balkon liegt nur oben. Wände und die Fläche vor dem Haus zählen nicht.
+    for (ebene, x, y) in [(0, 16., 5.), (0, 5., 6.), (0, -3., 5.)] {
+        assert_eq!(key(ebene, x, y), None, "{ebene} · {x} · {y}");
+    }
+    let auftrag = |id| treffer(&e, 0, pt(2.5, 6.)).unwrap().auftrag(id);
+    assert!(matches!(auftrag(1), Auftrag::Loesen { .. }));
+    assert!(matches!(auftrag(2), Auftrag::Zuordnen { einheit: 2, .. }));
 }
 
 #[test]
@@ -561,6 +643,7 @@ fn ki_agent_schlaegt_vor_und_rechnet_nichts_selbst() {
         (json!({"auftrag": "freiflaeche_loesen", "flaeche": frei}), None),
         (json!({"auftrag": "profil_waehlen", "profil": SUEDTIROL}), None),
         (json!({"auftrag": "anzeigen", "sichtbar": false}), None),
+        (json!({"auftrag": "drucken", "sichtbar": true}), None),
         (json!({"auftrag": "entfernen", "einheit": 2}), None),
     ] {
         operation(&mut p, &FACHAUFTRAG, &gut, luecke, einheiten);

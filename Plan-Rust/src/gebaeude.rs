@@ -472,7 +472,9 @@ impl Plan {
         let (section, view) = (self.section.open, self.perspective);
         let output = self.out.open;
         let tech = self.tech.open;
+        let raumwahl = self.einheiten.wahl;
         self.tool(Tool::Select);
+        self.einheiten.wahl = raumwahl; // BIM-34: Wohnung über mehrere Geschosse
         self.tech.open = tech;
         self.out.open = output;
         self.select(None);

@@ -869,6 +869,9 @@ impl Plan {
         }
         let placing=self.section.panes.placing();
         let can = self.proposal.is_none() && !placing;
+        // BIM-34: Räume einer Nutzungseinheit durch Klick wählen.
+        let raumwahl = can && self.einheiten_eingabe(ui, &resp, raw);
+        let can = can && !raumwahl;
         // CAD-14: Ein Zug, der auf einem Text beginnt, verschiebt den Text.
         let grouped = can
             && self.tool == Tool::Select
@@ -940,7 +943,7 @@ impl Plan {
                 }
             }
         }
-        if resp.clicked() && !grouped && !placing && !text {
+        if resp.clicked() && !grouped && !placing && !text && !raumwahl {
             let zahl = self
                 .masszahl_bei(pos)
                 .filter(|_| self.tool == Tool::Select && can && !shift);
@@ -1150,7 +1153,7 @@ impl Plan {
         for (s, upper) in visible_stairs(&self.book) {
             crate::treppen_ui::draw_stair(&p, o, scale, s, upper, self.section.panes.picked_stair() == Some(s));
         }
-        if idle && !placing {
+        if idle && !placing && !raumwahl {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
                 if let Some(k) = stair {
                     self.pick_model_stair(k);

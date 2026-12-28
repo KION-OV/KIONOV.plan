@@ -1,15 +1,20 @@
 //! BIM-34 · Nutzungseinheiten und Flächen im echten Fenster. Alle Bilder
 //! zeigen den Abnahmefall aus `Test/BIM-34`.
 use super::technikbild;
-use crate::{app::Plan, einheiten::pruefhaus};
+use crate::{
+    app::Plan,
+    einheiten::{pruefhaus, Auftrag},
+};
 
-pub(super) const NAMEN: [&str; 6] = [
+pub(super) const NAMEN: [&str; 8] = [
     "Einheiten-Plan-EG",
     "Einheiten-Plan-DG",
     "Einheiten-Differenz",
     "Einheiten-Raumauswahl",
     "Einheiten-Geschosse",
     "Einheiten-Rechenregeln",
+    "Einheiten-Wahl-im-Plan",
+    "Einheiten-Planblatt",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
@@ -30,11 +35,21 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     }
     let (bereich, einheit) = match ix {
         1 | 3 => (0, Some(3)),
+        6 => (0, Some(2)),
         4 => (1, None),
         5 => (2, None),
         _ => (0, None),
     };
     p.einheiten.zeigen(bereich, einheit);
+    if ix == 6 {
+        p.einheiten_wahl_beginnen();
+    }
+    if ix == 7 {
+        Auftrag::Drucken { sichtbar: true }.ausfuehren(p).expect("Farbiger Plan für Blätter");
+        p.book.meta.scale = 100;
+        p.einheiten.fenster = false;
+        p.open_output(0);
+    }
 }
 
 #[cfg(test)]
@@ -53,7 +68,7 @@ mod tests {
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            assert!(p.einheiten.fenster, "{}", NAMEN[ix]);
+            assert!(p.einheiten.fenster != p.out.open, "{}", NAMEN[ix]);
             assert_eq!(p.einheiten_stand().einheiten.len(), 4, "{}", NAMEN[ix]);
             assert!(p.einheiten_stand().hinweise.is_empty(), "{:?}", p.einheiten_stand().hinweise);
         }

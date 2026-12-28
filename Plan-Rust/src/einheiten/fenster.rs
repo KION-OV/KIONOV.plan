@@ -20,6 +20,10 @@ pub(crate) struct Werkzeug {
     maske: Maske,
     /// Raum oder Freifläche unter dem Zeiger, im Plan hervorgehoben.
     pub(super) zeiger: Option<String>,
+    /// Räume durch Klick im Grundriss zuordnen.
+    pub(crate) wahl: bool,
+    /// Fläche unter dem Zeiger beim Wählen im Grundriss.
+    pub(super) im_plan: Option<String>,
     pub(super) regeln: super::regelansicht::Eingabe,
     cache: RefCell<Option<Cache>>,
 }
@@ -57,16 +61,19 @@ struct Cache {
 }
 impl Cache {
     fn passt(&self, doc: &Doc, b: &Book) -> bool {
-        let a = &self.book;
-        a.einheiten == b.einheiten
-            && self.doc == *doc
-            && a.house == b.house
-            && a.teilebenen == b.teilebenen
-            && a.rooms == b.rooms
-            && a.identity == b.identity
-            && a.volumes == b.volumes
-            && a.tragwerk.stuetzen == b.tragwerk.stuetzen
+        gleich(&self.doc, &self.book, doc, b)
     }
+}
+/// Gleiche Modellteile, also gleiche Flächen.
+pub(super) fn gleich(von: &Doc, a: &Book, doc: &Doc, b: &Book) -> bool {
+    a.einheiten == b.einheiten
+        && von == doc
+        && a.house == b.house
+        && a.teilebenen == b.teilebenen
+        && a.rooms == b.rooms
+        && a.identity == b.identity
+        && a.volumes == b.volumes
+        && a.tragwerk.stuetzen == b.tragwerk.stuetzen
 }
 
 impl Plan {
@@ -126,6 +133,7 @@ impl Plan {
     pub(crate) fn einheiten_fenster(&mut self, c: &Context) {
         if !self.einheiten.fenster {
             self.einheiten.zeiger = None;
+            self.einheiten.wahl_beenden();
             return;
         }
         let stand = self.einheiten_stand();
@@ -133,6 +141,7 @@ impl Plan {
         let frei = self.proposal.is_none() && self.job.is_none();
         let mut w = std::mem::take(&mut self.einheiten);
         w.zeiger = None;
+        let wahl_vorher = w.wahl;
         let (mut offen, mut sofort, mut merken) = (true, None, None);
         Window::new("Nutzungseinheiten und Flächen")
             .id(Id::new("einheiten-fenster"))
@@ -172,7 +181,13 @@ impl Plan {
                 });
             });
         w.fenster = offen;
+        // Ohne gewählte Einheit gibt es im Plan nichts zuzuordnen.
+        w.wahl &= offen && w.einheit.is_some() && w.bereich == Bereich::Einheiten;
+        let beginnt = w.wahl && !wahl_vorher;
         self.einheiten = w;
+        if beginnt {
+            self.einheiten_wahl_beginnen();
+        }
         if let Some(an) = merken {
             self.einheiten_merken(an);
         }
@@ -295,6 +310,14 @@ fn liste(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug, sofort: &mut 
     if ui.checkbox(&mut sichtbar, txt("Farbiger Plan")).on_hover_text("Einheiten im Grundriss farbig und mit Namen zeigen").changed() {
         *sofort = Some(Auftrag::Anzeigen { sichtbar });
     }
+    let mut auf_blatt = book.einheiten.auf_blatt;
+    if ui
+        .checkbox(&mut auf_blatt, txt("Auch auf Planblatt und PDF"))
+        .on_hover_text("Farben, Namen und Flächen der Einheiten in jeder Grundrissausgabe")
+        .changed()
+    {
+        *sofort = Some(Auftrag::Drucken { sichtbar: auf_blatt });
+    }
 }
 
 fn auswahl<T: Copy + PartialEq>(
@@ -373,7 +396,17 @@ fn maske(ui: &mut Ui, book: &Book, w: &mut Werkzeug, sofort: &mut Option<Auftrag
 fn raeume(ui: &mut Ui, s: &Ergebnis, w: &mut Werkzeug, sofort: &mut Option<Auftrag>) {
     let Some(id) = w.einheit else { return };
     ui.separator();
-    ui.label(bold("Räume", 12.5).color(SUB));
+    ui.horizontal(|ui| {
+        ui.label(bold("Räume", 12.5).color(SUB));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let text = if w.wahl { "Wählen beenden" } else { "Im Plan wählen" };
+            ui.toggle_value(&mut w.wahl, txt(text))
+                .on_hover_text("Räume und Freiflächen im Grundriss anklicken, in jedem Geschoss");
+        });
+    });
+    if w.wahl {
+        ui.label(txt("Raum oder Balkon im Grundriss anklicken. Ein zweiter Klick löst ihn wieder. Esc beendet.").color(SUB));
+    }
     if s.raeume.is_empty() {
         ui.label(txt("Im Modell gibt es noch keinen geschlossenen Raum.").color(WARNUNG));
     }
@@ -473,7 +506,7 @@ fn freiflaechen(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug, sofort
             if a.hovered() {
                 w.zeiger = Some(f.key.clone());
             }
-            let mut art = f.art.unwrap_or(Freiart::Balkon);
+            let mut art = f.art_oder_vorschlag();
             let andere_art = f.einheit == Some(id)
                 && auswahl(ui, ("einheiten.freiart", &f.key), 120., &mut art, Freiart::ALLE, Freiart::titel);
             if (a.changed() && drin) || andere_art {
