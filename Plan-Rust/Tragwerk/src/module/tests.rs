@@ -349,6 +349,7 @@ fn holzwerk_liest_das_modell_aus_dem_speicher() {
         .into(),
         nummer,
         digest: format!("{nummer:064}"),
+        solar: vec![],
     }
     };
     let stop = AtomicBool::new(false);
@@ -387,6 +388,7 @@ fn bewehrung_liest_das_modell_aus_dem_speicher() {
         .into(),
         nummer,
         digest: format!("{nummer:064}"),
+        solar: vec![],
     };
     let stop = AtomicBool::new(false);
     let p = Plan::lesen(&bild("5.5", 1), &stop).unwrap();

@@ -21,6 +21,8 @@ Das Modul [`src/regenwasser`](../../src/regenwasser.rs) verfolgt das Regenwasser
 
 Gespeichert werden die Angaben im neuen Projektteil `book.regenwasser`. Dateien ohne diesen Teil bleiben lesbar. Abläufe gehören weiterhin zum Dachmodell.
 
+Notabläufe und Notüberläufe gehören zum [Flachdachgefälle](../BIM-25/Flachdach.md). Diese Entwurfsrechnung verteilt den Regen weiter nur auf die regulären Abläufe. Die Maße von Rinne und Fallrohr stehen im [Bericht zum Dach](../BIM-13/Dach.md#rinne-fallrohr-und-attikaabdeckung).
+
 ## Rechenweg
 
 1. Eine Teilfläche umfasst alle sichtbaren Stücke einer Traufebene. Gemessen wird die Projektion in den Grundriss.

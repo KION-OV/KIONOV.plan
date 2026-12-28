@@ -6,9 +6,10 @@
 //! noch passt, prüft [`auswerten`] jedes Mal neu.
 //!
 //! Moduldaten, Massen, Randabstände und Brandschutzabstände brauchen eine
-//! Quelle. Fehlendes bleibt als offen erkennbar. Ertrag, elektrische
-//! Auslegung und Nachweise gehören nicht hierher. Geändert werden die Angaben
-//! nur über [`Vorgang`].
+//! Quelle. Fehlendes bleibt als offen erkennbar. [`schatten`] prüft die
+//! Besonnung geometrisch, [`strang`] die Stränge am Wechselrichter. Erträge
+//! rechnet BUILDINGPHYSICS, Nachweise führt das Tragwerk. Geändert werden die
+//! Angaben nur über [`Vorgang`].
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -17,14 +18,21 @@ mod belegung;
 mod fachauftrag;
 mod fenster;
 mod flaeche;
+mod last;
+mod schatten;
+mod strang;
 #[cfg(test)]
 pub(crate) mod tests;
+mod uebergabe;
 mod vorgang;
 
-pub(crate) use ansicht::{eigenlasten, flaechen, tabelle};
+pub(crate) use ansicht::{eigenlasten, flaechen, modulkoerper, tabelle};
 pub(crate) use belegung::{auswerten, pruefhinweis, Auswertung, Feldstand};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
+pub(crate) use last::tragwerkslasten;
+pub(crate) use strang::{tabelle as strangtabelle, Strang, Strom, Temperatur, Wechselrichter};
+pub(crate) use uebergabe::uebergabe;
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;
@@ -126,6 +134,12 @@ pub(crate) struct Modul {
     /// Masse in Kilogramm. Beim Kollektor mit Füllung.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub masse: Option<f64>,
+    /// Aperturfläche in m², nur beim Kollektor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apertur: Option<f64>,
+    /// Elektrische Kennwerte für die Strangauslegung, nur bei Photovoltaik.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strom: Option<Strom>,
     pub beleg: Beleg,
 }
 impl Modul {
@@ -151,6 +165,18 @@ impl Modul {
         }
         if let Some(m) = self.masse {
             bereich(m, 0.1, 500., was, "Masse", "kg")?;
+        }
+        if let Some(a) = self.apertur {
+            if self.art == Art::Photovoltaik {
+                return Err(format!("{was} · Eine Aperturfläche gibt es nur beim Kollektor."));
+            }
+            bereich(a, 0.01, self.flaeche(), was, "Aperturfläche", "m²")?;
+        }
+        if let Some(s) = &self.strom {
+            if self.art == Art::Solarthermie {
+                return Err(format!("{was} · Elektrische Kennwerte gibt es nur bei Photovoltaik."));
+            }
+            s.pruefe(was)?;
         }
         self.beleg.pruefe(was)
     }
@@ -179,6 +205,16 @@ pub(crate) enum Aufstellung {
         ausrichtung: f64,
         /// Sonnenhöhe in Grad, bei der die nächste Reihe noch ganz besonnt ist.
         sonnenhoehe: f64,
+    },
+    /// Doppelreihen Rücken an Rücken. Die erste Reihe blickt in Richtung
+    /// `ausrichtung`, die zweite genau entgegengesetzt.
+    OstWest {
+        neigung: f64,
+        ausrichtung: f64,
+        /// Abstand der beiden Oberkanten in Millimetern.
+        spalt: f64,
+        /// Freie Gasse zwischen zwei Doppelreihen in Metern.
+        gasse: f64,
     },
 }
 
@@ -250,6 +286,12 @@ impl Angabe {
             bereich(ausrichtung, 0., 360., was, "Ausrichtung im Plan", "°")?;
             bereich(sonnenhoehe, 1., 89., was, "Sonnenhöhe", "°")?;
         }
+        if let Aufstellung::OstWest { neigung, ausrichtung, spalt, gasse } = self.aufstellung {
+            bereich(neigung, 1., 80., was, "Modulneigung", "°")?;
+            bereich(ausrichtung, 0., 360., was, "Ausrichtung im Plan", "°")?;
+            bereich(spalt, 0., 2000., was, "Abstand der Oberkanten", "mm")?;
+            bereich(gasse, 0., 50., was, "Gasse", "m")?;
+        }
         bereich(self.abstand.rand, 0., 20., was, "Randabstand", "m")?;
         bereich(self.abstand.hindernis, 0., 20., was, "Abstand zu Hindernissen", "m")?;
         self.abstand.beleg.pruefe(&format!("{was} · Abstände"))?;
@@ -293,6 +335,12 @@ pub(crate) struct Solaranlage {
     pub module: Vec<Modul>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub felder: Vec<Feld>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wechselrichter: Vec<Wechselrichter>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub straenge: Vec<Strang>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temperatur: Option<Temperatur>,
 }
 impl Solaranlage {
     pub fn is_empty(&self) -> bool {
@@ -337,7 +385,7 @@ impl Solaranlage {
                 return Err(format!("{} · Die Belegung ist ungültig.", f.name));
             }
         }
-        Ok(())
+        strang::pruefe(self, ids)
     }
 }
 

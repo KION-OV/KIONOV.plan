@@ -89,7 +89,7 @@ impl Tuer {
 pub(crate) enum Verbindungsart {
     /// Treppe ab diesem Geschoss.
     Treppe(usize),
-    /// Eingetragene Rampe oder Aufzug aus BAA-03.
+    /// Gezeichnete oder eingetragene Rampe oder Aufzug aus BAA-03.
     Stufenlos(u32),
 }
 
@@ -391,6 +391,8 @@ impl Netz {
             .values()
             .filter(|b| b.offen_auf(ebene));
         out.extend(offen.filter_map(|b| Vieleck::neu(b.kontur.clone())));
+        // BIM-16: Rampen und Schächte.
+        out.extend(crate::erschliessung::hindernisse(book, ebene).into_iter().filter_map(Vieleck::neu));
         for t in book.teilebenen.teile_auf(ebene) {
             self.hinweise.push(format!(
                 "{}: {} liegt auf eigener Höhe und wird nicht durchsucht.",

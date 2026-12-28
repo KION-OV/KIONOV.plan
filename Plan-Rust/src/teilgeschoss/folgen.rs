@@ -47,7 +47,8 @@ pub(crate) fn nachfuehren(alt: &Doc, neu: &Doc, book: &mut Book, ebene: usize) -
         t.kontur = k;
         zahl += 1;
     }
-    for b in modell.bereiche.values_mut().filter(|b| b.ebene == ebene) {
+    // Öffnungen von Schacht und Rampe folgen ihrem Bauteil, nicht dem Raum.
+    for b in modell.bereiche.values_mut().filter(|b| b.ebene == ebene && !b.art.gefuehrt()) {
         if let Some(k) = neue_kontur(&b.kontur, &vor, &nach) {
             b.kontur = k;
             zahl += 1;

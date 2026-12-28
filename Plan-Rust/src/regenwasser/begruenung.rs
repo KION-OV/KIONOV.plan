@@ -16,8 +16,9 @@ use super::netz::{Anteil, Netz};
 use super::*;
 use crate::baukoerper::dach::daecher;
 use crate::detail::Book;
-use crate::gruendach::{aufteilen, finden, Art as Begruenung, Aufteilung, Bereich, Gruendach};
+use crate::gruendach::{aufteilen, finden, Art as Begruenung, Aufteilung, Bereich, Gruendach, SPEICHER, SPEICHERWAHL};
 use crate::rechnung::{pruefsumme, Art, Eingabe, Rechenmodell, Werte};
+use crate::trinkwasser::block::{Meldung, Stufe};
 use crate::trinkwasser::Angabe;
 
 /// Kleinere Flächen in m² sind Rechenreste der Zerlegung.
@@ -31,7 +32,7 @@ impl<'a> Daecher<'a> {
         let mut out = BTreeMap::new();
         for d in daecher(b) {
             if let Some(g) = finden(b, &d.id).filter(|g| !g.felder.is_empty()) {
-                out.insert(d.id.as_str(), (g, aufteilen(d, g)?));
+                out.insert(d.id.as_str(), (g, aufteilen(b, d, g)?));
             }
         }
         Ok(Self(out))
@@ -114,8 +115,9 @@ pub(crate) fn dachbeiwert_noetig(b: &Book, dach: &str) -> bool {
     let (Some(d), Some(g)) = (d, finden(b, dach)) else {
         return true;
     };
-    aufteilen(d, g).map_or(true, |a| {
-        g.felder.is_empty() || a.grund(Bereich::Rest) + a.grund(Bereich::Durchdringung) > 10. * REST
+    aufteilen(b, d, g).map_or(true, |a| {
+        let uebrig = [Bereich::Rest, Bereich::Durchdringung, Bereich::Gaube, Bereich::Weg];
+        g.felder.is_empty() || uebrig.map(|b| a.grund(b)).iter().sum::<f64>() > 10. * REST
     })
 }
 
@@ -127,9 +129,9 @@ pub(super) struct Speicher {
     pub angabe: Angabe,
 }
 /// Speicher aller Retentionsflächen, deren Wasser über diese Fallrohre läuft,
-/// auch über höhere Dächer. Fehlt die Rückhaltung, steht der Name im zweiten
-/// Teil.
-pub(super) fn speicher(b: &Book, n: &Netz, rohre: &BTreeSet<String>) -> R<(Vec<Speicher>, Vec<String>)> {
+/// auch über höhere Dächer. Was nicht als Speicher zählt, steht mit seinem
+/// Grund im zweiten Teil.
+pub(super) fn speicher(b: &Book, n: &Netz, rohre: &BTreeSet<String>) -> R<(Vec<Speicher>, Vec<Meldung>)> {
     let e = &b.regenwasser;
     let mut offen: Vec<usize> = (0..e.fallrohre.len()).filter(|&i| rohre.contains(&e.fallrohre[i].id)).collect();
     let (mut da, mut ablaeufe) = (BTreeSet::new(), BTreeSet::new());
@@ -152,11 +154,26 @@ pub(super) fn speicher(b: &Book, n: &Netz, rohre: &BTreeSet<String>) -> R<(Vec<S
             }
         }
     }
-    let (mut out, mut fehlt) = (Vec::new(), Vec::new());
+    let (mut out, mut sonst) = (Vec::new(), Vec::new());
     for ((dach, i), flaeche) in flaechen {
         let f = &gruen.0[dach.as_str()].0.felder[i];
         if f.art != Begruenung::Retention {
             continue;
+        }
+        // Ob der Beiwert die Rückhaltung schon enthält, ist eine Angabe am
+        // Gründach. Ohne sie könnte dieselbe Wirkung doppelt zählen.
+        match f.angaben.text(SPEICHERWAHL.0) {
+            Some(t) if t == SPEICHER[0].0 => {}
+            Some(_) => {
+                let text = format!("{} · Der Abflussbeiwert enthält die Rückhaltung des Dachs schon. Sie zählt nicht noch einmal als Speicher.", f.name);
+                sonst.push(Meldung::neu(Stufe::Hinweis, None, text));
+                continue;
+            }
+            None => {
+                let text = format!("{} · Beim Gründach fehlt, ob der Abflussbeiwert die Rückhaltung schon enthält. Sie zählt noch nicht als Speicher.", f.name);
+                sonst.push(Meldung::neu(Stufe::Offen, None, text));
+                continue;
+            }
         }
         match f.angaben.angaben.get("rueckhaltung") {
             // 1 l/m² sind 0,001 m³ je m² Grundfläche.
@@ -166,8 +183,11 @@ pub(super) fn speicher(b: &Book, n: &Netz, rohre: &BTreeSet<String>) -> R<(Vec<S
                 volumen: a.wert * flaeche / 1000.,
                 angabe: a.clone(),
             }),
-            None => fehlt.push(f.name.clone()),
+            None => {
+                let text = format!("{} · Die Rückhaltung des Retentionsdachs fehlt und zählt nicht als Speicher.", f.name);
+                sonst.push(Meldung::neu(Stufe::Offen, None, text));
+            }
         }
     }
-    Ok((out, fehlt))
+    Ok((out, sonst))
 }

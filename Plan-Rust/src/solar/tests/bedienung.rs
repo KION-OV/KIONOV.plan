@@ -352,3 +352,68 @@ fn rechtsklick_am_dach_oeffnet_den_bereich_an_dieser_flaeche() {
     assert!(t.p.solar.open);
     assert_eq!(t.p.solar.auswahl, Auswahl::Flaeche("sattel".into(), 0, 2));
 }
+
+/// Vom Datenblatt zum geprüften Strang, nur mit Maus und Tastatur.
+#[test]
+fn strang_von_hand_anlegen() {
+    let mut t = Tisch::neu(GROSS, mit_anlage());
+    t.klick("Neuer Wechselrichter …");
+    t.schreiben("Bezeichnung laut Datenblatt", "Handgerät");
+    for (feld, wert) in [
+        ("Umax in V", "1000"),
+        ("MPP von", "200"),
+        ("MPP bis", "800"),
+        ("Imax in A", "26"),
+        ("Isc,max in A", "40"),
+        ("Anzahl", "2"),
+    ] {
+        t.schreiben(feld, wert);
+    }
+    t.quelle();
+    t.klick("Übernehmen");
+    assert_eq!(t.solar().wechselrichter.len(), 1);
+    t.klick("Zelltemperaturen …");
+    t.schreiben("Tiefstwert in °C", "-10");
+    t.schreiben("Höchstwert in °C", "70");
+    t.quelle();
+    t.klick("Übernehmen");
+    assert_eq!(t.solar().temperatur.as_ref().map(|t| (t.min, t.max)), Some((-10., 70.)));
+    // Das einzige Feld und der einzige Wechselrichter sind schon gewählt.
+    t.klick("Neuer Strang …");
+    t.schreiben("Module je Strang", "12");
+    t.schreiben("Anzahl parallel", "1");
+    t.finden("Offen: Elektrische Kennwerte des Moduls fehlen");
+    t.klick("Übernehmen");
+    assert_eq!(t.solar().straenge[0].module, 12);
+    // Strg+Z nimmt genau den Strang zurück.
+    t.taste(Key::Z, STRG);
+    assert!(t.solar().straenge.is_empty() && t.solar().wechselrichter.len() == 1);
+}
+
+#[test]
+fn ost_west_im_formular() {
+    let mut p = plan();
+    let level = p.book.identity.part("storey", 0);
+    p.dach_setzen(Aenderung::Neu(Dach { level, ..flachdach() })).unwrap();
+    p.solar_setzen(&[Vorgang::Modul { modul: pv() }]).unwrap();
+    let mut t = Tisch::neu(GROSS, p);
+    t.klick("Modulfeld anlegen …");
+    t.klick("Querformat");
+    t.klick("Ost-West, Rücken an Rücken");
+    t.schreiben("Fuge in mm", "20");
+    t.schreiben("gegen die Waagerechte", "10");
+    t.schreiben("0 oben, 90 rechts, 180 unten", "90");
+    t.finden("Abstand der Oberkanten eingeben.");
+    t.schreiben("Oberkanten in mm", "40");
+    t.schreiben("Gasse in m", "0,6");
+    t.schreiben("Randabstand in m", "0,5");
+    t.schreiben("Abstand zu Hindernissen in m", "0,2");
+    t.quelle();
+    t.finden("Abstand der Doppelreihen 2,610 m, davon 0,600 m frei");
+    t.klick("Übernehmen");
+    assert_eq!(t.solar().felder[0].plaetze.len(), 24);
+    // Ohne belegten Standort bleibt der Schatten offen.
+    t.finden("Offen: Breitengrad und Nordrichtung mit Quelle in der Sonnenanalyse ergänzen.");
+    // Der Hinweis zu roten Modulen erscheint nur, wenn es welche gibt.
+    assert!(t.ort("Klick wählt Dachfläche oder Modul.").is_some());
+}

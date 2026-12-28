@@ -14,6 +14,7 @@ use eframe::egui::Context;
 
 mod agent;
 mod bedienung;
+mod nachtrag;
 
 fn pt(x: f64, y: f64) -> Pt {
     Pt::new(x, y)
@@ -34,6 +35,8 @@ fn pv() -> Modul {
         dicke: Some(35.),
         leistung: Some(400.),
         masse: Some(22.),
+        apertur: None,
+        strom: None,
         beleg: beleg("Synthetisches Datenblatt"),
     }
 }
@@ -92,7 +95,7 @@ fn flachdach() -> Dach {
         form: Dachform::Flach,
         umriss: ring.clone(),
         teile: vec![Teil { ring, kanten: vec![Kante::Traufe, g, g, g], neigung: FLACH }],
-        attika: Some(Attika { hoehe: 0.25, breite: 0.36 }),
+        attika: Some(Attika { hoehe: 0.25, breite: 0.36, abdeckung: None }),
         ..satteldach(FLACH)
     }
 }
@@ -167,8 +170,8 @@ fn satteldach_ohne_gaube() {
     assert_eq!((f.anzahl, f.ungueltig()), (20, 0));
     near(f.modulflaeche, 34., 1e-9);
     near(f.neigung, steil(), 1e-9);
-    near(f.plan, 180., 1e-9);
-    assert!(f.azimut.is_none() && f.reihen.is_none());
+    near(f.seiten[0].plan, 180., 1e-9);
+    assert!(f.seiten[0].azimut.is_none() && f.reihen.is_none());
     // Quer: 6 Spalten zu 1,72 m und 4 Reihen zu 1,02 m.
     let f = stand(&setzen(&b, &feld("a", angabe(Format::Quer))), "a");
     assert_eq!(f.anzahl, 24);
@@ -256,7 +259,7 @@ fn flachdach_mit_attika_von_hand_gerechnet() {
     near(f.modulflaeche, 34., 1e-9);
     near(f.belegt, 32.841478, 1e-5);
     near(f.neigung, 15., 1e-12);
-    near(f.plan, 0., 1e-12);
+    near(f.seiten[0].plan, 0., 1e-12);
     for p in &f.plaetze {
         for e in p.ecken {
             assert!(e.x >= 0.86 - 1e-6 && e.x <= 11.14 + 1e-6, "{e:?}");
@@ -322,14 +325,68 @@ fn verschobene_gaube_und_flachere_neigung_melden_ungueltige_module() {
     assert_eq!(stand(&b, "a").fehler.as_deref(), Some("Das Dach fehlt."));
 }
 
+/// BIM-23: Module weichen der Lichtkuppel aus und stehen auf der Begrünung.
+#[test]
+fn begruenung_unter_den_modulen() {
+    use crate::gruendach::{self, Durchdringung, Gruendach, Schichten};
+    use crate::trinkwasser::block::{Block, Stufe};
+    let gruen = |dach: &str, ort: Pt| Gruendach {
+        felder: vec![gruendach::Feld {
+            id: "gruen".into(),
+            name: "Begrünung".into(),
+            art: gruendach::Art::Extensiv,
+            umriss: Vec::new(),
+            schichten: Schichten { substrat: 100., draen: 25., schutz: 5., ..Default::default() },
+            schwellen: None,
+            angaben: Block::default(),
+        }],
+        durchdringungen: vec![Durchdringung { id: "kuppel".into(), name: "Lichtkuppel".into(), ort, breite: 1., tiefe: 1. }],
+        ..Gruendach::neu(dach)
+    };
+    let mit = |b: &Book, g: Gruendach| {
+        let mut b = b.clone();
+        b.volumes.fit.as_mut().unwrap().gruendaecher = vec![g];
+        b
+    };
+    let leer = setzen(&buch(flachdach()), &feld("a", flach_angabe(0.)));
+    let ohne = stand(&leer, "a");
+    assert_eq!(ohne.anzahl, 20);
+    // Neu verlegt bleibt die Kuppel frei, 0,2 m Abstand nach Eingabe.
+    let b = setzen(&mit(&buch(flachdach()), gruen("flach", pt(6., 3.))), &feld("a", flach_angabe(0.)));
+    let f = stand(&b, "a");
+    assert!(f.anzahl > 0 && f.anzahl < 20 && f.ungueltig() == 0);
+    for p in &f.plaetze {
+        let (x, y) = (p.ecken.map(|e| e.x), p.ecken.map(|e| e.y));
+        let ab = |v: [f64; 4], u: f64, o: f64| {
+            let (lo, hi) = (v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(f64::MIN, f64::max));
+            (lo - o).max(u - hi).max(0.)
+        };
+        assert!(ab(x, 5.5, 6.5).hypot(ab(y, 2.5, 3.5)) >= 0.2 - 1e-6);
+    }
+    // Eine nachträgliche Kuppel macht vorhandene Module ungültig.
+    let spaet = mit(&leer, gruen("flach", pt(6., 3.)));
+    let f = stand(&spaet, "a");
+    assert!(f.ungueltig() > 0 && f.plaetze.iter().any(|p| p.grund.as_deref() == Some("liegt auf Lichtkuppel")));
+    assert!(pruefhinweis(&leer, &spaet).contains("Solaranlage prüfen"));
+    // 130 mm Aufbau bei 2 % Gefälle.
+    near(f.plaetze[0].hoehen[0] - ohne.plaetze[0].hoehen[0], 0.13 * 1.000_199_98, 1e-9);
+    let e = gruendach::auswerten(&b, gruendach::finden(&b, "flach").unwrap()).unwrap();
+    let meldet = |e: &gruendach::Ergebnis, s: Stufe, t: &str| e.meldungen.iter().any(|m| m.stufe == s && m.text.contains(t));
+    assert!(meldet(&e, Stufe::Hinweis, "Module stehen auf") && meldet(&e, Stufe::Hinweis, "Ihre Eigenlast ist hier nicht enthalten"), "{:?}", e.meldungen);
+    // Dachparallele Module und Begrünung schließen sich aus.
+    let b = mit(&setzen(&buch(satteldach(steil())), &feld("a", angabe(Format::Hoch))), gruen("sattel", pt(5., 6.)));
+    let e = gruendach::auswerten(&b, gruendach::finden(&b, "sattel").unwrap()).unwrap();
+    assert!(meldet(&e, Stufe::Warnung, "Dort die Begrünung aussparen"), "{:?}", e.meldungen);
+}
+
 #[test]
 fn ablauf_brandschutz_und_nachbarfeld_bleiben_frei() {
     // In der mittleren Gasse stört ein Ablauf nicht, 1 m daneben schon.
     let mut frei = flachdach();
-    frei.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 4.) });
+    frei.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 4.), durchmesser: None });
     assert_eq!(stand(&setzen(&buch(frei), &feld("a", flach_angabe(0.))), "a").anzahl, 20);
     let mut d = flachdach();
-    d.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 3.) });
+    d.ablaeufe.push(Ablauf { id: "gully".into(), name: "Gully".into(), ort: pt(6., 3.), durchmesser: None });
     let b = buch(d);
     let f = stand(&setzen(&b, &feld("a", flach_angabe(0.))), "a");
     assert!(f.anzahl < 20 && f.ungueltig() == 0);
@@ -437,11 +494,11 @@ fn unterkonstruktion_und_himmelsrichtung_mit_quelle() {
     let mut mit = b.clone();
     mit.analysis = serde_json::from_value(v.clone()).unwrap();
     let f = stand(&mit, "a");
-    near(f.azimut.unwrap(), 150., 1e-9);
+    near(f.seiten[0].azimut.unwrap(), 150., 1e-9);
     assert_eq!(f.richtung(), "Südost (150°)");
     v["groups"][3]["source"] = "".into();
     mit.analysis = serde_json::from_value(v).unwrap();
-    assert!(stand(&mit, "a").azimut.is_none(), "Ohne Quelle bleibt die Richtung offen");
+    assert!(stand(&mit, "a").seiten[0].azimut.is_none(), "Ohne Quelle bleibt die Richtung offen");
 }
 
 #[test]
@@ -537,4 +594,62 @@ fn im_projekt_mit_ruecknahme_mengen_und_3d() {
     });
     assert_eq!(n, 12 * 12);
     assert_eq!(daecher(&p.book).len(), 1);
+}
+
+/// Abstand zweier achsparalleler Rechtecke in der Dachfläche, Kosinus 0,8.
+fn dachabstand(e: &[Pt; 4], lo: Pt, hi: Pt) -> f64 {
+    let (x, y) = (e.map(|p| p.x), e.map(|p| p.y));
+    let ab = |v: [f64; 4], u: f64, o: f64| {
+        let (a, z) = (v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(f64::MIN, f64::max));
+        (a - o).max(u - z).max(0.)
+    };
+    ab(x, lo.x, hi.x).hypot(ab(y, lo.y, hi.y) / 0.8)
+}
+
+/// BIM-24, BIM-26: Module halten Dachfenster und Wartungswege frei.
+#[test]
+fn module_weichen_dachfenster_und_wartungsweg() {
+    let leer = buch(satteldach(steil()));
+    let voll = setzen(&leer, &feld("a", angabe(Format::Hoch)));
+    let n = stand(&voll, "a").anzahl;
+    // Fenster im Grundriss 0,78 × 1,12 m um (2 | 6).
+    let (lo, hi) = (pt(1.61, 5.44), pt(2.39, 6.56));
+    let spaet = crate::dacheinbau::tests::dachfenster_in(&voll, 2., 6.);
+    let f = stand(&spaet, "a");
+    assert!(f.plaetze.iter().any(|p| p.grund.as_deref() == Some("liegt auf Dachfenster a")));
+    assert_eq!(f.anzahl + f.ungueltig(), n);
+    // Betroffen ist genau, was näher als 0,2 m liegt.
+    for p in &f.plaetze {
+        assert_eq!(p.grund.is_some(), dachabstand(&p.ecken, lo, hi) < 0.2 - 1e-6, "{p:?}");
+    }
+    assert!(pruefhinweis(&voll, &spaet).contains("Solaranlage prüfen"));
+    // Neu verlegt bleibt der Abstand überall frei.
+    let neu = stand(&setzen(&crate::dacheinbau::tests::dachfenster_in(&leer, 2., 6.), &feld("a", angabe(Format::Hoch))), "a");
+    assert!(neu.ungueltig() == 0 && neu.anzahl > 0 && neu.anzahl < n);
+    assert!(neu.plaetze.iter().all(|p| dachabstand(&p.ecken, lo, hi) >= 0.2 - 1e-6));
+
+    // Ein 0,6 m breiter Weg entlang der Traufe misst im Grundriss 0,48 m. Er
+    // braucht keinen Abstand, Module dürfen ihn berühren.
+    let b = crate::dachsicherheit::tests::weg_in(&leer, "sattel", 0.6, &[(0., 6.), (10., 6.)]);
+    let f = stand(&setzen(&b, &feld("a", angabe(Format::Hoch))), "a");
+    assert!(f.anzahl > 0 && f.anzahl < n && f.ungueltig() == 0);
+    for p in &f.plaetze {
+        let y = p.ecken.map(|e| e.y);
+        let (u, o) = (y.iter().copied().fold(f64::MAX, f64::min), y.iter().copied().fold(f64::MIN, f64::max));
+        assert!(o <= 5.76 + 1e-6 || u >= 6.24 - 1e-6 || p.ecken.iter().all(|e| e.x <= 1e-6 || e.x >= 10. - 1e-6), "{p:?}");
+    }
+    let spaet = crate::dachsicherheit::tests::weg_in(&voll, "sattel", 0.6, &[(0., 6.), (10., 6.)]);
+    assert!(stand(&spaet, "a").plaetze.iter().any(|p| p.grund.as_deref() == Some("liegt auf Teil weg")));
+}
+
+/// Der Dacheinbau meldet betroffene Module schon beim Setzen.
+#[test]
+fn dachfenster_meldet_betroffene_module() {
+    let mut p = plan();
+    anlage(&mut p);
+    let vorher = p.solar_stand().felder[0].ungueltig();
+    crate::dacheinbau::tests::im_satteldach(&mut p);
+    assert_eq!(vorher, 0);
+    assert!(p.solar_stand().felder[0].ungueltig() > 0);
+    assert!(p.notice.as_ref().is_some_and(|n| format!("{n:?}").contains("Solaranlage prüfen")));
 }

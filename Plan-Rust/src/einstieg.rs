@@ -280,8 +280,13 @@ pub(crate) enum Action {
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
+    Dachrand, // BIM-13
     Gruendach, // BIM-23
+    Flachdach, // BIM-25
     Solaranlage, // BIM-22
+    Dacheinbauten, // BIM-24
+    Dachsicherheit, // BIM-26
+    Erschliessung, // BIM-16
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -710,6 +715,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Rinnen, Abläufe, Fallrohre, Regenspende und Summen je Fallrohr"
     ),
     cmd!(
+        Action::Dachrand,
+        "Traufe und Attika",
+        "",
+        "rect",
+        "Rinne, Fallrohr und Attikaabdeckung mit Maßen, Gefälle und Mengen"
+    ),
+    cmd!(
         Action::Gruendach,
         "Gründach",
         "",
@@ -717,11 +729,41 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Dachfläche begrünen, Kiesstreifen, Schichten, Eigenlast und Höhe gegen die Attika"
     ),
     cmd!(
+        Action::Flachdach,
+        "Flachdachgefälle",
+        "",
+        "rect",
+        "Gefälledämmung zu den Abläufen, Notabläufe und Notüberläufe, Anstau und Anschlusshöhe"
+    ),
+    cmd!(
         Action::Solaranlage,
         "Solaranlage",
         "",
         "rect",
         "Photovoltaik und Solarthermie: Modulfelder, Abstände, Leistung und Eigenlast"
+    ),
+    // BIM-24
+    cmd!(
+        Action::Dacheinbauten,
+        "Dachfenster und Einbauten",
+        "",
+        "rect",
+        "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
+    ),
+    cmd!(
+        Action::Dachsicherheit,
+        "Dachsicherheit",
+        "",
+        "rect",
+        "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
+    ),
+    // BIM-16
+    cmd!(
+        Action::Erschliessung,
+        "Erschließung",
+        "",
+        "rect",
+        "Rampen, Schächte und Aufzüge mit Deckenöffnungen, erreichbare Ebenen vom Keller bis zum Dach"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -1259,8 +1301,13 @@ impl Plan {
             }
             Action::Entwaesserung => self.entwaesserung_oeffnen(None), // REG-01
             Action::Strangschema => self.strangschema_oeffnen(), // SAN-06
+            Action::Dachrand => self.dachrand_oeffnen(None, Default::default()), // BIM-13
             Action::Gruendach => self.gruendach_oeffnen(None), // BIM-23
+            Action::Flachdach => self.flachdach_oeffnen(None), // BIM-25
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
+            Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
+            Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
+            Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

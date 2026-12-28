@@ -200,6 +200,13 @@ impl Gaube {
             }
         }
     }
+    /// Grundfläche des Hauptdachs hinter den beiden Kehlen der
+    /// Satteldachgaube. Sie liegt in der rechteckigen Öffnung des
+    /// Dachkörpers und bleibt trotzdem Hauptdach.
+    pub fn rest(&self, d: &Dach) -> R<f64> {
+        let r = self.rahmen(d)?;
+        Ok(if r.sattel { 0.5 * (r.s1 - r.s0) * (r.t1 - r.te) } else { 0. })
+    }
     /// Gaubendachfläche (wahr), Frontfläche und Wangenfläche in m².
     pub fn mengen(&self, d: &Dach) -> R<(f64, f64, f64)> {
         let r = self.rahmen(d)?;

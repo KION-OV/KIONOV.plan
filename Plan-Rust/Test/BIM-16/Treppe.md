@@ -2,6 +2,8 @@
 
 Stand 2026-12-19, Nachträge 3D, Schnitt, Mengen, Mindestauftritt und Teilgeschoss · Paket BIM-16 Vertikale Erschließung · Arbeitsweise laut Koordination direkt auf `main`, nicht gepusht.
 
+Rampen, Schächte und Aufzüge stehen seit dem 26. Dezember 2026 im Bericht [Erschliessung.md](Erschliessung.md).
+
 ## Was neu ist
 
 Die Palette „Treppe“ (Taste G) startet ein echtes Zeichenwerkzeug im Grundriss. Alle Änderungen laufen über eine Fachoperation, die auch ein Agent als JSON schicken kann. Der Code liegt unter [`src/treppe.rs`](../../src/treppe.rs) und [`src/treppe/`](../../src/treppe/).

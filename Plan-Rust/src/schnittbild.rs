@@ -12,7 +12,10 @@ mod leitungen;
 mod einrichtung;
 mod zellen;
 mod dachschnitt; // BIM-21
+mod dachrand;
 mod gruendach; // BIM-23
+mod dachsicherheit; // BIM-26
+mod flachdach; // BIM-25
 mod ausbau; // BIM-17
 use zellen::{Art, Zellen};
 #[cfg(test)]
@@ -949,6 +952,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for (q, farbe) in crate::stuetze::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 1.2);
     }
+    // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
+    for (q, farbe) in crate::erschliessung::schnitt(book, p.a, p.b) {
+        b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.9);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [v.x(x), v.y(z)]), farbe, INK, 0.7);
@@ -1546,8 +1553,10 @@ fn stack(
         } else {
             crate::schnitt::berechne(house.doc(doc, i), p.a, p.b)
         };
-        if !compact && (house.cut_area(i) > 0. || !book.rooms.is_empty()) {
-            let rooms = crate::raeume::mit_oeffnung(house.doc(doc, i), Some(house), i);
+        let offen = house.cut_area(i) > 0. || !book.teilebenen.bereiche.is_empty();
+        if !compact && (offen || !book.rooms.is_empty()) {
+            // BIM-11, BIM-16: ohne Lufträume, Schächte und Rampenöffnungen.
+            let rooms = crate::teilgeschoss::raeume(house.doc(doc, i), book, i);
             room_labels.push(crate::raumdaten::stamps(book, i, &rooms));
             for z in &mut drawn.rooms {
                 if let Some(room) = rooms.get(z.nr - 1) {
@@ -1615,6 +1624,11 @@ fn stack(
     for &(a, c) in &roof {
         extents(a, c);
     }
+    let dachrand_teile = dachrand::schneiden(doc, book, p.a, p.b); // BIM-13
+    let dachrand_grenzen = dachrand::grenzen(&dachrand_teile);
+    if let Some((a, c, ..)) = dachrand_grenzen {
+        extents(a, c);
+    }
     if !lo.is_finite() || hi <= lo || p.len <= 0.0001 {
         b.text(
             500.,
@@ -1646,6 +1660,26 @@ fn stack(
     }
     let begruenung = crate::gruendach::schnitt(book, p.a, p.b); // BIM-23
     peak = crate::gruendach::hoechster_punkt(&begruenung).map_or(peak, |h| peak.max(h));
+    let keile = crate::flachdach::schnitt(book, p.a, p.b); // BIM-25
+    peak = keile.hoechster_punkt().map_or(peak, |h| peak.max(h));
+    // BIM-24: Ein Kamin braucht Platz im Bild, die Kote gilt weiter dem First.
+    let first = peak;
+    let einbauten = crate::dacheinbau::schnitt(book, p.a, p.b);
+    peak = einbauten.iter().flat_map(|e| &e.0).map(|q| q[1]).fold(peak, f64::max);
+    let sicherung = crate::dachsicherheit::schnitt(book, p.a, p.b); // BIM-26
+    peak = crate::dachsicherheit::hoechster_punkt(&sicherung).map_or(peak, |h| peak.max(h));
+    // BIM-16: Schachtgrube und Schachtkopf können über das Gebäude hinausreichen.
+    let erschliessung = crate::erschliessung::schnitt(book, p.a, p.b);
+    let (grube, kopf) = crate::erschliessung::spanne(&erschliessung).unwrap_or((lower, peak));
+    let grube_unten = grube < lower;
+    (lower, peak) = (lower.min(grube), peak.max(kopf));
+    // BIM-13: Fallrohr und Abdeckung brauchen Platz, die Höhenkoten bleiben
+    // an First und Platte.
+    let sohle = lower;
+    if let Some((.., unten, oben)) = dachrand_grenzen {
+        lower = lower.min(unten);
+        peak = peak.max(oben);
+    }
     let k = (676. / (hi - lo) as f32).min(358. / (peak - lower).max(0.01) as f32);
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
@@ -1871,9 +1905,12 @@ fn stack(
     dachschnitt::wandkoepfe(&mut b, &mut zellen, &absolut, &dach, book, og.top, &platte);
     dachschnitt::dachwaende(&mut b, &mut zellen, &absolut, doc, book, p.a, p.b);
     dachschnitt::zeichnen(&mut b, &mut zellen, &absolut, &dach);
+    flachdach::zeichnen(&mut b, &mut zellen, &absolut, &keile); // BIM-25
     gruendach::zeichnen(&mut b, &mut zellen, &absolut, &begruenung); // BIM-23
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
+    dachsicherheit::zeichnen(&mut b, &absolut, &sicherung); // BIM-26
+    dachrand::zeichnen(&mut b, &absolut, &dachrand_teile); // BIM-13
     if !roof.is_empty() && !compact {
         labels.push((cap.ff, upper, "OK Dach".to_string(), false));
         b.line([outline.1 + 5., cap.ff], [971., cap.ff], 0.65, FINE);
@@ -1912,6 +1949,15 @@ fn stack(
     for (q, farbe) in crate::stuetze::ansicht::schnitt(book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 1.2);
     }
+    // BIM-24: geschnittene Dachfenster, Lichtkuppeln und Durchdringungen.
+    for (q, farbe) in &einbauten {
+        let q: Vec<_> = q.iter().map(|&[x, z]| [view.x(x), view.y(z)]).collect();
+        b.poly(&q, *farbe, INK, 0.7);
+    }
+    // BIM-16: geschnittene Rampen, Schachtwände und Kabinen.
+    for (q, farbe) in &erschliessung {
+        b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), *farbe, INK, 0.9);
+    }
     // BIM-14: geschnittene Verschattungskästen, mittlere Linie wie die Rahmenprofile.
     for (q, farbe) in crate::oeffnung::ansicht::schnitt(doc, book, p.a, p.b) {
         b.poly(&q.map(|[x, z]| [view.x(x), view.y(z)]), farbe, INK, 0.7);
@@ -1923,11 +1969,12 @@ fn stack(
     crate::brandschutz::ansicht::schnitt_zeichnen(&mut b, doc, book, [p.a, p.b], &|[x, z]| [view.x(x), view.y(z)]); // BRA-01
     leitungen::draw(&mut b, book, p, &view, [lo, hi], model);
     if compact { return (b, hits); }
-    if peak > upper + 0.001 {
-        labels.push((ordinate(peak), peak, "OK First".into(), false));
+    if first > upper + 0.001 {
+        labels.push((ordinate(first), first, "OK First".into(), false));
     }
-    if lower < house.z(0) - base.slab - base.finish - 0.001 {
-        labels.push((ordinate(lower), lower, "UK Platte".into(), false));
+    if sohle < house.z(0) - base.slab - base.finish - 0.001 {
+        let text = if grube_unten { "UK Schachtgrube" } else { "UK Platte" }; // BIM-16
+        labels.push((ordinate(sohle), sohle, text.into(), false));
     }
     // Bei stark unterschiedlichen Höhen sind die aktive Kote und die
     // Bezugsebene wichtiger als eine lückenlose Folge von Beschriftungen.

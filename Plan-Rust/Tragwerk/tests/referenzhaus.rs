@@ -67,6 +67,7 @@ fn ganzes_projekt() -> Plan {
             .collect(),
         nummer: p.nummer,
         digest: p.digest,
+        solar: vec![],
     };
     Plan::lesen(&bild, &AtomicBool::new(false)).unwrap()
 }

@@ -86,9 +86,10 @@ impl Liste<'_> {
                     let stelle = self.a.netz.ablaeufe.iter().position(|s| s.id == x.id);
                     let grund = stelle.map(|i| self.a.netz.am_ablauf(i));
                     ui.label(txt(format!(
-                        "Lage {} | {} m · angeschlossen {}",
+                        "Lage {} | {} m{} · angeschlossen {}",
                         zahl(x.ort.x, 2),
                         zahl(x.ort.y, 2),
+                        x.durchmesser.map_or(String::new(), |d| format!(" · Ø {} mm", zahl(d, 0))),
                         wert(grund, 2, "m²")
                     )));
                     ui.horizontal_wrapped(|ui| {
@@ -123,6 +124,7 @@ fn neue_rinne(b: &Book, dach: &str, traufen: Vec<Traufe>) -> Formular {
             dach: dach.into(),
             traufen,
             ablaeufe: Vec::new(),
+            masse: Default::default(),
         },
     }))
 }

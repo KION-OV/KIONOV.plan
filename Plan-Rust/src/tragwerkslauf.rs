@@ -46,14 +46,29 @@ pub(crate) struct Ergebnis {
     pub ecklager: Vec<[f64; 3]>,
     /// Dächer und Baukörper, deren Last und Steifigkeit fehlen.
     pub nicht_enthalten: Vec<String>,
+    /// BIM-23: Begrünung, die zusätzlich zur Dachauflast angesetzt ist.
+    pub begruenung: Vec<String>,
 }
 
 /// Rechnet den Stand. Läuft im Hintergrund und greift auf keine Datei zu.
 pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -> R<Ergebnis> {
     let bild = crate::modellkern::tragwerksabbild(doc, book)?;
     let p = Gebaeude::lesen(&bild, stop)?;
-    let nicht_enthalten = abgleich(doc, book, &p)?;
-    let t = annahmen::ableiten(&p, a, &book.tragangaben)?;
+    let mut nicht_enthalten = abgleich(doc, book, &p)?;
+    // BIM-23: Eigenlast der Begrünung auf der Dachplatte. Eine fehlende
+    // Dachauflast bleibt eine Lücke.
+    let gruen = crate::gruendach::dachlast(book);
+    let mut mit = a.clone();
+    let mut begruenung = Vec::new();
+    nicht_enthalten.extend(gruen.fehlt);
+    if !a.dach_mit_gruen {
+        nicht_enthalten.extend(gruen.offen);
+        if a.dach > 0. {
+            mit.dach += gruen.flaechenlast;
+            begruenung = gruen.enthalten;
+        }
+    }
+    let t = annahmen::ableiten(&p, &mit, &book.tragangaben)?;
     let r = lauf::rechnen(&t.system, &p, stop)?;
     if !r.weitere().is_empty() {
         return Err(format!(
@@ -85,6 +100,7 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
         ungeklaert: t.ungeklaert,
         ecklager: t.ecklager,
         nicht_enthalten,
+        begruenung,
     })
 }
 
@@ -116,8 +132,12 @@ fn abgleich(doc: &Doc, book: &Book, p: &Gebaeude) -> R<Vec<String>> {
             .filter(|k| k.kind == Kind::Basement)
             .map(|k| k.label.clone()),
     );
-    if !book.teilebenen.is_empty() {
+    let eigen = book.teilebenen.bereiche.values().any(|b| !b.art.gefuehrt());
+    if eigen || !book.teilebenen.teile.is_empty() {
         fehlt.push("Galerien und Zwischenebenen".into());
+    }
+    if !book.erschliessung.is_empty() {
+        fehlt.push("Rampen, Schächte und Aufzüge mit ihren Deckenöffnungen".into()); // BIM-16
     }
     if fehlt.is_empty() {
         Ok(offen)

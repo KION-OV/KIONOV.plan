@@ -37,6 +37,7 @@ fn ablauf(id: &str, x: f64, y: f64) -> Ablauf {
         id: id.into(),
         name: format!("Ablauf {id}"),
         ort: pt(x, y),
+        durchmesser: None,
     }
 }
 fn rinne(id: &str, dach: &str, traufen: &[(usize, usize)], ablaeufe: &[&str]) -> Rinne {
@@ -49,6 +50,7 @@ fn rinne(id: &str, dach: &str, traufen: &[(usize, usize)], ablaeufe: &[&str]) ->
             .map(|&(teil, kante)| Traufe { teil, kante })
             .collect(),
         ablaeufe: ablaeufe.iter().map(|a| a.to_string()).collect(),
+        masse: Default::default(),
     }
 }
 fn fallrohr(id: &str, ablaeufe: &[&str]) -> Fallrohr {
@@ -59,6 +61,7 @@ fn fallrohr(id: &str, ablaeufe: &[&str]) -> Fallrohr {
         ziel: Some(Ziel::Einleitung {
             name: "Übergabeschacht".into(),
         }),
+        masse: Default::default(),
     }
 }
 fn beiwert(d: &Dach, wert: f64) -> (String, Beiwert) {

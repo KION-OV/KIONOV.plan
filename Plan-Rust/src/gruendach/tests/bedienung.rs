@@ -103,12 +103,12 @@ impl Tisch {
     /// Klickt das Feld rechts neben dieser Beschriftung an und schreibt.
     fn neben(&mut self, name: &str, text: &str) {
         let q = self.finden(name);
-        // Eingabefelder stehen am rechten Rand der Spalte.
+        // Eingabefelder stehen am rechten Rand der Spalte, dahinter die Einheit.
         let out = self.bild(vec![], Modifiers::NONE);
         let feld = out.shapes.iter().rev().find_map(|s| {
             let Shape::Text(t) = &s.shape else { return None };
             let r = Rect::from_min_size(t.pos, t.galley.size());
-            (t.galley.text() == "mm" && (r.center().y - q.y).abs() < 9. && r.left() > q.x).then_some(r.center())
+            (t.galley.text() == "mm" && (r.center().y - q.y).abs() < 9. && r.left() > q.x).then_some(r.left_center() - vec2(30., 0.))
         });
         self.maus(feld.expect("Eingabefeld"), PointerButton::Primary);
         self.bild(vec![Event::Text(text.into())], Modifiers::NONE);
@@ -170,6 +170,30 @@ fn auswahl_umriss_und_durchdringung_im_grundriss() {
     t.plan(8., 6.);
     t.klick("Übernehmen");
     assert!(t.gruen().unwrap().durchdringungen[0].ort.dist(pt(8., 6.)) < 0.03);
+}
+
+/// Streifen, Kies und Randprofil über das Formular.
+#[test]
+fn kies_und_randprofil_im_formular() {
+    let mut g = begruenung();
+    g.kies = 0.;
+    let mut t = Tisch::neu(GROSS, Some(g));
+    let mut ohne = daecher(&t.p.book)[0].clone();
+    ohne.attika = None;
+    t.p.dach_setzen(Aenderung::Attika { dach: ohne.id.clone(), attika: None }).unwrap();
+    t.ruhe();
+    t.klick("Angaben ändern …");
+    t.neben("Kiesschüttung im Streifen", "70");
+    t.neben("Höhe", "80");
+    t.finden("Breite des Randprofils in mm eingeben.");
+    t.neben("Breite", "2,5");
+    t.klick("Übernehmen");
+    let g = t.gruen().unwrap();
+    assert_eq!((g.kies, g.rand), (70., Some(Randprofil { hoehe: 80., breite: 2.5 })));
+    assert_eq!(g.angaben, werte(&DACHWERTE), "Die Angaben mit Quelle bleiben");
+    t.finden("Randprofil");
+    t.klick("Rückgängig");
+    assert_eq!(t.gruen().unwrap().rand, None);
 }
 
 #[test]

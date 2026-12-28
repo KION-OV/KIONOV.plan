@@ -93,6 +93,10 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
         .map_or(0., |i| ax(i.a).0);
     let x = |p: Pt| ((ax(p).0 - x0) as f32) * unit;
     let h = b.house.as_ref();
+    // BIM-13: Unter einem Dach reichen Wand und Sockel wie der Giebel bis zur
+    // Außenkante, der Putz deckt den Rand der Dachplatte.
+    let giebel = crate::baukoerper::dach::giebel_ansicht(doc, b, ax);
+    let bis_aussen = |s: f64| (s - x0) as f32 * unit;
     for i in 0..h.map_or(1, |h| h.levels.len()) {
         let level = h.map_or(doc, |h| h.doc(doc, i));
         let z = h.map_or(0., |h| h.z(i)) as f32;
@@ -115,9 +119,13 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
                 .iter()
                 .map(|&p| x(p))
                 .fold(f32::NEG_INFINITY, f32::max);
+            let (l, r) = giebel.iter().filter(|t| t.wand.0 == i).fold((left, right), |(l, r), t| {
+                let [s0, s1, _] = t.umfang();
+                (l.min(bis_aussen(s0)), r.max(bis_aussen(s1)))
+            });
             let r = Rect::from_min_max(
-                pos2(left, -z * unit),
-                pos2(right, (plate.depth() as f32 - z) * unit),
+                pos2(l, -z * unit),
+                pos2(r, (plate.depth() as f32 - z) * unit),
             );
             d.fill(r, 0xe5e8e7);
             d.border(r, GREY, 0.15);
@@ -138,7 +146,12 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
                     pos2(x(b), -(z + (sill + height) as f32) * unit),
                 )
             };
-            let r = rect(w.a, w.b, 0., w.height);
+            let mut r = rect(w.a, w.b, 0., w.height);
+            // Ein Dach über einem Teil der Wand verkürzt sie nicht.
+            if let Some(t) = giebel.iter().find(|t| t.wand == (i, w.id) && !t.flaechen.is_empty()) {
+                let [s0, s1, krone] = t.umfang();
+                r = r.union(Rect::from_two_pos(pos2(bis_aussen(s0), -z * unit), pos2(bis_aussen(s1), -krone as f32 * unit)));
+            }
             d.fill(r, 0xf5f2ea);
             d.border(r, BLACK, 0.26);
             for item in level
@@ -163,6 +176,26 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32) -> Result<Drawing, String
                         GREY,
                     );
                 }
+            }
+        }
+    }
+    // BIM-13: Wände über der Wandkrone mit ihren Fenstern.
+    for t in giebel {
+        let q = |[s, z]: [f64; 2]| pos2(bis_aussen(s), -z as f32 * unit);
+        for f in t.flaechen {
+            d.path(f.into_iter().map(q).collect::<Vec<_>>(), 0xf5f2ea, 0.);
+        }
+        for [von, bis] in t.kanten {
+            d.line(q(von), q(bis), 0.26, BLACK);
+        }
+        for ([von, bis], fenster) in t.oeffnungen {
+            let r = Rect::from_two_pos(q(von), q(bis));
+            d.fill(r, if fenster { 0xdbecef } else { 0xc9d3d6 });
+            d.border(r, BLACK, 0.23);
+            if fenster {
+                d.border(r.shrink((unit * 0.065).min(r.width().min(r.height()) * 0.2)), GREY, 0.15);
+                d.line(r.center_top(), r.center_bottom(), 0.18, GREY);
+                d.line(r.left_bottom(), r.right_bottom(), 0.35, BLUE);
             }
         }
     }

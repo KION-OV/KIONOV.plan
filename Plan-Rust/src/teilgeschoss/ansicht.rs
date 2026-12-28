@@ -136,8 +136,8 @@ fn bezeichnung(m: &Teilebenen, z: &Zeile, book: &Book, lang: usize) -> (String, 
 /// Projekt weder Halbebenen noch Lufträume hat.
 pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &crate::ausgabe::Meta) -> Option<crate::mengen::Table> {
     let modell = &book.teilebenen;
-    if modell.is_empty() {
-        return None;
+    if modell.teile.is_empty() && modell.freie().next().is_none() {
+        return None; // Schacht und Rampe haben eine eigene Tabelle (BIM-16).
     }
     let zahl = |v: f64, n: usize| {
         let s = format!("{v:.n$}");
@@ -173,7 +173,7 @@ pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &crate::ausgabe::Meta) -> Optio
         })
         .collect();
     let h = Hoehen::aus(book);
-    for b in modell.bereiche.values() {
+    for b in modell.freie() {
         rows.push(vec![
             format!(
                 "{} – {}",
@@ -185,6 +185,8 @@ pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &crate::ausgabe::Meta) -> Optio
                 match b.art {
                     super::Art::Luftraum => m.t("Luftraum", "Vuoto", "Void", "Vide"),
                     super::Art::Ruecksprung => m.t("Rücksprung", "Arretramento", "Setback", "Retrait"),
+                    // BIM-16: kommen hier nicht vor, siehe Tabelle „Rampen und Schächte“.
+                    super::Art::Schacht | super::Art::Rampe => b.art.label(),
                 },
                 b.kennung()
             ),

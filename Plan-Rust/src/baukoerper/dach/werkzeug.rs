@@ -61,6 +61,8 @@ pub(crate) struct Werkzeug {
     /// Zuletzt vorgeschlagene Traufhöhe. Solange die Vorgabe ihr gleicht,
     /// folgt sie Neigung und Dachtyp.
     vorschlag: f64,
+    /// Geöffnetes Fenster zu einer Giebelöffnung.
+    pub giebel: Option<giebelfenster::Dialog>,
 }
 
 fn zahl(s: &str) -> Option<f64> {
@@ -269,6 +271,7 @@ impl Plan {
             if d.ablaeufe.is_empty() || self.dach_ebene(d) != Some(self.book.index()) {
                 continue;
             }
+            out.extend(crate::flachdach::belegte(p, &self.book, d, |a| o + vec2(a.x as f32, a.y as f32) * scale)); // BIM-25
             let Ok(f) = d.flaechen() else { continue };
             for (a, e) in d.ablaeufe.iter().zip(&d.einzuege(&f)) {
                 let at = o + vec2(a.ort.x as f32, a.ort.y as f32) * scale;
@@ -286,6 +289,8 @@ impl Plan {
             }
             let Ok(f) = d.flaechen() else { continue };
             crate::gruendach::zeichnen(p, &self.book, d, map); // BIM-23
+            crate::flachdach::zeichnen(p, &self.book, d, map); // BIM-25
+            rand::zeichnen(p, &self.doc, &self.book, d, map);
             aufsicht(p, d, &f, map);
         }
         if !self.dach_aktiv() {
@@ -368,7 +373,7 @@ impl Plan {
         if let Some(id) = self.rahmen.dach.letztes.clone() {
             if daecher(&self.book).iter().any(|d| d.id == id) {
                 trenner(ui);
-                if ui.button("Wände bis zum Dach").on_hover_text("Außenwände über First, Grat und Kehle bis zur Dachunterseite führen, Innenwände unter einer Dachfläche").clicked() {
+                if ui.button("Wände bis zum Dach").on_hover_text("Außenwände und Innenwände bis zur Dachunterseite führen, auch unter First, Grat und Kehle").clicked() {
                     let r = self.dach_waende_fuehren(&id);
                     self.dach_melden(r);
                 }
@@ -454,7 +459,7 @@ impl Plan {
             }
         }
         if punkt(ui, "Ablauf hier setzen", "") {
-            let a = Ablauf { id: String::new(), name: String::new(), ort: p };
+            let a = Ablauf { id: String::new(), name: String::new(), ort: p, durchmesser: None };
             let r = self.dach_setzen(Aenderung::Ablauf { dach: d.id.clone(), ablauf: a });
             self.dach_melden(r);
         }
@@ -504,12 +509,14 @@ impl Plan {
                 }
             });
         }
+        self.kontext_rand(ui, &d, &f, p);
         if punkt(ui, "Mengen anzeigen", "") {
-            match d.bericht() {
+            match d.bericht(&self.book) {
                 Ok(mut s) => {
                     for k in super::wand::koepfe(&self.doc, &self.book).iter().filter(|k| k.dach == d.id) {
                         s += &format!("Wand #{} bis Dach · {:.3} m³\n", k.wand, k.volumen()).replace('.', ",");
                     }
+                    s += &rand::bericht(&self.doc, &self.book, &d);
                     self.note(s, false)
                 }
                 Err(e) => self.note(e, true),
@@ -539,7 +546,7 @@ pub(crate) fn abstand(p: Pt, a: Pt, b: Pt) -> f64 {
 }
 
 /// Dachaufsicht: Linien nach Art, Gauben und Abläufe mit Teilfläche.
-fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
+pub(super) fn aufsicht(p: &Painter, d: &Dach, f: &[Flaeche], map: impl Fn(Pt) -> Pos2) {
     let kehle = Color32::from_rgb(52, 104, 168);
     for l in linien(f) {
         let (a, b) = (map(l.a), map(l.b));

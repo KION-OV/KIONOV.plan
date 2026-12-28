@@ -126,28 +126,36 @@ pub(crate) struct Formular {
     pub entwurf: Entwurf,
     /// Getippte Zahlen in der Reihenfolge der Felder.
     pub zahlen: [String; 2],
-    start: (Entwurf, [String; 2]),
+    /// BIM-23: Durchmesser eines Ablaufs in mm. Leer heißt offen.
+    pub durchmesser: String,
+    start: (Entwurf, [String; 2], String),
 }
 impl Formular {
     /// Vorhandene Angabe ändern oder entfernen.
     pub fn aendern(entwurf: Entwurf) -> Self {
         let zahlen = entwurf.zahlen();
+        let durchmesser = match &entwurf {
+            Entwurf::Ablauf { ablauf, .. } => ablauf.durchmesser.map(zahl_text).unwrap_or_default(),
+            _ => String::new(),
+        };
         Self {
-            start: (entwurf.clone(), zahlen.clone()),
+            start: (entwurf.clone(), zahlen.clone(), durchmesser.clone()),
             entwurf,
             zahlen,
+            durchmesser,
         }
     }
     /// Neue Angabe. Die Zahlenfelder beginnen leer, ohne Vorgabewert.
     pub fn neu(entwurf: Entwurf) -> Self {
         Self {
-            start: (entwurf.clone(), Default::default()),
+            start: (entwurf.clone(), Default::default(), String::new()),
             entwurf,
             zahlen: Default::default(),
+            durchmesser: String::new(),
         }
     }
     pub fn geaendert(&self) -> bool {
-        self.entwurf != self.start.0 || self.zahlen != self.start.1
+        self.entwurf != self.start.0 || self.zahlen != self.start.1 || self.durchmesser != self.start.2
     }
     /// Entwurf mit den getippten Zahlen.
     pub(super) fn gelesen(&self) -> R<Entwurf> {
@@ -157,6 +165,10 @@ impl Formular {
         }
         let mut e = self.entwurf.clone();
         e.setzen(z);
+        if let Entwurf::Ablauf { ablauf, .. } = &mut e {
+            let leer = self.durchmesser.trim().is_empty();
+            ablauf.durchmesser = if leer { None } else { Some(zahl_lesen(&self.durchmesser, "Durchmesser")?) };
+        }
         Ok(e)
     }
 }

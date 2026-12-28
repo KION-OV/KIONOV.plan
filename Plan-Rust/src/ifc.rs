@@ -11,8 +11,13 @@ use crate::{
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
+mod giebel; // BIM-13
+mod gruendach;
+mod erschliessung; // BIM-16
 mod profilkoerper;
+mod solar; // BIM-22
 mod tragwerk;
+mod dacheinbau; // BIM-24
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -920,6 +925,7 @@ impl File {
     fn deck(
         &mut self,
         m: &Meta,
+        book: &Book,
         h: &House,
         i: usize,
         level: Location,
@@ -947,7 +953,11 @@ impl File {
             i.checked_sub(1).and_then(|j| h.stair(j)).map(|s| s.hole())
         };
         let gross = platte::flaeche(&p.outline);
-        let deducted = if roof { 0. } else { h.cut_area(i) };
+        let deducted = if roof {
+            0.
+        } else {
+            h.cut_area(i) + erschliessung::offene_flaeche(book, i, &p.outline, hole) // BIM-16
+        };
         let net = gross - deducted;
         let profile = self.profile(&p.outline, hole);
         let key = if roof {
@@ -1012,6 +1022,7 @@ impl File {
             self.group("roof", parent.obj, &[id]);
         } else {
             contained.push(id);
+            self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.slab, "slab"); // BIM-16
         }
         if p.finish > 0. {
             let at = self.place(level.place, 0., 0., -p.finish, None);
@@ -1045,6 +1056,9 @@ impl File {
                 ],
             );
             contained.push(id);
+            if !roof {
+                self.deckenoeffnungen(book, i, Location { obj: id, place: at }, p.finish, "floor"); // BIM-16
+            }
         }
     }
 
@@ -1278,6 +1292,10 @@ impl File {
         self.entity(format!("IFCCARTESIANPOINTLIST3D(({points}){tags})"))
     }
     fn triangulated(&mut self, triangles: &[crate::baukoerper::Face], rgb: u32) -> Id {
+        let surface = self.faceset(triangles, rgb);
+        self.tessellation(&[surface])
+    }
+    fn faceset(&mut self, triangles: &[crate::baukoerper::Face], rgb: u32) -> Id {
         let mut points = Vec::new();
         let mut index = HashMap::new();
         let mut faces = Vec::new();
@@ -1300,15 +1318,22 @@ impl File {
             faces.join(",")
         ));
         self.color(surface, rgb);
+        surface
+    }
+    fn tessellation(&mut self, surfaces: &[Id]) -> Id {
         let rep = self.entity(format!(
-            "IFCSHAPEREPRESENTATION(#{},'Body','Tessellation',(#{surface}))",
-            self.body
+            "IFCSHAPEREPRESENTATION(#{},'Body','Tessellation',({}))",
+            self.body,
+            refs(surfaces)
         ));
         self.entity(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"))
     }
     fn free_body(
         &mut self,
         v: &crate::baukoerper::Body,
+        // BIM-24: Dachkörper ohne die Öffnungen, die eigene Objekte sind.
+        form: &crate::baukoerper::Body,
+        dachform: &'static str,
         is_base: bool,
         level: Location,
         z: f64,
@@ -1324,12 +1349,12 @@ impl File {
             ("VoidCount", format!("IFCINTEGER({})", v.cuts.len())),
         ];
         let (kind, role, at, rep) = if v.kind == Form::Roof {
-            let rep = self.triangulated(&v.mesh(0.), 0x7898a2);
+            let rep = self.triangulated(&form.mesh(0.), 0x7898a2);
             properties.push(("PitchDegrees", format!("IFCREAL({})", real(v.pitch))));
             properties.push(("RidgeHeight", length(v.summit())));
             (
                 "ROOF",
-                "GABLE_ROOF",
+                dachform,
                 self.place(level.place, 0., 0., z, None),
                 rep,
             )
@@ -1461,6 +1486,7 @@ impl File {
         if let Some(h) = house {
             self.deck(
                 m,
+                book,
                 h,
                 i,
                 level,
@@ -1471,12 +1497,14 @@ impl File {
                 &mut contained,
             );
             if i + 1 == h.levels.len() {
-                self.deck(m, h, i, level, true, false, &mut contained);
+                self.deck(m, book, h, i, level, true, false, &mut contained);
             }
             self.stair(m, h, i, level, &mut contained);
         }
         self.profile_bodies(level, i, profiles, &mut contained);
         self.tragwerk(level, book, i, &mut contained);
+        self.erschliessung(level, book, i, &mut contained); // BIM-16
+        self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);
             let shape = self.triangulated(&f.mesh(0.), f.rgb());
@@ -1534,6 +1562,8 @@ impl File {
             if v.kind != crate::baukoerper::Kind::Basement && v.ix(book).unwrap_or(0) == i {
                 self.free_body(
                     v,
+                    &dacheinbau::huelle(book, v), // BIM-24
+                    dachform(book, v),
                     book.volumes
                         .footings
                         .is_base(&crate::baukoerper::gruendung::Base::body(&v.id)),
@@ -1541,6 +1571,9 @@ impl File {
                     v.z(book) - z,
                     &mut contained,
                 );
+                if let Some(&dach) = contained.last().filter(|_| v.kind == crate::baukoerper::Kind::Roof) {
+                    self.dacheinbauten(book, m, v, dach, level, &mut contained); // BIM-24
+                }
                 if let Ok(Some(mut g)) = v.gable(book) {
                     for f in &mut g.faces {
                         for (_, h) in &mut f.points {
@@ -1573,7 +1606,7 @@ impl File {
         }
         // BIM-13: Außenwände zwischen Wandkrone und Dachunterseite.
         for k in crate::schichten::dachkoepfe(d, book) {
-            let faces = crate::baukoerper::dach::wand::dreiecke(&k.huelle, 0., [0; 3]);
+            let faces = crate::baukoerper::dach::wand::dreiecke(k.ganz(), 0., [0; 3]);
             let shape = self.triangulated(&faces, 0xfaf9f2);
             let pos = self.place(level.place, 0., 0., 0., None);
             let key = format!("roof/{}/wall/{}", k.dach, k.wand);
@@ -1596,7 +1629,9 @@ impl File {
                 ],
             );
             contained.push(id);
+            self.giebelfenster(Location { obj: id, place: pos }, m, &k, &mut contained);
         }
+        self.gruendach(level, book, i, &mut contained); // BIM-23
         for t in &book.volumes.turns {
             let lower = t
                 .base
@@ -1677,6 +1712,21 @@ impl File {
     }
 }
 
+/// BIM-13: Dachform nach IfcRoofTypeEnum. Jede Dachfläche nennt die Form des
+/// ganzen Dachs. Das kombinierte Dach zählt nach seinem Hauptdach als Walm.
+fn dachform(book: &Book, v: &crate::baukoerper::Body) -> &'static str {
+    use crate::baukoerper::dach::{daecher, Form};
+    match daecher(book).iter().find(|d| d.flaechen.contains(&v.id)).map(|d| d.form) {
+        Some(Form::Flach) => "FLAT_ROOF",
+        Some(Form::Pult) => "SHED_ROOF",
+        Some(Form::Sattel) => "GABLE_ROOF",
+        Some(Form::Walm | Form::Kombiniert) => "HIP_ROOF",
+        // Einzelner Dachkörper ohne Dachmodell.
+        None if v.pitch.abs() < 1e-9 => "FLAT_ROOF",
+        None if v.ridge <= 1e-9 || v.ridge >= 1. - 1e-9 => "SHED_ROOF",
+        None => "GABLE_ROOF",
+    }
+}
 pub fn global_id(uid: &str, kind: &str, key: &str) -> String {
     compressed(uuid5(&format!(
         "urn:kionov:{}:{uid}/{kind}/{key}",
@@ -1758,7 +1808,7 @@ pub fn write_schema(
             &format!("$,#{place},$,$,.ELEMENT.,{}", real(v.z)),
         );
         let mut contained = Vec::new();
-        file.free_body(v, true, Location { obj, place }, 0., &mut contained);
+        file.free_body(v, v, "NOTDEFINED", true, Location { obj, place }, 0., &mut contained);
         file.root(
             "RELCONTAINEDINSPATIALSTRUCTURE",
             &key,

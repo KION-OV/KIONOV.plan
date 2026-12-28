@@ -16,19 +16,22 @@ use crate::trinkwasser::block::{feld, Block, Form};
 use serde::{Deserialize, Serialize};
 
 mod ansicht;
+mod blatt;
 mod ergebnis;
 mod fachauftrag; // KI-10
 mod fenster;
 mod flaechen;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests; // auch für Planbuch und Probelauf
+mod uebergabe;
 mod vorgang;
 
-pub(crate) use ansicht::{flaechennetz, hoechster_punkt, mengenzeilen, schnitt, zeichnen, Schnittlage};
+pub(crate) use ansicht::{fachteile, flaechennetz, tabelle, hoechster_punkt, mengenzeilen, schnitt, zeichnen, Schnittlage};
 pub(crate) use ergebnis::{auswerten, dateien, Ergebnis};
+pub(crate) use uebergabe::{dachlast, durchdringungen, eigenlasten, hoehe_unter};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use flaechen::{aufteilen, Aufteilung, Bereich};
+pub(crate) use flaechen::{aufteilen, Aufteilung, Bereich, Fremd};
 pub(crate) use vorgang::Vorgang;
 
 type R<T> = Result<T, String>;
@@ -97,6 +100,27 @@ impl Schichten {
     }
 }
 
+/// Schubschwellen quer zum Gefälle. Sie liegen auf der Abdichtung und halten
+/// den Aufbau am geneigten Dach.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Schwellen {
+    /// Abstand in der Dachneigung in Metern, ab der Traufe gemessen.
+    pub abstand: f64,
+    /// Querschnitt in Millimetern.
+    pub hoehe: f64,
+    pub breite: f64,
+}
+
+/// Randprofil, etwa eine Kiesfangleiste, an Dachkanten ohne Attika. Es steht
+/// außen bündig an der Dachkante. Maße in Millimetern.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Randprofil {
+    pub hoehe: f64,
+    pub breite: f64,
+}
+
 /// Begrünte Fläche mit einem Aufbau.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -108,6 +132,8 @@ pub(crate) struct Feld {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub umriss: Vec<Pt>,
     pub schichten: Schichten,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schwellen: Option<Schwellen>,
     #[serde(default, skip_serializing_if = "Block::is_empty")]
     pub angaben: Block,
 }
@@ -152,9 +178,21 @@ pub(crate) struct Gruendach {
     pub kies: f64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub durchdringungen: Vec<Durchdringung>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rand: Option<Randprofil>,
     /// Streifenbreiten, Mindestüberstand der Attika und Werte zum Kies.
     #[serde(default, skip_serializing_if = "Block::is_empty")]
     pub angaben: Block,
+}
+
+/// Zählt der Abflussbeiwert eines Retentionsdachs die Rückhaltung schon mit?
+/// Nur ohne sie ist die Rückhaltung ein eigener Speicher.
+pub(crate) const SPEICHERWAHL: (&str, &str) = ("speicher", "Rückhaltung im Abflussbeiwert");
+pub(crate) const SPEICHER: [(&str, &str); 2] = [("getrennt", "nicht enthalten"), ("enthalten", "schon enthalten")];
+/// Lesbare Namen der Auswahl für Bericht und Agent.
+pub(crate) fn feldnamen() -> crate::trinkwasser::block::auftrag::Namen {
+    use crate::trinkwasser::block::auftrag::{auswahl, Namen};
+    Namen { wahl: vec![auswahl(SPEICHERWAHL.0, &SPEICHER)], ..Default::default() }
 }
 
 /// Belegte Angaben einer begrünten Fläche. Die Grenzen fangen nur Tippfehler ab.
@@ -167,10 +205,11 @@ pub(crate) const FELD: Form = Form {
         feld("rueckhaltung", "Rückhaltung", "l/m²", 0., 1000.),
         feld("neigung", "Größte Dachneigung", "°", 0., 75.),
         feld("substrat", "Mindestdicke des Substrats", "mm", 1., 2000.),
+        feld("schub", "Schubsicherung ab Dachneigung", "°", 0., 75.),
     ],
     liste: "",
     spalten: &[],
-    wahl: &[],
+    wahl: &[SPEICHERWAHL],
     bezug: "",
 };
 /// Belegte Angaben für das ganze Dach.
@@ -179,7 +218,7 @@ pub(crate) const DACH: Form = Form {
     felder: &[
         feld("rand", "Streifen am Dachrand", "m", 0., 5.),
         feld("ablauf", "Streifen um Abläufe", "m", 0., 5.),
-        feld("durchdringung", "Streifen um Durchdringungen", "m", 0., 5.),
+        feld("durchdringung", "Streifen um Durchdringungen und Gauben", "m", 0., 5.),
         feld("attika", "Mindestüberstand der Attika", "m", 0., 3.),
         feld("kies_trocken", "Eigenlast Kies trocken", "kN/m²", 0.01, 50.),
         feld("kies_nass", "Eigenlast Kies wassergesättigt", "kN/m²", 0.01, 50.),
@@ -263,7 +302,15 @@ impl Feld {
             }
             crate::platte::pruefe(&self.umriss).map_err(|e| format!("{n} · Umriss: {e}"))?;
         }
+        if let Some(s) = self.schwellen {
+            if !(0.2..=20.).contains(&s.abstand) || !(10.0..=500.).contains(&s.hoehe) || !(10.0..=500.).contains(&s.breite) {
+                return Err(format!("{n} · Schubschwellen: Abstand 0,2 bis 20 m, Höhe und Breite 10 bis 500 mm eingeben."));
+            }
+        }
         self.angaben.pruefe(&FELD, n)?;
+        if self.angaben.text(SPEICHERWAHL.0).is_some_and(|t| !SPEICHER.iter().any(|s| s.0 == t)) {
+            return Err(format!("{n} · {}: „nicht enthalten“ oder „schon enthalten“ wählen.", SPEICHERWAHL.1));
+        }
         lasten_ok(&self.angaben, "trocken", "nass", n)
     }
 }
@@ -286,6 +333,7 @@ impl Gruendach {
             felder: Vec::new(),
             kies: 0.,
             durchdringungen: Vec::new(),
+            rand: None,
             angaben: Block::default(),
         }
     }
@@ -298,6 +346,9 @@ impl Gruendach {
         }
         if !(0.0..=500.).contains(&self.kies) {
             return Err("Kiesschüttung: Eine Dicke von 0 bis 500 mm eingeben.".into());
+        }
+        if self.rand.is_some_and(|r| !(10.0..=1000.).contains(&r.hoehe) || !(0.5..=300.).contains(&r.breite)) {
+            return Err("Randprofil: Höhe 10 bis 1000 mm und Breite 0,5 bis 300 mm eingeben.".into());
         }
         for (i, f) in self.felder.iter().enumerate() {
             f.pruefen()?;

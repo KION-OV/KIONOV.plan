@@ -16,7 +16,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "gruendach",
     titel: "Gründach",
     beschreibung: "Dachflächen begrünen, Schichten, Streifen, Kies und Durchdringungen setzen, Lasten und Beiwerte mit Quelle eintragen. Die Vorschau nennt Flächen, Eigenlast und Abfluss.",
-    anleitung: "Fachauftrag Gründach. Längen in Metern, Schichtdicken und „kies“ in Millimetern, X nach rechts, Y nach unten. „feld“ ist eine begrünte Fläche, für eine neue ist „id“ gleich „neu“, dann sind „art“ und „substrat“ in „schichten“ nötig. Ohne „umriss“ belegt sie das übrige Dach. Nenne sonst nur, was sich ändert, alles andere bleibt stehen. Eine Schicht mit 0 entfällt. „dachtyp_wechseln“ nur mit true, wenn der Auftrag den Wechsel nennt und „dachtyp_passt“ in „daten“ false ist.\n„angaben“ sind Kennwerte mit Quelle, die Schlüssel stehen in „felder“. Bei „feld“ gelten die Schlüssel der Fläche, bei „dach“ die des Dachs, etwa Streifenbreiten und Mindestüberstand der Attika. Jeder Wert braucht eine Quelle mit „titel“ und „stand“. Werte und Quellen müssen im Auftrag stehen, sonst frage nach. Trage nie übliche Lasten, Beiwerte, Breiten oder Mindestdicken aus dem Gedächtnis ein.\nAbläufe, Attika und Neigung gehören zum Dachmodell und ändern sich hier nicht. Genau ein Vorgang je Antwort. Keine Aussage zu Tragfähigkeit, Nachweis oder Freigabe.",
+    anleitung: "Fachauftrag Gründach. Längen in Metern, Schichtdicken und „kies“ in Millimetern, X nach rechts, Y nach unten. „feld“ ist eine begrünte Fläche, für eine neue ist „id“ gleich „neu“, dann sind „art“ und „substrat“ in „schichten“ nötig. Ohne „umriss“ belegt sie das übrige Dach. Nenne sonst nur, was sich ändert, alles andere bleibt stehen. Eine Schicht mit 0 entfällt. „dachtyp_wechseln“ nur mit true, wenn der Auftrag den Wechsel nennt und „dachtyp_passt“ in „daten“ false ist.\n„angaben“ sind Kennwerte mit Quelle, die Schlüssel stehen in „felder“. Bei „feld“ gelten die Schlüssel der Fläche, bei „dach“ die des Dachs, etwa Streifenbreiten und Mindestüberstand der Attika. Jeder Wert braucht eine Quelle mit „titel“ und „stand“. Werte und Quellen müssen im Auftrag stehen, sonst frage nach. „speicher“ in „wahl“ sagt bei einem Retentionsdach, ob der Abflussbeiwert die Rückhaltung enthält: „getrennt“ oder „enthalten“. „schwellen“ sind Schubschwellen mit Abstand in Metern, Höhe und Breite in Millimetern, Abstand 0 entfernt sie. „randprofil“ gilt für Dachkanten ohne Attika, Höhe 0 entfernt es. Trage nie übliche Lasten, Beiwerte, Breiten oder Mindestdicken aus dem Gedächtnis ein.\nAbläufe, Attika und Neigung gehören zum Dachmodell und ändern sich hier nicht. Genau ein Vorgang je Antwort. Keine Aussage zu Tragfähigkeit, Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -46,12 +46,20 @@ enum Auftrag {
         umriss: Option<Vec<Pt>>,
         #[serde(default)]
         schichten: Dicken,
+        /// Ersetzt die Schubschwellen. Abstand 0 entfernt sie.
+        schwellen: Option<Schwellen>,
         angaben: Option<Angaben>,
         #[serde(default)]
         dachtyp_wechseln: bool,
     },
     FeldEntfernen { dach: String, id: String },
-    Dach { dach: String, kies: Option<f64>, angaben: Option<Angaben> },
+    Dach {
+        dach: String,
+        kies: Option<f64>,
+        angaben: Option<Angaben>,
+        /// Ersetzt das Randprofil. Höhe 0 entfernt es.
+        randprofil: Option<Randprofil>,
+    },
     Durchdringung {
         dach: String,
         id: String,
@@ -85,13 +93,13 @@ impl Auftrag {
             Ok(finden(b, id).cloned().unwrap_or_else(|| Gruendach::neu(id)))
         };
         Ok(match self {
-            Self::Feld { dach, id, name, art, umriss, schichten: s, angaben, dachtyp_wechseln } => {
+            Self::Feld { dach, id, name, art, umriss, schichten: s, schwellen, angaben, dachtyp_wechseln } => {
                 let g = bestand(&dach)?;
                 let mut feld = if id == NEU {
                     let name = name.clone().unwrap_or_else(|| format!("Begrünung {}", g.felder.len() + 1));
                     let art = art.ok_or_else(|| fehlt("Begrünungsart"))?;
                     s.substrat.ok_or_else(|| fehlt("Dicke des Substrats"))?;
-                    Feld { id: neue_id(), name, art, umriss: Vec::new(), schichten: Schichten::default(), angaben: Block::default() }
+                    Feld { id: neue_id(), name, art, umriss: Vec::new(), schichten: Schichten::default(), schwellen: None, angaben: Block::default() }
                 } else {
                     g.felder.iter().find(|f| f.id == id).cloned().ok_or("Diese begrünte Fläche gibt es nicht.")?
                 };
@@ -106,24 +114,31 @@ impl Auftrag {
                     *w = n.unwrap_or(*w);
                 }
                 feld.schichten = Schichten::aus(werte);
+                if let Some(s) = schwellen {
+                    feld.schwellen = Some(s).filter(|s| s.abstand != 0.);
+                }
                 if let Some(a) = angaben {
-                    feld.angaben = a.ergaenzen(&feld.angaben, &FELD, &Namen::default(), &feld.name)?;
+                    feld.angaben = a.ergaenzen(&feld.angaben, &FELD, &feldnamen(), &feld.name)?;
                 }
                 let typ = &super::dach(b, &dach)?.typ;
                 let dachtyp = dachtyp_wechseln.then(|| passender_typ(typ).key.to_string());
                 Vorgang::Feld { dach, feld, dachtyp }
             }
             Self::FeldEntfernen { dach, id } => Vorgang::FeldEntfernen { dach, id },
-            Self::Dach { dach, kies, angaben } => {
+            Self::Dach { dach, kies, angaben, randprofil } => {
                 let g = bestand(&dach)?;
-                if kies.is_none() && angaben.is_none() {
-                    return Err(fehlt("Kiesdicke oder eine Angabe mit Quelle"));
+                if kies.is_none() && angaben.is_none() && randprofil.is_none() {
+                    return Err(fehlt("Kiesdicke, Randprofil oder eine Angabe mit Quelle"));
                 }
                 let angaben = match angaben {
                     Some(a) => a.ergaenzen(&g.angaben, &DACH, &Namen::default(), "Gründach")?,
                     None => g.angaben,
                 };
-                Vorgang::Angaben { dach, kies: kies.unwrap_or(g.kies), angaben }
+                let rand = match randprofil {
+                    Some(r) => Some(r).filter(|r| r.hoehe != 0.),
+                    None => g.rand,
+                };
+                Vorgang::Angaben { dach, kies: kies.unwrap_or(g.kies), angaben, rand }
             }
             Self::Durchdringung { dach, id, name, ort, breite, tiefe } => {
                 let g = bestand(&dach)?;
@@ -158,10 +173,12 @@ fn schema() -> Value {
             "art": {"type": "string", "enum": ["extensiv", "intensiv", "retention"]},
             "umriss": {"type": "array", "items": ort},
             "schichten": objekt(&[], dicken),
+            "schwellen": objekt(&["abstand", "hoehe", "breite"], json!({"abstand": zahl, "hoehe": zahl, "breite": zahl})),
             "angaben": blockschema(&FELD),
             "dachtyp_wechseln": {"type": "boolean"}})),
         v("feld_entfernen", &["dach", "id"], json!({"dach": text, "id": text})),
-        v("dach", &["dach"], json!({"dach": text, "kies": zahl, "angaben": blockschema(&DACH)})),
+        v("dach", &["dach"], json!({"dach": text, "kies": zahl, "angaben": blockschema(&DACH),
+            "randprofil": objekt(&["hoehe", "breite"], json!({"hoehe": zahl, "breite": zahl}))})),
         v("durchdringung", &["dach", "id"], json!({
             "dach": text, "id": text, "name": text, "ort": ort, "breite": zahl, "tiefe": zahl})),
         v("durchdringung_entfernen", &["dach", "id"], json!({"dach": text, "id": text})),
@@ -188,13 +205,15 @@ fn auszug(p: &Plan) -> R<Value> {
         if let Some(g) = finden(b, &d.id) {
             let felder = g.felder.iter().map(|f| {
                 json!({"id": f.id, "name": f.name, "art": f.art, "schichten": f.schichten,
-                    "umriss": punkte(&f.umriss), "werte": werte(&f.angaben)})
+                    "umriss": punkte(&f.umriss), "schwellen": f.schwellen,
+                    "speicher": f.angaben.text(SPEICHERWAHL.0), "werte": werte(&f.angaben)})
             });
             let durch = g.durchdringungen.iter();
             let durch = durch.map(|x| json!({"id": x.id, "name": x.name, "ort": [rund(x.ort.x), rund(x.ort.y)], "breite": x.breite, "tiefe": x.tiefe}));
             v["felder"] = liste(felder, 900);
             v["durchdringungen"] = liste(durch, 300);
             v["kies"] = json!(g.kies);
+            v["randprofil"] = json!(g.rand);
             v["werte"] = werte(&g.angaben);
             if let Ok(e) = auswerten(b, g) {
                 let texte = e.meldungen.iter().filter(|m| m.stufe == crate::trinkwasser::block::Stufe::Offen);
@@ -222,9 +241,18 @@ fn eintraege(b: &Book, id: &str) -> Vec<Eintrag> {
         let ecken: Vec<String> = f.umriss.iter().map(|p| format!("({} | {})", komma(rund(p.x)), komma(rund(p.y)))).collect();
         let text = format!("{} · {} · {lage} {}", f.art.name(), lagen.join(", "), ecken.join(" "));
         out.push((format!("feld/{}", f.id), f.name.clone(), text.trim_end().into()));
-        for (k, t, w) in blockzeilen(&f.angaben, &FELD, &Namen::default(), &f.name) {
+        for (k, t, w) in blockzeilen(&f.angaben, &FELD, &feldnamen(), &f.name) {
             out.push((format!("{}/{k}", f.id), t, w));
         }
+    }
+    for f in &g.felder {
+        if let Some(s) = f.schwellen {
+            let text = format!("{} × {} mm, Abstand {} m", komma(s.breite), komma(s.hoehe), komma(s.abstand));
+            out.push((format!("schwellen/{}", f.id), format!("{} · Schubschwellen", f.name), text));
+        }
+    }
+    if let Some(r) = g.rand {
+        out.push(("randprofil".into(), "Randprofil".into(), format!("{} × {} mm", komma(r.breite), komma(r.hoehe))));
     }
     if g.kies > 0. {
         out.push(("kies".into(), "Kiesschüttung".into(), format!("{} mm", komma(g.kies))));

@@ -55,6 +55,10 @@ fields! {
     Strangschema(strangschema : crate::strangschema::Strangschema) => "Strangschema", // SAN-06
     Regenwasser(regenwasser : crate::regenwasser::Entwaesserung) => "Dachentwässerung", // REG-01
     Solar(solar : crate::solar::Solaranlage) => "Solaranlage", // BIM-22
+    Dacheinbauten(dacheinbauten : crate::dacheinbau::Dacheinbauten) => "Dacheinbauten", // BIM-24
+    Dachsicherheit(dachsicherheit : crate::dachsicherheit::Dachsicherheit) => "Dachsicherheit", // BIM-26
+    Flachdach(flachdach : crate::flachdach::Flachdaecher) => "Flachdachgefälle", // BIM-25
+    Erschliessung(erschliessung : crate::erschliessung::Erschliessung) => "Rampen, Schächte und Aufzüge", // BIM-16
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01

@@ -153,11 +153,41 @@ impl Scene {
                     self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
                 }
             }
+            // Fenster im Giebel, Glas wie an der Gaube.
+            for (t, glas) in k.fenster.iter().flat_map(|e| &e.teile) {
+                for f in wand::dreiecke(std::slice::from_ref(t), z, if *glas { [110, 166, 194] } else { METAL }) {
+                    self.volumes.push((f.points.map(|(p, z)| V::from(p - origin).z(z as f32)), f.color));
+                }
+            }
         }
+    }
+    /// BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
+    fn add_dachrand(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::baukoerper::dach::rand::flaechen3d(doc, book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
     }
     /// BIM-22: Module auf dem Dach. Sie rücken mit ihrem Dach nach oben.
     fn add_solar(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
         crate::solar::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-24: Einbauten rücken mit ihrem Dach nach oben.
+    fn add_dacheinbauten(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::dacheinbau::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-26: Anschlagpunkte, Seile, Geländer, Wege und Schneefänge.
+    fn add_dachsicherheit(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32) {
+        crate::dachsicherheit::flaechen(book, gap.max(0.) as f64, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
+    }
+    /// BIM-16: Rampen, Schachtwände und Kabinen.
+    fn add_erschliessung(&mut self, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::erschliessung::flaechen(book, gap.max(0.) as f64, single, |tri, farbe| {
             self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
         });
     }
@@ -713,7 +743,9 @@ fn wall(
             Lage::Randholz => holzdecke::HOLZ, // BIM-04
             Lage::Randdaemmung => [212, 184, 139],
             Lage::Randputz => {
-                if schichten.sockel {
+                // BIM-13: Im eingeschossigen Haus trägt dieselbe Wand Sockel
+                // und Dachrand. Grau ist nur der Sockel unter dem Fußboden.
+                if schichten.sockel && t.unten < 0. {
                     [187, 197, 196]
                 } else {
                     WHITE
@@ -967,9 +999,13 @@ fn storey_scene(
         result.add_oeffnungen(doc, book, origin, gap, None); // BIM-14
         result.add_ausbau(doc, book, origin, gap, None); // BIM-17
         result.add_fassaden(doc, book, origin, gap, None); // BIM-15
+        result.add_erschliessung(book, origin, gap, None); // BIM-16
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
+            result.add_dachrand(doc, book, origin, gap); // BIM-13
             result.add_solar(book, origin, gap); // BIM-22
+            result.add_dacheinbauten(book, origin, gap); // BIM-24
+            result.add_dachsicherheit(book, origin, gap); // BIM-26
         }
     } else {
         let ix = house.active;
@@ -993,6 +1029,7 @@ fn storey_scene(
         result.add_oeffnungen(doc, book, origin, gap, Some(ix)); // BIM-14
         result.add_ausbau(doc, book, origin, gap, Some(ix)); // BIM-17
         result.add_fassaden(doc, book, origin, gap, Some(ix)); // BIM-15
+        result.add_erschliessung(book, origin, gap, Some(ix)); // BIM-16
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1563,7 +1600,10 @@ fn prepare(
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
         if cap {
             sc.add_dachwaende(doc, book, origin, 0.); // BIM-13
+            sc.add_dachrand(doc, book, origin, 0.); // BIM-13
             sc.add_solar(book, origin, 0.); // BIM-22
+            sc.add_dacheinbauten(book, origin, 0.); // BIM-24
+            sc.add_dachsicherheit(book, origin, 0.); // BIM-26
         }
         return sc;
     };
