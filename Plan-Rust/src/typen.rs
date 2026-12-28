@@ -29,6 +29,7 @@ mod herkunft;
 mod grundtypen;
 mod vergleich;
 pub(crate) mod zeichnen;
+mod zuweisen; // BIM-20
 use aufbau::Assembly;
 
 const EPS: f64 = 0.00001;

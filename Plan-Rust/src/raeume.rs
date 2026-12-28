@@ -184,6 +184,14 @@ struct Graph {
     pts: Vec<Pt>,
     edges: Vec<Edge>,
 }
+/// Ein geschlossener Wandzug als Folge gerichteter Kanten.
+struct Face {
+    /// Raumgrenze ohne Sackgassen.
+    rand: Vec<usize>,
+    /// Voller Umlauf. Freie Wandstücke mit Anschluss an den Rand kommen
+    /// darin einmal je Laufrichtung vor.
+    umlauf: Vec<usize>,
+}
 
 impl Graph {
     fn build(mut walls: Vec<Wall>) -> Option<Self> {
@@ -251,7 +259,7 @@ impl Graph {
     fn point(&self, h: usize) -> Pt {
         self.pts[self.start(h)]
     }
-    fn faces(&self) -> Vec<Vec<usize>> {
+    fn faces(&self) -> Vec<Face> {
         let count = self.edges.len() * 2;
         let mut exits = vec![Vec::new(); self.pts.len()];
         let mut angles = Vec::with_capacity(count);
@@ -276,8 +284,10 @@ impl Graph {
             }
             let mut h = start;
             let mut path = Vec::new();
+            let mut umlauf = Vec::new();
             while !seen[h] {
                 seen[h] = true;
+                umlauf.push(h);
                 // Sackgassen erzeugen keine zusätzliche Raumgrenze.
                 if path.last() == Some(&(h ^ 1)) {
                     path.pop();
@@ -306,7 +316,7 @@ impl Graph {
             {
                 continue;
             }
-            faces.push(path.to_vec());
+            faces.push(Face { rand: path.to_vec(), umlauf });
         }
         faces
     }
@@ -331,7 +341,9 @@ fn intersects(a: Pt, b: Pt, c: Pt, d: Pt) -> bool {
 
 // Gehrung aus den Schnittpunkten zweier nach innen versetzter Achsen.
 // Bei geradem Verlauf und wechselnder Wandstärke entsteht eine Stufe.
-fn inset(poly: &[Pt], half: &[f64]) -> Option<Vec<Pt>> {
+// Am freien Ende einer Wand kehrt der Umlauf um. Dort wird die Stirnfläche zur
+// Kante. `rand` ist derselbe Zug ohne freie Wandstücke.
+fn inset(poly: &[Pt], half: &[f64], rand: &[Pt]) -> Option<Vec<Pt>> {
     let n = poly.len();
     let dirs: Vec<_> = pairs(poly).map(|(a, b)| unit(b - a)).collect();
     let mut corners = Vec::with_capacity(n);
@@ -342,7 +354,7 @@ fn inset(poly: &[Pt], half: &[f64]) -> Option<Vec<Pt>> {
         let b = poly[i] + normal(v) * half[i];
         let det = cross(u, v);
         if det.abs() < 1e-10 {
-            if dot(u, v) < 0. {
+            if dot(u, v) < 0. && poly[j] != poly[(i + 1) % n] {
                 return None;
             }
             corners.push((a, b));
@@ -364,11 +376,11 @@ fn inset(poly: &[Pt], half: &[f64]) -> Option<Vec<Pt>> {
         }
     }
     let size = area(&result);
-    if !size.is_finite() || size <= EPS * EPS || size >= area(poly) {
+    if !size.is_finite() || size <= EPS * EPS || size >= area(rand) {
         return None;
     }
     for (i, (a, b)) in pairs(&result).enumerate() {
-        if clearance(poly, a) <= 0. || clearance(poly, (a + b) * 0.5) <= 0. {
+        if clearance(rand, a) <= 0. || clearance(rand, (a + b) * 0.5) <= 0. {
             return None;
         }
         for (j, (c, d)) in pairs(&result).enumerate().skip(i + 2) {
@@ -487,13 +499,13 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
     let index = Index::new(
         faces
             .iter()
-            .map(|f| Bounds::point(graph.point(f[0])))
+            .map(|f| Bounds::point(graph.point(f.rand[0])))
             .chain(graph.edges.iter().map(|e| Bounds::point(middle(e)))),
     );
     let mut work = INDEX_BUDGET;
     let mut shape_work = POLYGON_BUDGET;
     let mut rooms = Vec::with_capacity(faces.len());
-    for face in &faces {
+    for Face { rand: face, umlauf } in &faces {
         let poly: Vec<_> = face.iter().map(|&h| graph.point(h)).collect();
         let mut bounds = Bounds::point(poly[0]);
         for &p in &poly[1..] {
@@ -508,7 +520,7 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
             |id| {
                 shape_work = shape_work.checked_sub(poly.len())?;
                 if id < faces.len() {
-                    return Some(clearance(&poly, graph.point(faces[id][0])) > EPS * EPS);
+                    return Some(clearance(&poly, graph.point(faces[id].rand[0])) > EPS * EPS);
                 }
                 let e = &graph.edges[id - faces.len()];
                 if clearance(&poly, middle(e)) > EPS * EPS {
@@ -523,18 +535,20 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
         // Versatz und Beschriftung prüfen im ungünstigsten Fall jedes
         // Kantenpaar. Auch dieser Aufwand muss auf einem Blatt endlich bleiben.
         shape_work =
-            shape_work.checked_sub(poly.len().checked_mul(poly.len() + obstacles.len())?)?;
+            shape_work.checked_sub(umlauf.len().checked_mul(umlauf.len() + obstacles.len())?)?;
         let mut ids = Vec::with_capacity(face.len());
-        let mut half = Vec::with_capacity(face.len());
         for &h in face {
-            let e = &graph.edges[h / 2];
-            ids.extend_from_slice(&e.ids);
-            half.push(e.half);
+            ids.extend_from_slice(&graph.edges[h / 2].ids);
         }
         ids.sort_unstable();
         ids.dedup();
-        let inner = if obstacles.is_empty() {
-            inset(&poly, &half)
+        // Hängen alle Wandstücke im Raum am Rand, führt der volle Umlauf um
+        // sie herum. Eine Wand ohne Anschluss wäre ein Loch. Dafür bleibt es
+        // bei der Fläche bis zu den Wandachsen.
+        let inner = if face.len() + 2 * obstacles.len() == umlauf.len() {
+            let zug: Vec<_> = umlauf.iter().map(|&h| graph.point(h)).collect();
+            let half: Vec<_> = umlauf.iter().map(|&h| graph.edges[h / 2].half).collect();
+            inset(&zug, &half, &poly)
         } else {
             None
         };
@@ -660,14 +674,55 @@ mod tests {
     }
 
     #[test]
-    fn dead_end_and_collapsed_offset_use_axis_area() {
+    fn freie_wandstuecke_zaehlen_nicht_zur_lichten_flaeche() {
+        // 5,80 × 3,80 abzüglich 2,90 × 0,20 Wandstück ab der Innenkante.
         let mut doc = rect();
         add(&mut doc, (3., 0.), (3., 3.));
         let rooms = erkennen(&doc);
         assert_eq!(rooms.len(), 1);
+        assert!(rooms[0].innen && rooms[0].achsen.len() == 5);
+        near(rooms[0].flaeche, 21.46);
+        assert!((rooms[0].mitte.x - 3.).abs() > 0.1);
+        assert!(clearance(&rooms[0].punkte, Pt::new(3., 1.5)) < 0.);
+        assert!(clearance(&rooms[0].punkte, Pt::new(3., 3.05)) > 0.);
+        // Zwei Reste nach einem Teilabbruch, der linke 0,40 dick:
+        // 5,80 × 3,80 − 1,90 × 0,40 − 0,90 × 0,20.
+        let mut doc = rect();
+        add(&mut doc, (0., 2.), (2., 2.));
+        add(&mut doc, (6., 2.), (5., 2.));
+        doc.items[4].thick = 0.4;
+        let rooms = erkennen(&doc);
+        assert_eq!(rooms.len(), 1);
+        assert!(rooms[0].innen);
+        near(rooms[0].flaeche, 21.1);
+        // Der Rest ragt über eine einmündende Wand hinaus. Oben 5,80 × 1,80,
+        // rechts unten 3,80 × 1,80 und dazwischen der offene Streifen
+        // 2,90 × 0,20 neben dem Wandstück von x 2 bis 3.
+        let mut doc = rect();
+        add(&mut doc, (0., 2.), (3., 2.));
+        add(&mut doc, (2., 2.), (2., 4.));
+        let rooms = erkennen(&doc);
+        assert_eq!(rooms.len(), 2);
+        assert!(rooms.iter().all(|r| r.innen));
+        near(rooms.iter().map(|r| r.flaeche).fold(0., f64::max), 10.44 + 6.84 + 0.58);
+    }
+
+    #[test]
+    fn island_wall_touching_end_and_collapsed_offset_use_axis_area() {
+        // Ohne Anschluss an den Rand.
+        let mut doc = rect();
+        add(&mut doc, (2., 2.), (4., 2.));
+        let rooms = erkennen(&doc);
+        assert_eq!(rooms.len(), 1);
         assert!(!rooms[0].innen);
         near(rooms[0].flaeche, 24.);
-        assert!((rooms[0].mitte.x - 3.).abs() > 0.1);
+        // Das freie Ende steckt in der gegenüberliegenden Wand.
+        let mut doc = rect();
+        add(&mut doc, (3., 0.), (3., 3.95));
+        let rooms = erkennen(&doc);
+        assert_eq!(rooms.len(), 1);
+        assert!(!rooms[0].innen);
+        near(rooms[0].flaeche, 24.);
         let narrow = ring(&[(0., 0.), (0.15, 0.), (0.15, 2.), (0., 2.)]);
         let rooms = erkennen(&narrow);
         assert_eq!(rooms.len(), 1);

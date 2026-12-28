@@ -113,6 +113,8 @@ mod raumdaten;
 mod raumstempel;
 mod rechnung;
 mod referenzen;
+mod referenzgebaeude; // BIM-20
+mod referenzwohnhaus; // BIM-20
 mod regelwerk; // EUR-03
 mod regenwasser; // REG-01
 mod gruendach; // BIM-23

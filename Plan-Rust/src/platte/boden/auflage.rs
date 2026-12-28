@@ -179,7 +179,7 @@ mod tests {
             &w,
             true,
             &plate,
-            Some((Pt::new(3., 3.), Pt::new(5., 4.))),
+            &[(Pt::new(3., 3.), Pt::new(5., 4.))],
         )
         .unwrap();
         assert!(

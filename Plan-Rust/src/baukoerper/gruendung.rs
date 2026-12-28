@@ -16,6 +16,7 @@ mod dialog;
 mod koerper;
 mod liste;
 mod probe;
+pub(crate) mod serie; // BIM-20
 #[cfg(test)]
 mod tests;
 /// STR-18 · Fundamente aus dem Änderungsauftrag des Tragwerks.
