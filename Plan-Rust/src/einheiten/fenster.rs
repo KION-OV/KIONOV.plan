@@ -21,7 +21,7 @@ pub(crate) struct Werkzeug {
     /// Raum oder Freifläche unter dem Zeiger, im Plan hervorgehoben.
     pub(super) zeiger: Option<String>,
     /// Räume durch Klick im Grundriss zuordnen.
-    pub(super) wahl: bool,
+    pub(crate) wahl: bool,
     /// Fläche unter dem Zeiger beim Wählen im Grundriss.
     pub(super) im_plan: Option<String>,
     pub(super) regeln: super::regelansicht::Eingabe,

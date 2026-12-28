@@ -57,7 +57,7 @@ fn raeume_im_grundriss_anklicken() {
     t.p.einheiten.zeigen(0, Some(2));
     t.anker("Letzte Änderung");
     t.waehle("Im Plan wählen");
-    assert!(t.sieht("Raum oder Balkon im Grundriss anklicken"));
+    t.rollen("Raum oder Balkon im Grundriss anklicken");
     assert!(!t.p.perspective);
     let (doc, schritte) = (t.p.doc.clone(), t.p.back.len());
     let raeume = |t: &Tisch, id: u32| t.p.book.einheiten.liste[&id].raeume.len();
@@ -75,9 +75,20 @@ fn raeume_im_grundriss_anklicken() {
     t.links(wand);
     assert_eq!((t.p.sel, t.p.back.len()), (None, schritte + 2));
 
+    // Die Wahl gilt auch im nächsten Geschoss: Der Dachboden wechselt zu B.
+    assert!(t.p.switch_floor(1));
+    t.texte();
+    t.links(Pt::new(3., 5.));
+    assert_eq!((raeume(&t, 4), raeume(&t, 2)), (2, 2));
+    // Nach einem Fehlklick nimmt man zurück und wählt weiter.
+    t.p.history(false);
+    assert_eq!((raeume(&t, 4), t.p.einheiten.wahl_fuer()), (3, Some(2)));
+    assert!(t.p.switch_floor(0));
+    t.texte();
+
     // Nach Esc gilt wieder die normale Auswahl.
     t.taste(Key::Escape, false);
-    assert!(!t.sieht("Raum oder Balkon im Grundriss anklicken"));
+    assert!(t.p.einheiten.wahl_fuer().is_none());
     t.links(west);
     assert_eq!(raeume(&t, 2), 1);
     t.links(wand);

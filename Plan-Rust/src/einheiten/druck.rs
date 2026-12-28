@@ -115,7 +115,8 @@ impl<'a> Blattplan<'a> {
     /// Schilder neben den Raumstempeln. Zurück kommen die Einheiten, für die
     /// auf dem Blatt kein Platz war.
     pub fn namen(&self, d: &mut Drawing, at: impl Fn(Pt) -> Pos2, belegt: &mut Vec<Rect>) -> Vec<String> {
-        let hier = || self.stand.raeume.iter().filter(|r| r.ebene == self.ebene);
+        let ebene = self.ebene;
+        let hier = || self.stand.raeume.iter().filter(move |r| r.ebene == ebene);
         let umriss = |r: &Raumwert| -> Vec<Pos2> { r.punkte.iter().map(|p| at(*p)).collect() };
         let mut fehlt = Vec::new();
         for id in hier().filter_map(|r| r.einheit).collect::<BTreeSet<u32>>() {
@@ -173,7 +174,8 @@ impl<'a> Blattplan<'a> {
         );
         let mut zeilen = umbrechen(&regel, breite);
         if !fehlt.is_empty() {
-            let ohne = m.t("Ohne Platz im Plan", "Senza spazio in pianta", "No space on plan", "Sans place sur le plan");
+            let ohne =
+                m.t("Ohne Platz im Plan", "Senza spazio in pianta", "No space on plan", "Sans place sur le plan");
             zeilen.extend(umbrechen(&format!("{ohne} ({}): {}", fehlt.len(), fehlt.join(", ")), breite));
         }
         zeilen

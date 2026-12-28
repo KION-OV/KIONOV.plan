@@ -16,7 +16,7 @@ Programm und Tests sind geschrieben. Die Tests laufen im gemeinsamen Durchgang a
 - Je Geschoss und Gebäude: Brutto-Grundfläche, Konstruktions-Grundfläche, Netto-Raumfläche mit Nutzungs-, Technik- und Verkehrsfläche, Freiflächen und Brutto-Rauminhalt.
 - Je Wohnung die Wohnfläche oder Konventionalfläche nach dem gewählten Profil. Fläche ohne Regel steht getrennt daneben.
 - Farbiger Plan im Grundriss mit Nummer und Name, Liste je Einheit, Differenz zur letzten Änderung oder zu einem gemerkten Stand.
-- Räume und Freiflächen lassen sich im Grundriss anklicken: Einheit wählen, „Im Plan wählen“, Raum anklicken. Ein zweiter Klick löst den Raum, Esc beendet. Das geht in jedem Geschoss.
+- Räume und Freiflächen lassen sich im Grundriss anklicken: Einheit wählen, „Im Plan wählen“, Raum anklicken. Ein zweiter Klick löst den Raum, Esc beendet. Die Wahl läuft nach einem Geschosswechsel und nach Strg+Z weiter.
 - Farbiger Plan auch auf Planblatt, im Planbuch und im PDF, je Projekt einschaltbar. Das Blatt nennt je Einheit Name und Ergebnis, dazu Rechenregel und Stand. Ohne diese Einstellung bleiben die Blätter unverändert.
 - Zwei Mengentabellen und in IFC je Einheit eine `IfcZone` mit ihren Räumen.
 - Fachauftrag „Nutzungseinheiten und Flächen“ für den KI-Agenten. Er nutzt dieselbe Fachoperation wie das Fenster, jede Änderung ist mit Strg+Z rücknehmbar.

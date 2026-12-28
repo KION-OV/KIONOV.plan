@@ -49,7 +49,8 @@ impl Werkzeug {
     pub(super) fn wahl_fuer(&self) -> Option<u32> {
         self.einheit.filter(|_| self.fenster && self.wahl)
     }
-    /// Läuft bei jedem Werkzeugwechsel und bei Esc.
+    /// Läuft bei jedem Werkzeugwechsel und bei Esc. Ein Geschosswechsel setzt
+    /// die Wahl danach fort.
     pub(crate) fn wahl_beenden(&mut self) {
         self.wahl = false;
         self.im_plan = None;
