@@ -23,6 +23,7 @@ mod studio;
 pub(crate) use staende::Register;
 mod schnitte;
 pub(crate) mod serie; // BIM-20
+pub(crate) mod varianten; // LIVE-04
 #[cfg(test)]
 mod tests;
 mod werkzeug;
