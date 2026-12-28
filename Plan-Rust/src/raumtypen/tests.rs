@@ -198,8 +198,9 @@ fn gedreht(ist: &mut pruefung::Masse) {
     assert_eq!(neu.len(), 1);
     ist.insert("D1", mitte(&neu[0]).x);
     ist.insert("D2", mitte(&neu[0]).y);
-    // Die Räume haben gedreht dieselbe Fläche, sobald die Wände gleich dick sind.
-    assert!((pruefung::raum(&p.doc, 27., 1.) - pruefung::raum(&p.doc, 7., 2.)).abs() < 0.5);
+    // Der Typ bringt seine Wandstücke mit, das Zimmer ist auch im Freien
+    // geschlossen: 3,80 × 5,75 − 1,95 × 1,95 = 18,0475 m².
+    assert!((pruefung::raum(&p.doc, 27., 1.) - 18.0475).abs() < 5e-4);
 }
 
 #[test]

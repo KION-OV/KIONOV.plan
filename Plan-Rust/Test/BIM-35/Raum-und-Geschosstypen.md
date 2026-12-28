@@ -11,7 +11,7 @@ Das Prüfhaus ist erfunden und beruht auf keinem realen Projekt.
 | Raumtyp | Entsteht aus einem oder mehreren gezeichneten Räumen oder aus gewählten Bauteilen. Er umfasst Wände, Öffnungen mit Ausstattung, Möbel, Innenausbau, Raumname, Nutzung und Bodenbelag. |
 | Geschosstyp | Entsteht aus einem ganzen Geschoss. Raumtypen darin bleiben enthalten und folgen weiter ihrem eigenen Typ. |
 | Einsetzen | An einer oder mehreren Lagen, auch gedreht und gespiegelt. Geschosstypen gehen in leere Geschosse oder auf neue Geschosse obenauf. |
-| Anschlüsse | Liegt am Rand schon eine passende Wand, teilen sich beide Räume diese Wand. Die Außenwand und die Flurwand gehören nicht zum Zimmer, seine Fenster und Türen darin schon. |
+| Anschlüsse | Liegt am Rand schon eine passende Wand, teilen sich beide Räume diese Wand. So bleibt eine durchgehende Außen- oder Flurwand ein Bauteil, und nur Fenster und Türen darin gehören zum Zimmer. Ohne Wand an dieser Stelle setzt der Typ sein eigenes Wandstück. |
 | Änderung am Typ | Die Vorschau nennt, wer folgt und wer welche Abweichung behält. Die Übernahme ist ein Schritt im Verlauf. |
 | Abweichung | Wird bei jeder Änderung von Hand erkannt und je Eigenschaft gemerkt: Lage, Breite, Höhe, Brüstung, Aufbau, Ausstattung oder entfernt. Alles andere folgt weiter dem Typ. |
 | Zurück zum Typ | Je Abweichung oder für das ganze Vorkommen |
