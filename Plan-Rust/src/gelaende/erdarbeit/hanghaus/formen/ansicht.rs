@@ -369,6 +369,7 @@ impl Editor {
         }
         let mut cam = orbit.camera(r, &self.before.surface);
         let mut auftrag = None;
+        let mut wegpunkt = None;
         if self.tool == Tool::Layers && !self.review {
             if self.section {
                 self.profile(ui, r);
@@ -672,9 +673,7 @@ impl Editor {
                     hoehe: None,
                 });
             } else if self.tool == Tool::Wege {
-                if let Some(p) = ort {
-                    self.weg_klick(p);
-                }
+                wegpunkt = ort;
             } else if self.tool == Tool::Query {
                 if let Some(p) = ort {
                     let v = &mut self.netz.messung;
@@ -825,6 +824,9 @@ impl Editor {
             FontId::proportional(12.),
             INK,
         );
+        if let Some(p) = wegpunkt {
+            self.weg_klick(p);
+        }
         if let Some(e) = auftrag {
             let setzt = matches!(e, netz::Eingriff::PunktSetzen { .. });
             if self.eingriff(&e) && setzt {

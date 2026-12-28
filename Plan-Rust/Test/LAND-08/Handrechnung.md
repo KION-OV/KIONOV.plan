@@ -51,3 +51,9 @@ Die Mitte der Vorderachse folgt der Achse, die Hinterachse läuft nach. Prüffah
 ## 5 · Bewegungsfläche
 
 1,50 × 1,50 m bei (12 | 6): Das Gelände hat dort im Bestand **5,00 %** Gefälle.
+
+## 6 · Beläge
+
+Am Wohnhaus H1 folgen die Beläge dem Raster der Außenanlagen und hängen nicht von der Höhe ab. Zufahrt X −7 bis −3, Y −10 bis −2: 4,00 · 8,00 = **32,00 m²**. Zugang X 8,55 bis 10,10, Y −10 bis 2: 1,55 · 12,00 = **18,60 m²**. Terrasse X 12 bis 16,50, Y 8 bis 11,50: 4,50 · 3,50 = **15,75 m²**. Die Werte sind vor und nach dem Koppeln der Anschlüsse gleich, ebenso mit den Strecken des Beispiels.
+
+Auf dem Hanggrundstück belegt der Zugang 2,00 · 8,00 = **16,00 m²** und ein Stellplatz von 2,50 × 5,00 m **12,50 m²**.

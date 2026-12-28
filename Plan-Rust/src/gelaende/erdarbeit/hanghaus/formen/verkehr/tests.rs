@@ -486,6 +486,54 @@ fn wege_wohnhaus_h1() {
 }
 
 #[test]
+fn wege_belaege_bleiben_nach_dem_koppeln() {
+    use super::belag::{ASPHALT, PFLASTER, STELLPLATZ};
+    const TERRASSE: [u8; 3] = [196, 159, 117];
+    let gross = |p: [Pt; 3]| {
+        let (a, b) = (p[1] - p[0], p[2] - p[0]);
+        (a.x * b.y - a.y * b.x).abs() / 2.
+    };
+    // Fläche je Farbe im Editor und im Hausmodell.
+    let soll = |s: &Study, werte: &[([u8; 3], f64)]| {
+        for &(farbe, m2) in werte {
+            let editor = s.terrain.iter().filter(|f| f.rgb == farbe);
+            let editor = editor.map(|f| gross(f.v.map(|q| Pt::new(q[0], q[1]))));
+            nahe(editor.sum::<f64>(), m2);
+            let haus = s.site.mesh().into_iter().filter(|f| f.color == farbe);
+            nahe(haus.map(|f| gross(f.points.map(|q| q.0))).sum::<f64>(), m2);
+        }
+    };
+    let h1 = [(ASPHALT, 32.), (PFLASTER, 18.6), (TERRASSE, 15.75)];
+    let (_, b) = project().unwrap();
+    let mut f = Fall::neu(b.site);
+    soll(&f.s, &h1);
+    f.hang(&hang::beispiel::anschluesse(None));
+    soll(&f.s, &h1);
+    f.hang(&hang::beispiel::varianten());
+    soll(&f.s, &h1);
+    f.tu(&beispiel::vorgaenge(true)).unwrap();
+    soll(&f.s, &h1);
+
+    // Ein anderes Grundstück bekommt nur seine eigenen Beläge.
+    let mut f = Fall::neu(hanggrund());
+    soll(&f.s, &[(ASPHALT, 0.), (PFLASTER, 0.), (TERRASSE, 0.)]);
+    f.tu(&[
+        setze(zugang()),
+        Wegvorgang::StellplatzSetzen {
+            stellplatz: Stellplatz {
+                name: "P1".into(),
+                a: Pt::new(18., 10.),
+                b: Pt::new(20.5, 10.),
+                tiefe: 5.,
+                gefaelle: 2.,
+            },
+        },
+    ])
+    .unwrap();
+    soll(&f.s, &[(PFLASTER, 16.), (STELLPLATZ, 12.5), (TERRASSE, 0.)]);
+}
+
+#[test]
 fn wege_agent_und_hand_mit_gleicher_wirkung() {
     let gut = json!({"vorgaenge": [
         {"vorgang": "strecke_setzen", "strecke": {"name": "Zugang", "nutzung": "gang",

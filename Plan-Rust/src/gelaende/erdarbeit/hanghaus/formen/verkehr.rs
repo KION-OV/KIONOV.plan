@@ -10,6 +10,7 @@
 use super::*;
 use crate::barrierefrei::Form;
 pub(super) mod achse;
+pub(in crate::gelaende) mod belag;
 pub(super) mod beispiel;
 mod einbau;
 pub(crate) mod fachauftrag;

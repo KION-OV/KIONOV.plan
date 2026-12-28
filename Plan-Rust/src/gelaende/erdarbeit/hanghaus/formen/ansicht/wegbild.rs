@@ -52,7 +52,9 @@ impl Editor {
             let links = a.stationen.iter().map(|q| cam.project(q.links));
             let rechts = a.stationen.iter().map(|q| cam.project(q.rechts));
             // Je Feld ein Viereck, Kurven sind als Ganzes nicht konvex.
-            for w in a.stationen.windows(2) {
+            // Den Belag zeigt sonst schon das Gelände.
+            let betont = ist || !s.gelaende;
+            for w in a.stationen.windows(2).filter(|_| betont) {
                 let [p, q] = [w[0], w[1]];
                 let feld = [p.links, q.links, q.rechts, p.rechts].map(|q| cam.project(q));
                 pen.add(Shape::convex_polygon(

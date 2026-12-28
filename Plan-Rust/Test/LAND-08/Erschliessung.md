@@ -45,6 +45,10 @@ In den ersten drei Zeilen ändert sich nur die Höhe des Hauses. Das Längsprofi
 - **Stufenloser Weg** mit den Grenzwerten, die unter Barrierefreiheit im Projekt eingetragen sind. Fehlt ein Wert, bleibt das Urteil offen. Rampen teilt derselbe Rechenkern wie im Gebäude in Läufe und Podeste.
 - **Bewegungsflächen** gegen Wände, Türflügel, Einbauten und Stützmauern, dazu das größte Gefälle des Geländes darunter.
 
+## Beläge im Geländebild
+
+Zufahrten, Wege und Stellplätze haben im 3D-Editor und im Hausmodell eigene Farben. Beim Wohnhaus am Hang (H1) bleiben Zufahrt, Zugang und Terrasse auch nach dem Koppeln der Anschlüsse erkennbar. Mit LAND-05 allein wurde das ganze Gelände grün. Folgt das Gelände einer Strecke nicht, zeigt nur ihr Umriss die Lage.
+
 ## Was fest bleibt
 
 - Messung, Grundstücksgrenze und gesperrte Punkte behalten ihre Höhe. Braucht eine Strecke dort eine andere, wird sie mit Ort und beiden Höhen abgewiesen.

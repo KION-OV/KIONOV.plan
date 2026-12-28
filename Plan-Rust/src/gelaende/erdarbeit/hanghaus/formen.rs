@@ -543,6 +543,7 @@ impl Study {
             let surface = forms.alter(baseline.clone(), false)?;
             (baseline, surface)
         };
+        let h1 = hill.is_some() || saved.h1_raster(stock);
         let mut empty = saved.clone();
         empty.reference = None;
         let (target, origin) = if empty == Forms::default() {
@@ -579,12 +580,14 @@ impl Study {
         let dig = grube::group(&forms.pit, &surface, &tin, site.datum)?;
         forms.bauten_pruefen(&surface, &tin, site.datum)?;
         let (soil, bills) = phasen::analyse(forms, stock, dig.as_ref())?;
+        let stand = verkehr::Stand::neu(forms, &surface, &tin)?;
+        let belaege = verkehr::belag::Belaege::neu(h1, forms, &stand);
         let terrain = tin
             .iter()
             .map(|&tri| {
                 let v = surface.xyz(tri);
                 Facet {
-                    rgb: hill.and_then(|_| cover(v)).unwrap_or([161, 193, 157]),
+                    rgb: belaege.farbe(v).unwrap_or([161, 193, 157]),
                     v,
                 }
             })
@@ -592,7 +595,7 @@ impl Study {
         Ok(Self {
             ansprechbar: grund.points.len() + forms.nodes.len(),
             gekoppelt: forms.hang_punkte(&surface, grund.points.len() + forms.nodes.len()),
-            verkehr: verkehr::Stand::neu(forms, &surface, &tin)?,
+            verkehr: stand,
             grund,
             hill: hill.is_some(),
             site,
