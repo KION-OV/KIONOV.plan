@@ -76,7 +76,7 @@ pub enum Auftrag {
     Entfernen { id: u32 },
 }
 
-fn oeffnung(doc: &Doc, id: u32) -> R<(&Item, &Item)> {
+pub(super) fn oeffnung(doc: &Doc, id: u32) -> R<(&Item, &Item)> {
     let item = doc
         .items
         .iter()
@@ -91,7 +91,7 @@ fn oeffnung(doc: &Doc, id: u32) -> R<(&Item, &Item)> {
 }
 
 /// Ausstattung der Öffnung. Fehlt sie, entsteht sie aus der Standardbauart.
-fn ausstattung(doc: &Doc, alt: &Oeffnungen, item: &Item, wand: &Item) -> Ausstattung {
+pub(super) fn ausstattung(doc: &Doc, alt: &Oeffnungen, item: &Item, wand: &Item) -> Ausstattung {
     alt.zu(item.id).cloned().unwrap_or_else(|| {
         let mut a = vorlage(standard(item.kind)).expect("Standardbauart").ausstattung();
         a.aussen = aussenseite(doc, wand, (item.a + item.b) * 0.5);
@@ -111,7 +111,7 @@ fn bauart(id: &str, kind: Kind) -> R<super::Vorlage> {
     Ok(v)
 }
 
-fn endlich(v: Option<f64>, name: &str) -> R<()> {
+pub(super) fn endlich(v: Option<f64>, name: &str) -> R<()> {
     match v {
         Some(x) if !x.is_finite() || !(0. ..=1000.).contains(&x) => Err(format!("{name} ist kein gültiges Maß.")),
         _ => Ok(()),

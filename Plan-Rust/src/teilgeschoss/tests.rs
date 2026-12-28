@@ -375,3 +375,33 @@ fn alter_bestand_bleibt_unveraendert() {
     assert_eq!(book.teilebenen.abgleichen(&mut decken), Ok(0));
     assert_eq!(decken, book.decken);
 }
+
+/// BIM-27: Eine Halbebene bindet an das Podest genau einer Treppe.
+#[test]
+fn podest_der_zweiten_treppe() {
+    let mut p = haus(2);
+    u_treppe(&mut p);
+    let mut book = p.book.clone();
+    book.house.as_mut().unwrap().stairs[0].nr = 1;
+    let doc = p.doc.clone();
+    p.load_project(doc, book, "Zweite Treppe");
+    let k = crate::treppe::Kennung { lower: 0, nr: 1 };
+    assert_eq!(podesthoehe(&p.book, 0), None);
+    let ph = podesthoehe(&p.book, k).unwrap();
+    let (lo, hi) = crate::treppe::form::rahmen(&super::podestflaeche(&p.book, k).unwrap());
+    let kontur = rechteck(lo.x - 3., lo.y, lo.x, hi.y);
+    Auftrag::Teilgeschoss { ebene: 0, kontur, versatz: 1.0, name: String::new(), typ: decke::werkzeug::STANDARDTYP.into() }
+        .ausfuehren(&mut p)
+        .unwrap();
+    let e = Auftrag::Podest { teil: 1, treppe: Some(0), nr: 0 }.ausfuehren(&mut p).unwrap_err();
+    assert!(e.contains("Podest"), "{e}");
+    Auftrag::Podest { teil: 1, treppe: Some(0), nr: 1 }.ausfuehren(&mut p).unwrap();
+    let t = p.book.teilebenen.teile[&1].clone();
+    assert_eq!(t.podesttreppe(), Some(k));
+    nah(t.versatz, ph);
+    // Die Nummer steht nur bei weiteren Treppen in der Datei.
+    let mut erste = t.clone();
+    erste.podest_nr = 0;
+    assert!(serde_json::to_string(&t).unwrap().contains("podest_nr"));
+    assert!(!serde_json::to_string(&erste).unwrap().contains("podest_nr"));
+}

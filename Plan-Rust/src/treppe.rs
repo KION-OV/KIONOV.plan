@@ -11,6 +11,8 @@ mod bedientest;
 #[cfg(test)]
 mod formtest;
 #[cfg(test)]
+pub(crate) mod mehrfachtest;
+#[cfg(test)]
 pub(crate) mod probe;
 use self::form::{Abschnitt, Art, Linie, Stufe};
 use crate::{

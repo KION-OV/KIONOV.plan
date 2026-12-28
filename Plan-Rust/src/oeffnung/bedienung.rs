@@ -4,7 +4,7 @@
 //! Werkzeugen T und F entsteht die Ausstattung im selben Schritt wie die
 //! Öffnung.
 use super::{
-    anschlag, ansicht, aussenseite, bauarten, pruefe, vorlage, Auftrag, Bezug, Fluegel, Fluegelart, Kastenlage,
+    anschlag, ansicht, aussenseite, bauarten, pruefe, reihe::Reihe, vorlage, Auftrag, Bezug, Fluegel, Fluegelart, Kastenlage,
     Richtung, Seite, Verschattung, Verschattungsart, R,
 };
 use crate::app::{bold, find, txt, Plan, Tool, EDGE, RED, TEAL, WHITE};
@@ -426,8 +426,74 @@ impl Plan {
                 auftrag = Some(Auftrag::Verschattung { id, verschattung: None });
             }
         });
+        // BIM-27: Gleiche Öffnungen bis zum Wandende oder Wandanfang.
+        let mut reihe = None;
+        if let Some(wand) = find(&self.doc, i.host).cloned() {
+            let abstand = self.reihenabstand(i);
+            untermenue(ui, "Als Reihe wiederholen", |ui| {
+                for (titel, zum_anfang) in [("Bis zum Wandanfang", true), ("Bis zum Wandende", false)] {
+                    let n = Reihe::platz(i, &wand, abstand, zum_anfang);
+                    let text = format!("{titel} · {n}, Abstand {} m", super::komma(abstand, 2));
+                    if n > 0 && punkt(ui, &text, "") {
+                        reihe = Some((n, zum_anfang));
+                    }
+                }
+                ui.label(txt("Abstand und Anzahl stehen in den Eigenschaften."));
+            });
+            if let Some((n, zum_anfang)) = reihe {
+                self.oeffnung_reihe(id, abstand, n, zum_anfang);
+            }
+        }
         if let Some(a) = auftrag {
             self.oeffnung_auftrag(a);
+        }
+    }
+
+    /// BIM-27 · Wiederholt die Öffnung in ihrer Wand als einen Schritt.
+    fn oeffnung_reihe(&mut self, id: u32, abstand: f64, anzahl: usize, zum_anfang: bool) {
+        let r = Reihe::fortsetzen(&self.doc, id, abstand, anzahl, zum_anfang);
+        if let Err(e) = r.and_then(|r| r.ausfuehren(self)) {
+            self.note(e, true);
+        }
+    }
+    /// Achsabstand der Reihe: der zuletzt eingestellte, sonst die doppelte Breite.
+    fn reihenabstand(&self, item: &Item) -> f64 {
+        let vorschlag = ((item.a.dist(item.b) * 2.) * 10.).round() / 10.;
+        self.oeffnung.reihe_abstand.unwrap_or(vorschlag.max(0.1))
+    }
+    /// Eingaben „Reihe“ in den Eigenschaften, für Fenster und Türen gleich.
+    fn reihe_eigenschaften(&mut self, ui: &mut Ui, item: &Item, wand: &Item) {
+        ui.add_space(4.);
+        ui.label(bold("Reihe in dieser Wand", 12.));
+        let abstand = self.reihenabstand(item);
+        let [anfang, ende] = [true, false].map(|z| Reihe::platz(item, wand, abstand, z));
+        let mut setzen = None;
+        ui.horizontal_wrapped(|ui| {
+            if let Some(v) = zahl(ui, "Achsabstand", abstand, (item.id, "reihe")) {
+                self.oeffnung.reihe_abstand = Some(v);
+                self.oeffnung.reihe_anzahl = None;
+            }
+            let hoechstens = anfang.max(ende).max(1);
+            let mut n = self.oeffnung.reihe_anzahl.unwrap_or(hoechstens).clamp(1, hoechstens);
+            ui.label(txt("Anzahl"));
+            let r = ui.add_sized([52., 24.], DragValue::new(&mut n).range(1..=hoechstens));
+            if r.changed() {
+                self.oeffnung.reihe_anzahl = Some(n);
+            }
+            for (titel, platz, zum_anfang) in [("Zum Wandanfang", anfang, true), ("Zum Wandende", ende, false)] {
+                let k = ui
+                    .add_enabled(platz > 0, Button::new(titel))
+                    .on_hover_text("Setzt gleiche Öffnungen mit diesem Achsabstand. Strg+Z nimmt sie gemeinsam zurück.")
+                    .on_disabled_hover_text("Bis dorthin ist mit diesem Achsabstand kein Platz");
+                #[cfg(test)]
+                ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Öffnung", titel.to_owned())), k.rect));
+                if k.clicked() {
+                    setzen = Some((n.min(platz), zum_anfang));
+                }
+            }
+        });
+        if let Some((n, zum_anfang)) = setzen {
+            self.oeffnung_reihe(item.id, abstand, n, zum_anfang);
         }
     }
 
@@ -457,6 +523,7 @@ impl Plan {
                     }
                 }
             });
+        self.reihe_eigenschaften(ui, &item, &wand);
         let Some(a) = a else {
             ui.label(txt("Eine Bauart ergänzt Anschlag, Teilung, Rahmen und Verschattung."));
             for auftrag in auftraege {

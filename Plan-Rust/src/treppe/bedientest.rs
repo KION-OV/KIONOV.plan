@@ -204,3 +204,23 @@ fn rechtsklick_beendet_den_zug_und_esc_das_werkzeug() {
     assert!(!ui.plan.treppe_aktiv());
     assert!(ui.treppe().is_none());
 }
+
+/// BIM-27: Das Menü gehört zur Treppe unter dem Zeiger, nicht zum Geschosspaar.
+#[test]
+fn rechtsklick_trifft_jede_von_zwei_treppen() {
+    let mut ui = Ui::haus();
+    for treppe in [crate::treppe::Stair::sample(), crate::treppe::mehrfachtest::lauf_b()] {
+        crate::treppe::auftrag::Auftrag::Setzen { treppe }.ausfuehren(&mut ui.plan).unwrap();
+    }
+    ui.key(Key::V, false);
+    for (x, nr) in [(10.65, 0), (8.75, 1)] {
+        ui.key(Key::Escape, false);
+        let pos = ui.hover(x, 6.0);
+        ui.button(pos, true, PointerButton::Secondary);
+        ui.button(pos, false, PointerButton::Secondary);
+        ui.frame(vec![], Modifiers::NONE);
+        let menue = ui.plan.masse.menue.as_ref().map(|m| m.ziel);
+        let soll = crate::treppe::Kennung { lower: 0, nr };
+        assert!(matches!(menue, Some(crate::kontext::Ziel::Treppe(k)) if k == soll), "{x}: {menue:?}");
+    }
+}

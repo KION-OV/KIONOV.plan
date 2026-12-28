@@ -369,3 +369,26 @@ fn grenzwert_gilt_nur_fuer_die_gewaehlte_fassung() {
         assert!(angabe(wert).binden(&book.regelwerk).is_err());
     }
 }
+
+/// BIM-27: Zwei Treppen im selben Geschosspaar sind zwei Verbindungen. Der
+/// Weg nimmt die nähere.
+#[test]
+fn weg_waehlt_zwischen_zwei_treppen() {
+    let (doc, mut book) = haus_mit_treppe();
+    let h = book.house.as_mut().unwrap();
+    let erste = h.stairs[0].clone();
+    h.stairs.push(Stair { nr: 1, start: pt(8., 3.), end: pt(5., 3.), ..erste });
+    h.check_stairs(&doc).unwrap();
+    let v = Vorgaben { treppen: true, ..Default::default() };
+    let n = Netz::neu(&doc, &book, &v).unwrap();
+    assert_eq!(n.verbindungen.len(), 2);
+    assert_ne!(n.verbindungen[0].art, n.verbindungen[1].art);
+    assert!(n.verbindungen[1].titel.contains("Treppe 2"), "{}", n.verbindungen[1].titel);
+    let f = n.feld(&[n.ziel_an(0, 22).unwrap()], &Ohne::default());
+    assert_eq!(n.weg(&f, 1, pt(4.5, 3.)).unwrap().verbindungen(), [1]);
+    // Entfällt die nähere Treppe, bleibt der Weg über die erste.
+    book.house.as_mut().unwrap().stairs.pop();
+    let n = Netz::neu(&doc, &book, &v).unwrap();
+    let f = n.feld(&[n.ziel_an(0, 22).unwrap()], &Ohne::default());
+    assert_eq!(n.weg(&f, 1, pt(4.5, 3.)).unwrap().verbindungen(), [0]);
+}
