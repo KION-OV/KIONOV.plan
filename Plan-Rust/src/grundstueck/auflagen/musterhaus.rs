@@ -63,6 +63,10 @@ pub(crate) fn waende() -> Doc {
 impl Plan {
     /// Lädt den Prüffall in ein leeres Projekt.
     pub(crate) fn abstandsflaechen_beispiel(&mut self, form: dach::Form, neigung: f64) -> R<()> {
+        self.abstandsflaechen_beispiel_mit(form, neigung, Default::default())
+    }
+    /// Derselbe Prüffall mit eigenen Maßen der Dachform.
+    pub(crate) fn abstandsflaechen_beispiel_mit(&mut self, form: dach::Form, neigung: f64, masse: dach::Formmasse) -> R<()> {
         let r = regelwerk();
         let mut g = grundstueck()?;
         for a in auflagen(&r)? {
@@ -79,7 +83,7 @@ impl Plan {
         b.volumes.bodies.push(keller);
         self.try_commit_all(doc, b, false)?;
         let mut v = dach::vorgabe(self, form);
-        (v.neigung, v.traufe, v.ueberstand) = (neigung, 3.6, 0.5);
+        (v.neigung, v.traufe, v.ueberstand, v.masse) = (neigung, 3.6, 0.5, masse);
         self.dach_aus_gebaeude(Pt::new(9., -8.), &v).map(|_| ())
     }
 }

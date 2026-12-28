@@ -32,6 +32,8 @@ Der KI-Agent trägt Ansätze über denselben Fachauftrag **Baufenster und Auflag
 - Dachflächen, Traufe, First, Wände und Geschosse stammen aus dem Gebäudemodell. LAND-14 zeichnet kein eigenes Dach.
 - Ohne Ansatz bleibt die Auflage **offen**, wenn das Ergebnis davon abhängt. Steht die Abweichung schon ohne ihn fest, wird sie gemeldet.
 - Ein Ansatz gilt nicht mehr, wenn das Regelprofil abgewählt oder geändert ist.
+- Balkone, Vordächer und Wintergärten zählen getrennt vom Haus. Für sie gibt es noch keinen Ansatz. Ändern sie das Ergebnis, bleibt die Auflage offen und nennt sie.
+- Bei mehreren Häusern im Projekt wird das gezeichnete geprüft. Jede Auflage ohne Abweichung bleibt offen und nennt die übrigen Häuser.
 - Steht ein Teil des Hauses außerhalb des Baugrundstücks, sperrt das die Freigabe. Eine Ausnahme von einer Auflage hebt das nicht auf.
 - Alle Änderungen laufen über die Fachoperation aus LAND-04 mit einem Rücknahmeschritt. Ältere Projekte bleiben lesbar.
 
@@ -47,6 +49,8 @@ Der KI-Agent trägt Ansätze über denselben Fachauftrag **Baufenster und Auflag
 | Baugrenze, Schutzstreifen | Haus eingehalten, Keller mit 27,00 m² und 1,00 m abweichend |
 | Ausnutzung | Grundflächenzahl 0,06798, Geschossflächenzahl 0,07945 |
 | Fehlende Ansätze, Walm- und Pultdach, Dachüberstand | nach den Abwandlungen im Prüfblatt |
+| Zeltdach, Mansarddach | Zeltdach wie Walmdach. Mansarddach mit 3,92 m Tiefe am Knick und 2,916 m² auf fremdem Grund |
+| Tonnen- und Sheddach, Balkon, Loggia, Wintergarten, zweites Haus | offen oder eingehalten nach dem Prüfblatt |
 | Ausnahme für den Keller | ohne Beleg wirkungslos und Sperre, mit Beleg bleibt der Teil über der Grenze gesperrt |
 | Speichern, Rücknahme, KI-Agent | gleicher Stand nach dem Laden, ein Schritt zurück und vor, Vorschau mit Quelle je Ansatz |
 
@@ -59,15 +63,17 @@ Der KI-Agent trägt Ansätze über denselben Fachauftrag **Baufenster und Auflag
 
 ## Grenzen
 
-- Pultdächer mit ungleich hohen Traufen und Krüppelwalme bleiben an der betroffenen Seite offen und werden benannt.
-- Gauben, Vorbauten, Schornsteine, Lichtschächte, Fundamentüberstände und Dachöffnungen sind nicht berücksichtigt.
+- Pult- und Sheddächer mit ungleich hohen Traufen, Krüppelwalme und Tonnendächer bleiben offen und werden benannt.
+- Balkone, Vordächer und Wintergärten haben keine eigene Abstandsfläche. Solange sie da sind, bleibt die Auflage dazu offen, wenn keine Abweichung feststeht. Der Schnitt zeigt sie nicht.
+- Gauben sind nicht berücksichtigt und halten die Abstandsfläche ebenfalls offen.
+- Schornsteine, Lichtschächte, Fundamentüberstände und Dachöffnungen sind nicht berücksichtigt.
 - Dächer bis 5° zählen nicht als Dachhöhe. Eine Attika zählt als Wandoberkante.
 - Ein Dachgeschoss zählt nur zur Geschossfläche, wenn es als Geschoss gezeichnet ist.
 - Ragt ein Untergeschoss neben dem Haus über das Gelände, bleibt die Abstandsfläche offen.
-- Die Baulinie wird nur für die Wände über Gelände geprüft. Ein Untergeschoss ohne Haus darüber und mehrere Gebäude sind nicht abgedeckt.
+- Die Baulinie wird nur für die Wände über Gelände geprüft. Ein Untergeschoss ohne Haus darüber ist nicht abgedeckt.
 - Bögen werden in Schritten von 1° angenähert.
 - Das Ergebnis ist eine Vorprüfung und ersetzt keinen Nachweis im Verfahren.
 
 ## Offen
 
-Übersetzung und Testlauf, die Prüfbilder `Abstandsflaechen-Lageplan` und `Abstandsflaechen-Schnitt`, echte örtliche Vorgaben mit EUR-08 und die Fachabnahme.
+Ansätze für Balkone, Vordächer und Wintergärten, eine gemeinsame Prüfung mehrerer Häuser, Übersetzung und Testlauf, die Prüfbilder `Abstandsflaechen-Lageplan` und `Abstandsflaechen-Schnitt`, echte örtliche Vorgaben mit EUR-08 und die Fachabnahme.

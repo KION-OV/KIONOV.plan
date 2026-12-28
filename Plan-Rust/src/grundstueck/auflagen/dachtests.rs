@@ -6,7 +6,7 @@ use super::pruefung::{pruefen, Befund, Pruefung};
 use super::*;
 use crate::agent::fachauftraege::probe;
 use crate::app::Plan;
-use crate::baukoerper::dach::Form;
+use crate::baukoerper::dach::{Form, Formmasse};
 use crate::gebaeude::House;
 use crate::grundstueck::beispiel::xy;
 use crate::wegsuche::grenzwert::{Angabe, Urteil};
@@ -18,12 +18,16 @@ const FLAECHE: &str = "Abstandsfläche";
 fn near(a: f64, b: f64, tol: f64) {
     assert!((a - b).abs() <= tol, "{a} ≠ {b} (±{tol})");
 }
-fn haus(form: Form, neigung: f64) -> Box<Plan> {
+fn leer() -> Box<Plan> {
     let mut p = Box::new(Plan::new(&Context::default()));
     p.entry.open = false;
     p.konto.ohne_ki();
     p.doc = Default::default();
     p.book = Default::default();
+    p
+}
+fn haus(form: Form, neigung: f64) -> Box<Plan> {
+    let mut p = leer();
     p.abstandsflaechen_beispiel(form, neigung).unwrap();
     p
 }
@@ -200,18 +204,184 @@ fn fehlende_ansaetze_bleiben_offen() {
 }
 
 #[test]
-fn walm_ist_ringsum_traufe_und_pultdach_bleibt_offen() {
-    let q = gerechnet(&haus(Form::Walm, 45.));
-    for (blick, tiefe) in [(SUED, 4.08), (NORD, 4.08), (WEST, 4.08), (OST, 3.68)] {
-        let w = wand(&q, blick);
-        near(w.tiefe, tiefe, 1e-6);
-        near(w.dach, 1.2, 1e-6);
+fn walm_und_zelt_sind_ringsum_traufe_und_pultdach_bleibt_offen() {
+    for form in [Form::Walm, Form::Zelt] {
+        let q = gerechnet(&haus(form, 45.));
+        for (blick, tiefe) in [(SUED, 4.08), (NORD, 4.08), (WEST, 4.08), (OST, 3.68)] {
+            let w = wand(&q, blick);
+            near(w.tiefe, tiefe, 1e-6);
+            near(w.dach, 1.2, 1e-6);
+        }
     }
-    let mut p = haus(Form::Pult, 10.);
-    let faktor = Angabe { wert: 0.5, fundstelle: "Erfundene Ortsregel".into(), stand: "2026".into(), profil: "muster-ortsregel".into() }.binden(&p.book.regelwerk).unwrap();
-    let q = mit(&mut p, FLAECHE, |a| a.wert = Some(faktor));
+    let q = halber_faktor(&mut haus(Form::Pult, 10.));
     let t = offen(q.finden(FLAECHE));
     assert!(t.contains("Dach 1") && t.contains("nicht unterstützt"), "{t}");
+}
+
+/// Faktor 0,50: Keine Fläche reicht über die Grenze, damit zeigt sich, was
+/// noch offen ist.
+fn halber_faktor(p: &mut Plan) -> Pruefung {
+    let faktor = Angabe { wert: 0.5, fundstelle: "Erfundene Ortsregel".into(), stand: "2026".into(), profil: "muster-ortsregel".into() }.binden(&p.book.regelwerk).unwrap();
+    mit(p, FLAECHE, |a| a.wert = Some(faktor))
+}
+
+#[test]
+fn mansarddach_folgt_der_geknickten_giebellinie() {
+    let grad = |steigung: f64| steigung.atan().to_degrees();
+    let mut p = leer();
+    let masse = Formmasse { hoehe: Some(2.), oben: Some(grad(2. / 3.)), ..Default::default() };
+    p.abstandsflaechen_beispiel_mit(Form::Mansard, grad(2.), masse).unwrap();
+    // Die Anteile gelten nur bis 50°.
+    let q = gerechnet(&p);
+    near(mass(q.finden(FLAECHE)), 0., 1e-6);
+    assert!(offen(q.finden(FLAECHE)).contains("63,4°"));
+    let grenze = ansatz(&p.book.regelwerk, 70.).unwrap();
+    let q = mit(&mut p, FLAECHE, |a| {
+        a.ansaetze.insert(Posten::Neigung, grenze);
+    });
+    for blick in [SUED, NORD] {
+        near(wand(&q, blick).tiefe, 4.08, 1e-6);
+    }
+    let w = wand(&q, WEST);
+    for (s, soll) in [(0., 3.12), (1., 3.92), (4., 4.72), (7., 3.92), (8., 3.12)] {
+        near(w.tiefe_bei(s), soll, 1e-6);
+    }
+    near(mass(q.finden(FLAECHE)), 2.916, 0.002);
+    assert_eq!(q.finden(FLAECHE).unwrap().urteil.rang(), 2);
+}
+
+#[test]
+fn tonnendach_und_sheddach_bleiben_benannt_offen() {
+    let q = gerechnet(&haus(Form::Tonne, 0.8_f64.asin().to_degrees()));
+    let t = offen(q.finden(FLAECHE));
+    assert!(t.contains("Dach 1") && t.contains("gewölbt"), "{t}");
+    // Der fast waagerechte Scheitel zählt nicht als Wand.
+    for (blick, tiefe) in [(SUED, 3.12), (WEST, 3.12), (OST, 2.72)] {
+        near(wand(&q, blick).tiefe, tiefe, 1e-6);
+    }
+    let q = halber_faktor(&mut haus(Form::Shed, 0.4_f64.atan().to_degrees()));
+    let t = offen(q.finden(FLAECHE));
+    assert!(t.contains("Dach 1") && t.contains("nicht unterstützt"), "{t}");
+}
+
+/// Balkon im Westen oder Osten in Metern nach Osten und Norden.
+fn balkon(art: crate::balkon::Art, ost: [f64; 2], nord: [f64; 2]) -> crate::balkon::Balkon {
+    let umriss = [(0, 1), (1, 1), (1, 0), (0, 0)].map(|(i, j)| Pt::new(ost[i], -nord[j])).to_vec();
+    let angabe = crate::balkon::Angabe {
+        name: "Balkon".into(),
+        art,
+        ebene: 0,
+        umriss,
+        oberkante: 0.,
+        dicke: 0.2,
+        gefaelle: None,
+        abdichtung: None,
+        belag: None,
+        gelaender: None,
+        lagerung: None,
+        trennung: None,
+        entwaesserung: None,
+        lasten: None,
+    };
+    crate::balkon::Balkon { id: 1, angabe }
+}
+
+#[test]
+fn balkon_haelt_nur_offen_was_von_ihm_abhaengt() {
+    use crate::balkon::Art::{Balkon, Loggia};
+    let mut p = muster();
+    p.book.balkone.liste.insert(1, balkon(Balkon, [2.5, 4.], [7., 9.]));
+    let q = gerechnet(&p);
+    for (name, ist) in [("Grenzabstand", "mit Vorbauten 2,50 m"), ("Baugrenze", "mit Vorbauten 1,00 m²")] {
+        let b = q.finden(name).unwrap();
+        assert!(b.ist.contains(ist), "{}", b.ist);
+        assert!(offen(Some(b)).contains("BK-01 · Balkon"), "{name}");
+    }
+    near(mass(q.finden("Grenzabstand")), 4., 1e-6);
+    let b = q.finden("Grundflächenzahl").unwrap();
+    near(b.mass.unwrap(), 108.5 / 1596., 1e-6);
+    assert_eq!(b.urteil, Urteil::Eingehalten);
+    assert!(offen(halber_faktor(&mut p).finden(FLAECHE)).contains("BK-01 · Balkon"));
+
+    p.book.balkone.liste.insert(1, balkon(Balkon, [14., 15.5], [7., 9.]));
+    let q = gerechnet(&p);
+    for name in ["Grenzabstand", "Baugrenze", "Schutzstreifen Leitung", "Grundflächenzahl"] {
+        assert_eq!(q.finden(name).unwrap().urteil, Urteil::Eingehalten, "{name}");
+    }
+
+    p.book.balkone.liste.insert(1, balkon(Balkon, [-0.5, 4.], [7., 9.]));
+    let q = gerechnet(&p);
+    let zeile = "BK-01 · Balkon: 1,00 m² außerhalb des Baugrundstücks, bis 0,50 m über die Grenze";
+    assert!(q.ueberbau.iter().any(|t| t == zeile), "{:?}", q.ueberbau);
+    assert!(freigabe::sperren(&p.book, &q).iter().any(|t| t.starts_with("BK-01")));
+
+    p.book.balkone.liste.insert(1, balkon(Loggia, [5., 8.], [4., 6.]));
+    assert!(lage(&p).vorbauten.is_empty());
+}
+
+/// Die Wände des Wintergartens gehören nicht zur Außenflucht des Hauses.
+#[test]
+fn wintergarten_zaehlt_getrennt_vom_haus() {
+    let mut p = muster();
+    let angabe = crate::vorbau::Wintergartenangabe {
+        id: "garten-1".into(),
+        name: "Wintergarten Süd".into(),
+        // Südwand von Ost nach West, außen liegt rechts davon.
+        wand: 3,
+        seite: crate::oeffnung::Wandseite::Minus,
+        mitte: 4.82,
+        breite: 4.,
+        tiefe: 2.,
+        traufe: 2.2,
+        anschluss: 2.65,
+        wanddicke: 0.1,
+        plattendicke: 0.2,
+        dicke: 0.1,
+        dach: crate::vorbau::glas::Verglasung { felder: 4, reihen: 2, sprosse: 0.06, rand: 0.08, lueftung: vec![], sonnenschutz: None },
+        giebelrand: 0.05,
+        beheizt: Some(false),
+        entwaesserung: None,
+        produkt: None,
+        eigenlast: None,
+    };
+    let (doc, book, _) = crate::vorbau::Vorgang::WintergartenSetzen { wintergarten: angabe }.anwenden(&p.doc, &p.book).unwrap();
+    (p.doc, p.book) = (doc, book);
+    let l = lage(&p);
+    assert_eq!((l.koerper.len(), l.vorbauten.len()), (1, 1));
+    near(crate::platte::flaeche(&l.koerper[0].ring), 80., 1e-6);
+    near(crate::platte::flaeche(&l.vorbauten[0].ring), 8., 1e-6);
+    let q = gerechnet(&p);
+    let b = q.finden("Grenzabstand").unwrap();
+    near(b.mass.unwrap(), 4., 1e-6);
+    assert!(b.ist.contains("mit Vorbauten 2,00 m"), "{}", b.ist);
+    assert!(offen(Some(b)).contains("Wintergarten Süd"));
+    near(mass(q.finden("Geschossflächenzahl")), (80. + 46.8) / 1596., 1e-6);
+    assert!(offen(q.finden("Geschossflächenzahl")).contains("Wintergarten Süd"));
+    assert_eq!(q.finden("Gebäudehöhe").unwrap().urteil, Urteil::Eingehalten);
+}
+
+#[test]
+fn weitere_haeuser_halten_jede_auflage_offen() {
+    use crate::hausgruppe::{Haus, Ruhend};
+    let mut p = muster();
+    let neu = |nr: u32, inhalt: Option<Ruhend>| Haus {
+        kennung: format!("haus-{nr}"),
+        name: format!("Haus {nr}"),
+        lage: Pt::new(if nr == 1 { 0. } else { 14. }, 0.),
+        drehung: 0.,
+        hoehe: 0.,
+        beheizt: true,
+        vorbild: None,
+        inhalt,
+    };
+    let zweites = Ruhend::neu(waende(), Default::default());
+    p.book.hausgruppe.haeuser = vec![neu(1, None), neu(2, Some(zweites))];
+    let q = gerechnet(&p);
+    // Was schon für das erste Haus nicht stimmt, bleibt eine Abweichung.
+    assert_eq!(q.finden(FLAECHE).unwrap().urteil.rang(), 2);
+    for b in q.befunde.iter().filter(|b| !b.unten && b.auflage != FLAECHE) {
+        assert!(offen(Some(b)).contains("Haus 2"), "{}", b.auflage);
+    }
 }
 
 #[test]

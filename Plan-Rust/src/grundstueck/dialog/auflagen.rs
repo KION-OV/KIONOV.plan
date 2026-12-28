@@ -500,6 +500,11 @@ impl Ansicht {
             for d in &e.haus.dach {
                 painter.extend(Shape::dashed_line(&ring(&d.ring), Stroke::new(1_f32, SUB), 5., 4.));
             }
+            for v in &e.haus.vorbauten {
+                let pts = ring(&v.ring);
+                painter.text(pts[0] + vec2(4., -4.), Align2::LEFT_BOTTOM, &v.name, sem(10.5), SUB);
+                painter.extend(Shape::dashed_line(&pts, Stroke::new(1.4_f32, SUB), 3., 3.));
+            }
             let ausserhalb = e.pruefung.as_ref().is_ok_and(|p| !p.ueberbau.is_empty() || p.befunde.iter().any(|b| b.unten && b.urteil.rang() == 2));
             for u in &e.haus.untergeschosse {
                 let farbe = if ausserhalb { RED } else { NAVY };

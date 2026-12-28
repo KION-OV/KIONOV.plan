@@ -15,6 +15,8 @@ const VERSATZ: f64 = 0.005;
 /// Kürzere Stücke entstehen an Graten durch den Versatz.
 const SPLITTER: f64 = 0.05;
 /// Bis zu dieser Neigung in Grad zählt ein Dach als flach, wie im Dachmodell.
+/// Es gilt die steilste Fläche. Oben kann ein Mansard- oder Tonnendach flacher
+/// sein.
 const FLACH: f64 = 5.;
 /// Höhen gelten bis zu diesem Unterschied in m als gleich.
 const GLEICH: f64 = 0.01;
@@ -112,7 +114,8 @@ pub(super) fn koepfe(haus: &Hauslage, k: &Koerper, a: Pt, b: Pt, innen: Pt) -> V
         let g = Pt::new(d.ebene[0], d.ebene[1]);
         let (quer, laengs) = (g.x * innen.x + g.y * innen.y, g.x * u.x + g.y * u.y);
         let (z0, z1) = (d.hoehe(ort(von)), d.hoehe(ort(bis)));
-        if d.attika.is_none() && d.neigung() > FLACH && quer.abs() <= WAAGERECHT && laengs.abs() > WAAGERECHT {
+        let flach = haus.dach.iter().filter(|t| t.dach == d.dach).all(|t| t.neigung() <= FLACH);
+        if d.attika.is_none() && !flach && quer.abs() <= WAAGERECHT && laengs.abs() > WAAGERECHT {
             match &mut giebel {
                 Some((name, profil, neigung)) if *name == d.dach && profil.last().is_some_and(|x| (x[1] - z0).abs() <= GLEICH) => {
                     profil.push([bis, z1]);
@@ -128,7 +131,7 @@ pub(super) fn koepfe(haus: &Hauslage, k: &Koerper, a: Pt, b: Pt, innen: Pt) -> V
         out.extend(giebel.take().map(giebel_bilden));
         let kopf = if let Some(x) = d.attika {
             Kopf::Wand([x[0]; 2])
-        } else if d.neigung() <= FLACH || laengs.abs() <= WAAGERECHT && quer < 0. {
+        } else if flach || laengs.abs() <= WAAGERECHT && quer < 0. {
             // Am Pultfirst reicht die Wand bis zur Dachhaut.
             Kopf::Wand([z0, z1])
         } else if laengs.abs() <= WAAGERECHT {
@@ -141,6 +144,18 @@ pub(super) fn koepfe(haus: &Hauslage, k: &Koerper, a: Pt, b: Pt, innen: Pt) -> V
         out.push(Abschnitt { von, bis, dach: d.dach.clone(), kopf });
     }
     out.extend(giebel.take().map(giebel_bilden));
+    // Ein gewölbtes Dach hat keine Neigung, für die ein Anteil gelten könnte.
+    // Die Wand steht mindestens bis zur Traufe.
+    for x in &mut out {
+        let z = match &x.kopf {
+            Kopf::Traufe { z, .. } => *z,
+            Kopf::Giebel { fuss, .. } => *fuss,
+            _ => continue,
+        };
+        if haus.dach.iter().any(|t| t.gewoelbt && t.dach == x.dach) {
+            x.kopf = Kopf::Offen { z, grund: format!("„{}“ ist gewölbt. Diese Form ist nicht unterstützt", x.dach) };
+        }
+    }
     // Neben einer offenen Form, etwa am Krüppelwalm, steht auch der Dachanteil
     // der übrigen Stücke nicht fest.
     if out.iter().any(|x| matches!(x.kopf, Kopf::Offen { .. })) {

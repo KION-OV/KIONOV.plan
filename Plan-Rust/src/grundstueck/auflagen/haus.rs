@@ -9,6 +9,7 @@ use super::*;
 use crate::baukoerper::{dach, Kind};
 use crate::detail::Book;
 use crate::kern::{Doc, Kind as Bauteil};
+use crate::vorbau::{Art as Vorbauart, Stand, Wintergarten};
 use i_overlay::core::overlay_rule::OverlayRule;
 
 /// Name der Lage, die aus dem gezeichneten Gebäude entsteht.
@@ -40,6 +41,18 @@ pub(crate) struct Dachteil {
     pub ebene: [f64; 3],
     /// Oberkante und Breite einer Attika.
     pub attika: Option<[f64; 2]>,
+    /// Ebener Streifen eines gewölbten Dachs. Der Bogen liegt etwas darüber.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gewoelbt: bool,
+}
+/// Balkon, Vordach oder Wintergarten vor der Außenflucht. Ob er zählt, sagt
+/// keine Auflage. Er wird deshalb getrennt vom Haus gemessen.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(crate) struct Vorbau {
+    pub name: String,
+    pub ring: Vec<Pt>,
+    /// Umschließt einen Raum.
+    pub raum: bool,
 }
 impl Dachteil {
     pub(super) fn hoehe(&self, p: Pt) -> f64 {
@@ -61,6 +74,11 @@ pub(crate) struct Hauslage {
     pub untergeschosse: Vec<Unterbau>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dach: Vec<Dachteil>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vorbauten: Vec<Vorbau>,
+    /// Weitere Häuser im Projekt. Sie sind hier nicht enthalten.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub weitere: Vec<String>,
     /// Warum die Wandhöhe nicht vollständig feststeht.
     pub wand_offen: String,
     /// Warum die Geschossfläche nicht vollständig feststeht.
@@ -102,17 +120,56 @@ fn ueber(platte: &[Pt], wand: &[Pt]) -> f64 {
     inhalt(&op(&vec![vec![ring(platte)]], &vec![ring(wand)], OverlayRule::Difference))
 }
 
+/// Balkone, Vordächer und Wintergärten außerhalb der Außenflucht ihres
+/// Geschosses. Eine Loggia liegt innerhalb und gehört zum Haus.
+fn vorbauten_sammeln(l: &mut Hauslage, book: &Book, staende: &[Stand], fluchten: &[Vec<Pt>]) {
+    let mut alle: Vec<(Option<usize>, Vorbau)> = Vec::new();
+    for s in staende {
+        if s.umriss.is_empty() {
+            grund(&mut l.wand_offen, format!("Die Lage von „{}“ ist nicht bestimmbar. Der Vorbau ist nicht berücksichtigt", s.name));
+            continue;
+        }
+        alle.push((s.ebene, Vorbau { name: s.name.clone(), ring: s.umriss.clone(), raum: s.art == Vorbauart::Wintergarten }));
+    }
+    for b in book.balkone.liste.values() {
+        alle.push((Some(b.angabe.ebene), Vorbau { name: b.titel(), ring: b.angabe.umriss.clone(), raum: false }));
+    }
+    for (ebene, v) in alle {
+        if ebene.and_then(|i| fluchten.get(i)).is_some_and(|r| ueber(&v.ring, r) <= 0.01) {
+            continue;
+        }
+        grund(&mut l.wand_offen, format!("„{}“ ist in der Abstandsfläche nicht berücksichtigt", v.name));
+        l.vorbauten.push(v);
+    }
+}
+
 fn bestand(doc: &Doc, book: &Book) -> Option<Hauslage> {
     let null = book.site.projektnull();
     let mut l = Hauslage { name: BESTAND.into(), ..Default::default() };
+    l.weitere = book.hausgruppe.haeuser.iter().filter(|h| h.inhalt.is_some()).map(|h| h.name.clone()).collect();
+    // Ein Wintergarten steht mit eigenen Wänden im Geschoss. Sie gehören nicht
+    // zur Außenflucht des Hauses.
+    let staende = crate::vorbau::auswerten(doc, book);
+    let gaerten: Vec<(usize, &Wintergarten)> = book
+        .vorbauten
+        .wintergaerten
+        .iter()
+        .filter_map(|w| Some((staende.iter().find(|s| s.id == w.id && !s.umriss.is_empty())?.ebene?, w)))
+        .collect();
+    let flucht = |d: &Doc, i: usize| {
+        let eigene = |id: u32| !gaerten.iter().any(|(ebene, w)| *ebene == i && w.waende.contains(&id));
+        dach::aussenflucht(&Doc { items: d.items.iter().filter(|x| eigene(x.id)).cloned().collect() })
+    };
+    let mut fluchten: Vec<Vec<Pt>> = Vec::new();
     if let Some(h) = &book.house {
         for (i, f) in h.levels.iter().enumerate() {
             let name = h.name(i);
             let (unten, oben) = (null + h.z(i), null + if i + 1 < h.levels.len() { h.z(i + 1) } else { h.top() });
-            let ring = dach::aussenflucht(h.doc(doc, i)).unwrap_or_else(|_| {
+            let ring = flucht(h.doc(doc, i), i).unwrap_or_else(|_| {
                 l.hinweise.push(format!("{name}: Die Außenwände sind nicht geschlossen. Es zählt der Rand der Platte."));
                 f.plate.outline.clone()
             });
+            fluchten.push(ring.clone());
             if i < h.datum.ground {
                 l.untergeschosse.push(Unterbau { name, ring, unten: unten - f.plate.depth(), oben });
                 continue;
@@ -130,7 +187,8 @@ fn bestand(doc: &Doc, book: &Book) -> Option<Hauslage> {
             }
             l.koerper.push(Koerper { ring, unten, oben, geschoss: true });
         }
-    } else if let Ok(ring) = dach::aussenflucht(doc) {
+    } else if let Ok(ring) = flucht(doc, 0) {
+        fluchten.push(ring.clone());
         // Ein Geschoss ohne eigenes Gebäudemodell steht auf Projekt-Null.
         let oben = null + doc.items.iter().filter(|w| w.kind == Bauteil::Wall).map(|w| w.height).fold(0., f64::max);
         l.koerper.push(Koerper { ring, unten: null, oben, geschoss: true });
@@ -139,6 +197,8 @@ fn bestand(doc: &Doc, book: &Book) -> Option<Hauslage> {
         let z = null + b.z(book);
         match b.kind {
             Kind::Basement => l.untergeschosse.push(Unterbau { name: b.label.clone(), ring: b.ring.clone(), unten: z - b.depth, oben: z + b.clear }),
+            // Die Bodenplatte gehört zum Wintergarten.
+            Kind::Slab if gaerten.iter().any(|(_, w)| w.platte == b.id) => {}
             Kind::Slab => {
                 l.koerper.push(Koerper { ring: b.ring.clone(), unten: z - b.depth, oben: z, geschoss: false });
                 grund(&mut l.wand_offen, format!("Über der freien Platte „{}“ ist keine Wandhöhe bekannt", b.label));
@@ -151,10 +211,12 @@ fn bestand(doc: &Doc, book: &Book) -> Option<Hauslage> {
                     Some([null + dach::wand::hoehe_von(book, ebene) + d.attika_oben()?, d.attika?.breite])
                 });
                 let name = d.map_or(&b.label, |d| &d.name);
-                l.dach.extend(b.dachebenen().into_iter().map(|(ring, e)| Dachteil { dach: name.clone(), ring, ebene: [e[0], e[1], e[2] + z], attika }));
+                let gewoelbt = d.is_some_and(|d| d.teile.iter().any(|t| t.gebogen()));
+                l.dach.extend(b.dachebenen().into_iter().map(|(ring, e)| Dachteil { dach: name.clone(), ring, ebene: [e[0], e[1], e[2] + z], attika, gewoelbt }));
             }
         }
     }
+    vorbauten_sammeln(&mut l, book, &staende, &fluchten);
     for d in dach::daecher(book).iter().filter(|d| !d.gauben.is_empty()) {
         grund(&mut l.wand_offen, format!("Die Gauben auf „{}“ sind in der Wandhöhe nicht berücksichtigt", d.name));
     }

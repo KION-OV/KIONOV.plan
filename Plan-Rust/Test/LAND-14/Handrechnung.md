@@ -110,4 +110,24 @@ Der Schnitt läuft bei Nord 8 durch First und Keller. Station 0 ist die Westgren
 | Unbelegte Ausnahme für das Untergeschoss | wirkt nicht und sperrt die Freigabe |
 | Untergeschoss genau unter dem Haus, Grenzabstand ohne Ansatz für Untergeschosse | kein eigener Befund beim Grenzabstand, Geschossflächenzahl (80 + 0,40 · 80) / 1.596 = 0,07018 |
 
+## Weitere Dachformen, Vorbauten und Häuser
+
+Ergänzt am 29. Dezember 2026, vor dem ersten Lauf der Tests. Haus, Grundstück und Vorgaben wie oben, Schnitt der Außenflucht mit der Dachhaut immer 104,10 m.
+
+| Fall | Erwartung |
+| --- | --- |
+| Zeltdach 45°, Spitze 4,00 m über der Traufe | alle vier Seiten sind Traufseiten. Süd, Nord und West 4,08 m, Ost 3,68 m wie beim Walmdach |
+| Mansarddach, unten 2 : 1 bis 2,00 m, oben 2 : 3, First 4,00 m über der Traufe, Anteile bis 70° | Traufseite 4,08 m. Giebel West am Rand 3,12 m, am Knick 0,80 · (3,90 + 0,50 · 2,00) = 3,92 m, am First 4,72 m |
+| · Fläche auf fremdem Grund | Grenze erreicht bei 1,00 + 0,08 / 0,26667 = 1,30 m. Dreieck 2,70 · 0,72 = 1,944 m², zusammen 1,944 + 0,800 + 4 · 0,04296 = **2,916 m²** |
+| Dasselbe Mansarddach, Anteile nur bis 50° | unten 63,4°, die Anteile gelten nicht. Keine Fläche über der Grenze, **offen** |
+| Tonnendach, an der Traufe 53,13° | gewölbte Dächer sind nicht unterstützt. Die Wände zählen bis 104,10 m, West also 3,12 m, **offen** und benannt |
+| Sheddach 2 : 5, Faktor 0,50 | die Seiten mit Sägezahnlinie sind nicht unterstützt, **offen** und benannt |
+| Balkon im Westen, Ost 2,50 bis 4,00, Nord 7 bis 9 | Haus 4,00 m, mit Balkon 2,50 m. Grenzabstand **offen**, weil die Regel zum Balkon fehlt. Baugrenze ebenso, mit Balkon 0,50 · 2,00 = 1,00 m² außerhalb |
+| · Grundflächenzahl | mit Balkon (83 + 0,50 · 54) / 1.596 = 0,06892, auch so eingehalten. Es bleibt bei 0,06798 |
+| Balkon im Osten, Ost 14 bis 15,50 | Grenzabstand 4,00 m und Schutzstreifen 5,00 m bleiben eingehalten |
+| Balkon im Westen bis Ost −0,50 | 0,50 · 2,00 = 1,00 m² außerhalb des Baugrundstücks, sperrt die Freigabe |
+| Loggia innerhalb der Außenflucht | kein Vorbau |
+| Wintergarten im Süden, 4,00 m breit, 2,00 m tief | Außenflucht des Hauses bleibt 80 m². Grenzabstand mit Wintergarten 2,00 m, **offen**. Geschossflächenzahl 0,07945, **offen** |
+| Zweites Haus im Projekt | jede Auflage ohne Abweichung ist **offen** und nennt das Haus |
+
 Die Werte aus [LAND-04](../LAND-04/Handrechnung.md) bleiben unverändert. Deren erfundene Regel sieht ausdrücklich keine Eckbögen vor.
