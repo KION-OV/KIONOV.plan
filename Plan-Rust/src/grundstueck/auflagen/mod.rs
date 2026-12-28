@@ -12,6 +12,8 @@ pub(crate) mod freigabe;
 pub(crate) mod haus;
 pub(crate) mod pruefung;
 pub(crate) mod schnitt;
+#[cfg(test)]
+mod tests;
 
 const MAX_AUFLAGEN: usize = 60;
 

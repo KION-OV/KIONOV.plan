@@ -23,6 +23,8 @@ pub(crate) mod flurstuecke; // LAND-03
 mod pruefung;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod landtest; // LAND-03
 pub(crate) mod umgebung; // LAND-03
 
 pub(crate) use bezug::{Bezug, XY};

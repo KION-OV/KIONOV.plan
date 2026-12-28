@@ -678,6 +678,11 @@ impl Plan {
             *self.site = Editor::start(&self.doc, &self.book);
         }
     }
+    /// LAND-03 · Öffnet den Standort mit einer vorbereiteten Grundstücksansicht.
+    pub(crate) fn grundstueck_zeigen(&mut self, a: crate::grundstueck::dialog::Ansicht) {
+        self.open_site();
+        self.site.kataster = Some(Box::new(a));
+    }
     pub fn site_ui(&mut self, c: &Context) {
         let mut s = std::mem::take(&mut self.site);
         if !s.open {
