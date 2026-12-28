@@ -389,18 +389,18 @@ fn inspect(ui: &mut Ui, s: &mut Editor, b: &Book) {
         } else {
             "Plattenfläche"
         };
+        let abzug = super::dach::abzug(b, v); // BIM-13
+        let netto = v.gross() - abzug;
         ui.label(txt(format!(
-            "{units}   ·   {:.2} − {:.2} m²",
-            v.gross(),
-            v.deduction()
+            "{units}   ·   {:.2} − {abzug:.2} m²",
+            v.gross()
         )
         .replace('.', ",")));
         ui.label(
             bold(
                 format!(
-                    "{:.2} m² netto    ·    {:.3} m³",
-                    v.net(),
-                    v.net() * v.depth
+                    "{netto:.2} m² netto    ·    {:.3} m³",
+                    netto * v.depth
                 )
                 .replace('.', ","),
                 15.,
@@ -493,8 +493,10 @@ fn shape(
         p.line_segment([map(a), map(b)], stroke);
     }
     for c in &v.cuts {
-        p.add(Shape::closed_line(c.ring().map(map).to_vec(), stroke));
-        p.line_segment([map(c.lo), map(c.hi)], Stroke::new(0.8f32, col));
+        p.add(Shape::closed_line(c.rand().into_iter().map(map).collect(), stroke));
+        if c.form.is_empty() {
+            p.line_segment([map(c.lo), map(c.hi)], Stroke::new(0.8f32, col));
+        }
     }
 }
 pub(crate) fn overlay(p: &Painter, b: &Book, o: Pos2, k: f32) {

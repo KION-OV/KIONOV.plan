@@ -64,6 +64,7 @@ impl Haus {
             nummer: 0,
             // PLAN übergibt den reinen Prüfwert ohne Namen des Verfahrens.
             digest: hash(&self.0).replace("sha256:", ""),
+            solar: vec![],
         }
     }
 }

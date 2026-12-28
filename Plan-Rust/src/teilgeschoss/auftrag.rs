@@ -66,9 +66,23 @@ fn teil(m: &mut Teilebenen, id: u32) -> R<&mut Teilgeschoss> {
         .ok_or_else(|| format!("Teilgeschoss TG-{id:02} gibt es nicht."))
 }
 fn bereich(m: &mut Teilebenen, id: u32) -> R<&mut Bereich> {
-    m.bereiche
+    let b = m
+        .bereiche
         .get_mut(&id)
-        .ok_or_else(|| format!("Luftraum oder Rücksprung {id} gibt es nicht."))
+        .ok_or_else(|| format!("Luftraum oder Rücksprung {id} gibt es nicht."))?;
+    frei(b.art).map(|()| b)
+}
+/// BIM-16: Öffnungen von Schacht und Rampe ändern sich nur mit dem Bauteil.
+fn frei(art: Art) -> R<()> {
+    match art {
+        Art::Luftraum | Art::Ruecksprung => Ok(()),
+        Art::Schacht => {
+            Err("Die Schachtöffnung folgt ihrem Schacht. Den Schacht im Bereich „Erschließung“ ändern.".into())
+        }
+        Art::Rampe => {
+            Err("Die Rampenöffnung folgt ihrer Rampe. Die Rampe im Bereich „Erschließung“ ändern.".into())
+        }
+    }
 }
 
 /// Setzt die Unterkante des Bodens so, dass der Belag auf dem Fertigfußboden
@@ -167,6 +181,7 @@ impl Auftrag {
                 }
             }
             Self::Bereich { art, ebene, bis, kontur } => {
+                frei(*art)?; // BIM-16
                 let id = neu.naechster_bereich();
                 let b = Bereich {
                     id,
@@ -223,10 +238,8 @@ impl Auftrag {
                     format!("Teilgeschoss {} entfernt", t.titel())
                 }
                 Ziel::Bereich(id) => {
-                    let b = neu
-                        .bereiche
-                        .remove(&id)
-                        .ok_or_else(|| format!("Luftraum oder Rücksprung {id} gibt es nicht."))?;
+                    let b = bereich(&mut neu, id)?.clone();
+                    neu.bereiche.remove(&id);
                     format!("{} {} geschlossen", b.art.label(), b.kennung())
                 }
             },

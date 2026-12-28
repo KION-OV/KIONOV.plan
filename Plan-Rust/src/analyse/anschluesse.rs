@@ -76,11 +76,11 @@ impl Model {
                     },
                 depth: v.depth,
                 ring: ring(&v.ring),
-                holes: v.cuts.iter().map(|c| ring(&c.ring())).collect(),
+                holes: v.cuts.iter().map(|c| ring(&c.rand())).collect(),
                 pitch: v.pitch,
                 normal: [-sin, cos],
                 ridge: lo + (hi - lo) * v.ridge,
-                area: v.net(),
+                area: v.gross() - crate::baukoerper::dach::abzug(book, v), // BIM-13
             });
         }
         let last = s.levels.len().saturating_sub(1);

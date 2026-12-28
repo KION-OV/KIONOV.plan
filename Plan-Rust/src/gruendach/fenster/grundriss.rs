@@ -56,6 +56,7 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
     if let (Some(g), Some(erg)) = (finden(book, dach), bild.gezeigt()) {
         let i = g.felder.iter().position(|f| Some(f.id.as_str()) == wahl);
         ansicht::aufsicht(&p, g, &erg.aufteilung, i, &map);
+        ansicht::randprofil(&p, d, g, &erg.aufteilung, &map);
     }
     for l in linien(&f) {
         let breite = if matches!(l.art, Linienart::First | Linienart::Grat | Linienart::Kehle) { 1_f32 } else { 1.8 };

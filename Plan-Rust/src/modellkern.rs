@@ -59,6 +59,7 @@ pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerk::Abbild
         rows: rows.collect(),
         nummer: 0,
         digest,
+        solar: crate::solar::tragwerkslasten(book),
     })
 }
 /// STR-13 · Der Tragwerksstand gehört nicht zum Modell, das er beschreibt.

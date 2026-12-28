@@ -562,6 +562,19 @@ pub struct Book {
     /// BIM-22: Module, Modulfelder und ihre Belegung auf dem Dach.
     #[serde(default, skip_serializing_if = "crate::solar::Solaranlage::is_empty")]
     pub(crate) solar: crate::solar::Solaranlage,
+    /// BIM-24: Dachfenster, Lichtkuppeln, Ausstiege und Durchdringungen.
+    #[serde(default, skip_serializing_if = "crate::dacheinbau::Dacheinbauten::is_empty")]
+    pub(crate) dacheinbauten: crate::dacheinbau::Dacheinbauten,
+    /// BIM-26: Anschlagpunkte, Seile, Geländer, Wartungswege und Schneefänge.
+    #[serde(default, skip_serializing_if = "crate::dachsicherheit::Dachsicherheit::is_empty")]
+    pub(crate) dachsicherheit: crate::dachsicherheit::Dachsicherheit,
+    /// BIM-25: Gefälledämmung und Notwege der Flachdächer.
+    #[serde(default, skip_serializing_if = "crate::flachdach::Flachdaecher::is_empty")]
+    pub(crate) flachdach: crate::flachdach::Flachdaecher,
+    /// BIM-16: Rampen, Schächte und Aufzüge. Ihre Deckenöffnungen stehen als
+    /// geführte Bereiche in `teilebenen`.
+    #[serde(default, skip_serializing_if = "crate::erschliessung::Erschliessung::is_empty")]
+    pub(crate) erschliessung: crate::erschliessung::Erschliessung,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -836,6 +849,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.tragwerk.pruefe(&crate::stuetze::Hoehen::aus(book))?;
     book.oeffnungen.pruefe(doc, book)?; // BIM-14
     book.teilebenen.pruefe(&crate::stuetze::Hoehen::aus(book))?; // BIM-11
+    book.erschliessung.pruefe(&book.teilebenen, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-16
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.detailauftraege.pruefe()?; // DET-01
@@ -851,6 +865,9 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.strangschema.pruefe()?; // SAN-06
     book.regenwasser.pruefe()?; // REG-01
     book.solar.pruefe()?; // BIM-22
+    book.dacheinbauten.pruefe()?; // BIM-24
+    book.dachsicherheit.pruefe()?; // BIM-26
+    book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.barrierefrei.pruefe()?; // BAA-01

@@ -245,6 +245,7 @@ fn vorschlag(d: &Dach, e: &mut Entwaesserung) -> R<String> {
             dach: d.id.clone(),
             traufen: vec![t],
             ablaeufe: vec![z.ablauf.clone()],
+            masse: Default::default(),
         });
     }
     for a in &d.ablaeufe {
@@ -254,6 +255,7 @@ fn vorschlag(d: &Dach, e: &mut Entwaesserung) -> R<String> {
                 name: a.name.clone(),
                 ablaeufe: vec![a.id.clone()],
                 ziel: None,
+                masse: Default::default(),
             });
         }
     }

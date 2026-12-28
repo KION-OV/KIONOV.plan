@@ -15,7 +15,14 @@ use crate::{detail::Book, kern::Pt};
 use serde::{Deserialize, Serialize};
 
 mod flaechen;
+mod ansicht;
+mod fachauftrag;
 mod gaube;
+pub(crate) mod giebel;
+mod giebelfenster;
+pub(crate) mod innenwand;
+pub(crate) mod rand;
+pub(crate) mod randfenster;
 mod umriss;
 mod vorgang;
 pub(crate) mod wand;
@@ -23,12 +30,18 @@ pub(crate) mod werkzeug;
 #[cfg(test)]
 mod bedientest;
 #[cfg(test)]
+mod giebeltest;
+#[cfg(test)]
+mod randtest;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wandtest;
 
 pub(crate) use flaechen::{ccw, innen, linien, signed, Art as Linienart, Flaeche, Linie}; // BIM-22, BIM-23
-pub(crate) use vorgang::Aenderung;
+pub(crate) use flaechen::{clip, konvex, umschliesst, Ebene}; // BIM-24, BIM-25
+pub(crate) use vorgang::{neu_erzeugen, Aenderung}; // neu_erzeugen: BIM-24
+pub(crate) use {ansicht::giebel_ansicht, fachauftrag::FACHAUFTRAG}; // BIM-13
 
 /// Vorgabe des Dachwerkzeugs für eine Dachform auf dem aktiven Geschoss.
 pub(crate) fn vorgabe(p: &crate::app::Plan, form: Form) -> vorgang::Vorgabe {
@@ -168,6 +181,11 @@ pub(crate) struct Ablauf {
     pub id: String,
     pub name: String,
     pub ort: Pt,
+    /// BIM-23: Durchmesser des Ablaufs in der Dachfläche in Millimetern, soweit
+    /// bekannt. Er bestimmt nur den freien Streifen. Nennweite und Maß des
+    /// Fallrohrs stehen in der Entwässerung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub durchmesser: Option<f64>,
 }
 
 /// Aufkantung der Außenwand am Flachdach. Das Dach endet an ihrer Innenseite.
@@ -178,6 +196,81 @@ pub(crate) struct Attika {
     pub hoehe: f64,
     /// Breite ab der Außenwandflucht, in der Regel die Wanddicke.
     pub breite: f64,
+    /// Ohne Angabe bleibt die Abdeckung offen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abdeckung: Option<Abdeckung>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Abdeckungsart {
+    Blech,
+    Platte,
+}
+impl Abdeckungsart {
+    pub const ALLE: [Self; 2] = [Self::Blech, Self::Platte];
+    pub fn titel(self) -> &'static str {
+        match self {
+            Self::Blech => "Blech",
+            Self::Platte => "Platte",
+        }
+    }
+}
+
+/// Abdeckung der Attikakrone. Maße in mm. Was fehlt, bleibt offen.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Abdeckung {
+    pub art: Abdeckungsart,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dicke: Option<f64>,
+    /// Überstand über die Innenseite der Attika.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub innen: Option<f64>,
+    /// Überstand über die Außenwandflucht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aussen: Option<f64>,
+    /// Beim Blech die Höhe der Abkantung an beiden Rändern, bei der Platte
+    /// der Abstand der Wassernase vom Rand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tropfkante: Option<f64>,
+    /// Gefälle zum Dach hin in Prozent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gefaelle: Option<f64>,
+}
+impl Abdeckung {
+    pub fn neu(art: Abdeckungsart) -> Self {
+        Self { art, dicke: None, innen: None, aussen: None, tropfkante: None, gefaelle: None }
+    }
+    fn pruefen(&self) -> R<()> {
+        let dick = match self.art {
+            Abdeckungsart::Blech => (0.3, 10.),
+            Abdeckungsart::Platte => (5., 300.),
+        };
+        for (wert, von, bis, was) in [
+            (self.dicke, dick.0, dick.1, "Dicke in mm"),
+            (self.innen, 0., 300., "Überstand innen in mm"),
+            (self.aussen, 0., 300., "Überstand außen in mm"),
+            (self.tropfkante, 1., 300., "Tropfkante in mm"),
+            (self.gefaelle, 0., 60., "Gefälle in Prozent"),
+        ] {
+            if wert.is_some_and(|v| !(von..=bis).contains(&v)) {
+                return Err(format!("Attikaabdeckung · {was} zwischen {von} und {bis} eingeben.").replace("0.3", "0,3"));
+            }
+        }
+        let Some(t) = self.tropfkante else { return Ok(()) };
+        for (rand, was) in [(self.innen, "innen"), (self.aussen, "außen")] {
+            let passt = rand.is_none_or(|u| match self.art {
+                // Die Abkantung hängt vor der Wand.
+                Abdeckungsart::Blech => u > self.dicke.unwrap_or(0.),
+                Abdeckungsart::Platte => t < u,
+            });
+            if !passt {
+                return Err(format!("Attikaabdeckung · Für die Tropfkante reicht der Überstand {was} nicht."));
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -382,6 +475,9 @@ impl Dach {
             if !(0.05..=3.).contains(&a.hoehe) || !(0.05..=1.5).contains(&a.breite) {
                 return Err("Die Attika braucht eine Höhe von 5 cm bis 3 m und eine Breite von 5 cm bis 1,5 m.".into());
             }
+            if let Some(x) = a.abdeckung {
+                x.pruefen()?;
+            }
         }
         if Dachtyp::finden(&self.typ).is_none() {
             return Err(format!("Unbekannter Dachtyp „{}“.", self.typ));
@@ -431,6 +527,9 @@ impl Dach {
             if !valid_id(&a.id) || a.name.trim().is_empty() || a.name.chars().count() > 40 {
                 return Err("Ablauf ohne gültige Kennung oder Namen.".into());
             }
+            if a.durchmesser.is_some_and(|d| !(20.0..=1000.).contains(&d)) {
+                return Err(format!("{} · Einen Durchmesser von 20 bis 1000 mm eingeben.", a.name));
+            }
         }
         Ok(())
     }
@@ -439,6 +538,19 @@ impl Dach {
 /// Alle Dächer des Projekts.
 pub(crate) fn daecher(b: &Book) -> &[Dach] {
     b.volumes.fit.as_ref().map_or(&[][..], |f| f.daecher.as_slice())
+}
+/// Abzug eines Körpers in m² mit Rücksicht auf Gauben: Das Hauptdach hinter
+/// den Kehlen einer Satteldachgaube zählt mit. Damit gleicht die Fläche des
+/// Dachkörpers der aus [`Dach::mengen`].
+pub(crate) fn abzug(b: &Book, v: &Body) -> f64 {
+    let rest = || {
+        let d = daecher(b).iter().find(|d| !d.gauben.is_empty() && d.flaechen.contains(&v.id))?;
+        let f = d.flaechen().ok()?;
+        let ix = d.flaechen.iter().position(|id| *id == v.id)?;
+        let hier = d.gauben.iter().filter(|g| g.flaeche(d, &f) == Ok(ix));
+        Some(hier.filter_map(|g| g.rest(d).ok()).sum::<f64>() * v.area_factor())
+    };
+    v.deduction() - rest().unwrap_or(0.)
 }
 pub(crate) fn neue_id() -> String {
     // Kurz halten, damit die Flächenkennungen unter 72 Zeichen bleiben.

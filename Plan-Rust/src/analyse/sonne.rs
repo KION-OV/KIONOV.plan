@@ -78,7 +78,17 @@ pub(super) fn rotate(east: f64, north: f64, angle: f64) -> Pt {
 pub(super) fn shadow(p: Pt, z: f64, height: f64) -> Pt {
     p * (-height / z)
 }
-pub(super) fn calculate(m: &Model, s: &Settings, b: &Book) -> Result<Sun, String> {
+/// BIM-13: Wandköpfe unter dem Dach, Giebel und Attika. Rahmen und Glas der
+/// Giebelfenster zählen nicht.
+pub(super) fn dachwaende(doc: &Doc, b: &Book) -> Vec<Triangle> {
+    use crate::baukoerper::dach::wand;
+    wand::koepfe(doc, b)
+        .iter()
+        .flat_map(|k| wand::dreiecke(&k.huelle, wand::hoehe_von(b, k.ix), [0; 3]))
+        .map(|f| f.points.map(|(p, z)| xyz(p, z)))
+        .collect()
+}
+pub(super) fn calculate(m: &Model, s: &Settings, doc: &Doc, b: &Book) -> Result<Sun, String> {
     let [lat, lon, angle, h, min, offset, pole] = s.values(3)?;
     let n = day(&s.date)?;
     if !m.gaps.is_empty() {
@@ -131,6 +141,7 @@ pub(super) fn calculate(m: &Model, s: &Settings, b: &Book) -> Result<Sun, String
             .iter()
             .map(|f| f.points.map(|(p, z)| xyz(p, z))),
     );
+    walls.extend(dachwaende(doc, b)); // BIM-13
     let site: Vec<_> = b
         .site
         .mesh()

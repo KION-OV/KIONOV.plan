@@ -278,6 +278,9 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32) -> Option<Tat> {
                     zahl(ui, "Treppe, Nutzung", "kN/m²", &mut a.treppe_q, 0.1);
                     zahl(ui, "Fenster und Türen", "kN/m²", &mut a.oeffnung, 0.1);
                 });
+                // BIM-23
+                ui.checkbox(&mut a.dach_mit_gruen, "Dachauflast enthält die Begrünung schon")
+                    .on_hover_text("Sonst kommt die wassergesättigte Eigenlast des Gründachs auf der Dachplatte dazu.");
                 ui.label(bold("Boden, Kombinationen und Netz", 13.));
                 Grid::new("tl.boden").num_columns(3).show(ui, |ui| {
                     zahl(ui, "Bettung", "MN/m³", &mut a.bettung, 0.5);
@@ -450,6 +453,9 @@ fn ergebnis(
         if n > 0 {
             ui.label(txt(format!("{n} {t}")).color(WARNUNG));
         }
+    }
+    for t in &e.begruenung {
+        ui.label(txt(format!("Zusätzlich zur Dachauflast: {t}")).color(SUB));
     }
     if !e.nicht_enthalten.is_empty() {
         let namen = e.nicht_enthalten.join(", ");

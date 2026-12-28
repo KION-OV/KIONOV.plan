@@ -1,4 +1,20 @@
 use super::*;
+/// BIM-23: Begrünung und Kies stehen auch im gedruckten Gebäudeschnitt.
+#[test]
+fn gruendach_im_schnitt_auf_dem_blatt() {
+    let mut p = crate::gruendach::tests::haus_mit_gruendach();
+    p.book.section = Some(crate::querschnitt::Axis { a: Pt::new(-1., 5.), b: Pt::new(13., 5.) });
+    let mut s = Sheets::first(&p.book);
+    s.pages[0].views = vec![View::new(Source::Section(0), &p.book, 18., 29., 50)];
+    let mit = layout::pdf(&p.doc, &p.book, &s).unwrap();
+    if let Some(ordner) = std::env::var_os("BIM23_BLATT") {
+        std::fs::write(std::path::Path::new(&ordner).join("Schnittblatt.pdf"), &mit).unwrap();
+    }
+    p.book.volumes.fit.as_mut().unwrap().gruendaecher.clear();
+    let ohne = layout::pdf(&p.doc, &p.book, &s).unwrap();
+    assert!(mit.len() > ohne.len(), "Der Schnitt zeigt die Begrünung nicht");
+}
+
 #[test]
 fn eingebettete_schrift_unicode_vier_sprachen_und_interne_verweise() {
     let mut p = sample();

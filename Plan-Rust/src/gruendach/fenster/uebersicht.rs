@@ -89,7 +89,7 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
     } else if g.angaben.wert("rand").is_none() || (!d.ablaeufe.is_empty() && g.angaben.wert("ablauf").is_none()) {
         ui.label(txt("Die Breite der freien Streifen fehlt noch.").size(14.).color(INK));
         if ui.add(knopf("Streifen eintragen …", true)).clicked() {
-            tat = oeffne(Formular::angaben(g));
+            tat = oeffne(Formular::angaben(d, g));
         }
     }
     let Some(Bild { bisher: Some(Ok(x)), .. }) = &e.bild else {
@@ -121,6 +121,11 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
             if w.rueckhaltung.is_some() || w.art == Art::Retention {
                 zeile(ui, "Rückhaltung", &wert(w.rueckhaltung, 2, "m³"));
             }
+            if let (Some(s), Some(p)) = (w.schwellen, f.schwellen) {
+                let text = format!("{} Stück alle {} m · {} m", s.anzahl, zahl(p.abstand, 2), zahl(s.laenge, 2));
+                zeile(ui, "Schubschwellen", &text);
+                zeile(ui, "Hangabtrieb ohne Reibung", &wert(s.hangabtrieb, 2, "kN/m"));
+            }
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Ändern …").clicked() {
                     tat = oeffne(Formular::feld(d, f));
@@ -137,20 +142,29 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
         tat = oeffne(Formular::neues_feld(d, g));
     }
 
-    abschnitt(ui, "Streifen, Attika und Kies");
+    abschnitt(ui, "Streifen, Rand und Kies");
     let breite = |k: &str| wert(g.angaben.wert(k), 2, "m");
     zeile(ui, "Streifen am Dachrand", &breite("rand"));
-    zeile(ui, "Streifen um Abläufe", &breite("ablauf"));
-    if !g.durchdringungen.is_empty() {
-        zeile(ui, "Streifen um Durchdringungen", &breite("durchdringung"));
+    if !d.ablaeufe.is_empty() {
+        zeile(ui, "Streifen um Abläufe", &breite("ablauf"));
+    }
+    if !g.durchdringungen.is_empty() || !d.gauben.is_empty() || x.aufteilung.fremd.iter().any(|x| x.einbau) {
+        zeile(ui, "Streifen um Durchdringungen und Gauben", &breite("durchdringung"));
     }
     zeile(ui, "Kiesstreifen", &format!("{} m² · {} m³", zahl(x.kies, 2), zahl(x.kies_volumen, 3)));
     zeile(ui, "Eigenlast Kies wassergesättigt", &wert(x.kies_nass, 2, "kN"));
     if let Some(a) = x.attika {
         zeile(ui, "Attika über Aufbau", &wert(Some(a * 100.), 1, "cm"));
     }
+    if x.dachkante > 0. {
+        let text = g.rand.map_or("offen".into(), |r| format!("{} × {} mm · {} m", zahl(r.breite, 1), zahl(r.hoehe, 0), zahl(x.dachkante, 2)));
+        zeile(ui, "Randprofil", &text);
+    }
+    if x.gaube > 0. {
+        zeile(ui, "Fläche der Gauben", &wert(Some(x.gaube), 2, "m²"));
+    }
     if ui.button("Angaben ändern …").clicked() {
-        tat = oeffne(Formular::angaben(g));
+        tat = oeffne(Formular::angaben(d, g));
     }
 
     abschnitt(ui, "Durchdringungen");
@@ -185,7 +199,7 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
     }
 
     abschnitt(ui, "Weiter");
-    ui.label(txt("Beiwerte und Rückhaltung gehen in die Dachentwässerung ein. Die Eigenlast ist eine Angabe für das Tragwerk, geprüft wird sie dort."));
+    ui.label(txt("Beiwerte und Rückhaltung gehen in die Dachentwässerung ein. Die Eigenlast steht im Tragwerk als Auflast bereit, geprüft wird sie dort."));
     ui.horizontal_wrapped(|ui| {
         if ui.button("Dachentwässerung öffnen").clicked() {
             tat = Some(Tat::Entwaesserung);

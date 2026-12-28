@@ -244,23 +244,20 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
     }
     if befunde.is_empty() {
         // BIM-23: Retentionsdächer vor der Rückhaltung.
-        let (gruen, fehlt) = match a {
+        let (gruen, sonst) = match a {
             Anlage::Rueckhaltung if dach => begruenung::speicher(b, &n, &angaben.bezug)?,
             _ => Default::default(),
         };
         a.schritte(&mut r, angaben, &gruen);
         for s in &gruen {
             let text = format!(
-                "{} · {} m³ Rückhaltung auf dem Dach zählen als vorhandener Speicher. Der Abflussbeiwert dieser Fläche darf sie nicht schon enthalten.",
+                "{} · {} m³ Rückhaltung auf dem Dach zählen als vorhandener Speicher. Der Abflussbeiwert dieser Fläche enthält sie nach Eingabe nicht.",
                 s.name,
                 zahl(s.volumen, 2)
             );
             befunde.push(Meldung::neu(Stufe::Hinweis, None, text));
         }
-        for name in fehlt {
-            let text = format!("{name} · Die Rückhaltung des Retentionsdachs fehlt und zählt nicht als Speicher.");
-            befunde.push(Meldung::neu(Stufe::Offen, None, text));
-        }
+        befunde.extend(sonst);
     }
     let eigene = a.angaben(e);
     let ungenutzt = !eigene.posten.is_empty()

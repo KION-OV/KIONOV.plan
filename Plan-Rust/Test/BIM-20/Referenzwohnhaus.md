@@ -58,7 +58,7 @@ Der Keller hat je eine Innentür in Wand A bei x 1,50 und in Wand B bei x 2,00.
 
 ### Platz für Schacht und Aufzug
 
-Rampen, Schächte und Aufzüge gehören zu BIM-16. Im Flur bleibt östlich des Treppenaustritts zwischen x 8,00 und 9,80 in allen Geschossen Platz. Die Treppen bleiben gerade Läufe.
+Rampen, Schächte und Aufzüge gibt es seit [BIM-16](../BIM-16/Erschliessung.md) als Bauteile. Dieses Haus enthält sie nicht. Im Flur bleibt östlich des Treppenaustritts zwischen x 8,00 und 9,80 in allen Geschossen Platz dafür. Die Treppen bleiben gerade Läufe.
 
 ## Prüfblatt
 
@@ -92,3 +92,15 @@ Beide Punkte fielen beim Gegenlesen des Quelltexts auf. Zu diesem Zeitpunkt war 
 | U4 | 38,2344 m² | unverändert | Der Sollwert ist richtig, das Programm rechnete anders |
 
 **Ursache bei U4.** Nach dem Teilabbruch stehen zwei Reste von Wand B frei im Raum. Die Raumerkennung gab in diesem Fall die Fläche bis zu den Wandachsen aus, also einen zu großen Wert, gekennzeichnet als „Achsfläche“. Jetzt führt die Raumkontur um freie Wandstücke herum, wenn sie an eine Raumwand anschließen. Der neue Test in `src/raeume.rs` prüft das mit eigenen Handwerten. Zwei Fälle bleiben bei der gekennzeichneten Achsfläche: eine Wand ohne jeden Anschluss im Raum und ein freies Ende, das im Körper einer anderen Wand steckt.
+
+### Abgleich mit dem Dachstand vom 28. Dezember 2026
+
+Der Stand mit Rinnen, Fallrohren, Dacheinbauten und Erschließung ändert kein Sollmaß. Grundlage ist der Vergleich des Quelltexts, das Modell ist auch danach noch nicht gelaufen.
+
+| Kennung | Ergebnis |
+| --- | --- |
+| M1 bis M6 | Das Umbauregister rechnet Wände unverändert. Giebelfenster und geführte Innenwände gehen dort nicht ein, und dieses Haus hat keine. |
+| M7, M8 | Umriss der Geschossplatte und Treppenöffnung unverändert. Neue Deckenöffnungen entstehen nur durch Schacht, Aufzug oder Rampe. |
+| D1 bis D4, H6 | Dachflächen, Auflager und Dachaufbau unverändert. Der neue Abzug betrifft nur Gauben und Dacheinbauten. |
+
+Rinnen und Fallrohre setzt PLAN nicht von selbst. Das Referenzwohnhaus hat deshalb keine.

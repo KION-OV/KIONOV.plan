@@ -19,6 +19,12 @@ pub(crate) struct Fit {
     /// BIM-23 · Begrünung je Dach.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) gruendaecher: Vec<crate::gruendach::Gruendach>,
+    /// BIM-13 · Fenster und Öffnungen im Giebel.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) giebel: Vec<super::dach::giebel::Giebeloeffnung>,
+    /// BIM-13 · Innenwände, die ein Dach über mehrere Flächen führt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) innenwaende: Vec<super::dach::innenwand::Innenwand>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -68,7 +74,7 @@ impl Fit {
                 return Err("EG-Podest kollidiert mit einer Wand.".into());
             }
         }
-        Ok(())
+        super::dach::giebel::pruefen(d, b) // BIM-13
     }
     pub(super) fn spans(&self, b: &Book, a: Pt, end: Pt, out: &mut Vec<Span>) {
         if let Some(t) = &self.attic {
@@ -92,6 +98,8 @@ impl Fit {
             }
         }
         crate::gruendach::pruefen(&self.gruendaecher, &self.daecher)?; // BIM-23
+        super::dach::giebel::angaben_pruefen(&self.giebel, &self.daecher)?; // BIM-13
+        super::dach::innenwand::pruefen(&self.innenwaende, &self.daecher)?; // BIM-13
         if let Some(a) = &self.attic {
             a.faces(b, 0.)?;
         }
@@ -130,7 +138,8 @@ impl Fit {
                 }
                 // BIM-23: wandert beim Auseinanderziehen mit den Dachkörpern.
                 let stufe = super::dach::wand::ebene_von(b, d).unwrap_or(0) + 1;
-                faces.extend(crate::gruendach::flaechennetz(&self.gruendaecher, d, z + gap * stufe as f64));
+                faces.extend(crate::gruendach::flaechennetz(b, &self.gruendaecher, d, z + gap * stufe as f64));
+                faces.extend(crate::flachdach::flaechennetz(b, d, z + gap * stufe as f64)); // BIM-25
             }
         }
         faces

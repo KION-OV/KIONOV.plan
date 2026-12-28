@@ -97,7 +97,8 @@ pub(crate) struct Halt {
     pub ort: Pt,
 }
 
-/// Rampe oder Aufzug als Eingabe mit Quelle. PLAN hat dafür kein Bauteil.
+/// Rampe oder Aufzug als Eingabe mit Quelle. Gezeichnete Rampen und Aufzüge
+/// (BIM-16) liefern dieselben Angaben aus dem Bauteil, siehe [`alle_anlagen`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Anlage {
@@ -183,6 +184,14 @@ impl Anlage {
         }
         Ok(())
     }
+}
+
+/// Eingetippte Anlagen und dazu gezeichnete Rampen und Aufzüge (BIM-16). Eine
+/// eingetippte Anlage, die dasselbe Bauteil beschreibt, zählt nur einmal.
+pub(super) fn alle_anlagen(book: &Book) -> BTreeMap<u32, Anlage> {
+    let mut alle = crate::erschliessung::anlagen(book);
+    alle.extend(book.barrierefrei.wege.anlagen.clone());
+    alle
 }
 
 /// Halt in einem Auftrag, mit der laufenden Nummer des Geschosses.

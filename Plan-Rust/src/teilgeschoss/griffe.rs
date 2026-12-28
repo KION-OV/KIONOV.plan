@@ -53,7 +53,7 @@ impl Plan {
             Ziel::Bereich(id) => m
                 .bereiche
                 .get(&id)
-                .filter(|b| b.ebene <= e && e <= b.bis)
+                .filter(|b| !b.art.gefuehrt() && b.ebene <= e && e <= b.bis)
                 .map(|b| (b.kennung(), b.kontur.clone())),
         }
     }
@@ -68,8 +68,7 @@ impl Plan {
             .find(|t| nah(&t.kontur))
             .map(|t| Ziel::Teil(t.id))
             .or_else(|| {
-                m.bereiche
-                    .values()
+                m.freie()
                     .find(|b| b.ebene <= e && e <= b.bis && nah(&b.kontur))
                     .map(|b| Ziel::Bereich(b.id))
             })

@@ -161,7 +161,10 @@ fn dachwahl(ui: &mut Ui, b: &Book, wahl: &mut String) -> bool {
 
 fn felder(ui: &mut Ui, u: &Umfeld, netz: &Netz, f: &mut Formular) {
     let Formular {
-        entwurf, zahlen, ..
+        entwurf,
+        zahlen,
+        durchmesser,
+        ..
     } = f;
     let [eins, zwei] = zahlen;
     match entwurf {
@@ -187,6 +190,7 @@ fn felder(ui: &mut Ui, u: &Umfeld, netz: &Netz, f: &mut Formular) {
             ui.label(txt("Lage im Grundriss anklicken oder eingeben"));
             textfeld(ui, "Lage X in m", "X-Koordinate", eins);
             textfeld(ui, "Lage Y in m", "Y-Koordinate", zwei);
+            textfeld(ui, "Durchmesser in mm", "offen", durchmesser);
             textfeld(ui, "Name", "wird sonst ergänzt", &mut ablauf.name);
             // Ein vorhandener Ablauf bleibt bei seinem Dach.
             let vorhanden = daecher(u.book)

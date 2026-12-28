@@ -23,6 +23,14 @@ pub(crate) enum Vorgang {
     Weglassen { id: String, plaetze: Vec<[u32; 2]> },
     /// Entfernt nur die Module, die am aktuellen Dach nicht mehr passen.
     Bereinigen { id: String },
+    /// Neuer Wechselrichter oder Ersatz mit derselben Kennung.
+    Wechselrichter { wechselrichter: Wechselrichter },
+    WechselrichterEntfernen { id: String },
+    /// Neuer Strang oder Ersatz mit derselben Kennung.
+    Strang { strang: Strang },
+    StrangEntfernen { id: String },
+    /// Zelltemperaturen für die Strangauslegung.
+    Temperatur { temperatur: Temperatur },
 }
 
 /// Nur Angaben, die die Lage der Module bestimmen.
@@ -101,8 +109,41 @@ impl Vorgang {
                 }
                 text
             }
+            Self::Wechselrichter { wechselrichter: w } => {
+                w.pruefe()?;
+                match s.wechselrichter.iter_mut().find(|x| x.id == w.id) {
+                    Some(x) => *x = w.clone(),
+                    None => s.wechselrichter.push(w.clone()),
+                }
+                format!("{} eingetragen", w.name)
+            }
+            Self::WechselrichterEntfernen { id } => {
+                let i = s.wechselrichter.iter().position(|w| w.id == *id).ok_or("Der Wechselrichter fehlt.")?;
+                if let Some(x) = s.straenge.iter().find(|x| x.wechselrichter == *id) {
+                    return Err(format!("{} hängt an diesem Wechselrichter. Zuerst den Strang ändern oder entfernen.", x.name));
+                }
+                format!("{} entfernt", s.wechselrichter.remove(i).name)
+            }
+            Self::Strang { strang: x } => {
+                match s.straenge.iter_mut().find(|y| y.id == x.id) {
+                    Some(y) => *y = x.clone(),
+                    None => s.straenge.push(x.clone()),
+                }
+                format!("{} mit {} in Reihe, {} parallel", x.name, stueck(x.module as usize), x.parallel)
+            }
+            Self::StrangEntfernen { id } => {
+                let i = s.straenge.iter().position(|x| x.id == *id).ok_or("Der Strang fehlt.")?;
+                format!("{} entfernt", s.straenge.remove(i).name)
+            }
+            Self::Temperatur { temperatur } => {
+                s.temperatur = Some(temperatur.clone());
+                format!("Zelltemperaturen {} bis {} °C eingetragen", komma(temperatur.min), komma(temperatur.max))
+            }
             Self::FeldEntfernen { id } => {
                 let i = finden(id)?;
+                if let Some(x) = s.straenge.iter().find(|x| x.feld == *id) {
+                    return Err(format!("{} gehört zu diesem Feld. Zuerst den Strang entfernen.", x.name));
+                }
                 format!("{} entfernt", s.felder.remove(i).name)
             }
             Self::Belegen { id } => {
@@ -164,7 +205,8 @@ pub(crate) fn kennwerte(f: &Feldstand) -> Vec<(&'static str, String)> {
         ("Ausrichtung", f.richtung()),
     ];
     if let Some(r) = &f.reihen {
-        out.push(("Reihenabstand", format!("{} m, davon {} m frei", zahl(r.abstand, 3), zahl(r.gasse, 3))));
+        let name = if f.doppelt() { "Abstand der Doppelreihen" } else { "Reihenabstand" };
+        out.push((name, format!("{} m, davon {} m frei", zahl(r.abstand, 3), zahl(r.gasse, 3))));
     }
     if f.art == Art::Photovoltaik {
         let l = f.leistung.map_or("offen".to_owned(), |l| format!("{} kWp", zahl(l, 2)));

@@ -29,7 +29,7 @@ pub(crate) use mehrlauf::{Form, Turn};
 mod tests;
 pub(crate) use dialog::overlay;
 pub use dialog::Editor;
-pub(crate) use geometrie::{Face, Span};
+pub(crate) use geometrie::{ueberlappt, Face, Span};
 
 pub(crate) fn uid() -> String {
     static SERIAL: AtomicU64 = AtomicU64::new(0);
@@ -65,6 +65,10 @@ pub(crate) struct Cut {
     pub id: String,
     pub lo: Pt,
     pub hi: Pt,
+    /// BIM-24: Konvexer Umriss einer runden oder schräg liegenden Öffnung.
+    /// Leer beim achsparallelen Rechteck, `lo` und `hi` umschließen ihn sonst.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub form: Vec<Pt>,
 }
 impl Cut {
     pub fn new(a: Pt, b: Pt) -> Self {
@@ -72,6 +76,42 @@ impl Cut {
             id: uid(),
             lo: Pt::new(a.x.min(b.x), a.y.min(b.y)),
             hi: Pt::new(a.x.max(b.x), a.y.max(b.y)),
+            form: Vec::new(),
+        }
+    }
+    /// BIM-24: Öffnung aus einem konvexen Umriss. Ein achsparalleles Rechteck
+    /// bleibt ein einfaches Rechteck.
+    pub fn aus_umriss(id: String, ring: Vec<Pt>) -> Self {
+        let rand = |f: fn(f64, f64) -> f64, start: f64| {
+            ring.iter().fold(Pt::new(start, start), |s, p| Pt::new(f(s.x, p.x), f(s.y, p.y)))
+        };
+        let (lo, hi) = (rand(f64::min, f64::INFINITY), rand(f64::max, f64::NEG_INFINITY));
+        let ecke = |p: &Pt| {
+            (p.x - lo.x).abs().min((p.x - hi.x).abs()) < 1e-9 && (p.y - lo.y).abs().min((p.y - hi.y).abs()) < 1e-9
+        };
+        let form = if ring.len() == 4 && ring.iter().all(ecke) { Vec::new() } else { ring };
+        Self { id, lo, hi, form }
+    }
+    /// BIM-24: Tatsächlicher Rand der Öffnung.
+    pub fn rand(&self) -> Vec<Pt> {
+        if self.form.is_empty() {
+            self.ring().to_vec()
+        } else {
+            self.form.clone()
+        }
+    }
+    /// BIM-24: Prüft eine Öffnung mit eigenem Umriss gegen den Plattenrand.
+    fn form_ok(&self, ring: &[Pt]) -> Result<(), String> {
+        let f = &self.form;
+        platte::pruefe(f)?;
+        let kasten = Self::aus_umriss(String::new(), f.clone());
+        if !dach::konvex(f) || kasten.lo.dist(self.lo) > 1e-6 || kasten.hi.dist(self.hi) > 1e-6 {
+            return Err("Der Umriss der Öffnung ist ungültig.".into());
+        }
+        if dach::umschliesst(ring, f) {
+            Ok(())
+        } else {
+            Err("Die Öffnung muss vollständig innerhalb der Fläche liegen.".into())
         }
     }
     pub fn ring(&self) -> [Pt; 4] {
@@ -83,6 +123,9 @@ impl Cut {
         ]
     }
     pub fn area(&self) -> f64 {
+        if !self.form.is_empty() {
+            return platte::flaeche(&self.form); // BIM-24
+        }
         (self.hi.x - self.lo.x) * (self.hi.y - self.lo.y)
     }
 }
@@ -196,26 +239,34 @@ impl Body {
         if self.kind == Kind::Basement && (self.z >= 0. || self.level.is_some()) {
             return Err("Untergeschosse brauchen eine negative Kote ab Projekt-Null.".into());
         }
+        // BIM-24: Dachflächen nehmen neben Gauben auch Dacheinbauten auf.
+        let oeffnungen = if self.kind == Kind::Roof { 16 + crate::dacheinbau::JE_DACH } else { 16 };
         if self.ring.len() > 128
             || self
                 .ring
                 .iter()
                 .any(|p| p.x.abs() > 100_000. || p.y.abs() > 100_000.)
-            || self.cuts.len() > 16
+            || self.cuts.len() > oeffnungen
         {
-            return Err(
-                "Bis zu 128 Ecken, 16 Aussparungen und ±100 km ab Ursprung sind möglich.".into(),
-            );
+            return Err(format!(
+                "Bis zu 128 Ecken, {oeffnungen} Aussparungen und ±100 km ab Ursprung sind möglich."
+            ));
         }
         platte::pruefe(&self.ring)?;
         if platte::flaeche(&self.ring) < 0.001 {
             return Err("Die Platte ist zu klein.".into());
         }
         for (i, c) in self.cuts.iter().enumerate() {
-            platte::loch_ok(&self.ring, c.lo, c.hi)
-                .map_err(|e| format!("Aussparung {} · {e}", i + 1))?;
+            let lage = if c.form.is_empty() {
+                platte::loch_ok(&self.ring, c.lo, c.hi)
+            } else {
+                c.form_ok(&self.ring) // BIM-24
+            };
+            lage.map_err(|e| format!("Aussparung {} · {e}", i + 1))?;
             if self.cuts[..i].iter().any(|p| {
                 p.hi.x >= c.lo.x && c.hi.x >= p.lo.x && p.hi.y >= c.lo.y && c.hi.y >= p.lo.y
+                    // BIM-24: Bei eigenem Umriss zählt dieser, nicht sein Kasten.
+                    && ((p.form.is_empty() && c.form.is_empty()) || ueberlappt(&p.rand(), &c.rand()))
             }) {
                 return Err("Aussparungen derselben Platte müssen Abstand halten.".into());
             }

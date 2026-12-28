@@ -327,6 +327,14 @@ pub struct Editor {
 }
 // Verweise bleiben auch nach einer Umnummerierung an ihre Herkunft gebunden.
 impl Sheets {
+    /// BIM-13: ein Blatt mit der Südansicht für die Prüfbilder.
+    pub(crate) fn suedansicht(b: &Book) -> Self {
+        let mut a = Self::first(b);
+        a.pages.truncate(1);
+        a.pages[0].name = "Südansicht".into();
+        a.pages[0].views = vec![View::new(Source::Elevation(0), b, 30., 40., 50)];
+        a
+    }
     pub(crate) fn impact_sample(b: &Book) -> Self {
         let mut a = Self::first(b);
         a.pages[0]

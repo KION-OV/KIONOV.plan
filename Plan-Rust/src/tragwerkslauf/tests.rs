@@ -34,6 +34,7 @@ pub(crate) fn referenzhaus() -> (Doc, Book) {
         rows: rows.collect(),
         nummer: 0,
         digest: String::new(),
+        solar: vec![],
     })
     .unwrap()
 }
@@ -328,6 +329,35 @@ fn freie_baukoerper_stehen_als_nicht_enthalten() {
     for name in ["Bodenplatte Anbau", "Flachdach Anbau", "Kellerkasten Probe"] {
         assert!(offen.iter().any(|t| t == name), "{name} · {offen:?}");
     }
+}
+
+/// BIM-23: Die ständige Last steigt genau um die Eigenlast der Begrünung.
+#[test]
+fn gruendach_kommt_zur_dachauflast() {
+    let (doc, mut book) = referenzhaus();
+    let mut a = Annahmen::pruefwerte();
+    let lauf = |book: &Book, a: &Annahmen| rechnen(&doc, book, a, &AtomicBool::new(false)).unwrap();
+    let g = |e: &Ergebnis| -e.faelle.iter().find(|f| f.name == "G").unwrap().last;
+    let ohne = lauf(&book, &a);
+    assert!(ohne.begruenung.is_empty());
+    crate::gruendach::tests::aufsetzen(&mut book);
+    let mit = lauf(&book, &a);
+    // 108,004 kN × 1,0002 von Hand, siehe Test/BIM-23/Gruendach.md.
+    let zuwachs = g(&mit) - g(&ohne);
+    assert!((zuwachs - 108.0256).abs() < 1e-3, "{zuwachs}");
+    assert_eq!(mit.begruenung.len(), 1);
+    assert_eq!(mit.annahmen, a, "Die Eingaben bleiben unverändert");
+    // Enthält die Dachauflast die Begrünung schon, zählt sie nicht doppelt.
+    a.dach_mit_gruen = true;
+    let schon = lauf(&book, &a);
+    assert!((g(&schon) - g(&ohne)).abs() < 1e-6 && schon.begruenung.is_empty());
+    // Eine offene Last steht unter „Nicht enthalten“.
+    a.dach_mit_gruen = false;
+    let fit = book.volumes.fit.as_mut().unwrap();
+    fit.gruendaecher[0].felder[0].angaben.angaben.remove("nass");
+    let offen = lauf(&book, &a);
+    assert!((g(&offen) - g(&ohne)).abs() < 1e-6);
+    assert!(offen.nicht_enthalten.contains(&"Begrünung auf Dach 1, Eigenlast offen".to_owned()), "{:?}", offen.nicht_enthalten);
 }
 
 /// Fehlt dem Kern ein tragendes Bauteil, gibt es kein Ergebnis ohne dieses.

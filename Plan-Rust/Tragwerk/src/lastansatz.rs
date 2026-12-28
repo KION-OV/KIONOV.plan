@@ -19,6 +19,7 @@ mod gewicht;
 mod klima;
 mod nutzung;
 mod sicht;
+mod solar;
 #[cfg(test)]
 pub(crate) mod tests;
 mod vorschau;
@@ -124,6 +125,9 @@ pub(crate) struct Stand {
     aktionen: BTreeSet<String>,
     /// Aus der Stoffliste gesetzte Wichten je Bauteil.
     wichten: BTreeMap<String, f64>,
+    /// BIM-22: Prüfwert der Lastzeile und Name der Modulreihe.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    dachlasten: BTreeMap<String, String>,
     raumbuch: String,
     wetterbuch: String,
     pub pruefer: String,

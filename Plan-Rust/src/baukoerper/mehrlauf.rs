@@ -156,6 +156,7 @@ impl Turn {
             id: self.cut.clone(),
             lo,
             hi,
+            form: Vec::new(),
         }
     }
     pub fn layout(&self, vol: &Volumes, b: &Book) -> Result<Layout, String> {
