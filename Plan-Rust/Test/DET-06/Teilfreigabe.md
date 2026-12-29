@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026
 
-**Prüfstand:** Programm, Tests und Prüfbilder sind geschrieben. Der Übersetzungslauf endete ohne Fehler. Ob er die Tests einschließt, ist noch zu bestätigen. Kein Test ist gelaufen, kein Prüfbild aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und entstanden vor dem Code.
+**Prüfstand:** Programm, Tests und Prüfbilder sind geschrieben. Programm und Tests übersetzen ohne Fehler. Kein Test ist gelaufen, kein Prüfbild aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und entstanden vor dem Code.
 
 ## Gruppen
 
@@ -52,6 +52,5 @@ Fünf Prüfbilder sind in `src/fensterprobe/serienbild.rs` vorbereitet.
 
 ## Offen
 
-- Übersetzung der Tests bestätigen
 - Gemeinsamer Lauf der Tests und Prüfbilder
 - Prüfung am Ausdruck, Praxistest und Gegenlesen der neuen Texte in Italienisch, Englisch und Französisch
