@@ -613,8 +613,9 @@ impl Schnittdaten {
     }
 
     fn gelaende_lesen(&mut self, book: &Book) {
-        if !book.site.hat_gelaende() {
-            dazu(&mut self.offen, "Gelände: Es sind keine Geländehöhen aufgenommen.");
+        // LAND-01 · Dieselbe Aussage wie in den Ansichten.
+        if let Some(t) = book.site.gelaende_offen() {
+            dazu(&mut self.offen, format!("Gelände: {t}"));
             return;
         }
         let k = match book.site.koordination() {

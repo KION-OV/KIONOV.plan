@@ -1,0 +1,7 @@
+# Synthetischer Prüffall LAND-01 · Festpunkte
+# Lagebezug;EPSG:25832
+# Höhenbezug;DHHN2016
+Punkt;Ost_m;Nord_m;Höhe_m;s_Lage_mm;s_Höhe_mm
+201;675010.000;5151008.000;640.660;2;2
+203;675025.000;5151012.000;641.490;2;2
+205;675035.000;5151025.000;642.250;2;2
