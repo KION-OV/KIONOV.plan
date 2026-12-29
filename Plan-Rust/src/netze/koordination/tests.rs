@@ -256,10 +256,10 @@ fn rechteckiger_steigstrang_muss_mit_beiden_kanten_durch_die_oeffnung() {
         z1: 4.,
     };
     let hole = Some((Pt::new(2.8, 1.8), Pt::new(3.2, 2.2)));
-    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., hole.as_slice()).is_none());
-    assert!(plate_hit(e, 0.23, 0.09, &plate, 3., hole.as_slice()).is_some());
-    assert!(plate_hit(e, 0.12, 0.23, &plate, 3., hole.as_slice()).is_some());
-    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., &[]).is_some());
+    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., hole.as_slice(), &[]).is_none());
+    assert!(plate_hit(e, 0.23, 0.09, &plate, 3., hole.as_slice(), &[]).is_some());
+    assert!(plate_hit(e, 0.12, 0.23, &plate, 3., hole.as_slice(), &[]).is_some());
+    assert!(plate_hit(e, 0.12, 0.09, &plate, 3., &[], &[]).is_some());
 }
 #[test]
 fn maus_zieht_einen_vorschlag_ohne_die_zweite_variante_zu_aendern() {
@@ -302,4 +302,57 @@ fn maus_zieht_einen_vorschlag_ohne_die_zweite_variante_zu_aendern() {
     assert_eq!(after[1].via, before[1].via);
     assert!(p.book.network.is_empty());
     assert_eq!(p.network.draft.links.len(), 1);
+}
+/// BIM-47 · Öffnungen in der Dachplatte. Handrechnung in
+/// Plan-Rust/Test/BIM-47/Handrechnung.md, Abschnitt 2. Lichtkuppel 1,20 × 1,20 m
+/// bei 6 / 4, Lüfter Ø 200 mm bei 9 / 4.
+#[test]
+fn dacheinbauten_oeffnen_die_dachplatte_fuer_leitungen() {
+    use crate::dacheinbau::tests::platte::{drei, flach_auf_platte};
+    let mut p = flach_auf_platte();
+    let steig = |x: f64, z1: f64| Edge { a: Pt::new(x, 4.), b: Pt::new(x, 4.), z0: 2., z1 };
+    // Nur die Dachplatte zählt. Ohne Reserve, damit das Maß allein entscheidet.
+    let treffer = |b: &Book, d: &Doc, e: Edge, size: [f64; 2]| {
+        let c = Config { size, tray: 0., part: 0., ..Default::default() };
+        findings(e, c, &b.network, d, b).into_iter().find(|h| h.title == "Dachplatte")
+    };
+    let oben = p.book.house.as_ref().unwrap().levels[0].clear;
+    let kanal = steig(6., oben + 1.);
+    assert!(treffer(&p.book, &p.doc, kanal, [250., 150.]).unwrap().hard);
+    p.dacheinbau_setzen(&drei()).unwrap();
+    let (d, b) = crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    for b in [&p.book, &b] {
+        assert!(treffer(b, &d, kanal, [250., 150.]).is_none());
+        // Kante bei 6,45 + 0,125 = 6,575 m liegt noch vor 6,60 m, 6,605 m nicht.
+        assert!(treffer(b, &d, steig(6.45, oben + 1.), [250., 150.]).is_none());
+        assert!(treffer(b, &d, steig(6.48, oben + 1.), [250., 150.]).unwrap().hard);
+        // Ecke bei 70,7 mm passt in den Lüfter mit 100 mm Radius, 106,1 mm nicht.
+        assert!(treffer(b, &d, steig(9., oben + 1.), [100., 100.]).is_none());
+        assert!(treffer(b, &d, steig(9., oben + 1.), [150., 150.]).unwrap().hard);
+    }
+    // Waagerecht in der Platte: Die Öffnung endet bei 6,60 m, der Rest bis 7 m
+    // hat seine Mitte bei 6,80 m.
+    let z = oben + 0.1;
+    let quer = |x: f64| Edge { a: Pt::new(5.5, 4.), b: Pt::new(x, 4.), z0: z, z1: z };
+    assert!(treffer(&p.book, &p.doc, quer(6.5), [100., 100.]).is_none());
+    let h = treffer(&p.book, &p.doc, quer(7.), [100., 100.]).unwrap();
+    assert!(h.hard && (h.p.x - 6.8).abs() < 1e-6, "{h:?}");
+    p.history(false);
+    assert!(treffer(&p.book, &p.doc, kanal, [250., 150.]).is_some());
+}
+/// BIM-47 · Dreieckiger Luftraum mit der Schräge x + y = 5. Die Ecke der
+/// Leitung liegt bei 2,6 + 1,6 = 4,2 im Luftraum und bei 3,05 + 2,05 = 5,1
+/// über der Platte.
+#[test]
+fn luftraum_ist_frei_und_seine_schraege_begrenzt_die_leitung() {
+    let eck = |x: f64, y: f64| vec![Pt::new(0., 0.), Pt::new(x, 0.), Pt::new(x, y), Pt::new(0., y)];
+    let plate = crate::gebaeude::Plate::from_outline(eck(6., 5.), false);
+    let ring = vec![vec![Pt::new(2., 1.), Pt::new(4., 1.), Pt::new(2., 3.)]];
+    let steig = |x: f64, y: f64| Edge { a: Pt::new(x, y), b: Pt::new(x, y), z0: 2., z1: 4. };
+    assert!(plate_hit(steig(2.5, 1.5), 0.1, 0.1, &plate, 3., &[], &ring).is_none());
+    assert!(plate_hit(steig(2.95, 1.95), 0.1, 0.1, &plate, 3., &[], &ring).is_some());
+    // Zwei aneinandergrenzende Öffnungen bilden eine gemeinsame.
+    let treppe = [(Pt::new(1., 1.), Pt::new(2., 3.))];
+    assert!(plate_hit(steig(2., 1.5), 0.1, 0.1, &plate, 3., &treppe, &ring).is_none());
+    assert!(plate_hit(steig(2., 1.5), 0.1, 0.1, &plate, 3., &treppe, &[]).is_some());
 }
