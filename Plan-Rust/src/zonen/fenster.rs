@@ -391,7 +391,7 @@ fn grenzen(ui: &mut Ui, s: &Zonenstand, e: &mut Eingabe, folge: &mut Folge) {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(bold(a.titel(), 11.5).color(SUB)));
         }
         ui.end_row();
-        let mut zeile = |ui: &mut Ui, summen: &Summen| {
+        let zeile = |ui: &mut Ui, summen: &Summen| {
             for a in spalten {
                 let v = summen.art(a);
                 rechts(ui, if v > 0. { zahl(v, 2) } else { "–".into() }, INK);

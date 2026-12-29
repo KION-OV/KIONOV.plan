@@ -403,6 +403,9 @@ fn uebergabe_nennt_jede_flaeche_einmal() {
     let bad = raeume.iter().find(|r| r["zone"] == "TZ-02").unwrap();
     assert!(bad["zuluft"].is_null() && bad["heizsoll"].is_null());
     assert_eq!(Uebergabe::aus(&stand(&p)).pruefsumme, u.pruefsumme);
+    // Die Summen sind mit Eingaben und Verfahren nachvollziehbar.
+    nah(u.rechnung.wert("last_gebaeude.summe").unwrap(), "L3");
+    assert!(v["rechnung"].is_object());
 }
 
 #[test]

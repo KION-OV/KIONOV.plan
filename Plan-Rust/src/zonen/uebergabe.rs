@@ -9,7 +9,7 @@
 use super::stand::{Grenzart, Stufe, Zonensoll, Zonenstand};
 use super::Konditionierung;
 use crate::analyse::raumhuelle::Aufbau;
-use crate::rechnung::{pruefsumme, PROGRAMMVERSION};
+use crate::rechnung::{pruefsumme, Rechenstand, PROGRAMMVERSION};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -24,10 +24,12 @@ pub(crate) struct Uebergabe {
     pub index: String,
     /// `false`, solange die Zonen nur vorgeschlagen sind.
     pub bestaetigt: bool,
-    /// Prüfsumme über den gesamten Inhalt.
+    /// Prüfsumme über `inhalt`.
     pub pruefsumme: String,
     pub einheiten: Einheiten,
     pub inhalt: Inhalt,
+    /// Alle Summen mit Eingaben, Quellen, Verfahren und Zwischenwerten.
+    pub rechnung: Rechenstand,
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub(crate) struct Einheiten {
@@ -227,6 +229,7 @@ impl Uebergabe {
                 widerstand: "m²K/W",
             },
             inhalt,
+            rechnung: s.rechnung.clone(),
         }
     }
     pub fn json(&self) -> String {

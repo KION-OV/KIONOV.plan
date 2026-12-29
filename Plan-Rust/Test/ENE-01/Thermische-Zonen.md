@@ -80,7 +80,7 @@ Die Auswertung läuft mit einem eigenen Rechendienst (LIVE-01) im Hintergrund un
 
 ## Übergabe an einen Energiekern
 
-„Übergabe kopieren“ legt die Zonen als JSON in die Zwischenablage, Schema `kionov.plan-zonen/1`. Enthalten sind Zonen, Räume, Grenzen, Luftwege, offene Punkte und eine Prüfsumme. Jeder Wert nennt seine Quelle. Fehlendes ist `null` und nie 0. Ein nicht übernommener Vorschlag trägt `bestaetigt: false`.
+„Übergabe kopieren“ legt die Zonen als JSON in die Zwischenablage, Schema `kionov.plan-zonen/1`. Enthalten sind Zonen, Räume, Grenzen, Luftwege, offene Punkte, eine Prüfsumme und der Rechenstand mit Eingaben, Quellen und Zwischenwerten. Jeder Wert nennt seine Quelle. Fehlendes ist `null` und nie 0. Ein nicht übernommener Vorschlag trägt `bestaetigt: false`.
 
 | Übergabe | ENERGY | BUILDINGPHYSICS |
 |---|---|---|

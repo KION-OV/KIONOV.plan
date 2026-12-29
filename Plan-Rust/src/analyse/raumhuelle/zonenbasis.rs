@@ -17,8 +17,6 @@ pub(crate) struct Luecke {
     /// `None`, wenn die Meldung das ganze Modell betrifft.
     pub ort: Option<Pt>,
     pub grund: String,
-    /// Kommt beim Zeichnen ständig vor. Der Überschlag rechnet darüber hinweg.
-    pub vorlaeufig: bool,
 }
 /// Offene Treppe zwischen zwei Räumen übereinander. Dort liegt kein Bauteil.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,7 +67,6 @@ impl Raumhuelle {
                 wand: g.wall,
                 ort: (g.position != Pt::default()).then_some(g.position),
                 grund: g.reason.clone(),
-                vorlaeufig: g.vorlaeufig(),
             })
             .collect();
         let mut out = Zonenbasis {
