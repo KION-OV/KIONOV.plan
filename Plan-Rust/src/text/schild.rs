@@ -288,7 +288,7 @@ pub(crate) fn bloecke<'a>(teile: &[Teil<'a>], namen: &[Name]) -> Vec<Block<'a>> 
                     zeilen: vec![text],
                     schluessel: name.filter(|_| !einzeln).map(|n| namen[n].schluessel.clone()).filter(|s| !s.is_empty()),
                     anker: name.and_then(|n| namen[n].anker),
-                    fest: einzeln || kreis || text.trim().chars().count() < 2,
+                    fest: einzeln || kreis || (name.is_none() && text.trim().chars().count() < 2),
                     eng: name.is_some_and(|n| namen[n].eng),
                     faden: name.and_then(|n| namen[n].faden),
                     fs: *fs,
