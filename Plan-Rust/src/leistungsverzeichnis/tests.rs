@@ -445,10 +445,15 @@ fn csv_und_pdf_zeigen_dieselben_mengen() {
     let a = ausgabe::ansaetze(&v, &p.book, &m);
     assert!(a.rows.iter().all(|r| r.len() == a.columns.len()));
     let q = position(&v, HOLZWAND);
-    let hier = a.rows.iter().filter(|r| r[0] == q.nummer);
-    // Vor Abzug und Abzüge ergeben zusammen die Positionsmenge.
-    let summe: f64 = hier.map(|r| zahl(&r[5])).sum();
-    assert!((summe - q.menge.unwrap()).abs() < 1e-3, "{summe}");
+    let spalte = |i: usize| -> f64 {
+        a.rows.iter().filter(|r| r[0] == q.nummer && !r[i].is_empty()).map(|r| zahl(&r[i])).sum()
+    };
+    let (brutto, abzug, menge) = (spalte(5), spalte(6), spalte(7));
+    assert!((menge - q.menge.unwrap()).abs() < 1e-3, "{menge}");
+    assert!((brutto - abzug - menge).abs() < 2e-3, "{brutto} {abzug} {menge}");
+    // Zahlen bleiben Zahlen: Die CSV-Ausgabe stellt keiner ein ' voran.
+    let text = crate::mengen::csv(&a, &m);
+    assert!(!text.contains(";'") && !text.contains(";-"));
     let offen = v.positionen.iter().find(|q| q.cent.is_none()).unwrap();
     assert_eq!(t.rows.iter().find(|r| r[0] == offen.nummer).unwrap()[9], "offen");
 
@@ -456,6 +461,16 @@ fn csv_und_pdf_zeigen_dieselben_mengen() {
     let u = unterschiede(&stand, &v, &p.book);
     let d = ausgabe::dateien(&v, &p.book, Some((&stand.name, &stand.datum, &u)));
     assert_eq!(d.len(), 3);
+    // Mindermengen stehen ohne Minus in einer eigenen Spalte.
+    let mut mehr = stand.clone();
+    let i = mehr.positionen.iter().position(|x| x.schluessel == q.schluessel).unwrap();
+    let t = mehr.positionen[i].teile.values_mut().next().unwrap();
+    t.menge = t.menge.map(|m| m + 1.5);
+    let u = unterschiede(&mehr, &v, &p.book);
+    let t = ausgabe::unterschiede("Probe", "2026-12-29", &u, &m);
+    assert!(t.rows.iter().all(|r| r.len() == t.columns.len()));
+    assert_eq!((t.rows[0][6].as_str(), t.rows[0][7].as_str()), ("", "1,500"));
+    assert_eq!((t.rows[0][9].as_str(), t.rows[0][10].as_str()), ("", "165,00"));
     assert_eq!(ausgabe::dateien(&v, &p.book, None).len(), 2);
     let pdf = blatt::pdf(&v, &p.book).unwrap();
     assert!(pdf.starts_with(b"%PDF"));

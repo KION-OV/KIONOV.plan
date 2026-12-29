@@ -247,7 +247,7 @@ pub struct Plan {
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
-    pub(crate) leistungen: crate::leistungsverzeichnis::Werkzeug, // PLN-09
+    pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,

@@ -85,35 +85,30 @@ pub(super) fn ansaetze(v: &Verzeichnis, book: &Book, m: &Meta) -> Table {
     let mut rows = Vec::new();
     for p in &v.positionen {
         for a in &p.ansaetze {
-            let kopf = |zeile: &str, text: String, menge: String, herleitung: String| {
+            // Brutto, Abzug und Menge stehen in eigenen Spalten. Ein Minus am
+            // Anfang sperrt die CSV-Ausgabe als mögliche Formel.
+            let zeile = |zeile: &str, text: &str, werte: [Option<f64>; 3], herleitung: &str| {
+                let [brutto, abzug, menge] = werte.map(|w| w.map_or(String::new(), |w| number(m, w, 4)));
+                let menge = if zeile == "Bauteil" && menge.is_empty() { "offen".into() } else { menge };
                 vec![
                     p.nummer.clone(),
                     book.level_name(a.geschoss),
                     a.objekt.map_or(String::new(), |id| id.to_string()),
                     zeile.to_owned(),
-                    text,
+                    text.to_owned(),
+                    brutto,
+                    abzug,
                     menge,
                     p.einheit.kurz().into(),
-                    herleitung,
+                    herleitung.to_owned(),
                     bezugstext(&a.bezug, m),
                     a.teil.clone(),
                 ]
             };
-            // Ohne Abzüge steht die Menge in einer Zeile, sonst Brutto und
-            // jeder Abzug einzeln. Die Spalte ergibt immer die Positionsmenge.
-            let weg = a.menge.herleitung.clone();
-            match (a.menge.wert, a.menge.brutto) {
-                (None, _) => {
-                    let grund = a.menge.offen.clone().unwrap_or_default();
-                    rows.push(kopf("Menge", a.bezeichnung.clone(), "offen".into(), grund));
-                }
-                (Some(w), None) => rows.push(kopf("Menge", a.bezeichnung.clone(), number(m, w, 4), weg)),
-                (Some(_), Some(b)) => {
-                    rows.push(kopf("Vor Abzug", a.bezeichnung.clone(), number(m, b, 4), weg));
-                    for x in &a.menge.abzuege {
-                        rows.push(kopf("Abzug", x.text.clone(), number(m, -x.wert, 4), String::new()));
-                    }
-                }
+            let weg = a.menge.offen.as_ref().unwrap_or(&a.menge.herleitung);
+            rows.push(zeile("Bauteil", &a.bezeichnung, [a.menge.brutto, None, a.menge.wert], weg));
+            for x in &a.menge.abzuege {
+                rows.push(zeile("Abzug", &x.text, [None, Some(x.wert), None], ""));
             }
         }
     }
@@ -123,20 +118,30 @@ pub(super) fn ansaetze(v: &Verzeichnis, book: &Book, m: &Meta) -> Table {
         "Nr. im Plan",
         "Zeile",
         "Bauteil",
+        "Vor Abzug",
+        "Abzug",
         "Menge",
         "Einheit",
         "Herleitung",
         "Lage in m",
         "Kennung",
     ];
-    let info = "Die Mengen einer Position ergeben zusammen ihre Menge im Leistungsverzeichnis. Abzüge stehen mit Minus.";
+    let info = "Die Spalte Menge ergibt je Position ihre Menge im Leistungsverzeichnis. Vor Abzug minus Abzüge ist die Menge.";
     tabelle("Mengenansätze", info.into(), &spalten, rows)
 }
 
 pub(super) fn unterschiede(name: &str, datum: &str, u: &[Unterschied], m: &Meta) -> Table {
     let zahl = |w: Option<f64>, stellen: usize| w.map_or_else(|| "offen".into(), |w| number(m, w, stellen));
+    // Mehr und weniger in zwei Spalten, damit keine Zahl mit Minus beginnt.
+    let paar = |w: Option<f64>, stellen: usize| match w {
+        None => ["offen".to_owned(), String::new()],
+        Some(w) if w < 0. => [String::new(), number(m, -w, stellen)],
+        Some(w) => [number(m, w, stellen), String::new()],
+    };
     let mut rows = Vec::new();
     for x in u {
+        let [mehr, weniger] = paar(x.mehr, 3);
+        let [teurer, guenstiger] = paar(x.cent.map(euro), 2);
         // Eine Seite ohne Position bleibt leer. Offen heißt, die Menge fehlt.
         let alt = if x.art == super::vergleich::Art::Neu { String::new() } else { zahl(x.alt, 3) };
         let neu = if x.art == super::vergleich::Art::Entfallen { String::new() } else { zahl(x.neu, 3) };
@@ -147,9 +152,11 @@ pub(super) fn unterschiede(name: &str, datum: &str, u: &[Unterschied], m: &Meta)
             x.art.titel().into(),
             alt,
             neu,
-            zahl(x.mehr, 3),
+            mehr,
+            weniger,
             x.einheit.kurz().into(),
-            zahl(x.cent.map(euro), 2),
+            teurer,
+            guenstiger,
             x.hinweise.join(" · "),
             x.schluessel.clone(),
         ]);
@@ -162,8 +169,10 @@ pub(super) fn unterschiede(name: &str, datum: &str, u: &[Unterschied], m: &Meta)
         "Menge im Stand",
         "Menge heute",
         "Mehrmenge",
+        "Mindermenge",
         "Einheit",
         "Mehrbetrag zum heutigen Preis EUR",
+        "Minderbetrag zum heutigen Preis EUR",
         "Hinweis",
         "Kennung",
     ];
