@@ -1,6 +1,6 @@
 # KOS-03 · Keller, Außenanlagen und Erdarbeiten in den Baukosten
 
-Stand 29. Dezember 2026. Der Code und die Tests sind geschrieben. **Die Tests sind noch nicht gelaufen.** Die Sollwerte stammen aus der Handrechnung im [Prüfblatt](Pruefblatt.md) und sind mit dem Programm noch nicht verglichen. Laufzeit und Prüfbilder stehen ebenfalls aus.
+Stand 29. Dezember 2026. Programm und Tests lassen sich übersetzen. **Die Tests sind noch nicht gelaufen.** Die Sollwerte stammen aus der Handrechnung im [Prüfblatt](Pruefblatt.md) und sind mit dem Programm noch nicht verglichen. Laufzeit und Prüfbilder stehen ebenfalls aus.
 
 ## Was sich ändert
 
