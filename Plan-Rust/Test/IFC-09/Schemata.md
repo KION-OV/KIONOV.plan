@@ -130,9 +130,9 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 56 | 34 | 50 | 15 |
+| IFC4 | Schreiben | 56 | 35 | 49 | 15 |
 | IFC4 | Lesen | 60 | 47 | 33 | 15 |
-| IFC4.3 | Schreiben | 57 | 34 | 61 | 3 |
+| IFC4.3 | Schreiben | 57 | 35 | 60 | 3 |
 | IFC4.3 | Lesen | 62 | 55 | 35 | 3 |
 
 <!-- Ende Summen -->
@@ -238,7 +238,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCRAMPFLIGHT | teilweise | teilweise | teilweise | teilweise | Trianguliert, je Lauf ein Bauteil |
 | IFCTRANSPORTELEMENT | teilweise | teilweise | teilweise | teilweise | Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen |
 | IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Schornstein als durchgehender Körper je Schale, Kamin ohne Zug als einfacher Körper ab Dachunterseite; Formstücke und Abdeckung fehlen |
-| IFCGEOGRAPHICELEMENT | teilweise | teilweise | teilweise | teilweise | Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände fehlt |
+| IFCGEOGRAPHICELEMENT | teilweise | teilweise | teilweise | teilweise | Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände steht in der eigenen Ausgabe des Lageplans |
 | IFCREINFORCINGBAR | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCELEMENTASSEMBLY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCBUILTELEMENT | nicht im Schema | nicht im Schema | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
@@ -391,7 +391,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCSURFACESTYLESHADING | vollständig | nicht | vollständig | nicht | Die Referenzansicht färbt nach Bauteilklasse, nicht nach der Datei |
 | IFCCOLOURRGB | vollständig | nicht | vollständig | nicht | Die Referenzansicht färbt nach Bauteilklasse, nicht nach der Datei |
 | IFCPRESENTATIONLAYERASSIGNMENT | nicht | nicht | nicht | nicht | Layer werden nicht ausgetauscht |
-| IFCANNOTATION | nicht | teilweise | nicht | teilweise | Nur gelistet; Texte und Maße gehören zu den Plänen |
+| IFCANNOTATION | teilweise | teilweise | teilweise | teilweise | Absteckpunkte in der eigenen Ausgabe des Lageplans; beim Lesen nur gelistet, Texte und Maße gehören zu den Plänen |
 | IFCGRID | vollständig | teilweise | vollständig | teilweise | Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gerade, rechtwinklige Raster |
 | IFCGRIDAXIS | vollständig | teilweise | vollständig | teilweise | Achse mit Bezeichnung; beim Lesen nur gerade |
 | IFCOWNERHISTORY | nicht | nicht | nicht | nicht | Autor und Datum stehen im Dateikopf und im Satz KIONOV |

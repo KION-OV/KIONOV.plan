@@ -588,6 +588,10 @@ pub(crate) fn versiegelung(book: &crate::detail::Book) -> Option<(Vec<Aussenflae
     });
     Some((felder.collect(), b.ohne))
 }
+/// LAND-12 · Garten und Bilanz für die Mengen im Lageplan.
+pub(in super::super) fn gespeichert(book: &crate::detail::Book) -> Option<(Garten, Bilanz)> {
+    auswertung(book)
+}
 /// Garten und Bilanz des gespeicherten Projekts.
 pub(super) fn auswertung(book: &crate::detail::Book) -> Option<(Garten, Bilanz)> {
     let forms = book.site.forms();

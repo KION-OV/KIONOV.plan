@@ -33,6 +33,7 @@ mod einheiten; // BIM-34
 mod vorbau; // BIM-38
 mod hausgruppe; // BIM-40
 mod garten; // LAND-09
+pub(crate) mod lageplan; // LAND-12
 type Id = usize;
 
 fn real(x: f64) -> String {
