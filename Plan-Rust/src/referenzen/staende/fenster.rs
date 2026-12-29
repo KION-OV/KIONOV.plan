@@ -132,7 +132,7 @@ impl Plan {
                 }
                 Quelle::Projekt {
                     titel,
-                    inhalt: Box::new((self.saved.clone(), self.saved_book.clone())),
+                    inhalt: Box::new((self.saved.clone(), (*self.saved_book).clone())),
                 }
             }
             Wahl::Datei(pfad) => Quelle::Datei { titel, pfad: pfad.clone() },
