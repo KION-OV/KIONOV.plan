@@ -1,6 +1,6 @@
 # PLN-13 · Gemeinsame Zeichenregeln und Ausführungsgrundriss 1:50
 
-**Stand 29. Dezember 2026:** Die Übersetzung wird gerade geprüft. Kein Test dieses Pakets ist bisher gelaufen, kein Prüfbild ist aufgenommen. Ob nach dem Blatt gebaut werden kann, ist deshalb noch nicht am Bild geprüft. Tests und Bilder folgen im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Programm und Tests übersetzen ohne Fehler. Kein Test dieses Pakets ist bisher gelaufen, kein Prüfbild ist aufgenommen. Ob nach dem Blatt gebaut werden kann, ist deshalb noch nicht am Bild geprüft. Tests und Bilder folgen im gemeinsamen Lauf des Blocks.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem ersten Lauf fest.
 
