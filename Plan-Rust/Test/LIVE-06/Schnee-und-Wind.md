@@ -1,6 +1,6 @@
 # LIVE-06 · Schnee und Wind am Standort im Überschlag
 
-Stand 29. Dezember 2026. PRÜFSTAND_PLATZHALTER
+Stand 29. Dezember 2026. Programm und Tests sind übersetzt, die Tests sind noch nicht gelaufen. Prüfbilder, Zeitmessung und fachliche Abnahme stehen aus.
 
 ## Was neu ist
 
@@ -56,13 +56,13 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem e
 
 | Fall | Sollwert | Test | Ergebnis |
 | --- | --- | --- | --- |
-| Schnee am Boden, neun Orte | 0,890 bis 5,167 kN/m² | `schnee_am_boden_gegen_handrechnung` | offen |
-| Winddruck | 0,65 und 0,745 kN/m² | `winddruck_gegen_tabellen_und_handrechnung` | offen |
-| Dach 30° an zwei Orten, nur Schnee | Durchbiegung 0,887 und 2,228 | `gleiches_dach_an_zwei_orten` | offen |
-| Dasselbe Dach mit Wind | Durchbiegung 0,996 und 2,404, Abheben 1,77 und 2,27 kN | `wind_drueckt_und_hebt_wie_von_hand` | offen |
-| Referenzumbau an zwei Orten | Durchbiegung 2,56 und 3,57 | `gleiches_dach_an_zwei_orten_gegen_handrechnung` | offen |
-| Grundstück versetzen | neuer Wert in weniger als 2 s, Wahl nur noch angenommen | `versetztes_grundstueck_aendert_die_anzeige` | offen |
-| Vorrang, Provinz, Widersprüche | wie oben beschrieben | übrige Tests in `tests/standortlasten.rs` | offen |
+| Schnee am Boden, neun Orte | 0,890 bis 5,167 kN/m² | `schnee_am_boden_gegen_handrechnung` | übersetzt, noch nicht gelaufen |
+| Winddruck | 0,65 und 0,745 kN/m² | `winddruck_gegen_tabellen_und_handrechnung` | übersetzt, noch nicht gelaufen |
+| Dach 30° an zwei Orten, nur Schnee | Durchbiegung 0,887 und 2,228 | `gleiches_dach_an_zwei_orten` | übersetzt, noch nicht gelaufen |
+| Dasselbe Dach mit Wind | Durchbiegung 0,996 und 2,404, Abheben 1,77 und 2,27 kN | `wind_drueckt_und_hebt_wie_von_hand` | übersetzt, noch nicht gelaufen |
+| Referenzumbau an zwei Orten | Durchbiegung 2,56 und 3,57 | `gleiches_dach_an_zwei_orten_gegen_handrechnung` | übersetzt, noch nicht gelaufen |
+| Grundstück versetzen | neuer Wert in weniger als 2 s, Wahl nur noch angenommen | `versetztes_grundstueck_aendert_die_anzeige` | übersetzt, noch nicht gelaufen |
+| Vorrang, Provinz, Widersprüche | wie oben beschrieben | übrige Tests in `tests/standortlasten.rs` | übersetzt, noch nicht gelaufen |
 
 Tests: `Tragwerk/src/ueberschlag/tests/standort_test.rs`, `Tragwerk/src/gebaeudelasten/wind/dach.rs` und `src/mitrechnung/tragwerk/tests/standortlasten.rs`.
 
