@@ -6,9 +6,12 @@
 //! | `luft_<raum>` | Φ = Σ V̇ · ρc · (θ Raum − θ zuströmende Luft) |
 //! | `raum_<raum>` | Summe beider Wärmeströme |
 //!
+//! Die Schritte für Heizflächen stehen in `heizflaeche` (HEI-02).
+//!
 //! Wärmeströme stehen in W. Aus dem Raum hinaus ist positiv. Verlust und
 //! Gewinn werden getrennt geführt, damit ein wärmerer Nachbarraum keinen
 //! Verlust verdeckt. Welche Eingaben ein Schritt liest, legt `aufbau` fest.
+use super::heizflaeche::{deckung, fussboden, heizkoerper, DECKUNG, FUSSBODEN, HEIZKOERPER};
 use super::*;
 use crate::rechnung::{Ausgabe, Verfahren, Werte};
 use std::collections::BTreeSet;
@@ -38,6 +41,21 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         name: RAUM.0,
         version: RAUM.1,
         rechne: raum,
+    },
+    Verfahren {
+        name: HEIZKOERPER.0,
+        version: HEIZKOERPER.1,
+        rechne: heizkoerper,
+    },
+    Verfahren {
+        name: FUSSBODEN.0,
+        version: FUSSBODEN.1,
+        rechne: fussboden,
+    },
+    Verfahren {
+        name: DECKUNG.0,
+        version: DECKUNG.1,
+        rechne: deckung,
     },
 ];
 
@@ -69,14 +87,14 @@ impl Summe {
 }
 
 /// Eingabe, deren Schlüssel auf `ende` endet. Vor dem Ende steht der Raum.
-fn eigen(w: &Werte, ende: &str, einheit: &str) -> R<Option<f64>> {
+pub(super) fn eigen(w: &Werte, ende: &str, einheit: &str) -> R<Option<f64>> {
     let key = w
         .schluessel()
         .find(|k| k.split_once('/').is_some_and(|(_, rest)| rest == ende))
         .map(str::to_owned);
     key.map_or(Ok(None), |k| w.get(&k, einheit).map(Some))
 }
-fn noetig(w: &Werte, ende: &str, einheit: &str, name: &str) -> R<f64> {
+pub(super) fn noetig(w: &Werte, ende: &str, einheit: &str, name: &str) -> R<f64> {
     eigen(w, ende, einheit)?.ok_or_else(|| format!("{name} fehlt."))
 }
 fn geschlossen(w: &Werte) -> R<()> {

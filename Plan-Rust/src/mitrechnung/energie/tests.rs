@@ -231,6 +231,7 @@ fn projektangaben_ersetzen_annahmen_und_bleiben_unveraendert() {
             temperatur: Some(eingabe(22.)),
             unbeheizt: false,
             luft: Some(Luft::Luftwechsel { wert: eingabe(0.4) }),
+            ..Default::default()
         };
         b.heizung.raeume.insert(z.key.clone(), werte);
     }

@@ -7,7 +7,9 @@ use crate::analyse::raumhuelle::{Art, Aufbau as Waermeschutz, Nach, Teil};
 use std::collections::BTreeSet;
 
 mod anzeige;
+mod heizflaeche; // HEI-02
 pub(super) use anzeige::{projekt_editor, quelle_editor, raum_editor};
+pub(super) use heizflaeche::{farbe as deckungsfarbe, kreis_editor};
 
 /// Eingabefeld, das sich den zuletzt geladenen Text merkt. So überlebt eine
 /// angefangene Eingabe, wenn zuerst ein anderer Wert vorgemerkt wird.
@@ -52,6 +54,7 @@ pub(super) struct Felder {
     /// Gegenseite auch für alle Bauteile gleicher Art und Lage ohne Angabe.
     pub gleiche_seite: bool,
     ersatz: Option<String>,
+    flaechen: heizflaeche::Flaechenfelder,
     pub fehler: Option<String>,
 }
 
@@ -109,6 +112,7 @@ impl Felder {
             self.raum = key.map(str::to_owned);
             self.bauteil = None;
             self.ersatz = None;
+            self.flaechen.raum_gewechselt();
         }
         for (feld, g) in self.projekt.iter_mut().zip(Groesse::PROJEKT) {
             feld.laden(feldtext(h.projekt.get(&g)), false);
