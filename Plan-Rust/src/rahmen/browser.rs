@@ -223,6 +223,14 @@ impl Plan {
             if zeile(ui, "Leitungen & Hausanschlüsse …", "", self.aussenleitungen.open, false) && frei {
                 self.run_entry_action(Action::Aussenleitungen);
             }
+            // KOD-04
+            if zeile(ui, "Stände vergleichen …", "", self.staende.open, false) && frei {
+                self.run_entry_action(Action::Staende);
+            }
+            // KOD-05
+            if zeile(ui, "Kollisionen & Wartungsräume …", "", self.kollision.open, false) && frei {
+                self.run_entry_action(Action::Kollisionen);
+            }
             // BIM-37
             if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {
                 self.run_entry_action(Action::Keller);

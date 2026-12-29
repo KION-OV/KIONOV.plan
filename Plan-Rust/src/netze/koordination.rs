@@ -3,6 +3,7 @@
 use super::*;
 mod ansicht;
 pub(crate) mod durchbruch;
+pub(crate) mod gesamt; // KOD-05
 pub(crate) mod oeffnungen;
 mod route;
 pub(crate) mod umleitung;
@@ -55,6 +56,8 @@ struct Hit {
     depth: f64,
     hard: bool,
     structure: bool,
+    /// KOD-05: Gemessener Abstand in m, nur in der Gesamtprüfung.
+    abstand: Option<f64>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Edge {
@@ -429,7 +432,29 @@ fn pipe_hit(a: Edge, b: Edge, r: f64, h: f64) -> Option<f64> {
     }
     best.1
 }
+/// KOD-05: Stelle und Abstand. `hit` prüft mit einem Zuschlag in m. Ohne
+/// Treffer beim Zuschlag null liegt der Abstand zwischen null und `reserve`.
+fn messen(hit: &dyn Fn(f64) -> Option<f64>, reserve: f64, genau: bool) -> Option<(f64, Option<f64>)> {
+    if let Some(t) = hit(0.) {
+        return Some((t, None));
+    }
+    let mut stelle = hit(reserve)?;
+    let (mut frei, mut nah) = (0., reserve);
+    for _ in 0..if genau { 24 } else { 0 } {
+        let mitte = (frei + nah) * 0.5;
+        if let Some(t) = hit(mitte) {
+            (stelle, nah) = (t, mitte);
+        } else {
+            frei = mitte;
+        }
+    }
+    Some((stelle, Some(nah)))
+}
 fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
+    befunde(e, c, g, d, b, false)
+}
+/// `genau` misst bei jeder Unterschreitung auch den Abstand.
+fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> Vec<Hit> {
     let mut hits = vec![];
     let width = c.size[0] * 0.0005;
     let height = c.size[1] * 0.0005;
@@ -456,20 +481,16 @@ fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
                       depth: f64,
                       structure: bool,
                       hit: &dyn Fn(f64) -> Option<f64>| {
-        let mut loc = hit(0.);
-        let hard = loc.is_some();
-        if !hard {
-            loc = hit(reserve)
-        }
-        if let Some(t) = loc {
+        if let Some((t, abstand)) = messen(hit, reserve, genau) {
             hits.push(Hit {
                 key,
                 title,
                 p: e.at(t),
                 z: e.elevation(t),
                 depth,
-                hard,
+                hard: abstand.is_none(),
                 structure,
+                abstand,
             })
         }
     };

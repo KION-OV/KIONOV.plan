@@ -15,6 +15,7 @@ pub(crate) fn sha256(bytes: &[u8]) -> String {
     fingerabdruck::sha256(bytes)
 }
 mod modell;
+pub(crate) mod staende; // KOD-04
 #[cfg(test)]
 mod tests;
 mod uebernahme;

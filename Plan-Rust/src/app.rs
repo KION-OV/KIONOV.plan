@@ -152,6 +152,8 @@ pub struct Plan {
     pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
     pub(crate) balkone: Box<crate::balkon::Editor>, // BIM-32
     pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
+    pub(crate) staende: Box<crate::referenzen::staende::Editor>, // KOD-04
+    pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
     pub costs: Box<crate::kosten::Editor>,
@@ -384,6 +386,8 @@ impl Plan {
             halle: Default::default(), // BIM-42
             balkone: Default::default(), // BIM-32
             aussenleitungen: Default::default(), // LAND-10
+            staende: Default::default(), // KOD-04
+            kollision: Default::default(), // KOD-05
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
             costs: Default::default(),
@@ -1127,6 +1131,8 @@ impl Plan {
         self.halle = Default::default(); // BIM-42
         self.balkone = Default::default(); // BIM-32
         self.aussenleitungen = Default::default(); // LAND-10
+        self.staende = Default::default(); // KOD-04
+        self.kollision = Default::default(); // KOD-05
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
         self.costs = Default::default();

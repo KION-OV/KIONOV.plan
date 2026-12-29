@@ -312,6 +312,8 @@ pub(crate) enum Action {
     Hallenbau, // BIM-42
     Balkone, // BIM-32
     Aussenleitungen, // LAND-10
+    Staende, // KOD-04
+    Kollisionen, // KOD-05
     Keller, // BIM-37
     Schornstein, // BIM-37
     Heizlast, // HEI-01
@@ -1028,6 +1030,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Referenzen ausrichten und vergleichen"
     ),
     cmd!(
+        Action::Staende,
+        "Stände vergleichen",
+        "",
+        "rect",
+        "Zwei Projektstände oder Fachmodelle vergleichen: Geometrie, Typ und Eigenschaften"
+    ),
+    cmd!(
+        Action::Kollisionen,
+        "Kollisionen & Wartungsräume",
+        "",
+        "rect",
+        "Überschneidungen, Mindestabstände und Wartungsbereiche der Leitungen prüfen"
+    ),
+    cmd!(
         Action::Bcf,
         "BCF-Aufgaben",
         "",
@@ -1515,6 +1531,8 @@ impl Plan {
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
             Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::References => self.open_references(),
+            Action::Staende => self.staende_oeffnen(), // KOD-04
+            Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {

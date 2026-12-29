@@ -29,7 +29,8 @@ impl Thema {
             Self::Energie => "Energiebedarf und thermische Zonen bearbeitet KIONOV.energy. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. In PLAN wurde nichts berechnet und nichts geändert.",
             Self::Bauphysik => "Wärmebrücken, Feuchte und Wärmeverluste bearbeitet KIONOV.buildingphysics auf Grundlage des gespeicherten Plans. Unter „Baustelle → Fachmodule“ ist es noch nicht aufgeführt. In PLAN wurde nichts berechnet und nichts geändert.",
             Self::Scan => "Bauteile in Scans und Fotos erkennt KIONOV.survey. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und geprüfte Wände und Öffnungen übernehmen. In PLAN wurde nichts geändert.",
-            Self::Kollision => "Kollisionen prüft KIONOV.coordinate. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. In PLAN wurde nichts geändert.",
+            // KOD-05: Das eigene Modell prüft PLAN selbst.
+            Self::Kollision => "Kollisionen und Wartungsräume im eigenen Modell zeigt „Koordination → Kollisionen & Wartungsräume“, der gleichnamige Fachauftrag wertet sie aus. Fremde IFC-Modelle prüft KIONOV.coordinate. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen. In PLAN wurde nichts geändert.",
         }
     }
 }

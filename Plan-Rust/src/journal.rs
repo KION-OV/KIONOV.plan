@@ -16,6 +16,11 @@ pub(crate) fn multi_move(text: &str) -> bool {
     versatz::multiple(text)
 }
 pub(crate) use dialog::{screen, Editor};
+/// KOD-04: Namen der Felder in `Book`, die sich zwischen zwei Ständen
+/// unterscheiden. Das gezeigte Geschoss zählt nicht dazu.
+pub(crate) fn geaenderte_felder(a: &crate::detail::Book, b: &crate::detail::Book) -> Vec<&'static str> {
+    Meta::new(a, b).felder()
+}
 pub(crate) use probe::run;
 #[cfg(test)]
 mod tests;

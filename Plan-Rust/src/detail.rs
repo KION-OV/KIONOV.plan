@@ -610,6 +610,9 @@ pub struct Book {
     /// LAND-10: Leitungen, Schächte und Ortungen im Außenbereich.
     #[serde(default, skip_serializing_if = "crate::aussenleitungen::Aussenleitungen::is_empty")]
     pub(crate) aussenleitungen: crate::aussenleitungen::Aussenleitungen,
+    /// KOD-05: Wartungsbereiche, Mindestabstände und geprüfte Ausnahmen.
+    #[serde(default, skip_serializing_if = "crate::kollision::Pruefangaben::leer")]
+    pub(crate) kollisionen: crate::kollision::Pruefangaben,
     /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
     #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
     pub(crate) keller: crate::keller::Keller,
@@ -905,6 +908,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.hallenbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-42
     book.balkone.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-32
     book.aussenleitungen.pruefe()?; // LAND-10
+    book.kollisionen.pruefe()?; // KOD-05
     book.keller.pruefe(book.house.is_some())?; // BIM-37
     book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17

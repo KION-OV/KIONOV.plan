@@ -29,6 +29,7 @@ mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
 mod erdbaubild; // LAND-06, LAND-07
 mod gartenbild; // LAND-09
+mod kollisionsbild; // KOD-04, KOD-05
 mod leitungsbild; // LAND-10
 pub(crate) mod erschliessungsbild; // BIM-16
 pub(crate) mod achsenbild; // BIM-33
@@ -180,6 +181,8 @@ const RICHTPREISBILD: usize = LEITUNGSBILD + leitungsbild::NAMEN.len();
 const KENNZAHLENBILD: usize = RICHTPREISBILD + richtpreisbild::NAMEN.len();
 /// LIVE-04: Erstes Bild der Entscheidungen.
 const ENTSCHEIDUNGSBILD: usize = KENNZAHLENBILD + kennzahlenbild::NAMEN.len();
+/// KOD-04, KOD-05: Erstes Bild zu Modellständen und Kollisionen.
+const KOLLISIONSBILD: usize = ENTSCHEIDUNGSBILD + entscheidungsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -462,6 +465,7 @@ impl Plan {
         names.extend(richtpreisbild::NAMEN); // KOS-01
         names.extend(kennzahlenbild::NAMEN); // LIVE-01
         names.extend(entscheidungsbild::NAMEN); // LIVE-04
+        names.extend(kollisionsbild::NAMEN); // KOD-04, KOD-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -644,6 +648,7 @@ impl Plan {
                             || *n == LEITUNGSBILD // LAND-10
                             || *n == KENNZAHLENBILD // LIVE-01
                             || *n == ENTSCHEIDUNGSBILD // LIVE-04
+                            || *n == KOLLISIONSBILD // KOD-04, KOD-05
                     })
                 {
                     r.index = first;
@@ -756,6 +761,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= KOLLISIONSBILD => kollisionsbild::screen(self, n - KOLLISIONSBILD), // KOD-04, KOD-05
                 n if n >= ENTSCHEIDUNGSBILD => entscheidungsbild::screen(self, n - ENTSCHEIDUNGSBILD), // LIVE-04
                 n if n >= KENNZAHLENBILD => kennzahlenbild::screen(self, n - KENNZAHLENBILD), // LIVE-01
                 n if n >= RICHTPREISBILD => richtpreisbild::screen(self, c, n - RICHTPREISBILD), // KOS-01

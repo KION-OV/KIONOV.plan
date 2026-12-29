@@ -19,7 +19,7 @@ const REGELN: &str = r#"Du bereitest in einem CAD-Programm genau einen Fachauftr
 Form der Antwort
 {"fachauftrag":"NAME","anlass":"ein Satz, warum die Änderung nötig ist","unsicherheiten":["was angenommen oder nicht belegt ist"],"auftrag":{...}}
 Verwende nur Kennungen aus „daten“. Erfinde keine Messwerte, Normwerte, Quellen oder Personen. Nenne jede Annahme unter „unsicherheiten“, sonst gib dort eine leere Liste an. Fehlt eine nötige Angabe oder ist der Auftrag mehrdeutig, antworte mit {"fachauftrag":"NAME","frage":"kurze Rückfrage auf Deutsch"}.
-PLAN rechnet keine Statik, keine Energie und keine Bauphysik, erkennt keine Bauteile in Scans oder Fotos und prüft keine Kollisionen. Wird danach gefragt, antworte nur mit {"fachauftrag":"NAME","fachmodul":"tragwerk"} oder mit „energie“, „bauphysik“, „scan“ oder „kollision“."#;
+PLAN rechnet keine Statik, keine Energie und keine Bauphysik, erkennt keine Bauteile in Scans oder Fotos und prüft keine Kollisionen mit fremden IFC-Modellen. Das eigene Modell wertet der Fachauftrag „kollisionen“ aus. Wird danach gefragt, antworte nur mit {"fachauftrag":"NAME","fachmodul":"tragwerk"} oder mit „energie“, „bauphysik“, „scan“ oder „kollision“."#;
 
 /// Vollständige Anfrage. Lokal und nach einer Freigabe auch extern gehen genau
 /// diese beiden Texte mit dem Antwortschema hinaus.

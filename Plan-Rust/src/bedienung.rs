@@ -203,6 +203,8 @@ impl Plan {
             || self.halle.open // BIM-42
             || self.balkone.open // BIM-32
             || self.aussenleitungen.open // LAND-10
+            || self.staende.open // KOD-04
+            || self.kollision.open // KOD-05
             || self.keller.open // BIM-37
             || self.schornstein.open // BIM-37
             || self.costs.open
@@ -591,6 +593,7 @@ impl Plan {
         self.poll(c);
         self.mitrechnung_takt(c); // LIVE-01
         self.entscheidungen_takt(Some(c)); // LIVE-04
+        self.kollision_takt(c); // KOD-05
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -705,6 +708,8 @@ impl Plan {
         self.halle_ui(c); // BIM-42
         self.balkone_ui(c); // BIM-32
         self.aussenleitungen_ui(c); // LAND-10
+        self.staende_ui(c); // KOD-04
+        self.kollision_ui(c); // KOD-05
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
         if self.costs.open {
