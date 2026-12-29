@@ -94,14 +94,6 @@ pub(crate) struct Aussparung {
     pub stand: Zustimmung,
 }
 impl Aussparung {
-    pub fn art(&self) -> &'static str {
-        match self.bauteil {
-            Traeger::Wand(_) => "Wanddurchbruch",
-            Traeger::Platte(0) => "Durchbruch Bodenplatte",
-            Traeger::Platte(_) => "Deckendurchbruch",
-            Traeger::Unterzug(_) => "Durchbruch Unterzug",
-        }
-    }
     /// Zahl aus der dauerhaften Nummer.
     pub fn nummer(&self) -> u32 {
         self.nr.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0)

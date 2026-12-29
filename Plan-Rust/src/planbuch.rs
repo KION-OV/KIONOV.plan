@@ -14,6 +14,9 @@ use std::collections::BTreeSet;
 
 mod abwicklung; // PLN-05
 pub(crate) mod auftrag; // PLN-05
+mod ausfuehrungsblatt; // PLN-18
+mod ausfuehrungsprobe; // PLN-18
+mod ausfuehrungssatz; // PLN-18
 pub(crate) mod blattangaben; // PLN-18
 pub(crate) mod blattarten; // PLN-05
 mod dachbild; // PLN-05
@@ -22,17 +25,22 @@ mod druck;
 mod editor;
 mod fachauftrag; // PLN-05
 mod fassung; // PLN-11
+mod format; // PLN-18
 pub(crate) mod hoehen; // PLN-05
 mod lageplan; // PLN-05
 mod layout;
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08
+mod planliste; // PLN-18
+mod punkte; // PLN-18
 mod revision;
 mod revisionsprobe; // PLN-11
 mod schnittlinie; // PLN-05
 mod sprache;
 mod stand; // PLN-05
+mod uebersicht; // PLN-18
 mod vergleich; // PLN-11
+mod vorpruefung; // PLN-18
 pub(crate) use auftrag::Auftrag;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use sprache::Sprache; // DET-03
@@ -47,9 +55,15 @@ pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod ableitungstest; // PLN-05
 #[cfg(test)]
+mod ausfuehrungstest; // PLN-18
+#[cfg(test)]
 mod revisionstest; // PLN-11
 #[cfg(test)]
 mod tests;
+
+/// So viele Blätter fasst ein Planbuch. Ein Satz Ausführungspläne braucht mehr
+/// als die früheren 48.
+pub(crate) const BLAETTER: usize = 160;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
@@ -65,6 +79,9 @@ pub struct Sheets {
     /// PLN-05: Modellstände der abgeleiteten Blätter.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     staende: Vec<stand::Modellstand>,
+    /// PLN-18: Angaben im Plankopf aller Ausführungspläne.
+    #[serde(skip_serializing_if = "ausfuehrungsblatt::Kopfangaben::ist_leer")]
+    kopf: ausfuehrungsblatt::Kopfangaben,
 }
 impl Sheets {
     /// Sprache der Bedienung, eingestellt unter „Sprachen und Druck“.
@@ -94,6 +111,10 @@ struct Sheet {
     /// PLN-11: Revisionszeilen aller Ausgaben, die neueste zuletzt.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     revisionen: Vec<fassung::Revision>,
+    /// PLN-18: Blattaufbau eines Ausführungsplans. Ohne ihn bleibt das Blatt
+    /// ein Entwurf in `format`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ausfuehrung: Option<ausfuehrungsblatt::Ausfuehrung>,
 }
 /// Was eine Ansicht auf dem Blatt zeigt. `Fach` nennt eine Zeichnungsart aus
 /// [`blattarten`] und deren Gegenstand.
@@ -220,8 +241,8 @@ fn valid_text(t: &str, n: usize) -> bool {
 }
 /// Prüft die Blätter des Planbuchs oder einer ausgegebenen Fassung.
 fn blaetter_pruefen(pages: &[Sheet]) -> Result<(), String> {
-    if pages.len() > 48 {
-        return Err("Das Planbuch fasst höchstens 48 Blätter.".into());
+    if pages.len() > BLAETTER {
+        return Err(format!("Das Planbuch fasst höchstens {BLAETTER} Blätter."));
     }
     let mut ids = BTreeSet::new();
     for p in pages {
@@ -234,6 +255,7 @@ fn blaetter_pruefen(pages: &[Sheet]) -> Result<(), String> {
             || p.format >= SIZES.len()
             || p.views.len() > 24
             || !fassung::zeilen_gueltig(p)
+            || !ausfuehrungsblatt::pruefen(p)
         {
             return Err(
                 "Blattnummern müssen eindeutig sein. Blattname, Index und Format prüfen."
@@ -311,7 +333,8 @@ impl Sheets {
     pub fn validate(&self) -> Result<(), String> {
         revision::validate(self)?;
         stand::pruefen(self)?;
-        if self.pages.len() > 48
+        self.kopf.pruefen()?; // PLN-18
+        if self.pages.len() > BLAETTER
             || self.ui > 3
             || [self.secondary, self.dates, self.terms, self.numbers]
                 .into_iter()
@@ -415,6 +438,12 @@ pub struct Editor {
     abgleich: Option<Vec<revision::Blattabgleich>>,
     /// PLN-11: Name der prüfenden Person. Nie vorbelegt.
     person: String,
+    /// PLN-18: Blätter, die diese Person mit der Ausgabe zur Ausführung freigibt.
+    frei: BTreeSet<String>,
+    /// PLN-18: gewählter offener Punkt auf dem gezeigten Blatt.
+    punkt: Option<(usize, vorpruefung::Punkt)>,
+    /// PLN-18: Stelle im Modell, zu der ein offener Punkt führt.
+    zeigen: Option<blattangaben::Ziel>,
     /// PLN-11: eine frühere Ausgabe zum Lesen.
     fassung: Option<Box<fassung::Geoeffnet>>,
     /// PLN-05: in der Seitenleiste gewählter Auftrag, läuft nach dem Bild.

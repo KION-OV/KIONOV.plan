@@ -140,7 +140,8 @@ pub(crate) struct Oeffnungsangabe {
     pub ort: Pos2,
     pub breite: Option<f64>,
     pub hoehe: Option<f64>,
-    /// Ab Rohboden. Bei Türen ohne Bedeutung.
+    /// Wie geschrieben, ab Fertigfußboden oder ab Rohdecke. Bei Türen ohne
+    /// Bedeutung.
     pub bruestung: Option<f64>,
 }
 /// Kürzel der Aufbauten am Raum. `None` heißt: Der Aufbau ist offen.

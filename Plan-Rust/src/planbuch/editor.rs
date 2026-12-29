@@ -129,6 +129,7 @@ impl Editor {
         }
         ui.label(bold(m.t("Blätter", "Tavole", "Sheets", "Feuilles"), 15.));
         self.ableitung(ui, doc, b, &m, epoche);
+        self.ausfuehrung_ui(ui, &m); // PLN-18
         let mut switch = None;
         for (i, p) in self.draft.pages.iter().enumerate() {
             let mut zeile = RichText::new(format!("{}   {}", p.nr, p.name));
@@ -145,7 +146,7 @@ impl Editor {
         if let Some(ix) = switch {
             self.select(ix, 0);
         }
-        if self.draft.pages.len() < 48
+        if self.draft.pages.len() < BLAETTER
             && ui
                 .button(m.t("+ Blatt", "+ Tavola", "+ Sheet", "+ Feuille"))
                 .clicked()
@@ -185,6 +186,13 @@ impl Editor {
             self.select(self.page.saturating_sub(1), 0);
         }
         ui.separator();
+        if self.draft.pages[self.page].ausfuehrung.is_some() {
+            // PLN-18: Papier und Lage der Zeichnungen gehören zusammen.
+            ui.horizontal(|ui| {
+                ui.label(txt(m.t("Papier", "Carta", "Paper", "Papier")));
+                self.papier_ui(ui, &m);
+            });
+        }
         let p = &mut self.draft.pages[self.page];
         ui.label(txt(m.t(
             "Nummer      /      Index      /      Format",
@@ -203,14 +211,18 @@ impl Editor {
                     .desired_width(40.)
                     .char_limit(12),
             );
-            ComboBox::from_id_salt("paper-format")
-                .width(59.)
-                .selected_text(format!("A{}", 3 - p.format))
-                .show_ui(ui, |ui| {
-                    for i in 0..3 {
-                        ui.selectable_value(&mut p.format, i, format!("A{}", 3 - i));
-                    }
-                });
+            if p.ausfuehrung.is_none() {
+                ComboBox::from_id_salt("paper-format")
+                    .width(59.)
+                    .selected_text(format!("A{}", 3 - p.format))
+                    .show_ui(ui, |ui| {
+                        for i in 0..3 {
+                            ui.selectable_value(&mut p.format, i, format!("A{}", 3 - i));
+                        }
+                    });
+            } else {
+                ui.label(txt(p.formatname()));
+            }
         });
         ui.add(
             TextEdit::singleline(&mut p.name)
@@ -265,6 +277,12 @@ impl Editor {
                         if ui.selectable_label(false, s.label(&m, b)).clicked() {
                             self.active = p.views.len();
                             let scale = s.startmassstab(doc, b);
+                            // PLN-18: Ein leeres Blatt wird mit seinem ersten
+                            // Ausführungsplan selbst einer.
+                            if (p.views.is_empty() && s.ausfuehrung()) || p.ausfuehrung.is_some() {
+                                p.ausfuehrung.get_or_insert_with(Default::default);
+                                self.wunsch = Some(Auftrag::Blattformat { blatt: p.nr.clone(), format: None, laenger: 0 });
+                            }
                             p.views.push(View::new(
                                 s,
                                 b,
@@ -428,6 +446,8 @@ impl Editor {
         )));
         ui.label(txt(format!("{} {}", m.t("Ausgabedatum aus den Projektangaben:", "Data di emissione dal progetto:", "Issue date from project data:", "Date d'émission du projet :"), b.meta.date)));
         let mut eingabe = None;
+        let mut sprung = None; // PLN-18
+        let datum = self.draft.dates.unwrap_or(b.meta.lang);
         ScrollArea::vertical().id_salt("paper-abgleich").max_height((h - 250.).max(120.)).show(ui, |ui| {
             for a in blaetter {
                 let index = match (&a.vorher, a.neue_zeile()) {
@@ -447,6 +467,9 @@ impl Editor {
                 });
                 for t in &a.was {
                     ui.label(txt(t));
+                }
+                if let Some(x) = super::punkte::vor_der_ausgabe(ui, m, a, &mut self.frei, datum) {
+                    sprung = Some((a.nr.clone(), x));
                 }
                 if a.grob && a.folge == Folge::Inhalt {
                     ui.label(txt(m.t(
@@ -471,6 +494,14 @@ impl Editor {
                 ui.add_space(6.);
             }
         });
+        if let Some((nr, x)) = sprung {
+            if let Some(ix) = self.draft.pages.iter().position(|p| p.nr == nr) {
+                self.abgleich = None;
+                self.select(ix, x.ansicht.unwrap_or(0));
+                self.punkt = Some((ix, x));
+                return;
+            }
+        }
         if let Some((nr, text)) = eingabe {
             if let Err(e) = self.draft.aenderung_setzen(&nr, &text) {
                 self.message = e;
@@ -494,7 +525,7 @@ impl Editor {
                 self.abgleich = None;
                 self.message.clear();
             } else if button(ui, 190., m.t("Ausgabe prüfen …", "Verifica emissione …", "Review issue …", "Vérifier l'émission …"), true).clicked() {
-                match Freigabe::neu(&self.person).and_then(|f| super::revision::prepare(doc, b, &self.draft, &f)) {
+                match Freigabe::neu(&self.person).and_then(|f| super::revision::prepare_mit(doc, b, &self.draft, &f, &self.frei)) {
                     Ok(neu) => {
                         self.review = Some(neu);
                         self.message.clear();
@@ -555,15 +586,26 @@ impl Editor {
     }
 
     fn preview(&mut self, ui: &mut Ui, area: Rect, doc: &Doc, b: &Book) {
-        let pen = ui.painter_at(area);
         let layout = match layout::compose(doc, b, &self.draft, self.page) {
             Ok(l) => l,
             Err(e) => {
-                pen.rect_filled(area, 6, GRUND);
+                ui.painter_at(area).rect_filled(area, 6, GRUND);
                 self.message = e;
                 return;
             }
         };
+        // PLN-18: Offene Punkte stehen unter dem Blatt.
+        let mut area = area;
+        if let Some(status) = &layout.status {
+            let oben = area.bottom() - Self::punktehoehe(&layout.offen, area.height());
+            let unten = Rect::from_min_max(pos2(area.left(), oben), area.max);
+            area.max.y = oben - 6.;
+            let mut m = b.meta.clone();
+            m.lang = self.draft.ui;
+            let datum = self.draft.dates.unwrap_or(b.meta.lang);
+            self.punkte_ui(ui, unten, &m, status, &layout.offen, datum);
+        }
+        let pen = ui.painter_at(area);
         let (paper, k) = blatt_malen(ui, area, layout.page);
         let at = |q: Pos2| paper.min + q.to_vec2() * k;
         let pos = |q: Pos2| ((q - paper.min) / k).to_pos2();
@@ -678,6 +720,8 @@ impl Editor {
                 }
             }
         }
+        let rahmen: Vec<Rect> = layout.windows.iter().map(|w| w.rect).collect();
+        self.punkt_malen(&pen, paper, k, &rahmen, &layout.offen); // PLN-18
         if let Some((ix, i)) = jump {
             self.select(ix, i);
         }
@@ -740,6 +784,7 @@ impl Plan {
         self.sheets.vorlage = self.sheets.start.clone();
         self.sheets.abgleich = None;
         self.sheets.person.clear(); // Jede Ausgabe wird neu geprüft.
+        self.sheets.frei.clear();
         Ok(msg)
     }
     pub fn sheets_ui(&mut self, c: &Context) {
@@ -763,7 +808,7 @@ impl Plan {
                     if e.review.is_some()||e.abgleich.is_some()||e.fassung.is_some(){return}
                     if button(ui,167.,m.t("Ausgabestand …","Nuova emissione …","Issue package …","Émission …"),false).clicked(){
                         match super::revision::abgleichen(&self.doc,&self.book,&e.draft){
-                            Ok(a)=>{e.abgleich=Some(a);e.message.clear();}
+                            Ok(a)=>{e.abgleich=Some(a);e.frei.clear();e.message.clear();}
                             Err(err)=>e.message=err,
                         }
                     }
@@ -820,6 +865,17 @@ impl Plan {
                 ui.with_layout(egui_layout(),|ui|{if button(ui,174.,m.t("Blätter übernehmen","Applica tavole","Apply sheets","Appliquer les feuilles"),true).clicked(){commit=true;}});
             });
         });
+        // PLN-18: Ein offener Punkt führt zu seinem Bauteil im Grundriss.
+        if let Some(ziel) = e.zeigen.take() {
+            if e.pending() {
+                e.message = "Bitte zuerst die Blätter übernehmen. Danach führt der Punkt ins Modell.".into();
+            } else {
+                match self.befund_zeigen(&ziel) {
+                    Ok(()) => return,
+                    Err(t) => e.message = t,
+                }
+            }
+        }
         if let Some(a) = e.wunsch.take() {
             e.message = match e.auftrag(self, &a) {
                 Ok(t) | Err(t) => t,
@@ -837,6 +893,7 @@ impl Plan {
                 if self.book.sheets != e.start {
                     return Err("Das Planbuch hat sich zwischenzeitlich geändert.".into());
                 }
+                e.draft.kopf.ordnen(); // PLN-18
                 e.draft.validate()?;
                 if e.draft != e.start {
                     let mut b = self.book.clone();

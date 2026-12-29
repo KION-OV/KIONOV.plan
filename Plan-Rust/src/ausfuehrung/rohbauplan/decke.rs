@@ -77,7 +77,6 @@ pub(crate) struct Feld {
     pub loecher: Vec<Vec<Pt>>,
     /// Unter- und Oberkante der Tragschicht über ±0,00.
     pub z: [f64; 2],
-    pub geneigt: bool,
 }
 impl Feld {
     pub fn dicke(&self) -> f64 {
@@ -110,8 +109,6 @@ impl Mengen {
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Decke {
-    /// Dauerhafte Kennung der Platte.
-    pub schluessel: String,
     /// Geschoss, dessen Boden sie trägt. Die Dachplatte steht hinter dem
     /// letzten Geschoss.
     pub ix: usize,
@@ -226,7 +223,7 @@ fn felder(book: &Book, ix: usize, offen: &mut Vec<String>) -> Vec<Feld> {
             offen.push(format!("{name}: Gefälle, Höhen gelten an der ersten Ecke."));
         }
         let loecher = d.oeffnungen.iter().filter(|o| o.wirkt(i)).map(|o| o.kontur.clone()).collect();
-        out.push(Feld { name, ring: d.kontur.clone(), loecher, z, geneigt: !d.gefaelle.is_empty() });
+        out.push(Feld { name, ring: d.kontur.clone(), loecher, z });
     }
     for v in &book.volumes.bodies {
         let oben = v.z(book);
@@ -238,7 +235,6 @@ fn felder(book: &Book, ix: usize, offen: &mut Vec<String>) -> Vec<Feld> {
             ring: v.ring.clone(),
             loecher: v.cuts.iter().map(ausschnitt).collect(),
             z: [oben - v.depth, oben],
-            geneigt: false,
         });
     }
     out
@@ -383,7 +379,6 @@ pub(crate) fn decke(doc: &Doc, book: &Book, schluessel: &str) -> Result<Decke, S
     }
     let felder = felder(book, ix, &mut offen);
     Ok(Decke {
-        schluessel: schluessel.into(),
         ix,
         name: platte_name(book, ix),
         z,
