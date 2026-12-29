@@ -251,7 +251,8 @@ impl Ansichtsdaten {
                     continue;
                 }
                 let d = r.rohr.masse.durchmesser.map(|d| format!(" Ø {d:.0} mm")).unwrap_or_default();
-                rohre.push(Rohrzeile { text: format!("Fallrohr {}{d}", r.rohr.name), s, z });
+                let name = if r.rohr.name.trim().is_empty() { "Fallrohr" } else { r.rohr.name.trim() };
+                rohre.push(Rohrzeile { text: format!("{name}{d}"), s, z });
             }
         }
         dachraender.sort_by(|a, b| a.1.total_cmp(&b.1));
