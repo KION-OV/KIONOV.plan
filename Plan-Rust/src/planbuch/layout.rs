@@ -87,7 +87,8 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     let mut stellen = Vec::with_capacity(b.marks.len());
     for (i, mark) in b.marks.into_iter().enumerate() {
         stellen.push(d.marks.len());
-        let anker = b.gruppen.iter().find(|g| (g.von..g.bis).contains(&i)).map(|g| g.anker);
+        let gruppe = |_| b.gruppen.iter().find(|g| (g.von..g.bis).contains(&i)).map(|g| g.anker);
+        let anker = b.nullpunkt.and_then(gruppe);
         let at = |q: [f32; 2]| match anker {
             Some(a) => pos2((a[0] + (q[0] - a[0]) * f) * k, (a[1] + (q[1] - a[1]) * f) * k),
             None => pos2(q[0] * k, q[1] * k),
@@ -137,7 +138,11 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     stellen.push(d.marks.len());
     for g in b.gruppen {
         let anker = Some(pos2(g.anker[0] * k, g.anker[1] * k));
-        d.namen.push(Name { fest: g.fest, ..Name::neu(stellen[g.von], stellen[g.bis], g.schluessel, anker) });
+        let (faden, fadenteile) = match g.faden {
+            Some(f) => (Some(stellen[f.start]), stellen[f.end] - stellen[f.start]),
+            None => (None, 0),
+        };
+        d.namen.push(Name { fest: g.fest, faden, fadenteile, ..Name::neu(stellen[g.von], stellen[g.bis], g.schluessel, anker) });
     }
     Ok((d, k))
 }
@@ -430,6 +435,49 @@ pub(super) fn schnitt(
     }
     Ok((d, links))
 }
+/// Anschlussdetail eines Bauteils. DET-05 ordnet die Schrift selbst an. Erst
+/// eine von Hand versetzte Beschriftung (DET-06) oder `ordnen` führt die
+/// Zeichnung durch die gemeinsame Anordnung, sonst bleibt das Blatt, wie es war.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn detail(
+    doc: &Doc,
+    b: &Book,
+    id: u32,
+    i: usize,
+    scale: u32,
+    lang: usize,
+    numbers: usize,
+    ordnen: bool,
+) -> Result<Drawing, String> {
+    let mut basis = Basis::read(b.plan(doc, id), id).ok_or("Das verknüpfte Bauteil fehlt.")?;
+    b.locate(&mut basis);
+    let cut = *CUTS.get(i).ok_or("Unbekannter Anschluss.")?;
+    if !b.menus(&basis).contains(&cut) {
+        return Err("Anschluss passt nicht zu Bauteil oder Geschoss.".into());
+    }
+    let s = b.spec(&basis);
+    s.validate(&basis)?;
+    if (s.total() - basis.thickness).abs() > 0.05 {
+        return Err("Detailstärke weicht vom Modell ab.".into());
+    }
+    // DET-05: Alle Maßstäbe lesen dieselben Fachdaten des Fensters.
+    let bild = if cut.opening() {
+        let stufe = crate::detailstufe::Stufe::neu(scale).ok_or("Unbekannter Maßstab.")?;
+        let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
+        let sprache = Sprache { lang, zahlen: numbers };
+        let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut, sprache); // DET-03
+        crate::detailstufe::zeichne_mit(&daten, &s, cut, stufe, zusatz.as_ref())?
+    } else {
+        Bild::build(cut, &s, &basis)
+    };
+    let (mut d, _) = from_image(bild, scale, lang, numbers)?;
+    let ansicht = Ansicht::Detail { fenster: id, schnitt: i, massstab: scale };
+    if ordnen || b.texte.lagen.values().any(|l| l.ansicht == ansicht) {
+        let abbildung = Abbildung { null: Pos2::ZERO, je_m: Vec2::splat(1000. / scale as f32) };
+        crate::text::papierbild::ordnen(&mut d, Some(&Hand { ansicht, texte: &b.texte, abbildung }), None);
+    }
+    Ok(d)
+}
 /// PLN-05: Schnittlinien mit Verweis an beiden Enden, für Grundriss und
 /// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei.
 pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
@@ -519,31 +567,7 @@ fn zeichnen(
             links = treffer;
             d
         }
-        Source::Detail(id, i) => {
-            let mut basis =
-                Basis::read(b.plan(doc, id), id).ok_or("Das verknüpfte Bauteil fehlt.")?;
-            b.locate(&mut basis);
-            let cut = *CUTS.get(i).ok_or("Unbekannter Anschluss.")?;
-            if !b.menus(&basis).contains(&cut) {
-                return Err("Anschluss passt nicht zu Bauteil oder Geschoss.".into());
-            }
-            let s = b.spec(&basis);
-            s.validate(&basis)?;
-            if (s.total() - basis.thickness).abs() > 0.05 {
-                return Err("Detailstärke weicht vom Modell ab.".into());
-            }
-            // DET-05: Alle Maßstäbe lesen dieselben Fachdaten des Fensters.
-            let bild = if cut.opening() {
-                let stufe = crate::detailstufe::Stufe::neu(v.scale).ok_or("Unbekannter Maßstab.")?;
-                let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
-                let sprache = Sprache { lang: m.lang, zahlen: numbers };
-                let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut, sprache); // DET-03
-                crate::detailstufe::zeichne_mit(&daten, &s, cut, stufe, zusatz.as_ref())?
-            } else {
-                Bild::build(cut, &s, &basis)
-            };
-            from_image(bild, v.scale, m.lang, numbers)?.0
-        }
+        Source::Detail(id, i) => detail(doc, b, id, i, v.scale, m.lang, numbers, false)?,
         // PLN-18: Die Planliste liest das Planbuch.
         ref q if super::planliste::ist(q) => super::planliste::zeichnung(s, &m, s.dates.unwrap_or(b.meta.lang)),
         // PLN-05: Zeichnungsarten der Fachmodule.
@@ -592,7 +616,7 @@ fn zeichnen(
     if offen {
         return Ok((d, links, angaben));
     }
-    // PLN-07: Alle Ansichten außer den Details, die DET-05 selbst anordnet.
+    // PLN-07: Alle Ansichten außer den Details, die `detail` anordnet.
     for z in links.iter().filter(|z| z.marke.is_some()) {
         d.freihalten(zeichenplatz(z));
     }

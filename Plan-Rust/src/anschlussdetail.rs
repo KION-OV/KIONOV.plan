@@ -28,6 +28,8 @@ use std::collections::{BTreeMap, HashMap};
 mod agententest; // KI-10
 #[cfg(test)]
 mod bedientest;
+#[cfg(test)]
+mod beschriftungstest; // DET-06
 mod befehl;
 mod befestigung; // DET-04
 #[cfg(test)]
@@ -38,6 +40,7 @@ mod fenster;
 mod sprache;
 #[cfg(test)]
 mod sprachtest;
+mod teilfreigabe; // DET-06
 #[cfg(test)]
 mod tests;
 mod verlauf;
@@ -46,7 +49,10 @@ mod zeichnung;
 pub(crate) use befehl::{Befehl, Paket};
 pub(crate) use eingabe::*;
 pub(crate) use fachauftrag::FACHAUFTRAG;
-pub(crate) use fenster::Werkzeug;
+pub(crate) use fenster::{merke, Werkzeug};
+pub(crate) use teilfreigabe::{
+    lagen as gruppenlagen, Bearbeiten, Gruppe, Gruppenwahl, Wahl, FACHAUFTRAG as SERIENAUFTRAG,
+};
 pub(crate) use zeichnung::zusatz;
 
 type R<T> = Result<T, String>;

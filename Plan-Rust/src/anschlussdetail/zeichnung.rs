@@ -54,6 +54,7 @@ pub(super) fn abdichtung(v: &Verlauf, a: &Abdichtung, f: &Freigabestand, s: Spra
                 Ebene::Innen | Ebene::Aussen if z.belegt => s.name_mit_mass(&z.text),
                 _ => s.satz(&z.text),
             },
+            kennung: format!("ebene:{}", z.ebene.titel()),
         })
         .collect();
     let schluss = s.satz(&schluss("Abdichtung", v.sperren(a).len(), f));
@@ -96,6 +97,7 @@ pub(super) fn befestigung(p: &Befestigungsplan, b: &Befestigung, f: &Freigabesta
             1 => format!("{grund} · 1 Punkt"),
             n => format!("{grund} · {n} Punkte"),
         }),
+        kennung: "befestigung".into(),
     });
     let koerper = p.koerper.iter().map(|k| {
         let [[x0, z0], [x1, z1]] = k.feld;
@@ -106,6 +108,7 @@ pub(super) fn befestigung(p: &Befestigungsplan, b: &Befestigung, f: &Freigabesta
             belegt: !k.raum,
             name: s.satz(&k.name),
             text: s.zahl(&format!("{} × {} mm", zahl(x1 - x0), zahl(z1 - z0))),
+            kennung: format!("koerper:{}", k.name),
         }
     });
     Zusatz {

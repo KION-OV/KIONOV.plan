@@ -24,6 +24,33 @@ pub(super) struct Marke {
     pub name: String,
     pub zusatz: String,
     pub ziel: P,
+    /// DET-06: Kennung zum Versetzen, in jeder Sprache dieselbe.
+    pub schluessel: String,
+}
+
+/// Zwei Hinweise mit gleichem Namen, etwa zwei Putzlagen, bleiben an ihrer
+/// Reihenfolge unterscheidbar.
+pub(super) fn kennungen(marken: &mut [Marke]) {
+    let gleiche = |i: usize| marken[..i].iter().filter(|m| m.schluessel == marken[i].schluessel).count();
+    let vorher: Vec<usize> = (0..marken.len()).map(gleiche).collect();
+    for (m, n) in marken.iter_mut().zip(vorher).filter(|(_, n)| *n > 0) {
+        m.schluessel = format!("{}#{}", m.schluessel, n + 1);
+    }
+}
+
+/// Text mit Kennung. `anker` ist die Stelle, auf die er sich bezieht.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn schild(b: &mut Bild, [x, y]: P, text: &str, farbe: u32, seite: i8, schluessel: &str, anker: P) {
+    let von = b.marks.len();
+    b.text(x, y, text, TEXT, farbe, true, seite);
+    b.gruppe(von, schluessel, anker);
+}
+/// Textspalte neben der Zeichnung mit ihrer Bezugslinie `faden`.
+pub(super) fn spaltentext(b: &mut Bild, von: usize, schluessel: &str, ziel: P, faden: std::ops::Range<usize>) {
+    b.gruppe(von, format!("detail:text:{schluessel}"), ziel);
+    if let Some(g) = b.gruppen.last_mut() {
+        g.faden = Some(faden);
+    }
 }
 
 /// Links, oben, rechts, unten. Schrift zählt nicht mit.
@@ -54,20 +81,20 @@ fn strich(b: &mut Bild, [x, y]: P) {
 }
 
 /// Einzelne Maßlinie, waagrecht oder lotrecht. Die Zahl steht waagrecht.
-pub(super) fn masslinie(b: &mut Bild, von: P, bis: P, text: &str) {
+pub(super) fn masslinie(b: &mut Bild, name: &str, von: P, bis: P, text: &str) {
     b.line(von, bis, FEIN, SUB);
     strich(b, von);
     strich(b, bis);
     let [x, y] = [(von[0] + bis[0]) * 0.5, (von[1] + bis[1]) * 0.5];
     if (von[0] - bis[0]).abs() > (von[1] - bis[1]).abs() {
-        b.text(x, y - 1.9 * E, text, TEXT, INK, true, 0);
+        schild(b, [x, y - 1.9 * E], text, INK, 0, &format!("detail:mass:{name}"), [x, y]);
     } else {
-        b.text(x + 1.6 * E, y, text, TEXT, INK, true, -1);
+        schild(b, [x + 1.6 * E, y], text, INK, -1, &format!("detail:mass:{name}"), [x, y]);
     }
 }
 
 /// Maßkette. Zahlen ohne Platz entfallen, sie stehen am Bauteil.
-pub(super) fn kette(b: &mut Bild, punkte: &[(P, f64)]) {
+pub(super) fn kette(b: &mut Bild, name: &str, punkte: &[(P, f64)]) {
     let (Some(erster), Some(letzter)) = (punkte.first(), punkte.last()) else {
         return;
     };
@@ -76,18 +103,21 @@ pub(super) fn kette(b: &mut Bild, punkte: &[(P, f64)]) {
     for (p, _) in punkte {
         strich(b, *p);
     }
-    for paar in punkte.windows(2) {
+    for (i, paar) in punkte.windows(2).enumerate() {
         let ((von, a), (bis, c)) = (paar[0], paar[1]);
         let text = crate::anschlusskante::zahl((c - a).abs());
         let breite = (0.62 * text.chars().count() as f32 + 0.6) * TEXT;
         let [x, y] = [(von[0] + bis[0]) * 0.5, (von[1] + bis[1]) * 0.5];
+        let schluessel = format!("detail:kette:{name}:{i}");
         if liegend {
             if (bis[0] - von[0]).abs() >= breite {
-                b.text(x, y - 1.9 * E, text, TEXT, INK, true, 0);
+                schild(b, [x, y - 1.9 * E], &text, INK, 0, &schluessel, [x, y]);
             }
         } else if (bis[1] - von[1]).abs() >= 1.6 * TEXT {
+            let anfang = b.marks.len();
             b.rect(x - breite * 0.5, y - 0.65 * TEXT, breite, 1.3 * TEXT, PAPER, NONE, 0.);
             b.text(x, y, text, TEXT, INK, true, 0);
+            b.gruppe(anfang, schluessel, [x, y]);
         }
     }
 }
@@ -96,21 +126,26 @@ pub(super) fn kette(b: &mut Bild, punkte: &[(P, f64)]) {
 pub(super) fn seiten(b: &mut Bild, laibung: bool) {
     let [x0, y0, x1, y1] = grenzen(b);
     let mitte = (x0 + x1) * 0.5;
-    if laibung {
-        b.text(mitte, y0 - 3. * E, "AUSSEN", TEXT, TEAL, true, 0);
-        b.text(mitte, y1 + 3. * E, "INNEN", TEXT, TEAL, true, 0);
+    let orte = if laibung {
+        [([mitte, y0 - 3. * E], 0), ([mitte, y1 + 3. * E], 0)]
     } else if x1 - x0 > 30. * E {
-        b.text(x0, y0 - 4. * E, "AUSSEN", TEXT, TEAL, true, -1);
-        b.text(x1, y0 - 4. * E, "INNEN", TEXT, TEAL, true, 1);
+        [([x0, y0 - 4. * E], -1), ([x1, y0 - 4. * E], 1)]
     } else {
-        b.text(mitte - 1.5 * E, y0 - 4. * E, "AUSSEN", TEXT, TEAL, true, 1);
-        b.text(mitte + 1.5 * E, y0 - 4. * E, "INNEN", TEXT, TEAL, true, -1);
+        [([mitte - 1.5 * E, y0 - 4. * E], 1), ([mitte + 1.5 * E, y0 - 4. * E], -1)]
+    };
+    seitennamen(b, orte, ["AUSSEN", "INNEN"]);
+}
+/// Außen und innen an ihren Orten, jeweils mit Ausrichtung.
+pub(super) fn seitennamen(b: &mut Bild, orte: [(P, i8); 2], namen: [&str; 2]) {
+    for (((ort, seite), name), schluessel) in orte.into_iter().zip(namen).zip(["aussen", "innen"]) {
+        schild(b, ort, name, TEAL, seite, &format!("detail:seite:{schluessel}"), ort);
     }
 }
 
 /// Textspalten links und rechts. Die Reihenfolge folgt den Zielpunkten, damit
 /// sich die Bezugslinien nicht kreuzen.
-pub(super) fn beschriften(b: &mut Bild, marken: Vec<Marke>) {
+pub(super) fn beschriften(b: &mut Bild, mut marken: Vec<Marke>) {
+    kennungen(&mut marken);
     let [x0, y0, x1, y1] = grenzen(b);
     let (links, rechts): (Vec<_>, Vec<_>) = marken.into_iter().partition(|m| m.links);
     for (ist_links, mut spalte) in [(true, links), (false, rechts)] {
@@ -121,10 +156,13 @@ pub(super) fn beschriften(b: &mut Bild, marken: Vec<Marke>) {
         let (text, anfang) = if ist_links { (x0 - 38. * E, x0 - 3. * E) } else { (x1 + 4. * E, x1 + 3. * E) };
         for (i, m) in spalte.into_iter().enumerate() {
             let y = start + (i as f32 + 0.5) * schritt;
+            let faden = b.marks.len();
             b.line([anfang, y], m.ziel, FEIN, SUB);
             b.circle(m.ziel, 0.4 * E, TEAL, NONE, 0.);
+            let von = b.marks.len();
             b.text(text, y - 1.5 * E, m.name, TEXT, INK, true, -1);
             b.text(text, y + 1.5 * E, m.zusatz, TEXT, SUB, false, -1);
+            spaltentext(b, von, &m.schluessel, m.ziel, faden..faden + 1);
         }
     }
 }
@@ -137,6 +175,7 @@ pub(super) fn tafel(b: &mut Bild, zeilen: &[Mass], hinweis: Option<String>) {
     let (breite, abstand, hoch) = (60. * E, 6. * E, 3.9 * E);
     let links = (x0 + x1 - breite * spalten as f32 - abstand * (spalten - 1) as f32) * 0.5;
     let oben = y1 + 9. * E;
+    let von = b.marks.len();
     for (i, m) in zeilen.iter().enumerate() {
         let x = links + (i / je) as f32 * (breite + abstand);
         let y = oben + (i % je) as f32 * hoch;
@@ -150,4 +189,6 @@ pub(super) fn tafel(b: &mut Bild, zeilen: &[Mass], hinweis: Option<String>) {
     if let Some(text) = hinweis {
         b.text(links, fuss + hoch, text, TEXT, 0xa35033, false, -1);
     }
+    // Name und Wert einer Zeile gehören zusammen, die Tafel steht fest.
+    b.gruppe_fest(von, [links, oben]);
 }

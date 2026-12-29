@@ -43,7 +43,7 @@ fn wert(s: &Spec, k: usize) -> String {
         _ => format!("{} {}", s.get(k), if k == 10 { "°" } else { "mm" }).replace('.', ","),
     }
 }
-fn feld(k: usize) -> &'static str {
+pub(crate) fn feld(k: usize) -> &'static str {
     match k {
         17 => "Dämmstoff",
         18 => "Kern",

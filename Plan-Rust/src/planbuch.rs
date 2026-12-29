@@ -51,6 +51,11 @@ pub(crate) fn schnittblatt(doc: &Doc, book: &Book, ebene: usize, massstab: u32, 
     let achse = book.section.ok_or("Schnittlinie fehlt.")?;
     layout::schnitt(doc, book, achse, ebene, massstab, lang, lang, layout::Textlage::VonHand).map(|s| s.0)
 }
+/// DET-06: Anschlussdetail als Zeichnung in Papiermillimetern, `schnitt` ist
+/// die Stelle in [`CUTS`].
+pub(crate) fn detailblatt(doc: &Doc, book: &Book, id: u32, schnitt: usize, massstab: u32, lang: usize) -> Result<crate::planblatt::Drawing, String> {
+    layout::detail(doc, book, id, schnitt, massstab, lang, lang, true)
+}
 pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
     layout::pdf(doc, book, &book.sheets)
 }

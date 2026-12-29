@@ -65,7 +65,12 @@ fn eintragen(n: Name) {
 pub(crate) fn uebernehmen(gruppen: &[crate::papier::Gruppe], stellen: &[usize], map: impl Fn([f32; 2]) -> Pos2) {
     let stelle = |i: usize| stellen.get(i).or(stellen.last()).copied().unwrap_or(0);
     for g in gruppen {
-        eintragen(Name { fest: g.fest, ..Name::neu(stelle(g.von), stelle(g.bis), g.schluessel.clone(), Some(map(g.anker))) });
+        let (faden, fadenteile) = match &g.faden {
+            Some(f) => (Some(stelle(f.start)), stelle(f.end) - stelle(f.start)),
+            None => (None, 0),
+        };
+        let name = Name::neu(stelle(g.von), stelle(g.bis), g.schluessel.clone(), Some(map(g.anker)));
+        eintragen(Name { fest: g.fest, faden, fadenteile, ..name });
     }
 }
 pub(crate) fn stelle(p: &Painter) -> usize {
@@ -74,10 +79,11 @@ pub(crate) fn stelle(p: &Painter) -> usize {
 
 pub(crate) struct Lauf {
     von: usize,
+    rand: bool,
 }
 pub(crate) fn beginnen(p: &Painter) -> Lauf {
     NAMEN.set(Some(Vec::new()));
-    Lauf { von: index(p) }
+    Lauf { von: index(p), rand: true }
 }
 
 /// Ergebnis eines Laufs, für Klicks und Ziehen im nächsten Bild.
@@ -153,6 +159,11 @@ fn linien(shapes: &[&ClippedShape], clip: Rect) -> Vec<[Pos2; 2]> {
 }
 
 impl Lauf {
+    /// Für eine Zeichnung in einem rollenden Bereich: Texte am Rand des
+    /// Ausschnitts bleiben stehen, statt beim Rollen mitzuwandern.
+    pub(crate) fn ohne_rand(self) -> Self {
+        Self { rand: false, ..self }
+    }
     /// Ordnet alle Texte seit [`beginnen`] und liefert ihre Lage.
     pub(crate) fn ordnen(self, p: &Painter, hand: Option<Hand>) -> Vec<Sichtbar> {
         #[cfg(test)]
@@ -179,7 +190,7 @@ impl Lauf {
             let (schilder, aenderungen, neu) = {
                 let shapes: Vec<&ClippedShape> = liste.all_entries().skip(von).collect();
                 let teile: Vec<Teil> = shapes.iter().map(|s| teil(s, clip)).collect();
-                let regeln = Regeln { spalt: 2., weite: 140., linie_ab: 9., grenze: Some(clip.shrink(3.)), rand: None, hand_halten: false };
+                let regeln = Regeln { spalt: 2., weite: 140., linie_ab: 9., grenze: self.rand.then(|| clip.shrink(3.)), rand: None, hand_halten: false };
                 let o = schild::ordnen(&teile, &namen, hand.as_ref(), &regeln, Some(clip), || linien(&shapes, clip));
                 let mut aenderungen = Vec::new();
                 let (mut striche, mut oben) = (Vec::new(), Vec::new());
@@ -195,7 +206,7 @@ impl Lauf {
                         continue;
                     }
                     aenderungen.extend(&b.teile);
-                    aenderungen.extend(b.faden.filter(|&i| i < shapes.len()));
+                    aenderungen.extend(b.faden.clone().filter(|&i| i < shapes.len()));
                     for s in &q.linie {
                         striche.push(Shape::line_segment(*s, Stroke::new(0.9f32, LINIE)));
                     }

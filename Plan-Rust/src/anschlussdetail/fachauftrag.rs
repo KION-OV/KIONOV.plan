@@ -112,7 +112,7 @@ fn bestand(book: &Book, teil: u32, paket: Paket) -> R<Value> {
     v.map_err(|e| e.to_string())
 }
 /// Ergänzt den Bestand. `null` heißt hier: nicht genannt.
-fn mische(alt: &mut Value, neu: &Map<String, Value>) {
+pub(super) fn mische(alt: &mut Value, neu: &Map<String, Value>) {
     let Value::Object(alt) = alt else { return };
     for (k, v) in neu {
         match v {
@@ -141,7 +141,7 @@ fn entferne(v: &mut Value, pfad: &str) -> R<()> {
 }
 /// Eine alte Quelle belegt keine neue Angabe. Deshalb nennt jeder Eintrag mit
 /// neuen Angaben seine Quelle selbst, notfalls ausdrücklich als leeren Text.
-fn quellen_pruefen(o: &Map<String, Value>, pfad: &mut Vec<String>) -> R<()> {
+pub(super) fn quellen_pruefen(o: &Map<String, Value>, pfad: &mut Vec<String>) -> R<()> {
     let neu = o.iter().any(|(k, v)| !v.is_object() && !v.is_null() && !matches!(k.as_str(), "quelle" | "nachweis"));
     if neu && !pfad.is_empty() && !o.get("quelle").is_some_and(Value::is_string) {
         return Err(format!(
@@ -205,11 +205,11 @@ fn name(k: &str) -> &str {
         _ => k,
     }
 }
-fn titel(pfad: &[String]) -> String {
+pub(super) fn titel(pfad: &[String]) -> String {
     pfad.iter().map(|k| name(k)).collect::<Vec<_>>().join(" · ")
 }
 /// Alle Einträge eines Pakets mit Titel und lesbarem Wert.
-fn eintraege(v: &Value, pfad: &mut Vec<String>, aus: &mut BTreeMap<Vec<String>, String>) {
+pub(super) fn eintraege(v: &Value, pfad: &mut Vec<String>, aus: &mut BTreeMap<Vec<String>, String>) {
     let text = match v {
         Value::Object(o) => {
             for (k, v) in o {
@@ -232,20 +232,23 @@ fn eintraege(v: &Value, pfad: &mut Vec<String>, aus: &mut BTreeMap<Vec<String>, 
     aus.insert(pfad.clone(), text);
 }
 
-fn schema() -> Value {
+/// Geschlossenes Objekt für das Schema.
+pub(super) fn objekt(felder: Value) -> Value {
+    json!({"type": "object", "additionalProperties": false, "properties": felder})
+}
+fn je_anschluss(v: &Value) -> Value {
+    let felder: Map<String, Value> = ANSCHLUESSE.iter().map(|a| (a.schluessel().to_owned(), v.clone())).collect();
+    objekt(Value::Object(felder))
+}
+/// Angaben zu Dämmung und Abdichtung, auch für die Detailserie (DET-06).
+pub(super) fn abdichtung_schema() -> Value {
     let (zahl, text) = (json!({"type": "number"}), json!({"type": "string"}));
-    let objekt = |felder: Value| json!({"type": "object", "additionalProperties": false, "properties": felder});
-    let je_anschluss = |v: &Value| {
-        let felder: Map<String, Value> =
-            ANSCHLUESSE.iter().map(|a| (a.schluessel().to_owned(), v.clone())).collect();
-        objekt(Value::Object(felder))
-    };
     let angabe = objekt(json!({"text": text, "quelle": text}));
     let anforderung = objekt(json!({"vorgabe": text, "quelle": text, "nachweis": text}));
     let band = je_anschluss(&objekt(json!({
         "bezeichnung": text, "breite": zahl, "auf_rahmen": zahl, "auf_bauteil": zahl, "quelle": text,
     })));
-    let abdichtung = objekt(json!({
+    objekt(json!({
         "innen": band, "aussen": band,
         "fugendaemmung": angabe, "luftdichte_ebene": angabe, "schwelle": angabe,
         "kasten": angabe, "laibungsprofil": angabe,
@@ -253,7 +256,13 @@ fn schema() -> Value {
         "anforderungen": objekt(json!({
             "feuchte": anforderung, "luftdichtheit": anforderung, "schlagregen": anforderung,
         })),
-    }));
+    }))
+}
+
+fn schema() -> Value {
+    let (zahl, text) = (json!({"type": "number"}), json!({"type": "string"}));
+    let angabe = objekt(json!({"text": text, "quelle": text}));
+    let anforderung = objekt(json!({"vorgabe": text, "quelle": text, "nachweis": text}));
     let mittel = je_anschluss(&objekt(json!({
         "entfaellt": {"type": "boolean"}, "bezeichnung": text, "achse": zahl, "eckabstand": zahl,
         "abstand": zahl, "randabstand": zahl, "verankerung": zahl, "quelle": text,
@@ -272,7 +281,7 @@ fn schema() -> Value {
         variante("vorgang", wert, &["teil"], json!({"teil": teil, "angabe": angabe, "loeschen": loeschen}))
     };
     json!({"anyOf": [
-        v("abdichtung", abdichtung),
+        v("abdichtung", abdichtung_schema()),
         v("befestigung", befestigung),
         variante("vorgang", "entfernen", &["teil", "paket"],
             json!({"teil": teil, "paket": {"type": "string", "enum": Paket::ALLE}})),
