@@ -86,6 +86,15 @@ pub(crate) struct Eingabe {
     schnee: Option<schnee::Daten>,
     wind: Option<wind::Daten>,
 }
+impl Eingabe {
+    /// LIVE-02 · Schnee auf einem flachen Dach in kN/m² mit seinem Beleg.
+    /// Formbeiwert 0,8 bis 30° nach EN 1991-1-3 Tabelle 5.2, ohne Verwehung.
+    pub(crate) fn flachdachschnee(&self) -> Option<(f64, String)> {
+        let w = self.schnee.as_ref()?;
+        let (sk, ce, ct) = schnee::standort(self, w).ok()?;
+        Some((0.8 * ce * ct * sk, w.beleg.clone()))
+    }
+}
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Paket {

@@ -22,6 +22,9 @@ mod staende;
 mod studio;
 pub(crate) use staende::Register;
 mod schnitte;
+pub(crate) mod serie; // BIM-20
+pub(crate) mod varianten; // LIVE-04
+pub(crate) mod stufen; // KOS-02
 #[cfg(test)]
 mod tests;
 mod werkzeug;

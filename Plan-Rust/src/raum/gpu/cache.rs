@@ -5,7 +5,8 @@
 //! Dateien bleiben lesbar und werden beim Laden umgestellt. Ab Schema 6 sind
 //! Laibungen an Lufträumen und die Stirnbänder der Holzbalkendecke enthalten.
 //! Ab Schema 7 kommen Schnittflächen der Platten und Baustoffe hinzu.
-//! Älteren Dateien fehlen sie. Solche Dateien gelten als veraltet: Sie dienen
+//! Älteren Dateien fehlen sie. Ab Schema 8 folgen Wände in 3D der schrägen
+//! Oberkante aus BIM-10. Solche Dateien gelten als veraltet: Sie dienen
 //! noch einmal als Vorschau und werden nach dem Öffnen neu geschrieben.
 use super::{
     flaechen::{Faces, Patch},
@@ -18,8 +19,8 @@ use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
-const MAGIC: &[u8; 8] = b"KPLVIEW7";
-const SCHEMA: u32 = 7;
+const MAGIC: &[u8; 8] = b"KPLVIEW8";
+const SCHEMA: u32 = 8;
 const RAW: usize = 96 * 1024 * 1024;
 pub(in crate::raum) const PACKED: usize = 64 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
@@ -156,6 +157,7 @@ impl Ready {
             || bytes.len() < 50
             || bytes.len() > PACKED
             || (!bytes.starts_with(MAGIC)
+                && !bytes.starts_with(b"KPLVIEW7")
                 && !bytes.starts_with(b"KPLVIEW6")
                 && !bytes.starts_with(b"KPLVIEW5")
                 && !bytes.starts_with(b"KPLVIEW4")
@@ -177,6 +179,8 @@ impl Ready {
         if h.schema
             != if bytes.starts_with(MAGIC) {
                 SCHEMA
+            } else if bytes.starts_with(b"KPLVIEW7") {
+                7
             } else if bytes.starts_with(b"KPLVIEW6") {
                 6
             } else if bytes.starts_with(b"KPLVIEW5") {

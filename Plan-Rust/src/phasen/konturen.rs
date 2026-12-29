@@ -46,8 +46,11 @@ fn collect(b: &Book) -> BTreeMap<String, Outline> {
                         label: "Dachplatte".into(),
                         z: h.z(ix) + f.clear,
                         thickness: h.roof.slab,
-                        area: crate::platte::flaeche(&h.roof.outline),
-                        lines: vec![ring(&h.roof.outline)],
+                        // BIM-24: ohne die Öffnungen der Dacheinbauten.
+                        area: crate::platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(b),
+                        lines: std::iter::once(ring(&h.roof.outline))
+                            .chain(crate::dacheinbau::platte::ringe(b).iter().map(|r| ring(r)))
+                            .collect(),
                         stair: false,
                     },
                 );
@@ -65,11 +68,15 @@ fn collect(b: &Book) -> BTreeMap<String, Outline> {
                 vec![v.start, v.end],
                 vec![u + side * 0.45, v.end, u - side * 0.45],
             ]);
+            let mut key = format!("Treppe/{}", b.identity.part("storey", ix));
+            if v.nr > 0 {
+                key += &format!("/{}", v.nr); // BIM-27
+            }
             out.insert(
-                format!("Treppe/{}", b.identity.part("storey", ix)),
+                key,
                 Outline {
                     ix,
-                    label: "Treppe · Projektion".into(),
+                    label: format!("{} · Projektion", v.kennung().wort()),
                     z: h.z(ix),
                     thickness: v.height(h),
                     area: v.width * v.start.dist(v.end),
@@ -89,7 +96,7 @@ fn collect(b: &Book) -> BTreeMap<String, Outline> {
                 label: v.label.clone(),
                 z: v.z(b),
                 thickness: v.depth,
-                area: v.gross() - crate::baukoerper::dach::abzug(b, v), // BIM-13
+                area: crate::baukoerper::dach::brutto(b, v) - crate::baukoerper::dach::abzug(b, v), // BIM-13
                 lines,
                 stair: false,
             },

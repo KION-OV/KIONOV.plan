@@ -153,7 +153,7 @@ fn einzelgeschoss_hat_nur_eine_platte_und_zeigt_das_treppenloch() {
     assert!(!empty.matches(&p));
     assert!(empty.build(None).scene.volumes.is_empty());
     assert_eq!(s.scene.decks.len(), 1);
-    assert!(s.scene.decks[0].well.is_some());
+    assert!(s.scene.decks[0].wells.len() == 1);
     p.select(Some(124));
     p.aim_selection();
     assert!(p.view.target.is_some());
@@ -161,7 +161,7 @@ fn einzelgeschoss_hat_nur_eine_platte_und_zeigt_das_treppenloch() {
     assert!(p.view.target.is_none());
     assert!(p.view.single);
     assert!(!src.matches(&p));
-    assert!(Source::new(&p).build(None).scene.decks[0].well.is_none());
+    assert!(Source::new(&p).build(None).scene.decks[0].wells.is_empty());
 }
 
 #[test]
@@ -332,10 +332,19 @@ fn ausgestattet() -> Plan {
     .unwrap();
     crate::solar::tests::anlage(&mut p); // BIM-22
     crate::dacheinbau::tests::im_satteldach(&mut p); // BIM-24
+    crate::vorbau::tests::vordach_ansetzen(&mut p); // BIM-38
     rinne(&mut p); // BIM-13
     crate::dachsicherheit::tests::anlage(&mut p); // BIM-26
     crate::flachdach::tests::anlage(&mut p); // BIM-25
     crate::erschliessung::tests::schacht_setzen(&mut p, Pt::new(4.6, 0.6), Pt::new(5.4, 1.2)); // BIM-16
+    crate::keller::tests::ausstatten(&mut p); // BIM-37
+    crate::schornstein::tests::ausstatten(&mut p); // BIM-37
+    crate::fensterprobe::achsenbild::teilraster().ausfuehren(&mut p).unwrap(); // BIM-33
+    crate::glaswand::tests::trennwand(&mut p); // BIM-39
+    crate::hausgruppe::tests::nachbar(&mut p); // BIM-40
+    crate::halle::tests::halle_setzen(&mut p); // BIM-42
+    crate::balkon::tests::terrasse_setzen(&mut p, Pt::new(-4., -4.), Pt::new(-2., -2.)); // BIM-32
+    crate::aussenleitungen::tests::kanal_setzen(&mut p); // LAND-10
     p.bau.cap = true;
     p
 }
@@ -450,7 +459,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 12] = [
+    let felder: [(&str, fn(&mut Book)); 21] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -459,10 +468,19 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("fassaden", |b| b.fassaden = Default::default()),
         ("solar", |b| b.solar = Default::default()), // BIM-22
         ("dacheinbauten", |b| b.dacheinbauten = Default::default()), // BIM-24
+        ("vorbauten", |b| b.vorbauten = Default::default()), // BIM-38
         ("dachsicherheit", |b| b.dachsicherheit = Default::default()), // BIM-26
         ("flachdach", |b| b.flachdach = Default::default()), // BIM-25
         ("erschliessung", |b| b.erschliessung = Default::default()), // BIM-16
+        ("achsen", |b| b.achsen = Default::default()), // BIM-33
+        ("hallenbau", |b| b.hallenbau = Default::default()), // BIM-42
+        ("balkone", |b| b.balkone = Default::default()), // BIM-32
+        ("aussenleitungen", |b| b.aussenleitungen = Default::default()), // LAND-10
+        ("keller", |b| b.keller = Default::default()), // BIM-37
+        ("schornsteine", |b| b.schornsteine = Default::default()), // BIM-37
         ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
+        ("glaswaende", |b| b.glaswaende = Default::default()), // BIM-39
+        ("hausgruppe", |b| b.hausgruppe = Default::default()), // BIM-40
     ];
     for single in [false, true] {
         p.view.single = single;

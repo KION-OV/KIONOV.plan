@@ -22,14 +22,18 @@ use std::collections::BTreeMap;
 pub(crate) mod ansicht;
 pub(crate) mod auftrag;
 pub(crate) mod bedienung;
+pub(crate) mod reihe;
 pub(crate) mod wandform;
 pub(crate) mod werkzeug;
 #[cfg(test)]
 mod bedientest;
 #[cfg(test)]
+mod reihentest;
+#[cfg(test)]
 mod tests;
 
 pub(crate) use auftrag::Auftrag;
+pub(crate) use reihe::REIHENAUFTRAG;
 
 type R<T> = Result<T, String>;
 
@@ -115,8 +119,24 @@ pub enum Fluegelart {
     DrehKipp,
     Schiebe,
     Hebeschiebe,
+    // BIM-39: nur für Türen und Tore.
+    /// Schlägt nach beiden Seiten.
+    Pendel,
+    /// Zweiteiliges Blatt, faltet sich zur Bandseite.
+    Falt,
+    /// Schiebeflügel, der in der Wand verschwindet.
+    Tasche,
+    /// Tor aus Sektionen, läuft unter die Decke.
+    Sektional,
+    /// Tor, das sich über dem Sturz aufrollt.
+    Roll,
+    /// Einteiliges Tor, schwingt unter die Decke.
+    Schwing,
 }
 impl Fluegelart {
+    /// BIM-39: Arten für Türen, danach die Tore.
+    pub const TUER: [Self; 6] = [Self::Dreh, Self::Schiebe, Self::Tasche, Self::Pendel, Self::Falt, Self::Fest];
+    pub const TOR: [Self; 3] = [Self::Sektional, Self::Roll, Self::Schwing];
     pub const ALLE: [Self; 6] = [Self::Fest, Self::Dreh, Self::Kipp, Self::DrehKipp, Self::Schiebe, Self::Hebeschiebe];
     pub fn titel(self) -> &'static str {
         match self {
@@ -126,6 +146,12 @@ impl Fluegelart {
             Self::DrehKipp => "Dreh-Kipp",
             Self::Schiebe => "Schiebe",
             Self::Hebeschiebe => "Hebeschiebe",
+            Self::Pendel => "Pendel",
+            Self::Falt => "Falt",
+            Self::Tasche => "Schiebe in der Wand",
+            Self::Sektional => "Sektionaltor",
+            Self::Roll => "Rolltor",
+            Self::Schwing => "Schwingtor",
         }
     }
     pub fn kurz(self) -> &'static str {
@@ -136,13 +162,27 @@ impl Fluegelart {
             Self::DrehKipp => "DK",
             Self::Schiebe => "S",
             Self::Hebeschiebe => "HS",
+            Self::Pendel => "PD",
+            Self::Falt => "FA",
+            Self::Tasche => "SW",
+            Self::Sektional => "ST",
+            Self::Roll => "RT",
+            Self::Schwing => "SG",
         }
     }
     pub fn schiebt(self) -> bool {
-        matches!(self, Self::Schiebe | Self::Hebeschiebe)
+        matches!(self, Self::Schiebe | Self::Hebeschiebe | Self::Tasche)
     }
     pub fn dreht(self) -> bool {
         matches!(self, Self::Dreh | Self::DrehKipp)
+    }
+    /// BIM-39: Garagentor. Es füllt die Öffnung allein.
+    pub fn tor(self) -> bool {
+        matches!(self, Self::Sektional | Self::Roll | Self::Schwing)
+    }
+    /// BIM-39: Arten mit eigenem Grundrisssymbol, nur für Türen und Tore.
+    pub fn nur_tuer(self) -> bool {
+        self.tor() || matches!(self, Self::Pendel | Self::Falt | Self::Tasche)
     }
 }
 
@@ -308,6 +348,9 @@ pub struct Ausstattung {
     pub rahmen: Rahmen,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verschattung: Option<Verschattung>,
+    /// BIM-39: Beschlag, Schließung, Schutz, Antrieb und Raumbedarf.
+    #[serde(default, skip_serializing_if = "crate::tuer::Tuerangaben::is_empty")]
+    pub tuer: crate::tuer::Tuerangaben,
 }
 
 /// Eine hinterlegte Bauart.
@@ -330,13 +373,17 @@ impl Vorlage {
             aussen: Wandseite::Plus,
             rahmen: self.rahmen,
             verschattung: None,
+            tuer: crate::tuer::Tuerangaben {
+                raumbedarf: self.fluegel.iter().find_map(|f| crate::tuer::raumbedarf(f.art)),
+                ..Default::default()
+            },
         }
     }
 }
 
 pub(crate) const STANDARD_FENSTER: &str = "fenster_dk";
 pub(crate) const STANDARD_TUER: &str = "tuer_innen";
-pub(crate) const BAUARTEN: [&str; 11] = [
+pub(crate) const BAUARTEN: [&str; 18] = [
     "fenster_dk",
     "fenster_2",
     "fenster_3",
@@ -348,6 +395,14 @@ pub(crate) const BAUARTEN: [&str; 11] = [
     "tuer_haus",
     "tuer_2",
     "tuer_schiebe",
+    // BIM-39
+    "tuer_tasche",
+    "tuer_pendel",
+    "tuer_falt",
+    "tuer_glas",
+    "tor_sektional",
+    "tor_roll",
+    "tor_schwing",
 ];
 
 pub(crate) fn standard(kind: Kind) -> &'static str {
@@ -365,6 +420,7 @@ pub(crate) fn vorlage(id: &str) -> Option<Vorlage> {
     let fenster = Rahmen { ansicht: 0.08, tiefe: 0.08, fuge: 0.015, fuge_unten: 0.03, pfosten: 0.1 };
     let bodentief = Rahmen { fuge_unten: 0., ..fenster };
     let zarge = Rahmen { ansicht: 0.03, tiefe: 0.1, fuge: 0.01, fuge_unten: 0., pfosten: 0. };
+    let tor = Rahmen { ansicht: 0.05, tiefe: 0.06, ..zarge };
     let f = Fluegel::neu;
     Some(match id {
         "fenster_dk" => Vorlage {
@@ -454,6 +510,63 @@ pub(crate) fn vorlage(id: &str) -> Option<Vorlage> {
             masse: [0.885, 2.01, 0.],
             fluegel: vec![f(Schiebe, Links)],
             rahmen: zarge,
+        },
+        // BIM-39: weitere Innentüren, Glastür für Trennwände und Garagentore.
+        "tuer_tasche" => Vorlage {
+            id: "tuer_tasche",
+            titel: "Schiebetür in der Wand",
+            kind: Kind::Door,
+            masse: [0.885, 2.01, 0.],
+            fluegel: vec![f(Tasche, Links)],
+            rahmen: zarge,
+        },
+        "tuer_pendel" => Vorlage {
+            id: "tuer_pendel",
+            titel: "Pendeltür",
+            kind: Kind::Door,
+            masse: [1.01, 2.135, 0.],
+            fluegel: vec![f(Pendel, Links)],
+            rahmen: zarge,
+        },
+        "tuer_falt" => Vorlage {
+            id: "tuer_falt",
+            titel: "Falttür",
+            kind: Kind::Door,
+            masse: [0.885, 2.01, 0.],
+            fluegel: vec![f(Falt, Links)],
+            rahmen: zarge,
+        },
+        "tuer_glas" => Vorlage {
+            id: "tuer_glas",
+            titel: "Glastür Drehflügel",
+            kind: Kind::Door,
+            masse: [1., 2.1, 0.],
+            fluegel: vec![f(Dreh, Links)],
+            rahmen: Rahmen { tiefe: 0.08, ..zarge },
+        },
+        "tor_sektional" => Vorlage {
+            id: "tor_sektional",
+            titel: "Sektionaltor",
+            kind: Kind::Door,
+            masse: [2.5, 2.125, 0.],
+            fluegel: vec![f(Sektional, Links)],
+            rahmen: tor,
+        },
+        "tor_roll" => Vorlage {
+            id: "tor_roll",
+            titel: "Rolltor",
+            kind: Kind::Door,
+            masse: [2.5, 2.125, 0.],
+            fluegel: vec![f(Roll, Links)],
+            rahmen: tor,
+        },
+        "tor_schwing" => Vorlage {
+            id: "tor_schwing",
+            titel: "Schwingtor",
+            kind: Kind::Door,
+            masse: [2.5, 2.125, 0.],
+            fluegel: vec![f(Schwing, Links)],
+            rahmen: tor,
         },
         _ => return None,
     })
@@ -664,15 +777,23 @@ pub(crate) fn pruefe(item: &Item, wand: &Item, a: &Ausstattung) -> R<()> {
         return Err(format!("{wer}: Der Breitenanteil eines Flügels liegt zwischen 0,1 und 10."));
     }
     if item.kind == Kind::Door {
-        if a.fluegel.iter().any(|f| !matches!(f.art, Fluegelart::Dreh | Fluegelart::Schiebe | Fluegelart::Fest)) {
-            return Err(format!("{wer}: Türflügel sind Dreh- oder Schiebeflügel oder ein festes Seitenteil."));
+        if a.fluegel.iter().any(|f| !Fluegelart::TUER.contains(&f.art) && !f.art.tor()) {
+            return Err(format!(
+                "{wer}: Türflügel sind Dreh-, Pendel-, Falt- oder Schiebeflügel, ein Tor oder ein festes Seitenteil."
+            ));
+        }
+        if a.fluegel.len() > 1 && a.fluegel.iter().any(|f| f.art.tor()) {
+            return Err(format!("{wer}: Ein Tor füllt die Öffnung allein. Weitere Felder entfernen."));
         }
         if a.fluegel.iter().all(|f| f.art == Fluegelart::Fest) {
             return Err(format!("{wer}: Eine Tür braucht mindestens einen beweglichen Flügel."));
         }
+    } else if a.fluegel.iter().any(|f| f.art.nur_tuer()) {
+        return Err(format!("{wer}: Diese Flügelart gibt es nur für Türen und Tore."));
     } else if a.schiebt() && a.fluegel.len() < 2 {
         return Err(format!("{wer}: Eine Schiebeanlage braucht mindestens zwei Felder."));
     }
+    a.tuer.pruefe(a).map_err(|e| format!("{wer}: {e}"))?; // BIM-39
     let m = masse(item, a);
     if m.licht[0] < MINDESTLICHT || m.licht[1] < MINDESTLICHT {
         return Err(format!(
@@ -745,10 +866,13 @@ impl Oeffnungen {
     pub(crate) fn abgleichen(&mut self, arten: &std::collections::HashMap<u32, Kind>) {
         self.0.retain(|id, _| arten.get(id).is_some_and(|k| k.is_opening()));
     }
-    /// Schiebetüren und mehrflügelige Türen haben ein eigenes Grundrisssymbol
+    /// Schiebetüren, Tore und mehrflügelige Türen haben ein eigenes Grundrisssymbol
     /// anstelle des einfachen Drehbogens der Zeichnung.
     pub(crate) fn eigenes_symbol(&self, item: &Item) -> bool {
-        item.kind == Kind::Door && self.zu(item.id).is_some_and(|a| a.schiebt() || a.fluegel.len() > 1)
+        item.kind == Kind::Door
+            && self.zu(item.id).is_some_and(|a| {
+                a.schiebt() || a.fluegel.len() > 1 || crate::tuer::besonders(a).is_some() // BIM-39
+            })
     }
     /// Prüft alle Ausstattungen gegen die Öffnungen aller Geschosse.
     pub(crate) fn pruefe(&self, doc: &Doc, book: &Book) -> R<()> {
@@ -853,6 +977,12 @@ pub(crate) fn anschlag_setzen(
         }
         return;
     }
+    // BIM-39: Falttür und Schiebetür in der Wand laufen zur Bandseite der Teilung.
+    if let (Some(b), [f]) = (band, a.fluegel.as_mut_slice()) {
+        if matches!(f.art, Fluegelart::Falt | Fluegelart::Tasche) {
+            f.band = b;
+        }
+    }
     for (wechsel, seite) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut t = item.clone();
         if wechsel {
@@ -871,9 +1001,12 @@ pub(crate) fn anschlag_setzen(
 /// Außenseite einer Wand aus den erkannten Räumen: die Seite ohne Raum.
 /// Bei Innenwänden und frei stehenden Wänden gilt die Plusseite.
 pub(crate) fn aussenseite(doc: &Doc, wand: &Item, ort: Pt) -> Wandseite {
+    aussenseite_aus(&crate::raeume::mit_oeffnung(doc, None, 0), wand, ort)
+}
+/// Wie [`aussenseite`], mit bereits erkannten Räumen.
+pub(crate) fn aussenseite_aus(raeume: &[crate::raeume::Raum], wand: &Item, ort: Pt) -> Wandseite {
     let l = wand.a.dist(wand.b).max(1e-12);
     let n = Pt::new(-(wand.b.y - wand.a.y) / l, (wand.b.x - wand.a.x) / l);
-    let raeume = crate::raeume::mit_oeffnung(doc, None, 0);
     let drin = |p: Pt| raeume.iter().any(|r| werkzeug::innen(&r.punkte, p));
     let d = wand.thick * 0.5 + 0.25;
     match (drin(ort + n * d), drin(ort + n * -d)) {

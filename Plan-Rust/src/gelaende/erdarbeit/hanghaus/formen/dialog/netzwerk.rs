@@ -4,7 +4,7 @@ use super::*;
 use crate::gelaende::erdarbeit::hanghaus::formen::{
     abfrage,
     ansicht::Orbit,
-    netz::{self, meter, Eingriff},
+    netz::{self, diagonale::freie, meter, Eingriff},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -22,6 +22,9 @@ pub(in crate::gelaende::erdarbeit::hanghaus::formen) struct Netz {
     /// Was gerade gezeichnet wird. Die Punkte stehen in `Editor::drawing`.
     pub art: Option<Art>,
     pub kante: Option<[String; 2]>,
+    /// Freie Netzkanten des Stands und die gewählte.
+    pub diagonalen: Vec<Diagonale>,
+    pub diagonale: Option<[String; 2]>,
     pub messung: Vec<Pt>,
     #[cfg(test)]
     pub bild: egui::Rect,
@@ -31,7 +34,7 @@ pub(in crate::gelaende::erdarbeit::hanghaus::formen) struct Netz {
     kreuzung: Option<[String; 2]>,
     hoehe: f64,
     pub geschlossen: bool,
-    meldung: String,
+    pub meldung: String,
     /// Schritte innerhalb der Vorschau.
     stand: Forms,
     zurueck: Vec<Forms>,
@@ -47,6 +50,8 @@ impl Netz {
             isolinien: vec![],
             art: None,
             kante: None,
+            diagonalen: vec![],
+            diagonale: None,
             messung: vec![],
             #[cfg(test)]
             bild: egui::Rect::NOTHING,
@@ -63,17 +68,51 @@ impl Netz {
         }
     }
 }
+pub(in crate::gelaende::erdarbeit::hanghaus::formen) use netz::diagonale::Diagonale;
+/// So viele Diagonalen stehen in der Liste und im Bild.
+pub(in crate::gelaende::erdarbeit::hanghaus::formen) const LISTE: usize = 5;
 fn paare(v: &[Pt]) -> Vec<[f64; 2]> {
     v.iter().map(|p| [p.x, p.y]).collect()
 }
 
 /// Synthetischer Prüffall für die Fensterprobe.
 const PRUEFFALL: &str = include_str!("../../../../../../Test/LAND-02/Boeschung-Hof.csv");
+/// Synthetische Aufnahme mit 3.364 unregelmäßigen Punkten auf 171 × 171 m.
+pub(in crate::gelaende::erdarbeit::hanghaus::formen) fn gross() -> Terrain {
+    let n = 58;
+    let mut t = Terrain {
+        source: "Große Aufnahme".into(),
+        ..Default::default()
+    };
+    for j in 0..n {
+        for i in 0..n {
+            let rand = i == 0 || j == 0 || i == n - 1 || j == n - 1;
+            let ab = |a: usize, b: usize| {
+                if rand {
+                    0.
+                } else {
+                    ((i * a + j * b) % 11) as f64 / 10.
+                }
+            };
+            let p = Pt::new(3. * i as f64 + ab(37, 17), 3. * j as f64 + ab(13, 29));
+            t.points.push(terrain::Node {
+                code: format!("V{i}.{j}"),
+                p,
+                z: ((100. + 3. * (p.x * 0.05).sin() + 0.04 * p.y) * 1000.).round() / 1000.,
+            });
+        }
+    }
+    t.limits = vec![0, n - 1, n * n - 1, n * (n - 1)];
+    t
+}
 impl Plan {
     /// Bilder der Fensterprobe: Lageplan, Raum, Abfrage und Prüfansicht nach
     /// dem Versetzen der Oberkante.
     pub(crate) fn gelaendenetz_zeigen(&mut self, ix: usize) {
-        let land = Terrain::parse(PRUEFFALL, "Böschung mit Hof".into()).expect("Prüffall");
+        let land = match ix {
+            5 => gross(),
+            _ => Terrain::parse(PRUEFFALL, "Böschung mit Hof".into()).expect("Prüffall"),
+        };
         self.book.site = Site {
             land: Some(land),
             datum: 100.,
@@ -84,6 +123,18 @@ impl Plan {
         let Some(e) = &mut self.land_tools else {
             return;
         };
+        // Das Haus des Beispielprojekts gehört nicht zu diesem Grundstück.
+        e.walls.clear();
+        if ix == 5 {
+            let ring = vec![[42., 40.], [120., 45.], [118., 121.], [45., 116.]];
+            e.eingriff(&Eingriff::GrenzeSetzen { ring });
+            e.recalc();
+            e.netz.lageplan = true;
+            e.netz.linien = true;
+            e.linien_rechnen();
+            e.tool = Tool::Zone;
+            return;
+        }
         let [von, bis] = ["O2".to_owned(), "O3".to_owned()];
         e.netz.kante = Some([von.clone(), bis.clone()]);
         let ring = vec![[5., 5.], [35., 5.], [35., 28.5], [5., 28.5]];
@@ -104,10 +155,15 @@ impl Plan {
         e.tool = if ix == 2 { Tool::Query } else { Tool::Edge };
         e.netz.messung = vec![Pt::new(20., 2.), Pt::new(20., 29.)];
         e.review = ix == 3;
-        // Das Haus des Beispielprojekts gehört nicht zu diesem Grundstück.
-        e.walls.clear();
         if ix == 2 {
             e.netz_ruhig();
+        }
+        if ix == 4 {
+            e.netz.kante = None;
+            e.netz.diagonale = e.netz.diagonalen.first().map(|d| {
+                d.kante
+                    .map(|k| e.current.surface.points[k].code.clone())
+            });
         }
     }
 }
@@ -126,17 +182,18 @@ impl Editor {
             return false;
         }
         match self.current.mit(&self.base, &self.params, e) {
-            Ok((forms, _, text, w)) => {
+            Ok((forms, neu, text, w)) => {
                 self.params = forms;
                 self.netz.meldung = if w.hoeher - w.tiefer < 0.0005 {
                     text
                 } else {
                     format!(
-                        "{text}. Höhen ändern sich um {} bis +{} m, Abtrag {} und Auftrag {} m³.",
+                        "{text}. Höhen ändern sich um {} bis +{} m, Abtrag {} und Auftrag {} m³. {}",
                         meter(w.tiefer),
                         meter(w.hoeher),
                         meter(w.abtrag),
-                        meter(w.auftrag)
+                        meter(w.auftrag),
+                        w.offen(&neu).unwrap_or_default()
                     )
                 };
                 true
@@ -156,6 +213,14 @@ impl Editor {
                 false
             }
         }
+    }
+    /// Freie Diagonalen des gezeigten Stands.
+    pub(super) fn diagonalen_rechnen(&mut self) {
+        let s = &self.current;
+        self.netz.diagonalen = freie(&s.surface, &s.tin);
+        self.netz
+            .diagonalen
+            .retain(|d| d.kante.iter().all(|&k| k < s.ansprechbar));
     }
     pub(super) fn linien_rechnen(&mut self) {
         self.netz.isolinien.clear();
@@ -414,6 +479,10 @@ impl Editor {
                 self.netz.kante = None;
             }
         }
+        if let Some(e) = self.diagonal_panel(ui) {
+            out = Some(e);
+        }
+        let t = &self.current.surface;
         for &[a, b] in &self.params.edges {
             let (Some(a), Some(b)) = (t.points.get(a), t.points.get(b)) else {
                 continue;
@@ -429,6 +498,70 @@ impl Editor {
         }
         if self.hill && self.params.zone.is_none() {
             ui.small("Bei der ersten freien Kante entfallen die künstlichen H1-Rasterlinien.");
+        }
+        out
+    }
+    /// Freie Diagonalen mit Einfluss auf die Menge, zum Drehen oder Festhalten.
+    fn diagonal_panel(&mut self, ui: &mut Ui) -> Option<Eingriff> {
+        let mut out = None;
+        let t = &self.current.surface;
+        let code = |v: [usize; 2]| v.map(|k| t.points[k].code.clone());
+        let gewaehlt = self.netz.diagonale.as_ref();
+        let gewaehlt = self
+            .netz
+            .diagonalen
+            .iter()
+            .find(|d| Some(&code(d.kante)) == gewaehlt)
+            .copied();
+        if let Some(d) = gewaehlt {
+            let ([von, bis], [a, b]) = (code(d.kante), code(d.gegen));
+            ui.separator();
+            ui.label(bold(format!("Freie Diagonale {von} – {bis}"), 15.));
+            ui.label(format!(
+                "Gedreht läge das Gelände zwischen {a} und {b} {}, der Unterschied beträgt {} m³.",
+                if d.volumen > 0. { "höher" } else { "tiefer" },
+                meter(d.volumen.abs())
+            ));
+            ui.horizontal(|ui| {
+                if ui.button("Diagonale drehen").clicked() {
+                    out = Some(Eingriff::DiagonaleDrehen {
+                        von: von.clone(),
+                        bis: bis.clone(),
+                    });
+                }
+                if ui.button("Festhalten").clicked() {
+                    out = Some(Eingriff::KanteErzwingen {
+                        von: von.clone(),
+                        bis: bis.clone(),
+                        verbinden: false,
+                    });
+                }
+            });
+        }
+        let gross = self
+            .netz
+            .diagonalen
+            .iter()
+            .filter(|d| d.offen && d.volumen.abs() >= 0.005)
+            .take(LISTE)
+            .map(|d| (code(d.kante), d.volumen))
+            .collect::<Vec<_>>();
+        if !gross.is_empty() {
+            ui.separator();
+            ui.label(bold("Freie Diagonalen", 15.));
+            ui.small("Hier legt keine Bruchkante fest, wie das Viereck geteilt ist. Die Menge ändert sich beim Drehen um den genannten Wert.");
+            for (c, v) in gross {
+                let ist = self.netz.diagonale.as_ref() == Some(&c);
+                let text = format!("{} – {} · {} m³", c[0], c[1], meter(v.abs()));
+                if ui.selectable_label(ist, text).clicked() {
+                    self.netz.diagonale = Some(c);
+                    self.netz.kante = None;
+                }
+            }
+            ui.separator();
+        }
+        if out.is_some() {
+            self.netz.diagonale = None;
         }
         out
     }
@@ -500,7 +633,14 @@ impl Editor {
         if ui.button(name).clicked() {
             self.zeichnen(Art::Grenze);
         }
-        ui.small("Die Grenze gilt für das Geländenetz. Mauern und Baugruben prüfst du gesondert.");
+        if ring.is_none() || self.params.schuetzt_bauten() {
+            ui.small("Neue Stützmauern und Baugruben mit ihren Flanken müssen innerhalb liegen. Was hinausreicht, bleibt unverändert, bis du die Grenze aufhebst.");
+        } else {
+            ui.colored_label(
+                egui::Color32::from_rgb(145, 71, 7),
+                "Diese Grenze stammt aus einer älteren Fassung und schützt nur das Geländenetz. Neu zeichnen, um auch Stützmauern und Baugruben zu schützen.",
+            );
+        }
         out
     }
     fn abfrage_panel(&mut self, ui: &mut Ui) {
@@ -551,6 +691,7 @@ impl Editor {
                     );
                 }
             }
+            self.baugrund_an(ui, p); // LAND-06
         }
         if self.netz.messung.len() > 1 {
             ui.separator();
@@ -620,12 +761,18 @@ impl Editor {
             new.zonenring(&self.current.surface),
         );
         if a != b {
-            let text =
-                |r: &Vec<Pt>| format!("{} Ecken · {} m²", r.len(), meter(platte::flaeche(r)));
+            let text = |f: &Forms, r: &Vec<Pt>| {
+                format!(
+                    "{} Ecken · {} m² · {} Hilfspunkte",
+                    r.len(),
+                    meter(platte::flaeche(r)),
+                    f.hilfspunkte().len()
+                )
+            };
             out.push((
                 "Bearbeitungsgrenze".into(),
-                a.as_ref().map(text),
-                b.as_ref().map(text),
+                a.as_ref().map(|r| text(old, r)),
+                b.as_ref().map(|r| text(new, r)),
             ));
         }
         out

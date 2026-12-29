@@ -155,8 +155,10 @@ impl Haut {
                     (r.b, r.zb) = (q, zb);
                     continue;
                 }
+                // Am Tonnendach bleibt der Giebel auch am flachen Scheitel Ortgang.
+                let gebogen = d.teile[flaeche.teil].gebogen();
                 let name = match l.art {
-                    _ if flaeche.neigung <= FLACH_BIS => "Dachrand",
+                    _ if flaeche.neigung <= FLACH_BIS && !gebogen => "Dachrand",
                     Linienart::First => "Hohe Dachkante",
                     a => a.titel(),
                 };
@@ -171,6 +173,26 @@ impl Haut {
         let stoert = |x: &crate::dacheinbau::Umriss| x.art != crate::dacheinbau::Art::Dachausstieg;
         let einbauten = crate::dacheinbau::umrisse(b, &d.id).into_iter().filter(stoert);
         Ok(Self { einbauten: einbauten.map(|x| (x.ring, x.name)).collect(), ..Self::neu(d)? })
+    }
+    /// BIM-36: Freie Ränder als gerade Strecken im Grundriss, ohne Teilung an
+    /// Knicken in der Höhe. Ein Giebel am Tonnendach ist damit ein Rand.
+    pub fn gerade_raender(&self) -> Vec<(&'static str, Pt, Pt)> {
+        let mut out: Vec<_> = self.rand.iter().map(|r| (r.name, r.a, r.b)).collect();
+        'neu: loop {
+            for i in 0..out.len() {
+                for j in 0..out.len() {
+                    let ((name, a, b), (weiter, c, e)) = (out[i], out[j]);
+                    let u = richtung(a, b);
+                    let gerade = cross(u, e - a).abs() < 1e-6 && dot(u, e - c) > 0.;
+                    if i != j && name == weiter && b.dist(c) < 1e-6 && gerade {
+                        out[i].2 = e;
+                        out.remove(j);
+                        continue 'neu;
+                    }
+                }
+            }
+            return out;
+        }
     }
     /// Oberste Dachfläche an dieser Stelle, am Rand mit 1 cm Toleranz.
     pub fn flaeche_an(&self, p: Pt) -> Option<&Flaeche> {
@@ -285,7 +307,7 @@ impl Rahmen {
             punkte().map(|p| dot(p - a, r)).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)))
         };
         let ((s0, s1), (t0, t1)) = (spanne(u), spanne(m));
-        let cos = d.teile[teil].neigung.to_radians().cos();
+        let cos = d.teile[teil].neigung_von(kante).to_radians().cos();
         Ok(Self { a, u, m, cos, s0, t0, breite: s1 - s0, tiefe: (t1 - t0) / cos })
     }
     pub fn punkt(&self, s: f64, v: f64) -> Pt {

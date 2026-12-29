@@ -77,7 +77,8 @@ Der Gesamtlauf, die Release-Prüfung und eine Fensterprobe stehen aus und laufen
 
 ## Offen
 
-- **Darstellung.** GPU-Bild, Gebäudeschnitt (`schnittbild`) und IFC verwenden für Wände noch die bisherige Schichtgeometrie. Netz und Schnitt der Wandform stehen bereit, die Anbindung liegt außerhalb des BIM-10-Dateibereichs.
+- **Darstellung in 3D.** Seit dem 29. Dezember 2026 zeigt das 3D-Bild gerade Wände bis an ihre schräge Oberkante. Gebogene und geneigte Wände erscheinen dort weiter gerade.
+- **Darstellung.** Stand der Abnahme vom Dezember: GPU-Bild, Gebäudeschnitt (`schnittbild`) und IFC verwenden für Wände noch die bisherige Schichtgeometrie. Netz und Schnitt der Wandform stehen bereit, die Anbindung liegt außerhalb des BIM-10-Dateibereichs.
 - **Bedienung.** Es gibt noch keinen Dialog und keinen Agentenbefehl, der `wandform_setzen` aufruft. Die Studie im Gespräch (`begleitung/gespraech/wandform.rs`) ändert das Modell weiterhin nicht.
 - **Anschlüsse.** Wandformen berücksichtigen keine Stöße mit Nachbarwänden, keine Schichtfolge und keinen Laibungsputz. Die Seitenflächen gelten für den einschaligen Körper.
 - **Stellplätze.** Die Prüfung vergleicht den Grundrissumriss der Wand bis zur Möbelhöhe mit dem Möbelumriss. Öffnungen werden dabei nicht ausgespart. Eine Verschiebung der Möbel bietet die Wandform nicht an.

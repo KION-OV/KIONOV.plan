@@ -23,6 +23,29 @@ Die Palette „Treppe“ (Taste G) startet ein echtes Zeichenwerkzeug im Grundri
 - **Treppe endet auf einem Teilgeschoss (BIM-11).** `Art::ziel` (`form::Ziel { teil, hoehe }`) hält Halbebene und Steighöhe. `Stair::height` liefert dann diese Höhe, 3D und Schnitt bauen bis dorthin. Gesetzt wird das Ziel über den Auftrag `ziel` oder Rechtsklick › „Endet auf“. Die Schnittstelle `teilgeschoss::treppenziel` liefert Höhe und Kontur, der Austritt muss in der Kontur liegen. Die Steigungszahl folgt der neuen Höhe bei einer Zielsteigung von 17,5 cm. Ändert sich die Halbebene oder fehlt sie, melden die Treppenbefunde das, Rechtsklick › „Ziel nachführen“ übernimmt die neue Höhe.
 - **Werkzeugstart.** `treppe_starten` beendet die anderen Werkzeuge nicht mehr selbst. Das macht seit UX-05 `Plan::tool()` über `pan_werkzeuge_beenden()`, jetzt auch für die Stütze.
 - **Schnitt durch Formtreppen.** [`schnittbild.rs`](../../src/schnittbild.rs) `form_steps` verschneidet jede Stufenfläche, auch Keilstufen, mit der Schnittlinie. Die Lage im Auftritt ergibt sich aus den Abständen zu Vorder- und Hinterkante. Läufe zeigen Laufplatte und Setzstufe wie bei der geraden Treppe. Das Podest erscheint als waagrechte Platte mit Belag. Gerade Treppen bleiben unverändert.
+- **Läufe hinter der Schnittebene.** [`treppenansicht.rs`](../../src/schnittbild/treppenansicht.rs) zeichnet Stufen, Podeste und Laufplatten hinter der Schnittlinie in hellerer Farbe und dünnerer Linie. Jede Stufe wird an jeder Stelle mit Wänden, Schachtwänden, Geschossplatten und mehrschichtigen Decken verglichen, die näher an der Schnittebene liegen. Was sie verdecken, entfällt. Über eine niedrige Wand oder durch eine Deckenöffnung bleibt der übrige Teil sichtbar. Türen und Fenster gelten wie bisher als geschlossen. Gespeichert wird nichts, Fachoperationen und Dateien ändern sich nicht.
+
+### Handrechnung zur Ansicht
+
+Frei erfundenes Prüfhaus mit 3,00 m Geschosshöhe und 0,30 m Decke. Gerade Treppe mit 18 Steigungen, Auftritt 0,24 m, Beginn bei x 3,00. Die Laufplatte liegt 0,10 m unter der Stufenlinie.
+
+| Größe | Rechnung | Sollwert |
+|---|---|---|
+| Sichtfläche einer Stufe | 0,24 · (0,16667 / 2 + 0,10) | 0,044 m² |
+| Erste Stufe, Laufplatte endet am Boden | 0,24 · (0,16667 + 0,10) / 2 | 0,032 m² |
+| Letzte Stufe unter der Decke bei 2,70 m | 0,8 · 0,24 · 0,13333 / 2 | 0,0128 m² |
+| Ganzer Lauf | 0,032 + 15 · 0,044 + 0,0128 | 0,7048 m² |
+| Stufe 5 neben einer Wand ab x 4,00, davon 4 cm frei | 0,24 · 0,0421296 | 0,0101 m² |
+| Stufe 13 neben derselben Wand bis x 6,00, davon 12 cm frei | 0,24 · (0,13333 − 0,0625) | 0,017 m² |
+| Stufe 7 über einer 1,00 m hohen Brüstung | 0,24 · (0,6 · 0,16667 + 0,4 · 0,13333) | 0,0368 m² |
+| Sichtbares Ende des Laufs unter der Decke | 3,00 + (16 + 0,8) · 0,24 | x 7,032 |
+| U-Treppe, letzte Stufe über einer 2,70 m hohen Wand im Treppenauge | 0,28 · (15 · 0,1875 − 2,70) − 0,28 / 15 · 0,0125 / 2 | 0,0314 m² |
+| U-Treppe, dieselbe Wand 3,00 m hoch | 2,8125 < 3,00 | nichts sichtbar |
+
+Korrektur vom 29. Dezember 2026 nach dem ersten gemeinsamen Testlauf. Zwei Sollwerte waren falsch gerechnet:
+
+- **Ende des Laufs.** Bisher galt x 7,08, das Ende der letzten Stufe. Die Decke bei 2,70 m verdeckt aber deren letzte 0,2 Auftritte. Die Fläche von 0,0128 m² war schon mit 0,8 Auftritten gerechnet, nur das Ende nicht.
+- **U-Treppe.** Bisher galt der zweite Lauf hinter einer 2,70 m hohen Wand als ganz verdeckt. Seine letzte Stufe reicht bis 2,8125 m und steht in der Deckenöffnung. Der Streifen über der Wand bleibt deshalb sichtbar.
 
 ### Fachoperation
 
@@ -103,9 +126,11 @@ Nachtrag 2026-12-19, Release-Profil über den Wrapper:
 - `cargo test --release --locked --offline -- treppe`: 49 bestanden, 0 fehlgeschlagen, darunter 5 neue Tests für Mindestauftritt, Verziehen, Gebäudeart, Werkzeugstart, Teilgeschoss und Podestwange.
 - `cargo test --release --locked --offline -- stair mengen schnittbild raum teilgeschoss ausgabe decke kontext palette typwahl infoleiste werkzeug`: 315 bestanden, 1 fehlgeschlagen. Der Fehlschlag `interaktion::agent::schmale_infoleiste_zeigt_dass_sie_weiterlaeuft` liegt in fremder, nicht committeter Arbeit (Wandwerkzeug) und berührt die Treppe nicht.
 
+Nachtrag 2026-12-28: Die Ansicht der Läufe hinter der Schnittebene ist umgesetzt, mit fünf Tests in [`treppenansicht/tests.rs`](../../src/schnittbild/treppenansicht/tests.rs). Der Testlauf und der Blick auf die Prüfbilder „Buero-Schnitt-Treppe“ und „Erschließung im Schnitt“ stehen aus.
+
 ## Offen
 
-- **Ansicht im Schnitt.** Läufe hinter der Schnittebene werden wie bei der geraden Treppe nicht als Ansicht gezeichnet, nur die geschnittenen Stufen. Die Wange in Ansicht fehlt bei Formtreppen.
+- **Ansicht im Schnitt.** Geländer, Handlauf und Wangenholz fehlen in der Ansicht, ebenso der Rand einer Deckenöffnung hinter der Schnittebene. Rampen, Stützen und Treppen eines Baukörperentwurfs verdecken die Läufe dort nicht.
 - **Treppe auf eine Halbebene im selben Geschoss.** Das Ziel „Teilgeschoss“ geht nur, wenn die Halbebene zum Geschoss darüber gehört (Versatz nach unten). Liegt sie im unteren Geschoss (Versatz nach oben), führt die Treppe nicht durch die Decke. Dann dürfte `Stair::hole()` die Platte darüber nicht öffnen. Das betrifft rund 50 Aufrufer in fremden Modulen und ist deshalb noch abgelehnt, mit Hinweis im Auftrag.
 - **Verzogene Stufen.** Die Stufenkanten werden linear über die Innenwange verteilt, ein gerundetes Treppenauge (Krümmling) gibt es nicht. Ausgelegt wird auf Mindestauftritt plus 3 cm. Bei sehr kurzen Läufen reicht der Platz nicht. Dann meldet die Treppe „Lauf zum Verziehen zu kurz“.
 - **Schnitthöhe im Grundriss.** Die Schnittlinie wird mit einer Geschosshöhe von 2,80 m angenähert, nicht mit der tatsächlichen Schnittebene des Geschosses.

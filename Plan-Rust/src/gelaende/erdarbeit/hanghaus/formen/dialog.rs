@@ -1,6 +1,11 @@
 use super::*;
 mod abschnitt;
+pub(super) mod anschluesse;
+pub(super) mod erdbau; // LAND-06, LAND-07
+pub(super) mod garten; // LAND-09
 pub(super) mod netzwerk;
+pub(super) mod wasser; // LAND-11
+pub(super) mod wege;
 use crate::app::{bold, INK, PAPER, RED, SUB, TEAL, WHITE};
 use eframe::egui::{self, vec2, Context, Ui};
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -19,9 +24,22 @@ pub(super) enum Tool {
     Hole,
     Zone,
     Query,
+    // LAND-05
+    Hang,
+    // LAND-08
+    Wege,
+    // LAND-09
+    Garten,
+    // LAND-11
+    Wasser,
 }
 pub(crate) struct Editor {
     pub(super) netz: netzwerk::Netz,
+    pub(super) hang: anschluesse::Leiste,
+    pub(super) wege: wege::Leiste,
+    pub(super) garten: garten::Leiste,
+    pub(super) wasser: wasser::Leiste,
+    pub(super) erdbau: erdbau::Eingabe,
     netz_tasten: Option<bool>,
     uid: String,
     epoch: u64,
@@ -144,8 +162,13 @@ impl Editor {
                 .unwrap_or(0)
         };
         let source = base.land.as_ref().unwrap().source.clone();
-        Ok(Self {
+        let mut e = Self {
             netz: netzwerk::Netz::neu(&base, &original),
+            hang: anschluesse::Leiste::neu(p),
+            wege: wege::Leiste::neu(p),
+            garten: garten::Leiste::neu(p),
+            wasser: wasser::Leiste::neu(p),
+            erdbau: Default::default(),
             netz_tasten: None,
             walls,
             before,
@@ -178,7 +201,9 @@ impl Editor {
             discard: false,
             exit: false,
             drag: None,
-        })
+        };
+        e.diagonalen_rechnen();
+        Ok(e)
     }
     pub(crate) fn pending(&self) -> bool {
         self.params != self.original || self.drawing.is_some()
@@ -199,6 +224,7 @@ impl Editor {
                 }
                 self.current = s;
                 self.linien_rechnen();
+                self.diagonalen_rechnen();
             }
             Err(e) => self.error = e,
         }
@@ -238,6 +264,7 @@ impl Editor {
     fn close(&mut self) {
         if self.drawing.take().is_some() {
             self.netz.art = None;
+            self.erdbau.ziel = None;
             self.hint.clear();
             return;
         }
@@ -276,6 +303,22 @@ impl Editor {
             }
             Tool::Edge | Tool::Contour | Tool::Hole | Tool::Zone | Tool::Query => {
                 self.netz_controls(ui);
+                return;
+            }
+            Tool::Hang => {
+                self.hang_controls(ui);
+                return;
+            }
+            Tool::Wege => {
+                self.wege_controls(ui);
+                return;
+            }
+            Tool::Garten => {
+                self.garten_controls(ui);
+                return;
+            }
+            Tool::Wasser => {
+                self.wasser_controls(ui);
                 return;
             }
             _ => {}
@@ -321,7 +364,11 @@ impl Editor {
             | Tool::Contour
             | Tool::Hole
             | Tool::Zone
-            | Tool::Query => unreachable!(),
+            | Tool::Query
+            | Tool::Hang
+            | Tool::Wege
+            | Tool::Garten
+            | Tool::Wasser => unreachable!(),
             Tool::Bore => {
                 ui.label(bold("Baugrund", 19.));
                 ui.label("Tiefen in m unter Bestand. Angaben gelten nur am Bohrpunkt.");
@@ -383,6 +430,7 @@ impl Editor {
                         date: String::new(),
                         layers: vec![(String::new(), 1.)],
                         water: None,
+                        mehr: Default::default(),
                     });
                 }
             }
@@ -393,7 +441,7 @@ impl Editor {
                     if ui.button("Abbrechen").clicked() {
                         self.placing = false;
                     }
-                } else if t.points.len() < 128 && ui.button("Neuen Punkt setzen").clicked() {
+                } else if t.points.len() < terrain::PUNKTE && ui.button("Neuen Punkt setzen").clicked() {
                     self.placing = true;
                     self.original_view = false;
                     self.excavation = false;
@@ -542,7 +590,7 @@ impl Editor {
                     }
                     number(ui, "Tiefe ab Bezug", &mut q.depth, 0.1, 10., " m");
                     number(ui, "Ausladung je m Höhe", &mut q.run, 0.1, 4., " m");
-                    ui.label(format!("Sohle   {:.2} m", q.floor(self.base.datum)));
+                    ui.label(format!("Sohle   {:.2} m", q.floor(self.current.site.datum)));
                     if ui.button("Grube entfernen").clicked() {
                         p.pit.remove(item);
                     }
@@ -584,6 +632,7 @@ impl Editor {
         if let Some(e) = auftrag {
             self.eingriff(&e);
         }
+        self.erdbau_controls(ui);
         if !self.hint.is_empty() {
             ui.colored_label(SUB, &self.hint);
         }
@@ -689,11 +738,12 @@ impl Editor {
             if old.pit.get(i) == new.pit.get(i) {
                 continue;
             }
-            let describe = |q: &Pit| q.describe(self.base.datum);
             row(
                 &format!("Baugrube {}", i + 1),
-                old.pit.get(i).map(describe),
-                new.pit.get(i).map(describe),
+                old.pit.get(i).map(|q| q.describe(self.base.datum)),
+                new.pit
+                    .get(i)
+                    .map(|q| q.describe(self.current.site.datum)),
             );
         }
         for id in 1..=16 {
@@ -717,18 +767,38 @@ impl Editor {
                 );
             }
         }
-        for i in 0..old.nodes.len().max(new.nodes.len()) {
-            if old.nodes.get(i) != new.nodes.get(i) {
+        // Hilfspunkte zählt die Zeile zur Bearbeitungsgrenze.
+        let grund = self.current.grund.points.len();
+        let eigene = |f: &Forms| {
+            let hilf = f.hilfspunkte();
+            f.nodes
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !hilf.contains(&(grund + i)))
+                .map(|(_, n)| n.clone())
+                .collect::<Vec<_>>()
+        };
+        let (alt, neu) = (eigene(old), eigene(new));
+        for i in 0..alt.len().max(neu.len()) {
+            if alt.get(i) != neu.get(i) {
                 let desc =
                     |n: &terrain::Node| format!("{} · {} · {:.3} m", n.code, point(n.p), n.z);
                 row(
                     "Planungspunkt",
-                    old.nodes.get(i).map(desc),
-                    new.nodes.get(i).map(desc),
+                    alt.get(i).map(desc),
+                    neu.get(i).map(desc),
                 );
             }
         }
-        for (name, a, b) in self.netz_aenderungen() {
+        for (name, a, b) in self
+            .netz_aenderungen()
+            .into_iter()
+            .chain(self.hang_aenderungen())
+            .chain(self.wege_aenderungen())
+            .chain(self.garten_aenderungen())
+            .chain(self.wasser_aenderungen())
+            .chain(self.erdbau_aenderungen())
+        {
             row(&name, a, b);
         }
         for i in 0..old.bores.len().max(new.bores.len()) {
@@ -792,7 +862,7 @@ impl Editor {
                 };
                 for (j, pit) in self.params.pit.iter().enumerate() {
                     if terrain::inside(b.at, &pit.ring()) {
-                        let delta = (z - depth) - pit.floor(self.base.datum);
+                        let delta = (z - depth) - pit.floor(self.current.site.datum);
                         ui.colored_label(
                             if delta >= 0. { RED } else { SUB },
                             format!(
@@ -860,6 +930,9 @@ impl Editor {
                     }
                 }
             }
+        }
+        if self.review {
+            self.offene_punkte(ui);
         }
         ui.colored_label(
             egui::Color32::from_rgb(145, 71, 7),
@@ -982,6 +1055,7 @@ impl Editor {
                         ui.set_width(ui.available_width());
                         if self.review {
                             ui.label(bold("Änderungen prüfen", 18.));
+                            self.wasser_vergleichen();
                             self.review_changes(ui);
                         } else {
                             ui.add_enabled_ui(!self.discard, |ui| self.controls(ui));
@@ -1009,6 +1083,10 @@ impl Editor {
                     |ui| {
                         ui.horizontal_wrapped(|ui| {
                             for (tool, name) in [
+                                (Tool::Hang, "Anschlüsse"),
+                                (Tool::Wege, "Wege & Zufahrt"),
+                                (Tool::Garten, "Freianlagen"),
+                                (Tool::Wasser, "Oberflächenwasser"),
                                 (Tool::Point, "Höhenpunkt"),
                                 (Tool::Edge, "Bruchkante"),
                                 (Tool::Contour, "Höhenlinie"),
@@ -1140,9 +1218,8 @@ impl Editor {
             self.schritt(vor);
         }
         if self.params != prev {
-            self.params
-                .flows
-                .retain(|id, _| self.params.pit.iter().any(|q| q.phase == *id));
+            let phasen = self.params.phasen();
+            self.params.flows.retain(|id, _| phasen.contains(id));
             self.recalc();
             c.request_repaint();
         }

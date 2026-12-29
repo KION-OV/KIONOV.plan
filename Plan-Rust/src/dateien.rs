@@ -100,12 +100,14 @@ impl Recovery {
         Ok((d, b, r.title, r.tasks))
     }
 }
+use crate::referenzgebaeude::LISTE; // BIM-20
 enum Next {
     Empty,
     Concept,
     Example,
     Campus,
     Residence,
+    Reference(usize), // BIM-20
     Hill,
     Open(PathBuf),
     Recover(PathBuf),
@@ -120,6 +122,7 @@ impl Next {
             Next::Campus => "Büropark öffnen".into(),
             Next::Residence => "Wohnhaus mit Anbau öffnen".into(),
             Next::Hill => "Wohnhaus am Hang öffnen".into(),
+            Next::Reference(ix) => format!("{} öffnen", LISTE[*ix].name),
             Next::Open(path) => format!("{} öffnen", name(path)),
             Next::Recover(_) => "Arbeitsstand wiederherstellen".into(),
             Next::Quit => "CAD NG schließen".into(),
@@ -298,6 +301,7 @@ impl Plan {
             Ok(s) => {
                 self.files.recovery = s.latest();
                 self.workspace.restore(s.root.clone());
+                self.mitrechnung.wiederherstellen(s.root.clone()); // LIVE-01
                 self.files.recent = read(&s.root.join("zuletzt.json"), 65536)
                     .ok()
                     .and_then(|v| serde_json::from_slice::<PathBuf>(&v).ok());
@@ -345,7 +349,7 @@ impl Plan {
         }
         Ok(())
     }
-    fn unsaved_tools(&self) -> bool {
+    pub(crate) fn unsaved_tools(&self) -> bool {
         self.tech.pending()
             || self.series.open
             || self.offset.is_some()
@@ -366,8 +370,16 @@ impl Plan {
             || self.flachdach.pending() // BIM-25
             || self.solar.pending() // BIM-22
             || self.dacheinbau.pending() // BIM-24
+            || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
+            || self.hausgruppe.pending() // BIM-40
             || self.erschliessung.pending() // BIM-16
+            || self.raumtypen.pending() // BIM-35
+            || self.halle.pending() // BIM-42
+            || self.balkone.pending() // BIM-32
+            || self.aussenleitungen.pending() // LAND-10
+            || self.keller.pending() // BIM-37
+            || self.schornstein.pending() // BIM-37
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()
@@ -432,6 +444,9 @@ impl Plan {
     pub(crate) fn request_hill(&mut self) {
         self.request(Next::Hill)
     }
+    pub(crate) fn request_reference(&mut self, ix: usize) {
+        self.request(Next::Reference(ix))
+    }
     pub fn request_residence(&mut self) {
         self.request(Next::Residence)
     }
@@ -490,10 +505,12 @@ impl Plan {
         let mut buffer = None;
         let mut recovered = None;
         let mut campus = None;
+        let mut serie = None;
         match &to {
             Next::Campus => campus = Some(crate::messung::campus::example()?),
             Next::Hill => campus = Some(crate::gelaende::erdarbeit::hanghaus::project()?),
             Next::Residence => campus = Some(crate::baukoerper::giebelprobe::demo()?),
+            Next::Reference(ix) => serie = Some(crate::referenzgebaeude::bauen(&LISTE[*ix])?),
             Next::Open(path) => {
                 if path
                     .extension()
@@ -551,6 +568,7 @@ impl Plan {
                 let (d, b) = campus.unwrap();
                 self.show_residence(d, b);
             }
+            Next::Reference(ix) => self.show_reference(&LISTE[ix], serie.unwrap()),
             Next::Example => {
                 self.sample_workshop();
                 // UX-05: Beispielwände folgen Grundtypen statt „Ohne Typ“.

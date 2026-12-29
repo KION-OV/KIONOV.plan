@@ -84,8 +84,8 @@ pub(super) fn zuordnen(d: &Doc, b: &Book, gesucht: &BTreeSet<String>) -> BTreeMa
         );
         for s in &h.stairs {
             merken(
-                kennung(b, "STAIR", &format!("stair/{}", s.lower)),
-                grob(s.lower, format!("Treppe ab {}", b.level_name(s.lower))),
+                kennung(b, "STAIR", &format!("stair/{}", s.kennung().schluessel())),
+                grob(s.lower, format!("{} ab {}", s.kennung().wort(), b.level_name(s.lower))),
             );
         }
     }

@@ -9,13 +9,14 @@ use crate::{
     kern::Pt,
 };
 
-pub(super) const NAMEN: [&str; 6] = [
+pub(super) const NAMEN: [&str; 7] = [
     "Dacheinbau-Satteldach-3D",
     "Dacheinbau-Flachdach-3D",
     "Dacheinbau-Bereich",
     "Dacheinbau-Formular",
     "Dacheinbau-Dachaenderung",
     "Dacheinbau-Schnitt",
+    "Dacheinbau-Dachplatte-Schnitt",
 ];
 
 fn beleg(quelle: &str) -> Beleg {
@@ -36,6 +37,7 @@ fn einbau(id: &str, name: &str, art: Art, dach: &str, (x, y): (f64, f64), [breit
         oeffnung: None,
         abstand: None,
         produkt: None,
+        verglasung: None,
     }
 }
 fn einsetzen(p: &mut Plan, liste: Vec<Einbau>) {
@@ -132,6 +134,11 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
             p.dach_setzen(Aenderung::Gaube { dach: d, gaube }).expect("Gaube");
             p.dacheinbau_oeffnen(None);
         }
+        6 => {
+            // Beide Lichtkuppeln öffnen Aufbau und Dachplatte.
+            flachdach(p);
+            dachbild::schnitt(p, Pt::new(-1.5, 3.), Pt::new(13.5, 3.));
+        }
         _ => {
             satteldach(p);
             let (_, y) = STELLEN[0];
@@ -159,7 +166,7 @@ mod tests {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
             assert_eq!(p.dacheinbau.open, (2..=4).contains(&ix), "{}", NAMEN[ix]);
-            assert_eq!(p.section.open, ix == 5, "{}", NAMEN[ix]);
+            assert_eq!(p.section.open, ix >= 5, "{}", NAMEN[ix]);
             let ungueltig = p.dacheinbau_stand().iter().filter(|s| !s.gueltig()).count();
             assert_eq!(ungueltig, usize::from(ix == 4), "{}", NAMEN[ix]);
         }

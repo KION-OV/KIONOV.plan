@@ -2,6 +2,7 @@
 use crate::{
     app::{bold, find, sem, txt, Plan, Tool, AQUA, EDGE, INK, NAVY, PAPER, SOFT, SUB, TEAL, WHITE},
     kern::{Kind, Pt},
+    referenzgebaeude::{Gebaeude, LISTE},
     symbol::icon,
 };
 use eframe::egui::*;
@@ -11,6 +12,8 @@ pub struct Entry {
     pub open: bool,
     pub snap_reason: String,
     commands: bool,
+    /// BIM-27 · Gebäude der geöffneten Auswahl „Referenzgebäude“.
+    referenzen: Option<&'static [Gebaeude]>,
     query: String,
     index: usize,
     focus: bool,
@@ -203,6 +206,14 @@ impl Plan {
             ..Default::default()
         };
     }
+    /// BIM-27 · Auswahl der Referenzgebäude, ein Unterbereich des Einstiegs.
+    pub(crate) fn open_referenzgebaeude(&mut self) {
+        self.entry = Entry {
+            open: true,
+            referenzen: Some(LISTE),
+            ..Default::default()
+        };
+    }
     pub fn open_commands(&mut self) {
         self.entry = Entry {
             open: true,
@@ -222,6 +233,10 @@ pub(crate) enum Action {
     Example,
     Campus,
     Residence,
+    /// BIM-27 · Öffnet die Auswahl der Referenzgebäude.
+    Referenzgebaeude,
+    /// BIM-20 · Nummer in `referenzgebaeude::LISTE`.
+    Reference(usize),
     Hill,
     TerrainTools,
     Recovery,
@@ -255,6 +270,8 @@ pub(crate) enum Action {
     /// EUR-03 · Regelprofile und eingefrorene Regelstände.
     Regeln,
     Costs,
+    /// KOS-01 · Südtiroler Richtpreisverzeichnis.
+    Richtpreise,
     Impact,
     /// KI-09 · Offene Lücken im Bestand nach Dringlichkeit.
     Bestandsluecken,
@@ -277,6 +294,8 @@ pub(crate) enum Action {
     Schmutzwasser, // SAN-04
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
+    Kennzahlen, // LIVE-01
+    Entscheidungen, // LIVE-04
     Tragwerk,        // STR-12
     TragwerkZeigen,  // STR-12
     Entwaesserung, // REG-01
@@ -285,8 +304,16 @@ pub(crate) enum Action {
     Flachdach, // BIM-25
     Solaranlage, // BIM-22
     Dacheinbauten, // BIM-24
+    Vorbauten, // BIM-38
     Dachsicherheit, // BIM-26
     Erschliessung, // BIM-16
+    Raumtypen, // BIM-35
+    Haeuser, // BIM-40
+    Hallenbau, // BIM-42
+    Balkone, // BIM-32
+    Aussenleitungen, // LAND-10
+    Keller, // BIM-37
+    Schornstein, // BIM-37
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -307,6 +334,8 @@ pub(crate) enum Action {
     Phases,
     /// BRA-01 · Brandabschnitte zuordnen und Grenzen prüfen.
     FireSections,
+    /// BIM-34 · Wohnungen und Nutzungseinheiten mit laufenden Flächen.
+    Units,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -431,6 +460,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Luftraum, Rücksprung oder Halbebene (Split-Level) im Grundriss"
     ),
+    // BIM-33
+    cmd!(
+        Action::Palette(crate::rahmen::Werkzeug::Achsen),
+        "Achsraster zeichnen",
+        "I",
+        "rect",
+        "Gebäudeachsen 1, 2, 3 und A, B, C, Zwischenachsen und Teilraster, Bauteile an Achsen binden"
+    ),
     cmd!(
         Action::Palette(crate::rahmen::Werkzeug::Stuetze),
         "Stütze oder Träger setzen",
@@ -553,10 +590,17 @@ const ACTIONS: &[Cmd<'static>] = &[
     ),
     cmd!(
         Action::Costs,
-        "Mengen und Kosten",
+        "Baukosten",
         "",
         "rect",
-        "Wandmaterial, Öffnungen und Rückbau mit Projektpreisen bewerten"
+        "Mengen und Kosten des ganzen Gebäudes, Preise zuordnen und Kostentreiber finden"
+    ),
+    cmd!(
+        Action::Richtpreise,
+        "Richtpreise",
+        "",
+        "rect",
+        "Südtiroler Richtpreisverzeichnis durchsuchen und für das Projekt festlegen"
     ),
     cmd!(
         Action::Bridges,
@@ -679,6 +723,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Gewähltes Bauteil im Tragwerk öffnen"
     ),
     cmd!(
+        Action::Kennzahlen,
+        "Kennzahlen ein- oder ausblenden",
+        "",
+        "dim",
+        "Baukosten, Tragwerk, Energie und Raumluft beim Zeichnen mitrechnen"
+    ),
+    cmd!(
+        Action::Entscheidungen,
+        "Entscheidungen und Varianten vergleichen",
+        "",
+        "dim",
+        "Wirkung auf Kosten, Statik, Energie und Raumluft ansehen"
+    ),
+    cmd!(
         Action::Tragwerkslauf,
         "Tragwerk · Probelauf",
         "",
@@ -750,12 +808,28 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Dachfenster, Lichtkuppel, Dachausstieg, Lüfter und Kamin im Dach mit Öffnung, Abständen und Angaben"
     ),
+    // BIM-38
+    cmd!(
+        Action::Vorbauten,
+        "Vordächer und Wintergärten",
+        "",
+        "rect",
+        "Vordach oder Wintergarten an einer Wand mit Glasdach, Sprossen, Gefälle, Entwässerung und Raum"
+    ),
     cmd!(
         Action::Dachsicherheit,
         "Dachsicherheit",
         "",
         "rect",
         "Absturzsicherung und Schneefang: Anschlagpunkte, Seilsystem, Geländer und Wartungswege"
+    ),
+    // BIM-32
+    cmd!(
+        Action::Balkone,
+        "Balkone, Loggien und Terrassen",
+        "",
+        "rect",
+        "Platte mit Gefälle, Abdichtung, Belag, Geländer, Entwässerung und Angaben für das Tragwerk"
     ),
     // BIM-16
     cmd!(
@@ -764,6 +838,54 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Rampen, Schächte und Aufzüge mit Deckenöffnungen, erreichbare Ebenen vom Keller bis zum Dach"
+    ),
+    // BIM-35
+    cmd!(
+        Action::Raumtypen,
+        "Raum- und Geschosstypen",
+        "",
+        "rect",
+        "Hotelzimmer, Bad, Wohnung oder Regelgeschoss als Typ mehrfach einsetzen, auch gespiegelt und gedreht"
+    ),
+    // BIM-40
+    cmd!(
+        Action::Haeuser,
+        "Häuser und Gebäudefugen",
+        "",
+        "rect",
+        "Mehrere Häuser im Projekt: Reihenhaus, Doppelhaus, Lage, Drehung, Höhe und Haustrennwände"
+    ),
+    // BIM-42
+    cmd!(
+        Action::Hallenbau,
+        "Hallen und Tiefgaragen",
+        "",
+        "rect",
+        "Hallenrahmen, Sandwichpaneele, Trapezblech, Fertigteile, Stückliste, Stellplätze, Fahrgassen und lichte Höhe"
+    ),
+    // LAND-10
+    cmd!(
+        Action::Aussenleitungen,
+        "Leitungen & Hausanschlüsse",
+        "",
+        "rect",
+        "Bestandsleitungen, Hausanschlüsse, Schächte und Ortung mit Überdeckung, Baugrube und Stützmauer"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Keller,
+        "Kellerabdichtung",
+        "",
+        "rect",
+        "Bauwerksabdichtung, Drainage, Lichtschächte und Durchdringungen am Keller"
+    ),
+    // BIM-37
+    cmd!(
+        Action::Schornstein,
+        "Schornstein und Feuerstätte",
+        "",
+        "rect",
+        "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
     ),
     cmd!(
         Action::DrawProfiles,
@@ -890,6 +1012,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Räume zuordnen, Grenzflächen, Lücken und Belege prüfen"
+    ),
+    cmd!(
+        Action::Units,
+        "Nutzungseinheiten und Flächen",
+        "",
+        "rect",
+        "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
     ),
     cmd!(
         Action::References,
@@ -1109,6 +1238,48 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Keller, Bestand, Anbau, Haustechnik und Satteldach"
     ),
     cmd!(
+        Action::Referenzgebaeude,
+        "Referenzgebäude",
+        "",
+        "cube",
+        "Erfundene Beispiele mit Prüfblatt auswählen"
+    ),
+    cmd!(
+        Action::Reference(0),
+        "Referenzwohnhaus",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Neubau, Bestand, Rückbau und Umbau ab dem leeren Blatt"
+    ),
+    cmd!(
+        Action::Reference(1),
+        "Referenzumbau",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Umnutzung, Rückbau, Anbau und Dachausbau in vier Bauzuständen"
+    ),
+    cmd!(
+        Action::Reference(2),
+        "Referenzhotel",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Hotel mit Restaurant, 42 Zimmern, zwei Treppenhäusern und Aufzug"
+    ),
+    cmd!(
+        Action::Reference(3),
+        "Referenzbüro",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Bürogebäude mit Kern, zwei Treppenhäusern und Technik auf dem Dach"
+    ),
+    cmd!(
+        Action::Reference(4),
+        "Referenzmehrfamilienhaus",
+        "",
+        "cube",
+        "Beispiel mit Prüfblatt · Neun Wohnungen, Keller, Aufzug, Balkone und Satteldach"
+    ),
+    cmd!(
         Action::Campus,
         "Büropark",
         "",
@@ -1256,6 +1427,7 @@ impl Plan {
             Action::Office => self.open_office(),
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
+            Action::Richtpreise => self.open_richtpreise(), // KOS-01
             Action::Impact => self.open_impact(),
             Action::Bestandsluecken => self.bestandsluecken_oeffnen(None),
             Action::Checks => self.open_checks(None),
@@ -1284,6 +1456,8 @@ impl Plan {
                 self.tragwerk_oeffnen(); // STR-12
             }
             Action::TragwerkZeigen => self.tragwerk_zeigen(), // STR-12
+            Action::Kennzahlen => self.kennzahlen_umschalten(), // LIVE-01
+            Action::Entscheidungen => self.entscheidungen_oeffnen(), // LIVE-04
             Action::Tragwerkslauf => {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);
@@ -1306,8 +1480,16 @@ impl Plan {
             Action::Flachdach => self.flachdach_oeffnen(None), // BIM-25
             Action::Solaranlage => self.solar_oeffnen(None), // BIM-22
             Action::Dacheinbauten => self.dacheinbau_oeffnen(None), // BIM-24
+            Action::Vorbauten => self.vorbau_oeffnen(None), // BIM-38
             Action::Dachsicherheit => self.dachsicherheit_oeffnen(None), // BIM-26
+            Action::Haeuser => self.hausgruppe_oeffnen(), // BIM-40
             Action::Erschliessung => self.erschliessung_oeffnen(crate::erschliessung::Einstieg::Uebersicht), // BIM-16
+            Action::Raumtypen => self.raumtypen_oeffnen(None), // BIM-35
+            Action::Hallenbau => self.halle_oeffnen(crate::halle::Einstieg::Uebersicht), // BIM-42
+            Action::Balkone => self.balkone_oeffnen(crate::balkon::Einstieg::Uebersicht), // BIM-32
+            Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
+            Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
+            Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
@@ -1331,6 +1513,7 @@ impl Plan {
             Action::WallMaterials => self.open_materials(),
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
+            Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
@@ -1344,6 +1527,8 @@ impl Plan {
             Action::Hill => self.request_hill(),
             Action::TerrainTools => self.open_terrain_tools(),
             Action::Residence => self.request_residence(),
+            Action::Referenzgebaeude => self.open_referenzgebaeude(),
+            Action::Reference(ix) => self.request_reference(ix),
             Action::Recovery => {
                 self.request_recovery();
             }
@@ -1439,7 +1624,7 @@ impl Plan {
     }
 }
 
-fn header(ui: &mut Ui, logo: TextureId) -> bool {
+fn header(ui: &mut Ui, logo: TextureId, titel: &str) -> bool {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 106.), Sense::hover());
     let p = ui.painter();
     p.rect_filled(
@@ -1469,7 +1654,7 @@ fn header(ui: &mut Ui, logo: TextureId) -> bool {
     p.text(
         r.min + vec2(22., 54.),
         Align2::LEFT_TOP,
-        "Projekt starten",
+        titel,
         sem(25.),
         WHITE,
     );
@@ -1622,6 +1807,31 @@ fn choice(ui: &mut Ui, cmd: &Cmd, sub: &str, active: bool, large: bool, enabled:
     } else {
         res
     }
+}
+
+/// BIM-27 · Liste der Referenzgebäude. Sie steht einspaltig, damit Name und
+/// Hinweis auch in niedrigen Fenstern ungekürzt bleiben. Ergebnis: Nummer des
+/// gewählten Gebäudes und ob es zurück zur Startseite geht.
+fn referenzliste(ui: &mut Ui, liste: &[Gebaeude]) -> (Option<usize>, bool) {
+    let mut wahl = None;
+    ui.label(txt("Erfundene Beispiele, jedes mit eigenem Prüfblatt"));
+    for (ix, g) in liste.iter().enumerate() {
+        let cmd = Cmd {
+            action: Action::Reference(ix),
+            title: g.name,
+            key: "",
+            icon: "cube",
+            hint: g.hinweis,
+        };
+        if choice(ui, &cmd, g.hinweis, false, true, true).clicked() {
+            wahl = Some(ix);
+        }
+    }
+    ui.add_space(3.);
+    let zurueck = crate::bedienung::key(ui, 170., 35., "", "Zurück zum Start", true, false)
+        .on_hover_text("Esc")
+        .clicked();
+    (wahl, zurueck)
 }
 
 struct Located {
@@ -1793,8 +2003,12 @@ impl Plan {
         // In niedrigen Fenstern stehen die Projekte zweispaltig. Alle Einstiege
         // bleiben so ohne Scrollen sichtbar.
         let raum = crate::bereich::feld(c).size();
-        let flach = !state.commands && raum.y < 700.;
-        let w = if flach {
+        let flach = !state.commands && raum.y < 900.;
+        let auswahl = state.referenzen.filter(|_| !state.commands); // BIM-27
+        let mut zurueck = false;
+        let w = if auswahl.is_some() {
+            (raum.x - 44.).clamp(360., 720.)
+        } else if flach {
             (raum.x - 44.).clamp(360., 860.)
         } else {
             (c.screen_rect().width() - 60.).clamp(360., 568.)
@@ -1811,8 +2025,18 @@ impl Plan {
                         (go, close) =
                             command_list(self, ui, &mut state, recent.is_some(), recovery);
                     });
+                } else if let Some(liste) = auswahl {
+                    close = header(ui, self.logo.id(), "Referenzgebäude");
+                    Frame::new()
+                        .inner_margin(Margin::symmetric(19, 12))
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = if c.screen_rect().height()<670. { 4. } else { 7. };
+                            let (wahl, start) = referenzliste(ui, liste);
+                            go = wahl.map(Action::Reference);
+                            zurueck = start;
+                        });
                 } else {
-                    close = header(ui, self.logo.id());
+                    close = header(ui, self.logo.id(), "Projekt starten");
                     Frame::new()
                         .inner_margin(Margin::symmetric(19, 12))
                         .show(ui, |ui| {
@@ -1854,6 +2078,7 @@ impl Plan {
                                     "8 Geschosse · 54.144 Objekte · synthetisches Beispiel",
                                     true,
                                 ),
+                                (Action::Referenzgebaeude, "Erfundene Beispiele mit Prüfblatt", true), // BIM-27
                             ];
                             let mut eintrag = |ui: &mut Ui, (act, hint, enabled): (Action, &str, bool)| {
                                 let cmd = ACTIONS.iter().find(|r| r.action == act).unwrap();
@@ -1927,7 +2152,14 @@ impl Plan {
                 .show(c, inhalt)
                 .should_close()
         } else {
-            crate::bereich::show(c, Id::new(("einstieg", false)), |ui| {
+            // Die Auswahl der Referenzgebäude ist ein eigener Unterbereich. Ein
+            // Zielwechsel in der Navigation verlässt sie über die Startseite.
+            let id = if auswahl.is_some() {
+                Id::new(("einstieg", "referenzgebaeude"))
+            } else {
+                Id::new(("einstieg", false))
+            };
+            crate::bereich::show(c, id, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.add_space(((raum.y - 28. - if flach { 420. } else { 640. }) * 0.4).max(0.));
                     ui.allocate_ui_with_layout(vec2(w, 0.), Layout::top_down(Align::Min), |ui| {
@@ -1937,7 +2169,10 @@ impl Plan {
             })
             .should_close()
         };
-        if close || ende || go.is_some() {
+        if auswahl.is_some() && (ende || zurueck) && !close && go.is_none() {
+            state.referenzen = None;
+            c.request_repaint();
+        } else if close || ende || go.is_some() {
             state.open = false;
         }
         self.entry = state;
@@ -2291,6 +2526,96 @@ mod tests {
         }
     }
     #[test]
+    fn jedes_referenzgebaeude_steht_in_der_befehlsliste() {
+        for (ix, g) in LISTE.iter().enumerate() {
+            let cmd = ACTIONS.iter().find(|c| c.action == Action::Reference(ix)).expect(g.name);
+            assert_eq!(cmd.title, g.name);
+        }
+    }
+    const fn beispiel(name: &'static str, hinweis: &'static str) -> Gebaeude {
+        Gebaeude { name, hinweis, neubau: &[], umbau: &[], start: 0 }
+    }
+    /// Die volle Serie mit den vorgesehenen Texten. Noch nicht jedes Gebäude
+    /// steht schon in `LISTE`, der Platz ist trotzdem geprüft.
+    static SERIE: [Gebaeude; 5] = [
+        beispiel("Referenzwohnhaus", "Neubau und Umbau · mit Strg+Z bis zum leeren Blatt"),
+        beispiel("Referenzumbau", "Umnutzung, Anbau und Dachausbau · mit Strg+Z bis zum leeren Blatt"),
+        beispiel("Referenzhotel", "Restaurant, 42 Zimmer und Flachdach · mit Strg+Z bis zum leeren Blatt"),
+        beispiel("Referenzbüro", "Bürogebäude mit Kern und vier Geschossen · mit Strg+Z bis zum leeren Blatt"),
+        beispiel("Referenzmehrfamilienhaus", "Neun Wohnungen, Aufzug, Satteldach · mit Strg+Z bis zum leeren Blatt"),
+    ];
+    const FENSTER: [Vec2; 3] = [Vec2::new(1024., 620.), Vec2::new(1280., 720.), Vec2::new(1440., 900.)];
+    #[test]
+    fn auswahl_der_referenzgebaeude_fasst_fuenf_eintraege() {
+        for size in FENSTER {
+            let mut d = Desk::new(size);
+            d.plan.open_entry();
+            let at = d.label("Referenzgebäude");
+            d.click(at);
+            // `label` verlangt, dass der ganze Text ungekürzt sichtbar ist.
+            for g in LISTE {
+                d.label(g.name);
+                d.label(g.hinweis);
+            }
+            d.plan.entry.referenzen = Some(&SERIE);
+            let mut zuletzt = 0.;
+            for g in &SERIE {
+                let y = d.label(g.name).y;
+                assert!(y > zuletzt, "{size:?} · {}", g.name);
+                zuletzt = d.label(g.hinweis).y;
+                assert!(zuletzt > y, "{size:?} · {}", g.hinweis);
+            }
+            assert!(d.label("Zurück zum Start").y > zuletzt, "{size:?}");
+        }
+    }
+    #[test]
+    fn auswahl_der_referenzgebaeude_fuehrt_zurueck_und_oeffnet() {
+        for size in FENSTER {
+            let mut d = Desk::new(size);
+            d.plan.open_entry();
+            // Knopf und Esc führen beide zur Startseite, ein zweites Esc schließt.
+            for esc in [false, true] {
+                let at = d.label("Referenzgebäude");
+                d.click(at);
+                let knopf = d.label("Zurück zum Start");
+                assert!(d.plan.entry.referenzen.is_some());
+                if esc {
+                    d.key(Key::Escape, false);
+                } else {
+                    d.click(knopf);
+                }
+                assert!(d.plan.entry.open && d.plan.entry.referenzen.is_none(), "{size:?}");
+                d.label("Leeres Blatt");
+            }
+            d.key(Key::Escape, false);
+            assert!(!d.plan.entry.open && d.plan.doc.items.is_empty());
+        }
+        // Über die Befehlssuche und mit einem Klick bis ins Gebäude.
+        let mut d = Desk::new(SIZES[0]);
+        d.key(Key::K, true);
+        d.text("Referenzgebäude");
+        d.label("Referenzgebäude");
+        d.key(Key::Enter, false);
+        let haus = d.label("Referenzwohnhaus");
+        assert!(d.plan.entry.referenzen.is_some());
+        d.click(haus);
+        assert_eq!(d.plan.title, LISTE[0].name);
+        assert!(!d.plan.entry.open && !d.plan.back.is_empty());
+    }
+    #[test]
+    fn navigation_verlaesst_die_auswahl_der_referenzgebaeude() {
+        let mut d = Desk::new(SIZES[1]);
+        d.plan.replace(crate::beispiel::haus(), "Haus am Hof");
+        d.plan.run_entry_action(Action::Referenzgebaeude);
+        d.label("Zurück zum Start");
+        let c = d.c.clone();
+        d.plan.gehe_zu(&c, Action::Plan);
+        for _ in 0..12 {
+            d.draw(vec![]);
+        }
+        assert!(!d.plan.entry.open);
+    }
+    #[test]
     fn project_choices_and_command_palette_fit_both_window_sizes() {
         for size in SIZES {
             let mut d = Desk::new(size);
@@ -2304,6 +2629,7 @@ mod tests {
                 "Haus am Hof",
                 "Wohnhaus mit Anbau",
                 "Wohnhaus am Hang",
+                "Referenzgebäude",
                 "Büropark",
                 "Datei öffnen …",
                 "Befehl suchen    Strg+K",

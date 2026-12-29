@@ -90,7 +90,7 @@ fn auszug(p: &Plan) -> R<Value> {
     }
     let flaechen = |d: &Dach| -> Vec<Traufe> {
         let f = d.flaechen().unwrap_or_default();
-        let teile = Dach::teilflaechen(&f).into_iter();
+        let teile = d.wasserflaechen(&f).into_iter();
         teile
             .map(|((teil, kante), _)| Traufe { teil, kante })
             .collect()

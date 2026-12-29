@@ -7,7 +7,7 @@ use crate::{
     app::{Plan, Tool},
     kern::{Item, Kind},
 };
-use eframe::egui::{vec2, Context, Event, Id, Key, Modifiers, PointerButton, Pos2, RawInput, Rect};
+use eframe::egui::{pos2, vec2, Context, Event, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, Rect};
 
 struct Ui {
     ctx: Context,
@@ -70,14 +70,31 @@ impl Ui {
             .unwrap_or_else(|| panic!("Menüpunkt fehlt: {label}"));
         self.maus(r.center(), PointerButton::Primary);
     }
-    /// Klickt ein Bedienelement aus Infoleiste oder Eigenschaften.
+    fn lage(&self, name: &str) -> Rect {
+        self.ctx
+            .data(|d| d.get_temp(Id::new(("Öffnung", name.to_owned()))))
+            .unwrap_or_else(|| panic!("Bedienelement fehlt: {name}"))
+    }
+    /// Klickt ein Bedienelement aus Infoleiste oder Eigenschaften. Liegt es
+    /// unter den Leisten am unteren Rand (LIVE-01, LIVE-04), blättert das
+    /// Mausrad die Eigenschaften vorher weiter.
     fn element(&mut self, name: &str) {
         self.frame(vec![], Modifiers::NONE);
-        let r: Rect = self
-            .ctx
-            .data(|d| d.get_temp(Id::new(("Öffnung", name.to_owned()))))
-            .unwrap_or_else(|| panic!("Bedienelement fehlt: {name}"));
+        let mut r = self.lage(name);
+        // Die Zeichenfläche endet auf derselben Höhe wie die Eigenschaften.
+        let unten = self.plan.area.bottom() - 16.;
+        if r.bottom() > unten {
+            let pos = pos2(r.center().x, self.plan.area.center().y);
+            let delta = vec2(0., unten - r.bottom() - 40.);
+            let rad = Event::MouseWheel { unit: MouseWheelUnit::Point, delta, modifiers: Modifiers::NONE };
+            self.frame(vec![Event::PointerMoved(pos), rad], Modifiers::NONE);
+            for _ in 0..30 {
+                self.frame(vec![], Modifiers::NONE);
+            }
+            r = self.lage(name);
+        }
         assert!(self.ctx.screen_rect().contains(r.center()), "{name} liegt außerhalb des Fensters: {r:?}");
+        assert!(r.bottom() <= unten, "{name} bleibt nach dem Blättern verdeckt: {r:?}, sichtbar bis {unten}");
         self.maus(r.center(), PointerButton::Primary);
     }
     fn taste(&mut self, key: Key, modifiers: Modifiers) {
@@ -314,4 +331,34 @@ fn gruppenkopie_mit_strg_d_uebernimmt_die_ausstattung() {
     assert_eq!(ui.plan.doc.items.iter().filter(|i| i.kind == Kind::Window).count(), 1);
     assert!(ui.plan.book.oeffnungen.zu(kopie.id).is_none());
     assert_eq!(ui.plan.book.oeffnungen.zu(f.id), Some(&a));
+}
+
+/// BIM-27: Reihe aus den Eigenschaften, ein Schritt für alle Öffnungen.
+#[test]
+fn reihe_aus_den_eigenschaften_ist_ein_schritt() {
+    let mut ui = Ui::raum();
+    let a = super::Auftrag::Setzen {
+        wand: 1,
+        mitte: 1.,
+        bauart: "fenster_dk".into(),
+        breite: Some(0.8),
+        hoehe: None,
+        bruestung: None,
+        band: None,
+        richtung: None,
+        verschattung: None,
+    };
+    assert!(ui.plan.oeffnung_auftrag(a));
+    ui.taste(Key::V, Modifiers::NONE);
+    ui.klick(1., 0.);
+    let schritte = ui.plan.back.len();
+    // Vorschlag: doppelte Breite als Achsabstand, 1,60 m, zwei passen noch.
+    ui.element("Reihe …");
+    ui.element("Zum Wandende");
+    let fenster = |p: &Plan| p.doc.items.iter().filter(|i| i.kind == Kind::Window).count();
+    assert_eq!(fenster(&ui.plan), 3);
+    assert_eq!(ui.plan.back.len(), schritte + 1);
+    assert!((ui.letzte(Kind::Window).a.x.min(ui.letzte(Kind::Window).b.x) - 3.8).abs() < 1e-6);
+    ui.taste(Key::Z, STRG);
+    assert_eq!(fenster(&ui.plan), 1);
 }

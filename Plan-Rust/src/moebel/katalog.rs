@@ -48,6 +48,10 @@ impl Piece {
         use Family::*;
         if let Some(s)=&self.shop{return s.parts(self.size,part)}
         if self.asset.is_some(){return self.envelopes(part)}
+        let spiegel=self.gespiegelt;
+        let mut part=|[x,y,u,v]:[f64;4],low:f64,high:f64,color:[u8;3]| {
+            part(if spiegel {[1.-u,y,1.-x,v]} else {[x,y,u,v]},low,high,color)
+        };
         let base = self.finish.data().1;
         let light = base.map(|v| v.saturating_add(19));
         let dark = base.map(|v| v.saturating_sub(24));

@@ -91,10 +91,10 @@ fn visible_stairs(
         })
     })
 }
-fn stair_hit(book: &crate::detail::Book, pos: Pt) -> Option<usize> {
+fn stair_hit(book: &crate::detail::Book, pos: Pt) -> Option<crate::treppe::Kennung> {
     visible_stairs(book).find_map(|(s, upper)| {
         let (lo, hi) = if upper { s.hole() } else { s.bounds() };
-        (pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y).then_some(s.lower)
+        (pos.x >= lo.x && pos.x <= hi.x && pos.y >= lo.y && pos.y <= hi.y).then_some(s.kennung())
     })
 }
 fn paper(p: &Painter, r: Rect, o: Pos2, s: f32, grid: f64) {
@@ -366,6 +366,7 @@ impl Plan {
                 WHITE,
             );
         }
+        self.achsen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // BIM-33
         let mut reserved_lod = 0.;
         if big && area.width() >= 210. && area.height() >= 134. {
             if let Some(backend) = renderer.backend(ui.ctx()) {
@@ -435,6 +436,7 @@ impl Plan {
             };
             self.model_scope(ui, area, reserved + reserved_lod);
             renderer.section_tools(ui, self, area);
+            self.umfeld_legende(ui, area, renderer.umfeld()); // LAND-13
         }
         let allowed =
             big && self.proposal.is_none() && self.tool == Tool::Select && !self.group_active();
@@ -711,6 +713,10 @@ impl Plan {
                     self.grid,
                     Some(i.id),
                 );
+                // BIM-33: verschobene Bauteile fangen auch an Achsen.
+                if !self.achsen.verborgen {
+                    (q, *label) = crate::achsen::werkzeug::fang(&self.book.achsen, near + delta, (q, *label), 8. / self.scale as f64);
+                }
                 delta = q - near
             }
             if lock {
@@ -792,6 +798,9 @@ impl Plan {
                     plate.extend_from_slice(&v.ring);
                 }
             }
+            plate.extend(self.achsen_umfang()); // BIM-33
+            // BIM-42: Eine Halle steht auch ohne Wände im Ausschnitt.
+            plate.extend(crate::halle::rechtecke(&self.book, self.book.index()).into_iter().flat_map(|(a, b)| [a, b]));
             let (center, w, h) = bounds(&extent, &plate);
             self.center = center;
             self.scale = ((r.width() - 110.) / w)
@@ -813,7 +822,7 @@ impl Plan {
                 self.center = self.center + point(v / old - v / self.scale)
             }
             if resp.dragged_by(PointerButton::Middle)
-                || (self.tool == Tool::Pan && !self.treppe_aktiv() && resp.dragged_by(PointerButton::Primary))
+                || (self.tool == Tool::Pan && !self.treppe_aktiv() && !self.achsen_haelt(ui) && resp.dragged_by(PointerButton::Primary))
             {
                 self.center = self.center - point(resp.drag_delta() / self.scale)
             }
@@ -840,6 +849,9 @@ impl Plan {
         } else {
             (raw, "Frei")
         };
+        if self.snap && !alt && inside {
+            (q, label) = self.achsen_fang(raw, (q, label), tol); // BIM-33
+        }
         if let Some(a) = self.anchor {
             if shift
                 || (!alt
@@ -858,6 +870,9 @@ impl Plan {
         }
         let placing=self.section.panes.placing();
         let can = self.proposal.is_none() && !placing;
+        // BIM-34: Räume einer Nutzungseinheit durch Klick wählen.
+        let raumwahl = can && self.einheiten_eingabe(ui, &resp, raw);
+        let can = can && !raumwahl;
         // CAD-14: Ein Zug, der auf einem Text beginnt, verschiebt den Text.
         let grouped = can
             && self.tool == Tool::Select
@@ -872,6 +887,8 @@ impl Plan {
         let text = text || (can && !grouped && !decke && self.bewegung_eingabe(ui, &resp, raw, o));
         // CAD-13: Stützen und Träger setzen und wählen.
         let stuetze = can && !grouped && !decke && !text && self.stuetze_eingabe(ui, &resp, raw, q, hit);
+        // BIM-33: Achsen ziehen, einfügen und Raster setzen.
+        let stuetze = stuetze || (can && !grouped && !decke && !text && self.achsen_eingabe(ui, &resp, raw, q, o));
         // BIM-16: Treppenwerkzeug mit Formen und Feldeingabe.
         let treppe = can && !grouped && !decke && !text && !stuetze && self.treppe_eingabe(ui, &resp, q);
         // BIM-13: Dachwerkzeug.
@@ -884,10 +901,12 @@ impl Plan {
             if self.tool == Tool::Select && self.drag.is_none() {
                 let ziel = if let Some(id) = hit {
                     Ziel::Bauteil(id)
-                } else if let Some(ix) = stair_hit(&self.book, raw) {
-                    Ziel::Treppe(ix)
+                } else if let Some(k) = stair_hit(&self.book, raw) {
+                    Ziel::Treppe(k)
                 } else if let Some(t) = self.tragwerk_bei(raw) {
                     Ziel::Tragwerk(t)
+                } else if let Some(ix) = self.vorbau_bei(raw) {
+                    Ziel::Vorbau(ix) // BIM-38
                 } else if let Some(ix) = self.dacheinbau_bei(raw, 8. / self.scale as f64) {
                     Ziel::Dacheinbau(ix) // BIM-24
                 } else if let Some(ix) = self.dach_bei(raw, 8. / self.scale as f64) {
@@ -925,7 +944,7 @@ impl Plan {
                 }
             }
         }
-        if resp.clicked() && !grouped && !placing && !text {
+        if resp.clicked() && !grouped && !placing && !text && !raumwahl {
             let zahl = self
                 .masszahl_bei(pos)
                 .filter(|_| self.tool == Tool::Select && can && !shift);
@@ -1004,6 +1023,7 @@ impl Plan {
             .map(|v| &v.doc)
             .or_else(|| self.drag.as_ref().and_then(|d| d.trial.as_ref().ok()))
             .unwrap_or(self.current());
+        self.halle_zeichnen(&p, o, scale); // BIM-42, unter Wänden und Stützen
         let zahlen = planbild::draw_layers(
             &p,
             doc,
@@ -1038,12 +1058,14 @@ impl Plan {
                 }
             }
         }
+        self.hausgruppe_zeichnen(&p, o, scale); // BIM-40
         self.decken_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.ausbau_zeichnen(&p, o, scale); // BIM-17
         self.fassaden_zeichnen(&p, o, scale); // BIM-15
         self.dach_zeichnen(&p, r, o, scale, inside.then_some(q));
         self.solar_zeichnen(&p, o, scale); // BIM-22
         self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
+        self.vorbau_zeichnen(&p, o, scale); // BIM-38
         self.dachsicherheit_zeichnen(&p, o, scale); // BIM-26
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
@@ -1051,6 +1073,12 @@ impl Plan {
         self.oeffnungen_zeichnen(&p, o, scale, inside.then_some(q));
         self.teilgeschoss_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-11
         self.erschliessung_zeichnen(&p, o, scale); // BIM-16
+        self.achsen_zeichnen(&p, r, o, scale, inside.then_some(q)); // BIM-33
+        self.raumtypen_zeichnen(&p, o, scale); // BIM-35
+        self.balkone_zeichnen(&p, o, scale); // BIM-32
+        self.aussenleitungen_zeichnen(&p, o, scale); // LAND-10
+        crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
+        crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
         self.texte_zeichnen(&p, o, scale);
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1059,6 +1087,7 @@ impl Plan {
         self.tragwerkslauf_zeichnen(&p, o, scale); // STR-10
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
+        self.einheiten_zeichnen(&p, o, scale); // BIM-34
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
@@ -1098,10 +1127,25 @@ impl Plan {
                     for (a, b) in crate::erschliessung::rechtecke(&self.book, self.book.index()) {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
+                    // BIM-42: Stellplatzreihen.
+                    for (a, b) in crate::halle::belegt(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
+                    // BIM-32: Balkone behalten ihren Platz.
+                    for (a, b) in crate::balkon::rechtecke(&self.book, self.book.index()) {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
+                    // BIM-37: Lichtschächte, Schornstein und Feuerstätten behalten ihren Platz.
+                    let mut fest = crate::werkbereich::rechtecke::<crate::keller::Bereich>(self);
+                    fest.extend(crate::werkbereich::rechtecke::<crate::schornstein::Bereich>(self));
+                    for (a, b) in fest {
+                        layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
+                    }
                     // BIM-22: Dachabläufe und Modulfelder behalten ihre Schilder.
                     let mut belegt = self.dach_schilder(&p, o, scale);
                     belegt.extend(self.solar_schilder(&p, o, scale));
                     belegt.extend(self.dacheinbau_schilder(&p, o, scale)); // BIM-24
+                    belegt.extend(self.vorbau_schilder(&p, o, scale)); // BIM-38
                     belegt.extend(self.dachsicherheit_schilder(&p, o, scale)); // BIM-26
                     crate::raumstempel::labels(&p, rooms, &layout, &self.book, o, scale, &belegt);
                 }
@@ -1110,10 +1154,10 @@ impl Plan {
         for (s, upper) in visible_stairs(&self.book) {
             crate::treppen_ui::draw_stair(&p, o, scale, s, upper, self.section.panes.picked_stair() == Some(s));
         }
-        if idle && !placing {
+        if idle && !placing && !raumwahl {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
-                if let Some(lower) = stair {
-                    self.pick_model_stair(lower);
+                if let Some(k) = stair {
+                    self.pick_model_stair(k);
                     return;
                 }
             }
@@ -1122,8 +1166,8 @@ impl Plan {
                 && !grouped
                 && !ui.input(|i| i.modifiers.shift)
             {
-                if let Some(lower) = stair {
-                    self.pick_model_stair(lower);
+                if let Some(k) = stair {
+                    self.pick_model_stair(k);
                     return;
                 }
                 if let Some(id) = hit.filter(|&id| crate::detail::Basis::read(doc, id).is_some()) {
@@ -1180,7 +1224,7 @@ impl Plan {
         if inside {
             let icon = if self.group.drawing() {
                 CursorIcon::Crosshair
-            } else if self.tool == Tool::Pan && !self.decke_aktiv() && !self.ausbau_bereich_aktiv() && !self.stuetze_aktiv() && !self.treppe_aktiv() && !self.dach_aktiv() && !self.text_aktiv() && !self.teilgeschoss_aktiv() {
+            } else if self.tool == Tool::Pan && !self.decke_aktiv() && !self.ausbau_bereich_aktiv() && !self.stuetze_aktiv() && !self.achsen_aktiv() && !self.treppe_aktiv() && !self.dach_aktiv() && !self.text_aktiv() && !self.teilgeschoss_aktiv() {
                 CursorIcon::Grab
             } else if self.tool != Tool::Select {
                 CursorIcon::Crosshair
@@ -1396,6 +1440,7 @@ mod tests {
         h.add(&doc, false).unwrap();
         h.add(&doc, false).unwrap();
         let s = crate::treppe::Stair::sample();
+        let kennung = s.kennung();
         let first = (s.at(0) + s.at(1)) * 0.5;
         let (a, b) = s.hole();
         let opening = (a + b) * 0.5;
@@ -1404,11 +1449,11 @@ mod tests {
             house: Some(h),
             ..Default::default()
         };
-        assert_eq!(stair_hit(&book, first), Some(0));
+        assert_eq!(stair_hit(&book, first), Some(kennung));
         book.house.as_mut().unwrap().switch(&mut doc, 1);
         assert!(doc.items.is_empty());
         assert_eq!(stair_hit(&book, first), None);
-        assert_eq!(stair_hit(&book, opening), Some(0));
+        assert_eq!(stair_hit(&book, opening), Some(kennung));
         let plate = &book.house.as_ref().unwrap().levels[1].plate.outline;
         assert_eq!(bounds(&doc, plate), (Pt::new(6., 4.), 12., 8.));
         book.house.as_mut().unwrap().switch(&mut doc, 2);

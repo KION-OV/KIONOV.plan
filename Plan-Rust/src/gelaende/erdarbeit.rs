@@ -17,6 +17,7 @@ mod bilanz;
 mod datei;
 mod karte;
 mod keller;
+pub(crate) mod profil; // BIM-37
 pub(crate) mod hanghaus;
 pub(crate) mod probe;
 #[cfg(test)]
@@ -109,6 +110,13 @@ pub(super) struct Work {
     design_3d: bool,
     totals: Totals,
 }
+impl Work {
+    /// KOS-02 · Abtrag und Auftrag in m³. Der dritte Wert ist wahr, wenn
+    /// Gelände und Planung sich nur teilweise überdecken.
+    pub(super) fn massen(&self) -> (f64, f64, bool) {
+        (self.totals.cut, self.totals.fill, bilanz::partial(self.totals))
+    }
+}
 fn code(t: &Terrain) -> String {
     format!("{:x}", Sha256::digest(t.csv().as_bytes()))
 }
@@ -132,7 +140,7 @@ fn fault(e: Fault) -> String {
         }
     }
 }
-fn surface(t: &Terrain) -> R<Surface> {
+pub(super) fn surface(t: &Terrain) -> R<Surface> {
     let rows = t
         .triangulate()?
         .into_iter()

@@ -34,7 +34,7 @@ Die Daten stehen im neuen Projektteil `tragangaben`, das Modul liegt in [`src/tr
 | [ansicht.rs](../../src/tragangaben/ansicht.rs) | Abschnitt „Tragfunktion“ in den Eigenschaften |
 | [liste.rs](../../src/tragangaben/liste.rs) | Liste vor der Übergabe |
 
-Wände, Geschossplatten und Dachplatte verwenden dieselbe dauerhafte Kennung wie die Projektdatei. Mehrschichtige Decken heißen `decke/<Nr>`, Stützen `stuetze/<Nr>`, Träger `traeger/<Nr>`, Dächer `dach/<Kennung>`, freie Körper `koerper/<Kennung>`.
+Wände, Geschossplatten und Dachplatte verwenden dieselbe dauerhafte Kennung wie die Projektdatei. Mehrschichtige Decken heißen `decke/<Nr>`, Stützen `stuetze/<Nr>`, Träger `traeger/<Nr>`, Dächer `dach/<Kennung>`, freie Körper `koerper/<Kennung>`. Mit einer Sparrenlage kommen Sparren, Grat- und Kehlsparren und Wechsel unter `dach/<Kennung>/…` dazu, siehe [Sparrenlage](../BIM-36/Sparrenlage.md).
 
 ## Bedienung
 

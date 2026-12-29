@@ -191,6 +191,7 @@ impl Zustand {
         let proj = |p: Pt, d: Pt| ((p.x - start.x) * d.x + (p.y - start.y) * d.y).abs();
         let mut s = Stair {
             lower,
+            nr: h.freie_nr(lower),
             start,
             end: start,
             width: self.breite,
@@ -299,18 +300,17 @@ impl Plan {
     fn treppe_abschliessen(&mut self, maus: Pt) {
         let lower = self.book.index();
         let Some(h) = &self.book.house else { return };
-        let entwurf = self.st.zeichnen.entwurf(h, &self.doc, &self.book.decken, lower, maus).and_then(|s| {
-            if h.stair(lower).is_some() {
-                return Err("Zwischen diesen Geschossen gibt es schon eine Treppe. Rechtsklick auf die Treppe ändert sie.".to_string());
-            }
-            Ok(s)
+        // BIM-27: Eine weitere Treppe erhält im Entwurf die nächste freie Nummer.
+        let entwurf = self.st.zeichnen.entwurf(h, &self.doc, &self.book.decken, lower, maus);
+        let ergebnis = entwurf.and_then(|s| {
+            let k = s.kennung();
+            Auftrag::Setzen { treppe: s }.ausfuehren(self).map(|_| k)
         });
-        let ergebnis = entwurf.and_then(|s| Auftrag::Setzen { treppe: s }.ausfuehren(self));
         match ergebnis {
-            Ok(_) => {
+            Ok(k) => {
                 self.st.zeichnen.beenden();
                 self.tool(Tool::Select);
-                self.pick_model_stair(lower);
+                self.pick_model_stair(k);
             }
             Err(e) => {
                 self.st.zeichnen.punkte.pop();
@@ -681,16 +681,17 @@ pub(crate) fn gelaender(s: &Stair, wahl: Wahl, doc: &crate::kern::Doc) -> Gelaen
 
 impl Plan {
     /// Treppenbefehle im Rechtsklickmenü.
-    pub(crate) fn treppe_kontext(&mut self, ui: &mut Ui, ix: usize) {
-        let Some(s) = self.book.house.as_ref().and_then(|h| h.stair(ix)).cloned() else {
+    pub(crate) fn treppe_kontext(&mut self, ui: &mut Ui, k: super::Kennung) {
+        let Some(s) = self.book.house.as_ref().and_then(|h| h.treppe(k)).cloned() else {
             return;
         };
+        let (ix, nr) = (k.lower, k.nr);
         let mut auftrag: Option<Auftrag> = None;
         ui.menu_button(format!("Form · {}", s.art.form.label()), |ui| {
             for f in Form::ALLE {
                 if ui.selectable_label(s.art.form == f, f.label()).clicked() {
                     let links = if s.art.knicke.is_empty() { true } else { s.linie().linksdrehung(1) };
-                    auftrag = Some(Auftrag::Form { geschoss: ix, form: f, links });
+                    auftrag = Some(Auftrag::Form { geschoss: ix, nr, form: f, links });
                     ui.close_menu();
                 }
             }
@@ -698,13 +699,13 @@ impl Plan {
         ui.menu_button(format!("Breite · {} m", komma(s.width, 2)), |ui| {
             for b in [0.80, 0.90, 1.00, 1.10, 1.20] {
                 if ui.selectable_label((s.width - b).abs() < 1e-6, format!("{} m", komma(b, 2))).clicked() {
-                    auftrag = Some(Auftrag::Breite { geschoss: ix, breite: b });
+                    auftrag = Some(Auftrag::Breite { geschoss: ix, nr, breite: b });
                     ui.close_menu();
                 }
             }
         });
         if ui.button("Lauf umkehren").clicked() {
-            auftrag = Some(Auftrag::Umkehren { geschoss: ix });
+            auftrag = Some(Auftrag::Umkehren { geschoss: ix, nr });
             ui.close_menu();
         }
         ui.menu_button(format!("Geländer · {}", s.art.gelaender.seiten.label()), |ui| {
@@ -713,6 +714,7 @@ impl Plan {
                 if ui.selectable_label(an, w.label()).clicked() {
                     auftrag = Some(Auftrag::Gelaender {
                         geschoss: ix,
+                        nr,
                         gelaender: gelaender(&s, w, &self.doc),
                     });
                     ui.close_menu();
@@ -722,7 +724,7 @@ impl Plan {
         ui.menu_button(format!("Typ · {}", s.art.bauart.label()), |ui| {
             for b in Bauart::ALLE {
                 if ui.selectable_label(s.art.bauart == b, b.label()).on_hover_text(b.aufbau()).clicked() {
-                    auftrag = Some(Auftrag::Bauart { geschoss: ix, bauart: b });
+                    auftrag = Some(Auftrag::Bauart { geschoss: ix, nr, bauart: b });
                     ui.close_menu();
                 }
             }
@@ -735,14 +737,14 @@ impl Plan {
                 .on_hover_text(s.auftritt_hinweis().unwrap_or_default())
                 .clicked()
             {
-                auftrag = Some(Auftrag::Verziehen { geschoss: ix, an: !s.art.verzogen });
+                auftrag = Some(Auftrag::Verziehen { geschoss: ix, nr, an: !s.art.verzogen });
                 ui.close_menu();
             }
             ui.menu_button(format!("Mindestauftritt · {}", komma(s.art.nutzung.mindestauftritt() * 100., 0) + " cm"), |ui| {
                 for n in Nutzung::ALLE {
                     let t = format!("{} · {} cm", n.label(), komma(n.mindestauftritt() * 100., 0));
                     if ui.selectable_label(s.art.nutzung == n, t).clicked() {
-                        auftrag = Some(Auftrag::Nutzung { geschoss: ix, nutzung: n });
+                        auftrag = Some(Auftrag::Nutzung { geschoss: ix, nr, nutzung: n });
                         ui.close_menu();
                     }
                 }
@@ -757,19 +759,19 @@ impl Plan {
             .filter(|t| t.ebene == ix + 1 && t.versatz < 0.)
             .map(|t| (t.id, t.titel()))
             .collect();
-        let ziel_fehlt = self.st.befunde.iter().find(|b| b.lower == ix).and_then(|b| b.ziel.clone());
+        let ziel_fehlt = self.st.befunde.iter().find(|b| b.kennung() == k).and_then(|b| b.ziel.clone());
         if !teile.is_empty() || s.art.ziel.is_some() {
             let name = self.book.house.as_ref().map(|h| h.name(ix + 1)).unwrap_or_default();
             let jetzt = s.art.ziel.as_ref().map_or(name.clone(), |z| format!("TG-{:02}", z.teil));
             ui.menu_button(format!("Endet auf · {jetzt}{}", if ziel_fehlt.is_some() { " ⚠" } else { "" }), |ui| {
                 if ui.selectable_label(s.art.ziel.is_none(), name).clicked() {
-                    auftrag = Some(Auftrag::Ziel { geschoss: ix, teil: None });
+                    auftrag = Some(Auftrag::Ziel { geschoss: ix, nr, teil: None });
                     ui.close_menu();
                 }
                 for (id, titel) in &teile {
                     let an = s.art.ziel.as_ref().is_some_and(|z| z.teil == *id);
                     if ui.selectable_label(an, titel).clicked() {
-                        auftrag = Some(Auftrag::Ziel { geschoss: ix, teil: Some(*id) });
+                        auftrag = Some(Auftrag::Ziel { geschoss: ix, nr, teil: Some(*id) });
                         ui.close_menu();
                     }
                 }
@@ -777,18 +779,18 @@ impl Plan {
             if let (Some(grund), Some(z)) = (&ziel_fehlt, &s.art.ziel) {
                 if ui.button("Ziel nachführen ⚠").on_hover_text(grund.as_str()).clicked() {
                     let teil = self.book.teilebenen.teile.contains_key(&z.teil).then_some(z.teil);
-                    auftrag = Some(Auftrag::Ziel { geschoss: ix, teil });
+                    auftrag = Some(Auftrag::Ziel { geschoss: ix, nr, teil });
                     ui.close_menu();
                 }
             }
         }
-        let fehlt = self.st.befunde.iter().any(|b| b.lower == ix && !b.ok());
+        let fehlt = self.st.befunde.iter().any(|b| b.kennung() == k && !b.ok());
         if ui
             .button(if fehlt { "Öffnung nachführen ⚠" } else { "Öffnung einpassen" })
             .on_hover_text("Kopfhöhe 2,10 m einhalten und Deckenöffnungen nachführen")
             .clicked()
         {
-            auftrag = Some(Auftrag::Oeffnung { geschoss: ix, kopfhoehe: oeffnung::KOPFHOEHE });
+            auftrag = Some(Auftrag::Oeffnung { geschoss: ix, nr, kopfhoehe: oeffnung::KOPFHOEHE });
             ui.close_menu();
         }
         if let Some(a) = auftrag {
@@ -817,7 +819,7 @@ impl Plan {
                     .iter()
                     .filter(|b| !self.st.befunde.contains(b))
                     .map(|b| {
-                        let titel = format!("Treppe {} → {}", h.name(b.lower), h.name(b.lower + 1));
+                        let titel = oeffnung::name(h, b.kennung());
                         let k = komma(b.kopfhoehe_mm as f64 / 1000., 2);
                         if let Some(grund) = &b.ziel {
                             format!("{titel} · {grund}. Rechtsklick › Ziel nachführen")

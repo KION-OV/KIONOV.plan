@@ -58,10 +58,7 @@ pub(crate) fn check(doc: &Doc, book: &Book) -> Result<(), String> {
                     &plate.outline,
                     &[w.a + n, w.b + n, w.b - n, w.a - n],
                 )
-                || ix
-                    .checked_sub(1)
-                    .and_then(|lower| h.stair(lower))
-                    .is_some_and(|s| crate::treppe::hits(w, s.hole()))
+                || h.treppen_in(ix).any(|s| crate::treppe::hits(w, s.hole()))
             {
                 return Err(format!("Wand #{} braucht einen durchgehenden Estrich unter dem Wandfuß. Plattenrand, Bodenaufbau und Öffnungen prüfen.",w.id));
             }
@@ -279,7 +276,7 @@ fn contact(
     plate: &Plate,
     hole: Option<(Pt, Pt)>,
 ) -> Option<(f64, f64)> {
-    let (total, field) = contact_field(wall, openings, plate, hole)?;
+    let (total, field) = contact_field(wall, openings, plate, hole.as_slice())?;
     Some((total, field.area().min(total)))
 }
 
@@ -288,7 +285,7 @@ pub(crate) fn contact_field(
     wall: &crate::kern::Item,
     openings: &[[f64; 4]],
     plate: &Plate,
-    hole: Option<(Pt, Pt)>,
+    loecher: &[(Pt, Pt)],
 ) -> Option<(f64, Field)> {
     let len = wall.a.dist(wall.b);
     if len <= EPS || wall.thick <= EPS || plate.outline.len() < 3 {
@@ -297,7 +294,7 @@ pub(crate) fn contact_field(
     let u = (wall.b - wall.a) * (1. / len);
     let n = Pt::new(-u.y, u.x) * (wall.thick / 2.);
     let mut support = vec![ring(&plate.outline, false)];
-    if let Some((lo, hi)) = hole {
+    for &(lo, hi) in loecher {
         loch_ok(&plate.outline, lo, hi).ok()?;
         support.push(ring(&rechteck(lo, hi), true));
     }
@@ -335,14 +332,14 @@ pub(crate) fn layout(
     doc: &Doc,
     book: &Book,
     plate: &Plate,
-    hole: Option<(Pt, Pt)>,
+    loecher: &[(Pt, Pt)],
 ) -> Option<Layout> {
     if plate.finish <= EPS || plate.outline.len() < 3 {
         return None;
     }
     let mut shape = vec![ring(&plate.outline, false)];
     let mut expected = flaeche(&plate.outline);
-    if let Some((lo, hi)) = hole {
+    for &(lo, hi) in loecher {
         loch_ok(&plate.outline, lo, hi).ok()?;
         shape.push(ring(
             &[lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)],
@@ -537,7 +534,7 @@ mod tests {
         for up in [false, true] {
             b.feet
                 .insert(1, if up { Foot::Estrich } else { Foot::Tragabsicht });
-            let plan = layout(&d, &b, &p, hole).unwrap();
+            let plan = layout(&d, &b, &p, hole.as_slice()).unwrap();
             assert_eq!(plan.layers.len(), 2);
             for layer in plan.layers {
                 assert_eq!(layer.raised, up);
@@ -564,7 +561,7 @@ mod tests {
         }
         d.items[0].thick = 0.25;
         let b = Book::default();
-        let m = layout(&d, &b, &p, hole).unwrap();
+        let m = layout(&d, &b, &p, hole.as_slice()).unwrap();
         close(m.base.area(), 5.1 * 0.25);
         close(m.floor.area(), 46. - 5.1 * 0.25);
         let cut = |x| m.base.spans(Pt::new(x, 0.), Pt::new(x, 6.));
@@ -579,7 +576,7 @@ mod tests {
         close(floor[1].0, 2.);
         d.items[1].kind = Kind::Window;
         d.items[1].sill = 0.8;
-        let window = layout(&d, &b, &p, hole).unwrap();
+        let window = layout(&d, &b, &p, hole.as_slice()).unwrap();
         close(window.base.area(), 1.5);
         close(window.floor.area(), 44.5);
     }
@@ -592,7 +589,7 @@ mod tests {
             let d = Doc {
                 items: vec![w.clone()],
             };
-            let m = layout(&d, &Book::default(), &rectangle(), None).unwrap();
+            let m = layout(&d, &Book::default(), &rectangle(), &[]).unwrap();
             close(m.base.area(), 1.25);
             close(m.floor.area(), 46.75);
             std::mem::swap(&mut w.a, &mut w.b);
@@ -607,12 +604,12 @@ mod tests {
         let d = Doc {
             items: vec![v, wall()],
         };
-        let m = layout(&d, &Book::default(), &rectangle(), None).unwrap();
+        let m = layout(&d, &Book::default(), &rectangle(), &[]).unwrap();
         close(m.base.area(), 2.5 - 0.25 * 0.25);
         close(m.floor.area() + m.base.area(), 48.);
         let mut b = Book::default();
         b.feet.insert(2, Foot::Estrich);
-        let mixed = layout(&d, &b, &rectangle(), None).unwrap();
+        let mixed = layout(&d, &b, &rectangle(), &[]).unwrap();
         close(mixed.floor.area(), m.floor.area());
         close(mixed.base.area(), 1.5);
         close(mixed.raised.area(), 1. - 0.25 * 0.25);

@@ -32,7 +32,7 @@ impl Table {
     }
 }
 
-fn number(m: &Meta, value: f64, decimals: usize) -> String {
+pub(crate) fn number(m: &Meta, value: f64, decimals: usize) -> String {
     let text = format!("{value:.decimals$}");
     if m.lang == 2 {
         text
@@ -40,6 +40,9 @@ fn number(m: &Meta, value: f64, decimals: usize) -> String {
         text.replace('.', ",")
     }
 }
+
+/// BIM-40: Wände, die zu einem anderen Haus zählen.
+type Fremd = std::collections::BTreeSet<u32>;
 
 fn metres(m: &Meta, x: f64) -> String {
     number(m, x, 3)
@@ -105,10 +108,13 @@ pub(crate) fn room_cut(poly: &[Pt], (lo, hi): (Pt, Pt)) -> f64 {
     platte::flaeche(&ring)
 }
 
-fn rooms_with_cut(doc: &Doc, hole: Option<(Pt, Pt)>) -> impl Iterator<Item = (raeume::Raum, f64)> {
+fn rooms_with_cut(doc: &Doc, loecher: Vec<(Pt, Pt)>) -> impl Iterator<Item = (raeume::Raum, f64)> {
     raeume::erkennen(doc).into_iter().map(move |r| {
-        let cut = hole
-            .map_or(0., |rect| room_cut(&r.punkte, rect))
+        let cut = loecher
+            .iter()
+            .map(|rect| room_cut(&r.punkte, *rect))
+            // Ab 0 addieren: Die leere Summe wäre −0 und stünde so im Blatt.
+            .fold(0., |a, b| a + b)
             .min(r.flaeche);
         (r, cut)
     })
@@ -119,11 +125,11 @@ fn room_rows(
     m: &Meta,
     level: &str,
     doc: &Doc,
-    hole: Option<(Pt, Pt)>,
+    loecher: Vec<(Pt, Pt)>,
     book: &Book,
     ix: usize,
 ) {
-    let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, hole).unzip();
+    let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, loecher).unzip();
     // BIM-11: Über Lufträumen und Rücksprüngen zählt die Fläche nicht.
     let cuts: Vec<f64> = rooms.iter().zip(cuts).map(|(r, c)| (c + book.teilebenen.abzug(ix, &r.punkte)).min(r.flaeche)).collect();
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
@@ -201,28 +207,22 @@ fn plate_row(
     level: &str,
     code: String,
     plate: &Plate,
-    hole: Option<(Pt, Pt)>,
-    luft: f64,
+    loecher: &[(Pt, Pt)],
+    cut: f64,
 ) {
-    let (geometry, cut) = if let Some((lo, hi)) = hole {
-        let d = hi - lo;
-        (
-            format!(
-                "{} {}",
-                m.t("Loch", "Foro", "Void", "Trémie"),
-                dimensions(m, d.x, d.y)
-            ),
-            d.x * d.y,
-        )
-    } else {
-        (
-            format!(
-                "{} {}",
-                m.t("U", "P", "P", "P"),
-                metres(m, perimeter(&plate.outline))
-            ),
-            0.,
-        )
+    let geometry = match loecher {
+        [] => format!(
+            "{} {}",
+            m.t("U", "P", "P", "P"),
+            metres(m, perimeter(&plate.outline))
+        ),
+        [(lo, hi)] => format!(
+            "{} {}",
+            m.t("Loch", "Foro", "Void", "Trémie"),
+            dimensions(m, hi.x - lo.x, hi.y - lo.y)
+        ),
+        // BIM-27: Die Einzelmaße stehen in der Tabelle „Treppen“.
+        _ => format!("{} {}", loecher.len(), m.t("Löcher", "fori", "voids", "trémies")),
     };
     quantity(
         table,
@@ -232,8 +232,26 @@ fn plate_row(
         geometry,
         plate.slab,
         platte::flaeche(&plate.outline),
-        cut + luft, // BIM-11: ohne Lufträume und Rücksprünge
+        cut,
     );
+}
+
+/// Abzug der Geschossplatte in m²: Treppenlöcher, Lufträume und Rücksprünge.
+/// Tabelle und Mengenliste (KOS-02) rechnen mit demselben Wert.
+pub(crate) fn plattenabzug(h: &crate::gebaeude::House, book: &Book, ix: usize) -> f64 {
+    let loecher = h.loecher(ix).iter().fold(0., |s, (lo, hi)| s + (hi.x - lo.x) * (hi.y - lo.y));
+    // BIM-11: ohne Lufträume und Rücksprünge
+    loecher + crate::teilgeschoss::platte::abzug(book, ix, &h.levels[ix].plate.outline)
+}
+/// Dicke in Metern und Nettofläche in m² von Belag, Estrich und Trittschalldämmung.
+pub(crate) fn bodenschichten(plate: &Plate, layout: &platte::boden::Layout) -> [(f64, f64); 3] {
+    let area = layout.floor.area();
+    let substrate = area + layout.raised.area();
+    [
+        (plate.top, area),
+        (plate.screed, substrate),
+        (plate.finish - plate.screed - plate.top, substrate),
+    ]
 }
 
 fn openings_by_wall(doc: &Doc) -> HashMap<u32, Vec<&Item>> {
@@ -244,8 +262,8 @@ fn openings_by_wall(doc: &Doc) -> HashMap<u32, Vec<&Item>> {
     openings
 }
 
-fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book) {
-    let mut walls: Vec<_> = doc.items.iter().filter(|v| v.kind == Kind::Wall).collect();
+fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, fremd: &Fremd) {
+    let mut walls: Vec<_> = doc.items.iter().filter(|v| v.kind == Kind::Wall && !fremd.contains(&v.id)).collect();
     walls.sort_unstable_by_key(|v| v.id);
     let mut openings = openings_by_wall(doc);
     for w in walls {
@@ -327,10 +345,10 @@ fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: 
 
 /// BIM-13: Wandflächen zwischen Wandkrone und Dachunterseite.
 /// Fenster und Öffnungen im Giebel stehen als Abzug und in der Öffnungsliste.
-fn dachwaende(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book) {
+fn dachwaende(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, fremd: &Fremd) {
     let name = m.t("Wand bis Dach", "Parete fino al tetto", "Wall up to roof", "Mur jusqu’au toit");
     let eq = m.t("Ersatzfläche V/d", "Superficie V/d", "Equivalent area V/d", "Surface équiv. V/d");
-    for k in crate::schichten::dachkoepfe(doc, book) {
+    for k in crate::schichten::dachkoepfe(doc, book).into_iter().filter(|k| !fremd.contains(&k.wand)) {
         let (brutto, abzug) = k.flaechen();
         quantity(
             q,
@@ -435,6 +453,7 @@ fn wall_sides(q: &mut Table, m: &Meta, level: &str, doc: &Doc, book: &Book, w: &
 
 pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     let m = meta;
+    let fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let lvl = m.t("Ebene", "Piano", "Level", "Niveau");
     let gross = m.t("Brutto m²", "Lordo m²", "Gross m²", "Brut m²");
     let net = m.t("Netto m²", "Netto m²", "Net m²", "Net m²");
@@ -544,13 +563,10 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             let level = floor(book, m, index);
             // Nur die aktive Ebene liegt im übergebenen Dokument.
             let plan = h.doc(doc, index);
-            let hole = index
-                .checked_sub(1)
-                .and_then(|i| h.stair(i))
-                .map(|s| s.hole());
-            room_rows(&mut rooms, m, &level, plan, hole, book, index);
-            walls_and_openings(&mut quantities, &mut openings, m, &level, plan, book);
-            dachwaende(&mut quantities, &mut openings, m, &level, plan, book);
+            let loecher = h.loecher(index);
+            room_rows(&mut rooms, m, &level, plan, loecher.clone(), book, index);
+            walls_and_openings(&mut quantities, &mut openings, m, &level, plan, book, &fremd);
+            dachwaende(&mut quantities, &mut openings, m, &level, plan, book, &fremd);
             let id = format!(
                 "P-{:02} {}",
                 index + 1,
@@ -570,8 +586,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             } else {
                 id
             };
-            let luft = crate::teilgeschoss::platte::abzug(book, index, &f.plate.outline); // BIM-11
-            plate_row(&mut quantities, m, &level, id, &f.plate, hole, luft);
+            plate_row(&mut quantities, m, &level, id, &f.plate, &loecher, plattenabzug(h, book, index));
         }
         plate_row(
             &mut quantities,
@@ -579,14 +594,14 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             m.t("Dach", "Tetto", "Roof", "Toit"),
             format!("D-01 {}", m.t("Platte", "Soletta", "Slab", "Dalle")),
             &h.roof,
-            None,
-            0.,
+            &[],
+            crate::dacheinbau::platte::abzug(book), // BIM-24
         );
     } else {
         let level = m.t("Plan", "Pianta", "Plan", "Plan");
-        room_rows(&mut rooms, m, level, doc, None, book, 0);
-        walls_and_openings(&mut quantities, &mut openings, m, level, doc, book);
-        dachwaende(&mut quantities, &mut openings, m, level, doc, book);
+        room_rows(&mut rooms, m, level, doc, vec![], book, 0);
+        walls_and_openings(&mut quantities, &mut openings, m, level, doc, book, &fremd);
+        dachwaende(&mut quantities, &mut openings, m, level, doc, book, &fremd);
     }
     let keile = crate::flachdach::ersetzte(book); // BIM-25
     for (n, v) in book.volumes.bodies.iter().enumerate().filter(|(_, v)| !keile.contains(&v.id.as_str())) {
@@ -597,7 +612,12 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         if v.kind == crate::baukoerper::Kind::Basement {
             level = m.t("UG", "Interrato", "Basement", "Sous-sol").into();
         }
-        let label = format!("B-{:02} {}", n + 1, v.label);
+        // BIM-36: Ein Tonnendach zählt je Traufe einmal, nicht je Streifen.
+        let bogen = match crate::baukoerper::dach::tonne::mengenzeile(book, v) {
+            Some(None) => continue,
+            zeile => zeile.flatten(),
+        };
+        let label = format!("B-{:02} {}", n + 1, bogen.as_ref().map_or(&v.label, |b| &b.name));
         let label = if book
             .volumes
             .footings
@@ -611,7 +631,15 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
         } else {
             label
         };
-        let geometry = if v.kind == crate::baukoerper::Kind::Roof {
+        let geometry = if let Some(b) = &bogen {
+            format!(
+                "{} {}  ·  {}°  ·  z {}",
+                m.t("Bogen R", "Arco R", "Arc R", "Arc R"),
+                metres(m, b.radius),
+                number(m, b.neigung, 1),
+                metres(m, b.unten + v.z(book) - v.z)
+            )
+        } else if v.kind == crate::baukoerper::Kind::Roof {
             format!("{}°  ·  z {}", number(m, v.pitch, 1), metres(m, v.z(book)))
         } else {
             format!(
@@ -627,8 +655,8 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
             label.clone(),
             geometry,
             v.depth,
-            v.gross(),
-            crate::baukoerper::dach::abzug(book, v), // BIM-13
+            bogen.as_ref().map_or_else(|| v.gross(), |b| b.brutto),
+            bogen.as_ref().map_or_else(|| crate::baukoerper::dach::abzug(book, v), |b| b.abzug), // BIM-13
         );
         if let Ok(Some(g)) = v.gable(book) {
             let name = m.t(
@@ -734,6 +762,9 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::stuetze::ansicht::tabelle(book, m));
     // BIM-14: Bestellliste der ausgestatteten Fenster und Türen.
     out.extend(crate::oeffnung::ansicht::tabelle(doc, book, m));
+    // BIM-39: alle Türen und Fenster mit Bauart, Maß, Anschlag und Beschlag, dazu die Glastrennwände.
+    out.extend(crate::tuer::liste::tabelle(doc, book, m));
+    out.extend(crate::glaswand::ansicht::tabelle(doc, book, m));
     // BIM-16: Treppen mit Form, Steigungen, Flächen, Geländer und Volumen.
     out.extend(crate::treppe::ausstattung::tabelle(book, m));
     // BIM-11: Flächen je Geschoss und Teilgeschoss, Lufträume und Rücksprünge.
@@ -746,17 +777,37 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::gruendach::tabelle(book, m));
     // BIM-13: Rinnen, Fallrohre und Attikaabdeckung.
     out.extend(crate::baukoerper::dach::rand::tabelle(doc, book, m));
+    out.extend(crate::baukoerper::dach::sparren::tabelle(book, m)); // BIM-36
+    out.extend(crate::baukoerper::dach::rand::traufe::tabelle(book, m));
     // BIM-22: Modulfelder mit Fläche, Leistung und Eigenlast.
     out.extend(crate::solar::tabelle(book, m));
     out.extend(crate::solar::strangtabelle(book, m));
     // BIM-24: Dachfenster, Lichtkuppeln und Durchdringungen mit Öffnungsfläche.
     out.extend(crate::dacheinbau::tabelle(book, m));
+    // BIM-38: Vordächer, Wintergärten und Glasdächer je Bauteil mit Kennung.
+    out.extend(crate::vorbau::tabelle(doc, book, m));
     // BIM-26: Absturzsicherung, Wartungswege und Schneefang.
     out.extend(crate::dachsicherheit::tabelle(doc, book, m));
     // BIM-25: Gefälledämmung, Anstau und Notwege.
     out.extend(crate::flachdach::tabelle(book, m));
     // BIM-16: Rampen, Schächte und Aufzüge mit ihren Öffnungen.
     out.extend(crate::erschliessung::tabelle(book, m));
+    // BIM-33: Achsen mit Lage, Feldweite und gebundenen Bauteilen.
+    out.extend(crate::achsen::tabelle(doc, book, m));
+    // BIM-35: Raum- und Geschosstypen mit ihren Vorkommen.
+    out.extend(crate::raumtypen::tabelle(doc, book, m));
+    // BIM-34: Einheiten mit Wohnfläche, Geschosse mit Grundflächen und Rauminhalt.
+    out.extend(crate::einheiten::tabellen(doc, book, m));
+    // BIM-42: Platten, Fugen, Stellplätze und Stückliste.
+    out.extend(crate::halle::tabellen(book, m));
+    // BIM-32: Balkone mit Aufbau, Geländer und Wandanschluss.
+    out.extend(crate::balkon::tabelle(doc, book, m));
+    // LAND-09: Außenanlagen, Pflanzliste und Versiegelung.
+    out.extend(crate::gelaende::erdarbeit::hanghaus::formen::garten::tabelle::tabellen(book, m));
+    // LAND-10: Rohrlängen, Schächte und Grabenaushub.
+    out.extend(crate::aussenleitungen::tabelle(doc, book, m));
+    out.extend(crate::keller::tabelle(doc, book, m)); // BIM-37
+    out.extend(crate::schornstein::tabelle(doc, book, m)); // BIM-37
     out
 }
 
@@ -776,6 +827,9 @@ fn material_label(m: &Meta, name: &str) -> &'static str {
             "Enduit intérieur",
         ),
         "Mauerwerk" => m.t("Mauerwerk", "Muratura", "Masonry", "Maçonnerie"),
+        // BIM-39
+        "Trennwandglas" => m.t("Glas der Trennwand", "Vetro della parete divisoria", "Partition glass", "Verre de la cloison"),
+        "Trennwandprofil" => m.t("Profile der Trennwand", "Profili della parete divisoria", "Partition profiles", "Profilés de la cloison"),
         "Brettsperrholz" => m.t(
             "Brettsperrholz",
             "Legno a strati incrociati",
@@ -846,6 +900,20 @@ fn material_label(m: &Meta, name: &str) -> &'static str {
 /// Eigene Liste, da geometrische Schichtvolumen und die Achsmaße der
 /// Bauteilliste unterschiedliche Bezugsgrößen haben. Keine Doppelsumme.
 pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String); 3]) {
+    let (t, summen) = schichtliste(doc, book, m);
+    (t, schichtsummen(m, summen))
+}
+/// Alle Wände, davon Dämmung, davon mit gespeichertem Detail in m³.
+pub(crate) fn schichtsummen(m: &Meta, [total, insulation, stored]: [f64; 3]) -> [(String, String); 3] {
+    let metric = |name: &str, v: f64| (name.into(), format!("{} m³", amount(m, v)));
+    [
+        metric("Alle Wände", total),
+        metric("Davon Dämmung", insulation),
+        metric("Mit gespeichertem Detail", stored),
+    ]
+}
+pub(crate) fn schichtliste(doc: &Doc, book: &Book, m: &Meta) -> (Table, [f64; 3]) {
+    let fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let mut t=Table::new(m.t("Schichten","Strati","Layers","Couches"),[
         m.t("Ebene","Piano","Level","Niveau"),m.t("Bauteil","Elemento","Element","Élément"),
         m.t("Nr.","N.","No.","N°"),m.t("Material","Materiale","Material","Matériau"),
@@ -872,6 +940,9 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
         let mut last = None;
         let mut ordinal = 0;
         for layer in crate::schichten::mengen(h.map_or(doc, |h| h.doc(doc, ix)), book) {
+            if fremd.contains(&layer.wall) {
+                continue;
+            }
             if last != Some(layer.wall) {
                 last = Some(layer.wall);
                 ordinal = 0;
@@ -921,17 +992,13 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
         }
         if let Some(house) = h {
             let plate = &house.levels[ix].plate;
-            let hole = ix.checked_sub(1).and_then(|i| house.stair(i)).map(|s| s.hole());
-            if let Some(layout) = crate::platte::boden::layout(house.doc(doc, ix), book, plate, hole) {
-                let area = layout.floor.area();
-                let raised = layout.raised.area();
-                let substrate = area + raised;
-                let parts = [
-                    (m.t("Belag","Pavimento","Floor finish","Revêtement"),plate.top,area),
-                    (m.t("Estrich","Massetto","Screed","Chape"),plate.screed,substrate),
-                    (m.t("Trittschalldämmung","Isolante anticalpestio","Impact insulation","Isolant acoustique"),plate.finish-plate.screed-plate.top,substrate),
+            if let Some(layout) = crate::platte::boden::layout(house.doc(doc, ix), book, plate, &house.loecher(ix)) {
+                let names = [
+                    m.t("Belag","Pavimento","Floor finish","Revêtement"),
+                    m.t("Estrich","Massetto","Screed","Chape"),
+                    m.t("Trittschalldämmung","Isolante anticalpestio","Impact insulation","Isolant acoustique"),
                 ];
-                for (j,(name,thickness,net)) in parts.into_iter().enumerate() {
+                for (j,(name,(thickness,net))) in names.into_iter().zip(bodenschichten(plate, &layout)).enumerate() {
                     if thickness <= 1e-8 || net <= 1e-8 { continue; }
                     let mut source = m.t("Wandaufstand","Appoggio parete","Wall support","Appui mural").to_owned();
                     if j == 0 {
@@ -981,15 +1048,7 @@ pub fn materialien(doc: &Doc, book: &Book, m: &Meta) -> (Table, [(String, String
             " P suppose un appui sur dalle par défaut. Sur chape, seul le revêtement est déduit. Trémie exclue, passages compris. Couches prolongées au pied du mur. Vérifier les conflits. Totaux pour W uniquement."
         ));
     }
-    let metric = |name: &str, v: f64| (name.into(), format!("{} m³", amount(m, v)));
-    (
-        t,
-        [
-            metric("Alle Wände", total),
-            metric("Davon Dämmung", insulation),
-            metric("Mit gespeichertem Detail", stored),
-        ],
-    )
+    (t, [total, insulation, stored])
 }
 
 /// BIM-04: Rohdecke der Holzbalkendecke als eigene P-Zeilen. Die Balken
@@ -998,13 +1057,7 @@ fn holzdecke(t: &mut Table, m: &Meta, level: &str, house: &crate::gebaeude::Hous
     use crate::platte::balken::Teil;
     let plate = &house.levels[ix].plate;
     let Some(h) = &plate.holz else { return };
-    let hole = ix
-        .checked_sub(1)
-        .and_then(|i| house.stair(i))
-        .map_or(0., |s| {
-            let (lo, hi) = s.hole();
-            (hi.x - lo.x) * (hi.y - lo.y)
-        });
+    let hole = house.cut_area(ix);
     let luft = crate::teilgeschoss::platte::abzug(book, ix, &plate.outline);
     let netto = (platte::flaeche(&plate.outline) - hole - luft).max(0.);
     let verlegung = h.verlegen(&plate.outline, &platte::balken::im_geschoss(house, book, ix));
@@ -1049,6 +1102,24 @@ fn holzdecke(t: &mut Table, m: &Meta, level: &str, house: &crate::gebaeude::Hous
 /// Summen für die Listenansicht. Die Tabellenzellen sind bereits gerundet
 /// und dürfen deshalb nicht als Rechengrundlage dienen.
 pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, String); 3] {
+    summen(doc, book, tab).texte(meta, tab)
+}
+/// BIM-40: Ungerundete Summen, damit sich Häuser addieren lassen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Summen {
+    pub raeume: usize,
+    pub raumflaeche: f64,
+    pub treppenoeffnung: f64,
+    pub wandvolumen: f64,
+    pub plattenvolumen: f64,
+    pub plattenflaeche: f64,
+    pub fundamente: Option<f64>,
+    pub tueren: usize,
+    pub fenster: usize,
+    pub wandabzug: f64,
+}
+pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
+    let fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
     let mut rooms = 0usize;
     let (mut room_area, mut void_area) = (0., 0.);
     let (mut wall_volume, mut slab_volume, mut slab_area) = (0., 0., 0.);
@@ -1056,12 +1127,9 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
     let house = book.house.as_ref();
     for ix in 0..house.map_or(1, |h| h.levels.len()) {
         let plan = house.map_or(doc, |h| h.doc(doc, ix));
-        let hole = ix
-            .checked_sub(1)
-            .and_then(|i| house?.stair(i))
-            .map(|s| s.hole());
+        let loecher = house.map_or(vec![], |h| h.loecher(ix));
         if tab == 1 {
-            for (r, cut) in rooms_with_cut(plan, hole) {
+            for (r, cut) in rooms_with_cut(plan, loecher) {
                 rooms += 1;
                 room_area += r.flaeche - cut;
                 void_area += cut;
@@ -1069,7 +1137,7 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             continue;
         }
         let openings = openings_by_wall(plan);
-        for w in plan.items.iter().filter(|w| w.kind == Kind::Wall) {
+        for w in plan.items.iter().filter(|w| w.kind == Kind::Wall && !fremd.contains(&w.id)) {
             let mut cut = 0.;
             for item in openings.get(&w.id).into_iter().flatten() {
                 if item.kind == Kind::Door {
@@ -1083,32 +1151,33 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             wall_volume += (w.a.dist(w.b) * w.height - cut) * w.thick;
         }
         if tab == 2 {
-            wall_volume += crate::schichten::dachkoepfe(plan, book).iter().map(|k| k.volumen()).sum::<f64>();
+            wall_volume += crate::schichten::dachkoepfe(plan, book).iter().filter(|k| !fremd.contains(&k.wand)).map(|k| k.volumen()).sum::<f64>();
         }
         if tab == 3 {
             // BIM-13: Fenster und Öffnungen im Giebel.
-            for o in crate::schichten::dachkoepfe(plan, book).iter().flat_map(|k| &k.fenster) {
+            for o in crate::schichten::dachkoepfe(plan, book).iter().filter(|k| !fremd.contains(&k.wand)).flat_map(|k| &k.fenster) {
                 windows += usize::from(o.oeffnung.art == crate::baukoerper::dach::giebel::Giebelart::Fenster);
                 deduction += o.oeffnung.breite * o.oeffnung.hoehe;
             }
         }
         if let (2, Some(h)) = (tab, house) {
             let plate = &h.levels[ix].plate;
-            let cut = hole.map_or(0., |(lo, hi)| (hi.x - lo.x) * (hi.y - lo.y));
+            let cut = h.cut_area(ix);
             let net = platte::flaeche(&plate.outline) - cut - crate::teilgeschoss::platte::abzug(book, ix, &plate.outline); // BIM-11
             slab_area += net;
             slab_volume += net * plate.slab;
         }
     }
     // Die Dachplatte steht einmal in der Mengenliste und hat kein Treppenloch.
+    // BIM-24: Dacheinbauten öffnen sie.
     if let (2, Some(h)) = (tab, house) {
-        let area = platte::flaeche(&h.roof.outline);
+        let area = platte::flaeche(&h.roof.outline) - crate::dacheinbau::platte::abzug(book);
         slab_area += area;
         slab_volume += area * h.roof.slab;
     }
     if tab == 2 {
         for v in &book.volumes.bodies {
-            let net = v.gross() - crate::baukoerper::dach::abzug(book, v); // BIM-13
+            let net = crate::baukoerper::dach::brutto(book, v) - crate::baukoerper::dach::abzug(book, v); // BIM-13
             slab_area += net;
             slab_volume += net * v.depth;
             wall_volume += v.wall_volume();
@@ -1117,34 +1186,63 @@ pub fn totals(doc: &Doc, book: &Book, meta: &Meta, tab: usize) -> [(String, Stri
             }
         }
     }
-    let measure = |label: &str, value, unit: &str| {
-        (label.to_owned(), format!("{} {unit}", amount(meta, value)))
-    };
-    match tab {
-        1 => [
-            ("Räume".into(), rooms.to_string()),
-            measure("Raumfläche netto", room_area, "m²"),
-            measure("Treppenöffnung", void_area, "m²"),
-        ],
-        2 => [
-            measure("Wandvolumen netto", wall_volume, "m³"),
-            if book.volumes.footings.items.is_empty() {
-                measure("Plattenvolumen netto", slab_volume, "m³")
-            } else {
-                measure(
-                    "Platten und Fundamente",
-                    slab_volume + book.volumes.footings.total(),
-                    "m³",
-                )
+    let f = &book.volumes.footings;
+    Summen {
+        raeume: rooms,
+        raumflaeche: room_area,
+        treppenoeffnung: void_area,
+        wandvolumen: wall_volume,
+        plattenvolumen: slab_volume,
+        plattenflaeche: slab_area,
+        fundamente: (tab == 2 && !f.items.is_empty()).then(|| f.total()),
+        tueren: doors,
+        fenster: windows,
+        wandabzug: deduction,
+    }
+}
+impl Summen {
+    pub fn plus(&self, o: &Self) -> Self {
+        Self {
+            raeume: self.raeume + o.raeume,
+            raumflaeche: self.raumflaeche + o.raumflaeche,
+            treppenoeffnung: self.treppenoeffnung + o.treppenoeffnung,
+            wandvolumen: self.wandvolumen + o.wandvolumen,
+            plattenvolumen: self.plattenvolumen + o.plattenvolumen,
+            plattenflaeche: self.plattenflaeche + o.plattenflaeche,
+            fundamente: match (self.fundamente, o.fundamente) {
+                (None, None) => None,
+                (a, b) => Some(a.unwrap_or(0.) + b.unwrap_or(0.)),
             },
-            measure("Plattenfläche netto", slab_area, "m²"),
-        ],
-        3 => [
-            ("Türen".into(), doors.to_string()),
-            ("Fenster".into(), windows.to_string()),
-            measure("Wandabzug", deduction, "m²"),
-        ],
-        _ => Default::default(),
+            tueren: self.tueren + o.tueren,
+            fenster: self.fenster + o.fenster,
+            wandabzug: self.wandabzug + o.wandabzug,
+        }
+    }
+    pub fn texte(&self, meta: &Meta, tab: usize) -> [(String, String); 3] {
+        let measure = |label: &str, value, unit: &str| {
+            (label.to_owned(), format!("{} {unit}", amount(meta, value)))
+        };
+        match tab {
+            1 => [
+                ("Räume".into(), self.raeume.to_string()),
+                measure("Raumfläche netto", self.raumflaeche, "m²"),
+                measure("Treppenöffnung", self.treppenoeffnung, "m²"),
+            ],
+            2 => [
+                measure("Wandvolumen netto", self.wandvolumen, "m³"),
+                match self.fundamente {
+                    None => measure("Plattenvolumen netto", self.plattenvolumen, "m³"),
+                    Some(f) => measure("Platten und Fundamente", self.plattenvolumen + f, "m³"),
+                },
+                measure("Plattenfläche netto", self.plattenflaeche, "m²"),
+            ],
+            3 => [
+                ("Türen".into(), self.tueren.to_string()),
+                ("Fenster".into(), self.fenster.to_string()),
+                measure("Wandabzug", self.wandabzug, "m²"),
+            ],
+            _ => Default::default(),
+        }
     }
 }
 
@@ -1337,11 +1435,15 @@ mod tests {
     fn openings_link_to_wall_and_deduct_once() {
         let doc = beispiel::haus();
         let t = tables(&doc, &Book::default(), &meta(0));
-        assert_eq!(t.len(), 3);
+        // BIM-39: Die Tür- und Fensterliste steht hinter den Öffnungen und
+        // nennt dieselben zwölf, hier alle ohne Bauart.
+        assert_eq!(t.len(), 4);
+        assert_eq!(t[3].title, "Tür- und Fensterliste");
         assert_eq!(
-            (t[0].rows.len(), t[1].rows.len(), t[2].rows.len()),
-            (5, 12, 12)
+            (t[0].rows.len(), t[1].rows.len(), t[2].rows.len(), t[3].rows.len()),
+            (5, 12, 12, 12)
         );
+        assert!(t[3].rows.iter().all(|r| r[1].ends_with("ohne Bauart")));
         for table in &t {
             assert_eq!(table.columns.len(), 8);
             assert!(table.rows.iter().all(|r| r.len() == 8));

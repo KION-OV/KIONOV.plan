@@ -2,8 +2,16 @@
 //! Die Dreiecke enthalten jede Bruchlinie und jede Grundstückskante.
 //! Das Verfahren ergänzt die kürzesten kreuzungsfreien Verbindungen zuerst.
 use super::*;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
+mod kanten;
+use kanten::Kanten;
 const EPS: f64 = 1e-8;
+/// LAND-02 · Umfang einer Aufnahme. Die Mengenrechnung prüft jedes Dreieck des
+/// Bestands gegen die Planung und gibt damit die Größe vor.
+pub(super) const PUNKTE: usize = 4000;
+pub(super) const BRUCHKANTEN: usize = 12_000;
+/// Eckpunkte der Grundstücksgrenze. Weitere Punkte können auf ihr liegen.
+pub(super) const GRENZPUNKTE: usize = 256;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Node {
@@ -90,6 +98,9 @@ pub(super) fn enclosed(poly: &[Pt], boundary: &[Pt]) -> bool {
                 .all(|p| inside((p[0] + p[1]) * 0.5, boundary))
         })
 }
+fn umfang() -> String {
+    format!("Maximal {PUNKTE} Punkte, {BRUCHKANTEN} Bruchlinien und {GRENZPUNKTE} Grenzpunkte je Gelände.")
+}
 fn parse_float(v: &str) -> Result<f64, String> {
     v.trim()
         .replace(',', ".")
@@ -145,8 +156,11 @@ impl Terrain {
                     ))
                 }
             }
-            if t.points.len() > 128 || breaks.len() > 384 || limits.len() > 128 {
-                return Err("Maximal 128 Punkte und 384 Bruchlinien je Gelände.".into());
+            if t.points.len() > PUNKTE
+                || breaks.len() > BRUCHKANTEN
+                || limits.len() > GRENZPUNKTE
+            {
+                return Err(umfang());
             }
         }
         let ix = |k: &str| {
@@ -184,8 +198,8 @@ impl Terrain {
                 }
                 Some(k) => k,
                 None => {
-                    if self.points.len() >= 128 {
-                        return Err("Maximal 128 Punkte je Gelände. Höhenlinien ausdünnen.".into());
+                    if self.points.len() >= PUNKTE {
+                        return Err(format!("{} Höhenlinien ausdünnen.", umfang()));
                     }
                     self.points.push(Node {
                         code: format!("H{number}.{}", i + 1),
@@ -315,6 +329,38 @@ impl Terrain {
         }
         Ok(rings)
     }
+    /// Kanten an den ersten `bis` Punkten teilen, die auf ihnen liegen.
+    pub fn elementar(&self, kanten: &[[usize; 2]], bis: usize) -> Vec<[usize; 2]> {
+        let orte = self.points[..bis.min(self.points.len())]
+            .iter()
+            .map(|n| n.p)
+            .collect::<Vec<_>>();
+        if orte.is_empty() {
+            return vec![];
+        }
+        let netz = Kanten::neu(&orte);
+        kanten
+            .iter()
+            .filter(|e| e.iter().all(|&k| k < orte.len()))
+            .flat_map(|&[a, b]| {
+                let v = netz.auf(a, b);
+                v.windows(2).map(|w| [w[0], w[1]]).collect::<Vec<_>>()
+            })
+            .collect()
+    }
+    /// Alle erzwungenen Netzkanten: Rand, Aussparungen und Bruchlinien.
+    pub fn zwangskanten(&self) -> HashSet<(usize, usize)> {
+        let ringe = std::iter::once(&self.limits).chain(&self.holes);
+        let mut kanten = ringe
+            .flat_map(|r| r.iter().zip(r.iter().cycle().skip(1)))
+            .map(|(&a, &b)| [a, b])
+            .collect::<Vec<_>>();
+        kanten.extend(&self.breaks);
+        self.elementar(&kanten, self.points.len())
+            .into_iter()
+            .map(|[a, b]| (a.min(b), a.max(b)))
+            .collect()
+    }
     pub fn xyz(&self, t: [usize; 3]) -> [V; 3] {
         t.map(|i| {
             let v = &self.points[i];
@@ -342,17 +388,52 @@ impl Terrain {
         }
         None
     }
+    /// Dasselbe Netz wird beim Prüfen eines Schritts mehrfach gebraucht. Die
+    /// letzten Ergebnisse bleiben deshalb je Rechenfaden erhalten.
     pub fn triangulate(&self) -> Result<Vec<[usize; 3]>, String> {
+        thread_local! {
+            static ZULETZT: std::cell::RefCell<Vec<(Terrain, Vec<[usize; 3]>)>> =
+                const { std::cell::RefCell::new(Vec::new()) };
+        }
+        if let Some(tin) = ZULETZT.with_borrow(|v| {
+            v.iter()
+                .find(|(t, _)| t.gleiches_netz(self))
+                .map(|(_, tin)| tin.clone())
+        }) {
+            return Ok(tin);
+        }
+        let tin = self.dreiecke()?;
+        ZULETZT.with_borrow_mut(|v| {
+            v.truncate(5);
+            v.insert(0, (self.clone(), tin.clone()));
+        });
+        Ok(tin)
+    }
+    fn gleiches_netz(&self, t: &Self) -> bool {
+        let bits = |n: &Node| [n.p.x, n.p.y, n.z].map(f64::to_bits);
+        self.points.len() == t.points.len()
+            && self.limits == t.limits
+            && self.breaks == t.breaks
+            && self.holes == t.holes
+            && self.source == t.source
+            && self
+                .points
+                .iter()
+                .zip(&t.points)
+                .all(|(a, b)| bits(a) == bits(b) && a.code == b.code)
+    }
+    fn dreiecke(&self) -> Result<Vec<[usize; 3]>, String> {
         let n = self.points.len();
-        if !(3..=128).contains(&n)
-            || self.breaks.len() > 384
-            || self.limits.len() > 128
+        if n < 3
+            || n > PUNKTE
+            || self.breaks.len() > BRUCHKANTEN
+            || self.limits.len() > GRENZPUNKTE
             || self.source.chars().count() > 256
             || self.source.chars().any(char::is_control)
         {
-            return Err(
-                "Für das Gelände sind 3 bis 128 Punkte und bis zu 384 Bruchlinien möglich.".into(),
-            );
+            return Err(format!(
+                "Für das Gelände sind 3 bis {PUNKTE} Punkte und bis zu {BRUCHKANTEN} Bruchlinien möglich."
+            ));
         }
         let mut ids = HashSet::new();
         for (i, v) in self.points.iter().enumerate() {
@@ -372,12 +453,14 @@ impl Terrain {
                     i + 1
                 ));
             }
-            if let Some(q) = self.points[..i].iter().find(|q| q.p.dist(v.p) < 1e-5) {
-                return Err(format!(
-                    "Punkt {} liegt an derselben Stelle wie {}. Jede Lage nur einmal vergeben.",
-                    v.code, q.code
-                ));
-            }
+        }
+        let orte = self.points.iter().map(|q| q.p).collect::<Vec<_>>();
+        let mut netz = Kanten::neu(&orte);
+        if let Some((i, k)) = (0..n).find_map(|i| netz.doppelt(i).map(|k| (i, k))) {
+            return Err(format!(
+                "Punkt {} liegt an derselben Stelle wie {}. Jede Lage nur einmal vergeben.",
+                self.points[i].code, self.points[k].code
+            ));
         }
         if self.limits.iter().any(|&i| i >= n) {
             return Err("Ungültige Grundstücksgrenze.".into());
@@ -386,12 +469,6 @@ impl Terrain {
         platte::pruefe(&plot).map_err(|e| format!("Grundstück · {e}"))?;
         let holes = self.check_holes(&plot)?;
         let p = |i: usize| self.points[i].p;
-        let mut edges = BTreeSet::<(usize, usize)>::new();
-        let crossing = |a: usize, b: usize, edges: &BTreeSet<(usize, usize)>| {
-            edges.iter().any(|&(c, d)| {
-                a != c && a != d && b != c && b != d && intersects(p(a), p(b), p(c), p(d))
-            })
-        };
         let boundary = self
             .limits
             .iter()
@@ -406,46 +483,18 @@ impl Terrain {
             if a >= n || b >= n || a == b {
                 return Err("Ungültige Linienenden im Gelände.".into());
             }
-            let mut list = (0..n).filter(|&j| on(p(j), p(a), p(b))).collect::<Vec<_>>();
-            list.sort_by(|&u, &v| p(a).dist(p(u)).total_cmp(&p(a).dist(p(v))));
-            for q in list.windows(2) {
-                let (u, v) = (q[0], q[1]);
-                if crossing(u, v, &edges) {
+            for q in netz.auf(a, b).windows(2) {
+                if netz.kreuzt(q[0], q[1]) {
                     return Err(format!(
                         "Bruchlinie {}–{} kreuzt eine Kante ohne gemeinsamen Höhenpunkt.",
                         self.points[a].code, self.points[b].code
                     ));
                 }
-                edges.insert((u.min(v), u.max(v)));
+                netz.dazu(q[0], q[1]);
             }
         }
-        let mut candidates = Vec::new();
-        for a in 0..n {
-            for b in a + 1..n {
-                if !edges.contains(&(a, b)) {
-                    candidates.push((p(a).dist(p(b)), a, b));
-                }
-            }
-        }
-        candidates.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, a, b) in candidates {
-            if crossing(a, b, &edges) || (0..n).any(|c| c != a && c != b && on(p(c), p(a), p(b))) {
-                continue;
-            }
-            edges.insert((a, b));
-        }
-        let mut adjacent = vec![Vec::<usize>::new(); n];
-        for &(a, b) in &edges {
-            adjacent[a].push(b);
-            adjacent[b].push(a);
-        }
-        for (i, list) in adjacent.iter_mut().enumerate() {
-            let angle = |j| {
-                let v = p(j) - p(i);
-                v.y.atan2(v.x)
-            };
-            list.sort_by(|&a, &b| angle(a).total_cmp(&angle(b)));
-        }
+        netz.fuellen();
+        let adjacent = netz.umlauf();
         let mut tin = Vec::new();
         for (a, list) in adjacent.iter().enumerate() {
             for &b in list {

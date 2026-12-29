@@ -5,7 +5,7 @@ use crate::{
     gebaeude::{House, Plate},
     kern::{Doc, Item, Kind, Pt},
     lokal::Backend,
-    treppe::{Log, Stair},
+    treppe::{Kennung, Log, Stair},
 };
 use eframe::egui::Context;
 use serde::Deserialize;
@@ -92,6 +92,8 @@ pub(crate) fn propose_turn(
 #[derive(Clone, PartialEq)]
 pub struct Base {
     pub ix: usize,
+    /// BIM-27 · Nummer im Geschosspaar.
+    pub nr: u32,
     pub was: Option<Stair>,
     pub z: f64,
     pub clear: f64,
@@ -99,10 +101,16 @@ pub struct Base {
     walls: Vec<(usize, Item)>,
 }
 impl Base {
-    pub fn from(h: &House, d: &Doc, ix: usize) -> Self {
+    pub fn kennung(&self) -> Kennung {
+        Kennung { lower: self.ix, nr: self.nr }
+    }
+    pub fn from(h: &House, d: &Doc, k: impl Into<Kennung>) -> Self {
+        let k = k.into();
+        let ix = k.lower;
         Self {
             ix,
-            was: h.stair(ix).cloned(),
+            nr: k.nr,
+            was: h.treppe(k).cloned(),
             z: h.z(ix),
             clear: h.levels[ix].clear,
             plates: [h.levels[ix].plate.clone(), h.levels[ix + 1].plate.clone()],
@@ -118,7 +126,7 @@ impl Base {
         }
     }
     pub fn fresh(&self, h: &House, d: &Doc) -> bool {
-        self.ix + 1 < h.levels.len() && Self::from(h, d, self.ix) == *self
+        self.ix + 1 < h.levels.len() && Self::from(h, d, self.kennung()) == *self
     }
 }
 #[derive(Clone)]
@@ -146,11 +154,12 @@ impl Edit {
             );
         }
         let mut next = h.clone();
-        next.set_stair(self.base.ix, (!self.remove).then(|| self.stair.clone()));
+        next.set_stair(self.base.kennung(), (!self.remove).then(|| self.stair.clone()));
         next.check_stairs(doc)
     }
-    pub fn from(h: &House, d: &Doc, ix: usize) -> Self {
-        let base = Base::from(h, d, ix);
+    pub fn from(h: &House, d: &Doc, k: impl Into<Kennung>) -> Self {
+        let base = Base::from(h, d, k);
+        let ix = base.ix;
         let stair = base.was.clone().unwrap_or_else(|| {
             let ring = &h.levels[ix].plate.outline;
             let (mut a, mut b) = (ring[0], ring[0]);
@@ -161,6 +170,7 @@ impl Edit {
             let start = Pt::new(a.x + (b.x - a.x) * 0.20, (a.y + b.y) * 0.5);
             let mut s = Stair {
                 lower: ix,
+                nr: base.nr,
                 start,
                 end: Pt::new(start.x + ((b.x - a.x) * 0.60).clamp(1.0, 4.5), start.y),
                 ..Stair::sample()
@@ -267,7 +277,9 @@ impl Plan {
         self.saved_book = self.book.clone();
         self.open_stair(0);
     }
-    pub fn open_stair(&mut self, ix: usize) {
+    pub fn open_stair(&mut self, k: impl Into<Kennung>) {
+        let k = k.into();
+        let ix = k.lower;
         if self.proposal.is_some() || self.job.is_some() {
             self.note("Zuerst den Planauftrag abschließen.", false);
             return;
@@ -280,7 +292,7 @@ impl Plan {
             .st
             .edit
             .as_ref()
-            .is_some_and(|e| e.base.ix != ix && (e.changed() || self.st.job.is_some()))
+            .is_some_and(|e| e.base.kennung() != k && (e.changed() || self.st.job.is_some()))
         {
             self.note("Zuerst den offenen Treppenentwurf prüfen.", false);
             self.tool(Tool::Select);
@@ -288,10 +300,10 @@ impl Plan {
             return;
         }
         if self.st.edit.as_ref().is_none_or(|e| {
-            e.base.ix != ix
+            e.base.kennung() != k
                 || (!e.changed() && self.st.job.is_none() && !e.base.fresh(h, &self.doc))
         }) {
-            self.st.edit = Some(Edit::from(h, &self.doc, ix));
+            self.st.edit = Some(Edit::from(h, &self.doc, k));
             self.st.error.clear();
         }
         self.tool(Tool::Select);
@@ -302,18 +314,19 @@ impl Plan {
             self.st.prompt = BRIEF.into()
         }
     }
-    pub fn reset_stair(&mut self, ix: usize) {
+    pub fn reset_stair(&mut self, k: impl Into<Kennung>) {
+        let k = k.into();
         self.cancel_stair();
         if let Some(h) = &self.book.house {
-            if ix + 1 < h.levels.len() {
-                self.st.edit = Some(Edit::from(h, &self.doc, ix));
+            if k.lower + 1 < h.levels.len() {
+                self.st.edit = Some(Edit::from(h, &self.doc, k));
                 self.st.error.clear()
             }
         }
     }
     pub fn approve_stair(&mut self) -> Result<(), String> {
         let e = self.st.edit.as_ref().ok_or("Kein Entwurf.")?;
-        let ix = e.base.ix;
+        let k = e.base.kennung();
         let mut next = self.book.clone();
         let h = next.house.as_mut().ok_or("Gebäude fehlt.")?;
         e.check(h, &self.doc)?;
@@ -333,15 +346,15 @@ impl Plan {
         if h.stair_log.len() > 100 {
             h.stair_log.remove(0);
         }
-        h.set_stair(ix, result);
+        h.set_stair(k, result);
         h.check(&self.doc)?;
         self.try_commit_all(self.doc.clone(), next, false)?;
-        if self.book.house.as_ref().and_then(|h| h.stair(ix)).is_none() {
+        if self.book.house.as_ref().and_then(|h| h.treppe(k)).is_none() {
             self.cancel_stair();
             self.st.edit = None;
             self.tool(Tool::Select);
         } else {
-            self.reset_stair(ix);
+            self.reset_stair(k);
         }
         self.note(
             "Treppe und Öffnung übernommen. Strg+Z nimmt beides zurück.",
@@ -408,6 +421,10 @@ impl Plan {
     pub fn watch_stair(&mut self, c: &Context) {
         self.treppen_nachpruefen();
         self.erschliessung_nachpruefen(); // BIM-16
+        self.halle_nachpruefen(); // BIM-42
+        self.aussenleitungen_nachpruefen(); // LAND-10
+        crate::werkbereich::nachpruefen::<crate::keller::Bereich>(self); // BIM-37
+        crate::werkbereich::nachpruefen::<crate::schornstein::Bereich>(self); // BIM-37
         let Some(j) = self.st.job.as_ref() else {
             return;
         };

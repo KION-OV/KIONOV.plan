@@ -24,6 +24,9 @@ pub(super) struct Model {
     pub faces: Vec<Face>,
     pub horizontal: Vec<Deck>,
     pub gaps: Vec<Gap>,
+    /// BIM-38: Zonen unter dem Glasdach eines Wintergartens.
+    #[serde(skip)]
+    pub vorbau: std::collections::BTreeMap<usize, crate::vorbau::Raumform>,
 }
 #[derive(Serialize)]
 pub(super) struct Gap {
@@ -31,6 +34,20 @@ pub(super) struct Gap {
     pub wall: Option<u32>,
     pub position: Pt,
     pub reason: String,
+}
+// LIVE-03: Offene Stellen, die beim Zeichnen ständig vorkommen. Nur der
+// Überschlag darf darüber hinwegsehen, siehe `Raumhuelle::ueberschlag`.
+const OHNE_ZONE: &str = "Keine geschlossene Zone.";
+const WANDHOEHE: &str = "Wand reicht nicht exakt bis zur lichten Geschosshöhe.";
+const WANDENDE: &str = "Freies Wandende. Hülle oder Teilwand prüfen.";
+const WANDSTUECK: &str = "Wandabschnitt ohne geschlossene Zone.";
+/// Etwa eine Wand mitten im Raum. Die Raumfläche reicht dann bis zu den
+/// Wandachsen.
+pub(super) const INNENFLAECHE: &str = "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen.";
+impl Gap {
+    pub fn vorlaeufig(&self) -> bool {
+        [OHNE_ZONE, WANDHOEHE, WANDENDE, WANDSTUECK, INNENFLAECHE].contains(&self.reason.as_str())
+    }
 }
 #[derive(Serialize)]
 pub(super) struct Zone {
@@ -46,7 +63,8 @@ pub(super) struct Zone {
     pub contour: Vec<Pt>,
     pub axes: Vec<Pt>,
     pub inside: bool,
-    pub stair_opening: Option<(Pt, Pt)>,
+    /// Öffnungen aller Treppen im Boden (BIM-27).
+    pub stair_openings: Vec<(Pt, Pt)>,
 }
 #[derive(Serialize)]
 pub(super) struct Face {
@@ -124,6 +142,10 @@ impl Model {
             fingerprint,
             ..Self::default()
         };
+        let formen = crate::vorbau::raumformen(doc, book); // BIM-38
+        if !book.vorbauten.is_empty() {
+            m.fingerprint = hash(&(&m.fingerprint, &book.vorbauten));
+        }
         let h = book.house.as_ref();
         if book.rooms.pending() > 0 {
             m.gap(0, None, Pt::default(), "Raumzuordnung prüfen.");
@@ -143,18 +165,21 @@ impl Model {
                     ix,
                     None,
                     walls.first().map_or_else(Pt::default, |w| w.a),
-                    "Keine geschlossene Zone.",
+                    OHNE_ZONE,
                 );
             }
             for (r, label) in rooms.iter().zip(labels) {
                 let label_text = label.info.label();
-                if !r.innen || r.flaeche < EPS {
-                    m.gap(
-                        ix,
-                        None,
-                        r.mitte,
-                        "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen.",
-                    );
+                // BIM-38: Unter dem Glasdach gilt die mittlere Raumhöhe.
+                let form = formen.iter().find(|f| f.ebene == ix && f.waende.iter().all(|w| r.waende.contains(w)));
+                let height = form.map_or(height, |f| f.mittlere(&r.punkte));
+                if let Some(f) = form {
+                    m.vorbau.insert(m.zones.len(), f.clone());
+                }
+                if r.flaeche < EPS {
+                    m.gap(ix, None, r.mitte, "Raum ohne Fläche. Raumkontur prüfen.");
+                } else if !r.innen {
+                    m.gap(ix, None, r.mitte, INNENFLAECHE);
                 }
                 m.zones.push(Zone {
                     id: label.key,
@@ -169,10 +194,7 @@ impl Model {
                     contour: r.punkte.clone(),
                     axes: r.achsen.clone(),
                     inside: r.innen,
-                    stair_opening: ix
-                        .checked_sub(1)
-                        .and_then(|i| h?.stair(i))
-                        .map(|s| s.hole()),
+                    stair_openings: h.map_or(vec![], |h| h.loecher(ix)),
                 });
             }
             if walls.len() > 1000 {
@@ -185,12 +207,13 @@ impl Model {
                 continue;
             }
             for &w in &walls {
-                if (w.height - height).abs() > EPS {
+                let vorbau = formen.iter().any(|f| f.ebene == ix && f.waende.contains(&w.id)); // BIM-38
+                if !vorbau && (w.height - height).abs() > EPS {
                     m.gap(
                         ix,
                         Some(w.id),
                         w.a,
-                        "Wand reicht nicht exakt bis zur lichten Geschosshöhe.",
+                        WANDHOEHE,
                     );
                 }
                 for p in [w.a, w.b] {
@@ -205,7 +228,7 @@ impl Model {
                             ix,
                             Some(w.id),
                             p,
-                            "Freies Wandende. Hülle oder Teilwand prüfen.",
+                            WANDENDE,
                         );
                     }
                 }
@@ -213,6 +236,7 @@ impl Model {
             }
         }
         m.decks();
+        let streifen = m.vorbau_huelle(); // BIM-38
         if let Some(parts)=&book.physics{
             m.fingerprint=hash(&(&m.fingerprint,parts));
             m.parts=parts.clone();m.explicit_parts=true;
@@ -220,7 +244,7 @@ impl Model {
             for (&id,s) in &book.walls{
                 if let Some(e)=s.library_entry(){
                     let k=crate::library::components::wall(id,true);
-                    if m.faces.iter().any(|f|f.wall==id&&f.to.is_none()){
+                    if m.faces.iter().chain(&streifen).any(|f|f.wall==id&&f.to.is_none()){
                         if let Err(reason)=m.parts.set(&k,&crate::library::components::Spec::old(e)){
                             m.gap(0,Some(id),Pt::default(),&reason);
                         }
@@ -229,8 +253,49 @@ impl Model {
             }
         }
         m.envelope(book);
+        // Erst nach den Anschlüssen: Der Streifen endet am Glasdach und nicht
+        // an den Knoten des Grundrisses.
+        m.faces.extend(streifen);
         m.trace = folgen::Trace::from_plan(doc, book, &m);
         m
+    }
+    /// BIM-38: Glasdach mit Giebeln statt flacher Decke. Die Hauswand trennt
+    /// die Räume nur bis zum Anschluss, darüber liegt sie an der Außenluft.
+    /// Diese Streifen gibt die Funktion zurück.
+    fn vorbau_huelle(&mut self) -> Vec<Face> {
+        let mut streifen = Vec::new();
+        for (&i, form) in &self.vorbau {
+            for d in self.horizontal.iter_mut().filter(|d| d.from == i && d.top && d.to.is_none() && !d.junction) {
+                d.area = form.dach(d.area) + form.giebel;
+            }
+            for f in self.faces.iter_mut().filter(|f| f.wall == form.hauswand) {
+                let Some(to) = f.to.filter(|to| *to == i || f.from == i) else { continue };
+                let laenge = f.a.dist(f.b);
+                let frei = f.gross - laenge * form.anschluss;
+                if frei <= EPS {
+                    continue;
+                }
+                f.gross -= frei;
+                f.opaque = (f.opaque - frei).max(0.);
+                if to == i {
+                    streifen.push(Face {
+                        wall: f.wall,
+                        token: f.token.clone(),
+                        from: f.from,
+                        to: None,
+                        a: f.a,
+                        b: f.b,
+                        outward: f.outward,
+                        plan_angle_deg: f.plan_angle_deg,
+                        thickness: f.thickness,
+                        gross: frei,
+                        opaque: frei,
+                        openings: vec![],
+                    });
+                }
+            }
+        }
+        streifen
     }
     pub(super) fn gap(&mut self, ix: usize, wall: Option<u32>, position: Pt, reason: &str) {
         self.gaps.push(Gap {
@@ -280,7 +345,7 @@ impl Model {
                     ix,
                     Some(w.id),
                     at(mid),
-                    "Wandabschnitt ohne geschlossene Zone.",
+                    WANDSTUECK,
                 );
                 continue;
             }
@@ -377,10 +442,10 @@ impl Model {
                     return;
                 };
                 budget = next;
-                let area = intersect(&tris[i], &tris[j], s.stair_opening);
+                let area = intersect(&tris[i], &tris[j], &s.stair_openings);
                 // Eine anders gesetzte Trennwand über dem Raum ist kein Dach.
-                covered_above[i] += intersect(&tris[i], &axes[j], s.stair_opening);
-                covered_below[j] += intersect(&axes[i], &tris[j], s.stair_opening);
+                covered_above[i] += intersect(&tris[i], &axes[j], &s.stair_openings);
+                covered_below[j] += intersect(&axes[i], &tris[j], &s.stair_openings);
                 above[i] += area;
                 below[j] += area;
                 if area > EPS {
@@ -402,13 +467,12 @@ impl Model {
             }
         }
         for (i, r) in self.zones.iter().enumerate() {
-            let hole = (0..self.zones.len()).find_map(|j| {
-                (self.zones[j].floor == r.floor + 1)
-                    .then_some(self.zones[j].stair_opening)
-                    .flatten()
-            });
             let ceiling = platte::flaeche(&r.contour)
-                - hole.map_or(0., |h| crate::mengen::room_cut(&r.contour, h));
+                - self
+                    .zones
+                    .iter()
+                    .find(|z| z.floor == r.floor + 1)
+                    .map_or(0., |z| ausgeschnitten(&r.contour, &z.stair_openings));
             for (top, total, covered, shared) in [
                 (true, ceiling, covered_above[i], above[i]),
                 (false, r.area, covered_below[i], below[i]),
@@ -439,8 +503,13 @@ impl Model {
     }
 }
 
+/// Anteil der Treppenöffnungen an einer Kontur. Die Öffnungen einer Platte
+/// überlagern sich nie, ihre Flächen lassen sich addieren.
+fn ausgeschnitten(kontur: &[Pt], loecher: &[(Pt, Pt)]) -> f64 {
+    loecher.iter().map(|l| crate::mengen::room_cut(kontur, *l)).sum()
+}
 // Sutherland-Hodgman auf disjunkten Dreiecken auch für konkave Raumkonturen.
-pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], hole: Option<(Pt, Pt)>) -> f64 {
+pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], loecher: &[(Pt, Pt)]) -> f64 {
     let mut total = 0.;
     for a in left {
         for b in right {
@@ -464,9 +533,7 @@ pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], hole: Option<(Pt, P
                 }
             }
             if p.len() >= 3 {
-                total += (platte::flaeche(&p)
-                    - hole.map_or(0., |h| crate::mengen::room_cut(&p, h)))
-                .max(0.);
+                total += (platte::flaeche(&p) - ausgeschnitten(&p, loecher)).max(0.);
             }
         }
     }

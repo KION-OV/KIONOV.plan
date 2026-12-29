@@ -13,6 +13,9 @@ use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+pub(crate) mod raumtyp; // BIM-35
+pub(crate) use raumtyp::Kreis;
+
 const COPPER: Color32 = Color32::from_rgb(175, 91, 24);
 const MIST: Color32 = Color32::from_rgb(236, 242, 245);
 

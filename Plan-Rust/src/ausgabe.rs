@@ -228,10 +228,11 @@ pub fn package(d: &Doc, b: &Book) -> Result<Files, String> {
         (format!("{key}.pdf"), pdf),
         (format!("{key}.ifc"), ifc.into_bytes()),
     ];
-    let tabs = mengen::tables(d, b, m);
+    let tabs = crate::hausgruppe::mengen::tabellen(d, b, m, &Default::default()); // BIM-40
     for (name, t) in ["Rooms", "Quantities", "Openings"].iter().zip(tabs.iter()) {
         files.push((format!("{key}-{name}.csv"), mengen::csv(t, m).into_bytes()));
     }
+    files.extend(crate::hausgruppe::mengen::dateien(d, b, m)?); // BIM-40
     if !b.volumes.footings.is_empty() {
         files.push((
             format!("{key}-Foundations.csv"),

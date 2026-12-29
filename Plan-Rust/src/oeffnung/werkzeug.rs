@@ -24,6 +24,9 @@ pub(crate) struct Werkzeug {
     pub(crate) typ: [Option<u32>; 2],
     /// Bezug der Maßeingabe in den Eigenschaften.
     pub(crate) bezug: Bezug,
+    /// BIM-27 · Achsabstand und Anzahl für „Reihe“. Leer gilt ein Vorschlag.
+    pub(crate) reihe_abstand: Option<f64>,
+    pub(crate) reihe_anzahl: Option<usize>,
 }
 
 impl Werkzeug {

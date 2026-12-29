@@ -322,15 +322,75 @@ pub fn mit_loch(ring: &[Pt], lo: Pt, hi: Pt) -> Vec<[Pt; 3]> {
     result
 }
 
-/// Endliche Strecken ab A in Metern. Ein Schnitt entlang der Ausschnittkante
-/// entfernt wie bei strecken() die vollständige berührte Rechteckstrecke.
-pub fn schnitt_mit_loch(ring: &[Pt], lo: Pt, hi: Pt, a: Pt, b: Pt) -> Vec<(f64, f64)> {
-    if loch_ok(ring, lo, hi).is_err() {
+/// BIM-27 · Restfläche ohne alle Rechtecke. Sie dürfen sich nicht berühren.
+/// Ohne Loch gilt [`dreiecke`], mit einem Loch [`mit_loch`].
+pub fn mit_loechern(ring: &[Pt], loecher: &[(Pt, Pt)]) -> Vec<[Pt; 3]> {
+    let Some((&(lo, hi), weitere)) = loecher.split_first() else {
+        return dreiecke(ring);
+    };
+    let mut rest = mit_loch(ring, lo, hi);
+    let mut soll = flaeche(ring) - (hi.x - lo.x) * (hi.y - lo.y);
+    for &(lo, hi) in weitere {
+        if loch_ok(ring, lo, hi).is_err() {
+            return Vec::new();
+        }
+        rest = rest.iter().flat_map(|t| ohne_rechteck(t, lo, hi)).collect();
+        soll -= (hi.x - lo.x) * (hi.y - lo.y);
+    }
+    let ist = rest.iter().map(|t| signed(t)).sum::<f64>();
+    if !ist.is_finite() || (soll - ist).abs() > 1e-8 * soll.max(1.) {
         return Vec::new();
     }
-    let spans = strecken(ring, a, b);
-    // Das Rechteck ist konvex und liefert höchstens ein zusammenhängendes Intervall.
-    let Some((start, end)) = strecken(&rechteck(lo, hi), a, b).into_iter().next() else {
+    rest
+}
+/// Teile eines Dreiecks außerhalb des Rechtecks.
+fn ohne_rechteck(t: &[Pt; 3], lo: Pt, hi: Pt) -> Vec<[Pt; 3]> {
+    let (a, b) = t.iter().fold((t[0], t[0]), |(a, b), p| {
+        (Pt::new(a.x.min(p.x), a.y.min(p.y)), Pt::new(b.x.max(p.x), b.y.max(p.y)))
+    });
+    if a.x >= hi.x || a.y >= hi.y || b.x <= lo.x || b.y <= lo.y {
+        return vec![*t];
+    }
+    let mut result = Vec::new();
+    let mut rest = t.to_vec();
+    for (vertical, bound, sign) in [
+        (true, lo.x, 1.),
+        (true, hi.x, -1.),
+        (false, lo.y, 1.),
+        (false, hi.y, -1.),
+    ] {
+        let (piece, remaining) = teile_an_kante(&rest, vertical, bound, sign);
+        for i in 2..piece.len() {
+            let t = [piece[0], piece[i - 1], piece[i]];
+            if turn(t[0], t[1], t[2]) > EPS * EPS {
+                result.push(t);
+            }
+        }
+        rest = remaining;
+        if rest.len() < 3 {
+            break;
+        }
+    }
+    result
+}
+/// BIM-27 · Schnittstrecken der Platte ohne alle Rechtecke. Ohne Loch gilt
+/// [`strecken`], mit einem Loch [`schnitt_mit_loch`].
+pub fn schnitt_mit_loechern(ring: &[Pt], loecher: &[(Pt, Pt)], a: Pt, b: Pt) -> Vec<(f64, f64)> {
+    let Some((&(lo, hi), weitere)) = loecher.split_first() else {
+        return strecken(ring, a, b);
+    };
+    let mut spans = schnitt_mit_loch(ring, lo, hi, a, b);
+    for &(lo, hi) in weitere {
+        if loch_ok(ring, lo, hi).is_err() {
+            return Vec::new();
+        }
+        spans = ohne_strecke(spans, strecken(&rechteck(lo, hi), a, b).into_iter().next());
+    }
+    spans
+}
+/// Zieht ein Intervall von sortierten Strecken ab.
+fn ohne_strecke(spans: Vec<(f64, f64)>, loch: Option<(f64, f64)>) -> Vec<(f64, f64)> {
+    let Some((start, end)) = loch else {
         return spans;
     };
     let mut result = Vec::with_capacity(spans.len() + 1);
@@ -343,6 +403,17 @@ pub fn schnitt_mit_loch(ring: &[Pt], lo: Pt, hi: Pt, a: Pt, b: Pt) -> Vec<(f64, 
         }
     }
     result
+}
+
+/// Endliche Strecken ab A in Metern. Ein Schnitt entlang der Ausschnittkante
+/// entfernt wie bei strecken() die vollständige berührte Rechteckstrecke.
+pub fn schnitt_mit_loch(ring: &[Pt], lo: Pt, hi: Pt, a: Pt, b: Pt) -> Vec<(f64, f64)> {
+    if loch_ok(ring, lo, hi).is_err() {
+        return Vec::new();
+    }
+    let spans = strecken(ring, a, b);
+    // Das Rechteck ist konvex und liefert höchstens ein zusammenhängendes Intervall.
+    ohne_strecke(spans, strecken(&rechteck(lo, hi), a, b).into_iter().next())
 }
 
 // Für die Übernahme aus dem Wandplan alle Achsen an Kreuzungen, T-Punkten

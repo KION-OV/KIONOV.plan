@@ -22,14 +22,17 @@ mod wand;
 pub(crate) use wand::sample_wall_socket;
 pub(crate) mod fachmodell;
 pub(crate) mod trinkwasser; // SAN-01
+pub(crate) mod uebergabe; // LAND-10
 pub(crate) mod luftkanal; // LUE-04
 mod koordination;
+pub(crate) mod raumtyp; // BIM-35
 pub(crate) use koordination::{durchbruch::WallRequest, Inquiry};
 pub(crate) use koordination::umleitung::{Diversion, RouteUndo};
 pub(crate) use koordination::oeffnungen::Crossings;
 pub(crate) use koordination::oeffnungen::sample_link;
 pub(crate) use koordination::oeffnungen::sample_crossing;
 mod listen;
+mod mengen; // KOS-02
 #[cfg(test)]
 mod tests;
 type Id = u32;

@@ -116,10 +116,11 @@ pub(crate) fn schnitt(book: &Book, a: Pt, b: Pt) -> Vec<(u32, f64, f64, f64)> {
 
 /// Zwischenpodest der Treppe ab `lower` im Schnitt A–B: Abstand ab A von,
 /// bis und absolute Oberkante. `None`, wenn der Schnitt es nicht trifft.
-pub(crate) fn podest_im_schnitt(book: &Book, lower: usize, a: Pt, b: Pt) -> Option<(f64, f64, f64)> {
+pub(crate) fn podest_im_schnitt(book: &Book, k: impl Into<crate::treppe::Kennung>, a: Pt, b: Pt) -> Option<(f64, f64, f64)> {
     let h = Hoehen::aus(book);
-    let ecken = super::podestflaeche(book, lower)?;
-    let z = h.z(lower) + super::podesthoehe(book, lower)?;
+    let k: crate::treppe::Kennung = k.into();
+    let ecken = super::podestflaeche(book, k)?;
+    let z = h.z(k.lower) + super::podesthoehe(book, k)?;
     let (von, bis) = crate::platte::strecken(&ecken, a, b).into_iter().next()?;
     Some((von, bis, z))
 }

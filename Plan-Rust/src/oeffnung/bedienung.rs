@@ -4,7 +4,7 @@
 //! Werkzeugen T und F entsteht die Ausstattung im selben Schritt wie die
 //! Öffnung.
 use super::{
-    anschlag, ansicht, aussenseite, bauarten, pruefe, vorlage, Auftrag, Bezug, Fluegel, Fluegelart, Kastenlage,
+    anschlag, ansicht, aussenseite, bauarten, pruefe, reihe::Reihe, vorlage, Auftrag, Bezug, Fluegel, Fluegelart, Kastenlage,
     Richtung, Seite, Verschattung, Verschattungsart, R,
 };
 use crate::app::{bold, find, txt, Plan, Tool, EDGE, RED, TEAL, WHITE};
@@ -426,8 +426,75 @@ impl Plan {
                 auftrag = Some(Auftrag::Verschattung { id, verschattung: None });
             }
         });
+        // BIM-27: Gleiche Öffnungen bis zum Wandende oder Wandanfang.
+        let mut reihe = None;
+        if let Some(wand) = find(&self.doc, i.host).cloned() {
+            let abstand = self.reihenabstand(i);
+            untermenue(ui, "Als Reihe wiederholen", |ui| {
+                for (titel, zum_anfang) in [("Bis zum Wandanfang", true), ("Bis zum Wandende", false)] {
+                    let n = Reihe::platz(i, &wand, abstand, zum_anfang);
+                    let text = format!("{titel} · {n}, Abstand {} m", super::komma(abstand, 2));
+                    if n > 0 && punkt(ui, &text, "") {
+                        reihe = Some((n, zum_anfang));
+                    }
+                }
+                ui.label(txt("Abstand und Anzahl stehen in den Eigenschaften unter „Reihe …“."));
+            });
+            if let Some((n, zum_anfang)) = reihe {
+                self.oeffnung_reihe(id, abstand, n, zum_anfang);
+            }
+        }
         if let Some(a) = auftrag {
             self.oeffnung_auftrag(a);
+        }
+    }
+
+    /// BIM-27 · Wiederholt die Öffnung in ihrer Wand als einen Schritt.
+    fn oeffnung_reihe(&mut self, id: u32, abstand: f64, anzahl: usize, zum_anfang: bool) {
+        let r = Reihe::fortsetzen(&self.doc, id, abstand, anzahl, zum_anfang);
+        if let Err(e) = r.and_then(|r| r.ausfuehren(self)) {
+            self.note(e, true);
+        }
+    }
+    /// Achsabstand der Reihe: der zuletzt eingestellte, sonst die doppelte Breite.
+    fn reihenabstand(&self, item: &Item) -> f64 {
+        let vorschlag = ((item.a.dist(item.b) * 2.) * 10.).round() / 10.;
+        self.oeffnung.reihe_abstand.unwrap_or(vorschlag.max(0.1))
+    }
+    /// Eingaben „Reihe“ in den Eigenschaften, für Fenster und Türen gleich.
+    fn reihe_eigenschaften(&mut self, ui: &mut Ui, item: &Item, wand: &Item) {
+        ui.set_min_width(230.);
+        ui.label(bold("Reihe in dieser Wand", 12.));
+        let abstand = self.reihenabstand(item);
+        let [anfang, ende] = [true, false].map(|z| Reihe::platz(item, wand, abstand, z));
+        let mut setzen = None;
+        ui.horizontal_wrapped(|ui| {
+            if let Some(v) = zahl(ui, "Achsabstand", abstand, (item.id, "reihe")) {
+                self.oeffnung.reihe_abstand = Some(v);
+                self.oeffnung.reihe_anzahl = None;
+            }
+            let hoechstens = anfang.max(ende).max(1);
+            let mut n = self.oeffnung.reihe_anzahl.unwrap_or(hoechstens).clamp(1, hoechstens);
+            ui.label(txt("Anzahl"));
+            let r = ui.add_sized([52., 24.], DragValue::new(&mut n).range(1..=hoechstens));
+            if r.changed() {
+                self.oeffnung.reihe_anzahl = Some(n);
+            }
+            for (titel, platz, zum_anfang) in [("Zum Wandanfang", anfang, true), ("Zum Wandende", ende, false)] {
+                let k = ui
+                    .add_enabled(platz > 0, Button::new(titel))
+                    .on_hover_text("Setzt gleiche Öffnungen mit diesem Achsabstand. Strg+Z nimmt sie gemeinsam zurück.")
+                    .on_disabled_hover_text("Bis dorthin ist mit diesem Achsabstand kein Platz");
+                #[cfg(test)]
+                ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Öffnung", titel.to_owned())), k.rect));
+                if k.clicked() {
+                    setzen = Some((n.min(platz), zum_anfang));
+                }
+            }
+        });
+        if let Some((n, zum_anfang)) = setzen {
+            ui.close_menu();
+            self.oeffnung_reihe(item.id, abstand, n, zum_anfang);
         }
     }
 
@@ -443,20 +510,28 @@ impl Plan {
         let titel = a.as_ref().map_or(EINFACH.to_owned(), |a| {
             vorlage(&a.vorlage).map_or_else(|| a.vorlage.clone(), |v| v.titel.to_owned())
         });
-        ComboBox::from_id_salt(("oeffnung-eigenschaft-bauart", id))
-            .selected_text(titel)
-            .width(ui.available_width() - 8.)
-            .show_ui(ui, |ui| {
-                if ui.selectable_label(a.is_none(), EINFACH).clicked() && a.is_some() {
-                    auftraege.push(Auftrag::Zuruecksetzen { id });
-                }
-                for v in bauarten(item.kind) {
-                    let an = a.as_ref().is_some_and(|a| a.vorlage == v.id);
-                    if ui.selectable_label(an, v.titel).clicked() && !an {
-                        auftraege.push(Auftrag::Bauart { id, bauart: v.id.into() });
+        ui.horizontal(|ui| {
+            ComboBox::from_id_salt(("oeffnung-eigenschaft-bauart", id))
+                .selected_text(titel)
+                .width((ui.available_width() - 82.).max(90.))
+                .truncate()
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(a.is_none(), EINFACH).clicked() && a.is_some() {
+                        auftraege.push(Auftrag::Zuruecksetzen { id });
                     }
-                }
-            });
+                    for v in bauarten(item.kind) {
+                        let an = a.as_ref().is_some_and(|a| a.vorlage == v.id);
+                        if ui.selectable_label(an, v.titel).clicked() && !an {
+                            auftraege.push(Auftrag::Bauart { id, bauart: v.id.into() });
+                        }
+                    }
+                });
+            // BIM-27: Das Menü hält die Eigenschaften so hoch wie bisher.
+            let r = ui.menu_button("Reihe …", |ui| self.reihe_eigenschaften(ui, &item, &wand)).response;
+            #[cfg(test)]
+            ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Öffnung", "Reihe …".to_owned())), r.rect));
+            r.on_hover_text("Gleiche Öffnungen mit festem Achsabstand in dieser Wand setzen");
+        });
         let Some(a) = a else {
             ui.label(txt("Eine Bauart ergänzt Anschlag, Teilung, Rahmen und Verschattung."));
             for auftrag in auftraege {
@@ -530,8 +605,10 @@ impl Plan {
 
         ui.add_space(4.);
         ui.label(bold("Teilung von innen gesehen", 12.));
-        let arten: &[Fluegelart] = if item.kind == Kind::Door {
-            &[Fluegelart::Dreh, Fluegelart::Schiebe, Fluegelart::Fest]
+        let arten: &[Fluegelart] = if crate::tuer::tor(&a).is_some() {
+            &Fluegelart::TOR // BIM-39
+        } else if item.kind == Kind::Door {
+            &Fluegelart::TUER
         } else {
             &Fluegelart::ALLE
         };
@@ -550,6 +627,7 @@ impl Plan {
                     },
                 );
                 if !matches!(f.art, Fluegelart::Fest | Fluegelart::Kipp)
+                    && !f.art.tor()
                     && ui.small_button(f.band.titel()).on_hover_text("Bandseite, bei Schiebeflügeln die Schieberichtung").clicked()
                 {
                     f.band = f.band.andere();
@@ -564,7 +642,7 @@ impl Plan {
             teilung.remove(n);
             neu = true;
         }
-        if teilung.len() < 6 && ui.small_button("+ Feld").clicked() {
+        if teilung.len() < 6 && crate::tuer::tor(&a).is_none() && ui.small_button("+ Feld").clicked() {
             let art = if item.kind == Kind::Door { Fluegelart::Dreh } else { Fluegelart::Fest };
             teilung.push(Fluegel::neu(art, Seite::Rechts));
             neu = true;
@@ -595,6 +673,7 @@ impl Plan {
             auftraege.push(Auftrag::Rahmen { id, rahmen });
         }
 
+        self.tuer_eigenschaften(ui, &item, &a, &mut auftraege); // BIM-39
         ui.add_space(4.);
         ui.label(bold("Verschattung", 12.));
         let art = a.verschattung.map(|v| v.art);

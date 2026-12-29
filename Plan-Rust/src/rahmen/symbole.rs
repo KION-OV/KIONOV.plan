@@ -38,6 +38,17 @@ pub(super) fn zeichnen(p: &Painter, c: Pos2, name: &str, farbe: Color32) {
             linie(&[(5., 5.), (15., 15.)], fein);
             linie(&[(15., 5.), (5., 15.)], fein);
         }
+        // BIM-33 · Achsraster: zwei Achsen je Richtung mit Blasen.
+        "axes" => {
+            for x in [8., 15.] {
+                linie(&[(x, 5.), (x, 18.)], fein);
+                p.circle_stroke(at(x, 3.), 2., fein);
+            }
+            for y in [9., 15.] {
+                linie(&[(5., y), (18., y)], fein);
+                p.circle_stroke(at(3., y), 2., fein);
+            }
+        }
         // BIM-11 · Luftraum: Deckenöffnung mit Diagonalkreuz und Höhensprung.
         "void" => {
             linie(&[(3., 3.), (17., 3.), (17., 13.), (3., 13.), (3., 3.)], strich);

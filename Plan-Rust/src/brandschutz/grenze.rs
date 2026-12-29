@@ -69,12 +69,12 @@ pub(crate) fn raeume(doc: &Doc, book: &Book) -> Vec<Raumteil> {
 fn raeume_auf(book: &Book, i: usize, e: &Ebene) -> Vec<Raumteil> {
     let raeume = crate::raeume::erkennen(e.doc);
     let stempel = crate::raumdaten::stamps(book, i, &raeume);
-    let loch = treppenloch(book, i);
+    let loecher = treppenloecher(book, i);
     raeume
         .into_iter()
         .zip(stempel)
         .map(|(r, s)| {
-            let treppe = loch.map_or(0., |l| crate::mengen::room_cut(&r.punkte, l));
+            let treppe: f64 = loecher.iter().map(|l| crate::mengen::room_cut(&r.punkte, *l)).sum();
             let abzug = (treppe + book.teilebenen.abzug(i, &r.punkte)).min(r.flaeche);
             Raumteil {
                 ebene: i,
@@ -90,10 +90,9 @@ fn raeume_auf(book: &Book, i: usize, e: &Ebene) -> Vec<Raumteil> {
         })
         .collect()
 }
-/// Loch der Treppe, die aus dem Geschoss darunter kommt.
-fn treppenloch(book: &Book, ebene: usize) -> Option<(Pt, Pt)> {
-    let unten = ebene.checked_sub(1)?;
-    book.house.as_ref()?.stair(unten).map(|s| s.hole())
+/// Löcher der Treppen, die aus dem Geschoss darunter kommen.
+fn treppenloecher(book: &Book, ebene: usize) -> Vec<(Pt, Pt)> {
+    book.house.as_ref().map_or(vec![], |h| h.loecher(ebene))
 }
 
 /// Leitet alle Grenzen ab. Ohne Abschnitte ist das Ergebnis leer.
@@ -298,19 +297,24 @@ fn waende(
 /// Öffnungen, die alle Schichten der Decke unter `ebene` durchdringen.
 fn deckenoeffnungen(book: &Book, ebene: usize, g: &mut Grenzen) -> Vec<Deckenoeffnung> {
     let mut out = Vec::new();
-    if let Some(l) = treppenloch(book, ebene) {
+    for (n, l) in treppenloecher(book, ebene).into_iter().enumerate() {
         out.push(Deckenoeffnung {
-            name: "Treppenöffnung".into(),
+            name: if n == 0 { "Treppenöffnung".into() } else { format!("Treppenöffnung {}", n + 1) },
             durchbruch: false,
             formen: formen::rechteck(l),
         });
     }
+    // BIM-37: Der Schornstein durchdringt die Decke.
+    let zuege: Vec<_> = crate::schornstein::oeffnung::je_zug(book, ebene).collect();
+    let zugname = crate::schornstein::oeffnung::deckenname;
+    out.extend(zuege.iter().map(|(id, k)| Deckenoeffnung { name: zugname(*id), durchbruch: true, formen: formen::aus(k) }));
     let verwaltet: Vec<String> = book
         .teilebenen
         .bereiche
         .values()
         .filter(|b| b.offen_auf(ebene))
         .map(|b| b.oeffnung())
+        .chain(zuege.iter().map(|z| zugname(z.0)))
         .collect();
     for b in book
         .teilebenen

@@ -102,13 +102,7 @@ fn geometry(d: &Doc, b: &Book, refpt: Pt, view: View, axis: Option<Axis>) -> Vec
         }
     }
     for deck in sc.decks {
-        for path in [
-            Some(deck.outline.as_slice()),
-            deck.well.as_ref().map(|w| w.as_slice()),
-        ]
-        .into_iter()
-        .flatten()
-        {
+        for path in std::iter::once(deck.outline.as_slice()).chain(deck.wells.iter().map(|w| w.as_slice())) {
             for (a, b) in path.iter().zip(path.iter().cycle().skip(1)) {
                 quad(
                     [a.z(deck.low), b.z(deck.low), b.z(deck.top), a.z(deck.top)].map(project),

@@ -111,7 +111,7 @@ impl Plan {
                     let same =
                         decode(data.as_bytes()).is_ok_and(|(d, b)| d == self.doc && b == self.book);
                     let h = self.book.house.as_ref().unwrap();
-                    let s = h.stair(0).unwrap();
+                    let s = h.treppe(0).unwrap();
                     let preserved = h
                         .doc(&self.doc, 0)
                         .items

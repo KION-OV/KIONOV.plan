@@ -395,6 +395,10 @@ impl Book {
         }
     }
     pub fn equivalent(&self, doc: &Doc, other: &Book, other_doc: &Doc) -> bool {
+        // BIM-40: Welches Haus gerade in der Zeichnung liegt, ändert nichts.
+        if let Some((d, b)) = crate::hausgruppe::angeglichen(doc, self, other) {
+            return b.equivalent(&d, other, other_doc);
+        }
         if self.index() == other.index() {
             return doc == other_doc && self == other;
         }
@@ -468,7 +472,9 @@ impl Plan {
         let (section, view) = (self.section.open, self.perspective);
         let output = self.out.open;
         let tech = self.tech.open;
+        let raumwahl = self.einheiten.wahl;
         self.tool(Tool::Select);
+        self.einheiten.wahl = raumwahl; // BIM-34: Wohnung über mehrere Geschosse
         self.tech.open = tech;
         self.out.open = output;
         self.select(None);

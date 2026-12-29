@@ -38,7 +38,7 @@ pub(crate) fn check_cut_scene(p: &Plan) -> Result<serde_json::Value, String> {
             reduced.cap = false
         }
         let draw = reduced.build(None);
-        let got = &draw.scene.volumes;
+        let got = &draw.scene.volumes[..draw.scene.volumes.len() - draw.scene.umfeld];
         let wanted = &normal.volumes;
         let check = |rows: &[([super::V; 3], [u8; 3])]| {
             rows.iter()
@@ -71,6 +71,11 @@ pub(crate) fn check_cut_scene(p: &Plan) -> Result<serde_json::Value, String> {
         Ok([check(got), edge])
     };
     Ok(serde_json::json!({"haus":count(false)?,"geschoss":count(true)?}))
+}
+/// Szene des Fensters für Prüfungen der Umgebung.
+#[cfg(test)]
+pub(super) fn umfeldprobe(p: &Plan) -> Scene {
+    Source::for_view(p, true).build(None).scene
 }
 pub(super) fn render_source(p:&Plan)->(Doc,Book){let s=Source::new(p);(s.doc,s.book)}
 /// Zeigt ein Raum im Raumbuch seinen Belag? Nur dann teilt die Szene die Böden
@@ -115,6 +120,7 @@ impl Source {
             site: b.site.clone(),
             decken: b.decken.clone(),
             fassaden: b.fassaden.clone(), // BIM-15
+            glaswaende: b.glaswaende.clone(), // BIM-39
             blender: b.blender.sichtbare(), // CAD-12
             oeffnungen: b.oeffnungen.clone(),
             freiraeume: b.freiraeume.clone(), // DET-05
@@ -122,7 +128,9 @@ impl Source {
             tragwerk: b.tragwerk.clone(),
             solar: b.solar.clone(), // BIM-22
             dacheinbauten: b.dacheinbauten.clone(), // BIM-24
+            vorbauten: b.vorbauten.clone(), // BIM-38
             dachsicherheit: b.dachsicherheit.clone(), // BIM-26
+            hausgruppe: b.hausgruppe.clone(), // BIM-40
             flachdach: b.flachdach.clone(), // BIM-25
             // BIM-13: Nur Lage und Maße, die Regendaten braucht die Szene nicht.
             regenwasser: crate::regenwasser::Entwaesserung {
@@ -132,6 +140,12 @@ impl Source {
             },
             teilebenen: b.teilebenen.clone(),
             erschliessung: b.erschliessung.clone(), // BIM-16
+            achsen: b.achsen.clone(), // BIM-33
+            hallenbau: b.hallenbau.clone(), // BIM-42
+            balkone: b.balkone.clone(), // BIM-32
+            aussenleitungen: b.aussenleitungen.clone(), // LAND-10
+            keller: b.keller.clone(), // BIM-37
+            schornsteine: b.schornsteine.clone(), // BIM-37
             ..Book::default()
         };
         Self {
@@ -177,6 +191,7 @@ impl Source {
             && self.book.site == p.book.site
             && self.book.decken == p.book.decken
             && self.book.fassaden == p.book.fassaden // BIM-15
+            && self.book.glaswaende == p.book.glaswaende // BIM-39
             && self.book.blender.gleiche_ansicht(&p.book.blender) // CAD-12
             && self.book.oeffnungen == p.book.oeffnungen
             && self.book.freiraeume == p.book.freiraeume // DET-05
@@ -184,12 +199,20 @@ impl Source {
             && self.book.tragwerk == p.book.tragwerk
             && self.book.solar == p.book.solar // BIM-22
             && self.book.dacheinbauten == p.book.dacheinbauten // BIM-24
+            && self.book.vorbauten == p.book.vorbauten // BIM-38
             && self.book.dachsicherheit == p.book.dachsicherheit // BIM-26
+            && self.book.hausgruppe == p.book.hausgruppe // BIM-40
             && self.book.flachdach == p.book.flachdach // BIM-25
             && self.book.regenwasser.rinnen == p.book.regenwasser.rinnen // BIM-13
             && self.book.regenwasser.fallrohre == p.book.regenwasser.fallrohre
             && self.book.teilebenen == p.book.teilebenen
             && self.book.erschliessung == p.book.erschliessung // BIM-16
+            && self.book.achsen == p.book.achsen // BIM-33
+            && self.book.hallenbau == p.book.hallenbau // BIM-42
+            && self.book.balkone == p.book.balkone // BIM-32
+            && self.book.aussenleitungen == p.book.aussenleitungen // LAND-10
+            && self.book.keller == p.book.keller // BIM-37
+            && self.book.schornsteine == p.book.schornsteine // BIM-37
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms
@@ -219,7 +242,7 @@ impl Source {
         }))
     }
     fn build(&self, config: Option<gpu::Config>) -> Prepared {
-        let scene = if let Some(h) = self.book.house.as_ref().filter(|_| self.single) {
+        let mut scene = if let Some(h) = self.book.house.as_ref().filter(|_| self.single) {
             super::storey_scene(
                 &self.doc,
                 h,
@@ -233,6 +256,9 @@ impl Source {
         } else {
             prepare(&self.doc, &self.book, self.sel, self.gap, self.cap)
         };
+        if !self.single {
+            scene.add_umfeld(&self.doc, &self.book); // LAND-13
+        }
         if let Some(config) = config {
             let fast = Preview::projection(&scene);
             if let Some(model) = gpu::Model::new(&scene, &fast, config) {
@@ -391,6 +417,17 @@ impl Viewport {
             cam.scale * area.x * scale / w as f32,
             f.zoom,
         ))
+    }
+    /// BIM-33: Bildpunkt eines Punkts im Plan mit seiner Höhe in Metern.
+    pub(crate) fn bildpunkt(&self, p: &Plan, area: Rect, q: crate::kern::Pt, z: f64) -> Option<eframe::egui::Pos2> {
+        let sc = self.scene.as_ref()?;
+        let f = self.desired?;
+        let [w, h] = f.size;
+        let mut cam = Camera::new(&sc.fast.camera_points, f.yaw, f.pitch, w, h);
+        cam.adjust(w, h, f.zoom, f.pan);
+        let origin = super::fokus::origin(p.current(), &p.book);
+        let at = cam.project(super::V::from(q - origin).z(z as f32));
+        Some(area.min + area.size() * Vec2::new(at.0 / w as f32, at.1 / h as f32))
     }
     pub(super) fn detail_log(&self) -> [u64; 13] {
         self.stats.lod.lock().map(|v| *v).unwrap_or_default()
@@ -578,6 +615,13 @@ impl Viewport {
             f.big,
             self.visual,
         ))
+    }
+    /// LAND-13 · Ebenen der Umgebung im gezeigten Bild.
+    pub(crate) fn umfeld(&self) -> &[crate::grundstueck::umgebung::koerper::Ebenenbild] {
+        match &self.scene {
+            Some(s) => &s.scene.umfeldbild,
+            None => &[],
+        }
     }
     pub(crate) fn failed(&self) -> bool {
         self.failed

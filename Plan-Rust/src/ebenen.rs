@@ -191,7 +191,8 @@ pub(crate) fn revise_layers(doc:&Doc, book:&Book,e:&Edit,layers:Option<[f64;3]>,
         if (s.rise(h) - s.rise(&old)).abs() > 1e-8 {
             follows.push(
                 format!(
-                    "Treppe   ·   {:.1} → {:.1} mm je Stufe",
+                    "{}   ·   {:.1} → {:.1} mm je Stufe",
+                    s.kennung().wort(),
                     s.rise(&old) * 1000.,
                     s.rise(h) * 1000.
                 )
@@ -370,7 +371,7 @@ fn plan_stamp(ui: &mut Ui, pts: &[Pt], doc: &Doc, height: f32, h: &House) {
         pts.iter().copied().map(at).collect(),
         Stroke::new(1.6f32, TEAL),
     ));
-    if let Some(s) = h.active.checked_sub(1).and_then(|i| h.stair(i)) {
+    for s in h.treppen_in(h.active) {
         let (a, b) = s.hole();
         pen.rect(
             Rect::from_two_pos(at(a), at(b)),
@@ -407,14 +408,17 @@ impl Plan {
         }
         let h = book.house.as_mut().unwrap();
         if let Some(copy) = copy {
-            let source = h.doc(&self.doc, h.levels.len() - 1).clone();
+            let von = h.levels.len() - 1;
+            let source = h.doc(&self.doc, von).clone();
             h.add(&self.doc, copy)?;
             if copy {
+                let mut nummern = std::collections::HashMap::new(); // BIM-35
                 for (i, j) in source
                     .items
                     .iter()
                     .zip(&h.levels.last().unwrap().plan.items)
                 {
+                    nummern.insert(i.id, j.id);
                     book.types.copy(i.id, j.id);
                     book.oeffnungen.kopieren(i.id, j.id); // BIM-14
                     book.freiraeume.kopieren(i.id, j.id); // DET-02
@@ -425,8 +429,10 @@ impl Plan {
                         book.windows.insert(j.id, s);
                     }
                 }
+                crate::raumtypen::kopie::geschoss(&mut book, von, von + 1, &nummern);
             }
         }
+        let h = book.house.as_ref().unwrap();
         h.check(&self.doc)?;
         let ix = h.levels.len() - 1;
         self.try_commit_all(self.doc.clone(), book, false)?;
@@ -1024,6 +1030,7 @@ if ui.available_width()>812.{                    ui.label(txt(format!("{}    /  
                 });
         }
         crate::raum::messfenster::mark("Geschosse");
+        self.kennzahlenzeilen(c); // LIVE-01
         CentralPanel::default()
             .frame(
                 Frame::new()

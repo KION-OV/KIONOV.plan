@@ -42,8 +42,8 @@ fn former(sc: &Scene, fast: &Preview) -> Vec<Point> {
                 .iter()
                 .for_each(|t| tri(t.map(|p| p.z(d.top)), surface)),
         }
-        let well = d.well.as_ref().map(|q| q.to_vec()).unwrap_or_default();
-        let mut rings = vec![(d.outline.clone(), false), (well, true)];
+        let mut rings = vec![(d.outline.clone(), false)];
+        rings.extend(d.wells.iter().map(|q| (q.to_vec(), true)));
         rings.extend(d.luft.iter().cloned());
         let mut bands = match d.holz {
             Some(layers) => layers.to_vec(),
@@ -83,7 +83,7 @@ fn former_need(sc: &Scene, corners: usize) -> u64 {
     let edges: usize = sc
         .decks
         .iter()
-        .map(|d| d.outline.len() + if d.well.is_some() { 4 } else { 0 } + luft(d))
+        .map(|d| d.outline.len() + 4 * d.wells.len() + luft(d))
         .sum();
     let strokes = sc.markers.len() + sc.lines.len() + edges;
     (sc.bricks.len() * 56 + corners * 16 + sc.panes.len() * 36 + strokes * 36) as u64
@@ -161,7 +161,7 @@ fn rechteckplatte_von_hand_gerechnet() {
     let mut sc = Scene::default();
     sc.decks.push(Deck {
         outline: v.to_vec(),
-        well: None,
+        wells: Vec::new(),
         triangles: vec![[v[0], v[1], v[2]], [v[2], v[3], v[0]]],
         low: 3.,
         joint: 3.1,
@@ -185,7 +185,7 @@ fn plate(luft: Vec<(Vec<V>, bool)>, holz: Option<[(f32, f32, Rgb); 3]>) -> Deck 
     Deck {
         triangles: vec![[v[0], v[1], v[2]], [v[2], v[3], v[0]]],
         outline: v,
-        well: None,
+        wells: Vec::new(),
         low: 3.,
         joint: 3.1,
         top: 3.3,

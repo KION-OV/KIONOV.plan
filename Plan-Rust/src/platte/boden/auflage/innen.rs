@@ -11,21 +11,21 @@ fn measure(plan: &Doc, book: &Book, w: &Item, ix: usize) -> Option<Ends> {
     let h = book.house.as_ref()?;
     let floor = &h.levels.get(ix)?.plate;
     let ceiling = h.levels.get(ix + 1).map_or(&h.roof, |l| &l.plate);
-    let above = h.stair(ix).map(|s| s.hole());
-    let below = ix.checked_sub(1).and_then(|i| h.stair(i)).map(|s| s.hole());
+    let above = h.loecher(ix + 1);
+    let below = h.loecher(ix);
     let openings = plan
         .items
         .iter()
         .filter(|o| o.host == w.id && o.kind.is_opening())
         .collect::<Vec<_>>();
     let body = crate::schichten::einzelwand(plan, book, w, &openings)?;
-    let cut = |top, plate: &Plate, hole| {
-        let f = |layer| layer_cut(&body, w, top, plate, hole, layer);
+    let cut = |top, plate: &Plate, loecher: &[(Pt, Pt)]| {
+        let f = |layer| layer_cut(&body, w, top, plate, loecher, layer);
         Some([f(Lage::Aussen)?, f(Lage::Kern)?, f(Lage::Innen)?])
     };
     Some(Ends {
-        head: cut(true, ceiling, above)?,
-        foot: cut(false, floor, below)?,
+        head: cut(true, ceiling, &above)?,
+        foot: cut(false, floor, &below)?,
     })
 }
 

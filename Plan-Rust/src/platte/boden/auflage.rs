@@ -29,9 +29,9 @@ fn schnitt(
     w: &Item,
     oben: bool,
     platte: &Plate,
-    loch: Option<(Pt, Pt)>,
+    loecher: &[(Pt, Pt)],
 ) -> Option<Schnitt> {
-    layer_cut(wand, w, oben, platte, loch, Lage::Kern)
+    layer_cut(wand, w, oben, platte, loecher, Lage::Kern)
 }
 
 fn layer_cut(
@@ -39,7 +39,7 @@ fn layer_cut(
     w: &Item,
     oben: bool,
     platte: &Plate,
-    loch: Option<(Pt, Pt)>,
+    loecher: &[(Pt, Pt)],
     layer: Lage,
 ) -> Option<Schnitt> {
     let len = w.a.dist(w.b);
@@ -48,7 +48,7 @@ fn layer_cut(
     }
     let achse = (w.b - w.a) * (1. / len);
     let mut deckung = vec![ring(&platte.outline, false)];
-    if let Some((lo, hi)) = loch {
+    for &(lo, hi) in loecher {
         loch_ok(&platte.outline, lo, hi).ok()?;
         deckung.push(ring(&rechteck(lo, hi), true));
     }
@@ -116,10 +116,9 @@ impl Auflage {
         let ix = h.position(w.id);
         let f = h.levels.get(ix)?;
         let oben = h.levels.get(ix + 1).map_or(&h.roof, |next| &next.plate);
-        let unten = ix.checked_sub(1).and_then(|i| h.stair(i));
         Some(Self {
-            kopf: schnitt(wand, w, true, oben, h.stair(ix).map(|s| s.hole()))?,
-            fuss: schnitt(wand, w, false, &f.plate, unten.map(|s| s.hole()))?,
+            kopf: schnitt(wand, w, true, oben, &h.loecher(ix + 1))?,
+            fuss: schnitt(wand, w, false, &f.plate, &h.loecher(ix))?,
             abstand: f.clear - w.height,
             estrich: fuss == Some(Foot::Estrich),
         })
@@ -180,7 +179,7 @@ mod tests {
             &w,
             true,
             &plate,
-            Some((Pt::new(3., 3.), Pt::new(5., 4.))),
+            &[(Pt::new(3., 3.), Pt::new(5., 4.))],
         )
         .unwrap();
         assert!(

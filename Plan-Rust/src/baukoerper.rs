@@ -23,6 +23,10 @@ pub(crate) mod gruendung;
 #[allow(dead_code, unused_imports)]
 pub(crate) mod wandform;
 mod mehrlauf;
+// BIM-30 · Mehrere freie Platten in einem Schritt.
+// Bisher nur in Tests benutzt, seit Balkone ein eigenes Bauteil sind.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod plattenserie;
 mod treppenfenster;
 pub(crate) use mehrlauf::{Form, Turn};
 #[cfg(test)]

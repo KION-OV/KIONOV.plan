@@ -315,7 +315,7 @@ fn plate_hit(
     h: f64,
     plate: &crate::gebaeude::Plate,
     top: f64,
-    hole: Option<(Pt, Pt)>,
+    loecher: &[(Pt, Pt)],
 ) -> Option<f64> {
     let mut t = [0., 1.];
     let length = e.a.dist(e.b);
@@ -333,7 +333,7 @@ fn plate_hit(
     if length < EPS {
         let lo = e.a - Pt::new(r, h);
         let hi = e.a + Pt::new(r, h);
-        if hole.is_some_and(|(x, y)| {
+        if loecher.iter().any(|(x, y)| {
             lo.x >= x.x - EPS && lo.y >= x.y - EPS && hi.x <= y.x + EPS && hi.y <= y.y + EPS
         }) {
             return None;
@@ -362,13 +362,14 @@ fn plate_hit(
             if high - low <= EPS {
                 continue;
             }
-            if let Some((lo, hi)) = hole {
-                if [low, high].iter().all(|q| {
+            // Der Abschnitt liegt ganz in einer Treppenöffnung.
+            if loecher.iter().any(|(lo, hi)| {
+                [low, high].iter().all(|q| {
                     let p = e.at(*q) + delta;
                     p.x >= lo.x - EPS && p.x <= hi.x + EPS && p.y >= lo.y - EPS && p.y <= hi.y + EPS
-                }) {
-                    continue;
-                }
+                })
+            }) {
+                continue;
             }
             return Some((low + high) * 0.5);
         }
@@ -519,17 +520,13 @@ fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
         }
         if let Some(h) = &b.house {
             let plate = &h.levels[ix].plate;
-            let hole = h
-                .stairs
-                .iter()
-                .find(|s| s.lower + 1 == ix)
-                .map(|s| s.hole());
+            let loecher = h.loecher(ix);
             record(
                 b.identity.key(&format!("slab/{ix}")),
                 format!("Platte · {}", b.level_name(ix)),
                 plate.depth(),
                 e.a.dist(e.b) < EPS,
-                &|clear| plate_hit(e, width + clear, height + clear, plate, z, hole),
+                &|clear| plate_hit(e, width + clear, height + clear, plate, z, &loecher),
             );
             if ix + 1 == h.levels.len() {
                 let top = z + h.levels[ix].clear + h.roof.depth();
@@ -538,7 +535,7 @@ fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
                     "Dachplatte".into(),
                     h.roof.depth(),
                     e.a.dist(e.b) < EPS,
-                    &|clear| plate_hit(e, width + clear, height + clear, &h.roof, top, None),
+                    &|clear| plate_hit(e, width + clear, height + clear, &h.roof, top, &[]),
                 );
             }
             for stair in h.stairs.iter().filter(|s| s.lower == ix) {
@@ -548,8 +545,8 @@ fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
                 }
                 let rise = stair.rise(h);
                 record(
-                    b.identity.key(&format!("stair/{ix}")),
-                    format!("Treppe · {}", b.level_name(ix)),
+                    b.identity.key(&format!("stair/{}", stair.kennung().schluessel())),
+                    format!("{} · {}", stair.kennung().wort(), b.level_name(ix)),
                     rise,
                     false,
                     &|clear| {

@@ -25,7 +25,26 @@ G;A;B;C;D
 
 Beim Export stehen Höhenlinien als Punkte und Bruchlinien in der Datei. Ein Beispiel mit Aussparung ist die [Böschung mit Hof](../../Test/LAND-02/Boeschung-Hof.csv).
 
-Die lokale Studie verarbeitet bis zu 128 Punkte und 384 Bruchlinien. Die Triangulation behält Grenz- und Bruchlinien bei. Sie ergänzt die kürzesten kreuzungsfreien Verbindungen zuerst. Die angezeigten Höhen entstehen durch lineare Interpolation innerhalb der Dreiecke. Grundstücksfläche und geneigte Geländeoberfläche sind getrennte Größen.
+Die lokale Studie verarbeitet bis zu 4.000 Punkte und 12.000 Bruchlinien. Die Triangulation behält Grenz- und Bruchlinien bei. Sie ergänzt die kürzesten kreuzungsfreien Verbindungen zuerst. Die angezeigten Höhen entstehen durch lineare Interpolation innerhalb der Dreiecke. Grundstücksfläche und geneigte Geländeoberfläche sind getrennte Größen.
+
+### LandXML, DXF, XYZ und ASC
+
+**Gelände öffnen** und **Datei öffnen …** in den Erdarbeiten lesen neben der CSV-Datei auch Dateien aus der Vermessung, bis 64 MiB:
+
+| Format | Gelesen wird | Hinweis |
+| --- | --- | --- |
+| LandXML `.xml`, `.landxml` | Dreiecksfläche, sonst Punkte, Bruchlinien, Höhenlinien und Rand | Nur Meter. Koordinaten stehen als Nord, Ost, Höhe. |
+| DXF `.dxf` als Text | `3DFACE`, sonst `POINT`, `LINE`, `LWPOLYLINE` und `POLYLINE` mit Höhe | Andere Elemente und Elemente ohne Höhe nennt die Meldung. |
+| Punktliste `.xyz`, `.txt` | Ost, Nord, Höhe je Zeile, auf Wunsch mit Kennung davor | Regelmäßige Punkte gelten als Raster. |
+| Höhenraster `.asc` | Raster mit Kopfzeilen, Lücken als `NODATA_value` | Zu dichte Raster werden ausgedünnt. |
+
+Eine vorhandene Dreiecksfläche bleibt Dreieck für Dreieck erhalten. Kanten, die das eigene Verfahren anders legen würde, stehen danach als Bruchlinien im Gelände. Aus Punkten und Linien entsteht das Netz wie bei der CSV-Datei.
+
+Mit **Grundstücksgrenze behalten** wird die Aufnahme genau auf das vorhandene Grundstück zugeschnitten. Die Höhen auf der Grenze folgen der Aufnahme. Deckt sie das Grundstück nicht ganz ab, bleibt das Gelände unverändert, und eine Meldung nennt den Grund. Ohne die Auswahl gilt die ganze Datei.
+
+Landeskoordinaten passen zur Lage des Grundstücks, sobald diese über die Flurstücke bekannt ist. ETRS89 / UTM 32 und 33 werden ineinander umgerechnet. Für andere Bezugssysteme, die ein amtliches Gitter brauchen, erscheint eine Fehlermeldung. Ohne bekannte Lage setzt PLAN einen Nullpunkt auf volle 100 m und schreibt ihn in die Quellenangabe.
+
+Beim Ausdünnen eines Rasters nennt die Meldung die neue Weite und die größte Abweichung von den Rasterpunkten. Synthetische Beispiele liegen unter [Test/LAND-02/Import](../../Test/LAND-02/Import/).
 
 **Beispiel laden** erzeugt drei Varianten für dasselbe Grundstück. Die Vergleichsfläche entspricht der Länge mal Breite an den Wandachsen, multipliziert mit der Geschosszahl. Sie dient der Entwurfsentscheidung. Der Bezug des fertigen Fußbodens liegt in der gewählten Geländehöhe. Bei einer neuen Zeichnung entstehen nur auf ausdrückliche Auswahl die Geschosse der aktiven Variante mit 24 cm starken Wänden, 22 cm Rohplatte und 11 cm Fußbodenaufbau. Im Bestand können zusätzlich freie Geschossplatten eines separaten Flügels entstehen. Die vorhandenen Geschosse bleiben erhalten.
 

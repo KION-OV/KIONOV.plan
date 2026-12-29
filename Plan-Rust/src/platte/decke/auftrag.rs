@@ -194,6 +194,7 @@ impl Auftrag {
         let (mut decken, text) = self.anwenden(&p.book.decken)?;
         // BIM-11: Lufträume und Teilgeschosse schneiden auch neue und geänderte Decken aus.
         p.book.teilebenen.abgleichen_soweit(&mut decken);
+        crate::schornstein::oeffnung::decken_oeffnen(&p.book, &mut decken); // BIM-37
         let mut book = p.book.clone();
         book.decken = decken;
         p.install_ready(p.doc.clone(), book, false);

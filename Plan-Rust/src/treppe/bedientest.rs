@@ -160,7 +160,7 @@ fn g_ziehen_tippen_form_wechseln_und_zuruecknehmen() {
 
     // Typwechsel wie im Rechtsklickmenü, dann zweimal Strg+Z.
     let gesetzt = ui.plan.book.clone();
-    super::auftrag::Auftrag::Bauart { geschoss: 0, bauart: super::form::Bauart::Holz }
+    super::auftrag::Auftrag::Bauart { geschoss: 0, nr: 0, bauart: super::form::Bauart::Holz }
         .ausfuehren(&mut ui.plan)
         .unwrap();
     ui.frame(vec![], Modifiers::NONE);
@@ -184,7 +184,7 @@ fn rechtsklick_auf_die_treppe_zeigt_die_treppenbefehle() {
     ui.frame(vec![], Modifiers::NONE);
     let menue = ui.plan.masse.menue.as_ref().map(|m| m.ziel);
     assert!(
-        matches!(menue, Some(crate::kontext::Ziel::Treppe(0))),
+        matches!(menue, Some(crate::kontext::Ziel::Treppe(k)) if k == crate::treppe::Kennung::from(0usize)),
         "Menü für die Treppe: {menue:?}"
     );
 }
@@ -203,4 +203,24 @@ fn rechtsklick_beendet_den_zug_und_esc_das_werkzeug() {
     ui.key(Key::Escape, false);
     assert!(!ui.plan.treppe_aktiv());
     assert!(ui.treppe().is_none());
+}
+
+/// BIM-27: Das Menü gehört zur Treppe unter dem Zeiger, nicht zum Geschosspaar.
+#[test]
+fn rechtsklick_trifft_jede_von_zwei_treppen() {
+    let mut ui = Ui::haus();
+    for treppe in [crate::treppe::Stair::sample(), crate::treppe::mehrfachtest::lauf_b()] {
+        crate::treppe::auftrag::Auftrag::Setzen { treppe }.ausfuehren(&mut ui.plan).unwrap();
+    }
+    ui.key(Key::V, false);
+    for (x, nr) in [(10.65, 0), (8.75, 1)] {
+        ui.key(Key::Escape, false);
+        let pos = ui.hover(x, 6.0);
+        ui.button(pos, true, PointerButton::Secondary);
+        ui.button(pos, false, PointerButton::Secondary);
+        ui.frame(vec![], Modifiers::NONE);
+        let menue = ui.plan.masse.menue.as_ref().map(|m| m.ziel);
+        let soll = crate::treppe::Kennung { lower: 0, nr };
+        assert!(matches!(menue, Some(crate::kontext::Ziel::Treppe(k)) if k == soll), "{x}: {menue:?}");
+    }
 }

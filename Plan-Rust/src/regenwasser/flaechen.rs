@@ -130,7 +130,7 @@ pub(super) fn teilflaechen(b: &Book) -> R<Vec<Teilflaeche>> {
 
 fn aus_dach(d: &Dach, z: f64, out: &mut Vec<Teilflaeche>) -> R<()> {
     let f = d.flaechen()?;
-    for ((teil, kante), ix) in Dach::teilflaechen(&f) {
+    for ((teil, kante), ix) in d.wasserflaechen(&f) {
         let t = d.teile.get(teil).ok_or("Ein Dachteil fehlt.")?;
         let e = f[ix[0]].ebene;
         let g = e.steigung();
@@ -141,7 +141,7 @@ fn aus_dach(d: &Dach, z: f64, out: &mut Vec<Teilflaeche>) -> R<()> {
         let auf = g * (1. / s);
         let entlang = Pt::new(auf.y, -auf.x);
         let stuecke: Stuecke = ix.iter().map(|&i| f[i].ring.clone()).collect();
-        let traufkante = dot(t.ring[kante], auf) - d.randmass();
+        let traufkante = dot(t.ring[kante], auf) - t.ueberstand(kante, d.randmass());
         // Dachteile in derselben Ebene teilen sich eine durchgehende Traufe.
         let in_ebene: Stuecke = f
             .iter()
@@ -173,14 +173,18 @@ fn aus_dach(d: &Dach, z: f64, out: &mut Vec<Teilflaeche>) -> R<()> {
             .map(|(u, v)| summe(&streifen(&stuecke, entlang, *u, *v)))
             .sum();
         let punkt = |t: f64| entlang * t + auf * quer;
+        // BIM-36: Am Tonnendach gilt an der Traufe der Bogen, nicht der Streifen.
+        let bogen = crate::baukoerper::dach::tonne::bogen(d, kante).map(|b| b.tangente(punkt(von)));
+        let neigung = if bogen.is_some() { t.neigung } else { t.neigung_von(kante) };
+        let e = bogen.unwrap_or(e);
         out.push(Teilflaeche {
             dach: d.id.clone(),
             dachname: d.name.clone(),
             traufe: Traufe { teil, kante },
             flach: t.form() == Form::Flach,
-            neigung: t.neigung,
+            neigung,
             grund,
-            geneigt: grund / t.neigung.to_radians().cos(),
+            geneigt: ix.iter().map(|&i| d.dachflaeche(&f[i])).sum(),
             fliessrichtung: auf * -1.,
             schwerpunkt: schwerpunkt(&stuecke),
             traufhoehe: e.at(punkt(von)) + z,

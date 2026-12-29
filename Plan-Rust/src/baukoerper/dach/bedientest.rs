@@ -210,3 +210,53 @@ fn umriss_als_polygon_und_rechtsklick_am_dach() {
     ui.key(Key::Z, true);
     assert!(ui.daecher()[0].ablaeufe.is_empty());
 }
+
+/// BIM-36: Form in der Infoleiste wählen, Dach setzen, Sparrenlage im
+/// Rechtsklickmenü festlegen und beides zurücknehmen.
+#[test]
+fn mansarddach_und_sparrenlage_mit_der_maus() {
+    let mut ui = TestUi::haus();
+    let leer = ui.plan.book.clone();
+    let element = |ui: &TestUi, name: &str| -> Rect {
+        ui.ctx.data(|d| d.get_temp(Id::new(("Dachform", name)))).unwrap_or_else(|| panic!("{name} fehlt"))
+    };
+    let klick = |ui: &mut TestUi, name: &str| {
+        let r = element(ui, name);
+        assert!(Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.)).contains_rect(r), "{name} liegt außerhalb: {r:?}");
+        ui.frame(vec![Event::PointerMoved(r.center())], Modifiers::NONE);
+        ui.maus(r.center(), PointerButton::Primary);
+        for _ in 0..3 {
+            ui.frame(vec![], Modifiers::NONE);
+        }
+    };
+    ui.key(Key::U, false);
+    ui.frame(vec![], Modifiers::NONE);
+    klick(&mut ui, "Liste");
+    klick(&mut ui, "Mansarddach");
+    let v = &ui.plan.rahmen.dach.vorgabe;
+    assert_eq!((v.form, v.neigung, v.ueberstand), (Form::Mansard, 70., 0.15));
+    assert_eq!(v.masse, Formmasse::default(), "Offene Maße bleiben Vorschläge");
+    ui.plan.rahmen.dach.vorgabe.ueberstand = 0.5;
+    ui.click(4., 4.);
+    assert_eq!(ui.daecher().len(), 1, "{:?}", ui.plan.notice);
+    let d = ui.daecher()[0].clone();
+    assert_eq!((d.form, d.teile.len()), (Form::Mansard, 2), "L-Haus mit Anbau");
+    assert!(ui.plan.dach_luft(&d).unwrap().abs() < 1e-3);
+
+    ui.key(Key::V, false);
+    let ohne = ui.plan.book.clone();
+    // Im Überstand vor einer Außenwand liegt nur das Dach.
+    let (p, u, m) = d.teile[0].umrisskante(0);
+    let ort = p + u * 1. + m * -0.35;
+    let pos = ui.hover(ort.x, ort.y);
+    ui.maus(pos, PointerButton::Secondary);
+    ui.frame(vec![], Modifiers::NONE);
+    assert_eq!(ui.plan.masse.menue.map(|m| m.ziel), Some(Ziel::Dach(0)));
+    klick(&mut ui, "Sparrenlage");
+    klick(&mut ui, "70 cm");
+    assert_eq!(sparren::lage(&ui.plan.book, &d.id).map(|s| s.abstand), Some(0.7), "{:?}", ui.plan.notice);
+    ui.key(Key::Z, true);
+    assert_eq!(ui.plan.book, ohne);
+    ui.key(Key::Z, true);
+    assert_eq!(ui.plan.book, leer);
+}

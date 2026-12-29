@@ -141,3 +141,36 @@ fn wange_am_podest_laeuft_waagrecht() {
         assert!(sc.bricks.iter().any(|b| b.color == STRINGER && b.rise > 0.));
     }
 }
+
+/// BIM-27: Die Decke bleibt an beiden Öffnungen frei, beide Läufe stehen.
+#[test]
+fn decke_mit_zwei_treppenoeffnungen() {
+    let doc = crate::beispiel::haus();
+    let mut h = crate::gebaeude::House::new(&doc).unwrap();
+    h.add(&doc, true).unwrap();
+    let stufen = |h: &crate::gebaeude::House| {
+        let sc = building_scene(&doc, h, None, 0., true);
+        sc.bricks.iter().filter(|b| b.color == STEP).count()
+    };
+    h.stairs = vec![crate::treppe::Stair::sample()];
+    let eine = stufen(&h);
+    h.stairs.push(crate::treppe::mehrfachtest::lauf_b());
+    assert_eq!(stufen(&h), 2 * eine);
+    let sc = building_scene(&doc, &h, None, 0., true);
+    assert!(sc.decks[0].wells.is_empty() && sc.decks[2].wells.is_empty());
+    let decke = &sc.decks[1];
+    assert_eq!(decke.wells.len(), 2);
+    let netto: f32 = decke
+        .triangles
+        .iter()
+        .map(|[a, b, c]| (*b - *a).side().dot(*c - *a).abs() * 0.5)
+        .sum();
+    assert!((netto - 81.136).abs() < 0.001, "{netto}");
+    // Kein Dreieck der Decke hat seinen Schwerpunkt über einer Öffnung.
+    for t in &decke.triangles {
+        let m = (t[0] + t[1] + t[2]) * (1. / 3.);
+        for w in &decke.wells {
+            assert!(!(m.0 > w[0].0 && m.0 < w[2].0 && m.1 > w[0].1 && m.1 < w[2].1));
+        }
+    }
+}

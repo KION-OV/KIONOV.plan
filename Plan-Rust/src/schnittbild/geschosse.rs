@@ -24,9 +24,11 @@ pub(super) struct Level {
 
 struct Source {
     plate: Plate,
-    hole: Option<(Pt, Pt)>,
+    loecher: Vec<(Pt, Pt)>,
     walls: Vec<(Option<Spec>, Option<Foot>)>,
     windows: Vec<Option<Spec>>,
+    /// BIM-32: Auskragende Balkone öffnen Dämmung und Putz am Deckenrand.
+    balkone: Vec<crate::balkon::Balkon>,
 }
 
 fn openings(doc: &Doc) -> impl Iterator<Item = &Item> {
@@ -49,11 +51,7 @@ impl Level {
     fn sync(&mut self, doc: &Doc, book: &Book, house: &House, i: usize) {
         self.sync_rooms(doc);
         let plate = &house.levels[i].plate;
-        let hole = house
-            .stairs
-            .iter()
-            .find(|s| s.lower + 1 == i)
-            .map(|s| s.hole());
+        let loecher = house.loecher(i);
         let wall_specs = self
             .elements
             .walls
@@ -67,22 +65,24 @@ impl Level {
         // Die Flügelteilung betrifft nur den Fensterrahmen, keine Bodenfläche.
         if self.source.as_ref().is_some_and(|s| {
             &s.plate == plate
-                && s.hole == hole
+                && s.loecher == loecher
                 && s.walls
                     .iter()
                     .map(|(spec, foot)| (spec.as_ref(), *foot))
                     .eq(wall_specs.clone())
                 && s.windows.iter().map(Option::as_ref).eq(window_specs())
+                && s.balkone.iter().eq(book.balkone.auf(i))
         }) {
             return;
         }
         self.source = Some(Source {
             plate: plate.clone(),
-            hole,
+            loecher,
             walls: wall_specs
                 .map(|(spec, foot)| (spec.cloned(), foot))
                 .collect(),
             windows: window_specs().map(|spec| spec.cloned()).collect(),
+            balkone: book.balkone.auf(i).cloned().collect(),
         });
         self.rim = crate::schichten::randkoerper(doc, book, plate, i == 0);
         self.feet = FootprintIndex::new(doc, book, plate);

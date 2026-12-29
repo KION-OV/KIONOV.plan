@@ -1,7 +1,7 @@
 //! Kopfzeile und Spalte: nächster Schritt, gewählte Stelle und alle Einbauten
 //! mit Abständen, Gründen und offenen Angaben.
 use super::*;
-use crate::app::{GUT, WARNUNG};
+use crate::app::{GUT, SUB, WARNUNG};
 use crate::baukoerper::uid;
 use crate::dacheinbau::ansicht::kennwerte;
 
@@ -92,6 +92,11 @@ pub(super) fn zeigen(ui: &mut Ui, u: &Umfeld, e: &Editor) -> Option<Tat> {
             ergebnis(ui, s);
             if gewaehlt {
                 quellen(ui, x);
+            }
+            // BIM-37: Diese Öffnung gehört zum Schornstein.
+            if s.gefuehrt {
+                ui.label(txt("Folgt dem Schornstein. Dort ändern oder entfernen.").color(SUB));
+                return;
             }
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Ändern …").clicked() {

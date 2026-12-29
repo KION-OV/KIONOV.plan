@@ -10,6 +10,7 @@ Copyright © 2026 Dietmar Siegele und die Mitwirkenden von KIONOV.plan.
 | Nennmaße der Profilreihen HE A und HE B, abgelesen in [BOLTS](https://boltsparts.github.io) | `Plan-Rust/Tragwerk/src/stahlbau/reihe.rs` | Quelle unter LGPL 2.1 oder später. Übernommen sind nur Maße, kein Programmtext |
 | Schriften Inter und Montserrat | `Plan-Rust/assets` | SIL Open Font License 1.1, siehe [Inter](Plan-Rust/assets/Inter-Lizenz.txt) und [Montserrat](Plan-Rust/assets/Montserrat-Lizenz.txt) |
 | Symbole aus Lucide | `Plan-Rust/assets` | ISC-Lizenz, siehe [Lucide](Plan-Rust/assets/Lucide-Lizenz.txt) |
+| Richtpreisverzeichnis der Autonomen Provinz Bozen – Südtirol | nicht enthalten. Wer es nutzt, holt die Dateien beim [Land](https://contratti-pubblici.provincia.bz.it/de/informationssystem-offentliche-vertraege/richtpreisverzeichnis-2026) und liest sie in PLAN ein | Creative Commons Namensnennung 3.0 (`CC BY 3.0`). PLAN zeigt Quelle und Lizenz beim Katalog an |
 | Rust-Abhängigkeiten | `Plan-Rust/Cargo.lock` | jeweils eigene Lizenz des Pakets, überwiegend MIT oder Apache-2.0 |
 
 ## Was das praktisch heißt

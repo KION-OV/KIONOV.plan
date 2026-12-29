@@ -13,8 +13,11 @@ pub(crate) use assets::auftrag as schrank;
 mod katalog;
 mod planung;
 mod sanitaer; // SAN-01
+mod lage; // BIM-35
 #[cfg(test)]
 pub(crate) use sanitaer::probe_waschtisch;
+#[cfg(test)]
+pub(crate) use lage::{probe_kueche, probe_unsymmetrisch};
 pub(crate) use sanitaer::{objekte as sanitaerobjekte, Sanitaerobjekt};
 #[cfg(test)]
 pub(crate) use planung::wohnhaus::audit_house;
@@ -224,6 +227,10 @@ pub(crate) struct Piece {
     pub size: [f64; 3],
     pub automatic: bool,
     pub offset: f64,
+    /// BIM-35 · Seitenverkehrt. Nur für Küchenzeilen ohne eigene Konstruktion,
+    /// alle anderen Möbel spiegeln ihre Konstruktion selbst.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    gespiegelt: bool,
 }
 fn dot(a: Pt, b: Pt) -> f64 {
     a.x * b.x + a.y * b.y
@@ -260,6 +267,7 @@ impl Piece {
             size,
             automatic: false,
             offset: 0.,
+            gespiegelt: false,
         }
     }
     pub fn name(&self) -> &str {

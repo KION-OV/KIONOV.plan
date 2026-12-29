@@ -15,6 +15,7 @@
 //! und Agentenänderungen denselben geprüften und mit Strg+Z zurücknehmbaren
 //! Weg nehmen. Maße in Metern.
 use crate::detail::Book;
+use crate::treppe::Kennung;
 use crate::kern::Pt;
 use crate::platte::decke::{geometrie, Decke, Decken, Oeffnung};
 pub(crate) use crate::stuetze::Hoehen;
@@ -68,8 +69,15 @@ pub struct Teilgeschoss {
     /// Treppe (unteres Geschoss), deren Podest auf dieser Höhe liegt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub podest: Option<usize>,
+    /// BIM-27 · Nummer dieser Treppe im Geschosspaar. 0 steht nicht in der Datei.
+    #[serde(default, skip_serializing_if = "crate::treppe::null")]
+    pub podest_nr: u32,
 }
 impl Teilgeschoss {
+    /// Treppe, an deren Podest die Halbebene gebunden ist.
+    pub fn podesttreppe(&self) -> Option<Kennung> {
+        self.podest.map(|lower| Kennung { lower, nr: self.podest_nr })
+    }
     pub fn kennung(&self) -> String {
         format!("TG-{:02}", self.id)
     }
@@ -396,20 +404,20 @@ pub(crate) fn schnittflaeche(a: &[Pt], b: &[Pt]) -> f64 {
 /// Höhe des Zwischenpodests der Treppe ab Geschoss `lower` über dessen
 /// Fertigfußboden. `None` ohne Treppe oder ohne Podest.
 ///
-/// Schnittstelle zu BIM-16: gelesen werden nur `House::stair`,
+/// Schnittstelle zu BIM-16: gelesen werden nur `House::treppe`,
 /// `Stair::stufen` und `Stair::rise`. Das Podest ist der Auftritt `j` mit
 /// `podest == true`, seine Oberkante liegt `(j + 1)` Steigungen über dem
 /// Antritt.
-pub(crate) fn podesthoehe(book: &Book, lower: usize) -> Option<f64> {
+pub(crate) fn podesthoehe(book: &Book, k: impl Into<Kennung>) -> Option<f64> {
     let h = book.house.as_ref()?;
-    let s = h.stair(lower)?;
+    let s = h.treppe(k)?;
     let j = s.stufen().iter().position(|v| v.podest)?;
     Some((j + 1) as f64 * s.rise(h))
 }
 
 /// Grundriss des Zwischenpodests der Treppe ab Geschoss `lower`.
-pub(crate) fn podestflaeche(book: &Book, lower: usize) -> Option<Vec<Pt>> {
-    let s = book.house.as_ref()?.stair(lower)?;
+pub(crate) fn podestflaeche(book: &Book, k: impl Into<Kennung>) -> Option<Vec<Pt>> {
+    let s = book.house.as_ref()?.treppe(k)?;
     s.stufen().into_iter().find(|v| v.podest).map(|v| v.ecken)
 }
 
@@ -437,24 +445,24 @@ pub(crate) fn kontrolle(book: &Book) -> Vec<Befund> {
                 offen: true,
             });
         }
-        let Some(lower) = t.podest else {
+        let Some(k) = t.podesttreppe() else {
             continue;
         };
-        let name = crate::gebaeude::name(lower);
-        match podesthoehe(book, lower) {
+        let (treppe, name) = (k.wort(), crate::gebaeude::name(k.lower));
+        match podesthoehe(book, k) {
             None => out.push(Befund {
                 ziel,
-                text: format!("{}: Die Treppe ab {name} hat kein Podest mehr.", t.kennung()),
+                text: format!("{}: Die {treppe} ab {name} hat kein Podest mehr.", t.kennung()),
                 offen: true,
             }),
             Some(p) => {
-                let soll = h.z(lower) + p;
+                let soll = h.z(k.lower) + p;
                 let d = t.z(&h) - soll;
                 out.push(if d.abs() <= PODEST_TOLERANZ {
                     Befund {
                         ziel,
                         text: format!(
-                            "{} liegt auf dem Podest der Treppe ab {name} ({}).",
+                            "{} liegt auf dem Podest der {treppe} ab {name} ({}).",
                             t.kennung(),
                             crate::gebaeude::elevation(soll)
                         ),
@@ -464,7 +472,7 @@ pub(crate) fn kontrolle(book: &Book) -> Vec<Befund> {
                     Befund {
                         ziel,
                         text: format!(
-                            "{} liegt {} neben dem Podest der Treppe ab {name}.",
+                            "{} liegt {} neben dem Podest der {treppe} ab {name}.",
                             t.kennung(),
                             meter(d)
                         ),

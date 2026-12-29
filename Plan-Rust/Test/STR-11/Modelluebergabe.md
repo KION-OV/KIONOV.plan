@@ -112,8 +112,7 @@ Außerdem:
 
 ## Offen
 
-1. Der Testlauf steht aus, einschließlich der Vergleichsrechnung zur Profildrehung.
-2. Die fachliche Prüfung an einem echten Projekt steht aus.
+1. Die fachliche Prüfung an einem echten Projekt steht aus.
 
 Durch andere Pakete erledigt:
 

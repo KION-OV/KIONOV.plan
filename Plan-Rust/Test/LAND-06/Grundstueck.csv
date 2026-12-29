@@ -1,0 +1,7 @@
+# LAND-06 · synthetischer Prüffall · 40 × 20 m, Gelände z = 100 + 0,05 · X
+# Lokale Meter · X rechts · Y abwärts · Z aufwärts
+P;A;0;0;100
+P;B;40;0;102
+P;C;40;20;102
+P;D;0;20;100
+G;A;B;C;D

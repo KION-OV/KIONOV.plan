@@ -8,8 +8,8 @@ use i_overlay::{
     float::single::SingleFloatOverlay,
 };
 
-type Ring = Vec<[f64; 2]>;
-type Shape = Vec<Ring>;
+pub(super) type Ring = Vec<[f64; 2]>;
+pub(super) type Shape = Vec<Ring>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Stufe {
@@ -25,6 +25,10 @@ pub(crate) enum Thema {
     Grenze,
     Kontrolle,
     Kontext,
+    /// LAND-03
+    Entwurf,
+    Flaeche,
+    Umgebung,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Meldung {
@@ -32,7 +36,7 @@ pub(crate) struct Meldung {
     pub thema: Thema,
     pub text: String,
 }
-fn m(stufe: Stufe, thema: Thema, text: impl Into<String>) -> Meldung {
+pub(super) fn m(stufe: Stufe, thema: Thema, text: impl Into<String>) -> Meldung {
     Meldung { stufe, thema, text: text.into() }
 }
 
@@ -50,7 +54,7 @@ pub(crate) fn mitte<'a>(p: impl Iterator<Item = &'a XY>) -> XY {
     }
     [(min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5]
 }
-fn rahmen<'a>(p: impl Iterator<Item = &'a XY>) -> Option<[XY; 2]> {
+pub(super) fn rahmen<'a>(p: impl Iterator<Item = &'a XY>) -> Option<[XY; 2]> {
     let mut min = [f64::INFINITY; 2];
     let mut max = [f64::NEG_INFINITY; 2];
     for q in p {
@@ -61,7 +65,7 @@ fn rahmen<'a>(p: impl Iterator<Item = &'a XY>) -> Option<[XY; 2]> {
     }
     min[0].is_finite().then_some([min, max])
 }
-fn abstand(a: [XY; 2], b: [XY; 2]) -> f64 {
+pub(super) fn abstand(a: [XY; 2], b: [XY; 2]) -> f64 {
     let dx = (b[0][0] - a[1][0]).max(a[0][0] - b[1][0]).max(0.);
     let dy = (b[0][1] - a[1][1]).max(a[0][1] - b[1][1]).max(0.);
     dx.hypot(dy)
@@ -70,13 +74,13 @@ fn abstand(a: [XY; 2], b: [XY; 2]) -> f64 {
 fn verschoben(r: &[XY], o: XY) -> Ring {
     r.iter().map(|p| [p[0] - o[0], p[1] - o[1]]).collect()
 }
-fn form(f: &Flurstueck, o: XY) -> Shape {
+pub(super) fn form(f: &Flurstueck, o: XY) -> Shape {
     std::iter::once(&f.aussen).chain(f.innen.iter()).map(|r| verschoben(r, o)).collect()
 }
-fn op(a: &Vec<Shape>, b: &Vec<Ring>, rule: OverlayRule) -> Vec<Shape> {
+pub(super) fn op(a: &Vec<Shape>, b: &Vec<Ring>, rule: OverlayRule) -> Vec<Shape> {
     a.overlay_as::<i64>(b, rule, FillRule::EvenOdd)
 }
-fn inhalt(s: &[Shape]) -> f64 {
+pub(super) fn inhalt(s: &[Shape]) -> f64 {
     s.iter()
         .map(|sh| {
             let mut it = sh.iter().map(|r| einlesen::flaeche_signiert(r).abs());
@@ -84,12 +88,12 @@ fn inhalt(s: &[Shape]) -> f64 {
         })
         .sum()
 }
-fn zurueck(s: Vec<Shape>, o: XY) -> Vec<Vec<Vec<XY>>> {
+pub(super) fn zurueck(s: Vec<Shape>, o: XY) -> Vec<Vec<Vec<XY>>> {
     s.into_iter()
         .map(|sh| sh.into_iter().map(|r| r.into_iter().map(|p| [p[0] + o[0], p[1] + o[1]]).collect()).collect())
         .collect()
 }
-fn bezugspunkt(f: &[&Flurstueck]) -> XY {
+pub(super) fn bezugspunkt(f: &[&Flurstueck]) -> XY {
     f.first().map_or([0.; 2], |f| [f.aussen[0][0].floor(), f.aussen[0][1].floor()])
 }
 fn vereinigt(f: &[&Flurstueck], o: XY) -> Vec<Shape> {
@@ -105,7 +109,7 @@ pub(crate) fn vereinigung(f: &[&Flurstueck]) -> Vec<Vec<Vec<XY>>> {
     let o = bezugspunkt(f);
     zurueck(vereinigt(f, o), o)
 }
-fn schnitt(a: &Flurstueck, b: &Flurstueck, o: XY) -> f64 {
+pub(super) fn schnitt(a: &Flurstueck, b: &Flurstueck, o: XY) -> f64 {
     inhalt(&op(&vec![form(a, o)], &form(b, o), OverlayRule::Intersect))
 }
 
@@ -115,7 +119,10 @@ impl Grundstueck {
     pub(crate) fn pruefen(&self, gebaeude: &[(String, Vec<Pt>)], projekt: Option<&System>) -> Vec<Meldung> {
         let mut out = Vec::new();
         self.bezug_pruefen(projekt, &mut out);
-        let gewaehlt = self.gewaehlt();
+        let eigene = self.gewaehlt();
+        let gewaehlt: Vec<&Flurstueck> = eigene.iter().collect();
+        self.flurstuecke_pruefen(&mut out);
+        self.umgebung_pruefen(&mut out);
         // Innenringe
         if let Some(k) = &self.kataster {
             for f in &k.flurstuecke {

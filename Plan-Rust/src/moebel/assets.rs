@@ -308,6 +308,16 @@ impl Asset {
             back: Default::default(),
         }
     }
+    /// BIM-35 · Seitenverkehrte Ausführung. Schränke drehen die Reihenfolge der
+    /// Fächer und den Anschlag, Eckmöbel wechseln den Schenkel.
+    pub(super) fn spiegeln(&mut self) {
+        if !self.bays.is_empty() {
+            BayLayout::SchrankSpiegeln.apply(self, 0);
+        }
+        if matches!(self.spec().map(|s| s.form), Some(Chaise | Daybed | ReturnDesk | Bunk)) {
+            self.reverse = !self.reverse;
+        }
+    }
     pub(super) fn validate(&self, f: &Piece) -> Result<(), String> {
         let Some(s) = self.spec() else {
             return Err("Unbekannte 3D-Möbelvorlage.".into());
@@ -357,6 +367,11 @@ impl Asset {
     pub(super) fn title(&self) -> Option<&'static str> {
         self.spec().map(|s| s.name)
     }
+}
+/// BIM-35 · Vorlage aus dem Katalog für Prüffälle.
+#[cfg(test)]
+pub(super) fn probe(key: &str, level: String) -> Piece {
+    Piece::preset(ALL.iter().find(|s| s.key == key).unwrap(), level)
 }
 impl Piece {
     pub(crate) fn library_item(&self) -> bool {

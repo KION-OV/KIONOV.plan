@@ -3,6 +3,7 @@
 use crate::{app::*, detail::Book, kern::Doc};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
+mod achsen; // BIM-33
 mod ansicht;
 pub(crate) mod austausch;
 mod bcf;
@@ -272,6 +273,8 @@ pub struct Editor {
     image: Option<ImageCache>,
     discard: bool,
     transfer: Option<uebernahme::Choice>,
+    /// Vorgemerktes Achsraster als Quelle und Nummer (BIM-33).
+    achsraster: Option<(usize, usize)>,
     issue: bcf::Form,
     pruefung: crate::ids::Pruefung,
     /// GlobalId des Bauteils, das im Grundriss gezeigt werden soll.
@@ -373,6 +376,7 @@ impl Editor {
         self.open
             && !self.demo
             && (self.transfer.is_some()
+                || self.achsraster.is_some()
                 || self.issue.pending()
                 || self
                     .base
@@ -381,6 +385,7 @@ impl Editor {
     }
     fn refresh(&mut self) {
         self.transfer = None;
+        self.achsraster = None;
         self.image = None;
         self.rows = match &self.models {
             [Some(a), Some(b)] => compare(a, b, &self.settings),
@@ -555,6 +560,17 @@ impl Plan {
         e.settings.validate()?;
         let mut b = self.book.clone();
         b.references = e.settings.clone();
+        if let Some(a) = e.achsauftrag()?.filter(|_| !e.demo) {
+            // BIM-33: Raster und Verweis in einem Schritt.
+            if e.transfer.is_some() {
+                return Err("Achsraster und Wand nacheinander übernehmen.".into());
+            }
+            let x = a.anwenden(&self.doc, &b)?;
+            self.try_commit_all(x.doc, x.book, false)?;
+            self.fit = true;
+            self.note(format!("{}. Strg+Z nimmt es zurück.", x.text), false);
+            return Ok(());
+        }
         if let Some(choice) = &e.transfer {
             if e.demo || choice.guid != e.selection || choice.slot != e.slot {
                 return Err("Wand erneut auswählen und prüfen.".into());

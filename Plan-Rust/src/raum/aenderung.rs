@@ -79,7 +79,8 @@ impl Change {
             return None;
         }
         // BIM-15: Eine versetzte Öffnung ändert auch das Fassadenraster.
-        if !b.fassaden.is_empty() {
+        // BIM-39: Ebenso das Raster einer Glastrennwand und ihre Nachbarn.
+        if !b.fassaden.is_empty() || !b.glaswaende.is_empty() {
             return None;
         }
         // Flügel, Kasten und Läden der Öffnung sowie Bekleidung, Laibung und
@@ -110,7 +111,9 @@ impl Change {
         let layers = crate::schichten::einzelwand(doc, b, w, &holes)?;
         let span = *sc.walls.iter().find(|s| s.id == id)?;
         let mut next = Scene::default();
+        let ab = next.bricks.len();
         wall(&mut next, w, &holes, origin, selected, &layers);
+        wandkopf(&mut next, ab, b, w, origin);
         if !span.matches(&next) {
             return None;
         }

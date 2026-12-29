@@ -17,6 +17,15 @@ pub(crate) enum Farbe {
     Mauerwerk,
     Ungueltig,
     Oeffnung,
+    // BIM-38
+    Holz,
+    Beton,
+    Behang,
+    // BIM-37: Keller und Schornstein.
+    Abdichtung,
+    Schutzschicht,
+    Rost,
+    Rohr,
 }
 impl Farbe {
     pub fn rgb(self) -> [u8; 3] {
@@ -27,6 +36,13 @@ impl Farbe {
             Self::Metall => [146, 156, 164],
             Self::Mauerwerk => [170, 108, 84],
             Self::Ungueltig => [196, 44, 32],
+            Self::Holz => [219, 175, 125],
+            Self::Beton => [195, 202, 206],
+            Self::Behang => [206, 198, 178],
+            Self::Abdichtung => [38, 62, 92],
+            Self::Schutzschicht => [122, 146, 126],
+            Self::Rost => [104, 112, 120],
+            Self::Rohr => [214, 160, 60],
         }
     }
     pub fn zahl(self) -> u32 {
@@ -44,6 +60,15 @@ pub(crate) struct Stueck {
     pub farbe: Farbe,
 }
 impl Stueck {
+    /// BIM-38: Beide Umrisse in beliebigem, aber gleichem Umlaufsinn.
+    pub fn neu(mut unten: Vec<Punkt>, mut oben: Vec<Punkt>, farbe: Farbe) -> Self {
+        let ring: Vec<Pt> = unten.iter().map(|p| p.0).collect();
+        if crate::baukoerper::dach::signed(&ring) < 0. {
+            unten.reverse();
+            oben.reverse();
+        }
+        Self { unten, oben, farbe }
+    }
     pub fn dreiecke(&self, z: f64) -> Vec<Face> {
         let color = self.farbe.rgb();
         let mut out = Vec::new();
@@ -95,6 +120,10 @@ impl Stueck {
         let innen = kappen(huelle(punkte), |p| p[0]);
         kappen(innen, |p| laenge - p[0])
     }
+    /// BIM-38: Umriss in einer Ansicht. `weg` gibt die Lage auf dem Blatt.
+    pub fn ansicht(&self, weg: impl Fn(Pt) -> f64, z: f64) -> Vec<[f64; 2]> {
+        huelle(self.unten.iter().chain(&self.oben).map(|&(p, h)| [weg(p), h + z]).collect())
+    }
 }
 
 /// Konvexe Hülle, gegen den Uhrzeigersinn.
@@ -145,10 +174,11 @@ fn kappen(p: Vec<[f64; 2]>, f: impl Fn([f64; 2]) -> f64) -> Vec<[f64; 2]> {
     out
 }
 
-/// Alle Körper eines Einbaus. Ungültige sind einheitlich rot.
+/// Alle Körper eines Einbaus. Ungültige sind einheitlich rot. Für eine geführte
+/// Durchführung liefert der Schornstein seinen Körper selbst.
 pub(crate) fn koerper(s: &Stand) -> Vec<Stueck> {
-    let Some(l) = &s.lage else { return Vec::new() };
-    let mut out = if s.einbau.art.lotrecht() { schacht(s, l) } else { aufsatz(&s.einbau, l) };
+    let Some(l) = s.lage.as_ref().filter(|_| !s.gefuehrt) else { return Vec::new() };
+    let mut out = if s.einbau.art.lotrecht() { schacht(s, l) } else { aufsatz(&s.einbau, l, -s.tiefer) };
     if !s.gueltig() {
         for k in &mut out {
             k.farbe = Farbe::Ungueltig;
@@ -157,12 +187,13 @@ pub(crate) fn koerper(s: &Stand) -> Vec<Stueck> {
     out
 }
 
-/// Lotrechter Körper von der Dachunterseite bis zur Oberkante.
+/// Lotrechter Körper von der Unterseite des Dachs bis zur Oberkante. Liegt der
+/// Dachaufbau auf der Dachplatte, beginnt er an deren Unterseite.
 fn schacht(s: &Stand, l: &Lage) -> Vec<Stueck> {
     let e = &s.einbau;
     let oben = l.ebene.at(e.ort) + e.hoehe;
     vec![Stueck {
-        unten: s.umriss.iter().map(|&p| (p, l.ebene.at(p) - s.dicke)).collect(),
+        unten: s.umriss.iter().map(|&p| (p, s.platte.map_or(l.ebene.at(p) - s.dicke - s.tiefer, |d| d.unten))).collect(),
         // Eine zu kurze Durchdringung ist ungültig, bleibt aber sichtbar.
         oben: s.umriss.iter().map(|&p| (p, oben.max(l.ebene.at(p) + 0.01))).collect(),
         farbe: if e.art == Art::Kamin { Farbe::Mauerwerk } else { Farbe::Metall },
@@ -170,10 +201,16 @@ fn schacht(s: &Stand, l: &Lage) -> Vec<Stueck> {
 }
 
 /// Rahmen oder Kranz senkrecht auf der Dachfläche, darauf Glas, Kuppel oder
-/// Deckel.
-fn aufsatz(e: &Einbau, l: &Lage) -> Vec<Stueck> {
+/// Deckel. BIM-36: `fuss` führt den Rahmen auf dem Tonnendach bis auf den Bogen.
+fn aufsatz(e: &Einbau, l: &Lage, fuss: f64) -> Vec<Stueck> {
     const GLAS: f64 = 0.03;
     let h = e.hoehe.max(0.04);
+    // BIM-38: Randprofil, Sprossen und Glas aus der Teilung.
+    if let Some(v) = &e.verglasung {
+        let profil = h.min(0.06);
+        let ecke = |x: f64, y: f64, h: f64| l.punkt(x - e.breite * 0.5, y - e.laenge * 0.5, h);
+        return v.koerper([e.breite, e.laenge], [fuss, h - profil, profil], ecke);
+    }
     let kurz = e.breite.min(e.laenge);
     let rand = (kurz * 0.2).min(0.06);
     let aussen = e.kontur();
@@ -189,7 +226,7 @@ fn aufsatz(e: &Einbau, l: &Lage) -> Vec<Stueck> {
         .map(|i| {
             let j = (i + 1) % n;
             let k = [aussen[i], aussen[j], innen[j], innen[i]];
-            Stueck { unten: ring(&k, 1., 0.), oben: ring(&k, 1., h), farbe: Farbe::Rahmen }
+            Stueck { unten: ring(&k, 1., fuss), oben: ring(&k, 1., h), farbe: Farbe::Rahmen }
         })
         .collect();
     match e.art {
@@ -219,5 +256,5 @@ fn aufsatz(e: &Einbau, l: &Lage) -> Vec<Stueck> {
 pub(crate) fn oeffnungskoerper(s: &Stand) -> Option<Stueck> {
     let l = s.lage.as_ref()?;
     let hoehe = |ab: f64| s.umriss.iter().map(|&p| (p, l.ebene.at(p) + ab)).collect();
-    Some(Stueck { unten: hoehe(-s.dicke - 0.005), oben: hoehe(0.005), farbe: Farbe::Oeffnung })
+    Some(Stueck { unten: hoehe(-s.dicke - s.tiefer - 0.005), oben: hoehe(0.005), farbe: Farbe::Oeffnung })
 }

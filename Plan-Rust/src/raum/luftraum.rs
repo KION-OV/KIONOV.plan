@@ -48,20 +48,20 @@ fn im_dreieck([p, q, r]: [Pt; 3], a: Pt, b: Pt) -> Option<(f64, f64)> {
 }
 
 impl Deck {
-    pub(super) fn oeffnen(&mut self, plate: &crate::gebaeude::Plate, origin: Pt, hole: Option<(Pt, Pt)>, loecher: &[Vec<Pt>]) {
+    pub(super) fn oeffnen(&mut self, plate: &crate::gebaeude::Plate, origin: Pt, treppen: &[(Pt, Pt)], loecher: &[Vec<Pt>]) {
         if loecher.is_empty() {
             return;
         }
         let local = |p: Pt| V::from(p - origin);
-        let teile = tp::ringe(&plate.outline, hole, loecher);
+        let teile = tp::ringe(&plate.outline, treppen, loecher);
         let tris = tp::dreiecke(&teile);
         if tris.is_empty() {
             return;
         }
         self.triangles = tris.into_iter().map(|t| t.map(local)).collect();
-        // Die Treppenöffnung bleibt in `well`. Hier stehen die übrigen Ränder.
+        // Die Treppenöffnungen bleiben in `wells`. Hier stehen die übrigen Ränder.
         self.luft.clear();
-        for (n, teil) in tp::ringe(&plate.outline, None, loecher).into_iter().enumerate() {
+        for (n, teil) in tp::ringe(&plate.outline, &[], loecher).into_iter().enumerate() {
             for (i, r) in teil.into_iter().enumerate() {
                 let r: Vec<V> = r.into_iter().map(local).collect();
                 if n == 0 && i == 0 {
@@ -171,6 +171,26 @@ mod tests {
         assert!(flaeche(&eck.decks[1]) < flaeche(&offen.decks[1]) - 0.5);
     }
 
+    /// BIM-24: Lichtkuppel, Ausstieg und Lüfter öffnen die Dachplatte. Die
+    /// Laibung ist rundum geschlossen, die Handrechnung steht bei den
+    /// Dacheinbauten.
+    #[test]
+    fn dacheinbauten_oeffnen_die_dachplatte_im_3d_bild() {
+        use crate::dacheinbau::tests::platte::{drei, flach_auf_platte};
+        let mut p = flach_auf_platte();
+        let bild = |p: &crate::app::Plan| {
+            building_scene_with_book(&p.doc, p.book.house.as_ref().unwrap(), None, 0., true, &p.book)
+        };
+        let zu = bild(&p);
+        p.dacheinbau_setzen(&drei()).unwrap();
+        let offen = bild(&p);
+        let (zu, dach) = (zu.decks.last().unwrap(), offen.decks.last().unwrap());
+        assert!((flaeche(zu) - 88.).abs() < 1e-3 && zu.luft.is_empty());
+        assert!((flaeche(zu) - flaeche(dach) - 2.310_96).abs() < 1e-3);
+        assert_eq!(dach.luft.iter().map(|l| l.0.len()).collect::<Vec<_>>(), [4, 4, 24]);
+        assert!(offen.decks[0].luft.is_empty(), "der Boden bleibt");
+    }
+
     /// Mehrere Geschosse: Jede Platte über dem Boden des Luftraums ist offen,
     /// mit und ohne Deckel, auch in der Explosionsansicht.
     #[test]
@@ -185,7 +205,7 @@ mod tests {
             .ausfuehren(&mut p)
             .unwrap();
         let house = p.book.house.as_ref().unwrap();
-        let voll = Deck::new(&house.levels[1].plate, Pt::default(), 0., false, false, None);
+        let voll = Deck::new(&house.levels[1].plate, Pt::default(), 0., false, false, &[]);
         for (cap, gap) in [(false, 0.), (true, 0.), (false, 1.5)] {
             let bild = building_scene_with_book(&p.doc, house, None, gap, cap, &p.book);
             assert!(bild.decks[0].luft.is_empty(), "der Boden im EG bleibt");

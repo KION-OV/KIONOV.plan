@@ -33,7 +33,7 @@ impl Bounds {
         (center.dot(direction) + row[3]).abs() > 1. + radius + guard
     }
     fn deck(deck: &Deck) -> Option<Self> {
-        if deck.well.is_some() || deck.outline.len() != 4 || deck.triangles.len() != 2 {
+        if !deck.wells.is_empty() || deck.outline.len() != 4 || deck.triangles.len() != 2 {
             return None;
         }
         let mut b = Self::new(deck.outline[0]);
@@ -374,7 +374,7 @@ mod tests {
         let v = [V(0., 0., 0.), V(4., 0., 0.), V(4., 6., 0.), V(0., 6., 0.)];
         let mut d = Deck {
             outline: v.to_vec(),
-            well: None,
+            wells: Vec::new(),
             triangles: vec![[v[0], v[1], v[2]], [v[2], v[3], v[0]]],
             low: 3.,
             joint: 3.1,
@@ -388,9 +388,9 @@ mod tests {
             aufbau: [(3.1, 3.3, [217, 190, 144]); 3],
         };
         assert!(Bounds::deck(&d).is_some());
-        d.well = Some(v);
+        d.wells = vec![v];
         assert!(Bounds::deck(&d).is_none());
-        d.well = None;
+        d.wells.clear();
         d.outline[2].0 += 0.01;
         assert!(Bounds::deck(&d).is_none());
     }

@@ -20,6 +20,9 @@ use crate::mengen::room_cut;
 use crate::teilgeschoss::schnittflaeche;
 use std::collections::BTreeMap;
 
+mod shedglas; // BIM-36
+pub(crate) use shedglas::Glas;
+
 const KLEIN: f64 = 1e-6;
 /// Bis zu dieser Neigung in Grad gilt ein Dach als flach, wie in
 /// `baukoerper::dach`.
@@ -37,6 +40,13 @@ pub(crate) enum Art {
     DeckeUnten,
     Dach,
     Boden,
+    // BIM-38
+    /// Verglastes Dach eines Wintergartens.
+    Glasdach,
+    /// Dreiecke zwischen Seitenwand und Glasdach.
+    Giebel,
+    /// Lichtband oder Glasdach in der Dachfläche.
+    Lichtband,
 }
 impl Art {
     pub fn name(self) -> &'static str {
@@ -49,6 +59,9 @@ impl Art {
             Self::DeckeUnten => "Decke nach unten",
             Self::Dach => "Dach oder oberste Decke",
             Self::Boden => "Boden",
+            Self::Glasdach => "Glasdach",
+            Self::Giebel => "Giebelverglasung",
+            Self::Lichtband => "Verglasung im Dach",
         }
     }
 }
@@ -66,6 +79,9 @@ pub(crate) enum Nach {
     Untergeschoss,
     /// Oberste Decke unter einem geneigten Dach, das nicht selbst die Hülle ist.
     Dachraum,
+    /// BIM-40: Haustrennwand vor dem beheizten Bereich eines Nachbarhauses.
+    /// Dessen Temperatur ist einzugeben, Außenluft liegt dort nicht an.
+    Nachbarhaus,
     /// Position in [`Raumhuelle::zonen`].
     Zone(usize),
 }
@@ -103,9 +119,14 @@ pub(crate) struct Teil {
     /// Prüfsumme der Geometrie.
     pub geometrie: String,
     pub aufbau: Option<Aufbau>,
+    /// BIM-36: Lage und Kennwerte einer Glasfläche im Sheddach.
+    pub glas: Option<Glas>,
 }
 impl Teil {
     pub fn name(&self) -> String {
+        if let Some(g) = &self.glas {
+            return g.name.clone();
+        }
         match self.key.split_once('-').map(|(_, n)| n.parse::<u32>()) {
             Some(Ok(n)) => format!("{} {n}", self.art.name()),
             _ => self.art.name().into(),
@@ -138,6 +159,26 @@ pub(crate) struct Raumhuelle {
     pub zonen: Vec<Zone>,
 }
 
+/// LIVE-03: Raumhülle für den Überschlag mit allem, was zum Ergänzen fehlender
+/// Aufbauten nötig ist.
+pub(crate) struct Ueberschlag {
+    pub huelle: Raumhuelle,
+    pub inventar: Inventory,
+    /// Name ohne Geschoss und Nutzung je Raumschlüssel.
+    pub raeume: BTreeMap<String, (String, String)>,
+    /// Im Projekt zugeordnete Aufbauten.
+    pub aufbauten: BTreeMap<String, crate::library::components::Spec>,
+    /// Außennormale je Bauteil in Grad, ab Planoben rechtsherum.
+    pub richtung: BTreeMap<String, f64>,
+    /// In der Analyse als unbeheizt gewählte Räume.
+    pub unbeheizt: Vec<String>,
+    /// U-Werte der Analyse für Fenster, Tür, Boden und Dach, nur mit Quelle
+    /// und Version.
+    pub huellwerte: Option<([f64; 4], String, String)>,
+    /// Offene Stellen, über die nur der Überschlag hinwegsieht.
+    pub vorlaeufig: Vec<String>,
+}
+
 fn kurzhash(data: &impl Serialize) -> String {
     hash(data)[..16].to_string()
 }
@@ -152,7 +193,51 @@ fn kuerzen(t: &str) -> String {
 
 impl Raumhuelle {
     pub fn lesen(doc: &Doc, book: &Book) -> Self {
+        Self::aus(&Model::from_plan(doc, book), (doc, book), &mut None)
+    }
+    /// LIVE-03: Lesart für den Überschlag beim Zeichnen. Offene Stellen, die
+    /// dabei ständig vorkommen, sperren keinen Raum, sondern stehen einzeln in
+    /// `vorlaeufig`. Für Nachweis und Fachfenster gilt nur [`Self::lesen`].
+    pub fn ueberschlag(doc: &Doc, book: &Book) -> Ueberschlag {
         let m = Model::from_plan(doc, book);
+        let mut vorlaeufig = Some(vec![]);
+        let huelle = Self::aus(&m, (doc, book), &mut vorlaeufig);
+        let mut richtung = BTreeMap::new();
+        for f in m.faces.iter().filter(|f| f.to.is_none()) {
+            richtung.insert(wall(f.wall, true), f.plan_angle_deg);
+            for o in &f.openings {
+                let glas = o.kind == crate::kern::Kind::Window;
+                let key = if glas { window(o.id) } else { door(o.id) };
+                richtung.insert(key, f.plan_angle_deg);
+            }
+        }
+        let inventar = m.inventory();
+        let aufbauten = (inventar.0.keys())
+            .filter_map(|k| Some((k.clone(), m.parts.get(k)?.clone())))
+            .collect();
+        let raeume = (m.zones.iter())
+            .map(|z| {
+                let ebene = format!("{} · ", book.level_name(z.floor));
+                let name = z.name.strip_prefix(&ebene).unwrap_or(&z.name);
+                (z.id.clone(), (name.to_owned(), z.usage.clone()))
+            })
+            .collect();
+        Ueberschlag {
+            huelle,
+            inventar,
+            raeume,
+            aufbauten,
+            richtung,
+            unbeheizt: m.shell.boundary.unheated.iter().cloned().collect(),
+            huellwerte: book.analysis.values::<8>(0).ok().map(|v| {
+                let g = &book.analysis.groups[0];
+                ([v[4], v[5], v[6], v[7]], kuerzen(&g.source), kuerzen(&g.version))
+            }),
+            vorlaeufig: vorlaeufig.unwrap_or_default(),
+        }
+    }
+    /// `vorlaeufig` sammelt im Überschlag, was sonst den Raum sperrt.
+    fn aus(m: &Model, (doc, book): (&Doc, &Book), vorlaeufig: &mut Option<Vec<String>>) -> Self {
         let inv = m.inventory();
         let erdgeschoss = book.house.as_ref().map_or(0, |h| h.datum.ground);
         let rand = &m.shell.boundary;
@@ -175,7 +260,7 @@ impl Raumhuelle {
                     // steht dort trotzdem. Die Analyse rechnet mit der
                     // Bodenfläche, unter einem gedämmten Dach aber bis zur
                     // Schräge.
-                    volumen: if z.stair_opening.is_some() && !unter_dachhuelle(z.floor) {
+                    volumen: if !z.stair_openings.is_empty() && !unter_dachhuelle(z.floor) {
                         crate::platte::flaeche(&z.contour) * z.height
                     } else {
                         z.volume
@@ -188,6 +273,7 @@ impl Raumhuelle {
                 })
                 .collect(),
         };
+        let nachbarn = crate::hausgruppe::fuge::warme_nachbarn(doc, book); // BIM-40
         let mut sammler: Vec<Sammler> = m.zones.iter().map(|_| Sammler::default()).collect();
         for f in &m.faces {
             let nach = f.to.map_or(Nach::Aussen, Nach::Zone);
@@ -198,7 +284,20 @@ impl Raumhuelle {
             } else {
                 Art::Innenwand
             };
-            let geo = kurzhash(&(f.a, f.b, f.gross, f.opaque));
+            // BIM-40: Der Teil vor einem beheizten Nachbarhaus steht für sich.
+            let z = m.zones[f.from].z;
+            let hoch = [z, z + f.gross / f.a.dist(f.b).max(KLEIN)];
+            let nachbar = if aussen && !nachbarn.is_empty() {
+                crate::hausgruppe::fuge::an_nachbar(&nachbarn, f.a, f.b, f.outward, f.thickness, hoch).min(f.opaque)
+            } else {
+                0.
+            };
+            let frei = f.opaque - nachbar;
+            let geo = if nachbar > KLEIN {
+                kurzhash(&(f.a, f.b, f.gross, f.opaque, nachbar))
+            } else {
+                kurzhash(&(f.a, f.b, f.gross, f.opaque))
+            };
             // Fenster und Türen eines Untergeschosses liegen an Außenluft.
             let unten = m.zones[f.from].floor < erdgeschoss || rand.buried.contains(&f.wall);
             let wandseite = if aussen && unten {
@@ -206,15 +305,21 @@ impl Raumhuelle {
             } else {
                 nach
             };
-            sammler[f.from].dazu(&key, art, wandseite, &f.token, f.opaque, geo, || {
-                aufbau(
-                    &m,
-                    book,
-                    &inv,
-                    &key,
-                    (!aussen).then_some((f.wall, f.thickness)),
-                )
-            });
+            for (seite, q) in [(Nach::Nachbarhaus, nachbar), (wandseite, frei)] {
+                // Eine Wand ganz vor dem Nachbarn hat keinen Teil außen.
+                if q <= KLEIN && (seite == Nach::Nachbarhaus || nachbar > KLEIN) {
+                    continue;
+                }
+                sammler[f.from].dazu(&key, art, seite, &f.token, q, geo.clone(), || {
+                    aufbau(
+                        m,
+                        book,
+                        &inv,
+                        &key,
+                        (!aussen).then_some((f.wall, f.thickness)),
+                    )
+                });
+            }
             for o in &f.openings {
                 let glas = o.kind == crate::kern::Kind::Window;
                 let (key, art) = if glas {
@@ -224,10 +329,15 @@ impl Raumhuelle {
                 };
                 let geo = kurzhash(&(o.a, o.b, o.sill, o.height));
                 sammler[f.from].dazu(&key, art, nach, &o.token, o.area, geo, || {
-                    aufbau(&m, book, &inv, &key, None)
+                    aufbau(m, book, &inv, &key, None)
                 });
             }
         }
+        // BIM-38: Glasflächen im Dach mit ihrem Anteil an der Dachebene.
+        let lichter: Vec<_> = crate::dacheinbau::auswerten(book)
+            .into_iter()
+            .filter(|s| s.gueltig() && s.einbau.art.verglast())
+            .collect();
         let dachraum: Vec<bool> = (m.zones.iter())
             .map(|z| !unter_dachhuelle(z.floor) && geneigtes_dach(book, z))
             .collect();
@@ -244,17 +354,42 @@ impl Raumhuelle {
                 (None, false) if z.floor <= erdgeschoss => (Art::Boden, Nach::Erdreich),
                 (None, false) => (Art::Boden, Nach::Aussen),
             };
+            let mut flaeche = d.area;
+            if let Some(form) = m.vorbau.get(&d.from).filter(|_| d.top && d.to.is_none()) {
+                for (art, a) in [(Art::Glasdach, d.area - form.giebel), (Art::Giebel, form.giebel)] {
+                    let objekt = format!("{}/{}", art.name(), kurzhash(&key));
+                    sammler[d.from].dazu(&key, art, Nach::Aussen, &objekt, a, kurzhash(&a), || {
+                        aufbau(m, book, &inv, &key, None).or_else(|| produktwert(form.produkt.as_ref()))
+                    });
+                }
+                continue;
+            }
+            if nach == Nach::Aussen && d.top {
+                for s in lichter.iter().filter(|s| s.ebene == Some(z.floor)) {
+                    let grund = crate::platte::flaeche(&s.umriss).max(KLEIN);
+                    let a = schnittflaeche(&z.contour, &s.umriss) * s.flaeche / grund;
+                    let a = a.min(flaeche);
+                    flaeche -= a;
+                    let key = format!("R-{}", s.einbau.id);
+                    let geo = kurzhash(&(&s.umriss, a));
+                    sammler[d.from].dazu(&key, Art::Lichtband, nach, &s.einbau.id, a, geo, || {
+                        aufbau(m, book, &inv, &key, None).or_else(|| produktwert(s.einbau.produkt.as_ref()))
+                    });
+                }
+            }
             let objekt = format!("{}/{}", art.name(), kurzhash(&key));
-            let geo = kurzhash(&d.area);
-            sammler[d.from].dazu(&key, art, nach, &objekt, d.area, geo, || {
-                aufbau(&m, book, &inv, &key, None)
+            let geo = kurzhash(&flaeche);
+            sammler[d.from].dazu(&key, art, nach, &objekt, flaeche, geo, || {
+                aufbau(m, book, &inv, &key, None)
             });
         }
+        let mut shedglas = shedglas::lesen(m, book).into_iter(); // BIM-36
         for (z, s) in out.zonen.iter_mut().zip(sammler) {
             z.teile = s.teile();
+            shedglas::eintragen(z, shedglas.next());
         }
-        out.luecken(&m, book);
-        out.grenzen(&m, book);
+        out.luecken(m, book, vorlaeufig);
+        out.grenzen(m, book);
         out
     }
 
@@ -272,12 +407,23 @@ impl Raumhuelle {
     /// Eine offene Stelle kann einen Raum verstecken. Seine Nachbarn hätten
     /// dann scheinbar eine Außenfläche. Deshalb betrifft sie alle Räume dieser
     /// Ebene und der Ebenen direkt darüber und darunter.
-    fn luecken(&mut self, m: &Model, book: &Book) {
+    fn luecken(&mut self, m: &Model, book: &Book, vorlaeufig: &mut Option<Vec<String>>) {
         for g in &m.gaps {
             // Meldungen zum ganzen Modell tragen keinen Ort.
             let ueberall = g.position == Pt::default();
             let wand = g.wall.map_or(String::new(), |w| format!(" (Wand {w})"));
             let text = format!("{}{wand} · {}", book.level_name(g.floor), g.reason);
+            if let Some(v) = vorlaeufig.as_mut().filter(|_| g.vorlaeufig()) {
+                let text = if g.reason == super::huelle::INNENFLAECHE {
+                    format!("{text} Gerechnet ist die Fläche bis zu den Wandachsen.")
+                } else {
+                    text
+                };
+                if !v.contains(&text) {
+                    v.push(text);
+                }
+                continue;
+            }
             for z in &mut self.zonen {
                 if (ueberall || z.ix.abs_diff(g.floor) <= 1) && !z.unklar.contains(&text) {
                     z.unklar.push(text.clone());
@@ -296,9 +442,12 @@ impl Raumhuelle {
                 "Wand {} ist gebogen, geneigt oder nicht überall gleich dick und hoch. Diese Form bildet die Analyse nicht ab.",
                 f.wall
             );
-            let unklar = &mut self.zonen[f.from].unklar;
-            if form && !unklar.contains(&text) {
-                unklar.push(text);
+            let ziel = match vorlaeufig {
+                Some(v) => v,
+                None => &mut self.zonen[f.from].unklar,
+            };
+            if form && !ziel.contains(&text) {
+                ziel.push(text);
             }
         }
         let t = &book.teilebenen;
@@ -328,7 +477,7 @@ impl Raumhuelle {
     /// Nennt, was die Flächen eines Raums nicht enthalten. Das Ergebnis bleibt
     /// nutzbar, die Lücke ist aber sichtbar.
     fn grenzen(&mut self, m: &Model, book: &Book) {
-        let loch = |i: usize| Some(book.house.as_ref()?.stair(i)?.hole());
+        let loecher = |i: usize| book.house.as_ref().map_or(vec![], |h| h.loecher(i));
         for (i, z) in self.zonen.iter_mut().enumerate() {
             let verdeckt: f64 = m
                 .horizontal
@@ -343,10 +492,9 @@ impl Raumhuelle {
                     "{menge} m² Decke oder Boden liegen an Wänden der Nachbarebene und fehlen in der Hülle."
                 ));
             }
-            let treppe = [z.ix.checked_sub(1), Some(z.ix)]
+            let treppe = [z.ix, z.ix + 1]
                 .into_iter()
-                .flatten()
-                .filter_map(loch)
+                .flat_map(loecher)
                 .any(|l| room_cut(&z.kontur, l) > KLEIN);
             if treppe {
                 z.hinweise.push(
@@ -438,6 +586,7 @@ impl Sammler {
                     flaeche: 0.,
                     geometrie: String::new(),
                     aufbau: aufbau(),
+                    glas: None,
                 };
                 (teil, vec![])
             });
@@ -453,6 +602,17 @@ impl Sammler {
             })
             .collect()
     }
+}
+
+/// BIM-38: U-Wert aus den belegten Produktdaten einer Verglasung.
+fn produktwert(p: Option<&crate::dacheinbau::Produkt>) -> Option<Aufbau> {
+    let p = p?;
+    Some(Aufbau::U {
+        wert: p.u_wert?,
+        kennung: kuerzen(&format!("{} {}", p.hersteller.trim(), p.bezeichnung.trim())),
+        version: kurzhash(p),
+        quelle: kuerzen(&p.beleg.text()),
+    })
 }
 
 /// Wärmeschutz eines Bauteils. `innenwand` nennt Wand und Dicke im Plan.

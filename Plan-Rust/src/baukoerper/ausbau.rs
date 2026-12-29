@@ -25,6 +25,18 @@ pub(crate) struct Fit {
     /// BIM-13 · Innenwände, die ein Dach über mehrere Flächen führt.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) innenwaende: Vec<super::dach::innenwand::Innenwand>,
+    /// BIM-36 · Eingaben zur Sparrenlage je Dach.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) sparrenlagen: Vec<super::dach::sparren::Sparrenlage>,
+    /// BIM-36 · Belegte Angaben zur Shedverglasung je Dach.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) shedglas: Vec<super::dach::shedglas::Shedglas>,
+}
+impl Fit {
+    /// BIM-40: Weder Podest noch Dachausbau noch Dachschichten.
+    pub(crate) fn nur_daecher(&self) -> bool {
+        self.landing.is_none() && self.attic.is_none() && self.layers.is_none()
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -34,8 +46,8 @@ struct Landing {
 }
 impl Landing {
     fn outline(&self, h: &House) -> R<[Pt; 4]> {
-        let a = h.stair(0).ok_or("Kellerlauf fehlt.")?;
-        let b = h.stair(1).ok_or("Obergeschosslauf fehlt.")?;
+        let a = h.treppe(0).ok_or("Kellerlauf fehlt.")?;
+        let b = h.treppe(1).ok_or("Obergeschosslauf fehlt.")?;
         if !(0.6..=2.).contains(&self.depth)
             || !(1.5..=3.).contains(&self.head)
             || a.end.x <= a.start.x
@@ -100,6 +112,8 @@ impl Fit {
         crate::gruendach::pruefen(&self.gruendaecher, &self.daecher)?; // BIM-23
         super::dach::giebel::angaben_pruefen(&self.giebel, &self.daecher)?; // BIM-13
         super::dach::innenwand::pruefen(&self.innenwaende, &self.daecher)?; // BIM-13
+        super::dach::sparren::pruefen(&self.sparrenlagen, &self.daecher)?; // BIM-36
+        super::dach::shedglas::pruefen(&self.shedglas, &self.daecher)?; // BIM-36
         if let Some(a) = &self.attic {
             a.faces(b, 0.)?;
         }
@@ -136,6 +150,10 @@ impl Fit {
                 for g in &d.gauben {
                     faces.extend(g.flaechen(d, z));
                 }
+                // BIM-36: Glas zwischen den Sheds.
+                let hoch = z + gap * (super::dach::wand::ebene_von(b, d).unwrap_or(0) + 1) as f64;
+                let glas = d.glasbaender();
+                faces.extend(glas.iter().flat_map(|g| super::dach::wand::dreiecke(std::slice::from_ref(&g.kopf), hoch, [110, 166, 194])));
                 // BIM-23: wandert beim Auseinanderziehen mit den Dachkörpern.
                 let stufe = super::dach::wand::ebene_von(b, d).unwrap_or(0) + 1;
                 faces.extend(crate::gruendach::flaechennetz(b, &self.gruendaecher, d, z + gap * stufe as f64));
@@ -176,6 +194,7 @@ pub(crate) fn flights(
     for lower in 0..2 {
         let mut s = Stair {
             lower,
+            nr: 0,
             start: Pt::new(x, y),
             end: Pt::new(x + 4.5, y),
             rises: 16,

@@ -5,13 +5,18 @@
 //! KI-Agenten. Sie ändert nur die Parameter der Studie. Das Netz entsteht
 //! daraus jedes Mal neu, die Messung bleibt unverändert.
 use super::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
+pub(super) mod diagonale;
+mod schutz;
+use diagonale::Diagonale;
+use terrain::PUNKTE;
 
 /// So nah an einem Punkt gilt eine Angabe als dieser Punkt.
 const FANG: f64 = 0.01;
 /// Höhenunterschied, bis zu dem eine Höhenlinie eine Kante kreuzen darf.
 const KREUZHOEHE: f64 = 0.005;
-const PUNKTE: usize = 128;
+/// Eigene Bruchkanten einer Studie, zusätzlich zu denen der Vermessung.
+pub(super) const KANTEN: usize = 2000;
 
 /// Bearbeitungsgrenze. Ihr Ring ist eine Zwangskante mit festen Höhen, damit
 /// das Netz außerhalb von Änderungen im Inneren unberührt bleibt.
@@ -23,6 +28,10 @@ pub(super) struct Zone {
     cuts: Vec<([usize; 2], Vec<usize>)>,
     /// Nur H1: Die künstlichen Rasterlinien galten beim Setzen noch.
     raster: bool,
+    /// Festgehaltener Stand außerhalb. Ältere Grenzen kennen ihn nicht und
+    /// schützen nur das Geländenetz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fest: Option<schutz::Fest>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -53,6 +62,11 @@ pub(super) enum Eingriff {
         verbinden: bool,
     },
     KanteLoesen {
+        von: String,
+        bis: String,
+    },
+    /// Freie Netzkante von → bis durch die andere Diagonale ersetzen.
+    DiagonaleDrehen {
         von: String,
         bis: String,
     },
@@ -87,7 +101,7 @@ pub(super) enum Eingriff {
 }
 
 /// Kreuzung einer neuen Kante mit einer vorhandenen.
-struct Kreuzung {
+pub(super) struct Kreuzung {
     ort: Pt,
     kante: String,
     vorhanden: f64,
@@ -102,18 +116,6 @@ fn auf_strecke(t: &Terrain, [a, b]: [usize; 2], bis: usize) -> Vec<usize> {
         .collect::<Vec<_>>();
     list.sort_by(|&i, &j| p.dist(t.points[i].p).total_cmp(&p.dist(t.points[j].p)));
     list
-}
-/// Jede Kante an den Punkten teilen, die auf ihr liegen.
-fn elementar(t: &Terrain, breaks: &[[usize; 2]], bis: usize) -> Vec<[usize; 2]> {
-    breaks
-        .iter()
-        .flat_map(|&e| {
-            auf_strecke(t, e, bis)
-                .windows(2)
-                .map(|w| [w[0], w[1]])
-                .collect::<Vec<_>>()
-        })
-        .collect()
 }
 /// Höhe einer Kante an einem Ort. Zwischenpunkte zählen mit.
 fn hoehe_auf(t: &Terrain, e: [usize; 2], q: Pt) -> f64 {
@@ -130,7 +132,7 @@ fn hoehe_auf(t: &Terrain, e: [usize; 2], q: Pt) -> f64 {
 fn gleich(e: &[usize; 2], a: usize, b: usize) -> bool {
     *e == [a, b] || *e == [b, a]
 }
-fn punkte(v: &[[f64; 2]]) -> R<Vec<Pt>> {
+pub(super) fn punkte(v: &[[f64; 2]]) -> R<Vec<Pt>> {
     if v.iter().flatten().any(|x| !x.is_finite() || x.abs() > 1e5) {
         return Err("Koordinaten in lokalen Metern bis ±100 km angeben.".into());
     }
@@ -163,7 +165,7 @@ impl Forms {
         if self.moves.is_empty() && self.zone.is_none() {
             return Ok(());
         }
-        t.breaks = elementar(t, &t.breaks, t.points.len());
+        t.breaks = t.elementar(&t.breaks, t.points.len());
         for (&k, &p) in &self.moves {
             if !movable(t, k) {
                 return Err("Punkte auf der Grundstücksgrenze behalten ihre Lage.".into());
@@ -183,12 +185,7 @@ impl Forms {
     pub(super) fn ringe_einsetzen(&self, t: &mut Terrain) -> R<()> {
         let n = t.points.len();
         if let Some(z) = &self.zone {
-            if z.ring.len() > 64
-                || z.ring
-                    .iter()
-                    .chain(z.cuts.iter().flat_map(|(e, c)| e.iter().chain(c)))
-                    .any(|&i| i >= n)
-            {
+            if z.ring.len() > 64 || z.punkte().any(|i| i >= n) {
                 return Err("Bearbeitungsgrenze verweist auf fehlende Punkte.".into());
             }
             let ring = z.ring.iter().map(|&i| t.points[i].p).collect::<Vec<_>>();
@@ -212,6 +209,14 @@ impl Forms {
                     t.breaks.push([a, b]);
                 }
             }
+            if let Some(f) = &z.fest {
+                let da = t.breaks.iter().copied().collect::<HashSet<_>>();
+                t.breaks.extend(
+                    f.kanten
+                        .iter()
+                        .filter(|&&[a, b]| !da.contains(&[a, b]) && !da.contains(&[b, a])),
+                );
+            }
         }
         for ring in &self.holes {
             if ring.iter().any(|&i| !movable(t, i)) {
@@ -228,7 +233,11 @@ impl Forms {
             if !self.edges.contains(e) {
                 return Err("Verbundene Bruchkante fehlt.".into());
             }
-            paare.extend(t.breaks.iter().filter(|b| *b != e).map(|&b| (b, *e)));
+            let teile = self.stuecke(*e);
+            for &neu in &teile {
+                let andere = t.breaks.iter().filter(|b| !teile.contains(b));
+                paare.extend(andere.map(|&b| (b, neu)));
+            }
         }
         for h in &t.holes {
             for (&a, &b) in h.iter().zip(h.iter().cycle().skip(1)) {
@@ -281,6 +290,10 @@ impl Forms {
         if !movable(&s.surface, k) {
             return Some("liegt auf der Grundstücksgrenze und bleibt fest");
         }
+        let grund = self.hang_sperrt(s, k).or_else(|| self.verkehr_sperrt(s, k));
+        if grund.is_some() {
+            return grund;
+        }
         let ring = self.zonenring(&s.surface)?;
         (!terrain::within(s.surface.points[k].p, &ring))
             .then_some("liegt nicht innerhalb der Bearbeitungsgrenze")
@@ -308,7 +321,7 @@ impl Forms {
             self.moves.insert(k, p);
         }
     }
-    fn hebe(&mut self, k: usize, mm: i32) -> R<()> {
+    pub(super) fn hebe(&mut self, k: usize, mm: i32) -> R<()> {
         let neu = self.changes.get(&k).copied().unwrap_or(0) + mm;
         if neu.abs() > 5000 {
             return Err("Je Punkt ist ein Höhenversatz bis ±5 m möglich.".into());
@@ -321,7 +334,7 @@ impl Forms {
         Ok(())
     }
     /// Vorhandener Punkt am selben Ort.
-    fn fang(&self, s: &Study, p: Pt) -> Option<usize> {
+    pub(super) fn fang(&self, s: &Study, p: Pt) -> Option<usize> {
         let n = s.grund.points.len();
         (0..n)
             .map(|i| (i, s.surface.points[i].p))
@@ -330,7 +343,13 @@ impl Forms {
             .min_by(|a, b| a.1.dist(p).total_cmp(&b.1.dist(p)))
             .map(|(i, _)| i)
     }
-    fn neuer_punkt(&mut self, s: &Study, vorsilbe: &str, p: Pt, z: Option<f64>) -> R<usize> {
+    pub(super) fn neuer_punkt(
+        &mut self,
+        s: &Study,
+        vorsilbe: &str,
+        p: Pt,
+        z: Option<f64>,
+    ) -> R<usize> {
         let t = &s.surface;
         if !terrain::within(p, &t.plot()) {
             return Err(format!("{} liegt nicht innerhalb des Grundstücks.", ort(p)));
@@ -378,7 +397,7 @@ impl Forms {
         }
         Ok(ids)
     }
-    fn stelle(&self, s: &Study, k: usize) -> Pt {
+    pub(super) fn stelle(&self, s: &Study, k: usize) -> Pt {
         let n = s.grund.points.len();
         if k < n {
             s.surface.points[k].p
@@ -386,7 +405,7 @@ impl Forms {
             self.nodes[k - n].p
         }
     }
-    fn hoehe(&self, s: &Study, k: usize) -> f64 {
+    pub(super) fn hoehe(&self, s: &Study, k: usize) -> f64 {
         match s.surface.points.get(k) {
             Some(n) if k < s.ansprechbar => n.z,
             _ => self.nodes[k - s.grund.points.len()].z,
@@ -402,7 +421,7 @@ impl Forms {
         }
     }
     /// Eine Kante eintragen. Kreuzungen sind nur mit gemeinsamem Punkt möglich.
-    fn kante(
+    pub(super) fn kante(
         &mut self,
         s: &Study,
         [a, b]: [usize; 2],
@@ -450,8 +469,8 @@ impl Forms {
                 meter(k.neu)
             ));
         }
-        if self.edges.len() >= 384 {
-            return Err("Höchstens 384 Bruchkanten.".into());
+        if self.edges.len() >= KANTEN {
+            return Err(format!("Höchstens {KANTEN} eigene Bruchkanten."));
         }
         self.edges.push([a, b]);
         if !kreuzungen.is_empty() {
@@ -466,10 +485,18 @@ impl Forms {
             Some("eine Böschung")
         } else if self.holes.iter().any(|h| h.contains(&k)) {
             Some("eine Aussparung")
-        } else if self.zone.as_ref().is_some_and(|z| {
-            z.ring.contains(&k) || z.cuts.iter().any(|(e, c)| e.contains(&k) || c.contains(&k))
-        }) {
+        } else if self
+            .zone
+            .as_ref()
+            .is_some_and(|z| z.punkte().any(|i| i == k))
+        {
             Some("die Bearbeitungsgrenze")
+        } else if self
+            .hang
+            .as_ref()
+            .is_some_and(|h| h.anschluesse.iter().any(|a| a.punkte.contains(&k)))
+        {
+            Some("einen Anschluss")
         } else {
             None
         }
@@ -492,13 +519,14 @@ impl Forms {
             .iter_mut()
             .flatten()
             .chain(self.holes.iter_mut().flatten())
-            .chain(self.zone.iter_mut().flat_map(|z| {
-                z.ring
-                    .iter_mut()
-                    .chain(z.cuts.iter_mut().flat_map(|(e, c)| e.iter_mut().chain(c)))
-            }))
         {
             *i = nach(*i);
+        }
+        if let Some(z) = &mut self.zone {
+            z.entferne(k);
+        }
+        if let Some(h) = &mut self.hang {
+            h.entferne(k);
         }
     }
     /// Entfernt die Punkte eines Rings, die nur für ihn entstanden sind.
@@ -517,9 +545,7 @@ impl Forms {
     fn ohne_grenze(&self, grund: usize) -> Self {
         let mut f = self.clone();
         if let Some(z) = f.zone.take() {
-            let mut ids = z.ring;
-            ids.extend(z.cuts.into_iter().flat_map(|(_, c)| c));
-            f.aufraeumen(grund, ids, "BG");
+            f.aufraeumen(grund, z.punkte().collect(), "BG");
         }
         f
     }
@@ -610,6 +636,11 @@ impl Forms {
                 f.joined.remove(&f.edges[k]);
                 f.edges.remove(k);
                 format!("Kante {von}–{bis} gelöst")
+            }
+            Eingriff::DiagonaleDrehen { von, bis } => {
+                let d = f.drehen(s, [Self::finde(s, von)?, Self::finde(s, bis)?])?;
+                let [a, b] = d.gegen.map(code);
+                format!("Diagonale {von}–{bis} gedreht, jetzt gilt {a}–{b}")
             }
             Eingriff::KanteVersetzen {
                 von,
@@ -750,11 +781,6 @@ impl Forms {
                 format!("Aussparung {nummer} entfernt")
             }
             Eingriff::GrenzeSetzen { ring } => {
-                if f.zone.is_some() {
-                    let ohne = f.ohne_grenze(grund);
-                    let basis = Study::prepare(&s.site, &ohne)?;
-                    return ohne.eingriff(&basis, e);
-                }
                 f.grenze(s, ring)?;
                 let orte = f
                     .zone
@@ -803,9 +829,9 @@ impl Forms {
     /// Punkte einer Bruchkante, auf Wunsch mit den geradeaus anschließenden.
     pub(super) fn kantenzug(&self, s: &Study, a: usize, b: usize, zug: bool) -> R<Vec<usize>> {
         let t = &s.surface;
-        let segmente = elementar(t, &t.breaks, s.ansprechbar);
-        let kante = t
-            .breaks
+        let kanten = self.bruchkanten(t);
+        let segmente = t.elementar(&kanten, s.ansprechbar);
+        let kante = kanten
             .iter()
             .map(|&e| auf_strecke(t, e, s.ansprechbar))
             .find(|v| a != b && v.contains(&a) && v.contains(&b))
@@ -848,6 +874,9 @@ impl Forms {
     }
     fn grenze(&mut self, s: &Study, ring: &[[f64; 2]]) -> R<()> {
         let raster = s.hill && !self.raster_geloest();
+        // Eine neue Grenze hält den Stand fest, wie er mit der alten war.
+        let alt = self.zone.take();
+        let vorher = s.grund.points.len() + self.nodes.len();
         let ids = self.ring(s, "BG", ring)?;
         let orte = ids.iter().map(|&k| self.stelle(s, k)).collect::<Vec<_>>();
         platte::pruefe(&orte).map_err(|e| format!("Bearbeitungsgrenze · {e}"))?;
@@ -869,70 +898,122 @@ impl Forms {
         let mut kanten = if s.hill && !raster {
             vec![]
         } else {
-            elementar(&s.grund, &s.grund.breaks, s.grund.points.len())
+            s.grund.elementar(&s.grund.breaks, s.grund.points.len())
         };
         for &e in &self.edges {
             if !kanten.iter().any(|k| gleich(k, e[0], e[1])) {
                 kanten.push(e);
             }
         }
+        // An der alten Grenze können Kanten geknickt sein. Der Verlauf bleibt.
+        let wege = kanten
+            .into_iter()
+            .map(|e| {
+                let mitte = alt
+                    .iter()
+                    .flat_map(|z| &z.cuts)
+                    .find(|(k, _)| *k == e)
+                    .map_or(&[][..], |(_, v)| v);
+                (e, [&e[..1], mitte, &e[1..]].concat())
+            })
+            .collect::<Vec<_>>();
+        let zwang = Terrain {
+            breaks: wege
+                .iter()
+                .flat_map(|(_, w)| w.windows(2).map(|w| [w[0], w[1]]))
+                .collect(),
+            ..s.surface.clone()
+        }
+        .zwangskanten();
+        let fest = self.einfrieren(s, &ids, &zwang)?;
         let n = orte.len();
         let mut cuts = Vec::new();
-        for e in kanten {
-            let [a, b] = e.map(|k| self.stelle(s, k));
-            let mut teile = ids
-                .iter()
-                .copied()
-                .filter(|&k| !e.contains(&k) && terrain::on(self.stelle(s, k), a, b))
-                .collect::<Vec<_>>();
-            for i in 0..n {
-                let Some(p) = terrain::crossing_point(a, b, orte[i], orte[(i + 1) % n]) else {
-                    continue;
-                };
-                let da = |k: &usize| self.stelle(s, *k).dist(p) < 1e-5;
-                if e.iter().any(da) || teile.iter().any(da) {
-                    continue;
+        for (e, weg) in wege {
+            let mut neu = vec![e[0]];
+            for w in weg.windows(2) {
+                let [a, b] = [w[0], w[1]].map(|k| self.stelle(s, k));
+                let mut teile = ids
+                    .iter()
+                    .copied()
+                    .filter(|&k| !weg.contains(&k) && terrain::on(self.stelle(s, k), a, b))
+                    .collect::<Vec<_>>();
+                for i in 0..n {
+                    let Some(p) = terrain::crossing_point(a, b, orte[i], orte[(i + 1) % n]) else {
+                        continue;
+                    };
+                    let da = |k: &usize| self.stelle(s, *k).dist(p) < 1e-5;
+                    if weg.iter().any(da) || teile.iter().any(da) {
+                        continue;
+                    }
+                    let alle = s.grund.points.len() + self.nodes.len();
+                    let k = match (0..alle).find(da) {
+                        Some(k) => k,
+                        None => {
+                            let z = hoehe_auf(&s.surface, [w[0], w[1]], p);
+                            self.neuer_punkt(s, "BG", p, Some(z))?
+                        }
+                    };
+                    teile.push(k);
                 }
-                let alle = s.grund.points.len() + self.nodes.len();
-                let k = match (0..alle).find(da) {
-                    Some(k) => k,
-                    None => self.neuer_punkt(s, "BG", p, Some(hoehe_auf(&s.surface, e, p)))?,
-                };
-                teile.push(k);
+                teile.sort_by(|&i, &j| {
+                    a.dist(self.stelle(s, i))
+                        .total_cmp(&a.dist(self.stelle(s, j)))
+                });
+                neu.extend(teile);
+                neu.push(w[1]);
             }
-            teile.sort_by(|&i, &j| {
-                a.dist(self.stelle(s, i))
-                    .total_cmp(&a.dist(self.stelle(s, j)))
-            });
-            if !teile.is_empty() {
-                cuts.push((e, teile));
+            if neu.len() > 2 {
+                cuts.push((e, neu[1..neu.len() - 1].to_vec()));
             }
         }
-        self.zone = Some(Zone {
+        // Auch die Punkte der alten Grenze behalten ihre Höhe.
+        // Was davon nur noch innerhalb liegt, entfällt.
+        let grund = s.grund.points.len();
+        let mut zone = Zone {
             ring: ids,
             cuts,
             raster,
-        });
+            fest: Some(fest),
+        };
+        let gebraucht = zone.punkte().collect::<HashSet<_>>();
+        let punkte = alt
+            .iter()
+            .flat_map(Zone::punkte)
+            .filter(|k| gebraucht.contains(k))
+            .filter(|&k| k >= grund && self.nodes[k - grund].code.starts_with("BG"))
+            .chain(vorher..grund + self.nodes.len())
+            .collect::<BTreeSet<_>>();
+        if let Some(f) = &mut zone.fest {
+            f.punkte = punkte.into_iter().collect();
+        }
+        self.zone = Some(zone);
+        if let Some(z) = alt {
+            self.aufraeumen(grund, z.punkte().collect(), "BG");
+        }
         Ok(())
     }
 }
 
 /// Folgen eines Eingriffs für die Oberfläche.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Wirkung {
     pub abtrag: f64,
     pub auftrag: f64,
     pub tiefer: f64,
     pub hoeher: f64,
+    /// Freie Diagonalen neben den geänderten Punkten.
+    pub diagonalen: Vec<Diagonale>,
 }
 /// Vergleicht zwei Stände. Bei unveränderter Bearbeitungsgrenze darf sich
 /// außerhalb nichts ändern, weder in der Höhe noch in der Ausdehnung.
 pub(super) fn bewacht(alt: &Study, neu: &Study) -> R<Wirkung> {
     let ring = alt.site.forms().zonenring(&alt.surface);
     let ring = ring.filter(|r| neu.site.forms().zonenring(&neu.surface).as_ref() == Some(r));
+    vergleich(alt, neu, ring.map(|r| (r, "Die Änderung wirkt über die Bearbeitungsgrenze hinaus. Punkte innerhalb halten oder die Grenze neu setzen.")))
+}
+fn vergleich(alt: &Study, neu: &Study, schutz: Option<(Vec<Pt>, &str)>) -> R<Wirkung> {
     let q = Earthwork::compare(&surface(&alt.surface)?, &surface(&neu.surface)?).map_err(fault)?;
-    if let Some(ring) = ring {
-        let wo = "Die Änderung wirkt über die Bearbeitungsgrenze hinaus. Punkte innerhalb halten oder die Grenze neu setzen.";
+    if let Some((ring, wo)) = schutz {
         for p in &q.pieces {
             let hoch = p.rim.iter().map(|r| r.rise().abs()).fold(0., f64::max);
             let m = p
@@ -959,6 +1040,7 @@ pub(super) fn bewacht(alt: &Study, neu: &Study) -> R<Wirkung> {
         auftrag: t.fill,
         tiefer: t.min_rise.min(0.),
         hoeher: t.max_rise.max(0.),
+        diagonalen: diagonale::neben(alt, neu),
     })
 }
 impl Study {
@@ -972,7 +1054,14 @@ impl Study {
     ) -> R<(Forms, Self, String, Wirkung)> {
         let (neu, text) = forms.eingriff(self, e)?;
         let studie = Self::prepare(base, &neu)?;
-        let wirkung = bewacht(self, &studie)?;
+        // Auch das Setzen selbst lässt das Gelände außerhalb unberührt.
+        let neue_grenze = matches!(e, Eingriff::GrenzeSetzen { .. })
+            .then(|| neu.zonenring(&studie.surface))
+            .flatten();
+        let wirkung = match neue_grenze {
+            Some(ring) => vergleich(self, &studie, Some((ring, "Die Grenze lässt sich hier nicht setzen, ohne das Gelände außerhalb zu ändern. Ihre Ecken etwas versetzen.")))?,
+            None => bewacht(self, &studie)?,
+        };
         Ok((neu, studie, text, wirkung))
     }
     /// Dreiecke, deren Ecken alle auf derselben Höhenlinie liegen. Dort fehlt

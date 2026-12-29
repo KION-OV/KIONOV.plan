@@ -4,10 +4,19 @@ use super::*;
 use std::collections::BTreeMap;
 mod abfrage;
 mod ansicht;
+mod baugrube; // LAND-07
+mod baugrund; // LAND-06
+mod beispiel;
 mod boden;
 mod dialog;
+pub(crate) mod erdauftrag; // LAND-06, LAND-07
+#[cfg(test)]
+mod erdtest;
 pub(crate) mod fachauftrag;
+pub(crate) mod garten; // LAND-09
 mod grube;
+pub(crate) mod hang; // LAND-05
+pub(crate) mod koordination; // LAND-10
 mod nachweis;
 mod netz;
 #[cfg(test)]
@@ -15,7 +24,15 @@ mod netztest;
 mod phasen;
 #[cfg(test)]
 mod tests;
+pub(crate) mod verkehr; // LAND-08
+pub(crate) mod wasser; // LAND-11
 pub(crate) use dialog::Editor;
+
+/// LAND-04 · Bestandsgelände entlang einer Linie, Station und Höhe.
+pub(in crate::gelaende) fn bestandsprofil(t: &Terrain, linie: &[Pt]) -> R<Vec<Vec<[f64; 2]>>> {
+    let tin = t.triangulate()?;
+    abfrage::profil(t, &tin, linie).map(|p| p.zuege)
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,6 +67,23 @@ pub(in crate::gelaende) struct Forms {
     joined: std::collections::BTreeSet<[usize; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     zone: Option<netz::Zone>,
+    /// LAND-05 · Anschlüsse am Haus und Höhenvarianten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hang: Option<Box<hang::Hang>>,
+    /// LAND-08 · Zufahrten, Wege, Stellplätze und Bewegungsflächen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    verkehr: Option<Box<verkehr::Verkehr>>,
+    /// LAND-09 · Terrassen, Pflanzen, Mauern, Zäune und Ausstattung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    garten: Option<Box<garten::Garten>>,
+    /// LAND-11 · Anlagen für Regenwasser und Abflussbeiwerte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wasser: Option<Box<wasser::Wasser>>,
+    /// LAND-06 · Eigene Einstufung der Schichten und belastete Flächen.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    klassen: BTreeMap<String, baugrund::Klasse>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    lasten: Vec<baugrund::Belastung>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +100,9 @@ struct Wall {
     b: Pt,
     height: f64,
     width: f64,
+    /// LAND-07 · Ab dieser Phase steht die Mauer. Ohne Angabe offen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bauphase: Option<u8>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +120,9 @@ struct Pit {
     length: f64,
     depth: f64,
     run: f64,
+    /// LAND-07 · Bauwerk, Arbeitsraum, Verbau und Hinterfüllung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bau: Option<Box<baugrube::Bau>>,
 }
 
 impl Default for Bank {
@@ -102,6 +142,7 @@ impl Default for Wall {
             b: Pt::new(0., 11.5),
             height: 1.10,
             width: 0.28,
+            bauphase: None,
         }
     }
 }
@@ -122,6 +163,7 @@ impl Default for Pit {
             length: 9.,
             depth: 3.4,
             run: 0.65,
+            bau: None,
         }
     }
 }
@@ -150,6 +192,8 @@ struct Bore {
     date: String,
     layers: Vec<(String, f64)>,
     water: Option<f64>,
+    #[serde(default, skip_serializing_if = "baugrund::Zusatz::leer")]
+    mehr: baugrund::Zusatz,
 }
 
 fn bounds(t: &Terrain) -> (V, f64, f64, f64) {
@@ -205,8 +249,8 @@ impl Forms {
             || self.wall.len() > 32
             || self.pit.len() > 16
             || self.bores.len() > 32
-            || self.edges.len() > 384
-            || self.nodes.len() + t.points.len() > 128
+            || self.edges.len() > netz::KANTEN
+            || self.nodes.len() + t.points.len() > terrain::PUNKTE
         {
             return Err("Zu viele Formen oder Punkte für dieses Geländenetz.".into());
         }
@@ -241,13 +285,14 @@ impl Forms {
         }
         self.ringe_einsetzen(&mut t)?;
         let mut occupied = std::collections::BTreeSet::new();
+        let fest = self.festpunkte();
         for bank in &self.slope {
             let (a, b) = span(&t, bank.a, bank.b)?;
             if !(-150. ..=150.).contains(&bank.grade) {
                 return Err("Böschungsneigung prüfen.".into());
             }
             let start = t.points[bank.a].z;
-            for k in 0..t.points.len() {
+            for k in (0..t.points.len()).filter(|k| !fest.contains(k)) {
                 let p = t.points[k].p;
                 if (a.x..=b.x).contains(&p.x) && (a.y..=b.y).contains(&p.y) && !boundary(&t, p) {
                     if !occupied.insert(k) {
@@ -264,7 +309,10 @@ impl Forms {
             }
             t.points[k].z += f64::from(mm) / 1000.;
         }
+        self.hang_anwenden(&mut t)?;
         self.schnittpunkte(&mut t)?;
+        self.verkehr_einsetzen(&mut t)?;
+        self.wasser_pruefen(&t)?;
         for (i, b) in self.bores.iter().enumerate() {
             let valid = |s: &str| {
                 !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
@@ -303,6 +351,7 @@ impl Forms {
             b: Pt::new(16.5, 11.5),
             height: 0.8,
             width: 0.24,
+            ..Default::default()
         });
         f.pit.push(Pit {
             reference: None,
@@ -324,6 +373,7 @@ impl Forms {
                 ("Schluff".into(), 5.),
             ],
             water: Some(1.6),
+            mehr: Default::default(),
         });
         f
     }
@@ -369,6 +419,11 @@ impl Wall {
         if !t.clear_of_holes(&[self.a - half, self.b - half, self.b + half, self.a + half]) {
             return Err("Mauer führt durch eine Aussparung im Gelände.".into());
         }
+        self.koerper(t, tin)
+    }
+    fn koerper(self, t: &Terrain, tin: &[[usize; 3]]) -> R<Vec<Facet>> {
+        let edge = self.b - self.a;
+        let half = Pt::new(-edge.y, edge.x) * (self.width / 2. / self.a.dist(self.b));
         let cross = |a: Pt, b: Pt| a.x * b.y - a.y * b.x;
         let mut stations = vec![0., 1.];
         for &[a, b, c] in tin {
@@ -444,6 +499,7 @@ impl Site {
         let Target::Points(t) = &w.design else {
             return Err("Geländeparameter ohne Zielnetz.".into());
         };
+        f.hang_bezug(self.datum)?;
         if let Some((origin, trace)) = &f.reference {
             let stock = self.land.as_ref().ok_or("Bestand fehlt.")?;
             let r = match origin {
@@ -469,7 +525,9 @@ impl Site {
             wall.build(t, &tin)?;
         }
         let dig = grube::group(&f.pit, t, &tin, self.datum)?;
+        f.bauten_pruefen(t, &tin, self.datum)?;
         phasen::analyse(f, self.land.as_ref().ok_or("Bestand fehlt.")?, dig.as_ref())?;
+        f.garten_koerper(t, &tin)?;
         Ok(())
     }
     pub(in crate::gelaende) fn wall_faces(&self, t: &Terrain, tin: &[[usize; 3]]) -> Vec<Face> {
@@ -493,6 +551,10 @@ struct Study {
     /// ansprechen lassen. Danach folgen nur berechnete Schnittpunkte.
     grund: Terrain,
     ansprechbar: usize,
+    /// LAND-05 · Punkte, deren Höhe ein Anschluss bestimmt.
+    gekoppelt: HashSet<usize>,
+    /// LAND-08 · Achsen und Flächen auf dem fertigen Gelände.
+    verkehr: verkehr::Stand,
     hill: bool,
     site: Site,
     surface: Terrain,
@@ -501,6 +563,8 @@ struct Study {
     dig: Option<grube::Cut>,
     soil: boden::Model,
     bills: Vec<phasen::Bill>,
+    /// LAND-07 · Was fachlich noch offen ist.
+    offen: Vec<String>,
     wall: Vec<Facet>,
 }
 impl Study {
@@ -509,15 +573,15 @@ impl Study {
             .land
             .as_ref()
             .ok_or("Zuerst ein Grundstück mit Höhenpunkten übernehmen.")?;
-        let hill = base.hill_cm();
+        let hill = base.hill_cm().filter(|_| forms.hang.is_none());
         let mut saved = forms.clone();
         let (grund, surface) = if let Some(cm) = hill {
             (design(cm)?, forms.surface(cm)?)
         } else {
-            let reference = base.forms().reference.unwrap_or_else(|| match &base.work {
-                Some(w) => (w.design.clone(), w.origin.clone()),
-                None => (Target::Points(stock.clone()), None),
-            });
+            let reference = match base.forms().reference {
+                Some(r) => r,
+                None => hang::grundlage(base, forms)?,
+            };
             let baseline = match &reference.0 {
                 Target::Plane(g) => g.surface(stock)?,
                 Target::Points(t) => t.clone(),
@@ -526,6 +590,7 @@ impl Study {
             let surface = forms.alter(baseline.clone(), false)?;
             (baseline, surface)
         };
+        let h1 = hill.is_some() || saved.h1_raster(stock);
         let mut empty = saved.clone();
         empty.reference = None;
         let (target, origin) = if empty == Forms::default() {
@@ -539,7 +604,9 @@ impl Study {
         let calc = Calculation::build(stock, &target)?;
         let mut site = base.clone();
         site.show_land = true;
-
+        if let Some(h) = &forms.hang {
+            site.datum = h.variante().eg;
+        }
         site.work = Some(Box::new(Work {
             version: VER,
             source: code(stock),
@@ -557,20 +624,39 @@ impl Study {
         for m in &forms.wall {
             wall.extend(m.build(&surface, &tin)?);
         }
+        wall.extend(forms.garten_koerper(&surface, &tin)?); // LAND-09
         let dig = grube::group(&forms.pit, &surface, &tin, site.datum)?;
+        forms.bauten_pruefen(&surface, &tin, site.datum)?;
         let (soil, bills) = phasen::analyse(forms, stock, dig.as_ref())?;
+        let stand = verkehr::Stand::neu(forms, &surface, &tin)?;
+        let belaege = verkehr::belag::Belaege::neu(h1, forms, &stand);
+        let bild = forms.garten_bild(&surface, &stand); // LAND-09
         let terrain = tin
             .iter()
-            .map(|&tri| {
-                let v = surface.xyz(tri);
-                Facet {
-                    rgb: hill.and_then(|_| cover(v)).unwrap_or([161, 193, 157]),
+            .flat_map(|&tri| {
+                let ganz = surface.xyz(tri);
+                let sonst = belaege.farbe(ganz).unwrap_or([161, 193, 157]);
+                let teile = bild.teilen(ganz).into_iter();
+                teile.map(move |(v, rgb)| Facet {
+                    rgb: rgb.unwrap_or(sonst),
                     v,
-                }
+                })
             })
             .collect();
+        let offen = baugrube::offen(
+            forms,
+            stock,
+            &surface,
+            &tin,
+            dig.as_ref(),
+            &bills,
+            site.datum,
+        )?;
         Ok(Self {
+            offen,
             ansprechbar: grund.points.len() + forms.nodes.len(),
+            gekoppelt: forms.hang_punkte(&surface, grund.points.len() + forms.nodes.len()),
+            verkehr: stand,
             grund,
             hill: hill.is_some(),
             site,

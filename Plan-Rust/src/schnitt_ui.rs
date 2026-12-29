@@ -607,7 +607,7 @@ impl Plan {
                 pen.rect_stroke(rect.expand(1.),0,Stroke::new(1.5_f32,TEAL),StrokeKind::Outside);
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                 let name=match target {
-                    Pick::Stair=>"Treppe".to_string(),
+                    Pick::Stair(nr)=>format!("Treppe{}",crate::treppe::Kennung{lower:ix,nr}.zusatz()),
                     Pick::Roof=>"Dachplatte".to_string(),
                     Pick::Plate if ix==0=>"Bodenplatte".to_string(),
                     Pick::Plate=>"Geschossdecke".to_string(),
@@ -621,7 +621,7 @@ impl Plan {
                         self.note("Zeichenvorgang mit Esc beenden.",false);
                     } else if self.switch_floor(ix) {
                         match target {
-                            Pick::Stair=>self.pick_model_stair(ix),
+                            Pick::Stair(nr)=>self.pick_model_stair(crate::treppe::Kennung{lower:ix,nr}),
                             Pick::Network(id)=>self.select_network_node(id),
                             Pick::Plate|Pick::Roof=>self.pick_plate(target==Pick::Roof),
                             Pick::Item(id)=>{
@@ -701,6 +701,7 @@ impl Plan {
         if self.live.open { self.live_bar(c); } else { self.section_prompt(c, &p); }
         self.section_side(c);
         if state!=(self.revision.epoch(),self.book.index(),self.axis()){p=self.shared_profile();}
+        self.kennzahlenzeilen(c); // LIVE-01
         CentralPanel::default()
             .frame(
                 Frame::new()

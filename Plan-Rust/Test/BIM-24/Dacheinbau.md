@@ -9,6 +9,7 @@ Stand 27. Dezember 2026
 - Einbauten in den Dachflächen des Dachmodells ([BIM-13](../BIM-13/Dach.md)): Dachfenster im geneigten Dach, Lichtkuppel und Dachausstieg im Flachdach, Lüfter und Kamin in jedem Dach.
 - Lichtkuppel, Lüfter und Kamin gibt es rechteckig und rund.
 - Jeder gültige Einbau schneidet eine Öffnung in den Dachkörper. 3D, Schnitt, Netto-Dachfläche, Schichtmengen und IFC lesen dieselbe Öffnung.
+- Auf einem Flachdach über dem obersten Geschoss öffnet der Einbau auch die Dachplatte und unterbricht die Gefälledämmung mit allen Schichten.
 - Der Einbau bleibt bei jeder Dachänderung an seiner Stelle. Passt er dort nicht mehr, ist er sofort als ungültig markiert, mit Grund und ohne Öffnung.
 
 Nicht enthalten sind Nachweise zu Wärme, Schall, Brand und Tragwerk.
@@ -42,6 +43,8 @@ Der Code liegt in [`src/dacheinbau.rs`](../../src/dacheinbau.rs) mit [Lage und P
 - **Einstieg.** Befehl „Dachfenster und Einbauten“ in der Suche, Zeile im Projektbrowser und Rechtsklick auf das Dach. Ein Rechtsklick auf einen Einbau bietet Bearbeiten und Entfernen an.
 - **Bedienung.** Ein Klick in der Dachaufsicht wählt die Stelle. Angeboten werden nur Arten, die zur Neigung passen. Im Formular versetzt ein weiterer Klick den Einbau. Die Vorschau zeigt Öffnungsfläche und Abstände. Ihr Ergebnis oder der Grund, warum es nicht geht, steht fest über den Knöpfen.
 - **Öffnung.** Dachkörper nehmen jetzt auch runde und schräg liegende Aussparungen auf. Eine runde Öffnung ist ein 24-Eck mit der Fläche des Kreises.
+- **Dachplatte.** Lichtkuppel, Dachausstieg, Lüfter und Kamin führen ihre Öffnung lotrecht durch die Dachplatte des Gebäudes. Die Öffnung wird nicht gespeichert, sie folgt dem Einbau. [`dacheinbau/platte.rs`](../../src/dacheinbau/platte.rs) liefert sie an 3D, Schnitt, Mengen, Umbauregister und IFC. Lüfter und Kamin beginnen dann an der Plattenunterseite. Ein geneigtes Dach steht über der Platte, dort bleibt sie geschlossen.
+- **Gefälledämmung.** Dampfsperre, Gefälledämmung, Abdichtung und Auflast enden an der Öffnung, mit Laibung in 3D ([`flachdach/luecken.rs`](../../src/flachdach/luecken.rs)). Mengen, Schnitt und Fachauftrag rechnen netto. Der Gefälleplan ändert sich nicht.
 - **Grenze flach oder geneigt.** 5°, wie im Dachmodell. Das ist eine Programmgrenze und kein Normwert.
 - **Steg.** Zwischen Öffnung und Rand der Dachfläche bleibt mindestens 1 cm, damit der Dachkörper geschlossen bleibt. Das ist kein fachlicher Mindestabstand.
 - **Innenwände.** Eine Innenwand darf unter einer Dachfläche mit Öffnung anschließen, solange die Öffnung nicht über der Wand liegt. Bisher war jede Dachfläche mit Öffnung gesperrt.
@@ -73,6 +76,37 @@ Flachdach 12 × 8 m mit 2 % Gefälle und Attika, innen 11,28 × 7,28 m.
 | Lichtkuppel 1200 × 1200 mm in der Mitte | Öffnung 1,44 m², 3,041 m bis zur Attika |
 | Ablauf 2 m neben der Mitte der Kuppel | 1,400 m Abstand |
 | Runde Kuppel Ø 1200 mm | 1,131 m² |
+
+### Dachplatte
+
+Musterhaus mit einem Geschoss. Die Dachplatte liegt auf den Wandachsen und misst 8 × 8 + 4 × 6 = 88 m², Dicke 200 mm. Darauf ein Flachdach mit 2 % Gefälle. Maße bergauf sind im Grundriss durch √1,0004 = 1,00019998 geteilt.
+
+| Fall | Rechnung | Sollwert |
+|---|---|---|
+| Lichtkuppel 1200 × 1200 mm bei 6 / 4 | 1,44 / 1,00019998 | 1,439712 m² |
+| Dachausstieg 700 × 1200 mm bei 3 / 4 | 0,84 / 1,00019998 | 0,839832 m² |
+| Lüfter Ø 200 mm bei 9 / 4 | π · 0,01 | 0,031416 m² |
+| Dachplatte netto | 88 − 2,310960 | 85,68904 m² |
+| Beton, auch in den mitlaufenden Mengen der Baukosten | 85,68904 · 0,2 | 17,13781 m³ |
+| Beton mit einem Schornstein, Öffnung 0,48 × 0,48 m | (88 − 2,310960 − 0,2304) · 0,2 | 17,09173 m³ |
+| Schnitt bei y = 4 | Kanten der drei Öffnungen, Lüfter 2 · 0,1 · 1,00574 · cos 7,5° breit | x = 0 bis 2,65, 3,35 bis 5,4, 6,6 bis 8,9003, 9,0997 bis 12 m |
+
+### Gefälledämmung
+
+Dachfläche 10 × 6 m, Ablauf in der Mitte, 2 %, 80 mm am Ablauf, ohne Einbau 8,16 m³ ([BIM-25](../BIM-25/Flachdach.md)). Lichtkuppel bei 8 / 3, im Grundriss 1,2 × 1,2 m. Dort steigt das Gefälle nur nach Osten.
+
+| Fall | Rechnung | Sollwert |
+|---|---|---|
+| Dicke in Kuppelmitte | 0,08 + 0,02 · 3 | 0,14 m |
+| Grundfläche | 60 − 1,44 | 58,56 m² |
+| Dämmung | 8,16 − 1,44 · 0,14 | 7,9584 m³ |
+| Abdichtung | 58,56 · 1,00019998 | 58,5717 m² |
+| Schnitt durch die Kuppel | 10 − 1,2 | 8,80 m Aufbau |
+| Körper mit Dampfsperre und Abdichtung | 58,56 · 0,015 + 7,9584 | 8,8368 m³ |
+
+## Nachtrag 28. Dezember 2026
+
+Dachplatte und Gefälledämmung sind geöffnet. Die Tests dazu stehen in `dacheinbau/tests/platte.rs`, `raum/luftraum.rs` und `flachdach/tests.rs` und bestehen im gemeinsamen Testlauf vom 29. Dezember 2026. Der folgende Prüfstand gilt für die Fassung davor.
 
 ## Prüfstand
 
@@ -107,13 +141,16 @@ Die erste Bildreihe zeigte vier Mängel, die behoben sind: Die Meldung lag unter
 
 ## Offen
 
-- Solaranlage, Gründach und Dachsicherheit halten die Einbauten seit dem gemeinsamen Dachstand frei. Der Umriss gilt auch für ungültige Einbauten, bis sie versetzt oder entfernt sind. Die Gefälledämmung unterbrechen sie noch nicht.
-- Auf einem Flachdach mit Dachplatte öffnet der Einbau nur den Dachaufbau, nicht die Platte des Gebäudes darunter. Die Spalte und die Vorschau nennen das als offen.
+- Solaranlage, Gründach und Dachsicherheit halten die Einbauten seit dem gemeinsamen Dachstand frei. Der Umriss gilt auch für ungültige Einbauten, bis sie versetzt oder entfernt sind.
+- Die Öffnung in der Dachplatte gibt es nur über dem obersten Geschoss. Ein Flachdach auf einer tieferen Geschossdecke oder auf einer mehrschichtigen Decke öffnet die Decke darunter nicht.
+- Ob die Öffnung in der Dachplatte über einer Wand liegt oder Auswechslungen braucht, wird nicht geprüft.
+- Der Aufsatzkranz steht auf der ebenen Dachfläche des Dachmodells. Bei einer Gefälledämmung liegt der Belag dort höher.
+- Die Kollisionsprüfung der Technik kennt die Öffnungen in der Dachplatte noch nicht. Ein Rohr durch die Lüfteröffnung meldet sie als Treffer.
 - Das Dachmodell teilt eine Dachfläche neben einem Anbau manchmal in zwei Stücke. Ein Einbau über dieser Trennlinie wird abgelehnt. Die Linie ist in der Aufsicht blass zu sehen.
 - Die Öffnung geht lotrecht durch das Dach. Eine unten lotrechte und oben waagrechte Laibung ist nicht abgebildet.
 - Eindeckrahmen, Flügel, Innenfutter, Laibung und Dämmanschluss sind nicht modelliert. Rahmenbreite, Glasdicke und Wölbung sind nur Darstellung.
 - Sparren und Wechsel werden nicht berücksichtigt.
-- Ein Kamin oder Lüfter beginnt an der Dachunterseite. Der Schacht im Gebäude fehlt.
+- Ein Kamin oder Lüfter beginnt an der Unterseite von Dach oder Dachplatte. Der Schacht im Gebäude fehlt.
 - Der Rechtsklick auf das Dach trifft im Grundriss nur Dachlinien und Überstand. Im Gebäude führt der Weg über Browser oder Suche.
 - Belichtung, Sonnenschutz und Bestellliste kennen die Dachfenster noch nicht. Energie- und Schallkennwerte werden nicht übergeben.
 - Der Haken „Dachfenster“ im alten Hausausbau bleibt davon getrennt.

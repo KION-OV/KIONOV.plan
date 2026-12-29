@@ -90,7 +90,7 @@ impl Bounds {
     fn slab(d: &Deck) -> Option<Self> {
         // Nur vollständig geschlossene, achsparallele Rechtecke. Bei einem
         // Treppenloch oder Rücksprung allein den Pixel-Tiefentest verwenden.
-        if d.well.is_some() || d.outline.len() != 4 || d.triangles.len() != 2 {
+        if !d.wells.is_empty() || d.outline.len() != 4 || d.triangles.len() != 2 {
             return None;
         }
         let mut b = Self::point(d.outline[0].z(d.top));
@@ -272,7 +272,7 @@ impl Preview {
             }
             decks.push(Deck {
                 outline: d.outline.clone(),
-                well: d.well,
+                wells: d.wells.clone(),
                 triangles: d.triangles.clone(),
                 low: d.low,
                 joint: d.joint,
@@ -327,10 +327,11 @@ impl Preview {
         }
         drop(simple);
         let mut volumes = Vec::with_capacity(sc.volumes.len());
+        // LAND-13 · Die Umgebung verändert den Bildausschnitt nicht.
+        for p in sc.eigene().iter().flat_map(|(tri, _)| *tri) {
+            extrema.add(p);
+        }
         for &(tri, rgb) in &sc.volumes {
-            for p in tri {
-                extrema.add(p);
-            }
             let [a, b, c] = tri;
             let u = b - a;
             let v = c - a;
@@ -553,7 +554,7 @@ mod tests {
             3.,
             true,
             false,
-            hole.then_some((Pt::new(3., 3.), Pt::new(5., 5.))),
+            hole.then_some((Pt::new(3., 3.), Pt::new(5., 5.))).as_slice(),
         )
     }
     #[test]

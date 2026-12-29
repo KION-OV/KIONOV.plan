@@ -1,6 +1,7 @@
 //! Beim symmetrischen Innenwandaufbau ist der Putz auf beiden Seiten gleich.
 //! Leere Angaben werden nicht anhand von Stärke oder Typname ergänzt.
 use super::*;
+use crate::detail::material::System;
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Interior {
@@ -15,11 +16,25 @@ impl Interior {
             plaster: Some(Key::at(&e, 3)),
         }
     }
-    pub(crate) fn validate(&self) -> R<()> {
+    #[cfg(test)]
+    pub(in crate::typen) fn beispiel(kern: System) -> Self {
+        let passt = |e: &Entry| e.materials[2].role == kern.code();
+        let e = Library::examples().into_iter().find(passt).expect("Aufbau mit diesem Kern");
+        Self {
+            core: Some(Key::at(&e, 2)),
+            plaster: Some(Key::at(&e, 3)),
+        }
+    }
+    /// Der Putz gilt für jeden Kern, die Zuordnung des Kerns nur für ihren Baustoff.
+    pub(crate) fn ohne_kern(self) -> Option<Self> {
+        self.plaster.is_some().then_some(Self { core: None, ..self })
+    }
+    /// `kern` ist der Baustoffschlüssel der Tragschicht.
+    pub(crate) fn validate(&self, kern: &str) -> R<()> {
         if self.core.is_none() && self.plaster.is_none() {
             return Err("Innenwand ohne Materialzuordnung.".into());
         }
-        for (slot, role) in [(&self.core, "MASONRY"), (&self.plaster, "INTERIOR_PLASTER")] {
+        for (slot, role) in [(&self.core, kern), (&self.plaster, "INTERIOR_PLASTER")] {
             let Some(k) = slot else { continue };
             if k.value.role != role
                 || k.id.trim().is_empty()
@@ -53,7 +68,8 @@ impl Interior {
             return Err("Innenwandbaustoff verändert, unpassend oder identisch.".into());
         }
         *slot = Some(new.key());
-        self.validate()
+        let kern = self.core.as_ref().map_or("MASONRY", |k| k.value.role.as_str());
+        self.validate(kern)
     }
 }
 impl Spec {
@@ -78,7 +94,7 @@ impl Spec {
         format!("Kern · {}   Putz · {}", name(2), name(3))
     }
 }
-pub(crate) fn interior_ui(ui: &mut Ui, store: &mut Option<Box<Interior>>) {
+pub(crate) fn interior_ui(ui: &mut Ui, store: &mut Option<Box<Interior>>, kern: System) {
     ui.collapsing("Baustoffe der Innenwand", |ui| {
         let entries = ui
             .data(|d| d.get_temp::<Vec<Entry>>(Id::new("kionov.library")))
@@ -88,7 +104,7 @@ pub(crate) fn interior_ui(ui: &mut Ui, store: &mut Option<Box<Interior>>) {
             .unwrap_or_default();
         let mut model = store.as_deref().cloned().unwrap_or_default();
         for (title, index, role, slot) in [
-            ("Kern", 2, "MASONRY", &mut model.core),
+            ("Kern", 2, kern.code(), &mut model.core),
             (
                 "Putz · beide Seiten",
                 3,

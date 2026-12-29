@@ -92,7 +92,7 @@ pub(crate) fn width(t: &str, size: f32, bold: bool) -> f32 {
 
 #[derive(Clone, Debug)]
 pub(crate) enum Mark {
-    // Strichstärke 0 bezeichnet eine geschlossene, konvexe Füllfläche.
+    // Strichstärke 0 bezeichnet eine geschlossene Füllfläche ohne Löcher.
     Path(Vec<Pos2>, u32, f32),
     Text(Pos2, String, f32, u32, bool, f32),
 }
@@ -230,7 +230,7 @@ impl View {
     }
 }
 
-fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64, building: Option<Pos2>) {
+pub(crate) fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64, building: Option<Pos2>) {
     let len = a.distance(b);
     if len < 0.0001 {
         return;
@@ -541,20 +541,56 @@ fn contains(poly: &[Pos2], p: Pos2) -> bool {
     inside
 }
 
+/// Freie Stelle für ein Schild ganz im Polygon, möglichst nah an der Mitte.
+pub(crate) fn platz(poly: &[Pos2], mid: Pos2, size: Vec2, avoid: &[Rect]) -> Option<Pos2> {
+    let mut r = Rect::NOTHING;
+    for &p in poly {
+        r.extend_with(p);
+    }
+    let inset = r.shrink2(size * 0.5 + Vec2::splat(0.55));
+    if !inset.is_positive() {
+        return None;
+    }
+    let fits = |c: Pos2| {
+        let box_ = Rect::from_center_size(c, size).expand(0.50);
+        [
+            box_.left_top(),
+            box_.left_bottom(),
+            box_.right_top(),
+            box_.right_bottom(),
+            c,
+        ]
+        .into_iter()
+        .all(|p| contains(poly, p))
+            && !avoid.iter().any(|a| a.intersects(box_))
+            && !poly.iter().any(|&p| box_.contains(p))
+    };
+    let mut candidates = vec![mid];
+    for j in 0..=12 {
+        for i in 0..=12 {
+            candidates.push(
+                inset.min
+                    + vec2(
+                        inset.width() * i as f32 / 12.,
+                        inset.height() * j as f32 / 12.,
+                    ),
+            );
+        }
+    }
+    candidates.sort_by(|p, q| p.distance_sq(mid).total_cmp(&q.distance_sq(mid)));
+    candidates.into_iter().find(|&c| fits(c))
+}
+
 fn room_tags(
     d: &mut Drawing,
     m: &Meta,
     v: &View,
     rooms: &[raeume::Raum],
     stamps: &[crate::raumdaten::Stamp],
-    mut avoid: Vec<Rect>,
+    avoid: &mut Vec<Rect>,
 ) {
     for (stamp, room) in stamps.iter().zip(rooms) {
         let poly = room.punkte.iter().map(|&p| v.at(p)).collect::<Vec<_>>();
-        let mut r = Rect::NOTHING;
-        for &p in &poly {
-            r.extend_with(p);
-        }
         let mid = v.at(room.mitte);
         let area = format!(
             "{} m²{}",
@@ -578,38 +614,7 @@ fn room_tags(
             } else {
                 vec2(width(&area, 2.95, true).max(nw) + 2.5, 8.2)
             };
-            let inset = r.shrink2(size * 0.5 + Vec2::splat(0.55));
-            if !inset.is_positive() {
-                continue;
-            }
-            let fits = |c: Pos2| {
-                let box_ = Rect::from_center_size(c, size).expand(0.50);
-                [
-                    box_.left_top(),
-                    box_.left_bottom(),
-                    box_.right_top(),
-                    box_.right_bottom(),
-                    c,
-                ]
-                .into_iter()
-                .all(|p| contains(&poly, p))
-                    && !avoid.iter().any(|a| a.intersects(box_))
-                    && !poly.iter().any(|&p| box_.contains(p))
-            };
-            let mut candidates = vec![mid];
-            for j in 0..=12 {
-                for i in 0..=12 {
-                    candidates.push(
-                        inset.min
-                            + vec2(
-                                inset.width() * i as f32 / 12.,
-                                inset.height() * j as f32 / 12.,
-                            ),
-                    );
-                }
-            }
-            candidates.sort_by(|p, q| p.distance_sq(mid).total_cmp(&q.distance_sq(mid)));
-            if let Some(c) = candidates.into_iter().find(|&c| fits(c)) {
+            if let Some(c) = platz(&poly, mid, size, avoid) {
                 avoid.push(Rect::from_center_size(c, size));
                 d.text(
                     c.x,
@@ -867,7 +872,13 @@ fn title_block(
     }
     if let Some(house) = &book.house {
         let mut y = foot + 12.;
-        if let Some(s) = house.stair(ix) {
+        let offen = house.cut_area(ix);
+        // BIM-27: Eine Zeile je Treppe, solange über dem Schriftfeld Platz ist.
+        let grenze = bottom - 75. - if offen > 0. { 10. } else { 3. };
+        for (n, s) in house.laeufe(ix).enumerate() {
+            if n > 0 && y > grenze {
+                break;
+            }
             d.text(
                 x,
                 y,
@@ -893,7 +904,7 @@ fn title_block(
             );
             y += 7.;
         }
-        if let Some(s) = ix.checked_sub(1).and_then(|i| house.stair(i)) {
+        if offen > 0. {
             d.text(
                 x,
                 y,
@@ -906,7 +917,7 @@ fn title_block(
             d.text(
                 right,
                 y,
-                format!("–{} m²", decimal(m, s.area(), 2)),
+                format!("–{} m²", decimal(m, offen, 2)),
                 2.75,
                 INK,
                 false,
@@ -1001,7 +1012,13 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
         mm: 1000. / m.scale as f32,
     };
     let mut d = Drawing::default();
+    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
+    if let Some(e) = &einheiten {
+        e.flaechen(&mut d, |p| v.at(p));
+    }
+    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
+    blocked.extend(hallen);
     for wall in crate::schichten::modell(model, book).values() {
         use crate::schichten::Lage;
         for t in wall.teile.iter().filter(|t| t.im_plan) {
@@ -1010,6 +1027,8 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
                 Lage::Daemmung => 0xefd9a5,
                 Lage::Kern => 0x425968,
                 Lage::Innen => 0xcfd7db,
+                Lage::Glas => 0xcfe7f0, // BIM-39
+                Lage::Profil => 0x425968,
                 _ => continue,
             };
             let [a, b, c1, d1] = t.polygon.map(|p| v.at(p));
@@ -1019,15 +1038,29 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     }
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
+    crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
+    crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10
+    crate::keller::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    crate::schornstein::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
     }
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
+    crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
-    room_tags(&mut d, m, &v, &rooms, &stamps, blocked);
+    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked);
+    if let Some(e) = &einheiten {
+        let fehlt = e.namen(&mut d, |p| v.at(p), &mut blocked);
+        let r = d.bounds();
+        for (i, t) in e.hinweis(&fehlt, r.width()).iter().enumerate() {
+            let y = r.bottom() + 4. + 3.6 * i as f32;
+            d.field(r.left(), y, t, crate::einheiten::HINWEIS, r.width(), false);
+        }
+    }
     // CAD-14: Texte und Beschriftungen in Papier-mm.
     crate::text::zeichnen::ausgabe(&mut d, doc, book, ix, |p| v.at(p));
     Ok(d)
@@ -1061,9 +1094,20 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
             d.path(poly, SUB, 0.2);
         }
     }
+    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
+    if let Some(e) = &einheiten {
+        e.flaechen(&mut d, |p| v.at(p));
+    }
+    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
+    blocked.extend(hallen);
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
     crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
+    crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
+    crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10
+    crate::keller::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    crate::schornstein::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
     stairs(&mut d, book, ix, &v, &mut blocked);
     if d.marks.is_empty() {
         return Err(m
@@ -1077,6 +1121,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
+    crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let extent = d.bounds();
     if !extent.is_finite() || extent.width() > window.width() || extent.height() > window.height() {
         return Err(format!(
@@ -1094,8 +1139,18 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
-    room_tags(&mut d, m, &v, &rooms, &stamps, blocked);
+    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked);
+    let fehlt = einheiten.as_ref().map(|e| e.namen(&mut d, |p| v.at(p), &mut blocked));
     d.translate(window.center() - extent.center());
+    if let (Some(e), Some(fehlt)) = (&einheiten, fehlt) {
+        // Zwischen Zeichnung und Maßstabsleiste ist Platz für zwei Zeilen.
+        // Mehr Text kürzt `field`, die Anzahl steht am Anfang der Zeile.
+        let zeilen = e.hinweis(&fehlt, rail - 30.);
+        let rest = zeilen[1..].join(" ");
+        for (t, y) in [(zeilen[0].as_str(), h - 28.), (rest.as_str(), h - 24.4)] {
+            d.field(20., y, t, crate::einheiten::HINWEIS, rail - 30., false);
+        }
+    }
     let mut page = Page { w, h, d };
     title_block(&mut page, book, m, ix, &rooms, rail)?;
     Ok(page)

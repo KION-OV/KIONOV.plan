@@ -182,7 +182,7 @@ fn solid(m: &mut Model, b: &Brick) -> R<()> {
     Ok(())
 }
 fn slab(m: &mut Model, d: &Deck) -> R<()> {
-    if let Some([a, _, b, _]) = d.well {
+    for &[a, _, b, _] in &d.wells {
         m.well(unity(a), unity(b), d.low, d.top)?
     }
     for tri in &d.triangles {
@@ -204,12 +204,9 @@ fn slab(m: &mut Model, d: &Deck) -> R<()> {
     }
     for (ring, hole) in [
         (d.outline.as_slice(), false),
-        (
-            d.well.as_ref().map(|x| x.as_slice()).unwrap_or_default(),
-            true,
-        ),
     ]
     .into_iter()
+    .chain(d.wells.iter().map(|x| (x.as_slice(), true)))
     .chain(d.luft.iter().map(|(r, i)| (r.as_slice(), *i))) // BIM-11
     {
         let edges = || {

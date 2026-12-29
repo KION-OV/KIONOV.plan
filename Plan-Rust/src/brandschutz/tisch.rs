@@ -51,7 +51,8 @@ impl Tisch {
                 let Shape::Text(t) = &s.shape else {
                     return None;
                 };
-                let r = Rect::from_min_size(t.pos, t.galley.size());
+                // Bei rechtsbündigem Text liegt `pos` an der rechten Kante.
+                let r = t.galley.rect.translate(t.pos.to_vec2());
                 s.clip_rect
                     .expand(1.)
                     .contains_rect(r)
@@ -109,15 +110,26 @@ impl Tisch {
     pub fn klick_bei(&mut self, pos: Pos2) {
         self.knopf(pos, PointerButton::Primary);
     }
-    /// Rechtsklick auf einen Punkt im Grundriss.
-    pub fn rechts(&mut self, ort: Pt) {
+    fn stelle(&self, ort: Pt) -> Pos2 {
         let (c, s) = (self.p.center, self.p.scale);
         let pos = self.p.area.center() + vec2((ort.x - c.x) as f32, (ort.y - c.y) as f32) * s;
         assert!(self.p.area.contains(pos), "Außerhalb der Zeichenfläche");
+        pos
+    }
+    /// Rechtsklick auf einen Punkt im Grundriss.
+    pub fn rechts(&mut self, ort: Pt) {
+        let pos = self.stelle(ort);
         self.knopf(pos, PointerButton::Secondary);
+    }
+    /// BIM-34: Klick auf einen Punkt im Grundriss.
+    pub fn links(&mut self, ort: Pt) {
+        let pos = self.stelle(ort);
+        self.knopf(pos, PointerButton::Primary);
     }
     fn knopf(&mut self, pos: Pos2, button: PointerButton) {
         self.bild(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        // Ein Hinweistext liegt nur im Bild seines Entstehens unter dem Zeiger.
+        self.bild(vec![], Modifiers::NONE);
         for pressed in [true, false] {
             let e = Event::PointerButton {
                 pos,
