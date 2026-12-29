@@ -648,6 +648,7 @@ impl Plan {
                             || *n == LEITUNGSBILD // LAND-10
                             || *n == KENNZAHLENBILD // LIVE-01
                             || *n == ENTSCHEIDUNGSBILD // LIVE-04
+                            || *n == BESCHRIFTUNGSBILD // PLN-07
                     })
                 {
                     r.index = first;
