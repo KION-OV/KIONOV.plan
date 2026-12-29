@@ -12,9 +12,12 @@ use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+pub(crate) mod blattarten; // PLN-05
 mod detailreihe; // DET-05
 mod druck;
 mod editor;
+pub(crate) mod hoehen; // PLN-05
+mod lageplan; // PLN-05
 mod layout;
 mod revision;
 mod sprache;
@@ -56,12 +59,15 @@ struct Sheet {
     format: usize,
     views: Vec<View>,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-enum Source {
+/// Was eine Ansicht auf dem Blatt zeigt. `Fach` nennt eine Zeichnungsart aus
+/// [`blattarten`] und deren Gegenstand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Source {
     Plan(usize),
     Section(usize),
     Elevation(u8),
     Detail(u32, usize),
+    Fach(String, String),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,23 +91,34 @@ struct Addition {
     basis: String,
 }
 impl Source {
-    fn token(self, b: &Book) -> String {
+    fn token(&self, b: &Book) -> String {
         match self {
             Self::Detail(id, _) => b.identity.part("item", id),
             Self::Plan(ix) | Self::Section(ix) => b.identity.part("storey", ix),
             _ => String::new(),
         }
     }
-    fn scales(self) -> &'static [u32] {
+    /// Maßstab beim ersten Platzieren.
+    fn startmassstab(&self, doc: &Doc, b: &Book) -> u32 {
+        match self {
+            Self::Detail(..) => 5,
+            Self::Fach(art, objekt) => blattarten::finden(art)
+                .and_then(|a| (a.angebot)(doc, b).into_iter().find(|x| x.objekt == *objekt))
+                .map_or(100, |x| x.massstab),
+            _ => 100,
+        }
+    }
+    fn scales(&self) -> &'static [u32] {
         match self {
             // DET-05: Fensteranschlüsse gibt es in sechs Detailstufen.
             Self::Detail(..) if self.fensteranschluss() => &crate::detailstufe::MASSSTAEBE,
             Self::Detail(..) => &[5, 10],
+            Self::Fach(art, _) => blattarten::finden(art).map_or(&[], |a| a.massstaebe),
             _ => &[20, 50, 100, 200],
         }
     }
-    fn label(self, m: &Meta, b: &Book) -> String {
-        match self {
+    fn label(&self, m: &Meta, b: &Book) -> String {
+        match *self {
             Self::Plan(ix) => format!(
                 "{}  ·  {}",
                 m.t("Grundriss", "Pianta", "Floor plan", "Plan"),
@@ -124,6 +141,8 @@ impl Source {
                 .get(dir as usize)
                 .unwrap_or(&"–")
             ),
+            Self::Fach(ref art, ref objekt) => blattarten::finden(art)
+                .map_or_else(|| format!("Unbekannte Blattart „{art}“"), |a| (a.titel)(m, b, objekt)),
             Self::Detail(id, ix) => {
                 let title = [
                     m.t("Sohlbank", "Davanzale", "Sill", "Appui"),
@@ -145,8 +164,8 @@ impl Source {
 impl View {
     fn new(source: Source, b: &Book, x: f32, y: f32, scale: u32) -> Self {
         Self {
-            source,
             token: source.token(b),
+            source,
             x,
             y,
             scale,
@@ -211,14 +230,24 @@ impl Sheets {
                 );
             }
             for v in &p.views {
-                let ok = match v.source {
-                    Source::Plan(i) | Source::Section(i) => i < crate::gebaeude::MAX_LEVELS,
-                    Source::Elevation(i) => i < 4,
-                    Source::Detail(id, c) => id != 0 && c < CUTS.len(),
+                let ok = match &v.source {
+                    Source::Plan(i) | Source::Section(i) => *i < crate::gebaeude::MAX_LEVELS,
+                    Source::Elevation(i) => *i < 4,
+                    Source::Detail(id, c) => *id != 0 && *c < CUTS.len(),
+                    Source::Fach(art, objekt) => {
+                        !art.is_empty() && valid_text(art, 40) && valid_text(objekt, 140)
+                    }
+                };
+                // Eine unbekannte Blattart bleibt lesbar und meldet sich auf dem Blatt.
+                let massstab = match &v.source {
+                    Source::Fach(art, _) if blattarten::finden(art).is_none() => {
+                        (1..=10_000).contains(&v.scale)
+                    }
+                    s => s.scales().contains(&v.scale),
                 };
                 if !ok
                     || !valid_text(&v.token, 140)
-                    || !v.source.scales().contains(&v.scale)
+                    || !massstab
                     || !(0.1..=1.).contains(&v.pen)
                     || ![v.x, v.y].iter().all(|t| t.abs() <= 2000.)
                     || v.marks.len() > 128
@@ -373,7 +402,7 @@ impl Sheets {
                     Source::Detail(id, _) if id == wall || openings.iter().any(|o| o.id == id) => {
                         (true, Some(id))
                     }
-                    Source::Section(_) | Source::Elevation(_) => (false, None),
+                    Source::Section(_) | Source::Elevation(_) | Source::Fach(..) => (false, None),
                     _ => continue,
                 };
                 if v.token != v.source.token(b) {

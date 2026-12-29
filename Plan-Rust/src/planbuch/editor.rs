@@ -25,6 +25,12 @@ fn choices(doc: &Doc, b: &Book) -> Vec<Source> {
             }
         }
     }
+    // PLN-05: Zeichnungsarten der Fachmodule.
+    for art in super::blattarten::BLATTARTEN {
+        for a in (art.angebot)(doc, b) {
+            list.push(Source::Fach(art.name.into(), a.objekt));
+        }
+    }
     list
 }
 impl Editor {
@@ -171,11 +177,7 @@ impl Editor {
                     for s in choices(doc, b) {
                         if ui.selectable_label(false, s.label(&m, b)).clicked() {
                             self.active = p.views.len();
-                            let scale = if matches!(s, Source::Detail(..)) {
-                                5
-                            } else {
-                                100
-                            };
+                            let scale = s.startmassstab(doc, b);
                             p.views.push(View::new(
                                 s,
                                 b,
@@ -228,7 +230,7 @@ impl Editor {
             );
         });
         // DET-05: Derselbe Anschluss auf sechs Blättern, 1:100 bis 1:1.
-        let quelle = v.source;
+        let quelle = v.source.clone();
         if quelle.fensteranschluss()
             && ui
                 .small_button(m.t(
@@ -421,10 +423,13 @@ impl Editor {
                     } else {
                         self.first_point = Some(pos(p));
                     }
-                } else if let Some((_, target)) =
-                    w.pins.iter().find(|(q, _)| at(*q).distance(p) < 8.)
+                } else if let Some(target) = w
+                    .pins
+                    .iter()
+                    .find(|q| at(q.ort).distance(p) < (4. * k).max(8.))
+                    .map(|q| &q.ziel)
                 {
-                    jump = layout::linked(&self.draft, *target);
+                    jump = layout::linked(&self.draft, target);
                     if jump.is_none() {
                         self.message = format!(
                             "{} ist noch auf keinem Blatt platziert.",

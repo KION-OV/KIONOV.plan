@@ -1,3 +1,4 @@
+use super::blattarten::{self, Verweis, Vorlage};
 use super::*;
 use crate::{
     papier::{Bild, Mark as Vektor},
@@ -17,7 +18,7 @@ pub(super) struct Window {
     pub source: Source,
     pub hash: String,
     pub stamp: String,
-    pub pins: Vec<(Pos2, Source)>,
+    pub pins: Vec<Verweis>,
 }
 pub(super) struct Layout {
     pub page: Page,
@@ -262,7 +263,7 @@ fn source(
     b: &Book,
     v: &View,
     s: &Sheets,
-) -> Result<(Drawing, Vec<(Pos2, Source)>), String> {
+) -> Result<(Drawing, Vec<Verweis>), String> {
     let mut m = b.meta.clone();
     m.lang = s.terms.unwrap_or(m.lang);
     let numbers = s.numbers.unwrap_or(b.meta.lang);
@@ -293,7 +294,7 @@ fn source(
                 let Some(i) = CUTS.iter().position(|c| *c == hit.cut) else {
                     continue;
                 };
-                links.push((pos2(hit.x * k, hit.y * k), Source::Detail(hit.id, i)));
+                links.push(Verweis { ort: pos2(hit.x * k, hit.y * k), ziel: Source::Detail(hit.id, i), marke: None });
             }
             d
         }
@@ -322,6 +323,15 @@ fn source(
             };
             from_image(bild, v.scale, m.lang, numbers)?.0
         }
+        // PLN-05: Zeichnungsarten der Fachmodule.
+        Source::Fach(ref art, ref objekt) => {
+            let art = blattarten::finden(art).ok_or("Diese Blattart kennt die Programmversion nicht.")?;
+            let z = (art.zeichnen)(&Vorlage { doc, book: b, objekt, massstab: v.scale, meta: &m, zahlen: numbers })?;
+            links = z.verweise;
+            let mut d = z.bild;
+            offene_angaben(&mut d, &z.offen);
+            d
+        }
     };
     for mark in &mut d.marks {
         if let Mark::Text(_, t, ..) = mark {
@@ -341,6 +351,32 @@ fn source(
         }
     }
     Ok((d, links))
+}
+/// Fehlende Angaben stehen unter der Zeichnung.
+fn offene_angaben(d: &mut Drawing, offen: &[String]) {
+    let r = d.bounds();
+    if !r.is_finite() {
+        return;
+    }
+    for (i, t) in offen.iter().enumerate() {
+        d.text(r.left(), r.bottom() + 5. + 4. * i as f32, format!("Offen · {t}"), 2.5, REJECT, false, -1);
+    }
+}
+/// Platz eines Verweiszeichens mit Marke.
+fn zeichenplatz(v: &Verweis) -> Rect {
+    Rect::from_center_size(v.ort, vec2(11., 11.))
+}
+/// Kreis mit Marke, darunter die Nummer des Zielblatts. Ohne Zielblatt steht
+/// dort ein Strich.
+fn verweiszeichen(d: &mut Drawing, v: &Verweis, marke: &str, nr: Option<&str>) {
+    let (p, r) = (v.ort, 5.);
+    d.circle(p, r, 0xffffff, 0.);
+    d.circle(p, r, BLUE, 0.3);
+    d.line(p - vec2(r, 0.), p + vec2(r, 0.), 0.2, BLUE);
+    d.text(p.x, p.y - 2.1, marke, 2.8, BLUE, true, 0);
+    let nr = nr.unwrap_or("–");
+    let groesse = (2.4 * 8. / crate::planblatt::width(nr, 2.4, true).max(8.)).max(1.4);
+    d.text(p.x, p.y + 2.1, nr, groesse, BLACK, true, 0);
 }
 fn fingerprint(d: &Drawing) -> String {
     let mut tmp = Vec::new();
@@ -370,11 +406,11 @@ fn fingerprint(d: &Drawing) -> String {
     }
     crate::referenzen::sha256(&tmp)
 }
-pub(super) fn linked(s: &Sheets, target: Source) -> Option<(usize, usize)> {
+pub(super) fn linked(s: &Sheets, target: &Source) -> Option<(usize, usize)> {
     s.pages.iter().enumerate().find_map(|(i, p)| {
         p.views
             .iter()
-            .position(|v| v.source == target)
+            .position(|v| v.source == *target)
             .map(|j| (i, j))
     })
 }
@@ -402,8 +438,10 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
         200.
     } else if bar == 20 {
         1000.
-    } else {
+    } else if bar < 500 {
         2000.
+    } else {
+        20_000.
     };
     let size = len / bar as f32;
     let x = 15.;
@@ -531,7 +569,9 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             }
         };
         let hash = fingerprint(&d);
-        let box0 = d.bounds();
+        // Verweiszeichen brauchen Platz, zählen aber nicht zum Stand des Modells:
+        // Ihre Blattnummer folgt dem Planbuch.
+        let box0 = pins.iter().filter(|p| p.marke.is_some()).fold(d.bounds(), |r, p| r.union(zeichenplatz(p)));
         if !box0.is_finite() {
             return Err(format!("{label} · Keine gültige Ansicht."));
         }
@@ -554,10 +594,13 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         let offset = inside.min - box0.min;
         d.translate(offset);
         drawing.marks.append(&mut d.marks);
-        for (pt, target) in &mut pins {
-            *pt += offset;
-            if linked(s, *target).is_some() {
-                drawing.circle(*pt, 3.8, BLUE, 0.32);
+        for pin in &mut pins {
+            pin.ort += offset;
+            let ziel = linked(s, &pin.ziel).map(|(i, _)| s.pages[i].nr.as_str());
+            match &pin.marke {
+                Some(marke) => verweiszeichen(&mut drawing, pin, marke, ziel),
+                None if ziel.is_some() => drawing.circle(pin.ort, 3.8, BLUE, 0.32),
+                None => {}
             }
         }
         let heading = if let Some(lang) = s.secondary.filter(|l| *l != m.lang) {
@@ -629,7 +672,7 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         windows.push(Window {
             rect,
             inside,
-            source: v.source,
+            source: v.source.clone(),
             hash,
             stamp,
             pins,
