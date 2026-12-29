@@ -34,6 +34,7 @@ pub(crate) mod dachaufsicht; // PLN-17
 pub(crate) mod deckenplan; // PLN-17
 mod geruest; // PLN-17
 pub(crate) mod hoehe;
+pub(crate) mod installation; // PLN-19
 pub(crate) mod kennung;
 pub(crate) mod mass;
 pub(crate) mod oeffnung;

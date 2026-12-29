@@ -61,6 +61,8 @@ pub(crate) const STRECKE: Form = Form {
     felder: &[
         feld("dn", "Nennweite DN", "1", 4., 3000.),
         feld("dn_rueck", "Nennweite DN der Zirkulation", "1", 4., 3000.),
+        // PLN-19: für die Installationspläne. Null heißt ohne Dämmung.
+        feld("daemmung", "Dämmdicke", "mm", 0., 500.),
     ],
     liste: "",
     spalten: &[],
