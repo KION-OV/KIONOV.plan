@@ -120,7 +120,7 @@ pub(crate) struct Posten {
 impl Posten {
     /// Der Preis fehlt in beiden Ständen. Der Unterschied ist unbekannt.
     pub fn nur_offen(&self) -> bool {
-        self.anteile == Anteile::default() && self.teile.iter().all(|t| t.hinweis.is_some())
+        self.teile.iter().all(|t| t.hinweis == Some(BEIDE_OFFEN))
     }
 }
 /// Nebenkosten und Mehrwertsteuer zusammen, in Cent.
