@@ -6,7 +6,7 @@
 //! | [`daten`] | Punkte, Leitungen und Listen aus den Fachmodulen |
 //! | [`einmessung`] | Maße ab der Rohbaukante |
 //! | [`symbole`] | Zeichen und Linien der Gewerke |
-//! | [`blatt`] | Zeichnung mit Legende und Stückliste |
+//! | [`blatt`] | Zeichnung mit Stückliste, dazu Legende und Maße für den Blattaufbau |
 //! | [`beispiel`] | Angaben zum Beispielnetz für Prüffälle und Prüfbilder |
 use crate::ausgabe::Meta;
 use crate::detail::Book;
@@ -29,6 +29,7 @@ pub(crate) static ELEKTRO: Blattart = Blattart {
     titel: |m, b, o| titel(m, b, o, Gewerk::Elektro),
     angebot: |d, b| angebot(d, b, Gewerk::Elektro),
     zeichnen: |v| zeichnen(v, Gewerk::Elektro),
+    ausfuehrung: true,
 };
 pub(crate) static SANITAER: Blattart = Blattart {
     name: "installation_sanitaer",
@@ -37,6 +38,7 @@ pub(crate) static SANITAER: Blattart = Blattart {
     titel: |m, b, o| titel(m, b, o, Gewerk::Sanitaer),
     angebot: |d, b| angebot(d, b, Gewerk::Sanitaer),
     zeichnen: |v| zeichnen(v, Gewerk::Sanitaer),
+    ausfuehrung: true,
 };
 pub(crate) static HEIZUNG: Blattart = Blattart {
     name: "installation_heizung",
@@ -45,6 +47,7 @@ pub(crate) static HEIZUNG: Blattart = Blattart {
     titel: |m, b, o| titel(m, b, o, Gewerk::Heizung),
     angebot: |d, b| angebot(d, b, Gewerk::Heizung),
     zeichnen: |v| zeichnen(v, Gewerk::Heizung),
+    ausfuehrung: true,
 };
 pub(crate) static LUEFTUNG: Blattart = Blattart {
     name: "installation_lueftung",
@@ -53,6 +56,7 @@ pub(crate) static LUEFTUNG: Blattart = Blattart {
     titel: |m, b, o| titel(m, b, o, Gewerk::Lueftung),
     angebot: |d, b| angebot(d, b, Gewerk::Lueftung),
     zeichnen: |v| zeichnen(v, Gewerk::Lueftung),
+    ausfuehrung: true,
 };
 
 pub(crate) fn kennung(b: &Book, ix: usize) -> String {
@@ -81,5 +85,5 @@ fn angebot(d: &Doc, b: &Book, g: Gewerk) -> Vec<Angebot> {
 fn zeichnen(v: &Vorlage<'_>, g: Gewerk) -> Result<Zeichnung, String> {
     let ix = ebene(v.book, v.objekt).ok_or("Das Geschoss ist nicht mehr vorhanden.")?;
     let b = blatt::zeichnen(v, ix, g)?;
-    Ok(Zeichnung { bild: b.bild, verweise: Vec::new(), offen: b.offen })
+    Ok(Zeichnung { bild: b.bild, verweise: Vec::new(), offen: b.offen, angaben: b.angaben })
 }

@@ -183,6 +183,23 @@ fn jeder_punkt_ist_eingemessen() {
             let summe: i64 = t.zahlen.iter().map(|z| lesen(z, stil.schreibweise).unwrap()).sum();
             assert_eq!(summe, mm(k.stationen[k.stationen.len() - 1]), "{}", t.schluessel);
         }
+        // Dieselben Maße gehen an die Prüfung vor der Ausgabe.
+        assert_eq!(b.angaben.ketten.len(), b.ketten.len());
+        for k in &b.angaben.ketten {
+            assert_eq!(k.masse.len() + 1, k.stationen.len(), "{}", k.name);
+            for (m, w) in k.masse.iter().zip(k.stationen.windows(2)) {
+                let soll = (w[1].bei - w[0].bei).abs();
+                assert!((m.as_ref().unwrap().wert - soll).abs() <= 0.001 + 1e-6, "{}", k.name);
+            }
+        }
+        for m in &b.angaben.zu_messen {
+            let da = b.angaben.ketten.iter().any(|k| {
+                let c = k.richtung.x * m.richtung.x + k.richtung.y * m.richtung.y;
+                (c.abs() - 1.).abs() < 1e-6
+                    && k.stationen.iter().any(|s| s.teile.contains(&m.teil) && (s.bei * c.signum() - m.bei).abs() < 1e-3)
+            });
+            assert!(da, "{g:?}: {}", m.was);
+        }
     }
     assert_eq!(gesehen, netz.punkte.values().filter(|n| n.ix == EG).count());
 }
@@ -217,11 +234,9 @@ fn legende_nennt_nur_was_vorkommt() {
     let p = haus();
     for g in ALLE {
         let b = bild(&p, g);
-        let zeilen: Vec<String> = blatt::legende(&b.daten).into_iter().map(|z| z.text).collect();
-        let alle = texte(&b);
-        for z in &zeilen {
-            assert!(alle.contains(&z.as_str()), "{g:?}: {z}");
-        }
+        let zeilen: Vec<String> = b.angaben.legende.iter().map(|z| z.text.clone()).collect();
+        // Die Legende zeichnet der Blattaufbau, auf dem Blatt steht keine zweite.
+        assert!(!texte(&b).contains(&"Legende"), "{g:?}");
         assert_eq!(zeilen.iter().any(|z| z.starts_with("Schaltverbindung")), g == Elektro);
         assert_eq!(zeilen.iter().any(|z| z.contains("Schmutzwasser")), g == Sanitaer);
         for e in &b.daten.elemente {
@@ -262,6 +277,7 @@ fn blattarten_im_planbuch() {
         let a = (art.angebot)(&p.doc, &p.book);
         assert!(a.iter().any(|x| x.objekt == objekt && x.massstab == 50), "{}", art.name);
         assert!(a.iter().all(|x| !x.im_satz), "{}", art.name);
+        assert!(art.ausfuehrung, "{}", art.name);
         let z = (art.zeichnen)(&vorlage(&p, &objekt)).unwrap();
         let r = z.bild.bounds();
         assert!(r.is_finite() && r.width() > 200., "{}: {r:?}", art.name);

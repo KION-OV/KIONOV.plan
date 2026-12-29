@@ -174,7 +174,7 @@ fn schon_uebergebenes_paket_bleibt_unveraendert() {
     p.book.meta.date = "2026-12-10".into();
     let tuer = aus_export(&p, 13, "DOOR");
     p.book.references.site_sample(tuer);
-    let (sheets, source) = p.book.sheets.site_frozen(&p.doc, &p.book).unwrap();
+    let (sheets, source) = p.book.sheets.site_frozen(&p.doc, &p.book, "Mara Beispiel").unwrap();
     p.book.sheets = sheets;
     let neu = Prepared::build(&source, &p.doc, &p.book).unwrap().index;
     assert_eq!(neu.points[0].page.as_deref(), Some("A-01"));
@@ -216,7 +216,7 @@ fn paket_mit_drei_eintragstypen_und_zwei_ausgaben() {
                 Some("Planung seit Ausgabe geändert")
             );
         }
-        let (sheets, source) = p.book.sheets.site_frozen(&p.doc, &p.book).unwrap();
+        let (sheets, source) = p.book.sheets.site_frozen(&p.doc, &p.book, "Mara Beispiel").unwrap();
         p.book.sheets = sheets;
         let mut wrong = source.clone();
         wrong.iter_mut().find(|f| f.0 == "Planbuch.pdf").unwrap().1[0] ^= 1;

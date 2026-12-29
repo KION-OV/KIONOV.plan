@@ -15,9 +15,9 @@ Je Geschoss gibt es vier Blätter im Maßstab 1:50, jeweils nur, wenn das Gewerk
 | Heizungsinstallation | Verteiler, Vorlauf und Rücklauf mit Außenmaß und Höhe, Anschlüsse der Heizflächen, Kühlung in eigenen Linien |
 | Lüftungsinstallation | Kanäle in wahrer Breite mit Maß, Luftmenge und Unterkante, Auslässe mit Luftmenge, Geräte und Stränge |
 
-Der Grundriss liegt grau darunter, die Rohbaukanten sind als feine Linie nachgezogen. Jedes Medium hat eine eigene Strichart oder ein Kurzzeichen und ist deshalb auch ohne Farbe lesbar. Rechts stehen Legende, Stückliste und Hinweise. Die Legende nennt nur, was auf dem Blatt vorkommt.
+Der Grundriss liegt grau darunter, die Rohbaukanten sind als feine Linie nachgezogen. Jedes Medium hat eine eigene Strichart oder ein Kurzzeichen und ist deshalb auch ohne Farbe lesbar. Neben dem Plan stehen Stückliste und Stromkreise. Die Legende zeichnet der gemeinsame Blattaufbau (PLN-18) in der rechten Spalte. Sie nennt nur, was auf dem Blatt vorkommt.
 
-**Einmessung.** Jeder Punkt hat ein Maß ab der Rohbaukante, also ab der tragenden Schicht ohne Putz. An einer Wand genügt eine Kette je Wandseite. Freie Punkte wie Leuchten, Bögen und Auslässe haben zwei Maße. Punkte in der Wand tragen zusätzlich ihre Tiefe hinter der Rohkante. Lässt sich ein Punkt nicht einmessen, steht er mit Grund unter der Zeichnung.
+**Einmessung.** Jeder Punkt hat ein Maß ab der Rohbaukante, also ab der tragenden Schicht ohne Putz. An einer Wand genügt eine Kette je Wandseite. Freie Punkte wie Leuchten, Bögen und Auslässe haben zwei Maße. Punkte in der Wand tragen zusätzlich ihre Tiefe hinter der Rohkante. Lässt sich ein Punkt nicht einmessen, steht er mit Grund unter der Zeichnung. Alle Ketten und alle Punkte, die ein Maß brauchen, gehen an die Prüfung vor der Ausgabe.
 
 **Dämmdicke.** Das Strangschema kennt je Strecke jetzt auch die Dämmdicke in Millimetern, mit Quelle. 0 heißt ohne Dämmung. Hand und KI-Agent nutzen denselben Vorgang mit einem Rücknahmeschritt. Ältere Projekte öffnen sich unverändert.
 
@@ -52,11 +52,14 @@ Fehlende Angaben stehen am Zeichen („E-?“, „DN offen“, „Luftmenge offe
 
 - **Heizung:** Das Modell kennt weder Nennweite noch Dämmung der Heizungsleitungen. Das Blatt nennt das gezeichnete Außenmaß und führt beides als offen.
 - **Heizflächen:** HEI-02 führt Heizflächen je Raum mit Art, Name, Kreis und Leistungswerten, aber ohne Lage und Maße. Gezeichnet sind deshalb nur ihre Anschlüsse. Sobald Lage und Maße vorliegen, gehören sie als eigenes Element in `installation/daten.rs`, Funktion `heizung`.
+- **Fußbodenheizung:** HEI-03 entsteht auf einem eigenen Zweig und liefert Kreise, Rohrverlauf, Verlegeabstand und Längen über `fussbodenheizung::verlegung`. Der Verlegeplan ist hier noch nicht enthalten und schließt an derselben Stelle an.
 - **Elektro:** Leitungstyp und Querschnitt gelten je Stromkreis, nicht je Strecke. Mehrfachrahmen und die Bauart von Dosen und Schaltern fehlen im Modell. Aus- und Wechselschaltung sind nicht unterschieden.
 - **Dämmung der Kanäle** fehlt im Modell und wird nicht genannt.
 - **Gebogene Wände:** Punkte daran werden nicht eingemessen und als offen gemeldet.
 - **Außerhalb des Gebäudes** liegende Punkte werden gezeichnet, aber nicht eingemessen. Dafür gibt es den Absteckplan.
 - **Durchbrüche** stehen im Rohbauplan (PLN-15).
+- **Stückliste:** `Blattangaben` hat dafür kein Feld. Sie steht deshalb als Tabelle in der Zeichnung.
+- **Nordpfeil:** Die Installationsblätter melden sich nicht als Grundriss an, weil die Prüfung sonst Maße aller Türen und Fenster verlangt. Der Nordpfeil im Plankopf hängt bisher an dieser Anmeldung und fehlt deshalb.
 - **Sprache:** Titel der Blätter gibt es in vier Sprachen, die Angaben auf dem Blatt nur auf Deutsch.
 
 ## Abnahme und offener Prüfstand

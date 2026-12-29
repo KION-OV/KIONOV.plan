@@ -1,8 +1,9 @@
 //! Zeichnung eines Installationsblatts in Papiermillimetern. Der Grundriss
-//! liegt grau darunter, das Gewerk mit Maßen und Angaben darüber, Legende und
-//! Listen stehen rechts daneben.
-use super::super::mass::{benannt, klartext, mm, Geschrieben, Kette};
-use super::super::rohbau::Rohbau;
+//! liegt grau darunter, das Gewerk mit Maßen und Angaben darüber, Stückliste
+//! und Stromkreise stehen rechts daneben. Legende und Maße für die Prüfung vor
+//! der Ausgabe gehen als [`Blattangaben`] an den Blattaufbau.
+use super::super::mass::{self, benannt, klartext, mm, Geschrieben, Kette};
+use super::super::rohbau::{dot, Rohbau};
 use super::super::stift::{self, lesbar, oben, schrift, Strichart, ANGABE, GRAU, RAUMNAME, TINTE};
 use super::super::{hoehe, Stil};
 use super::daten::{self, benennung, medientitel, Blattdaten, Element, Gewerk, Leitung};
@@ -12,6 +13,7 @@ use crate::ausgabe::Meta;
 use crate::kern::Pt;
 use crate::netze::installation::{Medium, Rolle};
 use crate::planblatt::{lage, platz, unterlage, width, Drawing, Mark};
+use crate::planbuch::blattangaben::{self, Bereich, Blattangaben, Gruppe, Legende, Messstelle};
 use crate::planbuch::blattarten::{zahl, Vorlage};
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,6 +32,7 @@ pub(crate) struct Blattbild {
     /// Geschriebene Zahlen, in der Reihenfolge der Ketten.
     pub ketten: Vec<Geschrieben>,
     pub offen: Vec<String>,
+    pub angaben: Blattangaben,
 }
 
 pub(crate) fn zeichnen(v: &Vorlage<'_>, ix: usize, g: Gewerk) -> Result<Blattbild, String> {
@@ -98,8 +101,68 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>, ix: usize, g: Gewerk) -> Result<Blattbil
     if boden.is_none_or(|b| b.0 < 0.0005) {
         offen.push("Fußbodenaufbau fehlt. Der Abstand zur Rohdecke ist deshalb nicht angegeben.".into());
     }
-    listen(&mut d, &stil, &daten, !einmessung.tiefen.is_empty(), boden);
-    Ok(Blattbild { bild: d, daten, einmessung, ketten, offen })
+    listen(&mut d, &stil, &daten, boden);
+    let angaben = Blattangaben {
+        // `grundriss` bleibt leer. Türen, Fenster und Wände bemaßt der
+        // Ausführungsgrundriss, hier fehlen sie nicht.
+        bereich: konturen.iter().find(|k| k.aussen).map(|k| Bereich::Flaeche { ebene: ix, ring: k.punkte.clone() }),
+        legende: legende(&daten, &stil, !einmessung.tiefen.is_empty()),
+        ketten: masse_fuer_pruefung(&stil, &daten, &einmessung, &ketten, &at),
+        zu_messen: zu_messen(&daten, &einmessung, &at),
+        ..Default::default()
+    };
+    Ok(Blattbild { bild: d, daten, einmessung, ketten, offen, angaben })
+}
+
+/// Geschriebene Zahlen mit ihren Stationen. `teile` nennt die Stelle des
+/// Punkts in [`Blattdaten::elemente`].
+fn masse_fuer_pruefung(
+    stil: &Stil,
+    daten: &Blattdaten,
+    e: &Einmessung,
+    geschrieben: &[Geschrieben],
+    at: &impl Fn(Pt) -> Pos2,
+) -> Vec<blattangaben::Kette> {
+    let mut out = Vec::new();
+    for (k, g) in e.ketten.iter().zip(geschrieben) {
+        let erster = k.punkte.iter().flatten().next().map_or("", |id| daten.elemente[*id as usize].name.as_str());
+        let mut masse = Vec::new();
+        for (z, w) in g.zahlen.iter().zip(k.stationen.windows(2)) {
+            let ort = at(k.null + k.u * ((w[0] + w[1]) * 0.5));
+            masse.push(mass::lesen(z, stil.schreibweise).map(|n| blattangaben::Mass { wert: n as f64 / 1000., ort }));
+        }
+        let mut stationen = Vec::new();
+        for (i, teile) in k.punkte.iter().enumerate() {
+            stationen.push(blattangaben::Station { bei: dot(k.ort(i), k.u), teile: teile.clone() });
+        }
+        out.push(blattangaben::Kette { name: format!("Maßkette ab {erster}"), richtung: k.u, stationen, masse, gesamt: None });
+    }
+    out
+}
+/// Jeder Punkt muss in einer Kette stehen: an der Wand entlang der Wand, frei
+/// im Raum in beiden Richtungen. Was sich nicht einmessen ließ, steht mit
+/// Grund bei den offenen Angaben.
+fn zu_messen(daten: &Blattdaten, e: &Einmessung, at: &impl Fn(Pt) -> Pos2) -> Vec<Messstelle> {
+    let mut out = Vec::new();
+    for (i, el) in daten.elemente.iter().enumerate().filter(|(_, el)| einzumessen(el)) {
+        let teil = i as u32;
+        if e.offen.contains_key(&teil) {
+            continue;
+        }
+        let richtungen = match e.normalen.get(&teil) {
+            Some(n) => vec![Pt::new(-n.y, n.x)],
+            None => {
+                // Hauptrichtungen des Raums, sonst die Achsen des Plans.
+                let eigene = e.ketten.iter().find(|k| k.punkte.iter().any(|p| p.contains(&teil)));
+                let u = eigene.map_or(Pt::new(1., 0.), |k| k.u);
+                vec![u, Pt::new(-u.y, u.x)]
+            }
+        };
+        for u in richtungen {
+            out.push(Messstelle { was: el.name.clone(), richtung: u, bei: dot(el.ort, u), teil, ort: at(el.ort), ziel: None });
+        }
+    }
+    out
 }
 
 /// Der Richtungswechsel einer Elektroleitung ist kein Einbauort.
@@ -254,13 +317,8 @@ fn schild(d: &mut Drawing, e: &Element, o: &Zeichenort, tiefe: Option<String>) {
     benannt(d, von, format!("schild:{}", e.schluessel), o.mitte);
 }
 
-/// Zeile der Legende mit Muster im Feld 10 × 5 mm.
-pub(crate) struct Legendenzeile {
-    pub text: String,
-    pub muster: Drawing,
-}
-/// Nur Zeichen und Linien, die auf dem Blatt vorkommen.
-pub(crate) fn legende(daten: &Blattdaten) -> Vec<Legendenzeile> {
+/// Nur Zeichen, Linien und Kürzel, die auf dem Blatt vorkommen.
+fn legende(daten: &Blattdaten, stil: &Stil, tiefe: bool) -> Vec<Legende> {
     let mut out = Vec::new();
     let mut gesehen = BTreeSet::new();
     let mut zeichen: Vec<&Element> = daten.elemente.iter().collect();
@@ -270,7 +328,7 @@ pub(crate) fn legende(daten: &Blattdaten) -> Vec<Legendenzeile> {
         if gesehen.insert(text.clone()) {
             let mut muster = Drawing::default();
             symbole::punkt(&mut muster, e, pos2(5., 2.5), vec2(0., 1.));
-            out.push(Legendenzeile { text, muster });
+            out.push(Legende::muster(Gruppe::Zeichen, text.clone(), text, muster));
         }
     }
     let mut linien: Vec<&Leitung> = daten.leitungen.iter().collect();
@@ -286,18 +344,19 @@ pub(crate) fn legende(daten: &Blattdaten) -> Vec<Legendenzeile> {
         if gesehen.insert(text.clone()) {
             let mut muster = Drawing::default();
             symbole::muster(&mut muster, l, pos2(0., 2.5), pos2(10., 2.5));
-            out.push(Legendenzeile { text, muster });
+            out.push(Legende::muster(Gruppe::Linie, text.clone(), text, muster));
         }
     }
     if !daten.schaltungen.is_empty() {
         let mut muster = Drawing::default();
         symbole::schaltung(&mut muster, pos2(0., 2.), pos2(10., 2.));
-        out.push(Legendenzeile { text: "Schaltverbindung Schalter – Leuchte".into(), muster });
+        out.push(Legende::muster(Gruppe::Linie, "schaltverbindung", "Schaltverbindung Schalter – Leuchte", muster));
     }
+    out.extend(kuerzel(daten, stil, tiefe).into_iter().map(|(k, t)| Legende::kuerzel(k, t)));
     out
 }
 /// Kürzel mit Erklärung, nur soweit benutzt.
-pub(crate) fn kuerzel(daten: &Blattdaten, stil: &Stil, tiefe: bool) -> Vec<(String, String)> {
+fn kuerzel(daten: &Blattdaten, stil: &Stil, tiefe: bool) -> Vec<(String, String)> {
     let zeilen: Vec<&str> =
         daten.elemente.iter().flat_map(|e| &e.zeilen).chain(daten.leitungen.iter().flat_map(|l| &l.zeilen)).map(String::as_str).collect();
     let hat = |v: &str| zeilen.iter().any(|z| z.split(" · ").any(|t| t.strip_prefix(v).is_some_and(|r| r.starts_with(' '))));
@@ -322,8 +381,8 @@ pub(crate) fn kuerzel(daten: &Blattdaten, stil: &Stil, tiefe: bool) -> Vec<(Stri
     out
 }
 
-/// Legende, Stückliste, Stromkreise und Hinweise rechts neben dem Plan.
-fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, tiefe: bool, boden: Option<(f64, f64)>) {
+/// Stückliste, Stromkreise und Hinweise rechts neben dem Plan.
+fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, boden: Option<(f64, f64)>) {
     let r = d.bounds();
     let von = d.marks.len();
     let x = r.right() + 12.;
@@ -332,21 +391,6 @@ fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, tiefe: bool, boden: 
         d.text(x, *y, t, RAUMNAME, TINTE, true, -1);
         *y += 5.5;
     };
-    titel(d, &mut y, "Legende");
-    for z in legende(daten) {
-        let mut muster = z.muster;
-        muster.translate(vec2(x, y - 2.5));
-        d.marks.append(&mut muster.marks);
-        d.text(x + 13., y, z.text, ANGABE, TINTE, false, -1);
-        y += 5.4;
-    }
-    for (k, t) in kuerzel(daten, stil, tiefe) {
-        let weit = width(&k, ANGABE, true) * 1.1 + 2.;
-        d.text(x, y, k, ANGABE, TINTE, true, -1);
-        d.text(x + weit.max(13.), y, t, ANGABE, TINTE, false, -1);
-        y += 4.2;
-    }
-    y += 4.;
     titel(d, &mut y, "Stückliste");
     let name = daten.posten.iter().map(|p| width(&p.name, ANGABE, false)).fold(40., f32::max) * 1.1;
     let (stueck, laenge) = (x + name + 12., x + name + 28.);
@@ -381,7 +425,7 @@ fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, tiefe: bool, boden: 
         y += 4.2 * zeilen.len() as f32;
     }
     y += 4.;
-    titel(d, &mut y, "Hinweise");
+    titel(d, &mut y, "Zu diesem Blatt");
     let ff = hoehe::Angabe::Fertigboden.kuerzel(stil.sprachraum);
     let rd = hoehe::Angabe::Rohdecke.kuerzel(stil.sprachraum);
     let mut texte = vec![
