@@ -13,7 +13,7 @@ Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv), der Rechenweg in der [Hand
 | Dachaufsicht (DA) | 1:50, 1:100, 1:200 | Flächen mit Aufbau und Neigung, First, Grat, Kehle, Traufe und Ortgang mit Höhen, Attika, Gefälledämmung mit Dicke und Höhe an jedem Knick, Rinnen, Fallrohre, Abläufe, Notüberläufe, Dachfenster und Durchdringungen, Schornsteine, Gauben, Solarmodule, Begrünung, Absturzsicherung |
 | Aufbauten (AU) | 1:10 | Alle Boden-, Wand-, Decken- und Dachaufbauten als Schichtzeichnung mit nummerierter Liste, Baustoff und Dicke. Reicht ein Blatt nicht, folgen weitere Teile. |
 
-Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen. Was im Modell fehlt, steht auf dem Blatt unter den offenen Angaben.
+Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen. Die Dachaufsicht nennt dort auch Hoch- und Tiefpunkt jedes Dachs, weil ein höheres Dach den Rand eines tieferen verdecken kann. Was im Modell fehlt, steht auf dem Blatt unter den offenen Angaben.
 
 ## Was am Modell neu ist
 

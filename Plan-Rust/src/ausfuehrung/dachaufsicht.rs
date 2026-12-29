@@ -53,6 +53,14 @@ impl Feld<'_> {
     fn hoch(&self) -> f64 {
         self.flaechen.iter().flat_map(|f| f.ring.iter().map(|p| f.ebene.at(*p))).fold(f64::NEG_INFINITY, f64::max) + self.null
     }
+    /// Tief- und Hochpunkt der Dachhaut, bei Gefälledämmung der Abdichtung.
+    fn hoehen(&self) -> [f64; 2] {
+        if let Some(k) = self.keil.as_ref().map(|e| &e.stand.keil) {
+            return [k.kleinste, k.groesste].map(|d| self.null + k.abdichtung(d));
+        }
+        let z = self.flaechen.iter().flat_map(|f| f.ring.iter().map(|p| f.ebene.at(*p)));
+        [z.fold(f64::INFINITY, f64::min) + self.null, self.hoch()]
+    }
     /// Dachfläche im Grundriss, mit Attika bis zur Außenwandflucht.
     fn grund(&self) -> Flaeche {
         let mut f: Vec<Flaeche> = self.flaechen.iter().map(|f| aus_kontur(&f.ring)).collect();
@@ -896,7 +904,7 @@ fn anschlag(d: &mut Drawing, p: Pos2, w: f32) {
     d.circle(p, 0.6, TINTE, 0.);
 }
 
-/// Flächen und Dachlinien zum Bestellen.
+/// Flächen, Hoch- und Tiefpunkte und Dachlinien.
 fn tabellen(b: &mut Blatt, felder: &[Feld]) {
     let mut zeilen = Vec::new();
     for f in felder {
@@ -907,6 +915,17 @@ fn tabellen(b: &mut Blatt, felder: &[Feld]) {
     if !zeilen.is_empty() {
         let spalten = [links("Aufbau", 15.), links("Dach", 31.), rechts("Grund m²", 18.), rechts("Dach m²", 18.)];
         let t = tabelle("Dachflächen", &spalten, &zeilen, &b.stil);
+        b.tabellen.push(t);
+        // Auch wenn ein höheres Dach den Rand verdeckt, steht seine Höhe hier.
+        let zeilen: Vec<Vec<String>> = felder
+            .iter()
+            .map(|f| {
+                let [tief, hoch] = f.hoehen();
+                vec![f.name.clone(), b.v.kote(tief), b.v.kote(hoch)]
+            })
+            .collect();
+        let spalten = [links("Dach", 38.), rechts("Tiefpunkt", 22.), rechts("Hochpunkt", 22.)];
+        let t = tabelle("Höhen der Dachflächen", &spalten, &zeilen, &b.stil);
         b.tabellen.push(t);
     }
     let mut zeilen = Vec::new();
