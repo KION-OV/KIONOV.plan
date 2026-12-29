@@ -1,6 +1,6 @@
 # IFC-10 · Bearbeitbare Fachbauteile
 
-**Stand 29. Dezember 2026:** STANDTEXT
+**Stand 29. Dezember 2026:** Programm und Tests übersetzen. Die Tests sind noch nicht gelaufen, die Prüfbilder nicht aufgenommen.
 
 ## Umfang
 
