@@ -16,6 +16,8 @@ pub(crate) struct Editor {
     /// Zuletzt ausgewerteter Planstand und die damals verfallenen Ausnahmen.
     pub(super) gemeldet: Option<[u64; 2]>,
     pub(super) verfallen: Vec<String>,
+    /// KOD-06: Seite „Durchbrüche“.
+    pub durchbruch: crate::durchbruch::Seite,
     art: Option<Art>,
     nur_offene: bool,
     /// Eingabe und ihr Anfangszustand.
@@ -26,7 +28,11 @@ pub(crate) struct Editor {
 impl Editor {
     /// Eingaben, die noch nicht übernommen sind.
     pub fn pending(&self) -> bool {
-        self.open && self.formular.as_ref().is_some_and(|(jetzt, anfang)| jetzt != anfang)
+        self.open && (self.durchbruch.pending() || self.formular.as_ref().is_some_and(|(jetzt, anfang)| jetzt != anfang))
+    }
+    /// Ergebnis genau zu diesem Planstand.
+    pub fn befunde(&self, revision: [u64; 2]) -> Option<&Ergebnis> {
+        self.dienst.aktuell(revision)
     }
     fn beginnen(&mut self, f: Formular) {
         self.formular = Some((f.clone(), f));
@@ -50,7 +56,7 @@ fn quelle_lesen([titel, stand, fundstelle]: &Quellform) -> Quelle {
     Quelle { titel: t(titel), stand: t(stand), fundstelle: t(fundstelle) }
 }
 /// Komma als Dezimalzeichen. „1.200“ wäre mehrdeutig und gilt nicht.
-fn lesen(t: &str, name: &str) -> R<f64> {
+pub(crate) fn lesen(t: &str, name: &str) -> R<f64> {
     let t = t.trim().replace('−', "-");
     if t.is_empty() {
         return Err(format!("{name} eingeben."));
@@ -58,7 +64,7 @@ fn lesen(t: &str, name: &str) -> R<f64> {
     let v = if t.contains('.') { None } else { t.replace(',', ".").parse::<f64>().ok() };
     v.filter(|v| v.is_finite()).ok_or_else(|| format!("{name} als Zahl mit Komma eingeben."))
 }
-fn schreiben(v: f64) -> String {
+pub(crate) fn schreiben(v: f64) -> String {
     format!("{}", (v * 1e6).round() / 1e6 + 0.).replace('.', ",")
 }
 
@@ -164,9 +170,13 @@ enum Tat {
     Zeigen(usize, String),
     Netz,
     Schliessen,
+    /// KOD-06: Seite wechseln, Anfrage beginnen und Schritte der Anfrage.
+    Seite(bool),
+    Anfordern(String),
+    Durchbruch(crate::durchbruch::Tat),
 }
 
-fn knopf(text: &str, haupt: bool) -> Button<'static> {
+pub(crate) fn knopf(text: &str, haupt: bool) -> Button<'static> {
     Button::new(bold(text, 13.).color(if haupt { WHITE } else { INK }))
         .fill(if haupt { HAUPT } else { PAPER })
         .min_size(vec2(0., 36.))
@@ -206,6 +216,7 @@ impl Plan {
             }
             Tat::Verwerfen => {
                 self.kollision.formular = None;
+                self.kollision.durchbruch.verwerfen();
                 self.kollision.verwerfen = false;
             }
             Tat::Weiter => self.kollision.verwerfen = false,
@@ -222,6 +233,25 @@ impl Plan {
                 self.run_entry_action(crate::einstieg::Action::Network);
             }
             Tat::Schliessen => self.kollision.open = false,
+            Tat::Seite(durchbruch) => {
+                if self.kollision.pending() {
+                    self.kollision.verwerfen = true;
+                } else {
+                    self.kollision.formular = None;
+                    self.kollision.durchbruch.verwerfen();
+                    self.kollision.durchbruch.offen = durchbruch;
+                }
+            }
+            Tat::Anfordern(k) => self.kollision.durchbruch.anfordern(&k, &self.doc, &self.book)?,
+            Tat::Durchbruch(t) => {
+                let waehlt = matches!(t, crate::durchbruch::Tat::Waehlen(_) | crate::durchbruch::Tat::Zeigen(_));
+                if waehlt && self.kollision.pending() {
+                    self.kollision.verwerfen = true;
+                } else {
+                    self.durchbruch_tat(t)?;
+                    self.kollision.verwerfen = false;
+                }
+            }
         }
         Ok(())
     }
@@ -234,10 +264,11 @@ impl Plan {
         let id = Id::new(ID);
         let flaeche = vec2(crate::bereich::breite(c, 600.), crate::bereich::hoehe(c, id, 170., 300.));
         let revision = self.modellrevision();
+        self.durchbruch_nachfuehren(revision); // KOD-06
         let mut e = std::mem::take(&mut self.kollision);
         let antwort = crate::bereich::show(c, id, |ui| {
             ui.set_width(flaeche.x);
-            inhalt(ui, c, flaeche, &self.book, revision, &mut e)
+            inhalt(ui, c, flaeche, self, revision, &mut e)
         });
         let ende = antwort.should_close() || matches!(antwort.inner, Some(Tat::Schliessen));
         self.kollision = e;
@@ -246,6 +277,7 @@ impl Plan {
                 self.kollision.verwerfen = true;
             } else {
                 self.kollision.formular = None;
+                self.kollision.durchbruch.verwerfen();
                 self.kollision.open = false;
             }
         } else if let Some(tat) = antwort.inner {
@@ -256,7 +288,8 @@ impl Plan {
     }
 }
 
-fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, book: &Book, revision: [u64; 2], e: &mut Editor) -> Option<Tat> {
+fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 2], e: &mut Editor) -> Option<Tat> {
+    let book = &plan.book;
     let mut tat = None;
     ui.horizontal(|ui| {
         ui.label(crate::bereich::titel(c, "Kollisionen & Wartungsräume"));
@@ -290,7 +323,26 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, book: &Book, revision: [u64; 
     if !e.fehler.is_empty() {
         ui.label(txt(&e.fehler).size(13.).color(RED));
     }
+    // KOD-06: Anfragen stehen auf einer eigenen Seite.
+    let durchbruch = e.durchbruch.offen;
+    ui.horizontal_wrapped(|ui| {
+        let anfragen = format!("Durchbrüche {}", book.durchbruchsanfragen.liste.len());
+        for (titel, ziel) in [(format!("Befunde {}", r.befunde.len()), false), (anfragen, true)] {
+            if ui.selectable_label(durchbruch == ziel, txt(titel).size(14.).color(INK)).clicked() && durchbruch != ziel {
+                tat = Some(Tat::Seite(ziel));
+            }
+        }
+    });
     ui.separator();
+    if durchbruch {
+        if e.verwerfen {
+            tat = nachfrage(ui).or(tat);
+        }
+        let flaeche = flaeche - vec2(0., 34.);
+        tat = plan.durchbruch_seite(ui, flaeche, &mut e.durchbruch).map(Tat::Durchbruch).or(tat);
+        e.dienst = dienst;
+        return tat;
+    }
     if flaeche.x < 860. {
         spalte(ui, "befunde", vec2(flaeche.x, flaeche.y * 0.42), |ui| {
             tat = liste(ui, e, r).or(tat.take());
@@ -313,7 +365,7 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, book: &Book, revision: [u64; 
     e.dienst = dienst;
     tat
 }
-fn spalte(ui: &mut Ui, name: &str, groesse: Vec2, add: impl FnOnce(&mut Ui)) {
+pub(crate) fn spalte(ui: &mut Ui, name: &str, groesse: Vec2, add: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(groesse, Layout::top_down(Align::Min), |ui| {
         ui.set_width(groesse.x);
         ScrollArea::vertical()
@@ -380,6 +432,17 @@ fn einzelheiten(ui: &mut Ui, book: &Book, b: &Befund) -> Option<Tat> {
         ui.label(txt(format!("Geprüft von {} am {} · Beleg: {}", a.person, a.datum, a.beleg.kurz())).size(13.));
     }
     ui.horizontal_wrapped(|ui| {
+        // KOD-06: Aus der Überschneidung wird eine Anfrage an das Tragwerk.
+        if let Zustand::Durchbruch(id, _) = b.zustand {
+            if ui.add(knopf(&format!("{} öffnen", crate::durchbruch::kennung(id)), true)).clicked() {
+                tat = Some(Tat::Durchbruch(crate::durchbruch::Tat::Waehlen(id)));
+            }
+        } else if b.art == Art::Ueberschneidung
+            && !b.teile[1].0.starts_with("route/")
+            && ui.add(knopf("Durchbruch anfragen …", true)).clicked()
+        {
+            tat = Some(Tat::Anfordern(b.schluessel.clone()));
+        }
         if ui.add(knopf("Im Grundriss zeigen", false)).clicked() {
             tat = Some(Tat::Zeigen(b.ix, b.schluessel.clone()));
         }
@@ -473,7 +536,7 @@ fn vorgaben(ui: &mut Ui, book: &Book, r: &Ergebnis) -> Option<Tat> {
     tat
 }
 
-fn feld(ui: &mut Ui, name: &str, text: &mut String, einheit: &str) {
+pub(crate) fn feld(ui: &mut Ui, name: &str, text: &mut String, einheit: &str) {
     ui.label(txt(name).size(13.));
     ui.horizontal(|ui| {
         ui.add(TextEdit::singleline(text).desired_width(if einheit.is_empty() { 260. } else { 90. }));
@@ -575,15 +638,20 @@ fn eingabe(ui: &mut Ui, book: &Book, e: &mut Editor) -> Option<Tat> {
         }
     });
     if e.verwerfen {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(txt("Die Eingabe ist noch nicht übernommen.").size(13.).color(WARNUNG));
-            if ui.button("Verwerfen").clicked() {
-                tat = Some(Tat::Verwerfen);
-            }
-            if ui.button("Weiter bearbeiten").clicked() {
-                tat = Some(Tat::Weiter);
-            }
-        });
+        tat = nachfrage(ui).or(tat);
     }
+    tat
+}
+fn nachfrage(ui: &mut Ui) -> Option<Tat> {
+    let mut tat = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(txt("Die Eingabe ist noch nicht übernommen.").size(13.).color(WARNUNG));
+        if ui.button("Verwerfen").clicked() {
+            tat = Some(Tat::Verwerfen);
+        }
+        if ui.button("Weiter bearbeiten").clicked() {
+            tat = Some(Tat::Weiter);
+        }
+    });
     tat
 }

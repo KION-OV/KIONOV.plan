@@ -613,6 +613,12 @@ pub struct Book {
     /// KOD-05: Wartungsbereiche, Mindestabstände und geprüfte Ausnahmen.
     #[serde(default, skip_serializing_if = "crate::kollision::Pruefangaben::leer")]
     pub(crate) kollisionen: crate::kollision::Pruefangaben,
+    /// KOD-06: Anfragen für Durchbrüche mit Antwort des Tragwerks.
+    #[serde(default, skip_serializing_if = "crate::durchbruch::Anfragen::leer")]
+    pub(crate) durchbruchsanfragen: crate::durchbruch::Anfragen,
+    /// KOD-06: Hergestellte Durchbrüche.
+    #[serde(default, skip_serializing_if = "crate::durchbruch::Durchbrueche::leer")]
+    pub(crate) durchbrueche: crate::durchbruch::Durchbrueche,
     /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
     #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
     pub(crate) keller: crate::keller::Keller,
@@ -704,6 +710,7 @@ impl Book {
         self.glaswaende.abgleichen(&all); // BIM-39
         self.freiraeume.abgleichen(&all); // DET-02
         self.anschlussdetails.abgleichen(&all); // DET-03
+        crate::durchbruch::abgleichen(self, |id| all.get(&id) == Some(&Kind::Wall)); // KOD-06
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.windows
             .retain(|id, _| all.get(id) == Some(&Kind::Window));
@@ -909,6 +916,8 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.balkone.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-32
     book.aussenleitungen.pruefe()?; // LAND-10
     book.kollisionen.pruefe()?; // KOD-05
+    book.durchbruchsanfragen.pruefe()?; // KOD-06
+    book.durchbrueche.pruefe()?; // KOD-06
     book.keller.pruefe(book.house.is_some())?; // BIM-37
     book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17

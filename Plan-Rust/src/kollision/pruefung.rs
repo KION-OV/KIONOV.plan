@@ -36,6 +36,8 @@ pub(crate) enum Zustand {
     Offen,
     /// KOD-01: Ein Durchbruch ist für genau diese Stelle angefragt.
     Angefragt,
+    /// KOD-06: Nummer und Zustand der Durchbruchsanfrage.
+    Durchbruch(u32, crate::durchbruch::Stand),
     Ausnahme,
     /// Diese Beteiligten haben sich seit der Ausnahme geändert.
     Verfallen(Vec<String>),
@@ -45,13 +47,19 @@ impl Zustand {
         match self {
             Self::Offen => "Offen".into(),
             Self::Angefragt => "Durchbruch angefragt".into(),
+            Self::Durchbruch(id, s) => format!("{} · {}", crate::durchbruch::kennung(*id), s.titel()),
             Self::Ausnahme => "Ausnahme geprüft".into(),
             Self::Verfallen(w) => format!("Ausnahme verfallen: {} geändert", w.join(", ")),
         }
     }
     /// Braucht noch eine Entscheidung.
     pub fn offen(&self) -> bool {
-        matches!(self, Self::Offen | Self::Verfallen(_))
+        use crate::durchbruch::Stand;
+        match self {
+            Self::Offen | Self::Verfallen(_) => true,
+            Self::Durchbruch(_, s) => !matches!(s, Stand::Angefragt | Stand::Zugestimmt),
+            Self::Angefragt | Self::Ausnahme => false,
+        }
     }
 }
 
@@ -320,6 +328,13 @@ fn zustand(f: &Befund, d: &Doc, b: &Book) -> Zustand {
     }
     if f.art == Art::Ueberschneidung {
         if let Some(Umfang::Strecke(id)) = Umfang::aus(&f.schluessel) {
+            // KOD-06: Eine Durchbruchsanfrage sagt mehr als die Vormerkung aus
+            // der Trassenprüfung.
+            if let Some(nr) = b.durchbruchsanfragen.zu(id, &f.teile[1].0, b) {
+                if let Some(s) = crate::durchbruch::stand(nr, d, b) {
+                    return Zustand::Durchbruch(nr, s);
+                }
+            }
             if gesamt::angefragt(id, &f.teile[1].0, d, b) {
                 return Zustand::Angefragt;
             }

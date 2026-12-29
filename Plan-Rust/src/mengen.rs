@@ -331,6 +331,8 @@ fn walls_and_openings(q: &mut Table, o: &mut Table, m: &Meta, level: &str, doc: 
                 cut += area;
             }
         }
+        let offen = openings.get(&w.id).map_or(&[][..], Vec::as_slice);
+        cut += crate::durchbruch::wandflaeche(book, w, offen); // KOD-06
         quantity(
             q,
             m,
