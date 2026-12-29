@@ -248,6 +248,7 @@ pub struct Plan {
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
+    pub(crate) zonen: crate::zonen::Werkzeug, // ENE-01, KUE-01
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
     pub(crate) fortschreibung: Box<crate::kostenfortschreibung::Werkzeug>, // PLN-10
@@ -487,6 +488,7 @@ impl Plan {
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
+            zonen: Default::default(), // ENE-01, KUE-01
             listen: Default::default(), // PLN-08
             leistungen: Default::default(), // PLN-09
             fortschreibung: Default::default(), // PLN-10
@@ -904,6 +906,7 @@ impl Plan {
         book.network = network;
         crate::raumdaten::reconcile(initial, before, d, &mut book);
         crate::vorbau::nachfuehren(initial, before, d, &mut book); // BIM-38
+        crate::zonen::nachfuehren(before, &mut book); // ENE-01, KUE-01
         Ok(book)
     }
     pub(crate) fn commit_identified(
@@ -1116,6 +1119,7 @@ impl Plan {
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
+        self.zonen = Default::default(); // ENE-01, KUE-01
         self.listen = Default::default(); // PLN-08
         self.leistungen = Default::default(); // PLN-09
         self.fortschreibung = Default::default(); // PLN-10

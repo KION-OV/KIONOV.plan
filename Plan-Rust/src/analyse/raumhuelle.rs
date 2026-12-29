@@ -22,6 +22,8 @@ use std::collections::BTreeMap;
 
 mod shedglas; // BIM-36
 pub(crate) use shedglas::Glas;
+mod zonenbasis; // ENE-01, KUE-01
+pub(crate) use zonenbasis::Zonenbasis;
 
 const KLEIN: f64 = 1e-6;
 /// Bis zu dieser Neigung in Grad gilt ein Dach als flach, wie in

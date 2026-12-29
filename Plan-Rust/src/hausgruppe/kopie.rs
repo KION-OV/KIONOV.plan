@@ -80,7 +80,8 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             raumtypen => "Raum- und Geschosstypen",
             hallenbau => "Hallen und Tiefgaragen",
             balkone => "Balkone, Loggien und Terrassen",
-            einheiten => "Wohnungen und Nutzungseinheiten",;
+            einheiten => "Wohnungen und Nutzungseinheiten",
+            zonen => "Thermische Zonen",;
         lassen
             coordinates => "Vermessung",
             cameras => "Kameraprofile",

@@ -643,6 +643,9 @@ pub struct Book {
     // BIM-34: Wohnungen und Nutzungseinheiten mit Rechenregel.
     #[serde(default, skip_serializing_if = "crate::einheiten::Einheiten::is_empty")]
     pub(crate) einheiten: crate::einheiten::Einheiten,
+    // ENE-01, KUE-01: Thermische Zonen für Energie, Heizung und Kühlung.
+    #[serde(default, skip_serializing_if = "crate::zonen::Zonen::is_empty")]
+    pub(crate) zonen: crate::zonen::Zonen,
     // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
     #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
     pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
@@ -958,6 +961,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.einheiten.pruefe()?; // BIM-34
+    book.zonen.pruefe()?; // ENE-01, KUE-01
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
     book.tragwerksstand.pruefe()?; // STR-13

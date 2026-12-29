@@ -597,6 +597,7 @@ impl Plan {
         self.mitrechnung_takt(c); // LIVE-01
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
+        self.zonen_takt(c); // ENE-01, KUE-01
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -851,6 +852,7 @@ impl Plan {
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
+            self.zonen_fenster(c); // ENE-01, KUE-01
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10

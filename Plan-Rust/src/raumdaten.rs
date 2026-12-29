@@ -114,6 +114,10 @@ fn keypart(s: &str) -> bool {
 }
 
 impl RoomBook {
+    /// ENE-01, KUE-01: Der Raum hat einen Eintrag und steht im Modell.
+    pub(crate) fn im_modell(&self, key: &str) -> bool {
+        self.records.iter().any(|r| r.key == key && r.state == Status::Linked)
+    }
     /// BIM-38: Der Raum verschwindet mit seinem Wintergarten.
     pub(crate) fn vergessen(&mut self, key: &str) {
         self.records.retain(|r| r.key != key);

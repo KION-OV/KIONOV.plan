@@ -76,6 +76,7 @@ fields! {
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34
+    Zonen(zonen : crate::zonen::Zonen) => "Thermische Zonen", // ENE-01, KUE-01
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Hausgruppe(hausgruppe : crate::hausgruppe::Hausgruppe) => "Häuser", // BIM-40
     Tragangaben(tragangaben : crate::tragangaben::Tragangaben) => "Tragangaben", // STR-01

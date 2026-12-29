@@ -57,6 +57,7 @@ pub(crate) mod werkblattbild; // PLN-16
 pub(crate) mod flaechenbild; // PLN-17
 mod leistungsbild; // PLN-09
 pub(crate) mod kostenstandbild; // PLN-10
+mod zonenbild; // ENE-01, KUE-01
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -246,6 +247,8 @@ const LEISTUNGSBILD: usize = SERIENBILD + serienbild::NAMEN.len();
 const KOSTENSTANDBILD: usize = LEISTUNGSBILD + leistungsbild::NAMEN.len();
 /// STR-09: Erstes Bild zum Lastabtrag im Umbau.
 const LASTABTRAGSBILD: usize = KOSTENSTANDBILD + kostenstandbild::NAMEN.len();
+/// ENE-01, KUE-01: Erstes Bild der thermischen Zonen.
+const ZONENBILD: usize = LASTABTRAGSBILD + lastabtragsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -550,6 +553,7 @@ impl Plan {
         names.extend(leistungsbild::NAMEN); // PLN-09
         names.extend(kostenstandbild::NAMEN); // PLN-10
         names.extend(lastabtragsbild::NAMEN); // STR-09
+        names.extend(zonenbild::NAMEN); // ENE-01, KUE-01
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -756,6 +760,7 @@ impl Plan {
                             || *n == SERIENBILD // DET-06
                             || *n == LEISTUNGSBILD // PLN-09
                             || *n == KOSTENSTANDBILD // PLN-10
+                            || *n == ZONENBILD // ENE-01, KUE-01
                     })
                 {
                     r.index = first;
@@ -868,6 +873,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= ZONENBILD => zonenbild::screen(self, n - ZONENBILD), // ENE-01, KUE-01
                 n if n >= LASTABTRAGSBILD => lastabtragsbild::screen(self, n - LASTABTRAGSBILD), // STR-09
                 n if n >= KOSTENSTANDBILD => kostenstandbild::screen(self, n - KOSTENSTANDBILD), // PLN-10
                 n if n >= LEISTUNGSBILD => leistungsbild::screen(self, n - LEISTUNGSBILD), // PLN-09

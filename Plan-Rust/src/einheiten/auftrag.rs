@@ -93,14 +93,14 @@ pub(crate) enum Auftrag {
 }
 
 /// Gefundener Raum mit dauerhaftem Schlüssel.
-struct Ort {
-    key: String,
-    label: String,
+pub(crate) struct Ort {
+    pub key: String,
+    pub label: String,
 }
 
 /// Sucht die Räume. Ein noch unbenannter Raum bekommt im selben Schritt seinen
 /// Raumbucheintrag, damit die Zuordnung an einer dauerhaften Kennung hängt.
-fn orte(d: &Doc, b: &mut Book, raeume: &[Raumbezug]) -> R<Vec<Ort>> {
+pub(crate) fn orte(d: &Doc, b: &mut Book, raeume: &[Raumbezug]) -> R<Vec<Ort>> {
     if raeume.is_empty() {
         return Err("Mindestens einen Raum angeben.".into());
     }

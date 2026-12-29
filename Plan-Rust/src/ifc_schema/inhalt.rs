@@ -189,6 +189,10 @@ fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
     b.einheiten.liste.len()
 }
 
+/// ENE-01, KUE-01
+fn thermische_zonen(_: &Doc, b: &Book) -> usize {
+    b.zonen.liste.len()
+}
 /// BIM-38
 fn vorbauten(_: &Doc, b: &Book) -> usize {
     b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
@@ -358,6 +362,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
     Inhalt { titel: "Nutzungseinheiten", stand: [T, T], zaehlen: nutzungseinheiten,
         hinweis: "IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen" }, // BIM-34
+    Inhalt { titel: "Thermische Zonen", stand: [N, N], zaehlen: thermische_zonen,
+        hinweis: "Zonen, Sollwerte und innere Lasten fehlen, die Räume werden geschrieben" }, // ENE-01, KUE-01
     Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
         hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,

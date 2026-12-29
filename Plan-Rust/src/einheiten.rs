@@ -27,7 +27,7 @@ macro_rules! auswahl {
     };
 }
 
-mod ansicht;
+pub(crate) mod ansicht; // Farben auch für ENE-01
 mod auftrag;
 mod dachraum;
 mod druck;
@@ -46,7 +46,7 @@ mod drucktest;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use auftrag::{Auftrag, Raumbezug};
+pub(crate) use auftrag::{orte, Auftrag, Ort, Raumbezug}; // orte auch für ENE-01
 pub(crate) use druck::{Blattplan, HINWEIS};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Werkzeug;

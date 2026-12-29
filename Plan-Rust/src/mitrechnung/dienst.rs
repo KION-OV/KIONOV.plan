@@ -233,7 +233,7 @@ impl Dienst {
         self.preise = fassung;
     }
     /// Einmal je Bild. Kostet ohne Änderung nur einen Zahlenvergleich je Fach.
-    pub(super) fn takt(&mut self, revision: [u64; 2], doc: &Doc, book: &Book, c: Option<&Context>) {
+    pub(crate) fn takt(&mut self, revision: [u64; 2], doc: &Doc, book: &Book, c: Option<&Context>) {
         let marke = Marke { projekt: self.projekt, preise: self.preise, revision };
         if self.heute.is_none_or(|(m, _)| m != marke) {
             self.heute = Some((marke, Instant::now()));
@@ -283,7 +283,7 @@ impl Dienst {
         }
     }
     /// Beendet laufende Rechnungen, etwa wenn die Leiste ausgeblendet ist.
-    pub(super) fn ruhen(&mut self) {
+    pub(crate) fn ruhen(&mut self) {
         if self.heute.take().is_some() {
             self.kopie = None;
             for l in self.plaetze.iter().filter_map(|p| p.lauf.as_ref()) {

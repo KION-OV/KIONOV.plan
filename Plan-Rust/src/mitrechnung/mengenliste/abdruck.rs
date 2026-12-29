@@ -29,6 +29,7 @@ impl Abdruck {
         // Achsen und Nutzungseinheiten sind Bezug und Auswertung, keine Bauteile.
         rest.achsen = Default::default();
         rest.einheiten = Default::default();
+        rest.zonen = Default::default(); // ENE-01, KUE-01
         // Aufnahmen, Protokolle und Ausgaben enthalten keine Bauteilmengen.
         rest.media = Default::default();
         rest.images = Default::default();

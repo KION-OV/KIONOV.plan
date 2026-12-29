@@ -1,0 +1,42 @@
+Kennung;Größe;Rechenweg;Sollwert;Einheit
+O1;Öffnungen EG an Außenluft;4 F2 + 3 FDK + Hebeschiebe + Haustür;20,79965;m²
+O2;Öffnungen OG;4 F2 + 4 FDK + F3;17,43715;m²
+O3;Öffnungen Anbau;F3 + Fenstertür;5,75895;m²
+W1;Außenwand EG an Außenluft brutto;(38 - 4) * 2,73;92,82000;m²
+W2;Außenwand OG brutto;38 * 2,50;95,00000;m²
+W3;Außenwand Anbau brutto;12 * 2,73;32,76000;m²
+W4;Außenwand EG ohne Öffnungen;W1 - O1;72,02035;m²
+W5;Außenwand OG ohne Öffnungen;W2 - O2;77,56285;m²
+W6;Außenwand Anbau ohne Öffnungen;W3 - O3;27,00105;m²
+B1;Beheizte Zone an Außenluft;W4 + W5 + W6 + O1 + O2 + O3;220,58000;m²
+B2;Beheizte Zone an Erdreich;Boden Anbau 3,67 * 3,70;13,57900;m²
+B3;Decke zum Keller;79,092 - 3,861 Treppenöffnung;75,23100;m²
+B4;Decken zum Dachraum;79,092 + 13,579;92,67100;m²
+B5;Beheizte Zone an unbeheizte Räume;B3 + B4;167,90200;m²
+B6;Offene Treppe zum Keller, kein Bauteil;(4,32 - 3 * 0,27) * 1,10;3,86100;m²
+K1;Kellerwände;38 * 2,73;103,74000;m²
+K2;Kellerboden;30,848 + 21,4008 + 27,5704;79,81920;m²
+K3;Keller an Erdreich ohne Geländeangabe, Annahme;K1 + K2;183,55920;m²
+K4;Keller an Nachbarzone;wie B3;75,23100;m²
+G1;Gebäude an Außenluft;B1;220,58000;m²
+G2;Gebäude an Erdreich;B2 + K3;197,13820;m²
+G3;Gebäude an unbeheizte Räume;B5, die Kellerdecke zählt einmal;167,90200;m²
+V1;Bodenfläche beheizte Zone;79,092 + 13,579 + 79,092 - 2 * 3,861;164,04100;m²
+V2;Bodenfläche Kellerzone;30,848 + 21,4008 + 27,5704;79,81920;m²
+V3;Volumen beheizte Zone;(79,092 + 13,579) * 2,73 + 79,092 * 2,50;450,72183;m³
+V4;Volumen Kellerzone;79,8192 * 2,73;217,90642;m³
+T1;Kellerwand an Erdreich;38 * (3,06 - 1,00);78,28000;m²
+T2;Kellerwand an Außenluft;K1 - T1;25,46000;m²
+T3;Keller an Erdreich;K2 + T1;158,09920;m²
+Z1;Raum A, lichte Fläche;(4 - 0,15 - 0,10) * (5 - 0,30);17,62500;m²
+Z2;Außenwand je Raum;(4 + 4 + 5) * 2,50;32,50000;m²
+Z3;Trennwand ohne Tür;5 * 2,50 - 0,885 * 2,01;10,72115;m²
+Z4;Tür in der Trennwand;0,885 * 2,01;1,77885;m²
+Z5;Raum an Außenluft mit Dach;Z2 + Z1;50,12500;m²
+Z6;Übergang je Zone und im Gebäude;Z3 + Z4;12,50000;m²
+Z7;Gebäude an Außenluft;2 * Z5;100,25000;m²
+L1;Innere Last Raum A;Vorgabe;120,00000;W
+L2;Innere Last Raum B;Vorgabe;80,00000;W
+L3;Innere Last Gebäude;L1 + L2, unabhängig von den Zonen;200,00000;W
+L4;Zuluft Raum A, Überströmung, Abluft Raum B;Vorgabe;60,00000;m³/h
+L5;Außenluft Raum A bei 0,5 je Stunde;0,5 * 17,625 * 2,50;22,03125;m³/h
