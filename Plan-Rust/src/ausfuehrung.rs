@@ -14,6 +14,7 @@
 //! | [`oeffnung`] | Rohbaumaß, Brüstung und Nummer jeder Öffnung |
 //! | [`kennung`] | Aufbauten mit Kürzeln wie `AW 01` |
 //! | [`auftrag`] | Projektwahl für Hand und KI-Agent |
+//! | [`werkblatt`] | Fenster, Türen, Treppen und Bäder 1:20 (PLN-16) |
 use crate::detail::Book;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,7 @@ pub(crate) mod oeffnung;
 pub(crate) mod rohbau;
 pub(crate) mod schraffur;
 pub(crate) mod stift;
+pub(crate) mod werkblatt; // PLN-16
 #[cfg(test)]
 mod tests;
 

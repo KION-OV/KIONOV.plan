@@ -44,6 +44,8 @@ pub(crate) struct Treppendaten {
     pub breite: f64,
     /// Länge der Lauflinie.
     pub laenge: f64,
+    /// Waagrechte Flächen entlang der Lauflinie: Anfang, Ende, Podest.
+    pub flaechen: Vec<(f64, f64, bool)>,
     pub laeufe: Vec<Lauf>,
     pub podeste: Vec<Podest>,
     pub gewendelt: bool,
@@ -151,6 +153,7 @@ pub(crate) fn lesen(book: &Book, objekt: &str) -> Result<Treppendaten, String> {
         auftritt: s.going(),
         breite: s.width,
         laenge,
+        flaechen: teilung,
         laeufe,
         podeste,
         gewendelt: s.verziehbar(),
@@ -178,18 +181,9 @@ impl Treppendaten {
     /// Oberseite der Stufen als Linienzug über OK Fertigfußboden unten.
     pub fn stufen(&self) -> Vec<[f64; 2]> {
         let mut out = vec![[0., 0.]];
-        let mut kante = |von: f64, bis: f64, nach: usize| {
-            let z = nach as f64 * self.steigung;
+        for (i, &(von, bis, _)) in self.flaechen.iter().enumerate() {
+            let z = (i + 1) as f64 * self.steigung;
             out.extend([[von, z], [bis, z]]);
-        };
-        let mut teile: Vec<(f64, f64, usize)> = self.podeste.iter().map(|p| (p.von, p.bis, p.nach)).collect();
-        for l in &self.laeufe {
-            let g = l.auftritt();
-            teile.extend((0..l.auftritte).map(|j| (l.von + g * j as f64, l.von + g * (j + 1) as f64, l.ab + j + 1)));
-        }
-        teile.sort_by_key(|t| t.2);
-        for (von, bis, nach) in teile {
-            kante(von, bis, nach);
         }
         out.push([self.laenge, self.hoehe]);
         out

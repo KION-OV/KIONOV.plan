@@ -48,6 +48,11 @@ pub(crate) use umgebung::{durchgang, hindernisse};
 
 type R<T> = Result<T, String>;
 
+/// PLN-16: Geschoss und Lage einer Bewegungsfläche für den Badplan.
+pub(crate) fn lage_von(doc: &crate::kern::Doc, book: &crate::detail::Book, f: &Bewegungsflaeche) -> R<(usize, Bewegungskoerper)> {
+    lage::lage(doc, book, f)
+}
+
 /// Technische Eingabegrenzen in Metern. Sie fangen Tippfehler ab und sind
 /// keine Anforderung.
 pub(crate) const MASS: [f64; 2] = [0.05, 20.];

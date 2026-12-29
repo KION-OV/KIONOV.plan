@@ -129,6 +129,27 @@ pub(crate) fn aufloesen(doc: &Doc, book: &Book, art: Art, objekt: &str) -> Resul
     Ok(alle.swap_remove(i))
 }
 
+/// Nummern wie `F-01` in der Reihenfolge der Gruppe.
+pub(crate) fn kennungen(doc: &Doc, book: &Book, g: &Gruppe) -> Vec<String> {
+    let nummer = |&(ix, id): &(usize, u32)| {
+        let d = ebenen_doc(doc, book, ix)?;
+        d.items.iter().find(|i| i.id == id).map(crate::oeffnung::kennung)
+    };
+    g.ids.iter().filter_map(nummer).collect()
+}
+/// Öffnungen, die beim Anlegen des Blatts zu seinem Typ gehörten und heute
+/// einen eigenen bilden.
+pub(crate) fn abgespalten(doc: &Doc, book: &Book, art: Art, objekt: &str) -> Vec<String> {
+    let (Some((_, merkmal)), Ok(heute)) = (objekt.rsplit_once(';'), aufloesen(doc, book, art, objekt)) else {
+        return Vec::new();
+    };
+    if heute.merkmal == merkmal {
+        return Vec::new();
+    }
+    let frueher = gruppen(doc, book, art).into_iter().find(|g| g.merkmal == merkmal);
+    frueher.map_or_else(Vec::new, |g| kennungen(doc, book, &g))
+}
+
 /// Eine Öffnung des Typs mit allem, was sich von Ort zu Ort unterscheiden kann.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Einbauort {
@@ -212,7 +233,7 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, art: Art, objekt: &str) -> Result<Ty
             orte: Vec::new(),
             varianten: Vec::new(),
         });
-        let spalte = |s: Spalte| z.angaben.get(&s).cloned().unwrap_or_else(|| OFFEN.into());
+        let spalte = |s: Spalte| z.angaben.get(&s).filter(|t| !t.is_empty()).cloned().unwrap_or_else(|| OFFEN.into());
         let schutz: Vec<String> =
             [Angabenart::Feuerschutz, Angabenart::Rauchschutz, Angabenart::Schallschutz, Angabenart::Antrieb]
                 .into_iter()
