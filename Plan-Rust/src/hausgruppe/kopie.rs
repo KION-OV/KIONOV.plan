@@ -110,7 +110,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             aussenleitungen => "Leitungen im Außenbereich",
             kollisionen => "Kollisionsprüfung",
             history => "Detailverlauf",;
-        projekt meta releases agent office regelwerk richtpreise hausgruppe;
+        projekt meta releases agent office regelwerk richtpreise standortlasten hausgruppe;
     }
 }
 

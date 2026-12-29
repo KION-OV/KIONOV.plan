@@ -558,6 +558,9 @@ pub struct Book {
     // EUR-03: Regelprofile, Auswahl und eingefrorene Regelstände.
     #[serde(default, skip_serializing_if = "crate::regelwerk::Regelwerk::is_empty")]
     pub(crate) regelwerk: crate::regelwerk::Regelwerk,
+    // LIVE-06: Zonen und eigene Werte für Schnee und Wind.
+    #[serde(default, skip_serializing_if = "crate::mitrechnung::tragwerk::standort::Standortlasten::is_empty")]
+    pub(crate) standortlasten: crate::mitrechnung::tragwerk::standort::Standortlasten,
     // ELT-04: Stromkreise, Phasen und belegte Gleichzeitigkeiten.
     #[serde(default, skip_serializing_if = "crate::elektro::Elektro::is_empty")]
     pub(crate) elektro: crate::elektro::Elektro,
@@ -920,6 +923,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
     book.blender.pruefe()?; // CAD-12
     book.regelwerk.pruefe()?; // EUR-03
+    book.standortlasten.pruefe()?; // LIVE-06
     book.elektro.pruefe()?; // ELT-04
     book.lueftung.pruefe()?; // LUE-03
     book.trinkwasser.pruefe()?; // SAN-01

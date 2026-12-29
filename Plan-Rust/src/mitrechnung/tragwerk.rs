@@ -7,11 +7,13 @@
 //! Bauteile mit dem vorhandenen Tragwerkskern. Beide lesen nur eine Kopie des Projekts.
 //! Bestätigte Tragwerksangaben und gespeicherte Ergebnisse bleiben unberührt.
 use super::{Abbruch, Fach, Modellstand, Rechner, Stand};
+use crate::detail::Book;
 use std::sync::{Mutex, OnceLock};
 use tragwerk::ueberschlag::{self, Projektlasten, Speicher};
 
 mod eingaben;
 mod meldungen;
+pub(crate) mod standort; // LIVE-06
 pub(super) use meldungen::HOECHSTENS;
 #[cfg(test)]
 mod tests;
@@ -26,9 +28,9 @@ fn speicher() -> &'static Speicher {
 
 /// Lasten aus dem gesicherten Tragwerksstand. Er kann groß sein und wird nur
 /// nach einer Änderung neu gelesen.
-fn projektlasten(m: &Modellstand) -> Result<Projektlasten, String> {
+fn projektlasten(book: &Book) -> Result<Projektlasten, String> {
     static LETZTE: Mutex<Option<(String, Projektlasten)>> = Mutex::new(None);
-    let Some(f) = &m.book.tragwerksstand.stand else {
+    let Some(f) = &book.tragwerksstand.stand else {
         return Ok(Projektlasten::default());
     };
     let mut letzte = LETZTE.lock().unwrap_or_else(|e| e.into_inner());

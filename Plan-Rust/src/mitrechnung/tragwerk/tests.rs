@@ -11,6 +11,8 @@ use crate::{
 use eframe::egui::Context;
 use tragwerk::ueberschlag::Ergebnis;
 
+mod standortlasten; // LIVE-06
+
 const MITTELWAND: u32 = 5;
 
 fn wand(id: u32, a: (f64, f64), b: (f64, f64)) -> Item {

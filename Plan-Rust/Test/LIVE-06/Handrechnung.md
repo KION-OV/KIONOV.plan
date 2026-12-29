@@ -46,6 +46,18 @@ Winddruck: cpe 0,7 auf den ersten 0,808 m, danach 0,4, dazu 0,3 von innen. Maßg
 | Randsparren am Giebel, Traufe | 1,365 kN | 1,812 kN |
 | Übrige Sparren | 0,623 kN | 0,962 kN |
 
+## Referenzumbau mit Dach 45°
+
+Sparren 8/20 cm wie in LIVE-05, Stützweite 7,071 m in der Schräge, ohne Wind. Formbeiwert 0,4.
+
+| Ort | Schnee am Boden | Biegung | Durchbiegung |
+| --- | --- | --- | --- |
+| Startannahme | 0,85 kN/m² | 0,958 | 2,556 |
+| A, 300 m | 0,890 kN/m² | 0,958 | 2,556 |
+| B, 1200 m | 5,167 kN/m² | 1,702 | 3,568 |
+
+Bei wenig Schnee entscheidet die ständige Last. Deshalb unterscheiden sich die ersten beiden Zeilen nicht. Nach einem Umzug von A auf 700 m Höhe in derselben Zone sind es 0,25 + 1,91 · ((700 + 140) / 760)² = 2,583 kN/m² am Boden.
+
 ## Weitere Schneelasten am Boden
 
 | Zone und Höhe | Sollwert |
@@ -58,7 +70,3 @@ Winddruck: cpe 0,7 auf den ersten 0,808 m, danach 0,4, dazu 0,3 von innen. Maßg
 | Deutschland, 1a, 500 m | 1,044 kN/m² |
 
 Das Südtiroler Dekret vom 18.10.2002 verlangt mindestens 1,293 · (1 + (as / 728)²). Der Wert aus der NTC 2018 liegt immer darüber.
-
-## Prüfstand
-
-Der Rechenkern ist geschrieben, aber noch nicht übersetzt und nicht getestet. Die Verbindung zum Standort im Projekt, die Zonenwahl und die Anzeige fehlen noch.

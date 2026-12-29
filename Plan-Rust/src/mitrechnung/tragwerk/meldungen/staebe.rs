@@ -106,6 +106,20 @@ impl Texte<'_> {
             self.holzwert(&format!("Die Sparren von „{}“", l.name), l, w, rat, out);
         }
         self.oeffnung(&format!("in „{}“", l.name), l, out);
+        // LIVE-06 · Abheben ist üblich und eine Aufgabe für die Verbindung.
+        if let Some(w) = l.wind.as_ref().filter(|w| w.abheben > 0.05) {
+            let mitte = if w.regel > 0.05 {
+                format!("Abseits der Giebel sind es {} kN.", zahl(w.regel, 1))
+            } else {
+                "Abseits der Giebel hält das Gewicht des Dachs die Sparren.".into()
+            };
+            out.push(Meldung {
+                stufe: Stufe::Info,
+                text: format!("Der Wind kann die Sparren von „{}“ am Giebel mit bis zu {} kN je Auflager anheben. {mitte}", l.name, zahl(w.abheben, 1)),
+                rat: Some("Die Sparren mit Schrauben oder Ankern an Pfetten und Wänden befestigen. Welche nötig sind, legt die Tragwerksplanung fest.".into()),
+                ort: w.lager.as_ref().and_then(|t| self.e.orte.get(t)).copied(),
+            });
+        }
     }
 
     /// Je Geschoss nur das ungünstigste Bauteil einer Art, die übrigen als Zahl.
@@ -229,8 +243,13 @@ impl Texte<'_> {
                 ));
             }
         }
+        for l in &r.daecher {
+            if let Some(grund) = &l.wind_offen {
+                o.push(format!("{}: ohne Wind gerechnet. {grund}", l.name));
+            }
+        }
         if !r.daecher.is_empty() {
-            o.push("Dächer: Windsog, Schneeanhäufungen, der Schub der Sparren, Firstpfette, Grat- und Kehlsparren sind nicht gerechnet.".into());
+            o.push("Dächer: Schneeanhäufungen, der Schub der Sparren, Firstpfette, Grat- und Kehlsparren sind nicht gerechnet.".into());
         }
         let mut gruende: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for s in &r.staebe {
@@ -278,6 +297,11 @@ pub(super) fn holzwerte(name: &str, was: &str, l: &Holzlage, w: &mut Vec<Kennwer
     }
     if l.spannweite > 0. {
         w.push(wert(format!("{name}: Spannweite der {was}"), l.spannweite, "m"));
+    }
+    // LIVE-06
+    if let Some(v) = &l.wind {
+        w.push(wert(format!("{name}: Winddruck"), v.druck, "kN/m²"));
+        w.push(wert(format!("{name}: größte Kraft beim Abheben"), v.abheben, "kN"));
     }
 }
 pub(super) fn stabwerte(t: &Texte, r: &Ergebnis, w: &mut Vec<Kennwert>) {
