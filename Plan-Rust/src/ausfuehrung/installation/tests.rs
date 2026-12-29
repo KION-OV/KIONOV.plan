@@ -7,7 +7,7 @@ use super::*;
 use crate::app::Plan;
 use crate::ausfuehrung::mass::{abschnitte, lesen, mm};
 use crate::netze::installation::{netzbild, Medium, Rolle};
-use crate::planblatt::Mark;
+use crate::planblatt::{lage, Mark};
 use crate::referenzgebaeude::{ausfuehren, leer};
 use crate::referenzwohnhaus::{GEBAEUDE, NAME};
 
@@ -182,6 +182,13 @@ fn jeder_punkt_ist_eingemessen() {
         for (k, t) in b.einmessung.ketten.iter().zip(&b.ketten) {
             let summe: i64 = t.zahlen.iter().map(|z| lesen(z, stil.schreibweise).unwrap()).sum();
             assert_eq!(summe, mm(k.stationen[k.stationen.len() - 1]), "{}", t.schluessel);
+        }
+        // Nordpfeil und Übersicht brauchen den Bezug zum Geschoss.
+        let grundriss = b.angaben.grundriss.unwrap();
+        assert!(grundriss.ebene == EG && !grundriss.raeume && b.angaben.oeffnungen.is_empty());
+        let am = lage(p.book.house.as_ref().unwrap().doc(&p.doc, EG), 50);
+        for e in &b.daten.elemente {
+            assert!(grundriss.abbildung.bild(e.ort).distance(am(e.ort)) < 0.01, "{}", e.name);
         }
         // Dieselben Maße gehen an die Prüfung vor der Ausgabe.
         assert_eq!(b.angaben.ketten.len(), b.ketten.len());

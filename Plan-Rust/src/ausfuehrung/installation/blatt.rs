@@ -13,8 +13,9 @@ use crate::ausgabe::Meta;
 use crate::kern::Pt;
 use crate::netze::installation::{Medium, Rolle};
 use crate::planblatt::{lage, platz, unterlage, width, Drawing, Mark};
-use crate::planbuch::blattangaben::{self, Bereich, Blattangaben, Gruppe, Legende, Messstelle};
+use crate::planbuch::blattangaben::{self, Bereich, Blattangaben, Grundriss, Gruppe, Legende, Messstelle};
 use crate::planbuch::blattarten::{zahl, Vorlage};
+use crate::text::schild::Abbildung;
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -103,8 +104,13 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>, ix: usize, g: Gewerk) -> Result<Blattbil
     }
     listen(&mut d, &stil, &daten, boden);
     let angaben = Blattangaben {
-        // `grundriss` bleibt leer. Türen, Fenster und Wände bemaßt der
-        // Ausführungsgrundriss, hier fehlen sie nicht.
+        // Ohne `raeume` und `oeffnungen` gilt für die Prüfung allein
+        // `zu_messen`. Türen, Fenster und Wände bemaßt der Ausführungsgrundriss.
+        grundriss: Some(Grundriss {
+            ebene: ix,
+            abbildung: Abbildung { null: at(Pt::default()), je_m: Vec2::splat(v.mm(1.)) },
+            raeume: false,
+        }),
         bereich: konturen.iter().find(|k| k.aussen).map(|k| Bereich::Flaeche { ebene: ix, ring: k.punkte.clone() }),
         legende: legende(&daten, &stil, !einmessung.tiefen.is_empty()),
         ketten: masse_fuer_pruefung(&stil, &daten, &einmessung, &ketten, &at),

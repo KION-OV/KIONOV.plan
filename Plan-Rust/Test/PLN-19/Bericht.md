@@ -59,7 +59,7 @@ Fehlende Angaben stehen am Zeichen („E-?“, „DN offen“, „Luftmenge offe
 - **Außerhalb des Gebäudes** liegende Punkte werden gezeichnet, aber nicht eingemessen. Dafür gibt es den Absteckplan.
 - **Durchbrüche** stehen im Rohbauplan (PLN-15).
 - **Stückliste:** `Blattangaben` hat dafür kein Feld. Sie steht deshalb als Tabelle in der Zeichnung.
-- **Nordpfeil:** Die Installationsblätter melden sich nicht als Grundriss an, weil die Prüfung sonst Maße aller Türen und Fenster verlangt. Der Nordpfeil im Plankopf hängt bisher an dieser Anmeldung und fehlt deshalb.
+- **Türen, Fenster und Wände** sind hier nicht bemaßt, das leistet der Ausführungsgrundriss. Die Prüfung vor der Ausgabe verlangt auf diesen Blättern nur die Maße der Installationspunkte. Dafür braucht es den endgültigen Stand von PLN-18, die übernommene Basis enthält diese Prüfung noch nicht.
 - **Sprache:** Titel der Blätter gibt es in vier Sprachen, die Angaben auf dem Blatt nur auf Deutsch.
 
 ## Abnahme und offener Prüfstand
