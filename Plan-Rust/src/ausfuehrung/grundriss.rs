@@ -22,7 +22,7 @@ use crate::detail::Book;
 use crate::kern::{Doc, Kind, Pt};
 use crate::planblatt::{width, Drawing, Mark};
 use crate::planbuch::blattangaben::{self as angaben, Befund, Befundart, Blattangaben, Gruppe, Legende, Oeffnungsangabe, Ziel, MUSTERFELD};
-use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
+use crate::planbuch::blattarten::{Blattart, Vorlage, Zeichnung};
 use crate::text::schild::Abbildung;
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 use ketten::{Hinweis, Kettenplan, Platz, Zweck};
@@ -112,12 +112,12 @@ impl Feder<'_> {
         stift::umriss(&mut self.d, &p, art, w, farbe);
     }
     fn merken(&mut self, art: Strichart) {
-        match art {
-            Strichart::Voll => {}
-            Strichart::Verdeckt => drop(self.linien.insert(Linie::Verdeckt)),
-            Strichart::Darueber => drop(self.linien.insert(Linie::Darueber)),
-            Strichart::Achse => drop(self.linien.insert(Linie::Achse)),
-        }
+        self.linien.extend(match art {
+            Strichart::Voll => None,
+            Strichart::Verdeckt => Some(Linie::Verdeckt),
+            Strichart::Darueber => Some(Linie::Darueber),
+            Strichart::Achse => Some(Linie::Achse),
+        });
     }
     /// Kürzel, das auf dem Blatt steht und in die Legende gehört.
     fn kurz(&mut self, a: Angabe) -> &'static str {

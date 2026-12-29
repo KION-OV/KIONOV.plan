@@ -435,7 +435,7 @@ impl Feder<'_> {
             dazu(b.titel(), format!("balkon:{}", b.id), 0, b.angabe.umriss.clone(), [true; 2]);
         }
         if !self.book.vorbauten.is_empty() {
-            for s in crate::vorbau::geometrie::auswerten(self.doc, self.book).iter().filter(|s| s.ebene == Some(ix) && s.gueltig()) {
+            for s in crate::vorbau::auswerten(self.doc, self.book).iter().filter(|s| s.ebene == Some(ix) && s.gueltig()) {
                 dazu(s.name.clone(), format!("vorbau:{}", s.id), 0, s.umriss.clone(), [true; 2]);
             }
         }

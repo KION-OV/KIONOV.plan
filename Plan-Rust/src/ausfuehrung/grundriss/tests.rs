@@ -156,7 +156,7 @@ fn jede_oeffnung_nennt_breite_hoehe_und_bruestung() {
         let hier: Vec<_> = b
             .ketten
             .iter()
-            .flat_map(|(k, _)| k.hoehen.iter().filter(|h| h.id == o.id).map(move |h| (k, h)))
+            .flat_map(|(k, _)| k.hoehen.iter().filter(move |h| h.id == o.id).map(move |h| (k, h)))
             .collect();
         assert_eq!(hier.len(), 1, "{} steht in {} Ketten", o.nummer, hier.len());
         let (k, h) = hier[0];
