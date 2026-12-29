@@ -20,6 +20,10 @@ Das Planbuch kennt vier weitere Blätter. Alle stehen im Maßstab 1:20, wählbar
 
 **Fehlendes bleibt offen.** Was im Modell nicht eingetragen ist, steht unter der Zeichnung als offener Punkt und wird weder geschätzt noch gezeichnet.
 
+**Legende und Aufbauten.** Alle vier Blätter sind Ausführungsblätter im gemeinsamen Blattaufbau (PLN-18). In der Zeichnung steht keine eigene Legende. Das Blatt meldet dem Planbuch, welche Schraffuren, Linienarten, Zeichen, Kürzel und Aufbauten vorkommen. Die Schichten der Wände, der Vorwand und der Beläge stehen dadurch in der gemeinsamen Aufbautenliste, in der Zeichnung nur ihr Kürzel und Name.
+
+**Prüfung vor der Ausgabe.** Jede Maßkette geht mit ihren geschriebenen Zahlen an das Planbuch. Als Pflichtmaße gemeldet sind die Rohbaukanten der gezeichneten Öffnung sowie im Bad die Achsen der Objekte, die Kanten der Öffnungen und die Anschlüsse. Der Treppenplan meldet nur seine Ketten.
+
 ## Bedienung
 
 Im Planbuch unter „Aus dem Modell ableiten“ legt „Werkblätter 1:20 …“ für Fenster, Türen, Treppen oder Bäder alle Blätter an, die noch fehlen. Einzelne Blätter lassen sich wie jede andere Zeichnung über die Quelle einer Ansicht wählen. Der KI-Agent nutzt im Fachauftrag „Planbuch“ dieselbe Fachoperation und kann zusätzlich einen einzelnen Gegenstand nennen, zum Beispiel F-01. Jeder Auftrag ist ein Schritt für Strg+Z.
@@ -44,6 +48,7 @@ Das Referenzhotel enthält keine Sanitärobjekte. Für die Abnahme setzt der Pr�
 | Maße von Fenster, Tür, beiden Treppen und Bad gegen das Prüfblatt | `src/ausfuehrung/werkblatt/tests.rs` |
 | Geändertes Fenster ändert Zeichnung, Stückzahl und Liste | `src/ausfuehrung/werkblatt/tests.rs` |
 | Leeres Bad nennt alles Fehlende, jedes Blatt ist lesbar | `src/ausfuehrung/werkblatt/tests.rs` |
+| Keine zweite Legende, Ketten und Gesamtmaße gehen auf, jedes Pflichtmaß steht in einer Kette | `src/ausfuehrung/werkblatt/tests.rs` |
 | Anlegen, Rücknahme, Veralten, Nachführen, Speichern, Blattformat | `src/planbuch/werkblatttest.rs` |
 | Fünf Prüfbilder | `src/fensterprobe/werkblattbild.rs` |
 
@@ -52,11 +57,12 @@ Das Referenzhotel enthält keine Sanitärobjekte. Für die Abnahme setzt der Pr�
 - **Fenster und Türen:** Werkstoff und Profil des Rahmens, Glasaufbau und Dicke des Türblatts führt das Modell nicht. Der Schnitt zeigt den Rahmen als Rechteck. Fensterbank, Abdichtung und Befestigung gehören ins Detail 1:5.
 - **Treppe:** Unterschneidung, Belag der Stufen, Profil des Handlaufs und Bewehrung fehlen im Modell und stehen als offen auf dem Blatt. Die Laufplatte erscheint nur bei geraden Massivtreppen. Der bestehende Gebäudeschnitt zeichnet sie noch vereinfacht mit 10 cm, der Treppenplan mit denselben 18 cm wie die Mengen.
 - **Bad:** Fliesenteilung, Fugen, Gefälle, Abdichtung und Armaturen führt das Modell nicht. Waagrechte Maße gelten ab der Wandfläche ohne Vorwand und Belag. Das steht auf dem Blatt.
+- **Rechte Spalte:** Auf diesem Zweig fehlen Legende und Aufbauten noch auf dem Blatt. Die Angaben dafür liefert die Zeichnung schon. Sichtbar werden sie erst, wenn der eingebundene Blattaufbau von PLN-18 dazukommt. „Werkblätter 1:20 …“ legt bis dahin Blätter im bisherigen Format an.
 - **Sprache:** Die Namen der Blätter gibt es in vier Sprachen, die Beschriftung in der Zeichnung bisher nur auf Deutsch.
-- **Große Blätter:** Räume mit vielen Wandseiten passen bei 1:20 möglicherweise nicht auf A1. Dann hilft 1:25 oder 1:50.
+- **Große Blätter:** Räume mit vielen Wandseiten passen bei 1:20 möglicherweise nicht auf A1. Der Auftrag wählt dann 1:25 oder 1:50.
 
 ## Offener Prüfstand
 
-1. Tests im gemeinsamen Lauf ausführen.
-2. Die fünf Prüfbilder aufnehmen und ansehen. Besonders zu prüfen sind Überdeckungen von Maßzahlen, die Lage der Anschlusshöhen und die Blattgröße des Bads.
+1. Tests im gemeinsamen Lauf ausführen, zusammen mit PLN-18.
+2. Die fünf Prüfbilder aufnehmen und ansehen. Besonders zu prüfen sind Überdeckungen von Maßzahlen, die Länge der Legende in der rechten Spalte, die Lage der Anschlusshöhen und die Blattgröße des Bads.
 3. Ausdruck durch Bauleitung oder Polier beurteilen lassen.

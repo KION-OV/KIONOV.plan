@@ -9,11 +9,12 @@ use crate::ausfuehrung::Schreibweise;
 use crate::kern::{Item, Kind, Pt};
 use crate::listen::{self, Spalte};
 use crate::oeffnung::{Auftrag as Oeffnung, Bezug};
+use crate::planbuch::blattangaben::Gruppe;
 use crate::planbuch::blattarten::Vorlage;
 use crate::planblatt::Mark;
 use crate::referenzgebaeude::{ausfuehren, bauen, geschoss, leer};
 use crate::{referenzhotel, referenzwohnhaus};
-use eframe::egui::{Context, Pos2};
+use eframe::egui::Context;
 
 const PRUEFBLATT: &str = include_str!("../../../Test/PLN-16/Pruefblatt.csv");
 const EG: usize = 1;
@@ -48,10 +49,10 @@ fn hotel() -> Box<Plan> {
     ausfuehren(&mut p, referenzhotel::GEBAEUDE.neubau).unwrap();
     p
 }
-type Zeichner = fn(&Vorlage<'_>) -> Result<(Blatt, Pos2), String>;
+type Zeichner = fn(&Vorlage<'_>) -> Result<Blatt, String>;
 fn blatt(p: &Plan, objekt: &str, f: Zeichner) -> Blatt {
     let v = Vorlage { doc: &p.doc, book: &p.book, objekt, massstab: 20, meta: &p.book.meta, zahlen: 0 };
-    let (b, _) = f(&v).unwrap();
+    let b = f(&v).unwrap();
     assert!(!b.d.marks.is_empty());
     b
 }
@@ -80,10 +81,10 @@ fn fenster(p: &Plan) -> Item {
 fn typ_von(p: &Plan, art: Art, id: u32) -> typen::Gruppe {
     typen::gruppen(&p.doc, &p.book, art).into_iter().find(|g| g.ids.iter().any(|x| x.1 == id)).unwrap()
 }
-fn fensterzeichnung(v: &Vorlage<'_>) -> Result<(Blatt, Pos2), String> {
+fn fensterzeichnung(v: &Vorlage<'_>) -> Result<Blatt, String> {
     fensterblatt::zeichnung(v, Art::Fenster)
 }
-fn tuerzeichnung(v: &Vorlage<'_>) -> Result<(Blatt, Pos2), String> {
+fn tuerzeichnung(v: &Vorlage<'_>) -> Result<Blatt, String> {
     fensterblatt::zeichnung(v, Art::Tuer)
 }
 
@@ -323,6 +324,17 @@ fn badplan_hat_achsen_anschluesse_und_vorwand() {
     nah(&kette(&b, &format!("bad:{n}:vorwand")), &[150, 1890]);
     nah(&kette(&b, &format!("wand:{n}:laenge")), &[1840]);
     assert!(hat(&b, "Vor dem Waschtisch"));
+    // Vorwand und Fliesen stehen mit ihren Schichten in der Aufbautenliste.
+    for x in bad.seiten.iter().flat_map(|s| &s.bekleidung) {
+        assert!(b.angaben.aufbauten.iter().any(|a| a.name == x.name), "{} fehlt", x.name);
+    }
+    // Die Nordwand trägt ihr Gesamtmaß an der Kette der Achsen.
+    let z = b.abschluss();
+    let k = z.angaben.ketten.iter().find(|k| k.masse.len() == 3 && k.name == format!("Wand {n}, Achsen")).unwrap();
+    assert_eq!(k.gesamt.as_ref().map(|m| mm(m.wert)), Some(1840));
+    for kurz in ["TW", "AW", "OKFF"] {
+        assert!(z.angaben.legende.iter().any(|l| l.gruppe == Gruppe::Kuerzel && l.schluessel == kurz), "{kurz} fehlt");
+    }
 }
 
 #[test]
@@ -335,6 +347,38 @@ fn leeres_bad_nennt_alles_fehlende() {
         assert!(b.offen.iter().any(|t| t.contains(wort)), "{wort}: {:?}", b.offen);
     }
     assert!(b.ketten.iter().any(|k| k.schluessel.starts_with("wand:")));
+}
+
+/// Was das Planbuch für Legende, Aufbauten und Prüfung erhält, muss zu dem
+/// passen, was auf dem Blatt steht.
+fn pruefe_angaben(titel: &str, z: &crate::planbuch::blattarten::Zeichnung) {
+    let a = &z.angaben;
+    // Die Legende steht nur in der Spalte des Planbuchs, nicht in der Zeichnung.
+    assert!(!z.bild.marks.iter().any(|m| matches!(m, Mark::Text(_, t, ..) if t == "Legende")), "{titel}: zweite Legende");
+    assert!(!a.legende.is_empty(), "{titel}: ohne Legende");
+    for (i, l) in a.legende.iter().enumerate() {
+        assert!(!a.legende[..i].iter().any(|x| x.gruppe == l.gruppe && x.schluessel == l.schluessel), "{titel}: {} doppelt", l.schluessel);
+        assert_eq!(l.muster.is_none(), l.gruppe == Gruppe::Kuerzel, "{titel}: {}", l.schluessel);
+    }
+    assert!(a.aufbauten.iter().all(|x| !x.schichten.is_empty()), "{titel}: Aufbau ohne Schichten");
+    assert!(!a.ketten.is_empty(), "{titel}: ohne Maßkette");
+    for k in &a.ketten {
+        assert_eq!(k.masse.len() + 1, k.stationen.len(), "{titel}: {}", k.name);
+        let mut summe = 0.;
+        for (m, w) in k.masse.iter().zip(k.stationen.windows(2)) {
+            let m = m.as_ref().unwrap_or_else(|| panic!("{titel}: {} ohne Zahl", k.name));
+            assert!((m.wert - (w[1].bei - w[0].bei)).abs() <= 0.001 + 1e-6, "{titel}: {} {}", k.name, m.wert);
+            summe += m.wert;
+        }
+        if let Some(g) = &k.gesamt {
+            assert!((g.wert - summe).abs() <= 0.001 + 1e-6, "{titel}: {} ergibt {summe} statt {}", k.name, g.wert);
+        }
+    }
+    for m in &a.zu_messen {
+        let steht = a.ketten.iter().filter(|k| k.richtung.dist(m.richtung) < 1e-6).flat_map(|k| &k.stationen);
+        let steht = steht.filter(|s| s.teile.contains(&m.teil)).any(|s| (s.bei - m.bei).abs() <= 0.001 + 1e-6);
+        assert!(steht, "{titel}: {} steht in keiner Kette", m.was);
+    }
 }
 
 /// Alle Blätter beider Häuser: Ketten gehen auf, kein Text ist zu klein, zwei
@@ -352,10 +396,11 @@ fn jedes_blatt_ist_lesbar_und_wiederholbar() {
             let raum = beispiel::raum(&p).ok();
             let wahl = alle.iter().enumerate().filter(|(i, a)| *i < 2 || Some(&a.objekt) == raum.as_ref());
             for (_, a) in wahl {
-                assert!(!a.im_satz && a.massstab == 20);
+                assert!(art.ausfuehrung && !a.im_satz && a.massstab == 20);
                 let v = Vorlage { doc: &p.doc, book: &p.book, objekt: &a.objekt, massstab: 20, meta: &p.book.meta, zahlen: 0 };
                 let titel = (art.titel)(&p.book.meta, &p.book, &a.objekt);
                 let eins = (art.zeichnen)(&v).unwrap_or_else(|e| panic!("{titel}: {e}"));
+                pruefe_angaben(&titel, &eins);
                 let zwei = (art.zeichnen)(&v).unwrap();
                 assert_eq!(format!("{:?}", eins.bild.marks.len()), format!("{:?}", zwei.bild.marks.len()), "{titel}");
                 for m in &eins.bild.marks {

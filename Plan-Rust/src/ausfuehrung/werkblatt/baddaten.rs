@@ -115,6 +115,9 @@ pub(crate) struct Bad {
     /// Fertiger Boden und fertige Decke im Raum über `z`.
     pub boden: f64,
     pub decke: f64,
+    /// Nummern im Innenausbau.
+    pub boden_id: Option<u32>,
+    pub decke_id: Option<u32>,
     pub bodenbelag: Option<String>,
     pub deckenbekleidung: Option<String>,
     pub seiten: Vec<Wandseite>,
@@ -272,9 +275,9 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, key: &str) -> Result<Bad, String> {
         }
     }
     let hoehe = geometrie::raumhoehe(&lagen, h, ort.raum.mitte);
-    let name = |art: Ausbauart| {
-        let hier = |id: &u32| book.ausbau.get(*id).filter(|a| a.art() == art);
-        lagen.iter().find_map(|(id, _)| hier(id)).map(|a| format!("{} · {}", a.typ.name, a.typ.aufbau()))
+    let teil = |art: Ausbauart| {
+        let hier = |id: &u32| book.ausbau.get(*id).filter(|a| a.art() == art).map(|a| (*id, a.typ.name.clone()));
+        lagen.iter().find_map(|(id, _)| hier(id)).unzip()
     };
 
     let gefunden: Vec<_> =
@@ -349,7 +352,7 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, key: &str) -> Result<Bad, String> {
     if !frei.is_empty() {
         offen.push(format!("Anschluss ohne Wand in der Nähe, nur im Grundriss gezeichnet: {}.", frei.join(", ")));
     }
-    let (bodenbelag, deckenbekleidung) = (name(Ausbauart::Boden), name(Ausbauart::Decke));
+    let ((boden_id, bodenbelag), (decke_id, deckenbekleidung)) = (teil(Ausbauart::Boden), teil(Ausbauart::Decke));
     if bodenbelag.is_none() {
         offen.push("Bodenbelag und Bodenaufbau des Raums sind nicht eingegeben.".into());
     }
@@ -364,6 +367,8 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, key: &str) -> Result<Bad, String> {
         zone: h.zone,
         boden: hoehe.okff - h.ffb,
         decke: hoehe.ukfd - h.ffb,
+        boden_id,
+        decke_id,
         bodenbelag,
         deckenbekleidung,
         seiten,

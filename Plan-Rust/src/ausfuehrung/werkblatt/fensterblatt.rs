@@ -5,14 +5,16 @@ use super::blatt::{ausschnitt, boden, feld, umbrechen, Blatt, ZEILE};
 use super::schnitt::{dazu, Schnitt, Stelle};
 use super::typen::{self, Art, Einbauort, Typ, OFFEN};
 use crate::ausfuehrung::hoehe::{self, Angabe, Stand};
+use crate::ausfuehrung::kennung::Verzeichnis;
 use crate::ausfuehrung::mass::{self, mm, Kette, KETTENABSTAND};
 use crate::ausfuehrung::schraffur::Baustoff;
 use crate::ausfuehrung::stift::{Stift, Strichart, ANGABE, RAUMNAME};
 use crate::detail::Book;
 use crate::gebaeude::Plate;
-use crate::kern::{Doc, Kind};
+use crate::kern::{Doc, Kind, Pt};
 use crate::oeffnung::{anschlag, Fluegelart, Kastenlage, Richtung, Seite};
 use crate::planbuch::abwicklung;
+use crate::planbuch::blattangaben::Oeffnungsangabe;
 use crate::planbuch::blattarten::{Vorlage, Zeichnung};
 use crate::planblatt::width;
 use eframe::egui::{pos2, vec2, Pos2, Vec2};
@@ -27,10 +29,10 @@ const VOR: f64 = 0.40;
 const RAND: f64 = 0.10;
 
 pub(crate) fn fenster(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
-    zeichnung(v, Art::Fenster).map(|(b, legende)| b.abschluss(legende))
+    zeichnung(v, Art::Fenster).map(Blatt::abschluss)
 }
 pub(crate) fn tuer(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
-    zeichnung(v, Art::Tuer).map(|(b, legende)| b.abschluss(legende))
+    zeichnung(v, Art::Tuer).map(Blatt::abschluss)
 }
 
 /// Abbildung einer Öffnung auf das Papier. `x` ist die Mitte der Öffnung.
@@ -183,7 +185,7 @@ impl<'a> Muster<'a> {
     }
 }
 
-pub(super) fn zeichnung(v: &Vorlage<'_>, art: Art) -> Result<(Blatt, Pos2), String> {
+pub(super) fn zeichnung(v: &Vorlage<'_>, art: Art) -> Result<Blatt, String> {
     let typ = typen::lesen(v.doc, v.book, art, v.objekt)?;
     let raeume = abwicklung::raeume(v.doc, v.book);
     let mut b = Blatt::neu(v);
@@ -235,6 +237,14 @@ pub(super) fn zeichnung(v: &Vorlage<'_>, art: Art) -> Result<(Blatt, Pos2), Stri
         x = if i == 0 { rand.max(grundrand) } else { rand.max(grundrand).max(x + 66.) } + 10.;
     }
 
+    // Die Schichten stehen in der Aufbautenliste, hier nur ihre Kürzel.
+    let verzeichnis = Verzeichnis::lesen(v.doc, v.book);
+    for x in &typ.varianten {
+        let kurz = x.aufbau.split(" · ").next().unwrap_or_default();
+        if let Some(a) = verzeichnis.finden(kurz) {
+            b.aufbau(a);
+        }
+    }
     let y = unten + 12.;
     let gleich = angaben(&b, &typ, erstes);
     let r = b.felder(pos2(links, y), "Angaben zum Typ", &gleich, 118.);
@@ -242,8 +252,7 @@ pub(super) fn zeichnung(v: &Vorlage<'_>, art: Art) -> Result<(Blatt, Pos2), Stri
     let kopfzeile: Vec<&str> = kopfzeile.iter().map(String::as_str).collect();
     let unterschiede = if kopfzeile.len() > 4 { format!(" · Unterschiede: {}", kopfzeile[4..].join(", ")) } else { String::new() };
     let titel = format!("Einbauorte, {} Stück{unterschiede}", typ.stueck());
-    let t = b.tabelle(pos2(r.right() + 8., y), &titel, &kopfzeile, &zeilen, 46.);
-    let tabellenrand = t.right().max(r.right() + 8. + width(&titel, RAUMNAME, true));
+    b.tabelle(pos2(r.right() + 8., y), &titel, &kopfzeile, &zeilen, 46.);
 
     offene(&mut b, &typ, erstes);
     let weg = typen::abgespalten(v.doc, v.book, art, v.objekt);
@@ -257,7 +266,7 @@ pub(super) fn zeichnung(v: &Vorlage<'_>, art: Art) -> Result<(Blatt, Pos2), Stri
         let rest: Vec<String> = typ.varianten[SCHNITTE..].iter().flat_map(|x| x.nummern.clone()).collect();
         b.fehlt(format!("Kein eigener Schnitt für {}. Der Typ steht in mehr als {SCHNITTE} Wandaufbauten.", typen::nummern(&rest, 6)));
     }
-    Ok((b, pos2(tabellenrand + 10., y)))
+    Ok(b)
 }
 
 /// Ansicht von außen mit Maßketten. Liefert den linken Rand.
@@ -313,16 +322,34 @@ fn ansichtsbild(b: &mut Blatt, m: &Muster<'_>, bild: Bild, typ: &Typ) -> f32 {
             }
         }
     }
+    // Die Prüfung vor der Ausgabe sucht alle vier Rohbaukanten.
+    let id = m.s.o.id;
+    for (was, x) in [("linke", -halb), ("rechte", halb)] {
+        b.zu_messen(format!("{}, {was} Rohbaukante", typ.orte[0].nummer), Pt::new(1., 0.), x, id, bild.auf(x, z0));
+    }
+    for (was, z) in [("untere", z0), ("obere", z1)] {
+        b.zu_messen(format!("{}, {was} Rohbaukante", typ.orte[0].nummer), Pt::new(0., 1.), z, id, bild.auf(0., z));
+    }
+    for o in &typ.orte {
+        b.angaben.oeffnungen.push(Oeffnungsangabe {
+            id: o.id,
+            ort: bild.auf(0., (z0 + z1) * 0.5),
+            breite: Some(typ.rohbau[0]),
+            hoehe: Some(typ.rohbau[1]),
+            bruestung: Some(o.bruestung),
+        });
+    }
     // Waagrechte Ketten unter der Öffnung.
     let y = bild.auf(0., z0).y + 9.;
     let reihe = |b: &mut Blatt, i: usize, stationen: &[f64], name: &str, key: &str, hoehe: Option<f64>| {
         let null = pos2(bild.x, y + KETTENABSTAND * i as f32);
         let hilfe = vec2(0., bild.auf(0., z0).y - null.y + 1.);
         let mut kette = Kette::neu(null, vec2(1., 0.), stationen, format!("ansicht:{key}")).hilfslinien(vec![hilfe]);
+        let kanten = [(-halb, id), (halb, id)];
         if let (Some(h), [von, bis]) = (hoehe, stationen) {
             kette = kette.hoehe(*von, *bis, h);
         }
-        b.kette(&kette);
+        b.kette_mit(&kette, &kanten);
         b.text(pos2(bild.auf(halb, 0.).x + 3., null.y), name, ANGABE, false);
     };
     reihe(b, 0, &m.waagrecht(), "Teilung", "breite:teilung", None);
@@ -337,7 +364,7 @@ fn ansichtsbild(b: &mut Blatt, m: &Muster<'_>, bild: Bild, typ: &Typ) -> f32 {
         let null = pos2(kante - 9. - KETTENABSTAND * i as f32, bild.y);
         let kette = Kette::neu(null, vec2(0., -1.), stationen, format!("ansicht:{key}"))
             .hilfslinien(vec![vec2(kante - null.x - 1., 0.)]);
-        b.kette(&kette);
+        b.kette_mit(&kette, &[(z0, id), (z1, id)]);
         let oben = stationen.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let versatz = width(name, ANGABE, false) * 0.5;
         b.text(pos2(null.x - versatz, bild.auf(0., oben).y - 4.), name, ANGABE, false);
@@ -451,6 +478,7 @@ fn querschnitt(b: &mut Blatt, m: &Muster<'_>, bild: Bild, hinten: f64, nr: usize
     let mut rand = x;
     for (z, a, stand, von_oben) in hoehen {
         let p = bild.quer(-hinten, z) + vec2(3.5, 0.);
+        b.hoehenzeichen(stand);
         b.linie(bild.quer(-m.s.halb(), z), p + vec2(2., 0.), Strichart::Voll, Stift::Fein);
         hoehe::dreieck(&mut b.d, &b.stil, p, stand, von_oben);
         let wort = b.kuerzel(a);
@@ -608,6 +636,7 @@ fn angaben(b: &Blatt, typ: &Typ, m: &Muster<'_>) -> Vec<(String, String)> {
             zeile(name, w);
         }
     }
+    zeile("Maße", "ohne Zusatz gelten sie roh, Höhen ab OKFF des Geschosses".into());
     if typ.art == Art::Fenster {
         zeile("Verschattung", typ.verschattung.clone().unwrap_or_else(|| "keine eingetragen".into()));
     }
@@ -640,6 +669,14 @@ fn offene(b: &mut Blatt, typ: &Typ, m: &Muster<'_>) {
     if typ.art == Art::Fenster && m.s.a.is_some() {
         b.fehlt("Fensterbänke und Abdichtung stehen in den Details, nicht auf diesem Blatt.");
     }
-    b.zeichen("Ansicht: gestrichelte Öffnungslinie geht vom Betrachter weg auf");
-    b.zeichen("Maße ohne Zusatz sind Rohbaumaße, Höhen ab OKFF des Geschosses");
+    // Feste Felder und Schiebeflügel haben keine Öffnungslinie.
+    if m.s.a.is_some_and(|a| a.fluegel.iter().any(|f| f.art.dreht() || matches!(f.art, Fluegelart::Kipp))) {
+        let (art, text) = if m.richtung == Richtung::Aussen {
+            (Strichart::Voll, "Öffnungslinie, Flügel geht zum Betrachter auf")
+        } else {
+            (Strichart::Verdeckt, "Öffnungslinie, Flügel geht vom Betrachter weg auf")
+        };
+        b.linienart(art, Stift::Mass, "oeffnungslinie", text);
+    }
+    b.linienart(Strichart::Verdeckt, Stift::Mass, "verdeckt", "Verdeckte Kante, etwa die Rohbauöffnung hinter Putz und Rahmen");
 }

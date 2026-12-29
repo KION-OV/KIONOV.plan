@@ -1,13 +1,16 @@
 //! PLN-16 · Bausteine der Werkblätter: geschnittene Flächen, Überschriften,
-//! Textfelder und Tabellen. [`Blatt::abschluss`] setzt die Legende und fertigt
-//! die Zeichnung für das Planbuch.
+//! Textfelder und Tabellen. Legende, Aufbauten und geschriebene Maße gehen als
+//! Blattangaben (PLN-18) an das Planbuch, siehe [`Blatt::abschluss`].
 use crate::ausbau::geometrie::{schneiden, Flaeche};
 use crate::ausfuehrung::hoehe::{self, Angabe, Stand};
-use crate::ausfuehrung::mass::{klartext, mm, Geschrieben, Kette};
+use crate::ausfuehrung::kennung;
+use crate::ausfuehrung::mass::{klartext, lesen, mm, Geschrieben, Kette};
 use crate::ausfuehrung::schraffur::{self, Baustoff};
 use crate::ausfuehrung::stift::{self, Stift, Strichart, ANGABE, RAUMNAME, TINTE};
 use crate::ausfuehrung::Stil;
 use crate::gebaeude::Plate;
+use crate::kern::Pt;
+use crate::planbuch::blattangaben::{Aufbau, Blattangaben, Gruppe, Kette as Pruefkette, Legende, Mass, Messstelle, Schicht, Station, MUSTERFELD};
 use crate::planbuch::blattarten::{Vorlage, Zeichnung};
 use crate::planblatt::{width, Drawing};
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
@@ -24,8 +27,8 @@ pub(super) struct Blatt {
     pub ketten: Vec<Geschrieben>,
     stoffe: BTreeSet<Baustoff>,
     kuerzel: BTreeSet<Angabe>,
-    /// Weitere Zeilen der Legende.
-    zeichen: Vec<String>,
+    /// Was das Planbuch für Legende, Aufbauten und Prüfung braucht.
+    pub angaben: Blattangaben,
 }
 impl Blatt {
     pub fn neu(v: &Vorlage<'_>) -> Self {
@@ -36,7 +39,7 @@ impl Blatt {
             ketten: Vec::new(),
             stoffe: BTreeSet::new(),
             kuerzel: BTreeSet::new(),
-            zeichen: Vec::new(),
+            angaben: Blattangaben::default(),
         }
     }
     pub fn stift(&self, s: Stift) -> f32 {
@@ -60,11 +63,44 @@ impl Blatt {
         }
     }
     /// Zeile der Legende, jede nur einmal.
-    pub fn zeichen(&mut self, satz: impl Into<String>) {
-        let satz = satz.into();
-        if !self.zeichen.contains(&satz) {
-            self.zeichen.push(satz);
+    fn erklaeren(&mut self, l: Legende) {
+        if !self.angaben.legende.iter().any(|x| x.schluessel == l.schluessel) {
+            self.angaben.legende.push(l);
         }
+    }
+    /// Erklärt eine Linienart, die auf dem Blatt vorkommt.
+    pub fn linienart(&mut self, art: Strichart, s: Stift, key: &str, text: &str) {
+        let mut d = Drawing::default();
+        let y = MUSTERFELD[1] * 0.5;
+        stift::strecke(&mut d, pos2(0., y), pos2(MUSTERFELD[0], y), art, self.stift(s), TINTE);
+        self.erklaeren(Legende::muster(Gruppe::Linie, key, text, d));
+    }
+    /// Erklärt ein Zeichen. `bild` zeichnet es um die übergebene Mitte.
+    pub fn symbol(&mut self, key: &str, text: &str, bild: impl FnOnce(&mut Drawing, &Stil, Pos2)) {
+        let mut d = Drawing::default();
+        bild(&mut d, &self.stil, pos2(MUSTERFELD[0] * 0.5, MUSTERFELD[1] * 0.5));
+        self.erklaeren(Legende::muster(Gruppe::Zeichen, key, text, d));
+    }
+    /// Kürzel, das keine Höhenangabe ist.
+    pub fn abkuerzung(&mut self, kurz: &str, text: &str) {
+        self.erklaeren(Legende::kuerzel(kurz, text));
+    }
+    /// Dreieck an Höhenangaben, leer für fertig und voll für roh.
+    pub fn hoehenzeichen(&mut self, stand: Stand) {
+        let (key, text) = match stand {
+            Stand::Fertig => ("hoehe-fertig", "Höhe fertig"),
+            Stand::Roh => ("hoehe-roh", "Höhe roh"),
+        };
+        self.symbol(key, text, |d, stil, m| hoehe::dreieck(d, stil, m + vec2(0., 1.3), stand, true));
+    }
+    /// Aufbau, dessen Kürzel auf dem Blatt steht.
+    pub fn aufbau(&mut self, a: &kennung::Aufbau) {
+        if self.angaben.aufbauten.iter().any(|x| x.kuerzel == a.kuerzel) {
+            return;
+        }
+        let schichten = a.schichten.iter().map(|s| Schicht { name: s.name.clone(), dicke: (s.mm > 0.).then_some(s.mm / 1000.) });
+        let schichten = schichten.collect();
+        self.angaben.aufbauten.push(Aufbau { kuerzel: a.kuerzel.clone(), name: a.titel.clone(), schichten });
     }
 
     pub fn linie(&mut self, a: Pos2, b: Pos2, art: Strichart, s: Stift) {
@@ -93,11 +129,38 @@ impl Blatt {
         }
     }
     pub fn kette(&mut self, k: &Kette) {
-        self.ketten.extend(k.zeichnen(&mut self.d, &self.stil));
+        self.kette_mit(k, &[]);
+    }
+    /// Maßkette mit den Bauteilen, deren Kante an einer Station liegt.
+    pub fn kette_mit(&mut self, k: &Kette, teile: &[(f64, u32)]) {
+        let Some(g) = k.zeichnen(&mut self.d, &self.stil) else { return };
+        let st = k.stationen();
+        let r = (k.ort(&self.stil, st[st.len() - 1]) - k.ort(&self.stil, st[0])).normalized();
+        // Auf dem Papier zeigt y nach unten, Höhen zählen nach oben.
+        let richtung = if r.y < -0.999 { Pt::new(0., 1.) } else { Pt::new(f64::from(r.x), f64::from(r.y)) };
+        let hier = |bei: f64| teile.iter().filter(|t| (t.0 - bei).abs() < 0.001).map(|t| t.1).collect();
+        let masse = g.zahlen.iter().zip(st.windows(2)).map(|(z, w)| {
+            let wert = lesen(z, self.stil.schreibweise)? as f64 / 1000.;
+            Some(Mass { wert, ort: k.ort(&self.stil, (w[0] + w[1]) * 0.5) })
+        });
+        let kette = Pruefkette {
+            name: klarname(&g.schluessel),
+            richtung,
+            masse: masse.collect(),
+            stationen: st.iter().map(|&bei| Station { bei, teile: hier(bei) }).collect(),
+            gesamt: None,
+        };
+        self.angaben.ketten.push(kette);
+        self.ketten.push(g);
+    }
+    /// Kante oder Achse, die in einer Kette stehen muss.
+    pub fn zu_messen(&mut self, was: impl Into<String>, richtung: Pt, bei: f64, teil: u32, ort: Pos2) {
+        self.angaben.zu_messen.push(Messstelle { was: was.into(), richtung, bei, teil, ort, ziel: None });
     }
     #[allow(clippy::too_many_arguments)]
     pub fn kote(&mut self, spitze: Pos2, z: f64, stand: Stand, a: Option<Angabe>, von_oben: bool, rechts: bool, key: &str) {
         self.kuerzel.extend(a);
+        self.hoehenzeichen(stand);
         hoehe::kote(&mut self.d, &self.stil, spitze, z, stand, a, von_oben, rechts, key);
     }
     /// Kürzel im Sprachraum des Projekts. Es kommt damit in die Legende.
@@ -190,29 +253,75 @@ impl Blatt {
         Rect::from_min_max(ort - vec2(0., 2.), pos2(ort.x + ganz, y))
     }
 
-    /// Letzter Schritt jedes Werkblatts. Nur hier entsteht die Legende. Führt
-    /// das Blatt sie in einer eigenen Spalte, entfällt sie an dieser Stelle.
-    pub fn abschluss(mut self, legende: Pos2) -> Zeichnung {
-        if !(self.stoffe.is_empty() && self.kuerzel.is_empty() && self.zeichen.is_empty()) {
-            self.text(legende, "Legende", RAUMNAME, true);
-            let mut ort = legende + vec2(0., 4.);
-            if !self.stoffe.is_empty() {
-                let r = schraffur::legende(&mut self.d, &self.stil, &self.stoffe, ort);
-                ort.y = r.bottom() + 1.8;
-            }
-            let zeilen: Vec<String> = self
-                .kuerzel
-                .iter()
-                .map(|a| format!("{}  {}", a.kuerzel(self.stil.sprachraum), a.erklaerung(self.stil.sprachraum)))
-                .chain(self.zeichen.iter().cloned())
-                .collect();
-            for t in zeilen {
-                ort.y += ZEILE;
-                self.text(ort - vec2(0., ZEILE * 0.5), t, ANGABE, false);
-            }
-        }
-        Zeichnung { bild: self.d, offen: self.offen, ..Default::default() }
+    /// Letzter Schritt jedes Werkblatts. Legende und Aufbauten setzt das
+    /// Planbuch in die rechte Spalte.
+    pub fn abschluss(mut self) -> Zeichnung {
+        let mut legende: Vec<Legende> = self.stoffe.iter().map(|s| stoffmuster(&self.stil, *s)).collect();
+        legende.append(&mut self.angaben.legende);
+        let raum = self.stil.sprachraum;
+        legende.extend(self.kuerzel.iter().map(|a| Legende::kuerzel(a.kuerzel(raum), a.erklaerung(raum))));
+        legende.sort_by_key(|l| l.gruppe);
+        self.angaben.legende = legende;
+        gesamtmasse(&mut self.angaben.ketten);
+        Zeichnung { bild: self.d, offen: self.offen, angaben: self.angaben, ..Default::default() }
     }
+}
+
+/// Feld der Legende für einen Baustoff.
+fn stoffmuster(stil: &Stil, stoff: Baustoff) -> Legende {
+    let [b, h] = MUSTERFELD;
+    let ring = vec![pos2(0., 0.), pos2(b, 0.), pos2(b, h), pos2(0., h)];
+    let mut d = Drawing::default();
+    schraffur::fuellen(&mut d, stil, std::slice::from_ref(&ring), Some(stoff), vec2(1., 0.));
+    let kante = if stoff.tragend() { Stift::Tragend } else { Stift::Schnitt };
+    stift::umriss(&mut d, &ring, Strichart::Voll, kante.mm(stil.massstab), TINTE);
+    Legende::muster(Gruppe::Schraffur, format!("{stoff:?}").to_lowercase(), stoff.titel(), d)
+}
+/// Trägt bei jeder Teilkette das Gesamtmaß ein, das als eigene Kette über
+/// derselben Strecke steht.
+fn gesamtmasse(ketten: &mut [Pruefkette]) {
+    let bild = |k: &Pruefkette| k.name.rsplit_once(',').map_or(k.name.clone(), |n| n.0.to_owned());
+    let enden = |k: &Pruefkette| Some([k.stationen.first()?.bei, k.stationen.last()?.bei]);
+    let ganze: Vec<_> = ketten
+        .iter()
+        .filter(|k| k.masse.len() == 1)
+        .filter_map(|k| Some((bild(k), k.richtung, enden(k)?, k.masse[0].clone()?)))
+        .collect();
+    for k in ketten.iter_mut().filter(|k| k.masse.len() > 1) {
+        let (name, Some(e)) = (bild(k), enden(k)) else { continue };
+        let passt = |g: &&(String, Pt, [f64; 2], Mass)| {
+            g.0 == name && g.1.dist(k.richtung) < 1e-6 && (g.2[0] - e[0]).abs() < 0.0005 && (g.2[1] - e[1]).abs() < 0.0005
+        };
+        k.gesamt = ganze.iter().find(passt).map(|g| g.3.clone());
+    }
+}
+/// Name einer Kette in Meldungen, aus ihrem Schlüssel: `wand:a:achsen` wird zu
+/// „Wand a, Achsen“.
+fn klarname(schluessel: &str) -> String {
+    let wort = |t: &str| {
+        let t = match t {
+            "hoehe" | "hoehen" => "Höhen",
+            "laenge" => "Länge",
+            "grund" => "Grundriss",
+            "bad" => "Grundriss Wand",
+            "bruestung" => "Brüstung",
+            "anschluesse" => "Anschlüsse",
+            "gelaender" => "Geländer",
+            "laeufe" => "Läufe",
+            "laufhoehen" => "Laufhöhen",
+            "geschosshoehe" => "Geschosshöhe",
+            "0" => "1",
+            "1" => "2",
+            "2" => "3",
+            "3" => "4",
+            _ => t,
+        };
+        let mut c = t.chars();
+        c.next().map_or_else(String::new, |a| if t.len() > 2 { a.to_uppercase().chain(c).collect() } else { t.to_owned() })
+    };
+    let mut teile: Vec<String> = schluessel.split(':').map(wort).collect();
+    let letzter = teile.pop().unwrap_or_default();
+    if teile.is_empty() { letzter } else { format!("{}, {letzter}", teile.join(" ")) }
 }
 
 /// Bricht einen Text an Leerzeichen um. Ein einzelnes langes Wort bleibt ganz.

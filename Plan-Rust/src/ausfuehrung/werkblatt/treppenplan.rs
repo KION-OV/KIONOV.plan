@@ -11,6 +11,7 @@ use crate::ausfuehrung::rohbau::{dot, Rohbau};
 use crate::ausfuehrung::schraffur::Baustoff;
 use crate::ausfuehrung::stift::{self, Stift, Strichart, ANGABE, TINTE};
 use crate::kern::Pt;
+use crate::planbuch::blattangaben::Bereich;
 use crate::planbuch::blattarten::{self, Vorlage, Zeichnung};
 use crate::planblatt::width;
 use crate::treppe::{form::Abschnitt, form::Bauart, form::Seiten, Stair};
@@ -22,7 +23,7 @@ const UM: f64 = 0.60;
 const WAND: f64 = 1.50;
 
 pub(crate) fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
-    zeichnung(v).map(|(b, legende)| b.abschluss(legende))
+    zeichnung(v).map(Blatt::abschluss)
 }
 
 /// Zentimeter mit bis zu zwei Nachkommastellen. Steigungen gehen selten auf.
@@ -31,7 +32,7 @@ fn cm(meter: f64, zahlen: usize) -> String {
     format!("{} cm", t.trim_end_matches('0').trim_end_matches([',', '.']))
 }
 
-pub(super) fn zeichnung(v: &Vorlage<'_>) -> Result<(Blatt, Pos2), String> {
+pub(super) fn zeichnung(v: &Vorlage<'_>) -> Result<Blatt, String> {
     let (h, s) = treppendaten::treppe(v.book, v.objekt)?;
     let t = treppendaten::lesen(v.book, v.objekt)?;
     let mut b = Blatt::neu(v);
@@ -41,7 +42,7 @@ pub(super) fn zeichnung(v: &Vorlage<'_>) -> Result<(Blatt, Pos2), String> {
     let rand2 = schnitt(&mut b, v, s, &t, tief + 30.);
     let x = rand1.max(rand2) + 14.;
     let r = b.felder(pos2(x, -b.mm(UM)), &t.name, &angaben(&b, s, &t), 120.);
-    let mut y = r.bottom() + 8.;
+    let y = r.bottom() + 8.;
     if t.gewendelt {
         // Ohne Maße an beiden Wangen lassen sich Keilstufen nicht anreißen.
         let zeilen: Vec<Vec<String>> = s
@@ -55,10 +56,17 @@ pub(super) fn zeichnung(v: &Vorlage<'_>) -> Result<(Blatt, Pos2), String> {
             })
             .collect();
         let kopf = ["Auftritt", "links", "Lauflinie", "rechts"];
-        y = b.tabelle(pos2(x, y), "Auftritte an den Wangen, aufwärts gesehen", &kopf, &zeilen, 30.).bottom() + 8.;
+        b.tabelle(pos2(x, y), "Auftritte an den Wangen, aufwärts gesehen", &kopf, &zeilen, 30.);
     }
     offene(&mut b, s, &t);
-    Ok((b, pos2(x, y)))
+    let (lo, hi) = t.loch;
+    // Die Übersicht zeigt die Treppe mit ihrer Deckenöffnung.
+    let ecken = || s.abschnitte().into_iter().flat_map(|a| a.ecken);
+    let rand = |f: fn(f64, f64) -> f64, p: Pt| ecken().fold(p, |m, e| Pt::new(f(m.x, e.x), f(m.y, e.y)));
+    let (a, c) = (rand(f64::min, lo), rand(f64::max, hi));
+    let ring = vec![a, Pt::new(c.x, a.y), c, Pt::new(a.x, c.y)];
+    b.angaben.bereich = Some(Bereich::Flaeche { ebene: s.lower, ring });
+    Ok(b)
 }
 
 /// Abstand von `p` in Richtung `u` bis zur nächsten Wandkante.
@@ -120,7 +128,7 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
     let (l0, l1) = t.loch;
     let loch = [l0, Pt::new(l1.x, l0.y), l1, Pt::new(l0.x, l1.y)].map(ort);
     b.ring(&loch, Strichart::Darueber, Stift::Ansicht);
-    b.zeichen("Strichpunktiert: Rand der Deckenöffnung über dem Lauf");
+    b.linienart(Strichart::Darueber, Stift::Ansicht, "darueber", "Rand der Deckenöffnung über dem Lauf");
 
     // Lauflinie mit Kreis am Antritt und Pfeil am Austritt.
     let linie: Vec<Pos2> = s.linie().punkte.iter().map(|p| ort(*p)).collect();
@@ -143,7 +151,15 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
             b.fest(neben(a.hinten, vor * l.recip()), (i + 2).to_string());
         }
     }
-    b.zeichen("Zahlen im Grundriss: Nummer der Steigung, aufwärts gezählt");
+    let mass = b.stift(Stift::Mass);
+    b.symbol("steigung", "Nummer der Steigung, aufwärts gezählt", |d, _, m| stift::schrift(d, m, "1", ANGABE, false, 0.));
+    b.symbol("lauflinie", "Lauflinie, Kreis am Antritt, Pfeil am Austritt", |d, _, m| {
+        d.circle(m - vec2(4., 0.), 1., TINTE, mass);
+        d.line(m - vec2(3., 0.), m + vec2(5., 0.), mass, TINTE);
+        for q in [-1., 1.] {
+            d.line(m + vec2(5., 0.), m + vec2(2., q), mass, TINTE);
+        }
+    });
 
     // Maßketten im Achskreuz des ersten Laufs.
     let punkte = s.linie().punkte;
