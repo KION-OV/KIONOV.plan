@@ -106,6 +106,27 @@ fn boden_wand_und_decke_im_raum() {
     assert!(abh.volumen.is_none());
 }
 
+/// PLN-16: Zwei Bekleidungen an verschiedenen Wänden stoßen in der Raumecke
+/// aneinander. An derselben Wand bleibt nur eine möglich.
+#[test]
+fn bekleidungen_stossen_in_der_raumecke() {
+    let (d, mut b) = haus();
+    let raum = geometrie::raum(&d, LINKS).unwrap();
+    let mut andere: Vec<u32> = raum.kanten.iter().filter_map(|k| k.wand).filter(|w| *w != 9).collect();
+    andere.sort_unstable();
+    andere.dedup();
+    let neu = |b: &Book, typ: &str, waende: Vec<u32>| {
+        Auftrag::Anlegen { ebene: 0, typ: typ.into(), ort: Ort::Raum { punkt: LINKS }, waende }.anwenden(&d, b)
+    };
+    b.ausbau = neu(&b, "WB-02", vec![9]).unwrap().0;
+    b.ausbau = neu(&b, "WB-04", andere).unwrap().0;
+    let ids: Vec<u32> = b.ausbau.liste.keys().copied().collect();
+    let (schale, fliesen) = (lage(&d, &b, ids[0]), lage(&d, &b, ids[1]));
+    assert!(inhalt(&schale.umriss) > 0.01 && inhalt(&fliesen.umriss) > 0.01);
+    assert!(inhalt(&geometrie::schneiden(&schale.umriss, &fliesen.umriss)) < 1e-6);
+    assert!(neu(&b, "WB-04", vec![9]).unwrap_err().contains("überlagern"));
+}
+
 /// Vorsatzschale nur an einer Wand, Türen schneiden das Band aus.
 #[test]
 fn wandbekleidung_an_einzelner_wand() {

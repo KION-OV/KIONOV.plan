@@ -302,6 +302,7 @@ impl Plan {
             let stage=e.stage.unwrap_or(Stock);
             ui.horizontal_wrapped(|ui|{
              if button(ui,126.,"Umbauakte",true).clicked(){e.studio=Some(Box::new(studio::Studio::new(self)))}
+             if button(ui,110.,"Lastabtrag",false).clicked(){self.tragwerksumbau.open=true;close=true;} // STR-09
              for (i,t) in ["Grundriss","Schnitt A–A","Schnitt B–B"].iter().enumerate(){ui.selectable_value(&mut e.cut,i,*t);}
              ui.separator();
              ui.label(stage.legend());

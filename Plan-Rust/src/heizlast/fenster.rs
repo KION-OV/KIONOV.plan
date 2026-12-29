@@ -3,7 +3,7 @@
 //! Entwurf. Erst „Übernehmen“ schreibt ihn als einen zurücknehmbaren Schritt.
 use super::auftrag::{anwenden, Auftrag};
 use super::bilanz::{Bilanz, Raumzeile};
-use super::eingabe::{projekt_editor, quelle_editor, raum_editor, Felder};
+use super::eingabe::{deckungsfarbe, kreis_editor, projekt_editor, quelle_editor, raum_editor, Felder};
 use super::protokoll::rechenstand;
 use super::*;
 use crate::analyse::raumhuelle::Raumhuelle;
@@ -79,7 +79,9 @@ impl Fenster {
             entwurf: self.entwurf.clone(),
         });
         self.felder.neu_laden();
-        match self.rechne(Raumhuelle::lesen(doc, book), &book.lueftung, &book.heizung) {
+        // HEI-03: Verlegte Kreise zählen als Heizflächen ihres Raums.
+        let kreise = crate::fussbodenheizung::Einsatz::neu(doc, book);
+        match self.rechne(Raumhuelle::lesen(doc, book), &book.lueftung, &book.heizung, &kreise) {
             Ok(b) => self.bild = Some(Arc::new(b)),
             Err(e) => {
                 self.bild = None;
@@ -87,16 +89,16 @@ impl Fenster {
             }
         }
     }
-    fn rechne(&mut self, modell: Raumhuelle, luft: &Lueftung, alt: &Heizung) -> R<Bild> {
+    fn rechne(&mut self, modell: Raumhuelle, luft: &Lueftung, alt: &Heizung, kreise: &crate::fussbodenheizung::Einsatz) -> R<Bild> {
         self.fehler = None;
-        let bisher = Bilanz::neu(&modell, luft, alt, &mut self.stand)?;
+        let bisher = Bilanz::neu(&modell, luft, &kreise.einsetzen(alt, &modell), &mut self.stand)?;
         if !self.entwurf.is_empty() {
             match anwenden(&self.entwurf, &modell, alt) {
                 Ok((heizung, texte)) => {
                     // Die Vorschau rechnet auf einer Kopie. Der übernommene
                     // Rechenstand bleibt unberührt.
                     let mut stand = self.stand.clone();
-                    let bilanz = Bilanz::neu(&modell, luft, &heizung, &mut stand)?;
+                    let bilanz = Bilanz::neu(&modell, luft, &kreise.einsetzen(&heizung, &modell), &mut stand)?;
                     return Ok(Bild {
                         modell,
                         heizung,
@@ -268,6 +270,7 @@ fn inhalt(ui: &mut Ui, f: &mut Fenster, ix: usize, ebene: &str, taten: &mut Vec<
     f.felder.laden(f.raum.as_deref(), &b.heizung);
     quelle_editor(ui, &mut f.felder);
     projekt_editor(ui, &mut f.felder, &b, taten);
+    kreis_editor(ui, &mut f.felder, &b, taten);
     match f.raum.clone() {
         Some(key) if b.bilanz.raum(&key).is_some() => {
             ui.add_space(6.);
@@ -368,10 +371,18 @@ fn tabelle(
         .show(ui, |ui| {
             Grid::new(id)
                 .striped(true)
-                .num_columns(6)
+                .num_columns(7)
                 .spacing([14., 5.])
                 .show(ui, |ui| {
-                    for t in ["Raum", "°C", "Hülle W", "Luft W", "Summe W", "Status"] {
+                    for t in [
+                        "Raum",
+                        "°C",
+                        "Hülle W",
+                        "Luft W",
+                        "Summe W",
+                        "Heizfläche W",
+                        "Status",
+                    ] {
                         ui.label(txt(t).strong());
                     }
                     ui.end_row();
@@ -387,8 +398,10 @@ fn tabelle(
                         zelle(ui, z.huelle, alt.map(|a| a.huelle));
                         zelle(ui, z.luft, alt.map(|a| a.luft));
                         zelle(ui, z.summe, alt.map(|a| a.summe));
+                        let leistung = |z: &Raumzeile| z.deckung.as_ref().and_then(|d| d.leistung);
+                        zelle(ui, leistung(z), alt.map(leistung));
                         let farbe = match z.summe {
-                            Some(_) => GUT,
+                            Some(_) => z.deckung.as_ref().map_or(GUT, deckungsfarbe),
                             None if z.erfasst && !z.unbeheizt => WARNUNG,
                             None => SUB,
                         };

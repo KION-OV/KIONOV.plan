@@ -34,6 +34,7 @@ mod vorbau; // BIM-38
 mod wandform; // BIM-46
 mod hausgruppe; // BIM-40
 mod garten; // LAND-09
+mod fremd; // IFC-10
 pub(crate) mod lageplan; // LAND-12
 type Id = usize;
 
@@ -207,6 +208,12 @@ struct File {
     /// BIM-37: einmal je Ausgabe gerechnet.
     keller: Option<std::rc::Rc<crate::keller::Stand>>,
     schornstein: Option<std::rc::Rc<crate::schornstein::Stand>>,
+    /// IFC-10: Kennungen und externe Angaben übernommener Bauteile.
+    fach: fremd::Fach,
+    /// Schon geschriebene Sätze der Quelldateien.
+    zeilen: HashMap<String, Id>,
+    /// Offene Bauteile, die das Zielschema nicht aufnehmen kann.
+    fehlt: Vec<String>,
 }
 fn measure(kind: &str, v: f64) -> String {
     format!("IFC{kind}MEASURE({})", real(v))
@@ -230,16 +237,15 @@ impl File {
         self.next
     }
     fn root(&mut self, kind: &str, key: &str, name: &str, tail: &str) -> Id {
-        let guid = global_id(&self.uid, kind, &self.identity.key(key));
+        let (guid, name, tail) = self.fremder_kopf(kind, key, name, tail).unwrap_or_else(|| {
+            let guid = global_id(&self.uid, kind, &self.identity.key(key));
+            let name = if name.is_empty() { "$".into() } else { label(name) };
+            (guid, format!("{name},$"), tail.to_owned())
+        });
         if !self.guids.insert(guid.clone()) {
             self.duplicate = true;
         }
-        let name = if name.is_empty() {
-            "$".into()
-        } else {
-            label(name)
-        };
-        let id = self.entity(format!("IFC{kind}('{guid}',$,{name},$,{tail})"));
+        let id = self.entity(format!("IFC{kind}('{guid}',$,{name},{tail})"));
         if raumtypen::merken(kind, key) {
             self.elemente.insert(key.into(), id);
         }
@@ -545,8 +551,15 @@ impl File {
             cached.1
         } else {
             let mut rows = vec![];
+            // IFC-10: Eine übernommene Wand behält die Schichtnamen der Datei.
+            let codes: Vec<&str> = s.layers().iter().filter(|l| l.2 != 0.).map(|l| l.0).collect();
+            let fremd = if class.is_none() { self.fremde_schichten(key, &codes) } else { None };
             for (index,(code, name, t)) in s.layers().into_iter().enumerate() {
                 if t == 0. { continue; }
+                if let Some(l) = fremd.as_ref().and_then(|f| f.1.get(rows.len())?.as_ref()) {
+                    rows.push(self.fremde_schicht(l, t as f64 / 1000.));
+                    continue;
+                }
                 let (code, name) = if s.partition() && code == "EXTERIOR_RENDER" {
                     ("INTERIOR_PLASTER", "Innenputz")
                 } else { (code, name) };
@@ -578,7 +591,10 @@ impl File {
                 )));
             }
             let title = class.map_or_else(
-                || format!("W-{:02} · {}", wall.id, s.core_name()),
+                || match &fremd {
+                    Some((name, _)) if !name.is_empty() => name.clone(),
+                    _ => format!("W-{:02} · {}", wall.id, s.core_name()),
+                },
                 |(_, n, _)| n.to_owned(),
             );
             let set = self.entity(format!(
@@ -644,6 +660,7 @@ impl File {
         &mut self,
         level: Location,
         m: &Meta,
+        doc: &Doc,
         wall: &Item,
         openings: &[&Item],
         book: &Book,
@@ -746,8 +763,10 @@ impl File {
                 ("InteriorFinish", length(s.inside as f64 / 1000.)),
                 ("ExteriorFinish", length(s.outside as f64 / 1000.)),
             ]);
+            fields.extend(wandform::schichtmengen(doc, book, wall, openings)); // BIM-48
         }
         self.properties(id, &key, &tag, &fields);
+        self.fremde_angaben(&key, id); // IFC-10
         id
     }
     #[allow(clippy::too_many_arguments)]
@@ -799,6 +818,7 @@ impl File {
             &format!("O-{id}"),
             &[("Host", identifier(&w.id.to_string()))],
         );
+        self.fremde_angaben(&key, cut); // IFC-10
         let window = o.kind == Kind::Window;
         let mut props = book
             .walls
@@ -992,6 +1012,7 @@ impl File {
         }
         glaswand::tuerangaben(book, w, o, &mut data); // BIM-39
         self.properties(elem, &key, &id.to_string(), &data);
+        self.fremde_angaben(&key, elem); // IFC-10
         elem
     }
 
@@ -1281,7 +1302,12 @@ impl File {
             loecher.retain(|&(a, b)| platte::loch_ok(&r.punkte, a, b).is_ok());
             let net = r.flaeche;
             let prof = self.profile(&r.punkte, &loecher);
-            let rep = self.prism(prof, clear, SPACE);
+            // BIM-48: Neben einer geneigten Wand ist der Raum kein Prisma.
+            let schraeg = r.schraege_umrisse(clear).filter(|_| loecher.is_empty());
+            let rep = match schraeg {
+                Some(u) => self.triangulated(&wandform::raumkoerper(&u), SPACE),
+                None => self.prism(prof, clear, SPACE),
+            };
             let at = self.place(level.place, 0., 0., 0., None);
             let id = self.root(
                 "SPACE",
@@ -1294,8 +1320,8 @@ impl File {
             let mut props = vec![
                 ("NetFloorArea", area(net)),
                 ("Height", length(clear)),
-                ("Volume", volume(net * clear)),
             ];
+            props.extend(r.inhalt(net, 0., clear).map(|v| ("Volume", volume(v)))); // BIM-48
             if stamp.custom {
                 props.push(("RoomNumber", identifier(&info.number)));
                 for (field, value) in [
@@ -1576,7 +1602,7 @@ impl File {
                     // BIM-39: Glastrennwände mit Pfosten, Riegeln und Glasfeldern.
                     let id = match self.glastrennwand(level, m, d, item, cuts, book, &mut contained) {
                         Some(id) => id,
-                        None => self.wall(level, m, item, cuts, book, &mut contained),
+                        None => self.wall(level, m, d, item, cuts, book, &mut contained),
                     };
                     walls.insert(item.id, id);
                 }
@@ -1826,6 +1852,7 @@ impl File {
         for v in network.iter().filter(|v| v.ix == i) {
             contained.push(self.net_product(level, v));
         }
+        self.offene_bauteile(level, z, i, &mut contained); // IFC-10
         self.rooms(d, m, book, i, level, clear, &walls);
         if !contained.is_empty() {
             self.root(
@@ -1930,7 +1957,7 @@ fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
         for stair in &h.stairs {
             let ix = stair.lower + 1;
             let (lo, hi) = stair.hole();
-            for room in raeume::erkennen(h.doc(doc, ix)) {
+            for room in raeume::im_modell(h.doc(doc, ix), book) {
                 if room.innen
                     && crate::mengen::room_cut(&room.punkte, (lo, hi)) > 1.0e-7_f64
                     && platte::loch_ok(&room.punkte, lo, hi).is_err()
@@ -1943,6 +1970,7 @@ fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
         kern::validate(doc)?;
         if book.volumes.is_empty()
             && book.solids.is_empty()
+            && book.fachbauteile.is_empty() // IFC-10
             && !doc
                 .items
                 .iter()
@@ -1956,6 +1984,7 @@ fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
 /// Geschosse und Bauteile eines Hauses.
 fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Location) -> Result<(), String> {
     file.fremd = crate::hausgruppe::fremde_waende(doc, book); // BIM-40
+    file.fach = fremd::Fach::aus(doc, book); // IFC-10
     // BIM-37: je Haus einmal gerechnet.
     let keller = (!book.keller.is_empty()).then(|| crate::keller::auswerten(doc, book)).transpose()?;
     let schornstein = (!book.schornsteine.is_empty()).then(|| crate::schornstein::auswerten(doc, book)).transpose()?;
@@ -1995,6 +2024,7 @@ fn inhalt(file: &mut File, doc: &Doc, book: &Book, meta: &Meta, building: Locati
     file.achsraster(book, building); // BIM-33
     file.wall_types();
     file.net_systems();
+    file.fremde_gruppen(); // IFC-10
     file.raumtypen(book);
     file.nutzungseinheiten(doc, book); // BIM-34
     file.garten(book); // LAND-09
@@ -2005,6 +2035,9 @@ fn ausgeben(file: File, meta: &Meta) -> Result<String, String> {
     let schema = file.schema;
     if file.duplicate {
         return Err("Eine IFC-Kennung wäre doppelt. Modellbezüge prüfen.".into());
+    }
+    if let Some(titel) = file.fehlt.first() {
+        return Err(format!("Der Originalkörper von {titel} passt nicht zu {}.", schema.titel())); // IFC-10
     }
     let mut out = format!(
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('KIONOV CAD NG {}'),'2;1');\n",

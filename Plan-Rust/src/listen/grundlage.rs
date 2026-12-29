@@ -49,7 +49,7 @@ pub(super) struct Stand<'a> {
 }
 
 /// Grundriss eines Geschosses im Entwurf.
-pub(super) fn plan<'a>(doc: &'a Doc, book: &'a Book, ix: usize) -> &'a Doc {
+pub(crate) fn plan<'a>(doc: &'a Doc, book: &'a Book, ix: usize) -> &'a Doc {
     match &book.house {
         Some(h) if !h.levels.is_empty() => h.doc(doc, ix),
         _ => doc,
@@ -66,11 +66,13 @@ pub(super) fn seiten(o: &Item, wand: &Item) -> [Pt; 2] {
     [mitte + quer, mitte - quer]
 }
 
-fn anschluesse(d: &Doc, form: &Formen, kennung: &dyn Fn(u32) -> String) -> Vec<Anschluss> {
+fn anschluesse(d: &Doc, book: Option<&Book>, form: &Formen, kennung: &dyn Fn(u32) -> String) -> Vec<Anschluss> {
     let mut out: Vec<Anschluss> = Vec::new();
     for o in d.items.iter().filter(|i| i.kind.is_opening()) {
         let Some(wand) = d.items.iter().find(|w| w.id == o.host && w.kind == Kind::Wall) else { continue };
-        let n = seiten(o, wand).into_iter().filter(|p| formen::enthaelt(form, *p)).count();
+        // BIM-48: Auf einem Bogen liegt die Öffnung neben der Zeichenachse.
+        let bogen = book.and_then(|b| crate::raeume::vor_oeffnung(b, wand, o));
+        let n = bogen.unwrap_or_else(|| seiten(o, wand)).into_iter().filter(|p| formen::enthaelt(form, *p)).count();
         if n > 0 {
             out.push(Anschluss { kennung: kennung(o.id), item: o.clone(), seiten: n });
         }
@@ -87,11 +89,11 @@ impl<'a> Stand<'a> {
             let d = plan(doc, book, ix);
             let kennung = |id: u32| book.identity.key(&format!("item/{id}"));
             // Die Stempel brauchen alle Räume, auch die ohne Innenkante.
-            let alle = crate::raeume::erkennen(d);
+            let alle = crate::raeume::im_modell(d, book); // BIM-48
             let stempel = stamps(book, ix, &alle);
             for (raum, s) in alle.into_iter().zip(stempel) {
                 let form = formen::aus(&raum.punkte);
-                let oeffnungen = anschluesse(d, &form, &kennung);
+                let oeffnungen = anschluesse(d, Some(book), &form, &kennung);
                 raeume.push(Raumbild { ix: Some(ix), schluessel: s.key, info: Some(s.info), raum, form, oeffnungen });
             }
         }
@@ -104,7 +106,7 @@ impl<'a> Stand<'a> {
             };
             for (i, raum) in crate::raeume::erkennen(&g.doc).into_iter().enumerate() {
                 let form = formen::aus(&raum.punkte);
-                let oeffnungen = anschluesse(&g.doc, &form, &kennung);
+                let oeffnungen = anschluesse(&g.doc, None, &form, &kennung);
                 let schluessel = format!("{}/raum-{:02}", g.kennung, i + 1);
                 alte.push(Raumbild { ix: g.ix, schluessel, info: None, raum, form, oeffnungen });
             }

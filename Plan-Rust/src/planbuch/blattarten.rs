@@ -15,6 +15,8 @@
 //!   das Planbuch schiebt die Zeichnung an ihren Platz.
 //! - Fehlt eine Angabe, steht sie in `offen` und nie als null in der Zeichnung.
 //! - Fehlt der Gegenstand ganz, einen Satz als `Err` liefern.
+//! - Texte über `namen` benennen und nicht selbst anordnen. Der Vergleich für
+//!   die Wolken (PLN-11) übergeht Marken mit Kennung und liest ihren Text.
 use super::Source;
 use crate::{ausgabe::Meta, detail::Book, kern::Doc, planblatt::Drawing};
 use eframe::egui::Pos2;
@@ -24,9 +26,36 @@ pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &super::lageplan::BLATTART,
     &super::schnittlinie::BLATTART,
     &super::abwicklung::BLATTART,
-    &crate::grundstueck::lageplan::blatt::AUSSENANLAGEN, // LAND-12
-    &crate::grundstueck::lageplan::blatt::ABSTECKPLAN,   // LAND-12
+    &crate::grundstueck::lageplan::blatt::AUSSENANLAGEN,   // LAND-12
+    &crate::grundstueck::lageplan::blatt::ABSTECKPLAN,     // LAND-12
     &crate::grundstueck::lageplan::blatt::GELAENDESCHNITT, // LAND-12
+    // Ausführungspläne in der Reihenfolge des Plansatzes.
+    &crate::ausfuehrung::grundriss::BLATTART,           // PLN-13
+    &crate::ausfuehrung::schnitt::BLATTART,             // PLN-14
+    &crate::ausfuehrung::ansicht::BLATTART,             // PLN-14
+    &crate::ausfuehrung::rohbauplan::FUNDAMENTPLAN,     // PLN-15
+    &crate::ausfuehrung::rohbauplan::SCHALPLAN,         // PLN-15
+    &crate::ausfuehrung::rohbauplan::AUSSPARUNGSPLAN,   // PLN-15
+    &crate::ausfuehrung::tragwerk::bewehrung::BLATTART, // PLN-06
+    &crate::ausfuehrung::tragwerk::biegeliste::BLATTART, // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::HOLZ,       // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::STAHL,      // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::LISTE,      // PLN-06
+    &crate::ausfuehrung::bodenplan::BLATTART,           // PLN-17
+    &crate::ausfuehrung::deckenplan::BLATTART,          // PLN-17
+    &crate::ausfuehrung::dachaufsicht::BLATTART,        // PLN-17
+    &crate::ausfuehrung::aufbauten::BLATTART,           // PLN-17
+    &crate::ausfuehrung::werkblatt::FENSTER,            // PLN-16
+    &crate::ausfuehrung::werkblatt::TUEREN,             // PLN-16
+    &crate::ausfuehrung::werkblatt::TREPPEN,            // PLN-16
+    &crate::ausfuehrung::werkblatt::BAEDER,             // PLN-16
+    &crate::ausfuehrung::installation::ELEKTRO,         // PLN-19
+    &crate::ausfuehrung::installation::SANITAER,        // PLN-19
+    &crate::ausfuehrung::installation::HEIZUNG,         // PLN-19
+    &crate::ausfuehrung::installation::LUEFTUNG,        // PLN-19
+    &super::planliste::BLATTART,                        // PLN-18
+    #[cfg(test)]
+    &super::ausfuehrungstest::PROBE, // PLN-18
 ];
 
 /// Eine Zeichnungsart eines Fachmoduls.
@@ -43,6 +72,9 @@ pub(crate) struct Blattart {
     /// Was sich aus diesem Modell zeichnen lässt.
     pub angebot: fn(&Doc, &Book) -> Vec<Angebot>,
     pub zeichnen: fn(&Vorlage<'_>) -> Result<Zeichnung, String>,
+    /// PLN-18: Ausführungsplan. Er bekommt den Blattaufbau mit Legende und die
+    /// Prüfung vor der Ausgabe.
+    pub ausfuehrung: bool,
 }
 
 /// Ein Gegenstand, den eine Blattart zeichnen kann.
@@ -92,6 +124,8 @@ pub(crate) struct Zeichnung {
     pub verweise: Vec<Verweis>,
     /// Fehlende Angaben, je ein kurzer Satz. Sie stehen unter der Zeichnung.
     pub offen: Vec<String>,
+    /// PLN-18: Legende, Aufbauten und geschriebene Maße eines Ausführungsplans.
+    pub angaben: super::blattangaben::Blattangaben,
 }
 
 /// Verweis auf eine andere Zeichnung. Das Ziel steht fest, die Blattnummer

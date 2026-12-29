@@ -324,7 +324,7 @@ fn huellen(doc: &Doc, raeume: &[Raum]) -> Vec<Vec<Pt>> {
 
 impl<'a> Ebene<'a> {
     fn neu(doc: &Doc, book: &'a Book, ix: usize) -> Self {
-        let raeume = crate::raeume::erkennen(doc);
+        let raeume = crate::raeume::im_modell(doc, book);
         let haus = book.house.as_ref();
         let achsen = huellen(doc, &raeume);
         let bereich = |arten: &[Art]| {
@@ -333,8 +333,13 @@ impl<'a> Ebene<'a> {
         };
         let ruecksprung = bereich(&[Art::Ruecksprung]);
         // Lässt sich eine Hülle nicht versetzen, fehlt der ganze Wert.
-        let aussen: Option<Vec<Formen>> =
-            achsen.iter().map(|a| an_waenden(doc, a.clone()).ok().map(|k| formen::aus(&k))).collect();
+        let flucht = |a: &Vec<Pt>| {
+            // BIM-48: An einer Wandform folgt die Hülle der wirklichen Außenseite.
+            crate::raeume::aussenflucht(doc, book, a).unwrap_or_else(|| an_waenden(doc, a.clone()).ok())
+        };
+        let aussen: Option<Vec<Formen>> = achsen.iter().map(|a| flucht(a).map(|k| formen::aus(&k))).collect();
+        let achsen: Vec<Vec<Pt>> =
+            achsen.into_iter().map(|a| crate::baukoerper::wandform::rand::gebogen(doc, book, a)).collect();
         let huelle =
             aussen.map(|a| vereinigung(a)).filter(|h| !h.is_empty()).map(|h| formen::ohne(&h, &ruecksprung));
         let laeufe = haus.map_or_else(Vec::new, |h| {
@@ -700,7 +705,7 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book) -> Ergebnis {
                 e.name
             ));
         }
-        let unerkannt = formen::flaeche(&e.achsen) - e.raeume.iter().map(|r| crate::platte::flaeche(&r.achsen)).sum::<f64>();
+        let unerkannt = formen::flaeche(&e.achsen) - e.raeume.iter().map(|r| crate::platte::flaeche(r.achszug())).sum::<f64>();
         if g.bgf.is_some() && unerkannt > UNERKANNT {
             out.hinweise.push(format!(
                 "{}: {} m² liegen in der Hülle, aber in keinem erkannten Raum. Sie stehen in der Konstruktionsfläche. Oft umschließt ein Raum einen freien Kern, eine Verbindungswand hilft.",

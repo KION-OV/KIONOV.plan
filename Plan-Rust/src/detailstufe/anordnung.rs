@@ -5,7 +5,7 @@
 //! auf den nächsten freien Platz aus und zeigen mit einer Linie auf ihren Ort.
 //! Alle Längen in Zeicheneinheiten, `E` davon sind 1 mm auf dem Papier.
 use super::{
-    stift::{grenzen, Marke, DICK, E, FEIN, INK, NONE, P, SUB, TEAL, TEXT},
+    stift::{grenzen, kennungen, seitennamen, spaltentext, Marke, DICK, E, FEIN, INK, NONE, P, SUB, TEAL, TEXT},
     Inhalt, Mass,
 };
 use crate::{
@@ -152,56 +152,59 @@ pub(super) fn seiten(b: &mut Bild, laibung: bool, s: Sprache) {
     let ([x0, _, x1, _], [_, y0, _, y1]) = (grenzen(b), umriss(b));
     let (aussen, innen) = (s.begriff("AUSSEN"), s.begriff("INNEN"));
     let (mitte, oben) = ((x0 + x1) * 0.5, y0 - 2.5 * E);
-    if laibung {
-        b.text(mitte, oben, aussen, TEXT, TEAL, true, 0);
-        b.text(mitte, y1 + 2.5 * E, innen, TEXT, TEAL, true, 0);
+    let orte = if laibung {
+        [([mitte, oben], 0), ([mitte, y1 + 2.5 * E], 0)]
     } else if x1 - x0 > 30. * E {
-        b.text(x0, oben, aussen, TEXT, TEAL, true, -1);
-        b.text(x1, oben, innen, TEXT, TEAL, true, 1);
+        [([x0, oben], -1), ([x1, oben], 1)]
     } else {
-        b.text(mitte - 1.5 * E, oben, aussen, TEXT, TEAL, true, 1);
-        b.text(mitte + 1.5 * E, oben, innen, TEXT, TEAL, true, -1);
-    }
+        [([mitte - 1.5 * E, oben], 1), ([mitte + 1.5 * E, oben], -1)]
+    };
+    seitennamen(b, orte, [&aussen, &innen]);
 }
 
 /// Textspalten links und rechts in der Reihenfolge der Zielpunkte. Jeder
 /// Eintrag bekommt die Höhe, die seine Zeilen brauchen. `nummern` sind die
 /// Felder der Kreise, an deren Rand die Bezugslinie endet.
-pub(super) fn beschriften(b: &mut Bild, marken: Vec<Marke>, nummern: &[Feld]) {
+pub(super) fn beschriften(b: &mut Bild, mut marken: Vec<Marke>, nummern: &[Feld]) {
+    kennungen(&mut marken);
     let ([_, y0, _, y1], [x0, _, x1, _]) = (grenzen(b), umriss(b));
     let mut belegt = schriftfelder(b);
     belegt.extend_from_slice(nummern);
     let (links, rechts): (Vec<_>, Vec<_>) = marken.into_iter().partition(|m| m.links);
     for (ist_links, mut spalte) in [(true, links), (false, rechts)] {
         spalte.sort_by(|a, c| a.ziel[1].total_cmp(&c.ziel[1]));
-        let eintraege: Vec<(P, Vec<(String, bool)>)> = spalte
+        let eintraege: Vec<(P, String, Vec<(String, bool)>)> = spalte
             .iter()
             .map(|m| {
                 let name = umbrechen(&m.name, SPALTE, true).into_iter().map(|z| (z, true));
                 let zusatz = umbrechen(&m.zusatz, SPALTE, false).into_iter().map(|z| (z, false));
-                (m.ziel, name.chain(zusatz).collect())
+                (m.ziel, m.schluessel.clone(), name.chain(zusatz).collect())
             })
             .collect();
         let hoch = |zeilen: &[(String, bool)]| zeilen.len() as f32 * ZEILE + EINTRAG;
-        let summe: f32 = eintraege.iter().map(|(_, z)| hoch(z)).sum();
+        let summe: f32 = eintraege.iter().map(|(.., z)| hoch(z)).sum();
         let anzahl = eintraege.len() as f32;
         let luft = ((y1 - y0 - summe) / anzahl.max(1.)).max(0.);
         let mut oben = (y0 + y1 - summe - luft * anzahl) * 0.5;
         // Spalte 34 mm breit mit 3 mm Abstand zur Zeichnung.
         let (text, anfang) = if ist_links { (x0 - 38. * E, x0 - 3. * E) } else { (x1 + 4. * E, x1 + 3. * E) };
-        for (ziel, zeilen) in eintraege {
+        for (ziel, schluessel, zeilen) in eintraege {
             let platz = hoch(&zeilen) + luft;
             let mitte = oben + platz * 0.5;
+            let faden = b.marks.len();
             bezugslinie(b, [anfang, mitte], ziel, SUB, &belegt);
+            let faden = faden..b.marks.len();
             // Bei einer Nummer ist der Kreis das Ziel.
             if !nummern.iter().any(|n| schneiden(n, &um(ziel, 0.1 * E))) {
                 b.circle(ziel, 0.4 * E, TEAL, NONE, 0.);
             }
+            let von = b.marks.len();
             let mut y = mitte - (zeilen.len() as f32 - 1.) * 0.5 * ZEILE;
             for (zeile, fett) in zeilen {
                 b.text(text, y, zeile, TEXT, if fett { INK } else { SUB }, fett, -1);
                 y += ZEILE;
             }
+            spaltentext(b, von, &schluessel, ziel, faden);
             oben += platz;
         }
     }
@@ -220,6 +223,7 @@ pub(super) fn tafel(b: &mut Bild, zeilen: &[Mass], hinweise: &[(String, u32)], s
     let gesamt = breite * spalten as f32 + abstand * (spalten - 1) as f32;
     let links = (x0 + x1 - gesamt) * 0.5;
     let oben = (y1 + 9. * E).max(unten + 4.5 * E);
+    let von = b.marks.len();
     for (i, m) in zeilen.iter().enumerate() {
         let x = links + (i / je) as f32 * (breite + abstand);
         let y = oben + (i % je) as f32 * hoch;
@@ -237,6 +241,7 @@ pub(super) fn tafel(b: &mut Bild, zeilen: &[Mass], hinweise: &[(String, u32)], s
             b.text(links, y, zeile, TEXT, *farbe, false, -1);
         }
     }
+    b.gruppe_fest(von, [links, oben]);
 }
 
 /// Kreis mit Nummer. Weicht er aus, führt eine Linie vom Ort zu ihm.

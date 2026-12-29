@@ -366,11 +366,12 @@ impl Plan {
             || self.sources.open
             || self.inspections.open
             || self.bestandsluecken.open // KI-09
+            || self.papierplan.open // ENT-04
         {
             "aufmass"
         } else if self.site.open || self.grading.open || self.survey_frame.open || self.aussenleitungen.open {
             "standort"
-        } else if self.phases.open {
+        } else if self.phases.open || self.tragwerksumbau.open {
             "umbau"
         } else if self.costs.open || self.richtpreise.open {
             "mengen"
@@ -388,6 +389,8 @@ impl Plan {
             "ausbau" // SAN-06
         } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open || self.solar.open {
             "ausbau"
+        } else if self.fussbodenheizung.open {
+            "ausbau" // HEI-03
         } else if self.dachsicherheit.open {
             "ausbau" // BIM-26
         } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.keller.open || self.schornstein.open || self.wandformen.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open || self.balkone.open {
@@ -564,15 +567,14 @@ impl Plan {
                 ui.close_menu();
                 self.export_cuts()
             }
-            for (ext, label) in [
-                ("json", "JSON · Austauschkopie"),
-                ("dxf", "DXF · CAD-Ebenen"),
-                ("svg", "SVG · Vektorplan"),
-            ] {
-                if ui.button(label).clicked() {
-                    ui.close_menu();
-                    self.save_as(ext);
-                }
+            // IFC-13: DXF und SVG stehen mit den übrigen Formaten im Fenster.
+            if ui.button("Ausgeben …").on_hover_text("PDF, DXF, SVG, Excel, CSV, glTF und OBJ").clicked() {
+                ui.close_menu();
+                self.gehe_zu(ui.ctx(), Action::Ausgeben)
+            }
+            if ui.button("JSON · Austauschkopie").clicked() {
+                ui.close_menu();
+                self.save_as("json");
             }
             ui.separator();
             if ui.button("Tastaturhilfe     F1").clicked() {

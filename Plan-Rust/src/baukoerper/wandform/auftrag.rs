@@ -98,6 +98,14 @@ impl Auftrag {
         if b.glaswaende.zu(wand).is_some() && !profil.schlicht() {
             return Err(format!("Wand #{wand} ist eine Glastrennwand und bleibt gerade."));
         }
+        // BIM-48: Dieselbe Form noch einmal zieht eine alte, gerade Plattenkante nach.
+        let gleich = b.volumes.forms.0.get(&wand).is_some_and(|q| Profile { key: q.key.clone(), ..profil.clone() } == *q);
+        if gleich {
+            let mut book = b.clone();
+            if rand::nachziehen(d, b, &mut book, wand) {
+                return Ok((book, format!("Wand {wand} · Plattenkante folgt dem Bogen")));
+            }
+        }
         let w = wechsel(d, b, wand, Some(profil), 0)?;
         w.stellplaetze(bestaetigt)?;
         let m3 = |m: &Measure| zahl(m.volume, 3);
@@ -277,6 +285,11 @@ impl Fach for Bereich {
     fn bericht(d: &Doc, b: &Book) -> Bericht<Auftrag> {
         let alle = waende(d, b);
         let mut out = Bericht { befunde: stoesse(d, b, &alle), ..Bericht::default() };
+        for w in alle.iter().filter(|w| rand::veraltet(d, b, w.item.id)) {
+            let hilfe = "Wandform öffnen und unverändert übernehmen. Dann folgt die Kante dem Bogen.".to_owned();
+            let text = "Die Plattenkante läuft noch gerade".to_owned();
+            out.befunde.push(Befund::neu(Stufe::Hinweis, w.item.id.to_string(), text, hilfe).bei(w.item.a));
+        }
         let eigene = alle.iter().filter(|w| w.eigen);
         out.kopf.push(match eigene.clone().count() {
             0 => "Alle Wände gerade".into(),
@@ -355,7 +368,8 @@ fn planbild(w: &Wandstand) -> Vec<Form> {
     out
 }
 
-/// Eine geneigte Wand wird an ihren Nachbarn nicht verschnitten.
+/// Seit BIM-48 liegen im Winkel anschließende Wände an der Neigung an. Offen bleibt
+/// der Stoß fluchtender Wände und von Wänden, deren Achsen sich nicht treffen.
 fn stoesse(d: &Doc, b: &Book, alle: &[Wandstand]) -> Vec<Befund> {
     let mut out = Vec::new();
     for w in alle.iter().filter(|w| w.form.profile.lean != 0.) {
@@ -365,12 +379,16 @@ fn stoesse(d: &Doc, b: &Book, alle: &[Wandstand]) -> Vec<Befund> {
                 n.kind == Kind::Wall && n.id != w.item.id && crate::kern::Pt::dist(p, naechster(n, p)) < 0.5 * n.thick + 0.02
             };
             let neigung = |n: &Item| b.volumes.forms.0.get(&n.id).map_or(0., |f| f.lean);
-            let Some(n) = doc.items.iter().filter(nah).find(|n| neigung(n) != w.form.profile.lean || winkel(n, &w.item)) else {
+            let Some(n) = doc.items.iter().filter(nah).find(|n| {
+                let trifft = crate::kern::Pt::dist(p, naechster(n, p)) < 1e-6;
+                if winkel(n, &w.item) { !trifft } else { neigung(n) != w.form.profile.lean }
+            }) else {
                 continue;
             };
             let versatz = zahl(100. * (w.form.profile.lean * w.form.heights[0]).abs(), 1);
             let text = format!("Stoß mit Wand {} {stelle} wird nicht verschnitten", n.id);
-            let hilfe = format!("Die Wand steht oben {versatz} cm neben ihrem Fuß. Die Mengen zählen jede Wand für sich.");
+            let grund = if winkel(n, &w.item) { "Die Wandachsen treffen sich nicht." } else { "Beide Wände laufen in einer Flucht." };
+            let hilfe = format!("{grund} Die Wand steht oben {versatz} cm neben ihrem Fuß. Die Mengen zählen jede Wand für sich.");
             out.push(Befund::neu(Stufe::Hinweis, w.item.id.to_string(), text, hilfe).bei(p));
         }
     }

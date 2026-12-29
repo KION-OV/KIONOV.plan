@@ -1,7 +1,7 @@
 //! Bereich „Baukosten“ mit der Übersicht über das ganze Gebäude (KOS-02) und
 //! den Einzelpreisen für Wandmaterial, Öffnungen und Rückbau (MEN-01).
 //! Projektregel zum Übermessen kleiner Öffnungen, kein normativer Rechenansatz.
-use crate::{app::*, ausgabe, detail::Book, detail_ui::button, kern::Doc, mitrechnung::kosten::{Ansaetze, Uebersicht}};
+use crate::{app::*, ausgabe, detail::Book, detail_ui::button, kern::Doc, kostenfortschreibung, leistungsverzeichnis::Angaben, mitrechnung::kosten::{Ansaetze, Uebersicht}};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -13,6 +13,12 @@ pub struct Costs {
     /// KOS-02 · Zuordnung zu Preispositionen je Bauteiltyp und Aufschläge.
     #[serde(skip_serializing_if = "Ansaetze::is_empty")]
     pub(crate) gebaeude: Ansaetze,
+    /// PLN-09 · Eigene Texte, Gewerke und Stände des Leistungsverzeichnisses.
+    #[serde(skip_serializing_if = "Angaben::is_empty")]
+    pub(crate) leistungen: Angaben,
+    /// PLN-10 · Budget und eingetragene Wechselkurse.
+    #[serde(skip_serializing_if = "kostenfortschreibung::Angaben::is_empty")]
+    pub(crate) fortschreibung: kostenfortschreibung::Angaben,
 }
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -107,7 +113,7 @@ impl Costs {
         &self.rates
     }
     pub fn is_empty(&self) -> bool {
-        self.rates.is_empty() && self.gebaeude.is_empty()
+        self.rates.is_empty() && self.gebaeude.is_empty() && self.leistungen.is_empty() && self.fortschreibung.is_empty()
     }
     pub fn validate(&self) -> Result<(), String> {
         if self.rates.len() > 50000 {
@@ -119,7 +125,9 @@ impl Costs {
             }
             v.check()?;
         }
-        self.gebaeude.pruefe()
+        self.gebaeude.pruefe()?;
+        self.leistungen.pruefe()?;
+        self.fortschreibung.pruefe()
     }
 }
 #[derive(Clone, Debug)]

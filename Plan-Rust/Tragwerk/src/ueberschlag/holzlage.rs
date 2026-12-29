@@ -3,9 +3,11 @@
 //! PLAN gibt die Achsen vor. Hier entstehen daraus Auflager, Lasten und
 //! Spannweiten. Bemessen wird mit [`crate::holzbau::ueberschlag`].
 use super::{
+    dachwind::{Huelle, Windwert},
     nutzlast_bei,
     raster::Aufgabe,
     stab::{abtragen, kreuzung, lot, Glied, Stab, Ziel},
+    standort::Windansatz,
     NAH, P2,
 };
 use crate::holzbau::ueberschlag::{biegestab, Dauerlast, Holz, Werte, WICHTE};
@@ -98,6 +100,10 @@ pub struct Holzlage {
     /// Der First oder ein Grat gilt als Auflager, obwohl keines gezeichnet ist.
     pub angenommen: bool,
     pub offen: Option<String>,
+    /// LIVE-06 · Abheben durch Wind, nur bei geneigten Dächern.
+    pub wind: Option<Windwert>,
+    /// Warum der Wind hier trotz Angabe nicht gerechnet ist.
+    pub wind_offen: Option<String>,
 }
 impl Holzlage {
     pub fn auslastung(&self) -> Option<f64> {
@@ -113,7 +119,24 @@ impl Holzlage {
 const HOECHSTENS: f64 = 0.32;
 const GERADE: f64 = 1e-6;
 
-fn laenge(s: &[P2; 2]) -> f64 {
+/// LIVE-06 · Schnee und Wind auf ein Dach.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Dachklima<'a> {
+    /// Schnee auf flachem Dach in kN/m².
+    pub schnee: f64,
+    pub hoch: bool,
+    pub wind: Option<&'a Windansatz>,
+}
+/// Schnee wirkt unter 1000 m Meereshöhe kurz, darüber mittellang und zu einem
+/// Fünftel dauernd. DIN EN 1995-1-1/NA Tab. NA.1, DIN EN 1990/NA Tab. NA.A.1.1.
+pub(super) fn schneedauer(hoch: bool) -> Dauerlast {
+    Dauerlast {
+        kurz: !hoch,
+        psi2: if hoch { 0.2 } else { 0. },
+    }
+}
+
+pub(super) fn laenge(s: &[P2; 2]) -> f64 {
     (s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1])
 }
 fn punkt(s: &[P2; 2], x: f64) -> P2 {
@@ -390,6 +413,22 @@ pub(super) fn balkendecke(
     out
 }
 
+/// Kombinationsbeiwert ψ0 für Wind, DIN EN 1990/NA Tab. NA.A.1.1 und NTC 2018
+/// Tab. 2.5.I.
+const PSI0_WIND: f64 = 0.6;
+/// Der ungünstigere zweier Lastfälle. Die Höhe muss für beide reichen.
+fn schlimmer(a: Option<Stabwert>, b: Option<Stabwert>) -> Option<Stabwert> {
+    let (Some(a), Some(b)) = (&a, &b) else {
+        return a.or(b);
+    };
+    let reicht = a.reicht.zip(b.reicht).map(|(a, b)| a.max(b));
+    let groesser = if b.auslastung > a.auslastung { b } else { a };
+    Some(Stabwert {
+        reicht,
+        ..groesser.clone()
+    })
+}
+
 /// Mögliches Auflager eines Dachs: Wand, Kniestock oder Pfette.
 pub(super) struct Fest {
     pub linie: [P2; 2],
@@ -414,13 +453,13 @@ const HOEHENTOLERANZ: f64 = 0.5;
 const ANNAHME: usize = usize::MAX;
 
 /// Sparren mit Auflagern, Lasten und Spannweiten. Zurück kommen auch die Kräfte
-/// auf die Auflager mit ihrer Stelle im Grundriss. `schnee` gilt für ein
-/// flaches Dach.
+/// auf die Auflager mit ihrer Stelle im Grundriss. Wind geht in die Sparren
+/// ein, aber nicht in diese Kräfte.
 pub(super) fn dachstuhl(
     d: &Dachlage,
     ffb: f64,
     fest: &[Fest],
-    schnee: f64,
+    klima: Dachklima,
     rechnen: bool,
 ) -> (Holzlage, Vec<(usize, P2, P2)>) {
     let achsen: Vec<[P2; 2]> = d
@@ -458,7 +497,7 @@ pub(super) fn dachstuhl(
                 && (s.bis[2] - p[2]).abs() < 0.05
         })
     };
-    let mut glieder: Vec<Glied> = d
+    let leer: Vec<Glied> = d
         .sparren
         .iter()
         .enumerate()
@@ -503,9 +542,9 @@ pub(super) fn dachstuhl(
             Glied::neu(l, gefunden)
         })
         .collect();
-    let mut traegt = vec![false; glieder.len()];
+    let mut traegt = vec![false; leer.len()];
     let mut angenommen = false;
-    for g in &glieder {
+    for g in &leer {
         for z in &g.ziele {
             match z {
                 Ziel::Stab(k, _) => traegt[*k] = true,
@@ -513,17 +552,35 @@ pub(super) fn dachstuhl(
             }
         }
     }
-    for (i, (g, s)) in glieder.iter_mut().zip(&d.sparren).enumerate() {
-        if s.art != Sparrenart::Sparren {
-            continue;
+    // Ständige Last und Schnee je Sparren in kN je m Grundriss.
+    let grundlast: Vec<P2> = d
+        .sparren
+        .iter()
+        .zip(&cos)
+        .map(|(s, cos)| {
+            let mu = formbeiwert(cos.acos().to_degrees());
+            [
+                (s.einzug * d.gewicht + WICHTE * d.breite * d.hoehe) / cos,
+                s.einzug * klima.schnee * mu / formbeiwert(0.),
+            ]
+        })
+        .collect();
+    // Trägt einen Lastfall ab: Anteil des Schnees und dazu der Wind je Sparren.
+    let lastfall = |schnee: f64, wind: &dyn Fn(usize) -> Vec<(P2, f64)>| {
+        let mut glieder = leer.clone();
+        for (i, (g, s)) in glieder.iter_mut().zip(&d.sparren).enumerate() {
+            if s.art != Sparrenart::Sparren {
+                continue;
+            }
+            let l = g.stab.laenge;
+            g.stab.strecken.push(([0., l], [grundlast[i][0], schnee * grundlast[i][1]]));
+            let wind = wind(i).into_iter().map(|(x, w)| (x, [0., w]));
+            g.stab.strecken.extend(wind);
         }
-        let mu = formbeiwert(cos[i].acos().to_degrees());
-        let staendig = (s.einzug * d.gewicht + WICHTE * d.breite * d.hoehe) / cos[i];
-        let veraenderlich = s.einzug * schnee * mu / formbeiwert(0.);
-        let l = g.stab.laenge;
-        g.stab.strecken.push(([0., l], [staendig, veraenderlich]));
-    }
-    let kraefte = abtragen(&mut glieder);
+        let kraefte = abtragen(&mut glieder);
+        (glieder, kraefte)
+    };
+    let (glieder, kraefte) = lastfall(1., &|_| vec![]);
     let mut out = Holzlage {
         token: d.token.clone(),
         name: d.name.clone(),
@@ -538,8 +595,62 @@ pub(super) fn dachstuhl(
         zaehlt.then_some((g, cos[i]))
     };
     let name = |nr: usize| fest.get(nr).map(|f| f.token.clone());
-    let dauer = Dauerlast { kurz: true, psi2: 0. };
+    let dauer = schneedauer(klima.hoch);
     bewerten(&mut out, (&glieder, &kraefte), dauer, &gruppe, &name, rechnen);
+    // LIVE-06 · Wind zusammen mit Schnee, DIN EN 1990 Gl. 6.10.
+    let huelle = klima.wind.filter(|_| rechnen).map(|w| Huelle::neu(d, ffb, w));
+    match huelle {
+        Some(Ok(h)) => {
+            let ende = |i: usize| match leer[i].stab.lager[..] {
+                [a, .., b] => [a, b],
+                _ => [0., leer[i].stab.laenge],
+            };
+            let psi0 = if klima.hoch { 0.7 } else { 0.5 };
+            for [schnee, wind] in [[1., PSI0_WIND], [psi0, 1.]] {
+                let druck = |i: usize| -> Vec<(P2, f64)> {
+                    let w = h.druck(&achsen[i], cos[i], d.sparren[i].einzug, ende(i));
+                    w.into_iter().map(|(x, w)| (x, wind * w)).collect()
+                };
+                let (glieder, kraefte) = lastfall(schnee, &druck);
+                // Wind ist die kürzere Last und bestimmt die Festigkeit.
+                let dauer = Dauerlast { kurz: true, ..dauer };
+                let mut fall = Holzlage {
+                    masse: out.masse,
+                    ..Default::default()
+                };
+                bewerten(&mut fall, (&glieder, &kraefte), dauer, &gruppe, &name, true);
+                out.regel = schlimmer(out.regel.take(), fall.regel);
+                out.auswechslung = schlimmer(out.auswechslung.take(), fall.auswechslung);
+                out.offen = out.offen.take().or(fall.offen);
+            }
+            let mut wert = h.wert();
+            for lage in h.soglagen() {
+                let sog = |i: usize| {
+                    let feld = leer[i].stab.spannweite() / cos[i];
+                    let flaeche = d.sparren[i].einzug * feld / 2.;
+                    h.sog(lage, &achsen[i], [cos[i], d.sparren[i].einzug], ende(i), flaeche)
+                };
+                let (glieder, kraefte) = lastfall(0., &sog);
+                for (i, g) in glieder.iter().enumerate() {
+                    if kraefte[i].is_none() || d.sparren[i].art != Sparrenart::Sparren {
+                        continue;
+                    }
+                    // Quer zum Sparren, denn so zieht der Wind an der Verbindung.
+                    let Some(r) = g.stab.geneigt(cos[i]).reaktionen() else {
+                        continue;
+                    };
+                    for (z, kraft) in g.ziele.iter().zip(r) {
+                        if let Ziel::Fest(nr) = z {
+                            wert.auflager(kraft, h.am_giebel(&achsen[i]), name(*nr));
+                        }
+                    }
+                }
+            }
+            out.wind = Some(wert);
+        }
+        Some(Err(grund)) => out.wind_offen = Some(grund),
+        None => {}
+    }
     let mut ab = vec![];
     for (i, r) in kraefte.iter().enumerate() {
         let Some(r) = r else { continue };

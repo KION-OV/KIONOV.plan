@@ -1,6 +1,6 @@
 use super::*;
 // Gesamtsystem, A ≥ 10 m². Reihenfolge der Kennwerte siehe ZONEN.
-fn interpolation<const N: usize>(x: f64, zeilen: &[(f64, [f64; N])]) -> [f64; N] {
+pub(super) fn interpolation<const N: usize>(x: f64, zeilen: &[(f64, [f64; N])]) -> [f64; N] {
     for p in zeilen.windows(2) {
         if x <= p[1].0 {
             let t = ((x - p[0].0) / (p[1].0 - p[0].0)).clamp(0., 1.);

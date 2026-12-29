@@ -35,7 +35,14 @@ pub(super) fn staebe(u: &Umgebung) -> Vec<Posten> {
         stab("tragwerk/stuetze", s.ebene, s.kennung(), s.querschnitt.text(), &s.stoff, s.laenge(&h), s.volumen(&h))
     });
     let traeger = t.traeger.values().map(|s| {
-        stab("tragwerk/traeger", s.ebene, s.kennung(), s.querschnitt.text(), &s.stoff, s.laenge(), s.volumen())
+        // KOD-06: hergestellte Durchbrüche
+        let offen = crate::durchbruch::traegerabzug(u.book, s, &h);
+        let p = stab("tragwerk/traeger", s.ebene, s.kennung(), s.querschnitt.text(), &s.stoff, s.laenge(), s.volumen() - offen);
+        if offen > 0. {
+            let q = s.querschnitt.text();
+            return p.weil(format!("Querschnitt {q}, {} m lang, abzüglich {} m³ Durchbruch", zahl(s.laenge(), 3), zahl(offen, 4)));
+        }
+        p
     });
     stuetzen.chain(traeger).collect()
 }

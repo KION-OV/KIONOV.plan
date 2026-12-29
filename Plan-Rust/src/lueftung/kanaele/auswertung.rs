@@ -8,7 +8,7 @@ use super::*;
 use crate::lueftung::bilanz::{klartext, meldung, warnungen};
 use crate::rechnung::Rechenstand;
 
-const VERLAUF: &str = "Verlauf im Leitungsnetz prüfen";
+pub(super) const VERLAUF: &str = "Verlauf im Leitungsnetz prüfen";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ort {
@@ -134,6 +134,8 @@ pub(super) struct Auswertung {
     pub netz: Netzwerte,
     pub geraet: Geraetewerte,
     pub abgleich: Abgleichwerte,
+    /// LUE-08: Nur mit Schallangaben zu diesem Strang.
+    pub schall: Option<schall::Schallwerte>,
 }
 
 /// Anforderung, Betriebspunkt und Ventilator mit ihren Befunden.
@@ -437,6 +439,18 @@ impl Auswertung {
         let anlage = k.anlagen.get(strang);
         out.abgleich =
             out.abgleich_lesen(anlage.is_some_and(|a| a.toleranz.is_some()), stand, &namen);
+        out.schall = match a.schall {
+            Some(s) => Some(schall::lesen(lage, netz, s, stand, &namen)),
+            // Mit Angaben, aber ohne prüfbaren Verlauf bleibt der Schall offen.
+            None => k.schall.betrifft(netz).then(|| schall::Schallwerte {
+                befunde: vec![Befund {
+                    ort: Ort::Strang,
+                    offen: true,
+                    text: format!("{} · {VERLAUF}", netz.name),
+                }],
+                ..Default::default()
+            }),
+        };
         out.geraet = geraet_lesen(anlage, stand, namen);
         Ok(out)
     }
@@ -663,12 +677,16 @@ impl Auswertung {
                 sauber(z.offen.as_deref().unwrap_or("gerechnet"))
             );
         }
+        if let Some(s) = &self.schall {
+            out += &s.text();
+        }
         let alle: Vec<&Befund> = self
             .befunde
             .iter()
             .chain(&self.netz.befunde)
             .chain(&self.geraet.befunde)
             .chain(&self.abgleich.befunde)
+            .chain(self.schall.iter().flat_map(|s| &s.befunde))
             .collect();
         if !alle.is_empty() {
             out += "\nBefunde\n";

@@ -10,7 +10,7 @@ use crate::{
 /// Punkt in der Ansicht: Lage quer zum Blick und Höhe.
 type Q = [f64; 2];
 
-pub(super) struct Dachkoerper {
+pub(crate) struct Dachkoerper {
     pub id: String,
     /// Eine Wand steht näher am Betrachter und verdeckt den Körper.
     pub hinten: bool,
@@ -20,7 +20,7 @@ pub(super) struct Dachkoerper {
 
 /// `ax` liefert Lage quer zum Blick und Nähe zum Betrachter. Die Körper sind
 /// von hinten nach vorn sortiert.
-pub(super) fn koerper(doc: &Doc, b: &Book, ax: impl Fn(Pt) -> (f64, f64)) -> Vec<Dachkoerper> {
+pub(crate) fn koerper(doc: &Doc, b: &Book, ax: impl Fn(Pt) -> (f64, f64)) -> Vec<Dachkoerper> {
     // Wände als Rechteck in der Ansicht mit ihrer Nähe.
     let mut waende = Vec::new();
     for i in 0..b.house.as_ref().map_or(1, |h| h.levels.len()) {
@@ -72,6 +72,8 @@ pub(super) fn koerper(doc: &Doc, b: &Book, ax: impl Fn(Pt) -> (f64, f64)) -> Vec
             let quer = blick < 1e-9;
             let hoch = |p: Pt| k.z(b) + e[0] * p.x + e[1] * p.y + e[2];
             let tief = ring.iter().map(|&p| hoch(p)).fold(f64::INFINITY, f64::min);
+            let [links, rechts] =
+                ring.iter().fold([f64::INFINITY, f64::NEG_INFINITY], |[l, r], &p| [l.min(ax(p).0), r.max(ax(p).0)]);
             for (i, &p) in ring.iter().enumerate() {
                 let q = ring[(i + 1) % ring.len()];
                 let (s, u) = (ax(p).0, ax(q).0);
@@ -82,6 +84,13 @@ pub(super) fn koerper(doc: &Doc, b: &Book, ax: impl Fn(Pt) -> (f64, f64)) -> Vec
                 // Unterkante an der Traufe und am Ortgang.
                 if quer || (hoch(p) - tief).abs() < 1e-6 && (hoch(q) - tief).abs() < 1e-6 {
                     kanten.push([[s, hoch(p) - dick], [u, hoch(q) - dick]]);
+                    // Lotrechte Ecke am linken und rechten Ende des Dachs.
+                    for (x, z) in [(s, hoch(p)), (u, hoch(q))] {
+                        let ecke = [[x, z], [x, z - dick]];
+                        if ((x - links).abs() < 1e-6 || (x - rechts).abs() < 1e-6) && !kanten.contains(&ecke) {
+                            kanten.push(ecke);
+                        }
+                    }
                 }
             }
         }

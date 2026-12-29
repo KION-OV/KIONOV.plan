@@ -200,6 +200,7 @@ fn schluessel(m: &Modellstand) -> String {
         (&m.doc, &b.house, &b.meta.uid, &b.meta.revision, format!("{:?}", b.identity)),
         (&b.walls, &b.windows, &b.volumes, &b.rooms, &b.teilebenen),
         (&b.physics, &b.analysis, &b.heizung, &b.lueftung),
+        b.zonen.beheizte_raeume(), // ENE-01
     ))
 }
 
@@ -249,6 +250,12 @@ fn rechne(
     e.namen = u.raeume.iter().map(|(k, (name, _))| (k.clone(), name.clone())).collect();
 
     let mut h = m.book.heizung.clone();
+    // ENE-01, KUE-01: In einer beheizten Zone gilt kein Raum nur wegen seines
+    // Namens als unbeheizt. Ohne Zonen bleibt alles unverändert.
+    let beheizt = m.book.zonen.beheizte_raeume();
+    for z in u.huelle.zonen.iter().filter(|z| beheizt.contains(z.key.as_str())) {
+        h.raeume.entry(z.key.clone()).or_insert_with(|| Raumwerte { name: z.name.clone(), ..Default::default() });
+    }
     e.aussen = h.projekt.get(&Groesse::Aussentemperatur).map(|k| k.wert);
     let angenommen = heizung_ergaenzen(&mut h, &u, &nutzung, &mut e);
     let aufbauten = aufbauten_ergaenzen(&mut u, &mut h, &m.book, &mut e);

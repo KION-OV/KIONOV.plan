@@ -16,6 +16,15 @@ pub enum Ansicht {
     /// Schnitt A–A. x ist der Weg ab dem Anfang der Schnittlinie, y die
     /// absolute Höhe.
     Schnitt,
+    /// DET-06: Anschlussdetail eines Fensters. Nullpunkt ist der Ursprung der
+    /// Detailstufe, y zeigt auf dem Blatt nach unten. Schrift ist auf dem
+    /// Papier immer gleich groß, deshalb gilt eine Lage für einen Maßstab.
+    Detail {
+        fenster: u32,
+        /// Stelle in [`crate::detail::CUTS`].
+        schnitt: usize,
+        massstab: u32,
+    },
 }
 
 /// Von Hand versetzte Beschriftung. Gespeichert ist nur die Lage. Der Text
@@ -88,10 +97,12 @@ pub(crate) struct Name {
     /// Eigene Hinweislinie des Zeichners. Sie entfällt, sobald der Text
     /// wandert.
     pub faden: Option<usize>,
+    /// Anzahl der Elemente dieser Linie, etwa bei Lücken für andere Schrift.
+    pub fadenteile: usize,
 }
 impl Name {
     pub fn neu(von: usize, bis: usize, schluessel: impl Into<String>, anker: Option<Pos2>) -> Self {
-        Self { von, bis, schluessel: schluessel.into(), anker, fest: false, eng: false, faden: None }
+        Self { von, bis, schluessel: schluessel.into(), anker, fest: false, eng: false, faden: None, fadenteile: 1 }
     }
 }
 
@@ -132,7 +143,8 @@ pub(crate) struct Block<'a> {
     pub anker: Option<Pos2>,
     pub fest: bool,
     pub eng: bool,
-    pub faden: Option<usize>,
+    /// Elemente der eigenen Hinweislinie.
+    pub faden: std::ops::Range<usize>,
     fs: f32,
 }
 
@@ -238,7 +250,7 @@ pub(crate) fn bloecke<'a>(teile: &[Teil<'a>], namen: &[Name]) -> Vec<Block<'a>> 
                 anker: None,
                 fest: true,
                 eng: false,
-                faden: None,
+                faden: 0..0,
                 fs: 0.,
             });
             continue;
@@ -288,9 +300,9 @@ pub(crate) fn bloecke<'a>(teile: &[Teil<'a>], namen: &[Name]) -> Vec<Block<'a>> 
                     zeilen: vec![text],
                     schluessel: name.filter(|_| !einzeln).map(|n| namen[n].schluessel.clone()).filter(|s| !s.is_empty()),
                     anker: name.and_then(|n| namen[n].anker),
-                    fest: einzeln || kreis || text.trim().chars().count() < 2,
+                    fest: einzeln || kreis || (name.is_none() && text.trim().chars().count() < 2),
                     eng: name.is_some_and(|n| namen[n].eng),
-                    faden: name.and_then(|n| namen[n].faden),
+                    faden: name.and_then(|n| Some(namen[n].faden?..namen[n].faden? + namen[n].fadenteile)).unwrap_or(0..0),
                     fs: *fs,
                 });
                 out.len() - 1

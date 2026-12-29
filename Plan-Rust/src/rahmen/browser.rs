@@ -81,6 +81,8 @@ impl Plan {
                 self.brandschutz_browser(ui, frei); // BRA-01
                 self.einheiten_browser(ui, frei); // BIM-34
                 self.listen_browser(ui, frei); // PLN-08
+                self.leistungen_browser(ui, frei); // PLN-09
+                self.fortschreibung_browser(ui, frei); // PLN-10
                 // Umbrechen statt die Spalte zu verbreitern.
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(6.);
@@ -102,6 +104,8 @@ impl Plan {
                 });
                 self.einheiten_browser(ui, frei); // BIM-34
                 self.listen_browser(ui, frei); // PLN-08
+                self.leistungen_browser(ui, frei); // PLN-09
+                self.fortschreibung_browser(ui, frei); // PLN-10
             }
             ui.add_space(4.);
         }
@@ -240,6 +244,14 @@ impl Plan {
             // BIM-37
             if zeile(ui, "Schornstein …", "", self.schornstein.open, false) && frei {
                 self.run_entry_action(Action::Schornstein);
+            }
+            // HEI-03
+            if zeile(ui, "Fußbodenheizung …", "", self.fussbodenheizung.open, false) && frei {
+                self.run_entry_action(Action::Fussbodenheizung);
+            }
+            // ENT-04
+            if zeile(ui, "Papierplan …", "", self.papierplan.open, false) && frei {
+                self.run_entry_action(Action::Papierplan);
             }
             // BIM-46
             if zeile(ui, "Wandformen …", "", self.wandformen.open, false) && frei {

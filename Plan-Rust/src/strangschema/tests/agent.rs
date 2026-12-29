@@ -120,3 +120,32 @@ fn auszug_ohne_quellen_und_ohne_freigabe() {
         );
     }
 }
+
+/// PLN-19: Dämmdicke über denselben Vorgang, von Hand und durch den Agenten,
+/// mit einem Rücknahmeschritt. 0 heißt ohne Dämmung und ist eine Angabe.
+#[test]
+fn daemmdicke_einer_strecke() {
+    let auftrag = |werte: Value| json!({"vorgang": "nennweite", "strecken": [34], "angabe": {"werte": werte}});
+    let feld = |wert: f64| json!([{"feld": "daemmung", "wert": wert, "quelle": beleg()}]);
+    let v = operation(
+        &mut plan(haus()),
+        &FACHAUFTRAG,
+        &auftrag(feld(13.)),
+        Some((auftrag(json!([{"feld": "daemmung", "wert": 13.}])), "Dämmdicke in mm: Die Quelle mit Titel und Stand fehlt")),
+        stand,
+    );
+    assert_eq!(v.aenderungen[0].titel, "Strecke 34 · Dämmdicke");
+    for wert in [0., 13.] {
+        let (mut hand, mut agent) = (plan(haus()), plan(haus()));
+        (FACHAUFTRAG.ausfuehren)(&mut agent, &auftrag(feld(wert)).to_string()).unwrap();
+        let quelle = crate::trinkwasser::Quelle { titel: "Synthetischer Auftrag".into(), stand: "2026-12-26".into(), ..Default::default() };
+        let mut angabe = nennweite(&[("daemmung", wert)]);
+        angabe.angaben.values_mut().for_each(|a| a.quelle = quelle.clone());
+        hand.strangschema_ausfuehren(&[Vorgang::Nennweite { strecke: 34, angabe }]).unwrap();
+        assert_eq!(hand.book.strangschema, agent.book.strangschema);
+        assert_eq!(hand.book.strangschema.strecken[&34].wert("daemmung"), Some(wert));
+    }
+    // Eine ältere Datei kennt das Feld nicht.
+    let alt: Strangschema = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(alt, Strangschema::default());
+}

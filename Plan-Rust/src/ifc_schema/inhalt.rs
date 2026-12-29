@@ -126,6 +126,10 @@ fn aussenleitungen(_: &Doc, b: &Book) -> usize {
 fn wartungsbereiche(_: &Doc, b: &Book) -> usize {
     b.kollisionen.bereiche.len()
 }
+/// KOD-06: Hergestellte Durchbrüche.
+fn durchbrueche(_: &Doc, b: &Book) -> usize {
+    b.durchbrueche.0.len()
+}
 /// BIM-37: Bauteile am Keller. Wassereinwirkung und Gelände sind Angaben.
 fn keller(_: &Doc, b: &Book) -> usize {
     let k = &b.keller;
@@ -135,6 +139,10 @@ fn keller(_: &Doc, b: &Book) -> usize {
 /// BIM-37: Züge und Feuerstätten.
 fn schornsteine(_: &Doc, b: &Book) -> usize {
     b.schornsteine.zuege.len() + b.schornsteine.feuerstaetten.len()
+}
+/// HEI-03: Beheizte Räume und Verteiler. Vorgaben sind Angaben.
+fn fussbodenheizung(_: &Doc, b: &Book) -> usize {
+    b.fussbodenheizung.raeume.len() + b.fussbodenheizung.verteiler.len()
 }
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
@@ -159,6 +167,10 @@ fn gruendaecher(_: &Doc, b: &Book) -> usize {
 fn flachdaecher(_: &Doc, b: &Book) -> usize {
     b.flachdach.daecher.len()
 }
+/// IFC-10
+fn offene_bauteile(_: &Doc, b: &Book) -> usize {
+    b.fachbauteile.offen.len()
+}
 /// Dächer mit Fußpfette oder Traufbrett.
 fn traufhoelzer(_: &Doc, b: &Book) -> usize {
     crate::baukoerper::dach::daecher(b).iter().filter(|d| !d.traufholz.leer()).count()
@@ -181,6 +193,10 @@ fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
     b.einheiten.liste.len()
 }
 
+/// ENE-01, KUE-01
+fn thermische_zonen(_: &Doc, b: &Book) -> usize {
+    b.zonen.liste.len()
+}
 /// BIM-38
 fn vorbauten(_: &Doc, b: &Book) -> usize {
     b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
@@ -320,10 +336,14 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen" }, // LAND-10
     Inhalt { titel: "Wartungsbereiche", stand: [N, N], zaehlen: wartungsbereiche,
         hinweis: "Freizuhaltende Räume, Mindestabstände und Ausnahmen der Kollisionsprüfung fehlen" }, // KOD-05
+    Inhalt { titel: "Durchbrüche für Leitungen", stand: [N, N], zaehlen: durchbrueche,
+        hinweis: "Öffnungen in Wänden, Geschossplatten und Trägern samt Anfrage und Zustimmung fehlen, das Bauteil ist dort geschlossen" }, // KOD-06
     Inhalt { titel: "Kellerabdichtung, Drainage und Lichtschächte", stand: [T, T], zaehlen: keller,
         hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
     Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,
         hinweis: "Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen" }, // BIM-37
+    Inhalt { titel: "Fußbodenheizung", stand: [N, N], zaehlen: fussbodenheizung,
+        hinweis: "Rohre, Kreise und Verteiler fehlen" }, // HEI-03
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,
@@ -344,8 +364,12 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Dachkörper mit Sprossen und Angaben als Dach; Lüftungsflügel ohne Öffnung, Rinnen und Fallrohre nur als Angabe" }, // BIM-38
     Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
         hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
+    Inhalt { titel: "Offene Bauteile aus IFC", stand: [T, T], zaehlen: offene_bauteile,
+        hinweis: "Unverändert mit Originalkörper, Kennung und externen Angaben; im Zielschema unbekannte Klassen als IFCBUILDINGELEMENTPROXY" }, // IFC-10
     Inhalt { titel: "Nutzungseinheiten", stand: [T, T], zaehlen: nutzungseinheiten,
         hinweis: "IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen" }, // BIM-34
+    Inhalt { titel: "Thermische Zonen", stand: [N, N], zaehlen: thermische_zonen,
+        hinweis: "Zonen, Sollwerte und innere Lasten fehlen, die Räume werden geschrieben" }, // ENE-01, KUE-01
     Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
         hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,

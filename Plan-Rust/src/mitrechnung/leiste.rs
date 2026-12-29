@@ -53,10 +53,12 @@ pub(crate) struct Mitrechnung {
     /// Von Hand eingeblendet, obwohl die Sprachbegleitung den Platz braucht.
     trotzdem: bool,
     pfad: Option<PathBuf>,
+    /// LIVE-06 · Geöffneter Dialog für Schnee und Wind.
+    pub(super) standort: Option<super::tragwerk::standort::dialog::Entwurf>,
 }
 impl Default for Mitrechnung {
     fn default() -> Self {
-        Self { dienst: Dienst::default(), sichtbar: true, offen: None, kanten: vec![], trotzdem: false, pfad: None }
+        Self { dienst: Dienst::default(), sichtbar: true, offen: None, kanten: vec![], trotzdem: false, pfad: None, standort: None }
     }
 }
 impl Mitrechnung {
@@ -64,6 +66,7 @@ impl Mitrechnung {
     pub(crate) fn zuruecksetzen(&mut self) {
         self.dienst.zuruecksetzen();
         self.offen = None;
+        self.standort = None;
     }
     /// Die Wahl gilt je Person und Gerät, nicht je Projekt.
     pub(crate) fn wiederherstellen(&mut self, ordner: PathBuf) {
@@ -233,6 +236,7 @@ impl Plan {
 
     /// Einzelheiten zum gewählten Feld, direkt über der Leiste.
     pub(crate) fn kennzahlen_fenster(&mut self, c: &Context) {
+        self.standortlasten_dialog(c); // LIVE-06
         let Some(feld) = self.mitrechnung.offen else { return };
         // Ohne sichtbare Leiste ruht das Fenster und kommt mit ihr zurück.
         let Some(kante) = self.mitrechnung.kanten.iter().find(|(f, _)| *f == feld).map(|(_, r)| *r) else {
@@ -246,6 +250,8 @@ impl Plan {
         let hoehe = (kante.top() - raum.top() - 66.).clamp(100., 460.);
         let mut offen = true;
         let mut ziel = None;
+        let mut fortschreibung = false; // PLN-10
+        let mut standort = false;
         let dienst = &self.mitrechnung.dienst;
         Window::new(feld.name())
             .id(Id::new("kennzahlen.einzelheiten"))
@@ -257,21 +263,43 @@ impl Plan {
             .resizable(false)
             .show(c, |ui| {
                 ui.set_width(breite);
+                // LIVE-06
+                if feld == Feld::Fach(Fach::Tragwerk) {
+                    standort = ui
+                        .button(txt("Schnee und Wind festlegen …").color(TEAL))
+                        .on_hover_text("Zonen für den Standort oder eigene Werte mit Quelle")
+                        .clicked();
+                }
                 ScrollArea::vertical()
                     .id_salt(feld.name())
                     .max_height(hoehe)
                     .auto_shrink([false, true])
-                    .show(ui, |ui| ziel = einzelheiten::zeigen(ui, dienst, feld, revision));
+                    .show(ui, |ui| {
+                        ziel = einzelheiten::zeigen(ui, dienst, feld, revision);
+                        if feld == Feld::Fach(Fach::Kosten) {
+                            ui.add_space(4.);
+                            fortschreibung = ui
+                                .button(txt("Kosten vergleichen …").color(TEAL))
+                                .on_hover_text("Stände festhalten, Budget eintragen und sehen, was teurer geworden ist")
+                                .clicked();
+                        }
+                    });
             });
+        if fortschreibung {
+            self.fortschreibung_oeffnen();
+        }
         if !offen {
             self.mitrechnung.offen = None;
+        }
+        if standort {
+            self.standortlasten_oeffnen();
         }
         if let Some((geschoss, id)) = ziel {
             self.meldung_zeigen(geschoss, id);
         }
     }
     /// Führt von einer Meldung zum Bauteil im Grundriss.
-    pub(super) fn meldung_zeigen(&mut self, geschoss: usize, id: u32) {
+    pub(crate) fn meldung_zeigen(&mut self, geschoss: usize, id: u32) {
         // Zuerst prüfen: Der Wechsel in den Grundriss beendet sonst die Arbeit.
         if self.group_active() || self.bau.inputs.is_some() || self.proposal.is_some() || self.job.is_some() {
             self.note("Vor dem Sprung zum Bauteil die aktuelle Bearbeitung abschließen.", false);

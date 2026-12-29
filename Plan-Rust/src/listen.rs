@@ -26,12 +26,15 @@ mod grundlage;
 mod oeffnung;
 mod raum;
 mod tabelle;
+pub(crate) use tabelle::tabelle; // IFC-13
 #[cfg(test)]
 mod tests;
 
-pub(crate) use blatt::Blattliste;
+pub(crate) use bauteil::Umrisse; // PLN-09
+pub(crate) use blatt::{druckbar, Blattliste};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Werkzeug;
+pub(crate) use grundlage::plan; // PLN-09
 pub(crate) use tabelle::Spalte;
 
 /// Welche Liste. Die Reihenfolge ist die der Reiter.

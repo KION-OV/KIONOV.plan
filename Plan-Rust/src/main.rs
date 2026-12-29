@@ -15,6 +15,7 @@ mod assistenz;
 mod aufmass;
 mod aufnahme;
 mod ausbau; // BIM-17
+mod ausfuehrung; // PLN-13
 mod barrierefrei; // BAA-01
 mod bestand; // BIM-18
 mod bestandspruefung; // KI-09
@@ -49,6 +50,7 @@ mod elektro; // ELT-04
 mod entwurf;
 mod export;
 mod fassade; // BIM-15
+mod fachformate; // IFC-13
 mod fachmodelle; // KOD-02
 mod fensterprobe;
 mod flaeche;
@@ -69,6 +71,7 @@ mod hinweis;
 mod identitaet;
 mod ids;
 mod ifc;
+mod ifc_fach; // IFC-10
 mod ifc_check;
 mod ifc_modell;
 mod ifc_schema;
@@ -84,7 +87,9 @@ mod kontrolle;
 mod korrektur;
 mod korrektur_ui;
 mod kosten;
+mod kostenfortschreibung; // PLN-10
 mod laserscan;
+mod leistungsverzeichnis; // PLN-09
 mod listen; // PLN-08
 mod lokal;
 mod lueftung; // LUE-03
@@ -131,7 +136,9 @@ mod solar; // BIM-22
 mod dacheinbau; // BIM-24
 mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
+mod tragwerksumbau; // STR-09
 mod einheiten; // BIM-34
+mod zonen; // ENE-01, KUE-01
 mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
 mod raumtypen; // BIM-35
@@ -140,8 +147,11 @@ mod stellplatz; // BIM-42
 mod balkon; // BIM-32
 mod aussenleitungen; // LAND-10
 mod kollision; // KOD-05
+mod durchbruch; // KOD-06
+mod papierplan; // ENT-04
 mod keller; // BIM-37
 mod schornstein; // BIM-37
+mod fussbodenheizung; // HEI-03
 mod werkbereich; // BIM-37
 mod schichten;
 mod schnitt;

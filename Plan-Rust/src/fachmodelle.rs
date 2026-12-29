@@ -101,7 +101,9 @@ const FELDER: &[(&str, Fachbereich)] = &[
 
 /// Protokolle, die jede Bearbeitung mitführt. Sie brauchen kein eigenes
 /// Schreibrecht und halten keine fremde Veröffentlichung auf.
-const BEGLEITEND: [&str; 2] = ["agent", "detailauftraege"];
+// KOD-06: An einer Durchbruchsanfrage schreiben Technik, Tragwerk und
+// Architektur mit. Die Öffnung selbst gehört zur Architektur.
+const BEGLEITEND: [&str; 3] = ["agent", "detailauftraege", "durchbruchsanfragen"];
 
 pub fn fuer_feld(feld: &str) -> Fachmodell {
     FELDER

@@ -1,10 +1,17 @@
 use super::blattarten::{self, Verweis, Vorlage};
+use super::ausfuehrungsblatt::{self, Rahmen, Status};
+use super::blattangaben::{Befund, Befundart, Blattangaben};
+use super::fassung::Basis as Vorlauf;
+use super::vergleich::{self, Art, Bereich, Lesart, Vergleich};
+use super::vorpruefung::{self, Punkt};
 use super::*;
 use crate::{
     papier::{Bild, Mark as Vektor},
     schnittbild,
     text::schild::{Abbildung, Ansicht, Hand, Name},
 };
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 const BLACK: u32 = 0x172b3b;
 const BLUE: u32 = 0x00788c;
@@ -29,6 +36,37 @@ pub(super) struct Layout {
     pub veraltet: Vec<String>,
     /// Der festgehaltene Stand ist nicht lesbar. Gezeigt wird das Modell.
     pub ohne_stand: bool,
+    /// PLN-11: Unterschied zur letzten Ausgabe.
+    pub abgleich: Abgleich,
+    /// PLN-18: Offene Punkte eines Ausführungsplans.
+    pub offen: Vec<Punkt>,
+    /// PLN-18: Nur bei Ausführungsplänen.
+    pub status: Option<Status>,
+}
+/// PLN-11: Was sich auf einem Blatt seit der letzten Ausgabe geändert hat.
+#[derive(Default)]
+pub(super) struct Abgleich {
+    /// Titel der Ansicht und was an ihr anders ist.
+    pub was: Vec<(String, String)>,
+    pub bereiche: Vec<Bereich>,
+    /// Die letzte Ausgabe kennt nur Prüfsummen, keine einzelnen Bereiche.
+    pub grob: bool,
+}
+/// PLN-11: Woher die Markierungen eines Blatts kommen.
+pub(super) enum Marken<'a> {
+    /// Aus dem Vergleich mit der letzten Ausgabe.
+    Vergleich,
+    /// Eine ausgegebene Fassung zeigt die Markierungen von damals.
+    Fest(&'a BTreeMap<String, Vec<Bereich>>),
+}
+/// Wie ein Schnitt seine Beschriftungen setzt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Textlage {
+    /// Mit den von Hand versetzten Beschriftungen der Linie A–A.
+    VonHand,
+    Automatisch,
+    /// PLN-11: An der natürlichen Stelle, ohne Anordnung.
+    Offen,
 }
 
 /// Texte eines Schnitts laufen auf dem Blatt zwischen 1,8 und 2,5 mm hoch.
@@ -49,7 +87,8 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     let mut stellen = Vec::with_capacity(b.marks.len());
     for (i, mark) in b.marks.into_iter().enumerate() {
         stellen.push(d.marks.len());
-        let anker = b.gruppen.iter().find(|g| (g.von..g.bis).contains(&i)).map(|g| g.anker);
+        let gruppe = |_| b.gruppen.iter().find(|g| (g.von..g.bis).contains(&i)).map(|g| g.anker);
+        let anker = b.nullpunkt.and_then(gruppe);
         let at = |q: [f32; 2]| match anker {
             Some(a) => pos2((a[0] + (q[0] - a[0]) * f) * k, (a[1] + (q[1] - a[1]) * f) * k),
             None => pos2(q[0] * k, q[1] * k),
@@ -99,7 +138,11 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     stellen.push(d.marks.len());
     for g in b.gruppen {
         let anker = Some(pos2(g.anker[0] * k, g.anker[1] * k));
-        d.namen.push(Name { fest: g.fest, ..Name::neu(stellen[g.von], stellen[g.bis], g.schluessel, anker) });
+        let (faden, fadenteile) = match g.faden {
+            Some(f) => (Some(stellen[f.start]), stellen[f.end] - stellen[f.start]),
+            None => (None, 0),
+        };
+        d.namen.push(Name { fest: g.fest, faden, fadenteile, ..Name::neu(stellen[g.von], stellen[g.bis], g.schluessel, anker) });
     }
     Ok((d, k))
 }
@@ -350,8 +393,7 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, sprache: Sprache, umfang:
     Ok(d)
 }
 
-/// Senkrechter Schnitt mit Verweisen auf die Anschlussdetails. Von Hand
-/// versetzte Beschriftungen gelten nur für die Linie A–A (`von_hand`).
+/// Senkrechter Schnitt mit Verweisen auf die Anschlussdetails.
 pub(super) fn schnitt(
     doc: &Doc,
     b: &Book,
@@ -360,7 +402,7 @@ pub(super) fn schnitt(
     scale: u32,
     lang: usize,
     numbers: usize,
-    von_hand: bool,
+    texte: Textlage,
 ) -> Result<(Drawing, Vec<Verweis>), String> {
     if !axis.valid() {
         return Err("Schnittlinie fehlt.".into());
@@ -376,12 +418,14 @@ pub(super) fn schnitt(
     let (img, hits) = schnittbild::zeichne(&model, &book, &p, None);
     let null = img.nullpunkt;
     let (mut d, k) = from_image(img, scale, lang, numbers)?;
-    let hand = null.filter(|_| von_hand).map(|[x, y]| Hand {
+    let hand = null.filter(|_| texte == Textlage::VonHand).map(|[x, y]| Hand {
         ansicht: Ansicht::Schnitt,
         texte: &b.texte,
         abbildung: Abbildung { null: pos2(x * k, y * k), je_m: vec2(1000., -1000.) / scale as f32 },
     });
-    crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None);
+    if texte != Textlage::Offen {
+        crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None);
+    }
     let mut links = Vec::new();
     for hit in hits {
         let Some(i) = CUTS.iter().position(|c| *c == hit.cut) else {
@@ -391,9 +435,52 @@ pub(super) fn schnitt(
     }
     Ok((d, links))
 }
+/// Anschlussdetail eines Bauteils. DET-05 ordnet die Schrift selbst an. Erst
+/// eine von Hand versetzte Beschriftung (DET-06) oder `ordnen` führt die
+/// Zeichnung durch die gemeinsame Anordnung, sonst bleibt das Blatt, wie es war.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn detail(
+    doc: &Doc,
+    b: &Book,
+    id: u32,
+    i: usize,
+    scale: u32,
+    lang: usize,
+    numbers: usize,
+    ordnen: bool,
+) -> Result<Drawing, String> {
+    let mut basis = Basis::read(b.plan(doc, id), id).ok_or("Das verknüpfte Bauteil fehlt.")?;
+    b.locate(&mut basis);
+    let cut = *CUTS.get(i).ok_or("Unbekannter Anschluss.")?;
+    if !b.menus(&basis).contains(&cut) {
+        return Err("Anschluss passt nicht zu Bauteil oder Geschoss.".into());
+    }
+    let s = b.spec(&basis);
+    s.validate(&basis)?;
+    if (s.total() - basis.thickness).abs() > 0.05 {
+        return Err("Detailstärke weicht vom Modell ab.".into());
+    }
+    // DET-05: Alle Maßstäbe lesen dieselben Fachdaten des Fensters.
+    let bild = if cut.opening() {
+        let stufe = crate::detailstufe::Stufe::neu(scale).ok_or("Unbekannter Maßstab.")?;
+        let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
+        let sprache = Sprache { lang, zahlen: numbers };
+        let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut, sprache); // DET-03
+        crate::detailstufe::zeichne_mit(&daten, &s, cut, stufe, zusatz.as_ref())?
+    } else {
+        Bild::build(cut, &s, &basis)
+    };
+    let (mut d, _) = from_image(bild, scale, lang, numbers)?;
+    let ansicht = Ansicht::Detail { fenster: id, schnitt: i, massstab: scale };
+    if ordnen || b.texte.lagen.values().any(|l| l.ansicht == ansicht) {
+        let abbildung = Abbildung { null: Pos2::ZERO, je_m: Vec2::splat(1000. / scale as f32) };
+        crate::text::papierbild::ordnen(&mut d, Some(&Hand { ansicht, texte: &b.texte, abbildung }), None);
+    }
+    Ok(d)
+}
 /// PLN-05: Schnittlinien mit Verweis an beiden Enden, für Grundriss und
 /// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei.
-pub(super) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
+pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
     let ebene = b.house.as_ref().map_or(0, |h| h.datum.ground);
     let mut linien = Vec::new();
     if let Some(a) = b.section {
@@ -415,7 +502,7 @@ pub(super) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) 
     out
 }
 /// Verweise auf die vier Ansichten außen an einem Rechteck.
-pub(super) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
+pub(crate) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
     let orte = [r.center_bottom(), r.left_center(), r.center_top(), r.right_center()];
     let marken = [["S", "S", "S", "S"], ["W", "O", "W", "O"], ["N", "N", "N", "N"], ["O", "E", "E", "E"]];
     let marken = marken.map(|m| Some(m[lang.min(3)].to_owned()));
@@ -440,13 +527,21 @@ fn grundrissverweise(doc: &Doc, b: &Book, ix: usize, m: &Meta, s: &Sheets, d: &m
     out
 }
 
-fn source(
+/// Zeichnung, ihre Verweise und was sie für Legende und Prüfung mitbringt.
+type Quellbild = (Drawing, Vec<Verweis>, Blattangaben);
+fn source(doc: &Doc, b: &Book, v: &View, s: &Sheets, umfang: Umfang) -> Result<Quellbild, String> {
+    zeichnen(doc, b, v, s, umfang, false)
+}
+/// Zeichnet eine Ansicht. `offen` lässt die Texte an ihrer natürlichen Stelle,
+/// damit der Vergleich in PLN-11 nur das Modell sieht.
+fn zeichnen(
     doc: &Doc,
     b: &Book,
     v: &View,
     s: &Sheets,
     umfang: Umfang,
-) -> Result<(Drawing, Vec<Verweis>), String> {
+    offen: bool,
+) -> Result<Quellbild, String> {
     let mut m = b.meta.clone();
     m.lang = s.terms.unwrap_or(m.lang);
     let numbers = s.numbers.unwrap_or(b.meta.lang);
@@ -455,6 +550,7 @@ fn source(
         return Err("Die ursprüngliche Bauteilzuordnung fehlt.".into());
     }
     let mut links = Vec::new();
+    let mut angaben = Blattangaben::default();
     let mut d = match v.source {
         Source::Plan(ix) => {
             let mut d = crate::planblatt::grundriss_offen(doc, b, &m, ix)?;
@@ -466,47 +562,33 @@ fn source(
         Source::Elevation(dir) => elevation(doc, b, dir, v.scale, Sprache { lang: m.lang, zahlen: numbers }, umfang)?,
         Source::Section(ix) => {
             let axis = b.section.ok_or("Schnittlinie fehlt.")?;
-            let (d, treffer) = schnitt(doc, b, axis, ix, v.scale, m.lang, numbers, true)?;
+            let texte = if offen { Textlage::Offen } else { Textlage::VonHand };
+            let (d, treffer) = schnitt(doc, b, axis, ix, v.scale, m.lang, numbers, texte)?;
             links = treffer;
             d
         }
-        Source::Detail(id, i) => {
-            let mut basis =
-                Basis::read(b.plan(doc, id), id).ok_or("Das verknüpfte Bauteil fehlt.")?;
-            b.locate(&mut basis);
-            let cut = *CUTS.get(i).ok_or("Unbekannter Anschluss.")?;
-            if !b.menus(&basis).contains(&cut) {
-                return Err("Anschluss passt nicht zu Bauteil oder Geschoss.".into());
-            }
-            let s = b.spec(&basis);
-            s.validate(&basis)?;
-            if (s.total() - basis.thickness).abs() > 0.05 {
-                return Err("Detailstärke weicht vom Modell ab.".into());
-            }
-            // DET-05: Alle Maßstäbe lesen dieselben Fachdaten des Fensters.
-            let bild = if cut.opening() {
-                let stufe = crate::detailstufe::Stufe::neu(v.scale).ok_or("Unbekannter Maßstab.")?;
-                let daten = crate::anschlusskante::aus(&basis, &s, b, b.freiraeume.zu(id))?;
-                let sprache = Sprache { lang: m.lang, zahlen: numbers };
-                let zusatz = crate::anschlussdetail::zusatz(doc, b, id, cut, sprache); // DET-03
-                crate::detailstufe::zeichne_mit(&daten, &s, cut, stufe, zusatz.as_ref())?
-            } else {
-                Bild::build(cut, &s, &basis)
-            };
-            from_image(bild, v.scale, m.lang, numbers)?.0
-        }
+        Source::Detail(id, i) => detail(doc, b, id, i, v.scale, m.lang, numbers, false)?,
+        // PLN-18: Die Planliste liest das Planbuch.
+        ref q if super::planliste::ist(q) => super::planliste::zeichnung(s, &m, s.dates.unwrap_or(b.meta.lang)),
         // PLN-05: Zeichnungsarten der Fachmodule.
         Source::Fach(ref art, ref objekt) => {
             let art = blattarten::finden(art).ok_or("Diese Blattart kennt die Programmversion nicht.")?;
-            let z = (art.zeichnen)(&Vorlage { doc, book: b, objekt, massstab: v.scale, meta: &m, zahlen: numbers })?;
+            let vorlage = Vorlage { doc, book: b, objekt, massstab: v.scale, meta: &m, zahlen: numbers };
+            let z = if offen && art.name == super::schnittlinie::NAME {
+                super::schnittlinie::zeichnen_mit(&vorlage, Textlage::Offen)?
+            } else {
+                (art.zeichnen)(&vorlage)?
+            };
             links = z.verweise;
+            angaben = z.angaben;
+            angaben.befunde.extend(z.offen.iter().map(|t| Befund::neu(Befundart::Angabe, t.clone(), None, None)));
             let mut d = z.bild;
             offene_angaben(&mut d, &z.offen);
             d
         }
         // PLN-08
         Source::Liste(l) => {
-            if s.fortsetzung_fehlt(doc, b, &l) {
+            if !offen && s.fortsetzung_fehlt(doc, b, &l) {
                 return Err("Die Liste ist länger geworden. Bitte erneut auf Planblätter legen.".into());
             }
             let mut zahlen = m.clone();
@@ -531,16 +613,28 @@ fn source(
             *w *= v.pen / 0.25;
         }
     }
-    // PLN-07: Alle Ansichten außer den Details, die DET-05 selbst anordnet.
+    if offen {
+        return Ok((d, links, angaben));
+    }
+    // PLN-07: Alle Ansichten außer den Details, die `detail` anordnet.
     for z in links.iter().filter(|z| z.marke.is_some()) {
         d.freihalten(zeichenplatz(z));
     }
     match v.source {
         Source::Detail(..) | Source::Liste(_) => {} // PLN-08: Tabellen stehen fest
+        ref q if super::planliste::ist(q) => {} // PLN-18
         Source::Plan(ix) => crate::planblatt::grundriss_ordnen(&mut d, doc, b, &m, ix),
-        _ => crate::text::papierbild::ordnen(&mut d, None, None),
+        // PLN-13: Von Hand versetzte Texte gelten auch im Ausführungsgrundriss.
+        _ => {
+            let hand = angaben.grundriss.as_ref().map(|g| Hand {
+                ansicht: Ansicht::Grundriss { ebene: g.ebene },
+                texte: &b.texte,
+                abbildung: g.abbildung,
+            });
+            crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None)
+        }
     }
-    Ok((d, links))
+    Ok((d, links, angaben))
 }
 /// Fehlende Angaben stehen unter der Zeichnung.
 fn offene_angaben(d: &mut Drawing, offen: &[String]) {
@@ -578,9 +672,13 @@ fn blattmass(umriss: Rect) -> Vec2 {
 }
 /// Platzbedarf einer abgeleiteten Ansicht auf dem Blatt.
 pub(super) fn groesse(doc: &Doc, b: &Book, v: &View, s: &Sheets) -> Result<Vec2, String> {
-    let (d, pins) = source(doc, b, v, s, Umfang::Abgeleitet)?;
+    bedarf(doc, b, v, s).map(|x| x.0)
+}
+/// PLN-18: Platzbedarf mit den Angaben für die rechte Spalte.
+pub(super) fn bedarf(doc: &Doc, b: &Book, v: &View, s: &Sheets) -> Result<(Vec2, Blattangaben), String> {
+    let (d, pins, angaben) = source(doc, b, v, s, Umfang::Abgeleitet)?;
     let r = umriss(&d, &pins);
-    if r.is_finite() { Ok(blattmass(r)) } else { Err("Keine gültige Ansicht.".into()) }
+    if r.is_finite() { Ok((blattmass(r), angaben)) } else { Err("Keine gültige Ansicht.".into()) }
 }
 fn fingerprint(d: &Drawing) -> String {
     let mut tmp = Vec::new();
@@ -610,6 +708,69 @@ fn fingerprint(d: &Drawing) -> String {
     }
     crate::referenzen::sha256(&tmp)
 }
+thread_local! {
+    /// Zuletzt verglichene Ansichten. Beim Ziehen am Blatt ändert sich nichts.
+    static VERGLICHEN: RefCell<Vec<(String, Vergleich)>> = const { RefCell::new(Vec::new()) };
+}
+/// PLN-11: Unterschied einer Ansicht zu ihrer Fassung im Modellstand `alt`.
+/// Beide Seiten zeichnet das Programm mit heutigem Maßstab und Stift.
+fn unterschied(
+    (doc, b): (&Doc, &Book),
+    (stand, alt): (&str, &(Doc, Book)),
+    v: &View,
+    s: &Sheets,
+    umfang: Umfang,
+    fertig: &Drawing,
+    hash: &str,
+) -> Vergleich {
+    let ableiten = umfang == Umfang::Abgeleitet;
+    let schluessel = super::revision::digest(&(
+        (stand, hash, &v.source, &v.token, v.scale),
+        (s.terms, s.numbers, &b.meta, &b.texte.lagen, ableiten),
+    ));
+    let da = VERGLICHEN.with_borrow(|l| l.iter().find(|e| e.0 == schluessel).map(|e| e.1.clone()));
+    if let Some(da) = da {
+        return da;
+    }
+    let frueher = super::stand::ansicht(v, &alt.1);
+    let bilder = zeichnen(&alt.0, &alt.1, &frueher, s, umfang, true)
+        .and_then(|a| Ok((a.0, zeichnen(doc, b, v, s, umfang, true)?.0)));
+    let out = match bilder {
+        Ok((a, n)) => vergleich::vergleichen(&a, &n, fertig, Lesart::von(&v.source)),
+        Err(_) => Vergleich::ganz(),
+    };
+    VERGLICHEN.with_borrow_mut(|l| {
+        l.insert(0, (schluessel, out.clone()));
+        l.truncate(256);
+    });
+    out
+}
+/// Zahl der Markierungen in Worten.
+fn befund(neu: &[Bereich], v: &Vergleich) -> String {
+    let zahl = |art: Art| neu.iter().filter(|b| b.art == art).count();
+    let mut t = Vec::new();
+    match zahl(Art::Form) {
+        0 => {}
+        1 => t.push("1 Bereich".to_owned()),
+        n => t.push(format!("{n} Bereiche")),
+    }
+    match zahl(Art::Angabe) {
+        0 => {}
+        1 => t.push("1 Angabe".to_owned()),
+        n => t.push(format!("{n} Angaben")),
+    }
+    if v.entfallen {
+        t.push("Einträge entfallen".into());
+    }
+    if v.ganz {
+        t.push("ganze Ansicht, nicht im Einzelnen vergleichbar".into());
+    }
+    // Entfallenes kann außerhalb der heutigen Ansicht liegen.
+    if t.is_empty() {
+        t.push("Inhalt entfallen".into());
+    }
+    t.join(", ")
+}
 pub(super) fn linked(s: &Sheets, target: &Source) -> Option<(usize, usize)> {
     let suche = |passt: &dyn Fn(&Source) -> bool| {
         s.pages.iter().enumerate().find_map(|(i, p)| p.views.iter().position(|v| passt(&v.source)).map(|j| (i, j)))
@@ -617,6 +778,35 @@ pub(super) fn linked(s: &Sheets, target: &Source) -> Option<(usize, usize)> {
     // Der Schnitt A–A ist derselbe, gleich mit welchem Bezugsgeschoss.
     suche(&|q| q == target)
         .or_else(|| matches!(target, Source::Section(_)).then(|| suche(&|q| matches!(q, Source::Section(_))))?)
+}
+/// Breite der Revisionstabelle im Plankopf.
+pub(super) const REVISIONEN: f32 = 93.;
+/// Die letzten vier Ausgaben des Blatts, die neueste oben. Kopf und Zeilen
+/// sind je 6 mm hoch, zusammen so hoch wie das Schriftfeld.
+fn revisionstabelle(d: &mut Drawing, m: &Meta, p: &Sheet, x: f32, y: f32, unten: f32, date_lang: usize) {
+    const SPALTEN: [f32; 4] = [0., 9., 27., 71.];
+    const ZEILE: f32 = 6.;
+    let kopf = [
+        m.t("Ind.", "Ind.", "Rev.", "Ind."),
+        m.t("Datum", "Data", "Date", "Date"),
+        m.t("Änderung", "Modifica", "Change", "Modification"),
+        m.t("Geprüft", "Verificato", "Checked", "Vérifié"),
+    ];
+    for s in SPALTEN {
+        d.line(pos2(x + s, y), pos2(x + s, unten), 0.18, LIGHT);
+    }
+    let breit = |i: usize| SPALTEN.get(i + 1).copied().unwrap_or(REVISIONEN) - SPALTEN[i] - 2.4;
+    for (i, t) in kopf.into_iter().enumerate() {
+        d.field(x + SPALTEN[i] + 1.2, y + ZEILE * 0.5, t, 2.45, breit(i), true);
+    }
+    for (z, r) in p.revisionen.iter().rev().take(4).enumerate() {
+        let oben = y + ZEILE * (z + 1) as f32;
+        d.line(pos2(x, oben), pos2(x + REVISIONEN, oben), 0.13, LIGHT);
+        let datum = super::sprache::datum(&r.datum, date_lang);
+        for (i, t) in [&r.index, &datum, &r.text, &r.geprueft].into_iter().enumerate() {
+            d.field(x + SPALTEN[i] + 1.2, oben + ZEILE * 0.5, t, 2.5, breit(i), i == 0);
+        }
+    }
 }
 fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date_lang: usize, veraltet: bool) {
     let frame = Rect::from_min_max(pos2(8., 8.), pos2(w - 8., h - 8.));
@@ -696,16 +886,22 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     for at in [78., split, w - 75.] {
         d.line(pos2(at, y), pos2(at, h - 8.), 0.18, LIGHT);
     }
-    d.field(84., y + 8., &m.project, 4., split - 91., true);
+    // PLN-11: Die Revisionstabelle steht zwischen Projekt und Blattangaben.
+    let projekt = if p.revisionen.is_empty() { split } else { split - REVISIONEN };
+    if !p.revisionen.is_empty() {
+        revisionstabelle(d, m, p, projekt, y, h - 8., date_lang);
+    }
+    let breit = projekt - 91.;
+    d.field(84., y + 8., &m.project, 4., breit, true);
     d.field(
         84.,
         y + 16.,
         &format!("{}   /   {}", m.code, p.name),
         3.,
-        split - 91.,
+        breit,
         false,
     );
-    d.field(84., y + 23., &m.author, 2.7, split - 91., false);
+    d.field(84., y + 23., &m.author, 2.7, breit, false);
     d.text(
         split + 6.,
         y + 7.,
@@ -767,8 +963,15 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     }
 }
 pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layout, String> {
+    compose_mit(doc, b, s, ix, &Marken::Vergleich)
+}
+pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &Marken<'_>) -> Result<Layout, String> {
     let sheet = s.pages.get(ix).ok_or("Blatt fehlt.")?;
-    let (w, h) = *SIZES.get(sheet.format).ok_or("Format fehlt.")?;
+    let Vec2 { x: w, y: h } = sheet.groesse().ok_or("Format fehlt.")?;
+    // PLN-18: Ausführungspläne haben einen eigenen Blattaufbau.
+    let papier = sheet.ausfuehrung.as_ref().map(|a| a.papier);
+    let mut angaben: Vec<Blattangaben> = Vec::new();
+    let mut offen: Vec<Punkt> = Vec::new();
     let mut meta = b.meta.clone();
     meta.lang = s.terms.unwrap_or(meta.lang);
     let m = &meta;
@@ -778,7 +981,10 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
     if sheet.views.is_empty() {
         errors.push("Das Blatt ist leer.".into())
     }
-    let safe = Rect::from_min_max(pos2(10., 23.), pos2(w - 10., h - 40.));
+    let safe = papier.map_or_else(
+        || Rect::from_min_max(pos2(10., 23.), pos2(w - 10., h - 40.)),
+        |p| p.zeichenflaeche().expand(0.1),
+    );
     // PLN-05: Ein abgeleitetes Blatt zeichnet aus seinem Modellstand.
     let mut veraltet = Vec::new();
     let mut ohne_stand = false;
@@ -789,6 +995,16 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
     });
     let (dz, bz) = modell.as_ref().map_or((doc, b), |m| (&m.0, &m.1));
     let umfang = if sheet.stand.is_some() { Umfang::Abgeleitet } else { Umfang::Laufend };
+    // PLN-11: Vergleich mit der letzten Ausgabe.
+    let basis = match marken {
+        Marken::Vergleich => super::fassung::basis(s, &sheet.nr, b),
+        Marken::Fest(_) => Vorlauf::Keine,
+    };
+    let (paare, entfallen) = match &basis {
+        Vorlauf::Blatt { blatt, .. } => vergleich::paare(blatt, sheet),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let mut abgleich = Abgleich { grob: matches!(basis, Vorlauf::Pruefsummen), ..Default::default() };
     for (i, platz) in sheet.views.iter().enumerate() {
         let im_stand;
         let v = if modell.is_some() {
@@ -811,16 +1027,23 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
                 veraltet.push(label.clone());
             }
         }
-        let (mut d, mut pins) = match gezeichnet {
+        let lesbar = gezeichnet.is_ok();
+        let (mut d, mut pins, angabe) = match gezeichnet {
             Ok(ink) => ink,
             Err(e) => {
                 errors.push(format!("{label} · {e}"));
                 let mut d = Drawing::default();
                 d.text(0., 0., "Quelle prüfen", 3., REJECT, true, -1);
-                (d, Vec::new())
+                (d, Vec::new(), Blattangaben::default())
             }
         };
-        let hash = fingerprint(&d);
+        // PLN-18: Die Planliste folgt dem Planbuch und gilt nie als geändertes
+        // Modell. Ihren Index setzt die Ausgabe.
+        let hash = if super::planliste::ist(&v.source) {
+            super::revision::digest(&super::planliste::NAME)
+        } else {
+            fingerprint(&d)
+        };
         let box0 = umriss(&d, &pins);
         if !box0.is_finite() {
             return Err(format!("{label} · Keine gültige Ansicht."));
@@ -841,6 +1064,47 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             ));
         }
         let offset = inside.min - box0.min;
+        // Der Vergleich braucht die Zeichnung vor dem Verschieben.
+        let mut neu: Vec<Bereich> = Vec::new();
+        let mut was: Vec<String> = Vec::new();
+        match (&basis, paare.get(i).copied().flatten()) {
+            (Vorlauf::Blatt { blatt, stand, modell: frueher }, Some(j)) if lesbar => {
+                let u = unterschied((dz, bz), (stand.as_str(), &**frueher), v, s, umfang, &d, &hash);
+                let feld = inside.expand(vergleich::RAND);
+                neu.extend(u.bereiche.iter().filter_map(|x| x.auf_blatt(offset, feld)));
+                if u.ganz {
+                    neu.push(Bereich::neu(Art::Ansicht, rect));
+                }
+                if !u.gleich() {
+                    was.push(befund(&neu, &u));
+                }
+                let (dazu, weg) = vergleich::ergaenzungen(&blatt.views[j].marks, &platz.marks);
+                for n in dazu.iter().map(|n| &platz.marks[*n]) {
+                    let at = |p: [f32; 2]| inside.min + vec2(p[0], p[1]) / platz.scale as f32;
+                    let mut r = Rect::from_two_pos(at(n.a), at(n.b));
+                    if !n.text.is_empty() {
+                        let breit = super::druck::text_width(&n.text, 2.7, true);
+                        r = r.union(Rect::from_center_size(at(n.b) - vec2(0., 2.), vec2(breit, 3.4)));
+                    }
+                    neu.push(Bereich::neu(Art::Angabe, r.expand(0.8)));
+                }
+                if weg || !dazu.is_empty() {
+                    was.push("Ergänzungen geändert".into());
+                }
+            }
+            (Vorlauf::Blatt { .. }, None) => {
+                neu.push(Bereich::neu(Art::Ansicht, rect));
+                was.push("neue Ansicht".into());
+            }
+            _ => {}
+        }
+        if papier.is_some() {
+            if lesbar {
+                let punkte = vorpruefung::ansicht(dz, bz, &v.source, &d, &angabe);
+                offen.extend(punkte.into_iter().map(|x| Punkt::auf_blatt(i, x, offset)));
+            }
+            angaben.push(angabe);
+        }
         d.translate(offset);
         drawing.marks.append(&mut d.marks);
         for pin in &mut pins {
@@ -850,7 +1114,13 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             }
             let ziel = linked(s, &pin.ziel).map(|(i, _)| s.pages[i].nr.as_str());
             match &pin.marke {
-                Some(marke) => verweiszeichen(&mut drawing, pin, marke, ziel),
+                Some(marke) => {
+                    verweiszeichen(&mut drawing, pin, marke, ziel);
+                    if papier.is_some() && ziel.is_none() {
+                        let t = format!("Verweis {marke}: „{}“ ist auf keinem Blatt.", pin.ziel.label(m, b));
+                        offen.push(Punkt::auf_blatt(i, Befund::neu(Befundart::Verweis, t, Some(pin.ort), None), Vec2::ZERO));
+                    }
+                }
                 None if ziel.is_some() => drawing.circle(pin.ort, 3.8, BLUE, 0.32),
                 None => {}
             }
@@ -860,7 +1130,7 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             second.lang = lang;
             format!("{}   /   {}", label, v.source.label(&second, bz))
         } else {
-            label
+            label.clone()
         };
         drawing.text(
             pos.x + 2.,
@@ -882,7 +1152,7 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         drawing.text(
             rect.right() - 2.,
             pos.y + 4.,
-            if matches!(v.source, Source::Liste(_)) { String::new() } else { format!("1:{}", v.scale) },
+            if super::planliste::ohne_massstab(&v.source) { String::new() } else { format!("1:{}", v.scale) },
             2.8,
             BLUE,
             true,
@@ -918,9 +1188,14 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             }
         }
         let stamp = super::revision::digest(&(&hash, platz));
-        if safe.contains_rect(rect) && super::revision::changed(s, &sheet.nr, i, &stamp) {
-            super::revision::cloud(&mut drawing, rect);
+        if matches!(basis, Vorlauf::Pruefsummen) && super::revision::changed(s, &sheet.nr, i, &stamp) {
+            neu.push(Bereich::neu(Art::Ansicht, rect));
+            was.push("ganze Ansicht".into());
         }
+        if !was.is_empty() {
+            abgleich.was.push((label, was.join(", ")));
+        }
+        abgleich.bereiche.append(&mut neu);
         windows.push(Window {
             rect,
             inside,
@@ -930,29 +1205,73 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             pins,
         });
     }
-    titles(
-        s,
-        sheet,
-        m,
-        w,
-        h,
-        &mut drawing,
-        s.dates.unwrap_or(b.meta.lang),
-        !veraltet.is_empty(),
-    );
+    match &basis {
+        Vorlauf::Blatt { blatt, modell, .. } => {
+            for j in entfallen {
+                abgleich.was.push((blatt.views[j].source.label(m, &modell.1), "Ansicht entfallen".into()));
+            }
+        }
+        Vorlauf::Pruefsummen if super::revision::weniger(s, &sheet.nr, sheet.views.len()) => {
+            abgleich.was.push((sheet.name.clone(), "Ansicht entfallen".into()));
+        }
+        _ => {}
+    }
+    let (bereiche, zeichen) = match marken {
+        Marken::Fest(alle) => (alle.get(&sheet.nr).map_or(&[][..], |v| &v[..]), sheet.index.clone()),
+        Marken::Vergleich => (&abgleich.bereiche[..], super::revision::kuenftig(s, sheet)),
+    };
+    vergleich::markieren(&mut drawing, bereiche, &zeichen, safe);
+    let datum = s.dates.unwrap_or(b.meta.lang);
+    let mut status = None;
+    if let Some(papier) = papier {
+        let mut rahmen = Rahmen {
+            kopf: &s.kopf,
+            p: sheet,
+            papier,
+            m,
+            doc: dz,
+            b: bz,
+            zahlen: s.numbers.unwrap_or(b.meta.lang),
+            datum,
+            angaben: &angaben,
+            quellen: sheet.views.iter().map(|v| (&v.source, v.scale)).collect(),
+            status: Status::ZurPruefung,
+            veraltet: !veraltet.is_empty(),
+        };
+        offen.extend(vorpruefung::plankopf(s, m, bz, papier.plankopf(), &rahmen.nur_quellen(), &angaben));
+        if !rahmen.spalte_reicht() {
+            let t = "Die rechte Spalte fasst Legende und Aufbauten nicht. Bitte ein größeres Blatt wählen.";
+            offen.push(Punkt::blatt(Befundart::Angabe, t, Some(papier.spalte().center())));
+        }
+        let mut ansichten: Vec<String> = windows.iter().map(|w| w.stamp.clone()).collect();
+        if super::planliste::auf(sheet) {
+            ansichten.push(super::planliste::inhalt(s));
+        }
+        rahmen.status = ausfuehrungsblatt::status(&s.kopf, sheet, m, &ansichten, offen.len() + errors.len());
+        rahmen.zeichnen(&mut drawing);
+        status = Some(rahmen.status);
+    } else {
+        titles(s, sheet, m, w, h, &mut drawing, datum, !veraltet.is_empty());
+    }
     Ok(Layout {
         page: Page { w, h, d: drawing },
         windows,
         errors,
         veraltet,
         ohne_stand,
+        abgleich,
+        offen,
+        status,
     })
 }
 pub(super) fn pdf(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<u8>, String> {
+    pdf_mit(doc, b, s, &Marken::Vergleich)
+}
+pub(super) fn pdf_mit(doc: &Doc, b: &Book, s: &Sheets, marken: &Marken<'_>) -> Result<Vec<u8>, String> {
     s.validate()?;
     let mut pages = Vec::new();
     for ix in 0..s.pages.len() {
-        let l = compose(doc, b, s, ix)?;
+        let l = compose_mit(doc, b, s, ix, marken)?;
         if let Some(error) = l.errors.first() {
             return Err(format!("{} · {error}", s.pages[ix].nr));
         }

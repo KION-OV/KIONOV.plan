@@ -253,6 +253,8 @@ pub(crate) enum Action {
     Detail,
     Tech,
     Output,
+    /// IFC-13 · Fachformate mit benanntem Umfang.
+    Ausgeben,
     Snap,
     Ortho,
     Join,
@@ -314,10 +316,13 @@ pub(crate) enum Action {
     Aussenleitungen, // LAND-10
     Staende, // KOD-04
     Kollisionen, // KOD-05
+    Papierplan, // ENT-04
     Keller, // BIM-37
     Schornstein, // BIM-37
+    Fussbodenheizung, // HEI-03
     Wandformen, // BIM-46
     Heizlast, // HEI-01
+    ThermischeZonen, // ENE-01, KUE-01
     Volumes,
     Gable,
     Turns,
@@ -341,6 +346,10 @@ pub(crate) enum Action {
     Units,
     /// PLN-08 · Räume, Türen, Fenster und Bauteile als Listen.
     Schedules,
+    /// PLN-09 · Leistungsverzeichnis nach Gewerken.
+    Leistungen,
+    /// PLN-10 · Kostenstände vergleichen, Budget und Kurse.
+    Fortschreibung,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -706,6 +715,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Wärmeströme je Raum durch Hülle und Luftwechsel bilanzieren"
     ),
+    // ENE-01, KUE-01
+    cmd!(
+        Action::ThermischeZonen,
+        "Thermische Zonen",
+        "",
+        "rect",
+        "Räume zu beheizten, gekühlten und unbeheizten Zonen zusammenfassen und ihre Grenzflächen prüfen"
+    ),
     cmd!(
         Action::Luftkanaele,
         "Kanäle und Formteile",
@@ -892,6 +909,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
     ),
+    // HEI-03
+    cmd!(
+        Action::Fussbodenheizung,
+        "Fußbodenheizung",
+        "",
+        "rect",
+        "Räume belegen, Kreise zum Verteiler führen und die Heizlast vergleichen"
+    ),
     // BIM-46
     cmd!(
         Action::Wandformen,
@@ -1032,6 +1057,20 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
+    ),
+    cmd!(
+        Action::Leistungen,
+        "Leistungsverzeichnis",
+        "",
+        "rect",
+        "Positionen nach Gewerken mit Mengen, Abzügen, Beträgen und festgehaltenen Ständen"
+    ),
+    cmd!(
+        Action::Fortschreibung,
+        "Kostenfortschreibung",
+        "",
+        "rect",
+        "Kostenstände festhalten und vergleichen, Budget und Wechselkurse eintragen"
     ),
     cmd!(
         Action::Schedules,
@@ -1186,6 +1225,21 @@ const ACTIONS: &[Cmd<'static>] = &[
         "P",
         "export",
         "Planblatt, PDF, IFC, Mengen und Listen"
+    ),
+    cmd!(
+        Action::Ausgeben,
+        "Dateien ausgeben",
+        "",
+        "export",
+        "PDF, DXF, SVG, Excel, CSV, glTF und OBJ mit benanntem Umfang"
+    ),
+    // ENT-04: nach der Ausgabe, damit „PDF“ zuerst zu ihr führt
+    cmd!(
+        Action::Papierplan,
+        "Papierplan als Bestand",
+        "",
+        "rect",
+        "Scan, PDF oder Foto eines Grundrisses entzerren, lesen, prüfen und als Bestand übernehmen"
     ),
     cmd!(
         Action::Snap,
@@ -1524,7 +1578,9 @@ impl Plan {
             Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
             Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
             Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
+            Action::Fussbodenheizung => crate::werkbereich::oeffnen::<crate::fussbodenheizung::Bereich>(self), // HEI-03
             Action::Wandformen => crate::werkbereich::oeffnen::<crate::baukoerper::wandform::auftrag::Bereich>(self), // BIM-46
+            Action::ThermischeZonen => self.zonen_oeffnen(None), // ENE-01, KUE-01
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
@@ -1550,9 +1606,12 @@ impl Plan {
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
             Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::Schedules => self.listen_oeffnen(), // PLN-08
+            Action::Leistungen => self.leistungen_oeffnen(), // PLN-09
+            Action::Fortschreibung => self.fortschreibung_oeffnen(), // PLN-10
             Action::References => self.open_references(),
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
+            Action::Papierplan => self.papierplan_oeffnen(), // ENT-04
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {
@@ -1617,6 +1676,7 @@ impl Plan {
             Action::Stairs if !self.ng.open && !self.st.open && !self.section.open => self.draw_stair_in_plan(),
             Action::Stairs => self.stair_link(),
             Action::Output => self.open_output(self.out.tab),
+            Action::Ausgeben => self.ausgeben_oeffnen(), // IFC-13
             Action::Tech => {
                 if self.proposal.is_none() && self.job.is_none() {
                     self.tool(Tool::Select);
@@ -2095,6 +2155,7 @@ impl Plan {
                                     true,
                                 ),
                                 (Action::Concept, "Neues Projekt aus Text, Skizze oder Papierplan", true),
+                                (Action::Papierplan, "Bestand aus Scan, PDF oder Foto eines Papierplans", true), // ENT-04
                                 (Action::Recent, filename.as_str(), recent.is_some()),
                                 (
                                     Action::Hill,

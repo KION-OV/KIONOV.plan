@@ -21,19 +21,23 @@ use std::{
 };
 
 mod bauteile;
+mod dachwind; // LIVE-06
 mod holzlage;
 mod raster;
 pub(crate) mod stab;
+pub mod standort; // LIVE-06
 pub use bauteile::{Bauteilwert, Durchstanz, Durchstanzen, Stoff};
+pub use dachwind::Windwert;
 pub use holzlage::{Balkenlage, Dachlage, Grund, Holzlage, Sparren, Sparrenart, Stabwert};
-use raster::{innen, Aufgabe, Raster, P2};
+pub(crate) use raster::innen;
+use raster::{Aufgabe, Raster, P2};
 
 pub use beton::{ANNAHME as BETON, NORM as BETONNORM};
 pub const HOLZNORM: &str = crate::holzbau::ueberschlag::NORM;
 /// Stahlbeton nach DIN EN 1991-1-1 Anhang A in kN/m³.
 pub const WICHTE_BETON: f64 = 25.;
 /// Teilsicherheitsbeiwerte nach DIN EN 1990/NA für ständig und veränderlich.
-const GAMMA: P2 = [1.35, 1.5];
+pub const GAMMA: P2 = [1.35, 1.5];
 /// Zeichenbereich von PLAN für Stahlbetondecken in cm.
 const DICKEN_CM: std::ops::RangeInclusive<u32> = 12..=35;
 /// So weit neben der Achse in m gilt eine Stütze oder Wand noch als darunter.
@@ -58,6 +62,10 @@ pub struct Vorgaben {
     /// Schnee für geneigte Dächer als Wert auf flachem Dach in kN/m², aus dem
     /// Projekt oder als Startannahme.
     pub dachschnee: f64,
+    /// LIVE-06 · Der Ort liegt so hoch, dass Schnee länger liegen bleibt.
+    pub hoch: bool,
+    /// LIVE-06 · Wind am Standort. Ohne Angabe bleibt er offen.
+    pub wind: Option<standort::Windansatz>,
     /// Kategorie für Räume ohne zuordenbare Nutzung.
     pub ersatz: String,
     pub lasten: Projektlasten,
@@ -68,6 +76,8 @@ pub struct Vorgaben {
 pub struct Projektlasten {
     /// Schneelast auf flachem Dach in kN/m² mit Beleg.
     pub schnee: Option<(f64, String)>,
+    /// LIVE-06 · Winddruck mit Beleg.
+    pub wind: Option<(standort::Windansatz, String)>,
     /// Nutzung in Kleinschreibung mit Kategorie und Wert in kN/m².
     pub nutzung: BTreeMap<String, (String, f64)>,
 }
@@ -88,6 +98,7 @@ pub fn projektlasten(daten: &[u8]) -> Result<Projektlasten, String> {
     }
     Ok(Projektlasten {
         schnee: e.klima.as_ref().and_then(|k| k.flachdachschnee()),
+        wind: e.klima.as_ref().and_then(|k| k.staudruck()),
         nutzung,
     })
 }
@@ -142,6 +153,14 @@ pub struct Bemessung {
     /// Kleinste ausreichende Dicke in m, sofern bis 35 cm eine reicht.
     pub reicht: Option<f64>,
 }
+/// STR-09: Kraft einer Decke auf eine Wand, einen Träger oder eine Stütze.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lagerkraft {
+    pub token: String,
+    pub ort: P2,
+    /// G und Q in kN.
+    pub kraft: P2,
+}
 #[derive(Clone, Debug)]
 pub struct Decke {
     pub token: String,
@@ -161,6 +180,8 @@ pub struct Decke {
     /// Summe der Lasten und der Auflagerkräfte, G und Q in kN.
     pub last: P2,
     pub reaktion: P2,
+    /// STR-09: Die Auflagerkräfte einzeln nach ihrer Stelle.
+    pub kraefte: Vec<Lagerkraft>,
     /// `None` vor der Rechnung und bei Holzbalkendecken.
     pub bemessung: Option<Bemessung>,
     /// Balken und Wechsel einer Holzbalkendecke.
@@ -299,10 +320,11 @@ fn laufen(
         let tragend: Vec<usize> = (0..e.waende.len())
             .filter(|&w| e.waende[w].geschoss == unten && e.waende[w].tragend)
             .collect();
-        // DIN EN 1990/NA Tabelle NA.A.1.1: Schnee bis 1000 m Höhe mit ψ2 = 0.
-        let mut dauer = Dauerlast {
-            kurz: i == n,
-            psi2: 0.,
+        // DIN EN 1990/NA Tabelle NA.A.1.1 und NTC 2018 Tab. 2.5.I.
+        let mut dauer = if i == n {
+            holzlage::schneedauer(v.hoch)
+        } else {
+            Dauerlast { kurz: false, psi2: 0. }
         };
         'decke: {
             let Some(teil) = teil else { break 'decke };
@@ -362,6 +384,7 @@ fn laufen(
                 lose: vec![],
                 last: [0.; 2],
                 reaktion: [0.; 2],
+                kraefte: vec![],
                 bemessung: None,
                 holzlage: None,
                 durchstanzen: Durchstanzen::default(),
@@ -426,6 +449,17 @@ fn laufen(
                         *ziel = plus(*ziel, f);
                     }
                 }
+                let wer = |nr: usize| match nr.checked_sub(namen.len()) {
+                    None => namen.get(nr).cloned(),
+                    Some(k) => stuetzen.get(k).map(|s| s.token.clone()),
+                };
+                d.kraefte = l
+                    .kraefte
+                    .iter()
+                    .filter_map(|k| {
+                        Some(Lagerkraft { token: wer(k.nr)?, ort: k.ort, kraft: kraft(&k.kraft) })
+                    })
+                    .collect();
                 for k in &l.kraefte {
                     if let Some(t) = k.nr.checked_sub(tragend.len()).and_then(|k| traeger.get(k)) {
                         let ziel = traegerlast.entry(t.token.clone()).or_default();
@@ -531,7 +565,12 @@ fn daecher(
                 token: t.token.clone(),
             });
         }
-        let (lage, kraefte) = holzlage::dachstuhl(d, ffb, &fest, v.dachschnee, rechnen);
+        let klima = holzlage::Dachklima {
+            schnee: v.dachschnee,
+            hoch: v.hoch,
+            wind: v.wind.as_ref(),
+        };
+        let (lage, kraefte) = holzlage::dachstuhl(d, ffb, &fest, klima, rechnen);
         for (nr, ort, f) in kraefte {
             if let Some(&w) = wand.get(nr) {
                 auf_wand(&mut e.waende[w], f);
@@ -564,7 +603,7 @@ fn linie(t: &Bauteil) -> [P2; 2] {
 fn achse(p: &Plan, token: &str) -> Option<[P2; 2]> {
     p.index(token).map(|i| linie(&p.teile[i]))
 }
-fn abstand(p: P2, s: &[P2; 2]) -> f64 {
+pub(crate) fn abstand(p: P2, s: &[P2; 2]) -> f64 {
     let d = [s[1][0] - s[0][0], s[1][1] - s[0][1]];
     let l = d[0] * d[0] + d[1] * d[1];
     let t = if l > 0. {
@@ -756,13 +795,11 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
     let mut direkt: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
     for (k, [g, q]) in linien {
         // Lasten neben der verbliebenen Decke haben hier kein Auflager.
-        if let Some(z) = r.zelle_an(k) {
+        if r.zelle_an(k).is_some() {
             dazu(k, [0., g, q]);
             let d = direkt.entry(k).or_default();
             d[1] += g;
             d[2] += q;
-            zellen[z][1] += g;
-            zellen[z][2] += q;
         }
     }
     for f in last.values() {

@@ -16,10 +16,6 @@ use crate::{
 };
 use tragwerk::ueberschlag::{Dachlage, Sparren, Sparrenart};
 
-/// Schneelast auf flachem Dach in kN/m², solange im Projekt keine steht:
-/// Bodenwert 0,85 kN/m² für Zone 2 bis 285 m Höhe, Formbeiwert 0,8.
-/// DIN EN 1991-1-3/NA:2019-04.
-pub(super) const SCHNEE: f64 = 0.8 * 0.85;
 /// Angenommener Achsabstand der Sparren in m.
 const ABSTAND: f64 = 0.80;
 /// Angenommene Breite der Sparren in m. Die Höhe steht im Dachtyp.
@@ -82,7 +78,7 @@ fn dachlage(b: &Book, d: &Dach) -> Option<(Dachlage, bool)> {
 }
 
 /// Alle Dächer mit Sparren und die zugehörigen Annahmen.
-pub(super) fn lagen(b: &Book, ohne_schnee: bool, offen: &mut Vec<String>) -> (Vec<Dachlage>, Vec<String>) {
+pub(super) fn lagen(b: &Book, offen: &mut Vec<String>) -> (Vec<Dachlage>, Vec<String>) {
     let (mut out, mut texte) = (vec![], vec![]);
     for d in daecher(b) {
         let Some((l, angenommen)) = dachlage(b, d) else {
@@ -105,13 +101,6 @@ pub(super) fn lagen(b: &Book, ohne_schnee: bool, offen: &mut Vec<String>) -> (Ve
     }
     if !out.is_empty() {
         texte.push("Unter dem First gilt eine Pfette als vorhanden, die ihre Last selbst ableitet · Startannahme".into());
-        if ohne_schnee {
-            texte.push(
-                "Schnee auf geneigten Dächern: 0,85 kN/m² am Boden wie in Zone 2 bis 285 m Höhe · Startannahme, DIN EN 1991-1-3/NA:2019-04"
-                    .into(),
-            );
-            offen.push("Die Schneelast des Standorts fehlt im Projekt. Für geneigte Dächer gilt vorläufig ein angenommener Wert.".into());
-        }
     }
     (out, texte)
 }

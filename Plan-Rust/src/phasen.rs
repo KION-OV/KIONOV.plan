@@ -12,12 +12,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 mod ansicht;
+mod aufnahme; // ENT-04
 mod auftrag;
 mod balkone; // BIM-47
 mod ausdruck;
 mod bauzeit;
 mod eingriff;
 mod konturen;
+pub(crate) mod lastabtrag; // STR-09
 mod massketten;
 mod staende;
 mod studio;

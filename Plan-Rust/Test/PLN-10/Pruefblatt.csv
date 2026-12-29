@@ -1,0 +1,31 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+T1;Summe im Stand;13525;EUR;0.001;4000 Fenster + 7200 Wand + 1800 Vordach + 525 Naturstein
+T2;Summe heute;19511;EUR;0.001;5400 Fenster + 6885 Wand + 1300 Markise + 5200 Treppe + 726 Naturstein
+T3;Fenster Mengenanteil;800;EUR;0.001;(12 - 10) * 400
+T4;Fenster Preisanteil;600;EUR;0.001;12 * (450 - 400)
+T5;Wand Mengenanteil;-315;EUR;0.001;(76.5 - 80) * 90
+T6;Vordach entfallen;-1800;EUR;0.001;- 1 * 1800
+T7;Markise neu;1300;EUR;0.001;2 * 650
+T8;Naturstein Mengenanteil;105;EUR;0.001;(6 - 5) * 100 CHF * 1.05
+T9;Naturstein Preisanteil;63;EUR;0.001;6 * (110 - 100) CHF * 1.05
+T10;Naturstein Kursanteil;33;EUR;0.001;6 * 110 CHF * (1.10 - 1.05)
+T11;Treppe erst heute mit Preis;5200;EUR;0.001;1 * 5200
+T12;Unterschied der Summen;5986;EUR;0.001;19511 - 13525
+T13;Vergleichbarer Unterschied;786;EUR;0.001;590 Menge + 663 Preis + 33 Kurs + 1300 neu - 1800 entfallen
+T14;Positionen ohne Betrag heute;1;Stk;0;Gelaender 6.5 m ohne Preis
+H1;Fenster im Stand bei 480 EUR;19886.75;EUR;0.001;8 * 1003.85 + 7 * 671.45 + 2 * 1668.65 + 2722.85 + 1095.65
+H2;Fenster heute bei 490 EUR;20640.35;EUR;0.001;7 * 1024.76 + 1364.09 + 7 * 685.44 + 2 * 1703.41 + 2779.57 + 1118.47
+H3;Fenster Mengenanteil;332.4;EUR;0.001;2.78385 * 480 = 1336.25 - 1003.85
+H4;Fenster Preisanteil;421.2;EUR;0.001;27.84 + 7 * 20.91 + 7 * 13.99 + 2 * 34.76 + 56.72 + 22.82
+H5;Holzwand im Stand bei 110 EUR;12097.51;EUR;0.001;2216.43 + 3947.35 + 2294.13 + 3639.60
+H6;Holzwand Mengenanteil;-76.18;EUR;0.001;19.45685 * 110 = 2140.25 - 2216.43
+H7;Anstrich neu bei 12 EUR;1311.42;EUR;0.001;233.48 + 430.62 + 250.27 + 397.05
+H8;Schutzfolie entfallen bei 3 EUR;-329.93;EUR;0.001;- (60.45 + 107.65 + 62.57 + 99.26)
+H9;Summe im Stand;32314.19;EUR;0.001;12097.51 + 329.93 + 19886.75
+H10;Summe heute;33973.10;EUR;0.001;12021.33 + 1311.42 + 20640.35
+H11;Unterschied;1658.91;EUR;0.001;332.40 + 421.20 - 76.18 + 1311.42 - 329.93
+Z1;Aufschlaege im Stand 8 und 10 Prozent;6075.07;EUR;0.001;2585.14 + 3489.93
+Z2;Aufschlaege heute 10 und 10 Prozent;7134.35;EUR;0.001;3397.31 + 3737.04
+Z3;Aufschlaege durch die Baukosten;311.88;EUR;0.001;8 und 10 Prozent auf 33973.10 = 6386.95 - 6075.07
+Z4;Aufschlaege durch andere Prozentsaetze;747.40;EUR;0.001;7134.35 - 6386.95
+Z5;Unterschied mit Aufschlaegen;2718.19;EUR;0.001;1658.91 + 311.88 + 747.40

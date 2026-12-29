@@ -8,7 +8,7 @@ use eframe::egui::{epaint::Mesh, vec2, Color32, FontId, Painter, Pos2, Rect, Sha
 use std::collections::BTreeMap;
 
 /// Ton je Einheit. Wiederholt sich nach acht, die Nummer bleibt eindeutig.
-pub(super) fn ton(id: u32) -> Color32 {
+pub(crate) fn ton(id: u32) -> Color32 {
     const T: [[u8; 3]; 8] = [
         [0, 120, 140],
         [150, 90, 180],
@@ -23,7 +23,7 @@ pub(super) fn ton(id: u32) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-fn fuellung(p: &Painter, kontur: &[Pt], farbe: Color32, map: &dyn Fn(Pt) -> Pos2) {
+pub(crate) fn fuellung(p: &Painter, kontur: &[Pt], farbe: Color32, map: &dyn Fn(Pt) -> Pos2) {
     let mut mesh = Mesh::default();
     for t in crate::platte::dreiecke(kontur) {
         let i = mesh.vertices.len() as u32;
@@ -34,7 +34,7 @@ fn fuellung(p: &Painter, kontur: &[Pt], farbe: Color32, map: &dyn Fn(Pt) -> Pos2
     }
     p.add(Shape::mesh(mesh));
 }
-fn marke(p: &Painter, at: Pos2, text: &str, farbe: Color32) {
+pub(crate) fn marke(p: &Painter, at: Pos2, text: &str, farbe: Color32) {
     let g = p.layout_no_wrap(text.into(), FontId::proportional(11.), WHITE);
     let r = Rect::from_center_size(at, g.size() + vec2(8., 4.));
     p.rect_filled(r, 4_f32, farbe);

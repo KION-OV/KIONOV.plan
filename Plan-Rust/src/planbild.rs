@@ -139,6 +139,8 @@ struct Model {
     specs: Option<(Specs, Specs, crate::typen::TypeBook)>,
     /// DET-05: Fenstertyp und Freiräume bestimmen Fuge und Rahmentiefe.
     einbau: Option<(crate::oeffnung::Oeffnungen, crate::anschlusskante::Freiraeume, crate::glaswand::Glaswaende)>,
+    /// KOD-06: Ein Durchbruch in Schnitthöhe unterbricht die Wand.
+    durchbrueche: crate::durchbruch::Durchbrueche,
     /// BIM-46: Wandformen des gezeichneten Stands.
     formen: crate::baukoerper::wandform::Profiles,
     bogen: crate::baukoerper::wandform::schichtung::Planlage,
@@ -157,6 +159,7 @@ impl Model {
             (None, None) => true,
             (Some(b), Some((walls, windows, types))) => {
                 b.volumes.forms == self.formen
+                    && b.durchbrueche == self.durchbrueche
                     && b.walls == *walls
                     && b.windows == *windows
                     && b.types == *types
@@ -189,6 +192,7 @@ impl Model {
                 oeffnungen: b.oeffnungen.clone(),
                 freiraeume: b.freiraeume.clone(),
                 glaswaende: b.glaswaende.clone(), // BIM-39
+                durchbrueche: b.durchbrueche.clone(), // KOD-06
                 ..Default::default()
             };
             layers = crate::schichten::modell(&parts, &input);
@@ -203,6 +207,7 @@ impl Model {
             (input.walls, input.windows, input.types)
         });
         let einbau = book.map(|b| (b.oeffnungen.clone(), b.freiraeume.clone(), b.glaswaende.clone()));
+        let durchbrueche = book.map(|b| b.durchbrueche.clone()).unwrap_or_default();
         let mut walls = HashMap::new();
         let mut nodes = HashMap::<Corner, Vec<usize>>::new();
         let mut next = Vec::new();
@@ -237,6 +242,7 @@ impl Model {
             specs,
             bogen,
             einbau,
+            durchbrueche,
             formen: book.map(|b| b.volumes.forms.clone()).unwrap_or_default(),
             layers,
             walls,
@@ -983,6 +989,9 @@ pub(crate) fn draw_inner(
         }
     }
     if let Some(i) = handles {
+        // BIM-48: Griffe einer Öffnung liegen auf dem Bogen ihrer Wand.
+        let am_bogen = model.bogen.oeffnung(i);
+        let i = am_bogen.as_ref().unwrap_or(i);
         match i.kind {
             Kind::Light | Kind::Air => {}
             Kind::Circle => handle(p, view.pos(i.b)),

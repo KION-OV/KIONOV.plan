@@ -80,10 +80,12 @@ mod tests {
     }
 }
 use crate::{
+    anschlussdetail::{merke, Bearbeiten, Gruppenwahl},
     anschlussserie as serie,
     app::*,
     detail::{Basis, Book, Draft},
     detail_ui::button,
+    detailauftrag::Durch,
     kern::{Doc, Kind},
 };
 use eframe::egui::*;
@@ -105,10 +107,14 @@ pub struct Campaign {
     pub gap: f32,
     pub overlap: f32,
     pub recess: f32,
+    /// DET-06: Entscheidung je Gruppe und Vorschläge zu Dämmung und Abdichtung.
+    pub(crate) gruppen: Gruppenwahl,
+    /// Dämmung und Abdichtung des Vorlagefensters mit vorschlagen.
+    pub(crate) angaben: bool,
 }
 impl Default for Campaign {
     fn default() -> Self {
-        Self{open:false,chosen:Default::default(),projection:60.,slope:6.,review:false,message:String::new(),template:None,expanded:None,all_cuts:false,gap:12.,overlap:28.,recess:155.,text:"Plane die Fensterbank mit 60 mm Überstand und 6° Neigung. Passe die Montagefuge und die Überdämmung an die jeweilige Laibung und den Sturz an. Behalte Rahmentiefe und Verglasung bei.".into()}
+        Self{open:false,chosen:Default::default(),projection:60.,slope:6.,review:false,message:String::new(),template:None,expanded:None,all_cuts:false,gap:12.,overlap:28.,recess:155.,gruppen:Default::default(),angaben:false,text:"Plane die Fensterbank mit 60 mm Überstand und 6° Neigung. Passe die Montagefuge und die Überdämmung an die jeweilige Laibung und den Sturz an. Behalte Rahmentiefe und Verglasung bei.".into()}
     }
 }
 fn windows(d: &Doc, b: &Book) -> Vec<(usize, u32, u32, f64, f64)> {
@@ -125,7 +131,7 @@ fn windows(d: &Doc, b: &Book) -> Vec<(usize, u32, u32, f64, f64)> {
     }
     list
 }
-fn checked_group(d: &Doc, b: &Book, drafts: &[Draft]) -> Result<(Doc, Book), String> {
+pub(crate) fn checked_group(d: &Doc, b: &Book, drafts: &[Draft]) -> Result<(Doc, Book), String> {
     if drafts.is_empty() {
         return Err("Fenster zur Übernahme markieren.".into());
     }
@@ -183,7 +189,7 @@ impl Plan {
         self.fit = true;
         self.book.tech = crate::technik::Systems::sample(&self.doc, &self.book);
         self.sample_rooms();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.ng.agenda = false;
     }
     pub fn track_details(&mut self, next: &Doc, book: &Book) {
@@ -319,6 +325,8 @@ impl Plan {
         }
         let ids: Vec<_> = tasks.iter().map(|(id, _)| *id).collect();
         self.ng.assign_groups(&ids, false);
+        let vorlage = self.campaign.template.filter(|_| self.campaign.angaben && !ai);
+        self.campaign.gruppen.beginnen(&self.book, &ids, vorlage);
         for (id, v) in tasks {
             if ai {
                 self.ng.queue.push_back(id);
@@ -334,6 +342,10 @@ impl Plan {
         Ok(())
     }
     pub fn take_group(&mut self) -> Result<(), String> {
+        // DET-06: Ist über Gruppen entschieden, gilt nur diese Auswahl.
+        if self.campaign.gruppen.noetig(&self.campaign.chosen) {
+            return self.serie_freigeben(Durch::Hand);
+        }
         let drafts = self
             .campaign
             .chosen
@@ -363,7 +375,9 @@ impl Plan {
         Ok(())
     }
     pub fn campaign_dialog(&mut self, c: &Context) {
+        self.campaign.gruppen.aufraeumen(&self.ng.drafts);
         let mut candidates = windows(&self.doc, &self.book);
+        let mut bearbeiten = None;
         let mut close = false;
         let mut edit = None;
         let mut cut = None;
@@ -372,7 +386,8 @@ impl Plan {
         let resp = Modal::new(Id::new("fensterdetails"))
             .frame(Frame::new().fill(WHITE).inner_margin(19).corner_radius(14))
             .show(c, |ui| {
-                let reserve=if self.campaign.review{274.}else if self.campaign.all_cuts{440.}else{405.};
+                let gruppen=if self.campaign.review{self.seriengruppen_hoehe(c.screen_rect().height())}else{0.};
+                let reserve=if self.campaign.review{274.+gruppen}else if self.campaign.all_cuts{440.}else{405.};
                 let h = (c.screen_rect().height() - reserve).clamp(142., 610.);
                 let width = (c.screen_rect().width() - 110.).clamp(740., 1000.);
                 ui.set_width(width);
@@ -619,7 +634,7 @@ impl Plan {
                                                     ui.label(bold(format!("W-{:02} oder Geschossplatte gemeinsam geändert. Nur im Einzelanschluss freigeben.",v.base.wall),12.).color(RED));
                                                 }
                                                 if self.campaign.expanded==Some(id) && v.spec.validate(&v.base).is_ok(){
-                                                    if let Some(which)=serie::vergleich(ui,v,&preset,&self.book) {
+                                                    if let Some(which)=serie::vergleich(ui,&self.campaign.gruppen.ergebnis(&self.ng.drafts,&self.campaign.chosen,v),&preset,&self.book) {
                                                         edit=Some(id);
                                                         cut=Some(which);
                                                     }
@@ -657,6 +672,9 @@ impl Plan {
                 if !self.campaign.message.is_empty() {
                     ui.label(txt(&self.campaign.message).color(RED));
                 }
+                if self.campaign.review {
+                    bearbeiten = self.seriengruppen(ui, gruppen);
+                }
                 if !self.campaign.review {
                     ui.separator();
                     ui.horizontal(|ui|{
@@ -670,6 +688,9 @@ impl Plan {
                             self.campaign.overlap=preset.spec.overlap;
                             self.campaign.recess=preset.spec.recess;
                         }
+                        let vorlage=self.campaign.template.is_some_and(|id|self.book.anschlussdetails.zu(id).is_some());
+                        ui.add_enabled(vorlage,Checkbox::new(&mut self.campaign.angaben,"Dämmung und Abdichtung der Vorlage"))
+                            .on_disabled_hover_text("Unter „Vergleich“ ein Fenster mit ausgearbeitetem Anschluss wählen.");
                     });
                     if self.campaign.all_cuts{
                         ui.horizontal_wrapped(|ui|{
@@ -722,7 +743,8 @@ impl Plan {
                     }));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if self.campaign.review {
-                            if button(ui, 210., "Auswahl übernehmen", true).clicked() {
+                            let knopf = button(ui, 210., "Auswahl übernehmen", true);
+                            if merke(knopf, "Auswahl übernehmen").clicked() {
                                 if let Err(s) = self.take_group() {
                                     self.campaign.message = s
                                 }
@@ -745,6 +767,11 @@ impl Plan {
         }
         if close || resp.should_close() {
             self.campaign.open = false;
+        }
+        match bearbeiten {
+            Some(Bearbeiten::Masse(id, schnitt)) => (edit, cut) = (Some(id), Some(schnitt)),
+            Some(Bearbeiten::Angaben(id)) => self.serienangaben_oeffnen(id),
+            None => {}
         }
         if let Some(id) = edit {
             self.campaign.open = false;

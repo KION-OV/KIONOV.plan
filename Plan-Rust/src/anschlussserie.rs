@@ -43,7 +43,7 @@ fn wert(s: &Spec, k: usize) -> String {
         _ => format!("{} {}", s.get(k), if k == 10 { "°" } else { "mm" }).replace('.', ","),
     }
 }
-fn feld(k: usize) -> &'static str {
+pub(crate) fn feld(k: usize) -> &'static str {
     match k {
         17 => "Dämmstoff",
         18 => "Kern",
@@ -275,7 +275,7 @@ impl Plan {
             }
             self.book.store(&b, &s);
         }
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.campaign = Default::default();
         self.campaign.template = Some(21);
         self.campaign.chosen = [18, 19, 20, 21, 22, 24, 54, 55, 56, 57, 58, 60]

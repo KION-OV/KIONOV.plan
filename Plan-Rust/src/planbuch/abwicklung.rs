@@ -26,10 +26,11 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: false,
 };
 
 /// Ein Raum mit Geschoss, dauerhaftem Schlüssel und Bezeichnung.
-pub(super) struct Raumort {
+pub(crate) struct Raumort {
     pub ix: usize,
     pub key: String,
     pub nummer: String,
@@ -37,7 +38,7 @@ pub(super) struct Raumort {
     pub label: String,
     pub raum: Raum,
 }
-pub(super) fn raeume(doc: &Doc, b: &Book) -> Vec<Raumort> {
+pub(crate) fn raeume(doc: &Doc, b: &Book) -> Vec<Raumort> {
     let mut out = Vec::new();
     for ix in 0..b.house.as_ref().map_or(1, |h| h.levels.len()) {
         let d = b.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
@@ -53,7 +54,7 @@ fn mit_schluessel(doc: &Doc, b: &Book, key: &str) -> Option<Raumort> {
     raeume(doc, b).into_iter().find(|r| r.key == key)
 }
 /// Raum nach Schlüssel, Bezeichnung, Nummer oder Name.
-pub(super) fn suchen(doc: &Doc, b: &Book, text: &str) -> Result<Raumort, String> {
+pub(crate) fn suchen(doc: &Doc, b: &Book, text: &str) -> Result<Raumort, String> {
     let t = text.trim();
     let mut alle = raeume(doc, b);
     if let Some(i) = alle.iter().position(|r| r.key == t) {
@@ -86,7 +87,7 @@ fn cross(a: Pt, b: Pt) -> f64 {
     a.x * b.y - a.y * b.x
 }
 /// Wandseiten der lichten Kontur im Uhrzeigersinn, gerade Stücke vereint.
-fn seiten(punkte: &[Pt]) -> Vec<(Pt, Pt)> {
+pub(crate) fn seiten(punkte: &[Pt]) -> Vec<(Pt, Pt)> {
     let mut p = punkte.to_vec();
     let n = p.len();
     let flaeche: f64 = (0..n).map(|i| cross(p[i], p[(i + 1) % n])).sum();
@@ -103,7 +104,7 @@ fn seiten(punkte: &[Pt]) -> Vec<(Pt, Pt)> {
     (0..n).map(|i| (ecken[i], ecken[(i + 1) % n])).filter(|(a, b)| a.dist(*b) > 0.01).collect()
 }
 /// Öffnungen einer Wandseite mit Anfang und Ende in Metern ab ihrer Ecke.
-fn oeffnungen<'a>(d: &'a Doc, raum: &Raum, a: Pt, b: Pt) -> Vec<([f64; 2], &'a Item)> {
+pub(crate) fn oeffnungen<'a>(d: &'a Doc, raum: &Raum, a: Pt, b: Pt) -> Vec<([f64; 2], &'a Item)> {
     let len = a.dist(b);
     let u = (b - a) * (1. / len);
     let mut out = Vec::new();
@@ -123,7 +124,7 @@ fn oeffnungen<'a>(d: &'a Doc, raum: &Raum, a: Pt, b: Pt) -> Vec<([f64; 2], &'a I
     out.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
     out
 }
-fn buchstabe(i: usize) -> String {
+pub(crate) fn buchstabe(i: usize) -> String {
     let c = char::from(b'a' + (i % 26) as u8);
     if i < 26 { c.to_string() } else { format!("{c}{}", i / 26) }
 }

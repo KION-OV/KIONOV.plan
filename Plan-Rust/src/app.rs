@@ -145,6 +145,7 @@ pub struct Plan {
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
     pub(crate) vorbau: Box<crate::vorbau::Editor>, // BIM-38
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
+    pub(crate) tragwerksumbau: Box<crate::tragwerksumbau::Editor>, // STR-09
     pub(crate) hausgruppe: Box<crate::hausgruppe::Editor>, // BIM-40
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
@@ -154,8 +155,10 @@ pub struct Plan {
     pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
     pub(crate) staende: Box<crate::referenzen::staende::Editor>, // KOD-04
     pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
+    pub(crate) papierplan: Box<crate::papierplan::Editor>, // ENT-04
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
+    pub(crate) fussbodenheizung: Box<crate::werkbereich::Editor<crate::fussbodenheizung::Bereich>>, // HEI-03
     pub(crate) wandformen: Box<crate::werkbereich::Editor<crate::baukoerper::wandform::auftrag::Bereich>>, // BIM-46
     pub costs: Box<crate::kosten::Editor>,
     pub(crate) richtpreise: Box<crate::richtpreise::Fenster>, // KOS-01
@@ -194,7 +197,7 @@ pub struct Plan {
     pub bau: Box<crate::ebenen::Bau>,
     pub section: crate::querschnitt::Section,
     pub book: crate::detail::Book,
-    pub saved_book: crate::detail::Book,
+    pub saved_book: Box<crate::detail::Book>,
     pub ng: Box<crate::studio::Studio>,
     pub(crate) threshold: crate::platte::boden::schwelle::Agent,
     pub doc: Doc,
@@ -246,7 +249,11 @@ pub struct Plan {
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
+    pub(crate) zonen: Box<crate::zonen::Werkzeug>, // ENE-01, KUE-01
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
+    pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
+    pub(crate) fortschreibung: Box<crate::kostenfortschreibung::Werkzeug>, // PLN-10
+    pub(crate) fachformate: Box<crate::fachformate::Werkzeug>, // IFC-13
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -381,6 +388,7 @@ impl Plan {
             dacheinbau: Default::default(), // BIM-24
             vorbau: Default::default(), // BIM-38
             dachsicherheit: Default::default(), // BIM-26
+            tragwerksumbau: Default::default(), // STR-09
             hausgruppe: Default::default(), // BIM-40
             erschliessung: Default::default(), // BIM-16
             achsen: Default::default(), // BIM-33
@@ -390,8 +398,10 @@ impl Plan {
             aussenleitungen: Default::default(), // LAND-10
             staende: Default::default(), // KOD-04
             kollision: Default::default(), // KOD-05
+            papierplan: Default::default(), // ENT-04
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
+            fussbodenheizung: Default::default(), // HEI-03
             wandformen: Default::default(), // BIM-46
             costs: Default::default(),
             richtpreise: Default::default(), // KOS-01
@@ -481,7 +491,11 @@ impl Plan {
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
+            zonen: Default::default(), // ENE-01, KUE-01
             listen: Default::default(), // PLN-08
+            leistungen: Default::default(), // PLN-09
+            fortschreibung: Default::default(), // PLN-10
+            fachformate: Default::default(), // IFC-13
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -896,6 +910,7 @@ impl Plan {
         book.network = network;
         crate::raumdaten::reconcile(initial, before, d, &mut book);
         crate::vorbau::nachfuehren(initial, before, d, &mut book); // BIM-38
+        crate::zonen::nachfuehren(before, &mut book); // ENE-01, KUE-01
         Ok(book)
     }
     pub(crate) fn commit_identified(
@@ -931,6 +946,7 @@ impl Plan {
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
+        crate::ifc_fach::nachfuehren(&d, &mut book); // IFC-10
         if record {
             crate::raumtypen::abgleich::nachfuehren(&self.book, &d, &mut book); // BIM-35
         }
@@ -1108,7 +1124,11 @@ impl Plan {
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
+        self.zonen = Default::default(); // ENE-01, KUE-01
         self.listen = Default::default(); // PLN-08
+        self.leistungen = Default::default(); // PLN-09
+        self.fortschreibung = Default::default(); // PLN-10
+        self.fachformate = Default::default(); // IFC-13
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
@@ -1131,6 +1151,7 @@ impl Plan {
         self.dacheinbau = Default::default(); // BIM-24
         self.vorbau = Default::default(); // BIM-38
         self.dachsicherheit = Default::default(); // BIM-26
+        self.tragwerksumbau = Default::default(); // STR-09
         self.erschliessung = Default::default(); // BIM-16
         self.achsen = Default::default(); // BIM-33
         self.raumtypen = Default::default(); // BIM-35
@@ -1139,8 +1160,10 @@ impl Plan {
         self.aussenleitungen = Default::default(); // LAND-10
         self.staende = Default::default(); // KOD-04
         self.kollision = Default::default(); // KOD-05
+        self.papierplan = Default::default(); // ENT-04
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
+        self.fussbodenheizung = Default::default(); // HEI-03
         self.wandformen = Default::default(); // BIM-46
         self.costs = Default::default();
         self.richtpreise.zuruecksetzen(); // KOS-01
@@ -1220,7 +1243,7 @@ impl Plan {
         self.future.clear();
         self.height = self.current_height();
         self.saved = self.doc.clone();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.status_dirty.set(None);
         self.title = title.into();
         self.fit = true;

@@ -224,6 +224,12 @@ impl Slice {
         }
         v.keys[3] = u32::from(self.edges) + 2 * u32::from(self.lighting);
     }
+    /// BIM-48: Ausgeblendetes Bauteil, dessen Dreiecke keine Kennung tragen. Die
+    /// Szene muss sie weglassen, auch bei blasser Darstellung.
+    pub fn freies_bauteil(&self, p: &Plan) -> Option<u32> {
+        let q = self.off.as_ref()?;
+        crate::raum::wandform::frei_gezeichnet(p, q.id).then_some(q.id)
+    }
     pub fn shade(&mut self, p: &Plan, faint: bool) {
         if let Some(item) = p.sel.and_then(|id| find(p.current(), id)) {
             let id = item.id;

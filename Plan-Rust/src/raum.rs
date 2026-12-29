@@ -94,6 +94,8 @@ struct Scene {
     volumes: Vec<([V; 3], Rgb)>,
     // Index in book.volumes.furniture, zusammenhängende Dreiecke in volumes.
     cabinets: Vec<(usize,std::ops::Range<usize>)>,
+    /// BIM-48: Dreiecke in `volumes`, die zu einer Wand oder ihrer Öffnung gehören.
+    freie: Vec<(u32, std::ops::Range<usize>)>,
     plans: Vec<[V; 4]>,
     panes: Vec<Pane>,
     lines: Vec<Segment>,
@@ -240,6 +242,12 @@ impl Scene {
         };
         crate::keller::flaechen(doc, book, gap.max(0.) as f64, single, &mut neu);
         crate::schornstein::flaechen(doc, book, gap.max(0.) as f64, single, &mut neu);
+    }
+    /// HEI-03: Rohre und Verteiler der Fußbodenheizung.
+    fn add_fussbodenheizung(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
+        crate::fussbodenheizung::flaechen(doc, book, gap.max(0.) as f64, single, |tri, farbe| {
+            self.volumes.push((tri.map(|(p, z)| V::from(p - origin).z(z as f32)), farbe));
+        });
     }
     /// BIM-15: Bekleidung, Unterkonstruktion, Pfosten und Riegel.
     fn add_fassaden(&mut self, doc: &Doc, book: &crate::detail::Book, origin: Pt, gap: f32, single: Option<usize>) {
@@ -965,7 +973,7 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
             Kind::Wall => {
                 if let Some(w) = layers.get(&o.id) {
                     let holes = openings.get(&o.id).map(Vec::as_slice).unwrap_or_default();
-                    if wandform::zeichnen(&mut sc, o, holes, w, book, origin, selected) {
+                    if wandform::zeichnen(&mut sc, o, holes, w, origin, selected) {
                         continue; // BIM-46
                     }
                     let ab = sc.bricks.len();
@@ -1015,6 +1023,19 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
 }
 
 impl Scene {
+    /// BIM-48: Nimmt die freien Dreiecke eines ausgeblendeten Bauteils heraus.
+    fn ohne_freie(&mut self, id: u32) {
+        while let Some(i) = self.freie.iter().position(|f| f.0 == id) {
+            let weg = self.freie.remove(i).1;
+            let n = weg.len();
+            let nach = weg.end;
+            self.volumes.drain(weg);
+            let spaeter = self.freie.iter_mut().map(|f| &mut f.1).chain(self.cabinets.iter_mut().map(|c| &mut c.1));
+            for r in spaeter.filter(|r| r.start >= nach) {
+                *r = r.start - n..r.end - n;
+            }
+        }
+    }
     fn add_level(&mut self, mut floor: Scene, mut deck: Deck, exploded: bool) {
         let offset = V(0., 0., deck.top);
         for brick in &mut floor.bricks {
@@ -1035,6 +1056,8 @@ impl Scene {
             *pt = *pt + offset;
         }
         // BIM-46: Geneigte Wände liegen als freie Dreiecke im Geschoss.
+        let vorher = self.volumes.len();
+        self.freie.extend(floor.freie.drain(..).map(|(id, r)| (id, r.start + vorher..r.end + vorher)));
         self.volumes
             .extend(floor.volumes.drain(..).map(|(tri, farbe)| (tri.map(|p| p + offset), farbe)));
         let starts = self.clock();
@@ -1120,6 +1143,7 @@ fn storey_scene(
         result.add_balkone(doc, book, origin, gap, None); // BIM-32
         result.add_aussenleitungen(doc, book, origin, None); // LAND-10
         result.add_keller(doc, book, origin, gap, None); // BIM-37
+        result.add_fussbodenheizung(doc, book, origin, gap, None); // HEI-03
         if cap {
             result.add_dachwaende(doc, book, origin, gap); // BIM-13
             result.add_dachrand(doc, book, origin, gap); // BIM-13
@@ -1156,6 +1180,7 @@ fn storey_scene(
         result.add_balkone(doc, book, origin, gap, Some(ix)); // BIM-32
         result.add_aussenleitungen(doc, book, origin, Some(ix)); // LAND-10
         result.add_keller(doc, book, origin, gap, Some(ix)); // BIM-37
+        result.add_fussbodenheizung(doc, book, origin, gap, Some(ix)); // HEI-03
     }
     for (ix, floor) in house.levels.iter().enumerate() {
         if single && ix != house.active {
@@ -1709,9 +1734,11 @@ fn prepare(
             && book.vorbauten.is_empty() // BIM-38
             && book.glaswaende.is_empty() // BIM-39
             && book.ausbau.is_empty()
+            && book.fussbodenheizung.is_empty() // HEI-03
             && book.tragwerk.is_empty()
             && book.hausgruppe.is_empty() // BIM-40
             && book.hallenbau.is_empty() // BIM-42
+            && book.durchbrueche.leer() // KOD-06
         {
             return scene(doc, selected);
         }
@@ -1721,6 +1748,7 @@ fn prepare(
         sc.add_oeffnungen(doc, book, origin, 0., None); // BIM-14
         sc.add_fassaden(doc, book, origin, 0., None); // BIM-15
         sc.add_ausbau(doc, book, origin, 0., None); // BIM-17
+        sc.add_fussbodenheizung(doc, book, origin, 0., None); // HEI-03
         sc.add_vorbauten(doc, book, origin, 0., None, cap); // BIM-38
         sc.add_nachbarhaeuser(doc, book, origin, 0., cap); // BIM-40
         if cap {

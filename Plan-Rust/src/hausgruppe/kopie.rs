@@ -72,6 +72,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             erschliessung => "Rampen, Schächte und Aufzüge",
             keller => "Kellerabdichtung",
             schornsteine => "Schornsteine und Feuerstätten",
+            fussbodenheizung => "Fußbodenheizung",
             brandschutz => "Brandabschnitte",
             barrierefrei => "Bewegungsflächen",
             vorbauten => "Vordächer und Wintergärten",
@@ -79,7 +80,8 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             raumtypen => "Raum- und Geschosstypen",
             hallenbau => "Hallen und Tiefgaragen",
             balkone => "Balkone, Loggien und Terrassen",
-            einheiten => "Wohnungen und Nutzungseinheiten",;
+            einheiten => "Wohnungen und Nutzungseinheiten",
+            zonen => "Thermische Zonen",;
         lassen
             coordinates => "Vermessung",
             cameras => "Kameraprofile",
@@ -99,6 +101,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             sheets => "Planblätter",
             phases => "Bauphasen",
             renovation => "Umbaustände",
+            abfangungen => "Abfangungen",
             references => "Referenzmodelle",
             detailauftraege => "Detailaufträge",
             anschlussdetails => "Anschlussdetails",
@@ -109,8 +112,12 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             tragwerksstand => "Tragwerksstand",
             aussenleitungen => "Leitungen im Außenbereich",
             kollisionen => "Kollisionsprüfung",
+            durchbruchsanfragen => "Durchbruchsanfragen",
+            durchbrueche => "Durchbrüche",
+            papierplaene => "Papierpläne",
+            fachbauteile => "Angaben aus IFC-Dateien",
             history => "Detailverlauf",;
-        projekt meta releases agent office regelwerk richtpreise hausgruppe;
+        projekt meta releases agent office regelwerk richtpreise standortlasten hausgruppe ausfuehrung;
     }
 }
 
@@ -159,6 +166,10 @@ pub(crate) fn gespiegelt(doc: &Doc, book: &Book) -> R<Kopie> {
 
 /// Prüft den neuen Inhalt wie beim Öffnen einer Datei.
 fn fertig(doc: Doc, mut book: Book, fehlend: Vec<&'static str>) -> R<Kopie> {
+    // KOD-06: Ohne Durchbrüche bleibt auch die mehrschichtige Decke geschlossen.
+    let mut decken = std::mem::take(&mut book.decken);
+    crate::durchbruch::decken_oeffnen(&book, &mut decken);
+    book.decken = decken;
     book.sync(&doc);
     detail::validate_geometry_edit(&doc, &book).map_err(|e| format!("Das Haus lässt sich nicht kopieren. {e}"))?;
     Ok(Kopie { doc, book, fehlend })
@@ -181,6 +192,10 @@ fn hindernisse(doc: &Doc, book: &Book) -> R<()> {
     }
     if !book.erschliessung.is_empty() {
         return Err("Rampen, Schächte und Aufzüge lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren.".into());
+    }
+    // HEI-03
+    if !book.fussbodenheizung.is_empty() {
+        return Err("Die Fußbodenheizung lässt sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu anlegen.".into());
     }
     if !book.schornsteine.is_empty() {
         return Err("Schornsteine und Feuerstätten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());

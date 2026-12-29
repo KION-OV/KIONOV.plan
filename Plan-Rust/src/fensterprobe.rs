@@ -7,6 +7,7 @@ mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
+mod lastabtragsbild; // STR-09
 mod tuerbild; // BIM-39
 mod ausbaubild; // BIM-41
 mod hausgruppebild; // BIM-40
@@ -25,11 +26,15 @@ mod kostenbild; // KOS-03
 mod kennzahlenbild; // LIVE-01
 mod beschriftungsbild; // PLN-07
 mod entscheidungsbild; // LIVE-04
+mod installationsbild; // PLN-19
 mod planbild; // PLN-05
+mod ausfuehrungsschnittbild; // PLN-14
 mod listenbild; // PLN-08
+mod ausgabebild; // IFC-13
 mod entwaesserungsbild; // REG-04
 mod tragwerksbild; // LIVE-05
 mod fachbild;
+mod serienbild; // DET-06
 mod technikbild;
 mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
@@ -42,7 +47,20 @@ pub(crate) mod achsenbild; // BIM-33
 pub(crate) mod balkonbild; // BIM-32
 pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
+pub(crate) mod fussbodenbild; // HEI-03
 pub(crate) mod wandformbild; // BIM-46
+mod ausfuehrungsblattbild; // PLN-18
+mod ausfuehrungsgrundrissbild; // PLN-13
+mod tragwerksplanbild; // PLN-06
+mod revisionsbild; // PLN-11
+mod rohbaubild; // PLN-15
+pub(crate) mod werkblattbild; // PLN-16
+pub(crate) mod flaechenbild; // PLN-17
+mod leistungsbild; // PLN-09
+pub(crate) mod kostenstandbild; // PLN-10
+mod zonenbild; // ENE-01, KUE-01
+mod papierplanbild; // ENT-04
+mod fachbauteilbild; // IFC-10
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -145,8 +163,10 @@ const ERSCHLIESSUNGSBILD: usize = FLACHDACHBILD + flachdachbild::NAMEN.len();
 /// BIM-37: Erstes Bild zum Keller, danach das erste zum Schornstein.
 const KELLERBILD: usize = ERSCHLIESSUNGSBILD + erschliessungsbild::NAMEN.len();
 const SCHORNSTEINBILD: usize = KELLERBILD + kellerbild::NAMEN.len();
+/// HEI-03: Erstes Bild der Fußbodenheizung.
+const FUSSBODENBILD: usize = SCHORNSTEINBILD + schornsteinbild::NAMEN.len();
 /// BIM-20: Erstes Bild des Referenzwohnhauses.
-const REFERENZBILD: usize = SCHORNSTEINBILD + schornsteinbild::NAMEN.len();
+const REFERENZBILD: usize = FUSSBODENBILD + fussbodenbild::NAMEN.len();
 /// BIM-31: Erstes Bild des Referenzumbaus.
 const UMBAUBILD: usize = REFERENZBILD + referenzbild::NAMEN.len();
 /// BIM-28: Erstes Bild des Referenzhotels.
@@ -204,6 +224,40 @@ const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
 const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
 /// BIM-46: Erstes Bild der Wandformen.
 const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
+/// PLN-11: Erstes Bild zur Revision am Blatt.
+const REVISIONSBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
+/// PLN-18: Erstes Bild zum Blattaufbau der Ausführungspläne.
+const AUSFUEHRUNGSBLATTBILD: usize = REVISIONSBILD + revisionsbild::NAMEN.len();
+/// PLN-13: Erstes Bild zum Ausführungsgrundriss.
+const AUSFUEHRUNGSGRUNDRISSBILD: usize = AUSFUEHRUNGSBLATTBILD + ausfuehrungsblattbild::NAMEN.len();
+/// PLN-15: Erstes Bild der Rohbaupläne.
+const ROHBAUBILD: usize = AUSFUEHRUNGSGRUNDRISSBILD + ausfuehrungsgrundrissbild::NAMEN.len();
+/// PLN-14: Erstes Bild der Ausführungsschnitte und Ansichten.
+const AUSFUEHRUNGSSCHNITTBILD: usize = ROHBAUBILD + rohbaubild::NAMEN.len();
+/// PLN-16: Erstes Bild der Werkblätter.
+const WERKBLATTBILD: usize = AUSFUEHRUNGSSCHNITTBILD + ausfuehrungsschnittbild::NAMEN.len();
+/// PLN-17: Erstes Bild der Boden-, Decken- und Dachpläne.
+const FLAECHENBILD: usize = WERKBLATTBILD + werkblattbild::NAMEN.len();
+/// PLN-19: Erstes Bild der Installationspläne.
+const INSTALLATIONSBILD: usize = FLAECHENBILD + flaechenbild::NAMEN.len();
+/// PLN-06: Erstes Bild der Bewehrungs- und Montagepläne.
+const TRAGWERKSPLANBILD: usize = INSTALLATIONSBILD + installationsbild::NAMEN.len();
+/// DET-06: Erstes Bild zur Teilfreigabe von Detailserien.
+const SERIENBILD: usize = TRAGWERKSPLANBILD + tragwerksplanbild::NAMEN.len();
+/// PLN-09: Erstes Bild des Leistungsverzeichnisses.
+const LEISTUNGSBILD: usize = SERIENBILD + serienbild::NAMEN.len();
+/// PLN-10: Erstes Bild der Kostenfortschreibung.
+const KOSTENSTANDBILD: usize = LEISTUNGSBILD + leistungsbild::NAMEN.len();
+/// STR-09: Erstes Bild zum Lastabtrag im Umbau.
+const LASTABTRAGSBILD: usize = KOSTENSTANDBILD + kostenstandbild::NAMEN.len();
+/// ENE-01, KUE-01: Erstes Bild der thermischen Zonen.
+const ZONENBILD: usize = LASTABTRAGSBILD + lastabtragsbild::NAMEN.len();
+/// ENT-04: Erstes Bild zum Papierplan.
+const PAPIERPLANBILD: usize = ZONENBILD + zonenbild::NAMEN.len();
+/// IFC-10: Erstes Bild der Bauteile aus IFC.
+const FACHBAUTEILBILD: usize = PAPIERPLANBILD + papierplanbild::NAMEN.len();
+/// IFC-13: Erstes Bild zum Fenster „Ausgeben“.
+const AUSGABEBILD: usize = FACHBAUTEILBILD + fachbauteilbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -464,6 +518,7 @@ impl Plan {
         names.extend(erschliessungsbild::NAMEN); // BIM-16
         names.extend(kellerbild::NAMEN); // BIM-37
         names.extend(schornsteinbild::NAMEN); // BIM-37
+        names.extend(fussbodenbild::NAMEN); // HEI-03
         names.extend(referenzbild::NAMEN); // BIM-20
         names.extend(umbaubild::NAMEN); // BIM-31
         names.extend(hotelbild::NAMEN); // BIM-28
@@ -494,6 +549,23 @@ impl Plan {
         names.extend(kostenbild::NAMEN); // KOS-03
         names.extend(tragwerksbild::NAMEN); // LIVE-05
         names.extend(wandformbild::NAMEN); // BIM-46
+        names.extend(revisionsbild::NAMEN); // PLN-11
+        names.extend(ausfuehrungsblattbild::NAMEN); // PLN-18
+        names.extend(ausfuehrungsgrundrissbild::NAMEN); // PLN-13
+        names.extend(rohbaubild::NAMEN); // PLN-15
+        names.extend(ausfuehrungsschnittbild::NAMEN); // PLN-14
+        names.extend(werkblattbild::NAMEN); // PLN-16
+        names.extend(flaechenbild::NAMEN); // PLN-17
+        names.extend(installationsbild::NAMEN); // PLN-19
+        names.extend(tragwerksplanbild::NAMEN); // PLN-06
+        names.extend(serienbild::NAMEN); // DET-06
+        names.extend(leistungsbild::NAMEN); // PLN-09
+        names.extend(kostenstandbild::NAMEN); // PLN-10
+        names.extend(lastabtragsbild::NAMEN); // STR-09
+        names.extend(zonenbild::NAMEN); // ENE-01, KUE-01
+        names.extend(papierplanbild::NAMEN); // ENT-04
+        names.extend(fachbauteilbild::NAMEN); // IFC-10
+        names.extend(ausgabebild::NAMEN); // IFC-13
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -629,6 +701,11 @@ impl Plan {
             let pixels: Vec<u8> = img.pixels.iter().flat_map(|x| x.to_array()).collect();
             w.write_image_data(&pixels).unwrap();
             w.finish().unwrap();
+            // PLN-13: Das ganze Blatt zusätzlich als PDF in voller Schärfe.
+            if name == ausfuehrungsgrundrissbild::NAMEN[0] {
+                let pdf = crate::planbuch::pdf(&self.doc, &self.book).expect("Blatt als PDF");
+                std::fs::write(r.dir.join(format!("{name}.pdf")), pdf).unwrap();
+            }
             r.frames = 0;
             r.index += 1;
             if r.index == 1 {
@@ -655,6 +732,7 @@ impl Plan {
                             || *n == ERSCHLIESSUNGSBILD // BIM-16
                             || *n == KELLERBILD // BIM-37
                             || *n == SCHORNSTEINBILD // BIM-37
+                            || *n == FUSSBODENBILD // HEI-03
                             || *n == REFERENZBILD // BIM-20
                             || *n == UMBAUBILD // BIM-31
                             || *n == HOTELBILD // BIM-28
@@ -683,6 +761,23 @@ impl Plan {
                             || *n == KOLLISIONSBILD // KOD-04, KOD-05
                             || *n == TRAGWERKSBILD // LIVE-05
                             || *n == WANDFORMBILD // BIM-46
+                            || *n == REVISIONSBILD // PLN-11
+                            || *n == AUSFUEHRUNGSBLATTBILD // PLN-18
+                            || *n == AUSFUEHRUNGSGRUNDRISSBILD // PLN-13
+                            || *n == ROHBAUBILD // PLN-15
+                            || *n == AUSFUEHRUNGSSCHNITTBILD // PLN-14
+                            || *n == WERKBLATTBILD // PLN-16
+                            || *n == FLAECHENBILD // PLN-17
+                            || *n == INSTALLATIONSBILD // PLN-19
+                            || *n == TRAGWERKSPLANBILD // PLN-06
+                            || *n == SERIENBILD // DET-06
+                            || *n == LEISTUNGSBILD // PLN-09
+                            || *n == KOSTENSTANDBILD // PLN-10
+                            || *n == LASTABTRAGSBILD // STR-09
+                            || *n == ZONENBILD // ENE-01, KUE-01
+                            || *n == PAPIERPLANBILD // ENT-04
+                            || *n == FACHBAUTEILBILD // IFC-10
+                            || *n == AUSGABEBILD // IFC-13
                     })
                 {
                     r.index = first;
@@ -795,6 +890,23 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= AUSGABEBILD => ausgabebild::screen(self, n - AUSGABEBILD), // IFC-13
+                n if n >= FACHBAUTEILBILD => fachbauteilbild::screen(self, n - FACHBAUTEILBILD), // IFC-10
+                n if n >= PAPIERPLANBILD => papierplanbild::screen(self, n - PAPIERPLANBILD), // ENT-04
+                n if n >= ZONENBILD => zonenbild::screen(self, n - ZONENBILD), // ENE-01, KUE-01
+                n if n >= LASTABTRAGSBILD => lastabtragsbild::screen(self, n - LASTABTRAGSBILD), // STR-09
+                n if n >= KOSTENSTANDBILD => kostenstandbild::screen(self, n - KOSTENSTANDBILD), // PLN-10
+                n if n >= LEISTUNGSBILD => leistungsbild::screen(self, n - LEISTUNGSBILD), // PLN-09
+                n if n >= SERIENBILD => serienbild::screen(self, n - SERIENBILD), // DET-06
+                n if n >= TRAGWERKSPLANBILD => tragwerksplanbild::screen(self, n - TRAGWERKSPLANBILD), // PLN-06
+                n if n >= INSTALLATIONSBILD => installationsbild::screen(self, n - INSTALLATIONSBILD), // PLN-19
+                n if n >= FLAECHENBILD => flaechenbild::screen(self, n - FLAECHENBILD), // PLN-17
+                n if n >= WERKBLATTBILD => werkblattbild::screen(self, n - WERKBLATTBILD), // PLN-16
+                n if n >= AUSFUEHRUNGSSCHNITTBILD => ausfuehrungsschnittbild::screen(self, n - AUSFUEHRUNGSSCHNITTBILD), // PLN-14
+                n if n >= ROHBAUBILD => rohbaubild::screen(self, n - ROHBAUBILD), // PLN-15
+                n if n >= AUSFUEHRUNGSGRUNDRISSBILD => ausfuehrungsgrundrissbild::screen(self, n - AUSFUEHRUNGSGRUNDRISSBILD), // PLN-13
+                n if n >= AUSFUEHRUNGSBLATTBILD => ausfuehrungsblattbild::screen(self, n - AUSFUEHRUNGSBLATTBILD), // PLN-18
+                n if n >= REVISIONSBILD => revisionsbild::screen(self, n - REVISIONSBILD), // PLN-11
                 n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
                 n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
                 n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03
@@ -825,6 +937,7 @@ impl Plan {
                 n if n >= HOTELBILD => hotelbild::screen(self, n - HOTELBILD), // BIM-28
                 n if n >= UMBAUBILD => umbaubild::screen(self, n - UMBAUBILD), // BIM-31
                 n if n >= REFERENZBILD => referenzbild::screen(self, n - REFERENZBILD), // BIM-20
+                n if n >= FUSSBODENBILD => fussbodenbild::screen(self, n - FUSSBODENBILD), // HEI-03
                 n if n >= SCHORNSTEINBILD => schornsteinbild::screen(self, n - SCHORNSTEINBILD), // BIM-37
                 n if n >= KELLERBILD => kellerbild::screen(self, n - KELLERBILD), // BIM-37
                 n if n >= ERSCHLIESSUNGSBILD => erschliessungsbild::screen(self, n - ERSCHLIESSUNGSBILD), // BIM-16

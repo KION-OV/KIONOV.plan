@@ -85,7 +85,7 @@ pub(crate) fn teile(doc: &Doc, book: &Book, l: &Blattliste) -> usize {
 }
 
 /// Zeichen, die eine PDF-Standardschrift nicht kennt.
-fn druckbar(t: &str) -> String {
+pub(crate) fn druckbar(t: &str) -> String {
     t.chars()
         .map(|c| match c {
             '\u{2212}' => '–',

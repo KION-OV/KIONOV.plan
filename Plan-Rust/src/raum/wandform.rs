@@ -6,7 +6,7 @@
 //! immer senkrecht. Ihre Auswahl läuft deshalb über den Sehstrahl.
 use super::*;
 use crate::baukoerper::wandform::{
-    schichtung::{verformt, Einbaubezug, Quader, Schichtung, BILD},
+    schichtung::{am_rand, an_geneigter, gestossen, Einbaubezug, Quader, Schichtung, BILD},
     Point, Wall,
 };
 use crate::detail::Book;
@@ -21,33 +21,35 @@ fn frei(sc: &mut Scene, dreiecke: &[[Point; 3]], origin: Pt, farbe: Rgb) {
     sc.volumes.extend(dreiecke.iter().map(|t| (t.map(|p| eckpunkt(p, origin)), farbe)));
 }
 
-/// Zeichnet eine Wand mit Bogen, Neigung, Enddicke oder schräger Laibung.
+/// Zeichnet eine Wand mit Bogen, Neigung, Enddicke oder schräger Laibung, seit
+/// BIM-48 auch eine gerade Wand, deren Stirn an einer geneigten Wand anliegt.
 /// `false` bei jeder anderen Wand, dann gilt der bisherige Weg.
 pub(super) fn zeichnen(
     sc: &mut Scene,
     w: &Item,
     holes: &[&Item],
     schichten: &crate::schichten::Wand,
-    book: &Book,
     origin: Pt,
     selected: Option<u32>,
 ) -> bool {
-    let Some(form) = verformt(book, w, holes) else { return false };
+    let Some(g) = schichten.gestalt.as_deref().filter(|g| g.verformt()) else { return false };
+    let form = &g.form;
     // Farben, Rahmen und Beschläge entstehen wie an der geraden Wand.
     let mut roh = Scene::default();
     super::wall(&mut roh, w, holes, origin, selected, schichten);
     if roh.plans.is_empty() {
         return false;
     }
-    let geneigt = form.profile.lean != 0.;
-    grundflaeche(sc, &form, origin);
-    let s = Schichtung::neu(&form, w, &schichten.teile);
+    let geneigt = form.profile.lean != 0. || g.gang != [0.; 2];
+    grundflaeche(sc, form, origin);
+    let s = g.schichtung(&schichten.teile);
+    let anfang = sc.volumes.len();
     let mut steine = roh.bricks.iter();
     for (i, t) in schichten.teile.iter().enumerate() {
         let stein = if t.lage == Lage::Glas { None } else { steine.next() };
         let Some(k) = s.koerper(i, t, BILD) else {
             // Randkörper der Platte bleiben an der Plattenkante.
-            if crate::baukoerper::wandform::schichtung::am_rand(t.lage) {
+            if am_rand(t.lage) {
                 sc.bricks.extend(stein.copied());
             }
             continue;
@@ -76,10 +78,17 @@ pub(super) fn zeichnen(
             })),
         }
     }
+    let merken = |sc: &mut Scene, id: u32, von: usize| {
+        if sc.volumes.len() > von {
+            sc.freie.push((id, von..sc.volumes.len()));
+        }
+    };
+    merken(sc, w.id, anfang);
     let rest: Vec<Brick> = steine.copied().collect();
     let u = (w.b - w.a) * w.a.dist(w.b).recip();
     for &o in holes {
-        let e = Einbaubezug::neu(&form, w, o);
+        let anfang = sc.volumes.len();
+        let e = Einbaubezug::neu(form, w, o);
         let m = (o.a + o.b) * 0.5;
         // Lage an der geraden Wand auf die Wandform übertragen.
         let ort = |c: V| -> Point {
@@ -110,24 +119,25 @@ pub(super) fn zeichnen(
             };
             frei(sc, &q.dreiecke(), origin, if g.selected { mix(GLAS, PETROL, 0.64) } else { GLAS });
         }
+        merken(sc, o.id, anfang);
         for l in roh.lines.iter().filter(|l| l.owner == o.id) {
             sc.lines.push(Segment { a: neu(l.a), b: neu(l.b), ..*l });
         }
     }
     if geneigt {
-        umriss(sc, &form, origin, selected == Some(w.id));
+        umriss(sc, &s, w.id, origin, selected == Some(w.id));
     }
     true
 }
 
 /// Freie Dreiecke tragen keine Kennung. Der Umriss gehört zur Wand und zeigt
 /// ihre Auswahl.
-fn umriss(sc: &mut Scene, form: &Wall, origin: Pt, gewaehlt: bool) {
+fn umriss(sc: &mut Scene, wand: &Schichtung, id: u32, origin: Pt, gewaehlt: bool) {
     let (color, weight) = if gewaehlt { (PETROL, 3.) } else { (mix(WHITE, DARK, 0.35), 0.7) };
     let mut linie = |a: Point, b: Point| {
-        sc.lines.push(Segment { owner: form.id, a: eckpunkt(a, origin), b: eckpunkt(b, origin), color, weight });
+        sc.lines.push(Segment { owner: id, a: eckpunkt(a, origin), b: eckpunkt(b, origin), color, weight });
     };
-    let seiten = [0., 1.].map(|q| form.seite(q, BILD));
+    let seiten = [0., 1.].map(|q| wand.umriss(q, BILD));
     for s in &seiten {
         for (i, &p) in s.iter().enumerate() {
             linie(p, s[(i + 1) % s.len()]);
@@ -157,11 +167,11 @@ pub(super) fn erstbild(
     origin: Pt,
     selected: Option<u32>,
 ) -> bool {
-    if !book.volumes.forms.0.get(&w.id).is_some_and(|p| p.verformt(w.thick)) {
+    if !book.volumes.forms.0.get(&w.id).is_some_and(|p| p.verformt(w.thick)) && !an_geneigter(book, &doc.items, w) {
         return false;
     }
     let Some(teile) = crate::schichten::einzelwand(doc, book, w, holes) else { return false };
-    let fertig = zeichnen(sc, w, holes, &teile, book, origin, selected);
+    let fertig = zeichnen(sc, w, holes, &teile, origin, selected);
     // Ohne Grundflächen erkennt die Szene das Erstbild.
     sc.plans.clear();
     fertig
@@ -185,9 +195,16 @@ pub(super) fn treffer(
     z: f32,
     strahl: impl Fn([V; 3]) -> Option<(f32, V)>,
 ) -> Option<Option<Treffer>> {
-    let p = book.volumes.forms.0.get(&w.id).filter(|p| p.verformt(w.thick))?;
+    let p = book.volumes.forms.0.get(&w.id).filter(|p| p.verformt(w.thick));
+    if p.is_none() && !an_geneigter(book, &doc.items, w) {
+        return None;
+    }
     let holes: Vec<_> = doc.items.iter().filter(|o| o.host == w.id && o.kind.is_opening()).collect();
-    let form = p.am_dach(book, w, &holes).ok()?;
+    let form = match p {
+        Some(p) => p.am_dach(book, w, &holes).ok()?,
+        None => gestossen(w, &holes)?,
+    };
+    let frei = p.is_none() || form.profile.lean != 0.;
     let netz = form.gross_mesh(BILD).ok()?;
     let vorn = netz
         .faces
@@ -199,17 +216,23 @@ pub(super) fn treffer(
         Treffer {
             t,
             oeffnung: form.oeffnung_bei(ort, (v.2 - z) as f64),
-            spiel: if form.profile.lean != 0. { 0.06 } else { 0. },
+            spiel: if frei { 0.06 } else { 0. },
         }
     }))
 }
-/// Gehört das Bauteil zu einer geneigten Wand, deren Dreiecke ohne Kennung
-/// gezeichnet sind?
+/// Gehört das Bauteil zu einer Wand, deren Dreiecke ohne Kennung gezeichnet sind?
 pub(super) fn ohne_kennung(p: &crate::app::Plan, hit: &Hit3d) -> bool {
     let Hit3d::Element(ix, id) = hit else { return false };
     let doc = p.book.house.as_ref().map_or(p.current(), |h| h.doc(p.current(), *ix));
-    let geneigt = |w: u32| p.book.volumes.forms.0.get(&w).is_some_and(|f| f.lean != 0.);
-    crate::app::find(doc, *id).is_some_and(|i| geneigt(if i.kind.is_opening() { i.host } else { i.id }))
+    let frei = |w: u32| {
+        p.book.volumes.forms.0.get(&w).is_some_and(|f| f.lean != 0.)
+            || crate::app::find(doc, w).is_some_and(|w| an_geneigter(&p.book, &doc.items, w))
+    };
+    crate::app::find(doc, *id).is_some_and(|i| frei(if i.kind.is_opening() { i.host } else { i.id }))
+}
+/// Wie `ohne_kennung` für eine Wand oder Öffnung in irgendeinem Geschoss.
+pub(super) fn frei_gezeichnet(p: &crate::app::Plan, id: u32) -> bool {
+    geneigte(p) && (0..p.book.house.as_ref().map_or(1, |h| h.levels.len())).any(|ix| ohne_kennung(p, &Hit3d::Element(ix, id)))
 }
 pub(super) fn geneigte(p: &crate::app::Plan) -> bool {
     p.book.volumes.forms.0.values().any(|f| f.lean != 0.)

@@ -80,6 +80,13 @@ impl Basis {
         ]
     }
 }
+/// PLN-06 · Ecke des Querschnitts am Trägeranfang in Metern und die Achsen
+/// längs der Breite, der Höhe und der Trägerachse.
+pub(crate) fn rahmen(f: &Feld) -> R<(P, [P; 3])> {
+    let b = Basis::neu(f)?;
+    let ecke = sub(sub(b.a, mul(b.x, b.u)), mul(b.y, b.v));
+    Ok((mul(ecke, 0.001), [b.x, b.y, b.s]))
+}
 fn zahl(s: &str) -> Option<f64> {
     s.trim()
         .replace(',', ".")

@@ -7,11 +7,13 @@
 //! Bauteile mit dem vorhandenen Tragwerkskern. Beide lesen nur eine Kopie des Projekts.
 //! Bestätigte Tragwerksangaben und gespeicherte Ergebnisse bleiben unberührt.
 use super::{Abbruch, Fach, Modellstand, Rechner, Stand};
+use crate::detail::Book;
 use std::sync::{Mutex, OnceLock};
 use tragwerk::ueberschlag::{self, Projektlasten, Speicher};
 
-mod eingaben;
+pub(crate) mod eingaben; // STR-09
 mod meldungen;
+pub(crate) mod standort; // LIVE-06
 pub(super) use meldungen::HOECHSTENS;
 #[cfg(test)]
 mod tests;
@@ -19,16 +21,16 @@ mod tests;
 pub(crate) struct Tragwerk;
 
 /// Gelöste Decken bleiben über mehrere Zeichenschritte erhalten.
-fn speicher() -> &'static Speicher {
+pub(crate) fn speicher() -> &'static Speicher {
     static S: OnceLock<Speicher> = OnceLock::new();
     S.get_or_init(Speicher::default)
 }
 
 /// Lasten aus dem gesicherten Tragwerksstand. Er kann groß sein und wird nur
 /// nach einer Änderung neu gelesen.
-fn projektlasten(m: &Modellstand) -> Result<Projektlasten, String> {
+fn projektlasten(book: &Book) -> Result<Projektlasten, String> {
     static LETZTE: Mutex<Option<(String, Projektlasten)>> = Mutex::new(None);
-    let Some(f) = &m.book.tragwerksstand.stand else {
+    let Some(f) = &book.tragwerksstand.stand else {
         return Ok(Projektlasten::default());
     };
     let mut letzte = LETZTE.lock().unwrap_or_else(|e| e.into_inner());
@@ -58,7 +60,10 @@ fn laufen(m: &Modellstand, abbruch: &Abbruch, speicher: Option<&Speicher>) -> Re
         Some(s) => ueberschlag::rechnen(&plan, &e.vorgaben, s, stop)?,
         None => ueberschlag::erkennen(&plan, &e.vorgaben, stop)?,
     };
-    Ok(ergebnis.map(|r| meldungen::stand(m, &plan, &e, &r, speicher.is_some())))
+    let Some(r) = ergebnis else { return Ok(None) };
+    let mut stand = meldungen::stand(m, &plan, &e, &r, speicher.is_some());
+    crate::tragwerksumbau::ergaenzen(&mut stand, m, &plan, &e, speicher, stop); // STR-09
+    Ok((!abbruch.gesetzt()).then_some(stand))
 }
 
 impl Rechner for Tragwerk {

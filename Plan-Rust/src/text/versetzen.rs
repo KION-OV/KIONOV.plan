@@ -1,5 +1,5 @@
 //! PLN-07 · Automatische Beschriftungen mit der Maus versetzen. Grundriss und
-//! Schnitt nutzen dieselbe Eingabe. Ein Zug ist ein [`Auftrag`] und damit ein
+//! Schnitt nutzen dieselbe Eingabe, ebenso das Anschlussdetail (DET-06). Ein Zug ist ein [`Auftrag`] und damit ein
 //! Schritt im Verlauf.
 use super::bildschirm::Blick;
 use super::schild::{Ansicht, Handlage};
@@ -35,6 +35,12 @@ impl Plan {
         let gleich = |a: &Ansicht| std::mem::discriminant(a) == std::mem::discriminant(&b.ansicht);
         self.text.blicke.retain(|x| !gleich(&x.ansicht));
         self.text.blicke.push(b);
+    }
+    /// Anschlussdetail im offenen Fenster „Anschluss ausarbeiten“, damit auch
+    /// der Agent es findet.
+    pub(crate) fn detailansicht(&self) -> Option<Ansicht> {
+        let mut blicke = self.text.blicke.iter().filter(|_| self.anschlussdetail.zeigt_etwas());
+        blicke.find(|b| matches!(b.ansicht, Ansicht::Detail { .. })).map(|b| b.ansicht)
     }
     pub(crate) fn blick(&self, ansicht: Ansicht) -> Option<&Blick> {
         self.text.blicke.iter().find(|b| b.ansicht == ansicht)
@@ -84,8 +90,11 @@ impl Plan {
             let (unten, zeiger, esc) =
                 ui.input(|i| (i.pointer.primary_down(), i.pointer.latest_pos(), i.key_pressed(Key::Escape)));
             if z.lage.ansicht != ansicht {
-                // Der Zug gehört einer anderen Ansicht, die ihn abschließt.
-                if unten {
+                // Der Zug gehört einer anderen Ansicht, die ihn abschließt. Sie
+                // kann im Bild des Loslassens erst später an die Reihe kommen.
+                // Ist sie nicht mehr offen, verfällt er im nächsten Bild.
+                let los = ui.input(|i| i.pointer.button_released(PointerButton::Primary));
+                if unten || los {
                     self.text.schildzug = Some(z);
                 }
                 return false;
@@ -120,8 +129,8 @@ impl Plan {
                 match ansicht {
                     Ansicht::Grundriss { .. } if self.tool != Tool::Select => return false,
                     Ansicht::Grundriss { .. } => self.kontext_setzen(crate::kontext::Ziel::Schild(id), punkt, false),
-                    // Der Schnitt hat kein Kontextmenü.
-                    Ansicht::Schnitt => self.schild_ausfuehren(&Auftrag::SchildLoesen { id }),
+                    // Schnitt und Detail haben kein Kontextmenü.
+                    Ansicht::Schnitt | Ansicht::Detail { .. } => self.schild_ausfuehren(&Auftrag::SchildLoesen { id }),
                 }
                 return true;
             }

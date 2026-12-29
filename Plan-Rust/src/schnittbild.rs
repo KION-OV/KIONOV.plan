@@ -25,6 +25,7 @@ mod wanddecke;
 mod randfuss; // BIM-04
 mod holzdecke; // BIM-04
 mod treppenansicht; // BIM-16
+pub(crate) mod ausfuehrung; // PLN-14
 pub(crate) use geschosse::Prepared;
 const INK: u32 = 0x172b37;
 const SUB: u32 = 0x465f6c;
@@ -847,7 +848,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     let mut b = Bild::default();
     let by_id = Elements::new(doc);
     let formen = wandform::Formen::neu(book, &by_id); // BIM-46
-    let angepasst = formen.profil(p);
+    let angepasst = formen.profil(p, || std::borrow::Cow::Owned(crate::raeume::im_modell(doc, book)));
     let p = angepasst.as_ref().unwrap_or(p);
     let first = p.parts.iter().find_map(|q| by_id.get(&q.wall));
     let extra = book.volumes.sections(book, p.a, p.b);
@@ -939,7 +940,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     let stamps = if book.rooms.is_empty() {
         Vec::new()
     } else {
-        crate::raumdaten::stamps(book, 0, &crate::raeume::erkennen(doc))
+        crate::raumdaten::stamps(book, 0, &crate::raeume::im_modell(doc, book))
     };
     for z in &p.rooms {
         let a = v.x(z.x0);
@@ -1663,7 +1664,12 @@ fn stack(
         } else {
             wandform::Formen::neu(book, &Elements::new(house.doc(doc, i)))
         };
-        if let Some(neu) = formen.profil(&drawn) {
+        // BIM-48: Räume mit den Kanten geformter Wände.
+        let raeume = || match level {
+            Some(data) => std::borrow::Cow::Borrowed(data.geformt.as_slice()),
+            None => std::borrow::Cow::Owned(crate::raeume::im_modell(house.doc(doc, i), book)),
+        };
+        if let Some(neu) = formen.profil(&drawn, raeume) {
             drawn = neu;
         }
         wandformen.push(formen);
@@ -2064,6 +2070,9 @@ fn stack(
     gruendach::zeichnen(&mut b, &mut zellen, &absolut, &begruenung); // BIM-23
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
+    if let Some(view) = model.as_deref_mut() {
+        view.zellen = std::mem::take(&mut zellen.liste); // PLN-14
+    }
     dachsicherheit::zeichnen(&mut b, &absolut, &sicherung); // BIM-26
     dachrand::zeichnen(&mut b, &absolut, &dachrand_teile); // BIM-13
     if !roof.is_empty() && !compact {

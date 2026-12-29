@@ -402,6 +402,14 @@ impl Plan {
         let Some(pr) = self.ng.drafts.get(&id) else {
             return false;
         };
+        // DET-06: Angaben zur Abdichtung gehören zur Serie und gingen hier verloren.
+        if self.campaign.gruppen.eingaben.contains_key(&id) {
+            self.note(
+                format!("F-{id:02} hat auch einen Vorschlag zur Abdichtung. Bitte unter „Fensterdetails“ freigeben."),
+                true,
+            );
+            return false;
+        }
         match pr.checked(&self.doc, &self.book) {
             Ok((doc, book)) => {
                 if let Err(e) = self.try_commit_all(doc, book, false) {

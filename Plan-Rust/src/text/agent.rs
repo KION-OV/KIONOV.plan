@@ -10,8 +10,8 @@ use serde_json::{json, Value};
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "beschriftung",
     titel: "Beschriftungen",
-    beschreibung: "Maßzahlen, Höhenkoten, Raumstempel und andere Beschriftungen im Grundriss oder Schnitt an einen anderen Platz setzen oder wieder automatisch anordnen. Der Inhalt kommt weiter aus dem Modell.",
-    anleitung: "Fachauftrag Beschriftungen. Koordinaten in Metern. Im Grundriss wie im Plan: x nach rechts, y nach unten. Im Schnitt ist x der Weg ab dem Anfang der Schnittlinie und y die absolute Höhe nach oben. „schild_versetzen“ übernimmt „ansicht“, „schild“ und „anker“ unverändert aus „daten“ und setzt „ort“ auf die neue Mitte des Texts. Hat die Beschriftung schon eine „handlage“, gehört diese Nummer in „id“. „schild_loesen“ mit der Nummer der Handlage ordnet wieder automatisch an. Werte und Texte lassen sich hier nicht ändern. Genau ein Auftrag je Antwort. Ist nicht klar, welche Beschriftung gemeint ist oder wohin sie soll, frage nach.",
+    beschreibung: "Maßzahlen, Höhenkoten, Raumstempel und andere Beschriftungen im Grundriss, im Schnitt oder im geöffneten Anschlussdetail an einen anderen Platz setzen oder wieder automatisch anordnen. Der Inhalt kommt weiter aus dem Modell.",
+    anleitung: "Fachauftrag Beschriftungen. Koordinaten in Metern. Im Grundriss wie im Plan: x nach rechts, y nach unten. Im Schnitt ist x der Weg ab dem Anfang der Schnittlinie und y die absolute Höhe nach oben. Im Anschlussdetail zählen x nach rechts und y nach unten in Metern des Bauteils, die Lage gilt für das Fenster, den Schnitt und den Maßstab in „ansicht“. „schild_versetzen“ übernimmt „ansicht“, „schild“ und „anker“ unverändert aus „daten“ und setzt „ort“ auf die neue Mitte des Texts. Hat die Beschriftung schon eine „handlage“, gehört diese Nummer in „id“. „schild_loesen“ mit der Nummer der Handlage ordnet wieder automatisch an. Werte und Texte lassen sich hier nicht ändern. Genau ein Auftrag je Antwort. Ist nicht klar, welche Beschriftung gemeint ist oder wohin sie soll, frage nach.",
     schema,
     auszug,
     vorschau,
@@ -27,7 +27,11 @@ fn schema() -> Value {
     let grundriss = json!({"type": "object", "additionalProperties": false, "required": ["grundriss"],
         "properties": {"grundriss": {"type": "object", "additionalProperties": false, "required": ["ebene"],
             "properties": {"ebene": nr}}}});
-    let ansicht = json!({"anyOf": [grundriss, {"type": "string", "enum": ["schnitt"]}]});
+    let detail = json!({"type": "object", "additionalProperties": false, "required": ["detail"],
+        "properties": {"detail": {"type": "object", "additionalProperties": false,
+            "required": ["fenster", "schnitt", "massstab"],
+            "properties": {"fenster": nr, "schnitt": nr, "massstab": nr}}}});
+    let ansicht = json!({"anyOf": [grundriss, {"type": "string", "enum": ["schnitt"]}, detail]});
     let lage = json!({"type": "object", "additionalProperties": false, "required": ["ansicht", "schild", "anker", "ort"],
         "properties": {"ansicht": ansicht, "schild": {"type": "string"}, "anker": punkt, "ort": punkt}});
     json!({"anyOf": [
@@ -42,6 +46,9 @@ pub(super) fn schilder(p: &Plan, ansicht: Ansicht) -> R<Vec<Sichtbar>> {
     Ok(match ansicht {
         Ansicht::Grundriss { ebene } => crate::planblatt::grundriss(&p.doc, &p.book, m, ebene)?.schilder,
         Ansicht::Schnitt => crate::planbuch::schnittblatt(&p.doc, &p.book, p.book.index(), m.scale, m.lang)?.schilder,
+        Ansicht::Detail { fenster, schnitt, massstab } => {
+            crate::planbuch::detailblatt(&p.doc, &p.book, fenster, schnitt, massstab, m.lang)?.schilder
+        }
     })
 }
 
@@ -59,6 +66,12 @@ fn auszug(p: &Plan) -> R<Value> {
             .collect())
     };
     let ebene = p.book.index();
+    // DET-06: Ist ein Anschlussdetail offen, geht es vor. Beide Listen passen
+    // zusammen in die Anfrage.
+    if let Some(a) = p.detailansicht() {
+        return Ok(json!({"detail": liste(eintraege(a)?, 2600),
+            "grundriss": liste(eintraege(Ansicht::Grundriss { ebene })?, 1600)}));
+    }
     let mut out = json!({"grundriss": liste(eintraege(Ansicht::Grundriss { ebene })?, 2600)});
     if p.book.section.is_some_and(|a| a.valid()) {
         out["schnitt"] = liste(eintraege(Ansicht::Schnitt)?, 1600);
@@ -90,6 +103,10 @@ fn ort(l: &Handlage) -> String {
     match l.ansicht {
         Ansicht::Grundriss { .. } => format!("x {x} m, y {y} m"),
         Ansicht::Schnitt => format!("Station {x} m, Höhe {y} m"),
+        Ansicht::Detail { massstab, .. } => {
+            let mm = |v: f64| super::zahl(v * 1000., 0);
+            format!("x {} mm, y {} mm im Maßstab 1:{massstab}", mm(l.ort.x), mm(l.ort.y))
+        }
     }
 }
 

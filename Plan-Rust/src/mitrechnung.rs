@@ -87,6 +87,18 @@ pub(crate) struct Stand {
     /// Fehlende Angaben. Sie werden nie durch null ersetzt.
     pub offen: Vec<String>,
     pub meldungen: Vec<Meldung>,
+    /// PLN-10 · Wie weit der Hauptwert vom Budget oder vom letzten Stand
+    /// entfernt ist.
+    pub abstand: Option<Abstand>,
+}
+/// Abstand zu einem festen Bezug in einfacher Sprache.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Abstand {
+    /// Für die Leiste, etwa „12.300 € über Budget“. Leer, wenn es keinen gibt.
+    pub kurz: String,
+    pub saetze: Vec<String>,
+    /// Das Budget ist überschritten.
+    pub warnt: bool,
 }
 
 /// Zeichen zum Abbrechen, sobald ein neuerer Modellstand vorliegt.

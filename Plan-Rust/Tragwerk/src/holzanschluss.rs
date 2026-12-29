@@ -710,3 +710,35 @@ impl Eingabe {
         Ok(bild)
     }
 }
+
+impl Eingabe {
+    /// PLN-06 · Bearbeiteter Anschluss für den Montageplan.
+    pub(crate) fn fuer_plan(&self) -> crate::sicherung::Anschluss {
+        let anzahl: usize = self.reihen.iter().map(|r| r.anzahl).sum();
+        let mittel = match self.stift.art {
+            Mittel::Offen => "Verbindungsmittel offen",
+            Mittel::Bolzen => "Bolzen",
+            Mittel::Passbolzen => "Passbolzen",
+            Mittel::Stabduebel => "Stabdübel",
+            Mittel::Schraube => "Schrauben",
+        };
+        let lage = match self.aufbau {
+            Aufbau::Offen => "Aufbau offen",
+            Aufbau::HolzEin => "Holzlasche einseitig",
+            Aufbau::HolzZwei => "Holzlaschen beidseitig",
+            Aufbau::BlechEin => "Blech einseitig",
+            Aufbau::BlechAussen => "Bleche außen",
+            Aufbau::BlechInnen => "Schlitzblech",
+        };
+        let text = if self.stift.art == Mittel::Offen || anzahl == 0 {
+            format!("{mittel}, {lage}")
+        } else {
+            format!("{anzahl} {mittel} Ø {} mm, {lage}", self.stift.d).replace('.', ",")
+        };
+        crate::sicherung::Anschluss {
+            bauteil: self.bauteil.clone(),
+            ende: usize::from(self.ende == Ende::B),
+            text,
+        }
+    }
+}

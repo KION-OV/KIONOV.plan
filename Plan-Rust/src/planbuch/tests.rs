@@ -276,7 +276,7 @@ fn detailreihe_braucht_ein_fenster_und_platz_im_planbuch() {
     assert!(s.detailreihe(&p.doc, &p.book, Source::Detail(9999, 0)).is_err());
     assert_eq!(s, vorher, "Ein Fehler lässt das Planbuch unverändert.");
     let blatt = s.pages[0].clone();
-    s.pages.resize(43, blatt);
+    s.pages.resize(BLAETTER - 5, blatt);
     assert!(s.detailreihe(&p.doc, &p.book, Source::Detail(18, 1)).unwrap_err().contains("Platz"));
 }
 #[test]

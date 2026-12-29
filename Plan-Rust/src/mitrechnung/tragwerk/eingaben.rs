@@ -1,6 +1,6 @@
 //! Eingaben des Überschlags. Projektangaben gehen vor, jede Startannahme
 //! steht mit ihrer Herkunft in der Liste.
-use super::{projektlasten, Modellstand};
+use super::{projektlasten, standort, Modellstand};
 use crate::{
     detail::{material::System, Spec},
     kern::{Item, Kind, Pt},
@@ -33,7 +33,7 @@ const HOLZ: f64 = 5.;
 const ERSATZ: &str = "A2";
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct Eingaben {
+pub(crate) struct Eingaben {
     pub vorgaben: Vorgaben,
     pub annahmen: Vec<String>,
     pub offen: Vec<String>,
@@ -41,6 +41,8 @@ pub(super) struct Eingaben {
     pub orte: BTreeMap<String, (usize, u32)>,
     /// Wände, deren Tragfunktion nur aus der Dicke folgt.
     pub vermutet: usize,
+    /// LIVE-06 · Schnee und Wind mit ihrer Herkunft.
+    pub klima: standort::Klima,
 }
 
 fn wichte(s: System) -> f64 {
@@ -85,7 +87,7 @@ fn balkenlage(b: &Balkenlage, rand: &[Pt], loecher: &[Vec<Pt>]) -> ueberschlag::
     }
 }
 
-pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
+pub(crate) fn sammeln(m: &Modellstand) -> Eingaben {
     let (doc, book) = (&m.doc, &m.book);
     let mut e = Eingaben::default();
     let v = &mut e.vorgaben;
@@ -181,17 +183,23 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
             }
         }
     }
-    match projektlasten(m) {
+    match projektlasten(book) {
         Ok(l) => v.lasten = l,
         Err(_) => e
             .offen
             .push("Der gespeicherte Tragwerksstand ist nicht lesbar. Schnee und eigene Nutzlasten fehlen deshalb.".into()),
     }
 
-    let schnee = v.lasten.schnee.as_ref().map(|s| s.0);
-    v.dachschnee = schnee.unwrap_or(dach::SCHNEE);
+    // LIVE-06 · Tragwerksstand, Wahl im Projekt oder Startannahme.
+    let klima = standort::aufloesen(doc, book, &v.lasten);
+    (v.dachschnee, v.hoch, v.wind) = (klima.dach, klima.hoch, klima.wind.clone());
+    v.lasten.schnee = klima.flachdach.clone();
     let dachtexte;
-    (v.daecher, dachtexte) = dach::lagen(book, schnee.is_none(), &mut e.offen);
+    (v.daecher, dachtexte) = dach::lagen(book, &mut e.offen);
+    if !v.daecher.is_empty() {
+        e.offen.extend(klima.offen_dach.iter().cloned());
+    }
+    e.offen.extend(klima.offen.iter().cloned());
     let holz = !v.balken.is_empty() || !v.daecher.is_empty();
     let staebe = !book.tragwerk.stuetzen.is_empty() || !book.tragwerk.traeger.is_empty();
 
@@ -218,8 +226,14 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
         "Nutzlast aus der Raumnutzung, ohne passende Angabe {ERSATZ} für Wohnen mit {} kN/m² · DIN EN 1991-1-1/NA:2010-12 Tab. 6.1DE",
         super::meldungen::zahl(ueberschlag::kategorielast(ERSATZ).unwrap_or_default(), 1)
     ));
-    if let Some((s, beleg)) = &v.lasten.schnee {
-        a.push(format!("Schnee {} kN/m² auf flachem Dach · {beleg}", super::meldungen::zahl(*s, 2)));
+    if v.lasten.schnee.is_some() || !v.daecher.is_empty() {
+        a.push(klima.schneetext.clone());
+    }
+    if !v.daecher.is_empty() {
+        a.extend(klima.windtext.clone());
+        if klima.wind.is_some() {
+            a.push("Wind auf Sattel- und Pultdächer: Druck zusammen mit Schnee, Sog gegen 90 % des Dachgewichts. Das Gelände liegt auf Höhe von Projekt-Null · Startannahme, DIN EN 1991-1-4".into());
+        }
     }
     a.push("Decken liegen frei drehbar auf Wänden und Trägern. Träger gelten als starr. Die Nutzlast steht überall gleichzeitig. · Startannahme".into());
     if holz {
@@ -234,5 +248,6 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
         a.push("Bewehrung der Stützen etwa 1 % ihrer Fläche, mindestens vier Stäbe Ø 16. Träger unten eine volle Lage Ø 20, Bügel Ø 10 alle 10 cm · Startannahme".into());
     }
     a.push("Durchstanzen: obere Bewehrung Ø 10 alle 10 cm in beiden Richtungen, benachbarte Spannweiten ähnlich lang · Startannahme, DIN EN 1992-1-1/NA:2013-04, 6.4".into());
+    e.klima = klima;
     e
 }

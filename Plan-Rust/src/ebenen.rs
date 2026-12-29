@@ -392,7 +392,12 @@ impl Plan {
         let init = book.house.is_none();
         if init {
             // BIM-47: Ein Wintergarten hat eigene Platte und eigenes Dach.
-            let mut h = House::new(&crate::vorbau::ohne_vorbau(&self.doc, &book))?;
+            let ohne = crate::vorbau::ohne_vorbau(&self.doc, &book);
+            let mut h = House::new(&ohne)?;
+            // BIM-48: Neben einer Bogenwand folgt die Plattenkante dem Bogen.
+            for p in [&mut h.levels[0].plate, &mut h.roof] {
+                p.outline = crate::baukoerper::wandform::rand::gebogen(&ohne, &book, std::mem::take(&mut p.outline));
+            }
             if let Some(first) = book.walls.values().next() {
                 if book
                     .walls
@@ -727,7 +732,7 @@ impl Plan {
             }
         });
         if rebuild {
-            match platte::umriss(&crate::vorbau::ohne_vorbau(&self.doc, &self.book)) {
+            match crate::baukoerper::wandform::rand::umriss(&crate::vorbau::ohne_vorbau(&self.doc, &self.book), &self.book) {
                 Ok(pts) => {
                     e.ring = pts;
                     modify = true

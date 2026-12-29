@@ -116,9 +116,9 @@ fn bauteilart(p: &Posten) -> String {
 }
 
 /// Umrisse der Bauteile, die kein Objekt im Grundriss sind.
-struct Umrisse(BTreeMap<String, Vec<Pt>>);
+pub(crate) struct Umrisse(BTreeMap<String, Vec<Pt>>);
 impl Umrisse {
-    fn lesen(doc: &Doc, book: &Book) -> Self {
+    pub(crate) fn lesen(doc: &Doc, book: &Book) -> Self {
         let mut m = BTreeMap::new();
         let mut raeume = BTreeMap::new();
         for a in book.ausbau.liste.values() {
@@ -127,7 +127,7 @@ impl Umrisse {
                 Ort::Raum { punkt } => {
                     let hier = raeume.entry(a.ebene).or_insert_with(|| {
                         if a.ebene < super::grundlage::ebenen(book) {
-                            crate::raeume::erkennen(plan(doc, book, a.ebene))
+                            crate::raeume::im_modell(plan(doc, book, a.ebene), book)
                         } else {
                             Vec::new()
                         }
@@ -157,7 +157,7 @@ impl Umrisse {
         }
         Self(m)
     }
-    fn zu(&self, doc: &Doc, book: &Book, p: &Posten) -> Bezug {
+    pub(crate) fn zu(&self, doc: &Doc, book: &Book, p: &Posten) -> Bezug {
         let d = plan(doc, book, p.geschoss);
         if let Some(i) = p.objekt.and_then(|id| d.items.iter().find(|i| i.id == id)) {
             return Bezug::Strecke(i.a, i.b);

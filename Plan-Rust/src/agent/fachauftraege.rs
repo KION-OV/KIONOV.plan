@@ -105,24 +105,32 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::balkon::FACHAUFTRAG,                  // BIM-32
     &crate::keller::FACHAUFTRAG,                  // BIM-37
     &crate::schornstein::FACHAUFTRAG,             // BIM-37
+    &crate::fussbodenheizung::FACHAUFTRAG,        // HEI-03
     &crate::baukoerper::wandform::fachauftrag::FACHAUFTRAG, // BIM-46
     &crate::raumdaten::FACHAUFTRAG,               // BIM-27
     &crate::text::FACHAUFTRAG,                    // PLN-07
     &crate::raumtypen::FACHAUFTRAG,               // BIM-35
     &crate::einheiten::FACHAUFTRAG,               // BIM-34
+    &crate::zonen::FACHAUFTRAG,                   // ENE-01, KUE-01
     &crate::listen::FACHAUFTRAG,                  // PLN-08
+    &crate::leistungsverzeichnis::FACHAUFTRAG,    // PLN-09
+    &crate::kostenfortschreibung::FACHAUFTRAG,    // PLN-10
+    &crate::fachformate::FACHAUFTRAG,             // IFC-13
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
     &crate::tuer::FACHAUFTRAG,                    // BIM-39
     &crate::glaswand::FACHAUFTRAG,                // BIM-39
     &crate::ausbau::FACHAUFTRAG,                  // BIM-41
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
+    &crate::anschlussdetail::SERIENAUFTRAG,       // DET-06
     &crate::elektro::FACHAUFTRAG,                 // ELT-09
     &crate::planbuch::FACHAUFTRAG,                // PLN-05
+    &crate::ausfuehrung::FACHAUFTRAG,             // PLN-13
     &crate::regelwerk::FACHAUFTRAG,
     &crate::richtpreise::FACHAUFTRAG, // KOS-01
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
+    &crate::tragwerksumbau::FACHAUFTRAG, // STR-09
     &crate::gelaende::erdarbeit::hanghaus::formen::fachauftrag::FACHAUFTRAG, // LAND-02
     &crate::gelaende::erdarbeit::hanghaus::formen::hang::fachauftrag::FACHAUFTRAG, // LAND-05
     &crate::gelaende::erdarbeit::hanghaus::formen::verkehr::fachauftrag::FACHAUFTRAG, // LAND-08
@@ -137,9 +145,13 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::aussenleitungen::FACHAUFTRAG, // LAND-10
     &crate::referenzen::staende::FACHAUFTRAG, // KOD-04
     &crate::kollision::FACHAUFTRAG,       // KOD-05
+    &crate::durchbruch::FACHAUFTRAG,      // KOD-06
+    &crate::papierplan::FACHAUFTRAG,      // ENT-04
     &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11
     &crate::mitrechnung::entscheidung::fachauftrag::FACHAUFTRAG, // LIVE-04
     &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
+    &crate::mitrechnung::tragwerk::standort::fachauftrag::FACHAUFTRAG, // LIVE-06
+    &crate::ifc_fach::fachauftrag::FACHAUFTRAG,   // IFC-10
 ];
 
 /// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.

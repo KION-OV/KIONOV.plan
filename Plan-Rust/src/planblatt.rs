@@ -55,9 +55,18 @@ fn orientation(p: Pos2, a: f32) -> Vec2 {
     let (s, c) = a.sin_cos();
     vec2(c * p.x - s * p.y, s * p.x + c * p.y)
 }
+/// Textbreite in der Schrift Inter, mit der Bildschirm und PDF zeichnen.
 pub(crate) fn width(t: &str, size: f32, bold: bool) -> f32 {
-    // Breiten der beiden Helvetica-Schnitte in 1/1000 em. Die Maßzahlen
-    // bleiben rechtsbündig, auch wenn Titel oder Projekt unterschiedlich sind.
+    static BREITEN: std::sync::OnceLock<[std::collections::HashMap<char, f32>; 2]> = std::sync::OnceLock::new();
+    let breiten = BREITEN.get_or_init(|| {
+        [crate::planbuch::schriftbreiten(false), crate::planbuch::schriftbreiten(true)]
+    });
+    let breite = &breiten[usize::from(bold)];
+    t.chars().map(|c| breite.get(&c).copied().unwrap_or(0.6)).sum::<f32>() * size
+}
+
+/// Breiten der beiden Helvetica-Schnitte in 1/1000 em, nur für [`document`].
+fn helvetica(t: &str, size: f32, bold: bool) -> f32 {
     let style = |r: usize, b: usize| if bold { b } else { r };
     let units: usize = t
         .chars()
@@ -1100,22 +1109,25 @@ pub(crate) fn grundriss_ordnen(d: &mut Drawing, doc: &Doc, book: &Book, m: &Meta
     };
     crate::text::papierbild::ordnen(d, Some(&handlagen(book, ix, &v)), None);
 }
-/// Grundriss vor der Anordnung der Texte. Wer noch Zeichen ergänzt, hält erst
-/// deren Platz mit [`Drawing::freihalten`] frei und ordnet danach.
-pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
+/// PLN-19: Bauteile eines Geschosses ohne Maßketten, Raumstempel und freie
+/// Texte, als Unterlage für die Pläne der Haustechnik. Lage wie [`lage`].
+pub(crate) fn unterlage(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
     let model = match &book.house {
         Some(h) if ix < h.levels.len() => h.doc(doc, ix),
         None if ix == 0 => doc,
         _ => return Err("Das Geschoss fehlt.".into()),
     };
-    let v = View::neu(model, m.scale);
+    // Gezeichnete Maße, Leuchten und Auslässe stehen im jeweiligen Fachplan.
+    let mut bau = model.clone();
+    bau.items.retain(|i| !matches!(i.kind, Kind::Dim | Kind::Light | Kind::Air));
     let mut d = Drawing::default();
-    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
-    if let Some(e) = &einheiten {
-        e.flaechen(&mut d, |p| v.at(p));
-    }
-    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
-    let mut blocked = structures(&mut d, model, book, &v, m);
+    bauteile(&mut d, doc, book, &bau, m, ix, &View::neu(model, m.scale));
+    Ok(d)
+}
+/// Zeichnet alle Bauteile eines Geschosses und liefert die belegten Flächen.
+fn bauteile(d: &mut Drawing, doc: &Doc, book: &Book, model: &Doc, m: &Meta, ix: usize, v: &View) -> Vec<Rect> {
+    let hallen = crate::halle::drucken(d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
+    let mut blocked = structures(d, model, book, v, m);
     blocked.extend(hallen);
     for (id, wall) in crate::schichten::modell(model, book) {
         use crate::schichten::Lage;
@@ -1136,14 +1148,31 @@ pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Re
             d.path([a, b, c1, d1, a], INK, 0.12);
         }
     }
-    fassaden(&mut d, doc, book, ix, &v); // BIM-15
-    crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
-    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
-    crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
-    crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10
-    crate::keller::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
-    crate::schornstein::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
-    stairs(&mut d, book, ix, &v, &mut blocked);
+    fassaden(d, doc, book, ix, v); // BIM-15
+    crate::erschliessung::drucken(d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
+    crate::balkon::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
+    crate::aussenleitungen::drucken(d, doc, book, ix, |p| v.at(p)); // LAND-10
+    crate::keller::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    crate::schornstein::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    stairs(d, book, ix, v, &mut blocked);
+    blocked
+}
+/// Grundriss vor der Anordnung der Texte. Wer noch Zeichen ergänzt, hält erst
+/// deren Platz mit [`Drawing::freihalten`] frei und ordnet danach.
+pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
+    let model = match &book.house {
+        Some(h) if ix < h.levels.len() => h.doc(doc, ix),
+        None if ix == 0 => doc,
+        _ => return Err("Das Geschoss fehlt.".into()),
+    };
+    let v = View::neu(model, m.scale);
+    let mut d = Drawing::default();
+    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
+    if let Some(e) = &einheiten {
+        e.flaechen(&mut d, |p| v.at(p));
+    }
+    let mut blocked = bauteile(&mut d, doc, book, model, m, ix, &v);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
     }
@@ -1409,7 +1438,10 @@ fn stream(page: &Page) -> Result<String, String> {
                 let y = page.h - q.y - half * sin - 0.34 * size * cos;
                 let font = if *bold { "F2" } else { "F1" };
                 let text = literal(t)?;
-                writeln!(s,"BT /{font} {size:.4} Tf {cos:.6} {sin:.6} {:.6} {cos:.6} {x:.4} {y:.4} Tm ({text}) Tj ET",-sin).unwrap();
+                // Das Blatt ist mit den Breiten von Inter gesetzt. Helvetica
+                // läuft schmaler und wird auf dieselbe Breite gestreckt.
+                let streckung = 200. * half / helvetica(t, *size, *bold).max(0.01);
+                writeln!(s,"BT /{font} {size:.4} Tf {streckung:.2} Tz {cos:.6} {sin:.6} {:.6} {cos:.6} {x:.4} {y:.4} Tm ({text}) Tj ET",-sin).unwrap();
             }
         }
     }

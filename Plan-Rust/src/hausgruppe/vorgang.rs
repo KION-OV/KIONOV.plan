@@ -287,6 +287,7 @@ fn reihe(
             // Dieselben Folgen wie beim Übernehmen einer Änderung, damit
             // Vorbauten, Raumtypen und Achsen zu den gerückten Wänden passen.
             crate::vorbau::nachfuehren(&vor_doc, &vor_book, &neu.doc, &mut neu.book);
+            crate::zonen::nachfuehren(&vor_book, &mut neu.book); // ENE-01, KUE-01
             crate::raumtypen::abgleich::nachfuehren(&vor_book, &neu.doc, &mut neu.book);
             crate::achsen::abgleichen(&vor_doc, &vor_book, &neu.doc, &mut neu.book);
             detail::validate_geometry_edit(&neu.doc, &neu.book)?;

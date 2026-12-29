@@ -30,7 +30,7 @@ pub(crate) fn split(doc: &Doc, book: &Book, ix: usize, floor: &Field) -> Option<
     {
         return None;
     }
-    let rooms = crate::raeume::erkennen(doc);
+    let rooms = crate::raeume::im_modell(doc, book);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     let mut groups = BTreeMap::<String, Vec<Ring>>::new();
     for (r, s) in rooms.iter().zip(stamps) {
@@ -38,7 +38,7 @@ pub(crate) fn split(doc: &Doc, book: &Book, ix: usize, floor: &Field) -> Option<
             groups
                 .entry(s.info.finish)
                 .or_default()
-                .push(ring(&r.achsen, false));
+                .push(ring(r.achszug(), false));
         }
     }
     let mut source = floor

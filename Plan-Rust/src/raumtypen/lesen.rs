@@ -116,7 +116,8 @@ impl Blick<'_> {
         let mut waende: Vec<u32> = a.waende.iter().filter_map(|w| nummer(*w)).collect();
         waende.sort_unstable();
         let revision = a.revision.iter().map(|r| Revision { punkt: lage.zurueck(r.punkt), mass: r.mass }).collect();
-        Some(Ausbauteil { typ: a.typ.clone(), ort, waende, hoehe: a.hoehe, feld: a.feld, revision })
+        let verlegung = a.verlegung.as_ref().map(|v| v.bewegt(|p| lage.zurueck(p), |w| lage.grad_zurueck(w)));
+        Some(Ausbauteil { typ: a.typ.clone(), ort, waende, hoehe: a.hoehe, feld: a.feld, revision, verlegung })
     }
     /// Aktueller Stand eines Teils. `None`, wenn es im Projekt fehlt.
     pub fn teil(self, rt: &Raumtypen, typ: &Typ, v: &Vorkommen, ix: usize, nr: u32) -> Option<Teil> {
@@ -221,7 +222,11 @@ pub(super) fn unterschiede(soll: &Teil, ist: &Teil) -> Felder {
             merke(!ort_gleich(&a.ort, &b.ort) || a.waende != b.waende, Feld::Lage);
             let luke = |(p, q): (&Revision, &Revision)| p.punkt.dist(q.punkt) <= TOL && p.mass == q.mass;
             let gleich = a.revision.len() == b.revision.len() && a.revision.iter().zip(&b.revision).all(luke);
-            merke(a.typ != b.typ || a.hoehe != b.hoehe || a.feld != b.feld || !gleich, Feld::Ausfuehrung);
+            let verlegt = match (&a.verlegung, &b.verlegung) {
+                (Some(p), Some(q)) => p.gleich(q),
+                (p, q) => p.is_none() && q.is_none(),
+            };
+            merke(a.typ != b.typ || a.hoehe != b.hoehe || a.feld != b.feld || !gleich || !verlegt, Feld::Ausfuehrung);
         }
         // Abweichungen in einem enthaltenen Raum stehen an diesem Raum.
         (Teil::Raum(a), Teil::Raum(b)) => merke(!a.lage.gleich(&b.lage), Feld::Lage),
@@ -313,6 +318,7 @@ pub(super) fn mischen(typ: &Teil, ist: Option<&Teil>, eigen: &Felder) -> Teil {
                 n.typ.clone_from(&i.typ);
                 (n.hoehe, n.feld) = (i.hoehe, i.feld);
                 n.revision.clone_from(&i.revision);
+                n.verlegung.clone_from(&i.verlegung);
             }
         }
         (Teil::Raum(n), Teil::Raum(i)) => {

@@ -1,0 +1,47 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+B1;EG Parkett;34.9056;m2;0.001;5.76 * 3.20 + 5.76 * 2.86
+B2;EG Fliesen;29.5718;m2;0.001;3.76 * 3.20 + 9.64 * 2.22 - 3.861
+B3;EG ohne Bodenaufbau;24.3326;m2;0.001;3.76 * 2.86 + 3.67 * 3.70
+B4;EG Treppenoeffnung;3.861;m2;0.001;3.51 * 1.10
+B5;EG Summe aller Raeume;92.671;m2;0.002;79.092 + 13.579 = B1 + B2 + B3 + B4
+B6;EG Belagswechsel an Tueren;2;Stk;0;Nordwest-Flur und Flur-Suedost
+B7;EG Tueren zu einem Raum ohne Bodenaufbau;2;Stk;0;Flur-Suedwest und Suedost-Anbau
+B8;EG Sockelleiste im Raum Suedost;12.085;m;0.001;2 * (5.76 + 2.86) - 2.51 - 1.76 - 0.885
+B9;EG Oberkante Fertigboden;0;m;0.0005;-0.11 + 0.110
+B10;EG Oberkante Rohboden;-0.11;m;0.0005;0 - 0.11
+B11;Ablauf im Raum Nordost, laengster Weg;2.4687;m;0.001;Wurzel aus 1.88 ^ 2 + 1.60 ^ 2
+B12;Ablauf im Raum Nordost, Oberkante Rost;-0.0370;m;0.0005;0 - 0.015 * 2.4687
+B13;Ablauf im Raum Nordost, steilste Flaeche;2.3144;%;0.01;0.037030 / 1.60
+B14;Estrich am Ablauf;27.97;mm;0.1;65 - 37.03
+B15;Stufe nach Wechsel Nordost auf Heizestrich;0.045;m;0.0005;0.155 - 0.110
+B16;EG Bodenflaeche im Raumbuch;88.81;m2;0.002;B5 - B4 = 92.671 - 3.861
+D1;EG Rasterdecke;18.432;m2;0.001;5.76 * 3.20
+D2;EG abgehaengte Gipskartondecke;12.032;m2;0.001;3.76 * 3.20
+D3;EG Deckenputz;17.5398;m2;0.001;9.64 * 2.22 - 3.861
+D4;EG ohne Deckenbekleidung;40.8062;m2;0.002;10.7536 + 16.4736 + 13.579
+D5;Unterkante Rasterdecke ueber Fertigboden;2.515;m;0.0005;2.73 - 0.215
+D6;Unterkante Gipskartondecke ueber Fertigboden;2.5175;m;0.0005;2.73 - 0.2125
+D7;Rasterdecke ganze Felder;32;Stk;0;8 * 4
+D8;Rasterdecke Randfelder;28;Stk;0;10 * 6 - 32
+D9;Randfeld in Laengsrichtung;0.38;m;0.0005;(5.76 - 8 * 0.625) / 2
+D10;Randfeld in Querrichtung;0.35;m;0.0005;(3.20 - 4 * 0.625) / 2
+G1;Satteldach Hochpunkt First;9.544;m;0.001;6.267 + 4.68 * tan 35
+G2;Satteldach Tiefpunkt Traufkante;5.9169;m;0.001;6.267 - 0.50 * tan 35
+G3;Satteldach Suedflaeche im Grundriss;58.8448;m2;0.002;11.36 * 5.18
+G4;Satteldach Suedflaeche in der Neigung;71.8363;m2;0.003;58.8448 / cos 35
+G5;Satteldach Sparrenrichtung in der Neigung;6.3236;m;0.001;5.18 / cos 35
+G6;Satteldach Aufbau;415;mm;0.1;Dachtyp Ziegel auf Sparren
+G7;Pultdach Hochpunkt;3.825;m;0.001;3.125 + 3.97 * tan 10
+G8;Pultdach Tiefpunkt;3.125;m;0.0005;2.73 + 0.389 / cos 10
+F1;Flachdach Grundflaeche innerhalb der Attika;60;m2;0.001;10.00 * 6.00
+F2;Gefaelledaemmung am Tiefpunkt;120;mm;0.1;Eingabe
+F3;Gefaelledaemmung am Hochpunkt;220;mm;0.1;120 + 0.02 * 5000
+F4;Gefaelledaemmung Mitte Laengsseite;180;mm;0.1;120 + 0.02 * 3000
+F5;Volumen der Gefaelledaemmung;10.56;m3;0.001;60 * 0.12 + 0.02 * 168
+F6;Oberkante Abdichtung am Tiefpunkt;2.8699;m;0.0005;3 - 0.485 * Wurzel 1.0004 + 0.220 + 0.005 + 0.120 + 0.010
+F7;Oberkante Abdichtung am Hochpunkt;2.9699;m;0.0005;F6 + 0.100
+F8;Oberkante Attika;3.375;m;0.0005;3 + 0.02 * 6.25 + 0.25
+F9;Attika ueber Abdichtung am Hochpunkt;0.4051;m;0.0005;3.375 - 2.9699
+F10;Kehlen je Ablauf;4;Stk;0;vier Kehlen unter 45 Grad
+F11;Gefaelle in der Kehle;1.4142;%;0.001;2 / Wurzel 2
+F12;Unterkante Notueberlauf;2.9999;m;0.0005;F7 + 0.030

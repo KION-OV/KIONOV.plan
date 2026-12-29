@@ -103,6 +103,7 @@ impl Rechner for Prueffach {
                     ort: Some((geschoss, f.id)),
                 })
                 .collect(),
+            ..Default::default()
         }))
     }
 }

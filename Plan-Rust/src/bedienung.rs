@@ -196,6 +196,7 @@ impl Plan {
             || self.dacheinbau.open // BIM-24
             || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
+            || self.tragwerksumbau.open // STR-09
             || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
             || self.raumtypen.open // BIM-35
@@ -205,8 +206,10 @@ impl Plan {
             || self.aussenleitungen.open // LAND-10
             || self.staende.open // KOD-04
             || self.kollision.open // KOD-05
+            || self.papierplan.open // ENT-04
             || self.keller.open // BIM-37
             || self.schornstein.open // BIM-37
+            || self.fussbodenheizung.open // HEI-03
             || self.wandformen.open // BIM-46
             || self.costs.open
             || self.richtpreise.open // KOS-01
@@ -595,6 +598,7 @@ impl Plan {
         self.mitrechnung_takt(c); // LIVE-01
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
+        self.zonen_takt(c); // ENE-01, KUE-01
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -702,6 +706,7 @@ impl Plan {
         self.dacheinbau_ui(c); // BIM-24
         self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
+        self.lastabtrag_ui(c); // STR-09
         self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
@@ -711,8 +716,10 @@ impl Plan {
         self.aussenleitungen_ui(c); // LAND-10
         self.staende_ui(c); // KOD-04
         self.kollision_ui(c); // KOD-05
+        self.papierplan_ui(c); // ENT-04
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
+        crate::werkbereich::ui::<crate::fussbodenheizung::Bereich>(self, c); // HEI-03
         crate::werkbereich::ui::<crate::baukoerper::wandform::auftrag::Bereich>(self, c); // BIM-46
         if self.costs.open {
             self.costs_ui(c)
@@ -847,7 +854,11 @@ impl Plan {
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
+            self.zonen_fenster(c); // ENE-01, KUE-01
             self.listen_fenster(c); // PLN-08
+            self.leistungen_fenster(c); // PLN-09
+            self.fortschreibung_fenster(c); // PLN-10
+            self.ausgeben_fenster(c); // IFC-13
         }
         self.kennzahlen_fenster(c); // LIVE-01
         if let Some((s, err, t)) = &self.notice {

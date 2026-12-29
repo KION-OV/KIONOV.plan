@@ -263,6 +263,8 @@ pub(super) struct Model {
     pub raster: Vec<achsen::Fremdraster>,
     /// Sachangaben für die IDS-Prüfung. Ein Fehler sperrt nur diese Prüfung.
     pub fakten: Result<std::sync::Arc<crate::ids::Modell>, String>,
+    /// Bauteile für die Übernahme (IFC-10). Ein Fehler sperrt nur diese.
+    pub fach: Result<std::sync::Arc<crate::ifc_fach::Quelle>, String>,
 }
 pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
     let inv = crate::ifc_check::read(&bytes)?;
@@ -461,9 +463,13 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
         ))
     }
     let fakten = crate::ids::Modell::lesen(&bytes, stop).map(std::sync::Arc::new);
+    let raster = raster.raster(&context, scale);
+    // IFC-10: Quelle für die Übernahme einzelner Bauteile.
+    let fach = crate::ifc_fach::Quelle::lesen(bytes, &inv.schema, scale, &fingerprint).map(std::sync::Arc::new);
     Ok(Model {
-        raster: raster.raster(&context, scale),
+        raster,
         fakten,
+        fach,
         schema: inv.schema,
         unit: scene.unit.label.into(),
         records,

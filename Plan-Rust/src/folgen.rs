@@ -93,6 +93,21 @@ struct Geometry {
     /// BIM-39: Raster einer Glastrennwand.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     glas: Option<crate::glaswand::Glaswand>,
+    /// KOD-06: Fläche der Durchbrüche in m².
+    #[serde(default, skip_serializing_if = "keine_flaeche")]
+    durchbruch: f64,
+    /// BIM-48: Wandform. Sie bestimmt die Schichtmengen mit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    form: Option<crate::baukoerper::wandform::Profile>,
+}
+fn keine_flaeche(v: &f64) -> bool {
+    *v == 0.
+}
+impl Geometry {
+    /// Fläche aller Öffnungen in m².
+    fn abzug(&self) -> f64 {
+        self.holes.iter().map(Opening::area).sum::<f64>() + self.durchbruch
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,8 +161,8 @@ impl State {
                 .flatten()
                 .any(|(i, k)| !valid_key(k, *i))
             || (self.gross - w.a.dist(w.b) * w.height).abs() > 1e-8
-            || (self.deductions - self.shape.holes.iter().map(Opening::area).sum::<f64>()).abs()
-                > 1e-8
+            || !(self.shape.durchbruch >= 0.)
+            || (self.deductions - self.shape.abzug()).abs() > 1e-8
             || (self.net - (self.gross - self.deductions)).abs() > 1e-8
         {
             return Err(format!(

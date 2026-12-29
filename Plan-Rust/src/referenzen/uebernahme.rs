@@ -103,6 +103,9 @@ impl Editor {
         {
             return Err("Maßstab oder Dateistand prüfen. Die Übernahme ist gesperrt.".into());
         }
+        if book.fachbauteile.kennungen().any(|g| *g == c.guid) {
+            return Err("Die Wand ist bereits unter „Bauteile“ übernommen.".into()); // IFC-10
+        }
         let obj = model
             .records
             .get(&c.guid)

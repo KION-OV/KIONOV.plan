@@ -109,10 +109,10 @@ fn kview_vier_bis_sechs_sind_lesbar_und_gelten_als_veraltet() {
     }
 }
 #[test]
-fn kview_neun_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
+fn kview_zehn_behaelt_wand_scheibe_und_technik_am_richtigen_ort() {
     let (a, r) = original();
     let mut file = a.encode(&r).unwrap();
-    assert_eq!(&file[..8], b"KPLVIEW9");
+    assert_eq!(&file[..8], b"KPLVIEWA");
     let b = Ready::decode(&file, &r).unwrap();
     assert!(same_faces(&a, &b));
     assert_eq!(a.mesh.faces.patches, b.mesh.faces.patches);

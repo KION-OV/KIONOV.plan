@@ -370,6 +370,7 @@ impl Plan {
                 WHITE,
             );
         }
+        self.zonen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // ENE-01, KUE-01
         self.achsen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // BIM-33
         let mut reserved_lod = 0.;
         if big && area.width() >= 210. && area.height() >= 134. {
@@ -1087,6 +1088,7 @@ impl Plan {
         self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
         self.vorbau_zeichnen(&p, o, scale); // BIM-38
         self.dachsicherheit_zeichnen(&p, o, scale); // BIM-26
+        self.abfangungen_zeichnen(&p, o, scale); // STR-09
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
         // BIM-14: Anschlag, Teilung und Verschattung ausgestatteter Öffnungen.
@@ -1100,6 +1102,7 @@ impl Plan {
         self.kollision_zeichnen(&p, o, scale); // KOD-05
         crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
         crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
+        crate::werkbereich::zeichnen::<crate::fussbodenheizung::Bereich>(self, &p, o, scale); // HEI-03
         bildschirm::fest(&p, || self.texte_zeichnen(&p, o, scale));
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1108,8 +1111,15 @@ impl Plan {
         self.tragwerkslauf_zeichnen(&p, o, scale); // STR-10
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
-        self.einheiten_zeichnen(&p, o, scale); // BIM-34
+        // Zwei Farbpläne übereinander wären nicht lesbar.
+        if self.zonen_sichtbar() {
+            self.zonen_zeichnen(&p, o, scale); // ENE-01, KUE-01
+        } else {
+            self.einheiten_zeichnen(&p, o, scale); // BIM-34
+        }
         self.listen_zeichnen(&p, o, scale); // PLN-08
+        self.leistungen_zeichnen(&p, o, scale); // PLN-09
+        self.fortschreibung_zeichnen(&p, o, scale); // PLN-10
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
@@ -1160,6 +1170,7 @@ impl Plan {
                     // BIM-37: Lichtschächte, Schornstein und Feuerstätten behalten ihren Platz.
                     let mut fest = crate::werkbereich::rechtecke::<crate::keller::Bereich>(self);
                     fest.extend(crate::werkbereich::rechtecke::<crate::schornstein::Bereich>(self));
+                    fest.extend(crate::werkbereich::rechtecke::<crate::fussbodenheizung::Bereich>(self)); // HEI-03
                     for (a, b) in fest {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }

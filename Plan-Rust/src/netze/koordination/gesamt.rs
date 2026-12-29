@@ -31,6 +31,20 @@ pub(crate) struct Strecke {
     kante: Edge,
     size: [f64; 2],
 }
+/// KOD-06: Achse, Höhen im Gebäude und halbes Außenmaß einer Leitung in m.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rohr {
+    pub a: Pt,
+    pub b: Pt,
+    pub z: [f64; 2],
+    /// Halbe Breite und halbe Höhe.
+    pub halb: [f64; 2],
+}
+impl Rohr {
+    pub(super) fn neu(e: Edge, halb: [f64; 2]) -> Self {
+        Self { a: e.a, b: e.b, z: [e.z0, e.z1], halb }
+    }
+}
 /// Quader in Leserichtung `a` nach `b`, etwa ein Wartungsbereich.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Quader {
@@ -167,6 +181,8 @@ fn weitere(e: Edge, size: [f64; 2], reserve: f64, d: &Doc, b: &Book) -> Vec<Tref
             melden(format!("moebel/{}", m.id), titel, &|c| wall_hit(e, r, h, &k, unten, c));
         }
     }
+    let rohr = Rohr::neu(e, [r, h]);
+    out.retain(|t| !crate::durchbruch::frei(&t.objekt, &rohr, d, b)); // KOD-06
     out
 }
 pub(crate) fn geschosshoehe(b: &Book, ix: usize) -> f64 {
@@ -174,7 +190,7 @@ pub(crate) fn geschosshoehe(b: &Book, ix: usize) -> f64 {
 }
 
 /// Wand mit dauerhafter Kennung und Geschoss.
-fn wand<'a>(d: &'a Doc, b: &'a Book, objekt: &str) -> Option<(usize, &'a Doc, &'a Item)> {
+pub(crate) fn wand<'a>(d: &'a Doc, b: &'a Book, objekt: &str) -> Option<(usize, &'a Doc, &'a Item)> {
     (0..b.house.as_ref().map_or(1, |h| h.levels.len())).find_map(|ix| {
         let plan = floor(d, b, ix)?;
         let gesucht = |w: &&Item| w.kind == Kind::Wall && b.identity.key(&format!("item/{}", w.id)) == objekt;
@@ -183,6 +199,13 @@ fn wand<'a>(d: &'a Doc, b: &'a Book, objekt: &str) -> Option<(usize, &'a Doc, &'
 }
 
 impl Strecke {
+    /// Bezeichnung des Netzes, etwa „Zuluft“.
+    pub fn gewerk(&self) -> &'static str {
+        self.strang.0.title()
+    }
+    pub fn rohr(&self) -> Rohr {
+        Rohr::neu(self.kante, halb(self.size))
+    }
     /// Ein Anschluss auf der Wandoberfläche liegt halb in der Wand. Diese Wand
     /// ist sein Träger und kein Hindernis, solange die Strecke auf derselben
     /// Seite bleibt.
@@ -281,6 +304,18 @@ pub(crate) fn angefragt(strecke: u32, objekt: &str, d: &Doc, b: &Book) -> bool {
     anfragen.filter(|r| r.link == strecke && r.object == objekt).any(|r| r.current(&b.network, d, b))
 }
 
+/// KOD-06: Breite und Höhe dieser Anfrage in mm.
+pub(crate) fn anfragemass(strecke: u32, objekt: &str, d: &Doc, b: &Book) -> Option<[f64; 2]> {
+    let anfragen = b.network.inquiries.iter();
+    let mut hier = anfragen.filter(|r| r.link == strecke && r.object == objekt);
+    hier.find(|r| r.current(&b.network, d, b)).map(|r| r.size)
+}
+/// KOD-06: Alle Öffnungen der Platte unter Geschoss `ix` außer Treppen und
+/// hergestellten Durchbrüchen.
+pub(crate) fn plattenoeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
+    [freie_oeffnungen(b, ix), gefuellte_oeffnungen(b, ix)].concat()
+}
+
 /// Fingerabdruck eines beteiligten Bauteils. Jede Änderung an Lage, Maß,
 /// Aufbau, Öffnungen oder Höhe ergibt einen anderen Wert. `None`, wenn es das
 /// Bauteil nicht mehr gibt.
@@ -295,7 +330,7 @@ pub(crate) fn fingerabdruck(objekt: &str, d: &Doc, b: &Book) -> Option<String> {
     };
     crate::folgen::checksum(&wert).ok()
 }
-const EIGENE: [&str; 4] = ["route", "stuetze", "traeger", "moebel"];
+const EIGENE: [&str; 7] = ["route", "stuetze", "traeger", "moebel", "schornstein", "schacht", "rampe"];
 fn eigener_stand(art: &str, id: &str, b: &Book) -> Option<serde_json::Value> {
     if art == "moebel" {
         let m = b.volumes.furniture.iter().find(|m| m.id == id)?;
@@ -306,6 +341,7 @@ fn eigener_stand(art: &str, id: &str, b: &Book) -> Option<serde_json::Value> {
     Some(match art {
         "stuetze" => b.tragwerk.stuetzen.get(&id).map(|s| json!([s, s.z(&hoehen)]))?,
         "traeger" => b.tragwerk.traeger.get(&id).map(|t| json!([t, t.z(&hoehen)]))?,
+        "schornstein" | "schacht" | "rampe" => koerper::stand(art, id, b)?, // KOD-06
         _ => {
             let l = b.network.links.get(&id)?;
             let ende = |id: Id| b.network.points.get(&id).map(|n| (n.p, n.height(b)));
@@ -317,7 +353,13 @@ fn baukoerper(objekt: &str, b: &Book) -> Option<serde_json::Value> {
     if let Some(h) = &b.house {
         let gleich = |k: String| b.identity.key(&k) == objekt;
         if let Some(ix) = (0..h.levels.len()).find(|ix| gleich(format!("slab/{ix}"))) {
-            return Some(json!([h.levels[ix].plate, h.z(ix), h.loecher(ix), freie_oeffnungen(b, ix)]));
+            let mut stand = vec![json!(h.levels[ix].plate), json!(h.z(ix)), json!(h.loecher(ix)), json!(freie_oeffnungen(b, ix))];
+            // KOD-06: Nur wenn es welche gibt. Ältere Ausnahmen bleiben gültig.
+            let gefuellt = gefuellte_oeffnungen(b, ix);
+            if !gefuellt.is_empty() {
+                stand.push(json!(gefuellt));
+            }
+            return Some(json!(stand));
         }
         if gleich("roof-slab".into()) {
             let letzte = h.levels.len() - 1;
@@ -344,11 +386,25 @@ pub(crate) fn beispielstrecke(
     z: f64,
     size: [f64; 2],
 ) -> Result<[u32; 3], String> {
+    verbinden(b, netz, gruppe, [(ix, von), (ix, nach)], z, size)
+}
+/// KOD-06: Steigleitung von Höhe `z` in Geschoss `ix` bis `z` darüber.
+pub(crate) fn beispielsteig(b: &mut Book, netz: &str, p: Pt, ix: usize, z: f64, size: [f64; 2]) -> Result<[u32; 3], String> {
+    verbinden(b, netz, 1, [(ix, p), (ix + 1, p)], z, size)
+}
+fn verbinden(
+    b: &mut Book,
+    netz: &str,
+    gruppe: u16,
+    [(ix, von), (jx, nach)]: [(usize, Pt); 2],
+    z: f64,
+    size: [f64; 2],
+) -> Result<[u32; 3], String> {
     let s = SYSTEMS.into_iter().find(|s| kennung(*s) == netz).ok_or("Netz unbekannt.")?;
     let ende = *Role::roles(s).iter().find(|r| r.demand()).unwrap_or(&Open);
     let mut g = std::mem::take(&mut b.network);
     let x = g.add(s, gruppe, Source, ix, b, von, z);
-    let y = g.add(s, gruppe, ende, ix, b, nach, z);
+    let y = g.add(s, gruppe, ende, jx, b, nach, z);
     let id = g.connect(x, y, b);
     if let Some(l) = id.as_ref().ok().and_then(|id| g.links.get_mut(id)) {
         l.size = size;

@@ -13,6 +13,14 @@ pub(super) fn text_width(text: &str, size: f32, bold: bool) -> f32 {
         .and_then(|mut f| f.encode(text))
         .map_or(size * text.chars().count() as f32, |(_, w)| size * w)
 }
+/// Vorschub je Zeichen im Verhältnis zur Schriftgröße, für alle Zeichen der
+/// eingebetteten Schrift.
+pub(crate) fn schriftbreiten(bold: bool) -> std::collections::HashMap<char, f32> {
+    let Ok(face) = Face::parse(if bold { SEMI } else { REG }, 0) else { return Default::default() };
+    let em = f32::from(face.units_per_em());
+    let zeichen = (0x20..0x3000).filter_map(char::from_u32);
+    zeichen.filter_map(|c| Some((c, f32::from(face.glyph_hor_advance(face.glyph_index(c)?)?) / em))).collect()
+}
 
 struct Font {
     data: &'static [u8],

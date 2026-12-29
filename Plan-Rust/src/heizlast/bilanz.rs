@@ -8,6 +8,9 @@ use crate::analyse::raumhuelle::Raumhuelle;
 use crate::lueftung::Lueftung;
 use crate::rechnung::{Lauf, Rechenstand, Zustand};
 
+mod deckung; // HEI-02
+pub(crate) use deckung::Deckung;
+
 /// Fläche mit Rechenwerten. `None` heißt offen.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Teilzeile {
@@ -41,6 +44,8 @@ pub(crate) struct Raumzeile {
     pub ohne_gewinne: Option<f64>,
     pub teile: Vec<Teilzeile>,
     pub stroeme: Vec<Luftzeile>,
+    /// Heizflächen und ihr Vergleich mit der Heizlast. Ohne Heizfläche `None`.
+    pub deckung: Option<Deckung>,
     /// Gründe, warum ein Ergebnis fehlt.
     pub offen: Vec<String>,
     pub hinweise: Vec<String>,
@@ -57,7 +62,7 @@ impl Raumzeile {
         } else if !self.erfasst {
             "keine Angaben".into()
         } else if self.summe.is_some() {
-            "gerechnet".into()
+            (self.deckung.as_ref()).map_or_else(|| "gerechnet".into(), Deckung::text)
         } else {
             match self.offen.as_slice() {
                 [] => "ungeklärt".into(),
@@ -154,6 +159,9 @@ impl Bilanz {
                     sauber(&l.herkunft)
                 );
             }
+            if let Some(d) = &z.deckung {
+                out += &d.tabelle();
+            }
             for t in &z.offen {
                 out += &format!("Offen\t{}\n", sauber(t));
             }
@@ -186,6 +194,8 @@ fn zeile(stand: &Rechenstand, r: Raumaufbau) -> Raumzeile {
     }
     let mut hinweise = r.hinweise;
     hinweise.extend(summe.into_iter().flat_map(|l| l.warnungen.iter().cloned()));
+    let last = summe.and_then(|l| l.wert("summe"));
+    let deckung = Deckung::lesen(stand, &r.kurz, r.flaechen, last);
     Raumzeile {
         teile: r
             .teile
@@ -210,7 +220,8 @@ fn zeile(stand: &Rechenstand, r: Raumaufbau) -> Raumzeile {
             .collect(),
         huelle: huelle.and_then(|l| l.wert("summe")),
         luft: luft.and_then(|l| l.wert("summe")),
-        summe: summe.and_then(|l| l.wert("summe")),
+        summe: last,
+        deckung,
         ohne_gewinne: summe.and_then(|l| l.wert("ohne_gewinne")),
         key: r.key,
         kurz: r.kurz,

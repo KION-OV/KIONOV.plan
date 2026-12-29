@@ -180,6 +180,21 @@ pub(crate) fn strangbeispiel(b: &Book) -> Result<Network, String> {
 }
 /// Synthetisches Netz der Prüffälle im Modell: Übergabe, zwei Abzweige und
 /// drei Entnahmestellen. Punkte 1 bis 6, Strecken 7 bis 11.
+/// PLN-16: Trinkwasser und Abwasser eines Waschtischs, jeweils mit einer
+/// Strecke vom Schacht. Höhen über OK Fertigfußboden.
+pub(crate) fn badanschluss(b: &Book, ix: usize, ort: Pt, [wasser, abwasser]: [f64; 2]) -> Result<Network, String> {
+    let mut g = Network::default();
+    for (s, name, z) in [(Water, "Waschtisch", wasser), (Drain, "Waschtisch", abwasser)] {
+        let schacht = g.add(s, 1, Source, ix, b, ort + Pt::new(-1.1, 0.), 0.3);
+        let id = g.add(s, 1, Tap, ix, b, ort, z);
+        if let Some(n) = g.points.get_mut(&id) {
+            n.name = name.into();
+        }
+        g.connect(schacht, id, b)?;
+    }
+    g.validate()?;
+    Ok(g)
+}
 #[cfg(test)]
 pub(crate) fn pruefnetz(b: &Book) -> Network {
     let mut g = Network::default();

@@ -76,8 +76,23 @@ impl Plan {
                 || format!("{} · Druckverlust offen", a.name),
                 |v| format!("{} · {} Pa ab Gerät", a.name, fest(v, 1)),
             );
-            if f.reiter != Reiter::Abgleich {
+            if !matches!(f.reiter, Reiter::Abgleich | Reiter::Schall) {
                 schild(p, ort + vec2(12., -8.), Align2::LEFT_BOTTOM, &text, farbe);
+            }
+        }
+        // Beim Schall steht an jedem Auslass der Pegel seines Raums.
+        if f.reiter == Reiter::Schall && scale >= TEXT_AB {
+            for z in w.schall.iter().flat_map(|s| &s.auslaesse) {
+                let Some(punkt) = netz.punkte.get(&z.id).filter(|p| p.geschoss == ix) else {
+                    continue;
+                };
+                let raum = z.raum.as_ref().and_then(|(key, _)| b.schall.raum(key));
+                let (text, farbe) = match raum.and_then(|r| r.bewertet) {
+                    Some(v) => (format!("{} · Raum {} dB(A)", z.name, fest(v, 1)), grund),
+                    None => (format!("{} · Schall offen", z.name), WARNUNG),
+                };
+                let ort = map(punkt.ort) + vec2(12., -8.);
+                schild(p, ort, Align2::LEFT_BOTTOM, &text, farbe);
             }
         }
         // Beim Abgleich steht an jedem Auslass seine Drosselung.

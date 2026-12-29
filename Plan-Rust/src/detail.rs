@@ -558,6 +558,9 @@ pub struct Book {
     // EUR-03: Regelprofile, Auswahl und eingefrorene Regelstände.
     #[serde(default, skip_serializing_if = "crate::regelwerk::Regelwerk::is_empty")]
     pub(crate) regelwerk: crate::regelwerk::Regelwerk,
+    // LIVE-06: Zonen und eigene Werte für Schnee und Wind.
+    #[serde(default, skip_serializing_if = "crate::mitrechnung::tragwerk::standort::Standortlasten::is_empty")]
+    pub(crate) standortlasten: crate::mitrechnung::tragwerk::standort::Standortlasten,
     // ELT-04: Stromkreise, Phasen und belegte Gleichzeitigkeiten.
     #[serde(default, skip_serializing_if = "crate::elektro::Elektro::is_empty")]
     pub(crate) elektro: crate::elektro::Elektro,
@@ -595,6 +598,9 @@ pub struct Book {
     /// geführte Bereiche in `teilebenen`.
     #[serde(default, skip_serializing_if = "crate::erschliessung::Erschliessung::is_empty")]
     pub(crate) erschliessung: crate::erschliessung::Erschliessung,
+    /// STR-09: Abfangungen für den Umbau. Sie stehen nur im Bauzustand.
+    #[serde(default, skip_serializing_if = "crate::tragwerksumbau::Abfangungen::is_empty")]
+    pub(crate) abfangungen: crate::tragwerksumbau::Abfangungen,
     /// BIM-33: Gebäudeachsen und die daran gebundenen Bauteile.
     #[serde(default, skip_serializing_if = "crate::achsen::Achsraster::is_empty")]
     pub(crate) achsen: crate::achsen::Achsraster,
@@ -613,12 +619,27 @@ pub struct Book {
     /// KOD-05: Wartungsbereiche, Mindestabstände und geprüfte Ausnahmen.
     #[serde(default, skip_serializing_if = "crate::kollision::Pruefangaben::leer")]
     pub(crate) kollisionen: crate::kollision::Pruefangaben,
+    /// KOD-06: Anfragen für Durchbrüche mit Antwort des Tragwerks.
+    #[serde(default, skip_serializing_if = "crate::durchbruch::Anfragen::leer")]
+    pub(crate) durchbruchsanfragen: crate::durchbruch::Anfragen,
+    /// KOD-06: Hergestellte Durchbrüche.
+    #[serde(default, skip_serializing_if = "crate::durchbruch::Durchbrueche::leer")]
+    pub(crate) durchbrueche: crate::durchbruch::Durchbrueche,
+    /// ENT-04: Gelesene Papierpläne mit Vorschlag, Lage und Prüfstand.
+    #[serde(default, skip_serializing_if = "crate::papierplan::Register::is_empty")]
+    pub(crate) papierplaene: crate::papierplan::Register,
+    // IFC-10: Herkunft und externe Angaben übernommener IFC-Bauteile.
+    #[serde(default, skip_serializing_if = "crate::ifc_fach::Fachbauteile::is_empty")]
+    pub(crate) fachbauteile: crate::ifc_fach::Fachbauteile,
     /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
     #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
     pub(crate) keller: crate::keller::Keller,
     /// BIM-37: Schornsteine und Feuerstätten. Deckenöffnungen folgen aus dem Zug.
     #[serde(default, skip_serializing_if = "crate::schornstein::Schornsteine::is_empty")]
     pub(crate) schornsteine: crate::schornstein::Schornsteine,
+    /// HEI-03: Beheizte Räume, Verteiler und Vorgaben. Kreise folgen aus dem Modell.
+    #[serde(default, skip_serializing_if = "crate::fussbodenheizung::Fussbodenheizungen::is_empty")]
+    pub(crate) fussbodenheizung: Box<crate::fussbodenheizung::Fussbodenheizungen>,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
@@ -628,6 +649,9 @@ pub struct Book {
     // BIM-34: Wohnungen und Nutzungseinheiten mit Rechenregel.
     #[serde(default, skip_serializing_if = "crate::einheiten::Einheiten::is_empty")]
     pub(crate) einheiten: crate::einheiten::Einheiten,
+    // ENE-01, KUE-01: Thermische Zonen für Energie, Heizung und Kühlung.
+    #[serde(default, skip_serializing_if = "crate::zonen::Zonen::is_empty")]
+    pub(crate) zonen: crate::zonen::Zonen,
     // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
     #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
     pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
@@ -640,6 +664,9 @@ pub struct Book {
     /// BIM-40: Weitere Häuser des Projekts und die Gebäudefugen dazwischen.
     #[serde(default, skip_serializing_if = "crate::hausgruppe::Hausgruppe::unbenutzt")]
     pub(crate) hausgruppe: crate::hausgruppe::Hausgruppe,
+    /// PLN-13: Schreibweise der Maße und Kürzel auf Ausführungsplänen.
+    #[serde(default, skip_serializing_if = "crate::ausfuehrung::Vorgaben::is_empty")]
+    pub(crate) ausfuehrung: crate::ausfuehrung::Vorgaben,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
@@ -704,6 +731,7 @@ impl Book {
         self.glaswaende.abgleichen(&all); // BIM-39
         self.freiraeume.abgleichen(&all); // DET-02
         self.anschlussdetails.abgleichen(&all); // DET-03
+        crate::durchbruch::abgleichen(self, |id| all.get(&id) == Some(&Kind::Wall)); // KOD-06
         self.walls.retain(|id, _| all.get(id) == Some(&Kind::Wall));
         self.windows
             .retain(|id, _| all.get(id) == Some(&Kind::Window));
@@ -909,8 +937,13 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.balkone.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-32
     book.aussenleitungen.pruefe()?; // LAND-10
     book.kollisionen.pruefe()?; // KOD-05
+    book.durchbruchsanfragen.pruefe()?; // KOD-06
+    book.durchbrueche.pruefe()?; // KOD-06
+    book.papierplaene.pruefe()?; // ENT-04
+    book.fachbauteile.pruefe()?; // IFC-10
     book.keller.pruefe(book.house.is_some())?; // BIM-37
     book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
+    book.fussbodenheizung.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // HEI-03
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17
     book.fassaden.pruefe()?; // BIM-15
     book.glaswaende.pruefe(doc, book)?; // BIM-39
@@ -920,6 +953,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.bestand.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-18
     book.blender.pruefe()?; // CAD-12
     book.regelwerk.pruefe()?; // EUR-03
+    book.standortlasten.pruefe()?; // LIVE-06
     book.elektro.pruefe()?; // ELT-04
     book.lueftung.pruefe()?; // LUE-03
     book.trinkwasser.pruefe()?; // SAN-01
@@ -930,10 +964,12 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.dacheinbauten.pruefe()?; // BIM-24
     book.vorbauten.pruefe()?; // BIM-38
     book.dachsicherheit.pruefe()?; // BIM-26
+    book.abfangungen.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // STR-09
     book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.einheiten.pruefe()?; // BIM-34
+    book.zonen.pruefe()?; // ENE-01, KUE-01
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
     book.tragwerksstand.pruefe()?; // STR-13

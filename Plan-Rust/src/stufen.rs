@@ -274,7 +274,7 @@ impl Plan {
         let h = self.book.house.as_mut().unwrap();
         h.stairs.push(s);
         h.check(&self.doc).unwrap();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.open_stair(0);
     }
     pub fn open_stair(&mut self, k: impl Into<Kennung>) {
@@ -425,6 +425,7 @@ impl Plan {
         self.aussenleitungen_nachpruefen(); // LAND-10
         crate::werkbereich::nachpruefen::<crate::keller::Bereich>(self); // BIM-37
         crate::werkbereich::nachpruefen::<crate::schornstein::Bereich>(self); // BIM-37
+        crate::werkbereich::nachpruefen::<crate::fussbodenheizung::Bereich>(self); // HEI-03
         let Some(j) = self.st.job.as_ref() else {
             return;
         };

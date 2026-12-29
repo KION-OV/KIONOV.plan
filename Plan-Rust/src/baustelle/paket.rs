@@ -31,7 +31,7 @@ pub(super) fn reply(bytes: &[u8]) -> Result<Reply, String> {
 }
 /// Dieselbe GlobalId wie im IFC-Export. Nur damit finden BCF-Themen ihr Blatt.
 pub(super) fn bauteil_id(b: &Book, id: u32, kind: &str) -> String {
-    crate::ifc::global_id(&b.meta.uid, kind, &b.identity.key(&format!("item/{id}")))
+    crate::ifc_fach::kennung(b, kind, &format!("item/{id}"))
 }
 /// Ältere Pakete nennen zu BCF-Themen kein Blatt. Eine bereits übergebene
 /// Fassung bleibt unverändert, weil sich Rückmeldungen auf sie beziehen.
@@ -237,7 +237,7 @@ impl Plan {
         self.book.meta.date = "2026-12-10".into();
         let object = bauteil_id(&self.book, 13, "DOOR");
         self.book.references.site_sample(object);
-        let (base, files) = self.book.sheets.site_frozen(&self.doc, &self.book)?;
+        let (base, files) = self.book.sheets.site_frozen(&self.doc, &self.book, "Mara Beispiel")?;
         self.book.sheets = base;
         let old = Prepared::build(&files, &self.doc, &self.book)?;
         let reply = demo_reply(&old.index);
@@ -250,7 +250,7 @@ impl Plan {
             .ok_or("Mustertür fehlt.")?;
         door.a.x += 0.1;
         door.b.x += 0.1;
-        let (next, files) = self.book.sheets.site_frozen(&self.doc, &self.book)?;
+        let (next, files) = self.book.sheets.site_frozen(&self.doc, &self.book, "Mara Beispiel")?;
         self.book.sheets = next;
         let current = Prepared::build(&files, &self.doc, &self.book)?;
         self.open_field();

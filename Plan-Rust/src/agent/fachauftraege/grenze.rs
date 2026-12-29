@@ -26,7 +26,7 @@ impl Thema {
         match self {
             // STR-17: Das Tragwerk gehört jetzt zum Programm.
             Self::Tragwerk => "Statik und Bemessung bearbeitest du im Bereich „Tragwerk“. Der Fachauftrag „Tragwerksangaben“ bereitet Eingaben dafür vor. Es wurde nichts berechnet und nichts geändert.",
-            Self::Energie => "Energiebedarf und thermische Zonen bearbeitet KIONOV.energy. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. In PLAN wurde nichts berechnet und nichts geändert.",
+            Self::Energie => "Den Energiebedarf bearbeitet KIONOV.energy. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. Die thermischen Zonen dafür legst du in PLAN mit dem Fachauftrag „Thermische Zonen“ fest. In PLAN wurde nichts berechnet und nichts geändert.",
             Self::Bauphysik => "Wärmebrücken, Feuchte und Wärmeverluste bearbeitet KIONOV.buildingphysics auf Grundlage des gespeicherten Plans. Unter „Baustelle → Fachmodule“ ist es noch nicht aufgeführt. In PLAN wurde nichts berechnet und nichts geändert.",
             Self::Scan => "Bauteile in Scans und Fotos erkennt KIONOV.survey. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und geprüfte Wände und Öffnungen übernehmen. In PLAN wurde nichts geändert.",
             // KOD-05: Das eigene Modell prüft PLAN selbst.
@@ -90,7 +90,7 @@ pub(crate) fn vorab(fach: Option<&Fachauftrag>, text: &str) -> Option<Thema> {
         Some(Thema::Kollision)
     } else if nennt(&["wärmebrück", "wärmeverlust", "feuchteschutz", "tauwasser"]) {
         Some(Thema::Bauphysik)
-    } else if nennt(&["energie", "thermische zone"]) {
+    } else if nennt(&["energie"]) {
         Some(Thema::Energie)
     } else if nennt(&[
         "statik",

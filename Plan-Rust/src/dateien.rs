@@ -4,7 +4,6 @@ use crate::{
     app::{bold, txt, Plan, RED, TEAL},
     auftraege::Snapshot,
     detail::{self, Book},
-    export,
     kern::Doc,
     modellkern::{self, Revision},
 };
@@ -372,6 +371,7 @@ impl Plan {
             || self.dacheinbau.pending() // BIM-24
             || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
+            || self.tragwerksumbau.pending() // STR-09
             || self.hausgruppe.pending() // BIM-40
             || self.erschliessung.pending() // BIM-16
             || self.raumtypen.pending() // BIM-35
@@ -379,8 +379,10 @@ impl Plan {
             || self.balkone.pending() // BIM-32
             || self.aussenleitungen.pending() // LAND-10
             || self.kollision.pending() // KOD-05
+            || self.papierplan.pending() // ENT-04
             || self.keller.pending() // BIM-37
             || self.schornstein.pending() // BIM-37
+            || self.fussbodenheizung.pending() // HEI-03
             || self.wandformen.pending() // BIM-46
             || self.costs.pending()
             || self.site.pending()
@@ -669,11 +671,29 @@ impl Plan {
         };
         self.save_target(&path, ext)
     }
-    fn save_target(&mut self, path: &Path, ext: &str) -> bool {
-        if self.files.imported.as_ref().is_some_and(|source| {
+    fn importdatei(&self, path: &Path) -> bool {
+        self.files.imported.as_ref().is_some_and(|source| {
             source == path
                 || matches!((source.canonicalize(),path.canonicalize()),(Ok(a),Ok(b)) if a==b)
-        }) {
+        })
+    }
+    /// IFC-13: Eine Ausgabe überschreibt weder Projekt noch Importdatei.
+    pub(crate) fn ausgabeziel_pruefen(&self, path: &Path) -> Res<()> {
+        if self.importdatei(path) {
+            return Err("Die Importdatei bleibt unverändert. Bitte einen neuen Namen wählen.".into());
+        }
+        let projekt = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("kplan") || e.eq_ignore_ascii_case("json"));
+        if projekt || self.files.native.as_ref().is_some_and(|(p, _)| p == path) {
+            return Err(
+                "Die Projektdatei bleibt erhalten. Bitte einen eigenen Exportnamen wählen.".into(),
+            );
+        }
+        Ok(())
+    }
+    fn save_target(&mut self, path: &Path, ext: &str) -> bool {
+        if self.importdatei(path) {
             self.note(
                 "Die Importdatei bleibt unverändert. Bitte einen neuen Namen wählen.",
                 true,
@@ -805,8 +825,6 @@ impl Plan {
             );
         }
         let data = match ext {
-            "svg" => export::svg_book(&self.doc, &self.book),
-            "dxf" => export::dxf_book(&self.doc, &self.book),
             "json" => detail::encode(&self.doc, &self.book),
             _ => return Err("Dateiformat unbekannt.".into()),
         };
@@ -840,7 +858,7 @@ impl Plan {
     fn saved_project(&mut self, path: &Path) {
         self.files.restored = false;
         self.saved = self.doc.clone();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.status_dirty.set(None);
         self.title = name(path);
         if let Err(e) = self.files.remember(path) {

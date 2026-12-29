@@ -3,6 +3,7 @@
 use super::*;
 
 mod staebe;
+mod standort_test;
 
 const AUFLAST: f64 = 1.685;
 const RAUM: [P2; 4] = [[0., 0.], [7.2, 0.], [7.2, 5.], [0., 5.]];

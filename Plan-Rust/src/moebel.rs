@@ -16,9 +16,11 @@ mod sanitaer; // SAN-01
 mod lage; // BIM-35
 #[cfg(test)]
 pub(crate) use sanitaer::probe_waschtisch;
+pub(crate) use lage::probe_einbauten; // HEI-03
 #[cfg(test)]
 pub(crate) use lage::{probe_kueche, probe_unsymmetrisch};
 pub(crate) use sanitaer::{objekte as sanitaerobjekte, Sanitaerobjekt};
+pub(crate) use sanitaer::stueck as sanitaerstueck; // PLN-16
 #[cfg(test)]
 pub(crate) use planung::wohnhaus::audit_house;
 mod werkstatt;

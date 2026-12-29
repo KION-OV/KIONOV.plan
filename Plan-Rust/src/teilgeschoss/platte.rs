@@ -23,7 +23,8 @@ fn ring(p: &[Pt]) -> Ring {
 }
 
 /// Konturen der Lufträume und Rücksprünge, die die Platte von `ebene` öffnen,
-/// dazu die Ausschnitte für Schachtgruben (BIM-16) und Schornsteine (BIM-37).
+/// dazu die Ausschnitte für Schachtgruben (BIM-16), Schornsteine (BIM-37) und
+/// Durchbrüche (KOD-06).
 /// Die Zahl der Geschosse steht für die Dachplatte.
 pub(crate) fn loecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
     book.teilebenen
@@ -33,6 +34,7 @@ pub(crate) fn loecher(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
         .map(|b| b.kontur.clone())
         .chain(crate::erschliessung::grube::loecher(book, ebene))
         .chain(crate::schornstein::oeffnungen(book, ebene)) // BIM-37
+        .chain(crate::durchbruch::deckenloecher(book, ebene)) // KOD-06
         .collect()
 }
 

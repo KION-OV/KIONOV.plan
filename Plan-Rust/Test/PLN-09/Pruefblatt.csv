@@ -1,0 +1,27 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+M1;Trennwand Wand B Keller;24.53835;m2;0.0005;9.64 * 2.73 - 0.885 * 2.01
+M2;Trennwand Wand B Erdgeschoss;22.7595;m2;0.0005;9.64 * 2.73 - 2 * 0.885 * 2.01
+M3;Trennwand Wand C Erdgeschoss;8.736;m2;0.0005;3.20 * 2.73
+M4;Trennwand Wand D Erdgeschoss;7.8078;m2;0.0005;2.86 * 2.73
+M5;Trennwand Wand B Obergeschoss;20.5423;m2;0.0005;9.64 * 2.50 - 2 * 0.885 * 2.01
+M6;Trennwand Wand C Obergeschoss;8;m2;0.0005;3.20 * 2.50
+M7;Trennwand Wand D Obergeschoss;7.15;m2;0.0005;2.86 * 2.50
+M8;Trennwand gesamt;99.53395;m2;0.001;M1 bis M7
+M9;Trennwand Abzuege gesamt;8.89425;m2;0.0005;5 * 0.885 * 2.01
+M10;Trennwand Betrag bei 40 EUR;3981.35;EUR;0.001;981.53 + 910.38 + 349.44 + 312.31 + 821.69 + 320.00 + 286.00
+H1;Holzwand Nord Obergeschoss;20.14935;m2;0.0005;9.80 * 2.50 + 1.92340 Traufe - 3 * 1.51 * 1.385
+H2;Holzwand Ost Obergeschoss;35.88497;m2;0.0005;8.80 * 2.50 + 15.28382 Giebel - 1.01 * 1.385
+H3;Holzwand Sued Obergeschoss;20.8557;m2;0.0005;9.80 * 2.50 + 1.92340 Traufe - 1.51 * 1.385 - 2.51 * 1.385
+H4;Holzwand West Obergeschoss;33.08727;m2;0.0005;8.80 * 2.50 + 15.28382 Giebel - 3 * 1.01 * 1.385
+H5;Holzwand gesamt;109.97729;m2;0.001;H1 bis H4
+H6;Holzwand Abzuege gesamt;17.43715;m2;0.0005;4 * 2.09135 + 4 * 1.39885 + 3.47635
+H7;Holzwand Betrag bei 110 EUR;12097.51;EUR;0.001;2216.43 + 3947.35 + 2294.13 + 3639.60
+F1;Fenster Erdgeschoss;23.9935;m2;0.0005;4 * 2.09135 + 3 * 1.39885 + 2.51 * 2.26 + 2.51 * 1.385 + 1.01 * 2.26
+F2;Fenster Obergeschoss;17.43715;m2;0.0005;4 * 2.09135 + 4 * 1.39885 + 3.47635
+F3;Fenster gesamt;41.43065;m2;0.001;F1 + F2
+F4;Fenster Anzahl;19;Stk;0;10 im Erdgeschoss + 9 im Obergeschoss
+F5;Fenster Betrag bei 480 EUR;19886.75;EUR;0.001;8 * 1003.85 + 7 * 671.45 + 2 * 1668.65 + 2722.85 + 1095.65
+A1;Fenster nach Verbreiterung um 0.50 m;42.12315;m2;0.001;41.43065 + 0.50 * 1.385
+A2;Holzwand nach Verbreiterung;109.28479;m2;0.001;109.97729 - 0.50 * 1.385
+A3;Mehrmenge Fenster;0.6925;m2;0.0005;0.50 * 1.385
+A4;Mindermenge Holzwand;-0.6925;m2;0.0005;- 0.50 * 1.385

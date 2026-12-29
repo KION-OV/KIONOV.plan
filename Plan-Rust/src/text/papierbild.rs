@@ -8,8 +8,8 @@ use eframe::egui::{vec2, Pos2, Rect};
 
 const PAPIER: u32 = 0xffffff;
 const LINIE: u32 = 0x536b79;
-/// Inter im PDF läuft bis 9 % breiter als die Helvetica-Tabelle.
-const LAUFWEITE: f32 = 1.1;
+/// Kleiner Rand um jede Textzeile.
+const LAUFWEITE: f32 = 1.02;
 /// Ein Text darf bis zu 25 cm wandern. Vorher findet er in jedem Plan Platz.
 const WEITE: f32 = 250.;
 
@@ -76,9 +76,7 @@ pub(crate) fn ordnen(d: &mut Drawing, hand: Option<&Hand>, grenze: Option<Rect>)
             continue;
         }
         let um = p.mitte - b.feld.mitte;
-        if let Some(w) = b.faden.and_then(|i| weg.get_mut(i)) {
-            *w = true;
-        }
+        weg.iter_mut().take(b.faden.end).skip(b.faden.start).for_each(|w| *w = true);
         for s in &p.linie {
             striche.push(Mark::Path(s.to_vec(), LINIE, 0.13));
         }

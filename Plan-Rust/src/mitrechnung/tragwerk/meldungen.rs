@@ -2,7 +2,7 @@
 use super::{eingaben::Eingaben, Modellstand, Stand};
 use crate::mitrechnung::{Guete, Kennwert, Meldung, Stufe};
 use tragwerk::{
-    ueberschlag::{Decke, Ergebnis, Feld, Nachweis},
+    ueberschlag::{self, Decke, Ergebnis, Feld, Nachweis},
     Plan,
 };
 
@@ -218,7 +218,20 @@ impl Texte<'_> {
         if r.decken.iter().any(|d| d.dach) && !r.schnee {
             o.push("Schneelast fehlt im Projekt. Die Dachdecke und alles darunter ist ohne Schnee gerechnet.".into());
         }
-        o.push("Wind, Erdbeben und Aussteifung sind nicht gerechnet.".into());
+        // LIVE-06 · Der Wind wirkt nur dort, wo ihn der Überschlag sauber fasst.
+        o.push(
+            if r.daecher.iter().any(|d| d.wind.is_some()) {
+                "Der Wind wirkt hier nur auf die Sparren. Wände, Pfetten, flache Dächer, Aussteifung und Erdbeben sind nicht gerechnet."
+            } else if self.e.klima.wind.is_none() && !r.daecher.is_empty() {
+                "Wind, Erdbeben und Aussteifung sind nicht gerechnet. Für den Wind am Dach fehlt die Windzone."
+            } else {
+                "Wind, Erdbeben und Aussteifung sind nicht gerechnet."
+            }
+            .into(),
+        );
+        if self.e.klima.land == ueberschlag::standort::IT {
+            o.push("Die Bemessung folgt den deutschen Regeln. In Italien gelten für Holz höhere Sicherheitswerte, die Auslastung liegt dort bis etwa 15 % höher.".into());
+        }
         if !r.raeume_ersatz.is_empty() {
             let mut namen: Vec<_> = r
                 .raeume_ersatz
@@ -288,6 +301,10 @@ fn werte(t: &Texte, r: &Ergebnis, gerechnet: bool) -> Vec<Kennwert> {
     for l in &r.daecher {
         staebe::holzwerte(&l.name, "Sparren", l, &mut w);
     }
+    // LIVE-06 · Schnee nur, wenn er auch mitrechnet.
+    if r.schnee || !r.daecher.is_empty() {
+        w.extend(t.e.klima.kennwert().map(|(name, s)| wert(name, s, "kN/m²")));
+    }
     staebe::stabwerte(t, r, &mut w);
     if gerechnet {
         let tragend = r.waende.iter().filter(|w| w.tragend);
@@ -326,5 +343,6 @@ pub(super) fn stand(m: &Modellstand, plan: &Plan, e: &Eingaben, r: &Ergebnis, ge
         annahmen: e.annahmen.clone(),
         offen,
         meldungen,
+        ..Default::default()
     }
 }

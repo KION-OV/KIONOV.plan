@@ -195,6 +195,7 @@ impl Auftrag {
         // BIM-11: Lufträume und Teilgeschosse schneiden auch neue und geänderte Decken aus.
         p.book.teilebenen.abgleichen_soweit(&mut decken);
         crate::schornstein::oeffnung::decken_oeffnen(&p.book, &mut decken); // BIM-37
+        crate::durchbruch::decken_oeffnen(&p.book, &mut decken); // KOD-06
         let mut book = p.book.clone();
         book.decken = decken;
         p.install_ready(p.doc.clone(), book, false);

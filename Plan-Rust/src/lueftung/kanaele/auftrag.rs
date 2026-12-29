@@ -130,10 +130,14 @@ pub(super) enum Kanalauftrag {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         quelle: Option<Quelle>,
     },
-    /// Dichte, Zähigkeit und Gerät eines Strangs entfernen, auch wenn es ihn
+    /// Dichte, Zähigkeit, Gerät und dessen Schall entfernen, auch wenn es ihn
     /// im Leitungsnetz nicht mehr gibt.
     StrangLeeren {
         strang: String,
+    },
+    /// LUE-08: Schallangaben zu Gerät, Strecke, Auslass oder Raum.
+    Schall {
+        angabe: schall::Schallauftrag,
     },
 }
 
@@ -544,12 +548,14 @@ impl Kanalauftrag {
                     k.dichten.remove(strang).is_some(),
                     k.zaehigkeiten.remove(strang).is_some(),
                     k.anlagen.remove(strang).is_some(),
+                    k.schall.geraete.remove(strang).is_some(),
                 ];
                 if !da.contains(&true) {
                     return Err(format!("Der Strang {strang} hat keine eigenen Angaben."));
                 }
                 format!("{strang} · Angaben zu Luft und Gerät entfernt")
             }
+            Self::Schall { angabe } => angabe.anwenden(lage, &mut k.schall, eingabe)?,
         })
     }
 }

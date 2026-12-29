@@ -111,6 +111,14 @@ fn fach(ui: &mut Ui, d: &Dienst, f: Fach, revision: [u64; 2]) -> Option<Ort> {
             );
         }
     }
+    // PLN-10: Budget und letzter Kostenstand.
+    if let Some(a) = s.abstand.as_ref().filter(|a| !a.saetze.is_empty()) {
+        abschnitt(ui, "Budget und letzter Stand");
+        for (i, t) in a.saetze.iter().enumerate() {
+            let farbe = if !gilt { SUB } else if a.warnt && i == 0 { WARNUNG } else { INK };
+            umbrechen(ui, txt(t).color(farbe));
+        }
+    }
     if !s.meldungen.is_empty() {
         abschnitt(ui, "Hinweise");
         ziel = meldungsliste(ui, &s.meldungen).or(ziel);

@@ -360,6 +360,8 @@ struct Projektweit {
     office: crate::buero::Office,
     regelwerk: crate::regelwerk::Regelwerk,
     richtpreise: crate::richtpreise::Projektpreise, // KOS-01
+    ausfuehrung: crate::ausfuehrung::Vorgaben, // PLN-13
+    standortlasten: crate::mitrechnung::tragwerk::standort::Standortlasten, // LIVE-06
 }
 impl Projektweit {
     fn nehmen(b: &mut Book) -> Self {
@@ -370,6 +372,8 @@ impl Projektweit {
             office: std::mem::take(&mut b.office),
             regelwerk: std::mem::take(&mut b.regelwerk),
             richtpreise: std::mem::take(&mut b.richtpreise),
+            ausfuehrung: std::mem::take(&mut b.ausfuehrung),
+            standortlasten: std::mem::take(&mut b.standortlasten),
         }
     }
     fn setzen(self, b: &mut Book) {
@@ -379,6 +383,8 @@ impl Projektweit {
         b.office = self.office;
         b.regelwerk = self.regelwerk;
         b.richtpreise = self.richtpreise;
+        b.ausfuehrung = self.ausfuehrung;
+        b.standortlasten = self.standortlasten;
     }
 }
 

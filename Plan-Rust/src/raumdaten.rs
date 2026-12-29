@@ -114,6 +114,10 @@ fn keypart(s: &str) -> bool {
 }
 
 impl RoomBook {
+    /// ENE-01, KUE-01: Der Raum hat einen Eintrag und steht im Modell.
+    pub(crate) fn im_modell(&self, key: &str) -> bool {
+        self.records.iter().any(|r| r.key == key && r.state == Status::Linked)
+    }
     /// BIM-38: Der Raum verschwindet mit seinem Wintergarten.
     pub(crate) fn vergessen(&mut self, key: &str) {
         self.records.retain(|r| r.key != key);
@@ -202,7 +206,7 @@ impl RoomBook {
         }
     }
     pub(crate) fn from_labels(d:&Doc,b:&Book,labels:&[(Pt,String)])->Result<Self,String>{
-        let rooms=raeume::erkennen(d);
+        let rooms=raeume::im_modell(d,b);
         if rooms.is_empty(){return Err("Kein geschlossener Raum erkannt.".into())}
         let stamps=stamps(b,0,&rooms);
         let mut book=Self::default();
@@ -514,6 +518,7 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
         if before == Some(now)
             && loecher(base) == loecher(b)
             && zuege(base) == zuege(b)
+            && base.volumes.forms == b.volumes.forms // BIM-48
             && base
                 .rooms
                 .records
@@ -557,7 +562,7 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
             continue;
         }
         let Some(before) = before else { continue };
-        let old = raeume::erkennen(before);
+        let old = raeume::im_modell(before, base); // BIM-48
         let old_slots = slots(base, ix, &old);
         let previous: HashMap<&str, usize> = old_slots
             .iter()

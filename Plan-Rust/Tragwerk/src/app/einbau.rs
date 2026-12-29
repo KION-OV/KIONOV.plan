@@ -47,33 +47,7 @@ impl Arbeitsplatz {
     /// Bereich zu einem anderen Rechenstand, fehlen dessen Stäbe und ein
     /// Hinweis nennt den Grund.
     pub fn bewehrung(&self) -> Result<Option<bewehrung::Bewehrung>, String> {
-        let (p, s) = (&self.app.plan, &self.app.stand);
-        let Some(akte) = &s.bewehrung else {
-            return Ok(None);
-        };
-        let lauf = s.system.stand(p);
-        let mut b = akte.daten.bewehrung(&akte.plan(p)?, &lauf);
-        let hinweis = |text: String| bewehrung::schnittstelle::Hinweis {
-            bauteil: None,
-            text,
-        };
-        if s.system.bestaetigt != lauf {
-            b.staebe.clear();
-            b.hinweise.push(hinweis(
-                "Das Gesamtsystem ist für diesen Stand nicht bestätigt.".into(),
-            ));
-            return Ok(Some(b));
-        }
-        for bereich in bewehrung::Bereich::ALLE {
-            if !akte.passt_zu(s, p, bereich) {
-                b.staebe.retain(|t| t.bereich != bereich);
-                b.hinweise.push(hinweis(format!(
-                    "{} gehört zu einem anderen Rechenstand.",
-                    bereich.titel()
-                )));
-            }
-        }
-        Ok(Some(b))
+        super::sicherung::bewehrung(&self.app.plan, &self.app.stand)
     }
     /// STR-18 · Maße, die der Mensch im Tragwerk angenommen hat und die PLAN
     /// im Modell noch ändern muss. Keine Freigabe und keine Schreibrechte.

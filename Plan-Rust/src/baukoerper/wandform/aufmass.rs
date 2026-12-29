@@ -1,7 +1,7 @@
 //! Parametrisches Aufmaß. Gauß-Integration über Station und Wandtiefe.
 //! Keine Rückrechnung aus einer Projektionsfläche oder einem GPU-Dreiecksnetz.
 use super::*;
-fn integral(lo: f64, hi: f64, f: impl Fn(f64) -> f64) -> f64 {
+pub(crate) fn integral(lo: f64, hi: f64, f: impl Fn(f64) -> f64) -> f64 {
     if lo >= hi {
         return 0.;
     }
@@ -20,7 +20,7 @@ fn integral(lo: f64, hi: f64, f: impl Fn(f64) -> f64) -> f64 {
     }
     total * half
 }
-fn sections(a: f64, b: f64, k: f64, f: impl Fn(f64) -> f64) -> f64 {
+pub(super) fn sections(a: f64, b: f64, k: f64, f: impl Fn(f64) -> f64) -> f64 {
     if b <= a {
         return 0.;
     }
@@ -75,7 +75,7 @@ impl Measure {
     }
 }
 impl Wall {
-    fn jac(&self, s: f64, q: f64, z: f64) -> f64 {
+    pub(super) fn jac(&self, s: f64, q: f64, z: f64) -> f64 {
         1. + self.axis.curvature * self.offset(s, q, z)
     }
     /// Querschnitt der Wand zwischen zwei Laibungsebenen. Die Fläche

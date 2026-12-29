@@ -167,11 +167,18 @@ pub(super) fn feldtext(d: &Dienst, f: Fach, revision: [u64; 2], schmal: bool) ->
     }
     let offen = (!s.offen.is_empty()).then(|| format!("{} offen", s.offen.len()));
     let art = (s.guete == Guete::Ueberschlag && haupt(f, s).is_some()).then(|| "Überschlag".to_owned());
-    t.warnt = offen.is_some();
+    // PLN-10: Der Abstand zum Budget sagt mehr als das Wort „Überschlag“. Dass
+    // der Wert geschätzt ist, zeigt schon „ca.“ oder „bisher“ davor.
+    let abstand = s.abstand.as_ref().filter(|a| !a.kurz.is_empty());
+    let ueber = abstand.is_some_and(|a| a.warnt);
+    let abstand = abstand.map(|a| a.kurz.clone());
+    t.warnt = offen.is_some() || ueber;
     t.zusatz = if schmal {
-        offen.or(art).unwrap_or_default()
+        abstand.clone().filter(|_| ueber).or(offen).or(abstand).or(art).unwrap_or_default()
     } else {
-        [art, offen].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+        // LIVE-06 · Beim Tragwerk zählt, ob der Schnee zum Ort gehört.
+        let schnee = super::tragwerk::standort::zusatz(s).filter(|_| f == Fach::Tragwerk).map(str::to_owned);
+        [abstand.or(art), schnee, offen].into_iter().flatten().collect::<Vec<_>>().join(" · ")
     };
     if !schmal {
         t.aenderung = haupt(f, s).and_then(|k| aenderung(k, d.vorher(f)));
