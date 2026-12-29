@@ -104,9 +104,15 @@ pub(crate) struct Drawing {
     pub(crate) namen: Vec<Name>,
     /// Alle Beschriftungen nach der Anordnung.
     pub(crate) schilder: Vec<Sichtbar>,
+    /// Flächen, die erst später belegt werden, etwa von Verweiszeichen.
+    pub(crate) sperren: Vec<Rect>,
     pub(crate) geordnet: bool,
 }
 impl Drawing {
+    /// PLN-07: In dieser Fläche steht nach der Anordnung kein Text.
+    pub(crate) fn freihalten(&mut self, r: Rect) {
+        self.sperren.push(r);
+    }
     /// Benennt alles ab Marke `von` als eine Beschriftung.
     pub(crate) fn benennen(&mut self, von: usize, schluessel: impl Into<String>, anker: Option<Pos2>) {
         self.namen.push(Name::neu(von, self.marks.len(), schluessel, anker));
@@ -230,6 +236,9 @@ impl Drawing {
         }
         for s in &mut self.schilder {
             s.feld.mitte += d;
+        }
+        for r in &mut self.sperren {
+            *r = r.translate(d);
         }
     }
 }

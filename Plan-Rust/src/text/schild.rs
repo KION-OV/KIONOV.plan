@@ -102,6 +102,8 @@ pub(crate) enum Teil<'a> {
     /// Gefüllte kleine Fläche, möglicher Grund eines Texts.
     Grund(Rect),
     Kreis(Pos2, f32),
+    /// Freizuhaltende Fläche ohne eigenen Text.
+    Sperre(Rect),
     Sonst,
 }
 
@@ -226,6 +228,21 @@ pub(crate) fn bloecke<'a>(teile: &[Teil<'a>], namen: &[Name]) -> Vec<Block<'a>> 
     // Zuletzt gelesener Text mit Block und Index.
     let mut davor: Option<(usize, usize)> = None;
     for (i, t) in teile.iter().enumerate() {
+        if let Teil::Sperre(r) = t {
+            out.push(Block {
+                teile: Vec::new(),
+                grund: false,
+                feld: Feld::neu(r.center(), r.size() * 0.5),
+                zeilen: Vec::new(),
+                schluessel: None,
+                anker: None,
+                fest: true,
+                eng: false,
+                faden: None,
+                fs: 0.,
+            });
+            continue;
+        }
         let Teil::Text(feld, fs, text) = t else { continue };
         if text.trim().is_empty() || feld.halb.x <= 0. {
             continue;
@@ -364,6 +381,7 @@ pub(crate) fn ordnen<'a>(
         .iter()
         .zip(&plaetze)
         .zip(&lagen)
+        .filter(|((b, _), _)| !b.zeilen.is_empty())
         .map(|((b, p), l)| {
             let m = |q: Pos2| hand.map_or(Pt::new(q.x as f64, q.y as f64), |h| h.abbildung.modell(q));
             Sichtbar {

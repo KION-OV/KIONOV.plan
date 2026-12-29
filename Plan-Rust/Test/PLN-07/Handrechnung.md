@@ -58,6 +58,19 @@ Geprüft werden alle Geschosse und je zwei Schnitte der fünf Referenzgebäude i
 
 Die Grenzen gelten für den optimierten Bau. Der gemeinsame Testlauf optimiert schwächer als das ausgelieferte Programm, die gemessene Zeit liegt daher auf der sicheren Seite. Ohne Optimierung gibt der Test die Zeiten nur aus.
 
-## 5. Einzahl und Mehrzahl
+## 5. Platz für ein Verweiszeichen
+
+Zeichen 11 × 11 mm, Text 2,5 mm hoch, beide am selben Ort.
+
+| Schritt | Rechnung | Ergebnis |
+|---|---|---|
+| Halbe Höhe des Textfelds | 2,5 × 0,55 | 1,375 mm |
+| Nötiger Abstand der Mitten | 5,5 + 1,375 + 0,3 | 7,175 mm |
+| Suchringe | 0,7 × 1,375 | alle 0,9625 mm |
+| Erster freier Ring | 8 × 0,9625, denn 7 × 0,9625 = 6,74 reicht nicht | 7,7 mm |
+
+Test: `text::papierbild::tests::text_macht_platz_fuer_ein_verweiszeichen`
+
+## 6. Einzahl und Mehrzahl
 
 0 Räume, 1 Raum, 2 Räume. Test: `text::schild::tests::einzahl_und_mehrzahl`

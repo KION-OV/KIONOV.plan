@@ -46,7 +46,8 @@ pub(crate) fn ordnen(d: &mut Drawing, hand: Option<&Hand>, grenze: Option<Rect>)
         return;
     }
     let namen = std::mem::take(&mut d.namen);
-    let teile: Vec<Teil> = d.marks.iter().map(teil).collect();
+    let sperren = d.sperren.iter().map(|r| Teil::Sperre(*r));
+    let teile: Vec<Teil> = d.marks.iter().map(teil).chain(sperren).collect();
     let regeln = Regeln {
         spalt: 0.3,
         weite: WEITE,
@@ -109,4 +110,25 @@ pub(crate) fn ordnen(d: &mut Drawing, hand: Option<&Hand>, grenze: Option<Rect>)
     });
     d.marks.append(&mut striche);
     d.marks.append(&mut oben);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::pos2;
+
+    /// Zeichen 11 × 11 mm über einem Text von 2,5 mm. Halbe Texthöhe 2,5 ×
+    /// 0,55 = 1,375. Nötig sind 5,5 + 1,375 + 0,3 = 7,175 mm. Die Ringe liegen
+    /// bei 0,7 × 1,375 = 0,9625 mm, der achte bei 7,7 mm reicht als erster.
+    #[test]
+    fn text_macht_platz_fuer_ein_verweiszeichen() {
+        let mut d = Drawing::default();
+        d.marks.push(Mark::Text(pos2(0., 0.), "12,40".into(), 2.5, 0, false, 0.));
+        d.freihalten(Rect::from_center_size(pos2(0., 0.), vec2(11., 11.)));
+        ordnen(&mut d, None, None);
+        // Die Sperre selbst ist keine Beschriftung.
+        assert_eq!(d.schilder.len(), 1);
+        let ort = d.schilder[0].feld.mitte;
+        assert!(d.schilder[0].frei && ort.distance(pos2(0., -7.7)) < 0.01, "{ort:?}");
+    }
 }

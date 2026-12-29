@@ -69,6 +69,7 @@ Beschriftungen ohne eigene Kennung erkennt das Programm am Text. Dezimalzahlen z
 | Test | Prüft |
 |---|---|
 | `text::anordnung::tests` | Platzsuche mit Handrechnung |
+| `text::papierbild::tests` | Platz für ein Verweiszeichen mit Handrechnung |
 | `text::schild::tests` | Erkennen, Kennung, Zuordnung, Einzahl |
 | `text::plantests::*_ohne_ueberlagerung` | Fünf Referenzgebäude, alle Geschosse, zwei Schnitte, 1:50 und 1:100 |
 | `text::plantests::wand_verschieben_mass_folgt_text_bleibt` | Abnahme am Referenzwohnhaus mit Rücknahme |
@@ -102,5 +103,5 @@ DET-05 ist „In Prüfung“. Die Detailstufen sind übersetzt und getestet, Sch
 ## Offen
 
 - Gemeinsamer Lauf der Tests, Zeitmessung und Prüfbilder
-- Die Schnittstelle von PLN-05 lag bei Abschluss nicht vor. Neue Blattquellen laufen über `papierbild::ordnen`.
+- Neue Blattarten aus PLN-05 laufen im Planbuch ohne eigenen Aufruf durch die Anordnung. Beim Zusammenführen ist eine Schleife in `planbuch/layout.rs` nötig, damit die Texte auch den Verweiszeichen ausweichen (`Drawing::freihalten`).
 - Prüfung am Ausdruck
