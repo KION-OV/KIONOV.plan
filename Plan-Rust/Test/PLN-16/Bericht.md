@@ -1,6 +1,6 @@
 # PLN-16 · Fenster, Türen, Treppen und Bäder 1:20
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Die gezeichneten Blätter hat noch niemand angesehen. Das folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Die gezeichneten Blätter hat noch niemand angesehen. Das folgt im gemeinsamen Lauf des Blocks.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und im [Prüfblatt](Pruefblatt.csv). Sie lagen vor dem ersten Lauf fest.
 
