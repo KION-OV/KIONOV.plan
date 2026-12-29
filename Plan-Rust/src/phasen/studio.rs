@@ -439,6 +439,14 @@ impl Studio {
                             ui.label(format!("{} · {} · {:.2} m²", st.title(), v.label, v.area));
                         }
                     }
+                    for z in q.balkonliste(self.plan.ix, Compare) {
+                        count += 1;
+                        ui.label(format!("{} · {} · {}", z.stage.title(), z.label(), z.amount()));
+                    }
+                    if q.balkone_offen.contains(&self.plan.ix) {
+                        count += 1;
+                        ui.label(txt(balkone::HINWEIS));
+                    }
                     if count == 0 {
                         ui.label("Keine abweichenden Planobjekte.");
                     }

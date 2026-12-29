@@ -192,6 +192,18 @@ pub(super) fn package(p: &Plan, l: u32, r: u32) -> R<ausgabe::Files> {
             width(&row.item)
         ));
     }
+    for z in q.balkone.iter().filter(|z| z.stage != Stock) {
+        rows.push(format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>–</td></tr>",
+            b.level_xml(z.ix),
+            escape(&z.label()),
+            z.stage.title(),
+            z.amount()
+        ));
+    }
+    for ix in &q.balkone_offen {
+        rows.push(format!("<tr><td>{}</td><td colspan=\"4\">{}</td></tr>", b.level_xml(*ix), balkone::HINWEIS));
+    }
     for (st, v) in &q.edges {
         if *st != Stock {
             rows.push(format!(

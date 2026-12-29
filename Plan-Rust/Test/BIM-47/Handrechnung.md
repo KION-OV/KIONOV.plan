@@ -102,3 +102,15 @@ Die Wohnfläche nach § 3 Abs. 3 Nr. 1 WoFlV zieht Schornsteine erst ab mehr als
 |---|---:|---:|---:|
 | 0,30 × 0,30 = 0,09 m² | 35,946 m² | 36,036 m² | 26,258 + 0,09 = 26,348 m² |
 | 0,44 × 0,44 = 0,1936 m² | 35,8424 m² | 35,8424 m² | 26,258 + 0,1936 = 26,4516 m² |
+
+## 8 · Balkone in den Umbauphasen
+
+Prüfhaus aus [BIM-32](../BIM-32/Balkone.md). Im Bestand stehen BK-01 im Erdgeschoss und BK-02 ein Geschoss höher, beide 4,00 × 1,80 = 7,20 m². BK-01 hat 2 % Gefälle über 1,80 m, die Platte ist deshalb im Mittel 0,018 m dünner. Im Umbau wird BK-01 0,25 m dick, BK-02 entfällt und BK-03 mit 3,00 × 1,50 m und 0,20 m Dicke kommt im Erdgeschoss dazu.
+
+| Balkon | Bestand | Rückbau | Neubau |
+|---|---:|---:|---:|
+| BK-01 | 7,20 · (0,20 − 0,018) = 1,3104 m³ | 1,3104 m³ | 7,20 · (0,25 − 0,018) = 1,6704 m³ |
+| BK-02 | 7,20 · 0,20 = 1,44 m³ | 1,44 m³ | – |
+| BK-03 | – | – | 4,50 · 0,20 = 0,90 m³ |
+
+Rückbau zusammen 2,7504 m³ Beton auf 14,40 m². Trägt jemand bei BK-02 nur Namen und Belag nach, bleibt er Bestand. Ein Bestand aus einer älteren Datei nennt keine Balkone. Dann entsteht keine Zeile, und beide Geschosse stehen als offen da.

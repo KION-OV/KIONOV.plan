@@ -347,6 +347,7 @@ fn arttitel(art: &str) -> &str {
         "rueckbau/fenster" => "Fenster ausbauen",
         "rueckbau/tuer" => "Tür ausbauen",
         "rueckbau/technik" => "Technik ausbauen",
+        "rueckbau/balkon" => "Balkon abbrechen",
         a => a,
     }
 }

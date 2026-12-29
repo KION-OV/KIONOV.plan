@@ -2,7 +2,7 @@
 //!
 //! Was schon als eigenes Bauteil im Projekt steht, zählt nur dort: Wände,
 //! Fenster und Bodenplatte des Wintergartens, dazu Stützen und Binder.
-use super::{platten::umfang, zahl, Einheit::*, Posten, Umgebung};
+use super::{platten::umfang, zahl, Einheit::*, Posten, Stufen, Umgebung, Zustand};
 use crate::{
     balkon::{self, Gelaender, Lage, Teil},
     halle,
@@ -59,6 +59,25 @@ pub(super) fn balkone(u: &Umgebung) -> Vec<Posten> {
         }
     }
     out
+}
+
+/// BIM-47 · Rückbau der Balkone aus dem Vergleich mit dem Bestand.
+pub(super) fn balkonrueckbau(s: &Stufen) -> Vec<Posten> {
+    let posten = s.balkonrueckbau.iter().map(|r| {
+        let mut p = Posten::neu(
+            format!("balkon/{}/rueckbau", r.id),
+            r.ix,
+            "rueckbau/balkon",
+            format!("{} · Rückbau", r.titel),
+            (r.beton, Kubikmeter),
+        )
+        .dick(r.dicke)
+        .auch(r.flaeche, Quadratmeter)
+        .weil("Beton der Platte ohne Anschluss, Belag, Abdichtung und Geländer");
+        p.zustand = Zustand::Rueckbau;
+        p
+    });
+    posten.collect()
 }
 
 /// BIM-38 · Vordächer und Wintergärten. Glasdächer und Lichtbänder im Dach

@@ -161,5 +161,8 @@ impl Plan {
                 p.circle_filled(line[0], 4., color);
             }
         }
+        for (stage, _, u) in report.balkonumrisse(self.book.index(), Compare).filter(|b| b.0 != Stock) {
+            p.add(Shape::line(u.into_iter().map(map).collect(), Stroke::new(2.5_f32, stage.color())));
+        }
     }
 }

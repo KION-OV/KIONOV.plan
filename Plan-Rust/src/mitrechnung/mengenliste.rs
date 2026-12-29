@@ -309,6 +309,7 @@ impl Speicher {
         }
         if let Some(s) = &stufen {
             out.extend(waende::umbau(book, s));
+            out.extend(anbau::balkonrueckbau(s)); // BIM-47
         }
         (self.teile, self.stand, self.neu, self.gleich) = (teile, Some(stand), neu, gleich);
         Some(out)
@@ -316,6 +317,11 @@ impl Speicher {
 }
 fn einordnen(p: &Posten, im_bestand: bool, stufen: Option<&Stufen>) -> Zustand {
     let Some(s) = stufen else { return Zustand::Neubau };
+    // BIM-47: Balkone stehen mit ihrer eigenen Kennung im Bestand.
+    let balkon = p.kennung.strip_prefix("balkon/").and_then(|k| k.parse::<u32>().ok());
+    if let Some(neu) = balkon.and_then(|id| s.balkone.get(&id)) {
+        return if *neu { Zustand::Neubau } else { Zustand::Bestand };
+    }
     match p.objekt.filter(|_| im_bestand) {
         Some(id) if s.neu.contains(&(p.geschoss, id)) => Zustand::Neubau,
         Some(_) => Zustand::Bestand,
