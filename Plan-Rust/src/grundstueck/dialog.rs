@@ -591,6 +591,7 @@ impl Ansicht {
         let welt = |q: Pos2| [mitte[0] + ((q.x - zentrum.x) / massstab) as f64, mitte[1] - ((q.y - zentrum.y) / massstab) as f64];
         // LAND-13 · Das Luftbild liegt unter allem anderen.
         let luftbild = self.luftbilder_zeichnen(&painter, &g, &bild);
+        let lauf = crate::text::bildschirm::beginnen(&painter); // PLN-07
         // Kontext zuerst, gestrichelt und gedämpft.
         let kontext_farbe = Color32::from_rgb(196, 120, 40);
         for c in &g.kontext {
@@ -667,7 +668,10 @@ impl Ansicht {
         let laenge = [1., 2., 5., 10., 20., 50., 100., 200., 500., 1000.].into_iter().find(|&m| m * massstab >= 60.).unwrap_or(1000.);
         let a = r.left_bottom() + vec2(14., -16.);
         painter.line_segment([a, a + vec2(laenge * massstab, 0.)], Stroke::new(3_f32, INK));
-        painter.text(a + vec2(0., -6.), Align2::LEFT_BOTTOM, format!("{laenge} m · Gitternord oben"), sem(10.5), INK);
+        crate::text::bildschirm::fest(&painter, || {
+            painter.text(a + vec2(0., -6.), Align2::LEFT_BOTTOM, format!("{laenge} m · Gitternord oben"), sem(10.5), INK)
+        });
+        lauf.ordnen(&painter, None);
         painter.rect_stroke(r, 6, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
         // Klick: Grenzpunkt fangen oder Flurstück wählen
         if res.clicked() {

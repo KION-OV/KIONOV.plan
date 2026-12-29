@@ -70,6 +70,8 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
         p.text(map(q) + vec2(4., 3.), Align2::LEFT_TOP, t, klein.clone(), SUB);
     };
 
+    // PLN-07: Die Beschriftungen weichen Legende und Hinweisen aus.
+    let lauf = crate::text::bildschirm::beginnen(&p);
     if let Some(k) = &gelaende {
         let grenze = k.grenze();
         ring(&grenze, Stroke::new(1_f32, SUB));
@@ -128,33 +130,36 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
     }
     p.rect_stroke(flaeche, 9, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
 
-    // Legende der Lagegenauigkeit.
-    if flaeche.width() > 520. {
-        let mut x = flaeche.left() + 12.;
-        let y = flaeche.top() + 16.;
-        for h in Herkunft::ALLE {
-            let k = [pos2(x, y), pos2(x + 30., y)];
-            let s = Stroke::new(1.8_f32, SUB);
-            match muster(h) {
-                Some([a, b]) => p.extend(Shape::dashed_line(&k, s, a, b)),
-                None => {
-                    p.line_segment(k, s);
+    crate::text::bildschirm::fest(&p, || {
+        // Legende der Lagegenauigkeit.
+        if flaeche.width() > 520. {
+            let mut x = flaeche.left() + 12.;
+            let y = flaeche.top() + 16.;
+            for h in Herkunft::ALLE {
+                let k = [pos2(x, y), pos2(x + 30., y)];
+                let s = Stroke::new(1.8_f32, SUB);
+                match muster(h) {
+                    Some([a, b]) => p.extend(Shape::dashed_line(&k, s, a, b)),
+                    None => {
+                        p.line_segment(k, s);
+                    }
                 }
+                let t = p.text(pos2(x + 36., y), Align2::LEFT_CENTER, h.titel(), klein.clone(), SUB);
+                x = t.right() + 18.;
             }
-            let t = p.text(pos2(x + 36., y), Align2::LEFT_CENTER, h.titel(), klein.clone(), SUB);
-            x = t.right() + 18.;
+            raute_legende(&p, pos2(x + 8., y), &klein);
         }
-        raute_legende(&p, pos2(x + 8., y), &klein);
-    }
-    let hinweis = match formular {
-        Some(f) => f.klickhinweis(),
-        None => "Klick wählt eine Leitung oder einen Schacht.",
-    };
-    p.text(flaeche.left_bottom() + vec2(10., -8.), Align2::LEFT_BOTTOM, hinweis, klein.clone(), SUB);
-    if flaeche.width() > 700. {
-        let t = "Ziehen verschiebt, Strg+Mausrad zoomt";
-        p.text(flaeche.right_bottom() + vec2(-10., -8.), Align2::RIGHT_BOTTOM, t, klein, SUB);
-    }
+        let hinweis = match formular {
+            Some(f) => f.klickhinweis(),
+            None => "Klick wählt eine Leitung oder einen Schacht.",
+        };
+        p.text(flaeche.left_bottom() + vec2(10., -8.), Align2::LEFT_BOTTOM, hinweis, klein.clone(), SUB);
+        if flaeche.width() > 700. {
+            let t = "Ziehen verschiebt, Strg+Mausrad zoomt";
+            p.text(flaeche.right_bottom() + vec2(-10., -8.), Align2::RIGHT_BOTTOM, t, klein.clone(), SUB);
+        }
+    });
+    lauf.ordnen(&p, None);
     if blick.zoom != 1. || blick.verschub != Vec2::ZERO {
         let ort = Rect::from_min_size(flaeche.right_top() + vec2(-106., 8.), vec2(98., 30.));
         if ui.put(ort, Button::new("Alles zeigen")).clicked() {

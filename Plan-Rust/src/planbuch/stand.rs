@@ -118,17 +118,21 @@ pub(super) fn modell(s: &Sheets, blatt: &Sheet, b: &Book) -> Result<Option<Model
         .iter()
         .find(|x| x.nr == nr)
         .ok_or_else(|| format!("{} · Der Modellstand {nr:02} fehlt.", blatt.nr))?;
+    // PLN-07: Eine versetzte Beschriftung ist keine Modelländerung. Ihr Platz
+    // gilt sofort, der Inhalt bleibt beim festgehaltenen Stand.
+    let heutig = |x: &Book| x.meta == b.meta && x.texte.lagen == b.texte.lagen;
     let da = GELESEN.with_borrow(|v| v.iter().find(|(sha, _)| *sha == stand.sha256).map(|(_, m)| m.clone()));
     let da = match da {
-        Some(m) if m.1.meta == b.meta => return Ok(Some(m)),
+        Some(m) if heutig(&m.1) => return Ok(Some(m)),
         Some(m) => m,
         None => Rc::new(entpacken(stand)?),
     };
-    let m = if da.1.meta == b.meta {
+    let m = if heutig(&da.1) {
         da
     } else {
         let (d, mut alt) = (*da).clone();
         alt.meta = b.meta.clone();
+        alt.texte.lagen = b.texte.lagen.clone();
         Rc::new((d, alt))
     };
     merken(&stand.sha256, m.clone());

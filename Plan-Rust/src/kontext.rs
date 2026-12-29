@@ -14,6 +14,8 @@ pub(crate) enum Ziel {
     Decke(u32),
     /// Text oder Beschriftung (CAD-14).
     Text(u32),
+    /// Von Hand versetzte Maßzahl oder Beschriftung (PLN-07).
+    Schild(u32),
     /// Stütze oder Träger (CAD-13).
     Tragwerk(crate::stuetze::Teil),
     /// Dach nach Index (BIM-13).
@@ -159,6 +161,7 @@ impl Plan {
                 self.kontext_bewegung_raum(ui, m.punkt); // BAA-01
             }
             Ziel::Text(id) => self.kontext_text(ui, id),
+            Ziel::Schild(id) => self.kontext_schild(ui, id), // PLN-07
             Ziel::Tragwerk(t) => self.kontext_tragwerk(ui, t),
             Ziel::Dach(ix) => {
                 self.kontext_dach(ui, ix, m.punkt);

@@ -601,7 +601,8 @@ impl Plan {
             format!("{count} nuovi arredi · {done} locali · {missing} senza spazio · {unknown} senza uso")
         } else {
             format!(
-                "{count} neue Möbel · {done} Räume · {missing} ohne Platz · {unknown} ohne Nutzung"
+                "{count} neue Möbel · {} · {missing} ohne Platz · {unknown} ohne Nutzung",
+                crate::text::anzahl(done, "Raum", "Räume")
             )
         };
         if !detail.is_empty() && !it {

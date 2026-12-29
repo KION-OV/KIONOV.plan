@@ -27,6 +27,6 @@ pub(super) fn marke(linie: &str) -> String {
 fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let linie = v.book.section_lines.get(v.objekt).ok_or("Diese Schnittlinie gibt es im Modell nicht mehr.")?;
     let ix = v.book.house.as_ref().map_or(0, |h| h.datum.ground);
-    let (bild, verweise) = super::layout::schnitt(v.doc, v.book, *linie, ix, v.massstab, v.meta.lang, v.zahlen)?;
+    let (bild, verweise) = super::layout::schnitt(v.doc, v.book, *linie, ix, v.massstab, v.meta.lang, v.zahlen, false)?;
     Ok(Zeichnung { bild, verweise, offen: Vec::new() })
 }

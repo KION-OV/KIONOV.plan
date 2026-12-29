@@ -97,6 +97,7 @@ pub(crate) fn spreizen(y: &[f32], abstand: f32) -> Vec<f32> {
 pub(crate) fn kotenreihe(d: &mut Drawing, ab: f32, y: &dyn Fn(f64) -> f32, koten: &[Kote], zahlen: usize) {
     const BLAU: u32 = 0x00788c;
     const FEIN: u32 = 0x9fb1b9;
+    let von = d.marks.len();
     let mut zeilen: Vec<(f64, String)> = Vec::new();
     for k in koten {
         if let Some(z) = zeilen.iter_mut().find(|z| (z.0 - k.z).abs() < 0.0005) {
@@ -117,4 +118,6 @@ pub(crate) fn kotenreihe(d: &mut Drawing, ab: f32, y: &dyn Fn(f64) -> f32, koten
         d.text(x - 2.2, ort - 0.6, super::blattarten::kote(hoch, zahlen), 2.5, BLAU, true, 1);
         d.text(x - 15.5, ort - 0.6, text, 2.3, 0x526775, false, 1);
     }
+    // PLN-07: Die Reihe ist schon geordnet, andere Texte weichen aus.
+    d.feststellen(von);
 }

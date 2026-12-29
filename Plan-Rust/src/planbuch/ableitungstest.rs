@@ -330,3 +330,36 @@ fn enge_koten_ruecken_auseinander_und_bleiben_in_der_reihe() {
     // Die mittlere der drei engen Zeilen bleibt auf ihrer Höhe.
     assert!((neu[1] - 1.).abs() < 1e-4 && (neu[3] - 20.).abs() < 1e-4, "{neu:?}");
 }
+
+/// PLN-07: Eine versetzte Beschriftung gilt sofort auf dem abgeleiteten Blatt
+/// und macht es nicht veraltet.
+#[test]
+fn versetzte_beschriftung_ist_keine_modellaenderung() {
+    use crate::text::schild::{Ansicht, Handlage};
+    let mut p = abgeleitet();
+    let vorher = blatt(&p, "A-04");
+    let m = p.book.meta.clone();
+    let d = schnittblatt(&p.doc, &p.book, p.book.index(), m.scale, m.lang).unwrap();
+    let s = d.schilder.iter().find(|s| s.schluessel.as_deref() == Some("hoehe:first")).expect("Firstkote");
+    let ort = s.ort + Pt::new(-1., 0.5);
+    let lage = Handlage { ansicht: Ansicht::Schnitt, schild: "hoehe:first".into(), anker: s.anker, ort };
+    crate::text::Auftrag::SchildVersetzen { id: None, lage }.ausfuehren(&mut p).unwrap();
+    assert!(veraltet(&p).is_empty());
+    let nachher = blatt(&p, "A-04");
+    assert!(hat(&nachher, &kote("T2", false)));
+    assert_ne!(vorher.windows[0].hash, nachher.windows[0].hash, "Die Kote steht noch am alten Platz");
+}
+
+/// PLN-07: Auf keinem Blatt des Plansatzes steht ein Text im Verweiszeichen.
+#[test]
+fn verweiszeichen_verdecken_keinen_text() {
+    let p = abgeleitet();
+    for nr in ["L-01", "A-01", "A-02", "A-03", "W-01"] {
+        let l = blatt(&p, nr);
+        for v in l.windows.iter().flat_map(|w| &w.pins).filter(|v| v.marke.is_some()) {
+            // Im Kreis stehen nur die Marke und die Nummer des Zielblatts.
+            let drin = l.page.d.marks.iter().filter(|m| matches!(m, Mark::Text(q, ..) if q.distance(v.ort) < 5.)).count();
+            assert_eq!(drin, 2, "{nr}: {:?} bei {:?}", v.marke, v.ort);
+        }
+    }
+}

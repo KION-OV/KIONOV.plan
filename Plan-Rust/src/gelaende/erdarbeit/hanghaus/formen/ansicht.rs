@@ -489,6 +489,7 @@ impl Editor {
                 );
             }
         }
+        let lauf = crate::text::bildschirm::beginnen(&pen); // PLN-07
         if dig.is_none() {
             let forms = if self.original_view {
                 &self.original
@@ -524,6 +525,7 @@ impl Editor {
             self.wasser_malen(&pen, cam, data);
         }
         self.erdbau_malen(&pen, cam, data, dig.is_some());
+        lauf.ordnen(&pen, None);
         let mut handles = vec![];
         if interactive && self.drawing.is_none() && (self.tool == Tool::Pit) == self.excavation {
             match self.tool {

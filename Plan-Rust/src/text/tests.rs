@@ -356,3 +356,52 @@ fn bedientest_hinweis_und_beschriftung() {
     let ziel = d.p.masse.menue.map(|m| m.ziel);
     assert!(matches!(ziel, Some(crate::kontext::Ziel::Text(_))), "{ziel:?}");
 }
+
+/// PLN-07: Maßzahl ziehen, zurücknehmen und über Rechtsklick wieder lösen.
+#[test]
+fn bedientest_masszahl_versetzen() {
+    let mut d = Pult::neu();
+    let mut doc = raum();
+    let (a, b) = (Pt::new(0., 0.8), Pt::new(4., 0.8));
+    doc.items.push(Item { id: 9, kind: Kind::Dim, a, b, ..Default::default() });
+    d.p.replace(doc, "Maß");
+    for _ in 0..3 {
+        d.lauf(vec![]);
+    }
+    let ansicht = schild::Ansicht::Grundriss { ebene: 0 };
+    let (_, von) = d.p.schild_ort(ansicht, "mass:9").expect("Maßzahl im Bild");
+    let nach = von + Pt::new(0.4, 0.5);
+    d.ziehen(von, nach);
+    assert_eq!(d.p.book.texte.lagen.len(), 1, "{:?}", d.p.notice);
+    let lage = d.p.book.texte.lagen[&1].clone();
+    assert_eq!(lage.schild, "mass:9");
+    assert!(lage.ort.dist(nach) < 0.02, "{lage:?}");
+    // Das Maß selbst liegt noch an seinem Platz.
+    let mass = |p: &Plan| p.doc.items.iter().find(|i| i.id == 9).map(|i| (i.a, i.b));
+    assert_eq!(mass(&d.p), Some((a, b)));
+    let (_, ort) = d.p.schild_ort(ansicht, "mass:9").unwrap();
+    assert!(ort.dist(nach) < 0.02, "{ort:?}");
+    // Ein Schritt zurück und wieder vor.
+    d.taste(Key::Z, Modifiers::COMMAND);
+    assert!(d.p.book.texte.lagen.is_empty());
+    d.p.history(true);
+    d.lauf(vec![]);
+    // Esc während des Ziehens verwirft die neue Lage.
+    let (start, _) = d.p.schild_ort(ansicht, "mass:9").unwrap();
+    d.lauf(vec![Event::PointerMoved(start)]);
+    d.lauf(vec![Event::PointerButton { pos: start, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }]);
+    for k in 1..=4 {
+        d.lauf(vec![Event::PointerMoved(start + vec2(12. * k as f32, 0.))]);
+    }
+    d.taste(Key::Escape, Modifiers::NONE);
+    d.lauf(vec![Event::PointerButton { pos: start, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }]);
+    assert_eq!(d.p.book.texte.lagen[&1], lage);
+    // Rechtsklick öffnet das Menü der Beschriftung.
+    let (pos, _) = d.p.schild_ort(ansicht, "mass:9").unwrap();
+    d.lauf(vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        d.lauf(vec![Event::PointerButton { pos, button: PointerButton::Secondary, pressed, modifiers: Modifiers::NONE }]);
+    }
+    let ziel = d.p.masse.menue.map(|m| m.ziel);
+    assert!(matches!(ziel, Some(crate::kontext::Ziel::Schild(1))), "{ziel:?}");
+}

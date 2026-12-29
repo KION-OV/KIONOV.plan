@@ -68,6 +68,9 @@ pub(crate) struct Werkzeug {
     /// Drehung während des Ziehens in der Infoleiste.
     pub(crate) drehen: Option<f64>,
     linie_gesetzt: bool,
+    /// PLN-07: Beschriftungen des letzten Bilds je Ansicht.
+    pub(crate) blicke: Vec<super::bildschirm::Blick>,
+    pub(crate) schildzug: Option<super::versetzen::Schildzug>,
 }
 impl Werkzeug {
     fn offen_lassen(&mut self) {

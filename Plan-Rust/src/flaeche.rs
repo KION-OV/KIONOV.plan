@@ -4,6 +4,10 @@ use crate::{
     kontext::Ziel,
     masszahl::Mass,
     planbild,
+    text::{
+        bildschirm,
+        schild::{Ansicht, Hand},
+    },
 };
 use eframe::egui::*;
 
@@ -873,16 +877,20 @@ impl Plan {
         // BIM-34: Räume einer Nutzungseinheit durch Klick wählen.
         let raumwahl = can && self.einheiten_eingabe(ui, &resp, raw);
         let can = can && !raumwahl;
+        let ansicht = Ansicht::Grundriss { ebene: self.book.index() };
         // CAD-14: Ein Zug, der auf einem Text beginnt, verschiebt den Text.
         let grouped = can
             && self.tool == Tool::Select
+            && !self.schild_vorrang(ui, ansicht) // PLN-07
             && !self.text_vorrang(ui, o)
             && !self.bewegung_vorrang(ui, o) // BAA-01
             && self.group_pointer(ui, &resp, raw, q, hit, o);
+        // PLN-07: Maßzahlen und Beschriftungen einzeln versetzen.
+        let schild = can && !grouped && self.schild_eingabe(ui, &resp, ansicht);
         // BIM-12: Deckenwerkzeug und Wahl einer Decke.
-        let decke = can && !grouped && (self.ausbau_bereich_eingabe(ui, &resp, q) || self.decke_eingabe(ui, &resp, raw, q, hit)); // BIM-17: freier Ausbaubereich
+        let decke = can && !grouped && !schild && (self.ausbau_bereich_eingabe(ui, &resp, q) || self.decke_eingabe(ui, &resp, raw, q, hit)); // BIM-17: freier Ausbaubereich
         // CAD-14: Textwerkzeug, Wahl, Verschieben und Inline-Bearbeitung.
-        let text = can && !grouped && !decke && self.text_eingabe(ui, &resp, raw, q, hit, o);
+        let text = schild || (can && !grouped && !decke && self.text_eingabe(ui, &resp, raw, q, hit, o));
         // BAA-01: Bewegungsfläche wählen und direkt verschieben.
         let text = text || (can && !grouped && !decke && self.bewegung_eingabe(ui, &resp, raw, o));
         // CAD-13: Stützen und Träger setzen und wählen.
@@ -1023,6 +1031,9 @@ impl Plan {
             .map(|v| &v.doc)
             .or_else(|| self.drag.as_ref().and_then(|d| d.trial.as_ref().ok()))
             .unwrap_or(self.current());
+        // PLN-07: Alle Texte bis zum Ende des Laufs ordnet `bildschirm` an.
+        let handlagen = self.schild_texte();
+        let lauf = bildschirm::beginnen(&p);
         self.halle_zeichnen(&p, o, scale); // BIM-42, unter Wänden und Stützen
         let zahlen = planbild::draw_layers(
             &p,
@@ -1079,7 +1090,7 @@ impl Plan {
         self.aussenleitungen_zeichnen(&p, o, scale); // LAND-10
         crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
         crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
-        self.texte_zeichnen(&p, o, scale);
+        bildschirm::fest(&p, || self.texte_zeichnen(&p, o, scale));
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
         self.trinkwasser_zeichnen(&p, o, scale); // SAN-01
@@ -1154,6 +1165,20 @@ impl Plan {
         for (s, upper) in visible_stairs(&self.book) {
             crate::treppen_ui::draw_stair(&p, o, scale, s, upper, self.section.panes.picked_stair() == Some(s));
         }
+        let abbildung = bildschirm::grundriss(o, scale);
+        let hand = Hand { ansicht, texte: &handlagen, abbildung };
+        let schilder = lauf.ordnen(&p, Some(hand));
+        // Der Klick auf eine Maßzahl gilt dort, wo sie jetzt steht.
+        let zahlen: Vec<(u32, Rect)> = zahlen
+            .into_iter()
+            .filter_map(|(id, _)| {
+                let name = format!("mass:{id}");
+                let s = schilder.iter().find(|s| s.frei && s.schluessel.as_deref() == Some(name.as_str()))?;
+                Some((id, s.feld.rahmen()))
+            })
+            .collect();
+        drop(handlagen);
+        let blick = bildschirm::Blick { ansicht, abbildung, schilder };
         if idle && !placing && !raumwahl {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
                 if let Some(k) = stair {
@@ -1178,6 +1203,7 @@ impl Plan {
                 }
             }
         }
+        self.schild_merken(blick);
         if idle && placing {
             self.place_model_line(&p, &resp, r, o, scale, q);
             return;
@@ -1232,10 +1258,15 @@ impl Plan {
                 resp.on_hover_text("Doppelklick zum Bearbeiten der Treppe");
                 CursorIcon::PointingHand
             } else if self.masszahl_bei(pos).is_some() {
-                resp.on_hover_text("Klicken zum Ändern");
+                resp.on_hover_text("Klicken zum Ändern, Ziehen versetzt die Zahl");
                 CursorIcon::Text
             } else if hit.is_some() {
                 CursorIcon::Move
+            } else if self.text.schildzug.is_some() {
+                CursorIcon::Grabbing
+            } else if can && self.schild_bei(ansicht, pos) {
+                resp.on_hover_text("Ziehen versetzt die Beschriftung");
+                CursorIcon::Grab
             } else {
                 CursorIcon::Default
             };

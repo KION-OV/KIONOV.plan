@@ -98,6 +98,7 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
     blick.lage = (o, scale);
     let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
 
+    let lauf = crate::text::bildschirm::beginnen(&p); // PLN-07
     let mut blass = p.clone();
     blass.multiply_opacity(0.3);
     crate::planbild::draw_layers(&blass, u.doc, u.book, o, scale, None, &[], None);
@@ -122,22 +123,25 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
         p.circle_stroke(map(*q), 14., Stroke::new(2.5_f32, RED));
     }
     p.rect_stroke(flaeche, 9, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
-    p.text(
-        flaeche.left_bottom() + vec2(10., -8.),
-        Align2::LEFT_BOTTOM,
-        "Pfeil zeigt die Fließrichtung, rote Flächen haben keinen Ablauf",
-        FontId::proportional(11.),
-        SUB,
-    );
-    if flaeche.width() > 640. {
+    crate::text::bildschirm::fest(&p, || {
         p.text(
-            flaeche.right_bottom() + vec2(-10., -8.),
-            Align2::RIGHT_BOTTOM,
-            "Ziehen verschiebt, Strg+Mausrad zoomt",
+            flaeche.left_bottom() + vec2(10., -8.),
+            Align2::LEFT_BOTTOM,
+            "Pfeil zeigt die Fließrichtung, rote Flächen haben keinen Ablauf",
             FontId::proportional(11.),
             SUB,
         );
-    }
+        if flaeche.width() > 640. {
+            p.text(
+                flaeche.right_bottom() + vec2(-10., -8.),
+                Align2::RIGHT_BOTTOM,
+                "Ziehen verschiebt, Strg+Mausrad zoomt",
+                FontId::proportional(11.),
+                SUB,
+            );
+        }
+    });
+    lauf.ordnen(&p, None);
     let klick = r
         .clicked()
         .then(|| r.interact_pointer_pos())
