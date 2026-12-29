@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 mod baddaten;
 mod badplan;
+pub(crate) mod beispiel;
 mod blatt;
 mod fensterblatt;
 mod schnitt;

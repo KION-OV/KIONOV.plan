@@ -44,6 +44,8 @@ pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
 mod ableitungstest; // PLN-05
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod werkblatttest; // PLN-16
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]

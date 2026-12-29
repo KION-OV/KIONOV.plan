@@ -61,6 +61,21 @@ pub(crate) fn objekte(b: &Book) -> Vec<Sanitaerobjekt> {
         .collect()
 }
 
+/// PLN-16: Sanitärobjekt mit Breite, Tiefe, Mitte und Drehung in Grad. Bei 0°
+/// zeigt der Rücken nach Norden.
+pub(crate) fn stueck(b: &Book, ix: usize, art: &str, [breite, tiefe]: [f64; 2], mitte: Pt, grad: f64) -> Result<Piece, String> {
+    let family = match art {
+        "Waschtisch" => Family::Basin,
+        "WC" => Family::Toilet,
+        "Dusche" => Family::Shower,
+        _ => return Err(format!("{art} ist kein Sanitärobjekt.")),
+    };
+    let mut p = Piece::new(family, b.identity.part("storey", ix));
+    (p.centre, p.angle) = (mitte, grad.to_radians());
+    (p.size[0], p.size[1]) = (breite, tiefe);
+    Ok(p)
+}
+
 /// Waschtisch für Prüffälle an einer festen Stelle.
 #[cfg(test)]
 pub(crate) fn probe_waschtisch(b: &Book, ix: usize, mitte: Pt) -> Piece {
