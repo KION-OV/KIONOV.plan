@@ -554,7 +554,7 @@ impl Editor {
         });
         let fehler = match f.blatt(f.seite) {
             Ok(l) => {
-                blatt_malen(ui, right, l.page);
+                blatt_malen(ui, right, l.page, None);
                 None
             }
             Err(e) => Some(e),
@@ -606,7 +606,7 @@ impl Editor {
             self.punkte_ui(ui, unten, &m, status, &layout.offen, datum);
         }
         let pen = ui.painter_at(area);
-        let (paper, k) = blatt_malen(ui, area, layout.page);
+        let (paper, k) = blatt_malen(ui, area, layout.page, self.ausschnitt);
         let at = |q: Pos2| paper.min + q.to_vec2() * k;
         let pos = |q: Pos2| ((q - paper.min) / k).to_pos2();
         let mut jump = None;
@@ -743,13 +743,14 @@ impl Editor {
 }
 const GRUND: Color32 = Color32::from_rgb(225, 233, 238);
 /// Zeichnet ein Blatt in die Fläche und liefert Lage und Maßstab.
-fn blatt_malen(ui: &Ui, area: Rect, page: Page) -> (Rect, f32) {
+fn blatt_malen(ui: &Ui, area: Rect, page: Page, ausschnitt: Option<Rect>) -> (Rect, f32) {
     let pen = ui.painter_at(area);
     pen.rect_filled(area, 6, GRUND);
-    let k = ((area.width() - 24.) / page.w)
-        .min((area.height() - 24.) / page.h)
+    let teil = ausschnitt.unwrap_or(Rect::from_min_size(Pos2::ZERO, vec2(page.w, page.h)));
+    let k = ((area.width() - 24.) / teil.width())
+        .min((area.height() - 24.) / teil.height())
         .max(0.01);
-    let paper = Rect::from_center_size(area.center(), vec2(page.w, page.h) * k);
+    let paper = Rect::from_min_size(area.center() - teil.center().to_vec2() * k, vec2(page.w, page.h) * k);
     pen.rect_filled(
         paper.translate(vec2(1.7, 2.1)),
         0,

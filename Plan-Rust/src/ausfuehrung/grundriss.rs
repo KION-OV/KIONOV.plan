@@ -225,10 +225,10 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>) -> Result<Blatt, String> {
     for id in rohbau.offen() {
         let ort = rohbau.wand(id).map(|w| (w.a + w.b) * 0.5);
         let ziel = f.bauteil(id);
-        f.fehlt(Befundart::Aufbau, format!("Wand {id:02}: Der Aufbau ist nicht festgelegt. Die Maße gelten für die ganze Dicke."), ort, ziel);
+        f.fehlt(Befundart::Aufbau, format!("Wand {id:02}: Der Aufbau ist nicht festgelegt."), ort, ziel);
     }
     let r = platz.expand(8.);
-    f.fusszeilen(pos2(r.left() + 8., r.bottom() + 2.));
+    f.fusszeilen(pos2(r.left() + 8., r.bottom() + 2.), !rohbau.offen().is_empty());
 
     let gezeigt = gerundet.into_iter().map(|(id, bruestung)| {
         let o = oeffnungen.iter().find(|o| o.id == id).expect("Öffnung aus derselben Liste");
@@ -410,10 +410,13 @@ impl Feder<'_> {
 
     // ---- Fußzeilen, Legende, Angaben für Prüfung und Blattaufbau ----
 
-    fn fusszeilen(&mut self, ort: Pos2) {
+    fn fusszeilen(&mut self, ort: Pos2, ohne_aufbau: bool) {
         let mut zeilen = vec![format!("{}.", self.stil.schreibweise.hinweis())];
         if self.plan.items.iter().any(|i| i.kind.is_opening()) {
             zeilen.push("Öffnungen im Rohbau: Breite über, Höhe unter der Maßlinie. Höhe bei Türen ab Oberkante Fertigfußboden.".into());
+        }
+        if ohne_aufbau {
+            zeilen.push("Bei Wänden ohne festgelegten Aufbau gelten die Maße für die ganze Dicke.".into());
         }
         // Ein Haus mit eigener Höhenlage hat ein anderes Null als das Projekt.
         let versetzt = self.book.hausgruppe.aktiv().is_some_and(|h| h.hoehe != 0.);

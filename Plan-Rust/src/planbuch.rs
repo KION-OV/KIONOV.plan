@@ -454,6 +454,9 @@ pub struct Editor {
     /// PLN-13: gewählte Schreibweise oder Kürzel, laufen nach dem Bild.
     vorgaben: Option<crate::ausfuehrung::auftrag::Auftrag>,
     lagen: auftrag::Lagen,
+    /// PLN-13: vergrößerter Teil des Blatts für die Prüfbilder, in
+    /// Papiermillimetern.
+    ausschnitt: Option<Rect>,
 }
 // Verweise bleiben auch nach einer Umnummerierung an ihre Herkunft gebunden.
 impl Sheets {
