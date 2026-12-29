@@ -415,7 +415,7 @@ pub struct Editor {
     /// PLN-11: Name der prüfenden Person. Nie vorbelegt.
     person: String,
     /// PLN-11: eine frühere Ausgabe zum Lesen.
-    fassung: Option<fassung::Geoeffnet>,
+    fassung: Option<Box<fassung::Geoeffnet>>,
     /// PLN-05: in der Seitenleiste gewählter Auftrag, läuft nach dem Bild.
     wunsch: Option<Auftrag>,
     lagen: auftrag::Lagen,

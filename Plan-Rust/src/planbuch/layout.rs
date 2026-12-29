@@ -1,5 +1,5 @@
 use super::blattarten::{self, Verweis, Vorlage};
-use super::fassung::Basis;
+use super::fassung::Basis as Vorlauf;
 use super::vergleich::{self, Art, Bereich, Lesart, Vergleich};
 use super::*;
 use crate::{
@@ -936,13 +936,13 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
     // PLN-11: Vergleich mit der letzten Ausgabe.
     let basis = match marken {
         Marken::Vergleich => super::fassung::basis(s, &sheet.nr, b),
-        Marken::Fest(_) => Basis::Keine,
+        Marken::Fest(_) => Vorlauf::Keine,
     };
     let (paare, entfallen) = match &basis {
-        Basis::Blatt { blatt, .. } => vergleich::paare(blatt, sheet),
+        Vorlauf::Blatt { blatt, .. } => vergleich::paare(blatt, sheet),
         _ => (Vec::new(), Vec::new()),
     };
-    let mut abgleich = Abgleich { grob: matches!(basis, Basis::Pruefsummen), ..Default::default() };
+    let mut abgleich = Abgleich { grob: matches!(basis, Vorlauf::Pruefsummen), ..Default::default() };
     for (i, platz) in sheet.views.iter().enumerate() {
         let im_stand;
         let v = if modell.is_some() {
@@ -1000,7 +1000,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         let mut neu: Vec<Bereich> = Vec::new();
         let mut was: Vec<String> = Vec::new();
         match (&basis, paare.get(i).copied().flatten()) {
-            (Basis::Blatt { blatt, stand, modell: frueher }, Some(j)) if lesbar => {
+            (Vorlauf::Blatt { blatt, stand, modell: frueher }, Some(j)) if lesbar => {
                 let u = unterschied((dz, bz), (stand.as_str(), &**frueher), v, s, umfang, &d, &hash);
                 let feld = inside.expand(vergleich::RAND);
                 neu.extend(u.bereiche.iter().filter_map(|x| x.auf_blatt(offset, feld)));
@@ -1024,7 +1024,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
                     was.push("Ergänzungen geändert".into());
                 }
             }
-            (Basis::Blatt { .. }, None) => {
+            (Vorlauf::Blatt { .. }, None) => {
                 neu.push(Bereich::neu(Art::Ansicht, rect));
                 was.push("neue Ansicht".into());
             }
@@ -1107,7 +1107,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
             }
         }
         let stamp = super::revision::digest(&(&hash, platz));
-        if matches!(basis, Basis::Pruefsummen) && super::revision::changed(s, &sheet.nr, i, &stamp) {
+        if matches!(basis, Vorlauf::Pruefsummen) && super::revision::changed(s, &sheet.nr, i, &stamp) {
             neu.push(Bereich::neu(Art::Ansicht, rect));
             was.push("ganze Ansicht".into());
         }
@@ -1125,12 +1125,12 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         });
     }
     match &basis {
-        Basis::Blatt { blatt, modell, .. } => {
+        Vorlauf::Blatt { blatt, modell, .. } => {
             for j in entfallen {
                 abgleich.was.push((blatt.views[j].source.label(m, &modell.1), "Ansicht entfallen".into()));
             }
         }
-        Basis::Pruefsummen if super::revision::weniger(s, &sheet.nr, sheet.views.len()) => {
+        Vorlauf::Pruefsummen if super::revision::weniger(s, &sheet.nr, sheet.views.len()) => {
             abgleich.was.push((sheet.name.clone(), "Ansicht entfallen".into()));
         }
         _ => {}

@@ -46,7 +46,7 @@ impl Plan {
         self.open_sheets();
         let mut f = Geoeffnet::aus_projekt(&self.book.sheets, ausgabe)?;
         f.seite = blatt;
-        self.sheets.fassung = Some(f);
+        self.sheets.fassung = Some(Box::new(f));
         Ok(())
     }
 }

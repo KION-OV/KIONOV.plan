@@ -111,7 +111,7 @@ impl Editor {
                         ui.small_button(m.t("Aus Paket öffnen …","Apri dal pacchetto …","Open from package …","Ouvrir depuis le dossier …")).clicked().then(||rfd::FileDialog::new().pick_folder()).flatten().map(|dir|Geoeffnet::aus_paket(e,&dir))
                     };
                     match neu{
-                        Some(Ok(f))=>self.fassung=Some(f),
+                        Some(Ok(f))=>self.fassung=Some(Box::new(f)),
                         Some(Err(t))=>self.message=t,
                         None=>{}
                     }
@@ -529,8 +529,9 @@ impl Editor {
             Err(e) => Some(e),
         };
         ui.separator();
+        let mut zurueck = false;
         ui.horizontal(|ui| {
-            let zurueck = ui.button(m.t("Zurück", "Indietro", "Back", "Retour")).clicked();
+            zurueck = ui.button(m.t("Zurück", "Indietro", "Back", "Retour")).clicked();
             if button(ui, 150., m.t("Als PDF sichern …", "Salva PDF …", "Save as PDF …", "Enregistrer en PDF …"), false).clicked() {
                 match f.pdf() {
                     Err(e) => self.message = e,
@@ -546,11 +547,11 @@ impl Editor {
             }
             let t = fehler.as_ref().unwrap_or(&self.message);
             ui.add(Label::new(txt(t)).truncate()).on_hover_text(t);
-            if zurueck {
-                self.fassung = None;
-                self.message.clear();
-            }
         });
+        if zurueck {
+            self.fassung = None;
+            self.message.clear();
+        }
     }
 
     fn preview(&mut self, ui: &mut Ui, area: Rect, doc: &Doc, b: &Book) {
