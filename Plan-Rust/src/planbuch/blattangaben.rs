@@ -39,8 +39,7 @@ pub(crate) struct Grundriss {
     /// Modellmeter in Papiermillimeter der Zeichnung.
     pub abbildung: Abbildung,
     /// Stehen Raumangaben mit Aufbauten auf dem Blatt? Ein Rohbauplan zeigt
-    /// keine. Dann fehlen auch Wandaufbauten, Fenster und Türen nicht, und die
-    /// Prüfung richtet sich allein nach `zu_messen`.
+    /// keine und meldet sie deshalb nicht als fehlend.
     pub raeume: bool,
 }
 
