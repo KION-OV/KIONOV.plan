@@ -714,6 +714,10 @@ fn befund(neu: &[Bereich], v: &Vergleich) -> String {
     if v.ganz {
         t.push("ganze Ansicht, nicht im Einzelnen vergleichbar".into());
     }
+    // Entfallenes kann außerhalb der heutigen Ansicht liegen.
+    if t.is_empty() {
+        t.push("Inhalt entfallen".into());
+    }
     t.join(", ")
 }
 pub(super) fn linked(s: &Sheets, target: &Source) -> Option<(usize, usize)> {
