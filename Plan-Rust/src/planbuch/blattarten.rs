@@ -38,6 +38,10 @@ pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &super::planliste::BLATTART,                         // PLN-18
     #[cfg(test)]
     &super::ausfuehrungstest::PROBE, // PLN-18
+    &crate::ausfuehrung::werkblatt::FENSTER, // PLN-16
+    &crate::ausfuehrung::werkblatt::TUEREN,  // PLN-16
+    &crate::ausfuehrung::werkblatt::TREPPEN, // PLN-16
+    &crate::ausfuehrung::werkblatt::BAEDER,  // PLN-16
 ];
 
 /// Eine Zeichnungsart eines Fachmoduls.

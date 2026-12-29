@@ -91,6 +91,17 @@ impl Editor {
                         }
                     }
                 });
+            // PLN-16
+            ComboBox::from_id_salt("paper-werkblatt")
+                .width(186.)
+                .selected_text(m.t("Werkblätter 1:20 …", "Schede 1:20 …", "Work sheets 1:20 …", "Fiches 1:20 …"))
+                .show_ui(ui, |ui| {
+                    for auswahl in crate::ausfuehrung::werkblatt::Auswahl::ALLE {
+                        if ui.selectable_label(false, auswahl.titel(m)).clicked() {
+                            self.wunsch = Some(Auftrag::Werkblaetter { auswahl, gegenstand: None });
+                        }
+                    }
+                });
         });
     }
     fn sidebar(&mut self, ui: &mut Ui, doc: &Doc, b: &Book, epoche: u64) {

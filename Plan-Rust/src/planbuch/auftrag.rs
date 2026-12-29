@@ -2,6 +2,7 @@
 //! derselbe [`Auftrag`]. Jeder ist ein Schritt im Verlauf.
 use super::*;
 use super::{abwicklung, stand};
+use crate::ausfuehrung::werkblatt::{fehlende, Auswahl}; // PLN-16
 
 type R<T> = Result<T, String>;
 
@@ -17,6 +18,13 @@ pub(crate) enum Auftrag {
     },
     /// Wandabwicklung eines weiteren Raums.
     Abwicklung { raum: String },
+    /// PLN-16: Werkblätter 1:20. Ohne Gegenstand für alles, was noch kein
+    /// Blatt hat.
+    Werkblaetter {
+        auswahl: Auswahl,
+        #[serde(default)]
+        gegenstand: Option<String>,
+    },
     /// Hebt abgeleitete Blätter auf den heutigen Modellstand. Ohne Angabe
     /// alle. Ein genanntes laufendes Blatt wird dabei festgehalten.
     Nachfuehren {
@@ -171,6 +179,22 @@ fn abwicklung_von(doc: &Doc, b: &Book, raum: &str) -> R<Vorhaben> {
     let q = Source::Fach(abwicklung::NAME.into(), r.key);
     Ok(Vorhaben { kuerzel: abwicklung::BLATTART.kuerzel, name: q.label(&b.meta, b), quellen: vec![q] })
 }
+/// PLN-16: Je Gegenstand ohne Werkblatt ein Blatt.
+fn werkblaetter(doc: &Doc, b: &Book, s: &Sheets, auswahl: Auswahl, gegenstand: Option<&str>) -> R<Vec<Vorhaben>> {
+    let art = auswahl.blattart();
+    let blaetter = s.pages.iter().filter(|p| p.stand.is_some()).flat_map(|p| &p.views);
+    let da: Vec<String> = blaetter
+        .filter_map(|v| match &v.source {
+            Source::Fach(name, objekt) if name == art.name => Some(objekt.clone()),
+            _ => None,
+        })
+        .collect();
+    let vorhaben = |objekt: String| {
+        let q = Source::Fach(art.name.into(), objekt);
+        Vorhaben { kuerzel: art.kuerzel, name: q.label(&b.meta, b), quellen: vec![q] }
+    };
+    Ok(fehlende(doc, b, auswahl, gegenstand, &da)?.into_iter().map(vorhaben).collect())
+}
 
 fn ergaenzen(doc: &Doc, b: &Book, s: &mut Sheets, vorhaben: Vec<Vorhaben>) -> R<String> {
     let offen: Vec<_> = vorhaben
@@ -270,6 +294,10 @@ impl Auftrag {
             }
             Self::Abwicklung { raum } => {
                 let v = vec![abwicklung_von(doc, book, raum)?];
+                ergaenzen(doc, book, &mut s, v)?
+            }
+            Self::Werkblaetter { auswahl, gegenstand } => {
+                let v = werkblaetter(doc, book, &s, *auswahl, gegenstand.as_deref())?;
                 ergaenzen(doc, book, &mut s, v)?
             }
             Self::Nachfuehren { blaetter } => nachfuehren(doc, book, &mut s, blaetter)?,

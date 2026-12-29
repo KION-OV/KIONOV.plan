@@ -17,6 +17,7 @@
 //! | [`grundriss`] | Ausführungsgrundriss 1:50 je Geschoss |
 //! | [`schnitt`] | Ausführungsschnitt aus [`schnittdaten`] (PLN-14) |
 //! | [`ansicht`] | Ausführungsansicht (PLN-14) |
+//! | [`werkblatt`] | Fenster, Türen, Treppen und Bäder 1:20 (PLN-16) |
 use crate::detail::Book;
 use crate::kern::Doc;
 use crate::planbuch::blattarten::Angebot;
@@ -38,6 +39,7 @@ pub(crate) mod schnittdaten; // PLN-14
 mod schnitttest; // PLN-14
 pub(crate) mod schraffur;
 pub(crate) mod stift;
+pub(crate) mod werkblatt; // PLN-16
 #[cfg(test)]
 mod tests;
 

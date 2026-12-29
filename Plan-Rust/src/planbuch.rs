@@ -12,7 +12,7 @@ use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-mod abwicklung; // PLN-05
+pub(crate) mod abwicklung; // PLN-05, PLN-16
 mod schnittprobe; // PLN-14
 pub(crate) mod auftrag; // PLN-05
 mod ausfuehrungsblatt; // PLN-18
@@ -64,6 +64,8 @@ mod grundrisstest; // PLN-13
 mod revisionstest; // PLN-11
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod werkblatttest; // PLN-16
 
 /// So viele Blätter fasst ein Planbuch. Ein Satz Ausführungspläne braucht mehr
 /// als die früheren 48.
