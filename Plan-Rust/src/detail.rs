@@ -613,6 +613,9 @@ pub struct Book {
     /// KOD-05: Wartungsbereiche, Mindestabstände und geprüfte Ausnahmen.
     #[serde(default, skip_serializing_if = "crate::kollision::Pruefangaben::leer")]
     pub(crate) kollisionen: crate::kollision::Pruefangaben,
+    /// ENT-04: Gelesene Papierpläne mit Vorschlag, Lage und Prüfstand.
+    #[serde(default, skip_serializing_if = "crate::papierplan::Register::is_empty")]
+    pub(crate) papierplaene: crate::papierplan::Register,
     /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
     #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
     pub(crate) keller: crate::keller::Keller,
@@ -909,6 +912,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.balkone.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-32
     book.aussenleitungen.pruefe()?; // LAND-10
     book.kollisionen.pruefe()?; // KOD-05
+    book.papierplaene.pruefe()?; // ENT-04
     book.keller.pruefe(book.house.is_some())?; // BIM-37
     book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
     book.ausbau.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // BIM-17

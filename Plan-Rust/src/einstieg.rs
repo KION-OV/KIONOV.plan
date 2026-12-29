@@ -314,6 +314,7 @@ pub(crate) enum Action {
     Aussenleitungen, // LAND-10
     Staende, // KOD-04
     Kollisionen, // KOD-05
+    Papierplan, // ENT-04
     Keller, // BIM-37
     Schornstein, // BIM-37
     Wandformen, // BIM-46
@@ -891,6 +892,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
+    ),
+    // ENT-04
+    cmd!(
+        Action::Papierplan,
+        "Papierplan als Bestand",
+        "",
+        "rect",
+        "Scan, PDF oder Foto eines Grundrisses entzerren, lesen, prüfen und als Bestand übernehmen"
     ),
     // BIM-46
     cmd!(
@@ -1553,6 +1562,7 @@ impl Plan {
             Action::References => self.open_references(),
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
+            Action::Papierplan => self.papierplan_oeffnen(), // ENT-04
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {
@@ -2095,6 +2105,7 @@ impl Plan {
                                     true,
                                 ),
                                 (Action::Concept, "Neues Projekt aus Text, Skizze oder Papierplan", true),
+                                (Action::Papierplan, "Bestand aus Scan, PDF oder Foto eines Papierplans", true), // ENT-04
                                 (Action::Recent, filename.as_str(), recent.is_some()),
                                 (
                                     Action::Hill,

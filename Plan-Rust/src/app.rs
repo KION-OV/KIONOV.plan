@@ -154,6 +154,7 @@ pub struct Plan {
     pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
     pub(crate) staende: Box<crate::referenzen::staende::Editor>, // KOD-04
     pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
+    pub(crate) papierplan: Box<crate::papierplan::Editor>, // ENT-04
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
     pub(crate) wandformen: Box<crate::werkbereich::Editor<crate::baukoerper::wandform::auftrag::Bereich>>, // BIM-46
@@ -390,6 +391,7 @@ impl Plan {
             aussenleitungen: Default::default(), // LAND-10
             staende: Default::default(), // KOD-04
             kollision: Default::default(), // KOD-05
+            papierplan: Default::default(), // ENT-04
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
             wandformen: Default::default(), // BIM-46
@@ -1139,6 +1141,7 @@ impl Plan {
         self.aussenleitungen = Default::default(); // LAND-10
         self.staende = Default::default(); // KOD-04
         self.kollision = Default::default(); // KOD-05
+        self.papierplan = Default::default(); // ENT-04
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
         self.wandformen = Default::default(); // BIM-46

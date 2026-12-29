@@ -205,6 +205,7 @@ impl Plan {
             || self.aussenleitungen.open // LAND-10
             || self.staende.open // KOD-04
             || self.kollision.open // KOD-05
+            || self.papierplan.open // ENT-04
             || self.keller.open // BIM-37
             || self.schornstein.open // BIM-37
             || self.wandformen.open // BIM-46
@@ -711,6 +712,7 @@ impl Plan {
         self.aussenleitungen_ui(c); // LAND-10
         self.staende_ui(c); // KOD-04
         self.kollision_ui(c); // KOD-05
+        self.papierplan_ui(c); // ENT-04
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::baukoerper::wandform::auftrag::Bereich>(self, c); // BIM-46
