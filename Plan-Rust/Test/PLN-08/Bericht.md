@@ -1,6 +1,6 @@
 # PLN-08 · Listen und Raumbuch
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen.
 
 Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv). Sie sind von Hand gerechnet und lagen vor dem ersten Programmlauf fest.
 
@@ -85,7 +85,7 @@ Eine Innentür hat das Rohbaumaß 0,885 × 2,01 m = 1,77885 m², das Fenster 1,5
 | KI-Agent mit Vorschlag, Übernahme und Rücknahme | `src/listen/tests.rs` |
 | Lange Listen, fehlende Fortsetzung, umsortierte Geschosse | `src/planbuch/listenblatt.rs` |
 
-Für die Fensterprobe sind sieben Bilder vorbereitet (`src/fensterprobe/listenbild.rs`).
+Für die Fensterprobe gibt es sieben Bilder (`src/fensterprobe/listenbild.rs`).
 
 ## Grundlage für das Leistungsverzeichnis (PLN-09)
 

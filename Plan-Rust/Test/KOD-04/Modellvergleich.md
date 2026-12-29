@@ -4,7 +4,7 @@ Stand 29. Dezember 2026
 
 ## Prüfstand
 
-Programm und Tests übersetzen fehlerfrei. Die neun neuen Tests sind noch nicht gelaufen, die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Die Sollwerte unten sind von Hand gerechnet und standen vor dem ersten Lauf fest.
+Die Sollwerte unten sind von Hand gerechnet und standen vor dem ersten Lauf fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen.
 
 ## Umfang
 
@@ -69,4 +69,4 @@ Prüfbilder: `Staende-Alle-Befunde`, `Staende-Ersetzt`, `Staende-Geaendert`.
 
 ## Offen
 
-Testlauf, Aufnahme und Sichtprüfung der Bilder, Praxistest mit zwei Ständen eines echten Projekts.
+Praxistest mit zwei Ständen eines echten Projekts.

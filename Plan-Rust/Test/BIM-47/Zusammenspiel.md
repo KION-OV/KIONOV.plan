@@ -1,6 +1,6 @@
 # BIM-47 · Zusammenspiel der neuen Bauteile
 
-**Stand 29. Dezember 2026: Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen, Prüfbilder sind noch nicht aufgenommen.**
+**Stand 29. Dezember 2026:** Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen.
 
 Dachöffnungen, Wintergarten, mehrere Häuser, Glastrennwände, Schornsteine und Balkone entstanden in getrennten Paketen. BIM-47 schließt die neun Lücken zwischen ihnen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md), die Nummern sind dieselben.
 

@@ -1,6 +1,6 @@
 # REG-04 · Grundstücksentwässerung
 
-Stand vom 29. Dezember 2026. **Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht ausgeführt.**
+Stand 29. Dezember 2026. Umgesetzt und im gemeinsamen Testlauf bestanden. Die Fachabnahme steht aus.
 
 Vorgänger: [Dachentwässerung](../REG-01/Dachentwaesserung.md), [Rückhaltung](../REG-02/Rueckhaltung.md), [Versickerung](../REG-03/Versickerung.md), Leitungen im Außenbereich (LAND-10) und [Oberflächenwasser](../LAND-11/Oberflaechenwasser.md).
 
@@ -79,7 +79,7 @@ Die [Handrechnung](Handrechnung.md) entstand vor dem ersten Vergleich mit dem Pr
 
 ## Offener Prüfstand
 
-- Die Tests für dieses Paket sind geschrieben und noch nicht ausgeführt.
-- Vier Prüfbilder sind vorbereitet und noch nicht aufgenommen: Überlauf der Senke, Strecke mit Rechenweg, Leitungsende ohne Ziel, Ziel eintragen.
-- Die Ansicht hat am Bildschirm noch niemand geprüft.
+- Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
+- Vier Prüfbilder sind aufgenommen und angesehen: Überlauf der Senke, Strecke mit Rechenweg, Leitungsende ohne Ziel, Ziel eintragen.
+- Eine Abnahme am laufenden Programm steht aus.
 - Die unabhängige fachliche Gegenprobe aus der Roadmap steht aus.

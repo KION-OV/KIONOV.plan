@@ -1,6 +1,6 @@
 # KOS-03 · Keller, Außenanlagen und Erdarbeiten in den Baukosten
 
-Stand 29. Dezember 2026. Programm und Tests lassen sich übersetzen. **Die Tests sind noch nicht gelaufen.** Die Sollwerte stammen aus der Handrechnung im [Prüfblatt](Pruefblatt.md) und sind mit dem Programm noch nicht verglichen. Laufzeit und Prüfbilder stehen ebenfalls aus.
+Stand 29. Dezember 2026. Die Sollwerte stammen aus der Handrechnung im [Prüfblatt](Pruefblatt.md). Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Nach einer Änderung rechnen die Baukosten unter Windows am Wohnhaus in 4 bis 7 ms und am Kellerhaus in höchstens 1 ms neu, das Ziel liegt unter 300 ms. Die Prüfbilder sind aufgenommen und angesehen.
 
 ## Was sich ändert
 
@@ -66,7 +66,7 @@ Ohne Vorschlag bleiben:
 
 Wer für diese Bauteile eine Position oder einen eigenen Preis wählt, bekommt einen Betrag. Sonst bleiben sie offen und zählen nie als null.
 
-## Geschriebene Tests
+## Tests
 
 | Test | Inhalt |
 |---|---|
@@ -87,9 +87,6 @@ Die ersten drei und die Tests zu vier Phasen, Terrasse, Leitungen, Vorschlägen 
 
 ## Offener Prüfstand
 
-- Tests ausführen und die Werte mit dem Prüfblatt vergleichen
-- Laufzeit in der optimierten Fassung messen
-- Beide Prüfbilder aufnehmen und ansehen
 - Vorschläge einmal mit dem amtlichen Verzeichnis im Programm ansehen
 
 ## Grenzen

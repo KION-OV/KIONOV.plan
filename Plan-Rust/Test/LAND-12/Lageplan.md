@@ -2,7 +2,7 @@
 
 29. Dezember 2026 · nur erfundene Daten · [Handrechnung](Handrechnung.md) · [Lagebild](../../src/grundstueck/lageplan/lagebild.rs) · [Planstände](../../src/grundstueck/lageplan/stand.rs) · [Absteckung](../../src/grundstueck/lageplan/absteckung.rs) · [Umfang](../../src/grundstueck/lageplan/umfang.rs) · [Tests](../../src/grundstueck/lageplan/tests.rs)
 
-**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Programm und Tests übersetzen. **Kein Test ist gelaufen und kein Prüfbild aufgenommen**, beides folgt im gemeinsamen Lauf. In einem CAD-, IFC- oder Vermessungsprogramm wurde noch keine Datei geöffnet.
+**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen. In einem CAD-, IFC- oder Vermessungsprogramm wurde noch keine Datei geöffnet.
 
 ## Bedienung
 

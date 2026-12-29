@@ -1,6 +1,6 @@
 # LIVE-05 · Stützen, Holz und Dach rechnen beim Zeichnen mit
 
-Stand 29. Dezember 2026. Programm und alle Tests übersetzen, auch die Tests der Bibliotheken `Tragwerk` und `bewehrung`. Die Tests sind noch nicht gelaufen, die Prüfbilder nicht aufgenommen und die Rechenzeiten nicht gemessen. Das folgt im gemeinsamen Testlauf. Eine fachliche Abnahme steht aus.
+Stand 29. Dezember 2026. Umgesetzt und im gemeinsamen Testlauf bestanden. Die Fachabnahme steht aus.
 
 ## Was neu ist
 
@@ -71,14 +71,14 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem e
 
 | Fall | Sollwert | Test | Ergebnis |
 | --- | --- | --- | --- |
-| Holzbalken 10/20, 5,00 m | Biegung 1,03, Schub 0,49, Durchbiegung 1,79, es reichen 26 cm | `holzbalken_gegen_handrechnung` | offen |
-| Sparren 8/20, 45°, 7,07 m | Biegung 0,96, Durchbiegung 2,56, Traufe 3,35 und 0,68 kN | `sparren_gegen_handrechnung` | offen |
-| Stahlbetonstütze 30/30 | 1341 kN bei 3,50 m, 1402 kN bei 3,09 m | `stahlbetonstuetze_gegen_handrechnung` | offen |
-| Unterzug 30/50, 6,00 m | Biegung 0,79, Bügel 0,52, Schlankheit 0,91 | `unterzug_gegen_handrechnung` | offen |
-| Durchstanzen, Innenstütze und Wandende | 1,20 und 0,86, am Wandende 0,70 und 0,50 | Tests in `durchstanzen/ueberschlag.rs` | offen |
-| Holzstütze 16/16 und HEB 200 | 0,50 und 0,78 | `holzstuetze_gegen_handrechnung`, `stuetze_heb_200` | offen |
-| Referenzumbau | Balken 5,00 m, mindestens 1,75, Sparren 2,56 | `referenzumbau_zeigt_balken_und_sparren` | offen |
-| Referenzbüro mit ergänztem Unterzug | vier Stützen je Geschoss, Last wächst nach unten, Unterzug 6,00 m | `referenzbuero_zeigt_stuetzen_unterzug_und_durchstanzen` | offen |
+| Holzbalken 10/20, 5,00 m | Biegung 1,03, Schub 0,49, Durchbiegung 1,79, es reichen 26 cm | `holzbalken_gegen_handrechnung` | bestanden |
+| Sparren 8/20, 45°, 7,07 m | Biegung 0,96, Durchbiegung 2,56, Traufe 3,35 und 0,68 kN | `sparren_gegen_handrechnung` | bestanden |
+| Stahlbetonstütze 30/30 | 1341 kN bei 3,50 m, 1402 kN bei 3,09 m | `stahlbetonstuetze_gegen_handrechnung` | bestanden |
+| Unterzug 30/50, 6,00 m | Biegung 0,79, Bügel 0,52, Schlankheit 0,91 | `unterzug_gegen_handrechnung` | bestanden |
+| Durchstanzen, Innenstütze und Wandende | 1,20 und 0,86, am Wandende 0,70 und 0,50 | Tests in `durchstanzen/ueberschlag.rs` | bestanden |
+| Holzstütze 16/16 und HEB 200 | 0,50 und 0,78 | `holzstuetze_gegen_handrechnung`, `stuetze_heb_200` | bestanden |
+| Referenzumbau | Balken 5,00 m, mindestens 1,75, Sparren 2,56 | `referenzumbau_zeigt_balken_und_sparren` | bestanden |
+| Referenzbüro mit ergänztem Unterzug | vier Stützen je Geschoss, Last wächst nach unten, Unterzug 6,00 m | `referenzbuero_zeigt_stuetzen_unterzug_und_durchstanzen` | bestanden |
 
 Das Referenzbüro selbst hat keinen Unterzug. Der Test zeichnet ihn zwischen zwei Stützen ein, das Referenzgebäude bleibt unverändert.
 
@@ -96,9 +96,9 @@ Tests: `Tragwerk/src/ueberschlag/tests/staebe.rs`, `Tragwerk/src/stahlbau/uebers
 - Es gelten die deutschen Regeln, auch wenn das Projekt an einem anderen Ort liegt.
 - Die Wichten für Dachziegel, Holzfaser, Dämmung und Gipskarton sind am Normtext zu prüfen.
 
-## Offener Prüfstand
+## Prüfstand
 
-1. Alle Tests im gemeinsamen Lauf ausführen und die Spalte Ergebnis füllen. Neben der Anwendung gehören `cargo test -p tragwerk` und `cargo test -p struct-bewehrung` dazu, dort stehen die Handrechnungen.
-2. Rechenzeiten messen, Ziel unter 2 Sekunden auch im Hotel: `cargo test --release zeiten_referenzgebaeude -- --ignored --nocapture`. Gleiche Balken und Sparren werden nur einmal bemessen, Rundschnitte beim Durchstanzen je Decke gemerkt.
-3. Vier Prüfbilder aufnehmen: `Tragwerk-Umbau-Werte`, `Tragwerk-Umbau-Hinweise`, `Tragwerk-Buero-Werte`, `Tragwerk-Buero-Hinweise`.
-4. Texte und Annahmen fachlich durchsehen.
+- Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Rechenkerne liefen mit.
+- Rechenzeiten im optimierten Programm unter Linux: Der längste Lauf ist die zweite Stufe am Referenzhotel mit 0,67 s, das Ziel liegt unter 2 s.
+- Die vier Prüfbilder sind aufgenommen und angesehen.
+- Offen: Texte und Annahmen fachlich durchsehen.

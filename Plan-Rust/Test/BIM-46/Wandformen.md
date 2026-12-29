@@ -34,7 +34,7 @@ Gerade Wände laufen weiter über den bisherigen Weg. Die Tests `gerade_wand_ble
 
 ## Prüfstand
 
-Programm und Tests lassen sich übersetzen. Die Tests sind geschrieben und noch nicht ausgeführt. Sie laufen gemeinsam mit den anderen Paketen.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
 
 ```sh
 cargo test --locked --release -p kionov-plan wandform
@@ -44,7 +44,7 @@ cargo test --locked --release -p kionov-plan verzeichnis_ist_vollstaendig_und_ei
 
 ### Prüfbilder
 
-Vorbereitet, noch nicht aufgenommen: `Wandformen-Uebersicht`, `Wandformen-Maske`, `Wandformen-Grundriss`, `Wandformen-Schnitt`, `Wandformen-3D`. Ein Prüfbild der Ansicht im Planbuch fehlt. Der Vergleich der vorhandenen Bilder gerader Wände steht aus.
+`Wandformen-Uebersicht`, `Wandformen-Maske`, `Wandformen-Grundriss`, `Wandformen-Schnitt` und `Wandformen-3D` sind aufgenommen und angesehen. Ein Prüfbild der Ansicht im Planbuch fehlt.
 
 ## Grenzen
 

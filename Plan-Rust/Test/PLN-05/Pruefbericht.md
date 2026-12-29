@@ -6,7 +6,7 @@ Stand 29. Dezember 2026
 
 Lageplan, Grundrisse, Schnitte, vier Ansichten und Wandabwicklungen entstehen als Planblätter aus einem festgehaltenen Modellstand. Ändert sich das Modell, meldet jedes betroffene Blatt, dass es veraltet ist. „Alle nachführen“ hebt die Blätter in einem Schritt auf den heutigen Stand.
 
-Programm und Tests sind geschrieben. **Die Tests sind noch nicht gelaufen und die Prüfbilder nicht aufgenommen.** Das folgt im gemeinsamen Block.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen.
 
 ## Umfang
 
@@ -64,7 +64,7 @@ Dazu zwei Maße auf dem Papier:
 
 ## Tests
 
-In `src/planbuch/ableitungstest.rs`, geschrieben und noch nicht ausgeführt:
+In `src/planbuch/ableitungstest.rs`:
 
 1. Höhen im Modell und oberste Dachkante der Ansicht gegen das Prüfblatt, vor und nach der Änderung.
 2. Abnahme: Traufe um 0,20 m heben. Drei Blätter sind veraltet und zeigen bis zum Nachführen die alten Höhen. Danach stehen alle neuen Höhen und keine alten auf Schnitt, Ansichten und Lageplan, alle Verweise nennen ihr Zielblatt. Rücknahme und Wiederholung.
@@ -114,7 +114,5 @@ Seit der ersten Fassung dürfen Objektkennungen 4096 statt 140 Zeichen lang sein
 
 ## Offener Prüfstand
 
-- Tests im gemeinsamen Block ausführen.
-- Prüfbilder aufnehmen und auf Lesbarkeit prüfen, besonders enge Koten in den Ansichten und Verweiszeichen neben Maßketten.
 - PDF des Plansatzes in vier Sprachen ansehen und 1:100 auf Papier nachmessen.
 - Bedienung mit einem großen Modell prüfen. Ein abgeleitetes Blatt wird für den Vergleich zweimal gezeichnet.

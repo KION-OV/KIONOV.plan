@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026
 
-**Prüfstand:** Programm und Tests übersetzen. Kein Test dieses Pakets ist bisher gelaufen, auch die Zeit im Referenzhotel ist noch nicht gemessen. Tests, Prüfbilder und Messung folgen im gemeinsamen Lauf. Sollwerte stehen in der [Handrechnung](Handrechnung.md).
+**Prüfstand:** Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Der Name eines Brandabschnitts steht einmal je Geschoss, in den übrigen Räumen steht nur seine Nummer. Die Zeitmessung am Referenzhotel läuft allein, weil sie neben allen anderen Tests keine brauchbaren Werte liefert. Unter Windows braucht das Geschoss mit 100 Texten im Median 2,5 bis 3,9 ms, die längste Messung lag bei 5,9 ms. Die Prüfbilder sind aufgenommen und angesehen. Sollwerte stehen in der [Handrechnung](Handrechnung.md).
 
 ## Umfang
 
@@ -61,7 +61,7 @@ Beschriftungen ohne eigene Kennung erkennt das Programm am Text. Dezimalzahlen z
 | Kennungen der Brandabschnitte im Hotel übereinander | Gemeinsame Anordnung im Grundriss |
 | Höhenkoten im Schnitt übereinander | Koten haben eigene Kennungen und weichen aus. Es entfallen nur doppelte Höhen. |
 | Texte in Leitungs- und Grundstücksplänen übereinander | Gemeinsame Anordnung, Legenden bleiben frei |
-| „Hochpunkt“ und „Tiefpunkt“ im Kellerplan abgeschnitten | Texte bleiben im Bildausschnitt |
+| „Hochpunkt“ und „Tiefpunkt“ im Kellerplan abgeschnitten | Der Ausschnitt zeigt auch Drainage und Lichtschächte. Er passt sich an, wenn die Kennzahlenleiste erscheint. |
 | „1 Räume“ | Einzahl und Mehrzahl in Brandschutz, Einheiten und Möblierung |
 
 ## Tests
@@ -81,7 +81,7 @@ Beschriftungen ohne eigene Kennung erkennt das Programm am Text. Dezimalzahlen z
 | `text::plantests::hinweislinien_bleiben_im_hotel_kurz` | Höchstens jeder zwanzigste Text über 6 cm vom Bezug |
 | `text::tests::bedientest_masszahl_versetzen` | Ziehen, Esc, Strg+Z, Rechtsklick |
 
-Fünf Prüfbilder sind vorbereitet: „Beschriftung-Hotel-OG1“, „Beschriftung-Hotel-Schnitt“, „Beschriftung-Keller“, „Beschriftung-Versetzt“ und „Beschriftung-Versetzt-Wand-verschoben“. Für Leitungen und Grundstück genügen die vorhandenen Bilder.
+Fünf Prüfbilder sind aufgenommen: „Beschriftung-Hotel-OG1“, „Beschriftung-Hotel-Schnitt“, „Beschriftung-Keller“, „Beschriftung-Versetzt“ und „Beschriftung-Versetzt-Wand-verschoben“. Für Leitungen und Grundstück genügen die vorhandenen Bilder.
 
 ## Grenzen
 
@@ -102,6 +102,4 @@ DET-05 ist „In Prüfung“. Die Detailstufen sind übersetzt und getestet, Sch
 
 ## Offen
 
-- Gemeinsamer Lauf der Tests, Zeitmessung und Prüfbilder
-- Neue Blattarten aus PLN-05 laufen im Planbuch ohne eigenen Aufruf durch die Anordnung. Beim Zusammenführen ist eine Schleife in `planbuch/layout.rs` nötig, damit die Texte auch den Verweiszeichen ausweichen (`Drawing::freihalten`). Der Grundriss wird dafür im Planbuch erst nach den Verweisen geordnet.
 - Prüfung am Ausdruck

@@ -59,6 +59,6 @@ Neue Felder fehlen in alten Dateien und werden ohne Angabe nicht geschrieben. Pr
 
 ## Offener Prüfstand
 
-- Die Tests sind geschrieben, aber noch nicht ausgeführt.
-- Die Prüfbilder „Grundlagen-Uebersicht“ und „Grundlagen-Ausnahme“ sind vorbereitet, aber nicht aufgenommen.
+- Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
+- Die Prüfbilder „Grundlagen-Uebersicht“ und „Grundlagen-Ausnahme“ sind aufgenommen und angesehen.
 - Bedienung im laufenden Programm und fachliche Abnahme an einem echten Bescheid stehen aus.
