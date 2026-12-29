@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 mod abwicklung; // PLN-05
-mod ausfuehrungsprobe; // PLN-14
+mod schnittprobe; // PLN-14
 pub(crate) mod auftrag; // PLN-05
 pub(crate) mod blattarten; // PLN-05
 pub(crate) mod dachbild; // PLN-05
