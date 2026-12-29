@@ -234,13 +234,13 @@ fn gelaende_abhaengung_und_unterzug() {
     let r = s.raeume.iter().find(|r| r.geschoss == 1 && r.abhaengung > 0.).unwrap();
     pruefe("Z-AU", r.ukfd);
     pruefe("Z-AH", r.abhaengung);
-    assert!(r.bekleidung.is_some());
+    let bekleidung = r.bekleidung.clone().unwrap();
     assert!(s.kontrolle().is_empty(), "{:?}", s.kontrolle());
     let t = s.tragteile.iter().find(|t| t.traeger).unwrap();
     pruefe("Z-UZ", t.uk);
     assert_eq!(t.geschoss, 1);
     let (f, _) = schnitt::blatt(&p.doc, &p.book, quer(), stil(&p)).unwrap();
-    for text in ["UKUZ", "UKFD", "Gelände Bestand", "DB 01", &t.kennung] {
+    for text in ["UKUZ", "UKFD", "Gelände Bestand", &bekleidung, &t.kennung] {
         assert!(hat(&f, text), "{text} fehlt");
     }
 }
