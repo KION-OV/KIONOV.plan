@@ -36,6 +36,7 @@ pub(crate) static AUSSENANLAGEN: Blattart = Blattart {
     titel: |m, _, _| m.t("Außenanlagen und Höhen", "Sistemazioni esterne e quote", "External works and levels", "Aménagements extérieurs et niveaux").into(),
     angebot: |_, b| gelaende(b, String::new(), 200),
     zeichnen: |v| Ok(lage(&Feder::vorlage(v), &*holen(v)?, false)),
+    ausfuehrung: false,
 };
 pub(crate) static ABSTECKPLAN: Blattart = Blattart {
     name: "absteckplan",
@@ -48,6 +49,7 @@ pub(crate) static ABSTECKPLAN: Blattart = Blattart {
         l.ausgabe_pruefen()?;
         Ok(lage(&Feder::vorlage(v), &l, true))
     },
+    ausfuehrung: false,
 };
 pub(crate) static GELAENDESCHNITT: Blattart = Blattart {
     name: SCHNITT,
@@ -74,6 +76,7 @@ pub(crate) static GELAENDESCHNITT: Blattart = Blattart {
         let s = l.schnitte.iter().find(|s| s.name == v.objekt).ok_or_else(|| format!("Der Schnitt „{}“ ist nicht mehr vorhanden.", v.objekt))?;
         Ok(gelaendeschnitt(&f, &l, s))
     },
+    ausfuehrung: false,
 };
 
 fn gelaende(b: &Book, objekt: String, massstab: u32) -> Vec<Angebot> {
