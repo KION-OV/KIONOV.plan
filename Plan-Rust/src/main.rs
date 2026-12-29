@@ -170,6 +170,7 @@ mod oeffnung;
 mod tuer; // BIM-39
 mod glaswand; // BIM-39
 mod teilgeschoss;
+mod textentwurf; // KI-08
 mod stufen;
 mod symbol;
 mod technik;

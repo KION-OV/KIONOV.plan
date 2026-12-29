@@ -102,6 +102,10 @@ pub(crate) fn pruefen(projekt: (&Doc, &Book), d: &Doc, b: Book) -> R<Book> {
     crate::detail::validate_geometry_edit(d, &b)?;
     Ok(b)
 }
+/// KI-08: Fremdes Modell mit den heutigen Projektdaten, wie bei einer Variante.
+pub(crate) fn einsetzen(projekt: &Book, d: &Doc, b: &Book) -> R<(Doc, Book)> {
+    super::staende::Snapshot::capture(d, b, Role::Variant, "Einsetzen", 1)?.im_projekt(projekt)
+}
 /// Name, unter dem der Entwurf gemerkt werden kann.
 pub(crate) fn name_pruefen(b: &Book, name: &str) -> R<String> {
     let name = name.trim();
@@ -119,6 +123,22 @@ impl Plan {
     pub(crate) fn variante_merken(&mut self, name: &str) -> R<u32> {
         let name = name_pruefen(&self.book, name)?;
         self.save_state(Role::Variant, &name, None)
+    }
+    /// KI-08: Legt fertige Modelle als Varianten ab. Ein Schritt im Verlauf, der
+    /// Entwurf bleibt unverändert.
+    pub(crate) fn varianten_ablegen(&mut self, neue: &[(String, &Doc, &Book)]) -> R<Vec<u32>> {
+        self.floor_change_ready()?;
+        let mut book = self.book.clone();
+        let a = book.renovation.get_or_insert_with(Default::default);
+        let mut nummern = Vec::new();
+        for (name, d, b) in neue {
+            let nummer = a.states.len() as u32 + 1;
+            a.states.push(super::staende::Snapshot::capture(d, b, Role::Variant, name, nummer)?);
+            nummern.push(nummer);
+        }
+        a.validate()?;
+        self.try_commit_all(self.doc.clone(), book, false)?;
+        Ok(nummern)
     }
     /// Ersetzt den Entwurf durch die Variante. Der bisherige Entwurf bleibt als
     /// Sicherung in der Liste. Ein Schritt im Verlauf.

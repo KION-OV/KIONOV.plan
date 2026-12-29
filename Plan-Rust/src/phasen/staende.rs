@@ -46,6 +46,12 @@ pub(super) struct Snapshot {
     /// BIM-47: Balkone des Stands. Ältere Stände nennen sie nicht.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) balkone: Option<crate::balkon::Balkone>,
+    /// KI-08: Wohnungen und Bewegungsflächen des Stands. Ältere Stände nennen
+    /// sie nicht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    einheiten: Option<crate::einheiten::Einheiten>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    barrierefrei: Option<crate::barrierefrei::Bewegungsflaechen>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +93,8 @@ impl Snapshot {
             ids: b.identity.entries(d, b),
             teile: Some(Box::new(super::varianten::Teile::aus(b))),
             balkone: Some(b.balkone.clone()),
+            einheiten: Some(b.einheiten.clone()),
+            barrierefrei: Some(b.barrierefrei.clone()),
         })
     }
     /// LIVE-04: Der Stand nennt alle Bauteile.
@@ -111,6 +119,13 @@ impl Snapshot {
         }
         if let Some(x) = &self.balkone {
             b.balkone = x.clone();
+        }
+        // KI-08
+        if let Some(x) = &self.einheiten {
+            b.einheiten = x.clone();
+        }
+        if let Some(x) = &self.barrierefrei {
+            b.barrierefrei = x.clone();
         }
         b.sync(&d);
         Ok((d, b))

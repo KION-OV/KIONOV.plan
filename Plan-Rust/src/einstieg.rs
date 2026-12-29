@@ -317,6 +317,7 @@ pub(crate) enum Action {
     Staende, // KOD-04
     Kollisionen, // KOD-05
     Papierplan, // ENT-04
+    Textentwurf, // KI-08
     Keller, // BIM-37
     Schornstein, // BIM-37
     Fussbodenheizung, // HEI-03
@@ -1241,6 +1242,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Scan, PDF oder Foto eines Grundrisses entzerren, lesen, prüfen und als Bestand übernehmen"
     ),
+    // KI-08
+    cmd!(
+        Action::Textentwurf,
+        "Entwurf aus Text",
+        "",
+        "cube",
+        "Mehrfamilienhaus beschreiben, Annahmen prüfen, zwei Varianten vergleichen und übernehmen"
+    ),
     cmd!(
         Action::Snap,
         "Fang umschalten",
@@ -1612,6 +1621,7 @@ impl Plan {
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
             Action::Papierplan => self.papierplan_oeffnen(), // ENT-04
+            Action::Textentwurf => self.textentwurf_oeffnen(), // KI-08
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {
@@ -2156,6 +2166,7 @@ impl Plan {
                                 ),
                                 (Action::Concept, "Neues Projekt aus Text, Skizze oder Papierplan", true),
                                 (Action::Papierplan, "Bestand aus Scan, PDF oder Foto eines Papierplans", true), // ENT-04
+                                (Action::Textentwurf, "Zwei Varianten eines Mehrfamilienhauses aus einer Beschreibung", true), // KI-08
                                 (Action::Recent, filename.as_str(), recent.is_some()),
                                 (
                                     Action::Hill,
