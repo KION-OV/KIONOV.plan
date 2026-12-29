@@ -944,6 +944,7 @@ impl Plan {
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
+        crate::ifc_fach::nachfuehren(&d, &mut book); // IFC-10
         if record {
             crate::raumtypen::abgleich::nachfuehren(&self.book, &d, &mut book); // BIM-35
         }

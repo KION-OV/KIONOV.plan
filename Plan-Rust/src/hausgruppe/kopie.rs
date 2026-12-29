@@ -115,6 +115,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             durchbruchsanfragen => "Durchbruchsanfragen",
             durchbrueche => "Durchbrüche",
             papierplaene => "Papierpläne",
+            fachbauteile => "Angaben aus IFC-Dateien",
             history => "Detailverlauf",;
         projekt meta releases agent office regelwerk richtpreise standortlasten hausgruppe ausfuehrung;
     }

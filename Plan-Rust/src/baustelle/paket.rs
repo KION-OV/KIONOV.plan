@@ -31,7 +31,7 @@ pub(super) fn reply(bytes: &[u8]) -> Result<Reply, String> {
 }
 /// Dieselbe GlobalId wie im IFC-Export. Nur damit finden BCF-Themen ihr Blatt.
 pub(super) fn bauteil_id(b: &Book, id: u32, kind: &str) -> String {
-    crate::ifc::global_id(&b.meta.uid, kind, &b.identity.key(&format!("item/{id}")))
+    crate::ifc_fach::kennung(b, kind, &format!("item/{id}"))
 }
 /// Ältere Pakete nennen zu BCF-Themen kein Blatt. Eine bereits übergebene
 /// Fassung bleibt unverändert, weil sich Rückmeldungen auf sie beziehen.

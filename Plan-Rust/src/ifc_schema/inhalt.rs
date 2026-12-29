@@ -167,6 +167,10 @@ fn gruendaecher(_: &Doc, b: &Book) -> usize {
 fn flachdaecher(_: &Doc, b: &Book) -> usize {
     b.flachdach.daecher.len()
 }
+/// IFC-10
+fn offene_bauteile(_: &Doc, b: &Book) -> usize {
+    b.fachbauteile.offen.len()
+}
 /// Dächer mit Fußpfette oder Traufbrett.
 fn traufhoelzer(_: &Doc, b: &Book) -> usize {
     crate::baukoerper::dach::daecher(b).iter().filter(|d| !d.traufholz.leer()).count()
@@ -360,6 +364,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Dachkörper mit Sprossen und Angaben als Dach; Lüftungsflügel ohne Öffnung, Rinnen und Fallrohre nur als Angabe" }, // BIM-38
     Inhalt { titel: "Absturzsicherung und Schneefang", stand: [N, N], zaehlen: dachsicherheit,
         hinweis: "Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen" }, // BIM-26
+    Inhalt { titel: "Offene Bauteile aus IFC", stand: [T, T], zaehlen: offene_bauteile,
+        hinweis: "Unverändert mit Originalkörper, Kennung und externen Angaben; im Zielschema unbekannte Klassen als IFCBUILDINGELEMENTPROXY" }, // IFC-10
     Inhalt { titel: "Nutzungseinheiten", stand: [T, T], zaehlen: nutzungseinheiten,
         hinweis: "IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen" }, // BIM-34
     Inhalt { titel: "Thermische Zonen", stand: [N, N], zaehlen: thermische_zonen,

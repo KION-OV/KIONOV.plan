@@ -4,6 +4,7 @@ use crate::{app::*, detail::Book, kern::Doc};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 mod achsen; // BIM-33
+mod fachbauteile; // IFC-10
 mod ansicht;
 pub(crate) mod austausch;
 mod bcf;
@@ -276,6 +277,10 @@ pub struct Editor {
     transfer: Option<uebernahme::Choice>,
     /// Vorgemerktes Achsraster als Quelle und Nummer (BIM-33).
     achsraster: Option<(usize, usize)>,
+    /// Auswahl unter „Bauteile“ (IFC-10).
+    fachwahl: fachbauteile::Auswahl,
+    /// Zuletzt geöffnete Dateien, auch nach dem Schließen.
+    fachquellen: [Option<Arc<crate::ifc_fach::Quelle>>; 2],
     issue: bcf::Form,
     pruefung: crate::ids::Pruefung,
     /// GlobalId des Bauteils, das im Grundriss gezeigt werden soll.
@@ -378,6 +383,7 @@ impl Editor {
             && !self.demo
             && (self.transfer.is_some()
                 || self.achsraster.is_some()
+                || self.fachwahl.auftrag().is_some()
                 || self.issue.pending()
                 || self
                     .base
@@ -387,6 +393,7 @@ impl Editor {
     fn refresh(&mut self) {
         self.transfer = None;
         self.achsraster = None;
+        self.fachwahl.leeren();
         self.image = None;
         self.rows = match &self.models {
             [Some(a), Some(b)] => compare(a, b, &self.settings),
@@ -536,6 +543,7 @@ impl Plan {
             settings: self.book.references.clone(),
             tab: std::mem::take(&mut self.references.tab),
             pruefung: std::mem::take(&mut self.references.pruefung),
+            fachquellen: std::mem::take(&mut self.references.fachquellen),
             ..Default::default()
         };
         if self.book.references.sources[0].is_none() && !self.doc.items.is_empty() {
@@ -561,6 +569,17 @@ impl Plan {
         e.settings.validate()?;
         let mut b = self.book.clone();
         b.references = e.settings.clone();
+        if let Some(a) = e.fachwahl.auftrag().filter(|_| !e.demo) {
+            // IFC-10: Bauteile und Verweis in einem Schritt.
+            if e.transfer.is_some() || e.achsraster.is_some() {
+                return Err("Bauteile, Wand und Achsraster nacheinander übernehmen.".into());
+            }
+            let f = e.fachanwenden(&a, &self.doc, &b)?;
+            self.try_commit_all(f.doc, f.book, false)?;
+            self.fit = true;
+            self.note(format!("{}. Strg+Z nimmt es zurück.", f.text), false);
+            return Ok(());
+        }
         if let Some(a) = e.achsauftrag()?.filter(|_| !e.demo) {
             // BIM-33: Raster und Verweis in einem Schritt.
             if e.transfer.is_some() {
@@ -605,6 +624,7 @@ impl Plan {
     fn close_references(&mut self, e: Box<Editor>) {
         *self.references = Editor {
             tab: if e.tab == 5 { 5 } else { 0 },
+            fachquellen: e.fachquellen_behalten(),
             pruefung: e.pruefung,
             ..Default::default()
         };

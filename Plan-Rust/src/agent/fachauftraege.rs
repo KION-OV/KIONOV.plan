@@ -150,6 +150,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::mitrechnung::entscheidung::fachauftrag::FACHAUFTRAG, // LIVE-04
     &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
     &crate::mitrechnung::tragwerk::standort::fachauftrag::FACHAUFTRAG, // LIVE-06
+    &crate::ifc_fach::fachauftrag::FACHAUFTRAG,   // IFC-10
 ];
 
 /// STR-17 · Zusatz für Fachaufträge mit mehreren unabhängigen Vorschlägen.

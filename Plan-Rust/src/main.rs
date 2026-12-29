@@ -70,6 +70,7 @@ mod hinweis;
 mod identitaet;
 mod ids;
 mod ifc;
+mod ifc_fach; // IFC-10
 mod ifc_check;
 mod ifc_modell;
 mod ifc_schema;

@@ -176,6 +176,7 @@ fn ohne_bauteile() -> Model {
         warnings: Vec::new(),
         raster: Vec::new(),
         fakten: Err("Der Stand enthält keine Bauteile.".into()),
+        fach: Err("Der Stand enthält keine Bauteile.".into()),
     }
 }
 /// `uid` ist für beide Stände dieselbe. Ein Bauteil mit unveränderter
