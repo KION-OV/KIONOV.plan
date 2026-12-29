@@ -43,6 +43,9 @@ pub(super) struct Snapshot {
     /// LIVE-04: Übrige Bauteile des Stands. Ältere Stände nennen sie nicht.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     teile: Option<Box<super::varianten::Teile>>,
+    /// BIM-47: Balkone des Stands. Ältere Stände nennen sie nicht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) balkone: Option<crate::balkon::Balkone>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +86,7 @@ impl Snapshot {
             rooms: b.rooms.clone(),
             ids: b.identity.entries(d, b),
             teile: Some(Box::new(super::varianten::Teile::aus(b))),
+            balkone: Some(b.balkone.clone()),
         })
     }
     /// LIVE-04: Der Stand nennt alle Bauteile.
@@ -105,6 +109,9 @@ impl Snapshot {
             b.feet = s.feet;
             t.setzen(&mut b);
         }
+        if let Some(x) = &self.balkone {
+            b.balkone = x.clone();
+        }
         b.sync(&d);
         Ok((d, b))
     }
@@ -125,6 +132,7 @@ impl Snapshot {
             walls: self.walls.clone(),
             windows: self.windows.clone(),
             rooms: self.rooms.clone(),
+            balkone: self.balkone.clone().unwrap_or_default(),
             ..Default::default()
         };
         let d = &self.doc;
@@ -137,6 +145,7 @@ impl Snapshot {
         b.volumes.validate_levels(&b)?;
         b.site.validate()?;
         b.volumes.footings.validate(&b)?;
+        b.balkone.pruefe(b.house.as_ref().map_or(1, |h| h.levels.len()))?;
         b.volumes.footings.verify(d, &b)?;
         if let Some(f) = &b.volumes.fit {
             f.check_doc(d, &b)?;
@@ -154,6 +163,9 @@ impl Snapshot {
                 .chars()
                 .take(64)
                 .collect();
+            if self.balkone.is_none() {
+                f.balkone = None;
+            }
         }
         Ok(result)
     }

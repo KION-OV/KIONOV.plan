@@ -107,6 +107,16 @@ fn stand_fuer(doc: &Doc, book: &Book) -> Option<Stand> {
     auswerten(doc, book).ok()
 }
 
+/// Punkte außerhalb der Wände, die der Ausschnitt im Grundriss mit zeigen soll.
+pub(crate) fn umfang(doc: &Doc, book: &Book, ebene: usize) -> Vec<Pt> {
+    let Some(s) = stand_fuer(doc, book) else { return vec![] };
+    let mut p: Vec<Pt> = s.schaechte.iter().filter(|l| l.ebene == ebene).flat_map(|l| l.umrisse(&s.seiten[l.seite])[0].clone()).collect();
+    if ebene == 0 {
+        p.extend(s.ring.iter().flat_map(|r| r.punkte.iter().map(|p| p.0)));
+    }
+    p
+}
+
 /// Grundriss auf Papier. `mm` sind Millimeter je Meter.
 pub(crate) fn drucken(d: &mut Drawing, doc: &Doc, book: &Book, ebene: usize, mm: f32, avoid: &mut Vec<Rect>, at: impl Fn(Pt) -> Pos2) {
     let Some(s) = stand_fuer(doc, book) else { return };

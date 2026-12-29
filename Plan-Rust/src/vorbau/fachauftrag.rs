@@ -125,7 +125,7 @@ fn auszug(p: &Plan) -> R<Value> {
 fn offenes(stand: &[Stand]) -> Vec<String> {
     let mut out: Vec<String> = stand.iter().filter_map(Stand::meldung).collect();
     for s in stand {
-        out.extend(s.offen.iter().map(|o| format!("{} · {o}", s.name)));
+        out.extend(s.hinweise.iter().chain(&s.offen).map(|o| format!("{} · {o}", s.name)));
     }
     out
 }

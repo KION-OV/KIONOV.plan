@@ -80,6 +80,7 @@ impl Plan {
                 self.teilgeschoss_browser(ui, frei);
                 self.brandschutz_browser(ui, frei); // BRA-01
                 self.einheiten_browser(ui, frei); // BIM-34
+                self.listen_browser(ui, frei); // PLN-08
                 // Umbrechen statt die Spalte zu verbreitern.
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(6.);
@@ -100,6 +101,7 @@ impl Plan {
                     ui.add_enabled_ui(frei, |ui| self.level_picker(ui));
                 });
                 self.einheiten_browser(ui, frei); // BIM-34
+                self.listen_browser(ui, frei); // PLN-08
             }
             ui.add_space(4.);
         }
@@ -223,6 +225,14 @@ impl Plan {
             if zeile(ui, "Leitungen & Hausanschlüsse …", "", self.aussenleitungen.open, false) && frei {
                 self.run_entry_action(Action::Aussenleitungen);
             }
+            // KOD-04
+            if zeile(ui, "Stände vergleichen …", "", self.staende.open, false) && frei {
+                self.run_entry_action(Action::Staende);
+            }
+            // KOD-05
+            if zeile(ui, "Kollisionen & Wartungsräume …", "", self.kollision.open, false) && frei {
+                self.run_entry_action(Action::Kollisionen);
+            }
             // BIM-37
             if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {
                 self.run_entry_action(Action::Keller);
@@ -230,6 +240,10 @@ impl Plan {
             // BIM-37
             if zeile(ui, "Schornstein …", "", self.schornstein.open, false) && frei {
                 self.run_entry_action(Action::Schornstein);
+            }
+            // BIM-46
+            if zeile(ui, "Wandformen …", "", self.wandformen.open, false) && frei {
+                self.run_entry_action(Action::Wandformen);
             }
         }
     }

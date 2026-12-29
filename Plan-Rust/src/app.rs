@@ -152,8 +152,11 @@ pub struct Plan {
     pub(crate) halle: Box<crate::halle::Editor>, // BIM-42
     pub(crate) balkone: Box<crate::balkon::Editor>, // BIM-32
     pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
+    pub(crate) staende: Box<crate::referenzen::staende::Editor>, // KOD-04
+    pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
+    pub(crate) wandformen: Box<crate::werkbereich::Editor<crate::baukoerper::wandform::auftrag::Bereich>>, // BIM-46
     pub costs: Box<crate::kosten::Editor>,
     pub(crate) richtpreise: Box<crate::richtpreise::Fenster>, // KOS-01
     pub site: Box<crate::gelaende::Editor>,
@@ -243,6 +246,7 @@ pub struct Plan {
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
+    pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -384,8 +388,11 @@ impl Plan {
             halle: Default::default(), // BIM-42
             balkone: Default::default(), // BIM-32
             aussenleitungen: Default::default(), // LAND-10
+            staende: Default::default(), // KOD-04
+            kollision: Default::default(), // KOD-05
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
+            wandformen: Default::default(), // BIM-46
             costs: Default::default(),
             richtpreise: Default::default(), // KOS-01
             site: Default::default(),
@@ -474,6 +481,7 @@ impl Plan {
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
+            listen: Default::default(), // PLN-08
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -817,6 +825,7 @@ impl Plan {
         d: &Doc,
         mut book: crate::detail::Book,
     ) -> Result<crate::detail::Book, String> {
+        crate::hausgruppe::aussenbereich_pruefen(before, &book)?; // BIM-47
         crate::platte::boden::check(d, &book)?;
         crate::schichten::kopf::check(initial, before, d, &book, None)?;
         book.references.bind_ids(&book.identity);
@@ -1099,6 +1108,7 @@ impl Plan {
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
+        self.listen = Default::default(); // PLN-08
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();
@@ -1127,8 +1137,11 @@ impl Plan {
         self.halle = Default::default(); // BIM-42
         self.balkone = Default::default(); // BIM-32
         self.aussenleitungen = Default::default(); // LAND-10
+        self.staende = Default::default(); // KOD-04
+        self.kollision = Default::default(); // KOD-05
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
+        self.wandformen = Default::default(); // BIM-46
         self.costs = Default::default();
         self.richtpreise.zuruecksetzen(); // KOS-01
         self.site = Default::default();

@@ -510,8 +510,10 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
         // gehören zusammen. Ein identischer Grundriss allein genügt nicht.
         let loecher = |book: &Book| book.house.as_ref().map_or(vec![], |h| h.loecher(ix));
         let linked = |r: &&Record| r.ix == ix && r.state == Status::Linked;
+        let zuege = |book: &Book| crate::schornstein::oeffnung::im_geschoss(book, ix); // BIM-47
         if before == Some(now)
             && loecher(base) == loecher(b)
+            && zuege(base) == zuege(b)
             && base
                 .rooms
                 .records
@@ -530,7 +532,7 @@ pub fn reconcile(prev: &Doc, base: &Book, d: &Doc, b: &mut Book) {
         {
             continue;
         }
-        let rooms = raeume::mit_oeffnung(now, b.house.as_ref(), ix);
+        let rooms = raeume::im_projekt(now, b, ix);
         let new_slots = slots(b, ix, &rooms);
         let positions: HashMap<&str, usize> = new_slots
             .iter()
@@ -618,7 +620,7 @@ fn places_auf(d: &Doc, b: &Book, ix: usize) -> Vec<Place> {
     let Some(source) = plan(d, b, ix) else {
         return Vec::new();
     };
-    let rooms = raeume::mit_oeffnung(source, b.house.as_ref(), ix);
+    let rooms = raeume::im_projekt(source, b, ix);
     let stamps = stamps(b, ix, &rooms);
     stamps
         .into_iter()

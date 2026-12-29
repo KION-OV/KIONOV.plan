@@ -4,8 +4,8 @@ use crate::detailstufe::MASSSTAEBE;
 
 impl Source {
     /// Fensteranschluss mit Detailstufen statt Schnitt durch Sockel oder Decke.
-    pub(super) fn fensteranschluss(self) -> bool {
-        matches!(self, Self::Detail(_, i) if CUTS.get(i).is_some_and(|c| c.opening()))
+    pub(super) fn fensteranschluss(&self) -> bool {
+        matches!(self, Self::Detail(_, i) if CUTS.get(*i).is_some_and(|c| c.opening()))
     }
 }
 impl Sheets {
@@ -29,11 +29,12 @@ impl Sheets {
                 .ok_or("Keine freie Blattnummer.")?;
             let ix = neu.pages.len();
             neu.pages.push(Sheet {
+                stand: None,
                 nr,
                 name: format!("{titel}  ·  1:{massstab}"),
                 index: b.meta.revision.clone(),
                 format: 0,
-                views: vec![View::new(quelle, b, 14., 28., massstab)],
+                views: vec![View::new(quelle.clone(), b, 14., 28., massstab)],
             });
             let mut fehler = None;
             for format in 0..SIZES.len() {

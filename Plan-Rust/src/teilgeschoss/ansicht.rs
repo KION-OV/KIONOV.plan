@@ -40,7 +40,7 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book) -> Vec<Zeile> {
     let m = &book.teilebenen;
     let mut out = Vec::new();
     for ebene in 0..h.anzahl() {
-        let rooms = crate::raeume::mit_oeffnung(plan(doc, book, ebene), book.house.as_ref(), ebene);
+        let rooms = crate::raeume::im_projekt(plan(doc, book, ebene), book, ebene);
         let mut geschoss = Zeile {
             ebene,
             teil: None,

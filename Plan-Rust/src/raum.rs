@@ -22,6 +22,7 @@ mod gpu;
 pub(crate) mod messfenster;
 mod navigation;
 mod umfeld; // LAND-13
+mod wandform; // BIM-46
 mod treffer;
 pub(crate) use treffer::Hit3d;
 pub(crate) mod werkstueck;
@@ -963,11 +964,15 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
         match o.kind {
             Kind::Wall => {
                 if let Some(w) = layers.get(&o.id) {
+                    let holes = openings.get(&o.id).map(Vec::as_slice).unwrap_or_default();
+                    if wandform::zeichnen(&mut sc, o, holes, w, book, origin, selected) {
+                        continue; // BIM-46
+                    }
                     let ab = sc.bricks.len();
                     wall(
                         &mut sc,
                         o,
-                        openings.get(&o.id).map(Vec::as_slice).unwrap_or_default(),
+                        holes,
                         origin,
                         selected,
                         w,
@@ -1029,6 +1034,9 @@ impl Scene {
         for (pt, _, _) in &mut floor.markers {
             *pt = *pt + offset;
         }
+        // BIM-46: Geneigte Wände liegen als freie Dreiecke im Geschoss.
+        self.volumes
+            .extend(floor.volumes.drain(..).map(|(tri, farbe)| (tri.map(|p| p + offset), farbe)));
         let starts = self.clock();
         self.walls
             .extend(floor.walls.into_iter().map(|w| w.lift(starts)));

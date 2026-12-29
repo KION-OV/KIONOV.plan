@@ -74,7 +74,7 @@ pub(super) struct Release {
 pub(super) fn digest(t: &impl Serialize) -> String {
     sha256(&serde_json::to_vec(t).unwrap_or_default())
 }
-fn hex(t: &str) -> bool {
+pub(super) fn hex(t: &str) -> bool {
     t.len() == 64 && t.bytes().all(|c| c.is_ascii_hexdigit())
 }
 pub(super) fn validate(s: &Sheets) -> Result<(), String> {
@@ -239,6 +239,10 @@ pub(super) fn prepare(doc: &Doc, b: &Book, s: &Sheets) -> Result<Release, String
         let l = layout::compose(doc, b, s, i)?;
         if let Some(e) = l.errors.first() {
             return Err(format!("{} · {e}", p.nr));
+        }
+        // PLN-05: Eine Ausgabe zeigt nie einen überholten Modellstand.
+        if !l.veraltet.is_empty() {
+            return Err(format!("{} · Das Blatt ist veraltet. Bitte vor der Ausgabe nachführen.", p.nr));
         }
         let views: Vec<_> = l.windows.iter().map(|w| w.stamp.clone()).collect();
         let hash = digest(&(

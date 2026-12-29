@@ -464,3 +464,27 @@ fn versickerung_im_arbeitsbereich() {
     t.finden("Wie bei der Rückhaltung");
     assert!(!t.p.entwaesserung.pending());
 }
+
+/// REG-04: Ein offenes Leitungsende bekommt über die Seite „Grundstück“ ein
+/// Ziel. Vorschau, Übernahme und Rücknahme wie bei den anderen Seiten.
+#[test]
+fn ziel_eines_leitungsendes_eintragen() {
+    let mut t = Tisch::mit_dach(GROSS, l_dach());
+    t.p.entwaesserung_zeigen(2);
+    t.ruhe();
+    let start = t.angaben().clone();
+    t.finden("Ohne Ziel");
+    t.klick("Ziel eintragen");
+    t.klick("Anschluss");
+    t.schreiben("Kanal, Graben, Vorfluter …", "Kanal Süd");
+    t.quelle();
+    t.klick("Vorschau");
+    t.finden("Vorschau · noch nicht übernommen");
+    assert_eq!(*t.angaben(), start, "Die Vorschau ändert das Projekt nicht");
+    t.klick("Übernehmen");
+    let z = &t.angaben().verbund.ziele["AL-03"];
+    assert_eq!(z.ziel.titel(), "Anschluss Kanal Süd");
+    t.finden("30,00 m² · 0,60 l/s · 1,208 m³");
+    t.klick("Rückgängig");
+    assert_eq!(*t.angaben(), start);
+}

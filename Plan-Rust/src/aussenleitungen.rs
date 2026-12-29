@@ -27,12 +27,12 @@ mod vorlage;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use ansicht::{drucken, flaechen, rohrkoerper, schachtkoerper, schnitt, spanne};
+pub(crate) use ansicht::{drucken, flaechen, malen, rohrkoerper, schachtkoerper, schnitt, spanne, zeichnung};
 pub(crate) use auftrag::Vorgang;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::{Editor, Einstieg};
-pub(crate) use lauf::{laeufe, streckenabstand, Lauf};
-pub(crate) use mengen::{mengen, tabelle};
+pub(crate) use lauf::{hausumriss, laeufe, streckenabstand, Lauf};
+pub(crate) use mengen::{mengen, tabelle, Art as Mengenart};
 pub(crate) use pruefung::{pruefen, Urteil};
 
 type R<T> = Result<T, String>;

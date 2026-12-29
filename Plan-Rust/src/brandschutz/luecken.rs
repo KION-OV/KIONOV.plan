@@ -265,6 +265,14 @@ pub(super) fn durchdringungen(
             }
             // Offene Bereiche zählen als Lücke. Eine Öffnung aus dem
             // Deckenmodell ist zugleich der Durchbruch der Leitung (BRA-04).
+            let einbau = d.einbauten.iter().find(|e| formen::enthaelt(&e.formen, ort));
+            if let Some(e) = einbau.filter(|e| !e.durchbruch) {
+                hinweise.push(format!(
+                    "Leitung {} ({}) läuft durch {} und nicht durch die Dachfläche.",
+                    s.tag, s.system, e.name
+                ));
+                continue;
+            }
             let offen = formen::enthaelt(&d.offen, ort);
             let oeffnung = d
                 .oeffnungen
@@ -274,7 +282,7 @@ pub(super) fn durchdringungen(
             if offen && !oeffnung.is_some_and(|o| o.durchbruch) {
                 continue;
             }
-            let ziel = if offen { &mut decken } else { &mut out };
+            let ziel = if offen || einbau.is_some() { &mut decken } else { &mut out };
             ziel.push(Durchdringung {
                 nummer: 0,
                 key: format!("leitung/{}/{}", s.tag, d.key),
@@ -283,7 +291,10 @@ pub(super) fn durchdringungen(
                 mass: s.mass,
                 bauteil: d.key.clone(),
                 wand: None,
-                oeffnung: oeffnung.map(|o| (o.name.clone(), passt(&o.formen, ort, s.mass))),
+                oeffnung: oeffnung
+                    .map(|o| (&o.name, &o.formen))
+                    .or(einbau.map(|e| (&e.name, &e.formen)))
+                    .map(|(name, f)| (name.clone(), passt(f, ort, s.mass))),
                 titel: format!(
                     "Leitung {} ({}) durch {}",
                     s.tag,
@@ -395,6 +406,7 @@ pub(super) fn hinweise(book: &Book, g: &mut Grenzen) {
             ));
         }
     }
+    neu.extend(super::dach::hinweise(book, g)); // BIM-47
     g.hinweise.extend(neu);
     g.hinweise.sort();
     g.hinweise.dedup();

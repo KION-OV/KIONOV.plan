@@ -17,6 +17,8 @@ pub(crate) mod garten; // LAND-09
 mod grube;
 pub(crate) mod hang; // LAND-05
 pub(crate) mod koordination; // LAND-10
+pub(crate) mod lageplan; // LAND-12
+mod kostenmengen; // KOS-03
 mod nachweis;
 mod netz;
 #[cfg(test)]

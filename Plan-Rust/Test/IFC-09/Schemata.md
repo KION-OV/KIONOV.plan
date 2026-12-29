@@ -130,9 +130,9 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 56 | 34 | 50 | 15 |
+| IFC4 | Schreiben | 56 | 35 | 49 | 15 |
 | IFC4 | Lesen | 60 | 47 | 33 | 15 |
-| IFC4.3 | Schreiben | 57 | 34 | 61 | 3 |
+| IFC4.3 | Schreiben | 57 | 35 | 60 | 3 |
 | IFC4.3 | Lesen | 62 | 55 | 35 | 3 |
 
 <!-- Ende Summen -->
@@ -145,7 +145,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 |---|---|---|---|
 | Horizontaler Kartenfaktor ungleich 1 | teilweise | vollständig | IfcMapConversion erlaubt nur einen gemeinsamen Faktor; der Bezug steht im Eigenschaftssatz KIONOV, das Modell bleibt lokal |
 | Bauteile mit unauflösbarem Bezug | nicht | nicht | Fundament, Podesttreppe, Giebel, Stütze oder Träger ohne gültiges Geschoss; Bezug im Modell prüfen |
-| Lokale Wandformen | teilweise | teilweise | Bogen, Neigung und abweichende Enden werden als gerade Wand geschrieben |
+| Lokale Wandformen | teilweise | teilweise | Bogen, Neigung, Enddicke, Oberkante und schräge Laibung stehen im Körper; Wände mit veränderlicher Dicke ohne Schichtliste |
 | Wände mit abweichender Schichtsumme | teilweise | teilweise | Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben |
 | Bauteile mit Typ ohne Typobjekt | nicht | nicht | Nur Wandtypen mit gemeinsamem Aufbau und Fensterfamilien ergeben ein IFC-Typobjekt; Maße bleiben am Bauteil |
 | Wände mit lokaler Abweichung vom Typ | teilweise | teilweise | Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug |
@@ -160,6 +160,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Häuser und Gebäudefugen | vollständig | vollständig | Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück |
 | Hallen und Tiefgaragen | teilweise | teilweise | Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen |
 | Leitungen und Schächte im Außenbereich | teilweise | teilweise | Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen |
+| Wartungsbereiche | nicht | nicht | Freizuhaltende Räume, Mindestabstände und Ausnahmen der Kollisionsprüfung fehlen |
 | Kellerabdichtung, Drainage und Lichtschächte | teilweise | teilweise | Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen |
 | Schornsteine und Feuerstätten | teilweise | teilweise | Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
@@ -212,7 +213,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Klasse | IFC4 schreiben | IFC4 lesen | IFC4.3 schreiben | IFC4.3 lesen | Hinweis |
 |---|---|---|---|---|---|
-| IFCWALL | vollständig | vollständig | vollständig | vollständig | Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte |
+| IFCWALL | vollständig | vollständig | vollständig | vollständig | Körper mit Öffnungen; lokale Wandformen als Flächenmodell, siehe Modellinhalte |
 | IFCWALLSTANDARDCASE | nicht | teilweise | nicht | teilweise | Nur in Fremddateien; kein eigener Prüffall |
 | IFCWALLELEMENTEDCASE | nicht | teilweise | nicht im Schema | nicht im Schema | Nur in Fremddateien; kein eigener Prüffall |
 | IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach |
@@ -238,7 +239,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCRAMPFLIGHT | teilweise | teilweise | teilweise | teilweise | Trianguliert, je Lauf ein Bauteil |
 | IFCTRANSPORTELEMENT | teilweise | teilweise | teilweise | teilweise | Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen |
 | IFCCHIMNEY | teilweise | teilweise | teilweise | teilweise | Schornstein als durchgehender Körper je Schale, Kamin ohne Zug als einfacher Körper ab Dachunterseite; Formstücke und Abdeckung fehlen |
-| IFCGEOGRAPHICELEMENT | teilweise | teilweise | teilweise | teilweise | Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände fehlt |
+| IFCGEOGRAPHICELEMENT | teilweise | teilweise | teilweise | teilweise | Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände steht in der eigenen Ausgabe des Lageplans |
 | IFCREINFORCINGBAR | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCELEMENTASSEMBLY | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCBUILTELEMENT | nicht im Schema | nicht im Schema | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
@@ -391,7 +392,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCSURFACESTYLESHADING | vollständig | nicht | vollständig | nicht | Die Referenzansicht färbt nach Bauteilklasse, nicht nach der Datei |
 | IFCCOLOURRGB | vollständig | nicht | vollständig | nicht | Die Referenzansicht färbt nach Bauteilklasse, nicht nach der Datei |
 | IFCPRESENTATIONLAYERASSIGNMENT | nicht | nicht | nicht | nicht | Layer werden nicht ausgetauscht |
-| IFCANNOTATION | nicht | teilweise | nicht | teilweise | Nur gelistet; Texte und Maße gehören zu den Plänen |
+| IFCANNOTATION | teilweise | teilweise | teilweise | teilweise | Absteckpunkte in der eigenen Ausgabe des Lageplans; beim Lesen nur gelistet, Texte und Maße gehören zu den Plänen |
 | IFCGRID | vollständig | teilweise | vollständig | teilweise | Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gerade, rechtwinklige Raster |
 | IFCGRIDAXIS | vollständig | teilweise | vollständig | teilweise | Achse mit Bezeichnung; beim Lesen nur gerade |
 | IFCOWNERHISTORY | nicht | nicht | nicht | nicht | Autor und Datum stehen im Dateikopf und im Satz KIONOV |

@@ -101,6 +101,8 @@ pub(crate) enum Feld {
     Wandfuss,
     Bauteiltyp,
     Ausfuehrung,
+    /// Raster einer Glastrennwand (BIM-39).
+    Glasraster,
     /// Das Bauteil fehlt in diesem Vorkommen bewusst.
     Entfernt,
 }
@@ -120,6 +122,7 @@ impl Feld {
             Self::Wandfuss => "Wandfuß",
             Self::Bauteiltyp => "Bauteiltyp",
             Self::Ausfuehrung => "Ausführung",
+            Self::Glasraster => "Glasraster",
             Self::Entfernt => "entfernt",
         }
     }
@@ -167,6 +170,9 @@ pub(crate) struct Bauteil {
     /// Stromkreis oder Luftsystem einer Leuchte oder eines Luftauslasses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     kreis: Option<Kreis>,
+    /// BIM-47: Raster einer Glastrennwand anstelle des Schichtaufbaus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    glaswand: Option<crate::glaswand::Glaswand>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

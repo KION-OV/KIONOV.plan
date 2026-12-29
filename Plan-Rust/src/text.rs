@@ -12,13 +12,24 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod agent;
+pub(crate) mod anordnung;
 mod bedienung;
+pub(crate) mod bildschirm;
 mod leiste;
+pub(crate) mod papierbild;
+pub(crate) mod schild;
+mod versetzen;
 pub(crate) mod zeichnen;
+#[cfg(test)]
+mod plantests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use agent::FACHAUFTRAG;
 pub(crate) use bedienung::Werkzeug;
+pub(crate) use schild::anzahl;
+use schild::Handlage;
 
 type R<T> = Result<T, String>;
 
@@ -155,10 +166,17 @@ impl Default for Stil {
 #[serde(default, deny_unknown_fields)]
 pub struct Texte {
     pub liste: BTreeMap<u32, Text>,
+    /// PLN-07: von Hand versetzte Maßzahlen, Koten und Beschriftungen.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub lagen: BTreeMap<u32, Handlage>,
 }
 impl Texte {
     pub fn is_empty(&self) -> bool {
-        self.liste.is_empty()
+        self.liste.is_empty() && self.lagen.is_empty()
+    }
+    /// Hat eine Beschriftung mit dieser Kennung eine Handlage?
+    pub(crate) fn versetzt(&self, ansicht: schild::Ansicht, schluessel: &str) -> bool {
+        self.lagen.values().any(|l| l.ansicht == ansicht && l.schild == schluessel)
     }
     pub fn get(&self, id: u32) -> Option<&Text> {
         self.liste.get(&id)
@@ -185,6 +203,15 @@ pub enum Auftrag {
     Drehen { id: u32, grad: f64 },
     Kopieren { id: u32, um: Pt },
     Loeschen { id: u32 },
+    /// PLN-07: Automatische Beschriftung an einen festen Platz setzen. `id`
+    /// nennt eine vorhandene Handlage.
+    SchildVersetzen {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u32>,
+        lage: Handlage,
+    },
+    /// Handlage aufheben, das Programm ordnet wieder selbst an.
+    SchildLoesen { id: u32 },
 }
 impl Auftrag {
     /// Wendet den Auftrag auf eine Kopie an und beschreibt das Ergebnis.
@@ -234,6 +261,25 @@ impl Auftrag {
                 alt(*id)?;
                 n.liste.remove(id);
                 (format!("Text {id} gelöscht"), *id)
+            }
+            Self::SchildVersetzen { id, lage } => {
+                lage.pruefen()?;
+                if let Some(id) = id.filter(|id| !t.lagen.contains_key(id)) {
+                    return Err(format!("Handlage {id} fehlt."));
+                }
+                // Dieselbe Beschriftung bekommt keine zweite Handlage.
+                let gleich = t.lagen.iter().find(|(_, l)| {
+                    l.ansicht == lage.ansicht && l.schild == lage.schild && l.anker.dist(lage.anker) < 0.5
+                });
+                let id = id
+                    .or(gleich.map(|(&id, _)| id))
+                    .unwrap_or_else(|| t.lagen.keys().next_back().map_or(1, |k| k + 1));
+                n.lagen.insert(id, lage.clone());
+                ("Beschriftung versetzt".into(), id)
+            }
+            Self::SchildLoesen { id } => {
+                n.lagen.remove(id).ok_or_else(|| format!("Handlage {id} fehlt."))?;
+                ("Beschriftung wieder automatisch angeordnet".into(), *id)
             }
         };
         Ok((n, text, id))
@@ -319,7 +365,7 @@ pub(crate) fn aufloesen(doc: &Doc, book: &Book, ix: usize, bezug: Bezug) -> Opti
             Some((anker, text))
         }
         Bezug::Raum { punkt } => {
-            let rooms = crate::raeume::mit_oeffnung(m, book.house.as_ref(), ix);
+            let rooms = crate::raeume::im_projekt(m, book, ix);
             let k = rooms.iter().position(|r| innen(&r.punkte, punkt))?;
             let stamps = crate::raumdaten::stamps(book, ix, &rooms);
             let r = &rooms[k];

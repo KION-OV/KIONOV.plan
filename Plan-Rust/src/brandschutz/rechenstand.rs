@@ -49,7 +49,7 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
     super::abschottung::VERFAHREN,
 ];
 
-const GRENZWERTE: [(&str, &str); 9] = [
+const GRENZWERTE: [(&str, &str); 10] = [
     ("wand_laenge", "m"),
     ("wand_brutto", "m²"),
     ("wand_oeffnungen", "m²"),
@@ -58,6 +58,7 @@ const GRENZWERTE: [(&str, &str); 9] = [
     ("decke_brutto", "m²"),
     ("decke_oeffnungen", "m²"),
     ("decke_fehlend", "m²"),
+    ("decke_einbauten", "m²"), // BIM-47
     ("decke_netto", "m²"),
 ];
 const BELEGWERTE: [(&str, &str); 5] = [
@@ -195,6 +196,11 @@ fn grenzeingaben(g: &Grenzen, paar: Paar, ps: &str, m: &mut Rechenmodell) -> Vec
                 geometrie(formen::flaeche(f), "m²", &d.key, &stand(f)),
             );
         }
+        // BIM-47: Ohne Einbauten bleibt die Eingaberevision wie bisher.
+        if !d.einbauten.is_empty() {
+            let f: Vec<_> = d.einbauten.iter().map(|e| (&e.key, &e.formen)).collect();
+            dazu(format!("{id}/einbauten"), geometrie(d.einbauflaeche(), "m²", &d.key, &stand(&f)));
+        }
     }
     e
 }
@@ -265,7 +271,7 @@ fn abschnitt(w: &Werte) -> R<Ausgabe> {
 
 fn grenze(w: &Werte) -> R<Ausgabe> {
     let mut a = Ausgabe::default();
-    let mut s = [0_f64; 7];
+    let mut s = [0_f64; 8];
     for k in w.schluessel() {
         if let Some(teil) = k.strip_suffix("/laenge") {
             let l = w.get(k, "m")?;
@@ -290,8 +296,10 @@ fn grenze(w: &Werte) -> R<Ausgabe> {
             let fehlt = w.get(&format!("{teil}/fehlt"), "m²")?;
             s[4] += f;
             s[5] += offen;
+            let einbauten = w.optional(&format!("{teil}/einbauten"), "m²")?.unwrap_or(0.);
             s[6] += fehlt;
-            a.zwischenwert(&format!("{teil}/netto"), f - offen - fehlt, "m²");
+            s[7] += einbauten;
+            a.zwischenwert(&format!("{teil}/netto"), f - offen - fehlt - einbauten, "m²");
         }
     }
     a.wert("wand_laenge", s[0])
@@ -302,7 +310,8 @@ fn grenze(w: &Werte) -> R<Ausgabe> {
         .wert("decke_brutto", s[4])
         .wert("decke_oeffnungen", s[5])
         .wert("decke_fehlend", s[6])
-        .wert("decke_netto", s[4] - s[5] - s[6]);
+        .wert("decke_einbauten", s[7])
+        .wert("decke_netto", s[4] - s[5] - s[6] - s[7]);
     Ok(a)
 }
 

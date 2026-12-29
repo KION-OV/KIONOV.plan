@@ -421,6 +421,8 @@ fn ausnahme_fuer_den_keller_braucht_beleg_und_hilft_nicht_ueber_die_grenze() {
         unten: true,
         wert: Some(wert),
         angaben: regelwerk::Ausnahme { gegenstand: "Erfundener Testfall".into(), begruendung: "Erfundene Begründung".into(), beleg: beleg.into() },
+        flurstuecke: vec![],
+        entscheidung: super::tests::entschieden(beleg), // EUR-08
     };
     tu(&mut p, Vorgang::Ausnahme(neu("Schutzstreifen Leitung", 1., ""))).unwrap();
     let q = gerechnet(&p);
@@ -441,7 +443,7 @@ fn ausnahme_fuer_den_keller_braucht_beleg_und_hilft_nicht_ueber_die_grenze() {
     // Jenseits der Grenze reicht keine Ausnahme.
     assert_eq!(q.finden_unten("Grenzabstand").unwrap().urteil.rang(), 2);
     assert!(freigabe::sperren(&p.book, &q).iter().any(|t| t.starts_with(KELLER)));
-    let weg = Vorgang::AusnahmeEntfernen { auflage: "Baugrenze".into(), hauslage: BESTAND.into(), unten: false };
+    let weg = Vorgang::AusnahmeEntfernen { auflage: "Baugrenze".into(), hauslage: BESTAND.into(), unten: false, flurstuecke: vec!["201/1".into(), "201/2".into()] };
     assert!(tu(&mut p, weg).is_err(), "Für das Haus selbst gibt es keine Ausnahme");
 }
 
@@ -509,6 +511,7 @@ fn aeltere_projekte_bleiben_lesbar() {
     // Ohne neue Angaben bleibt auch das gespeicherte Bild gleich.
     let text = serde_json::to_string(&(a, x)).unwrap();
     assert!(!text.contains("ansaetze") && !text.contains("giebelform") && !text.contains("unten"), "{text}");
+    assert!(!text.contains("flurstuecke") && !text.contains("entscheidung") && !text.contains("grundlage"), "{text}"); // EUR-08
 }
 
 #[test]

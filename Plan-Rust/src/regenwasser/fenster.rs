@@ -17,11 +17,13 @@ mod anlage; // REG-02
 mod entwurf;
 mod formular;
 mod grundriss;
+mod netzseite; // REG-04
 mod uebersicht;
 
 pub(super) use anlage::{Bearbeitung, Seite};
 pub(super) use entwurf::{Entwurf, Formular};
 pub(super) use grundriss::Blick;
+pub(super) use netzseite::Netzseite;
 
 /// Was im Grundriss oder in einer Liste gewählt ist.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -81,6 +83,7 @@ pub(crate) struct Editor {
     pub(super) blick: Blick,
     pub(super) seite: Seite,
     pub(super) anlage: Bearbeitung,
+    pub(super) netz: Netzseite,
     /// Übernommener Rechenstand. Er entsteht aus den gespeicherten Angaben
     /// jederzeit neu und rechnet nur geänderte Schritte.
     stand: Rechenstand,
@@ -94,11 +97,12 @@ impl Editor {
     /// Eingaben, die noch nicht übernommen sind.
     pub fn pending(&self) -> bool {
         let formular = self.formular.as_ref().is_some_and(Formular::geaendert);
-        self.open && (formular || self.anlage.offen())
+        self.open && (formular || self.anlage.offen() || self.netz.offen())
     }
     fn beenden(&mut self) {
         self.formular = None;
         self.anlage.verwerfen();
+        self.netz.verwerfen();
         self.verwerfen = false;
         self.fehler.clear();
     }
@@ -183,6 +187,8 @@ enum Tat {
     Seite(Seite),
     Vormerken(Vorgang),
     AnlageUebernehmen,
+    NetzVormerken(Vorgang),
+    NetzUebernehmen,
 }
 
 /// Was das Zeichnen aus dem Plan liest.
@@ -339,6 +345,8 @@ impl Plan {
             }
             Tat::Vormerken(v) => self.anlage_vormerken(e, v)?,
             Tat::AnlageUebernehmen => self.anlage_uebernehmen(e)?,
+            Tat::NetzVormerken(v) => self.netz_vormerken(e, v)?,
+            Tat::NetzUebernehmen => self.netz_uebernehmen(e)?,
         }
         Ok(())
     }
@@ -351,9 +359,11 @@ impl Plan {
         let mut e = std::mem::take(&mut self.entwaesserung);
         self.entwaesserung_rechnen(&mut e);
         self.anlage_rechnen(&mut e);
+        self.netz_rechnen(&mut e);
         let id = Id::new("dachentwaesserung");
         let zurueck = e.formular.is_none()
             && !e.anlage.offen()
+            && !e.netz.offen()
             && e.letzter == Some(self.entwaesserung_stand());
         let u = Umfeld {
             doc: &self.doc,
@@ -406,6 +416,13 @@ fn inhalt(ui: &mut Ui, c: &Context, u: &Umfeld, e: &mut Editor) -> Option<Tat> {
     ui.separator();
     if matches!(e.seite, Seite::Anlage(_)) {
         let neu = anlage::zeigen(ui, u, e);
+        if !e.fehler.is_empty() {
+            ui.label(RichText::new(e.fehler.as_str()).size(14.).color(RED));
+        }
+        return tat.or(neu);
+    }
+    if e.seite == Seite::Netz {
+        let neu = netzseite::zeigen(ui, u, e);
         if !e.fehler.is_empty() {
             ui.label(RichText::new(e.fehler.as_str()).size(14.).color(RED));
         }

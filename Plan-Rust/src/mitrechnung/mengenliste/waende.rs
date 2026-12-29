@@ -3,11 +3,11 @@
 use super::{zahl, Einheit::*, Einzel, Posten, Stufen, Umgebung, Zustand};
 use crate::{
     detail::{Book, Spec},
-    kern::{Item, Kind},
+    kern::{Doc, Item, Kind},
     kosten,
     tuer::Angabenart,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Bauteilart zu einer Schichtbezeichnung aus dem Wandaufbau.
 fn schichtart(stoff: &str) -> &'static str {
@@ -38,11 +38,23 @@ fn baustoff(stoff: &str) -> &str {
     }
 }
 
+/// Widerstandsdauer in einer Klasse wie „EI2 60-C5“ oder „REI 120“.
+pub(crate) fn klassenzahl(wert: &str) -> Option<&str> {
+    wert.split(|c: char| !c.is_ascii_digit()).find(|t| t.len() > 1)
+}
+
 /// Eine Wand mit Dämmung trennt innen und außen.
 fn aussenwand(book: &Book, w: &Item) -> bool {
     let mm = (w.thick * 1000.) as f32;
     let s = book.walls.get(&w.id).cloned().unwrap_or_else(|| Spec::for_wall(mm));
     book.glaswaende.zu(w.id).is_none() && (s.total() - mm).abs() < 0.05 && s.insulation > 0.
+}
+
+/// KOS-03 · Wände mit einer Dämmung im Aufbau.
+pub(super) fn gedaemmte(plan: &Doc, book: &Book) -> BTreeSet<u32> {
+    let daemmung = |s: &str| matches!(schichtart(s), "wand/daemmung" | "wand/perimeterdaemmung");
+    let l = crate::schichten::mengen(plan, book).into_iter();
+    l.filter(|m| !m.edge_band && daemmung(m.material)).map(|m| m.wall).collect()
 }
 
 pub(super) fn schichten(u: &Umgebung) -> Vec<Posten> {
@@ -140,6 +152,10 @@ pub(super) fn objekte(u: &Umgebung) -> Vec<Posten> {
                 let mut titel = crate::oeffnung::vorlage(&a.vorlage).map_or_else(|| a.vorlage.clone(), |x| x.titel.into());
                 if let Some(s) = schutz {
                     titel.push_str(&format!(" · {}", s.wert));
+                    // KOS-03: Brandschutztüren kosten je Breite.
+                    if matches!(klassenzahl(&s.wert), Some("60" | "120")) {
+                        p = p.dick(b);
+                    }
                 }
                 p.baustoff = Some(titel);
                 if let Some(s) = a.verschattung {

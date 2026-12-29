@@ -2,7 +2,7 @@
 //!
 //! Was schon als eigenes Bauteil im Projekt steht, zählt nur dort: Wände,
 //! Fenster und Bodenplatte des Wintergartens, dazu Stützen und Binder.
-use super::{platten::umfang, zahl, Einheit::*, Posten, Umgebung};
+use super::{platten::umfang, zahl, Einheit::*, Posten, Stufen, Umgebung, Zustand};
 use crate::{
     balkon::{self, Gelaender, Lage, Teil},
     halle,
@@ -12,6 +12,9 @@ use crate::{
     },
 };
 use std::collections::BTreeMap;
+
+/// Baustoff von Glas und Zugstangen eines abgehängten Vordachs.
+pub(crate) const GLASVORDACH: &str = "Glas an Zugstangen";
 
 /// BIM-32 · Platte, Abdichtung, Belag, Geländer und Anschluss je Balkon.
 pub(super) fn balkone(u: &Umgebung) -> Vec<Posten> {
@@ -59,6 +62,25 @@ pub(super) fn balkone(u: &Umgebung) -> Vec<Posten> {
         }
     }
     out
+}
+
+/// BIM-47 · Rückbau der Balkone aus dem Vergleich mit dem Bestand.
+pub(super) fn balkonrueckbau(s: &Stufen) -> Vec<Posten> {
+    let posten = s.balkonrueckbau.iter().map(|r| {
+        let mut p = Posten::neu(
+            format!("balkon/{}/rueckbau", r.id),
+            r.ix,
+            "rueckbau/balkon",
+            format!("{} · Rückbau", r.titel),
+            (r.beton, Kubikmeter),
+        )
+        .dick(r.dicke)
+        .auch(r.flaeche, Quadratmeter)
+        .weil("Beton der Platte ohne Anschluss, Belag, Abdichtung und Geländer");
+        p.zustand = Zustand::Rueckbau;
+        p
+    });
+    posten.collect()
 }
 
 /// BIM-38 · Vordächer und Wintergärten. Glasdächer und Lichtbänder im Dach
@@ -111,6 +133,13 @@ pub(super) fn vorbauten(u: &Umgebung) -> Vec<Posten> {
             Posten::neu(format!("vorbau/{}", p.id), ebene, art, format!("{} · {name}", p.bauteil), (menge, einheit));
         if let Stoff::Bekannt(stoff) = p.stoff {
             neu = neu.aus(stoff.titel());
+        }
+        // KOS-03: Glas an Zugstangen ist als ganzes Vordach eine Leistung.
+        let glasdach = u.book.vorbauten.vordach(&p.id).is_some_and(|v| {
+            v.eindeckung == vorbau::Eindeckung::Glas && matches!(v.tragart, vorbau::Tragart::Abgehaengt { .. })
+        });
+        if glasdach && matches!(p.position, Position::Dachflaeche | Position::Zugstangen) {
+            neu = neu.aus(GLASVORDACH);
         }
         out.push(neu);
     }

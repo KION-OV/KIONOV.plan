@@ -230,6 +230,10 @@ const TERMS: &[[&str; 4]] = &[
         "Sol fini",
     ],
     ["OK First", "Colmo", "Ridge", "Faîtage"],
+    // PLN-05: Koten der Dächer in Schnitt und Ansicht.
+    ["Traufe", "Gronda", "Eaves", "Égout"],
+    ["Dachrand", "Bordo tetto", "Roof edge", "Rive"],
+    ["Hochpunkt", "Punto alto", "High point", "Point haut"],
     ["OK Rohdecke", "Estradosso", "Slab top", "Haut dalle"],
     ["OK Wand", "Testa muro", "Wall top", "Haut mur"],
     ["Parkett", "Parquet", "Parquet", "Parquet"],

@@ -1,6 +1,7 @@
 //! Maßstäbliche Draufsicht. Das Raster und die Bedienhilfen liegen außerhalb
 //! dieses Moduls. Auch in der Agentenvorschau bleibt das Dokument unverändert.
 use crate::kern::{Doc, Item, Kind, Pt};
+use crate::text::bildschirm;
 use eframe::egui::{
     epaint::{Mesh, TextShape},
     pos2, vec2, Color32 as Col, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
@@ -138,6 +139,9 @@ struct Model {
     specs: Option<(Specs, Specs, crate::typen::TypeBook)>,
     /// DET-05: Fenstertyp und Freiräume bestimmen Fuge und Rahmentiefe.
     einbau: Option<(crate::oeffnung::Oeffnungen, crate::anschlusskante::Freiraeume, crate::glaswand::Glaswaende)>,
+    /// BIM-46: Wandformen des gezeichneten Stands.
+    formen: crate::baukoerper::wandform::Profiles,
+    bogen: crate::baukoerper::wandform::schichtung::Planlage,
     layers: BTreeMap<u32, crate::schichten::Wand>,
     walls: HashMap<u32, usize>,
     nodes: HashMap<Corner, Vec<usize>>,
@@ -152,7 +156,8 @@ impl Model {
         let current = match (book, &self.specs) {
             (None, None) => true,
             (Some(b), Some((walls, windows, types))) => {
-                b.walls == *walls
+                b.volumes.forms == self.formen
+                    && b.walls == *walls
                     && b.windows == *windows
                     && b.types == *types
                     && self
@@ -187,7 +192,11 @@ impl Model {
                 ..Default::default()
             };
             layers = crate::schichten::modell(&parts, &input);
-            for w in layers.values_mut() {
+            for (id, w) in &mut layers {
+                // BIM-46: Bogen, Enddicke und schräge Laibung im Grundriss.
+                if let Some(teile) = crate::baukoerper::wandform::schichtung::plan(b, &parts, *id, &w.teile) {
+                    w.teile = teile;
+                }
                 w.teile.retain(|t| t.im_plan);
                 w.teile.shrink_to_fit();
             }
@@ -222,10 +231,13 @@ impl Model {
                 _ => forks.push(q),
             }
         }
+        let bogen = book.map(|b| crate::baukoerper::wandform::schichtung::Planlage::neu(b, &parts)).unwrap_or_default();
         Self {
             parts,
             specs,
+            bogen,
             einbau,
+            formen: book.map(|b| b.volumes.forms.clone()).unwrap_or_default(),
             layers,
             walls,
             nodes,
@@ -559,8 +571,11 @@ fn dimension(p: &Painter, a: Pos2, b: Pos2, len: f64, style: Style, labels: &mut
         u.x.abs() * size.x + v.x.abs() * size.y,
         u.y.abs() * size.x + v.y.abs() * size.y,
     ) + vec2(4., 2.);
-    // Kurze Maßketten bekommen bei Bedarf versetzte Zahlen statt Überdruck.
-    for j in [1.0_f32, 2., -1., 3., -2.] {
+    // Ohne gemeinsame Anordnung, etwa in einer Vorschau, bekommen kurze
+    // Maßketten versetzte Zahlen statt Überdruck.
+    let geordnet = bildschirm::aktiv();
+    let versuche: &[f32] = if geordnet { &[] } else { &[1., 2., -1., 3., -2.] };
+    for &j in versuche {
         let q = mid
             - v * ((size.y * 0.5 + 4.) * j.signum() + j.signum() * (j.abs() - 1.) * (size.y + 2.));
         let rect = Rect::from_center_size(q, footprint);
@@ -573,7 +588,7 @@ fn dimension(p: &Painter, a: Pos2, b: Pos2, len: f64, style: Style, labels: &mut
         }
     }
     let bounds = Rect::from_center_size(center, footprint);
-    if !clip.intersects(bounds) {
+    if !geordnet && !clip.intersects(bounds) {
         return;
     }
     labels.push(bounds);
@@ -802,7 +817,8 @@ pub(crate) fn draw_inner(
         let a = view.pos(item.a);
         let b = view.pos(item.b);
         let half = model.host(item).map_or(item.thick, |w| w.thick) as f32 * scale * 0.5;
-        let margin = match item.kind {
+        // BIM-46: Ein Bogen reicht über die Zeichenachse hinaus.
+        let margin = model.bogen.stich as f32 * scale + match item.kind {
             Kind::Door | Kind::Circle => a.distance(b) + half,
             Kind::Light | Kind::Air => (scale * 0.16).max(10.),
             Kind::Dim => 90.,
@@ -855,6 +871,8 @@ pub(crate) fn draw_inner(
                 continue;
             }
             for &i in batch {
+                let am_bogen = model.bogen.oeffnung(i); // BIM-46
+                let i = am_bogen.as_ref().unwrap_or(i);
                 // In der Gesamtansicht wären Leuchte und Auslass sonst größer
                 // als der Raum. Nur unmarkierte Elemente vereinfachen.
                 if s == Style::Plain && scale < 9.0 && doc.items.len() > 1000 {
@@ -910,7 +928,14 @@ pub(crate) fn draw_inner(
                 }
                 if i.kind != Kind::Wall && !i.kind.is_opening() {
                     let vorher = labels.len();
-                    element(p, view, i, 0., s, &mut labels);
+                    if i.kind == Kind::Dim {
+                        // PLN-07: Die Zahl ordnet die gemeinsame Anordnung.
+                        let mitte = view.pos(i.a) + (view.pos(i.b) - view.pos(i.a)) * 0.5;
+                        let name = || format!("mass:{}", i.id);
+                        bildschirm::gruppe(p, name, Some(mitte), || element(p, view, i, 0., s, &mut labels));
+                    } else {
+                        element(p, view, i, 0., s, &mut labels);
+                    }
                     if i.kind == Kind::Dim && labels.len() > vorher {
                         zahlen.push((i.id, labels[vorher]));
                     }

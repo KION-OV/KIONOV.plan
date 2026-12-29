@@ -42,7 +42,13 @@ fn ausnahme(auflage: &str, lage: &str, wert: Option<f64>, beleg: &str) -> Vorgan
         unten: false,
         wert,
         angaben: regelwerk::Ausnahme { gegenstand: "Erfundener Testfall".into(), begruendung: "Erfundene Begründung".into(), beleg: beleg.into() },
+        flurstuecke: vec![],
+        entscheidung: entschieden(beleg),
     })
+}
+/// EUR-08: Zu einem Beleg gehört auch, wer wann entschieden hat.
+pub(super) fn entschieden(beleg: &str) -> Option<Entscheidung> {
+    (!beleg.is_empty()).then(|| Entscheidung { ergebnis: Ergebnis::Erteilt, durch: "Erfundene Behörde".into(), datum: "2026-11-20".into(), bescheid: None })
 }
 fn urteile(p: &Pruefung, rang: u8) -> Vec<&str> {
     p.befunde.iter().filter(|b| b.urteil.rang() == rang).map(|b| b.auflage.as_str()).collect()
@@ -171,17 +177,22 @@ fn unbelegte_ausnahme_wirkt_nicht_und_sperrt() {
 fn mit_freigegebenem_profil() -> Box<Plan> {
     let mut p = plan();
     let mut r = beispiel::regelwerk();
-    let mut profil = r.profile[0].clone();
-    profil.beispiel = false;
-    let inhalt = profil.inhalt();
-    if let Some(v) = profil.pruefung.as_mut() {
-        v.inhalt = inhalt;
+    // EUR-08: Zur Freigabe gehört auch eine Grundlage der Grenzen.
+    r.profile.push(beispiel::kataster_grundlage());
+    r.auswahl.insert("muster-kataster".into(), "2026".into());
+    for profil in &mut r.profile {
+        profil.beispiel = false;
+        let inhalt = profil.inhalt();
+        if let Some(v) = profil.pruefung.as_mut() {
+            v.inhalt = inhalt;
+        }
     }
-    r.profile = vec![profil];
     let mut g = beispiel::grundstueck().unwrap();
     for a in beispiel::auflagen(&r).unwrap().into_iter().filter(|a| a.name != UEBERFAHRT) {
         g.anwenden(Schritt::Auflagen(Vorgang::Auflage(a))).unwrap();
     }
+    let grenzen = grundlagen::grenzen_binden(&r, "muster-kataster").unwrap();
+    g.anwenden(Schritt::Auflagen(Vorgang::Grenzen(Some(grenzen)))).unwrap();
     p.book.regelwerk = r;
     p.book.site.grundstueck = Some(Box::new(g));
     let einfrieren = Regel::Einfrieren { bezeichnung: "Testfall".into(), datum: "2026-12-02".into(), durch: Akteur::Person { name: "Erika Muster".into() } };

@@ -115,6 +115,7 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
             if let Some(v) = b.windows.get(&old.id) {
                 next.windows.insert(new.id, v.clone());
             }
+            next.glaswaende.kopieren(old.id, new.id); // BIM-47
             next.oeffnungen.kopieren(old.id, new.id); // DET-05
             next.freiraeume.kopieren(old.id, new.id);
         }

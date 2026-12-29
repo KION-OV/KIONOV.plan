@@ -461,6 +461,72 @@ pub(crate) fn fremde_waende(doc: &Doc, book: &Book) -> BTreeSet<u32> {
     out
 }
 
+/// BIM-47: Fachaufträge, die nur im Bezugshaus etwas eintragen.
+const AUSSENBEREICH: [&str; 11] = [
+    "gelaende",
+    "gelaendeanschluesse",
+    "aussenwege",
+    "baugrund",
+    "baugrube",
+    "freianlagen",
+    "baeume",
+    "oberflaechenwasser",
+    "flurstuecke",
+    "auflagen",
+    "aussenleitungen",
+];
+/// Gelände mit Grundstück, Leitungen im Außenbereich und Vermessung.
+fn aussenbereich(book: &Book) -> [(&'static str, bool); 3] {
+    [
+        ("Gelände und Grundstück", !book.site.is_empty()),
+        ("Leitungen im Außenbereich", !book.aussenleitungen.is_empty()),
+        ("Angaben zur Vermessung", book.coordinates.is_some()),
+    ]
+}
+/// Name des Bezugshauses, wenn gerade ein anderes Haus in der Zeichnung liegt.
+fn anderes_als_bezug(book: &Book) -> Option<&str> {
+    let (a, b) = (book.hausgruppe.aktiv()?, book.hausgruppe.bezug()?);
+    (a.kennung != b.kennung).then_some(b.name.as_str())
+}
+fn gehoert_zum_bezug(was: &str, bezug: &str) -> String {
+    format!("{was} gehören zu {bezug} und gelten für alle Häuser. Zuerst zu {bezug} wechseln.")
+}
+/// Lässt sich der Außenbereich in diesem Haus bearbeiten? Angaben aus älteren
+/// Projekten, die schon bei einem anderen Haus stehen, bleiben erreichbar.
+pub(crate) fn aussenbereich_frei(book: &Book) -> R<()> {
+    match anderes_als_bezug(book) {
+        Some(bezug) if !aussenbereich(book).iter().any(|x| x.1) => {
+            Err(gehoert_zum_bezug("Gelände, Grundstück, Vermessung und Leitungen im Außenbereich", bezug))
+        }
+        _ => Ok(()),
+    }
+}
+pub(crate) fn fachauftrag_frei(book: &Book, name: &str) -> R<()> {
+    if AUSSENBEREICH.contains(&name) { aussenbereich_frei(book) } else { Ok(()) }
+}
+/// Läuft bei jeder Übernahme: Neue Angaben zum Außenbereich entstehen nur im
+/// Bezugshaus. An einem anderen Haus wären sie nach dem Wechsel nicht zu sehen.
+pub(crate) fn aussenbereich_pruefen(vorher: &Book, neu: &Book) -> R<()> {
+    let Some(bezug) = anderes_als_bezug(neu).filter(|_| aktives(vorher) == aktives(neu)) else { return Ok(()) };
+    let paare = aussenbereich(vorher).into_iter().zip(aussenbereich(neu));
+    match paare.into_iter().find(|(v, n)| !v.1 && n.1) {
+        Some((_, (was, _))) => Err(gehoert_zum_bezug(was, bezug)),
+        None => Ok(()),
+    }
+}
+/// Umrisse aller Häuser im Achsenkreuz des bearbeiteten Hauses. `lesen`
+/// liefert die Umrisse eines Hauses in dessen eigenem Achsenkreuz.
+pub(crate) fn umrisse(book: &Book, lesen: impl Fn(&Book) -> Vec<Vec<Pt>>) -> Vec<Vec<Pt>> {
+    let mut out = lesen(book);
+    let Some(ich) = book.hausgruppe.aktiv() else { return out };
+    for h in &book.hausgruppe.haeuser {
+        let Some(r) = &h.inhalt else { continue };
+        let ringe = lesen(r.book()).into_iter();
+        out.extend(ringe.map(|r| r.into_iter().map(|p| ich.lokal(h.projekt(p))).collect()));
+    }
+    out
+}
+
 /// Der Stand `book` mit demselben Haus in der Zeichnung wie `ziel`. `None`,
 /// wenn dort schon dasselbe liegt oder es dieses Haus nicht gibt.
 pub(crate) fn angeglichen(doc: &Doc, book: &Book, ziel: &Book) -> Option<(Doc, Book)> {

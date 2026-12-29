@@ -21,6 +21,7 @@ mod abschottung;
 mod abschottungsdialog;
 pub(crate) mod ansicht;
 mod auftrag;
+mod dach; // BIM-47
 mod dialog;
 mod eigenschaften;
 mod eigenschaftsdialog;

@@ -51,6 +51,8 @@ pub(crate) struct Workspace {
     path: Option<PathBuf>,
     pub(crate) inspector: Option<bool>,
     pub(crate) plan_rect: Option<(Rect, Vec2)>,
+    /// Höhe der Zeichenfläche beim letzten Einpassen.
+    pub(crate) fit_hoehe: f32,
     pub(crate) wechsel: Option<crate::bereich::Wechsel>,
 }
 pub(crate) fn texture(c: &Context, name: &str, data: &'static [u8]) -> TextureHandle {
@@ -99,6 +101,7 @@ impl Workspace {
             path: None,
             inspector: None,
             plan_rect: None,
+            fit_hoehe: 0.,
             wechsel: None,
         }
     }
@@ -371,7 +374,7 @@ impl Plan {
             "umbau"
         } else if self.costs.open || self.richtpreise.open {
             "mengen"
-        } else if self.references.open || self.bcf.open {
+        } else if self.references.open || self.bcf.open || self.staende.open || self.kollision.open {
             "koordination"
         } else if self.analysis.open {
             "analyse"
@@ -387,7 +390,7 @@ impl Plan {
             "ausbau"
         } else if self.dachsicherheit.open {
             "ausbau" // BIM-26
-        } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.keller.open || self.schornstein.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open || self.balkone.open {
+        } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.keller.open || self.schornstein.open || self.wandformen.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open || self.balkone.open {
             "entwurf" // BIM-23, BIM-24, BIM-38, BIM-25, BIM-16, BIM-37, BIM-13, BIM-35, BIM-40, BIM-42, BIM-32
         } else if self.out.open {
             "ausgabe"

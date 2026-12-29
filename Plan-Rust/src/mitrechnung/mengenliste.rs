@@ -8,13 +8,18 @@
 mod abdruck;
 mod anbau;
 mod ausbau;
+mod aussen; // KOS-03
 mod dach;
+mod keller; // KOS-03
 mod platten;
 mod technik;
 #[cfg(test)]
 mod tests;
 mod tragwerk;
 mod waende;
+
+pub(crate) use anbau::GLASVORDACH;
+pub(crate) use waende::klassenzahl;
 
 use super::{Abbruch, Modellstand};
 use crate::{
@@ -204,6 +209,8 @@ struct Quelle {
     umfang: Umfang,
     /// Die Bauteile stehen im festgehaltenen Bestand und haben eine Stufe.
     im_bestand: bool,
+    /// Die Quelle kennt Bestand, Planung und Rückbau selbst.
+    eigen: bool,
     posten: fn(&Umgebung) -> Vec<Posten>,
 }
 struct Umgebung<'a> {
@@ -222,7 +229,11 @@ impl<'a> Umgebung<'a> {
 }
 
 const fn quelle(umfang: Umfang, im_bestand: bool, posten: fn(&Umgebung) -> Vec<Posten>) -> Quelle {
-    Quelle { umfang, im_bestand, posten }
+    Quelle { umfang, im_bestand, eigen: false, posten }
+}
+/// KOS-03 · Außenbereich mit eigenem Zustand je Bauteil.
+const fn eigen(umfang: Umfang, posten: fn(&Umgebung) -> Vec<Posten>) -> Quelle {
+    Quelle { umfang, im_bestand: false, eigen: true, posten }
 }
 /// Alle Bauteile, die in die Kosten eingehen.
 static QUELLEN: &[Quelle] = &[
@@ -249,10 +260,14 @@ static QUELLEN: &[Quelle] = &[
     quelle(Umfang::Projekt, false, ausbau::moebel),
     quelle(Umfang::Alles, false, technik::netz),
     quelle(Umfang::Projekt, false, technik::solar),
-    quelle(Umfang::Projekt, false, technik::erdbau),
+    eigen(Umfang::Projekt, technik::erdbau),
     quelle(Umfang::Alles, false, anbau::balkone),
     quelle(Umfang::Alles, false, anbau::vorbauten),
     quelle(Umfang::Projekt, false, anbau::hallen),
+    quelle(Umfang::Alles, false, keller::bauteile),
+    quelle(Umfang::Alles, false, keller::schornsteine),
+    eigen(Umfang::Projekt, aussen::freianlagen),
+    eigen(Umfang::Alles, aussen::leitungen),
 ];
 
 /// Ergebnisse des letzten Laufs. Unveränderte Teile gelten weiter.
@@ -303,12 +318,15 @@ impl Speicher {
         let mut out = Vec::with_capacity(teile.values().map(|t| t.len()).sum());
         for (&(nr, _), t) in &teile {
             out.extend(t.iter().cloned().map(|mut p| {
-                p.zustand = einordnen(&p, QUELLEN[nr].im_bestand, stufen.as_ref());
+                if !QUELLEN[nr].eigen {
+                    p.zustand = einordnen(&p, QUELLEN[nr].im_bestand, stufen.as_ref());
+                }
                 p
             }));
         }
         if let Some(s) = &stufen {
             out.extend(waende::umbau(book, s));
+            out.extend(anbau::balkonrueckbau(s)); // BIM-47
         }
         (self.teile, self.stand, self.neu, self.gleich) = (teile, Some(stand), neu, gleich);
         Some(out)
@@ -316,6 +334,11 @@ impl Speicher {
 }
 fn einordnen(p: &Posten, im_bestand: bool, stufen: Option<&Stufen>) -> Zustand {
     let Some(s) = stufen else { return Zustand::Neubau };
+    // BIM-47: Balkone stehen mit ihrer eigenen Kennung im Bestand.
+    let balkon = p.kennung.strip_prefix("balkon/").and_then(|k| k.parse::<u32>().ok());
+    if let Some(neu) = balkon.and_then(|id| s.balkone.get(&id)) {
+        return if *neu { Zustand::Neubau } else { Zustand::Bestand };
+    }
     match p.objekt.filter(|_| im_bestand) {
         Some(id) if s.neu.contains(&(p.geschoss, id)) => Zustand::Neubau,
         Some(_) => Zustand::Bestand,

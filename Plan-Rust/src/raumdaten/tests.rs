@@ -106,6 +106,25 @@ fn gleiches_geschoss_mit_geaenderter_treppenoeffnung_erneuert_nettoflaeche() {
             < 1e-6
     );
 }
+/// BIM-47: Ein neuer Schornstein erneuert die gemerkte Fläche des Raums.
+#[test]
+fn schornstein_erneuert_die_nettoflaeche() {
+    let doc = beispiel::haus();
+    let mut h = House::new(&doc).unwrap();
+    h.add(&doc, true).unwrap();
+    let b = Book { house: Some(h), ..Book::default() };
+    let rooms = places(&doc, &b);
+    let n = (0..rooms.len()).max_by(|a, b| rooms[*a].room.flaeche.total_cmp(&rooms[*b].room.flaeche)).unwrap();
+    let base = name_room(&doc, &b, n, "W1", "Wohnen");
+    let mut neu = base.clone();
+    let angabe = crate::fensterprobe::schornsteinbild::zug()["angabe"].clone();
+    let mut zug: crate::schornstein::Zug = serde_json::from_value(angabe).unwrap();
+    zug.ort = rooms[n].room.mitte;
+    neu.schornsteine.zuege.insert(1, zug);
+    reconcile(&doc, &base, &doc, &mut neu);
+    let [alt, neu] = [&base, &neu].map(|b| b.rooms.records[0].last_area);
+    assert!((alt - neu - 0.1936).abs() < 1e-6, "{alt} {neu}");
+}
 fn name_room(d: &Doc, b: &Book, n: usize, number: &str, name: &str) -> Book {
     let mut ui = RoomUI::default();
     ui.show(d, b, Some(Choice::Current(n)));

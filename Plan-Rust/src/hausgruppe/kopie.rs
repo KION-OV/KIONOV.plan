@@ -7,7 +7,6 @@
 //! Bau, bis es entschieden ist.
 use super::*;
 use crate::baukoerper::gruendung::Step;
-use crate::fassade::Ausrichtung;
 use crate::kern::Kind;
 use crate::treppe::form::Seiten;
 
@@ -109,6 +108,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             tragangaben => "Tragangaben",
             tragwerksstand => "Tragwerksstand",
             aussenleitungen => "Leitungen im Außenbereich",
+            kollisionen => "Kollisionsprüfung",
             history => "Detailverlauf",;
         projekt meta releases agent office regelwerk richtpreise hausgruppe;
     }
@@ -340,13 +340,6 @@ impl Spiegel {
         b.teilebenen.teile.values_mut().for_each(|t| self.ring(&mut t.kontur));
         b.teilebenen.bereiche.values_mut().for_each(|t| self.ring(&mut t.kontur));
         b.oeffnungen.0.values_mut().for_each(|o| o.spiegeln());
-        // Die Wand läuft in der Gegenrichtung, ihr Raster beginnt am anderen Ende.
-        for g in b.glaswaende.0.values_mut() {
-            g.ausrichtung = match g.ausrichtung {
-                Ausrichtung::Anfang => Ausrichtung::Ende,
-                Ausrichtung::Ende => Ausrichtung::Anfang,
-                beide => beide,
-            };
-        }
+        b.glaswaende.0.values_mut().for_each(|g| *g = g.gespiegelt());
     }
 }

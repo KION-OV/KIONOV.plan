@@ -6,6 +6,8 @@ use tragwerk::{
     Plan,
 };
 
+mod staebe;
+
 /// Ab dieser Länge ohne Auflager in m erscheint eine Warnung.
 const OHNE_AUFLAGER: f64 = 0.5;
 /// Ab dieser Auslastung gilt eine Decke als knapp.
@@ -51,6 +53,9 @@ impl Texte<'_> {
             format!("Decke über {}", self.m.book.level_name(d.geschoss))
         }
     }
+    fn unter_sparren(&self, d: &Decke) -> bool {
+        self.e.vorgaben.daecher.iter().any(|l| l.ebene >= d.geschoss)
+    }
     /// Decken haben keine Objektnummer. Der Sprung führt zu einer Wand am
     /// Rand des Feldes, sonst zu einer Wand im Geschoss darunter.
     fn ort(&self, d: &Decke, f: Option<&Feld>) -> Option<(usize, u32)> {
@@ -60,7 +65,18 @@ impl Texte<'_> {
     }
     fn decke(&self, d: &Decke, gerechnet: bool, out: &mut Vec<Meldung>) {
         let name = self.name(d);
-        if !d.lose.is_empty() {
+        // Eine Kehlbalkendecke hängt an den Sparren und steht auf keiner Wand.
+        if d.dach && !d.lose.is_empty() && self.unter_sparren(d) {
+            out.push(Meldung {
+                stufe: Stufe::Info,
+                text: format!("Die {name} liegt unter dem Dach nicht auf tragenden Wänden."),
+                rat: Some(
+                    "Hängt sie als Kehlbalkendecke an den Sparren, ist sie hier nicht gerechnet. Liegt sie auf Wänden, dort unter Tragangaben eintragen, dass sie tragen."
+                        .into(),
+                ),
+                ort: self.ort(d, None),
+            });
+        } else if !d.lose.is_empty() {
             out.push(Meldung {
                 stufe: Stufe::Problem,
                 text: if d.felder.is_empty() {
@@ -76,6 +92,9 @@ impl Texte<'_> {
             });
         }
         if d.holz {
+            if gerechnet {
+                self.balken(d, out);
+            }
             return;
         }
         match &d.bemessung {
@@ -180,7 +199,7 @@ impl Texte<'_> {
             out.push(Meldung {
                 stufe: Stufe::Warnung,
                 text: format!(
-                    "Ein Träger im {} liegt an einem Ende nicht auf.",
+                    "Ein Träger im {} liegt nicht an zwei Stellen auf.",
                     self.m.book.level_name(*geschoss)
                 ),
                 rat: Some("Den Träger bis auf eine tragende Wand oder eine Stütze führen.".into()),
@@ -194,18 +213,10 @@ impl Texte<'_> {
             if let Some(grund) = &d.offen {
                 o.push(format!("{}: nicht gerechnet. {grund}", self.name(d)));
             }
-            if d.holz {
-                o.push(format!(
-                    "{}: Holzbalken werden nicht bemessen. Ihre Last geht in Balkenrichtung an die Wände.",
-                    self.name(d)
-                ));
-            }
-            if d.bemessung.as_ref().is_some_and(|b| b.durchstanzen) {
-                o.push(format!("{}: Durchstanzen an Stützen und freien Wandenden ist nicht geprüft.", self.name(d)));
-            }
         }
+        self.staebe_offen(r, &mut o);
         if r.decken.iter().any(|d| d.dach) && !r.schnee {
-            o.push("Schneelast fehlt im Projekt. Die Dachdecke ist ohne Schnee gerechnet.".into());
+            o.push("Schneelast fehlt im Projekt. Die Dachdecke und alles darunter ist ohne Schnee gerechnet.".into());
         }
         o.push("Wind, Erdbeben und Aussteifung sind nicht gerechnet.".into());
         if !r.raeume_ersatz.is_empty() {
@@ -223,23 +234,23 @@ impl Texte<'_> {
                 namen.join(", ")
             ));
         }
-        let anzahl = plan.teile.iter().filter(|t| t.frei()).count();
+        let gerechnet = |kennung: &str| r.daecher.iter().any(|d| d.token == kennung);
+        let anzahl = plan.teile.iter().filter(|t| t.frei() && !gerechnet(t.kennung())).count();
         if anzahl > 0 {
             o.push(format!(
                 "Freie Platten, Dachflächen und Kellerwände sind nicht gerechnet, ihre Last fehlt. Anzahl: {anzahl}."
             ));
         }
-        o.push("Wände nur als Last je Meter, weil die Festigkeit des Mauerwerks fehlt. Stützen, Träger und Gründung sind nicht bemessen.".into());
+        o.push("Wände nur als Last je Meter, weil die Festigkeit des Mauerwerks fehlt. Die Gründung ist nicht bemessen.".into());
         o
     }
 }
 
 fn werte(t: &Texte, r: &Ergebnis, gerechnet: bool) -> Vec<Kennwert> {
     let mut w = vec![];
-    let auslastung = |d: &Decke| d.bemessung.as_ref().map(|b| prozent(b.auslastung));
     if gerechnet {
-        if let Some(a) = r.decken.iter().filter_map(auslastung).max_by(f64::total_cmp) {
-            w.push(wert("Auslastung", a, "%"));
+        if let Some(a) = staebe::groesste(r) {
+            w.push(wert("Auslastung", prozent(a), "%"));
         }
     }
     let spannweite = r
@@ -260,6 +271,12 @@ fn werte(t: &Texte, r: &Ergebnis, gerechnet: bool) -> Vec<Kennwert> {
                 w.push(wert(format!("{name}: ausreichende Dicke"), h * 100., "cm"));
             }
         }
+        if let Some(s) = &d.durchstanzen.groesste {
+            w.push(wert(format!("{name}: Auslastung beim Durchstanzen"), prozent(s.auslastung()), "%"));
+        }
+        if let Some(l) = &d.holzlage {
+            staebe::holzwerte(&name, "Balken", l, &mut w);
+        }
         if d.flaeche > 0. {
             w.push(wert(format!("{name}: ständige Last"), d.g, "kN/m²"));
             if !d.dach || r.schnee {
@@ -268,6 +285,10 @@ fn werte(t: &Texte, r: &Ergebnis, gerechnet: bool) -> Vec<Kennwert> {
             }
         }
     }
+    for l in &r.daecher {
+        staebe::holzwerte(&l.name, "Sparren", l, &mut w);
+    }
+    staebe::stabwerte(t, r, &mut w);
     if gerechnet {
         let tragend = r.waende.iter().filter(|w| w.tragend);
         if let Some(n) = tragend.map(|w| w.bemessungslast()).max_by(f64::total_cmp) {
@@ -282,17 +303,22 @@ pub(super) fn stand(m: &Modellstand, plan: &Plan, e: &Eingaben, r: &Ergebnis, ge
     let mut meldungen = vec![];
     for d in &r.decken {
         t.decke(d, gerechnet, &mut meldungen);
+        t.durchstanzen(d, &mut meldungen);
     }
+    for l in &r.daecher {
+        t.dach(l, &mut meldungen);
+    }
+    t.staebe(r, &mut meldungen);
     t.waende(r, &mut meldungen);
     meldungen.sort_by_key(|x| std::cmp::Reverse(x.stufe));
     let mut offen = t.offen(plan, r);
     let hat_wert = if gerechnet {
-        r.decken.iter().any(|d| d.bemessung.is_some())
+        staebe::groesste(r).is_some()
     } else {
-        r.decken.iter().any(|d| !d.felder.is_empty())
+        r.decken.iter().any(|d| !d.felder.is_empty()) || r.daecher.iter().any(|d| d.spannweite > 0.)
     };
     if !hat_wert {
-        offen.insert(0, "Noch keine Decke, die sich überschlagen lässt.".into());
+        offen.insert(0, "Noch keine Decke und kein Dach, das sich überschlagen lässt.".into());
     }
     Stand {
         guete: if hat_wert { Guete::Ueberschlag } else { Guete::Offen },

@@ -391,7 +391,8 @@ impl Plan {
         let mut book = self.book.clone();
         let init = book.house.is_none();
         if init {
-            let mut h = House::new(&self.doc)?;
+            // BIM-47: Ein Wintergarten hat eigene Platte und eigenes Dach.
+            let mut h = House::new(&crate::vorbau::ohne_vorbau(&self.doc, &book))?;
             if let Some(first) = book.walls.values().next() {
                 if book
                     .walls
@@ -726,7 +727,7 @@ impl Plan {
             }
         });
         if rebuild {
-            match platte::umriss(&self.doc) {
+            match platte::umriss(&crate::vorbau::ohne_vorbau(&self.doc, &self.book)) {
                 Ok(pts) => {
                     e.ring = pts;
                     modify = true

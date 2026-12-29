@@ -64,6 +64,38 @@ fn balkon_mit_anschluss() {
     eindeutig(&l);
 }
 
+/// BIM-47: Sollwerte in `Test/BIM-47/Handrechnung.md`, Abschnitt 8.
+#[test]
+fn balkone_haben_eine_umbaustufe() {
+    let mut p = Box::new(Plan::new(&Context::default()));
+    balkonbild::laden(&mut p);
+    let mut sued = balkonbild::sued();
+    for v in [&sued, &balkonbild::knapp()] {
+        balkonbild::auftrag(v).ausfuehren(&mut p).unwrap();
+    }
+    p.umbau_bestand("Aufnahme").unwrap();
+    let stufen = |l: &[Posten], k: &str| -> Vec<Zustand> {
+        l.iter().filter(|p| p.kennung == k).map(|p| p.zustand).collect()
+    };
+    let l = mengen(&p.doc, &p.book);
+    for k in ["balkon/1", "balkon/2"] {
+        assert!(stufen(&l, k).len() > 0 && stufen(&l, k).iter().all(|z| *z == Zustand::Bestand));
+    }
+    ohne(&l, "rueckbau/balkon");
+
+    sued["bauteil"] = serde_json::json!("BK-01");
+    sued["angabe"]["dicke"] = serde_json::json!(0.25);
+    balkonbild::auftrag(&sued).ausfuehren(&mut p).unwrap();
+    let weg = serde_json::json!({"auftrag": "entfernen", "bauteil": "BK-02"});
+    balkonbild::auftrag(&weg).ausfuehren(&mut p).unwrap();
+    let l = mengen(&p.doc, &p.book);
+    assert!(stufen(&l, "balkon/1").iter().all(|z| *z == Zustand::Neubau));
+    assert!(stufen(&l, "balkon/2").is_empty());
+    ist(&l, "rueckbau/balkon", Einheit::Kubikmeter, 2.7504);
+    ist(&l, "rueckbau/balkon", Einheit::Quadratmeter, 14.4);
+    eindeutig(&l);
+}
+
 #[test]
 fn halle_und_tiefgarage() {
     let mut p = Box::new(Plan::new(&Context::default()));

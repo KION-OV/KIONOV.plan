@@ -27,6 +27,7 @@ use eframe::egui::Context;
 
 mod ablauf;
 mod abschottung;
+mod dach;
 mod eigenschaften;
 mod fluchtwege;
 
@@ -405,4 +406,18 @@ fn schacht_mit_abschnittswechsel_und_oeffnung_nur_im_belag() {
     nah(g.luecken[0].flaeche, 1.6 * 1.6, "Schachtöffnung");
     nah(g.luecken[0].ort.x, 5., "Ort x");
     assert!(g.hinweise.iter().any(|h| h.contains("Matte")));
+}
+
+/// Oben gehören zwei Räume zu BA 1. Der volle Name steht nur im größeren.
+#[test]
+fn voller_name_steht_einmal_je_geschoss() {
+    let p = abnahme();
+    let a = stand(&p);
+    let oben = super::ansicht::namen(&p.book, &a.grenzen, 1);
+    let titel: Vec<_> = oben.iter().map(|n| n.2.as_str()).collect();
+    assert_eq!(titel.iter().filter(|t| **t == "BA 1").count(), 1, "{titel:?}");
+    assert_eq!(titel.iter().filter(|t| t.contains("West und oben")).count(), 1, "{titel:?}");
+    // Unten hat jeder Abschnitt einen Raum und damit seinen vollen Namen.
+    let unten = super::ansicht::namen(&p.book, &a.grenzen, 0);
+    assert!(unten.iter().all(|n| n.2 != format!("BA {}", n.1)), "{unten:?}");
 }

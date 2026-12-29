@@ -254,6 +254,8 @@ pub(crate) struct Stand {
     /// Warum der Vorbau nicht passt, mit Abhilfe. Leer, wenn er gültig ist.
     pub gruende: Vec<String>,
     pub offen: Vec<String>,
+    /// BIM-47: Was zu prüfen ist, ohne dass der Vorbau ungültig wird.
+    pub hinweise: Vec<String>,
 }
 impl Stand {
     pub fn gueltig(&self) -> bool {
@@ -276,6 +278,7 @@ impl Stand {
             werte: None,
             gruende: Vec::new(),
             offen: Vec::new(),
+            hinweise: Vec::new(),
         }
     }
 }
@@ -292,6 +295,45 @@ pub(crate) fn auswerten(doc: &Doc, book: &Book) -> Vec<Stand> {
         }
     }
     out
+}
+
+/// REG-04: Regenfläche eines Vorbaus für die Entwässerung des Grundstücks.
+#[derive(Clone, Debug)]
+pub(crate) struct Regenflaeche {
+    pub id: String,
+    pub name: String,
+    pub entwaesserung: Option<Entwaesserung>,
+    /// Lage des Fallrohrs, wenn eines eingetragen ist.
+    pub ort: Option<Pt>,
+    /// Grundfläche in m² oder der Grund, warum es keine gibt.
+    pub m2: R<f64>,
+}
+pub(crate) fn regenflaechen(doc: &Doc, book: &Book) -> Vec<Regenflaeche> {
+    let v = &book.vorbauten;
+    let zeile = |s: Stand| {
+        let (entwaesserung, lage) = match s.art {
+            Art::Vordach => v.vordach(&s.id).map(|x| {
+                let f = Flucht::neu(doc, book, x.wand, x.seite);
+                let s0 = x.mitte - x.breite * 0.5;
+                (x.entwaesserung, f.map(|f| (f, [s0, s0 + x.breite], x.ausladung)))
+            })?,
+            Art::Wintergarten => v.wintergarten(&s.id).map(|x| {
+                let m = x.masse(doc, book).ok();
+                (x.entwaesserung, m.map(|m| (m.flucht, [m.s0, m.s0 + m.breite], m.tiefe)))
+            })?,
+        };
+        let ende = entwaesserung.filter(|e| e.art == Traufart::Rinne).and_then(|e| e.fallrohr);
+        let ort = ende.zip(lage).map(|(ende, (f, [s0, s1], tiefe))| match ende {
+            Ende::Anfang => f.punkt(s0, tiefe),
+            Ende::Ende => f.punkt(s1, tiefe),
+        });
+        let m2 = match (s.gueltig(), s.werte) {
+            (true, Some(w)) => Ok(w.regen),
+            _ => Err(s.gruende.join(" ")),
+        };
+        Some(Regenflaeche { id: s.id, name: s.name, entwaesserung, ort, m2 })
+    };
+    auswerten(doc, book).into_iter().filter_map(zeile).collect()
 }
 
 /// Belegter Bereich an der Wand: entlang der Achse und in der Höhe.
@@ -546,6 +588,7 @@ fn wintergarten(doc: &Doc, book: &Book, w: &Wintergarten) -> Stand {
         s.gruende.push(e);
     }
     s.umriss = m.umriss();
+    s.hinweise = super::dachlage::hinweise(doc, book, w);
     s.pfeil = Some([f.punkt(m.mitte(), m.tiefe * 0.25), f.punkt(m.mitte(), m.tiefe * 0.8)]);
     let platte = book.volumes.bodies.iter().find(|b| b.id == w.platte);
     if platte.is_none() {

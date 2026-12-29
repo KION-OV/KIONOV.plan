@@ -674,14 +674,16 @@ fn free_fields(ui: &mut Ui, s: &mut Editor) {
 }
 impl Plan {
     pub fn open_site(&mut self) {
-        if !self.site.open {
+        if !self.site.open && self.aussenbereich_offen() {
             *self.site = Editor::start(&self.doc, &self.book);
         }
     }
     /// LAND-03 · Öffnet den Standort mit einer vorbereiteten Grundstücksansicht.
     pub(crate) fn grundstueck_zeigen(&mut self, a: crate::grundstueck::dialog::Ansicht) {
         self.open_site();
-        self.site.kataster = Some(Box::new(a));
+        if self.site.open {
+            self.site.kataster = Some(Box::new(a));
+        }
     }
     pub fn site_ui(&mut self, c: &Context) {
         let mut s = std::mem::take(&mut self.site);

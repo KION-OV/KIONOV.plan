@@ -308,6 +308,8 @@ struct Ebene<'a> {
     loecher: Formen,
     laeufe: Formen,
     stuetzen: Vec<Formen>,
+    /// BIM-47: Schornsteine, die im Geschoss stehen.
+    zuege: Vec<Formen>,
     book: &'a Book,
 }
 
@@ -365,6 +367,7 @@ impl<'a> Ebene<'a> {
                 .filter(|s| s.ebene == ix)
                 .map(|s| formen::aus(&s.kontur()))
                 .collect(),
+            zuege: crate::schornstein::oeffnung::im_geschoss(book, ix).iter().map(|k| formen::aus(k)).collect(),
             ruecksprung,
             raeume,
             book,
@@ -378,11 +381,11 @@ impl<'a> Ebene<'a> {
         let ab = formen::flaeche(&luft) * ohne(Posten::Luftraum) + formen::flaeche(&loch) * ohne(Posten::Treppenoeffnung);
         (formen::flaeche(f) - ab).max(0.)
     }
-    /// Raumfläche ohne Schächte, Rücksprünge und Stützen.
+    /// Raumfläche ohne Schächte, Rücksprünge, Stützen und Schornsteine.
     fn raumflaeche(&self, punkte: &[Pt]) -> Formen {
         let mut f = formen::ohne(&formen::aus(punkte), &self.schacht);
         f = formen::ohne(&f, &self.ruecksprung);
-        for s in &self.stuetzen {
+        for s in self.stuetzen.iter().chain(&self.zuege) {
             f = formen::ohne(&f, s);
         }
         f
@@ -403,6 +406,36 @@ impl<'a> Ebene<'a> {
         }
         out.push((daecher.raum(&rest, self.z, self.licht, self.decke.as_ref()), self.licht));
         out
+    }
+}
+
+/// PLN-08: Dachflächen des Projekts für die Frage, ob ein Raum überall
+/// dieselbe lichte Höhe hat.
+pub(crate) struct Raumhoehen<'a> {
+    daecher: Daecher,
+    book: &'a Book,
+}
+impl<'a> Raumhoehen<'a> {
+    pub fn neu(book: &'a Book) -> Self {
+        let z: Vec<f64> = book.house.as_ref().map_or(vec![0.], |h| (0..h.levels.len()).map(|i| h.z(i)).collect());
+        Self { daecher: Daecher::aus(book, &z), book }
+    }
+    /// Lichte Höhe zwischen `boden` und `oben`, beide über Projektnull.
+    /// `decke` ist die Unterkante der Rohdecke. Der Fehler nennt den Grund,
+    /// warum es keine einheitliche Höhe gibt.
+    pub fn licht(&self, ix: usize, f: &Formen, boden: f64, oben: f64, decke: f64) -> Result<f64, String> {
+        if let Some(e) = self.daecher.fehler.first() {
+            return Err(e.clone());
+        }
+        let platte = self.book.house.as_ref().map(|h| {
+            formen::aus(&h.levels.get(ix + 1).map_or(&h.roof, |l| &l.plate).outline)
+        });
+        let stuecke = self.daecher.raum(f, boden, decke - boden, platte.as_ref());
+        if super::dachraum::einheitlich(&stuecke, formen::flaeche(f), oben - boden) {
+            Ok(oben - boden)
+        } else {
+            Err("Der Raum reicht bis unter das Dach und hat keine einheitliche Höhe.".into())
+        }
     }
 }
 
@@ -432,7 +465,9 @@ fn wohnbetrag(e: &Ebene, daecher: &Daecher, punkte: &[Pt], art: Wohnart, p: &Pro
     }
     let treppe = formen::flaeche(&formen::schnitt(&f, &e.laeufe));
     f = formen::ohne(&f, &e.laeufe);
-    for s in &e.stuetzen {
+    // Schornsteine stehen in derselben Regel wie Pfeiler und Säulen (BIM-47).
+    let stuetzen = e.stuetzen.iter().map(|s| (s, "Fläche von Stützen"));
+    for (s, grund) in stuetzen.chain(e.zuege.iter().map(|s| (s, "Fläche von Schornsteinen"))) {
         let hier = formen::flaeche(&formen::schnitt(&f, s));
         if hier <= 0. {
             continue;
@@ -443,7 +478,7 @@ fn wohnbetrag(e: &Ebene, daecher: &Daecher, punkte: &[Pt], art: Wohnart, p: &Pro
             None => {
                 f = formen::ohne(&f, s);
                 b.offen += hier;
-                b.gruende.insert("Fläche von Stützen".into());
+                b.gruende.insert(grund.into());
             }
         }
     }

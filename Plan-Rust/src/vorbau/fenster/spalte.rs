@@ -127,6 +127,9 @@ pub(super) fn ergebnis(ui: &mut Ui, book: &Book, s: &Stand) {
     for t in kennwerte(book, s) {
         ui.label(txt(t));
     }
+    for h in &s.hinweise {
+        ui.label(txt(format!("Hinweis: {h}")).color(WARNUNG));
+    }
     for o in &s.offen {
         ui.label(txt(format!("Offen: {o}")).color(WARNUNG));
     }

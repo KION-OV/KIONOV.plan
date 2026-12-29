@@ -263,6 +263,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Pad, size: Vec2) {
             boxes(&p, &c.after, mode, &at, true)
         }
     }
+    let lauf = crate::text::bildschirm::beginnen(&p); // PLN-07
     let mut labels = Vec::<Rect>::new();
     let mut placed = std::collections::BTreeSet::<i64>::new();
     let mut notes = Vec::new();
@@ -379,7 +380,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Pad, size: Vec2) {
             Stroke::new(1.3_f32, TEAL),
         );
     }
-    bar(&p, r, k);
+    crate::text::bildschirm::fest(&p, || bar(&p, r, k));
     let tag = if mode == Stage::Earth && partial(c.result.totals) {
         "Grau · ohne Vergleich"
     } else if mode == Stage::Earth && d.form.lines {
@@ -387,11 +388,6 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Pad, size: Vec2) {
     } else {
         "X nach rechts   ·   Y nach unten"
     };
-    p.text(
-        r.right_bottom() - vec2(14., 12.),
-        Align2::RIGHT_BOTTOM,
-        tag,
-        sem(11.5),
-        SUB,
-    );
+    crate::text::bildschirm::fest(&p, || p.text(r.right_bottom() - vec2(14., 12.), Align2::RIGHT_BOTTOM, tag, sem(11.5), SUB));
+    lauf.ordnen(&p, None);
 }

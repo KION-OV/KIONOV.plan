@@ -201,14 +201,22 @@ fn ohne_aussentemperatur_erscheinen_keine_watt() {
     nah(e.summe(), "Wärmeverlust Gebäude je Grad");
     let (energie, luft) = (stand(&e), raumluft::rechne(&speicher, &m, &Abbruch::default()).unwrap().unwrap());
     assert_eq!((energie.werte[0].name.as_str(), energie.werte[0].einheit.as_str()), ("Wärmeverlust je Grad", "W/K"));
-    for s in [&energie, &luft] {
-        assert_eq!(s.guete, Guete::Ueberschlag);
-        assert!(s.werte.iter().all(|w| !matches!(w.einheit.as_str(), "W" | "kW")), "{:?}", s.werte);
-        assert!(!s.werte.iter().any(|w| w.name.contains("Heizlast")), "{:?}", s.werte);
-        assert!(enthaelt(&s.offen, "Außentemperatur fehlt"), "{:?}", s.offen);
-        // Der innere Bezugswert darf nirgends als Angabe erscheinen.
-        assert!(!enthaelt(&s.annahmen, "Rechenbezug"));
+    assert_eq!(energie.guete, Guete::Ueberschlag);
+    assert!(energie.werte.iter().all(|w| !matches!(w.einheit.as_str(), "W" | "kW")), "{:?}", energie.werte);
+    assert!(!energie.werte.iter().any(|w| w.name.contains("Heizlast")), "{:?}", energie.werte);
+    assert!(enthaelt(&energie.offen, "Außentemperatur fehlt"), "{:?}", energie.offen);
+    // Der innere Bezugswert darf nirgends als Angabe erscheinen.
+    assert!(!enthaelt(&energie.annahmen, "Rechenbezug") && !enthaelt(&luft.annahmen, "Rechenbezug"));
+    // BIM-47: Je Raum steht der Verlust bei der Energie, der größere zuerst.
+    let raeume: Vec<_> = energie.werte.iter().filter(|w| w.name.starts_with("Wärmeverlust im Raum „")).collect();
+    assert_eq!(raeume.len(), 2);
+    for (w, name) in raeume.iter().zip(["Heizlast Raum mit Fenster", "Heizlast Raum ohne Fenster"]) {
+        assert_eq!(w.einheit, "W/K");
+        nah(w.wert * 32., name);
     }
+    // Ohne erkennbare Nutzung gibt es keine Luftmenge und auch keinen Ersatz.
+    assert_eq!((luft.guete, luft.werte.len()), (Guete::Offen, 0));
+    assert!(enthaelt(&luft.offen, "Luftmengen fehlen") && !enthaelt(&luft.offen, "Außentemperatur"), "{:?}", luft.offen);
     assert!(energie.meldungen.iter().all(|t| !t.text.contains(" W,") && !t.text.contains(" W.")), "{:?}", energie.meldungen);
 }
 
@@ -266,8 +274,41 @@ fn bad_neben_wohnraum_rechnet_den_waermestrom_zwischen_den_raeumen() {
     assert_eq!((wert(&s, "Zuluft").wert, wert(&s, "Abluft").wert), (45., 45.));
     assert_eq!(s.werte[0].name, "Zuluft");
     assert!(enthaelt(&s.annahmen, "nicht an der Norm geprüft"));
-    let text = &s.meldungen.last().unwrap().text;
-    assert!(text.contains("Bad") && text.contains("am meisten Heizleistung"), "{text}");
+    // BIM-47: Heizlast und Hinweis dazu stehen bei der Energie.
+    assert!(s.werte.iter().all(|w| w.einheit == "m³/h") && s.meldungen.is_empty(), "{s:?}");
+    let s = stand(&e);
+    let raeume: Vec<_> = s.werte.iter().filter(|w| w.name.starts_with("Heizlast im Raum „")).collect();
+    assert!(raeume[0].name.contains("Bad") && raeume[1].name.contains("Wohnen"), "{raeume:?}");
+    assert!(raeume.iter().all(|w| w.einheit == "W"));
+    nah(raeume[0].wert, "Heizlast als Bad mit 24 °C");
+    nah(raeume[1].wert, "Nachbarraum neben dem Bad");
+    let hinweis = s.meldungen.iter().find(|m| m.text.contains("am meisten Heizleistung")).unwrap();
+    assert!(hinweis.text.contains("Bad"), "{}", hinweis.text);
+}
+
+/// BIM-47: Raumnamen eintragen, speichern, öffnen und zurücknehmen.
+#[test]
+fn raumluft_nennt_nur_luft_auch_nach_speichern_und_ruecknahme() {
+    let mut p = Box::new(crate::app::Plan::new(&eframe::egui::Context::default()));
+    p.load_project(zeichnung(1.5, 0.36), Book::default(), "Raumluft");
+    let luft = |d: &Doc, b: &Book| {
+        raumluft::rechne(&Speicher::neu(), &modell(d.clone(), b.clone()), &Abbruch::default()).unwrap().unwrap()
+    };
+    assert_eq!(luft(&p.doc, &p.book).guete, Guete::Offen);
+    let (d, mut b) = (p.doc.clone(), p.book.clone());
+    benennen(&d, &mut b, LINKS, "Wohnen");
+    benennen(&d, &mut b, RECHTS, "Bad");
+    p.try_commit_all(d, b, false).unwrap();
+    let s = luft(&p.doc, &p.book);
+    // Die Außentemperatur fehlt weiterhin. Für die Luftmengen spielt sie keine Rolle.
+    assert_eq!(s.guete, Guete::Ueberschlag);
+    assert_eq!((wert(&s, "Zuluft").wert, wert(&s, "Abluft").wert, s.werte.len()), (45., 45., 2));
+    assert!(s.offen.is_empty(), "{:?}", s.offen);
+    let (d, b) = crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert_eq!(luft(&d, &b), s);
+    p.history(false);
+    let s = luft(&p.doc, &p.book);
+    assert_eq!((s.guete, s.werte.len()), (Guete::Offen, 0));
 }
 
 #[test]

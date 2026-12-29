@@ -14,6 +14,8 @@ use crate::trinkwasser::nachweis;
 pub(in crate::regenwasser) enum Seite {
     #[default]
     Dach,
+    /// REG-04: Weg des Wassers auf dem Grundstück.
+    Netz,
     Anlage(Anlage),
 }
 
@@ -67,7 +69,7 @@ impl Plan {
         };
         let ergebnis = match &neu {
             Some(Err(g)) => Err(g.clone()),
-            _ => speicher::auswerten(book, anlage),
+            _ => speicher::auswerten_mit(&self.doc, book, anlage),
         };
         x.stand = Some(Stand {
             revision,
@@ -100,12 +102,13 @@ impl Plan {
     }
 }
 
-/// Umschalter zwischen Dachflächen und Anlagen.
+/// Umschalter zwischen Dachflächen, Grundstück und Anlagen.
 pub(super) fn seiten(ui: &mut Ui, e: &Editor) -> Option<Tat> {
     let mut tat = None;
     ui.horizontal_wrapped(|ui| {
         let anlagen = Anlage::ALLE.iter().map(|a| (Seite::Anlage(*a), a.name()));
-        for (s, name) in std::iter::once((Seite::Dach, "Dachflächen")).chain(anlagen) {
+        let feste = [(Seite::Dach, "Dachflächen"), (Seite::Netz, "Grundstück")];
+        for (s, name) in feste.into_iter().chain(anlagen) {
             if ui.selectable_label(e.seite == s, name).clicked() && e.seite != s {
                 tat = Some(Tat::Seite(s));
             }

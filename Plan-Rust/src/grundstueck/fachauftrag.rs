@@ -11,9 +11,13 @@ use super::*;
 use crate::agent::fachauftraege::{liste, rund, variante, zeile, Fachauftrag, Ruecknahme, Vorschau, LISTE_BYTES};
 use crate::app::Plan;
 use crate::detail::Book;
+use crate::regelwerk::grundlage::Bindung; // EUR-08
 use crate::wegsuche::grenzwert::{Angabe, Urteil};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+
+mod grundlagen; // EUR-08
+pub(crate) use grundlagen::GRUNDLAGEN;
 
 pub(crate) static FLURSTUECKE: Fachauftrag = Fachauftrag {
     name: "flurstuecke",
@@ -31,7 +35,7 @@ pub(crate) static AUFLAGEN: Fachauftrag = Fachauftrag {
     name: "auflagen",
     titel: "Baufenster und Auflagen",
     beschreibung: "Baulinien, Abstände, Höhen, Rechte und Ausnutzung aus belegten Vorgaben eintragen und Hauslagen dagegen prüfen.",
-    anleitung: "Fachauftrag Auflagen. Koordinaten in lokalen Metern, Y nach unten, Norden ist −Y.\nWerte, Fundstellen und Dokumente stehen im Auftrag. Du kennst keine Bauvorschriften und ergänzt keine Zahl. Zu „wert“ gehören immer „fundstelle“, „stand“ und „profil“, ein gewähltes Regelprofil aus „daten“. Fehlt etwas, trage die Auflage ohne Wert ein und nenne unter „unsicher“, was offen ist, oder frage nach.\nBedeutung von „wert“: Baulinie größte Abweichung in m, Grenzabstand Mindestabstand in m, Abstandsfläche Faktor zur Wandhöhe mit „mindest“ in m, Höhe in m, Wegerecht ganze Breite in m, Schutzstreifen Breite je Seite in m, Grundflächen- und Geschossflächenzahl als Zahl. Die Baugrenze hat keinen Wert, sondern einen geschlossenen Verlauf. Baulinie, Baugrenze, Wegerecht und Schutzstreifen brauchen „verlauf“ und „dokument“. Abstandsfläche und Höhe brauchen „bezug“.\n„ansaetze“ sagt, wie weit etwas zählt, 0 heißt gar nicht. Abstandsfläche: „traufe“ und „giebel“ als Anteil der Dach- und Giebelhöhe, „neigung“ in °, bis zu der sie gelten, „ecken“ als Anteil der Tiefe für den Bogen, dazu „giebelform“. Sonst: „ueberstand“ in m, bis zu dem der Dachüberstand nicht zählt, und „unten“ für Untergeschosse, je nach Art als Abstand, Breite oder Anteil. Nenne nur Ansätze aus dem Auftrag. Fehlende bleiben offen.\n„auflage_setzen“ ersetzt eine gleichnamige Auflage vollständig, auch ihre Ansätze. „ausnahme_vormerken“ trägt nur den Wunsch ein. Zugelassenen Wert und Beleg ergänzt eine Person, bis dahin sperrt die Ausnahme die Freigabe. Eine Hauslage gibt nur eine Person frei.\n„pruefen“ gibt nur Auskunft. Genau ein Vorgang je Antwort.",
+    anleitung: "Fachauftrag Auflagen. Koordinaten in lokalen Metern, Y nach unten, Norden ist −Y.\nWerte, Fundstellen und Dokumente stehen im Auftrag. Du kennst keine Bauvorschriften und ergänzt keine Zahl. Zu „wert“ gehören immer „fundstelle“, „stand“ und „profil“, ein gewähltes Regelprofil aus „daten“. Fehlt etwas, trage die Auflage ohne Wert ein und nenne unter „unsicher“, was offen ist, oder frage nach.\nBedeutung von „wert“: Baulinie größte Abweichung in m, Grenzabstand Mindestabstand in m, Abstandsfläche Faktor zur Wandhöhe mit „mindest“ in m, Höhe in m, Wegerecht ganze Breite in m, Schutzstreifen Breite je Seite in m, Grundflächen- und Geschossflächenzahl als Zahl. Die Baugrenze hat keinen Wert, sondern einen geschlossenen Verlauf. Baulinie, Baugrenze, Wegerecht und Schutzstreifen brauchen „verlauf“ und „dokument“. Abstandsfläche und Höhe brauchen „bezug“.\n„ansaetze“ sagt, wie weit etwas zählt, 0 heißt gar nicht. Abstandsfläche: „traufe“ und „giebel“ als Anteil der Dach- und Giebelhöhe, „neigung“ in °, bis zu der sie gelten, „ecken“ als Anteil der Tiefe für den Bogen, dazu „giebelform“. Sonst: „ueberstand“ in m, bis zu dem der Dachüberstand nicht zählt, und „unten“ für Untergeschosse, je nach Art als Abstand, Breite oder Anteil. Nenne nur Ansätze aus dem Auftrag. Fehlende bleiben offen.\n„auflage_setzen“ ersetzt eine gleichnamige Auflage vollständig, auch ihre Ansätze. „ausnahme_vormerken“ trägt nur den Wunsch ein. Sie gilt nur für das heutige Baugrundstück. Wert, Beleg und Entscheidung ergänzt eine Person, bis dahin wirkt sie nicht. Eine Hauslage gibt nur eine Person frei.\n„pruefen“ gibt nur Auskunft. Genau ein Vorgang je Antwort.",
     schema: auflagen_schema,
     auszug: auflagen_auszug,
     vorschau: auflagen_vorschau,
@@ -196,8 +200,14 @@ fn auflagen_lesen(p: &Plan, text: &str) -> R<Auftrag> {
                 (Some(Bezugsart::Eckenmittel), None) => Some(Gelaendebezug::Eckenmittel),
                 (None, None) => None,
             };
+            // EUR-08: Verlauf und Dokument gehören zur selben Grundlage.
+            let grundlage = match (&dokument, &profil) {
+                (Some(_), Some(k)) => Some(Bindung::an(regeln, k)?),
+                _ => None,
+            };
             V::Auflage(Auflage {
                 name,
+                grundlage,
                 art,
                 verlauf: verlauf.iter().map(|&q| gitter(l, q)).collect::<R<Vec<_>>>()?,
                 geschlossen,
@@ -214,10 +224,10 @@ fn auflagen_lesen(p: &Plan, text: &str) -> R<Auftrag> {
         Auflagenauftrag::Baugrundstueck { flurstuecke } => V::Baugrundstueck(flurstuecke),
         Auflagenauftrag::AusnahmeVormerken { auflage, hauslage, untergeschoss: unten, gegenstand, begruendung } => {
             auflagen::haus::finden(&p.doc, &p.book, &hauslage)?;
-            if g.auflagen.ausnahmen.iter().any(|x| x.gleiche(&auflage, &hauslage, unten)) {
+            if g.auflagen.ausnahmen.iter().any(|x| x.gleiche(&auflage, &hauslage, unten) && (x.flurstuecke.is_empty() || x.umfasst(g.baugrundstueck()))) {
                 return Err("Diese Ausnahme ist bereits eingetragen. Ändern kann sie eine Person.".into());
             }
-            V::Ausnahme(Ausnahme { auflage, hauslage, unten, wert: None, angaben: crate::regelwerk::Ausnahme { gegenstand, begruendung, beleg: String::new() } })
+            V::Ausnahme(Ausnahme { auflage, hauslage, unten, wert: None, angaben: crate::regelwerk::Ausnahme { gegenstand, begruendung, beleg: String::new() }, flurstuecke: vec![], entscheidung: None })
         }
         Auflagenauftrag::Pruefen { hauslage } => return Ok(Auftrag::Auskunft(hauslage)),
     };
@@ -396,6 +406,9 @@ fn auflagen_vorschau(p: &Plan, text: &str) -> R<Vorschau> {
             let mut v = Vorschau { betroffen: vec![name], auskunft: true, unsicher: q.hinweise.clone(), ..Default::default() };
             for b in &q.befunde {
                 v.aenderungen.push(zeile(b.titel(), Some(b.soll.clone()), Some(format!("{}. {}", b.ist, b.urteil.text()))));
+                if !b.veraltet.is_empty() {
+                    v.unsicher.push(format!("{} ist veraltet: {}.", b.titel(), b.veraltet.join(". "))); // EUR-08
+                }
             }
             v.aenderungen.extend(q.ueberbau.iter().map(|t| zeile("Außerhalb des Baugrundstücks", None, Some(t.clone()))));
             let sperren = auflagen::freigabe::sperren(&p.book, &q);

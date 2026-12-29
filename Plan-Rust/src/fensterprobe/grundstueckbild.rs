@@ -4,7 +4,7 @@
 use super::technikbild;
 use crate::{app::Plan, grundstueck::dialog::Ansicht};
 
-pub(super) const NAMEN: [&str; 11] = [
+pub(super) const NAMEN: [&str; 17] = [
     "Flurstuecke-Kataster",
     "Flurstuecke-Verbunden",
     "Flurstuecke-Geteilt",
@@ -16,12 +16,22 @@ pub(super) const NAMEN: [&str; 11] = [
     "Umgebung-Luftbild",
     "Abstandsflaechen-Lageplan", // LAND-14
     "Abstandsflaechen-Schnitt", // LAND-14
+    "Lageplan-Aussenanlagen", // LAND-12
+    "Lageplan-Absteckung", // LAND-12
+    "Lageplan-Schnitt", // LAND-12
+    "Lageplan-Veraltet", // LAND-12
+    "Grundlagen-Uebersicht", // EUR-08
+    "Grundlagen-Ausnahme", // EUR-08
 ];
 
 /// LAND-13 · Umgebung in der 3D-Ansicht, ohne Arbeitsbereich.
 const DREI_D: usize = 7;
 /// LAND-14 · Ab hier steht das Prüfhaus mit Dach und Keller auf dem Grundstück.
 const ABSTAND: usize = 9;
+/// LAND-12 · Ab hier steht das synthetische Hanghaus mit Zufahrt und Leitungen.
+const LAGEPLAN: usize = 11;
+/// EUR-08 · Ab hier stehen zwei Häuser auf zwei Flurstücken.
+const GEMEINDE: usize = 15;
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
@@ -34,6 +44,10 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.book = Default::default();
     if ix < ABSTAND {
         p.grundstueck_beispiel().expect("Prüffall Grundstück");
+    } else if ix >= GEMEINDE {
+        p.gemeinde_beispiel(true).expect("Prüffall Gemeinde");
+    } else if ix >= LAGEPLAN {
+        p.lageplan_beispiel(ix - LAGEPLAN == 3).expect("Prüffall Lageplan");
     } else {
         p.abstandsflaechen_beispiel(crate::baukoerper::dach::Form::Sattel, 45.).expect("Prüffall Abstandsflächen");
     }

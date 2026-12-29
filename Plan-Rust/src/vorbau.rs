@@ -22,6 +22,7 @@ use glas::{Glasmengen, Verglasung};
 use serde::{Deserialize, Serialize};
 
 mod ansicht;
+mod dachlage; // BIM-47
 mod fachauftrag;
 mod fenster;
 mod geometrie;
@@ -34,9 +35,10 @@ pub(crate) mod tests;
 mod vorgang;
 
 pub(crate) use ansicht::{ansicht, drucken, flaechen, schnitt};
+pub(crate) use dachlage::{dachhinweis, ist_vorbauwand, ohne_vorbau};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use geometrie::{auswerten, Art, Stand, Werte};
+pub(crate) use geometrie::{auswerten, regenflaechen, Art, Stand, Werte};
 pub(crate) use huelle::{raumformen, Raumform};
 pub(crate) use mengen::{lasten, tabelle};
 pub(crate) use nachfuehren::nachfuehren;

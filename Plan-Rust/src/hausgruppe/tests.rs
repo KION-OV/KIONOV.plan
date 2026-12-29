@@ -171,6 +171,57 @@ fn gelaende_und_aussenleitungen_bleiben_beim_bezugshaus() {
     assert!(p.book.site == gelaende && p.book.aussenleitungen == leitungen && p.book.richtpreise == preise);
 }
 
+/// BIM-47: Am zweiten Haus lässt sich kein Außenbereich eintragen.
+#[test]
+fn aussenbereich_entsteht_nur_im_bezugshaus() {
+    let mut p = reihe();
+    let zwei = kennung(&p, 2);
+    assert!(p.haus_wechseln(&zwei));
+    let mut quelle = plan();
+    quelle.sample_site();
+    crate::aussenleitungen::tests::kanal_setzen(&mut quelle);
+    let gelaende = |p: &Plan| Book { site: quelle.book.site.clone(), ..p.book.clone() };
+    let leitung = |p: &Plan| Book { aussenleitungen: quelle.book.aussenleitungen.clone(), ..p.book.clone() };
+
+    let (vorher, schritte) = (p.book.clone(), p.back.len());
+    for (book, was) in [(gelaende(&p), "Gelände und Grundstück"), (leitung(&p), "Leitungen im Außenbereich")] {
+        let e = p.try_commit_all(p.doc.clone(), book, false).unwrap_err();
+        assert!(e.starts_with(was) && e.ends_with("Zuerst zu Haus 1 wechseln."), "{e}");
+    }
+    assert!(p.book == vorher && p.back.len() == schritte);
+    // Bedienung und KI-Agent erfahren es vor der ersten Eingabe.
+    p.open_site();
+    assert!(!p.site.open);
+    assert!(fachauftrag_frei(&p.book, "aussenleitungen").unwrap_err().contains("Haus 1"));
+    assert!(fachauftrag_frei(&p.book, "vorbauten").is_ok());
+
+    // Im Bezugshaus geht beides, ein Schritt je Eintrag.
+    assert!(p.haus_wechseln("haus-1"));
+    assert!(fachauftrag_frei(&p.book, "aussenleitungen").is_ok());
+    let b = gelaende(&p);
+    p.try_commit_all(p.doc.clone(), b, false).unwrap();
+    let b = leitung(&p);
+    p.try_commit_all(p.doc.clone(), b, false).unwrap();
+    assert_eq!(p.back.len(), schritte + 2);
+    let (d, b) = detail::decode(detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert!(b.site == p.book.site && b.aussenleitungen == p.book.aussenleitungen);
+    p.history(false);
+    p.history(false);
+    assert!(p.book.site.is_empty() && p.book.aussenleitungen.is_empty());
+
+    // Ein älteres Projekt mit Gelände am zweiten Haus bleibt lesbar und
+    // änderbar. Die Prüfung nennt die Stelle.
+    let mut alt = plan();
+    alt.load_project(d, b, "älter");
+    let bezug = std::mem::take(&mut alt.book.site);
+    assert!(alt.haus_wechseln(&zwei));
+    alt.book.site = bezug;
+    let (d, b) = detail::decode(detail::encode(&alt.doc, &alt.book).as_bytes()).unwrap();
+    assert!(befunde(&d, &b).iter().any(|t| t.starts_with("Gelände und Grundstück stehen bei Haus 2")));
+    assert!(aussenbereich_frei(&b).is_ok());
+    assert!(aussenbereich_pruefen(&b, &b).is_ok());
+}
+
 #[test]
 fn gespiegelt_wird_ganz_oder_gar_nicht() {
     use crate::fassade::Ausrichtung;

@@ -193,6 +193,12 @@ impl Daecher {
     }
 }
 
+/// PLN-08: Über der ganzen Fläche liegt eine Decke und bis `h` steht nichts
+/// im Weg. Nur dann gilt eine einzige lichte Höhe.
+pub(super) fn einheitlich(stuecke: &[Stueck], flaeche: f64, h: f64) -> bool {
+    stuecke.iter().all(|s| s.decke.is_some()) && (ab(stuecke, h) - flaeche).abs() < 1e-3
+}
+
 /// Grundfläche mit mindestens der lichten Höhe `h`.
 pub(super) fn ab(stuecke: &[Stueck], h: f64) -> f64 {
     stuecke

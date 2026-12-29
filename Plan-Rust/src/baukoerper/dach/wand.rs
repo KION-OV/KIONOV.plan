@@ -338,13 +338,15 @@ pub(crate) fn auflager(doc: &Doc, book: &Book, ix: usize) -> f64 {
 }
 
 /// Außenwände der Ebene, die ein Dach führen kann, mit ihren Abschnitten.
-/// `doc` ist der Plan des Bezugsgeschosses.
-pub(crate) fn aussenwaende<'a>(doc: &'a Doc, d: &Dach) -> Vec<(&'a Item, Vec<(f64, f64)>)> {
+/// `doc` ist der Plan des Bezugsgeschosses. Die Wände eines Wintergartens
+/// tragen dessen Glasdach und bleiben außen vor.
+pub(crate) fn aussenwaende<'a>(doc: &'a Doc, book: &Book, d: &Dach) -> Vec<(&'a Item, Vec<(f64, f64)>)> {
     let mut fluchten = vec![d.umriss.clone()];
-    fluchten.extend(umriss::aus_waenden(doc).ok());
+    fluchten.extend(umriss::hausflucht(doc, book).ok());
     doc.items
         .iter()
         .filter(|w| w.kind == ItemKind::Wall && w.a.dist(w.b) > 1e-6)
+        .filter(|w| !crate::vorbau::ist_vorbauwand(book, w.id))
         .map(|w| (w, aussenabschnitte(w, &fluchten)))
         .filter(|(_, v)| !v.is_empty())
         .collect()
@@ -378,6 +380,14 @@ fn unterseiten(d: &Dach) -> Vec<(Vec<Pt>, Ebene)> {
         .collect()
 }
 
+/// BIM-47: So tief reicht die Fläche `oben` im Bereich höchstens über die
+/// Dachunterseite. Ohne Berührung null. Der Bereich ist konvex.
+pub(crate) fn eindringtiefe(d: &Dach, bereich: &[Pt], oben: impl Fn(Pt) -> f64) -> f64 {
+    let stuecke = unterseiten(d);
+    let punkte = stuecke.iter().flat_map(|(ring, e)| und(ring.clone(), bereich).into_iter().map(|p| oben(p) - e.at(p)));
+    punkte.fold(0., f64::max)
+}
+
 /// Wandköpfe aller Dächer über dem Geschoss `ix`. `doc` ist dessen Plan.
 pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
     let mut out: Vec<Wandkopf> = Vec::new();
@@ -394,7 +404,7 @@ pub(crate) fn koepfe_ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<Wandkopf> {
         // Unter der Fußpfette endet die Wand an deren Unterkante.
         let pfetten = rand::traufe::pfettenstuecke(book, d);
         // Innenwände unter First, Grat und Kehle führt das Dach auf Wunsch mit.
-        let aussen = aussenwaende(doc, d)
+        let aussen = aussenwaende(doc, book, d)
             .into_iter()
             .filter(|(w, _)| !innenwand(book, w) && !innenwand::gefuehrt(book, &d.id, w.id))
             .map(|(w, v)| (w, v, false));

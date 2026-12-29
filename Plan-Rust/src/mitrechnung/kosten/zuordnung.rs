@@ -3,7 +3,7 @@
 //! etwas vor. Ein Vorschlag wird nie gespeichert.
 use crate::{
     kosten::Rate,
-    mitrechnung::mengenliste::{Einheit, Einheit::*, Posten, Zustand},
+    mitrechnung::mengenliste::{klassenzahl, Einheit, Einheit::*, Posten, Zustand, GLASVORDACH},
     richtpreise::Bezug,
 };
 use serde::{Deserialize, Serialize};
@@ -253,6 +253,51 @@ fn nach_mass(leistung: &str, stamm: &str, mm: f64, reihe: &[(f64, &str)]) -> Opt
     Some(eins(&format!("{leistung} {mass:.0} mm"), &format!("{stamm}.{k}"), Meter))
 }
 
+fn daemmung_im_erdreich(mm: f64) -> Option<Vec<Ansatz>> {
+    nach_dicke(
+        "Dämmung im Erdreich aus Extruderschaum",
+        "02.12.01.10",
+        mm,
+        &[(30., "A"), (40., "B"), (50., "C"), (100., "D"), (140., "E"), (160., "F"), (180., "G"), (200., "H")],
+    )
+}
+/// KOS-03 · Dreh- und zweiflügelige Türen mit 60 oder 120 Minuten Feuerschutz.
+/// Das Verzeichnis führt feste Breiten bei 2,15 m Höhe. Für Schiebetüren, Tore,
+/// 30 Minuten und reinen Rauchschutz fehlt eine passende Position.
+fn schutztuer(p: &Posten, stoff: &str, mm: f64) -> Option<Vec<Ansatz>> {
+    let (bauart, klasse) = stoff.rsplit_once(" · ")?;
+    let klasse = klassenzahl(klasse).filter(|k| matches!(*k, "60" | "120"))?;
+    if bauart.starts_with("Glastür Drehflügel") {
+        let k = if klasse == "60" { "03.06.03.03.A" } else { "03.06.03.03.B" };
+        return Some(eins(&format!("Brandschutztür aus Glas, {klasse} Minuten"), k, Quadratmeter));
+    }
+    let breit: &[(f64, &str)] = match (bauart, klasse) {
+        ("Innentür Drehflügel" | "Haustür", "60") => {
+            &[(900., "K"), (1000., "L"), (1100., "M"), (1200., "N"), (1300., "O")]
+        }
+        ("Innentür Drehflügel" | "Haustür", _) => &[(1000., "S"), (1100., "T"), (1200., "U"), (1300., "V")],
+        ("Tür zweiflügelig", "60") => &[(1400., "P"), (2000., "Q")],
+        ("Tür zweiflügelig", _) => &[(1400., "W"), (2000., "X")],
+        _ => return None,
+    };
+    let hoehe = p.menge_in(Quadratmeter)? / mm * 1000.;
+    if !(2.095..=2.155).contains(&hoehe) {
+        return None;
+    }
+    let (b, k) = breit.iter().find(|r| (mm - 0.5..=mm + 30.5).contains(&r.0))?;
+    let genau = if (b - mm).abs() < 0.5 { "" } else { " (nächste Breite im Verzeichnis)" };
+    let text = format!("Brandschutztür aus Stahl, {klasse} Minuten, {b:.0} mm breit{genau}");
+    Some(eins(&text, &format!("03.06.03.01.{k}"), Stueck))
+}
+/// Runder Zug aus Schamotte, Mineralfaser und Mantelstein.
+fn zug(klein: &str, mm: f64) -> Option<Vec<Ansatz>> {
+    if !klein.starts_with("rund") || !["innenrohr schamott", "mineral", "mantelstein"].iter().all(|t| klein.contains(t)) {
+        return None;
+    }
+    let reihe = [(140., "B"), (160., "C"), (180., "D"), (200., "E")];
+    nach_mass("Schornstein mit Schamotterohr, Durchmesser", "02.13.01.02", mm, &reihe)
+}
+
 /// Vorschlag der App für ein Bauteil. `im_daemmsystem` ist wahr, wenn die
 /// Dämmung derselben Wand den Außenputz schon enthält. Passt keine Position
 /// eindeutig, gibt es keinen Vorschlag und der Preis bleibt offen.
@@ -290,12 +335,7 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             l.extend(eins("Innenanstrich", "04.01.03.03.A", Quadratmeter));
             l
         }
-        "wand/perimeterdaemmung" => nach_dicke(
-            "Dämmung im Erdreich aus Extruderschaum",
-            "02.12.01.10",
-            mm,
-            &[(30., "A"), (40., "B"), (50., "C"), (100., "D"), (140., "E"), (160., "F"), (180., "G"), (200., "H")],
-        )?,
+        "wand/perimeterdaemmung" => daemmung_im_erdreich(mm)?,
         "gruendung/bodenplatte" => vec![
             beton(true),
             // Randfläche aus Umfang mal Plattendicke.
@@ -425,6 +465,52 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
         "tragwerk/stuetze" | "tragwerk/traeger" if stoff == "Stahl" => {
             eins("Stahlbau aus Walzprofilen", "03.01.01.01.N", Kilogramm)
         }
+        // KOS-03 · Baugrube. Boden ohne Klasse, Abfuhr und Verbau bleiben offen.
+        "erdbau/aushub" => match stoff {
+            "Oberboden" => eins("Oberboden abtragen", "54.01.01.03.A", Kubikmeter),
+            "Boden" | "Hinterfüllung" => eins("Aushub der Baugrube", "54.01.01.02.B", Kubikmeter),
+            "Fels" => eins("Aushub in Fels", "54.01.01.15.B", Kubikmeter),
+            _ => return None,
+        },
+        "erdbau/hinterfuellung" => match stoff {
+            "aus dem Lager" => eins("Hinterfüllen mit gelagertem Boden", "54.10.02.06.B", Kubikmeter),
+            "geliefert" => eins("Hinterfüllen mit geliefertem Material", "54.10.03.03.A", Kubikmeter),
+            _ => return None,
+        },
+        "keller/abdichtung_boden" if stoff == "Bitumenbahn" && (mm - 4.).abs() < 0.05 => {
+            eins("Abdichtung mit Bitumenbahn, 4 mm", "02.11.10.02.A", Quadratmeter)
+        }
+        "keller/schutz" if hat("extruder") || hat("xps") => daemmung_im_erdreich(mm)?,
+        "keller/schutz" if hat("drainagematte") || hat("dränmatte") => {
+            nach_dicke("Drainagematte", "02.11.90", mm, &[(8., "01.A"), (20., "01.B"), (23., "03.A")])?
+        }
+        "schornstein/zug" => zug(&klein, mm)?,
+        "schornstein/reinigung" => {
+            zug(&klein, mm)?;
+            return Some(Zuordnung::Ohne { grund: "Im Schornstein enthalten".into() });
+        }
+        "schornstein/rauchrohr" => nach_mass(
+            "Rauchrohr aus schwarzem Stahl, Durchmesser",
+            "13.02.08.15",
+            mm,
+            &[(120., "A"), (130., "B"), (150., "C"), (160., "D"), (180., "E"), (200., "F")],
+        )?,
+        "aussen/schicht" if hat("oberboden") => eins("Oberboden liefern und andecken", "02.17.01.01.B", Kubikmeter),
+        "aussen/schicht" if hat("schotter") => eins("Tragschicht aus Schotter", "54.10.05.04.A", Kubikmeter),
+        "aussen/schicht" if hat("sand") && !hat("stein") && !hat("beton") => {
+            eins("Schicht aus Sand", "54.10.05.02.A", Kubikmeter)
+        }
+        "aussen/zaun" if hat("maschendraht") => eins("Maschendrahtzaun", "03.03.04.02.A", Quadratmeter),
+        "vorbau/dach" if stoff == GLASVORDACH => eins("Vordach aus Glas mit Zugstangen", "03.14.01A.01.01", Quadratmeter),
+        "vorbau/zugstange" if stoff == GLASVORDACH => {
+            return Some(Zuordnung::Ohne { grund: "Im Vordach enthalten".into() });
+        }
+        "dach/sparrenholz" => {
+            // Die Lage kennt nur Längen, der Querschnitt fehlt als Zahl.
+            let holz = kodex("Sparrenholz, Querschnitt in m³ je m angeben", "07.01.02.02.A", Kubikmeter, Meter, 1.);
+            vec![Ansatz { faktor: None, ..holz }]
+        }
+        "oeffnung/schutztuer" => schutztuer(p, stoff, mm)?,
         "oeffnung/fenster" => eins("Fenster aus Aluminium", "03.05.02.01.A", Quadratmeter),
         "oeffnung/innentuer" => eins("Innentür", "09.03.02.03.C", Stueck),
         "oeffnung/aussentuer" => eins("Eingangstür", "09.02.01.06.A", Stueck),

@@ -31,8 +31,10 @@ mod tragwerk;
 mod dacheinbau; // BIM-24
 mod einheiten; // BIM-34
 mod vorbau; // BIM-38
+mod wandform; // BIM-46
 mod hausgruppe; // BIM-40
 mod garten; // LAND-09
+pub(crate) mod lageplan; // LAND-12
 type Id = usize;
 
 fn real(x: f64) -> String {
@@ -532,7 +534,9 @@ impl File {
         ));
         self.entity(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{body},#{axis}))"))
     }
-    fn wall_material(&mut self, wall: &Item, id: Id, book: &Book, s: &Spec, key: &str) {
+    // BIM-46: Ohne `gerade` hat die Wand einen freien Körper, die Schichten
+    // stehen dann ohne Lage zur Achse.
+    fn wall_material(&mut self, wall: &Item, id: Id, book: &Book, s: &Spec, key: &str, gerade: bool) {
         let binding = book.types.typed_wall(wall.id);
         let class = binding.filter(|(_, _, local)| !*local);
         let group = class.map(|(n, _, _)| n);
@@ -587,10 +591,14 @@ impl File {
             }
             set
         };
-        let usage = self.entity(format!(
-            "IFCMATERIALLAYERSETUSAGE(#{layers},.AXIS2.,.NEGATIVE.,{},$)",
-            real(wall.thick * 0.5)
-        ));
+        let usage = if gerade {
+            self.entity(format!(
+                "IFCMATERIALLAYERSETUSAGE(#{layers},.AXIS2.,.NEGATIVE.,{},$)",
+                real(wall.thick * 0.5)
+            ))
+        } else {
+            layers
+        };
         self.root(
             "RELASSOCIATESMATERIAL",
             key,
@@ -646,20 +654,26 @@ impl File {
         let tag = wall.id.to_string();
         let key = format!("item/{tag}");
         let at = self.place(level.place, wall.a.x, -wall.a.y, 0., Some(u));
-        let solid = self.brick(
-            [0., -wall.thick / 2., 0.],
-            [len, wall.thick, wall.height],
-            PLASTER,
-        );
+        // BIM-46: Eine Wand mit eigener Gestalt bringt ihren Körper mit.
+        let form = crate::baukoerper::wandform::schichtung::geformt(book, wall, openings);
+        let frei = form.as_ref().and_then(|f| self.wandkoerper(f, wall, u));
+        let form = form.filter(|_| frei.is_some());
         let layers = book
             .walls
             .get(&wall.id)
             .filter(|s| (s.total() as f64 / 1000. - wall.thick).abs() < 0.00001);
-        let rep = if layers.is_some() {
-            self.layered_representation(len, solid)
-        } else {
-            self.body(&[solid])
-        };
+        let rep = frei.unwrap_or_else(|| {
+            let solid = self.brick(
+                [0., -wall.thick / 2., 0.],
+                [len, wall.thick, wall.height],
+                PLASTER,
+            );
+            if layers.is_some() {
+                self.layered_representation(len, solid)
+            } else {
+                self.body(&[solid])
+            }
+        });
         let name = format!(
             "{} {:02}",
             tr(m, ["Wand", "Parete", "Wall", "Mur"]),
@@ -675,16 +689,19 @@ impl File {
         let mut net = len * wall.height;
         for o in openings {
             net -= o.a.dist(o.b) * o.height;
-            let fill = self.opening(Location { obj: id, place: at }, m, book, wall, u, o);
+            let fill = self.opening(Location { obj: id, place: at }, m, book, wall, u, o, form.as_ref());
             contained.push(fill);
         }
-        let mut fields = vec![
-            ("Length", length(len)),
-            ("Height", length(wall.height)),
-            ("Thickness", length(wall.thick)),
-            ("NetSideArea", area(net.max(0.))),
-            ("NetVolume", volume(net.max(0.) * wall.thick)),
-        ];
+        let mut fields = match &form {
+            Some(f) => wandform::angaben(f),
+            None => vec![
+                ("Length", length(len)),
+                ("Height", length(wall.height)),
+                ("Thickness", length(wall.thick)),
+                ("NetSideArea", area(net.max(0.))),
+                ("NetVolume", volume(net.max(0.) * wall.thick)),
+            ],
+        };
         if let Some(foot) = book.feet.get(&wall.id) {
             use crate::platte::boden::Foot;
             let surface = if *foot == Foot::Estrich { "Screed" } else { "StructuralSlab" };
@@ -705,7 +722,10 @@ impl File {
             ]);
         }
         if let Some(s) = layers {
-            self.wall_material(wall, id, book, s, &key);
+            // BIM-46: Bei veränderlicher Dicke gilt keine gemeinsame Schichtliste.
+            if form.as_ref().is_none_or(|f| f.taper().abs() < 1e-9) {
+                self.wall_material(wall, id, book, s, &key, form.is_none());
+            }
             fields.extend([
                 ("CoreMaterial", identifier(s.material().code())),
                 (
@@ -730,18 +750,31 @@ impl File {
         self.properties(id, &key, &tag, &fields);
         id
     }
-    fn opening(&mut self, wall: Location, m: &Meta, book: &Book, w: &Item, u: Pt, o: &Item) -> Id {
+    #[allow(clippy::too_many_arguments)]
+    fn opening(
+        &mut self,
+        wall: Location,
+        m: &Meta,
+        book: &Book,
+        w: &Item,
+        u: Pt,
+        o: &Item,
+        form: Option<&crate::baukoerper::wandform::Wall>, // BIM-46
+    ) -> Id {
         let width = o.a.dist(o.b);
         let h = o.height;
         let delta = (o.a + o.b) * 0.5 - w.a;
         let center = delta.x * u.x + delta.y * u.y;
         let at = self.place(wall.place, center, 0., o.sill, None);
-        let void = self.brick(
-            [-width / 2., -w.thick / 2. - 0.005, 0.],
-            [width, w.thick + 0.01, h],
-            0,
-        );
-        let shape = self.body(&[void]);
+        let frei = form.and_then(|f| self.aussparung(f, w, u, o, center));
+        let shape = frei.unwrap_or_else(|| {
+            let void = self.brick(
+                [-width / 2., -w.thick / 2. - 0.005, 0.],
+                [width, w.thick + 0.01, h],
+                0,
+            );
+            self.body(&[void])
+        });
         let id = o.id;
         let key = format!("cut/{id}");
         let name = format!(
@@ -784,6 +817,8 @@ impl File {
         let (bottom, top) = frame.map_or((0., 0.), |r| (r.unten, r.oben));
         let frame_height = h - bottom - top;
         let pos = self.place(at, 0., offset, bottom, None);
+        let einbau = form.map(|f| wandform::Einbau::neu(f, w, u, o, center, [offset, bottom]));
+        let e = einbau.as_ref();
         let division = frame.and_then(|p| p.division);
         let f = division.map_or(
             0.065_f64.min(frame_width * 0.2).min(frame_height * 0.19),
@@ -793,23 +828,25 @@ impl File {
         let inner = frame_width - 2. * f;
         let color = if window { FRAME } else { 0x9d7350 };
         let mut solids = vec![
-            self.brick([a, -depth / 2., 0.], [f, depth, frame_height], color),
-            self.brick([-a - f, -depth / 2., 0.], [f, depth, frame_height], color),
-            self.brick(
+            self.stein(e, [a, -depth / 2., 0.], [f, depth, frame_height], color),
+            self.stein(e, [-a - f, -depth / 2., 0.], [f, depth, frame_height], color),
+            self.stein(
+                e,
                 [a + f, -depth / 2., frame_height - f],
                 [inner, depth, f],
                 color,
             ),
         ];
         let (kind, word, suffix) = if window {
-            solids.push(self.brick([a + f, -depth / 2., 0.], [inner, depth, f], FRAME));
+            solids.push(self.stein(e, [a + f, -depth / 2., 0.], [inner, depth, f], FRAME));
             let glass = (props.glass as f64 / 1000.).min(depth);
             if let Some(q) = division {
                 let x = a + f;
                 let mid = x + q.left;
-                solids.push(self.brick([x, -glass * 0.5, f], [q.left, glass, q.height], GLASS));
-                solids.push(self.brick([mid, -depth * 0.5, f], [q.post, depth, q.height], FRAME));
-                solids.push(self.brick(
+                solids.push(self.stein(e, [x, -glass * 0.5, f], [q.left, glass, q.height], GLASS));
+                solids.push(self.stein(e, [mid, -depth * 0.5, f], [q.post, depth, q.height], FRAME));
+                solids.push(self.stein(
+                    e,
                     [mid + q.post, -glass * 0.5, f],
                     [q.right, glass, q.height],
                     GLASS,
@@ -820,13 +857,15 @@ impl File {
                 let light = (inner - mid * (panes - 1) as f64) / panes as f64;
                 for j in 0..panes {
                     let x = a + f + (light + mid) * j as f64;
-                    solids.push(self.brick(
+                    solids.push(self.stein(
+                        e,
                         [x, -glass / 2., f],
                         [light, glass, frame_height - 2. * f],
                         GLASS,
                     ));
                     if j + 1 < panes {
-                        solids.push(self.brick(
+                        solids.push(self.stein(
+                            e,
                             [x + light, -depth / 2., f],
                             [mid, depth, frame_height - 2. * f],
                             FRAME,
@@ -846,9 +885,9 @@ impl File {
         } else {
             let d = 0.048_f64.min(depth);
             let glas = book.oeffnungen.zu(id).is_some_and(crate::tuer::glasblatt); // BIM-39
-            solids.push(self.brick([a + f, -d / 2., 0.], [inner, d, h - f], if glas { GLASS } else { OAK }));
+            solids.push(self.stein(e, [a + f, -d / 2., 0.], [inner, d, h - f], if glas { GLASS } else { OAK }));
             for (p, mass, rgb) in crate::tuer::ansicht::wandteile(book, w, o) {
-                solids.push(self.brick([p[0], p[1] - offset, p[2] - bottom], mass, rgb));
+                solids.push(self.stein(e, [p[0], p[1] - offset, p[2] - bottom], mass, rgb));
             }
             (
                 "DOOR",
@@ -856,7 +895,7 @@ impl File {
                 ".DOOR.,.NOTDEFINED.,$",
             )
         };
-        let rep = self.body(&solids);
+        let rep = if e.is_some() { self.tessellation(&solids) } else { self.body(&solids) };
         let key = format!("item/{id}");
         let elem = self.root(
             kind,
@@ -1215,7 +1254,7 @@ impl File {
         let mut rooms = Vec::new();
         let h = book.house.as_ref();
         let oeffnungen = h.map_or(vec![], |h| h.loecher(i));
-        let geometry = raeume::mit_oeffnung(d, h, i);
+        let geometry = raeume::im_projekt(d, book, i);
         let stamps = crate::raumdaten::stamps(book, i, &geometry);
         for (n, (stamp, r)) in stamps.into_iter().zip(&geometry).enumerate() {
             if !r.innen || r.punkte.len() < 3 || clear <= 0. {
@@ -1373,7 +1412,9 @@ impl File {
             "IFCTRIANGULATEDFACESET(#{vertices},$,$,({}),$)",
             faces.join(",")
         ));
-        self.color(surface, rgb);
+        if rgb != 0 {
+            self.color(surface, rgb);
+        }
         surface
     }
     fn tessellation(&mut self, surfaces: &[Id]) -> Id {

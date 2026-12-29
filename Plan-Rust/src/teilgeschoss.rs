@@ -527,10 +527,10 @@ pub(crate) fn treppenziel(book: &Book, lower: usize, teil: u32) -> R<Treppenziel
 }
 
 /// Räume eines Geschosses mit der Fläche, unter der wirklich ein Boden
-/// liegt. Wie [`crate::raeume::mit_oeffnung`], zusätzlich ohne Lufträume und
+/// liegt. Wie [`crate::raeume::im_projekt`], zusätzlich ohne Lufträume und
 /// Rücksprünge der Geschosse darunter.
 pub(crate) fn raeume(doc: &crate::kern::Doc, book: &Book, ebene: usize) -> Vec<crate::raeume::Raum> {
-    let mut rooms = crate::raeume::mit_oeffnung(doc, book.house.as_ref(), ebene);
+    let mut rooms = crate::raeume::im_projekt(doc, book, ebene);
     bereinigen(book, ebene, &mut rooms);
     rooms
 }

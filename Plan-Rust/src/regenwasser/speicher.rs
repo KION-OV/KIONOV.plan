@@ -17,6 +17,7 @@ use super::netz::ermitteln;
 use super::rechenstand::{self, meldung, modell};
 use super::*;
 use crate::detail::Book;
+use crate::kern::Doc;
 use crate::rechnung::{Art, Ausgabe, Eingabe, Herkunft, Rechenmodell, Rechenstand, Verfahren, Werte};
 use crate::trinkwasser::block::{
     feld, meldungen, merke_angaben, merke_posten, ordne, pflicht, rechne, vor, Block, Form,
@@ -204,30 +205,39 @@ impl Bilanz {
     }
 }
 
+/// Rechenmodell der Dachentwässerung. Ohne Dach bleibt es leer.
+pub(super) fn basismodell(b: &Book, n: &Netz) -> R<Rechenmodell> {
+    if !n.teilflaechen.is_empty() {
+        return modell(b, n);
+    }
+    let index = b.meta.revision.trim();
+    Ok(Rechenmodell {
+        fachmodell: Some(Herkunft {
+            objekt: "Regenwasser ohne Dachmodell".into(),
+            stand: format!(
+                "Planindex {} · Eingaberevision {}",
+                if index.is_empty() { "offen" } else { index },
+                b.regenwasser.revision
+            ),
+        }),
+        ..Default::default()
+    })
+}
+
 /// Rechenmodell einer Anlage samt Dachentwässerung, dazu Befunde, die sich
 /// schon ohne Rechnung ergeben. Mit unklarer Zuordnung entstehen keine
 /// Schritte, sonst wäre die Fläche still zu klein oder doppelt.
+#[cfg(test)]
 pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> {
+    grundlage_mit(&Doc::default(), b, a)
+}
+/// Der Grundriss liefert die Flächen der Wintergärten (REG-04).
+fn grundlage_mit(d: &Doc, b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> {
     let e = &b.regenwasser;
     let angaben = &a.wirksam(e);
     let n = ermitteln(b)?;
     let dach = !n.teilflaechen.is_empty();
-    let mut r = if dach {
-        modell(b, &n)?
-    } else {
-        let index = b.meta.revision.trim();
-        Rechenmodell {
-            fachmodell: Some(Herkunft {
-                objekt: "Regenwasser ohne Dachmodell".into(),
-                stand: format!(
-                    "Planindex {} · Eingaberevision {}",
-                    if index.is_empty() { "offen" } else { index },
-                    e.revision
-                ),
-            }),
-            ..Default::default()
-        }
-    };
+    let mut r = basismodell(b, &n)?;
     let mut befunde = Vec::new();
     for id in &angaben.bezug {
         let rohr = e.fallrohre.iter().find(|f| f.id == *id);
@@ -242,7 +252,7 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
         };
         befunde.push(Meldung::neu(Stufe::Offen, None, grund));
     }
-    let zulaeufe = oberflaeche::zulaeufe(b, a, &mut befunde); // LAND-11
+    let zulaeufe = oberflaeche::zulaeufe(d, b, a, &mut befunde); // LAND-11, REG-04
     if befunde.is_empty() {
         // BIM-23: Retentionsdächer vor der Rückhaltung.
         let (gruen, sonst) = match a {
@@ -250,7 +260,7 @@ pub(super) fn grundlage(b: &Book, a: Anlage) -> R<(Rechenmodell, Vec<Meldung>)> 
             _ => Default::default(),
         };
         a.schritte(&mut r, angaben, &gruen);
-        oberflaeche::eintragen(&mut r, a, &zulaeufe);
+        oberflaeche::eintragen(&mut r, b, a, &zulaeufe);
         for s in &gruen {
             let text = format!(
                 "{} · {} m³ Rückhaltung auf dem Dach zählen als vorhandener Speicher. Der Abflussbeiwert dieser Fläche enthält sie nach Eingabe nicht.",
@@ -296,11 +306,17 @@ pub(super) fn verfahren() -> Vec<Verfahren> {
     let mut alle = rechenstand::VERFAHREN.to_vec();
     alle.extend_from_slice(VERFAHREN);
     alle.extend_from_slice(versickerung::VERFAHREN);
+    alle.extend_from_slice(verbund::VERFAHREN);
     alle
 }
 
+/// Kurzform für Prüfungen ohne Grundriss.
+#[cfg(test)]
 pub(crate) fn auswerten(b: &Book, a: Anlage) -> R<Bilanz> {
-    let (r, mut befunde) = grundlage(b, a)?;
+    auswerten_mit(&Doc::default(), b, a)
+}
+pub(crate) fn auswerten_mit(d: &Doc, b: &Book, a: Anlage) -> R<Bilanz> {
+    let (r, mut befunde) = grundlage_mit(d, b, a)?;
     let stand = rechne(r, &verfahren())?;
     let anfang = format!("{}-", a.key());
     let mut eigene = stand.clone();
@@ -589,8 +605,12 @@ pub(super) fn leerzeit(w: &Werte, key: &str, h: f64, out: &mut Ausgabe) -> R<()>
 }
 
 /// Bericht für das Ausgabepaket. Leer, solange nichts eingetragen ist.
+#[cfg(test)]
 pub(crate) fn dateien(b: &Book) -> crate::ausgabe::Files {
-    let mut t = String::new();
+    dateien_mit(&Doc::default(), b)
+}
+pub(crate) fn dateien_mit(d: &Doc, b: &Book) -> crate::ausgabe::Files {
+    let mut t = verbund::bericht(d, b);
     for &a in Anlage::ALLE {
         let angaben = a.wirksam(&b.regenwasser);
         if angaben.is_empty() {
@@ -607,7 +627,7 @@ pub(crate) fn dateien(b: &Book) -> crate::ausgabe::Files {
             let wert = angaben.text(key).unwrap_or("offen");
             t += &format!("{name}: {wert}\n");
         }
-        match auswerten(b, a) {
+        match auswerten_mit(d, b, a) {
             Ok(x) => {
                 let text = crate::trinkwasser::nachweis::text(Some(&x.stand), &x.meldungen);
                 t += &text;

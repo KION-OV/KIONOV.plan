@@ -5,6 +5,7 @@ use std::f64::consts::{PI, TAU};
 mod geometrie;
 use geometrie::*;
 mod sicht;
+pub mod ueberschlag; // LIVE-05
 pub use sicht::{anzeigen, bericht, zeigen};
 type P = [f64; 2];
 type R<T> = Result<T, String>;
@@ -49,6 +50,9 @@ pub struct Ergebnis {
     pub offen: Vec<String>,
     pub fehler: Vec<String>,
     pub zeilen: Vec<String>,
+    /// LIVE-05 · Größtes vEd und vRd,c je Stütze in N/mm².
+    #[serde(skip)]
+    pub werte: Vec<[f64; 2]>,
     bilder: Vec<Bild>,
 }
 #[derive(Serialize)]
@@ -312,6 +316,7 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
             }
         }
 
+        e.werte.push([worst, vc]);
         let mut bild = Bild {
             name: name.into(),
             ringe: g.ringe.clone(),

@@ -568,10 +568,11 @@ impl Raster {
     }
 
     /// Einachsiger Lastabtrag für Holzbalken: Jede Zelle gibt ihre Last nach
-    /// dem Hebel an die Auflager ihres Bereichs ab.
-    pub fn hebel(&self, a: &Aufgabe, lasten: &[[f64; 3]], auflager: usize) -> Vec<[f64; 3]> {
+    /// dem Hebel an die Auflager ihres Bereichs ab. Zurück kommen Auflager,
+    /// Stelle im Grundriss und Kraft.
+    pub fn hebel(&self, a: &Aufgabe, lasten: &[[f64; 3]]) -> Vec<(usize, P2, [f64; 3])> {
         let s = self.strecken(0, &[]);
-        let mut out = vec![[0.; 3]; auflager];
+        let mut out: BTreeMap<(usize, usize, usize), [f64; 3]> = BTreeMap::new();
         for z in (0..self.zellen()).filter(|z| self.aktiv[*z]) {
             let Some(t) = self.wahl([s[z], None], a.balken.is_some()).map(|t| t.1) else {
                 continue;
@@ -585,13 +586,19 @@ impl Raster {
             };
             for (ende, anteil) in [(t.von, 1. - rechts), (t.bis, rechts)] {
                 if let Some(&nr) = self.kanten[0].get(&(ende, j)) {
+                    let ziel = out.entry((nr, ende, j)).or_default();
                     for f in 0..3 {
-                        out[nr][f] += anteil * lasten[z][f];
+                        ziel[f] += anteil * lasten[z][f];
                     }
                 }
             }
         }
-        out
+        out.into_iter()
+            .map(|((nr, i, j), f)| {
+                let ort = [self.x[i], (self.y[j] + self.y[j + 1]) / 2.];
+                (nr, drehen(ort, -self.winkel), f)
+            })
+            .collect()
     }
     /// Eine Zelle an diesem Knoten.
     pub fn zelle_an(&self, k: usize) -> Option<usize> {

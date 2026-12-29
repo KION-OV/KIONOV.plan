@@ -539,8 +539,12 @@ impl Garten {
 }
 /// Umrisse, die im Gelände als Gebäude zählen: die Geschossplatte im EG und
 /// freie Platten höchstens 1 m über oder unter dem EG. Dächer und Decken
-/// darüber lassen den Boden frei.
+/// darüber lassen den Boden frei. Bei mehreren Häusern zählen alle, jedes an
+/// seiner Lage auf dem Grundstück (BIM-47).
 pub(in super::super) fn gebaeude(book: &crate::detail::Book) -> Vec<Vec<Pt>> {
+    crate::hausgruppe::umrisse(book, ein_gebaeude)
+}
+fn ein_gebaeude(book: &crate::detail::Book) -> Vec<Vec<Pt>> {
     let mut out = vec![];
     if let Some(h) = &book.house {
         out.extend(
@@ -587,6 +591,10 @@ pub(crate) fn versiegelung(book: &crate::detail::Book) -> Option<(Vec<Aussenflae
         grad: f.versiegelung.as_ref().map(|a| (a.wert, a.quelle.clone())),
     });
     Some((felder.collect(), b.ohne))
+}
+/// LAND-12 · Garten und Bilanz für die Mengen im Lageplan.
+pub(in super::super) fn gespeichert(book: &crate::detail::Book) -> Option<(Garten, Bilanz)> {
+    auswertung(book)
 }
 /// Garten und Bilanz des gespeicherten Projekts.
 pub(super) fn auswertung(book: &crate::detail::Book) -> Option<(Garten, Bilanz)> {

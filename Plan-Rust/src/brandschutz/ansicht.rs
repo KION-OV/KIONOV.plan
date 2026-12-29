@@ -174,7 +174,7 @@ fn wandlinien(w: &Wandteil, s: f64, u: f64, out: &mut Vec<Schnittlinie>) {
 
 fn deckenlinien(d: &Deckenteil, a: Pt, b: Pt, out: &mut Vec<Schnittlinie>) {
     let z = d.mitte();
-    let durchlass = formen::vereint(&d.offen, &d.fehlt);
+    let durchlass = d.durchlass();
     let zu = formen::ohne(&d.flaeche, &durchlass);
     for (f, offen) in [(&zu, false), (&durchlass, true)] {
         for (von, bis) in formen::strecken(f, a, b) {
@@ -269,10 +269,25 @@ pub(super) fn marke(p: &Painter, at: Pos2, text: &str, farbe: Color32) {
     p.galley(r.min + vec2(4., 2.), g, WHITE);
 }
 
+/// Beschriftung der Räume mit Abschnitt. Der volle Name steht einmal je
+/// Geschoss im größten Raum, sonst genügt die Nummer.
+pub(super) fn namen(book: &Book, g: &Grenzen, ebene: usize) -> Vec<(Pt, u32, String)> {
+    let raeume = || g.raeume.iter().filter(move |r| r.ebene == ebene);
+    raeume()
+        .filter_map(|r| {
+            let id = r.abschnitt?;
+            let groesster = raeume()
+                .filter(|x| x.abschnitt == Some(id))
+                .max_by(|a, b| a.flaeche.total_cmp(&b.flaeche).then(b.key.cmp(&a.key)))?;
+            let voll = book.brandschutz.abschnitte.get(&id).filter(|_| groesster.key == r.key);
+            Some((r.mitte, id, voll.map_or_else(|| format!("BA {id}"), |a| a.titel())))
+        })
+        .collect()
+}
+
 /// Grundriss eines Geschosses.
 pub(crate) fn grundriss(
     p: &Painter,
-    book: &Book,
     g: &Grenzen,
     ebene: usize,
     map: &dyn Fn(Pt) -> Pos2,
@@ -280,19 +295,6 @@ pub(crate) fn grundriss(
     for r in g.raeume.iter().filter(|r| r.ebene == ebene) {
         let Some(id) = r.abschnitt else { continue };
         fuellung(p, &r.punkte, ton(id).gamma_multiply(0.14), map);
-        let titel = book
-            .brandschutz
-            .abschnitte
-            .get(&id)
-            .map_or_else(|| format!("BA {id}"), |a| a.titel());
-        // Unter dem Raumstempel, der auf dem Mittelpunkt sitzt.
-        p.text(
-            map(r.mitte) + vec2(0., 34.),
-            Align2::CENTER_CENTER,
-            titel,
-            FontId::proportional(11.),
-            ton(id),
-        );
     }
     for l in grundrisslinien(g, ebene) {
         let (a, b) = (map(l.von), map(l.bis));
@@ -312,6 +314,7 @@ pub(crate) fn grundriss(
         if d.ebene == ebene || d.ebene == ebene + 1 {
             umrisse(p, &d.offen, map);
             umrisse(p, &d.fehlt, map);
+            d.einbauten.iter().for_each(|e| umrisse(p, &e.formen, map)); // BIM-47
         }
     }
     let wo = |e: usize, wand: bool| -> Option<&'static str> {
@@ -357,6 +360,18 @@ fn befundmarken(
 
 impl Plan {
     /// Über den Bauteilen, unter Auswahl und Griffen.
+    /// Nach Treppen und Einbauten, damit nichts die Namen verdeckt.
+    pub(crate) fn brandschutz_namen(&self, p: &Painter, o: Pos2, scale: f32) {
+        if !self.book.brandschutz.sichtbar() {
+            return;
+        }
+        let Ok(a) = self.brandschutz_stand() else { return };
+        for (mitte, id, titel) in namen(&self.book, &a.grenzen, self.book.index()) {
+            // Unter dem Raumstempel, der auf dem Mittelpunkt sitzt.
+            let ort = o + vec2(mitte.x as f32, mitte.y as f32) * scale + vec2(0., 34.);
+            p.text(ort, Align2::CENTER_CENTER, titel, FontId::proportional(11.), ton(id));
+        }
+    }
     pub(crate) fn brandschutz_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
         if self.brandschutz.fenster {
@@ -366,7 +381,7 @@ impl Plan {
             return;
         }
         if let Ok(a) = self.brandschutz_stand() {
-            grundriss(p, &self.book, &a.grenzen, self.book.index(), &map);
+            grundriss(p, &a.grenzen, self.book.index(), &map);
             let gewaehlt = self.brandschutz.bauteil.as_deref();
             befundmarken(p, &a.befunde, self.book.index(), gewaehlt, &map);
             if self.brandschutz.abschottungen_offen() {

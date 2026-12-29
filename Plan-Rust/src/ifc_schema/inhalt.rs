@@ -122,6 +122,10 @@ fn balkone(_: &Doc, b: &Book) -> usize {
 fn aussenleitungen(_: &Doc, b: &Book) -> usize {
     b.aussenleitungen.liste().len()
 }
+/// KOD-05: Freizuhaltende Räume. Abstände und Ausnahmen sind Prüfangaben.
+fn wartungsbereiche(_: &Doc, b: &Book) -> usize {
+    b.kollisionen.bereiche.len()
+}
 /// BIM-37: Bauteile am Keller. Wassereinwirkung und Gelände sind Angaben.
 fn keller(_: &Doc, b: &Book) -> usize {
     let k = &b.keller;
@@ -285,7 +289,7 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Bauteile mit unauflösbarem Bezug", stand: [N, N], zaehlen: ohne_bezug,
         hinweis: "Fundament, Podesttreppe, Giebel, Stütze oder Träger ohne gültiges Geschoss; Bezug im Modell prüfen" },
     Inhalt { titel: "Lokale Wandformen", stand: [T, T], zaehlen: wandformen,
-        hinweis: "Bogen, Neigung und abweichende Enden werden als gerade Wand geschrieben" },
+        hinweis: "Bogen, Neigung, Enddicke, Oberkante und schräge Laibung stehen im Körper; Wände mit veränderlicher Dicke ohne Schichtliste" },
     Inhalt { titel: "Wände mit abweichender Schichtsumme", stand: [T, T], zaehlen: schichten,
         hinweis: "Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben" },
     Inhalt { titel: "Bauteile mit Typ ohne Typobjekt", stand: [N, N], zaehlen: typen_ohne_objekt,
@@ -314,6 +318,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen" }, // BIM-42
     Inhalt { titel: "Leitungen und Schächte im Außenbereich", stand: [T, T], zaehlen: aussenleitungen,
         hinweis: "Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen" }, // LAND-10
+    Inhalt { titel: "Wartungsbereiche", stand: [N, N], zaehlen: wartungsbereiche,
+        hinweis: "Freizuhaltende Räume, Mindestabstände und Ausnahmen der Kollisionsprüfung fehlen" }, // KOD-05
     Inhalt { titel: "Kellerabdichtung, Drainage und Lichtschächte", stand: [T, T], zaehlen: keller,
         hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
     Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,

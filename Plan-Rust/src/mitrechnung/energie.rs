@@ -1,4 +1,4 @@
-//! LIVE-03 · Wärmeverluste, sobald Räume bestehen.
+//! LIVE-03 · Wärmeverluste und Heizlast je Raum, sobald Räume bestehen.
 //!
 //! Die Zahlen liefert der gemeinsame Überschlag in `entwurf`. Hier entstehen
 //! daraus Kennwerte, das schwächste Bauteil und der Rat. Heizwärmebedarf und
@@ -14,6 +14,8 @@ pub(crate) mod messung;
 #[cfg(test)]
 mod tests;
 
+/// So viele Räume stehen in den Einzelheiten, der größte Bedarf zuerst.
+const RAEUME: usize = 12;
 const OHNE_KERN: [&str; 2] = [
     "Heizwärmebedarf im Jahr. PLAN bilanziert noch keine solaren und inneren Gewinne.",
     "Überhitzung im Sommer. Dafür gibt es in PLAN noch keine Berechnung.",
@@ -34,18 +36,18 @@ fn rechne(s: &Speicher, m: &Modellstand, abbruch: &Abbruch) -> Result<Option<Sta
 }
 
 /// Einheit der Verluste. Ohne Außentemperatur gibt es keine Watt.
-pub(super) fn einheit(e: &Entwurf) -> &'static str {
+fn einheit(e: &Entwurf) -> &'static str {
     if e.aussen.is_some() { "W" } else { "W/K" }
 }
 /// Verlust als Kennwert, große Werte in kW.
-pub(super) fn kennwert(e: &Entwurf, name: &str, wert: f64) -> Kennwert {
+fn kennwert(e: &Entwurf, name: &str, wert: f64) -> Kennwert {
     if e.aussen.is_some() {
         Kennwert { name: name.into(), wert: wert / 1000., einheit: "kW".into() }
     } else {
         Kennwert { name: format!("{name} je Grad"), wert, einheit: "W/K".into() }
     }
 }
-pub(super) fn guete(e: &Entwurf, werte: &[Kennwert], annahmen: &[String]) -> Guete {
+fn guete(e: &Entwurf, werte: &[Kennwert], annahmen: &[String]) -> Guete {
     if werte.is_empty() {
         Guete::Offen
     } else if annahmen.is_empty() && e.aussen.is_some() {
@@ -60,8 +62,24 @@ fn verlust(e: &Entwurf, v: f64) -> String {
     format!("{} {}", zahl(v), einheit(e))
 }
 
+/// Räume nach ihrem Bedarf, der größte zuerst.
+fn nach_bedarf(e: &Entwurf) -> Vec<&entwurf::Raum> {
+    let mut v: Vec<_> = e.raeume.iter().collect();
+    v.sort_by(|a, b| b.bedarf.total_cmp(&a.bedarf));
+    v
+}
+/// Heizlast je Raum. Ohne Außentemperatur gibt es nur den Verlust je Grad.
+fn raumwerte(e: &Entwurf) -> impl Iterator<Item = Kennwert> + '_ {
+    let name = if e.aussen.is_some() { "Heizlast" } else { "Wärmeverlust" };
+    nach_bedarf(e).into_iter().take(RAEUME).map(move |r| Kennwert {
+        name: format!("{name} im Raum „{}“", r.name),
+        wert: r.bedarf,
+        einheit: einheit(e).into(),
+    })
+}
+
 fn stand(e: &Entwurf) -> Stand {
-    let werte = if e.raeume.is_empty() {
+    let mut werte = if e.raeume.is_empty() {
         vec![]
     } else {
         vec![
@@ -70,6 +88,7 @@ fn stand(e: &Entwurf) -> Stand {
             kennwert(e, "Durch Lüftung", e.lueftung),
         ]
     };
+    werte.extend(raumwerte(e));
     let mut offen = e.offen_waerme.clone();
     if !werte.is_empty() {
         offen.extend(OHNE_KERN.map(String::from));
@@ -190,6 +209,18 @@ fn meldungen(e: &Entwurf) -> Vec<Meldung> {
             verlust(e, e.summe() - spart)
         );
         m.push(info(format!("{wer} {}.", verlust(e, d.vorher)), Some(rat), None));
+    }
+    let raeume = nach_bedarf(e);
+    if let Some(r) = raeume.first().filter(|r| raeume.len() > 1 && r.bedarf > 0.) {
+        m.push(info(format!("Der Raum „{}“ braucht am meisten Heizleistung.", r.name), None, None));
+    }
+    if raeume.len() > RAEUME {
+        // Kein offener Punkt. Sonst sperrt eine andere Raumzahl den Vergleich.
+        let text = format!(
+            "{} weitere Räume stehen hier nicht. Alle Räume zeigt das Fenster „Heizlast“, sobald ihre Angaben eingetragen sind.",
+            raeume.len() - RAEUME
+        );
+        m.push(info(text, None, None));
     }
     m.extend(e.wirkung.as_ref().and_then(|w| wirkungstext(e, w)).map(|t| info(t, None, None)));
     m

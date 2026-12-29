@@ -97,7 +97,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(RAUM, "IFCROAD", [F, N], [F, T], LISTE),
     z(RAUM, "IFCRAILWAY", [F, N], [F, T], LISTE),
 
-    z(BAU, "IFCWALL", [V, V], [V, V], "Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte"),
+    z(BAU, "IFCWALL", [V, V], [V, V], "Körper mit Öffnungen; lokale Wandformen als Flächenmodell, siehe Modellinhalte"),
     z(BAU, "IFCWALLSTANDARDCASE", [N, N], [T, T], ALT),
     z(BAU, "IFCWALLELEMENTEDCASE", [N, F], [T, F], ALT),
     z(BAU, "IFCOPENINGELEMENT", [V, V], [V, V], "Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach"),
@@ -123,7 +123,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BAU, "IFCRAMPFLIGHT", [T, T], [T, T], "Trianguliert, je Lauf ein Bauteil"),
     z(BAU, "IFCTRANSPORTELEMENT", [T, T], [T, T], "Aufzugkabine am untersten Halt; Türen, Antrieb und Schienen fehlen"),
     z(BAU, "IFCCHIMNEY", [T, T], [T, T], "Schornstein als durchgehender Körper je Schale, Kamin ohne Zug als einfacher Körper ab Dachunterseite; Formstücke und Abdeckung fehlen"), // BIM-24
-    z(BAU, "IFCGEOGRAPHICELEMENT", [T, T], [T, T], "Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände fehlt"), // LAND-09
+    z(BAU, "IFCGEOGRAPHICELEMENT", [T, T], [T, T], "Pflanzfläche, Rasen und Baum mit ObjectType; das Gelände steht in der eigenen Ausgabe des Lageplans"), // LAND-09, LAND-12
     z(BAU, "IFCREINFORCINGBAR", [N, N], [T, T], FREMD),
     z(BAU, "IFCELEMENTASSEMBLY", [N, N], [T, T], FREMD),
     z(BAU, "IFCBUILTELEMENT", [F, N], [F, T], FREMD),
@@ -244,7 +244,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(BILD, "IFCSURFACESTYLESHADING", [V, V], [N, N], FARBE),
     z(BILD, "IFCCOLOURRGB", [V, V], [N, N], FARBE),
     z(BILD, "IFCPRESENTATIONLAYERASSIGNMENT", [N, N], [N, N], "Layer werden nicht ausgetauscht"),
-    z(BILD, "IFCANNOTATION", [N, N], [T, T], "Nur gelistet; Texte und Maße gehören zu den Plänen"),
+    z(BILD, "IFCANNOTATION", [T, T], [T, T], "Absteckpunkte in der eigenen Ausgabe des Lageplans; beim Lesen nur gelistet, Texte und Maße gehören zu den Plänen"), // LAND-12
     z(BILD, "IFCGRID", [V, V], [T, T], "Achsraster am Gebäude mit Namen, Lage und Länge der Achsen; beim Lesen nur gerade, rechtwinklige Raster"),
     z(BILD, "IFCGRIDAXIS", [V, V], [T, T], "Achse mit Bezeichnung; beim Lesen nur gerade"),
     z(BILD, "IFCOWNERHISTORY", [N, N], [N, N], "Autor und Datum stehen im Dateikopf und im Satz KIONOV"),

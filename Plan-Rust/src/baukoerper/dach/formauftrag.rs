@@ -67,7 +67,7 @@ impl Auftrag {
                     return Err("Die Neigung muss zwischen 1° und 75° liegen.".into());
                 }
                 v.traufe = p.dach_auflage(ix, Dachtyp::finden(&v.typ).unwrap_or(&TYPEN[0]), v.anfangsneigung());
-                Aenderung::Neu(Dach::neu(&p.book, ix, umriss::aus_waenden(&p.doc)?, &v)?)
+                Aenderung::Neu(Dach::neu(&p.book, ix, umriss::hausflucht(&p.doc, &p.book)?, &v)?)
             }
             Self::Dachform { dach, form } => Aenderung::Form { dach, form },
             Self::Neigung { dach, grad } => Aenderung::Neigung { dach, grad },

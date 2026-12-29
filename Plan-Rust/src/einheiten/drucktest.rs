@@ -72,7 +72,7 @@ fn schilder_ueberdecken_keinen_raumstempel() {
         let d = blatt(&p, 0, massstab);
         let einheiten: Vec<_> = d.marks.iter().filter(|m| matches!(m, Mark::Text(_, _, _, 0xffffff, ..))).collect();
         assert!(!einheiten.is_empty(), "1:{massstab}");
-        let rahmen = |m: &Mark| Drawing { marks: vec![m.clone()] }.bounds();
+        let rahmen = |m: &Mark| Drawing { marks: vec![m.clone()], ..Default::default() }.bounds();
         let schilder: Vec<Rect> = einheiten.iter().map(|m| rahmen(m)).collect();
         for m in &d.marks {
             let Mark::Text(_, t, _, farbe, ..) = m else { continue };

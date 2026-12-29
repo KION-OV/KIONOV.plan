@@ -1,7 +1,9 @@
+use super::blattarten::{self, Verweis, Vorlage};
 use super::*;
 use crate::{
     papier::{Bild, Mark as Vektor},
     schnittbild,
+    text::schild::{Abbildung, Ansicht, Hand, Name},
 };
 
 const BLACK: u32 = 0x172b3b;
@@ -17,23 +19,42 @@ pub(super) struct Window {
     pub source: Source,
     pub hash: String,
     pub stamp: String,
-    pub pins: Vec<(Pos2, Source)>,
+    pub pins: Vec<Verweis>,
 }
 pub(super) struct Layout {
     pub page: Page,
     pub windows: Vec<Window>,
     pub errors: Vec<String>,
+    /// PLN-05: Ansichten, die im heutigen Modell anders aussehen.
+    pub veraltet: Vec<String>,
+    /// Der festgehaltene Stand ist nicht lesbar. Gezeigt wird das Modell.
+    pub ohne_stand: bool,
 }
+
+/// Texte eines Schnitts laufen auf dem Blatt zwischen 1,8 und 2,5 mm hoch.
+/// Eine Grafikeinheit ist dafür 0,15 bis 0,208 mm groß, bei 12 Einheiten
+/// Schriftgröße.
+const TEXTEINHEIT: (f32, f32) = (0.15, 0.208);
 
 fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawing, f32), String> {
     if b.units_per_mm <= 0. || !b.units_per_mm.is_finite() {
         return Err("Die verknüpfte Ansicht ist leer.".into());
     }
     let k = 1. / (b.units_per_mm * scale as f32);
-    let at = |q: [f32; 2]| pos2(q[0] * k, q[1] * k);
     let mut d = Drawing::default();
     let fest = b.fest;
-    for mark in b.marks {
+    // PLN-07: Koten, Marken und Tabellen folgen der Schriftgröße, nicht dem
+    // Maßstab der Zeichnung. Sie wachsen um ihren Bezugspunkt.
+    let f = b.nullpunkt.map_or(1., |_| k.clamp(TEXTEINHEIT.0, TEXTEINHEIT.1) / k);
+    let mut stellen = Vec::with_capacity(b.marks.len());
+    for (i, mark) in b.marks.into_iter().enumerate() {
+        stellen.push(d.marks.len());
+        let anker = b.gruppen.iter().find(|g| (g.von..g.bis).contains(&i)).map(|g| g.anker);
+        let at = |q: [f32; 2]| match anker {
+            Some(a) => pos2((a[0] + (q[0] - a[0]) * f) * k, (a[1] + (q[1] - a[1]) * f) * k),
+            None => pos2(q[0] * k, q[1] * k),
+        };
+        let kr = if anker.is_some() { k * f } else { k };
         match mark {
             Vektor::Line(a, c, w, col) => {
                 if col != NONE && w > 0. {
@@ -55,29 +76,55 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
             }
             Vektor::Circle(c, r, fill, col, w) => {
                 if fill != NONE {
-                    d.circle(at(c), r * k, fill, 0.);
+                    d.circle(at(c), r * kr, fill, 0.);
                 }
                 if w > 0. && col != NONE {
-                    d.circle(at(c), r * k, col, (w * k).max(0.06))
+                    d.circle(at(c), r * kr, col, (w * k).max(0.06))
                 }
             }
-            Vektor::Text([x, y], text, size, col, bold, align) => {
+            Vektor::Text(q, text, size, col, bold, align) => {
+                let (p, k) = (at(q), k * f);
                 if col != NONE && fest {
-                    d.text(x * k, y * k, text, size * k, col, bold, align)
+                    d.text(p.x, p.y, text, size * k, col, bold, align)
                 } else if col != NONE {
                     let t = super::sprache::label(&text, lang, numbers);
                     let ratio = ((text.chars().count() + 1) as f32
                         / (t.chars().count() + 1) as f32)
                         .clamp(0.78, 1.);
-                    d.text(x * k, y * k, t, size * k * ratio, col, bold, align)
+                    d.text(p.x, p.y, t, size * k * ratio, col, bold, align)
                 }
             }
         }
     }
+    stellen.push(d.marks.len());
+    for g in b.gruppen {
+        let anker = Some(pos2(g.anker[0] * k, g.anker[1] * k));
+        d.namen.push(Name { fest: g.fest, ..Name::neu(stellen[g.von], stellen[g.bis], g.schluessel, anker) });
+    }
     Ok((d, k))
 }
 
-fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result<Drawing, String> {
+/// BIM-46: Wand mit eigener Gestalt. Unter einem Dach zählt nur eine Oberkante,
+/// die entlang der Wand steigt oder fällt.
+fn wandform(b: &Book, level: &Doc, w: &crate::kern::Item) -> Option<crate::baukoerper::wandform::Wall> {
+    b.volumes.forms.0.get(&w.id)?;
+    if b.glaswaende.zu(w.id).is_some() {
+        return None;
+    }
+    let holes: Vec<_> = level.items.iter().filter(|o| o.host == w.id && o.kind.is_opening()).collect();
+    let f = crate::baukoerper::wandform::schichtung::geformt(b, w, &holes)?;
+    let schraeg = (f.top(0., 0.) - f.top(f.length(), 0.)).abs() > 1e-3;
+    (schraeg || f.profile.verformt(w.thick) || f.profile.end_height.is_some()).then_some(f)
+}
+/// Umfang einer Ansicht. Abgeleitete Blätter tragen Höhenkoten und
+/// Verweiszeichen, laufende Blätter behalten ihren bisherigen Platzbedarf.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Umfang {
+    Laufend,
+    Abgeleitet,
+}
+
+fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, sprache: Sprache, umfang: Umfang) -> Result<Drawing, String> {
     let mut d = Drawing::default();
     let ax = |p: Pt| match dir {
         0 => (p.x, p.y),
@@ -86,7 +133,9 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
         _ => (-p.y, p.x),
     };
     let unit = 1000. / scale as f32;
-    let x0 = doc
+    // Fester Bezug: Der Wechsel des aktiven Geschosses ändert die Zeichnung nicht.
+    let bezug = b.house.as_ref().map_or(doc, |h| h.doc(doc, h.datum.ground));
+    let x0 = bezug
         .items
         .iter()
         .find(|i| i.kind == Kind::Wall)
@@ -97,13 +146,27 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
     // Außenkante, der Putz deckt den Rand der Dachplatte.
     let giebel = crate::baukoerper::dach::giebel_ansicht(doc, b, ax);
     let bis_aussen = |s: f64| (s - x0) as f32 * unit;
+    // PLN-05: Dachflächen hinter und vor den Wänden.
+    let daecher = super::dachbild::koerper(doc, b, ax);
+    let dach = |d: &mut Drawing, hinten: bool| {
+        let q = |[s, z]: [f64; 2]| pos2(bis_aussen(s), -z as f32 * unit);
+        for k in daecher.iter().filter(|k| k.hinten == hinten) {
+            for (tri, farbe) in &k.dreiecke {
+                d.path(tri.map(q), *farbe, 0.);
+            }
+            for &[von, bis] in &k.kanten {
+                d.line(q(von), q(bis), 0.2, BLACK);
+            }
+        }
+    };
+    dach(&mut d, true);
     for i in 0..h.map_or(1, |h| h.levels.len()) {
         let level = h.map_or(doc, |h| h.doc(doc, i));
         let z = h.map_or(0., |h| h.z(i)) as f32;
         let mut walls = level
             .items
             .iter()
-            .filter(|w| w.kind == Kind::Wall && (x(w.a) - x(w.b)).abs() > 0.01)
+            .filter(|w| w.kind == Kind::Wall && ((x(w.a) - x(w.b)).abs() > 0.01 || wandform(b, level, w).is_some()))
             .collect::<Vec<_>>();
         let depth = |a: Pt, b: Pt| ax(a).1 + ax(b).1;
         walls.sort_by(|a, b| depth(a.a, a.b).total_cmp(&depth(b.a, b.b)));
@@ -146,6 +209,28 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
                     pos2(x(b), -(z + (sill + height) as f32) * unit),
                 )
             };
+            // BIM-46: Alle Seiten in ihrer wirklichen Gestalt, die vordere zuletzt.
+            if let Some(form) = wandform(b, level, w) {
+                let q = |&(p, h): &(Pt, f64)| pos2(x(p), -(z + h as f32) * unit);
+                for f in form.ansicht(|p| ax(p).1) {
+                    let (farbe, rand) = match f.oeffnung {
+                        None => (0xf5f2ea, 0.26),
+                        Some(Kind::Window) => (0xdbecef, 0.23),
+                        Some(_) => (0xdcc4a5, 0.23),
+                    };
+                    for t in &f.streifen {
+                        let mut t: Vec<_> = t.iter().map(q).collect();
+                        d.path(t.clone(), farbe, 0.);
+                        t.push(t[0]);
+                        d.path(t, farbe, 0.05); // Schließt die Naht zum Nachbarstreifen.
+                    }
+                    d.path(f.rand.iter().map(q).collect::<Vec<_>>(), BLACK, rand);
+                    if f.oeffnung == Some(Kind::Window) {
+                        d.path(f.fuss.iter().map(q).collect::<Vec<_>>(), BLUE, 0.35);
+                    }
+                }
+                continue;
+            }
             let mut r = rect(w.a, w.b, 0., w.height);
             // Ein Dach über einem Teil der Wand verkürzt sie nicht.
             if let Some(t) = giebel.iter().find(|t| t.wand == (i, w.id) && !t.flaechen.is_empty()) {
@@ -209,6 +294,7 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
             }
         }
     }
+    dach(&mut d, false);
     // BIM-15: Bekleidung, Pfosten und Riegel vor den Wänden dieser Ansicht.
     for t in crate::fassade::ansicht::ansicht(doc, b, ax) {
         let q = |[s, z]: [f64; 2]| pos2((s - x0) as f32 * unit, -z as f32 * unit);
@@ -247,7 +333,14 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
         return Err("Keine projizierbare Fassade.".into());
     }
     let r = d.bounds();
-    crate::achsen::ansicht::ansicht_zeichnen(&mut d, b, ax, bis_aussen, numbers == 2); // BIM-33
+    crate::achsen::ansicht::ansicht_zeichnen(&mut d, b, ax, bis_aussen, sprache.zahlen == 2); // BIM-33
+    if umfang == Umfang::Abgeleitet {
+        let mut koten = super::dachbild::koten(b, &daecher);
+        for k in &mut koten {
+            k.text = sprache.begriff(&k.text);
+        }
+        super::hoehen::kotenreihe(&mut d, r.left() - 5., &|z| -z as f32 * unit, &koten, sprache.zahlen);
+    }
     d.line(
         r.left_bottom() - vec2(4., 0.),
         r.right_bottom() + vec2(4., 0.),
@@ -257,12 +350,103 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
     Ok(d)
 }
 
+/// Senkrechter Schnitt mit Verweisen auf die Anschlussdetails. Von Hand
+/// versetzte Beschriftungen gelten nur für die Linie A–A (`von_hand`).
+pub(super) fn schnitt(
+    doc: &Doc,
+    b: &Book,
+    axis: crate::querschnitt::Axis,
+    ix: usize,
+    scale: u32,
+    lang: usize,
+    numbers: usize,
+    von_hand: bool,
+) -> Result<(Drawing, Vec<Verweis>), String> {
+    if !axis.valid() {
+        return Err("Schnittlinie fehlt.".into());
+    }
+    let (mut model, mut book) = (doc.clone(), b.clone());
+    if ix >= b.house.as_ref().map_or(1, |h| h.levels.len()) {
+        return Err("Bezugsebene fehlt.".into());
+    }
+    if let Some(h) = &mut book.house {
+        h.switch(&mut model, ix);
+    }
+    let p = crate::schnitt::berechne(&model, axis.a, axis.b);
+    let (img, hits) = schnittbild::zeichne(&model, &book, &p, None);
+    let null = img.nullpunkt;
+    let (mut d, k) = from_image(img, scale, lang, numbers)?;
+    let hand = null.filter(|_| von_hand).map(|[x, y]| Hand {
+        ansicht: Ansicht::Schnitt,
+        texte: &b.texte,
+        abbildung: Abbildung { null: pos2(x * k, y * k), je_m: vec2(1000., -1000.) / scale as f32 },
+    });
+    crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None);
+    let mut links = Vec::new();
+    for hit in hits {
+        let Some(i) = CUTS.iter().position(|c| *c == hit.cut) else {
+            continue;
+        };
+        links.push(Verweis { ort: pos2(hit.x * k, hit.y * k), ziel: Source::Detail(hit.id, i), marke: None });
+    }
+    Ok((d, links))
+}
+/// PLN-05: Schnittlinien mit Verweis an beiden Enden, für Grundriss und
+/// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei.
+pub(super) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
+    let ebene = b.house.as_ref().map_or(0, |h| h.datum.ground);
+    let mut linien = Vec::new();
+    if let Some(a) = b.section {
+        linien.push((a, Source::Section(ebene), "A".to_owned()));
+    }
+    for (name, a) in &b.section_lines {
+        let ziel = Source::Fach(super::schnittlinie::NAME.into(), name.clone());
+        linien.push((*a, ziel, super::schnittlinie::marke(name)));
+    }
+    let mut out = Vec::new();
+    for (a, ziel, marke) in linien.into_iter().filter(|l| l.0.valid()) {
+        let (von, bis) = (at(a.a), at(a.b));
+        let u = (bis - von).normalized();
+        for (p, u) in [(von, u), (bis, -u)] {
+            d.line(p + u * 5., p + u * 12., 0.5, BLACK);
+            out.push(Verweis { ort: p, ziel: ziel.clone(), marke: Some(marke.clone()) });
+        }
+    }
+    out
+}
+/// Verweise auf die vier Ansichten außen an einem Rechteck.
+pub(super) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
+    let orte = [r.center_bottom(), r.left_center(), r.center_top(), r.right_center()];
+    let marken = [["S", "S", "S", "S"], ["W", "O", "W", "O"], ["N", "N", "N", "N"], ["O", "E", "E", "E"]];
+    let marken = marken.map(|m| Some(m[lang.min(3)].to_owned()));
+    let mut out = Vec::new();
+    for (dir, (ort, marke)) in (0u8..).zip(orte.into_iter().zip(marken)) {
+        out.push(Verweis { ort, ziel: Source::Elevation(dir), marke });
+    }
+    out
+}
+/// Alle Verweise eines abgeleiteten Grundrisses.
+fn grundrissverweise(doc: &Doc, b: &Book, ix: usize, m: &Meta, s: &Sheets, d: &mut Drawing) -> Vec<Verweis> {
+    let model = b.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
+    let at = crate::planblatt::lage(model, m.scale);
+    let mut out = schnittmarken(d, b, &at);
+    let r = out.iter().fold(d.bounds(), |r, v| r.union(zeichenplatz(v))).expand(8.);
+    out.extend(ansichtsmarken(r, m.lang));
+    let platziert = s.pages.iter().flat_map(|p| &p.views).filter_map(|v| match &v.source {
+        Source::Fach(art, key) if art == super::abwicklung::NAME => Some(key.as_str()),
+        _ => None,
+    });
+    out.extend(super::abwicklung::verweise(doc, b, ix, platziert, &at));
+    out
+}
+
 fn source(
     doc: &Doc,
     b: &Book,
     v: &View,
     s: &Sheets,
-) -> Result<(Drawing, Vec<(Pos2, Source)>), String> {
+    umfang: Umfang,
+) -> Result<(Drawing, Vec<Verweis>), String> {
     let mut m = b.meta.clone();
     m.lang = s.terms.unwrap_or(m.lang);
     let numbers = s.numbers.unwrap_or(b.meta.lang);
@@ -272,29 +456,18 @@ fn source(
     }
     let mut links = Vec::new();
     let mut d = match v.source {
-        Source::Plan(ix) => crate::planblatt::grundriss(doc, b, &m, ix)?,
-        Source::Elevation(dir) => elevation(doc, b, dir, v.scale, numbers)?,
+        Source::Plan(ix) => {
+            let mut d = crate::planblatt::grundriss_offen(doc, b, &m, ix)?;
+            if umfang == Umfang::Abgeleitet {
+                links = grundrissverweise(doc, b, ix, &m, s, &mut d);
+            }
+            d
+        }
+        Source::Elevation(dir) => elevation(doc, b, dir, v.scale, Sprache { lang: m.lang, zahlen: numbers }, umfang)?,
         Source::Section(ix) => {
-            let axis = b
-                .section
-                .filter(|a| a.valid())
-                .ok_or("Schnittlinie fehlt.")?;
-            let (mut model, mut book) = (doc.clone(), b.clone());
-            if ix >= b.house.as_ref().map_or(1, |h| h.levels.len()) {
-                return Err("Bezugsebene fehlt.".into());
-            }
-            if let Some(h) = &mut book.house {
-                h.switch(&mut model, ix);
-            }
-            let p = crate::schnitt::berechne(&model, axis.a, axis.b);
-            let (img, hits) = schnittbild::zeichne(&model, &book, &p, None);
-            let (d, k) = from_image(img, v.scale, m.lang, numbers)?;
-            for hit in hits {
-                let Some(i) = CUTS.iter().position(|c| *c == hit.cut) else {
-                    continue;
-                };
-                links.push((pos2(hit.x * k, hit.y * k), Source::Detail(hit.id, i)));
-            }
+            let axis = b.section.ok_or("Schnittlinie fehlt.")?;
+            let (d, treffer) = schnitt(doc, b, axis, ix, v.scale, m.lang, numbers, true)?;
+            links = treffer;
             d
         }
         Source::Detail(id, i) => {
@@ -322,6 +495,24 @@ fn source(
             };
             from_image(bild, v.scale, m.lang, numbers)?.0
         }
+        // PLN-05: Zeichnungsarten der Fachmodule.
+        Source::Fach(ref art, ref objekt) => {
+            let art = blattarten::finden(art).ok_or("Diese Blattart kennt die Programmversion nicht.")?;
+            let z = (art.zeichnen)(&Vorlage { doc, book: b, objekt, massstab: v.scale, meta: &m, zahlen: numbers })?;
+            links = z.verweise;
+            let mut d = z.bild;
+            offene_angaben(&mut d, &z.offen);
+            d
+        }
+        // PLN-08
+        Source::Liste(l) => {
+            if s.fortsetzung_fehlt(doc, b, &l) {
+                return Err("Die Liste ist länger geworden. Bitte erneut auf Planblätter legen.".into());
+            }
+            let mut zahlen = m.clone();
+            zahlen.lang = numbers;
+            crate::listen::blatt::zeichnen(doc, b, &m, &zahlen, &l)?
+        }
     };
     for mark in &mut d.marks {
         if let Mark::Text(_, t, ..) = mark {
@@ -340,7 +531,56 @@ fn source(
             *w *= v.pen / 0.25;
         }
     }
+    // PLN-07: Alle Ansichten außer den Details, die DET-05 selbst anordnet.
+    for z in links.iter().filter(|z| z.marke.is_some()) {
+        d.freihalten(zeichenplatz(z));
+    }
+    match v.source {
+        Source::Detail(..) | Source::Liste(_) => {} // PLN-08: Tabellen stehen fest
+        Source::Plan(ix) => crate::planblatt::grundriss_ordnen(&mut d, doc, b, &m, ix),
+        _ => crate::text::papierbild::ordnen(&mut d, None, None),
+    }
     Ok((d, links))
+}
+/// Fehlende Angaben stehen unter der Zeichnung.
+fn offene_angaben(d: &mut Drawing, offen: &[String]) {
+    let r = d.bounds();
+    if !r.is_finite() {
+        return;
+    }
+    for (i, t) in offen.iter().enumerate() {
+        d.text(r.left(), r.bottom() + 5. + 4. * i as f32, format!("Offen · {t}"), 2.5, REJECT, false, -1);
+    }
+}
+/// Platz eines Verweiszeichens mit Marke.
+pub(super) fn zeichenplatz(v: &Verweis) -> Rect {
+    Rect::from_center_size(v.ort, vec2(11., 11.))
+}
+/// Kreis mit Marke, darunter die Nummer des Zielblatts. Ohne Zielblatt steht
+/// dort ein Strich.
+fn verweiszeichen(d: &mut Drawing, v: &Verweis, marke: &str, nr: Option<&str>) {
+    let (p, r) = (v.ort, 5.);
+    d.circle(p, r, 0xffffff, 0.);
+    d.circle(p, r, BLUE, 0.3);
+    d.line(p - vec2(r, 0.), p + vec2(r, 0.), 0.2, BLUE);
+    d.text(p.x, p.y - 2.1, marke, 2.8, BLUE, true, 0);
+    let nr = nr.unwrap_or("–");
+    let groesse = (2.4 * 8. / crate::planblatt::width(nr, 2.4, true).max(8.)).max(1.4);
+    d.text(p.x, p.y + 2.1, nr, groesse, BLACK, true, 0);
+}
+/// Zeichnung mit Verweiszeichen. Die Zeichen brauchen Platz, zählen aber
+/// nicht zum Stand des Modells: Ihre Blattnummer folgt dem Planbuch.
+fn umriss(d: &Drawing, pins: &[Verweis]) -> Rect {
+    pins.iter().filter(|p| p.marke.is_some()).fold(d.bounds(), |r, p| r.union(zeichenplatz(p)))
+}
+fn blattmass(umriss: Rect) -> Vec2 {
+    vec2((umriss.width() + 6.).max(66.), umriss.height() + 15.)
+}
+/// Platzbedarf einer abgeleiteten Ansicht auf dem Blatt.
+pub(super) fn groesse(doc: &Doc, b: &Book, v: &View, s: &Sheets) -> Result<Vec2, String> {
+    let (d, pins) = source(doc, b, v, s, Umfang::Abgeleitet)?;
+    let r = umriss(&d, &pins);
+    if r.is_finite() { Ok(blattmass(r)) } else { Err("Keine gültige Ansicht.".into()) }
 }
 fn fingerprint(d: &Drawing) -> String {
     let mut tmp = Vec::new();
@@ -370,15 +610,15 @@ fn fingerprint(d: &Drawing) -> String {
     }
     crate::referenzen::sha256(&tmp)
 }
-pub(super) fn linked(s: &Sheets, target: Source) -> Option<(usize, usize)> {
-    s.pages.iter().enumerate().find_map(|(i, p)| {
-        p.views
-            .iter()
-            .position(|v| v.source == target)
-            .map(|j| (i, j))
-    })
+pub(super) fn linked(s: &Sheets, target: &Source) -> Option<(usize, usize)> {
+    let suche = |passt: &dyn Fn(&Source) -> bool| {
+        s.pages.iter().enumerate().find_map(|(i, p)| p.views.iter().position(|v| passt(&v.source)).map(|j| (i, j)))
+    };
+    // Der Schnitt A–A ist derselbe, gleich mit welchem Bezugsgeschoss.
+    suche(&|q| q == target)
+        .or_else(|| matches!(target, Source::Section(_)).then(|| suche(&|q| matches!(q, Source::Section(_))))?)
 }
-fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date_lang: usize) {
+fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date_lang: usize, veraltet: bool) {
     let frame = Rect::from_min_max(pos2(8., 8.), pos2(w - 8., h - 8.));
     d.border(frame, BLACK, 0.24);
     d.text(14., 15.5, "KIONOV   /   PLAN", 3., BLUE, true, -1);
@@ -392,22 +632,30 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
         true,
         1,
     );
+    if veraltet {
+        let t = m.t("VERALTET", "SUPERATA", "OUT OF DATE", "PÉRIMÉ");
+        d.text(w - 42., 15.5, t, 3.2, REJECT, true, 1);
+    }
     d.line(pos2(8., 22.), pos2(w - 8., 22.), 0.2, BLACK);
     let y = h - 38.;
     d.line(pos2(8., y), pos2(w - 8., y), 0.3, BLACK);
-    let bar = p.views.first().map_or(50, |v| v.scale);
+    let listen = p.nur_listen(); // PLN-08: ohne Maßstabsleiste
+    let gezeichnet = p.views.iter().find(|v| listen || !matches!(v.source, Source::Liste(_)));
+    let bar = gezeichnet.map_or(50, |v| v.scale);
     let len = if bar == 1 {
         50.
     } else if bar < 20 {
         200.
     } else if bar == 20 {
         1000.
-    } else {
+    } else if bar < 500 {
         2000.
+    } else {
+        20_000.
     };
     let size = len / bar as f32;
     let x = 15.;
-    for i in 0..4 {
+    for i in 0..if listen { 0 } else { 4 } {
         let r = Rect::from_min_size(
             pos2(x + size * i as f32 / 4., y + 13.),
             vec2(size / 4., 2.2),
@@ -420,7 +668,11 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     d.text(
         x,
         y + 7.,
-        format!("1:{bar}   ·   {len:.0} mm"),
+        if listen {
+            m.t("Ohne Maßstab", "Senza scala", "Not to scale", "Sans échelle").to_owned()
+        } else {
+            format!("1:{bar}   ·   {len:.0} mm")
+        },
         2.8,
         BLACK,
         true,
@@ -505,6 +757,14 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
         false,
         -1,
     );
+    // PLN-05: Herkunft eines abgeleiteten Blatts.
+    if let Some(stand) = p.stand.and_then(|nr| s.staende.iter().find(|x| x.nr == nr)) {
+        let mut t = format!("{} {:02}", m.t("Modellstand", "Stato modello", "Model state", "État du modèle"), stand.nr);
+        if !stand.datum.is_empty() {
+            t = format!("{t}   ·   {}", super::sprache::datum(&stand.datum, date_lang));
+        }
+        d.text(w - 69., y + 27., t, 2.5, if veraltet { REJECT } else { GREY }, false, -1);
+    }
 }
 pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layout, String> {
     let sheet = s.pages.get(ix).ok_or("Blatt fehlt.")?;
@@ -519,9 +779,39 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         errors.push("Das Blatt ist leer.".into())
     }
     let safe = Rect::from_min_max(pos2(10., 23.), pos2(w - 10., h - 40.));
-    for (i, v) in sheet.views.iter().enumerate() {
-        let label = v.source.label(m, b);
-        let (mut d, mut pins) = match source(doc, b, v, s) {
+    // PLN-05: Ein abgeleitetes Blatt zeichnet aus seinem Modellstand.
+    let mut veraltet = Vec::new();
+    let mut ohne_stand = false;
+    let modell = super::stand::modell(s, sheet, b).unwrap_or_else(|e| {
+        errors.push(e);
+        ohne_stand = true;
+        None
+    });
+    let (dz, bz) = modell.as_ref().map_or((doc, b), |m| (&m.0, &m.1));
+    let umfang = if sheet.stand.is_some() { Umfang::Abgeleitet } else { Umfang::Laufend };
+    for (i, platz) in sheet.views.iter().enumerate() {
+        let im_stand;
+        let v = if modell.is_some() {
+            im_stand = super::stand::ansicht(platz, bz);
+            &im_stand
+        } else {
+            platz
+        };
+        let label = v.source.label(m, bz);
+        let gezeichnet = source(dz, bz, v, s, umfang);
+        if modell.is_some() {
+            // Verglichen wird die fertige Zeichnung, nicht das ganze Modell.
+            let heute = source(doc, b, &super::stand::ansicht(platz, b), s, umfang);
+            let gleich = match (&gezeichnet, &heute) {
+                (Ok(a), Ok(b)) => fingerprint(&a.0) == fingerprint(&b.0),
+                (Err(_), Err(_)) => true,
+                _ => false,
+            };
+            if !gleich {
+                veraltet.push(label.clone());
+            }
+        }
+        let (mut d, mut pins) = match gezeichnet {
             Ok(ink) => ink,
             Err(e) => {
                 errors.push(format!("{label} · {e}"));
@@ -531,13 +821,12 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
             }
         };
         let hash = fingerprint(&d);
-        let box0 = d.bounds();
+        let box0 = umriss(&d, &pins);
         if !box0.is_finite() {
             return Err(format!("{label} · Keine gültige Ansicht."));
         }
         let pos = pos2(v.x, v.y);
-        let rect =
-            Rect::from_min_size(pos, vec2((box0.width() + 6.).max(66.), box0.height() + 15.));
+        let rect = Rect::from_min_size(pos, blattmass(box0));
         let inside = Rect::from_min_size(pos + vec2(3., 11.), box0.size());
         if !safe.contains_rect(rect) {
             errors.push(format!(
@@ -548,22 +837,28 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         if let Some(other) = windows.iter().find(|o| o.rect.intersects(rect)) {
             errors.push(format!(
                 "{label} überschneidet sich mit {}.",
-                other.source.label(m, b)
+                other.source.label(m, bz)
             ));
         }
         let offset = inside.min - box0.min;
         d.translate(offset);
         drawing.marks.append(&mut d.marks);
-        for (pt, target) in &mut pins {
-            *pt += offset;
-            if linked(s, *target).is_some() {
-                drawing.circle(*pt, 3.8, BLUE, 0.32);
+        for pin in &mut pins {
+            pin.ort += offset;
+            if modell.is_some() {
+                pin.ziel = super::stand::ziel(&pin.ziel, bz, b);
+            }
+            let ziel = linked(s, &pin.ziel).map(|(i, _)| s.pages[i].nr.as_str());
+            match &pin.marke {
+                Some(marke) => verweiszeichen(&mut drawing, pin, marke, ziel),
+                None if ziel.is_some() => drawing.circle(pin.ort, 3.8, BLUE, 0.32),
+                None => {}
             }
         }
         let heading = if let Some(lang) = s.secondary.filter(|l| *l != m.lang) {
             let mut second = m.clone();
             second.lang = lang;
-            format!("{}   /   {}", label, v.source.label(&second, b))
+            format!("{}   /   {}", label, v.source.label(&second, bz))
         } else {
             label
         };
@@ -587,7 +882,7 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         drawing.text(
             rect.right() - 2.,
             pos.y + 4.,
-            format!("1:{}", v.scale),
+            if matches!(v.source, Source::Liste(_)) { String::new() } else { format!("1:{}", v.scale) },
             2.8,
             BLUE,
             true,
@@ -622,14 +917,14 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
                 drawing.text(c.x, c.y - 2., &n.text, 2.7, BLUE, true, 0);
             }
         }
-        let stamp = super::revision::digest(&(&hash, v));
+        let stamp = super::revision::digest(&(&hash, platz));
         if safe.contains_rect(rect) && super::revision::changed(s, &sheet.nr, i, &stamp) {
             super::revision::cloud(&mut drawing, rect);
         }
         windows.push(Window {
             rect,
             inside,
-            source: v.source,
+            source: platz.source.clone(),
             hash,
             stamp,
             pins,
@@ -643,11 +938,14 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         h,
         &mut drawing,
         s.dates.unwrap_or(b.meta.lang),
+        !veraltet.is_empty(),
     );
     Ok(Layout {
         page: Page { w, h, d: drawing },
         windows,
         errors,
+        veraltet,
+        ohne_stand,
     })
 }
 pub(super) fn pdf(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<u8>, String> {

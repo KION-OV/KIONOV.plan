@@ -4,6 +4,10 @@ use crate::{
     kontext::Ziel,
     masszahl::Mass,
     planbild,
+    text::{
+        bildschirm,
+        schild::{Ansicht, Hand},
+    },
 };
 use eframe::egui::*;
 
@@ -742,9 +746,13 @@ impl Plan {
         } else if let Some((old, size)) = self.workspace.plan_rect.replace((r, window)) {
             // Der Grundriss bleibt beim Öffnen und Schließen der Eigenschaften
             // unter dem Zeiger. Nur verdeckte Treffer schieben wir ins Sichtfeld.
-            if self.section.panes.enabled
-                && old.size() != r.size()
-                && self.section.panes.fitted == Some((self.center, self.scale))
+            // Kennzahlen und Hinweiszeile erscheinen nacheinander und schneiden
+            // den eingepassten Plan sonst unten ab. Eine kurze Zeile allein
+            // ändert nichts.
+            let eingepasst = self.section.panes.fitted == Some((self.center, self.scale));
+            let leiste = self.workspace.fit_hoehe - r.height() > 40.;
+            if (leiste || self.section.panes.enabled && old.size() != r.size())
+                && eingepasst
                 && self.drag.is_none() && self.anchor.is_none()
             {
                 self.fit = true;
@@ -763,6 +771,9 @@ impl Plan {
                     }
                 }
                 self.center = self.center + point(shift / self.scale);
+                if eingepasst {
+                    self.section.panes.fitted = Some((self.center, self.scale));
+                }
             }
         }
         self.area = r;
@@ -799,6 +810,7 @@ impl Plan {
                 }
             }
             plate.extend(self.achsen_umfang()); // BIM-33
+            plate.extend(crate::keller::umfang(&self.doc, &self.book, self.book.index())); // BIM-37
             // BIM-42: Eine Halle steht auch ohne Wände im Ausschnitt.
             plate.extend(crate::halle::rechtecke(&self.book, self.book.index()).into_iter().flat_map(|(a, b)| [a, b]));
             let (center, w, h) = bounds(&extent, &plate);
@@ -807,6 +819,7 @@ impl Plan {
                 .min((r.height() - 94.) / h)
                 .clamp(0.0005, 650.);
             self.section.panes.fitted = Some((self.center, self.scale));
+            self.workspace.fit_hoehe = r.height();
             self.fit = false
         }
         let inside = resp.hovered() || resp.dragged();
@@ -831,7 +844,7 @@ impl Plan {
         let raw = point((pos - o) / self.scale);
         let tol = 8. / self.scale as f64;
         let hit = if inside {
-            kern::hit(self.current(), raw, 6. / self.scale as f64)
+            kern::hit(self.current(), self.auf_wandachse(raw), 6. / self.scale as f64)
         } else {
             None
         };
@@ -873,16 +886,20 @@ impl Plan {
         // BIM-34: Räume einer Nutzungseinheit durch Klick wählen.
         let raumwahl = can && self.einheiten_eingabe(ui, &resp, raw);
         let can = can && !raumwahl;
+        let ansicht = Ansicht::Grundriss { ebene: self.book.index() };
         // CAD-14: Ein Zug, der auf einem Text beginnt, verschiebt den Text.
         let grouped = can
             && self.tool == Tool::Select
+            && !self.schild_vorrang(ui, ansicht) // PLN-07
             && !self.text_vorrang(ui, o)
             && !self.bewegung_vorrang(ui, o) // BAA-01
             && self.group_pointer(ui, &resp, raw, q, hit, o);
+        // PLN-07: Maßzahlen und Beschriftungen einzeln versetzen.
+        let schild = can && !grouped && self.schild_eingabe(ui, &resp, ansicht);
         // BIM-12: Deckenwerkzeug und Wahl einer Decke.
-        let decke = can && !grouped && (self.ausbau_bereich_eingabe(ui, &resp, q) || self.decke_eingabe(ui, &resp, raw, q, hit)); // BIM-17: freier Ausbaubereich
+        let decke = can && !grouped && !schild && (self.ausbau_bereich_eingabe(ui, &resp, q) || self.decke_eingabe(ui, &resp, raw, q, hit)); // BIM-17: freier Ausbaubereich
         // CAD-14: Textwerkzeug, Wahl, Verschieben und Inline-Bearbeitung.
-        let text = can && !grouped && !decke && self.text_eingabe(ui, &resp, raw, q, hit, o);
+        let text = schild || (can && !grouped && !decke && self.text_eingabe(ui, &resp, raw, q, hit, o));
         // BAA-01: Bewegungsfläche wählen und direkt verschieben.
         let text = text || (can && !grouped && !decke && self.bewegung_eingabe(ui, &resp, raw, o));
         // CAD-13: Stützen und Träger setzen und wählen.
@@ -927,7 +944,7 @@ impl Plan {
             if resp.drag_started_by(PointerButton::Primary) {
                 let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(pos);
                 let start = point((origin - o) / scale);
-                self.begin_drag(start, kern::hit(&self.doc, start, 8. / scale as f64));
+                self.begin_drag(start, kern::hit(&self.doc, self.auf_wandachse(start), 8. / scale as f64));
             }
             if self.drag.is_some()
                 && (resp.dragged_by(PointerButton::Primary)
@@ -1023,6 +1040,9 @@ impl Plan {
             .map(|v| &v.doc)
             .or_else(|| self.drag.as_ref().and_then(|d| d.trial.as_ref().ok()))
             .unwrap_or(self.current());
+        // PLN-07: Alle Texte bis zum Ende des Laufs ordnet `bildschirm` an.
+        let handlagen = self.schild_texte();
+        let lauf = bildschirm::beginnen(&p);
         self.halle_zeichnen(&p, o, scale); // BIM-42, unter Wänden und Stützen
         let zahlen = planbild::draw_layers(
             &p,
@@ -1077,9 +1097,10 @@ impl Plan {
         self.raumtypen_zeichnen(&p, o, scale); // BIM-35
         self.balkone_zeichnen(&p, o, scale); // BIM-32
         self.aussenleitungen_zeichnen(&p, o, scale); // LAND-10
+        self.kollision_zeichnen(&p, o, scale); // KOD-05
         crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
         crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
-        self.texte_zeichnen(&p, o, scale);
+        bildschirm::fest(&p, || self.texte_zeichnen(&p, o, scale));
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
         self.trinkwasser_zeichnen(&p, o, scale); // SAN-01
@@ -1088,6 +1109,7 @@ impl Plan {
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
         self.einheiten_zeichnen(&p, o, scale); // BIM-34
+        self.listen_zeichnen(&p, o, scale); // PLN-08
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
@@ -1154,6 +1176,21 @@ impl Plan {
         for (s, upper) in visible_stairs(&self.book) {
             crate::treppen_ui::draw_stair(&p, o, scale, s, upper, self.section.panes.picked_stair() == Some(s));
         }
+        self.brandschutz_namen(&p, o, scale); // BRA-01
+        let abbildung = bildschirm::grundriss(o, scale);
+        let hand = Hand { ansicht, texte: &handlagen, abbildung };
+        let schilder = lauf.ordnen(&p, Some(hand));
+        // Der Klick auf eine Maßzahl gilt dort, wo sie jetzt steht.
+        let zahlen: Vec<(u32, Rect)> = zahlen
+            .into_iter()
+            .filter_map(|(id, _)| {
+                let name = format!("mass:{id}");
+                let s = schilder.iter().find(|s| s.frei && s.schluessel.as_deref() == Some(name.as_str()))?;
+                Some((id, s.feld.rahmen()))
+            })
+            .collect();
+        drop(handlagen);
+        let blick = bildschirm::Blick { ansicht, abbildung, schilder };
         if idle && !placing && !raumwahl {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
                 if let Some(k) = stair {
@@ -1178,6 +1215,7 @@ impl Plan {
                 }
             }
         }
+        self.schild_merken(blick);
         if idle && placing {
             self.place_model_line(&p, &resp, r, o, scale, q);
             return;
@@ -1232,10 +1270,15 @@ impl Plan {
                 resp.on_hover_text("Doppelklick zum Bearbeiten der Treppe");
                 CursorIcon::PointingHand
             } else if self.masszahl_bei(pos).is_some() {
-                resp.on_hover_text("Klicken zum Ändern");
+                resp.on_hover_text("Klicken zum Ändern, Ziehen versetzt die Zahl");
                 CursorIcon::Text
             } else if hit.is_some() {
                 CursorIcon::Move
+            } else if self.text.schildzug.is_some() {
+                CursorIcon::Grabbing
+            } else if can && self.schild_bei(ansicht, pos) {
+                resp.on_hover_text("Ziehen versetzt die Beschriftung");
+                CursorIcon::Grab
             } else {
                 CursorIcon::Default
             };

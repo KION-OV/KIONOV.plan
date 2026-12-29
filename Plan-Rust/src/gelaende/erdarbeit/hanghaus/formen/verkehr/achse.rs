@@ -32,6 +32,12 @@ impl Teil {
         }
     }
 }
+/// LAND-12 · Stück der Achse mit Anfang und Ende für die Ausgabe.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in super::super) enum Zugteil {
+    Gerade { a: Pt, b: Pt },
+    Bogen { a: Pt, m: Pt, b: Pt, rechts: bool },
+}
 /// Was zwischen zwei Stationen liegt.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in super::super) enum Stueck {
@@ -306,6 +312,19 @@ impl Achse {
             })
             .collect();
         Ok(out)
+    }
+    /// LAND-12 · Geraden und Bögen in Laufrichtung.
+    pub fn zugteile(&self) -> Vec<Zugteil> {
+        self.teile
+            .iter()
+            .map(|t| {
+                let (a, b) = (t.ort(t.s).0, t.ort(t.s + t.laenge).0);
+                match t.zug {
+                    Zug::Linie { .. } => Zugteil::Gerade { a, b },
+                    Zug::Bogen { m, sinn, .. } => Zugteil::Bogen { a, m, b, rechts: sinn > 0. },
+                }
+            })
+            .collect()
     }
     /// Ort und Laufrichtung.
     pub fn ort(&self, s: f64) -> (Pt, Pt) {

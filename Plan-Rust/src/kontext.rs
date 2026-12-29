@@ -14,6 +14,8 @@ pub(crate) enum Ziel {
     Decke(u32),
     /// Text oder Beschriftung (CAD-14).
     Text(u32),
+    /// Von Hand versetzte Maßzahl oder Beschriftung (PLN-07).
+    Schild(u32),
     /// Stütze oder Träger (CAD-13).
     Tragwerk(crate::stuetze::Teil),
     /// Dach nach Index (BIM-13).
@@ -159,6 +161,7 @@ impl Plan {
                 self.kontext_bewegung_raum(ui, m.punkt); // BAA-01
             }
             Ziel::Text(id) => self.kontext_text(ui, id),
+            Ziel::Schild(id) => self.kontext_schild(ui, id), // PLN-07
             Ziel::Tragwerk(t) => self.kontext_tragwerk(ui, t),
             Ziel::Dach(ix) => {
                 self.kontext_dach(ui, ix, m.punkt);
@@ -230,6 +233,9 @@ impl Plan {
                 // BIM-15: Bekleidung oder Pfosten und Riegel vor dieser Wand.
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)
+                }
+                if punkt(ui, "Wandform …", "") {
+                    self.wandform_oeffnen(id) // BIM-46
                 }
                 self.kontext_achsen(ui, crate::achsen::Glied::Wand(id)); // BIM-33
                 self.kontext_vorbauten(ui, m.punkt); // BIM-38
@@ -390,7 +396,7 @@ impl Plan {
             return;
         }
         let rooms =
-            crate::raeume::mit_oeffnung(&self.doc, self.book.house.as_ref(), self.book.index());
+            crate::raeume::im_projekt(&self.doc, &self.book, self.book.index());
         let raum = rooms.iter().find(|r| innen(&r.punkte, p));
         kopf(
             ui,

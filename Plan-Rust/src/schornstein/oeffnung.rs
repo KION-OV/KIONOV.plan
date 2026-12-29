@@ -3,6 +3,7 @@
 //! mehrschichtige Decken tragen wir sie als benannte Öffnung ein.
 use super::*;
 use crate::baukoerper::dach::{innen, wand, Ebene};
+use crate::brandschutz::formen::{self, Formen};
 use crate::platte::decke::{geometrie, Decken, Oeffnung};
 
 /// Name der Öffnung in einer mehrschichtigen Decke.
@@ -44,6 +45,36 @@ pub(crate) fn je_zug(book: &Book, ebene: usize) -> impl Iterator<Item = (u32, Ve
 /// Umrisse der Öffnungen in der Geschossplatte `ebene`.
 pub(crate) fn oeffnungen(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
     je_zug(book, ebene).map(|x| x.1).collect()
+}
+
+/// Ab dieser Höhe im Raum nimmt ein Zug Grundfläche weg, wie nach
+/// § 3 Abs. 3 Nr. 1 WoFlV.
+const RAUMHOEHE: f64 = 1.5;
+
+/// BIM-47: Außenumrisse der Züge, die im Geschoss `ebene` im Raum stehen. Ein
+/// Zug reicht vom Fuß bis über das Dach, also auch durch alle Geschosse
+/// darüber.
+pub(crate) fn im_geschoss(book: &Book, ebene: usize) -> Vec<Vec<Pt>> {
+    let Some(l) = book.house.as_ref().and_then(|h| h.levels.get(ebene)) else { return Vec::new() };
+    let steht = |z: &&Zug| z.von < ebene || (z.von == ebene && l.clear - z.fuss > RAUMHOEHE);
+    book.schornsteine.zuege.values().filter(steht).map(|z| z.umriss(z.wandung())).collect()
+}
+/// BIM-47: Grundfläche der Züge in einem Raum. Über Treppenöffnungen,
+/// Lufträumen und Schächten ist die Fläche schon abgezogen.
+pub(crate) fn raumabzug(book: &Book, ebene: usize, raum: &[Pt]) -> f64 {
+    let zuege = im_geschoss(book, ebene);
+    if zuege.is_empty() {
+        return 0.;
+    }
+    let alle = zuege.iter().fold(Formen::new(), |f, k| formen::vereint(&f, &formen::aus(k)));
+    let mut im_raum = formen::schnitt(&formen::aus(raum), &alle);
+    for l in book.house.iter().flat_map(|h| h.loecher(ebene)) {
+        im_raum = formen::ohne(&im_raum, &formen::rechteck(l));
+    }
+    for b in book.teilebenen.bereiche.values().filter(|b| b.offen_auf(ebene)) {
+        im_raum = formen::ohne(&im_raum, &formen::aus(&b.kontur));
+    }
+    formen::flaeche(&im_raum)
 }
 
 /// Trägt die Öffnungen in mehrschichtige Decken ein. Eine Decke, die den

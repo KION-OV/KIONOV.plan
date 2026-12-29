@@ -441,7 +441,7 @@ impl Editor {
 }
 impl Plan {
     pub(crate) fn open_earthwork(&mut self, s: &str) {
-        if self.grading.open {
+        if self.grading.open || !self.aussenbereich_offen() {
             return;
         }
         let mut desk = Pad::new(self);

@@ -1,8 +1,10 @@
 //! LIVE-02 · Vordimensionierung und Auslastung beim Zeichnen.
-//! Bericht: Plan-Rust/Test/LIVE-02/Tragwerk.md
+//! LIVE-05 · Dazu Holzbalkendecken, Dächer, Stützen und Träger.
+//! Berichte: Plan-Rust/Test/LIVE-02/Tragwerk.md und
+//! Plan-Rust/Test/LIVE-05/Stuetzen-Holz-Dach.md
 //!
-//! Stufe 1 erkennt Auflager und Spannweiten, Stufe 2 überschlägt die Decken
-//! mit dem vorhandenen Tragwerkskern. Beide lesen nur eine Kopie des Projekts.
+//! Stufe 1 erkennt Auflager und Spannweiten, Stufe 2 überschlägt die
+//! Bauteile mit dem vorhandenen Tragwerkskern. Beide lesen nur eine Kopie des Projekts.
 //! Bestätigte Tragwerksangaben und gespeicherte Ergebnisse bleiben unberührt.
 use super::{Abbruch, Fach, Modellstand, Rechner, Stand};
 use std::sync::{Mutex, OnceLock};

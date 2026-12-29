@@ -157,7 +157,7 @@ impl Model {
                 || walls.iter().map(|w| w.height).fold(0., f64::max),
                 |h| h.levels[ix].clear,
             );
-            let rooms = crate::raeume::mit_oeffnung(plan, h, ix);
+            let rooms = crate::raeume::im_projekt(plan, book, ix);
             let labels = crate::raumdaten::stamps(book, ix, &rooms);
             let start = m.zones.len();
             if rooms.is_empty() {

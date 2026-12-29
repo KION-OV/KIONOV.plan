@@ -21,20 +21,28 @@ mod dachformbild; // BIM-36
 mod vorbaubild; // BIM-38
 pub(crate) mod hallenbild; // BIM-42
 mod richtpreisbild; // KOS-01
+mod kostenbild; // KOS-03
 mod kennzahlenbild; // LIVE-01
+mod beschriftungsbild; // PLN-07
 mod entscheidungsbild; // LIVE-04
+mod planbild; // PLN-05
+mod listenbild; // PLN-08
+mod entwaesserungsbild; // REG-04
+mod tragwerksbild; // LIVE-05
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
 mod erdbaubild; // LAND-06, LAND-07
 mod gartenbild; // LAND-09
+mod kollisionsbild; // KOD-04, KOD-05
 mod leitungsbild; // LAND-10
 pub(crate) mod erschliessungsbild; // BIM-16
 pub(crate) mod achsenbild; // BIM-33
 pub(crate) mod balkonbild; // BIM-32
 pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
+pub(crate) mod wandformbild; // BIM-46
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -180,6 +188,22 @@ const RICHTPREISBILD: usize = LEITUNGSBILD + leitungsbild::NAMEN.len();
 const KENNZAHLENBILD: usize = RICHTPREISBILD + richtpreisbild::NAMEN.len();
 /// LIVE-04: Erstes Bild der Entscheidungen.
 const ENTSCHEIDUNGSBILD: usize = KENNZAHLENBILD + kennzahlenbild::NAMEN.len();
+/// PLN-07: Erstes Bild zu den Beschriftungen.
+const BESCHRIFTUNGSBILD: usize = ENTSCHEIDUNGSBILD + entscheidungsbild::NAMEN.len();
+/// PLN-05: Erstes Bild der abgeleiteten Pläne.
+const PLANBILD: usize = BESCHRIFTUNGSBILD + beschriftungsbild::NAMEN.len();
+/// PLN-08: Erstes Bild der Listen.
+const LISTENBILD: usize = PLANBILD + planbild::NAMEN.len();
+/// REG-04: Erstes Bild zur Grundstücksentwässerung.
+const ENTWAESSERUNGSBILD: usize = LISTENBILD + listenbild::NAMEN.len();
+/// KOD-04, KOD-05: Erstes Bild zu Modellständen und Kollisionen.
+const KOLLISIONSBILD: usize = ENTWAESSERUNGSBILD + entwaesserungsbild::NAMEN.len();
+/// KOS-03: Erstes Bild der Baukosten mit Keller und Außenanlagen.
+const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
+/// LIVE-05: Erstes Bild zum Überschlag von Stäben und Dächern.
+const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
+/// BIM-46: Erstes Bild der Wandformen.
+const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -462,6 +486,14 @@ impl Plan {
         names.extend(richtpreisbild::NAMEN); // KOS-01
         names.extend(kennzahlenbild::NAMEN); // LIVE-01
         names.extend(entscheidungsbild::NAMEN); // LIVE-04
+        names.extend(beschriftungsbild::NAMEN); // PLN-07
+        names.extend(planbild::NAMEN); // PLN-05
+        names.extend(listenbild::NAMEN); // PLN-08
+        names.extend(entwaesserungsbild::NAMEN); // REG-04
+        names.extend(kollisionsbild::NAMEN); // KOD-04, KOD-05
+        names.extend(kostenbild::NAMEN); // KOS-03
+        names.extend(tragwerksbild::NAMEN); // LIVE-05
+        names.extend(wandformbild::NAMEN); // BIM-46
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -644,6 +676,13 @@ impl Plan {
                             || *n == LEITUNGSBILD // LAND-10
                             || *n == KENNZAHLENBILD // LIVE-01
                             || *n == ENTSCHEIDUNGSBILD // LIVE-04
+                            || *n == BESCHRIFTUNGSBILD // PLN-07
+                            || *n == PLANBILD // PLN-05
+                            || *n == LISTENBILD // PLN-08
+                            || *n == ENTWAESSERUNGSBILD // REG-04
+                            || *n == KOLLISIONSBILD // KOD-04, KOD-05
+                            || *n == TRAGWERKSBILD // LIVE-05
+                            || *n == WANDFORMBILD // BIM-46
                     })
                 {
                     r.index = first;
@@ -756,6 +795,14 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
+                n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
+                n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03
+                n if n >= KOLLISIONSBILD => kollisionsbild::screen(self, n - KOLLISIONSBILD), // KOD-04, KOD-05
+                n if n >= ENTWAESSERUNGSBILD => entwaesserungsbild::screen(self, n - ENTWAESSERUNGSBILD), // REG-04
+                n if n >= LISTENBILD => listenbild::screen(self, n - LISTENBILD), // PLN-08
+                n if n >= PLANBILD => planbild::screen(self, n - PLANBILD), // PLN-05
+                n if n >= BESCHRIFTUNGSBILD => beschriftungsbild::screen(self, n - BESCHRIFTUNGSBILD), // PLN-07
                 n if n >= ENTSCHEIDUNGSBILD => entscheidungsbild::screen(self, n - ENTSCHEIDUNGSBILD), // LIVE-04
                 n if n >= KENNZAHLENBILD => kennzahlenbild::screen(self, n - KENNZAHLENBILD), // LIVE-01
                 n if n >= RICHTPREISBILD => richtpreisbild::screen(self, c, n - RICHTPREISBILD), // KOS-01

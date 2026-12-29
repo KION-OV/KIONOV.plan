@@ -88,6 +88,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::strangschema::FACHAUFTRAG,            // SAN-06
     &crate::regenwasser::FACHAUFTRAG,             // REG-01
     &crate::regenwasser::ANLAGENAUFTRAG,          // REG-02, REG-03
+    &crate::regenwasser::VERBUNDAUFTRAG,          // REG-04
     &crate::baukoerper::dach::FACHAUFTRAG,        // BIM-13
     &crate::baukoerper::dach::FORMAUFTRAG,        // BIM-36
     &crate::gruendach::FACHAUFTRAG,               // BIM-23
@@ -104,15 +105,19 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::balkon::FACHAUFTRAG,                  // BIM-32
     &crate::keller::FACHAUFTRAG,                  // BIM-37
     &crate::schornstein::FACHAUFTRAG,             // BIM-37
+    &crate::baukoerper::wandform::fachauftrag::FACHAUFTRAG, // BIM-46
     &crate::raumdaten::FACHAUFTRAG,               // BIM-27
+    &crate::text::FACHAUFTRAG,                    // PLN-07
     &crate::raumtypen::FACHAUFTRAG,               // BIM-35
     &crate::einheiten::FACHAUFTRAG,               // BIM-34
+    &crate::listen::FACHAUFTRAG,                  // PLN-08
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
     &crate::tuer::FACHAUFTRAG,                    // BIM-39
     &crate::glaswand::FACHAUFTRAG,                // BIM-39
     &crate::ausbau::FACHAUFTRAG,                  // BIM-41
     &crate::anschlussdetail::FACHAUFTRAG,         // DET-03, DET-04
     &crate::elektro::FACHAUFTRAG,                 // ELT-09
+    &crate::planbuch::FACHAUFTRAG,                // PLN-05
     &crate::regelwerk::FACHAUFTRAG,
     &crate::richtpreise::FACHAUFTRAG, // KOS-01
     &crate::blender::FACHAUFTRAG,
@@ -123,11 +128,15 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::gelaende::erdarbeit::hanghaus::formen::verkehr::fachauftrag::FACHAUFTRAG, // LAND-08
     &crate::grundstueck::fachauftrag::FLURSTUECKE, // LAND-03
     &crate::grundstueck::fachauftrag::AUFLAGEN,    // LAND-04
+    &crate::grundstueck::lageplan::fachauftrag::FACHAUFTRAG, // LAND-12
+    &crate::grundstueck::fachauftrag::GRUNDLAGEN,  // EUR-08
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUND,     // LAND-06
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUBE,     // LAND-07
     &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::FREIANLAGEN, // LAND-09
     &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::BAEUME,      // LAND-09
     &crate::aussenleitungen::FACHAUFTRAG, // LAND-10
+    &crate::referenzen::staende::FACHAUFTRAG, // KOD-04
+    &crate::kollision::FACHAUFTRAG,       // KOD-05
     &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11
     &crate::mitrechnung::entscheidung::fachauftrag::FACHAUFTRAG, // LIVE-04
     &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02
@@ -298,6 +307,7 @@ pub(crate) fn pruefen(p: &Plan, f: &Fachauftrag, text: &str) -> R<Antwort> {
         .filter(Value::is_object)
         .ok_or("Antwort des Agenten: Der Fachteil „auftrag“ fehlt.")?
         .to_string();
+    crate::hausgruppe::fachauftrag_frei(&p.book, f.name)?; // BIM-47
     let vorschau = (f.vorschau)(p, &json)?;
     Ok(Antwort::Vorschlag(Vorschlag {
         anlass,

@@ -312,8 +312,11 @@ pub(crate) enum Action {
     Hallenbau, // BIM-42
     Balkone, // BIM-32
     Aussenleitungen, // LAND-10
+    Staende, // KOD-04
+    Kollisionen, // KOD-05
     Keller, // BIM-37
     Schornstein, // BIM-37
+    Wandformen, // BIM-46
     Heizlast, // HEI-01
     Volumes,
     Gable,
@@ -336,6 +339,8 @@ pub(crate) enum Action {
     FireSections,
     /// BIM-34 · Wohnungen und Nutzungseinheiten mit laufenden Flächen.
     Units,
+    /// PLN-08 · Räume, Türen, Fenster und Bauteile als Listen.
+    Schedules,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -887,6 +892,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
     ),
+    // BIM-46
+    cmd!(
+        Action::Wandformen,
+        "Wandformen",
+        "",
+        "rect",
+        "Gebogene und geneigte Wände, andere Dicke oder Höhe am Ende, Dachanschluss und schräge Laibungen"
+    ),
     cmd!(
         Action::DrawProfiles,
         "Profile zeichnen",
@@ -1021,11 +1034,32 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
     ),
     cmd!(
+        Action::Schedules,
+        "Listen und Raumbuch",
+        "",
+        "rect",
+        "Räume, Türen, Fenster und Bauteile je Bauzustand sehen und auf Planblätter legen"
+    ),
+    cmd!(
         Action::References,
         "IFC überlagern",
         "",
         "rect",
         "Referenzen ausrichten und vergleichen"
+    ),
+    cmd!(
+        Action::Staende,
+        "Stände vergleichen",
+        "",
+        "rect",
+        "Zwei Projektstände oder Fachmodelle vergleichen: Geometrie, Typ und Eigenschaften"
+    ),
+    cmd!(
+        Action::Kollisionen,
+        "Kollisionen & Wartungsräume",
+        "",
+        "rect",
+        "Überschneidungen, Mindestabstände und Wartungsbereiche der Leitungen prüfen"
     ),
     cmd!(
         Action::Bcf,
@@ -1490,6 +1524,7 @@ impl Plan {
             Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
             Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
             Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
+            Action::Wandformen => crate::werkbereich::oeffnen::<crate::baukoerper::wandform::auftrag::Bereich>(self), // BIM-46
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
@@ -1514,7 +1549,10 @@ impl Plan {
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
             Action::Units => self.einheiten.fenster = true, // BIM-34
+            Action::Schedules => self.listen_oeffnen(), // PLN-08
             Action::References => self.open_references(),
+            Action::Staende => self.staende_oeffnen(), // KOD-04
+            Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),
             Action::Empty => {

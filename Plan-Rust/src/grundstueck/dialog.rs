@@ -4,6 +4,7 @@
 //! wird als ein zurücknehmbarer Projektschritt.
 use super::*;
 use crate::app::{bold, sem, txt, Plan, INK, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE, WARNUNG, GUT, EDGE};
+use crate::gelaende::erdarbeit::hanghaus::formen::garten::karte::Kartenzug;
 use eframe::egui::*;
 use std::io::Read;
 use std::path::Path;
@@ -11,8 +12,13 @@ use std::path::Path;
 mod auflagen; // LAND-04
 mod austausch; // LAND-15
 mod flurstuecke; // LAND-03
+mod lageplan; // LAND-12
+mod grundlagen; // EUR-08
 mod luftbild; // LAND-13
 mod umgebung; // LAND-03
+
+/// Rasen, Pflanzflächen und Bäume, wie im Lageplan des Geländes.
+const GARTEN: Color32 = Color32::from_rgb(52, 98, 48);
 
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Werkzeug {
@@ -28,7 +34,10 @@ enum Reiter {
     Kataster,
     Flurstuecke,
     Umgebung,
+    Grundlagen, // EUR-08
     Baufenster,
+    /// LAND-12
+    Lageplan,
 }
 
 #[derive(Default)]
@@ -66,6 +75,9 @@ pub(crate) struct Ansicht {
     flur: flurstuecke::Eingabe,
     umfeld: umgebung::Eingabe,
     bau: auflagen::Eingabe,
+    /// LAND-12
+    plan: lageplan::Eingabe,
+    grund: grundlagen::Eingabe, // EUR-08
     /// LAND-15 · Format der Austauschdatei.
     ausgabe: Option<Format>,
     /// LAND-13 · Ordner der Projektdatei, dort liegen Luftbilder.
@@ -141,6 +153,10 @@ impl Ansicht {
             }
             9 | 10 => a.hauslage_zeigen(super::auflagen::haus::BESTAND, ix == 10), // LAND-14
             5 => a.hauslage_zeigen(beispiel::LAGE_B, true),
+            11..=14 => a.lageplan_probe(ix - 11), // LAND-12
+            // EUR-08
+            15 => a.grundlagen_zeigen(),
+            16 => a.hauslage_zeigen(super::auflagen::gemeinde::HAUS_WEST, false),
             // LAND-15
             _ => {
                 a.reiter = Reiter::Flurstuecke;
@@ -445,6 +461,7 @@ impl Ansicht {
         let w = crate::bereich::breite(c, 620.);
         let h = crate::bereich::hoehe(c, id, 300., 320.);
         let umrisse = p.gebaeude_umrisse();
+        let garten = p.book.site.freianlagen(); // LAND-09
         if self.reiter == Reiter::Baufenster {
             self.auflagen_rechnen(p);
         }
@@ -462,7 +479,9 @@ impl Ansicht {
                     (Reiter::Kataster, "Kataster und Kontext"),
                     (Reiter::Flurstuecke, "Flurstücke"),
                     (Reiter::Umgebung, "Umgebung"),
+                    (Reiter::Grundlagen, "Was gilt hier"),
                     (Reiter::Baufenster, "Baufenster"),
+                    (Reiter::Lageplan, "Lageplan und Absteckung"),
                 ] {
                     ui.selectable_value(&mut self.reiter, r, t);
                 }
@@ -474,13 +493,19 @@ impl Ansicht {
                 });
             });
             ui.separator();
-            self.werkzeugleiste(ui, plan);
+            if self.reiter == Reiter::Lageplan {
+                self.lageplan_leiste(ui, plan);
+            } else {
+                self.werkzeugleiste(ui, plan);
+            }
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(vec2(w - 366., h), Layout::top_down(Align::Min), |ui| {
                     if self.reiter == Reiter::Baufenster && self.bau.im_schnitt {
                         self.schnitt_zeichnen(ui, h);
+                    } else if self.reiter == Reiter::Lageplan {
+                        self.lageplan_zeichnen(ui, h);
                     } else {
-                        self.karte_zeichnen(ui, h, &umrisse, &meldungen);
+                        self.karte_zeichnen(ui, h, &umrisse, &garten, &meldungen);
                     }
                 });
                 ui.allocate_ui_with_layout(vec2(354., h), Layout::top_down(Align::Min), |ui| {
@@ -490,12 +515,16 @@ impl Ansicht {
                             Reiter::Kataster => self.seitenleiste(ui, plan),
                             Reiter::Flurstuecke => self.flurstuecke_seite(ui),
                             Reiter::Umgebung => self.umgebung_seite(ui),
+                            Reiter::Grundlagen => self.grundlagen_seite(ui, plan),
                             Reiter::Baufenster => self.auflagen_seite(ui, plan),
+                            Reiter::Lageplan => self.lageplan_seite(ui, plan),
                         }
                     });
                 });
             });
             ui.separator();
+            // LAND-12 zeigt seine offenen Angaben selbst.
+            let meldungen = if self.reiter == Reiter::Lageplan { &[][..] } else { &meldungen[..] };
             for meldung in meldungen.iter().take(8) {
                 let farbe = match meldung.stufe {
                     Stufe::Fehler => RED,
@@ -532,8 +561,12 @@ impl Ansicht {
                 Err(e) => self.fehler = e,
             }
         }
+        self.lageplan_ausfuehren(p); // LAND-12
+        // Nach einem gespeicherten Schritt beginnt der Standort mit dem neuen Stand.
+        let zurueck = if self.plan.gespeichert { Ende::Uebernommen } else { Ende::Schliessen };
+        self.grundlagen_ausfuehren(p);
         if verwerfen {
-            return Ende::Schliessen;
+            return zurueck;
         }
         if uebernehmen {
             return match p.grundstueck_uebernehmen(self.basis.as_deref(), self.entwurf.clone()) {
@@ -546,14 +579,14 @@ impl Ansicht {
         }
         if schliessen || antwort.should_close() {
             if !self.offen_geaendert() {
-                return Ende::Schliessen;
+                return zurueck;
             }
             self.fehler = "Bitte die Änderungen übernehmen oder verwerfen.".into();
         }
         Ende::Offen
     }
 
-    fn karte_zeichnen(&mut self, ui: &mut Ui, h: f32, umrisse: &[(String, Vec<Pt>)], meldungen: &[Meldung]) {
+    fn karte_zeichnen(&mut self, ui: &mut Ui, h: f32, umrisse: &[(String, Vec<Pt>)], garten: &[Kartenzug], meldungen: &[Meldung]) {
         let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click_and_drag());
         let painter = ui.painter_at(r);
         painter.rect_filled(r, 6, PAPER);
@@ -591,6 +624,7 @@ impl Ansicht {
         let welt = |q: Pos2| [mitte[0] + ((q.x - zentrum.x) / massstab) as f64, mitte[1] - ((q.y - zentrum.y) / massstab) as f64];
         // LAND-13 · Das Luftbild liegt unter allem anderen.
         let luftbild = self.luftbilder_zeichnen(&painter, &g, &bild);
+        let lauf = crate::text::bildschirm::beginnen(&painter); // PLN-07
         // Kontext zuerst, gestrichelt und gedämpft.
         let kontext_farbe = Color32::from_rgb(196, 120, 40);
         for c in &g.kontext {
@@ -638,6 +672,16 @@ impl Ansicht {
         // Gebäude
         let ueber = meldungen.iter().any(|m| m.stufe == Stufe::Fehler && m.thema == Thema::Grenze);
         if let Some(lage) = g.lage {
+            // REG-04: Freianlagen unter den Gebäuden, Bestand und Entfall gestrichelt.
+            for z in garten {
+                let pts: Vec<Pos2> = z.punkte.iter().map(|&p| bild(lage.gitter(p))).collect();
+                let s = Stroke::new(z.breite, if z.gruen { GARTEN } else { SUB });
+                if z.gestrichelt {
+                    painter.extend(Shape::dashed_line(&pts, s, 7., 4.));
+                } else {
+                    painter.add(Shape::line(pts, s));
+                }
+            }
             for (_, ring) in umrisse {
                 let pts: Vec<Pos2> = ring.iter().map(|&p| bild(lage.gitter(p))).collect();
                 if pts.len() >= 3 {
@@ -667,7 +711,10 @@ impl Ansicht {
         let laenge = [1., 2., 5., 10., 20., 50., 100., 200., 500., 1000.].into_iter().find(|&m| m * massstab >= 60.).unwrap_or(1000.);
         let a = r.left_bottom() + vec2(14., -16.);
         painter.line_segment([a, a + vec2(laenge * massstab, 0.)], Stroke::new(3_f32, INK));
-        painter.text(a + vec2(0., -6.), Align2::LEFT_BOTTOM, format!("{laenge} m · Gitternord oben"), sem(10.5), INK);
+        crate::text::bildschirm::fest(&painter, || {
+            painter.text(a + vec2(0., -6.), Align2::LEFT_BOTTOM, format!("{laenge} m · Gitternord oben"), sem(10.5), INK)
+        });
+        lauf.ordnen(&painter, None);
         painter.rect_stroke(r, 6, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
         // Klick: Grenzpunkt fangen oder Flurstück wählen
         if res.clicked() {

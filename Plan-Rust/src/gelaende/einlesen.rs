@@ -18,6 +18,11 @@ mod formate;
 mod tests;
 pub(super) use formate::ENDUNGEN;
 use formate::{Raster, Roh};
+/// LAND-12 · Dreiecke und Lagebezug einer Datei, wie sie der Leser sieht.
+#[cfg(test)]
+pub(crate) fn probe(endung: &str, text: &str) -> R<(Vec<[[f64; 3]; 3]>, Option<Bezug>)> {
+    formate::lesen(endung, text).map(|r| (r.dreiecke, r.bezug))
+}
 
 type R<T> = Result<T, String>;
 /// Zwei Orte gelten als derselbe Punkt.

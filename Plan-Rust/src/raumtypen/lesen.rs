@@ -85,6 +85,7 @@ impl Blick<'_> {
             let vorgabe = self.b.walls.get(&i.host).and_then(|s| s.lintels.as_ref()?.get(&id).copied());
             sturz = vorgabe.map(|mm| Sturz { mm });
         }
+        let glaswand = self.b.glaswaende.zu(id).filter(|_| i.kind == Kind::Wall);
         let aufbau = if i.kind == Kind::Wall { self.b.walls.get(&id) } else { self.b.windows.get(&id) };
         Some(Bauteil {
             item: n,
@@ -96,6 +97,7 @@ impl Blick<'_> {
             sturz,
             wirt: teil.and_then(|t| t.wirt),
             kreis: self.b.tech.kreis(id, |p| lage.zurueck(p), lage.quer()),
+            glaswand: glaswand.map(|g| if lage.gespiegelt { g.gespiegelt() } else { g.clone() }),
         })
     }
     pub fn moebel(self, lage: &Lage, id: &str) -> Option<Piece> {
@@ -200,6 +202,11 @@ pub(super) fn unterschiede(soll: &Teil, ist: &Teil) -> Felder {
                     (a, b) => a.is_none() && b.is_none(),
                 };
                 merke(!gleich, Feld::Ausfuehrung);
+                let gleich = match (&s.glaswand, &i.glaswand) {
+                    (Some(a), Some(b)) => a.gleich(b),
+                    (a, b) => a.is_none() && b.is_none(),
+                };
+                merke(!gleich, Feld::Glasraster);
             }
             merke(weit(a.height, b.height), Feld::Hoehe);
             merke(s.aufbau != i.aufbau, Feld::Aufbau);
@@ -276,6 +283,18 @@ pub(super) fn mischen(typ: &Teil, ist: Option<&Teil>, eigen: &Felder) -> Teil {
                 // Ein bewusst gehaltenes Maß bleibt es auch gegenüber dem Bauteiltyp.
                 if t.nummer == j.nummer {
                     t.lokal |= j.lokal & lokale_masse(typ, eigen);
+                }
+            }
+            if hat(Feld::Glasraster) {
+                n.glaswand.clone_from(&i.glaswand);
+            }
+            // Eine Wand trägt entweder ein Glasraster oder Schichten. Was im
+            // Vorkommen abweicht, geht vor.
+            if n.glaswand.is_some() && (n.aufbau.is_some() || n.bauteiltyp.is_some()) {
+                if hat(Feld::Glasraster) {
+                    (n.aufbau, n.bauteiltyp) = (None, None);
+                } else {
+                    n.glaswand = None;
                 }
             }
         }

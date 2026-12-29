@@ -3,6 +3,7 @@
 use super::*;
 mod ansicht;
 pub(crate) mod durchbruch;
+pub(crate) mod gesamt; // KOD-05
 pub(crate) mod oeffnungen;
 mod route;
 pub(crate) mod umleitung;
@@ -55,6 +56,8 @@ struct Hit {
     depth: f64,
     hard: bool,
     structure: bool,
+    /// KOD-05: Gemessener Abstand in m, nur in der Gesamtprüfung.
+    abstand: Option<f64>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Edge {
@@ -316,6 +319,7 @@ fn plate_hit(
     plate: &crate::gebaeude::Plate,
     top: f64,
     loecher: &[(Pt, Pt)],
+    ringe: &[Vec<Pt>],
 ) -> Option<f64> {
     let mut t = [0., 1.];
     let length = e.a.dist(e.b);
@@ -338,6 +342,9 @@ fn plate_hit(
         }) {
             return None;
         }
+        if !ringe.is_empty() && !steht_auf(lo, hi, &plate.outline, loecher, ringe) {
+            return None;
+        }
         let overlaps = inside(e.a, &plate.outline)
             || plate
                 .outline
@@ -349,11 +356,12 @@ fn plate_hit(
                 });
         return overlaps.then_some((t[0] + t[1]) * 0.5);
     }
-    for side in offsets(e, r, &plate.outline, std::iter::empty()) {
+    for side in offsets(e, r, &plate.outline, ringe.iter().flatten().copied()) {
         let delta = n * side;
         let a = e.a + delta;
         let end = e.b + delta;
-        let spans = crate::platte::strecken(&plate.outline, a, end)
+        let spans = crate::platte::strecken(&plate.outline, a, end);
+        let spans = crate::teilgeschoss::platte::ohne(ringe, spans, a, end)
             .into_iter()
             .map(|(x, y)| (x / length, y / length));
         for (u, v) in spans {
@@ -375,6 +383,28 @@ fn plate_hit(
         }
     }
     None
+}
+/// BIM-47: Liegt noch ein Stück Platte im Querschnitt `lo` bis `hi` einer
+/// Steigleitung, wenn alle Öffnungen abgezogen sind?
+fn steht_auf(lo: Pt, hi: Pt, umriss: &[Pt], loecher: &[(Pt, Pt)], ringe: &[Vec<Pt>]) -> bool {
+    use crate::teilgeschoss::{platte, schnittflaeche};
+    let eck = |lo: Pt, hi: Pt| vec![lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)];
+    let offen: Vec<_> = loecher.iter().map(|(a, b)| eck(*a, *b)).chain(ringe.iter().cloned()).collect();
+    let rest = platte::dreiecke(&platte::ringe(&eck(lo, hi), &[], &offen));
+    rest.iter().map(|t| schnittflaeche(t, umriss)).sum::<f64>() > EPS
+}
+/// BIM-47: Freie Öffnungen in der Platte unter Geschoss `ix`. Schornstein,
+/// Aufzug und Rampe füllen ihre Öffnung selbst, dort bleibt die Platte ein
+/// Hindernis.
+fn freie_oeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
+    use crate::teilgeschoss::Art;
+    let aufzug = |id: u32| b.erschliessung.schaechte.values().any(|s| s.bereich == id && s.angabe.aufzug.is_some());
+    let frei = b.teilebenen.bereiche.values().filter(|l| l.offen_auf(ix) && l.art != Art::Rampe && !aufzug(l.id));
+    frei.map(|l| l.kontur.clone()).collect()
+}
+/// BIM-47: Öffnungen der Dacheinbauten in der Dachplatte.
+fn dachloecher(b: &Book) -> Vec<Vec<Pt>> {
+    crate::dacheinbau::platte::loecher(b).into_iter().map(|l| l.ring).collect()
 }
 // Zwei Leitungskörper. Höhenintervall im zweidimensionalen Parameterraum
 // schneiden, dann das Minimum des horizontalen Abstands darin bestimmen.
@@ -429,7 +459,29 @@ fn pipe_hit(a: Edge, b: Edge, r: f64, h: f64) -> Option<f64> {
     }
     best.1
 }
+/// KOD-05: Stelle und Abstand. `hit` prüft mit einem Zuschlag in m. Ohne
+/// Treffer beim Zuschlag null liegt der Abstand zwischen null und `reserve`.
+fn messen(hit: &dyn Fn(f64) -> Option<f64>, reserve: f64, genau: bool) -> Option<(f64, Option<f64>)> {
+    if let Some(t) = hit(0.) {
+        return Some((t, None));
+    }
+    let mut stelle = hit(reserve)?;
+    let (mut frei, mut nah) = (0., reserve);
+    for _ in 0..if genau { 24 } else { 0 } {
+        let mitte = (frei + nah) * 0.5;
+        if let Some(t) = hit(mitte) {
+            (stelle, nah) = (t, mitte);
+        } else {
+            frei = mitte;
+        }
+    }
+    Some((stelle, Some(nah)))
+}
 fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
+    befunde(e, c, g, d, b, false)
+}
+/// `genau` misst bei jeder Unterschreitung auch den Abstand.
+fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> Vec<Hit> {
     let mut hits = vec![];
     let width = c.size[0] * 0.0005;
     let height = c.size[1] * 0.0005;
@@ -456,20 +508,16 @@ fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
                       depth: f64,
                       structure: bool,
                       hit: &dyn Fn(f64) -> Option<f64>| {
-        let mut loc = hit(0.);
-        let hard = loc.is_some();
-        if !hard {
-            loc = hit(reserve)
-        }
-        if let Some(t) = loc {
+        if let Some((t, abstand)) = messen(hit, reserve, genau) {
             hits.push(Hit {
                 key,
                 title,
                 p: e.at(t),
                 z: e.elevation(t),
                 depth,
-                hard,
+                hard: abstand.is_none(),
                 structure,
+                abstand,
             })
         }
     };
@@ -521,21 +569,29 @@ fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
         if let Some(h) = &b.house {
             let plate = &h.levels[ix].plate;
             let loecher = h.loecher(ix);
+            let ringe = freie_oeffnungen(b, ix);
             record(
                 b.identity.key(&format!("slab/{ix}")),
                 format!("Platte · {}", b.level_name(ix)),
                 plate.depth(),
                 e.a.dist(e.b) < EPS,
-                &|clear| plate_hit(e, width + clear, height + clear, plate, z, &loecher),
+                &|clear| plate_hit(e, width + clear, height + clear, plate, z, &loecher, &ringe),
             );
             if ix + 1 == h.levels.len() {
                 let top = z + h.levels[ix].clear + h.roof.depth();
+                // Die Einbauten nur prüfen, wenn die Leitung die Platte trifft.
+                let ringe = std::cell::OnceCell::new();
                 record(
                     b.identity.key("roof-slab"),
                     "Dachplatte".into(),
                     h.roof.depth(),
                     e.a.dist(e.b) < EPS,
-                    &|clear| plate_hit(e, width + clear, height + clear, &h.roof, top, &[]),
+                    &|clear| {
+                        let (r, half) = (width + clear, height + clear);
+                        plate_hit(e, r, half, &h.roof, top, &[], &[])?;
+                        let ringe = ringe.get_or_init(|| dachloecher(b));
+                        plate_hit(e, r, half, &h.roof, top, &[], ringe)
+                    },
                 );
             }
             for stair in h.stairs.iter().filter(|s| s.lower == ix) {

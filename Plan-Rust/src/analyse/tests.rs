@@ -453,3 +453,19 @@ fn feste_prueffelder_bleiben_vollstaendig_und_bei_gleichstand_stabil() {
             .all(|(i, p)| p.id == i + 1 && p.first == 2));
     }
 }
+
+/// BIM-47: Fläche und Volumen der Zonen ohne den Schornstein, siehe
+/// `Test/BIM-47/Handrechnung.md`, Abschnitt 7.
+#[test]
+fn zonen_ohne_schornstein() {
+    use crate::fensterprobe::{kellerbild, schornsteinbild};
+    let mut p = Box::new(crate::app::Plan::new(&Context::default()));
+    let (doc, book) = kellerbild::am_hang();
+    p.load_project(doc, book, "BIM-47");
+    schornsteinbild::dach(&mut p);
+    schornsteinbild::tu(&mut p, &schornsteinbild::zug());
+    let m = Model::from_plan(&p.doc, &p.book);
+    assert_eq!(m.zones.len(), 2);
+    assert!(m.zones.iter().all(|z| (z.area - 69.3664).abs() < 1e-6));
+    assert!((m.zones[0].volume - 159.54272).abs() < 1e-6);
+}

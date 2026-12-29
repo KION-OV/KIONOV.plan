@@ -495,6 +495,32 @@ fn garten_bei_mehreren_haeusern_nur_einmal() {
     assert_eq!(t.rows.iter().filter(|r| r[1] == beet).count(), 1);
 }
 
+/// BIM-47: Das zweite Haus steht auf dem Grundstück und belegt dort Fläche.
+/// Sollwerte in Test/BIM-47/Handrechnung.md, Abschnitt 4.
+#[test]
+fn flaechenbilanz_zaehlt_alle_haeuser() {
+    let mut p = projekt(&Fall::garten());
+    crate::hausgruppe::tests::nachbar(&mut p);
+    let mut stelle = |x: f64, y: f64, drehung: f64| {
+        let h = &mut p.book.hausgruppe.haeuser[1];
+        (h.lage, h.drehung) = (Pt::new(x, y), drehung);
+        let b = bilanz::auswertung(&p.book).unwrap().1;
+        nahe(b.felder.iter().map(|f| f.m2).sum::<f64>() + b.ohne, 576.);
+        let m2 = |n: &str| b.feld(n).map_or(0., |f| f.m2);
+        [m2("Gebäude"), m2("Staudenbeet"), m2("Rasen Süd"), b.ohne]
+    };
+    for (lage, soll) in [
+        // Außerhalb des Grundstücks zählt das Haus nicht.
+        ((40., 0., 0.), [0., 12., 96., 431.]),
+        ((14., 1., 0.), [55.29, 12., 96., 375.71]),
+        ((14., 12., 90.), [55.29, 12., 96., 375.71]),
+        ((14., 8., 0.), [55.29, 6.7275, 90.7275, 386.255]),
+    ] {
+        let ist = stelle(lage.0, lage.1, lage.2);
+        ist.into_iter().zip(soll).for_each(|(a, b)| nahe(a, b));
+    }
+}
+
 #[test]
 fn garten_baum_der_umgebung_zaehlt_nur_einmal() {
     let lage = Lage {
@@ -711,4 +737,21 @@ fn garten_bedienung_am_einstieg() {
     assert_eq!((da.flaechen.len(), da.baeume.len()), (1, 1));
     assert!(t.p.apply_step(false).unwrap());
     assert_eq!(t.p.book.site, vorher);
+}
+
+/// REG-04: Die Karte im Bereich „Grundstück“ zeigt alle Freianlagen. Bestand
+/// und Entfall sind gestrichelt, entfallende Bäume ohne Krone.
+#[test]
+fn freianlagen_fuer_die_grundstueckskarte() {
+    let f = Fall::garten();
+    let g = f.g();
+    let zuege = f.s.site.freianlagen();
+    let linien: usize = g.linien.iter().map(|l| l.zerlegt()).map(|(a, b)| a.len() + b.len()).sum();
+    let kronen = g.baeume.iter().filter(|b| b.krone.is_some() && b.zustand != Zustand::Entfall).count();
+    let soll = g.flaechen.len() + linien + g.baeume.len() + kronen + g.dinge.len();
+    assert_eq!(zuege.len(), soll);
+    let erste = &zuege[0];
+    assert_eq!(erste.punkte.len(), g.flaechen[0].ring.len() + 1);
+    assert_eq!(erste.gestrichelt, g.flaechen[0].zustand != Zustand::Planung);
+    assert!(Site::default().freianlagen().is_empty());
 }

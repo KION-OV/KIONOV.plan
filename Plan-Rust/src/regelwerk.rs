@@ -18,6 +18,7 @@ mod ansicht;
 mod beispiele;
 mod fachauftrag; // KI-10
 mod formular;
+pub(crate) mod grundlage; // EUR-08
 mod profil;
 mod schnittstelle;
 mod stand;

@@ -76,7 +76,7 @@ fn auszug(p: &Plan) -> R<Value> {
         if a.angaben(e).is_empty() {
             continue;
         }
-        match auswerten(&p.book, a) {
+        match auswerten_mit(&p.doc, &p.book, a) {
             Ok(x) => {
                 let texte = x.meldungen.iter().filter(|m| m.stufe == Stufe::Offen);
                 offen.extend(texte.map(|m| json!(format!("{}: {}", a.name(), m.text))));
@@ -147,7 +147,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     for a in betroffen {
         let rechne = |b: &Book| {
             let leer = a.angaben(&b.regenwasser).is_empty();
-            (!leer).then(|| auswerten(b, a)).transpose()
+            (!leer).then(|| auswerten_mit(&p.doc, b, a)).transpose()
         };
         let alt = rechne(&p.book).ok().flatten();
         let neu = match rechne(&w.book) {

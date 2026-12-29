@@ -1,5 +1,5 @@
 //! Derselbe Vektorinhalt für Zeichenfläche und SVG-Ausgabe.
-use crate::{app::sem, detail::*};
+use crate::{app::sem, detail::*, text::bildschirm};
 use eframe::egui::*;
 use std::fmt::Write;
 type P = [f32; 2];
@@ -18,7 +18,19 @@ pub struct Bild {
     /// Alle Texte stehen schon in der Sprache des Blatts. Das Planbuch lässt
     /// Wortlaut und Schriftgröße dann stehen.
     pub(crate) fest: bool,
+    /// PLN-07: Lage von Station 0 und Höhe 0 in Zeicheneinheiten. Nur bei
+    /// einem Schnitt durch das Gebäude gesetzt.
+    pub(crate) nullpunkt: Option<P>,
+    pub(crate) gruppen: Vec<Gruppe>,
     links: Vec<(usize, usize)>,
+}
+/// Zusammengehörige Marken einer Beschriftung, etwa Höhenkote mit Dreieck.
+pub(crate) struct Gruppe {
+    pub von: usize,
+    pub bis: usize,
+    pub schluessel: String,
+    pub anker: P,
+    pub fest: bool,
 }
 fn color(c: u32) -> Color32 {
     if c == NONE {
@@ -41,6 +53,17 @@ pub(crate) fn escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 impl Bild {
+    /// Alles ab Marke `von` ist eine Beschriftung mit Bezugspunkt `anker`.
+    pub(crate) fn gruppe(&mut self, von: usize, schluessel: impl Into<String>, anker: P) {
+        self.gruppen.push(Gruppe { von, bis: self.marks.len(), schluessel: schluessel.into(), anker, fest: false });
+    }
+    /// Wie [`Self::gruppe`], die Texte bleiben an ihrer Stelle.
+    pub(crate) fn gruppe_fest(&mut self, von: usize, anker: P) {
+        self.gruppe(von, "", anker);
+        if let Some(g) = self.gruppen.last_mut() {
+            g.fest = true;
+        }
+    }
     pub fn param(&mut self, field: usize) {
         if field < FIELDS.len() && matches!(self.marks.last(), Some(Mark::Text(..))) {
             self.links.push((self.marks.len() - 1, field))
@@ -104,7 +127,12 @@ impl Bild {
                 Stroke::new((k * w).max(if small { 0.42 } else { 0.65 }), color(c))
             }
         };
+        let laeuft = !self.gruppen.is_empty() && bildschirm::aktiv();
+        let mut stellen = Vec::new();
         for mark in &self.marks {
+            if laeuft {
+                stellen.push(bildschirm::stelle(p));
+            }
             match mark {
                 Mark::Line(a, b, w, c) => {
                     p.line_segment([pos(a), pos(b)], pen(*w, *c));
@@ -146,6 +174,10 @@ impl Bild {
                     }
                 }
             }
+        }
+        if laeuft {
+            stellen.push(bildschirm::stelle(p));
+            bildschirm::uebernehmen(&self.gruppen, &stellen, |a| pos(&a));
         }
     }
     pub(crate) fn svg_body(&self) -> String {

@@ -144,7 +144,7 @@ impl Auftrag {
                     name: name.trim().into(),
                     raeume: namen,
                 };
-                let text = format!("{} angelegt · {} Räume", a.titel(), a.raeume.len());
+                let text = format!("{} angelegt · {}", a.titel(), crate::text::anzahl(a.raeume.len(), "Raum", "Räume"));
                 neu.abschnitte.insert(a.id, a);
                 text
             }
@@ -170,14 +170,14 @@ impl Auftrag {
                 let a = abschnitt_mut(&mut neu, *abschnitt)?;
                 let n = namen.len();
                 a.raeume.extend(namen);
-                format!("{} · {n} Räume zugeordnet", a.titel())
+                format!("{} · {} zugeordnet", a.titel(), crate::text::anzahl(n, "Raum", "Räume"))
             }
             Self::Loesen { raeume } => {
                 let n = loesen(&mut neu, raeume);
                 if n == 0 {
                     return Err("Keiner der Räume gehört zu einem Brandabschnitt.".into());
                 }
-                format!("{n} Räume aus ihrem Brandabschnitt gelöst")
+                format!("{} aus dem Brandabschnitt gelöst", crate::text::anzahl(n, "Raum", "Räume"))
             }
             Self::Belegen { bauteil, art, wert } => {
                 wert.pruefe()?;

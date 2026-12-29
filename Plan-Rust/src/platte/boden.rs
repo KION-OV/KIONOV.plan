@@ -245,7 +245,9 @@ fn footprints(doc: &Doc, book: &Book, mut emit: impl FnMut([Pt; 4], bool, u8, &'
     crate::schichten::for_each(doc, book, |wall| {
         let raised = book.feet.get(&wall.wall().id) == Some(&Foot::Estrich);
         let built = wall.build();
-        for s in built.teile {
+        // BIM-46: Eine gebogene Wand steht auf ihrem Bogen.
+        let teile = crate::baukoerper::wandform::schichtung::grundriss(book, wall.wall(), wall.openings, &built.teile);
+        for s in teile.unwrap_or(built.teile) {
             // Über einem Durchgang beginnt der Sturz höher. Randdämmung und
             // Sockel gehören zur Stirnseite und liegen unterhalb von OK FFB.
             if s.unten.abs() <= EPS && s.oben > EPS && !s.laibung && flaeche(&s.polygon) > EPS * EPS
