@@ -21,7 +21,7 @@ impl Sheets {
     /// Die Liste geht nach diesem Blatt weiter, aber die Fortsetzung fehlt.
     pub(super) fn fortsetzung_fehlt(&self, doc: &Doc, b: &Book, l: &Blattliste) -> bool {
         let danach = Blattliste { teil: l.teil + 1, ..*l };
-        danach.teil < blatt::teile(doc, b, l) && layout::linked(self, Source::Liste(danach)).is_none()
+        danach.teil < blatt::teile(doc, b, l) && layout::linked(self, &Source::Liste(danach)).is_none()
     }
 
     /// Legt eine Liste auf so viele Blätter wie nötig. Vorhandene Blätter der
@@ -47,7 +47,7 @@ impl Sheets {
         });
         for teil in 0..teile {
             let hier = Blattliste { teil, ..l };
-            if layout::linked(&neu, Source::Liste(hier)).is_some() {
+            if layout::linked(&neu, &Source::Liste(hier)).is_some() {
                 continue;
             }
             if neu.pages.len() >= 48 {
@@ -60,7 +60,7 @@ impl Sheets {
             let name: String = hier.titel(&b.meta, b).chars().take(64).collect();
             // Eine Fortsetzung steht hinter dem vorigen Stück.
             let vorher = teil.checked_sub(1).map(|teil| Source::Liste(Blattliste { teil, ..l }));
-            let ort = vorher.and_then(|s| layout::linked(&neu, s)).map_or(neu.pages.len(), |(i, _)| i + 1);
+            let ort = vorher.and_then(|s| layout::linked(&neu, &s)).map_or(neu.pages.len(), |(i, _)| i + 1);
             out.neu.push((nr.clone(), name.clone()));
             neu.pages.insert(
                 ort,
@@ -70,6 +70,7 @@ impl Sheets {
                     index: b.meta.revision.clone(),
                     format: 0,
                     views: vec![View::new(Source::Liste(hier), b, 14., 28., 1)],
+                    stand: None, // Listen folgen laufend dem Modell.
                 },
             );
         }
@@ -91,7 +92,7 @@ impl crate::app::Plan {
     /// Öffnet das Planbuch auf dem ersten Blatt der Liste.
     pub(crate) fn listenblatt_zeigen(&mut self, l: Blattliste) {
         self.open_sheets();
-        if let Some((seite, ansicht)) = layout::linked(&self.sheets.draft, Source::Liste(l)) {
+        if let Some((seite, ansicht)) = layout::linked(&self.sheets.draft, &Source::Liste(l)) {
             self.sheets.page = seite;
             self.sheets.active = ansicht;
         }
