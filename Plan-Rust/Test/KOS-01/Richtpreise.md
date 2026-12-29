@@ -87,6 +87,6 @@ Zu entscheiden: Bequemer wäre eine Schaltfläche, die beide Dateien nach ausdr�
 
 ## Offen
 
-- Gemeinsamer Testlauf und Prüfbilder `Richtpreise-Start`, `Richtpreise-Suche` und `Richtpreise-Auswahl`.
+- Praxistest an einem echten Vorhaben. Die Prüfbilder `Richtpreise-Start`, `Richtpreise-Suche` und `Richtpreise-Auswahl` sind angesehen.
 - Der Test `amtliche_ausgabe_2026` liest beide Archive in 9,0 s, während der Rechner nebenher ausgelastet war. Die Ablage belegt 2,2 MB und lädt in 0,28 s. Eine Suche dauert höchstens 8 ms. Der Test braucht den Ordner der Archive in `KIONOV_RICHTPREISE` und läuft deshalb nur auf Rechnern, auf denen sie liegen.
 - Mit einer neuen Ausgabe sind das Datum im Amtsblatt, die Prüfsummen und die Adresse der Landesseite zu ergänzen. Ohne diese Angaben lässt sie sich trotzdem laden.
