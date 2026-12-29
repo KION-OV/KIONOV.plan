@@ -11,7 +11,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "papierplan",
     titel: "Papierplan",
     beschreibung: "Gelesene Wände, Öffnungen, Räume und Maße eines Papiergrundrisses annehmen, korrigieren, ausrichten und als Bestand übernehmen.",
-    anleitung: "Fachauftrag Papierplan. Er bearbeitet nur schon eingelesene Planzeichnungen. Raumscans und Fotos vom Gebäude gehören zu KIONOV.survey. Eine Datei wählen, das Blatt entzerren, ein Bild senden und am Original bestätigen kann nur die Person im Fenster „Papierplan“. „blaetter“ ist nur Auskunft. Punkte und Längen in Metern auf dem Blatt, X nach rechts, Y nach unten. „teile“ sind Nummern aus dem Auszug. Unsichere Teile einzeln annehmen und nur, wenn der Auftrag sie nennt. „art“ eines Teils bleibt beim Ändern gleich, „wand“ ist die Nummer der Wand. Ist die Art einer Öffnung oder die Laufrichtung einer Treppe offen, frage nach. Verdeckte oder fehlende Teile nie ergänzen, außer der Auftrag nennt Lage und Maß. Die lichte Höhe steht nicht im Grundriss, frage danach. Zum Ausrichten mindestens zwei gemeinsame Punkte mit Blatt- und Modellkoordinate aus dem Auftrag verwenden.",
+    anleitung: "Fachauftrag Papierplan. Er bearbeitet nur schon eingelesene Planzeichnungen. Raumscans und Fotos vom Gebäude gehören zu KIONOV.survey. Eine Datei wählen, das Blatt entzerren, ein Bild senden und am Original bestätigen kann nur die Person im Fenster „Papierplan“. „blaetter“ ist nur Auskunft. Punkte und Längen in Metern auf dem Blatt, X nach rechts, Y nach unten. „teile“ sind Nummern aus dem Auszug. Unsichere Teile einzeln annehmen und nur, wenn der Auftrag sie nennt. „teil“ gehört nur zu „aendern“. „art“ eines Teils bleibt dabei gleich, „wand“ ist die Nummer der Wand. Ist die Art einer Öffnung oder die Laufrichtung einer Treppe offen, frage nach. Verdeckte oder fehlende Teile nie ergänzen, außer der Auftrag nennt Lage und Maß. Die lichte Höhe steht nicht im Grundriss, frage danach. Zum Ausrichten mindestens zwei gemeinsame Punkte mit Blatt- und Modellkoordinate aus dem Auftrag verwenden.",
     schema,
     auszug,
     vorschau,
@@ -44,22 +44,26 @@ fn schema() -> Value {
     let lesart = objekt(&["teil", "text"], json!({"teil": ganz, "text": text}));
     let passpunkt = objekt(&["blatt", "modell"], json!({"blatt": p, "modell": p}));
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("vorgang", wert, noetig, felder);
+    // Vorgänge mit denselben Feldern teilen sich ein Objekt, das hält die
+    // Beschreibung klein.
+    let gemeinsam = |werte: &[&str], noetig: &[&str], felder: Value| {
+        let mut a = v(werte[0], noetig, felder);
+        a["properties"]["vorgang"]["enum"] = json!(werte);
+        a
+    };
     json!({"anyOf": [
         v("blaetter", &[], json!({})),
-        v("annehmen", &["blatt", "teile"], json!({"blatt": ganz, "teile": nummern})),
-        v("sichere_annehmen", &["blatt"], json!({"blatt": ganz})),
-        v("verwerfen", &["blatt", "teile"], json!({"blatt": ganz, "teile": nummern})),
-        v("zuruecksetzen", &["blatt", "teile"], json!({"blatt": ganz, "teile": nummern})),
-        v("aendern", &["blatt", "teil", "was"], json!({"blatt": ganz, "teil": ganz, "was": was})),
-        v("ergaenzen", &["blatt", "was"], json!({"blatt": ganz, "was": was})),
+        gemeinsam(&["sichere_annehmen", "uebernehmen", "entfernen"], &["blatt"], json!({"blatt": ganz})),
+        gemeinsam(&["annehmen", "verwerfen", "zuruecksetzen"], &["blatt", "teile"],
+            json!({"blatt": ganz, "teile": nummern})),
+        // „teil“ nur beim Ändern.
+        gemeinsam(&["aendern", "ergaenzen"], &["blatt", "was"], json!({"blatt": ganz, "teil": ganz, "was": was})),
         v("texte", &["blatt", "lesarten"], json!({"blatt": ganz, "lesarten": {"type": "array", "items": lesart}})),
         v("kontrolle_setzen", &["blatt", "mass"], json!({"blatt": ganz, "mass": mass})),
         v("kontrolle_entfernen", &["blatt", "name"], json!({"blatt": ganz, "name": text})),
         v("einstellen", &["blatt"], json!({"blatt": ganz, "geschoss": ganz, "hoehe": zahl})),
         v("ausrichten", &["blatt", "punkte"],
             json!({"blatt": ganz, "punkte": {"type": "array", "items": passpunkt}})),
-        v("uebernehmen", &["blatt"], json!({"blatt": ganz})),
-        v("entfernen", &["blatt"], json!({"blatt": ganz})),
     ]})
 }
 
@@ -97,9 +101,9 @@ fn auszug(p: &Plan) -> R<Value> {
             t.into_iter().map(|t| {
                 json!({"teil": t.nr, "stand": t.stand.titel(), "unsicher": t.unsicher, "was": was_kurz(&t.was)})
             }),
-            2600,
+            1900,
         );
-        hinweise = liste(pruefung::hinweise(b).into_iter().map(|h| json!(h.text)), 1200);
+        hinweise = liste(pruefung::hinweise(b).into_iter().map(|h| json!(h.text)), 900);
         angaben = json!({"blatt": b.nr, "geschoss": b.geschoss, "lichte_hoehe": b.hoehe.map(rund),
             "drehung": rund(b.lage.grad), "versatz": punkt(b.lage.versatz)});
     }
