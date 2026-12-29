@@ -13,6 +13,7 @@ mod auflagen; // LAND-04
 mod austausch; // LAND-15
 mod flurstuecke; // LAND-03
 mod lageplan; // LAND-12
+mod grundlagen; // EUR-08
 mod luftbild; // LAND-13
 mod umgebung; // LAND-03
 
@@ -33,6 +34,7 @@ enum Reiter {
     Kataster,
     Flurstuecke,
     Umgebung,
+    Grundlagen, // EUR-08
     Baufenster,
     /// LAND-12
     Lageplan,
@@ -75,6 +77,7 @@ pub(crate) struct Ansicht {
     bau: auflagen::Eingabe,
     /// LAND-12
     plan: lageplan::Eingabe,
+    grund: grundlagen::Eingabe, // EUR-08
     /// LAND-15 · Format der Austauschdatei.
     ausgabe: Option<Format>,
     /// LAND-13 · Ordner der Projektdatei, dort liegen Luftbilder.
@@ -150,7 +153,10 @@ impl Ansicht {
             }
             9 | 10 => a.hauslage_zeigen(super::auflagen::haus::BESTAND, ix == 10), // LAND-14
             5 => a.hauslage_zeigen(beispiel::LAGE_B, true),
-            11.. => a.lageplan_probe(ix - 11), // LAND-12
+            11..=14 => a.lageplan_probe(ix - 11), // LAND-12
+            // EUR-08
+            15 => a.grundlagen_zeigen(),
+            16 => a.hauslage_zeigen(super::auflagen::gemeinde::HAUS_WEST, false),
             // LAND-15
             _ => {
                 a.reiter = Reiter::Flurstuecke;
@@ -473,6 +479,7 @@ impl Ansicht {
                     (Reiter::Kataster, "Kataster und Kontext"),
                     (Reiter::Flurstuecke, "Flurstücke"),
                     (Reiter::Umgebung, "Umgebung"),
+                    (Reiter::Grundlagen, "Was gilt hier"),
                     (Reiter::Baufenster, "Baufenster"),
                     (Reiter::Lageplan, "Lageplan und Absteckung"),
                 ] {
@@ -508,6 +515,7 @@ impl Ansicht {
                             Reiter::Kataster => self.seitenleiste(ui, plan),
                             Reiter::Flurstuecke => self.flurstuecke_seite(ui),
                             Reiter::Umgebung => self.umgebung_seite(ui),
+                            Reiter::Grundlagen => self.grundlagen_seite(ui, plan),
                             Reiter::Baufenster => self.auflagen_seite(ui, plan),
                             Reiter::Lageplan => self.lageplan_seite(ui, plan),
                         }
@@ -556,6 +564,7 @@ impl Ansicht {
         self.lageplan_ausfuehren(p); // LAND-12
         // Nach einem gespeicherten Schritt beginnt der Standort mit dem neuen Stand.
         let zurueck = if self.plan.gespeichert { Ende::Uebernommen } else { Ende::Schliessen };
+        self.grundlagen_ausfuehren(p);
         if verwerfen {
             return zurueck;
         }

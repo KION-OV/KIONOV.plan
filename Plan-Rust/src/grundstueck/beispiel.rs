@@ -3,12 +3,13 @@
 //! gelten nirgends. Die Rechnung dazu steht in `Test/LAND-03/Handrechnung.md`
 //! und `Test/LAND-04/Handrechnung.md`.
 use super::auflagen::ansatz::{Ansatz, Posten};
-use super::auflagen::{Art, Auflage, Gelaendebezug, Herkunft};
+use super::auflagen::{Art, Auflage, Gelaendebezug, Herkunft, Verlauf};
 use super::flurstuecke::{Eingriff, Flaechenangabe};
 use super::umgebung::{Ebene, Ebenenart, Form, Hoehen, Objekt};
 use super::*;
 use crate::app::Plan;
 use crate::gelaende::{hauslagen::Studie, Site};
+use crate::regelwerk::grundlage::Bindung;
 use crate::regelwerk::{Gebiet, Lizenz, Lizenzstatus, Projektbezug, Pruefvermerk, Regelwerk, RuleProfile, Verantwortlich};
 use crate::wegsuche::grenzwert::{Angabe, Grenzwert};
 
@@ -136,6 +137,15 @@ pub(crate) fn regelwerk() -> Regelwerk {
         staende: vec![],
     }
 }
+/// EUR-08: Erfundene Grundlage für den Verlauf der Grenzen, nur für Tests.
+#[cfg(test)]
+pub(crate) fn kataster_grundlage() -> RuleProfile {
+    let mut p = regelwerk().profile.remove(0);
+    p.kennung = "muster-kataster".into();
+    p.titel = "Erfundener Katasterauszug".into();
+    p.art = Some(crate::regelwerk::grundlage::Grundlagenart::Grenzen);
+    p
+}
 /// Auflage ohne geklärten Verlauf.
 pub(crate) const UEBERFAHRT: &str = "Überfahrt laut alter Urkunde";
 
@@ -146,7 +156,8 @@ pub(crate) fn auflagen(r: &Regelwerk) -> R<Vec<Auflage>> {
     // LAND-14: Die erfundene Ortsregel sieht ausdrücklich keine Eckbögen vor.
     let ohne_bogen = Ansatz::binden(&Angabe { wert: 0., fundstelle: "Erfundene Ortsregel, Abschnitt 4.3".into(), stand: "2026".into(), profil: PROFIL.into() }, r)?;
     let herkunft = || Some(Herkunft { dokument: PLAN.into(), stand: STAND.into() });
-    let neu = Auflage::neu;
+    let grundlage = Some(Bindung::an(r, PROFIL)?); // EUR-08
+    let neu = |name: &str, art: Art| Auflage { grundlage: grundlage.clone().filter(|_| art.verlauf() != Verlauf::Keiner), ..Auflage::neu(name, art) };
     Ok(vec![
         Auflage { verlauf: vec![xy(5., 8.), xy(33., 8.)], herkunft: herkunft(), wert: wert(0.15, "4.1")?, ..neu("Baulinie Süd", Art::Baulinie) },
         Auflage { verlauf: feld([5., 33.], [5., 22.]), geschlossen: true, herkunft: herkunft(), ..neu("Baugrenze", Art::Baugrenze) },

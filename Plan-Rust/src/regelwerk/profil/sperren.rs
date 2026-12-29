@@ -162,7 +162,7 @@ impl RuleProfile {
                 "Das Projektgebiet ist offen.".to_string(),
                 "Projektgebiet unter „Projektbezug“ festlegen.",
             )
-        } else if !self.gebiet.umfasst(&bezug.gebiet) {
+        } else if !self.gebiet.umfasst(&bezug.gebiet) && !self.flurstueck_am_fall(bezug) {
             (
                 format!(
                     "Gilt in {}, das Projekt liegt in {}.",
@@ -175,6 +175,15 @@ impl RuleProfile {
             return None;
         };
         Some((Grund::Gebiet, text, abhilfe))
+    }
+
+    /// EUR-08: Eine Grundlage für ein einzelnes Flurstück passt zum Projekt,
+    /// solange dessen Bezug kein Flurstück nennt. Ob sie dort gilt, wo das
+    /// Haus steht, prüft die Auflage selbst mit [`RuleProfile::luecken`].
+    fn flurstueck_am_fall(&self, bezug: &Projektbezug) -> bool {
+        let mut ort = bezug.gebiet.clone();
+        ort.grundstueck = self.gebiet.grundstueck.clone();
+        self.art.is_some() && leer(&bezug.gebiet.grundstueck) && self.gebiet.umfasst(&ort)
     }
 
     /// ISO-Daten lassen sich als Text vergleichen. Beide Grenztage gelten mit.
