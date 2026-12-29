@@ -285,7 +285,7 @@ pub const INHALTE: &[Inhalt] = &[
     Inhalt { titel: "Bauteile mit unauflösbarem Bezug", stand: [N, N], zaehlen: ohne_bezug,
         hinweis: "Fundament, Podesttreppe, Giebel, Stütze oder Träger ohne gültiges Geschoss; Bezug im Modell prüfen" },
     Inhalt { titel: "Lokale Wandformen", stand: [T, T], zaehlen: wandformen,
-        hinweis: "Bogen, Neigung und abweichende Enden werden als gerade Wand geschrieben" },
+        hinweis: "Bogen, Neigung, Enddicke, Oberkante und schräge Laibung stehen im Körper; Wände mit veränderlicher Dicke ohne Schichtliste" },
     Inhalt { titel: "Wände mit abweichender Schichtsumme", stand: [T, T], zaehlen: schichten,
         hinweis: "Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben" },
     Inhalt { titel: "Bauteile mit Typ ohne Typobjekt", stand: [N, N], zaehlen: typen_ohne_objekt,

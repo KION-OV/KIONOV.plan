@@ -380,6 +380,7 @@ impl Plan {
             || self.aussenleitungen.pending() // LAND-10
             || self.keller.pending() // BIM-37
             || self.schornstein.pending() // BIM-37
+            || self.wandformen.pending() // BIM-46
             || self.costs.pending()
             || self.site.pending()
             || self.grading.pending()

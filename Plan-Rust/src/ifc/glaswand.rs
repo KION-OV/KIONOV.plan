@@ -73,7 +73,7 @@ impl File {
         let id = self.root("WALL", &key, &name, &format!("$,#{at},#{rep},'{tag}',.PARTITIONING."));
         contained.push(id);
         for o in cuts {
-            let fill = self.opening(Location { obj: id, place: at }, m, book, wand, u, o);
+            let fill = self.opening(Location { obj: id, place: at }, m, book, wand, u, o, None);
             contained.push(fill);
         }
         let q = raster.mengen();

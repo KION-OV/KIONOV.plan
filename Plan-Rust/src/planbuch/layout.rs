@@ -77,6 +77,18 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
     Ok((d, k))
 }
 
+/// BIM-46: Wand mit eigener Gestalt. Unter einem Dach zählt nur eine Oberkante,
+/// die entlang der Wand steigt oder fällt.
+fn wandform(b: &Book, level: &Doc, w: &Item) -> Option<crate::baukoerper::wandform::Wall> {
+    b.volumes.forms.0.get(&w.id)?;
+    if b.glaswaende.zu(w.id).is_some() {
+        return None;
+    }
+    let holes: Vec<_> = level.items.iter().filter(|o| o.host == w.id && o.kind.is_opening()).collect();
+    let f = crate::baukoerper::wandform::schichtung::geformt(b, w, &holes)?;
+    let schraeg = (f.top(0., 0.) - f.top(f.length(), 0.)).abs() > 1e-3;
+    (schraeg || f.profile.verformt(w.thick) || f.profile.end_height.is_some()).then_some(f)
+}
 fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result<Drawing, String> {
     let mut d = Drawing::default();
     let ax = |p: Pt| match dir {
@@ -103,7 +115,7 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
         let mut walls = level
             .items
             .iter()
-            .filter(|w| w.kind == Kind::Wall && (x(w.a) - x(w.b)).abs() > 0.01)
+            .filter(|w| w.kind == Kind::Wall && ((x(w.a) - x(w.b)).abs() > 0.01 || wandform(b, level, w).is_some()))
             .collect::<Vec<_>>();
         let depth = |a: Pt, b: Pt| ax(a).1 + ax(b).1;
         walls.sort_by(|a, b| depth(a.a, a.b).total_cmp(&depth(b.a, b.b)));
@@ -146,6 +158,28 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
                     pos2(x(b), -(z + (sill + height) as f32) * unit),
                 )
             };
+            // BIM-46: Alle Seiten in ihrer wirklichen Gestalt, die vordere zuletzt.
+            if let Some(form) = wandform(b, level, w) {
+                let q = |&(p, h): &(Pt, f64)| pos2(x(p), -(z + h as f32) * unit);
+                for f in form.ansicht(|p| ax(p).1) {
+                    let (farbe, rand) = match f.oeffnung {
+                        None => (0xf5f2ea, 0.26),
+                        Some(Kind::Window) => (0xdbecef, 0.23),
+                        Some(_) => (0xdcc4a5, 0.23),
+                    };
+                    for t in &f.streifen {
+                        let mut t: Vec<_> = t.iter().map(q).collect();
+                        d.path(t.clone(), farbe, 0.);
+                        t.push(t[0]);
+                        d.path(t, farbe, 0.05); // Schließt die Naht zum Nachbarstreifen.
+                    }
+                    d.path(f.rand.iter().map(q).collect::<Vec<_>>(), BLACK, rand);
+                    if f.oeffnung == Some(Kind::Window) {
+                        d.path(f.fuss.iter().map(q).collect::<Vec<_>>(), BLUE, 0.35);
+                    }
+                }
+                continue;
+            }
             let mut r = rect(w.a, w.b, 0., w.height);
             // Ein Dach über einem Teil der Wand verkürzt sie nicht.
             if let Some(t) = giebel.iter().find(|t| t.wand == (i, w.id) && !t.flaechen.is_empty()) {

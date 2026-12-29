@@ -138,6 +138,9 @@ struct Model {
     specs: Option<(Specs, Specs, crate::typen::TypeBook)>,
     /// DET-05: Fenstertyp und Freiräume bestimmen Fuge und Rahmentiefe.
     einbau: Option<(crate::oeffnung::Oeffnungen, crate::anschlusskante::Freiraeume, crate::glaswand::Glaswaende)>,
+    /// BIM-46: Wandformen des gezeichneten Stands.
+    formen: crate::baukoerper::wandform::Profiles,
+    bogen: crate::baukoerper::wandform::schichtung::Planlage,
     layers: BTreeMap<u32, crate::schichten::Wand>,
     walls: HashMap<u32, usize>,
     nodes: HashMap<Corner, Vec<usize>>,
@@ -152,7 +155,8 @@ impl Model {
         let current = match (book, &self.specs) {
             (None, None) => true,
             (Some(b), Some((walls, windows, types))) => {
-                b.walls == *walls
+                b.volumes.forms == self.formen
+                    && b.walls == *walls
                     && b.windows == *windows
                     && b.types == *types
                     && self
@@ -187,7 +191,11 @@ impl Model {
                 ..Default::default()
             };
             layers = crate::schichten::modell(&parts, &input);
-            for w in layers.values_mut() {
+            for (id, w) in &mut layers {
+                // BIM-46: Bogen, Enddicke und schräge Laibung im Grundriss.
+                if let Some(teile) = crate::baukoerper::wandform::schichtung::plan(b, &parts, *id, &w.teile) {
+                    w.teile = teile;
+                }
                 w.teile.retain(|t| t.im_plan);
                 w.teile.shrink_to_fit();
             }
@@ -222,10 +230,13 @@ impl Model {
                 _ => forks.push(q),
             }
         }
+        let bogen = book.map(|b| crate::baukoerper::wandform::schichtung::Planlage::neu(b, &parts)).unwrap_or_default();
         Self {
             parts,
             specs,
+            bogen,
             einbau,
+            formen: book.map(|b| b.volumes.forms.clone()).unwrap_or_default(),
             layers,
             walls,
             nodes,
@@ -802,7 +813,8 @@ pub(crate) fn draw_inner(
         let a = view.pos(item.a);
         let b = view.pos(item.b);
         let half = model.host(item).map_or(item.thick, |w| w.thick) as f32 * scale * 0.5;
-        let margin = match item.kind {
+        // BIM-46: Ein Bogen reicht über die Zeichenachse hinaus.
+        let margin = model.bogen.stich as f32 * scale + match item.kind {
             Kind::Door | Kind::Circle => a.distance(b) + half,
             Kind::Light | Kind::Air => (scale * 0.16).max(10.),
             Kind::Dim => 90.,
@@ -855,6 +867,8 @@ pub(crate) fn draw_inner(
                 continue;
             }
             for &i in batch {
+                let am_bogen = model.bogen.oeffnung(i); // BIM-46
+                let i = am_bogen.as_ref().unwrap_or(i);
                 // In der Gesamtansicht wären Leuchte und Auslass sonst größer
                 // als der Raum. Nur unmarkierte Elemente vereinfachen.
                 if s == Style::Plain && scale < 9.0 && doc.items.len() > 1000 {

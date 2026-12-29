@@ -30,6 +30,7 @@ impl ModelView {
         v: &Page,
         p: &Profil,
         items: &Elements,
+        formen: &wandform::Formen,
     ) {
         if self.planes.len() <= level {
             self.planes.resize(level + 1, [0.; 3]);
@@ -39,6 +40,9 @@ impl ModelView {
             let Some(w) = items.get(&part.wall) else {
                 continue;
             };
+            if formen.get(w.id).is_some() {
+                continue;
+            }
             let mut add = |id, bottom, top| {
                 self.add(
                     level,
@@ -53,6 +57,12 @@ impl ModelView {
                 add(w.id, o.sill + o.height, w.height);
             } else {
                 add(w.id, 0., w.height);
+            }
+        }
+        // BIM-46: Trefferflächen folgen Bogen, Neigung und Oberkante.
+        for form in formen.alle() {
+            for (id, x, h) in wandform::ziele(form, p) {
+                self.add(level, Pick::Item(id), [v.x(x[0]), v.y(h[1])], [v.x(x[1]), v.y(h[0])]);
             }
         }
     }

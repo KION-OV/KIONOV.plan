@@ -524,7 +524,7 @@ impl Plan {
             self.group.press = None;
         }
         if self.group.frame.is_none() && (resp.drag_started_by(primary) || captured) {
-            let from = kern::hit(&self.doc, start, 8. / self.scale as f64);
+            let from = kern::hit(&self.doc, self.auf_wandachse(start), 8. / self.scale as f64);
             let moving = self.group_active()
                 && from.is_some_and(|id| expanded(&self.doc, &self.group.picked).contains(&id));
             if self.group.step.is_some() || (moving && !shift) {

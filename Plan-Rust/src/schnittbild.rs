@@ -17,6 +17,7 @@ mod gruendach; // BIM-23
 mod dachsicherheit; // BIM-26
 mod flachdach; // BIM-25
 mod ausbau; // BIM-17
+mod wandform; // BIM-46
 use zellen::{Art, Zellen};
 #[cfg(test)]
 mod wanddecke;
@@ -267,6 +268,8 @@ struct Face {
     id: u32,
     shift: f32,
     depth: f64,
+    /// BIM-46: Oberkante einer Wand mit eigener Gestalt.
+    oben: f64,
 }
 fn background(
     b: &mut Bild,
@@ -275,6 +278,7 @@ fn background(
     doc: &Doc,
     book: &Book,
     by_id: &Elements,
+    formen: &wandform::Formen,
 ) -> Vec<(f32, f32)> {
     let mut mask = Vec::new();
     let mut depth: Vec<Option<Face>> = (0..1000).map(|_| None).collect();
@@ -288,6 +292,23 @@ fn background(
         q.x * dir.y - q.y * dir.x
     };
     for i in doc.items.iter().filter(|i| i.kind == Kind::Wall) {
+        // BIM-46: Bogen und Enddicke am Wandfuß, die Oberkante je Spalte.
+        if let Some(form) = formen.get(i.id) {
+            for (a, c, h) in wandform::flaechen(form) {
+                let (l, r) = (v.x(u(a)), v.x(u(c)));
+                let lo = l.min(r).round().clamp(0., 1000.) as usize;
+                let hi = l.max(r).round().clamp(0., 1000.) as usize;
+                for (t, slot) in depth[lo..hi].iter_mut().enumerate() {
+                    let q = (((lo + t) as f32 + 0.5 - l) / (r - l)) as f64;
+                    let dist = z(a) + (z(c) - z(a)) * q;
+                    if dist > 0.0001 && slot.as_ref().is_none_or(|s| dist < s.depth) {
+                        let oben = h[0] + (h[1] - h[0]) * q;
+                        *slot = Some(Face { id: i.id, shift: f32::NAN, depth: dist, oben });
+                    }
+                }
+            }
+            continue;
+        }
         let d = i.b - i.a;
         let norm = Pt::new(-d.y, d.x) * (0.5 * i.thick / i.a.dist(i.b).max(0.001));
         let f = [i.a + norm, i.b + norm, i.b - norm, i.a - norm];
@@ -314,6 +335,7 @@ fn background(
                         id: i.id,
                         shift,
                         depth: dist,
+                        oben: i.height,
                     });
                 }
             }
@@ -341,6 +363,11 @@ fn background(
             let Some(wall) = by_id.get(&face.id) else { continue };
             let top = v.y(wall.height).max(v.top);
             let fill = if face.depth < 1.6 { 0xf0f3f4 } else { 0xf8fafa };
+            if let Some(form) = formen.get(wall.id) {
+                let oben: Vec<_> = depth[l as usize..ix].iter().flatten().map(|f| f.oben).collect();
+                mask.extend(wandform::hinten(b, v, form, by_id, u, z, l, &oben, fill));
+                continue;
+            }
             b.rect(l, top, r - l, v.ff - top, fill, 0xb7c6cb, 0.65);
             if !face.shift.is_finite() {
                 continue;
@@ -635,6 +662,7 @@ fn parts(
     p: &Profil,
     by_id: &Elements,
     book: &Book,
+    formen: &wandform::Formen,
     selected: Option<u32>,
 ) -> (Vec<Ref>, Option<Vec<f64>>, Vec<f64>) {
     let mut left_levels = None;
@@ -661,7 +689,8 @@ fn parts(
         let left = part.outside_left;
         let glas = book.glaswaende.zu(wall.id).is_some(); // BIM-39
         let center = (a + c) * 0.5;
-        let mut elevations = vec![0., wall.height];
+        let form = formen.get(wall.id); // BIM-46
+        let mut elevations = vec![0., formen.oberkante(p, part).unwrap_or(wall.height)];
         if let Some(o) = part.opening.and_then(|id| by_id.get(&id)) {
             elevations.extend([o.sill, o.sill + o.height]);
         }
@@ -671,7 +700,7 @@ fn parts(
             let y = v.y(o.sill + o.height);
             let end = v.y(o.sill);
             // BIM-39: Glastrennwände zeichnen ihr eigenes Raster.
-            if !glas {
+            if !glas && form.is_none() {
                 masonry(b, z, band, top, y, &s, layered, wall.id);
                 masonry(b, z, band, end, v.ff, &s, layered, wall.id);
             }
@@ -699,8 +728,11 @@ fn parts(
                     s.glass = s.glass.min(s.frame * 0.5);
                     s.recess = (thickness - s.frame) * 0.5;
                 }
-                window(b, v, band, y, end, &s, einbau, left, on);
-                if valid {
+                if form.is_none() {
+                    window(b, v, band, y, end, &s, einbau, left, on);
+                }
+                // Die Details zeigen eine lotrechte Wand.
+                if valid && form.is_none_or(|f| f.profile.lean == 0.) {
                     let (x, w) = band.span(s.recess, s.recess + s.frame);
                     refs.push(Ref {
                         id: o.id,
@@ -710,7 +742,7 @@ fn parts(
                         window: true,
                     });
                 }
-            } else {
+            } else if form.is_none() {
                 let w = (k * 0.045).min(c - a);
                 b.rect(
                     center - w / 2.,
@@ -724,10 +756,11 @@ fn parts(
                 b.rect(a, y, c - a, (k * 0.055).min(end - y), 0xd2bd9e, INK, 1.);
             }
         } else {
-            if !glas {
+            if !glas && form.is_none() {
                 masonry(b, z, band, top, v.ff, &s, layered, wall.id);
             }
             if layered
+                && form.is_none_or(|f| f.profile.lean == 0.)
                 && s.floor() < wall.height as f32 * 1000.
                 && !p
                     .parts
@@ -751,7 +784,7 @@ fn parts(
     let mut seen = std::collections::BTreeSet::new();
     for part in &p.parts {
         let Some(wall) = by_id.get(&part.wall) else { continue };
-        if !book.walls.get(&part.wall).is_some_and(|s| s.lintel_mm.is_some() || s.lintels.is_some())
+        if formen.get(part.wall).is_some() || !book.walls.get(&part.wall).is_some_and(|s| s.lintel_mm.is_some() || s.lintels.is_some())
             || !seen.insert(part.wall) { continue; }
         let openings = by_id.children(part.wall).collect::<Vec<_>>();
         for t in crate::schichten::stuerze(doc,book,wall,&openings) {
@@ -761,6 +794,7 @@ fn parts(
             }
         }
     }
+    wandform::zeichnen(b, z, doc, v, p, by_id, book, formen, selected); // BIM-46
     (refs, left_levels, right_levels)
 }
 
@@ -799,6 +833,9 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     }
     let mut b = Bild::default();
     let by_id = Elements::new(doc);
+    let formen = wandform::Formen::neu(book, &by_id); // BIM-46
+    let angepasst = formen.profil(p);
+    let p = angepasst.as_ref().unwrap_or(p);
     let first = p.parts.iter().find_map(|q| by_id.get(&q.wall));
     let extra = book.volumes.sections(book, p.a, p.b);
     let hallen = crate::halle::schnitt(book, p.a, p.b); // BIM-42
@@ -829,7 +866,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     for q in &p.parts {
         marks.extend([q.x0, q.x1]);
         if let Some(wall) = by_id.get(&q.wall) {
-            height = height.max(wall.height);
+            height = height.max(formen.oberkante(p, q).unwrap_or(wall.height));
             if (wall.thick >= 0.165 || book.walls.get(&wall.id).is_some_and(Spec::partition))
                 && (chosen.is_none()
                     || selected == Some(q.wall)
@@ -872,7 +909,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
         ff: zero,
         top: zero - height as f32 * k,
     };
-    if let Some(view) = targets.as_deref_mut() { view.walls(0, &v, p, &by_id); }
+    if let Some(view) = targets.as_deref_mut() { view.walls(0, &v, p, &by_id, &formen); }
     let l = v.x(lo);
     let r = v.x(hi);
     let spec = |wall: &Item| {
@@ -882,7 +919,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
             .unwrap_or_else(|| Spec::for_wall(wall.thick as f32 * 1000.))
     };
     let fallback = chosen.or(first).map(spec).unwrap_or_default();
-    let mask = background(&mut b, &v, p, doc, book, &by_id);
+    let mask = background(&mut b, &v, p, doc, book, &by_id, &formen);
     body_spans(&mut b, &v, &extra);
     let mut zellen = Zellen::neu(selected);
     let stamps = if book.rooms.is_empty() {
@@ -945,7 +982,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
             }
         }
     }
-    let (refs, left_levels, right_levels) = parts(&mut b, &mut zellen, doc, &v, p, &by_id, book, selected);
+    let (refs, left_levels, right_levels) = parts(&mut b, &mut zellen, doc, &v, p, &by_id, book, &formen, selected);
     zellen.kanten(&mut b);
     if let Some(left) = left_levels {
         levels(&mut b, &v, left, right_levels, l, r);
@@ -1321,7 +1358,7 @@ fn wall_feet(b: &mut Bild, z: &mut Zellen, v: &Page, p: &Plate, feet: &[(f64, f6
         let above: Vec<_> = z
             .liste
             .iter()
-            .filter(|q| q.wand.is_some() && (q.u - v.ff).abs() < 0.1 && q.r > l && q.l < r)
+            .filter(|q| q.wand.is_some() && (q.u - v.ff).abs() < 0.1 && q.su.abs() < 0.1 && q.r > l && q.l < r)
             .map(|q| (q.l.max(l), q.r.min(r), q.art, q.wand))
             .collect();
         let mut cuts = vec![l, r];
@@ -1573,6 +1610,7 @@ fn stack(
     let mut hits = Vec::new();
     let ix = house.active;
     let mut profiles = Vec::new();
+    let mut wandformen = Vec::new(); // BIM-46
     let mut room_labels = Vec::new();
     let mut spans = Vec::new();
     let mut rims = Vec::new();
@@ -1593,6 +1631,17 @@ fn stack(
         } else {
             crate::schnitt::berechne(house.doc(doc, i), p.a, p.b)
         };
+        let formen = if book.volumes.forms.is_empty() {
+            Default::default()
+        } else if let Some(data) = level {
+            wandform::Formen::neu(book, &data.elements)
+        } else {
+            wandform::Formen::neu(book, &Elements::new(house.doc(doc, i)))
+        };
+        if let Some(neu) = formen.profil(&drawn) {
+            drawn = neu;
+        }
+        wandformen.push(formen);
         let offen = house.cut_area(i) > 0. || !book.teilebenen.bereiche.is_empty();
         if !compact && (offen || !book.rooms.is_empty()) {
             // BIM-11, BIM-16: ohne Lufträume, Schächte und Rampenöffnungen.
@@ -1790,7 +1839,7 @@ fn stack(
             Some(data)=> &data.level(i).elements,
             None=>{fresh=Elements::new(d); &fresh}
         };
-        let mut mask = background(&mut b, &v, profile, d, book, by_id);
+        let mut mask = background(&mut b, &v, profile, d, book, by_id, &wandformen[i]);
         // BIM-16: Läufe hinter der Schnittebene, vor allem Geschnittenen.
         let laeufe = treppenansicht::sichtbar(house, doc, book, p, i, (lo, hi));
         mask.extend(treppenansicht::zeichnen(&mut b, &v, &laeufe));
@@ -1848,12 +1897,13 @@ fn stack(
             profile,
             by_id,
             book,
+            &wandformen[i],
             if active { selected } else { None },
         );
         wall_feet(&mut b, &mut zellen, &v, &f.plate, &later);
         ausbau::draw(&mut b, &mut zellen, &v, doc, book, i, p.a, p.b); // BIM-17
         if let Some(view) = model.as_deref_mut() {
-            view.walls(i, &v, profile, by_id);
+            view.walls(i, &v, profile, by_id, &wandformen[i]);
             for &(a,c) in &spans[i] {
                 view.add(i,Pick::Plate,[v.x(a),v.ff],[v.x(c),v.y(-f.plate.depth())]);
             }
