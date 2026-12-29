@@ -74,7 +74,14 @@ impl Bau<'_> {
             self.befund(ort, true, format!("{was} · Kein Wert bei {b}."));
         }
     }
-    fn spektrum(&mut self, kopf: &str, o: &Oktaven, einheit: &str, obj: &str, b: &Beleg) -> Vec<String> {
+    fn spektrum(
+        &mut self,
+        kopf: &str,
+        o: &Oktaven,
+        einheit: &str,
+        obj: &str,
+        b: &Beleg,
+    ) -> Vec<String> {
         let mut keys = Vec::new();
         for (i, v) in o.iter().enumerate() {
             if let Some(v) = v {
@@ -117,7 +124,11 @@ impl Bau<'_> {
             self.r
                 .eingabe(&ziel, Eingabe::neu(Art::Geometrie, 1., "1", &obj, &stand));
             let mut keys = vec![ziel];
-            keys.extend(ziele.iter().map(|s| format!("querschnitt_{}.frei", sname(*s))));
+            keys.extend(
+                ziele
+                    .iter()
+                    .map(|s| format!("querschnitt_{}.frei", sname(*s))),
+            );
             self.r
                 .schritt(&name, TEILUNG, REGEL, keys, &[("teilung", "dB")]);
         }
@@ -178,7 +189,13 @@ impl Bau<'_> {
         let mut hat_d = if let Some(d) = &e.kanal {
             let was = format!("Strecke {id} · Dämpfung des Kanals");
             self.vollstaendig(ort, &was, &d.werte);
-            keys.extend(self.spektrum(&format!("schall/{n}/kanal"), &d.werte, "dB/m", &obj, &d.beleg));
+            keys.extend(self.spektrum(
+                &format!("schall/{n}/kanal"),
+                &d.werte,
+                "dB/m",
+                &obj,
+                &d.beleg,
+            ));
             vorhanden(&d.werte)
         } else {
             let text = format!("Strecke {id} · Dämpfung des Kanals fehlt. Auch 0 dB/m braucht eine belegte Angabe.");
@@ -190,7 +207,8 @@ impl Bau<'_> {
             self.befund(ort, true, text);
             hat_d = LEER;
         }
-        let druckteile = (k.strecken.get(&id)).is_some_and(|k| k.formteile.values().any(|f| f.beiwert != 0.));
+        let druckteile =
+            (k.strecken.get(&id)).is_some_and(|k| k.formteile.values().any(|f| f.beiwert != 0.));
         if druckteile && e.teile.is_empty() {
             let text = format!("Strecke {id} · Einzelwiderstände sind erfasst, Schallangaben zu Formteilen nicht. Ihre Dämpfung und ihr Strömungsgeräusch sind nicht enthalten.");
             self.befund(ort, false, text);
@@ -200,7 +218,13 @@ impl Bau<'_> {
             let was = format!("Strecke {id} · {}", t.name);
             let pfad = format!("schall/{n}/t{nr}");
             self.vollstaendig(ort, &format!("{was} · Dämpfung"), &t.daempfung);
-            keys.extend(self.spektrum(&format!("{pfad}/daempfung"), &t.daempfung, "dB", &obj, &t.beleg));
+            keys.extend(self.spektrum(
+                &format!("{pfad}/daempfung"),
+                &t.daempfung,
+                "dB",
+                &obj,
+                &t.beleg,
+            ));
             hat_d = beide(hat_d, vorhanden(&t.daempfung));
             hat_l = beide(hat_l, vorhanden(&t.daempfung));
             match &t.geraeusch {
@@ -227,7 +251,13 @@ impl Bau<'_> {
         for (nr, t) in &e.teile {
             if let Some(g) = &t.geraeusch {
                 let pfad = format!("schall/{n}/t{nr}");
-                keys.extend(self.spektrum(&format!("{pfad}/geraeusch"), &g.werte, "dB", &obj, &t.beleg));
+                keys.extend(self.spektrum(
+                    &format!("{pfad}/geraeusch"),
+                    &g.werte,
+                    "dB",
+                    &obj,
+                    &t.beleg,
+                ));
                 keys.push(self.wert(format!("{pfad}/menge"), g.menge, LUFT, &obj, &t.beleg));
             }
         }
@@ -270,7 +300,13 @@ impl Bau<'_> {
         let (Some(luft), Some(s)) = (luft, self.baum.zu.get(&id).copied()) else {
             return;
         };
-        keys.extend(self.spektrum(&format!("schall/{n}/geraeusch"), &g.werte, "dB", &obj, &a.beleg));
+        keys.extend(self.spektrum(
+            &format!("schall/{n}/geraeusch"),
+            &g.werte,
+            "dB",
+            &obj,
+            &a.beleg,
+        ));
         keys.push(self.wert(format!("schall/{n}/menge"), g.menge, LUFT, &obj, &a.beleg));
         keys.push(format!("{luft}.{n}"));
         let davor = self.leistung.get(&s).copied().unwrap_or(LEER);
@@ -279,7 +315,11 @@ impl Bau<'_> {
         self.schritt(&format!("schallauslass_{n}"), AUSLASS, keys, hat);
 
         let Some(raum) = self.lage.raum(punkt) else {
-            self.befund(ort, true, format!("{was} · Der Auslass liegt in keinem Raum."));
+            self.befund(
+                ort,
+                true,
+                format!("{was} · Der Auslass liegt in keinem Raum."),
+            );
             return;
         };
         let flaeche = self.absorption(&raum.key, &raum.kurz);
@@ -344,7 +384,10 @@ impl Bau<'_> {
             keys.extend(bezuege(&format!("schalldaempfung_{}", sname(*id)), d));
             hat = beide(hat, d);
             if let Some(naechste) = strecken.get(i + 1) {
-                let (a, b) = (self.netz.strecken[id].enden(), self.netz.strecken[naechste].enden());
+                let (a, b) = (
+                    self.netz.strecken[id].enden(),
+                    self.netz.strecken[naechste].enden(),
+                );
                 if let Some(p) = a.into_iter().find(|p| b.contains(p)) {
                     keys.extend(self.teilung(Some(*id), *naechste, p));
                 }
@@ -367,7 +410,9 @@ pub(in crate::lueftung::kanaele) fn eintragen(
     if !s.betrifft(netz) {
         return None;
     }
-    let geraet = *(netz.punkte.iter()).find(|(_, p)| p.art == Punktart::Geraet)?.0;
+    let geraet = *(netz.punkte.iter())
+        .find(|(_, p)| p.art == Punktart::Geraet)?
+        .0;
     let mut b = Bau {
         r,
         s,
@@ -414,7 +459,12 @@ pub(in crate::lueftung::kanaele) fn eintragen(
         let Some(ziel) = ziel else { continue };
         for a in auslaesse_in(lage, netz, &paar.von) {
             for c in auslaesse_in(lage, netz, &paar.nach) {
-                b.weg(*nr, &paar.titel(), (&ziel.key, &ziel.kurz, &ziel.name), [a, c]);
+                b.weg(
+                    *nr,
+                    &paar.titel(),
+                    (&ziel.key, &ziel.kurz, &ziel.name),
+                    [a, c],
+                );
                 wege.push((*nr, [a, c]));
             }
         }

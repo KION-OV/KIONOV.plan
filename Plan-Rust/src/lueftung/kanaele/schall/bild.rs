@@ -85,7 +85,9 @@ fn geraeusch(werte: &str, menge: &str) -> R<Option<Geraeusch>> {
     }))
 }
 fn geraeuschtexte(g: Option<&Geraeusch>) -> [String; 2] {
-    g.map_or_else(Default::default, |g| [oktaventext(&g.werte), glatt(g.menge)])
+    g.map_or_else(Default::default, |g| {
+        [oktaventext(&g.werte), glatt(g.menge)]
+    })
 }
 
 impl Schallfelder {
@@ -354,7 +356,13 @@ fn strecken(ui: &mut Ui, wahl: Option<Wahl>, b: &Kanalbild, w: &Auswertung, tate
             let s = w.schall.as_ref().and_then(|s| s.strecke(z.id));
             let alt = bisher.and_then(|s| s.strecke(z.id));
             let werte = s.map_or([None; 8], |s| s.leistung);
-            baender(ui, &werte, b.bisher.as_ref().map(|_| alt.map_or(&[None; 8], |a| &a.leistung)));
+            baender(
+                ui,
+                &werte,
+                b.bisher
+                    .as_ref()
+                    .map(|_| alt.map_or(&[None; 8], |a| &a.leistung)),
+            );
             status(ui, s.map_or(Some("keine Angaben"), |s| s.offen.as_deref()));
             ui.end_row();
         }
@@ -380,7 +388,13 @@ fn auslaesse(ui: &mut Ui, wahl: Option<Wahl>, b: &Kanalbild, w: &Auswertung, tat
             let s = w.schall.as_ref().and_then(|s| s.auslass(z.id));
             let alt = bisher.and_then(|s| s.auslass(z.id));
             let werte = s.map_or([None; 8], |s| s.pegel);
-            baender(ui, &werte, b.bisher.as_ref().map(|_| alt.map_or(&[None; 8], |a| &a.pegel)));
+            baender(
+                ui,
+                &werte,
+                b.bisher
+                    .as_ref()
+                    .map(|_| alt.map_or(&[None; 8], |a| &a.pegel)),
+            );
             status(ui, s.map_or(Some("keine Angaben"), |s| s.offen.as_deref()));
             ui.end_row();
         }
@@ -427,26 +441,35 @@ fn paare(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, taten: &mut Vec<Tat>) {
         return;
     }
     ui.add_space(6.);
-    ui.label(bold("Pegeldifferenz zwischen Räumen über das Luftnetz in dB", 13.5));
+    ui.label(bold(
+        "Pegeldifferenz zwischen Räumen über das Luftnetz in dB",
+        13.5,
+    ));
     let mut weg = None;
-    tabelle(ui, "schall-paare", "Schallweg", &["Bewertung", "Status", ""], |ui| {
-        for p in &b.schall.paare {
-            ui.label(&p.titel);
-            baender(ui, &p.differenz, None);
-            bewertung(ui, p.reserve);
-            let offen = p.offen.join("; ");
-            status(ui, (!offen.is_empty()).then_some(offen.as_str()));
-            if ui.button("Schallweg entfernen").clicked() {
-                weg = Some(p.nr);
-            }
-            ui.end_row();
-            if let Some(m) = &p.mindest {
-                ui.label(txt("mindestens"));
-                baender(ui, m, None);
+    tabelle(
+        ui,
+        "schall-paare",
+        "Schallweg",
+        &["Bewertung", "Status", ""],
+        |ui| {
+            for p in &b.schall.paare {
+                ui.label(&p.titel);
+                baender(ui, &p.differenz, None);
+                bewertung(ui, p.reserve);
+                let offen = p.offen.join("; ");
+                status(ui, (!offen.is_empty()).then_some(offen.as_str()));
+                if ui.button("Schallweg entfernen").clicked() {
+                    weg = Some(p.nr);
+                }
                 ui.end_row();
+                if let Some(m) = &p.mindest {
+                    ui.label(txt("mindestens"));
+                    baender(ui, m, None);
+                    ui.end_row();
+                }
             }
-        }
-    });
+        },
+    );
     if let Some(nummer) = weg {
         f.schall_senden(Ok(Schallauftrag::RaumpaarEntfernen { nummer }), taten);
     }
@@ -460,7 +483,10 @@ fn streckeneditor(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, id: u32, taten: &m
     let eigen = s.strecken.get(&id);
     let netz = b.lage.strecke(id);
     ui.label(bold(
-        netz.map_or_else(|| format!("Strecke {id} fehlt"), |_| format!("Strecke {id}")),
+        netz.map_or_else(
+            || format!("Strecke {id} fehlt"),
+            |_| format!("Strecke {id}"),
+        ),
         14.,
     ));
     ui.horizontal_wrapped(|ui| {
@@ -537,10 +563,7 @@ fn streckeneditor(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, id: u32, taten: &m
         } else {
             "Schallteil vormerken"
         };
-        if ui
-            .add_enabled(netz.is_some(), Button::new(titel))
-            .clicked()
-        {
+        if ui.add_enabled(netz.is_some(), Button::new(titel)).clicked() {
             let a = f.schallteil(id);
             f.schall_senden(a, taten);
         }
@@ -574,7 +597,12 @@ fn auslasseditor(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, id: u32, taten: &mu
     ui.horizontal_wrapped(|ui| {
         ui.label("Auslass");
         feld(ui, &mut f.schall.auslass[0], "Typ des Auslasses", 150.);
-        feld(ui, &mut f.schall.auslass[1], "Dämpfung dB, acht Werte", 230.);
+        feld(
+            ui,
+            &mut f.schall.auslass[1],
+            "Dämpfung dB, acht Werte",
+            230.,
+        );
         ui.label("Strömungsgeräusch dB");
         feld(ui, &mut f.schall.auslass[2], "Auslass 63 bis 8000 Hz", 230.);
         ui.label("bei");
@@ -586,14 +614,20 @@ fn auslasseditor(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, id: u32, taten: &mu
         feld(ui, &mut f.schall.auslass[5], "Richtfaktor", 80.);
         feld(ui, &mut f.schall.auslass[6], "Öffnung m²", 90.);
         if ui
-            .add_enabled(punkt.is_some(), Button::new("Schall des Auslasses vormerken"))
+            .add_enabled(
+                punkt.is_some(),
+                Button::new("Schall des Auslasses vormerken"),
+            )
             .clicked()
         {
             let a = f.schallauslass(id);
             f.schall_senden(a, taten);
         }
         if ui
-            .add_enabled(eigen.is_some(), Button::new("Schall des Auslasses entfernen"))
+            .add_enabled(
+                eigen.is_some(),
+                Button::new("Schall des Auslasses entfernen"),
+            )
             .clicked()
         {
             f.schall_senden(Ok(Schallauftrag::AuslassEntfernen { punkt: id }), taten);
@@ -603,7 +637,9 @@ fn auslasseditor(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, id: u32, taten: &mu
         ));
     });
     let Some(raum) = raum else {
-        ui.label(txt("Der Auslass liegt in keinem Raum. Ohne Raum gibt es keinen Pegel.").color(WARNUNG));
+        ui.label(
+            txt("Der Auslass liegt in keinem Raum. Ohne Raum gibt es keinen Pegel.").color(WARNUNG),
+        );
         return;
     };
     ui.add_space(4.);
@@ -667,7 +703,11 @@ fn raumpaar(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, von: &str, taten: &mut V
             }
         }
     }
-    if f.schall.nach.as_ref().is_some_and(|n| !ziele.contains_key(n.as_str())) {
+    if f.schall
+        .nach
+        .as_ref()
+        .is_some_and(|n| !ziele.contains_key(n.as_str()))
+    {
         f.schall.nach = None;
     }
     ui.horizontal_wrapped(|ui| {
@@ -700,11 +740,19 @@ fn ohne_bezug(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, taten: &mut Vec<Tat>) 
         };
         liste.push((format!("Schallleistung des Geräts {strang}"), a));
     }
-    for id in s.strecken.keys().filter(|id| b.lage.strecke(**id).is_none()) {
+    for id in s
+        .strecken
+        .keys()
+        .filter(|id| b.lage.strecke(**id).is_none())
+    {
         let a = Schallauftrag::StreckeLeeren { strecke: *id };
         liste.push((format!("Strecke {id}"), a));
     }
-    for id in s.auslaesse.keys().filter(|id| b.lage.auslass(**id).is_none()) {
+    for id in s
+        .auslaesse
+        .keys()
+        .filter(|id| b.lage.auslass(**id).is_none())
+    {
         let a = Schallauftrag::AuslassEntfernen { punkt: *id };
         liste.push((format!("Auslass {id}"), a));
     }
@@ -719,7 +767,12 @@ fn ohne_bezug(ui: &mut Ui, f: &mut Felder, b: &Kanalbild, taten: &mut Vec<Tat>) 
     ui.label(bold("Schallangaben ohne Bezug zum Plan", 12.5));
     for (text, a) in liste {
         ui.horizontal_wrapped(|ui| {
-            ui.label(txt(format!("{text} fehlt im Plan. Die Angaben bleiben erhalten.")).color(WARNUNG));
+            ui.label(
+                txt(format!(
+                    "{text} fehlt im Plan. Die Angaben bleiben erhalten."
+                ))
+                .color(WARNUNG),
+            );
             if ui.button("Angaben löschen").clicked() {
                 f.schall_senden(Ok(a), taten);
             }
@@ -779,7 +832,9 @@ impl Raumschall {
                 "dB(A)\thöchstens dB(A)\tReserve dB\tStatus",
             );
             for r in &self.raeume {
-                let grenze = r.grenze.map_or_else(|| "kein Grenzwert".into(), |g| fest(g, 1));
+                let grenze = r
+                    .grenze
+                    .map_or_else(|| "kein Grenzwert".into(), |g| fest(g, 1));
                 let reserve = r.reserve.map_or_else(|| "–".into(), |g| fest(g, 1));
                 out += &format!(
                     "{}\t{}\t{}\t{grenze}\t{reserve}\t{}\n",

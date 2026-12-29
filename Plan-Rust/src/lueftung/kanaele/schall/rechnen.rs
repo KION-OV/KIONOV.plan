@@ -68,14 +68,19 @@ fn plus(a: f64, b: f64) -> f64 {
 fn a_bewertung(i: usize) -> f64 {
     let f2 = (1000. * 10_f64.powf(0.3 * (i as f64 - 4.))).powi(2);
     let q = |f: f64| f2 + f * f;
-    let r = 12_194_f64.powi(2) * f2 * f2
-        / (q(20.6) * (q(107.7) * q(737.9)).sqrt() * q(12_194.));
+    let r = 12_194_f64.powi(2) * f2 * f2 / (q(20.6) * (q(107.7) * q(737.9)).sqrt() * q(12_194.));
     20. * r.log10() + 2.
 }
 
 /// Werte unter `<kopf>b63` bis `<kopf>b8000`. Ein Wert ohne Quelle sperrt den
 /// Schritt.
-fn spektrum(w: &Werte, kopf: &str, einheit: &str, was: &str, offen: &mut Vec<String>) -> R<Oktaven> {
+fn spektrum(
+    w: &Werte,
+    kopf: &str,
+    einheit: &str,
+    was: &str,
+    offen: &mut Vec<String>,
+) -> R<Oktaven> {
     let mut out = [None; 8];
     let mut ohne = false;
     for (i, o) in out.iter_mut().enumerate() {
@@ -129,7 +134,13 @@ fn gleiche_menge(was: &str, bei: f64, q: f64) -> R<()> {
 
 fn geraet(w: &Werte) -> R<Ausgabe> {
     let mut offen = Vec::new();
-    let l = spektrum(w, "schall/geraet/", "dB", "Schallleistung des Geräts", &mut offen)?;
+    let l = spektrum(
+        w,
+        "schall/geraet/",
+        "dB",
+        "Schallleistung des Geräts",
+        &mut offen,
+    )?;
     vollstaendig(&offen)?;
     let mut q = 0.;
     for k in w.schluessel().filter(|k| k.starts_with("luft_")) {
@@ -172,7 +183,10 @@ fn streckenteile(w: &Werte) -> R<(Oktaven, Vec<Teil>)> {
         .find_map(|k| k.strip_prefix("schall/")?.strip_suffix("/passt"))
         .ok_or("Teilstrecke fehlt.")?;
     if w.get(&format!("schall/{s}/passt"), "1")? != 1. {
-        return Err("Die Strecke wurde im Leitungsnetz ersetzt. Schallangaben prüfen und neu erfassen.".into());
+        return Err(
+            "Die Strecke wurde im Leitungsnetz ersetzt. Schallangaben prüfen und neu erfassen."
+                .into(),
+        );
     }
     let mut offen = Vec::new();
     let laenge = w.get(&format!("strecke/{s}/laenge"), "m")?;

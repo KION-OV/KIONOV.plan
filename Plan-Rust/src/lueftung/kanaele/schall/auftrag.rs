@@ -351,9 +351,8 @@ impl Schallauftrag {
                     return Err("Zur Quelle fehlt die geforderte Pegeldifferenz.".into());
                 }
                 let nr = nummer(&s.paare, *nr, "Raumpaar")?;
-                let gleich = |(n, p): (&u32, &Schallpaar)| {
-                    *n != nr && p.von == *von && p.nach == *nach
-                };
+                let gleich =
+                    |(n, p): (&u32, &Schallpaar)| *n != nr && p.von == *von && p.nach == *nach;
                 if s.paare.iter().any(gleich) {
                     return Err("Dieser Schallweg ist schon eingetragen.".into());
                 }

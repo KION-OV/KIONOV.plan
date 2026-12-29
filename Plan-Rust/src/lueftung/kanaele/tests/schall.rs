@@ -278,7 +278,9 @@ fn ventilator_bis_in_zwei_raeume_mit_handrechnung() {
     assert_eq!(e.einheit, "dB");
     assert!(e.herkunft.stand.contains("Beispieldatenblatt · Index A"));
     let k = kurz(ARBEITEN);
-    let l = stand.ergebnisse[&format!("schallbewertung_{k}")].gueltig().unwrap();
+    let l = stand.ergebnisse[&format!("schallbewertung_{k}")]
+        .gueltig()
+        .unwrap();
     for (band, soll) in [("a_b63", -26.2), ("a_b500", -3.2), ("a_b8000", -1.1)] {
         // Veröffentlichte Werte der A-Bewertung, auf eine Stelle gerundet.
         assert!((l.zwischenwerte[band].0 - soll).abs() < 0.05, "{band}");
@@ -303,7 +305,8 @@ fn gegenrechnung_mit_schallleistungen() {
         let ventilator = W0 * energie(LEISTUNG[i]) * faktor(KANAL[i] * 6.) * faktor(DAEMPFER[i]);
         let rauschen = W0 * energie(RAUSCHEN[i]);
         let im_kanal = (ventilator + rauschen) * 0.01 / 0.025 * faktor(KANAL[i] * 4.);
-        let raum = im_kanal * faktor(g.daempfung[i].unwrap()) + W0 * energie(g.geraeusch[i].unwrap());
+        let raum =
+            im_kanal * faktor(g.daempfung[i].unwrap()) + W0 * energie(g.geraeusch[i].unwrap());
         let feld = 2. / (4. * std::f64::consts::PI * 2.25) + 4. / A_ARBEITEN[i];
         nah(pegel(&f, 3)[i], 10. * (raum * feld / W0).log10());
     }
@@ -422,7 +425,11 @@ fn fehlende_herstellerwerte_bleiben_offen() {
     liste[2] = sch(daempfer(5, alle(DAEMPFER), None));
     f.weiter(&liste);
     assert_eq!(pegel(&f, 3), [None; 8]);
-    assert!(hat(&f, true, "Das Strömungsgeräusch des Schalldämpfers fehlt"));
+    assert!(hat(
+        &f,
+        true,
+        "Das Strömungsgeräusch des Schalldämpfers fehlt"
+    ));
 
     // Ohne Kanaldämpfung ebenso, eine belegte Null rechnet dagegen.
     let mut f = referenz();
@@ -452,7 +459,11 @@ fn quelle_und_luftmenge_gehoeren_zum_kennwert() {
     let mut f = schallstrang();
     f.weiter(&[geraet(alle(LEISTUNG), 200.)]);
     assert_eq!(pegel(&f, 3), [None; 8]);
-    assert!(hat(&f, true, "gilt für 200,0 m³/h, vorhanden sind 180,0 m³/h"));
+    assert!(hat(
+        &f,
+        true,
+        "gilt für 200,0 m³/h, vorhanden sind 180,0 m³/h"
+    ));
 
     f.weiter(&[geraet(alle(LEISTUNG), 180.)]);
     assert!(pegel(&f, 3)[0].is_some());
@@ -462,7 +473,11 @@ fn quelle_und_luftmenge_gehoeren_zum_kennwert() {
     })]);
     assert_eq!(pegel(&f, 3), [None; 8]);
     assert!(pegel(&f, 4)[0].is_some());
-    assert!(hat(&f, true, "Das Strömungsgeräusch des Auslasses gilt für 60,0"));
+    assert!(hat(
+        &f,
+        true,
+        "Das Strömungsgeräusch des Auslasses gilt für 60,0"
+    ));
 
     let mut f = schallstrang();
     f.weiter(&[sch(Schallauftrag::Kanal {
@@ -497,7 +512,10 @@ fn grenzwert_aus_dem_projekt() {
     let raum = r.raum(ARBEITEN).unwrap();
     assert_eq!(raum.reserve, None);
     nah(raum.bewertet, 34.552930109981006);
-    assert!(raum.offen.iter().any(|t| t.contains("Quelle zum Grenzwert")));
+    assert!(raum
+        .offen
+        .iter()
+        .any(|t| t.contains("Quelle zum Grenzwert")));
     f.weiter(&[sch(Schallauftrag::Grenze {
         raum: ARBEITEN.into(),
         wert: None,
@@ -575,11 +593,7 @@ fn raum_mit_zwei_straengen() {
 #[test]
 fn umlenkung_und_formteile() {
     let n = netz(
-        &[
-            (1, Geraet, 0., 0.),
-            (2, Teil, 6., 0.),
-            (3, Auslass, 6., 4.),
-        ],
+        &[(1, Geraet, 0., 0.), (2, Teil, 6., 0.), (3, Auslass, 6., 4.)],
         &[(5, 1, 2, 6.), (6, 2, 3, 4.)],
     );
     let mut f = Fall::neu(
@@ -646,7 +660,16 @@ fn unpassende_auftraege_aendern_nichts() {
 fn acht_werte_lesen() {
     let l = |t: &str| oktaven_lesen(t, "Dämpfung");
     assert_eq!(l("  ").unwrap(), None);
-    let soll = [Some(4.), Some(8.5), None, Some(1.), Some(2.), Some(3.), None, Some(0.)];
+    let soll = [
+        Some(4.),
+        Some(8.5),
+        None,
+        Some(1.),
+        Some(2.),
+        Some(3.),
+        None,
+        Some(0.),
+    ];
     assert_eq!(l("4; 8,5; –; 1; 2; 3; -; 0").unwrap(), Some(soll));
     assert_eq!(l("4\t8,5\toffen\t1\t2\t3\t\t0").unwrap(), Some(soll));
     assert_eq!(l("1 2 3 4 5 6 7 8").unwrap().unwrap()[7], Some(8.));
@@ -680,7 +703,10 @@ fn auftrag_des_agenten_im_projekt() {
     t.p.kanal_uebernehmen().unwrap();
     let gesetzt = t.p.book.lueftung.clone();
     assert_eq!(gesetzt.eingabe, vorher.eingabe + 1);
-    assert_eq!(gesetzt.kanaele.schall.geraete["zu-1"].geraeusch.werte[6], None);
+    assert_eq!(
+        gesetzt.kanaele.schall.geraete["zu-1"].geraeusch.werte[6],
+        None
+    );
     let (_, geladen) = decode(encode(&t.p.doc, &t.p.book).as_bytes()).unwrap();
     assert_eq!(geladen.lueftung, gesetzt);
     t.p.history(false);
@@ -705,9 +731,15 @@ fn schall_im_fenster_eintragen() {
 
     let bild = t.p.luft.kanaele.bild.clone().unwrap();
     let z = &bild.werte.as_ref().unwrap().strecken[0];
-    t.klick(&format!("Strecke {} · {} → {}", z.id, z.enden[0], z.enden[1]));
+    t.klick(&format!(
+        "Strecke {} · {} → {}",
+        z.id, z.enden[0], z.enden[1]
+    ));
     assert_eq!(t.p.luft.kanaele.wahl, Some(Wahl::Strecke(z.id)));
-    t.fuelle("Kanal 63 bis 8000 Hz", "0,5; 0,5; 0,4; 0,3; 0,3; 0,3; 0,3; 0,3");
+    t.fuelle(
+        "Kanal 63 bis 8000 Hz",
+        "0,5; 0,5; 0,4; 0,3; 0,3; 0,3; 0,3; 0,3",
+    );
     t.klick("Kanaldämpfung vormerken");
     let f = &t.p.luft.kanaele;
     assert_eq!(f.entwurf.len(), 2, "{:?}", f.felder.fehler);
@@ -716,7 +748,10 @@ fn schall_im_fenster_eintragen() {
     t.klick("Übernehmen");
     let s = &t.p.book.lueftung.kanaele.schall;
     assert_eq!(s.geraete["zu-1"].geraeusch.menge, 80.);
-    assert_eq!(s.strecken[&z.id].kanal.as_ref().unwrap().werte[0], Some(0.5));
+    assert_eq!(
+        s.strecken[&z.id].kanal.as_ref().unwrap().werte[0],
+        Some(0.5)
+    );
     assert!(s.geraete["zu-1"].beleg.quelle.is_some());
     let texte = t.grundriss();
     let zahl = texte.iter().filter(|x| x.contains("Schall offen")).count();
