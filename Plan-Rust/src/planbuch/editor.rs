@@ -876,6 +876,12 @@ impl Plan {
                 }
             }
         }
+        // PLN-13: Projektwahl für alle Ausführungspläne.
+        if let Some(a) = e.vorgaben.take() {
+            e.message = match a.ausfuehren(self) {
+                Ok(t) | Err(t) => t,
+            };
+        }
         if let Some(a) = e.wunsch.take() {
             e.message = match e.auftrag(self, &a) {
                 Ok(t) | Err(t) => t,

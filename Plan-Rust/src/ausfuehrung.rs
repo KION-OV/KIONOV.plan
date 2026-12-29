@@ -14,10 +14,14 @@
 //! | [`oeffnung`] | Rohbaumaß, Brüstung und Nummer jeder Öffnung |
 //! | [`kennung`] | Aufbauten mit Kürzeln wie `AW 01` |
 //! | [`auftrag`] | Projektwahl für Hand und KI-Agent |
+//! | [`grundriss`] | Ausführungsgrundriss 1:50 je Geschoss |
 use crate::detail::Book;
+use crate::kern::Doc;
+use crate::planbuch::blattarten::Angebot;
 use serde::{Deserialize, Serialize};
 
 pub(crate) mod auftrag;
+pub(crate) mod grundriss;
 pub(crate) mod hoehe;
 pub(crate) mod kennung;
 pub(crate) mod mass;
@@ -71,4 +75,20 @@ impl Stil {
     pub fn mm(&self, meter: f64) -> f32 {
         (meter * 1000. / f64::from(self.massstab)) as f32
     }
+}
+
+/// Ein Blatt je Geschoss mit Wänden. Der Gegenstand ist die dauerhafte Kennung
+/// des Geschosses.
+pub(crate) fn geschosse(doc: &Doc, b: &Book, massstab: u32) -> Vec<Angebot> {
+    let ebenen = b.house.as_ref().map_or(1, |h| h.levels.len());
+    let plan = |ix| b.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
+    (0..ebenen)
+        .filter(|&ix| plan(ix).items.iter().any(|i| i.kind == crate::kern::Kind::Wall))
+        .map(|ix| Angebot { objekt: b.identity.key(&format!("storey/{ix}")), massstab, im_satz: true })
+        .collect()
+}
+/// Geschoss zu einem Gegenstand aus [`geschosse`].
+pub(crate) fn ebene(b: &Book, objekt: &str) -> Result<usize, String> {
+    let ebenen = b.house.as_ref().map_or(1, |h| h.levels.len());
+    (0..ebenen).find(|ix| b.identity.key(&format!("storey/{ix}")) == objekt).ok_or_else(|| "Das Geschoss fehlt im Modell.".into())
 }

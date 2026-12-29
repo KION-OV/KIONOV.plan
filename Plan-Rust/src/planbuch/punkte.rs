@@ -71,6 +71,7 @@ impl Editor {
                         }
                     }
                 });
+            self.vorgaben_ui(ui, b, m); // PLN-13
             let kopf = &mut self.draft.kopf;
             ui.label(txt(m.t("Bauherrschaft", "Committente", "Client", "Maître d'ouvrage")));
             ui.add(TextEdit::singleline(&mut kopf.bauherrschaft).id_salt("paper-bauherr").char_limit(80).desired_width(186.));
@@ -84,6 +85,27 @@ impl Editor {
             }
             if feld.lost_focus() {
                 kopf.ordnen();
+            }
+        });
+    }
+    /// PLN-13: Schreibweise der Maße und Kürzel, für das ganze Projekt.
+    fn vorgaben_ui(&mut self, ui: &mut Ui, b: &Book, m: &Meta) {
+        use crate::ausfuehrung::{auftrag::Auftrag as Wahl, Schreibweise, Sprachraum};
+        let da = b.ausfuehrung;
+        ui.label(txt(m.t("Schreibweise der Maße", "Scrittura delle quote", "Dimension style", "Écriture des cotes")));
+        ComboBox::from_id_salt("paper-schreibweise").width(186.).selected_text(da.schreibweise.titel()).show_ui(ui, |ui| {
+            for x in Schreibweise::ALLE {
+                if ui.selectable_label(da.schreibweise == x, x.titel()).clicked() && da.schreibweise != x {
+                    self.vorgaben = Some(Wahl::Vorgaben { schreibweise: Some(x), sprachraum: None });
+                }
+            }
+        });
+        ui.label(txt(m.t("Kürzel für Höhen", "Sigle delle quote altimetriche", "Level abbreviations", "Abréviations des niveaux")));
+        ComboBox::from_id_salt("paper-sprachraum").width(186.).selected_text(da.sprachraum.titel()).show_ui(ui, |ui| {
+            for x in Sprachraum::ALLE {
+                if ui.selectable_label(da.sprachraum == x, x.titel()).clicked() && da.sprachraum != x {
+                    self.vorgaben = Some(Wahl::Vorgaben { schreibweise: None, sprachraum: Some(x) });
+                }
             }
         });
     }

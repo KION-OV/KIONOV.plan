@@ -29,6 +29,7 @@ mod format; // PLN-18
 pub(crate) mod hoehen; // PLN-05
 mod lageplan; // PLN-05
 mod layout;
+pub(crate) use layout::{ansichtsmarken, schnittmarken}; // PLN-13
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08
 mod planliste; // PLN-18
@@ -448,6 +449,8 @@ pub struct Editor {
     fassung: Option<Box<fassung::Geoeffnet>>,
     /// PLN-05: in der Seitenleiste gewählter Auftrag, läuft nach dem Bild.
     wunsch: Option<Auftrag>,
+    /// PLN-13: gewählte Schreibweise oder Kürzel, laufen nach dem Bild.
+    vorgaben: Option<crate::ausfuehrung::auftrag::Auftrag>,
     lagen: auftrag::Lagen,
 }
 // Verweise bleiben auch nach einer Umnummerierung an ihre Herkunft gebunden.
