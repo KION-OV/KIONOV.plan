@@ -70,6 +70,7 @@ mod revisionstest; // PLN-11
 mod tests;
 #[cfg(test)]
 mod werkblatttest; // PLN-16
+#[cfg(test)]
 mod tragwerkstest; // PLN-06
 
 /// So viele Blätter fasst ein Planbuch. Ein Satz Ausführungspläne braucht mehr

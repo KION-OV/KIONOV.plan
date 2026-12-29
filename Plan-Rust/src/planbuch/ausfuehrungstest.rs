@@ -532,3 +532,46 @@ fn ungueltige_angaben_kommen_nicht_ins_projekt() {
     s.pages[0].ausfuehrung.as_mut().unwrap().papier = Papier { format: 0, laenger: 2 };
     assert!(s.validate().is_err());
 }
+
+/// Schreibt den ganzen Baustellensatz eines Gebäudes als PDF, damit man die
+/// Blätter in Druckqualität ansehen kann. `KIONOV_AUSGABE` nennt den Ordner,
+/// `KIONOV_HAUS` die Stelle in der Liste der Referenzgebäude. Danach kommen das
+/// Prüfhaus für den Rohbau und die Fußbodenheizung.
+#[test]
+#[ignore = "schreibt Dateien, nur von Hand"]
+fn baustellensatz_als_pdf() {
+    use crate::{ausfuehrung::rohbauplan, fensterprobe::fussbodenbild, referenzgebaeude as referenz};
+    let ordner = std::path::PathBuf::from(std::env::var_os("KIONOV_AUSGABE").expect("KIONOV_AUSGABE"));
+    let nr: usize = std::env::var("KIONOV_HAUS").expect("KIONOV_HAUS").parse().unwrap();
+    let mut p = match nr.checked_sub(referenz::LISTE.len()) {
+        None => referenz::bauen(&referenz::LISTE[nr]).unwrap(),
+        Some(0) => {
+            let mut p = referenz::leer("Rohbau");
+            rohbauplan::beispiel::laden(&mut p, true);
+            p
+        }
+        _ => {
+            let mut p = referenz::leer("Heizung");
+            fussbodenbild::grundlage(&mut p, "Fußbodenheizung");
+            fussbodenbild::alles(&mut p);
+            p
+        }
+    };
+    if nr == 0 {
+        p.book = crate::ausfuehrung::installation::beispiel::angaben(&p.doc, &p.book).unwrap();
+    }
+    let start = std::time::Instant::now();
+    let text = Auftrag::Ausfuehrungssatz.ausfuehren(&mut p).unwrap();
+    println!("{nr}: {text} · {:.1} s", start.elapsed().as_secs_f64());
+    // Nur die Ausführungspläne, die Entwurfsblätter bleiben weg.
+    p.book.sheets.pages.retain(|s| s.ausfuehrung.is_some());
+    p.book.sheets.ui = 0;
+    for (i, s) in p.book.sheets.pages.iter().enumerate() {
+        match layout::compose(&p.doc, &p.book, &p.book.sheets, i) {
+            Ok(l) => println!("{nr}: {} {} · 1:{} · {} offen", s.nr, s.name, s.views[0].scale, l.offen.len()),
+            Err(e) => println!("{nr}: {} {} · FEHLER {e}", s.nr, s.name),
+        }
+    }
+    std::fs::write(ordner.join(format!("Satz-{nr}.pdf")), pdf(&p.doc, &p.book).unwrap()).unwrap();
+    println!("{nr}: fertig nach {:.1} s", start.elapsed().as_secs_f64());
+}
