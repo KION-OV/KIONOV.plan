@@ -234,6 +234,9 @@ impl Plan {
                 if punkt(ui, "Fassade …", "") {
                     self.fassade_oeffnen(id)
                 }
+                if punkt(ui, "Wandform …", "") {
+                    self.wandform_oeffnen(id) // BIM-46
+                }
                 self.kontext_achsen(ui, crate::achsen::Glied::Wand(id)); // BIM-33
                 self.kontext_vorbauten(ui, m.punkt); // BIM-38
                 if punkt(ui, "Glastrennwand …", "") {

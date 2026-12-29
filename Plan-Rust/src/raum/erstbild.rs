@@ -33,6 +33,10 @@ pub(super) fn basic(
         if len <= 0.0001 {
             continue;
         }
+        let holes = by_host.get(&w.id).map(Vec::as_slice).unwrap_or_default();
+        if wandform::erstbild(&mut scene, doc, w, holes, book, origin, selected) {
+            continue; // BIM-46
+        }
         let u = v * (1. / len);
         let ax = Axis {
             origin: V::from(w.a - origin),

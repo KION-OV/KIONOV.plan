@@ -407,12 +407,21 @@ fn structures(d: &mut Drawing, doc: &Doc, book: &Book, v: &View, m: &Meta) -> Ve
     let mut windows = HashMap::new();
     let mut wall = HashMap::new();
     let mut joins = HashMap::new();
+    let formen = crate::baukoerper::wandform::schichtung::Planlage::neu(book, doc); // BIM-46
     for i in doc.items.iter().filter(|i| i.kind == Kind::Wall) {
         let a = v.at(i.a);
         let b = v.at(i.b);
         let u = (b - a).normalized();
         let half = i.thick as f32 * v.mm * 0.5;
         let n = perpendicular(u) * half;
+        if let Some(streifen) = formen.wand(i.id) {
+            for q in streifen {
+                d.path(q.map(|p| v.at(p)), INK, 0.);
+            }
+            wall.insert(i.id, half);
+            windows.insert(i.id, i);
+            continue;
+        }
         d.path([a - n, b - n, b + n, a + n], INK, 0.);
         wall.insert(i.id, half);
         windows.insert(i.id, i);
@@ -432,6 +441,8 @@ fn structures(d: &mut Drawing, doc: &Doc, book: &Book, v: &View, m: &Meta) -> Ve
     }
     let center = (!wall.is_empty()).then(|| d.bounds().center());
     for i in doc.items.iter().filter(|i| i.kind != Kind::Wall) {
+        let am_bogen = formen.oeffnung(i);
+        let i = am_bogen.as_ref().unwrap_or(i);
         let (a, b) = (v.at(i.a), v.at(i.b));
         let delta = b - a;
         let span = Rect::from_two_pos(a, b);
@@ -1106,9 +1117,11 @@ pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Re
     let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
     let mut blocked = structures(&mut d, model, book, &v, m);
     blocked.extend(hallen);
-    for wall in crate::schichten::modell(model, book).values() {
+    for (id, wall) in crate::schichten::modell(model, book) {
         use crate::schichten::Lage;
-        for t in wall.teile.iter().filter(|t| t.im_plan) {
+        // BIM-46: Bogen, Enddicke und schräge Laibung.
+        let form = crate::baukoerper::wandform::schichtung::plan(book, model, id, &wall.teile);
+        for t in form.as_ref().unwrap_or(&wall.teile).iter().filter(|t| t.im_plan) {
             let c = match t.lage {
                 Lage::Aussen => 0xced2d2,
                 Lage::Daemmung => 0xefd9a5,

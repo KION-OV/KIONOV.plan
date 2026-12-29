@@ -42,6 +42,7 @@ pub(crate) mod achsenbild; // BIM-33
 pub(crate) mod balkonbild; // BIM-32
 pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
+pub(crate) mod wandformbild; // BIM-46
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -201,6 +202,8 @@ const KOLLISIONSBILD: usize = ENTWAESSERUNGSBILD + entwaesserungsbild::NAMEN.len
 const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
 /// LIVE-05: Erstes Bild zum Überschlag von Stäben und Dächern.
 const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
+/// BIM-46: Erstes Bild der Wandformen.
+const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -490,6 +493,7 @@ impl Plan {
         names.extend(kollisionsbild::NAMEN); // KOD-04, KOD-05
         names.extend(kostenbild::NAMEN); // KOS-03
         names.extend(tragwerksbild::NAMEN); // LIVE-05
+        names.extend(wandformbild::NAMEN); // BIM-46
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -678,6 +682,7 @@ impl Plan {
                             || *n == ENTWAESSERUNGSBILD // REG-04
                             || *n == KOLLISIONSBILD // KOD-04, KOD-05
                             || *n == TRAGWERKSBILD // LIVE-05
+                            || *n == WANDFORMBILD // BIM-46
                     })
                 {
                     r.index = first;
@@ -790,6 +795,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
                 n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
                 n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03
                 n if n >= KOLLISIONSBILD => kollisionsbild::screen(self, n - KOLLISIONSBILD), // KOD-04, KOD-05

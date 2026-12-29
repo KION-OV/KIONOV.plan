@@ -156,6 +156,7 @@ pub struct Plan {
     pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
+    pub(crate) wandformen: Box<crate::werkbereich::Editor<crate::baukoerper::wandform::auftrag::Bereich>>, // BIM-46
     pub costs: Box<crate::kosten::Editor>,
     pub(crate) richtpreise: Box<crate::richtpreise::Fenster>, // KOS-01
     pub site: Box<crate::gelaende::Editor>,
@@ -391,6 +392,7 @@ impl Plan {
             kollision: Default::default(), // KOD-05
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
+            wandformen: Default::default(), // BIM-46
             costs: Default::default(),
             richtpreise: Default::default(), // KOS-01
             site: Default::default(),
@@ -1139,6 +1141,7 @@ impl Plan {
         self.kollision = Default::default(); // KOD-05
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
+        self.wandformen = Default::default(); // BIM-46
         self.costs = Default::default();
         self.richtpreise.zuruecksetzen(); // KOS-01
         self.site = Default::default();

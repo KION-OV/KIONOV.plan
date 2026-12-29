@@ -195,16 +195,30 @@ pub(super) fn surface(
                 continue;
             }
             ceiling = ceiling.max(i.height as f32);
+            // BIM-46: Gebogene und geneigte Wände trifft der Strahl an ihrer Form.
+            let form = wandform::treffer(&p.book, doc, i, origin, z, |tri| {
+                let t = triangle(tri, cam, x, y).filter(inside)?;
+                Some((t, ray.origin + ray.direction * t))
+            });
+            if let Some(form) = form {
+                if let Some(h) = form.filter(|h| h.t > front + 1e-5 - h.spiel) {
+                    candidates.push((h.t, i.id, i.a, 0., Some(h.oeffnung)));
+                }
+                continue;
+            }
             let Some((t, at, height)) = ray.wall(i, origin, z, bounds) else {
                 continue;
             };
             if t > front + 1e-5 {
-                candidates.push((t, i.id, at, height))
+                candidates.push((t, i.id, at, height, None))
             }
         }
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (t, wall, at, height) in candidates {
+        for (t, wall, at, height, form) in candidates {
             let opening = doc.items.iter().find(|o| {
+                if let Some(treffer) = form {
+                    return treffer == Some(o.id);
+                }
                 o.host == wall
                     && o.kind.is_opening()
                     && height >= o.sill as f32

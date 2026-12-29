@@ -56,11 +56,13 @@ impl Viewport {
     // Freie Dreiecksflächen tragen in der GPU-Kennung die Null. Nur für
     // diese Pixel die genaue Fläche im selben Modell- und Kamerastand prüfen.
     fn cabinet_pixel(&self, p: &Plan, area: Rect, pos: Pos2) -> Option<Hit3d> {
-        if self.scene.as_ref()?.scene.cabinets.is_empty() {
+        // BIM-46: Auch geneigte Wände liegen als freie Dreiecke in der Szene.
+        use crate::raum::wandform::{geneigte, ohne_kennung};
+        if self.scene.as_ref()?.scene.cabinets.is_empty() && !geneigte(p) {
             return None;
         }
         self.surface(p, area, pos)
-            .filter(|h| matches!(h, Hit3d::Cabinet(_)))
+            .filter(|h| matches!(h, Hit3d::Cabinet(_)) || ohne_kennung(p, h))
     }
     // Ein Zeigetreffer hat keine Nebenwirkungen auf die CAD-Auswahl. Ein
     // Mausklick behält Vorrang auf dem gemeinsamen GPU-Lesekanal.

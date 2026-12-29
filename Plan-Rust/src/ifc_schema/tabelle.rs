@@ -97,7 +97,7 @@ pub const ABDECKUNG: &[Zeile] = &[
     z(RAUM, "IFCROAD", [F, N], [F, T], LISTE),
     z(RAUM, "IFCRAILWAY", [F, N], [F, T], LISTE),
 
-    z(BAU, "IFCWALL", [V, V], [V, V], "Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte"),
+    z(BAU, "IFCWALL", [V, V], [V, V], "Körper mit Öffnungen; lokale Wandformen als Flächenmodell, siehe Modellinhalte"),
     z(BAU, "IFCWALLSTANDARDCASE", [N, N], [T, T], ALT),
     z(BAU, "IFCWALLELEMENTEDCASE", [N, F], [T, F], ALT),
     z(BAU, "IFCOPENINGELEMENT", [V, V], [V, V], "Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach"),

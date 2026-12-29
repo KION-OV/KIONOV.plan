@@ -145,7 +145,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 |---|---|---|---|
 | Horizontaler Kartenfaktor ungleich 1 | teilweise | vollständig | IfcMapConversion erlaubt nur einen gemeinsamen Faktor; der Bezug steht im Eigenschaftssatz KIONOV, das Modell bleibt lokal |
 | Bauteile mit unauflösbarem Bezug | nicht | nicht | Fundament, Podesttreppe, Giebel, Stütze oder Träger ohne gültiges Geschoss; Bezug im Modell prüfen |
-| Lokale Wandformen | teilweise | teilweise | Bogen, Neigung und abweichende Enden werden als gerade Wand geschrieben |
+| Lokale Wandformen | teilweise | teilweise | Bogen, Neigung, Enddicke, Oberkante und schräge Laibung stehen im Körper; Wände mit veränderlicher Dicke ohne Schichtliste |
 | Wände mit abweichender Schichtsumme | teilweise | teilweise | Schichten und Wanddicke stimmen nicht überein; die Wand wird ohne Schichten geschrieben |
 | Bauteile mit Typ ohne Typobjekt | nicht | nicht | Nur Wandtypen mit gemeinsamem Aufbau und Fensterfamilien ergeben ein IFC-Typobjekt; Maße bleiben am Bauteil |
 | Wände mit lokaler Abweichung vom Typ | teilweise | teilweise | Der Typ steht als Eigenschaft an der Wand, nicht als Typbezug |
@@ -212,7 +212,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Klasse | IFC4 schreiben | IFC4 lesen | IFC4.3 schreiben | IFC4.3 lesen | Hinweis |
 |---|---|---|---|---|---|
-| IFCWALL | vollständig | vollständig | vollständig | vollständig | Gerader Körper mit Öffnungen; lokale Wandformen siehe Modellinhalte |
+| IFCWALL | vollständig | vollständig | vollständig | vollständig | Körper mit Öffnungen; lokale Wandformen als Flächenmodell, siehe Modellinhalte |
 | IFCWALLSTANDARDCASE | nicht | teilweise | nicht | teilweise | Nur in Fremddateien; kein eigener Prüffall |
 | IFCWALLELEMENTEDCASE | nicht | teilweise | nicht im Schema | nicht im Schema | Nur in Fremddateien; kein eigener Prüffall |
 | IFCOPENINGELEMENT | vollständig | vollständig | vollständig | vollständig | Mit Bezug auf Wand, Dach oder Geschossplatte, Füllung in Wand und Dach |

@@ -835,7 +835,7 @@ impl Plan {
         let raw = point((pos - o) / self.scale);
         let tol = 8. / self.scale as f64;
         let hit = if inside {
-            kern::hit(self.current(), raw, 6. / self.scale as f64)
+            kern::hit(self.current(), self.auf_wandachse(raw), 6. / self.scale as f64)
         } else {
             None
         };
@@ -935,7 +935,7 @@ impl Plan {
             if resp.drag_started_by(PointerButton::Primary) {
                 let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or(pos);
                 let start = point((origin - o) / scale);
-                self.begin_drag(start, kern::hit(&self.doc, start, 8. / scale as f64));
+                self.begin_drag(start, kern::hit(&self.doc, self.auf_wandachse(start), 8. / scale as f64));
             }
             if self.drag.is_some()
                 && (resp.dragged_by(PointerButton::Primary)

@@ -241,6 +241,10 @@ impl Plan {
             if zeile(ui, "Schornstein …", "", self.schornstein.open, false) && frei {
                 self.run_entry_action(Action::Schornstein);
             }
+            // BIM-46
+            if zeile(ui, "Wandformen …", "", self.wandformen.open, false) && frei {
+                self.run_entry_action(Action::Wandformen);
+            }
         }
     }
 }

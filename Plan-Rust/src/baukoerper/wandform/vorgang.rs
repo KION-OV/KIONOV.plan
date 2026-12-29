@@ -14,6 +14,15 @@ pub(crate) struct Formwechsel {
     pub belegt: Vec<String>,
     epoch: u64,
 }
+impl Formwechsel {
+    /// Neu belegte Stellplätze brauchen eine ausdrückliche Bestätigung.
+    pub fn stellplaetze(&self, bestaetigt: bool) -> R<()> {
+        if self.belegt.is_empty() || bestaetigt {
+            return Ok(());
+        }
+        Err(format!("Wand #{} · Neu belegte Stellplätze:\n{}", self.wall, self.belegt.join("\n")))
+    }
+}
 impl Profile {
     /// Ohne Abweichung von der geraden, lotrechten Wand des Grundrisses.
     pub fn schlicht(&self) -> bool {
@@ -44,6 +53,57 @@ fn wall_of(d: &Doc, b: &Book, id: u32, form: Option<&Profile>) -> R<Wall> {
     };
     profile.from_plan(d, b, id)
 }
+/// Prüft eine neue Form für die Wand `wall` auf dem Stand `basis`, ohne ihn zu
+/// ändern. Bedienung, KI-Agent und BIM-13 rechnen hier.
+pub(crate) fn wechsel(d: &Doc, basis: &Book, wall: u32, form: Option<Profile>, epoch: u64) -> R<Formwechsel> {
+    let doc = basis.plan(d, wall);
+    let item = doc
+        .items
+        .iter()
+        .find(|w| w.id == wall && w.kind == Kind::Wall)
+        .ok_or_else(|| format!("Wand #{wall} fehlt."))?;
+    let mut book = basis.clone();
+    match form.filter(|p| !p.schlicht()) {
+        Some(mut p) => {
+            p.key = Profile::from_wall(item, basis).key;
+            book.volumes.forms.0.insert(wall, p);
+        }
+        None => {
+            book.volumes.forms.0.remove(&wall);
+        }
+    }
+    if book == *basis {
+        return Err(format!("Wand #{wall} · Die Wandform ist unverändert."));
+    }
+    book.volumes.forms.verify(d, &book)?;
+    let old = wall_of(d, basis, wall, basis.volumes.forms.0.get(&wall))?;
+    let new = wall_of(d, &book, wall, book.volumes.forms.0.get(&wall))?;
+    let ix = basis.level(wall);
+    let mut belegt = Vec::new();
+    for piece in basis
+        .volumes
+        .furniture
+        .iter()
+        .filter(|f| f.ix(basis) == Some(ix))
+    {
+        let upto = piece.offset + piece.size[2];
+        let rings = piece.outlines();
+        if rings
+            .iter()
+            .any(|r| new.occupies(r, upto) && !old.occupies(r, upto))
+        {
+            belegt.push(format!("{} · Stellplatz prüfen", piece.name()));
+        }
+    }
+    Ok(Formwechsel {
+        wall,
+        vorher: old.quantify(),
+        nachher: new.quantify(),
+        book,
+        belegt,
+        epoch,
+    })
+}
 impl Plan {
     /// Prüft eine neue Form für die Wand `wall`. `None` oder eine schlichte
     /// Form löst die lokale Wandform wieder.
@@ -53,53 +113,7 @@ impl Plan {
     /// Wie `wandform_pruefen`, aber auf einem Zwischenstand `basis`. Damit
     /// prüft BIM-13 mehrere Wände nacheinander und schreibt einen Schritt.
     pub(crate) fn wandform_wechsel(&self, basis: &Book, wall: u32, form: Option<Profile>) -> R<Formwechsel> {
-        let doc = basis.plan(&self.doc, wall);
-        let item = doc
-            .items
-            .iter()
-            .find(|w| w.id == wall && w.kind == Kind::Wall)
-            .ok_or_else(|| format!("Wand #{wall} fehlt."))?;
-        let mut book = basis.clone();
-        match form.filter(|p| !p.schlicht()) {
-            Some(mut p) => {
-                p.key = Profile::from_wall(item, basis).key;
-                book.volumes.forms.0.insert(wall, p);
-            }
-            None => {
-                book.volumes.forms.0.remove(&wall);
-            }
-        }
-        if book == *basis {
-            return Err(format!("Wand #{wall} · Die Wandform ist unverändert."));
-        }
-        book.volumes.forms.verify(&self.doc, &book)?;
-        let old = wall_of(&self.doc, basis, wall, basis.volumes.forms.0.get(&wall))?;
-        let new = wall_of(&self.doc, &book, wall, book.volumes.forms.0.get(&wall))?;
-        let ix = basis.level(wall);
-        let mut belegt = Vec::new();
-        for piece in basis
-            .volumes
-            .furniture
-            .iter()
-            .filter(|f| f.ix(basis) == Some(ix))
-        {
-            let upto = piece.offset + piece.size[2];
-            let rings = piece.outlines();
-            if rings
-                .iter()
-                .any(|r| new.occupies(r, upto) && !old.occupies(r, upto))
-            {
-                belegt.push(format!("{} · Stellplatz prüfen", piece.name()));
-            }
-        }
-        Ok(Formwechsel {
-            wall,
-            vorher: old.quantify(),
-            nachher: new.quantify(),
-            book,
-            belegt,
-            epoch: self.revision.epoch(),
-        })
+        wechsel(&self.doc, basis, wall, form, self.revision.epoch())
     }
     /// Übernimmt einen geprüften Wechsel. Neu belegte Stellplätze verhindern
     /// die Übernahme, solange sie nicht ausdrücklich bestätigt sind.
@@ -107,13 +121,7 @@ impl Plan {
         if w.epoch != self.revision.epoch() {
             return Err("Das Modell wurde inzwischen geändert. Wandform erneut prüfen.".into());
         }
-        if !w.belegt.is_empty() && !trotzdem {
-            return Err(format!(
-                "Wand #{} · Neu belegte Stellplätze:\n{}",
-                w.wall,
-                w.belegt.join("\n")
-            ));
-        }
+        w.stellplaetze(trotzdem)?;
         self.try_commit_all(self.doc.clone(), w.book, false)?;
         Ok(format!("Wand #{} · {}", w.wall, w.nachher.bericht()))
     }
