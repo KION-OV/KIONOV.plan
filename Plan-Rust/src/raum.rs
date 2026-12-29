@@ -1844,7 +1844,8 @@ mod tests {
     /// BIM-10 · Kniestock und Giebel des Referenzumbaus enden unter dem Dach.
     #[test]
     fn schraege_wandkoepfe_folgen_in_3d_dem_dach() {
-        let p = crate::referenzgebaeude::bauen(&crate::referenzumbau::GEBAEUDE).unwrap();
+        let mut p = crate::referenzgebaeude::bauen(&crate::referenzumbau::GEBAEUDE).unwrap();
+        (p.bau.gap, p.bau.cap) = (0., true);
         let h = p.book.house.as_ref().unwrap();
         // Aufbau wie im 3D-Fenster, das nur einen Auszug des Projekts kennt.
         let sc = fenster::umfeldprobe(&p);
