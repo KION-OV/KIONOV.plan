@@ -515,6 +515,23 @@ fn mengen_und_zeichnung() {
     assert!(formen(&werte(&p), 1).is_empty());
 }
 
+/// Vorlauf und Rücklauf bleiben auch an Ecken auf ihrer Seite. Der Weg geht
+/// nach links, dann nach oben. Von Hand mit 0,1 m Abstand zu jeder Seite.
+#[test]
+fn anbindung_behaelt_ihre_seite() {
+    let weg = [Pt::new(2., 2.), Pt::new(0., 2.), Pt::new(0., 0.)];
+    for (d, soll) in [
+        (0.1, [Pt::new(2., 1.9), Pt::new(0.1, 1.9), Pt::new(0.1, 0.)]),
+        (-0.1, [Pt::new(2., 2.1), Pt::new(-0.1, 2.1), Pt::new(-0.1, 0.)]),
+    ] {
+        let ist = super::ansicht::neben(&weg, d);
+        assert_eq!(ist.len(), 3);
+        for (a, b) in ist.iter().zip(soll) {
+            assert!(a.dist(b) < 1e-9, "{ist:?}");
+        }
+    }
+}
+
 /// Rohre liegen in 3D auf der Unterkante des Estrichs und lassen sich auf
 /// Wunsch freilegen.
 #[test]

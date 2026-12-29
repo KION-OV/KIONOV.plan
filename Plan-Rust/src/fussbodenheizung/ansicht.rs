@@ -1,6 +1,5 @@
 //! Darstellung der Fußbodenheizung: Linien für den Grundriss, Rohre in 3D und
 //! Mengentabelle. Den Verlegeplan auf Papier zeichnet PLN-19 aus [`formen`].
-use super::raster::richtung;
 use super::*;
 use crate::ausbau::ansicht::ANZEIGE_VERSATZ;
 use crate::ausbau::geometrie::{hoehen, raender, Lage};
@@ -22,11 +21,15 @@ const PAAR: f64 = 0.025;
 /// Anzeigemaß in m, solange kein Rohr festgelegt ist.
 const ANZEIGEROHR: f64 = 0.016;
 
+/// Laufrichtung von `a` nach `b`.
+fn lauf(a: Pt, b: Pt) -> Pt {
+    (b - a) * a.dist(b).max(1e-12).recip()
+}
 /// Linie im Abstand `d` neben einem Linienzug, mit spitzen Ecken.
-fn neben(p: &[Pt], d: f64) -> Vec<Pt> {
+pub(super) fn neben(p: &[Pt], d: f64) -> Vec<Pt> {
     let n: Vec<Pt> = (p.windows(2))
         .map(|w| {
-            let u = richtung(w[0], w[1]);
+            let u = lauf(w[0], w[1]);
             Pt::new(-u.y, u.x)
         })
         .collect();
@@ -133,7 +136,7 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
 fn stab(p: &[Pt], d: f64, unten: f64, farbe: [u8; 3], f: &mut impl FnMut([(Pt, f64); 3], [u8; 3])) {
     let r = d * 0.5;
     for w in p.windows(2).filter(|w| w[0].dist(w[1]) > 1e-6) {
-        let u = richtung(w[0], w[1]) * r;
+        let u = lauf(w[0], w[1]) * r;
         let n = Pt::new(-u.y, u.x);
         let (a, b) = (w[0] - u, w[1] + u);
         kasten(&[a - n, b - n, b + n, a + n], unten, unten + d, farbe, f);
