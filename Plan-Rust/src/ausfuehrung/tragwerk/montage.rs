@@ -339,7 +339,7 @@ fn balkenmasse(d: &mut Drawing, a: &mut Blattangaben, stelle: &Papier, book: &Bo
     }
 }
 
-const BREITE: f32 = 196.;
+const BREITE: f32 = 214.;
 fn stueckliste(
     d: &mut Drawing,
     stil: &Stil,
@@ -356,6 +356,7 @@ fn stueckliste(
         text("Querschnitt", 24.),
         text("Baustoff", 27.),
         zahl("Länge", 17.),
+        zahl("Unterkante", 18.),
         zahl("Volumen m³", 14.),
         zahl("Masse kg", 15.),
         zahl("Schritt", 12.),
@@ -380,6 +381,7 @@ fn stueckliste(
                 oder(s.querschnitt.clone()),
                 oder(s.stoff.clone()),
                 klartext(mm(s.laenge), stil),
+                unterkante(p, stil),
                 m3(p.volumen()),
                 kg(p.masse(), stil.zahlen),
                 (schritt.iter().position(|a| *a == s.art).unwrap_or(0) + 1).to_string(),
@@ -392,11 +394,11 @@ fn stueckliste(
         // Teile mit Werkplanung zählen dort, sonst stünde ihr Holz zweimal.
         let eigene = || p.iter().filter(|p| !p.erstes().werkteil);
         let stueck: usize = eigene().map(|p| p.stuecke.len()).sum();
-        let mut ende = vec![String::new(); 10];
+        let mut ende = vec![String::new(); 11];
         ende[0] = "Summe".into();
         ende[1] = stueck.to_string();
-        ende[6] = m3(eigene().map(Position::volumen).sum());
-        ende[7] = kg(eigene().map(Position::masse).sum(), stil.zahlen);
+        ende[7] = m3(eigene().map(Position::volumen).sum());
+        ende[8] = kg(eigene().map(Position::masse).sum(), stil.zahlen);
         if p.iter().any(|p| p.erstes().werkteil) {
             ende[2] = "ohne Teile der Werkplanung".into();
         }
@@ -404,6 +406,13 @@ fn stueckliste(
     }
     let titel = if w == Werkstoff::Holz { "Stückliste Holz" } else { "Stückliste Stahl" };
     tabelle(d, ort, titel, &spalten, &out)
+}
+/// Unterkante über ±0,00, bei verschiedenen Höhen die tiefste und die höchste.
+fn unterkante(p: &Position, stil: &Stil) -> String {
+    let uk: Option<Vec<f64>> = p.stuecke.iter().map(|s| s.z.map(|z| z[0])).collect();
+    let Some(uk) = uk.map(ordnen).filter(|u| !u.is_empty()) else { return OFFEN.into() };
+    let k = |z: f64| crate::planbuch::blattarten::kote(z, stil.zahlen);
+    if uk.len() == 1 { k(uk[0]) } else { format!("{} bis {}", k(uk[0]), k(uk[uk.len() - 1])) }
 }
 fn verbindung(p: &Position) -> String {
     let enden: BTreeSet<&str> = p.stuecke.iter().flat_map(|s| &s.anschluss).flatten().map(String::as_str).collect();
@@ -426,6 +435,7 @@ fn offene(p: &[Position]) -> Vec<String> {
         }
     };
     satz("Querschnitt", fehlt(&|p| p.erstes().querschnitt.is_none()));
+    satz("Höhenlage", fehlt(&|p| p.stuecke.iter().any(|s| s.z.is_none())));
     satz("Festigkeitsklasse und Rohdichte", fehlt(&|p| p.erstes().stoff.is_none()));
     satz("Verbindungen", fehlt(&|p| p.stuecke.iter().any(|s| s.anschluss.iter().any(Option::is_none))));
     out
