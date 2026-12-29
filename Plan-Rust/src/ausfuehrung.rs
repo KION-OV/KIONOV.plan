@@ -43,6 +43,7 @@ pub(crate) mod rohbau;
 pub(crate) mod rohbauplan; // PLN-15
 pub(crate) mod schnitt; // PLN-14
 pub(crate) mod schnittdaten; // PLN-14
+pub(crate) mod schnittlinien; // PLN-14
 #[cfg(test)]
 mod schnitttest; // PLN-14
 pub(crate) mod schraffur;

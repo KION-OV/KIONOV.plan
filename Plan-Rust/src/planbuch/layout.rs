@@ -779,6 +779,19 @@ pub(super) fn linked(s: &Sheets, target: &Source) -> Option<(usize, usize)> {
     suche(&|q| q == target)
         .or_else(|| matches!(target, Source::Section(_)).then(|| suche(&|q| matches!(q, Source::Section(_))))?)
 }
+/// Auf Ausführungsplänen führen Schnitt- und Ansichtszeichen zum
+/// Ausführungsblatt. `None`, solange es fehlt. Dann gilt der Entwurf.
+fn ausfuehrungsziel(s: &Sheets, target: &Source) -> Option<Source> {
+    use crate::ausfuehrung::{ansicht, schnitt};
+    let (art, gegenstand) = match target {
+        Source::Section(_) => (schnitt::NAME, schnitt::gegenstand(None)),
+        Source::Fach(art, linie) if art == super::schnittlinie::NAME => (schnitt::NAME, schnitt::gegenstand(Some(linie))),
+        Source::Elevation(dir) => (ansicht::NAME, dir.to_string()),
+        _ => return None,
+    };
+    let ziel = Source::Fach(art.into(), gegenstand);
+    linked(s, &ziel).is_some().then_some(ziel)
+}
 /// Breite der Revisionstabelle im Plankopf.
 pub(super) const REVISIONEN: f32 = 93.;
 /// Die letzten vier Ausgaben des Blatts, die neueste oben. Kopf und Zeilen
@@ -1111,6 +1124,9 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
             pin.ort += offset;
             if modell.is_some() {
                 pin.ziel = super::stand::ziel(&pin.ziel, bz, b);
+            }
+            if let Some(blatt) = papier.and_then(|_| ausfuehrungsziel(s, &pin.ziel)) {
+                pin.ziel = blatt;
             }
             let ziel = linked(s, &pin.ziel).map(|(i, _)| s.pages[i].nr.as_str());
             match &pin.marke {

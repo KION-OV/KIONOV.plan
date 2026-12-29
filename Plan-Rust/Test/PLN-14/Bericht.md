@@ -30,6 +30,21 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und maschinenlesbar 
 
 **Blattaufbau.** Legende, Aufbauten, Übersicht und Prüfung kommen aus PLN-18. Schnitt und Ansicht liefern dafür nur, was wirklich auf dem Blatt steht: benutzte Schraffuren, Linien, Höhenzeichen und Kürzel, die Aufbauten zu den geschriebenen Kürzeln und jede Maßkette mit den Zahlen vom Blatt. Dazu nennen sie die Kanten, die ein Maß brauchen: Decken und Fußböden, Öffnungen, Rohbaukanten der Wände, Fundamente und Unterzüge. Diese Liste kommt aus dem Modell. Fehlt eine Kante in den Ketten, meldet die Prüfung sie. Die absolute Höhe von ±0,00 steht im Plankopf und deshalb nicht noch einmal in der Zeichnung.
 
+**Volle Schnitte.** „Ausführungspläne anlegen“ prüft, ob die vorhandenen Schnittlinien das Gebäude vollständig zeigen, und ergänzt, was fehlt:
+
+- Jede Treppe wird entlang eines Laufs geschnitten. Liegen Treppen übereinander, reicht eine gemeinsame Linie.
+- In Längs- und in Querrichtung geht mindestens eine Linie durch das ganze Gebäude samt Anbauten. Sie läuft nicht der Länge nach in einer Wand und trifft möglichst viele Fenster und Türen.
+
+Die neuen Linien heißen B–B, C–C und so weiter. Sie entstehen im selben Schritt wie die Blätter, gehen mit „Rückgängig“ gemeinsam zurück und lassen sich danach verschieben. Vorhandene Linien bleiben, wie sie sind. Die Zeichen im Grundriss nennen das Ausführungsblatt, etwa AS-02 oder AA-01.
+
+| Referenzgebäude | Schnitte im Satz |
+|---|---|
+| Wohnhaus | A–A durch die Treppen, B–B längs mit Anbau, C–C quer |
+| Umbau | A–A, B–B längs durch die Treppen, C–C quer mit Anbau |
+| Hotel | A–A längs durch den Flur, B–B und C–C quer durch die beiden Treppenhäuser |
+| Büro | A–A längs, B–B und C–C quer durch die beiden Treppenhäuser |
+| Mehrfamilienhaus | A–A, B–B quer durch Treppe und Aufzug, C–C längs |
+
 ## Fehlende Angaben
 
 Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht als „Offen“ unter der Zeichnung. An den Referenzgebäuden sind das: Gelände, Baustoff der Fundamente, Stufenbelag, Dachentwässerung und Sockel. Weicht eine Höhenkette um mehr als einen halben Millimeter von der Geschosshöhe ab, steht auch das dort.
@@ -52,6 +67,8 @@ Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht al
 | Nichts doppelt | Legende, Aufbauten und absolute Höhe nur am Blatt | `zeichnung_wiederholt_die_rechte_spalte_nicht` |
 | Fallrohr | unteres Ende ±0,00 | `fallrohr_steht_in_der_suedansicht` |
 | Jede Kette ergibt ihr Gesamtmaß | in Baumaß und in Millimetern | `ketten_gehen_auf_und_koten_stehen_auf_dem_blatt` |
+| Volle Schnitte an allen fünf Referenzgebäuden | jede Treppe, beide Richtungen, ein zweiter Lauf ändert nichts | `jedes_referenzgebaeude_bekommt_volle_schnitte` in `src/ausfuehrung/schnittlinien.rs` |
+| Linien und Blätter in einem Schritt | gemeinsam zurückgenommen | `ausfuehrungssatz_legt_linien_und_blaetter_an` in `src/planbuch/ausfuehrungstest.rs` |
 
 ## Prüfbilder
 
@@ -66,4 +83,5 @@ Vorbereitet in `src/fensterprobe/ausfuehrungsschnittbild.rs`: Schnitt quer und d
 - Schornsteine und Dacheinbauten fehlen in der Ansicht. Das Blatt nennt sie dann als offen.
 - Die Attikahöhe am Hotel ist nicht von Hand nachgerechnet.
 - Die Ansicht nennt Breite, Höhe und Brüstung an jeder Öffnung. Eine Höhenkette haben nur die Öffnungen am linken und rechten Rand.
-- **Volle Schnitte:** Jedes Referenzgebäude hat bisher nur den Schnitt A–A. Für die Baustelle fehlen weitere Längs- und Querschnitte, vor allem durch alle Treppen.
+- Volle Schnitte sind gerade Linien. Ein versetzter Schnitt durch zwei Gebäudeteile ist nicht möglich.
+- Türnummern und Wandkürzel können noch über Stufen liegen, die hinter der Schnittebene stehen.

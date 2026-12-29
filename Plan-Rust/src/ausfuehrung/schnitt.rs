@@ -8,7 +8,7 @@ use super::oeffnung;
 use super::rohbau::schichtstoff;
 use super::schnittdaten::{hoehe_an, Schnittdaten, Treppenschnitt};
 use super::schraffur::Baustoff;
-use super::stift::{Stift, Strichart, ANGABE, RAUMNAME, TINTE};
+use super::stift::{Stift, Strichart, ANGABE, PAPIER, RAUMNAME, TINTE};
 use super::Stil;
 use crate::ausbau::geometrie::{abziehen, Flaeche};
 use crate::detail::Book;
@@ -20,13 +20,17 @@ use crate::querschnitt::Axis;
 use crate::schnitt::berechne;
 use crate::schnittbild::ausfuehrung::{schichten, treppen_dahinter, Art, Schicht};
 use crate::treppe::form::Bauart;
-use eframe::egui::{pos2, vec2, Vec2};
+use eframe::egui::{pos2, vec2, Rect, Vec2};
 use std::collections::BTreeMap;
 
 pub(crate) const NAME: &str = "ausfuehrungsschnitt";
 /// Schnittlinie A–A des Projekts.
 const HAUPT: &str = "haupt";
 const LINIE: &str = "linie:";
+/// Gegenstand der Blattart zu einer benannten Linie, ohne Namen zu A–A.
+pub(crate) fn gegenstand(linie: Option<&str>) -> String {
+    linie.map_or_else(|| HAUPT.into(), |l| format!("{LINIE}{l}"))
+}
 
 pub(crate) static BLATTART: Blattart = Blattart {
     name: NAME,
@@ -70,6 +74,7 @@ pub(super) fn blatt(doc: &Doc, book: &Book, linie: Axis, stil: Stil) -> Result<(
     let p = berechne(doc, linie.a, linie.b);
     let zellen = schichten(doc, book, &p);
     dahinter(&mut f, doc, book, &s);
+    raumnamen_freistellen(&mut f, &s);
     let koerper = bauteile(&mut f, book, &mut s, &zellen);
     fenster(&mut f, doc, book, &s);
     gelaende(&mut f, &s, &koerper);
@@ -84,7 +89,7 @@ pub(super) fn blatt(doc: &Doc, book: &Book, linie: Axis, stil: Stil) -> Result<(
         (q.x * u.x + q.y * u.y, q.x * u.y - q.y * u.x)
     };
     f.achsen(book, entlang);
-    let r = eframe::egui::Rect::from_min_max(pos2(r.left().min(0.), r.top()), pos2(r.right().max(stil.mm(s.laenge)), r.bottom()));
+    let r = Rect::from_min_max(pos2(r.left().min(0.), r.top()), pos2(r.right().max(stil.mm(s.laenge)), r.bottom()));
     raeume(&mut f, &s);
     oeffnungen(&mut f, &s);
     treppen(&mut f, &s);
@@ -336,32 +341,56 @@ fn gelaende(f: &mut Feder, s: &Schnittdaten, haus: &Flaeche) {
         }
     }
 }
-/// Raumname, lichte Höhen und Kürzel der Aufbauten.
+/// Heller Grund unter den Raumnamen. Kanten hinter der Schnittebene laufen
+/// damit nicht durch den Text, geschnittene Bauteile liegen darüber.
+fn raumnamen_freistellen(f: &mut Feder, s: &Schnittdaten) {
+    for (i, r) in s.raeume.iter().enumerate() {
+        let (marken, namen) = (f.d.marks.len(), f.d.namen.len());
+        raumname(f, s, i);
+        let text = crate::planblatt::Drawing { marks: f.d.marks.split_off(marken), ..Default::default() };
+        f.d.namen.truncate(namen);
+        let raum = Rect::from_two_pos(f.at([r.x[0], r.okff]), f.at([r.x[1], r.ukfd]));
+        let t = text.bounds().expand(0.8).intersect(raum);
+        if !text.marks.is_empty() && t.is_positive() {
+            f.d.path([t.left_top(), t.right_top(), t.right_bottom(), t.left_bottom()], PAPIER, 0.);
+        }
+    }
+}
+/// Raumname, Nummer und lichte Höhen in der Raummitte.
+fn raumname(f: &mut Feder, s: &Schnittdaten, i: usize) {
+    let r = &s.raeume[i];
+    let g = &s.geschosse[r.geschoss];
+    let breit = f.stil.mm(r.x[1] - r.x[0]);
+    let m = r.decke.map_or((r.x[0] + r.x[1]) * 0.5, |d| (d[0] + d[1]) * 0.5);
+    let p = f.at([m, r.okff + (r.ukfd - r.okff) * 0.55]);
+    let key = |t: &str| format!("raum:{}:{i}:{t}", r.geschoss);
+    let mut y = -4.;
+    if breit > 12. {
+        let name = if r.name.is_empty() { &r.nummer } else { &r.name };
+        f.text(p + vec2(0., y), name, RAUMNAME, true, 0., &key("name"), p);
+        y += 4.6;
+        if !r.name.is_empty() && !r.nummer.is_empty() {
+            f.text(p + vec2(0., y), &r.nummer, ANGABE, false, 0., &key("nummer"), p);
+            y += 3.9;
+        }
+    }
+    if r.decke.is_some() && breit > 8. {
+        f.kuerzel.insert(Angabe::LichteHoehe);
+        let lh = Angabe::LichteHoehe.kuerzel(f.stil.sprachraum);
+        let stil = f.stil;
+        mass::angabe(&mut f.d, &stil, p + vec2(0., y), lh, mass::mm(r.licht()), 0., &key("licht"), p);
+        y += 3.9;
+        mass::angabe(&mut f.d, &stil, p + vec2(0., y), &format!("{lh} roh"), mass::mm(g.licht_roh()), 0., &key("roh"), p);
+    }
+}
+/// Beschriftung der Räume und Kürzel der Aufbauten.
 fn raeume(f: &mut Feder, s: &Schnittdaten) {
     for (i, r) in s.raeume.iter().enumerate() {
+        raumname(f, s, i);
         let g = &s.geschosse[r.geschoss];
         let breit = f.stil.mm(r.x[1] - r.x[0]);
         let m = r.decke.map_or((r.x[0] + r.x[1]) * 0.5, |d| (d[0] + d[1]) * 0.5);
-        let p = f.at([m, r.okff + (r.ukfd - r.okff) * 0.55]);
         let key = |t: &str| format!("raum:{}:{i}:{t}", r.geschoss);
-        let mut y = -4.;
-        if breit > 12. {
-            let name = if r.name.is_empty() { &r.nummer } else { &r.name };
-            f.text(p + vec2(0., y), name, RAUMNAME, true, 0., &key("name"), p);
-            y += 4.6;
-            if !r.name.is_empty() && !r.nummer.is_empty() {
-                f.text(p + vec2(0., y), &r.nummer, ANGABE, false, 0., &key("nummer"), p);
-                y += 3.9;
-            }
-        }
-        if r.decke.is_some() && breit > 8. {
-            f.kuerzel.insert(Angabe::LichteHoehe);
-            let lh = Angabe::LichteHoehe.kuerzel(f.stil.sprachraum);
-            let stil = f.stil;
-            mass::angabe(&mut f.d, &stil, p + vec2(0., y), lh, mass::mm(r.licht()), 0., &key("licht"), p);
-            y += 3.9;
-            mass::angabe(&mut f.d, &stil, p + vec2(0., y), &format!("{lh} roh"), mass::mm(g.licht_roh()), 0., &key("roh"), p);
-        }
         // Aufbauten stehen an ihrem Bauteil.
         if breit > 10. {
             if let Some(k) = &r.boden {
@@ -548,7 +577,7 @@ fn aussen(s: &Schnittdaten, ix: usize, links: bool) -> Option<&super::schnittdat
     s.oeffnungen.iter().find(|o| o.geschoss == ix && o.o.wand == w.wand && !w.laengs)
 }
 
-fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
+fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: Rect) {
     let geschosse: Vec<_> = s.geschosse.iter().filter(|g| g.getroffen).collect();
     let (Some(unten), Some(oben)) = (geschosse.first(), geschosse.last()) else { return };
     // Jede Seite nennt zuerst die Öffnungen ihrer Außenwand.
@@ -651,7 +680,7 @@ impl Laengszeile {
     }
 }
 
-fn laengsketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
+fn laengsketten(f: &mut Feder, s: &Schnittdaten, r: Rect) {
     let mut zeilen: Vec<Laengszeile> = Vec::new();
     for roh in [true, false] {
         for g in s.geschosse.iter().filter(|g| g.getroffen) {
