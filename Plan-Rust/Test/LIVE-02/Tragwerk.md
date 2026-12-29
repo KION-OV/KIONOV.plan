@@ -17,7 +17,7 @@ Der Rechendienst zeigt die erste Rückmeldung an, während der Überschlag noch 
 
 | Eingabe | Aus dem Projekt | Sonst als Startannahme |
 | --- | --- | --- |
-| Tragende Wand | Tragangabe, übernommene Tragfunktion, Tragabsicht am Wandfuß | nach Baustoff und Dicke: Mauerwerk ab 15 cm, Stahlbeton ab 12 cm, Brettsperrholz ab 8 cm, Ständerwand nie |
+| Tragende Wand | Tragangabe, übernommene Tragfunktion, Tragabsicht am Wandfuß | nach Baustoff und Dicke: Mauerwerk ab 14 cm ohne Putz, Stahlbeton ab 12 cm, Brettsperrholz ab 8 cm, Ständerwand nie |
 | Eigengewicht | Schichten der Wände und Decken, übernommene Auflast | Wichten ohne Beleg im Projekt, so gekennzeichnet |
 | Nutzlast | Kategorie an der Decke, Nutzung im Tragwerksstand, Raumnutzung | Wohnen A2 mit 1,5 kN/m² |
 | Schnee | Tragwerksstand mit Beleg | bleibt offen, die Dachdecke wird ohne Schnee gerechnet |
@@ -31,6 +31,7 @@ Steht im Projekt ein anderer Beton, erscheint er unter den offenen Angaben. Der 
 - Maßgebend ist der größte Wert aus Biegeschlankheit, Biegung und Querkraft ohne Bügel nach DIN EN 1992-1-1 mit deutschem Anhang.
 - Biegeschlankheit: l/d höchstens 35 · K. K ist 1,0 im Einfeld, 1,3 im Endfeld, 1,5 im Innenfeld, 1,2 auf Stützen und 0,4 beim Kragarm. Ein Nachbarfeld zählt, wenn es mindestens halb so lang ist.
 - Liegt ein Feld in beiden Richtungen auf, gilt die kürzere Spannweite.
+- Die Querkraft gilt nach DIN EN 1992-1-1, 6.2.1 (8), im Abstand der Nutzhöhe d vom Auflagerrand. Um Stützen und freie Wandenden zählt sie erst ab 2 d. Innerhalb davon ist das Durchstanzen zu prüfen, das als offener Punkt erscheint.
 - Für die ausreichende Dicke werden 12 bis 35 cm in Schritten von 1 cm geprüft.
 - Unveränderte Decken werden wiederverwendet. Der Schlüssel enthält Form, Auflager und Lasten. Ein neuer Zeichenschritt bricht die laufende Rechnung ab.
 

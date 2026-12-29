@@ -124,8 +124,10 @@ pub struct Bemessung {
     pub feldmoment: P2,
     /// Größtes Stützmoment entlang der beiden Rasterachsen in kNm/m.
     pub stuetzmoment: P2,
-    /// Größte Querkraft in kN/m.
+    /// Maßgebende Querkraft in kN/m.
     pub querkraft_kn: f64,
+    /// Stützen oder freie Wandenden, an denen Durchstanzen zu prüfen bleibt.
+    pub durchstanzen: bool,
     /// Kleinste ausreichende Dicke in m, sofern bis 35 cm eine reicht.
     pub reicht: Option<f64>,
 }
@@ -191,6 +193,9 @@ struct Loesung {
     bereiche: Vec<raster::Bereich>,
     /// Mx, My, Mxy, Qx, Qy je Zelle und Fall, Zug unten positiv.
     schnitte: [Vec<[f64; 5]>; 3],
+    /// Abstand je Zelle zur Auflagerachse und zu Stützen oder freien
+    /// Wandenden in m.
+    abstand: Vec<[f64; 2]>,
     /// Vertikale Kraft je Auflager und Fall in kN.
     lager: Vec<[f64; 3]>,
     summe: [f64; 3],
@@ -558,12 +563,16 @@ fn feld(b: &raster::Bereich, r: &Raster, namen: &[String]) -> Feld {
     }
 }
 
+/// Halbe Dicke der dünnsten tragenden Wand in m, von der Achse zum Rand.
+const RANDABSTAND: f64 = 0.04;
+
 fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, String> {
     let r = Raster::neu(a)?;
     let mut l = Loesung {
         bereiche: r.bereiche(a),
         raster: r,
         schnitte: Default::default(),
+        abstand: vec![],
         lager: vec![[0.; 3]; a.lager.len() + a.stuetzen.len()],
         summe: [0.; 3],
         bemessen: Default::default(),
@@ -571,6 +580,7 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
     if !rechnen || !l.raster.aktiv.contains(&true) {
         return Ok(l);
     }
+    l.abstand = (0..l.raster.zellen()).map(|z| zum_auflager(a, l.raster.mitte(z))).collect();
     let r = &l.raster;
     // Knotenlasten nach unten, je Fall.
     let mut last: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
@@ -659,6 +669,19 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
     Ok(l)
 }
 
+/// Abstand zur nächsten Auflagerachse und zur nächsten Stütze oder zum
+/// nächsten Wandende, an dem keine weitere Wand anschließt.
+fn zum_auflager(a: &Aufgabe, p: P2) -> [f64; 2] {
+    let linie = a.lager.iter().map(|s| abstand(p, s)).fold(f64::INFINITY, f64::min);
+    let frei = |i: usize, e: P2| !a.lager.iter().enumerate().any(|(j, s)| i != j && abstand(e, s) < 0.3);
+    let enden = a.lager.iter().enumerate().flat_map(|(i, s)| s.iter().filter(move |e| frei(i, **e)));
+    let punkt = enden
+        .chain(&a.stuetzen)
+        .map(|e| (e[0] - p[0]).hypot(e[1] - p[1]))
+        .fold(f64::INFINITY, f64::min);
+    [linie, punkt]
+}
+
 /// Mittelt quer zur Tragrichtung über drei Zellen, damit einzelne Spitzen an
 /// Wandenden nicht allein entscheiden. Entlang der Tragrichtung bleibt jeder
 /// Wert stehen, sonst höben sich Kräfte beiderseits eines Auflagers auf.
@@ -744,15 +767,27 @@ impl Loesung {
                 .map(|s| s.1)
         };
         let mut saetze = vec![];
-        for i in 0..5 {
+        for i in 0..4 {
             saetze.extend(groesste(&mut aktiv.iter(), i));
         }
+        // DIN EN 1992-1-1, 6.2.1 (8): Querkraft im Abstand d vom Auflagerrand.
+        // Um Stützen und freie Wandenden gilt bis 2 d das Durchstanzen, das
+        // der Überschlag als offen meldet.
+        let d = h - beton::RAND_MM / 1000.;
+        let frei = |z: usize| self.abstand[z][0] >= d + RANDABSTAND && self.abstand[z][1] >= 2. * d + RANDABSTAND;
+        let quer = groesste(&mut aktiv.iter().filter(|s| frei(s.0)), 4);
+        // Die Biegung läuft ohne Querkraft mit, sonst zählte die Spitze doch.
+        for s in &mut saetze {
+            (s[6], s[7]) = (0., 0.);
+        }
+        saetze.extend(quer);
         let wo: BTreeMap<usize, usize> = aktiv.iter().enumerate().map(|(i, s)| (s.0, i)).collect();
         let mut je_feld = vec![];
         for b in &self.bereiche {
             let lage = b.achse + if b.krag { 2 } else { 0 };
             let mut zellen = b.zellen.iter().filter_map(|z| wo.get(z).map(|&i| &aktiv[i]));
-            je_feld.push(groesste(&mut zellen, lage).map(|s| {
+            je_feld.push(groesste(&mut zellen, lage).map(|mut s| {
+                (s[6], s[7]) = (0., 0.);
                 saetze.push(s);
                 (saetze.len() - 1, lage)
             }));
@@ -795,7 +830,8 @@ impl Loesung {
             feld,
             feldmoment: [spitze(&|s| s[3]), spitze(&|s| s[4])],
             stuetzmoment: [spitze(&|s| -s[3]), spitze(&|s| -s[4])],
-            querkraft_kn: spitze(&|s| s[6].hypot(s[7])),
+            querkraft_kn: quer.map_or(0., |s| s[6].hypot(s[7])),
+            durchstanzen: self.abstand.iter().any(|a| a[1].is_finite()),
             reicht: None,
         })
     }

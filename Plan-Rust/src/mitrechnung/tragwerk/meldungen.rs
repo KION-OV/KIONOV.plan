@@ -198,8 +198,8 @@ impl Texte<'_> {
                     self.name(d)
                 ));
             }
-            if d.felder.iter().any(|f| f.flach) {
-                o.push(format!("{}: Durchstanzen an den Stützen ist nicht geprüft.", self.name(d)));
+            if d.bemessung.as_ref().is_some_and(|b| b.durchstanzen) {
+                o.push(format!("{}: Durchstanzen an Stützen und freien Wandenden ist nicht geprüft.", self.name(d)));
             }
         }
         if r.decken.iter().any(|d| d.dach) && !r.schnee {

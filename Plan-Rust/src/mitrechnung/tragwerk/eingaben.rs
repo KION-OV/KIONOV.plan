@@ -14,7 +14,8 @@ use tragwerk::{
 };
 
 /// Ab dieser Dicke der Tragschicht in m gilt eine Wand ohne Angabe als tragend.
-const AB_MAUERWERK: f64 = 0.15;
+/// Ohne Putz. Eine 17,5 cm dick gezeichnete Wand hat im Standardaufbau 14,5 cm Kern.
+const AB_MAUERWERK: f64 = 0.14;
 const AB_BETON: f64 = 0.12;
 const AB_HOLZ: f64 = 0.08;
 /// Wichten in kN/m³ für den Überschlag.
