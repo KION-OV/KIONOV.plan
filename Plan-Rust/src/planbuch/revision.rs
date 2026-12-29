@@ -1,7 +1,9 @@
 //! Der zuletzt ausgegebene Stand ist die Vergleichsbasis. Frühere Pakete
 //! werden nie aktualisiert. Der Prüfwert des Manifests bleibt im Projekt.
 use super::fassung::{self, Fassung, Freigabe, Revision};
+use super::ausfuehrungsblatt::{self, Status, Vermerk};
 use super::vergleich::Bereich;
+use super::vorpruefung::Punkt;
 use super::*;
 use crate::{
     ausgabe::{self, Files},
@@ -98,7 +100,7 @@ pub(super) fn validate(s: &Sheets) -> Result<(), String> {
         && s.log.iter().enumerate().all(|(i, e)| {
             e.number == i + 1
                 && hex(&e.manifest)
-                && e.sheets.len() <= 96
+                && e.sheets.len() <= 2 * BLAETTER
                 && e.sheets.iter().all(|t| valid_text(t, 32))
                 && ausgabe::date_ok(&e.date)
         });
@@ -107,7 +109,7 @@ pub(super) fn validate(s: &Sheets) -> Result<(), String> {
     }
     if let Some(b) = &s.last {
         if b.parts.len() > crate::gebaeude::MAX_ELEMENTS
-            || b.pages.len() > 48
+            || b.pages.len() > BLAETTER
             || b.pages.iter().any(|(id, p)| {
                 !valid_text(id, 16)
                     || !hex(&p.hash)
@@ -257,6 +259,10 @@ pub(super) struct Blattabgleich {
     pub bereiche: Vec<Bereich>,
     /// Nur Prüfsummen, weil die letzte Ausgabe aus einer früheren Version stammt.
     pub grob: bool,
+    /// PLN-18: Stand eines Ausführungsplans. Entwürfe haben keinen.
+    pub status: Option<Status>,
+    pub offen: Vec<Punkt>,
+    planliste: bool,
     stempel: SheetState,
 }
 impl Blattabgleich {
@@ -303,6 +309,11 @@ pub(super) fn abgleichen(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<Blattabg
             s.numbers,
             s.dates,
         ));
+        // PLN-18: Entwurfsblätter behalten ihre Prüfsumme.
+        let hash = match &p.ausfuehrung {
+            Some(a) => digest(&(hash, a.papier, &s.kopf)),
+            None => hash,
+        };
         let old = s.last.as_ref().and_then(|r| r.pages.get(&p.nr));
         let was = &l.abgleich.was;
         let folge = match old {
@@ -329,18 +340,55 @@ pub(super) fn abgleichen(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<Blattabg
             vorschlag,
             bereiche: l.abgleich.bereiche,
             grob: l.abgleich.grob,
+            status: l.status,
+            offen: l.offen,
+            planliste: planliste::auf(p),
             stempel: SheetState { hash, index, views },
         });
     }
+    let entfallen = s.last.as_ref().is_some_and(|r| r.pages.keys().any(|nr| !out.iter().any(|a| a.nr == *nr)));
+    let bewegt = entfallen || out.iter().any(Blattabgleich::neue_zeile);
+    planliste_nachziehen(s, &mut out, bewegt);
     Ok(out)
+}
+/// PLN-18: Ändert sich ein anderes Blatt, bekommt auch die Planliste einen neuen
+/// Index. Nur ihr letzter Stand nennt die gültigen Blätter.
+fn planliste_nachziehen(s: &Sheets, blaetter: &mut [Blattabgleich], bewegt: bool) {
+    for (a, p) in blaetter.iter_mut().zip(&s.pages) {
+        if !bewegt || !a.planliste || a.neue_zeile() {
+            continue;
+        }
+        a.folge = Folge::Inhalt;
+        a.index = kuenftig(s, p);
+        a.stempel.index = a.index.clone();
+        a.was = vec!["Einträge der Planliste geändert".into()];
+        a.vorschlag = "Einträge geändert".into();
+    }
 }
 /// Bereitet eine Ausgabe vor. Geschrieben und eingetragen wird sie erst mit
 /// [`Release::save`]. `freigabe` nennt die Person, die geprüft hat.
 pub(super) fn prepare(doc: &Doc, b: &Book, s: &Sheets, freigabe: &Freigabe) -> Result<Release, String> {
+    prepare_mit(doc, b, s, freigabe, &BTreeSet::new())
+}
+/// PLN-18: Wie [`prepare`]. Die Blätter in `frei` gibt dieselbe Person zur
+/// Ausführung frei. Mit offenen Punkten geht das nicht.
+pub(super) fn prepare_mit(doc: &Doc, b: &Book, s: &Sheets, freigabe: &Freigabe, frei: &BTreeSet<String>) -> Result<Release, String> {
     if s.log.len() >= 256 {
         return Err("Das Protokoll enthält bereits 256 Ausgaben.".into());
     }
-    let blaetter = abgleichen(doc, b, s)?;
+    let mut blaetter = abgleichen(doc, b, s)?;
+    for nr in frei {
+        let a = blaetter.iter().find(|a| a.nr == *nr).ok_or_else(|| format!("Das Blatt {nr} fehlt im Planbuch."))?;
+        if a.status.is_none() {
+            return Err(format!("{nr} · Zur Ausführung lassen sich nur Ausführungspläne freigeben."));
+        }
+        if let Some(p) = a.offen.first() {
+            return Err(format!("{nr} · Mit offenen Punkten ist keine Freigabe möglich. {}", p.befund.text));
+        }
+    }
+    planliste_nachziehen(s, &mut blaetter, !frei.is_empty());
+    let mut sprache = b.meta.clone();
+    sprache.lang = s.terms.unwrap_or(sprache.lang);
     let mut sheets = s.clone();
     let number = s.log.len() + 1;
     let title = format!("Ausgabe {number:02} · {} · {}", b.meta.code, b.meta.date);
@@ -352,6 +400,8 @@ pub(super) fn prepare(doc: &Doc, b: &Book, s: &Sheets, freigabe: &Freigabe) -> R
         parts: parts(doc, b),
         ..Default::default()
     };
+    let mut anders_frei = Vec::new();
+    let mut geprueft = Vec::new();
     for (p, a) in sheets.pages.iter_mut().zip(blaetter) {
         anders |= a.folge != Folge::Gleich;
         if a.neue_zeile() {
@@ -380,10 +430,41 @@ pub(super) fn prepare(doc: &Doc, b: &Book, s: &Sheets, freigabe: &Freigabe) -> R
                 p.nr
             ));
         }
+        geprueft.push((a.stempel.views.clone(), a.offen.len()));
         if !a.bereiche.is_empty() {
             bereiche.insert(p.nr.clone(), a.bereiche);
         }
         record.pages.insert(p.nr.clone(), a.stempel);
+    }
+    // PLN-18: Eine Freigabe gilt nur für den Inhalt, den jemand geprüft hat.
+    // Die Planliste nennt die neuen Indizes, deshalb erst nach allen Blättern.
+    let liste = planliste::inhalt(&sheets);
+    for (p, (mut ansichten, offen)) in sheets.pages.iter_mut().zip(geprueft) {
+        if p.ausfuehrung.is_none() {
+            continue;
+        }
+        if planliste::auf(p) {
+            ansichten.push(liste.clone());
+        }
+        let inhalt = ausfuehrungsblatt::inhalt(&s.kopf, p, &sprache, &ansichten);
+        let (nr, index) = (p.nr.clone(), p.index.clone());
+        if let Some(x) = &mut p.ausfuehrung {
+            if frei.contains(&nr) {
+                anders = true;
+                anders_frei.push(format!("{nr} · Index {index} · Zur Ausführung freigegeben"));
+                if !affected.contains(&nr) {
+                    affected.push(nr.clone());
+                }
+                x.freigabe = Some(Vermerk { person: freigabe.person().to_owned(), datum: b.meta.date.clone(), index, inhalt });
+            } else if x.freigabe.as_ref().is_some_and(|v| v.inhalt != inhalt) {
+                x.freigabe = None;
+                anders_frei.push(format!("{nr} · Die frühere Freigabe gilt nicht mehr"));
+            }
+        }
+        if offen > 0 {
+            let punkte = if offen == 1 { "offener Punkt" } else { "offene Punkte" };
+            anders_frei.push(format!("{nr} · Vorabzug, {offen} {punkte}"));
+        }
     }
     if let Some(last) = &s.last {
         for nr in last.pages.keys().filter(|n| !record.hat(n)) {
@@ -398,7 +479,12 @@ pub(super) fn prepare(doc: &Doc, b: &Book, s: &Sheets, freigabe: &Freigabe) -> R
     if !bereiche.is_empty() {
         notes.push("Wolken zeigen geänderte Linien, Rahmen geänderte Angaben.".into());
     }
-    notes.push("Entwurf ohne Ausführungsfreigabe.".into());
+    notes.append(&mut anders_frei);
+    notes.push(if frei.is_empty() {
+        "Entwurf ohne Ausführungsfreigabe.".into()
+    } else {
+        "Zur Ausführung freigegeben sind nur die genannten Blätter.".into()
+    });
     // Die Projektkopie braucht nur die letzte Fassung als Vergleich. Frühere
     // Ausgaben liegen in ihren eigenen Paketen.
     let mut frozen = b.clone();
@@ -424,6 +510,7 @@ pub(super) fn prepare(doc: &Doc, b: &Book, s: &Sheets, freigabe: &Freigabe) -> R
         terms: s.terms,
         dates: s.dates,
         numbers: s.numbers,
+        kopf: s.kopf.clone(),
         bereiche,
         pdf: sha256(&data),
     };

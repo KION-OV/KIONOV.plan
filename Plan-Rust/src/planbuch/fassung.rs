@@ -62,6 +62,9 @@ pub(super) struct Fassung {
     pub dates: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub numbers: Option<usize>,
+    /// PLN-18: Plankopf der Ausführungspläne bei dieser Ausgabe.
+    #[serde(default, skip_serializing_if = "super::ausfuehrungsblatt::Kopfangaben::ist_leer")]
+    pub kopf: super::ausfuehrungsblatt::Kopfangaben,
     /// Markierungen nach Blattnummer, in Papiermillimetern.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bereiche: BTreeMap<String, Vec<Bereich>>,
@@ -90,6 +93,7 @@ pub(super) fn pruefen(s: &Sheets) -> Result<(), String> {
     for e in &s.log {
         let Some(f) = &e.fassung else { continue };
         let sprachen = [f.secondary, f.terms, f.dates, f.numbers];
+        f.kopf.pruefen().map_err(|t| format!("Ausgabe {:02} · {t}", e.number))?;
         let gut = Freigabe::neu(&f.person).is_ok()
             && revision::hex(&f.pdf)
             && !f.blaetter.is_empty()
@@ -174,6 +178,7 @@ impl Geoeffnet {
             terms: f.terms,
             dates: f.dates,
             numbers: f.numbers,
+            kopf: f.kopf.clone(),
             staende: s.staende.iter().filter(|x| benutzt.contains(&x.nr)).cloned().collect(),
             ..Default::default()
         };
