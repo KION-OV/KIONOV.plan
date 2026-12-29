@@ -130,7 +130,7 @@ fn nach_der_traufaenderung_passen_alle_hoehen_und_blattverweise() {
     hoehen_auf(&p, false);
     assert!(hat(&blatt(&p, "A-05"), "VERALTET"));
     assert!(!hat(&blatt(&p, "A-02"), "VERALTET"));
-    let fehler = revision::prepare(&p.doc, &p.book, &p.book.sheets).err().unwrap();
+    let fehler = revision::prepare(&p.doc, &p.book, &p.book.sheets, &super::fassung::Freigabe::neu("Mara Beispiel").unwrap()).err().unwrap();
     assert!(fehler.contains("L-01") && fehler.contains("nachführen"), "{fehler}");
 
     let vorher = p.book.sheets.clone();

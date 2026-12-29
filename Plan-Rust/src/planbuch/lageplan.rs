@@ -27,6 +27,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: false,
 };
 
 fn titel(m: &Meta, _: &Book, _: &str) -> String {
@@ -90,7 +91,7 @@ fn zug(d: &mut Drawing, punkte: &[Pt], zu: bool, blick: [Pt; 2], at: &impl Fn(Pt
     }
 }
 /// `nord` zählt ab Planoben rechtsherum in Grad.
-pub(crate) fn nordpfeil(d: &mut Drawing, m: Pos2, nord: f64) {
+pub(super) fn nordpfeil(d: &mut Drawing, m: Pos2, nord: f64) {
     let (s, c) = (nord as f32).to_radians().sin_cos();
     let q = |x: f32, y: f32| m + vec2(c * x - s * y, s * x + c * y);
     d.circle(m, 6., SUB, 0.18);

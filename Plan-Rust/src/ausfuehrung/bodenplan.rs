@@ -12,6 +12,7 @@ use crate::ausbau::verlegung::{hinweise, senken, Bodenablauf, Fuge, Fugenart, Mu
 use crate::ausbau::{Art, Stoff};
 use crate::kern::Pt;
 use crate::planblatt::{width, Drawing};
+use crate::planbuch::blattangaben::Gruppe;
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::{detail::Book, kern::Doc};
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
@@ -23,6 +24,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel: |m, b, o| geschosstitel(m.t("Bodenplan", "Pianta dei pavimenti", "Floor finishes plan", "Plan des sols"), b, o),
     angebot,
     zeichnen,
+    ausfuehrung: true,
 };
 
 fn angebot(doc: &Doc, b: &Book) -> Vec<Angebot> {
@@ -33,6 +35,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let (g, d) = lesen(v)?;
     let mitte = kasten(d.items.iter().flat_map(|i| [i.a, i.b])).map_or(Pt::default(), |k| (k[0] + k[1]) * 0.5);
     let mut b = Blatt::neu(v, mitte);
+    b.grundriss(g.ix);
     let roh = b.waende(d);
     let kanten = raender(&roh.umriss(true));
     for r in &g.raeume {
@@ -59,9 +62,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         b.offen(m.clone());
     }
     luecken(&mut b, &g);
-    let bezug = b.hoehenbezug();
     let hinweise = [
-        bezug.as_str(),
         "Maße an Abläufen, Fugen und Belagsgrenzen ab Rohbaukante.",
         "An Türen wechselt der Belag in der Mitte der Wand unter dem Türblatt.",
         "Flächen netto nach Raumbuch, ohne Türdurchgänge und Verschnitt.",
@@ -86,13 +87,13 @@ fn flaechen(b: &mut Blatt, r: &Raum) {
     for s in &r.boden.stuecke {
         b.rand(&s.flaeche, Strichart::Voll, Stift::Ansicht, TINTE);
     }
-    offene_flaeche(b, &r.boden, "Fußboden ohne festgelegten Aufbau");
+    offene_flaeche(b, &r.boden, "boden-offen", "Fußboden ohne festgelegten Aufbau");
 }
 /// Offene Fläche gestrichelt, Öffnung mit Diagonalen.
-pub(super) fn offene_flaeche(b: &mut Blatt, f: &Belegung, text: &str) {
+pub(super) fn offene_flaeche(b: &mut Blatt, f: &Belegung, key: &str, text: &str) {
     if !f.offen.is_empty() {
         b.rand(&f.offen, Strichart::Verdeckt, Stift::Ansicht, TINTE);
-        b.erklaeren("offen", text, linienmuster(Strichart::Verdeckt, Stift::Ansicht, TINTE));
+        b.erklaeren(Gruppe::Linie, key, text, linienmuster(Strichart::Verdeckt, Stift::Ansicht, TINTE));
     }
     for teil in &f.loch {
         let eine = vec![teil.clone()];
@@ -103,7 +104,7 @@ pub(super) fn offene_flaeche(b: &mut Blatt, f: &Belegung, text: &str) {
                 b.linie(punkt(ring[i]), punkt(ring[k]), Strichart::Voll, Stift::Fein, GRAU);
             }
         }
-        b.erklaeren("loch", "Öffnung in der Rohdecke", |d, stil| {
+        b.erklaeren(Gruppe::Zeichen, "deckenloch", "Öffnung in der Rohdecke", |d, stil| {
             let r = Rect::from_min_size(Pos2::ZERO, vec2(10., 5.));
             d.border(r, TINTE, Stift::Ansicht.mm(stil.massstab));
             d.line(r.left_top(), r.right_bottom(), Stift::Fein.mm(stil.massstab), GRAU);
@@ -135,11 +136,11 @@ fn teilungen(b: &mut Blatt, r: &Raum, roh: &[(Pt, Pt)]) {
             }
             gemessen.push((m, u));
             b.linie(p, q, Strichart::Voll, Stift::Schnitt, TINTE);
-            b.abstand(roh, m, n, &format!("grenze:{}:{}", s.ausbau, gemessen.len()));
+            b.abstand(roh, m, n, &format!("grenze:{}:{}", s.ausbau, gemessen.len()), &format!("Belagsgrenze in {}", r.name()), None);
         }
     }
     if !gemessen.is_empty() {
-        b.erklaeren("grenze", "Belagswechsel in der Fläche", linienmuster(Strichart::Voll, Stift::Schnitt, TINTE));
+        b.erklaeren(Gruppe::Linie, "belagsgrenze", "Belagswechsel in der Fläche", linienmuster(Strichart::Voll, Stift::Schnitt, TINTE));
     }
 }
 /// Vor einer Wandbekleidung endet der Belag ohnehin.
@@ -151,7 +152,7 @@ fn sockel(b: &mut Blatt, g: &Geschoss, id: u32, umriss: &Flaeche) {
     let Some(a) = b.v.book.ausbau.get(id).cloned() else { return };
     b.fuellen(umriss, TINTE);
     b.rand(umriss, Strichart::Voll, Stift::Ansicht, TINTE);
-    b.erklaeren("sockel", "Sockelleiste", |d, _| d.fill(Rect::from_min_size(pos2(0., 2.2), vec2(10., 0.6)), TINTE));
+    b.erklaeren(Gruppe::Linie, "sockelleiste", "Sockelleiste", |d, _| d.fill(Rect::from_min_size(pos2(0., 2.2), vec2(10., 0.6)), TINTE));
     let kuerzel = b.kennung.ausbau(id).cloned();
     let k = b.aufbau(kuerzel);
     let hoehe = a.hoehe.map_or("Höhe offen".to_owned(), |h| format!("h {}", b.mass(h)));
@@ -181,7 +182,7 @@ fn tuer(b: &mut Blatt, t: &Uebergang) {
     };
     if t.wechsel(b.v.book) {
         b.linie(t.a, t.b, Strichart::Voll, Stift::Tragend, TINTE);
-        b.erklaeren("wechsel", "Belagswechsel an der Tür", linienmuster(Strichart::Voll, Stift::Tragend, TINTE));
+        b.erklaeren(Gruppe::Linie, "belagswechsel", "Belagswechsel an der Tür", linienmuster(Strichart::Voll, Stift::Tragend, TINTE));
         let mut zeile = match t.profil {
             Some(p) => p.to_owned(),
             None => {
@@ -195,7 +196,7 @@ fn tuer(b: &mut Blatt, t: &Uebergang) {
         text(b, zeile, 6.5, format!("wechsel:{}", t.tuer));
     } else if t.einseitig() {
         b.linie(t.a, t.b, Strichart::Verdeckt, Stift::Schnitt, TINTE);
-        b.erklaeren("anschluss", "Anschluss an einen offenen Fußboden", linienmuster(Strichart::Verdeckt, Stift::Schnitt, TINTE));
+        b.erklaeren(Gruppe::Linie, "belagsanschluss", "Anschluss an einen offenen Fußboden", linienmuster(Strichart::Verdeckt, Stift::Schnitt, TINTE));
     } else if let Some(p) = t.profil {
         text(b, p.to_owned(), 6.5, format!("wechsel:{}", t.tuer));
     }
@@ -220,7 +221,7 @@ fn verlegung(b: &mut Blatt, g: &Geschoss, s: &Stueck, roh: &[(Pt, Pt)]) {
     for (i, x) in v.ablaeufe.iter().enumerate().filter(|(_, x)| enthaelt(&s.flaeche, x.punkt)) {
         let key = format!("ablauf:{}:{i}", a.id);
         for (n, u) in [achse, Pt::new(-achse.y, achse.x)].into_iter().enumerate() {
-            if !b.abstand(roh, x.punkt, u, &format!("{key}:mass{n}")) {
+            if !b.abstand(roh, x.punkt, u, &format!("{key}:mass{n}"), &x.titel(i), None) {
                 b.offen(format!("{}: Die Lage lässt sich nicht zur Wand vermaßen.", x.titel(i)));
             }
         }
@@ -256,9 +257,9 @@ fn fuge(b: &mut Blatt, f: &Fuge, id: u32, i: usize, roh: &[(Pt, Pt)]) {
         Fugenart::Gebaeude => (Strichart::Voll, Stift::Tragend),
     };
     b.linie(f.von, f.bis, art, stift, TINTE);
-    b.erklaeren(f.art.kuerzel(), format!("{}, {}", f.art.kuerzel(), f.art.label()), linienmuster(art, stift, TINTE));
+    b.erklaeren(Gruppe::Linie, f.art.kuerzel(), format!("{}, {}", f.art.kuerzel(), f.art.label()), linienmuster(art, stift, TINTE));
     let u = richtung(f.von, f.bis);
-    b.abstand(roh, f.von + (f.bis - f.von) * 0.25, Pt::new(-u.y, u.x), &format!("fuge:{id}:{i}:mass"));
+    b.abstand(roh, f.von + (f.bis - f.von) * 0.25, Pt::new(-u.y, u.x), &format!("fuge:{id}:{i}:mass"), &format!("{} {}", f.art.label(), i + 1), None);
     let (p, q) = (b.at(f.von), b.at(f.bis));
     let w = lesbar(q - p).normalized();
     let ort = p + (q - p) * 0.65 + oben(w) * 2.2;
@@ -268,8 +269,8 @@ fn fuge(b: &mut Blatt, f: &Fuge, id: u32, i: usize, roh: &[(Pt, Pt)]) {
 
 /// Kehlen von den Ecken zum Ablauf, dazwischen Pfeile mit dem Gefälle.
 fn gefaelle(b: &mut Blatt, tief: Pt, ecken: &[Pt], tiefe: f64) {
-    b.erklaeren("kehle", "Kehle im Gefälleestrich", linienmuster(Strichart::Voll, Stift::Mass, GRAU));
-    b.erklaeren("gefaelle", "Gefälle zum Ablauf, Raumrand waagerecht auf dem Fertigfußboden", |d, _| {
+    b.erklaeren(Gruppe::Linie, "estrichkehle", "Kehle im Gefälleestrich", linienmuster(Strichart::Voll, Stift::Mass, GRAU));
+    b.erklaeren(Gruppe::Zeichen, "bodengefaelle", "Gefälle zum Ablauf, Raumrand waagerecht auf dem Fertigfußboden", |d, _| {
         pfeil(d, pos2(0., 2.5), pos2(10., 2.5), 0.18);
     });
     for (i, &p) in ecken.iter().enumerate() {
@@ -316,7 +317,7 @@ fn ablauf(b: &mut Blatt, x: &Bodenablauf, zeilen: Vec<String>, key: &str) {
     let p = b.at(x.punkt);
     let w = b.breite(Stift::Schnitt);
     ablaufzeichen(&mut b.bild, p, w);
-    b.erklaeren("ablauf", "Ablauf im Boden", |d, stil| ablaufzeichen(d, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
+    b.erklaeren(Gruppe::Zeichen, "bodenablauf", "Ablauf im Boden", |d, stil| ablaufzeichen(d, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
     let feld = Rect::from_center_size(p, Vec2::splat(4.));
     b.belegt.push(feld);
     b.bild.freihalten(feld);
@@ -397,7 +398,7 @@ fn block(b: &mut Blatt, f: &Flaeche, mitte: Pt, z: &[Zeile], v: Option<&Verlegun
         let von = b.bild.marks.len();
         if let Some(w) = v.richtung {
             verlegezeichen(&mut b.bild, m, v, w);
-            b.erklaeren("verlegung", "Verband und Verlegerichtung, Pfeil in Längsrichtung des Belags", |d, _| {
+            b.erklaeren(Gruppe::Zeichen, "verlegung", "Verband und Verlegerichtung, Pfeil in Längsrichtung des Belags", |d, _| {
                 verlegezeichen(d, pos2(5., 2.5), &Verlegung { muster: Some(Muster::Halbverband), ..Default::default() }, 0.);
             });
         } else {
@@ -415,13 +416,13 @@ fn block(b: &mut Blatt, f: &Flaeche, mitte: Pt, z: &[Zeile], v: Option<&Verlegun
     let s = stil.sprachraum;
     if fertig.is_some() {
         let a = Angabe::Fertigboden;
-        b.erklaeren("okff", format!("{} {}", a.kuerzel(s), a.erklaerung(s)), |d, stil| {
+        b.erklaeren(Gruppe::Zeichen, "okff", format!("{} {}", a.kuerzel(s), a.erklaerung(s)), |d, stil| {
             hoehe::dreieck(d, stil, pos2(5., 4.), hoehe::Stand::Fertig, true);
         });
     }
     if roh.is_some() {
         let a = Angabe::Rohdecke;
-        b.erklaeren("okrd", format!("{} {}", a.kuerzel(s), a.erklaerung(s)), |d, stil| {
+        b.erklaeren(Gruppe::Zeichen, "okrd", format!("{} {}", a.kuerzel(s), a.erklaerung(s)), |d, stil| {
             hoehe::dreieck(d, stil, pos2(5., 4.), hoehe::Stand::Roh, true);
         });
     }

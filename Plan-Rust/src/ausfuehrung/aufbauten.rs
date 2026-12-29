@@ -8,6 +8,7 @@ use super::stift::{Stift, ANGABE, GRAU, RAUMNAME, TINTE};
 use crate::detail::Book;
 use crate::kern::{Doc, Pt};
 use crate::planblatt::Drawing;
+use crate::planbuch::blattangaben::Gruppe;
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::planbuch::hoehen::spreizen;
 use eframe::egui::{pos2, vec2, Pos2, Rect};
@@ -22,6 +23,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     },
     angebot,
     zeichnen,
+    ausfuehrung: true,
 };
 
 /// Ausschnitt des Bauteils, Breite der Schichtliste und Höhe der Spalten.
@@ -158,7 +160,7 @@ fn schicht(b: &mut Blatt, s: &Schicht, r: Rect, liegt: bool) {
         fuellen(&mut b.bild, &stil, &[ring(r)], s.stoff, laengs);
     }
     if let Some(stoff) = s.stoff {
-        b.erklaeren(&format!("stoff:{stoff:?}"), stoff.titel(), |d, stil| {
+        b.erklaeren(Gruppe::Schraffur, &format!("{stoff:?}").to_lowercase(), stoff.titel(), |d, stil| {
             let r = Rect::from_min_size(Pos2::ZERO, vec2(10., 5.));
             fuellen(d, stil, &[ring(r)], Some(stoff), vec2(1., 0.));
             let kante = if stoff.tragend() { Stift::Tragend } else { Stift::Schnitt };
@@ -186,15 +188,10 @@ fn kanten(a: &Aufbau) -> Vec<(f32, Stift)> {
     out
 }
 fn gesamtmass(b: &mut Blatt, a: &Aufbau, ecke: Pos2, liegt: bool) {
-    let stil = b.stil;
     let stationen = [0., a.dicke() / 1000.];
     let key = format!("aufbau:{}", a.kuerzel);
-    let k = if liegt {
-        Kette::neu(ecke - vec2(4., 0.), vec2(0., 1.), &stationen, key)
-    } else {
-        Kette::neu(ecke + vec2(0., SCHNITT + 5.), vec2(1., 0.), &stationen, key)
-    };
-    k.zeichnen(&mut b.bild, &stil);
+    let (ort, r) = if liegt { (ecke - vec2(4., 0.), Pt::new(0., 1.)) } else { (ecke + vec2(0., SCHNITT + 5.), Pt::new(1., 0.)) };
+    b.kette(&Kette::neu(ort, vek(r), &stationen, key), r, format!("{} Gesamtdicke", a.kuerzel), &[]);
 }
 /// Wo liegt welche Seite? Das entscheidet beim Einbau über die Reihenfolge.
 fn seiten(d: &mut Drawing, art: Art, ecke: Pos2, ganz: f32) {

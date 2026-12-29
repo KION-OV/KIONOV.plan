@@ -13,6 +13,7 @@ use crate::ausbau::geometrie::{inhalt, raender, Flaeche};
 use crate::ausbau::{Art, Ausbau};
 use crate::kern::{Item, Kind, Pt};
 use crate::planblatt::{width, Drawing};
+use crate::planbuch::blattangaben::Gruppe;
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 
@@ -23,6 +24,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel: |m, b, o| geschosstitel(m.t("Deckenplan", "Pianta dei soffitti", "Reflected ceiling plan", "Plan des plafonds"), b, o),
     angebot: |doc, b| geschosse(doc, b).into_iter().map(|objekt| Angebot { objekt, massstab: 50, im_satz: false }).collect(),
     zeichnen,
+    ausfuehrung: true,
 };
 
 /// Abstand der Maßketten vom Rand des Raums auf dem Papier.
@@ -32,6 +34,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let (g, d) = lesen(v)?;
     let mitte = kasten(d.items.iter().flat_map(|i| [i.a, i.b])).map_or(Pt::default(), |k| (k[0] + k[1]) * 0.5);
     let mut b = Blatt::neu(v, mitte);
+    b.grundriss(g.ix);
     b.waende(d);
     let punkte: Vec<&Item> = d.items.iter().filter(|i| matches!(i.kind, Kind::Light | Kind::Air)).collect();
     for r in &g.raeume {
@@ -39,7 +42,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
             b.rand(&s.flaeche, Strichart::Voll, Stift::Ansicht, TINTE);
             raster(&mut b, &g, s);
         }
-        offene_flaeche(&mut b, &r.decke, "Decke ohne festgelegte Bekleidung");
+        offene_flaeche(&mut b, &r.decke, "decke-offen", "Decke ohne festgelegte Bekleidung");
     }
     for r in &g.raeume {
         let hier: Vec<&Item> = punkte.iter().copied().filter(|i| enthaelt(&r.form, i.a)).collect();
@@ -56,9 +59,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         b.offen(m.clone());
     }
     luecken(&mut b, &g);
-    let bezug = b.hoehenbezug();
     let hinweise = [
-        bezug.as_str(),
         "Lage wie im Grundriss, Blick nach oben an die Decke.",
         "Maße in den Räumen ab verputzter Wand, bei Bekleidungen ab deren Oberfläche.",
         "Flächen netto nach Raumbuch.",
@@ -77,7 +78,7 @@ fn raster(b: &mut Blatt, g: &Geschoss, s: &Stueck) {
         for (p, q) in &f.fugen {
             b.linie(*p, *q, Strichart::Voll, Stift::Fein, GRAU);
         }
-        b.erklaeren("raster", "Deckenraster", |d, stil| {
+        b.erklaeren(Gruppe::Linie, "deckenraster", "Deckenraster", |d, stil| {
             let w = Stift::Fein.mm(stil.massstab);
             for x in [0., 5., 10.] {
                 d.line(pos2(x, 0.), pos2(x, 5.), w, GRAU);
@@ -110,7 +111,10 @@ fn rasterkette(b: &mut Blatt, f: &Flaeche, felder: &Felder, id: u32) {
         let (Some(&erste), Some(&letzte)) = (an.first(), an.last()) else { continue };
         let ende = raender(f).iter().map(|(p, _)| dot(*p, quer)).fold(f64::NEG_INFINITY, f64::max);
         let zeile = ende - papier(b, KETTE);
-        kette(b, f, laengs, quer, zeile, &[(erste, None), (letzte, None)], &format!("raster:{id}:{n}"));
+        let k = b.kennung.ausbau(id).map_or("Decke".to_owned(), |a| a.kuerzel.clone());
+        let was = format!("Raster {k}, Randfeld");
+        let ziele = [erste, letzte].map(|x| (x, None, b.messen(laengs * x + quer * zeile, laengs, &was, None)));
+        kette(b, f, laengs, quer, zeile, &ziele, &format!("raster:{id}:{n}"), &format!("Raster {k}"));
     }
 }
 /// Papiermillimeter in Metern.
@@ -119,9 +123,11 @@ fn papier(b: &Blatt, mm: f32) -> f64 {
 }
 
 /// Maßkette durch den Raum auf der Höhe `zeile` quer zu `laengs`. Sie beginnt
-/// und endet an den Raumrändern. Ein Ziel zieht eine Hilfslinie zum Bauteil.
-fn kette(b: &mut Blatt, f: &Flaeche, laengs: Pt, quer: Pt, zeile: f64, ziele: &[(f64, Option<f64>)], key: &str) -> bool {
-    let Some(&(x0, _)) = ziele.first() else { return true };
+/// und endet an den Raumrändern. Ein Ziel nennt seine Lage, das Ende seiner
+/// Hilfslinie und die Nummer aus [`Blatt::messen`].
+#[allow(clippy::too_many_arguments)]
+fn kette(b: &mut Blatt, f: &Flaeche, laengs: Pt, quer: Pt, zeile: f64, ziele: &[(f64, Option<f64>, u32)], key: &str, name: &str) -> bool {
+    let Some(&(x0, ..)) = ziele.first() else { return true };
     let kanten = raender(f);
     let ort = |x: f64| laengs * x + quer * zeile;
     let (Some(l), Some(r)) = (strahl(&kanten, ort(x0), laengs * -1.), strahl(&kanten, ort(x0), laengs)) else { return false };
@@ -129,7 +135,7 @@ fn kette(b: &mut Blatt, f: &Flaeche, laengs: Pt, quer: Pt, zeile: f64, ziele: &[
     if ziele.iter().any(|z| z.0 < x0 - l - 1e-6 || z.0 > x0 + r + 1e-6) {
         return false;
     }
-    st.extend(ziele.iter().copied());
+    st.extend(ziele.iter().map(|z| (z.0, z.1)));
     st.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut fertig: Vec<(f64, Option<f64>)> = Vec::new();
     for s in st {
@@ -147,8 +153,8 @@ fn kette(b: &mut Blatt, f: &Flaeche, laengs: Pt, quer: Pt, zeile: f64, ziele: &[
     let stationen: Vec<f64> = fertig.iter().map(|s| s.0 - null).collect();
     let hilfe: Vec<Vec2> = fertig.iter().map(|s| s.1.map_or(Vec2::ZERO, |z| vek(quer) * b.stil.mm(z - zeile))).collect();
     let (p, q) = (b.at(ort(null)), b.at(ort(fertig[fertig.len() - 1].0)));
-    let stil = b.stil;
-    Kette::neu(p, vek(laengs), &stationen, key).hilfslinien(hilfe).zeichnen(&mut b.bild, &stil);
+    let teile: Vec<(f64, u32)> = ziele.iter().map(|z| (z.0, z.2)).collect();
+    b.kette(&Kette::neu(p, vek(laengs), &stationen, key).hilfslinien(hilfe), laengs, name, &teile);
     b.belegt.push(Rect::from_two_pos(p, q).expand(3.6));
     true
 }
@@ -159,7 +165,7 @@ fn luke(b: &mut Blatt, f: &Flaeche, l: &Luke, key: &str) {
     super::stift::umriss(&mut b.bild, &p, Strichart::Voll, w, TINTE);
     let fein = b.breite(Stift::Fein);
     b.bild.line(p[0], p[2], fein, TINTE);
-    b.erklaeren("revision", "Revisionsöffnung", |d, stil| {
+    b.erklaeren(Gruppe::Zeichen, "revision", "Revisionsöffnung", |d, stil| {
         let r = Rect::from_min_size(pos2(2.5, 0.), Vec2::splat(5.));
         d.border(r, TINTE, Stift::Schnitt.mm(stil.massstab));
         d.line(r.left_top(), r.right_bottom(), Stift::Fein.mm(stil.massstab), TINTE);
@@ -169,7 +175,7 @@ fn luke(b: &mut Blatt, f: &Flaeche, l: &Luke, key: &str) {
     let m = l.ecken.iter().fold(Pt::default(), |s, p| s + *p * 0.25);
     let kanten = raender(f);
     for (n, u) in [richtung(l.ecken[0], l.ecken[1]), richtung(l.ecken[1], l.ecken[2])].into_iter().enumerate() {
-        b.abstand(&kanten, m, u, &format!("{key}:mass{n}"));
+        b.abstand(&kanten, m, u, &format!("{key}:mass{n}"), "Revisionsöffnung", None);
     }
     let von = b.bild.marks.len();
     let t = format!("Rev. {} × {} cm", komma(l.mass[0] * 100., 1), komma(l.mass[1] * 100., 1)).replace(",0", "");
@@ -188,12 +194,17 @@ fn auslaesse(b: &mut Blatt, r: &Raum, punkte: &[&Item]) {
     for (n, (laengs, quer)) in [(u, v), (v, u)].into_iter().enumerate() {
         let anfang = raender(&r.form).iter().map(|(p, _)| dot(*p, quer)).fold(f64::INFINITY, f64::min);
         let zeile = anfang + papier(b, KETTE);
-        let ziele: Vec<_> = punkte.iter().map(|i| (dot(i.a, laengs), Some(dot(i.a, quer)))).collect();
-        if !kette(b, &r.form, laengs, quer, zeile, &ziele, &format!("auslass:{}:{n}", r.schluessel)) {
+        let ziele: Vec<_> = punkte.iter().map(|i| (dot(i.a, laengs), Some(dot(i.a, quer)), i.id)).collect();
+        let name = format!("Deckenauslässe in {}", r.name());
+        if kette(b, &r.form, laengs, quer, zeile, &ziele, &format!("auslass:{}:{n}", r.schluessel), &name) {
+            for i in punkte {
+                b.messen(i.a, laengs, wort(i), Some(i.id));
+            }
+        } else {
             // Einspringender Raum: jeder Punkt für sich.
             let kanten = raender(&r.form);
             for i in punkte {
-                b.abstand(&kanten, i.a, laengs, &format!("auslass:{}:{n}", i.id));
+                b.abstand(&kanten, i.a, laengs, &format!("auslass:{}:{n}", i.id), wort(i), Some(i.id));
             }
         }
     }
@@ -205,7 +216,7 @@ fn auslaesse(b: &mut Blatt, r: &Raum, punkte: &[&Item]) {
         b.belegt.push(Rect::from_center_size(p, Vec2::splat(5.)));
         let art = i.kind;
         let (k, t) = if art == Kind::Light { ("leuchte", "Leuchte an der Decke") } else { ("luft", "Luftöffnung in der Decke") };
-        b.erklaeren(k, t, |d, stil| zeichen(d, art, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
+        b.erklaeren(Gruppe::Zeichen, k, t, |d, stil| zeichen(d, art, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
     }
 }
 fn zeichen(d: &mut Drawing, art: Kind, p: Pos2, w: f32) {
@@ -294,7 +305,7 @@ fn block(b: &mut Blatt, f: &Flaeche, mitte: Pt, z: &[Zeile], fertig: Option<f64>
         hoehe::dreieck(&mut b.bild, &stil, pos2(links + 1.5, y - 1.3), *stand, false);
         schrift(&mut b.bild, pos2(links + 4. + (w - 4.) * 0.5, y), t.as_str(), ANGABE, false, 0.);
         let (stand, k) = (*stand, a.kuerzel(s));
-        b.erklaeren(k, format!("{k} {}", a.erklaerung(s)), |d, stil| hoehe::dreieck(d, stil, pos2(5., 1.), stand, false));
+        b.erklaeren(Gruppe::Zeichen, k, format!("{k} {}", a.erklaerung(s)), |d, stil| hoehe::dreieck(d, stil, pos2(5., 1.), stand, false));
     }
     b.bild.feststellen(von);
     b.belegt.push(Rect::from_center_size(ort, vec2(breit, text + unten)));

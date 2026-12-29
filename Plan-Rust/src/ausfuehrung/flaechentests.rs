@@ -361,6 +361,13 @@ fn flaches_dach_mit_gefaelledaemmung() {
     for t in ["WD 120 mm", "WD 180 mm", "WD 220 mm", "Kehle 1,4 %", "Notüberlauf West", "400 × 100 mm", "2,0 %"] {
         zeigt(&z, t);
     }
+    // Außenmaß 10,50 × 6,50 m, der Ablauf liegt 5,00 und 3,00 m vor der Attika.
+    let masse = |name: &str| -> Vec<f64> {
+        let ketten = z.angaben.ketten.iter().filter(|k| k.name == name);
+        ketten.flat_map(|k| k.masse.iter().map(|m| m.as_ref().unwrap().wert)).collect()
+    };
+    assert_eq!((masse("Dach unten"), masse("Dach links")), (vec![10.5], vec![6.5]));
+    assert_eq!(masse("Ablauf 1, Abstand"), [5., 3.]);
     // Fehlende Angaben stehen als offen da.
     for t in ["Ablauf 1: Der Durchmesser fehlt.", "Abdeckung der Attika ist offen", "Fallrohre fehlen", "Absturzsicherung ist nicht geplant"] {
         nennt(&z, t);
@@ -398,6 +405,66 @@ fn bodenplan_und_deckenplan_zeigen_die_werte() {
     assert!(!z.offen.iter().any(|t| t.contains("in keinem Raum")), "{:?}", z.offen);
 }
 
+/// Legende, Aufbauten und Maßketten gehen an den Blattaufbau aus PLN-18.
+#[test]
+fn angaben_fuer_legende_und_pruefung() {
+    let (mut p, [nordwest, nordost, _]) = haus();
+    auslaesse(&mut p).unwrap();
+    let eg = p.book.identity.part("storey", EG);
+    let v = Verzeichnis::lesen(&p.doc, &p.book);
+    for (art, objekt) in [(&bodenplan::BLATTART, eg.as_str()), (&deckenplan::BLATTART, eg.as_str()), (&dachaufsicht::BLATTART, ""), (&aufbauten::BLATTART, "")] {
+        assert!(art.ausfuehrung, "{}", art.name);
+        let z = blatt(&p.doc, &p.book, art, objekt);
+        let a = &z.angaben;
+        let schluessel: BTreeSet<&str> = a.legende.iter().map(|l| l.schluessel.as_str()).collect();
+        assert!(!schluessel.is_empty() && schluessel.len() == a.legende.len(), "{}: {schluessel:?}", art.name);
+        // Keine zweite Legende, kein zweiter Nordpfeil in der Zeichnung.
+        assert!(!texte(&z).iter().any(|t| ["Legende", "N"].contains(t)), "{}", art.name);
+        assert_eq!(a.grundriss.is_some(), art.name != "aufbauten");
+
+        // Jede Kette ist beschriftet und geht auf 1 mm auf.
+        assert!(!a.ketten.is_empty(), "{}", art.name);
+        for k in &a.ketten {
+            assert_eq!(k.masse.len() + 1, k.stationen.len(), "{}", k.name);
+            for (m, s) in k.masse.iter().zip(k.stationen.windows(2)) {
+                let ist = m.as_ref().unwrap_or_else(|| panic!("{}: Zahl fehlt", k.name)).wert;
+                assert!((ist - (s[1].bei - s[0].bei)).abs() < 0.00101, "{}: {ist}", k.name);
+            }
+            if let Some(g) = &k.gesamt {
+                let summe: f64 = k.masse.iter().flatten().map(|m| m.wert).sum();
+                assert!((summe - g.wert).abs() < 1e-6, "{}: {summe} statt {}", k.name, g.wert);
+            }
+        }
+        // Was ein Maß braucht, steht an seiner Stelle in einer Kette.
+        for m in &a.zu_messen {
+            let steht = a.ketten.iter().any(|k| {
+                let cos = k.richtung.x * m.richtung.x + k.richtung.y * m.richtung.y;
+                (cos.abs() - 1.).abs() < 1e-6
+                    && k.stationen.iter().any(|s| s.teile.contains(&m.teil) && (s.bei * cos.signum() - m.bei).abs() < 0.001)
+            });
+            assert!(steht, "{}: {}", art.name, m.was);
+        }
+        for x in &a.aufbauten {
+            let soll = v.finden(&x.kuerzel).unwrap();
+            nah(x.schichten.iter().map(|s| s.dicke.unwrap()).sum::<f64>() * 1000., soll.dicke());
+        }
+        let genannt: BTreeSet<&str> = a.aufbauten.iter().map(|x| x.kuerzel.as_str()).collect();
+        match art.name {
+            "bodenplan" => {
+                for id in [nordwest, nordost] {
+                    assert!(genannt.contains(v.ausbau(id).unwrap().kuerzel.as_str()), "{genannt:?}");
+                }
+                assert!(schluessel.contains("bodenablauf") && a.zu_messen.iter().any(|m| m.was.starts_with("Ablauf")));
+            }
+            // Fünf Auslässe, jeder in zwei Richtungen. Der Befund führt zum Bauteil.
+            "deckenplan" => assert_eq!(a.zu_messen.iter().filter(|m| m.ziel.is_some()).count(), 10),
+            "dachaufsicht" => assert!(!genannt.is_empty()),
+            // Das Blatt zeigt die Schichten selbst.
+            _ => assert!(genannt.is_empty()),
+        }
+    }
+}
+
 /// Jedes Kürzel des Projekts steht genau einmal auf den Aufbautenblättern.
 #[test]
 fn aufbautenblatt_ist_vollstaendig() {
@@ -422,7 +489,7 @@ fn aufbautenblatt_ist_vollstaendig() {
 }
 
 /// Jedes angebotene Blatt lässt sich in jedem Maßstab zeichnen und passt im
-/// üblichen Maßstab auf A1 über das Schriftfeld.
+/// üblichen Maßstab auf A1 neben die rechte Spalte.
 #[test]
 fn alle_blaetter_lassen_sich_zeichnen() {
     let (p, _) = haus();
@@ -438,8 +505,9 @@ fn alle_blaetter_lassen_sich_zeichnen() {
                 let z = vorlage(&a.objekt, massstab, art).unwrap_or_else(|e| panic!("{} 1:{massstab}: {e}", art.name));
                 let r = z.bild.bounds();
                 assert!(r.is_finite() && r.is_positive(), "{} 1:{massstab}: {r:?}", art.name);
+                // Zeichenfläche auf A1 neben der rechten Spalte: 621 × 564 mm.
                 if massstab == a.massstab {
-                    assert!(r.width() < 815. && r.height() < 520., "{} 1:{massstab}: {:?}", art.name, r.size());
+                    assert!(r.width() < 600. && r.height() < 520., "{} 1:{massstab}: {:?}", art.name, r.size());
                 }
                 let einmal: BTreeSet<&String> = z.offen.iter().collect();
                 assert_eq!(einmal.len(), z.offen.len(), "{}: {:?}", art.name, z.offen);

@@ -19,6 +19,7 @@ use crate::flachdach::{self, Ergebnis, Wegart};
 use crate::gruendach::{self, Bereich};
 use crate::kern::Pt;
 use crate::planblatt::{width, Drawing};
+use crate::planbuch::blattangaben::Gruppe;
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::{dacheinbau, dachsicherheit, schornstein, solar};
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
@@ -33,6 +34,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
         da.then(|| Angebot { objekt: String::new(), massstab: 50, im_satz: false }).into_iter().collect()
     },
     zeichnen,
+    ausfuehrung: true,
 };
 
 /// Ein Dach mit seinen Flächen.
@@ -145,6 +147,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         return Err(meldungen.into_iter().next().unwrap_or_else(|| "Im Modell gibt es kein Dach.".into()));
     };
     let mut b = Blatt::neu(v, (rahmen[0] + rahmen[1]) * 0.5);
+    b.grundriss(v.book.house.as_ref().map_or(0, |h| h.levels.len().saturating_sub(1)));
     for m in meldungen {
         b.offen(m);
     }
@@ -170,10 +173,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     }
     schornsteine(&mut b, &alle);
     tabellen(&mut b, &felder);
-    norden(&mut b);
-    let bezug = b.hoehenbezug();
     let hinweise = [
-        bezug.as_str(),
         "Höhen auf Oberkante Dachhaut, bei Gefälledämmung auf Oberkante Abdichtung.",
         "Lagemaße waagerecht im Grundriss, ab Dachrand oder Innenseite der Attika.",
         "Dachflächen in der Neigung gemessen, ohne Abzug von Öffnungen.",
@@ -190,7 +190,7 @@ fn offene_platte(b: &mut Blatt, platte: Option<&[Pt]>, daecher: &[Flaeche]) {
         return;
     }
     b.rand(&rest, Strichart::Verdeckt, Stift::Schnitt, TINTE);
-    b.erklaeren("offen", "Dachplatte ohne festgelegten Dachaufbau", linienmuster(Strichart::Verdeckt, Stift::Schnitt, TINTE));
+    b.erklaeren(Gruppe::Linie, "dach-offen", "Dachplatte ohne festgelegten Dachaufbau", linienmuster(Strichart::Verdeckt, Stift::Schnitt, TINTE));
     let hoehe = b.v.book.house.as_ref().map(|h| h.top());
     let mut z = vec![fett("Dachaufbau offen"), klein(b.m2(m2))];
     if let Some(h) = hoehe {
@@ -208,7 +208,7 @@ fn umriss(b: &mut Blatt, f: &Feld) {
         b.rand(&aus_kontur(&d.umriss), Strichart::Voll, Stift::Schnitt, TINTE);
     } else if d.ueberstand > 0.001 {
         b.rand(&aus_kontur(&d.umriss), Strichart::Verdeckt, Stift::Ansicht, GRAU);
-        b.erklaeren("wandflucht", "Außenwandflucht unter dem Dach", linienmuster(Strichart::Verdeckt, Stift::Ansicht, GRAU));
+        b.erklaeren(Gruppe::Linie, "wandflucht", "Außenwandflucht unter dem Dach", linienmuster(Strichart::Verdeckt, Stift::Ansicht, GRAU));
     }
 }
 
@@ -222,20 +222,24 @@ fn aussenmasse(b: &mut Blatt, felder: &[Feld], [lo, hi]: [Pt; 2]) {
         }
     }
     let (p, q) = (b.at(lo), b.at(hi));
-    let stil = b.stil;
     let abstand = 9.;
     for (key, null, r, werte, hilfe) in [
-        ("unten", pos2(p.x, q.y), vec2(1., 0.), punkte.iter().map(|p| p.x - lo.x).collect::<Vec<f64>>(), vec2(0., -1.)),
-        ("links", p, vec2(0., 1.), punkte.iter().map(|p| p.y - lo.y).collect(), vec2(1., 0.)),
+        ("unten", pos2(p.x, q.y), Pt::new(1., 0.), punkte.iter().map(|p| p.x - lo.x).collect::<Vec<f64>>(), vec2(0., -1.)),
+        ("links", p, Pt::new(0., 1.), punkte.iter().map(|p| p.y - lo.y).collect(), vec2(1., 0.)),
     ] {
-        let laenge = if key == "unten" { hi.x - lo.x } else { hi.y - lo.y };
+        let laenge = dot(hi - lo, r);
         let mut einzeln = werte;
         einzeln.extend([0., laenge]);
-        for (i, stationen) in [einzeln, vec![0., laenge]].into_iter().enumerate() {
+        // Die Hilfslinie endet am Rand der Zeichnung.
+        let kette = |stationen: &[f64], i: usize| {
             let weit = abstand + KETTENABSTAND * i as f32;
-            let k = Kette::neu(null - hilfe * weit, r, &stationen, format!("dach:{key}:{i}"));
-            // Die Hilfslinie endet am Rand der Zeichnung.
-            k.hilfslinien(vec![hilfe * weit]).zeichnen(&mut b.bild, &stil);
+            Kette::neu(null - hilfe * weit, vek(r), stationen, format!("dach:{key}:{i}")).hilfslinien(vec![hilfe * weit])
+        };
+        let fein = kette(&einzeln, 0);
+        b.kette(&fein, r, format!("Dach {key}"), &[]);
+        // Ohne Zwischenkante stünde das Gesamtmaß zweimal da.
+        if fein.stationen().len() > 2 {
+            b.gesamt(&kette(&[0., laenge], 1));
         }
     }
 }
@@ -305,7 +309,7 @@ fn dachlinien(b: &mut Blatt, f: &Feld, ueber: &Flaeche) {
         let t = if (l.za - l.zb).abs() < 0.0005 { format!("{name} {}", b.v.kote(f.null + l.za)) } else { name.to_owned() };
         an_strecke(b, l.a, l.b, t, &format!("linie:{}:{i}", f.key()));
         if l.art == Linienart::Kehle {
-            b.erklaeren("kehle", "Kehle", linienmuster(Strichart::Achse, Stift::Schnitt, TINTE));
+            b.erklaeren(Gruppe::Linie, "dachkehle", "Kehle", linienmuster(Strichart::Achse, Stift::Schnitt, TINTE));
         }
     }
 }
@@ -383,9 +387,9 @@ fn gefaelledaemmung(b: &mut Blatt, f: &Feld) {
         let art = if kehle { Strichart::Achse } else { Strichart::Voll };
         b.linie(l.a, l.b, art, Stift::Ansicht, TINTE);
         if kehle {
-            b.erklaeren("kehle", "Kehle", linienmuster(Strichart::Achse, Stift::Ansicht, TINTE));
+            b.erklaeren(Gruppe::Linie, "dachkehle", "Kehle", linienmuster(Strichart::Achse, Stift::Ansicht, TINTE));
         } else {
-            b.erklaeren("hochlinie", "Hochlinie der Gefälledämmung", linienmuster(Strichart::Voll, Stift::Ansicht, TINTE));
+            b.erklaeren(Gruppe::Linie, "hochlinie", "Hochlinie der Gefälledämmung", linienmuster(Strichart::Voll, Stift::Ansicht, TINTE));
         }
         let len = l.a.dist(l.b);
         if len > 0.5 {
@@ -411,7 +415,7 @@ fn gefaelledaemmung(b: &mut Blatt, f: &Feld) {
         let z = [format!("WD {} mm", b.v.zahl(dicke * 1000., 0)), b.v.kote(f.null + k.abdichtung(dicke))];
         notiz(b, o, Vec2::splat(0.7), &z, &format!("dicke:{}:{i}", d.id));
     }
-    b.erklaeren("dicke", "Dicke der Gefälledämmung, darunter Oberkante Abdichtung", |d, _| d.circle(pos2(5., 2.5), 0.7, TINTE, 0.));
+    b.erklaeren(Gruppe::Zeichen, "daemmdicke", "Dicke der Gefälledämmung, darunter Oberkante Abdichtung", |d, _| d.circle(pos2(5., 2.5), 0.7, TINTE, 0.));
     for (i, x) in k.flaechen.iter().enumerate().filter(|(_, x)| x.grundflaeche() > 0.3) {
         let mitte = x.ring.iter().fold(Pt::default(), |s, p| s + *p) * (1. / x.ring.len() as f64);
         gefaellepfeil(b, b.at(mitte), x, &format!("fall:{}:{i}", d.id));
@@ -446,7 +450,7 @@ fn gefaellepfeil(b: &mut Blatt, m: Pos2, f: &Dachflaeche, key: &str) {
     schrift(&mut b.bild, m + oben(r) * 2.2, t, ANGABE, true, r.angle());
     b.bild.benennen(von, key, Some(m));
     b.belegt.push(Rect::from_center_size(m, vec2(u.x.abs() * 12. + 6., u.y.abs() * 12. + 6.)));
-    b.erklaeren("fall", "Gefälle, Pfeil zur tieferen Seite", |d, stil| pfeil(d, pos2(0., 2.5), pos2(10., 2.5), Stift::Schnitt.mm(stil.massstab)));
+    b.erklaeren(Gruppe::Zeichen, "dachgefaelle", "Gefälle, Pfeil zur tieferen Seite", |d, stil| pfeil(d, pos2(0., 2.5), pos2(10., 2.5), Stift::Schnitt.mm(stil.massstab)));
 }
 
 /// Name, Aufbau, Fläche und Neigung je Dachfläche.
@@ -507,12 +511,12 @@ fn entwaesserung(b: &mut Blatt, f: &Feld) {
             continue;
         }
         for (n, u) in [achse, quer].into_iter().enumerate() {
-            b.abstand(&innen, a.ort, u, &format!("ablauf:{}:mass{n}", a.id));
+            b.abstand(&innen, a.ort, u, &format!("ablauf:{}:mass{n}", a.id), &a.name, None);
         }
         let p = b.at(a.ort);
         let w = b.breite(Stift::Schnitt);
         ablaufzeichen(&mut b.bild, p, w);
-        b.erklaeren("ablauf", "Dachablauf", |d, stil| ablaufzeichen(d, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
+        b.erklaeren(Gruppe::Zeichen, "dachablauf", "Dachablauf", |d, stil| ablaufzeichen(d, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
         b.bild.freihalten(Rect::from_center_size(p, Vec2::splat(3.6)));
         b.belegt.push(Rect::from_center_size(p, Vec2::splat(4.)));
         let mut z = vec![a.name.clone()];
@@ -540,7 +544,7 @@ fn entwaesserung(b: &mut Blatt, f: &Feld) {
         b.bild.circle(p, halb, TINTE, w);
         b.bild.line(p - vec2(halb, 0.), p + vec2(halb, 0.), w * 0.6, TINTE);
         b.bild.line(p - vec2(0., halb), p + vec2(0., halb), w * 0.6, TINTE);
-        b.erklaeren("rohr", "Fallrohr", |d, stil| {
+        b.erklaeren(Gruppe::Zeichen, "fallrohr", "Fallrohr", |d, stil| {
             let w = Stift::Schnitt.mm(stil.massstab);
             d.circle(pos2(5., 2.5), 1.2, TINTE, w);
             d.line(pos2(3.8, 2.5), pos2(6.2, 2.5), w * 0.6, TINTE);
@@ -571,7 +575,7 @@ fn rinne(b: &mut Blatt, f: &Feld, l: &Lauf) {
             b.linie(s.ab.b, q, Strichart::Voll, Stift::Ansicht, TINTE);
         }
     }
-    b.erklaeren("rinne", "Dachrinne vor der Traufe", |d, stil| {
+    b.erklaeren(Gruppe::Linie, "dachrinne", "Dachrinne vor der Traufe", |d, stil| {
         d.line(pos2(0., 1.8), pos2(10., 1.8), Stift::Schnitt.mm(stil.massstab), TINTE);
         d.line(pos2(0., 3.2), pos2(10., 3.2), Stift::Ansicht.mm(stil.massstab), TINTE);
     });
@@ -617,7 +621,7 @@ fn notwege(b: &mut Blatt, f: &Feld, innen: &[(Pt, Pt)]) {
             let breite = b.breite(Stift::Ansicht);
             pfeil(&mut b.bild, s, z, breite);
             // Etwas nach innen, damit der Strahl die nächste Ecke trifft.
-            b.abstand(innen, w.ort - aus * 0.02, u, &format!("not:{}:mass", w.id));
+            b.abstand(innen, w.ort - aus * 0.02, u, &format!("not:{}:mass", w.id), &w.name, None);
             (feld_von(b, &ring).size() * 0.5, format!("{} × {} mm", b.v.zahl(w.breite, 0), b.v.zahl(w.hoehe, 0)))
         } else {
             let p = b.at(w.ort);
@@ -625,7 +629,7 @@ fn notwege(b: &mut Blatt, f: &Feld, innen: &[(Pt, Pt)]) {
             ablaufzeichen(&mut b.bild, p, s);
             b.bild.circle(p, 2.6, TINTE, s);
             for (n, u) in [Pt::new(1., 0.), Pt::new(0., 1.)].into_iter().enumerate() {
-                b.abstand(innen, w.ort, u, &format!("not:{}:mass{n}", w.id));
+                b.abstand(innen, w.ort, u, &format!("not:{}:mass{n}", w.id), &w.name, None);
             }
             (Vec2::splat(2.6), format!("Ø {} mm", b.v.zahl(w.breite, 0)))
         };
@@ -651,7 +655,7 @@ fn einbauten(b: &mut Blatt, f: &Feld) {
         if let [p, _, q, _] = s.umriss[..] {
             b.linie(p, q, Strichart::Voll, Stift::Fein, TINTE);
         }
-        b.erklaeren("einbau", "Öffnung oder Einbau im Dach", |d, stil| {
+        b.erklaeren(Gruppe::Zeichen, "dacheinbau", "Öffnung oder Einbau im Dach", |d, stil| {
             let r = Rect::from_min_size(pos2(1.5, 0.), vec2(7., 5.));
             d.border(r, TINTE, Stift::Schnitt.mm(stil.massstab));
             d.line(r.left_top(), r.right_bottom(), Stift::Fein.mm(stil.massstab), TINTE);
@@ -663,7 +667,7 @@ fn einbauten(b: &mut Blatt, f: &Feld) {
             if g.dist(Pt::default()) > 1e-6 { richtung(Pt::default(), Pt::new(-g.y, g.x)) } else { Pt::new(1., 0.) }
         });
         for (n, u) in [quer, Pt::new(-quer.y, quer.x)].into_iter().enumerate() {
-            b.abstand(&innen, e.ort, u, &format!("einbau:{}:mass{n}", e.id));
+            b.abstand(&innen, e.ort, u, &format!("einbau:{}:mass{n}", e.id), &e.name, None);
         }
         let mut z = vec![format!("{} · {}", e.name, e.art.titel()), e.masstext()];
         let was = if e.art.lotrecht() { "über Dach" } else { "Kranz" };
@@ -689,6 +693,7 @@ fn schornsteine(b: &mut Blatt, daecher: &[Flaeche]) {
     let kanten = raender(&alle);
     for z in &stand.zuege {
         let zug = &z.angabe;
+        let name = if zug.name.trim().is_empty() { "Schornstein".to_owned() } else { zug.name.clone() };
         if !super::raumflaechen::enthaelt(&alle, zug.ort) {
             continue;
         }
@@ -699,10 +704,9 @@ fn schornsteine(b: &mut Blatt, daecher: &[Flaeche]) {
         let r = feld_von(b, &aussen);
         b.belegt.push(r.expand(0.6));
         for (n, u) in [Pt::new(1., 0.), Pt::new(0., 1.)].into_iter().enumerate() {
-            b.abstand(&kanten, zug.ort, u, &format!("zug:{}:mass{n}", z.id));
+            b.abstand(&kanten, zug.ort, u, &format!("zug:{}:mass{n}", z.id), &name, None);
         }
         let (x, y) = zug.aussen();
-        let name = if zug.name.trim().is_empty() { "Schornstein".to_owned() } else { zug.name.clone() };
         let mass = if zug.rund { format!("außen Ø {}", b.mass(x)) } else { format!("außen {} × {}", b.mass(x), b.mass(y)) };
         let t = [name, mass, format!("OK {}", b.v.kote(z.oben))];
         notiz(b, r.center(), r.size() * 0.5, &t, &format!("zug:{}", z.id));
@@ -739,8 +743,8 @@ fn gauben(b: &mut Blatt, f: &Feld) {
         z.push(format!("Traufe {}", b.v.kote(f.null + r.e)));
         let front = r.punkt(m, r.t0);
         let u = richtung(r.punkt(r.s0, r.t0), r.punkt(r.s1, r.t0));
-        b.abstand(&innen, front, u, &format!("gaube:{}:mass0", g.id));
-        b.abstand(&innen, front, Pt::new(-u.y, u.x), &format!("gaube:{}:mass1", g.id));
+        b.abstand(&innen, front, u, &format!("gaube:{}:mass0", g.id), g.art.titel(), None);
+        b.abstand(&innen, front, Pt::new(-u.y, u.x), &format!("gaube:{}:mass1", g.id), g.art.titel(), None);
         let k = feld_von(b, &ring);
         b.belegt.push(k);
         notiz(b, k.center(), k.size() * 0.5, &z, &format!("gaube:{}", g.id));
@@ -766,7 +770,7 @@ fn module(b: &mut Blatt, f: &Feld) {
                 b.linie(p.ecken[0], p.ecken[2], Strichart::Voll, Stift::Fein, GRAU);
             }
         }
-        b.erklaeren("modul", "Solarmodul", |d, stil| {
+        b.erklaeren(Gruppe::Zeichen, "solarmodul", "Solarmodul", |d, stil| {
             let r = Rect::from_min_size(pos2(1., 0.), vec2(8., 5.));
             d.border(r, TINTE, Stift::Ansicht.mm(stil.massstab));
             d.line(r.left_bottom(), r.right_top(), Stift::Fein.mm(stil.massstab), GRAU);
@@ -780,7 +784,7 @@ fn module(b: &mut Blatt, f: &Feld) {
         let Some(p) = x.plaetze.first() else { continue };
         let u = richtung(p.ecken[0], p.ecken[1]);
         for (n, u) in [u, richtung(p.ecken[1], p.ecken[2])].into_iter().enumerate() {
-            b.abstand(&innen, p.ecken[0], u, &format!("feld:{}:mass{n}", x.id));
+            b.abstand(&innen, p.ecken[0], u, &format!("feld:{}:mass{n}", x.id), &x.name, None);
         }
         let alle: Vec<Pt> = x.plaetze.iter().flat_map(|p| p.ecken).collect();
         let r = feld_von(b, &alle);
@@ -860,13 +864,13 @@ fn sicherung(b: &mut Blatt, f: &Feld) {
         for w in x.ecken.windows(2) {
             b.linie(w[0], w[1], Strichart::Achse, Stift::Schnitt, TINTE);
         }
-        b.erklaeren("seil", "Seilsystem", linienmuster(Strichart::Achse, Stift::Schnitt, TINTE));
+        b.erklaeren(Gruppe::Linie, "seilsystem", "Seilsystem", linienmuster(Strichart::Achse, Stift::Schnitt, TINTE));
     }
     for x in &s.gelaender {
         for w in &x.strecken {
             b.linie(w.von, w.bis, Strichart::Voll, Stift::Tragend, TINTE);
         }
-        b.erklaeren("gelaender", "Geländer am Dachrand", linienmuster(Strichart::Voll, Stift::Tragend, TINTE));
+        b.erklaeren(Gruppe::Linie, "dachgelaender", "Geländer am Dachrand", linienmuster(Strichart::Voll, Stift::Tragend, TINTE));
         if let Some(w) = x.strecken.first() {
             let m = b.at((w.von + w.bis) * 0.5);
             notiz(b, m, Vec2::splat(1.), &[format!("{} h {}", x.name, b.mass(x.hoehe))], &format!("gel:{}", x.id));
@@ -874,17 +878,17 @@ fn sicherung(b: &mut Blatt, f: &Feld) {
     }
     for x in &s.faenge {
         b.linie(x.von, x.bis, Strichart::Verdeckt, Stift::Tragend, TINTE);
-        b.erklaeren("fang", "Schneefang", linienmuster(Strichart::Verdeckt, Stift::Tragend, TINTE));
+        b.erklaeren(Gruppe::Linie, "schneefang", "Schneefang", linienmuster(Strichart::Verdeckt, Stift::Tragend, TINTE));
         an_strecke(b, x.von, x.bis, format!("{} {}", x.name, b.mass(x.von.dist(x.bis))), &format!("fang:{}", x.id));
     }
     for x in &s.punkte {
         let p = b.at(x.ort);
         let w = b.breite(Stift::Schnitt);
         anschlag(&mut b.bild, p, w);
-        b.erklaeren("anschlag", "Anschlagpunkt", |d, stil| anschlag(d, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
+        b.erklaeren(Gruppe::Zeichen, "anschlagpunkt", "Anschlagpunkt", |d, stil| anschlag(d, pos2(5., 2.5), Stift::Schnitt.mm(stil.massstab)));
         b.belegt.push(Rect::from_center_size(p, Vec2::splat(3.4)));
         for (n, u) in [Pt::new(1., 0.), Pt::new(0., 1.)].into_iter().enumerate() {
-            b.abstand(&innen, x.ort, u, &format!("anschlag:{}:mass{n}", x.id));
+            b.abstand(&innen, x.ort, u, &format!("anschlag:{}:mass{n}", x.id), &x.name, None);
         }
         notiz(b, p, Vec2::splat(1.6), &[x.name.clone()], &format!("anschlag:{}", x.id));
     }
@@ -947,17 +951,6 @@ fn tabellen(b: &mut Blatt, felder: &[Feld]) {
         let t = tabelle("Dachlinien, wahre Länge", &[links("Dach", 31.), links("Linie", 33.), rechts("m", 18.)], &zeilen, &b.stil);
         b.tabellen.push(t);
     }
-}
-
-fn norden(b: &mut Blatt) {
-    let Some(w) = b.v.book.analysis.nordwinkel() else {
-        b.offen("Die Nordrichtung ist nicht festgelegt.");
-        return;
-    };
-    let r = b.bild.bounds();
-    let von = b.bild.marks.len();
-    crate::planbuch::lageplan::nordpfeil(&mut b.bild, r.left_top() + vec2(8., -12.), w);
-    b.bild.feststellen(von);
 }
 
 /// Fläche der Dachplatte ohne Dach darüber.

@@ -14,34 +14,40 @@ use std::collections::BTreeSet;
 
 mod abwicklung; // PLN-05
 pub(crate) mod auftrag; // PLN-05
+pub(crate) mod blattangaben; // PLN-18
 pub(crate) mod blattarten; // PLN-05
 mod dachbild; // PLN-05
 mod detailreihe; // DET-05
 mod druck;
 mod editor;
 mod fachauftrag; // PLN-05
+mod fassung; // PLN-11
 pub(crate) mod hoehen; // PLN-05
-pub(crate) mod lageplan; // PLN-05, PLN-17
+mod lageplan; // PLN-05
 mod layout;
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08
 mod revision;
+mod revisionsprobe; // PLN-11
 mod schnittlinie; // PLN-05
 mod sprache;
 mod stand; // PLN-05
+mod vergleich; // PLN-11
 pub(crate) use auftrag::Auftrag;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use sprache::Sprache; // DET-03
 /// PLN-07: Gebäudeschnitt als Zeichnung in Papiermillimetern.
 pub(crate) fn schnittblatt(doc: &Doc, book: &Book, ebene: usize, massstab: u32, lang: usize) -> Result<crate::planblatt::Drawing, String> {
     let achse = book.section.ok_or("Schnittlinie fehlt.")?;
-    layout::schnitt(doc, book, achse, ebene, massstab, lang, lang, true).map(|s| s.0)
+    layout::schnitt(doc, book, achse, ebene, massstab, lang, lang, layout::Textlage::VonHand).map(|s| s.0)
 }
 pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
     layout::pdf(doc, book, &book.sheets)
 }
 #[cfg(test)]
 mod ableitungstest; // PLN-05
+#[cfg(test)]
+mod revisionstest; // PLN-11
 #[cfg(test)]
 mod tests;
 
@@ -70,7 +76,7 @@ impl Sheets {
         self.ui = lang;
     }
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Sheet {
     nr: String,
@@ -82,6 +88,12 @@ struct Sheet {
     /// Blatt laufend dem Modell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stand: Option<u32>,
+    /// PLN-11: Kurztext für den Plankopf der nächsten Ausgabe.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    aenderung: String,
+    /// PLN-11: Revisionszeilen aller Ausgaben, die neueste zuletzt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    revisionen: Vec<fassung::Revision>,
 }
 /// Was eine Ansicht auf dem Blatt zeigt. `Fach` nennt eine Zeichnungsart aus
 /// [`blattarten`] und deren Gegenstand.
@@ -206,6 +218,68 @@ impl View {
 fn valid_text(t: &str, n: usize) -> bool {
     t.chars().count() <= n && !t.chars().any(|c| c.is_control())
 }
+/// Prüft die Blätter des Planbuchs oder einer ausgegebenen Fassung.
+fn blaetter_pruefen(pages: &[Sheet]) -> Result<(), String> {
+    if pages.len() > 48 {
+        return Err("Das Planbuch fasst höchstens 48 Blätter.".into());
+    }
+    let mut ids = BTreeSet::new();
+    for p in pages {
+        if !valid_text(&p.nr, 16)
+            || p.nr.trim().is_empty()
+            || !ids.insert(p.nr.trim().to_lowercase())
+            || !valid_text(&p.name, 64)
+            || p.name.trim().is_empty()
+            || !valid_text(&p.index, 12)
+            || p.format >= SIZES.len()
+            || p.views.len() > 24
+            || !fassung::zeilen_gueltig(p)
+        {
+            return Err(
+                "Blattnummern müssen eindeutig sein. Blattname, Index und Format prüfen."
+                    .into(),
+            );
+        }
+        for v in &p.views {
+            let ok = match &v.source {
+                Source::Plan(i) | Source::Section(i) => *i < crate::gebaeude::MAX_LEVELS,
+                Source::Elevation(i) => *i < 4,
+                Source::Detail(id, c) => *id != 0 && *c < CUTS.len(),
+                Source::Fach(art, objekt) => {
+                    !art.is_empty() && valid_text(art, 40) && valid_text(objekt, 4096)
+                }
+                // PLN-08
+                Source::Liste(l) => l.teil < 48 && l.geschoss.is_none_or(|i| i < crate::gebaeude::MAX_LEVELS),
+            };
+            // Eine unbekannte Blattart bleibt lesbar und meldet sich auf dem Blatt.
+            let massstab = match &v.source {
+                Source::Fach(art, _) if blattarten::finden(art).is_none() => {
+                    (1..=10_000).contains(&v.scale)
+                }
+                s => s.scales().contains(&v.scale),
+            };
+            if !ok
+                || !valid_text(&v.token, 140)
+                || !massstab
+                || !(0.1..=1.).contains(&v.pen)
+                || ![v.x, v.y].iter().all(|t| t.abs() <= 2000.)
+                || v.marks.len() > 128
+            {
+                return Err(format!("{} · Ungültiger Ausschnitt.", p.nr));
+            }
+            for n in &v.marks {
+                if !n.a.iter().chain(n.b.iter()).all(|q| q.abs() < 100_000.)
+                    || !valid_text(&n.text, 80)
+                    || !valid_text(&n.author, 128)
+                    || !valid_text(&n.basis, 128)
+                {
+                    return Err("Ergänzung am Ausschnitt prüfen.".into());
+                }
+            }
+        }
+    }
+    Ok(())
+}
 impl Sheets {
     pub(crate) fn reorder_levels(
         &mut self,
@@ -246,61 +320,8 @@ impl Sheets {
         {
             return Err("Planbuch hat zu viele Blätter oder eine unbekannte Sprache.".into());
         }
-        let mut ids = BTreeSet::new();
-        for p in &self.pages {
-            if !valid_text(&p.nr, 16)
-                || p.nr.trim().is_empty()
-                || !ids.insert(p.nr.trim().to_lowercase())
-                || !valid_text(&p.name, 64)
-                || p.name.trim().is_empty()
-                || !valid_text(&p.index, 12)
-                || p.format >= SIZES.len()
-                || p.views.len() > 24
-            {
-                return Err(
-                    "Blattnummern müssen eindeutig sein. Blattname, Index und Format prüfen."
-                        .into(),
-                );
-            }
-            for v in &p.views {
-                let ok = match &v.source {
-                    Source::Plan(i) | Source::Section(i) => *i < crate::gebaeude::MAX_LEVELS,
-                    Source::Elevation(i) => *i < 4,
-                    Source::Detail(id, c) => *id != 0 && *c < CUTS.len(),
-                    Source::Fach(art, objekt) => {
-                        !art.is_empty() && valid_text(art, 40) && valid_text(objekt, 4096)
-                    }
-                    // PLN-08
-                    Source::Liste(l) => l.teil < 48 && l.geschoss.is_none_or(|i| i < crate::gebaeude::MAX_LEVELS),
-                };
-                // Eine unbekannte Blattart bleibt lesbar und meldet sich auf dem Blatt.
-                let massstab = match &v.source {
-                    Source::Fach(art, _) if blattarten::finden(art).is_none() => {
-                        (1..=10_000).contains(&v.scale)
-                    }
-                    s => s.scales().contains(&v.scale),
-                };
-                if !ok
-                    || !valid_text(&v.token, 140)
-                    || !massstab
-                    || !(0.1..=1.).contains(&v.pen)
-                    || ![v.x, v.y].iter().all(|t| t.abs() <= 2000.)
-                    || v.marks.len() > 128
-                {
-                    return Err(format!("{} · Ungültiger Ausschnitt.", p.nr));
-                }
-                for n in &v.marks {
-                    if !n.a.iter().chain(n.b.iter()).all(|q| q.abs() < 100_000.)
-                        || !valid_text(&n.text, 80)
-                        || !valid_text(&n.author, 128)
-                        || !valid_text(&n.basis, 128)
-                    {
-                        return Err("Ergänzung am Ausschnitt prüfen.".into());
-                    }
-                }
-            }
-        }
-        Ok(())
+        fassung::pruefen(self)?; // PLN-11
+        blaetter_pruefen(&self.pages)
     }
     fn first(b: &Book) -> Self {
         Self {
@@ -310,7 +331,7 @@ impl Sheets {
                 index: b.meta.revision.clone(),
                 format: b.meta.format.min(2),
                 views: vec![View::new(Source::Plan(b.index()), b, 18., 29., 100)],
-                stand: None,
+                ..Default::default()
             }],
             ..Default::default()
         }
@@ -323,7 +344,7 @@ impl Sheets {
             format,
             index: "A".into(),
             views,
-            stand: None,
+            ..Default::default()
         };
         Self {
             pages: vec![
@@ -390,6 +411,12 @@ pub struct Editor {
     first_point: Option<Pos2>,
     caption: String,
     review: Option<revision::Release>,
+    /// PLN-11: Vergleich mit der letzten Ausgabe, vor der Freigabe.
+    abgleich: Option<Vec<revision::Blattabgleich>>,
+    /// PLN-11: Name der prüfenden Person. Nie vorbelegt.
+    person: String,
+    /// PLN-11: eine frühere Ausgabe zum Lesen.
+    fassung: Option<Box<fassung::Geoeffnet>>,
     /// PLN-05: in der Seitenleiste gewählter Auftrag, läuft nach dem Bild.
     wunsch: Option<Auftrag>,
     lagen: auftrag::Lagen,
@@ -417,7 +444,7 @@ impl Sheets {
             index: b.meta.revision.clone(),
             format: 1,
             views: vec![View::new(Source::Plan(2), b, 18., 29., 100)],
-            stand: None,
+            ..Default::default()
         });
         a.pages.push(Sheet {
             nr: "A-03".into(),
@@ -425,7 +452,7 @@ impl Sheets {
             index: b.meta.revision.clone(),
             format: 1,
             views: vec![View::new(Source::Section(b.index()), b, 18., 29., 100)],
-            stand: None,
+            ..Default::default()
         });
         a
     }

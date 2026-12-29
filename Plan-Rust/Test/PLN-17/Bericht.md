@@ -13,7 +13,9 @@ Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv), der Rechenweg in der [Hand
 | Dachaufsicht (DA) | 1:50, 1:100, 1:200 | Flächen mit Aufbau und Neigung, First, Grat, Kehle, Traufe und Ortgang mit Höhen, Attika, Gefälledämmung mit Dicke und Höhe an jedem Knick, Rinnen, Fallrohre, Abläufe, Notüberläufe, Dachfenster und Durchdringungen, Schornsteine, Gauben, Solarmodule, Begrünung, Absturzsicherung |
 | Aufbauten (AU) | 1:10 | Alle Boden-, Wand-, Decken- und Dachaufbauten als Schichtzeichnung mit nummerierter Liste, Baustoff und Dicke. Reicht ein Blatt nicht, folgen weitere Teile. |
 
-Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen. Die Dachaufsicht nennt dort auch Hoch- und Tiefpunkt jedes Dachs, weil ein höheres Dach den Rand eines tieferen verdecken kann. Was im Modell fehlt, steht auf dem Blatt unter den offenen Angaben.
+Alle vier sind Ausführungspläne nach PLN-18. Legende, Aufbauten mit Schichten, Nordpfeil und Höhenbezug stehen in der rechten Spalte des Blatts. Jede Maßkette geht mit ihren geschriebenen Zahlen an die Prüfung vor der Ausgabe. Abläufe, Fugen, Randfelder, Leuchten und Einbauten im Dach sind dort als Stellen gemeldet, die ein Maß brauchen. Fehlt es, nennt die Prüfung die Stelle.
+
+Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen neben der Zeichnung. Die Dachaufsicht nennt dort auch Hoch- und Tiefpunkt jedes Dachs, weil ein höheres Dach den Rand eines tieferen verdecken kann. Was im Modell fehlt, steht auf dem Blatt unter den offenen Angaben.
 
 ## Was am Modell neu ist
 
@@ -33,6 +35,7 @@ Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen. Die Dachaufsicht n
 | Geneigte Dachfläche mit Hoch- und Tiefpunkt | G1 bis G8 | geschrieben, nicht gelaufen |
 | Flache Dachfläche mit Hoch- und Tiefpunkt | F1 bis F12 | geschrieben, nicht gelaufen |
 | Aufbautenblatt vollständig | jedes Kürzel genau einmal | geschrieben, nicht gelaufen |
+| Angaben für Legende und Prüfung | jede Kette beschriftet und in der Summe richtig, jede gemeldete Stelle vermaßt | geschrieben, nicht gelaufen |
 
 Die Tests stehen in `src/ausfuehrung/flaechentests.rs`. Die fünf Prüfbilder heißen `Flaechenplan-Boden`, `-Decke`, `-Dachaufsicht`, `-Flachdach` und `-Aufbauten`.
 
@@ -43,7 +46,7 @@ Raumfläche = Beläge + offene Fläche + Öffnung in der Rohdecke + Grundfläche
 - Stempel, Maßketten und Verlegezeichen in kleinen Räumen im Maßstab 1:50 und 1:100
 - Beschriftung der Dachaufsicht, wo Einbauten, Module und Dachlinien dicht liegen
 - Führungslinien im Aufbautenblatt bei vielen dünnen Schichten
-- Tabellen und Legende neben der Zeichnung auf A1
+- Tabellen neben der Zeichnung, Legende und Aufbauten in der rechten Spalte. Der Stand von PLN-18 in diesem Zweig (`6d70900e`) setzt die Spalte noch nicht, sie erscheint erst nach dem Zusammenführen.
 
 ## Grenzen
 
@@ -54,4 +57,5 @@ Raumfläche = Beläge + offene Fläche + Öffnung in der Rohdecke + Grundfläche
 - Die Schichten der Begrünung stehen in der Dachaufsicht, nicht im Aufbautenblatt.
 - Ohne Gefälledämmung zeigt ein flaches Dach die Neigung des Dachs im Modell und meldet Gefälledämmung und Notentwässerung als offen.
 - Die Absturzsicherung zeigt die geplanten Bauteile. Ein Nachweis ist das nicht.
-- Die Blätter gehören nicht zum bisherigen Plansatz aus PLN-05. Sie lassen sich im Planbuch einzeln auflegen.
+- Die Blätter gehören nicht zum Entwurfssatz aus PLN-05. Sie lassen sich im Planbuch einzeln auflegen. Ob sie im Ausführungssatz von PLN-18 stehen, entscheidet sich beim Zusammenführen.
+- Wände, Türen und Fenster bemaßt der Ausführungsgrundriss. Die Prüfung verlangt sie auf diesen Blättern nicht.

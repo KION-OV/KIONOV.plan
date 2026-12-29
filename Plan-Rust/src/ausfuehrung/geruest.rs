@@ -1,13 +1,14 @@
 //! PLN-17 · Gemeinsames Gerüst für Bodenplan, Deckenplan, Dachaufsicht und
 //! Aufbautenblatt: Wände als Hintergrund, Flächen, feste Stempel, Maße zum
-//! Rohbau, Tabellen und Legende. Gezeichnet wird mit den gemeinsamen Funktionen
+//! Rohbau und Tabellen. Gezeichnet wird mit den gemeinsamen Funktionen
 //! aus PLN-13.
 //!
-//! Legende und Aufbauten stehen rechts neben der Zeichnung. Muster der Legende
-//! liegen im Feld 10 × 5 mm wie im Blattaufbau aus PLN-18. Sobald beide Zweige
-//! zusammengeführt sind, gibt [`Blatt::fertig`] sie dorthin weiter.
-use super::kennung::{Aufbau, Verzeichnis};
-use super::mass::{klartext, mm, Kette};
+//! Legende, Aufbauten, Nordpfeil und Höhenbezug setzt der Blattaufbau aus
+//! PLN-18 in die rechte Spalte. Er bekommt sie über [`Blattangaben`], ebenso
+//! jede geschriebene Maßkette für die Prüfung vor der Ausgabe. Neben der
+//! Zeichnung bleiben nur Summentabellen und Hinweise.
+use super::kennung::{Art, Aufbau, Schicht, Verzeichnis};
+use super::mass::{klartext, lesen, mm, Kette, Zahl};
 use super::rohbau::{sammeln, Rohbau};
 use super::stift::{self, schrift, Stift, Strichart, ANGABE, GRAU, RAUMNAME, TINTE};
 use super::Stil;
@@ -15,13 +16,17 @@ use crate::ausbau::geometrie::{dreiecke, raender, vereinigen, Flaeche};
 use crate::detail::Book;
 use crate::kern::{Doc, Pt};
 use crate::planblatt::{platz, width, Drawing};
+use crate::planbuch::blattangaben::{self, Blattangaben, Grundriss, Gruppe, Legende, Mass, Messstelle, Station, Ziel};
 use crate::planbuch::blattarten::{Vorlage, Zeichnung};
+use crate::text::schild::Abbildung;
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 use std::collections::BTreeSet;
 
 /// Wände treten hinter Boden, Decke und Dach zurück.
 pub(super) const WAND: u32 = 0xd3d9dc;
 const ZEILE: f32 = 3.5;
+/// Ab hier zählen Messstellen, zu denen es im Grundriss kein Bauteil gibt.
+const OHNE_BAUTEIL: u32 = 1 << 31;
 
 pub(super) fn punkt(p: [f64; 2]) -> Pt {
     Pt::new(p[0], p[1])
@@ -168,31 +173,23 @@ pub(super) fn tabelle(titel: &str, spalten: &[Spalte], zeilen: &[Vec<String>], s
     d
 }
 
-/// Schichten eines Aufbaus mit Gesamtdicke.
-pub(super) fn schichtliste(a: &Aufbau, stil: &Stil) -> Drawing {
-    let mut z: Vec<Vec<String>> = a
-        .schichten
-        .iter()
-        .enumerate()
-        .map(|(i, s)| vec![(i + 1).to_string(), s.name.clone(), dicke(s.mm, stil)])
-        .collect();
-    z.push(vec![String::new(), "Gesamtdicke".into(), dicke(a.dicke(), stil)]);
-    let mut d = tabelle(&format!("{} {}", a.kuerzel, a.titel), &[links("", 6.), links("", 62.), rechts("mm", 14.)], &z, stil);
-    let y = d.bounds().bottom() + 2.2;
-    d.text(0.8, y, a.art.richtung(), ANGABE, GRAU, false, -1);
-    d
+/// Aufbau für die Liste in der rechten Spalte. Der Hohlraum einer Decke richtet
+/// sich nach der Unterkante im Plan, im Typ steht nur sein kleinstes Maß.
+fn aufbauliste(a: &Aufbau) -> blattangaben::Aufbau {
+    let schicht = |s: &Schicht| {
+        let name = match s.hohl && a.art == Art::Deckenbekleidung {
+            true if s.name.to_lowercase().contains("hohlraum") => format!("{}, mindestens", s.name),
+            true => format!("Hohlraum, {}, mindestens", s.name),
+            false => s.name.clone(),
+        };
+        blattangaben::Schicht { name, dicke: Some(s.mm / 1000.) }
+    };
+    blattangaben::Aufbau { kuerzel: a.kuerzel.clone(), name: a.titel.clone(), schichten: a.schichten.iter().map(schicht).collect() }
 }
 /// Schichtdicke in Millimetern, höchstens eine Nachkommastelle.
 pub(super) fn dicke(mm: f64, stil: &Stil) -> String {
     let stellen = usize::from((mm - mm.round()).abs() > 0.04);
     crate::planbuch::blattarten::zahl(mm, stellen, stil.zahlen)
-}
-
-pub(super) struct Legende {
-    pub schluessel: String,
-    pub text: String,
-    /// Muster im Feld 10 × 5 mm. Kürzel brauchen keines.
-    pub muster: Option<Drawing>,
 }
 
 /// Ein Blatt im Aufbau.
@@ -202,7 +199,7 @@ pub(super) struct Blatt<'a> {
     pub kennung: Verzeichnis,
     pub bild: Drawing,
     pub offen: Vec<String>,
-    pub legende: Vec<Legende>,
+    pub angaben: Blattangaben,
     /// Aufbauten, deren Kürzel auf dem Blatt steht.
     pub genannt: BTreeSet<String>,
     pub tabellen: Vec<Drawing>,
@@ -218,7 +215,7 @@ impl<'a> Blatt<'a> {
             kennung: Verzeichnis::lesen(v.doc, v.book),
             bild: Drawing::default(),
             offen: Vec::new(),
-            legende: Vec::new(),
+            angaben: Blattangaben::default(),
             genannt: BTreeSet::new(),
             tabellen: Vec::new(),
             belegt: Vec::new(),
@@ -227,6 +224,17 @@ impl<'a> Blatt<'a> {
     }
     pub fn at(&self, p: Pt) -> Pos2 {
         pos2(self.stil.mm(p.x - self.null.x), self.stil.mm(p.y - self.null.y))
+    }
+    fn modell(&self, p: Pos2) -> Pt {
+        let m = f64::from(self.stil.mm(1.));
+        Pt::new(f64::from(p.x) / m, f64::from(p.y) / m) + self.null
+    }
+    /// Meldet das Geschoss. Damit setzt der Blattaufbau Nordpfeil und
+    /// Übersicht. Wände und Öffnungen bemaßt der Ausführungsgrundriss, hier
+    /// gilt für die Prüfung allein `zu_messen`.
+    pub fn grundriss(&mut self, ebene: usize) {
+        let abbildung = Abbildung { null: self.at(Pt::default()), je_m: Vec2::splat(self.stil.mm(1.)) };
+        self.angaben.grundriss = Some(Grundriss { ebene, abbildung, raeume: false });
     }
     pub fn breite(&self, s: Stift) -> f32 {
         s.mm(self.stil.massstab)
@@ -238,16 +246,16 @@ impl<'a> Blatt<'a> {
         }
     }
     /// Eintrag der Legende. Gleiche Schlüssel stehen einmal auf dem Blatt.
-    pub fn erklaeren(&mut self, schluessel: &str, text: impl Into<String>, muster: impl FnOnce(&mut Drawing, &Stil)) {
-        if self.legende.iter().all(|l| l.schluessel != schluessel) {
+    pub fn erklaeren(&mut self, gruppe: Gruppe, schluessel: &str, text: impl Into<String>, muster: impl FnOnce(&mut Drawing, &Stil)) {
+        if self.angaben.legende.iter().all(|l| l.schluessel != schluessel) {
             let mut d = Drawing::default();
             muster(&mut d, &self.stil);
-            self.legende.push(Legende { schluessel: schluessel.into(), text: text.into(), muster: Some(d) });
+            self.angaben.legende.push(Legende::muster(gruppe, schluessel, text, d));
         }
     }
     pub fn kuerzel(&mut self, k: &str, text: impl Into<String>) {
-        if self.legende.iter().all(|l| l.schluessel != k) {
-            self.legende.push(Legende { schluessel: k.into(), text: text.into(), muster: None });
+        if self.angaben.legende.iter().all(|l| l.schluessel != k) {
+            self.angaben.legende.push(Legende::kuerzel(k, text));
         }
     }
     pub fn fuellen(&mut self, f: &Flaeche, farbe: u32) {
@@ -326,16 +334,56 @@ impl<'a> Blatt<'a> {
             .or_else(|| gross.first().map(|r| schwerpunkt(r)))
             .unwrap_or(mitte)
     }
+    fn geschrieben(&self, k: &Kette, z: &Zahl, i: usize) -> Option<Mass> {
+        let s = k.stationen();
+        let wert = lesen(z, self.stil.schreibweise)? as f64 / 1000.;
+        Some(Mass { wert, ort: k.ort(&self.stil, (s[i] + s[i + 1]) * 0.5) })
+    }
+    /// Zeichnet eine Maßkette entlang `r` und meldet sie der Prüfung. `teile`
+    /// nennt Kanten mit ihrer Lage `p.x * r.x + p.y * r.y` in Metern.
+    pub fn kette(&mut self, k: &Kette, r: Pt, name: impl Into<String>, teile: &[(f64, u32)]) {
+        let Some(g) = k.zeichnen(&mut self.bild, &self.stil) else { return };
+        let null = dot(self.modell(k.ort(&self.stil, 0.)), r);
+        let station = |s: &f64| {
+            let bei = null + s;
+            Station { bei, teile: teile.iter().filter(|t| (t.0 - bei).abs() < 0.001).map(|t| t.1).collect() }
+        };
+        let stationen = k.stationen().iter().map(station).collect();
+        let masse = g.zahlen.iter().enumerate().map(|(i, z)| self.geschrieben(k, z, i)).collect();
+        self.angaben.ketten.push(blattangaben::Kette { name: name.into(), richtung: r, stationen, masse, gesamt: None });
+    }
+    /// Gesamtmaß zur zuletzt gezeichneten Kette.
+    pub fn gesamt(&mut self, k: &Kette) {
+        let Some(g) = k.zeichnen(&mut self.bild, &self.stil) else { return };
+        let mass = g.zahlen.first().and_then(|z| self.geschrieben(k, z, 0));
+        if let Some(letzte) = self.angaben.ketten.last_mut() {
+            letzte.gesamt = mass;
+        }
+    }
+    /// Meldet `p` als Stelle, die in Richtung `u` ein Maß braucht. Ohne Bauteil
+    /// aus dem Grundriss bekommt sie eine eigene Nummer.
+    pub fn messen(&mut self, p: Pt, u: Pt, was: &str, bauteil: Option<u32>) -> u32 {
+        let teil = bauteil.unwrap_or(OHNE_BAUTEIL + self.angaben.zu_messen.len() as u32);
+        let ziel = bauteil.zip(self.angaben.grundriss).map(|(id, g)| Ziel::Bauteil { ebene: g.ebene, id });
+        let ort = self.at(p);
+        self.angaben.zu_messen.push(Messstelle { was: was.into(), richtung: u, bei: dot(p, u), teil, ort, ziel });
+        teil
+    }
     /// Lichtes Maß von `p` bis zur nächsten Kante in Richtung `u` oder zurück.
-    /// Die kürzere Seite gewinnt. `false` ohne Kante auf beiden Seiten.
-    pub fn abstand(&mut self, kanten: &[(Pt, Pt)], p: Pt, u: Pt, schluessel: &str) -> bool {
+    /// Die kürzere Seite gewinnt. `false` ohne Kante auf beiden Seiten. `was`
+    /// benennt die Stelle in der Prüfung, etwa `Ablauf 1`.
+    pub fn abstand(&mut self, kanten: &[(Pt, Pt)], p: Pt, u: Pt, schluessel: &str, was: &str, bauteil: Option<u32>) -> bool {
         let seiten = [u, u * -1.].map(|r| strahl(kanten, p, r).map(|t| (t, r)));
-        let Some((t, r)) = seiten.into_iter().flatten().min_by(|a, b| a.0.total_cmp(&b.0)) else { return false };
-        if mm(t) == 0 {
+        let fund = seiten.into_iter().flatten().min_by(|a, b| a.0.total_cmp(&b.0));
+        if fund.is_some_and(|f| mm(f.0) == 0) {
             return true;
         }
+        let teil = self.messen(p, u, was, bauteil);
+        let Some((t, r)) = fund else { return false };
         let von = self.at(p + r * t);
-        Kette::neu(von, -vek(r), &[0., t], schluessel).zeichnen(&mut self.bild, &self.stil);
+        let zurueck = r * -1.;
+        let k = Kette::neu(von, vek(zurueck), &[0., t], schluessel);
+        self.kette(&k, zurueck, format!("{was}, Abstand"), &[(dot(p, zurueck), teil)]);
         let feld = Rect::from_two_pos(von, self.at(p)).expand(1.);
         self.belegt.push(feld);
         true
@@ -352,27 +400,15 @@ impl<'a> Blatt<'a> {
         self.genannt.insert(a.kuerzel.clone());
         a.kuerzel
     }
-    /// Höhe von ±0,00 über dem amtlichen Bezug, einmal je Blatt.
-    pub fn hoehenbezug(&mut self) -> String {
-        let null = self.v.book.site.projektnull();
-        if null.abs() > 1e-9 {
-            format!("{} = {} m", self.v.kote(0.), self.v.zahl(null, 2))
-        } else {
-            self.offen(format!("Die absolute Höhe von {} ist nicht festgelegt.", self.v.kote(0.)));
-            format!("Höhen ab {}", self.v.kote(0.))
-        }
-    }
-    /// Setzt Tabellen, Aufbauten und Legende rechts neben die Zeichnung.
+    /// Setzt Tabellen und Hinweise rechts neben die Zeichnung und gibt die
+    /// genannten Aufbauten an den Blattaufbau weiter.
     pub fn fertig(mut self, hinweise: &[&str]) -> Zeichnung {
-        let mut bloecke = Vec::new();
-        for k in &self.genannt {
-            if let Some(a) = self.kennung.finden(k) {
-                bloecke.push(schichtliste(a, &self.stil));
-            }
+        for a in self.genannt.iter().filter_map(|k| self.kennung.finden(k)) {
+            self.angaben.aufbauten.push(aufbauliste(a));
         }
-        bloecke.append(&mut self.tabellen);
-        if !self.legende.is_empty() || !hinweise.is_empty() {
-            bloecke.push(legende(&self.legende, hinweise));
+        let mut bloecke = std::mem::take(&mut self.tabellen);
+        if !hinweise.is_empty() {
+            bloecke.push(hinweisblock(hinweise));
         }
         let bild = self.bild.bounds();
         let (oben, hoch) = (bild.top(), bild.height().max(190.));
@@ -389,7 +425,7 @@ impl<'a> Blatt<'a> {
             breit = breit.max(r.width());
         }
         self.bild.feststellen(von);
-        Zeichnung { bild: self.bild, verweise: Vec::new(), offen: self.offen }
+        Zeichnung { bild: self.bild, verweise: Vec::new(), offen: self.offen, angaben: self.angaben }
     }
 }
 
@@ -402,27 +438,12 @@ fn schwerpunkt(r: &[Pos2]) -> Pos2 {
     (s / r.len().max(1) as f32).to_pos2()
 }
 
-fn legende(eintraege: &[Legende], hinweise: &[&str]) -> Drawing {
-    const TEXT: f32 = 68.;
+fn hinweisblock(hinweise: &[&str]) -> Drawing {
     let mut d = Drawing::default();
-    d.text(0., RAUMNAME * 0.6, "Legende", RAUMNAME, TINTE, true, -1);
+    d.text(0., RAUMNAME * 0.6, "Zu dieser Zeichnung", RAUMNAME, TINTE, true, -1);
     let mut y = RAUMNAME * 1.5;
-    for l in eintraege {
-        if let Some(m) = &l.muster {
-            let mut m = m.clone();
-            m.translate(vec2(0., y));
-            d.marks.append(&mut m.marks);
-        } else {
-            d.text(0., y + 2.5, l.schluessel.as_str(), ANGABE, TINTE, true, -1);
-        }
-        let zeilen = umbrechen(&l.text, ANGABE, false, TEXT);
-        for (i, t) in zeilen.iter().enumerate() {
-            d.text(14., y + 2.5 + ZEILE * i as f32, t.as_str(), ANGABE, TINTE, false, -1);
-        }
-        y += (ZEILE * zeilen.len() as f32 + 2.4).max(6.);
-    }
     for h in hinweise {
-        for t in umbrechen(h, ANGABE, false, TEXT + 14.) {
+        for t in umbrechen(h, ANGABE, false, 82.) {
             d.text(0., y + 2., t, ANGABE, TINTE, false, -1);
             y += ZEILE;
         }
