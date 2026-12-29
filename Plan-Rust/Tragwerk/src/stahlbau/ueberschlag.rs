@@ -130,3 +130,18 @@ pub(crate) fn traeger(p: &Profil, masse: [f64; 2], feld: &Stab) -> R<Werte> {
     }
     Ok(w)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sollwert: Plan-Rust/Test/LIVE-05/Handrechnung.md, Abschnitt 6.
+    #[test]
+    fn stuetze_heb_200() {
+        let p = Profil::heb200();
+        // 1,35 · 400 + 1,5 · 306,667 = 1000 kN.
+        let eta = druckstab(&p, [0.2, 0.2], 3., [400., 306.667]).unwrap();
+        assert!((eta - 0.78).abs() <= 0.01, "{eta}");
+        assert!((gewicht(&p, [0.2, 0.2]).unwrap() - 0.613).abs() < 0.005);
+    }
+}

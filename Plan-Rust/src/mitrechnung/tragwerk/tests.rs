@@ -219,6 +219,67 @@ fn alle_referenzgebaeude_lassen_sich_mit_jeder_treppe_lesen() {
     }
 }
 
+/// LIVE-05 · Sollwerte: Plan-Rust/Test/LIVE-05/Handrechnung.md
+#[test]
+fn referenzumbau_zeigt_balken_und_sparren() {
+    let p = crate::referenzgebaeude::bauen(&crate::referenzumbau::GEBAEUDE).unwrap();
+    let r = ergebnis(&modell(&p), &Speicher::default());
+    let balken = r.decken.iter().filter_map(|d| d.holzlage.as_ref()?.regel.as_ref());
+    let w = balken.max_by(|a, b| a.auslastung.total_cmp(&b.auslastung)).unwrap();
+    assert_eq!(w.grund, ueberschlag::Grund::Durchbiegung);
+    nah(w.spannweite, 5., 0.05);
+    // 1,79 ohne Trennwände auf den Balken. Mit ihnen wird es nur mehr.
+    assert!(w.auslastung > 1.75, "{w:?}");
+
+    let dach = r.daecher.iter().find(|d| d.regel.is_some()).unwrap();
+    assert!(dach.angenommen);
+    let w = dach.regel.as_ref().unwrap();
+    nah(w.spannweite, 7.07, 0.05);
+    nah(w.durchbiegung, 2.56, 0.08);
+
+    let s = rechnen(&p);
+    assert_eq!(s.guete, Guete::Ueberschlag);
+    assert_eq!(s.werte[0].name, "Auslastung");
+    let hinweis = |t: &str| s.meldungen.iter().any(|m| m.text.contains(t) && m.rat.is_some());
+    assert!(hinweis("Die Balken der") && hinweis("Die Sparren von"), "{:?}", s.meldungen);
+    let angenommen = |t: &str| s.annahmen.iter().any(|a| a.contains(t));
+    assert!(angenommen("C24") && angenommen("First"), "{:?}", s.annahmen);
+    assert!(s.offen.iter().any(|o| o.contains("Schwingungen")));
+}
+
+/// LIVE-05 · Stützen und ein ergänzter Unterzug im Referenzbüro.
+#[test]
+fn referenzbuero_zeigt_stuetzen_unterzug_und_durchstanzen() {
+    let mut p = crate::referenzgebaeude::bauen(&crate::referenzbuero::GEBAEUDE).unwrap();
+    let ohne = ergebnis(&modell(&p), &Speicher::default());
+    let stuetzen = |g: usize| ohne.staebe.iter().filter(move |s| s.stuetze && s.geschoss == g);
+    assert_eq!(stuetzen(0).count(), 4);
+    // Jede Decke gibt nach unten Last dazu.
+    let last = |g: usize| stuetzen(g).map(|s| s.last).sum::<f64>();
+    assert!((1..4).all(|g| last(g - 1) > last(g)));
+    for s in stuetzen(0) {
+        nah(s.laenge, 3.09, 0.02);
+        nah(s.last / s.auslastung.unwrap(), 1402., 14.);
+    }
+    let d = ohne.decken[0].durchstanzen.groesste.as_ref().unwrap();
+    assert!(d.last > 0.);
+    nah(d.mit.unwrap(), d.ohne / 1.4, 1e-9);
+
+    let traeger = crate::stuetze::Auftrag::Traeger {
+        ebene: 0,
+        typ: "T-STB30-50".into(),
+        a: Pt::new(24., 7.5),
+        b: Pt::new(30., 7.5),
+        unter_decke: 0.,
+    };
+    traeger.ausfuehren(&mut p).unwrap();
+    let mit = ergebnis(&modell(&p), &Speicher::default());
+    let t = mit.staebe.iter().find(|s| !s.stuetze).unwrap();
+    assert!(!t.lose && t.stoff == Some(ueberschlag::Stoff::Beton));
+    nah(t.laenge, 6., 1e-6);
+    assert!(t.last > 0. && t.auslastung.is_some_and(|a| a > 0.), "{t:?}");
+}
+
 /// Zeitmessung an den Referenzgebäuden, Ziel unter 2 s. Nur mit Optimierung
 /// aussagekräftig: `cargo test --release zeiten_referenzgebaeude -- --ignored --nocapture`
 #[test]
