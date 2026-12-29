@@ -1,6 +1,6 @@
 # PLN-15 · Rohbaupläne mit Fundament, Schalung und Durchbrüchen
 
-**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind geschrieben, aber noch nicht gelaufen. Die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne.
+**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen. Die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem ersten Programmlauf fest.
 
