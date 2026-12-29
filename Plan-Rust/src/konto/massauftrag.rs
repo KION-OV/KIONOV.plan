@@ -232,9 +232,136 @@ impl Review {
         }))
     }
 }
+
+/// KOS-05 · Eine Freigabe für mehrere Anfragen, die alle schon feststehen. Der
+/// vollständige Inhalt liegt vor dem Senden offen. Jede Anfrage läuft einzeln
+/// durch [`Review`], ein Wechsel von Konto oder Modell beendet die Reihe.
+#[derive(Default)]
+pub(crate) struct Reihenfreigabe {
+    ziel: Option<(Key, netz::Model, String)>,
+    daten: Vec<Packet>,
+    naechste: usize,
+    freigegeben: bool,
+    lauf: Review,
+}
+impl Reihenfreigabe {
+    fn aktuell(k: &Konto) -> Resultat<(Key, netz::Model, String)> {
+        let (key, model) = k.external_target()?;
+        let konto = k.profile().ok_or("Das Konto ist nicht mehr verbunden.")?.name.clone();
+        Ok((key, model, konto))
+    }
+    fn pruefen(&self, k: &Konto) -> Resultat<&(Key, netz::Model, String)> {
+        let ziel = self.ziel.as_ref().ok_or("Keine Freigabe vorhanden.")?;
+        if Self::aktuell(k)? != *ziel {
+            return Err("Konto oder Modell geändert. Freigabe erneut prüfen.".into());
+        }
+        Ok(ziel)
+    }
+    /// Legt die Anfragen zur Prüfung vor. Gesendet wird noch nichts.
+    pub(crate) fn vorlegen(&mut self, k: &Konto, daten: Vec<Packet>) -> Resultat<()> {
+        if daten.is_empty() {
+            return Err("Es gibt nichts zu senden.".into());
+        }
+        *self = Self { ziel: Some(Self::aktuell(k)?), daten, ..Self::default() };
+        Ok(())
+    }
+    pub(crate) fn laeuft(&self) -> bool {
+        self.freigegeben
+    }
+    pub(crate) fn fertig(&self) -> bool {
+        self.freigegeben && self.naechste >= self.daten.len()
+    }
+    /// Zeigt Empfänger und Inhalt. Erst der Klick gibt die Reihe frei.
+    pub(crate) fn zeigen(&mut self, ui: &mut Ui, k: &Konto) -> Resultat<()> {
+        let (_, model, konto) = self.pruefen(k)?;
+        ui.label(txt(format!("ChatGPT · {konto} · {}", model.name)).size(13.5).color(TEAL));
+        if self.freigegeben {
+            ui.label(
+                txt("Abbrechen verwirft offene Antworten. Bereits übertragene Daten können nicht zurückgeholt werden.")
+                    .size(13.)
+                    .color(SUB),
+            );
+            return Ok(());
+        }
+        ui.label(
+            txt("Gesendet werden nur die unten gezeigten Texte. Die Übermittlung verwendet dein ChatGPT-Kontingent.")
+                .size(13.5)
+                .color(SUB),
+        );
+        egui::ScrollArea::vertical().id_salt("reihenfreigabe").max_height(150.).show(ui, |ui| {
+            for (i, d) in self.daten.iter().enumerate() {
+                ui.label(bold(format!("Anfrage {} von {}", i + 1, self.daten.len()), 13.5));
+                ui.add(egui::Label::new(txt(&d.payload).size(13.)).wrap());
+            }
+            ui.collapsing("Anweisung und Antwortformat", |ui| {
+                ui.add(egui::Label::new(txt(&self.daten[0].rules).size(12.5)).wrap());
+            });
+        });
+        let text = match self.daten.len() {
+            1 => "Anfrage senden".to_owned(),
+            n => format!("Alle {n} Anfragen senden"),
+        };
+        if crate::detail_ui::button(ui, 230., &text, true).clicked() {
+            self.freigegeben = true;
+        }
+        Ok(())
+    }
+    /// Sendet nach der Freigabe eine Anfrage nach der anderen und liefert neue
+    /// Antworten. Nach einem Fehler geht nichts mehr hinaus.
+    pub(crate) fn holen(&mut self, k: &Konto, ctx: &Context) -> Resultat<Vec<(usize, Resultat<String>)>> {
+        let mut aus = Vec::new();
+        if !self.freigegeben {
+            return Ok(aus);
+        }
+        self.pruefen(k)?;
+        while let Some(daten) = self.daten.get(self.naechste).cloned() {
+            if !self.lauf.running() {
+                self.lauf.stage(k, daten.clone())?;
+                self.lauf.send(k, &daten, ctx)?;
+            }
+            let Some(r) = self.lauf.poll(k, Ok(daten), ctx) else { break };
+            let r = r.map(|(_, v)| v["choices"][0]["message"]["content"].as_str().unwrap_or_default().to_owned());
+            let nummer = self.naechste;
+            self.naechste = if r.is_ok() { nummer + 1 } else { self.daten.len() };
+            aus.push((nummer, r));
+        }
+        Ok(aus)
+    }
+    pub(crate) fn beenden(&mut self) {
+        *self = Self::default();
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reihe_sendet_erst_nach_freigabe_und_nur_an_dasselbe_ziel() {
+        let (mut p, c) = super::super::tests::plan();
+        let mut r = Reihenfreigabe::default();
+        p.konto.remote = false;
+        assert!(r.vorlegen(&p.konto, vec![packet("luecken", 1)]).is_err());
+        p.konto.remote = true;
+        assert!(r.vorlegen(&p.konto, Vec::new()).is_err());
+        r.vorlegen(&p.konto, vec![packet("luecken", 1)]).unwrap();
+        // Ohne Klick geht nichts hinaus.
+        assert!(r.holen(&p.konto, &c).unwrap().is_empty());
+        assert!(!r.lauf.running() && !r.laeuft() && !r.fertig());
+        // Freigegeben, die Antwort liefert der Test.
+        r.freigegeben = true;
+        let daten = r.daten[0].clone();
+        r.lauf.stage(&p.konto, daten).unwrap();
+        fake(&mut r.lauf);
+        assert_eq!(r.holen(&p.konto, &c).unwrap(), [(0, Ok(r#"{"x":1}"#.to_owned()))]);
+        assert!(r.fertig());
+        // Ein anderes Konto beendet die Reihe.
+        r.vorlegen(&p.konto, vec![packet("luecken", 1)]).unwrap();
+        r.freigegeben = true;
+        p.konto.selected = 0;
+        assert!(r.holen(&p.konto, &c).is_err());
+        assert!(!r.lauf.running());
+        r.beenden();
+        assert!(!r.laeuft());
+    }
     fn packet(id: &str, x: i32) -> Packet {
         Packet::from_numbers(&json!({
             "messages":[{"role":"system","content":"Weise X zu."},{"role":"user","content":format!("X {x} mm")}],

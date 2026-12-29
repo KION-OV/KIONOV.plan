@@ -1,8 +1,10 @@
 //! KOS-02 · Prüfungen gegen die Handrechnung im Prüfblatt unter
 //! `Plan-Rust/Test/KOS-02/Pruefblatt.md`. Alle Preise sind erfunden.
+mod abdeckung;
 mod kos03;
+mod luecken;
 
-use super::{auftrag::Auftrag, *};
+use super::{auftrag::Auftrag, zuordnung::annahme, *};
 use crate::{
     app::Plan,
     baukoerper::{gruendung::Base, Body, Kind as Koerper},
@@ -157,13 +159,14 @@ fn wand(g: &Gebaeudekosten, id: u32) -> i64 {
 fn typ_von(g: &Gebaeudekosten, art: &str) -> String {
     g.bauteile.iter().find(|b| b.posten.art == art).unwrap().typ.clone()
 }
-/// Vorschlag für die Bodenplatte mit 80 kg Stahl je m³ Beton.
-fn mit_stahl(doc: &Doc, book: &mut Book) {
+/// Eigener Stahlgehalt der Bodenplatte in kg je m³ Beton.
+fn mit_stahl(doc: &Doc, book: &mut Book, kg: f64) {
     let g = rechne(doc, book);
     let t = typ_von(&g, "gruendung/bodenplatte");
     let Some(Zuordnung::Positionen { mut liste }) = g.vorschlag(&t) else { panic!("Vorschlag fehlt") };
-    let stahl = liste.iter_mut().find(|a| a.faktor.is_none()).unwrap();
-    stahl.faktor = Some(80.);
+    let stahl = liste.iter_mut().find(|a| annahme(&a.leistung).is_some()).unwrap();
+    stahl.eigener_wert(kg);
+    assert_eq!((stahl.leistung.as_str(), stahl.faktor), ("Betonstahl", Some(kg)));
     let a = Auftrag::Zuordnen { bauteiltyp: t.clone(), positionen: liste };
     a.anwenden(&mut book.costs, &BTreeSet::from([t]), Some(erfunden())).unwrap();
 }
@@ -211,20 +214,16 @@ fn mengen_stimmen_mit_der_handrechnung() {
 fn summe_stimmt_mit_der_handrechnung() {
     let (doc, mut book) = raum(1.2);
     let g = rechne(&doc, &book);
-    // Ohne Stahlgehalt fehlt nur der Betonstahl.
+    // Der Betonstahl steht mit angenommenen 80 kg je m³ in der Summe.
     assert_eq!((wand(&g, 1), wand(&g, 3)), (237_006, 237_006));
     assert_eq!((wand(&g, 2), wand(&g, 4)), (216_273, 216_273));
     assert_eq!((wand(&g, 5), wand(&g, 6)), (84_000, 84_000));
-    assert_eq!(g.netto, 1_170_115);
-    assert_eq!((g.gezaehlt, g.offen), (19, 1));
+    assert_eq!((g.netto, g.nebenkosten, g.mwst), (1_258_526, None, None));
+    assert_eq!((g.gezaehlt, g.offen), (19, 0));
     let s = stand(&g);
     assert_eq!(s.guete, Guete::Ueberschlag);
     assert_eq!((s.werte[0].name.as_str(), s.werte[0].einheit.as_str()), ("Baukosten netto", "EUR"));
-    assert!(s.offen.iter().any(|t| t.contains("Bodenplatte") && t.contains("kg je m³")), "{:?}", s.offen);
-
-    mit_stahl(&doc, &mut book);
-    let g = rechne(&doc, &book);
-    assert_eq!((g.netto, g.offen, g.nebenkosten, g.mwst), (1_258_526, 0, None, None));
+    assert!(s.annahmen.iter().any(|t| t.contains("Betonstahl 80 kg je m³")), "{:?}", s.annahmen);
     nah((g.je_quadratmeter().unwrap() * 100.).round() / 100., 455.52);
     let gruppe = |t: &str| g.gruppen.iter().find(|s| s.titel == t).unwrap().cent;
     assert_eq!((gruppe("Wände"), gruppe("Fenster und Türen"), gruppe("Gründung")), (906_558, 168_000, 183_968));
@@ -235,6 +234,13 @@ fn summe_stimmt_mit_der_handrechnung() {
     // Der Außenputz steckt im Dämmsystem und gilt nicht als offen.
     let putz = g.bauteile.iter().find(|b| b.posten.art == "wand/aussenputz").unwrap();
     assert!(putz.ohne.is_some() && putz.zeilen.is_empty() && putz.vollstaendig());
+
+    // Ein eigener Gehalt ist keine Annahme mehr: 5,52568 m³ × 20 kg × 2 EUR mehr.
+    let mut eigen = book.clone();
+    mit_stahl(&doc, &mut eigen, 100.);
+    let g = rechne(&doc, &eigen);
+    assert_eq!(g.netto, 1_258_526 + 22_103);
+    assert!(!stand(&g).annahmen.iter().any(|t| t.contains("Betonstahl")));
 
     // Aufschläge nur nach ausdrücklicher Wahl.
     let a = Auftrag::Aufschlaege { nebenkosten: Some(10.), mehrwertsteuer: Some(10.) };
@@ -247,8 +253,7 @@ fn summe_stimmt_mit_der_handrechnung() {
 #[test]
 fn breiteres_fenster_teilt_sich_in_fenster_und_wand() {
     let kosten = |breite| {
-        let (doc, mut book) = raum(breite);
-        mit_stahl(&doc, &mut book);
+        let (doc, book) = raum(breite);
         rechne(&doc, &book)
     };
     let (alt, neu) = (kosten(1.2), kosten(1.8));
@@ -291,7 +296,7 @@ fn bestand_rueckbau_und_neubau_bleiben_getrennt() {
     let g = waehlen(OhneStufe::Bestand);
     assert_eq!((g.ungeklaert, g.netto), (0, 126_000));
     let g = waehlen(OhneStufe::Neubau);
-    assert_eq!((g.ungeklaert, g.netto), (0, 126_000 + 95_557));
+    assert_eq!((g.ungeklaert, g.netto), (0, 126_000 + 183_968));
 }
 
 #[test]
@@ -410,7 +415,7 @@ fn vorschlag_nur_bei_passender_position() {
     }
     // Eine Wand aus Beton wird auf zwei Seiten geschalt.
     let beton = liste(p("wand/kern", "Stahlbeton", 200.));
-    assert_eq!(beton.iter().map(|a| a.faktor).collect::<Vec<_>>(), [Some(1.), Some(2.), None]);
+    assert_eq!(beton.iter().map(|a| a.faktor).collect::<Vec<_>>(), [Some(1.), Some(2.), Some(70.)]);
 }
 
 /// BIM-41 · Raum 6,00 × 5,00 m. Was über einem Hohlraum liegt, bekommt nicht
@@ -439,13 +444,20 @@ fn doppelboden_und_abgehaengte_decken_nach_ihrer_bauart() {
     for (typ, soll) in [
         ("DB-02", vec![("ausbau/unterdecke", 30., Quadratmeter, Some("04.05.01.02.A"))]),
         ("DB-04", vec![("ausbau/rasterdecke", 30., Quadratmeter, None)]),
-        ("FB-05", vec![("boden/hohlboden", 30., Quadratmeter, None), ("boden/belag", 30., Quadratmeter, None)]),
+        // Teppich bekommt einen angenommenen Preis, der Hohlboden keinen.
+        (
+            "FB-05",
+            vec![
+                ("boden/hohlboden", 30., Quadratmeter, None),
+                ("boden/belag", 30., Quadratmeter, Some("06.02.05.02.A")),
+            ],
+        ),
         (
             "FB-06",
             vec![
                 ("boden/hohlboden", 30., Quadratmeter, None),
                 ("boden/hohlboden", 30., Quadratmeter, None),
-                ("boden/belag", 30., Quadratmeter, None),
+                ("boden/belag", 30., Quadratmeter, Some("06.02.05.02.A")),
             ],
         ),
         ("SL-01", vec![("ausbau/sockelleiste", 21., Meter, None)]),
