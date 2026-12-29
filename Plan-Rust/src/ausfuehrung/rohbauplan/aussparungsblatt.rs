@@ -42,7 +42,7 @@ fn angebot(doc: &Doc, b: &Book) -> Vec<Angebot> {
     let liste = aussparungen(doc, b);
     (0..b.house.as_ref().map_or(0, |h| h.levels.len()))
         .filter(|ix| liste.im_geschoss(*ix).next().is_some())
-        .map(|ix| Angebot { objekt: schluessel(b, ix), massstab: 50, im_satz: false })
+        .map(|ix| Angebot { objekt: schluessel(b, ix), massstab: 50, im_satz: true })
         .collect()
 }
 

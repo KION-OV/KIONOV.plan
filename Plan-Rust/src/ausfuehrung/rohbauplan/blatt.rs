@@ -349,7 +349,7 @@ impl<'a> Blatt<'a> {
                 masse: masse.collect(),
                 stationen: stationen
                     .iter()
-                    .map(|b| Station { bei: *b, teile: hier(*b).filter_map(|x| x.2).collect() })
+                    .map(|b| Station { bei: *b, teile: hier(*b).filter_map(|x| x.2).filter(|n| *n > 0).collect() })
                     .collect(),
                 gesamt: None,
             });

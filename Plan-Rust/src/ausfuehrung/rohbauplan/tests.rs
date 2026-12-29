@@ -251,7 +251,7 @@ fn alle_angebotenen_blaetter_entstehen() {
     let anzahl = arten.map(|a| {
         let angebot = (a.angebot)(&p.doc, &p.book);
         for x in &angebot {
-            assert!(!x.im_satz && a.massstaebe.contains(&x.massstab));
+            assert!(x.im_satz && a.massstaebe.contains(&x.massstab));
             assert!(!(a.titel)(&p.book.meta, &p.book, &x.objekt).is_empty());
             let z = zeichnen(&p, a, &x.objekt);
             assert!(z.bild.bounds().is_finite() && !z.angaben.legende.is_empty(), "{}", a.name);

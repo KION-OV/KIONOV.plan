@@ -35,7 +35,7 @@ fn titel(m: &Meta, _: &Book, _: &str) -> String {
 }
 fn angebot(_: &Doc, b: &Book) -> Vec<Angebot> {
     if vorhanden(b) {
-        vec![Angebot { objekt: String::new(), massstab: 50, im_satz: false }]
+        vec![Angebot { objekt: String::new(), massstab: 50, im_satz: true }]
     } else {
         Vec::new()
     }

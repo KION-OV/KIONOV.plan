@@ -35,7 +35,7 @@ fn titel(m: &Meta, b: &Book, objekt: &str) -> String {
     format!("{art}  ·  {}", name(b, objekt).unwrap_or_else(|| "Decke".into()))
 }
 fn angebot(_: &Doc, b: &Book) -> Vec<Angebot> {
-    decken(b).into_iter().map(|(objekt, _)| Angebot { objekt, massstab: 50, im_satz: false }).collect()
+    decken(b).into_iter().map(|(objekt, _)| Angebot { objekt, massstab: 50, im_satz: true }).collect()
 }
 pub(super) fn baustoff(s: Option<&Stoff>) -> Option<Baustoff> {
     s.and_then(|s| match s.schraffur {
