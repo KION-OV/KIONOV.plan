@@ -156,7 +156,7 @@ fn tabelle(d: &mut Drawing, x0: f32, zeilen: &[Zeile], m: &Meta, datum: usize) {
             Freigabestand::Offen => m.t("nicht freigegeben", "non approvato", "not approved", "non approuvé"),
             Freigabestand::Von(p) => p,
         };
-        let texte = [&z.nr, &z.name, if z.massstab.is_empty() { "–" } else { &z.massstab }, &z.format, &z.index, &tag, freigabe];
+        let texte = [z.nr.as_str(), z.name.as_str(), if z.massstab.is_empty() { "–" } else { z.massstab.as_str() }, z.format.as_str(), z.index.as_str(), tag.as_str(), freigabe];
         for (i, t) in texte.into_iter().enumerate() {
             let farbe = if i == 6 && !matches!(z.freigabe, Freigabestand::Von(_)) { GRAU } else { TINTE };
             schreiben(i, y, t, farbe, i == 0 || i == 4);
