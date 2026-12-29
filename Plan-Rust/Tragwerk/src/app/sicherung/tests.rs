@@ -7,16 +7,16 @@ use serde_json::{json, Value};
 
 const PROJEKT: &str = include_str!("../../../tests/referenzhaus/Projekt.json");
 /// Wände ohne Öffnungen im mittleren Geschoss.
-const WAND: &str = "k18f178d876116f440000278c0000000000008eb9";
+pub(super) const WAND: &str = "k18f178d876116f440000278c0000000000008eb9";
 const ANDERE: &str = "k18f178d87611b0800000278c0000000000008ec3";
 
 /// Das Referenzhaus als bearbeitbares JSON.
-struct Haus(Value);
+pub(super) struct Haus(Value);
 impl Haus {
-    fn neu() -> Self {
+    pub(super) fn neu() -> Self {
         Self(serde_json::from_str(PROJEKT).unwrap())
     }
-    fn dicke(mut self, id: &str, m: f64) -> Self {
+    pub(super) fn dicke(mut self, id: &str, m: f64) -> Self {
         self.0["rows"][id]["payload"]["item"]["thick"] = json!(m);
         self
     }
@@ -31,7 +31,7 @@ impl Haus {
         self
     }
     /// Eine zusätzliche Maßkette in PLAN.
-    fn mass(mut self) -> Self {
+    pub(super) fn mass(mut self) -> Self {
         self.0["project"]["levels"][0]
             .as_array_mut()
             .unwrap()
@@ -41,7 +41,7 @@ impl Haus {
             "thick":0.0,"height":0.0,"sill":0.0,"host":0}}});
         self
     }
-    fn bild(&self) -> Abbild {
+    pub(super) fn bild(&self) -> Abbild {
         let bytes = |v: &Value| serde_json::to_vec(v).unwrap();
         let rows: BTreeMap<_, _> = self.0["rows"]
             .as_object()
@@ -68,7 +68,7 @@ impl Haus {
         }
     }
 }
-fn lauf() -> AtomicBool {
+pub(super) fn lauf() -> AtomicBool {
     AtomicBool::new(false)
 }
 fn platz(h: &Haus) -> Arbeitsplatz {
@@ -440,7 +440,7 @@ fn entwuerfe_aus_rebar_und_timber_gehen_nicht_verloren() {
 }
 
 /// Bewehrung und Holzwerk am Referenzhaus, gebunden an den offenen Stand.
-fn mit_fachakten(h: &Haus) -> Arbeitsplatz {
+pub(super) fn mit_fachakten(h: &Haus) -> Arbeitsplatz {
     use crate::module::{Eisen, Holz};
     let mut a = entworfen(h);
     let app = &mut a.app;

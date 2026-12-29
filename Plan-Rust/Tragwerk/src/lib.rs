@@ -107,6 +107,7 @@ pub use app::einbau::{Arbeitsplatz, Gelesen}; // STR-12
 pub use app::sicherung; // STR-13
 pub use bemessung::modellauftrag::{Modellauftrag, Modellfundament, Modellmass, Modellwert}; // STR-18
 pub use bewehrung; // STR-15: Stäbe und Stahlliste für PLAN
+pub use holzwerk; // PLN-06: Werkbild und Holzliste für PLAN
 pub use kplan::Row as Zeile;
 /// STR-17: Anschluss des KI-Agenten von PLAN. Mehr gibt die Bibliothek davon
 /// nicht heraus, insbesondere keine eigene Anmeldung.

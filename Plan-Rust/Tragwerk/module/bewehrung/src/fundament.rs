@@ -543,3 +543,42 @@ impl Eingabe {
         }
     }
 }
+
+impl Eingabe {
+    /// PLN-06 · Betonkörper, Deckung und verlegte Abstände für den Plan.
+    pub(crate) fn angaben(&self) -> Vec<crate::Angaben> {
+        use crate::{angaben::*, bild::Lage, Bereich};
+        let teil = |f: &Fundament| {
+            let mut a = Angaben::neu(&f.id, &f.id, Bereich::Fundamente);
+            let (s, c) = f.winkel.to_radians().sin_cos();
+            let [x, y] = f.b.map(|b| b / 2.);
+            a.koerper = Some(Koerper {
+                ursprung_m: f.ort,
+                achsen: [[c, s, 0.], [-s, c, 0.], [0., 0., 1.]],
+                umriss_mm: vec![vec![[-x, -y], [x, -y], [x, y], [-x, y]]],
+                von_mm: 0.,
+                bis_mm: f.h,
+            });
+            let seiten = ["unten", "oben", "−x", "+x", "−y", "+y"];
+            a.deckung_mm = seiten
+                .iter()
+                .zip(f.deck)
+                .map(|(s, c)| ((*s).into(), c))
+                .collect();
+            a.beton = festigkeit(f.fck);
+            match f.verlegen() {
+                Ok(p) => {
+                    let lagen = [Lage::MinusX, Lage::MinusY, Lage::PlusX, Lage::PlusY];
+                    a.abstand_mm = lagen
+                        .into_iter()
+                        .zip(p.lagen.iter().map(|l| l.teilung))
+                        .collect();
+                    a.offen = p.offen;
+                }
+                Err(e) => a.offen.push(e),
+            }
+            a
+        };
+        self.fundamente.iter().map(teil).collect()
+    }
+}

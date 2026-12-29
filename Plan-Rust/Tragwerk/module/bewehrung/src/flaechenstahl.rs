@@ -111,6 +111,13 @@ pub struct Eingabe {
 }
 
 impl Eingabe {
+    /// PLN-06 · Betonfestigkeit in N/mm² und Expositionsklasse nach Eingabe.
+    pub(crate) fn festigkeit(&self) -> f64 {
+        self.fck
+    }
+    pub(crate) fn expositionsklasse(&self) -> &str {
+        &self.exposition
+    }
     pub(crate) fn vorlage(&self) -> Self {
         let mut v = self.clone();
         v.stand.clear();
