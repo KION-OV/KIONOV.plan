@@ -97,6 +97,17 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         b.ketten(seite, hauptrichtung(unten), &aussen, &reihen);
     }
     wandketten(&mut b, &hier, &waende, mitte(unten));
+    let u = hauptrichtung(unten);
+    for a in &hier {
+        // In Wand und Unterzug zählt die Lage längs des Bauteils.
+        let richtungen = match a.bauteil {
+            Traeger::Platte(_) => vec![u, quer(u)],
+            _ => a.bezuege.iter().map(|x| x.richtung).collect(),
+        };
+        for r in richtungen {
+            b.messen(&a.nr, &a.umriss, a.nummer(), r);
+        }
+    }
 
     let anker = b.p(mitte(unten));
     let roh = b.hoehe(Angabe::Rohdecke, h.z(ix) - h.levels[ix].plate.finish);
@@ -138,19 +149,19 @@ fn wandketten(b: &mut Blatt<'_>, hier: &[&Aussparung], waende: &[Rohwand], innen
     struct Gemeinsam<'a> {
         traeger: Traeger,
         bezug: &'a Bezug,
-        stationen: Vec<f64>,
-        nummer: u32,
+        stationen: Vec<(f64, u32)>,
     }
     let mut ketten: Vec<Gemeinsam<'_>> = Vec::new();
     for a in hier.iter().filter(|a| !matches!(a.bauteil, Traeger::Platte(_))) {
         for x in &a.bezuege {
+            let [von, links, rechts, bis] = x.stationen();
+            let stationen = [(von, 0), (links, a.nummer()), (rechts, a.nummer()), (bis, 0)];
             match ketten.iter_mut().find(|k| k.traeger == a.bauteil && k.bezug.null.dist(x.null) < 1e-6) {
-                Some(k) => k.stationen.extend(x.stationen()),
+                Some(k) => k.stationen.extend(stationen),
                 None => ketten.push(Gemeinsam {
                     traeger: a.bauteil,
                     bezug: x,
-                    stationen: x.stationen().to_vec(),
-                    nummer: a.nummer(),
+                    stationen: stationen.to_vec(),
                 }),
             }
         }
@@ -166,7 +177,7 @@ fn wandketten(b: &mut Blatt<'_>, hier: &[&Aussparung], waende: &[Rohwand], innen
             Traeger::Wand(id) => format!("W-{id:02} zwischen {} und {}", k.bezug.von, k.bezug.bis),
             _ => format!("{} bis {}", k.bezug.von, k.bezug.bis),
         };
-        b.wandkette(&name, k.bezug.null, k.bezug.richtung, seite, b.v.mm(halb) + 9., &k.stationen, k.nummer);
+        b.wandkette(&name, k.bezug.null, k.bezug.richtung, seite, b.v.mm(halb) + 9., &k.stationen);
     }
 }
 

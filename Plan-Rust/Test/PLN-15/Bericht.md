@@ -26,6 +26,8 @@ Die Liste nennt je Aussparung Nummer, Bauteil, Lage ab Rohbaukante, Breite, Höh
 
 Die Blätter entstehen mit dem Ausführungssatz aus PLN-18 oder einzeln über die Auswahl im Planbuch. Oberfläche und KI-Agent verwenden denselben Auftrag. Er ist ein Schritt im Verlauf.
 
+Vor der Ausgabe meldet die Prüfung aus PLN-18 jede Kante von Fundamenten, tragenden Wänden, Unterzügen, Stützen, Öffnungen und Durchbrüchen, die in keiner Maßkette steht. Fenster, Türen und Wandaufbauten verlangt sie auf einem Rohbauplan nicht.
+
 ## Rechenregeln
 
 - **Beton, Nettofläche und Deckenrand** folgen der Mengenliste. Weicht die gezeichnete Fläche davon ab, nennt das Blatt beide Werte.
@@ -43,6 +45,7 @@ Die Blätter entstehen mit dem Ausführungssatz aus PLN-18 oder einzeln über di
 | Schalfläche 43,4936 m² nach Handrechnung | `decke_hat_hoehen_beton_und_schalflaeche_der_handrechnung` | geschrieben, nicht gelaufen |
 | Fundamente mit Stufe, Unterkanten und 11,955 m³ Beton | `fundamente_folgen_der_handrechnung` | geschrieben, nicht gelaufen |
 | Jede Fundamentkante steht in einer Maßkette | `jedes_fundament_ist_in_beiden_richtungen_bemasst` | geschrieben, nicht gelaufen |
+| Auflager, Öffnungen und Durchbrüche stehen in einer Maßkette | `auflager_und_aussparungen_sind_bemasst` | geschrieben, nicht gelaufen |
 | Fehlende Angaben stehen als offen auf dem Blatt | `offene_angaben_werden_genannt`, `angefragter_durchbruch_bleibt_offen` | geschrieben, nicht gelaufen |
 
 Der Vergleich mit dem Ausführungsgrundriss fehlt noch. PLN-13 zeichnet die Durchbrüche dort im zweiten Schritt.

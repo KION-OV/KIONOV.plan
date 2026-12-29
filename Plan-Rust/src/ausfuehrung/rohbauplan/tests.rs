@@ -216,9 +216,29 @@ fn jedes_fundament_ist_in_beiden_richtungen_bemasst() {
     let p = haus(true);
     let z = zeichnen(&p, &fundamentblatt::BLATTART, "");
     assert_eq!(z.angaben.zu_messen.len(), 20);
+    alles_bemasst(&z);
+}
+/// Jede genannte Messstelle steht als Station in einer Kette ihrer Richtung.
+/// Eine Kette darf in Gegenrichtung laufen.
+fn alles_bemasst(z: &Zeichnung) {
     for m in &z.angaben.zu_messen {
-        let da = z.angaben.ketten.iter().filter(|k| k.richtung == m.richtung).flat_map(|k| &k.stationen);
-        assert!(da.into_iter().any(|s| (s.bei - m.bei).abs() < 0.0006 && s.teile.contains(&m.teil)), "{}", m.was);
+        let da = z.angaben.ketten.iter().any(|k| {
+            let cos = k.richtung.x * m.richtung.x + k.richtung.y * m.richtung.y;
+            (cos.abs() - 1.).abs() < 1e-6
+                && k.stationen.iter().any(|s| (s.bei * cos.signum() - m.bei).abs() < 0.0006 && s.teile.contains(&m.teil))
+        });
+        assert!(da, "{}", m.was);
+    }
+}
+/// Auflager, Öffnungen und Durchbrüche lassen sich vom Blatt einmessen.
+#[test]
+fn auflager_und_aussparungen_sind_bemasst() {
+    let p = haus(true);
+    for (z, namen) in [(schalplan(&p), &["DB-01", "W-01"][..]), (aussparungsplan(&p), &["DB-01", "DB-02"][..])] {
+        for name in namen {
+            assert!(z.angaben.zu_messen.iter().any(|m| m.was.starts_with(name)), "{name}");
+        }
+        alles_bemasst(&z);
     }
 }
 

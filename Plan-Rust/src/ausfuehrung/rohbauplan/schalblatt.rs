@@ -4,7 +4,7 @@
 use super::aussparung::{aussparungen, Aussparung, Traeger};
 use super::blatt::{hauptrichtung, mitte, wert, wort, Blatt, Kanten, Reihe, Seite};
 use super::decke::{decke, decken, name, Decke};
-use super::rohwand::{dot, Tragend};
+use super::rohwand::{dot, quer, Tragend};
 use crate::{
     ausbau::geometrie as flaechen,
     ausfuehrung::{
@@ -155,10 +155,11 @@ fn ketten(b: &mut Blatt<'_>, d: &Decke, hier: &[&Aussparung]) {
         .filter(|a| matches!(a.bauteil, Traeger::Platte(_)))
         .map(|a| Kanten { ring: a.umriss.clone(), teil: a.nummer() })
         .collect();
+    let offen = d.oeffnungen.iter().filter(|o| !o.durchbruch).map(|o| (&o.name, &o.ring));
+    let felder = d.felder.iter().map(|f| (&f.name, &f.ring));
+    let benannt: Vec<_> = offen.chain(felder).zip(1u32..).collect();
+    let mut oeffnungen: Vec<Kanten> = benannt.iter().map(|((_, r), i)| Kanten { ring: (*r).clone(), teil: *i }).collect();
     let ohne_nummer = |ring: Vec<Pt>| Kanten { ring, teil: 0 };
-    let mut oeffnungen: Vec<Kanten> =
-        d.oeffnungen.iter().filter(|o| !o.durchbruch).map(|o| ohne_nummer(o.ring.clone())).collect();
-    oeffnungen.extend(d.felder.iter().map(|f| ohne_nummer(f.ring.clone())));
     // Eine abgewinkelte Decke hat Kanten innerhalb ihrer Gesamtlänge.
     let n = d.umriss.len();
     if n > 4 {
@@ -177,6 +178,26 @@ fn ketten(b: &mut Blatt<'_>, d: &Decke, hier: &[&Aussparung]) {
         lager.extend(d.unterzuege.iter().map(|t| Kanten { ring: t.kontur.clone(), teil: t.id }));
         let stuetzen = d.stuetzen.iter().map(|s| Kanten { ring: s.kontur.clone(), teil: s.id }).collect();
         b.ketten(seite, u, &d.umriss, &[reihe("Stützen", stuetzen), reihe("Wände und Unterzüge", lager)]);
+    }
+
+    // Was der Polier einmessen muss, unabhängig von den Ketten oben.
+    for r in [u, quer(u)] {
+        for a in hier.iter().filter(|a| matches!(a.bauteil, Traeger::Platte(_))) {
+            b.messen(&a.nr, &a.umriss, a.nummer(), r);
+        }
+        for ((name, ring), i) in &benannt {
+            b.messen(name, ring, *i, r);
+        }
+        for s in &d.stuetzen {
+            b.messen(&s.name, &s.kontur, s.id, r);
+        }
+    }
+    for t in &d.unterzuege {
+        let r = t.achse[1] - t.achse[0];
+        b.messen(&t.name, &t.kontur, t.id, quer(r * dot(r, r).sqrt().max(1e-9).recip()));
+    }
+    for w in d.waende.iter().filter(|w| w.tragend == Tragend::Ja && !w.kopf.is_empty() && !w.form) {
+        b.messen(&w.name(), &w.feld(0., w.laenge()), w.id, w.v);
     }
 }
 

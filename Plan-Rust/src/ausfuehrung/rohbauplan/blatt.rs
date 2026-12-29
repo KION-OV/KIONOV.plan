@@ -14,7 +14,7 @@ use crate::{
     kern::Pt,
     planblatt::{width, Drawing},
     planbuch::{
-        blattangaben::{Grundriss, Gruppe, Kette, Legende, Mass, Station, MUSTERFELD},
+        blattangaben::{Grundriss, Gruppe, Kette, Legende, Mass, Messstelle, Station, MUSTERFELD},
         blattarten::{Vorlage, Zeichnung},
     },
     text::schild::Abbildung,
@@ -261,8 +261,13 @@ impl<'a> Blatt<'a> {
         let art = if fest { Strichart::Voll } else { Strichart::Verdeckt };
         match a.rund {
             Some(durchmesser) if matches!(a.bauteil, Traeger::Platte(_)) => {
-                let (m, r, w) = (self.p(a.mitte), self.v.mm(durchmesser) * 0.5, self.mm(Stift::Schnitt));
-                self.z.bild.circle(m, r, TINTE, w);
+                // Als Vieleck, damit der Kreis gestrichelt sein kann.
+                let ecke = |i: usize| {
+                    let w = i as f64 / 36. * std::f64::consts::TAU;
+                    a.mitte + Pt::new(w.cos(), w.sin()) * (durchmesser * 0.5)
+                };
+                let kreis: Vec<Pt> = (0..36).map(ecke).collect();
+                self.umriss(&kreis, art, Stift::Schnitt);
             }
             _ => {
                 self.umriss(&a.umriss, art, Stift::Schnitt);
@@ -366,12 +371,24 @@ impl<'a> Blatt<'a> {
         self.z.angaben.ketten.extend(geschrieben);
     }
 
+    /// Beide Kanten von `ring` in Richtung `r` müssen in einer Kette stehen.
+    /// Die Prüfung vor der Ausgabe meldet, was fehlt.
+    pub fn messen(&mut self, was: &str, ring: &[Pt], teil: u32, r: Pt) {
+        let ort = self.p(mitte(ring));
+        for (bei, kante) in spanne(ring, r).into_iter().zip(["Anfang", "Ende"]) {
+            let was = format!("{was}, {kante}");
+            self.z.angaben.zu_messen.push(Messstelle { was, richtung: r, bei, teil, ort, ziel: None });
+        }
+    }
+
     /// Maßkette entlang einer Wand oder eines Unterzugs, `abstand` in
-    /// Papiermillimetern neben der Achse.
-    pub fn wandkette(&mut self, name: &str, null: Pt, r: Pt, seite: Pt, abstand: f32, stationen: &[f64], teil: u32) {
+    /// Papiermillimetern neben der Achse. Zu jeder Station gehört die Nummer
+    /// der Aussparung, 0 steht für die Rohbaukante.
+    pub fn wandkette(&mut self, name: &str, null: Pt, r: Pt, seite: Pt, abstand: f32, stationen: &[(f64, u32)]) {
         let richtung = vec2(r.x as f32, r.y as f32);
         let weg = vec2(seite.x as f32, seite.y as f32);
-        let ab = mass::ordnen(stationen.to_vec());
+        let ab = mass::ordnen(stationen.iter().map(|s| s.0).collect());
+        let teile = |s: f64| stationen.iter().filter(move |x| x.1 > 0 && (x.0 - s).abs() < 0.0006).map(|x| x.1).collect();
         let ort = self.p(null) + weg * abstand;
         let kette = mass::Kette::neu(ort, richtung, &ab, format!("rohbau:{name}")).hilfslinien(vec![-weg * abstand]);
         let Some(g) = kette.zeichnen(&mut self.z.bild, &self.stil) else { return };
@@ -384,7 +401,7 @@ impl<'a> Blatt<'a> {
             name: name.into(),
             richtung: r,
             masse: masse.collect(),
-            stationen: ab.iter().map(|s| Station { bei: start + s, teile: vec![teil] }).collect(),
+            stationen: ab.iter().map(|s| Station { bei: start + s, teile: teile(*s) }).collect(),
             gesamt: None,
         };
         self.z.angaben.ketten.push(kette);

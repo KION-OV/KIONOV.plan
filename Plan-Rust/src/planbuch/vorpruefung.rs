@@ -57,7 +57,9 @@ pub(super) fn ansicht(doc: &Doc, b: &Book, q: &Source, d: &Drawing, a: &Blattang
             out.push(Befund::neu(Befundart::Mass, format!("{} steht in keiner Maßkette.", m.was), Some(m.ort), m.ziel.clone()));
         }
     }
-    if let Some(g) = &a.grundriss {
+    // Ein Rohbauplan zeigt weder Ausbau noch Fenster und Türen. Was er messen
+    // muss, nennt er selbst in `zu_messen`.
+    if let Some(g) = a.grundriss.as_ref().filter(|g| g.raeume) {
         grundriss(doc, b, g, a, &mut out);
     }
     for x in &a.aufbauten {
@@ -210,9 +212,7 @@ fn grundriss(doc: &Doc, b: &Book, g: &Grundriss, a: &Blattangaben, out: &mut Vec
             }
         }
     }
-    if g.raeume {
-        raeume(model, b, g, a, out);
-    }
+    raeume(model, b, g, a, out);
 }
 fn raeume(model: &Doc, b: &Book, g: &Grundriss, a: &Blattangaben, out: &mut Vec<Befund>) {
     let rooms = crate::raeume::im_projekt(model, b, g.ebene);

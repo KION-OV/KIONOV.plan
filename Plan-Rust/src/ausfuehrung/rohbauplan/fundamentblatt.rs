@@ -13,10 +13,7 @@ use crate::{
     baukoerper::gruendung::Form,
     detail::Book,
     kern::{Doc, Pt},
-    planbuch::{
-        blattangaben::Messstelle,
-        blattarten::{Angebot, Blattart, Vorlage, Zeichnung},
-    },
+    planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung},
 };
 use eframe::egui::vec2;
 
@@ -108,6 +105,11 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         b.ketten(seite, u, &aussen, &reihen);
     }
     messstellen(&mut b, &g, u);
+    for a in &hier {
+        for r in [u, quer(u)] {
+            b.messen(&a.nr, &a.umriss, a.nummer(), r);
+        }
+    }
     tabellen(&mut b, &g);
 
     b.z.offen.extend(g.offen.iter().cloned());
@@ -183,12 +185,8 @@ fn leitungen(b: &mut Blatt<'_>, g: &Gruendung) {
 /// Beide Kanten jedes Fundaments müssen in beiden Richtungen bemaßt sein.
 fn messstellen(b: &mut Blatt<'_>, g: &Gruendung, u: Pt) {
     for (i, f) in g.fundamente.iter().enumerate() {
-        let ort = b.p(mitte(&f.ring));
         for r in [u, quer(u)] {
-            for (bei, kante) in spanne(&f.ring, r).into_iter().zip(["Anfang", "Ende"]) {
-                let was = format!("{}, {kante}", f.name);
-                b.z.angaben.zu_messen.push(Messstelle { was, richtung: r, bei, teil: i as u32 + 1, ort, ziel: None });
-            }
+            b.messen(&f.name, &f.ring, i as u32 + 1, r);
         }
     }
 }
