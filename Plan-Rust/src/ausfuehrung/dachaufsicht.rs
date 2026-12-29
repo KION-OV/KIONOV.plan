@@ -66,6 +66,10 @@ impl Feld<'_> {
         let f: Vec<Flaeche> = self.flaechen.iter().map(|f| aus_kontur(&f.ring)).collect();
         zusammen(f.iter())
     }
+    /// Fläche in der Neigung. Am Tonnendach zählt der Bogen.
+    fn geneigt(&self, x: &Dachflaeche) -> f64 {
+        self.dach.map_or_else(|| x.dachflaeche(), |d| d.dachflaeche(x))
+    }
     fn key(&self) -> &str {
         self.dach.map_or(self.name.as_str(), |d| d.id.as_str())
     }
@@ -445,7 +449,7 @@ fn stempel(b: &mut Blatt, f: &Feld, ueber: &Flaeche) {
     }
     let mut liste: Vec<(Flaeche, &Dachflaeche)> =
         f.flaechen.iter().map(|x| (abziehen(&aus_kontur(&x.ring), ueber), x)).filter(|x| inhalt(&x.0) > 0.3).collect();
-    liste.sort_by(|x, y| y.1.dachflaeche().total_cmp(&x.1.dachflaeche()));
+    liste.sort_by(|x, y| f.geneigt(y.1).total_cmp(&f.geneigt(x.1)));
     for (i, (sicht, x)) in liste.into_iter().enumerate() {
         let mut z = Vec::new();
         if i == 0 {
@@ -462,7 +466,7 @@ fn stempel(b: &mut Blatt, f: &Feld, ueber: &Flaeche) {
             }
             None => z.push(fett("Aufbau offen")),
         }
-        z.push(klein(b.m2(x.dachflaeche())));
+        z.push(klein(b.m2(f.geneigt(x))));
         if let Some(e) = f.keil.as_ref().map(|e| &e.stand.keil) {
             z.push(klein(format!("Dämmung {} bis {} mm", b.v.zahl(e.kleinste * 1000., 0), b.v.zahl(e.groesste * 1000., 0))));
         }
@@ -897,7 +901,7 @@ fn tabellen(b: &mut Blatt, felder: &[Feld]) {
     let mut zeilen = Vec::new();
     for f in felder {
         let k = f.dach.and_then(|d| b.kennung.zu(&Bauteil::Dach(d.id.clone()))).map_or("offen".to_owned(), |a| a.kuerzel.clone());
-        let (grund, dach) = f.flaechen.iter().fold((0., 0.), |s, x| (s.0 + x.grundflaeche(), s.1 + x.dachflaeche()));
+        let (grund, dach) = f.flaechen.iter().fold((0., 0.), |s, x| (s.0 + x.grundflaeche(), s.1 + f.geneigt(x)));
         zeilen.push(vec![k, f.name.clone(), b.v.zahl(grund, 2), b.v.zahl(dach, 2)]);
     }
     if !zeilen.is_empty() {

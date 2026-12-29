@@ -33,6 +33,8 @@ pub(crate) mod rohbau;
 pub(crate) mod schraffur;
 pub(crate) mod stift;
 #[cfg(test)]
+mod flaechentests; // PLN-17
+#[cfg(test)]
 mod tests;
 
 pub(crate) use auftrag::FACHAUFTRAG;
