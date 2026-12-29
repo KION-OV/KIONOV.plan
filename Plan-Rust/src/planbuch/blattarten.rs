@@ -15,6 +15,8 @@
 //!   das Planbuch schiebt die Zeichnung an ihren Platz.
 //! - Fehlt eine Angabe, steht sie in `offen` und nie als null in der Zeichnung.
 //! - Fehlt der Gegenstand ganz, einen Satz als `Err` liefern.
+//! - Texte über `namen` benennen und nicht selbst anordnen. Der Vergleich für
+//!   die Wolken (PLN-11) übergeht Marken mit Kennung und liest ihren Text.
 use super::Source;
 use crate::{ausgabe::Meta, detail::Book, kern::Doc, planblatt::Drawing};
 use eframe::egui::Pos2;
