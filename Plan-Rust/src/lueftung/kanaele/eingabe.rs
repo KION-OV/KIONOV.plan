@@ -5,6 +5,7 @@ use super::auftrag::Kanalauftrag;
 use super::fenster::{Kanalbild, Tat, Wahl};
 use super::*;
 use crate::app::{bold, txt, RED, WARNUNG};
+use crate::rechnung::Rechenstand;
 use eframe::egui::*;
 
 /// Womit die Reibung einer Strecke beschrieben ist.
@@ -52,6 +53,8 @@ pub(super) struct Felder {
     pub bauteil: [String; 3],
     pub drossel: [String; 5],
     pub toleranz: String,
+    /// LUE-08
+    pub schall: schall::Schallfelder,
     pub fehler: Option<String>,
 }
 
@@ -84,6 +87,7 @@ impl Felder {
     pub fn neu_laden(&mut self) {
         self.geladen = None;
         self.strang = None;
+        self.schall.neu_laden();
     }
     /// Titel und Stand der Quelle. Beide leer heißt ohne Quelle.
     pub fn quelle(&self) -> R<Option<Quelle>> {
@@ -104,7 +108,7 @@ impl Felder {
             self.quelle_laden(b);
         }
     }
-    fn quelle_laden(&mut self, b: Option<&Beleg>) {
+    pub(super) fn quelle_laden(&mut self, b: Option<&Beleg>) {
         // Ohne eigene Quelle bleibt die zuletzt getippte sichtbar stehen.
         if let Some(q) = b.and_then(|b| b.quelle.as_ref()) {
             self.titel = q.titel.clone();
@@ -542,11 +546,14 @@ pub(super) fn auslass_editor(
 /// Eingaben, Zwischenwerte und Kennung der Läufe zum Aufklappen. Schritte,
 /// die es im Rechenmodell nicht gibt, bleiben weg.
 pub(super) fn laeufe(ui: &mut Ui, b: &Kanalbild, titel: &str, schritte: &[String]) {
+    laeufe_aus(ui, &b.stand, titel, schritte);
+}
+pub(super) fn laeufe_aus(ui: &mut Ui, stand: &Rechenstand, titel: &str, schritte: &[String]) {
     CollapsingHeader::new(titel)
         .id_salt(("kanal-rechenstand", titel))
         .show(ui, |ui| {
             for schritt in schritte {
-                let Some(e) = b.stand.ergebnisse.get(schritt) else {
+                let Some(e) = stand.ergebnisse.get(schritt) else {
                     continue;
                 };
                 let Some(l) = e.gueltig() else {

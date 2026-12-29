@@ -451,7 +451,7 @@ fn befunde(ui: &mut Ui, b: &Bild, taten: &mut Vec<Tat>) {
 
 /// Für die Fensterprobe.
 impl Fenster {
-    /// 1 Druckverlust, 2 Gerät, 3 Abgleich.
+    /// 1 Druckverlust, 2 Gerät, 3 Abgleich, 4 Schall.
     pub(crate) fn kanalansicht_zeigen(&mut self, n: usize) {
         self.kanaele.ansicht_zeigen(n);
     }
