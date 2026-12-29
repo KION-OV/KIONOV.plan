@@ -189,6 +189,9 @@ pub(crate) struct RuleProfile {
     pub beispiel: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pruefung: Option<Pruefvermerk>,
+    /// EUR-08: Welche Grundlage für Gemeinde oder Grundstück das Profil ist.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub art: Option<grundlage::Grundlagenart>,
 }
 
 pub(super) fn datum_oder_leer(t: &str, was: &str) -> R<()> {

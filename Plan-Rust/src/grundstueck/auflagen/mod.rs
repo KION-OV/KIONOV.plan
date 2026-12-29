@@ -7,15 +7,23 @@
 //!
 //! LAND-14 ergänzt Dachanteil, Giebel, Eckbögen, Dachüberstand und
 //! Untergeschosse. Auch diese Ansätze kommen aus dem gewählten Regelprofil.
+//!
+//! EUR-08 führt Bauordnung, Bebauungsplan, Grenzen, Auflagen und Bescheid als
+//! gemeinsame Grundlagen. Eine Ausnahme ist eine Entscheidung und gilt nur für
+//! die genannten Flurstücke.
 use super::*;
 use crate::regelwerk;
+use crate::regelwerk::grundlage::Bindung; // EUR-08
 use crate::wegsuche::grenzwert::Grenzwert;
 use ansatz::{Ansatz, Giebelform, Posten};
+use grundlagen::{Entscheidung, Ergebnis, Grenzbezug};
 use std::collections::BTreeMap;
 
 pub(crate) mod ansatz; // LAND-14
 pub(crate) mod feld; // LAND-14
 pub(crate) mod freigabe;
+pub(crate) mod gemeinde; // EUR-08
+pub(crate) mod grundlagen; // EUR-08
 pub(crate) mod haus;
 pub(crate) mod musterhaus; // LAND-14
 pub(crate) mod pruefung;
@@ -23,6 +31,8 @@ pub(crate) mod schnitt;
 mod wandkopf; // LAND-14
 #[cfg(test)]
 mod dachtests; // LAND-14
+#[cfg(test)]
+mod gemeindetests; // EUR-08
 #[cfg(test)]
 mod tests;
 
@@ -162,6 +172,9 @@ pub(crate) struct Auflage {
     /// Quelle des Verlaufs.
     #[serde(default)]
     pub herkunft: Option<Herkunft>,
+    /// EUR-08: Grundlage des Projekts, zu der das Dokument gehört.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grundlage: Option<Bindung>,
     #[serde(default)]
     pub wert: Option<Grenzwert>,
     /// Mindesttiefe einer Abstandsfläche.
@@ -180,7 +193,7 @@ pub(crate) struct Auflage {
 }
 impl Auflage {
     pub(crate) fn neu(name: &str, art: Art) -> Self {
-        Self { name: name.into(), art, verlauf: vec![], geschlossen: false, herkunft: None, wert: None, mindest: None, bezug: None, ansaetze: BTreeMap::new(), giebelform: None, unsicher: String::new() }
+        Self { name: name.into(), art, verlauf: vec![], geschlossen: false, herkunft: None, grundlage: None, wert: None, mindest: None, bezug: None, ansaetze: BTreeMap::new(), giebelform: None, unsicher: String::new() }
     }
     pub(crate) fn werte(&self) -> impl Iterator<Item = &Grenzwert> {
         self.wert.iter().chain(&self.mindest)
@@ -202,6 +215,9 @@ impl Auflage {
         if let Some(h) = &self.herkunft {
             text(&h.dokument, 160, "Dokument").map_err(wo)?;
             stand_pruefen(&h.stand, "Stand des Dokuments").map_err(wo)?;
+        }
+        if let Some(b) = &self.grundlage {
+            b.pruefe().map_err(wo)?;
         }
         for w in self.werte() {
             w.pruefe().map_err(wo)?;
@@ -251,7 +267,8 @@ impl Auflage {
     }
 }
 
-/// Zugelassene Abweichung für eine Hauslage.
+/// Abweichung für eine Hauslage auf genannten Flurstücken und die Entscheidung
+/// darüber.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Ausnahme {
@@ -264,12 +281,19 @@ pub(crate) struct Ausnahme {
     #[serde(default)]
     pub wert: Option<f64>,
     pub angaben: regelwerk::Ausnahme,
+    /// EUR-08: Kennungen der Flurstücke, für die entschieden wurde.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flurstuecke: Vec<String>,
+    /// EUR-08: Fehlt sie, ist die Ausnahme nur vorgemerkt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entscheidung: Option<Entscheidung>,
 }
 impl Ausnahme {
     /// Was für den Beleg fehlt. Leer heißt belegt.
     pub(crate) fn fehlt(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
-        if self.wert.is_none() {
+        let abgelehnt = self.entscheidung.as_ref().is_some_and(|e| e.ergebnis == Ergebnis::Abgelehnt);
+        if self.wert.is_none() && !abgelehnt {
             out.push("zugelassener Wert");
         }
         if self.angaben.begruendung.trim().is_empty() {
@@ -278,14 +302,21 @@ impl Ausnahme {
         if self.angaben.beleg.trim().is_empty() {
             out.push("Beleg");
         }
+        if self.flurstuecke.is_empty() {
+            out.push("Flurstück");
+        }
+        if self.entscheidung.is_none() {
+            out.push("Entscheidung");
+        }
         out
     }
     pub(crate) fn belegt(&self) -> bool {
         self.fehlt().is_empty()
     }
-    /// Auflage und Hauslage in Worten.
+    /// Auflage, Hauslage und Flurstücke in Worten.
     pub(crate) fn wofuer(&self) -> String {
-        format!("{} für {}{}", self.auflage, self.hauslage, if self.unten { ", Untergeschosse" } else { "" })
+        let wo = if self.flurstuecke.is_empty() { String::new() } else { format!(" auf {}", self.flurstuecke.join(", ")) };
+        format!("{} für {}{}{wo}", self.auflage, self.hauslage, if self.unten { ", Untergeschosse" } else { "" })
     }
     pub(crate) fn gleiche(&self, auflage: &str, hauslage: &str, unten: bool) -> bool {
         self.auflage == auflage && self.hauslage == hauslage && self.unten == unten
@@ -304,6 +335,9 @@ pub(crate) struct Auflagen {
     pub ausnahmen: Vec<Ausnahme>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub freigaben: Vec<freigabe::Freigabe>,
+    /// EUR-08: Grundlage der Grundstücksgrenzen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grenzen: Option<Grenzbezug>,
 }
 
 /// Fachoperationen für Hand und Agent. Die Freigabe gehört nicht dazu, sie
@@ -315,7 +349,9 @@ pub(crate) enum Vorgang {
     Auflage(Auflage),
     Entfernen { name: String },
     Ausnahme(Ausnahme),
-    AusnahmeEntfernen { auflage: String, hauslage: String, unten: bool },
+    AusnahmeEntfernen { auflage: String, hauslage: String, unten: bool, flurstuecke: Vec<String> },
+    /// EUR-08: Grundlage der Grenzen, gebunden an das eingelesene Kataster.
+    Grenzen(Option<Bindung>),
 }
 
 fn text(t: &str, max: usize, was: &str) -> R<()> {
@@ -356,6 +392,19 @@ impl Auflagen {
                     return Err(format!("Ausnahme zu {}: höchstens 220 Zeichen je Angabe.", a.auflage));
                 }
             }
+            if a.flurstuecke.len() > MAX_AUSWAHL {
+                return Err(format!("Ausnahme zu {}: höchstens {MAX_AUSWAHL} Flurstücke.", a.auflage));
+            }
+            a.flurstuecke.iter().try_for_each(|f| text(f, 80, "Flurstück der Ausnahme"))?;
+            if let Some(e) = &a.entscheidung {
+                e.pruefen().map_err(|t| format!("Ausnahme zu {}: {t}", a.auflage))?;
+            }
+        }
+        if let Some(x) = &self.grenzen {
+            x.grundlage.pruefe()?;
+            if x.kataster.len() != 64 {
+                return Err("Die Grundlage der Grenzen braucht die Prüfsumme des Katasters.".into());
+            }
         }
         self.freigaben.iter().try_for_each(|f| f.pruefen())
     }
@@ -374,6 +423,8 @@ impl Grundstueck {
 
 pub(super) fn anwenden(g: &mut Grundstueck, v: Vorgang) -> R<String> {
     let stand = g.parzellen()?;
+    let eigene = g.baugrundstueck().to_vec();
+    let kataster = g.kataster.as_ref().map(|k| (k.quelle.datei.clone(), k.quelle.pruefsumme.clone()));
     let a = &mut g.auflagen;
     Ok(match v {
         Vorgang::Baugrundstueck(namen) => {
@@ -405,9 +456,19 @@ pub(super) fn anwenden(g: &mut Grundstueck, v: Vorgang) -> R<String> {
             a.ausnahmen.retain(|x| x.auflage != name);
             format!("Auflage {name} entfernt{}.", if a.ausnahmen.len() < n { ", auch ihre Ausnahmen" } else { "" })
         }
-        Vorgang::Ausnahme(neu) => {
+        Vorgang::Ausnahme(mut neu) => {
             if a.finden(&neu.auflage).is_none() {
                 return Err(format!("Auflage {} ist nicht vorhanden.", neu.auflage));
+            }
+            // EUR-08: Ohne eigene Angabe gilt sie für das Baugrundstück von
+            // heute, nie für ein später gewähltes.
+            if neu.flurstuecke.is_empty() {
+                neu.flurstuecke = eigene;
+            }
+            neu.flurstuecke.sort();
+            neu.flurstuecke.dedup();
+            if let Some(n) = neu.flurstuecke.iter().find(|n| flurstuecke::finden(&stand, n).is_none()) {
+                return Err(format!("Flurstück {n} ist im aktuellen Stand nicht vorhanden."));
             }
             let fehlt = neu.fehlt();
             let t = format!(
@@ -415,13 +476,24 @@ pub(super) fn anwenden(g: &mut Grundstueck, v: Vorgang) -> R<String> {
                 neu.wofuer(),
                 if fehlt.is_empty() { String::new() } else { format!(", noch ohne {}. Sie wirkt nicht und sperrt die Freigabe", fehlt.join(" und ")) }
             );
-            a.ausnahmen.retain(|x| !x.gleiche(&neu.auflage, &neu.hauslage, neu.unten));
+            // Ein Eintrag aus älteren Projekten ohne Flurstück wird ersetzt.
+            a.ausnahmen.retain(|x| !(x.gleiche(&neu.auflage, &neu.hauslage, neu.unten) && (x.flurstuecke == neu.flurstuecke || x.flurstuecke.is_empty())));
             a.ausnahmen.push(neu);
             t
         }
-        Vorgang::AusnahmeEntfernen { auflage, hauslage, unten } => {
+        Vorgang::Grenzen(None) => {
+            a.grenzen.take().ok_or("Für die Grenzen ist keine Grundlage eingetragen.")?;
+            "Grundlage der Grundstücksgrenzen entfernt.".into()
+        }
+        Vorgang::Grenzen(Some(grundlage)) => {
+            let (datei, summe) = kataster.ok_or("Zuerst ein Kataster einlesen.")?;
+            let t = format!("Grundstücksgrenzen aus {datei} mit {}, Ausgabe {} belegt.", grundlage.profil, grundlage.fassung);
+            a.grenzen = Some(Grenzbezug { grundlage, kataster: summe });
+            t
+        }
+        Vorgang::AusnahmeEntfernen { auflage, hauslage, unten, flurstuecke } => {
             let n = a.ausnahmen.len();
-            a.ausnahmen.retain(|x| !x.gleiche(&auflage, &hauslage, unten));
+            a.ausnahmen.retain(|x| !(x.gleiche(&auflage, &hauslage, unten) && x.flurstuecke == flurstuecke));
             if n == a.ausnahmen.len() {
                 return Err(format!("Für {hauslage} gibt es keine Ausnahme von {auflage}."));
             }

@@ -101,6 +101,10 @@ impl Ansatz {
     pub(crate) fn quelle(&self) -> &Grenzwert {
         &self.0
     }
+    /// EUR-08: Verweis auf eine andere Ausgabe derselben Grundlage.
+    pub(super) fn quelle_mut(&mut self) -> &mut Grenzwert {
+        &mut self.0
+    }
     pub(super) fn pruefen(&self, posten: Posten, art: Art) -> R<()> {
         if !Posten::fuer(art).contains(&posten) {
             return Err(format!("{} hat keinen Ansatz „{}“.", art.titel(), posten.kurz()));

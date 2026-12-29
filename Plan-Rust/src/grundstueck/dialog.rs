@@ -11,6 +11,7 @@ use std::path::Path;
 mod auflagen; // LAND-04
 mod austausch; // LAND-15
 mod flurstuecke; // LAND-03
+mod grundlagen; // EUR-08
 mod luftbild; // LAND-13
 mod umgebung; // LAND-03
 
@@ -28,6 +29,7 @@ enum Reiter {
     Kataster,
     Flurstuecke,
     Umgebung,
+    Grundlagen, // EUR-08
     Baufenster,
 }
 
@@ -66,6 +68,7 @@ pub(crate) struct Ansicht {
     flur: flurstuecke::Eingabe,
     umfeld: umgebung::Eingabe,
     bau: auflagen::Eingabe,
+    grund: grundlagen::Eingabe, // EUR-08
     /// LAND-15 · Format der Austauschdatei.
     ausgabe: Option<Format>,
     /// LAND-13 · Ordner der Projektdatei, dort liegen Luftbilder.
@@ -141,6 +144,9 @@ impl Ansicht {
             }
             9 | 10 => a.hauslage_zeigen(super::auflagen::haus::BESTAND, ix == 10), // LAND-14
             5 => a.hauslage_zeigen(beispiel::LAGE_B, true),
+            // EUR-08
+            11 => a.grundlagen_zeigen(),
+            12 => a.hauslage_zeigen(super::auflagen::gemeinde::HAUS_WEST, false),
             // LAND-15
             _ => {
                 a.reiter = Reiter::Flurstuecke;
@@ -462,6 +468,7 @@ impl Ansicht {
                     (Reiter::Kataster, "Kataster und Kontext"),
                     (Reiter::Flurstuecke, "Flurstücke"),
                     (Reiter::Umgebung, "Umgebung"),
+                    (Reiter::Grundlagen, "Was gilt hier"),
                     (Reiter::Baufenster, "Baufenster"),
                 ] {
                     ui.selectable_value(&mut self.reiter, r, t);
@@ -490,6 +497,7 @@ impl Ansicht {
                             Reiter::Kataster => self.seitenleiste(ui, plan),
                             Reiter::Flurstuecke => self.flurstuecke_seite(ui),
                             Reiter::Umgebung => self.umgebung_seite(ui),
+                            Reiter::Grundlagen => self.grundlagen_seite(ui, plan),
                             Reiter::Baufenster => self.auflagen_seite(ui, plan),
                         }
                     });
@@ -532,6 +540,7 @@ impl Ansicht {
                 Err(e) => self.fehler = e,
             }
         }
+        self.grundlagen_ausfuehren(p);
         if verwerfen {
             return Ende::Schliessen;
         }

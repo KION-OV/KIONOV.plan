@@ -5,7 +5,9 @@ use super::*;
 use crate::detail::Book;
 use crate::grundstueck::auflagen::ansatz::{Ansatz, Giebelform, Posten};
 use crate::grundstueck::auflagen::{freigabe, haus, pruefung as rechnung, schnitt, Art, Auflage, Ausnahme, Gelaendebezug, Herkunft, Verlauf, Vorgang};
+use crate::grundstueck::auflagen::grundlagen::{Entscheidung, Ergebnis as Entscheid}; // EUR-08
 use crate::kern::Doc;
+use crate::regelwerk::grundlage::{Bindung, Grundlagenart}; // EUR-08
 use crate::regelwerk::Regelwerk;
 use crate::wegsuche::grenzwert::{feldzeile, meter, Angabe, Grenzwert, Urteil};
 use std::collections::BTreeMap;
@@ -17,6 +19,8 @@ struct Ergebnis {
     schnitt: R<schnitt::Schnitt>,
     sperren: Vec<String>,
     freigabe: Option<String>,
+    /// EUR-08: Freigabe, die nicht mehr gilt.
+    verfallen: Option<String>,
 }
 /// Zwischenspeicher, gültig für genau diesen Entwurf, dieses Regelwerk und
 /// diesen Stand des Modells.
@@ -47,7 +51,6 @@ pub(super) struct Eingabe {
     giebelform: Option<Giebelform>,
     profil: String,
     fundstelle: String,
-    ausgabe: String,
     dokument: String,
     dokument_stand: String,
     geschlossen: bool,
@@ -59,6 +62,12 @@ pub(super) struct Eingabe {
     zugelassen: String,
     begruendung: String,
     beleg: String,
+    /// EUR-08: Flurstücke, für die nicht entschieden wurde.
+    ohne_flurstuecke: BTreeSet<String>,
+    entscheid: Option<Entscheid>,
+    durch: String,
+    datum: String,
+    bescheid: String,
     person: String,
     rolle: String,
     /// Freigabe, die nach dem Zeichnen ausgeführt wird.
@@ -79,7 +88,6 @@ impl Default for Eingabe {
             giebelform: None,
             profil: leer(),
             fundstelle: leer(),
-            ausgabe: leer(),
             dokument: leer(),
             dokument_stand: leer(),
             geschlossen: false,
@@ -91,6 +99,11 @@ impl Default for Eingabe {
             zugelassen: leer(),
             begruendung: leer(),
             beleg: leer(),
+            ohne_flurstuecke: BTreeSet::new(),
+            entscheid: None,
+            durch: leer(),
+            datum: leer(),
+            bescheid: leer(),
             person: leer(),
             rolle: leer(),
             freigeben: None,
@@ -106,14 +119,15 @@ fn rechnen(doc: &Doc, book: &Book, g: &Grundstueck, revision: u64) -> Rechenstan
         .map(|haus| {
             let pruefung = rechnung::pruefen(&b, &haus);
             let schnitt = pruefung.as_ref().map_err(Clone::clone).and_then(|p| schnitt::schneiden(&b, &haus, p));
-            let (sperren, freigabe) = match &pruefung {
+            let (sperren, freigabe, verfallen) = match &pruefung {
                 Ok(p) => (
                     freigabe::sperren(&b, p),
                     freigabe::gilt(&b, &haus, p).map(|f| format!("Freigegeben am {} durch {} ({}).", f.datum, f.person, f.rolle)),
+                    freigabe::veraltet(&b, &haus, p).map(|f| format!("Veraltet: Die Freigabe vom {} durch {} gilt nicht mehr.", f.datum, f.person)),
                 ),
-                Err(e) => (vec![e.clone()], None),
+                Err(e) => (vec![e.clone()], None, None),
             };
-            Ergebnis { haus, pruefung, schnitt, sperren, freigabe }
+            Ergebnis { haus, pruefung, schnitt, sperren, freigabe, verfallen }
         })
         .collect();
     Rechenstand { revision, grundstueck: g.clone(), regelwerk: book.regelwerk.clone(), ergebnisse }
@@ -167,9 +181,9 @@ impl Ansicht {
         });
         ui.separator();
         self.ergebnis_seite(ui);
-        self.auflagen_liste(ui, &g);
+        self.auflagen_liste(ui, &g, &p.book.regelwerk);
         self.auflage_eingeben(ui, p);
-        self.ausnahme_eingeben(ui, &g);
+        self.ausnahme_eingeben(ui, &g, &p.book.regelwerk);
         self.freigabe_eingeben(ui);
     }
 
@@ -209,8 +223,11 @@ impl Ansicht {
                     ui.label(bold(b.titel(), 12.5));
                     ui.label(txt(format!("Ist {} · Soll {}", b.ist, b.soll)));
                     ui.label(txt(b.urteil.text()).color(if b.urteil == Urteil::Eingehalten { GUT } else { b.urteil.farbe() }));
-                    if b.ausnahme == Some(false) {
-                        ui.label(txt("Ausnahme ohne Beleg. Sie wirkt nicht.").color(WARNUNG));
+                    for t in &b.veraltet {
+                        ui.label(bold(format!("Veraltet: {t}"), 12.).color(RED));
+                    }
+                    if !b.ausnahme_grund.is_empty() {
+                        ui.label(txt(&b.ausnahme_grund).color(WARNUNG));
                     }
                 }
                 for t in &p.ueberbau {
@@ -227,7 +244,7 @@ impl Ansicht {
         ui.separator();
     }
 
-    fn auflagen_liste(&mut self, ui: &mut Ui, g: &Grundstueck) {
+    fn auflagen_liste(&mut self, ui: &mut Ui, g: &Grundstueck, r: &Regelwerk) {
         ui.label(bold("Auflagen", 14.));
         for a in &g.auflagen.liste {
             ui.horizontal_wrapped(|ui| {
@@ -241,6 +258,21 @@ impl Ansicht {
             }
             if let Some(f) = a.giebelform {
                 ui.label(txt(format!("Giebelseite: {}", f.titel())).color(SUB));
+            }
+            let namen: Vec<String> = a.bindungen().iter().map(|b| format!("{}, Ausgabe {}", b.name(r), b.fassung)).collect();
+            if !namen.is_empty() {
+                ui.label(txt(format!("Grundlage: {}", namen.join(" · "))).color(SUB));
+            }
+            if a.veraltet(r) {
+                ui.label(bold("Veraltet: Die Grundlage hat sich geändert.", 12.).color(RED));
+                if ui.small_button("Verglichen, Angaben gelten weiter").on_hover_text("Nur bestätigen, wenn alle Werte und der Verlauf mit der gewählten Ausgabe übereinstimmen. Sonst die Auflage neu eintragen.").clicked() {
+                    match a.nachgefuehrt(r) {
+                        Ok(a) => {
+                            self.auflage(Vorgang::Auflage(a));
+                        }
+                        Err(e) => self.fehler = e,
+                    }
+                }
             }
         }
         ui.separator();
@@ -257,17 +289,19 @@ impl Ansicht {
         });
         feldzeile(ui, "Name", &mut b.name, b.art.titel());
         let posten = Posten::fuer(b.art);
-        if !b.art.wert().is_empty() || !posten.is_empty() {
-            let profile = p.book.regelwerk.auswahl_profile();
+        {
+            // EUR-08: Werte und Verlauf verweisen auf dieselbe Grundlage.
+            let profile: Vec<_> = p.book.regelwerk.auswahl_profile().into_iter().filter(|r| r.art != Some(Grundlagenart::Grenzen)).collect();
             if profile.is_empty() {
-                ui.label(txt("Kein Regelprofil gewählt. Für einen Wert zuerst unter „Regelprofile“ eines wählen.").color(WARNUNG));
+                b.profil.clear();
+                ui.label(txt("Es gibt noch keine Grundlage. Zuerst unter „Was gilt hier“ eintragen, woher die Vorgabe stammt.").color(WARNUNG));
             } else {
                 if !profile.iter().any(|r| r.kennung == b.profil) {
                     b.profil = profile[0].kennung.clone();
                 }
-                ComboBox::from_id_salt("auflage.profil").width(300.).selected_text(b.profil.as_str()).show_ui(ui, |ui| {
+                ComboBox::from_id_salt("auflage.profil").width(300.).selected_text(profile.iter().find(|r| r.kennung == b.profil).map_or(String::new(), |r| format!("{} · {}", r.titel, r.fassung))).show_ui(ui, |ui| {
                     for r in &profile {
-                        ui.selectable_value(&mut b.profil, r.kennung.clone(), r.schluessel());
+                        ui.selectable_value(&mut b.profil, r.kennung.clone(), format!("{} · {}", r.titel, r.fassung));
                     }
                 });
                 if !b.art.wert().is_empty() {
@@ -290,8 +324,9 @@ impl Ansicht {
                 if !posten.is_empty() {
                     ui.label(txt("0 heißt, dass etwas nicht zählt. Leere Ansätze bleiben offen.").color(SUB));
                 }
-                feldzeile(ui, "Fundstelle", &mut b.fundstelle, "Dokument und Abschnitt");
-                feldzeile(ui, "Ausgabe", &mut b.ausgabe, "Ausgabe oder Datum");
+                if !b.art.wert().is_empty() || !posten.is_empty() {
+                    feldzeile(ui, "Fundstelle", &mut b.fundstelle, "Abschnitt, Blatt oder Seite");
+                }
             }
         }
         if b.art.mit_bezug() {
@@ -345,7 +380,9 @@ impl Ansicht {
     }
     fn auflage_bilden(&self, r: &Regelwerk) -> R<Auflage> {
         let b = &self.bau;
-        let angabe = |t: &str| -> R<Angabe> { Ok(Angabe { wert: meter(t)?, fundstelle: b.fundstelle.clone(), stand: b.ausgabe.clone(), profil: b.profil.clone() }) };
+        // EUR-08: Die Ausgabe kommt aus der gewählten Grundlage.
+        let ausgabe = r.auswahl.get(&b.profil).cloned();
+        let angabe = |t: &str| -> R<Angabe> { Ok(Angabe { wert: meter(t)?, fundstelle: b.fundstelle.clone(), stand: ausgabe.clone().ok_or("Zuerst eine Grundlage wählen.")?, profil: b.profil.clone() }) };
         let wert = |t: &str| -> R<Option<Grenzwert>> {
             if t.trim().is_empty() || b.art.wert().is_empty() {
                 return Ok(None);
@@ -361,6 +398,7 @@ impl Ansicht {
         let name = if b.name.trim().is_empty() { b.art.titel() } else { b.name.trim() };
         Ok(Auflage {
             verlauf: if verlauf == Verlauf::Keiner { vec![] } else { self.punkte.clone() },
+            grundlage: if verlauf != Verlauf::Keiner && ausgabe.is_some() { Some(Bindung::an(r, &b.profil)?) } else { None },
             geschlossen: verlauf == Verlauf::Flaeche || verlauf == Verlauf::LinieOderFlaeche && b.geschlossen,
             herkunft: (verlauf != Verlauf::Keiner && !b.dokument.trim().is_empty())
                 .then(|| Herkunft { dokument: b.dokument.trim().into(), stand: b.dokument_stand.trim().into() }),
@@ -380,7 +418,7 @@ impl Ansicht {
         })
     }
 
-    fn ausnahme_eingeben(&mut self, ui: &mut Ui, g: &Grundstueck) {
+    fn ausnahme_eingeben(&mut self, ui: &mut Ui, g: &Grundstueck, r: &Regelwerk) {
         ui.label(bold("Ausnahmen", 14.));
         for a in &g.auflagen.ausnahmen {
             ui.horizontal_wrapped(|ui| {
@@ -388,9 +426,17 @@ impl Ansicht {
                 let t = if fehlt.is_empty() { format!("belegt durch {}", a.angaben.beleg) } else { format!("nicht belegt, es fehlt {}", fehlt.join(" und ")) };
                 ui.label(txt(format!("{}: {t}", a.wofuer())).color(if fehlt.is_empty() { INK } else { WARNUNG }));
                 if ui.small_button("Entfernen").clicked() {
-                    self.auflage(Vorgang::AusnahmeEntfernen { auflage: a.auflage.clone(), hauslage: a.hauslage.clone(), unten: a.unten });
+                    self.auflage(Vorgang::AusnahmeEntfernen { auflage: a.auflage.clone(), hauslage: a.hauslage.clone(), unten: a.unten, flurstuecke: a.flurstuecke.clone() });
                 }
             });
+            if let Some(e) = &a.entscheidung {
+                ui.label(txt(e.text()).color(SUB));
+            }
+            if a.belegt() {
+                if let Err(t) = a.wirkung(r, g.baugrundstueck()) {
+                    ui.label(txt(t).color(WARNUNG));
+                }
+            }
         }
         let Some(erste) = g.auflagen.liste.first().filter(|_| !self.bau.lage.is_empty()) else {
             ui.separator();
@@ -409,11 +455,59 @@ impl Ansicht {
         feldzeile(ui, "Zugelassen", &mut b.zugelassen, if einheit.is_empty() { "Zahl laut Beleg" } else if einheit == "m" { "In m laut Beleg" } else { "In m² laut Beleg" });
         ui.checkbox(&mut b.ausnahme_unten, "Für die Untergeschosse");
         feldzeile(ui, "Begründung", &mut b.begruendung, "Warum sie nötig ist");
+        ui.label(txt("Die Ausnahme gilt nur für die angekreuzten Flurstücke:"));
+        for n in g.baugrundstueck() {
+            let mut an = !b.ohne_flurstuecke.contains(n);
+            if ui.checkbox(&mut an, n).changed() && !b.ohne_flurstuecke.remove(n) {
+                b.ohne_flurstuecke.insert(n.clone());
+            }
+        }
+        let wahl = |e: Option<Entscheid>| match e {
+            None => "Noch nicht entschieden",
+            Some(Entscheid::Erteilt) => "Ausnahme erteilt",
+            Some(Entscheid::Abgelehnt) => "Ausnahme abgelehnt",
+        };
+        ComboBox::from_id_salt("auflage.entscheid").width(300.).selected_text(wahl(b.entscheid)).show_ui(ui, |ui| {
+            for e in [None, Some(Entscheid::Erteilt), Some(Entscheid::Abgelehnt)] {
+                ui.selectable_value(&mut b.entscheid, e, wahl(e));
+            }
+        });
+        if b.entscheid.is_some() {
+            feldzeile(ui, "Durch", &mut b.durch, "Behörde oder Person");
+            feldzeile(ui, "Datum", &mut b.datum, "JJJJ-MM-TT");
+            let bescheide: Vec<_> = r.auswahl_profile().into_iter().filter(|q| q.art == Some(Grundlagenart::Bescheid)).collect();
+            if !bescheide.iter().any(|q| q.kennung == b.bescheid) {
+                b.bescheid.clear();
+            }
+            let titel = bescheide.iter().find(|q| q.kennung == b.bescheid).map_or("Ohne eingetragenen Bescheid".to_owned(), |q| q.titel.clone());
+            ComboBox::from_id_salt("auflage.bescheid").width(300.).selected_text(titel).show_ui(ui, |ui| {
+                ui.selectable_value(&mut b.bescheid, String::new(), "Ohne eingetragenen Bescheid");
+                for q in &bescheide {
+                    ui.selectable_value(&mut b.bescheid, q.kennung.clone(), &q.titel);
+                }
+            });
+        }
         feldzeile(ui, "Beleg", &mut b.beleg, "Bescheid mit Datum");
         if ui.button(format!("Ausnahme für {} eintragen", b.lage)).clicked() {
-            let wert = if b.zugelassen.trim().is_empty() { Ok(None) } else { meter(&b.zugelassen).map(Some) };
-            match wert {
-                Ok(wert) => {
+            let eingabe = (|| -> R<_> {
+                let wert = if b.zugelassen.trim().is_empty() { None } else { Some(meter(&b.zugelassen)?) };
+                let flurstuecke: Vec<String> = g.baugrundstueck().iter().filter(|n| !b.ohne_flurstuecke.contains(*n)).cloned().collect();
+                if flurstuecke.is_empty() {
+                    return Err("Mindestens ein Flurstück ankreuzen.".into());
+                }
+                let entscheidung = match b.entscheid {
+                    None => None,
+                    Some(ergebnis) => Some(Entscheidung {
+                        ergebnis,
+                        durch: b.durch.trim().into(),
+                        datum: b.datum.trim().into(),
+                        bescheid: if b.bescheid.is_empty() { None } else { Some(Bindung::an(r, &b.bescheid)?) },
+                    }),
+                };
+                Ok((wert, flurstuecke, entscheidung))
+            })();
+            match eingabe {
+                Ok((wert, flurstuecke, entscheidung)) => {
                     let a = Ausnahme {
                         auflage: b.ausnahme.clone(),
                         hauslage: b.lage.clone(),
@@ -424,12 +518,15 @@ impl Ansicht {
                             begruendung: b.begruendung.trim().into(),
                             beleg: b.beleg.trim().into(),
                         },
+                        flurstuecke,
+                        entscheidung,
                     };
                     if self.auflage(Vorgang::Ausnahme(a)) {
                         let b = &mut self.bau;
-                        for t in [&mut b.zugelassen, &mut b.begruendung, &mut b.beleg] {
+                        for t in [&mut b.zugelassen, &mut b.begruendung, &mut b.beleg, &mut b.durch, &mut b.datum] {
                             t.clear();
                         }
+                        b.entscheid = None;
                         b.ausnahme_unten = false;
                     }
                 }
@@ -440,11 +537,14 @@ impl Ansicht {
     }
 
     fn freigabe_eingeben(&mut self, ui: &mut Ui) {
-        let Some((sperren, frei)) = self.ergebnis().map(|e| (e.sperren.clone(), e.freigabe.clone())) else { return };
+        let Some((sperren, frei, verfallen)) = self.ergebnis().map(|e| (e.sperren.clone(), e.freigabe.clone(), e.verfallen.clone())) else { return };
         ui.label(bold(format!("Freigabe · {}", self.bau.lage), 14.));
         if let Some(t) = frei {
             ui.label(txt(t).color(GUT));
             return;
+        }
+        if let Some(t) = verfallen {
+            ui.label(txt(t).color(RED));
         }
         if !sperren.is_empty() {
             ui.label(txt("Nicht freigabefähig:").color(WARNUNG));

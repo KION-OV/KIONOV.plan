@@ -37,8 +37,12 @@ pub(crate) struct Befund {
     pub ist: String,
     pub soll: String,
     pub urteil: Urteil,
-    /// Ausnahme für diese Hauslage und ob sie belegt ist.
+    /// Ausnahme für diese Hauslage auf diesem Baugrundstück und ob sie wirkt.
     pub ausnahme: Option<bool>,
+    /// EUR-08: Warum eine eingetragene Ausnahme hier nicht wirkt.
+    pub ausnahme_grund: String,
+    /// EUR-08: Geänderte Grundlagen. Die Auflage ist damit zu überprüfen.
+    pub veraltet: Vec<String>,
 }
 impl Befund {
     pub(crate) fn titel(&self) -> String {
@@ -338,10 +342,13 @@ struct Messung {
     /// Maß mit allen Vorbauten, dahinter zusätzlich mit einem ungeregelten
     /// Dachüberstand.
     mit_vorbau: Option<[f64; 2]>,
+    /// EUR-08: Verweise auf eine frühere Ausgabe.
+    veraltet: Vec<String>,
 }
 impl Messung {
-    fn neu(a: &Auflage) -> Self {
-        let mut m = Self { mass: None, grenze: None, ist: OHNE_MASS.into(), soll: String::new(), offen: vec![], schranke: vec![], mit_dach: None, mit_vorbau: None };
+    fn neu(l: &Lagebild, a: &Auflage) -> Self {
+        let belege = a.belege(l.g, &l.book.regelwerk);
+        let mut m = Self { mass: None, grenze: None, ist: OHNE_MASS.into(), soll: String::new(), offen: vec![], schranke: vec![], mit_dach: None, mit_vorbau: None, veraltet: belege.veraltet };
         if !a.unsicher.trim().is_empty() {
             m.offen.push(a.unsicher.trim().to_owned());
         }
@@ -355,6 +362,7 @@ impl Messung {
                 Some(_) => {}
             }
         }
+        m.offen.extend(belege.offen);
         m
     }
     /// Ansatz der Auflage. Ist er eingetragen, gilt aber nicht mehr, bleibt
@@ -402,14 +410,18 @@ pub(crate) fn pruefen(book: &Book, haus: &Hauslage) -> R<Pruefung> {
     let mut felder = None;
     for a in &auflagen.liste {
         let oben = messen(&l, a, &mut felder);
+        let namen = l.g.baugrundstueck();
         for (m, unten) in [(Some(oben), false), (messen_unten(&l, a), true)] {
             let Some(m) = m else { continue };
-            let ausnahme = auflagen.ausnahmen.iter().find(|x| x.auflage == a.name && x.hauslage == haus.name && x.unten == unten);
+            let ausnahme = auflagen.ausnahme_fuer(&a.name, &haus.name, unten, namen).map(|x| (x.umfasst(namen) || x.flurstuecke.is_empty(), x.wirkung(&book.regelwerk, namen)));
             out.befunde.push(urteilen(a, m, unten, ausnahme, &haus.vorbauten));
         }
     }
     if let Some(f) = felder {
         (out.waende, out.ecken) = (f.waende, f.ecken);
+    }
+    if auflagen.grenzen.is_none() {
+        out.hinweise.push("Für die Grundstücksgrenzen ist keine Grundlage eingetragen. Gerechnet wird mit dem eingelesenen Kataster.".into());
     }
     let ohne: Vec<&str> = Art::ALLE.into_iter().filter(|x| !auflagen.liste.iter().any(|a| a.art == *x)).map(Art::titel).collect();
     if !ohne.is_empty() {
@@ -420,7 +432,7 @@ pub(crate) fn pruefen(book: &Book, haus: &Hauslage) -> R<Pruefung> {
 
 fn messen(l: &Lagebild, a: &Auflage, felder: &mut Option<Felder>) -> Messung {
     let regeln = &l.book.regelwerk;
-    let mut m = Messung::neu(a);
+    let mut m = Messung::neu(l, a);
     m.soll = soll(a);
     // Vorgaben
     let mut wert = None;
@@ -581,7 +593,7 @@ fn messen_unten(l: &Lagebild, a: &Auflage) -> Option<Messung> {
     if !geregelt && (!l.unten_ragt() || a.art == Art::Baugrenze && mass <= FLAECHE) {
         return None;
     }
-    let mut m = Messung::neu(a);
+    let mut m = Messung::neu(l, a);
     m.ist = beschreiben(a.art, mass);
     if !geregelt {
         m.offen.push(fehlt(a, Posten::Unten));
@@ -603,7 +615,7 @@ fn messen_unten(l: &Lagebild, a: &Auflage) -> Option<Messung> {
 }
 
 /// Vorgabe der Auflage in Worten.
-fn soll(a: &Auflage) -> String {
+pub(super) fn soll(a: &Auflage) -> String {
     let art = a.art;
     let regel = match (art, &a.wert) {
         (Art::Baugrenze, _) => "vollständig innerhalb".to_owned(),
@@ -623,11 +635,15 @@ fn soll(a: &Auflage) -> String {
     }
 }
 
-fn urteilen(a: &Auflage, m: Messung, unten: bool, ausnahme: Option<&Ausnahme>, vorbauten: &[haus::Vorbau]) -> Befund {
+fn urteilen(a: &Auflage, m: Messung, unten: bool, ausnahme: Option<(bool, R<f64>)>, vorbauten: &[haus::Vorbau]) -> Befund {
     let art = a.art;
-    let belegt = ausnahme.map(Ausnahme::belegt);
-    // Eine belegte Ausnahme ersetzt die Grenze. Ohne Beleg ändert sie nichts.
-    let zugelassen = ausnahme.filter(|x| x.belegt()).and_then(|x| x.wert);
+    // Eine belegte Ausnahme für dieses Grundstück ersetzt die Grenze. Sonst
+    // ändert sie nichts.
+    let (hier, zugelassen, ausnahme_grund) = match ausnahme {
+        None => (false, None, String::new()),
+        Some((hier, Ok(w))) => (hier, Some(w), String::new()),
+        Some((hier, Err(t))) => (hier, None, t),
+    };
     let grenze = m.grenze.map(|g| zugelassen.unwrap_or(g));
     let toleranz = if art.einheit() == "m²" { FLAECHE } else { RUNDUNG };
     let vergleichen = |mass: Option<f64>| match (mass, grenze) {
@@ -659,7 +675,7 @@ fn urteilen(a: &Auflage, m: Messung, unten: bool, ausnahme: Option<&Ausnahme>, v
     if let Some(z) = zugelassen {
         soll = format!("{soll}. Belegte Ausnahme: {}", art.mass(z));
     }
-    Befund { auflage: a.name.clone(), art, unten, mass: m.mass, grenze, ist: m.ist, soll, urteil, ausnahme: belegt }
+    Befund { auflage: a.name.clone(), art, unten, mass: m.mass, grenze, ist: m.ist, soll, urteil, ausnahme: hier.then_some(zugelassen.is_some()), ausnahme_grund, veraltet: m.veraltet }
 }
 
 /// Punkt am Haus, Punkt auf der Grenze und die Grenzstrecke dazu.

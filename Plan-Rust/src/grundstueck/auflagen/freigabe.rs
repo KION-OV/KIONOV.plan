@@ -40,6 +40,8 @@ struct Geprueft<'a> {
     ausnahmen: Vec<&'a Ausnahme>,
     profile: Vec<String>,
     bezug: &'a regelwerk::Projektbezug,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    grenzen: Option<&'a Grenzbezug>,
 }
 fn stand(book: &Book, haus: &Hauslage) -> R<String> {
     let g = book.site.grundstueck.as_deref().ok_or("Zuerst ein Kataster einlesen.")?;
@@ -55,6 +57,7 @@ fn stand(book: &Book, haus: &Hauslage) -> R<String> {
         ausnahmen: g.auflagen.ausnahmen.iter().filter(|x| x.hauslage == haus.name).collect(),
         profile: book.regelwerk.auswahl_profile().iter().map(|p| p.inhalt()).collect(),
         bezug: &book.regelwerk.bezug,
+        grenzen: g.auflagen.grenzen.as_ref(),
     }))
 }
 
@@ -80,15 +83,28 @@ pub(crate) fn sperren(book: &Book, p: &Pruefung) -> Vec<String> {
     out.extend(p.ueberbau.iter().map(|t| format!("{t}.")));
     // Auch eine unnötige Ausnahme muss belegt sein, sonst bleibt sie als
     // stillschweigende Zusage im Projekt stehen.
-    for x in a.ausnahmen.iter().filter(|x| x.hauslage == p.hauslage && !x.belegt()) {
-        out.push(format!("Unbelegte Ausnahme von {}{}: Es fehlt {}.", x.auflage, if x.unten { " · Untergeschosse" } else { "" }, x.fehlt().join(" und ")));
+    // EUR-08: Eine Entscheidung für andere Flurstücke zählt hier nicht.
+    let r = &book.regelwerk;
+    let namen = g.baugrundstueck();
+    let eigene: Vec<&Ausnahme> = a.ausnahmen.iter().filter(|x| x.hauslage == p.hauslage && (x.flurstuecke.is_empty() || x.umfasst(namen))).collect();
+    for x in &eigene {
+        let was = format!("{}{}", x.auflage, if x.unten { " · Untergeschosse" } else { "" });
+        if !x.belegt() {
+            out.push(format!("Unbelegte Ausnahme von {was}: Es fehlt {}.", x.fehlt().join(" und ")));
+        } else if let (Err(t), Some(Ergebnis::Erteilt)) = (x.wirkung(r, namen), x.entscheidung.as_ref().map(|e| e.ergebnis)) {
+            out.push(format!("Ausnahme von {was}: {t}."));
+        }
+    }
+    if a.grenzen.is_none() && !a.liste.is_empty() {
+        out.push("Für die Grundstücksgrenzen ist keine Grundlage eingetragen.".into());
     }
     if !p.entwurf.is_empty() {
         out.push(format!("Das Baugrundstück ist ein Entwurf: {}.", p.entwurf.join(", ")));
     }
-    let r = &book.regelwerk;
-    let genutzt: BTreeSet<(&str, &str)> = a.liste.iter().flat_map(|x| x.angaben()).map(|(_, w)| (w.profil.as_str(), w.fassung.as_str())).collect();
-    for (k, f) in &genutzt {
+    let bescheide = eigene.iter().filter_map(|x| x.entscheidung.as_ref()?.bescheid.clone());
+    let genutzt: BTreeSet<Bindung> = a.liste.iter().flat_map(Auflage::bindungen).chain(a.grenzen.iter().map(|x| x.grundlage.clone())).chain(bescheide).collect();
+    let profile: BTreeSet<(&str, &str)> = genutzt.iter().map(|b| (b.profil.as_str(), b.fassung.as_str())).collect();
+    for (k, f) in profile {
         if let Some(q) = r.profil(k, f) {
             out.extend(q.sperren(&r.bezug).iter().map(|s| s.zeile()));
         }
@@ -108,6 +124,13 @@ pub(crate) fn gilt<'a>(book: &'a Book, haus: &Hauslage, p: &Pruefung) -> Option<
     let g = book.site.grundstueck.as_deref()?;
     let f = g.auflagen.freigaben.iter().rev().find(|f| f.hauslage == haus.name)?;
     (stand(book, haus).ok()? == f.stand && sperren(book, p).is_empty()).then_some(f)
+}
+
+/// EUR-08: Freigabe, die durch eine spätere Änderung nicht mehr gilt.
+pub(crate) fn veraltet<'a>(book: &'a Book, haus: &Hauslage, p: &Pruefung) -> Option<&'a Freigabe> {
+    let g = book.site.grundstueck.as_deref()?;
+    let f = g.auflagen.freigaben.iter().rev().find(|f| f.hauslage == haus.name)?;
+    gilt(book, haus, p).is_none().then_some(f)
 }
 
 impl crate::app::Plan {

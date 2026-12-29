@@ -24,7 +24,8 @@ pub(crate) fn auflagen(r: &Regelwerk) -> R<Vec<Auflage>> {
     let wert = |w: f64, abschnitt: &str| angabe(w, abschnitt).binden(r).map(Some);
     let saetze = |liste: &[(Posten, f64)]| liste.iter().map(|&(p, w)| Ok((p, ansatz(r, w)?))).collect::<R<BTreeMap<_, _>>>();
     let herkunft = || Some(Herkunft { dokument: PLAN.into(), stand: STAND.into() });
-    let neu = Auflage::neu;
+    let grundlage = Some(Bindung::an(r, PROFIL)?); // EUR-08
+    let neu = |name: &str, art: Art| Auflage { grundlage: grundlage.clone().filter(|_| art.verlauf() != Verlauf::Keiner), ..Auflage::neu(name, art) };
     Ok(vec![
         Auflage {
             wert: wert(0.8, "7.1")?,
