@@ -16,6 +16,7 @@ mod sicht;
 mod uebergabe;
 mod wind;
 use geometrie::{Dach, Haus, Kanal, Schnitt, Typ, XY};
+pub(crate) use wind::dach::Dachwind; // LIVE-06
 
 const EPS: f64 = 1e-7;
 const LATTE: &str = "Gebäudeklima EN 1991";
@@ -93,6 +94,22 @@ impl Eingabe {
         let w = self.schnee.as_ref()?;
         let (sk, ce, ct) = schnee::standort(self, w).ok()?;
         Some((0.8 * ce * ct * sk, w.beleg.clone()))
+    }
+    /// LIVE-06 · Belegter Winddruck mit seiner Quelle. Es gilt die ungünstigste
+    /// Richtung, Profile vergleicht der Wert in 10 m Höhe.
+    pub(crate) fn staudruck(&self) -> Option<(crate::ueberschlag::standort::Windansatz, String)> {
+        use crate::ueberschlag::standort::Windansatz;
+        let w = self.wind.as_ref()?;
+        beleg(&w.beleg, &self.land, "Windstandort und Windprofil").ok()?;
+        w.richtung
+            .iter()
+            .filter_map(|r| match (&r.profil, r.qp) {
+                (Some(p), _) => Some(Windansatz::Profil(p.clone())),
+                (None, q) => q.map(Windansatz::Wert),
+            })
+            .filter_map(|a| Some((a.druck(10.).ok()?, a)))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, a)| (a, w.beleg.clone()))
     }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

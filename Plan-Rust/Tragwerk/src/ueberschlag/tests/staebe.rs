@@ -7,9 +7,10 @@ use crate::{
     druckglied::ueberschlag::tragkraft,
     holzbau::ueberschlag::{druckstab, Holz},
 };
-use holzlage::{balkendecke, dachstuhl, formbeiwert, Fest};
+use holzlage::{balkendecke, dachstuhl, formbeiwert, Dachklima, Fest};
 use stab::Stab;
 
+const SCHNEE: Dachklima = Dachklima { schnee: 0.68, hoch: false, wind: None };
 const WOHNEN: Dauerlast = Dauerlast { kurz: false, psi2: 0.3 };
 
 /// Sollwerte sind auf zwei Stellen gerundet.
@@ -119,7 +120,7 @@ fn satteldach(mittelpfette: bool) -> (Dachlage, Vec<Fest>) {
 #[test]
 fn sparren_gegen_handrechnung() {
     let (d, fest) = satteldach(false);
-    let (l, kraefte) = dachstuhl(&d, 0., &fest, 0.68, true);
+    let (l, kraefte) = dachstuhl(&d, 0., &fest, SCHNEE, true);
     assert_eq!((l.anzahl, l.ohne_auflager, l.angenommen), (20, 0, true));
     nah(l.spannweite, 7.071, 1e-3);
     let w = l.regel.unwrap();
@@ -137,7 +138,7 @@ fn sparren_gegen_handrechnung() {
 #[test]
 fn mittelpfette_entlastet_die_sparren() {
     let (d, fest) = satteldach(true);
-    let (l, kraefte) = dachstuhl(&d, 0., &fest, 0.68, true);
+    let (l, kraefte) = dachstuhl(&d, 0., &fest, SCHNEE, true);
     nah(l.spannweite, 7.071 / 2., 1e-3);
     let eta = l.regel.unwrap().durchbiegung;
     assert!((2.56 / 10. ..=2.56 / 7.).contains(&eta), "{eta}");
