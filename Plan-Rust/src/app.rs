@@ -248,6 +248,7 @@ pub struct Plan {
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
+    pub(crate) fortschreibung: Box<crate::kostenfortschreibung::Werkzeug>, // PLN-10
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -484,6 +485,7 @@ impl Plan {
             einheiten: Default::default(), // BIM-34
             listen: Default::default(), // PLN-08
             leistungen: Default::default(), // PLN-09
+            fortschreibung: Default::default(), // PLN-10
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -1112,6 +1114,7 @@ impl Plan {
         self.einheiten = Default::default(); // BIM-34
         self.listen = Default::default(); // PLN-08
         self.leistungen = Default::default(); // PLN-09
+        self.fortschreibung = Default::default(); // PLN-10
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();

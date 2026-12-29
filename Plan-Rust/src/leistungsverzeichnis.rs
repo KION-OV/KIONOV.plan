@@ -10,14 +10,15 @@ use crate::{
     kern::{Doc, Item, Kind},
     listen::{plan, Abzug, Bezug, Menge, Umrisse},
     mitrechnung::{
-        kosten::{self, katalog::Katalog, Bauteil, Gebaeudekosten, Herkunft},
+        kosten::{self, katalog::Katalog, Bauteil, Fremd, Gebaeudekosten, Herkunft},
         mengenliste::{zahl, Einheit, Posten, Zustand},
     },
+    kostenfortschreibung::Preisstand,
     richtpreise::{KeinPreis, Sprache},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-mod angaben;
+pub(crate) mod angaben;
 mod ausgabe;
 pub(crate) mod auftrag;
 mod blatt;
@@ -75,6 +76,8 @@ pub(crate) struct Position {
     pub menge: Option<f64>,
     /// Euro je Einheit.
     pub preis: Option<f64>,
+    /// PLN-10 · Preis in seiner eigenen Währung, wenn sie nicht Euro ist.
+    pub fremd: Option<Fremd>,
     /// Summe der gerundeten Beträge je Bauteil wie in den Baukosten.
     pub cent: Option<i64>,
     pub ansaetze: Vec<Ansatz>,
@@ -133,6 +136,8 @@ pub(crate) struct Verzeichnis {
     pub quelle: Option<String>,
     /// Bei mehreren Häusern: welches gerechnet ist.
     pub haus: Option<String>,
+    /// PLN-10 · Ausgabe des Preisverzeichnisses hinter den Preisen.
+    pub preisstand: Option<Preisstand>,
 }
 impl Verzeichnis {
     pub fn position(&self, schluessel: &str) -> Option<&Position> {
@@ -208,12 +213,15 @@ pub(crate) fn loecher(d: &Doc, wand: u32) -> Vec<Loch> {
     d.items.iter().filter_map(|o| Loch::neu(w, o)).collect()
 }
 
-/// Menge einer Kostenzeile mit den einzelnen Öffnungen als Abzug.
-fn menge(doc: &Doc, book: &Book, b: &Bauteil, z: &kosten::Zeile) -> Menge {
+/// Menge einer Kostenzeile, bei `genau` mit den einzelnen Öffnungen als Abzug.
+fn menge(doc: &Doc, book: &Book, b: &Bauteil, z: &kosten::Zeile, genau: bool) -> Menge {
     let p = &b.posten;
     let Some(wert) = z.menge else {
         return Menge::fehlt(z.einheit, z.offen.clone().unwrap_or_else(|| "Die Menge fehlt.".into()));
     };
+    if !genau {
+        return Menge::neu(wert, z.einheit, "");
+    }
     let mut weg = p.herleitung.clone();
     if z.einheit != p.einheit || (wert - p.menge).abs() > 1e-9 {
         let daraus = format!("{} {}", zahl(wert, 3), z.einheit.kurz());
@@ -269,6 +277,7 @@ struct Kopf {
     quelle: String,
     einheit: Einheit,
     preis: Option<f64>,
+    fremd: Option<Fremd>,
 }
 impl Kopf {
     /// Bauteil ohne Preisposition. Die Position bleibt offen.
@@ -282,14 +291,21 @@ impl Kopf {
             quelle: String::new(),
             einheit: b.posten.einheit,
             preis: None,
+            fremd: None,
         }
     }
     fn neu(b: &Bauteil, z: &kosten::Zeile, k: Option<&Katalog>) -> Self {
         let titel = kosten::typtitel(&b.typ);
         let (schluessel, vorgabe) = if b.herkunft == Herkunft::Einzelpreis {
             // Verschiedene Einzelpreise ergeben eigene Positionen.
-            let preis = z.preis.unwrap_or_default();
-            (format!("einzel|{}|{preis:.4}", b.typ), format!("{titel} · Einzelpreis"))
+            // Der Kurs gehört nicht zur Kennung, sonst wäre jeder neue Kurs eine
+            // neue Position.
+            let preis = match (&z.fremd, z.preis) {
+                (Some(f), _) => format!("{:.4} {}", f.preis, f.waehrung),
+                (None, Some(v)) => format!("{v:.4}"),
+                (None, None) => "offen".into(),
+            };
+            (format!("einzel|{}|{preis}", b.typ), format!("{titel} · Einzelpreis"))
         } else if let Some(kodex) = &z.kodex {
             let mut s = format!("kodex|{kodex}|{}", z.einheit.kurz());
             let mut text = z.leistung.clone();
@@ -311,6 +327,7 @@ impl Kopf {
             quelle: z.quelle.clone(),
             einheit: z.einheit,
             preis: z.preis,
+            fremd: z.fremd.clone(),
         }
     }
 }
@@ -322,7 +339,15 @@ fn nach_dicke(k: Option<&Katalog>, kodex: &str, einheit: Einheit) -> bool {
 
 /// Leistungsverzeichnis zu schon gerechneten Baukosten.
 pub(crate) fn lesen(doc: &Doc, book: &Book, g: &Gebaeudekosten, k: Option<&Katalog>) -> Verzeichnis {
-    let umrisse = Umrisse::lesen(doc, book);
+    zusammenstellen(doc, book, g, k, true)
+}
+/// PLN-10 · Nur Positionen, Mengen und Beträge, ohne Umrisse und Abzüge. Für
+/// den Vergleich mit einem Stand beim Zeichnen.
+pub(crate) fn ueberblick(doc: &Doc, book: &Book, g: &Gebaeudekosten, k: Option<&Katalog>) -> Verzeichnis {
+    zusammenstellen(doc, book, g, k, false)
+}
+fn zusammenstellen(doc: &Doc, book: &Book, g: &Gebaeudekosten, k: Option<&Katalog>, genau: bool) -> Verzeichnis {
+    let umrisse = genau.then(|| Umrisse::lesen(doc, book));
     let mut je = BTreeMap::<String, Position>::new();
     let mut enthalten = BTreeMap::<(String, String), usize>::new();
     let mut gesehen = BTreeMap::<(&str, &str), usize>::new();
@@ -341,7 +366,7 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, g: &Gebaeudekosten, k: Option<&Katal
             bezeichnung: p.bezeichnung.clone(),
             geschoss: p.geschoss,
             objekt: p.objekt,
-            bezug: umrisse.zu(doc, book, p),
+            bezug: umrisse.as_ref().map_or(Bezug::Keiner, |u| u.zu(doc, book, p)),
             menge,
             cent,
             offen,
@@ -356,7 +381,7 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, g: &Gebaeudekosten, k: Option<&Katal
             einordnen(&mut je, Kopf::offen(b), p, ansatz(menge, None, Some(grund)));
         }
         for z in &b.zeilen {
-            let mut a = ansatz(menge(doc, book, b, z), z.cent, z.offen.clone());
+            let mut a = ansatz(menge(doc, book, b, z, genau), z.cent, z.offen.clone());
             a.hinweis = z.hinweis.clone();
             einordnen(&mut je, Kopf::neu(b, z, k), p, a);
         }
@@ -379,11 +404,12 @@ pub(crate) fn lesen(doc: &Doc, book: &Book, g: &Gebaeudekosten, k: Option<&Katal
         netto: g.netto,
         quelle: k.map(|k| k.kopf.quellenangabe()),
         haus: kosten::nur_dieses_haus(book),
+        preisstand: k.map(Preisstand::aus),
     }
 }
 
 fn einordnen(je: &mut BTreeMap<String, Position>, kopf: Kopf, p: &Posten, mut a: Ansatz) {
-    let Kopf { mut schluessel, vorgabe, kodex, quelle, einheit, preis } = kopf;
+    let Kopf { mut schluessel, vorgabe, kodex, quelle, einheit, preis, fremd } = kopf;
     // Eine Position hat genau einen Einheitspreis.
     while je.get(&schluessel).is_some_and(|q| q.preis.zip(preis).is_some_and(|(x, y)| x != y)) {
         schluessel.push('#');
@@ -402,12 +428,14 @@ fn einordnen(je: &mut BTreeMap<String, Position>, kopf: Kopf, p: &Posten, mut a:
         einheit,
         menge: None,
         preis: None,
+        fremd: None,
         cent: None,
         ansaetze: Vec::new(),
         offen: Vec::new(),
         hinweise: Vec::new(),
     });
     q.preis = q.preis.or(preis);
+    q.fremd = q.fremd.take().or(fremd);
     // Bei verschiedenen Zusätzen gilt der kürzeste Text für alle.
     if (vorgabe.len(), &vorgabe) < (q.vorgabe.len(), &q.vorgabe) {
         q.vorgabe = vorgabe;

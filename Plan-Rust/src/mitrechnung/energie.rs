@@ -99,6 +99,7 @@ fn stand(e: &Entwurf) -> Stand {
         annahmen: e.annahmen_waerme.clone(),
         offen,
         meldungen: meldungen(e),
+        ..Default::default()
     }
 }
 

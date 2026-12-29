@@ -94,6 +94,7 @@ impl Plan {
     pub(crate) fn leistungen_oeffnen(&mut self) {
         self.tool(Tool::Select);
         self.listen.fenster = false;
+        self.fortschreibung.fenster = false; // PLN-10
         self.leistungen.fenster = true;
     }
     /// Eintrag unter den Geschossen im Projektbrowser.

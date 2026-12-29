@@ -13,8 +13,8 @@ use serde_json::{json, Value};
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "leistungsverzeichnis",
     titel: "Leistungsverzeichnis",
-    beschreibung: "Positionen mit eigenem Kurz- und Langtext versehen, einem Gewerk zuweisen und Stände der Mengen festhalten oder löschen.",
-    anleitung: "Fachauftrag Leistungsverzeichnis. „position“ ist der „schluessel“ aus „daten“, unverändert übernommen. „text“ setzt Kurztext (eine Zeile, höchstens 200 Zeichen) und Langtext. Ein fehlendes Feld bleibt, wie es ist, ein leerer Text stellt den Vorschlag wieder her. „gewerk“ hängt die Position um, ohne Angabe gilt wieder der Vorschlag. „stand_festhalten“ merkt sich die heutigen Mengen unter einem neuen Namen, „stand_loeschen“ entfernt einen Stand. Mengen, Abzüge und Beträge rechnet das Programm aus dem Modell. Sie lassen sich hier nicht ändern. Preise ändert der Fachauftrag Baukosten. Schreibe keine Texte aus einem Preisverzeichnis oder einer Norm aus dem Gedächtnis und behaupte keine Eigenschaften, die nicht im Auftrag stehen. Genau ein Vorgang je Antwort.",
+    beschreibung: "Positionen mit eigenem Kurz- und Langtext versehen, einem Gewerk zuweisen und Stände der Mengen und Beträge festhalten oder löschen.",
+    anleitung: "Fachauftrag Leistungsverzeichnis. „position“ ist der „schluessel“ aus „daten“, unverändert übernommen. „text“ setzt Kurztext (eine Zeile, höchstens 200 Zeichen) und Langtext. Ein fehlendes Feld bleibt, wie es ist, ein leerer Text stellt den Vorschlag wieder her. „gewerk“ hängt die Position um, ohne Angabe gilt wieder der Vorschlag. „stand_festhalten“ merkt sich die heutigen Mengen und Beträge unter einem neuen Namen, „stand_loeschen“ entfernt einen Stand. Mengen, Abzüge und Beträge rechnet das Programm aus dem Modell. Sie lassen sich hier nicht ändern. Preise ändert der Fachauftrag Baukosten. Schreibe keine Texte aus einem Preisverzeichnis oder einer Norm aus dem Gedächtnis und behaupte keine Eigenschaften, die nicht im Auftrag stehen. Genau ein Vorgang je Antwort.",
     schema,
     auszug,
     vorschau,

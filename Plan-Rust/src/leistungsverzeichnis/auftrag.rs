@@ -1,10 +1,11 @@
 //! Die eine Fachoperation für das Leistungsverzeichnis. Fenster und KI-Agent
 //! ändern Texte, Gewerke und Stände nur damit.
-use super::angaben::{grundschluessel, standname, Stand, STAENDE};
+use super::angaben::{grundschluessel, Stand};
 use super::{lesen, Gewerk, Verzeichnis};
 use crate::{
     app::Plan,
     detail::Book,
+    kern::Doc,
     mitrechnung::{
         kosten::{self, katalog},
         mengenliste::Speicher,
@@ -33,7 +34,7 @@ pub(crate) enum Auftrag {
         #[serde(default)]
         gewerk: Option<Gewerk>,
     },
-    /// Heutige Mengen unter einem Namen festhalten.
+    /// Heutige Mengen und Beträge unter einem Namen festhalten.
     StandFesthalten { name: String },
     StandLoeschen { name: String },
 }
@@ -72,25 +73,9 @@ impl Auftrag {
                 }
             }
             Self::StandFesthalten { name } => {
-                standname(name)?;
-                if l.stand(name.trim()).is_some() {
-                    return Err(format!("Einen Stand „{}“ gibt es schon.", name.trim()));
-                }
-                if l.staende.len() >= STAENDE {
-                    return Err(format!("Es sind schon {STAENDE} Stände festgehalten. Zuerst einen löschen."));
-                }
-                if v.positionen.is_empty() {
-                    return Err("Das Leistungsverzeichnis hat noch keine Positionen.".into());
-                }
-                l.staende.push(Stand::neu(name, datum, v, |ix| book.level_name(ix)));
+                l.festhalten(Stand::mit_kosten(name, datum, v, book, None))?;
             }
-            Self::StandLoeschen { name } => {
-                let vorher = l.staende.len();
-                l.staende.retain(|s| s.name != name.trim());
-                if l.staende.len() == vorher {
-                    return Err(format!("Einen Stand „{}“ gibt es nicht.", name.trim()));
-                }
-            }
+            Self::StandLoeschen { name } => l.loeschen(name)?,
         }
         l.pruefe()?;
         if b.costs == book.costs {
@@ -122,9 +107,13 @@ impl Auftrag {
 impl Plan {
     /// Leistungsverzeichnis zum heutigen Modell, ohne Zwischenspeicher.
     pub(crate) fn leistungsverzeichnis(&self) -> Verzeichnis {
-        let k = katalog::fuer(&self.book);
-        kosten::gebaeude(&mut Speicher::default(), &self.doc, &self.book, k.as_deref(), &Abbruch::default())
-            .map(|g| lesen(&self.doc, &self.book, &g, k.as_deref()))
-            .unwrap_or_default()
+        aus_modell(&self.doc, &self.book)
     }
+}
+/// Leistungsverzeichnis zu einem Modell, etwa zu einer gemerkten Variante.
+pub(crate) fn aus_modell(doc: &Doc, book: &Book) -> Verzeichnis {
+    let k = katalog::fuer(book);
+    kosten::gebaeude(&mut Speicher::default(), doc, book, k.as_deref(), &Abbruch::default())
+        .map(|g| lesen(doc, book, &g, k.as_deref()))
+        .unwrap_or_default()
 }

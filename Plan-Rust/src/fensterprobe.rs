@@ -44,6 +44,7 @@ pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
 pub(crate) mod wandformbild; // BIM-46
 mod leistungsbild; // PLN-09
+pub(crate) mod kostenstandbild; // PLN-10
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -207,6 +208,8 @@ const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
 const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
 /// PLN-09: Erstes Bild des Leistungsverzeichnisses.
 const LEISTUNGSBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
+/// PLN-10: Erstes Bild der Kostenfortschreibung.
+const KOSTENSTANDBILD: usize = LEISTUNGSBILD + leistungsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -498,6 +501,7 @@ impl Plan {
         names.extend(tragwerksbild::NAMEN); // LIVE-05
         names.extend(wandformbild::NAMEN); // BIM-46
         names.extend(leistungsbild::NAMEN); // PLN-09
+        names.extend(kostenstandbild::NAMEN); // PLN-10
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -688,6 +692,7 @@ impl Plan {
                             || *n == TRAGWERKSBILD // LIVE-05
                             || *n == WANDFORMBILD // BIM-46
                             || *n == LEISTUNGSBILD // PLN-09
+                            || *n == KOSTENSTANDBILD // PLN-10
                     })
                 {
                     r.index = first;
@@ -800,6 +805,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= KOSTENSTANDBILD => kostenstandbild::screen(self, n - KOSTENSTANDBILD), // PLN-10
                 n if n >= LEISTUNGSBILD => leistungsbild::screen(self, n - LEISTUNGSBILD), // PLN-09
                 n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
                 n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05

@@ -81,6 +81,7 @@ impl Plan {
     pub(crate) fn listen_oeffnen(&mut self) {
         self.tool(Tool::Select);
         self.leistungen.fenster = false; // PLN-09: gleicher Platz
+        self.fortschreibung.fenster = false; // PLN-10
         self.listen.fenster = true;
     }
     /// Eintrag unter den Geschossen im Projektbrowser.

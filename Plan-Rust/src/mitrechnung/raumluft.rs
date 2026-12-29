@@ -40,5 +40,5 @@ fn stand(e: &Entwurf) -> Stand {
             ort: None,
         })
         .collect();
-    Stand { guete, werte, annahmen: e.annahmen_luft.clone(), offen: e.offen_luft.clone(), meldungen }
+    Stand { guete, werte, annahmen: e.annahmen_luft.clone(), offen: e.offen_luft.clone(), meldungen, ..Default::default() }
 }

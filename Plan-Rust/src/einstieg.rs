@@ -343,6 +343,8 @@ pub(crate) enum Action {
     Schedules,
     /// PLN-09 · Leistungsverzeichnis nach Gewerken.
     Leistungen,
+    /// PLN-10 · Kostenstände vergleichen, Budget und Kurse.
+    Fortschreibung,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -1043,6 +1045,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Positionen nach Gewerken mit Mengen, Abzügen, Beträgen und festgehaltenen Ständen"
     ),
     cmd!(
+        Action::Fortschreibung,
+        "Kostenfortschreibung",
+        "",
+        "rect",
+        "Kostenstände festhalten und vergleichen, Budget und Wechselkurse eintragen"
+    ),
+    cmd!(
         Action::Schedules,
         "Listen und Raumbuch",
         "",
@@ -1560,6 +1569,7 @@ impl Plan {
             Action::Units => self.einheiten.fenster = true, // BIM-34
             Action::Schedules => self.listen_oeffnen(), // PLN-08
             Action::Leistungen => self.leistungen_oeffnen(), // PLN-09
+            Action::Fortschreibung => self.fortschreibung_oeffnen(), // PLN-10
             Action::References => self.open_references(),
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05

@@ -1,8 +1,14 @@
 //! Was das Projekt vom Leistungsverzeichnis speichert: eigene Texte, eigene
 //! Gewerke und festgehaltene Stände. Mengen des heutigen Modells stehen nie
-//! darin, Texte und Preise des Preisverzeichnisses auch nicht.
+//! darin, Texte des Preisverzeichnisses auch nicht. Ein Stand hält seit PLN-10
+//! die Einheitspreise und Beträge seines Tages fest. Nur so bleibt er gleich,
+//! wenn ein neues Preisverzeichnis eingelesen wird.
 use super::{Gewerk, Position, Verzeichnis};
-use crate::mitrechnung::mengenliste::Einheit;
+use crate::{
+    detail::Book,
+    kostenfortschreibung::{Kostenkopf, Lage},
+    mitrechnung::{kosten::Fremd, mengenliste::Einheit},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,7 +18,7 @@ pub(super) const KURZ: usize = 200;
 pub(super) const LANG: usize = 4000;
 const NAME: usize = 60;
 /// So viele Stände hält ein Projekt höchstens fest.
-pub(super) const STAENDE: usize = 12;
+pub(crate) const STAENDE: usize = 12;
 
 /// Teil von [`crate::kosten::Costs`].
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -37,12 +43,15 @@ pub(crate) struct Angabe {
     pub gewerk: Option<Gewerk>,
 }
 
-/// Festgehaltene Mengen. Preise gehören zu PLN-10.
+/// Festgehaltene Mengen und Beträge. Stände aus PLN-09 haben nur Mengen.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Stand {
     pub name: String,
     pub datum: String,
+    /// PLN-10 · Summe, Aufschläge, Preisstand und Variante.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kosten: Option<Kostenkopf>,
     pub positionen: Vec<Standposition>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +61,14 @@ pub(crate) struct Standposition {
     pub gewerk: Gewerk,
     pub kurztext: String,
     pub einheit: Einheit,
+    /// PLN-10 · Euro je Einheit am Tag des Stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preis: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fremd: Option<Fremd>,
+    /// Woher der Preis kam.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub quelle: String,
     /// Bauteile mit ihrer dauerhaften Kennung.
     pub teile: BTreeMap<String, Standteil>,
 }
@@ -63,11 +80,18 @@ pub(crate) struct Standteil {
     /// Fehlt, wenn die Menge offen war.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub menge: Option<f64>,
+    /// PLN-10 · Fehlt, wenn der Betrag offen war.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cent: Option<i64>,
+    /// PLN-10 · Lage im Grundriss. Damit lässt sich ein entferntes Bauteil
+    /// noch zeigen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lage: Option<Lage>,
 }
 
 /// Schlüssel, unter dem die Angaben einer Position stehen. Ein geänderter
 /// Einzelpreis lässt den Text stehen.
-pub(super) fn grundschluessel(schluessel: &str) -> &str {
+pub(crate) fn grundschluessel(schluessel: &str) -> &str {
     if schluessel.starts_with("einzel|") {
         schluessel.rsplit_once('|').map_or(schluessel, |t| t.0)
     } else {
@@ -112,6 +136,9 @@ impl Stand {
             gewerk: p.gewerk,
             kurztext: p.kurztext.clone(),
             einheit: p.einheit,
+            preis: p.preis.map(rund),
+            fremd: p.fremd.clone(),
+            quelle: p.quelle.clone(),
             teile: p
                 .ansaetze
                 .iter()
@@ -120,6 +147,8 @@ impl Stand {
                         name: a.bezeichnung.clone(),
                         geschoss: geschoss(a.geschoss),
                         menge: a.menge.wert.map(rund),
+                        cent: a.cent,
+                        lage: Lage::aus(&a.bezug),
                     };
                     (a.teil.clone(), t)
                 })
@@ -128,8 +157,15 @@ impl Stand {
         Self {
             name: name.trim().into(),
             datum: datum.into(),
+            kosten: None,
             positionen: v.positionen.iter().map(position).collect(),
         }
+    }
+    /// PLN-10 · Mengen, Preise und Aufschläge zusammen festhalten.
+    pub fn mit_kosten(name: &str, datum: &str, v: &Verzeichnis, book: &Book, variante: Option<String>) -> Self {
+        let mut s = Self::neu(name, datum, v, |ix| book.level_name(ix));
+        s.kosten = Some(Kostenkopf::neu(v, book, variante));
+        s
     }
     fn pruefe(&self) -> R<()> {
         standname(&self.name)?;
@@ -139,9 +175,13 @@ impl Stand {
         let mut gesehen = BTreeSet::new();
         for p in &self.positionen {
             let mengen = p.teile.values().all(|t| t.menge.is_none_or(|m| m.is_finite() && m.abs() < 1e12));
-            if !gesehen.insert(&p.schluessel) || !mengen {
+            let preis = p.preis.is_none_or(|v| v.is_finite() && v.abs() < 1e12);
+            if !gesehen.insert(&p.schluessel) || !mengen || !preis {
                 return Err(format!("Der Stand „{}“ ist beschädigt.", self.name));
             }
+        }
+        if let Some(k) = &self.kosten {
+            k.pruefe(self).map_err(|e| format!("Der Stand „{}“ ist beschädigt. {e}", self.name))?;
         }
         Ok(())
     }
@@ -155,6 +195,29 @@ impl Angaben {
     }
     pub fn stand(&self, name: &str) -> Option<&Stand> {
         self.staende.iter().find(|s| s.name == name)
+    }
+    /// Gemeinsam für das Leistungsverzeichnis und die Kostenfortschreibung.
+    pub fn festhalten(&mut self, s: Stand) -> R<()> {
+        standname(&s.name)?;
+        if self.stand(&s.name).is_some() {
+            return Err(format!("Einen Stand „{}“ gibt es schon.", s.name));
+        }
+        if self.staende.len() >= STAENDE {
+            return Err(format!("Es sind schon {STAENDE} Stände festgehalten. Zuerst einen löschen."));
+        }
+        if s.positionen.is_empty() {
+            return Err("Das Leistungsverzeichnis hat noch keine Positionen.".into());
+        }
+        self.staende.push(s);
+        Ok(())
+    }
+    pub fn loeschen(&mut self, name: &str) -> R<()> {
+        let vorher = self.staende.len();
+        self.staende.retain(|s| s.name != name.trim());
+        if self.staende.len() == vorher {
+            return Err(format!("Einen Stand „{}“ gibt es nicht.", name.trim()));
+        }
+        Ok(())
     }
     pub fn pruefe(&self) -> R<()> {
         if self.positionen.len() > 5000 {
