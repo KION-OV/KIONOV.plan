@@ -147,6 +147,7 @@ impl Source {
             durchbrueche: b.durchbrueche.clone(), // KOD-06
             keller: b.keller.clone(), // BIM-37
             schornsteine: b.schornsteine.clone(), // BIM-37
+            fussbodenheizung: b.fussbodenheizung.clone(), // HEI-03
             ..Book::default()
         };
         Self {
@@ -215,6 +216,7 @@ impl Source {
             && self.book.durchbrueche == p.book.durchbrueche // KOD-06
             && self.book.keller == p.book.keller // BIM-37
             && self.book.schornsteine == p.book.schornsteine // BIM-37
+            && self.book.fussbodenheizung == p.book.fussbodenheizung // HEI-03
             && raumbelag(&self.book) == belag
             && (!belag
                 || (self.book.rooms == p.book.rooms

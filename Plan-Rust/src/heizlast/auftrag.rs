@@ -1,6 +1,7 @@
 //! Gemeinsame Fachoperation für die Heizlast. Fenster und Agent übergeben
 //! dieselben Aufträge, der Agent als JSON mit `"auftrag"`. Aufträge sammeln
 //! sich als Vorschau und werden zusammen als ein Schritt übernommen.
+use super::heizflaeche::{self, Flaechenangabe};
 use super::*;
 use crate::analyse::raumhuelle::{Aufbau as Waermeschutz, Nach, Raumhuelle, Zone};
 
@@ -68,6 +69,30 @@ pub(super) enum Auftrag {
     BauteilLeeren {
         bauteil: String,
     },
+    /// HEI-02: Vor- und Rücklauf in °C. Ohne Nummer entsteht ein neuer Kreis.
+    Heizkreis {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nr: Option<u32>,
+        name: String,
+        vorlauf: f64,
+        ruecklauf: f64,
+        quelle: Quelle,
+    },
+    HeizkreisEntfernen {
+        nr: u32,
+    },
+    /// Heizkörper oder Fußbodenheizung. Ohne Nummer entsteht eine neue
+    /// Heizfläche, mit Nummer gelten danach genau diese Angaben.
+    Heizflaeche {
+        raum: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nr: Option<u32>,
+        heizflaeche: Flaechenangabe,
+    },
+    HeizflaecheEntfernen {
+        raum: String,
+        nr: u32,
+    },
 }
 
 fn belegt(g: Groesse, wert: f64, quelle: &Quelle, eingabe: u32) -> R<Kennwert> {
@@ -86,7 +111,7 @@ fn raum<'a>(m: &'a Raumhuelle, key: &str) -> R<&'a Zone> {
     m.zone(key)
         .ok_or_else(|| "Der gewählte Raum fehlt im Modell.".to_string())
 }
-fn eintrag<'a>(h: &'a mut Heizung, z: &Zone) -> &'a mut Raumwerte {
+pub(super) fn eintrag<'a>(h: &'a mut Heizung, z: &Zone) -> &'a mut Raumwerte {
     let e = h.raeume.entry(z.key.clone()).or_default();
     e.name.clone_from(&z.name);
     e
@@ -304,6 +329,22 @@ impl Auftrag {
                     .remove(bauteil)
                     .ok_or("Dieses Bauteil hat keine Angaben zur Heizlast.")?;
                 format!("{} · Angaben zur Heizlast entfernt", e.name)
+            }
+            Self::Heizkreis {
+                nr,
+                name,
+                vorlauf,
+                ruecklauf,
+                quelle,
+            } => heizflaeche::kreis_setzen(h, *nr, name, [*vorlauf, *ruecklauf], quelle)?,
+            Self::HeizkreisEntfernen { nr } => heizflaeche::kreis_entfernen(h, *nr)?,
+            Self::Heizflaeche {
+                raum: key,
+                nr,
+                heizflaeche,
+            } => heizflaeche::flaeche_setzen(h, raum(m, key)?, *nr, heizflaeche)?,
+            Self::HeizflaecheEntfernen { raum, nr } => {
+                heizflaeche::flaeche_entfernen(h, raum, *nr)?
             }
         })
     }

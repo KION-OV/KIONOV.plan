@@ -381,6 +381,7 @@ impl Plan {
             || self.kollision.pending() // KOD-05
             || self.keller.pending() // BIM-37
             || self.schornstein.pending() // BIM-37
+            || self.fussbodenheizung.pending() // HEI-03
             || self.wandformen.pending() // BIM-46
             || self.costs.pending()
             || self.site.pending()

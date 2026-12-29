@@ -12,6 +12,7 @@
 //! | `unguenstig` | Größter Druckverlust eines Wegs, siehe `verlust` |
 //! | `anforderung`, `betriebspunkt`, `ventilator` | Vergleich mit dem Gerät, siehe `geraet` |
 //! | `bauteil_<p>`, `drossel_<p>`, `abgleich_<p>` | Abgleich der Auslässe, siehe `abgleich` |
+//! | `schall…` | Schall im Luftnetz je Oktave, siehe `schall::rechnen` |
 //!
 //! Kein Schritt setzt einen fehlenden Wert ein. Eine Eingabe der Art Annahme
 //! hat keine Quelle und sperrt das Ergebnis.
@@ -101,6 +102,17 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
         version: abgleich::ABGLEICH.1,
         rechne: abgleich::abgleich,
     },
+    // LUE-08
+    schall::rechnen::VERFAHREN[0],
+    schall::rechnen::VERFAHREN[1],
+    schall::rechnen::VERFAHREN[2],
+    schall::rechnen::VERFAHREN[3],
+    schall::rechnen::VERFAHREN[4],
+    schall::rechnen::VERFAHREN[5],
+    schall::rechnen::VERFAHREN[6],
+    schall::rechnen::VERFAHREN[7],
+    schall::rechnen::VERFAHREN[8],
+    schall::rechnen::VERFAHREN[9],
 ];
 
 /// Eingabepfad der Teilstrecke, etwa `strecke/s7`.

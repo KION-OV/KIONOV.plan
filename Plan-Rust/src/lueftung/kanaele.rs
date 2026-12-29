@@ -10,6 +10,7 @@
 //! LUE-05 ergänzt die Reibungszahl aus der Rauheit und den ungünstigsten Weg,
 //! siehe `verlust`. LUE-06 vergleicht ihn mit der Gerätekennlinie, siehe
 //! `geraet`. LUE-07 gleicht die Auslässe darauf ab, siehe `abgleich`.
+//! LUE-08 rechnet den Schall im Luftnetz, siehe `schall`.
 //!
 //! Gerechnet wird im gemeinsamen Rechenstand (RECH-01), siehe `rechnen`.
 //! Änderungen laufen nur über `auftrag::Kanalauftrag`.
@@ -27,6 +28,7 @@ mod geraet; // LUE-06
 mod geraetbild; // LUE-06
 mod netz;
 mod rechnen;
+mod schall; // LUE-08
 #[cfg(test)]
 mod tests;
 mod verlust; // LUE-05
@@ -218,6 +220,9 @@ pub(crate) struct Kanaele {
     /// Druckverlust und Drosselorgan einzelner Auslässe.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub auslassteile: BTreeMap<u32, Auslassteil>,
+    /// Schallangaben zu Gerät, Strecken, Auslässen und Räumen.
+    #[serde(default, skip_serializing_if = "schall::Schall::is_empty")]
+    pub schall: schall::Schall,
 }
 impl Kanaele {
     pub fn is_empty(&self) -> bool {
@@ -227,6 +232,7 @@ impl Kanaele {
             && self.strecken.is_empty()
             && self.auslaesse.is_empty()
             && self.auslassteile.is_empty()
+            && self.schall.is_empty()
     }
     /// Gehört ein Formteil einer Strecke zu diesem Punkt?
     fn einzelwiderstand_an(&self, punkt: u32) -> bool {
@@ -281,7 +287,7 @@ impl Kanaele {
             k.pruefe(eingabe)
                 .map_err(|e| format!("Strecke {id} · {e}"))?;
         }
-        Ok(())
+        self.schall.pruefe(eingabe)
     }
 }
 impl Kanal {

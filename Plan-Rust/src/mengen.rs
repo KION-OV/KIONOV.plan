@@ -812,6 +812,7 @@ pub fn tables(doc: &Doc, book: &Book, meta: &Meta) -> Vec<Table> {
     out.extend(crate::aussenleitungen::tabelle(doc, book, m));
     out.extend(crate::keller::tabelle(doc, book, m)); // BIM-37
     out.extend(crate::schornstein::tabelle(doc, book, m)); // BIM-37
+    out.extend(crate::fussbodenheizung::tabelle(doc, book, m)); // HEI-03
     out
 }
 

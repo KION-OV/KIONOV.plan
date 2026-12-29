@@ -8,6 +8,11 @@ impl Piece {
     pub(crate) fn winkel(&self) -> f64 {
         self.angle
     }
+    /// HEI-03: Steht fest am Boden, sodass darunter kein Heizrohr liegt. Unter
+    /// WC und Waschtisch bleibt der Boden beheizt.
+    pub(crate) fn fest_verbaut(&self) -> bool {
+        self.offset < 0.05 && matches!(self.family, Family::Shower | Family::Kitchen | Family::Joinery)
+    }
     /// Dasselbe Stück an einer anderen Stelle.
     pub(crate) fn an_stelle(&self, id: String, level: String, centre: Pt, angle: f64) -> Self {
         Self { id, level, centre, angle, automatic: false, ..self.clone() }
@@ -58,5 +63,14 @@ pub(crate) fn probe_unsymmetrisch(b: &Book) -> Vec<Piece> {
     let level = b.identity.part("storey", 0);
     let mut out: Vec<Piece> = ["S05", "R05"].iter().map(|k| assets::probe(k, level.clone())).collect();
     out.push(Piece::new(Family::Kitchen, level));
+    out
+}
+/// HEI-03: Duschtasse und Kücheninsel mit Mitte und Grundmaß für Prüffälle.
+pub(crate) fn probe_einbauten(b: &Book, ix: usize, dusche: Pt, insel: (Pt, [f64; 2])) -> [Piece; 2] {
+    let level = b.identity.part("storey", ix);
+    let mut out = [Family::Shower, Family::Kitchen].map(|f| Piece::new(f, level.clone()));
+    out[0].centre = dusche;
+    out[1].centre = insel.0;
+    out[1].size = [insel.1[0], insel.1[1], out[1].size[2]];
     out
 }

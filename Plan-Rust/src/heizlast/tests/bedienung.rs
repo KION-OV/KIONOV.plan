@@ -188,3 +188,39 @@ fn verwerfen_laesst_den_plan_unveraendert() {
     assert!(!t.p.heizlast.pending());
     assert!(t.p.book.heizung.is_empty());
 }
+
+/// HEI-02: Heizkreis und Heizkörper mit Maus und Tastatur, ein Schritt zurück.
+#[test]
+fn heizkoerper_mit_maus_und_tastatur() {
+    let mut t = Tisch::neu();
+    let zone = Raumhuelle::lesen(&t.p.doc, &t.p.book).zonen[0].clone();
+    t.klick(&zone.name);
+    t.hinweis("etwa Projektvorgabe", "Beispielvorgabe");
+    t.hinweis("Datum oder Index", "Index A");
+
+    t.klick("Heizkreise");
+    t.hinweis("Name", "Wohnen");
+    t.schreiben("Vorlauf", "55");
+    t.schreiben("Rücklauf", "45");
+    t.klick("Heizkreis anlegen");
+    assert!(t.p.heizlast.pending(), "{:?}", t.p.heizlast.felder.fehler);
+
+    // Der einzige Heizkreis ist schon gewählt.
+    t.klick("Heizkörper hinzufügen");
+    t.schreiben("Normleistung", "1400");
+    t.schreiben("Heizkörperexponent", "1,3");
+    t.klick("Prüfung bei 75/65/20 °C");
+    t.klick("Heizfläche vormerken");
+    assert!(t.p.heizlast.felder.fehler.is_none(), "{:?}", t.p.heizlast.felder.fehler);
+    assert!(t.p.book.heizung.is_empty(), "erst die Übernahme schreibt");
+
+    t.klick("Übernehmen");
+    let h = &t.p.book.heizung;
+    let f = &h.raeume[&zone.key].heizflaechen[&1];
+    assert_eq!((f.kreis, f.werte.len()), (Some(1), 5));
+    assert_eq!(f.werte[&Groesse::Normleistung].wert, 1400.);
+    assert_eq!((h.kreise[&1].vorlauf.wert, h.eingabe), (55., 1));
+
+    t.strg(Key::Z);
+    assert!(t.p.book.heizung.is_empty());
+}

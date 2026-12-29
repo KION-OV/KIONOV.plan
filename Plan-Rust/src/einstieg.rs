@@ -316,6 +316,7 @@ pub(crate) enum Action {
     Kollisionen, // KOD-05
     Keller, // BIM-37
     Schornstein, // BIM-37
+    Fussbodenheizung, // HEI-03
     Wandformen, // BIM-46
     Heizlast, // HEI-01
     Volumes,
@@ -895,6 +896,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Zug von der Feuerstätte bis über Dach mit Öffnungen in Decken und Dach"
+    ),
+    // HEI-03
+    cmd!(
+        Action::Fussbodenheizung,
+        "Fußbodenheizung",
+        "",
+        "rect",
+        "Räume belegen, Kreise zum Verteiler führen und die Heizlast vergleichen"
     ),
     // BIM-46
     cmd!(
@@ -1542,6 +1551,7 @@ impl Plan {
             Action::Aussenleitungen => self.aussenleitungen_oeffnen(crate::aussenleitungen::Einstieg::Uebersicht), // LAND-10
             Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
             Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
+            Action::Fussbodenheizung => crate::werkbereich::oeffnen::<crate::fussbodenheizung::Bereich>(self), // HEI-03
             Action::Wandformen => crate::werkbereich::oeffnen::<crate::baukoerper::wandform::auftrag::Bereich>(self), // BIM-46
             // HEI-01
             Action::Heizlast => {

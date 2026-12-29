@@ -76,6 +76,15 @@ fn beschriften(p: &Painter, mitte: Pos2, z: &Raumzeile, an: bool) {
             Some(v) => zeilen.push((format!("{} W", watt(v)), INK)),
             None => zeilen.push(("Heizlast ungeklärt".into(), WARNUNG)),
         }
+        // HEI-02: Reicht die Heizfläche?
+        if let Some(d) = &z.deckung {
+            let text = match (d.deckt(), d.rest) {
+                (Some(true), _) => "Heizfläche reicht".into(),
+                (Some(false), Some(r)) => format!("Heizfläche fehlt {} W", watt(-r)),
+                _ => "Heizfläche offen".to_string(),
+            };
+            zeilen.push((text, super::eingabe::deckungsfarbe(d)));
+        }
         if an {
             let teil = |name: &str, v: Option<f64>| match v {
                 Some(v) => (format!("{name} {} W", watt(v)), TEAL),

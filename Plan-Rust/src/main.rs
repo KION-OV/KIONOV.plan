@@ -146,6 +146,7 @@ mod kollision; // KOD-05
 mod durchbruch; // KOD-06
 mod keller; // BIM-37
 mod schornstein; // BIM-37
+mod fussbodenheizung; // HEI-03
 mod werkbereich; // BIM-37
 mod schichten;
 mod schnitt;

@@ -1100,6 +1100,7 @@ impl Plan {
         self.kollision_zeichnen(&p, o, scale); // KOD-05
         crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
         crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
+        crate::werkbereich::zeichnen::<crate::fussbodenheizung::Bereich>(self, &p, o, scale); // HEI-03
         bildschirm::fest(&p, || self.texte_zeichnen(&p, o, scale));
         self.bestand_zeichnen(&p, o, scale); // BIM-18
         self.luft_zeichnen(&p, o, scale); // LUE-03
@@ -1162,6 +1163,7 @@ impl Plan {
                     // BIM-37: Lichtschächte, Schornstein und Feuerstätten behalten ihren Platz.
                     let mut fest = crate::werkbereich::rechtecke::<crate::keller::Bereich>(self);
                     fest.extend(crate::werkbereich::rechtecke::<crate::schornstein::Bereich>(self));
+                    fest.extend(crate::werkbereich::rechtecke::<crate::fussbodenheizung::Bereich>(self)); // HEI-03
                     for (a, b) in fest {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }

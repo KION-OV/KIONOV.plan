@@ -93,7 +93,9 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
         for (_, l) in geometrie::ebene(doc, book, ix) {
             let Ok(l) = l else { continue };
             let dz = gap * ix as f64 + if l.art == Art::Boden { ANZEIGE_VERSATZ } else { 0. };
-            for t in l.teile.iter().filter(|t| !t.stoff.hohl()) {
+            // HEI-03: Auf Wunsch bleiben die Rohre im beheizten Boden sichtbar.
+            let ab = crate::fussbodenheizung::freigelegt(book, ix, &l);
+            for t in l.teile.iter().filter(|t| !t.stoff.hohl() && t.unten < ab) {
                 // Wandbekleidung in Höhenscheiben, damit Fenster frei bleiben.
                 for k in l.scheiben(t) {
                     koerper(&mut f, &k, t.stoff.rgb(), dz);

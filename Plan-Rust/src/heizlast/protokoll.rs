@@ -18,9 +18,16 @@ pub(super) fn rechenstand(ui: &mut Ui, b: &Bild, key: &str) {
     CollapsingHeader::new("Rechenstand dieses Raums")
         .id_salt("heizlast-rechenstand")
         .show(ui, |ui| {
-            for (titel, schritt) in [("Hülle", "huelle"), ("Luft", "luft"), ("Summe", "raum")] {
-                let name = format!("{schritt}_{}", z.kurz);
-                let Some(l) = b.stand.ergebnisse.get(&name).and_then(|e| e.gueltig()) else {
+            let mut schritte = [("Hülle", "huelle"), ("Luft", "luft"), ("Summe", "raum")]
+                .map(|(titel, s)| (titel, format!("{s}_{}", z.kurz)))
+                .to_vec();
+            // HEI-02
+            if let Some(d) = &z.deckung {
+                schritte.extend(d.flaechen.iter().map(|f| (f.name.as_str(), f.schritt.clone())));
+                schritte.push(("Deckung", format!("deckung_{}", z.kurz)));
+            }
+            for (titel, name) in &schritte {
+                let Some(l) = b.stand.ergebnisse.get(name).and_then(|e| e.gueltig()) else {
                     ui.label(txt(format!("{titel} · kein gültiges Ergebnis")));
                     continue;
                 };
@@ -34,9 +41,9 @@ pub(super) fn rechenstand(ui: &mut Ui, b: &Bild, key: &str) {
                     l.id.chars().take(12).collect::<String>()
                 )));
                 ScrollArea::horizontal()
-                    .id_salt(("heizlast-lauf", schritt))
+                    .id_salt(("heizlast-lauf", name))
                     .show(ui, |ui| {
-                        Grid::new(("heizlast-lauf-tabelle", schritt))
+                        Grid::new(("heizlast-lauf-tabelle", name))
                             .striped(true)
                             .num_columns(3)
                             .show(ui, |ui| {

@@ -18,6 +18,8 @@ pub(super) struct Aufbau {
     pub baum: R<Baum>,
     /// Schritt, der die Luftmenge eines Auslasses liefert.
     pub auslass: BTreeMap<u32, String>,
+    /// LUE-08: Nur mit Schallangaben zu diesem Strang.
+    pub schall: Option<schall::Schallaufbau>,
 }
 
 pub(super) fn sname(id: u32) -> String {
@@ -233,7 +235,8 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
                 modell: r,
                 baum: Err(e),
                 auslass: BTreeMap::new(),
-            }
+                schall: None,
+            };
         }
     };
     if let Some(a) = k.dichten.get(&netz.kennung) {
@@ -340,9 +343,11 @@ pub(super) fn aufbau(lage: &Lage, netz: &Kanalnetz, l: &Lueftung) -> Aufbau {
     verlust::unguenstig_eintragen(&mut r, netz, &baum, &auslass);
     super::geraet::eintragen(&mut r, netz, k);
     abgleich::eintragen(&mut r, netz, k, &auslass);
+    let schall = schall::eintragen(&mut r, lage, netz, &baum, k, &auslass);
     Aufbau {
         modell: r,
         baum: Ok(baum),
         auslass,
+        schall,
     }
 }

@@ -25,6 +25,9 @@ pub(super) struct Kanalbild {
     /// Alle Zu- und Abluftstränge für die Übersicht.
     pub alle: Vec<Auswertung>,
     pub stand: Rechenstand,
+    /// LUE-08: Schall je Raum und zwischen Räumen über alle Stränge.
+    pub schall: schall::Raumschall,
+    pub raumstand: Rechenstand,
     pub texte: Vec<String>,
 }
 /// Wovon das Bild abhängt.
@@ -64,6 +67,7 @@ pub(super) enum Reiter {
     Verlust,
     Geraet,
     Abgleich,
+    Schall,
 }
 pub(super) enum Tat {
     Reiter(Reiter),
@@ -85,16 +89,26 @@ fn alle_straenge(lage: &Lage, l: &Lueftung, w: Option<&Auswertung>) -> R<Vec<Aus
         .collect()
 }
 
+fn raumschall(
+    lage: &Lage,
+    l: &Lueftung,
+    alle: &[Auswertung],
+) -> R<(schall::Raumschall, Rechenstand)> {
+    let mut stand = Rechenstand::default();
+    let s = schall::raumschall(lage, &l.kanaele.schall, alle, &mut stand)?;
+    Ok((s, stand))
+}
+
 impl Kanalfenster {
     pub(crate) fn pending(&self) -> bool {
         !self.entwurf.is_empty()
     }
     /// Auslass, dessen Weg der Grundriss hervorhebt. Ohne Auswahl ist das in
-    /// allen Ansichten außer „Teilstrecken und Angaben“ der ungünstigste.
+    /// „Druckverlust“, „Gerät“ und „Abgleich“ der ungünstigste.
     pub(super) fn wegziel(&self, w: &Auswertung) -> Option<u32> {
         match (self.wahl, self.reiter) {
             (Some(Wahl::Auslass(id)), _) => Some(id),
-            (Some(Wahl::Strecke(_)), _) | (None, Reiter::Kanaele) => None,
+            (Some(Wahl::Strecke(_)), _) | (None, Reiter::Kanaele | Reiter::Schall) => None,
             (None, _) => w.netz.punkt,
         }
     }
@@ -152,6 +166,7 @@ impl Kanalfenster {
                         None
                     };
                     let alle = alle_straenge(&lage, &luft, werte.as_ref())?;
+                    let (schall, raumstand) = raumschall(&lage, &luft, &alle)?;
                     return Ok(Kanalbild {
                         lage,
                         luft,
@@ -159,6 +174,8 @@ impl Kanalfenster {
                         bisher,
                         alle,
                         stand,
+                        schall,
+                        raumstand,
                         texte,
                     });
                 }
@@ -168,6 +185,7 @@ impl Kanalfenster {
             }
         }
         let alle = alle_straenge(&lage, alt, bisher.as_ref())?;
+        let (schall, raumstand) = raumschall(&lage, alt, &alle)?;
         Ok(Kanalbild {
             lage,
             luft: alt.clone(),
@@ -175,6 +193,8 @@ impl Kanalfenster {
             bisher: None,
             alle,
             stand: self.stand.clone(),
+            schall,
+            raumstand,
             texte: vec![],
         })
     }
@@ -300,6 +320,7 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
             (Reiter::Verlust, "Druckverlust"),
             (Reiter::Geraet, "Gerät"),
             (Reiter::Abgleich, "Abgleich"),
+            (Reiter::Schall, "Schall"),
         ] {
             if ui.selectable_label(f.reiter == r, t).clicked() {
                 taten.push(Tat::Reiter(r));
@@ -316,6 +337,7 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
         Reiter::Verlust => super::verlustbild::ansicht(ui, f, &b, w, taten),
         Reiter::Geraet => super::geraetbild::ansicht(ui, f, &b, w, taten),
         Reiter::Abgleich => super::abgleichbild::ansicht(ui, f, &b, w, taten),
+        Reiter::Schall => schall::ansicht(ui, f, &b, w, taten),
     }
     ui.add_space(8.);
     ui.horizontal_wrapped(|ui| {
@@ -329,7 +351,8 @@ fn inhalt(ui: &mut Ui, f: &mut Kanalfenster, taten: &mut Vec<Tat>) {
             } else {
                 ""
             };
-            ui.ctx().copy_text(format!("{entwurf}{}", w.text()));
+            ui.ctx()
+                .copy_text(format!("{entwurf}{}{}", w.text(), b.schall.text()));
         }
         ui.label(txt(format!("Eingaberevision {}", b.luft.eingabe)));
     });
@@ -565,7 +588,13 @@ pub(super) fn befunde(ui: &mut Ui, liste: &[Befund], ohne: &str, taten: &mut Vec
 /// Für die Fensterprobe.
 impl Kanalfenster {
     pub(in crate::lueftung) fn ansicht_zeigen(&mut self, n: usize) {
-        self.reiter = [Reiter::Kanaele, Reiter::Verlust, Reiter::Geraet, Reiter::Abgleich][n];
+        self.reiter = [
+            Reiter::Kanaele,
+            Reiter::Verlust,
+            Reiter::Geraet,
+            Reiter::Abgleich,
+            Reiter::Schall,
+        ][n];
     }
     #[cfg(test)]
     pub(in crate::lueftung) fn ist_offen(&self) -> bool {

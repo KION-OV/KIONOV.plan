@@ -4,7 +4,7 @@ use crate::app::{bold, txt, RED, SUB, TEAL, WARNUNG};
 use crate::heizlast::bilanz::Raumzeile;
 use eframe::egui::*;
 
-fn feld(ui: &mut Ui, text: &mut String, hinweis: &str, breite: f32) {
+pub(super) fn feld(ui: &mut Ui, text: &mut String, hinweis: &str, breite: f32) {
     ui.add(
         TextEdit::singleline(text)
             .hint_text(hinweis)
@@ -94,6 +94,9 @@ pub(in crate::heizlast) fn raum_editor(
         ui.label(txt(t));
     }
     angaben(ui, f, b, zeile, taten);
+    if !zeile.unbeheizt {
+        super::heizflaeche::flaechen_editor(ui, f, b, zeile, taten); // HEI-02
+    }
     ui.add_space(6.);
     teile(ui, f, b, zeile);
     bauteil(ui, f, b, taten);

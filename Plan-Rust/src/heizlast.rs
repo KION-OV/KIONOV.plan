@@ -7,7 +7,8 @@
 //! sind Eingaben mit Quelle. Das Modul kennt keine Norm- oder Richtwerte.
 //! Fehlt eine Angabe, bleibt der Raum ungeklärt und nennt den Grund.
 //! Gerechnet wird im gemeinsamen Rechenstand (RECH-01), siehe `rechnen`.
-//! Heizflächen werden nicht ausgelegt.
+//! HEI-02 vergleicht die Heizflächen eines Raums mit seiner Heizlast, siehe
+//! `heizflaeche`.
 //!
 //! Änderungen laufen nur über `auftrag::Auftrag`. Fenster und Agent nutzen
 //! denselben Weg mit Vorschau, Übernahme als ein Schritt und Rücknahme.
@@ -20,6 +21,8 @@ mod auftrag;
 mod bilanz;
 mod eingabe;
 mod fenster;
+mod heizflaeche; // HEI-02
+mod probe; // HEI-02, Prüfbild
 mod protokoll;
 mod rechnen;
 #[cfg(test)]
@@ -27,11 +30,14 @@ mod tests;
 
 pub(crate) use bilanz::Bilanz; // LIVE-03
 pub(crate) use fenster::Fenster;
+pub(crate) use bilanz::Deckung; // HEI-03
+pub(crate) use heizflaeche::{uebertemperatur, Flaechenart, AUS_VERLEGUNG, BASIS}; // HEI-03
+pub(crate) use heizflaeche::{Heizflaeche, Heizkreis}; // HEI-02
 
 type R<T> = Result<T, String>;
 
 /// Steht unter jeder Darstellung der Heizlast.
-const HINWEIS: &str = "Vorbemessung aus belegten Eingaben, stationär und ohne Wärmebrücken, Aufheizen und innere Gewinne. Wände zählen im Achsmaß mit lichter Höhe, Decken und Böden mit lichter Raumfläche. Kein Nachweis nach einer Norm, keine Auslegung von Heizflächen, keine fachliche Freigabe.";
+const HINWEIS: &str = "Vorbemessung aus belegten Eingaben, stationär und ohne Wärmebrücken, Aufheizen und innere Gewinne. Wände zählen im Achsmaß mit lichter Höhe, Decken und Böden mit lichter Raumfläche. Heizflächen rechnen mit den Angaben des Herstellers. Kein Nachweis nach einer Norm, keine fachliche Freigabe.";
 
 /// Physikalische Größe einer Eingabe mit Einheit und Eingabefenster. Das
 /// Fenster fängt nur Tippfehler ab und ist keine fachliche Vorgabe.
@@ -49,6 +55,22 @@ pub(crate) enum Groesse {
     Luftwechsel,
     UWert,
     Randtemperatur,
+    // HEI-02: Heizkreis, Datenblatt des Heizkörpers, Fußbodenheizung
+    Vorlauftemperatur,
+    Ruecklauftemperatur,
+    Normleistung,
+    Exponent,
+    Pruefvorlauf,
+    Pruefruecklauf,
+    Pruefraum,
+    /// Belegte Bodenfläche.
+    Heizflaeche,
+    /// K_H des Herstellers für Verlegeabstand und Bodenbelag.
+    Waermekennwert,
+    /// Höchste Wärmestromdichte laut Hersteller.
+    Grenzwaermestrom,
+    /// Zulässige mittlere Bodentemperatur im Projekt.
+    Bodentemperatur,
 }
 impl Groesse {
     /// Werte, die für das ganze Projekt gelten.
@@ -69,6 +91,17 @@ impl Groesse {
             Self::Luftwechsel => "Luftwechsel mit Außenluft",
             Self::UWert => "U-Wert",
             Self::Randtemperatur => "Temperatur der Gegenseite",
+            Self::Vorlauftemperatur => "Vorlauftemperatur",
+            Self::Ruecklauftemperatur => "Rücklauftemperatur",
+            Self::Normleistung => "Normleistung",
+            Self::Exponent => "Heizkörperexponent",
+            Self::Pruefvorlauf => "Vorlauf bei der Prüfung",
+            Self::Pruefruecklauf => "Rücklauf bei der Prüfung",
+            Self::Pruefraum => "Raumluft bei der Prüfung",
+            Self::Heizflaeche => "Belegte Fläche",
+            Self::Waermekennwert => "Kennwert K_H",
+            Self::Grenzwaermestrom => "Grenzwärmestromdichte",
+            Self::Bodentemperatur => "Zulässige mittlere Bodentemperatur",
         }
     }
     pub fn einheit(self) -> &'static str {
@@ -77,11 +110,21 @@ impl Groesse {
             | Self::Erdreichtemperatur
             | Self::Raumtemperatur
             | Self::Zulufttemperatur
-            | Self::Randtemperatur => "°C",
+            | Self::Randtemperatur
+            | Self::Vorlauftemperatur
+            | Self::Ruecklauftemperatur
+            | Self::Pruefvorlauf
+            | Self::Pruefruecklauf
+            | Self::Pruefraum
+            | Self::Bodentemperatur => "°C",
+            Self::Normleistung => "W",
+            Self::Exponent => "1",
+            Self::Heizflaeche => "m²",
+            Self::Grenzwaermestrom => "W/m²",
             Self::Luftwaerme => "Wh/(m³·K)",
             Self::Uebergang => "m²K/W",
             Self::Luftwechsel => "1/h",
-            Self::UWert => "W/(m²K)",
+            Self::UWert | Self::Waermekennwert => "W/(m²K)",
         }
     }
     fn bereich(self) -> (f64, f64) {
@@ -95,6 +138,17 @@ impl Groesse {
             Self::Uebergang => (0., 2.),
             Self::Luftwechsel => (0., 100.),
             Self::UWert => (0.01, 20.),
+            Self::Vorlauftemperatur
+            | Self::Ruecklauftemperatur
+            | Self::Pruefvorlauf
+            | Self::Pruefruecklauf => (0., 120.),
+            Self::Pruefraum => (0., 40.),
+            Self::Normleistung => (1., 100_000.),
+            Self::Exponent => (0.5, 2.),
+            Self::Heizflaeche => (0.01, 10_000.),
+            Self::Waermekennwert => (0.01, 50.),
+            Self::Grenzwaermestrom => (1., 1000.),
+            Self::Bodentemperatur => (0., 60.),
         }
     }
     pub fn pruefe(self, wert: f64) -> R<()> {
@@ -186,10 +240,16 @@ pub(crate) struct Raumwerte {
     pub unbeheizt: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub luft: Option<Luft>,
+    /// Heizkörper und Fußbodenheizung (HEI-02).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub heizflaechen: BTreeMap<u32, Heizflaeche>,
 }
 impl Raumwerte {
     fn leer(&self) -> bool {
-        self.temperatur.is_none() && self.luft.is_none() && !self.unbeheizt
+        self.temperatur.is_none()
+            && self.luft.is_none()
+            && !self.unbeheizt
+            && self.heizflaechen.is_empty()
     }
 }
 
@@ -220,6 +280,9 @@ pub(crate) struct Heizung {
     pub raeume: BTreeMap<String, Raumwerte>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bauteile: BTreeMap<String, Bauteilwerte>,
+    /// Heizkreise mit Vor- und Rücklauf (HEI-02).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub kreise: BTreeMap<u32, Heizkreis>,
 }
 impl Heizung {
     // BIM-38: Ein Wintergarten trägt dieselbe Angabe wie sein Raum.
@@ -260,7 +323,10 @@ impl Heizung {
     }
     /// Keine Eingaben. Die Eingaberevision kann trotzdem weiterzählen.
     pub fn leer(&self) -> bool {
-        self.projekt.is_empty() && self.raeume.is_empty() && self.bauteile.is_empty()
+        self.projekt.is_empty()
+            && self.raeume.is_empty()
+            && self.bauteile.is_empty()
+            && self.kreise.is_empty()
     }
     /// Unabhängig vom Grundriss. Ob Räume und Bauteile noch passen, meldet die
     /// Bilanz. Eine Wandänderung löscht keine Eingaben.
@@ -275,12 +341,28 @@ impl Heizung {
             k.pruefe(*g, self.eingabe)
                 .map_err(|e| format!("Heizlast · {e}"))?;
         }
+        if self.kreise.len() > 1000 {
+            return Err("Heizlast · Zu viele Heizkreise.".into());
+        }
+        for (nr, k) in &self.kreise {
+            let ort = |e: String| format!("Heizkreis {nr} · {e}");
+            if *nr == 0 {
+                return Err(ort("Die Nummer ist ungültig.".into()));
+            }
+            k.pruefe(self.eingabe).map_err(ort)?;
+        }
         for (key, r) in &self.raeume {
             schluessel_ok(key)?;
             let name = |e: String| format!("Heizlast · {} · {e}", r.name);
             text_ok(&r.name, 200, "Raumname").map_err(name)?;
             if r.leer() {
                 return Err(name("Eintrag ohne Angaben.".into()));
+            }
+            if r.heizflaechen.len() > 200 || r.heizflaechen.contains_key(&0) {
+                return Err(name("Heizflächen sind ungültig nummeriert.".into()));
+            }
+            for f in r.heizflaechen.values() {
+                f.pruefe(self.eingabe, &self.kreise).map_err(name)?;
             }
             let mut werte = vec![(Groesse::Raumtemperatur, r.temperatur.as_ref())];
             match &r.luft {

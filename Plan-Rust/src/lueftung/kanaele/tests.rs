@@ -912,3 +912,4 @@ mod abgleichen; // LUE-07
 mod bedienung;
 mod druckverlust; // LUE-05
 mod geraetewahl; // LUE-06
+mod schall; // LUE-08

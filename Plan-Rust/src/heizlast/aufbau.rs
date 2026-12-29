@@ -6,8 +6,11 @@ use super::*;
 use crate::analyse::raumhuelle::{Aufbau as Waermeschutz, Nach, Raumhuelle, Teil, Zone};
 use crate::lueftung::Lueftung;
 use crate::rechnung::{pruefsumme, Art, Eingabe, Herkunft, Rechenmodell};
+use heizflaeche::heizflaechen;
+pub(super) use heizflaeche::Flaechenaufbau;
 use luft::{luftmengen, luftwechsel};
 
+mod heizflaeche; // HEI-02
 mod luft;
 
 const REGEL: (&str, &str) = (
@@ -50,6 +53,7 @@ pub(super) struct Raumaufbau {
     pub temperatur: Option<f64>,
     pub teile: Vec<Teilaufbau>,
     pub luft: Vec<Luftaufbau>,
+    pub flaechen: Vec<Flaechenaufbau>,
     pub offen_huelle: Vec<String>,
     pub offen_luft: Vec<String>,
     pub hinweise: Vec<String>,
@@ -188,6 +192,10 @@ fn raum(
         .iter()
         .map(|t| teil(m, t, h, r.temperatur, &mut r.hinweise))
         .collect();
+    if werte.is_some_and(|w| w.unbeheizt && !w.heizflaechen.is_empty()) {
+        r.hinweise
+            .push("Der Raum gilt als unbeheizt. Seine Heizflächen zählen nicht.".into());
+    }
     let Some(werte) = werte.filter(|w| !w.unbeheizt) else {
         return r;
     };
@@ -238,6 +246,7 @@ fn raum(
             ],
         );
     }
+    heizflaechen(z, h, werte, modell, &mut r);
     r
 }
 
