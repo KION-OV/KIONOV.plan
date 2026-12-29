@@ -687,6 +687,7 @@ impl Plan {
                             || *n == KOLLISIONSBILD // KOD-04, KOD-05
                             || *n == TRAGWERKSBILD // LIVE-05
                             || *n == WANDFORMBILD // BIM-46
+                            || *n == INSTALLATIONSBILD // PLN-19
                     })
                 {
                     r.index = first;
