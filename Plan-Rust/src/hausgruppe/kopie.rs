@@ -112,7 +112,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             durchbruchsanfragen => "Durchbruchsanfragen",
             durchbrueche => "Durchbrüche",
             history => "Detailverlauf",;
-        projekt meta releases agent office regelwerk richtpreise hausgruppe;
+        projekt meta releases agent office regelwerk richtpreise hausgruppe ausfuehrung;
     }
 }
 

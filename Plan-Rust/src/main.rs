@@ -15,6 +15,7 @@ mod assistenz;
 mod aufmass;
 mod aufnahme;
 mod ausbau; // BIM-17
+mod ausfuehrung; // PLN-13
 mod barrierefrei; // BAA-01
 mod bestand; // BIM-18
 mod bestandspruefung; // KI-09

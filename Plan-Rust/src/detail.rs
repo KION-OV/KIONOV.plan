@@ -646,6 +646,9 @@ pub struct Book {
     /// BIM-40: Weitere Häuser des Projekts und die Gebäudefugen dazwischen.
     #[serde(default, skip_serializing_if = "crate::hausgruppe::Hausgruppe::unbenutzt")]
     pub(crate) hausgruppe: crate::hausgruppe::Hausgruppe,
+    /// PLN-13: Schreibweise der Maße und Kürzel auf Ausführungsplänen.
+    #[serde(default, skip_serializing_if = "crate::ausfuehrung::Vorgaben::is_empty")]
+    pub(crate) ausfuehrung: crate::ausfuehrung::Vorgaben,
     pub walls: BTreeMap<u32, Spec>,
     pub windows: BTreeMap<u32, Spec>,
     pub history: Vec<Note>,
