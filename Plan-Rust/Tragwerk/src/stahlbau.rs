@@ -9,6 +9,7 @@ mod stabilitaet;
 pub(crate) mod suche;
 #[cfg(test)]
 pub(crate) mod tests;
+pub(crate) mod ueberschlag; // LIVE-05
 
 use crate::{
     bilanz::Rolle,

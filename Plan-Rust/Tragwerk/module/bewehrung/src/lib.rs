@@ -56,6 +56,7 @@ mod editor;
 pub use bild::Lage;
 pub use editor::{Bereich, Sicht};
 pub use entwurf::{lesen, lokal, speichern};
+pub use durchstanzen::ueberschlag as durchstanzueberschlag; // LIVE-05
 pub use flaechenstahl::ueberschlag; // LIVE-02
 pub use flaechen::{Flaechensatz, Flaechenwahl};
 pub use schnittstelle::Bewehrung;

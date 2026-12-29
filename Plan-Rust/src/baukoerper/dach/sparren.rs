@@ -72,7 +72,7 @@ pub(crate) fn pruefen(liste: &[Sparrenlage], daecher: &[Dach]) -> R<()> {
     }
     Ok(())
 }
-fn moeglich(d: &Dach, abstand: f64) -> R<()> {
+pub(crate) fn moeglich(d: &Dach, abstand: f64) -> R<()> {
     if !(0.3..=1.5).contains(&abstand) {
         return Err(format!("{} · Der Sparrenabstand liegt zwischen 0,30 und 1,50 m.", d.name));
     }

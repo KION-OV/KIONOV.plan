@@ -3,8 +3,11 @@
 use super::{projektlasten, Modellstand};
 use crate::{
     detail::{material::System, Spec},
-    kern::{Item, Kind},
-    platte::{balken::Balkenlage, boden::Foot},
+    kern::{Item, Kind, Pt},
+    platte::{
+        balken::{im_geschoss, Balkenlage},
+        boden::Foot,
+    },
     tragangaben,
 };
 use std::collections::BTreeMap;
@@ -12,6 +15,8 @@ use tragwerk::{
     ueberschlag::{self, Vorgaben},
     Angabe,
 };
+
+mod dach;
 
 /// Ab dieser Dicke der Tragschicht in m gilt eine Wand ohne Angabe als tragend.
 /// Ohne Putz. Eine 17,5 cm dick gezeichnete Wand hat im Standardaufbau 14,5 cm Kern.
@@ -63,11 +68,21 @@ fn wandgewicht(s: &Spec, dicke: f64) -> f64 {
     // Ohne eigenen Aufbau kann die gezeichnete Wand dünner sein.
     g * (dicke / m(s.total()).max(1e-3)).min(1.)
 }
-fn balkenlage(b: &Balkenlage) -> (f64, f64) {
+fn balkenlage(b: &Balkenlage, rand: &[Pt], loecher: &[Vec<Pt>]) -> ueberschlag::Balkenlage {
     let g = HOLZ * (b.breite * b.hoehe / b.abstand + b.beplankung)
         + DAEMMUNG * b.fuellung * (1. - b.breite / b.abstand)
         + HOLZ * b.untersicht;
-    (b.richtung.to_radians(), g)
+    let v = b.verlegen(rand, loecher);
+    let achsen = |s: Vec<(Pt, Pt)>| s.iter().map(|(a, b)| [[a.x, a.y], [b.x, b.y]]).collect();
+    ueberschlag::Balkenlage {
+        richtung: b.richtung.to_radians(),
+        gewicht: g,
+        breite: b.breite,
+        hoehe: b.hoehe,
+        abstand: b.abstand,
+        balken: achsen(v.balken),
+        wechsel: achsen(v.wechsel),
+    }
 }
 
 pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
@@ -135,9 +150,9 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
             .iter()
             .enumerate()
             .skip(1)
-            .map(|(i, l)| (book.identity.key(&format!("slab/{i}")), &l.plate))
-            .chain(std::iter::once((book.identity.key("roof-slab"), &h.roof)));
-        for (key, p) in platten {
+            .map(|(i, l)| (Some(i), book.identity.key(&format!("slab/{i}")), &l.plate))
+            .chain(std::iter::once((None, book.identity.key("roof-slab"), &h.roof)));
+        for (ix, key, p) in platten {
             let schichten = BELAG * p.top + ESTRICH * p.screed + DAEMMUNG * (p.finish - p.top - p.screed).max(0.);
             v.aufbau.insert(key.clone(), schichten);
             let mut aus_projekt = false;
@@ -161,7 +176,8 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
             }
             aufbau_angenommen |= !aus_projekt && schichten > 0.;
             if let Some(b) = &p.holz {
-                v.balken.insert(key, balkenlage(b));
+                let loecher = ix.map_or_else(Vec::new, |i| im_geschoss(h, book, i));
+                v.balken.insert(key, balkenlage(b, &p.outline, &loecher));
             }
         }
     }
@@ -171,6 +187,13 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
             .offen
             .push("Der gespeicherte Tragwerksstand ist nicht lesbar. Schnee und eigene Nutzlasten fehlen deshalb.".into()),
     }
+
+    let schnee = v.lasten.schnee.as_ref().map(|s| s.0);
+    v.dachschnee = schnee.unwrap_or(dach::SCHNEE);
+    let dachtexte;
+    (v.daecher, dachtexte) = dach::lagen(book, schnee.is_none(), &mut e.offen);
+    let holz = !v.balken.is_empty() || !v.daecher.is_empty();
+    let staebe = !book.tragwerk.stuetzen.is_empty() || !book.tragwerk.traeger.is_empty();
 
     let a = &mut e.annahmen;
     if e.vermutet > 0 {
@@ -199,5 +222,17 @@ pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
         a.push(format!("Schnee {} kN/m² auf flachem Dach · {beleg}", super::meldungen::zahl(*s, 2)));
     }
     a.push("Decken liegen frei drehbar auf Wänden und Trägern. Träger gelten als starr. Die Nutzlast steht überall gleichzeitig. · Startannahme".into());
+    if holz {
+        a.push(format!(
+            "Holzbalken und Sparren aus Nadelholz C24 in trockenen Räumen. Jeder Balken liegt von Auflager zu Auflager. Durchbiegung höchstens l/300, am Ende l/200 · Startannahme, {}",
+            ueberschlag::HOLZNORM
+        ));
+    }
+    a.extend(dachtexte);
+    if staebe {
+        a.push("Stützen und Träger: Beton C25/30 mit Stahl B500, Holz GL24h, Stahl S235. Stützen stehen gerade und tragen mittig, das Gebäude ist ausgesteift · Startannahme".into());
+        a.push("Bewehrung der Stützen etwa 1 % ihrer Fläche, mindestens vier Stäbe Ø 16. Träger unten eine volle Lage Ø 20, Bügel Ø 10 alle 10 cm · Startannahme".into());
+    }
+    a.push("Durchstanzen: obere Bewehrung Ø 10 alle 10 cm in beiden Richtungen, benachbarte Spannweiten ähnlich lang · Startannahme, DIN EN 1992-1-1/NA:2013-04, 6.4".into());
     e
 }

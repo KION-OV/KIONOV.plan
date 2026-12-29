@@ -1,11 +1,14 @@
 //! LIVE-02 · Überschlag für Decken und Wände, während gezeichnet wird.
+//! LIVE-05 · Dazu Holzbalken, Sparren, Träger, Stützen und Durchstanzen.
 //!
 //! Jede Decke wird für sich mit dem FE-Kern gerechnet, von oben nach unten.
-//! Die Auflagerkräfte laufen über die Wände auf die Decke darunter. Das
+//! Die Auflagerkräfte laufen über Wände, Träger und Stützen auf die Decke
+//! darunter. Die Bemessung kommt aus den vorhandenen Fachmodulen. Das
 //! Ergebnis ist ein Überschlag aus Startannahmen und nie ein Nachweis. Ein
 //! bestätigtes Tragwerk und gespeicherte Ergebnisse bleiben unberührt.
 use crate::{
     fem::{self, Netz},
+    holzbau::ueberschlag::Dauerlast,
     plan::{Bauteil, Plan},
 };
 use bewehrung::ueberschlag as beton;
@@ -17,10 +20,16 @@ use std::{
     },
 };
 
+mod bauteile;
+mod holzlage;
 mod raster;
+pub(crate) mod stab;
+pub use bauteile::{Bauteilwert, Durchstanz, Durchstanzen, Stoff};
+pub use holzlage::{Balkenlage, Dachlage, Grund, Holzlage, Sparren, Sparrenart, Stabwert};
 use raster::{innen, Aufgabe, Raster, P2};
 
 pub use beton::{ANNAHME as BETON, NORM as BETONNORM};
+pub const HOLZNORM: &str = crate::holzbau::ueberschlag::NORM;
 /// Stahlbeton nach DIN EN 1991-1-1 Anhang A in kN/m³.
 pub const WICHTE_BETON: f64 = 25.;
 /// Teilsicherheitsbeiwerte nach DIN EN 1990/NA für ständig und veränderlich.
@@ -43,8 +52,12 @@ pub struct Vorgaben {
     pub aufbau: BTreeMap<String, f64>,
     /// Nutzlastkategorie je Decke. Sie geht der Raumnutzung vor.
     pub kategorie: BTreeMap<String, String>,
-    /// Balkenrichtung in rad und Eigengewicht der Balkenlage in kN/m².
-    pub balken: BTreeMap<String, (f64, f64)>,
+    /// Balkenlage je Holzbalkendecke.
+    pub balken: BTreeMap<String, Balkenlage>,
+    pub daecher: Vec<Dachlage>,
+    /// Schnee für geneigte Dächer als Wert auf flachem Dach in kN/m², aus dem
+    /// Projekt oder als Startannahme.
+    pub dachschnee: f64,
     /// Kategorie für Räume ohne zuordenbare Nutzung.
     pub ersatz: String,
     pub lasten: Projektlasten,
@@ -126,8 +139,6 @@ pub struct Bemessung {
     pub stuetzmoment: P2,
     /// Maßgebende Querkraft in kN/m.
     pub querkraft_kn: f64,
-    /// Stützen oder freie Wandenden, an denen Durchstanzen zu prüfen bleibt.
-    pub durchstanzen: bool,
     /// Kleinste ausreichende Dicke in m, sofern bis 35 cm eine reicht.
     pub reicht: Option<f64>,
 }
@@ -152,6 +163,10 @@ pub struct Decke {
     pub reaktion: P2,
     /// `None` vor der Rechnung und bei Holzbalkendecken.
     pub bemessung: Option<Bemessung>,
+    /// Balken und Wechsel einer Holzbalkendecke.
+    pub holzlage: Option<Holzlage>,
+    /// Stützen und freie Wandenden unter einer Stahlbetondecke.
+    pub durchstanzen: Durchstanzen,
     /// Warum es keine Rechnung gibt.
     pub offen: Option<String>,
 }
@@ -177,7 +192,11 @@ impl Wand {
 pub struct Ergebnis {
     pub decken: Vec<Decke>,
     pub waende: Vec<Wand>,
-    /// Träger, deren Ende weder auf Stütze noch auf Wand liegt.
+    /// Sparrenlage je geneigtem Dach.
+    pub daecher: Vec<Holzlage>,
+    /// Träger und Stützen, Geschoss für Geschoss von oben nach unten.
+    pub staebe: Vec<Bauteilwert>,
+    /// Träger ohne zwei Auflager.
     pub traeger_offen: Vec<(String, usize)>,
     /// Räume, für die die Ersatzkategorie gilt: Geschoss, Titel, Nutzung.
     pub raeume_ersatz: Vec<(usize, String, String)>,
@@ -198,8 +217,22 @@ struct Loesung {
     abstand: Vec<[f64; 2]>,
     /// Vertikale Kraft je Auflager und Fall in kN.
     lager: Vec<[f64; 3]>,
+    /// Dieselben Kräfte nach ihrer Stelle im Grundriss.
+    kraefte: Vec<Kraft>,
     summe: [f64; 3],
     bemessen: Mutex<BTreeMap<[u64; 2], Bemessung>>,
+    durchstanzen: bauteile::Merker,
+}
+/// Auflagerkraft an einer Stelle in kN je Einheitsfall.
+struct Kraft {
+    /// Auflager, Linien zuerst, danach Stützen.
+    nr: usize,
+    ort: P2,
+    kraft: [f64; 3],
+    /// Anteil, der hier von oben unmittelbar auf dem Auflager steht.
+    direkt: [f64; 3],
+    /// Kein anderes Auflager teilt sich die Stelle.
+    allein: bool,
 }
 /// Gelöste Decken früherer Läufe. Der Schlüssel enthält alle Eingaben.
 #[derive(Default)]
@@ -245,6 +278,12 @@ fn laufen(
     };
     let n = p.geschosse.len();
     let mut stuetzlast: BTreeMap<String, P2> = BTreeMap::new();
+    // Dächer zuerst, ihre Last steht auf den obersten Wänden und Pfetten.
+    let mut traegerlast: BTreeMap<String, Vec<(P2, P2)>> = BTreeMap::new();
+    daecher(p, v, speicher.is_some(), &mut e, &mut traegerlast);
+    let pfetten: BTreeSet<String> = traegerlast.keys().cloned().collect();
+    // Fehlt oben eine Decke in der Rechnung, fehlt ihre Last auch unten.
+    let mut luecke = false;
     for i in (1..=n).rev() {
         if stop.load(Ordering::Relaxed) {
             return Ok(None);
@@ -254,159 +293,255 @@ fn laufen(
         } else {
             p.teile.iter().find(|t| t.token == p.geschosse[i].platte)
         };
-        let Some(teil) = teil else { continue };
         let unten = i - 1;
-        let traeger = stab(p, "Träger", unten);
+        let alle_traeger = stab(p, "Träger", unten);
         let stuetzen = stab(p, "Stütze", unten);
         let tragend: Vec<usize> = (0..e.waende.len())
             .filter(|&w| e.waende[w].geschoss == unten && e.waende[w].tragend)
             .collect();
-        let mut a = Aufgabe {
-            umriss: teil.fach.kontur.iter().map(|q| [q[0], q[1]]).collect(),
-            loecher: teil
-                .fach
-                .aussparungen
-                .iter()
-                .map(|r| r.iter().map(|q| [q[0], q[1]]).collect())
-                .collect(),
-            lager: tragend
-                .iter()
-                .filter_map(|&w| achse(p, &e.waende[w].token))
-                .chain(traeger.iter().map(|t| linie(t)))
-                .collect(),
-            stuetzen: stuetzen.iter().map(|t| [t.a.x, t.a.y]).collect(),
-            balken: v.balken.get(&teil.token).map(|b| b.0),
-            ..Default::default()
+        // DIN EN 1990/NA Tabelle NA.A.1.1: Schnee bis 1000 m Höhe mit ψ2 = 0.
+        let mut dauer = Dauerlast {
+            kurz: i == n,
+            psi2: 0.,
         };
-        if i < n {
-            nutzlasten(p, v, i, &teil.token, &mut a, &mut e.raeume_ersatz);
-            for w in e.waende.iter().filter(|w| w.geschoss == i) {
-                if let Some(l) = achse(p, &w.token) {
-                    a.linien.push((l, w.fuss));
-                }
-            }
-            for s in stab(p, "Stütze", i) {
-                let f = stuetzlast.get(&s.token).copied().unwrap_or_default();
-                a.einzeln.push(([s.a.x, s.a.y], f));
-            }
-        } else if let Some((s, _)) = &v.lasten.schnee {
-            a.nutzlast = *s;
-            e.schnee = true;
-        }
-        let eigen = v
-            .balken
-            .get(&teil.token)
-            .map_or(WICHTE_BETON * teil.dicke, |b| b.1);
-        let g = eigen + v.aufbau.get(&teil.token).copied().unwrap_or_default();
-        let mut d = Decke {
-            token: teil.token.clone(),
-            geschoss: unten,
-            dach: i == n,
-            holz: a.balken.is_some(),
-            dicke: teil.dicke,
-            flaeche: 0.,
-            g,
-            q: a.nutzlast,
-            felder: vec![],
-            lose: vec![],
-            last: [0.; 2],
-            reaktion: [0.; 2],
-            bemessung: None,
-            offen: None,
-        };
-        let namen: Vec<String> = tragend
-            .iter()
-            .map(|&w| e.waende[w].token.clone())
-            .chain(traeger.iter().map(|t| t.token.clone()))
-            .collect();
-        let schluessel = a.schluessel();
-        let bekannt = speicher.and_then(|s| s.holen(&schluessel));
-        e.wiederverwendet += usize::from(bekannt.is_some());
-        let l = match bekannt {
-            Some(l) => l,
-            None => match loesen(&a, speicher.is_some(), stop) {
-                Ok(l) => {
-                    let l = Arc::new(l);
-                    if let Some(s) = speicher {
-                        s.legen(schluessel, &l);
+        'decke: {
+            let Some(teil) = teil else { break 'decke };
+            // Pfetten tragen das Dach und nicht die Decke.
+            let traeger: Vec<&Bauteil> = alle_traeger
+                .iter()
+                .copied()
+                .filter(|t| !pfetten.contains(&t.token))
+                .collect();
+            let mut a = Aufgabe {
+                umriss: teil.fach.kontur.iter().map(|q| [q[0], q[1]]).collect(),
+                loecher: teil
+                    .fach
+                    .aussparungen
+                    .iter()
+                    .map(|r| r.iter().map(|q| [q[0], q[1]]).collect())
+                    .collect(),
+                lager: tragend
+                    .iter()
+                    .filter_map(|&w| achse(p, &e.waende[w].token))
+                    .chain(traeger.iter().map(|t| linie(t)))
+                    .collect(),
+                stuetzen: stuetzen.iter().map(|t| [t.a.x, t.a.y]).collect(),
+                balken: v.balken.get(&teil.token).map(|b| b.richtung),
+                ..Default::default()
+            };
+            if i < n {
+                dauer.psi2 = nutzlasten(p, v, i, &teil.token, &mut a, &mut e.raeume_ersatz);
+                for w in e.waende.iter().filter(|w| w.geschoss == i) {
+                    if let Some(l) = achse(p, &w.token) {
+                        a.linien.push((l, w.fuss));
                     }
-                    l
                 }
-                Err(_) if stop.load(Ordering::Relaxed) => return Ok(None),
-                Err(grund) => {
-                    d.offen = Some(grund);
-                    e.decken.push(d);
-                    continue;
+                for s in stab(p, "Stütze", i) {
+                    let f = stuetzlast.get(&s.token).copied().unwrap_or_default();
+                    a.einzeln.push(([s.a.x, s.a.y], f));
                 }
-            },
-        };
-        let r = &l.raster;
-        d.flaeche = (0..r.zellen()).filter(|z| r.aktiv[*z]).map(|z| r.flaeche(z)).sum();
-        d.lose = r.lose.clone();
-        d.felder = l.bereiche.iter().map(|b| feld(b, r, &namen)).collect();
-        if d.flaeche <= 0. {
-            e.decken.push(d);
-            continue;
-        }
-        d.q = (0..r.zellen())
-            .filter(|z| r.aktiv[*z])
-            .map(|z| r.flaeche(z) * nutzlast_bei(&a, r.mitte(z)))
-            .sum::<f64>()
-            / d.flaeche;
-        if speicher.is_some() {
-            let kraft = |f: &[f64; 3]| [g * f[0] + f[1], f[2]];
-            d.last = kraft(&l.summe);
-            for (nr, f) in l.lager.iter().enumerate() {
-                let f = kraft(f);
-                d.reaktion = plus(d.reaktion, f);
-                if let Some(&w) = tragend.get(nr) {
-                    auf_wand(&mut e.waende[w], f);
-                } else if let Some(t) = traeger.get(nr - tragend.len()) {
-                    for ende in linie(t) {
-                        let halb = f.map(|x| x / 2.);
-                        if let Some(s) = stuetzen
-                            .iter()
-                            .find(|s| abstand([s.a.x, s.a.y], &[ende, ende]) <= NAH)
-                        {
-                            let ziel = stuetzlast.entry(s.token.clone()).or_default();
-                            *ziel = plus(*ziel, halb);
-                        } else if let Some(&w) = tragend.iter().find(|&&w| {
-                            achse(p, &e.waende[w].token).is_some_and(|x| abstand(ende, &x) <= NAH)
-                        }) {
-                            auf_wand(&mut e.waende[w], halb);
+            } else if let Some((s, _)) = &v.lasten.schnee {
+                a.nutzlast = *s;
+                e.schnee = true;
+            }
+            let eigen = v
+                .balken
+                .get(&teil.token)
+                .map_or(WICHTE_BETON * teil.dicke, |b| b.gewicht);
+            let g = eigen + v.aufbau.get(&teil.token).copied().unwrap_or_default();
+            let mut d = Decke {
+                token: teil.token.clone(),
+                geschoss: unten,
+                dach: i == n,
+                holz: a.balken.is_some(),
+                dicke: teil.dicke,
+                flaeche: 0.,
+                g,
+                q: a.nutzlast,
+                felder: vec![],
+                lose: vec![],
+                last: [0.; 2],
+                reaktion: [0.; 2],
+                bemessung: None,
+                holzlage: None,
+                durchstanzen: Durchstanzen::default(),
+                offen: None,
+            };
+            let namen: Vec<String> = tragend
+                .iter()
+                .map(|&w| e.waende[w].token.clone())
+                .chain(traeger.iter().map(|t| t.token.clone()))
+                .collect();
+            let schluessel = a.schluessel();
+            let bekannt = speicher.and_then(|s| s.holen(&schluessel));
+            e.wiederverwendet += usize::from(bekannt.is_some());
+            let l = match bekannt {
+                Some(l) => l,
+                None => match loesen(&a, speicher.is_some(), stop) {
+                    Ok(l) => {
+                        let l = Arc::new(l);
+                        if let Some(s) = speicher {
+                            s.legen(schluessel, &l);
                         }
+                        l
                     }
-                } else if let Some(s) = stuetzen.get(nr - namen.len()) {
-                    let ziel = stuetzlast.entry(s.token.clone()).or_default();
-                    *ziel = plus(*ziel, f);
-                }
-            }
-            if a.balken.is_none() {
-                d.bemessung = match l.bemessen(teil.dicke, g - eigen) {
-                    Ok(b) => Some(b),
+                    Err(_) if stop.load(Ordering::Relaxed) => return Ok(None),
                     Err(grund) => {
                         d.offen = Some(grund);
-                        None
+                        luecke = true;
+                        e.decken.push(d);
+                        break 'decke;
                     }
-                };
-            }
-        }
-        for t in &traeger {
-            let fest = |q: P2| {
-                stuetzen.iter().any(|s| abstand([s.a.x, s.a.y], &[q, q]) <= NAH)
-                    || tragend.iter().any(|&w| {
-                        achse(p, &e.waende[w].token).is_some_and(|x| abstand(q, &x) <= NAH)
-                    })
+                },
             };
-            if !linie(t).into_iter().all(fest) {
-                e.traeger_offen.push((t.token.clone(), unten));
+            let r = &l.raster;
+            luecke |= !r.lose.is_empty();
+            if let Some(b) = v.balken.get(&teil.token) {
+                let auflast = g - eigen;
+                d.holzlage = Some(holzlage::balkendecke(b, &a, &namen, auflast, dauer, speicher.is_some()));
+            }
+            d.flaeche = (0..r.zellen()).filter(|z| r.aktiv[*z]).map(|z| r.flaeche(z)).sum();
+            d.lose = r.lose.clone();
+            d.felder = l.bereiche.iter().map(|b| feld(b, r, &namen)).collect();
+            if d.flaeche <= 0. {
+                luecke = true;
+                e.decken.push(d);
+                break 'decke;
+            }
+            d.q = (0..r.zellen())
+                .filter(|z| r.aktiv[*z])
+                .map(|z| r.flaeche(z) * nutzlast_bei(&a, r.mitte(z)))
+                .sum::<f64>()
+                / d.flaeche;
+            if speicher.is_some() {
+                let kraft = |f: &[f64; 3]| [g * f[0] + f[1], f[2]];
+                d.last = kraft(&l.summe);
+                for (nr, f) in l.lager.iter().enumerate() {
+                    let f = kraft(f);
+                    d.reaktion = plus(d.reaktion, f);
+                    if let Some(&w) = tragend.get(nr) {
+                        auf_wand(&mut e.waende[w], f);
+                    } else if let Some(s) = nr.checked_sub(namen.len()).and_then(|k| stuetzen.get(k)) {
+                        let ziel = stuetzlast.entry(s.token.clone()).or_default();
+                        *ziel = plus(*ziel, f);
+                    }
+                }
+                for k in &l.kraefte {
+                    if let Some(t) = k.nr.checked_sub(tragend.len()).and_then(|k| traeger.get(k)) {
+                        let ziel = traegerlast.entry(t.token.clone()).or_default();
+                        ziel.push((k.ort, kraft(&k.kraft)));
+                    }
+                }
+                if a.balken.is_none() {
+                    d.bemessung = match l.bemessen(teil.dicke, g - eigen) {
+                        Ok(b) => Some(b),
+                        Err(grund) => {
+                            d.offen = Some(grund);
+                            None
+                        }
+                    };
+                    let waende: Vec<Option<&Bauteil>> = tragend
+                        .iter()
+                        .map(|&w| p.index(&e.waende[w].token).map(|i| &p.teile[i]))
+                        .collect();
+                    d.durchstanzen =
+                        bauteile::durchstanzen(&l, &a, [teil.dicke, g - eigen], &waende, &stuetzen);
+                }
+            }
+            e.decken.push(d);
+        }
+
+        // Träger geben ihre Last an Stützen und Wände ab.
+        let mut fest: Vec<[P2; 2]> = stuetzen.iter().map(|s| linie(s)).collect();
+        let mut wand_nr = vec![];
+        for &w in &tragend {
+            if let Some(l) = achse(p, &e.waende[w].token) {
+                fest.push(l);
+                wand_nr.push(w);
             }
         }
-        e.decken.push(d);
+        let lasten = alle_traeger
+            .iter()
+            .map(|t| traegerlast.remove(&t.token).unwrap_or_default())
+            .collect();
+        let gerechnet = speicher.is_some();
+        let (werte, kraefte) = bauteile::traeger(&alle_traeger, &fest, lasten, dauer, gerechnet, luecke);
+        let lose = werte.iter().filter(|w| w.lose);
+        e.traeger_offen.extend(lose.map(|w| (w.token.clone(), unten)));
+        e.staebe.extend(werte);
+        if !gerechnet {
+            continue;
+        }
+        for (nr, f) in kraefte {
+            if let Some(s) = stuetzen.get(nr) {
+                let ziel = stuetzlast.entry(s.token.clone()).or_default();
+                *ziel = plus(*ziel, f);
+            } else {
+                auf_wand(&mut e.waende[wand_nr[nr - stuetzen.len()]], f);
+            }
+        }
+        for s in &stuetzen {
+            let ziel = stuetzlast.entry(s.token.clone()).or_default();
+            *ziel = plus(*ziel, [bauteile::eigengewicht(s, bauteile::hoehe(s)), 0.]);
+            e.staebe.push(bauteile::stuetze(s, *ziel, luecke));
+        }
     }
     e.decken.reverse();
     auflager(p, &mut e.waende);
     Ok(Some(e))
+}
+
+/// Trägt alle Sparrenlagen ab. Ein Kniestock reicht nicht bis zur Decke und
+/// trägt das Dach trotzdem.
+fn daecher(
+    p: &Plan,
+    v: &Vorgaben,
+    rechnen: bool,
+    e: &mut Ergebnis,
+    traegerlast: &mut BTreeMap<String, Vec<(P2, P2)>>,
+) {
+    for d in &v.daecher {
+        let Some(ffb) = p.geschosse.get(d.ebene).map(|g| g.ffb) else {
+            continue;
+        };
+        let (mut fest, mut wand) = (vec![], vec![]);
+        for (nr, w) in e.waende.iter().enumerate() {
+            let (Some(i), Some(g)) = (p.index(&w.token), p.geschosse.get(w.geschoss)) else {
+                continue;
+            };
+            if !v.tragend.contains(&w.token) {
+                continue;
+            }
+            let t = &p.teile[i];
+            let kopf = t.fach.bim.as_ref().and_then(|b| b["head"]["roof"].as_str());
+            fest.push(holzlage::Fest {
+                linie: linie(t),
+                oben: g.ffb + t.hoehe,
+                anschluss: kopf.is_some_and(|k| d.flaechen.iter().any(|f| f == k)),
+                token: t.token.clone(),
+            });
+            wand.push(nr);
+        }
+        for t in p.teile.iter().filter(|t| t.art == "Träger") {
+            let Some(l) = t.fach.linie else { continue };
+            fest.push(holzlage::Fest {
+                linie: linie(t),
+                oben: (l[0][2] + l[1][2] + t.hoehe) / 2.,
+                anschluss: false,
+                token: t.token.clone(),
+            });
+        }
+        let (lage, kraefte) = holzlage::dachstuhl(d, ffb, &fest, v.dachschnee, rechnen);
+        for (nr, ort, f) in kraefte {
+            if let Some(&w) = wand.get(nr) {
+                auf_wand(&mut e.waende[w], f);
+            } else {
+                let ziel = traegerlast.entry(fest[nr].token.clone()).or_default();
+                ziel.push((ort, f));
+            }
+        }
+        e.daecher.push(lage);
+    }
 }
 
 fn plus(a: P2, b: P2) -> P2 {
@@ -518,24 +653,39 @@ fn nutzlasten(
     token: &str,
     a: &mut Aufgabe,
     ersatz: &mut Vec<(usize, String, String)>,
-) {
+) -> f64 {
     a.nutzlast = kategorielast(&v.ersatz).unwrap_or_default();
-    if let Some(q) = v.kategorie.get(token).and_then(|k| kategorielast(k)) {
+    let projekt = v.kategorie.get(token);
+    if let Some((k, q)) = projekt.and_then(|k| Some((k, kategorielast(k)?))) {
         a.nutzlast = q;
-        return;
+        return psi2(k);
     }
+    let mut groesstes = psi2(&v.ersatz);
     for r in p.raeume.iter().filter(|r| r.geschoss == geschoss) {
         let name = r.nutzung.trim();
         let q = v
             .lasten
             .nutzung
             .get(&name.to_lowercase())
-            .map(|n| n.1)
-            .or_else(|| crate::lastansatz::raumlast(name).ok().map(|k| k.1));
+            .map(|n| (n.0.as_str(), n.1))
+            .or_else(|| crate::lastansatz::raumlast(name).ok());
         match q {
-            Some(q) => a.raeume.push((r.punkte.clone(), q)),
+            Some((code, q)) => {
+                groesstes = groesstes.max(psi2(code));
+                a.raeume.push((r.punkte.clone(), q));
+            }
             None => ersatz.push((geschoss, r.titel(), name.into())),
         }
+    }
+    groesstes
+}
+/// Quasi-ständiger Anteil der Nutzlast nach DIN EN 1990/NA Tabelle NA.A.1.1.
+/// Ohne eindeutige Kategorie gilt der Wert für Versammlungsräume.
+fn psi2(code: &str) -> f64 {
+    match code.trim().chars().next() {
+        Some('A' | 'B') => 0.3,
+        Some('E') => 0.8,
+        _ => 0.6,
     }
 }
 fn nutzlast_bei(a: &Aufgabe, p: P2) -> f64 {
@@ -574,8 +724,10 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
         schnitte: Default::default(),
         abstand: vec![],
         lager: vec![[0.; 3]; a.lager.len() + a.stuetzen.len()],
+        kraefte: vec![],
         summe: [0.; 3],
         bemessen: Default::default(),
+        durchstanzen: Default::default(),
     };
     if !rechnen || !l.raster.aktiv.contains(&true) {
         return Ok(l);
@@ -601,10 +753,14 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
         .iter()
         .flat_map(|(s, w)| r.linienlast(s, *w))
         .chain(a.einzeln.iter().filter_map(|(p, f)| Some((r.einzellast(*p)?, *f))));
+    let mut direkt: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
     for (k, [g, q]) in linien {
         // Lasten neben der verbliebenen Decke haben hier kein Auflager.
         if let Some(z) = r.zelle_an(k) {
             dazu(k, [0., g, q]);
+            let d = direkt.entry(k).or_default();
+            d[1] += g;
+            d[2] += q;
             zellen[z][1] += g;
             zellen[z][2] += q;
         }
@@ -613,7 +769,16 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
         (0..3).for_each(|i| l.summe[i] += f[i]);
     }
     if a.balken.is_some() {
-        l.lager = r.hebel(a, &zellen, l.lager.len());
+        for (nr, ort, kraft) in r.hebel(a, &zellen) {
+            (0..3).for_each(|i| l.lager[nr][i] += kraft[i]);
+            l.kraefte.push(Kraft {
+                nr,
+                ort,
+                kraft,
+                direkt: [0.; 3],
+                allein: true,
+            });
+        }
         return Ok(l);
     }
 
@@ -649,6 +814,7 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
         .map_err(|e| format!("Diese Decke ließ sich nicht überschlagen. {e}"))?;
     let knoten: BTreeMap<usize, usize> = nummer.iter().map(|(&k, &nr)| (nr, k)).collect();
     let mut schnitte: [Vec<[f64; 5]>; 3] = Default::default();
+    let mut kraefte: BTreeMap<(usize, usize), [f64; 3]> = BTreeMap::new();
     for (fall, e) in lauf.faelle.iter().enumerate() {
         let mut roh = vec![[0.; 5]; r.zellen()];
         for (&z, w) in zelle.iter().zip(&e.mitte) {
@@ -657,14 +823,30 @@ fn loesen(a: &Aufgabe, rechnen: bool, stop: &AtomicBool) -> Result<Loesung, Stri
         }
         schnitte[fall] = mitteln(r, &roh);
         for (nr, f) in m.lager.iter().zip(&e.lager) {
-            let Some(wer) = knoten.get(nr).and_then(|k| r.gestuetzt.get(k)) else {
+            let Some((&k, wer)) = knoten.get(nr).and_then(|k| Some((k, r.gestuetzt.get(k)?))) else {
                 continue;
             };
             for &w in wer {
-                l.lager[w][fall] += f[2] / wer.len() as f64;
+                let teil = f[2] / wer.len() as f64;
+                l.lager[w][fall] += teil;
+                kraefte.entry((w, k)).or_default()[fall] += teil;
             }
         }
     }
+    l.kraefte = kraefte
+        .into_iter()
+        .map(|((nr, k), kraft)| {
+            let wer = r.gestuetzt[&k].len();
+            let oben = direkt.get(&k).copied().unwrap_or_default();
+            Kraft {
+                nr,
+                ort: raster::drehen(r.knoten(k), -r.winkel),
+                kraft,
+                direkt: oben.map(|x| x / wer as f64),
+                allein: wer == 1,
+            }
+        })
+        .collect();
     l.schnitte = schnitte;
     Ok(l)
 }
@@ -771,8 +953,8 @@ impl Loesung {
             saetze.extend(groesste(&mut aktiv.iter(), i));
         }
         // DIN EN 1992-1-1, 6.2.1 (8): Querkraft im Abstand d vom Auflagerrand.
-        // Um Stützen und freie Wandenden gilt bis 2 d das Durchstanzen, das
-        // der Überschlag als offen meldet.
+        // Um Stützen und freie Wandenden gilt bis 2 d das Durchstanzen, siehe
+        // `bauteile::durchstanzen`.
         let d = h - beton::RAND_MM / 1000.;
         let frei = |z: usize| self.abstand[z][0] >= d + RANDABSTAND && self.abstand[z][1] >= 2. * d + RANDABSTAND;
         let quer = groesste(&mut aktiv.iter().filter(|s| frei(s.0)), 4);
@@ -831,7 +1013,6 @@ impl Loesung {
             feldmoment: [spitze(&|s| s[3]), spitze(&|s| s[4])],
             stuetzmoment: [spitze(&|s| -s[3]), spitze(&|s| -s[4])],
             querkraft_kn: quer.map_or(0., |s| s[6].hypot(s[7])),
-            durchstanzen: self.abstand.iter().any(|a| a[1].is_finite()),
             reicht: None,
         })
     }
