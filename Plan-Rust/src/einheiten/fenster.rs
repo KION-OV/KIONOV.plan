@@ -238,8 +238,7 @@ fn aenderung(ui: &mut Ui, s: &Ergebnis, vergleich: Option<(&Ergebnis, bool)>, me
     } else {
         Grid::new("einheiten.differenz").num_columns(3).striped(true).show(ui, |ui| {
             for d in &unterschiede {
-                // Schmal genug, damit beide Differenzen ganz im Fenster stehen.
-                ui.add_sized([150., 18.], Label::new(txt(d.titel.as_str())).truncate());
+                ui.add_sized([210., 18.], Label::new(txt(d.titel.as_str())).truncate());
                 wert(ui, format!("Netto {} m²", vorzeichen(d.nrf)), INK);
                 match d.ergebnis {
                     Some(v) => wert(ui, format!("{} {} m²", s.mass, vorzeichen(v)), INK),

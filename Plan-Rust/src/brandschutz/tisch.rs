@@ -51,7 +51,8 @@ impl Tisch {
                 let Shape::Text(t) = &s.shape else {
                     return None;
                 };
-                let r = Rect::from_min_size(t.pos, t.galley.size());
+                // Bei rechtsbündigem Text liegt `pos` an der rechten Kante.
+                let r = t.galley.rect.translate(t.pos.to_vec2());
                 s.clip_rect
                     .expand(1.)
                     .contains_rect(r)
@@ -127,6 +128,8 @@ impl Tisch {
     }
     fn knopf(&mut self, pos: Pos2, button: PointerButton) {
         self.bild(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        // Ein Hinweistext liegt nur im Bild seines Entstehens unter dem Zeiger.
+        self.bild(vec![], Modifiers::NONE);
         for pressed in [true, false] {
             let e = Event::PointerButton {
                 pos,
