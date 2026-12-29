@@ -31,6 +31,9 @@ pub(crate) struct Gruppe {
     pub schluessel: String,
     pub anker: P,
     pub fest: bool,
+    /// DET-06: Marken der eigenen Bezugslinie. Sie entfällt, sobald der Text
+    /// wandert, die Anordnung zeichnet dann eine neue.
+    pub faden: Option<std::ops::Range<usize>>,
 }
 fn color(c: u32) -> Color32 {
     if c == NONE {
@@ -55,7 +58,7 @@ pub(crate) fn escape(s: &str) -> String {
 impl Bild {
     /// Alles ab Marke `von` ist eine Beschriftung mit Bezugspunkt `anker`.
     pub(crate) fn gruppe(&mut self, von: usize, schluessel: impl Into<String>, anker: P) {
-        self.gruppen.push(Gruppe { von, bis: self.marks.len(), schluessel: schluessel.into(), anker, fest: false });
+        self.gruppen.push(Gruppe { von, bis: self.marks.len(), schluessel: schluessel.into(), anker, fest: false, faden: None });
     }
     /// Wie [`Self::gruppe`], die Texte bleiben an ihrer Stelle.
     pub(crate) fn gruppe_fest(&mut self, von: usize, anker: P) {

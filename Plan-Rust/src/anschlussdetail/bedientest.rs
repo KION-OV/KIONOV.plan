@@ -48,7 +48,7 @@ impl Ui {
         assert!(self.plan.area.contains(pos), "Außerhalb der Zeichenfläche");
         pos
     }
-    fn klick(&mut self, pos: Pos2, button: PointerButton) {
+    pub fn klick(&mut self, pos: Pos2, button: PointerButton) {
         self.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
         for pressed in [true, false] {
             let e = Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
@@ -56,14 +56,14 @@ impl Ui {
         }
         self.frame(vec![], Modifiers::NONE);
     }
-    fn taste(&mut self, key: Key, ctrl: bool) {
+    pub fn taste(&mut self, key: Key, ctrl: bool) {
         let modifiers = Modifiers { ctrl, command: ctrl, ..Default::default() };
         for pressed in [true, false] {
             let e = Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
             self.frame(vec![e], modifiers);
         }
     }
-    fn lage(&self, art: &'static str, name: &str) -> Pos2 {
+    pub fn lage(&self, art: &'static str, name: &str) -> Pos2 {
         let r: Option<Rect> = self.ctx.data(|d| d.get_temp(Id::new((art, name))));
         r.unwrap_or_else(|| panic!("{name} fehlt")).center()
     }

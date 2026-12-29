@@ -98,7 +98,7 @@ pub(super) fn zeichne(
 
     let mut marken = Vec::new();
     let mut marke = |links: bool, name: &str, zusatz: String, x: f64, z: f64| {
-        marken.push(Marke { links, name: name.into(), zusatz, ziel: punkt(x, z) });
+        marken.push(Marke { links, name: name.into(), zusatz, ziel: punkt(x, z), schluessel: name.into() });
     };
     // Aufriss: außen links, innen rechts. Laibung: Wand links, Fenster rechts.
     let ist_links = |x: f64| !laibung && x < d.wanddicke * 0.5;
@@ -145,11 +145,11 @@ pub(super) fn zeichne(
     let mut tiefen = vec![0.];
     tiefen.extend(d.schichten.iter().map(|l| l.bis));
     let punkte = |z: f64, tiefen: &[f64]| tiefen.iter().map(|x| (punkt(*x, z), *x)).collect::<Vec<_>>();
-    kette(b, &punkte(-wand - abstand, &tiefen));
+    kette(b, "schichten", &punkte(-wand - abstand, &tiefen));
     let mut lage = vec![0., r, f];
     if d.wanddicke > f {
         lage.push(d.wanddicke);
     }
-    kette(b, &punkte(ende + abstand, &lage));
+    kette(b, "einbau", &punkte(ende + abstand, &lage));
     Ok(marken)
 }

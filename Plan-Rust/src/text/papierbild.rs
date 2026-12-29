@@ -76,9 +76,7 @@ pub(crate) fn ordnen(d: &mut Drawing, hand: Option<&Hand>, grenze: Option<Rect>)
             continue;
         }
         let um = p.mitte - b.feld.mitte;
-        if let Some(w) = b.faden.and_then(|i| weg.get_mut(i)) {
-            *w = true;
-        }
+        weg.iter_mut().take(b.faden.end).skip(b.faden.start).for_each(|w| *w = true);
         for s in &p.linie {
             striche.push(Mark::Path(s.to_vec(), LINIE, 0.13));
         }

@@ -4,16 +4,22 @@
 use super::{
     befestigung,
     sprache::Texte,
+    teilfreigabe::{self, Korrektur},
     verlauf::{self, Stelle, Stellenart},
     zeichnung, Abdichtung, Anforderungsart, Angabe, Band, Befehl, Befestigung, Freigabestand, Grundlage, Mittel, Paket,
-    Wartungsseite, ANSCHLUESSE,
+    Wartungsseite, ANSCHLUESSE, R,
 };
 use crate::{
     app::{bold, txt, Plan, GUT, RED, SUB, WARNUNG},
     detailauftrag::{Anschluss, Durch},
-    detailstufe::{zeichne_mit, Stufe, Zusatz},
+    detail::CUTS,
+    detailstufe::{zeichne_mit, Stufe, Zusatz, MASSSTAEBE},
     papier::{Bild, Mark},
     planbuch::Sprache,
+    text::{
+        bildschirm,
+        schild::{Abbildung, Ansicht, Hand},
+    },
 };
 use eframe::egui::*;
 
@@ -21,8 +27,9 @@ const HINWEIS: &str =
     "Geometrische Prüfung der eingegebenen Angaben. Feuchte, Luftdichtheit und Schlagregen weist KIONOV.buildingphysics nach.";
 const HINWEIS_BEFESTIGUNG: &str =
     "Geometrische Prüfung der eingegebenen Angaben. Die Tragfähigkeit der Befestigung wird hier nicht berechnet.";
-/// Maßstab der Zeichnung im Fenster.
+/// Maßstab der Zeichnung beim Öffnen des Fensters.
 const MASSSTAB: u32 = 5;
+const VERSETZEN: &str = "Maße und Texte lassen sich ziehen. Ein Rechtsklick ordnet sie wieder automatisch an.";
 
 #[derive(Default)]
 pub(crate) struct Werkzeug {
@@ -48,6 +55,11 @@ pub(super) struct Entwurf {
     pub(super) befestigung: Befestigung,
     basis_befestigung: Befestigung,
     pub(super) name: String,
+    /// DET-06: Der Entwurf gehört zum Vorschlag einer Detailserie. Er wird dort
+    /// freigegeben und nicht hier.
+    pub(super) serie: bool,
+    /// Maßstab der Zeichnung. Versetzte Texte gelten nur in ihrem Maßstab.
+    pub(super) massstab: u32,
 }
 impl Entwurf {
     fn geaendert(&self) -> bool {
@@ -59,7 +71,10 @@ impl Entwurf {
     /// Fremde Änderungen am Projekt, etwa Strg+Z, holen einen unberührten
     /// Entwurf nach. Eigene Eingaben bleiben stehen.
     fn nachfuehren(&mut self, p: &Plan) {
-        let jetzt = p.book.anschlussdetails.zu(self.teil).cloned().unwrap_or_default();
+        let mut jetzt = p.book.anschlussdetails.zu(self.teil).cloned().unwrap_or_default();
+        if let Some(e) = p.serienvorschlag(self.teil).and_then(|v| v.eingabe).filter(|_| self.serie) {
+            jetzt.abdichtung = e.neu.clone();
+        }
         if self.basis_abdichtung != jetzt.abdichtung {
             if self.abdichtung.bereinigt() == self.basis_abdichtung {
                 self.abdichtung = jetzt.abdichtung.clone();
@@ -93,7 +108,7 @@ enum Wunsch {
 /// Merkt die Lage eines Bedienelements für die Bedientests. Der Name ist in
 /// jeder Sprache der deutsche.
 #[cfg_attr(not(test), allow(unused_variables))]
-fn merke(r: Response, name: &str) -> Response {
+pub(crate) fn merke(r: Response, name: &str) -> Response {
     #[cfg(test)]
     r.ctx.data_mut(|d| d.insert_temp(Id::new(("Anschluss ausarbeiten", name)), r.rect));
     r
@@ -291,7 +306,8 @@ fn befestigung_felder(ui: &mut Ui, s: Sprache, g: &Grundlage, anschluss: Anschlu
 }
 
 /// Rückt eine Zeichnung samt Schrift auf 1000 Einheiten Breite ein. Liefert
-/// das Verhältnis von Höhe zu Breite.
+/// das Verhältnis von Höhe zu Breite. `nullpunkt` ist danach der Ursprung der
+/// Detailstufe.
 fn einpassen(mut b: Bild) -> (Bild, f32) {
     let mut g = Rect::NOTHING;
     for m in &b.marks {
@@ -340,24 +356,12 @@ fn einpassen(mut b: Bild) -> (Bild, f32) {
             }
         }
     }
+    b.gruppen.iter_mut().for_each(|g| lage(&mut g.anker));
+    let mut null = [0.; 2];
+    lage(&mut null);
+    b.nullpunkt = Some(null);
+    b.units_per_mm *= k;
     (b, g.height() / g.width())
-}
-
-fn zeichnung_zeigen(ui: &mut Ui, g: &Grundlage, a: Anschluss, z: &Zusatz) {
-    let bild =
-        Stufe::neu(MASSSTAB).ok_or_else(String::new).and_then(|s| zeichne_mit(&g.daten, &g.spec, a.cut(), s, Some(z)));
-    match bild {
-        Ok(b) => {
-            let (b, hoch) = einpassen(b);
-            let breite = ui.available_width();
-            let (r, _) = ui.allocate_exact_size(vec2(breite, breite * hoch), Sense::hover());
-            ui.painter().rect_filled(r, 4, Color32::WHITE);
-            b.paint(&ui.painter_at(r), r, false);
-        }
-        Err(e) => {
-            ui.label(txt(z.sprache.satz(&e)).color(RED));
-        }
-    }
 }
 
 fn farbe(art: Stellenart) -> Color32 {
@@ -407,9 +411,29 @@ fn eingabe(ui: &mut Ui, s: Sprache, g: &Grundlage, e: &mut Entwurf, gesperrt: bo
 impl Plan {
     /// Aus dem Kontextmenü einer Tür oder eines Fensters.
     pub(crate) fn anschlussdetail_oeffnen(&mut self, teil: u32) {
-        match Grundlage::neu(&self.doc, &self.book, teil) {
+        self.anschluss_oeffnen(teil, false)
+    }
+    /// DET-06: Angaben im Vorschlag der Detailserie korrigieren.
+    pub(crate) fn serienangaben_oeffnen(&mut self, teil: u32) {
+        self.anschluss_oeffnen(teil, true);
+        self.campaign.open = self.anschlussdetail.entwurf.is_none();
+    }
+    /// Modellstand zum Entwurf. In der Serie gelten die vorgeschlagenen Maße.
+    fn anschluss_grundlage(&self, teil: u32, serie: bool) -> R<Grundlage> {
+        if !serie {
+            return Grundlage::neu(&self.doc, &self.book, teil);
+        }
+        let d = self.ng.drafts.get(&teil).ok_or("Der Vorschlag wurde entfernt.")?;
+        let d = self.campaign.gruppen.ergebnis(&self.ng.drafts, &self.campaign.chosen, d);
+        teilfreigabe::grundlage(&self.doc, &self.book, &d)
+    }
+    fn anschluss_oeffnen(&mut self, teil: u32, serie: bool) {
+        match self.anschluss_grundlage(teil, serie) {
             Ok(g) => {
-                let d = self.book.anschlussdetails.zu(teil).cloned().unwrap_or_default();
+                let mut d = self.book.anschlussdetails.zu(teil).cloned().unwrap_or_default();
+                if let Some(e) = self.serienvorschlag(teil).and_then(|v| v.eingabe).filter(|_| serie) {
+                    d.abdichtung = e.neu.clone();
+                }
                 self.anschlussdetail.entwurf = Some(Entwurf {
                     teil,
                     stand: g.stand(),
@@ -420,6 +444,8 @@ impl Plan {
                     befestigung: d.befestigung.clone(),
                     basis_befestigung: d.befestigung,
                     name: String::new(),
+                    serie,
+                    massstab: MASSSTAB,
                 });
             }
             Err(e) => {
@@ -434,7 +460,7 @@ impl Plan {
         let Some(mut e) = self.anschlussdetail.entwurf.take() else { return };
         let s = self.book.sheets.bedienung();
         e.nachfuehren(self);
-        let g = match Grundlage::neu(&self.doc, &self.book, e.teil) {
+        let g = match self.anschluss_grundlage(e.teil, e.serie) {
             Ok(g) => g,
             Err(grund) => {
                 self.note(s.satz(&format!("Anschluss ausarbeiten geschlossen. {grund}")), true);
@@ -454,6 +480,26 @@ impl Plan {
             .collapsible(false)
             .show(c, |ui| self.anschlussdetail_inhalt(ui, &g, &mut e, hoch, &mut wunsch));
         let teil = e.teil;
+        if e.serie {
+            if !offen {
+                self.campaign.open = true;
+                return;
+            }
+            if matches!(wunsch, Some(Wunsch::Uebernehmen)) {
+                let k = Korrektur { teil, eingabe: Some(e.abdichtung.clone()), ..Default::default() };
+                match self.serie_vorbereiten(&[k], Durch::Hand) {
+                    Ok(()) => {
+                        // Zurück zur Prüfung, dort wird entschieden.
+                        self.campaign.review = true;
+                        self.campaign.expanded = Some(teil);
+                        self.campaign.open = true;
+                        return;
+                    }
+                    Err(t) => self.note(s.satz(&t), true),
+                }
+                wunsch = None;
+            }
+        }
         let befehl = match wunsch {
             None => None,
             Some(Wunsch::NeuerStand) => {
@@ -499,8 +545,60 @@ impl Plan {
         }
     }
 
+    /// Zeichnung mit versetzbaren Maßen und Texten (DET-06). Der Vorschlag
+    /// einer Serie ist noch keine gespeicherte Zeichnung, dort ruht das Ziehen.
+    fn zeichnung_zeigen(&mut self, ui: &mut Ui, g: &Grundlage, e: &mut Entwurf, z: &Zusatz) {
+        ui.horizontal_wrapped(|ui| {
+            for m in MASSSTAEBE {
+                let name = format!("1:{m}");
+                if merke(ui.selectable_label(e.massstab == m, &name), &name).clicked() {
+                    e.massstab = m;
+                }
+            }
+        });
+        let cut = e.anschluss.cut();
+        let bild = Stufe::neu(e.massstab)
+            .ok_or_else(|| "Unbekannter Maßstab.".to_owned())
+            .and_then(|s| zeichne_mit(&g.daten, &g.spec, cut, s, Some(z)));
+        let (b, hoch) = match bild {
+            Ok(b) => einpassen(b),
+            Err(t) => {
+                ui.label(txt(z.sprache.satz(&t)).color(RED));
+                return;
+            }
+        };
+        let schnitt = CUTS.iter().position(|c| *c == cut).unwrap_or(0);
+        let ansicht = Ansicht::Detail { fenster: e.teil, schnitt, massstab: e.massstab };
+        let breite = ui.available_width();
+        let sinn = if e.serie || self.proposal.is_some() { Sense::hover() } else { Sense::click_and_drag() };
+        let (r, resp) = ui.allocate_exact_size(vec2(breite, breite * hoch), sinn);
+        let pen = ui.painter_at(r);
+        pen.rect_filled(r, 4, Color32::WHITE);
+        if !e.serie {
+            let zug = self.schild_eingabe(ui, &resp, ansicht);
+            if !zug && resp.hover_pos().is_some_and(|p| self.schild_bei(ansicht, p)) {
+                ui.ctx().set_cursor_icon(CursorIcon::Grab);
+            }
+        }
+        let f = r.width() / 1000.;
+        let abbildung = b.nullpunkt.map(|[x, y]| Abbildung {
+            null: r.min + vec2(x, y) * f,
+            je_m: Vec2::splat(b.units_per_mm * 1000. * f),
+        });
+        let lauf = bildschirm::beginnen(&pen).ohne_rand();
+        b.paint(&pen, r, false);
+        let schilder = {
+            let texte = self.schild_texte();
+            lauf.ordnen(&pen, abbildung.map(|abbildung| Hand { ansicht, texte: &texte, abbildung }))
+        };
+        if let Some(abbildung) = abbildung.filter(|_| !e.serie) {
+            self.schild_merken(bildschirm::Blick { ansicht, abbildung, schilder });
+            ui.label(txt(z.sprache.wort(VERSETZEN)).color(SUB));
+        }
+    }
+
     fn anschlussdetail_inhalt(
-        &self,
+        &mut self,
         ui: &mut Ui,
         g: &Grundlage,
         e: &mut Entwurf,
@@ -512,13 +610,17 @@ impl Plan {
         if gesperrt {
             ui.label(txt(s.wort("Zuerst den offenen Vorschlag übernehmen oder verwerfen.")).color(WARNUNG));
         }
-        ui.horizontal_wrapped(|ui| {
-            for p in Paket::ALLE {
-                if merke(ui.selectable_label(e.paket == p, s.wort(p.titel())), p.titel()).clicked() {
-                    e.paket = p;
+        if e.serie {
+            ui.label(txt(s.wort("Vorschlag für die Detailserie. Freigegeben wird unter „Fensterdetails“.")));
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                for p in Paket::ALLE {
+                    if merke(ui.selectable_label(e.paket == p, s.wort(p.titel())), p.titel()).clicked() {
+                        e.paket = p;
+                    }
                 }
-            }
-        });
+            });
+        }
         ui.horizontal_wrapped(|ui| {
             for a in ANSCHLUESSE {
                 if merke(ui.selectable_label(e.anschluss == a, s.wort(g.name(a))), g.name(a)).clicked() {
@@ -565,7 +667,8 @@ impl Plan {
         let geaendert = e.geaendert();
         ui.horizontal(|ui| {
             let gut = geaendert && !gesperrt && !veraltet && fehler.is_none();
-            if merke(ui.add_enabled(gut, Button::new(s.wort("Übernehmen"))), "Übernehmen").clicked() {
+            let name = if e.serie { "In den Vorschlag übernehmen" } else { "Übernehmen" };
+            if merke(ui.add_enabled(gut, Button::new(s.wort(name))), name).clicked() {
                 *wunsch = Some(Wunsch::Uebernehmen);
             }
             if merke(ui.add_enabled(geaendert, Button::new(s.wort("Verwerfen"))), "Verwerfen").clicked() {
@@ -576,7 +679,7 @@ impl Plan {
                 Paket::Befestigung => !e.basis_befestigung.leer(),
             };
             let entfernen = Button::new(s.wort("Angaben entfernen"));
-            if merke(ui.add_enabled(da && !gesperrt, entfernen), "Angaben entfernen").clicked() {
+            if !e.serie && merke(ui.add_enabled(da && !gesperrt, entfernen), "Angaben entfernen").clicked() {
                 *wunsch = Some(Wunsch::Entfernen);
             }
             let stand = if geaendert { "Entwurf, noch nicht übernommen" } else { "Gespeicherter Stand" };
@@ -585,17 +688,18 @@ impl Plan {
     }
 
     /// Freigabe, Zeichnung und Fundstellen zum gezeigten Paket.
-    fn ergebnis(&self, ui: &mut Ui, g: &Grundlage, e: &mut Entwurf, gesperrt: bool, wunsch: &mut Option<Wunsch>) {
+    fn ergebnis(&mut self, ui: &mut Ui, g: &Grundlage, e: &mut Entwurf, gesperrt: bool, wunsch: &mut Option<Wunsch>) {
         let s = self.book.sheets.bedienung();
         match e.paket {
             Paket::Abdichtung => {
                 let v = verlauf::ableiten(g, &e.abdichtung, e.anschluss);
-                let f = v.freigabe(self.book.anschlussdetails.zu(e.teil));
+                let f = v.freigabe(self.book.anschlussdetails.zu(e.teil).filter(|_| !e.serie));
                 // Stand und Freigabe zuerst, die Zeichnung ist hoch.
                 let sperren = v.sperren(&e.abdichtung).len();
                 self.freigabe_bereich(ui, e, &f, sperren, v.stand.clone(), gesperrt, wunsch);
                 ui.add_space(6.);
-                zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::abdichtung(&v, &e.abdichtung, &f, s));
+                let z = zeichnung::abdichtung(&v, &e.abdichtung, &f, s);
+                self.zeichnung_zeigen(ui, g, e, &z);
                 ui.add_space(6.);
                 stellen_zeigen(ui, s, g, e.anschluss, "", &v.stellen);
                 for (art, t) in e.abdichtung.offene_anforderungen() {
@@ -614,7 +718,8 @@ impl Plan {
                     ui.label(txt(s.satz(&t)));
                 }
                 ui.add_space(6.);
-                zeichnung_zeigen(ui, g, e.anschluss, &zeichnung::befestigung(&p, &e.befestigung, &f, s));
+                let z = zeichnung::befestigung(&p, &e.befestigung, &f, s);
+                self.zeichnung_zeigen(ui, g, e, &z);
                 ui.add_space(6.);
                 stellen_zeigen(ui, s, g, e.anschluss, "B", &p.stellen);
                 if let Some(t) = e.befestigung.offene_tragfaehigkeit() {
@@ -637,6 +742,9 @@ impl Plan {
         wunsch: &mut Option<Wunsch>,
     ) {
         let s = self.book.sheets.bedienung();
+        if e.serie {
+            return;
+        }
         if e.geaendert() {
             ui.label(txt(s.wort("Vorschau des Entwurfs. Freigeben geht erst nach der Übernahme.")).color(SUB));
             return;
@@ -657,14 +765,13 @@ impl Plan {
     }
 }
 
-/// Für die Fensterprobe.
 impl Werkzeug {
+    /// Für die Fensterprobe.
     pub(crate) fn paket_zeigen(&mut self, befestigung: bool) {
         if let Some(e) = &mut self.entwurf {
             e.paket = if befestigung { Paket::Befestigung } else { Paket::Abdichtung };
         }
     }
-    #[cfg(test)]
     pub(crate) fn zeigt_etwas(&self) -> bool {
         self.entwurf.is_some()
     }

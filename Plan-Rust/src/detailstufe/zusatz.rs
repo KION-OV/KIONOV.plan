@@ -34,6 +34,8 @@ pub(crate) struct Linie {
     pub belegt: bool,
     pub name: String,
     pub text: String,
+    /// DET-06: Kennung der Beschriftung, in jeder Sprache dieselbe.
+    pub kennung: String,
 }
 /// Nummerierte Stelle, ab 1:20. Die Nummer führt in die Liste des Anschlusses.
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +174,7 @@ impl Zusatz {
                             name: l.name.clone(),
                             zusatz: l.text.clone(),
                             ziel: punkt(seite, [*x, *z]),
+                            schluessel: l.kennung.clone(),
                         });
                     }
                 }
@@ -190,7 +193,13 @@ impl Zusatz {
                 nummern.push(nummer);
                 if einzeln {
                     let name = format!("{} · {}", f.nr, f.name);
-                    marken.push(Marke { links: links(f.ort[0]), name, zusatz: f.text.clone(), ziel: mitte });
+                    marken.push(Marke {
+                        links: links(f.ort[0]),
+                        name,
+                        zusatz: f.text.clone(),
+                        ziel: mitte,
+                        schluessel: format!("stelle:{}", f.nr),
+                    });
                 }
             }
         }

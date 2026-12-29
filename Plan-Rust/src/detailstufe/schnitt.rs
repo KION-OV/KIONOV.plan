@@ -190,12 +190,12 @@ pub(super) fn zeichne(
             r.einbau(b, s, stufe, d.stock[0] * 0.5)?;
         }
         let y = grenzen(b)[3];
-        let mut mass = |y: f32, rand: f64, wert: f64| {
-            masslinie(b, [rand as f32 * k, y], [(breite - rand) as f32 * k, y], &zahl(wert));
+        let mut mass = |name: &str, y: f32, rand: f64, wert: f64| {
+            masslinie(b, name, [rand as f32 * k, y], [(breite - rand) as f32 * k, y], &zahl(wert));
         };
-        mass(y + 12. * E, 0., breite);
+        mass("rohbau", y + 12. * E, 0., breite);
         if stufe.zeigt(Inhalt::Stockmass) {
-            mass(y + 6. * E, raender[0].stock()?[2], d.stock[0]);
+            mass("stock", y + 6. * E, raender[0].stock()?[2], d.stock[0]);
         }
         return Ok(());
     }
@@ -215,12 +215,12 @@ pub(super) fn zeichne(
         r.einbau(b, s, stufe, d.stock[1] * 0.5)?;
     }
     let x = grenzen(b)[2];
-    let mut mass = |x: f32, von: f64, bis: f64, wert: f64| {
-        masslinie(b, [x, -bis as f32 * k], [x, -von as f32 * k], &zahl(wert));
+    let mut mass = |name: &str, x: f32, von: f64, bis: f64, wert: f64| {
+        masslinie(b, name, [x, -bis as f32 * k], [x, -von as f32 * k], &zahl(wert));
     };
-    mass(x + 5. * E, bruestung, sturz, d.rohbau[1]);
+    mass("rohbau", x + 5. * E, bruestung, sturz, d.rohbau[1]);
     if stufe.zeigt(Inhalt::Stockmass) {
-        mass(x + 18. * E, unten.stock()?[2], oben.stock()?[2], d.stock[1]);
+        mass("stock", x + 18. * E, unten.stock()?[2], oben.stock()?[2], d.stock[1]);
     }
     Ok(())
 }
