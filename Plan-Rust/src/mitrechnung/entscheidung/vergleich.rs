@@ -105,6 +105,8 @@ pub(crate) fn ziel(fach: Fach, name: &str, einheit: &str) -> Option<Ziel> {
     match fach {
         Fach::Kosten => zahl::euro(einheit).then_some(Ziel::Weniger),
         Fach::Tragwerk => (einheit == "%").then_some(Ziel::Hoechstens(100.)),
+        // Einzelne Räume stehen ohne Urteil da, es zählt das ganze Gebäude.
+        Fach::Energie if nennt(&[" im raum „"]) => None,
         Fach::Energie => nennt(&["heizlast", "bedarf", "verlust", "kühllast", "verbrauch"]).then_some(Ziel::Weniger),
         Fach::Raumluft if nennt(&["co2", "co₂", "überhitzung", "übertemperatur", "feuchte über"]) => Some(Ziel::Weniger),
         Fach::Raumluft if nennt(&["tageslicht"]) => Some(Ziel::Mehr),

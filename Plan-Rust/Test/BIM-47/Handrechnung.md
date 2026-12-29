@@ -114,3 +114,15 @@ Prüfhaus aus [BIM-32](../BIM-32/Balkone.md). Im Bestand stehen BK-01 im Erdgesc
 | BK-03 | – | – | 4,50 · 0,20 = 0,90 m³ |
 
 Rückbau zusammen 2,7504 m³ Beton auf 14,40 m². Trägt jemand bei BK-02 nur Namen und Belag nach, bleibt er Bestand. Ein Bestand aus einer älteren Datei nennt keine Balkone. Dann entsteht keine Zeile, und beide Geschosse stehen als offen da.
+
+## 9 · Wärmeverluste gehören zur Energie
+
+Zwei Räume mit je 5,00 × 4,00 × 2,50 m aus [LIVE-03](../LIVE-03/Energie-und-Raumluft.md). Die Werte stehen dort im [Prüfblatt](../LIVE-03/Pruefblatt.csv). Geändert hat sich nur, in welchem Fach sie erscheinen.
+
+| Fall | Energie | Raumluft |
+|---|---|---|
+| ohne Außentemperatur, Räume ohne Namen | 716,5686 / 32 = 22,3928 W/K und 680,4477 / 32 = 21,2640 W/K | offen, „Luftmengen fehlen“ |
+| −12 °C, Räume „Wohnen“ und „Bad“ | Bad 883,6564 W, Wohnen 604,8339 W | Zuluft 45 m³/h, Abluft 45 m³/h |
+| ohne Außentemperatur, „Wohnen“ und „Bad“ | nur W/K | Zuluft 45 m³/h, Abluft 45 m³/h |
+
+Die Heizlasten der Räume ergeben zusammen mehr als der Wärmeverlust des Gebäudes. Im Raum gelten 0,5 Luftwechsel je Stunde, im Gebäude 0,25: 716,5686 + 680,4477 − 0,25 · 100 · 0,34 · 32 = 1125,0163 W.
