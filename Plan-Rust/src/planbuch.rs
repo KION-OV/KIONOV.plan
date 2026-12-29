@@ -21,7 +21,7 @@ mod druck;
 mod editor;
 mod fachauftrag; // PLN-05
 pub(crate) mod hoehen; // PLN-05
-mod lageplan; // PLN-05
+pub(crate) mod lageplan; // PLN-05, PLN-17
 mod layout;
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08

@@ -14,14 +14,21 @@
 //! | [`oeffnung`] | Rohbaumaß, Brüstung und Nummer jeder Öffnung |
 //! | [`kennung`] | Aufbauten mit Kürzeln wie `AW 01` |
 //! | [`auftrag`] | Projektwahl für Hand und KI-Agent |
+//! | [`bodenplan`], [`deckenplan`], [`dachaufsicht`], [`aufbauten`] | Blätter aus PLN-17 |
 use crate::detail::Book;
 use serde::{Deserialize, Serialize};
 
+pub(crate) mod aufbauten; // PLN-17
 pub(crate) mod auftrag;
+pub(crate) mod bodenplan; // PLN-17
+pub(crate) mod dachaufsicht; // PLN-17
+pub(crate) mod deckenplan; // PLN-17
+mod geruest; // PLN-17
 pub(crate) mod hoehe;
 pub(crate) mod kennung;
 pub(crate) mod mass;
 pub(crate) mod oeffnung;
+pub(crate) mod raumflaechen; // PLN-17
 pub(crate) mod rohbau;
 pub(crate) mod schraffur;
 pub(crate) mod stift;
