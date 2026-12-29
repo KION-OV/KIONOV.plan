@@ -323,7 +323,10 @@ fn kellertexte_stehen_vollstaendig_im_bild() {
 
 /// Vor dem ersten Lauf festgelegt: Ein Bild bei 60 Hz dauert 16,7 ms. Die
 /// Anordnung darf davon im Median 4 ms brauchen, keine Ansicht mehr als 8 ms.
+/// Läuft allein, weil gleichzeitige Tests die Messung verfälschen:
+/// `cargo test --release referenzhotel_bleibt_fluessig -- --ignored`
 #[test]
+#[ignore = "Zeitmessung, einzeln ausführen"]
 fn referenzhotel_bleibt_fluessig() {
     let c = Context::default();
     // Lädt die Schriften in den Bildschirm dieses Tests.
