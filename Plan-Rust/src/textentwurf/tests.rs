@@ -35,9 +35,12 @@ fn lesen(text: &str) -> Verstaendnis {
 fn nah(ist: f64, soll: f64, was: &str) {
     assert!((ist - soll).abs() < 0.02, "{was}: ist {ist:.3}, soll {soll:.3}");
 }
-/// Alles, was eine Rücknahme wiederherstellen muss.
+/// Alles, was eine Rücknahme wiederherstellen muss. Der Gesprächsverlauf mit
+/// dem KI-Agenten gehört nicht dazu.
 fn stand(p: &Plan) -> String {
-    encode(&p.doc, &p.book)
+    let mut v: serde_json::Value = serde_json::from_str(&encode(&p.doc, &p.book)).unwrap();
+    v["cad_ng"].as_object_mut().unwrap().remove("agent");
+    v.to_string()
 }
 
 // ---- Verstehen und Annehmen ----
@@ -203,6 +206,9 @@ fn barrierefreie_wohnungen_liegen_am_eingang() {
     let v = lesen("Haus mit sechs Wohnungen, fünf davon barrierefrei, ohne Aufzug");
     let e = entwerfen(Typ::Spaenner, &v).unwrap();
     assert!(e.hinweise.iter().any(|h| h.contains("nur über die Treppe")), "{:?}", e.hinweise);
+    let v = lesen("Haus mit sechs Wohnungen am Hang, ohne Keller");
+    let e = entwerfen(Typ::Spaenner, &v).unwrap();
+    assert!(e.eingang == 0 && e.hinweise.iter().any(|h| h.contains("über dem Gelände")), "{:?}", e.hinweise);
 }
 
 /// Unterschiedliche Beschreibungen, jede in beiden Gebäudearten.
@@ -370,7 +376,7 @@ fn ohne_verbindung_und_bei_fehlern_bleibt_das_projekt() {
     let (vorher, schritte) = (stand(&p), p.back.len());
     let c = Context::default();
     p.fach_waehlen(Some(&FACHAUFTRAG));
-    let mut senden = |p: &mut Plan, text: String| {
+    let senden = |p: &mut Plan, text: String| {
         p.prompt = text;
         p.agent_senden(&c);
         let e = p.rahmen.agent.verlauf.last().unwrap();

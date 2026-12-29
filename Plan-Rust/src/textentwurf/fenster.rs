@@ -608,7 +608,7 @@ fn grundrissbild(ui: &mut Ui, e: &Entwurf, ix: usize) {
     let mass = mass.min(260. / (e.tiefe + 0.4));
     let (r, _) = ui.allocate_exact_size(vec2(breite, ((e.tiefe + 0.4) * mass) as f32 + 16.), Sense::hover());
     let maler = ui.painter_at(r);
-    maler.rect(r, 9., WHITE, Stroke::new(1., EDGE), StrokeKind::Inside);
+    maler.rect(r, 9., WHITE, Stroke::new(1_f32, EDGE), StrokeKind::Inside);
     let links = r.center().x - ((e.breite * 0.5) * mass) as f32;
     let oben = r.top() + 8. + (0.2 * mass) as f32;
     let p = |q: crate::kern::Pt| pos2(links + (q.x * mass) as f32, oben + (q.y * mass) as f32);

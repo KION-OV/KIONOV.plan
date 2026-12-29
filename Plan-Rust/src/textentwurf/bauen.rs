@@ -86,7 +86,7 @@ fn wandtyp(art: Wandart, b: Bauweise, unten: bool) -> (&'static str, Spec) {
         }
         (Wandart::Kern, ..) => ("Treppenraum und Schacht Stahlbeton 24", beton(15., 210.)),
         (Wandart::Trenn, Bauweise::Holz, false) => {
-            let mut s = innenwand(50., 140.);
+            let mut s = innenwand(35., 170.);
             s.assign_material(System::Clt);
             ("Wohnungstrennwand Brettsperrholz 24", s)
         }
@@ -249,7 +249,8 @@ fn holzdecke(p: &mut Plan, ix: usize) -> R<()> {
 fn podesttreppe(lower: usize, x: f64, hoehe: f64) -> R<Stair> {
     // Rund 18 cm Steigung bei 27 cm Auftritt.
     let rises = if hoehe / 17. > 0.186 { 18 } else { 17 };
-    let start = Pt::new(x + 0.8, 3.66);
+    // Abstand auch zur dickeren Außenwand des Riegels.
+    let start = Pt::new(x + 0.9, 3.66);
     let entwurf = form::Entwurf {
         start,
         richtung: Pt::new(0., -1.),

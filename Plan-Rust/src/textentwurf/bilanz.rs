@@ -19,16 +19,6 @@ pub(crate) enum Himmel {
     Sued,
     West,
 }
-impl Himmel {
-    pub fn titel(self) -> &'static str {
-        match self {
-            Self::Nord => "Norden",
-            Self::Ost => "Osten",
-            Self::Sued => "Süden",
-            Self::West => "Westen",
-        }
-    }
-}
 
 /// Eine Wohnung mit Soll und Ist.
 #[derive(Clone, Debug, PartialEq)]
@@ -205,7 +195,7 @@ impl Bilanz {
             ("Davon barrierefrei geplant", format!("{frei} von {}", self.barrierefrei_soll)),
             (
                 "Zimmer je Wohnung",
-                if anders == 0 { "wie verlangt".into() } else { format!("bei {anders} Wohnungen abweichend") },
+                if anders == 0 { "wie verlangt".into() } else { format!("{} abweichend", crate::text::anzahl(anders, "Wohnung", "Wohnungen")) },
             ),
             ("Fläche aller Wohnungen", format!("{zeichen}{} m² ({zeichen}{} %)", zahl(d, 1), zahl(prozent, 1))),
         ]

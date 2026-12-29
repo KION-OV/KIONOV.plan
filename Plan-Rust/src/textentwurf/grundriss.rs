@@ -383,6 +383,9 @@ pub(crate) fn entwerfen(typ: Typ, v: &Verstaendnis) -> R<Entwurf> {
             if hoch == 1 { "liegt" } else { "liegen" }
         ));
     }
+    if v.werte.gelaende == Gelaende::Hang && e.eingang == 0 {
+        e.hinweise.push("Ohne Untergeschoss steht die Südseite über dem Gelände. Wie das Haus dort gegründet wird, ist offen.".into());
+    }
     if e.breite > 45. {
         e.hinweise.push(format!("Das Haus ist {} m lang. Mehr Geschosse machen es kürzer.", super::zahl(e.breite, 1)));
     }

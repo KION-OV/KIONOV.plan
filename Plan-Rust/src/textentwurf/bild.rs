@@ -7,7 +7,17 @@ use super::{
     bauen::{varianten, Fertig},
     Angaben, Verstaendnis,
 };
-use crate::{app::Plan, kern::Kind};
+use crate::{
+    app::Plan,
+    kern::Kind,
+    mitrechnung::{
+        entscheidung::{
+            lauf,
+            vergleich::{fachname, Lage, FAECHER},
+        },
+        rechner, Abbruch, Modellstand,
+    },
+};
 use eframe::egui::{epaint::Primitive, Context, ImageData, RawInput, Rect, TextureId};
 use std::{collections::HashMap, fmt::Write, path::PathBuf};
 
@@ -146,6 +156,25 @@ fn abbildungen() {
         {
             for (t, w) in zeilen {
                 let _ = writeln!(blatt, "{kurz};{gruppe};{t};{w}");
+            }
+        }
+        let m = Modellstand { doc: f.doc.clone(), book: f.book.clone(), revision: [1, 1] };
+        let g = lauf::rechnen(&m, &rechner(), &Abbruch::default()).unwrap();
+        for fach in FAECHER {
+            let titel = fachname(fach);
+            match g.lage(fach) {
+                Lage::Da(s) | Lage::Offen(s) => {
+                    for k in &s.werte {
+                        let _ = writeln!(blatt, "{kurz};{titel};{};{} {}", k.name, super::zahl(k.wert, 1), k.einheit);
+                    }
+                    for o in &s.offen {
+                        let _ = writeln!(blatt, "{kurz};{titel};offen;{o}");
+                    }
+                }
+                Lage::Fehler(t) => {
+                    let _ = writeln!(blatt, "{kurz};{titel};Fehler;{t}");
+                }
+                _ => {}
             }
         }
     }
