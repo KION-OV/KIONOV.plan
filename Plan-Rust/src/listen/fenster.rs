@@ -128,10 +128,10 @@ impl Plan {
         let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
         match &z.bezug {
             Bezug::Strecke(a, b) => {
-                p.line_segment([map(*a), map(*b)], Stroke::new(5., TEAL));
+                p.line_segment([map(*a), map(*b)], Stroke::new(5f32, TEAL));
             }
             Bezug::Flaeche(k) => {
-                p.add(Shape::closed_line(k.iter().map(|q| map(*q)).collect(), Stroke::new(3., TEAL)));
+                p.add(Shape::closed_line(k.iter().map(|q| map(*q)).collect(), Stroke::new(3f32, TEAL)));
             }
             Bezug::Keiner => {}
         }

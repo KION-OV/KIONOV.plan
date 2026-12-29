@@ -129,17 +129,6 @@ pub(crate) enum Bezug {
     #[default]
     Keiner,
 }
-impl Bezug {
-    pub fn mitte(&self) -> Option<Pt> {
-        match self {
-            Self::Strecke(a, b) => Some((*a + *b) * 0.5),
-            Self::Flaeche(p) if !p.is_empty() => {
-                Some(p.iter().fold(Pt::new(0., 0.), |s, q| s + *q) * (1. / p.len() as f64))
-            }
-            _ => None,
-        }
-    }
-}
 
 /// Einzelner Abzug, damit ein Leistungsverzeichnis später übermessen kann.
 #[derive(Clone, Debug, PartialEq)]
