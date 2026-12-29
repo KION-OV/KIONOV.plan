@@ -17,7 +17,7 @@ impl Sheets {
             return Err("Bitte Sohlbank, Laibung oder Sturz eines Fensters wählen.".into());
         }
         let erstes = self.pages.len();
-        if erstes + MASSSTAEBE.len() > 48 {
+        if erstes + MASSSTAEBE.len() > BLAETTER {
             return Err("Für sechs weitere Blätter ist im Planbuch kein Platz.".into());
         }
         let mut neu = self.clone();

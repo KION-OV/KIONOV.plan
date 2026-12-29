@@ -1,6 +1,9 @@
 use super::blattarten::{self, Verweis, Vorlage};
+use super::ausfuehrungsblatt::{self, Rahmen, Status};
+use super::blattangaben::{Befund, Befundart, Blattangaben};
 use super::fassung::Basis as Vorlauf;
 use super::vergleich::{self, Art, Bereich, Lesart, Vergleich};
+use super::vorpruefung::{self, Punkt};
 use super::*;
 use crate::{
     papier::{Bild, Mark as Vektor},
@@ -35,6 +38,10 @@ pub(super) struct Layout {
     pub ohne_stand: bool,
     /// PLN-11: Unterschied zur letzten Ausgabe.
     pub abgleich: Abgleich,
+    /// PLN-18: Offene Punkte eines Ausführungsplans.
+    pub offen: Vec<Punkt>,
+    /// PLN-18: Nur bei Ausführungsplänen.
+    pub status: Option<Status>,
 }
 /// PLN-11: Was sich auf einem Blatt seit der letzten Ausgabe geändert hat.
 #[derive(Default)]
@@ -472,7 +479,9 @@ fn grundrissverweise(doc: &Doc, b: &Book, ix: usize, m: &Meta, s: &Sheets, d: &m
     out
 }
 
-fn source(doc: &Doc, b: &Book, v: &View, s: &Sheets, umfang: Umfang) -> Result<(Drawing, Vec<Verweis>), String> {
+/// Zeichnung, ihre Verweise und was sie für Legende und Prüfung mitbringt.
+type Quellbild = (Drawing, Vec<Verweis>, Blattangaben);
+fn source(doc: &Doc, b: &Book, v: &View, s: &Sheets, umfang: Umfang) -> Result<Quellbild, String> {
     zeichnen(doc, b, v, s, umfang, false)
 }
 /// Zeichnet eine Ansicht. `offen` lässt die Texte an ihrer natürlichen Stelle,
@@ -484,7 +493,7 @@ fn zeichnen(
     s: &Sheets,
     umfang: Umfang,
     offen: bool,
-) -> Result<(Drawing, Vec<Verweis>), String> {
+) -> Result<Quellbild, String> {
     let mut m = b.meta.clone();
     m.lang = s.terms.unwrap_or(m.lang);
     let numbers = s.numbers.unwrap_or(b.meta.lang);
@@ -493,6 +502,7 @@ fn zeichnen(
         return Err("Die ursprüngliche Bauteilzuordnung fehlt.".into());
     }
     let mut links = Vec::new();
+    let mut angaben = Blattangaben::default();
     let mut d = match v.source {
         Source::Plan(ix) => {
             let mut d = crate::planblatt::grundriss_offen(doc, b, &m, ix)?;
@@ -534,6 +544,8 @@ fn zeichnen(
             };
             from_image(bild, v.scale, m.lang, numbers)?.0
         }
+        // PLN-18: Die Planliste liest das Planbuch.
+        ref q if super::planliste::ist(q) => super::planliste::zeichnung(s, &m, s.dates.unwrap_or(b.meta.lang)),
         // PLN-05: Zeichnungsarten der Fachmodule.
         Source::Fach(ref art, ref objekt) => {
             let art = blattarten::finden(art).ok_or("Diese Blattart kennt die Programmversion nicht.")?;
@@ -544,6 +556,8 @@ fn zeichnen(
                 (art.zeichnen)(&vorlage)?
             };
             links = z.verweise;
+            angaben = z.angaben;
+            angaben.befunde.extend(z.offen.iter().map(|t| Befund::neu(Befundart::Angabe, t.clone(), None, None)));
             let mut d = z.bild;
             offene_angaben(&mut d, &z.offen);
             d
@@ -576,7 +590,7 @@ fn zeichnen(
         }
     }
     if offen {
-        return Ok((d, links));
+        return Ok((d, links, angaben));
     }
     // PLN-07: Alle Ansichten außer den Details, die DET-05 selbst anordnet.
     for z in links.iter().filter(|z| z.marke.is_some()) {
@@ -584,10 +598,11 @@ fn zeichnen(
     }
     match v.source {
         Source::Detail(..) | Source::Liste(_) => {} // PLN-08: Tabellen stehen fest
+        ref q if super::planliste::ist(q) => {} // PLN-18
         Source::Plan(ix) => crate::planblatt::grundriss_ordnen(&mut d, doc, b, &m, ix),
         _ => crate::text::papierbild::ordnen(&mut d, None, None),
     }
-    Ok((d, links))
+    Ok((d, links, angaben))
 }
 /// Fehlende Angaben stehen unter der Zeichnung.
 fn offene_angaben(d: &mut Drawing, offen: &[String]) {
@@ -625,9 +640,13 @@ fn blattmass(umriss: Rect) -> Vec2 {
 }
 /// Platzbedarf einer abgeleiteten Ansicht auf dem Blatt.
 pub(super) fn groesse(doc: &Doc, b: &Book, v: &View, s: &Sheets) -> Result<Vec2, String> {
-    let (d, pins) = source(doc, b, v, s, Umfang::Abgeleitet)?;
+    bedarf(doc, b, v, s).map(|x| x.0)
+}
+/// PLN-18: Platzbedarf mit den Angaben für die rechte Spalte.
+pub(super) fn bedarf(doc: &Doc, b: &Book, v: &View, s: &Sheets) -> Result<(Vec2, Blattangaben), String> {
+    let (d, pins, angaben) = source(doc, b, v, s, Umfang::Abgeleitet)?;
     let r = umriss(&d, &pins);
-    if r.is_finite() { Ok(blattmass(r)) } else { Err("Keine gültige Ansicht.".into()) }
+    if r.is_finite() { Ok((blattmass(r), angaben)) } else { Err("Keine gültige Ansicht.".into()) }
 }
 fn fingerprint(d: &Drawing) -> String {
     let mut tmp = Vec::new();
@@ -916,7 +935,11 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
 }
 pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &Marken<'_>) -> Result<Layout, String> {
     let sheet = s.pages.get(ix).ok_or("Blatt fehlt.")?;
-    let (w, h) = *SIZES.get(sheet.format).ok_or("Format fehlt.")?;
+    let Vec2 { x: w, y: h } = sheet.groesse().ok_or("Format fehlt.")?;
+    // PLN-18: Ausführungspläne haben einen eigenen Blattaufbau.
+    let papier = sheet.ausfuehrung.as_ref().map(|a| a.papier);
+    let mut angaben: Vec<Blattangaben> = Vec::new();
+    let mut offen: Vec<Punkt> = Vec::new();
     let mut meta = b.meta.clone();
     meta.lang = s.terms.unwrap_or(meta.lang);
     let m = &meta;
@@ -926,7 +949,10 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
     if sheet.views.is_empty() {
         errors.push("Das Blatt ist leer.".into())
     }
-    let safe = Rect::from_min_max(pos2(10., 23.), pos2(w - 10., h - 40.));
+    let safe = papier.map_or_else(
+        || Rect::from_min_max(pos2(10., 23.), pos2(w - 10., h - 40.)),
+        |p| p.zeichenflaeche().expand(0.1),
+    );
     // PLN-05: Ein abgeleitetes Blatt zeichnet aus seinem Modellstand.
     let mut veraltet = Vec::new();
     let mut ohne_stand = false;
@@ -970,16 +996,22 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
             }
         }
         let lesbar = gezeichnet.is_ok();
-        let (mut d, mut pins) = match gezeichnet {
+        let (mut d, mut pins, angabe) = match gezeichnet {
             Ok(ink) => ink,
             Err(e) => {
                 errors.push(format!("{label} · {e}"));
                 let mut d = Drawing::default();
                 d.text(0., 0., "Quelle prüfen", 3., REJECT, true, -1);
-                (d, Vec::new())
+                (d, Vec::new(), Blattangaben::default())
             }
         };
-        let hash = fingerprint(&d);
+        // PLN-18: Die Planliste folgt dem Planbuch und gilt nie als geändertes
+        // Modell. Ihren Index setzt die Ausgabe.
+        let hash = if super::planliste::ist(&v.source) {
+            super::revision::digest(&super::planliste::NAME)
+        } else {
+            fingerprint(&d)
+        };
         let box0 = umriss(&d, &pins);
         if !box0.is_finite() {
             return Err(format!("{label} · Keine gültige Ansicht."));
@@ -1034,6 +1066,13 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
             }
             _ => {}
         }
+        if papier.is_some() {
+            if lesbar {
+                let punkte = vorpruefung::ansicht(dz, bz, &v.source, &d, &angabe);
+                offen.extend(punkte.into_iter().map(|x| Punkt::auf_blatt(i, x, offset)));
+            }
+            angaben.push(angabe);
+        }
         d.translate(offset);
         drawing.marks.append(&mut d.marks);
         for pin in &mut pins {
@@ -1043,7 +1082,13 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
             }
             let ziel = linked(s, &pin.ziel).map(|(i, _)| s.pages[i].nr.as_str());
             match &pin.marke {
-                Some(marke) => verweiszeichen(&mut drawing, pin, marke, ziel),
+                Some(marke) => {
+                    verweiszeichen(&mut drawing, pin, marke, ziel);
+                    if papier.is_some() && ziel.is_none() {
+                        let t = format!("Verweis {marke}: „{}“ ist auf keinem Blatt.", pin.ziel.label(m, b));
+                        offen.push(Punkt::auf_blatt(i, Befund::neu(Befundart::Verweis, t, Some(pin.ort), None), Vec2::ZERO));
+                    }
+                }
                 None if ziel.is_some() => drawing.circle(pin.ort, 3.8, BLUE, 0.32),
                 None => {}
             }
@@ -1075,7 +1120,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         drawing.text(
             rect.right() - 2.,
             pos.y + 4.,
-            if matches!(v.source, Source::Liste(_)) { String::new() } else { format!("1:{}", v.scale) },
+            if super::planliste::ohne_massstab(&v.source) { String::new() } else { format!("1:{}", v.scale) },
             2.8,
             BLUE,
             true,
@@ -1144,16 +1189,38 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         Marken::Vergleich => (&abgleich.bereiche[..], super::revision::kuenftig(s, sheet)),
     };
     vergleich::markieren(&mut drawing, bereiche, &zeichen, safe);
-    titles(
-        s,
-        sheet,
-        m,
-        w,
-        h,
-        &mut drawing,
-        s.dates.unwrap_or(b.meta.lang),
-        !veraltet.is_empty(),
-    );
+    let datum = s.dates.unwrap_or(b.meta.lang);
+    let mut status = None;
+    if let Some(papier) = papier {
+        let mut rahmen = Rahmen {
+            kopf: &s.kopf,
+            p: sheet,
+            papier,
+            m,
+            doc: dz,
+            b: bz,
+            zahlen: s.numbers.unwrap_or(b.meta.lang),
+            datum,
+            angaben: &angaben,
+            quellen: sheet.views.iter().map(|v| (&v.source, v.scale)).collect(),
+            status: Status::ZurPruefung,
+            veraltet: !veraltet.is_empty(),
+        };
+        offen.extend(vorpruefung::plankopf(s, m, bz, papier.plankopf(), &rahmen.nur_quellen(), &angaben));
+        if !rahmen.spalte_reicht() {
+            let t = "Die rechte Spalte fasst Legende und Aufbauten nicht. Bitte ein größeres Blatt wählen.";
+            offen.push(Punkt::blatt(Befundart::Angabe, t, Some(papier.spalte().center())));
+        }
+        let mut ansichten: Vec<String> = windows.iter().map(|w| w.stamp.clone()).collect();
+        if super::planliste::auf(sheet) {
+            ansichten.push(super::planliste::inhalt(s));
+        }
+        rahmen.status = ausfuehrungsblatt::status(&s.kopf, sheet, m, &ansichten, offen.len() + errors.len());
+        rahmen.zeichnen(&mut drawing);
+        status = Some(rahmen.status);
+    } else {
+        titles(s, sheet, m, w, h, &mut drawing, datum, !veraltet.is_empty());
+    }
     Ok(Layout {
         page: Page { w, h, d: drawing },
         windows,
@@ -1161,6 +1228,8 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         veraltet,
         ohne_stand,
         abgleich,
+        offen,
+        status,
     })
 }
 pub(super) fn pdf(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<u8>, String> {

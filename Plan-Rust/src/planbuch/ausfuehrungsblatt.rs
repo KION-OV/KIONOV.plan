@@ -7,6 +7,7 @@
 use super::blattangaben::{Aufbau, Blattangaben, Gruppe, Legende, MUSTERFELD};
 use super::format::{Papier, HEFTRAND, PLANKOPF, RAND};
 use super::*;
+use crate::ausfuehrung::Schreibweise;
 use crate::planblatt::width;
 use std::collections::BTreeMap;
 
@@ -28,7 +29,7 @@ const LAUFWEITE: f32 = 1.08;
 
 /// Blattaufbau eines Ausführungsplans. Ohne ihn bleibt ein Blatt der Entwurf
 /// mit den bisherigen Formaten.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Ausfuehrung {
     pub papier: Papier,
@@ -58,6 +59,15 @@ impl Kopfangaben {
     pub fn ist_leer(&self) -> bool {
         *self == Self::default()
     }
+    /// Leere Zeilen aus der Eingabe entfernen.
+    pub fn ordnen(&mut self) {
+        self.bauherrschaft = self.bauherrschaft.trim().into();
+        self.gezeichnet = self.gezeichnet.trim().into();
+        for h in &mut self.hinweise {
+            *h = h.trim().into();
+        }
+        self.hinweise.retain(|h| !h.is_empty());
+    }
     pub fn pruefen(&self) -> Result<(), String> {
         if !valid_text(&self.bauherrschaft, 80) || !valid_text(&self.gezeichnet, 40) {
             return Err("Bauherrschaft bis 80 und „Gezeichnet“ bis 40 Zeichen eingeben.".into());
@@ -80,15 +90,15 @@ pub(super) enum Status {
 }
 /// Prüfsumme über alles, was eine Freigabe umfasst. `ansichten` sind die
 /// Stempel der gezeichneten Ansichten.
-pub(super) fn inhalt(s: &Sheets, p: &Sheet, m: &Meta, ansichten: &[&str]) -> String {
+pub(super) fn inhalt(kopf: &Kopfangaben, p: &Sheet, m: &Meta, ansichten: &[String]) -> String {
     let papier = p.ausfuehrung.as_ref().map(|a| a.papier);
-    super::revision::digest(&((&p.nr, &p.name, &p.index, papier), ansichten, &s.kopf, (&m.project, m.lang)))
+    super::revision::digest(&((&p.nr, &p.name, &p.index, papier), ansichten, kopf, (&m.project, &m.code, m.lang)))
 }
-pub(super) fn status(s: &Sheets, p: &Sheet, m: &Meta, ansichten: &[&str], offen: usize) -> Status {
+pub(super) fn status(kopf: &Kopfangaben, p: &Sheet, m: &Meta, ansichten: &[String], offen: usize) -> Status {
     let vermerk = p.ausfuehrung.as_ref().and_then(|a| a.freigabe.as_ref());
     match vermerk {
         _ if offen > 0 => Status::Vorabzug(offen),
-        Some(v) if v.inhalt == inhalt(s, p, m, ansichten) => {
+        Some(v) if v.inhalt == inhalt(kopf, p, m, ansichten) => {
             Status::Freigegeben { person: v.person.clone(), datum: v.datum.clone() }
         }
         _ => Status::ZurPruefung,
@@ -303,10 +313,15 @@ fn allgemeine_hinweise(m: &Meta) -> [String; 3] {
     .map(str::to_owned)
 }
 /// Inhalt der rechten Spalte auf `platz` mm Höhe. `true`, wenn alles passt.
-fn spalteninhalt(legende: &[Legende], aufbauten: &[Aufbau], kopf: &Kopfangaben, m: &Meta, zahlen: usize, platz: f32) -> (Drawing, bool) {
+fn spalteninhalt(angaben: &[Blattangaben], kopf: &Kopfangaben, masse: Schreibweise, m: &Meta, zahlen: usize, platz: f32) -> (Drawing, bool) {
+    let (legende, aufbauten) = zusammen(angaben.iter());
     let mut s = Spalte { d: Drawing::default(), y: 0., platz, voll: false };
-    // Hinweise zuerst reservieren, sie stehen auf jedem Blatt.
-    let mut hinweise: Vec<String> = allgemeine_hinweise(m).into();
+    // Hinweise stehen zuerst, sie gelten auf jedem Blatt.
+    let mut hinweise: Vec<String> = Vec::new();
+    if angaben.iter().any(|a| !a.ketten.is_empty()) {
+        hinweise.push(format!("{}.", masse.hinweis()));
+    }
+    hinweise.extend(allgemeine_hinweise(m));
     hinweise.extend(kopf.hinweise.iter().cloned());
     if s.titel(m.t("Hinweise", "Note", "Notes", "Remarques")) {
         s.zeilen(&hinweise);
@@ -332,15 +347,14 @@ fn revisionshoehe(p: &Sheet) -> f32 {
 }
 /// Reicht die rechte Spalte für Legende und Aufbauten? Platz für eine erste
 /// Revisionszeile ist eingerechnet.
-pub(super) fn spalte_reicht(papier: Papier, angaben: &[Blattangaben], kopf: &Kopfangaben, m: &Meta) -> bool {
-    let (l, a) = zusammen(angaben.iter());
+pub(super) fn spalte_reicht(papier: Papier, angaben: &[Blattangaben], kopf: &Kopfangaben, masse: Schreibweise, m: &Meta) -> bool {
     let platz = papier.spalte().height() - UEBERSICHT - 2. * REVISIONSZEILE;
-    spalteninhalt(&l, &a, kopf, m, m.lang, platz).1
+    spalteninhalt(angaben, kopf, masse, m, m.lang, platz).1
 }
 
 /// Alles, was Rahmen, Plankopf und Spalte brauchen.
 pub(super) struct Rahmen<'a> {
-    pub s: &'a Sheets,
+    pub kopf: &'a Kopfangaben,
     pub p: &'a Sheet,
     pub papier: Papier,
     pub m: &'a Meta,
@@ -359,13 +373,24 @@ impl Rahmen<'_> {
     fn t(&self, de: &'static str, it: &'static str, en: &'static str, fr: &'static str) -> &'static str {
         self.m.t(de, it, en, fr)
     }
+    pub fn nur_quellen(&self) -> Vec<&Source> {
+        self.quellen.iter().map(|q| q.0).collect()
+    }
     /// Zeigt das Blatt eine Aufsicht, die einen Nordpfeil braucht?
     fn aufsicht(&self) -> bool {
-        aufsicht(self.quellen.iter().map(|q| q.0), self.angaben)
+        aufsicht(&self.nur_quellen(), self.angaben)
     }
-    /// Zeichnet alles außerhalb der Zeichenfläche. `false`, wenn die rechte
-    /// Spalte nicht alles fasst.
-    pub fn zeichnen(&self, d: &mut Drawing) -> bool {
+    /// Legende, Hinweise und Aufbauten über Übersicht und Revisionen. `false`,
+    /// wenn die Spalte nicht alles fasst.
+    fn inhalt(&self) -> (Drawing, bool) {
+        let platz = self.papier.spalte().height() - revisionshoehe(self.p) - UEBERSICHT;
+        spalteninhalt(self.angaben, self.kopf, self.b.ausfuehrung.schreibweise, self.m, self.zahlen, platz)
+    }
+    pub fn spalte_reicht(&self) -> bool {
+        self.inhalt().1
+    }
+    /// Zeichnet alles außerhalb der Zeichenfläche.
+    pub fn zeichnen(&self, d: &mut Drawing) {
         let g = self.papier.groesse();
         d.border(Rect::from_min_size(Pos2::ZERO, g), LINIE, 0.13);
         d.border(self.papier.rahmen(), SCHWARZ, 0.5);
@@ -382,14 +407,10 @@ impl Rahmen<'_> {
         }
         let feld = Rect::from_min_max(pos2(spalte.left(), unten - UEBERSICHT), pos2(spalte.right(), unten));
         d.line(feld.left_top(), feld.right_top(), 0.25, SCHWARZ);
-        let quellen: Vec<_> = self.quellen.iter().map(|q| q.0).collect();
-        super::uebersicht::zeichnen(d, feld, self.doc, self.b, self.m, &quellen, self.angaben);
-
-        let (legende, aufbauten) = zusammen(self.angaben.iter());
-        let (mut inhalt, alles) = spalteninhalt(&legende, &aufbauten, &self.s.kopf, self.m, self.zahlen, feld.top() - spalte.top());
+        super::uebersicht::zeichnen(d, feld, self.doc, self.b, self.m, &self.nur_quellen(), self.angaben);
+        let mut inhalt = self.inhalt().0;
         inhalt.translate(spalte.min.to_vec2());
         d.marks.append(&mut inhalt.marks);
-        alles
     }
     /// Kurze Striche am Blattrand, wo gefaltet wird.
     fn faltmarken(&self, d: &mut Drawing) {
@@ -419,7 +440,7 @@ impl Rahmen<'_> {
     fn plankopf(&self, d: &mut Drawing) {
         let k = self.papier.plankopf();
         d.line(k.left_top(), k.right_top(), 0.5, SCHWARZ);
-        let (s, p, m) = (self.s, self.p, self.m);
+        let (p, m) = (self.p, self.m);
         // Reihen von oben: Höhe und Teilungen in mm ab linker Kante.
         let reihen: [(f32, &[f32]); 7] = [
             (14., &[]),
@@ -447,7 +468,7 @@ impl Rahmen<'_> {
         }
         let projekt = format!("{}   ·   {}", m.project, m.code);
         self.zelle(d, felder[0][0], self.t("Projekt", "Progetto", "Project", "Projet"), &projekt, 4., true);
-        self.zelle(d, felder[1][0], self.t("Bauherrschaft", "Committente", "Client", "Maître d'ouvrage"), s.kopf.bauherrschaft.trim(), 3., false);
+        self.zelle(d, felder[1][0], self.t("Bauherrschaft", "Committente", "Client", "Maître d'ouvrage"), self.kopf.bauherrschaft.trim(), 3., false);
         self.zelle(d, felder[2][0], self.t("Planinhalt", "Contenuto", "Drawing title", "Contenu"), &p.name, 5., true);
 
         let art = self.t("Ausführungsplan", "Progetto esecutivo", "Construction drawing", "Plan d'exécution");
@@ -459,7 +480,7 @@ impl Rahmen<'_> {
             Status::Freigegeben { person, datum } => (datum.as_str(), person.as_str()),
             _ => (m.date.as_str(), p.revisionen.last().filter(|r| r.index == p.index).map_or("–", |r| r.geprueft.as_str())),
         };
-        self.zelle(d, felder[4][0], self.t("Gezeichnet", "Disegnato", "Drawn", "Dessiné"), gezeichnet(s, m), 3., false);
+        self.zelle(d, felder[4][0], self.t("Gezeichnet", "Disegnato", "Drawn", "Dessiné"), gezeichnet(self.kopf, m), 3., false);
         self.zelle(d, felder[4][1], self.t("Geprüft", "Verificato", "Checked", "Vérifié"), geprueft, 3., false);
         self.zelle(d, felder[4][2], self.t("Datum", "Data", "Date", "Date"), &super::sprache::datum(datum, self.datum), 3., false);
 
@@ -476,7 +497,7 @@ impl Rahmen<'_> {
         self.stempel(d, felder[6][2]);
     }
     fn massstab(&self) -> String {
-        let mut alle: Vec<u32> = self.quellen.iter().map(|q| q.1).filter(|m| *m > 1).collect();
+        let mut alle: Vec<u32> = self.quellen.iter().filter(|q| !super::planliste::ohne_massstab(q.0)).map(|q| q.1).collect();
         alle.sort_unstable();
         alle.dedup();
         match &alle[..] {
@@ -501,18 +522,19 @@ impl Rahmen<'_> {
         }
     }
     fn stempel(&self, d: &mut Drawing, r: Rect) {
+        let nicht_bauen = self.t("Nicht bauen", "Non costruire", "Do not build", "Ne pas construire");
         let (titel, farbe, zeile) = match &self.status {
+            _ if self.veraltet => (self.t("VERALTET", "SUPERATA", "OUT OF DATE", "PÉRIMÉ"), WARNUNG, nicht_bauen.to_owned()),
             Status::Vorabzug(n) => (
                 self.t("VORABZUG", "NON ESECUTIVO", "PRELIMINARY", "PRÉLIMINAIRE"),
                 WARNUNG,
                 format!(
-                    "{n} {}   ·   {}",
+                    "{n} {}   ·   {nicht_bauen}",
                     if *n == 1 {
                         self.t("offener Punkt", "punto aperto", "open item", "point ouvert")
                     } else {
                         self.t("offene Punkte", "punti aperti", "open items", "points ouverts")
-                    },
-                    self.t("Nicht bauen", "Non costruire", "Do not build", "Ne pas construire")
+                    }
                 ),
             ),
             Status::ZurPruefung => (
@@ -565,11 +587,11 @@ impl Rahmen<'_> {
         }
     }
 }
-pub(super) fn aufsicht<'a>(mut quellen: impl Iterator<Item = &'a Source>, angaben: &[Blattangaben]) -> bool {
-    angaben.iter().any(|a| a.grundriss.is_some()) || quellen.any(|q| matches!(q, Source::Plan(_)))
+pub(super) fn aufsicht(quellen: &[&Source], angaben: &[Blattangaben]) -> bool {
+    angaben.iter().any(|a| a.grundriss.is_some()) || quellen.iter().any(|q| matches!(q, Source::Plan(_)))
 }
 /// Wer gezeichnet hat. Ohne eigene Angabe gilt das Kürzel aus den Projektdaten.
-pub(super) fn gezeichnet<'a>(s: &'a Sheets, m: &'a Meta) -> &'a str {
-    let eigen = s.kopf.gezeichnet.trim();
+pub(super) fn gezeichnet<'a>(kopf: &'a Kopfangaben, m: &'a Meta) -> &'a str {
+    let eigen = kopf.gezeichnet.trim();
     if eigen.is_empty() { Some(m.author.trim()).filter(|a| *a != "–").unwrap_or_default() } else { eigen }
 }

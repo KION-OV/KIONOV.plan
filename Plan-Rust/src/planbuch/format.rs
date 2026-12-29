@@ -24,7 +24,7 @@ const LUFT: f32 = 5.;
 const ABSTAND: f32 = 6.;
 
 /// Papier eines Ausführungsplans.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Papier {
     /// 0 bis 3 für A3 bis A0.

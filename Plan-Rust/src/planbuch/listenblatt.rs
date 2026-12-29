@@ -50,7 +50,7 @@ impl Sheets {
             if layout::linked(&neu, &Source::Liste(hier)).is_some() {
                 continue;
             }
-            if neu.pages.len() >= 48 {
+            if neu.pages.len() >= BLAETTER {
                 return Err(format!("Die Liste braucht {teile} Blätter. Im Planbuch ist dafür kein Platz."));
             }
             let nr = (1..)
