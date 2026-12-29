@@ -436,6 +436,13 @@ pub(super) fn abschnitt(
         for h in hinweise(a, umriss) {
             ui.label(bold(h, 12.));
         }
+        for (x, s) in v.ablaeufe.iter().enumerate().zip(senken(&v, umriss)) {
+            if let Ok(s) = s {
+                let (mm, weg, prozent) = (komma(s.tiefe * 1000., 0), komma(s.weg, 2), komma(s.steilste, 1));
+                let t = format!("{}: Rost {mm} mm unter Fertigfußboden, längster Weg {weg} m, höchstens {prozent} %", x.1.titel(x.0));
+                ui.label(txt(t).color(SUB));
+            }
+        }
         let anders = v != bisher;
         ui.horizontal(|ui| {
             if ui.add_enabled(anders, Button::new("Verlegung übernehmen")).clicked() {

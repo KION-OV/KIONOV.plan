@@ -63,8 +63,6 @@ pub(crate) struct Raum {
     pub mitte: Pt,
     pub form: Flaeche,
     pub m2: f64,
-    /// Die Innenkanten schließen sich.
-    pub innen: bool,
     pub boden: Belegung,
     pub decke: Belegung,
     /// Grundfläche der Wandbekleidungen in m².
@@ -103,8 +101,6 @@ pub(crate) struct Uebergang {
     pub tuer: u32,
     pub a: Pt,
     pub b: Pt,
-    /// Richtung zur ersten Seite.
-    pub quer: Pt,
     pub seiten: [Seite; 2],
     /// Fertigfußboden der ersten Seite über dem der zweiten in Metern. Fehlt,
     /// wenn eine Seite offen ist.
@@ -189,7 +185,6 @@ impl Geschoss {
                 info: s.info,
                 mitte: r.mitte,
                 m2,
-                innen: r.innen,
                 boden: Belegung::neu(&form, &art(Art::Boden), &bekleidung, &unten),
                 decke: Belegung::neu(&form, &art(Art::Decke), &bekleidung, &oben),
                 bekleidung: inhalt(&schneiden(&bekleidung, &form)),
@@ -232,7 +227,7 @@ impl Geschoss {
             };
             let stufe = ok(seiten[0]).zip(ok(seiten[1])).map(|(a, b)| a - b);
             let profil = crate::platte::boden::schwelle::installed(d, book).find(|p| p.0.id == t.id).map(|p| p.1.kind.title());
-            out.push(Uebergang { tuer: t.id, a: t.a, b: t.b, quer, seiten, stufe, profil });
+            out.push(Uebergang { tuer: t.id, a: t.a, b: t.b, seiten, stufe, profil });
         }
         out
     }

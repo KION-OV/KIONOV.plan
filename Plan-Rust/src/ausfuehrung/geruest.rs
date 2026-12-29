@@ -144,7 +144,7 @@ pub(super) fn tabelle(titel: &str, spalten: &[Spalte], zeilen: &[Vec<String>], s
         d.text(0., y + RAUMNAME * 0.6, z, RAUMNAME, TINTE, true, -1);
         y += RAUMNAME * 1.35;
     }
-    let mut reihe = |d: &mut Drawing, y: &mut f32, texte: Vec<&str>, fett: bool| {
+    let reihe = |d: &mut Drawing, y: &mut f32, texte: Vec<&str>, fett: bool| {
         let felder: Vec<Vec<String>> =
             spalten.iter().zip(&texte).map(|(s, t)| umbrechen(t, ANGABE, fett, s.breite - 1.6)).collect();
         let hoch = felder.iter().map(Vec::len).max().unwrap_or(1) as f32 * ZEILE + 1.;
