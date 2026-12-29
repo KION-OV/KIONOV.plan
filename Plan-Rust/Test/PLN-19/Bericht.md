@@ -1,6 +1,6 @@
 # PLN-19 · Installationspläne 1:50
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne.
+**Stand 29. Dezember 2026:** Umgesetzt auf der gemeinsamen Basis von PLN-18. Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem ersten Programmlauf fest.
 
