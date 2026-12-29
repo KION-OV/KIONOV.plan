@@ -1,5 +1,6 @@
 use super::*;
 use geometrie::{dachfelder, innen, laenge, mitte, nah, ort, teile};
+pub(super) mod dach; // LIVE-06
 mod kennwerte;
 pub(super) const RICHTUNG: [&str; 4] = ["+X", "−X", "+Y", "−Y"];
 const CODE: [&str; 4] = ["XP", "XM", "YP", "YM"];

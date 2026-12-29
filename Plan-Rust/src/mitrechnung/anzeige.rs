@@ -176,7 +176,9 @@ pub(super) fn feldtext(d: &Dienst, f: Fach, revision: [u64; 2], schmal: bool) ->
     t.zusatz = if schmal {
         abstand.clone().filter(|_| ueber).or(offen).or(abstand).or(art).unwrap_or_default()
     } else {
-        [abstand.or(art), offen].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+        // LIVE-06 · Beim Tragwerk zählt, ob der Schnee zum Ort gehört.
+        let schnee = super::tragwerk::standort::zusatz(s).filter(|_| f == Fach::Tragwerk).map(str::to_owned);
+        [abstand.or(art), schnee, offen].into_iter().flatten().collect::<Vec<_>>().join(" · ")
     };
     if !schmal {
         t.aenderung = haupt(f, s).and_then(|k| aenderung(k, d.vorher(f)));

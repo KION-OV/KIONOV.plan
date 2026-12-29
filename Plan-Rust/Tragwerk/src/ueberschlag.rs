@@ -21,10 +21,13 @@ use std::{
 };
 
 mod bauteile;
+mod dachwind; // LIVE-06
 mod holzlage;
 mod raster;
 pub(crate) mod stab;
+pub mod standort; // LIVE-06
 pub use bauteile::{Bauteilwert, Durchstanz, Durchstanzen, Stoff};
+pub use dachwind::Windwert;
 pub use holzlage::{Balkenlage, Dachlage, Grund, Holzlage, Sparren, Sparrenart, Stabwert};
 use raster::{innen, Aufgabe, Raster, P2};
 
@@ -58,6 +61,10 @@ pub struct Vorgaben {
     /// Schnee für geneigte Dächer als Wert auf flachem Dach in kN/m², aus dem
     /// Projekt oder als Startannahme.
     pub dachschnee: f64,
+    /// LIVE-06 · Der Ort liegt so hoch, dass Schnee länger liegen bleibt.
+    pub hoch: bool,
+    /// LIVE-06 · Wind am Standort. Ohne Angabe bleibt er offen.
+    pub wind: Option<standort::Windansatz>,
     /// Kategorie für Räume ohne zuordenbare Nutzung.
     pub ersatz: String,
     pub lasten: Projektlasten,
@@ -68,6 +75,8 @@ pub struct Vorgaben {
 pub struct Projektlasten {
     /// Schneelast auf flachem Dach in kN/m² mit Beleg.
     pub schnee: Option<(f64, String)>,
+    /// LIVE-06 · Winddruck mit Beleg.
+    pub wind: Option<(standort::Windansatz, String)>,
     /// Nutzung in Kleinschreibung mit Kategorie und Wert in kN/m².
     pub nutzung: BTreeMap<String, (String, f64)>,
 }
@@ -88,6 +97,7 @@ pub fn projektlasten(daten: &[u8]) -> Result<Projektlasten, String> {
     }
     Ok(Projektlasten {
         schnee: e.klima.as_ref().and_then(|k| k.flachdachschnee()),
+        wind: e.klima.as_ref().and_then(|k| k.staudruck()),
         nutzung,
     })
 }
@@ -299,10 +309,11 @@ fn laufen(
         let tragend: Vec<usize> = (0..e.waende.len())
             .filter(|&w| e.waende[w].geschoss == unten && e.waende[w].tragend)
             .collect();
-        // DIN EN 1990/NA Tabelle NA.A.1.1: Schnee bis 1000 m Höhe mit ψ2 = 0.
-        let mut dauer = Dauerlast {
-            kurz: i == n,
-            psi2: 0.,
+        // DIN EN 1990/NA Tabelle NA.A.1.1 und NTC 2018 Tab. 2.5.I.
+        let mut dauer = if i == n {
+            holzlage::schneedauer(v.hoch)
+        } else {
+            Dauerlast { kurz: false, psi2: 0. }
         };
         'decke: {
             let Some(teil) = teil else { break 'decke };
@@ -531,7 +542,12 @@ fn daecher(
                 token: t.token.clone(),
             });
         }
-        let (lage, kraefte) = holzlage::dachstuhl(d, ffb, &fest, v.dachschnee, rechnen);
+        let klima = holzlage::Dachklima {
+            schnee: v.dachschnee,
+            hoch: v.hoch,
+            wind: v.wind.as_ref(),
+        };
+        let (lage, kraefte) = holzlage::dachstuhl(d, ffb, &fest, klima, rechnen);
         for (nr, ort, f) in kraefte {
             if let Some(&w) = wand.get(nr) {
                 auf_wand(&mut e.waende[w], f);

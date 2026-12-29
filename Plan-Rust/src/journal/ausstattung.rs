@@ -99,6 +99,7 @@ fields! {
     Office(office : crate::buero::Office) => "Bürostandard",
     Costs(costs : crate::kosten::Costs) => "Kosten",
     Richtpreise(richtpreise : crate::richtpreise::Projektpreise) => "Richtpreise", // KOS-01
+    Standortlasten(standortlasten : crate::mitrechnung::tragwerk::standort::Standortlasten) => "Schnee und Wind am Standort", // LIVE-06
     Site(site : crate::gelaende::Site) => "Gelände",
     Sheets(sheets : crate::planbuch::Sheets) => "Planblätter",
     Ausfuehrung(ausfuehrung : crate::ausfuehrung::Vorgaben) => "Ausführungspläne", // PLN-13
