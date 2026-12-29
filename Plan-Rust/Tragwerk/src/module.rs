@@ -392,7 +392,7 @@ fn holzstand(t: &Körper, s: &System) -> String {
         &t.beton_gurt,
     ))
 }
-pub(super) fn werkbezug_ok(t: &holzwerk::Teil, s: &System) -> bool {
+pub(crate) fn werkbezug_ok(t: &holzwerk::Teil, s: &System) -> bool {
     t.tragwerk.as_ref().is_none_or(|q| {
         s.teile
             .iter()

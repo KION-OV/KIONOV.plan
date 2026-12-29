@@ -1128,3 +1128,63 @@ impl Feld {
         Ok(())
     }
 }
+
+impl Feld {
+    /// PLN-06 · Betonkörper, Deckung und verlegte Abstände für den Plan.
+    pub(crate) fn angaben(&self) -> crate::Angaben {
+        use crate::{angaben::*, bild::Lage, Bereich};
+        let e = &self.eingabe;
+        let mut a = Angaben::neu(self.plankennung(), &self.id, Bereich::Flaechen);
+        a.wand = e.wand;
+        a.koerper = Some(Koerper {
+            ursprung_m: self.nullpunkt_m,
+            achsen: self.achsen,
+            umriss_mm: self.ringe_mm.clone(),
+            von_mm: -self.dicke_mm / 2.,
+            bis_mm: self.dicke_mm / 2.,
+        });
+        let seiten = if e.wand {
+            ["Seite −Z", "Seite +Z"]
+        } else {
+            ["unten", "oben"]
+        };
+        a.deckung_mm = seiten
+            .iter()
+            .zip(e.deckung_mm)
+            .map(|(s, c)| ((*s).into(), c))
+            .collect();
+        a.deckung_mm.push(("Stirnseiten".into(), e.rand_mm));
+        a.beton = festigkeit(e.festigkeit());
+        a.exposition = e.expositionsklasse().trim().into();
+        match ec2::lagen(e, self.dicke_mm).and_then(|l| geometrie::verlegen(self, l)) {
+            Ok(v) => {
+                let lagen = [Lage::MinusX, Lage::MinusY, Lage::PlusX, Lage::PlusY];
+                a.abstand_mm = lagen
+                    .into_iter()
+                    .zip(v.abstand_mm)
+                    .filter_map(|(l, s)| Some((l, s?)))
+                    .collect();
+                a.offen = v.offen;
+            }
+            Err(e) => a.offen.push(e),
+        }
+        a
+    }
+}
+/// PLN-06 · Decke 5,00 × 4,00 × 0,20 m der Handrechnung.
+#[cfg(test)]
+pub(crate) fn pruefdecke(id: &str) -> Feld {
+    let mut eingabe = ec2::pruefeingabe("DE", false);
+    eingabe.deckung_mm = [30.; 2];
+    eingabe.stab_mm = [10., 10., 8., 8.];
+    eingabe.teilung_mm = [150., 150., 200., 200.];
+    Feld {
+        id: id.into(),
+        dicke_mm: 200.,
+        ringe_mm: vec![vec![[0., 0.], [5000., 0.], [5000., 4000.], [0., 4000.]]],
+        eingabe,
+        stahl: "B500 Test".into(),
+        dichte: 7850.,
+        ..Default::default()
+    }
+}

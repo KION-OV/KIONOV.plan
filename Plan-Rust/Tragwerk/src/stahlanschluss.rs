@@ -603,3 +603,30 @@ impl Eingabe {
         Ok(detail)
     }
 }
+
+impl Eingabe {
+    /// PLN-06 · Bearbeiteter Anschluss für den Montageplan.
+    pub(crate) fn fuer_plan(&self) -> crate::sicherung::Anschluss {
+        let s = &self.schrauben;
+        let mut teile = Vec::new();
+        if self.art.schrauben() {
+            let n: usize = s.anzahl.iter().product();
+            teile.push(if n > 0 && s.d_mm > 0. {
+                format!("{n} Schrauben M {}", s.d_mm).replace('.', ",")
+            } else {
+                "Schrauben, Anzahl offen".into()
+            });
+        }
+        if self.art.naehte() {
+            teile.push("Kehlnähte".into());
+        }
+        if self.art == Art::Stirnplatte {
+            teile.insert(0, "Stirnplatte".into());
+        }
+        crate::sicherung::Anschluss {
+            bauteil: self.bauteil.clone(),
+            ende: usize::from(self.ende == Ende::B),
+            text: teile.join(", "),
+        }
+    }
+}

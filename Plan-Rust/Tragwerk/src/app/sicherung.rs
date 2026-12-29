@@ -24,11 +24,14 @@ use std::{
 
 mod abgleich;
 mod einlesen;
+mod fachauszug; // PLN-06
 mod faecher;
 #[cfg(test)]
 mod tests;
 pub use abgleich::{Abgleich, Bauteillage, Fachlage, Lage};
 pub use einlesen::{importieren, Import};
+pub(super) use fachauszug::bewehrung;
+pub use fachauszug::{fachauszug, Anschluss, Fachauszug}; // PLN-06
 pub use faecher::Fachstand;
 
 const FORMAT: &str = "kionov.plan-tragwerk/1";

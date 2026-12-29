@@ -47,6 +47,7 @@ pub(crate) mod schornsteinbild; // BIM-37
 pub(crate) mod wandformbild; // BIM-46
 mod ausfuehrungsblattbild; // PLN-18
 mod ausfuehrungsgrundrissbild; // PLN-13
+mod tragwerksplanbild; // PLN-06
 mod revisionsbild; // PLN-11
 mod rohbaubild; // PLN-15
 pub(crate) mod werkblattbild; // PLN-16
@@ -228,6 +229,8 @@ const WERKBLATTBILD: usize = AUSFUEHRUNGSSCHNITTBILD + ausfuehrungsschnittbild::
 const FLAECHENBILD: usize = WERKBLATTBILD + werkblattbild::NAMEN.len();
 /// PLN-19: Erstes Bild der Installationspläne.
 const INSTALLATIONSBILD: usize = FLAECHENBILD + flaechenbild::NAMEN.len();
+/// PLN-06: Erstes Bild der Bewehrungs- und Montagepläne.
+const TRAGWERKSPLANBILD: usize = INSTALLATIONSBILD + installationsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -526,6 +529,7 @@ impl Plan {
         names.extend(werkblattbild::NAMEN); // PLN-16
         names.extend(flaechenbild::NAMEN); // PLN-17
         names.extend(installationsbild::NAMEN); // PLN-19
+        names.extend(tragwerksplanbild::NAMEN); // PLN-06
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -727,6 +731,7 @@ impl Plan {
                             || *n == WERKBLATTBILD // PLN-16
                             || *n == FLAECHENBILD // PLN-17
                             || *n == INSTALLATIONSBILD // PLN-19
+                            || *n == TRAGWERKSPLANBILD // PLN-06
                     })
                 {
                     r.index = first;
@@ -839,6 +844,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= TRAGWERKSPLANBILD => tragwerksplanbild::screen(self, n - TRAGWERKSPLANBILD), // PLN-06
                 n if n >= INSTALLATIONSBILD => installationsbild::screen(self, n - INSTALLATIONSBILD), // PLN-19
                 n if n >= FLAECHENBILD => flaechenbild::screen(self, n - FLAECHENBILD), // PLN-17
                 n if n >= WERKBLATTBILD => werkblattbild::screen(self, n - WERKBLATTBILD), // PLN-16

@@ -35,6 +35,11 @@ pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &crate::ausfuehrung::rohbauplan::FUNDAMENTPLAN, // PLN-15
     &crate::ausfuehrung::rohbauplan::SCHALPLAN, // PLN-15
     &crate::ausfuehrung::rohbauplan::AUSSPARUNGSPLAN, // PLN-15
+    &crate::ausfuehrung::tragwerk::bewehrung::BLATTART,     // PLN-06
+    &crate::ausfuehrung::tragwerk::biegeliste::BLATTART,    // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::HOLZ,           // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::STAHL,          // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::LISTE,          // PLN-06
     &super::planliste::BLATTART,                         // PLN-18
     #[cfg(test)]
     &super::ausfuehrungstest::PROBE, // PLN-18

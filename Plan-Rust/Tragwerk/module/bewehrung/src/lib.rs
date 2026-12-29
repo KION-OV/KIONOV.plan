@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 mod abschnitt;
 mod agent;
+pub mod angaben; // PLN-06
 mod anzeige;
 pub use anzeige::gruppe;
 mod auftrag;
@@ -59,6 +60,7 @@ pub use entwurf::{lesen, lokal, speichern};
 pub use durchstanzen::ueberschlag as durchstanzueberschlag; // LIVE-05
 pub use flaechenstahl::ueberschlag; // LIVE-02
 pub use flaechen::{Flaechensatz, Flaechenwahl};
+pub use angaben::{Angaben, Koerper}; // PLN-06
 pub use schnittstelle::Bewehrung;
 
 /// Local STRUCT members remain distinct from PLAN tokens and never grant PLAN permissions.

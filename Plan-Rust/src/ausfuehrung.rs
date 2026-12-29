@@ -50,6 +50,7 @@ pub(crate) mod stift;
 pub(crate) mod werkblatt; // PLN-16
 #[cfg(test)]
 mod flaechentests; // PLN-17
+pub(crate) mod tragwerk; // PLN-06
 #[cfg(test)]
 mod tests;
 

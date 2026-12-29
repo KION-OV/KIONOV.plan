@@ -512,3 +512,49 @@ impl Eingabe {
         }
     }
 }
+
+impl Eingabe {
+    /// PLN-06 · Betonkörper, Deckung und Übergreifung für den Plan.
+    pub(crate) fn angaben(&self) -> Vec<crate::Angaben> {
+        use crate::{angaben::*, Bereich};
+        let teil = |s: &Stuetze| {
+            let d = &s.daten;
+            let mut a = Angaben::neu(&d.id, &d.id, Bereich::Stuetzen);
+            if let Some(r) = &s.referenz {
+                let ursprung_m = std::array::from_fn(|i| {
+                    (f64::from(r.achse[0][i]) + f64::from(r.versatz[i])
+                        - d.b / 2. * r.basis[1][i]
+                        - d.h / 2. * r.basis[2][i])
+                        * 0.001
+                });
+                a.koerper = Some(Koerper {
+                    ursprung_m,
+                    achsen: [r.basis[1], r.basis[2], r.basis[0]],
+                    umriss_mm: rechteck(d.b, d.h),
+                    von_mm: 0.,
+                    bis_mm: d.l,
+                });
+            }
+            let k = &d.modell.korb;
+            if k.c > 0. {
+                a.deckung_mm.push(("Bügel".into(), k.c));
+            }
+            a.beton = festigkeit(d.modell.fck);
+            a.exposition = s.detail.exposition.trim().into();
+            for (ort, e) in [
+                ("Stützenfuß", &s.detail.unten),
+                ("Stützenkopf", &s.detail.oben),
+            ] {
+                if e.art == STOSS {
+                    a.uebergreifung.push(Uebergreifung {
+                        ort: ort.into(),
+                        laenge_mm: e.stoss,
+                        strecke_mm: None,
+                    });
+                }
+            }
+            a
+        };
+        self.liste.iter().map(teil).collect()
+    }
+}

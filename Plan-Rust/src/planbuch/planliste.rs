@@ -27,7 +27,8 @@ pub(super) fn ist(q: &Source) -> bool {
 }
 /// Tabellen haben keinen Maßstab.
 pub(super) fn ohne_massstab(q: &Source) -> bool {
-    ist(q) || matches!(q, Source::Liste(_))
+    let nur_liste = |art: &str| blattarten::finden(art).is_some_and(|a| a.massstaebe == [1]); // PLN-06
+    matches!(q, Source::Liste(_)) || matches!(q, Source::Fach(art, _) if nur_liste(art))
 }
 /// Blatt, auf dem die Planliste steht.
 pub(super) fn auf(p: &Sheet) -> bool {
