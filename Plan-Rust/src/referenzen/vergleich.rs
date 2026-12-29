@@ -136,7 +136,7 @@ fn same_form(a: &Element, b: &Element, tol: f64) -> bool {
     }
     a.tri.len().saturating_mul(b.tri.len()) <= 1_000_000 && surface(a, b, tol) && surface(b, a, tol)
 }
-fn dims(v: V) -> String {
+pub(super) fn dims(v: V) -> String {
     format!(
         "{:.1} × {:.1} × {:.1} mm",
         1000. * v[0],
@@ -144,6 +144,80 @@ fn dims(v: V) -> String {
         1000. * v[2]
     )
     .replace('.', ",")
+}
+/// Vergleicht zwei Bauteile. KOD-04 nutzt dies auch für einen Ersatz mit
+/// anderer GlobalId.
+pub(super) fn paar(
+    row: &mut Row,
+    x: &Element,
+    y: &Element,
+    [left, right]: [&super::Alignment; 2],
+    tol: f64,
+    properties: &[String],
+) {
+    let complete = !x.tri.is_empty() && !y.tri.is_empty();
+    if complete {
+        if !same_form(x, y, tol) {
+            row.flags |= FORM;
+            row.info
+                .push(format!("Form    {} → {}", dims(x.span), dims(y.span)));
+        }
+    } else if !x.tri.is_empty()
+        || !y.tri.is_empty()
+        || !matches!(
+            y.class.as_str(),
+            "IFCSITE" | "IFCBUILDING" | "IFCBUILDINGSTOREY" | "IFCOPENINGELEMENT"
+        )
+    {
+        row.flags |= PARTIAL;
+        row.info
+            .push("Formvergleich unvollständig. Mindestens ein Körper fehlt.".into());
+    }
+    let mut rotation = false;
+    if let (Some(ax), Some(by)) = (x.pose, y.pose) {
+        let (p, q) = (ax.mapped(left), by.mapped(right));
+        rotation = p
+            .axes
+            .iter()
+            .zip(q.axes)
+            .any(|(&s, t)| norm(sub(s, t)) * norm(x.span).max(1.) > tol);
+        row.delta = sub(q.origin, p.origin);
+    }
+    if complete && row.flags & FORM == 0 && !rotation {
+        // Auch eine Translation innerhalb der Körperdarstellung
+        // ohne Änderung des LocalPlacement ist eine Lageänderung.
+        row.delta = sub(right.map(y.center), left.map(x.center));
+    }
+    if norm(row.delta) > tol || rotation {
+        row.flags |= LOCATION;
+        row.info.push(
+            format!(
+                "Δ XYZ   {:+.2} / {:+.2} / {:+.2} mm{}",
+                row.delta[0] * 1000.,
+                row.delta[1] * 1000.,
+                row.delta[2] * 1000.,
+                if rotation { " · gedreht" } else { "" }
+            )
+            .replace('.', ","),
+        );
+    }
+    if x.class != y.class || x.ty != y.ty {
+        row.flags |= TYPE;
+        row.info
+            .push(format!("Typ   {} {} → {} {}", x.class, x.ty, y.class, y.ty));
+    }
+    for key in properties {
+        let (a, b) = (x.attrs.get(key), y.attrs.get(key));
+        if match (a, b) {
+            (Some(a), Some(b)) => !a.same(b, tol),
+            (None, None) => false,
+            _ => true,
+        } {
+            let show = |v: Option<&Value>| v.map_or_else(|| "–".into(), Value::label);
+            row.flags |= PROPS;
+            row.info.push(format!("{key}   {} → {}", show(a), show(b)));
+        }
+    }
 }
 pub(super) fn compare(a: &Model, b: &Model, settings: &References) -> Vec<Row> {
     let tol = settings.tolerance_mm / 1000. + 1e-8;
@@ -169,69 +243,7 @@ pub(super) fn compare(a: &Model, b: &Model, settings: &References) -> Vec<Row> {
             info: vec![],
         };
         if let (Some(x), Some(y)) = (x, y) {
-            let complete = !x.tri.is_empty() && !y.tri.is_empty();
-            if complete {
-                if !same_form(x, y, tol) {
-                    row.flags |= FORM;
-                    row.info
-                        .push(format!("Form    {} → {}", dims(x.span), dims(y.span)));
-                }
-            } else if !x.tri.is_empty()
-                || !y.tri.is_empty()
-                || !matches!(
-                    obj.class.as_str(),
-                    "IFCSITE" | "IFCBUILDING" | "IFCBUILDINGSTOREY" | "IFCOPENINGELEMENT"
-                )
-            {
-                row.flags |= PARTIAL;
-                row.info
-                    .push("Formvergleich unvollständig. Mindestens ein Körper fehlt.".into());
-            }
-            let mut rotation = false;
-            if let (Some(ax), Some(by)) = (x.pose, y.pose) {
-                let (p, q) = (ax.mapped(&left), by.mapped(&right));
-                rotation = p
-                    .axes
-                    .iter()
-                    .zip(q.axes)
-                    .any(|(&s, t)| norm(sub(s, t)) * norm(x.span).max(1.) > tol);
-                row.delta = sub(q.origin, p.origin);
-            }
-            if complete && row.flags & FORM == 0 && !rotation {
-                // Auch eine Translation innerhalb der Körperdarstellung
-                // ohne Änderung des LocalPlacement ist eine Lageänderung.
-                row.delta = sub(right.map(y.center), left.map(x.center));
-            }
-            if norm(row.delta) > tol || rotation {
-                row.flags |= LOCATION;
-                row.info.push(
-                    format!(
-                        "Δ XYZ   {:+.2} / {:+.2} / {:+.2} mm{}",
-                        row.delta[0] * 1000.,
-                        row.delta[1] * 1000.,
-                        row.delta[2] * 1000.,
-                        if rotation { " · gedreht" } else { "" }
-                    )
-                    .replace('.', ","),
-                );
-            }
-            if x.class != y.class || x.ty != y.ty {
-                row.flags |= TYPE;
-                row.info
-                    .push(format!("Typ   {} {} → {} {}", x.class, x.ty, y.class, y.ty));
-            }
-            for key in &settings.properties {
-                let (a, b) = (x.attrs.get(key), y.attrs.get(key));
-                if match (a, b) {
-                    (Some(a), Some(b)) => !a.same(b, tol),
-                    (None, None) => false,
-                    _ => true,
-                } {
-                    let show = |v: Option<&Value>| v.map_or_else(|| "–".into(), Value::label);
-                    row.flags |= PROPS;
-                    row.info.push(format!("{key}   {} → {}", show(a), show(b)));
-                }
-            }
+            paar(&mut row, x, y, [&left, &right], tol, &settings.properties);
         } else {
             row.flags = if x.is_none() { NEW } else { GONE };
             if obj.tri.is_empty() {

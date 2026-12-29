@@ -1088,6 +1088,7 @@ impl Plan {
         self.raumtypen_zeichnen(&p, o, scale); // BIM-35
         self.balkone_zeichnen(&p, o, scale); // BIM-32
         self.aussenleitungen_zeichnen(&p, o, scale); // LAND-10
+        self.kollision_zeichnen(&p, o, scale); // KOD-05
         crate::werkbereich::zeichnen::<crate::keller::Bereich>(self, &p, o, scale); // BIM-37
         crate::werkbereich::zeichnen::<crate::schornstein::Bereich>(self, &p, o, scale); // BIM-37
         bildschirm::fest(&p, || self.texte_zeichnen(&p, o, scale));

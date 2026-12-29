@@ -86,6 +86,7 @@ const FELDER: &[(&str, Fachbereich)] = &[
     ("tragwerk", Fachbereich::Tragwerk),
     ("network", Fachbereich::Leitungsnetz),
     ("aussenleitungen", Fachbereich::Leitungsnetz), // LAND-10
+    ("kollisionen", Fachbereich::Leitungsnetz), // KOD-05
     ("elektro", Fachbereich::Elektro),
     ("lueftung", Fachbereich::Lueftung),
     ("heizung", Fachbereich::Heizung),

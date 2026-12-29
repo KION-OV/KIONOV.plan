@@ -378,6 +378,7 @@ impl Plan {
             || self.halle.pending() // BIM-42
             || self.balkone.pending() // BIM-32
             || self.aussenleitungen.pending() // LAND-10
+            || self.kollision.pending() // KOD-05
             || self.keller.pending() // BIM-37
             || self.schornstein.pending() // BIM-37
             || self.costs.pending()

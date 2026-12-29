@@ -33,6 +33,7 @@ mod gelaendebild; // LAND-02
 mod grundstueckbild; // LAND-03, LAND-04
 mod erdbaubild; // LAND-06, LAND-07
 mod gartenbild; // LAND-09
+mod kollisionsbild; // KOD-04, KOD-05
 mod leitungsbild; // LAND-10
 pub(crate) mod erschliessungsbild; // BIM-16
 pub(crate) mod achsenbild; // BIM-33
@@ -192,6 +193,8 @@ const PLANBILD: usize = BESCHRIFTUNGSBILD + beschriftungsbild::NAMEN.len();
 const LISTENBILD: usize = PLANBILD + planbild::NAMEN.len();
 /// REG-04: Erstes Bild zur Grundstücksentwässerung.
 const ENTWAESSERUNGSBILD: usize = LISTENBILD + listenbild::NAMEN.len();
+/// KOD-04, KOD-05: Erstes Bild zu Modellständen und Kollisionen.
+const KOLLISIONSBILD: usize = ENTWAESSERUNGSBILD + entwaesserungsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -478,6 +481,7 @@ impl Plan {
         names.extend(planbild::NAMEN); // PLN-05
         names.extend(listenbild::NAMEN); // PLN-08
         names.extend(entwaesserungsbild::NAMEN); // REG-04
+        names.extend(kollisionsbild::NAMEN); // KOD-04, KOD-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -664,6 +668,7 @@ impl Plan {
                             || *n == PLANBILD // PLN-05
                             || *n == LISTENBILD // PLN-08
                             || *n == ENTWAESSERUNGSBILD // REG-04
+                            || *n == KOLLISIONSBILD // KOD-04, KOD-05
                     })
                 {
                     r.index = first;
@@ -776,6 +781,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= KOLLISIONSBILD => kollisionsbild::screen(self, n - KOLLISIONSBILD), // KOD-04, KOD-05
                 n if n >= ENTWAESSERUNGSBILD => entwaesserungsbild::screen(self, n - ENTWAESSERUNGSBILD), // REG-04
                 n if n >= LISTENBILD => listenbild::screen(self, n - LISTENBILD), // PLN-08
                 n if n >= PLANBILD => planbild::screen(self, n - PLANBILD), // PLN-05

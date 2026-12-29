@@ -371,7 +371,7 @@ impl Plan {
             "umbau"
         } else if self.costs.open || self.richtpreise.open {
             "mengen"
-        } else if self.references.open || self.bcf.open {
+        } else if self.references.open || self.bcf.open || self.staende.open || self.kollision.open {
             "koordination"
         } else if self.analysis.open {
             "analyse"

@@ -204,6 +204,8 @@ pub(super) struct Element {
     pub class: String,
     pub name: String,
     pub ty: String,
+    /// Name des zugeordneten IFC-Typs (KOD-04).
+    pub typname: String,
     pub attrs: BTreeMap<String, Value>,
     pub tri: Vec<[V; 3]>,
     pub pose: Option<Pose>,
@@ -386,7 +388,8 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
                     };
                     products.insert(step, (guid, id(t.get(5)), id(t.get(6)), obj));
                 } else if class.ends_with("TYPE") || class.ends_with("STYLE") {
-                    types.insert(step, (format!("{class} {guid} {tag}"), many(t.get(5))));
+                    let name = text(t.get(2)); // KOD-04
+                    types.insert(step, (format!("{class} {guid} {tag}"), many(t.get(5)), name));
                 }
             }
         }
@@ -421,8 +424,9 @@ pub(super) fn read(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Model, String> {
             incomplete += 1;
         }
         let mut props = linked.remove(&step).unwrap_or_default();
-        if let Some((ty, additional)) = assigned.get(&step).and_then(|n| types.get(n)) {
+        if let Some((ty, additional, name)) = assigned.get(&step).and_then(|n| types.get(n)) {
             obj.ty.push_str(&format!(" · {ty}"));
+            obj.typname.clone_from(name);
             props.extend(additional);
         }
         for set in props {
