@@ -255,7 +255,9 @@ fn absolute_hoehe_steht_einmal_je_blatt() {
         (da, s.offen.iter().any(|t| t.starts_with("Absolute Höhe")))
     };
     assert_eq!(zeilen(&p), (0, true));
-    p.book.site.datum = 562.3;
+    let mut site = serde_json::to_value(&p.book.site).unwrap();
+    site["datum"] = serde_json::json!(562.3);
+    p.book.site = serde_json::from_value(site).unwrap();
     assert_eq!(zeilen(&p), (1, false));
 }
 
