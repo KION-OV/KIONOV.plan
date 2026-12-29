@@ -168,11 +168,7 @@ fn kurz(t: &str) -> String {
     t.trim().to_owned()
 }
 fn anzahl(n: usize) -> String {
-    if n == 1 {
-        "1 Raum".into()
-    } else {
-        format!("{n} Räume")
-    }
+    crate::text::anzahl(n, "Raum", "Räume")
 }
 
 impl Auftrag {

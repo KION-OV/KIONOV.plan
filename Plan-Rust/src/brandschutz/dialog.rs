@@ -361,11 +361,11 @@ fn grenzen(
     for x in book.brandschutz.abschnitte.values() {
         let s = format!("abschnitt_{}", x.id);
         ui.label(txt(format!(
-            "{} · {} m² · {} Räume · {} Geschosse",
+            "{} · {} m² · {} · {}",
             x.titel(),
             zahl(a.wert(&format!("{s}.grundflaeche")), 2),
-            zahl(a.wert(&format!("{s}.raeume")), 0),
-            zahl(a.wert(&format!("{s}.geschosse")), 0)
+            crate::text::anzahl(a.wert(&format!("{s}.raeume")) as usize, "Raum", "Räume"),
+            crate::text::anzahl(a.wert(&format!("{s}.geschosse")) as usize, "Geschoss", "Geschosse")
         )));
     }
     for p in g.paare() {

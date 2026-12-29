@@ -419,7 +419,6 @@ fn chain(b: &mut Bild, v: &Page, mut marks: Vec<f64>, offset: f32) {
         tick(b, x, 406. + offset);
     }
     b.line([l, 406. + offset], [r, 406. + offset], 0.8, SUB);
-    let mut last = -1.;
     for s in marks.windows(2) {
         let a = v.x(s[0]);
         let z = v.x(s[1]);
@@ -431,13 +430,15 @@ fn chain(b: &mut Bild, v: &Page, mut marks: Vec<f64>, offset: f32) {
             l - width * 0.6
         } else if z == r {
             r + width * 0.6
+        } else if z - a >= 10. {
+            // PLN-07: Die gemeinsame Anordnung rückt die Zahl neben die Kette.
+            (a + z) * 0.5
         } else {
             continue;
         };
-        if x - width * 0.5 > last {
-            b.text(x, 395. + offset, t, 12., INK, true, 0);
-            last = x + width * 0.5
-        }
+        let von = b.marks.len();
+        b.text(x, 395. + offset, t, 12., INK, true, 0);
+        b.gruppe(von, "schnittkette", [(a + z) * 0.5, 402. + offset]);
     }
     if marks.len() > 2 {
         for x in [l, r] {
@@ -445,6 +446,7 @@ fn chain(b: &mut Bild, v: &Page, mut marks: Vec<f64>, offset: f32) {
             tick(b, x, 439. + offset);
         }
         b.line([l, 439. + offset], [r, 439. + offset], 0.9, SUB);
+        let von = b.marks.len();
         b.text(
             (l + r) * 0.5,
             426. + offset,
@@ -454,6 +456,7 @@ fn chain(b: &mut Bild, v: &Page, mut marks: Vec<f64>, offset: f32) {
             true,
             0,
         );
+        b.gruppe(von, "schnittgesamt", [(l + r) * 0.5, 435. + offset]);
     }
 }
 fn levels(b: &mut Bild, v: &Page, mut values: Vec<f64>, mut right: Vec<f64>, l: f32, r: f32) {
@@ -461,7 +464,7 @@ fn levels(b: &mut Bild, v: &Page, mut values: Vec<f64>, mut right: Vec<f64>, l: 
     let mut prev = 999.;
     for &height in &values {
         let y = v.y(height);
-        if prev - y < 23. {
+        if prev - y < 1. {
             continue;
         }
         prev = y;
@@ -470,9 +473,11 @@ fn levels(b: &mut Bild, v: &Page, mut values: Vec<f64>, mut right: Vec<f64>, l: 
         } else {
             format!("{height:+.3}").replace('.', ",")
         };
+        b.line([28., y], [l - 5., y], 0.8, FINE);
+        let von = b.marks.len();
         b.text(80., y - 10., val, 12., SUB, true, 1);
         b.poly(&[[87., y], [82., y - 8.], [92., y - 8.]], BLUE, NONE, 0.);
-        b.line([28., y], [l - 5., y], 0.8, FINE);
+        b.gruppe(von, "hoehe", [87., y]);
     }
     right.sort_by(f64::total_cmp);
     for pair in right.windows(2) {
@@ -486,7 +491,8 @@ fn levels(b: &mut Bild, v: &Page, mut values: Vec<f64>, mut right: Vec<f64>, l: 
             slash(b, 924., y);
         }
         b.line([924., a], [924., z], 0.82, SUB);
-        if a - z > 17. {
+        if a - z > 8. {
+            let von = b.marks.len();
             b.text(
                 934.,
                 (a + z) * 0.5,
@@ -496,6 +502,7 @@ fn levels(b: &mut Bild, v: &Page, mut values: Vec<f64>, mut right: Vec<f64>, l: 
                 true,
                 -1,
             );
+            b.gruppe(von, "hoehenmass", [924., (a + z) * 0.5]);
         }
     }
 }
@@ -534,6 +541,7 @@ fn references(b: &mut Bild, mut spots: Vec<Ref>, selected: Option<u32>, v: &Page
             b.line([x, y + offset], [target, ty], 0.92, BLUE);
             b.line([target, ty], [sp.x, ty], 0.92, BLUE);
             b.circle([sp.x, ty], 3., BLUE, WHITE, 0.8);
+            let von = b.marks.len();
             b.circle([x, y], 15., if active { BLUE } else { WHITE }, BLUE, 1.35);
             b.text(
                 x,
@@ -544,6 +552,8 @@ fn references(b: &mut Bild, mut spots: Vec<Ref>, selected: Option<u32>, v: &Page
                 true,
                 0,
             );
+            b.gruppe_fest(von, [x, y]);
+            let von = b.marks.len();
             let side = if x < 500. { 1. } else { -1. };
             let label = x + side * 22.;
             if pitch > 138.
@@ -575,6 +585,7 @@ fn references(b: &mut Bild, mut spots: Vec<Ref>, selected: Option<u32>, v: &Page
                     false,
                     if side > 0. { -1 } else { 1 },
                 );
+                b.gruppe(von, "", [x, y]);
             }
             hits.push(Treffer {
                 id: sp.id,
@@ -591,6 +602,7 @@ fn references(b: &mut Bild, mut spots: Vec<Ref>, selected: Option<u32>, v: &Page
 
 fn legend(b: &mut Bild, s: &Spec, id: u32, schematic: bool) {
     b.line([27., 457.], [973., 457.], 0.7, 0xc0cdd2);
+    let von = b.marks.len();
     b.text(
         28.,
         477.,
@@ -624,6 +636,7 @@ fn legend(b: &mut Bild, s: &Spec, id: u32, schematic: bool) {
         );
         b.text(972., 494., "Maße und Höhen in m", 12., SUB, false, 1);
     }
+    b.gruppe_fest(von, [28., 457.]);
 }
 
 // Wand- und Fenstergeometrie ist in beiden Blattvarianten identisch.
@@ -865,6 +878,7 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     let hi = marks.iter().copied().fold(0., f64::max);
     let k = (786. / (hi - lo).max(0.001) as f32).min(248. / ((upper - bottom) as f32 + 0.9));
     b.units_per_mm = k / 1000.;
+    b.nullpunkt = Some([500. - ((lo + hi) * 0.5) as f32 * k, 209. + (upper + bottom) as f32 * k / 2.]);
     let zero = 209. + (upper + bottom) as f32 * k / 2.;
     let v = Page {
         left: (lo + hi) * 0.5,
@@ -1013,7 +1027,10 @@ fn drawing(doc: &Doc, book: &Book, p:&Profil, selected:Option<u32>, print:bool, 
     leitungen::draw(&mut b,book,p,&v,[lo,hi],targets);
     let marks = b.marks.len();
     let hits = references(&mut b, refs, selected, &v);
-    if !print { b.marks.truncate(marks); }
+    if !print {
+        b.marks.truncate(marks);
+        b.gruppen.retain(|g| g.bis <= marks);
+    }
     (b, hits)
 }
 
@@ -1355,7 +1372,7 @@ fn kote(z: f64) -> String {
         format!("{z:+.3}").replace('.', ",")
     }
 }
-fn datum(b: &mut Bild, y: f32, z: f64, label: &str, active: bool, left: f32) {
+fn datum(b: &mut Bild, y: f32, z: f64, label: &str, schluessel: &str, active: bool, left: f32) {
     let c = if active { BLUE } else { SUB };
     b.line(
         [22., y],
@@ -1363,9 +1380,11 @@ fn datum(b: &mut Bild, y: f32, z: f64, label: &str, active: bool, left: f32) {
         if active { 1.1 } else { 0.72 },
         if active { BLUE } else { FINE },
     );
+    let von = b.marks.len();
     b.poly(&[[101., y], [96., y - 8.], [106., y - 8.]], c, NONE, 0.);
     b.text(90., y - 9.5, kote(z), 12.4, c, true, 1);
     b.text(22., y - 24., label, 11.8, c, true, -1);
+    b.gruppe(von, schluessel, [101., y]);
 }
 fn vert(b: &mut Bild, x: f32, a: f32, c: f32, value: f64, active: bool) {
     if c - a < 0.1 {
@@ -1377,9 +1396,11 @@ fn vert(b: &mut Bild, x: f32, a: f32, c: f32, value: f64, active: bool) {
         b.line([x - 6., y], [x + 5., y], 0.7, FINE);
         slash(b, x, y);
     }
-    if c - a >= 16. {
+    if c - a >= 8. {
+        let von = b.marks.len();
         b.rect(x - 18., (a + c) * 0.5 - 7.5, 36., 15., WHITE, NONE, 0.);
         b.text(x, (a + c) * 0.5, num(value), 11.8, col, true, 0);
+        b.gruppe(von, "hoehenmass", [x, (a + c) * 0.5]);
     }
 }
 
@@ -1468,6 +1489,7 @@ fn draw_links(b: &mut Bild, hits: &[Treffer], selected: Option<u32>) {
     for h in hits {
         let active = selected == Some(h.id);
         b.circle(h.point, if active { 3.5 } else { 3. }, BLUE, WHITE, 0.8);
+        let von = b.marks.len();
         b.circle([h.x, h.y], 15., WHITE, WHITE, 2.);
         b.circle(
             [h.x, h.y],
@@ -1485,6 +1507,7 @@ fn draw_links(b: &mut Bild, hits: &[Treffer], selected: Option<u32>) {
             true,
             0,
         );
+        b.gruppe_fest(von, [h.x, h.y]);
     }
 }
 
@@ -1545,13 +1568,15 @@ fn stamps(
                 (collision, ((2. * x - a - z).abs() * 100.) as i32)
             });
         let Some(x) = cx else { continue };
+        let von = b.marks.len();
         b.rect(x - width / 2., cy - hh, width, hh * 2., WHITE, NONE, 0.);
         let col = if active { BLUE } else { SUB };
         b.text(x, cy - if full { 9.5 } else { 0. }, nr, 11.8, col, true, 0);
         if full {
-            b.line([x - width * 0.4, cy], [x + width * 0.4, cy], 0.62, FINE);
             b.text(x, cy + 9.5, area, 12.8, INK, true, 0);
         }
+        let schluessel = labels.get(zone.nr.saturating_sub(1)).map_or_else(String::new, |r| format!("raum:{}", r.key));
+        b.gruppe(von, schluessel, [x, cy]);
     }
 }
 
@@ -1760,6 +1785,7 @@ fn stack(
     b.units_per_mm = k / 1000.;
     let ordinate = |e: f64| 213. + ((peak + lower) * 0.5 - e) as f32 * k;
     let left = (lo + hi) * 0.5;
+    b.nullpunkt = Some([500. - left as f32 * k, ordinate(0.)]);
     let cap = Page {
         left,
         k,
@@ -1895,7 +1921,7 @@ fn stack(
             if marked { 3.4 } else { 0.85 },
             if marked { BLUE } else { FINE },
         );
-        labels.push((v.ff, z, format!("{}  ·  FFB", house.name(i)), active));
+        labels.push((v.ff, z, format!("{}  ·  FFB", house.name(i)), format!("hoehe:{i}"), active));
         if let Some(o) = profile
             .parts
             .first()
@@ -1989,7 +2015,7 @@ fn stack(
     dachsicherheit::zeichnen(&mut b, &absolut, &sicherung); // BIM-26
     dachrand::zeichnen(&mut b, &absolut, &dachrand_teile); // BIM-13
     if !roof.is_empty() && !compact {
-        labels.push((cap.ff, upper, "OK Dach".to_string(), false));
+        labels.push((cap.ff, upper, "OK Dach".to_string(), "hoehe:dach".into(), false));
         b.line([outline.1 + 5., cap.ff], [971., cap.ff], 0.65, FINE);
         b.line(
             [964., cap.ff],
@@ -2025,7 +2051,9 @@ fn stack(
     // BIM-11: Höhenkote der Halbebenen.
     for (x, z, t) in crate::teilgeschoss::ansicht::schnittkoten(book, p.a, p.b) {
         b.line([view.x(x) - 5., view.y(z)], [view.x(x) + 5., view.y(z)], 0.9, INK);
+        let von = b.marks.len();
         b.text(view.x(x), view.y(z) - 6., t, 10., INK, false, 0);
+        b.gruppe(von, "halbebene", [view.x(x), view.y(z)]);
     }
     // CAD-13: geschnittene Stützen und Träger.
     for (q, farbe) in crate::stuetze::ansicht::schnitt(book, p.a, p.b) {
@@ -2076,28 +2104,27 @@ fn stack(
     leitungen::draw(&mut b, book, p, &view, [lo, hi], model);
     if compact { return (b, hits); }
     if first > upper + 0.001 {
-        labels.push((ordinate(first), first, "OK First".into(), false));
+        labels.push((ordinate(first), first, "OK First".into(), "hoehe:first".into(), false));
     }
     if sohle < house.z(0) - base.slab - base.finish - 0.001 {
         let text = if grube_unten { "UK Schachtgrube" } else { "UK Platte" }; // BIM-16
-        labels.push((ordinate(sohle), sohle, text.into(), false));
+        labels.push((ordinate(sohle), sohle, text.into(), "hoehe:sohle".into(), false));
     }
-    // Bei stark unterschiedlichen Höhen sind die aktive Kote und die
-    // Bezugsebene wichtiger als eine lückenlose Folge von Beschriftungen.
-    labels.sort_by_key(|(_, _, _, active)| !*active);
+    // PLN-07: Jede Höhe bekommt ihre Kote. Liegen sie zu dicht, rückt die
+    // gemeinsame Anordnung sie mit Hinweislinie auseinander. Die aktive Kote
+    // sucht zuerst. Dieselbe Höhe steht nur einmal.
+    labels.sort_by_key(|l| !l.4);
     let mut reserved: Vec<f32> = vec![];
-    for (y, z, text, active) in labels {
-        if reserved.iter().all(|other| (y - *other).abs() > 31.) {
-            datum(&mut b, y, z, &text, active && !print, outline.0);
+    for (y, z, text, schluessel, active) in labels {
+        if reserved.iter().all(|other| (y - *other).abs() >= 1.) {
+            datum(&mut b, y, z, &text, &schluessel, active && !print, outline.0);
             reserved.push(y);
         }
     }
     for (y, z) in opening_levels {
-        if reserved
-            .iter()
-            .all(|other| y - *other > 18. || *other - y > 34.)
-        {
+        if reserved.iter().all(|other| (y - *other).abs() >= 1.) {
             b.line([40., y], [outline.0 - 4., y], 0.65, FINE);
+            let von = b.marks.len();
             b.poly(
                 &[[101., y], [96., y - 7.], [106., y - 7.]],
                 WHITE,
@@ -2105,6 +2132,7 @@ fn stack(
                 0.82,
             );
             b.text(90., y - 8.5, kote(z), 11.5, SUB, false, 1);
+            b.gruppe(von, "oeffnung", [101., y]);
             reserved.push(y);
         }
     }
@@ -2112,6 +2140,14 @@ fn stack(
     chain(&mut b, &cap, marks, 20.);
     let floor = &house.levels[ix];
     b.line([22., 471.], [978., 471.], 0.75, 0xb7c7ce);
+    let tafel = b.marks.len();
+    // Ein langer Geschossname schiebt die folgenden Spalten weiter.
+    let mut ende = 0f32;
+    let mut spalte = |x: f32, titel: &str, wert: &str| {
+        let x = x.max(ende);
+        ende = x + (titel.chars().count() as f32 * 6.8).max(wert.chars().count() as f32 * 7.8) + 12.;
+        x
+    };
     let cols = [
         (
             23.,
@@ -2130,14 +2166,15 @@ fn stack(
             format!("{:.0} mm", 1000. * floor.plate.finish),
         ),
     ];
-    for (x, label, t) in cols {
+    for (i, (x, label, t)) in cols.into_iter().enumerate() {
+        let x = spalte(x, label, &t);
         b.text(x, 485., label, 11.8, SUB, false, -1);
         b.text(
             x,
             502.,
             t,
             12.8,
-            if x == 23. { BLUE } else { INK },
+            if i == 0 { BLUE } else { INK },
             true,
             -1,
         );
@@ -2148,38 +2185,44 @@ fn stack(
     {
         let rise = total * 100. / s.rises as f64;
         let pitch = s.going() * 100.;
+        let (titel, wert) = (format!("{} Steigungen", s.rises), format!("{rise:.1} / {pitch:.1} cm").replace('.', ","));
+        let x = spalte(673., &titel, &wert);
         b.text(
-            673.,
+            x,
             485.,
-            format!("{} Steigungen", s.rises),
+            titel,
             11.8,
             SUB,
             false,
             -1,
         );
         b.text(
-            673.,
+            x,
             502.,
-            format!("{rise:.1} / {pitch:.1} cm").replace('.', ","),
+            wert,
             12.8,
             INK,
             true,
             -1,
         );
     } else {
-        b.text(673., 485., "Dachplatte", 11.8, SUB, false, -1);
+        let wert = format!("{:.0} mm", 1000. * house.roof.slab);
+        let x = spalte(673., "Dachplatte", &wert);
+        b.text(x, 485., "Dachplatte", 11.8, SUB, false, -1);
         b.text(
-            673.,
+            x,
             502.,
-            format!("{:.0} mm", 1000. * house.roof.slab),
+            wert,
             12.8,
             INK,
             true,
             -1,
         );
     }
-    b.text(977., 485., "Maße und Höhen in m", 11.6, SUB, false, 1);
-    b.text(977., 502., "Flächen in m²", 11.6, SUB, false, 1);
+    let x = 977f32.max(spalte(0., "", "") + 134.);
+    b.text(x, 485., "Maße und Höhen in m", 11.6, SUB, false, 1);
+    b.text(x, 502., "Flächen in m²", 11.6, SUB, false, 1);
+    b.gruppe_fest(tafel, [22., 471.]);
     (b, hits)
 }
 

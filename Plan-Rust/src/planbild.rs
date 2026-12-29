@@ -1,6 +1,7 @@
 //! Maßstäbliche Draufsicht. Das Raster und die Bedienhilfen liegen außerhalb
 //! dieses Moduls. Auch in der Agentenvorschau bleibt das Dokument unverändert.
 use crate::kern::{Doc, Item, Kind, Pt};
+use crate::text::bildschirm;
 use eframe::egui::{
     epaint::{Mesh, TextShape},
     pos2, vec2, Color32 as Col, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
@@ -559,8 +560,11 @@ fn dimension(p: &Painter, a: Pos2, b: Pos2, len: f64, style: Style, labels: &mut
         u.x.abs() * size.x + v.x.abs() * size.y,
         u.y.abs() * size.x + v.y.abs() * size.y,
     ) + vec2(4., 2.);
-    // Kurze Maßketten bekommen bei Bedarf versetzte Zahlen statt Überdruck.
-    for j in [1.0_f32, 2., -1., 3., -2.] {
+    // Ohne gemeinsame Anordnung, etwa in einer Vorschau, bekommen kurze
+    // Maßketten versetzte Zahlen statt Überdruck.
+    let geordnet = bildschirm::aktiv();
+    let versuche: &[f32] = if geordnet { &[] } else { &[1., 2., -1., 3., -2.] };
+    for &j in versuche {
         let q = mid
             - v * ((size.y * 0.5 + 4.) * j.signum() + j.signum() * (j.abs() - 1.) * (size.y + 2.));
         let rect = Rect::from_center_size(q, footprint);
@@ -573,7 +577,7 @@ fn dimension(p: &Painter, a: Pos2, b: Pos2, len: f64, style: Style, labels: &mut
         }
     }
     let bounds = Rect::from_center_size(center, footprint);
-    if !clip.intersects(bounds) {
+    if !geordnet && !clip.intersects(bounds) {
         return;
     }
     labels.push(bounds);
@@ -910,7 +914,14 @@ pub(crate) fn draw_inner(
                 }
                 if i.kind != Kind::Wall && !i.kind.is_opening() {
                     let vorher = labels.len();
-                    element(p, view, i, 0., s, &mut labels);
+                    if i.kind == Kind::Dim {
+                        // PLN-07: Die Zahl ordnet die gemeinsame Anordnung.
+                        let mitte = view.pos(i.a) + (view.pos(i.b) - view.pos(i.a)) * 0.5;
+                        let name = || format!("mass:{}", i.id);
+                        bildschirm::gruppe(p, name, Some(mitte), || element(p, view, i, 0., s, &mut labels));
+                    } else {
+                        element(p, view, i, 0., s, &mut labels);
+                    }
                     if i.kind == Kind::Dim && labels.len() > vorher {
                         zahlen.push((i.id, labels[vorher]));
                     }

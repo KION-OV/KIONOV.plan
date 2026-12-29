@@ -552,6 +552,7 @@ impl Ansicht {
         let x0 = r.center().x as f64 - (links + rechts) * 0.5 * m;
         let y0 = r.center().y as f64 + (unten + oben) * 0.5 * m;
         let bei = |x: f64, z: f64| pos2((x0 + x * m) as f32, (y0 - z * m) as f32);
+        let lauf = crate::text::bildschirm::beginnen(&painter); // PLN-07
         // Abstandsfläche und geforderter Abstand liegen unter dem Haus.
         let grund = |x: f64| s.gelaende_bei(x).unwrap_or(unten + 2.);
         if let Some([a, b]) = s.abstandsflaeche {
@@ -608,6 +609,9 @@ impl Ansicht {
         let z = grund(kante) + 1.;
         painter.line_segment([bei(kante, z), bei(0., z)], Stroke::new(1.6_f32, INK));
         painter.text(bei(kante * 0.5, z), Align2::CENTER_BOTTOM, format!("{} m", de(-kante, 2)), sem(11.), INK);
-        painter.text(r.left_bottom() + vec2(12., -8.), Align2::LEFT_BOTTOM, "Schnitt an der engsten Stelle, Längen und Höhen im selben Maßstab", sem(10.5), SUB);
+        crate::text::bildschirm::fest(&painter, || {
+            painter.text(r.left_bottom() + vec2(12., -8.), Align2::LEFT_BOTTOM, "Schnitt an der engsten Stelle, Längen und Höhen im selben Maßstab", sem(10.5), SUB)
+        });
+        lauf.ordnen(&painter, None);
     }
 }

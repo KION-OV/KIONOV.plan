@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     papier::{Bild, Mark as Vektor},
     schnittbild,
+    text::schild::{Abbildung, Ansicht, Hand, Name},
 };
 
 const BLACK: u32 = 0x172b3b;
@@ -25,15 +26,30 @@ pub(super) struct Layout {
     pub errors: Vec<String>,
 }
 
+/// Texte eines Schnitts laufen auf dem Blatt zwischen 1,8 und 2,5 mm hoch.
+/// Eine Grafikeinheit ist dafür 0,15 bis 0,208 mm groß, bei 12 Einheiten
+/// Schriftgröße.
+const TEXTEINHEIT: (f32, f32) = (0.15, 0.208);
+
 fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawing, f32), String> {
     if b.units_per_mm <= 0. || !b.units_per_mm.is_finite() {
         return Err("Die verknüpfte Ansicht ist leer.".into());
     }
     let k = 1. / (b.units_per_mm * scale as f32);
-    let at = |q: [f32; 2]| pos2(q[0] * k, q[1] * k);
     let mut d = Drawing::default();
     let fest = b.fest;
-    for mark in b.marks {
+    // PLN-07: Koten, Marken und Tabellen folgen der Schriftgröße, nicht dem
+    // Maßstab der Zeichnung. Sie wachsen um ihren Bezugspunkt.
+    let f = b.nullpunkt.map_or(1., |_| k.clamp(TEXTEINHEIT.0, TEXTEINHEIT.1) / k);
+    let mut stellen = Vec::with_capacity(b.marks.len());
+    for (i, mark) in b.marks.into_iter().enumerate() {
+        stellen.push(d.marks.len());
+        let anker = b.gruppen.iter().find(|g| (g.von..g.bis).contains(&i)).map(|g| g.anker);
+        let at = |q: [f32; 2]| match anker {
+            Some(a) => pos2((a[0] + (q[0] - a[0]) * f) * k, (a[1] + (q[1] - a[1]) * f) * k),
+            None => pos2(q[0] * k, q[1] * k),
+        };
+        let kr = if anker.is_some() { k * f } else { k };
         match mark {
             Vektor::Line(a, c, w, col) => {
                 if col != NONE && w > 0. {
@@ -55,24 +71,30 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
             }
             Vektor::Circle(c, r, fill, col, w) => {
                 if fill != NONE {
-                    d.circle(at(c), r * k, fill, 0.);
+                    d.circle(at(c), r * kr, fill, 0.);
                 }
                 if w > 0. && col != NONE {
-                    d.circle(at(c), r * k, col, (w * k).max(0.06))
+                    d.circle(at(c), r * kr, col, (w * k).max(0.06))
                 }
             }
-            Vektor::Text([x, y], text, size, col, bold, align) => {
+            Vektor::Text(q, text, size, col, bold, align) => {
+                let (p, k) = (at(q), k * f);
                 if col != NONE && fest {
-                    d.text(x * k, y * k, text, size * k, col, bold, align)
+                    d.text(p.x, p.y, text, size * k, col, bold, align)
                 } else if col != NONE {
                     let t = super::sprache::label(&text, lang, numbers);
                     let ratio = ((text.chars().count() + 1) as f32
                         / (t.chars().count() + 1) as f32)
                         .clamp(0.78, 1.);
-                    d.text(x * k, y * k, t, size * k * ratio, col, bold, align)
+                    d.text(p.x, p.y, t, size * k * ratio, col, bold, align)
                 }
             }
         }
+    }
+    stellen.push(d.marks.len());
+    for g in b.gruppen {
+        let anker = Some(pos2(g.anker[0] * k, g.anker[1] * k));
+        d.namen.push(Name { fest: g.fest, ..Name::neu(stellen[g.von], stellen[g.bis], g.schluessel, anker) });
     }
     Ok((d, k))
 }
@@ -257,6 +279,39 @@ fn elevation(doc: &Doc, b: &Book, dir: u8, scale: u32, numbers: usize) -> Result
     Ok(d)
 }
 
+/// Gebäudeschnitt A–A in Papiermillimetern mit geordneten Beschriftungen.
+pub(super) fn schnitt(
+    doc: &Doc,
+    b: &Book,
+    ix: usize,
+    scale: u32,
+    lang: usize,
+    numbers: usize,
+) -> Result<(Drawing, f32, Vec<schnittbild::Treffer>), String> {
+    let axis = b
+        .section
+        .filter(|a| a.valid())
+        .ok_or("Schnittlinie fehlt.")?;
+    let (mut model, mut book) = (doc.clone(), b.clone());
+    if ix >= b.house.as_ref().map_or(1, |h| h.levels.len()) {
+        return Err("Bezugsebene fehlt.".into());
+    }
+    if let Some(h) = &mut book.house {
+        h.switch(&mut model, ix);
+    }
+    let p = crate::schnitt::berechne(&model, axis.a, axis.b);
+    let (img, hits) = schnittbild::zeichne(&model, &book, &p, None);
+    let null = img.nullpunkt;
+    let (mut d, k) = from_image(img, scale, lang, numbers)?;
+    let hand = null.map(|[x, y]| Hand {
+        ansicht: Ansicht::Schnitt,
+        texte: &b.texte,
+        abbildung: Abbildung { null: pos2(x * k, y * k), je_m: vec2(1000., -1000.) / scale as f32 },
+    });
+    crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None);
+    Ok((d, k, hits))
+}
+
 fn source(
     doc: &Doc,
     b: &Book,
@@ -275,20 +330,7 @@ fn source(
         Source::Plan(ix) => crate::planblatt::grundriss(doc, b, &m, ix)?,
         Source::Elevation(dir) => elevation(doc, b, dir, v.scale, numbers)?,
         Source::Section(ix) => {
-            let axis = b
-                .section
-                .filter(|a| a.valid())
-                .ok_or("Schnittlinie fehlt.")?;
-            let (mut model, mut book) = (doc.clone(), b.clone());
-            if ix >= b.house.as_ref().map_or(1, |h| h.levels.len()) {
-                return Err("Bezugsebene fehlt.".into());
-            }
-            if let Some(h) = &mut book.house {
-                h.switch(&mut model, ix);
-            }
-            let p = crate::schnitt::berechne(&model, axis.a, axis.b);
-            let (img, hits) = schnittbild::zeichne(&model, &book, &p, None);
-            let (d, k) = from_image(img, v.scale, m.lang, numbers)?;
+            let (d, k, hits) = schnitt(doc, b, ix, v.scale, m.lang, numbers)?;
             for hit in hits {
                 let Some(i) = CUTS.iter().position(|c| *c == hit.cut) else {
                     continue;
@@ -339,6 +381,10 @@ fn source(
         if let Mark::Path(_, _, w) = mark {
             *w *= v.pen / 0.25;
         }
+    }
+    // PLN-07: Alle Ansichten außer den Details, die DET-05 selbst anordnet.
+    if !matches!(v.source, Source::Detail(..)) {
+        crate::text::papierbild::ordnen(&mut d, None, None);
     }
     Ok((d, links))
 }

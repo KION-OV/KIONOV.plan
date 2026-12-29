@@ -288,7 +288,7 @@ fn liste(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug, sofort: &mut 
             wert(ui, text, if warnen { WARNUNG } else { INK });
         });
         let lage = if e.lage.is_empty() { "ohne Räume" } else { &e.lage };
-        let mut zeile = format!("{} · {lage} · {} Räume · Netto {} m²", e.nutzung.titel(), e.raeume, zahl(e.nrf, 2));
+        let mut zeile = format!("{} · {lage} · {} · Netto {} m²", e.nutzung.titel(), crate::text::anzahl(e.raeume, "Raum", "Räume"), zahl(e.nrf, 2));
         if e.frei > 0. {
             zeile += &format!(" · Freifläche {} m²", zahl(e.frei, 2));
         }
@@ -301,7 +301,7 @@ fn liste(ui: &mut Ui, book: &Book, s: &Ergebnis, w: &mut Werkzeug, sofort: &mut 
     let frei = s.raeume.iter().filter(|r| r.einheit.is_none() && r.art != Flaechenart::Aussen);
     let (n, m2) = frei.fold((0, 0.), |(n, a), r| (n + 1, a + r.flaeche));
     if n > 0 {
-        ui.label(txt(format!("Ohne Einheit: {n} Räume · {} m²", zahl(m2, 2))).color(WARNUNG));
+        ui.label(txt(format!("Ohne Einheit: {} · {} m²", crate::text::anzahl(n, "Raum", "Räume"), zahl(m2, 2))).color(WARNUNG));
     }
     let p = book.einheiten.profil(Profilart::Wohnflaeche);
     ui.label(txt(format!("Entwurf · {} nach {} ({})", p.ergebnis, p.name, p.stand)).size(11.).color(SUB))

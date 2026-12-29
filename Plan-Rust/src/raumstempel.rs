@@ -175,8 +175,11 @@ pub fn labels(p: &Painter, rooms: &[Raum], doc: &Doc, book: &Book, o: Pos2, scal
             visible.extend_with(v.at(pt));
         }
         let visible = visible.intersect(p.clip_rect());
+        // PLN-07: Ein von Hand versetztes Schild braucht keinen Platz im Raum.
+        let schluessel = format!("raum:{}", stamp.key);
+        let hand = book.texte.versetzt(crate::text::schild::Ansicht::Grundriss { ebene: book.index() }, &schluessel);
         // Schon die beiden obligatorischen Zeilen benötigen mehr Platz.
-        if visible.width() < 10. || visible.height() < 20. {
+        if !hand && (visible.width() < 10. || visible.height() < 20.) {
             continue;
         }
         font.size = 11.5;
@@ -200,6 +203,9 @@ pub fn labels(p: &Painter, rooms: &[Raum], doc: &Doc, book: &Book, o: Pos2, scal
         let (rect, h) = loop {
             let w = lines.iter().map(|(g, _)| g.size().x).fold(0., f32::max);
             let h = lines.iter().map(|(g, _)| g.size().y).sum::<f32>() + (lines.len() - 1) as f32;
+            if hand {
+                break (Rect::from_center_size(v.at(r.mitte), vec2(w + 5., h + 3.)), h);
+            }
             if let Some(rect) = placement(r, v, p.clip_rect(), vec2(w + 5., h + 3.), &avoid) {
                 break (rect, h);
             }
@@ -212,15 +218,19 @@ pub fn labels(p: &Painter, rooms: &[Raum], doc: &Doc, book: &Book, o: Pos2, scal
         if !rect.is_positive() {
             continue;
         }
-        avoid.push(rect.expand(3.));
-        p.rect_filled(rect, 2, Col::from_white_alpha(232));
-        let mut y = rect.center().y - h * 0.5;
-        for (g, col) in lines {
-            let x = rect.center().x - g.size().x * 0.5;
-            let advance = g.size().y + 1.;
-            p.galley(pos2(x, y), g, col);
-            y += advance;
+        if !hand {
+            avoid.push(rect.expand(3.));
         }
+        crate::text::bildschirm::gruppe(p, || schluessel, Some(v.at(r.mitte)), || {
+            p.rect_filled(rect, 2, Col::from_white_alpha(232));
+            let mut y = rect.center().y - h * 0.5;
+            for (g, col) in lines {
+                let x = rect.center().x - g.size().x * 0.5;
+                let advance = g.size().y + 1.;
+                p.galley(pos2(x, y), g, col);
+                y += advance;
+            }
+        });
     }
 }
 

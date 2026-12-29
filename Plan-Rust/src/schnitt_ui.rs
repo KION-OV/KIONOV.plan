@@ -2,6 +2,7 @@
 use crate::{
     app::*, bedienung::key, detail::*, detail_ui::button, inspektor::field, kern::*,
     querschnitt::*, schnitt::Profil, schnittbild, schnittplan, symbol::icon,
+    text::{bildschirm, schild::{Abbildung, Ansicht, Hand}},
 };
 use eframe::egui::*;
 
@@ -378,7 +379,9 @@ impl Plan {
         let (r, resp) = ui.allocate_exact_size(vec2(w, height), sinn);
         let pen = ui.painter_at(r);
         pen.rect_filled(r, 6, WHITE);
-        if resp.dragged() && self.section.lifting.is_none() && !resp.drag_started() {
+        // PLN-07: Ein Zug auf einer Kote oder Maßzahl versetzt sie.
+        let schildzug = self.schild_eingabe(ui, &resp, Ansicht::Schnitt);
+        if resp.dragged() && !schildzug && self.section.lifting.is_none() && !resp.drag_started() {
             self.section.pan += resp.drag_delta()
         }
         if resp.hovered() && self.section.lifting.is_none() {
@@ -442,7 +445,7 @@ impl Plan {
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, h)| *h);
-        if let Some(g) = grip.filter(|_| resp.drag_started_by(PointerButton::Primary)) {
+        if let Some(g) = grip.filter(|_| !schildzug && resp.drag_started_by(PointerButton::Primary)) {
             if let Some(i) = find(&self.doc, g.id).cloned() {
                 self.select(Some(i.id));
                 self.section.lifting = Some((i, g.cut, k * g.scale, origin.unwrap().y))
@@ -502,8 +505,14 @@ impl Plan {
         // UX-06: Wartet ein Vorschlag des Agenten, zeigt der Schnitt ihn
         // („Nachher“). „Vorher“ im Agentenpanel schaltet auf den Bestand.
         let vorschlag = if preview.is_none() { self.agent_schnittbild(p, compact) } else { None };
-        preview.as_ref().or(vorschlag.as_deref()).unwrap_or(image).paint(&pen, page, false);
-        self.agent_schnittmarke(&pen, r);
+        let gezeigt = preview.as_ref().or(vorschlag.as_deref()).unwrap_or(image);
+        let abbildung = gezeigt.nullpunkt.map(|null| {
+            let je_m = gezeigt.units_per_mm * 1000. * k;
+            Abbildung { null: local(null), je_m: vec2(je_m, -je_m) }
+        });
+        let lauf = bildschirm::beginnen(&pen);
+        gezeigt.paint(&pen, page, false);
+        bildschirm::fest(&pen, || self.agent_schnittmarke(&pen, r));
         if let Some((pos, ref label, col)) = caption {
             let rect = Rect::from_center_size(
                 pos2(
@@ -517,7 +526,7 @@ impl Plan {
                 vec2(169., 29.),
             );
             pen.rect_filled(rect, 5, col);
-            pen.text(rect.center(), Align2::CENTER_CENTER, label, sem(12.), WHITE);
+            bildschirm::fest(&pen, || pen.text(rect.center(), Align2::CENTER_CENTER, label, sem(12.), WHITE));
         } else if let Some(g) = grip {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
             pen.circle_stroke(local(g.point), 8., Stroke::new(2f32, TEAL));
@@ -573,6 +582,15 @@ impl Plan {
                 }
                 break;
             }
+        }
+        // PLN-07: Koten, Maße und Stempel weichen einander und den
+        // Detailkreisen aus.
+        let schilder = {
+            let texte = self.schild_texte();
+            lauf.ordnen(&pen, abbildung.map(|abbildung| Hand { ansicht: Ansicht::Schnitt, texte: &texte, abbildung }))
+        };
+        if let Some(abbildung) = abbildung {
+            self.schild_merken(bildschirm::Blick { ansicht: Ansicht::Schnitt, abbildung, schilder });
         }
         if (compact || self.live.listening()) && self.section.lifting.is_none() && caption.is_none() {
             use schnittbild::Pick;

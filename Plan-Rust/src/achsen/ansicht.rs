@@ -279,18 +279,24 @@ pub(crate) fn schnitt_zeichnen(b: &mut Bild, book: &Book, [von, bis]: [Pt; 2], x
         let Some(m) = feld(&w[0], &w[1]).filter(|_| r - l > 4.) else { continue };
         let text = mass(m);
         let breit = text.chars().count() as f32 * 6.2 + 6.;
-        if r - l < breit {
-            continue;
-        }
         let mitte = (l + r) * 0.5;
-        b.line([l, y], [mitte - breit * 0.5, y], 0.6, GRAU);
-        b.line([mitte + breit * 0.5, y], [r, y], 0.6, GRAU);
-        b.text(mitte, y, text, 10.5, TINTE, false, 0);
+        // PLN-07: In einem schmalen Feld steht die Zahl neben der Linie.
+        if r - l < breit {
+            b.line([l, y], [r, y], 0.6, GRAU);
+        } else {
+            b.line([l, y], [mitte - breit * 0.5, y], 0.6, GRAU);
+            b.line([mitte + breit * 0.5, y], [r, y], 0.6, GRAU);
+        }
+        let marke = b.marks.len();
+        b.text(mitte, y - if r - l < breit { 15. } else { 0. }, text, 10.5, TINTE, false, 0);
+        b.gruppe(marke, format!("achsmass:{}-{}", w[0].name, w[1].name), [mitte, y]);
     }
     for s in &st {
         let c = [x(s.weg), y];
+        let marke = b.marks.len();
         b.circle(c, R, PAPIER, TINTE, 0.9);
         b.text(c[0], c[1], s.name.clone(), if s.name.chars().count() > 2 { 7. } else { 10. }, TINTE, true, 0);
+        b.gruppe_fest(marke, c);
     }
 }
 

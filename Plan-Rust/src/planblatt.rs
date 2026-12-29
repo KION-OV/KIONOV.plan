@@ -5,6 +5,7 @@ use crate::{
     detail::Book,
     kern::{Doc, Kind, Pt},
     raeume,
+    text::schild::{Abbildung, Ansicht, Hand, Name, Sichtbar},
 };
 use eframe::egui::{
     pos2, vec2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, TextStyle, Vec2,
@@ -99,8 +100,21 @@ pub(crate) enum Mark {
 #[derive(Default, Clone)]
 pub(crate) struct Drawing {
     pub(crate) marks: Vec<Mark>,
+    /// PLN-07: Kennungen für die gemeinsame Textanordnung.
+    pub(crate) namen: Vec<Name>,
+    /// Alle Beschriftungen nach der Anordnung.
+    pub(crate) schilder: Vec<Sichtbar>,
+    pub(crate) geordnet: bool,
 }
 impl Drawing {
+    /// Benennt alles ab Marke `von` als eine Beschriftung.
+    pub(crate) fn benennen(&mut self, von: usize, schluessel: impl Into<String>, anker: Option<Pos2>) {
+        self.namen.push(Name::neu(von, self.marks.len(), schluessel, anker));
+    }
+    /// Texte ab Marke `von` bleiben stehen, andere weichen ihnen aus.
+    pub(crate) fn feststellen(&mut self, von: usize) {
+        self.namen.push(Name { fest: true, ..Name::neu(von, self.marks.len(), "", None) });
+    }
     pub(crate) fn path(&mut self, pts: impl Into<Vec<Pos2>>, color: u32, w: f32) {
         self.marks.push(Mark::Path(pts.into(), color, w));
     }
@@ -211,6 +225,12 @@ impl Drawing {
                 Mark::Text(p, ..) => *p += d,
             }
         }
+        for a in self.namen.iter_mut().filter_map(|n| n.anker.as_mut()) {
+            *a += d;
+        }
+        for s in &mut self.schilder {
+            s.feld.mitte += d;
+        }
     }
 }
 
@@ -265,12 +285,16 @@ pub(crate) fn dimension(d: &mut Drawing, m: &Meta, a: Pos2, b: Pos2, meters: f64
     );
     let size = 2.65;
     let mut label = mid - v * 2.35;
+    let mut faden = None;
     if width(&t, size, false) + 0.8 > len {
         label += u * ((len + width(&t, size, false)) * 0.5 + 1.5);
+        faden = Some(d.marks.len());
         d.line(mid, label + v * 1.55, 0.14, SUB);
     }
     d.marks
         .push(Mark::Text(label, t, size, INK, false, u.angle()));
+    let n = d.marks.len();
+    d.namen.push(Name { faden, ..Name::neu(n - 1, n, "", Some(mid)) });
 }
 
 // Die Maßkette beruht auf den tatsächlichen Achsen der Wände. Zu kurze
@@ -320,6 +344,7 @@ fn chain(d: &mut Drawing, doc: &Doc, v: &View, m: &Meta, vertical: bool) {
     }
     for s in ticks.windows(2) {
         dimension(d, m, at(s[0]), at(s[1]), s[1] - s[0], None);
+        nennen(d, if vertical { "kette:y" } else { "kette:x" });
     }
     if ticks.len() == 2 {
         return;
@@ -351,6 +376,14 @@ fn chain(d: &mut Drawing, doc: &Doc, v: &View, m: &Meta, vertical: bool) {
             last - first,
             None,
         );
+        nennen(d, if vertical { "gesamt:y" } else { "gesamt:x" });
+    }
+}
+
+/// Kennung für das zuletzt gezeichnete Maß.
+fn nennen(d: &mut Drawing, schluessel: impl Into<String>) {
+    if let Some(n) = d.namen.last_mut() {
+        n.schluessel = schluessel.into();
     }
 }
 
@@ -454,7 +487,10 @@ fn structures(d: &mut Drawing, doc: &Doc, book: &Book, v: &View, m: &Meta) -> Ve
                 }
             }
             Kind::Dim => {
-                dimension(d, m, a, b, i.a.dist(i.b), center);
+                if delta.length() >= 0.0001 {
+                    dimension(d, m, a, b, i.a.dist(i.b), center);
+                    nennen(d, format!("mass:{}", i.id));
+                }
                 avoid.push(span.expand(3.));
             }
             Kind::Circle => {
@@ -588,6 +624,7 @@ fn room_tags(
     rooms: &[raeume::Raum],
     stamps: &[crate::raumdaten::Stamp],
     avoid: &mut Vec<Rect>,
+    versetzt: impl Fn(&str) -> bool,
 ) {
     for (stamp, room) in stamps.iter().zip(rooms) {
         let poly = room.punkte.iter().map(|&p| v.at(p)).collect::<Vec<_>>();
@@ -597,12 +634,16 @@ fn room_tags(
             decimal(m, room.flaeche, 2),
             if room.innen { "" } else { "*" }
         );
-        // Bei schmalen Räumen ist die Fläche weiterhin im Verzeichnis lesbar.
-        for variant in 0..3 {
+        let schluessel = format!("raum:{}", stamp.key);
+        // PLN-07: Passt nichts in den Raum, steht die Nummer mit Hinweislinie
+        // daneben. Die Fläche bleibt im Verzeichnis lesbar. Von Hand versetzte
+        // Schilder zeigen immer alles.
+        let hand = versetzt(&schluessel);
+        for variant in 0..4 {
             if variant == 0 && stamp.info.name.is_empty() {
                 continue;
             }
-            let compact = variant == 2;
+            let compact = variant >= 2;
             let number = if variant == 0 {
                 stamp.info.label()
             } else {
@@ -614,8 +655,12 @@ fn room_tags(
             } else {
                 vec2(width(&area, 2.95, true).max(nw) + 2.5, 8.2)
             };
-            if let Some(c) = platz(&poly, mid, size, avoid) {
-                avoid.push(Rect::from_center_size(c, size));
+            let c = if hand || variant == 3 { Some(mid) } else { platz(&poly, mid, size, avoid) };
+            if let Some(c) = c.filter(|_| !compact || !number.trim().is_empty()) {
+                if !hand && variant < 3 {
+                    avoid.push(Rect::from_center_size(c, size));
+                }
+                let von = d.marks.len();
                 d.text(
                     c.x,
                     c.y - if compact { 0. } else { 1.95 },
@@ -627,6 +672,10 @@ fn room_tags(
                 );
                 if !compact {
                     d.text(c.x, c.y + 1.65, area.clone(), 2.95, INK, true, 0);
+                }
+                d.benennen(von, schluessel.as_str(), Some(mid));
+                if let Some(n) = d.namen.last_mut() {
+                    n.eng = !hand && variant == 3;
                 }
                 break;
             }
@@ -1000,6 +1049,11 @@ fn fassaden(d: &mut Drawing, doc: &Doc, book: &Book, ix: usize, v: &View) {
     }
 }
 
+fn handlagen<'a>(book: &'a Book, ebene: usize, v: &View) -> Hand<'a> {
+    let abbildung = Abbildung { null: v.at(Pt::default()), je_m: Vec2::splat(v.mm) };
+    Hand { ansicht: Ansicht::Grundriss { ebene }, texte: &book.texte, abbildung }
+}
+
 /// Grundrissausschnitt ohne eigenen Blattrand, für frei platzierte Ansichten.
 pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
     let model = match &book.house {
@@ -1052,17 +1106,23 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
-    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked);
+    let hand = handlagen(book, ix, &v);
+    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked, |s| book.texte.versetzt(hand.ansicht, s));
     if let Some(e) = &einheiten {
         let fehlt = e.namen(&mut d, |p| v.at(p), &mut blocked);
         let r = d.bounds();
+        let von = d.marks.len();
         for (i, t) in e.hinweis(&fehlt, r.width()).iter().enumerate() {
             let y = r.bottom() + 4. + 3.6 * i as f32;
             d.field(r.left(), y, t, crate::einheiten::HINWEIS, r.width(), false);
         }
+        d.feststellen(von);
     }
     // CAD-14: Texte und Beschriftungen in Papier-mm.
+    let von = d.marks.len();
     crate::text::zeichnen::ausgabe(&mut d, doc, book, ix, |p| v.at(p));
+    d.feststellen(von);
+    crate::text::papierbild::ordnen(&mut d, Some(&hand), None); // PLN-07
     Ok(d)
 }
 
@@ -1139,8 +1199,12 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     }
     let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
-    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked);
+    let hand = handlagen(book, ix, &v);
+    room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked, |s| book.texte.versetzt(hand.ansicht, s));
     let fehlt = einheiten.as_ref().map(|e| e.namen(&mut d, |p| v.at(p), &mut blocked));
+    // PLN-07: Versetzte Texte bleiben neben Schriftfeld und Verzeichnis.
+    let grenze = Rect::from_center_size(extent.center(), window.size());
+    crate::text::papierbild::ordnen(&mut d, Some(&hand), Some(grenze));
     d.translate(window.center() - extent.center());
     if let (Some(e), Some(fehlt)) = (&einheiten, fehlt) {
         // Zwischen Zeichnung und Maßstabsleiste ist Platz für zwei Zeilen.

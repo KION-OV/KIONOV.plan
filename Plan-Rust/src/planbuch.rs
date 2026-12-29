@@ -19,6 +19,10 @@ mod layout;
 mod revision;
 mod sprache;
 pub(crate) use sprache::Sprache; // DET-03
+/// PLN-07: Gebäudeschnitt als Zeichnung in Papiermillimetern.
+pub(crate) fn schnittblatt(doc: &Doc, book: &Book, ebene: usize, massstab: u32, lang: usize) -> Result<crate::planblatt::Drawing, String> {
+    layout::schnitt(doc, book, ebene, massstab, lang, lang).map(|s| s.0)
+}
 pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
     layout::pdf(doc, book, &book.sheets)
 }
