@@ -251,17 +251,18 @@ impl Quelle {
             && gerade(ziel.arg(0), [1., 0., 0.])
             && gerade(ziel.arg(1), [0., 1., 0.])
             && gerade(ziel.arg(4), [0., 0., 1.])
-            && (ziel.arg(3) == "$" || zahl(ziel.arg(3)) == Some(1.))
             && self.punkt(ziel.arg(2)).is_some_and(|p| abstand(p, [0.; 3]) < 1e-9)
             && abstand(ursprung.o, [0.; 3]) < 1e-9
             && abstand(ursprung.x, [1., 0., 0.]) < 1e-9
             && abstand(ursprung.z, [0., 0., 1.]) < 1e-9;
-        if !gleich {
-            return Err(eigen());
-        }
+        let faktor = if ziel.arg(3) == "$" { Some(1.) } else { zahl(ziel.arg(3)) };
+        let faktor = faktor.filter(|v| gleich && *v > 0.).ok_or_else(eigen)?;
         let (_, form) = self.datei.folge(karte.arg(1)).ok_or("Die abgebildete Form fehlt.")?;
         match verweise(form.arg(3)).as_slice() {
-            [n] if self.datei.satz(*n).is_some_and(|s| s.klasse != "IFCMAPPEDITEM") => self.koerper(*n, basis),
+            [n] if self.datei.satz(*n).is_some_and(|s| s.klasse != "IFCMAPPEDITEM") => {
+                let k = self.koerper(*n, &Lage::default())?;
+                Ok(k.im_massstab(faktor, basis))
+            }
             _ => Err("Das Bauteil besteht aus mehreren Körpern.".into()),
         }
     }
@@ -565,8 +566,8 @@ impl Quelle {
         let (Some(guid), true) = (guid, ANLAGEN.contains(&s.klasse.as_str())) else {
             return t.verlust(&format!("Gruppe {name}"), &format!("{} wird nicht übernommen", s.klasse));
         };
-        if self.bezuege.get(&nr).is_some_and(|b| b.iter().any(|(k, _)| k.starts_with("IFCRELDEFINES") || k.starts_with("IFCRELASSOCIATES"))) {
-            t.verlust("Angaben an der Anlage", "Eigenschaften und Klassifikation der Anlage selbst werden nicht übernommen");
+        if self.bezuege.get(&nr).is_some_and(|b| !b.is_empty()) {
+            t.verlust("Angaben an der Anlage", "Eigenschaften, Klassifikation und Zuordnungen der Anlage selbst werden nicht übernommen");
         }
         t.anlagen.push(Anlage {
             guid,
@@ -585,6 +586,24 @@ impl Quelle {
             Ok(inhalt) => t.bezuege.push(Bezug { art: art.into(), text: teile.join(" · "), inhalt }),
             Err(e) => t.verlust("Klassifikation oder Dokument", &e),
         }
+    }
+}
+impl Koerper {
+    fn im_massstab(self, f: f64, basis: &Lage) -> Self {
+        let profil = match self.profil {
+            Profil::Rechteck { x, y } => Profil::Rechteck { x: x * f, y: y * f },
+            Profil::Kreis { d } => Profil::Kreis { d: d * f },
+            Profil::Rohr { d, wand } => Profil::Rohr { d: d * f, wand: wand * f },
+            Profil::DoppelT { breite, hoehe, steg, flansch, radius } => Profil::DoppelT {
+                breite: breite * f,
+                hoehe: hoehe * f,
+                steg: steg * f,
+                flansch: flansch * f,
+                radius: radius.map(|r| r * f),
+            },
+        };
+        let innen = Lage { o: self.lage.o.map(|v| v * f), ..self.lage };
+        Self { profil, name: self.name, lage: basis.darin(&innen), laenge: self.laenge * f }
     }
 }
 fn einheit(v: V) -> Option<V> {

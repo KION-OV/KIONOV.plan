@@ -43,6 +43,7 @@ pub(crate) mod balkonbild; // BIM-32
 pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
 pub(crate) mod wandformbild; // BIM-46
+mod fachbauteilbild; // IFC-10
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -204,6 +205,8 @@ const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
 const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
 /// BIM-46: Erstes Bild der Wandformen.
 const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
+/// IFC-10: Erstes Bild der Bauteile aus IFC.
+const FACHBAUTEILBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -494,6 +497,7 @@ impl Plan {
         names.extend(kostenbild::NAMEN); // KOS-03
         names.extend(tragwerksbild::NAMEN); // LIVE-05
         names.extend(wandformbild::NAMEN); // BIM-46
+        names.extend(fachbauteilbild::NAMEN); // IFC-10
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -683,6 +687,7 @@ impl Plan {
                             || *n == KOLLISIONSBILD // KOD-04, KOD-05
                             || *n == TRAGWERKSBILD // LIVE-05
                             || *n == WANDFORMBILD // BIM-46
+                            || *n == FACHBAUTEILBILD // IFC-10
                     })
                 {
                     r.index = first;
@@ -795,6 +800,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= FACHBAUTEILBILD => fachbauteilbild::screen(self, n - FACHBAUTEILBILD), // IFC-10
                 n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
                 n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
                 n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03

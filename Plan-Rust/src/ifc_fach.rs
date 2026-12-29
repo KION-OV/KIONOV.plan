@@ -489,6 +489,8 @@ pub(crate) struct Jetzt {
     pub geschichtet: bool,
     /// PLAN vergibt selbst einen Bauteiltyp.
     pub eigener_typ: bool,
+    /// Der Name des Geräts wurde in PLAN geändert.
+    pub umbenannt: bool,
 }
 pub(crate) fn jetzt(d: &Doc, b: &Book, k: &str, h: &Herkunft) -> Option<Jetzt> {
     let m = masse(d, b, k)?;
@@ -506,6 +508,7 @@ pub(crate) fn jetzt(d: &Doc, b: &Book, k: &str, h: &Herkunft) -> Option<Jetzt> {
         "beam" => b.tragwerk.traeger.get(&nr).map(|t| &t.stoff),
         _ => None,
     };
+    j.umbenannt = art == "net" && b.network.fremd_umbenannt(nr, h.teil.name.as_deref().unwrap_or_default());
     j.stoff = stab.is_none_or(|s| h.stoff.as_ref() == Some(s));
     j.eigener_typ = match art {
         "column" => b.tragwerk.stuetzen.get(&nr).map(|s| &s.typ),
@@ -547,15 +550,21 @@ pub(crate) fn nachfuehren(d: &Doc, b: &mut Book) {
     b.fachbauteile = f;
 }
 
-/// Klassen, deren Kennung aus der Quelle stammen kann. Beziehungen, Typen und
-/// Eigenschaftssätze desselben Schlüssels gehören nicht dazu.
-pub(crate) fn produkt(kind: &str) -> bool {
-    !kind.starts_with("REL") && !kind.ends_with("TYPE") && !matches!(kind, "PROPERTYSET" | "ELEMENTQUANTITY")
+impl Herkunft {
+    /// Gehört diese Klasse unter diesem Schlüssel zum übernommenen Bauteil?
+    /// Beziehungen, Typen und Eigenschaftssätze haben eigene Kennungen.
+    pub fn gilt(&self, kind: &str, k: &str) -> bool {
+        let klasse = self.teil.klasse.trim_start_matches("IFC");
+        if k.starts_with("net/") {
+            return !kind.starts_with("REL") && !kind.ends_with("TYPE") && !matches!(kind, "PROPERTYSET" | "ELEMENTQUANTITY");
+        }
+        klasse.strip_suffix("STANDARDCASE").unwrap_or(klasse) == kind || (kind == "OPENINGELEMENT" && klasse.starts_with("OPENING"))
+    }
 }
 /// GlobalId eines Bauteils wie im Export. Übernommene Bauteile behalten ihre.
 pub(crate) fn kennung(b: &Book, kind: &str, k: &str) -> String {
     match b.fachbauteile.herkunft.get(k) {
-        Some(h) if produkt(kind) => h.teil.guid.clone(),
+        Some(h) if h.gilt(kind, k) => h.teil.guid.clone(),
         _ => crate::ifc::global_id(&b.meta.uid, kind, &b.identity.key(k)),
     }
 }

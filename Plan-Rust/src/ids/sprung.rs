@@ -2,7 +2,6 @@
 use crate::{
     app::{Plan, Tool},
     detail::Book,
-    ifc::global_id,
     kern::{Doc, Kind},
 };
 

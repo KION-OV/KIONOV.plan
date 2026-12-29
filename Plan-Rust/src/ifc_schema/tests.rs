@@ -81,7 +81,7 @@ fn export_schreibt_nur_eingestufte_klassen() {
             let abdeckung = a.abschnitte()[4].1;
             assert!(abdeckung[0].ends_with("· 0 unbekannt"), "{}", abdeckung[0]);
             assert!(!hat(abdeckung, "ohne eigene Einstufung"));
-            // Schichten werden geschrieben, beim Lesen aber als offen genannt.
+            // Schichten werden geschrieben, beim Lesen aber nur teilweise übernommen.
             assert_eq!(
                 hat(abdeckung, "IFCMATERIALLAYERSET ·"),
                 schichten,
@@ -154,7 +154,7 @@ fn fremddatei_nennt_jede_nicht_ausgewertete_angabe() {
         abdeckung,
         "IFCDISTRIBUTIONPORT · 1 · nicht ausgewertet"
     ));
-    assert!(hat(abdeckung, "IFCMATERIAL · 1 · nicht ausgewertet"));
+    assert!(hat(abdeckung, "IFCMATERIAL · 1 · teilweise")); // IFC-10
     // IfcTendon hat keine Zeile, ist aber ein Bauteil und wird genannt.
     assert!(hat(abdeckung, "IFCTENDON · 1 · ohne eigene Einstufung"));
 }

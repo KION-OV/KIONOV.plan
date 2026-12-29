@@ -191,6 +191,10 @@ impl Network {
         }
         self.points.contains_key(&id).then(Vec::new)
     }
+    /// Trägt das Gerät einen anderen Namen als in der Quelldatei?
+    pub(crate) fn fremd_umbenannt(&self, id: u32, name: &str) -> bool {
+        self.points.get(&id).is_some_and(|n| n.name != punktname(name, format!("{} {id}", n.role.label())))
+    }
     /// Strangname eines Bauteils.
     pub(crate) fn fremd_strang(&self, id: u32) -> Option<String> {
         let punkt = self.links.get(&id).map_or(id, |l| l.a);

@@ -371,6 +371,7 @@ impl Editor {
             ui.selectable_value(&mut self.tab, 3, "Wand");
             ui.selectable_value(&mut self.tab, 4, "BCF");
             ui.selectable_value(&mut self.tab, 5, "IDS");
+            ui.selectable_value(&mut self.tab, 6, "Bauteile"); // IFC-10
         });
         ScrollArea::vertical()
             .id_salt(("optionen", self.tab))
@@ -386,6 +387,7 @@ impl Editor {
                     3 => self.transfer_ui(ui),
                     4 => self.bcf_ui(ui),
                     5 => self.ids_ui(ui),
+                    6 => self.fach_ui(ui),
                     _ => self.props(ui),
                 }
             });
@@ -433,6 +435,9 @@ impl Editor {
                     } else if let Some(q)=&self.transfer {
                         ui.label(bold(if q.keep{"Lokale Ausnahme vorgemerkt"}else{"Wand mit Öffnungen vorgemerkt"},13.).color(TEAL));
                         ui.label(txt("Die Übernahme ändert den Grundriss und ist als Gruppe rückgängig zu machen."));
+                    } else if self.fachwahl.auftrag().is_some() {
+                        ui.label(bold(format!("{} Bauteile vorgemerkt", self.fachwahl.wahl.len()), 13.).color(TEAL));
+                        ui.label(txt("Alles zusammen ist ein Schritt und lässt sich zurücknehmen."));
                     } else if !self.hint.is_empty() {
                         ui.label(txt(&self.hint).color(AMBER));
                     } else if warnings > 0 {

@@ -91,6 +91,23 @@ pub(crate) struct Zeile {
     pub titel: String,
     pub ergebnis: Option<Ergebnis>,
 }
+impl Zeile {
+    /// Was aus dem Bauteil wird, in einem Satz.
+    pub fn text(&self, b: &Book) -> String {
+        match &self.ergebnis {
+            None => "wird entfernt".into(),
+            Some(Ergebnis::Bauteil(k)) => match schluessel(k) {
+                Some(("item", nr)) => format!("wird Wand {nr}"),
+                Some(("column", nr)) => b.tragwerk.stuetzen.get(&nr).map_or_else(String::new, |s| format!("wird Stütze {}", s.kennung())),
+                Some(("beam", nr)) => b.tragwerk.traeger.get(&nr).map_or_else(String::new, |s| format!("wird Träger {}", s.kennung())),
+                Some((_, nr)) => format!("kommt in Strang {}", b.network.fremd_strang(nr).unwrap_or_default()),
+                None => String::new(),
+            },
+            Some(Ergebnis::Offen(g)) => format!("bleibt offen. {}", g.join(" ")),
+            Some(Ergebnis::Referenz(g)) => format!("nicht übernommen. {g}"),
+        }
+    }
+}
 #[derive(Clone, Debug)]
 pub(crate) struct Folge {
     pub doc: Doc,
@@ -99,6 +116,26 @@ pub(crate) struct Folge {
     pub text: String,
 }
 impl Folge {
+    /// Übersicht der Bauteile dieses Auftrags, samt ihrer Fenster und Türen.
+    pub fn uebersicht(&self) -> Vec<uebersicht::Teil> {
+        let mut out = Vec::new();
+        for z in &self.zeilen {
+            match &z.ergebnis {
+                Some(Ergebnis::Bauteil(k)) => {
+                    out.extend(uebersicht::teil(&self.doc, &self.book, k));
+                    let Some(("item", nr)) = schluessel(k) else { continue };
+                    let innen = plaene(&self.doc, &self.book).into_iter().flat_map(|p| &p.items).filter(|i| i.host == nr && i.kind.is_opening());
+                    for i in innen {
+                        out.extend(uebersicht::teil(&self.doc, &self.book, &format!("cut/{}", i.id)));
+                        out.extend(uebersicht::teil(&self.doc, &self.book, &format!("item/{}", i.id)));
+                    }
+                }
+                Some(Ergebnis::Offen(_)) => out.extend(self.book.fachbauteile.offen.get(&z.guid).map(uebersicht::offenes)),
+                _ => {}
+            }
+        }
+        out
+    }
     /// Bauteile, offene Bauteile und nicht übernommene.
     pub fn zahlen(&self) -> [usize; 3] {
         self.zeilen.iter().fold([0; 3], |mut n, z| {
@@ -150,6 +187,12 @@ impl Auftrag {
             Self::Uebernehmen { bauteile, .. } | Self::Zuordnen { bauteile, .. } | Self::Entfernen { bauteile } => bauteile,
         }
     }
+    pub fn zuordnung(&self) -> Option<&Zuordnung> {
+        match self {
+            Self::Uebernehmen { zuordnung, .. } | Self::Zuordnen { zuordnung, .. } => Some(zuordnung),
+            Self::Entfernen { .. } => None,
+        }
+    }
     /// Reine Fachoperation ohne Seiteneffekt.
     pub fn anwenden(&self, d: &Doc, b: &Book, quelle: Option<(&Quelle, &Ausrichtung)>) -> R<Folge> {
         let wahl: BTreeSet<&String> = self.bauteile().iter().collect();
@@ -160,10 +203,7 @@ impl Auftrag {
             return Err(format!("Höchstens {HOECHSTENS} Bauteile auf einmal übernehmen."));
         }
         let leer = Zuordnung::default();
-        let zuordnung = match self {
-            Self::Uebernehmen { zuordnung, .. } | Self::Zuordnen { zuordnung, .. } => zuordnung,
-            Self::Entfernen { .. } => &leer,
-        };
+        let zuordnung = self.zuordnung().unwrap_or(&leer);
         zuordnung.pruefe()?;
         let mut w = Werk { doc: d.clone(), book: b.clone(), zuordnung, belegt: vergeben(d, b) };
         let mut zeilen = Vec::new();

@@ -156,7 +156,7 @@ fn ersetzen(s: &str, mut neu: impl FnMut(&str) -> String) -> String {
     out
 }
 /// Zeichen außerhalb von ASCII in der Schreibweise von STEP.
-fn ascii(s: &str) -> String {
+pub(crate) fn ascii(s: &str) -> String {
     use std::fmt::Write;
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 56 | 35 | 49 | 15 |
-| IFC4 | Lesen | 60 | 47 | 33 | 15 |
-| IFC4.3 | Schreiben | 57 | 35 | 60 | 3 |
-| IFC4.3 | Lesen | 62 | 55 | 35 | 3 |
+| IFC4 | Schreiben | 56 | 62 | 35 | 15 |
+| IFC4 | Lesen | 60 | 74 | 19 | 15 |
+| IFC4.3 | Schreiben | 57 | 62 | 46 | 3 |
+| IFC4.3 | Lesen | 62 | 82 | 21 | 3 |
 
 <!-- Ende Summen -->
 
@@ -173,6 +173,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Dachfenster, Lichtkuppeln und Durchdringungen | teilweise | teilweise | Öffnung, einfacher Körper und Angaben werden geschrieben; Flügel, Eindeckrahmen und ungültige Einbauten fehlen |
 | Vordächer und Wintergärten | teilweise | teilweise | Dachkörper mit Sprossen und Angaben als Dach; Lüftungsflügel ohne Öffnung, Rinnen und Fallrohre nur als Angabe |
 | Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
+| Offene Bauteile aus IFC | teilweise | teilweise | Unverändert mit Originalkörper, Kennung und externen Angaben; im Zielschema unbekannte Klassen als IFCBUILDINGELEMENTPROXY |
 | Nutzungseinheiten | teilweise | teilweise | IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen |
 | Gefälledämmung und Notentwässerung | nicht | nicht | Dachkörper mit gleichmäßiger Dicke, Notwege fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
@@ -226,8 +227,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCSTAIRFLIGHT | teilweise | vollständig | teilweise | vollständig | Gerader Lauf mit Stufen und Wangen |
 | IFCRAILING | vollständig | vollständig | vollständig | vollständig | Geländer der Podesttreppen, Rampen und Balkone |
 | IFCFOOTING | vollständig | vollständig | vollständig | vollständig | Streifen- und Einzelfundament mit Abtreppung |
-| IFCCOLUMN | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
-| IFCBEAM | vollständig | vollständig | vollständig | vollständig | Trianguliert, Querschnitt als Eigenschaft |
+| IFCCOLUMN | vollständig | vollständig | vollständig | vollständig | Trianguliert mit Querschnitt als Eigenschaft; aus IFC übernommene als gezogenes Profil |
+| IFCBEAM | vollständig | vollständig | vollständig | vollständig | Trianguliert mit Querschnitt als Eigenschaft; aus IFC übernommene als gezogenes Profil |
 | IFCBUILDINGELEMENTPROXY | vollständig | vollständig | vollständig | vollständig | Freie Profilkörper, Netzpunkte, Lichtschächte und Durchdringungen ohne eigene Klasse |
 | IFCFURNISHINGELEMENT | teilweise | vollständig | teilweise | vollständig | Möbel ohne die genauere Klasse IFCFURNITURE |
 | IFCFURNITURE | nicht | teilweise | nicht | teilweise | Kennung, Lage und Zuordnung gelesen, Form über die Geometriebibliothek; kein eigener Prüffall |
@@ -276,6 +277,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCWALLTYPE | teilweise | vollständig | teilweise | vollständig | Nur Typen mit gemeinsamem Wandaufbau und Wände ohne lokale Abweichung |
 | IFCWINDOWTYPE | teilweise | vollständig | teilweise | vollständig | Nur Fenster aus einer Fensterfamilie |
 | IFCDOORTYPE | nicht | teilweise | nicht | teilweise | Typbezug und Name gelesen; Typgeometrie und Typeigenschaften nicht |
+| IFCCOLUMNTYPE | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen ohne Typgeometrie |
+| IFCBEAMTYPE | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen ohne Typgeometrie |
+| IFCPIPESEGMENTTYPE | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen ohne Typgeometrie |
+| IFCDUCTSEGMENTTYPE | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen ohne Typgeometrie |
 | IFCSLABTYPE | nicht | teilweise | nicht | teilweise | Typbezug und Name gelesen; Typgeometrie und Typeigenschaften nicht |
 | IFCWINDOWSTYLE | nicht | teilweise | nicht im Schema | nicht im Schema | Typbezug und Name gelesen; Typgeometrie und Typeigenschaften nicht |
 | IFCDOORSTYLE | nicht | teilweise | nicht im Schema | nicht im Schema | Typbezug und Name gelesen; Typgeometrie und Typeigenschaften nicht |
@@ -291,12 +296,12 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCRELVOIDSELEMENT | vollständig | vollständig | vollständig | vollständig | Bauteil und Öffnung |
 | IFCRELFILLSELEMENT | vollständig | vollständig | vollständig | vollständig | Öffnung und Fenster oder Tür |
 | IFCRELDEFINESBYTYPE | vollständig | vollständig | vollständig | vollständig | Bauteile und Typ über ihre GlobalIds |
-| IFCRELDEFINESBYPROPERTIES | vollständig | teilweise | vollständig | teilweise | Lesen nur im Modellvergleich |
+| IFCRELDEFINESBYPROPERTIES | vollständig | teilweise | vollständig | teilweise | Lesen im Modellvergleich und beim Übernehmen einzelner Bauteile |
 | IFCRELASSIGNSTOGROUP | vollständig | vollständig | vollständig | vollständig | Anlagenzuordnung, Raum- und Geschosstypen |
 | IFCGROUP | vollständig | nicht | vollständig | nicht | Raum- und Geschosstypen mit ihren Vorkommen, beim Lesen nicht als Typ übernommen |
-| IFCRELASSOCIATESMATERIAL | vollständig | nicht | vollständig | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
-| IFCRELASSOCIATESCLASSIFICATION | nicht | nicht | nicht | nicht | Klassifikationen fehlen |
-| IFCRELASSOCIATESDOCUMENT | nicht | nicht | nicht | nicht | Dokumentverweise fehlen |
+| IFCRELASSOCIATESMATERIAL | vollständig | teilweise | vollständig | teilweise | Lesen beim Übernehmen einzelner Bauteile |
+| IFCRELASSOCIATESCLASSIFICATION | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen; eigene Klassifikationen fehlen |
+| IFCRELASSOCIATESDOCUMENT | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen; eigene Dokumentverweise fehlen |
 | IFCRELSPACEBOUNDARY | teilweise | nicht | teilweise | nicht | Raum und Wand ohne Grenzfläche |
 | IFCRELCONNECTSPATHELEMENTS | nicht | nicht | nicht | nicht | Wandanschlüsse fehlen |
 | IFCRELCONNECTSPORTS | nicht | nicht | nicht | nicht | Siehe IFCDISTRIBUTIONPORT |
@@ -307,20 +312,27 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Klasse | IFC4 schreiben | IFC4 lesen | IFC4.3 schreiben | IFC4.3 lesen | Hinweis |
 |---|---|---|---|---|---|
-| IFCPROPERTYSET | vollständig | teilweise | vollständig | teilweise | Eigenschaftssatz KIONOV, genormte Sätze fehlen; Lesen nur im Modellvergleich |
-| IFCPROPERTYSINGLEVALUE | vollständig | teilweise | vollständig | teilweise | Lesen im Modellvergleich und für den KIONOV-Kartenbezug |
-| IFCPROPERTYENUMERATEDVALUE | nicht | nicht | nicht | nicht | Nur gezählt |
-| IFCPROPERTYBOUNDEDVALUE | nicht | nicht | nicht | nicht | Nur gezählt |
-| IFCPROPERTYLISTVALUE | nicht | nicht | nicht | nicht | Nur gezählt |
-| IFCELEMENTQUANTITY | nicht | nicht | nicht | nicht | Mengen stehen als Eigenschaften im Satz KIONOV |
-| IFCMATERIAL | vollständig | nicht | vollständig | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
-| IFCMATERIALLAYER | vollständig | nicht | vollständig | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
-| IFCMATERIALLAYERSET | vollständig | nicht | vollständig | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
-| IFCMATERIALLAYERSETUSAGE | vollständig | nicht | vollständig | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
-| IFCMATERIALCONSTITUENTSET | nicht | nicht | nicht | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
-| IFCMATERIALPROFILESET | nicht | nicht | nicht | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
+| IFCPROPERTYSET | vollständig | teilweise | vollständig | teilweise | Eigenschaftssatz KIONOV, fremde Sätze extern an übernommenen Bauteilen; Lesen im Modellvergleich und beim Übernehmen |
+| IFCPROPERTYSINGLEVALUE | vollständig | teilweise | vollständig | teilweise | Lesen im Modellvergleich, beim Übernehmen von Bauteilen und für den KIONOV-Kartenbezug |
+| IFCPROPERTYENUMERATEDVALUE | teilweise | teilweise | teilweise | teilweise | Nur extern an übernommenen Bauteilen |
+| IFCPROPERTYBOUNDEDVALUE | teilweise | teilweise | teilweise | teilweise | Nur extern an übernommenen Bauteilen |
+| IFCPROPERTYLISTVALUE | teilweise | teilweise | teilweise | teilweise | Nur extern an übernommenen Bauteilen |
+| IFCELEMENTQUANTITY | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen mit unveränderten Maßen; eigene Mengen stehen im Satz KIONOV |
+| IFCQUANTITYLENGTH | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen mit unveränderten Maßen |
+| IFCQUANTITYAREA | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen mit unveränderten Maßen |
+| IFCQUANTITYVOLUME | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen mit unveränderten Maßen |
+| IFCQUANTITYCOUNT | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen mit unveränderten Maßen |
+| IFCQUANTITYWEIGHT | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen mit unveränderten Maßen |
+| IFCMATERIAL | vollständig | teilweise | vollständig | teilweise | Lesen beim Übernehmen einzelner Bauteile; Unbekanntes bleibt extern oder offen |
+| IFCMATERIALLAYER | vollständig | teilweise | vollständig | teilweise | Lesen beim Übernehmen einzelner Bauteile; Unbekanntes bleibt extern oder offen |
+| IFCMATERIALLAYERSET | vollständig | teilweise | vollständig | teilweise | Lesen beim Übernehmen einzelner Bauteile; Unbekanntes bleibt extern oder offen |
+| IFCMATERIALLAYERSETUSAGE | vollständig | teilweise | vollständig | teilweise | Lesen beim Übernehmen einzelner Bauteile; Unbekanntes bleibt extern oder offen |
+| IFCMATERIALCONSTITUENTSET | teilweise | teilweise | teilweise | teilweise | Nur extern an übernommenen Bauteilen |
+| IFCMATERIALPROFILESET | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Stäben mit unverändertem Querschnitt |
+| IFCMATERIALPROFILE | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Stäben mit unverändertem Querschnitt |
 | IFCMATERIALPROPERTIES | nicht | nicht | nicht | nicht | Stoffkennwerte werden nicht ausgetauscht |
-| IFCCLASSIFICATIONREFERENCE | nicht | nicht | nicht | nicht | Klassifikationen fehlen |
+| IFCCLASSIFICATIONREFERENCE | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen; eigene Klassifikationen fehlen |
+| IFCCLASSIFICATION | teilweise | teilweise | teilweise | teilweise | Extern an übernommenen Bauteilen; eigene Klassifikationen fehlen |
 
 ### Georeferenz
 
@@ -356,7 +368,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCGRIDPLACEMENT | nicht | nicht | nicht | nicht | Wird je Bauteil als nicht unterstützt genannt |
 | IFCLINEARPLACEMENT | nicht im Schema | nicht im Schema | nicht | nicht | Wird je Bauteil als nicht unterstützt genannt |
 | IFCAXIS2PLACEMENT3D | vollständig | vollständig | vollständig | vollständig | Ursprung und Achsen |
-| IFCAXIS2PLACEMENT2D | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
+| IFCAXIS2PLACEMENT2D | teilweise | teilweise | teilweise | teilweise | Nur im Originalkörper übernommener Bauteile; Form über die Geometriebibliothek |
 | IFCCARTESIANPOINT | vollständig | vollständig | vollständig | vollständig | Koordinaten in Metern |
 | IFCDIRECTION | vollständig | vollständig | vollständig | vollständig | Richtungen |
 | IFCPOLYLINE | vollständig | vollständig | vollständig | vollständig | Umrisse, Wandachse und Achslinien |
@@ -371,10 +383,12 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCARBITRARYPROFILEDEFWITHVOIDS | vollständig | vollständig | vollständig | vollständig | Freier Umriss mit Aussparung |
 | IFCTRIANGULATEDFACESET | vollständig | vollständig | vollständig | vollständig | Dreiecksnetz |
 | IFCCARTESIANPOINTLIST3D | vollständig | vollständig | vollständig | vollständig | In IFC4.3 mit dem zusätzlichen, freigestellten Attribut TagList |
-| IFCCIRCLEPROFILEDEF | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCISHAPEPROFILEDEF | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCMAPPEDITEM | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
-| IFCREPRESENTATIONMAP | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
+| IFCCIRCLEPROFILEDEF | teilweise | teilweise | teilweise | teilweise | Runde Stäbe und Leitungen aus IFC; Form über die Geometriebibliothek |
+| IFCCIRCLEHOLLOWPROFILEDEF | teilweise | teilweise | teilweise | teilweise | Rohre aus IFC mit unverändertem Durchmesser; Form über die Geometriebibliothek |
+| IFCISHAPEPROFILEDEF | teilweise | teilweise | teilweise | teilweise | I-Profile aus IFC; Form über die Geometriebibliothek |
+| IFCMAPPEDITEM | teilweise | teilweise | teilweise | teilweise | Originalkörper übernommener Geräte und offener Bauteile; Form über die Geometriebibliothek |
+| IFCREPRESENTATIONMAP | teilweise | teilweise | teilweise | teilweise | Originalkörper übernommener Geräte und offener Bauteile; Form über die Geometriebibliothek |
+| IFCCARTESIANTRANSFORMATIONOPERATOR3D | teilweise | teilweise | teilweise | teilweise | Maßstab eines Originalkörpers in Metern; Form über die Geometriebibliothek |
 | IFCPOLYGONALFACESET | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCFACETEDBREP | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
 | IFCADVANCEDBREP | nicht | teilweise | nicht | teilweise | Form über die Geometriebibliothek; kein eigener Prüffall |
