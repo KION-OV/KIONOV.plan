@@ -58,7 +58,8 @@ Die [Handrechnung](Handrechnung.md) entstand vor dem ersten Lauf und wurde nicht
 - Die Tests sind geschrieben und noch nicht ausgeführt. Damit ist die Übereinstimmung mit der Handrechnung noch nicht belegt.
 - Die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Lesbarkeit, Abstände und Papierformat sind deshalb am Bild noch zu prüfen.
 - Nicht geprüft sind echte Projekte, große Decken mit vielen Zulagen und Wände mit Öffnungen.
-- UEBERSETZUNG
+- Das Programm und seine Tests übersetzen ohne Fehler. Keine Warnung betrifft die neuen Dateien der Blattarten.
+- Der Übersetzungslauf umfasst nur das Paket `kionov-plan`. Die neuen Tests in `tragwerk` und `bewehrung` sind deshalb noch nicht übersetzt. Der Code dieser Bibliotheken selbst übersetzt als Teil des Programms.
 
 ## Grenzen
 
