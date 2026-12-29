@@ -11,7 +11,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "planbuch",
     titel: "Abgeleitete Pläne",
     beschreibung: "Lageplan, Grundrisse, Schnitte, vier Ansichten und Wandabwicklungen aus dem heutigen Modell ableiten. Nach einer Modelländerung veraltete Blätter nachführen.",
-    anleitung: "Fachauftrag Planbuch. „ableiten“ legt den ganzen Plansatz an und hält dafür den heutigen Modellstand fest. Mit „raum“ kommt die Wandabwicklung dieses Raums dazu. „abwicklung“ legt nur die Abwicklung eines Raums an. Räume mit ihrem Schlüssel aus „raeume“ nennen. „nachfuehren“ hebt abgeleitete Blätter auf den heutigen Modellstand, ohne „blaetter“ alle. Vorhandene Blätter bleiben erhalten. Blattnummern genau so nennen wie in „blaetter“. Ist unklar, welcher Raum gemeint ist, frage nach. Für einen Schnitt muss es im Modell eine Schnittlinie geben. „aenderungstext“ setzt den Kurztext, der bei der nächsten Ausgabe im Plankopf steht, höchstens 80 Zeichen. Was sich seit der letzten Ausgabe geändert hat, steht je Blatt in „seit_ausgabe“. Ausgeben, prüfen und freigeben kann nur eine Person im Planbuch. Dafür gibt es keinen Auftrag, biete es nicht an und nenne keine Person als Prüfer. „ausfuehrungssatz“ legt alle Ausführungspläne mit Planliste an, die das Modell hergibt. „blattformat“ setzt das Papier eines Ausführungsplans, ohne „format“ das kleinste passende. „laenger“ verlängert A2 bis A0 um je 190 mm. „plankopf“ trägt „bauherrschaft“, „gezeichnet“ und „hinweise“ ein, nur mit Angaben aus dem Gespräch. „hinweise“ ersetzt die ganze Liste. In „offene_punkte“ steht je Ausführungsplan, was vor einer Freigabe fehlt. Nenne diese Punkte, erfinde keine Werte dafür. Genau ein Auftrag je Antwort. Abgeleitete Blätter sind Entwürfe. Ein Ausführungsplan gilt erst, wenn eine Person ihn freigegeben hat.",
+    anleitung: "Fachauftrag Planbuch. „ableiten“ legt den ganzen Plansatz an und hält dafür den heutigen Modellstand fest. Mit „raum“ kommt die Wandabwicklung dieses Raums dazu. „abwicklung“ legt nur die Abwicklung eines Raums an. Räume mit ihrem Schlüssel aus „raeume“ nennen. „nachfuehren“ hebt abgeleitete Blätter auf den heutigen Modellstand, ohne „blaetter“ alle. Vorhandene Blätter bleiben erhalten. Blattnummern genau so nennen wie in „blaetter“. Ist unklar, welcher Raum gemeint ist, frage nach. Für einen Schnitt muss es im Modell eine Schnittlinie geben. „aenderungstext“ setzt den Kurztext, der bei der nächsten Ausgabe im Plankopf steht, höchstens 80 Zeichen. Was sich seit der letzten Ausgabe geändert hat, steht je Blatt in „seit_ausgabe“. Ausgeben, prüfen und freigeben kann nur eine Person im Planbuch. Dafür gibt es keinen Auftrag, biete es nicht an und nenne keine Person als Prüfer. „ausfuehrungssatz“ legt alle Ausführungspläne mit Planliste an, die üblich sind. „ausfuehrungsblatt“ legt genau einen an, mit „zeichnung“ und „gegenstand“ wie in „ausfuehrungsplaene“. „blattformat“ setzt das Papier eines Ausführungsplans, ohne „format“ das kleinste passende. „laenger“ verlängert A2 bis A0 um je 190 mm. „plankopf“ trägt „bauherrschaft“, „gezeichnet“ und „hinweise“ ein, nur mit Angaben aus dem Gespräch. „hinweise“ ersetzt die ganze Liste. In „offene_punkte“ steht je Ausführungsplan, was vor einer Freigabe fehlt. Nenne diese Punkte, erfinde keine Werte dafür. Genau ein Auftrag je Antwort. Abgeleitete Blätter sind Entwürfe. Ein Ausführungsplan gilt erst, wenn eine Person ihn freigegeben hat.",
     schema,
     auszug,
     vorschau,
@@ -31,6 +31,7 @@ fn schema() -> Value {
         v("aenderungstext", &["blatt", "text"], json!({ "blatt": text, "text": text })), // PLN-11
         // PLN-18
         v("ausfuehrungssatz", &[], json!({})),
+        v("ausfuehrungsblatt", &["zeichnung", "gegenstand"], json!({ "zeichnung": text, "gegenstand": text })),
         v("blattformat", &["blatt"], json!({
             "blatt": text,
             "format": { "type": "string", "enum": super::format::FORMATE.map(|f| f.0) },
@@ -83,6 +84,13 @@ fn auszug(p: &Plan) -> R<Value> {
     let raeume = raeume.iter().map(|r| json!({ "raum": r.key, "bezeichnung": r.label, "geschoss": p.book.level_name(r.ix) }));
     Ok(json!({
         "blaetter": liste(blaetter.into_iter(), 2600),
+        // PLN-18: Was sich mit „ausfuehrungsblatt“ noch anlegen lässt.
+        "ausfuehrungsplaene": liste(
+            super::ausfuehrungssatz::auswahl(&p.doc, &p.book, s, &p.book.meta)
+                .into_iter()
+                .map(|(zeichnung, gegenstand, name)| json!({ "zeichnung": zeichnung, "gegenstand": gegenstand, "name": name })),
+            1800,
+        ),
         "plankopf": { "bauherrschaft": s.kopf.bauherrschaft, "gezeichnet": s.kopf.gezeichnet, "hinweise": s.kopf.hinweise },
         "raeume": liste(raeume, 2400),
         "schnittlinie_a": p.book.section.is_some(),

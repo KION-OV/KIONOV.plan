@@ -80,7 +80,6 @@ pub(super) fn planlistenblatt(doc: &Doc, b: &Book, s: &Sheets) -> R<Sheet> {
 /// Alle Ausführungspläne aus dem heutigen Modell. Ein Blatt, das sich nicht
 /// zeichnen lässt, hält die übrigen nicht auf und steht in der Meldung.
 pub(super) fn anlegen(doc: &Doc, b: &Book, s: &mut Sheets) -> R<String> {
-    let vorhanden = |s: &Sheets, q: &Source| s.pages.iter().filter(|p| p.ausfuehrung.is_some()).flat_map(|p| &p.views).any(|v| v.source == *q);
     let mut quellen = Vec::new();
     for art in blattarten::BLATTARTEN.iter().filter(|a| a.ausfuehrung) {
         for x in (art.angebot)(doc, b).into_iter().filter(|x| x.im_satz) {
@@ -90,6 +89,43 @@ pub(super) fn anlegen(doc: &Doc, b: &Book, s: &mut Sheets) -> R<String> {
             }
         }
     }
+    hinzufuegen(doc, b, s, quellen)
+}
+fn vorhanden(s: &Sheets, q: &Source) -> bool {
+    s.pages.iter().filter(|p| p.ausfuehrung.is_some()).flat_map(|p| &p.views).any(|v| v.source == *q)
+}
+/// Ausführungspläne, die es noch nicht als Blatt gibt: Kennung der Blattart,
+/// Gegenstand und Name.
+pub(super) fn auswahl(doc: &Doc, b: &Book, s: &Sheets, m: &Meta) -> Vec<(&'static str, String, String)> {
+    let arten = blattarten::BLATTARTEN.iter().filter(|a| a.ausfuehrung);
+    arten
+        .flat_map(|a| (a.angebot)(doc, b).into_iter().map(move |x| (*a, x.objekt)))
+        .filter(|(a, o)| !vorhanden(s, &Source::Fach(a.name.into(), o.clone())))
+        .map(|(a, o)| {
+            let name = (a.titel)(m, b, &o);
+            (a.name, o, name)
+        })
+        .collect()
+}
+/// Ein einzelner Ausführungsplan, auch wenn er nicht zum Satz gehört.
+pub(super) fn einzeln(doc: &Doc, b: &Book, s: &mut Sheets, zeichnung: &str, gegenstand: &str) -> R<String> {
+    let art = blattarten::finden(zeichnung).filter(|a| a.ausfuehrung).ok_or_else(|| format!("Den Ausführungsplan „{zeichnung}“ gibt es nicht."))?;
+    if !(art.angebot)(doc, b).iter().any(|x| x.objekt == gegenstand) {
+        return Err(format!("{}: Dieser Gegenstand fehlt im Modell.", (art.titel)(&b.meta, b, gegenstand)));
+    }
+    let q = Source::Fach(art.name.into(), gegenstand.into());
+    if vorhanden(s, &q) {
+        return Err(format!("{} liegt schon auf einem Blatt.", q.label(&b.meta, b)));
+    }
+    if planliste::ist(&q) {
+        let p = planlistenblatt(doc, b, s)?;
+        let text = format!("Planliste angelegt · {}.", p.nr);
+        s.pages.push(p);
+        return Ok(text);
+    }
+    hinzufuegen(doc, b, s, vec![(art.kuerzel, q)])
+}
+fn hinzufuegen(doc: &Doc, b: &Book, s: &mut Sheets, quellen: Vec<(&'static str, Source)>) -> R<String> {
     let (mut neu, mut offen) = (Vec::new(), Vec::new());
     if !quellen.is_empty() {
         let stand = stand::festhalten(s, doc, b)?;
