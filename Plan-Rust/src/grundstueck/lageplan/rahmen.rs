@@ -106,9 +106,6 @@ impl Rahmen {
     pub(crate) fn massstab(&self) -> f64 {
         self.platz.scale
     }
-    pub(crate) fn winkel(&self) -> f64 {
-        self.platz.angle
-    }
     pub(crate) fn hoehenname(&self) -> &str {
         match &self.hoehenbezug {
             Some(h) => h,
