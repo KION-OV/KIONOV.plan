@@ -263,9 +263,9 @@ impl Plan {
         // Löschen und Neuzeichnen sind zwei Schritte wie von Hand.
         let mut doc = self.doc.clone();
         doc.items.retain(|i| i.id != 2 && i.id != 3);
-        for p in [&mut doc.items[0].a, &mut doc.items[0].b] {
-            p.y += 0.35;
-        }
+        let erste = &mut doc.items[0];
+        erste.a.y += 0.35;
+        erste.b.y += 0.35;
         self.try_commit_all(doc.clone(), self.book.clone(), false).expect("Prüffall");
         doc.items.push(wand(3, 12., 5.));
         self.try_commit_all(doc, self.book.clone(), false).expect("Prüffall");

@@ -206,7 +206,7 @@ fn referenzhotel_unabhaengig_von_der_anzeige() {
     gehe_zu(&mut p, 1).unwrap();
     let achse = (crate::kern::Pt::new(3., 3.8), crate::kern::Pt::new(5., 3.8));
     let id = alle(&p, &[achse]).unwrap()[0];
-    let geschossname = p.book.house.as_ref().unwrap().levels[1].name.clone();
+    let geschossname = p.book.level_name(1);
     let mut d = p.doc.clone();
     d.items.retain(|i| i.id != id && i.host != id);
     p.try_commit_all(d, p.book.clone(), false).unwrap();

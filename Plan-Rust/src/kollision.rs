@@ -29,7 +29,7 @@ pub(crate) use pruefung::{pruefen, raum, Art, Befund, Ergebnis, Umfang, Zustand}
 type R<T> = Result<T, String>;
 
 /// Gegenstück eines Mindestabstands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Gegen {
     Bauteil,
