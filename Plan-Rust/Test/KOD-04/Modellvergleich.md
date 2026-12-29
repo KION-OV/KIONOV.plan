@@ -4,7 +4,7 @@ Stand 29. Dezember 2026
 
 ## Prüfstand
 
-Programm und Tests sind geschrieben. Die neun neuen Tests sind noch nicht gelaufen, die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Die Sollwerte unten sind von Hand gerechnet und standen vor dem ersten Lauf fest.
+Programm und Tests übersetzen fehlerfrei. Die neun neuen Tests sind noch nicht gelaufen, die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Die Sollwerte unten sind von Hand gerechnet und standen vor dem ersten Lauf fest.
 
 ## Umfang
 
