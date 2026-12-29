@@ -61,7 +61,7 @@ Die Rohbaukante liegt damit bei 337 + 85,706 = 422,71 mm und 178 + 5,13 = 183,13
 | A-02, Ansicht bei 334 / 167 | 420,87 | 435,11 | 181,13 | 216,13 |
 | D-01, Ansicht bei 211 / 30 | 297,87 | 312,11 | 44,13 | 79,13 |
 
-Dazu kommen vier geänderte Angaben als einfache Rahmen: der Text am Bezugspunkt „Anschlag seitlich“, in der Maßtafel „Laibung außen“ und „Anschlag seitlich“, darunter die Zahl der offenen Angaben. Mit der Quelle ist eine Angabe weniger offen.
+Dazu kommen vier geänderte Angaben als einfache Rahmen: der Text am Bezugspunkt „Anschlag seitlich“, in der Maßtafel „Laibung außen“ und „Anschlag seitlich“, darunter die Zahl der offenen Angaben. Mit der Quelle ist eine Angabe weniger offen. Berühren sich zwei Rahmen, fasst das Programm sie zu einem zusammen. Gezählt werden deshalb die Texte, nicht die Rahmen.
 
 ## Grundriss 1:50
 

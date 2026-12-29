@@ -27,6 +27,7 @@ mod layout;
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08
 mod revision;
+mod revisionsprobe; // PLN-11
 mod schnittlinie; // PLN-05
 mod sprache;
 mod stand; // PLN-05

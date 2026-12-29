@@ -729,3 +729,6 @@ pub(super) fn markieren(d: &mut Drawing, bereiche: &[Bereich], index: &str, feld
         d.text(x, y - 1.75, index, groesse, ROT, true, 0);
     }
 }
+
+#[cfg(test)]
+mod tests;
