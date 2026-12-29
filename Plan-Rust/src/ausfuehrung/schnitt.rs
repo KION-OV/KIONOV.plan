@@ -587,8 +587,11 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
     for (i, d) in s.daecher.iter().enumerate() {
         if traufen.iter().all(|z| (z - d.traufe).abs() > 0.0005) {
             traufen.push(d.traufe);
-            let name = if d.flach { "OK Dachhaut" } else { "Traufe" };
-            kote(f, d.traufe, Stand::Fertig, None, name, true, format!("kote:traufe:{i}"));
+            let mut name = if d.flach { "OK Dachhaut" } else { "Traufe" }.to_owned();
+            if s.daecher.len() > 1 && !d.name.is_empty() {
+                name = format!("{name} {}", d.name);
+            }
+            kote(f, d.traufe, Stand::Fertig, None, &name, true, format!("kote:traufe:{i}"));
             if let Some(z) = d.attika {
                 kote(f, z, Stand::Fertig, Some(Angabe::Dachrand), "", true, format!("kote:attika:{i}"));
             }

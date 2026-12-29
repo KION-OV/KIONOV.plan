@@ -119,7 +119,6 @@ impl Durchgang {
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Treppenschnitt {
-    pub geschoss: usize,
     pub name: String,
     pub bauart: crate::treppe::form::Bauart,
     pub steigungen: usize,
@@ -569,7 +568,6 @@ impl Schnittdaten {
             let name = crate::treppe::oeffnung::name(h, l.treppe.kennung());
             dazu(&mut self.offen, format!("{name}: Der Stufenbelag ist nicht festgelegt. Die Stufen stehen in Fertighöhe."));
             self.treppen.push(Treppenschnitt {
-                geschoss: l.geschoss,
                 name,
                 bauart: l.treppe.art.bauart,
                 steigungen: l.treppe.rises,

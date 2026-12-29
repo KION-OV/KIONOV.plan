@@ -108,8 +108,6 @@ pub(crate) fn dachunterseite(book: &Book, p: &Profil, x: f64) -> Option<f64> {
 /// Geschnittene Stufe in Laufrichtung.
 #[derive(Clone, Debug)]
 pub(crate) struct Stufe {
-    /// Zahl der Steigungen bis zu diesem Auftritt.
-    pub nr: usize,
     /// Lage im Schnitt, von der Vorderkante zur Hinterkante.
     pub x: [f64; 2],
     pub oben: f64,
@@ -119,7 +117,6 @@ pub(crate) struct Stufe {
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Lauf<'a> {
-    pub geschoss: usize,
     pub treppe: &'a Stair,
     pub steigung: f64,
     pub stufen: Vec<Stufe>,
@@ -153,11 +150,11 @@ pub(crate) fn laeufe<'a>(house: &'a House, p: &Profil) -> Vec<Lauf<'a>> {
                         };
                         z + u.max(0.)
                     };
-                    Stufe { nr: t.j + 1, x: [t.a, t.b], oben: z + t.top, unten: [unten(t.u), unten(t.w)], podest: t.podest }
+                    Stufe { x: [t.a, t.b], oben: z + t.top, unten: [unten(t.u), unten(t.w)], podest: t.podest }
                 })
                 .collect();
             if !stufen.is_empty() {
-                out.push(Lauf { geschoss: i, treppe: s, steigung, stufen });
+                out.push(Lauf { treppe: s, steigung, stufen });
             }
         }
     }
