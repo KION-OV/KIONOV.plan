@@ -30,6 +30,7 @@ impl Abdruck {
         rest.achsen = Default::default();
         rest.einheiten = Default::default();
         rest.zonen = Default::default(); // ENE-01, KUE-01
+        rest.waermebruecken = Default::default(); // ENE-03
         // Aufnahmen, Protokolle und Ausgaben enthalten keine Bauteilmengen.
         rest.media = Default::default();
         rest.images = Default::default();
