@@ -280,8 +280,12 @@ impl Auftrag {
     }
     /// Reine Fachoperation ohne Seiteneffekt.
     pub(crate) fn anwenden(&self, doc: &Doc, book: &Book) -> R<(Book, String)> {
+        // PLN-14: Zum Satz gehören volle Schnitte. Fehlende Linien entstehen im
+        // selben Schritt wie die Blätter.
+        let mit_linien = matches!(self, Self::Ausfuehrungssatz).then(|| crate::ausfuehrung::schnittlinien::ergaenzen(doc, book));
+        let book = mit_linien.as_ref().map_or(book, |m| &m.0);
         let mut s = book.sheets.clone();
-        let text = match self {
+        let mut text = match self {
             Self::Ableiten { raum } => {
                 let mut v = plansatz(doc, book);
                 if let Some(r) = raum {
@@ -317,6 +321,9 @@ impl Auftrag {
                 super::ausfuehrungssatz::plankopf(&mut s, bauherrschaft.as_deref(), gezeichnet.as_deref(), hinweise.as_deref())?
             }
         };
+        if let Some((_, namen)) = mit_linien.as_ref().filter(|m| !m.1.is_empty()) {
+            text.push_str(&format!(" Neue Schnittlinien: {}.", namen.join(", ")));
+        }
         super::ausfuehrungssatz::planliste_nachziehen(doc, book, &mut s); // PLN-18
         s.aufraeumen();
         s.validate()?;

@@ -588,3 +588,24 @@ fn baustellensatz_als_pdf() {
     std::fs::write(ordner.join(format!("Satz-{nr}.pdf")), pdf(&p.doc, &p.book).unwrap()).unwrap();
     println!("{nr}: fertig nach {:.1} s", start.elapsed().as_secs_f64());
 }
+
+/// Linien und Blätter entstehen in einem Schritt und gehen gemeinsam
+/// zurück.
+#[test]
+fn ausfuehrungssatz_legt_linien_und_blaetter_an() {
+    use crate::referenzgebaeude as referenz;
+    let mut p = referenz::bauen(&referenz::LISTE[0]).unwrap();
+    let vorher = p.book.section_lines.clone();
+    let text = Auftrag::Ausfuehrungssatz.ausfuehren(&mut p).unwrap();
+    let neu: Vec<String> = p.book.section_lines.keys().filter(|k| !vorher.contains_key(*k)).cloned().collect();
+    assert!(!neu.is_empty());
+    for n in &neu {
+        assert!(text.contains(n.as_str()), "{text}");
+        let name = format!("Ausführungsschnitt  ·  {n}");
+        assert!(p.book.sheets.pages.iter().any(|s| s.name == name), "{name} fehlt");
+    }
+    assert!(Auftrag::Ausfuehrungssatz.anwenden(&p.doc, &p.book).is_err(), "Der Satz ist vollständig");
+    p.history(false);
+    assert_eq!(p.book.section_lines, vorher);
+    assert!(p.book.sheets.pages.iter().all(|s| s.ausfuehrung.is_none()));
+}

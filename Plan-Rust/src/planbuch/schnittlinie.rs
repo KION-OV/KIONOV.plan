@@ -24,7 +24,10 @@ fn angebot(_: &Doc, b: &Book) -> Vec<Angebot> {
 }
 /// Kurzzeichen am Linienende im Grundriss.
 pub(super) fn marke(linie: &str) -> String {
-    linie.chars().take(2).collect::<String>().trim().to_owned()
+    match crate::ausfuehrung::schnittlinien::zeichen(linie) {
+        Some(z) => z.to_owned(),
+        None => linie.chars().take(2).collect::<String>().trim().to_owned(),
+    }
 }
 fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     zeichnen_mit(v, Textlage::Automatisch)
