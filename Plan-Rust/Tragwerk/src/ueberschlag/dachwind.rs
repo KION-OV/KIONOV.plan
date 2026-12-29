@@ -84,7 +84,8 @@ impl Huelle {
         let u = [(a0[1][0] - a0[0][0]) / l0, (a0[1][1] - a0[0][1]) / l0];
         let v = [-u[1], u[0]];
         let neigung = |s: &super::Sparren, l: f64| ((s.bis[2] - s.von[2]) / l).atan().to_degrees();
-        let alpha = neigung(s0, l0);
+        // Ein Dach mit genau 45° darf nicht durch Rundung aus der Tabelle fallen.
+        let alpha = (neigung(s0, l0) * 1e6).round() / 1e6;
         // Je Seite: Traufe und First in X, Traufhöhe.
         let mut seiten: [Option<[f64; 3]>; 2] = [None, None];
         let mut quer = [f64::INFINITY, f64::NEG_INFINITY];
