@@ -12,10 +12,15 @@ use crate::ausfuehrung::stift::{Stift, Strichart, ANGABE, RAUMNAME, TINTE};
 use crate::kern::Pt;
 use crate::planbuch::abwicklung;
 use crate::planbuch::blattarten::{Vorlage, Zeichnung};
+use crate::planblatt::width;
 use eframe::egui::{pos2, vec2, Pos2};
 
 /// Wand im Grundriss rund um den Raum.
 const UM: f64 = 0.35;
+/// Breite einer Reihe von Wandseiten auf dem Papier in Millimetern.
+const REIHE: f32 = 300.;
+/// Schnitthöhe des Grundrisses über dem Fußboden.
+const SCHNITT: f64 = 1.;
 /// Ein Objekt in der Ecke wird über seine Kanten vermaßt, nicht über die Achse.
 const ECKE: f64 = 0.06;
 
@@ -28,13 +33,19 @@ pub(super) fn zeichnung(v: &Vorlage<'_>) -> Result<(Blatt, Pos2), String> {
     let mut b = Blatt::neu(v);
     b.offen.clone_from(&bad.offen);
     let (rechts, unten) = grundriss(&mut b, v, &bad);
-    // Alle Wandseiten stehen auf einer Linie: derselbe fertige Fußboden.
-    let mut x = rechts + 16. + KETTENABSTAND;
-    let y0 = b.mm(bad.decke) + 6.;
-    let mut tief = unten;
+    // Die Wandseiten einer Reihe stehen auf demselben fertigen Fußboden.
+    let start = rechts + 16. + KETTENABSTAND;
+    let oben = -b.mm(UM) - KETTENABSTAND * 2. - 12.;
+    let (mut x, mut y0) = (start, oben + 13. + b.mm(bad.decke));
+    let (mut tief, mut reihe) = (unten, oben);
     for (i, s) in bad.seiten.iter().enumerate() {
-        let (r, t) = wandseite(&mut b, &bad, s, i, pos2(x, y0));
+        if x > start && x + b.mm(s.laenge) > start + REIHE {
+            x = start;
+            y0 = reihe + 12. + 13. + b.mm(bad.decke);
+        }
+        let (r, t) = wandseite(&mut b, &bad, i, pos2(x, y0), x == start);
         x = r + 14. + KETTENABSTAND;
+        reihe = reihe.max(t);
         tief = tief.max(t);
     }
     let y = tief + 12.;
@@ -67,6 +78,31 @@ fn stationen(s: &Wandseite) -> Vec<f64> {
     out.extend(s.stellen.iter().flat_map(|t| massstellen(t, s.laenge)));
     out.extend(s.oeffnungen.iter().flat_map(|o| [o.von, o.bis]));
     out
+}
+
+/// Wandstücke, die der Grundriss schneidet, ohne Türen und Fenster.
+fn geschlossen(s: &Wandseite) -> Vec<[f64; 2]> {
+    let mut out = Vec::new();
+    let mut x = 0.;
+    let mut loecher: Vec<_> = s.oeffnungen.iter().filter(|o| o.unten < SCHNITT && o.oben > SCHNITT).collect();
+    loecher.sort_by(|a, b| a.von.total_cmp(&b.von));
+    for o in loecher {
+        out.push([x, o.von]);
+        x = o.bis;
+    }
+    out.push([x, s.laenge]);
+    out.retain(|w| w[1] - w[0] > 1e-6);
+    out
+}
+/// Platz für den Buchstaben der Wand: möglichst mittig, neben Objekten und
+/// Öffnungen.
+fn freie_stelle(s: &Wandseite) -> f64 {
+    let belegt = |x: f64| {
+        let drin = |von: f64, bis: f64| x > von - 0.06 && x < bis + 0.06;
+        s.stellen.iter().any(|t| drin(t.von, t.bis)) || s.oeffnungen.iter().any(|o| drin(o.von, o.bis))
+    };
+    let anteile = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9];
+    anteile.into_iter().map(|f| f * s.laenge).find(|x| !belegt(*x)).unwrap_or(s.laenge * 0.5)
 }
 
 fn anschluss(b: &mut Blatt, ort: Pos2, abwasser: bool) {
@@ -115,13 +151,14 @@ fn grundriss(b: &mut Blatt, v: &Vorlage<'_>, bad: &Bad) -> (f32, f32) {
         let mut t0 = 0.;
         for x in &s.bekleidung {
             let p = |l: f64, t: f64| s.a + u * l + n * t;
-            let ring = [p(0., t0), p(s.laenge, t0), p(s.laenge, t0 + x.dicke), p(0., t0 + x.dicke)];
-            let stoff = stoff(x);
-            b.flaeche(&aus_kontur(&ring), stoff, papier(u), &|p| ort(Pt::new(p[0], p[1])));
+            for [von, bis] in geschlossen(s) {
+                let ring = [p(von, t0), p(bis, t0), p(bis, t0 + x.dicke), p(von, t0 + x.dicke)];
+                b.flaeche(&aus_kontur(&ring), stoff(x), papier(u), &|p| ort(Pt::new(p[0], p[1])));
+            }
             t0 += x.dicke;
         }
         // Buchstabe der Wandseite an ihrer Innenseite.
-        let m = ort((s.a + s.b) * 0.5 + n * (t0 + 0.12));
+        let m = ort(s.a + u * freie_stelle(s) + n * (t0 + 0.08));
         let fein = b.stift(Stift::Mass);
         b.d.circle(m, 2.4, 0xffffff, 0.);
         b.d.circle(m, 2.4, TINTE, fein);
@@ -172,8 +209,10 @@ fn stoff(x: &Bekleidung) -> Option<Baustoff> {
 }
 
 /// Eine Wandseite von innen. `null` ist die linke Ecke auf OK Fertigfußboden.
-/// Liefert den rechten und den unteren Rand.
-fn wandseite(b: &mut Blatt, bad: &Bad, s: &Wandseite, nr: usize, null: Pos2) -> (f32, f32) {
+/// Die erste einer Reihe trägt die Höhenkote. Liefert den rechten und den
+/// unteren Rand.
+fn wandseite(b: &mut Blatt, bad: &Bad, nr: usize, null: Pos2, erste: bool) -> (f32, f32) {
+    let s = &bad.seiten[nr];
     let k = b.mm(1.);
     let ort = move |x: f64, z: f64| null + vec2(k * x as f32, -k * z as f32);
     let feld = |x: [f64; 2], z: [f64; 2]| [ort(x[0], z[0]), ort(x[1], z[0]), ort(x[1], z[1]), ort(x[0], z[1])];
@@ -186,6 +225,15 @@ fn wandseite(b: &mut Blatt, bad: &Bad, s: &Wandseite, nr: usize, null: Pos2) -> 
         // Oberkante eines halbhohen Belags oder einer halbhohen Vorwand.
         if x.z[1] < bad.decke - 0.005 {
             b.linie(ort(0., x.z[1]), ort(s.laenge, x.z[1]), Strichart::Voll, Stift::Ansicht);
+        }
+    }
+    // Die Vorwand einer Nachbarwand steht an der Ecke im Schnitt.
+    let n = bad.seiten.len();
+    for (nachbar, links) in [(&bad.seiten[(nr + n - 1) % n], true), (&bad.seiten[(nr + 1) % n], false)] {
+        if let Some(w) = nachbar.vorwand() {
+            let x = if links { w.dicke } else { s.laenge - w.dicke };
+            b.linie(ort(x, w.z[0]), ort(x, w.z[1]), Strichart::Voll, Stift::Schnitt);
+            b.zeichen("Kräftige Linie neben der Ecke in der Wandansicht: Vorwand der Nachbarwand");
         }
     }
     for o in &s.oeffnungen {
@@ -201,7 +249,10 @@ fn wandseite(b: &mut Blatt, bad: &Bad, s: &Wandseite, nr: usize, null: Pos2) -> 
         if let Some(a) = t.achse {
             b.linie(ort(a, bad.boden) + vec2(0., 5.), ort(a, z[1]) - vec2(0., 6.), Strichart::Achse, Stift::Mass);
         }
-        b.marke(ort((t.von + t.bis) * 0.5, z[0]) - vec2(0., 3.), format!("{} {}", t.objekt + 1, o.art), &format!("{key}:objekt:{}", o.id));
+        // Der Name steht rechts neben der Achse, damit sie ihn nicht streicht.
+        let name = format!("{} {}", t.objekt + 1, o.art);
+        let weg = if t.achse.is_some() { width(&name, ANGABE, false) * 0.5 + 1.2 } else { 0. };
+        b.marke(ort((t.von + t.bis) * 0.5, z[0]) + vec2(weg, -3.), name, &format!("{key}:objekt:{}", o.id));
         let oben = ort((t.von + t.bis) * 0.5, z[1]) - vec2(-5., 1.9);
         mass::angabe(&mut b.d, &b.stil, oben, "OK", mm(z[1] - bad.boden), 0., &format!("{key}:ok:{}", o.id), oben);
     }
@@ -239,11 +290,11 @@ fn wandseite(b: &mut Blatt, bad: &Bad, s: &Wandseite, nr: usize, null: Pos2) -> 
     hoehen.extend(s.bekleidung.iter().flat_map(|x| x.z).filter(|z| (bad.boden..=bad.decke).contains(z)));
     let hoch = vec2(0., -1.);
     b.kette(&Kette::neu(pos2(null.x - 8., null.y), hoch, &hoehen, format!("{key}:hoehen")).hilfslinien(vec![vec2(7., 0.)]));
-    if nr == 0 {
+    if erste {
         let x = ort(s.laenge, 0.).x + 3.;
         b.kote(pos2(x, y), bad.z + bad.boden, Stand::Fertig, Some(Angabe::Fertigboden), true, true, &format!("{key}:okff"));
     }
-    (ort(s.laenge, 0.).x.max(null.x + if nr == 0 { k * s.laenge as f32 + 28. } else { 0. }), unten + 4.)
+    (ort(s.laenge, 0.).x.max(null.x + if erste { k * s.laenge as f32 + 28. } else { 0. }), unten + 4.)
 }
 
 fn objektzeile(b: &Blatt, bad: &Bad, i: usize) -> Vec<String> {

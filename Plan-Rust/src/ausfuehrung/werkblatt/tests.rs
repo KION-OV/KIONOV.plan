@@ -114,7 +114,8 @@ fn fensterblatt_hat_die_masse_der_handrechnung() {
     nah(&kette(&b, "ansicht:hoehe:rahmen"), &[1340]);
     nah(&kette(&b, "ansicht:hoehe:rohbau"), &[900, 1385, 445]);
     nah(&kette(&b, "schnitt:0:bruestung"), &[900]);
-    nah(&kette(&b, "grund:0:rahmenlage"), &[90, 80, 190]);
+    // Von innen nach außen gelesen: 36 cm weniger 90 und 80 mm.
+    nah(&kette(&b, "grund:0:rahmenlage"), &[190, 80, 90]);
     // Alle acht Nummern stehen auf dem Blatt.
     for o in &typ.orte {
         assert!(hat(&b, &o.nummer), "{} fehlt", o.nummer);
@@ -359,7 +360,7 @@ fn jedes_blatt_ist_lesbar_und_wiederholbar() {
                 assert_eq!(format!("{:?}", eins.bild.marks.len()), format!("{:?}", zwei.bild.marks.len()), "{titel}");
                 for m in &eins.bild.marks {
                     if let Mark::Text(q, t, groesse, ..) = m {
-                        assert!(*groesse >= 1.7 && q.x.is_finite() && q.y.is_finite(), "{titel}: „{t}“ {groesse} mm");
+                        assert!(*groesse >= 1.999 && q.x.is_finite() && q.y.is_finite(), "{titel}: „{t}“ {groesse} mm");
                         assert!(!t.contains("NaN") && !t.contains("inf"), "{titel}: {t}");
                     }
                 }

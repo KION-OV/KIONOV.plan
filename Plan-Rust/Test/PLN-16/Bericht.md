@@ -12,7 +12,7 @@ Das Planbuch kennt vier weitere Blätter. Alle stehen im Maßstab 1:20, wählbar
 |---|---|---|
 | Fensterblatt, Türblatt | FE-01, TU-01 | Je Typ eine Ansicht von außen, dazu je Wandaufbau ein senkrechter und ein waagrechter Schnitt. Rohbaumaß, Rahmenaußenmaß, lichtes Maß, Teilung, Brüstung, Sturz, Lage des Rahmens in der Wand, Öffnungsart und Anschlag. Glas, Beschlag, Schließung, Schutz und Verschattung, soweit eingetragen. Stückzahl und Tabelle der Einbauorte. |
 | Treppenplan | TR-01 | Grundriss mit nummerierten Steigungen, Lauflinie, Deckenöffnung und Wandabständen. Schnitt entlang der Lauflinie mit jeder Steigung und jedem Auftritt, Läufen, Podest, Laufplatte, Durchgangshöhe, Geländer und Höhen über ±0,00. |
-| Badplan | BA-01 | Grundriss und alle Wandseiten auf einer Linie. Sanitärobjekte mit Achsen, Anschlüsse mit Höhe über dem fertigen Fußboden, Vorwand, Belag und Bewegungsflächen. |
+| Badplan | BA-01 | Grundriss und alle Wandseiten von innen, im Uhrzeigersinn. Sanitärobjekte mit Achsen, Anschlüsse mit Höhe über dem fertigen Fußboden, Vorwand, Belag und Bewegungsflächen. |
 
 **Gleiche Typen.** Öffnungen mit gleicher Bauart, gleichen Maßen und gleicher Teilung stehen gemeinsam auf einem Blatt. Was sich von Ort zu Ort unterscheidet, etwa Wandaufbau, Brüstung oder Anschlag, steht als eigene Spalte in der Tabelle. Wird eine Öffnung geändert, bildet sie einen eigenen Typ. Das bisherige Blatt gilt dann als veraltet und nennt nach dem Nachführen die richtige Stückzahl.
 
