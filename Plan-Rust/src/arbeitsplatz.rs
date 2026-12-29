@@ -51,6 +51,8 @@ pub(crate) struct Workspace {
     path: Option<PathBuf>,
     pub(crate) inspector: Option<bool>,
     pub(crate) plan_rect: Option<(Rect, Vec2)>,
+    /// Höhe der Zeichenfläche beim letzten Einpassen.
+    pub(crate) fit_hoehe: f32,
     pub(crate) wechsel: Option<crate::bereich::Wechsel>,
 }
 pub(crate) fn texture(c: &Context, name: &str, data: &'static [u8]) -> TextureHandle {
@@ -99,6 +101,7 @@ impl Workspace {
             path: None,
             inspector: None,
             plan_rect: None,
+            fit_hoehe: 0.,
             wechsel: None,
         }
     }

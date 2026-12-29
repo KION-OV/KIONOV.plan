@@ -746,11 +746,13 @@ impl Plan {
         } else if let Some((old, size)) = self.workspace.plan_rect.replace((r, window)) {
             // Der Grundriss bleibt beim Öffnen und Schließen der Eigenschaften
             // unter dem Zeiger. Nur verdeckte Treffer schieben wir ins Sichtfeld.
-            // Erscheint die Kennzahlenleiste, schneidet sie den eingepassten
-            // Plan sonst unten ab. Eine kurze Hinweiszeile ändert nichts.
-            let leiste = old.width() == r.width() && old.height() - r.height() > 40.;
+            // Kennzahlen und Hinweiszeile erscheinen nacheinander und schneiden
+            // den eingepassten Plan sonst unten ab. Eine kurze Zeile allein
+            // ändert nichts.
+            let eingepasst = self.section.panes.fitted == Some((self.center, self.scale));
+            let leiste = self.workspace.fit_hoehe - r.height() > 40.;
             if (leiste || self.section.panes.enabled && old.size() != r.size())
-                && self.section.panes.fitted == Some((self.center, self.scale))
+                && eingepasst
                 && self.drag.is_none() && self.anchor.is_none()
             {
                 self.fit = true;
@@ -769,6 +771,9 @@ impl Plan {
                     }
                 }
                 self.center = self.center + point(shift / self.scale);
+                if eingepasst {
+                    self.section.panes.fitted = Some((self.center, self.scale));
+                }
             }
         }
         self.area = r;
@@ -814,6 +819,7 @@ impl Plan {
                 .min((r.height() - 94.) / h)
                 .clamp(0.0005, 650.);
             self.section.panes.fitted = Some((self.center, self.scale));
+            self.workspace.fit_hoehe = r.height();
             self.fit = false
         }
         let inside = resp.hovered() || resp.dragged();
@@ -1170,6 +1176,7 @@ impl Plan {
         for (s, upper) in visible_stairs(&self.book) {
             crate::treppen_ui::draw_stair(&p, o, scale, s, upper, self.section.panes.picked_stair() == Some(s));
         }
+        self.brandschutz_namen(&p, o, scale); // BRA-01
         let abbildung = bildschirm::grundriss(o, scale);
         let hand = Hand { ansicht, texte: &handlagen, abbildung };
         let schilder = lauf.ordnen(&p, Some(hand));

@@ -120,7 +120,7 @@ pub(crate) fn lichte_hoehe(p: &mut Plan, ebene: usize, licht: f64) {
 }
 
 /// Prüfhaus mit allen Kellerbauteilen in der Übersicht.
-pub(super) fn haus(p: &mut Plan, name: &str) {
+pub(crate) fn haus(p: &mut Plan, name: &str) {
     technikbild::schliessen(p);
     fachbild::wohnhaus(p);
     p.section.open = false;

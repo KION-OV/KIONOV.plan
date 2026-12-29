@@ -462,3 +462,34 @@ fn bedienung_ist_in_jeder_fenstergroesse_erreichbar() {
         assert!(!t.p.keller.open);
     }
 }
+
+/// Kennzahlen (62 px) und Hinweiszeile (32 px) verkleinern die Zeichenfläche
+/// nacheinander. Der Plan muss danach wieder ganz im Bild stehen.
+#[test]
+fn eingepasster_plan_bleibt_neben_der_leiste_ganz_sichtbar() {
+    use eframe::egui::{pos2, vec2, CentralPanel, Context, RawInput, Rect, TopBottomPanel};
+    for reihe in [[0_f32, 32., 94.], [0., 62., 94.]] {
+        let c = Context::default();
+        let mut p = Box::new(crate::app::Plan::new(&c));
+        p.entry.open = false;
+        crate::fensterprobe::kellerbild::haus(&mut p, "Keller");
+        p.perspective = false;
+        p.fit = true;
+        for unten in reihe {
+            for _ in 0..2 {
+                let input = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1200., 800.))), ..Default::default() };
+                let _ = c.run(input, |c| {
+                    if unten > 0. {
+                        TopBottomPanel::bottom("leiste").exact_height(unten).show(c, |_| {});
+                    }
+                    CentralPanel::default().show(c, |ui| p.canvas(ui));
+                });
+            }
+        }
+        let (o, r) = (p.area.center(), p.area);
+        for q in umfang(&p.doc, &p.book, p.book.index()) {
+            let ort = o + vec2((q.x - p.center.x) as f32, (q.y - p.center.y) as f32) * p.scale;
+            assert!(r.contains(ort), "{reihe:?}: {ort:?} liegt außerhalb von {r:?}");
+        }
+    }
+}

@@ -251,6 +251,8 @@ impl Uebersicht {
             return;
         }
         let mut neu = None;
+        // Lange Namen kürzen, damit Menge, Betrag und Preis im Bild bleiben.
+        let breite = (ui.available_width() - 270.).max(160.);
         Grid::new("baukosten.typen").striped(true).spacing(vec2(12., 9.)).show(ui, |ui| {
             for t in ["Bauteil", "Menge", "Betrag", "Preis"] {
                 ui.label(bold(t, 13.));
@@ -259,7 +261,14 @@ impl Uebersicht {
             for t in &typen {
                 let b = &self.kosten.bauteile[t.bauteile[0]];
                 let an = self.wahl.as_ref() == Some(&t.typ);
-                if ui.selectable_label(an, txt(&t.titel)).clicked() {
+                let zeile = ui
+                    .scope(|ui| {
+                        ui.set_max_width(breite);
+                        ui.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+                        ui.selectable_label(an, txt(&t.titel))
+                    })
+                    .inner;
+                if zeile.on_hover_text(&t.titel).clicked() {
                     neu = Some(t.typ.clone());
                 }
                 let menge: f64 = t.bauteile.iter().map(|i| self.kosten.bauteile[*i].posten.menge).sum();

@@ -3,6 +3,7 @@ use super::{hotelbild, kellerbild, technikbild};
 use crate::{
     app::Plan,
     kern::{Item, Kind, Op, Pt},
+    mitrechnung::dienst::Dienst,
     referenzgebaeude::{bauen, geschoss, wand, LISTE},
     text::{
         schild::{Ansicht, Handlage},
@@ -51,6 +52,7 @@ fn versetzt(p: &mut Plan, schieben: bool) {
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
     p.entry.open = false;
+    p.mitrechnung.dienst = Dienst::default(); // ohne erfundene Prüfwerte
     match ix {
         0 => {
             hotelbild::screen(p, 1);
