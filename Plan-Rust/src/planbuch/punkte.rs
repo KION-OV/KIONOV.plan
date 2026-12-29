@@ -7,7 +7,6 @@ use super::revision::Blattabgleich;
 use super::vorpruefung::Punkt;
 use super::*;
 use crate::app::{Tool, GUT, WARNUNG};
-use crate::detail_ui::button;
 
 fn titel(art: Befundart, m: &Meta) -> &'static str {
     match art {
@@ -126,7 +125,11 @@ impl Editor {
                 ui.horizontal(|ui| {
                     let platz = (ui.available_width() - 132.).max(80.);
                     let text = format!("{} · {}", titel(x.befund.art, m), x.befund.text);
-                    let zeile = ui.add_sized(vec2(platz, 22.), Button::selectable(da, RichText::new(&text).size(12.)).truncate()).on_hover_text(&text);
+                    let grund = if da { ui.visuals().selection.bg_fill } else { Color32::TRANSPARENT };
+                    let knopf = Button::new(RichText::new(&text).size(12.)).selected(da).fill(grund).min_size(vec2(platz, 22.)).truncate();
+                    // Eigene Fläche, damit der Text links steht und nicht breiter wird als sein Platz.
+                    let links = eframe::egui::Layout::left_to_right(eframe::egui::Align::Center);
+                    let zeile = ui.allocate_ui_with_layout(vec2(platz, 22.), links, |ui| ui.add(knopf)).inner.on_hover_text(&text);
                     if zeile.clicked() {
                         self.punkt = Some((self.page, x.clone()));
                         if let Some(i) = x.ansicht {

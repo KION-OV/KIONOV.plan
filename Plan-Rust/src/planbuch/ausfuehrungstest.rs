@@ -514,7 +514,7 @@ fn ausgegebene_ausfuehrungsblaetter_bleiben_lesbar() {
     p.book.sheets = prepare_mit(&p.doc, &p.book, &p.book.sheets, &person(), &["X-01".to_owned()].into()).unwrap().sheets;
     p.book.sheets.kopf.bauherrschaft = "Familie Muster".into();
     p.doc.items[4].height = 1.385;
-    let mut f = super::fassung::Geoeffnet::aus_projekt(&p.book.sheets, 1).unwrap();
+    let f = super::fassung::Geoeffnet::aus_projekt(&p.book.sheets, 1).unwrap();
     let l = f.blatt(0).unwrap();
     assert_eq!((l.page.w, l.page.h), (vorher.page.w, vorher.page.h));
     assert!(hat(&l, "Familie Beispiel") && hat(&l, "FREIGEGEBEN") && !hat(&l, "Familie Muster"));
