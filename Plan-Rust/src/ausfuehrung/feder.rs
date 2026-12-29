@@ -9,6 +9,8 @@ use super::schraffur::{self, Baustoff};
 use super::stift::{self, Stift, Strichart, ANGABE, PAPIER, TINTE, TITEL};
 use super::Stil;
 use crate::ausbau::geometrie::{aus_kontur, dreiecke, Flaeche};
+use crate::detail::Book;
+use crate::grundstueck::lageplan::rahmen::Rahmen;
 use crate::kern::Pt;
 use crate::planblatt::{width, Drawing};
 use crate::planbuch::blattarten::Verweis;
@@ -210,6 +212,20 @@ impl Feder {
 fn millimeter(mm: f64, zahlen: usize) -> String {
     let stellen = usize::from((mm - mm.round()).abs() > 0.04);
     format!("{} mm", crate::planbuch::blattarten::zahl(mm, stellen, zahlen))
+}
+
+/// Höhenbezug des Blatts mit der absoluten Höhe von ±0,00, sofern sie belegt
+/// ist. Sonst steht sie bei den offenen Angaben.
+pub(super) fn hoehenbezug(book: &Book, stil: &Stil, offen: &mut Vec<String>) -> Vec<String> {
+    let mut out = vec!["Höhen in m über ±0,000 = Oberkante Fertigfußboden im Bezugsgeschoss".to_owned()];
+    let (null, rahmen) = (book.site.projektnull(), Rahmen::aus(book));
+    if null.abs() > 1e-9 && rahmen.sperre.is_none() {
+        let hoehe = crate::planbuch::blattarten::zahl(null, 3, stil.zahlen);
+        out.push(format!("±0,000 = {hoehe} m, Höhenbezug {}", rahmen.hoehenname()));
+    } else {
+        offen.push("Absolute Höhe: Die Höhe von ±0,00 über dem amtlichen Höhenbezug ist nicht festgelegt.".into());
+    }
+    out
 }
 
 /// Vereinigt Vierecke zu Flächen ohne innere Fugen.

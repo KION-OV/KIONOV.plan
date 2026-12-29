@@ -1,7 +1,7 @@
 //! PLN-14 · Ausführungsschnitt 1:50. Die Werte stehen in [`super::schnittdaten`],
 //! geschnittene Flächen liefert der Gebäudeschnitt. Gezeichnet wird mit den
 //! gemeinsamen Funktionen aus PLN-13.
-use super::feder::{enthaelt, vereint, vieleck, Feder};
+use super::feder::{enthaelt, hoehenbezug, vereint, vieleck, Feder};
 use super::hoehe::{an_linie, Angabe, Stand};
 use super::kennung::Aufbau;
 use super::mass::{self, KETTENABSTAND};
@@ -93,7 +93,7 @@ pub(super) fn blatt(doc: &Doc, book: &Book, linie: Axis, stil: Stil) -> Result<(
     laengsketten(&mut f, &s, r);
     details(&mut f, doc, book, &s);
     let aufbauten: Vec<Aufbau> = verwendet(&s).into_iter().cloned().collect();
-    let hinweise = hinweise(&s);
+    let hinweise = hinweise(book, &stil, &mut s);
     f.beiblatt(&aufbauten.iter().collect::<Vec<_>>(), &hinweise);
     Ok((f, s))
 }
@@ -651,8 +651,8 @@ fn verwendet(s: &Schnittdaten) -> Vec<&Aufbau> {
         .collect();
     s.aufbauten.aufbauten.iter().filter(|a| kuerzel.contains(&&a.kuerzel)).collect()
 }
-fn hinweise(s: &Schnittdaten) -> Vec<String> {
-    let mut out = vec!["Höhen in m über ±0,000 = Oberkante Fertigfußboden im Bezugsgeschoss".to_owned()];
+fn hinweise(book: &Book, stil: &Stil, s: &mut Schnittdaten) -> Vec<String> {
+    let mut out = hoehenbezug(book, stil, &mut s.offen);
     if s.daecher.iter().any(|d| d.kniestockhoehe().is_some_and(|k| k.abs() <= 0.0005)) {
         out.push("Kein Kniestock: Der Dachaufbau liegt auf der Dachplatte.".into());
     }

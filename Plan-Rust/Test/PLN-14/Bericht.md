@@ -30,7 +30,7 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und maschinenlesbar 
 
 ## Fehlende Angaben
 
-Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht als „Offen“ unter der Zeichnung. An den Referenzgebäuden sind das: Gelände, Baustoff der Fundamente, Stufenbelag, Dachentwässerung und Sockel. Weicht eine Höhenkette um mehr als einen halben Millimeter von der Geschosshöhe ab, steht auch das dort.
+Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht als „Offen“ unter der Zeichnung. An den Referenzgebäuden sind das: absolute Höhe von ±0,00, Gelände, Baustoff der Fundamente, Stufenbelag, Dachentwässerung und Sockel. Weicht eine Höhenkette um mehr als einen halben Millimeter von der Geschosshöhe ab, steht auch das dort.
 
 ## Abnahme
 
@@ -45,6 +45,7 @@ Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht al
 | Treppe Wohnhaus | 17 Stg 18/27, Durchgang 2,19 | `treppe_im_wohnhaus` |
 | Hotel, Schnitt durch Treppe und Fenster | Podeste 1,75 / 5,05 / 8,15, Durchgang 2,761 / 2,741 / 2,925 | `hotel_mit_treppe_und_fenstern` |
 | Gelände, Abhängung, Unterzug | −0,4205 / −0,6545, 2,5175, 2,23 | `gelaende_abhaengung_und_unterzug` |
+| Absolute Höhe | nur belegt und nur einmal je Blatt | `absolute_hoehe_steht_einmal_je_blatt` |
 | Fallrohr | unteres Ende ±0,00 | `fallrohr_steht_in_der_suedansicht` |
 | Jede Kette ergibt ihr Gesamtmaß | in Baumaß und in Millimetern | `ketten_gehen_auf_und_koten_stehen_auf_dem_blatt` |
 

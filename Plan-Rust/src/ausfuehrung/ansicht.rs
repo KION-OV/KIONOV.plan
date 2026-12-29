@@ -2,7 +2,7 @@
 //! Oberflächen, Gelände, Entwässerung, Sockel und Dachrändern. Maße jeder
 //! Öffnung kommen aus [`super::oeffnung`], also dieselben Werte wie im
 //! Grundriss und im Schnitt.
-use super::feder::{enthaelt, vereint, vieleck, Feder};
+use super::feder::{enthaelt, hoehenbezug, vereint, vieleck, Feder};
 use super::hoehe::{Angabe, Stand};
 use super::kennung::{Art, Bauteil, Verzeichnis};
 use super::mass::{self, KETTENABSTAND};
@@ -340,7 +340,7 @@ fn oberflaeche(doc: &Doc, book: &Book, v: &Verzeichnis, w: &Item, ix: usize, h: 
 
 /// Zeichnung mit ihren Werten.
 pub(super) fn blatt(doc: &Doc, book: &Book, dir: u8, stil: Stil) -> Result<(Feder, Ansichtsdaten), String> {
-    let a = Ansichtsdaten::lesen(doc, book, dir)?;
+    let mut a = Ansichtsdaten::lesen(doc, book, dir)?;
     let mut f = Feder::neu(stil);
     let ax = |p: Pt| ax(dir, p);
     let daecher = dachbild::koerper(doc, book, ax);
@@ -381,13 +381,11 @@ pub(super) fn blatt(doc: &Doc, book: &Book, dir: u8, stil: Stil) -> Result<(Fede
     hoehen(&mut f, &a, r);
     let genannt = |k: &str| a.felder.iter().flat_map(|f| &f.oberflaeche).any(|o| o.ends_with(k));
     let aufbauten: Vec<_> = verzeichnis.aufbauten.iter().filter(|t| matches!(t.art, Art::Aussenwand | Art::Glaswand) && genannt(&t.kuerzel)).collect();
-    f.beiblatt(
-        &aufbauten,
-        &[
-            "Höhen in m über ±0,000 = Oberkante Fertigfußboden im Bezugsgeschoss".to_owned(),
-            "Öffnungen mit Rohbaumaß Breite / Höhe, Brüstung über Fertigfußboden".to_owned(),
-        ],
-    );
+    let mut offen = Vec::new();
+    let mut hinweise = hoehenbezug(book, &stil, &mut offen);
+    hinweise.push("Öffnungen mit Rohbaumaß Breite / Höhe, Brüstung über Fertigfußboden".into());
+    f.beiblatt(&aufbauten, &hinweise);
+    a.offen.extend(offen);
     Ok((f, a))
 }
 

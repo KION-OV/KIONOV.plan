@@ -245,6 +245,20 @@ fn gelaende_abhaengung_und_unterzug() {
     }
 }
 
+/// Die absolute Höhe steht nur auf dem Blatt, wenn sie im Projekt belegt ist.
+#[test]
+fn absolute_hoehe_steht_einmal_je_blatt() {
+    let mut p = wohnhaus();
+    let zeilen = |p: &Plan| {
+        let (f, s) = schnitt::blatt(&p.doc, &p.book, quer(), stil(p)).unwrap();
+        let da = f.d.marks.iter().filter(|m| matches!(m, Mark::Text(_, t, ..) if t.starts_with("±0,000 = "))).count();
+        (da, s.offen.iter().any(|t| t.starts_with("Absolute Höhe")))
+    };
+    assert_eq!(zeilen(&p), (0, true));
+    p.book.site.datum = 562.3;
+    assert_eq!(zeilen(&p), (1, false));
+}
+
 #[test]
 fn fallrohr_steht_in_der_suedansicht() {
     let mut p = wohnhaus();
