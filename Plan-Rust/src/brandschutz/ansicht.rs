@@ -174,7 +174,7 @@ fn wandlinien(w: &Wandteil, s: f64, u: f64, out: &mut Vec<Schnittlinie>) {
 
 fn deckenlinien(d: &Deckenteil, a: Pt, b: Pt, out: &mut Vec<Schnittlinie>) {
     let z = d.mitte();
-    let durchlass = formen::vereint(&d.offen, &d.fehlt);
+    let durchlass = d.durchlass();
     let zu = formen::ohne(&d.flaeche, &durchlass);
     for (f, offen) in [(&zu, false), (&durchlass, true)] {
         for (von, bis) in formen::strecken(f, a, b) {
@@ -312,6 +312,7 @@ pub(crate) fn grundriss(
         if d.ebene == ebene || d.ebene == ebene + 1 {
             umrisse(p, &d.offen, map);
             umrisse(p, &d.fehlt, map);
+            d.einbauten.iter().for_each(|e| umrisse(p, &e.formen, map)); // BIM-47
         }
     }
     let wo = |e: usize, wand: bool| -> Option<&'static str> {

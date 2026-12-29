@@ -329,9 +329,15 @@ pub(super) fn stelle(book: &Book, g: &Grenzen, t: &Bauteil) -> (usize, Pt) {
         }
     }
     let geschosse = book.house.as_ref().map_or(1, |h| h.levels.len().max(1));
+    // BIM-47: Einbau im Dach, gezeigt im obersten Geschoss.
+    for d in g.decken.iter().filter(|d| d.paar == t.paar) {
+        if let Some(f) = d.einbauten.iter().find(|e| e.key == t.key).and_then(|e| e.formen.first()) {
+            return (d.ebene.min(geschosse - 1), formen::innenpunkt(f));
+        }
+    }
     let feld = g.decken.iter().find(|d| d.paar == t.paar && d.key == t.key);
     if let Some(d) = feld {
-        let zu = formen::ohne(&formen::ohne(&d.flaeche, &d.offen), &d.fehlt);
+        let zu = formen::ohne(&d.flaeche, &d.durchlass());
         let teil = zu
             .iter()
             .max_by(|a, b| {
