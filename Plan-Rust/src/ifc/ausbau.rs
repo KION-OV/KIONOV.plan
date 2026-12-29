@@ -79,7 +79,7 @@ impl File {
                 werte.extend([("Length", length(l.laenge)), ("Height", length(hoch)), ("NetArea", area(ansicht))]);
                 werte.push(("Thickness", length(a.typ.dicke())));
             } else {
-                werte.extend([("TotalThickness", length(hoch)), ("NetArea", area(inhalt(&l.umriss)))]);
+                werte.extend([("TotalThickness", length(hoch)), ("NetArea", area(l.teile.first().map_or(0., |t| inhalt(&t.flaeche))))]);
             }
             if let Some(f) = &l.felder {
                 werte.extend([

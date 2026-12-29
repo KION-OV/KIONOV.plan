@@ -67,6 +67,7 @@ impl Plan {
         // BIM-41
         let schwellen = geometrie::schwellen(&self.doc, &self.book, &lagen, hoehen, punkt);
         let mut eingabe = self.ausbau.hoehe;
+        let mut entwurf = self.ausbau.verlegung.take(); // PLN-17
         Window::new(titel)
             .id(Id::new("innenausbau"))
             .open(&mut offen)
@@ -115,6 +116,11 @@ impl Plan {
                     for art in Art::ALLE {
                         ui.add_space(8.);
                         abschnitt(ui, &self.doc, &self.book, ix, art, punkt, raum, &lagen, &mut eingabe, &mut auftraege);
+                        // PLN-17
+                        if let Some(a) = im_raum(&self.doc, &self.book.ausbau, ix, art, punkt).filter(|a| a.art() == Art::Boden) {
+                            let l = lagen.iter().find(|(id, _)| *id == a.id).and_then(|(_, l)| l.as_ref().ok());
+                            verlegung::abschnitt(ui, a, punkt, l.map(|l| &l.umriss), &mut entwurf, &mut auftraege);
+                        }
                         if !art.an_wand() {
                             bereich_wahl(ui, art, &mut zeichnen);
                         }
@@ -124,6 +130,7 @@ impl Plan {
                 });
             });
         self.ausbau.hoehe = eingabe.filter(|_| offen);
+        self.ausbau.verlegung = entwurf.filter(|_| offen && auftraege.is_empty());
         if !offen {
             self.ausbau.fenster = false;
         }

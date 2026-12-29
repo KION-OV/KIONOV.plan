@@ -27,11 +27,13 @@ pub(crate) mod dialog;
 mod fachauftrag;
 pub(crate) mod felder;
 pub(crate) mod geometrie;
+pub(crate) mod verlegung; // PLN-17
 #[cfg(test)]
 mod tests;
 
 pub(crate) use auftrag::Auftrag;
 pub(crate) use fachauftrag::FACHAUFTRAG;
+pub use verlegung::Verlegung;
 
 type R<T> = Result<T, String>;
 
@@ -337,6 +339,9 @@ pub struct Ausbau {
     pub feld: Option<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revision: Vec<Revision>,
+    /// PLN-17: Verlegung des Fußbodens für den Bodenplan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verlegung: Option<Verlegung>,
 }
 impl Ausbau {
     pub fn art(&self) -> Art {
@@ -390,6 +395,13 @@ impl Ausbau {
         {
             return Err("Höchstens 64 Revisionsöffnungen mit 0,10 bis 2,00 m Kantenlänge möglich.".into());
         }
+        // PLN-17
+        if let Some(v) = &self.verlegung {
+            if self.art() != Art::Boden {
+                return Err("Eine Verlegung gibt es nur beim Fußboden.".into());
+            }
+            v.pruefe()?;
+        }
         Ok(())
     }
 }
@@ -435,6 +447,8 @@ pub(crate) struct Werkzeug {
     pub bereich: Option<String>,
     /// BIM-41: Höhe in Eingabe, gilt für das Bauteil mit dieser Nummer.
     pub hoehe: Option<(u32, f64)>,
+    /// PLN-17: Verlegung in Eingabe, gilt für das Bauteil mit dieser Nummer.
+    pub verlegung: Option<(u32, Verlegung)>,
     /// Ecken des freien Bereichs. Gleiche Eingabe wie das Deckenwerkzeug.
     pub zeichnen: crate::platte::decke::werkzeug::Werkzeug,
 }

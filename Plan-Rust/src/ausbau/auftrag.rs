@@ -1,7 +1,7 @@
 //! Gemeinsame Fachoperation für den Innenausbau. Dialog und Agent senden
 //! denselben Auftrag. Er wird mit den Wänden der Ebene vollständig geprüft,
 //! bevor der Projektstand wechselt, und landet als ein Schritt im Verlauf.
-use super::{geometrie, typ, Art, Ausbau, Innenausbau, Ort, Revision, R};
+use super::{geometrie, typ, verlegung, Art, Ausbau, Innenausbau, Ort, Revision, Verlegung, R};
 use crate::detail::Book;
 use crate::kern::Doc;
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,9 @@ pub enum Auftrag {
     Feld { ausbau: u32, feld: Option<[f64; 2]> },
     /// BIM-41: Alle Revisionsöffnungen des Bauteils.
     Revision { ausbau: u32, oeffnungen: Vec<Revision> },
+    /// PLN-17: Verlegerichtung, Verband, Fugen, Gefälle und Abläufe des
+    /// Fußbodens. `null` entfernt alle Angaben.
+    Verlegen { ausbau: u32, verlegung: Option<Verlegung> },
     Entfernen { ausbau: u32 },
 }
 
@@ -61,6 +64,7 @@ impl Auftrag {
                     hoehe: super::vorgabe(&t.id).0,
                     feld: super::vorgabe(&t.id).1,
                     revision: vec![],
+                    verlegung: None,
                 };
                 let text = format!("{} angelegt · {}", a.name(), t.titel());
                 (Some(a), text)
@@ -70,6 +74,15 @@ impl Auftrag {
                 let mut a = nehmen(&mut neu, *ausbau)?;
                 if t.art != a.art() {
                     return Err(format!("{} ist kein {}.", t.id, a.art().label()));
+                }
+                // PLN-17: Format und Verband gehören zum Belag, Fugen und Abläufe
+                // zum Raum.
+                let belag = |t: &super::Typ| t.schichten.last().map(|s| s.name.clone());
+                if belag(&a.typ) != belag(t) {
+                    if let Some(v) = &mut a.verlegung {
+                        (v.muster, v.format) = (None, None);
+                    }
+                    a.verlegung = a.verlegung.filter(|v| !v.is_empty());
                 }
                 a.typ = t.clone();
                 // BIM-41: Eingestellte Höhe und Felder bleiben, wenn der neue Typ sie kennt.
@@ -138,6 +151,12 @@ impl Auftrag {
                 let text = format!("{} · Revisionsöffnungen: {}", a.name(), a.revision.len());
                 (Some(a), text)
             }
+            Self::Verlegen { ausbau, verlegung } => {
+                let mut a = nehmen(&mut neu, *ausbau)?;
+                a.verlegung = verlegung.clone().filter(|v| !v.is_empty());
+                let text = format!("{} · {}", a.name(), a.verlegung.clone().unwrap_or_default().text());
+                (Some(a), text)
+            }
             Self::Entfernen { ausbau } => {
                 let a = nehmen(&mut neu, *ausbau)?;
                 (None, format!("{} entfernt", a.name()))
@@ -154,6 +173,10 @@ impl Auftrag {
             // Umbau bleibt sie erhalten und wird nur gemeldet.
             if matches!(self, Self::Revision { .. } | Self::Feld { .. }) {
                 geometrie::pruefe_revision(doc, &probe, ebene, id).map_err(|e| format!("{e} Keine Änderung."))?;
+            }
+            // PLN-17
+            if matches!(self, Self::Verlegen { .. }) {
+                verlegung::pruefe_lage(doc, &probe, ebene, id).map_err(|e| format!("{e} Keine Änderung."))?;
             }
         }
         Ok((neu, text))

@@ -12,8 +12,8 @@ use serde_json::{json, Value};
 pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "innenausbau",
     titel: "Innenausbau",
-    beschreibung: "Fußbodenaufbau, Doppel- oder Hohlboden, Wandbekleidung, Wandfliesen, abgehängte Decke oder Sockelleiste je Raum anlegen und ändern: Typ, Aufbauhöhe, Unterkante der Decke, Fliesenhöhe, Felder und Revisionsöffnungen. Die Vorschau nennt Flächen, Längen und die lichte Raumhöhe.",
-    anleitung: "Fachauftrag Innenausbau für das aktive Geschoss. Alle Maße in Metern. „anlegen“ braucht „ebene“ und „ort“ mit „raum“ und dem „punkt“ eines Raums aus „raeume“, dazu „typ“ aus „typen“. Je Raum und Stelle ist nur ein Bauteil jeder Art möglich, ein vorhandenes ändert „typ“. „hoehe“ bedeutet beim Boden die gesamte Aufbauhöhe ab Rohdecke, bei der Decke die Unterkante über dem Fertigfußboden des Geschosses, bei der Wandbekleidung die Höhe über dem Fußboden und beim Sockel die Höhe der Leiste. „feld“ ist das Feldmaß von Rasterdecke oder Doppelboden. „revision“ ersetzt alle Revisionsöffnungen des Bauteils, übernimm vorhandene aus „bauteile“. „waende“ beschränkt Bekleidung oder Sockel auf diese Wände, leer bedeutet alle. Die Typen sind Beispielaufbauten, nenne das unter „unsicherheiten“. Fehlt eine Höhe oder ist der Raum nicht eindeutig, frage nach. Genau ein Vorgang je Antwort. Keine Aussage zu Brand-, Schall- oder Trittschallschutz oder Zulassung.",
+    beschreibung: "Fußbodenaufbau, Doppel- oder Hohlboden, Wandbekleidung, Wandfliesen, abgehängte Decke oder Sockelleiste je Raum anlegen und ändern: Typ, Aufbauhöhe, Unterkante der Decke, Fliesenhöhe, Felder und Revisionsöffnungen. Dazu die Verlegung des Fußbodens für den Bodenplan. Die Vorschau nennt Flächen, Längen und die lichte Raumhöhe.",
+    anleitung: "Fachauftrag Innenausbau für das aktive Geschoss. Alle Maße in Metern. „anlegen“ braucht „ebene“ und „ort“ mit „raum“ und dem „punkt“ eines Raums aus „raeume“, dazu „typ“ aus „typen“. Je Raum und Stelle ist nur ein Bauteil jeder Art möglich, ein vorhandenes ändert „typ“. „hoehe“ bedeutet beim Boden die gesamte Aufbauhöhe ab Rohdecke, bei der Decke die Unterkante über dem Fertigfußboden des Geschosses, bei der Wandbekleidung die Höhe über dem Fußboden und beim Sockel die Höhe der Leiste. „feld“ ist das Feldmaß von Rasterdecke oder Doppelboden. „revision“ ersetzt alle Revisionsöffnungen des Bauteils, übernimm vorhandene aus „bauteile“. „verlegen“ setzt alle Angaben zur Verlegung eines Fußbodens neu. Übernimm vorhandene aus „bauteile“ und schreibe null, was niemand genannt hat: „richtung“ in Grad (0 waagerecht, 90 senkrecht im Plan), „muster“, „format“ als Länge und Breite, „fugen“ als Strecken, „ablaeufe“ mit Punkt und „gefaelle“ in Prozent auf dem längsten Weg zum Ablauf. Erfinde weder Fugen noch Gefälle. „waende“ beschränkt Bekleidung oder Sockel auf diese Wände, leer bedeutet alle. Die Typen sind Beispielaufbauten, nenne das unter „unsicherheiten“. Fehlt eine Höhe oder ist der Raum nicht eindeutig, frage nach. Genau ein Vorgang je Antwort. Keine Aussage zu Brand-, Schall- oder Trittschallschutz oder Zulassung.",
     schema,
     auszug,
     vorschau,
@@ -44,6 +44,7 @@ fn nummer(a: &Auftrag) -> Option<u32> {
         | Auftrag::Hoehe { ausbau, .. }
         | Auftrag::Feld { ausbau, .. }
         | Auftrag::Revision { ausbau, .. }
+        | Auftrag::Verlegen { ausbau, .. }
         | Auftrag::Entfernen { ausbau } => Some(*ausbau),
     }
 }
@@ -60,6 +61,16 @@ fn schema() -> Value {
     let waende = json!({"type": "array", "items": nr});
     let luke = objekt(json!({"punkt": punkt, "mass": paar}));
     let oder_null = |v: &Value| json!({"anyOf": [v, {"type": "null"}]});
+    // PLN-17
+    let wahl = |werte: Vec<Value>| json!({"type": "string", "enum": werte});
+    let muster = wahl(super::verlegung::Muster::ALLE.iter().map(|m| json!(m)).collect());
+    let fugenart = wahl(super::verlegung::Fugenart::ALLE.iter().map(|m| json!(m)).collect());
+    let fuge = objekt(json!({"von": punkt, "bis": punkt, "art": fugenart}));
+    let ablauf = objekt(json!({"punkt": punkt, "name": text, "nennweite": oder_null(&nr)}));
+    let verlegung = objekt(json!({
+        "richtung": oder_null(&zahl), "muster": oder_null(&muster), "format": oder_null(&paar), "gefaelle": oder_null(&zahl),
+        "fugen": {"type": "array", "items": fuge}, "ablaeufe": {"type": "array", "items": ablauf},
+    }));
     let v = |wert: &str, noetig: &[&str], felder: Value| variante("auftrag", wert, noetig, felder);
     json!({"anyOf": [
         v("anlegen", &["ebene", "typ", "ort"], json!({"ebene": nr, "typ": text, "ort": raum, "waende": waende})),
@@ -69,6 +80,7 @@ fn schema() -> Value {
         v("hoehe", &["ausbau", "hoehe"], json!({"ausbau": nr, "hoehe": oder_null(&zahl)})),
         v("feld", &["ausbau", "feld"], json!({"ausbau": nr, "feld": oder_null(&paar)})),
         v("revision", &["ausbau", "oeffnungen"], json!({"ausbau": nr, "oeffnungen": {"type": "array", "items": luke}})),
+        v("verlegen", &["ausbau", "verlegung"], json!({"ausbau": nr, "verlegung": oder_null(&verlegung)})),
         v("entfernen", &["ausbau"], json!({"ausbau": nr})),
     ]})
 }
@@ -121,7 +133,7 @@ fn auszug(p: &Plan) -> R<Value> {
             Ort::Bereich { .. } => "freier Bereich".into(),
         };
         json!({"nr": a.id, "typ": a.typ.id, "art": a.art().label(), "ort": ort, "hoehe": a.hoehe, "feld": a.feld,
-            "waende": a.waende, "revision": a.revision, "stand": stand})
+            "waende": a.waende, "revision": a.revision, "verlegung": a.verlegung, "stand": stand})
     });
     let katalog = typen().iter().map(|t| json!({"typ": t.id, "name": t.name, "art": t.art.label(), "dicke": rund(t.dicke())}));
     Ok(json!({
@@ -161,6 +173,13 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     }
     if matches!(a, Auftrag::Anlegen { .. } | Auftrag::Typ { .. }) {
         v.unsicher.push("Der Typ ist ein Beispielaufbau ohne Herstellerbezug.".into());
+    }
+    if let Auftrag::Verlegen { verlegung, .. } = &a {
+        let text = |b: &Book| b.ausbau.get(id).and_then(|a| a.verlegung.as_ref()).map(|v| v.text());
+        v.aenderungen.push(zeile("Verlegung", text(&p.book), text(&book)));
+        if verlegung.as_ref().is_some_and(|v| v.gefaelle.is_some()) {
+            v.unsicher.push("Abdichtung, Einbauhöhe des Ablaufs und Mindestdicke des Estrichs sind nicht geprüft.".into());
+        }
     }
     if let Some(Ort::Raum { punkt }) = book.ausbau.get(id).map(|a| &a.ort) {
         let ix = p.book.index();
