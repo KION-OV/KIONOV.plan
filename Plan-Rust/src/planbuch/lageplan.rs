@@ -27,6 +27,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: false,
 };
 
 fn titel(m: &Meta, _: &Book, _: &str) -> String {

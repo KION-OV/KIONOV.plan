@@ -45,6 +45,9 @@ pub(crate) struct Blattart {
     /// Was sich aus diesem Modell zeichnen lässt.
     pub angebot: fn(&Doc, &Book) -> Vec<Angebot>,
     pub zeichnen: fn(&Vorlage<'_>) -> Result<Zeichnung, String>,
+    /// PLN-18: Ausführungsplan. Er bekommt den Blattaufbau mit Legende und die
+    /// Prüfung vor der Ausgabe.
+    pub ausfuehrung: bool,
 }
 
 /// Ein Gegenstand, den eine Blattart zeichnen kann.
@@ -94,6 +97,8 @@ pub(crate) struct Zeichnung {
     pub verweise: Vec<Verweis>,
     /// Fehlende Angaben, je ein kurzer Satz. Sie stehen unter der Zeichnung.
     pub offen: Vec<String>,
+    /// PLN-18: Legende, Aufbauten und geschriebene Maße eines Ausführungsplans.
+    pub angaben: super::blattangaben::Blattangaben,
 }
 
 /// Verweis auf eine andere Zeichnung. Das Ziel steht fest, die Blattnummer

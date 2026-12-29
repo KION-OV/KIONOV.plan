@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 
 mod abwicklung; // PLN-05
 pub(crate) mod auftrag; // PLN-05
+pub(crate) mod blattangaben; // PLN-18
 pub(crate) mod blattarten; // PLN-05
 mod dachbild; // PLN-05
 mod detailreihe; // DET-05

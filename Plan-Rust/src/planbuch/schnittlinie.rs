@@ -13,6 +13,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: false,
 };
 
 fn titel(m: &Meta, _: &Book, linie: &str) -> String {
@@ -33,5 +34,5 @@ pub(super) fn zeichnen_mit(v: &Vorlage<'_>, texte: Textlage) -> Result<Zeichnung
     let linie = v.book.section_lines.get(v.objekt).ok_or("Diese Schnittlinie gibt es im Modell nicht mehr.")?;
     let ix = v.book.house.as_ref().map_or(0, |h| h.datum.ground);
     let (bild, verweise) = super::layout::schnitt(v.doc, v.book, *linie, ix, v.massstab, v.meta.lang, v.zahlen, texte)?;
-    Ok(Zeichnung { bild, verweise, offen: Vec::new() })
+    Ok(Zeichnung { bild, verweise, ..Default::default() })
 }

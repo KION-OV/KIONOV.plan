@@ -26,6 +26,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: false,
 };
 
 /// Ein Raum mit Geschoss, dauerhaftem Schlüssel und Bezeichnung.
