@@ -1,5 +1,7 @@
 //! KOS-02 · Prüfungen gegen die Handrechnung im Prüfblatt unter
 //! `Plan-Rust/Test/KOS-02/Pruefblatt.md`. Alle Preise sind erfunden.
+mod kos03;
+
 use super::{auftrag::Auftrag, *};
 use crate::{
     app::Plan,

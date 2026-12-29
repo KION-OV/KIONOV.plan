@@ -44,17 +44,25 @@ pub(super) fn solar(u: &Umgebung) -> Vec<Posten> {
         .collect()
 }
 
+/// Baugruben und Stützmauern aus LAND-07, dazu Abtrag und Auftrag im Gelände.
 pub(super) fn erdbau(u: &Umgebung) -> Vec<Posten> {
-    let Some((abtrag, auftrag, teilweise)) = u.book.site.erdmassen() else { return Vec::new() };
-    [("erdbau/abtrag", "Aushub und Abtrag", abtrag), ("erdbau/auftrag", "Auftrag", auftrag)]
-        .into_iter()
-        .map(|(art, name, menge)| {
-            let p = Posten::neu(art, 0, art, name, (menge, Kubikmeter)).weil("Bestandsgelände gegen geplantes Gelände");
-            if teilweise {
-                p.fehlt("Bestandsgelände und Planung überdecken sich nur teilweise.")
-            } else {
-                p
-            }
-        })
-        .collect()
+    let site = &u.book.site;
+    let (mut out, grube) = site.baugrubenposten();
+    let Some((abtrag, auftrag, teilweise)) = site.erdmassen() else { return out };
+    let mut weg = "Bestandsgelände gegen geplantes Gelände".to_owned();
+    if grube > 0.0005 {
+        weg.push_str(&format!(", {} m³ in der Baugrube abgezogen", zahl(grube, 3)));
+    }
+    for (art, name, menge, weg) in [
+        ("erdbau/abtrag", "Aushub und Abtrag", abtrag, "Bestandsgelände gegen geplantes Gelände"),
+        ("erdbau/auftrag", "Auftrag", (auftrag - grube).max(0.), weg.as_str()),
+    ] {
+        let p = Posten::neu(art, 0, art, name, (menge, Kubikmeter)).weil(weg);
+        out.push(if teilweise {
+            p.fehlt("Bestandsgelände und Planung überdecken sich nur teilweise.")
+        } else {
+            p
+        });
+    }
+    out
 }
