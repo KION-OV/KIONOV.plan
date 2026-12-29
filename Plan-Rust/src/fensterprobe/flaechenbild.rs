@@ -121,7 +121,8 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         4 => (&aufbauten::BLATTART, "", "AU-01"),
         _ => (&dachaufsicht::BLATTART, "", "DA-01"),
     };
-    p.fachblatt_ableiten(art, objekt).expect(NAMEN[ix]);
+    let blatt = crate::planbuch::Auftrag::Ausfuehrungsblatt { zeichnung: art.name.into(), gegenstand: objekt.into() };
+    blatt.ausfuehren(p).expect(NAMEN[ix]);
     p.blatt_oeffnen(nr).expect(NAMEN[ix]);
 }
 

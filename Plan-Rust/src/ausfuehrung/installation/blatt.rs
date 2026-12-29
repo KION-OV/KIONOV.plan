@@ -10,6 +10,8 @@ use super::daten::{self, benennung, medientitel, Blattdaten, Element, Gewerk, Le
 use super::einmessung::{einmessen, konturen, Einmessung, Kontur, Messpunkt};
 use super::symbole;
 use crate::ausgabe::Meta;
+use crate::erschliessung::ansicht::{formen_drucken, Form};
+use crate::fussbodenheizung::stand::{Kreis, Raumstand};
 use crate::kern::Pt;
 use crate::netze::installation::{Medium, Rolle};
 use crate::planblatt::{lage, platz, unterlage, width, Drawing, Mark};
@@ -41,7 +43,7 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>, ix: usize, g: Gewerk) -> Result<Blattbil
     let m = Meta { scale: v.massstab, ..v.meta.clone() };
     let plan = v.book.house.as_ref().map_or(v.doc, |h| h.doc(v.doc, ix));
     let daten = daten::lesen(v.doc, v.book, ix, g, &stil);
-    if daten.elemente.is_empty() {
+    if daten.elemente.is_empty() && daten.boden.raeume.is_empty() {
         return Err("Für dieses Gewerk ist im Geschoss nichts geplant.".into());
     }
     let at = lage(plan, v.massstab);
@@ -57,6 +59,7 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>, ix: usize, g: Gewerk) -> Result<Blattbil
     if g == Gewerk::Sanitaer {
         objekte(&mut d, v, ix, &at);
     }
+    heizkreise(&mut d, &stil, &daten, ix, &at);
     for l in &daten.leitungen {
         symbole::leitung(&mut d, at(l.von), at(l.nach), l.medium, l.warm, l.breite.map(|b| stil.mm(b)));
     }
@@ -213,6 +216,30 @@ fn objekte(d: &mut Drawing, v: &Vorlage<'_>, ix: usize, at: &impl Fn(Pt) -> Pos2
     }
 }
 
+/// Nummer am Verteiler, ohne Anbindung die feste Kennung im Raum.
+fn kreisnummer(k: &Kreis) -> String {
+    k.nummer.as_ref().unwrap_or(&k.kennung).clone()
+}
+/// Rohre, Anbindungen und Fugen der Fußbodenheizung. Nummer, Abstand und Länge
+/// stehen hinterlegt auf jedem Kreis.
+fn heizkreise(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, ix: usize, at: &impl Fn(Pt) -> Pos2) {
+    let mut formen = crate::fussbodenheizung::formen(&daten.boden, ix);
+    formen.retain(|f| !matches!(f, Form::Text { .. }));
+    formen_drucken(d, formen, stil.mm(1.), at);
+    for k in daten.boden.raeume.iter().flat_map(|r| &r.kreise) {
+        let laenge = k.gesamtlaenge.map_or("Länge offen".to_string(), |l| format!("{} m", zahl(l, 1, stil.zahlen)));
+        let zeilen = [(format!("Kreis {}", kreisnummer(k)), true), (format!("VA {} · {laenge}", klartext(mm(k.abstand), stil)), false)];
+        let breit = zeilen.iter().map(|(t, fett)| width(t, ANGABE, *fett)).fold(0., f32::max) + 1.6;
+        let (mitte, von) = (at(k.mitte), d.marks.len());
+        let feld = Rect::from_center_size(mitte, vec2(breit, ZEILE * 2. + 0.8));
+        d.path([feld.left_top(), feld.right_top(), feld.right_bottom(), feld.left_bottom()], stift::PAPIER, 0.);
+        for (i, (t, fett)) in zeilen.into_iter().enumerate() {
+            schrift(d, mitte + vec2(0., ZEILE * (i as f32 - 0.5)), t, ANGABE, fett, 0.);
+        }
+        benannt(d, von, format!("heizkreis:{}", k.kennung), mitte);
+    }
+}
+
 /// Lage eines Zeichens auf dem Papier.
 struct Zeichenort {
     mitte: Pos2,
@@ -353,6 +380,18 @@ fn legende(daten: &Blattdaten, stil: &Stil, tiefe: bool) -> Vec<Legende> {
             out.push(Legende::muster(Gruppe::Linie, text.clone(), text, muster));
         }
     }
+    let boden = &daten.boden.raeume;
+    let kreise = || boden.iter().flat_map(|r| &r.kreise);
+    let mut linie = |gilt: bool, name: &str, text: &str, farbe: u32, art: Strichart| {
+        if gilt {
+            let mut muster = Drawing::default();
+            stift::zug(&mut muster, &[pos2(0., 2.5), pos2(10., 2.5)], art, 0.25, farbe);
+            out.push(Legende::muster(Gruppe::Linie, name, text, muster));
+        }
+    };
+    linie(kreise().any(|k| !k.veraltet), "heizkreis", "Rohr der Fußbodenheizung, Farbe je Kreis", 0xb4532a, Strichart::Voll);
+    linie(kreise().any(|k| k.veraltet), "heizkreis-alt", "Kreis passt nicht mehr zum Raum, nicht verlegen", GRAU, Strichart::Verdeckt);
+    linie(boden.iter().any(|r| !r.fugen.is_empty()), "fuge", "Bewegungsfuge im Estrich", 0x2f6f9f, Strichart::Verdeckt);
     if !daten.schaltungen.is_empty() {
         let mut muster = Drawing::default();
         symbole::schaltung(&mut muster, pos2(0., 2.), pos2(10., 2.));
@@ -383,6 +422,7 @@ fn kuerzel(daten: &Blattdaten, stil: &Stil, tiefe: bool) -> Vec<(String, String)
     dazu(hat("Dämmung"), "Dämmung", "Dicke in mm".into());
     dazu(tiefe, "T", "Tiefe der Achse hinter der Rohbaukante".into());
     dazu(!daten.kreise.is_empty(), "E-01", "Stromkreis nach der Liste".into());
+    dazu(daten.boden.raeume.iter().any(|r| !r.kreise.is_empty()), "VA", "Verlegeabstand, Achse zu Achse".into());
     dazu(zeilen.contains(&"E-?"), "E-?", "Stromkreis offen".into());
     out
 }
@@ -411,14 +451,13 @@ fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, boden: Option<(f64, 
         }
         y += 4.2;
     }
-    if !daten.kreise.is_empty() {
+    let mut tabelle = |d: &mut Drawing, name: &str, kopf: [&str; 5], zeilen: Vec<[String; 5]>| {
+        if zeilen.is_empty() {
+            return;
+        }
         y += 4.;
-        titel(d, &mut y, "Stromkreise");
-        let kopf = ["Kreis", "Name", "Verteiler", "Leitung", "Punkte"].map(String::from);
-        let mut zeilen = vec![kopf];
-        zeilen.extend(daten.kreise.iter().map(|k| {
-            [k.kreis.clone(), k.name.clone(), k.verteiler.clone(), k.leitung.clone(), k.stueck.to_string()]
-        }));
+        titel(d, &mut y, name);
+        let zeilen: Vec<[String; 5]> = std::iter::once(kopf.map(String::from)).chain(zeilen).collect();
         let mut spalte = x;
         for i in 0..5 {
             let mut weit = 0_f32;
@@ -429,7 +468,29 @@ fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, boden: Option<(f64, 
             spalte += weit * 1.1 + 3.;
         }
         y += 4.2 * zeilen.len() as f32;
-    }
+    };
+    let kreise = daten.kreise.iter().map(|k| [k.kreis.clone(), k.name.clone(), k.verteiler.clone(), k.leitung.clone(), k.stueck.to_string()]);
+    tabelle(d, "Stromkreise", ["Kreis", "Name", "Verteiler", "Leitung", "Punkte"], kreise.collect());
+    let offen = || "offen".to_string();
+    let raeume = &daten.boden.raeume;
+    let zeile = |r: &Raumstand, k: &Kreis| {
+        let laenge = k.gesamtlaenge.map_or_else(offen, |l| format!("{} m", zahl(l, 1, stil.zahlen)));
+        [kreisnummer(k), r.name.clone(), klartext(mm(k.abstand), stil), format!("{} m²", zahl(k.flaeche, 2, stil.zahlen)), laenge]
+    };
+    let kreise = raeume.iter().flat_map(|r| r.kreise.iter().map(|k| zeile(r, k)).collect::<Vec<_>>());
+    tabelle(d, "Heizkreise", ["Kreis", "Raum", "Verlegeabstand", "Fläche", "Rohrlänge"], kreise.collect());
+    let dick = |name: &str, m: f64| format!("{name} {}", klartext(mm(m), stil));
+    let aufbau = |r: &Raumstand| {
+        let a = r.aufbau.as_ref();
+        [
+            r.name.clone(),
+            r.rohr.as_ref().map_or_else(offen, |x| x.bezeichnung.clone()),
+            a.map_or_else(offen, |a| dick(&a.estrich, a.dicke)),
+            a.map_or_else(offen, |a| a.belag.iter().map(|(n, m)| dick(n, *m)).collect::<Vec<_>>().join(", ")),
+            a.map_or_else(offen, |a| hoehe::text(a.unten, stil)),
+        ]
+    };
+    tabelle(d, "Beheizte Böden", ["Raum", "Rohr", "Estrich", "Darüber", "Unterkante Estrich"], raeume.iter().map(aufbau).collect());
     y += 4.;
     titel(d, &mut y, "Zu diesem Blatt");
     let ff = hoehe::Angabe::Fertigboden.kuerzel(stil.sprachraum);
@@ -437,7 +498,7 @@ fn listen(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, boden: Option<(f64, 
     let mut texte = vec![
         "Maßketten beginnen und enden an der Rohbaukante, ohne Putz und Bekleidung.".to_string(),
         "Übereinander liegende Zeichen rücken in den Raum, das unterste steht an der Wand.".into(),
-        "Durchbrüche stehen im Rohbauplan.".into(),
+        "Durchbrüche stehen im Aussparungsplan.".into(),
     ];
     if let Some((aufbau, z)) = boden {
         texte.push(format!("{ff} dieses Geschosses: {}", hoehe::text(z, stil)));

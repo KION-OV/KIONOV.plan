@@ -406,6 +406,42 @@ impl Feder<'_> {
         }
     }
 
+    /// Durchbrüche und Rohrdurchführungen des Geschosses. Grundriss, Schalplan
+    /// und Aussparungsplan lesen dieselbe Liste.
+    pub(super) fn aussparungen(&mut self) {
+        for a in crate::ausfuehrung::rohbauplan::aussparungen(self.doc, self.book).im_geschoss(self.ix) {
+            let fest = a.stand.fest();
+            let art = if fest { Strichart::Voll } else { Strichart::Verdeckt };
+            self.linien.insert(if fest { Linie::Aussparung } else { Linie::AussparungOffen });
+            let (ring, w) = (self.papier(&a.umriss), self.stift(Stift::Schnitt));
+            stift::umriss(&mut self.d, &ring, art, w, TINTE);
+            if let (None, [p, q, r, s]) = (a.rund, &ring[..]) {
+                let fein = self.stift(Stift::Mass);
+                strecke(&mut self.d, *p, *r, art, fein, TINTE);
+                strecke(&mut self.d, *q, *s, art, fein, TINTE);
+            }
+            self.belegt.push(Rect::from_points(&ring).expand(0.4));
+            let stil = self.stil;
+            let mass = |m: f64| mass::klartext(mass::mm(m), &stil);
+            let groesse = match a.rund {
+                Some(d) => format!("Ø {}", mass(d)),
+                None => format!("{} × {}", mass(a.breite), mass(a.hoehe)),
+            };
+            let mut text = format!("{} · {groesse}", a.nr);
+            // Ohne Höhe über der Rohdecke liegt die Aussparung in einer Decke.
+            match a.ueber_rohdecke.map(mass) {
+                Some(z) => text.push_str(&format!(" · UK {z} über {}", self.kurz(Angabe::Rohdecke))),
+                None => text.push_str(&format!(" · {}", a.bauteil_name)),
+            }
+            if !fest {
+                text.push_str(&format!(" · {}", a.stand.titel()));
+                self.fehlt(Befundart::Angabe, format!("{}: {}.", a.nr, a.stand.titel()), Some(a.mitte), None);
+            }
+            let anker = self.at(a.mitte);
+            self.text(anker + vec2(0., -5.), text, 0., format!("aussparung:{}", a.nr), anker);
+        }
+    }
+
     /// Was zwischen und vor den Wänden einzumessen ist.
     pub(super) fn koerper(&self, achsen: [Pt; 2]) -> Vec<Koerper> {
         let ix = self.ix;

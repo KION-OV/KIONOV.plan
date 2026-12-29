@@ -75,7 +75,7 @@ pub(super) fn teile(v: &Verzeichnis) -> Vec<Vec<Vec<&Aufbau>>> {
 fn angebot(doc: &Doc, b: &Book) -> Vec<Angebot> {
     let v = Verzeichnis::lesen(doc, b);
     (0..teile(&v).len())
-        .map(|i| Angebot { objekt: if i == 0 { String::new() } else { (i + 1).to_string() }, massstab: 10, im_satz: false })
+        .map(|i| Angebot { objekt: if i == 0 { String::new() } else { (i + 1).to_string() }, massstab: 10, im_satz: true })
         .collect()
 }
 

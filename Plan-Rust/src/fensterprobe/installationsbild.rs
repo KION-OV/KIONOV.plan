@@ -4,6 +4,7 @@ use super::technikbild;
 use crate::{
     app::Plan,
     ausfuehrung::installation::{beispiel, kennung, ELEKTRO, HEIZUNG, LUEFTUNG, SANITAER},
+    planbuch::Auftrag,
     referenzgebaeude::bauen,
     referenzwohnhaus::{GEBAEUDE, NAME},
 };
@@ -24,7 +25,8 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.try_commit_all(p.doc.clone(), book, false).expect("Leitungsnetz");
     let objekt = kennung(&p.book, 1);
     let art = [&ELEKTRO, &SANITAER, &HEIZUNG, &LUEFTUNG][ix];
-    p.fachblatt_ableiten(art, &objekt).expect(NAMEN[ix]);
+    let blatt = Auftrag::Ausfuehrungsblatt { zeichnung: art.name.into(), gegenstand: objekt };
+    blatt.ausfuehren(p).expect(NAMEN[ix]);
     p.blatt_oeffnen(&format!("{}-01", art.kuerzel)).expect(NAMEN[ix]);
 }
 

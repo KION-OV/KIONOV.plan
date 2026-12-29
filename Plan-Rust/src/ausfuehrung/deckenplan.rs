@@ -22,7 +22,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     kuerzel: "DP",
     massstaebe: &[50, 20, 100],
     titel: |m, b, o| geschosstitel(m.t("Deckenplan", "Pianta dei soffitti", "Reflected ceiling plan", "Plan des plafonds"), b, o),
-    angebot: |doc, b| geschosse(doc, b).into_iter().map(|objekt| Angebot { objekt, massstab: 50, im_satz: false }).collect(),
+    angebot: |doc, b| geschosse(doc, b).into_iter().map(|objekt| Angebot { objekt, massstab: 50, im_satz: true }).collect(),
     zeichnen,
     ausfuehrung: true,
 };

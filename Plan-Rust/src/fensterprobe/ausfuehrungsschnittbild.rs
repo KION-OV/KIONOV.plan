@@ -6,6 +6,7 @@ use crate::{
     app::Plan,
     ausbau, ausfuehrung,
     kern::Pt,
+    planbuch::Auftrag,
     querschnitt::Axis,
     referenzgebaeude::bauen,
     referenzhotel, referenzwohnhaus, stuetze,
@@ -52,12 +53,14 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         .ausfuehren(p)
         .expect("Unterzug");
     }
-    let (art, objekt) = match ix {
-        4 => (ausfuehrung::ansicht::NAME, "0"),
-        5 => (ausfuehrung::ansicht::NAME, "1"),
-        _ => (ausfuehrung::schnitt::NAME, "haupt"),
+    let (art, objekt, nr) = match ix {
+        4 => (ausfuehrung::ansicht::NAME, "0", "AA-01"),
+        5 => (ausfuehrung::ansicht::NAME, "1", "AA-01"),
+        _ => (ausfuehrung::schnitt::NAME, "haupt", "AS-01"),
     };
-    p.ausfuehrungsblatt_zeigen(art, objekt).expect(NAMEN[ix]);
+    let blatt = Auftrag::Ausfuehrungsblatt { zeichnung: art.into(), gegenstand: objekt.into() };
+    blatt.ausfuehren(p).expect(NAMEN[ix]);
+    p.blatt_oeffnen(nr).expect(NAMEN[ix]);
 }
 
 #[cfg(test)]

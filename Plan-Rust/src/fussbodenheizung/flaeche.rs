@@ -155,7 +155,7 @@ pub(super) fn lesen(doc: &Doc, book: &Book, id: u32, r: &Raumheizung) -> R<Boden
 /// Streifen vor den Wänden der Randzone, noch ohne Abzug der Einbauten.
 pub(super) fn randstreifen(doc: &Doc, book: &Book, r: &Raumheizung, z: &Randzone, raum: &Raum) -> Flaeche {
     let Some(d) = ebenen_doc(doc, book, r.ebene) else { return vec![] };
-    let raeume = crate::raeume::erkennen(d);
+    let raeume = crate::raeume::im_modell(d, book); // BIM-48
     let mut out: Flaeche = Vec::new();
     for k in &raum.kanten {
         let wand = k.wand.and_then(|id| d.items.iter().find(|i| i.id == id && i.kind == Kind::Wall));

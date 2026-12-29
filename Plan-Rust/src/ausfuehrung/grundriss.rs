@@ -87,6 +87,9 @@ enum Linie {
     Darueber,
     Verdeckt,
     Achse,
+    /// Zugestimmt und im Modell.
+    Aussparung,
+    AussparungOffen,
 }
 
 impl Feder<'_> {
@@ -177,6 +180,7 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>) -> Result<Blatt, String> {
     f.treppen();
     f.luftraeume();
     f.tragwerk();
+    f.aussparungen();
     if f.d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
     }
@@ -455,6 +459,8 @@ impl Feder<'_> {
                 Linie::Darueber => (Strichart::Darueber, "darueber", "Kante über der Schnittebene"),
                 Linie::Verdeckt => (Strichart::Verdeckt, "verdeckt", "Verdeckte Kante"),
                 Linie::Achse => (Strichart::Achse, "achse", "Bauachse"),
+                Linie::Aussparung => (Strichart::Voll, "aussparung", "Aussparung, zugestimmt und im Modell"),
+                Linie::AussparungOffen => (Strichart::Verdeckt, "aussparung-offen", "Aussparung ohne Abschluss, nicht herstellen"),
             };
             let mut d = Drawing::default();
             strecke(&mut d, pos2(0., h * 0.5), pos2(b, h * 0.5), art, self.stift(Stift::Ansicht), TINTE);

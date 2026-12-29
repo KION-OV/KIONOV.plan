@@ -55,7 +55,7 @@ pub(crate) static TREPPEN: Blattart = Blattart {
     kuerzel: "TR",
     massstaebe: MASSSTAEBE,
     titel: treppentitel,
-    angebot: |_, b| angebote(treppendaten::kennungen(b).into_iter().map(Kennung::schluessel)),
+    angebot: |_, b| angebote(treppendaten::kennungen(b).into_iter().map(Kennung::schluessel), true),
     zeichnen: treppenplan::zeichnen,
     ausfuehrung: true,
 };
@@ -64,16 +64,17 @@ pub(crate) static BAEDER: Blattart = Blattart {
     kuerzel: "BA",
     massstaebe: MASSSTAEBE,
     titel: badtitel,
-    angebot: |d, b| angebote(baddaten::raeume(d, b).into_iter().map(|r| r.key)),
+    // Ein Hotel hat viele gleiche Bäder. Ihre Blätter werden einzeln angelegt.
+    angebot: |d, b| angebote(baddaten::raeume(d, b).into_iter().map(|r| r.key), false),
     zeichnen: badplan::zeichnen,
     ausfuehrung: true,
 };
 
-fn angebote(objekte: impl Iterator<Item = String>) -> Vec<Angebot> {
-    objekte.map(|objekt| Angebot { objekt, massstab: 20, im_satz: false }).collect()
+fn angebote(objekte: impl Iterator<Item = String>, im_satz: bool) -> Vec<Angebot> {
+    objekte.map(|objekt| Angebot { objekt, massstab: 20, im_satz }).collect()
 }
 fn typangebot(d: &Doc, b: &Book, art: Art) -> Vec<Angebot> {
-    angebote(typen::gruppen(d, b, art).iter().map(typen::Gruppe::objekt))
+    angebote(typen::gruppen(d, b, art).iter().map(typen::Gruppe::objekt), true)
 }
 fn typtitel(m: &Meta, b: &Book, objekt: &str, art: Art) -> String {
     let (name, wie, k) = match art {

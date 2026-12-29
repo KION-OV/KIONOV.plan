@@ -28,7 +28,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
 };
 
 fn angebot(doc: &Doc, b: &Book) -> Vec<Angebot> {
-    geschosse(doc, b).into_iter().map(|objekt| Angebot { objekt, massstab: 50, im_satz: false }).collect()
+    geschosse(doc, b).into_iter().map(|objekt| Angebot { objekt, massstab: 50, im_satz: true }).collect()
 }
 
 fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {

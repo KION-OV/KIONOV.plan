@@ -765,6 +765,7 @@ impl Plan {
                             || *n == AUSFUEHRUNGSBLATTBILD // PLN-18
                             || *n == AUSFUEHRUNGSGRUNDRISSBILD // PLN-13
                             || *n == ROHBAUBILD // PLN-15
+                            || *n == AUSFUEHRUNGSSCHNITTBILD // PLN-14
                             || *n == WERKBLATTBILD // PLN-16
                             || *n == FLAECHENBILD // PLN-17
                             || *n == INSTALLATIONSBILD // PLN-19
@@ -772,6 +773,7 @@ impl Plan {
                             || *n == SERIENBILD // DET-06
                             || *n == LEISTUNGSBILD // PLN-09
                             || *n == KOSTENSTANDBILD // PLN-10
+                            || *n == LASTABTRAGSBILD // STR-09
                             || *n == ZONENBILD // ENE-01, KUE-01
                             || *n == PAPIERPLANBILD // ENT-04
                             || *n == FACHBAUTEILBILD // IFC-10

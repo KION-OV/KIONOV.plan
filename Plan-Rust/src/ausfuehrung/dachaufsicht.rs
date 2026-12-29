@@ -31,7 +31,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel: |m, _, _| m.t("Dachaufsicht", "Pianta della copertura", "Roof plan", "Plan de toiture").into(),
     angebot: |_, b| {
         let da = !daecher(b).is_empty() || freie(b).next().is_some() || dachplatte(b).is_some();
-        da.then(|| Angebot { objekt: String::new(), massstab: 50, im_satz: false }).into_iter().collect()
+        da.then(|| Angebot { objekt: String::new(), massstab: 50, im_satz: true }).into_iter().collect()
     },
     zeichnen,
     ausfuehrung: true,

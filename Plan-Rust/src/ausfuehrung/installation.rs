@@ -80,7 +80,7 @@ fn titel(m: &Meta, b: &Book, objekt: &str, g: Gewerk) -> String {
 }
 /// Nicht im Plansatz enthalten, damit bestehende Projekte gleich bleiben.
 fn angebot(d: &Doc, b: &Book, g: Gewerk) -> Vec<Angebot> {
-    daten::vorhanden(d, b, g).into_iter().map(|ix| Angebot { objekt: kennung(b, ix), massstab: 50, im_satz: false }).collect()
+    daten::vorhanden(d, b, g).into_iter().map(|ix| Angebot { objekt: kennung(b, ix), massstab: 50, im_satz: true }).collect()
 }
 fn zeichnen(v: &Vorlage<'_>, g: Gewerk) -> Result<Zeichnung, String> {
     let ix = ebene(v.book, v.objekt).ok_or("Das Geschoss ist nicht mehr vorhanden.")?;

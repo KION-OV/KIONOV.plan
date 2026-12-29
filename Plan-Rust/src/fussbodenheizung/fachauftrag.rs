@@ -89,7 +89,7 @@ fn auszug(p: &Plan) -> R<Value> {
     };
     let paar = |p: &Pt| json!([rund(p.x), rund(p.y)]);
     let geschosse = (0..geschosse(b)).map(|i| json!({"ebene": i, "name": b.level_label(i, 0, true)}));
-    let raeume = crate::raeume::erkennen(doc);
+    let raeume = crate::raeume::im_modell(doc, b); // BIM-48
     let raeume = raeume.iter().map(|r| {
         json!({"ebene": ix, "name": crate::ausbau::ansicht::raumname(doc, b, ix, r.mitte),
             "punkt": {"x": rund(r.mitte.x), "y": rund(r.mitte.y)}, "flaeche": rund(r.flaeche)})

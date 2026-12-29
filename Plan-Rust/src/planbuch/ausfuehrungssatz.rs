@@ -125,7 +125,7 @@ pub(super) fn einzeln(doc: &Doc, b: &Book, s: &mut Sheets, zeichnung: &str, gege
     }
     hinzufuegen(doc, b, s, vec![(art.kuerzel, q)])
 }
-fn hinzufuegen(doc: &Doc, b: &Book, s: &mut Sheets, quellen: Vec<(&'static str, Source)>) -> R<String> {
+pub(super) fn hinzufuegen(doc: &Doc, b: &Book, s: &mut Sheets, quellen: Vec<(&'static str, Source)>) -> R<String> {
     let (mut neu, mut offen) = (Vec::new(), Vec::new());
     if !quellen.is_empty() {
         let stand = stand::festhalten(s, doc, b)?;

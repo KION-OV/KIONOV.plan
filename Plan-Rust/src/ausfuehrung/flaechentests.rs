@@ -500,7 +500,7 @@ fn alle_blaetter_lassen_sich_zeichnen() {
         let angebot = (art.angebot)(&p.doc, &p.book);
         assert!(!angebot.is_empty(), "{}", art.name);
         for a in angebot {
-            assert!(!a.im_satz && !(art.titel)(&p.book.meta, &p.book, &a.objekt).is_empty());
+            assert!(a.im_satz && !(art.titel)(&p.book.meta, &p.book, &a.objekt).is_empty());
             for &massstab in art.massstaebe {
                 let z = vorlage(&a.objekt, massstab, art).unwrap_or_else(|e| panic!("{} 1:{massstab}: {e}", art.name));
                 let r = z.bild.bounds();

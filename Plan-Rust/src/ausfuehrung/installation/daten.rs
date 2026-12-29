@@ -9,9 +9,11 @@
 //! | Nennweite, Kennzeichen, Medium, Dämmdicke | Strangschema |
 //! | Innendurchmesser für die Sohle | Schmutzwasser |
 //! | runder Kanal | Kanäle und Formteile |
+//! | Rohrkreise, Verteiler, Bodenaufbau | Fußbodenheizung |
 use super::super::mass::{klartext, mm};
 use super::super::{hoehe, Stil};
 use crate::detail::Book;
+use crate::fussbodenheizung::{verlegung, Verlegung};
 use crate::kern::{Doc, Item, Kind, Pt};
 use crate::lueftung::kanaele::Querschnitt;
 use crate::netze::installation::{netzbild, Medium, Netzbild, Punkt, Rolle, Strecke};
@@ -99,6 +101,8 @@ pub(crate) struct Blattdaten {
     pub schaltungen: Vec<(usize, usize)>,
     pub posten: Vec<Posten>,
     pub kreise: Vec<Kreiszeile>,
+    /// Fußbodenheizung in diesem Geschoss, nur auf dem Heizungsblatt.
+    pub boden: Verlegung,
     pub offen: Vec<String>,
 }
 
@@ -131,6 +135,11 @@ pub(crate) fn lesen(d: &Doc, b: &Book, ix: usize, gewerk: Gewerk, stil: &Stil) -
     if gewerk == Gewerk::Sanitaer {
         l.schema = Some(Schema::neu(d, b));
     }
+    if gewerk == Gewerk::Heizung {
+        l.out.boden = verlegung(d, b);
+        l.out.boden.raeume.retain(|r| r.ebene == ix);
+        l.out.boden.verteiler.retain(|v| v.ebene == ix);
+    }
     l.punkte();
     l.zeichenpunkte(plan);
     match gewerk {
@@ -147,6 +156,10 @@ pub(crate) fn vorhanden(d: &Doc, b: &Book, gewerk: Gewerk) -> BTreeSet<usize> {
     let ebenen = b.house.as_ref().map_or(1, |h| h.levels.len());
     let netz = netzbild(d, b);
     let mut out: BTreeSet<usize> = netz.punkte.values().filter(|p| gewerk.fuehrt(p.medium) && p.ix < ebenen).map(|p| p.ix).collect();
+    if gewerk == Gewerk::Heizung {
+        let f = &b.fussbodenheizung;
+        out.extend(f.raeume.values().map(|r| r.ebene).chain(f.verteiler.values().map(|v| v.ebene)).filter(|ix| *ix < ebenen));
+    }
     let Some(art) = zeichenart(gewerk) else { return out };
     for ix in 0..ebenen {
         let plan = b.house.as_ref().map_or(d, |h| h.doc(d, ix));
@@ -521,6 +534,36 @@ impl Leser<'_> {
         if self.out.elemente.iter().any(|e| e.rolle == Rolle::Anschluss) {
             self.offen("Lage und Maße der Heizflächen fehlen im Modell. Gezeichnet sind ihre Anschlüsse.".into());
         }
+        self.fussboden();
+    }
+    /// Verteiler als Punkte zum Einmessen, Befunde der Verlegung als offen.
+    fn fussboden(&mut self) {
+        let boden = std::mem::take(&mut self.out.boden);
+        for v in &boden.verteiler {
+            let summe = v.umriss.iter().fold(Pt::default(), |a, p| a + *p);
+            let kreise = if v.kreise == 1 { "Kreis" } else { "Kreise" };
+            self.out.elemente.push(Element {
+                schluessel: format!("fussbodenheizung/{}", v.id),
+                netz: None,
+                medium: Medium::HeizungVor,
+                rolle: Rolle::Zentrale,
+                name: v.titel.clone(),
+                ort: summe * (v.umriss.len().max(1) as f64).recip(),
+                hoehe: None,
+                kreis: None,
+                nach_unten: false,
+                nach_oben: false,
+                gueltig: true,
+                zeilen: vec![v.titel.clone(), format!("{} {kreise}", v.kreise), "h offen".into()],
+            });
+        }
+        if !boden.verteiler.is_empty() {
+            self.offen("Einbauhöhe der Heizkreisverteiler ist nicht festgelegt.".into());
+        }
+        for b in boden.befunde() {
+            self.offen(b.satz());
+        }
+        self.out.boden = boden;
     }
 
     fn lueftung(&mut self) {
@@ -616,6 +659,14 @@ impl Leser<'_> {
             p.0 += 1;
             p.1 = Some(p.1.unwrap_or(0.) + s.laenge);
         }
+        // Rohr je Bezeichnung. Mit einer offenen Anbindung bleibt die Länge offen.
+        for r in &self.out.boden.raeume {
+            let rohr = r.rohr.as_ref().map_or("Rohr offen", |x| x.bezeichnung.as_str());
+            let offen = if r.rohrlaenge().is_none() { ", Anbindung offen" } else { "" };
+            let p = posten.entry((2, format!("Heizkreis, {rohr}{offen}"))).or_default();
+            p.0 += r.kreise.len();
+            p.1 = r.rohrlaenge().map(|l| p.1.unwrap_or(0.) + l);
+        }
         self.out.posten = posten.into_iter().map(|((_, name), (stueck, laenge))| Posten { name, stueck, laenge }).collect();
     }
 }
@@ -650,6 +701,7 @@ pub(crate) fn benennung(e: &Element) -> String {
             _ => "Offenes Ende",
         }
         .into(),
+        (Medium::HeizungVor, Rolle::Zentrale) if e.netz.is_none() => "Verteiler Fußbodenheizung".into(),
         (Medium::Abwasser, Rolle::Entnahme) => "Entwässerungsgegenstand".into(),
         (Medium::Abwasser, Rolle::Zentrale) => "Kanalanschluss".into(),
         (Medium::Ueberstroemung, Rolle::Auslass) if e.netz.is_none() => "Luftauslass aus dem Grundriss".into(),

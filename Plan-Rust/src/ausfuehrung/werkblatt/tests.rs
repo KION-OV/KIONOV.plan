@@ -396,7 +396,7 @@ fn jedes_blatt_ist_lesbar_und_wiederholbar() {
             let raum = beispiel::raum(&p).ok();
             let wahl = alle.iter().enumerate().filter(|(i, a)| *i < 2 || Some(&a.objekt) == raum.as_ref());
             for (_, a) in wahl {
-                assert!(art.ausfuehrung && !a.im_satz && a.massstab == 20);
+                assert!(art.ausfuehrung && a.im_satz == (auswahl != Auswahl::Baeder) && a.massstab == 20);
                 let v = Vorlage { doc: &p.doc, book: &p.book, objekt: &a.objekt, massstab: 20, meta: &p.book.meta, zahlen: 0 };
                 let titel = (art.titel)(&p.book.meta, &p.book, &a.objekt);
                 let eins = (art.zeichnen)(&v).unwrap_or_else(|e| panic!("{titel}: {e}"));

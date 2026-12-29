@@ -249,11 +249,11 @@ pub struct Plan {
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
-    pub(crate) zonen: crate::zonen::Werkzeug, // ENE-01, KUE-01
+    pub(crate) zonen: Box<crate::zonen::Werkzeug>, // ENE-01, KUE-01
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
     pub(crate) fortschreibung: Box<crate::kostenfortschreibung::Werkzeug>, // PLN-10
-    pub(crate) fachformate: crate::fachformate::Werkzeug, // IFC-13
+    pub(crate) fachformate: Box<crate::fachformate::Werkzeug>, // IFC-13
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,

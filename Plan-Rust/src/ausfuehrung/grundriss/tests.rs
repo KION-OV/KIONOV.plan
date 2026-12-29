@@ -260,3 +260,33 @@ fn schreibweise_ist_ein_schritt_und_gilt_auf_dem_blatt() {
     p.history(false);
     assert_eq!(p.book.ausfuehrung, vorher.1);
 }
+
+/// Grundriss und Aussparungsplan zeigen dieselben Aussparungen an derselben
+/// Stelle. Ohne Zustimmung sind sie gestrichelt und als offen gemeldet.
+#[test]
+fn aussparungen_stehen_wie_im_aussparungsplan() {
+    use crate::ausfuehrung::rohbauplan::{aussparungen, beispiel, AUSSPARUNGSPLAN};
+    for fertig in [true, false] {
+        let mut p = Plan::new(&Context::default());
+        beispiel::laden(&mut p, fertig);
+        let b = blatt(&p.doc, &p.book, 0);
+        let objekt = (AUSSPARUNGSPLAN.angebot)(&p.doc, &p.book).remove(0).objekt;
+        let v = Vorlage { doc: &p.doc, book: &p.book, objekt: &objekt, massstab: 50, meta: &p.book.meta, zahlen: 0 };
+        let plan = (AUSSPARUNGSPLAN.zeichnen)(&v).unwrap();
+        let liste = aussparungen(&p.doc, &p.book);
+        let hier: Vec<_> = liste.im_geschoss(0).collect();
+        assert_eq!(hier.iter().map(|a| a.nr.as_str()).collect::<Vec<_>>(), ["DB-01", "DB-02"]);
+        let null = b.zeichnung.angaben.grundriss.as_ref().unwrap().abbildung.null;
+        for a in hier {
+            let key = format!("aussparung:{}", a.nr);
+            assert!(texte(&b.zeichnung.bild, &key)[0].0.starts_with(&a.nr), "{key}");
+            assert!(!texte(&plan.bild, &key).is_empty(), "{key} im Aussparungsplan");
+            let ecke = |q: &Pt| null + vec2(q.x as f32, q.y as f32) * 20.;
+            let steht = |q: &Pt| b.zeichnung.bild.marks.iter().any(|m| matches!(m, Mark::Path(k, ..) if k.iter().any(|x| x.distance(ecke(q)) < 0.01)));
+            assert!(a.umriss.iter().all(steht), "{key}: Umriss");
+            assert_eq!(b.zeichnung.offen.iter().any(|t| t.starts_with(&a.nr)), !fertig, "{key}");
+        }
+        let legende = |s: &str| b.zeichnung.angaben.legende.iter().any(|l| l.schluessel == s);
+        assert_eq!((legende("aussparung"), legende("aussparung-offen")), (fertig, !fertig));
+    }
+}

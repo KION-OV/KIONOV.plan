@@ -171,7 +171,7 @@ impl Geschoss {
         let bekleidung = vereinigen(&bekleidung, &Vec::new());
         let darueber = book.house.as_ref().map(|h| h.levels.get(ix + 1).map_or(&h.roof.outline, |f| &f.plate.outline));
         let darueber = darueber.map(|k| sammeln(std::iter::once(k)));
-        let alle = crate::raeume::erkennen(d);
+        let alle = crate::raeume::im_modell(d, book); // BIM-48
         let stempel = crate::raumdaten::stamps(book, ix, &alle);
         let mut raeume = Vec::new();
         for (r, s) in alle.iter().zip(stempel) {

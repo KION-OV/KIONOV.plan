@@ -275,7 +275,7 @@ fn blatt_bleibt_schwarzweiss_lesbar() {
     }
 }
 
-/// Die Blätter stehen im Angebot, der bisherige Plansatz bleibt gleich.
+/// Die Blätter stehen im Ausführungssatz und lassen sich einzeln anlegen.
 #[test]
 fn blattarten_im_planbuch() {
     let mut p = haus();
@@ -283,12 +283,42 @@ fn blattarten_im_planbuch() {
     for art in [&ELEKTRO, &SANITAER, &HEIZUNG, &LUEFTUNG] {
         let a = (art.angebot)(&p.doc, &p.book);
         assert!(a.iter().any(|x| x.objekt == objekt && x.massstab == 50), "{}", art.name);
-        assert!(a.iter().all(|x| !x.im_satz), "{}", art.name);
+        assert!(a.iter().all(|x| x.im_satz), "{}", art.name);
         assert!(art.ausfuehrung, "{}", art.name);
         let z = (art.zeichnen)(&vorlage(&p, &objekt)).unwrap();
         let r = z.bild.bounds();
         assert!(r.is_finite() && r.width() > 200., "{}: {r:?}", art.name);
-        p.fachblatt_ableiten(art, &objekt).unwrap();
+        let a = crate::planbuch::Auftrag::Ausfuehrungsblatt { zeichnung: art.name.into(), gegenstand: objekt.clone() };
+        a.ausfuehren(&mut p).unwrap();
     }
     assert!((ELEKTRO.zeichnen)(&vorlage(&p, "fehlt")).is_err());
+}
+
+/// Der Verlegeplan nennt jeden Kreis mit denselben Längen wie die Verlegung
+/// (HEI-03). Das Haus hat hier kein Leitungsnetz.
+#[test]
+fn fussbodenheizung_steht_als_verlegeplan() {
+    use crate::fensterprobe::fussbodenbild as probe;
+    let mut p = leer("HEI-03");
+    probe::grundlage(&mut p, "HEI-03");
+    assert!((HEIZUNG.angebot)(&p.doc, &p.book).is_empty());
+    probe::alles(&mut p);
+    assert_eq!((HEIZUNG.angebot)(&p.doc, &p.book).len(), 1);
+    let b = blatt::zeichnen(&vorlage(&p, ""), 0, Heizung).unwrap();
+    let v = crate::fussbodenheizung::verlegung(&p.doc, &p.book);
+    let t = texte(&b);
+    let kreise: Vec<_> = v.raeume.iter().flat_map(|r| &r.kreise).collect();
+    assert!(kreise.len() > 1);
+    for k in &kreise {
+        let nummer = k.nummer.as_ref().unwrap_or(&k.kennung);
+        assert!(t.contains(&format!("Kreis {nummer}").as_str()), "{nummer}");
+        assert!(b.bild.namen.iter().any(|n| n.schluessel == format!("heizkreis:{}", k.kennung)), "{nummer}");
+    }
+    let rohr: f64 = b.daten.posten.iter().filter(|p| p.name.starts_with("Heizkreis")).filter_map(|p| p.laenge).sum();
+    let soll: f64 = v.raeume.iter().map(|r| r.rohrlaenge().unwrap()).sum();
+    assert!((rohr - soll).abs() < 1e-9, "{rohr} {soll}");
+    for hv in &v.verteiler {
+        assert!(t.contains(&hv.titel.as_str()), "{}", hv.titel);
+    }
+    assert!(t.contains(&"Heizkreise") && t.contains(&"Beheizte Böden"));
 }

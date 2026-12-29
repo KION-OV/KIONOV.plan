@@ -179,8 +179,8 @@ fn abwicklung_von(doc: &Doc, b: &Book, raum: &str) -> R<Vorhaben> {
     let q = Source::Fach(abwicklung::NAME.into(), r.key);
     Ok(Vorhaben { kuerzel: abwicklung::BLATTART.kuerzel, name: q.label(&b.meta, b), quellen: vec![q] })
 }
-/// PLN-16: Je Gegenstand ohne Werkblatt ein Blatt.
-fn werkblaetter(doc: &Doc, b: &Book, s: &Sheets, auswahl: Auswahl, gegenstand: Option<&str>) -> R<Vec<Vorhaben>> {
+/// PLN-16: Je Gegenstand ohne Werkblatt ein Ausführungsblatt.
+fn werkblaetter(doc: &Doc, b: &Book, s: &Sheets, auswahl: Auswahl, gegenstand: Option<&str>) -> R<Vec<(&'static str, Source)>> {
     let art = auswahl.blattart();
     let blaetter = s.pages.iter().filter(|p| p.stand.is_some()).flat_map(|p| &p.views);
     let da: Vec<String> = blaetter
@@ -189,11 +189,8 @@ fn werkblaetter(doc: &Doc, b: &Book, s: &Sheets, auswahl: Auswahl, gegenstand: O
             _ => None,
         })
         .collect();
-    let vorhaben = |objekt: String| {
-        let q = Source::Fach(art.name.into(), objekt);
-        Vorhaben { kuerzel: art.kuerzel, name: q.label(&b.meta, b), quellen: vec![q] }
-    };
-    Ok(fehlende(doc, b, auswahl, gegenstand, &da)?.into_iter().map(vorhaben).collect())
+    let quelle = |objekt: String| (art.kuerzel, Source::Fach(art.name.into(), objekt));
+    Ok(fehlende(doc, b, auswahl, gegenstand, &da)?.into_iter().map(quelle).collect())
 }
 
 fn ergaenzen(doc: &Doc, b: &Book, s: &mut Sheets, vorhaben: Vec<Vorhaben>) -> R<String> {
@@ -298,7 +295,7 @@ impl Auftrag {
             }
             Self::Werkblaetter { auswahl, gegenstand } => {
                 let v = werkblaetter(doc, book, &s, *auswahl, gegenstand.as_deref())?;
-                ergaenzen(doc, book, &mut s, v)?
+                super::ausfuehrungssatz::hinzufuegen(doc, book, &mut s, v)?
             }
             Self::Nachfuehren { blaetter } => nachfuehren(doc, book, &mut s, blaetter)?,
             Self::Aenderungstext { blatt, text } => {
@@ -348,15 +345,6 @@ impl Plan {
     pub(crate) fn raum_im_plansatz(&self, ix: usize, ort: Pt) -> Option<String> {
         let mut raeume = abwicklung::raeume(&self.doc, &self.book).into_iter();
         raeume.find(|r| r.ix == ix && crate::gelaende::contains_path(&r.raum.punkte, &[ort])).map(|r| r.key)
-    }
-    /// PLN-19: Leitet ein einzelnes Fachblatt ab, mit passendem Format.
-    pub(crate) fn fachblatt_ableiten(&mut self, art: &'static blattarten::Blattart, objekt: &str) -> R<String> {
-        let q = Source::Fach(art.name.into(), objekt.into());
-        let v = Vorhaben { kuerzel: art.kuerzel, name: q.label(&self.book.meta, &self.book), quellen: vec![q] };
-        let mut book = self.book.clone();
-        let text = ergaenzen(&self.doc, &self.book, &mut book.sheets, vec![v])?;
-        self.try_commit_all(self.doc.clone(), book, false)?;
-        Ok(text)
     }
     /// Öffnet das Planbuch auf einem Blatt.
     pub(crate) fn blatt_oeffnen(&mut self, nr: &str) -> R<()> {
