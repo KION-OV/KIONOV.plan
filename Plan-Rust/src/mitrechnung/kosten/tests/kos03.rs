@@ -159,7 +159,7 @@ fn daemmung_der_kellerwand_zaehlt_einmal() {
         .collect();
     let schutz = |doc: &Doc, book: &Book| {
         let g = kosten(doc, book);
-        der_gruppe(&g, "keller").find(|b| b.posten.art == "keller/schutz").map(|b| b.posten.clone())
+        g.bauteile.into_iter().map(|b| b.posten).find(|p| p.art == "keller/schutz")
     };
     for id in &ids {
         p.book.walls.insert(*id, aufbau(0.));
