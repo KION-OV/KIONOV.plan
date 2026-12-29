@@ -124,7 +124,7 @@ impl Quelle {
     pub fn text(&self) -> String {
         format!("{} · {}", self.titel, self.stand)
     }
-    fn pruefe(&self) -> R<()> {
+    pub fn pruefe(&self) -> R<()> {
         text_ok(&self.titel, 96, "Quelle")?;
         text_ok(&self.stand, 48, "Stand der Quelle")
     }
@@ -150,7 +150,7 @@ impl Kennwert {
             .map_err(|e| format!("{} · {e}", g.name()))
     }
     /// Quelle, Stand und Eingaberevision für die Herkunft im Rechenstand.
-    fn stand(&self) -> String {
+    pub fn stand(&self) -> String {
         format!("{} · Eingabe {}", self.quelle.text(), self.eingabe)
     }
 }
@@ -239,6 +239,26 @@ impl Heizung {
         if r.leer() {
             self.raeume.remove(raum);
         }
+    }
+    /// ENE-01, KUE-01: Sollwert einer thermischen Zone für ihre Räume. Er steht
+    /// nur hier und nicht noch einmal an der Zone.
+    pub fn temperatur_setzen<'a>(
+        &mut self,
+        raeume: impl Iterator<Item = (&'a String, &'a String)>,
+        wert: f64,
+        quelle: &Quelle,
+    ) -> R<()> {
+        Groesse::Raumtemperatur.pruefe(wert)?;
+        quelle.pruefe()?;
+        self.eingabe = self.eingabe.checked_add(1).ok_or("Keine freie Eingaberevision mehr.")?;
+        for (key, name) in raeume {
+            let r = self.raeume.entry(key.clone()).or_default();
+            if r.name.trim().is_empty() {
+                r.name.clone_from(name);
+            }
+            r.temperatur = Some(Kennwert { wert, quelle: quelle.clone(), eingabe: self.eingabe });
+        }
+        Ok(())
     }
     /// Der Raum ist derselbe, hat aber einen neuen Schlüssel.
     pub fn umschluesseln(&mut self, alt: &str, neu: &str) {

@@ -524,7 +524,7 @@ pub(crate) fn auswerten(doc: &Doc, book: &Book) -> R<Stand> {
 }
 
 /// Herkunft und Profile des Geländes an den Außenseiten.
-fn gelaendehoehen(book: &Book, kanten: &[(Pt, Pt)], befunde: &mut Vec<Befund>) -> (Option<String>, Option<Vec<Profil>>) {
+pub(crate) fn gelaendehoehen(book: &Book, kanten: &[(Pt, Pt)], befunde: &mut Vec<Befund>) -> (Option<String>, Option<Vec<Profil>>) {
     if let Some(geplant) = book.site.gelaende_geplant() {
         return match book.site.gelaendeprofile(kanten) {
             Ok(p) => (Some(if geplant { "Geplantes Gelände" } else { "Bestandsgelände" }.into()), Some(p)),

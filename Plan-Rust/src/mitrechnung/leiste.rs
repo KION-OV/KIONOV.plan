@@ -271,7 +271,7 @@ impl Plan {
         }
     }
     /// Führt von einer Meldung zum Bauteil im Grundriss.
-    pub(super) fn meldung_zeigen(&mut self, geschoss: usize, id: u32) {
+    pub(crate) fn meldung_zeigen(&mut self, geschoss: usize, id: u32) {
         // Zuerst prüfen: Der Wechsel in den Grundriss beendet sonst die Arbeit.
         if self.group_active() || self.bau.inputs.is_some() || self.proposal.is_some() || self.job.is_some() {
             self.note("Vor dem Sprung zum Bauteil die aktuelle Bearbeitung abschließen.", false);

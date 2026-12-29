@@ -33,7 +33,7 @@ pub(super) const FX_ERDREICH: Belegt = (0.6, ABMINDERUNG);
 /// BIM-40: Beheiztes Nachbarhaus. Heizlast und Analyse verlangen die Temperatur.
 pub(super) const FX_NACHBARHAUS: Belegt = (0., "Das beheizte Nachbarhaus gilt nur für den Überschlag als gleich warm, ohne Beleg");
 /// Bezug für die Abminderung, wenn das Bauteil keinen eigenen Raum nennt.
-pub(super) const INNEN: f64 = 20.;
+pub(crate) const INNEN: f64 = 20.; // auch ENE-01
 
 const OHNE_BELEG: &str = "Wärmeleitfähigkeiten aus der Beispielbibliothek, ohne Beleg";
 

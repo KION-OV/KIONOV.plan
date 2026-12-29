@@ -370,6 +370,7 @@ impl Plan {
                 WHITE,
             );
         }
+        self.zonen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // ENE-01, KUE-01
         self.achsen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // BIM-33
         let mut reserved_lod = 0.;
         if big && area.width() >= 210. && area.height() >= 134. {
@@ -1108,7 +1109,12 @@ impl Plan {
         self.tragwerkslauf_zeichnen(&p, o, scale); // STR-10
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
-        self.einheiten_zeichnen(&p, o, scale); // BIM-34
+        // Zwei Farbpläne übereinander wären nicht lesbar.
+        if self.zonen_sichtbar() {
+            self.zonen_zeichnen(&p, o, scale); // ENE-01, KUE-01
+        } else {
+            self.einheiten_zeichnen(&p, o, scale); // BIM-34
+        }
         self.listen_zeichnen(&p, o, scale); // PLN-08
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();

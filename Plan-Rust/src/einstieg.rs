@@ -318,6 +318,7 @@ pub(crate) enum Action {
     Schornstein, // BIM-37
     Wandformen, // BIM-46
     Heizlast, // HEI-01
+    ThermischeZonen, // ENE-01, KUE-01
     Volumes,
     Gable,
     Turns,
@@ -705,6 +706,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Wärmeströme je Raum durch Hülle und Luftwechsel bilanzieren"
+    ),
+    // ENE-01, KUE-01
+    cmd!(
+        Action::ThermischeZonen,
+        "Thermische Zonen",
+        "",
+        "rect",
+        "Räume zu beheizten, gekühlten und unbeheizten Zonen zusammenfassen und ihre Grenzflächen prüfen"
     ),
     cmd!(
         Action::Luftkanaele,
@@ -1525,6 +1534,7 @@ impl Plan {
             Action::Keller => crate::werkbereich::oeffnen::<crate::keller::Bereich>(self), // BIM-37
             Action::Schornstein => crate::werkbereich::oeffnen::<crate::schornstein::Bereich>(self), // BIM-37
             Action::Wandformen => crate::werkbereich::oeffnen::<crate::baukoerper::wandform::auftrag::Bereich>(self), // BIM-46
+            Action::ThermischeZonen => self.zonen_oeffnen(None), // ENE-01, KUE-01
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
