@@ -15,19 +15,27 @@
 //! | [`kennung`] | Aufbauten mit Kürzeln wie `AW 01` |
 //! | [`auftrag`] | Projektwahl für Hand und KI-Agent |
 //! | [`grundriss`] | Ausführungsgrundriss 1:50 je Geschoss |
+//! | [`schnitt`] | Ausführungsschnitt aus [`schnittdaten`] (PLN-14) |
+//! | [`ansicht`] | Ausführungsansicht (PLN-14) |
 use crate::detail::Book;
 use crate::kern::Doc;
 use crate::planbuch::blattarten::Angebot;
 use serde::{Deserialize, Serialize};
 
+pub(crate) mod ansicht; // PLN-14
 pub(crate) mod auftrag;
 pub(crate) mod grundriss;
+mod feder; // PLN-14
 pub(crate) mod hoehe;
 pub(crate) mod kennung;
 pub(crate) mod mass;
 pub(crate) mod oeffnung;
 pub(crate) mod rohbau;
 pub(crate) mod rohbauplan; // PLN-15
+pub(crate) mod schnitt; // PLN-14
+pub(crate) mod schnittdaten; // PLN-14
+#[cfg(test)]
+mod schnitttest; // PLN-14
 pub(crate) mod schraffur;
 pub(crate) mod stift;
 #[cfg(test)]

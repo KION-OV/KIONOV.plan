@@ -183,7 +183,7 @@ fn hindernisse(house: &House, doc: &Doc, book: &Book, i: usize) -> Vec<Hindernis
 }
 
 /// Umriss einer Stufe in Blickrichtung.
-fn umriss(blick: &Blick, s: &Stair, t: &Abschnitt, j: usize, rise: f64) -> Option<(Vec<Pt>, Vec<[f64; 2]>)> {
+fn umriss(blick: &Blick, s: &Stair, t: &Abschnitt, j: usize, rise: f64, platte: f64) -> Option<(Vec<Pt>, Vec<[f64; 2]>)> {
     let ring = blick.dahinter(&t.ecken);
     if ring.len() < 3 || ring.iter().all(|q| blick.w(*q) < EPS) {
         return None;
@@ -191,7 +191,7 @@ fn umriss(blick: &Blick, s: &Stair, t: &Abschnitt, j: usize, rise: f64) -> Optio
     let oben = (j + 1) as f64 * rise;
     let podest = s.art.bauart.laufplatte().max(0.04);
     let unten = |q: Pt| {
-        if t.podest { oben - podest } else { ((j as f64 + t.anteil(q)) * rise - LAUFPLATTE).max(0.) }
+        if t.podest { oben - podest } else { ((j as f64 + t.anteil(q)) * rise - platte).max(0.) }
     };
     let h = huelle(ring.iter().flat_map(|&q| [[blick.u(q), unten(q)], [blick.u(q), oben]]).collect());
     (h.len() > 2 && inhalt(&h) > 1e-6).then_some((ring, h))
@@ -225,6 +225,19 @@ pub(super) fn sichtbar(
     i: usize,
     rahmen: (f64, f64),
 ) -> Vec<Flaeche> {
+    sichtbar_mit(house, doc, book, p, i, rahmen, |_, _| LAUFPLATTE)
+}
+/// PLN-14: `platte` liefert die lotrechte Dicke der Laufplatte aus Treppe und
+/// Steigung.
+pub(super) fn sichtbar_mit(
+    house: &House,
+    doc: &Doc,
+    book: &Book,
+    p: &Profil,
+    i: usize,
+    rahmen: (f64, f64),
+    platte: impl Fn(&Stair, f64) -> f64,
+) -> Vec<Flaeche> {
     if p.len < 1e-6 || i + 1 >= house.levels.len() {
         return Vec::new();
     }
@@ -234,7 +247,7 @@ pub(super) fn sichtbar(
     for s in house.laeufe(i).filter(|s| s.rises > 1) {
         let rise = s.height(house) / s.rises as f64;
         for (j, t) in s.abschnitte().iter().enumerate() {
-            let Some((ring, h)) = umriss(&blick, s, t, j, rise) else { continue };
+            let Some((ring, h)) = umriss(&blick, s, t, j, rise, platte(s, rise)) else { continue };
             let mitte = ring.iter().map(|q| blick.w(*q)).sum::<f64>() / ring.len() as f64;
             stufen.push((mitte, j, t.podest, ring, h));
         }

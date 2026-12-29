@@ -27,7 +27,7 @@ impl Spur {
     fn anteil(&self, x: f64) -> f64 {
         if self.x1 - self.x0 > 1e-9 { (x - self.x0) / (self.x1 - self.x0) } else { 0. }
     }
-    fn oben(&self, x: f64) -> f64 {
+    pub fn oben(&self, x: f64) -> f64 {
         self.z0 + (self.z1 - self.z0) * self.anteil(x)
     }
     fn dicke(&self, x: f64) -> f64 {

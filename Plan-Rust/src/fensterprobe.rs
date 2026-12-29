@@ -26,6 +26,7 @@ mod kennzahlenbild; // LIVE-01
 mod beschriftungsbild; // PLN-07
 mod entscheidungsbild; // LIVE-04
 mod planbild; // PLN-05
+mod ausfuehrungsschnittbild; // PLN-14
 mod listenbild; // PLN-08
 mod entwaesserungsbild; // REG-04
 mod tragwerksbild; // LIVE-05
@@ -216,6 +217,8 @@ const AUSFUEHRUNGSBLATTBILD: usize = REVISIONSBILD + revisionsbild::NAMEN.len();
 const AUSFUEHRUNGSGRUNDRISSBILD: usize = AUSFUEHRUNGSBLATTBILD + ausfuehrungsblattbild::NAMEN.len();
 /// PLN-15: Erstes Bild der Rohbaupläne.
 const ROHBAUBILD: usize = AUSFUEHRUNGSGRUNDRISSBILD + ausfuehrungsgrundrissbild::NAMEN.len();
+/// PLN-14: Erstes Bild der Ausführungsschnitte und Ansichten.
+const AUSFUEHRUNGSSCHNITTBILD: usize = ROHBAUBILD + rohbaubild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -510,6 +513,7 @@ impl Plan {
         names.extend(ausfuehrungsblattbild::NAMEN); // PLN-18
         names.extend(ausfuehrungsgrundrissbild::NAMEN); // PLN-13
         names.extend(rohbaubild::NAMEN); // PLN-15
+        names.extend(ausfuehrungsschnittbild::NAMEN); // PLN-14
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -820,6 +824,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= AUSFUEHRUNGSSCHNITTBILD => ausfuehrungsschnittbild::screen(self, n - AUSFUEHRUNGSSCHNITTBILD), // PLN-14
                 n if n >= ROHBAUBILD => rohbaubild::screen(self, n - ROHBAUBILD), // PLN-15
                 n if n >= AUSFUEHRUNGSGRUNDRISSBILD => ausfuehrungsgrundrissbild::screen(self, n - AUSFUEHRUNGSGRUNDRISSBILD), // PLN-13
                 n if n >= AUSFUEHRUNGSBLATTBILD => ausfuehrungsblattbild::screen(self, n - AUSFUEHRUNGSBLATTBILD), // PLN-18
