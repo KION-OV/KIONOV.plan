@@ -287,7 +287,7 @@ fn lage(f: &Feder<'_>, l: &Lagebild, abstecken: bool) -> Zeichnung {
 
 /// Geländehöhen an den Gebäudeecken und Höhen der Wege.
 fn koten(f: &Feder<'_>, l: &Lagebild, at: &impl Fn(Pt) -> Pos2, z: &mut Zeichnung, s: &mut Schilder) {
-    let mut kote = |z: &mut Zeichnung, p: Pt, t: String| {
+    let kote = |z: &mut Zeichnung, s: &mut Schilder, p: Pt, t: String| {
         z.bild.circle(at(p), 0.35, INK, 0.2);
         s.setzen(&mut z.bild, at(p), &t, 1.9, INK, false);
     };
@@ -298,12 +298,12 @@ fn koten(f: &Feder<'_>, l: &Lagebild, at: &impl Fn(Pt) -> Pos2, z: &mut Zeichnun
                 Some(neu) => format!("{} ({})", f.hoehe(neu, 2), f.hoehe(bestand(p), 2)),
                 None => f.hoehe(bestand(p), 2),
             };
-            kote(z, p, t);
+            kote(z, s, p, t);
         }
     }
     for w in &l.wege {
         for q in [w.querschnitte.first(), w.querschnitte.last()].into_iter().flatten() {
-            kote(z, pt(q.achse), f.zahl(q.achse[2], 2));
+            kote(z, s, pt(q.achse), f.zahl(q.achse[2], 2));
         }
         // Gefälle je Abschnitt der Gradiente.
         for g in w.gradiente.windows(2) {

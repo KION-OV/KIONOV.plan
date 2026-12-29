@@ -122,6 +122,11 @@ impl Site {
         };
         Ok(Some((Netz::aus(land)?, planung)))
     }
+    /// Nur der Bestand bleibt, für Fälle ohne Planung.
+    #[cfg(test)]
+    pub(crate) fn planung_entfernen(&mut self) {
+        self.work = None;
+    }
     /// Gibt es überhaupt aufgenommenes Gelände?
     pub(crate) fn hat_gelaende(&self) -> bool {
         self.land.is_some()

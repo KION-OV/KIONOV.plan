@@ -336,7 +336,7 @@ fn angehobenes_gelaende_macht_den_stand_veraltet_und_belegt_die_mengen() {
     // Gebäudeecken steigen um 10 cm und bleiben in der Lage.
     let bewegt: BTreeMap<_, _> = a.punkte.iter().cloned().collect();
     for i in 1..=6 {
-        let Some(stand::Punktaenderung::Bewegt { lage, hoehe }) = &bewegt[&format!("G1.{i}")] else { panic!("G1.{i}") };
+        let stand::Punktaenderung::Bewegt { lage, hoehe } = &bewegt[&format!("G1.{i}")] else { panic!("G1.{i}") };
         nahe(*lage, 0., 1e-6);
         nahe(hoehe.unwrap(), 0.1, 1e-6);
     }
@@ -508,7 +508,7 @@ fn eigene_eintraege_sind_je_ein_schritt_und_alte_projekte_oeffnen_sich() {
 #[test]
 fn mengen_ohne_angabe_bleiben_offen() {
     let (d, mut b) = hanghaus(0).unwrap();
-    b.site.work = None;
+    b.site.planung_entfernen();
     let l = lagebild(&d, &b).unwrap();
     let m = l.mengen.iter().find(|m| m.name == "Geländeabtrag").unwrap();
     assert!(m.menge.is_none() && !m.hinweis.is_empty());
