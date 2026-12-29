@@ -1,6 +1,7 @@
 //! BIM-48 · Abnahmeraum mit einer gebogenen und einer geneigten Wand. Alle
 //! Sollwerte stehen in Plan-Rust/Test/BIM-48/Handrechnung.md und wurden vor dem
-//! ersten Lauf festgelegt.
+//! ersten Lauf festgelegt. Danach kam nur das gerade Stück am Ende des Bogens
+//! dazu.
 use super::auftrag::Bereich;
 use super::*;
 use crate::app::Plan;
@@ -15,7 +16,7 @@ use eframe::egui::Context;
 use serde_json::json;
 
 /// Zulässige Abweichung je Schicht aus der Stirnfläche der Bogenwand.
-const SCHICHTEN: [(f64, f64); 4] = [(0.806962, 1e-5), (5.277482, 2e-4), (8.563298, 6e-4), (0.730876, 1e-5)];
+const SCHICHTEN: [(f64, f64); 4] = [(0.806980, 1e-5), (5.277532, 2e-4), (8.563299, 6e-4), (0.730876, 1e-5)];
 
 #[track_caller]
 fn nah(a: f64, b: f64, e: f64) {
@@ -72,7 +73,7 @@ fn jede_schicht_wie_von_hand() {
     for (v, (soll, e)) in ist.into_iter().zip(SCHICHTEN) {
         nah(v, soll, e);
     }
-    nah(ist.iter().sum(), 15.378618, 8e-4);
+    nah(ist.iter().sum(), 15.378687, 8e-4);
 }
 
 /// Mitlaufende Kosten lesen dieselben Volumen wie der Mengenauszug.
@@ -96,7 +97,7 @@ fn huelle_und_platte_wie_von_hand() {
     nah(crate::platte::flaeche(&h.levels[0].plate.outline), 34.087528, 1e-6);
     nah(crate::platte::flaeche(&h.roof.outline), 34.087528, 1e-6);
     let e = crate::einheiten::rechnen(&doc, &book);
-    nah(e.geschosse[0].bgf.unwrap(), 37.534731, 1e-5);
+    nah(e.geschosse[0].bgf.unwrap(), 37.534758, 1e-5);
     nah(e.geschosse[0].nrf, 30.804284, 1e-5);
     // Randkörper liegen am Bogen vor der Plattenkante.
     let rand: Vec<_> = mengen(&doc, &book).into_iter().filter(|m| m.wall == RAUM_BOGEN && m.edge_band).collect();

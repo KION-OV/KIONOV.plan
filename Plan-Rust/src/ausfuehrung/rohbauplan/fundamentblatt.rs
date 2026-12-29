@@ -48,14 +48,16 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let aussen: Vec<Pt> =
         g.platten.iter().flat_map(|p| &p.umriss).chain(g.fundamente.iter().flat_map(|f| &f.ring)).copied().collect();
     let platten: Vec<Pt> = g.platten.iter().flat_map(|p| p.umriss.iter().copied()).collect();
-    let u = hauptrichtung(g.platten.first().map_or(&g.fundamente[0].ring, |p| &p.umriss));
+    let u = hauptrichtung(g.platten.first().map_or_else(|| &g.fundamente[0].ring, |p| &p.umriss));
 
     for p in &g.platten {
         b.raender(&p.netto, Strichart::Darueber, Stift::Schnitt);
         b.linie("bodenplatte", "Rand der Bodenplatte", Strichart::Darueber, Stift::Schnitt);
     }
-    for w in g.waende.iter().filter(|w| w.tragend != Tragend::Nein) {
-        b.raender(&w.voll, Strichart::Darueber, Stift::Fein);
+    let tragend = g.waende.iter().filter(|w| w.tragend != Tragend::Nein).map(|w| &w.voll);
+    let tragend = crate::ausfuehrung::rohbau::sammeln(tragend);
+    if !tragend.is_empty() {
+        b.raender(&tragend, Strichart::Darueber, Stift::Fein);
         b.linie("wand-darueber", "Wand über der Bodenplatte", Strichart::Darueber, Stift::Fein);
     }
     for (i, f) in g.fundamente.iter().enumerate() {

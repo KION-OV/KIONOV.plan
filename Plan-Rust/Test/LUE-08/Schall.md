@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026 · Paket LUE-08 · nur synthetische Daten
 
-> **Prüfstand:** Programm und Tests übersetzen ohne Fehler, auch ohne Warnung im neuen Code. Die Tests sind noch nicht ausgeführt, das Prüfbild ist nicht aufgenommen. Die unabhängige fachliche Gegenprobe steht aus.
+> **Prüfstand:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Das Prüfbild ist noch nicht aufgenommen. Die unabhängige fachliche Gegenprobe steht aus.
 
 ## Umfang
 

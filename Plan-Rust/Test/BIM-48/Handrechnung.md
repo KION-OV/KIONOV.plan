@@ -1,6 +1,6 @@
 # BIM-48 · Handrechnung
 
-Festgelegt vor dem ersten Lauf der Tests. Alle Maße sind frei gewählte Prüfwerte.
+Festgelegt vor dem ersten Lauf der Tests. Nach dem ersten gemeinsamen Lauf kam der Abschnitt „Gerades Stück am Ende des Bogens“ dazu. Alle Maße sind frei gewählte Prüfwerte.
 
 ## Abnahmeraum
 
@@ -27,16 +27,30 @@ A(e; z) = 2c · (5 + e − 0,1 · z − y_c) + R² · arcsin(c/R) − c · √(R
 
 V(e) = 2,50 · A(e; 0) − 2c · 0,1 · 2,50² / 2
 
+### Gerades Stück am Ende des Bogens
+
+Die Bogenwand endet an ihrem Achspunkt. Dahinter läuft jede Schichtgrenze gerade in Richtung des Wandendes weiter, bis sie die Nachbarwand trifft. So legt das Modell es fest. Für e > 0 liegt der Schnittpunkt hinter dem Wandende. Statt des Kreises gilt dort seine Tangente, der Umriss wird etwas größer. Für e ≤ 0 ändert sich nichts.
+
+Der Radius am Wandende hat die Richtung (0,6; −0,8). Die Tangente beginnt bei x = 6 + 0,6 · e und reicht bis x = 6 + e. Ihre Länge ist s = 0,4 · e / 0,8 = 0,5 · e. Zwischen Tangente und Kreis liegt je Ecke rund s³ / (6 · R). Mit der senkrechten Seite genau gerechnet:
+
+| Grenze | s | Zuschlag für beide Ecken |
+|---|---:|---:|
+| Außenseite | 0,0750 m | 0,0000275 m² |
+| Außenputz / Dämmung | 0,0675 m | 0,0000201 m² |
+| Dämmung / Tragschicht | 0,0175 m | 0,0000004 m² |
+
+Die folgende Tabelle enthält diese Zuschläge. Ohne sie wären es außen 37,534731 m², also 0,3 cm² weniger.
+
 | Grenze | e | y_c | A(e; 0) | V(e) |
 |---|---:|---:|---:|---:|
-| Außenseite | 0,150 | −0,074310 | 37,534731 m² | 91,868077 m³ |
-| Außenputz / Dämmung | 0,135 | −0,066940 | 37,182637 m² | 90,997217 m³ |
-| Dämmung / Tragschicht | 0,035 | −0,017462 | 34,877216 m² | 85,296165 m³ |
+| Außenseite | 0,150 | −0,074310 | 37,534758 m² | 91,868146 m³ |
+| Außenputz / Dämmung | 0,135 | −0,066940 | 37,182657 m² | 90,997267 m³ |
+| Dämmung / Tragschicht | 0,035 | −0,017462 | 34,877216 m² | 85,296166 m³ |
 | Wandachse | 0 | 0 | 34,087528 m² | 83,343819 m³ |
 | Tragschicht / Innenputz | −0,135 | 0,068079 | 31,125225 m² | 76,022437 m³ |
 | Innenseite | −0,150 | 0,075717 | 30,804284 m² | 75,229459 m³ |
 
-Eine zweite Rechnung mit einem Vieleck aus 200.000 Sehnen ergibt dieselben Flächen.
+Eine zweite Rechnung mit einem Vieleck aus 200.000 Sehnen ergibt für den Kreis allein dieselben Flächen.
 
 ## Raum
 
@@ -55,18 +69,18 @@ Jede Schicht füllt den Raum zwischen zwei Umrissen. Damit zählt jede Ecke gena
 
 | Schicht | Brutto | Tür 11 | Tür 13 | Netto | Zulässige Abweichung |
 |---|---:|---:|---:|---:|---:|
-| Außenputz | 0,870859 | 0,032398 | 0,031500 | **0,806962 m³** | 0,00001 |
-| Dämmung | 5,701052 | 0,213570 | 0,210000 | **5,277482 m³** | 0,0002 |
-| Tragschicht | 9,273728 | 0,353430 | 0,357000 | **8,563298 m³** | 0,0006 |
+| Außenputz | 0,870878 | 0,032398 | 0,031500 | **0,806980 m³** | 0,00001 |
+| Dämmung | 5,701102 | 0,213570 | 0,210000 | **5,277532 m³** | 0,0002 |
+| Tragschicht | 9,273729 | 0,353430 | 0,357000 | **8,563299 m³** | 0,0006 |
 | Innenputz | 0,792978 | 0,030602 | 0,031500 | **0,730876 m³** | 0,00001 |
-| Summe | 16,638618 | 0,630000 | 0,630000 | **15,378618 m³** | 0,0008 |
+| Summe | 16,638687 | 0,630000 | 0,630000 | **15,378687 m³** | 0,0008 |
 
 Die Abweichung kommt aus der Stirnfläche der Bogenwand. Das Programm führt sie zwischen zwei Schichtgrenzen gleichmäßig über Achslänge und Tiefe. In der Tragschicht liegt sie dadurch höchstens 0,2 · 0,085 · 0,17 / 4 = 0,7 mm neben der Geraden der Handrechnung. Auf 0,19 m Länge, 2,50 m Höhe und zwei Ecken sind das 0,0005 m³.
 
 ## Platte und Hülle
 
 - Geschossplatte und Dachplatte auf den Wandachsen: 30 + 25 · arcsin(0,6) − 12 = **34,087528 m²** statt 30 m²
-- Brutto-Grundfläche an der Außenseite am Wandfuß **37,534731 m²** statt 6,30 · 5,30 = 33,39 m²
+- Brutto-Grundfläche an der Außenseite am Wandfuß **37,534758 m²** statt 6,30 · 5,30 = 33,39 m²
 
 ## Schnitt quer durch die Mitte
 

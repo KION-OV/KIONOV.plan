@@ -12,6 +12,7 @@ mod blatt;
 mod decke;
 mod fundamentblatt;
 mod gruendung;
+mod plattenkante;
 mod rohwand;
 mod schalblatt;
 #[cfg(test)]

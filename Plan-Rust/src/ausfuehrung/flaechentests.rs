@@ -89,8 +89,10 @@ fn bodenflaechen_stimmen_mit_raumbuch_und_mengenliste() {
     pruefe("B5", g.raeume.iter().map(|r| r.m2).sum());
 
     let raumbuch = crate::listen::zeilen(&p.doc, &p.book, crate::listen::Art::Raum);
-    let eg = raumbuch.iter().filter(|z| z.geschoss == Some(EG));
-    pruefe("B5", eg.map(|z| z.mengen[&crate::listen::Spalte::Flaeche].wert.unwrap()).sum());
+    let eg = raumbuch.iter().filter(|z| z.geschoss == Some(EG)).map(|z| &z.mengen[&crate::listen::Spalte::Flaeche]);
+    // Das Raumbuch führt den begehbaren Boden und zieht die Treppenöffnung ab.
+    pruefe("B5", eg.clone().map(|m| m.brutto.or(m.wert).unwrap()).sum());
+    pruefe("B16", eg.map(|m| m.wert.unwrap()).sum());
     let liste = mengenzeilen(&p.doc, &p.book);
     for (k, belag) in [("B1", "Eichenparkett"), ("B2", "Feinsteinzeug im Dünnbett")] {
         let zeilen = liste.iter().filter(|z| z.ebene == EG && z.schicht.ends_with(belag));
@@ -390,8 +392,8 @@ fn bodenplan_und_deckenplan_zeigen_die_werte() {
         zeigt(&z, t);
     }
     // Zwei Räume und die Zeile der Tabelle.
-    assert_eq!(texte(&z).iter().filter(|t| **t == "Fußboden offen").count(), 3);
-    nennt(&z, "Fußboden offen");
+    assert_eq!(texte(&z).iter().filter(|t| **t == "Belag und Verlegung offen").count(), 3);
+    nennt(&z, "Belag und Verlegung offen");
     nennt(&z, "Übergangsprofil");
 
     let z = blatt(&p.doc, &p.book, &deckenplan::BLATTART, &eg);

@@ -116,6 +116,9 @@ impl Feder {
         for t in dreiecke(f) {
             let t = t.map(|p| self.at([p.x, p.y]));
             self.d.path(t, PAPIER, 0.);
+            // Ein feiner Rand schließt die Fuge zwischen zwei Dreiecken.
+            // Sonst scheinen dort verdeckte Linien als Punkte durch.
+            self.d.path([t[0], t[1], t[2], t[0]], PAPIER, 0.08);
         }
     }
     /// Schraffur je zusammenhängendem Stück.
@@ -377,4 +380,23 @@ pub(super) fn enthaelt(f: &Flaeche, [x, z]: [f64; 2]) -> bool {
             })
         })
     })
+}
+
+/// Höhenkoten am Rand. Liegen zwei zu dicht übereinander, rückt die spätere
+/// eine Spalte nach außen.
+#[derive(Default)]
+pub(super) struct Kotenspalten(Vec<Vec<f32>>);
+impl Kotenspalten {
+    /// Weg nach außen für eine Kote auf der Höhe `y` des Blatts.
+    pub fn versatz(&mut self, y: f32, von_oben: bool) -> f32 {
+        const BREITE: f32 = 36.;
+        let text = if von_oben { y - 1.56 } else { y + 1.56 };
+        let frei = self.0.iter().position(|s| s.iter().all(|t| (t - text).abs() > 2.9));
+        let i = frei.unwrap_or_else(|| {
+            self.0.push(Vec::new());
+            self.0.len() - 1
+        });
+        self.0[i].push(text);
+        i as f32 * BREITE
+    }
 }

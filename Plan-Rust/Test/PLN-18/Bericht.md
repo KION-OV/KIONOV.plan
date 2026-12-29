@@ -1,6 +1,6 @@
 # PLN-18 · Blattaufbau, Legenden und Prüfung vor der Ausgabe
 
-**Stand 29. Dezember 2026:** Programm und Tests übersetzen ohne Fehler, geprüft an `037b954b`. Kein Test dieses Pakets ist bisher gelaufen, die Prüfbilder sind noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem Programmcode fest.
 
@@ -73,7 +73,7 @@ Alle Tests stehen in [`ausfuehrungstest.rs`](../../src/planbuch/ausfuehrungstest
 
 ## Prüfbilder
 
-Vorbereitet in [`src/fensterprobe/ausfuehrungsblattbild.rs`](../../src/fensterprobe/ausfuehrungsblattbild.rs), noch nicht aufgenommen: Vorabzug, Planliste, Plankopf, Abgleich, Freigegeben. Solange keine Blattart der übrigen Pakete eingebunden ist, zeigen alle fünf die Planliste.
+Vorbereitet in [`src/fensterprobe/ausfuehrungsblattbild.rs`](../../src/fensterprobe/ausfuehrungsblattbild.rs), noch nicht aufgenommen: Vorabzug, Planliste, Plankopf, Abgleich, Freigegeben.
 
 ## Grenzen
 
@@ -84,4 +84,4 @@ Vorbereitet in [`src/fensterprobe/ausfuehrungsblattbild.rs`](../../src/fensterpr
 - Ein unbekannter Dämmstoff in einer Wand erscheint nicht als offen. Die gemeinsamen Zeichenregeln aus PLN-13 zeichnen ihn als weiche Dämmung.
 - Punkte ohne Ort auf dem Blatt, etwa zu einer Schicht, markieren die ganze Ansicht.
 - Die Texte der offenen Punkte gibt es nur auf Deutsch. Plankopf, Legende und Planliste folgen der Sprache des Blatts.
-- Ob ein gedrucktes Blatt auf der Baustelle ausreicht, ist noch nicht beurteilt. Das geht erst mit den Zeichnungen der übrigen Pakete.
+- Ob ein gedrucktes Blatt auf der Baustelle ausreicht, ist noch nicht beurteilt. Dafür braucht es das Urteil von Bauleitung oder Polier.

@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026 · Paket HEI-03 · nur synthetische Daten
 
-> **Prüfstand:** Programm und Tests übersetzen. Die Tests sind geschrieben, aber noch nicht ausgeführt. Sechs Prüfbilder sind vorbereitet, noch nicht aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und wurden vor dem Programm festgelegt. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus.
+> **Prüfstand:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Sechs Prüfbilder sind vorbereitet, noch nicht aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und wurden vor dem Programm festgelegt. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus.
 
 ## Umfang
 

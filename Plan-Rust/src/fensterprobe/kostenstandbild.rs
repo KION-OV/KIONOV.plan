@@ -27,6 +27,8 @@ pub(super) const NAMEN: [&str; 5] = [
 pub(crate) const FRUEHER: &str = "Vorentwurf";
 pub(crate) const HOLZWAND: &str = "Holzwand liefern und montieren";
 pub(crate) const FENSTER: &str = "Fenster liefern und montieren";
+/// Holzwände des Obergeschosses. Der Anbau hat 100 mm und bleibt ohne Preis.
+const HOLZ: &str = "Brettsperrholz · 120 mm";
 const OG: usize = 2;
 
 /// Eigene Preise je m² für alle Typen einer Bauteilart: Leistung, Preis und
@@ -60,7 +62,7 @@ pub(crate) fn nordfenster(p: &mut Plan) -> u32 {
 /// Früherer Stand: Fenster 480, Holzwand 110 und Schutzfolie 3 EUR je m².
 pub(crate) fn frueher(p: &mut Plan) {
     eigene_preise(p, "oeffnung/fenster", "", &[(FENSTER, 480., "EUR")]);
-    eigene_preise(p, "wand/kern", "Brettsperrholz", &[(HOLZWAND, 110., "EUR"), ("Schutzfolie auf der Baustelle", 3., "EUR")]);
+    eigene_preise(p, "wand/kern", HOLZ, &[(HOLZWAND, 110., "EUR"), ("Schutzfolie auf der Baustelle", 3., "EUR")]);
 }
 /// Heute: Nordfenster 2,01 statt 1,51 m breit, Fenster 490 EUR, Anstrich mit
 /// 12 EUR neu, Schutzfolie entfallen.
@@ -75,7 +77,7 @@ pub(crate) fn spaeter(p: &mut Plan) {
     };
     breiter.ausfuehren(p).expect("Breite");
     eigene_preise(p, "oeffnung/fenster", "", &[(FENSTER, 490., "EUR")]);
-    eigene_preise(p, "wand/kern", "Brettsperrholz", &[(HOLZWAND, 110., "EUR"), ("Anstrich der Holzwand", 12., "EUR")]);
+    eigene_preise(p, "wand/kern", HOLZ, &[(HOLZWAND, 110., "EUR"), ("Anstrich der Holzwand", 12., "EUR")]);
 }
 pub(crate) fn festhalten(p: &mut Plan, name: &str) {
     Auftrag::StandFesthalten { name: name.into(), variante: None }.ausfuehren(p).expect("Stand");
@@ -114,7 +116,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     match ix {
         2 => festhalten(p, "Entwurf"),
         3 => {
-            eigene_preise(p, "wand/kern", "Brettsperrholz", &[(HOLZWAND, 110., "CHF")]);
+            eigene_preise(p, "wand/kern", HOLZ, &[(HOLZWAND, 110., "CHF")]);
             budget(40_000.).ausfuehren(p).expect("Budget");
         }
         4 => {
@@ -132,13 +134,16 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         aenderung_zeigen(p, FENSTER);
     }
 }
-/// Klickt auf das erste Bauteil einer Position.
+/// Klickt auf das Bauteil mit dem größten Unterschied. Eine Leistung kann in
+/// mehreren Positionen stehen, etwa je Fensterart.
 pub(crate) fn aenderung_zeigen(p: &mut Plan, position: &str) {
     let lv = p.leistungen_rechnen(false);
     let v = p.fortschreibung.vergleichen(&lv, &p.book).expect("Vergleich");
     let v = (*v).as_ref().expect("Vergleich");
-    let q = v.posten.iter().find(|q| q.kurztext.contains(position)).expect(position);
-    p.kostenaenderung_zeigen(q, &q.teile[0]).expect("Bauteil");
+    let hier = v.posten.iter().filter(|q| q.kurztext.contains(position));
+    let teile = hier.flat_map(|q| q.teile.iter().map(move |t| (q, t)));
+    let (q, t) = teile.max_by_key(|(_, t)| t.anteile.summe().abs()).expect(position);
+    p.kostenaenderung_zeigen(q, t).expect("Bauteil");
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 # KUE-01 · Zonen für die Kühlung
 
-**Stand 29. Dezember 2026: Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen.**
+**Stand 29. Dezember 2026: Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.**
 
 Die Kühlung verwendet dieselben Zonen wie Heizung und Energie. Modell, Grenzflächen, Handrechnung und Übergabe beschreibt der gemeinsame Bericht [Thermische Zonen](../ENE-01/Thermische-Zonen.md). Hier steht, was die Kühlung zusätzlich braucht.
 

@@ -1,6 +1,6 @@
 # STR-09 · Umbauzustände
 
-Stand 29. Dezember 2026 · Status: in Prüfung. Die Tests sind geschrieben, aber noch nicht ausgeführt.
+Stand 29. Dezember 2026 · Status: in Prüfung. Die Tests sind im gemeinsamen Lauf des Blocks bestanden, die Prüfbilder noch nicht aufgenommen.
 
 ## Was das Paket leistet
 
@@ -25,6 +25,8 @@ Das Gleichgewicht allein zeigt eine fehlende Abfangung nicht: Die Decke spannt d
 ### Änderung am Überschlag für Holzbalkendecken
 
 Wände und Stützen, die auf einer Holzbalkendecke stehen, gingen bisher über die Mitte der Rasterzelle an die Auflager. Jetzt zählt ihre genaue Lage. Steht eine Wand auf einem Auflager, geht ihre Last unmittelbar dorthin. Die Summe bleibt gleich, die Verteilung auf die Wände ändert sich etwas. Das betrifft auch Projekte ohne Umbau.
+
+Ein Streifen der Holzbalkendecke mit eigener Spannweite zählt jetzt ab 1 m Breite. Bisher blieben Streifen weg, die schmaler als ein Viertel ihrer Länge sind. Eine Platte verteilt dort quer, Holzbalken tragen jeder für sich.
 
 ## Eigene Festlegungen
 
@@ -76,8 +78,8 @@ Am Referenzumbau entfällt im Erdgeschoss die tragende Wand A auf 3,00 m und wir
 | Handrechnung vor dem ersten Lauf | liegt vor |
 | Übersetzung von Programm und Tests in PLAN | ohne Fehler am 29. Dezember 2026 |
 | Übersetzung der Tests im Kern | ohne Fehler am 29. Dezember 2026 |
-| Tests im Kern, `Tragwerk/src/umbau/tests.rs` | geschrieben, nicht ausgeführt |
-| Tests in PLAN, `src/tragwerksumbau/tests.rs` | geschrieben, nicht ausgeführt |
+| Tests im Kern, `Tragwerk/src/umbau/tests.rs` | bestanden |
+| Tests in PLAN, `src/tragwerksumbau/tests.rs` | bestanden |
 | Vier Prüfbilder, `src/fensterprobe/lastabtragsbild.rs` | vorbereitet, nicht aufgenommen |
 | Bedienung im echten Fenster | offen |
 | Unabhängige fachliche Gegenprobe | **offen** |

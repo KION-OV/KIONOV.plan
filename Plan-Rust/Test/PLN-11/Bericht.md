@@ -1,6 +1,6 @@
 # PLN-11 · Revision am Blatt
 
-**Stand 29. Dezember 2026:** Programm und Tests übersetzen. Kein Test dieses Pakets ist bisher gelaufen, die Prüfbilder sind noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem Programmcode fest.
 

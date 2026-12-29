@@ -257,10 +257,12 @@ impl Belegung {
             let (rechts, unten) = (x.rem_euclid(2) == 1, y.rem_euclid(2) == 1);
             let quer = if rechts { verbunden.contains(&(f, true)) } else { verbunden.contains(&((f.0 - 1, f.1), true)) };
             let hoch = if unten { verbunden.contains(&(f, false)) } else { verbunden.contains(&((f.0, f.1 - 1), false)) };
-            // Mit Verbindung hinaus ins Nachbarfeld, sonst zurück ins eigene.
+            // Die Schleife läuft um den Baum herum. Eine Verbindung zur Seite
+            // ersetzt die senkrechte Kante im eigenen Feld, eine Verbindung
+            // nach oben oder unten die waagrechte.
             [
-                (if rechts == quer { x + 1 } else { x - 1 }, y),
-                (x, if unten == hoch { y + 1 } else { y - 1 }),
+                if quer { (if rechts { x + 1 } else { x - 1 }, y) } else { (x, if unten { y - 1 } else { y + 1 }) },
+                if hoch { (x, if unten { y + 1 } else { y - 1 }) } else { (if rechts { x - 1 } else { x + 1 }, y) },
             ]
         };
         let ort = |(x, y): Feld| {

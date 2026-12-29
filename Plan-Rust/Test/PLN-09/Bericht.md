@@ -1,6 +1,6 @@
 # PLN-09 · Leistungsverzeichnis
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.
 
 Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv). Sie sind von Hand gerechnet und lagen vor dem ersten Programmlauf fest. Alle Preise im Prüfblatt und in den Tests sind erfunden.
 
@@ -51,13 +51,22 @@ Das Fenster mit zwei Flügeln hat 1,51 × 1,385 m = 2,09135 m², das mit einem F
 
 | Wand | Rechnung | m² |
 |---|---|---:|
-| Nord | 9,80 × 2,50 − 3 × 2,09135 | 18,22595 |
-| Ost | 8,80 × 2,50 − 1,39885 | 20,60115 |
-| Süd | 9,80 × 2,50 − 2,09135 − 3,47635 | 18,93230 |
-| West | 8,80 × 2,50 − 3 × 1,39885 | 17,80345 |
-| **Summe** | Abzüge 17,43715 | **75,56285** |
+| Nord | 9,80 × 2,50 + 1,92340 − 3 × 2,09135 | 20,14935 |
+| Ost | 8,80 × 2,50 + 15,28382 − 1,39885 | 35,88497 |
+| Süd | 9,80 × 2,50 + 1,92340 − 2,09135 − 3,47635 | 20,85570 |
+| West | 8,80 × 2,50 + 15,28382 − 3 × 1,39885 | 33,08727 |
+| **Summe** | Abzüge 17,43715 | **109,97729** |
 
-Bei 110 EUR je m² sind das **8.311,91 EUR**.
+Bei 110 EUR je m² ergeben die vier gerundeten Beträge **12.097,51 EUR**.
+
+**Wandkopf unter dem Dach.** Seit BIM-13 reicht die Holzwand über der Dachplatte weiter bis zur Dachunterseite. Die erste Handrechnung endete an der Dachplatte und kam auf 75,56285 m². Das fiel beim ersten gemeinsamen Testlauf auf. Die Menge im Modell war richtig.
+
+Das Satteldach hat 35° Neigung, tan 35° = 0,7002075. Seine Unterseite trifft in der Außenflucht der Wand auf die Oberkante der Dachplatte. Der First liegt um die halbe Haustiefe von 4,68 m weiter innen, die halbe Hauslänge ist 5,18 m. Die Holzwand ist 0,12 m dick und liegt 0,22 bis 0,34 m hinter der Außenflucht. An den Ecken stoßen die Köpfe auf Gehrung. PLAN rundet die Traufhöhe auf ganze Millimeter, 0,415 / cos 35° = 0,50662 m auf 0,507 m. Dadurch liegt das Dach 0,00038 m höher.
+
+- Giebel Ost und West, je Wand: 0,7002075 × (4,68² − (0,34³ − 0,22³) / (3 × 0,12)) + 0,00038 × 8,80 = 15,28049 + 0,00333 = **15,28382 m²**
+- Traufe Nord und Süd, je Wand: 0,7002075 × (5,18 × (0,34² − 0,22²) − ⅔ × (0,34³ − 0,22³)) / 0,12 + 0,00038 × 9,80 = 1,91969 + 0,00371 = **1,92340 m²**
+
+Die Fläche ist jeweils das Volumen der schräg abgeschnittenen Schicht geteilt durch ihre Dicke.
 
 ### Fenster und Außentüren: Fenster
 
@@ -76,7 +85,7 @@ Das Nordfenster im Obergeschoss bei x = 1,80 m wird von 1,51 auf 2,01 m verbreit
 | Position | Stand | Heute | Unterschied |
 |---|---:|---:|---:|
 | Fenster | 41,43065 | 42,12315 | +0,6925 |
-| Holzwand | 75,56285 | 74,87035 | −0,6925 |
+| Holzwand | 109,97729 | 109,28479 | −0,6925 |
 
 Der Vergleich muss bei der Holzwand genau die Nordwand nennen.
 
@@ -121,4 +130,4 @@ Ein Austauschformat lohnt sich, sobald ein Büro die Positionen in einem Ausschr
 - **Mehrere Häuser.** Das Leistungsverzeichnis gilt wie die Baukosten für das aktive Haus.
 - **Sprache.** Positionen, PDF und CSV sind deutsch.
 - **Rechenzeit.** Bei offenem Fenster rechnet das Leistungsverzeichnis nach jeder Änderung im Vordergrund. Beim Ziehen mit der Maus wartet es bis zum Loslassen. Gemessen ist die Zeit nicht.
-- **Wandmengen.** BIM-48 ändert gleichzeitig die Wandmengen. Weichen danach Sollwerte ab, ist zuerst die Handrechnung zu prüfen.
+- **Wandmengen.** Nach dem Zusammenführen mit BIM-48 wichen nur die Holzwände ab. Der Grund war der fehlende Wandkopf in der Handrechnung, nicht BIM-48.

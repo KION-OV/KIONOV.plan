@@ -1,6 +1,6 @@
 # PLN-13 · Gemeinsame Zeichenregeln und Ausführungsgrundriss 1:50
 
-**Stand 29. Dezember 2026:** Programm und Tests übersetzen ohne Fehler. Kein Test dieses Pakets ist bisher gelaufen, kein Prüfbild ist aufgenommen. Ob nach dem Blatt gebaut werden kann, ist deshalb noch nicht am Bild geprüft. Tests und Bilder folgen im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem ersten Lauf fest.
 
@@ -53,7 +53,7 @@ Prüfbilder: sechs Bilder `Ausfuehrungsgrundriss-…`. Das ganze Blatt des Wohnh
 
 ## Grenzen
 
-- **Durchbrüche fehlen.** Aussparungen in Wand und Decke stehen im Aussparungsplan aus PLN-15. Sobald beide Zweige zusammengeführt sind, gehören sie auch in den Grundriss.
+- **Durchbrüche fehlen.** Aussparungen in Wand und Decke stehen im Aussparungsplan aus PLN-15. Im Grundriss selbst sind sie noch nicht eingetragen.
 - **Installation fehlt.** Leuchten, Dosen und Lüftung stehen auf den Installationsplänen aus PLN-19.
 - **Maße aus dem Entwurf.** Von Hand gesetzte Maße des Entwurfsgrundrisses gehen nicht in das Ausführungsblatt über.
 - **Texte versetzen.** Eine im Grundriss versetzte Beschriftung gilt auch hier, wenn beide Blätter dieselbe Kennung verwenden. Maßzahlen der neuen Ketten lassen sich über den Auftrag versetzen, am Blatt selbst noch nicht ziehen.

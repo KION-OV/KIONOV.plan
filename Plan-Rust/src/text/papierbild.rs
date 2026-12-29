@@ -8,8 +8,8 @@ use eframe::egui::{vec2, Pos2, Rect};
 
 const PAPIER: u32 = 0xffffff;
 const LINIE: u32 = 0x536b79;
-/// Inter im PDF läuft bis 9 % breiter als die Helvetica-Tabelle.
-const LAUFWEITE: f32 = 1.1;
+/// Kleiner Rand um jede Textzeile.
+const LAUFWEITE: f32 = 1.02;
 /// Ein Text darf bis zu 25 cm wandern. Vorher findet er in jedem Plan Platz.
 const WEITE: f32 = 250.;
 

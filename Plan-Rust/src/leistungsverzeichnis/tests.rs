@@ -1,5 +1,6 @@
 //! PLN-09 · Prüfungen gegen `Test/PLN-09/Pruefblatt.csv`. Die Sollwerte sind
-//! vor dem ersten Lauf von Hand gerechnet. Alle Preise sind erfunden.
+//! von Hand gerechnet. Der Wandkopf unter dem Dach kam nach dem ersten Lauf
+//! dazu, siehe `Test/PLN-09/Bericht.md`. Alle Preise sind erfunden.
 use super::auftrag::Auftrag;
 use super::vergleich::{vergleichen as unterschiede, Art};
 use super::*;
@@ -34,6 +35,8 @@ const D: Achse = (Pt { x: 4., y: 5.9 }, Pt { x: 4., y: 9. });
 const TRENNWAND: &str = "02.07.03.03.B";
 const HOLZWAND: &str = "07.01.10.02.C";
 const FENSTER: &str = "03.05.02.01.A";
+/// Holzwand einer Traufseite zwischen Dachplatte und Dachunterseite in m².
+const TRAUFE: f64 = 1.9233987;
 const PREISE: [(&str, i64); 3] = [(TRENNWAND, 4000), (HOLZWAND, 11000), (FENSTER, 48000)];
 
 fn erfunden() -> &'static Katalog {
@@ -164,10 +167,11 @@ fn holzwaende_stimmen_mit_der_handrechnung() {
             ("H7", euro(q.cent)),
         ]),
     );
-    // Vor Abzug steht die volle Wandfläche: 9,80 × 2,50 m an der Nordwand.
+    // Vor Abzug steht die volle Wandfläche: 9,80 × 2,50 m an der Nordwand und
+    // das Stück bis unter das Dach.
     let nord = waende(pruefung::plan(&p, OG), &[NORD])[0].id;
     let a = q.ansaetze.iter().find(|a| a.objekt == Some(nord)).unwrap();
-    nah(a.menge.brutto.unwrap(), 24.5);
+    nah(a.menge.brutto.unwrap(), 24.5 + TRAUFE);
     assert_eq!(a.menge.abzuege.len(), 3);
     assert!(matches!(a.bezug, Bezug::Strecke(..)));
 }
@@ -240,12 +244,17 @@ fn positionen_ergeben_die_baukosten_und_offenes_zaehlt_nie_als_null() {
 fn einzelpreis_uebermisst_nach_seiner_eigenen_regel() {
     let mut p = haus();
     let g = kosten_von(&p, Some(erfunden()));
-    let nord = waende(pruefung::plan(&p, OG), &[NORD])[0].id;
-    let passt = |b: &&Bauteil| b.posten.art == "wand/kern" && b.posten.geschoss == OG && b.posten.objekt == Some(nord);
-    let e = g.bauteile.iter().find(passt).unwrap().posten.einzel.clone().unwrap();
+    // Ein Einzelpreis gilt nur für das eine Bauteil, darum bekommt ihn jede Wand.
+    let schluessel = [NORD, SUED].map(|achse| {
+        let id = waende(pruefung::plan(&p, OG), &[achse])[0].id;
+        let passt = |b: &&Bauteil| b.posten.art == "wand/kern" && b.posten.geschoss == OG && b.posten.objekt == Some(id);
+        g.bauteile.iter().find(passt).unwrap().posten.einzel.clone().unwrap().schluessel
+    });
     // Grenze 2,50 m²: Fenster mit 2,09 m² bleiben in der Menge, das
     // dreiteilige Fenster mit 3,48 m² geht ab.
-    set_price(&mut p.book.costs, &e.schluessel, 500.);
+    for s in &schluessel {
+        set_price(&mut p.book.costs, s, 500.);
+    }
     let v = lv(&p);
     let zu = |achse| {
         let id = waende(pruefung::plan(&p, OG), &[achse])[0].id;
@@ -254,10 +263,10 @@ fn einzelpreis_uebermisst_nach_seiner_eigenen_regel() {
     };
     let a = zu(NORD).unwrap();
     assert_eq!(a.menge.einheit, Einheit::Kubikmeter);
-    nah(a.menge.wert.unwrap(), 9.8 * 2.5 * 0.12);
+    nah(a.menge.wert.unwrap(), (9.8 * 2.5 + TRAUFE) * 0.12);
     assert!(a.menge.abzuege.is_empty() && a.menge.herleitung.contains("3 Öffnungen bis"));
     let a = zu(SUED).unwrap();
-    nah(a.menge.brutto.unwrap(), 9.8 * 2.5 * 0.12);
+    nah(a.menge.brutto.unwrap(), (9.8 * 2.5 + TRAUFE) * 0.12);
     nah(a.menge.abzuege[0].wert, 2.51 * 1.385 * 0.12);
     assert_eq!(a.menge.abzuege.len(), 1);
 }

@@ -55,9 +55,18 @@ fn orientation(p: Pos2, a: f32) -> Vec2 {
     let (s, c) = a.sin_cos();
     vec2(c * p.x - s * p.y, s * p.x + c * p.y)
 }
+/// Textbreite in der Schrift Inter, mit der Bildschirm und PDF zeichnen.
 pub(crate) fn width(t: &str, size: f32, bold: bool) -> f32 {
-    // Breiten der beiden Helvetica-Schnitte in 1/1000 em. Die Maßzahlen
-    // bleiben rechtsbündig, auch wenn Titel oder Projekt unterschiedlich sind.
+    static BREITEN: std::sync::OnceLock<[std::collections::HashMap<char, f32>; 2]> = std::sync::OnceLock::new();
+    let breiten = BREITEN.get_or_init(|| {
+        [crate::planbuch::schriftbreiten(false), crate::planbuch::schriftbreiten(true)]
+    });
+    let breite = &breiten[usize::from(bold)];
+    t.chars().map(|c| breite.get(&c).copied().unwrap_or(0.6)).sum::<f32>() * size
+}
+
+/// Breiten der beiden Helvetica-Schnitte in 1/1000 em, nur für [`document`].
+fn helvetica(t: &str, size: f32, bold: bool) -> f32 {
     let style = |r: usize, b: usize| if bold { b } else { r };
     let units: usize = t
         .chars()
@@ -1429,7 +1438,10 @@ fn stream(page: &Page) -> Result<String, String> {
                 let y = page.h - q.y - half * sin - 0.34 * size * cos;
                 let font = if *bold { "F2" } else { "F1" };
                 let text = literal(t)?;
-                writeln!(s,"BT /{font} {size:.4} Tf {cos:.6} {sin:.6} {:.6} {cos:.6} {x:.4} {y:.4} Tm ({text}) Tj ET",-sin).unwrap();
+                // Das Blatt ist mit den Breiten von Inter gesetzt. Helvetica
+                // läuft schmaler und wird auf dieselbe Breite gestreckt.
+                let streckung = 200. * half / helvetica(t, *size, *bold).max(0.01);
+                writeln!(s,"BT /{font} {size:.4} Tf {streckung:.2} Tz {cos:.6} {sin:.6} {:.6} {cos:.6} {x:.4} {y:.4} Tm ({text}) Tj ET",-sin).unwrap();
             }
         }
     }

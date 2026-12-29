@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026 · Paket HEI-02 · nur synthetische Daten
 
-> **Prüfstand:** Tests geschrieben, noch nicht ausgeführt. Das Prüfbild ist vorbereitet, noch nicht aufgenommen. Die Zahlen unten sind Sollwerte aus der Handrechnung vor dem ersten Lauf. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus.
+> **Prüfstand:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Das Prüfbild ist noch nicht aufgenommen. Die Zahlen unten standen vor dem ersten Lauf in der Handrechnung. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus.
 
 ## Umfang
 
@@ -87,7 +87,7 @@ Referenzraum links aus HEI-01: 20 °C, Heizlast 624,352 W, lichte Fläche 10,64 
 cargo test --locked --offline --release -p kionov-plan heizlast::
 ```
 
-Alle Tests sind geschrieben und noch nicht ausgeführt.
+Alle Tests sind im gemeinsamen Lauf des Blocks bestanden.
 
 | Test | Prüft |
 | --- | --- |

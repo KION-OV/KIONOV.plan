@@ -70,7 +70,10 @@ pub(crate) fn zwei_zonen() -> R<Box<Plan>> {
     l.eingabe = 1;
     l.raeume.insert(a.clone(), lueftung::Raumluft { name: "Wohnen".into(), zuluft: menge(60.), abluft: None });
     l.raeume.insert(b.clone(), lueftung::Raumluft { name: "Bad".into(), zuluft: None, abluft: menge(60.) });
-    let weg = lueftung::Weg { id: 1, von: a.clone(), nach: b, tuer: None, name: "Türspalt".into(), menge: None };
+    // Die Überströmung ist vorgegeben. Aus den Raumwerten folgt sie nicht, weil
+    // die Abluft im Wohnraum und die Zuluft im Bad offen sind.
+    let (von, name) = (a.clone(), "Türspalt".into());
+    let weg = lueftung::Weg { id: 1, von, nach: b, tuer: None, name, menge: menge(60.) };
     l.wege.insert(1, weg);
     book.heizung.eingabe = 1;
     let luft = Some(Luft::Luftwechsel { wert: Kennwert { wert: 0.5, quelle: quelle(), eingabe: 1 } });

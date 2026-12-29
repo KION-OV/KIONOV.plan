@@ -99,7 +99,7 @@ fn rohr_pruefen(k: &Kreis) {
     let s: Vec<_> = k.rohr.windows(2).collect();
     for (i, a) in s.iter().enumerate() {
         assert!((a[0].x - a[1].x).abs() < 1e-6 || (a[0].y - a[1].y).abs() < 1e-6, "rechtwinklig");
-        for b in &s[i + 2..] {
+        for b in s.iter().skip(i + 2) {
             let (lo, hi) = (|w: &[Pt], f: fn(&Pt) -> f64| f(&w[0]).min(f(&w[1])), |w: &[Pt], f: fn(&Pt) -> f64| f(&w[0]).max(f(&w[1])));
             let frei = |f: fn(&Pt) -> f64| hi(a, f) < lo(b, f) - 0.05 || hi(b, f) < lo(a, f) - 0.05;
             let nachbar = a.iter().any(|p| b.iter().any(|q| p.dist(*q) < k.abstand + 1e-6));

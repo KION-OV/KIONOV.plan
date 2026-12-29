@@ -1,6 +1,6 @@
 # ENE-01 und KUE-01 · Thermische Zonen
 
-**Stand 29. Dezember 2026: Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Testlauf.**
+**Stand 29. Dezember 2026: Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.**
 
 PLAN fasst Räume zu thermischen Zonen zusammen. Es gibt genau ein Zonenmodell für Energie, Heizung und Kühlung. Was die Kühlung betrifft, steht zusätzlich in [KUE-01](../KUE-01/Zonen-fuer-die-Kuehlung.md).
 
@@ -111,7 +111,7 @@ Die Tabelle beschreibt den Stand beider Module. Ein Einlesen dieser Übergabe gi
 |---|---|
 | Handrechnung | gerechnet am 29. Dezember 2026, vor dem Programm |
 | Programm und Tests übersetzen | siehe Commit des Pakets |
-| [Prüffälle](../../src/zonen/tests.rs), [Bedientest](../../src/zonen/bedientest.rs) | geschrieben, nicht ausgeführt |
+| [Prüffälle](../../src/zonen/tests.rs), [Bedientest](../../src/zonen/bedientest.rs) | bestanden |
 | Prüfbilder „Zonen-…“ in der Fensterprobe | vorbereitet, nicht aufgenommen |
 | Fachliche Gegenprobe durch eine zweite Person | offen |
 | Rechenzeit an großen Gebäuden | nicht gemessen |

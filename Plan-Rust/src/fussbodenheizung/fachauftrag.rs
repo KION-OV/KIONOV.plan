@@ -30,11 +30,18 @@ fn schema() -> Value {
     let ganz_offen = json!({"type": ["integer", "null"]});
     let wahl = |w: Vec<&str>| json!({"type": "string", "enum": w});
     let feld = |v: &Value| json!({"type": "array", "items": v});
-    let oder_leer = |v: &Value| json!({"anyOf": [v, {"type": "null"}]});
-    let beleg = objekt(&["quelle", "stand"], json!({"quelle": text, "stand": text}));
-    let wert = oder_leer(&objekt(&["wert"], json!({"wert": zahl, "beleg": beleg})));
-    let ort = objekt(&["x", "y"], json!({"x": zahl, "y": zahl}));
-    let randzone = oder_leer(&objekt(&[], json!({"breite": zahl, "abstand": zahl, "waende": feld(&ganz)})));
+    // Das Schema hat eine feste Größengrenze. Innere Objekte stehen deshalb
+    // ohne „additionalProperties“, Unbekanntes weist der [`Vorgang`] beim
+    // Lesen ab.
+    let innen = |noetig: &[&str], felder: Value| json!({"type": "object", "required": noetig, "properties": felder});
+    let oder_leer = |mut v: Value| {
+        v["type"] = json!(["object", "null"]);
+        v
+    };
+    let beleg = innen(&["quelle", "stand"], json!({"quelle": text, "stand": text}));
+    let wert = oder_leer(innen(&["wert"], json!({"wert": zahl, "beleg": beleg})));
+    let ort = innen(&["x", "y"], json!({"x": zahl, "y": zahl}));
+    let randzone = oder_leer(innen(&[], json!({"breite": zahl, "abstand": zahl, "waende": feld(&ganz)})));
     let raum = objekt(
         &[],
         json!({"name": text, "ebene": ganz, "punkt": ort, "verteiler": ganz_offen, "heizkreis": ganz_offen,
@@ -47,8 +54,8 @@ fn schema() -> Value {
         &[],
         json!({"name": text, "ebene": ganz, "ort": ort, "drehung": zahl, "breite": zahl, "tiefe": zahl, "hoehe": zahl}),
     );
-    let rohr = oder_leer(&objekt(&[], json!({"bezeichnung": text, "aussen": zahl, "wand": zahl, "lambda": zahl, "beleg": beleg})));
-    let stoff = objekt(&["stoff", "wert"], json!({"stoff": text, "wert": {"type": ["number", "null"]}, "beleg": beleg}));
+    let rohr = oder_leer(innen(&[], json!({"bezeichnung": text, "aussen": zahl, "wand": zahl, "lambda": zahl, "beleg": beleg})));
+    let stoff = innen(&["stoff", "wert"], json!({"stoff": text, "wert": {"type": ["number", "null"]}, "beleg": beleg}));
     let vorgaben = objekt(
         &[],
         json!({"kreislaenge": wert, "boden_aufenthalt": wert, "boden_bad": wert, "boden_rand": wert, "feldlaenge": wert,

@@ -14,6 +14,7 @@ B12;Ablauf im Raum Nordost, Oberkante Rost;-0.0370;m;0.0005;0 - 0.015 * 2.4687
 B13;Ablauf im Raum Nordost, steilste Flaeche;2.3144;%;0.01;0.037030 / 1.60
 B14;Estrich am Ablauf;27.97;mm;0.1;65 - 37.03
 B15;Stufe nach Wechsel Nordost auf Heizestrich;0.045;m;0.0005;0.155 - 0.110
+B16;EG Bodenflaeche im Raumbuch;88.81;m2;0.002;B5 - B4 = 92.671 - 3.861
 D1;EG Rasterdecke;18.432;m2;0.001;5.76 * 3.20
 D2;EG abgehaengte Gipskartondecke;12.032;m2;0.001;3.76 * 3.20
 D3;EG Deckenputz;17.5398;m2;0.001;9.64 * 2.22 - 3.861

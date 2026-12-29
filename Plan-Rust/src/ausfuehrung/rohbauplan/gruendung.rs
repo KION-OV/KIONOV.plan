@@ -2,7 +2,10 @@
 //! gelten über ±0,00. Was das Modell nicht kennt, etwa eine Erdung, steht als
 //! offener Punkt auf dem Blatt.
 use super::decke::{ausschnitt, ohne};
-use super::rohwand::{waende, Rohwand};
+use super::{
+    plattenkante,
+    rohwand::{waende, Rohwand},
+};
 use crate::{
     ausbau::geometrie::Flaeche,
     baukoerper::{
@@ -115,7 +118,7 @@ pub(crate) fn vorhanden(book: &Book) -> bool {
 
 /// Rohbau der untersten Platten. Wie in der Mengenliste liegt die Platte des
 /// untersten Geschosses ohne andere Angabe auf dem Boden.
-fn platten(book: &Book) -> Vec<Bodenplatte> {
+fn platten(doc: &Doc, book: &Book) -> Vec<Bodenplatte> {
     let g = &book.volumes.footings;
     let mut out = Vec::new();
     if let Some(h) = &book.house {
@@ -127,11 +130,12 @@ fn platten(book: &Book) -> Vec<Bodenplatte> {
             let treppen = h.loecher(ix).into_iter().filter(|(a, b)| platte::loch_ok(&f.plate.outline, *a, *b).is_ok());
             let rechteck = |(a, b): (Pt, Pt)| vec![a, Pt::new(b.x, a.y), b, Pt::new(a.x, b.y)];
             let loecher = treppen.map(rechteck).chain(crate::teilgeschoss::platte::loecher(book, ix));
-            let flaeche = (platte::flaeche(&f.plate.outline) - crate::mengen::plattenabzug(h, book, ix)).max(0.);
+            let umriss = plattenkante::umriss(doc, book, ix).unwrap_or_else(|| f.plate.outline.clone());
+            let flaeche = (platte::flaeche(&umriss) - crate::mengen::plattenabzug(h, book, ix)).max(0.);
             out.push(Bodenplatte {
                 name: if ix == 0 { "Bodenplatte".into() } else { format!("Bodenplatte {}", book.level_name(ix)) },
-                umriss: f.plate.outline.clone(),
-                netto: ohne(&f.plate.outline, loecher),
+                netto: ohne(&umriss, loecher),
+                umriss,
                 z: [h.z(ix) - f.plate.depth(), h.z(ix) - f.plate.finish],
                 flaeche,
                 beton: flaeche * f.plate.slab,
@@ -165,7 +169,7 @@ pub(crate) fn gruendung(doc: &Doc, book: &Book) -> Gruendung {
             Err(e) => offen.push(format!("{}: {e}", f.label)),
         }
     }
-    let platten = platten(book);
+    let platten = platten(doc, book);
     let boden = platten.iter().map(|p| p.z[1]).fold(f64::MIN, f64::max);
     let boden = if boden > f64::MIN { boden } else { 0. };
 

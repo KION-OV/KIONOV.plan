@@ -1,5 +1,6 @@
 //! PLN-10 · Prüfungen gegen `Test/PLN-10/Pruefblatt.csv`. Die Sollwerte sind
-//! vor der Umsetzung von Hand gerechnet. Alle Preise, Kurse und Budgets sind
+//! von Hand gerechnet. Der Wandkopf unter dem Dach kam nach dem ersten Lauf
+//! dazu, siehe `Test/PLN-09/Bericht.md`. Alle Preise, Kurse und Budgets sind
 //! erfunden.
 use super::angaben::{Budget, Kostenkopf, Kurs, Lage, WAEHRUNG};
 use super::auftrag::{stand_heute, vergleich, Auftrag};
@@ -253,15 +254,18 @@ fn fensterpreis_und_wandflaeche_zugleich_am_referenzhaus() {
     p.baukosten_aendern(&auf(10.)).unwrap();
     let v = vergleich(&p.doc, &p.book, None, None).unwrap();
     geht_auf(&v);
-    let (f, w) = (posten(&v, FENSTER), posten(&v, HOLZWAND));
+    // Je Fensterart gibt es eine Position. Das Prüfblatt zählt alle zusammen.
+    let fenster: Vec<_> = v.posten.iter().filter(|p| p.kurztext.contains(FENSTER)).collect();
+    let alle = |wert: fn(&Posten) -> i64| euro(fenster.iter().map(|p| wert(p)).sum());
+    let w = posten(&v, HOLZWAND);
     let summe = |s: &Option<super::vergleich::Seite>| euro(s.as_ref().unwrap().cent.unwrap());
     vergleichen(
         blatt_mit('H'),
         Masse::from([
-            ("H1", summe(&f.alt)),
-            ("H2", summe(&f.neu)),
-            ("H3", euro(f.anteile.menge)),
-            ("H4", euro(f.anteile.preis)),
+            ("H1", alle(|p| p.alt.as_ref().unwrap().cent.unwrap())),
+            ("H2", alle(|p| p.neu.as_ref().unwrap().cent.unwrap())),
+            ("H3", alle(|p| p.anteile.menge)),
+            ("H4", alle(|p| p.anteile.preis)),
             ("H5", summe(&w.alt)),
             ("H6", euro(w.anteile.menge)),
             ("H7", euro(posten(&v, "Anstrich").anteile.neu)),
@@ -467,29 +471,29 @@ fn laufender_baupreis_nennt_budget_und_letzten_stand() {
     let budget = |betrag, mit_aufschlaegen| Auftrag::Budget { betrag: Some(betrag), mit_aufschlaegen };
     assert_eq!(abstand(&p), None);
     // Ohne jeden Preis gibt es keinen Abstand, schon gar nicht das volle Budget.
-    budget(30_000., false).ausfuehren(&mut p).unwrap();
+    budget(34_200., false).ausfuehren(&mut p).unwrap();
     let a = abstand(&p).unwrap();
-    assert!(a.kurz.is_empty() && !a.warnt && a.saetze[0].contains("30.000 €"), "{a:?}");
+    assert!(a.kurz.is_empty() && !a.warnt && a.saetze[0].contains("34.200 €"), "{a:?}");
     frueher(&mut p);
     festhalten(&mut p, FRUEHER);
     spaeter(&mut p);
-    // 30.000,00 − 29.774,53 = 225,47 EUR
+    // 34.200,00 − 33.973,10 = 226,90 EUR
     let a = abstand(&p).unwrap();
-    assert_eq!((a.kurz.as_str(), a.warnt), ("225 € unter Budget", false));
-    assert_eq!(a.saetze[0], "Bis zum Budget von 30.000 € sind es noch 225 €.");
+    assert_eq!((a.kurz.as_str(), a.warnt), ("227 € unter Budget", false));
+    assert_eq!(a.saetze[0], "Bis zum Budget von 34.200 € sind es noch 227 €.");
     assert!(a.saetze[1].contains("fehlt noch ein Preis"), "{a:?}");
-    assert!(a.saetze.iter().any(|s| s.starts_with("Seit dem Stand „Vorentwurf“") && s.ends_with("sind es 1.349 € mehr.")));
+    assert!(a.saetze.iter().any(|s| s.starts_with("Seit dem Stand „Vorentwurf“") && s.ends_with("sind es 1.659 € mehr.")));
     assert!(a.saetze.iter().any(|s| s.contains("andere Mengen 256 € mehr, andere Preise 421 € mehr")), "{a:?}");
-    // 29.000,00 − 29.774,53 = −774,53 EUR
-    budget(29_000., false).ausfuehren(&mut p).unwrap();
+    // 33.000,00 − 33.973,10 = −973,10 EUR
+    budget(33_000., false).ausfuehren(&mut p).unwrap();
     let a = abstand(&p).unwrap();
-    assert_eq!((a.kurz.as_str(), a.warnt), ("775 € über Budget", true));
-    assert_eq!(a.saetze[0], "Das Budget von 29.000 € ist um 775 € überschritten.");
+    assert_eq!((a.kurz.as_str(), a.warnt), ("973 € über Budget", true));
+    assert_eq!(a.saetze[0], "Das Budget von 33.000 € ist um 973 € überschritten.");
     budget(40_000., true).ausfuehren(&mut p).unwrap();
     assert!(abstand(&p).unwrap().saetze.iter().any(|s| s.contains("noch nicht eingetragen und fehlen")));
     // Ohne Budget bleibt der Abstand zum letzten Stand.
     Auftrag::Budget { betrag: None, mit_aufschlaegen: false }.ausfuehren(&mut p).unwrap();
-    assert_eq!(abstand(&p).unwrap().kurz, "1.349 € mehr als im letzten Stand");
+    assert_eq!(abstand(&p).unwrap().kurz, "1.659 € mehr als im letzten Stand");
 }
 
 #[test]
@@ -585,7 +589,7 @@ fn ki_agent_nutzt_dieselbe_fachoperation_und_gibt_auskunft() {
     festhalten(&mut p, FRUEHER);
     spaeter(&mut p);
     let auszug = (FACHAUFTRAG.auszug)(&p).unwrap().to_string();
-    assert!(auszug.contains("\"zusammen_eur\":1349.18"), "{auszug}");
+    assert!(auszug.contains("\"zusammen_eur\":1658.91"), "{auszug}");
     let v = (FACHAUFTRAG.vorschau)(&p, r#"{"vorgang":"vergleichen"}"#).unwrap();
     assert!(v.auskunft && v.aenderungen.len() > 4);
     assert!((FACHAUFTRAG.vorschau)(&p, r#"{"vorgang":"vergleichen","von":"fehlt"}"#).is_err());

@@ -72,6 +72,8 @@ fn eine_gruppe_laesst_sich_im_bauteil_korrigieren() {
     // Die Angaben öffnen sich im Fenster „Anschluss ausarbeiten“.
     let mut ui = pruefung();
     druecke(&mut ui, "Abdichtung ergänzen");
+    let meldung = ui.plan.notice.as_ref().map(|n| n.0.as_str());
+    assert_eq!(ui.plan.anschlussdetail.offen(), Some(10), "Dialog offen: {}, Meldung: {meldung:?}", ui.plan.campaign.open);
     ui.tippe("Innere Abdichtung", "Probeband");
     druecke(&mut ui, "In den Vorschlag übernehmen");
     assert!(ui.plan.campaign.open && ui.plan.book.anschlussdetails.is_empty());

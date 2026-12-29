@@ -3,7 +3,10 @@
 //! Bodenplatte.
 use super::aussparung::{aussparungen, platte_name, Aussparung, Bezug, Traeger};
 use super::blatt::{hauptrichtung, mitte, wert, wort, Blatt, Kanten, Reihe, Seite, Spalte};
-use super::rohwand::{dot, quer, waende, Rohwand};
+use super::{
+    plattenkante,
+    rohwand::{dot, quer, waende, Rohwand},
+};
 use crate::{
     ausbau::geometrie as flaechen,
     ausfuehrung::{
@@ -55,8 +58,8 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         return Err("In diesem Geschoss gibt es keine Aussparungen.".into());
     }
     let waende = waende(h.doc(v.doc, ix), v.book, h.levels[ix].clear);
-    let unten = &h.levels[ix].plate.outline;
-    let oben = h.levels.get(ix + 1).map_or(&h.roof.outline, |f| &f.plate.outline);
+    let kante = |ix| plattenkante::umriss(v.doc, v.book, ix).ok_or("Der Umriss der Decke fehlt.");
+    let (unten, oben) = (&kante(ix)?, &kante(ix + 1)?);
     let mut b = Blatt::neu(v, ix);
 
     b.waende(&waende, |w| &w.kern);

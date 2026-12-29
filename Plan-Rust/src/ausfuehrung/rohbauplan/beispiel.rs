@@ -37,6 +37,11 @@ fn modell() -> (Doc, Book) {
     h.add(&doc, true).expect("Geschoss");
     h.levels[0].plate.slab = 0.25;
     h.levels[1].plate.slab = 0.2;
+    // Ohne Wandaufbau gibt es keinen Randbeton. Die Platten reichen deshalb
+    // selbst bis zur Außenkante.
+    let aussen = vec![p(0., 0.), p(8., 0.), p(8., 6.), p(0., 6.)];
+    h.levels.iter_mut().for_each(|f| f.plate.outline = aussen.clone());
+    h.roof.outline = aussen;
     h.check(&doc).expect("Prüfhaus");
     let mut b = Book { house: Some(h), ..Default::default() };
     b.meta = crate::ausgabe::Meta::project("Prüfhaus Rohbau");

@@ -1,6 +1,6 @@
 # PLN-15 · Rohbaupläne mit Fundament, Schalung und Durchbrüchen
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen. Die Prüfbilder sind vorbereitet und noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem ersten Programmlauf fest.
 
@@ -30,7 +30,8 @@ Vor der Ausgabe meldet die Prüfung aus PLN-18 jede Kante von Fundamenten, trage
 
 ## Rechenregeln
 
-- **Beton, Nettofläche und Deckenrand** folgen der Mengenliste. Weicht die gezeichnete Fläche davon ab, nennt das Blatt beide Werte.
+- **Betonkante:** Im Modell endet eine Platte an der Wandachse, der Beton bis zur Außenseite des Wandkerns gehört dort zur Wand. Schalplan, Fundamentplan und Aussparungsplan zeichnen beides zusammen bis zur wirklichen Betonkante.
+- **Beton und Nettofläche** entsprechen der Platte der Mengenliste samt ihrer Zeile „Plattenrand“ oder „Dachrand“. Weicht die gezeichnete Fläche davon ab, nennt das Blatt beide Werte.
 - **Schalfläche** ist die Untersicht ohne Auflager, dazu Deckenrand und Ränder der Öffnungen. Als Auflager zählen belegte tragende Wände, Unterzüge und Stützen, die bis an die Decke reichen. Die Mengenliste führt noch keine Schalfläche.
 - **Eine Wand mit ungeklärter Tragfunktion** ist kein Auflager. Das Blatt zeichnet sie gestrichelt und nennt sie.
 - **Unterzüge** stehen mit Beton und Schalung von Seiten und Boden getrennt von der Decke.
@@ -40,13 +41,13 @@ Vor der Ausgabe meldet die Prüfung aus PLN-18 jede Kante von Fundamenten, trage
 
 | Kriterium | Test | Stand |
 |---|---|---|
-| Ein Durchbruch hat in Modell, Schalplan, Aussparungsplan und Liste dieselbe Lage und Größe | `ein_durchbruch_ist_auf_allen_blaettern_derselbe` | geschrieben, nicht gelaufen |
-| Beton, Fläche und Rand der Decke gleichen der Mengenliste | `schalplan_und_mengenliste_nennen_dieselbe_menge` | geschrieben, nicht gelaufen |
-| Schalfläche 43,4936 m² nach Handrechnung | `decke_hat_hoehen_beton_und_schalflaeche_der_handrechnung` | geschrieben, nicht gelaufen |
-| Fundamente mit Stufe, Unterkanten und 11,955 m³ Beton | `fundamente_folgen_der_handrechnung` | geschrieben, nicht gelaufen |
-| Jede Fundamentkante steht in einer Maßkette | `jedes_fundament_ist_in_beiden_richtungen_bemasst` | geschrieben, nicht gelaufen |
-| Auflager, Öffnungen und Durchbrüche stehen in einer Maßkette | `auflager_und_aussparungen_sind_bemasst` | geschrieben, nicht gelaufen |
-| Fehlende Angaben stehen als offen auf dem Blatt | `offene_angaben_werden_genannt`, `angefragter_durchbruch_bleibt_offen` | geschrieben, nicht gelaufen |
+| Ein Durchbruch hat in Modell, Schalplan, Aussparungsplan und Liste dieselbe Lage und Größe | `ein_durchbruch_ist_auf_allen_blaettern_derselbe` | bestanden |
+| Beton, Fläche und Rand der Decke gleichen der Mengenliste | `schalplan_und_mengenliste_nennen_dieselbe_menge` | bestanden |
+| Schalfläche 43,4936 m² nach Handrechnung | `decke_hat_hoehen_beton_und_schalflaeche_der_handrechnung` | bestanden |
+| Fundamente mit Stufe, Unterkanten und 11,955 m³ Beton | `fundamente_folgen_der_handrechnung` | bestanden |
+| Jede Fundamentkante steht in einer Maßkette | `jedes_fundament_ist_in_beiden_richtungen_bemasst` | bestanden |
+| Auflager, Öffnungen und Durchbrüche stehen in einer Maßkette | `auflager_und_aussparungen_sind_bemasst` | bestanden |
+| Fehlende Angaben stehen als offen auf dem Blatt | `offene_angaben_werden_genannt`, `angefragter_durchbruch_bleibt_offen` | bestanden |
 
 Der Vergleich mit dem Ausführungsgrundriss fehlt noch. PLN-13 zeichnet die Durchbrüche dort im zweiten Schritt.
 

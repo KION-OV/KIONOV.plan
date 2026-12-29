@@ -917,14 +917,6 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Räume belegen, Kreise zum Verteiler führen und die Heizlast vergleichen"
     ),
-    // ENT-04
-    cmd!(
-        Action::Papierplan,
-        "Papierplan als Bestand",
-        "",
-        "rect",
-        "Scan, PDF oder Foto eines Grundrisses entzerren, lesen, prüfen und als Bestand übernehmen"
-    ),
     // BIM-46
     cmd!(
         Action::Wandformen,
@@ -1240,6 +1232,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "export",
         "PDF, DXF, SVG, Excel, CSV, glTF und OBJ mit benanntem Umfang"
+    ),
+    // ENT-04: nach der Ausgabe, damit „PDF“ zuerst zu ihr führt
+    cmd!(
+        Action::Papierplan,
+        "Papierplan als Bestand",
+        "",
+        "rect",
+        "Scan, PDF oder Foto eines Grundrisses entzerren, lesen, prüfen und als Bestand übernehmen"
     ),
     cmd!(
         Action::Snap,

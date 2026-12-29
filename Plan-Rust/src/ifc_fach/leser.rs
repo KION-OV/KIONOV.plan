@@ -506,12 +506,17 @@ impl Quelle {
         for n in verweise(s.arg(if mengen { 5 } else { 4 })) {
             let Some(e) = self.datei.satz(n) else { continue };
             let v = match e.klasse.as_str() {
-                "IFCPROPERTYSINGLEVALUE" => self.mit_einheit(e.arg(2)),
+                "IFCPROPERTYSINGLEVALUE" => self.mit_einheit(e.arg(2), e.arg(3)),
                 "IFCPROPERTYENUMERATEDVALUE" | "IFCPROPERTYLISTVALUE" => {
-                    liste(e.arg(2)).iter().map(|v| self.mit_einheit(v)).collect::<Vec<_>>().join(", ")
+                    // Bei einer Aufzählung steht die Einheit an deren Vorgabe.
+                    let vorgabe = self.datei.folge(e.arg(3)).filter(|(_, s)| s.klasse == "IFCPROPERTYENUMERATION");
+                    let einheit = vorgabe.as_ref().map_or(e.arg(3), |(_, s)| s.arg(2));
+                    liste(e.arg(2)).iter().map(|v| self.mit_einheit(v, einheit)).collect::<Vec<_>>().join(", ")
                 }
-                "IFCPROPERTYBOUNDEDVALUE" => format!("{} bis {}", self.mit_einheit(e.arg(3)), self.mit_einheit(e.arg(2))),
-                k if k.starts_with("IFCQUANTITY") => self.menge(k, e.arg(3)),
+                "IFCPROPERTYBOUNDEDVALUE" => {
+                    format!("{} bis {}", self.mit_einheit(e.arg(3), e.arg(4)), self.mit_einheit(e.arg(2), e.arg(4)))
+                }
+                k if k.starts_with("IFCQUANTITY") => self.menge(k, e.arg(3), e.arg(2)),
                 k => k.trim_start_matches("IFC").to_owned(),
             };
             werte.push((text(e.arg(0)).unwrap_or_default(), v));
@@ -523,20 +528,51 @@ impl Quelle {
         }
     }
     /// Längen zeigt die Übersicht in Millimetern, andere Werte wie in der Datei.
-    fn mit_einheit(&self, v: &str) -> String {
+    fn mit_einheit(&self, v: &str, einheit: &str) -> String {
         match typisiert(v) {
-            Some((k, w)) if k.ends_with("LENGTHMEASURE") => self.laenge(&w),
+            Some((k, w)) if k.ends_with("LENGTHMEASURE") => self.laenge(&w, einheit),
             _ => wert(v),
         }
     }
-    fn menge(&self, k: &str, v: &str) -> String {
+    fn menge(&self, k: &str, v: &str, einheit: &str) -> String {
         match k {
-            "IFCQUANTITYLENGTH" => self.laenge(v),
+            "IFCQUANTITYLENGTH" => self.laenge(v, einheit),
             _ => wert(v),
         }
     }
-    fn laenge(&self, v: &str) -> String {
-        zahl(v).map_or_else(|| wert(v), |x| format!("{} mm", super::zahl(x * self.datei.masstab * 1000., 3)))
+    /// Eine am Wert genannte Einheit geht der des Projekts vor. Eine
+    /// unbekannte wird nicht geraten, dann steht der Wert wie in der Datei.
+    fn laenge(&self, v: &str, einheit: &str) -> String {
+        match (zahl(v), self.in_metern(einheit)) {
+            (Some(x), Some(f)) => format!("{} mm", super::zahl(x * f * 1000., 3)),
+            _ => wert(v),
+        }
+    }
+    /// Länge einer Einheit in Metern.
+    fn in_metern(&self, einheit: &str) -> Option<f64> {
+        if einheit == "$" {
+            return Some(self.datei.masstab);
+        }
+        let si = |s: &Satztext| {
+            let laenge = s.klasse == "IFCSIUNIT" && wahl(s.arg(1)).as_deref() == Some("LENGTHUNIT") && s.arg(3) == ".METRE.";
+            match s.arg(2) {
+                _ if !laenge => None,
+                "$" => Some(1.),
+                ".MILLI." => Some(1e-3),
+                ".CENTI." => Some(1e-2),
+                ".DECI." => Some(1e-1),
+                ".KILO." => Some(1e3),
+                _ => None,
+            }
+        };
+        let (_, s) = self.datei.folge(einheit)?;
+        if s.klasse != "IFCCONVERSIONBASEDUNIT" || wahl(s.arg(1)).as_deref() != Some("LENGTHUNIT") {
+            return si(&s);
+        }
+        // Fuß und Zoll nennen ihren Faktor zu einer SI-Einheit.
+        let (_, m) = self.datei.folge(s.arg(3)).filter(|(_, m)| m.klasse == "IFCMEASUREWITHUNIT")?;
+        let faktor = typisiert(m.arg(0)).map_or_else(|| zahl(m.arg(0)), |(_, w)| zahl(&w))?;
+        Some(faktor * si(&self.datei.folge(m.arg(1))?.1)?)
     }
     fn typ(&self, nr: u32, t: &mut Rohteil) {
         let Some(s) = self.datei.satz(nr) else { return };

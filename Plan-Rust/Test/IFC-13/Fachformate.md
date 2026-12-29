@@ -1,6 +1,6 @@
 # IFC-13 · Fachformate und DWG-Grenze
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks. Die Dateien wurden noch in keinem fremden Programm geöffnet.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen. Die Dateien wurden noch in keinem fremden Programm geöffnet.
 
 Die Sollwerte weiter unten sind von Hand gerechnet und lagen vor dem ersten Programmlauf fest.
 

@@ -1,11 +1,15 @@
 //! Stahlbetondecke mit allem, was die Schalung braucht: Ränder, Höhen,
 //! Unterzüge, Stützen, Wände darunter, Öffnungen und Mengen.
 //!
-//! Beton, Nettofläche und Rand folgen der Mengenliste. Die Schalfläche gibt es
-//! dort nicht. Sie entsteht hier: Untersicht ohne Auflager, dazu Deckenrand und
+//! Beton, Nettofläche und Rand folgen der Mengenliste. Dort steht der Beton
+//! zwischen Wandachse und Außenkante als eigene Zeile „Plattenrand“, hier zählt
+//! er zur Decke. Die Schalfläche gibt es dort nicht. Sie entsteht hier: Untersicht ohne Auflager, dazu Deckenrand und
 //! Ränder der Öffnungen.
 use super::aussparung::platte_name;
-use super::rohwand::{waende, Rohwand, Tragend};
+use super::{
+    plattenkante,
+    rohwand::{waende, Rohwand, Tragend},
+};
 use crate::{
     ausbau::geometrie::{self as flaechen, Flaeche},
     baukoerper::{gruendung::Base, Kind as Koerper},
@@ -272,7 +276,7 @@ pub(crate) fn decke(doc: &Doc, book: &Book, schluessel: &str) -> Result<Decke, S
     let h = book.house.as_ref().ok_or("Das Gebäude hat noch keine Geschosse.")?;
     let z = hoehe(book, ix).ok_or("Die Höhe der Decke fehlt.")?;
     let geschoss = h.levels.get(ix);
-    let umriss = geschoss.map_or(&h.roof.outline, |f| &f.plate.outline).clone();
+    let umriss = plattenkante::umriss(doc, book, ix).ok_or("Der Umriss der Decke fehlt.")?;
     let unter = ix - 1;
     let hoehen = Hoehen::aus(book);
     let mut offen = Vec::new();

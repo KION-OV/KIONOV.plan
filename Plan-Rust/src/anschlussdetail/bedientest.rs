@@ -50,6 +50,11 @@ impl Ui {
     }
     pub fn klick(&mut self, pos: Pos2, button: PointerButton) {
         self.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        // Ein Hinweistext misst sich im ersten Bild noch aus und liegt dabei
+        // über der Schaltfläche. Danach steht er daneben.
+        for _ in 0..2 {
+            self.frame(vec![], Modifiers::NONE);
+        }
         for pressed in [true, false] {
             let e = Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
             self.frame(vec![e], Modifiers::NONE);
@@ -77,7 +82,15 @@ impl Ui {
         self.frame(vec![], Modifiers::NONE);
         assert_eq!(self.plan.anschlussdetail.offen(), Some(10));
     }
+    /// Nach dem Öffnen und nach Eingaben wächst das Fenster und rückt noch
+    /// einige Bilder lang nach.
+    pub fn ruhe(&mut self) {
+        for _ in 0..6 {
+            self.frame(vec![], Modifiers::NONE);
+        }
+    }
     pub fn druecke(&mut self, name: &str) {
+        self.ruhe();
         let pos = self.lage("Anschluss ausarbeiten", name);
         self.klick(pos, PointerButton::Primary);
     }

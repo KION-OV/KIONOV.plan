@@ -90,8 +90,11 @@ impl Plan {
             let (unten, zeiger, esc) =
                 ui.input(|i| (i.pointer.primary_down(), i.pointer.latest_pos(), i.key_pressed(Key::Escape)));
             if z.lage.ansicht != ansicht {
-                // Der Zug gehört einer anderen Ansicht, die ihn abschließt.
-                if unten {
+                // Der Zug gehört einer anderen Ansicht, die ihn abschließt. Sie
+                // kann im Bild des Loslassens erst später an die Reihe kommen.
+                // Ist sie nicht mehr offen, verfällt er im nächsten Bild.
+                let los = ui.input(|i| i.pointer.button_released(PointerButton::Primary));
+                if unten || los {
                     self.text.schildzug = Some(z);
                 }
                 return false;

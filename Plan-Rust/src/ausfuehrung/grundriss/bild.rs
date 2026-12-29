@@ -535,6 +535,18 @@ impl Feder<'_> {
 
     /// Kürzel des Aufbaus an der längsten freien Strecke jeder Wand.
     pub(super) fn wandkuerzel(&mut self, r: &Rohbau, alle: &[Oeffnung], v: &Verzeichnis) {
+        // Kern und Schichten der übrigen Wände auf dem Papier. Schräge Wände
+        // zählen mit ihrem Rahmen und bleiben deshalb außen vor.
+        let gerade = |w: &&Rohwand| w.u.x.abs() < 1e-3 || w.u.y.abs() < 1e-3;
+        let waende_papier: Vec<(u32, Rect)> = r
+            .waende
+            .iter()
+            .filter(gerade)
+            .map(|w| {
+                let h = w.dicke * 0.5;
+                (w.id, Rect::from_points(&self.papier(&[w.ort(0., -h), w.ort(w.a.dist(w.b), h)])))
+            })
+            .collect();
         for w in &r.waende {
             let len = w.a.dist(w.b);
             let mut frei = vec![0.];
@@ -543,13 +555,36 @@ impl Feder<'_> {
             }
             frei.push(len);
             let lang = frei.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
-            let mitte = lang.map_or(len * 0.5, |s| (s[0] + s[1]) * 0.5);
             let t = v.wand(w.id).map_or_else(|| "Aufbau offen".to_owned(), |a| a.kuerzel.clone());
-            // Am Bogen weicht die Wand in der Mitte um den Stich von der Sehne ab.
-            let bogen = if w.gerade() { 0. } else { self.stich(w, mitte) };
-            let anker = self.at(w.ort(mitte, bogen));
             let lies = stift::lesbar(self.richtung(w.u));
-            let ort = anker + self.richtung(w.v) * (self.stil.mm(w.dicke * 0.5) + 2.);
+            let halb = width(&t, ANGABE, false) * 0.5 + 0.4;
+            // Eine Stelle ohne Wandanschluss, Treppe und Maßkette, auf der einen
+            // oder anderen Seite der Wand.
+            let [von, bis] = lang.map_or([0., len], |s| [s[0], s[1]]);
+            let stelle = |f: &Self, x: f64, seite: f64| {
+                // Am Bogen weicht die Wand in der Mitte um den Stich von der Sehne ab.
+                let bogen = if w.gerade() { 0. } else { f.stich(w, x) };
+                let anker = f.at(w.ort(x, bogen));
+                (anker, anker + f.richtung(w.v) * ((f.stil.mm(w.dicke * 0.5) + 2.) * seite as f32))
+            };
+            let stoert = |f: &Self, ort: Pos2| {
+                let quer = vec2(-lies.y, lies.x);
+                let ecken = [-1f32, 1.].map(|a| [-1f32, 1.].map(|b| ort + lies * (halb * a) + quer * (1.2 * b)));
+                let feld = Rect::from_points(&ecken.concat());
+                let wand = waende_papier.iter().filter(|x| x.0 != w.id && x.1.intersects(feld)).count();
+                let zug = f.belegt.iter().map(|b| b.intersect(feld)).filter(|b| b.is_positive()).map(|b| b.area()).sum::<f32>();
+                wand as f32 * 20. + zug
+            };
+            let wahl = [0.5, 0.35, 0.65, 0.2, 0.8].into_iter().flat_map(|k| [1., -1.].map(|s| (von + (bis - von) * k, s)));
+            let mut best = (stelle(self, (von + bis) * 0.5, 1.), f32::INFINITY);
+            for (x, seite) in wahl {
+                let s = stelle(self, x, seite);
+                let last = stoert(self, s.1);
+                if last < best.1 - 0.05 {
+                    best = (s, last);
+                }
+            }
+            let (anker, ort) = best.0;
             self.text(ort, t, lies.angle(), format!("wand:{}:aufbau", w.id), anker);
         }
     }

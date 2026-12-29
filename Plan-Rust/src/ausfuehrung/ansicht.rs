@@ -530,6 +530,8 @@ fn gelaende(f: &mut Feder, a: &Ansichtsdaten) {
 }
 
 fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachbild::Dachkoerper]) {
+    let daecher_vorn: Vec<Flaeche> =
+        sichtbare.iter().filter(|k| !k.hinten).flat_map(|k| k.dreiecke.iter().map(|(t, _)| vieleck(t))).collect();
     for o in a.oeffnungen.iter().filter(|o| o.sichtbar) {
         let p = f.at([(o.s[0] + o.s[1]) * 0.5, (o.unten + o.oben) * 0.5]);
         let key = |t: &str| format!("oeffnung:{}:{t}", o.o.id);
@@ -545,7 +547,10 @@ fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachb
     // Eine Oberfläche steht einmal je Fläche, neben den Öffnungen.
     for (i, feld) in a.felder.iter().enumerate() {
         let Some(t) = &feld.oberflaeche else { continue };
-        let vorn = |p: [f64; 2]| !a.felder.iter().any(|g| g.nah > feld.nah + 2e-3 && enthaelt(&g.flaeche, p));
+        let vorn = |p: [f64; 2]| {
+            !a.felder[i + 1..].iter().any(|g| enthaelt(&g.flaeche, p))
+                && !daecher_vorn.iter().any(|t| enthaelt(t, p))
+        };
         for (n, teil) in feld.flaeche.iter().enumerate() {
             let Some(p) = freie_stelle(teil, a, &vorn) else { continue };
             let q = f.at(p);
@@ -570,6 +575,14 @@ fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachb
         let n = punkte.len().max(1) as f64;
         let m = punkte.iter().fold([0., 0.], |m, p| [m[0] + p[0] / n, m[1] + p[1] / n]);
         let kuerzel = a.verzeichnis.zu(&Bauteil::Dach(d.id.clone())).map(|a| format!(" · {}", a.kuerzel)).unwrap_or_default();
+        // Auf einer schmalen Dachfläche steht der Name darüber.
+        let auf_dach = |p: [f64; 2]| k.dreiecke.iter().any(|(t, _)| enthaelt(&vieleck(t), p));
+        let mut m = m;
+        let passt = [-0.9, 0., 0.9].iter().all(|d| [-0.13, 0.13].iter().all(|h| auf_dach([m[0] + d, m[1] + h])));
+        if !passt {
+            let oben = |x: f64| (0..400).map(|i| m[1] + 0.02 * f64::from(i)).filter(|z| auf_dach([x, *z])).fold(m[1], f64::max);
+            m[1] = [-0.9, 0., 0.9].iter().map(|d| oben(m[0] + d)).fold(m[1], f64::max) + 0.18;
+        }
         let p = f.at(m);
         f.text(p, &format!("{}{kuerzel}", s.0), ANGABE, false, 0., &format!("dach:{}:oberflaeche", d.id), p);
     }
@@ -595,7 +608,9 @@ fn freie_stelle(teil: &[Vec<[f64; 2]>], a: &Ansichtsdaten, vorn: &impl Fn([f64; 
         a.oeffnungen.iter().all(|o| s + 1. < o.s[0] || s - 1. > o.s[1] || z + 0.2 < o.unten || z - 0.2 > o.oben)
     };
     let geht = |s: f64, z: f64| {
-        [-0.9, 0., 0.9].iter().all(|d| enthaelt(&flaeche, [s + d, z]) && vorn([s + d, z])) && frei(s, z)
+        // Auch über und unter der Schrift bleibt Platz zur nächsten Kante.
+        let stellen = [-0.9, 0., 0.9].iter().flat_map(|d| [-0.16, 0., 0.16].map(|h| [s + d, z + h]));
+        stellen.into_iter().all(|p| enthaelt(&flaeche, p) && vorn(p)) && frei(s, z)
     };
     for i in 1..20 {
         let z = b[3] - (b[3] - b[2]) * f64::from(i) / 20.;
@@ -639,11 +654,15 @@ fn hoehen(f: &mut Feder, a: &Ansichtsdaten, r: Rect) {
         f.soll(format!("{}: OK Fertigfußboden", g.name), true, [a.breite[0], g.okff], geschossteil(g.ix), None);
     }
     f.soll("Oberkante des Gebäudes".into(), true, [a.breite[0], ende], geschossteil(oben.ix), None);
-    let ort = x - 16.;
+    let mut spalten = super::feder::Kotenspalten::default();
     let mut kote = |z: f64, stand, angabe, name: &str, key: String| {
-        let p = pos2(ort, f.at([0., z]).y);
+        let y = f.at([0., z]).y;
+        let versatz = spalten.versatz(y, true);
+        let p = pos2(x - 16. - versatz, y);
         let w = f.breite(Stift::Mass);
-        f.d.line(p + vec2(-3., 0.), pos2(x - 2., p.y), w, super::stift::GRAU);
+        // In der zweiten Spalte liefe die Linie durch den Text der ersten.
+        let bis = if versatz > 0. { p.x + 3. } else { x - 2. };
+        f.d.line(p + vec2(-3., 0.), pos2(bis, p.y), w, super::stift::GRAU);
         f.kote(p, z, stand, angabe, name, true, false, &key);
     };
     for g in &a.geschosse {

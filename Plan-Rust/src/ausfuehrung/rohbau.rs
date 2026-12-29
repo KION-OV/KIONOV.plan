@@ -122,7 +122,73 @@ impl Rohbau {
 /// Vereinigt viele Flächen in einem Schritt.
 pub(crate) fn sammeln<'a>(f: impl Iterator<Item = &'a Flaeche>) -> Flaeche {
     let alle: Flaeche = f.flatten().cloned().collect();
-    vereinigen(&alle, &Vec::new())
+    ohne_spalt(vereinigen(&alle, &Vec::new()))
+}
+/// Schließt Spalte unter einem Millimeter Weite. Sie entstehen, wo zwei Wände
+/// an der Gehrung nicht auf den letzten Bruchteil genau zusammentreffen, und
+/// stünden sonst als schräger Strich in der Ecke.
+pub(crate) fn ohne_spalt(mut f: Flaeche) -> Flaeche {
+    const WEITE: f64 = 0.001;
+    let weg = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let gerichtet = |r: &[[f64; 2]]| {
+        let o = r[0];
+        let ecke = |i: usize| [r[i % r.len()][0] - o[0], r[i % r.len()][1] - o[1]];
+        (0..r.len()).map(|i| ecke(i)[0] * ecke(i + 1)[1] - ecke(i + 1)[0] * ecke(i)[1]).sum::<f64>() * 0.5
+    };
+    let inhalt = |r: &[[f64; 2]]| gerichtet(r).abs();
+    // Läuft ein Umriss durch den Spalt nach innen, um den Raum herum und durch
+    // denselben Spalt zurück, sind es in Wahrheit zwei Ringe.
+    let trennen = |r: &[[f64; 2]], aussen: bool| {
+        let n = r.len();
+        (0..n).flat_map(|i| (i + 2..n).map(move |j| (i, j))).find_map(|(i, j)| {
+            let gleich = weg(r[i], r[i + 1]) > 4. * WEITE && weg(r[i], r[(j + 1) % n]) < WEITE && weg(r[i + 1], r[j]) < WEITE;
+            if !gleich {
+                return None;
+            }
+            let a = r[i + 1..j].to_vec();
+            let b: Vec<[f64; 2]> = (j + 1..i + 1 + n).map(|k| r[k % n]).skip(1).collect();
+            let ganz = a.len() > 2 && b.len() > 2 && (gerichtet(&a) * gerichtet(&b) < 0.) == aussen;
+            ganz.then(|| if inhalt(&a) > inhalt(&b) { [a, b] } else { [b, a] })
+        })
+    };
+    for teil in &mut f {
+        let mut nr = 0;
+        while nr < teil.len() {
+            match trennen(&teil[nr], nr == 0) {
+                Some([gross, klein]) => {
+                    teil[nr] = gross;
+                    teil.push(klein);
+                }
+                None => nr += 1,
+            }
+        }
+        for r in teil.iter_mut() {
+            let mut i = 0;
+            while i < r.len() {
+                // Hin und zurück über höchstens drei Punkte.
+                let spitze = (2..=4).find(|&n| {
+                    let ab: Vec<[f64; 2]> = (0..=n).map(|k| r[(i + k) % r.len()]).collect();
+                    let laenge: f64 = ab.windows(2).map(|p| weg(p[0], p[1])).sum();
+                    r.len() >= n + 3 && weg(ab[0], ab[n]) < WEITE && laenge > 4. * WEITE && inhalt(&ab) < laenge * WEITE * 0.5
+                });
+                match spitze {
+                    Some(n) => {
+                        r.rotate_left(i);
+                        r.drain(1..=n);
+                        i = 0;
+                    }
+                    None => i += 1,
+                }
+            }
+        }
+        let mut nr = 0;
+        teil.retain(|r| {
+            nr += 1;
+            let umfang: f64 = (0..r.len()).map(|i| weg(r[i], r[(i + 1) % r.len()])).sum();
+            nr == 1 || inhalt(r) > umfang * WEITE * 0.5
+        });
+    }
+    f
 }
 fn stuecke<'a>(t: impl Iterator<Item = &'a Stueck>) -> Flaeche {
     let alle: Flaeche = t.flat_map(|t| aus_kontur(&t.polygon)).collect();

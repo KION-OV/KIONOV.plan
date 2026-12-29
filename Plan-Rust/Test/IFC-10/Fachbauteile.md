@@ -1,6 +1,6 @@
 # IFC-10 · Bearbeitbare Fachbauteile
 
-**Stand 29. Dezember 2026:** Programm und Tests übersetzen. Die Tests sind noch nicht gelaufen, die Prüfbilder nicht aufgenommen.
+**Stand 29. Dezember 2026:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.
 
 ## Umfang
 

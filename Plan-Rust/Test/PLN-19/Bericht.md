@@ -1,6 +1,6 @@
 # PLN-19 · Installationspläne 1:50
 
-**Stand 29. Dezember 2026:** Umgesetzt auf der gemeinsamen Basis von PLN-18. Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne.
+**Stand 29. Dezember 2026:** Umgesetzt auf der gemeinsamen Basis von PLN-18. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem ersten Programmlauf fest.
 
@@ -52,7 +52,7 @@ Fehlende Angaben stehen am Zeichen („E-?“, „DN offen“, „Luftmenge offe
 
 - **Heizung:** Das Modell kennt weder Nennweite noch Dämmung der Heizungsleitungen. Das Blatt nennt das gezeichnete Außenmaß und führt beides als offen.
 - **Heizflächen:** HEI-02 führt Heizflächen je Raum mit Art, Name, Kreis und Leistungswerten, aber ohne Lage und Maße. Gezeichnet sind deshalb nur ihre Anschlüsse. Sobald Lage und Maße vorliegen, gehören sie als eigenes Element in `installation/daten.rs`, Funktion `heizung`.
-- **Fußbodenheizung:** HEI-03 entsteht auf einem eigenen Zweig und liefert Kreise, Rohrverlauf, Verlegeabstand und Längen über `fussbodenheizung::verlegung`. Der Verlegeplan ist hier noch nicht enthalten und schließt an derselben Stelle an.
+- **Fußbodenheizung:** Kreise, Rohrverlauf, Verlegeabstand und Längen kommen aus HEI-03 und stehen auf dem Blatt der Heizung.
 - **Elektro:** Leitungstyp und Querschnitt gelten je Stromkreis, nicht je Strecke. Mehrfachrahmen und die Bauart von Dosen und Schaltern fehlen im Modell. Aus- und Wechselschaltung sind nicht unterschieden.
 - **Dämmung der Kanäle** fehlt im Modell und wird nicht genannt.
 - **Gebogene Wände:** Punkte daran werden nicht eingemessen und als offen gemeldet.
@@ -66,14 +66,14 @@ Fehlende Angaben stehen am Zeichen („E-?“, „DN offen“, „Luftmenge offe
 
 | Punkt | Test | Stand |
 |---|---|---|
-| Raum mit Elektro nach Handrechnung | `raum_mit_elektro` | geschrieben, nicht gelaufen |
-| Bad mit Gefälleleitung nach Handrechnung | `bad_mit_gefaelleleitung` | geschrieben, nicht gelaufen |
-| Kanalzug nach Handrechnung | `kanalzug` | geschrieben, nicht gelaufen |
-| Jeder Punkt eingemessen, Anzahl wie im Modell, Kettensummen | `jeder_punkt_ist_eingemessen` | geschrieben, nicht gelaufen |
-| Änderungen im Modell, fehlende Angaben | `angaben_folgen_dem_modell` | geschrieben, nicht gelaufen |
-| Legende, Schwarzweiß, Schriftgrößen | `legende_nennt_nur_was_vorkommt`, `blatt_bleibt_schwarzweiss_lesbar` | geschrieben, nicht gelaufen |
-| Auswahl und Ableitung im Planbuch | `blattarten_im_planbuch` | geschrieben, nicht gelaufen |
-| Dämmdicke von Hand und durch den Agenten | `daemmdicke_einer_strecke` | geschrieben, nicht gelaufen |
+| Raum mit Elektro nach Handrechnung | `raum_mit_elektro` | bestanden |
+| Bad mit Gefälleleitung nach Handrechnung | `bad_mit_gefaelleleitung` | bestanden |
+| Kanalzug nach Handrechnung | `kanalzug` | bestanden |
+| Jeder Punkt eingemessen, Anzahl wie im Modell, Kettensummen | `jeder_punkt_ist_eingemessen` | bestanden |
+| Änderungen im Modell, fehlende Angaben | `angaben_folgen_dem_modell` | bestanden |
+| Legende, Schwarzweiß, Schriftgrößen | `legende_nennt_nur_was_vorkommt`, `blatt_bleibt_schwarzweiss_lesbar` | bestanden |
+| Auswahl und Ableitung im Planbuch | `blattarten_im_planbuch` | bestanden |
+| Dämmdicke von Hand und durch den Agenten | `daemmdicke_einer_strecke` | bestanden |
 | Prüfbilder | `Installation-Elektro`, `Installation-Sanitaer`, `Installation-Heizung`, `Installation-Lueftung` | vorbereitet, nicht aufgenommen |
 
 Bei einer Abweichung zuerst das Programm prüfen, nicht den Sollwert ändern.

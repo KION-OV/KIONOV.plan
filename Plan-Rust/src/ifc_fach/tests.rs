@@ -68,10 +68,12 @@ fn raum(k: &Koerper) -> f64 {
     };
     flaeche * k.laenge
 }
-/// Nettovolumen der einzigen Wand.
-fn wandraum(d: &Doc) -> f64 {
-    let w = d.items.iter().find(|i| i.kind == Kind::Wall).unwrap();
-    let loch: f64 = d.items.iter().filter(|i| i.kind.is_opening()).map(|o| o.a.dist(o.b) * o.height).sum();
+/// Nettovolumen der übernommenen Wand 110. Ein neues Projekt enthält schon
+/// das Beispielhaus, dessen Wände und Öffnungen zählen hier nicht.
+fn wandraum(p: &Plan) -> f64 {
+    let w = bauteil(&p.doc, &p.book, nummer(p, 110)).unwrap();
+    let eigene = p.doc.items.iter().filter(|i| i.kind.is_opening() && i.host == w.id);
+    let loch: f64 = eigene.map(|o| o.a.dist(o.b) * o.height).sum();
     (w.a.dist(w.b) * w.height - loch) * w.thick
 }
 
@@ -92,7 +94,7 @@ fn bauteile_stimmen_mit_der_handrechnung() {
     ort(f.b, 3.2, -1.82);
     nah(f.sill, 0.9);
     nah(f.height, 1.4);
-    nah(wandraum(&p.doc), 4.4352);
+    nah(wandraum(&p), 4.4352);
 
     let h = Hoehen::aus(&p.book);
     let s1 = &p.book.tragwerk.stuetzen[&nummer(&p, 210)];
@@ -163,7 +165,7 @@ fn aendern_schreiben_und_erneut_lesen() {
         assert!(text.contains("4.7952"), "Nettovolumen der Wand");
         let mut zwei = plan_leer();
         uebernehmen(&mut zwei, &q, &[110]);
-        nah(wandraum(&zwei.doc), 4.7952);
+        nah(wandraum(&zwei), 4.7952);
 
         // Kern dicker, Stütze breiter, Rohr größer
         let (mut d, mut b) = (p.doc.clone(), p.book.clone());
@@ -182,7 +184,7 @@ fn aendern_schreiben_und_erneut_lesen() {
         let mut zwei = plan_leer();
         let f = uebernehmen(&mut zwei, &q, &ALLE);
         assert_eq!(f.zahlen(), [8, 3, 0], "{schema:?} {:?}", f.zeilen);
-        assert!((wandraum(&zwei.doc) - 5.1282).abs() < 1e-5, "{}", wandraum(&zwei.doc));
+        assert!((wandraum(&zwei) - 5.1282).abs() < 1e-5, "{}", wandraum(&zwei));
         nah(raum(teil(&q, 210).form.as_ref().unwrap()), 0.364);
         let r = teil(&q, 330).form.unwrap();
         assert!(matches!(r.profil, Profil::Kreis { .. }), "{r:?}");

@@ -80,7 +80,9 @@ fn probe(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
                 _ => Some(o.bruestung),
             },
         });
-        z.bild.text(ort.x, ort.y, &o.nummer, if eins && ohne("schrift") { 1.8 } else { 2.5 }, 0, false, 0);
+        // Breite und Höhe stehen am Fenster, damit ein neues Maß das Blatt ändert.
+        let text = format!("{} · {:.3}/{:.3}", o.nummer, o.breite, o.hoehe);
+        z.bild.text(ort.x, ort.y, &text, if eins && ohne("schrift") { 1.8 } else { 2.5 }, 0, false, 0);
     }
     let raeume = crate::raeume::im_projekt(v.doc, v.book, 0);
     for (r, s) in raeume.iter().zip(crate::raumdaten::stamps(v.book, 0, &raeume)) {
@@ -142,7 +144,7 @@ fn haus() -> Plan {
 }
 /// Ein Blatt A1 mit der Probe.
 fn blatt(objekt: &str) -> Sheet {
-    let views = vec![View { source: Source::Fach(PROBE.name.into(), objekt.into()), ..View::new(Source::Plan(0), &Book::default(), 100., 100., 50) }];
+    let views = vec![View::new(Source::Fach(PROBE.name.into(), objekt.into()), &Book::default(), 100., 100., 50)];
     let papier = Papier { format: 2, laenger: 0 };
     Sheet { nr: "X-01".into(), name: "Probe".into(), index: "A".into(), views, ausfuehrung: Some(Ausfuehrung { papier, freigabe: None }), ..Default::default() }
 }
@@ -364,7 +366,7 @@ fn rohbaublatt_meldet_keine_fehlenden_fenster() {
 fn entwurf_auf_einem_ausfuehrungsblatt_bleibt_vorabzug() {
     let mut p = haus();
     let mut s = blatt("");
-    s.views[0].source = Source::Plan(0);
+    s.views[0] = View::new(Source::Plan(0), &p.book, 100., 100., 50);
     p.book.sheets.pages = vec![s];
     let l = layout::compose(&p.doc, &p.book, &p.book.sheets, 0).unwrap();
     assert!(l.offen.iter().any(|x| x.befund.text.starts_with("Entwurfszeichnung")));
@@ -417,14 +419,22 @@ fn ausfuehrungssatz_mit_planliste_in_einem_schritt() {
     let a = Auftrag::aus_json(r#"{"auftrag":"ausfuehrungssatz"}"#).unwrap();
     assert_eq!(a, Auftrag::Ausfuehrungssatz);
     let text = a.ausfuehren(&mut p).unwrap();
-    assert!(text.starts_with("2 Ausführungspläne angelegt · P-01, X-01"), "{text}");
     let s = &p.book.sheets;
-    assert_eq!(s.pages.iter().map(|p| p.nr.as_str()).collect::<Vec<_>>(), ["P-01", "X-01"]);
+    // Neben der Probe zeichnen auch die übrigen Blattarten das Haus. Die
+    // Planliste steht vorn, die Probe als letzte Blattart hinten.
+    let nummern: Vec<_> = s.pages.iter().map(|p| p.nr.as_str()).collect();
+    assert_eq!(text, format!("{} Ausführungspläne angelegt · {}.", nummern.len(), nummern.join(", ")));
+    assert_eq!((nummern[0], *nummern.last().unwrap()), ("P-01", "X-01"));
+    for nr in ["AG-01", "FE-01", "FE-02", "TU-01"] {
+        assert!(nummern.contains(&nr), "{nr} fehlt: {text}");
+    }
     // Das Haus ist bei 1:50 rund 165 × 120 mm groß und füllt ein A3.
-    assert_eq!(s.pages[1].formatname(), "A3");
+    assert_eq!(s.pages.last().unwrap().formatname(), "A3");
     let z = planliste::zeilen(s);
-    assert_eq!((z[1].nr.as_str(), z[1].massstab.as_str(), z[1].index.as_str(), z[1].datum.as_deref()), ("X-01", "1:50", "A", None));
-    assert_eq!(z[1].freigabe, Freigabestand::NichtAusgegeben);
+    assert_eq!(z.len(), s.pages.len());
+    let x = z.last().unwrap();
+    assert_eq!((x.nr.as_str(), x.massstab.as_str(), x.index.as_str(), x.datum.as_deref()), ("X-01", "1:50", "A", None));
+    assert_eq!(x.freigabe, Freigabestand::NichtAusgegeben);
     let l = layout::compose(&p.doc, &p.book, s, 0).unwrap();
     assert!(l.errors.is_empty() && l.offen.is_empty(), "{:?} {:?}", l.errors, l.offen);
     assert!(hat(&l, "X-01") && hat(&l, "nicht ausgegeben"));
@@ -449,7 +459,7 @@ fn einzelner_ausfuehrungsplan_von_hand_und_vom_agenten() {
 #[test]
 fn planliste_folgt_jedem_neuen_index() {
     let mut p = haus();
-    Auftrag::Ausfuehrungssatz.ausfuehren(&mut p).unwrap();
+    Auftrag::Ausfuehrungsblatt { zeichnung: PROBE.name.into(), gegenstand: String::new() }.ausfuehren(&mut p).unwrap();
     p.book.sheets = prepare(&p.doc, &p.book, &p.book.sheets, &person()).unwrap().sheets;
     let z = planliste::zeilen(&p.book.sheets);
     assert_eq!((z[1].datum.as_deref(), &z[1].freigabe), (Some("2026-12-29"), &Freigabestand::Offen));
@@ -464,7 +474,7 @@ fn planliste_folgt_jedem_neuen_index() {
 #[test]
 fn papier_und_plankopf_von_hand_und_vom_agenten() {
     let mut p = haus();
-    Auftrag::Ausfuehrungssatz.ausfuehren(&mut p).unwrap();
+    Auftrag::Ausfuehrungsblatt { zeichnung: PROBE.name.into(), gegenstand: String::new() }.ausfuehren(&mut p).unwrap();
     let a = r#"{"auftrag":"blattformat","blatt":"X-01","format":"A1","laenger":1}"#;
     assert_eq!(Auftrag::aus_json(a).unwrap().ausfuehren(&mut p).unwrap(), "X-01 liegt auf A1 + 190.");
     let v = &p.book.sheets.pages[1].views[0];
@@ -518,6 +528,9 @@ fn ausgegebene_ausfuehrungsblaetter_bleiben_lesbar() {
     let l = f.blatt(0).unwrap();
     assert_eq!((l.page.w, l.page.h), (vorher.page.w, vorher.page.h));
     assert!(hat(&l, "Familie Beispiel") && hat(&l, "FREIGEGEBEN") && !hat(&l, "Familie Muster"));
+    // Die absolute Höhe bleibt auch ohne Gelände im gespeicherten Projekt.
+    let (_, b) = crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert!((b.site.projektnull() - 262.5).abs() < 1e-9);
     // Gespeichert und wieder geöffnet ist es dasselbe Planbuch.
     let t = serde_json::to_string(&p.book.sheets).unwrap();
     assert_eq!(serde_json::from_str::<Sheets>(&t).unwrap(), p.book.sheets);

@@ -4,7 +4,7 @@ Stand 29. Dezember 2026
 
 ## Prüfstand
 
-Programm und Tests übersetzen fehlerfrei. Die zwölf neuen Tests sind noch nicht gelaufen, die fünf Prüfbilder sind vorbereitet und noch nicht aufgenommen.
+Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.
 
 ## Ablauf
 

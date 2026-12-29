@@ -22,6 +22,7 @@ pub(crate) mod blattarten; // PLN-05
 pub(crate) mod dachbild; // PLN-05
 mod detailreihe; // DET-05
 mod druck;
+pub(crate) use druck::schriftbreiten;
 mod editor;
 mod fachauftrag; // PLN-05
 mod fassung; // PLN-11

@@ -298,6 +298,11 @@ fn fugen(rohbau: &Rohbau, rand: &[(Pt, Pt)]) -> Vec<Flaeche> {
             let x = w.laengs.map(|l| l[i]);
             let ende = if sinn > 0. { x[0].max(x[1]) } else { x[0].min(x[1]) };
             let p = w.ort(ende + sinn * 0.001, (w.quer[0] + w.quer[1]) * 0.5);
+            // Steht das Ende schon an oder in einer Wand, gibt es keine Fuge. Der
+            // Strahl liefe sonst quer durch diese Wand bis an ihre Außenseite.
+            if im_rohbau(rand, p) {
+                continue;
+            }
             let Some(weg) = strahl(rand, p, w.u * sinn).filter(|g| *g > 0.002 && *g < LUECKE) else { continue };
             // Nur vor einer quer laufenden Wand, nicht in einer Türnische.
             let quer = rohbau.waende.iter().any(|v| {
@@ -312,6 +317,11 @@ fn fugen(rohbau: &Rohbau, rand: &[(Pt, Pt)]) -> Vec<Flaeche> {
         }
     }
     out
+}
+/// Liegt `p` innerhalb des Rohbaus? Löcher zählen als außen.
+fn im_rohbau(rand: &[(Pt, Pt)], p: Pt) -> bool {
+    let trifft = |(a, b): &&(Pt, Pt)| (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y);
+    rand.iter().filter(trifft).count() % 2 == 1
 }
 /// Weg ab `p` in Richtung `o` bis zur nächsten Kante.
 fn strahl(rand: &[(Pt, Pt)], p: Pt, o: Pt) -> Option<f64> {

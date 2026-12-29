@@ -1,6 +1,6 @@
 # PLN-14 · Ausführungsschnitte und Ansichten 1:50
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben und übersetzt. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und maschinenlesbar im [Prüfblatt](Pruefblatt.csv). Beide lagen vor dem ersten Lauf fest.
 
@@ -66,4 +66,4 @@ Vorbereitet in `src/fensterprobe/ausfuehrungsschnittbild.rs`: Schnitt quer und d
 - Schornsteine und Dacheinbauten fehlen in der Ansicht. Das Blatt nennt sie dann als offen.
 - Die Attikahöhe am Hotel ist nicht von Hand nachgerechnet.
 - Die Ansicht nennt Breite, Höhe und Brüstung an jeder Öffnung. Eine Höhenkette haben nur die Öffnungen am linken und rechten Rand.
-- Rechte Spalte und Prüfung erscheinen erst zusammen mit dem eingebundenen Blattaufbau aus PLN-18.
+- **Volle Schnitte:** Jedes Referenzgebäude hat bisher nur den Schnitt A–A. Für die Baustelle fehlen weitere Längs- und Querschnitte, vor allem durch alle Treppen.

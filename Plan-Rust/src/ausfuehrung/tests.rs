@@ -138,3 +138,33 @@ fn vorgabe_bleibt_ungespeichert() {
     assert_eq!(t, r#"{"schreibweise":"millimeter"}"#);
     assert_eq!(serde_json::from_str::<Vorgaben>(&t).unwrap(), neu);
 }
+
+/// Zwei Wände, die sich an der Gehrung um 0,2 mm verfehlen, geben eine Ecke
+/// ohne schrägen Strich. Eine echte Nische von 5 cm bleibt.
+#[test]
+fn haarspalt_an_der_gehrung_wird_geschlossen() {
+    let p = crate::kern::Pt::new;
+    let a = vec![vec![vec![[0., 0.], [4., 0.], [3.7, 0.3], [0.3, 0.3]]]];
+    let b = vec![vec![vec![[0., 0.0002], [0.3, 0.2999], [0.3, 3.], [0., 3.]]]];
+    let ecke = super::rohbau::sammeln([&a, &b].into_iter());
+    assert_eq!((ecke.len(), ecke[0].len()), (1, 1));
+    // Kein Punkt des Umrisses liegt auf der Gehrung zwischen den Ecken.
+    let schraeg = |q: &[f64; 2]| (q[0] - q[1]).abs() < 0.001 && q[0] > 0.01 && q[0] < 0.29;
+    let kanten = |r: &Vec<[f64; 2]>| {
+        (0..r.len()).any(|i| {
+            let (s, t) = (r[i], r[(i + 1) % r.len()]);
+            schraeg(&[(s[0] + t[0]) * 0.5, (s[1] + t[1]) * 0.5])
+        })
+    };
+    assert!(!kanten(&ecke[0][0]), "{ecke:?}");
+    // Vier Wände um einen Raum, an einer Ecke mit durchgehendem Spalt: Es
+    // bleiben der äußere Umriss und der Raum als zwei Rechtecke.
+    let ring = [[0., 0.], [4., 0.], [4., 3.], [0., 3.], [0., 0.0002], [0.3, 0.3002], [0.3, 2.7], [3.7, 2.7], [3.7, 0.3], [0.3, 0.3]];
+    let raum = super::rohbau::ohne_spalt(vec![vec![ring.to_vec()]]);
+    assert_eq!(raum[0].iter().map(Vec::len).collect::<Vec<_>>(), [4, 4], "{raum:?}");
+    let nische = crate::ausbau::geometrie::aus_kontur(&[
+        p(0., 0.), p(1., 0.), p(1., 0.3), p(0.55, 0.3), p(0.55, 0.1), p(0.5, 0.1), p(0.5, 0.3), p(0., 0.3),
+    ]);
+    let danach = super::rohbau::sammeln([&nische].into_iter());
+    assert_eq!(danach[0][0].len(), 8);
+}

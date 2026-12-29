@@ -8,11 +8,12 @@ use super::oeffnung;
 use super::rohbau::schichtstoff;
 use super::schnittdaten::{hoehe_an, Schnittdaten, Treppenschnitt};
 use super::schraffur::Baustoff;
-use super::stift::{Stift, Strichart, ANGABE, RAUMNAME};
+use super::stift::{Stift, Strichart, ANGABE, RAUMNAME, TINTE};
 use super::Stil;
 use crate::ausbau::geometrie::{abziehen, Flaeche};
 use crate::detail::Book;
 use crate::kern::{Doc, Kind};
+use crate::planblatt::width;
 use crate::planbuch::blattangaben::{Bereich, Ziel};
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::querschnitt::Axis;
@@ -473,7 +474,20 @@ fn daecher(f: &mut Feder, s: &Schnittdaten) {
         }
         let (a, b) = (f.at([l[0], l[2]]), f.at([l[1], l[3]]));
         let von = f.d.marks.len();
-        an_linie(&mut f.d, a, b, text, 3.);
+        // Auf einem kurzen Dachstück liefe der Text in die Wand daneben. Dann
+        // steht er waagrecht darüber und beginnt an der freien Seite.
+        if width(&text, ANGABE, false) + 2. > (b - a).length() {
+            let (l, r) = if a.x < b.x { (a, b) } else { (b, a) };
+            let rechts = (l.x + r.x) * 0.5 > f.at([s.laenge * 0.5, 0.]).x;
+            let (x, seite) = if rechts { (l.x, -1) } else { (r.x, 1) };
+            let mut y = l.y.min(r.y) - 11.;
+            for zeile in text.split(" · ").collect::<Vec<_>>().into_iter().rev() {
+                f.d.text(x, y, zeile, ANGABE, TINTE, false, seite);
+                y -= 3.6;
+            }
+        } else {
+            an_linie(&mut f.d, a, b, text, 3.);
+        }
         mass::benannt(&mut f.d, von, format!("dach:{i}:neigung"), a + (b - a) * 0.5);
         let hoch = d.flaechen.iter().flat_map(|l| [[l[0], l[2]], [l[1], l[3]]]).max_by(|p, q| p[1].total_cmp(&q[1]));
         if let Some(p) = hoch.filter(|p| !d.flach && (p[1] - d.first).abs() < 0.002) {
@@ -578,11 +592,15 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
     f.hoehenkette(xr + KETTENABSTAND, &ganz, -5., "hoehen:geschoss");
 
     // Koten links außen: fertig über der Linie, roh darunter.
-    let ort = x - 16.;
-    let kote = |f: &mut Feder, z: f64, stand, angabe, name: &str, von_oben: bool, key: String| {
-        let p = pos2(ort, f.at([0., z]).y);
+    let mut spalten = super::feder::Kotenspalten::default();
+    let mut kote = |f: &mut Feder, z: f64, stand, angabe, name: &str, von_oben: bool, key: String| {
+        let y = f.at([0., z]).y;
+        let versatz = spalten.versatz(y, von_oben);
+        let p = pos2(x - 16. - versatz, y);
         let w = f.breite(Stift::Mass);
-        f.d.line(p + vec2(-3., 0.), pos2(x - 2., p.y), w, super::stift::GRAU);
+        // In der zweiten Spalte liefe die Linie durch den Text der ersten.
+        let bis = if versatz > 0. { p.x + 3. } else { x - 2. };
+        f.d.line(p + vec2(-3., 0.), pos2(bis, p.y), w, super::stift::GRAU);
         f.kote(p, z, stand, angabe, name, von_oben, false, &key);
     };
     for g in &geschosse {

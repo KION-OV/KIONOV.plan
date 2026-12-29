@@ -131,7 +131,7 @@ fn daemmdicke_einer_strecke() {
         &mut plan(haus()),
         &FACHAUFTRAG,
         &auftrag(feld(13.)),
-        Some((auftrag(json!([{"feld": "daemmung", "wert": 13.}])), "Dämmdicke: Die Quelle mit Titel und Stand fehlt")),
+        Some((auftrag(json!([{"feld": "daemmung", "wert": 13.}])), "Dämmdicke in mm: Die Quelle mit Titel und Stand fehlt")),
         stand,
     );
     assert_eq!(v.aenderungen[0].titel, "Strecke 34 · Dämmdicke");

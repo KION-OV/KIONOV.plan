@@ -254,8 +254,14 @@ fn baenke(
     let nase = 2.2 / (v.k as f64).max(1e-6);
     let mut kante = |[y0, z0]: [f64; 2], [y1, z1]: [f64; 2], staerke: f32| {
         let [a, c, d, f] = [e.ort(-x, y0, z0), e.ort(x, y0, z0), e.ort(x, y1, z1), e.ort(-x, y1, z1)];
-        let strecken = schneiden(&[[a, c, d], [a, d, f]], p.a, p.b);
-        for [a, e] in strecken.into_iter().filter_map(|s| gekappt(s, p.len)) {
+        // Beide Dreiecke liefern je ein Stück derselben Linie. Gezeichnet wird
+        // sie einmal, zwischen den Punkten mit dem größten Abstand.
+        let punkte: Vec<[f64; 2]> = schneiden(&[[a, c, d], [a, d, f]], p.a, p.b).into_iter().flatten().collect();
+        let punkte = &punkte;
+        let weite = |s: &Strecke| (s[0][0] - s[1][0]).hypot(s[0][1] - s[1][1]);
+        let paare = (0..punkte.len()).flat_map(|i| punkte[i + 1..].iter().map(move |q| [punkte[i], *q]));
+        let linie = paare.max_by(|s, t| weite(s).total_cmp(&weite(t)));
+        if let Some([a, e]) = linie.and_then(|s| gekappt(s, p.len)) {
             b.line(blatt(v, a), blatt(v, e), staerke, if gewaehlt { BLUE } else { INK });
         }
     };

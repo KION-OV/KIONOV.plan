@@ -87,7 +87,7 @@ fn flaechen(b: &mut Blatt, r: &Raum) {
     for s in &r.boden.stuecke {
         b.rand(&s.flaeche, Strichart::Voll, Stift::Ansicht, TINTE);
     }
-    offene_flaeche(b, &r.boden, "boden-offen", "Fußboden ohne festgelegten Aufbau");
+    offene_flaeche(b, &r.boden, "boden-offen", "Fußboden ohne eigenen Belag im Raum");
 }
 /// Offene Fläche gestrichelt, Öffnung mit Diagonalen.
 pub(super) fn offene_flaeche(b: &mut Blatt, f: &Belegung, key: &str, text: &str) {
@@ -360,18 +360,23 @@ fn stempel(b: &mut Blatt, g: &Geschoss, r: &Raum) {
     }
     if r.boden.offen_m2() > 0.005 {
         let mut z: Vec<Zeile> = titel.take().map(gross).into_iter().collect();
-        z.push(fett("Fußboden offen"));
+        // Ohne eigenen Fußboden im Raum gilt der Aufbau des Geschosses, mit
+        // demselben Kürzel wie im Ausführungsgrundriss.
+        let vorgabe = b.kennung.zu(&Bauteil::Boden(g.ix)).cloned();
+        if let Some(d) = vorgabe.as_ref().map(|a| a.dicke() / 1000.) {
+            let k = b.aufbau(vorgabe);
+            z.push(fett(format!("{k}  d = {}", b.mass(d))));
+            z.push(klein("Belag und Verlegung offen"));
+        } else {
+            z.push(fett("Fußboden offen"));
+        }
         z.push(klein(b.m2(r.boden.offen_m2())));
         if !r.info.finish.trim().is_empty() {
             z.push(klein(format!("Raumbuch: {}", r.info.finish.trim())));
         }
-        let vorgabe = b.kennung.zu(&Bauteil::Boden(g.ix)).map(|a| a.dicke() / 1000.);
-        if let Some(d) = vorgabe {
-            z.push(klein(format!("Vorgabe Geschoss d = {}", b.mass(d))));
-        }
         let roh = g.hoehen.rohdecke;
         block(b, &r.boden.offen, r.mitte, &z, None, None, Some(roh), &format!("{}:offen", r.schluessel));
-        b.offen(format!("Fußboden offen: {}, {}.", r.name(), b.m2(r.boden.offen_m2())));
+        b.offen(format!("Belag und Verlegung offen: {}, {}.", r.name(), b.m2(r.boden.offen_m2())));
     }
 }
 fn verband(v: &Verlegung) -> String {
@@ -487,13 +492,15 @@ fn summen(b: &mut Blatt, g: &Geschoss) {
     for (k, belag, m2) in &je {
         zeilen.push(vec![k.clone(), belag.clone(), b.v.zahl(*m2, 2)]);
     }
+    let geschoss = b.kennung.zu(&Bauteil::Boden(g.ix)).map_or("–".to_owned(), |a| a.kuerzel.clone());
     let rest = [
-        ("Fußboden offen", g.raeume.iter().map(|r| r.boden.offen_m2()).sum::<f64>()),
+        ("Belag und Verlegung offen", g.raeume.iter().map(|r| r.boden.offen_m2()).sum::<f64>()),
         ("Öffnung in der Rohdecke", g.raeume.iter().map(|r| crate::ausbau::geometrie::inhalt(&r.boden.loch)).sum()),
         ("unter Wandbekleidung", g.raeume.iter().map(|r| r.bekleidung).sum()),
     ];
     for (t, m2) in rest.into_iter().filter(|(_, m)| *m > 0.005) {
-        zeilen.push(vec!["–".into(), t.into(), b.v.zahl(m2, 2)]);
+        let k = if t == "Belag und Verlegung offen" { geschoss.clone() } else { "–".into() };
+        zeilen.push(vec![k, t.into(), b.v.zahl(m2, 2)]);
     }
     zeilen.push(vec![String::new(), "Alle Räume".into(), b.v.zahl(g.raeume.iter().map(|r| r.m2).sum(), 2)]);
     let t = tabelle("Bodenflächen", &[links("Aufbau", 16.), links("Belag", 48.), rechts("m²", 18.)], &zeilen, &b.stil);

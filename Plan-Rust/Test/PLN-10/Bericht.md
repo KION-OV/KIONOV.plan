@@ -1,8 +1,8 @@
 # PLN-10 · Kostenfortschreibung
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests sind geschrieben und übersetzen. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.
 
-Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv). Sie sind von Hand gerechnet und lagen vor der Umsetzung fest. Alle Preise, Kurse und Budgets im Prüfblatt und in den Tests sind erfunden.
+Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv). Sie sind von Hand gerechnet und lagen vor der Umsetzung fest. Nur die Holzwand wurde nach dem ersten gemeinsamen Testlauf berichtigt, weil die Fläche zwischen Dachplatte und Dachunterseite fehlte. Den Rechenweg nennt der [Bericht zu PLN-09](../PLN-09/Bericht.md). Alle Preise, Kurse und Budgets im Prüfblatt und in den Tests sind erfunden.
 
 ## Was neu ist
 
@@ -10,7 +10,7 @@ Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv). Sie sind von Hand gerechne
 
 **Vergleich.** Zwischen zwei Ständen oder einem Stand und heute zeigt PLAN je Gewerk und Position den Anteil aus geänderter Menge, aus geändertem Preis und aus geändertem Wechselkurs, dazu neue und entfallene Positionen. Aufschläge stehen getrennt.
 
-**Budget und laufender Baupreis.** Beim Zeichnen steht neben dem Baupreis, wie viel bis zum Budget noch frei ist oder wie weit es überschritten ist. Ohne Budget steht dort der Unterschied zum letzten Stand. In den Einzelheiten erklären kurze Sätze den Grund, zum Beispiel: „Bis zum Budget von 30.000 € sind es noch 225 €. Bei 3 Bauteilen fehlt noch ein Preis. Der Abstand wird also eher kleiner.“
+**Budget und laufender Baupreis.** Beim Zeichnen steht neben dem Baupreis, wie viel bis zum Budget noch frei ist oder wie weit es überschritten ist. Ohne Budget steht dort der Unterschied zum letzten Stand. In den Einzelheiten erklären kurze Sätze den Grund, zum Beispiel: „Bis zum Budget von 34.200 € sind es noch 227 €. Bei 3 Bauteilen fehlt noch ein Preis. Der Abstand wird also eher kleiner.“
 
 **Wechselkurse.** Eigene Preise in fremder Währung zählten bisher nie mit. Jetzt zählen sie, sobald ein Kurs mit Quelle und Datum eingetragen ist. Ohne Kurs bleibt der Betrag offen.
 
@@ -44,7 +44,7 @@ Bei fremder Währung kommt der Kurs als dritter Schritt dazu: zuerst die Menge z
 
 ### Fensterpreis und Wandfläche zugleich
 
-Neubau des Referenzwohnhauses. Das Nordfenster im Obergeschoss bei x = 1,80 m wird 2,01 statt 1,51 m breit. Der Fensterpreis steigt von 480 auf 490 EUR je m². Die Holzwand kostet unverändert 110 EUR. Ein Anstrich mit 12 EUR kommt dazu, eine Schutzfolie mit 3 EUR entfällt. Die Trennwand hat keinen Preis.
+Neubau des Referenzwohnhauses. Das Nordfenster im Obergeschoss bei x = 1,80 m wird 2,01 statt 1,51 m breit. Der Fensterpreis steigt von 480 auf 490 EUR je m². Die Holzwand im Obergeschoss (120 mm) kostet unverändert 110 EUR. Ein Anstrich mit 12 EUR kommt dazu, eine Schutzfolie mit 3 EUR entfällt. Die Trennwand und die Holzwände des Anbaus (100 mm) haben keinen Preis.
 
 Das geänderte Fenster:
 
@@ -55,18 +55,20 @@ Das geänderte Fenster:
 
 Mengenanteil: 2,78385 × 480 = 1.336,25, minus 1.003,85 = **332,40 EUR**. Preisanteil: 1.364,09 − 1.336,25 = **27,84 EUR**. Zusammen 360,24 EUR, genau die Differenz. Die übrigen 18 Fenster ändern nur den Preis: 7 × 20,91 + 7 × 13,99 + 2 × 34,76 + 56,72 + 22,82 = 393,36 EUR.
 
+PLAN führt je Fensterart eine eigene Position. Die Zeile „Fenster“ fasst sie zusammen.
+
 | Position | Damals | Heute | Menge | Preis | Neu, entfallen |
 |---|---:|---:|---:|---:|---:|
 | Fenster | 19.886,75 | 20.640,35 | +332,40 | +421,20 | |
-| Holzwand | 8.311,91 | 8.235,74 | −76,17 | 0,00 | |
-| Anstrich | | 898,44 | | | +898,44 |
-| Schutzfolie | 226,69 | | | | −226,69 |
+| Holzwand | 12.097,51 | 12.021,33 | −76,18 | 0,00 | |
+| Anstrich | | 1.311,42 | | | +1.311,42 |
+| Schutzfolie | 329,93 | | | | −329,93 |
 | Trennwand | offen | offen | | | |
-| **Summe** | **28.425,35** | **29.774,53** | **+256,23** | **+421,20** | **+671,75** |
+| **Summe** | **32.314,19** | **33.973,10** | **+256,22** | **+421,20** | **+981,49** |
 
-256,23 + 421,20 + 671,75 = **1.349,18 EUR** = 29.774,53 − 28.425,35.
+256,22 + 421,20 + 981,49 = **1.658,91 EUR** = 33.973,10 − 32.314,19.
 
-**Aufschläge.** Damals 8 % Nebenkosten und 10 % Mehrwertsteuer auf beides: 2.274,03 + 3.069,94 = 5.343,97 EUR. Heute 10 % und 10 %: 2.977,45 + 3.275,20 = 6.252,65 EUR. Mit den alten Sätzen wären es heute 5.597,61 EUR. Also 253,64 EUR durch andere Baukosten und 655,04 EUR durch den anderen Prozentsatz. Mit Aufschlägen sind es zusammen 2.257,86 EUR mehr.
+**Aufschläge.** Damals 8 % Nebenkosten und 10 % Mehrwertsteuer auf beides: 2.585,14 + 3.489,93 = 6.075,07 EUR. Heute 10 % und 10 %: 3.397,31 + 3.737,04 = 7.134,35 EUR. Mit den alten Sätzen wären es heute 6.386,95 EUR. Also 311,88 EUR durch andere Baukosten und 747,40 EUR durch den anderen Prozentsatz. Mit Aufschlägen sind es zusammen 2.718,19 EUR mehr.
 
 ### Entfallen, neu, ohne Preis, andere Währung
 
@@ -130,4 +132,4 @@ Für die Fensterprobe sind fünf Bilder vorbereitet: Vergleich, entfallenes Fens
 - **Anzahl.** Ein Projekt hält höchstens 12 Stände fest, gemeinsam mit dem Leistungsverzeichnis.
 - **Rechenzeit.** Der laufende Vergleich mit dem letzten Stand kommt zur Rechnung der Baukosten im Hintergrund dazu. Bei offenem Fenster rechnet er zusätzlich im Vordergrund. Gemessen ist beides nicht.
 - **Einlesen von Angeboten.** Preise aus Angeboten oder einem Austauschformat lassen sich nicht einlesen. Dazu ist zuerst das Format zu klären, siehe Bericht zu [PLN-09](../PLN-09/Bericht.md).
-- **Wandmengen.** BIM-48 ändert gleichzeitig die Wandmengen. Weichen danach Sollwerte ab, ist zuerst die Handrechnung zu prüfen.
+- **Wandmengen.** Die Holzwand reicht über der Dachplatte bis zur Dachunterseite und zählt dort mit, siehe Bericht zu PLN-09.

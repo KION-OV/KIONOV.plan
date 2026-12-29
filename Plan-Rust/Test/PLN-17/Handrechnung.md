@@ -34,6 +34,8 @@ Die Treppenöffnung im Flur misst 3,51 × 1,10 = 3,8610 m² (B4). Dieselbe Öffn
 
 Probe: 34,9056 + 29,5718 + 24,3326 + 3,8610 = 92,6710 = B5.
 
+**Raumbuch (B16).** Das Raumbuch führt seit PLN-08 den Boden, den es wirklich gibt, und zieht die Treppenöffnung ab: 92,6710 − 3,8610 = 88,8100 m². Vor dem Abzug steht dort B5. B16 kam nach dem ersten gemeinsamen Testlauf dazu. Vorher verglich der Test die Fläche nach Abzug mit B5.
+
 **Belagswechsel (B6, B7).** Zwei Türen verbinden Parkett und Fliesen: Nordwest–Flur und Flur–Südost. An der Tür Nordost–Flur liegt beidseits FB-02, dort wechselt nichts. Zwei Türen führen zu einem Raum ohne Fußboden: Flur–Südwest und Südost–Anbau.
 
 **Sockelleiste im Raum Südost (B8).** Umfang 2 × (5,76 + 2,86) = 17,240 m. Abzüge in Rohbaubreite: Hebeschiebetür 2,510 m, Tür zum Anbau 1,760 m, Innentür 0,885 m. Es bleiben 12,085 m.

@@ -161,8 +161,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Hallen und Tiefgaragen | teilweise | teilweise | Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen |
 | Leitungen und Schächte im Außenbereich | teilweise | teilweise | Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen |
 | Wartungsbereiche | nicht | nicht | Freizuhaltende Räume, Mindestabstände und Ausnahmen der Kollisionsprüfung fehlen |
+| Durchbrüche für Leitungen | nicht | nicht | Öffnungen in Wänden, Geschossplatten und Trägern samt Anfrage und Zustimmung fehlen, das Bauteil ist dort geschlossen |
 | Kellerabdichtung, Drainage und Lichtschächte | teilweise | teilweise | Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen |
 | Schornsteine und Feuerstätten | teilweise | teilweise | Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen |
+| Fußbodenheizung | nicht | nicht | Rohre, Kreise und Verteiler fehlen |
 | Treppenformen | teilweise | teilweise | Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben |
 | Innenausbau | teilweise | teilweise | Schichten als eigene Körper, Feldraster und Revisionsöffnungen als Anzahl, Fensterlaibungen fehlen |
 | Podeste, Dachausbau und Dachschichten | nicht | nicht | Die Dachflächen selbst werden geschrieben |
@@ -175,6 +177,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Absturzsicherung und Schneefang | nicht | nicht | Anschlagpunkte, Seile, Geländer, Wege und Schneefänge fehlen |
 | Offene Bauteile aus IFC | teilweise | teilweise | Unverändert mit Originalkörper, Kennung und externen Angaben; im Zielschema unbekannte Klassen als IFCBUILDINGELEMENTPROXY |
 | Nutzungseinheiten | teilweise | teilweise | IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen |
+| Thermische Zonen | nicht | nicht | Zonen, Sollwerte und innere Lasten fehlen, die Räume werden geschrieben |
 | Gefälledämmung und Notentwässerung | nicht | nicht | Dachkörper mit gleichmäßiger Dicke, Notwege fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |

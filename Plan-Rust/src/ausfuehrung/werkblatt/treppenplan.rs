@@ -108,12 +108,8 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
 
     for w in &rohbau.waende {
         let laengs = vec2(w.u.x as f32, w.u.y as f32);
-        let schichten: Vec<(Option<Baustoff>, &Flaeche)> = if w.schichten.is_empty() {
-            vec![(w.stoff, &w.voll)]
-        } else {
-            w.schichten.iter().map(|x| (x.stoff, &x.flaeche)).collect()
-        };
-        for (stoff, f) in schichten {
+        // Erst Putz und Dämmung, dann der Kern mit seiner kräftigen Kante.
+        for (stoff, f) in w.schichten.iter().map(|x| (x.stoff, &x.flaeche)).chain([(w.stoff, &w.kern)]) {
             b.flaeche(&ausschnitt(f, lo, hi), stoff, laengs, &|p| ort(Pt::new(p[0], p[1])));
         }
     }
@@ -169,7 +165,7 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
     let waende: Vec<&Flaeche> = rohbau.waende.iter().map(|w| &w.voll).collect();
     let null = ecken[0];
     let mut rand = [ort(Pt::new(lo[0], hi[1])).y, ort(Pt::new(hi[0], lo[1])).x];
-    let mut ohne_wand = false;
+    let mut ohne_wand = Vec::new();
     for (nr, (r, q)) in [(u, quer), (quer, u * -1.)].into_iter().enumerate() {
         // Kanten der Läufe und Podeste in dieser Richtung.
         let mut kanten: Vec<f64> = Vec::new();
@@ -192,7 +188,9 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
         };
         let vorn = wandabstand(&waende, mitte(von), r * -1.);
         let hinten = wandabstand(&waende, mitte(bis), r);
-        ohne_wand |= vorn.is_none() && hinten.is_none();
+        if vorn.is_none() && hinten.is_none() {
+            ohne_wand.push(["in Laufrichtung", "quer zum Lauf"][nr]);
+        }
         let mut lang = kanten.clone();
         lang.extend(vorn.map(|x| von - x));
         lang.extend(hinten.map(|x| bis + x));
@@ -217,8 +215,8 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
             rand[1] = rand[1].max(ende.x + 16.).max(fuss.x + 6.);
         }
     }
-    if ohne_wand {
-        b.fehlt("Neben der Treppe steht keine Wand für die Einmessung. Bezug zu den Achsen im Grundriss nehmen.");
+    if !ohne_wand.is_empty() {
+        b.fehlt(format!("Einmessung {}: In der Nähe steht keine Wand. Lage aus dem Ausführungsgrundriss nehmen.", ohne_wand.join(" und ")));
     }
     (rand[0], rand[1])
 }

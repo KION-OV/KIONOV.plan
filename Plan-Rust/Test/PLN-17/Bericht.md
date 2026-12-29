@@ -1,6 +1,6 @@
 # PLN-17 · Boden-, Decken- und Dachplan
 
-**Stand 29. Dezember 2026:** Programm, Tests und Prüfbilder sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf der Ausführungspläne. Bis dahin hat niemand die Blätter am Bild beurteilt.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen im [Prüfblatt](Pruefblatt.csv), der Rechenweg in der [Handrechnung](Handrechnung.md). Beide lagen vor dem ersten Programmlauf fest.
 
@@ -29,13 +29,13 @@ Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen neben der Zeichnung
 
 | Forderung | Prüfung | Stand |
 |---|---|---|
-| Jede Fläche trägt genau einen Aufbau oder ist als offen benannt | Test über alle Räume aller Geschosse, Boden und Decke | geschrieben, nicht gelaufen |
-| Summen je Belag wie Raumbuch und Mengenliste | B1 bis B5 gegen Planfläche, Raumbuch und Mengenliste | geschrieben, nicht gelaufen |
-| Ein Geschoss von Hand | B1 bis B15, D1 bis D10 | geschrieben, nicht gelaufen |
-| Geneigte Dachfläche mit Hoch- und Tiefpunkt | G1 bis G8 | geschrieben, nicht gelaufen |
-| Flache Dachfläche mit Hoch- und Tiefpunkt | F1 bis F12 | geschrieben, nicht gelaufen |
-| Aufbautenblatt vollständig | jedes Kürzel genau einmal | geschrieben, nicht gelaufen |
-| Angaben für Legende und Prüfung | jede Kette beschriftet und in der Summe richtig, jede gemeldete Stelle vermaßt | geschrieben, nicht gelaufen |
+| Jede Fläche trägt genau einen Aufbau oder ist als offen benannt | Test über alle Räume aller Geschosse, Boden und Decke | bestanden |
+| Summen je Belag wie Raumbuch und Mengenliste | B1 bis B5 gegen Planfläche, Raumbuch und Mengenliste | bestanden |
+| Ein Geschoss von Hand | B1 bis B15, D1 bis D10 | bestanden |
+| Geneigte Dachfläche mit Hoch- und Tiefpunkt | G1 bis G8 | bestanden |
+| Flache Dachfläche mit Hoch- und Tiefpunkt | F1 bis F12 | bestanden |
+| Aufbautenblatt vollständig | jedes Kürzel genau einmal | bestanden |
+| Angaben für Legende und Prüfung | jede Kette beschriftet und in der Summe richtig, jede gemeldete Stelle vermaßt | bestanden |
 
 Die Tests stehen in `src/ausfuehrung/flaechentests.rs`. Die fünf Prüfbilder heißen `Flaechenplan-Boden`, `-Decke`, `-Dachaufsicht`, `-Flachdach` und `-Aufbauten`.
 
@@ -46,7 +46,7 @@ Raumfläche = Beläge + offene Fläche + Öffnung in der Rohdecke + Grundfläche
 - Stempel, Maßketten und Verlegezeichen in kleinen Räumen im Maßstab 1:50 und 1:100
 - Beschriftung der Dachaufsicht, wo Einbauten, Module und Dachlinien dicht liegen
 - Führungslinien im Aufbautenblatt bei vielen dünnen Schichten
-- Tabellen neben der Zeichnung, Legende und Aufbauten in der rechten Spalte. Der Stand von PLN-18 in diesem Zweig (`6d70900e`) setzt die Spalte noch nicht, sie erscheint erst nach dem Zusammenführen.
+- Tabellen neben der Zeichnung, Legende und Aufbauten in der rechten Spalte.
 
 ## Grenzen
 
@@ -57,5 +57,5 @@ Raumfläche = Beläge + offene Fläche + Öffnung in der Rohdecke + Grundfläche
 - Die Schichten der Begrünung stehen in der Dachaufsicht, nicht im Aufbautenblatt.
 - Ohne Gefälledämmung zeigt ein flaches Dach die Neigung des Dachs im Modell und meldet Gefälledämmung und Notentwässerung als offen.
 - Die Absturzsicherung zeigt die geplanten Bauteile. Ein Nachweis ist das nicht.
-- Die Blätter gehören nicht zum Entwurfssatz aus PLN-05. Sie lassen sich im Planbuch einzeln auflegen. Ob sie im Ausführungssatz von PLN-18 stehen, entscheidet sich beim Zusammenführen.
+- Die Blätter gehören nicht zum Entwurfssatz aus PLN-05. Sie stehen im Ausführungssatz aus PLN-18 und lassen sich im Planbuch auch einzeln auflegen.
 - Wände, Türen und Fenster bemaßt der Ausführungsgrundriss. Die Prüfung verlangt sie auf diesen Blättern nicht.

@@ -1,6 +1,6 @@
 # PLN-16 · Fenster, Türen, Treppen und Bäder 1:20
 
-**Stand 29. Dezember 2026:** Umgesetzt. Programm und Tests übersetzen ohne Fehler. Die Tests sind noch nicht gelaufen, die Prüfbilder noch nicht aufgenommen. Die gezeichneten Blätter hat noch niemand angesehen. Das folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Umgesetzt. Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Blätter der Referenzgebäude sind als PDF ausgegeben und durchgesehen, die Prüfbilder der Fenster noch nicht aufgenommen. Eine Beurteilung durch Bauleitung oder Polier steht aus.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und im [Prüfblatt](Pruefblatt.csv). Sie lagen vor dem ersten Lauf fest.
 
@@ -57,12 +57,10 @@ Das Referenzhotel enthält keine Sanitärobjekte. Für die Abnahme setzt der Pr�
 - **Fenster und Türen:** Werkstoff und Profil des Rahmens, Glasaufbau und Dicke des Türblatts führt das Modell nicht. Der Schnitt zeigt den Rahmen als Rechteck. Fensterbank, Abdichtung und Befestigung gehören ins Detail 1:5.
 - **Treppe:** Unterschneidung, Belag der Stufen, Profil des Handlaufs und Bewehrung fehlen im Modell und stehen als offen auf dem Blatt. Die Laufplatte erscheint nur bei geraden Massivtreppen. Der bestehende Gebäudeschnitt zeichnet sie noch vereinfacht mit 10 cm, der Treppenplan mit denselben 18 cm wie die Mengen.
 - **Bad:** Fliesenteilung, Fugen, Gefälle, Abdichtung und Armaturen führt das Modell nicht. Waagrechte Maße gelten ab der Wandfläche ohne Vorwand und Belag. Das steht auf dem Blatt.
-- **Rechte Spalte:** Auf diesem Zweig fehlen Legende und Aufbauten noch auf dem Blatt. Die Angaben dafür liefert die Zeichnung schon. Sichtbar werden sie erst, wenn der eingebundene Blattaufbau von PLN-18 dazukommt. „Werkblätter 1:20 …“ legt bis dahin Blätter im bisherigen Format an.
 - **Sprache:** Die Namen der Blätter gibt es in vier Sprachen, die Beschriftung in der Zeichnung bisher nur auf Deutsch.
 - **Große Blätter:** Räume mit vielen Wandseiten passen bei 1:20 möglicherweise nicht auf A1. Der Auftrag wählt dann 1:25 oder 1:50.
 
 ## Offener Prüfstand
 
-1. Tests im gemeinsamen Lauf ausführen, zusammen mit PLN-18.
-2. Die fünf Prüfbilder aufnehmen und ansehen. Besonders zu prüfen sind Überdeckungen von Maßzahlen, die Länge der Legende in der rechten Spalte, die Lage der Anschlusshöhen und die Blattgröße des Bads.
-3. Ausdruck durch Bauleitung oder Polier beurteilen lassen.
+1. Die fünf Prüfbilder aufnehmen und ansehen. Besonders zu prüfen sind Überdeckungen von Maßzahlen, die Länge der Legende in der rechten Spalte, die Lage der Anschlusshöhen und die Blattgröße des Bads.
+2. Ausdruck durch Bauleitung oder Polier beurteilen lassen.

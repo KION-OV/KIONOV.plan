@@ -25,14 +25,14 @@ Raum 6 × 5 m auf den Wandachsen, eine Wand mit 1 m Stich, eine mit 10 cm Neigun
 | Umfang | 21,341382 m | Raumermittlung, Raumbuch | wie oben |
 | Inhalt | 75,229459 m³ | Raumermittlung, Raumbuch, IFC-Angabe und IFC-Körper | wie oben |
 | Wandseiten netto | 48,652053 m² | Raumbuch | `raum_mit_bogen_und_neigung_wie_von_hand` |
-| Außenputz | 0,806962 m³ | Mengen, Kosten, IFC | `jede_schicht_wie_von_hand`, `kosten_rechnen_mit_denselben_schichtmengen` |
-| Dämmung | 5,277482 m³ | Mengen, Kosten, IFC | wie oben |
-| Tragschicht | 8,563298 m³ | Mengen, Kosten, IFC | wie oben |
+| Außenputz | 0,806980 m³ | Mengen, Kosten, IFC | `jede_schicht_wie_von_hand`, `kosten_rechnen_mit_denselben_schichtmengen` |
+| Dämmung | 5,277532 m³ | Mengen, Kosten, IFC | wie oben |
+| Tragschicht | 8,563299 m³ | Mengen, Kosten, IFC | wie oben |
 | Innenputz | 0,730876 m³ | Mengen, Kosten, IFC | wie oben |
 | Platte und Dachplatte | 34,087528 m² | Geschossplatte | `huelle_und_platte_wie_von_hand` |
-| Brutto-Grundfläche | 37,534731 m² | Einheiten und Flächen | wie oben |
+| Brutto-Grundfläche | 37,534758 m² | Einheiten und Flächen | wie oben |
 | Raum im Schnitt | 2,15 bis 7,85 m | Schnitt | `raum_im_schnitt_folgt_den_wandseiten` |
-| Alle vier Wände in 3D | 15,378618 m³ | Szene | `stoesse_im_abnahmeraum_schliessen` |
+| Alle vier Wände in 3D | 15,378687 m³ | Szene | `stoesse_im_abnahmeraum_schliessen` |
 
 ### Gerade Wände
 
@@ -43,7 +43,7 @@ Raum 6 × 5 m auf den Wandachsen, eine Wand mit 1 m Stich, eine mit 10 cm Neigun
 
 ## Prüfstand
 
-Programm und Tests lassen sich übersetzen. Die Tests sind geschrieben und noch nicht ausgeführt, die Werte in der Tabelle sind also Sollwerte und noch keine Ergebnisse. Sie laufen gemeinsam mit den anderen Paketen.
+Die Tests sind im gemeinsamen Lauf des Blocks bestanden und bestätigen die Sollwerte der Tabelle.
 
 ```sh
 cargo test --locked --release -p kionov-plan wandform

@@ -406,7 +406,8 @@ fn jedes_blatt_ist_lesbar_und_wiederholbar() {
                 for m in &eins.bild.marks {
                     if let Mark::Text(q, t, groesse, ..) = m {
                         assert!(*groesse >= 1.999 && q.x.is_finite() && q.y.is_finite(), "{titel}: „{t}“ {groesse} mm");
-                        assert!(!t.contains("NaN") && !t.contains("inf"), "{titel}: {t}");
+                        let zahl = |w: &str| w.contains("NaN") || w.trim_start_matches('-') == "inf";
+                        assert!(!t.split_whitespace().any(zahl), "{titel}: {t}");
                     }
                 }
             }

@@ -142,6 +142,10 @@ impl<'a> Umfeld<'a> {
             waende(plan, book, hoehen.decke_unten(ix) - hoehen.z(ix))
         })
     }
+    /// Betonkante der Platte `ix`.
+    fn kante(&self, ix: usize) -> Vec<Pt> {
+        super::plattenkante::umriss(self.doc, self.book, ix).unwrap_or_default()
+    }
     /// Fußbodenaufbau des Geschosses.
     fn aufbau(&self, ix: usize) -> Option<f64> {
         Some(self.book.house.as_ref()?.levels.get(ix)?.plate.finish)
@@ -238,7 +242,7 @@ fn durchbruch_teil(u: &mut Umfeld<'_>, nr: &str, teil: &Bauteil, l: &Lage) -> Re
                 geschoss: ix.saturating_sub(1),
                 bauteil_name: platte_name(book, ix),
                 tiefe: Some(plate.slab),
-                bezuege: in_der_platte(&plate.outline, l.p, [l.breite, l.hoehe]),
+                bezuege: in_der_platte(&u.kante(ix), l.p, [l.breite, l.hoehe]),
                 unterkante: Some(boden - plate.depth()),
                 ..roh
             }
@@ -372,10 +376,11 @@ fn keller(u: &mut Umfeld<'_>, out: &mut Liste) {
         ));
         let Some(z) = r.hoehe else {
             let platte = book.house.as_ref().and_then(|h| Some((h.z(0), &h.levels.first()?.plate)));
+            let kante = u.kante(0);
             out.teile.push(match platte {
                 Some((boden, p)) => Aussparung {
                     tiefe: Some(p.slab),
-                    bezuege: in_der_platte(&p.outline, r.ort, [r.durchmesser; 2]),
+                    bezuege: in_der_platte(&kante, r.ort, [r.durchmesser; 2]),
                     unterkante: Some(boden - p.depth()),
                     ..roh
                 },

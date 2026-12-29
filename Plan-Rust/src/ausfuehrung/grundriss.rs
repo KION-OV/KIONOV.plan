@@ -198,7 +198,10 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>) -> Result<Blatt, String> {
         je_mm: f64::from(v.massstab) / 1000.,
     });
     let mut geschrieben = Vec::new();
-    for k in plaene.ketten.iter().filter(|k| !matches!(k.platz, Platz::Aussen { .. })) {
+    // Ketten mit fester Lage zuerst, die übrigen weichen ihnen aus.
+    let fest = |k: &&Kettenplan| matches!(k.platz, Platz::Fest(_));
+    let beweglich = |k: &&Kettenplan| matches!(k.platz, Platz::Zwischen(..));
+    for k in plaene.ketten.iter().filter(fest).chain(plaene.ketten.iter().filter(beweglich)) {
         geschrieben.extend(f.innenkette(k));
     }
     f.wandhinweise(&plaene.hinweise);

@@ -290,3 +290,28 @@ fn alle_angebotenen_blaetter_entstehen() {
     });
     assert_eq!(anzahl, [1, 2, 1]);
 }
+
+/// Die Decke liegt auf der ganzen Außenwand auf, nicht nur bis zur Wandachse.
+/// Ihr Beton ist die Platte der Mengenliste samt Plattenrand.
+#[test]
+fn decke_reicht_bis_zur_aussenkante_des_rohbaus() {
+    use crate::{ausbau::geometrie as flaechen, referenzgebaeude as referenz, schichten};
+    let _ = Plan::new(&Context::default());
+    let p = referenz::bauen(&referenz::LISTE[4]).unwrap();
+    let h = p.book.house.as_ref().unwrap();
+    for (key, ix) in decken(&p.book) {
+        let d = decke(&p.doc, &p.book, &key).unwrap();
+        let platte = flaechen::aus_kontur(&d.umriss);
+        for w in &d.waende {
+            let frei = flaechen::inhalt(&flaechen::abziehen(&w.voll, &platte));
+            assert!(frei < 0.001, "{}: {} steht mit {frei} m² über", d.name, w.name());
+        }
+        let (innen, rand) = match h.levels.get(ix) {
+            Some(f) => (&f.plate.outline, schichten::randkoerper(h.doc(&p.doc, ix), &p.book, &f.plate, false)),
+            None => (&h.roof.outline, schichten::dachrandkoerper(h.doc(&p.doc, ix - 1), &p.book)),
+        };
+        let rand: f64 = rand.iter().filter(|s| s.lage == schichten::Lage::Randbeton).map(|s| s.volumen()).sum();
+        let summe = crate::platte::flaeche(innen) * d.dicke() + rand;
+        assert!(rand > 0.1 && (summe - d.mengen.brutto * d.dicke()).abs() < 0.01, "{}: {summe}", d.name);
+    }
+}

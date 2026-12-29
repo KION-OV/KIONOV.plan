@@ -7,6 +7,7 @@ use crate::{
     ausfuehrung::{
         hoehe::{self, Angabe},
         mass::{self, KETTENABSTAND},
+        rohbau::sammeln,
         schraffur::{self, Baustoff},
         stift::{self, Stift, Strichart, ANGABE, GRAU, TINTE},
         Stil,
@@ -224,20 +225,35 @@ impl<'a> Blatt<'a> {
     /// Rohbauwände, tragende mit Schraffur. Eine offene Tragfunktion erhält
     /// einen gestrichelten Rand und steht in der Legende.
     pub fn waende(&mut self, waende: &[Rohwand], flaeche: impl Fn(&Rohwand) -> &Flaeche) {
+        // Gleiche Wände stehen ohne Trennstrich zusammen. Eine Schraffur mit
+        // Richtung folgt jeder Wand einzeln.
+        let mut gruppen: Vec<(Tragend, Option<Baustoff>, Pt, Vec<&Flaeche>)> = Vec::new();
         for w in waende.iter().filter(|w| !flaeche(w).is_empty()) {
-            match w.tragend {
+            let gerichtet = matches!(
+                w.stoff,
+                Some(Baustoff::HolzQuer | Baustoff::HolzLaengs | Baustoff::Staenderwerk | Baustoff::Verbund)
+            );
+            let einzeln = w.tragend == Tragend::Ja && gerichtet;
+            match gruppen.iter_mut().find(|g| !einzeln && g.0 == w.tragend && g.1 == w.stoff) {
+                Some(g) => g.3.push(flaeche(w)),
+                None => gruppen.push((w.tragend, w.stoff, w.u, vec![flaeche(w)])),
+            }
+        }
+        for (tragend, stoff, u, teile) in gruppen {
+            let f = sammeln(teile.into_iter());
+            match tragend {
                 Tragend::Ja => {
-                    self.schnitt(flaeche(w), w.stoff, w.u);
-                    if w.stoff.is_none() {
+                    self.schnitt(&f, stoff, u);
+                    if stoff.is_none() {
                         self.linie("wand-tragend", "Tragende Wand, Baustoff offen", Strichart::Voll, Stift::Tragend);
                     }
                 }
                 Tragend::Nein => {
-                    self.raender(flaeche(w), Strichart::Voll, Stift::Mass);
+                    self.raender(&f, Strichart::Voll, Stift::Mass);
                     self.linie("wand-leicht", "Nicht tragende Wand", Strichart::Voll, Stift::Mass);
                 }
                 Tragend::Offen => {
-                    self.raender(flaeche(w), Strichart::Verdeckt, Stift::Schnitt);
+                    self.raender(&f, Strichart::Verdeckt, Stift::Schnitt);
                     self.linie("wand-offen", "Wand, Tragfunktion ungeklärt", Strichart::Verdeckt, Stift::Schnitt);
                 }
             }

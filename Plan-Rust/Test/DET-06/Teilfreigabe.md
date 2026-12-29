@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026
 
-**Prüfstand:** Programm, Tests und Prüfbilder sind geschrieben. Programm und Tests übersetzen ohne Fehler. Kein Test ist gelaufen, kein Prüfbild aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und entstanden vor dem Code.
+**Prüfstand:** Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und entstanden vor dem Code.
 
 ## Gruppen
 

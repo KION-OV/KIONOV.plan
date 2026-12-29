@@ -267,7 +267,7 @@ fn vorgabenmaske(x: &Vorgaben, v: &Verlegung) -> Maske {
     }
     m.abschnitt("Darstellung").schalter("rohre_in_3d", "Rohre in 3D zeigen, ohne Estrich und Belag darüber", x.rohre_in_3d)
 }
-fn vorgaben_lesen(m: &Maske) -> R<Vorgaben> {
+fn vorgaben_lesen(m: &Maske, alt: &Vorgaben) -> R<Vorgaben> {
     let w = |key: &str| wert_lesen(m, key);
     let mut stoffe = Vec::new();
     for key in (0..100).map(|i| format!("stoff{i}")).take_while(|k| m.hat(k)) {
@@ -277,6 +277,9 @@ fn vorgaben_lesen(m: &Maske) -> R<Vorgaben> {
             stoffe.push(Leitwert { stoff: m.roh(&key).to_owned(), wert: m.z(&lambda)?, beleg });
         }
     }
+    // Die Maske beginnt mit den Stoffen im Boden. Gespeichert bleibt die
+    // bisherige Reihenfolge, neue Stoffe stehen am Ende.
+    stoffe.sort_by_key(|s| alt.stoffe.iter().position(|a| a.stoff.trim() == s.stoff.trim()).unwrap_or(usize::MAX));
     let beleg = m.beleg_lesen("rohr");
     let rohr_da = ["rohr", "rohr_aussen", "rohr_wand", "rohr_lambda", "rohr_quelle", "rohr_stand"].iter().any(|k| m.an(k));
     let rohr = if rohr_da {
@@ -433,7 +436,7 @@ fn lesen(m: &Maske, d: &Doc, b: &Book) -> R<Vorgang> {
                 hoehe: cm("hoehe")?,
             },
         }),
-        "vorgaben" => Ok(Vorgang::Vorgaben { angabe: vorgaben_lesen(m)? }),
+        "vorgaben" => Ok(Vorgang::Vorgaben { angabe: vorgaben_lesen(m, &b.fussbodenheizung.vorgaben)? }),
         "punkt" => {
             let griff = Handgriff::aus(m.roh("griff")).ok_or("Wählen, was mit dem Punkt geschehen soll.")?;
             if !m.an("kreis") || !m.an("nr") {

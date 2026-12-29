@@ -146,7 +146,9 @@ impl Site {
         Ok(site)
     }
     pub fn is_empty(&self) -> bool {
-        self.land.is_none()
+        // Die absolute Höhe von ±0,00 gehört auch ohne Gelände zum Projekt.
+        self.datum == 0.
+            && self.land.is_none()
             && self.work.is_none()
             && self.variants.is_empty()
             && self.free.is_none()

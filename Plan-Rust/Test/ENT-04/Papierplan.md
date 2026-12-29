@@ -4,13 +4,13 @@ Stand 29. Dezember 2026
 
 ## Prüfstand
 
-Programm und Tests übersetzen fehlerfrei. Die 21 neuen Tests sind noch nicht gelaufen, die Prüfbilder sind vorbereitet und noch nicht aufgenommen.
+Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.
 
 | Prüfung | Stand |
 | --- | --- |
 | Sollwerte und zulässige Abweichungen | Vor dem ersten Lauf von Hand festgelegt, siehe [Handrechnung](Handrechnung.md) |
 | Erkennungsverfahren | Vorab in einem Python-Versuch an den drei Fassungen gemessen, siehe unten |
-| 20 Tests in `src/papierplan/tests.rs`, ein Test der Prüfbilder | Geschrieben, nicht ausgeführt |
+| 20 Tests in `src/papierplan/tests.rs`, ein Test der Prüfbilder | Bestanden |
 | Neun Prüfbilder „Papierplan-…“ | Vorbereitet, nicht aufgenommen |
 | Lesen von Ziffern und Namen durch den KI-Agenten | Nur mit vorgegebenen Antworten im Test, nicht mit einem echten Dienst geprüft |
 | Echte Scans und Fotos | Nicht geprüft. Alle Vorlagen sind aus dem Referenzwohnhaus erzeugt |

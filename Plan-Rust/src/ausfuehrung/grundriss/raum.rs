@@ -183,6 +183,7 @@ impl Feder<'_> {
         let hoch = |n: usize| 4.6 + SCHRITT * (n - 1) as f32;
         let ganz = vec2(breit(&zeilen).max(kotenbreite), hoch(zeilen.len()) + 5.);
         let platz = |g: Vec2, belegt: &[Rect]| crate::planblatt::platz(&poly, anker, g, belegt);
+        let mut winkel = 0.;
         let (mitte, mit_koten) = match platz(ganz, &self.belegt) {
             Some(p) => (p, true),
             None => {
@@ -194,16 +195,39 @@ impl Feder<'_> {
                 self.kurz(Angabe::Fertigboden);
                 self.kurz(Angabe::Rohdecke);
                 zeilen.truncate(1);
-                let klein = vec2(breit(&zeilen), 4.2);
-                let da = platz(klein, &self.belegt).unwrap_or(anker);
-                (da, false)
+                // Der Name steht waagerecht, sonst in zwei Zeilen, sonst
+                // lotrecht. Im kleinsten Raum bleibt die Nummer.
+                let mut wahl = vec![(vec![r.titel()], 0.)];
+                if !r.nummer.is_empty() && !r.name.is_empty() {
+                    wahl.push((vec![r.nummer.clone(), r.name.clone()], 0.));
+                }
+                wahl.push((vec![r.titel()], -std::f32::consts::FRAC_PI_2));
+                if !r.nummer.is_empty() {
+                    wahl.push((vec![r.nummer.clone()], 0.));
+                }
+                let mut da = None;
+                'suche: for belegt in [&self.belegt[..], &[]] {
+                    for (texte, w) in &wahl {
+                        let fett = |t: &String| Zeile { text: t.clone(), groesse: RAUMNAME, fett: true };
+                        let z: Vec<Zeile> = texte.iter().map(fett).collect();
+                        let g = vec2(breit(&z), 4.4 * z.len() as f32);
+                        if let Some(p) = platz(if *w == 0. { g } else { vec2(g.y, g.x) }, belegt) {
+                            (zeilen, winkel) = (z, *w);
+                            da = Some(p);
+                            break 'suche;
+                        }
+                    }
+                }
+                (da.unwrap_or(anker), false)
             }
         };
-        let g = if mit_koten { ganz } else { vec2(breit(&zeilen), 4.2) };
+        let g = if mit_koten { ganz } else { vec2(breit(&zeilen), 4.4 * zeilen.len() as f32) };
+        let g = if winkel == 0. { g } else { vec2(g.y, g.x) };
         let von = self.d.marks.len();
         let mut y = mitte.y - g.y * 0.5 + 2.1;
         for z in &zeilen {
-            schrift(&mut self.d, pos2(mitte.x, y), z.text.clone(), z.groesse, z.fett, 0.);
+            let p = if winkel == 0. { pos2(mitte.x, y) } else { mitte };
+            schrift(&mut self.d, p, z.text.clone(), z.groesse, z.fett, winkel);
             y += if z.groesse > ANGABE { 4.4 } else { SCHRITT };
         }
         if mit_koten {

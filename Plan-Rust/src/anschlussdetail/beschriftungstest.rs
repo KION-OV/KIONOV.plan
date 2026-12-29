@@ -108,10 +108,8 @@ fn ziehen(ui: &mut Ui, von: Pos2, um: Vec2) {
 fn ziehen_im_fenster_versetzt_genau_einen_text() {
     let mut ui = Ui::neu();
     ui.oeffnen();
-    for _ in 0..3 {
-        ui.frame(vec![], Modifiers::NONE);
-    }
     let ansicht = Ansicht::Detail { fenster: 10, schnitt: stelle(Cut::Jamb), massstab: 5 };
+    ui.ruhe();
     let blick = ui.plan.blick(ansicht).expect("Zeichnung").clone();
     let oben = blick.schilder.iter().filter(|s| s.frei && s.schluessel.is_some());
     let s = oben.min_by(|a, b| a.feld.mitte.y.total_cmp(&b.feld.mitte.y)).expect("Beschriftung").clone();
