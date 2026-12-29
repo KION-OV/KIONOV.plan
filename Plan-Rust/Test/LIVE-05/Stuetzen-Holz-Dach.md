@@ -1,6 +1,6 @@
 # LIVE-05 · Stützen, Holz und Dach rechnen beim Zeichnen mit
 
-Stand 29. Dezember 2026. Programm und Tests sind geschrieben. Die Tests sind noch nicht gelaufen, die Prüfbilder nicht aufgenommen und die Rechenzeiten nicht gemessen. Das folgt im gemeinsamen Testlauf. Eine fachliche Abnahme steht aus.
+Stand 29. Dezember 2026. Programm und alle Tests übersetzen, auch die Tests der Bibliotheken `Tragwerk` und `bewehrung`. Die Tests sind noch nicht gelaufen, die Prüfbilder nicht aufgenommen und die Rechenzeiten nicht gemessen. Das folgt im gemeinsamen Testlauf. Eine fachliche Abnahme steht aus.
 
 ## Was neu ist
 
@@ -98,7 +98,7 @@ Tests: `Tragwerk/src/ueberschlag/tests/staebe.rs`, `Tragwerk/src/stahlbau/uebers
 
 ## Offener Prüfstand
 
-1. Alle Tests im gemeinsamen Lauf ausführen und die Spalte Ergebnis füllen.
+1. Alle Tests im gemeinsamen Lauf ausführen und die Spalte Ergebnis füllen. Neben der Anwendung gehören `cargo test -p tragwerk` und `cargo test -p struct-bewehrung` dazu, dort stehen die Handrechnungen.
 2. Rechenzeiten messen, Ziel unter 2 Sekunden auch im Hotel: `cargo test --release zeiten_referenzgebaeude -- --ignored --nocapture`. Gleiche Balken und Sparren werden nur einmal bemessen, Rundschnitte beim Durchstanzen je Decke gemerkt.
 3. Vier Prüfbilder aufnehmen: `Tragwerk-Umbau-Werte`, `Tragwerk-Umbau-Hinweise`, `Tragwerk-Buero-Werte`, `Tragwerk-Buero-Hinweise`.
 4. Texte und Annahmen fachlich durchsehen.
