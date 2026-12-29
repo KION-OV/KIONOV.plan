@@ -43,6 +43,7 @@ pub(crate) mod balkonbild; // BIM-32
 pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
 pub(crate) mod wandformbild; // BIM-46
+mod revisionsbild; // PLN-11
 pub(crate) mod werkblattbild; // PLN-16
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
@@ -205,8 +206,10 @@ const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
 const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
 /// BIM-46: Erstes Bild der Wandformen.
 const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
+/// PLN-11: Erstes Bild zur Revision am Blatt.
+const REVISIONSBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
 /// PLN-16: Erstes Bild der Werkblätter.
-const WERKBLATTBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
+const WERKBLATTBILD: usize = REVISIONSBILD + revisionsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -497,6 +500,7 @@ impl Plan {
         names.extend(kostenbild::NAMEN); // KOS-03
         names.extend(tragwerksbild::NAMEN); // LIVE-05
         names.extend(wandformbild::NAMEN); // BIM-46
+        names.extend(revisionsbild::NAMEN); // PLN-11
         names.extend(werkblattbild::NAMEN); // PLN-16
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
@@ -687,6 +691,7 @@ impl Plan {
                             || *n == KOLLISIONSBILD // KOD-04, KOD-05
                             || *n == TRAGWERKSBILD // LIVE-05
                             || *n == WANDFORMBILD // BIM-46
+                            || *n == REVISIONSBILD // PLN-11
                             || *n == WERKBLATTBILD // PLN-16
                     })
                 {
@@ -801,6 +806,7 @@ impl Plan {
                     self.konto.erststart_ansicht();
                 }
                 n if n >= WERKBLATTBILD => werkblattbild::screen(self, n - WERKBLATTBILD), // PLN-16
+                n if n >= REVISIONSBILD => revisionsbild::screen(self, n - REVISIONSBILD), // PLN-11
                 n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
                 n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
                 n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03

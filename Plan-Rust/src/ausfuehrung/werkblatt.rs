@@ -7,7 +7,7 @@
 //! | [`treppendaten`], [`baddaten`] | Maße und fehlende Angaben |
 //! | [`schnitt`] | Wand an einer Öffnung, waagrecht und senkrecht |
 //! | [`fensterblatt`], [`treppenplan`], [`badplan`] | Zeichnung |
-//! | [`blatt`] | Textfelder, Tabellen, Legende |
+//! | [`blatt`] | Textfelder, Tabellen, Blattangaben für Legende und Prüfung |
 use crate::ausgabe::Meta;
 use crate::detail::Book;
 use crate::kern::Doc;
@@ -39,6 +39,7 @@ pub(crate) static FENSTER: Blattart = Blattart {
     titel: |m, b, o| typtitel(m, b, o, Art::Fenster),
     angebot: |d, b| typangebot(d, b, Art::Fenster),
     zeichnen: fensterblatt::fenster,
+    ausfuehrung: true,
 };
 pub(crate) static TUEREN: Blattart = Blattart {
     name: "tuerblatt",
@@ -47,6 +48,7 @@ pub(crate) static TUEREN: Blattart = Blattart {
     titel: |m, b, o| typtitel(m, b, o, Art::Tuer),
     angebot: |d, b| typangebot(d, b, Art::Tuer),
     zeichnen: fensterblatt::tuer,
+    ausfuehrung: true,
 };
 pub(crate) static TREPPEN: Blattart = Blattart {
     name: "treppenplan",
@@ -55,6 +57,7 @@ pub(crate) static TREPPEN: Blattart = Blattart {
     titel: treppentitel,
     angebot: |_, b| angebote(treppendaten::kennungen(b).into_iter().map(Kennung::schluessel)),
     zeichnen: treppenplan::zeichnen,
+    ausfuehrung: true,
 };
 pub(crate) static BAEDER: Blattart = Blattart {
     name: "badplan",
@@ -63,6 +66,7 @@ pub(crate) static BAEDER: Blattart = Blattart {
     titel: badtitel,
     angebot: |d, b| angebote(baddaten::raeume(d, b).into_iter().map(|r| r.key)),
     zeichnen: badplan::zeichnen,
+    ausfuehrung: true,
 };
 
 fn angebote(objekte: impl Iterator<Item = String>) -> Vec<Angebot> {

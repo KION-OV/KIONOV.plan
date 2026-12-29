@@ -31,6 +31,9 @@ pub(crate) enum Auftrag {
         #[serde(default)]
         blaetter: Vec<String>,
     },
+    /// PLN-11: Kurztext der Änderung für den Plankopf der nächsten Ausgabe.
+    /// Ausgeben und freigeben kann nur eine Person im Planbuch.
+    Aenderungstext { blatt: String, text: String },
 }
 
 /// Ein Blatt vor dem Platzieren.
@@ -99,6 +102,7 @@ fn anlegen(doc: &Doc, b: &Book, s: &mut Sheets, v: Vorhaben, stand: u32) -> R<St
             format,
             views,
             stand: Some(stand),
+            ..Default::default()
         });
         return Ok(nr);
     }
@@ -268,6 +272,13 @@ impl Auftrag {
                 ergaenzen(doc, book, &mut s, v)?
             }
             Self::Nachfuehren { blaetter } => nachfuehren(doc, book, &mut s, blaetter)?,
+            Self::Aenderungstext { blatt, text } => {
+                s.aenderung_setzen(blatt, text.trim())?;
+                if s == book.sheets {
+                    return Err("Dieser Kurztext steht schon am Blatt.".into());
+                }
+                format!("{} · Kurztext für die nächste Ausgabe gespeichert.", blatt.trim())
+            }
         };
         s.aufraeumen();
         s.validate()?;
@@ -317,6 +328,7 @@ impl Editor {
         self.addition = false;
         self.discard = false;
         self.review = None;
+        self.abgleich = None;
     }
     /// Auftrag aus dem geöffneten Planbuch. Ungespeicherte Änderungen an den
     /// Blättern gehen in denselben Schritt ein.
