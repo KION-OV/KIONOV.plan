@@ -29,12 +29,12 @@ impl Sheets {
                 .ok_or("Keine freie Blattnummer.")?;
             let ix = neu.pages.len();
             neu.pages.push(Sheet {
-                stand: None,
                 nr,
                 name: format!("{titel}  ·  1:{massstab}"),
                 index: b.meta.revision.clone(),
                 format: 0,
                 views: vec![View::new(quelle.clone(), b, 14., 28., massstab)],
+                ..Default::default()
             });
             let mut fehler = None;
             for format in 0..SIZES.len() {
