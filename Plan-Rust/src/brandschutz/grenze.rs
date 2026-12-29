@@ -75,7 +75,8 @@ fn raeume_auf(book: &Book, i: usize, e: &Ebene) -> Vec<Raumteil> {
         .zip(stempel)
         .map(|(r, s)| {
             let treppe: f64 = loecher.iter().map(|l| crate::mengen::room_cut(&r.punkte, *l)).sum();
-            let abzug = (treppe + book.teilebenen.abzug(i, &r.punkte)).min(r.flaeche);
+            let zug = crate::schornstein::oeffnung::raumabzug(book, i, &r.punkte); // BIM-47
+            let abzug = (treppe + book.teilebenen.abzug(i, &r.punkte) + zug).min(r.flaeche);
             Raumteil {
                 ebene: i,
                 abschnitt: book.brandschutz.abschnitt_von(&s.key),

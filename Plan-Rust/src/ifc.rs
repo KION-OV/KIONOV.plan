@@ -1215,7 +1215,7 @@ impl File {
         let mut rooms = Vec::new();
         let h = book.house.as_ref();
         let oeffnungen = h.map_or(vec![], |h| h.loecher(i));
-        let geometry = raeume::mit_oeffnung(d, h, i);
+        let geometry = raeume::im_projekt(d, book, i);
         let stamps = crate::raumdaten::stamps(book, i, &geometry);
         for (n, (stamp, r)) in stamps.into_iter().zip(&geometry).enumerate() {
             if !r.innen || r.punkte.len() < 3 || clear <= 0. {

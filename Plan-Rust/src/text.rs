@@ -319,7 +319,7 @@ pub(crate) fn aufloesen(doc: &Doc, book: &Book, ix: usize, bezug: Bezug) -> Opti
             Some((anker, text))
         }
         Bezug::Raum { punkt } => {
-            let rooms = crate::raeume::mit_oeffnung(m, book.house.as_ref(), ix);
+            let rooms = crate::raeume::im_projekt(m, book, ix);
             let k = rooms.iter().position(|r| innen(&r.punkte, punkt))?;
             let stamps = crate::raumdaten::stamps(book, ix, &rooms);
             let r = &rooms[k];

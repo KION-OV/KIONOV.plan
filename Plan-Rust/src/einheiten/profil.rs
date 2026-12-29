@@ -45,7 +45,7 @@ auswahl! {
         AnteilTeil => "Anteil bei teilweiser Höhe",
         AnteilNiedrig => "Anteil darunter",
         Treppe => "Treppe mit mehr als drei Steigungen",
-        Pfeiler => "Stütze abziehen ab Querschnitt",
+        Pfeiler => "Stütze oder Schornstein abziehen ab Querschnitt",
         Balkon => "Balkon",
         Loggia => "Loggia",
         Terrasse => "Terrasse",

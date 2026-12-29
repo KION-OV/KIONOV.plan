@@ -81,3 +81,24 @@ Büro aus [BIM-39](../BIM-39/Pruefblatt.md), innen 6,00 × 5,00 m, Glastrennwand
 Vom Wandanfang gelesen ergeben sich 0,90 / 1,00 / 0,95 / 0,95 / 0,95 / 0,90 m. Im gespiegelten Raum läuft die Wand anders herum, die Folge lautet 0,90 / 0,95 / 0,95 / 0,95 / 1,00 / 0,90 m bei gleicher Glasfläche.
 
 Ein Raumtyp mit drei Räumen hat 3 Glastrennwände. Wird das Raster in einem Raum auf 2,00 m geändert, weicht nur dieser ab. Nach der Übernahme in den Typ haben alle drei 14,575 m². Eine Rücknahme stellt 14,285 m² in den beiden anderen wieder her. Eine Gruppen- oder Geschosskopie ohne Raumtyp trägt ebenfalls 14,285 m².
+
+## 7 · Schornstein in der Raumfläche
+
+Prüfhaus aus der [Handrechnung Schornstein](../BIM-37/Handrechnung-Schornstein.md): außen 10,00 × 8,00 m, Wände 0,30 m, also innen 9,40 × 7,40 = 69,56 m² je Geschoss. Der Zug steht im Keller und geht durch beide Geschosse, außen 0,44 × 0,44 = 0,1936 m².
+
+| Fall | Keller | Erdgeschoss |
+|---|---:|---:|
+| ohne Zug, auch nach der Rücknahme | 69,56 m² | 69,56 m² |
+| Zug bei x = 6,00 m, y = 2,50 m | 69,3664 m² | 69,3664 m² |
+| Mitte auf der Innenkante der Westwand, 0,22 × 0,44 = 0,0968 m² im Raum | 69,4632 m² | 69,4632 m² |
+| Fuß 1,80 m über dem Kellerboden, 0,50 m unter der Decke | 69,56 m² | 69,3664 m² |
+| Luftraum 2,00 × 2,00 m um den Zug im Erdgeschoss | 69,3664 m² | 69,56 − 4,00 = 65,56 m² |
+
+Beide Geschosse zusammen: 138,7328 m². Keller als Energiezone: 69,3664 · 2,30 = 159,54272 m³.
+
+Die Wohnfläche nach § 3 Abs. 3 Nr. 1 WoFlV zieht Schornsteine erst ab mehr als 1,50 m Höhe und mehr als 0,1 m² Grundfläche ab. Im Haus aus [BIM-34](../BIM-34/Pruefblatt.md) hat „Wohnen West“ 36,036 m²:
+
+| Zug außen | Netto-Raumfläche | Wohnfläche | Konstruktionsfläche im Erdgeschoss |
+|---|---:|---:|---:|
+| 0,30 × 0,30 = 0,09 m² | 35,946 m² | 36,036 m² | 26,258 + 0,09 = 26,348 m² |
+| 0,44 × 0,44 = 0,1936 m² | 35,8424 m² | 35,8424 m² | 26,258 + 0,1936 = 26,4516 m² |

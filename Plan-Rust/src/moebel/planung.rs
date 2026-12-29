@@ -110,7 +110,7 @@ pub(super) struct Space {
     pub info: Info,
 }
 pub(super) fn spaces(d: &Doc, b: &Book) -> Vec<Space> {
-    let rooms = crate::raeume::mit_oeffnung(d, b.house.as_ref(), b.index());
+    let rooms = crate::raeume::im_projekt(d, b, b.index());
     let stamps = crate::raumdaten::stamps(b, b.index(), &rooms);
     rooms
         .into_iter()

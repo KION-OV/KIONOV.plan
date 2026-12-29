@@ -715,16 +715,9 @@ impl Plan {
                 });
             if (d.spec.total() - b.thickness).abs() > 0.05 {
                 if let Ok((plan, _)) = d.checked(&self.doc, &self.book) {
-                    let old = crate::raeume::mit_oeffnung(
-                        &self.doc,
-                        self.book.house.as_ref(),
-                        self.book.index(),
-                    );
-                    let new = crate::raeume::mit_oeffnung(
-                        &plan,
-                        self.book.house.as_ref(),
-                        self.book.index(),
-                    );
+                    let ix = self.book.index();
+                    let old = crate::raeume::im_projekt(&self.doc, &self.book, ix);
+                    let new = crate::raeume::im_projekt(&plan, &self.book, ix);
                     let stamps = crate::raumdaten::stamps(&self.book, self.book.index(), &old);
                     for (n, r) in old
                         .iter()

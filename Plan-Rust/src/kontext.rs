@@ -390,7 +390,7 @@ impl Plan {
             return;
         }
         let rooms =
-            crate::raeume::mit_oeffnung(&self.doc, self.book.house.as_ref(), self.book.index());
+            crate::raeume::im_projekt(&self.doc, &self.book, self.book.index());
         let raum = rooms.iter().find(|r| innen(&r.punkte, p));
         kopf(
             ui,

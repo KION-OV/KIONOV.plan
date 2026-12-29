@@ -15,6 +15,8 @@ use crate::teilgeschoss::platte::abzug;
 use eframe::egui::{vec2, Context, Key, Modifiers};
 use serde_json::{json, Value};
 
+mod raumflaeche; // BIM-47
+
 #[track_caller]
 fn nah(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6, "{a} != {b}");

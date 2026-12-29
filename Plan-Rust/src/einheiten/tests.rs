@@ -310,6 +310,24 @@ fn luftraum_und_stuetze() {
     }
 }
 
+/// BIM-47: Ein Schornstein steht in der Konstruktionsfläche. Bis 0,1 m²
+/// Querschnitt bleibt die Wohnfläche gleich, darüber wird er abgezogen.
+#[test]
+fn schornstein_zaehlt_wie_ein_pfeiler() {
+    let p = pruefhaus::haus().unwrap();
+    for (licht, aussen, wohnen) in [(0.06, 0.09, 36.036), (0.2, 0.1936, 35.8424)] {
+        let mut b = p.book.clone();
+        let angabe = crate::fensterprobe::schornsteinbild::zug()["angabe"].clone();
+        let mut zug: crate::schornstein::Zug = serde_json::from_value(angabe).unwrap();
+        (zug.breite, zug.tiefe, zug.ort) = (licht, licht, pt(2.5, 6.));
+        b.schornsteine.zuege.insert(1, zug);
+        let e = rechnen(&p.doc, &b);
+        nah(raum(&e, "Wohnen West"), 36.036 - aussen, "Raum mit Schornstein");
+        nah(e.geschosse[0].kgf().unwrap(), 26.258 + aussen, "KGF mit Schornstein");
+        nah(flaeche(&e, 1), wohnen, "Wohnfläche mit Schornstein");
+    }
+}
+
 /// Über dem Teilgeschoss bleiben 1,77 m. Die Fläche zählt zur Hälfte.
 #[test]
 fn teilgeschoss_rechnet_mit_eigener_hoehe() {

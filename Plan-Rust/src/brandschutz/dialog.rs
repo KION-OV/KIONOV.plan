@@ -105,6 +105,7 @@ impl Cache {
             && a.rooms == b.rooms
             && a.identity == b.identity
             && a.volumes == b.volumes
+            && a.schornsteine == b.schornsteine // BIM-47
             && a.meta.revision == b.meta.revision
     }
 }
