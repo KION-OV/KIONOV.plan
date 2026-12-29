@@ -298,6 +298,7 @@ pub(crate) fn pruefen(p: &Plan, f: &Fachauftrag, text: &str) -> R<Antwort> {
         .filter(Value::is_object)
         .ok_or("Antwort des Agenten: Der Fachteil „auftrag“ fehlt.")?
         .to_string();
+    crate::hausgruppe::fachauftrag_frei(&p.book, f.name)?; // BIM-47
     let vorschau = (f.vorschau)(p, &json)?;
     Ok(Antwort::Vorschlag(Vorschlag {
         anlass,

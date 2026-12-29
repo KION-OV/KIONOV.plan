@@ -110,7 +110,7 @@ fn xy(ui: &mut Ui, p: &mut Pt, name: &str) {
 }
 impl Plan {
     pub(crate) fn open_terrain_tools(&mut self) {
-        if self.land_tools.is_some() {
+        if self.land_tools.is_some() || !self.aussenbereich_offen() {
             return;
         }
         match Editor::new(self) {

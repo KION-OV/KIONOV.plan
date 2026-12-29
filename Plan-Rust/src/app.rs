@@ -817,6 +817,7 @@ impl Plan {
         d: &Doc,
         mut book: crate::detail::Book,
     ) -> Result<crate::detail::Book, String> {
+        crate::hausgruppe::aussenbereich_pruefen(before, &book)?; // BIM-47
         crate::platte::boden::check(d, &book)?;
         crate::schichten::kopf::check(initial, before, d, &book, None)?;
         book.references.bind_ids(&book.identity);

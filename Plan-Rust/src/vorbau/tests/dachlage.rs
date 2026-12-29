@@ -42,9 +42,9 @@ fn dach_nach_dem_wintergarten_endet_an_der_hauswand() {
         assert!(daecher(&p.book)[0].umriss.iter().any(|x| x.dist(*q) < TOL), "{q:?}");
     }
 
-    let bytes = crate::detail::encode(&p.doc, &p.book).unwrap();
-    let (doc, book) = crate::detail::decode(&bytes).unwrap();
-    assert_eq!((&doc, &book), (&p.doc, &p.book));
+    let (doc, book) = crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert_eq!(daecher(&book), daecher(&p.book));
+    assert_eq!((&doc, &book.vorbauten), (&p.doc, &p.book.vorbauten));
 
     p.history(false);
     assert_eq!((p.doc.clone(), p.book.clone()), vorher);

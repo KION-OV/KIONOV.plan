@@ -49,3 +49,18 @@ Haus aus [BIM-38](../BIM-38/Vorbauten.md) mit 10 × 8 m Außenmaß und 40 cm dic
 Mit den Wänden des Wintergartens wäre der Dachumriss 80 + 12 = 92 m² groß gewesen.
 
 Das Glasdach schließt 2,65 m über dem Fußboden an und fällt auf 3 m um 0,45 m. Seine Neigung ist 0,15, die Oberkante liegt an der Hauswand bei 2,65 + 0,10 · √(1 + 0,15²) = 2,751 m. Das Flachdach liegt auf der Dachplatte über 2,80 m Raumhöhe. Ein Überstand von 50 cm hat dort Luft. Einen Meter tiefer liegt seine Unterseite unter 2,75 m und schneidet das Glasdach.
+
+## 4 · Zweites Haus auf dem Grundstück
+
+Garten aus [LAND-09](../LAND-09/Handrechnung.md) auf 24 × 24 = 576 m², vor dem Verschieben der Terrasse. Dazu das Haus aus [BIM-40](../BIM-40/Handrechnung.md) mit 6 × 10 m Außenmaß. Seine Platte liegt in den Wandachsen von 0,15 bis 5,85 m und von 0,15 bis 9,85 m, das sind 5,70 · 9,70 = 55,29 m².
+
+| Lage x / y | Drehung | Platte x | Platte y | Gebäude m² | Staudenbeet m² | Rasen m² | ohne Angabe m² |
+|---|---:|---|---|---:|---:|---:|---:|
+| 40 / 0 | 0° | außerhalb | außerhalb | 0 | 12 | 96 | 431 |
+| 14 / 1 | 0° | 14,15 bis 19,85 | 1,15 bis 10,85 | 55,29 | 12 | 96 | 431 − 55,29 = 375,71 |
+| 14 / 12 | 90° | 14,15 bis 23,85 | 6,15 bis 11,85 | 55,29 | 12 | 96 | 375,71 |
+| 14 / 8 | 0° | 14,15 bis 19,85 | 8,15 bis 17,85 | 55,29 | 6,7275 | 90,7275 | 386,255 |
+
+In der letzten Zeile ragt die Platte 1,85 m in den Garten, der bei y = 16 m beginnt. Auf das Beet bis x = 17 m entfallen 2,85 · 1,85 = 5,2725 m², auf den Rasen von 17 bis 19,85 m ebenfalls 5,2725 m². Ohne Angabe bleiben 431 − 5,70 · 7,85 = 386,255 m². Die Summe aller Felder ist in jeder Zeile 576 m².
+
+Am zweiten und dritten Haus einer Reihe weist das Programm neue Angaben zu Gelände, Grundstück, Vermessung und Leitungen im Außenbereich ab. Die Meldung endet mit „Zuerst zu Haus 1 wechseln.“

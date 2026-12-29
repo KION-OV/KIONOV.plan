@@ -150,7 +150,7 @@ impl Plan {
     }
 
     pub(crate) fn aussenleitungen_oeffnen(&mut self, start: Einstieg) {
-        if self.aussenleitungen.open {
+        if self.aussenleitungen.open || !self.aussenbereich_offen() {
             return;
         }
         if self.tech.pending() || self.proposal.is_some() || self.job.is_some() {
