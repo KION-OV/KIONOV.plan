@@ -54,6 +54,8 @@ pub(crate) struct Element {
     /// Führt eine Leitung ins Geschoss darunter oder darüber?
     pub nach_unten: bool,
     pub nach_oben: bool,
+    /// Gilt die Lage? Ein verlorener Bezug wird gemeldet und nicht eingemessen.
+    pub gueltig: bool,
     /// Beschriftung neben dem Zeichen.
     pub zeilen: Vec<String>,
 }
@@ -216,6 +218,7 @@ impl Leser<'_> {
                 kreis: None,
                 nach_unten: unten,
                 nach_oben: oben,
+                gueltig: p.hinweis.is_none(),
                 zeilen: Vec::new(),
             });
         }
@@ -259,6 +262,7 @@ impl Leser<'_> {
             kreis: None,
             nach_unten: false,
             nach_oben: false,
+            gueltig: true,
             zeilen,
         }
     }
@@ -394,7 +398,8 @@ impl Leser<'_> {
         let (b, stil) = (self.b, self.stil);
         let dn = |id: u32| schema.leitungen.get(&id).map_or("DN offen".into(), |l| l.mass.kurz());
         let daemm = |id: u32| b.strangschema.strecken.get(&id).and_then(|s| s.wert("daemmung"));
-        // Sohle an beiden Enden, nur mit belegtem Innendurchmesser.
+        // Sohle an beiden Enden einer liegenden Leitung, nur mit belegtem
+        // Innendurchmesser.
         let innen = |s: &Strecke| {
             let strang = self.netz.punkte.get(&s.von)?.strang;
             b.abwasser.straenge.get(&strang)?.innen(s.id).map(|a| a.wert)
@@ -418,14 +423,14 @@ impl Leser<'_> {
                     let g = fall / weit * 100.;
                     l.gefaelle = Some(g);
                     erste.push_str(&format!(" · {} %", zahl(g, 1, stil.zahlen)));
-                }
-                match innen(s) {
-                    Some(d) => {
-                        for p in [a, z] {
-                            sohlen.entry(p.id).or_default().insert((mm(p.kote - d * 0.0005), mass.clone()));
+                    match innen(s) {
+                        Some(d) => {
+                            for p in [a, z] {
+                                sohlen.entry(p.id).or_default().insert((mm(p.kote - d * 0.0005), mass.clone()));
+                            }
                         }
+                        None => ohne_innen += 1,
                     }
-                    None => ohne_innen += 1,
                 }
             }
             l.warm = schema.leitungen.get(&s.id).and_then(|l| schema.netze.get(l.netz)).is_some_and(|n| n.medium.name() == "Trinkwasser warm");

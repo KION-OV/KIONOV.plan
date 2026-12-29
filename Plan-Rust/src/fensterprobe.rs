@@ -25,6 +25,7 @@ mod kostenbild; // KOS-03
 mod kennzahlenbild; // LIVE-01
 mod beschriftungsbild; // PLN-07
 mod entscheidungsbild; // LIVE-04
+mod installationsbild; // PLN-19
 mod planbild; // PLN-05
 mod listenbild; // PLN-08
 mod entwaesserungsbild; // REG-04
@@ -204,6 +205,8 @@ const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
 const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
 /// BIM-46: Erstes Bild der Wandformen.
 const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
+/// PLN-19: Erstes Bild der Installationspläne.
+const INSTALLATIONSBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -494,6 +497,7 @@ impl Plan {
         names.extend(kostenbild::NAMEN); // KOS-03
         names.extend(tragwerksbild::NAMEN); // LIVE-05
         names.extend(wandformbild::NAMEN); // BIM-46
+        names.extend(installationsbild::NAMEN); // PLN-19
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -795,6 +799,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= INSTALLATIONSBILD => installationsbild::screen(self, n - INSTALLATIONSBILD), // PLN-19
                 n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46
                 n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
                 n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03

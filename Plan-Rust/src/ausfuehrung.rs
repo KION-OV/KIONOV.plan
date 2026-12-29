@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) mod auftrag;
 pub(crate) mod hoehe;
+pub(crate) mod installation; // PLN-19
 pub(crate) mod kennung;
 pub(crate) mod mass;
 pub(crate) mod oeffnung;
