@@ -2,7 +2,7 @@
 
 Stand 28. Dezember 2026 · Paket KOS-01
 
-**Prüfstand:** Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Sie verwenden erfundene Preise. @KOS
+**Prüfstand:** Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Sie verwenden erfundene Preise. Am selben Tag hat PLAN unter Windows auch die amtlichen Dateien der Ausgabe 2026 gelesen. Anzahl der Positionen, Kapitel, Einheiten und fehlenden Preise stimmen mit der getrennten Auswertung unten überein.
 
 ## Umfang
 
@@ -88,5 +88,5 @@ Zu entscheiden: Bequemer wäre eine Schaltfläche, die beide Dateien nach ausdr�
 ## Offen
 
 - Gemeinsamer Testlauf und Prüfbilder `Richtpreise-Start`, `Richtpreise-Suche` und `Richtpreise-Auswahl`.
-- Lauf mit den amtlichen Dateien: Der Test `amtliche_ausgabe_2026` ist vorbereitet, misst Einlesen, Laden und Suchen und braucht den Ordner der beiden Archive in `KIONOV_RICHTPREISE`. Größe der Ablage und Laufzeiten sind bis dahin nicht belegt.
+- Der Test `amtliche_ausgabe_2026` liest beide Archive in 9,0 s, während der Rechner nebenher ausgelastet war. Die Ablage belegt 2,2 MB und lädt in 0,28 s. Eine Suche dauert höchstens 8 ms. Der Test braucht den Ordner der Archive in `KIONOV_RICHTPREISE` und läuft deshalb nur auf Rechnern, auf denen sie liegen.
 - Mit einer neuen Ausgabe sind das Datum im Amtsblatt, die Prüfsummen und die Adresse der Landesseite zu ergänzen. Ohne diese Angaben lässt sie sich trotzdem laden.
