@@ -34,6 +34,20 @@ Der [Prüfraum aus KOS-02](../KOS-02/Pruefblatt.md) enthält den Betonstahl jetz
 
 Ersatz aus der Vorausgabe mit einem erfundenen Preis: 187,33 EUR/m³ × 1,0175 = 190,61 EUR/m³, bei 20 cm Dicke 38,12 EUR/m².
 
+## Prüfstand
+
+29. Dezember 2026, Linux, Testprofil: bestanden im gemeinsamen Lauf mit [KOS-05](../KOS-05/Bericht.md). Anteil der Bauteile mit Preisvorschlag:
+
+| Gebäude | Mit Vorschlag |
+| --- | --- |
+| Wohnhaus | 56 von 61 |
+| Umbau | 119 von 125 |
+| Hotel | 879 von 889 |
+| Büro | 737 von 748 |
+| Mehrfamilienhaus | 555 von 582 |
+
+Ein Vorschlag enthält nicht immer einen Preis, weil das Verzeichnis 2026 Lücken hat.
+
 ## Offen
 
 - Die Ausgabe 2025/1 liegt noch nicht bei. Bis dahin bleiben in der Ausgabe 2026 unter anderem Innenputz, Holzbau und Trittschalldämmung ohne Preis.

@@ -40,7 +40,9 @@ Die Flächen sind 12,13628 m² und 10,452 m² je Wand.
 
 ## Prüfstand
 
-Der erste Lauf auf dem Baurechner steht noch aus. Übersetzung und Tests sind damit noch nicht belegt.
+29. Dezember 2026, Linux, Testprofil: 157 Tests aus Mitrechnung, Richtpreisen, Leistungsverzeichnis, Kostenfortschreibung, Freigabe und Fachaufträgen bestanden, keiner fehlgeschlagen, 2 Messläufe ausgelassen. Die Handrechnung oben ist enthalten. Der gesamte Testlauf folgt mit der Zusammenführung.
+
+Nicht geprüft sind Bedienung und Darstellung im Programmfenster sowie echte Antworten eines Sprachmodells.
 
 ## Offen
 
