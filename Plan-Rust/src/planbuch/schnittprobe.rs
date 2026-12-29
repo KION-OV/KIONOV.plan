@@ -14,7 +14,7 @@ impl Plan {
             index: String::new(),
             format: 2,
             views: vec![view],
-            stand: None,
+            ..Default::default()
         };
         let e = &mut self.sheets;
         e.draft.pages.retain(|p| p.nr != nr);

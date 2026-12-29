@@ -10,6 +10,8 @@ use crate::app::Plan;
 use crate::baukoerper::dach::{daecher, rand, Ablauf, Aenderung};
 use crate::kern::Pt;
 use crate::planblatt::Mark;
+use crate::planbuch::blattangaben::{Bereich, Blattangaben, Gruppe, Messstelle};
+use crate::planbuch::blattarten::{finden, Vorlage, Zeichnung};
 use crate::querschnitt::Axis;
 use crate::referenzgebaeude::{ausfuehren, leer};
 use crate::regenwasser::{Bauform, Rinnenmass, Rohrmass};
@@ -245,20 +247,96 @@ fn gelaende_abhaengung_und_unterzug() {
     }
 }
 
-/// Die absolute Höhe steht nur auf dem Blatt, wenn sie im Projekt belegt ist.
-#[test]
-fn absolute_hoehe_steht_einmal_je_blatt() {
-    let mut p = wohnhaus();
-    let zeilen = |p: &Plan| {
-        let (f, s) = schnitt::blatt(&p.doc, &p.book, quer(), stil(p)).unwrap();
-        let da = f.d.marks.iter().filter(|m| matches!(m, Mark::Text(_, t, ..) if t.starts_with("±0,000 = "))).count();
-        (da, s.offen.iter().any(|t| t.starts_with("Absolute Höhe")))
+/// Zeichnung über die Blattart, wie sie das Planbuch bekommt.
+fn ueber_blattart(p: &Plan, name: &str, objekt: &str) -> Zeichnung {
+    let v = Vorlage { doc: &p.doc, book: &p.book, objekt, massstab: 50, meta: &p.book.meta, zahlen: 0 };
+    (finden(name).unwrap().zeichnen)(&v).unwrap()
+}
+/// Kanten ohne Station ihres Bauteils in einer Kette gleicher Richtung.
+fn ungemessen(a: &Blattangaben) -> Vec<&str> {
+    let steht = |m: &Messstelle| {
+        a.ketten.iter().any(|k| {
+            k.richtung == m.richtung && k.stationen.iter().any(|s| s.teile.contains(&m.teil) && (s.bei - m.bei).abs() < 0.001)
+        })
     };
-    assert_eq!(zeilen(&p), (0, true));
+    a.zu_messen.iter().filter(|m| !steht(m)).map(|m| m.was.as_str()).collect()
+}
+
+#[test]
+fn angaben_nennen_alles_auf_dem_blatt() {
+    let p = wohnhaus();
+    let z = ueber_blattart(&p, schnitt::NAME, "haupt");
+    let a = &z.angaben;
+    assert_eq!(a.bereich, Some(Bereich::Schnitt(quer().a, quer().b)));
+    let zahl = |teil: &str| a.zu_messen.iter().filter(|m| m.was.contains(teil)).count();
+    assert_eq!(zahl("OK Rohdecke") + zahl("OK Fertigfußboden") + zahl("UK Rohdecke"), 9);
+    assert_eq!(zahl("der Öffnung"), 20);
+    assert_eq!(zahl("Rohbaukante"), 24);
+    assert!(zahl("Sohle") > 0);
+    assert_eq!(ungemessen(a), Vec::<&str>::new());
+    // Außenwand, Decke, Boden und Dach stehen mit ihren Schichten daneben.
+    for art in ["AW", "DE", "BO", "DA"] {
+        assert!(a.aufbauten.iter().any(|x| x.kuerzel.starts_with(art) && !x.schichten.is_empty()), "{art} fehlt");
+    }
+    for k in ["OKFF", "OKRD", "UKD", "BRH", "LH", "OK"] {
+        assert!(a.legende.iter().any(|l| l.gruppe == Gruppe::Kuerzel && l.schluessel == k), "{k} fehlt");
+    }
+    assert!(a.legende.iter().any(|l| l.schluessel == "stahlbeton") && a.legende.iter().any(|l| l.schluessel == "hoehe-roh"));
+    // Ohne Gelände auf dem Blatt gibt es auch keine Zeile dafür.
+    assert!(!a.legende.iter().any(|l| l.schluessel.starts_with("gelaende")));
+
+    for dir in 0..4_u8 {
+        let z = ueber_blattart(&p, ansicht::NAME, &dir.to_string());
+        assert_eq!(z.angaben.bereich, Some(Bereich::Ansicht(dir)));
+        assert_eq!(z.angaben.zu_messen.len(), 4);
+        assert_eq!(ungemessen(&z.angaben), Vec::<&str>::new());
+        assert!(!z.angaben.aufbauten.is_empty());
+    }
+}
+
+/// Auch an Treppe, Unterzug und im Hotel fehlt keine Kante. Jede Kette hat zu
+/// jedem Feld die Zahl vom Blatt.
+#[test]
+fn jede_kante_steht_in_einer_kette() {
+    for schreibweise in [Schreibweise::Baumass, Schreibweise::Millimeter] {
+        let mut haus = wohnhaus();
+        haus.book.section = Some(durch_die_treppe());
+        for mut p in [haus, wohnhaus(), hotel()] {
+            p.book.ausfuehrung.schreibweise = schreibweise;
+            let z = ueber_blattart(&p, schnitt::NAME, "haupt");
+            assert_eq!(ungemessen(&z.angaben), Vec::<&str>::new());
+            assert!(z.angaben.ketten.len() >= 5);
+            for k in &z.angaben.ketten {
+                assert_eq!(k.masse.len() + 1, k.stationen.len(), "{}", k.name);
+                for (m, s) in k.masse.iter().zip(k.stationen.windows(2)) {
+                    let m = m.as_ref().unwrap_or_else(|| panic!("{}: Zahl fehlt", k.name));
+                    assert!((m.wert - (s[1].bei - s[0].bei)).abs() <= 0.001 + 1e-6, "{}: {}", k.name, m.wert);
+                }
+                if let Some(g) = &k.gesamt {
+                    let summe: f64 = k.masse.iter().flatten().map(|m| m.wert).sum();
+                    assert!((summe - g.wert).abs() < 1e-6, "{}", k.name);
+                }
+            }
+        }
+    }
+}
+
+/// Legende, Aufbauten und absolute Höhe stehen am Blatt und nicht noch einmal
+/// in der Zeichnung.
+#[test]
+fn zeichnung_wiederholt_die_rechte_spalte_nicht() {
+    let mut p = wohnhaus();
     let mut site = serde_json::to_value(&p.book.site).unwrap();
     site["datum"] = serde_json::json!(562.3);
     p.book.site = serde_json::from_value(site).unwrap();
-    assert_eq!(zeilen(&p), (1, false));
+    for (name, objekt) in [(schnitt::NAME, "haupt"), (ansicht::NAME, "0")] {
+        let z = ueber_blattart(&p, name, objekt);
+        let texte: Vec<&str> = z.bild.marks.iter().filter_map(|m| if let Mark::Text(_, t, ..) = m { Some(t.as_str()) } else { None }).collect();
+        assert!(!texte.iter().any(|t| ["Aufbauten", "Baustoffe", "Legende"].contains(t) || t.contains("562")));
+        assert!(texte.iter().any(|t| t.starts_with("Rohbaumaße")));
+        let art = finden(name).unwrap();
+        assert!(art.ausfuehrung && (art.angebot)(&p.doc, &p.book).iter().all(|a| a.im_satz));
+    }
 }
 
 #[test]
@@ -320,7 +398,6 @@ fn ketten_gehen_auf_und_koten_stehen_auf_dem_blatt() {
 
 #[test]
 fn blattarten_fehlen_ohne_gebaeude_und_zeichnen_mit() {
-    use crate::planbuch::blattarten::{finden, Vorlage};
     let leer = leer("Leer");
     let p = wohnhaus();
     for (name, anzahl) in [(schnitt::NAME, 1), (ansicht::NAME, 4)] {

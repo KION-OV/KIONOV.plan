@@ -54,7 +54,7 @@ fn merken(sha: &str, m: Modell) {
     GELESEN.with_borrow_mut(|v| {
         v.retain(|(s, _)| s != sha);
         v.insert(0, (sha.to_owned(), m));
-        v.truncate(4);
+        v.truncate(6);
     });
 }
 
@@ -113,17 +113,24 @@ pub(super) fn festhalten(s: &mut Sheets, doc: &Doc, b: &Book) -> Result<u32, Str
 /// Sprache und Schriftfeld. `None` für ein laufend folgendes Blatt.
 pub(super) fn modell(s: &Sheets, blatt: &Sheet, b: &Book) -> Result<Option<Modell>, String> {
     let Some(nr) = blatt.stand else { return Ok(None) };
-    let stand = s
-        .staende
-        .iter()
-        .find(|x| x.nr == nr)
-        .ok_or_else(|| format!("{} · Der Modellstand {nr:02} fehlt.", blatt.nr))?;
+    modell_nr(s, nr, b).map(|m| Some(m.1)).map_err(|e| format!("{} · {e}", blatt.nr))
+}
+fn finden(s: &Sheets, nr: u32) -> Result<&Modellstand, String> {
+    s.staende.iter().find(|x| x.nr == nr).ok_or_else(|| format!("Der Modellstand {nr:02} fehlt."))
+}
+/// PLN-11: Ein Stand genau so, wie er festgehalten wurde.
+pub(super) fn lesen(s: &Sheets, nr: u32) -> Result<(Doc, Book), String> {
+    entpacken(finden(s, nr)?)
+}
+/// Prüfsumme und Modell eines Stands, mit den heutigen Projektangaben.
+pub(super) fn modell_nr(s: &Sheets, nr: u32, b: &Book) -> Result<(String, Modell), String> {
+    let stand = finden(s, nr)?;
     // PLN-07: Eine versetzte Beschriftung ist keine Modelländerung. Ihr Platz
     // gilt sofort, der Inhalt bleibt beim festgehaltenen Stand.
     let heutig = |x: &Book| x.meta == b.meta && x.texte.lagen == b.texte.lagen;
     let da = GELESEN.with_borrow(|v| v.iter().find(|(sha, _)| *sha == stand.sha256).map(|(_, m)| m.clone()));
     let da = match da {
-        Some(m) if heutig(&m.1) => return Ok(Some(m)),
+        Some(m) if heutig(&m.1) => return Ok((stand.sha256.clone(), m)),
         Some(m) => m,
         None => Rc::new(entpacken(stand)?),
     };
@@ -136,7 +143,7 @@ pub(super) fn modell(s: &Sheets, blatt: &Sheet, b: &Book) -> Result<Option<Model
         Rc::new((d, alt))
     };
     merken(&stand.sha256, m.clone());
-    Ok(Some(m))
+    Ok((stand.sha256.clone(), m))
 }
 /// Dieselbe Ansicht in einem anderen Stand. Die Geschossnummer folgt der
 /// dauerhaften Kennung, falls inzwischen ein Geschoss dazugekommen ist.
@@ -155,16 +162,20 @@ pub(super) fn ziel(q: &Source, stand: &Book, heute: &Book) -> Source {
     ansicht(&View::new(q.clone(), stand, 0., 0., 100), heute).source
 }
 impl Sheets {
-    /// Entfernt Stände, auf denen kein Blatt mehr beruht.
+    /// Entfernt Stände, auf denen weder ein Blatt noch eine Ausgabe beruht.
     pub(super) fn aufraeumen(&mut self) {
-        let benutzt: BTreeSet<u32> = self.pages.iter().filter_map(|p| p.stand).collect();
+        let mut benutzt: BTreeSet<u32> = self.pages.iter().filter_map(|p| p.stand).collect();
+        benutzt.extend(self.log.iter().filter_map(|e| e.fassung.as_ref()).flat_map(|f| f.staende())); // PLN-11
         self.staende.retain(|s| benutzt.contains(&s.nr));
     }
 }
+/// Passen alle Stände in das Projekt?
+pub(super) fn passt(s: &Sheets) -> bool {
+    s.staende.len() <= 512 && s.staende.iter().map(|x| x.daten.0.len()).sum::<usize>() <= GESAMT
+}
 pub(super) fn pruefen(s: &Sheets) -> Result<(), String> {
     let mut nummern = BTreeSet::new();
-    let gut = s.staende.len() <= 49
-        && s.staende.iter().map(|x| x.daten.0.len()).sum::<usize>() <= GESAMT
+    let gut = passt(s)
         && s.staende.iter().all(|x| {
             x.nr > 0
                 && nummern.insert(x.nr)

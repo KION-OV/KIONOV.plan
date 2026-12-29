@@ -1,9 +1,8 @@
 //! PLN-14 · Ausführungsschnitt 1:50. Die Werte stehen in [`super::schnittdaten`],
 //! geschnittene Flächen liefert der Gebäudeschnitt. Gezeichnet wird mit den
 //! gemeinsamen Funktionen aus PLN-13.
-use super::feder::{enthaelt, hoehenbezug, vereint, vieleck, Feder};
+use super::feder::{enthaelt, vereint, vieleck, Feder, Linie};
 use super::hoehe::{an_linie, Angabe, Stand};
-use super::kennung::Aufbau;
 use super::mass::{self, KETTENABSTAND};
 use super::oeffnung;
 use super::rohbau::schichtstoff;
@@ -14,6 +13,7 @@ use super::Stil;
 use crate::ausbau::geometrie::{abziehen, Flaeche};
 use crate::detail::Book;
 use crate::kern::{Doc, Kind};
+use crate::planbuch::blattangaben::{Bereich, Ziel};
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::querschnitt::Axis;
 use crate::schnitt::berechne;
@@ -37,6 +37,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     },
     angebot,
     zeichnen,
+    ausfuehrung: true,
 };
 
 fn angebot(_: &Doc, b: &Book) -> Vec<Angebot> {
@@ -45,7 +46,7 @@ fn angebot(_: &Doc, b: &Book) -> Vec<Angebot> {
     }
     let haupt = b.section.filter(|a| a.valid()).map(|_| HAUPT.to_owned());
     let weitere = b.section_lines.iter().filter(|l| l.1.valid()).map(|l| format!("{LINIE}{}", l.0));
-    haupt.into_iter().chain(weitere).map(|objekt| Angebot { objekt, massstab: 50, im_satz: false }).collect()
+    haupt.into_iter().chain(weitere).map(|objekt| Angebot { objekt, massstab: 50, im_satz: true }).collect()
 }
 fn linie(b: &Book, objekt: &str) -> Option<Axis> {
     match objekt.strip_prefix(LINIE) {
@@ -56,7 +57,8 @@ fn linie(b: &Book, objekt: &str) -> Option<Axis> {
 fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let linie = linie(v.book, v.objekt).ok_or("Diese Schnittlinie gibt es im Modell nicht mehr.")?;
     let (f, daten) = blatt(v.doc, v.book, linie, Stil::aus(v))?;
-    Ok(Zeichnung { bild: f.d, verweise: f.verweise, offen: daten.offen, ..Default::default() })
+    let angaben = f.angaben(&daten.aufbauten, Bereich::Schnitt(linie.a, linie.b));
+    Ok(Zeichnung { bild: f.d, verweise: f.verweise, offen: daten.offen, angaben })
 }
 
 /// Zeichnung mit ihren Werten.
@@ -80,8 +82,7 @@ pub(super) fn blatt(doc: &Doc, book: &Book, linie: Axis, stil: Stil) -> Result<(
         let q = q - linie.a;
         (q.x * u.x + q.y * u.y, q.x * u.y - q.y * u.x)
     };
-    let (mm, englisch) = (|x: f64| stil.mm(x), stil.zahlen == 2);
-    crate::achsen::ansicht::ansicht_zeichnen(&mut f.d, book, entlang, mm, englisch);
+    f.achsen(book, entlang);
     let r = eframe::egui::Rect::from_min_max(pos2(r.left().min(0.), r.top()), pos2(r.right().max(stil.mm(s.laenge)), r.bottom()));
     raeume(&mut f, &s);
     oeffnungen(&mut f, &s);
@@ -92,9 +93,8 @@ pub(super) fn blatt(doc: &Doc, book: &Book, linie: Axis, stil: Stil) -> Result<(
     hoehenketten(&mut f, &s, r);
     laengsketten(&mut f, &s, r);
     details(&mut f, doc, book, &s);
-    let aufbauten: Vec<Aufbau> = verwendet(&s).into_iter().cloned().collect();
-    let hinweise = hinweise(book, &stil, &mut s);
-    f.beiblatt(&aufbauten.iter().collect::<Vec<_>>(), &hinweise);
+    pruefstellen(&mut f, &s);
+    f.fusszeilen(&hinweise(&s));
     Ok((f, s))
 }
 
@@ -289,7 +289,7 @@ fn gelaende(f: &mut Feder, s: &Schnittdaten, haus: &Flaeche) {
             f.fuellen(&erde, Some(Baustoff::Erdreich), vec2(1., 0.));
         }
     }
-    let mut linie = |zuege: &crate::gelaende::erdarbeit::hanghaus::formen::koordination::Zuege, art| {
+    let mut linie = |zuege: &crate::gelaende::erdarbeit::hanghaus::formen::koordination::Zuege, art: Linie| {
         for w in zuege.iter().flat_map(|z| z.windows(2)) {
             // In kurzen Stücken, damit die Linie am Haus endet.
             let n = ((w[1][0] - w[0][0]).abs() / 0.05).ceil().max(1.) as usize;
@@ -301,18 +301,18 @@ fn gelaende(f: &mut Feder, s: &Schnittdaten, haus: &Flaeche) {
             for i in 0..=n {
                 let p = an(i);
                 if am_haus(p[0], p[1]) {
-                    f.zug(&zug, art, Stift::Schnitt);
+                    f.linienzug(&zug, art, Stift::Schnitt);
                     zug.clear();
                 } else {
                     zug.push(p);
                 }
             }
-            f.zug(&zug, art, Stift::Schnitt);
+            f.linienzug(&zug, art, Stift::Schnitt);
         }
     };
-    linie(&g.bestand, Strichart::Verdeckt);
+    linie(&g.bestand, Linie::Bestand);
     if let Some(p) = &g.planung {
-        linie(p, Strichart::Voll);
+        linie(p, Linie::Planung);
     }
     let name = |z, t: &str, key: &str, f: &mut Feder| {
         if let Some(h) = hoehe_an(z, 0.35) {
@@ -412,9 +412,14 @@ fn oeffnungen(f: &mut Feder, s: &Schnittdaten) {
                 let stil = f.stil;
                 oeffnung::bruestung(&mut f.d, &stil, &o.o, false, p + vec2(seite * 7., 3.4), 0., p);
             }
-        } else {
-            let x = m.x + seite * 6.;
+        }
+        // Die Ketten am Rand nennen nur die äußersten Wände. Alle übrigen
+        // Öffnungen haben ihre eigene Kette im Raum.
+        let am_rand = [true, false].iter().any(|&l| aussen(s, o.geschoss, l).is_some_and(|q| q.o.id == o.o.id));
+        if !am_rand {
+            let x = m.x + seite * if o.aussen { 28. } else { 6. };
             f.hoehenkette(x, &[g.okff, o.unten, o.oben, g.ukd], 0., &key("kette"));
+            f.misst(&key("kette"), [(o.unten, o.o.id), (o.oben, o.o.id)]);
         }
     }
 }
@@ -489,10 +494,12 @@ fn gruendung(f: &mut Feder, s: &Schnittdaten) {
     let mut gezeigt: Vec<f64> = Vec::new();
     for (i, t) in s.fundamente.iter().enumerate() {
         let (l, r) = (f.at([t.x[0], t.uk]), f.at([t.x[1], t.uk]));
-        if t.x[1] - t.x[0] < 2.5 {
+        if quer_geschnitten(t) {
             f.laengskette(l.y + 5., &t.x, 4., &format!("fundament:{i}:breite"));
+            f.misst(&format!("fundament:{i}:breite"), t.x.map(|x| (x, fundamentteil(i))));
         }
         f.hoehenkette(r.x + 5., &[t.uk, t.ok], -4., &format!("fundament:{i}:tiefe"));
+        f.misst(&format!("fundament:{i}:tiefe"), [t.uk, t.ok].map(|z| (z, fundamentteil(i))));
         if gezeigt.iter().all(|z| (z - t.uk).abs() > 0.0005) {
             gezeigt.push(t.uk);
             let p = pos2(r.x + 11., r.y);
@@ -502,7 +509,7 @@ fn gruendung(f: &mut Feder, s: &Schnittdaten) {
 }
 
 fn tragteile(f: &mut Feder, s: &Schnittdaten) {
-    for t in &s.tragteile {
+    for (i, t) in s.tragteile.iter().enumerate() {
         let m = f.at([(t.x[0] + t.x[1]) * 0.5, t.uk]);
         let key = |k: &str| format!("tragwerk:{}:{k}", t.kennung);
         f.text(m + vec2(0., 7.), &format!("{} {}", t.kennung, t.querschnitt), ANGABE, false, 0., &key("name"), m);
@@ -511,6 +518,7 @@ fn tragteile(f: &mut Feder, s: &Schnittdaten) {
             let g = &s.geschosse[t.geschoss.min(s.geschosse.len() - 1)];
             let x = f.at([t.x[0], 0.]).x - 5.;
             f.hoehenkette(x, &[g.okff, t.uk, g.ukd], 0., &key("kette"));
+            f.misst(&key("kette"), [(t.uk, tragwerksteil(i))]);
         }
     }
 }
@@ -531,14 +539,15 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
     let (Some(unten), Some(oben)) = (geschosse.first(), geschosse.last()) else { return };
     // Jede Seite nennt zuerst die Öffnungen ihrer Außenwand.
     for links in [true, false] {
+        let (x, bis, key) = if links { (r.left() - 9., 8., "hoehen:links") } else { (r.right() + 9., -8., "hoehen:rechts") };
         let mut z = Vec::new();
         for g in &geschosse {
             z.extend([g.okrd, g.ukd, g.okrd_darueber()]);
             if let Some(o) = aussen(s, g.ix, links) {
                 z.extend([o.unten, o.oben]);
+                f.misst(key, [(o.unten, o.o.id), (o.oben, o.o.id)]);
             }
         }
-        let (x, bis, key) = if links { (r.left() - 9., 8., "hoehen:links") } else { (r.right() + 9., -8., "hoehen:rechts") };
         f.hoehenkette(x, &z, bis, key);
     }
     // Links der Rohbau mit Gründung und das ganze Haus.
@@ -547,6 +556,7 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
     roh.extend(geschosse.iter().flat_map(|g| [g.okrd, g.ukd, g.okrd_darueber()]));
     let x = r.left() - 9. - KETTENABSTAND;
     f.hoehenkette(x, &roh, 5., "hoehen:rohbau");
+    f.misst("hoehen:rohbau", geschosse.iter().flat_map(|g| [g.okrd, g.ukd].map(|z| (z, geschossteil(g.ix)))));
     let first = s.daecher.iter().map(|d| d.first).fold(oben.okrd_darueber(), f64::max);
     let tief = roh.iter().copied().fold(f64::INFINITY, f64::min);
     let x = x - KETTENABSTAND;
@@ -562,6 +572,7 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
     }
     let xr = r.right() + 9. + KETTENABSTAND;
     f.hoehenkette(xr, &fertig, -5., "hoehen:fertig");
+    f.misst("hoehen:fertig", geschosse.iter().map(|g| (g.okff, geschossteil(g.ix))));
     let mut ganz: Vec<f64> = geschosse.iter().map(|g| g.okff).collect();
     ganz.push(oben.okff + oben.hoehe);
     f.hoehenkette(xr + KETTENABSTAND, &ganz, -5., "hoehen:geschoss");
@@ -599,29 +610,115 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
     }
 }
 
-fn laengsketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
-    let mut y = f.d.bounds().bottom().max(r.bottom()) + 10.;
-    let mut schon: Vec<Vec<f64>> = Vec::new();
-    let mut zeile = |f: &mut Feder, y: &mut f32, x: Vec<f64>, name: String, key: String| {
-        let x = mass::ordnen(x);
-        let gleich = |a: &Vec<f64>| a.len() == x.len() && a.iter().zip(&x).all(|(a, b)| (a - b).abs() < 0.0005);
-        if x.len() < 2 || schon.iter().any(gleich) {
-            return;
+/// Waagerechte Kette mit allen Geschossen, für die sie gilt.
+struct Laengszeile {
+    x: Vec<f64>,
+    /// Art der Kette und Geschoss.
+    gilt: Vec<(&'static str, String)>,
+    schluessel: String,
+    teile: Vec<(f64, u32)>,
+}
+impl Laengszeile {
+    /// Etwa `Rohbau EG, OG`.
+    fn name(&self) -> String {
+        let mut out = String::new();
+        for (i, (art, geschoss)) in self.gilt.iter().enumerate() {
+            match i.checked_sub(1).map(|v| self.gilt[v].0) {
+                Some(vor) if vor == *art => out.push_str(&format!(", {geschoss}")),
+                Some(_) => out.push_str(&format!(" · {art} {geschoss}")),
+                None => out.push_str(&format!("{art} {geschoss}")),
+            }
         }
-        f.laengskette(*y, &x, 5., &key);
-        let links = f.at([x[0], 0.]).x - 3.;
-        f.d.text(links, *y, name, ANGABE, super::stift::TINTE, false, 1);
-        schon.push(x);
-        *y += KETTENABSTAND;
-    };
-    for g in s.geschosse.iter().filter(|g| g.getroffen) {
-        let waende: Vec<_> = s.waende.iter().filter(|w| w.geschoss == g.ix && !w.laengs).collect();
-        let roh = waende.iter().filter_map(|w| w.kern).flatten().collect();
-        zeile(f, &mut y, roh, format!("Rohbau {}", g.name), format!("laengs:{}:roh", g.ix));
+        out
     }
+}
+
+fn laengsketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
+    let mut zeilen: Vec<Laengszeile> = Vec::new();
+    for roh in [true, false] {
+        for g in s.geschosse.iter().filter(|g| g.getroffen) {
+            let mut teile: Vec<(f64, u32)> = Vec::new();
+            for w in s.waende.iter().filter(|w| w.geschoss == g.ix && !w.laengs) {
+                let kanten = if roh { w.kern } else { Some(w.x) };
+                teile.extend(kanten.into_iter().flatten().map(|x| (x, w.wand)));
+            }
+            let x = mass::ordnen(teile.iter().map(|t| t.0).collect());
+            if x.len() < 2 {
+                continue;
+            }
+            let gilt = (if roh { "Rohbau" } else { "mit Putz und Dämmung" }, g.name.clone());
+            // Gleiche Ketten stehen einmal da und nennen jedes Geschoss.
+            let gleich = |z: &Laengszeile| z.x.len() == x.len() && z.x.iter().zip(&x).all(|(a, b)| (a - b).abs() < 0.0005);
+            if let Some(i) = zeilen.iter().position(gleich) {
+                zeilen[i].gilt.push(gilt);
+                zeilen[i].teile.extend(teile);
+            } else {
+                let schluessel = format!("laengs:{}:{}", g.ix, if roh { "roh" } else { "fertig" });
+                zeilen.push(Laengszeile { x, gilt: vec![gilt], schluessel, teile });
+            }
+        }
+    }
+    let mut y = f.d.bounds().bottom().max(r.bottom()) + 10.;
+    for z in zeilen {
+        f.laengskette(y, &z.x, 5., &z.schluessel);
+        let links = f.at([z.x[0], 0.]).x - 3.;
+        f.d.text(links, y, z.name(), ANGABE, super::stift::TINTE, false, 1);
+        f.misst(&z.schluessel, z.teile);
+        y += KETTENABSTAND;
+    }
+}
+
+// Decken, Fundamente und Unterzüge haben keine Nummer aus der Zeichnung. Ihre
+// Kennungen liegen am oberen Ende des Zahlenbereichs und verlassen das Blatt
+// nicht.
+pub(super) fn geschossteil(ix: usize) -> u32 {
+    u32::MAX - ix as u32
+}
+fn fundamentteil(i: usize) -> u32 {
+    u32::MAX - 1000 - i as u32
+}
+fn tragwerksteil(i: usize) -> u32 {
+    u32::MAX - 100_000 - i as u32
+}
+/// Ein längs geschnittener Streifen hat seine Länge im Fundamentplan.
+fn quer_geschnitten(t: &super::schnittdaten::Fundament) -> bool {
+    t.x[1] - t.x[0] < 2.5
+}
+
+/// Kanten, die auf dem Blatt ein Maß brauchen. Sie kommen aus den Schnittdaten
+/// und nicht aus den gezeichneten Ketten.
+fn pruefstellen(f: &mut Feder, s: &Schnittdaten) {
     for g in s.geschosse.iter().filter(|g| g.getroffen) {
-        let fertig = s.waende.iter().filter(|w| w.geschoss == g.ix && !w.laengs).flat_map(|w| w.x).collect();
-        zeile(f, &mut y, fertig, format!("mit Putz und Dämmung {}", g.name), format!("laengs:{}:fertig", g.ix));
+        for (was, z) in [("OK Rohdecke", g.okrd), ("OK Fertigfußboden", g.okff), ("UK Rohdecke darüber", g.ukd)] {
+            f.soll(format!("{}: {was}", g.name), true, [0., z], geschossteil(g.ix), None);
+        }
+    }
+    for w in s.waende.iter().filter(|w| !w.laengs) {
+        let g = &s.geschosse[w.geschoss];
+        for x in w.kern.into_iter().flatten() {
+            let name = w.kuerzel.as_deref().unwrap_or("ohne Aufbau");
+            let ziel = Some(Ziel::Bauteil { ebene: w.geschoss, id: w.wand });
+            f.soll(format!("{}: Rohbaukante der Wand {name}", g.name), false, [x, g.okff], w.wand, ziel);
+        }
+        for o in s.oeffnungen.iter().filter(|o| o.geschoss == w.geschoss && o.o.wand == w.wand) {
+            for (was, z) in [("Unterkante", o.unten), ("Oberkante", o.oben)] {
+                let ziel = Some(Ziel::Bauteil { ebene: o.geschoss, id: o.o.id });
+                f.soll(format!("{}: {was} der Öffnung", o.o.nummer), true, [o.x[0], z], o.o.id, ziel);
+            }
+        }
+    }
+    for (i, t) in s.fundamente.iter().enumerate() {
+        for (was, z) in [("Sohle", t.uk), ("Oberkante", t.ok)] {
+            f.soll(format!("{}: {was}", t.name), true, [t.x[0], z], fundamentteil(i), None);
+        }
+        if quer_geschnitten(t) {
+            for x in t.x {
+                f.soll(format!("{}: seitliche Kante", t.name), false, [x, t.uk], fundamentteil(i), None);
+            }
+        }
+    }
+    for (i, t) in s.tragteile.iter().enumerate().filter(|t| t.1.traeger) {
+        f.soll(format!("{}: Unterkante", t.kennung), true, [t.x[0], t.uk], tragwerksteil(i), None);
     }
 }
 
@@ -642,19 +739,7 @@ fn details(f: &mut Feder, doc: &Doc, book: &Book, s: &Schnittdaten) {
     }
 }
 
-/// Aufbauten, deren Kürzel im Schnitt steht, in der Reihenfolge des Projekts.
-fn verwendet(s: &Schnittdaten) -> Vec<&Aufbau> {
-    let raeume = s.raeume.iter().flat_map(|r| [&r.boden, &r.rohdecke, &r.bekleidung]).flatten();
-    let kuerzel: Vec<&String> = raeume
-        .chain(s.waende.iter().filter_map(|w| w.kuerzel.as_ref()))
-        .chain(s.daecher.iter().filter_map(|d| d.kuerzel.as_ref()))
-        .collect();
-    s.aufbauten.aufbauten.iter().filter(|a| kuerzel.contains(&&a.kuerzel)).collect()
-}
-fn hinweise(book: &Book, stil: &Stil, s: &mut Schnittdaten) -> Vec<String> {
-    let mut out = hoehenbezug(book, stil, &mut s.offen);
-    if s.daecher.iter().any(|d| d.kniestockhoehe().is_some_and(|k| k.abs() <= 0.0005)) {
-        out.push("Kein Kniestock: Der Dachaufbau liegt auf der Dachplatte.".into());
-    }
-    out
+fn hinweise(s: &Schnittdaten) -> Vec<String> {
+    let liegt_auf = s.daecher.iter().any(|d| d.kniestockhoehe().is_some_and(|k| k.abs() <= 0.0005));
+    liegt_auf.then(|| "Kein Kniestock: Der Dachaufbau liegt auf der Dachplatte.".to_owned()).into_iter().collect()
 }

@@ -106,3 +106,14 @@ Die Referenzgebäude enthalten weder Gelände noch Abhängung noch Unterzug. Die
 - **Fallrohr:** Rinne an der Südtraufe des Haupthauses, Fallrohr Ø 100 mm mit freiem unterem Ende auf ±0,00. In der Südansicht endet es unten bei ±0,000 und steht vor der Wand.
 - **Abhängung:** Decke DB-02 im Raum Südwest des EG, 200 mm Abhängung und 12,5 mm Platte. Unterkante 2,73 − 0,2125 = +2,5175. Geschosshöhe 0,22 + 0,11 + 2,5175 + 0,2125 = 3,06.
 - **Unterzug:** Stahlbeton 30/50 im EG quer zum Schnitt, Oberkante an UK Rohdecke. Unterkante 2,73 − 0,50 = +2,23, lichte Höhe darunter 2,23.
+
+## 8. Kanten, die ein Maß brauchen
+
+Gezählt am Wohnhaus im Schnitt quer (Abschnitt 3), vor dem ersten Lauf. Die Prüfung vor der Ausgabe verlangt für jede dieser Kanten eine Station in einer Maßkette.
+
+- Geschosse: OK Rohdecke, OK Fertigfußboden und UK Rohdecke darüber in UG, EG und OG: 3 · 3 = 9.
+- Öffnungen: 2 Türen im UG, je 2 Fenster und 2 Türen in EG und OG, also 10. Unterkante und Oberkante: 10 · 2 = 20.
+- Wände: 4 Wände in 3 Geschossen mit je 2 Rohbaukanten: 4 · 3 · 2 = 24.
+- Dazu Sohle, Oberkante und seitliche Kanten jedes geschnittenen Fundaments.
+
+In jeder Ansicht sind es die Fertigfußböden der 3 Geschosse und die Oberkante des Gebäudes, also 4.

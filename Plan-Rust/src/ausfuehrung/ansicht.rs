@@ -2,12 +2,13 @@
 //! Oberflächen, Gelände, Entwässerung, Sockel und Dachrändern. Maße jeder
 //! Öffnung kommen aus [`super::oeffnung`], also dieselben Werte wie im
 //! Grundriss und im Schnitt.
-use super::feder::{enthaelt, hoehenbezug, vereint, vieleck, Feder};
+use super::feder::{enthaelt, vereint, vieleck, Feder, Linie};
 use super::hoehe::{Angabe, Stand};
 use super::kennung::{Art, Bauteil, Verzeichnis};
 use super::mass::{self, KETTENABSTAND};
 use super::oeffnung::{self, Oeffnung};
 use super::rohbau;
+use super::schnitt::geschossteil;
 use super::schnittdaten::{geschosse, hoehe_an, Gelaende, Geschoss};
 use super::stift::{Stift, Strichart, ANGABE};
 use super::Stil;
@@ -17,6 +18,7 @@ use crate::baukoerper::wandform::schichtung::geformt;
 use crate::detail::Book;
 use crate::gelaende::erdarbeit::hanghaus::formen::koordination::Oberflaeche;
 use crate::kern::{Doc, Item, Kind, Pt};
+use crate::planbuch::blattangaben::Bereich;
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::planbuch::{dachbild, hoehen::dachhoehen};
 use eframe::egui::{pos2, vec2, Rect};
@@ -40,13 +42,15 @@ pub(crate) static BLATTART: Blattart = Blattart {
     },
     angebot: |_, b| {
         let n = if b.house.is_some() { 4 } else { 0 };
-        (0..n).map(|i| Angebot { objekt: i.to_string(), massstab: 50, im_satz: false }).collect()
+        (0..n).map(|i| Angebot { objekt: i.to_string(), massstab: 50, im_satz: true }).collect()
     },
     zeichnen: |v: &Vorlage<'_>| {
         let dir = v.objekt.parse::<u8>().ok().filter(|d| *d < 4).ok_or("Diese Ansicht gibt es nicht.")?;
         let (f, daten) = blatt(v.doc, v.book, dir, Stil::aus(v))?;
-        Ok(Zeichnung { bild: f.d, verweise: f.verweise, offen: daten.offen, ..Default::default() })
+        let angaben = f.angaben(&daten.verzeichnis, Bereich::Ansicht(dir));
+        Ok(Zeichnung { bild: f.d, verweise: f.verweise, offen: daten.offen, angaben })
     },
+    ausfuehrung: true,
 };
 
 /// Lage quer zum Blick und Nähe zum Betrachter.
@@ -98,6 +102,7 @@ pub(crate) struct Rohrzeile {
 }
 
 pub(crate) struct Ansichtsdaten {
+    pub verzeichnis: Verzeichnis,
     pub geschosse: Vec<Geschoss>,
     pub(super) felder: Vec<Feld>,
     pub oeffnungen: Vec<Ansichtsoeffnung>,
@@ -295,7 +300,7 @@ impl Ansichtsdaten {
                 }
             }
         }
-        Ok(Self { geschosse, felder, oeffnungen, dachraender, rohre, gelaende, breite, offen })
+        Ok(Self { verzeichnis, geschosse, felder, oeffnungen, dachraender, rohre, gelaende, breite, offen })
     }
 }
 
@@ -340,7 +345,7 @@ fn oberflaeche(doc: &Doc, book: &Book, v: &Verzeichnis, w: &Item, ix: usize, h: 
 
 /// Zeichnung mit ihren Werten.
 pub(super) fn blatt(doc: &Doc, book: &Book, dir: u8, stil: Stil) -> Result<(Feder, Ansichtsdaten), String> {
-    let mut a = Ansichtsdaten::lesen(doc, book, dir)?;
+    let a = Ansichtsdaten::lesen(doc, book, dir)?;
     let mut f = Feder::neu(stil);
     let ax = |p: Pt| ax(dir, p);
     let daecher = dachbild::koerper(doc, book, ax);
@@ -368,24 +373,17 @@ pub(super) fn blatt(doc: &Doc, book: &Book, dir: u8, stil: Stil) -> Result<(Fede
     for ring in schneiden(&haus, &erde).iter().flatten() {
         let mut ring = ring.clone();
         ring.extend(ring.first().copied());
-        f.zug(&ring, Strichart::Verdeckt, Stift::Ansicht);
+        f.linienzug(&ring, Linie::Verdeckt, Stift::Ansicht);
     }
     gelaende(&mut f, &a);
     let r = f.d.bounds();
     if !r.is_finite() {
         return Err("Keine projizierbare Fassade.".into());
     }
-    crate::achsen::ansicht::ansicht_zeichnen(&mut f.d, book, ax, |s| stil.mm(s), stil.zahlen == 2);
-    let verzeichnis = Verzeichnis::lesen(doc, book);
-    beschriften(&mut f, book, &a, &daecher, &verzeichnis);
+    f.achsen(book, ax);
+    beschriften(&mut f, book, &a, &daecher);
     hoehen(&mut f, &a, r);
-    let genannt = |k: &str| a.felder.iter().flat_map(|f| &f.oberflaeche).any(|o| o.ends_with(k));
-    let aufbauten: Vec<_> = verzeichnis.aufbauten.iter().filter(|t| matches!(t.art, Art::Aussenwand | Art::Glaswand) && genannt(&t.kuerzel)).collect();
-    let mut offen = Vec::new();
-    let mut hinweise = hoehenbezug(book, &stil, &mut offen);
-    hinweise.push("Öffnungen mit Rohbaumaß Breite / Höhe, Brüstung über Fertigfußboden".into());
-    f.beiblatt(&aufbauten, &hinweise);
-    a.offen.extend(offen);
+    f.fusszeilen(&["Öffnungen mit Rohbaumaß Breite / Höhe, Brüstung ab Oberkante Fertigfußboden.".to_owned()]);
     Ok((f, a))
 }
 
@@ -508,9 +506,9 @@ fn erdreich(a: &Ansichtsdaten) -> Flaeche {
 
 fn gelaende(f: &mut Feder, a: &Ansichtsdaten) {
     let Some(g) = &a.gelaende else { return };
-    let mut zeigen = |zuege: &Vec<Vec<[f64; 2]>>, art, stift, name: &str, key: &str| {
+    let mut zeigen = |zuege: &Vec<Vec<[f64; 2]>>, linie: Linie, stift, name: &str, key: &str| {
         for z in zuege {
-            f.zug(z, art, stift);
+            f.linienzug(z, linie, stift);
         }
         if let Some(z) = hoehe_an(zuege, a.breite[1] + 1.) {
             let p = f.at([a.breite[1] + 1., z]);
@@ -518,10 +516,10 @@ fn gelaende(f: &mut Feder, a: &Ansichtsdaten) {
         }
     };
     if let Some(p) = &g.planung {
-        zeigen(&g.bestand, Strichart::Verdeckt, Stift::Ansicht, "Gelände Bestand", "gelaende:bestand");
-        zeigen(p, Strichart::Voll, Stift::Tragend, "Gelände Planung", "gelaende:planung");
+        zeigen(&g.bestand, Linie::Bestand, Stift::Ansicht, "Gelände Bestand", "gelaende:bestand");
+        zeigen(p, Linie::Planung, Stift::Tragend, "Gelände Planung", "gelaende:planung");
     } else {
-        zeigen(&g.bestand, Strichart::Voll, Stift::Tragend, "Gelände Bestand", "gelaende:bestand");
+        zeigen(&g.bestand, Linie::Bestand, Stift::Tragend, "Gelände Bestand", "gelaende:bestand");
     }
     for (i, seite) in [(0, -1_f32), (1, 1.)] {
         if let Some(z) = hoehe_an(g.massgebend(), a.breite[i]) {
@@ -531,7 +529,7 @@ fn gelaende(f: &mut Feder, a: &Ansichtsdaten) {
     }
 }
 
-fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachbild::Dachkoerper], verzeichnis: &Verzeichnis) {
+fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachbild::Dachkoerper]) {
     for o in a.oeffnungen.iter().filter(|o| o.sichtbar) {
         let p = f.at([(o.s[0] + o.s[1]) * 0.5, (o.unten + o.oben) * 0.5]);
         let key = |t: &str| format!("oeffnung:{}:{t}", o.o.id);
@@ -571,7 +569,7 @@ fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachb
         let punkte: Vec<_> = k.dreiecke.iter().flat_map(|t| t.0).collect();
         let n = punkte.len().max(1) as f64;
         let m = punkte.iter().fold([0., 0.], |m, p| [m[0] + p[0] / n, m[1] + p[1] / n]);
-        let kuerzel = verzeichnis.zu(&Bauteil::Dach(d.id.clone())).map(|a| format!(" · {}", a.kuerzel)).unwrap_or_default();
+        let kuerzel = a.verzeichnis.zu(&Bauteil::Dach(d.id.clone())).map(|a| format!(" · {}", a.kuerzel)).unwrap_or_default();
         let p = f.at(m);
         f.text(p, &format!("{}{kuerzel}", s.0), ANGABE, false, 0., &format!("dach:{}:oberflaeche", d.id), p);
     }
@@ -633,8 +631,14 @@ fn hoehen(f: &mut Feder, a: &Ansichtsdaten, r: Rect) {
     let mut geschoss: Vec<f64> = a.geschosse.iter().map(|g| g.okff).collect();
     geschoss.push(oben.okff + oben.hoehe);
     f.hoehenkette(x, &geschoss, 5., "hoehen:geschoss");
+    f.misst("hoehen:geschoss", a.geschosse.iter().map(|g| (g.okff, geschossteil(g.ix))));
     let x = x - KETTENABSTAND;
     f.hoehenkette(x, &[unten.okff, ende], 5., "hoehen:gesamt");
+    f.misst("hoehen:gesamt", [(ende, geschossteil(oben.ix))]);
+    for g in &a.geschosse {
+        f.soll(format!("{}: OK Fertigfußboden", g.name), true, [a.breite[0], g.okff], geschossteil(g.ix), None);
+    }
+    f.soll("Oberkante des Gebäudes".into(), true, [a.breite[0], ende], geschossteil(oben.ix), None);
     let ort = x - 16.;
     let mut kote = |z: f64, stand, angabe, name: &str, key: String| {
         let p = pos2(ort, f.at([0., z]).y);

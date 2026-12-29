@@ -6,7 +6,7 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und maschinenlesbar 
 
 ## Was neu ist
 
-**Zwei Blattarten im Planbuch.** „Ausführungsschnitt“ (`AS`) zeichnet die Linie A–A und jede benannte Schnittlinie. „Ausführungsansicht“ (`AA`) gibt es für Süd, West, Nord und Ost. Beide liegen unter „Ansicht platzieren“ und folgen dem Modell wie jede andere Zeichnung. Vorgabe ist 1:50, möglich ist auch 1:100. Der bisherige Entwurfsschnitt und die bisherigen Ansichten bleiben unverändert.
+**Zwei Blattarten im Planbuch.** „Ausführungsschnitt“ (`AS`) zeichnet die Linie A–A und jede benannte Schnittlinie. „Ausführungsansicht“ (`AA`) gibt es für Süd, West, Nord und Ost. Beide liegen unter „Ansicht platzieren“, folgen dem Modell wie jede andere Zeichnung und gehören zum Satz der Ausführungspläne. Vorgabe ist 1:50, möglich ist auch 1:100. Der bisherige Entwurfsschnitt und die bisherigen Ansichten bleiben unverändert.
 
 **Schnitt**
 
@@ -14,23 +14,25 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und maschinenlesbar 
 |---|---|
 | Rohdecke, Fertigboden | Koten je Geschoss, gefülltes Dreieck roh, leeres Dreieck fertig |
 | Lichte Höhe | im Raum fertig und roh, dazu Ketten links (Rohbau) und rechts (fertig, Geschosshöhe) |
-| Brüstung, Öffnung, Sturz | eigene Kette je Außenwand, an Innenöffnungen im Raum. Koten für Sturz und Sohlbank |
-| Aufbauten | Kürzel am Bauteil, Schichten mit Dicke neben der Zeichnung |
+| Brüstung, Öffnung, Sturz | eigene Kette je äußerster Wand, an allen übrigen Öffnungen im Raum. Koten für Sturz und Sohlbank |
+| Aufbauten | Kürzel am Bauteil, Schichten mit Dicke in der rechten Spalte des Blatts |
 | Unterzug, Abhängung | Name, Querschnitt, Unterkante, Kette bis zur Rohdecke |
 | Treppe | Steigungen und Auftritt, Laufplatte, Podesthöhen, kleinste Durchgangshöhe an ihrer Stelle |
 | Gründung | Breite und Tiefe jedes Fundaments, Sohle als Kote, UK Bodenplatte |
 | Dach | Neigung, Traufe, First, Attika, Kürzel des Aufbaus, Kniestock als Maß oder als Hinweis „kein Kniestock“ |
 | Gelände | Planung voll, Bestand gestrichelt, Erdreich nur außerhalb des Hauses, Anschlusshöhen an beiden Außenflächen |
-| Waagerecht | Rohbaukette der tragenden Kerne und Kette der fertigen Wanddicken je Geschoss, gleiche Ketten nur einmal |
+| Waagerecht | Rohbaukette der tragenden Kerne und Kette der fertigen Wanddicken je Geschoss, gleiche Ketten nur einmal mit allen Geschossen, für die sie gelten |
 | Detailverweise | Sturz und Sohlbank an Außenfenstern, Sockel und Deckenrand an Außenwänden |
 
 **Ansicht:** Höhenketten links und rechts mit den Öffnungen am Rand, Geschosshöhen, Gesamthöhe, Koten für Fertigböden, Traufe, First und Attika. Jede sichtbare Öffnung trägt Nummer, Rohbaumaß und Brüstung. Oberflächen stehen mit Kürzel an der Fläche. Dazu Gelände mit verdeckten Kanten darunter, Rinnen und Fallrohre mit Durchmesser, Sockelabschluss und Dachränder.
 
 **Gemeinsame Regeln.** Maßketten, Koten, Schraffuren, Stifte, Aufbauten und Öffnungsmaße kommen aus PLN-13. Hier gibt es davon keine eigene Fassung.
 
+**Blattaufbau.** Legende, Aufbauten, Übersicht und Prüfung kommen aus PLN-18. Schnitt und Ansicht liefern dafür nur, was wirklich auf dem Blatt steht: benutzte Schraffuren, Linien, Höhenzeichen und Kürzel, die Aufbauten zu den geschriebenen Kürzeln und jede Maßkette mit den Zahlen vom Blatt. Dazu nennen sie die Kanten, die ein Maß brauchen: Decken und Fußböden, Öffnungen, Rohbaukanten der Wände, Fundamente und Unterzüge. Diese Liste kommt aus dem Modell. Fehlt eine Kante in den Ketten, meldet die Prüfung sie. Die absolute Höhe von ±0,00 steht im Plankopf und deshalb nicht noch einmal in der Zeichnung.
+
 ## Fehlende Angaben
 
-Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht als „Offen“ unter der Zeichnung. An den Referenzgebäuden sind das: absolute Höhe von ±0,00, Gelände, Baustoff der Fundamente, Stufenbelag, Dachentwässerung und Sockel. Weicht eine Höhenkette um mehr als einen halben Millimeter von der Geschosshöhe ab, steht auch das dort.
+Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht als „Offen“ unter der Zeichnung. An den Referenzgebäuden sind das: Gelände, Baustoff der Fundamente, Stufenbelag, Dachentwässerung und Sockel. Weicht eine Höhenkette um mehr als einen halben Millimeter von der Geschosshöhe ab, steht auch das dort.
 
 ## Abnahme
 
@@ -45,7 +47,9 @@ Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht al
 | Treppe Wohnhaus | 17 Stg 18/27, Durchgang 2,19 | `treppe_im_wohnhaus` |
 | Hotel, Schnitt durch Treppe und Fenster | Podeste 1,75 / 5,05 / 8,15, Durchgang 2,761 / 2,741 / 2,925 | `hotel_mit_treppe_und_fenstern` |
 | Gelände, Abhängung, Unterzug | −0,4205 / −0,6545, 2,5175, 2,23 | `gelaende_abhaengung_und_unterzug` |
-| Absolute Höhe | nur belegt und nur einmal je Blatt | `absolute_hoehe_steht_einmal_je_blatt` |
+| Kanten mit Maß am Wohnhaus | 9 an Decken, 20 an Öffnungen, 24 an Wänden, 4 je Ansicht | `angaben_nennen_alles_auf_dem_blatt` |
+| Keine Kante ohne Kette | auch an Treppe und Hotel, in beiden Schreibweisen | `jede_kante_steht_in_einer_kette` |
+| Nichts doppelt | Legende, Aufbauten und absolute Höhe nur am Blatt | `zeichnung_wiederholt_die_rechte_spalte_nicht` |
 | Fallrohr | unteres Ende ±0,00 | `fallrohr_steht_in_der_suedansicht` |
 | Jede Kette ergibt ihr Gesamtmaß | in Baumaß und in Millimetern | `ketten_gehen_auf_und_koten_stehen_auf_dem_blatt` |
 
@@ -61,4 +65,5 @@ Vorbereitet in `src/fensterprobe/ausfuehrungsschnittbild.rs`: Schnitt quer und d
 - Die Ansicht nimmt das Gelände in der Ebene der vordersten Außenwand. Bei zurückspringenden Bauteilen liegt der Anschluss an anderer Stelle.
 - Schornsteine und Dacheinbauten fehlen in der Ansicht. Das Blatt nennt sie dann als offen.
 - Die Attikahöhe am Hotel ist nicht von Hand nachgerechnet.
-- Beide Blattarten kommen nicht von selbst in den abgeleiteten Plansatz.
+- Die Ansicht nennt Breite, Höhe und Brüstung an jeder Öffnung. Eine Höhenkette haben nur die Öffnungen am linken und rechten Rand.
+- Rechte Spalte und Prüfung erscheinen erst zusammen mit dem eingebundenen Blattaufbau aus PLN-18.

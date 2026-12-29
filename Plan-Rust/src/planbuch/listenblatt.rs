@@ -70,7 +70,7 @@ impl Sheets {
                     index: b.meta.revision.clone(),
                     format: 0,
                     views: vec![View::new(Source::Liste(hier), b, 14., 28., 1)],
-                    stand: None, // Listen folgen laufend dem Modell.
+                    ..Default::default() // Ohne Stand: Listen folgen laufend dem Modell.
                 },
             );
         }
