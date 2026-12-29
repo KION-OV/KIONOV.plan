@@ -54,6 +54,7 @@ fn ausbau(book: &mut Book, paare: &mut Paare, von: usize, nach: usize, delta: Pt
         for r in &mut a.revision {
             r.punkt = r.punkt + delta;
         }
+        a.verlegung = a.verlegung.map(|v| v.bewegt(|p| p + delta, |w| w));
         let id = book.ausbau.naechste_id();
         paare.insert(Ziel::Ausbau(a.id), Ziel::Ausbau(id));
         book.ausbau.liste.insert(id, crate::ausbau::Ausbau { id, ebene: nach, ort, waende, ..a });

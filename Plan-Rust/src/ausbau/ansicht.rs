@@ -23,7 +23,7 @@ pub(crate) fn ebene(doc: &Doc, book: &Book, ix: usize) -> Ebene {
         return vec![];
     };
     let h = geometrie::hoehen(doc, book, ix);
-    let rb = geometrie::rohbau(d, book);
+    let rb = geometrie::rohbau_mit_oeffnungen(d, book, ix);
     ZULETZT.with(|z| {
         if let Some((i, items, a, hh, r, e)) = &*z.borrow() {
             if *i == ix && *hh == h && *a == book.ausbau && *items == d.items && *r == rb {

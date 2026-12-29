@@ -349,6 +349,15 @@ impl Plan {
         let mut raeume = abwicklung::raeume(&self.doc, &self.book).into_iter();
         raeume.find(|r| r.ix == ix && crate::gelaende::contains_path(&r.raum.punkte, &[ort])).map(|r| r.key)
     }
+    /// PLN-19: Leitet ein einzelnes Fachblatt ab, mit passendem Format.
+    pub(crate) fn fachblatt_ableiten(&mut self, art: &'static blattarten::Blattart, objekt: &str) -> R<String> {
+        let q = Source::Fach(art.name.into(), objekt.into());
+        let v = Vorhaben { kuerzel: art.kuerzel, name: q.label(&self.book.meta, &self.book), quellen: vec![q] };
+        let mut book = self.book.clone();
+        let text = ergaenzen(&self.doc, &self.book, &mut book.sheets, vec![v])?;
+        self.try_commit_all(self.doc.clone(), book, false)?;
+        Ok(text)
+    }
     /// Öffnet das Planbuch auf einem Blatt.
     pub(crate) fn blatt_oeffnen(&mut self, nr: &str) -> R<()> {
         self.open_sheets();

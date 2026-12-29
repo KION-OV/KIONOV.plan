@@ -18,19 +18,26 @@
 //! | [`schnitt`] | Ausführungsschnitt aus [`schnittdaten`] (PLN-14) |
 //! | [`ansicht`] | Ausführungsansicht (PLN-14) |
 //! | [`werkblatt`] | Fenster, Türen, Treppen und Bäder 1:20 (PLN-16) |
+//! | [`bodenplan`], [`deckenplan`], [`dachaufsicht`], [`aufbauten`] | Blätter aus PLN-17 |
 use crate::detail::Book;
 use crate::kern::Doc;
 use crate::planbuch::blattarten::Angebot;
 use serde::{Deserialize, Serialize};
 
 pub(crate) mod ansicht; // PLN-14
+pub(crate) mod aufbauten; // PLN-17
 pub(crate) mod auftrag;
 pub(crate) mod grundriss;
 mod feder; // PLN-14
+pub(crate) mod bodenplan; // PLN-17
+pub(crate) mod dachaufsicht; // PLN-17
+pub(crate) mod deckenplan; // PLN-17
+mod geruest; // PLN-17
 pub(crate) mod hoehe;
 pub(crate) mod kennung;
 pub(crate) mod mass;
 pub(crate) mod oeffnung;
+pub(crate) mod raumflaechen; // PLN-17
 pub(crate) mod rohbau;
 pub(crate) mod rohbauplan; // PLN-15
 pub(crate) mod schnitt; // PLN-14
@@ -40,6 +47,8 @@ mod schnitttest; // PLN-14
 pub(crate) mod schraffur;
 pub(crate) mod stift;
 pub(crate) mod werkblatt; // PLN-16
+#[cfg(test)]
+mod flaechentests; // PLN-17
 #[cfg(test)]
 mod tests;
 

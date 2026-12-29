@@ -189,6 +189,9 @@ pub(crate) struct Ausbauteil {
     feld: Option<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     revision: Vec<crate::ausbau::Revision>,
+    /// PLN-17: Verlegung des Fußbodens in Koordinaten des Typs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    verlegung: Option<crate::ausbau::Verlegung>,
 }
 /// Raum in einem Geschosstyp. Er bleibt ein Vorkommen seines Raumtyps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

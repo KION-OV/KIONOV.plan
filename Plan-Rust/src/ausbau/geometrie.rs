@@ -313,6 +313,17 @@ pub(crate) struct Rohbau {
     /// Wand → Putzdicke je Seite. Nur Wände mit stimmigem Schichtaufbau.
     pub putz: BTreeMap<u32, [f64; 2]>,
     pub fenster: BTreeMap<u32, Rahmenlage>,
+    /// PLN-17: Öffnungen in der Decke unter und über dem Geschoss: Treppen,
+    /// Lufträume, Schächte und Schornsteine.
+    pub oeffnungen: [Vec<Vec<Pt>>; 2],
+}
+
+/// PLN-17: Öffnungen der Platte von `ix` als Umrisse. Die Zahl der Geschosse
+/// steht für die Dachplatte.
+pub(crate) fn deckenoeffnungen(book: &Book, ix: usize) -> Vec<Vec<Pt>> {
+    let treppen = book.house.iter().filter(|h| ix < h.levels.len()).flat_map(|h| h.loecher(ix));
+    let ecken = |(a, b): (Pt, Pt)| vec![a, Pt::new(b.x, a.y), b, Pt::new(a.x, b.y)];
+    treppen.map(ecken).chain(crate::teilgeschoss::platte::loecher(book, ix)).collect()
 }
 
 /// Fenster in seiner Bezugswand.
@@ -362,6 +373,14 @@ pub(crate) fn rohbau(d: &Doc, book: &Book) -> Rohbau {
         out.fenster.insert(o.id, lage);
     }
     out
+}
+
+/// Rohbau mit den Deckenöffnungen unter und über dem Geschoss.
+pub(crate) fn rohbau_mit_oeffnungen(d: &Doc, book: &Book, ix: usize) -> Rohbau {
+    // Ein Schornstein steht auf der Rohdecke, der Fußboden endet an ihm.
+    let mut unten = deckenoeffnungen(book, ix);
+    unten.extend(crate::schornstein::oeffnung::im_geschoss(book, ix));
+    Rohbau { oeffnungen: [unten, deckenoeffnungen(book, ix + 1)], ..rohbau(d, book) }
 }
 
 /// Seite der Wand, an der die Raumkante liegt.
@@ -415,7 +434,7 @@ pub(crate) struct Lage {
     pub id: u32,
     pub art: Art,
     pub teile: Vec<Teil>,
-    /// Gesamte Grundrissfläche.
+    /// Gesamte Grundrissfläche. Deckenöffnungen fehlen nur in `teile`.
     pub umriss: Flaeche,
     pub hoehen: Hoehen,
     /// Wandbekleidung: Abwicklung der Wandfläche in Metern.
@@ -466,7 +485,7 @@ pub(crate) fn ebene(doc: &Doc, book: &Book, ix: usize) -> Vec<(u32, R<Lage>)> {
     let Some(d) = ebenen_doc(doc, book, ix) else {
         return vec![];
     };
-    auswerten(d, &book.ausbau, ix, hoehen(doc, book, ix), &rohbau(d, book))
+    auswerten(d, &book.ausbau, ix, hoehen(doc, book, ix), &rohbau_mit_oeffnungen(d, book, ix))
 }
 
 pub(crate) fn auswerten(d: &Doc, alle: &Innenausbau, ix: usize, h: Hoehen, rb: &Rohbau) -> Vec<(u32, R<Lage>)> {
@@ -484,7 +503,8 @@ pub(crate) fn auswerten(d: &Doc, alle: &Innenausbau, ix: usize, h: Hoehen, rb: &
     let mut waende = None;
     for a in alle.auf_ebene(ix).filter(|a| !a.art().an_wand()) {
         let w = waende.get_or_insert_with(|| wandflaechen(d));
-        out.push((a.id, flaechig(d, a, h, &baender, w)));
+        let loch = &rb.oeffnungen[usize::from(a.art() == Art::Decke)];
+        out.push((a.id, flaechig(d, a, h, &baender, w, loch)));
     }
     // BIM-41: Bekleidung mit eigener Höhe und Sockel stehen auf dem fertigen
     // Fußboden und enden spätestens an der fertigen Decke.
@@ -819,7 +839,7 @@ fn schichten(a: &Ausbau, h: Hoehen) -> R<Vec<Schicht>> {
     Ok(out)
 }
 
-fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche) -> R<Lage> {
+fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche, loch: &[Vec<Pt>]) -> R<Lage> {
     let umriss = match &a.ort {
         Ort::Raum { punkt } => abziehen(&aus_kontur(&raum(d, *punkt).ok_or(VERWAIST)?.kontur), baender),
         // Ein frei gezeichneter Bereich endet an Wänden und Bekleidungen.
@@ -828,6 +848,11 @@ fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche)
     if inhalt(&umriss) <= 1e-6 {
         return Err("Die Fläche ist nach Abzug der Wände und Bekleidungen leer.".into());
     }
+    // PLN-17: Über einer Treppenöffnung oder einem Luftraum gibt es weder Boden
+    // noch Decke. `umriss` bleibt die ganze Fläche im Raum, damit Raumhöhe und
+    // Zuordnung nicht davon abhängen.
+    let loch: Flaeche = loch.iter().flat_map(|k| aus_kontur(k)).collect();
+    let netto = abziehen(&umriss, &vereinigen(&loch, &vec![]));
     let mut teile = Vec::new();
     let mut z = if a.art() == Art::Boden { h.rohdecke } else { h.decke };
     for (i, s) in schichten(a, h)?.iter().enumerate() {
@@ -838,7 +863,7 @@ fn flaechig(d: &Doc, a: &Ausbau, h: Hoehen, baender: &Flaeche, waende: &Flaeche)
             stoff: s.stoff,
             name: s.name.clone(),
             dicke: s.dicke,
-            flaeche: umriss.clone(),
+            flaeche: netto.clone(),
             unten,
             oben,
             ansicht: 0.,

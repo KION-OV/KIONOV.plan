@@ -49,6 +49,7 @@ mod ausfuehrungsgrundrissbild; // PLN-13
 mod revisionsbild; // PLN-11
 mod rohbaubild; // PLN-15
 pub(crate) mod werkblattbild; // PLN-16
+pub(crate) mod flaechenbild; // PLN-17
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -222,6 +223,8 @@ const ROHBAUBILD: usize = AUSFUEHRUNGSGRUNDRISSBILD + ausfuehrungsgrundrissbild:
 const AUSFUEHRUNGSSCHNITTBILD: usize = ROHBAUBILD + rohbaubild::NAMEN.len();
 /// PLN-16: Erstes Bild der Werkblätter.
 const WERKBLATTBILD: usize = AUSFUEHRUNGSSCHNITTBILD + ausfuehrungsschnittbild::NAMEN.len();
+/// PLN-17: Erstes Bild der Boden-, Decken- und Dachpläne.
+const FLAECHENBILD: usize = WERKBLATTBILD + werkblattbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -518,6 +521,7 @@ impl Plan {
         names.extend(rohbaubild::NAMEN); // PLN-15
         names.extend(ausfuehrungsschnittbild::NAMEN); // PLN-14
         names.extend(werkblattbild::NAMEN); // PLN-16
+        names.extend(flaechenbild::NAMEN); // PLN-17
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -717,6 +721,7 @@ impl Plan {
                             || *n == AUSFUEHRUNGSGRUNDRISSBILD // PLN-13
                             || *n == ROHBAUBILD // PLN-15
                             || *n == WERKBLATTBILD // PLN-16
+                            || *n == FLAECHENBILD // PLN-17
                     })
                 {
                     r.index = first;
@@ -829,6 +834,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= FLAECHENBILD => flaechenbild::screen(self, n - FLAECHENBILD), // PLN-17
                 n if n >= WERKBLATTBILD => werkblattbild::screen(self, n - WERKBLATTBILD), // PLN-16
                 n if n >= AUSFUEHRUNGSSCHNITTBILD => ausfuehrungsschnittbild::screen(self, n - AUSFUEHRUNGSSCHNITTBILD), // PLN-14
                 n if n >= ROHBAUBILD => rohbaubild::screen(self, n - ROHBAUBILD), // PLN-15

@@ -42,6 +42,10 @@ pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &crate::ausfuehrung::werkblatt::TUEREN,  // PLN-16
     &crate::ausfuehrung::werkblatt::TREPPEN, // PLN-16
     &crate::ausfuehrung::werkblatt::BAEDER,  // PLN-16
+    &crate::ausfuehrung::bodenplan::BLATTART,    // PLN-17
+    &crate::ausfuehrung::deckenplan::BLATTART,   // PLN-17
+    &crate::ausfuehrung::dachaufsicht::BLATTART, // PLN-17
+    &crate::ausfuehrung::aufbauten::BLATTART,    // PLN-17
 ];
 
 /// Eine Zeichnungsart eines Fachmoduls.

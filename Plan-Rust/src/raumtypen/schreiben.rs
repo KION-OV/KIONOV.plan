@@ -526,6 +526,7 @@ impl Werkbank {
                 .iter()
                 .map(|r| crate::ausbau::Revision { punkt: lage.punkt(r.punkt), mass: r.mass })
                 .collect(),
+            verlegung: soll.verlegung.as_ref().map(|v| v.bewegt(|p| lage.punkt(p), |w| lage.grad(w))),
         };
         if let (Some(Bindung { ziel: Ziel::Ausbau(id), .. }), Some(ist)) = (s.bisher, s.ist) {
             if !unterschiede(&Teil::Ausbau(Box::new(soll.clone())), ist).is_empty() {
