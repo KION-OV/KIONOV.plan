@@ -22,7 +22,7 @@ pub(crate) mod schild;
 mod versetzen;
 pub(crate) mod zeichnen;
 #[cfg(test)]
-mod plantests;
+pub(crate) mod plantests;
 #[cfg(test)]
 mod tests;
 

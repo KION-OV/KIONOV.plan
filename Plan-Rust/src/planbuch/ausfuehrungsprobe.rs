@@ -32,6 +32,30 @@ impl Plan {
         self.sheets.punkt = punkt.map(|p| (ix, p));
         Ok(())
     }
+    /// PLN-13: Ausführungsgrundriss eines Geschosses als einziges Blatt.
+    pub(crate) fn ausfuehrungsgrundriss_muster(&mut self, ebene: usize) -> Result<(), String> {
+        self.sheets = Default::default();
+        let mut book = self.book.clone();
+        book.sheets.pages.clear();
+        self.try_commit_all(self.doc.clone(), book, false)?;
+        let angebot = crate::ausfuehrung::geschosse(&self.doc, &self.book, 50);
+        let gegenstand = angebot.into_iter().map(|a| a.objekt).find(|o| crate::ausfuehrung::ebene(&self.book, o) == Ok(ebene));
+        let gegenstand = gegenstand.ok_or("Das Geschoss fehlt.")?;
+        Auftrag::Ausfuehrungsblatt { zeichnung: "ausfuehrungsgrundriss".into(), gegenstand }.ausfuehren(self)?;
+        self.blatt_oeffnen("AG-01")
+    }
+    /// PLN-13: Vergrößert den Teil des offenen Blatts, auf dem `text` steht.
+    /// `groesse` in Papiermillimetern.
+    pub(crate) fn blatt_vergroessern(&mut self, text: &str, groesse: Vec2) -> Result<(), String> {
+        let l = layout::compose(&self.doc, &self.book, &self.sheets.draft, self.sheets.page)?;
+        let ort = l.page.d.marks.iter().find_map(|m| match m {
+            Mark::Text(p, t, ..) if t.contains(text) => Some(*p),
+            _ => None,
+        });
+        let ort = ort.ok_or_else(|| format!("„{text}“ fehlt auf dem Blatt."))?;
+        self.sheets.ausschnitt = Some(Rect::from_center_size(ort, groesse));
+        Ok(())
+    }
     /// Übersicht vor der Ausgabe mit angekreuzter Freigabe, wo sie möglich ist.
     pub(crate) fn ausfuehrung_abgleich_zeigen(&mut self) -> Result<(), String> {
         self.open_sheets();

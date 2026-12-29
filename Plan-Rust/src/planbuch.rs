@@ -29,6 +29,7 @@ mod format; // PLN-18
 pub(crate) mod hoehen; // PLN-05
 mod lageplan; // PLN-05
 mod layout;
+pub(crate) use layout::{ansichtsmarken, schnittmarken}; // PLN-13
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08
 mod planliste; // PLN-18
@@ -56,6 +57,8 @@ pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
 mod ableitungstest; // PLN-05
 #[cfg(test)]
 mod ausfuehrungstest; // PLN-18
+#[cfg(test)]
+mod grundrisstest; // PLN-13
 #[cfg(test)]
 mod revisionstest; // PLN-11
 #[cfg(test)]
@@ -448,7 +451,12 @@ pub struct Editor {
     fassung: Option<Box<fassung::Geoeffnet>>,
     /// PLN-05: in der Seitenleiste gewählter Auftrag, läuft nach dem Bild.
     wunsch: Option<Auftrag>,
+    /// PLN-13: gewählte Schreibweise oder Kürzel, laufen nach dem Bild.
+    vorgaben: Option<crate::ausfuehrung::auftrag::Auftrag>,
     lagen: auftrag::Lagen,
+    /// PLN-13: vergrößerter Teil des Blatts für die Prüfbilder, in
+    /// Papiermillimetern.
+    ausschnitt: Option<Rect>,
 }
 // Verweise bleiben auch nach einer Umnummerierung an ihre Herkunft gebunden.
 impl Sheets {

@@ -432,7 +432,7 @@ pub(super) fn schnitt(
 }
 /// PLN-05: Schnittlinien mit Verweis an beiden Enden, für Grundriss und
 /// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei.
-pub(super) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
+pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
     let ebene = b.house.as_ref().map_or(0, |h| h.datum.ground);
     let mut linien = Vec::new();
     if let Some(a) = b.section {
@@ -454,7 +454,7 @@ pub(super) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) 
     out
 }
 /// Verweise auf die vier Ansichten außen an einem Rechteck.
-pub(super) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
+pub(crate) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
     let orte = [r.center_bottom(), r.left_center(), r.center_top(), r.right_center()];
     let marken = [["S", "S", "S", "S"], ["W", "O", "W", "O"], ["N", "N", "N", "N"], ["O", "E", "E", "E"]];
     let marken = marken.map(|m| Some(m[lang.min(3)].to_owned()));
@@ -600,7 +600,15 @@ fn zeichnen(
         Source::Detail(..) | Source::Liste(_) => {} // PLN-08: Tabellen stehen fest
         ref q if super::planliste::ist(q) => {} // PLN-18
         Source::Plan(ix) => crate::planblatt::grundriss_ordnen(&mut d, doc, b, &m, ix),
-        _ => crate::text::papierbild::ordnen(&mut d, None, None),
+        // PLN-13: Von Hand versetzte Texte gelten auch im Ausführungsgrundriss.
+        _ => {
+            let hand = angaben.grundriss.as_ref().map(|g| Hand {
+                ansicht: Ansicht::Grundriss { ebene: g.ebene },
+                texte: &b.texte,
+                abbildung: g.abbildung,
+            });
+            crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None)
+        }
     }
     Ok((d, links, angaben))
 }

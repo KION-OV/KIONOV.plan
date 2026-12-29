@@ -4,7 +4,7 @@
 //! Gerundet wird jede Station ab dem Anfang der Kette, nie der einzelne
 //! Abschnitt. Die geschriebenen Zahlen einer Kette ergeben deshalb immer genau
 //! das geschriebene Gesamtmaß.
-use super::stift::{self, lesbar, oben, Stift, ANGABE, GRAU, KLEINST, TINTE};
+use super::stift::{self, lesbar, oben, Stift, ANGABE, GRAU, KLEINST, PAPIER, TINTE};
 use super::Stil;
 use crate::planblatt::{width, Drawing, Mark};
 use crate::text::schild::Name;
@@ -169,6 +169,7 @@ pub(crate) struct Kette {
     stationen: Vec<f64>,
     hoehen: Vec<Option<i64>>,
     hilfslinien: Vec<Vec2>,
+    hinterlegt: bool,
     schluessel: String,
 }
 /// Was von einer Kette in der Zeichnung steht.
@@ -189,6 +190,7 @@ impl Kette {
             stationen: ordnen(stationen.to_vec()),
             hoehen: Vec::new(),
             hilfslinien: Vec::new(),
+            hinterlegt: false,
             schluessel: schluessel.into(),
         }
     }
@@ -207,6 +209,11 @@ impl Kette {
     /// Papier. Ein einzelner Vektor gilt für alle Stationen.
     pub fn hilfslinien(mut self, v: Vec<Vec2>) -> Self {
         self.hilfslinien = v;
+        self
+    }
+    /// Papiergrund hinter jeder Zahl, für Ketten über Wänden und Belägen.
+    pub fn hinterlegt(mut self) -> Self {
+        self.hinterlegt = true;
         self
     }
     pub fn stationen(&self) -> &[f64] {
@@ -244,7 +251,9 @@ impl Kette {
         for (i, zeile) in self.zeilen(&zahlen, stil).into_iter().enumerate() {
             let anker = self.mitte(stil, i);
             let von = d.marks.len();
-            zahl_zeichnen(d, anker + hoch * (UEBER + ZEILE * zeile as f32), &zahlen[i], ANGABE, u.angle());
+            let mitte = anker + hoch * (UEBER + ZEILE * zeile as f32);
+            self.grund(d, mitte, &zahlen[i], u);
+            zahl_zeichnen(d, mitte, &zahlen[i], ANGABE, u.angle());
             benannt(d, von, format!("{}:{i}", self.schluessel), anker);
         }
         let hoehen: Vec<Option<Zahl>> =
@@ -253,10 +262,17 @@ impl Kette {
             let Some(z) = z else { continue };
             let anker = self.mitte(stil, i);
             let von = d.marks.len();
+            self.grund(d, anker - hoch * UEBER, z, u);
             zahl_zeichnen(d, anker - hoch * UEBER, z, ANGABE, u.angle());
             benannt(d, von, format!("{}:{i}:hoehe", self.schluessel), anker);
         }
         Some(Geschrieben { schluessel: self.schluessel.clone(), zahlen, hoehen })
+    }
+    fn grund(&self, d: &mut Drawing, mitte: Pos2, z: &Zahl, u: Vec2) {
+        if self.hinterlegt {
+            let (x, y) = (u * (breite(z, ANGABE) * 0.53 + 0.2), oben(u) * (ANGABE * 0.5 + 0.15));
+            d.path([mitte - x - y, mitte + x - y, mitte + x + y, mitte - x + y], PAPIER, 0.);
+        }
     }
     fn mitte(&self, stil: &Stil, i: usize) -> Pos2 {
         self.ort(stil, (self.stationen[i] + self.stationen[i + 1]) * 0.5)

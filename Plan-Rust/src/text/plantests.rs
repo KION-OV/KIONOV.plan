@@ -54,7 +54,7 @@ fn gemeinsam(a: &[Pos2; 4], b: &[Pos2; 4]) -> f32 {
     (0..rest.len()).map(|i| kreuz(null, rest[i], rest[(i + 1) % rest.len()])).sum::<f32>().abs() * 0.5
 }
 /// Alle Paare, deren Schriftkörper sich um mehr als 0,01 mm² überdecken.
-fn ueberdeckt(d: &Drawing) -> Vec<String> {
+pub(crate) fn ueberdeckt(d: &Drawing) -> Vec<String> {
     let t: Vec<_> = d.marks.iter().filter_map(koerper).collect();
     let rahmen: Vec<Rect> = t.iter().map(|x| Rect::from_points(&x.1)).collect();
     let mut out = Vec::new();

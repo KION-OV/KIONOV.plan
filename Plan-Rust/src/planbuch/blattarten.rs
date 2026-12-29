@@ -29,6 +29,7 @@ pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &crate::grundstueck::lageplan::blatt::AUSSENANLAGEN, // LAND-12
     &crate::grundstueck::lageplan::blatt::ABSTECKPLAN,   // LAND-12
     &crate::grundstueck::lageplan::blatt::GELAENDESCHNITT, // LAND-12
+    &crate::ausfuehrung::grundriss::BLATTART,            // PLN-13
     &super::planliste::BLATTART,                         // PLN-18
     #[cfg(test)]
     &super::ausfuehrungstest::PROBE, // PLN-18
