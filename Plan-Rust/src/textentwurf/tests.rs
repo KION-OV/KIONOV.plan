@@ -182,9 +182,12 @@ fn derselbe_text_ergibt_zwei_verschiedene_haeuser() {
             f.book.walls[&id].clone()
         };
         assert!(!aussen(0).wood && aussen(1).wood);
-        let land = f.book.site.land.as_ref().unwrap();
-        let (hoch, tief) = land.points.iter().fold((f64::MIN, f64::MAX), |(a, b), p| (a.max(p.z), b.min(p.z)));
-        nah(hoch - tief, h.z(1) - h.z(0), "Gefälle");
+        // Vor der Nordseite liegt das Gelände 15 cm unter dem Eingang, vor
+        // der Südseite 15 cm unter dem Geschoss darunter.
+        let ort = |y: f64| crate::kern::Pt::new(f.entwurf.breite / 2., y);
+        let hoehen = f.book.site.stock_heights(&[ort(-1.), ort(f.entwurf.tiefe + 1.)]).unwrap();
+        nah(hoehen[0], h.z(1) - 0.15, "Gelände im Norden");
+        nah(hoehen[1], h.z(0) - 0.15, "Gelände im Süden");
     }
 }
 

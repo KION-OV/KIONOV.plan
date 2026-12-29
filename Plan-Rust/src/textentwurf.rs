@@ -45,7 +45,7 @@ const TEXT_ZEICHEN: usize = 2000;
 macro_rules! wahl {
     ($(#[$doc:meta])* $name:ident { $($v:ident => $titel:literal,)* }) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case")]
         pub(crate) enum $name { $($v,)* }
         impl $name {
