@@ -401,6 +401,14 @@ impl Werkbank {
         if ist.is_none_or(|i| i.aufbau != soll.aufbau) {
             self.aufbau(s.ix, id, kind, soll.aufbau.as_ref());
         }
+        if kind == Kind::Wall {
+            // BIM-47: Das Raster läuft wie die Wand, gespiegelt vom anderen Ende.
+            match &soll.glaswand {
+                Some(g) if s.v.lage.gespiegelt => self.b.glaswaende.0.insert(id, g.gespiegelt()),
+                Some(g) => self.b.glaswaende.0.insert(id, g.clone()),
+                None => self.b.glaswaende.0.remove(&id),
+            };
+        }
         self.b.types.zuordnen(id, kind, soll.bauteiltyp.map(|t| (t.nummer, t.lokal)));
         match soll.wandfuss {
             Some(f) => self.b.feet.insert(id, f),
@@ -435,7 +443,8 @@ impl Werkbank {
                 spec.lintels = None;
             }
         }
-        if let Some(v) = soll.sturz {
+        // Eine Glastrennwand hat keine Schichten und damit keinen Sturz.
+        if let Some(v) = soll.sturz.filter(|_| self.b.glaswaende.zu(host).is_none()) {
             let spec = self.b.walls.entry(host).or_insert_with(|| Spec::for_wall((dicke * 1000.) as f32));
             spec.set_door_lintel(id, v.mm);
         }

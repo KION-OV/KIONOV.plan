@@ -143,10 +143,23 @@ pub(crate) struct Deckenteil {
     /// Bereich ohne Decke im Modell.
     pub fehlt: Formen,
     pub oeffnungen: Vec<Deckenoeffnung>,
+    /// BIM-47: Lichtkuppel, Dachausstieg und andere Einbauten im Dach.
+    pub einbauten: Vec<super::dach::Dacheinbau>,
 }
 impl Deckenteil {
     pub fn netto(&self) -> f64 {
-        formen::flaeche(&self.flaeche) - formen::flaeche(&self.offen) - formen::flaeche(&self.fehlt)
+        formen::flaeche(&self.flaeche)
+            - formen::flaeche(&self.offen)
+            - formen::flaeche(&self.fehlt)
+            - self.einbauflaeche()
+    }
+    pub fn einbauflaeche(&self) -> f64 {
+        self.einbauten.iter().map(|e| formen::flaeche(&e.formen)).sum()
+    }
+    /// Alle Stellen ohne Deckenfläche: offen, nicht gezeichnet oder Einbau.
+    pub fn durchlass(&self) -> Formen {
+        let f = formen::vereint(&self.offen, &self.fehlt);
+        self.einbauten.iter().fold(f, |f, e| formen::vereint(&f, &e.formen))
     }
     pub fn mitte(&self) -> f64 {
         (self.unten + self.oben) * 0.5
@@ -159,6 +172,8 @@ pub(crate) enum Bauteilart {
     Tuer,
     Fenster,
     Decke,
+    /// BIM-47: Einbau im Dach.
+    Dacheinbau,
     Leitung,
 }
 
@@ -243,6 +258,10 @@ impl Grenzen {
                 deckentitel(book, d.ebene),
                 Some(d.netto()),
             );
+            for e in &d.einbauten {
+                let f = formen::flaeche(&e.formen);
+                dazu(d.paar, Bauteilart::Dacheinbau, &e.key, format!("{} · Dach", e.name), Some(f));
+            }
         }
         for x in self.durchdringungen.iter().flatten() {
             dazu(x.paar, Bauteilart::Leitung, &x.key, x.titel.clone(), None);

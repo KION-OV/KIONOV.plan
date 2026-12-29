@@ -27,6 +27,7 @@ use eframe::egui::Context;
 
 mod ablauf;
 mod abschottung;
+mod dach;
 mod eigenschaften;
 mod fluchtwege;
 

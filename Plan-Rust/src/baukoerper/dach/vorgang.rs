@@ -872,6 +872,7 @@ impl Plan {
         bericht += &crate::dacheinbau::pruefhinweis(&self.book, &book); // BIM-24
         bericht += &crate::dachsicherheit::nachfuehren(&self.doc, &self.book, &mut book); // BIM-26
         bericht += &crate::flachdach::pruefhinweis(&self.book, &book); // BIM-25
+        bericht += &crate::vorbau::dachhinweis(&self.doc, &self.book, &book); // BIM-47
         Ok(Dachwechsel { book, bericht, epoch: self.revision.epoch() })
     }
     pub(crate) fn dach_uebernehmen(&mut self, w: Dachwechsel) -> R<String> {
@@ -889,7 +890,7 @@ impl Plan {
     /// Neues Dach über den Außenwänden des aktiven Geschosses, wenn `punkt`
     /// im Gebäude liegt.
     pub(crate) fn dach_aus_gebaeude(&mut self, punkt: Pt, v: &Vorgabe) -> R<String> {
-        let umriss = umriss::aus_waenden(&self.doc)?;
+        let umriss = umriss::hausflucht(&self.doc, &self.book)?;
         if !innen(&umriss, punkt) {
             return Err("Der Punkt liegt nicht im Gebäude. Umriss als Polygon zeichnen.".into());
         }
@@ -917,7 +918,7 @@ impl Plan {
         let ix = wand::ebene_von(&self.book, &d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
         let (aussen, innenwaende): (Vec<u32>, Vec<(u32, Pt)>) = {
             let doc = self.book.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
-            let aussen: Vec<u32> = wand::aussenwaende(doc, &d)
+            let aussen: Vec<u32> = wand::aussenwaende(doc, &self.book, &d)
                 .iter()
                 .filter(|(w, _)| !self.book.walls.get(&w.id).is_some_and(|s| s.partition()))
                 .map(|(w, _)| w.id)
@@ -1051,7 +1052,7 @@ impl Plan {
             Some(hoehe) => {
                 let ix = wand::ebene_von(&self.book, d).ok_or("Der Geschossbezug des Dachs fehlt.")?;
                 let doc = self.book.house.as_ref().map_or(&self.doc, |h| h.doc(&self.doc, ix));
-                let breite = wand::aussenwaende(doc, d).iter().map(|(w, _)| w.thick).reduce(f64::min);
+                let breite = wand::aussenwaende(doc, &self.book, d).iter().map(|(w, _)| w.thick).reduce(f64::min);
                 Some(Attika {
                     hoehe,
                     breite: breite.ok_or("Unter diesem Dach steht keine Außenwand für eine Attika.")?,

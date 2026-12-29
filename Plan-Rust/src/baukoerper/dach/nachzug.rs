@@ -22,8 +22,15 @@ pub(crate) fn nachfuehren(alt_doc: &Doc, alt: &Book, doc: &Doc, book: &mut Book)
         if vor == nach {
             continue;
         }
-        let flucht = |x: &Doc| umriss::aus_waenden(x).map(|u| flaechen::bereinigen(flaechen::ccw(u), 1e-6));
-        let (Ok(a), Ok(b)) = (flucht(vor), flucht(nach)) else {
+        let glatt = |u: Vec<Pt>| flaechen::bereinigen(flaechen::ccw(u), 1e-6);
+        let mut flucht = (umriss::hausflucht(vor, alt).map(glatt), umriss::hausflucht(nach, book).map(glatt));
+        // BIM-47: Ältere Dächer können einen Wintergarten mit überdecken. Sie
+        // folgen weiter allen Wänden.
+        let ganz = umriss::aus_waenden(vor).map(glatt);
+        if !flucht.0.as_ref().is_ok_and(|a| gleich(a, &d.umriss)) && ganz.as_ref().is_ok_and(|a| gleich(a, &d.umriss)) {
+            flucht = (ganz, umriss::aus_waenden(nach).map(glatt));
+        }
+        let (Ok(a), Ok(b)) = flucht else {
             hinweise.push(format!("{} bleibt stehen, weil die Außenwände keinen geschlossenen Umriss bilden.", d.name));
             continue;
         };

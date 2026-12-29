@@ -308,6 +308,8 @@ struct Ebene<'a> {
     loecher: Formen,
     laeufe: Formen,
     stuetzen: Vec<Formen>,
+    /// BIM-47: Schornsteine, die im Geschoss stehen.
+    zuege: Vec<Formen>,
     book: &'a Book,
 }
 
@@ -365,6 +367,7 @@ impl<'a> Ebene<'a> {
                 .filter(|s| s.ebene == ix)
                 .map(|s| formen::aus(&s.kontur()))
                 .collect(),
+            zuege: crate::schornstein::oeffnung::im_geschoss(book, ix).iter().map(|k| formen::aus(k)).collect(),
             ruecksprung,
             raeume,
             book,
@@ -378,11 +381,11 @@ impl<'a> Ebene<'a> {
         let ab = formen::flaeche(&luft) * ohne(Posten::Luftraum) + formen::flaeche(&loch) * ohne(Posten::Treppenoeffnung);
         (formen::flaeche(f) - ab).max(0.)
     }
-    /// Raumfläche ohne Schächte, Rücksprünge und Stützen.
+    /// Raumfläche ohne Schächte, Rücksprünge, Stützen und Schornsteine.
     fn raumflaeche(&self, punkte: &[Pt]) -> Formen {
         let mut f = formen::ohne(&formen::aus(punkte), &self.schacht);
         f = formen::ohne(&f, &self.ruecksprung);
-        for s in &self.stuetzen {
+        for s in self.stuetzen.iter().chain(&self.zuege) {
             f = formen::ohne(&f, s);
         }
         f
@@ -462,7 +465,9 @@ fn wohnbetrag(e: &Ebene, daecher: &Daecher, punkte: &[Pt], art: Wohnart, p: &Pro
     }
     let treppe = formen::flaeche(&formen::schnitt(&f, &e.laeufe));
     f = formen::ohne(&f, &e.laeufe);
-    for s in &e.stuetzen {
+    // Schornsteine stehen in derselben Regel wie Pfeiler und Säulen (BIM-47).
+    let stuetzen = e.stuetzen.iter().map(|s| (s, "Fläche von Stützen"));
+    for (s, grund) in stuetzen.chain(e.zuege.iter().map(|s| (s, "Fläche von Schornsteinen"))) {
         let hier = formen::flaeche(&formen::schnitt(&f, s));
         if hier <= 0. {
             continue;
@@ -473,7 +478,7 @@ fn wohnbetrag(e: &Ebene, daecher: &Daecher, punkte: &[Pt], art: Wohnart, p: &Pro
             None => {
                 f = formen::ohne(&f, s);
                 b.offen += hier;
-                b.gruende.insert("Fläche von Stützen".into());
+                b.gruende.insert(grund.into());
             }
         }
     }

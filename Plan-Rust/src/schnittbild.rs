@@ -1618,7 +1618,9 @@ fn stack(
         } else {
             crate::schnitt::berechne(house.doc(doc, i), p.a, p.b)
         };
-        let offen = house.cut_area(i) > 0. || !book.teilebenen.bereiche.is_empty();
+        let offen = house.cut_area(i) > 0.
+            || !book.teilebenen.bereiche.is_empty()
+            || !book.schornsteine.zuege.is_empty(); // BIM-47
         if !compact && (offen || !book.rooms.is_empty()) {
             // BIM-11, BIM-16: ohne Lufträume, Schächte und Rampenöffnungen.
             let rooms = crate::teilgeschoss::raeume(house.doc(doc, i), book, i);

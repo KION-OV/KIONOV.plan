@@ -1137,7 +1137,7 @@ pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Re
     chain(&mut d, model, &v, m, false);
     chain(&mut d, model, &v, m, true);
     crate::achsen::ansicht::drucken(&mut d, book, m, |p| v.at(p)); // BIM-33
-    let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
+    let rooms = raeume::im_projekt(model, book, ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     let hand = handlagen(book, ix, &v);
     room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked, |s| book.texte.versetzt(hand.ansicht, s));
@@ -1229,7 +1229,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
             )
         ));
     }
-    let rooms = raeume::mit_oeffnung(model, book.house.as_ref(), ix);
+    let rooms = raeume::im_projekt(model, book, ix);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     let hand = handlagen(book, ix, &v);
     room_tags(&mut d, m, &v, &rooms, &stamps, &mut blocked, |s| book.texte.versetzt(hand.ansicht, s));

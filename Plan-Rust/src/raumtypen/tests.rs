@@ -16,6 +16,7 @@ use crate::{
 use serde_json::json;
 
 mod erweiterung;
+mod glasraster; // BIM-47
 
 const BLATT: &str = include_str!("../../Test/BIM-35/Pruefblatt.csv");
 

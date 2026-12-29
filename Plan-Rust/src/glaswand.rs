@@ -90,6 +90,21 @@ impl Glaswand {
         }
         self.angaben.iter().try_for_each(|(art, a)| a.pruefe(art.titel()))
     }
+    /// Raster einer gespiegelten Wand. Sie läuft in der Gegenrichtung, das
+    /// Raster beginnt deshalb am anderen Ende.
+    pub(crate) fn gespiegelt(&self) -> Self {
+        let ausrichtung = match self.ausrichtung {
+            Ausrichtung::Anfang => Ausrichtung::Ende,
+            Ausrichtung::Ende => Ausrichtung::Anfang,
+            beide => beide,
+        };
+        Self { ausrichtung, ..self.clone() }
+    }
+    /// Gleiches Raster mit gleichen Angaben. Die Dicke vor der Umwandlung
+    /// zählt nicht.
+    pub(crate) fn gleich(&self, o: &Self) -> bool {
+        Self { vorher: o.vorher, ..self.clone() } == *o
+    }
 }
 
 /// Glastrennwände des Projekts, Schlüssel ist die dauerhafte Nummer der Wand.
@@ -106,6 +121,12 @@ impl Glaswaende {
     /// Gelöschte Wände nehmen ihr Raster mit.
     pub(crate) fn abgleichen(&mut self, arten: &HashMap<u32, Kind>) {
         self.0.retain(|id, _| arten.get(id) == Some(&Kind::Wall));
+    }
+    /// Eine kopierte Wand bekommt dasselbe Raster (BIM-47).
+    pub(crate) fn kopieren(&mut self, von: u32, nach: u32) {
+        if let Some(g) = self.zu(von).cloned() {
+            self.0.insert(nach, g);
+        }
     }
     /// Nur diese Wand, für ein Detail.
     pub(crate) fn auszug(&self, wand: u32) -> Self {

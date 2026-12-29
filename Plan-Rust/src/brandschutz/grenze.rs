@@ -75,7 +75,8 @@ fn raeume_auf(book: &Book, i: usize, e: &Ebene) -> Vec<Raumteil> {
         .zip(stempel)
         .map(|(r, s)| {
             let treppe: f64 = loecher.iter().map(|l| crate::mengen::room_cut(&r.punkte, *l)).sum();
-            let abzug = (treppe + book.teilebenen.abzug(i, &r.punkte)).min(r.flaeche);
+            let zug = crate::schornstein::oeffnung::raumabzug(book, i, &r.punkte); // BIM-47
+            let abzug = (treppe + book.teilebenen.abzug(i, &r.punkte) + zug).min(r.flaeche);
             Raumteil {
                 ebene: i,
                 abschnitt: book.brandschutz.abschnitt_von(&s.key),
@@ -417,6 +418,7 @@ fn decken(book: &Book, i: usize, ebenen: &[Ebene], felder: &[Felder], g: &mut Gr
         deckung = formen::vereint(&deckung, &formen::aus(&d.kontur));
     }
     let oeffnungen = deckenoeffnungen(book, i, g);
+    let dach = if i < n { Vec::new() } else { super::dach::einbauten(book) }; // BIM-47
     for (paar, flaeche) in gebiete {
         let mut offen = Formen::new();
         let mut teile = Vec::new();
@@ -432,7 +434,15 @@ fn decken(book: &Book, i: usize, ebenen: &[Ebene], felder: &[Felder], g: &mut Gr
                 formen: f,
             });
         }
-        let fehlt = formen::ohne(&formen::ohne(&flaeche, &deckung), &offen);
+        let mut fehlt = formen::ohne(&formen::ohne(&flaeche, &deckung), &offen);
+        let mut einbauten = Vec::new();
+        for e in &dach {
+            let f = formen::ohne(&formen::schnitt(&flaeche, &e.formen), &offen);
+            if !f.is_empty() {
+                fehlt = formen::ohne(&fehlt, &f);
+                einbauten.push(super::dach::Dacheinbau { formen: f, ..e.clone() });
+            }
+        }
         g.decken.push(Deckenteil {
             key: key.clone(),
             ebene: i,
@@ -443,6 +453,7 @@ fn decken(book: &Book, i: usize, ebenen: &[Ebene], felder: &[Felder], g: &mut Gr
             offen,
             fehlt,
             oeffnungen: teile,
+            einbauten,
         });
     }
 }

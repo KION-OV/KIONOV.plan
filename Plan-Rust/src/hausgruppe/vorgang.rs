@@ -517,6 +517,15 @@ pub(crate) fn befunde(doc: &Doc, book: &Book) -> Vec<String> {
             }
         }
     }
+    // BIM-47: Ältere Projekte können den Außenbereich bei einem anderen Haus führen.
+    for h in book.hausgruppe.haeuser.iter().skip(1) {
+        for (was, _) in aussenbereich(inhalt(doc, book, h).1).iter().filter(|x| x.1) {
+            out.push(format!(
+                "{was} stehen bei {} und sind in den anderen Häusern nicht zu sehen. In {} neu eintragen und dort entfernen.",
+                h.name, book.hausgruppe.haeuser[0].name
+            ));
+        }
+    }
     let kalt: Vec<&str> = book.hausgruppe.haeuser.iter().filter(|h| !h.beheizt).map(|h| h.name.as_str()).collect();
     if !kalt.is_empty() {
         out.push(format!(
@@ -567,6 +576,16 @@ impl Plan {
         }
         self.haus_gewechselt();
         true
+    }
+    /// BIM-47: Meldet, wenn der Außenbereich zu einem anderen Haus gehört.
+    pub(crate) fn aussenbereich_offen(&mut self) -> bool {
+        match aussenbereich_frei(&self.book) {
+            Ok(()) => true,
+            Err(e) => {
+                self.note(e, true);
+                false
+            }
+        }
     }
     /// Setzt alles zurück, was noch vom vorigen Haus stammt.
     pub(crate) fn haus_gewechselt(&mut self) {

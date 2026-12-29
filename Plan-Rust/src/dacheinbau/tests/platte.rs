@@ -39,6 +39,23 @@ pub(crate) fn flach_auf_platte() -> Box<Plan> {
     p.dach_setzen(Aenderung::Neu(Dach { level, traufe, typ: typ.key.into(), ..flachdach() })).unwrap();
     p
 }
+/// BIM-47: Flachdach mit 2 % Gefälle auf der Dachplatte eines rechteckigen
+/// Hauses ab 0 / 0, Traufe bei y = 0.
+pub(crate) fn flachdach_ueber(p: &mut Plan, x: f64, y: f64) {
+    let oben = p.book.house.as_ref().unwrap().levels.len() - 1;
+    let typ = TYPEN.iter().find(|t| t.key == "gruendach-platte").unwrap();
+    let traufe = wand::auflager(&p.doc, &p.book, oben) + Dach::aufbauhoehe(typ, FLACH);
+    let level = p.book.identity.part("storey", oben);
+    let d = flachdach();
+    let ring = vec![pt(0., 0.), pt(x, 0.), pt(x, y), pt(0., y)];
+    let teile = vec![Teil { ring: ring.clone(), ..d.teile[0].clone() }];
+    p.dach_setzen(Aenderung::Neu(Dach { level, traufe, typ: typ.key.into(), umriss: ring, teile, ..d })).unwrap();
+}
+/// BIM-47: Lichtkuppel 1,20 × 1,20 m oder Lüfter Ø 200 mm in diesem Flachdach.
+pub(crate) fn im_flachdach(art: Art, id: &str, name: &str, x: f64, y: f64) -> Vorgang {
+    let e = if art == Art::Luefter { Einbau { dach: "flach".into(), ..luefter(x, y) } } else { kuppel(x, y) };
+    setzen(Einbau { id: id.into(), name: name.into(), art, ..e })
+}
 pub(crate) fn drei() -> Vec<Vorgang> {
     let ausstieg = Einbau {
         id: "ausstieg".into(),

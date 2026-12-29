@@ -699,7 +699,7 @@ pub(crate) struct Krone {
 /// Unter diesen Umrisskanten steht eine Wand, die das Dach zur Attika führt.
 fn gedeckt(doc: &Doc, book: &Book, d: &Dach, ix: usize, mitte: &[Pt]) -> Vec<bool> {
     let plan = book.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
-    let waende: Vec<_> = wand::aussenwaende(plan, d).into_iter().map(|w| w.0).filter(|w| wand::fuehrbar(book, w)).collect();
+    let waende: Vec<_> = wand::aussenwaende(plan, book, d).into_iter().map(|w| w.0).filter(|w| wand::fuehrbar(book, w)).collect();
     let n = mitte.len();
     (0..n)
         .map(|i| {

@@ -254,6 +254,8 @@ pub(crate) struct Stand {
     /// Warum der Vorbau nicht passt, mit Abhilfe. Leer, wenn er gültig ist.
     pub gruende: Vec<String>,
     pub offen: Vec<String>,
+    /// BIM-47: Was zu prüfen ist, ohne dass der Vorbau ungültig wird.
+    pub hinweise: Vec<String>,
 }
 impl Stand {
     pub fn gueltig(&self) -> bool {
@@ -276,6 +278,7 @@ impl Stand {
             werte: None,
             gruende: Vec::new(),
             offen: Vec::new(),
+            hinweise: Vec::new(),
         }
     }
 }
@@ -585,6 +588,7 @@ fn wintergarten(doc: &Doc, book: &Book, w: &Wintergarten) -> Stand {
         s.gruende.push(e);
     }
     s.umriss = m.umriss();
+    s.hinweise = super::dachlage::hinweise(doc, book, w);
     s.pfeil = Some([f.punkt(m.mitte(), m.tiefe * 0.25), f.punkt(m.mitte(), m.tiefe * 0.8)]);
     let platte = book.volumes.bodies.iter().find(|b| b.id == w.platte);
     if platte.is_none() {

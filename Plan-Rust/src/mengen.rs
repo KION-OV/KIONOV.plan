@@ -130,8 +130,10 @@ fn room_rows(
     ix: usize,
 ) {
     let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, loecher).unzip();
-    // BIM-11: Über Lufträumen und Rücksprüngen zählt die Fläche nicht.
-    let cuts: Vec<f64> = rooms.iter().zip(cuts).map(|(r, c)| (c + book.teilebenen.abzug(ix, &r.punkte)).min(r.flaeche)).collect();
+    // BIM-11: Über Lufträumen und Rücksprüngen zählt die Fläche nicht,
+    // unter einem Schornstein ebenso wenig (BIM-47).
+    let zug = |r: &raeume::Raum| crate::schornstein::oeffnung::raumabzug(book, ix, &r.punkte);
+    let cuts: Vec<f64> = rooms.iter().zip(cuts).map(|(r, c)| (c + book.teilebenen.abzug(ix, &r.punkte) + zug(r)).min(r.flaeche)).collect();
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     for ((r, cut), stamp) in rooms.into_iter().zip(cuts).zip(stamps) {
         let basis = if r.innen {
@@ -1131,7 +1133,8 @@ pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
         if tab == 1 {
             for (r, cut) in rooms_with_cut(plan, loecher) {
                 rooms += 1;
-                room_area += r.flaeche - cut;
+                let zug = crate::schornstein::oeffnung::raumabzug(book, ix, &r.punkte); // BIM-47
+                room_area += (r.flaeche - cut - zug).max(0.);
                 void_area += cut;
             }
             continue;

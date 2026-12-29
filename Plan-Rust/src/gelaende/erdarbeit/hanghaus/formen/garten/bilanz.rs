@@ -539,8 +539,12 @@ impl Garten {
 }
 /// Umrisse, die im Gelände als Gebäude zählen: die Geschossplatte im EG und
 /// freie Platten höchstens 1 m über oder unter dem EG. Dächer und Decken
-/// darüber lassen den Boden frei.
+/// darüber lassen den Boden frei. Bei mehreren Häusern zählen alle, jedes an
+/// seiner Lage auf dem Grundstück (BIM-47).
 pub(in super::super) fn gebaeude(book: &crate::detail::Book) -> Vec<Vec<Pt>> {
+    crate::hausgruppe::umrisse(book, ein_gebaeude)
+}
+fn ein_gebaeude(book: &crate::detail::Book) -> Vec<Vec<Pt>> {
     let mut out = vec![];
     if let Some(h) = &book.house {
         out.extend(

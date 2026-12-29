@@ -39,6 +39,11 @@ pub(crate) fn versatz(ring: &[Pt], d: &[f64]) -> R<Vec<Pt>> {
 pub(crate) fn aus_waenden(doc: &Doc) -> R<Vec<Pt>> {
     an_waenden(doc, crate::platte::umriss(doc)?)
 }
+/// BIM-47: Außenwandflucht des Hauses. Wintergärten haben ein eigenes Dach und
+/// zählen nicht mit.
+pub(super) fn hausflucht(doc: &Doc, book: &Book) -> R<Vec<Pt>> {
+    aus_waenden(&crate::vorbau::ohne_vorbau(doc, book))
+}
 /// BIM-34: Rückt eine geschlossene Hülle aus Wandachsen auf die Außenwandflucht.
 pub(crate) fn an_waenden(doc: &Doc, achse: Vec<Pt>) -> R<Vec<Pt>> {
     let achse = bereinigen(ccw(achse), 1e-6);

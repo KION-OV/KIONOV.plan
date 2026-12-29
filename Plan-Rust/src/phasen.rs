@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 mod ansicht;
 mod auftrag;
+mod balkone; // BIM-47
 mod ausdruck;
 mod bauzeit;
 mod eingriff;
@@ -39,6 +40,9 @@ struct Floor {
     z: f64,
     doc: Doc,
     keys: BTreeMap<u32, String>,
+    /// BIM-47: Balkone des Geschosses. Ohne Angabe wurden sie nicht erfasst.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    balkone: Option<Vec<crate::balkon::Balkon>>,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -88,6 +92,7 @@ impl Baseline {
                         z: h.map_or(0., |b| b.z(i)),
                         doc,
                         keys,
+                        balkone: Some(book.balkone.auf(i).cloned().collect()),
                     }
                 })
                 .collect(),
@@ -128,7 +133,7 @@ impl Baseline {
                 return Err("Der Bestand enthält ungültige Zuordnungen.".into());
             }
         }
-        Ok(())
+        self.balkone_pruefen()
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -203,6 +208,10 @@ struct Report {
     rows: Vec<Row>,
     levels: usize,
     elevations: Vec<(f64, f64)>,
+    /// BIM-47: Balkone mit ihrer Platte.
+    balkone: Vec<balkone::Zeile>,
+    /// Geschosse, deren Balkone im Bestand nicht erfasst sind.
+    balkone_offen: BTreeSet<usize>,
 }
 struct Index<'a> {
     items: BTreeMap<&'a str, (usize, &'a Floor, &'a Item)>,
@@ -253,6 +262,7 @@ fn overlap(w: &Item, a: &Item, b: &Item) -> f64 {
 }
 impl Report {
     fn compare(old: &Baseline, new: &Baseline) -> Self {
+        let (balkone, balkone_offen) = balkone::vergleichen(old, new);
         let partition = eingriff::split_stock(old, new);
         let old = partition.as_ref().unwrap_or(old);
         let before = Index::new(old);
@@ -342,6 +352,8 @@ impl Report {
         rows.sort_by_key(|r| (r.ix, r.stage as u8, r.item.id, r.cut));
         Self {
             rows,
+            balkone,
+            balkone_offen,
             edges: vec![],
             levels: old.0.len().max(new.0.len()),
             elevations: (0..old.0.len().max(new.0.len()))
@@ -417,7 +429,10 @@ impl Report {
         s
     }
     fn files(&self, book: &Book) -> ausgabe::Files {
-        let mut files=vec![("Phasen.csv".into(),self.csv(book).into_bytes()),("Hinweise.txt".into(),"Bestand = eingefrorene Ausgangsmengen. Ziel = Bestand minus Rückbau plus Neubau. Wandvolumen auf der Wandachse, ohne Eckkorrektur. Rechteckige Öffnungen werden abgezogen. Durchbruch und Schließung weisen nur die jeweilige Differenz in unveränderten Wänden aus. Die farbige Linie zeigt die ganze Öffnung. Geänderte Wände gelten als vollständiger Ersatz. Enthalten sind Wände, Öffnungen, Leuchten und Luftauslässe. Grundrisse und Wandschnitte als SVG. Schwarz = Bestand, Gelb = Abbruch, Rot = Neubau. Endstand monochrom. Referenz ist der im Programm festgehaltene Stand, kein Nachweis einer Genehmigung. Maßstab im Plankopf bei Druck mit 100 %. Ohne vollständige Bemaßung und ohne Genehmigungsfreigabe.".as_bytes().to_vec())];
+        let mut files=vec![("Phasen.csv".into(),self.csv(book).into_bytes()),("Hinweise.txt".into(),"Bestand = eingefrorene Ausgangsmengen. Ziel = Bestand minus Rückbau plus Neubau. Wandvolumen auf der Wandachse, ohne Eckkorrektur. Rechteckige Öffnungen werden abgezogen. Durchbruch und Schließung weisen nur die jeweilige Differenz in unveränderten Wänden aus. Die farbige Linie zeigt die ganze Öffnung. Geänderte Wände gelten als vollständiger Ersatz. Enthalten sind Wände, Öffnungen, Leuchten und Luftauslässe. Balkone stehen mit dem Beton ihrer Platte in Balkone.csv. Grundrisse und Wandschnitte als SVG. Schwarz = Bestand, Gelb = Abbruch, Rot = Neubau. Endstand monochrom. Referenz ist der im Programm festgehaltene Stand, kein Nachweis einer Genehmigung. Maßstab im Plankopf bei Druck mit 100 %. Ohne vollständige Bemaßung und ohne Genehmigungsfreigabe.".as_bytes().to_vec())];
+        if let Some(csv) = self.balkon_csv(book) {
+            files.push(("Balkone.csv".into(), csv.into_bytes()));
+        }
         for i in 0..self.levels {
             for st in [Stock, Compare, Final, Removed, Added] {
                 files.push((

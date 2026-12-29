@@ -74,6 +74,7 @@ pub(super) fn gleich(von: &Doc, a: &Book, doc: &Doc, b: &Book) -> bool {
         && a.identity == b.identity
         && a.volumes == b.volumes
         && a.tragwerk.stuetzen == b.tragwerk.stuetzen
+        && a.schornsteine == b.schornsteine // BIM-47
 }
 
 impl Plan {

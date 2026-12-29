@@ -25,6 +25,9 @@ impl Report {
                 b.extend_with(pos2(p.x as f32, p.y as f32));
             }
         }
+        for p in self.balkone.iter().filter(|z| z.ix == ix).flat_map(|z| &z.balkon.angabe.umriss) {
+            b.extend_with(pos2(p.x as f32, p.y as f32));
+        }
         b
     }
     fn scene(
@@ -161,6 +164,16 @@ impl Report {
                 );
             }
         }
+        for (st, z, u) in self.balkonumrisse(ix, stage) {
+            let map = |q: Pt| pos2(2100., 1485.) + (pos2(q.x as f32, q.y as f32) - bounds.center()) * scale;
+            let coords = u.iter().map(|p| map(*p)).map(|p| format!("{},{}", p.x, p.y)).collect::<Vec<_>>().join(" ");
+            let _ = write!(
+                s,
+                r#"<polyline points="{coords}" fill="none" stroke="{}" stroke-width="5"><title>{}</title></polyline>"#,
+                st.ink(),
+                crate::papier::escape(&z.label())
+            );
+        }
         self.outlines(ix,stage,Rect::from_min_size(Pos2::ZERO,vec2(4200.,2970.)),Some(scale),|st,label,stair,line|{
  let coords=line.iter().map(|p|format!("{},{}",p.x,p.y)).collect::<Vec<_>>().join(" ");
  let dash=if stair{""}else{r#"stroke-dasharray="14 8""#};
@@ -217,6 +230,12 @@ impl Report {
                     hit = Some(v.key.clone());
                 }
             }
+        }
+        let (mitte, feld) = (self.bounds(e.ix), r.shrink(8.));
+        let s = (feld.width() / (mitte.width() + 1.)).min(feld.height() / (mitte.height() + 1.));
+        for (st, _, u) in self.balkonumrisse(e.ix, stage) {
+            let map = |q: Pt| feld.center() + (pos2(q.x as f32, q.y as f32) - mitte.center()) * s;
+            p.add(Shape::line(u.into_iter().map(map).collect(), Stroke::new(2_f32, st.color())));
         }
         self.outlines(e.ix, stage, r.shrink(8.), None, |st, _, stair, line| {
             let stroke = Stroke::new(1.1_f32, st.color());
@@ -299,7 +318,9 @@ impl Plan {
                     ui.label(txt("Wandachse abzüglich Öffnungen"));
                     ui.separator();
                     ScrollArea::vertical().id_salt(("phase.rows",stage as u8,e.ix)).max_height(h-66.).auto_shrink([false,false]).show(ui,|ui|{
-                        if rows.is_empty(){ui.label(txt("Für diese Phase gibt es hier keine Änderungen."));}
+                        let balkone:Vec<_>=report.balkonliste(e.ix,stage).collect();
+                        if report.balkone_offen.contains(&e.ix){ui.label(txt(balkone::HINWEIS));}
+                        if rows.is_empty()&&balkone.is_empty(){ui.label(txt("Für diese Phase gibt es hier keine Änderungen."));}
                         for r in rows{
                             let selected=e.selected.as_ref()==Some(&r.key);
                             let click=ui.horizontal(|ui|{
@@ -307,6 +328,12 @@ impl Plan {
                                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{ui.label(bold(r.amount(),13.));});click
                             }).inner;
                             if click{e.selected=(!selected).then(||r.key.clone());}
+                        }
+                        for z in balkone{
+                            ui.horizontal(|ui|{
+                                ui.label(txt(format!("{} · {}",z.stage.title(),z.label())).color(INK));
+                                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{ui.label(bold(z.amount(),13.));});
+                            });
                         }
                     });
                 });
@@ -317,7 +344,7 @@ impl Plan {
             }else if unset{
                 ui.label(txt("Halte den Bestand fest. Zeichne dann den Umbau im Grundriss und öffne diese Ansicht erneut."));
             }else{
-                ui.label(txt("Wände, Türen, Fenster und Technikpunkte. Geänderte Wände gelten als Ersatz. Wähle eine Position für ihren Verlauf."));
+                ui.label(txt("Wände, Türen, Fenster, Balkone und Technikpunkte. Geänderte Wände und Balkone gelten als Ersatz. Wähle eine Position für ihren Verlauf."));
             }
             ui.separator();
             if !unset&&!e.confirm{action=self.phase_tools(ui,&mut e,&live);}

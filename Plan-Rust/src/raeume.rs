@@ -586,6 +586,18 @@ pub fn mit_oeffnung(doc: &Doc, h: Option<&crate::gebaeude::House>, ix: usize) ->
     rooms
 }
 
+/// Wie [`mit_oeffnung`], zusätzlich ohne die Grundfläche der Schornsteine,
+/// die im Raum stehen (BIM-47).
+pub(crate) fn im_projekt(doc: &Doc, book: &crate::detail::Book, ix: usize) -> Vec<Raum> {
+    let mut rooms = mit_oeffnung(doc, book.house.as_ref(), ix);
+    if !book.schornsteine.zuege.is_empty() {
+        for r in &mut rooms {
+            r.flaeche = (r.flaeche - crate::schornstein::oeffnung::raumabzug(book, ix, &r.punkte)).max(0.);
+        }
+    }
+    rooms
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

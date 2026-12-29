@@ -31,7 +31,7 @@ pub(crate) fn raumvorkommen(d: &Doc, b: &Book) -> Vec<Raumvorkommen> {
         if hier.is_empty() {
             continue;
         }
-        let raeume: Vec<_> = crate::raeume::mit_oeffnung(plan(d, b, ix), b.house.as_ref(), ix)
+        let raeume: Vec<_> = crate::raeume::im_projekt(plan(d, b, ix), b, ix)
             .into_iter()
             .filter(|r| r.innen)
             .collect();

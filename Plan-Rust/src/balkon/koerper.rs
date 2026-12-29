@@ -149,6 +149,11 @@ impl Angabe {
             s * (self.umriss.iter().map(|p| dot(n, *p)).fold(f64::MIN, f64::max) - min)
         })
     }
+    /// Beton der Platte ohne den Anschluss an die Decke.
+    pub(crate) fn plattenvolumen(&self) -> f64 {
+        let weniger = self.falllinie().map_or(0., |(n, s, min)| s * (dot(n, schwerpunkt(&self.umriss)) - min));
+        self.flaeche() * (self.dicke - weniger)
+    }
     /// Oberseite des Belags in absoluter Höhe.
     pub(crate) fn nutzflaeche(&self, h: &Hoehen) -> Ebene {
         let oben = h.z(self.ebene) + self.oberkante;

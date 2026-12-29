@@ -32,7 +32,7 @@ fn dimension(q: &Report, ix: usize, base: &Baseline, b: &Book, svg: &mut String)
     let (s, _) = schnitte::paper_scale(bounds);
     let map = |p: Pos2| pos2(2100., 1485.) + (p - bounds.center()) * s;
     let mut layer = massketten::draw(&f.doc, bounds, s);
-    for room in crate::raeume::mit_oeffnung(&f.doc, b.house.as_ref(), ix) {
+    for room in crate::raeume::im_projekt(&f.doc, b, ix) {
         let p = map(pos2(room.mitte.x as f32, room.mitte.y as f32));
         let _ = write!(
             layer,
@@ -121,7 +121,7 @@ pub(super) fn package(p: &Plan, l: u32, r: u32) -> R<ausgabe::Files> {
                 &mut chains,
             ));
             let level = crate::kosten::quote(&book.level_name(ix));
-            for (i, rm) in crate::raeume::mit_oeffnung(&f.doc, book.house.as_ref(), ix)
+            for (i, rm) in crate::raeume::im_projekt(&f.doc, book, ix)
                 .iter()
                 .enumerate()
             {
@@ -191,6 +191,18 @@ pub(super) fn package(p: &Plan, l: u32, r: u32) -> R<ausgabe::Files> {
             row.amount(),
             width(&row.item)
         ));
+    }
+    for z in q.balkone.iter().filter(|z| z.stage != Stock) {
+        rows.push(format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>–</td></tr>",
+            b.level_xml(z.ix),
+            escape(&z.label()),
+            z.stage.title(),
+            z.amount()
+        ));
+    }
+    for ix in &q.balkone_offen {
+        rows.push(format!("<tr><td>{}</td><td colspan=\"4\">{}</td></tr>", b.level_xml(*ix), balkone::HINWEIS));
     }
     for (st, v) in &q.edges {
         if *st != Stock {
