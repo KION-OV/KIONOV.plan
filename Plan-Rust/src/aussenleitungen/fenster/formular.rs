@@ -595,7 +595,7 @@ fn leitungsfelder(ui: &mut Ui, u: &Umfeld, f: &mut Leitungsform) {
     });
     textfeld(ui, "Name", "Name der Leitung, wahlweise", &mut f.name);
     paar(ui, ("Betreiber", &mut f.betreiber), ("Baustoff", &mut f.baustoff));
-    paar(ui, ("Außen ⌀ in mm", &mut f.aussen), ("Innen ⌀ in mm", &mut f.innen));
+    paar(ui, ("Außen Ø in mm", &mut f.aussen), ("Innen Ø in mm", &mut f.innen));
 
     abschnitt(ui, "Lage im Grundriss");
     belegfelder(ui, "beleg-lage", &mut f.lage);

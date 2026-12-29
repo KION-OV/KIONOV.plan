@@ -50,6 +50,9 @@ struct Platte {
 #[derive(Deserialize)]
 struct Treppe {
     lower: usize,
+    /// BIM-27 · Nummer im Geschosspaar. Die erste Treppe hat keine.
+    #[serde(default)]
+    nr: u32,
     start: Pt,
     end: Pt,
     width: f64,
@@ -81,6 +84,13 @@ pub struct Geschoss {
 }
 type R<T> = Result<T, String>;
 impl Treppe {
+    /// Schlüssel wie `treppe::Kennung::schluessel` in PLAN.
+    fn slot(&self) -> String {
+        match self.nr {
+            0 => format!("stair/{}", self.lower),
+            n => format!("stair/{}/{n}", self.lower),
+        }
+    }
     /// Gewendelte Treppen, Podesttreppen und Treppen auf ein Teilgeschoss
     /// öffnen die Decke anders als der gerade Lauf.
     fn sonderform(&self) -> bool {
@@ -170,7 +180,7 @@ impl Haus {
             || self
                 .stairs
                 .iter()
-                .map(|t| t.lower)
+                .map(|t| (t.lower, t.nr))
                 .collect::<BTreeSet<_>>()
                 .len()
                 != self.stairs.len()
@@ -276,7 +286,7 @@ impl Haus {
                         None
                     },
                 });
-                if let Some(t) = self.stairs.iter().find(|t| t.lower + 1 == i) {
+                for t in self.stairs.iter().filter(|t| t.lower + 1 == i) {
                     let mut lauf = Quelle::default();
                     if t.sonderform() {
                         fach.annahmen.push("Treppenöffnung der gewendelten, abgewinkelten oder am Teilgeschoss endenden Treppe noch nicht abgezogen · Kontur einzeln festlegen".into());
@@ -287,7 +297,7 @@ impl Haus {
                         fach.aussparungen.push(t.loch(mitte, f)?);
                     }
                     teile.push(Bauteil {
-                        token: id(&format!("stair/{}", t.lower), "STAIR")?,
+                        token: id(&t.slot(), "STAIR")?,
                         art: "Treppe".into(),
                         geschoss: t.lower,
                         a: pt(t.start),

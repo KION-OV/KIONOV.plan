@@ -121,6 +121,19 @@ fn zahlen_und_teilsummen_sind_eindeutig() {
 
 /// Abnahmefall: Wand, Fenster, vergrößern, zurück, wiederholen, anderes Projekt.
 #[test]
+fn leiste_nennt_nur_werte_des_eigenen_fachs() {
+    // Der Wärmeverlust gehört zur Energie, die Raumluft bleibt ohne Luftmenge offen.
+    let verlust = stand(Guete::Ueberschlag, 88., "W/K", 1);
+    assert_eq!(hauptwert(Fach::Energie, &verlust).as_deref(), Some("ca. 88,0 W/K"));
+    assert_eq!(hauptwert(Fach::Raumluft, &verlust), None);
+    let luft = stand(Guete::Ueberschlag, 540., "m³/h", 1);
+    assert_eq!(hauptwert(Fach::Raumluft, &luft).as_deref(), Some("ca. 540 m³/h"));
+    // Ab der Grenze des Überschlags steht keine Zahl mehr.
+    let decke = |v| hauptwert(Fach::Tragwerk, &stand(Guete::Ueberschlag, v, "%", 0));
+    assert_eq!(decke(268.).as_deref(), Some("ca. 268 %"));
+    assert_eq!(decke(999.).as_deref(), Some("Trägt nicht"));
+}
+#[test]
 fn leiste_folgt_jedem_schritt_auch_zurueck_und_beim_projektwechsel() {
     let mut p = plan(&[&Prueffach::neu(Fach::Kosten, Art::Zaehlen, SOFORT)]);
     fertig(&mut p);

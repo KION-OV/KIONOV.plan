@@ -78,9 +78,19 @@ fn gerundet(k: &Kennwert, guete: Guete) -> Kennwert {
     }
     k
 }
+/// Der Wert, der in der Leiste steht. Der Wärmeverlust gehört zum Feld
+/// Energie. Ohne Luftmenge bleibt die Raumluft deshalb offen.
+fn haupt(f: Fach, s: &Stand) -> Option<&Kennwert> {
+    let k = s.werte.first().filter(|_| s.guete != Guete::Offen)?;
+    (f != Fach::Raumluft || !matches!(k.einheit.as_str(), "W" | "kW" | "W/K")).then_some(k)
+}
 /// Hauptwert für die Leiste. Eine Teilsumme heißt „bisher“, ein Überschlag „ca.“.
 pub(super) fn hauptwert(f: Fach, s: &Stand) -> Option<String> {
-    let k = s.werte.first().filter(|_| s.guete != Guete::Offen)?;
+    let k = haupt(f, s)?;
+    // Der Überschlag begrenzt die Auslastung. Mehr sagt dann keine Zahl.
+    if f == Fach::Tragwerk && k.einheit == "%" && k.wert >= super::tragwerk::HOECHSTENS {
+        return Some("Trägt nicht".into());
+    }
     let t = wert(&gerundet(k, s.guete));
     Some(match s.guete {
         _ if teilsumme(f, s) => format!("bisher {t}"),
@@ -156,15 +166,15 @@ pub(super) fn feldtext(d: &Dienst, f: Fach, revision: [u64; 2], schmal: bool) ->
         return t;
     }
     let offen = (!s.offen.is_empty()).then(|| format!("{} offen", s.offen.len()));
-    let art = (s.guete == Guete::Ueberschlag).then(|| "Überschlag".to_owned());
+    let art = (s.guete == Guete::Ueberschlag && haupt(f, s).is_some()).then(|| "Überschlag".to_owned());
     t.warnt = offen.is_some();
     t.zusatz = if schmal {
         offen.or(art).unwrap_or_default()
     } else {
         [art, offen].into_iter().flatten().collect::<Vec<_>>().join(" · ")
     };
-    if !schmal && s.guete != Guete::Offen {
-        t.aenderung = s.werte.first().and_then(|k| aenderung(k, d.vorher(f)));
+    if !schmal {
+        t.aenderung = haupt(f, s).and_then(|k| aenderung(k, d.vorher(f)));
     }
     t
 }

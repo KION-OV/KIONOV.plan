@@ -205,6 +205,20 @@ fn abbruch_und_leeres_projekt() {
     assert!(s.guete == Guete::Offen && s.werte.is_empty() && !s.offen.is_empty());
 }
 
+/// BIM-27 · Hotel und Büro haben mehrere Treppen je Geschoss.
+#[test]
+fn alle_referenzgebaeude_lassen_sich_mit_jeder_treppe_lesen() {
+    for g in crate::referenzgebaeude::LISTE {
+        let m = modell(&crate::referenzgebaeude::bauen(g).unwrap());
+        let bild = crate::modellkern::tragwerksabbild(&m.doc, &m.book).unwrap();
+        let plan = ::tragwerk::Plan::lesen(&bild, Abbruch::default().zeichen()).unwrap_or_else(|e| panic!("{}: {e}", g.name));
+        let treppen = plan.teile.iter().filter(|t| t.art == "Treppe").count();
+        assert_eq!(treppen, m.book.house.as_ref().unwrap().stairs.len(), "{}", g.name);
+        let s = laufen(&m, &Abbruch::default(), None).unwrap().unwrap();
+        assert!(!s.meldungen.is_empty() || !s.werte.is_empty() || !s.offen.is_empty(), "{}", g.name);
+    }
+}
+
 /// Zeitmessung an den Referenzgebäuden, Ziel unter 2 s. Nur mit Optimierung
 /// aussagekräftig: `cargo test --release zeiten_referenzgebaeude -- --ignored --nocapture`
 #[test]

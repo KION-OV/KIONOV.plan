@@ -891,6 +891,34 @@ fn wall(
         sc.close_wall(wall.id, begin)
     }
 }
+/// BIM-10: Führt die Teile der zuletzt gebauten Wand bis an ihre schräge
+/// Oberkante, etwa unter einer Dachfläche. Quer zur Wand bleibt jedes Teil
+/// waagerecht und endet an seiner niedrigeren Seite, damit nichts durch das
+/// Dach ragt. Gebogene und geneigte Wände haben keine ebenen Teile.
+fn wandkopf(sc: &mut Scene, doc: &Doc, book: &crate::detail::Book, w: &Item, origin: Pt) {
+    let Some(p) = book.volumes.forms.0.get(&w.id) else { return };
+    if (p.head.is_none() && p.end_height.is_none()) || !p.straight() || p.lean != 0. {
+        return;
+    }
+    let Ok(form) = p.from_plan(doc, book, w.id) else { return };
+    let len = w.a.dist(w.b);
+    let t = (w.b - w.a) * len.recip();
+    let oben = |c: V| {
+        let d = Pt::new(c.0 as f64, c.1 as f64) + origin - w.a;
+        let (s, q) = (d.x * t.x + d.y * t.y, d.y * t.x - d.x * t.y);
+        form.top(s, q / w.thick + 0.5) as f32
+    };
+    for b in sc.bricks.iter_mut().rev().take_while(|b| b.owner == w.id || !b.skin) {
+        if b.owner != w.id || (b.top - w.height as f32).abs() > 1e-3 {
+            continue;
+        }
+        let [p0, p1, p2, p3] = b.floor;
+        let von = oben(p0).min(oben(p3)).max(p0.2);
+        let bis = oben(p1).min(oben(p2)).max(p1.2);
+        b.top = bis;
+        b.rise = bis - von;
+    }
+}
 fn drawing_origin(doc: &Doc) -> Pt {
     // Vor der Konvertierung nach f32 auf ein lokales ganzzahliges Raster
     // beziehen. Millimeter bleiben so auch bei großen Weltkoordinaten erhalten.
@@ -941,7 +969,8 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
                         origin,
                         selected,
                         w,
-                    )
+                    );
+                    wandkopf(&mut sc, doc, book, o, origin);
                 }
             }
             Kind::Line => sc.lines.push(Segment {
@@ -1810,6 +1839,37 @@ mod tests {
         treppe::Stair,
     };
 
+    /// BIM-10 · Kniestock und Giebel des Referenzumbaus enden unter dem Dach.
+    #[test]
+    fn schraege_wandkoepfe_folgen_in_3d_dem_dach() {
+        let p = crate::referenzgebaeude::bauen(&crate::referenzumbau::GEBAEUDE).unwrap();
+        let h = p.book.house.as_ref().unwrap();
+        let sc = building_scene_with_book(&p.doc, h, None, 0., true, &p.book);
+        let origin = h.levels.iter().find_map(|f| f.plate.outline.first()).unwrap();
+        let origin = Pt::new(origin.x.round(), origin.y.round());
+        let ix = h.levels.len() - 1;
+        let ffb = h.z(ix) as f32;
+        let mut hoechste = 0f32;
+        let mut koepfe = 0;
+        for w in h.doc(&p.doc, ix).items.iter().filter(|w| w.kind == Kind::Wall) {
+            let Some(form) = p.book.volumes.forms.0.get(&w.id).filter(|f| f.head.is_some()) else { continue };
+            koepfe += 1;
+            let form = form.from_plan(&p.doc, &p.book, w.id).unwrap();
+            let t = (w.b - w.a) * w.a.dist(w.b).recip();
+            for b in sc.bricks.iter().filter(|b| b.owner == w.id && b.skin) {
+                for c in b.upper() {
+                    let d = Pt::new(c.0 as f64, c.1 as f64) + origin - w.a;
+                    let (s, q) = (d.x * t.x + d.y * t.y, d.y * t.x - d.x * t.y);
+                    let soll = form.top(s, q / w.thick + 0.5) as f32;
+                    assert!(c.2 - ffb <= soll + 1e-3, "Wand {} ragt bei {s:.2} m durch das Dach", w.id);
+                    hoechste = hoechste.max(c.2 - ffb);
+                }
+            }
+        }
+        // Unterkante Dach 1,00 m in der Außenflucht, bei 45 Grad 5,25 m weiter der First.
+        assert!(koepfe >= 6);
+        assert!((hoechste - 6.25).abs() < 0.01, "Giebel endet bei {hoechste:.2} m");
+    }
     #[test]
     fn oak_steps_match_tread_bounds_and_heights_in_all_directions() {
         for dir in [

@@ -65,7 +65,7 @@ pub(super) fn zeichnung(e: &Aussenleitungen, laeufe: &[Lauf]) -> Vec<(Teil, Vec<
         // Beschriftung in der Mitte der längsten Strecke.
         let lang = l.strecken().max_by(|x, y| (x[1].station - x[0].station).total_cmp(&(y[1].station - y[0].station)));
         if let Some([a, b]) = lang {
-            let masse = d.aussen.map_or(String::new(), |v| format!(" ⌀ {}", zahl(v * 1000., 0)));
+            let masse = d.aussen.map_or(String::new(), |v| format!(" Ø {}", zahl(v * 1000., 0)));
             let text = format!("{} {}{masse}", d.sparte.kuerzel(), Teil::Leitung(l.id).kennung());
             f.push(Form::Text { ort: (a.ort + b.ort) * 0.5, text, farbe: c });
         }

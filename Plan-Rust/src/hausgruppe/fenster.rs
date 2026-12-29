@@ -722,6 +722,8 @@ fn formular(ui: &mut Ui, book: &Book, e: &mut Editor) -> Option<Tat> {
         }
     }
     let loeschen = matches!(f, Formular::Entfernen(..));
+    // Vorschläge für etwas Neues gelten auch ohne eigene Eingabe.
+    let neu = matches!(f, Formular::Reihe { .. } | Formular::Haus { kennung: None, .. });
     ui.add_space(8.);
     let mut bereit = false;
     match e.bild.as_ref().and_then(|b| b.vorschau.as_ref()) {
@@ -729,7 +731,7 @@ fn formular(ui: &mut Ui, book: &Book, e: &mut Editor) -> Option<Tat> {
             ui.label(txt(t).color(WARNUNG));
         }
         Some(Ok((w, l))) => {
-            bereit = loeschen || e.formular != e.geladen;
+            bereit = loeschen || neu || e.formular != e.geladen;
             for t in w.hinweise.iter().chain(&l.befunde) {
                 ui.label(txt(t).color(WARNUNG));
             }

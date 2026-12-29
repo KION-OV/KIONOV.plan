@@ -10,6 +10,7 @@ use tragwerk::ueberschlag::{self, Projektlasten, Speicher};
 
 mod eingaben;
 mod meldungen;
+pub(super) use meldungen::HOECHSTENS;
 #[cfg(test)]
 mod tests;
 

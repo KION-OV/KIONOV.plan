@@ -11,7 +11,7 @@ const OHNE_AUFLAGER: f64 = 0.5;
 /// Ab dieser Auslastung gilt eine Decke als knapp.
 const KNAPP: f64 = 0.95;
 /// Darüber sagt die genaue Zahl nichts mehr.
-const HOECHSTENS: f64 = 999.;
+pub(in crate::mitrechnung) const HOECHSTENS: f64 = 999.;
 
 pub(super) fn zahl(v: f64, stellen: usize) -> String {
     format!("{v:.stellen$}").replace('.', ",")
@@ -97,11 +97,15 @@ impl Texte<'_> {
                     (Nachweis::Querkraft, _) => "Am Auflager ist die Kraft für eine Decke ohne Bügel zu groß.".into(),
                     _ => "Der angenommene Bewehrungsstahl reicht dafür nicht.".into(),
                 };
-                let last = format!(
-                    "Die {name} ist mit {} cm im Überschlag zu {} % ausgelastet.",
-                    cm(d.dicke),
-                    zahl(prozent(b.auslastung), 0)
-                );
+                let last = if prozent(b.auslastung) >= HOECHSTENS {
+                    format!("Die {name} trägt ihre Last mit {} cm im Überschlag nicht.", cm(d.dicke))
+                } else {
+                    format!(
+                        "Die {name} ist mit {} cm im Überschlag zu {} % ausgelastet.",
+                        cm(d.dicke),
+                        zahl(prozent(b.auslastung), 0)
+                    )
+                };
                 let rat = if stufe == Stufe::Info {
                     "Das ist knapp. Eine Zwischenwand, ein Träger oder eine etwas dickere Decke schafft Reserve.".into()
                 } else {

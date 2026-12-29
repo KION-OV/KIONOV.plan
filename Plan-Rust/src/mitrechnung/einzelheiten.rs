@@ -80,10 +80,15 @@ fn fach(ui: &mut Ui, d: &Dienst, f: Fach, revision: [u64; 2]) -> Option<Ort> {
     let vorher = d.vorher(f).filter(|_| gilt);
     if !s.werte.is_empty() {
         ui.add_space(4.);
+        // Im Raster bekäme der Name sonst nur die kleinste Spaltenbreite.
+        let breite = (ui.available_width() - 180.).clamp(120., 260.);
         Grid::new(("kennzahlen.werte", f)).num_columns(3).spacing([14., 4.]).show(ui, |ui| {
             for (i, k) in s.werte.iter().enumerate() {
                 let farbe = if gilt { INK } else { SUB };
-                ui.add(Label::new(txt(&k.name)).wrap());
+                ui.scope(|ui| {
+                    ui.set_width(breite);
+                    ui.add(Label::new(txt(&k.name)).wrap());
+                });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(bold(anzeige::wert(k), if i == 0 { 15. } else { 13. }).color(farbe))
                 });

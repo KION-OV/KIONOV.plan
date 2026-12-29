@@ -112,6 +112,7 @@ impl Change {
         let span = *sc.walls.iter().find(|s| s.id == id)?;
         let mut next = Scene::default();
         wall(&mut next, w, &holes, origin, selected, &layers);
+        wandkopf(&mut next, doc, b, w, origin);
         if !span.matches(&next) {
             return None;
         }
