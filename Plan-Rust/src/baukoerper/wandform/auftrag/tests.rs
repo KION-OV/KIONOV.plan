@@ -144,7 +144,7 @@ fn alle_angaben_bleiben_beim_speichern() {
     let Auftrag::Form { angabe, .. } = probe::auftrag(&v) else { unreachable!() };
     assert_eq!(Angabe::aus(&p.book.volumes.forms.0[&GERADE]), angabe);
     let t = crate::detail::encode(&p.doc, &p.book);
-    let (_, book) = crate::detail::decode(&t).unwrap();
+    let (_, book) = crate::detail::decode(t.as_bytes()).unwrap();
     assert!(book.volumes.forms == p.book.volumes.forms);
     probe::tu(&mut p, &json!({"vorgang": "gerade", "wand": GERADE}));
     assert!(p.book.volumes.forms.is_empty());
