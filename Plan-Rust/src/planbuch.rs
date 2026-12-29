@@ -12,19 +12,29 @@ use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+mod abwicklung; // PLN-05
+pub(crate) mod auftrag; // PLN-05
 pub(crate) mod blattarten; // PLN-05
+mod dachbild; // PLN-05
 mod detailreihe; // DET-05
 mod druck;
 mod editor;
+mod fachauftrag; // PLN-05
 pub(crate) mod hoehen; // PLN-05
 mod lageplan; // PLN-05
 mod layout;
 mod revision;
+mod schnittlinie; // PLN-05
 mod sprache;
+mod stand; // PLN-05
+pub(crate) use auftrag::Auftrag;
+pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use sprache::Sprache; // DET-03
 pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
     layout::pdf(doc, book, &book.sheets)
 }
+#[cfg(test)]
+mod ableitungstest; // PLN-05
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +49,9 @@ pub struct Sheets {
     numbers: Option<usize>,
     last: Option<revision::Record>,
     log: Vec<revision::Entry>,
+    /// PLN-05: Modellstände der abgeleiteten Blätter.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    staende: Vec<stand::Modellstand>,
 }
 impl Sheets {
     /// Sprache der Bedienung, eingestellt unter „Sprachen und Druck“.
@@ -58,6 +71,10 @@ struct Sheet {
     index: String,
     format: usize,
     views: Vec<View>,
+    /// PLN-05: Nummer des festgehaltenen Modellstands. Ohne Stand folgt das
+    /// Blatt laufend dem Modell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stand: Option<u32>,
 }
 /// Was eine Ansicht auf dem Blatt zeigt. `Fach` nennt eine Zeichnungsart aus
 /// [`blattarten`] und deren Gegenstand.
@@ -113,7 +130,7 @@ impl Source {
             // DET-05: Fensteranschlüsse gibt es in sechs Detailstufen.
             Self::Detail(..) if self.fensteranschluss() => &crate::detailstufe::MASSSTAEBE,
             Self::Detail(..) => &[5, 10],
-            Self::Fach(art, _) => blattarten::finden(art).map_or(&[], |a| a.massstaebe),
+            Self::Fach(art, _) => blattarten::finden(art).map_or(&[][..], |a| a.massstaebe),
             _ => &[20, 50, 100, 200],
         }
     }
@@ -204,6 +221,7 @@ impl Sheets {
     }
     pub fn validate(&self) -> Result<(), String> {
         revision::validate(self)?;
+        stand::pruefen(self)?;
         if self.pages.len() > 48
             || self.ui > 3
             || [self.secondary, self.dates, self.terms, self.numbers]
@@ -235,7 +253,7 @@ impl Sheets {
                     Source::Elevation(i) => *i < 4,
                     Source::Detail(id, c) => *id != 0 && *c < CUTS.len(),
                     Source::Fach(art, objekt) => {
-                        !art.is_empty() && valid_text(art, 40) && valid_text(objekt, 140)
+                        !art.is_empty() && valid_text(art, 40) && valid_text(objekt, 4096)
                     }
                 };
                 // Eine unbekannte Blattart bleibt lesbar und meldet sich auf dem Blatt.
@@ -275,6 +293,7 @@ impl Sheets {
                 index: b.meta.revision.clone(),
                 format: b.meta.format.min(2),
                 views: vec![View::new(Source::Plan(b.index()), b, 18., 29., 100)],
+                stand: None,
             }],
             ..Default::default()
         }
@@ -287,6 +306,7 @@ impl Sheets {
             format,
             index: "A".into(),
             views,
+            stand: None,
         };
         Self {
             pages: vec![
@@ -353,6 +373,9 @@ pub struct Editor {
     first_point: Option<Pos2>,
     caption: String,
     review: Option<revision::Release>,
+    /// PLN-05: in der Seitenleiste gewählter Auftrag, läuft nach dem Bild.
+    wunsch: Option<Auftrag>,
+    lagen: auftrag::Lagen,
 }
 // Verweise bleiben auch nach einer Umnummerierung an ihre Herkunft gebunden.
 impl Sheets {
@@ -377,6 +400,7 @@ impl Sheets {
             index: b.meta.revision.clone(),
             format: 1,
             views: vec![View::new(Source::Plan(2), b, 18., 29., 100)],
+            stand: None,
         });
         a.pages.push(Sheet {
             nr: "A-03".into(),
@@ -384,6 +408,7 @@ impl Sheets {
             index: b.meta.revision.clone(),
             format: 1,
             views: vec![View::new(Source::Section(b.index()), b, 18., 29., 100)],
+            stand: None,
         });
         a
     }

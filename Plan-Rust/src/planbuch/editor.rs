@@ -41,7 +41,57 @@ impl Editor {
         self.addition = false;
         self.message.clear();
     }
-    fn sidebar(&mut self, ui: &mut Ui, doc: &Doc, b: &Book) {
+    /// PLN-05: Blätter ableiten und veraltete nachführen.
+    fn ableitung(&mut self, ui: &mut Ui, doc: &Doc, b: &Book, m: &Meta, epoche: u64) {
+        if self.lagen.pruefen(epoche, doc, b, &self.draft) {
+            ui.ctx().request_repaint();
+        }
+        let n = self.lagen.anzahl();
+        if n > 0 {
+            let t = match n {
+                1 => m.t("1 Blatt ist veraltet", "1 tavola superata", "1 sheet out of date", "1 feuille périmée").to_owned(),
+                _ => format!("{n} {}", m.t("Blätter sind veraltet", "tavole superate", "sheets out of date", "feuilles périmées")),
+            };
+            ui.label(bold(t, 13.).color(RED));
+            if button(ui, 196., m.t("Alle nachführen", "Aggiorna tutte", "Update all", "Tout actualiser"), true)
+                .on_hover_text(m.t(
+                    "Hebt alle abgeleiteten Blätter auf den heutigen Modellstand.",
+                    "Porta tutte le tavole derivate allo stato attuale del modello.",
+                    "Brings all derived sheets to the current model state.",
+                    "Met toutes les feuilles dérivées à l'état actuel du modèle.",
+                ))
+                .clicked()
+            {
+                self.wunsch = Some(Auftrag::Nachfuehren { blaetter: Vec::new() });
+            }
+        }
+        ui.collapsing(m.t("Aus dem Modell ableiten", "Deriva dal modello", "Derive from model", "Dériver du modèle"), |ui| {
+            if ui
+                .button(m.t("Plansatz anlegen", "Crea serie di tavole", "Create drawing set", "Créer le jeu de plans"))
+                .on_hover_text(m.t(
+                    "Lageplan, Grundrisse, Schnitte und vier Ansichten. Vorhandene Blätter bleiben.",
+                    "Planimetria, piante, sezioni e quattro prospetti. Le tavole esistenti restano.",
+                    "Site plan, floor plans, sections and four elevations. Existing sheets remain.",
+                    "Plan de situation, plans, coupes et quatre façades. Les feuilles existantes restent.",
+                ))
+                .clicked()
+            {
+                self.wunsch = Some(Auftrag::Ableiten { raum: None });
+            }
+            ComboBox::from_id_salt("paper-room")
+                .width(186.)
+                .selected_text(m.t("Wände abwickeln …", "Sviluppo pareti …", "Develop walls …", "Développer les murs …"))
+                .show_ui(ui, |ui| {
+                    for r in super::abwicklung::raeume(doc, b) {
+                        let t = format!("{}  ·  {}", b.level_label(r.ix, m.lang, false), r.label);
+                        if ui.selectable_label(false, t).clicked() {
+                            self.wunsch = Some(Auftrag::Abwicklung { raum: r.key });
+                        }
+                    }
+                });
+        });
+    }
+    fn sidebar(&mut self, ui: &mut Ui, doc: &Doc, b: &Book, epoche: u64) {
         ui.spacing_mut().item_spacing = vec2(6., 7.);
         let mut m = b.meta.clone();
         m.lang = self.draft.ui;
@@ -64,10 +114,15 @@ impl Editor {
             });
         }
         ui.label(bold(m.t("Blätter", "Tavole", "Sheets", "Feuilles"), 15.));
+        self.ableitung(ui, doc, b, &m, epoche);
         let mut switch = None;
         for (i, p) in self.draft.pages.iter().enumerate() {
+            let mut zeile = RichText::new(format!("{}   {}", p.nr, p.name));
+            if self.lagen.veraltet(i) {
+                zeile = RichText::new(format!("{}   {}   ·   {}", p.nr, p.name, m.t("veraltet", "superata", "out of date", "périmée"))).color(RED);
+            }
             if ui
-                .selectable_label(i == self.page, format!("{}   {}", p.nr, p.name))
+                .selectable_label(i == self.page, zeile)
                 .clicked()
             {
                 switch = Some(i)
@@ -99,6 +154,7 @@ impl Editor {
                 index: b.meta.revision.clone(),
                 format: 1,
                 views: vec![],
+                stand: None,
             });
             self.select(ix, 0);
         }
@@ -149,6 +205,24 @@ impl Editor {
                 .char_limit(64)
                 .hint_text(m.t("Blattname", "Titolo", "Sheet name", "Nom de feuille")),
         );
+        // PLN-05: Herkunft des Blatts.
+        let herkunft = match p.stand {
+            Some(nr) => format!("{} {nr:02}", m.t("Modellstand", "Stato modello", "Model state", "État du modèle")),
+            None => m.t("Folgt laufend dem Modell", "Segue il modello", "Follows the model", "Suit le modèle").into(),
+        };
+        ui.label(txt(herkunft));
+        let veraltet = self.lagen.veraltet(self.page);
+        if (p.stand.is_none() || veraltet)
+            && ui
+                .small_button(if veraltet {
+                    m.t("Blatt nachführen", "Aggiorna tavola", "Update sheet", "Actualiser la feuille")
+                } else {
+                    m.t("Modellstand festhalten", "Fissa stato modello", "Freeze model state", "Figer l'état du modèle")
+                })
+                .clicked()
+        {
+            self.wunsch = Some(Auftrag::Nachfuehren { blaetter: vec![p.nr.clone()] });
+        }
         ui.separator();
         ui.label(bold(m.t("Ansichten", "Viste", "Views", "Vues"), 15.));
         for (i, v) in p.views.iter().enumerate() {
@@ -566,7 +640,7 @@ impl Plan {
             let left=Rect::from_min_max(body.min,pos2(body.left()+226.,body.bottom()));
             let right=Rect::from_min_max(pos2(left.right()+6.,body.top()),body.max);
             let mut l=ui.new_child(UiBuilder::new().max_rect(left).id_salt("buchleiste"));
-            ScrollArea::vertical().id_salt("buchsteuerung").show(&mut l,|ui|{ui.set_width(209.);e.sidebar(ui,&self.doc,&self.book);});
+            ScrollArea::vertical().id_salt("buchsteuerung").show(&mut l,|ui|{ui.set_width(209.);e.sidebar(ui,&self.doc,&self.book,self.revision.epoch());});
             e.preview(ui,right,&self.doc,&self.book);
             ui.separator();
             ui.horizontal(|ui|{
@@ -581,6 +655,11 @@ impl Plan {
                 ui.with_layout(egui_layout(),|ui|{if button(ui,174.,m.t("Blätter übernehmen","Applica tavole","Apply sheets","Appliquer les feuilles"),true).clicked(){commit=true;}});
             });
         });
+        if let Some(a) = e.wunsch.take() {
+            e.message = match e.auftrag(self, &a) {
+                Ok(t) | Err(t) => t,
+            };
+        }
         if let Some(dir) = release {
             self.sheets = e;
             match self.checked_release(c, crate::aufnahme::dialog::ReleaseAction::Sheets(dir)) {

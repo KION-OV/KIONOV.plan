@@ -20,7 +20,11 @@ use crate::{ausgabe::Meta, detail::Book, kern::Doc, planblatt::Drawing};
 use eframe::egui::Pos2;
 
 /// Alle weiteren Zeichnungsarten in der Reihenfolge des Plansatzes.
-pub(crate) static BLATTARTEN: &[&Blattart] = &[&super::lageplan::BLATTART];
+pub(crate) static BLATTARTEN: &[&Blattart] = &[
+    &super::lageplan::BLATTART,
+    &super::schnittlinie::BLATTART,
+    &super::abwicklung::BLATTART,
+];
 
 /// Eine Zeichnungsart eines Fachmoduls.
 pub(crate) struct Blattart {
@@ -42,7 +46,8 @@ pub(crate) struct Blattart {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Angebot {
     /// Dauerhafte Kennung des Gegenstands, zum Beispiel einer Schnittlinie.
-    /// Leer, wenn es nur einen gibt. Höchstens 140 Zeichen.
+    /// Leer, wenn es nur einen gibt. Höchstens 4096 Zeichen, damit auch der
+    /// Schlüssel eines Raums mit vielen Wänden Platz hat.
     pub objekt: String,
     /// Maßstab beim ersten Platzieren.
     pub massstab: u32,

@@ -29,6 +29,7 @@ impl Sheets {
                 .ok_or("Keine freie Blattnummer.")?;
             let ix = neu.pages.len();
             neu.pages.push(Sheet {
+                stand: None,
                 nr,
                 name: format!("{titel}  ·  1:{massstab}"),
                 index: b.meta.revision.clone(),

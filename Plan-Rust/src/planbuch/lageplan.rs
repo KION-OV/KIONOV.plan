@@ -1,9 +1,9 @@
 //! PLN-05 · Lageplan mit Dachaufsicht, Flurstücken und Umgebung. Er zeigt den
 //! Stand des Modells und verweist auf Schnitt und Ansichten. Absteckung,
 //! Außenanlagen und Höhenplan kommen als eigene Blattarten dazu.
-use super::blattarten::{Angebot, Blattart, Verweis, Vorlage, Zeichnung};
+use super::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use super::hoehen::dachhoehen;
-use super::Source;
+use super::layout;
 use crate::{
     ausgabe::Meta,
     baukoerper::Kind,
@@ -174,12 +174,10 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     }
 
     // Verweise auf Ansichten und Schnitt stehen rund um das Haus.
-    let r = Rect::from_min_max(at(haus[0]), at(haus[1])).expand(9.);
-    let orte = [r.center_bottom(), r.left_center(), r.center_top(), r.right_center()];
-    let marken = [["S", "S", "S", "S"], ["W", "O", "W", "O"], ["N", "N", "N", "N"], ["O", "E", "E", "E"]];
-    for (dir, (ort, marke)) in orte.into_iter().zip(marken).enumerate() {
-        z.verweise.push(Verweis { ort, ziel: Source::Elevation(dir as u8), marke: Some(marke[v.meta.lang.min(3)].into()) });
-    }
+    z.verweise = layout::schnittmarken(&mut z.bild, b, &at);
+    let r = Rect::from_min_max(at(haus[0]), at(haus[1]));
+    let r = z.verweise.iter().fold(r, |r, v| r.union(layout::zeichenplatz(v))).expand(9.);
+    z.verweise.extend(layout::ansichtsmarken(r, v.meta.lang));
 
     // Höhen und Nordpfeil neben der Zeichnung bleiben immer lesbar.
     let rahmen = z.bild.bounds().union(r.expand(4.));
