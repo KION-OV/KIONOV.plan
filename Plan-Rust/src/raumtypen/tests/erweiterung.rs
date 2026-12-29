@@ -350,7 +350,13 @@ fn hundert(ist: &mut pruefung::Masse) {
     let e = auftrag.anwenden(&p.doc, &p.book).unwrap();
     assert_eq!(e.folgen.len(), 101);
     auftrag.ausfuehren(&mut p).unwrap();
-    assert!(e.doc == p.doc && e.book == p.book, "Die Vorschau entspricht dem Ergebnis.");
+    // Beim Übernehmen merkt PLAN zusätzlich die betroffenen Anschlussdetails vor.
+    let mut book = e.book.clone();
+    book.detailauftraege = p.book.detailauftraege.clone();
+    let felder = |b: &Book| serde_json::to_value(b).unwrap().as_object().unwrap().clone();
+    let (soll, haben) = (felder(&book), felder(&p.book));
+    let anders: Vec<&String> = haben.keys().filter(|k| soll.get(*k) != haben.get(*k)).collect();
+    assert!(e.doc == p.doc && book == p.book, "Die Vorschau entspricht dem Ergebnis nicht: {anders:?}");
     ist.insert("Z2", flaeche(fenster(&p).iter()));
 }
 

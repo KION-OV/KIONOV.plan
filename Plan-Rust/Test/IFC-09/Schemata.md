@@ -130,10 +130,10 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 
 | Schema | Richtung | vollständig | teilweise | nicht | nicht im Schema |
 |---|---|---|---|---|---|
-| IFC4 | Schreiben | 55 | 34 | 50 | 15 |
-| IFC4 | Lesen | 60 | 47 | 32 | 15 |
-| IFC4.3 | Schreiben | 56 | 34 | 61 | 3 |
-| IFC4.3 | Lesen | 62 | 55 | 34 | 3 |
+| IFC4 | Schreiben | 56 | 34 | 50 | 15 |
+| IFC4 | Lesen | 60 | 47 | 33 | 15 |
+| IFC4.3 | Schreiben | 57 | 34 | 61 | 3 |
+| IFC4.3 | Lesen | 62 | 55 | 35 | 3 |
 
 <!-- Ende Summen -->
 
@@ -156,7 +156,7 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Teilgeschosse, Lufträume und Rücksprünge | nicht | nicht | Die Geschossplatte bleibt ungeteilt |
 | Rampen, Schächte und Aufzüge | teilweise | teilweise | Rampe, Schachtwände, Schachtgrube, Kabine am untersten Halt und Öffnungen der Geschossplatten werden geschrieben; Aufzugtüren und Öffnungen mehrschichtiger Decken fehlen |
 | Balkone, Loggien und Terrassen | teilweise | teilweise | Platte mit Gefälle, Abdichtung, Belag, thermische Trennung und Geländer werden geschrieben; Rinnen, Abläufe und Lagen ohne Dicke fehlen |
-| Raum- und Geschosstypen | nicht | nicht | Alle Bauteile der Vorkommen werden einzeln geschrieben, die Zuordnung zum Typ fehlt |
+| Raum- und Geschosstypen | teilweise | teilweise | Typ und Vorkommen werden als Gruppen ihrer Bauteile geschrieben, Netzpunkte stehen nur in ihrer Anlage |
 | Häuser und Gebäudefugen | vollständig | vollständig | Je Haus ein IfcBuilding, je Fuge ein Körper am Grundstück |
 | Hallen und Tiefgaragen | teilweise | teilweise | Wände, Dach und Platten, Stellplätze und Fahrgassen werden geschrieben; Profilform, Schichten und Fugenprofile fehlen |
 | Leitungen und Schächte im Außenbereich | teilweise | teilweise | Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen |
@@ -291,7 +291,8 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | IFCRELFILLSELEMENT | vollständig | vollständig | vollständig | vollständig | Öffnung und Fenster oder Tür |
 | IFCRELDEFINESBYTYPE | vollständig | vollständig | vollständig | vollständig | Bauteile und Typ über ihre GlobalIds |
 | IFCRELDEFINESBYPROPERTIES | vollständig | teilweise | vollständig | teilweise | Lesen nur im Modellvergleich |
-| IFCRELASSIGNSTOGROUP | vollständig | vollständig | vollständig | vollständig | Anlagenzuordnung |
+| IFCRELASSIGNSTOGROUP | vollständig | vollständig | vollständig | vollständig | Anlagenzuordnung, Raum- und Geschosstypen |
+| IFCGROUP | vollständig | nicht | vollständig | nicht | Raum- und Geschosstypen mit ihren Vorkommen, beim Lesen nicht als Typ übernommen |
 | IFCRELASSOCIATESMATERIAL | vollständig | nicht | vollständig | nicht | Beim Lesen gezählt, Schichten und Baustoffe nicht übernommen |
 | IFCRELASSOCIATESCLASSIFICATION | nicht | nicht | nicht | nicht | Klassifikationen fehlen |
 | IFCRELASSOCIATESDOCUMENT | nicht | nicht | nicht | nicht | Dokumentverweise fehlen |

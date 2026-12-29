@@ -490,7 +490,9 @@ fn ansaetze_werden_geprueft_gespeichert_und_zurueckgenommen() {
     let geaendert = stand(&p);
     let text = serde_json::to_string(&p.book).unwrap();
     let gelesen: crate::detail::Book = serde_json::from_str(&text).unwrap();
-    assert!(gelesen == p.book);
+    // Sitzungsangaben wie das zuletzt gewählte Bauteil stehen nicht in der Datei.
+    assert!(gelesen.site == p.book.site);
+    assert_eq!(serde_json::to_string(&gelesen).unwrap(), text);
     p.history(false);
     assert_eq!(stand(&p), vorher);
     p.history(true);

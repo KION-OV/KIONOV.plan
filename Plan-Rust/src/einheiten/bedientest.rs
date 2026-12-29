@@ -42,7 +42,8 @@ fn versetzte_wand_zeigt_die_differenz_ohne_klick() {
     t.p.einheiten.zeigen(0, None);
     assert!(t.sieht("Noch keine Flächenänderung"));
     pruefhaus::trennwand_versetzen(&mut t.p).unwrap();
-    assert!(t.sieht("Wohnfläche +3,85 m²"));
+    let texte = t.texte();
+    assert!(texte.iter().any(|(t, _)| t.contains("Wohnfläche +3,85 m²")), "{:?}", texte.iter().filter(|(_, q)| q.x > 960.).collect::<Vec<_>>());
     assert!(t.sieht("Wohnfläche −3,85 m²"));
     t.klick("Geschosse und Gebäude");
     assert!(t.sieht("320,32"));
@@ -55,8 +56,11 @@ fn farbiger_plan_laesst_sich_ausblenden() {
     let mut t = tisch(pruefhaus::haus().unwrap());
     t.p.einheiten.zeigen(0, None);
     t.anker("Letzte Änderung");
+    let schritte = t.p.back.len();
     t.waehle("Farbiger Plan");
-    assert!(t.p.book.einheiten.verborgen);
+    let meldung = t.p.notice.as_ref().map(|n| n.0.clone());
+    let lage: Vec<_> = t.texte().into_iter().filter(|(_, q)| q.x > 960.).collect();
+    assert!(t.p.book.einheiten.verborgen, "{meldung:?}, {} Schritte, {lage:?}", t.p.back.len() - schritte);
     t.p.history(false);
     assert!(!t.p.book.einheiten.verborgen);
 }

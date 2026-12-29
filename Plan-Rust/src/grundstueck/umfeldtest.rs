@@ -131,6 +131,8 @@ fn ausgeblendete_ebene_fehlt_und_kommt_mit_ruecknahme_zurueck() {
     // Der Lageplan zeichnet nach demselben Schalter.
     let formen = |p: &Plan| {
         let c = Context::default();
+        // Der Programmstart richtet die Schriften ein.
+        drop(Box::new(Plan::new(&c)));
         let g = stand(p).unwrap();
         let bild = |q: XY| eframe::egui::pos2((q[0] - xy(0., 0.)[0]) as f32, (xy(0., 0.)[1] - q[1]) as f32);
         let mut n = 0;

@@ -294,9 +294,9 @@ pub(crate) fn nachpruefen<F: Fach>(p: &mut Plan) {
     }
     let neu = F::bericht(&p.doc, &p.book).befunde;
     let alt = F::editor(p).geprueft.replace((revision, neu.clone()));
-    // Ein anderes Projekt beginnt ohne Meldung. War vorher alles in Ordnung,
-    // ist jeder Mangel neu.
-    let Some((_, alt)) = alt.filter(|a| a.0[0] == revision[0]) else { return };
+    // Ein anderes Projekt oder Haus beginnt mit leerem `geprueft` und damit ohne
+    // Meldung. War vorher alles in Ordnung, ist jeder Mangel neu.
+    let Some((_, alt)) = alt else { return };
     let dazu: Vec<&Befund> =
         neu.iter().filter(|b| b.stufe == Stufe::Fehler && !alt.iter().any(|a| a.satz() == b.satz())).collect();
     if let [erster, rest @ ..] = dazu.as_slice() {
