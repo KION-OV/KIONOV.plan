@@ -1,0 +1,64 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+W-F0;Wohnhaus OK Fertigboden UG;-3.06;m;0.0005;-(2.73 + 0.33)
+W-F1;Wohnhaus OK Fertigboden EG;0;m;0.0005;Bezug
+W-F2;Wohnhaus OK Fertigboden OG;3.06;m;0.0005;2.73 + 0.33
+W-R0;Wohnhaus OK Rohdecke UG;-3.17;m;0.0005;-3.06 - 0.11
+W-R1;Wohnhaus OK Rohdecke EG;-0.11;m;0.0005;0 - 0.11
+W-R2;Wohnhaus OK Rohdecke OG;2.95;m;0.0005;3.06 - 0.11
+W-U0;Wohnhaus UK Rohdecke ueber UG;-0.33;m;0.0005;-3.06 + 2.73
+W-U1;Wohnhaus UK Rohdecke ueber EG;2.73;m;0.0005;0 + 2.73
+W-U2;Wohnhaus UK Dachplatte;5.56;m;0.0005;3.06 + 2.50
+W-L0;Wohnhaus lichte Rohbauhoehe UG;2.84;m;0.0005;2.73 + 0.11
+W-L1;Wohnhaus lichte Rohbauhoehe EG;2.84;m;0.0005;2.73 + 0.11
+W-L2;Wohnhaus lichte Rohbauhoehe OG;2.61;m;0.0005;2.50 + 0.11
+W-G0;Wohnhaus Geschosshoehe UG;3.06;m;0.0005;0.22 + 0.11 + 2.73
+W-G1;Wohnhaus Geschosshoehe EG;3.06;m;0.0005;0.22 + 0.11 + 2.73
+W-G2;Wohnhaus OG bis OK Dachplatte;2.70;m;0.0005;0.20 + 2.50
+W-K;Wohnhaus Rohbaukette UK Bodenplatte bis OK Dachplatte;9.15;m;0.0005;0.22 + 2.84 + 0.22 + 2.84 + 0.22 + 2.61 + 0.20
+W-BP;Wohnhaus UK Bodenplatte UG;-3.39;m;0.0005;-3.06 - 0.33
+W-FU;Wohnhaus Sohle Streifen UG;-3.89;m;0.0005;-3.39 - 0.50
+W-FA;Wohnhaus Sohle Streifen Anbau;-0.86;m;0.0005;-0.11 - 0.25 - 0.50
+W-TR;Wohnhaus Traufe Haupthaus;6.267;m;0.0005;5.76 + 0.415 / cos 35 auf mm
+W-FI;Wohnhaus First Haupthaus;9.544;m;0.0006;6.267 + 4.68 * tan 35
+W-NE;Wohnhaus Dachneigung;35;Grad;0.0005;Eingabe
+W-KS;Wohnhaus Kniestock;0;m;0.0005;6.267 - 0.50662 - 5.76
+W-TA;Wohnhaus Traufe Anbau;3.125;m;0.0005;2.73 + 0.389 / cos 10
+W-FN;Wohnhaus First Anbau;3.825;m;0.0006;3.125 + 3.97 * tan 10
+W-Q;Wohnhaus Querkette;9.36;m;0.0005;0.36 + 3.20 + 0.24 + 2.22 + 0.12 + 2.86 + 0.36
+W-B1;Wohnhaus Fenster Nord EG Bruestung ueber Rohboden;1.01;m;0.0005;0.90 + 0.11
+W-H1;Wohnhaus Fenster Nord EG Hoehe;1.385;m;0.0005;Vorlage
+W-S1;Wohnhaus Fenster Nord EG Sturz bis UK Rohdecke;0.445;m;0.0005;2.73 - 0.90 - 1.385
+W-S2;Wohnhaus Fenster Nord OG Sturz bis UK Rohdecke;0.215;m;0.0005;2.50 - 0.90 - 1.385
+W-ZB;Wohnhaus Fenster Nord OG Bruestung absolut;3.96;m;0.0005;3.06 + 0.90
+W-ZS;Wohnhaus Fenster Nord OG Sturz absolut;5.345;m;0.0005;3.96 + 1.385
+W-HT;Wohnhaus Haustuer Sturz bis UK Rohdecke;0.47;m;0.0005;2.73 - 2.26
+W-TS;Wohnhaus Treppe Steigung;0.18;m;0.0005;3.06 / 17
+W-TB;Wohnhaus Treppe Auftritt;0.27;m;0.0005;4.32 / 16
+W-TD;Wohnhaus Treppe Durchgangshoehe;2.19;m;0.0005;2.73 - 3 * 0.18
+H-F1;Hotel OK Fertigboden 1. OG;3.5;m;0.0005;3.17 + 0.33
+H-F2;Hotel OK Fertigboden 2. OG;6.6;m;0.0005;3.50 + 3.10
+H-F3;Hotel OK Fertigboden 3. OG;9.7;m;0.0005;6.60 + 3.10
+H-L0;Hotel lichte Rohbauhoehe EG;3.28;m;0.0005;3.17 + 0.11
+H-L1;Hotel lichte Rohbauhoehe OG;2.88;m;0.0005;2.77 + 0.11
+H-G0;Hotel Geschosshoehe EG;3.5;m;0.0005;0.22 + 0.11 + 3.17
+H-G1;Hotel Geschosshoehe OG;3.1;m;0.0005;0.22 + 0.11 + 2.77
+H-DP;Hotel OK Dachplatte;12.67;m;0.0005;9.70 + 2.77 + 0.20
+H-FU;Hotel Sohle Streifen;-0.83;m;0.0005;-0.33 - 0.50
+H-S0;Hotel Steigung EG;0.175;m;0.0005;3.50 / 20
+H-S1;Hotel Steigung OG;0.155;m;0.0005;3.10 / 20
+H-A;Hotel Auftritt;0.29;m;0.0005;Eingabe
+H-P0;Hotel Podest EG;1.75;m;0.0005;10 * 0.175
+H-P1;Hotel Podest 1. OG;5.05;m;0.0005;3.50 + 10 * 0.155
+H-P2;Hotel Podest 2. OG;8.15;m;0.0005;6.60 + 10 * 0.155
+H-D0;Hotel Durchgangshoehe EG;2.7609;m;0.001;3.50 + 0.155 * 18 - 0.20410 - 0.175 * 19
+H-D1;Hotel Durchgangshoehe 1. OG;2.7409;m;0.001;3.10 - 0.155 - 0.20410
+H-D2;Hotel Durchgangshoehe 2. OG;2.925;m;0.001;12.47 - 6.60 - 19 * 0.155
+H-B0;Hotel Fenster Sued EG Sturz bis UK Rohdecke;0.885;m;0.0005;3.17 - 0.90 - 1.385
+H-B1;Hotel Fenster Sued OG Sturz bis UK Rohdecke;0.485;m;0.0005;2.77 - 0.90 - 1.385
+H-ZB;Hotel Fenster Sued 1. OG Bruestung absolut;4.4;m;0.0005;3.50 + 0.90
+H-ZS;Hotel Fenster Sued 1. OG Sturz absolut;5.785;m;0.0005;4.40 + 1.385
+Z-GN;Gelaende an der Nordwand;-0.4205;m;0.0005;-0.30 - 0.025 * 4.82
+Z-GS;Gelaende an der Suedwand;-0.6545;m;0.0005;-0.30 - 0.025 * 14.18
+Z-AU;Unterkante Abhaengung;2.5175;m;0.0005;2.73 - 0.2125
+Z-AH;Hoehe der Abhaengung;0.2125;m;0.0005;0.200 + 0.0125
+Z-UZ;Unterkante Unterzug;2.23;m;0.0005;2.73 - 0.50
