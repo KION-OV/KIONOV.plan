@@ -572,7 +572,7 @@ fn rohre_in_3d() {
 }
 
 fn merkmal(p: &Plan) -> Fussbodenheizungen {
-    p.book.fussbodenheizung.clone()
+    (*p.book.fussbodenheizung).clone()
 }
 
 #[test]

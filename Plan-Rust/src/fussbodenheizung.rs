@@ -513,7 +513,7 @@ impl Vorgang {
     /// Neuer Projektstand und Text der Änderung. Am Projekt ändert sich nichts.
     pub fn anwenden(&self, doc: &Doc, book: &Book) -> R<(Book, String)> {
         let mut b = book.clone();
-        let f = &mut b.fussbodenheizung;
+        let f = &mut *b.fussbodenheizung;
         let was = |alt: bool| if alt { "geändert" } else { "eingesetzt" };
         let text = match self {
             Self::Raum { bauteil, angabe } => {

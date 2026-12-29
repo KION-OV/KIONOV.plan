@@ -129,7 +129,7 @@ pub(crate) struct Einsatz {
 }
 impl Einsatz {
     pub fn neu(doc: &Doc, book: &Book) -> Self {
-        let plan = book.fussbodenheizung.clone();
+        let plan = (*book.fussbodenheizung).clone();
         let verlegung = if plan.raeume.is_empty() { Verlegung::default() } else { verlegung(doc, book) };
         Self { verlegung, plan }
     }
@@ -252,7 +252,7 @@ fn heizflaeche(s: &Raumstand, r: &Raumheizung, v: &Vorgaben, h: &Heizung, z: &Zo
 
 /// Leistung und Deckung aller Räume mit Fußbodenheizung.
 pub(crate) fn leistungen(doc: &Doc, book: &Book, v: &Verlegung) -> Vec<Raumleistung> {
-    let plan = &book.fussbodenheizung;
+    let plan = &*book.fussbodenheizung;
     if v.raeume.is_empty() {
         return Vec::new();
     }

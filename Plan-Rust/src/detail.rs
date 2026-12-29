@@ -621,7 +621,7 @@ pub struct Book {
     pub(crate) schornsteine: crate::schornstein::Schornsteine,
     /// HEI-03: Beheizte Räume, Verteiler und Vorgaben. Kreise folgen aus dem Modell.
     #[serde(default, skip_serializing_if = "crate::fussbodenheizung::Fussbodenheizungen::is_empty")]
-    pub(crate) fussbodenheizung: crate::fussbodenheizung::Fussbodenheizungen,
+    pub(crate) fussbodenheizung: Box<crate::fussbodenheizung::Fussbodenheizungen>,
     // HEI-01: Temperaturen, Luftwechsel und U-Werte zur Heizlast mit Quellen.
     #[serde(default, skip_serializing_if = "crate::heizlast::Heizung::is_empty")]
     pub(crate) heizung: crate::heizlast::Heizung,
