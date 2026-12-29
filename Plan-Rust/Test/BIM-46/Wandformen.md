@@ -34,7 +34,7 @@ Gerade Wände laufen weiter über den bisherigen Weg. Die Tests `gerade_wand_ble
 
 ## Prüfstand
 
-Die Tests sind geschrieben und noch nicht ausgeführt. Sie laufen gemeinsam mit den anderen Paketen.
+Programm und Tests lassen sich übersetzen. Die Tests sind geschrieben und noch nicht ausgeführt. Sie laufen gemeinsam mit den anderen Paketen.
 
 ```sh
 cargo test --locked --release -p kionov-plan wandform
