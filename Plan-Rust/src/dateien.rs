@@ -858,7 +858,7 @@ impl Plan {
     fn saved_project(&mut self, path: &Path) {
         self.files.restored = false;
         self.saved = self.doc.clone();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.status_dirty.set(None);
         self.title = name(path);
         if let Err(e) = self.files.remember(path) {

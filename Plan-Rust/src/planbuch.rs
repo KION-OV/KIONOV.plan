@@ -602,7 +602,7 @@ impl Plan {
             b: Pt::new(13., 1.4),
         });
         self.book.sheets = Sheets::demo(&self.book);
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.open_sheets();
     }
 }

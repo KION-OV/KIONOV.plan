@@ -274,7 +274,7 @@ impl Plan {
         let h = self.book.house.as_mut().unwrap();
         h.stairs.push(s);
         h.check(&self.doc).unwrap();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.open_stair(0);
     }
     pub fn open_stair(&mut self, k: impl Into<Kennung>) {

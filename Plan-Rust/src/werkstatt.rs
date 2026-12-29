@@ -189,7 +189,7 @@ impl Plan {
         self.fit = true;
         self.book.tech = crate::technik::Systems::sample(&self.doc, &self.book);
         self.sample_rooms();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.ng.agenda = false;
     }
     pub fn track_details(&mut self, next: &Doc, book: &Book) {

@@ -197,7 +197,7 @@ pub struct Plan {
     pub bau: Box<crate::ebenen::Bau>,
     pub section: crate::querschnitt::Section,
     pub book: crate::detail::Book,
-    pub saved_book: crate::detail::Book,
+    pub saved_book: Box<crate::detail::Book>,
     pub ng: Box<crate::studio::Studio>,
     pub(crate) threshold: crate::platte::boden::schwelle::Agent,
     pub doc: Doc,
@@ -1243,7 +1243,7 @@ impl Plan {
         self.future.clear();
         self.height = self.current_height();
         self.saved = self.doc.clone();
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.status_dirty.set(None);
         self.title = title.into();
         self.fit = true;

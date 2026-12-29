@@ -92,7 +92,7 @@ impl Plan {
         match leer_anlegen(&mut book) {
             Ok(()) => {
                 self.book = book;
-                self.saved_book = self.book.clone();
+                *self.saved_book = self.book.clone();
             }
             Err(e) => self.note(e, true),
         }
@@ -104,7 +104,7 @@ impl Plan {
         match beispiel_binden(&self.doc, &mut book) {
             Ok(()) => {
                 self.book = book;
-                self.saved_book = self.book.clone();
+                *self.saved_book = self.book.clone();
             }
             Err(e) => self.note(e, true),
         }

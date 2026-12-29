@@ -275,7 +275,7 @@ impl Plan {
             }
             self.book.store(&b, &s);
         }
-        self.saved_book = self.book.clone();
+        *self.saved_book = self.book.clone();
         self.campaign = Default::default();
         self.campaign.template = Some(21);
         self.campaign.chosen = [18, 19, 20, 21, 22, 24, 54, 55, 56, 57, 58, 60]
