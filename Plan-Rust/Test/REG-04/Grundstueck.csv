@@ -1,0 +1,19 @@
+# Synthetisches Hanggrundstück für REG-04, Fläche wie LAND-05, dazu eine Senke
+P;G1;0;0;101
+P;G2;24;0;101
+P;G3;24;24;99.8
+P;G4;0;24;99.8
+P;W;2;20;100
+P;N;4;18;100.1
+P;E;6;20;100
+P;S;4;22;99.9
+P;C;4;20;99.4
+B;W;N
+B;N;E
+B;E;S
+B;S;W
+B;W;C
+B;N;C
+B;E;C
+B;S;C
+G;G1;G2;G3;G4

@@ -176,7 +176,7 @@ impl Lauf {
 }
 
 /// Umriss des untersten Geschosses.
-pub(super) fn hausumriss(b: &Book) -> Option<Vec<Pt>> {
+pub(crate) fn hausumriss(b: &Book) -> Option<Vec<Pt>> {
     let k = &b.house.as_ref()?.levels.first()?.plate.outline;
     (k.len() > 2).then(|| k.clone())
 }

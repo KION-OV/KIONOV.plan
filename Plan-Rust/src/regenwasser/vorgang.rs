@@ -5,6 +5,8 @@
 //!
 //! Abläufe sind Teil des Dachmodells und ändern sich weiter dort.
 use super::rechenstand::{auswerten, Auswertung};
+use super::speicher::Anlage;
+use super::verbund::{self, Endziel, Flaechenwert, Zielangabe};
 use super::*;
 use crate::app::Plan;
 use crate::baukoerper::dach::{daecher, Dach, Form};
@@ -55,6 +57,27 @@ pub(crate) enum Vorgang {
     Versickerung {
         angabe: Block,
     },
+    /// REG-04: Ziel an einem Leitungsende, an einer Quelle ohne Leitung oder
+    /// für den Überlauf eines Speichers.
+    NetzzielSetzen {
+        stelle: String,
+        ziel: Endziel,
+        beleg: Beleg,
+    },
+    NetzzielEntfernen {
+        stelle: String,
+    },
+    /// REG-04: Abflussbeiwert eines Vorbaus oder Balkons.
+    NetzbeiwertSetzen {
+        stelle: String,
+        wert: f64,
+        beleg: Beleg,
+    },
+    NetzbeiwertEntfernen {
+        stelle: String,
+    },
+    /// REG-04: Ordnet Fallrohre der Anlage zu, in der ihre Leitung endet.
+    Netzzuordnung,
 }
 
 fn dach<'a>(b: &'a Book, id: &str) -> R<&'a Dach> {
@@ -151,6 +174,51 @@ impl Vorgang {
             Self::Versickerung { angabe } => {
                 e.versickerung = angabe.clone();
                 anlagentext("Versickerung", angabe)
+            }
+            Self::NetzzielSetzen { stelle, ziel, beleg } => {
+                let name = verbund::stellenname(alt, stelle)?;
+                let z = Zielangabe { ziel: ziel.clone(), beleg: beleg.clone() };
+                e.verbund.ziele.insert(stelle.clone(), z);
+                format!("{name} · Ziel {} · {}", ziel.titel(), beleg.quelle)
+            }
+            Self::NetzzielEntfernen { stelle } => {
+                let z = e.verbund.ziele.remove(stelle);
+                let z = z.ok_or_else(|| format!("Für {stelle} ist kein Ziel eingetragen."))?;
+                format!("{stelle} · Ziel {} entfernt", z.ziel.titel())
+            }
+            Self::NetzbeiwertSetzen { stelle, wert, beleg } => {
+                let name = verbund::stellenname(alt, stelle)?;
+                let w = Flaechenwert { wert: *wert, beleg: beleg.clone() };
+                e.verbund.beiwerte.insert(stelle.clone(), w);
+                format!("{name} · Abflussbeiwert {} · {}", zahl(*wert, 2), beleg.quelle)
+            }
+            Self::NetzbeiwertEntfernen { stelle } => {
+                let w = e.verbund.beiwerte.remove(stelle);
+                w.ok_or_else(|| format!("Für {stelle} ist kein Abflussbeiwert eingetragen."))?;
+                format!("{stelle} · Abflussbeiwert entfernt")
+            }
+            Self::Netzzuordnung => {
+                // Der Verlauf folgt allein aus den Kennungen, der Grundriss
+                // ändert daran nichts.
+                let w = verbund::wege(&Default::default(), alt);
+                let neu = verbund::zuordnung(alt, &w);
+                if neu.is_empty() {
+                    return Err("Die Fallrohre passen schon zu ihren Leitungen.".into());
+                }
+                for (id, soll) in &neu {
+                    for (a, block) in [
+                        (Anlage::Rueckhaltung, &mut e.rueckhaltung),
+                        (Anlage::Versickerung, &mut e.versickerung),
+                    ] {
+                        if *soll == Some(a) {
+                            block.bezug.insert(id.clone());
+                        } else {
+                            block.bezug.remove(id);
+                        }
+                    }
+                }
+                let wort = if neu.len() == 1 { "Fallrohr" } else { "Fallrohre" };
+                format!("{} {wort} nach dem Leitungsnetz zugeordnet", neu.len())
             }
         };
         if e == alt.regenwasser {

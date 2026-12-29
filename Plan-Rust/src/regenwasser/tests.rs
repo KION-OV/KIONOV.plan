@@ -11,6 +11,7 @@ mod agent; // KI-10
 mod bedienung;
 mod grenzfall;
 mod speicher; // REG-02
+mod verbund; // REG-04
 mod versickerung; // REG-03
 
 fn pt(x: f64, y: f64) -> Pt {

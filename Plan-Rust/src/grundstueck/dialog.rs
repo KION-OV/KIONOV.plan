@@ -4,6 +4,7 @@
 //! wird als ein zurücknehmbarer Projektschritt.
 use super::*;
 use crate::app::{bold, sem, txt, Plan, INK, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE, WARNUNG, GUT, EDGE};
+use crate::gelaende::erdarbeit::hanghaus::formen::garten::karte::Kartenzug;
 use eframe::egui::*;
 use std::io::Read;
 use std::path::Path;
@@ -14,6 +15,9 @@ mod flurstuecke; // LAND-03
 mod lageplan; // LAND-12
 mod luftbild; // LAND-13
 mod umgebung; // LAND-03
+
+/// Rasen, Pflanzflächen und Bäume, wie im Lageplan des Geländes.
+const GARTEN: Color32 = Color32::from_rgb(52, 98, 48);
 
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Werkzeug {
@@ -451,6 +455,7 @@ impl Ansicht {
         let w = crate::bereich::breite(c, 620.);
         let h = crate::bereich::hoehe(c, id, 300., 320.);
         let umrisse = p.gebaeude_umrisse();
+        let garten = p.book.site.freianlagen(); // LAND-09
         if self.reiter == Reiter::Baufenster {
             self.auflagen_rechnen(p);
         }
@@ -493,7 +498,7 @@ impl Ansicht {
                     } else if self.reiter == Reiter::Lageplan {
                         self.lageplan_zeichnen(ui, h);
                     } else {
-                        self.karte_zeichnen(ui, h, &umrisse, &meldungen);
+                        self.karte_zeichnen(ui, h, &umrisse, &garten, &meldungen);
                     }
                 });
                 ui.allocate_ui_with_layout(vec2(354., h), Layout::top_down(Align::Min), |ui| {
@@ -572,7 +577,7 @@ impl Ansicht {
         Ende::Offen
     }
 
-    fn karte_zeichnen(&mut self, ui: &mut Ui, h: f32, umrisse: &[(String, Vec<Pt>)], meldungen: &[Meldung]) {
+    fn karte_zeichnen(&mut self, ui: &mut Ui, h: f32, umrisse: &[(String, Vec<Pt>)], garten: &[Kartenzug], meldungen: &[Meldung]) {
         let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click_and_drag());
         let painter = ui.painter_at(r);
         painter.rect_filled(r, 6, PAPER);
@@ -658,6 +663,16 @@ impl Ansicht {
         // Gebäude
         let ueber = meldungen.iter().any(|m| m.stufe == Stufe::Fehler && m.thema == Thema::Grenze);
         if let Some(lage) = g.lage {
+            // REG-04: Freianlagen unter den Gebäuden, Bestand und Entfall gestrichelt.
+            for z in garten {
+                let pts: Vec<Pos2> = z.punkte.iter().map(|&p| bild(lage.gitter(p))).collect();
+                let s = Stroke::new(z.breite, if z.gruen { GARTEN } else { SUB });
+                if z.gestrichelt {
+                    painter.extend(Shape::dashed_line(&pts, s, 7., 4.));
+                } else {
+                    painter.add(Shape::line(pts, s));
+                }
+            }
             for (_, ring) in umrisse {
                 let pts: Vec<Pos2> = ring.iter().map(|&p| bild(lage.gitter(p))).collect();
                 if pts.len() >= 3 {

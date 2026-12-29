@@ -173,6 +173,9 @@ fn vollstaendig(v: &Value) -> R<()> {
         Some("rueckhaltung" | "versickerung") => {
             return Err("Dafür gibt es den Fachauftrag „Rückhaltung und Versickerung“.".into());
         }
+        Some(v) if v.starts_with("netz") => {
+            return Err("Dafür gibt es den Fachauftrag „Grundstücksentwässerung“.".into());
+        }
         _ => &[],
     };
     let leer = |x: &Value| x.is_null() || x.as_str().is_some_and(|t| t.trim().is_empty());

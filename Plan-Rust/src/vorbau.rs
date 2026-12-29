@@ -36,7 +36,7 @@ mod vorgang;
 pub(crate) use ansicht::{ansicht, drucken, flaechen, schnitt};
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use fenster::Editor;
-pub(crate) use geometrie::{auswerten, Art, Stand, Werte};
+pub(crate) use geometrie::{auswerten, regenflaechen, Art, Stand, Werte};
 pub(crate) use huelle::{raumformen, Raumform};
 pub(crate) use mengen::{lasten, tabelle};
 pub(crate) use nachfuehren::nachfuehren;
