@@ -27,6 +27,7 @@ pub(crate) mod kennung;
 pub(crate) mod mass;
 pub(crate) mod oeffnung;
 pub(crate) mod rohbau;
+pub(crate) mod rohbauplan; // PLN-15
 pub(crate) mod schraffur;
 pub(crate) mod stift;
 #[cfg(test)]

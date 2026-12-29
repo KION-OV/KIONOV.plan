@@ -389,7 +389,6 @@ pub(crate) fn beispielstrecke(
     verbinden(b, netz, gruppe, [(ix, von), (ix, nach)], z, size)
 }
 /// KOD-06: Steigleitung von Höhe `z` in Geschoss `ix` bis `z` darüber.
-#[cfg(test)]
 pub(crate) fn beispielsteig(b: &mut Book, netz: &str, p: Pt, ix: usize, z: f64, size: [f64; 2]) -> Result<[u32; 3], String> {
     verbinden(b, netz, 1, [(ix, p), (ix + 1, p)], z, size)
 }
