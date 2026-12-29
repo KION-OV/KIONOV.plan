@@ -35,3 +35,17 @@ Prüfhaus aus [BRA-01](../BRA-01/Brandabschnitte.md) mit 10 × 6 m und zwei Gesc
 | BA 2 gegen außen | 6 · 6 − 2 · 2 = 32 | 1,439712 + 0,719856 = 2,159568 | 29,840432 |
 
 Erwartete Meldungen: Lichtkuppel 1 öffnet das Dach über BA 2 auf 1,44 m² und ist nicht belegt. Lichtkuppel 2 liegt über BA 1 und BA 2. Eine Leitung 100 × 100 mm passt durch den Lüfter, eine Leitung 250 × 250 mm nicht (halbe Seite 125 mm, Radius 100 mm).
+
+## 3 · Dach nach dem Wintergarten
+
+Haus aus [BIM-38](../BIM-38/Vorbauten.md) mit 10 × 8 m Außenmaß und 40 cm dicken Wänden. Der Wintergarten mit 4 × 3 m Außenmaß liegt vor der Südwand zwischen x = 3 und 7 m sowie y = 8 und 11 m. Hier entsteht er zuerst, danach folgen Gebäude und Dach.
+
+| Nr. | Größe | Rechnung | Erwartet |
+|---|---|---|---:|
+| Z1 | Boden- und Dachplatte in den Wandachsen | 9,60 · 7,60 | 72,96 m² |
+| Z2 | Dachumriss in der Außenwandflucht | 10,00 · 8,00 | 80,00 m² |
+| Z3 | Von Hand gezeichnetes Dach 10 × 11 m über dem Wintergarten | 4,00 · 3,00 | 12,00 m² mit Hinweis |
+
+Mit den Wänden des Wintergartens wäre der Dachumriss 80 + 12 = 92 m² groß gewesen.
+
+Das Glasdach schließt 2,65 m über dem Fußboden an und fällt auf 3 m um 0,45 m. Seine Neigung ist 0,15, die Oberkante liegt an der Hauswand bei 2,65 + 0,10 · √(1 + 0,15²) = 2,751 m. Das Flachdach liegt auf der Dachplatte über 2,80 m Raumhöhe. Ein Überstand von 50 cm hat dort Luft. Einen Meter tiefer liegt seine Unterseite unter 2,75 m und schneidet das Glasdach.

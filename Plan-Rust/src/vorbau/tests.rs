@@ -11,6 +11,7 @@ use crate::referenzgebaeude::{leer, oeffnen, wand, zeichnen, Achse};
 
 mod agent;
 mod bedienung;
+mod dachlage; // BIM-47
 
 /// Toleranz aus dem Prüfblatt.
 const TOL: f64 = 1e-5;

@@ -108,7 +108,7 @@ impl Plan {
     /// Index des Dachs der aktiven Ebene an diesem Punkt. Trifft Dachlinien
     /// und den Dachüberstand außerhalb des Gebäudes.
     pub(crate) fn dach_bei(&self, p: Pt, tol: f64) -> Option<usize> {
-        let gebaeude = super::umriss::aus_waenden(&self.doc).ok();
+        let gebaeude = super::umriss::hausflucht(&self.doc, &self.book).ok();
         daecher(&self.book).iter().enumerate().find_map(|(i, d)| {
             if self.dach_ebene(d) != Some(self.book.index()) {
                 return None;
@@ -244,7 +244,7 @@ impl Plan {
             if punkte.len() >= 3 && punkte[0].dist(q) < tol {
                 self.dach_polygon_schliessen();
             } else if punkte.is_empty()
-                && super::umriss::aus_waenden(&self.doc).is_ok_and(|u| innen(&u, raw))
+                && super::umriss::hausflucht(&self.doc, &self.book).is_ok_and(|u| innen(&u, raw))
             {
                 let v = self.rahmen.dach.vorgabe.clone();
                 let r = self.dach_aus_gebaeude(raw, &v);
@@ -300,7 +300,7 @@ impl Plan {
         let Some(z) = zeiger else { return };
         let w = &self.rahmen.dach;
         if w.punkte.is_empty() {
-            if let Ok(u) = super::umriss::aus_waenden(&self.doc) {
+            if let Ok(u) = super::umriss::hausflucht(&self.doc, &self.book) {
                 if innen(&u, z) {
                     let pts: Vec<Pos2> = u.iter().map(|&a| map(a)).collect();
                     p.add(Shape::dashed_line(&[pts.clone(), vec![pts[0]]].concat(), Stroke::new(1.6f32, TEAL), 7., 4.));
