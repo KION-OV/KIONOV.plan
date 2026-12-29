@@ -23,6 +23,7 @@ pub(crate) use wand::sample_wall_socket;
 pub(crate) mod fachmodell;
 pub(crate) mod trinkwasser; // SAN-01
 pub(crate) mod uebergabe; // LAND-10
+pub(crate) mod installation; // PLN-19
 pub(crate) mod luftkanal; // LUE-04
 mod koordination;
 pub(crate) mod raumtyp; // BIM-35

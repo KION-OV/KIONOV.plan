@@ -1100,22 +1100,22 @@ pub(crate) fn grundriss_ordnen(d: &mut Drawing, doc: &Doc, book: &Book, m: &Meta
     };
     crate::text::papierbild::ordnen(d, Some(&handlagen(book, ix, &v)), None);
 }
-/// Grundriss vor der Anordnung der Texte. Wer noch Zeichen ergänzt, hält erst
-/// deren Platz mit [`Drawing::freihalten`] frei und ordnet danach.
-pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
+/// PLN-19: Bauteile eines Geschosses ohne Maßketten, Raumstempel und freie
+/// Texte, als Unterlage für die Pläne der Haustechnik. Lage wie [`lage`].
+pub(crate) fn unterlage(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
     let model = match &book.house {
         Some(h) if ix < h.levels.len() => h.doc(doc, ix),
         None if ix == 0 => doc,
         _ => return Err("Das Geschoss fehlt.".into()),
     };
-    let v = View::neu(model, m.scale);
     let mut d = Drawing::default();
-    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
-    if let Some(e) = &einheiten {
-        e.flaechen(&mut d, |p| v.at(p));
-    }
-    let hallen = crate::halle::drucken(&mut d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
-    let mut blocked = structures(&mut d, model, book, &v, m);
+    bauteile(&mut d, doc, book, model, m, ix, &View::neu(model, m.scale));
+    Ok(d)
+}
+/// Zeichnet alle Bauteile eines Geschosses und liefert die belegten Flächen.
+fn bauteile(d: &mut Drawing, doc: &Doc, book: &Book, model: &Doc, m: &Meta, ix: usize, v: &View) -> Vec<Rect> {
+    let hallen = crate::halle::drucken(d, (doc, book), ix, v.mm, |p| v.at(p)); // BIM-42
+    let mut blocked = structures(d, model, book, v, m);
     blocked.extend(hallen);
     for (id, wall) in crate::schichten::modell(model, book) {
         use crate::schichten::Lage;
@@ -1136,14 +1136,31 @@ pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Re
             d.path([a, b, c1, d1, a], INK, 0.12);
         }
     }
-    fassaden(&mut d, doc, book, ix, &v); // BIM-15
-    crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
-    crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
-    crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
-    crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10
-    crate::keller::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
-    crate::schornstein::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
-    stairs(&mut d, book, ix, &v, &mut blocked);
+    fassaden(d, doc, book, ix, v); // BIM-15
+    crate::erschliessung::drucken(d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::vorbau::drucken(d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
+    crate::balkon::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
+    crate::aussenleitungen::drucken(d, doc, book, ix, |p| v.at(p)); // LAND-10
+    crate::keller::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    crate::schornstein::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-37
+    stairs(d, book, ix, v, &mut blocked);
+    blocked
+}
+/// Grundriss vor der Anordnung der Texte. Wer noch Zeichen ergänzt, hält erst
+/// deren Platz mit [`Drawing::freihalten`] frei und ordnet danach.
+pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
+    let model = match &book.house {
+        Some(h) if ix < h.levels.len() => h.doc(doc, ix),
+        None if ix == 0 => doc,
+        _ => return Err("Das Geschoss fehlt.".into()),
+    };
+    let v = View::neu(model, m.scale);
+    let mut d = Drawing::default();
+    let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
+    if let Some(e) = &einheiten {
+        e.flaechen(&mut d, |p| v.at(p));
+    }
+    let mut blocked = bauteile(&mut d, doc, book, model, m, ix, &v);
     if d.marks.is_empty() {
         return Err("Der Grundriss ist leer.".into());
     }
