@@ -82,7 +82,7 @@ Die Sollwerte stehen in [Pruefblatt.csv](Pruefblatt.csv). Sie wurden aus dem Ent
 
 ### Berichtigungen vor dem ersten Vergleich
 
-Beide Punkte fielen beim Gegenlesen des Quelltexts auf. Zu diesem Zeitpunkt war das Modell noch nicht gelaufen. Die neuen Werte sind von Hand gerechnet.
+Beide Punkte fielen beim Gegenlesen des Quelltexts auf, bevor das Modell zum ersten Mal lief. Die neuen Werte sind von Hand gerechnet.
 
 | Kennung | Alt | Neu | Grund |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ Beide Punkte fielen beim Gegenlesen des Quelltexts auf. Zu diesem Zeitpunkt war 
 
 ### Abgleich mit dem Dachstand vom 28. Dezember 2026
 
-Der Stand mit Rinnen, Fallrohren, Dacheinbauten und Erschließung ändert kein Sollmaß. Grundlage ist der Vergleich des Quelltexts, das Modell ist auch danach noch nicht gelaufen.
+Der Stand mit Rinnen, Fallrohren, Dacheinbauten und Erschließung ändert kein Sollmaß. Grundlage war der Vergleich des Quelltexts. Der gemeinsame Testlauf vom 29. Dezember 2026 bestätigt das.
 
 | Kennung | Ergebnis |
 | --- | --- |

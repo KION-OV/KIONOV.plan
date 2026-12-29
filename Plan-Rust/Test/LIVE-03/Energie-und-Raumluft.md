@@ -1,6 +1,6 @@
 # LIVE-03 · Wärmeverluste und Raumluft beim Zeichnen
 
-**Stand: Entwurf. Im ersten gemeinsamen Testlauf am 28. Dezember 2026 schlug ein Prüffall fehl. Die Ursache ist behoben, der nächste Lauf steht aus. Rechenzeiten sind noch nicht gemessen.**
+**Stand 29. Dezember 2026: Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Rechenzeiten sind noch nicht gemessen.**
 
 Sobald Wände einen Raum bilden, zeigt die Kennzahlenleiste den Wärmeverlust, die Heizlast je Raum und die Luftmengen. Fehlende Angaben ergänzt ein Überschlag mit Startannahmen. Jede Annahme steht mit Quelle unter „Damit wurde gerechnet“. Eine Angabe im Projekt geht immer vor. Ins Projekt wird nichts geschrieben.
 

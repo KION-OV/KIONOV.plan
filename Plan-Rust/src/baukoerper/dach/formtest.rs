@@ -188,6 +188,12 @@ fn hoehen_an_ausgewaehlten_stellen() {
     for (y, z) in [(0.5, 1.), (1., 2.), (2.5, 3.), (4., 4.), (7.5, 1.)] {
         near(hoehe(&f, pt(5., y)).unwrap(), T + z, 1e-9);
     }
+    // Rund um Knick und First gibt es keine Lücke, auch nicht durch Rundung.
+    for y in [1., 4., 7.] {
+        for d in [-1e-12, -1e-15, 0., 1e-15, 1e-12] {
+            assert!(hoehe(&f, pt(5., y + d)).is_some(), "Lücke bei y = {y} + {d:e}");
+        }
+    }
     // Die Ecken der Streifen liegen auf dem Kreis um (4 | −3) mit 5 m Radius.
     let f = tonnendach().flaechen().unwrap();
     assert_eq!(f.len(), 16);

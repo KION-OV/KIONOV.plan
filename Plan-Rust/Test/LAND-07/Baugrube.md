@@ -55,7 +55,7 @@ In [erdtest.rs](../../src/gelaende/erdarbeit/hanghaus/formen/erdtest.rs):
 
 ## Stand der Prüfung
 
-Das unabhängige Raster ist gelaufen. Die Rust-Tests sind geschrieben. Ihr Lauf und die Bilder `Baugrube-Phase-1` bis `Baugrube-Phase-4` und `Baugrube-Pruefen` folgen im gemeinsamen Prüflauf.
+Das unabhängige Raster ist gelaufen. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Bilder `Baugrube-Phase-1` bis `Baugrube-Phase-4` und `Baugrube-Pruefen` sind aufgenommen und angesehen.
 
 ## Offen
 

@@ -96,9 +96,9 @@ Die Tests liegen in [`src/halle/tests.rs`](../../src/halle/tests.rs), dazu [Bedi
 
 Im ersten gemeinsamen Prüflauf vom 28. Dezember 2026 bestanden 31 von 32 Tests zu diesem Paket, darunter alle mit Handrechnung.
 
-`jede_operation_mit_fehlender_angabe` schlug fehl. Der Test legte eine zweite Tiefgarage genau auf TG-01, PLAN lehnte die doppelten Stützen zu Recht ab. Die zweite Garage liegt im Test jetzt im Erdgeschoss. Programm und Sollwerte sind unverändert. Die Wiederholung im nächsten gemeinsamen Prüflauf steht aus.
+`jede_operation_mit_fehlender_angabe` schlug fehl. Der Test legte eine zweite Tiefgarage genau auf TG-01, PLAN lehnte die doppelten Stützen zu Recht ab. Die zweite Garage liegt im Test jetzt im Erdgeschoss. Programm und Sollwerte sind unverändert. Im Lauf vom 29. Dezember 2026 bestehen alle Tests.
 
-Die Fensterprobe enthält acht neue Bilder: Übersicht, Formular der Halle, Engstelle, Formular der Tiefgarage, Grundriss der Halle, Grundriss der Tiefgarage, Schnitt und 3D. Sie sind vorbereitet und noch nicht angesehen.
+Die Fensterprobe enthält acht neue Bilder: Übersicht, Formular der Halle, Engstelle, Formular der Tiefgarage, Grundriss der Halle, Grundriss der Tiefgarage, Schnitt und 3D. Sie sind aufgenommen und angesehen.
 
 ## Offen
 

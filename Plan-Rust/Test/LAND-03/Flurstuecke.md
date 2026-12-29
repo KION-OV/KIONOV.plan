@@ -2,7 +2,7 @@
 
 28. Dezember 2026 · nur erfundene Daten · [Handrechnung](Handrechnung.md) · [Prüffall](Flurstuecke.geojson) · [Flurstücke](../../src/grundstueck/flurstuecke.rs) · [Umgebung](../../src/grundstueck/umgebung.rs) · [Austausch](../../src/grundstueck/austausch.rs) · [Tests](../../src/grundstueck/landtest.rs)
 
-**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Anwendung und Testprogramm sind übersetzt. **Die Tests sind noch nicht gelaufen**, sie folgen im gemeinsamen Lauf der LAND-Pakete. Bis dahin ist keine Zahl aus dem Programm mit der Handrechnung verglichen.
+**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
 
 ## Bedienung
 
@@ -42,7 +42,7 @@ Der KI-Agent nutzt den Fachauftrag **Flurstücke und Umgebung** mit denselben Fa
 
 - Testlauf und Prüfbilder. Vorbereitet sind `Flurstuecke-Kataster`, `Flurstuecke-Verbunden`, `Flurstuecke-Geteilt` und `Umgebung-Ebenen`.
 - Echte Katasterdaten, amtliche Toleranzen und die Fachabnahme.
-- Austausch als DXF und GML. Umgesetzt in [LAND-15](../LAND-15/Austauschformate.md), Testlauf steht aus.
+- Austausch als DXF und GML ist umgesetzt in [LAND-15](../LAND-15/Austauschformate.md).
 - Ein Luftbild erscheint nur mit seinem Rahmen. Das Bild selbst wird noch nicht gezeichnet.
 - Einzelne Bäume aus OSM liest der vorhandene Import nicht. Sie lassen sich von Hand eintragen.
 - Die Umgebung erscheint im Lageplan und im Grenzschnitt, noch nicht im 3D-Modell.

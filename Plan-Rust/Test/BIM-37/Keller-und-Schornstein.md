@@ -65,17 +65,15 @@ Vor dem ersten Vergleich festgelegt, mit frei gewählten Prüfwerten: [Keller](H
 
 ## Prüfstand
 
-Stand 28. Dezember 2026, Arbeitszweig mit dem gemeinsamen Stand e61e2c0.
+Stand 29. Dezember 2026: Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
 
-- **Keller:** Tests und App ließen sich vor dem Zusammenführen übersetzen. Die Tests sind noch nicht ausgeführt.
-- **Schornstein:** Noch nicht übersetzt und nicht ausgeführt. Das geschieht im gemeinsamen Prüflauf.
-- **Zusammengeführter Stand:** Nur gelesen, noch nicht übersetzt.
+Die Läufe davor zeigten einen Fehler in beiden Bereichen: Eine Änderung am Modell, die einen neuen Mangel auslöst, wurde nicht gemeldet. Keller und Schornstein melden sie jetzt sofort.
 
-Geschrieben sind 18 Tests zum Keller, 20 zum Schornstein, zwei zur gemeinsamen Maske und zwei zu den Prüfbildern. Sie decken Handrechnung, Speichern und Öffnen, Zurücknehmen, alte Projekte, Meldungen, Mengen, Schnitt, IFC in beiden Fassungen, Fachaufträge und die Bedienung mit der Maus in vier Fenstergrößen ab.
+Es gibt 18 Tests zum Keller, 20 zum Schornstein, zwei zur gemeinsamen Maske und zwei zu den Prüfbildern. Sie decken Handrechnung, Speichern und Öffnen, Zurücknehmen, alte Projekte, Meldungen, Mengen, Schnitt, IFC in beiden Fassungen, Fachaufträge und die Bedienung mit der Maus in vier Fenstergrößen ab.
 
 ### Bilder
 
-Die Prüfbilder sind vorbereitet, aber noch nicht aufgenommen und nicht angesehen.
+Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
 | Bild | Zu sehen |
 |---|---|
@@ -91,7 +89,6 @@ Die Prüfbilder sind vorbereitet, aber noch nicht aufgenommen und nicht angesehe
 
 ## Offen
 
-- Die Tests und Prüfbilder laufen erst im gemeinsamen Prüflauf. Bis dahin ist kein Sollwert mit dem Programm verglichen.
 - Reicht der Zug über First, Kehle oder Dachrand, entsteht keine Dachöffnung. Das Programm meldet den Mangel. Diese Grenze stammt aus BIM-24.
 - Einzelne Sparren und Wechsel sind nicht im Modell. Ausgespart wird der Dachaufbau mit seiner Sparrenlage.
 - Mehrzügige Schornsteine, Formstücke, Abdeckung und Verwahrung fehlen.

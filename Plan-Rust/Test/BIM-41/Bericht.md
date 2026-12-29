@@ -1,6 +1,6 @@
 # BIM-41 · Ausbau
 
-**Stand 28. Dezember 2026:** Umgesetzt. Tests sind geschrieben, aber noch nicht gelaufen. Sie laufen im gemeinsamen Testlauf, dort entstehen auch die Prüfbilder.
+**Stand 29. Dezember 2026:** Umgesetzt. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
 Die Sollwerte stehen im [Prüfblatt](Pruefblatt.md). Sie sind von Hand gerechnet und lagen vor dem ersten Programmlauf fest. Das Paket erweitert den Innenausbau aus BIM-17.
 

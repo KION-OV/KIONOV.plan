@@ -43,7 +43,7 @@ Der Fachauftrag **Baugrund eintragen** nutzt dieselbe Operation wie die Hand. Er
 
 ## Stand der Prüfung
 
-Die Tests sind geschrieben. Ihr Lauf und die Bilder `Baugrund-Abweichend`, `Baugrund-Abgeleitet` und `Baugrund-Abfrage` folgen im gemeinsamen Prüflauf.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Bilder `Baugrund-Abweichend`, `Baugrund-Abgeleitet` und `Baugrund-Abfrage` sind aufgenommen und angesehen.
 
 ## Offen
 

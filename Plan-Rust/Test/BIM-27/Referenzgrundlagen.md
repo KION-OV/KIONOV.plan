@@ -1,6 +1,6 @@
 # BIM-27 · Grundlagen für große Referenzgebäude
 
-Stand 28. Dezember 2026. **Alle Teile sind umgesetzt, und die Tests dieses Pakets bestehen. Die Prüfbilder sind noch nicht angesehen.**
+Stand 29. Dezember 2026. **Alle Teile sind umgesetzt, die Tests dieses Pakets bestehen und die Prüfbilder sind angesehen.**
 
 Hotel, Bürohaus und Mehrfamilienhaus brauchen zwei Treppenhäuser, benannte Räume und einige Hundert Öffnungen. Dieses Paket schafft dafür die Grundlagen. Alle Angaben in diesem Bericht sind synthetisch.
 
@@ -123,7 +123,7 @@ In den Eigenschaften und im Typeditor lässt sich der Kern einer Innenwand jetzt
 | Öffnungsreihe in einem Schritt | fertig | bestanden |
 | Auswahl am Einstieg | fertig | bestanden |
 | Innenwände aus Stahlbeton und Brettsperrholz | fertig | bestanden |
-| Prüfbilder | herstellbar | noch nicht angesehen |
+| Prüfbilder | fertig | angesehen |
 
 Geprüft am 28. Dezember 2026 unter Linux mit dem Commit `6b2eb51`, zusammen mit den Referenzgebäuden aus BIM-20 und BIM-28 bis BIM-31. Von 2.627 ausgeführten Tests bestanden 2.616. 17 weitere sind im Quelltext als ausgelassen markiert.
 

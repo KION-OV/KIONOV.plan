@@ -4,7 +4,7 @@
 
 ## Stand der Prüfung
 
-Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests in `aussenleitungen/tests` enthalten sie. Im ersten gemeinsamen Testlauf vom 28. Dezember 2026 schlugen fünf Tests fehl. Die Sollwerte der Handrechnung blieben unverändert. Die Korrekturen sind eingearbeitet, der nächste Testlauf steht noch aus. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests in `aussenleitungen/tests` enthalten sie. Im ersten gemeinsamen Testlauf vom 28. Dezember 2026 schlugen fünf Tests fehl. Die Sollwerte der Handrechnung blieben unverändert. Nach den Korrekturen bestehen im Lauf vom 29. Dezember 2026 alle. Am Bildschirm ist die Bedienung noch nicht abgenommen.
 
 | Befund im Testlauf | Korrektur |
 | --- | --- |

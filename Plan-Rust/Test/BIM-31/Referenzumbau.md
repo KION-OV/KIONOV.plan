@@ -174,7 +174,7 @@ Stand 28.12.2026, Commit 587cfa3, Testlauf unter Linux:
 - Alle 92 Werte des Prüfblatts stimmen im ersten vollständigen Lauf mit dem Modell überein. Kein Sollwert wurde geändert.
 - Alle acht Tests des Referenzumbaus und der Test zum Herstellen der elf Prüfbilder bestehen.
 - Der Aufbau hat einen Fehler in PLAN gezeigt: Bei mehreren Geschossen konnte die Ausstattung einer neuen Tür oder eines neuen Fensters bei einer Öffnung in einem anderen Geschoss landen. Er ist in der Fachoperation behoben und hat einen eigenen Test.
-- Offen sind der Lauf unter Windows und die Durchsicht der Prüfbilder. Die technische Prüfung ist keine fachliche Abnahme.
+- Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus. Die technische Prüfung ist keine fachliche Abnahme.
 
 ## Grenzen
 

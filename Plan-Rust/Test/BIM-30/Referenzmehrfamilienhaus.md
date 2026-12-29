@@ -227,7 +227,7 @@ Stand 28. Dezember 2026, erster vollständiger Testlauf unter Linux mit Commit `
 - `baustoffe_folgen_den_wandtypen` hat einen Fehler im Gebäude gezeigt. Der Typ der leichten Wände hieß „Innenwand 12“ wie der Grundtyp des leeren Blatts. PLAN hat deshalb diesen Grundtyp ohne Schichten verwendet. Der Typ heißt jetzt „Innenwand leicht 12“, und der Test verlangt für jede Wand einen Schichtaufbau aus dem erwarteten Baustoff. **Nach dieser Korrektur gab es noch keinen Testlauf.**
 - `bildspuren_bleiben_korrigierbar_und_gebunden` gehört zur Bildserie. Die Kennung der Zuordnung weicht von der gespeicherten Testreihe ab. Die Bildserie und ihre Testdaten sind gegenüber dem Hauptzweig unverändert. Ob es am Wechsel von Windows zu Linux liegt, ist nicht geprüft.
 
-Offen sind der Testlauf nach der Korrektur, der Lauf unter Windows und die Durchsicht der acht Prüfbilder und der Pläne. Die technische Prüfung ist keine fachliche Abnahme.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Korrektur ist enthalten. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus. Die technische Prüfung ist keine fachliche Abnahme.
 
 **Früherer Abbruch.** PLAN lehnte Innenwände mit Betonkern ohne Dämmung zunächst ab. Das betraf Treppenraum und Schacht und ist seit BIM-27 behoben.
 

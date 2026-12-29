@@ -4,7 +4,7 @@
 
 ## Stand der Prüfung
 
-Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests `garten_…` enthalten sie. Im ersten gemeinsamen Testlauf vom 28. Dezember 2026 ist davon einer fehlgeschlagen: Beim IFC-Vergleich zählte er die fünf Türen des Beispielhauses zum Gartentor dazu. Die Zählung ist berichtigt, der Sollwert von einem Tor bleibt. Der berichtigte und der neue Test für mehrere Häuser sind noch nicht ausgeführt. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Vergleich fest. Die Tests `garten_…` enthalten sie. Im ersten gemeinsamen Testlauf vom 28. Dezember 2026 ist davon einer fehlgeschlagen: Beim IFC-Vergleich zählte er die fünf Türen des Beispielhauses zum Gartentor dazu. Die Zählung ist berichtigt, der Sollwert von einem Tor bleibt. Im Lauf vom 29. Dezember 2026 bestehen alle Tests, auch der neue für mehrere Häuser. Am Bildschirm ist die Bedienung noch nicht abgenommen.
 
 ## Was die Aufgabe leistet
 

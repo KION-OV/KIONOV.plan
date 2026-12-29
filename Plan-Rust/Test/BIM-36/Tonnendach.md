@@ -93,12 +93,12 @@ Der Aufbau wurde an einer handgeschriebenen Datei mit IfcOpenShell 0.8.5 geprüf
 
 ## Grenzen und offene Punkte
 
-- **Erster gemeinsamer Testlauf am 28. Dezember 2026:** Drei Tests in `dach/tonnentest.rs` schlugen fehl. Die Korrekturen sind geschrieben, der zweite Lauf steht aus.
+- **Erster gemeinsamer Testlauf am 28. Dezember 2026:** Drei Tests in `dach/tonnentest.rs` schlugen fehl. Nach den Korrekturen bestehen im Lauf vom 29. Dezember 2026 alle.
   - Der Auszug zur Absturzsicherung nannte je Giebel 16 Randstücke. Er wurde dadurch zu lang, und das Dach fehlte für den KI-Agenten ganz. Jetzt steht jeder Giebel als ein Rand darin und heißt auch am flachen Scheitel Ortgang.
   - Fehler in der Vorgabe: Die Grenze für die Sehnen gilt senkrecht zur Sehne, gemessen wurde lotrecht. An der Traufe ergibt derselbe Abstand lotrecht 0,858 mm.
   - Fehler in der Vorgabe: Der IFC-Leser in PLAN zeichnet je angefangene 11,25° eine Sehne. Damit fehlen 3,6 % am Volumen, angenommen war höchstens 1 %. In der Datei stehen die genauen Bögen und das genaue Volumen.
 - In der IFC-Ansicht von PLAN erscheint der Bogen deshalb kantiger als im eigenen 3D.
-- Die Prüfbilder „Dachform-Tonnendach-Fenster“ und „Dachform-Tonnendach-Schnitt“ sind vorbereitet, aber noch nicht aufgenommen und angesehen.
+- Die Prüfbilder „Dachform-Tonnendach-Fenster“ und „Dachform-Tonnendach-Schnitt“ sind aufgenommen und angesehen.
 - Raumhülle und Tragangaben lesen weiter die ebenen Streifen. Ihre Dachfläche liegt im Beispiel um 0,06 % unter dem Kreis. Im Überstand liegen die Streifen etwas flacher als der gezeichnete Bogen.
 - Die Unterseite steht in IFC als Linienzug aus 64 Sehnen. Sie ist geometrisch kein Kreis, weil die lotrechte Dicke mit der Neigung wächst. Über einem schrägen Giebel ist das ganze Dach ein Dreiecksnetz.
 - Ein vorhandenes Tonnendach behält seine Traufhöhe. Weil das Auflager jetzt mit der steileren Neigung an der Traufe rechnet, liegt es wenige Zentimeter zu tief, bis „Traufe auf Auflager setzen“ gewählt wird.

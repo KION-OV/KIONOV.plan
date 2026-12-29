@@ -124,9 +124,9 @@ Die Fensterprobe hat acht neue Bilder: Übersicht, Anlegen, Einsetzen, Vorschau,
 
 ## Stand
 
-Kern, Fachauftrag, Fenster, Tests und Prüfbilder sind geschrieben. Die erste Fassung übersetzt fehlerfrei. Die Erweiterung mit Kopien, Änderungen am Typ, gespiegelten Möbeln, weiteren Bauteilen und IFC-Gruppen ist noch nicht übersetzt.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Eingeschlossen sind Kopien, Änderungen am Typ, gespiegelte Möbel, weitere Bauteile und IFC-Gruppen. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
-Im ersten gemeinsamen Testlauf brachen alle Prüfungen am Prüfhaus schon beim Aufbau des Prüfhauses ab. Die Badwände hatten einen Wandtyp mit 80 mm Tragschicht, PLAN verlangt mindestens 100 mm. Die Wände bleiben 10 cm dick wie in der Handrechnung und haben jetzt keinen Schichtaufbau. Ein weiterer Lauf steht aus, ebenso der Vergleich mit beiden Prüfblättern. Die Bilder der Fensterprobe sind nicht aufgenommen, das Fenster ist also noch nicht am Bildschirm geprüft.
+Im ersten gemeinsamen Testlauf brachen die Prüfungen schon beim Aufbau des Prüfhauses ab. Die Badwände hatten einen Wandtyp mit 80 mm Tragschicht, PLAN verlangt mindestens 100 mm. Die Wände bleiben 10 cm dick wie in der Handrechnung und haben jetzt keinen Schichtaufbau.
 
 ## Offene Punkte
 

@@ -2,7 +2,7 @@
 
 28. Dezember 2026 · nur erfundene Daten · [Handrechnung](Handrechnung.md) · [OSM-Prüffall](Umgebung.osm) · [Körper](../../src/grundstueck/umgebung/koerper.rs) · [Luftbild](../../src/grundstueck/dialog/luftbild.rs) · [Szene](../../src/raum/umfeld.rs) · [Tests](../../src/grundstueck/umfeldtest.rs)
 
-**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. **Anwendung und Tests sind noch nicht übersetzt, kein Test ist gelaufen.** Beides folgt im gemeinsamen Lauf der LAND-Pakete. Bis dahin ist keine Zahl aus dem Programm mit der Handrechnung verglichen und kein Prüfbild angesehen.
+**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
 ## Bedienung
 
@@ -44,7 +44,6 @@ Der KI-Agent schaltet Ebenen mit dem Vorgang `ebene_zeigen` im Fachauftrag **Flu
 
 ## Offen
 
-- Testlauf und Prüfbilder. Vorbereitet sind `Umgebung-3D` und `Umgebung-Luftbild`.
 - Bäume mit Höhe in OSM: Die Angabe zählt ab Boden, PLAN speichert absolute Höhen. Die Höhe bleibt offen und wird gemeldet.
 - Einzelne Punkte aus GeoJSON liest der Import weiterhin nicht.
 - Das Höhensystem einer Ebene wird nicht mit dem des Geländes verglichen. Bei verschiedenen Systemen stehen Gebäude zu hoch oder zu tief.

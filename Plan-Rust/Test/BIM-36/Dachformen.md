@@ -126,11 +126,11 @@ Dachziegel auf dem Tonnendach bleiben möglich. PLAN weist darauf hin, dass der 
 
 ## Prüfbilder
 
-Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf Formen in 3D, davon das Mansarddach mit Gaube und das Tonnendach mit Dachfenster, drei Schnitte und das Dachwerkzeug mit Sparrenlage. Sie sind vorbereitet, aber noch nicht aufgenommen und angesehen.
+Haus mit 10 × 8 m Außenmaß. Die neun Bilder heißen `Dachform-…`: fünf Formen in 3D, davon das Mansarddach mit Gaube und das Tonnendach mit Dachfenster, drei Schnitte und das Dachwerkzeug mit Sparrenlage. Sie sind aufgenommen und angesehen.
 
 ## Grenzen und offene Punkte
 
-- **Erster gemeinsamer Testlauf am 28. Dezember 2026:** Sechs Tests zu den Dachformen schlugen fehl. Die Korrekturen sind geschrieben, der zweite Lauf steht aus.
+- **Erster gemeinsamer Testlauf am 28. Dezember 2026:** Sechs Tests zu den Dachformen schlugen fehl. Nach den Korrekturen bestehen im Lauf vom 29. Dezember 2026 alle.
   - Am Sheddach verband PLAN die Ortgänge benachbarter Sheds über den Höhensprung hinweg zu einer Linie und nannte 20,100 statt 21,541 m. Linien verbinden sich jetzt nur noch bei gleicher Höhe.
   - Fehler in der Vorgabe: Am Mansarddach mit Gaube war erwartet, dass 45° abgelehnt werden. Dabei fehlte, dass mit der Neigung auch der Knick weiter hinten liegt. Die Gaube passt. Die Ablehnung prüft jetzt ein tieferer Knick.
   - Nach einer Rücknahme bleibt das Gespräch mit dem KI-Agenten im Projekt. Der Test zur Shedverglasung vergleicht deshalb alles außer dem Gespräch.

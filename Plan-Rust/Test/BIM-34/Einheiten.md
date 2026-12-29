@@ -6,7 +6,7 @@ Räume lassen sich zu Wohnungen und anderen Nutzungseinheiten zusammenfassen, au
 
 ## Prüfstand
 
-Programm und Tests sind geschrieben. Die Tests laufen im gemeinsamen Durchgang aller Pakete, ihr Ergebnis steht noch aus. Die acht Prüfbilder sind vorbereitet und noch nicht aufgenommen.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
 ## Umfang
 

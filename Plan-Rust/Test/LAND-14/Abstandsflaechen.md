@@ -4,7 +4,7 @@
 
 **Das Regelprofil „muster-ortsregel“ ist frei erfunden.** PLAN liefert keine Rechtswerte. Örtliche Vorgaben folgen mit EUR-08.
 
-**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. **Anwendung und Tests sind noch nicht übersetzt und nicht gelaufen**, beides folgt im gemeinsamen Lauf der LAND-Pakete. Bis dahin ist keine Zahl aus dem Programm mit der Handrechnung verglichen. Auch die Prüfbilder sind noch nicht erzeugt.
+**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
 ## Bedienung
 
@@ -76,4 +76,4 @@ Der KI-Agent trägt Ansätze über denselben Fachauftrag **Baufenster und Auflag
 
 ## Offen
 
-Ansätze für Balkone, Vordächer und Wintergärten, eine gemeinsame Prüfung mehrerer Häuser, Übersetzung und Testlauf, die Prüfbilder `Abstandsflaechen-Lageplan` und `Abstandsflaechen-Schnitt`, echte örtliche Vorgaben mit EUR-08 und die Fachabnahme.
+Ansätze für Balkone, Vordächer und Wintergärten, eine gemeinsame Prüfung mehrerer Häuser, echte örtliche Vorgaben mit EUR-08 und die Fachabnahme.

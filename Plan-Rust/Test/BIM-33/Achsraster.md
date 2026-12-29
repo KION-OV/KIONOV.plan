@@ -187,16 +187,14 @@ Die Bruttowandfläche der Außenwände im Gebäude ergibt sich aus der Handrechn
 
 ## Prüfstand
 
-Stand 29. Dezember 2026: Im gemeinsamen Testlauf des Blocks (`f23d2bd`) übersetzt alles, und 23 der 24 Tests zu BIM-33 bestehen. Damit stimmen Geometrie, Mengen, Dach, IFC-Ausgabe und eingelesene Raster im Abnahmefall mit der Handrechnung überein.
+Stand 29. Dezember 2026: Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Das umfasst Geometrie, Mengen, Dach, IFC-Ausgabe und eingelesene Raster im Abnahmefall.
 
-Der Test mit echten Maus- und Tastatureingaben schlug fehl. Strg+Z beendete das Achsenwerkzeug, ein danach getipptes Maß blieb ohne Wirkung. Jetzt bleibt das Werkzeug nach Rücknahme und Wiederholen aktiv. Diese Korrektur ist noch nicht übersetzt und nicht erneut geprüft.
+Der erste Lauf hatte einen Fehler gezeigt: Strg+Z beendete das Achsenwerkzeug, ein danach getipptes Maß blieb ohne Wirkung. Jetzt bleibt das Werkzeug nach Rücknahme und Wiederholen aktiv.
 
-Bilder der Fensterprobe sind vorbereitet und noch nicht aufgenommen. Es lief kein Sprachmodell.
+Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus. Es lief kein Sprachmodell.
 
 ## Offen
 
-- Den Test mit Maus- und Tastatureingaben erneut ausführen.
-- Die sechs Bilder der Fensterprobe aufnehmen und ansehen: Grundriss, Verschieben, Teilraster, neues Raster, Schnitt und 3D.
 - IFC-Datei mit Achsraster in einem zweiten Programm öffnen.
 - Das Dach folgt, wenn sein Umriss genau auf den Außenwänden lag und sich gleich aufteilt. Sonst bleibt es mit einem Hinweis stehen. Dachfenster und Solarmodule behalten ihren Ort, die Meldung nennt Konflikte.
 - Fundamente mit Wandbindung folgen ihrer Wand und hängen nicht selbst an Achsen.

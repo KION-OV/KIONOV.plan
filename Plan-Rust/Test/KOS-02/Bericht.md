@@ -1,12 +1,12 @@
 # KOS-02 · Baukosten des ganzen Gebäudes
 
-Stand 29. Dezember 2026. Im ersten gemeinsamen Lauf vom 28. Dezember scheiterten zwölf Kostentests, bevor sie einen Sollwert erreichten. Die Ursache ist behoben, ein neuer Lauf steht aus.
+Stand 29. Dezember 2026. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Im ersten Lauf waren zwölf Kostentests gescheitert, bevor sie einen Sollwert erreichten. Die Ursache ist behoben.
 
 ## Erster gemeinsamer Lauf
 
 Der Import erkennt die Sprache einer Preisdatei an ihren Einheiten, etwa „St“ und „cad“. Der erfundene Prüfkatalog enthielt nur m², m³ und kg, die in beiden Sprachen gleich heißen. Er ließ sich deshalb nicht einlesen, und alle Tests mit diesem Katalog brachen ab. Der Katalog hat jetzt eine zusätzliche Zeile je Stück. Import, Berechnung und Sollwerte sind unverändert.
 
-In diesem Lauf fehlten noch die Mengen zu Balkonen, Hallen, Vorbauten, Glaswänden und Sparrenlagen samt ihren Tests. Sie sind bisher weder übersetzt noch gelaufen.
+In diesem Lauf fehlten noch die Mengen zu Balkonen, Hallen, Vorbauten, Glaswänden und Sparrenlagen samt ihren Tests. Im Lauf vom 29. Dezember sind sie enthalten.
 
 ## Was sich ändert
 

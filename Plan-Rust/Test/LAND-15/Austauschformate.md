@@ -2,7 +2,7 @@
 
 28. Dezember 2026 · nur erfundene Daten · [Handrechnung](Handrechnung.md) · [Prüffall](../LAND-03/Flurstuecke.geojson) · [Austausch](../../src/grundstueck/austausch.rs) · [DXF](../../src/grundstueck/austausch/dxf.rs) · [GML](../../src/grundstueck/austausch/gml.rs) · [Umfang](../../src/grundstueck/austausch/umfang.rs) · [Tests](../../src/grundstueck/austausch/tests.rs)
 
-**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. **Die Tests sind noch nicht gelaufen**, sie folgen im gemeinsamen Lauf der LAND-Pakete. Bis dahin ist keine Zahl aus dem Programm mit der Handrechnung verglichen. In einem CAD- oder GIS-Programm wurde noch keine Datei geöffnet.
+**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Das Prüfbild ist aufgenommen und angesehen. In einem CAD- oder GIS-Programm wurde noch keine Datei geöffnet.
 
 ## Bedienung
 
@@ -67,7 +67,6 @@ Der KI-Agent bekommt keinen neuen Auftrag. Das Schreiben ändert kein Projekt, u
 
 ## Offen
 
-- Testlauf und das Prüfbild `Flurstuecke-Weitergeben`.
 - Dateien in verbreiteten CAD- und GIS-Programmen öffnen. Der DXF-Kopf ist knapp gehalten und wurde dort nicht geprüft.
 - Fachabnahme mit einer Vermessungsstelle.
 - Eigenes Feld für den Stand des Katasters.

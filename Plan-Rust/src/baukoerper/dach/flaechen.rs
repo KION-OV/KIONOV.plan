@@ -280,7 +280,10 @@ impl Dach {
 
 /// Höhe der Dachoberfläche über dem Bezugsgeschoss.
 pub(crate) fn hoehe(f: &[Flaeche], p: Pt) -> Option<f64> {
-    f.iter().filter(|x| innen(&x.ring, p)).map(|x| x.ebene.at(p)).reduce(f64::max)
+    let hoechste = |liegt: &dyn Fn(&[Pt]) -> bool| f.iter().filter(|x| liegt(&x.ring)).map(|x| x.ebene.at(p)).reduce(f64::max);
+    // Auf einer gemeinsamen Kante liegt der Punkt durch Rundung mitunter in keiner Fläche.
+    let am_rand = |r: &[Pt]| (0..r.len()).any(|i| super::werkzeug::abstand(p, r[i], r[(i + 1) % r.len()]) < 1e-6);
+    hoechste(&|r| innen(r, p)).or_else(|| hoechste(&am_rand))
 }
 
 /// Schnitt durch die Dachflächen: (x0, z0, x1, z1) entlang a → b.

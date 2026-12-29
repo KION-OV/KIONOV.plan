@@ -49,7 +49,7 @@ Der erste gemeinsame Testlauf vom 28. Dezember 2026 hat App und Tests übersetzt
 - Ein Wintergarten ließ sich an der Innenseite der Hauswand anbauen. Vordach und Wintergarten lehnen das jetzt mit Hinweis ab.
 - Die übrigen Fehler lagen in den Prüfungen selbst. Sie ließen die Rinne vor dem Vordach und das Dachgefälle von 2 % außer Acht oder zählten eine Zeichnung des Prüfablaufs als Änderung.
 
-Die Korrekturen sind noch nicht übersetzt und getestet. H1 bis H3 und L5 sind deshalb noch nicht bestätigt. Prüfbilder (`src/fensterprobe/vorbaubild.rs`) sind nicht aufgenommen.
+Nach den Korrekturen bestehen im gemeinsamen Testlauf vom 29. Dezember 2026 alle Tests zu diesem Paket, auch H1 bis H3 und L5. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.
 
 ## Offen
 

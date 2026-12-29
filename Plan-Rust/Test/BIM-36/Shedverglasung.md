@@ -87,11 +87,11 @@ U-Wert 1,30 W/(m²K), innen 20 °C, außen −10 °C.
 | `baukoerper/dach/shedglas/tests.rs` | Setzen, Ablehnen, Zurücknehmen, Öffnen, Wechsel der Dachform, Eingabe im Menü, Fachauftrag |
 | `heizlast/tests/shedglas.rs` | Offener U-Wert, Wärmestrom mit Angabe am Dach und mit Eingabe in der Heizlast |
 
-Das Prüfbild `Dachform-Sheddach-Heizlast` ist vorbereitet, aber noch nicht aufgenommen.
+Das Prüfbild `Dachform-Sheddach-Heizlast` ist aufgenommen und angesehen.
 
 ## Grenzen und offene Punkte
 
-- Die Tests sind geschrieben, aber noch nicht gelaufen. Sie laufen gemeinsam mit den anderen Paketen.
+- Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
 - Die Raumhülle setzt unter dem Sheddach weiter eine waagerechte Decke zum Dachraum an. Das Glas zählt trotzdem zum Raum. Dachflächen, Stirnwände und Luftraum der Sheds fehlen, ein Hinweis am Raum nennt das. Für eine offene Halle müsste das ganze Sheddach die Hülle bilden. Die Analyse kann als gedämmte Hülle bisher nur einen einzelnen Dachkörper wählen.
 - Die Energiestudie im Analysefenster und die Besonnung dort lesen eigene Flächen und enthalten die Shedverglasung nicht.
 - Mengentabelle und Mengenbericht nennen Aufbau und U-Wert am Glas weiter als offen, auch wenn sie eingetragen sind.

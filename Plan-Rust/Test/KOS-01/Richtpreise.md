@@ -2,7 +2,7 @@
 
 Stand 28. Dezember 2026 · Paket KOS-01
 
-**Prüfstand:** Tests geschrieben, noch nicht gelaufen. Die Auswertung der amtlichen Dateien unten entstand mit einem getrennten Skript und nicht mit dem Leser von PLAN.
+**Prüfstand:** Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Sie verwenden erfundene Preise. @KOS
 
 ## Umfang
 

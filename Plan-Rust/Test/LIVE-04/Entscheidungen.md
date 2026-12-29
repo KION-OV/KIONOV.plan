@@ -1,6 +1,6 @@
 # LIVE-04 · Entscheidungen mit sofortiger Rückmeldung
 
-**Stand: Entwurf, noch nicht übersetzt. Die Tests sind geschrieben, aber nicht gelaufen. Die Prüfbilder sind vorbereitet, aber nicht aufgenommen.**
+**Stand 29. Dezember 2026: Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.**
 
 ## Was dazukommt
 

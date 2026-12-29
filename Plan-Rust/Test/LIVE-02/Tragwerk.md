@@ -1,6 +1,6 @@
 # LIVE-02 · Tragwerk rechnet beim Zeichnen mit
 
-Stand 28. Dezember 2026. **Die Tests sind geschrieben, aber noch nicht gelaufen. Es gibt noch keinen Vergleich mit der Handrechnung und keine gemessenen Rechenzeiten.** Der Tragwerkskern ist ohne seine Tests übersetzt. Die vollständige Übersetzung der App und aller Tests steht noch aus. Alles folgt im gemeinsamen Prüflauf.
+Stand 29. Dezember 2026. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die Kennzahlenleiste ist an allen fünf Referenzgebäuden angesehen. Eine fachliche Abnahme steht aus.
 
 ## Was neu ist
 
@@ -52,15 +52,34 @@ Sollwerte stehen in der [Handrechnung](Handrechnung.md), festgelegt vor dem Prog
 
 | Prüfung | Sollwert | Ergebnis |
 | --- | --- | --- |
-| Raum 7,20 × 5,00 m, Spannrichtung | 5,00 m über die kurze Seite | noch nicht gelaufen |
-| Last und Summe der Auflagerkräfte | g 6,185, q 1,5 kN/m², zusammen 381,6 kN | noch nicht gelaufen |
-| Auslastung bei 18 cm | 0,92, es reichen 17 cm | noch nicht gelaufen |
-| Feldmomente nach Navier | 19,9 und 11,4 kNm/m | noch nicht gelaufen |
-| Mittelwand eingezogen | Biegeschlankheit 0,51 statt 0,92 | noch nicht gelaufen |
-| Wand darunter gelöscht | Warnung mit Sprung zur Wand oben, 5,00 m | noch nicht gelaufen |
-| Einachsig über 7,20 m | 1,33, mindestens 24 cm | noch nicht gelaufen |
-| Projektangabe, Wiederverwendung, Abbruch, leeres Projekt | siehe Test | noch nicht gelaufen |
+| Raum 7,20 × 5,00 m, Spannrichtung | 5,00 m über die kurze Seite | bestanden |
+| Last und Summe der Auflagerkräfte | g 6,185, q 1,5 kN/m², zusammen 381,6 kN | bestanden |
+| Auslastung bei 18 cm | 0,92, es reichen 17 cm | bestanden |
+| Feldmomente nach Navier | 19,9 und 11,4 kNm/m | bestanden |
+| Mittelwand eingezogen | Biegeschlankheit 0,51 statt 0,92 | bestanden |
+| Wand darunter gelöscht | Warnung mit Sprung zur Wand oben, 5,00 m | bestanden |
+| Einachsig über 7,20 m | 1,33, mindestens 24 cm | bestanden |
+| Projektangabe, Wiederverwendung, Abbruch, leeres Projekt | siehe Test | bestanden |
 
 Tests: `Tragwerk/src/ueberschlag/tests.rs` und `src/mitrechnung/tragwerk/tests.rs`.
 
-Die Rechenzeiten der fünf Referenzgebäude liefert `cargo test --release zeiten_referenzgebaeude -- --ignored --nocapture`. Ziel sind weniger als 2 Sekunden.
+Rechenzeiten in Millisekunden, gemessen am 29. Dezember 2026 unter Linux auf einem stark ausgelasteten Rechner mit acht Kernen. Ziel sind weniger als 2 Sekunden.
+
+| Gebäude | Erste Rückmeldung | Überschlag | Wiederholung | Ergebnis |
+| --- | ---: | ---: | ---: | --- |
+| Referenzwohnhaus | 20 | 131 | 20 | 125 % |
+| Referenzumbau | 26 | 28 | 26 | offen, Holzbalkendecken |
+| Referenzhotel | 188 | 821 | 150 | 333 % |
+| Referenzbüro | 143 | 729 | 165 | 283 % |
+| Referenzmehrfamilienhaus | 65 | 505 | 60 | trägt nicht |
+
+Aufruf: `cargo test --release zeiten_referenzgebaeude -- --ignored --nocapture`.
+
+Die Referenzgebäude sind Entwürfe ohne Bemessung. Hohe Werte sind deshalb zu erwarten: Im Mehrfamilienhaus spannt eine 22 cm dicke Decke 8,50 m, im Büro steht eine Flachdecke auf Stützen, und im Hotel fehlen unter den Zimmerwänden im Erdgeschoss tragende Wände.
+
+## Bei der Durchsicht der Prüfbilder behoben
+
+- Gebäude mit mehreren Treppen je Geschoss wurden abgelehnt. Hotel und Büro blieben deshalb ohne Ergebnis.
+- Die Querkraft wurde direkt an Wandenden abgelesen, wo das Rechenmodell Spitzen zeigt.
+- Eine 17,5 cm dick gezeichnete Mauerwerkswand hat im Standardaufbau 14,5 cm Kern und galt deshalb als nicht tragend.
+- Findet der Überschlag kein Gleichgewicht, steht jetzt „Trägt nicht“ statt einer Prozentzahl.

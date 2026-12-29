@@ -4,7 +4,7 @@
 
 **Das Regelprofil „muster-ortsregel“ ist frei erfunden.** PLAN liefert keine Rechtswerte. Örtliche Vorgaben folgen mit EUR-08.
 
-**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Anwendung und Testprogramm sind übersetzt. **Die Tests sind noch nicht gelaufen**, sie folgen im gemeinsamen Lauf der LAND-Pakete. Bis dahin ist keine Zahl aus dem Programm mit der Handrechnung verglichen.
+**Prüfstand:** Die Sollwerte standen vor der Umsetzung fest. Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein.
 
 ## Bedienung
 

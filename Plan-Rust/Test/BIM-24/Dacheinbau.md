@@ -106,7 +106,7 @@ Dachfläche 10 × 6 m, Ablauf in der Mitte, 2 %, 80 mm am Ablauf, ohne Einbau 8,
 
 ## Nachtrag 28. Dezember 2026
 
-Dachplatte und Gefälledämmung sind geöffnet. Die Tests dazu stehen in `dacheinbau/tests/platte.rs`, `raum/luftraum.rs` und `flachdach/tests.rs`. Sie laufen erst im gemeinsamen Testlauf. Dort entstehen auch das neue Bild „Dacheinbau-Dachplatte-Schnitt“ und die beiden IFC-Dateien „Plattendach“ für die Gegenprüfung. Der folgende Prüfstand gilt für die Fassung davor.
+Dachplatte und Gefälledämmung sind geöffnet. Die Tests dazu stehen in `dacheinbau/tests/platte.rs`, `raum/luftraum.rs` und `flachdach/tests.rs` und bestehen im gemeinsamen Testlauf vom 29. Dezember 2026. Der folgende Prüfstand gilt für die Fassung davor.
 
 ## Prüfstand
 

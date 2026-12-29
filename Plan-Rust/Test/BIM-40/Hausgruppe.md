@@ -82,11 +82,11 @@ Der erste gemeinsame Testlauf vom 28. Dezember 2026 ergab in den Tests der Hausg
 - Der Hinweis auf die frei stehende Wandfläche von Haus 2 lautete an beiden Fugen gleich und erschien deshalb nur einmal. Die Hinweise zur Fuge nennen jetzt beide Häuser.
 - Der Vergleich von Handbedienung und Fachauftrag begann mit zwei getrennt angelegten Projekten. Diese haben verschiedene Bauteilkennungen, sonst waren beide Stände gleich. Der Test beginnt jetzt mit demselben Projekt.
 
-Beide Korrekturen und die neuen Tests zur Kopie, zum Gelände und zu den Außenleitungen sind noch nicht übersetzt und nicht gelaufen. Die Sollwerte der Handrechnung sind unverändert.
+Nach den Korrekturen bestehen im gemeinsamen Testlauf vom 29. Dezember 2026 alle Tests, auch zur Kopie, zum Gelände und zu den Außenleitungen. Die Sollwerte der Handrechnung sind unverändert.
 
 ## Prüfbilder
 
-Vorbereitet in der [Fensterprobe](../../src/fensterprobe/hausgruppebild.rs), noch nicht aufgenommen: `Haeuser-Formular`, `Haeuser-Lageplan`, `Haeuser-Grundriss`, `Haeuser-3D`, `Haeuser-Schnitt`, `Haeuser-Raumliste` und `Haeuser-IFC`.
+Aufgenommen in der [Fensterprobe](../../src/fensterprobe/hausgruppebild.rs) und angesehen: `Haeuser-Formular`, `Haeuser-Lageplan`, `Haeuser-Grundriss`, `Haeuser-3D`, `Haeuser-Schnitt`, `Haeuser-Raumliste` und `Haeuser-IFC`.
 
 ## Offen
 

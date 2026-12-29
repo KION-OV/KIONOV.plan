@@ -1,6 +1,6 @@
 # LIVE-01 · Rechendienst und Kennzahlenleiste
 
-**Stand: 29. Dezember 2026. Im ersten gemeinsamen Testlauf nahmen Kennzahlen und Wirkungszeile den Seitenspalten und Fenstern Höhe weg. Das ist geändert. Der neue Stand ist noch nicht übersetzt und nicht getestet. Zeiten am Referenzwohnhaus stehen hier noch nicht.**
+**Stand 29. Dezember 2026: Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Der erste Lauf hatte gezeigt, dass Kennzahlen und Wirkungszeile den Seitenspalten und Fenstern Höhe wegnehmen. Das ist geändert. Zeiten am Referenzwohnhaus stehen hier noch nicht.**
 
 - **Rechendienst** (`src/mitrechnung/dienst.rs`): vergleicht je Bild den Modellstand, wartet 120 ms Ruhe, kopiert das Projekt einmal und rechnet jedes Fach in einem eigenen Thread. Ein neuer Stand bricht alte Läufe ab. Je Fach läuft höchstens eine Rechnung. Ein Absturz bleibt auf sein Fach begrenzt.
 - **Erste Rückmeldung**: Ein Fach kann vor der vollen Rechnung Hinweise zum heutigen Stand liefern. Sie erscheinen sofort, ersetzen aber kein Ergebnis und sind kein Bezug für die Änderung.

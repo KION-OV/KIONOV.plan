@@ -79,4 +79,4 @@ Das [Referenzmehrfamilienhaus](../BIM-30/Referenzmehrfamilienhaus.md) hat sechs 
 
 Die Tests liegen in [`src/balkon/tests.rs`](../../src/balkon/tests.rs), dazu [Bedienung](../../src/balkon/tests/bedienung.rs) mit echten Eingabeereignissen und [Fachauftrag](../../src/balkon/tests/agent.rs) ohne Sprachmodell. Die Sollwerte oben standen fest, bevor das Modul zum ersten Mal übersetzt wurde.
 
-Die Tests sind noch nicht gelaufen. Kein Sollwert ist bisher mit dem Programm verglichen. Fünf Prüfbilder sind in der [Fensterprobe](../../src/fensterprobe/balkonbild.rs) vorbereitet und noch nicht aufgenommen: Übersicht, Formular, Grundriss, Schnitt und 3D.
+Im gemeinsamen Testlauf vom 29. Dezember 2026 bestehen alle Tests zu diesem Paket. Die Werte des Programms stimmen dort mit der Handrechnung überein. Die fünf Bilder der [Fensterprobe](../../src/fensterprobe/balkonbild.rs) zeigen Übersicht, Formular, Grundriss, Schnitt und 3D. Die Prüfbilder sind aufgenommen und angesehen. Eine Abnahme am laufenden Programm steht aus.

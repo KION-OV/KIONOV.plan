@@ -4,7 +4,7 @@
 
 ## Stand der Prüfung
 
-Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Programmlauf fest. Die Tests `wasser_…` enthalten sie. Im ersten gemeinsamen Testlauf bestanden die Tests des Rechenkerns, der Vorgänge, der Speicherung und der Bedienung. Vier Abnahmetests scheiterten, weil das Geländenetz nicht an den Rechenkern übergeben wurde. Das ist behoben, die Sollwerte sind unverändert. Der erneute Lauf steht aus. Am Bildschirm ist die Bedienung noch nicht abgenommen.
+Die Sollwerte sind von Hand gerechnet und standen vor dem ersten Programmlauf fest. Die Tests `wasser_…` enthalten sie. Im ersten gemeinsamen Testlauf bestanden die Tests des Rechenkerns, der Vorgänge, der Speicherung und der Bedienung. Vier Abnahmetests scheiterten, weil das Geländenetz nicht an den Rechenkern übergeben wurde. Das ist behoben, die Sollwerte sind unverändert. Im Lauf vom 29. Dezember 2026 bestehen alle Tests. Am Bildschirm ist die Bedienung noch nicht abgenommen.
 
 ## Was die Aufgabe leistet
 
