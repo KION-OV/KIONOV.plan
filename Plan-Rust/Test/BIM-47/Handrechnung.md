@@ -64,3 +64,7 @@ Garten aus [LAND-09](../LAND-09/Handrechnung.md) auf 24 × 24 = 576 m², vor dem
 In der letzten Zeile ragt die Platte 1,85 m in den Garten, der bei y = 16 m beginnt. Auf das Beet bis x = 17 m entfallen 2,85 · 1,85 = 5,2725 m², auf den Rasen von 17 bis 19,85 m ebenfalls 5,2725 m². Ohne Angabe bleiben 431 − 5,70 · 7,85 = 386,255 m². Die Summe aller Felder ist in jeder Zeile 576 m².
 
 Am zweiten und dritten Haus einer Reihe weist das Programm neue Angaben zu Gelände, Grundstück, Vermessung und Leitungen im Außenbereich ab. Die Meldung endet mit „Zuerst zu Haus 1 wechseln.“
+
+## 5 · Gleicher Name, anderer Wandaufbau
+
+Der Wandtyp „Innenwand 20“ besteht aus 12,5 + 175 + 12,5 = 200 mm. Ein zweiter Aufruf nennt denselben Namen mit 12,5 + 115 + 12,5 = 140 mm. Die zweite Wand erhält den vorhandenen Typ und wird 0,20 m dick. Die Meldung nennt „Kern 175,0 statt 115,0 mm“. Eine Rücknahme bringt die Wand auf 0,12 m zurück. Mit gleichem Aufbau bleibt die Meldung aus.
