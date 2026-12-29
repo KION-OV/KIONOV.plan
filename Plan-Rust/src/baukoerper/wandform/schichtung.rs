@@ -11,7 +11,8 @@
 //! - Oben enden die Teile an der Oberkante der Wandform, jede Höhe wandert mit
 //!   der Neigung zur Seite.
 //!
-//! Zusammen füllen die Schichten genau den Körper, den `quantify` misst.
+//! Zusammen füllen die Schichten genau den Körper, den `quantify` misst. Putz und
+//! Dämmung der Laibung liegen wie an der geraden Wand zusätzlich in der Öffnung.
 use super::*;
 use crate::schichten::{Lage, Rahmen, Stueck};
 

@@ -7,14 +7,16 @@ use crate::papier::Mark;
 fn nah(a: f64, b: f64, e: f64) {
     assert!((a - b).abs() <= e, "Soll {b}, ist {a}");
 }
-/// Alle Schichten einer Wand auf der Schnittlinie.
+/// Alle Schichten einer Wand auf der Schnittlinie, ohne ihre Laibungen.
 fn schnitt(id: u32, a: Pt, b: Pt) -> Vec<Trapez> {
     let (doc, book) = geformt();
     let items = Elements::new(&doc);
     let formen = Formen::neu(&book, &items);
     let (form, w) = (formen.get(id).unwrap(), items.get(&id).unwrap());
     let holes: Vec<_> = items.children(id).collect();
-    let teile = crate::schichten::einzelwand(&doc, &book, w, &holes).unwrap().teile;
+    let mut teile = crate::schichten::einzelwand(&doc, &book, w, &holes).unwrap().teile;
+    // Die Laibungsstreifen liegen in der Öffnung.
+    teile.retain(|t| !t.laibung);
     let koerper = Schichtung::neu(form, w, &teile).alle(&teile, TOL);
     koerper.iter().flat_map(|k| im_schnitt(&schneiden(&k.dreiecke(), a, b), a.dist(b))).collect()
 }

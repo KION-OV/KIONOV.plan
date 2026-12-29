@@ -14,6 +14,8 @@ Drei Wände, je 0,30 m dick und 2,50 m hoch: Außenputz 15 mm, Dämmung 100 mm, 
 
 Fenster je 1,20 · 1,30 = 1,56 m² und 1,56 · 0,30 = **0,468 m³**.
 
+Putz und Dämmung der Laibung liegen wie an jeder Wand in der lichten Öffnung. Sie zählen in den folgenden Volumen und Schnittflächen nicht mit.
+
 ## Wand 1, geneigt
 
 Eine Neigung verschiebt jede waagrechte Scheibe und lässt ihre Fläche gleich. Das Volumen entspricht der lotrechten Wand.

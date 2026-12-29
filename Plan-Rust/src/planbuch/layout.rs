@@ -79,7 +79,7 @@ fn from_image(b: Bild, scale: u32, lang: usize, numbers: usize) -> Result<(Drawi
 
 /// BIM-46: Wand mit eigener Gestalt. Unter einem Dach zählt nur eine Oberkante,
 /// die entlang der Wand steigt oder fällt.
-fn wandform(b: &Book, level: &Doc, w: &Item) -> Option<crate::baukoerper::wandform::Wall> {
+fn wandform(b: &Book, level: &Doc, w: &crate::kern::Item) -> Option<crate::baukoerper::wandform::Wall> {
     b.volumes.forms.0.get(&w.id)?;
     if b.glaswaende.zu(w.id).is_some() {
         return None;

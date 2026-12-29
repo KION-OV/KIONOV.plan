@@ -30,7 +30,16 @@ fn liegend(sc: &Scene) -> f64 {
 fn gebogene_wand_mit_fenster() {
     let (doc, book) = geformt();
     let sc = szene(&doc, &book);
-    nah(stehend(&sc, GEBOGEN), 4.358258, 1e-3);
+    // Putz und Dämmung der Laibung liegen in der Öffnung und kommen dazu.
+    let w = doc.items.iter().find(|w| w.id == GEBOGEN).unwrap();
+    let holes: Vec<_> = doc.items.iter().filter(|o| o.host == GEBOGEN).collect();
+    let teile = crate::schichten::einzelwand(&doc, &book, w, &holes).unwrap().teile;
+    let laibung: f64 = teile.iter().filter(|t| t.laibung).map(|t| t.volumen()).sum();
+    assert!(laibung > 0. && laibung < 0.1);
+    nah(stehend(&sc, GEBOGEN), 4.358258 + laibung, 2e-3);
+    let mut ohne = doc.clone();
+    ohne.items.retain(|i| i.id == GEBOGEN);
+    nah(stehend(&szene(&ohne, &book), GEBOGEN), 4.826258, 1e-3);
     // Der Rahmen sitzt im Scheitel, 1 m neben der Zeichenachse.
     let rahmen: Vec<_> = sc.bricks.iter().filter(|b| b.owner == GEBOGEN + 10).collect();
     assert!(!rahmen.is_empty());

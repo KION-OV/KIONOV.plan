@@ -22,7 +22,7 @@ Jede Änderung ist ein Schritt, Strg+Z nimmt ihn zurück. Überdeckt eine neue F
 |---|---:|---:|---|
 | Volumen netto, Mengen | 2,532 m³ | 4,358258 m³ | `mengen_wie_von_hand` |
 | Summe der Schichten | 2,532 m³ | 4,358258 m³ | `schichten_ergeben_das_volumen` |
-| Körper in 3D | 3,000 m³ ohne Fenster | 4,358258 m³ mit Fenster | `geneigte_wand_ohne_und_mit_fenster`, `gebogene_wand_mit_fenster` |
+| Körper in 3D | 3,000 m³ ohne Fenster | 4,826258 m³ ohne, 4,358258 m³ mit Fenster | `geneigte_wand_ohne_und_mit_fenster`, `gebogene_wand_mit_fenster` |
 | Schnitt durch das Fenster | 0,36 m² | 0,36 m² | `geneigte_wand_durch_und_neben_dem_fenster`, `gebogene_wand_im_scheitel_und_daneben` |
 | Schnitt daneben | 0,75 m² | 0,818401 m² | wie oben |
 | Schnittkante | 0,85 bis 1,40 m | 1,85 bis 2,15 m | wie oben |
