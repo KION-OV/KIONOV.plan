@@ -39,6 +39,7 @@ pub(super) fn schliessen(p: &mut Plan) {
     p.brandschutz = Default::default();
     p.anschlussdetail = Default::default();
     p.strangschema = Default::default(); // SAN-06
+    p.papierplan = Default::default(); // ENT-04
 }
 
 /// SAN-06: Strangbeispiel mit einigen Nennweiten. `veraltet` ändert danach

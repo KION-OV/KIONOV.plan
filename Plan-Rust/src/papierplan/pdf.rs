@@ -249,7 +249,7 @@ impl Pdf {
                     if d.get(von) == Some(&10) {
                         von += 1;
                     }
-                    let genannt = m.get("Length").and_then(Ob::zahl).map(|n| von + n as usize).filter(|e| {
+                    let genannt = m.get("Length").and_then(Ob::zahl).map(|n| von.saturating_add(n as usize)).filter(|e| {
                         let mut l = Leser::neu(d, *e);
                         l.weiter();
                         *e <= d.len() && d[l.i.min(d.len())..].starts_with(b"endstream")
@@ -300,7 +300,7 @@ impl Pdf {
             let mut kopf = Leser::neu(&d, 0);
             for _ in 0..(n as usize).min(100_000) {
                 let (Some(Ob::Zahl(nr)), Some(Ob::Zahl(ort))) = (kopf.objekt(0), kopf.objekt(0)) else { break };
-                if let Some(ob) = Leser::neu(&d, erst as usize + ort as usize).objekt(0) {
+                if let Some(ob) = Leser::neu(&d, (erst as usize).saturating_add(ort as usize)).objekt(0) {
                     neu.push((nr as u32, ob));
                 }
             }

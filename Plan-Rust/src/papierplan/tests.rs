@@ -299,7 +299,7 @@ fn lesefehler_faellt_in_maszahl_und_summe_auf() {
     let b = akte(&p, nr);
     let falsch: Vec<_> = masszahlen(b).into_iter().filter(|p| !p.stimmt()).collect();
     assert_eq!(falsch.len(), 1, "{falsch:#?}");
-    assert!((falsch[0].soll, falsch[0].gemessen) != (0., 0.) && falsch[0].soll == 3.67);
+    assert_eq!(falsch[0].soll, 3.67);
     // −0,09 m, die Messung selbst darf um die Öffnungsbreite des Strichs streuen.
     assert!((falsch[0].abweichung() + 0.09).abs() <= 0.02, "{}", falsch[0].text());
     let summe = kettensummen(b);
@@ -694,7 +694,13 @@ fn agent_und_hand_gehen_denselben_weg() {
     let hand = Vorgang::Uebernehmen { blatt: nr }.anwenden(&p.doc, &p.book).unwrap();
     (FACHAUFTRAG.ausfuehren)(&mut p, &uebernehmen.to_string()).unwrap();
     assert_eq!(hand.doc, p.doc);
-    assert_eq!(hand.book.papierplaene, p.book.papierplaene);
+    // Neue Bauteile erhalten bei jeder Übernahme eigene Kennungen. Teil,
+    // Bauteilart und Zahl der Bauteile sind dieselben.
+    let herkunft = |b: &Book| -> Vec<(u32, Was, Option<usize>)> {
+        let zahl = |s: &Stand| if let Stand::Uebernommen(k) = s { Some(k.len()) } else { None };
+        b.papierplaene.blatt(nr).unwrap().teile.iter().map(|t| (t.nr, t.was.clone(), zahl(&t.stand))).collect()
+    };
+    assert_eq!(herkunft(&hand.book), herkunft(&p.book));
 
     // Bestätigen und Einlesen bleiben bei der Person.
     let teil = akte(&p, nr).teile[0].nr;
