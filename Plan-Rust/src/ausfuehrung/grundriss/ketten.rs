@@ -13,7 +13,7 @@
 use super::super::mass::mm;
 use super::super::oeffnung::Oeffnung;
 use super::super::rohbau::{cross, dot, parallel, sammeln, Rohbau, Rohwand};
-use crate::ausbau::geometrie::raender;
+use crate::ausbau::geometrie::{aus_kontur, raender, Flaeche};
 use crate::kern::Pt;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -244,7 +244,11 @@ struct Netz<'a> {
 
 pub(crate) fn planen(e: &Eingabe<'_>) -> Ergebnis {
     let achsen = achsen(e.rohbau);
-    let huelle = sammeln(e.rohbau.waende.iter().map(|w| &w.voll));
+    let mut huelle = sammeln(e.rohbau.waende.iter().map(|w| &w.voll));
+    let fugen = fugen(e.rohbau, &raender(&huelle));
+    if !fugen.is_empty() {
+        huelle = sammeln(fugen.iter().chain([&huelle]));
+    }
     let raeume: Vec<Vec<Pt>> =
         huelle.iter().flat_map(|s| s.iter().skip(1)).map(|r| ecken(r)).filter(|r| r.len() > 2).collect();
     let aussenringe: Vec<Vec<Pt>> = huelle.iter().filter_map(|s| s.first()).map(|r| ecken(r)).collect();
@@ -281,6 +285,50 @@ pub(crate) fn planen(e: &Eingabe<'_>) -> Ergebnis {
     Ergebnis { achsen, ketten: n.ketten, hinweise, raeume: n.raeume }
 }
 
+/// Größte Lücke zwischen einem Wandende und der Wand, vor der es steht. So
+/// dick ist die Dämmung, an die ein Anbau stößt.
+const LUECKE: f64 = 0.3;
+
+/// Schließt die Lücke zwischen dem Rohbau eines Anbaus und der gedämmten Wand
+/// davor. Ohne sie hätte der Anbau keinen Raum. Gezeichnet wird sie nicht.
+fn fugen(rohbau: &Rohbau, rand: &[(Pt, Pt)]) -> Vec<Flaeche> {
+    let mut out = Vec::new();
+    for w in rohbau.waende.iter().filter(|w| w.gerade()) {
+        for (i, sinn) in [(0, -1.), (1, 1.)] {
+            let x = w.laengs.map(|l| l[i]);
+            let ende = if sinn > 0. { x[0].max(x[1]) } else { x[0].min(x[1]) };
+            let p = w.ort(ende + sinn * 0.001, (w.quer[0] + w.quer[1]) * 0.5);
+            let Some(weg) = strahl(rand, p, w.u * sinn).filter(|g| *g > 0.002 && *g < LUECKE) else { continue };
+            // Nur vor einer quer laufenden Wand, nicht in einer Türnische.
+            let quer = rohbau.waende.iter().any(|v| {
+                let d = p + w.u * (sinn * (weg + 0.002)) - v.a;
+                let (s, q) = (dot(d, v.u), dot(d, v.v));
+                v.id != w.id && parallel(v.u, w.v) && s > 0. && s < v.a.dist(v.b) && q > v.quer[0] - 0.003 && q < v.quer[1] + 0.003
+            });
+            if quer {
+                let (a, b) = (ende - sinn * 0.001, ende + sinn * (weg + 0.002));
+                out.push(aus_kontur(&[w.ort(a, w.quer[0]), w.ort(b, w.quer[0]), w.ort(b, w.quer[1]), w.ort(a, w.quer[1])]));
+            }
+        }
+    }
+    out
+}
+/// Weg ab `p` in Richtung `o` bis zur nächsten Kante.
+fn strahl(rand: &[(Pt, Pt)], p: Pt, o: Pt) -> Option<f64> {
+    let r = links(o);
+    let (s, t) = (dot(p, r), dot(p, o));
+    rand.iter()
+        .filter_map(|&(a, b)| {
+            let (sa, sb) = (dot(a, r) - s, dot(b, r) - s);
+            if (sa > 0.) == (sb > 0.) {
+                return None;
+            }
+            let weg = dot(a, o) + (dot(b, o) - dot(a, o)) * sa / (sa - sb) - t;
+            (weg > 1e-4).then_some(weg)
+        })
+        .min_by(f64::total_cmp)
+}
+
 /// Himmelsrichtung auf dem Blatt, oben ist Norden.
 fn seitenname(o: Pt) -> &'static str {
     if o.y.abs() >= o.x.abs() {
@@ -299,19 +347,7 @@ impl Netz<'_> {
     }
     /// Weg bis zur nächsten Wandkante ab `p` in Richtung `o`.
     fn naechste(&self, p: Pt, o: Pt) -> Option<f64> {
-        let r = links(o);
-        let (s, t) = (dot(p, r), dot(p, o));
-        self.rand
-            .iter()
-            .filter_map(|&(a, b)| {
-                let (sa, sb) = (dot(a, r) - s, dot(b, r) - s);
-                if (sa > 0.) == (sb > 0.) {
-                    return None;
-                }
-                let weg = dot(a, o) + (dot(b, o) - dot(a, o)) * sa / (sa - sb) - t;
-                (weg > 1e-4).then_some(weg)
-            })
-            .min_by(f64::total_cmp)
+        strahl(&self.rand, p, o)
     }
     /// Wände mit einer Rohbaukante an diesem Punkt.
     fn teile(&self, p: Pt) -> Vec<u32> {

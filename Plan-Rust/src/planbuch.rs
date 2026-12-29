@@ -58,6 +58,8 @@ mod ableitungstest; // PLN-05
 #[cfg(test)]
 mod ausfuehrungstest; // PLN-18
 #[cfg(test)]
+mod grundrisstest; // PLN-13
+#[cfg(test)]
 mod revisionstest; // PLN-11
 #[cfg(test)]
 mod tests;

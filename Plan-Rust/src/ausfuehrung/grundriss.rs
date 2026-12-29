@@ -31,6 +31,8 @@ use std::collections::{BTreeMap, BTreeSet};
 mod bild;
 pub(crate) mod ketten;
 mod raum;
+#[cfg(test)]
+mod tests;
 
 pub(crate) static BLATTART: Blattart = Blattart {
     name: "ausfuehrungsgrundriss",
