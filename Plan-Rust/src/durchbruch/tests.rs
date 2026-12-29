@@ -162,7 +162,7 @@ fn zustimmung_verfaellt_mit_leitung_und_bauteil() {
         ("Querschnitt", |_, b, _| {
             b.tragwerk.traeger.get_mut(&1).unwrap().querschnitt = crate::stuetze::Querschnitt::Rechteck { breite: 0.3, tiefe: 0.6 }
         }),
-        ("Baustoff", |_, b, _| b.tragwerk.traeger.get_mut(&1).unwrap().stoff = "H".into()),
+        ("Baustoff", |_, b, _| b.tragwerk.traeger.get_mut(&1).unwrap().stoff = crate::stuetze::STAHL.into()),
         ("Träger fehlt", |_, b, _| b.tragwerk.traeger.clear()),
     ];
     let (mut p, kanal, _) = hergestellt();
@@ -322,13 +322,8 @@ fn steigen(p: &mut Plan, ix: usize, ort: Pt) -> u32 {
 #[test]
 fn oeffnung_in_der_geschossplatte() {
     let mut p = mehrgeschoss();
-    let mut b = p.book.clone();
-    // Rohdecke 0,20 m, die Gesamtdicke bleibt.
-    let plate = &mut b.house.as_mut().unwrap().levels[1].plate;
-    let dicke = plate.depth();
-    (plate.slab, plate.finish) = (0.2, dicke - 0.2);
-    p.try_commit_all(p.doc.clone(), b, false).unwrap();
-    let id = steigen(&mut p, 0, Pt::new(6., 9.));
+    nah(p.book.house.as_ref().unwrap().levels[1].plate.slab, 0.2);
+    let id = steigen(&mut p, 0, Pt::new(18., 9.));
     let befund = format!("ueberschneidung/{id}/{}", p.book.identity.key("slab/1"));
     assert_eq!(schluessel(&p), [befund.clone()]);
     assert_eq!(vorschlag(&befund, &p.doc, &p.book).unwrap(), mass(100., 100.));
@@ -353,12 +348,9 @@ fn schornstein_aufzug_und_rampe_haben_eigene_koerper() {
     for v in [haus::rampe(), haus::aufzug(), haus::schacht()] {
         haus::auftrag(&v).ausfuehren(&mut p).unwrap();
     }
-    let angabe = crate::fensterprobe::schornsteinbild::zug()["angabe"].clone();
-    let mut zug: crate::schornstein::Zug = serde_json::from_value(angabe).unwrap();
-    zug.ort = Pt::new(17., 9.);
-    let mut b = p.book.clone();
-    b.schornsteine.zuege.insert(1, zug);
-    p.try_commit_all(p.doc.clone(), b, false).unwrap();
+    let mut zug = crate::fensterprobe::schornsteinbild::zug();
+    zug["angabe"]["ort"] = json!({"x": 17.0, "y": 9.0});
+    crate::fensterprobe::schornsteinbild::tu(&mut p, &zug);
     for (ort, soll) in [
         (Pt::new(9.8, 7.9), Some("schacht/1")),
         (Pt::new(4., 5.), Some("rampe/1")),
@@ -412,7 +404,7 @@ fn kollisionspruefung_nennt_die_anfrage() {
     tu(&mut p, zustimmen(1, None));
     tu(&mut p, uebernehmen(1));
     let c = Context::default();
-    let mut takt = |p: &mut Plan| {
+    let takt = |p: &mut Plan| {
         p.kollision_abwarten(Duration::from_secs(30));
         p.kollision_takt(&c);
     };
