@@ -25,6 +25,7 @@ W-KS;Wohnhaus Kniestock;0;m;0.0005;6.267 - 0.50662 - 5.76
 W-TA;Wohnhaus Traufe Anbau;3.125;m;0.0005;2.73 + 0.389 / cos 10
 W-FN;Wohnhaus First Anbau;3.825;m;0.0006;3.125 + 3.97 * tan 10
 W-Q;Wohnhaus Querkette;9.36;m;0.0005;0.36 + 3.20 + 0.24 + 2.22 + 0.12 + 2.86 + 0.36
+W-KQ;Wohnhaus Rohbaukette quer im EG;9.15;m;0.0005;0.24 + 3.23 + 0.21 + 2.245 + 0.10 + 2.885 + 0.24
 W-B1;Wohnhaus Fenster Nord EG Bruestung ueber Rohboden;1.01;m;0.0005;0.90 + 0.11
 W-H1;Wohnhaus Fenster Nord EG Hoehe;1.385;m;0.0005;Vorlage
 W-S1;Wohnhaus Fenster Nord EG Sturz bis UK Rohdecke;0.445;m;0.0005;2.73 - 0.90 - 1.385
@@ -62,3 +63,4 @@ Z-GS;Gelaende an der Suedwand;-0.6545;m;0.0005;-0.30 - 0.025 * 14.18
 Z-AU;Unterkante Abhaengung;2.5175;m;0.0005;2.73 - 0.2125
 Z-AH;Hoehe der Abhaengung;0.2125;m;0.0005;0.200 + 0.0125
 Z-UZ;Unterkante Unterzug;2.23;m;0.0005;2.73 - 0.50
+Z-FR;Unteres Ende Fallrohr;0;m;0.0005;Eingabe

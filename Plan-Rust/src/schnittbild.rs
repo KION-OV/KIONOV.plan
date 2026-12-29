@@ -25,6 +25,7 @@ mod wanddecke;
 mod randfuss; // BIM-04
 mod holzdecke; // BIM-04
 mod treppenansicht; // BIM-16
+pub(crate) mod ausfuehrung; // PLN-14
 pub(crate) use geschosse::Prepared;
 const INK: u32 = 0x172b37;
 const SUB: u32 = 0x465f6c;
@@ -2064,6 +2065,9 @@ fn stack(
     gruendach::zeichnen(&mut b, &mut zellen, &absolut, &begruenung); // BIM-23
     zellen.bruch = vec![cap.x(0.), cap.x(p.len)];
     zellen.kanten(&mut b);
+    if let Some(view) = model.as_deref_mut() {
+        view.zellen = std::mem::take(&mut zellen.liste); // PLN-14
+    }
     dachsicherheit::zeichnen(&mut b, &absolut, &sicherung); // BIM-26
     dachrand::zeichnen(&mut b, &absolut, &dachrand_teile); // BIM-13
     if !roof.is_empty() && !compact {

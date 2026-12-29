@@ -52,6 +52,8 @@ Räume: 3,50 − 0,18 − 0,12 = 3,20. 5,90 − 3,50 − 0,12 − 0,06 = 2,22. 9
 
 Der First liegt bei y = 4,50, also an Station 6,00.
 
+**Rohbaukette im EG, nur tragender Kern:** Außenwand 15 / 90 / 240 / 15 mm von außen nach innen, Achse in der Wandmitte. Kern Nord von −0,18 + 0,105 = −0,075 bis 0,165. Innenwand A 15 / 210 / 15, Kern 3,395 bis 3,605. Innenwand B 10 / 100 / 10, Kern 5,85 bis 5,95. Kern Süd 8,835 bis 9,075. Kette 0,24 + 3,23 + 0,21 + 2,245 + 0,10 + 2,885 + 0,24 = 9,15.
+
 ## 4. Referenzwohnhaus · Schnitt durch die Treppe, y = 4,68 von x = −1,50 bis 15,50
 
 Zwei gleiche Läufe UG → EG und EG → OG: 17 Steigungen, Antritt x = 3,50, Austritt x = 7,82.
@@ -101,5 +103,6 @@ Absolut: EG Brüstung +0,900 und Sturz +2,285. 1. OG +4,400 und +5,785.
 Die Referenzgebäude enthalten weder Gelände noch Abhängung noch Unterzug. Die Prüfung ergänzt sie am Wohnhaus:
 
 - **Gelände:** Ebene durch (−5 / −5 / −0,30), (15 / −5 / −0,30), (15 / 15 / −0,80), (−5 / 15 / −0,80). z(y) = −0,30 − 0,025 · (y + 5). An der Nordwand y = −0,18: −0,4205. An der Südwand y = 9,18: −0,6545.
+- **Fallrohr:** Rinne an der Südtraufe des Haupthauses, Fallrohr Ø 100 mm mit freiem unterem Ende auf ±0,00. In der Südansicht endet es unten bei ±0,000 und steht vor der Wand.
 - **Abhängung:** Decke DB-02 im Raum Südwest des EG, 200 mm Abhängung und 12,5 mm Platte. Unterkante 2,73 − 0,2125 = +2,5175. Geschosshöhe 0,22 + 0,11 + 2,5175 + 0,2125 = 3,06.
 - **Unterzug:** Stahlbeton 30/50 im EG quer zum Schnitt, Oberkante an UK Rohdecke. Unterkante 2,73 − 0,50 = +2,23, lichte Höhe darunter 2,23.

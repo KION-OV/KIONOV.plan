@@ -17,6 +17,8 @@ pub(crate) struct ModelView {
     // Schnittmitte, Fertigfußboden und Seitenmaßstab je Geschoss.
     pub planes: Vec<[f32; 3]>,
     pub targets: Vec<(usize, Pick, [f32; 2], [f32; 2])>,
+    /// PLN-14: geschnittene Schichten in Blatteinheiten.
+    pub zellen: Vec<super::zellen::Zelle>,
 }
 impl ModelView {
     pub(super) fn add(&mut self, level: usize, target: Pick, a: [f32; 2], b: [f32; 2]) {

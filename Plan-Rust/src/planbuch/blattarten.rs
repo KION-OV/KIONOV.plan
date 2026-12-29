@@ -23,6 +23,8 @@ use eframe::egui::Pos2;
 pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &super::lageplan::BLATTART,
     &super::schnittlinie::BLATTART,
+    &crate::ausfuehrung::schnitt::BLATTART, // PLN-14
+    &crate::ausfuehrung::ansicht::BLATTART, // PLN-14
     &super::abwicklung::BLATTART,
     &crate::grundstueck::lageplan::blatt::AUSSENANLAGEN, // LAND-12
     &crate::grundstueck::lageplan::blatt::ABSTECKPLAN,   // LAND-12

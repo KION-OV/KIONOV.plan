@@ -10,7 +10,7 @@ use crate::{
 /// Punkt in der Ansicht: Lage quer zum Blick und Höhe.
 type Q = [f64; 2];
 
-pub(super) struct Dachkoerper {
+pub(crate) struct Dachkoerper {
     pub id: String,
     /// Eine Wand steht näher am Betrachter und verdeckt den Körper.
     pub hinten: bool,
@@ -20,7 +20,7 @@ pub(super) struct Dachkoerper {
 
 /// `ax` liefert Lage quer zum Blick und Nähe zum Betrachter. Die Körper sind
 /// von hinten nach vorn sortiert.
-pub(super) fn koerper(doc: &Doc, b: &Book, ax: impl Fn(Pt) -> (f64, f64)) -> Vec<Dachkoerper> {
+pub(crate) fn koerper(doc: &Doc, b: &Book, ax: impl Fn(Pt) -> (f64, f64)) -> Vec<Dachkoerper> {
     // Wände als Rechteck in der Ansicht mit ihrer Nähe.
     let mut waende = Vec::new();
     for i in 0..b.house.as_ref().map_or(1, |h| h.levels.len()) {
