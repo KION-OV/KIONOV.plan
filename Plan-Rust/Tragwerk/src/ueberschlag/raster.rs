@@ -158,6 +158,10 @@ pub(super) struct Raster {
     pub lose: Vec<P2>,
 }
 
+/// Ab dieser Breite in m zählt ein Streifen einer Holzbalkendecke mit eigener
+/// Spannweite. Darin liegt bei üblichem Abstand mehr als ein Balken.
+const BALKENSTREIFEN: f64 = 1.;
+
 impl Raster {
     pub fn neu(a: &Aufgabe) -> Result<Self, String> {
         let winkel = a.richtung();
@@ -533,9 +537,14 @@ impl Raster {
             let f: f64 = b.zellen.iter().map(|&z| self.flaeche(z)).sum();
             b.breite = f / b.laenge;
         }
-        // Streifen neben Wandenden und Öffnungen bestimmen keine Spannweite.
+        // Streifen neben Wandenden und Öffnungen bestimmen keine Spannweite. Eine
+        // Platte verteilt dort quer, Holzbalken tragen jeder für sich (STR-09).
+        let schmal = |b: &Bereich| {
+            let grenze = 0.25 * b.laenge;
+            if a.balken.is_some() { grenze.min(BALKENSTREIFEN) } else { grenze }
+        };
         let echt = |b: &Bereich| {
-            b.breite >= 0.25 * b.laenge && (!b.krag || b.laenge >= 0.3) && b.laenge >= 0.5
+            b.breite >= schmal(b) - 1e-6 && (!b.krag || b.laenge >= 0.3) && b.laenge >= 0.5
         };
         if out.iter().any(echt) {
             out.retain(echt);
