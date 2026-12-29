@@ -17,10 +17,13 @@ mod koerper;
 pub(crate) mod auftrag; // BIM-46
 pub(crate) mod fachauftrag; // BIM-46
 pub(crate) mod schichtung; // BIM-46
+pub(crate) mod rand; // BIM-48
 mod schnitt;
 mod vorgang;
 #[cfg(test)]
 mod abnahme;
+#[cfg(test)]
+mod raumabnahme; // BIM-48
 pub(crate) use aufmass::Measure;
 pub(crate) use schnitt::Section;
 pub(crate) use vorgang::Formwechsel;

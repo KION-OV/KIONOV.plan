@@ -169,8 +169,12 @@ fn unmoegliche_angaben_werden_benannt() {
 #[test]
 fn stoss_einer_geneigten_wand_steht_als_hinweis() {
     let (mut doc, _) = probe::modell();
-    doc.items.push(Item { id: 40, a: Pt::new(4., 0.), b: Pt::new(4., 3.), ..wand(&doc, GERADE).clone() });
     let (_, book) = probe::geformt();
+    // Seit BIM-48 liegt eine Wand im Winkel an der Neigung an.
+    doc.items.push(Item { id: 40, a: Pt::new(4., 0.), b: Pt::new(4., 3.), ..wand(&doc, GERADE).clone() });
+    assert!(Bereich::bericht(&doc, &book).befunde.is_empty());
+    // In derselben Flucht bleibt der Stoß offen.
+    doc.items.last_mut().unwrap().b = Pt::new(7., 0.);
     let b = Bereich::bericht(&doc, &book).befunde;
     assert_eq!(b.len(), 1, "{b:?}");
     assert!(b[0].text.contains("Wand 40 am Ende"), "{}", b[0].text);

@@ -98,6 +98,14 @@ impl Auftrag {
         if b.glaswaende.zu(wand).is_some() && !profil.schlicht() {
             return Err(format!("Wand #{wand} ist eine Glastrennwand und bleibt gerade."));
         }
+        // BIM-48: Dieselbe Form noch einmal zieht eine alte, gerade Plattenkante nach.
+        let gleich = b.volumes.forms.0.get(&wand).is_some_and(|q| Profile { key: q.key.clone(), ..profil.clone() } == *q);
+        if gleich {
+            let mut book = b.clone();
+            if rand::nachziehen(d, b, &mut book, wand) {
+                return Ok((book, format!("Wand {wand} · Plattenkante folgt dem Bogen")));
+            }
+        }
         let w = wechsel(d, b, wand, Some(profil), 0)?;
         w.stellplaetze(bestaetigt)?;
         let m3 = |m: &Measure| zahl(m.volume, 3);
@@ -277,6 +285,11 @@ impl Fach for Bereich {
     fn bericht(d: &Doc, b: &Book) -> Bericht<Auftrag> {
         let alle = waende(d, b);
         let mut out = Bericht { befunde: stoesse(d, b, &alle), ..Bericht::default() };
+        for w in alle.iter().filter(|w| rand::veraltet(d, b, w.item.id)) {
+            let hilfe = "Wandform öffnen und unverändert übernehmen. Dann folgt die Kante dem Bogen.".to_owned();
+            let text = "Die Plattenkante läuft noch gerade".to_owned();
+            out.befunde.push(Befund::neu(Stufe::Hinweis, w.item.id.to_string(), text, hilfe).bei(w.item.a));
+        }
         let eigene = alle.iter().filter(|w| w.eigen);
         out.kopf.push(match eigene.clone().count() {
             0 => "Alle Wände gerade".into(),

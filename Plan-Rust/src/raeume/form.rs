@@ -59,7 +59,9 @@ impl Teil {
 }
 
 impl Kontur {
-    fn neu(kette: &[Achskante], innen: bool, items: &HashMap<u32, &Item>, book: &Book) -> Option<Self> {
+    /// `quer` ist 1 auf der linken Wandseite in Laufrichtung, 0,5 auf der Achse
+    /// und 0 rechts.
+    fn neu(kette: &[Achskante], quer: f64, items: &HashMap<u32, &Item>, book: &Book) -> Option<Self> {
         let mut teile: Vec<Teil> = Vec::with_capacity(kette.len());
         for k in kette {
             // Deckungsgleiche Wände: Die geformte gibt die Seite vor. Zwei davon
@@ -92,11 +94,7 @@ impl Kontur {
             if lauf.neigung() != 0. {
                 kronen.push(lauf.hoehe());
             }
-            let seite = match (innen, t.hin) {
-                (false, _) => 0.5,
-                (true, true) => 1.,
-                (true, false) => 0.,
-            };
+            let seite = if t.hin { quer } else { 1. - quer };
             let knoten = [lauf.station(t.a), lauf.station(t.b)];
             kanten.push(Kante { wand: t.wand, zug: lauf.seite(seite), knoten });
         }
@@ -256,9 +254,9 @@ pub(crate) fn im_modell(doc: &Doc, book: &Book) -> Vec<Raum> {
             if !u.innen.as_ref().unwrap_or(&u.achsen).iter().flat_map(|k| &k.ids).any(eigen) {
                 return r;
             }
-            let innen = u.innen.as_ref().and_then(|k| Kontur::neu(k, true, &items, book));
+            let innen = u.innen.as_ref().and_then(|k| Kontur::neu(k, 1., &items, book));
             r.innen = innen.is_some();
-            let achsen = Kontur::neu(&u.achsen, false, &items, book);
+            let achsen = Kontur::neu(&u.achsen, 0.5, &items, book);
             r.bogen = achsen.as_ref().filter(|k| k.gebogen()).and_then(|k| k.ring(0.)).map(Arc::new);
             let kontur = innen.or(achsen);
             let ring = kontur.as_ref().and_then(|k| k.ring(0.)).unwrap_or_else(|| r.achsen.clone());
@@ -271,6 +269,51 @@ pub(crate) fn im_modell(doc: &Doc, book: &Book) -> Vec<Raum> {
             r
         })
         .collect()
+}
+
+/// Außenflucht am Wandfuß zu einer Hülle auf den geraden Wandachsen. `None`,
+/// wenn keine ihrer Wände eine eigene Form hat. `Some(None)`, wenn sich die
+/// Flucht nicht schließen lässt.
+pub(crate) fn aussenflucht(doc: &Doc, book: &Book, achse: &[Pt]) -> Option<Option<Vec<Pt>>> {
+    if book.volumes.forms.is_empty() {
+        return None;
+    }
+    let mut huelle = achse.to_vec();
+    if pairs(&huelle).map(|(a, b)| a.x * b.y - a.y * b.x).sum::<f64>() < 0. {
+        huelle.reverse();
+    }
+    let mut kette = Vec::new();
+    let mut eigen = false;
+    let mut luecke = false;
+    for (a, b) in pairs(&huelle) {
+        let (len, u) = (a.dist(b), (b - a) * a.dist(b).recip());
+        let quer = |p: Pt| dot(p - a, normal(u)).abs();
+        let flucht: Vec<&Item> =
+            doc.items.iter().filter(|w| w.kind == Kind::Wall && quer(w.a) < 1e-3 && quer(w.b) < 1e-3).collect();
+        // Wie an einer geraden Hülle gibt die dickste Wand der Flucht den Abstand vor.
+        let half = 0.5 * flucht.iter().map(|w| w.thick).fold(0., f64::max);
+        let mut stuecke: Vec<(f64, f64, &Item)> = flucht
+            .into_iter()
+            .map(|w| (dot(w.a - a, u), dot(w.b - a, u), w))
+            .map(|(s, t, w)| (s.min(t), s.max(t), w))
+            .filter(|(s, t, _)| *s < len - 1e-3 && *t > 1e-3)
+            .collect();
+        stuecke.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut bis = 0.;
+        for (s, t, w) in stuecke {
+            let form = Lauf::eigen(book, w).is_some();
+            eigen |= form;
+            luecke |= (s - bis).abs() > 1e-3 || t > len + 1e-3;
+            bis = t;
+            kette.push(Achskante { ids: vec![w.id], half, a: a + u * s, b: a + u * t });
+        }
+        luecke |= (bis - len).abs() > 1e-3;
+    }
+    if !eigen {
+        return None;
+    }
+    let items: HashMap<u32, &Item> = doc.items.iter().filter(|i| i.kind == Kind::Wall).map(|i| (i.id, i)).collect();
+    Some((!luecke).then(|| Kontur::neu(&kette, 0., &items, book)?.ring(0.)).flatten())
 }
 
 /// Punkte 5 cm vor beiden Seiten einer Öffnung, auf einem Bogen neben ihm.

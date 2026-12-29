@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 mod form; // BIM-48
 mod index;
-pub(crate) use form::{im_modell, vor_oeffnung};
+pub(crate) use form::{aussenflucht, im_modell, vor_oeffnung};
 use index::{Bounds, Index};
 
 const EPS: f64 = 1e-6; // Meter. Nur numerisches Rauschen ausgleichen.

@@ -44,7 +44,7 @@ pub(super) fn ebenen<'a>(doc: &'a Doc, book: &'a Book) -> Vec<Ebene<'a>> {
                 .filter(|i| i.kind == Kind::Wall)
                 .map(|i| i.height)
                 .fold(0., f64::max);
-            let platte = crate::platte::umriss(doc)
+            let platte = crate::baukoerper::wandform::rand::umriss(doc, book)
                 .map(|k| formen::aus(&k))
                 .unwrap_or_default();
             vec![Ebene {

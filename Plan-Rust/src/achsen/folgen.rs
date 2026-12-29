@@ -241,7 +241,7 @@ fn gehalten(doc: &Doc, book: &Book, neu: &BTreeMap<Glied, Vec<Pt>>) -> R<()> {
 /// Plattenränder folgen, wenn sie vorher genau auf den Außenwänden lagen.
 fn platten(alt_doc: &Doc, alt_book: &Book, doc: &Doc, book: &mut Book, geaendert: &BTreeSet<usize>, f: &mut Folgen) -> R<()> {
     let n = ebenen(book);
-    let kontur = |d: &Doc, b: &Book, i: usize| crate::platte::umriss(b.house.as_ref().map_or(d, |h| h.doc(d, i))).ok();
+    let kontur = |d: &Doc, b: &Book, i: usize| crate::baukoerper::wandform::rand::umriss(b.house.as_ref().map_or(d, |h| h.doc(d, i)), b).ok();
     let mut paare: Vec<Option<(Vec<Pt>, Vec<Pt>)>> = Vec::new();
     for i in 0..n {
         paare.push(geaendert.contains(&i).then(|| Some((kontur(alt_doc, alt_book, i)?, kontur(doc, book, i)?))).flatten());
