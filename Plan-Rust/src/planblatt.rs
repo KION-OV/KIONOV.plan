@@ -1065,6 +1065,22 @@ fn handlagen<'a>(book: &'a Book, ebene: usize, v: &View) -> Hand<'a> {
 
 /// Grundrissausschnitt ohne eigenen Blattrand, für frei platzierte Ansichten.
 pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
+    let mut d = grundriss_offen(doc, book, m, ix)?;
+    grundriss_ordnen(&mut d, doc, book, m, ix);
+    Ok(d)
+}
+/// PLN-07: Ordnet die Texte eines Grundrisses mit den Handlagen des Geschosses.
+pub(crate) fn grundriss_ordnen(d: &mut Drawing, doc: &Doc, book: &Book, m: &Meta, ix: usize) {
+    let model = book.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
+    let v = View {
+        origin: model.items.first().map_or(Pt::default(), |i| i.a),
+        mm: 1000. / m.scale as f32,
+    };
+    crate::text::papierbild::ordnen(d, Some(&handlagen(book, ix, &v)), None);
+}
+/// Grundriss vor der Anordnung der Texte. Wer noch Zeichen ergänzt, hält erst
+/// deren Platz mit [`Drawing::freihalten`] frei und ordnet danach.
+pub(crate) fn grundriss_offen(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
     let model = match &book.house {
         Some(h) if ix < h.levels.len() => h.doc(doc, ix),
         None if ix == 0 => doc,
@@ -1131,7 +1147,6 @@ pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
     let von = d.marks.len();
     crate::text::zeichnen::ausgabe(&mut d, doc, book, ix, |p| v.at(p));
     d.feststellen(von);
-    crate::text::papierbild::ordnen(&mut d, Some(&hand), None); // PLN-07
     Ok(d)
 }
 

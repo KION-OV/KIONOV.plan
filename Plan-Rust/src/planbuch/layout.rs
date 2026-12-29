@@ -327,7 +327,7 @@ fn source(
     }
     let mut links = Vec::new();
     let mut d = match v.source {
-        Source::Plan(ix) => crate::planblatt::grundriss(doc, b, &m, ix)?,
+        Source::Plan(ix) => crate::planblatt::grundriss_offen(doc, b, &m, ix)?,
         Source::Elevation(dir) => elevation(doc, b, dir, v.scale, numbers)?,
         Source::Section(ix) => {
             let (d, k, hits) = schnitt(doc, b, ix, v.scale, m.lang, numbers)?;
@@ -383,8 +383,10 @@ fn source(
         }
     }
     // PLN-07: Alle Ansichten außer den Details, die DET-05 selbst anordnet.
-    if !matches!(v.source, Source::Detail(..)) {
-        crate::text::papierbild::ordnen(&mut d, None, None);
+    match v.source {
+        Source::Detail(..) => {}
+        Source::Plan(ix) => crate::planblatt::grundriss_ordnen(&mut d, doc, b, &m, ix),
+        _ => crate::text::papierbild::ordnen(&mut d, None, None),
     }
     Ok((d, links))
 }

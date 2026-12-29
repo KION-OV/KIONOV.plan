@@ -2115,10 +2115,12 @@ fn stack(
     // sucht zuerst. Dieselbe Höhe steht nur einmal.
     labels.sort_by_key(|l| !l.4);
     let mut reserved: Vec<f32> = vec![];
+    let mut gezeigt: Vec<f64> = vec![];
     for (y, z, text, schluessel, active) in labels {
-        if reserved.iter().all(|other| (y - *other).abs() >= 1.) {
+        if gezeigt.iter().all(|other| (z - *other).abs() >= 0.0005) {
             datum(&mut b, y, z, &text, &schluessel, active && !print, outline.0);
             reserved.push(y);
+            gezeigt.push(z);
         }
     }
     for (y, z) in opening_levels {

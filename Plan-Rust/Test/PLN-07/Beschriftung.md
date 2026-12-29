@@ -103,5 +103,5 @@ DET-05 ist „In Prüfung“. Die Detailstufen sind übersetzt und getestet, Sch
 ## Offen
 
 - Gemeinsamer Lauf der Tests, Zeitmessung und Prüfbilder
-- Neue Blattarten aus PLN-05 laufen im Planbuch ohne eigenen Aufruf durch die Anordnung. Beim Zusammenführen ist eine Schleife in `planbuch/layout.rs` nötig, damit die Texte auch den Verweiszeichen ausweichen (`Drawing::freihalten`).
+- Neue Blattarten aus PLN-05 laufen im Planbuch ohne eigenen Aufruf durch die Anordnung. Beim Zusammenführen ist eine Schleife in `planbuch/layout.rs` nötig, damit die Texte auch den Verweiszeichen ausweichen (`Drawing::freihalten`). Der Grundriss wird dafür im Planbuch erst nach den Verweisen geordnet.
 - Prüfung am Ausdruck
