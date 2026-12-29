@@ -11,11 +11,14 @@ use super::{
 use crate::{
     agent::fachauftraege::probe::{ablauf, antwort, letzte_karte, Fall},
     baukoerper::dach::daecher,
-    datei::{decode, encode},
+    detail::{decode, encode},
     kern::Kind,
     mitrechnung::{
-        entscheidung::{lauf, vergleich::FAECHER},
-        rechner, Abbruch, Lage, Modellstand,
+        entscheidung::{
+            lauf,
+            vergleich::{Lage, FAECHER},
+        },
+        rechner, Abbruch, Modellstand,
     },
     phasen::varianten as register,
     rahmen::agent::Rolle,
@@ -398,7 +401,6 @@ fn ohne_verbindung_und_bei_fehlern_bleibt_das_projekt() {
 #[test]
 fn bereich_zeigt_annahmen_und_uebernimmt() {
     let c = Context::default();
-    crate::fensterprobe::schriften(&c);
     let mut p = Box::new(Plan::new(&c));
     p.entry.open = false;
     p.textentwurf_oeffnen();
@@ -409,7 +411,7 @@ fn bereich_zeigt_annahmen_und_uebernimmt() {
                 screen_rect: Some(eframe::egui::Rect::from_min_size(Default::default(), groesse.into())),
                 ..Default::default()
             };
-            let aus = c.run(eingabe, |c| p.textentwurf_ui(c));
+            let aus = c.run(eingabe, |c| p.ui(c));
             texte = aus
                 .shapes
                 .iter()

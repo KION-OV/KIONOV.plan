@@ -19,6 +19,8 @@ use std::collections::BTreeMap;
 
 pub(crate) mod bauen;
 pub(crate) mod bilanz;
+#[cfg(test)]
+mod bild;
 mod fachauftrag;
 mod fenster;
 pub(crate) mod grundriss;
