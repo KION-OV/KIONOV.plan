@@ -102,6 +102,10 @@ impl Aussparung {
             Traeger::Unterzug(_) => "Durchbruch Unterzug",
         }
     }
+    /// Zahl aus der dauerhaften Nummer.
+    pub fn nummer(&self) -> u32 {
+        self.nr.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0)
+    }
 }
 
 /// Alle Aussparungen und was sich nicht darstellen lässt.
@@ -229,7 +233,7 @@ fn durchbruch_teil(u: &mut Umfeld<'_>, nr: &str, teil: &Bauteil, l: &Lage) -> Re
                 bauteil: Traeger::Wand(*id),
                 bauteil_name: w.name(),
                 umriss: w.feld(von, bis),
-                tiefe: Some(w.dicke()),
+                tiefe: Some(w.kerndicke()),
                 bezuege: vec![in_der_wand(w, waende, von, bis)],
                 ueber_rohdecke,
                 unterkante: Some(boden + unten),
@@ -296,14 +300,14 @@ fn in_der_wand(w: &Rohwand, alle: &[Rohwand], von: f64, bis: f64) -> Bezug {
     }
     let ende = || format!("Ende {}", w.name());
     if links.0 == f64::MIN {
-        links = (0., ende());
+        links = ((w.laengs[0][0] + w.laengs[1][0]) * 0.5, ende());
     }
     if rechts.0 == f64::MAX {
-        rechts = (w.laenge, ende());
+        rechts = ((w.laengs[0][1] + w.laengs[1][1]) * 0.5, ende());
     }
-    let mitte = (w.band[0] + w.band[1]) * 0.5;
+    let mitte = (w.quer[0] + w.quer[1]) * 0.5;
     Bezug {
-        null: w.a + w.u * links.0 + quer(w.u) * mitte,
+        null: w.ort(links.0, mitte),
         mass: [von - links.0, bis - von, rechts.0 - bis],
         von: links.1,
         bis: rechts.1,
@@ -392,21 +396,21 @@ fn keller(u: &mut Umfeld<'_>, out: &mut Liste) {
         let waende = u.waende(ix);
         // Wie im Keller zählt die nächste Wand zum angegebenen Ort.
         let abstand = |w: &Rohwand| {
-            let x = dot(r.ort - w.a, w.u).clamp(0., w.laenge);
+            let x = dot(r.ort - w.a, w.u).clamp(0., w.laenge());
             r.ort.dist(w.a + w.u * x)
         };
         let Some(w) = waende.iter().min_by(|a, b| abstand(a).total_cmp(&abstand(b))) else {
             out.offen.push(format!("{nr}: Im Geschoss steht keine Rohbauwand."));
             continue;
         };
-        let x = dot(r.ort - w.a, w.u).clamp(halb, (w.laenge - halb).max(halb));
+        let x = dot(r.ort - w.a, w.u).clamp(halb, (w.laenge() - halb).max(halb));
         out.teile.push(Aussparung {
             geschoss: ix,
             bauteil: Traeger::Wand(w.id),
             bauteil_name: w.name(),
             mitte: w.a + w.u * x,
             umriss: w.feld(x - halb, x + halb),
-            tiefe: Some(w.dicke()),
+            tiefe: Some(w.kerndicke()),
             bezuege: vec![in_der_wand(w, waende, x - halb, x + halb)],
             ueber_rohdecke: aufbau.map(|a| z - halb - boden + a),
             unterkante: Some(z - halb),

@@ -364,7 +364,7 @@ pub(crate) fn decke(doc: &Doc, book: &Book, schluessel: &str) -> Result<Decke, S
     if !ungeklaert.is_empty() {
         offen.push(format!("Tragfunktion ungeklärt: {ungeklaert}. Die Schalfläche enthält ihre Auflager."));
     }
-    let angenommen = nennen(&|w| w.stoff.is_none());
+    let angenommen = nennen(&|w| !w.belegt);
     if !angenommen.is_empty() {
         offen.push(format!("Wandaufbau nicht bestätigt: {angenommen}. Als Rohbau gilt die ganze Wanddicke."));
     }
