@@ -74,7 +74,8 @@ Am Referenzumbau entfällt im Erdgeschoss die tragende Wand A auf 3,00 m und wir
 | Prüfung | Stand |
 | --- | --- |
 | Handrechnung vor dem ersten Lauf | liegt vor |
-| Übersetzung von Programm und Tests | siehe Abschluss |
+| Übersetzung von Programm und Tests in PLAN | ohne Fehler am 29. Dezember 2026 |
+| Übersetzung der Tests im Kern | ohne Fehler am 29. Dezember 2026 |
 | Tests im Kern, `Tragwerk/src/umbau/tests.rs` | geschrieben, nicht ausgeführt |
 | Tests in PLAN, `src/tragwerksumbau/tests.rs` | geschrieben, nicht ausgeführt |
 | Vier Prüfbilder, `src/fensterprobe/lastabtragsbild.rs` | vorbereitet, nicht aufgenommen |
