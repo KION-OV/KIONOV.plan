@@ -93,7 +93,7 @@ Prüfbilder: `Kollisionen-Befunde`, `Kollisionen-Grundriss`, `Kollisionen-Ausnah
 - Profile von Stützen gelten als umschließendes Rechteck.
 - Ein Kanal durch eine Tür oder ein Fenster bleibt eine Überschneidung. Den hergestellten Durchbruch führt KOD-06.
 - Jede Änderung an einer beteiligten Wand hebt die Ausnahme auf, auch eine Öffnung weit entfernt von der Leitung. Das ist bewusst streng.
-- Öffnungen in der Dachplatte kennt die Prüfung erst mit BIM-47.
+- Öffnungen in Geschoss- und Dachplatten stammen aus BIM-47. An Schornstein, Aufzug und Rampe bleibt die Platte ein Hindernis, weil diese Bauteile hier noch keinen eigenen Körper haben.
 - Die Varianten aus KOD-01 kennen Stützen, Träger und Möbel weiterhin nicht.
 - Wartungsbereiche stehen im Grundriss, nicht in 3D und nicht in der IFC-Datei. Die Auslassung nennt der IFC-Export.
 - Außenleitungen aus LAND-10 sind nicht einbezogen.

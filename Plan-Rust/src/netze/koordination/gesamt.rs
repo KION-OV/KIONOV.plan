@@ -317,11 +317,11 @@ fn baukoerper(objekt: &str, b: &Book) -> Option<serde_json::Value> {
     if let Some(h) = &b.house {
         let gleich = |k: String| b.identity.key(&k) == objekt;
         if let Some(ix) = (0..h.levels.len()).find(|ix| gleich(format!("slab/{ix}"))) {
-            return Some(json!([h.levels[ix].plate, h.z(ix), h.loecher(ix)]));
+            return Some(json!([h.levels[ix].plate, h.z(ix), h.loecher(ix), freie_oeffnungen(b, ix)]));
         }
         if gleich("roof-slab".into()) {
             let letzte = h.levels.len() - 1;
-            return Some(json!([h.roof, h.z(letzte) + h.levels[letzte].clear]));
+            return Some(json!([h.roof, h.z(letzte) + h.levels[letzte].clear, dachloecher(b)]));
         }
         if let Some(s) = h.stairs.iter().find(|s| gleich(format!("stair/{}", s.kennung().schluessel()))) {
             return Some(json!([s, h.z(s.lower), s.rise(h)]));
