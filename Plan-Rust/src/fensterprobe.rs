@@ -44,6 +44,7 @@ pub(crate) mod kellerbild; // BIM-37
 pub(crate) mod schornsteinbild; // BIM-37
 pub(crate) mod wandformbild; // BIM-46
 mod ausfuehrungsblattbild; // PLN-18
+mod tragwerksplanbild; // PLN-06
 mod revisionsbild; // PLN-11
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
@@ -210,6 +211,8 @@ const WANDFORMBILD: usize = TRAGWERKSBILD + tragwerksbild::NAMEN.len();
 const REVISIONSBILD: usize = WANDFORMBILD + wandformbild::NAMEN.len();
 /// PLN-18: Erstes Bild zum Blattaufbau der Ausführungspläne.
 const AUSFUEHRUNGSBLATTBILD: usize = REVISIONSBILD + revisionsbild::NAMEN.len();
+/// PLN-06: Erstes Bild der Bewehrungs- und Montagepläne.
+const TRAGWERKSPLANBILD: usize = AUSFUEHRUNGSBLATTBILD + ausfuehrungsblattbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -502,6 +505,7 @@ impl Plan {
         names.extend(wandformbild::NAMEN); // BIM-46
         names.extend(revisionsbild::NAMEN); // PLN-11
         names.extend(ausfuehrungsblattbild::NAMEN); // PLN-18
+        names.extend(tragwerksplanbild::NAMEN); // PLN-06
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -693,6 +697,7 @@ impl Plan {
                             || *n == WANDFORMBILD // BIM-46
                             || *n == REVISIONSBILD // PLN-11
                             || *n == AUSFUEHRUNGSBLATTBILD // PLN-18
+                            || *n == TRAGWERKSPLANBILD // PLN-06
                     })
                 {
                     r.index = first;
@@ -805,6 +810,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= TRAGWERKSPLANBILD => tragwerksplanbild::screen(self, n - TRAGWERKSPLANBILD), // PLN-06
                 n if n >= AUSFUEHRUNGSBLATTBILD => ausfuehrungsblattbild::screen(self, n - AUSFUEHRUNGSBLATTBILD), // PLN-18
                 n if n >= REVISIONSBILD => revisionsbild::screen(self, n - REVISIONSBILD), // PLN-11
                 n if n >= WANDFORMBILD => wandformbild::screen(self, n - WANDFORMBILD), // BIM-46

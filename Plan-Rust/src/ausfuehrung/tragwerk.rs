@@ -14,11 +14,13 @@
 //! | [`biegeliste`] | Biegeformen und Stahlmenge |
 //! | [`stueck`] | Bauteile aus Holz und Stahl für die Montage |
 //! | [`montage`] | Montageplan und Stückliste |
+//! | [`muster`] | Synthetische Prüfstände für Tests und Prüfbilder |
 //! | [`werkplan`] | Teile und Verbinder der Holzwerkplanung |
 pub(crate) mod bewehrung;
 pub(crate) mod biegeliste;
 pub(crate) mod fachstand;
 pub(crate) mod montage;
+pub(crate) mod muster;
 mod schnitt;
 pub(crate) mod stahl;
 pub(crate) mod stueck;
