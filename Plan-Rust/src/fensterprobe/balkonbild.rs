@@ -10,8 +10,14 @@ use crate::{
 };
 use serde_json::{json, Value};
 
-pub(super) const NAMEN: [&str; 5] =
-    ["Balkone-Uebersicht", "Balkone-Formular", "Balkone-Grundriss", "Balkone-Schnitt", "Balkone-3D"];
+pub(super) const NAMEN: [&str; 6] = [
+    "Balkone-Uebersicht",
+    "Balkone-Formular",
+    "Balkone-Grundriss",
+    "Balkone-Schnitt",
+    "Balkone-3D",
+    "Balkone-Umbau", // BIM-47
+];
 
 /// Lädt das Prüfhaus der Erschließung mit 22 × 12 m Achsmaß. Im Erdgeschoss,
 /// Ebene 1, hat die Südwand einen festen Aufbau und eine Fenstertür.
@@ -68,6 +74,7 @@ fn haus(p: &mut Plan) {
     technikbild::schliessen(p);
     fachbild::wohnhaus(p);
     p.section.open = false;
+    p.phases.open = false;
     laden(p);
     p.ng.agenda = false;
     p.bau.gap = 0.;
@@ -82,6 +89,23 @@ fn haus(p: &mut Plan) {
     }
 }
 
+/// BIM-47: BK-01 wird dicker, BK-02 entfällt, BK-03 ist neu.
+fn umbau(p: &mut Plan) {
+    p.umbau_bestand("Aufnahme").expect("Bestand");
+    let mut dicker = sued();
+    dicker["bauteil"] = json!("BK-01");
+    dicker["angabe"]["dicke"] = json!(0.25);
+    let mut neu = knapp();
+    neu["angabe"]["name"] = json!("Neu");
+    neu["angabe"]["ebene"] = json!(1);
+    neu["angabe"]["umriss"] =
+        json!([{"x": 12.0, "y": 12.15}, {"x": 15.0, "y": 12.15}, {"x": 15.0, "y": 13.65}, {"x": 12.0, "y": 13.65}]);
+    for v in [dicker, neu, json!({"auftrag": "entfernen", "bauteil": "BK-02"})] {
+        auftrag(&v).ausfuehren(p).expect("Umbau");
+    }
+    p.run_entry_action(crate::einstieg::Action::Phases);
+}
+
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.balkone = Default::default();
     haus(p);
@@ -91,6 +115,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
         2 => {}
         // Quer durch Balkon, Fenstertür und Decke.
         3 => dachbild::schnitt(p, Pt::new(7., -1.), Pt::new(7., 15.)),
+        5 => umbau(p),
         _ => {
             p.perspective = true;
             p.view.pitch = 0.6;
@@ -117,6 +142,7 @@ mod tests {
             }
             assert_eq!(p.balkone.open, ix <= 1, "{}", NAMEN[ix]);
             assert_eq!(p.section.open, ix == 3, "{}", NAMEN[ix]);
+            assert_eq!(p.phases.open, ix == 5, "{}", NAMEN[ix]);
             assert_eq!(p.book.balkone.liste.len(), 2, "{}", NAMEN[ix]);
         }
     }
