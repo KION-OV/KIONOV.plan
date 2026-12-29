@@ -385,7 +385,8 @@ fn stueckliste(
             (zellen, false)
         })
         .collect();
-    if ganz {
+    // Stehen alle Teile in der Werkplanung, gibt es hier nichts zu summieren.
+    if ganz && p.iter().any(|p| !p.erstes().werkteil) {
         // Teile mit Werkplanung zählen dort, sonst stünde ihr Holz zweimal.
         let eigene = || p.iter().filter(|p| !p.erstes().werkteil);
         let stueck: usize = eigene().map(|p| p.stuecke.len()).sum();

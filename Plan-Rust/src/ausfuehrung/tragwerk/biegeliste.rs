@@ -19,7 +19,10 @@ use crate::{
     planblatt::Drawing,
     planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung},
 };
-use ::tragwerk::bewehrung::schnittstelle::Stab;
+use ::tragwerk::bewehrung::{
+    schnittstelle::{Position, Stab},
+    Bereich,
+};
 use eframe::egui::{pos2, vec2, Pos2, Rect};
 use std::collections::BTreeSet;
 
@@ -191,7 +194,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let wand = l.auszug.iter().flat_map(|a| &a.angaben).any(|a| a.bauteil == key && a.wand);
     let unten = liste(d, &stil, ort, &alle, teil, teile, wand);
     if teil + 1 == teile {
-        mengentabelle(d, &stil, pos2(0., unten + 8.), "Stahlmenge des Bauteils", &alle);
+        mengentabelle(d, &stil, pos2(0., unten + 8.), &mengentitel("Stahlmenge des Bauteils", alle.iter().map(|z| &z.position)), &alle);
     }
     let raum = alle.iter().skip(teil * JE_BLATT).take(JE_BLATT).filter_map(|z| {
         let s = z.staebe.first()?;
@@ -279,6 +282,11 @@ fn liste(d: &mut Drawing, stil: &Stil, ort: Pos2, alle: &[Zeile<'_>], teil: usiz
     y
 }
 
+/// Spannglieder zählen in keiner Menge mit. Der Titel sagt das dazu.
+fn mengentitel<'a>(titel: &str, liste: impl IntoIterator<Item = &'a Position>) -> String {
+    let spannglied = liste.into_iter().any(|p| p.bereich == Bereich::Spannstahl);
+    if spannglied { format!("{titel}, ohne Spannglieder") } else { titel.to_owned() }
+}
 fn mengentabelle(d: &mut Drawing, stil: &Stil, ort: Pos2, titel: &str, alle: &[Zeile<'_>]) {
     let mengen = je_durchmesser(alle.iter().map(|z| &z.position));
     let spalten = [zahl("Ø mm", 24.), zahl("Stück", 22.), zahl("Länge", 30.), zahl("Masse kg", 26.)];
@@ -328,5 +336,6 @@ fn projekt(d: &mut Drawing, stil: &Stil, book: &Book, b: &::tragwerk::bewehrung:
     let summe: Option<f64> = mengen.iter().map(|m| m.masse_kg).sum();
     let ende = ["Summe", "", "", ""].map(str::to_owned).into_iter().chain([kg(summe, stil.zahlen)]);
     zeilen.push((ende.collect(), true));
-    tabelle(d, pos2(0., y), "Stahlmenge je Bauteil und Durchmesser", &spalten, &zeilen);
+    let titel = mengentitel("Stahlmenge je Bauteil und Durchmesser", &gesamt);
+    tabelle(d, pos2(0., y), &titel, &spalten, &zeilen);
 }

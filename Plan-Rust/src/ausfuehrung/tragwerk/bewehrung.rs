@@ -680,7 +680,13 @@ fn angabentabelle(
         .map(|u| format!("{} {}", u.ort, klartext(mm(u.laenge_mm / 1000.), stil)))
         .collect();
     let geplant = !stoesse.is_empty();
-    zeile("Übergreifung", if geplant { stoesse.into_iter().collect::<Vec<_>>().join("; ") } else { "keine geplant".into() });
+    let stoss = match (geplant, i.angaben.is_empty()) {
+        (true, _) => stoesse.into_iter().collect::<Vec<_>>().join("; "),
+        (false, false) => "keine geplant".into(),
+        // Ohne Entwurf ist darüber nichts bekannt.
+        (false, true) => OFFEN.into(),
+    };
+    zeile("Übergreifung", stoss);
     for h in hinweise {
         zeile("Hinweis", h);
     }

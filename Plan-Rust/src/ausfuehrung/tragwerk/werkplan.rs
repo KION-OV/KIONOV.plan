@@ -127,9 +127,10 @@ fn holzliste(
 }
 
 fn verbinder(d: &mut Drawing, stil: &Stil, ort: Pos2, w: &::tragwerk::holzwerk::werkbild::Werkbild) {
+    // Durchmesser in Hundertsteln, Schrauben haben oft halbe Millimeter.
     let mut gruppen: BTreeMap<(String, i64, i64), usize> = BTreeMap::new();
     for v in w.gruppen.iter().flat_map(|g| &g.verbinder) {
-        *gruppen.entry((v.typ.clone(), mm(v.durchmesser / 1000.), mm(v.laenge / 1000.))).or_default() += 1;
+        *gruppen.entry((v.typ.clone(), (v.durchmesser * 100.).round() as i64, mm(v.laenge / 1000.))).or_default() += 1;
     }
     let spalten = [text("Verbindungsmittel", 60.), zahl("Ø mm", 20.), zahl("Länge", 24.), zahl("Stück", 20.)];
     if gruppen.is_empty() {
@@ -138,7 +139,10 @@ fn verbinder(d: &mut Drawing, stil: &Stil, ort: Pos2, w: &::tragwerk::holzwerk::
     }
     let zeilen: Vec<(Vec<String>, bool)> = gruppen
         .into_iter()
-        .map(|((typ, durchmesser, l), n)| (vec![typ, durchmesser.to_string(), klartext(l, stil), n.to_string()], false))
+        .map(|((typ, hundertstel, l), n)| {
+            let durchmesser = super::stahl::durchmesser(hundertstel as f64 / 100., stil.zahlen);
+            (vec![typ, durchmesser.trim_start_matches("Ø ").to_owned(), klartext(l, stil), n.to_string()], false)
+        })
         .collect();
     tabelle(d, ort, "Verbindungsmittel", &spalten, &zeilen);
 }
