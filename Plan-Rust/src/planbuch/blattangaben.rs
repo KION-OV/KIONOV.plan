@@ -26,6 +26,9 @@ pub(crate) struct Blattangaben {
     pub zu_messen: Vec<Messstelle>,
     pub oeffnungen: Vec<Oeffnungsangabe>,
     pub raeume: Vec<Raumangabe>,
+    /// Gezeigter Teil des Gebäudes für die kleine Übersicht. Ohne Angabe
+    /// gilt das ganze Geschoss aus `grundriss`.
+    pub bereich: Option<Bereich>,
     /// Eigene Befunde des Zeichners, etwa ein unbekannter Baustoff.
     pub befunde: Vec<Befund>,
 }
@@ -38,6 +41,15 @@ pub(crate) struct Grundriss {
     /// Stehen Raumangaben mit Aufbauten auf dem Blatt? Ein Rohbauplan zeigt
     /// keine und meldet sie deshalb nicht als fehlend.
     pub raeume: bool,
+}
+
+/// Was die Übersicht hervorhebt, in Modellmetern.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Bereich {
+    Flaeche { ebene: usize, ring: Vec<Pt> },
+    Schnitt(Pt, Pt),
+    /// 0 Süd, 1 West, 2 Nord, 3 Ost wie bei `Source::Elevation`.
+    Ansicht(u8),
 }
 
 /// Abschnitt der Legende, in dieser Reihenfolge.
