@@ -109,6 +109,8 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             tragwerksstand => "Tragwerksstand",
             aussenleitungen => "Leitungen im Außenbereich",
             kollisionen => "Kollisionsprüfung",
+            durchbruchsanfragen => "Durchbruchsanfragen",
+            durchbrueche => "Durchbrüche",
             history => "Detailverlauf",;
         projekt meta releases agent office regelwerk richtpreise hausgruppe;
     }
@@ -159,6 +161,10 @@ pub(crate) fn gespiegelt(doc: &Doc, book: &Book) -> R<Kopie> {
 
 /// Prüft den neuen Inhalt wie beim Öffnen einer Datei.
 fn fertig(doc: Doc, mut book: Book, fehlend: Vec<&'static str>) -> R<Kopie> {
+    // KOD-06: Ohne Durchbrüche bleibt auch die mehrschichtige Decke geschlossen.
+    let mut decken = std::mem::take(&mut book.decken);
+    crate::durchbruch::decken_oeffnen(&book, &mut decken);
+    book.decken = decken;
     book.sync(&doc);
     detail::validate_geometry_edit(&doc, &book).map_err(|e| format!("Das Haus lässt sich nicht kopieren. {e}"))?;
     Ok(Kopie { doc, book, fehlend })

@@ -16,7 +16,7 @@ mod ansicht;
 mod beispiel;
 mod dienst;
 mod fachauftrag;
-mod fenster;
+pub(crate) mod fenster; // Felder und Spalten: KOD-06
 mod pruefung;
 #[cfg(test)]
 mod tests;

@@ -89,29 +89,35 @@ impl Plan {
     /// Neben den Kennzahlen, einmal je Bild. Ohne Angaben zur Prüfung und ohne
     /// geöffneten Bereich ruht der Dienst.
     pub(crate) fn kollision_takt(&mut self, c: &eframe::egui::Context) {
-        if !self.kollision.open && self.book.kollisionen.leer() {
+        let ohne = self.book.durchbruchsanfragen.leer() && self.book.durchbrueche.leer();
+        if !self.kollision.open && self.book.kollisionen.leer() && ohne {
             self.kollision.dienst.ruhen();
             return;
         }
         let revision = self.modellrevision();
+        self.durchbruch_nachfuehren(revision); // KOD-06
         if self.kollision.dienst.takt(revision, &self.doc, &self.book) {
             c.request_repaint_after(Duration::from_millis(80));
             return;
         }
         self.verfall_melden(revision);
     }
-    /// Nennt eine Ausnahme einmal, wenn sie durch eine Änderung verfällt.
+    /// Nennt eine Ausnahme oder Zustimmung einmal, wenn sie durch eine Änderung
+    /// verfällt.
     fn verfall_melden(&mut self, revision: [u64; 2]) {
         if self.kollision.gemeldet == Some(revision) {
             return;
         }
         let Some(e) = self.kollision.dienst.aktuell(revision) else { return };
-        let jetzt: Vec<(String, String)> = e
+        let mut jetzt: Vec<(String, String)> = e
             .befunde
             .iter()
             .filter(|b| matches!(b.zustand, Zustand::Verfallen(_)))
             .map(|b| (b.schluessel.clone(), format!("{} · {}.", b.titel, b.zustand.titel())))
             .collect();
+        // KOD-06: Auch ohne Befund, etwa wenn die Leitung weggezogen ist.
+        let anfragen = crate::durchbruch::verfallen(&self.doc, &self.book);
+        jetzt.extend(anfragen.into_iter().map(|(id, text)| (crate::durchbruch::kennung(id), text)));
         // Beim ersten Ergebnis nach dem Öffnen ist noch nichts passiert.
         let erstes = self.kollision.gemeldet.replace(revision).is_none();
         let alt = std::mem::replace(&mut self.kollision.verfallen, jetzt.iter().map(|x| x.0.clone()).collect());

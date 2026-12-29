@@ -1712,6 +1712,7 @@ fn prepare(
             && book.tragwerk.is_empty()
             && book.hausgruppe.is_empty() // BIM-40
             && book.hallenbau.is_empty() // BIM-42
+            && book.durchbrueche.leer() // KOD-06
         {
             return scene(doc, selected);
         }

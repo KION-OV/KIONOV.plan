@@ -939,6 +939,7 @@ impl<'a> Bezug<'a> {
         if let Some((p, unten)) = self.dach.filter(|_| !self.spec().is_some_and(Spec::partition)) {
             wand.dachrand(&self.achsen[self.i], p, unten)
         }
+        crate::durchbruch::stanzen(&mut wand.teile, self.book, self.wall()); // KOD-06
         wand
     }
 }
@@ -1168,6 +1169,7 @@ pub(crate) fn vorschau(doc: &Doc, book: &Book, b: &Basis, s: &Spec) -> Vec<Menge
     details.oeffnungen = book.oeffnungen.clone(); // DET-05
     details.freiraeume = book.freiraeume.clone();
     details.glaswaende = book.glaswaende.clone(); // BIM-39
+    details.durchbrueche = book.durchbrueche.clone(); // KOD-06
     if let Some(w) = d.items.iter_mut().find(|v| v.id == b.wall) {
         w.thick = s.total() as f64 / 1000.
     }

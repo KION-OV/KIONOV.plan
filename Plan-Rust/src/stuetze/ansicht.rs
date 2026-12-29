@@ -85,6 +85,22 @@ pub(crate) fn traeger_dreiecke(t: &Traeger, h: &Hoehen, dz: f64, mut f: impl FnM
     }
 }
 
+/// KOD-06: Träger mit Durchbrüchen aus geraden Stücken.
+fn stueck_dreiecke(t: &Traeger, stuecke: &[([f64; 2], Vec<Pt>)], h: &Hoehen, dz: f64, mut f: impl FnMut(Dreieck)) {
+    let (u, o) = t.z(h);
+    let d = (t.b - t.a) * (1. / t.laenge().max(1e-9));
+    let n = Pt::new(-d.y, d.x);
+    let mitte = (u + o) / 2. + dz;
+    for ([von, bis], profil) in stuecke {
+        let ort = |a: &Pt| {
+            let q = t.a + d * *von + n * a.x;
+            [q.x, q.y, mitte + a.y]
+        };
+        let p: Vec<[f64; 3]> = profil.iter().map(ort).collect();
+        prisma(&p, [d.x * (bis - von), d.y * (bis - von), 0.], &mut f);
+    }
+}
+
 /// Dreiecke aller Stützen und Träger mit absoluter Höhe. Bei der
 /// Explosionsansicht rückt jede Ebene um `gap` nach oben. `single` zeigt nur
 /// eine Ebene.
@@ -97,7 +113,11 @@ pub(crate) fn flaechen(book: &Book, gap: f64, single: Option<usize>, mut f: impl
     }
     for r in t.traeger.values().filter(|r| single.is_none_or(|e| e == r.ebene)) {
         let c = rgb(&r.stoff);
-        traeger_dreiecke(r, &h, gap * r.ebene as f64, |d| f(d, c));
+        let dz = gap * r.ebene as f64;
+        match crate::durchbruch::traegerstuecke(book, r, &h) {
+            Some(stuecke) => stueck_dreiecke(r, &stuecke, &h, dz, |d| f(d, c)), // KOD-06
+            None => traeger_dreiecke(r, &h, dz, |d| f(d, c)),
+        }
     }
 }
 
@@ -141,8 +161,11 @@ pub(crate) fn schnitt(book: &Book, a: Pt, b: Pt) -> Vec<([[f64; 2]; 4], u32)> {
         }
     }
     for t in book.tragwerk.traeger.values() {
-        if let Some(x) = durchgang(&t.kontur(), a, b) {
-            viereck(x, t.z(&h), farbe(&t.stoff));
+        if let Some((von, bis)) = durchgang(&t.kontur(), a, b) {
+            // KOD-06: Durchbrüche bleiben im Schnitt offen.
+            for [s0, s1, u, o] in crate::durchbruch::schnittstuecke(book, t, &h, [a, b], [von, bis]) {
+                viereck((s0, s1), (u, o), farbe(&t.stoff));
+            }
         }
     }
     out
@@ -164,9 +187,14 @@ pub(crate) struct Menge {
     pub(crate) masse: f64,
 }
 
+#[cfg(test)]
 pub(crate) fn mengen(t: &Tragwerk, h: &Hoehen) -> Vec<Menge> {
+    mengen_ohne(t, h, &|_| 0.)
+}
+/// `abzug` nennt das Volumen der Durchbrüche je Träger (KOD-06).
+fn mengen_ohne(t: &Tragwerk, h: &Hoehen, abzug: &dyn Fn(&Traeger) -> f64) -> Vec<Menge> {
     let mut m: BTreeMap<(usize, u8, String, String, String), Menge> = BTreeMap::new();
-    let mut add = |ebene, art: Art, typ: &str, q: &Querschnitt, k: &str, laenge: f64| {
+    let mut add = |ebene, art: Art, typ: &str, q: &Querschnitt, k: &str, laenge: f64, offen: f64| {
         let st = stoff(k);
         let name = st.as_ref().map_or(k.to_owned(), |s| s.name.clone());
         let e = m
@@ -182,17 +210,17 @@ pub(crate) fn mengen(t: &Tragwerk, h: &Hoehen) -> Vec<Menge> {
                 volumen: 0.,
                 masse: 0.,
             });
-        let v = q.flaeche() * laenge;
+        let v = q.flaeche() * laenge - offen;
         e.stueck += 1;
         e.laenge += laenge;
         e.volumen += v;
         e.masse += v * st.map_or(0., |s| s.rho) / 1000.;
     };
     for s in t.stuetzen.values() {
-        add(s.ebene, Art::Stuetze, &s.typ, &s.querschnitt, &s.stoff, s.laenge(h));
+        add(s.ebene, Art::Stuetze, &s.typ, &s.querschnitt, &s.stoff, s.laenge(h), 0.);
     }
     for r in t.traeger.values() {
-        add(r.ebene, Art::Traeger, &r.typ, &r.querschnitt, &r.stoff, r.laenge());
+        add(r.ebene, Art::Traeger, &r.typ, &r.querschnitt, &r.stoff, r.laenge(), abzug(r));
     }
     m.into_values().collect()
 }
@@ -212,7 +240,7 @@ pub(crate) fn tabelle(book: &Book, m: &crate::ausgabe::Meta) -> Option<crate::me
             s.replace('.', ",")
         }
     };
-    let rows = mengen(&book.tragwerk, &h)
+    let rows = mengen_ohne(&book.tragwerk, &h, &|t| crate::durchbruch::traegerabzug(book, t, &h))
         .into_iter()
         .map(|z| {
             let art = match z.art {

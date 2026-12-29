@@ -126,6 +126,10 @@ fn aussenleitungen(_: &Doc, b: &Book) -> usize {
 fn wartungsbereiche(_: &Doc, b: &Book) -> usize {
     b.kollisionen.bereiche.len()
 }
+/// KOD-06: Hergestellte Durchbrüche.
+fn durchbrueche(_: &Doc, b: &Book) -> usize {
+    b.durchbrueche.0.len()
+}
 /// BIM-37: Bauteile am Keller. Wassereinwirkung und Gelände sind Angaben.
 fn keller(_: &Doc, b: &Book) -> usize {
     let k = &b.keller;
@@ -320,6 +324,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Leitungen mit Durchmesser und Höhe und vollständige Schächte werden als Körper geschrieben; Abschnitte ohne bekannte Tiefe, Ortungen und Vorgaben fehlen" }, // LAND-10
     Inhalt { titel: "Wartungsbereiche", stand: [N, N], zaehlen: wartungsbereiche,
         hinweis: "Freizuhaltende Räume, Mindestabstände und Ausnahmen der Kollisionsprüfung fehlen" }, // KOD-05
+    Inhalt { titel: "Durchbrüche für Leitungen", stand: [N, N], zaehlen: durchbrueche,
+        hinweis: "Öffnungen in Wänden, Geschossplatten und Trägern samt Anfrage und Zustimmung fehlen, das Bauteil ist dort geschlossen" }, // KOD-06
     Inhalt { titel: "Kellerabdichtung, Drainage und Lichtschächte", stand: [T, T], zaehlen: keller,
         hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
     Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,

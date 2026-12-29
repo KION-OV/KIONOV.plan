@@ -1,9 +1,9 @@
-//! KOD-04, KOD-05 · Modellstände, Kollisionen und Wartungsräume im echten
-//! Fenster, mit den synthetischen Prüffällen aus den Handrechnungen.
+//! KOD-04 bis KOD-06 · Modellstände, Kollisionen, Wartungsräume und
+//! Durchbrüche im echten Fenster, mit den synthetischen Prüffällen aus den Handrechnungen.
 use super::technikbild;
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 8] = [
+pub(super) const NAMEN: [&str; 13] = [
     "Staende-Alle-Befunde",
     "Staende-Ersetzt",
     "Staende-Geaendert",
@@ -12,9 +12,16 @@ pub(super) const NAMEN: [&str; 8] = [
     "Kollisionen-Ausnahme",
     "Kollisionen-Ausnahme-verfallen",
     "Kollisionen-Wartungsbereich",
+    "Durchbruch-Anfrage",
+    "Durchbruch-Tragwerk",
+    "Durchbruch-Hergestellt",
+    "Durchbruch-Neue-Pruefung",
+    "Durchbruch-Grundriss",
 ];
 /// Bilder zu KOD-04.
 const STAENDE: usize = 3;
+/// Erstes Bild zu KOD-06.
+const DURCHBRUCH: usize = 8;
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
@@ -23,6 +30,8 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.kollision = Default::default();
     if ix < STAENDE {
         p.staende_zeigen(ix);
+    } else if ix >= DURCHBRUCH {
+        p.durchbruch_zeigen(ix - DURCHBRUCH);
     } else {
         p.kollision_zeigen(ix - STAENDE);
     }
@@ -44,9 +53,9 @@ mod tests {
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            // Bild 4 zeigt den Grundriss ohne geöffneten Bereich.
+            // Bild 4 und 12 zeigen den Grundriss ohne geöffneten Bereich.
             assert_eq!(p.staende.open, ix < STAENDE, "{}", NAMEN[ix]);
-            assert_eq!(p.kollision.open, ix >= STAENDE && ix != 4, "{}", NAMEN[ix]);
+            assert_eq!(p.kollision.open, ix >= STAENDE && ix != 4 && ix != 12, "{}", NAMEN[ix]);
         }
     }
 }

@@ -44,6 +44,16 @@ impl Plan {
         ui.label(txt(HINWEIS).color(SUB));
     }
 
+    /// KOD-06: Rechenwert dieses Bauteils. `None` ohne gültigen Lauf oder
+    /// wenn der Lauf dafür keinen Wert liefert.
+    pub(crate) fn tragwerkslauf_wert(&self, key: &str) -> Option<String> {
+        let e = self.tragwerkslauf.gueltig(self.tragwerkslauf_revision())?;
+        let fall = e.faelle.get(self.tragwerkslauf.fall)?;
+        let w = fall.werte.get(key)?;
+        let (weg, moment) = (komma(w.weg_mm, 2), komma(w.moment_knm_m, 1));
+        Some(format!("{} · Weg {weg} mm · Moment {moment} kNm/m", falltitel(&fall.name)))
+    }
+
     /// Tragende Wände des Geschosses nach ihrer größten Verschiebung färben.
     pub(crate) fn tragwerkslauf_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         let f = &self.tragwerkslauf;
