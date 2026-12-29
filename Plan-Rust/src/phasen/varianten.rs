@@ -46,6 +46,7 @@ teile! {
     dachsicherheit: crate::dachsicherheit::Dachsicherheit,
     flachdach: crate::flachdach::Flachdaecher,
     erschliessung: crate::erschliessung::Erschliessung,
+    abfangungen: crate::tragwerksumbau::Abfangungen,
 }
 
 /// Eintrag der Variantenliste.

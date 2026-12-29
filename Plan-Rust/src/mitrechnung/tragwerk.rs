@@ -10,7 +10,7 @@ use super::{Abbruch, Fach, Modellstand, Rechner, Stand};
 use std::sync::{Mutex, OnceLock};
 use tragwerk::ueberschlag::{self, Projektlasten, Speicher};
 
-mod eingaben;
+pub(crate) mod eingaben; // STR-09
 mod meldungen;
 pub(super) use meldungen::HOECHSTENS;
 #[cfg(test)]
@@ -19,7 +19,7 @@ mod tests;
 pub(crate) struct Tragwerk;
 
 /// Gelöste Decken bleiben über mehrere Zeichenschritte erhalten.
-fn speicher() -> &'static Speicher {
+pub(crate) fn speicher() -> &'static Speicher {
     static S: OnceLock<Speicher> = OnceLock::new();
     S.get_or_init(Speicher::default)
 }
@@ -58,7 +58,10 @@ fn laufen(m: &Modellstand, abbruch: &Abbruch, speicher: Option<&Speicher>) -> Re
         Some(s) => ueberschlag::rechnen(&plan, &e.vorgaben, s, stop)?,
         None => ueberschlag::erkennen(&plan, &e.vorgaben, stop)?,
     };
-    Ok(ergebnis.map(|r| meldungen::stand(m, &plan, &e, &r, speicher.is_some())))
+    let Some(r) = ergebnis else { return Ok(None) };
+    let mut stand = meldungen::stand(m, &plan, &e, &r, speicher.is_some());
+    crate::tragwerksumbau::ergaenzen(&mut stand, m, &plan, &e, speicher, stop); // STR-09
+    Ok((!abbruch.gesetzt()).then_some(stand))
 }
 
 impl Rechner for Tragwerk {

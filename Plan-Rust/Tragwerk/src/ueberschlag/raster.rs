@@ -89,7 +89,7 @@ impl Aufgabe {
     }
 }
 
-pub(super) fn innen(ring: &[P2], p: P2) -> bool {
+pub(crate) fn innen(ring: &[P2], p: P2) -> bool {
     let mut drin = false;
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
@@ -568,37 +568,58 @@ impl Raster {
     }
 
     /// Einachsiger Lastabtrag für Holzbalken: Jede Zelle gibt ihre Last nach
-    /// dem Hebel an die Auflager ihres Bereichs ab. Zurück kommen Auflager,
-    /// Stelle im Grundriss und Kraft.
+    /// dem Hebel an die Auflager ihres Bereichs ab. Wände und Stützen darüber
+    /// zählen an ihrer genauen Stelle. Stehen sie auf einem Auflager, geht ihre
+    /// Last unmittelbar dorthin (STR-09). Zurück kommen Auflager, Stelle im
+    /// Grundriss und Kraft.
     pub fn hebel(&self, a: &Aufgabe, lasten: &[[f64; 3]]) -> Vec<(usize, P2, [f64; 3])> {
-        let s = self.strecken(0, &[]);
-        let mut out: BTreeMap<(usize, usize, usize), [f64; 3]> = BTreeMap::new();
+        let mut h = Hebel {
+            r: self,
+            strecken: self.strecken(0, &[]),
+            kraft: BTreeMap::new(),
+        };
         for z in (0..self.zellen()).filter(|z| self.aktiv[*z]) {
-            let Some(t) = self.wahl([s[z], None], a.balken.is_some()).map(|t| t.1) else {
-                continue;
-            };
-            let j = self.feld(z).1;
-            let p = self.lokal(z)[0];
-            let rechts = match t.enden {
-                [Ende::Frei, _] => 1.,
-                [_, Ende::Frei] => 0.,
-                _ => (p - self.x[t.von]) / t.laenge,
-            };
-            for (ende, anteil) in [(t.von, 1. - rechts), (t.bis, rechts)] {
-                if let Some(&nr) = self.kanten[0].get(&(ende, j)) {
-                    let ziel = out.entry((nr, ende, j)).or_default();
-                    for f in 0..3 {
-                        ziel[f] += anteil * lasten[z][f];
-                    }
-                }
+            h.zelle(z, self.lokal(z)[0], lasten[z]);
+        }
+        for (s, w) in &a.linien {
+            for (k, [g, q]) in self.kantenlast(s, *w) {
+                h.kante(k, [0., g, q]);
             }
         }
-        out.into_iter()
-            .map(|((nr, i, j), f)| {
-                let ort = [self.x[i], (self.y[j] + self.y[j + 1]) / 2.];
-                (nr, drehen(ort, -self.winkel), f)
-            })
+        for (p, [g, q]) in &a.einzeln {
+            if let Some(k) = self.einzellast(*p) {
+                h.knoten(k, [0., *g, *q]);
+            }
+        }
+        h.kraft
+            .into_iter()
+            .map(|((nr, stelle), f)| (nr, drehen(self.ort(stelle), -self.winkel), f))
             .collect()
+    }
+    /// Teilt eine Linienlast auf die Rasterkanten ihres Wegs auf.
+    fn kantenlast(&self, s: &[P2; 2], je_meter: P2) -> Vec<([usize; 2], P2)> {
+        let l = (s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]);
+        let weg = self.weg(&[drehen(s[0], self.winkel), drehen(s[1], self.winkel)]);
+        let lang = |w: &[usize]| {
+            let (a, b) = (self.knoten(w[0]), self.knoten(w[1]));
+            (a[0] - b[0]).hypot(a[1] - b[1])
+        };
+        let summe: f64 = weg.windows(2).map(lang).sum();
+        if summe <= 0. {
+            let alles = weg.first().map(|&k| ([k, k], je_meter.map(|w| w * l)));
+            return alles.into_iter().collect();
+        }
+        weg.windows(2)
+            .map(|w| ([w[0], w[1]], je_meter.map(|v| v * l * lang(w) / summe)))
+            .collect()
+    }
+    fn ort(&self, s: Stelle) -> P2 {
+        let mitte = |v: &[f64], i: usize| (v[i] + v[i + 1]) / 2.;
+        match s {
+            Stelle::Quer(i, j) => [self.x[i], mitte(&self.y, j)],
+            Stelle::Laengs(i, j) => [mitte(&self.x, i), self.y[j]],
+            Stelle::Knoten(k) => self.knoten(k),
+        }
     }
     /// Eine Zelle an diesem Knoten.
     pub fn zelle_an(&self, k: usize) -> Option<usize> {
@@ -608,6 +629,98 @@ impl Raster {
             .filter(|&(i, j)| i < self.x.len() - 1 && j < self.y.len() - 1)
             .map(|(i, j)| self.zelle(i, j))
             .find(|&z| self.aktiv[z])
+    }
+}
+
+/// Stelle einer Auflagerkraft im Raster.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Stelle {
+    /// Rasterkante quer zu den Balken.
+    Quer(usize, usize),
+    /// Rasterkante in Balkenrichtung.
+    Laengs(usize, usize),
+    Knoten(usize),
+}
+/// Sammelt die Auflagerkräfte einer Holzbalkendecke.
+struct Hebel<'a> {
+    r: &'a Raster,
+    strecken: Vec<Option<Strecke>>,
+    kraft: BTreeMap<(usize, Stelle), [f64; 3]>,
+}
+impl Hebel<'_> {
+    fn dazu(&mut self, nr: usize, stelle: Stelle, f: [f64; 3]) {
+        let ziel = self.kraft.entry((nr, stelle)).or_default();
+        (0..3).for_each(|i| ziel[i] += f[i]);
+    }
+    /// Last in der Rasterreihe der Zelle `z` an der Stelle `p` der Balkenachse.
+    fn zelle(&mut self, z: usize, p: f64, f: [f64; 3]) {
+        let r = self.r;
+        let Some((_, t)) = r.wahl([self.strecken[z], None], true) else {
+            return;
+        };
+        let j = r.feld(z).1;
+        let rechts = match t.enden {
+            [Ende::Frei, _] => 1.,
+            [_, Ende::Frei] => 0.,
+            _ => (p - r.x[t.von]) / t.laenge,
+        };
+        for (ende, anteil) in [(t.von, 1. - rechts), (t.bis, rechts)] {
+            if let Some(&nr) = r.kanten[0].get(&(ende, j)) {
+                self.dazu(nr, Stelle::Quer(ende, j), f.map(|v| v * anteil));
+            }
+        }
+    }
+    /// Verteilt gleichmäßig auf die genannten Zellen, soweit es sie gibt.
+    fn zellen(&mut self, orte: &[(usize, usize)], p: f64, f: [f64; 3]) {
+        let r = self.r;
+        let da: Vec<usize> = orte
+            .iter()
+            .filter(|(i, j)| *i < r.x.len() - 1 && *j < r.y.len() - 1)
+            .map(|&(i, j)| r.zelle(i, j))
+            .filter(|&z| r.aktiv[z])
+            .collect();
+        for &z in &da {
+            self.zelle(z, p, f.map(|v| v / da.len() as f64));
+        }
+    }
+    fn kante(&mut self, [a, b]: [usize; 2], f: [f64; 3]) {
+        let r = self.r;
+        let n = r.x.len();
+        let ((i, j), (k, l)) = ((a.min(b) % n, a.min(b) / n), (a.max(b) % n, a.max(b) / n));
+        if i == k && l == j + 1 {
+            if let Some(&nr) = r.kanten[0].get(&(i, j)) {
+                self.dazu(nr, Stelle::Quer(i, j), f);
+            } else {
+                // Beide Zellen neben der Kante gehören zum selben Feld.
+                let links = i > 0 && r.aktiv[r.zelle(i - 1, j)];
+                self.zellen(&[(if links { i - 1 } else { i }, j)], r.x[i], f);
+            }
+        } else if j == l && k == i + 1 {
+            if let Some(&nr) = r.kanten[1].get(&(i, j)) {
+                self.dazu(nr, Stelle::Laengs(i, j), f);
+            } else {
+                let p = (r.x[i] + r.x[k]) / 2.;
+                self.zellen(&[(i, j), (i, j.wrapping_sub(1))], p, f);
+            }
+        } else {
+            // Einzelner Punkt oder Sprung über eine Öffnung.
+            for k in [a, b] {
+                self.knoten(k, f.map(|v| v / 2.));
+            }
+        }
+    }
+    fn knoten(&mut self, k: usize, f: [f64; 3]) {
+        let r = self.r;
+        if let Some(wer) = r.gestuetzt.get(&k) {
+            for &nr in wer {
+                self.dazu(nr, Stelle::Knoten(k), f.map(|v| v / wer.len() as f64));
+            }
+            return;
+        }
+        let (i, j) = (k % r.x.len(), k / r.x.len());
+        let links = |j: usize| i > 0 && j < r.y.len() - 1 && r.aktiv[r.zelle(i - 1, j)];
+        let reihen = [j, j.wrapping_sub(1)].map(|j| (if links(j) { i - 1 } else { i }, j));
+        self.zellen(&reihen, r.x[i], f);
     }
 }
 

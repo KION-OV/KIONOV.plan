@@ -145,6 +145,7 @@ pub struct Plan {
     pub(crate) dacheinbau: Box<crate::dacheinbau::Editor>, // BIM-24
     pub(crate) vorbau: Box<crate::vorbau::Editor>, // BIM-38
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
+    pub(crate) tragwerksumbau: Box<crate::tragwerksumbau::Editor>, // STR-09
     pub(crate) hausgruppe: Box<crate::hausgruppe::Editor>, // BIM-40
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
@@ -381,6 +382,7 @@ impl Plan {
             dacheinbau: Default::default(), // BIM-24
             vorbau: Default::default(), // BIM-38
             dachsicherheit: Default::default(), // BIM-26
+            tragwerksumbau: Default::default(), // STR-09
             hausgruppe: Default::default(), // BIM-40
             erschliessung: Default::default(), // BIM-16
             achsen: Default::default(), // BIM-33
@@ -1131,6 +1133,7 @@ impl Plan {
         self.dacheinbau = Default::default(); // BIM-24
         self.vorbau = Default::default(); // BIM-38
         self.dachsicherheit = Default::default(); // BIM-26
+        self.tragwerksumbau = Default::default(); // STR-09
         self.erschliessung = Default::default(); // BIM-16
         self.achsen = Default::default(); // BIM-33
         self.raumtypen = Default::default(); // BIM-35
