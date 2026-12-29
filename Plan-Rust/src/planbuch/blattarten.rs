@@ -27,6 +27,11 @@ pub(crate) static BLATTARTEN: &[&Blattart] = &[
     &crate::grundstueck::lageplan::blatt::AUSSENANLAGEN, // LAND-12
     &crate::grundstueck::lageplan::blatt::ABSTECKPLAN,   // LAND-12
     &crate::grundstueck::lageplan::blatt::GELAENDESCHNITT, // LAND-12
+    &crate::ausfuehrung::tragwerk::bewehrung::BLATTART,     // PLN-06
+    &crate::ausfuehrung::tragwerk::biegeliste::BLATTART,    // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::HOLZ,           // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::STAHL,          // PLN-06
+    &crate::ausfuehrung::tragwerk::montage::LISTE,          // PLN-06
 ];
 
 /// Eine Zeichnungsart eines Fachmoduls.

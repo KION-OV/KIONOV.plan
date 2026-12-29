@@ -25,6 +25,7 @@ pub(crate) mod oeffnung;
 pub(crate) mod rohbau;
 pub(crate) mod schraffur;
 pub(crate) mod stift;
+pub(crate) mod tragwerk; // PLN-06
 #[cfg(test)]
 mod tests;
 
