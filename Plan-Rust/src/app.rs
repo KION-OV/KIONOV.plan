@@ -247,6 +247,7 @@ pub struct Plan {
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
+    pub(crate) leistungen: crate::leistungsverzeichnis::Werkzeug, // PLN-09
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -482,6 +483,7 @@ impl Plan {
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
             listen: Default::default(), // PLN-08
+            leistungen: Default::default(), // PLN-09
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -1109,6 +1111,7 @@ impl Plan {
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
         self.listen = Default::default(); // PLN-08
+        self.leistungen = Default::default(); // PLN-09
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();

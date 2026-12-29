@@ -49,7 +49,7 @@ pub(super) struct Stand<'a> {
 }
 
 /// Grundriss eines Geschosses im Entwurf.
-pub(super) fn plan<'a>(doc: &'a Doc, book: &'a Book, ix: usize) -> &'a Doc {
+pub(crate) fn plan<'a>(doc: &'a Doc, book: &'a Book, ix: usize) -> &'a Doc {
     match &book.house {
         Some(h) if !h.levels.is_empty() => h.doc(doc, ix),
         _ => doc,
