@@ -1,4 +1,6 @@
+use super::fassung::{Freigabe, Geoeffnet, KURZTEXT};
 use super::layout;
+use super::revision::Folge;
 use super::*;
 use crate::detail_ui::button;
 
@@ -100,7 +102,19 @@ impl Editor {
             ui.collapsing(m.t("Ausgabeprotokoll","Registro uscite","Issue log","Historique"),|ui|{
                 for e in self.draft.log.iter().rev(){
                     ui.label(bold(format!("{:02} · {}",e.number,e.date),12.));
-                    ui.label(txt(e.sheets.join(", ")));
+                    if let Some(f)=&e.fassung{ui.label(txt(format!("{} {}",m.t("Geprüft von","Verificato da","Checked by","Vérifié par"),f.person)));}
+                    ui.label(txt(if e.sheets.is_empty(){m.t("Nur Darstellung geändert","Solo grafica modificata","Presentation only","Présentation seule").into()}else{e.sheets.join(", ")}));
+                    // PLN-11: Frühere Fassungen nur zum Lesen.
+                    let neu=if e.fassung.is_some(){
+                        ui.small_button(m.t("Fassung öffnen","Apri versione","Open version","Ouvrir la version")).clicked().then(||Geoeffnet::aus_projekt(&self.draft,e.number))
+                    }else{
+                        ui.small_button(m.t("Aus Paket öffnen …","Apri dal pacchetto …","Open from package …","Ouvrir depuis le dossier …")).clicked().then(||rfd::FileDialog::new().pick_folder()).flatten().map(|dir|Geoeffnet::aus_paket(e,&dir))
+                    };
+                    match neu{
+                        Some(Ok(f))=>self.fassung=Some(f),
+                        Some(Err(t))=>self.message=t,
+                        None=>{}
+                    }
                     if ui.small_button(m.t("Paket prüfen …","Verifica pacchetto …","Verify package …","Vérifier le dossier …")).on_hover_text(&e.manifest).clicked(){
                         if let Some(dir)=rfd::FileDialog::new().pick_folder(){
                             self.message=match super::revision::check_dir(e,&dir){
@@ -153,8 +167,7 @@ impl Editor {
                     .into(),
                 index: b.meta.revision.clone(),
                 format: 1,
-                views: vec![],
-                stand: None,
+                ..Default::default()
             });
             self.select(ix, 0);
         }
@@ -402,27 +415,155 @@ impl Editor {
         }
     }
 
+    /// PLN-11: Was die nächste Ausgabe ändert. Hier tragen Personen Kurztexte
+    /// und den Namen der prüfenden Person ein.
+    fn abgleich_ui(&mut self, ui: &mut Ui, doc: &Doc, b: &Book, m: &Meta, h: f32) {
+        let Some(blaetter) = &self.abgleich else { return };
+        ui.label(bold(m.t("Neue Ausgabe", "Nuova emissione", "New issue", "Nouvelle émission"), 17.).color(TEAL));
+        ui.label(txt(m.t(
+            "Verglichen mit der letzten Ausgabe. Ein neuer Index entsteht nur, wenn sich das Modell oder der Inhalt geändert hat.",
+            "Confronto con l'ultima emissione. Un nuovo indice nasce solo se cambia il modello o il contenuto.",
+            "Compared with the last issue. A new revision index only follows a change of model or content.",
+            "Comparé à la dernière émission. Un nouvel indice suit seulement un changement du modèle ou du contenu.",
+        )));
+        ui.label(txt(format!("{} {}", m.t("Ausgabedatum aus den Projektangaben:", "Data di emissione dal progetto:", "Issue date from project data:", "Date d'émission du projet :"), b.meta.date)));
+        let mut eingabe = None;
+        ScrollArea::vertical().id_salt("paper-abgleich").max_height((h - 250.).max(120.)).show(ui, |ui| {
+            for a in blaetter {
+                let index = match (&a.vorher, a.neue_zeile()) {
+                    (Some(alt), true) => format!("{alt} → {}", a.index),
+                    _ => a.index.clone(),
+                };
+                ui.horizontal(|ui| {
+                    ui.label(bold(format!("{}   {}", a.nr, a.name), 13.));
+                    ui.label(bold(index, 13.).color(if a.neue_zeile() { TEAL } else { crate::app::SUB }));
+                    ui.label(txt(match a.folge {
+                        Folge::Erste => m.t("Erste Ausgabe", "Prima emissione", "First issue", "Première émission"),
+                        Folge::Inhalt => m.t("Inhalt geändert", "Contenuto modificato", "Content changed", "Contenu modifié"),
+                        Folge::Index => m.t("Index von Hand geändert", "Indice modificato a mano", "Index changed by hand", "Indice modifié à la main"),
+                        Folge::Darstellung => m.t("Nur Darstellung geändert, Index bleibt", "Solo grafica modificata, indice invariato", "Presentation only, index stays", "Présentation seule, indice inchangé"),
+                        Folge::Gleich => m.t("Unverändert", "Invariato", "Unchanged", "Inchangé"),
+                    }));
+                });
+                for t in &a.was {
+                    ui.label(txt(t));
+                }
+                if a.grob && a.folge == Folge::Inhalt {
+                    ui.label(txt(m.t(
+                        "Die letzte Ausgabe stammt aus einer früheren Programmversion. Markiert wird die ganze Ansicht.",
+                        "L'ultima emissione proviene da una versione precedente. Viene marcata l'intera vista.",
+                        "The last issue comes from an earlier program version. The whole view is marked.",
+                        "La dernière émission vient d'une version antérieure. Toute la vue est marquée.",
+                    )));
+                }
+                if a.neue_zeile() {
+                    let da = self.draft.pages.iter().find(|p| p.nr == a.nr);
+                    let mut text = da.map(|p| p.aenderung.clone()).unwrap_or_default();
+                    let feld = TextEdit::singleline(&mut text)
+                        .id_salt(("paper-kurztext", &a.nr))
+                        .char_limit(KURZTEXT)
+                        .desired_width(420.)
+                        .hint_text(a.vorschlag.as_str());
+                    if ui.add(feld).on_hover_text(m.t("Kurztext im Plankopf", "Testo breve nel cartiglio", "Short text in the title block", "Texte court du cartouche")).changed() {
+                        eingabe = Some((a.nr.clone(), text));
+                    }
+                }
+                ui.add_space(6.);
+            }
+        });
+        if let Some((nr, text)) = eingabe {
+            if let Err(e) = self.draft.aenderung_setzen(&nr, &text) {
+                self.message = e;
+            }
+        }
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label(txt(m.t("Geprüft von", "Verificato da", "Checked by", "Vérifié par")));
+            ui.add(
+                TextEdit::singleline(&mut self.person)
+                    .char_limit(80)
+                    .desired_width(230.)
+                    .hint_text(m.t("Vor- und Nachname", "Nome e cognome", "First and last name", "Prénom et nom")),
+            );
+        });
+        if !self.message.is_empty() {
+            ui.label(RichText::new(&self.message).size(12.).color(RED));
+        }
+        ui.horizontal(|ui| {
+            if ui.button(m.t("Zurück", "Indietro", "Back", "Retour")).clicked() {
+                self.abgleich = None;
+                self.message.clear();
+            } else if button(ui, 190., m.t("Ausgabe prüfen …", "Verifica emissione …", "Review issue …", "Vérifier l'émission …"), true).clicked() {
+                match Freigabe::neu(&self.person).and_then(|f| super::revision::prepare(doc, b, &self.draft, &f)) {
+                    Ok(neu) => {
+                        self.review = Some(neu);
+                        self.message.clear();
+                    }
+                    Err(e) => self.message = e,
+                }
+            }
+        });
+    }
+    /// PLN-11: Eine ausgegebene Fassung ansehen. Hier lässt sich nichts ändern.
+    fn fassung_ui(&mut self, ui: &mut Ui, m: &Meta, stem: &str, w: f32, h: f32) {
+        let Some(f) = &mut self.fassung else { return };
+        ui.label(bold(&f.titel, 17.).color(TEAL));
+        ui.label(txt(format!("{}   ·   {}", f.hinweis, m.t("Nur zum Lesen", "Sola lettura", "Read only", "Lecture seule"))));
+        let (body, _) = ui.allocate_exact_size(vec2(w, (h - 150.).max(120.)), Sense::hover());
+        let left = Rect::from_min_max(body.min, pos2(body.left() + 226., body.bottom()));
+        let right = Rect::from_min_max(pos2(left.right() + 6., body.top()), body.max);
+        let mut l = ui.new_child(UiBuilder::new().max_rect(left).id_salt("fassungsleiste"));
+        ScrollArea::vertical().id_salt("fassungsblaetter").show(&mut l, |ui| {
+            for (i, p) in f.sheets.pages.iter().enumerate() {
+                let t = format!("{}   {}   ·   {}", p.nr, p.name, p.index);
+                if ui.selectable_label(i == f.seite, t).clicked() {
+                    f.seite = i;
+                }
+            }
+        });
+        let fehler = match f.blatt(f.seite) {
+            Ok(l) => {
+                blatt_malen(ui, right, l.page);
+                None
+            }
+            Err(e) => Some(e),
+        };
+        ui.separator();
+        ui.horizontal(|ui| {
+            let zurueck = ui.button(m.t("Zurück", "Indietro", "Back", "Retour")).clicked();
+            if button(ui, 150., m.t("Als PDF sichern …", "Salva PDF …", "Save as PDF …", "Enregistrer en PDF …"), false).clicked() {
+                match f.pdf() {
+                    Err(e) => self.message = e,
+                    Ok(bytes) => {
+                        if let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(format!("{stem}-Fassung.pdf")).save_file() {
+                            self.message = match crate::dateien::publish(&path, &bytes, |_| Ok(())) {
+                                Ok(_) => "Fassung als PDF gespeichert.".into(),
+                                Err(e) => e,
+                            };
+                        }
+                    }
+                }
+            }
+            let t = fehler.as_ref().unwrap_or(&self.message);
+            ui.add(Label::new(txt(t)).truncate()).on_hover_text(t);
+            if zurueck {
+                self.fassung = None;
+                self.message.clear();
+            }
+        });
+    }
+
     fn preview(&mut self, ui: &mut Ui, area: Rect, doc: &Doc, b: &Book) {
         let pen = ui.painter_at(area);
-        pen.rect_filled(area, 6, Color32::from_rgb(225, 233, 238));
         let layout = match layout::compose(doc, b, &self.draft, self.page) {
             Ok(l) => l,
             Err(e) => {
+                pen.rect_filled(area, 6, GRUND);
                 self.message = e;
                 return;
             }
         };
-        let page = layout.page;
-        let k = ((area.width() - 24.) / page.w)
-            .min((area.height() - 24.) / page.h)
-            .max(0.01);
-        let paper = Rect::from_center_size(area.center(), vec2(page.w, page.h) * k);
-        pen.rect_filled(
-            paper.translate(vec2(1.7, 2.1)),
-            0,
-            Color32::from_black_alpha(28),
-        );
-        let _ = crate::planblatt::paint_page(&pen, paper, page);
+        let (paper, k) = blatt_malen(ui, area, layout.page);
         let at = |q: Pos2| paper.min + q.to_vec2() * k;
         let pos = |q: Pos2| ((q - paper.min) / k).to_pos2();
         let mut jump = None;
@@ -555,6 +696,23 @@ impl Editor {
         }
     }
 }
+const GRUND: Color32 = Color32::from_rgb(225, 233, 238);
+/// Zeichnet ein Blatt in die Fläche und liefert Lage und Maßstab.
+fn blatt_malen(ui: &Ui, area: Rect, page: Page) -> (Rect, f32) {
+    let pen = ui.painter_at(area);
+    pen.rect_filled(area, 6, GRUND);
+    let k = ((area.width() - 24.) / page.w)
+        .min((area.height() - 24.) / page.h)
+        .max(0.01);
+    let paper = Rect::from_center_size(area.center(), vec2(page.w, page.h) * k);
+    pen.rect_filled(
+        paper.translate(vec2(1.7, 2.1)),
+        0,
+        Color32::from_black_alpha(28),
+    );
+    let _ = crate::planblatt::paint_page(&pen, paper, page);
+    (paper, k)
+}
 impl Editor {
     pub(crate) fn review_prepared(&self) -> bool {
         self.review.is_some()
@@ -579,6 +737,8 @@ impl Plan {
         self.sheets.start = self.book.sheets.clone();
         self.sheets.draft = self.sheets.start.clone();
         self.sheets.vorlage = self.sheets.start.clone();
+        self.sheets.abgleich = None;
+        self.sheets.person.clear(); // Jede Ausgabe wird neu geprüft.
         Ok(msg)
     }
     pub fn sheets_ui(&mut self, c: &Context) {
@@ -599,10 +759,10 @@ impl Plan {
                 ui.label(crate::bereich::titel(c, m.t("Planbuch","Tavole","Drawing set","Carnet")));
                 ui.add_sized(vec2((w-526.).max(122.),25.),Label::new(txt(format!("{}   ·   {}   /   {}",self.book.meta.project,e.page+1,e.draft.pages.len()))).truncate());
                 ui.with_layout(egui_layout(),|ui|{
-                    if e.review.is_some(){return}
+                    if e.review.is_some()||e.abgleich.is_some()||e.fassung.is_some(){return}
                     if button(ui,167.,m.t("Ausgabestand …","Nuova emissione …","Issue package …","Émission …"),false).clicked(){
-                        match super::revision::prepare(&self.doc,&self.book,&e.draft){
-                            Ok(rev)=>e.review=Some(rev),
+                        match super::revision::abgleichen(&self.doc,&self.book,&e.draft){
+                            Ok(a)=>{e.abgleich=Some(a);e.message.clear();}
                             Err(err)=>e.message=err,
                         }
                     }
@@ -620,6 +780,7 @@ impl Plan {
                 });
             });
             ui.separator();
+            let mut zurueck=false;
             if let Some(review)=e.review.as_ref(){
                 ui.label(bold(&review.title,17.).color(TEAL));
                 if !self.book.media.is_empty(){ui.label(txt(m.t("Die Originalbelege werden vor der Freigabe erneut geprüft. Im Paket stehen nur Verweise.","I file originali saranno verificati. Il pacchetto contiene solo riferimenti.","Originals will be checked before approval. Only references are included.","Les originaux seront vérifiés. Le dossier contient uniquement les références.")));}
@@ -629,13 +790,16 @@ impl Plan {
                 });
                 ui.separator();
                 ui.horizontal(|ui|{
-                    if ui.button(m.t("Zurück","Indietro","Back","Retour")).clicked(){e.review=None;}
+                    if ui.button(m.t("Zurück","Indietro","Back","Retour")).clicked(){zurueck=true;}
                     if button(ui,248.,m.t("Freigeben und Ordner wählen …","Conferma e scegli cartella …","Approve and choose folder …","Valider et choisir un dossier …"),true).clicked(){
                         release=rfd::FileDialog::new().pick_folder();
                     }
                 });
+                if zurueck{e.review=None;}
                 return
             }
+            if e.fassung.is_some(){e.fassung_ui(ui,&m,&self.book.meta.stem(),w,h);return}
+            if e.abgleich.is_some(){e.abgleich_ui(ui,&self.doc,&self.book,&m,h);return}
             let (body,_)=ui.allocate_exact_size(vec2(w,h-93.),Sense::hover());
             let left=Rect::from_min_max(body.min,pos2(body.left()+226.,body.bottom()));
             let right=Rect::from_min_max(pos2(left.right()+6.,body.top()),body.max);
@@ -685,7 +849,7 @@ impl Plan {
                 Err(err) => e.message = err,
             }
         } else if close || r.should_close() {
-            if e.review.take().is_some() {
+            if e.fassung.take().is_some() || e.review.take().is_some() || e.abgleich.take().is_some() {
                 e.discard = false;
             } else if e.pending() {
                 e.discard = true
