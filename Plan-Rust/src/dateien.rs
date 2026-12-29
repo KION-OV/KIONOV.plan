@@ -4,7 +4,6 @@ use crate::{
     app::{bold, txt, Plan, RED, TEAL},
     auftraege::Snapshot,
     detail::{self, Book},
-    export,
     kern::Doc,
     modellkern::{self, Revision},
 };
@@ -669,11 +668,29 @@ impl Plan {
         };
         self.save_target(&path, ext)
     }
-    fn save_target(&mut self, path: &Path, ext: &str) -> bool {
-        if self.files.imported.as_ref().is_some_and(|source| {
+    fn importdatei(&self, path: &Path) -> bool {
+        self.files.imported.as_ref().is_some_and(|source| {
             source == path
                 || matches!((source.canonicalize(),path.canonicalize()),(Ok(a),Ok(b)) if a==b)
-        }) {
+        })
+    }
+    /// IFC-13: Eine Ausgabe überschreibt weder Projekt noch Importdatei.
+    pub(crate) fn ausgabeziel_pruefen(&self, path: &Path) -> Res<()> {
+        if self.importdatei(path) {
+            return Err("Die Importdatei bleibt unverändert. Bitte einen neuen Namen wählen.".into());
+        }
+        let projekt = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("kplan") || e.eq_ignore_ascii_case("json"));
+        if projekt || self.files.native.as_ref().is_some_and(|(p, _)| p == path) {
+            return Err(
+                "Die Projektdatei bleibt erhalten. Bitte einen eigenen Exportnamen wählen.".into(),
+            );
+        }
+        Ok(())
+    }
+    fn save_target(&mut self, path: &Path, ext: &str) -> bool {
+        if self.importdatei(path) {
             self.note(
                 "Die Importdatei bleibt unverändert. Bitte einen neuen Namen wählen.",
                 true,
@@ -805,8 +822,6 @@ impl Plan {
             );
         }
         let data = match ext {
-            "svg" => export::svg_book(&self.doc, &self.book),
-            "dxf" => export::dxf_book(&self.doc, &self.book),
             "json" => detail::encode(&self.doc, &self.book),
             _ => return Err("Dateiformat unbekannt.".into()),
         };

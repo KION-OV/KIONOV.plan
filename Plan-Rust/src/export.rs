@@ -39,6 +39,50 @@ enum Shape {
 use Shape::*;
 type Plan = [Vec<Shape>; LAYERS.len()];
 
+/// IFC-13: Kopfangaben und Ebenen, die neben dem Grundriss mit ausgegeben
+/// werden. Ohne Zusatz bleiben die Dateien wie bisher.
+#[derive(Default)]
+pub(crate) struct Zusatz {
+    /// Zeilen wie „Einheit: Meter“. SVG führt sie als Beschreibung, DXF als Kommentar.
+    pub kopf: Vec<String>,
+    pub ebenen: Vec<Ebene>,
+}
+/// Eine benannte Ebene in Modellmetern, Y nach unten.
+pub(crate) struct Ebene {
+    pub name: &'static str,
+    pub svg: &'static str,
+    pub dxf: u8,
+    /// Strichstärke in Modellmetern.
+    pub strich: f64,
+    pub linien: Vec<(Pt, Pt)>,
+    pub kreise: Vec<(Pt, f64)>,
+    pub texte: Vec<Schrift>,
+}
+impl Ebene {
+    pub fn is_empty(&self) -> bool {
+        self.linien.is_empty() && self.kreise.is_empty() && self.texte.is_empty()
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Seite {
+    Links,
+    Mitte,
+    Rechts,
+}
+/// Einzeiliger Text. Der Ort liegt auf halber Höhe der Großbuchstaben.
+pub(crate) struct Schrift {
+    pub ort: Pt,
+    /// Grad gegen den Uhrzeigersinn.
+    pub drehung: f64,
+    /// Schriftgröße in Modellmetern.
+    pub groesse: f64,
+    pub seite: Seite,
+    pub text: String,
+}
+/// Höhe der Großbuchstaben je Schriftgröße in Helvetica. DXF misst Text an
+/// den Großbuchstaben, SVG und PDF an der Schriftgröße.
+pub(crate) const VERSAL: f64 = 0.718;
+
 fn outline(out: &mut Vec<Shape>, a: Pt, b: Pt, n: Pt) {
     out.extend([
         Line(a - n, b - n),
@@ -268,8 +312,8 @@ fn with_stairs(doc: &Doc, book: &Book) -> Plan {
     plan
 }
 
-fn bounds(plan: &Plan, curves: &[&crate::profil::Drawing]) -> (Pt, Pt) {
-    if curves.is_empty() && plan.iter().all(Vec::is_empty) {
+fn bounds(plan: &Plan, curves: &[&crate::profil::Drawing], z: &Zusatz) -> (Pt, Pt) {
+    if curves.is_empty() && plan.iter().all(Vec::is_empty) && z.ebenen.iter().all(Ebene::is_empty) {
         return (Pt::new(0.0, 0.0), Pt::new(10.0, 7.0));
     }
     let mut lo = Pt::new(f64::INFINITY, f64::INFINITY);
@@ -289,6 +333,28 @@ fn bounds(plan: &Plan, curves: &[&crate::profil::Drawing]) -> (Pt, Pt) {
             Circle(p, r) => include(p, r),
             Arc(p, a, _) => include(p, p.dist(a)),
             Label(p, _, _) => include(p, 0.85),
+        }
+    }
+    for e in &z.ebenen {
+        for &(a, b) in &e.linien {
+            include(a, 0.);
+            include(b, 0.);
+        }
+        for &(p, r) in &e.kreise {
+            include(p, r);
+        }
+        for t in &e.texte {
+            // Beide Enden der Zeile, in Schreibrichtung gedreht.
+            let breit = crate::planblatt::width(&t.text, 100., false) as f64 / 100. * t.groesse;
+            let (s, c) = (-t.drehung.to_radians()).sin_cos();
+            let (von, bis) = match t.seite {
+                Seite::Links => (0., breit),
+                Seite::Mitte => (-breit * 0.5, breit * 0.5),
+                Seite::Rechts => (-breit, 0.),
+            };
+            for x in [von, bis] {
+                include(t.ort + Pt::new(c * x, s * x), t.groesse * 0.5);
+            }
         }
     }
     for d in curves {
@@ -313,24 +379,27 @@ fn number(v: f64) -> String {
 
 #[cfg(test)]
 pub fn svg(doc: &Doc) -> String {
-    svg_plan(drawing(doc), vec![])
+    svg_plan(drawing(doc), vec![], &Zusatz::default())
 }
 
 pub fn svg_book(doc: &Doc, book: &Book) -> String {
-    let base = with_stairs(doc, book);
-    svg_plan(base, crate::profil::export::paths(book))
+    svg_mit(doc, book, &Zusatz::default())
+}
+/// IFC-13: Grundriss des offenen Geschosses mit Kopfangaben und weiteren Ebenen.
+pub(crate) fn svg_mit(doc: &Doc, book: &Book, z: &Zusatz) -> String {
+    svg_plan(with_stairs(doc, book), crate::profil::export::paths(book), z)
 }
 
 pub(crate) fn profile_file(q: &crate::profil::Drawing, svg: bool) -> String {
     let plan = drawing(&Doc::default());
     if svg {
-        svg_plan(plan, vec![q])
+        svg_plan(plan, vec![q], &Zusatz::default())
     } else {
-        dxf_plan(plan, vec![q])
+        dxf_plan(plan, vec![q], &Zusatz::default())
     }
 }
-fn svg_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
-    let (a, b) = bounds(&plan, &curves);
+fn svg_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>, z: &Zusatz) -> String {
+    let (a, b) = bounds(&plan, &curves, z);
     let d = b - a;
     let mut out = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}mm" height="{}mm" viewBox="{} {} {} {}" fill="none" stroke-linecap="round">
@@ -343,6 +412,9 @@ fn svg_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
         number(d.x),
         number(d.y)
     );
+    if !z.kopf.is_empty() {
+        writeln!(out, "<desc>{}</desc>", crate::papier::escape(&z.kopf.join("\n"))).unwrap();
+    }
     for ((name, color, _, weight), shapes) in LAYERS.into_iter().zip(plan) {
         if shapes.is_empty() {
             continue;
@@ -368,8 +440,40 @@ fn svg_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
     for c in curves {
         crate::profil::export::svg_body(&mut out, c)
     }
+    for e in z.ebenen.iter().filter(|e| !e.is_empty()) {
+        svg_ebene(&mut out, e);
+    }
     out.push_str("</svg>\n");
     out
+}
+fn svg_ebene(out: &mut String, e: &Ebene) {
+    writeln!(out, r#"<g id="{}" stroke="{}" stroke-width="{}">"#, e.name, e.svg, e.strich).unwrap();
+    for (p, q) in &e.linien {
+        writeln!(out, r#"<path d="M{} {} L{} {}"/>"#, number(p.x), number(p.y), number(q.x), number(q.y)).unwrap();
+    }
+    for (p, r) in &e.kreise {
+        writeln!(out, r#"<circle cx="{}" cy="{}" r="{}"/>"#, number(p.x), number(p.y), number(*r)).unwrap();
+    }
+    for t in &e.texte {
+        let anker = match t.seite {
+            Seite::Links => "start",
+            Seite::Mitte => "middle",
+            Seite::Rechts => "end",
+        };
+        writeln!(
+            out,
+            r#"<text transform="translate({} {}) rotate({})" y="{}" stroke="none" fill="{}" font-family="Helvetica, Arial, sans-serif" font-size="{}" text-anchor="{anker}">{}</text>"#,
+            number(t.ort.x),
+            number(t.ort.y),
+            number(-t.drehung),
+            number(VERSAL * 0.5 * t.groesse),
+            e.svg,
+            number(t.groesse),
+            crate::papier::escape(&t.text)
+        )
+        .unwrap();
+    }
+    out.push_str("</g>\n");
 }
 
 // DXF hat eine nach oben wachsende Y-Achse. Die Spiegelung kehrt auch den
@@ -389,12 +493,30 @@ fn point(out: &mut String, n: u8, p: Pt) {
 
 #[cfg(test)]
 pub fn dxf(doc: &Doc) -> String {
-    dxf_plan(drawing(doc), vec![])
+    dxf_plan(drawing(doc), vec![], &Zusatz::default())
 }
 
 pub fn dxf_book(doc: &Doc, book: &Book) -> String {
-    let base = with_stairs(doc, book);
-    dxf_plan(base, crate::profil::export::paths(book))
+    dxf_mit(doc, book, &Zusatz::default())
+}
+/// IFC-13: wie `svg_mit`, mit Y nach oben und je Ebene einem Layer.
+pub(crate) fn dxf_mit(doc: &Doc, book: &Book, z: &Zusatz) -> String {
+    dxf_plan(with_stairs(doc, book), crate::profil::export::paths(book), z)
+}
+/// Reines ASCII. Alle anderen Zeichen stehen als `\U+XXXX`, auch `%` und `^`,
+/// weil sie in DXF-Texten Steuerzeichen einleiten.
+pub(crate) fn dxf_text(t: &str) -> String {
+    let mut out = String::new();
+    for c in t.chars().map(|c| if c.is_control() { ' ' } else { c }) {
+        if (c.is_ascii_graphic() || c == ' ') && !matches!(c, '\\' | '^' | '%') {
+            out.push(c);
+        } else {
+            for u in c.encode_utf16(&mut [0; 2]) {
+                write!(out, "\\U+{u:04X}").unwrap();
+            }
+        }
+    }
+    out
 }
 
 /// Kopf und Tabellen einer DXF-Datei in Metern bis zum Beginn der Objekte.
@@ -433,8 +555,8 @@ pub(crate) fn dxf_anfang(lo: Pt, hi: Pt, layers: &[(&str, u8)], programme: &[&st
 }
 pub(crate) const DXF_ENDE: &str = "0\nENDSEC\n0\nEOF\n";
 
-fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
-    let (a, b) = bounds(&plan, &curves);
+fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>, z: &Zusatz) -> String {
+    let (a, b) = bounds(&plan, &curves, z);
     let mut layers: Vec<_> = LAYERS
         .iter()
         .enumerate()
@@ -444,7 +566,12 @@ fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
     if !curves.is_empty() {
         layers.extend([("KIONOV_PROFILE", 4), ("KIONOV_CUT", 5)]);
     }
-    let mut out = dxf_anfang(a, b, &layers, &[]);
+    layers.extend(z.ebenen.iter().filter(|e| !e.is_empty()).map(|e| (e.name, e.dxf)));
+    let mut out = String::new();
+    for zeile in &z.kopf {
+        writeln!(out, "999\n{}", dxf_text(zeile)).unwrap();
+    }
+    out.push_str(&dxf_anfang(a, b, &layers, &[]));
     let mut handle = 256u32;
     for ((name, _, _, _), shapes) in LAYERS.into_iter().zip(plan) {
         for s in shapes {
@@ -504,8 +631,46 @@ fn dxf_plan(plan: Plan, curves: Vec<&crate::profil::Drawing>) -> String {
     for c in curves {
         crate::profil::export::dxf_body(&mut out, c, &mut handle)
     }
+    for e in &z.ebenen {
+        dxf_ebene(&mut out, e, &mut handle);
+    }
     out.push_str(DXF_ENDE);
     out.replace('\n', "\r\n")
+}
+fn dxf_ebene(out: &mut String, e: &Ebene, handle: &mut u32) {
+    let mut objekt = |out: &mut String, art: &str, klasse: &str| {
+        writeln!(out, "0\n{art}\n5\n{handle:X}\n100\nAcDbEntity\n8\n{}\n100\n{klasse}", e.name).unwrap();
+        *handle += 1;
+    };
+    for &(p, q) in &e.linien {
+        objekt(out, "LINE", "AcDbLine");
+        point(out, 0, p);
+        point(out, 1, q);
+    }
+    for &(p, r) in &e.kreise {
+        objekt(out, "CIRCLE", "AcDbCircle");
+        point(out, 0, p);
+        writeln!(out, "40\n{}", number(r)).unwrap();
+    }
+    for t in &e.texte {
+        objekt(out, "TEXT", "AcDbText");
+        point(out, 0, t.ort);
+        let seite = match t.seite {
+            Seite::Links => 0,
+            Seite::Mitte => 1,
+            Seite::Rechts => 2,
+        };
+        writeln!(
+            out,
+            "40\n{}\n1\n{}\n50\n{}\n72\n{seite}",
+            number(t.groesse * VERSAL),
+            dxf_text(&t.text),
+            number(t.drehung)
+        )
+        .unwrap();
+        point(out, 1, t.ort);
+        out.push_str("100\nAcDbText\n73\n2\n");
+    }
 }
 
 #[cfg(test)]

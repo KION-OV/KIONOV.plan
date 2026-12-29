@@ -665,6 +665,34 @@ pub(crate) fn reference_mesh(bytes: Vec<u8>, stop: &AtomicBool) -> Result<Refere
             .collect(),
     })
 }
+/// IFC-13: ein Bauteil mit Kennung, Klasse, Name und Netz in Metern.
+pub(crate) struct Netz {
+    pub step: u32,
+    pub klasse: String,
+    pub kennung: String,
+    pub name: String,
+    pub tri: Vec<[V; 3]>,
+}
+/// Alle Netze einer IFC-Datei und Hinweise zu ausgelassenen Bauteilen.
+pub(crate) fn netze(
+    bytes: Vec<u8>,
+    stop: &AtomicBool,
+) -> Result<(Vec<Netz>, Vec<String>), String> {
+    let scene = decode(bytes, stop)?;
+    let hinweise = scene
+        .partial()
+        .into_iter()
+        .chain(scene.suspect.clone())
+        .collect();
+    let netz = |b: Body| Netz {
+        step: b.info.step,
+        klasse: b.info.class,
+        kennung: b.info.guid,
+        name: b.info.name,
+        tri: b.tri,
+    };
+    Ok((scene.bodies.into_iter().map(netz).collect(), hinweise))
+}
 /// Die Vergleichsansicht nutzt dieselbe Projektion und Tiefenprüfung. Die
 /// Reihenfolge der Netze bleibt erhalten und ist der Index im Trefferpuffer.
 pub(crate) fn reference_image(

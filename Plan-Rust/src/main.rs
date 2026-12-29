@@ -49,6 +49,7 @@ mod elektro; // ELT-04
 mod entwurf;
 mod export;
 mod fassade; // BIM-15
+mod fachformate; // IFC-13
 mod fachmodelle; // KOD-02
 mod fensterprobe;
 mod flaeche;
