@@ -625,6 +625,9 @@ pub struct Book {
     /// KOD-06: Hergestellte Durchbrüche.
     #[serde(default, skip_serializing_if = "crate::durchbruch::Durchbrueche::leer")]
     pub(crate) durchbrueche: crate::durchbruch::Durchbrueche,
+    /// ENT-04: Gelesene Papierpläne mit Vorschlag, Lage und Prüfstand.
+    #[serde(default, skip_serializing_if = "crate::papierplan::Register::is_empty")]
+    pub(crate) papierplaene: crate::papierplan::Register,
     /// BIM-37: Abdichtung, Drainage und Lichtschächte am Keller.
     #[serde(default, skip_serializing_if = "crate::keller::Keller::is_empty")]
     pub(crate) keller: crate::keller::Keller,
@@ -933,6 +936,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.kollisionen.pruefe()?; // KOD-05
     book.durchbruchsanfragen.pruefe()?; // KOD-06
     book.durchbrueche.pruefe()?; // KOD-06
+    book.papierplaene.pruefe()?; // ENT-04
     book.keller.pruefe(book.house.is_some())?; // BIM-37
     book.schornsteine.pruefe(book.house.as_ref().map_or(0, |h| h.levels.len()))?; // BIM-37
     book.fussbodenheizung.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // HEI-03

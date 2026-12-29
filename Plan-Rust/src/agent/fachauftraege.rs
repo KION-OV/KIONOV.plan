@@ -145,6 +145,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::referenzen::staende::FACHAUFTRAG, // KOD-04
     &crate::kollision::FACHAUFTRAG,       // KOD-05
     &crate::durchbruch::FACHAUFTRAG,      // KOD-06
+    &crate::papierplan::FACHAUFTRAG,      // ENT-04
     &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11
     &crate::mitrechnung::entscheidung::fachauftrag::FACHAUFTRAG, // LIVE-04
     &crate::mitrechnung::kosten::FACHAUFTRAG,     // KOS-02

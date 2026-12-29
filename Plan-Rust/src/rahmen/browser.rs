@@ -249,6 +249,10 @@ impl Plan {
             if zeile(ui, "Fußbodenheizung …", "", self.fussbodenheizung.open, false) && frei {
                 self.run_entry_action(Action::Fussbodenheizung);
             }
+            // ENT-04
+            if zeile(ui, "Papierplan …", "", self.papierplan.open, false) && frei {
+                self.run_entry_action(Action::Papierplan);
+            }
             // BIM-46
             if zeile(ui, "Wandformen …", "", self.wandformen.open, false) && frei {
                 self.run_entry_action(Action::Wandformen);

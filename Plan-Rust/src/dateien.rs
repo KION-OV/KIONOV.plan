@@ -380,6 +380,7 @@ impl Plan {
             || self.balkone.pending() // BIM-32
             || self.aussenleitungen.pending() // LAND-10
             || self.kollision.pending() // KOD-05
+            || self.papierplan.pending() // ENT-04
             || self.keller.pending() // BIM-37
             || self.schornstein.pending() // BIM-37
             || self.fussbodenheizung.pending() // HEI-03

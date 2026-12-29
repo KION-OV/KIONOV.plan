@@ -366,6 +366,7 @@ impl Plan {
             || self.sources.open
             || self.inspections.open
             || self.bestandsluecken.open // KI-09
+            || self.papierplan.open // ENT-04
         {
             "aufmass"
         } else if self.site.open || self.grading.open || self.survey_frame.open || self.aussenleitungen.open {
