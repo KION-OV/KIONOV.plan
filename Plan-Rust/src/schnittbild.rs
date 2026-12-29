@@ -1367,6 +1367,15 @@ fn datum(b: &mut Bild, y: f32, z: f64, label: &str, active: bool, left: f32) {
     b.text(90., y - 9.5, kote(z), 12.4, c, true, 1);
     b.text(22., y - 24., label, 11.8, c, true, -1);
 }
+/// PLN-05: Kote auf einem freien Platz. Die Linie knickt auf die wahre Höhe.
+fn datum_versetzt(b: &mut Bild, y: f32, ort: f32, z: f64, label: &str, left: f32) {
+    b.line([22., ort], [116., ort], 0.72, FINE);
+    b.line([116., ort], [130., y], 0.72, FINE);
+    b.line([130., y], [left - 4., y], 0.72, FINE);
+    b.poly(&[[101., ort], [96., ort - 8.], [106., ort - 8.]], SUB, NONE, 0.);
+    b.text(90., ort - 9.5, kote(z), 12.4, SUB, true, 1);
+    b.text(22., ort - 24., label, 11.8, SUB, true, -1);
+}
 fn vert(b: &mut Bild, x: f32, a: f32, c: f32, value: f64, active: bool) {
     if c - a < 0.1 {
         return;
@@ -2086,11 +2095,33 @@ fn stack(
     // Bezugsebene wichtiger als eine lückenlose Folge von Beschriftungen.
     labels.sort_by_key(|(_, _, _, active)| !*active);
     let mut reserved: Vec<f32> = vec![];
+    let mut gezeigt: Vec<f64> = vec![];
     for (y, z, text, active) in labels {
         if reserved.iter().all(|other| (y - *other).abs() > 31.) {
             datum(&mut b, y, z, &text, active && !print, outline.0);
             reserved.push(y);
+            gezeigt.push(z);
         }
+    }
+    // PLN-05: Traufe der geschnittenen Dächer. Liegt dort schon eine Kote,
+    // rückt sie auf den nächsten freien Platz.
+    for d in crate::planbuch::hoehen::geschnitten(book, p.a, p.b) {
+        if gezeigt.iter().any(|z| (z - d.traufe).abs() < 0.0005) {
+            continue;
+        }
+        let y = ordinate(d.traufe);
+        let frei = |ort: f32| (30. ..=455.).contains(&ort) && reserved.iter().all(|other| (ort - *other).abs() > 31.);
+        let text = if d.flach { "Dachrand" } else { "Traufe" };
+        if reserved.iter().all(|other| (y - *other).abs() > 31.) {
+            datum(&mut b, y, d.traufe, text, false, outline.0);
+            reserved.push(y);
+        } else if let Some(ort) = (1..60).flat_map(|k| [y + 4. * k as f32, y - 4. * k as f32]).find(|&o| frei(o)) {
+            datum_versetzt(&mut b, y, ort, d.traufe, text, outline.0);
+            reserved.push(ort);
+        } else {
+            continue;
+        }
+        gezeigt.push(d.traufe);
     }
     for (y, z) in opening_levels {
         if reserved

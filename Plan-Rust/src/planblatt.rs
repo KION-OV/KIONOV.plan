@@ -224,6 +224,12 @@ struct View {
     mm: f32,
 }
 impl View {
+    fn neu(model: &Doc, scale: u32) -> Self {
+        Self {
+            origin: model.items.first().map_or(Pt::default(), |i| i.a),
+            mm: 1000. / scale as f32,
+        }
+    }
     fn at(&self, p: Pt) -> Pos2 {
         let q = p - self.origin;
         pos2(q.x as f32 * self.mm, q.y as f32 * self.mm)
@@ -1001,16 +1007,18 @@ fn fassaden(d: &mut Drawing, doc: &Doc, book: &Book, ix: usize, v: &View) {
 }
 
 /// Grundrissausschnitt ohne eigenen Blattrand, für frei platzierte Ansichten.
+/// PLN-05: Lage eines Modellpunkts im Grundriss eines Geschosses.
+pub(crate) fn lage(model: &Doc, scale: u32) -> impl Fn(Pt) -> Pos2 {
+    let v = View::neu(model, scale);
+    move |p| v.at(p)
+}
 pub(crate) fn grundriss(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Drawing, String> {
     let model = match &book.house {
         Some(h) if ix < h.levels.len() => h.doc(doc, ix),
         None if ix == 0 => doc,
         _ => return Err("Das Geschoss fehlt.".into()),
     };
-    let v = View {
-        origin: model.items.first().map_or(Pt::default(), |i| i.a),
-        mm: 1000. / m.scale as f32,
-    };
+    let v = View::neu(model, m.scale);
     let mut d = Drawing::default();
     let einheiten = crate::einheiten::Blattplan::neu(doc, book, m, ix); // BIM-34
     if let Some(e) = &einheiten {

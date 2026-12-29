@@ -180,8 +180,8 @@ pub(super) fn write(layouts: &[Layout], s: &Sheets) -> Result<Vec<u8>, String> {
         let mut links = String::new();
         let mm = |x: f32| x as f64 * PT;
         for win in &l.windows {
-            for (p, target) in &win.pins {
-                let Some((j, v)) = super::layout::linked(s, *target) else {
+            for super::blattarten::Verweis { ort: p, ziel, .. } in &win.pins {
+                let Some((j, v)) = super::layout::linked(s, ziel) else {
                     continue;
                 };
                 let r = layouts[j].windows[v].rect;

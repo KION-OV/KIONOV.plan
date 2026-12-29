@@ -1,0 +1,14 @@
+Kennung;Groesse;Soll vorher;Soll nachher;Einheit;Toleranz;Rechnung
+T1;Traufe Haupthaus;6.267;6.467;m;0.0005;3.06 + (2.50 + 0.20 + 0.415 / cos 35) auf mm gerundet, danach + 0.20
+T2;First Haupthaus;9.544;9.744;m;0.0006;6.267 + 4.68 * tan 35, danach + 0.20
+T3;Traufe Anbau;3.125;3.125;m;0.0005;2.73 + 0.389 / cos 10, bleibt
+T4;First Anbau;3.825;3.825;m;0.0006;3.125 + 3.97 * tan 10, bleibt
+H1;Oberkante Fussboden UG;-3.06;-3.06;m;0.0005;-(2.73 + 0.33), bleibt
+H2;Oberkante Fussboden EG;0;0;m;0.0005;Bezug, bleibt
+H3;Oberkante Fussboden OG;3.06;3.06;m;0.0005;2.73 + 0.33, bleibt
+H4;Oberkante Dachplatte;5.76;5.76;m;0.0005;3.06 + 2.50 + 0.20, bleibt
+B1;Blaetter im Plansatz mit einer Abwicklung;7;7;Stk;0;1 Lageplan + 3 Grundrisse + 1 Schnitt + 1 Ansichten + 1 Abwicklung
+B2;Veraltete Blaetter;0;3;Stk;0;Lageplan + Schnitt + Ansichten, die Grundrisse und die Abwicklung zeigen keine Dachhoehe
+V1;Laenge der Schnittlinie auf dem Grundriss 1:100;110;110;mm;0.01;(10 + 1) m / 100
+W1;Breite der Abwicklung Raum Suedwest 1:50;264.8;264.8;mm;0.05;2 * (3.76 + 2.86) m / 50
+W2;Hoehe der Abwicklung Raum Suedwest 1:50;54.6;54.6;mm;0.05;2.73 m / 50

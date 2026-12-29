@@ -130,9 +130,9 @@ fn vier_blaetter_mit_fuenf_anschluessen_und_sprungziel() {
             if let Source::Detail(_, cut) = w.source {
                 cuts.insert(cut);
             }
-            for (_, target) in &w.pins {
-                if let Some((ix, j)) = layout::linked(s, *target) {
-                    assert_eq!(s.pages[ix].views[j].source, *target);
+            for pin in &w.pins {
+                if let Some((ix, j)) = layout::linked(s, &pin.ziel) {
+                    assert_eq!(s.pages[ix].views[j].source, pin.ziel);
                     links += 1;
                 }
             }
