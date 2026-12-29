@@ -146,7 +146,11 @@ fn oeffnungen(b: &Book, d: &Dach, f: &[Flaeche], roh: &[Sparren]) -> Vec<Feld> {
 /// Sparrenlage im Projekt, an allen Dachöffnungen ausgewechselt. Ohne
 /// eingegebenen Achsabstand gibt es keine.
 pub(crate) fn verlegen(b: &Book, d: &Dach, f: &[Flaeche]) -> Option<Lage> {
-    let roh = legen(d, f, lage(b, &d.id)?.abstand);
+    Some(verlegen_mit(b, d, f, lage(b, &d.id)?.abstand))
+}
+/// Dieselbe Lage mit einem anderen Achsabstand, ohne sie zu speichern.
+fn verlegen_mit(b: &Book, d: &Dach, f: &[Flaeche], abstand: f64) -> Lage {
+    let roh = legen(d, f, abstand);
     let mut felder = oeffnungen(b, d, f, &roh);
     'neu: loop {
         for i in 0..felder.len() {
@@ -202,7 +206,7 @@ pub(crate) fn verlegen(b: &Book, d: &Dach, f: &[Flaeche]) -> Option<Lage> {
             });
         }
     }
-    Some(out)
+    out
 }
 
 /// Grat- oder Kehlsparren. Eine waagerechte Kehle ist eine Rinne im Dach.
@@ -315,8 +319,12 @@ fn oeffnungsname(b: &Book, d: &Dach, id: &str) -> String {
 
 /// Alle Stäbe der Sparrenlage eines Dachs. Leer ohne Sparrenlage.
 pub(crate) fn staebe(b: &Book, d: &Dach) -> Vec<Stab> {
+    lage(b, &d.id).map_or_else(Vec::new, |l| staebe_mit(b, d, l.abstand))
+}
+/// LIVE-05: Stäbe mit angenommenem Achsabstand für den Überschlag.
+pub(crate) fn staebe_mit(b: &Book, d: &Dach, abstand: f64) -> Vec<Stab> {
     let Ok(f) = d.flaechen() else { return Vec::new() };
-    let Some(l) = verlegen(b, d, &f) else { return Vec::new() };
+    let l = verlegen_mit(b, d, &f, abstand);
     let schraege: Vec<Linie> =
         linien(&f).into_iter().filter(|l| schraeg(l, Art::Grat) || schraeg(l, Art::Kehle)).collect();
     let punkt = |p: Pt, i: usize| [p.x, p.y, f[i].ebene.at(p)];

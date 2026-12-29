@@ -28,6 +28,7 @@ mod entscheidungsbild; // LIVE-04
 mod planbild; // PLN-05
 mod listenbild; // PLN-08
 mod entwaesserungsbild; // REG-04
+mod tragwerksbild; // LIVE-05
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -198,6 +199,8 @@ const ENTWAESSERUNGSBILD: usize = LISTENBILD + listenbild::NAMEN.len();
 const KOLLISIONSBILD: usize = ENTWAESSERUNGSBILD + entwaesserungsbild::NAMEN.len();
 /// KOS-03: Erstes Bild der Baukosten mit Keller und Außenanlagen.
 const KOSTENBILD: usize = KOLLISIONSBILD + kollisionsbild::NAMEN.len();
+/// LIVE-05: Erstes Bild zum Überschlag von Stäben und Dächern.
+const TRAGWERKSBILD: usize = KOSTENBILD + kostenbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -486,6 +489,7 @@ impl Plan {
         names.extend(entwaesserungsbild::NAMEN); // REG-04
         names.extend(kollisionsbild::NAMEN); // KOD-04, KOD-05
         names.extend(kostenbild::NAMEN); // KOS-03
+        names.extend(tragwerksbild::NAMEN); // LIVE-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -673,6 +677,7 @@ impl Plan {
                             || *n == LISTENBILD // PLN-08
                             || *n == ENTWAESSERUNGSBILD // REG-04
                             || *n == KOLLISIONSBILD // KOD-04, KOD-05
+                            || *n == TRAGWERKSBILD // LIVE-05
                     })
                 {
                     r.index = first;
@@ -785,6 +790,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= TRAGWERKSBILD => tragwerksbild::screen(self, n - TRAGWERKSBILD), // LIVE-05
                 n if n >= KOSTENBILD => kostenbild::screen(self, n - KOSTENBILD), // KOS-03
                 n if n >= KOLLISIONSBILD => kollisionsbild::screen(self, n - KOLLISIONSBILD), // KOD-04, KOD-05
                 n if n >= ENTWAESSERUNGSBILD => entwaesserungsbild::screen(self, n - ENTWAESSERUNGSBILD), // REG-04
