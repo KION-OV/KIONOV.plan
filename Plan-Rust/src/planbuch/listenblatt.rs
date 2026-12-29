@@ -50,7 +50,7 @@ impl Sheets {
             if layout::linked(&neu, &Source::Liste(hier)).is_some() {
                 continue;
             }
-            if neu.pages.len() >= 48 {
+            if neu.pages.len() >= BLAETTER {
                 return Err(format!("Die Liste braucht {teile} Blätter. Im Planbuch ist dafür kein Platz."));
             }
             let nr = (1..)
@@ -70,7 +70,7 @@ impl Sheets {
                     index: b.meta.revision.clone(),
                     format: 0,
                     views: vec![View::new(Source::Liste(hier), b, 14., 28., 1)],
-                    stand: None, // Listen folgen laufend dem Modell.
+                    ..Default::default() // Ohne Stand: Listen folgen laufend dem Modell.
                 },
             );
         }

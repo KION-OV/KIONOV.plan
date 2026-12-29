@@ -3,13 +3,14 @@
 //! Alle Punkte liegen in den Koordinaten des Betonkörpers in Millimetern.
 //! Geschnittene Stäbe sind Punkte in ihrem Durchmesser, der nächste Stab in
 //! der Schnittebene ist eine Linie.
+use super::kette;
 use super::stahl::{nummer, Zeile};
 use crate::ausfuehrung::{
     mass::{benannt, Kette},
     stift::{schrift, strecke, Strichart, Stift, ANGABE, RAUMNAME, TINTE},
     Stil,
 };
-use crate::planblatt::Drawing;
+use crate::{kern::Pt, planblatt::Drawing, planbuch::blattangaben::Blattangaben};
 use ::tragwerk::bewehrung::Koerper;
 use eframe::egui::{pos2, vec2, Pos2, Rect};
 
@@ -82,8 +83,10 @@ pub(super) fn quer_zum_stab(k: &Koerper) -> Option<Ebene> {
 
 /// Zeichnet den Schnitt mit der linken unteren Ecke bei `ort`, der Titel steht
 /// darunter. Liefert die Positionen, die darin vorkommen.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn zeichnen(
     d: &mut Drawing,
+    a: &mut Blattangaben,
     blatt: &Stil,
     ort: Pos2,
     k: &Koerper,
@@ -121,7 +124,7 @@ pub(super) fn zeichnen(
         // Nächster Stab, der auf ganzer Länge neben der Ebene liegt.
         let mut linie: Option<(f64, Vec<Vec<Pos2>>)> = None;
         for s in &z.staebe {
-            let radius = (stil.mm(s.d_mm / 2000.)).max(0.35);
+            let radius = stil.mm(s.d_mm / 2000.).max(0.35);
             let zuege: Vec<Vec<[f64; 3]>> =
                 s.achsen_m.iter().map(|zug| zug.iter().map(|p| k.lokal(*p)).collect()).collect();
             let abstand = zuege.iter().flatten().map(|p| (p[e.n] - e.stelle).abs()).fold(0., f64::max);
@@ -177,13 +180,15 @@ pub(super) fn zeichnen(
             d.feststellen(von);
         }
     }
-    Kette::neu(pos2(r.left() - 9., r.bottom()), vec2(0., -1.), &[0., (hi - lo) / 1000.], format!("schnitt:{marke}:h"))
-        .hilfslinien(vec![vec2(9., 0.)])
-        .zeichnen(d, &stil);
+    let hoehe = [0., (hi - lo) / 1000.];
+    let k = Kette::neu(pos2(r.left() - 9., r.bottom()), vec2(0., -1.), &hoehe, format!("schnitt:{marke}:h"))
+        .hilfslinien(vec![vec2(9., 0.)]);
+    kette(d, a, &stil, k, &format!("Schnitt {marke}, Höhe"), Pt::new(0., 1.), 0.);
     if e.n == 2 {
-        Kette::neu(pos2(r.left(), r.bottom() + 15.), vec2(1., 0.), &[0., (e.bis - e.von) / 1000.], format!("schnitt:{marke}:b"))
-            .hilfslinien(vec![vec2(0., -15.)])
-            .zeichnen(d, &stil);
+        let breite = [0., (e.bis - e.von) / 1000.];
+        let k = Kette::neu(pos2(r.left(), r.bottom() + 15.), vec2(1., 0.), &breite, format!("schnitt:{marke}:b"))
+            .hilfslinien(vec![vec2(0., -15.)]);
+        kette(d, a, &stil, k, &format!("Schnitt {marke}, Breite"), Pt::new(1., 0.), 0.);
     }
     let von = d.marks.len();
     let titel = pos2(r.center().x, r.bottom() + 22.);

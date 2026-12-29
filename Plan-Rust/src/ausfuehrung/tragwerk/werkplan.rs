@@ -2,10 +2,11 @@
 //! Maße, Stückzahlen und Volumen stehen so in der Werkplanung des Tragwerks.
 use super::fachstand::Lesung;
 use super::tabelle::{tabelle, text, vermerk, zahl};
+use super::{befunde, strichlegende};
 use crate::{
     ausfuehrung::{
         mass::{benannt, klartext, mm},
-        stift::{schrift, Stift, ANGABE, TINTE},
+        stift::{schrift, Stift, Strichart, ANGABE, TINTE},
         Stil,
     },
     planblatt::Drawing,
@@ -32,7 +33,10 @@ pub(super) fn zeichnen(v: &Vorlage<'_>, l: &Lesung) -> Result<Zeichnung, String>
         nummern.extend(p.teile.iter().map(|(g, t)| ((g.as_str(), t.as_str()), p.nummer)));
     }
     let mut z = Zeichnung::default();
-    let d = &mut z.bild;
+    let (d, a) = (&mut z.bild, &mut z.angaben);
+    // Maße stehen in der Holzliste und in der Werkplanung.
+    a.ohne_masse = true;
+    a.legende = vec![strichlegende("werkteil", "Kante eines Werkteils", Stift::Ansicht.mm(stil.massstab), TINTE, Strichart::Voll)];
     // Alles in Projektmillimetern, der Nullpunkt liegt am ersten Teil.
     let null = w.teile().find_map(|t| t.lage.as_ref()).map(|l| l.ursprung);
     let papier = |p: [f64; 3]| -> Pos2 {
@@ -69,6 +73,7 @@ pub(super) fn zeichnen(v: &Vorlage<'_>, l: &Lesung) -> Result<Zeichnung, String>
         vorbehalt.push(format!("Bauteil im Modell geändert oder entfernt: {}", alt.join(", ")));
     }
     if !vorbehalt.is_empty() {
+        befunde(a, &vorbehalt, ort);
         ort.y = vermerk(d, ort, 160., "Vorabzug, nicht für die Werkstatt", &vorbehalt).bottom() + 8.;
     }
     ort.y = holzliste(d, &stil, ort, &liste).bottom() + 8.;

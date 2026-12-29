@@ -3,6 +3,7 @@
 //! Die Form entsteht aus der Stabachse im Tragwerk. Angegeben sind die äußeren
 //! Maße des gebogenen Stabs. Ein räumlich gebogener Stab hat keine ebene Form,
 //! dort steht das als offen.
+use super::befunde;
 use super::fachstand::lesen;
 use super::stahl::{bauteilname, durchmesser, je_durchmesser, kg, lagentitel, nummer, zeilen, Zeile, OFFEN};
 use super::tabelle::{tabelle, umbruch, vermerk, zahl};
@@ -29,6 +30,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: true,
 };
 /// Objekt der Stahlmenge über alle Bauteile.
 const PROJEKT: &str = "";
@@ -166,6 +168,10 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         return Err(sperre.into_iter().next().unwrap_or_else(|| "Es liegt keine Bewehrung vor.".into()));
     };
     let mut z = Zeichnung::default();
+    z.angaben.ohne_masse = true;
+    if b.staebe.iter().any(|s| !s.bestaetigt && (v.objekt == PROJEKT || s.bauteil == key)) {
+        befunde(&mut z.angaben, &["Die Eingaben zur Bewehrung sind im Tragwerk nicht bestätigt.".to_owned()], Pos2::ZERO);
+    }
     if v.objekt == PROJEKT {
         projekt(&mut z.bild, &stil, v.book, b);
         return Ok(z);

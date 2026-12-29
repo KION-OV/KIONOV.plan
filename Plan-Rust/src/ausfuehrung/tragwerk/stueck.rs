@@ -56,6 +56,9 @@ impl Art {
 /// Teil des Gebäudes auf einem Montageplan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bereich {
+    /// Unterste Platte als Holzbalkendecke. Sie läge sonst im Grundriss unter
+    /// der Decke des ersten Geschosses.
+    Boden,
     Geschoss(usize),
     Dach,
 }
@@ -102,10 +105,12 @@ impl Position {
 /// Alle Bauteile eines Bereichs aus dem gewählten Werkstoff.
 pub(crate) fn stuecke(book: &Book, l: &Lesung, werkstoff: Werkstoff, bereich: Bereich) -> Vec<Stueck> {
     let mut out = match bereich {
+        Bereich::Boden if werkstoff == Werkstoff::Holz => balken(book, bereich),
+        Bereich::Boden => Vec::new(),
         Bereich::Geschoss(ix) => {
             let mut v = staebe(book, werkstoff, ix);
             if werkstoff == Werkstoff::Holz {
-                v.extend(balken(book, ix));
+                v.extend(balken(book, bereich));
             }
             v
         }
@@ -175,35 +180,46 @@ fn staebe(book: &Book, werkstoff: Werkstoff, ix: usize) -> Vec<Stueck> {
     out
 }
 
-/// Balkenlagen des Geschosses: die Decke darüber, im untersten Geschoss auch
-/// die eigene Platte.
-pub(crate) fn balkenlagen(book: &Book, ix: usize) -> Vec<(String, Balkenlage, Vec<Pt>, Vec<Vec<Pt>>, f64)> {
-    let Some(h) = &book.house else { return Vec::new() };
-    let mut out = Vec::new();
-    if ix >= h.levels.len() {
-        return out;
-    }
-    let mut platte = |i: usize| {
-        let p = &h.levels[i].plate;
-        if let Some(b) = p.holz {
-            let key = book.identity.key(&format!("slab/{i}"));
-            out.push((key, b, p.outline.clone(), im_geschoss(h, book, i), h.z(i) + b.uk_balken(p.finish)));
-        }
-    };
-    if ix == 0 {
-        platte(0);
-    }
-    if ix + 1 < h.levels.len() {
-        platte(ix + 1);
-    } else if let Some(b) = h.roof.holz {
-        let uk = h.z(ix) + h.levels[ix].clear + b.untersicht;
-        out.push((book.identity.key("roof-slab"), b, h.roof.outline.clone(), Vec::new(), uk));
-    }
-    out
+/// Holzbalkendecke mit allem, was ihre Verlegung bestimmt.
+pub(crate) struct Lage {
+    pub key: String,
+    pub balken: Balkenlage,
+    pub rand: Vec<Pt>,
+    loecher: Vec<Vec<Pt>>,
+    /// Unterkante der Balken über ±0,00.
+    uk: f64,
 }
-fn balken(book: &Book, ix: usize) -> Vec<Stueck> {
+/// Balkenlage über dem Geschoss oder die der untersten Platte.
+pub(crate) fn balkenlage(book: &Book, bereich: Bereich) -> Option<Lage> {
+    let h = book.house.as_ref()?;
+    let platte = match bereich {
+        Bereich::Boden => 0,
+        Bereich::Geschoss(ix) if ix < h.levels.len() => ix + 1,
+        _ => return None,
+    };
+    if let Some(l) = h.levels.get(platte) {
+        let balken = l.plate.holz?;
+        return Some(Lage {
+            key: book.identity.key(&format!("slab/{platte}")),
+            balken,
+            rand: l.plate.outline.clone(),
+            loecher: im_geschoss(h, book, platte),
+            uk: h.z(platte) + balken.uk_balken(l.plate.finish),
+        });
+    }
+    let balken = h.roof.holz?;
+    let ix = platte - 1;
+    Some(Lage {
+        key: book.identity.key("roof-slab"),
+        balken,
+        rand: h.roof.outline.clone(),
+        loecher: Vec::new(),
+        uk: h.z(ix) + h.levels[ix].clear + balken.untersicht,
+    })
+}
+fn balken(book: &Book, bereich: Bereich) -> Vec<Stueck> {
     let mut out = Vec::new();
-    for (key, b, rand, loecher, uk) in balkenlagen(book, ix) {
+    if let Some(Lage { key, balken: b, rand, loecher, uk }) = balkenlage(book, bereich) {
         let v = b.verlegen(&rand, &loecher);
         let am_wechsel = |p: Pt| v.wechsel.iter().any(|&(a, z)| abstand(p, a, z) < b.breite * 0.5 + 0.001);
         let balken = v.balken.iter().map(|&(a, z)| {
@@ -307,6 +323,7 @@ pub(crate) fn positionen(stuecke: Vec<Stueck>, werkstoff: Werkstoff, bereich: Be
     let w = if werkstoff == Werkstoff::Holz { "H" } else { "S" };
     let ort = match bereich {
         Bereich::Geschoss(ix) => (ix + 1).to_string(),
+        Bereich::Boden => "B".into(),
         Bereich::Dach => "D".into(),
     };
     gruppen.into_values().enumerate().map(|(i, stuecke)| Position { nr: format!("{w}{ort}.{}", i + 1), stuecke }).collect()

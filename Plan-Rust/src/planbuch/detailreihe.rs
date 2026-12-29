@@ -17,7 +17,7 @@ impl Sheets {
             return Err("Bitte Sohlbank, Laibung oder Sturz eines Fensters wählen.".into());
         }
         let erstes = self.pages.len();
-        if erstes + MASSSTAEBE.len() > 48 {
+        if erstes + MASSSTAEBE.len() > BLAETTER {
             return Err("Für sechs weitere Blätter ist im Planbuch kein Platz.".into());
         }
         let mut neu = self.clone();
@@ -29,12 +29,12 @@ impl Sheets {
                 .ok_or("Keine freie Blattnummer.")?;
             let ix = neu.pages.len();
             neu.pages.push(Sheet {
-                stand: None,
                 nr,
                 name: format!("{titel}  ·  1:{massstab}"),
                 index: b.meta.revision.clone(),
                 format: 0,
                 views: vec![View::new(quelle.clone(), b, 14., 28., massstab)],
+                ..Default::default()
             });
             let mut fehler = None;
             for format in 0..SIZES.len() {

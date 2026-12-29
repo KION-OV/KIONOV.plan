@@ -123,7 +123,7 @@ impl Settings {
             self.boundary.unheated.remove(raum);
         }
     }
-    fn example() -> Self {
+    pub(crate) fn example() -> Self {
         let mut s = Self {
             date: "2026-09-21".into(),
             ..Self::default()

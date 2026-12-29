@@ -9,7 +9,7 @@ use super::fachstand::{lesen, Lesung};
 use super::schnitt;
 use super::stahl::{self, bauteilname, durchmesser, je_durchmesser, kg, lagentitel, nummer, Zeile, OFFEN};
 use super::tabelle::{tabelle, text, vermerk, zahl};
-use super::ZEILEN;
+use super::{befunde, kette, strichlegende, ZEILEN};
 use crate::{
     ausfuehrung::{
         mass::{klartext, mm, ordnen, Kette, KETTENABSTAND},
@@ -20,8 +20,12 @@ use crate::{
     detail::Book,
     kern::{Doc, Pt},
     planblatt::{width, Drawing},
-    planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung},
+    planbuch::{
+        blattangaben::{self, Blattangaben, Grundriss, Legende},
+        blattarten::{Angebot, Blattart, Vorlage, Zeichnung},
+    },
     stuetze::{Hoehen, Schraffur},
+    text::schild::Abbildung,
 };
 use ::tragwerk::bewehrung::{angaben::Angaben, bild::Lage, Bereich, Koerper};
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
@@ -35,6 +39,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
     titel,
     angebot,
     zeichnen,
+    ausfuehrung: true,
 };
 
 /// Welche Lagen ein Blatt zeigt.
@@ -364,7 +369,8 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let gezeigt: Vec<&Zeile> = i.zeilen.iter().filter(|z| z.lage().is_some_and(|l| wahl.zeigt(l))).collect();
     let mut z = Zeichnung::default();
     let mut offen = BTreeSet::new();
-    let d = &mut z.bild;
+    let (d, a) = (&mut z.bild, &mut z.angaben);
+    a.legende = legende(&stil, !gezeigt.is_empty());
 
     // Ansicht mit Beton und Stäben.
     let erster = i.zeilen.iter().flat_map(|z| &z.staebe).flat_map(|s| s.achsen_m.iter().flatten()).next();
@@ -396,18 +402,27 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let (rechts, oben) = positionen(d, &stil, &striche, &i, &mut offen);
     schilder(d, &stil, feld, rechts, Richtung::Waagrecht);
     schilder(d, &stil, feld, oben, Richtung::Senkrecht);
-    masse(d, &stil, feld, &beton, &striche);
+    masse(d, a, &stil, feld, &beton, &striche);
+    if let Some((ebene, ring)) = decke(v.book, bauteil) {
+        // Der Blick liegt genordet über dem Grundriss, um `ursprung` versetzt.
+        let o = blick.ursprung;
+        let abbildung = Abbildung { null: pos2(-stil.mm(o[0]), stil.mm(o[1])), je_m: vec2(stil.mm(1.), -stil.mm(1.)) };
+        a.grundriss = Some(Grundriss { ebene, abbildung, raeume: false });
+        a.bereich = Some(blattangaben::Bereich::Flaeche { ebene, ring });
+    }
 
     // Rechts daneben Vermerk, Schnitt, Angaben und Liste.
     let mut ort = pos2(d.bounds().right() + 14., d.bounds().top());
     let spalte = 118.;
     if !sperre.is_empty() {
+        befunde(a, &sperre, feld.center());
         let mut saetze = sperre.clone();
         saetze.push("Das Blatt zeigt nur den Beton. Überschlägige Werte ersetzen keine Bewehrung.".into());
         ort.y = vermerk(d, ort, spalte, "Kein Bewehrungsplan", &saetze).bottom() + 8.;
     } else {
         let vorbehalt = vorbehalte(&l, bauteil, &i.zeilen);
         if !vorbehalt.is_empty() {
+            befunde(a, &vorbehalt, feld.center());
             ort.y = vermerk(d, ort, spalte, "Vorabzug, nicht für die Baustelle", &vorbehalt).bottom() + 8.;
         }
     }
@@ -417,7 +432,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
         if let Some(e) = e {
             schnittlinie(d, &stil, k, &e, &blick, feld);
             let mut bild = Drawing::default();
-            schnitt::zeichnen(&mut bild, &stil, Pos2::ZERO, k, &e, &i.zeilen, "1");
+            schnitt::zeichnen(&mut bild, a, &stil, Pos2::ZERO, k, &e, &i.zeilen, "1");
             let r = bild.bounds();
             anfuegen(d, bild, ort - r.min);
             ort.y += r.height() + 10.;
@@ -447,6 +462,25 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     }
     z.offen = offen.into_iter().collect();
     Ok(z)
+}
+
+fn legende(stil: &Stil, staebe: bool) -> Vec<Legende> {
+    let strich = |k: &str, t: &str, s: Stift, farbe| strichlegende(k, t, s.mm(stil.massstab), farbe, Strichart::Voll);
+    let mut out = vec![strich("betonkante", "Betonkante", Stift::Schnitt, TINTE)];
+    if staebe {
+        out.push(strich("stab", "Verlegter Stab", Stift::Fein, GRAU));
+        out.push(strich("position", "Stab der Position, quer dazu die Verlegung", Stift::Tragend, TINTE));
+    }
+    out
+}
+/// Geschoss unter der Platte und ihr Umriss, wenn das Bauteil eine Platte ist.
+fn decke(b: &Book, key: &str) -> Option<(usize, Vec<Pt>)> {
+    let h = b.house.as_ref()?;
+    if b.identity.key("roof-slab") == key {
+        return Some((h.levels.len().checked_sub(1)?, h.roof.outline.clone()));
+    }
+    let i = (0..h.levels.len()).find(|i| b.identity.key(&format!("slab/{i}")) == key)?;
+    Some((i.saturating_sub(1), h.levels[i].plate.outline.clone()))
 }
 
 /// Hängt eine fertige Zeichnung um `weg` verschoben an.
@@ -532,7 +566,14 @@ fn s_lage(z: &Zeile<'_>) -> Lage {
 }
 
 /// Maßketten unten und links: erst die Stabenden der Verlegung, dann der Beton.
-fn masse(d: &mut Drawing, stil: &Stil, feld: Rect, beton: &[Vec<[f64; 2]>], striche: &[(&Zeile<'_>, Vec<Strich>)]) {
+fn masse(
+    d: &mut Drawing,
+    a: &mut Blattangaben,
+    stil: &Stil,
+    feld: Rect,
+    beton: &[Vec<[f64; 2]>],
+    striche: &[(&Zeile<'_>, Vec<Strich>)],
+) {
     if beton.is_empty() {
         return;
     }
@@ -566,7 +607,10 @@ fn masse(d: &mut Drawing, stil: &Stil, feld: Rect, beton: &[Vec<[f64; 2]>], stri
                 (pos2(feld.left() - ab, -stil.mm(lo)), vec2(0., -1.), vec2(ab, 0.))
             };
             let orte: Vec<f64> = orte.into_iter().map(|o| o - lo).collect();
-            Kette::neu(null, u, &orte, format!("{name}:{achse}")).hilfslinien(vec![hilfe]).zeichnen(d, stil);
+            let k = Kette::neu(null, u, &orte, format!("{name}:{achse}")).hilfslinien(vec![hilfe]);
+            let richtung = if achse == 0 { Pt::new(1., 0.) } else { Pt::new(0., 1.) };
+            let titel = format!("Bewehrung, {name} {}", ["waagrecht", "senkrecht"][achse]);
+            kette(d, a, stil, k, &titel, richtung, lo);
         }
     }
 }

@@ -23,6 +23,37 @@ pub(crate) enum Auftrag {
         #[serde(default)]
         blaetter: Vec<String>,
     },
+    /// PLN-11: Kurztext der Änderung für den Plankopf der nächsten Ausgabe.
+    /// Ausgeben und freigeben kann nur eine Person im Planbuch.
+    Aenderungstext { blatt: String, text: String },
+    /// PLN-18: Alle Ausführungspläne, die sich aus dem Modell zeichnen lassen,
+    /// mit Planliste. Vorhandene Blätter bleiben.
+    Ausfuehrungssatz,
+    /// PLN-18: Ein einzelner Ausführungsplan. `zeichnung` ist der Name der
+    /// Blattart, `gegenstand` die Kennung aus ihrem Angebot.
+    Ausfuehrungsblatt {
+        zeichnung: String,
+        #[serde(default)]
+        gegenstand: String,
+    },
+    /// PLN-18: Papier eines Ausführungsplans. Ohne `format` das kleinste, auf
+    /// dem alles Platz hat. `laenger` zählt Faltfelder von 190 mm.
+    Blattformat {
+        blatt: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        format: Option<String>,
+        #[serde(default)]
+        laenger: u32,
+    },
+    /// PLN-18: Angaben im Plankopf aller Ausführungspläne. Was fehlt, bleibt.
+    Plankopf {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bauherrschaft: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gezeichnet: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hinweise: Option<Vec<String>>,
+    },
 }
 
 /// Ein Blatt vor dem Platzieren.
@@ -54,14 +85,14 @@ fn reihen(groessen: &[Vec2], (w, h): (f32, f32)) -> Option<Vec<Pos2>> {
     }
     Some(out)
 }
-fn blattname(t: &str) -> String {
+pub(super) fn blattname(t: &str) -> String {
     let t: String = t.chars().filter(|c| !c.is_control()).take(64).collect();
     t.trim().to_owned()
 }
 /// Legt ein Blatt an. Der übliche Maßstab gilt zuerst, dann das kleinste
 /// Format. Reicht A1 nicht, folgt der nächstkleinere Maßstab.
 fn anlegen(doc: &Doc, b: &Book, s: &mut Sheets, v: Vorhaben, stand: u32) -> R<String> {
-    if s.pages.len() >= 48 {
+    if s.pages.len() >= BLAETTER {
         return Err("Im Planbuch ist kein Platz für weitere Blätter.".into());
     }
     let start = v.quellen.iter().map(|q| q.startmassstab(doc, b)).max().unwrap_or(100);
@@ -91,6 +122,7 @@ fn anlegen(doc: &Doc, b: &Book, s: &mut Sheets, v: Vorhaben, stand: u32) -> R<St
             format,
             views,
             stand: Some(stand),
+            ..Default::default()
         });
         return Ok(nr);
     }
@@ -104,7 +136,7 @@ fn plansatz(doc: &Doc, b: &Book) -> Vec<Vorhaben> {
     let mut out = Vec::new();
     let fach = |nur_lage: bool| -> Vec<Vorhaben> {
         let mut teil = Vec::new();
-        for art in blattarten::BLATTARTEN.iter().filter(|a| (a.name == "lageplan") == nur_lage) {
+        for art in blattarten::BLATTARTEN.iter().filter(|a| !a.ausfuehrung && (a.name == "lageplan") == nur_lage) {
             for x in (art.angebot)(doc, b).into_iter().filter(|x| x.im_satz) {
                 let q = Source::Fach(art.name.into(), x.objekt);
                 teil.push(Vorhaben { kuerzel: art.kuerzel, name: q.label(m, b), quellen: vec![q] });
@@ -203,6 +235,7 @@ fn nachfuehren(doc: &Doc, b: &Book, s: &mut Sheets, blaetter: &[String]) -> R<St
     }
     let mut hinweise = Vec::new();
     for (&i, vorher) in wahl.iter().zip(&vorher) {
+        super::ausfuehrungssatz::nachziehen(doc, b, s, i); // PLN-18
         let blatt = &s.pages[i];
         // Fehlt der Gegenstand, bleibt das Blatt auf seinem alten Stand.
         for v in &blatt.views {
@@ -240,7 +273,26 @@ impl Auftrag {
                 ergaenzen(doc, book, &mut s, v)?
             }
             Self::Nachfuehren { blaetter } => nachfuehren(doc, book, &mut s, blaetter)?,
+            Self::Aenderungstext { blatt, text } => {
+                s.aenderung_setzen(blatt, text.trim())?;
+                if s == book.sheets {
+                    return Err("Dieser Kurztext steht schon am Blatt.".into());
+                }
+                format!("{} · Kurztext für die nächste Ausgabe gespeichert.", blatt.trim())
+            }
+            // PLN-18
+            Self::Ausfuehrungssatz => super::ausfuehrungssatz::anlegen(doc, book, &mut s)?,
+            Self::Ausfuehrungsblatt { zeichnung, gegenstand } => {
+                super::ausfuehrungssatz::einzeln(doc, book, &mut s, zeichnung, gegenstand)?
+            }
+            Self::Blattformat { blatt, format, laenger } => {
+                super::ausfuehrungssatz::blattformat(doc, book, &mut s, blatt, format.as_deref(), *laenger)?
+            }
+            Self::Plankopf { bauherrschaft, gezeichnet, hinweise } => {
+                super::ausfuehrungssatz::plankopf(&mut s, bauherrschaft.as_deref(), gezeichnet.as_deref(), hinweise.as_deref())?
+            }
         };
+        super::ausfuehrungssatz::planliste_nachziehen(doc, book, &mut s); // PLN-18
         s.aufraeumen();
         s.validate()?;
         let mut neu = book.clone();
@@ -289,6 +341,7 @@ impl Editor {
         self.addition = false;
         self.discard = false;
         self.review = None;
+        self.abgleich = None;
     }
     /// Auftrag aus dem geöffneten Planbuch. Ungespeicherte Änderungen an den
     /// Blättern gehen in denselben Schritt ein.
@@ -300,13 +353,16 @@ impl Editor {
         // Das vorbereitete leere Blatt beim ersten Öffnen ist keine Eingabe.
         if self.draft != self.vorlage {
             b.sheets = self.draft.clone();
+            b.sheets.kopf.ordnen(); // PLN-18
         }
         let erstes_neues = b.sheets.pages.len();
+        let da: BTreeSet<String> = b.sheets.pages.iter().map(|p| p.nr.clone()).collect();
         let (b, text) = a.anwenden(&p.doc, &b)?;
         p.try_commit_all(p.doc.clone(), b, false)?;
         self.neu_laden(&p.book.sheets);
         if self.draft.pages.len() > erstes_neues {
-            self.page = erstes_neues;
+            // PLN-18: Die Planliste kann vor früheren Blättern stehen.
+            self.page = (0..self.draft.pages.len()).find(|i| !da.contains(&self.draft.pages[*i].nr)).unwrap_or(erstes_neues);
         }
         Ok(text)
     }
