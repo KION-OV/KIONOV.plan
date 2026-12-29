@@ -176,7 +176,7 @@ fn aendern_schreiben_und_erneut_lesen() {
         p.try_commit_all(d, b, false).unwrap();
         let teil_nr = nummer(&p, 210);
         let breiter = Querschnitt::Rechteck { breite: 0.35, tiefe: 0.4 };
-        stuetze::Auftrag::Querschnitt { teil: teil_nr, querschnitt: breiter }.ausfuehren(&mut p).unwrap();
+        stuetze::Auftrag::Querschnitt { teil: stuetze::Teil::Stuetze(teil_nr), querschnitt: breiter }.ausfuehren(&mut p).unwrap();
 
         let (_, q) = austausch(&p, schema);
         let mut zwei = plan_leer();
@@ -287,7 +287,7 @@ fn uebersicht_nennt_jede_eigenschaft() {
     b.network.fremd_querschnitt(rohr, [35., 35.]);
     p.try_commit_all(p.doc.clone(), b, false).unwrap();
     let q = Querschnitt::Rechteck { breite: 0.35, tiefe: 0.4 };
-    stuetze::Auftrag::Querschnitt { teil: stuetze, querschnitt: q }.ausfuehren(&mut p).unwrap();
+    stuetze::Auftrag::Querschnitt { teil: stuetze::Teil::Stuetze(stuetze), querschnitt: q }.ausfuehren(&mut p).unwrap();
     pruefe(&hole(&p, 330), &[("Wandstärke", Verloren), ("Leitungsangaben · Isolierung", Extern)]);
     pruefe(&hole(&p, 210), &[("Qto_ColumnBaseQuantities · NetVolume", Verloren), ("Pset_Pruefung · Betondeckung", Extern)]);
 }
@@ -298,7 +298,7 @@ fn geloeschte_und_doppelte_bauteile() {
     let mut p = plan_mit(&[210, 260]);
     let e = folge(&p, &q, &[210], Zuordnung::default()).unwrap_err();
     assert!(e.contains("bereits im Projekt"), "{e}");
-    let teil = nummer(&p, 210);
+    let teil = stuetze::Teil::Stuetze(nummer(&p, 210));
     stuetze::Auftrag::Entfernen { teil }.ausfuehren(&mut p).unwrap();
     assert_eq!(p.book.fachbauteile.herkunft.len(), 1);
     assert!(!austausch(&p, Schema::Ifc4).0.contains(&g(210)));

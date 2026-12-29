@@ -267,7 +267,7 @@ impl Datei {
     /// Legt nur die Lage der Sätze ab. `jeder` sieht Nummer und Klasse.
     pub fn lesen(bytes: Arc<Vec<u8>>, masstab: f64, mut jeder: impl FnMut(u32, &str)) -> Self {
         let mut index = HashMap::new();
-        let mut scan = EntityScanner::new(&bytes);
+        let mut scan = EntityScanner::new(bytes.as_slice());
         while let Some((nr, klasse, a, b)) = scan.next_entity() {
             jeder(nr, &klasse.to_ascii_uppercase());
             index.insert(nr, (a, b));
