@@ -253,6 +253,8 @@ pub(crate) enum Action {
     Detail,
     Tech,
     Output,
+    /// IFC-13 · Fachformate mit benanntem Umfang.
+    Ausgeben,
     Snap,
     Ortho,
     Join,
@@ -1233,6 +1235,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Planblatt, PDF, IFC, Mengen und Listen"
     ),
     cmd!(
+        Action::Ausgeben,
+        "Dateien ausgeben",
+        "",
+        "export",
+        "PDF, DXF, SVG, Excel, CSV, glTF und OBJ mit benanntem Umfang"
+    ),
+    cmd!(
         Action::Snap,
         "Fang umschalten",
         "",
@@ -1667,6 +1676,7 @@ impl Plan {
             Action::Stairs if !self.ng.open && !self.st.open && !self.section.open => self.draw_stair_in_plan(),
             Action::Stairs => self.stair_link(),
             Action::Output => self.open_output(self.out.tab),
+            Action::Ausgeben => self.ausgeben_oeffnen(), // IFC-13
             Action::Tech => {
                 if self.proposal.is_none() && self.job.is_none() {
                     self.tool(Tool::Select);

@@ -567,15 +567,14 @@ impl Plan {
                 ui.close_menu();
                 self.export_cuts()
             }
-            for (ext, label) in [
-                ("json", "JSON · Austauschkopie"),
-                ("dxf", "DXF · CAD-Ebenen"),
-                ("svg", "SVG · Vektorplan"),
-            ] {
-                if ui.button(label).clicked() {
-                    ui.close_menu();
-                    self.save_as(ext);
-                }
+            // IFC-13: DXF und SVG stehen mit den übrigen Formaten im Fenster.
+            if ui.button("Ausgeben …").on_hover_text("PDF, DXF, SVG, Excel, CSV, glTF und OBJ").clicked() {
+                ui.close_menu();
+                self.gehe_zu(ui.ctx(), Action::Ausgeben)
+            }
+            if ui.button("JSON · Austauschkopie").clicked() {
+                ui.close_menu();
+                self.save_as("json");
             }
             ui.separator();
             if ui.button("Tastaturhilfe     F1").clicked() {

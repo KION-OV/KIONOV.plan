@@ -858,6 +858,7 @@ impl Plan {
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10
+            self.ausgeben_fenster(c); // IFC-13
         }
         self.kennzahlen_fenster(c); // LIVE-01
         if let Some((s, err, t)) = &self.notice {

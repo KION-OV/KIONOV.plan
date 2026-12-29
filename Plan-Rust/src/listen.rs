@@ -26,6 +26,7 @@ mod grundlage;
 mod oeffnung;
 mod raum;
 mod tabelle;
+pub(crate) use tabelle::tabelle; // IFC-13
 #[cfg(test)]
 mod tests;
 
