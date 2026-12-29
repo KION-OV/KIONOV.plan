@@ -208,6 +208,28 @@ fn weitere_bauteile_und_runden_gehen_auf_den_cent_auf() {
 }
 
 #[test]
+fn fehlender_preis_in_einer_anderen_position_ist_keine_ersparnis() {
+    // Ohne Preisverzeichnis fehlt der Kennung die Dicke. Dasselbe Bauteil steht
+    // dann unter einem anderen Schlüssel.
+    let alt = stand("A", &[zeile("kodex|x|m²|120", "Wand", Some(50.), &[("a", 2.)]), zeile("typ|y", "Y", None, &[("b", 1.)])]);
+    let neu = stand("B", &[zeile("kodex|x|m²", "Wand", None, &[("a", 2.)]), zeile("ungeklaert|y", "Y", None, &[("b", 1.)])]);
+    for (x, y, luecke) in [(&alt, &neu, -10_000), (&neu, &alt, 10_000)] {
+        let v = gegen(x, y).unwrap();
+        geht_auf(&v);
+        assert_eq!(v.anteile, Anteile { luecke, ..Default::default() });
+        // Jede Position steht einmal da, keine gilt als neu oder entfallen.
+        assert_eq!(v.posten.iter().map(|p| p.art).collect::<Vec<_>>(), [Art::Geaendert; 2]);
+        assert_eq!((v.offen_alt(), v.offen_neu()), if luecke < 0 { (1, 2) } else { (2, 1) });
+        assert!(posten(&v, "Y").nur_offen());
+    }
+    // Ein zweiter Preis am selben Bauteil, der noch fehlt, ist neu und offen.
+    let mehr = stand("C", &[zeile("eigen|a", "Wand", Some(50.), &[("a", 2.)]), zeile("eigen|b", "Anstrich", None, &[("a", 2.)])]);
+    let nur = stand("D", &[zeile("eigen|a", "Wand", Some(50.), &[("a", 2.)])]);
+    let v = gegen(&nur, &mehr).unwrap();
+    assert_eq!((v.posten.len(), v.posten[0].art, v.offen_neu(), v.anteile.summe()), (1, Art::Neu, 1, 0));
+}
+
+#[test]
 fn unvergleichbare_staende_werden_nicht_verrechnet() {
     let a = stand("A", &[zeile("eigen|x", "X", Some(1.), &[("a", 1.)])]);
     let mut b = stand("B", &[zeile("eigen|x", "X", Some(1.), &[("a", 1.)])]);

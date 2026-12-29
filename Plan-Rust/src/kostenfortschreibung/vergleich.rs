@@ -211,10 +211,6 @@ impl Gruppe<'_> {
         }
     }
 }
-/// Steht für Bauteile ohne jede Preisposition.
-fn platzhalter(schluessel: &str) -> bool {
-    schluessel.starts_with("typ|") || schluessel.starts_with("ungeklaert|")
-}
 /// Bauteil ohne den Zusatz für mehrere Ansätze in einer Position.
 fn stamm(teil: &str) -> &str {
     teil.split('~').next().unwrap_or(teil)
@@ -225,7 +221,8 @@ fn stamm(teil: &str) -> &str {
 struct Ordnung<'a> {
     folge: Vec<Schluessel<'a>>,
     gruppen: BTreeMap<Schluessel<'a>, Gruppe<'a>>,
-    ohne_preis: BTreeSet<&'a str>,
+    alle: BTreeSet<&'a str>,
+    /// Bauteile mit mindestens einem Betrag.
     mit_preis: BTreeSet<&'a str>,
 }
 impl<'a> Ordnung<'a> {
@@ -241,11 +238,17 @@ impl<'a> Ordnung<'a> {
             for (name, t) in &p.teile {
                 let nr = (0..).find(|n| !g.teile.contains_key(&(name.as_str(), *n))).unwrap_or(0);
                 g.teile.insert((name, nr), (p, t));
-                let menge = if platzhalter(k.0) { &mut o.ohne_preis } else { &mut o.mit_preis };
-                menge.insert(stamm(name));
+                o.alle.insert(stamm(name));
+                if t.cent.is_some() {
+                    o.mit_preis.insert(stamm(name));
+                }
             }
         }
         o
+    }
+    /// Das Bauteil steht im Stand, hat dort aber nirgends einen Betrag.
+    fn nur_offen(&self, teil: &str) -> bool {
+        self.alle.contains(teil) && !self.mit_preis.contains(teil)
     }
 }
 
@@ -336,16 +339,20 @@ fn vergleiche_gruppe<'a>(k: Schluessel<'a>, a: &Ordnung<'a>, n: &Ordnung<'a>) ->
     let (g0, g1) = (a.gruppen.get(&k), n.gruppen.get(&k));
     let leer = Gruppe::default();
     let (t0, t1) = (&g0.unwrap_or(&leer).teile, &g1.unwrap_or(&leer).teile);
-    let ohne = platzhalter(k.0);
     let mut teile = Vec::new();
     let (mut offen_alt, mut offen_neu, mut gesehen) = (0, 0, false);
     let namen: BTreeSet<_> = t0.keys().chain(t1.keys()).copied().collect();
     for name in namen {
         let (x, y) = (t0.get(&name), t1.get(&name));
         let s = stamm(name.0);
-        // Dasselbe Bauteil steht auf der anderen Seite in einer Position mit
-        // Preis und wird dort verglichen.
-        if ohne && ((y.is_none() && (n.mit_preis.contains(s) || n.ohne_preis.contains(s))) || (x.is_none() && a.mit_preis.contains(s))) {
+        // Ohne Preis steht ein Bauteil oft in einer anderen Position als mit
+        // Preis. Es wird dann nur einmal verglichen, dort wo der Betrag steht.
+        let schon = match (x, y) {
+            (Some(x), None) => x.1.cent.is_none() && a.nur_offen(s) && n.alle.contains(s),
+            (None, Some(y)) => y.1.cent.is_none() && n.nur_offen(s) && a.mit_preis.contains(s),
+            _ => false,
+        };
+        if schon {
             continue;
         }
         gesehen = true;
@@ -363,7 +370,7 @@ fn vergleiche_gruppe<'a>(k: Schluessel<'a>, a: &Ordnung<'a>, n: &Ordnung<'a>) ->
                 (None, None) => hinweis = Some(BEIDE_OFFEN),
             },
             (None, Some(y)) => {
-                let war_offen = !ohne && a.ohne_preis.contains(s) && !a.mit_preis.contains(s);
+                let war_offen = a.nur_offen(s);
                 offen_alt += usize::from(war_offen);
                 match (wert(y), g0) {
                     (Some(w), _) if war_offen => (anteile.luecke, hinweis) = (w.cent, Some(DAMALS_OFFEN)),
@@ -375,11 +382,12 @@ fn vergleiche_gruppe<'a>(k: Schluessel<'a>, a: &Ordnung<'a>, n: &Ordnung<'a>) ->
                         (art, anteile) = (Art::Neu, zerlegen(leer, w));
                     }
                     (Some(w), None) => (art, anteile.neu) = (Art::Neu, w.cent),
+                    (None, _) if war_offen => hinweis = Some(BEIDE_OFFEN),
                     (None, _) => (art, hinweis) = (Art::Neu, Some(HEUTE_OFFEN)),
                 }
             }
             (Some(x), None) => {
-                let ist_offen = !ohne && n.ohne_preis.contains(s) && !n.mit_preis.contains(s);
+                let ist_offen = n.nur_offen(s);
                 offen_neu += usize::from(ist_offen);
                 match (wert(x), g1) {
                     (Some(w), _) if ist_offen => (anteile.luecke, hinweis) = (-w.cent, Some(HEUTE_OFFEN)),
