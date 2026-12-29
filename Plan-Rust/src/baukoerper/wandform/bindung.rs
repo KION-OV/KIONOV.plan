@@ -14,6 +14,12 @@ impl Profile {
         if self.key != b.identity.part("item", id) {
             return Err(format!("Die Bezugskante der Wand #{id} wurde ersetzt."));
         }
+        self.am_dach(b, w, holes)
+    }
+    /// Ohne Abgleich der Bauteilkennung. Die 3D-Ansicht arbeitet mit einem
+    /// Auszug des Projekts, in dem nur die Kennungen der Geschosse stehen.
+    pub fn am_dach(&self, b: &Book, w: &Item, holes: &[&Item]) -> R<Wall> {
+        let id = w.id;
         let roof = self.head.as_ref().and_then(|head| {
             let f = b.volumes.bodies.iter().find(|f| f.id == head.roof)?;
             let z = b.house.as_ref().map_or(0., |h| h.z(b.level(id)));

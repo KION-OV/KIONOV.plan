@@ -891,16 +891,16 @@ fn wall(
         sc.close_wall(wall.id, begin)
     }
 }
-/// BIM-10: Führt die Teile der zuletzt gebauten Wand bis an ihre schräge
+/// BIM-10: Führt die Teile einer Wand, sie beginnen bei `ab`, bis an ihre schräge
 /// Oberkante, etwa unter einer Dachfläche. Quer zur Wand bleibt jedes Teil
 /// waagerecht und endet an seiner niedrigeren Seite, damit nichts durch das
 /// Dach ragt. Gebogene und geneigte Wände haben keine ebenen Teile.
-fn wandkopf(sc: &mut Scene, doc: &Doc, book: &crate::detail::Book, w: &Item, origin: Pt) {
+fn wandkopf(sc: &mut Scene, ab: usize, book: &crate::detail::Book, w: &Item, origin: Pt) {
     let Some(p) = book.volumes.forms.0.get(&w.id) else { return };
     if (p.head.is_none() && p.end_height.is_none()) || !p.straight() || p.lean != 0. {
         return;
     }
-    let Ok(form) = p.from_plan(doc, book, w.id) else { return };
+    let Ok(form) = p.am_dach(book, w, &[]) else { return };
     let len = w.a.dist(w.b);
     let t = (w.b - w.a) * len.recip();
     let oben = |c: V| {
@@ -908,8 +908,9 @@ fn wandkopf(sc: &mut Scene, doc: &Doc, book: &crate::detail::Book, w: &Item, ori
         let (s, q) = (d.x * t.x + d.y * t.y, d.y * t.x - d.x * t.y);
         form.top(s, q / w.thick + 0.5) as f32
     };
-    for b in sc.bricks.iter_mut().rev().take_while(|b| b.owner == w.id || !b.skin) {
-        if b.owner != w.id || (b.top - w.height as f32).abs() > 1e-3 {
+    for b in &mut sc.bricks[ab..] {
+        // Im schnellen Erstbild haben Wandteile noch keine Nummer.
+        if ![w.id, 0].contains(&b.owner) || (b.top - w.height as f32).abs() > 1e-3 {
             continue;
         }
         let [p0, p1, p2, p3] = b.floor;
@@ -962,6 +963,7 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
         match o.kind {
             Kind::Wall => {
                 if let Some(w) = layers.get(&o.id) {
+                    let ab = sc.bricks.len();
                     wall(
                         &mut sc,
                         o,
@@ -970,7 +972,7 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
                         selected,
                         w,
                     );
-                    wandkopf(&mut sc, doc, book, o, origin);
+                    wandkopf(&mut sc, ab, book, o, origin);
                 }
             }
             Kind::Line => sc.lines.push(Segment {
@@ -1844,7 +1846,8 @@ mod tests {
     fn schraege_wandkoepfe_folgen_in_3d_dem_dach() {
         let p = crate::referenzgebaeude::bauen(&crate::referenzumbau::GEBAEUDE).unwrap();
         let h = p.book.house.as_ref().unwrap();
-        let sc = building_scene_with_book(&p.doc, h, None, 0., true, &p.book);
+        // Aufbau wie im 3D-Fenster, das nur einen Auszug des Projekts kennt.
+        let sc = fenster::umfeldprobe(&p);
         let origin = h.levels.iter().find_map(|f| f.plate.outline.first()).unwrap();
         let origin = Pt::new(origin.x.round(), origin.y.round());
         let ix = h.levels.len() - 1;

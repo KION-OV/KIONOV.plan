@@ -18,7 +18,7 @@ pub(super) fn basic(
     doc: &Doc,
     selected: Option<u32>,
     origin: Pt,
-    _book: &crate::detail::Book,
+    book: &crate::detail::Book,
 ) -> Scene {
     let mut scene = Scene::default();
     let mut by_host: HashMap<u32, Vec<&Item>> = HashMap::new();
@@ -47,6 +47,7 @@ pub(super) fn basic(
             WHITE
         };
         let mut start = 0.;
+        let ab = scene.bricks.len();
         let dist = |i: &Item| {
             let a = V::from(i.a - w.a).dot(u);
             let b = V::from(i.b - w.a).dot(u);
@@ -75,6 +76,7 @@ pub(super) fn basic(
             }
         }
         ax.brick(&mut scene, [start, len], [-t, t], [0., h], color);
+        wandkopf(&mut scene, ab, book, w, origin);
     }
     scene
 }

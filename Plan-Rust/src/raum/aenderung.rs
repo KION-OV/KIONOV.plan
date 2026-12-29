@@ -111,8 +111,9 @@ impl Change {
         let layers = crate::schichten::einzelwand(doc, b, w, &holes)?;
         let span = *sc.walls.iter().find(|s| s.id == id)?;
         let mut next = Scene::default();
+        let ab = next.bricks.len();
         wall(&mut next, w, &holes, origin, selected, &layers);
-        wandkopf(&mut next, doc, b, w, origin);
+        wandkopf(&mut next, ab, b, w, origin);
         if !span.matches(&next) {
             return None;
         }
