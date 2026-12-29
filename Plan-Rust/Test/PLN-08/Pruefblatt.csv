@@ -1,0 +1,41 @@
+Kennung;Groesse;Soll;Einheit;Toleranz;Rechnung
+T1;Tueren Bestand EG;7;Stk;0;4 Innentueren + Haustuer + Ladentuer + Tuer in Wand D
+T2;Tueren Bestand OG;4;Stk;0;4 Innentueren wie im EG
+T3;Tueren Bestand DG;0;Stk;0;offener Dachraum
+T4;Tueren Bestand gesamt;11;Stk;0;7 + 4 + 0
+T5;Tueren Rueckbau;3;Stk;0;Ladentuer + Haustuer + Tuer in Wand D
+T6;Tueren Neubau;7;Stk;0;2 ersetzt + 1 umgebaut + 4 neu
+T7;Tueren Endstand;15;Stk;0;11 - 3 + 7
+T8;Ersetzte Tueren;2;Stk;0;Ladentuer + Haustuer
+T9;Fenster zur Tuer umgebaut;1;Stk;0;Nordfenster zum Anbau
+T10;Tueren ohne Ersatz entfernt;1;Stk;0;Tuer in Wand D
+T11;Tueren ohne Vorgaenger;4;Stk;0;Wand E 1 + Wand F 2 + Wand G 1
+T12;Tueren Endstand EG;7;Stk;0;7 - 3 + 2 + 1
+T13;Tueren Endstand OG;5;Stk;0;4 + 1
+T14;Tueren Endstand DG;3;Stk;0;2 + 1
+F1;Fenster Bestand;16;Stk;0;EG 6 + OG 8 + DG 2
+F2;Fenster Rueckbau;9;Stk;0;8 ersetzt + 1 umgebaut
+F3;Fenster Neubau;12;Stk;0;8 ersetzt + 4 neu
+F4;Fenster Endstand;19;Stk;0;16 - 9 + 12
+F5;Ersetzte Fenster;8;Stk;0;EG 2 + OG 4 + DG 2
+F6;Fenster ohne Vorgaenger;4;Stk;0;Anbau 2 + DG 2
+H1;Zimmer 101 Flaeche;17.4264;m2;0.0005;3.80 * 5.70 - 1.96 * 2.16
+H2;Zimmer 101 Umfang;19.00;m;0.0005;2 * (3.80 + 5.70)
+H3;Zimmer 101 lichte Hoehe;2.77;m;0.0005;Fertigfussboden bis fertige Decke
+H4;Zimmer 101 Inhalt;48.271128;m3;0.001;17.4264 * 2.77
+H5;Zimmer 101 Wandflaeche;46.98095;m2;0.001;19.00 * 2.77 - 2 * 0.885 * 2.01 - 1.51 * 1.385
+H6;Zimmer 101 Tueren;2;Stk;0;Flur + Bad
+H7;Zimmer 101 Fenster;1;Stk;0;Nordfenster
+H8;Bad 101 Flaeche;3.7536;m2;0.0005;1.84 * 2.04
+H9;Bad 101 Umfang;7.76;m;0.0005;2 * (1.84 + 2.04)
+H10;Bad 101 Inhalt;10.397472;m3;0.001;3.7536 * 2.77
+H11;Bad 101 Wandflaeche;19.71635;m2;0.001;7.76 * 2.77 - 0.885 * 2.01
+H12;Bad 101 Tueren;1;Stk;0;Tuer zum Zimmer
+H13;Bad 101 Fenster;0;Stk;0;innen liegend
+B1;Buero 2 Flaeche;13.6512;m2;0.0005;2.88 * 4.74
+B2;Buero 2 Umfang;15.24;m;0.0005;2 * (2.88 + 4.74)
+B3;Buero 2 lichte Hoehe;3.09;m;0.0005;Fertigfussboden bis Rohdecke
+B4;Buero 2 Inhalt;42.182208;m3;0.001;13.6512 * 3.09
+B5;Buero 2 Wandflaeche;43.2214;m2;0.001;15.24 * 3.09 - 0.885 * 2.01 - 1.51 * 1.385
+B6;Buero 2 Tueren;1;Stk;0;Tuer zum Flur
+B7;Buero 2 Fenster;1;Stk;0;Fenster in der Aussenwand

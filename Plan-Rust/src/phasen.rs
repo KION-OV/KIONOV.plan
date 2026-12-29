@@ -25,6 +25,7 @@ mod schnitte;
 pub(crate) mod serie; // BIM-20
 pub(crate) mod varianten; // LIVE-04
 pub(crate) mod stufen; // KOS-02
+pub(crate) mod vergleich; // PLN-08
 #[cfg(test)]
 mod tests;
 mod werkzeug;

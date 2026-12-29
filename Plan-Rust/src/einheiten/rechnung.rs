@@ -406,6 +406,36 @@ impl<'a> Ebene<'a> {
     }
 }
 
+/// PLN-08: Dachflächen des Projekts für die Frage, ob ein Raum überall
+/// dieselbe lichte Höhe hat.
+pub(crate) struct Raumhoehen<'a> {
+    daecher: Daecher,
+    book: &'a Book,
+}
+impl<'a> Raumhoehen<'a> {
+    pub fn neu(book: &'a Book) -> Self {
+        let z: Vec<f64> = book.house.as_ref().map_or(vec![0.], |h| (0..h.levels.len()).map(|i| h.z(i)).collect());
+        Self { daecher: Daecher::aus(book, &z), book }
+    }
+    /// Lichte Höhe zwischen `boden` und `oben`, beide über Projektnull.
+    /// `decke` ist die Unterkante der Rohdecke. Der Fehler nennt den Grund,
+    /// warum es keine einheitliche Höhe gibt.
+    pub fn licht(&self, ix: usize, f: &Formen, boden: f64, oben: f64, decke: f64) -> Result<f64, String> {
+        if let Some(e) = self.daecher.fehler.first() {
+            return Err(e.clone());
+        }
+        let platte = self.book.house.as_ref().map(|h| {
+            formen::aus(&h.levels.get(ix + 1).map_or(&h.roof, |l| &l.plate).outline)
+        });
+        let stuecke = self.daecher.raum(f, boden, decke - boden, platte.as_ref());
+        if super::dachraum::einheitlich(&stuecke, formen::flaeche(f), oben - boden) {
+            Ok(oben - boden)
+        } else {
+            Err("Der Raum reicht bis unter das Dach und hat keine einheitliche Höhe.".into())
+        }
+    }
+}
+
 fn zonen(stuecke: &[(Vec<Stueck>, f64)], gesamt: f64, p: &Profil) -> Zonen {
     let ab_alle = |h: f64| stuecke.iter().map(|(s, _)| ab(s, h)).sum::<f64>().min(gesamt);
     match p.regel(Posten::HoeheVoll).wert {

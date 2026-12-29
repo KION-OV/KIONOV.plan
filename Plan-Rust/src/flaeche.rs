@@ -1088,6 +1088,7 @@ impl Plan {
         self.heizlast_zeichnen(&p, o, scale); // HEI-01
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
         self.einheiten_zeichnen(&p, o, scale); // BIM-34
+        self.listen_zeichnen(&p, o, scale); // PLN-08
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
