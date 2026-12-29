@@ -130,7 +130,7 @@ impl Plan {
                 self.raumtypen_oeffnen(None);
                 self.raumtypen_waehlen(Some(id));
             }
-        } else if crate::raeume::erkennen(&self.doc).iter().any(|r| r.innen && crate::gelaende::contains_path(&r.punkte, &[punkt]))
+        } else if crate::raeume::im_modell(&self.doc, &self.book).iter().any(|r| r.innen && crate::gelaende::contains_path(&r.punkte, &[punkt]))
             && zeile(ui, "Raumtyp aus diesem Raum …", "")
         {
             self.raumtypen_oeffnen(Some(Formular::anlegen(Some(punkt))));

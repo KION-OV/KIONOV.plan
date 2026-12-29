@@ -6,7 +6,7 @@
 use super::zellen::Zelle;
 use super::*;
 use crate::baukoerper::wandform::{
-    schichtung::{fuellung, schneiden, trapeze, Fuellung, Schichtung, Strecke, Trapez},
+    schichtung::{an_geneigter, fuellung, gestossen, schneiden, trapeze, Einbaubezug, Fuellung, Strecke, Trapez},
     Point, Wall, TOL,
 };
 use crate::schichten::Lage;
@@ -30,6 +30,14 @@ impl Formen {
                 r.0.insert(*id, f);
             }
         }
+        // BIM-48: Auch die Nachbarn einer geneigten Wand haben eine schräge Stirn.
+        for w in items.walls.iter().filter(|w| an_geneigter(book, &items.walls, w)) {
+            if r.0.contains_key(&w.id) || book.glaswaende.zu(w.id).is_some() {
+                continue;
+            }
+            let holes: Vec<_> = items.children(w.id).collect();
+            r.0.extend(gestossen(w, &holes).map(|f| (w.id, f)));
+        }
         r
     }
     pub fn get(&self, id: u32) -> Option<&Wall> {
@@ -38,21 +46,19 @@ impl Formen {
     pub fn alle(&self) -> impl Iterator<Item = &Wall> {
         self.0.values()
     }
-    /// Schnittprofil mit den wirklichen Wegen durch diese Wände. Angrenzende
-    /// Räume enden an derselben Kante. `None`, wenn alles gerade ist.
-    pub fn profil(&self, p: &Profil) -> Option<Profil> {
+    /// Schnittprofil mit den wirklichen Wegen durch diese Wände. `raeume` liefert
+    /// die Räume mit den Kanten der Wandformen. `None`, wenn alles gerade ist.
+    pub fn profil<'r>(
+        &self,
+        p: &Profil,
+        raeume: impl FnOnce() -> std::borrow::Cow<'r, [crate::raeume::Raum]>,
+    ) -> Option<Profil> {
         if self.0.is_empty() || p.len <= 0.0001 {
             return None;
         }
-        let spanne = |teile: &[Teil], id: u32| {
-            teile.iter().filter(|t| t.wall == id).fold(None, |s: Option<[f64; 2]>, t| {
-                Some(s.map_or([t.x0, t.x1], |[a, b]| [a.min(t.x0), b.max(t.x1)]))
-            })
-        };
         let mut neu = p.clone();
+        neu.parts.retain(|t| !self.0.contains_key(&t.wall));
         for (&id, form) in &self.0 {
-            let alt = spanne(&neu.parts, id);
-            neu.parts.retain(|t| t.wall != id);
             neu.parts.extend(form.fussteile(p.a, p.b).into_iter().map(|t| Teil {
                 wall: id,
                 opening: t.opening,
@@ -60,17 +66,8 @@ impl Formen {
                 x1: t.x[1],
                 outside_left: t.aussen_links,
             }));
-            let (Some(alt), Some(jetzt)) = (alt, spanne(&neu.parts, id)) else { continue };
-            for r in &mut neu.rooms {
-                if (r.x0 - alt[1]).abs() < 0.002 {
-                    r.x0 = jetzt[1];
-                }
-                if (r.x1 - alt[0]).abs() < 0.002 {
-                    r.x1 = jetzt[0];
-                }
-            }
         }
-        neu.rooms.retain(|r| r.x1 - r.x0 > 1e-6);
+        neu.rooms = crate::schnitt::zonen(&raeume(), p.a, p.b);
         neu.parts.sort_by(|u, v| {
             u.x0.total_cmp(&v.x0).then_with(|| u.x1.total_cmp(&v.x1)).then_with(|| u.wall.cmp(&v.wall))
         });
@@ -170,15 +167,17 @@ pub(super) fn zeichnen(
     selected: Option<u32>,
 ) {
     let schnitt = |t: &[[Point; 3]]| schneiden(t, p.a, p.b);
-    for (id, form) in &formen.0 {
+    for id in formen.0.keys() {
         let Some(w) = items.get(id) else { continue };
         let holes: Vec<_> = items.children(*id).collect();
         let Some(wand) = crate::schichten::einzelwand(doc, book, w, &holes) else { continue };
         let spec = book.walls.get(id).cloned().unwrap_or_else(|| Spec::for_wall(w.thick as f32 * 1000.));
         let aktiv = z.gewaehlt == Some(*id);
-        let geneigt = form.profile.lean != 0.;
+        let Some(g) = &wand.gestalt else { continue };
+        let form = &g.form;
+        let geneigt = form.profile.lean != 0. || g.gang != [0.; 2];
         let mut stuerze = Vec::new();
-        for k in Schichtung::neu(form, w, &wand.teile).alle(&wand.teile, TOL) {
+        for k in g.schichtung(&wand.teile).alle(&wand.teile, TOL) {
             let art = match k.lage {
                 Lage::Aussen | Lage::Innen => Art::Putz,
                 Lage::Daemmung => Art::daemmung(&spec),
@@ -219,9 +218,50 @@ pub(super) fn zeichnen(
             b.poly(&viereck(v, &q), 0xc68945, if selected == Some(*id) { BLUE } else { INK }, 0.8);
         }
         for o in holes {
-            einbau(b, v, p, form, w, o, wand.rahmen.get(&o.id), selected == Some(o.id));
+            let rahmen = wand.rahmen.get(&o.id);
+            einbau(b, v, p, form, w, o, rahmen, selected == Some(o.id));
+            if let Some(r) = rahmen.filter(|_| o.kind == Kind::Window) {
+                let mut s = spec.clone();
+                if let Some(q) = book.windows.get(&o.id) {
+                    s.window_from(q);
+                }
+                baenke(b, v, p, form, w, o, r, &s, selected == Some(o.id));
+            }
         }
     }
+}
+
+/// BIM-48 · Blech außen und Fensterbank innen, bemessen wie an der geraden Wand.
+#[allow(clippy::too_many_arguments)]
+fn baenke(
+    b: &mut Bild,
+    v: &Page,
+    p: &Profil,
+    form: &Wall,
+    w: &Item,
+    o: &Item,
+    r: &crate::schichten::Rahmen,
+    s: &Spec,
+    gewaehlt: bool,
+) {
+    let e = Einbaubezug::neu(form, w, o);
+    let x = 0.5 * o.a.dist(o.b);
+    let z = o.sill + r.unten + 0.014;
+    let stock = [r.mitte - r.halb, r.mitte + r.halb];
+    let vorn = -0.5 * w.thick - s.projection as f64 / 1000.;
+    let tief = z - (stock[0] - vorn) * (s.slope as f64).to_radians().tan();
+    // Aufkantung am Blech wie im geraden Schnitt in fester Blattgröße.
+    let nase = 2.2 / (v.k as f64).max(1e-6);
+    let mut kante = |[y0, z0]: [f64; 2], [y1, z1]: [f64; 2], staerke: f32| {
+        let [a, c, d, f] = [e.ort(-x, y0, z0), e.ort(x, y0, z0), e.ort(x, y1, z1), e.ort(-x, y1, z1)];
+        let strecken = schneiden(&[[a, c, d], [a, d, f]], p.a, p.b);
+        for [a, e] in strecken.into_iter().filter_map(|s| gekappt(s, p.len)) {
+            b.line(blatt(v, a), blatt(v, e), staerke, if gewaehlt { BLUE } else { INK });
+        }
+    };
+    kante([stock[0], z], [vorn, tief], 0.8);
+    kante([vorn, tief], [vorn, tief - nase], 0.8);
+    kante([stock[1], z], [e.innenseite(w) + 0.02, z], 0.9);
 }
 
 fn einbau(

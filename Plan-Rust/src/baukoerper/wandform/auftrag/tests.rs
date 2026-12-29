@@ -64,7 +64,7 @@ fn schichten_ergeben_das_volumen() {
         let mut teile = crate::schichten::einzelwand(&doc, &book, w, &h).unwrap().teile;
         // Die Laibungsstreifen liegen in der Öffnung.
         teile.retain(|t| !t.laibung);
-        let summe: f64 = Schichtung::neu(&f, w, &teile).alle(&teile, tol).iter().map(|k| k.volumen()).sum();
+        let summe: f64 = Schichtung::neu(&f, w, &teile, [0.; 2]).alle(&teile, tol).iter().map(|k| k.volumen()).sum();
         nah(summe, soll, e);
     }
 }

@@ -17,7 +17,7 @@ fn schnitt(id: u32, a: Pt, b: Pt) -> Vec<Trapez> {
     let mut teile = crate::schichten::einzelwand(&doc, &book, w, &holes).unwrap().teile;
     // Die Laibungsstreifen liegen in der Öffnung.
     teile.retain(|t| !t.laibung);
-    let koerper = Schichtung::neu(form, w, &teile).alle(&teile, TOL);
+    let koerper = crate::baukoerper::wandform::schichtung::Schichtung::neu(form, w, &teile, [0.; 2]).alle(&teile, TOL);
     koerper.iter().flat_map(|k| im_schnitt(&schneiden(&k.dreiecke(), a, b), a.dist(b))).collect()
 }
 fn flaeche(t: &[Trapez]) -> f64 {
@@ -57,7 +57,7 @@ fn schnittprofil_folgt_dem_wandfuss() {
     let (doc, book) = geformt();
     let formen = Formen::neu(&book, &Elements::new(&doc));
     let p = crate::schnitt::berechne(&doc, Pt::new(2., -1.), Pt::new(2., 1.));
-    let teile = formen.profil(&p).unwrap().parts;
+    let teile = formen.profil(&p, || crate::raeume::im_modell(&doc, &book).into()).unwrap().parts;
     let t: Vec<_> = teile.iter().filter(|t| t.wall == GENEIGT).collect();
     assert_eq!(t.len(), 1, "{teile:?}");
     assert_eq!((t[0].opening, t[0].outside_left), (Some(GENEIGT + 10), true));

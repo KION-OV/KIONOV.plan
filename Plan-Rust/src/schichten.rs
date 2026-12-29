@@ -3,6 +3,11 @@
 //! Einfache L-Stöße auf Gehrung, T-Stöße bis an die durchgehende Wand.
 use crate::{
     anschlusskante::{einbaulage, Einbaulage},
+    baukoerper::wandform::{
+        flanke::{Flanke, Lauf},
+        schichtung::{self, Schichtung},
+        Wall,
+    },
     detail::{Basis, Book, Spec},
     kern::{Doc, Item, Kind, Pt},
 };
@@ -142,6 +147,24 @@ pub(crate) struct Wand {
     dachlagen: Vec<(Lage, &'static str, f64)>,
     gespeichert: bool,
     rand: Option<bool>,
+    /// BIM-48: Wandform dieser Wand, `None` bei einer geraden Wand.
+    pub(crate) gestalt: Option<Box<Gestalt>>,
+}
+/// BIM-48: Volumenmodell einer Wand mit eigener Form oder schräger Stirn.
+pub(crate) struct Gestalt {
+    pub form: Wall,
+    pub wand: Item,
+    /// Verschiebung der beiden Stirnen je Meter Höhe an einer geneigten Wand.
+    pub gang: [f64; 2],
+}
+impl Gestalt {
+    pub fn schichtung(&self, teile: &[Stueck]) -> Schichtung<'_> {
+        Schichtung::neu(&self.form, &self.wand, teile, self.gang)
+    }
+    /// Weicht der Grundkörper von der geraden, lotrechten Wand ab?
+    pub fn verformt(&self) -> bool {
+        self.gang != [0.; 2] || self.form.profile.verformt(self.wand.thick)
+    }
 }
 #[derive(Debug)]
 pub struct Menge {
@@ -154,6 +177,8 @@ pub struct Menge {
     pub confirmed: bool,
     pub edge: Option<bool>,
     pub edge_band: bool,
+    /// BIM-48: Fläche und Volumen folgen einer Wandform.
+    pub geformt: bool,
 }
 
 struct Achse<'a> {
@@ -165,6 +190,8 @@ struct Achse<'a> {
     gespeichert: bool,
     /// BIM-39: Diese Wand ist eine Glastrennwand.
     glas: bool,
+    /// BIM-48: Verlauf einer Wand mit Bogen, Neigung oder Enddicke.
+    lauf: Option<Lauf>,
 }
 impl<'a> Achse<'a> {
     fn neu(wand: &'a Item, book: &Book) -> Option<Self> {
@@ -189,7 +216,25 @@ impl<'a> Achse<'a> {
             spec,
             gespeichert,
             glas,
+            lauf: if glas { None } else { Lauf::eigen(book, wand) },
         })
+    }
+    fn lauf(&self) -> Lauf {
+        self.lauf.unwrap_or_else(|| Lauf::gerade(self.wand.a, self.wand.b, self.wand.thick))
+    }
+    /// Schichtgrenze in der Tiefe `d` ab Außenfläche als Zug im Grundriss.
+    fn zug(&self, d: f64) -> Flanke {
+        let kern = self.spec.as_ref().map_or([0., self.wand.thick], |s| {
+            [(s.outside + s.insulation) as f64 / 1000., self.wand.thick - s.inside as f64 / 1000.]
+        });
+        self.lauf().grenze(d, kern)
+    }
+    /// Richtung von A nach B am Anfang (1), am Ende (-1) oder der Sehne (0).
+    fn richtung(&self, ende: i8) -> Pt {
+        match &self.lauf {
+            Some(l) if l.gebogen() && ende != 0 => l.richtung(if ende > 0 { 0. } else { l.laenge() }),
+            _ => self.u,
+        }
     }
     fn pos(&self, x: f64, d: f64) -> Pt {
         self.wand.a + self.u * x + self.v * (d - self.wand.thick * 0.5)
@@ -270,15 +315,18 @@ fn versatz(
     knoten: &[Anschluss],
     d: f64,
     grenze: usize,
+    z: f64,
 ) -> f64 {
     let w = &a[idx];
     let richtung = if seite == 0 { 1. } else { -1. };
+    let wu = w.richtung(if seite == 0 { 1 } else { -1 });
     let mut partner = None;
     let mut gerade = false;
     for k in knoten {
         let n = &a[k.partner];
-        if cross(w.u, n.u).abs() < 1e-5 {
-            if dot(w.u, n.u) * richtung * (k.ende as f64) < -0.99999 {
+        let nu = n.richtung(k.ende);
+        if cross(wu, nu).abs() < 1e-5 {
+            if dot(wu, nu) * richtung * (k.ende as f64) < -0.99999 {
                 gerade = true
             }
         } else if k.ende == 0 {
@@ -305,14 +353,14 @@ fn versatz(
             if w.wand.thick + EPS < n.wand.thick {
                 t = true
             } else if knoten.iter().any(|q| {
-                cross(w.u, a[q.partner].u).abs() < 1e-5
+                cross(wu, a[q.partner].richtung(q.ende)).abs() < 1e-5
                     && a[q.partner].wand.thick + EPS >= w.wand.thick
             }) {
                 return 0.;
             }
         } else if knoten.len() == 2 {
             let other = knoten.iter().find(|q| q.partner != k.partner).unwrap();
-            if cross(n.u, a[other.partner].u).abs() < 1e-5
+            if cross(n.richtung(k.ende), a[other.partner].richtung(other.ende)).abs() < 1e-5
                 && (n.wand.thick - a[other.partner].wand.thick).abs() < EPS
             {
                 t = true
@@ -344,6 +392,25 @@ fn versatz(
             sign * offset * n.wand.thick / w.wand.thick
         }
     };
+    // BIM-48: Bogen und Neigung schneiden sich in ihrem wirklichen Verlauf.
+    if w.lauf.is_some() || n.lauf.is_some() {
+        let zug = w.zug(d);
+        let gegen = if t { n.lauf().seite(if q > 0. { 1. } else { 0. }) } else { n.zug(q + n.wand.thick * 0.5) };
+        let (ort, von) = if seite == 0 { (w.wand.a, 0.) } else { (w.wand.b, zug.lauf.laenge()) };
+        let bis = match k.ende {
+            1 => 0.,
+            -1 => gegen.lauf.laenge(),
+            _ => gegen.lauf.station(ort),
+        };
+        let Some([s, _]) = zug.schnitt(von, &gegen, bis, z) else { return 0. };
+        let x = s - von;
+        // Am T-Stoß reicht der Stich der Bogenwand weiter als ihre Dicke.
+        return if k.ende != 0 && x.abs() > 4. * (w.wand.thick + n.wand.thick) {
+            0.
+        } else {
+            x.clamp(-w.len * 0.49, w.len * 0.49)
+        };
+    }
     let x = cross(n.v * q - w.v * offset, n.u) / cross(w.u, n.u);
     // Bei fast parallelen Stummeln keine überlangen Gehrungsspitzen erzeugen.
     if x.abs() > 4. * (w.wand.thick + n.wand.thick) {
@@ -353,12 +420,69 @@ fn versatz(
     }
 }
 
+/// BIM-48: Verschiebung der Stirn je Meter Höhe an einer geneigten Wand. Alle
+/// Schichten wandern gleich weit.
+fn gang(a: &[Achse<'_>], idx: usize, seite: usize, knoten: &[Anschluss]) -> f64 {
+    let geneigt = |w: &Achse<'_>| w.lauf.is_some_and(|l| l.neigung() != 0.);
+    if !geneigt(&a[idx]) && !knoten.iter().any(|k| geneigt(&a[k.partner])) {
+        return 0.;
+    }
+    let hoch = knoten.iter().map(|k| a[k.partner].wand.height).fold(a[idx].wand.height, f64::min);
+    let x = |z: f64| versatz(a, idx, seite, knoten, 0., 0, z);
+    let g = (x(hoch) - x(0.)) / hoch;
+    if g.abs() < 1e-9 { 0. } else { g }
+}
+
 struct Ausschnitt<'a> {
     item: &'a Item,
     links: f64,
     rechts: f64,
     unten: f64,
     oben: f64,
+}
+
+/// Lage der Randkörper vor der Plattenkante.
+#[derive(Clone, Copy)]
+struct Randzug {
+    /// Gehrung am Anfang und am Ende je Meter Ausladung.
+    anfang: f64,
+    ende: f64,
+    /// BIM-48: Die Plattenkante folgt dem Bogen der Wand.
+    bogen: Option<Lauf>,
+}
+impl Randzug {
+    /// Grundflächen zwischen zwei Abständen vor der Wandachse.
+    fn baender(&self, w: &Achse<'_>, innen: f64, aussen: f64) -> Vec<[Pt; 4]> {
+        let (l, r) = (self.anfang, self.ende);
+        let Some(lauf) = self.bogen else {
+            let half = w.wand.thick * 0.5;
+            let band = |d: f64| [w.pos(-l * d, half - d), w.pos(w.len + r * d, half - d)];
+            let [a, b] = band(aussen);
+            let [d, c] = band(innen);
+            return vec![[a, b, c, d]];
+        };
+        let len = lauf.laenge();
+        let (za, zi) = (lauf.abstand(-aussen), lauf.abstand(-innen));
+        // Vor den Wandenden läuft das Band gerade weiter.
+        let mut stellen = vec![[-l * aussen, -l * innen]];
+        if l > 0. {
+            stellen.push([0.; 2]);
+        }
+        if r > 0. {
+            stellen.push([len; 2]);
+        }
+        stellen.push([len + r * aussen, len + r * innen]);
+        let n = za.teile(len, schichtung::BILD);
+        let mut out = Vec::new();
+        for s in stellen.windows(2) {
+            let im_bogen = s[0].iter().chain(&s[1]).all(|x| *x > -1e-9 && *x < len + 1e-9);
+            let n = if im_bogen { n } else { 1 };
+            let a = za.kette(s[0][0], s[1][0], 0., n, schichtung::BILD);
+            let i = zi.kette(s[0][1], s[1][1], 0., n, schichtung::BILD);
+            out.extend((0..n).map(|k| [a[k], a[k + 1], i[k + 1], i[k]]));
+        }
+        out
+    }
 }
 
 impl Wand {
@@ -381,6 +505,7 @@ impl Wand {
             dachlagen: Vec::new(),
             glas: None,
             glastueren: Vec::new(),
+            gestalt: None,
         };
         let mut ausschnitte = Vec::new();
         for &item in oeffnungen {
@@ -408,8 +533,8 @@ impl Wand {
             .collect(); // BIM-39
         let grenze = |d, ix| {
             [
-                versatz(achsen, i, 0, &knoten[0], d, ix),
-                w.len + versatz(achsen, i, 1, &knoten[1], d, ix),
+                versatz(achsen, i, 0, &knoten[0], d, ix, 0.),
+                w.len + versatz(achsen, i, 1, &knoten[1], d, ix, 0.),
             ]
         };
         // BIM-39: Pfosten, Riegel und Glas anstelle der Schichten.
@@ -601,7 +726,21 @@ impl Wand {
         w: &Achse<'_>,
         p: &crate::gebaeude::Plate,
         eg: bool,
-    ) -> (Option<bool>, Option<(f64, f64)>) {
+    ) -> (Option<bool>, Option<Randzug>) {
+        // BIM-48: Folgt die Platte dem Bogen, laufen die Randkörper mit.
+        if let Some(l) = w.lauf.filter(Lauf::gebogen) {
+            if let (edge, Some(rand)) = Self::randlage_an(w, p, eg, Some(l)) {
+                return (edge, Some(rand));
+            }
+        }
+        Self::randlage_an(w, p, eg, None)
+    }
+    fn randlage_an(
+        w: &Achse<'_>,
+        p: &crate::gebaeude::Plate,
+        eg: bool,
+        bogen: Option<Lauf>,
+    ) -> (Option<bool>, Option<Randzug>) {
         let Some(s) = &w.spec else {
             return (None, None);
         };
@@ -630,26 +769,37 @@ impl Wand {
                 ring[(ring.len() - i % ring.len()) % ring.len()]
             }
         };
+        // Ein Sehnenzug liegt bis zu 1 mm neben dem Bogen.
+        let (tol, len) = bogen.map_or((EPS, w.len), |l| (1e-6, l.laenge()));
+        let (vorn, hinten) = bogen.map_or((w.u, w.u), |_| (w.richtung(1), w.richtung(-1)));
+        let local = |v: Pt| bogen.map_or_else(|| dot(v - w.wand.a, w.u), |l| l.lage(v)[0]);
+        let on_axis = |q: Pt| match bogen {
+            None => dot(q - w.wand.a, w.v).abs() <= EPS,
+            Some(l) => {
+                let [s, d] = l.lage(q);
+                d.abs() <= 0.002 && s >= -tol && s <= len + tol
+            }
+        };
+        // Die Sehne eines Bogens trifft ihn nur an den Enden.
+        let folgt = |i: usize| on_axis(edge(i + 1)) && (bogen.is_none() || on_axis((edge(i) + edge(i + 1)) * 0.5));
         let mut slopes = None;
         for i in 0..ring.len() {
             let a = edge(i);
-            let local = |v: Pt| dot(v - w.wand.a, w.u);
-            let on_axis = |q: Pt| dot(q - w.wand.a, w.v).abs() <= EPS;
             // Die erste Ecke der durchgehenden Kante bestimmt die Gehrung.
             // Ein Zwischenpunkt in der importierten Kontur ist kein Wandstoß.
             if !on_axis(a) || on_axis(edge(i + ring.len() - 1)) {
                 continue;
             }
             let mut end = i + 1;
-            if !on_axis(edge(end)) {
+            if !folgt(i) {
                 continue;
             }
-            while end < i + ring.len() && on_axis(edge(end + 1)) {
+            while end < i + ring.len() && folgt(end) {
                 end += 1;
             }
             let b = edge(end);
-            if local(a).min(local(b)) > EPS
-                || local(a).max(local(b)) < w.len - EPS
+            if local(a).min(local(b)) > tol
+                || local(a).max(local(b)) < len - tol
             {
                 continue;
             }
@@ -660,24 +810,24 @@ impl Wand {
             let slope = |u: Pt, v: Pt| {
                 cross(u, v) / (u.dist(Pt::default()) * v.dist(Pt::default()) + dot(u, v))
             };
-            let l = if a.dist(w.wand.a) < EPS {
-                slope(a - edge(i + ring.len() - 1), w.u)
+            let l = if a.dist(w.wand.a) < tol {
+                slope(a - edge(i + ring.len() - 1), vorn)
             } else {
                 0.
             };
-            let r = if b.dist(w.wand.b) < EPS {
-                slope(w.u, edge(end + 1) - b)
+            let r = if b.dist(w.wand.b) < tol {
+                slope(hinten, edge(end + 1) - b)
             } else {
                 0.
             };
             if !l.is_finite()
                 || !r.is_finite()
                 || l.abs().max(r.abs()) > 4.
-                || w.len + (l + r) * ausladung <= EPS
+                || len + (l + r) * ausladung <= EPS
             {
                 return (Some(false), None);
             }
-            slopes = Some((l, r));
+            slopes = Some(Randzug { anfang: l, ende: r, bogen });
             break;
         }
         (
@@ -693,7 +843,7 @@ impl Wand {
         let Some(s) = &w.spec else { return };
         let (edge, slopes) = Self::randlage(w, p, eg);
         self.rand = edge;
-        let Some((l, r)) = slopes else { return };
+        let Some(rand) = slopes else { return };
         let half = w.wand.thick * 0.5;
         let kern = half - (s.outside + s.insulation) as f64 / 1000.;
         let daemmung = if eg { s.perimeter } else { s.insulation } as f64 / 1000.;
@@ -704,18 +854,15 @@ impl Wand {
             if aussen <= i + EPS || oben <= unten + EPS {
                 return;
             }
-            let band = |d: f64| [w.pos(-l * d, half - d), w.pos(w.len + r * d, half - d)];
-            let [a, b] = band(aussen);
-            let [d, c] = band(i);
-            self.teile.push(Stueck {
+            self.teile.extend(rand.baender(w, i, aussen).into_iter().map(|polygon| Stueck {
                 tuer: None,
-                polygon: [a, b, c, d],
+                polygon,
                 unten,
                 oben,
                 lage,
                 im_plan: false,
                 laibung: false,
-            });
+            }));
             // Der Wandkern kann unter und über der Randbohle stehen. Eine Lage,
             // eine Mengenzeile.
             if !self.lagen.iter().any(|l| l.0 == lage) {
@@ -756,18 +903,15 @@ impl Wand {
             let tiefe = (s.ground as f64 / 1000.).min(p.depth());
             if tiefe > EPS && ausladung > EPS {
                 let i = (kern + daemmung).max(0.);
-                let band = |d: f64| [w.pos(-l * d, half - d), w.pos(w.len + r * d, half - d)];
-                let [a, b] = band(ausladung);
-                let [d, c] = band(i);
-                self.teile.push(Stueck {
+                self.teile.extend(rand.baender(w, i, ausladung).into_iter().map(|polygon| Stueck {
                     tuer: None,
-                    polygon: [a, b, c, d],
+                    polygon,
                     unten: -tiefe,
                     oben: 0.,
                     lage: Lage::Randputz,
                     im_plan: false,
                     laibung: false,
-                });
+                }));
                 self.lagen.push((Lage::Randputz, "Sockelputz", putz));
             }
         } else {
@@ -789,7 +933,7 @@ impl Wand {
     fn dachrand(&mut self, w: &Achse<'_>, p: &crate::gebaeude::Plate, unten: f64) {
         let Some(s) = &w.spec else { return };
         let (_, slopes) = Self::randlage(w, p, false);
-        let Some((l, r)) = slopes else { return };
+        let Some(rand) = slopes else { return };
         let half = w.wand.thick * 0.5;
         let kern = half - (s.outside + s.insulation) as f64 / 1000.;
         let daemmung = s.insulation as f64 / 1000.;
@@ -809,25 +953,42 @@ impl Wand {
             if aussen <= i + EPS {
                 continue;
             }
-            let band = |d: f64| [w.pos(-l * d, half - d), w.pos(w.len + r * d, half - d)];
-            let [a, b] = band(aussen);
-            let [d, c] = band(i);
-            self.teile.push(Stueck {
+            self.teile.extend(rand.baender(w, i, aussen).into_iter().map(|polygon| Stueck {
                 tuer: None,
-                polygon: [a, b, c, d],
+                polygon,
                 unten,
                 oben,
                 lage,
                 im_plan: false,
                 laibung: false,
-            });
+            }));
             if !self.dachlagen.iter().any(|q| q.0 == lage) {
                 self.dachlagen.push((lage, material, aussen - i));
             }
         }
     }
 
+    /// BIM-48: Volumen und Bezugsfläche je Teil. Bei einer Wand mit eigener
+    /// Form gelten beide für ihren wirklichen Körper. Ohne Fläche zählt das
+    /// Volumen geteilt durch die Nennstärke.
+    pub(crate) fn masse(&self) -> Vec<(f64, Option<f64>)> {
+        let Some(g) = &self.gestalt else {
+            return self.teile.iter().map(|t| (t.volumen(), None)).collect();
+        };
+        let s = g.schichtung(&self.teile);
+        self.teile
+            .iter()
+            .map(|t| {
+                if schichtung::am_rand(t.lage) {
+                    return (t.volumen(), None);
+                }
+                let [v, a] = s.masse(t);
+                (v, (!t.laibung).then_some(a))
+            })
+            .collect()
+    }
     pub(crate) fn mengen(&self, wall: u32) -> Vec<Menge> {
+        let masse = self.masse();
         // BIM-21: Der Dachrand liegt über OK FFB, alle übrigen Randkörper darunter.
         let dachrand = |p: &Stueck| {
             matches!(p.lage, Lage::Randbeton | Lage::Randdaemmung | Lage::Randputz) && p.unten > EPS
@@ -836,18 +997,22 @@ impl Wand {
         let mut result: Vec<Menge> = zeilen
             .filter(|((_, _, t), _)| *t > EPS)
             .map(|(&(lage, material, t), dach)| {
-                let volume = self
-                    .teile
-                    .iter()
-                    .filter(|p| p.lage == lage && dachrand(p) == dach)
-                    .map(Stueck::volumen)
-                    .sum::<f64>();
+                let hier = || {
+                    self.teile.iter().zip(&masse).filter(|(p, _)| p.lage == lage && dachrand(p) == dach).map(|(_, m)| m)
+                };
+                let volume = hier().map(|m| m.0).sum::<f64>();
+                let rand = schichtung::am_rand(lage);
                 Menge {
                     wall,
                     material,
                     mm: t * 1000.,
-                    area: volume / t,
+                    area: if self.gestalt.is_none() || rand {
+                        volume / t
+                    } else {
+                        hier().map(|m| m.1.unwrap_or(m.0 / t)).sum()
+                    },
                     volume,
+                    geformt: self.gestalt.is_some() && !rand,
                     confirmed: self.gespeichert,
                     edge: self.rand,
                     edge_band: matches!(
@@ -861,12 +1026,13 @@ impl Wand {
                 }
             })
             .collect();
-        for sturz in self.teile.iter().filter(|s| s.lage == Lage::Sturz) {
-            let volume = sturz.volumen();
+        for (sturz, m) in self.teile.iter().zip(&masse).filter(|(s, _)| s.lage == Lage::Sturz) {
+            let volume = m.0;
             let depth = sturz.polygon[0].dist(sturz.polygon[3]);
             result.push(Menge {
                 wall, material: "Sturzbereich (Entwurf)", mm: depth * 1000.,
-                volume, area: volume / depth, confirmed: false, edge: None, edge_band: false,
+                volume, area: m.1.unwrap_or(volume / depth), confirmed: false, edge: None, edge_band: false,
+                geformt: self.gestalt.is_some(),
             });
         }
         result
@@ -912,26 +1078,45 @@ impl<'a> Bezug<'a> {
                 d = w.wand.thick
             }
             out.push(std::array::from_fn(|s| {
-                versatz(self.achsen, self.i, s, &self.knoten[s], d, j)
+                versatz(self.achsen, self.i, s, &self.knoten[s], d, j, 0.)
             }));
             if let Some(q) = layers.get(j) {
                 d += q.2
             }
         }
+        // BIM-48: Nur neben einer geneigten Wand.
+        let gang = self.gang();
+        if gang != [0.; 2] {
+            out.push(gang);
+        }
         out
+    }
+    fn gang(&self) -> [f64; 2] {
+        std::array::from_fn(|s| gang(self.achsen, self.i, s, &self.knoten[s]))
+    }
+    /// BIM-48: Eigene Wandform oder gerade Wand mit schräger Stirn.
+    fn gestalt(&self) -> Option<Box<Gestalt>> {
+        if self.book.volumes.forms.is_empty() {
+            return None;
+        }
+        let (w, gang) = (self.wall(), self.gang());
+        let eigen = schichtung::geformt(self.book, w, self.openings);
+        let schraeg = || (gang != [0.; 2]).then(|| schichtung::gestossen(w, self.openings)).flatten();
+        eigen.or_else(schraeg).map(|form| Box::new(Gestalt { form, wand: w.clone(), gang }))
     }
     pub fn band(&self) -> (Option<bool>, Option<([f64; 3], bool)>) {
         let Some((p, eg)) = self.deck else {
             return (None, None);
         };
         let (edge, slope) = Wand::randlage(&self.achsen[self.i], p, eg);
-        (edge, slope.map(|(l, r)| ([l, r, p.depth()], eg)))
+        (edge, slope.map(|r| ([r.anfang, r.ende, p.depth()], eg)))
     }
     pub fn build(&self) -> Wand {
         let mut wand = Wand::neu(self.achsen, self.i, self.knoten, self.openings, self.book);
         if wand.glas.is_some() {
             return wand; // BIM-39
         }
+        wand.gestalt = self.gestalt(); // BIM-48
         if let Some((p, eg)) = self.deck.filter(|_| !self.spec().is_some_and(Spec::partition)) {
             wand.platte(&self.achsen[self.i], p, eg);
             crate::balkon::rand_oeffnen(&mut wand.teile, self.book, self.wall()); // BIM-32
@@ -1038,7 +1223,19 @@ pub(crate) fn target_height(doc: &Doc, book: &Book, w: &Item) -> Result<f64, Str
         .map_or(&h.roof, |upper| &upper.plate);
     let u = (w.b - w.a) * (0.5 * w.thick / w.a.dist(w.b));
     let n = Pt::new(-u.y, u.x);
-    if !crate::gelaende::contains_path(&plate.outline, &[w.a + n, w.b + n, w.b - n, w.a - n]) {
+    if let Some(l) = Lauf::eigen(book, w).filter(Lauf::gebogen) {
+        // BIM-48: Die Bogenwand liegt mit ihrem wirklichen Grundriss auf. Der
+        // Sehnenzug der Plattenkante weicht bis zu 1 mm von der Achse ab.
+        let innen = |von: f64, bis: f64| {
+            let mut ring = l.abstand(von).punkte(0., l.laenge(), 0., schichtung::BILD);
+            ring.extend(l.abstand(bis).punkte(l.laenge(), 0., 0., schichtung::BILD));
+            crate::gelaende::contains_path(&plate.outline, &ring)
+        };
+        let half = 0.5 * w.thick;
+        if !innen(-half, half) && !(passender_rand(doc, book, w) && innen(0.003, half)) {
+            return Err("Platte oder passender Randaufbau fehlt am Wandkopf.".into());
+        }
+    } else if !crate::gelaende::contains_path(&plate.outline, &[w.a + n, w.b + n, w.b - n, w.a - n]) {
         if !passender_rand(doc, book, w)
             || !crate::gelaende::contains_path(&plate.outline, &[w.a, w.b, w.b + n, w.a + n])
         {
@@ -1168,6 +1365,12 @@ pub(crate) fn vorschau(doc: &Doc, book: &Book, b: &Basis, s: &Spec) -> Vec<Menge
     details.oeffnungen = book.oeffnungen.clone(); // DET-05
     details.freiraeume = book.freiraeume.clone();
     details.glaswaende = book.glaswaende.clone(); // BIM-39
+    if !book.volumes.forms.is_empty() {
+        // BIM-48: Auch die Vorschau rechnet nach der Wandform und ihrem Dach.
+        details.identity = book.identity.clone();
+        details.volumes.forms = book.volumes.forms.clone();
+        details.volumes.bodies = book.volumes.bodies.clone();
+    }
     if let Some(w) = d.items.iter_mut().find(|v| v.id == b.wall) {
         w.thick = s.total() as f64 / 1000.
     }

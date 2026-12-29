@@ -12,6 +12,7 @@ type R<T> = Result<T, String>;
 const EPS: f64 = 1e-8;
 mod aufmass;
 mod bindung;
+pub(crate) mod flanke; // BIM-48
 mod koerper;
 pub(crate) mod auftrag; // BIM-46
 pub(crate) mod fachauftrag; // BIM-46

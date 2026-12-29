@@ -109,8 +109,28 @@ impl Schichtkoerper {
 pub(crate) fn am_rand(l: Lage) -> bool {
     matches!(l, Lage::Randbeton | Lage::Randfuss | Lage::Randholz | Lage::Randputz | Lage::Randdaemmung)
 }
-fn cross(a: Pt, b: Pt) -> f64 {
-    a.x * b.y - a.y * b.x
+
+/// BIM-48: Lotrechte, gerade Wand neben einer geneigten. Ihre Stirn folgt der
+/// Neigung der Nachbarwand.
+pub(crate) fn gestossen(w: &Item, holes: &[&Item]) -> Option<Wall> {
+    Wall::build(w, holes, &Profile::default(), None).ok()
+}
+/// Stößt die gerade, lotrechte Wand im Winkel an eine geneigte?
+pub(crate) fn an_geneigter(book: &Book, waende: &[Item], w: &Item) -> bool {
+    if book.volumes.forms.0.get(&w.id).is_some_and(|p| p.verformt(w.thick)) {
+        return false;
+    }
+    let geneigt = book.volumes.forms.0.iter().filter(|(_, p)| p.lean != 0.).map(|(id, _)| *id);
+    geneigt.filter(|id| *id != w.id).filter_map(|id| waende.iter().find(|n| n.id == id && n.kind == Kind::Wall)).any(|n| {
+        let (u, d) = (w.b - w.a, n.b - n.a);
+        let len = d.x.hypot(d.y).max(EPS);
+        let winkel = (u.x * d.y - u.y * d.x).abs() > 1e-5 * len * u.x.hypot(u.y);
+        winkel
+            && [w.a, w.b].iter().any(|&p| {
+                let t = dot(p - n.a, d) / len;
+                (-1e-6..=len + 1e-6).contains(&t) && dot(p - n.a, flip(d)).abs() / len < 1e-6
+            })
+    })
 }
 
 /// Abbildung von der geraden Wand auf die Wandform.
@@ -128,9 +148,14 @@ pub(crate) struct Schichtung<'a> {
     kanten: Vec<[f64; 2]>,
     /// Wandenden an den Stößen als (Tiefe, Lage längs der geraden Achse).
     enden: [Vec<(f64, f64)>; 2],
+    /// BIM-48: Verschiebung der Stirn je Meter Höhe an einer geneigten Wand.
+    gang: [f64; 2],
 }
+/// Rand eines Teils an beiden Wandseiten: Station am Wandfuß und ihr Gang je
+/// Meter Höhe.
+type Rand = [[f64; 2]; 2];
 impl<'a> Schichtung<'a> {
-    pub fn neu(form: &'a Wall, w: &Item, teile: &[Stueck]) -> Self {
+    pub fn neu(form: &'a Wall, w: &Item, teile: &[Stueck], gang: [f64; 2]) -> Self {
         let len = w.a.dist(w.b).max(EPS);
         let u = (w.b - w.a) * len.recip();
         let l = form.length();
@@ -153,6 +178,7 @@ impl<'a> Schichtung<'a> {
                 })
                 .collect(),
             enden: Default::default(),
+            gang,
         };
         if let Some(t) = teile.iter().find(|t| t.lage == Lage::Kern && !t.laibung) {
             s.kern = [s.tief(t.polygon[0]), s.tief(t.polygon[3])];
@@ -223,34 +249,9 @@ impl<'a> Schichtung<'a> {
         };
         neu / t
     }
-    /// An einem Stoß gilt die Schnittlinie der geraden Achsen. Die gebogene Wand
-    /// läuft tangential bis an sie heran.
-    fn stoss(&self, seite: usize, x: f64, q: f64) -> f64 {
-        let l = self.form.length();
-        let (ende, x0) = if seite == 0 { (0., 0.) } else { (l, self.len) };
-        let gerade = ende + x - x0;
-        if self.form.axis.curvature == 0. {
-            return gerade;
-        }
-        let (Some(&(d0, xa)), Some(&(d1, xb))) = (self.enden[seite].first(), self.enden[seite].last()) else {
-            return gerade;
-        };
-        if (xa - x0).abs() < 1e-6 && (xb - x0).abs() < 1e-6 || d1 - d0 < EPS {
-            return ende;
-        }
-        let pos = |x: f64, d: f64| self.a + self.u * x + self.v * (d - 0.5 * self.dicke);
-        let (p, e) = (pos(xa, d0), pos(xb, d1) - pos(xa, d0));
-        let (o, v) = self.form.axis.station(ende);
-        let t = Pt::new(v.y, -v.x);
-        let nenner = cross(t, e);
-        if nenner.abs() < 0.2 * e.x.hypot(e.y) {
-            return ende;
-        }
-        let k = o + v * self.form.offset(ende, q, 0.) - p;
-        let grenze = 3. * self.dicke;
-        ende - (cross(k, e) / nenner).clamp(-grenze, grenze)
-    }
-    fn ecke(&self, x: f64, d: f64) -> f64 {
+    /// Station eines Teilerands in der Tiefe `d` und sein Gang je Meter Höhe. An
+    /// einem Stoß misst das Wandmodell schon ab dem Ende des Bogens.
+    fn ecke(&self, x: f64, d: f64) -> [f64; 2] {
         let mut q = d / self.dicke;
         let mut s = self.station(x, q);
         for _ in 0..2 {
@@ -259,10 +260,11 @@ impl<'a> Schichtung<'a> {
         }
         for seite in 0..2 {
             if self.enden[seite].iter().any(|e| (e.0 - d).abs() < 1e-6 && (e.1 - x).abs() < 1e-6) {
-                return self.stoss(seite, x, q);
+                let ende = if seite == 0 { 0. } else { self.form.length() - self.len };
+                return [ende + x, self.gang[seite]];
             }
         }
-        s
+        [s, 0.]
     }
     /// Punkt der Wandform. Vor und hinter der Achse geht es tangential weiter.
     fn ort(&self, s: f64, q: f64, z: f64) -> Point {
@@ -279,6 +281,37 @@ impl<'a> Schichtung<'a> {
         if am_rand(t.lage) {
             return None;
         }
+        let (raender, d) = self.raender(t);
+        // Je Station vier Punkte: außen unten, innen unten, innen oben, außen oben.
+        let ring = |r: Rand| {
+            let punkt = |i: usize, z: f64| {
+                let s = r[i][0] + r[i][1] * z;
+                self.ort(s, self.tiefe(s, d[i]), z)
+            };
+            let oben = |i: usize| self.oberkante(t, r[i], d[i]);
+            [punkt(0, t.unten), punkt(1, t.unten), punkt(1, oben(1)), punkt(0, oben(0))]
+        };
+        let mut quader = Vec::new();
+        let mut alt = ring(raender[0]);
+        for w in raender.windows(2) {
+            let spanne = (w[1][0][0] - w[0][0][0]).max(w[1][1][0] - w[0][1][0]);
+            if spanne <= EPS {
+                continue;
+            }
+            let n = self.form.count(spanne, tol);
+            for i in 1..=n {
+                let f = i as f64 / n as f64;
+                let neu = ring([0, 1].map(|j| [0, 1].map(|k| mix(w[0][j][k], w[1][j][k], f))));
+                quader.push(Quader { unten: [alt[0], neu[0], neu[1], alt[1]], oben: [alt[3], neu[3], neu[2], alt[2]] });
+                alt = neu;
+            }
+        }
+        let flach = quader.iter().all(|q| q.unten.iter().zip(&q.oben).all(|(u, o)| o.1 - u.1 < 1e-6));
+        (!flach).then_some(Schichtkoerper { teil, lage: t.lage, quader })
+    }
+    /// Ränder eines Teils längs der Wand, an jeder Öffnungskante geteilt, und
+    /// seine Tiefe ab Außenfläche.
+    fn raender(&self, t: &Stueck) -> (Vec<Rand>, [f64; 2]) {
         let [a, b, c, e] = t.polygon;
         let d = [self.tief(a), self.tief(e)];
         let (von, bis) = ([self.lauf(a), self.lauf(e)], [self.lauf(b), self.lauf(c)]);
@@ -289,39 +322,98 @@ impl<'a> Schichtung<'a> {
             }
         }
         raender.push(bis);
-        let raender: Vec<_> = raender.iter().map(|x| [self.ecke(x[0], d[0]), self.ecke(x[1], d[1])]).collect();
+        (raender.iter().map(|x| [self.ecke(x[0], d[0]), self.ecke(x[1], d[1])]).collect(), d)
+    }
+    /// Oberkante eines Teils am Rand `r` in der Tiefe `d`.
+    fn oberkante(&self, t: &Stueck, r: [f64; 2], d: f64) -> f64 {
         let voll = (t.oben - self.hoehe).abs() < 1e-6;
-        // Je Station vier Punkte: außen unten, innen unten, innen oben, außen oben.
-        let ring = |s: [f64; 2]| {
-            let q = [self.tiefe(s[0], d[0]), self.tiefe(s[1], d[1])];
-            let oben = |i: usize| {
-                let kopf = self.form.top(s[i], q[i]);
-                (if voll { kopf } else { t.oben.min(kopf) }).max(t.unten)
-            };
-            [
-                self.ort(s[0], q[0], t.unten),
-                self.ort(s[1], q[1], t.unten),
-                self.ort(s[1], q[1], oben(1)),
-                self.ort(s[0], q[0], oben(0)),
-            ]
+        let kopf = |z: f64| {
+            let s = r[0] + r[1] * z;
+            self.form.top(s, self.tiefe(s, d))
         };
-        let mut quader = Vec::new();
-        let mut alt = ring(raender[0]);
-        for w in raender.windows(2) {
-            let spanne = (w[1][0] - w[0][0]).max(w[1][1] - w[0][1]);
-            if spanne <= EPS {
-                continue;
-            }
-            let n = self.form.count(spanne, tol);
-            for i in 1..=n {
-                let f = i as f64 / n as f64;
-                let neu = ring([mix(w[0][0], w[1][0], f), mix(w[0][1], w[1][1], f)]);
-                quader.push(Quader { unten: [alt[0], neu[0], neu[1], alt[1]], oben: [alt[3], neu[3], neu[2], alt[2]] });
-                alt = neu;
-            }
+        let mut k = kopf(t.oben);
+        if r[1] != 0. {
+            k = kopf(k);
         }
-        let flach = quader.iter().all(|q| q.unten.iter().zip(&q.oben).all(|(u, o)| o.1 - u.1 < 1e-6));
-        (!flach).then_some(Schichtkoerper { teil, lage: t.lage, quader })
+        (if voll { k } else { t.oben.min(k) }).max(t.unten)
+    }
+    /// BIM-48 · Umriss einer Wandseite zwischen den Stößen: Fuß von A nach B, dann
+    /// die Oberkante zurück.
+    pub fn umriss(&self, q: f64, tol: f64) -> Vec<Point> {
+        let l = self.form.length();
+        let n = self.form.count(l, tol);
+        let ende = |seite: usize| {
+            let e = if q < 0.5 { self.enden[seite].first() } else { self.enden[seite].last() };
+            let x = e.map_or(if seite == 0 { 0. } else { self.len }, |e| e.1);
+            if seite == 0 { x } else { l + x - self.len }
+        };
+        let (a, b) = (ende(0), ende(1));
+        let punkt = |i: usize, oben: bool| {
+            let f = i as f64 / n as f64;
+            let s = |z: f64| mix(a + self.gang[0] * z, b + self.gang[1] * z, f);
+            let z = if oben { self.form.top(s(self.hoehe), q) } else { 0. };
+            self.ort(s(z), q, z)
+        };
+        let mut out: Vec<Point> = (0..=n).map(|i| punkt(i, false)).collect();
+        out.extend((0..=n).rev().map(|i| punkt(i, true)));
+        out
+    }
+    /// BIM-48 · Volumen und Fläche eines Teils nach der Wandform. Die Fläche
+    /// gilt in der Mitte der Schicht und folgt Bogen und Neigung. Gerechnet wird
+    /// wie in `quantify` über Station, Tiefe und Höhe, nicht über Sehnen.
+    pub fn masse(&self, t: &Stueck) -> [f64; 2] {
+        let (raender, d) = self.raender(t);
+        let f = self.form;
+        let (l, k) = (f.length(), f.axis.curvature);
+        let innen = |s: f64| s >= 0. && s <= l;
+        // Summe über Länge und Höhe. `e` läuft von der äußeren zur inneren Seite
+        // des Teils. `wert` erhält Station, Dehnung durch Bogen und durch Gang.
+        let summe = |e: f64, wert: &dyn Fn(f64, f64, f64) -> f64| -> f64 {
+            let tiefe = mix(d[0], d[1], e);
+            let mut gesamt = 0.;
+            for w in raender.windows(2) {
+                let [a, b] = [w[0], w[1]].map(|r| [0, 1].map(|i| mix(r[0][i], r[1][i], e)));
+                let spanne = b[0] - a[0];
+                if spanne <= EPS {
+                    continue;
+                }
+                let fest = a[1] == 0. && b[1] == 0. && f.taper() == 0.;
+                let saeule = |x: f64| {
+                    let r = [x, mix(a[1], b[1], (x - a[0]) / spanne)];
+                    let an = |z: f64| {
+                        let s = r[0] + r[1] * z;
+                        let bogen = if innen(s) { f.jac(s, self.tiefe(s, tiefe), z) } else { 1. };
+                        wert(s, bogen, 1. + (b[1] - a[1]) * z / spanne)
+                    };
+                    let oben = self.oberkante(t, r, tiefe);
+                    if fest {
+                        // Ohne Enddicke und Gang ist der Wert linear in der Höhe.
+                        (oben - t.unten) * an(0.5 * (oben + t.unten))
+                    } else {
+                        aufmass::integral(t.unten, oben, an)
+                    }
+                };
+                let mut stellen = vec![a[0]];
+                stellen.extend([0., l].into_iter().filter(|x| *x > a[0] + EPS && *x < b[0] - EPS));
+                stellen.push(b[0]);
+                gesamt += stellen.windows(2).map(|w| aufmass::sections(w[0], w[1], k, saeule)).sum::<f64>();
+            }
+            gesamt
+        };
+        let volumen = aufmass::integral(0., 1., |e| {
+            summe(e, &|s, bogen, gang| {
+                bogen * gang * f.thickness(s.clamp(0., l)) * (self.tiefe(s, d[1]) - self.tiefe(s, d[0]))
+            })
+        });
+        let steil = 1f64.hypot(f.profile.lean);
+        // Abstand der Schichtmitte zur Achse. Er wächst linear mit der Station.
+        let mitte = 0.5 * (d[0] + d[1]);
+        let ab = |s: f64| (self.tiefe(s, mitte) - 0.5) * f.thickness(s);
+        let quer = (ab(l) - ab(0.)) / l;
+        let flaeche = summe(0.5, &|s, bogen, gang| {
+            (steil * bogen).hypot(if innen(s) { quer } else { 0. }) * gang
+        });
+        [volumen, flaeche]
     }
     pub fn alle(&self, teile: &[Stueck], tol: f64) -> Vec<Schichtkoerper> {
         teile.iter().enumerate().filter_map(|(i, t)| self.koerper(i, t, tol)).collect()
@@ -337,7 +429,7 @@ pub(crate) fn grundriss(book: &Book, w: &Item, holes: &[&Item], teile: &[Stueck]
         return None;
     }
     let form = p.am_dach(book, w, holes).ok()?;
-    let s = Schichtung::neu(&form, w, teile);
+    let s = Schichtung::neu(&form, w, teile, [0.; 2]);
     let mut out = Vec::with_capacity(teile.len());
     for (i, t) in teile.iter().enumerate() {
         match s.koerper(i, t, BILD) {
@@ -519,6 +611,10 @@ impl Einbaubezug {
             versatz: 0.5 * (w.thick - form.thickness(s)),
             neigung: form.profile.lean,
         }
+    }
+    /// Innere Wandseite quer ab gerader Wandmitte.
+    pub fn innenseite(&self, w: &Item) -> f64 {
+        0.5 * w.thick - 2. * self.versatz
     }
     /// `x` längs ab Öffnungsmitte, `y` quer ab gerader Wandmitte, `z` ab Wandfuß.
     pub fn ort(&self, x: f64, y: f64, z: f64) -> Point {

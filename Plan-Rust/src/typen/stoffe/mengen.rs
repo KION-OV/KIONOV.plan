@@ -24,8 +24,8 @@ impl Body {
             return None;
         }
         let mut b = Self::default();
-        for part in w.teile {
-            let v = part.volumen();
+        let masse = w.masse(); // BIM-48: nach der Wandform
+        for (part, (v, _)) in w.teile.iter().zip(masse) {
             if !v.is_finite() || v < 0. {
                 return None;
             }

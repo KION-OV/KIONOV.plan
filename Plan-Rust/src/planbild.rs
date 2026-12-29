@@ -983,6 +983,9 @@ pub(crate) fn draw_inner(
         }
     }
     if let Some(i) = handles {
+        // BIM-48: Griffe einer Öffnung liegen auf dem Bogen ihrer Wand.
+        let am_bogen = model.bogen.oeffnung(i);
+        let i = am_bogen.as_ref().unwrap_or(i);
         match i.kind {
             Kind::Light | Kind::Air => {}
             Kind::Circle => handle(p, view.pos(i.b)),

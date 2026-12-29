@@ -93,6 +93,9 @@ struct Geometry {
     /// BIM-39: Raster einer Glastrennwand.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     glas: Option<crate::glaswand::Glaswand>,
+    /// BIM-48: Wandform. Sie bestimmt die Schichtmengen mit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    form: Option<crate::baukoerper::wandform::Profile>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

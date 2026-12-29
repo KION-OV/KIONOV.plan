@@ -324,7 +324,7 @@ fn huellen(doc: &Doc, raeume: &[Raum]) -> Vec<Vec<Pt>> {
 
 impl<'a> Ebene<'a> {
     fn neu(doc: &Doc, book: &'a Book, ix: usize) -> Self {
-        let raeume = crate::raeume::erkennen(doc);
+        let raeume = crate::raeume::im_modell(doc, book);
         let haus = book.house.as_ref();
         let achsen = huellen(doc, &raeume);
         let bereich = |arten: &[Art]| {

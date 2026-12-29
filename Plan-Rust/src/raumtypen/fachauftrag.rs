@@ -54,7 +54,7 @@ fn auszug(p: &Plan) -> R<Value> {
     let b = &p.book;
     let rt = &b.raumtypen;
     let aktiv = b.index();
-    let raeume = crate::raeume::erkennen(plan(&p.doc, b, aktiv));
+    let raeume = crate::raeume::im_modell(plan(&p.doc, b, aktiv), b);
     let raeume = raeume.iter().filter(|r| r.innen).map(|r| {
         json!({"punkt": {"x": rund(r.mitte.x), "y": rund(r.mitte.y)}, "flaeche": rund(r.flaeche)})
     });

@@ -67,7 +67,7 @@ pub(crate) fn raeume(doc: &Doc, book: &Book) -> Vec<Raumteil> {
         .collect()
 }
 fn raeume_auf(book: &Book, i: usize, e: &Ebene) -> Vec<Raumteil> {
-    let raeume = crate::raeume::erkennen(e.doc);
+    let raeume = crate::raeume::im_modell(e.doc, book);
     let stempel = crate::raumdaten::stamps(book, i, &raeume);
     let loecher = treppenloecher(book, i);
     raeume

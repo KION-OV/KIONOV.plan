@@ -115,7 +115,7 @@ impl Network {
         let Some(plan) = floor(d, b, ix).filter(|_| !punkte.is_empty()) else {
             return vec![None; punkte.len()];
         };
-        let areas = crate::raeume::mit_oeffnung(plan, b.house.as_ref(), ix);
+        let areas = crate::raeume::im_haus(plan, b, ix);
         let stamps = crate::raumdaten::stamps(b, ix, &areas);
         punkte
             .iter()

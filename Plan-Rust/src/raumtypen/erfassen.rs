@@ -95,7 +95,7 @@ impl Auswahl {
     /// Öffnungen darin und alles, was in den Räumen steht.
     pub fn raeume(b: Blick, ix: usize, punkte: &[Pt]) -> R<Self> {
         let doc = plan(b.d, b.b, ix);
-        let alle = crate::raeume::erkennen(doc);
+        let alle = crate::raeume::im_modell(doc, b.b);
         let mut raeume: Vec<&crate::raeume::Raum> = Vec::new();
         for p in punkte {
             let r = raum_um(&alle, *p).ok_or_else(|| {

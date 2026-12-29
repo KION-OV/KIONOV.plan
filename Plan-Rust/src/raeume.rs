@@ -3,7 +3,9 @@
 use crate::kern::{Doc, Item, Kind, Pt};
 use std::collections::{BTreeMap, HashMap};
 
+mod form; // BIM-48
 mod index;
+pub(crate) use form::{im_modell, vor_oeffnung};
 use index::{Bounds, Index};
 
 const EPS: f64 = 1e-6; // Meter. Nur numerisches Rauschen ausgleichen.
@@ -27,6 +29,10 @@ pub struct Raum {
     /// Offener Punktspeicher. Die letzte Kante führt zurück zum ersten Punkt.
     pub punkte: Vec<Pt>,
     pub waende: Vec<u32>,
+    /// BIM-48: Raumkanten an gebogenen, geneigten und verjüngten Wänden.
+    kontur: Option<std::sync::Arc<form::Kontur>>,
+    /// BIM-48: Wandachsen mit ihren Bögen. Fehlt bei geraden Wänden.
+    bogen: Option<std::sync::Arc<Vec<Pt>>>,
 }
 
 fn dot(a: Pt, b: Pt) -> f64 {
@@ -464,6 +470,10 @@ fn label(poly: &[Pt], obstacles: &[(Pt, Pt)]) -> Option<Pt> {
 /// Einfache Räume ohne Löcher. Bei Überschreitung der Komplexitätsgrenzen
 /// wird die Erkennung für das Blatt ausgelassen, statt Teilmengen zu summieren.
 pub fn erkennen(doc: &Doc) -> Vec<Raum> {
+    suchen(doc, false).into_iter().map(|(r, _)| r).collect()
+}
+/// Räume und auf Wunsch die Wandachsen um jeden Raum.
+fn suchen(doc: &Doc, umlaeufe: bool) -> Vec<(Raum, form::Umlauf)> {
     let mut walls = Vec::new();
     for i in doc.items.iter().filter(|i| i.kind == Kind::Wall) {
         if walls.len() >= MAX_WALLS
@@ -485,10 +495,10 @@ pub fn erkennen(doc: &Doc) -> Vec<Raum> {
     let Some(graph) = Graph::build(walls) else {
         return Vec::new();
     };
-    collect(&graph).unwrap_or_default()
+    collect(&graph, umlaeufe).unwrap_or_default()
 }
 
-fn collect(graph: &Graph) -> Option<Vec<Raum>> {
+fn collect(graph: &Graph, umlaeufe: bool) -> Option<Vec<(Raum, form::Umlauf)>> {
     let faces = graph.faces();
     if faces.is_empty() {
         return Some(Vec::new());
@@ -545,7 +555,8 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
         // Hängen alle Wandstücke im Raum am Rand, führt der volle Umlauf um
         // sie herum. Eine Wand ohne Anschluss wäre ein Loch. Dafür bleibt es
         // bei der Fläche bis zu den Wandachsen.
-        let inner = if face.len() + 2 * obstacles.len() == umlauf.len() {
+        let angeschlossen = face.len() + 2 * obstacles.len() == umlauf.len();
+        let inner = if angeschlossen {
             let zug: Vec<_> = umlauf.iter().map(|&h| graph.point(h)).collect();
             let half: Vec<_> = umlauf.iter().map(|&h| graph.edges[h / 2].half).collect();
             inset(&zug, &half, &poly)
@@ -555,17 +566,32 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
         let innen = inner.is_some();
         let punkte = inner.unwrap_or_else(|| poly.clone());
         if let Some(mitte) = label(&punkte, &obstacles) {
-            rooms.push(Raum {
+            let kette = |zug: &[usize]| {
+                let kante = |&h: &usize| {
+                    let e = &graph.edges[h / 2];
+                    form::Achskante { ids: e.ids.clone(), half: e.half, a: graph.point(h), b: graph.point(h ^ 1) }
+                };
+                zug.iter().map(kante).collect::<Vec<_>>()
+            };
+            let wege = if umlaeufe {
+                form::Umlauf { innen: angeschlossen.then(|| kette(umlauf)), achsen: kette(face) }
+            } else {
+                form::Umlauf::default()
+            };
+            let raum = Raum {
                 achsen: poly,
                 mitte,
                 flaeche: area(&punkte),
                 innen,
                 punkte,
                 waende: ids,
-            });
+                kontur: None,
+                bogen: None,
+            };
+            rooms.push((raum, wege));
         }
     }
-    rooms.sort_by(|a, b| {
+    rooms.sort_by(|(a, _), (b, _)| {
         a.mitte
             .y
             .total_cmp(&b.mitte.y)
@@ -576,7 +602,9 @@ fn collect(graph: &Graph) -> Option<Vec<Raum>> {
 
 // Dieselbe geometrische Schnittfläche für Planblatt, Mengen- und Raumstempel.
 pub fn mit_oeffnung(doc: &Doc, h: Option<&crate::gebaeude::House>, ix: usize) -> Vec<Raum> {
-    let mut rooms = erkennen(doc);
+    geschnitten(erkennen(doc), h, ix)
+}
+fn geschnitten(mut rooms: Vec<Raum>, h: Option<&crate::gebaeude::House>, ix: usize) -> Vec<Raum> {
     for s in h.into_iter().flat_map(|h| h.treppen_in(ix)) {
         let (lo, hi) = s.hole();
         for r in &mut rooms {
@@ -586,10 +614,15 @@ pub fn mit_oeffnung(doc: &Doc, h: Option<&crate::gebaeude::House>, ix: usize) ->
     rooms
 }
 
-/// Wie [`mit_oeffnung`], zusätzlich ohne die Grundfläche der Schornsteine,
+/// Wie [`mit_oeffnung`] mit den Raumkanten geformter Wände (BIM-48).
+pub(crate) fn im_haus(doc: &Doc, book: &crate::detail::Book, ix: usize) -> Vec<Raum> {
+    geschnitten(im_modell(doc, book), book.house.as_ref(), ix)
+}
+
+/// Wie [`im_haus`], zusätzlich ohne die Grundfläche der Schornsteine,
 /// die im Raum stehen (BIM-47).
 pub(crate) fn im_projekt(doc: &Doc, book: &crate::detail::Book, ix: usize) -> Vec<Raum> {
-    let mut rooms = mit_oeffnung(doc, book.house.as_ref(), ix);
+    let mut rooms = im_haus(doc, book, ix);
     if !book.schornsteine.zuege.is_empty() {
         for r in &mut rooms {
             r.flaeche = (r.flaeche - crate::schornstein::oeffnung::raumabzug(book, ix, &r.punkte)).max(0.);
