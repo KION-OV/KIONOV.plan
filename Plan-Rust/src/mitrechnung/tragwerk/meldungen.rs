@@ -114,6 +114,8 @@ impl Texte<'_> {
                             "Im Überschlag reichen {} cm. Eine tragende Wand oder ein Träger dazwischen hilft auch.",
                             cm(h)
                         ),
+                        // Oft reicht dann zusätzliche Bewehrung am Auflager.
+                        None if b.nachweis == Nachweis::Querkraft => "Zusätzliche Bewehrung oder eine dickere Decke am Auflager kann genügen. Das klärt die Tragwerksplanung.".into(),
                         None => "Auch 35 cm reichen im Überschlag nicht. Das Feld mit einer tragenden Wand, einem Träger oder Stützen teilen.".into(),
                     }
                 };
