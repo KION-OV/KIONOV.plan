@@ -17,7 +17,7 @@ pub(crate) struct Product {
     pub unit: &'static str,
 }
 impl Service {
-    fn segment(self) -> &'static str {
+    pub(super) fn segment(self) -> &'static str {
         match self {
             Power => "CABLECARRIERSEGMENT",
             Supply | Extract | Transfer => "DUCTSEGMENT",
@@ -54,6 +54,10 @@ impl Network {
         let q = self.analyze(d, b);
         let mut out = vec![];
         for (&id, n) in &self.points {
+            // IFC-10: Leitungsenden ohne eigenes Bauteil in der Quelldatei.
+            if b.fachbauteile.hilfspunkte.contains(&id) {
+                continue;
+            }
             if !n.level_ok(b)
                 || n.anchor.is_some() && !Self::anchor(n, d, b).is_some_and(|v| v.a == n.p)
             {
@@ -130,7 +134,7 @@ impl Network {
         let mut bill =
             String::from("\u{feff}Strang;Bauteil;IFC_Klasse;GlobalId;Einheit;Menge;Status\r\n");
         for row in &products {
-            let guid = crate::ifc::global_id(&b.meta.uid, row.kind, &b.identity.key(&row.key));
+            let guid = crate::ifc_fach::kennung(b, row.kind, &row.key);
             let (unit, amount) = if let Some([x, y, z]) = row.axis {
                 ("m", x.hypot(y).hypot(z))
             } else {

@@ -361,7 +361,7 @@ impl Plan {
                         ui.monospace(&entry.slot).on_hover_text(&entry.token);
                         if matches!(entry.kind.as_str(),"LINE"|"DIM"|"CIRCLE"){ui.label(txt("Nur Zeichnung"));}
                         else{
-                            let id=crate::ifc::global_id(&self.book.meta.uid,&entry.kind,&entry.token);
+                            let id=crate::ifc_fach::kennung(&self.book,&entry.kind,&entry.slot);
                             if ui.link(RichText::new(&id).monospace()).on_hover_text("GlobalId kopieren").clicked(){c.copy_text(id)}
                         }
                         ui.end_row();

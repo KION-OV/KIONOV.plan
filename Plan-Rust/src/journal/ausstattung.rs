@@ -67,6 +67,7 @@ fields! {
     Balkone(balkone : crate::balkon::Balkone) => "Balkone, Loggien und Terrassen", // BIM-32
     Aussenleitungen(aussenleitungen : crate::aussenleitungen::Aussenleitungen) => "Leitungen im Außenbereich", // LAND-10
     Kollisionen(kollisionen : crate::kollision::Pruefangaben) => "Kollisionsprüfung", // KOD-05
+    Fachbauteile(fachbauteile : crate::ifc_fach::Fachbauteile) => "Bauteile aus IFC", // IFC-10
     Keller(keller : crate::keller::Keller) => "Kellerabdichtung", // BIM-37
     Schornstein(schornsteine : crate::schornstein::Schornsteine) => "Schornsteine und Feuerstätten", // BIM-37
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01

@@ -75,7 +75,7 @@ pub enum Querschnitt {
     Profil { reihe: Profilreihe, nenn: u32 },
 }
 impl Querschnitt {
-    fn profil(&self) -> Option<[f64; 4]> {
+    pub(crate) fn profil(&self) -> Option<[f64; 4]> {
         match self {
             Self::Profil { reihe, nenn } => profilmasse(*reihe, *nenn).map(|m| m.map(|v| v / 1000.)),
             _ => None,
@@ -286,6 +286,11 @@ fn stoffe() -> &'static BTreeMap<String, Material> {
         }
         m
     })
+}
+
+/// Deutscher Name und Rolle jedes Bibliotheksbaustoffs (IFC-10).
+pub(crate) fn baustoffrollen() -> impl Iterator<Item = (&'static str, &'static str)> {
+    stoffe().values().map(|m| (m.name.split_once(" / ").map_or(m.name.as_str(), |(de, _)| de), m.role.as_str()))
 }
 
 /// Baustoff aus der Bibliothek oder die lokale Ergänzung Stahl.

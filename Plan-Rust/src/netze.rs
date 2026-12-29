@@ -26,6 +26,7 @@ pub(crate) mod uebergabe; // LAND-10
 pub(crate) mod luftkanal; // LUE-04
 mod koordination;
 pub(crate) mod raumtyp; // BIM-35
+pub(crate) mod fremd; // IFC-10
 pub(crate) use koordination::{durchbruch::WallRequest, gesamt, Inquiry};
 pub(crate) use koordination::umleitung::{Diversion, RouteUndo};
 pub(crate) use koordination::oeffnungen::Crossings;

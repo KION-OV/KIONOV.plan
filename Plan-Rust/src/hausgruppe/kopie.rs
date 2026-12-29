@@ -109,6 +109,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             tragwerksstand => "Tragwerksstand",
             aussenleitungen => "Leitungen im Außenbereich",
             kollisionen => "Kollisionsprüfung",
+            fachbauteile => "Angaben aus IFC-Dateien",
             history => "Detailverlauf",;
         projekt meta releases agent office regelwerk richtpreise hausgruppe;
     }

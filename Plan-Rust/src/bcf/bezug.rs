@@ -29,7 +29,7 @@ fn klasse(k: Kind) -> Option<(&'static str, &'static str)> {
     })
 }
 pub(super) fn kennung(b: &Book, art: &str, schluessel: &str) -> String {
-    crate::ifc::global_id(&b.meta.uid, art, &b.identity.key(schluessel))
+    crate::ifc_fach::kennung(b, art, schluessel)
 }
 pub(super) fn zuordnen(d: &Doc, b: &Book, gesucht: &BTreeSet<String>) -> BTreeMap<String, Ort> {
     let mut treffer = BTreeMap::new();

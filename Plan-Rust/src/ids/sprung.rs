@@ -15,7 +15,7 @@ pub(super) enum Ziel {
 /// wenn die Datei schon vor längerer Zeit geschrieben wurde.
 pub(super) fn ziel(doc: &Doc, book: &Book, guid: &str) -> Option<Ziel> {
     let passt = |klasse: &str, key: &str| {
-        global_id(&book.meta.uid, klasse, &book.identity.key(key)) == guid
+        crate::ifc_fach::kennung(book, klasse, key) == guid
     };
     let geschosse: Vec<&Doc> = match &book.house {
         Some(h) => (0..h.levels.len()).map(|i| h.doc(doc, i)).collect(),
