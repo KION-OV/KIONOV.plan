@@ -105,6 +105,8 @@ Prüfbilder sind für PDF, DXF, XLSX, glTF und die DWG-Sperre vorbereitet (`src/
 - OBJ und glTF übernehmen die Grenzen der IFC-Auswertung: 64 MiB, 15.000 Bauteile, 350.000 Dreiecke. Größere Modelle melden einen Fehler. Einzelne nicht lesbare Bauteile stehen als Hinweis in der Datei.
 - OBJ hat keine Farbdatei. Farben in glTF stehen für die Bauteilart, nicht für das gewählte Material.
 - glTF liegt nur als GLB vor. Ab 1.000 m Abstand rückt das Modell zum Nullpunkt, der Versatz steht im obersten Knoten.
+- In englischen Projekten ist der Punkt das Dezimalzeichen. Eine Spalte nur mit Nummern wie „10.001“ wird in XLSX dort zur Zahl. In den anderen Sprachen bleibt sie Text.
+- In CSV steht auch vor negativen Zahlen ein Hochkomma, Tabellenprogramme lesen sie dann als Text. In XLSX sind es Zahlen.
 - Fenster und Umfang sind deutsch. Angaben und Listen folgen der Projektsprache.
 
 ## Offen

@@ -312,6 +312,18 @@ fn xlsx_trennt_zahlen_nummern_und_offene_angaben() {
     }
     assert_eq!(z["C8"].text, " _x005F_x0041_ ");
     assert!(!x.formeln);
+    // Positionsnummern wie 10.001 sind mit Komma als Dezimalzeichen keine Zahl.
+    let positionen = Table {
+        columns: vec!["Position".into()],
+        rows: ["10.001", "19.004"].map(|p| vec![p.to_owned()]).to_vec(),
+        ..Default::default()
+    };
+    for lang in [0, 1, 3] {
+        let m = crate::ausgabe::Meta { lang, ..Default::default() };
+        let x = Mappe::lesen(&xlsx::schreiben(&[&positionen], &m).unwrap());
+        let z = &x.blaetter[0].1["A6"];
+        assert_eq!((z.text.as_str(), z.zahl), ("10.001", None), "Sprache {lang}");
+    }
     let zu_lang = Table { columns: vec!["a".into()], rows: vec![vec!["y".repeat(32_768)]], ..Default::default() };
     assert!(xlsx::schreiben(&[&zu_lang], &m).is_err());
     assert!(xlsx::schreiben(&[], &m).is_err());
