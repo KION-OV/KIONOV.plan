@@ -199,6 +199,10 @@ pub(crate) fn wand<'a>(d: &'a Doc, b: &'a Book, objekt: &str) -> Option<(usize, 
 }
 
 impl Strecke {
+    /// Bezeichnung des Netzes, etwa „Zuluft“.
+    pub fn gewerk(&self) -> &'static str {
+        self.strang.0.title()
+    }
     pub fn rohr(&self) -> Rohr {
         Rohr::neu(self.kante, halb(self.size))
     }

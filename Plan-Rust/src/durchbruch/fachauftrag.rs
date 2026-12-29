@@ -43,7 +43,7 @@ fn auszug(p: &Plan) -> R<Value> {
     let (d, b) = (&p.doc, &p.book);
     let anfragen = b.durchbruchsanfragen.liste.iter().map(|(id, a)| {
         let zustand = stand(*id, d, b).map_or_else(String::new, |s| s.titel());
-        json!({"anfrage": id, "kennung": kennung(*id), "leitung": a.namen[0], "bauteil": a.namen[1],
+        json!({"anfrage": id, "kennung": kennung(*id), "leitung": a.namen[0], "gewerk": a.gewerk(b), "bauteil": a.namen[1],
             "angefragt": a.mass, "gilt": a.gilt(), "grund": a.grund, "zustand": zustand,
             "im_modell": b.durchbrueche.0.contains_key(id)})
     });

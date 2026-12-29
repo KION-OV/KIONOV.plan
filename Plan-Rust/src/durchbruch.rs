@@ -315,6 +315,10 @@ impl Anfrage {
         let s = gesamt::strecken(b).0.into_iter().find(|s| s.id == self.leitung);
         s.ok_or_else(|| format!("{} fehlt", self.namen[0]))
     }
+    /// Netz der Leitung, etwa „Zuluft“. `None`, wenn die Leitung fehlt.
+    pub fn gewerk(&self, b: &Book) -> Option<&'static str> {
+        self.strecke(b).ok().map(|s| s.gewerk())
+    }
     /// Leitung und Bauteil am heutigen Modell.
     pub fn stelle(&self, d: &Doc, b: &Book) -> R<(Rohr, Teil)> {
         let s = self.strecke(b)?;

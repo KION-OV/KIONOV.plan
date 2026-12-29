@@ -87,6 +87,8 @@ fn abnahme_traeger() {
     assert_eq!((zustand(&p), p.back.len()), (Stand::Angefragt, schritte + 1));
     let a = p.book.durchbruchsanfragen.liste[&1].clone();
     let lage = a.lage(1, &a.mass, &p.doc, &p.book).unwrap();
+    assert_eq!(a.gewerk(&p.book), Some("Zuluft"));
+    assert_eq!(a.gewerk(&Book::default()), None);
     // 2,125 bis 2,375 m.
     nah(lage.z - lage.hoehe / 2., 2.125);
     nah(lage.z + lage.hoehe / 2., 2.375);
