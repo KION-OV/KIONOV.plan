@@ -29,6 +29,13 @@ pub(crate) enum Auftrag {
     /// PLN-18: Alle Ausführungspläne, die sich aus dem Modell zeichnen lassen,
     /// mit Planliste. Vorhandene Blätter bleiben.
     Ausfuehrungssatz,
+    /// PLN-18: Ein einzelner Ausführungsplan. `zeichnung` ist der Name der
+    /// Blattart, `gegenstand` die Kennung aus ihrem Angebot.
+    Ausfuehrungsblatt {
+        zeichnung: String,
+        #[serde(default)]
+        gegenstand: String,
+    },
     /// PLN-18: Papier eines Ausführungsplans. Ohne `format` das kleinste, auf
     /// dem alles Platz hat. `laenger` zählt Faltfelder von 190 mm.
     Blattformat {
@@ -275,6 +282,9 @@ impl Auftrag {
             }
             // PLN-18
             Self::Ausfuehrungssatz => super::ausfuehrungssatz::anlegen(doc, book, &mut s)?,
+            Self::Ausfuehrungsblatt { zeichnung, gegenstand } => {
+                super::ausfuehrungssatz::einzeln(doc, book, &mut s, zeichnung, gegenstand)?
+            }
             Self::Blattformat { blatt, format, laenger } => {
                 super::ausfuehrungssatz::blattformat(doc, book, &mut s, blatt, format.as_deref(), *laenger)?
             }

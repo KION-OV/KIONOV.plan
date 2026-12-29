@@ -13,8 +13,9 @@ pub(crate) const MUSTERFELD: [f32; 2] = [10., 5.];
 
 #[derive(Clone, Default)]
 pub(crate) struct Blattangaben {
-    /// Gesetzt bei einem Grundriss oder Rohbauplan. Die Prüfung sucht dann
-    /// jede Öffnung und jeden Raum des Geschosses in den Angaben unten.
+    /// Gesetzt bei einem Grundriss oder Rohbauplan. Mit `raeume` oder mit
+    /// Einträgen in `oeffnungen` sucht die Prüfung jede Wand und jede Öffnung
+    /// des Geschosses in den Angaben unten. Sonst gilt allein `zu_messen`.
     pub grundriss: Option<Grundriss>,
     /// Zeichnung ohne eigene Maße, etwa ein Schema oder eine Liste.
     pub ohne_masse: bool,

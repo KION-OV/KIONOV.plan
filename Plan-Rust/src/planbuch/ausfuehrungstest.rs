@@ -34,7 +34,13 @@ fn probe(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let roh = Rohbau::lesen(v.doc, v.book);
     let mut z = Zeichnung::default();
     let a = &mut z.angaben;
-    a.grundriss = Some(Grundriss { ebene: 0, abbildung: ab, raeume: true });
+    a.grundriss = Some(Grundriss { ebene: 0, abbildung: ab, raeume: !ohne("rohbau") });
+    if ohne("rohbau") {
+        // Wie ein Fundamentplan: eine eigene Kante, keine Fenster.
+        a.ohne_masse = true;
+        z.bild.line(Pos2::ZERO, pos2(100., 0.), 0.5, 0);
+        return Ok(z);
+    }
     let lage = |p: Pt, r: Pt| p.x * r.x + p.y * r.y;
     for w in &roh.waende {
         z.bild.line(ab.bild(w.a), ab.bild(w.b), 0.5, 0);
@@ -346,6 +352,13 @@ fn oeffnung_ohne_hoehe_wand_ohne_aufbau_und_leerer_plankopf() {
     let l = layout::compose(&p.doc, &p.book, &p.book.sheets, 0).unwrap();
     assert!(l.offen.iter().any(|x| x.befund.text.ends_with("Höhe ist im Modell offen.")), "{:?}", l.offen);
 }
+/// PLN-15: Fundament- und Schalplan bemaßen keine Fenster.
+#[test]
+fn rohbaublatt_meldet_keine_fehlenden_fenster() {
+    let (_, l) = mit("rohbau");
+    assert!(l.offen.is_empty(), "{:?}", l.offen);
+    assert_eq!(l.status, Some(Status::ZurPruefung));
+}
 /// Eine Entwurfszeichnung bringt keine prüfbaren Maße mit.
 #[test]
 fn entwurf_auf_einem_ausfuehrungsblatt_bleibt_vorabzug() {
@@ -419,6 +432,19 @@ fn ausfuehrungssatz_mit_planliste_in_einem_schritt() {
     assert!(Auftrag::Ausfuehrungssatz.ausfuehren(&mut p).unwrap_err().contains("keine weiteren"));
     p.history(false);
     assert_eq!(p.book.sheets, vorher);
+}
+#[test]
+fn einzelner_ausfuehrungsplan_von_hand_und_vom_agenten() {
+    let mut p = haus();
+    let a = Auftrag::aus_json(r#"{"auftrag":"ausfuehrungsblatt","zeichnung":"pln18-probe","gegenstand":""}"#).unwrap();
+    let von_hand = Auftrag::Ausfuehrungsblatt { zeichnung: PROBE.name.into(), gegenstand: String::new() };
+    assert_eq!(a, von_hand);
+    a.ausfuehren(&mut p).unwrap();
+    assert!(p.book.sheets.pages.iter().any(|p| p.nr == "X-01"));
+    assert!(a.ausfuehren(&mut p).unwrap_err().contains("schon auf einem Blatt"));
+    for (zeichnung, gegenstand) in [("lageplan", ""), ("gibt-es-nicht", ""), (PROBE.name, "fremd")] {
+        assert!(Auftrag::Ausfuehrungsblatt { zeichnung: zeichnung.into(), gegenstand: gegenstand.into() }.ausfuehren(&mut p).is_err());
+    }
 }
 #[test]
 fn planliste_folgt_jedem_neuen_index() {

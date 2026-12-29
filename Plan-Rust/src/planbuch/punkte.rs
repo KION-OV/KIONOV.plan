@@ -47,7 +47,7 @@ fn stand(s: &Status, m: &Meta, datum: usize) -> (String, Color32) {
 
 impl Editor {
     /// Seitenleiste: Satz anlegen und Plankopf ausfüllen.
-    pub(super) fn ausfuehrung_ui(&mut self, ui: &mut Ui, m: &Meta) {
+    pub(super) fn ausfuehrung_ui(&mut self, ui: &mut Ui, doc: &Doc, b: &Book, m: &Meta) {
         ui.collapsing(m.t("Ausführungspläne", "Elaborati esecutivi", "Construction drawings", "Plans d'exécution"), |ui| {
             if ui
                 .button(m.t("Ausführungspläne anlegen", "Crea elaborati esecutivi", "Create construction set", "Créer les plans d'exécution"))
@@ -61,6 +61,16 @@ impl Editor {
             {
                 self.wunsch = Some(Auftrag::Ausfuehrungssatz);
             }
+            ComboBox::from_id_salt("paper-ausfuehrungsblatt")
+                .width(186.)
+                .selected_text(m.t("Einzelnen Plan anlegen …", "Crea singolo elaborato …", "Create single drawing …", "Créer un seul plan …"))
+                .show_ui(ui, |ui| {
+                    for (zeichnung, gegenstand, name) in super::ausfuehrungssatz::auswahl(doc, b, &self.draft, m) {
+                        if ui.selectable_label(false, name).clicked() {
+                            self.wunsch = Some(Auftrag::Ausfuehrungsblatt { zeichnung: zeichnung.into(), gegenstand });
+                        }
+                    }
+                });
             let kopf = &mut self.draft.kopf;
             ui.label(txt(m.t("Bauherrschaft", "Committente", "Client", "Maître d'ouvrage")));
             ui.add(TextEdit::singleline(&mut kopf.bauherrschaft).id_salt("paper-bauherr").char_limit(80).desired_width(186.));

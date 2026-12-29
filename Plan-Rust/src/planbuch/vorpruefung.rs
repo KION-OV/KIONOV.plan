@@ -57,7 +57,8 @@ pub(super) fn ansicht(doc: &Doc, b: &Book, q: &Source, d: &Drawing, a: &Blattang
             out.push(Befund::neu(Befundart::Mass, format!("{} steht in keiner Maßkette.", m.was), Some(m.ort), m.ziel.clone()));
         }
     }
-    if let Some(g) = &a.grundriss {
+    // Ein Rohbaublatt bemaßt keine Fenster und nennt seine Kanten selbst.
+    if let Some(g) = a.grundriss.as_ref().filter(|g| g.raeume || !a.oeffnungen.is_empty()) {
         grundriss(doc, b, g, a, &mut out);
     }
     for x in &a.aufbauten {

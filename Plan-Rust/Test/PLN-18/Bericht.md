@@ -32,7 +32,7 @@ Die offenen Punkte stehen unter der Vorschau und noch einmal vor der Ausgabe. Ei
 
 **Stand und Freigabe.** Mit einem offenen Punkt trägt das Blatt „VORABZUG“, ohne offenen Punkt „ZUR PRÜFUNG“. „FREIGEGEBEN“ setzt nur eine Person: Sie nennt vor der Ausgabe ihren Namen und kreuzt das Blatt an. Das geht nicht, solange Punkte offen sind. Die Freigabe gilt nur für den gezeigten Inhalt. Ändern sich Zeichnung, Platz, Papier, Plankopf oder Index, steht wieder „ZUR PRÜFUNG“.
 
-**KI-Agent.** Er nutzt dieselben Aufträge wie die Bedienung von Hand: `ausfuehrungssatz`, `blattformat` und `plankopf`. Die offenen Punkte je Blatt kann er lesen. Einen Auftrag zur Freigabe gibt es für ihn nicht.
+**KI-Agent.** Er nutzt dieselben Aufträge wie die Bedienung von Hand: `ausfuehrungssatz`, `ausfuehrungsblatt`, `blattformat` und `plankopf`. Die offenen Punkte je Blatt kann er lesen. Einen Auftrag zur Freigabe gibt es für ihn nicht.
 
 **Bestehende Projekte.** Entwurfsblätter behalten Format, Schriftfeld, Prüfsumme und Index. Ältere Dateien öffnen sich ohne Änderung. Ein Planbuch fasst jetzt 160 statt 48 Blätter.
 
@@ -62,6 +62,8 @@ Die offenen Punkte stehen unter der Vorschau und noch einmal vor der Ausgabe. Ei
 | Öffnung ohne Höhe, Wand ohne Aufbau, leerer Plankopf | `oeffnung_ohne_hoehe_wand_ohne_aufbau_und_leerer_plankopf` |
 | Freigabe nur durch eine Person und nur für diesen Inhalt | `freigeben_kann_nur_eine_person_und_nur_diesen_inhalt` |
 | Satz mit Planliste, ein Rücknahmeschritt | `ausfuehrungssatz_mit_planliste_in_einem_schritt` |
+| Rohbaublatt ohne Fensterprüfung | `rohbaublatt_meldet_keine_fehlenden_fenster` |
+| Einzelner Plan von Hand und durch den Agenten | `einzelner_ausfuehrungsplan_von_hand_und_vom_agenten` |
 | Index der Planliste | `planliste_folgt_jedem_neuen_index` |
 | Papier und Plankopf von Hand und durch den Agenten | `papier_und_plankopf_von_hand_und_vom_agenten` |
 | Entwürfe unverändert | `bestehende_entwurfsblaetter_bleiben_unveraendert` |
@@ -76,6 +78,7 @@ Vorbereitet in [`src/fensterprobe/ausfuehrungsblattbild.rs`](../../src/fensterpr
 ## Grenzen
 
 - Die Prüfung sieht nur, was eine Blattart in ihren `Blattangaben` meldet. Eine Blattart ohne diese Angaben trägt immer „VORABZUG“, weil keine Maßkette gemeldet ist.
+- Wände und Öffnungen liest die Prüfung nur bei Blättern mit Raumangaben oder Öffnungsangaben selbst aus dem Modell. Fundament-, Schal- und Aussparungspläne nennen ihre Kanten selbst.
 - Gebogene Wände prüft sie nicht auf ihre Maße. Radius und Sehne muss das Blatt selbst als „zu messen“ nennen.
 - Wände werden auf ihre Dicke und Öffnungen auf ihre Kanten geprüft. Ob auch Wandenden und Vorsprünge bemaßt sind, meldet das jeweilige Blatt über „zu messen“.
 - Ein unbekannter Dämmstoff in einer Wand erscheint nicht als offen. Die gemeinsamen Zeichenregeln aus PLN-13 zeichnen ihn als weiche Dämmung.

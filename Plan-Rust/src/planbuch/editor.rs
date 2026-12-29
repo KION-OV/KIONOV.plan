@@ -129,7 +129,7 @@ impl Editor {
         }
         ui.label(bold(m.t("Blätter", "Tavole", "Sheets", "Feuilles"), 15.));
         self.ableitung(ui, doc, b, &m, epoche);
-        self.ausfuehrung_ui(ui, &m); // PLN-18
+        self.ausfuehrung_ui(ui, doc, b, &m); // PLN-18
         let mut switch = None;
         for (i, p) in self.draft.pages.iter().enumerate() {
             let mut zeile = RichText::new(format!("{}   {}", p.nr, p.name));
