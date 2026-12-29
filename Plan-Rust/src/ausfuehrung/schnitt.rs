@@ -568,7 +568,7 @@ fn hoehenketten(f: &mut Feder, s: &Schnittdaten, r: eframe::egui::Rect) {
 
     // Koten links außen: fertig über der Linie, roh darunter.
     let ort = x - 16.;
-    let mut kote = |f: &mut Feder, z: f64, stand, angabe, name: &str, von_oben: bool, key: String| {
+    let kote = |f: &mut Feder, z: f64, stand, angabe, name: &str, von_oben: bool, key: String| {
         let p = pos2(ort, f.at([0., z]).y);
         let w = f.breite(Stift::Mass);
         f.d.line(p + vec2(-3., 0.), pos2(x - 2., p.y), w, super::stift::GRAU);

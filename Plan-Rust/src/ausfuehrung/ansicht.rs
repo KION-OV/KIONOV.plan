@@ -165,7 +165,7 @@ impl Ansichtsdaten {
                     teile.extend(t.flaechen.iter().map(|f| vieleck(f)));
                 }
                 let teile = teile.into_iter().filter(|t| inhalt(t).abs() > 1e-6);
-                let stoff = oberflaeche(book, &verzeichnis, w, g.ix, h);
+                let stoff = oberflaeche(doc, book, &verzeichnis, w, g.ix, h);
                 if stoff.is_none() {
                     dazu(format!("{}: Die Oberfläche einer Außenwand ist nicht festgelegt.", g.name));
                 }
@@ -313,13 +313,12 @@ fn lage(w: &Item, ax: &impl Fn(Pt) -> (f64, f64)) -> ([f64; 2], f64) {
     ecken.iter().fold(([f64::MAX, f64::MIN], f64::MIN), |(s, t), p| ([s[0].min(p.0), s[1].max(p.0)], t.max(p.1)))
 }
 /// Fassadenbekleidung, sonst die äußerste Schicht des Wandaufbaus.
-fn oberflaeche(book: &Book, v: &Verzeichnis, w: &Item, ix: usize, h: &crate::gebaeude::House) -> Option<String> {
+fn oberflaeche(doc: &Doc, book: &Book, v: &Verzeichnis, w: &Item, ix: usize, h: &crate::gebaeude::House) -> Option<String> {
     let bekleidet = book.fassaden.liste.values().find(|f| {
         f.wand == w.id || {
             // Eine Fassade läuft über mehrere Geschosse ab ihrer Bezugswand.
-            let von = h.levels.iter().position(|l| l.items.iter().any(|i| i.id == f.wand));
-            von.is_some_and(|von| {
-                let bezug = h.levels[von].items.iter().find(|i| i.id == f.wand);
+            (0..h.levels.len()).any(|von| {
+                let bezug = h.doc(doc, von).items.iter().find(|i| i.id == f.wand);
                 let gleich = bezug.is_some_and(|b| {
                     let nah = |p: Pt, q: Pt| p.dist(q) < 0.01;
                     nah(b.a, w.a) && nah(b.b, w.b) || nah(b.a, w.b) && nah(b.b, w.a)
