@@ -167,12 +167,20 @@ fn wand(typ: &mut Typ, nr: u32, werte: &Teilwerte, titel: &str, book: &Book) -> 
             return Err(format!("{titel}: Die Dicke in Metern angeben, etwa 0,115."));
         }
         b.item.thick = d;
+        if let Some(g) = &mut b.glaswand {
+            // Eine Glastrennwand ist so dick wie ihre Profile.
+            g.profil[1] = d;
+            g.pruefe().map_err(|e| format!("{titel}: {e}"))?;
+        }
         if b.aufbau.as_ref().is_some_and(|s| (f64::from(s.total()) - d * 1000.).abs() > 0.05) {
             b.aufbau = aufbau_fuer(d);
         }
     }
     let mut bezug = None;
     if let Some(n) = werte.wandtyp {
+        if b.glaswand.is_some() {
+            return Err(format!("{titel} ist eine Glastrennwand. Zuerst das Glasraster in einem Vorkommen entfernen und in den Typ übernehmen."));
+        }
         let (_, dicke, aufbau) = book.types.wandaufbau(n).ok_or_else(|| {
             let da = book.types.wandtypen();
             let da: Vec<String> = da.iter().map(|(n, name, _)| format!("{n} „{name}“")).collect();

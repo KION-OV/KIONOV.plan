@@ -25,6 +25,14 @@ fn stuerze(book: &mut Book, paare: &Paare) {
         spec.lintels = (!neu.is_empty()).then(|| Box::new(neu));
     }
 }
+/// BIM-47: Glastrennwände nehmen ihr Raster mit.
+fn glasraster(book: &mut Book, paare: &Paare) {
+    for (von, nach) in paare {
+        if let (Ziel::Bauteil(von), Ziel::Bauteil(nach)) = (von, nach) {
+            book.glaswaende.kopieren(*von, *nach);
+        }
+    }
+}
 fn moebel(book: &mut Book, paare: &mut Paare, quelle: &str, ziel: &str, delta: Pt, waehlen: impl Fn(&Piece) -> bool) {
     let vorbild: Vec<Piece> =
         book.volumes.furniture.iter().filter(|m| m.level == quelle && waehlen(m)).cloned().collect();
@@ -128,6 +136,7 @@ pub(crate) fn geschoss(book: &mut Book, von: usize, nach: usize, nummern: &HashM
     let ziel = format!("{NEU}{nach}");
     let mut paare: Paare = nummern.iter().map(|(a, n)| (Ziel::Bauteil(*a), Ziel::Bauteil(*n))).collect();
     stuerze(book, &paare);
+    glasraster(book, &paare);
     moebel(book, &mut paare, &quelle, &ziel, Pt::default(), |_| true);
     ausbau(book, &mut paare, von, nach, Pt::default(), |_| true);
     tragwerk(book, &mut paare, von, nach, Pt::default(), |_| true);
@@ -145,6 +154,7 @@ pub(crate) fn gruppe(book: &mut Book, alt: &Doc, delta: Pt, ids: &BTreeMap<u32, 
     let token = book.identity.part("storey", ix);
     let mut paare: Paare = ids.iter().map(|(a, n)| (Ziel::Bauteil(*a), Ziel::Bauteil(*n))).collect();
     stuerze(book, &paare);
+    glasraster(book, &paare);
     let ganz = |v: &Vorkommen| {
         let mut eigene = v.teile.values().filter(|b| !b.anschluss).filter_map(|b| match b.ziel {
             Ziel::Bauteil(id) => Some(id),

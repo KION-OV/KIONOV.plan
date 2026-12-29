@@ -68,3 +68,16 @@ Am zweiten und dritten Haus einer Reihe weist das Programm neue Angaben zu Gelä
 ## 5 · Gleicher Name, anderer Wandaufbau
 
 Der Wandtyp „Innenwand 20“ besteht aus 12,5 + 175 + 12,5 = 200 mm. Ein zweiter Aufruf nennt denselben Namen mit 12,5 + 115 + 12,5 = 140 mm. Die zweite Wand erhält den vorhandenen Typ und wird 0,20 m dick. Die Meldung nennt „Kern 175,0 statt 115,0 mm“. Eine Rücknahme bringt die Wand auf 0,12 m zurück. Mit gleichem Aufbau bleibt die Meldung aus.
+
+## 6 · Glasraster im Raumtyp
+
+Büro aus [BIM-39](../BIM-39/Pruefblatt.md), innen 6,00 × 5,00 m, Glastrennwand 3,00 m hoch, Profile 50 mm, Glastür 1,00 × 2,10 m von 1,00 bis 2,00 m. Das Raster beginnt am Wandanfang.
+
+| Raster | links der Tür | über der Tür | rechts der Tür, 4,00 m | Glasfläche |
+|---|---|---|---|---:|
+| 1,00 m | 0,90 | 1,00 × 0,80 | 0,95 + 0,95 + 0,95 + 0,90 = 3,75 | 2,90 · 4,65 + 0,80 = 14,285 m² |
+| 2,00 m | 0,90 | 1,00 × 0,80 | 1,95 + 1,90 = 3,85 | 2,90 · 4,75 + 0,80 = 14,575 m² |
+
+Vom Wandanfang gelesen ergeben sich 0,90 / 1,00 / 0,95 / 0,95 / 0,95 / 0,90 m. Im gespiegelten Raum läuft die Wand anders herum, die Folge lautet 0,90 / 0,95 / 0,95 / 0,95 / 1,00 / 0,90 m bei gleicher Glasfläche.
+
+Ein Raumtyp mit drei Räumen hat 3 Glastrennwände. Wird das Raster in einem Raum auf 2,00 m geändert, weicht nur dieser ab. Nach der Übernahme in den Typ haben alle drei 14,575 m². Eine Rücknahme stellt 14,285 m² in den beiden anderen wieder her. Eine Gruppen- oder Geschosskopie ohne Raumtyp trägt ebenfalls 14,285 m².
