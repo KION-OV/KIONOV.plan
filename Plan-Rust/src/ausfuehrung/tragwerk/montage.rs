@@ -141,13 +141,8 @@ fn zeichnen(v: &Vorlage<'_>, w: Werkstoff) -> Result<Zeichnung, String> {
     a.legende = legende(&stil, &p, w);
     waende(d, v, bereich, &stelle);
     bauteile(d, &stelle, &p, w);
-    let kasten = {
-        let mut r = Rect::NOTHING;
-        for s in p.iter().flat_map(|p| &p.stuecke) {
-            s.achse.iter().chain(&s.kontur).for_each(|q| r.extend_with(stelle.at(*q)));
-        }
-        r
-    };
+    // Die Maßketten liegen außerhalb der Wände.
+    let kasten = d.bounds();
     achsmasse(d, a, &stelle, &p, kasten);
     if w == Werkstoff::Holz {
         balkenmasse(d, a, &stelle, v.book, bereich);
