@@ -237,6 +237,8 @@ pub(super) fn traufholz(u: &Umgebung) -> Vec<Posten> {
 pub(super) fn einbauten(u: &Umgebung) -> Vec<Posten> {
     crate::dacheinbau::auswerten(u.book)
         .into_iter()
+        // KOS-03: Die Durchführung eines Schornsteins zählt beim Schornstein.
+        .filter(|s| !s.gefuehrt)
         .map(|s| {
             let e = &s.einbau;
             let p = Posten::neu(

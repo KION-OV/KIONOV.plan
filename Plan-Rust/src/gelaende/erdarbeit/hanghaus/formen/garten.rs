@@ -14,6 +14,7 @@ pub(crate) mod bilanz;
 pub(crate) mod fachauftrag;
 pub(crate) mod koerper;
 pub(super) mod konflikt;
+pub(crate) mod kosten; // KOS-03
 pub(crate) mod tabelle;
 #[cfg(test)]
 mod tests;
