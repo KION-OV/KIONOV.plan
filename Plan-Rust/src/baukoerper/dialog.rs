@@ -141,7 +141,7 @@ fn rect(d: &Doc, b: &Book) -> Vec<Pt> {
     b.house
         .as_ref()
         .map(|h| h.levels[h.active].plate.outline.clone())
-        .or_else(|| platte::umriss(d).ok())
+        .or_else(|| super::wandform::rand::umriss(d, b).ok())
         .unwrap_or_else(|| {
             vec![
                 Pt::new(0., 0.),

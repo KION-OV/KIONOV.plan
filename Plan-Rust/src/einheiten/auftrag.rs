@@ -114,7 +114,7 @@ fn orte(d: &Doc, b: &mut Book, raeume: &[Raumbezug]) -> R<Vec<Ort>> {
         }
         let hier = je_ebene.entry(r.geschoss).or_insert_with(|| {
             let doc = b.house.as_ref().map_or(d, |h| h.doc(d, r.geschoss));
-            let gefunden = crate::raeume::erkennen(doc);
+            let gefunden = crate::raeume::im_modell(doc, b);
             let stempel = crate::raumdaten::stamps(b, r.geschoss, &gefunden);
             gefunden.into_iter().zip(stempel).collect()
         });

@@ -82,6 +82,56 @@ pub(super) fn angaben(f: &Wall) -> Vec<(&'static str, String)> {
     out
 }
 
+/// BIM-48 · Volumen je Schicht aus dem Wandmodell. Mengenauszug und Kosten
+/// lesen dieselben Werte. Angegeben in Projekten mit Wandformen, denn dort folgt
+/// das Volumen nicht mehr aus Schichtdicke und Wandfläche.
+pub(super) fn schichtmengen(doc: &Doc, book: &Book, w: &Item, holes: &[&Item]) -> Vec<(&'static str, String)> {
+    use crate::schichten::Lage;
+    if book.volumes.forms.is_empty() {
+        return Vec::new();
+    }
+    let Some(wand) = crate::schichten::einzelwand(doc, book, w, holes) else { return Vec::new() };
+    let masse = wand.masse();
+    let summe = |lagen: &[Lage]| -> f64 {
+        wand.teile.iter().zip(&masse).filter(|(t, _)| lagen.contains(&t.lage)).map(|(_, m)| m.0).sum()
+    };
+    [
+        ("ExteriorFinishVolume", summe(&[Lage::Aussen])),
+        ("InsulationVolume", summe(&[Lage::Daemmung])),
+        ("CoreVolume", summe(&[Lage::Kern, Lage::Massiv])),
+        ("InteriorFinishVolume", summe(&[Lage::Innen])),
+        ("LintelVolume", summe(&[Lage::Sturz])),
+    ]
+    .into_iter()
+    .filter(|(_, v)| *v > 0.)
+    .map(|(name, v)| (name, volume(v)))
+    .collect()
+}
+/// BIM-48 · Geschlossener Raumkörper zwischen Umrissen mit gleich vielen Punkten.
+pub(super) fn raumkoerper(umrisse: &[(f64, Vec<Pt>)]) -> Vec<Face> {
+    let mut out = Vec::new();
+    let mut add = |points: [Point; 3]| out.push(Face { points, color: [0; 3] });
+    let deckel = |(z, r): &(f64, Vec<Pt>)| -> Vec<[Point; 3]> {
+        let form = vec![vec![r.iter().map(|p| [p.x, p.y]).collect()]];
+        crate::ausbau::geometrie::dreiecke(&form).into_iter().map(|t| t.map(|p| (p, *z))).collect()
+    };
+    if let (Some(unten), Some(oben)) = (umrisse.first(), umrisse.last()) {
+        deckel(unten).into_iter().for_each(|[a, b, c]| add([a, c, b]));
+        deckel(oben).into_iter().for_each(&mut add);
+    }
+    for w in umrisse.windows(2) {
+        let n = w[0].1.len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let [a, b] = [i, j].map(|k| (w[0].1[k], w[0].0));
+            let [d, c] = [i, j].map(|k| (w[1].1[k], w[1].0));
+            add([a, b, c]);
+            add([a, c, d]);
+        }
+    }
+    out
+}
+
 impl File {
     /// Wandkörper ohne Aussparungen im Bezugssystem der Wand.
     pub(super) fn wandkoerper(&mut self, f: &Wall, w: &Item, u: Pt) -> Option<Id> {

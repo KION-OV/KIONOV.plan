@@ -519,7 +519,7 @@ impl Network {
             }
             let places = rooms.entry(n.ix).or_insert_with(|| {
                 let areas =
-                    crate::raeume::mit_oeffnung(floor(d, b, n.ix).unwrap(), b.house.as_ref(), n.ix);
+                    crate::raeume::im_haus(floor(d, b, n.ix).unwrap(), b, n.ix);
                 crate::raumdaten::stamps(b, n.ix, &areas)
                     .into_iter()
                     .zip(areas)

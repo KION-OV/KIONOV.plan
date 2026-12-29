@@ -44,7 +44,7 @@ pub(super) fn ebenen<'a>(doc: &'a Doc, book: &'a Book) -> Vec<Ebene<'a>> {
                 .filter(|i| i.kind == Kind::Wall)
                 .map(|i| i.height)
                 .fold(0., f64::max);
-            let platte = crate::platte::umriss(doc)
+            let platte = crate::baukoerper::wandform::rand::umriss(doc, book)
                 .map(|k| formen::aus(&k))
                 .unwrap_or_default();
             vec![Ebene {
@@ -67,7 +67,7 @@ pub(crate) fn raeume(doc: &Doc, book: &Book) -> Vec<Raumteil> {
         .collect()
 }
 fn raeume_auf(book: &Book, i: usize, e: &Ebene) -> Vec<Raumteil> {
-    let raeume = crate::raeume::erkennen(e.doc);
+    let raeume = crate::raeume::im_modell(e.doc, book);
     let stempel = crate::raumdaten::stamps(book, i, &raeume);
     let loecher = treppenloecher(book, i);
     raeume

@@ -180,6 +180,7 @@ impl Analysis {
                     band: q.band(),
                     glas: b.glaswaende.zu(wall.id).cloned(), // BIM-39
                     durchbruch: crate::durchbruch::wandflaeche(b, wall, q.openings), // KOD-06
+                    form: b.volumes.forms.0.get(&wall.id).cloned(), // BIM-48
                 };
                 let at = Place {
                     storey: level.clone(),

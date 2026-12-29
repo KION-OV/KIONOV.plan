@@ -17,7 +17,7 @@ fn schnitt(id: u32, a: Pt, b: Pt) -> Vec<Trapez> {
     let mut teile = crate::schichten::einzelwand(&doc, &book, w, &holes).unwrap().teile;
     // Die Laibungsstreifen liegen in der Öffnung.
     teile.retain(|t| !t.laibung);
-    let koerper = Schichtung::neu(form, w, &teile).alle(&teile, TOL);
+    let koerper = crate::baukoerper::wandform::schichtung::Schichtung::neu(form, w, &teile, [0.; 2]).alle(&teile, TOL);
     koerper.iter().flat_map(|k| im_schnitt(&schneiden(&k.dreiecke(), a, b), a.dist(b))).collect()
 }
 fn flaeche(t: &[Trapez]) -> f64 {
@@ -57,7 +57,7 @@ fn schnittprofil_folgt_dem_wandfuss() {
     let (doc, book) = geformt();
     let formen = Formen::neu(&book, &Elements::new(&doc));
     let p = crate::schnitt::berechne(&doc, Pt::new(2., -1.), Pt::new(2., 1.));
-    let teile = formen.profil(&p).unwrap().parts;
+    let teile = formen.profil(&p, || crate::raeume::im_modell(&doc, &book).into()).unwrap().parts;
     let t: Vec<_> = teile.iter().filter(|t| t.wall == GENEIGT).collect();
     assert_eq!(t.len(), 1, "{teile:?}");
     assert_eq!((t[0].opening, t[0].outside_left), (Some(GENEIGT + 10), true));
@@ -88,4 +88,48 @@ fn schnittbild_nur_bei_eigener_form_anders() {
     assert!(vorher == zeichen(&doc, &eigen, a, b));
     let (a, b) = (Pt::new(2., -1.), Pt::new(2., 1.));
     assert!(zeichen(&doc, &gerade, a, b) != zeichen(&doc, &eigen, a, b));
+}
+
+/// BIM-48 · Der Raum im Schnitt reicht von Wandseite zu Wandseite.
+#[test]
+fn raum_im_schnitt_folgt_den_wandseiten() {
+    let (doc, book) = crate::fensterprobe::wandformbild::raum_geformt();
+    let formen = Formen::neu(&book, &Elements::new(&doc));
+    // Beide geformten Wände und ihre geraden Nachbarn mit schräger Stirn.
+    assert_eq!(formen.0.len(), 4);
+    let p = crate::schnitt::berechne(&doc, Pt::new(3., -3.), Pt::new(3., 8.));
+    let p = formen.profil(&p, || crate::raeume::im_modell(&doc, &book).into()).unwrap();
+    assert_eq!(p.rooms.len(), 1);
+    nah(p.rooms[0].x0, 2.15, 1e-3);
+    nah(p.rooms[0].x1, 7.85, 1e-6);
+    nah(p.rooms[0].area, 30.804284, 1e-6);
+}
+
+/// BIM-48 · Außen Blech mit Tropfkante, innen die Fensterbank mit 2 cm Überstand
+/// vor der geneigten Wandseite: 1,00 + 0,15 + 0,02 + 0,1 · z.
+#[test]
+fn blech_und_fensterbank_folgen_der_neigung() {
+    let (doc, book) = geformt();
+    let items = Elements::new(&doc);
+    let (w, o) = (items.get(&GENEIGT).unwrap(), items.get(&(GENEIGT + 10)).unwrap());
+    let formen = Formen::neu(&book, &items);
+    let wand = crate::schichten::einzelwand(&doc, &book, w, &[o]).unwrap();
+    let v = Page { left: 0., k: 100., ff: 0., top: 0. };
+    let p = crate::schnitt::berechne(&doc, Pt::new(2., -1.), Pt::new(2., 1.5));
+    let mut b = Bild::default();
+    baenke(&mut b, &v, &p, formen.get(GENEIGT).unwrap(), w, o, &wand.rahmen[&o.id], &Spec::for_wall(300.), false);
+    let linien: Vec<_> = b
+        .marks
+        .iter()
+        .map(|m| match m {
+            Mark::Line(a, b, s, _) => (*a, *b, *s),
+            _ => panic!("Nur Linien erwartet"),
+        })
+        .collect();
+    assert_eq!(linien.iter().map(|l| l.2).collect::<Vec<_>>(), [0.8, 0.8, 0.9]);
+    let (a, e, _) = linien[2];
+    let innen = if a[0] > e[0] { a } else { e };
+    let z = -innen[1] as f64 / 100.;
+    assert!(z > 0.9 && z < 1.1, "{z}");
+    nah((innen[0] as f64 - 500.) / 100., 1.17 + 0.1 * z, 1e-3);
 }

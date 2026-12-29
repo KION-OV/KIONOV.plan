@@ -247,6 +247,20 @@ pub fn berechne(doc: &Doc, a: Pt, b: Pt) -> Profil {
     with_rooms(doc, a, b, &raeume::erkennen(doc), None)
 }
 
+/// Geschnittene Räume von A nach B.
+pub(crate) fn zonen(rooms: &[raeume::Raum], a: Pt, b: Pt) -> Vec<Zone> {
+    let len = a.dist(b);
+    let dir = (b - a) * len.recip();
+    let mut out = Vec::new();
+    for (i, room) in rooms.iter().enumerate() {
+        for Span(x0, x1) in intervals(&room.punkte, a, dir, len) {
+            out.push(Zone { nr: i + 1, x0, x1, area: room.flaeche, innen: room.innen });
+        }
+    }
+    out.sort_by(|u, v| u.x0.total_cmp(&v.x0).then_with(|| u.nr.cmp(&v.nr)));
+    out
+}
+
 pub(crate) fn with_rooms(
     doc: &Doc,
     a: Pt,
@@ -289,20 +303,7 @@ pub(crate) fn with_rooms(
             .then_with(|| u.x1.total_cmp(&v.x1))
             .then_with(|| u.wall.cmp(&v.wall))
     });
-    for (i, room) in rooms.iter().enumerate() {
-        for Span(x0, x1) in intervals(&room.punkte, a, dir, len) {
-            profile.rooms.push(Zone {
-                nr: i + 1,
-                x0,
-                x1,
-                area: room.flaeche,
-                innen: room.innen,
-            });
-        }
-    }
-    profile
-        .rooms
-        .sort_by(|u, v| u.x0.total_cmp(&v.x0).then_with(|| u.nr.cmp(&v.nr)));
+    profile.rooms = zonen(rooms, a, b);
     profile
 }
 

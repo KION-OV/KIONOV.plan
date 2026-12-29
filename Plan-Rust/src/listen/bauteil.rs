@@ -127,7 +127,7 @@ impl Umrisse {
                 Ort::Raum { punkt } => {
                     let hier = raeume.entry(a.ebene).or_insert_with(|| {
                         if a.ebene < super::grundlage::ebenen(book) {
-                            crate::raeume::erkennen(plan(doc, book, a.ebene))
+                            crate::raeume::im_modell(plan(doc, book, a.ebene), book)
                         } else {
                             Vec::new()
                         }

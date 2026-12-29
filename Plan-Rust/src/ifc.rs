@@ -644,6 +644,7 @@ impl File {
         &mut self,
         level: Location,
         m: &Meta,
+        doc: &Doc,
         wall: &Item,
         openings: &[&Item],
         book: &Book,
@@ -746,6 +747,7 @@ impl File {
                 ("InteriorFinish", length(s.inside as f64 / 1000.)),
                 ("ExteriorFinish", length(s.outside as f64 / 1000.)),
             ]);
+            fields.extend(wandform::schichtmengen(doc, book, wall, openings)); // BIM-48
         }
         self.properties(id, &key, &tag, &fields);
         id
@@ -1281,7 +1283,12 @@ impl File {
             loecher.retain(|&(a, b)| platte::loch_ok(&r.punkte, a, b).is_ok());
             let net = r.flaeche;
             let prof = self.profile(&r.punkte, &loecher);
-            let rep = self.prism(prof, clear, SPACE);
+            // BIM-48: Neben einer geneigten Wand ist der Raum kein Prisma.
+            let schraeg = r.schraege_umrisse(clear).filter(|_| loecher.is_empty());
+            let rep = match schraeg {
+                Some(u) => self.triangulated(&wandform::raumkoerper(&u), SPACE),
+                None => self.prism(prof, clear, SPACE),
+            };
             let at = self.place(level.place, 0., 0., 0., None);
             let id = self.root(
                 "SPACE",
@@ -1294,8 +1301,8 @@ impl File {
             let mut props = vec![
                 ("NetFloorArea", area(net)),
                 ("Height", length(clear)),
-                ("Volume", volume(net * clear)),
             ];
+            props.extend(r.inhalt(net, 0., clear).map(|v| ("Volume", volume(v)))); // BIM-48
             if stamp.custom {
                 props.push(("RoomNumber", identifier(&info.number)));
                 for (field, value) in [
@@ -1576,7 +1583,7 @@ impl File {
                     // BIM-39: Glastrennwände mit Pfosten, Riegeln und Glasfeldern.
                     let id = match self.glastrennwand(level, m, d, item, cuts, book, &mut contained) {
                         Some(id) => id,
-                        None => self.wall(level, m, item, cuts, book, &mut contained),
+                        None => self.wall(level, m, d, item, cuts, book, &mut contained),
                     };
                     walls.insert(item.id, id);
                 }
@@ -1930,7 +1937,7 @@ fn gepruft(doc: &Doc, book: &Book, meta: &Meta) -> Result<(), String> {
         for stair in &h.stairs {
             let ix = stair.lower + 1;
             let (lo, hi) = stair.hole();
-            for room in raeume::erkennen(h.doc(doc, ix)) {
+            for room in raeume::im_modell(h.doc(doc, ix), book) {
                 if room.innen
                     && crate::mengen::room_cut(&room.punkte, (lo, hi)) > 1.0e-7_f64
                     && platte::loch_ok(&room.punkte, lo, hi).is_err()

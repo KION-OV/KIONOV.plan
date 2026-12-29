@@ -75,6 +75,10 @@ pub(crate) fn wechsel(d: &Doc, basis: &Book, wall: u32, form: Option<Profile>, e
     if book == *basis {
         return Err(format!("Wand #{wall} · Die Wandform ist unverändert."));
     }
+    let stich = |b: &Book| b.volumes.forms.0.get(&wall).map_or(0., |p| p.bow);
+    if stich(basis) != stich(&book) {
+        rand::nachziehen(d, basis, &mut book, wall); // BIM-48
+    }
     book.volumes.forms.verify(d, &book)?;
     let old = wall_of(d, basis, wall, basis.volumes.forms.0.get(&wall))?;
     let new = wall_of(d, &book, wall, book.volumes.forms.0.get(&wall))?;

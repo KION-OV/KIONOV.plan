@@ -108,8 +108,8 @@ pub(crate) fn room_cut(poly: &[Pt], (lo, hi): (Pt, Pt)) -> f64 {
     platte::flaeche(&ring)
 }
 
-fn rooms_with_cut(doc: &Doc, loecher: Vec<(Pt, Pt)>) -> impl Iterator<Item = (raeume::Raum, f64)> {
-    raeume::erkennen(doc).into_iter().map(move |r| {
+fn rooms_with_cut(doc: &Doc, book: &Book, loecher: Vec<(Pt, Pt)>) -> impl Iterator<Item = (raeume::Raum, f64)> {
+    raeume::im_modell(doc, book).into_iter().map(move |r| {
         let cut = loecher
             .iter()
             .map(|rect| room_cut(&r.punkte, *rect))
@@ -129,7 +129,7 @@ fn room_rows(
     book: &Book,
     ix: usize,
 ) {
-    let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, loecher).unzip();
+    let (rooms, cuts): (Vec<_>, Vec<_>) = rooms_with_cut(doc, book, loecher).unzip();
     // BIM-11: Über Lufträumen und Rücksprüngen zählt die Fläche nicht,
     // unter einem Schornstein ebenso wenig (BIM-47).
     let zug = |r: &raeume::Raum| crate::schornstein::oeffnung::raumabzug(book, ix, &r.punkte);
@@ -152,7 +152,7 @@ fn room_rows(
             level.into(),
             data.number,
             basis.into(),
-            metres(m, perimeter(&r.punkte)),
+            metres(m, r.umfang()),
             amount(m, r.flaeche),
             amount(m, cut),
             amount(m, r.flaeche - cut),
@@ -1134,7 +1134,7 @@ pub(crate) fn summen(doc: &Doc, book: &Book, tab: usize) -> Summen {
         let plan = house.map_or(doc, |h| h.doc(doc, ix));
         let loecher = house.map_or(vec![], |h| h.loecher(ix));
         if tab == 1 {
-            for (r, cut) in rooms_with_cut(plan, loecher) {
+            for (r, cut) in rooms_with_cut(plan, book, loecher) {
                 rooms += 1;
                 let zug = crate::schornstein::oeffnung::raumabzug(book, ix, &r.punkte); // BIM-47
                 room_area += (r.flaeche - cut - zug).max(0.);

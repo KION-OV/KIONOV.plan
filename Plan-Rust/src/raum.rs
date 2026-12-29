@@ -94,6 +94,8 @@ struct Scene {
     volumes: Vec<([V; 3], Rgb)>,
     // Index in book.volumes.furniture, zusammenhängende Dreiecke in volumes.
     cabinets: Vec<(usize,std::ops::Range<usize>)>,
+    /// BIM-48: Dreiecke in `volumes`, die zu einer Wand oder ihrer Öffnung gehören.
+    freie: Vec<(u32, std::ops::Range<usize>)>,
     plans: Vec<[V; 4]>,
     panes: Vec<Pane>,
     lines: Vec<Segment>,
@@ -971,7 +973,7 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
             Kind::Wall => {
                 if let Some(w) = layers.get(&o.id) {
                     let holes = openings.get(&o.id).map(Vec::as_slice).unwrap_or_default();
-                    if wandform::zeichnen(&mut sc, o, holes, w, book, origin, selected) {
+                    if wandform::zeichnen(&mut sc, o, holes, w, origin, selected) {
                         continue; // BIM-46
                     }
                     let ab = sc.bricks.len();
@@ -1021,6 +1023,19 @@ fn scene_at(doc: &Doc, selected: Option<u32>, origin: Pt, book: &crate::detail::
 }
 
 impl Scene {
+    /// BIM-48: Nimmt die freien Dreiecke eines ausgeblendeten Bauteils heraus.
+    fn ohne_freie(&mut self, id: u32) {
+        while let Some(i) = self.freie.iter().position(|f| f.0 == id) {
+            let weg = self.freie.remove(i).1;
+            let n = weg.len();
+            let nach = weg.end;
+            self.volumes.drain(weg);
+            let spaeter = self.freie.iter_mut().map(|f| &mut f.1).chain(self.cabinets.iter_mut().map(|c| &mut c.1));
+            for r in spaeter.filter(|r| r.start >= nach) {
+                *r = r.start - n..r.end - n;
+            }
+        }
+    }
     fn add_level(&mut self, mut floor: Scene, mut deck: Deck, exploded: bool) {
         let offset = V(0., 0., deck.top);
         for brick in &mut floor.bricks {
@@ -1041,6 +1056,8 @@ impl Scene {
             *pt = *pt + offset;
         }
         // BIM-46: Geneigte Wände liegen als freie Dreiecke im Geschoss.
+        let vorher = self.volumes.len();
+        self.freie.extend(floor.freie.drain(..).map(|(id, r)| (id, r.start + vorher..r.end + vorher)));
         self.volumes
             .extend(floor.volumes.drain(..).map(|(tri, farbe)| (tri.map(|p| p + offset), farbe)));
         let starts = self.clock();

@@ -169,7 +169,7 @@ pub(crate) fn gruppe(book: &mut Book, alt: &Doc, delta: Pt, ids: &BTreeMap<u32, 
     let vorlagen: Vec<(u32, Vorkommen)> = raeume.map(|(k, v)| (*k, v.clone())).collect();
     let mit: BTreeSet<Ziel> =
         vorlagen.iter().flat_map(|(_, v)| v.teile.values().filter(|b| !b.anschluss).map(|b| b.ziel.clone())).collect();
-    let innen: Vec<Vec<Pt>> = crate::raeume::erkennen(alt)
+    let innen: Vec<Vec<Pt>> = crate::raeume::im_modell(alt, book)
         .into_iter()
         .filter(|r| r.innen && r.waende.iter().all(|w| ids.contains_key(w)))
         .map(|r| r.punkte)

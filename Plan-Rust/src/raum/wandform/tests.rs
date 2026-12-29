@@ -82,3 +82,38 @@ fn gerade_wand_bleibt_wie_vorher() {
     assert!(!vorher.0.is_empty() && !vorher.1.is_empty());
     assert!(vorher == nachher);
 }
+
+/// BIM-48 · Beim Ausblenden verschwinden auch die Dreiecke ohne Kennung.
+#[test]
+fn ausgeblendete_wand_hinterlaesst_keine_freien_flaechen() {
+    let (doc, book) = geformt();
+    let ganz = szene(&doc, &book);
+    let anzahl = |id: u32| ganz.freie.iter().filter(|f| f.0 == id).map(|f| f.1.len()).sum::<usize>();
+    let (wand, fenster) = (anzahl(GENEIGT), anzahl(GENEIGT + 10));
+    assert!(wand > 0 && fenster > 0);
+    assert_eq!(wand + fenster, ganz.volumes.len());
+    let mut sc = szene(&doc, &book);
+    sc.ohne_freie(GENEIGT);
+    assert_eq!(sc.volumes.len(), fenster);
+    let bereich = ganz.freie.iter().find(|f| f.0 == GENEIGT + 10).unwrap().1.clone();
+    let werte = |t: &[([V; 3], Rgb)]| t.iter().map(|(p, f)| (p.map(|v| [v.0, v.1, v.2]), *f)).collect::<Vec<_>>();
+    assert!(werte(&sc.volumes) == werte(&ganz.volumes[bereich]));
+    sc.ohne_freie(GENEIGT + 10);
+    assert!(sc.volumes.is_empty() && sc.freie.is_empty());
+}
+
+/// BIM-48 · Gerade Wände liegen an der geneigten an. Zusammen füllen alle vier
+/// Wände den Körper aus Plan-Rust/Test/BIM-48/Handrechnung.md.
+#[test]
+fn stoesse_im_abnahmeraum_schliessen() {
+    let (doc, mut book) = crate::fensterprobe::wandformbild::raum_geformt();
+    book.house = None;
+    let sc = szene(&doc, &book);
+    let mut frei = Scene::default();
+    for (id, r) in &sc.freie {
+        if *id <= 4 {
+            frei.volumes.extend_from_slice(&sc.volumes[r.clone()]);
+        }
+    }
+    nah(liegend(&frei) + stehend(&sc, 1), 15.378618, 5e-3);
+}

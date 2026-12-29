@@ -91,6 +91,8 @@ struct Source {
     gap: f32,
     cap: bool,
     single: bool,
+    /// BIM-48: Ausgeblendetes Bauteil ohne Kennung in der Szene.
+    aus: Option<u32>,
 }
 impl Source {
     fn new(p: &Plan) -> Self {
@@ -158,6 +160,7 @@ impl Source {
             gap: p.bau.gap,
             cap: p.bau.cap,
             single: p.view.single && p.book.house.is_some(),
+            aus: None,
         }
     }
     fn for_view(p: &Plan, shader: bool) -> Self {
@@ -260,6 +263,9 @@ impl Source {
         } else {
             prepare(&self.doc, &self.book, self.sel, self.gap, self.cap)
         };
+        if let Some(id) = self.aus {
+            scene.ohne_freie(id);
+        }
         if !self.single {
             scene.add_umfeld(&self.doc, &self.book); // LAND-13
         }
@@ -489,7 +495,9 @@ impl Viewport {
             return;
         }
         self.invalidate();
-        let source = Arc::new(Source::for_view(p, true));
+        let mut source = Source::for_view(p, true);
+        source.aus = self.slice.freies_bauteil(p);
+        let source = Arc::new(source);
         let next = source.clone();
         let epoch = self.epoch;
         if start(c, &mut self.build, move || {
@@ -756,12 +764,12 @@ impl Viewport {
                 self.invalidate()
             }
         }
-        if !self.source.as_ref().is_some_and(|s| s.matches(p)) {
+        let aus = self.slice.freies_bauteil(p); // BIM-48
+        if !self.source.as_ref().is_some_and(|s| s.aus == aus && s.matches(p)) {
             self.invalidate();
-            self.source = Some(Arc::new(Source::for_view(
-                p,
-                !self.cpu && gpu::config(c).is_some(),
-            )));
+            let mut source = Source::for_view(p, !self.cpu && gpu::config(c).is_some());
+            source.aus = aus;
+            self.source = Some(Arc::new(source));
         }
         super::messfenster::mark("Modellvergleich");
         if self.failed {
@@ -775,7 +783,9 @@ impl Viewport {
                 self.request = self.request.wrapping_add(1).max(1);
                 if scene.gpu.is_none() && self.source.as_ref().is_some_and(|s| s.shader_selection) {
                     // Oberhalb des Gerätelimits gehört die Farbe wieder zur CPU-Geometrie.
-                    self.source = Some(Arc::new(Source::new(p)));
+                    let mut source = Source::new(p);
+                    source.aus = aus;
+                    self.source = Some(Arc::new(source));
                     if p.sel.is_none() {
                         self.scene = Some(scene)
                     } else {

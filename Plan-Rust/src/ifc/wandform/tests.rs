@@ -1,7 +1,7 @@
 //! BIM-46 · Körper und Mengen der IFC-Datei gegen
 //! Plan-Rust/Test/BIM-46/Handrechnung.md.
 use super::*;
-use crate::fensterprobe::wandformbild::{geformt, modell};
+use crate::fensterprobe::wandformbild::{geformt, modell, raum, raum_geformt};
 
 #[track_caller]
 fn nah(a: f64, b: f64, e: f64) {
@@ -82,4 +82,45 @@ fn gerade_waende_bleiben_einfache_koerper() {
         assert!(eintraege(&t, "IFCTRIANGULATEDFACESET").is_empty());
         assert_eq!(eintraege(&t, "IFCMATERIALLAYERSETUSAGE").len(), 3);
     }
+}
+
+/// BIM-48 · Raum und Schichten gegen Plan-Rust/Test/BIM-48/Handrechnung.md.
+#[test]
+fn raum_und_schichtmengen_wie_im_raumbuch() {
+    let stand = raum_geformt();
+    let (doc, book) = &stand;
+    let liste = crate::schichten::mengen(doc, book);
+    for schema in Schema::ALLE {
+        let t = datei(&stand, schema);
+        let hat = |name: &str, soll: f64, e: f64| mengen(&t, name).iter().any(|v| (v - soll).abs() < e);
+        assert!(hat("NetFloorArea", 30.804284, 1e-5), "{schema:?}");
+        assert!(hat("Volume", 75.229459, 1e-5), "{schema:?}");
+        // Der Körper des Raums steht nach der Sehnenteilung mit demselben Inhalt da.
+        let koerper = volumen(&t);
+        assert!(koerper.iter().all(|v| *v > 0.), "Eine Hülle zeigt nach innen: {koerper:?}");
+        assert_eq!(koerper.iter().filter(|v| (*v - 75.229459).abs() < 1e-3).count(), 1, "{koerper:?}");
+        for (name, mm, nr) in [
+            ("ExteriorFinishVolume", 15., 0),
+            ("InsulationVolume", 100., 1),
+            ("CoreVolume", 170., 2),
+            ("InteriorFinishVolume", 15., 3),
+        ] {
+            let ist = mengen(&t, name);
+            assert_eq!(ist.len(), 4, "{name}");
+            for wand in 1..=4 {
+                let m = liste.iter().filter(|m| m.wall == wand && !m.edge_band).nth(nr).unwrap();
+                nah(m.mm, mm, 1e-3);
+                assert!(ist.iter().any(|v| (v - m.volume).abs() < 1e-6), "{name} Wand {wand}: {ist:?}");
+            }
+        }
+    }
+}
+
+/// Ohne Wandform stehen Raum und Wände wie bisher in der Datei.
+#[test]
+fn gerader_raum_bleibt_ein_einfacher_koerper() {
+    let t = datei(&raum(), Schema::ALLE[0]);
+    assert!(mengen(&t, "CoreVolume").is_empty());
+    assert!(eintraege(&t, "IFCTRIANGULATEDFACESET").is_empty());
+    assert!(mengen(&t, "Volume").iter().any(|v| (v - 66.975).abs() < 1e-6));
 }

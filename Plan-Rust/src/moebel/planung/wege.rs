@@ -335,14 +335,7 @@ mod tests {
             Pt::new(0.1, 4.),
         ];
         let s = Space {
-            room: Raum {
-                achsen: v.clone(),
-                punkte: v,
-                waende: vec![1, 2, 3, 4],
-                mitte: Pt::new(3., 2.),
-                innen: true,
-                flaeche: 23.2,
-            },
+            room: Raum::gerade(v, vec![1, 2, 3, 4], Pt::new(3., 2.), 23.2),
             key: "A".into(),
             info: Default::default(),
         };

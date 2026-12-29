@@ -96,6 +96,9 @@ struct Geometry {
     /// KOD-06: Fläche der Durchbrüche in m².
     #[serde(default, skip_serializing_if = "keine_flaeche")]
     durchbruch: f64,
+    /// BIM-48: Wandform. Sie bestimmt die Schichtmengen mit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    form: Option<crate::baukoerper::wandform::Profile>,
 }
 fn keine_flaeche(v: &f64) -> bool {
     *v == 0.

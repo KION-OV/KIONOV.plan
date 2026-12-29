@@ -92,7 +92,7 @@ fn grund(r: &Raumbild) -> Zeile {
     if !r.raum.innen {
         z.hinweise.push("Die Innenkanten schließen sich nicht. Maße gelten bis zu den Wandachsen.".into());
     }
-    let umfang = umfang(r);
+    let umfang = r.raum.umfang();
     z.mengen.insert(Spalte::Umfang, Menge::neu(umfang, Einheit::Meter, "Summe der Raumkanten, Türen nicht abgezogen"));
     for (spalte, kind) in [(Spalte::Tueren, Kind::Door), (Spalte::Fenster, Kind::Window)] {
         let hier: Vec<_> = r.oeffnungen.iter().filter(|o| o.item.kind == kind).collect();
@@ -100,10 +100,6 @@ fn grund(r: &Raumbild) -> Zeile {
         z.mengen.insert(spalte, Menge::neu(hier.len() as f64, Einheit::Stueck, namen.join(", ")));
     }
     z
-}
-fn umfang(r: &Raumbild) -> f64 {
-    let p = &r.raum.punkte;
-    p.iter().zip(p.iter().cycle().skip(1)).map(|(a, b)| a.dist(*b)).sum()
 }
 
 /// Boden, den es wirklich gibt: ohne Treppenöffnung, Luftraum und Schacht.
@@ -191,35 +187,40 @@ fn inhalt(z: &mut Zeile, r: &Raumbild, netto: &Menge, licht: Result<(f64, f64), 
     };
     z.mengen.insert(Spalte::Hoehe, Menge::neu(h, Einheit::Meter, "Fertigfußboden bis fertige Decke"));
     let flaeche = netto.wert.unwrap_or(0.);
+    // BIM-48: Neben einer geneigten Wand ändert sich die Fläche mit der Höhe.
+    let schraeg = if r.raum.geneigt() { ", nach der Neigung der Wände" } else { "" };
+    let offen = |einheit| Menge::fehlt(einheit, "Die Wandkanten schließen sich nicht in jeder Höhe des Raums.");
+    let volumen = if r.raum.geneigt() { r.raum.inhalt(flaeche, boden, boden + h) } else { Some(flaeche * h) };
+    let weg = format!("{} m² × {} m{schraeg}", zahl(flaeche, 3), zahl(h, 3));
     z.mengen.insert(
         Spalte::Volumen,
-        Menge::neu(flaeche * h, Einheit::Kubikmeter, format!("{} m² × {} m", zahl(flaeche, 3), zahl(h, 3))),
+        volumen.map_or_else(|| offen(Einheit::Kubikmeter), |v| Menge::neu(v, Einheit::Kubikmeter, weg)),
     );
-    let umfang = umfang(r);
+    let umfang = r.raum.umfang();
     let mut abzuege = Vec::new();
     for o in &r.oeffnungen {
         let i = &o.item;
         // Nur der Teil zwischen fertigem Boden und fertiger Decke zählt.
         let hoch = ((i.sill + i.height).min(boden + h) - i.sill.max(boden)).max(0.);
         let breit = i.a.dist(i.b);
-        for _ in 0..o.seiten {
+        for nr in 0..o.seiten {
+            let wert = r.raum.oeffnung(i.host, nr, breit, i.sill.max(boden), hoch);
+            let seite = if (wert - breit * hoch).abs() > 1e-9 { ", auf der Wandseite gemessen" } else { "" };
             abzuege.push(Abzug {
-                text: format!("{} {} × {} m", kennung(i), zahl(breit, 3), zahl(hoch, 3)),
-                wert: breit * hoch,
+                text: format!("{} {} × {} m{seite}", kennung(i), zahl(breit, 3), zahl(hoch, 3)),
+                wert,
                 objekt: Some(i.id),
             });
         }
     }
     abzuege.retain(|a| a.wert > 1e-9);
-    z.mengen.insert(
-        Spalte::Wandflaeche,
-        Menge::mit_abzug(
-            umfang * h,
-            abzuege,
-            Einheit::Quadratmeter,
-            format!("{} m × {} m, ohne Laibungen", zahl(umfang, 3), zahl(h, 3)),
-        ),
-    );
+    let wand = if r.raum.geneigt() { r.raum.wandflaeche(boden, boden + h) } else { Some(umfang * h) };
+    let weg = format!("{} m × {} m{schraeg}, ohne Laibungen", zahl(umfang, 3), zahl(h, 3));
+    let wand = match wand {
+        Some(f) => Menge::mit_abzug(f, abzuege, Einheit::Quadratmeter, weg),
+        None => offen(Einheit::Quadratmeter),
+    };
+    z.mengen.insert(Spalte::Wandflaeche, wand);
 }
 
 /// Geplanter Aufbau geht vor der freien Angabe im Raumbuch.

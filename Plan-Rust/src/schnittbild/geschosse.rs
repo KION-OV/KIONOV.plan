@@ -15,6 +15,8 @@ pub(crate) struct Prepared {
 pub(super) struct Level {
     pub elements: Elements,
     pub rooms: Vec<Raum>,
+    /// BIM-48: Räume mit den Kanten geformter Wände. Leer ohne Wandform.
+    pub geformt: Vec<Raum>,
     source: Option<Source>,
     pub rim: Vec<crate::schichten::Stueck>,
     pub feet: FootprintIndex,
@@ -88,6 +90,8 @@ impl Level {
             balkone: book.balkone.auf(i).cloned().collect(),
             formen: book.volumes.forms.clone(),
         });
+        self.geformt =
+            if book.volumes.forms.is_empty() { Vec::new() } else { crate::raeume::im_modell(doc, book) };
         self.rim = crate::schichten::randkoerper(doc, book, plate, i == 0);
         self.feet = FootprintIndex::new(doc, book, plate);
         #[cfg(test)]

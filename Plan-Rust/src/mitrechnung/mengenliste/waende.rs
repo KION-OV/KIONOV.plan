@@ -75,6 +75,10 @@ pub(super) fn schichten(u: &Umgebung) -> Vec<Posten> {
                 if m.edge_band { Vec::new() } else { loecher.get(&m.wall).cloned().unwrap_or_default() };
             let art = schichtart(m.material);
             let mut weg = format!("{} m² × {} mm", zahl(m.area, 3), zahl(m.mm, 0));
+            if m.geformt {
+                // BIM-48: Bei Neigung und Enddicke ist die Fläche nicht Volumen durch Dicke.
+                weg.push_str(&format!(" nach der Wandform, {} m³", zahl(m.volume, 3)));
+            }
             if !oeffnungen.is_empty() {
                 let weg_f: f64 = oeffnungen.iter().map(|o| o.1).sum();
                 weg.push_str(&format!(", {} m² Öffnungen abgezogen, Laibungen enthalten", zahl(weg_f, 3)));

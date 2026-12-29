@@ -41,7 +41,7 @@ pub(crate) fn raumname(doc: &Doc, book: &Book, ix: usize, punkt: Pt) -> String {
     let Some(d) = geometrie::ebenen_doc(doc, book, ix) else {
         return String::new();
     };
-    let rooms = crate::raeume::erkennen(d);
+    let rooms = crate::raeume::im_modell(d, book);
     let stamps = crate::raumdaten::stamps(book, ix, &rooms);
     rooms
         .iter()
