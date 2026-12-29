@@ -56,16 +56,31 @@ fn vorlage(b_mm: f64, h_mm: f64, laenge: f64) -> Eingabe {
     }
 }
 
-/// Größte mittige Bemessungslast in kN. Maße und Länge in m.
-pub(crate) fn tragkraft(b: f64, h: f64, laenge: f64) -> R<f64> {
+/// STR-05 · Ausnutzung unter der Bemessungslast `n` in kN und den Momenten um
+/// die lokalen Achsen y und z in kNm. Zusatzmomente aus Ausmitte und Knicken
+/// kommen aus demselben Verfahren.
+pub(crate) fn mit_biegung([b, h]: [f64; 2], laenge: f64, n: f64, m: [f64; 2]) -> R<f64> {
     let v = vorlage(b * 1000., h * 1000., laenge);
-    let g = v.geometrie(&Körper {
+    let g = v.geometrie(&koerper(b, h, laenge))?;
+    let mut z = v.fall(&g, "Überschlag", n.max(1.))?;
+    let ort = z.ort(None, "", m[0], m[1]);
+    z.merke(ort);
+    Ok(z.massgebend.interaktion)
+}
+fn koerper(b: f64, h: f64, laenge: f64) -> Körper {
+    Körper {
         b,
         h,
         rolle: crate::bilanz::Rolle::Tragend,
         punkte: Some([[0.; 3], [0., 0., laenge]]),
         ..Default::default()
-    })?;
+    }
+}
+
+/// Größte mittige Bemessungslast in kN. Maße und Länge in m.
+pub(crate) fn tragkraft(b: f64, h: f64, laenge: f64) -> R<f64> {
+    let v = vorlage(b * 1000., h * 1000., laenge);
+    let g = v.geometrie(&koerper(b, h, laenge))?;
     let passt = |n: f64| {
         v.fall(&g, "Überschlag", n).is_ok_and(|mut z| {
             let ort = z.ort(None, "", 0., 0.);

@@ -137,6 +137,7 @@ mod dacheinbau; // BIM-24
 mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
 mod tragwerksumbau; // STR-09
+mod stabmodell; // STR-02, STR-05
 mod einheiten; // BIM-34
 mod zonen; // ENE-01, KUE-01
 mod hausgruppe; // BIM-40

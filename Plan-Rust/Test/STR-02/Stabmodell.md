@@ -1,0 +1,63 @@
+# STR-02 · Stabmodell und Lager
+
+Stand 29. Dezember 2026 · Status: in Prüfung
+
+## Was das Paket leistet
+
+PLAN bildet aus Stützen, Unterzügen und Trägern des Gebäudemodells ein räumliches Stabmodell mit Lagern, Gelenken und Lasten. Das Fenster **Stabmodell aus Stützen und Trägern** öffnet sich über die Befehlssuche. Es zeigt je Bauteil:
+
+- ob das System steht oder beweglich ist,
+- die Lasten nach ihrer Herkunft, getrennt nach ständig (G) und veränderlich (Q),
+- alle Annahmen, offene Punkte und einen Prüfwert für den Stand der Eingaben.
+
+Drei Angaben stehen nicht in der Geometrie und lassen sich ergänzen: gelenkige oder biegesteife Enden, die waagrechte Halterung durch die Decke und einzelne Zusatzlasten mit Quelle. Jede Änderung ist ein Schritt im Verlauf. Der KI-Agent nutzt dafür denselben Auftrag.
+
+## Welcher Rechenkern rechnet
+
+Der Kern aus STRUCT liegt vollständig im Repository unter `Tragwerk`. Er löst räumliche Stabwerke mit Endgelenken, Federn und Lagern und prüft das Gleichgewicht. STR-02 schreibt keinen zweiten Kern. Das neue Modul `Tragwerk/src/stabmodell.rs` leitet nur das Modell ab und ruft den vorhandenen Löser auf. Die Lasten aus Decken und Dach kommen aus dem Überschlag von LIVE-05.
+
+## So entsteht das Modell
+
+| Bauteil im Projekt | Im Stabmodell |
+| --- | --- |
+| Stütze | Stab vom Fuß bis zur Trägerachse, am Fuß in allen Richtungen gehalten |
+| Träger oder Unterzug | läuft von Auflager zu Auflager, über Zwischenstützen durch |
+| Enden | gelenkig, bis das Projekt etwas anderes sagt |
+| Tragende Wand | hält den Träger lotrecht und waagrecht |
+| Träger auf Träger | gemeinsamer Knoten, der obere Träger liegt gelenkig auf |
+| Decke über dem Geschoss | hält die Stützenköpfe in X und Y, nicht lotrecht |
+
+Jedes Geschoss steht für sich. Die Deckenlasten aus dem Überschlag enthalten schon, was von oben kommt. Ein gemeinsamer Rahmen über mehrere Geschosse würde diese Lasten doppelt zählen.
+
+Achsen, die knapp nebeneinander liegen, rücken zusammen. Um wie viel, steht bei den Annahmen.
+
+## Bewegliche Systeme
+
+Trägt ein System nicht, gibt es keine Schnittgrößen. PLAN nennt die beteiligten Bauteile, die Richtung der Bewegung und was hilft. Findet ein Träger kein Auflager, steht das ebenso in der Meldung.
+
+Dafür rechnet derselbe Löser ein zweites Mal mit sehr weichen Federn. Was sich dabei stark verschiebt, ist beweglich.
+
+## Eigene Festlegungen
+
+Diese Werte sind Programmgrenzen und keine Fachregeln:
+
+| Wert | Bedeutung |
+| --- | --- |
+| 0,10 m | Näher liegende Anschlüsse auf einem Träger sind ein Knoten |
+| 0,05 m | Kürzere Stäbe werden nicht gerechnet |
+| 1,00 m | So weit darf eine Stütze über den obersten Träger hinausragen, ohne dort einen eigenen Stab zu bekommen |
+| 0,00001 · EI/L | Hilfsfeder gegen das Verdrehen eines gelenkig gelagerten Trägers um seine Achse |
+
+## Grenzen
+
+- Kein Rahmen über mehrere Geschosse. Stützen aus dem Geschoss darüber wirken nur mit ihrer Last.
+- Kein Wind und kein Erdbeben. Waagrechte Kräfte gibt es nur als Zusatzlast.
+- Wände sind starre Auflager und keine Scheiben.
+- Die Stützenfüße setzen sich nicht.
+- Träger, die sich im Kreis gegenseitig abstützen, bleiben offen.
+
+## Prüfstand
+
+Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und lagen vor dem ersten Lauf fest.
+
+@@STR02@@

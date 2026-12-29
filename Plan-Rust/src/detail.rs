@@ -601,6 +601,9 @@ pub struct Book {
     /// STR-09: Abfangungen für den Umbau. Sie stehen nur im Bauzustand.
     #[serde(default, skip_serializing_if = "crate::tragwerksumbau::Abfangungen::is_empty")]
     pub(crate) abfangungen: crate::tragwerksumbau::Abfangungen,
+    /// STR-02: Anschlüsse, seitliche Halterung und Zusatzlasten des Stabmodells.
+    #[serde(default, skip_serializing_if = "crate::stabmodell::Angaben::is_empty")]
+    pub(crate) stabmodell: crate::stabmodell::Angaben,
     /// BIM-33: Gebäudeachsen und die daran gebundenen Bauteile.
     #[serde(default, skip_serializing_if = "crate::achsen::Achsraster::is_empty")]
     pub(crate) achsen: crate::achsen::Achsraster,
@@ -965,6 +968,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.vorbauten.pruefe()?; // BIM-38
     book.dachsicherheit.pruefe()?; // BIM-26
     book.abfangungen.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // STR-09
+    crate::stabmodell::pruefe(&book.stabmodell, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // STR-02
     book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01

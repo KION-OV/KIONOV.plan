@@ -29,6 +29,17 @@ Träger 30/50 auf zwei Stützen 30/30 im Achsabstand 6,00 m, Unterkante Träger 
 | Dritte Stütze in Feldmitte | 5 Stäbe, der Träger läuft über der Mittelstütze durch |
 | Träger ohne Stütze und ohne Wand | „ohne Auflager“, keine Schnittgrößen |
 
+### Nachtrag nach dem ersten Lauf: Mittelstütze
+
+Ein Test verglich die Last der Mittelstütze zuerst mit starren Auflagern: 1,25 · 3,75 · 3 + 9 = 23,06 kN. Das Programm lieferte 22,772 kN. Die Prüfung ergab, dass der Vergleichswert die Stauchung der Stützen ausließ:
+
+- Steifigkeit einer Stütze: 31 · 10⁶ · 0,09 / 4 = 697 500 kN/m
+- Steifigkeit des Trägers in Feldmitte: 48 · 96 875 / 6³ = 21 528 kN/m, Verhältnis 0,03086
+- Anteil des Trägers: (14,0625 + 0,03086 · 22,5 / 2) / (1 + 1,5 · 0,03086) = 13,772 kN
+- mit 9 kN Eigengewicht der Stütze: 22,772 kN
+
+Das Programm blieb unverändert, der Vergleichswert ist berichtigt.
+
 ## Summe der Lasten
 
 Die Bilanz wird nicht dem Rechenkern entnommen. Sie entsteht aus den Lasten des Modells und den einzeln aufsummierten Auflagerkräften. Erlaubte Abweichung: 0,1 % der größten Last, mindestens 0,01 kN.

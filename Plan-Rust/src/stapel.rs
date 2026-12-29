@@ -332,6 +332,7 @@ pub(super) fn prepare(doc: Doc, book: Book, r: &Request) -> Result<Change> {
     notes.extend(crate::schornstein::umordnen(&mut next, &positions)?); // BIM-37
     crate::fussbodenheizung::umordnen(&mut next, &positions)?; // HEI-03
     notes.extend(crate::tragwerksumbau::Abfangungen::umordnen(&mut next, &positions)); // STR-09
+    crate::stabmodell::umordnen(&mut next, &positions); // STR-02
     next.sync(&drawing);
     next.references.bind_ids(&next.identity);
     next.volumes.validate_levels(&next)?;

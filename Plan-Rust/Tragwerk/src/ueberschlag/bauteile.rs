@@ -48,13 +48,13 @@ pub struct Bauteilwert {
     pub offen: Option<String>,
 }
 
-const LAST_FEHLT: &str = "Die Last einer Decke darüber fehlt, weil sie nicht vollständig gerechnet ist.";
+pub(crate) const LAST_FEHLT: &str = "Die Last einer Decke darüber fehlt, weil sie nicht vollständig gerechnet ist.";
 const STOFF_FEHLT: &str = "Für diesen Baustoff gibt es keinen Überschlag.";
 /// Seite des Quadrats, das eine runde Stütze ersetzt. Etwas kleiner als das
 /// flächengleiche Quadrat mit 0,886.
-const RUND: f64 = 0.876;
+pub(crate) const RUND: f64 = 0.876;
 
-fn stoff(t: &Bauteil) -> Option<Stoff> {
+pub(crate) fn stoff(t: &Bauteil) -> Option<Stoff> {
     match t.fach.material.as_deref()? {
         "B" => Some(Stoff::Beton),
         "T" => Some(Stoff::Holz),
@@ -62,19 +62,19 @@ fn stoff(t: &Bauteil) -> Option<Stoff> {
         _ => None,
     }
 }
-fn rund(t: &Bauteil) -> bool {
+pub(crate) fn rund(t: &Bauteil) -> bool {
     t.fach.querschnitt.as_ref().is_some_and(|q| q.name.starts_with("Rund"))
 }
-fn profil(t: &Bauteil) -> Result<crate::stahlbau::Profil, String> {
+pub(crate) fn profil(t: &Bauteil) -> Result<crate::stahlbau::Profil, String> {
     let q = t.fach.querschnitt.as_ref().and_then(|q| q.stahlprofil());
     q.ok_or_else(|| "Stahl wird nur mit einem Walzprofil überschlagen.".into())
 }
 /// Höhe einer Stütze in m.
-pub(super) fn hoehe(t: &Bauteil) -> f64 {
+pub(crate) fn hoehe(t: &Bauteil) -> f64 {
     t.fach.linie.map_or(t.hoehe, |l| (l[1][2] - l[0][2]).abs())
 }
 /// Eigengewicht in kN über die Länge in m.
-pub(super) fn eigengewicht(t: &Bauteil, laenge: f64) -> f64 {
+pub(crate) fn eigengewicht(t: &Bauteil, laenge: f64) -> f64 {
     let form = if rund(t) { std::f64::consts::FRAC_PI_4 } else { 1. };
     let flaeche = form * t.dicke * t.hoehe;
     let je_meter = match stoff(t) {
@@ -87,7 +87,7 @@ pub(super) fn eigengewicht(t: &Bauteil, laenge: f64) -> f64 {
     };
     laenge * je_meter
 }
-fn grundwert(t: &Bauteil, stuetze: bool) -> Bauteilwert {
+pub(crate) fn grundwert(t: &Bauteil, stuetze: bool) -> Bauteilwert {
     Bauteilwert {
         token: t.token.clone(),
         titel: t.titel(),
@@ -107,6 +107,14 @@ fn grundwert(t: &Bauteil, stuetze: bool) -> Bauteilwert {
 
 /// Stütze unter mittiger Last am Fuß.
 pub(super) fn stuetze(t: &Bauteil, n: P2, fehlt: bool) -> Bauteilwert {
+    stuetze_mit_biegung(t, n, [0.; 2], fehlt)
+}
+/// Darunter in kNm gilt eine Stütze als mittig belastet.
+const OHNE_BIEGUNG: f64 = 0.5;
+const BIEGUNG_OFFEN: &str = "Biegung in Stützen aus Holz und Stahl prüft der Überschlag nicht.";
+/// STR-05 · Wie [`stuetze`], dazu die Bemessungsmomente um die lokalen Achsen
+/// y und z in kNm aus dem Stabmodell.
+pub(crate) fn stuetze_mit_biegung(t: &Bauteil, n: P2, m: P2, fehlt: bool) -> Bauteilwert {
     let mut w = grundwert(t, true);
     let (l, stoff) = (hoehe(t), w.stoff);
     let nd = GAMMA[0] * n[0] + GAMMA[1] * n[1];
@@ -116,14 +124,20 @@ pub(super) fn stuetze(t: &Bauteil, n: P2, fehlt: bool) -> Bauteilwert {
         return w;
     }
     let kante = if rund(t) { RUND } else { 1. };
+    let biegung = m.iter().any(|m| m.abs() > OHNE_BIEGUNG);
     let eta = |mehr: f64| -> Result<f64, String> {
         let [b, h] = [(t.dicke + mehr) * kante, (t.hoehe + mehr) * kante];
         match stoff {
             Some(Stoff::Beton) => {
                 let flaeche = b * h - t.dicke * t.hoehe * kante * kante;
                 let schwerer = GAMMA[0] * WICHTE_BETON * l * flaeche;
-                Ok((nd + schwerer) / betonstuetze::tragkraft(b, h, l)?)
+                let mittig = (nd + schwerer) / betonstuetze::tragkraft(b, h, l)?;
+                if !biegung || mittig >= 1. {
+                    return Ok(mittig);
+                }
+                Ok(mittig.max(betonstuetze::mit_biegung([b, h], l, nd + schwerer, m)?))
             }
+            Some(_) if biegung => Err(BIEGUNG_OFFEN.into()),
             Some(Stoff::Holz) => holz::druckstab(&Holz { b, h, bsh: true }, l, n),
             Some(Stoff::Stahl) => stahl::druckstab(&profil(t)?, [t.dicke, t.hoehe], l, n),
             None => Err(STOFF_FEHLT.into()),
@@ -181,13 +195,19 @@ fn feldwert(t: &Bauteil, h: f64, feld: &Stab, dauer: Dauerlast) -> Result<(f64, 
 }
 
 /// Auflager eines Trägers. `fest` sind Stützen als Punkt und Wände als Linie.
-fn auflager(i: usize, achsen: &[[P2; 2]], fest: &[[P2; 2]]) -> Glied {
+/// `darf` schließt einzelne Auflager aus, etwa wegen ihrer Höhe.
+pub(crate) fn auflager(
+    i: usize,
+    achsen: &[[P2; 2]],
+    fest: &[[P2; 2]],
+    darf: impl Fn(Ziel) -> bool,
+) -> Glied {
     let a = &achsen[i];
     let lang = |s: &[P2; 2]| (s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]);
     let l = lang(a);
     let enden = [(0., a[0]), (l, a[1])];
     let mut gefunden = vec![];
-    for (nr, f) in fest.iter().enumerate() {
+    for (nr, f) in fest.iter().enumerate().filter(|(nr, _)| darf(Ziel::Fest(*nr))) {
         if f[0] == f[1] {
             let (x, d) = lot(a, f[0]);
             if d <= NAH {
@@ -201,7 +221,7 @@ fn auflager(i: usize, achsen: &[[P2; 2]], fest: &[[P2; 2]]) -> Glied {
             gefunden.extend(nah.map(|(x, _)| (*x, Ziel::Fest(nr))));
         }
     }
-    for (k, b) in achsen.iter().enumerate().filter(|(k, _)| *k != i) {
+    for (k, b) in achsen.iter().enumerate().filter(|(k, _)| *k != i && darf(Ziel::Stab(*k, 0.))) {
         for (x, p) in enden {
             let (y, d) = lot(b, p);
             // Träger, die sich nur an den Enden treffen, stützen sich nicht.
@@ -226,7 +246,7 @@ pub(super) fn traeger(
     let achsen: Vec<[P2; 2]> = alle.iter().map(|t| linie(t)).collect();
     let mut glieder: Vec<Glied> = (0..alle.len())
         .map(|i| {
-            let mut g = auflager(i, &achsen, fest);
+            let mut g = auflager(i, &achsen, fest, |_| true);
             let l = g.stab.laenge;
             g.stab.strecken.push(([0., l], [eigengewicht(alle[i], 1.), 0.]));
             g.stab
@@ -269,7 +289,7 @@ pub(super) fn traeger(
     }
     (werte, ab)
 }
-fn bemessen(t: &Bauteil, felder: &[Stab], dauer: Dauerlast, w: &mut Bauteilwert) {
+pub(crate) fn bemessen(t: &Bauteil, felder: &[Stab], dauer: Dauerlast, w: &mut Bauteilwert) {
     let groesste = |h: f64| -> Result<(f64, Grund), String> {
         let mehr = [eigengewicht(t, 1.) * (h / t.hoehe - 1.), 0.];
         let mut aus = (0., Grund::Biegung);

@@ -296,6 +296,7 @@ pub(crate) enum Action {
     Schmutzwasser, // SAN-04
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
+    Stabmodell, // STR-02, STR-05
     Kennzahlen, // LIVE-01
     Entscheidungen, // LIVE-04
     Tragwerk,        // STR-12
@@ -764,6 +765,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Gebäude mit dem Rechenkern aus KIONOV.struct rechnen und Werte am Bauteil zeigen"
+    ),
+    cmd!(
+        Action::Stabmodell,
+        "Stabmodell aus Stützen und Trägern",
+        "",
+        "rect",
+        "Schnittgrößen, Durchbiegung und Auflagerkräfte ansehen, Anschlüsse und Lager angeben"
     ),
     cmd!(
         Action::Trinkwassernetz,
@@ -1550,6 +1558,11 @@ impl Plan {
                 // STR-10: Die Werte erscheinen im Grundriss.
                 self.run_entry_action(Action::Plan);
                 self.tragwerkslauf_oeffnen()
+            }
+            Action::Stabmodell => {
+                // STR-02: Das Fenster steht neben dem Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.stabmodell_oeffnen()
             }
             Action::Trinkwassernetz => {
                 // SAN-01: Der Weg erscheint im Grundriss.
