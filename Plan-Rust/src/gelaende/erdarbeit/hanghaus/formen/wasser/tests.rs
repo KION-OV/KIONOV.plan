@@ -281,7 +281,7 @@ fn wasser_mulde_uebergibt_an_die_versickerung() {
     nahe(ohne, 25.2);
     nahe(mit, 27.);
     // Die Rückhaltung bekommt nichts davon.
-    assert!(zufluss(&b, false).unwrap().is_empty());
+    assert!(zufluss(&b, false, &[]).unwrap().is_empty());
 }
 
 #[test]

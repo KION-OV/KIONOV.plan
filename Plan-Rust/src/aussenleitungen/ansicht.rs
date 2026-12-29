@@ -34,7 +34,7 @@ pub(super) fn muster(h: Herkunft) -> Option<[f32; 2]> {
     }
 }
 
-pub(super) enum Form {
+pub(crate) enum Form {
     Linie { a: Pt, b: Pt, farbe: u32, kraeftig: bool, muster: Option<[f32; 2]> },
     Kreis { ort: Pt, radius: f64, farbe: u32 },
     /// Punkt ohne bekannte Tiefe.
@@ -42,7 +42,7 @@ pub(super) enum Form {
     Text { ort: Pt, text: String, farbe: u32 },
 }
 
-pub(super) fn zeichnung(e: &Aussenleitungen, laeufe: &[Lauf]) -> Vec<(Teil, Vec<Form>)> {
+pub(crate) fn zeichnung(e: &Aussenleitungen, laeufe: &[Lauf]) -> Vec<(Teil, Vec<Form>)> {
     let mut out = Vec::new();
     for l in laeufe {
         let Some(d) = e.leitungen.get(&l.id) else { continue };
@@ -85,7 +85,7 @@ pub(super) fn zeichnung(e: &Aussenleitungen, laeufe: &[Lauf]) -> Vec<(Teil, Vec<
 }
 
 /// Zeichnet am Bildschirm. `wahl` ist hervorgehoben.
-pub(super) fn malen(p: &Painter, formen: &[(Teil, Vec<Form>)], wahl: Option<Teil>, scale: f32, map: impl Fn(Pt) -> Pos2) {
+pub(crate) fn malen(p: &Painter, formen: &[(Teil, Vec<Form>)], wahl: Option<Teil>, scale: f32, map: impl Fn(Pt) -> Pos2) {
     for (t, formen) in formen {
         let gewaehlt = wahl == Some(*t);
         for f in formen {

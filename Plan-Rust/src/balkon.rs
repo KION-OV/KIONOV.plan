@@ -304,6 +304,23 @@ impl Angabe {
     pub fn flaeche(&self) -> f64 {
         crate::platte::flaeche(&self.umriss)
     }
+    /// REG-04: Wo Rinne oder Ablauf das Wasser abgeben. Eine genaue Lage gibt
+    /// es am Balkon nicht. Es gilt die Mitte der tiefen Kante, sonst die Mitte
+    /// der Eckpunkte. Über die Kante läuft das Wasser frei ab.
+    pub(crate) fn ablaufort(&self) -> Option<Pt> {
+        let weg = self.entwaesserung.as_ref()?.weg;
+        match (weg, &self.gefaelle) {
+            (Wasserweg::Kante, _) => None,
+            (Wasserweg::Rinne, Some(g)) => {
+                let (a, b) = self.kante(g.nach);
+                Some((a + b) * 0.5)
+            }
+            _ => {
+                let n = self.umriss.len().max(1) as f64;
+                Some(self.umriss.iter().fold(Pt::default(), |s, &p| s + p) * (1. / n))
+            }
+        }
+    }
     pub(crate) fn kante(&self, i: usize) -> (Pt, Pt) {
         let n = self.umriss.len();
         (self.umriss[i % n], self.umriss[(i + 1) % n])

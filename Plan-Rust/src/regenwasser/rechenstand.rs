@@ -66,6 +66,22 @@ fn dachstand(b: &Book) -> String {
     }
 }
 
+fn regeneingabe(g: &Regen, wert: f64, einheit: &str) -> Eingabe {
+    let quelle = format!(
+        "{} · {} l/(s·ha) über {} min",
+        g.beleg.quelle, g.spende, g.dauer
+    );
+    Eingabe::neu(Art::Randbedingung, wert, einheit, &quelle, &g.beleg.stand)
+}
+/// REG-04: Regenspende und Regendauer für Mengen auf dem Grundstück, auch ohne
+/// Dach.
+pub(super) fn regenspende(r: &mut Rechenmodell, e: &Entwaesserung) {
+    if let Some(g) = &e.regen {
+        r.eingabe("regen/spende", regeneingabe(g, g.spende, "l/(s·ha)"));
+        r.eingabe("regen/dauer", regeneingabe(g, g.dauer, "min"));
+    }
+}
+
 /// Rechenmodell aus dem ermittelten Netz und den belegten Eingaben.
 pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
     if n.teilflaechen.is_empty() {
@@ -85,20 +101,7 @@ pub(super) fn modell(b: &Book, n: &Netz) -> R<Rechenmodell> {
         ..Default::default()
     };
     if let Some(g) = &e.regen {
-        let quelle = format!(
-            "{} · {} l/(s·ha) über {} min",
-            g.beleg.quelle, g.spende, g.dauer
-        );
-        r.eingabe(
-            "regen/spende",
-            Eingabe::neu(
-                Art::Randbedingung,
-                g.spende,
-                "l/(s·ha)",
-                &quelle,
-                &g.beleg.stand,
-            ),
-        );
+        r.eingabe("regen/spende", regeneingabe(g, g.spende, "l/(s·ha)"));
     }
     for (dach, w) in &e.beiwerte {
         r.eingabe(

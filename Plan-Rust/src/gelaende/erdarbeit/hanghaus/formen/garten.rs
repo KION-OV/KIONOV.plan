@@ -12,6 +12,7 @@ use crate::ausbau::geometrie as bau;
 pub(super) mod beispiel;
 pub(crate) mod bilanz;
 pub(crate) mod fachauftrag;
+pub(crate) mod karte; // REG-04
 pub(crate) mod koerper;
 pub(super) mod konflikt;
 pub(crate) mod tabelle;

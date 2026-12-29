@@ -26,6 +26,7 @@ mod rechenstand;
 pub(crate) mod speicher; // REG-02
 #[cfg(test)]
 mod tests;
+pub(crate) mod verbund; // REG-04
 mod versickerung; // REG-03
 mod vorgang;
 
@@ -35,9 +36,9 @@ pub(crate) use fenster::Editor;
 pub(crate) use netz::{Befund, Netz, Stufe};
 #[allow(unused_imports)]
 pub(crate) use rechenstand::{auswerten, Auswertung};
-#[allow(unused_imports)]
-pub(crate) use speicher::dateien; // REG-02
+pub(crate) use speicher::dateien_mit as dateien; // REG-02, REG-04
 pub(crate) use speicher::FACHAUFTRAG as ANLAGENAUFTRAG; // KI-10
+pub(crate) use verbund::FACHAUFTRAG as VERBUNDAUFTRAG; // REG-04
 pub(crate) use vorgang::{Vorgang, Wechsel};
 
 type R<T> = Result<T, String>;
@@ -270,6 +271,9 @@ pub(crate) struct Entwaesserung {
     /// REG-03: Boden, Grundwasser, Mulde oder Rigole, Regenreihe und Fallrohre.
     #[serde(skip_serializing_if = "Block::is_empty")]
     pub versickerung: Block,
+    /// REG-04: Ziele der Leitungen und Beiwerte von Vorbauten und Balkonen.
+    #[serde(skip_serializing_if = "verbund::Verbund::is_empty")]
+    pub verbund: verbund::Verbund,
 }
 impl Entwaesserung {
     pub fn is_empty(&self) -> bool {
@@ -291,6 +295,7 @@ impl Entwaesserung {
         self.rueckhaltung
             .pruefe(&speicher::RUECKHALTUNG, "Rückhaltung")?;
         versickerung::pruefe(&self.versickerung)?;
+        self.verbund.pruefe()?;
         let mut ids = BTreeSet::new();
         let mut traufen = BTreeSet::new();
         for r in &self.rinnen {

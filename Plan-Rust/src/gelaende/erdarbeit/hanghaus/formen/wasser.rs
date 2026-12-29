@@ -18,6 +18,7 @@ pub(super) mod fluss;
 #[cfg(test)]
 mod tests;
 pub(super) mod urteil;
+pub(crate) mod verbund; // REG-04
 pub(super) mod vorgang;
 use fluss::{
     regen::{regenhoehe, Bilanz},
@@ -628,13 +629,14 @@ pub(crate) fn uebergabe(b: &Book) -> R<Vec<Uebergabe>> {
     let stand = Stand::von(&b.site, &Umgebung::aus(b).gebaeude)?;
     Ok(stand.uebergabe())
 }
-/// Anlagen, die in die Rückhaltung oder in die Versickerung einleiten.
-pub(crate) fn zufluss(b: &Book, versickerung: bool) -> R<Vec<Uebergabe>> {
+/// Anlagen, die in die Rückhaltung oder in die Versickerung einleiten. `dazu`
+/// nennt Anlagen, die ihre Leitung dorthin führt (REG-04).
+pub(crate) fn zufluss(b: &Book, versickerung: bool, dazu: &[String]) -> R<Vec<Uebergabe>> {
     let mut v = uebergabe(b)?;
     v.retain(|u| match u.abgabe {
         Some(Abgabe::Rueckhaltung {}) => !versickerung,
         Some(Abgabe::Versickerung {}) => versickerung,
-        _ => false,
+        _ => dazu.contains(&u.kennung),
     });
     Ok(v)
 }

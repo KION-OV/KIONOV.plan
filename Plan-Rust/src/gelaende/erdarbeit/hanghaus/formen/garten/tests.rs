@@ -712,3 +712,20 @@ fn garten_bedienung_am_einstieg() {
     assert!(t.p.apply_step(false).unwrap());
     assert_eq!(t.p.book.site, vorher);
 }
+
+/// REG-04: Die Karte im Bereich „Grundstück“ zeigt alle Freianlagen. Bestand
+/// und Entfall sind gestrichelt, entfallende Bäume ohne Krone.
+#[test]
+fn freianlagen_fuer_die_grundstueckskarte() {
+    let f = Fall::garten();
+    let g = f.g();
+    let zuege = f.s.site.freianlagen();
+    let linien: usize = g.linien.iter().map(|l| l.zerlegt()).map(|(a, b)| a.len() + b.len()).sum();
+    let kronen = g.baeume.iter().filter(|b| b.krone.is_some() && b.zustand != Zustand::Entfall).count();
+    let soll = g.flaechen.len() + linien + g.baeume.len() + kronen + g.dinge.len();
+    assert_eq!(zuege.len(), soll);
+    let erste = &zuege[0];
+    assert_eq!(erste.punkte.len(), g.flaechen[0].ring.len() + 1);
+    assert_eq!(erste.gestrichelt, g.flaechen[0].zustand != Zustand::Planung);
+    assert!(Site::default().freianlagen().is_empty());
+}

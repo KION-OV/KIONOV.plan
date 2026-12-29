@@ -1,6 +1,7 @@
 //! LAND-10 · Übergabepunkte des Hauses an die Leitungen im Außenbereich.
 //! Gelesen werden die Zentralen des Leitungsnetzes und die Fallrohre der
-//! Dachentwässerung. Die Kennung bleibt, solange das Bauteil besteht.
+//! Dachentwässerung, dazu Anlagen im Gelände, Vorbauten und Balkone (REG-04).
+//! Die Kennung bleibt, solange das Bauteil besteht.
 use super::*;
 use crate::aussenleitungen::Sparte;
 
@@ -44,6 +45,13 @@ pub(crate) fn uebergaben(d: &Doc, b: &Book) -> Vec<Uebergabe> {
             hoehe: Some(n.height(b)),
         });
     }
+    out.extend(regenquellen(d, b));
+    out
+}
+
+/// Stellen, an denen Regenwasser in eine Leitung gelangt.
+pub(crate) fn regenquellen(d: &Doc, b: &Book) -> Vec<Uebergabe> {
+    let mut out = Vec::new();
     let daecher = crate::baukoerper::dach::daecher(b);
     for f in &b.regenwasser.fallrohre {
         if matches!(f.ziel, Some(crate::regenwasser::Ziel::Dach { .. })) {
@@ -62,6 +70,23 @@ pub(crate) fn uebergaben(d: &Doc, b: &Book) -> Vec<Uebergabe> {
             ort,
             hoehe: None,
         });
+    }
+    // Die Höhen von Rinne, Ablauf und Schacht sagen nichts über die Leitung.
+    let mut dazu = |kennung: String, name: String, ort: Pt| {
+        out.push(Uebergabe { kennung, name, sparte: Sparte::Regenwasser, ort, hoehe: None });
+    };
+    for a in crate::gelaende::erdarbeit::hanghaus::formen::wasser::verbund::anlagenorte(b) {
+        dazu(format!("anlage/{}", a.kennung), format!("{} {} {}", a.art, a.kennung, a.name), a.ort);
+    }
+    for v in crate::vorbau::regenflaechen(d, b) {
+        if let Some(ort) = v.ort {
+            dazu(format!("vorbau/{}", v.id), format!("Fallrohr {}", v.name), ort);
+        }
+    }
+    for x in b.balkone.liste.values() {
+        if let Some(ort) = x.angabe.ablaufort() {
+            dazu(format!("balkon/{}", x.kennung().text()), x.titel(), ort);
+        }
     }
     out
 }
