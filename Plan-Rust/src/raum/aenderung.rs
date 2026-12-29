@@ -80,7 +80,8 @@ impl Change {
         }
         // BIM-15: Eine versetzte Öffnung ändert auch das Fassadenraster.
         // BIM-39: Ebenso das Raster einer Glastrennwand und ihre Nachbarn.
-        if !b.fassaden.is_empty() || !b.glaswaende.is_empty() {
+        // KOD-06: Ein Durchbruch liegt nicht in der versetzten Öffnung.
+        if !b.fassaden.is_empty() || !b.glaswaende.is_empty() || !b.durchbrueche.leer() {
             return None;
         }
         // Flügel, Kasten und Läden der Öffnung sowie Bekleidung, Laibung und

@@ -141,6 +141,7 @@ mod stellplatz; // BIM-42
 mod balkon; // BIM-32
 mod aussenleitungen; // LAND-10
 mod kollision; // KOD-05
+mod durchbruch; // KOD-06
 mod keller; // BIM-37
 mod schornstein; // BIM-37
 mod werkbereich; // BIM-37

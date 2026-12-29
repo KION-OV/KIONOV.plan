@@ -4,6 +4,7 @@ use super::*;
 mod ansicht;
 pub(crate) mod durchbruch;
 pub(crate) mod gesamt; // KOD-05
+mod koerper; // KOD-06
 pub(crate) mod oeffnungen;
 mod route;
 pub(crate) mod umleitung;
@@ -393,14 +394,25 @@ fn steht_auf(lo: Pt, hi: Pt, umriss: &[Pt], loecher: &[(Pt, Pt)], ringe: &[Vec<P
     let rest = platte::dreiecke(&platte::ringe(&eck(lo, hi), &[], &offen));
     rest.iter().map(|t| schnittflaeche(t, umriss)).sum::<f64>() > EPS
 }
-/// BIM-47: Freie Öffnungen in der Platte unter Geschoss `ix`. Schornstein,
-/// Aufzug und Rampe füllen ihre Öffnung selbst, dort bleibt die Platte ein
-/// Hindernis.
-fn freie_oeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
+/// Bereiche der Platte unter Geschoss `ix`, die ein Aufzug oder eine Rampe
+/// ausfüllt (`gefuellt`) oder die frei bleiben.
+fn bereiche(b: &Book, ix: usize, gefuellt: bool) -> Vec<Vec<Pt>> {
     use crate::teilgeschoss::Art;
     let aufzug = |id: u32| b.erschliessung.schaechte.values().any(|s| s.bereich == id && s.angabe.aufzug.is_some());
-    let frei = b.teilebenen.bereiche.values().filter(|l| l.offen_auf(ix) && l.art != Art::Rampe && !aufzug(l.id));
-    frei.map(|l| l.kontur.clone()).collect()
+    let offen = b.teilebenen.bereiche.values().filter(|l| l.offen_auf(ix));
+    offen.filter(|l| (l.art == Art::Rampe || aufzug(l.id)) == gefuellt).map(|l| l.kontur.clone()).collect()
+}
+/// BIM-47: Freie Öffnungen in der Platte unter Geschoss `ix`.
+fn freie_oeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
+    bereiche(b, ix, false)
+}
+/// KOD-06: Öffnungen, in denen ein Schornstein, ein Aufzug oder eine Rampe
+/// steht. Das Hindernis ist dort dieses Bauteil, siehe [`koerper`].
+fn gefuellte_oeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
+    let mut out = bereiche(b, ix, true);
+    out.extend(crate::erschliessung::grube::loecher(b, ix));
+    out.extend(crate::schornstein::oeffnungen(b, ix));
+    out
 }
 /// BIM-47: Öffnungen der Dacheinbauten in der Dachplatte.
 fn dachloecher(b: &Book) -> Vec<Vec<Pt>> {
@@ -569,7 +581,7 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
         if let Some(h) = &b.house {
             let plate = &h.levels[ix].plate;
             let loecher = h.loecher(ix);
-            let ringe = freie_oeffnungen(b, ix);
+            let ringe = gesamt::plattenoeffnungen(b, ix);
             record(
                 b.identity.key(&format!("slab/{ix}")),
                 format!("Platte · {}", b.level_name(ix)),
@@ -614,6 +626,10 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
                 );
             }
         }
+    }
+    // KOD-06: Schornstein, Aufzug und Rampe mit eigenem Körper.
+    for k in koerper::eigene(b, &|lo, hi| close_xy(lo, hi, width.max(height) + 2. * reserve)) {
+        record(k.key.clone(), k.titel.clone(), k.tiefe, false, &|clear| k.treffer(e, width, height, clear));
     }
     for v in &b.volumes.bodies {
         record(
@@ -696,6 +712,9 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
             },
         );
     }
+    // KOD-06: Ein hergestellter Durchbruch ist keine Überschneidung mehr.
+    let rohr = gesamt::Rohr::neu(e, [width, height]);
+    hits.retain(|h| !crate::durchbruch::frei(&h.key, &rohr, d, b));
     hits.sort_by(|x, y| {
         y.hard
             .cmp(&x.hard)

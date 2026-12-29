@@ -179,6 +179,7 @@ impl Analysis {
                     limits: q.limits(),
                     band: q.band(),
                     glas: b.glaswaende.zu(wall.id).cloned(), // BIM-39
+                    durchbruch: crate::durchbruch::wandflaeche(b, wall, q.openings), // KOD-06
                 };
                 let at = Place {
                     storey: level.clone(),
@@ -216,7 +217,7 @@ impl Analysis {
                     let layers = q.build().mengen(wall.id);
                     let prices = crate::kosten::for_wall(b, ix, q.openings, &layers);
                     let gross = wall.a.dist(wall.b) * wall.height;
-                    let deductions: f64 = shape.holes.iter().map(Opening::area).sum();
+                    let deductions = shape.abzug();
                     (prices, gross, deductions, gross - deductions)
                 };
                 let drawings = b.sheets.affected_views(b, ix, wall.id, q.openings);

@@ -7,6 +7,8 @@ pub(super) fn farbe(z: &Zustand) -> Color32 {
     match z {
         Zustand::Offen => RED,
         Zustand::Verfallen(_) | Zustand::Angefragt => WARNUNG,
+        Zustand::Durchbruch(..) if z.offen() => RED,
+        Zustand::Durchbruch(..) => WARNUNG,
         Zustand::Ausnahme => SUB,
     }
 }
@@ -16,7 +18,8 @@ impl Plan {
     /// gezeigten Planstand gehört.
     pub(crate) fn kollision_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         let angaben = &self.book.kollisionen;
-        if angaben.leer() {
+        self.durchbruch_zeichnen(p, o, scale); // KOD-06
+        if angaben.leer() && self.book.durchbruchsanfragen.leer() {
             return;
         }
         let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
