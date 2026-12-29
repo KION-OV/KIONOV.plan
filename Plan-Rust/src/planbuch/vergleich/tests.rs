@@ -44,6 +44,19 @@ fn geteilte_linie_und_verdeckte_linie_zaehlen_nicht() {
     assert!(gegen(&verdeckt(60.), &verdeckt(70.), Lesart::Zeichnung).gleich());
 }
 #[test]
+fn andere_zerlegung_derselben_flaeche_ist_keine_aenderung() {
+    let ecken = [pos2(10., 10.), pos2(40., 10.), pos2(40., 30.), pos2(10., 30.)];
+    let flaeche = |dreiecke: [[usize; 3]; 2]| {
+        let mut d = bild(60.);
+        for t in dreiecke {
+            d.path(t.map(|i| ecken[i]), 0xe5e8e7, 0.);
+        }
+        d
+    };
+    let (a, b) = (flaeche([[0, 1, 2], [0, 2, 3]]), flaeche([[0, 1, 3], [1, 2, 3]]));
+    assert!(gegen(&a, &b, Lesart::Zeichnung).gleich());
+}
+#[test]
 fn text_zaehlt_mit_inhalt_und_nicht_mit_seinem_platz() {
     let namen = |a: &str, b: &str, dx: f32| {
         let mut d = bild(50.);

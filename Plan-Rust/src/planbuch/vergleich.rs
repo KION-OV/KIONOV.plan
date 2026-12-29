@@ -292,6 +292,9 @@ impl<'a> Bild<'a> {
             }
             let mut p: Vec<Pos2> = p.iter().map(|q| *q + um).collect();
             let rahmen = Rect::from_points(&p);
+            // Schwerpunkt der Ecken: Bei einem rechtwinkligen Dreieck läge die
+            // Mitte des Rahmens genau auf der Schräge.
+            let mitte = (p.iter().fold(Vec2::ZERO, |a, q| a + q.to_vec2()) / p.len() as f32).to_pos2();
             if voll {
                 out.flaechen.push(Flaeche { reihe, punkte: p.clone(), rahmen });
                 p.push(p[0]);
@@ -307,7 +310,7 @@ impl<'a> Bild<'a> {
                 if voll {
                     let vorn = (s.a.x, s.a.y) <= (s.b.x, s.b.y);
                     let (von, bis) = if vorn { (s.a, s.b) } else { (s.b, s.a) };
-                    let seite = kreuz(bis - von, rahmen.center() - von) > 0.;
+                    let seite = kreuz(bis - von, mitte - von) > 0.;
                     let e = innen.entry(kante(&s)).or_default();
                     e.0 |= seite;
                     e.1 |= !seite;
