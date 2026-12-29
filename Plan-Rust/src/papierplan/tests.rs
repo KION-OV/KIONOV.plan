@@ -375,7 +375,7 @@ fn bestand_entsteht_in_einem_schritt() {
         let ist = r.unwrap_or_else(|| panic!("Raum bei {x}|{y} fehlt")).flaeche;
         assert!((ist - soll).abs() <= 0.25, "Raum bei {x}|{y}: {ist:.3} statt {soll} m²");
     }
-    assert!(p.book.rooms.records.iter().any(|r| r.info.name == "Flur"));
+    assert!(p.book.rooms.named_rooms().any(|r| r.2.contains("Flur")));
     // Türen schlagen auf dieselbe Seite auf wie auf dem Papier.
     for o in doc().items.iter().filter(|i| i.kind == Kind::Door && i.a.dist(i.b) < 2.) {
         let nah = p.doc.items.iter().filter(|i| i.kind == Kind::Door).map(|i| i.leaf().dist(o.leaf()));

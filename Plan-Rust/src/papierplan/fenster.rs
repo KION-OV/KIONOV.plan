@@ -468,7 +468,8 @@ impl Plan {
     fn papierplan_fertig(&mut self, f: Fertig) -> R<()> {
         match f {
             Fertig::Vorlage(e) => {
-                self.papierplan.waehlen(self.papierplan.blatt);
+                let blatt = self.papierplan.blatt;
+                self.papierplan.waehlen(blatt);
                 self.papierplan.einrichtung = Some(e);
             }
             Fertig::Gerade(e, bild, schritt) => {
@@ -685,10 +686,10 @@ fn einrichten_bild(ui: &mut Ui, c: &Context, groesse: Vec2, e: &mut Editor, x: &
     }
     let ecken = x.ecken.map(|p| a.hin(p));
     for i in 0..4 {
-        maler.line_segment([ecken[i], ecken[(i + 1) % 4]], Stroke::new(2., AQUA));
+        maler.line_segment([ecken[i], ecken[(i + 1) % 4]], Stroke::new(2.0_f32, AQUA));
     }
     for (p, name) in ecken.into_iter().zip(["1", "2", "3", "4"]) {
-        maler.circle(p, 10., HAUPT, Stroke::new(2., WHITE));
+        maler.circle(p, 10., HAUPT, Stroke::new(2.0_f32, WHITE));
         maler.text(p, Align2::CENTER_CENTER, name, FontId::proportional(12.), WHITE);
     }
 }
@@ -1165,5 +1166,5 @@ fn schrift(ui: &mut Ui, e: &Editor, b: &Blatt) -> Option<Tat> {
 
 /// Rahmen um eine Eingabe.
 fn karton(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    Frame::new().fill(PAPER).stroke(Stroke::new(1., EDGE)).corner_radius(9).inner_margin(10.).show(ui, add);
+    Frame::new().fill(PAPER).stroke(Stroke::new(1.0_f32, EDGE)).corner_radius(9).inner_margin(10.).show(ui, add);
 }

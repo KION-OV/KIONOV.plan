@@ -78,17 +78,17 @@ pub(super) fn karte(
 }
 
 pub(super) fn marke(maler: &Painter, p: Pos2, text: &str) {
-    maler.circle(p, 9., HAUPT, Stroke::new(2., WHITE));
+    maler.circle(p, 9., HAUPT, Stroke::new(2.0_f32, WHITE));
     maler.text(p, Align2::CENTER_CENTER, text, FontId::proportional(12.), WHITE);
 }
 pub(super) fn strecke(maler: &Painter, a: &Abbildung, punkte: &[Pt], name: &str) {
     if let [p, q] = punkte {
-        maler.line_segment([a.hin(*p), a.hin(*q)], Stroke::new(2.5, AQUA));
+        maler.line_segment([a.hin(*p), a.hin(*q)], Stroke::new(2.5_f32, AQUA));
         schild(maler, a.hin((*p + *q) * 0.5) - vec2(0., 14.), name, INK);
     }
     for p in punkte {
         let p = a.hin(*p);
-        maler.circle_stroke(p, 6., Stroke::new(2., HAUPT));
+        maler.circle_stroke(p, 6., Stroke::new(2.0_f32, HAUPT));
         maler.circle_filled(p, 1.5, HAUPT);
     }
 }
@@ -139,7 +139,7 @@ pub(super) fn vorschlag(maler: &Painter, a: &Abbildung, b: &Blatt, wahl: Option<
     teile.sort_by_key(|t| (gewaehlt(t), ebene(t)));
     for t in teile {
         let f = farbe(t);
-        let stift = Stroke::new(if gewaehlt(t) { 3.5 } else { 1.5 }, if gewaehlt(t) { AQUA } else { f });
+        let stift = Stroke::new(if gewaehlt(t) { 3.5_f32 } else { 1.5 }, if gewaehlt(t) { AQUA } else { f });
         let frage = if t.unsicher.is_some() && t.stand == Stand::Vorschlag { " ?" } else { "" };
         match &t.was {
             Was::Wand { a: p, b: q, dicke } => {
@@ -153,13 +153,13 @@ pub(super) fn vorschlag(maler: &Painter, a: &Abbildung, b: &Blatt, wahl: Option<
                 maler.add(Shape::convex_polygon(viereck(a, p, q, dicke), WHITE.gamma_multiply(0.85), stift));
                 match typ {
                     Typ::Fenster => {
-                        maler.line_segment([a.hin(p), a.hin(q)], Stroke::new(2., f));
+                        maler.line_segment([a.hin(p), a.hin(q)], Stroke::new(2.0_f32, f));
                     }
                     Typ::Tuer => {
                         if let Some(s) = anschlag {
                             let (band, u) = (if s.anfang { p } else { q }, richtung(p, q));
                             let n = Pt::new(-u.y, u.x) * if s.seite { *breite } else { -breite };
-                            maler.line_segment([a.hin(band), a.hin(band + n)], Stroke::new(2.5, f));
+                            maler.line_segment([a.hin(band), a.hin(band + n)], Stroke::new(2.5_f32, f));
                         }
                     }
                     Typ::Offen | Typ::Luecke => {}
@@ -172,7 +172,7 @@ pub(super) fn vorschlag(maler: &Painter, a: &Abbildung, b: &Blatt, wahl: Option<
                 maler.add(Shape::convex_polygon(viereck(a, *start, *ende, *breite), f.gamma_multiply(0.18), stift));
                 if let Some(auf) = aufwaerts {
                     let (p, q) = if *auf { (*start, *ende) } else { (*ende, *start) };
-                    maler.arrow(a.hin(p), a.hin(q) - a.hin(p), Stroke::new(2., f));
+                    maler.arrow(a.hin(p), a.hin(q) - a.hin(p), Stroke::new(2.0_f32, f));
                 }
                 schild(maler, a.hin((*start + *ende) * 0.5), &format!("{}{frage}", t.name()), f);
             }
@@ -199,7 +199,7 @@ pub(super) fn hinweise(maler: &Painter, a: &Abbildung, liste: &[pruefung::Hinwei
     for h in liste.iter().filter(|h| h.schwer || h.teil.is_none()) {
         if let Some(p) = h.punkt {
             let p = a.hin(p) + vec2(0., -16.);
-            maler.circle(p, 8., if h.schwer { RED } else { WARNUNG }, Stroke::new(1.5, WHITE));
+            maler.circle(p, 8., if h.schwer { RED } else { WARNUNG }, Stroke::new(1.5_f32, WHITE));
             maler.text(p, Align2::CENTER_CENTER, "!", FontId::proportional(12.), WHITE);
         }
     }
@@ -208,7 +208,7 @@ pub(super) fn hinweise(maler: &Painter, a: &Abbildung, liste: &[pruefung::Hinwei
 /// Zeichnet die Wände und Öffnungen eines anderen Blatts darüber.
 pub(super) fn vergleich(maler: &Painter, a: &Abbildung, b: &Blatt, anderes: &Blatt) {
     let hin = |p: Pt| b.lage.zurueck(anderes.lage.punkt(p));
-    let stift = Stroke::new(1.5, RED);
+    let stift = Stroke::new(1.5_f32, RED);
     for t in anderes.teile.iter().filter(|t| t.gilt()) {
         let umriss = match &t.was {
             Was::Wand { a: p, b: q, dicke } => viereck(a, hin(*p), hin(*q), *dicke),
@@ -260,7 +260,7 @@ pub(super) fn modell(ui: &mut Ui, plan: &Doc, punkte: &[Passpunkt], blick: &mut 
     let (r, a, maler) = karte(ui, vec2(breite, 220.), None, (o.x - u.x, o.y - u.y), blick, true);
     for w in &waende {
         let form = viereck(&a, w.a - u, w.b - u, w.thick);
-        maler.add(Shape::convex_polygon(form, NAVY.gamma_multiply(0.6), Stroke::new(1., NAVY)));
+        maler.add(Shape::convex_polygon(form, NAVY.gamma_multiply(0.6), Stroke::new(1.0_f32, NAVY)));
     }
     for (i, p) in punkte.iter().enumerate() {
         marke(&maler, a.hin(p.modell - u), &(i + 1).to_string());

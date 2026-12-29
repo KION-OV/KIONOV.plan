@@ -459,7 +459,7 @@ impl Pdf {
         let (y0, y1) = (kasten[1].min(kasten[3]), kasten[1].max(kasten[3]));
         let (b, h) = (x1 - x0, y1 - y0);
         // 300 Punkte je Zoll, bei großen Blättern weniger.
-        let k = (300. / 72.).min(8000. / b.max(h)).min((36e6 / (b * h)).sqrt());
+        let k = f64::min(300. / 72., 8000. / b.max(h)).min((36e6 / (b * h)).sqrt());
         let dreh = (self.zahl(s, "Rotate").unwrap_or(0.) / 90.).round().rem_euclid(4.) as u8;
         let ctm = match dreh {
             0 => [k, 0., 0., -k, -x0 * k, y1 * k],

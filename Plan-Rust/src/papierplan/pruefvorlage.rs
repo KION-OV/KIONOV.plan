@@ -10,7 +10,6 @@ use crate::{
     kern::{Doc, Kind, Pt},
     referenzgebaeude, referenzwohnhaus,
 };
-use std::io::Write;
 
 const B: usize = 1782;
 const H: usize = 1260;
@@ -279,7 +278,9 @@ pub(crate) fn foto(g: &Grau) -> R<Grau> {
 }
 
 /// Eine PDF-Seite mit dem Bild als Flate-Strom, 10 Punkte Rand ringsum.
+#[cfg(test)]
 pub(crate) fn pdf(g: &Grau) -> Vec<u8> {
+    use std::io::Write;
     let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
     // Schreiben in den Arbeitsspeicher schlägt nicht fehl.
     let _ = packer.write_all(&g.px);
