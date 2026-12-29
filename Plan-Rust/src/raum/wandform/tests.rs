@@ -95,7 +95,9 @@ fn ausgeblendete_wand_hinterlaesst_keine_freien_flaechen() {
     let mut sc = szene(&doc, &book);
     sc.ohne_freie(GENEIGT);
     assert_eq!(sc.volumes.len(), fenster);
-    assert!(sc.volumes[..] == ganz.volumes[ganz.freie.iter().find(|f| f.0 == GENEIGT + 10).unwrap().1.clone()]);
+    let bereich = ganz.freie.iter().find(|f| f.0 == GENEIGT + 10).unwrap().1.clone();
+    let werte = |t: &[([V; 3], Rgb)]| t.iter().map(|(p, f)| (p.map(|v| [v.0, v.1, v.2]), *f)).collect::<Vec<_>>();
+    assert!(werte(&sc.volumes) == werte(&ganz.volumes[bereich]));
     sc.ohne_freie(GENEIGT + 10);
     assert!(sc.volumes.is_empty() && sc.freie.is_empty());
 }

@@ -113,7 +113,7 @@ fn blech_und_fensterbank_folgen_der_neigung() {
     let items = Elements::new(&doc);
     let (w, o) = (items.get(&GENEIGT).unwrap(), items.get(&(GENEIGT + 10)).unwrap());
     let formen = Formen::neu(&book, &items);
-    let wand = crate::schichten::einzelwand(&doc, &book, w, &[*o]).unwrap();
+    let wand = crate::schichten::einzelwand(&doc, &book, w, &[o]).unwrap();
     let v = Page { left: 0., k: 100., ff: 0., top: 0. };
     let p = crate::schnitt::berechne(&doc, Pt::new(2., -1.), Pt::new(2., 1.5));
     let mut b = Bild::default();

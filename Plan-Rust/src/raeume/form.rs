@@ -184,6 +184,11 @@ fn einfach(ring: &[Pt]) -> bool {
 }
 
 impl Raum {
+    /// Raum zwischen geraden Wänden für Prüfungen.
+    #[cfg(test)]
+    pub(crate) fn gerade(punkte: Vec<Pt>, waende: Vec<u32>, mitte: Pt, flaeche: f64) -> Self {
+        Self { achsen: punkte.clone(), mitte, flaeche, innen: true, punkte, waende, kontur: None, bogen: None }
+    }
     fn schraeg(&self) -> Option<&Kontur> {
         self.kontur.as_deref().filter(|k| !k.kronen.is_empty())
     }
