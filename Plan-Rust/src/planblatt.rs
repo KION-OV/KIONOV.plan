@@ -1108,8 +1108,11 @@ pub(crate) fn unterlage(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<D
         None if ix == 0 => doc,
         _ => return Err("Das Geschoss fehlt.".into()),
     };
+    // Gezeichnete Maße, Leuchten und Auslässe stehen im jeweiligen Fachplan.
+    let mut bau = model.clone();
+    bau.items.retain(|i| !matches!(i.kind, Kind::Dim | Kind::Light | Kind::Air));
     let mut d = Drawing::default();
-    bauteile(&mut d, doc, book, model, m, ix, &View::neu(model, m.scale));
+    bauteile(&mut d, doc, book, &bau, m, ix, &View::neu(model, m.scale));
     Ok(d)
 }
 /// Zeichnet alle Bauteile eines Geschosses und liefert die belegten Flächen.

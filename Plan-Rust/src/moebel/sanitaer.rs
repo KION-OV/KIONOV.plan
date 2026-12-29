@@ -14,6 +14,11 @@ pub(crate) struct Sanitaerobjekt {
     halb: [f64; 2],
 }
 impl Sanitaerobjekt {
+    /// PLN-19: Umriss im Grundriss. Eine Spüle hat nur ihre Rückseite.
+    pub fn umriss(&self) -> [Pt; 4] {
+        let (u, v) = (self.achse * self.halb[0], normal(self.achse) * self.halb[1]);
+        [self.mitte - u - v, self.mitte + u - v, self.mitte + u + v, self.mitte - u + v]
+    }
     /// Abstand eines Punkts zum Umriss im Grundriss, innerhalb 0.
     pub fn abstand(&self, p: Pt) -> f64 {
         let v = p - self.mitte;

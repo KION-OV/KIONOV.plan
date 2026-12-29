@@ -74,10 +74,9 @@ impl Kontur {
     }
     /// Längste Kante als Hauptrichtung, nach rechts oder unten.
     fn richtung(&self) -> Pt {
-        let laenger = |x: &(Pt, Pt), y: &(Pt, Pt)| (x.0.dist(x.1) + GLEICH < y.0.dist(y.1)).then_some(());
         let mut best = self.kante(0);
         for k in self.kanten() {
-            if laenger(&best, &k).is_some() {
+            if k.0.dist(k.1) > best.0.dist(best.1) + GLEICH {
                 best = k;
             }
         }
@@ -157,6 +156,8 @@ pub(crate) struct Einmessung {
     pub offen: BTreeMap<u32, &'static str>,
     /// Tiefe hinter der Rohkante für Punkte in der Wand.
     pub tiefen: BTreeMap<u32, f64>,
+    /// Richtung von der Wand in den Raum für Punkte an oder in einer Wand.
+    pub normalen: BTreeMap<u32, Pt>,
 }
 impl Einmessung {
     /// Zahl der Ketten, die einen Punkt nennen. Ein Punkt an der Wand braucht
@@ -242,6 +243,7 @@ pub(crate) fn einmessen(rohbau: &Rohbau, konturen: &[Kontur], punkte: &[Messpunk
             if l.tiefe > 0. {
                 out.tiefen.insert(p.id, l.tiefe);
             }
+            out.normalen.insert(p.id, konturen[l.kontur].hinaus(l.kante));
             wand.entry((l.kontur, l.kante)).or_default().push((l.station, *p));
         } else if let Some(k) = konturen.iter().position(|k| !k.aussen && k.umschliesst(p.ort)) {
             frei.entry(k).or_default().push(*p);
