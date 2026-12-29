@@ -13,7 +13,8 @@
 //!
 //! **Fußbodenheizung:** q = K_H · Δθ und Φ = q · A nach dem Aufbau von
 //! EN 1264. K_H und die Grenzwärmestromdichte nennt der Hersteller für
-//! Verlegeabstand und Bodenbelag. Darüber hinaus wird nichts angerechnet. Die
+//! Verlegeabstand und Bodenbelag. Darüber hinaus wird nichts angerechnet. Eine
+//! zulässige Bodentemperatur begrenzt ebenso, eine der beiden Grenzen genügt. Die
 //! mittlere Bodentemperatur folgt aus der Basiskennlinie
 //! q = 8,92 · (θF − θi)^1,1.
 //!
@@ -31,7 +32,10 @@ pub(super) const DECKUNG: (&str, u32) = ("Deckung der Heizlast durch Heizfläche
 /// Halbe letzte angezeigte Stelle in W. Kleinere Abweichungen zählen nicht.
 const GENAU_W: f64 = 0.05;
 /// Basiskennlinie der Fußbodenheizung in W/m² und K.
-const BASIS: (f64, f64) = (8.92, 1.1);
+pub(crate) const BASIS: (f64, f64) = (8.92, 1.1);
+/// Ab dieser Nummer stammen Heizflächen aus der verlegten Fußbodenheizung
+/// (HEI-03). Sie stehen nie im Projekt, sondern entstehen beim Rechnen.
+pub(crate) const AUS_VERLEGUNG: u32 = 9000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -222,6 +226,13 @@ pub(super) fn kreis_entfernen(h: &mut Heizung, nr: u32) -> R<String> {
     h.kreise.remove(&nr);
     Ok(text)
 }
+/// Abgeleitete Heizflächen lassen sich nur in ihrer Verlegung ändern.
+fn aus_verlegung(nr: Option<u32>) -> R<()> {
+    if nr.is_some_and(|n| n >= AUS_VERLEGUNG) {
+        return Err("Diese Heizfläche folgt aus den verlegten Kreisen. Bitte unter „Fußbodenheizung“ ändern.".into());
+    }
+    Ok(())
+}
 /// Heizfläche anlegen oder ganz ersetzen. Unveränderte Werte behalten ihre
 /// Quelle und Eingaberevision.
 pub(super) fn flaeche_setzen(
@@ -230,6 +241,7 @@ pub(super) fn flaeche_setzen(
     nr: Option<u32>,
     neu: &Flaechenangabe,
 ) -> R<String> {
+    aus_verlegung(nr)?;
     let raum = h.raeume.get(&z.key);
     let alt = match nr {
         None => None,
@@ -266,6 +278,7 @@ pub(super) fn flaeche_setzen(
     Ok(text)
 }
 pub(super) fn flaeche_entfernen(h: &mut Heizung, raum: &str, nr: u32) -> R<String> {
+    aus_verlegung(Some(nr))?;
     let fehlt = "Die Heizfläche fehlt.";
     let r = h.raeume.get_mut(raum).ok_or(fehlt)?;
     let f = r.heizflaechen.remove(&nr).ok_or(fehlt)?;
@@ -278,7 +291,7 @@ pub(super) fn flaeche_entfernen(h: &mut Heizung, raum: &str, nr: u32) -> R<Strin
 
 /// Logarithmische Übertemperatur in K. Ein Rücklauf auf Raumtemperatur hätte
 /// kein Ergebnis und wird mit Grund abgelehnt.
-fn uebertemperatur(vorlauf: f64, ruecklauf: f64, raum: f64) -> R<f64> {
+pub(crate) fn uebertemperatur(vorlauf: f64, ruecklauf: f64, raum: f64) -> R<f64> {
     waermer(vorlauf, ruecklauf)?;
     if ruecklauf <= raum {
         return Err(format!(
@@ -322,15 +335,19 @@ pub(super) fn fussboden(w: &Werte) -> R<Ausgabe> {
     let (raum, dt) = betrieb(w)?;
     let flaeche = angabe(w, Groesse::Heizflaeche)?;
     let rechnerisch = angabe(w, Groesse::Waermekennwert)? * dt;
-    let hersteller = angabe(w, Groesse::Grenzwaermestrom)?;
+    let g = Groesse::Grenzwaermestrom;
+    let hersteller = eigen(w, kurzname(g), g.einheit())?;
     let g = Groesse::Bodentemperatur;
     let boden_max = eigen(w, kurzname(g), g.einheit())?;
     if boden_max.is_some_and(|t| t <= raum) {
         return Err("Die zulässige Bodentemperatur liegt nicht über der Raumtemperatur.".into());
     }
+    if hersteller.is_none() && boden_max.is_none() {
+        return Err(format!("{} fehlt.", Groesse::Grenzwaermestrom.name()));
+    }
     let (basis, hoch) = BASIS;
     let aus_boden = boden_max.map(|t| basis * (t - raum).powf(hoch));
-    let grenze = hersteller.min(aus_boden.unwrap_or(f64::INFINITY));
+    let grenze = hersteller.unwrap_or(f64::INFINITY).min(aus_boden.unwrap_or(f64::INFINITY));
     let q = rechnerisch.min(grenze);
     let mut out = Ausgabe::default();
     out.wert("leistung", q * flaeche)
@@ -342,7 +359,7 @@ pub(super) fn fussboden(w: &Werte) -> R<Ausgabe> {
         out.zwischenwert("stromdichte_bodengrenze", v, "W/m²");
     }
     if rechnerisch > grenze {
-        let grund = if hersteller <= grenze {
+        let grund = if hersteller.is_some_and(|h| h <= grenze) {
             "Der Hersteller lässt"
         } else {
             "Die zulässige Bodentemperatur lässt"

@@ -142,6 +142,7 @@ mod aussenleitungen; // LAND-10
 mod kollision; // KOD-05
 mod keller; // BIM-37
 mod schornstein; // BIM-37
+mod fussbodenheizung; // HEI-03
 mod werkbereich; // BIM-37
 mod schichten;
 mod schnitt;

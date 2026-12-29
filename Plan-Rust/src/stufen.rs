@@ -425,6 +425,7 @@ impl Plan {
         self.aussenleitungen_nachpruefen(); // LAND-10
         crate::werkbereich::nachpruefen::<crate::keller::Bereich>(self); // BIM-37
         crate::werkbereich::nachpruefen::<crate::schornstein::Bereich>(self); // BIM-37
+        crate::werkbereich::nachpruefen::<crate::fussbodenheizung::Bereich>(self); // HEI-03
         let Some(j) = self.st.job.as_ref() else {
             return;
         };

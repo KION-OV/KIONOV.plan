@@ -72,6 +72,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             erschliessung => "Rampen, Schächte und Aufzüge",
             keller => "Kellerabdichtung",
             schornsteine => "Schornsteine und Feuerstätten",
+            fussbodenheizung => "Fußbodenheizung",
             brandschutz => "Brandabschnitte",
             barrierefrei => "Bewegungsflächen",
             vorbauten => "Vordächer und Wintergärten",
@@ -181,6 +182,10 @@ fn hindernisse(doc: &Doc, book: &Book) -> R<()> {
     }
     if !book.erschliessung.is_empty() {
         return Err("Rampen, Schächte und Aufzüge lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren.".into());
+    }
+    // HEI-03
+    if !book.fussbodenheizung.is_empty() {
+        return Err("Die Fußbodenheizung lässt sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu anlegen.".into());
     }
     if !book.schornsteine.is_empty() {
         return Err("Schornsteine und Feuerstätten lassen sich nicht spiegeln. Das Haus ohne Spiegelung kopieren oder sie vorher entfernen und danach neu setzen.".into());

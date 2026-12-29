@@ -74,6 +74,8 @@ pub(super) fn heizflaechen(
                     format!("{name}/{}", kurzname(g)),
                     eingabe(g, Art::Kennwert, k, &objekt),
                 ),
+                // HEI-03: Eine zulässige Bodentemperatur begrenzt ebenso.
+                None if g == Groesse::Grenzwaermestrom && f.werte.contains_key(&Groesse::Bodentemperatur) => {}
                 None if f.art.noetig().contains(&g) => offen.push(format!("{} fehlt", g.name())),
                 None => {}
             }

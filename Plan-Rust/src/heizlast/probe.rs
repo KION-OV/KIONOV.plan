@@ -4,6 +4,7 @@ use super::auftrag::Auftrag;
 use super::heizflaeche::{Flaechenangabe, Flaechenart};
 use super::*;
 use crate::analyse::raumhuelle::{Aufbau, Nach, Raumhuelle};
+use crate::kern::Pt;
 use std::collections::BTreeSet;
 
 impl crate::app::Plan {
@@ -106,5 +107,37 @@ impl crate::app::Plan {
         self.heizlast_oeffnen(None);
         self.heizlast.raum = raum;
         Ok(())
+    }
+
+    /// HEI-03: Angaben der Handrechnung zur Fußbodenheizung. `raeume` nennt je
+    /// Raum eine Stelle und seine Temperatur, `kreise` Vorlauf und Rücklauf.
+    pub(crate) fn heizlast_handrechnung(&mut self, raeume: &[(Pt, f64)], kreise: &[(&str, f64, f64)]) -> R<()> {
+        use crate::analyse::raumhuelle::Art;
+        let quelle = Quelle { titel: "Synthetischer Prüfwert".into(), stand: "HEI-03".into() };
+        let m = Raumhuelle::lesen(&self.doc, &self.book);
+        let mut liste = Vec::new();
+        for (groesse, wert) in
+            [(Groesse::Aussentemperatur, -12.), (Groesse::Erdreichtemperatur, 8.), (Groesse::Luftwaerme, 0.35)]
+        {
+            liste.push(Auftrag::Projektwert { groesse, wert, quelle: quelle.clone() });
+        }
+        for (p, wert) in raeume {
+            let z = m.zonen.iter().find(|z| crate::platte::decke::werkzeug::innen(&z.kontur, *p));
+            let key = z.ok_or("Der Raum fehlt.")?.key.clone();
+            liste.push(Auftrag::Raumtemperatur { raeume: vec![key.clone()], wert: *wert, quelle: quelle.clone() });
+            liste.push(Auftrag::Luftwechsel { raeume: vec![key], wert: 0.5, quelle: quelle.clone() });
+        }
+        for (art, wert) in
+            [(Art::Aussenwand, 0.25), (Art::Innenwand, 1.5), (Art::Tuer, 2.), (Art::Dach, 0.2), (Art::Boden, 0.3)]
+        {
+            let teile = m.zonen.iter().flat_map(|z| &z.teile).filter(|t| t.art == art);
+            let bauteile: BTreeSet<String> = teile.map(|t| t.key.clone()).collect();
+            liste.push(Auftrag::UWert { bauteile: bauteile.into_iter().collect(), wert, quelle: quelle.clone() });
+        }
+        for (name, vorlauf, ruecklauf) in kreise {
+            let (nr, name) = (None, (*name).to_owned());
+            liste.push(Auftrag::Heizkreis { nr, name, vorlauf: *vorlauf, ruecklauf: *ruecklauf, quelle: quelle.clone() });
+        }
+        self.heizlast_ausfuehren(&liste).map(|_| ())
     }
 }

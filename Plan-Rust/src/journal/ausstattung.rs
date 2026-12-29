@@ -69,6 +69,7 @@ fields! {
     Kollisionen(kollisionen : crate::kollision::Pruefangaben) => "Kollisionsprüfung", // KOD-05
     Keller(keller : crate::keller::Keller) => "Kellerabdichtung", // BIM-37
     Schornstein(schornsteine : crate::schornstein::Schornsteine) => "Schornsteine und Feuerstätten", // BIM-37
+    Fussbodenheizung(fussbodenheizung : crate::fussbodenheizung::Fussbodenheizungen) => "Fußbodenheizung", // HEI-03
     Heizung(heizung : crate::heizlast::Heizung) => "Heizlast", // HEI-01
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34

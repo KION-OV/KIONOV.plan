@@ -79,7 +79,9 @@ impl Fenster {
             entwurf: self.entwurf.clone(),
         });
         self.felder.neu_laden();
-        match self.rechne(Raumhuelle::lesen(doc, book), &book.lueftung, &book.heizung) {
+        // HEI-03: Verlegte Kreise zählen als Heizflächen ihres Raums.
+        let kreise = crate::fussbodenheizung::Einsatz::neu(doc, book);
+        match self.rechne(Raumhuelle::lesen(doc, book), &book.lueftung, &book.heizung, &kreise) {
             Ok(b) => self.bild = Some(Arc::new(b)),
             Err(e) => {
                 self.bild = None;
@@ -87,16 +89,16 @@ impl Fenster {
             }
         }
     }
-    fn rechne(&mut self, modell: Raumhuelle, luft: &Lueftung, alt: &Heizung) -> R<Bild> {
+    fn rechne(&mut self, modell: Raumhuelle, luft: &Lueftung, alt: &Heizung, kreise: &crate::fussbodenheizung::Einsatz) -> R<Bild> {
         self.fehler = None;
-        let bisher = Bilanz::neu(&modell, luft, alt, &mut self.stand)?;
+        let bisher = Bilanz::neu(&modell, luft, &kreise.einsetzen(alt, &modell), &mut self.stand)?;
         if !self.entwurf.is_empty() {
             match anwenden(&self.entwurf, &modell, alt) {
                 Ok((heizung, texte)) => {
                     // Die Vorschau rechnet auf einer Kopie. Der übernommene
                     // Rechenstand bleibt unberührt.
                     let mut stand = self.stand.clone();
-                    let bilanz = Bilanz::neu(&modell, luft, &heizung, &mut stand)?;
+                    let bilanz = Bilanz::neu(&modell, luft, &kreise.einsetzen(&heizung, &modell), &mut stand)?;
                     return Ok(Bild {
                         modell,
                         heizung,

@@ -241,6 +241,10 @@ impl Plan {
             if zeile(ui, "Schornstein …", "", self.schornstein.open, false) && frei {
                 self.run_entry_action(Action::Schornstein);
             }
+            // HEI-03
+            if zeile(ui, "Fußbodenheizung …", "", self.fussbodenheizung.open, false) && frei {
+                self.run_entry_action(Action::Fussbodenheizung);
+            }
             // BIM-46
             if zeile(ui, "Wandformen …", "", self.wandformen.open, false) && frei {
                 self.run_entry_action(Action::Wandformen);

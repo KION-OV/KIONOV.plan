@@ -30,6 +30,8 @@ mod tests;
 
 pub(crate) use bilanz::Bilanz; // LIVE-03
 pub(crate) use fenster::Fenster;
+pub(crate) use bilanz::Deckung; // HEI-03
+pub(crate) use heizflaeche::{uebertemperatur, Flaechenart, AUS_VERLEGUNG, BASIS}; // HEI-03
 pub(crate) use heizflaeche::{Heizflaeche, Heizkreis}; // HEI-02
 
 type R<T> = Result<T, String>;

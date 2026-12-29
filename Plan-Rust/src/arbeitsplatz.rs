@@ -385,6 +385,8 @@ impl Plan {
             "ausbau" // SAN-06
         } else if self.tech.open || self.network.open || self.elektro.open || self.entwaesserung.open || self.solar.open {
             "ausbau"
+        } else if self.fussbodenheizung.open {
+            "ausbau" // HEI-03
         } else if self.dachsicherheit.open {
             "ausbau" // BIM-26
         } else if self.gruendach.open || self.dacheinbau.open || self.vorbau.open || self.flachdach.open || self.erschliessung.open || self.keller.open || self.schornstein.open || self.wandformen.open || self.dachrand.open || self.raumtypen.open || self.hausgruppe.open || self.halle.open || self.balkone.open {

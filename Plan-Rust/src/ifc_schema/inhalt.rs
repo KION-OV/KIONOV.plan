@@ -136,6 +136,10 @@ fn keller(_: &Doc, b: &Book) -> usize {
 fn schornsteine(_: &Doc, b: &Book) -> usize {
     b.schornsteine.zuege.len() + b.schornsteine.feuerstaetten.len()
 }
+/// HEI-03: Beheizte Räume und Verteiler. Vorgaben sind Angaben.
+fn fussbodenheizung(_: &Doc, b: &Book) -> usize {
+    b.fussbodenheizung.raeume.len() + b.fussbodenheizung.verteiler.len()
+}
 fn ausbau(_: &Doc, b: &Book) -> usize {
     b.ausbau.liste.len()
 }
@@ -324,6 +328,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
     Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,
         hinweis: "Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen" }, // BIM-37
+    Inhalt { titel: "Fußbodenheizung", stand: [N, N], zaehlen: fussbodenheizung,
+        hinweis: "Rohre, Kreise und Verteiler fehlen" }, // HEI-03
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,

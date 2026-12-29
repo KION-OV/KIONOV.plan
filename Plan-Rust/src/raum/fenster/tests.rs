@@ -339,6 +339,7 @@ fn ausgestattet() -> Plan {
     crate::erschliessung::tests::schacht_setzen(&mut p, Pt::new(4.6, 0.6), Pt::new(5.4, 1.2)); // BIM-16
     crate::keller::tests::ausstatten(&mut p); // BIM-37
     crate::schornstein::tests::ausstatten(&mut p); // BIM-37
+    crate::fussbodenheizung::tests::ausstatten(&mut p); // HEI-03
     crate::fensterprobe::achsenbild::teilraster().ausfuehren(&mut p).unwrap(); // BIM-33
     crate::glaswand::tests::trennwand(&mut p); // BIM-39
     crate::hausgruppe::tests::nachbar(&mut p); // BIM-40
@@ -459,7 +460,7 @@ fn projektbild(p: &Plan) -> Vec<u32> {
 fn jedes_feld_der_szene_steht_im_auftrag() {
     let mut p = ausgestattet();
     let voll = p.book.clone();
-    let felder: [(&str, fn(&mut Book)); 21] = [
+    let felder: [(&str, fn(&mut Book)); 22] = [
         ("oeffnungen", |b| b.oeffnungen = Default::default()),
         ("freiraeume", |b| b.freiraeume = Default::default()),
         ("ausbau", |b| b.ausbau = Default::default()),
@@ -478,6 +479,7 @@ fn jedes_feld_der_szene_steht_im_auftrag() {
         ("aussenleitungen", |b| b.aussenleitungen = Default::default()), // LAND-10
         ("keller", |b| b.keller = Default::default()), // BIM-37
         ("schornsteine", |b| b.schornsteine = Default::default()), // BIM-37
+        ("fussbodenheizung", |b| b.fussbodenheizung = Default::default()), // HEI-03
         ("regenwasser", |b| b.regenwasser = Default::default()), // BIM-13
         ("glaswaende", |b| b.glaswaende = Default::default()), // BIM-39
         ("hausgruppe", |b| b.hausgruppe = Default::default()), // BIM-40

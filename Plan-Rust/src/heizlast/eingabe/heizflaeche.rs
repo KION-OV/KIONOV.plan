@@ -4,7 +4,7 @@ use super::*;
 use crate::app::{bold, txt, GUT, RED, SUB, WARNUNG};
 use crate::heizlast::auftrag::anwenden;
 use crate::heizlast::bilanz::{Deckung, Raumzeile};
-use crate::heizlast::heizflaeche::{Flaechenangabe, Flaechenart};
+use crate::heizlast::heizflaeche::{Flaechenangabe, Flaechenart, AUS_VERLEGUNG};
 use eframe::egui::*;
 
 /// Prüfbedingung der Normleistung nach EN 442: Vorlauf, Rücklauf, Raumluft.
@@ -260,13 +260,19 @@ fn tabelle(
                     ui.end_row();
                     for x in &d.flaechen {
                         let an = f.flaechen.flaeche.as_ref().is_some_and(|a| a.nr == Some(x.nr));
-                        if ui.selectable_label(an, &x.name).clicked() {
+                        // HEI-03: Diese Fläche folgt aus den verlegten Kreisen.
+                        let verlegt = x.nr >= AUS_VERLEGUNG;
+                        if verlegt {
+                            ui.label(&x.name);
+                        } else if ui.selectable_label(an, &x.name).clicked() {
                             waehlen = Some((!an).then_some(x.nr));
                         }
                         ui.label(txt(x.kreis.as_deref().unwrap_or("offen")));
                         ui.label(wert(x.uebertemperatur, 1));
                         ui.label(bold(wert(x.leistung, 1), 12.5));
-                        if ui.small_button("Entfernen").clicked() {
+                        if verlegt {
+                            ui.label(txt("aus den Kreisen").color(SUB)).on_hover_text("Ändern unter „Fußbodenheizung …“");
+                        } else if ui.small_button("Entfernen").clicked() {
                             weg = Some(x.nr);
                         }
                         ui.end_row();
