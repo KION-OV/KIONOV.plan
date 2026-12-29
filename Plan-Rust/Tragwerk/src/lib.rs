@@ -86,6 +86,7 @@ mod stuetzwand;
 mod system;
 mod tragweg;
 pub mod ueberschlag; // LIVE-02
+pub mod umbau; // STR-09
 #[cfg(test)]
 mod ueberlagerung_test;
 mod verbund;

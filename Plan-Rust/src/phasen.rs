@@ -18,6 +18,7 @@ mod ausdruck;
 mod bauzeit;
 mod eingriff;
 mod konturen;
+pub(crate) mod lastabtrag; // STR-09
 mod massketten;
 mod staende;
 mod studio;

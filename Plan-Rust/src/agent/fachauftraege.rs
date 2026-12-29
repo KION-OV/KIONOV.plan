@@ -128,6 +128,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::blender::FACHAUFTRAG,
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
+    &crate::tragwerksumbau::FACHAUFTRAG, // STR-09
     &crate::gelaende::erdarbeit::hanghaus::formen::fachauftrag::FACHAUFTRAG, // LAND-02
     &crate::gelaende::erdarbeit::hanghaus::formen::hang::fachauftrag::FACHAUFTRAG, // LAND-05
     &crate::gelaende::erdarbeit::hanghaus::formen::verkehr::fachauftrag::FACHAUFTRAG, // LAND-08

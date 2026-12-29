@@ -1087,6 +1087,7 @@ impl Plan {
         self.dacheinbau_zeichnen(&p, o, scale); // BIM-24
         self.vorbau_zeichnen(&p, o, scale); // BIM-38
         self.dachsicherheit_zeichnen(&p, o, scale); // BIM-26
+        self.abfangungen_zeichnen(&p, o, scale); // STR-09
         self.treppe_vorschau(&p, r, o, scale, inside.then_some(q));
         self.tragwerk_zeichnen(&p, r, o, scale, inside.then_some(q));
         // BIM-14: Anschlag, Teilung und Verschattung ausgestatteter Öffnungen.

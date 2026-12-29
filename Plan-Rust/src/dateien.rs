@@ -372,6 +372,7 @@ impl Plan {
             || self.dacheinbau.pending() // BIM-24
             || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
+            || self.tragwerksumbau.pending() // STR-09
             || self.hausgruppe.pending() // BIM-40
             || self.erschliessung.pending() // BIM-16
             || self.raumtypen.pending() // BIM-35

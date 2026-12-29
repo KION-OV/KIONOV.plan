@@ -134,6 +134,7 @@ mod solar; // BIM-22
 mod dacheinbau; // BIM-24
 mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
+mod tragwerksumbau; // STR-09
 mod einheiten; // BIM-34
 mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16

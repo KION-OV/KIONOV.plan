@@ -7,6 +7,7 @@ mod flachdachbild; // BIM-25
 mod solarbild; // BIM-22
 mod dacheinbaubild; // BIM-24
 mod dachsicherheitbild; // BIM-26
+mod lastabtragsbild; // STR-09
 mod tuerbild; // BIM-39
 mod ausbaubild; // BIM-41
 mod hausgruppebild; // BIM-40
@@ -243,6 +244,8 @@ const SERIENBILD: usize = TRAGWERKSPLANBILD + tragwerksplanbild::NAMEN.len();
 const LEISTUNGSBILD: usize = SERIENBILD + serienbild::NAMEN.len();
 /// PLN-10: Erstes Bild der Kostenfortschreibung.
 const KOSTENSTANDBILD: usize = LEISTUNGSBILD + leistungsbild::NAMEN.len();
+/// STR-09: Erstes Bild zum Lastabtrag im Umbau.
+const LASTABTRAGSBILD: usize = KOSTENSTANDBILD + kostenstandbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -546,6 +549,7 @@ impl Plan {
         names.extend(serienbild::NAMEN); // DET-06
         names.extend(leistungsbild::NAMEN); // PLN-09
         names.extend(kostenstandbild::NAMEN); // PLN-10
+        names.extend(lastabtragsbild::NAMEN); // STR-09
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -864,6 +868,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= LASTABTRAGSBILD => lastabtragsbild::screen(self, n - LASTABTRAGSBILD), // STR-09
                 n if n >= KOSTENSTANDBILD => kostenstandbild::screen(self, n - KOSTENSTANDBILD), // PLN-10
                 n if n >= LEISTUNGSBILD => leistungsbild::screen(self, n - LEISTUNGSBILD), // PLN-09
                 n if n >= SERIENBILD => serienbild::screen(self, n - SERIENBILD), // DET-06

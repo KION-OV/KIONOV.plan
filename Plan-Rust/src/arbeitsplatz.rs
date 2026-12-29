@@ -370,7 +370,7 @@ impl Plan {
             "aufmass"
         } else if self.site.open || self.grading.open || self.survey_frame.open || self.aussenleitungen.open {
             "standort"
-        } else if self.phases.open {
+        } else if self.phases.open || self.tragwerksumbau.open {
             "umbau"
         } else if self.costs.open || self.richtpreise.open {
             "mengen"

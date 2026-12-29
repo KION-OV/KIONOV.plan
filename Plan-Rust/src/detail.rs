@@ -598,6 +598,9 @@ pub struct Book {
     /// geführte Bereiche in `teilebenen`.
     #[serde(default, skip_serializing_if = "crate::erschliessung::Erschliessung::is_empty")]
     pub(crate) erschliessung: crate::erschliessung::Erschliessung,
+    /// STR-09: Abfangungen für den Umbau. Sie stehen nur im Bauzustand.
+    #[serde(default, skip_serializing_if = "crate::tragwerksumbau::Abfangungen::is_empty")]
+    pub(crate) abfangungen: crate::tragwerksumbau::Abfangungen,
     /// BIM-33: Gebäudeachsen und die daran gebundenen Bauteile.
     #[serde(default, skip_serializing_if = "crate::achsen::Achsraster::is_empty")]
     pub(crate) achsen: crate::achsen::Achsraster,
@@ -950,6 +953,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.dacheinbauten.pruefe()?; // BIM-24
     book.vorbauten.pruefe()?; // BIM-38
     book.dachsicherheit.pruefe()?; // BIM-26
+    book.abfangungen.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // STR-09
     book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01

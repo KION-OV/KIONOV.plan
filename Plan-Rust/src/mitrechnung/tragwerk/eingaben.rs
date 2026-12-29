@@ -33,7 +33,7 @@ const HOLZ: f64 = 5.;
 const ERSATZ: &str = "A2";
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct Eingaben {
+pub(crate) struct Eingaben {
     pub vorgaben: Vorgaben,
     pub annahmen: Vec<String>,
     pub offen: Vec<String>,
@@ -87,7 +87,7 @@ fn balkenlage(b: &Balkenlage, rand: &[Pt], loecher: &[Vec<Pt>]) -> ueberschlag::
     }
 }
 
-pub(super) fn sammeln(m: &Modellstand) -> Eingaben {
+pub(crate) fn sammeln(m: &Modellstand) -> Eingaben {
     let (doc, book) = (&m.doc, &m.book);
     let mut e = Eingaben::default();
     let v = &mut e.vorgaben;
