@@ -53,6 +53,8 @@ mod revisionsbild; // PLN-11
 mod rohbaubild; // PLN-15
 pub(crate) mod werkblattbild; // PLN-16
 pub(crate) mod flaechenbild; // PLN-17
+mod leistungsbild; // PLN-09
+pub(crate) mod kostenstandbild; // PLN-10
 use crate::app::Plan;
 use eframe::egui::{self, Context, Event, ViewportCommand};
 use std::path::PathBuf;
@@ -234,6 +236,10 @@ const INSTALLATIONSBILD: usize = FLAECHENBILD + flaechenbild::NAMEN.len();
 const TRAGWERKSPLANBILD: usize = INSTALLATIONSBILD + installationsbild::NAMEN.len();
 /// DET-06: Erstes Bild zur Teilfreigabe von Detailserien.
 const SERIENBILD: usize = TRAGWERKSPLANBILD + tragwerksplanbild::NAMEN.len();
+/// PLN-09: Erstes Bild des Leistungsverzeichnisses.
+const LEISTUNGSBILD: usize = SERIENBILD + serienbild::NAMEN.len();
+/// PLN-10: Erstes Bild der Kostenfortschreibung.
+const KOSTENSTANDBILD: usize = LEISTUNGSBILD + leistungsbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -534,6 +540,8 @@ impl Plan {
         names.extend(installationsbild::NAMEN); // PLN-19
         names.extend(tragwerksplanbild::NAMEN); // PLN-06
         names.extend(serienbild::NAMEN); // DET-06
+        names.extend(leistungsbild::NAMEN); // PLN-09
+        names.extend(kostenstandbild::NAMEN); // PLN-10
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -737,6 +745,8 @@ impl Plan {
                             || *n == INSTALLATIONSBILD // PLN-19
                             || *n == TRAGWERKSPLANBILD // PLN-06
                             || *n == SERIENBILD // DET-06
+                            || *n == LEISTUNGSBILD // PLN-09
+                            || *n == KOSTENSTANDBILD // PLN-10
                     })
                 {
                     r.index = first;
@@ -849,6 +859,8 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= KOSTENSTANDBILD => kostenstandbild::screen(self, n - KOSTENSTANDBILD), // PLN-10
+                n if n >= LEISTUNGSBILD => leistungsbild::screen(self, n - LEISTUNGSBILD), // PLN-09
                 n if n >= SERIENBILD => serienbild::screen(self, n - SERIENBILD), // DET-06
                 n if n >= TRAGWERKSPLANBILD => tragwerksplanbild::screen(self, n - TRAGWERKSPLANBILD), // PLN-06
                 n if n >= INSTALLATIONSBILD => installationsbild::screen(self, n - INSTALLATIONSBILD), // PLN-19

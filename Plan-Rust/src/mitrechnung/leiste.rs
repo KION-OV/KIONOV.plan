@@ -246,6 +246,7 @@ impl Plan {
         let hoehe = (kante.top() - raum.top() - 66.).clamp(100., 460.);
         let mut offen = true;
         let mut ziel = None;
+        let mut fortschreibung = false; // PLN-10
         let dienst = &self.mitrechnung.dienst;
         Window::new(feld.name())
             .id(Id::new("kennzahlen.einzelheiten"))
@@ -261,8 +262,20 @@ impl Plan {
                     .id_salt(feld.name())
                     .max_height(hoehe)
                     .auto_shrink([false, true])
-                    .show(ui, |ui| ziel = einzelheiten::zeigen(ui, dienst, feld, revision));
+                    .show(ui, |ui| {
+                        ziel = einzelheiten::zeigen(ui, dienst, feld, revision);
+                        if feld == Feld::Fach(Fach::Kosten) {
+                            ui.add_space(4.);
+                            fortschreibung = ui
+                                .button(txt("Kosten vergleichen …").color(TEAL))
+                                .on_hover_text("Stände festhalten, Budget eintragen und sehen, was teurer geworden ist")
+                                .clicked();
+                        }
+                    });
             });
+        if fortschreibung {
+            self.fortschreibung_oeffnen();
+        }
         if !offen {
             self.mitrechnung.offen = None;
         }

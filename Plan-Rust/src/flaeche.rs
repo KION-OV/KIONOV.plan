@@ -1110,6 +1110,8 @@ impl Plan {
         self.brandschutz_zeichnen(&p, o, scale); // BRA-01
         self.einheiten_zeichnen(&p, o, scale); // BIM-34
         self.listen_zeichnen(&p, o, scale); // PLN-08
+        self.leistungen_zeichnen(&p, o, scale); // PLN-09
+        self.fortschreibung_zeichnen(&p, o, scale); // PLN-10
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {

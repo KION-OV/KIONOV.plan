@@ -21,8 +21,12 @@ use super::{
     mengenliste::{self, Einheit, Posten, Speicher, Zustand},
     Abbruch, Fach, Guete, Kennwert, Meldung, Modellstand, Rechner, Stand, Stufe,
 };
-use crate::kosten::{abrechnung, Costs};
+use crate::{
+    kosten::{abrechnung, Costs, Rate},
+    kostenfortschreibung::{self, Kurse},
+};
 use katalog::Katalog;
+use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::Mutex};
 
 /// Woher der Preis eines Bauteils kommt.
@@ -47,6 +51,19 @@ impl Herkunft {
     }
 }
 
+/// PLN-10 · Eigener Preis in fremder Währung. Ohne eingetragenen Kurs bleibt
+/// der Betrag in Euro offen.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fremd {
+    pub waehrung: String,
+    /// Preis je Einheit in dieser Währung.
+    pub preis: f64,
+    /// Euro je Einheit der Währung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kurs: Option<f64>,
+}
+
 /// Eine Preisposition an einem Bauteil.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Zeile {
@@ -57,6 +74,8 @@ pub(crate) struct Zeile {
     pub einheit: Einheit,
     /// Euro je Einheit.
     pub preis: Option<f64>,
+    /// Preis in seiner eigenen Währung, wenn sie nicht Euro ist.
+    pub fremd: Option<Fremd>,
     /// Betrag in Cent, je Zeile gerundet.
     pub cent: Option<i64>,
     /// Warum der Betrag fehlt.
@@ -186,7 +205,7 @@ impl Gebaeudekosten {
 pub(crate) fn euro(cent: i64) -> f64 {
     cent as f64 / 100.
 }
-fn cent(betrag: f64) -> i64 {
+pub(crate) fn cent(betrag: f64) -> i64 {
     (betrag * 100.).round() as i64
 }
 /// Betrag in deutscher Schreibweise, etwa „12.585,26 EUR“.
@@ -408,7 +427,20 @@ pub(crate) fn typtitel(typ: &str) -> String {
     out
 }
 
-fn zeile(p: &Posten, a: &Ansatz, k: Option<&Katalog>) -> Zeile {
+/// Preis in Euro. Eine fremde Währung zählt nur mit eingetragenem Kurs.
+fn in_euro(r: &Rate, kurse: &Kurse) -> (Result<f64, String>, Option<Fremd>) {
+    let Some(v) = r.unit else { return (Err("Der Preis fehlt.".into()), None) };
+    if r.currency == "EUR" {
+        return (Ok(v), None);
+    }
+    let kurs = kurse.get(&r.currency).map(|k| k.euro);
+    let preis = kurs
+        .map(|k| v * k)
+        .ok_or_else(|| format!("Der Preis steht in {}. Ohne eingetragenen Kurs zählt er nicht mit.", r.currency));
+    (preis, Some(Fremd { waehrung: r.currency.clone(), preis: v, kurs }))
+}
+
+fn zeile(p: &Posten, a: &Ansatz, k: Option<&Katalog>, kurse: &Kurse) -> Zeile {
     let mut z = Zeile {
         leistung: a.leistung.clone(),
         kodex: None,
@@ -416,6 +448,7 @@ fn zeile(p: &Posten, a: &Ansatz, k: Option<&Katalog>) -> Zeile {
         menge: p.menge_in(a.aus).zip(a.faktor).map(|(m, f)| m * f),
         einheit: a.einheit,
         preis: None,
+        fremd: None,
         cent: None,
         offen: None,
         hinweis: None,
@@ -436,13 +469,9 @@ fn zeile(p: &Posten, a: &Ansatz, k: Option<&Katalog>) -> Zeile {
         }
         Preis::Eigen(r) => {
             z.quelle = format!("{}, {}", r.source, r.date);
-            match r.unit {
-                Some(_) if r.currency != "EUR" => {
-                    Err(format!("Der Preis steht in {}. Eine Umrechnung gibt es nicht.", r.currency))
-                }
-                Some(v) => Ok(v),
-                None => Err("Der Preis fehlt.".into()),
-            }
+            let (preis, fremd) = in_euro(r, kurse);
+            z.fremd = fremd;
+            preis
         }
     };
     match preis {
@@ -465,12 +494,13 @@ fn einzelpreis(p: &Posten, c: &Costs) -> Option<Zeile> {
     let e = p.einzel.as_ref()?;
     let r = c.rates().get(&e.schluessel).filter(|r| r.unit.is_some())?;
     let menge = abrechnung(e.basis, &e.oeffnungen, e.tiefe, r);
-    let offen = match r.check() {
-        Err(m) => Some(m),
-        Ok(()) if r.currency != "EUR" => {
-            Some(format!("Der Einzelpreis steht in {}. Eine Umrechnung gibt es nicht.", r.currency))
-        }
-        Ok(()) => None,
+    let (preis, fremd) = match r.check() {
+        Err(m) => (Err(m), None),
+        Ok(()) => in_euro(r, &c.fortschreibung.kurse),
+    };
+    let (preis, offen) = match preis {
+        Ok(v) => (Some(v), None),
+        Err(e) => (None, Some(e)),
     };
     Some(Zeile {
         leistung: "Einzelpreis am Bauteil".into(),
@@ -478,8 +508,9 @@ fn einzelpreis(p: &Posten, c: &Costs) -> Option<Zeile> {
         quelle: format!("{}, {}", r.source, r.date),
         menge: Some(menge),
         einheit: e.einheit,
-        preis: r.unit,
-        cent: r.unit.filter(|_| offen.is_none()).map(|v| cent(menge * v)),
+        preis,
+        fremd,
+        cent: preis.map(|v| cent(menge * v)),
         offen,
         hinweis: None,
     })
@@ -522,7 +553,7 @@ fn bewerten(mut p: Posten, c: &Costs, k: Option<&Katalog>, im_daemmsystem: bool)
     };
     match z {
         Some(Zuordnung::Positionen { liste }) => {
-            b.zeilen = liste.iter().map(|x| zeile(&b.posten, x, k)).collect();
+            b.zeilen = liste.iter().map(|x| zeile(&b.posten, x, k, &c.fortschreibung.kurse)).collect();
             b.herkunft = herkunft;
         }
         Some(Zuordnung::Ohne { grund }) => {
@@ -576,10 +607,14 @@ pub(crate) fn berechnen(
     let reihe = GRUPPEN.iter().map(|x| x.0).chain(["Weitere Bauteile"]);
     g.gruppen = reihe.filter_map(|t| gruppen.remove(t).map(|s| Summe { titel: t.into(), ..s })).collect();
     g.geschosse = geschosse.into_iter().collect();
-    let anteil = |v: i64, p: f64| (v as f64 * p / 100.).round() as i64;
-    g.nebenkosten = c.gebaeude.nebenkosten.map(|p| anteil(g.netto, p));
-    g.mwst = c.gebaeude.mwst.map(|p| anteil(g.netto + g.nebenkosten.unwrap_or(0), p));
+    (g.nebenkosten, g.mwst) = aufschlaege(g.netto, c.gebaeude.nebenkosten, c.gebaeude.mwst);
     g
+}
+/// Nebenkosten und Mehrwertsteuer in Cent. Ohne Prozentsatz fehlt der Betrag.
+pub(crate) fn aufschlaege(netto: i64, nebenkosten: Option<f64>, mwst: Option<f64>) -> (Option<i64>, Option<i64>) {
+    let anteil = |v: i64, p: f64| (v as f64 * p / 100.).round() as i64;
+    let n = nebenkosten.map(|p| anteil(netto, p));
+    (n, mwst.map(|p| anteil(netto + n.unwrap_or(0), p)))
 }
 
 /// Ergebnis für die Kennzahlenleiste. Der erste Wert heißt immer
@@ -688,6 +723,7 @@ impl Rechner for Kosten {
         let g = gebaeude(speicher.get_or_insert_with(Speicher::default), &m.doc, &m.book, k.as_deref(), abbruch);
         Ok(g.map(|g| {
             let mut s = stand(&g);
+            kostenfortschreibung::einordnen(&mut s, &m.doc, &m.book, &g, k.as_deref()); // PLN-10
             // Etwa eine noch nicht festgelegte Ausgabe der Richtpreise.
             if let (Some(_), Some((was, _))) = (&k, m.book.richtpreise.stand().hinweis()) {
                 s.annahmen.push(was);

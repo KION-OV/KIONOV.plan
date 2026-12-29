@@ -848,6 +848,8 @@ impl Plan {
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
             self.listen_fenster(c); // PLN-08
+            self.leistungen_fenster(c); // PLN-09
+            self.fortschreibung_fenster(c); // PLN-10
         }
         self.kennzahlen_fenster(c); // LIVE-01
         if let Some((s, err, t)) = &self.notice {

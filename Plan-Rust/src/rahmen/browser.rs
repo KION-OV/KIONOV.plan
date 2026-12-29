@@ -81,6 +81,8 @@ impl Plan {
                 self.brandschutz_browser(ui, frei); // BRA-01
                 self.einheiten_browser(ui, frei); // BIM-34
                 self.listen_browser(ui, frei); // PLN-08
+                self.leistungen_browser(ui, frei); // PLN-09
+                self.fortschreibung_browser(ui, frei); // PLN-10
                 // Umbrechen statt die Spalte zu verbreitern.
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(6.);
@@ -102,6 +104,8 @@ impl Plan {
                 });
                 self.einheiten_browser(ui, frei); // BIM-34
                 self.listen_browser(ui, frei); // PLN-08
+                self.leistungen_browser(ui, frei); // PLN-09
+                self.fortschreibung_browser(ui, frei); // PLN-10
             }
             ui.add_space(4.);
         }

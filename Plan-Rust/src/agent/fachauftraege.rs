@@ -111,6 +111,8 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::raumtypen::FACHAUFTRAG,               // BIM-35
     &crate::einheiten::FACHAUFTRAG,               // BIM-34
     &crate::listen::FACHAUFTRAG,                  // PLN-08
+    &crate::leistungsverzeichnis::FACHAUFTRAG,    // PLN-09
+    &crate::kostenfortschreibung::FACHAUFTRAG,    // PLN-10
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
     &crate::tuer::FACHAUFTRAG,                    // BIM-39
     &crate::glaswand::FACHAUFTRAG,                // BIM-39

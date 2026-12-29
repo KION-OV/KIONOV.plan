@@ -85,7 +85,9 @@ mod kontrolle;
 mod korrektur;
 mod korrektur_ui;
 mod kosten;
+mod kostenfortschreibung; // PLN-10
 mod laserscan;
+mod leistungsverzeichnis; // PLN-09
 mod listen; // PLN-08
 mod lokal;
 mod lueftung; // LUE-03

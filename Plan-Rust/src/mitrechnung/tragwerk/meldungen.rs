@@ -326,5 +326,6 @@ pub(super) fn stand(m: &Modellstand, plan: &Plan, e: &Eingaben, r: &Ergebnis, ge
         annahmen: e.annahmen.clone(),
         offen,
         meldungen,
+        ..Default::default()
     }
 }
