@@ -25,8 +25,6 @@ pub(super) const NAMEN: [&str; 6] = [
 pub(crate) const WOHNRAUM: Pt = Pt { x: 1., y: 1. };
 pub(crate) const BAD: Pt = Pt { x: 8.6, y: 1.2 };
 pub(crate) const FLUR: Pt = Pt { x: 8.6, y: 4. };
-/// Wand zwischen Wohnraum und Bad.
-pub(crate) const TRENNWAND: u32 = 5;
 
 /// Wohnraum 8,00 × 5,00 m, Bad 3,00 × 2,50 m und Flur 3,00 × 2,30 m, licht
 /// gemessen. `trennung` ist die Achse der Wand zwischen Wohnraum und Bad.

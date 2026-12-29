@@ -2,7 +2,7 @@
 
 Stand 29. Dezember 2026 · Paket HEI-03 · nur synthetische Daten
 
-> **Prüfstand:** Tests geschrieben, noch nicht ausgeführt. Sechs Prüfbilder sind vorbereitet, noch nicht aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und wurden vor dem Programm festgelegt. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus.
+> **Prüfstand:** Programm und Tests übersetzen. Die Tests sind geschrieben, aber noch nicht ausgeführt. Sechs Prüfbilder sind vorbereitet, noch nicht aufgenommen. Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und wurden vor dem Programm festgelegt. Eine unabhängige fachliche Gegenprobe durch eine Person steht aus.
 
 ## Umfang
 
@@ -148,6 +148,18 @@ Prüfbilder: `Fussbodenheizung-Uebersicht`, `-Maske`, `-Grenze`, `-Veraltet`, `-
 - Räume mit Fußbodenheizung lassen sich beim Kopieren eines Hauses nicht spiegeln.
 - IFC und Kosten fehlen. Beim IFC-Export nennt PLAN die Lücke.
 - Hydraulischer Abgleich und Rohrnetz gehören zu HEI-05 und HEI-06.
+
+## Änderungen an gemeinsamen Dateien
+
+Alle Zeilen tragen `HEI-03`.
+
+| Datei | Eintrag |
+| --- | --- |
+| `src/detail.rs`, `src/journal/ausstattung.rs`, `src/hausgruppe/kopie.rs`, `src/raum/fenster.rs` | Feld `fussbodenheizung` im Projektstand, in einer `Box` wegen der Größengrenze von `Plan` |
+| `src/heizlast/` | Bilanz mit den verlegten Kreisen. Der Grenzwärmestrom darf jetzt auch bei Heizflächen von Hand fehlen, wenn eine zulässige Bodentemperatur eingetragen ist |
+| `src/ausbau/ansicht.rs`, `src/raum.rs` | Rohre in 3D, auf Wunsch ohne Estrich und Belag |
+| `src/moebel/lage.rs` | Welche Einbauten fest am Boden stehen |
+| `src/agent/fachauftraege.rs`, `src/mengen.rs`, `src/ifc_schema/inhalt.rs`, `src/fensterprobe.rs` | Je ein Eintrag im Verzeichnis |
 
 ## Offene Punkte
 
