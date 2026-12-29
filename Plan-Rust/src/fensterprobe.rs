@@ -25,6 +25,7 @@ mod kennzahlenbild; // LIVE-01
 mod beschriftungsbild; // PLN-07
 mod entscheidungsbild; // LIVE-04
 mod planbild; // PLN-05
+mod listenbild; // PLN-08
 mod fachbild;
 mod technikbild;
 mod gelaendebild; // LAND-02
@@ -186,6 +187,8 @@ const ENTSCHEIDUNGSBILD: usize = KENNZAHLENBILD + kennzahlenbild::NAMEN.len();
 const BESCHRIFTUNGSBILD: usize = ENTSCHEIDUNGSBILD + entscheidungsbild::NAMEN.len();
 /// PLN-05: Erstes Bild der abgeleiteten Pläne.
 const PLANBILD: usize = BESCHRIFTUNGSBILD + beschriftungsbild::NAMEN.len();
+/// PLN-08: Erstes Bild der Listen.
+const LISTENBILD: usize = PLANBILD + planbild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -470,6 +473,7 @@ impl Plan {
         names.extend(entscheidungsbild::NAMEN); // LIVE-04
         names.extend(beschriftungsbild::NAMEN); // PLN-07
         names.extend(planbild::NAMEN); // PLN-05
+        names.extend(listenbild::NAMEN); // PLN-08
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -654,6 +658,7 @@ impl Plan {
                             || *n == ENTSCHEIDUNGSBILD // LIVE-04
                             || *n == BESCHRIFTUNGSBILD // PLN-07
                             || *n == PLANBILD // PLN-05
+                            || *n == LISTENBILD // PLN-08
                     })
                 {
                     r.index = first;
@@ -766,6 +771,7 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
+                n if n >= LISTENBILD => listenbild::screen(self, n - LISTENBILD), // PLN-08
                 n if n >= PLANBILD => planbild::screen(self, n - PLANBILD), // PLN-05
                 n if n >= BESCHRIFTUNGSBILD => beschriftungsbild::screen(self, n - BESCHRIFTUNGSBILD), // PLN-07
                 n if n >= ENTSCHEIDUNGSBILD => entscheidungsbild::screen(self, n - ENTSCHEIDUNGSBILD), // LIVE-04

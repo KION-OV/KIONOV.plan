@@ -470,6 +470,15 @@ fn source(
             offene_angaben(&mut d, &z.offen);
             d
         }
+        // PLN-08
+        Source::Liste(l) => {
+            if s.fortsetzung_fehlt(doc, b, &l) {
+                return Err("Die Liste ist länger geworden. Bitte erneut auf Planblätter legen.".into());
+            }
+            let mut zahlen = m.clone();
+            zahlen.lang = numbers;
+            crate::listen::blatt::zeichnen(doc, b, &m, &zahlen, &l)?
+        }
     };
     for mark in &mut d.marks {
         if let Mark::Text(_, t, ..) = mark {
@@ -493,7 +502,7 @@ fn source(
         d.freihalten(zeichenplatz(z));
     }
     match v.source {
-        Source::Detail(..) => {}
+        Source::Detail(..) | Source::Liste(_) => {} // PLN-08: Tabellen stehen fest
         Source::Plan(ix) => crate::planblatt::grundriss_ordnen(&mut d, doc, b, &m, ix),
         _ => crate::text::papierbild::ordnen(&mut d, None, None),
     }
@@ -596,7 +605,9 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     d.line(pos2(8., 22.), pos2(w - 8., 22.), 0.2, BLACK);
     let y = h - 38.;
     d.line(pos2(8., y), pos2(w - 8., y), 0.3, BLACK);
-    let bar = p.views.first().map_or(50, |v| v.scale);
+    let listen = p.nur_listen(); // PLN-08: ohne Maßstabsleiste
+    let gezeichnet = p.views.iter().find(|v| listen || !matches!(v.source, Source::Liste(_)));
+    let bar = gezeichnet.map_or(50, |v| v.scale);
     let len = if bar == 1 {
         50.
     } else if bar < 20 {
@@ -610,7 +621,7 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     };
     let size = len / bar as f32;
     let x = 15.;
-    for i in 0..4 {
+    for i in 0..if listen { 0 } else { 4 } {
         let r = Rect::from_min_size(
             pos2(x + size * i as f32 / 4., y + 13.),
             vec2(size / 4., 2.2),
@@ -623,7 +634,11 @@ fn titles(s: &Sheets, p: &Sheet, m: &Meta, w: f32, h: f32, d: &mut Drawing, date
     d.text(
         x,
         y + 7.,
-        format!("1:{bar}   ·   {len:.0} mm"),
+        if listen {
+            m.t("Ohne Maßstab", "Senza scala", "Not to scale", "Sans échelle").to_owned()
+        } else {
+            format!("1:{bar}   ·   {len:.0} mm")
+        },
         2.8,
         BLACK,
         true,
@@ -833,7 +848,7 @@ pub(super) fn compose(doc: &Doc, b: &Book, s: &Sheets, ix: usize) -> Result<Layo
         drawing.text(
             rect.right() - 2.,
             pos.y + 4.,
-            format!("1:{}", v.scale),
+            if matches!(v.source, Source::Liste(_)) { String::new() } else { format!("1:{}", v.scale) },
             2.8,
             BLUE,
             true,

@@ -336,6 +336,8 @@ pub(crate) enum Action {
     FireSections,
     /// BIM-34 · Wohnungen und Nutzungseinheiten mit laufenden Flächen.
     Units,
+    /// PLN-08 · Räume, Türen, Fenster und Bauteile als Listen.
+    Schedules,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -1021,6 +1023,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Wohnungen aus Räumen bilden, Wohnfläche, Grundflächen und Rauminhalt sehen"
     ),
     cmd!(
+        Action::Schedules,
+        "Listen und Raumbuch",
+        "",
+        "rect",
+        "Räume, Türen, Fenster und Bauteile je Bauzustand sehen und auf Planblätter legen"
+    ),
+    cmd!(
         Action::References,
         "IFC überlagern",
         "",
@@ -1514,6 +1523,7 @@ impl Plan {
             Action::Phases => self.open_phases(),
             Action::FireSections => self.brandschutz.fenster = true, // BRA-01
             Action::Units => self.einheiten.fenster = true, // BIM-34
+            Action::Schedules => self.listen_oeffnen(), // PLN-08
             Action::References => self.open_references(),
             Action::Bcf => self.open_bcf(),
             Action::Search => self.open_commands(),

@@ -23,6 +23,8 @@ mod fachauftrag; // PLN-05
 pub(crate) mod hoehen; // PLN-05
 mod lageplan; // PLN-05
 mod layout;
+mod listenblatt; // PLN-08
+pub(crate) use listenblatt::Gelegt; // PLN-08
 mod revision;
 mod schnittlinie; // PLN-05
 mod sprache;
@@ -90,6 +92,8 @@ pub(crate) enum Source {
     Elevation(u8),
     Detail(u32, usize),
     Fach(String, String),
+    /// PLN-08: Raumbuch, Tür-, Fenster- oder Bauteilliste.
+    Liste(crate::listen::Blattliste),
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -117,6 +121,7 @@ impl Source {
         match self {
             Self::Detail(id, _) => b.identity.part("item", id),
             Self::Plan(ix) | Self::Section(ix) => b.identity.part("storey", ix),
+            Self::Liste(l) => l.geschoss.map_or_else(String::new, |ix| b.identity.part("storey", ix)), // PLN-08
             _ => String::new(),
         }
     }
@@ -136,11 +141,13 @@ impl Source {
             Self::Detail(..) if self.fensteranschluss() => &crate::detailstufe::MASSSTAEBE,
             Self::Detail(..) => &[5, 10],
             Self::Fach(art, _) => blattarten::finden(art).map_or(&[][..], |a| a.massstaebe),
+            Self::Liste(_) => &[1], // PLN-08: Papiermaß, kein Maßstab
             _ => &[20, 50, 100, 200],
         }
     }
     fn label(&self, m: &Meta, b: &Book) -> String {
         match *self {
+            Self::Liste(ref l) => l.titel(m, b), // PLN-08
             Self::Plan(ix) => format!(
                 "{}  ·  {}",
                 m.t("Grundriss", "Pianta", "Floor plan", "Plan"),
@@ -210,7 +217,10 @@ impl Sheets {
             if v.source.token(before) != v.token {
                 continue;
             }
-            if let Source::Plan(ix) | Source::Section(ix) = &mut v.source {
+            if let Source::Plan(ix)
+            | Source::Section(ix)
+            | Source::Liste(crate::listen::Blattliste { geschoss: Some(ix), .. }) = &mut v.source
+            {
                 if let Some(next) = positions.get(*ix).copied().flatten() {
                     moved += usize::from(*ix != next);
                     *ix = next;
@@ -260,6 +270,8 @@ impl Sheets {
                     Source::Fach(art, objekt) => {
                         !art.is_empty() && valid_text(art, 40) && valid_text(objekt, 4096)
                     }
+                    // PLN-08
+                    Source::Liste(l) => l.teil < 48 && l.geschoss.is_none_or(|i| i < crate::gebaeude::MAX_LEVELS),
                 };
                 // Eine unbekannte Blattart bleibt lesbar und meldet sich auf dem Blatt.
                 let massstab = match &v.source {

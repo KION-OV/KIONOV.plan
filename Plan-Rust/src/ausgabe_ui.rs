@@ -848,6 +848,10 @@ impl Plan {
             if tab == 1 && button(ui, 108., "Raumbuch", false).clicked() {
                 self.open_rooms();
             }
+            // PLN-08
+            if matches!(tab, 1 | 3) && button(ui, 150., "Je Bauzustand", false).clicked() {
+                self.listen_oeffnen();
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 self.save_button(ui, 136., "CSV vollständig", if tab == 6 { 7 } else { tab });
                 ui.add_sized(

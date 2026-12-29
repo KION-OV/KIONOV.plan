@@ -286,6 +286,10 @@ impl Piece {
         (0..b.house.as_ref().map_or(1, |h| h.levels.len()))
             .find(|i| b.identity.part("storey", i) == self.level)
     }
+    /// PLN-08: Umriss im Grundriss.
+    pub(crate) fn umriss(&self) -> [Pt; 4] {
+        self.ring()
+    }
     fn axis(&self) -> Pt {
         Pt::new(self.angle.cos(), self.angle.sin())
     }

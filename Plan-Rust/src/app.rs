@@ -243,6 +243,7 @@ pub struct Plan {
     pub(crate) teilg: crate::teilgeschoss::Werkzeug,
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
+    pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) text: crate::text::Werkzeug,
     pub drag: Option<Drag>,
     pub grid: f64,
@@ -474,6 +475,7 @@ impl Plan {
             teilg: Default::default(),
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
+            listen: Default::default(), // PLN-08
             text: Default::default(),
             drag: None,
             grid: 0.1,
@@ -1099,6 +1101,7 @@ impl Plan {
         self.barrierefrei = Default::default(); // BAA-01
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
+        self.listen = Default::default(); // PLN-08
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
         self.rooms = Default::default();

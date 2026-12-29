@@ -80,6 +80,7 @@ impl Plan {
                 self.teilgeschoss_browser(ui, frei);
                 self.brandschutz_browser(ui, frei); // BRA-01
                 self.einheiten_browser(ui, frei); // BIM-34
+                self.listen_browser(ui, frei); // PLN-08
                 // Umbrechen statt die Spalte zu verbreitern.
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(6.);
@@ -100,6 +101,7 @@ impl Plan {
                     ui.add_enabled_ui(frei, |ui| self.level_picker(ui));
                 });
                 self.einheiten_browser(ui, frei); // BIM-34
+                self.listen_browser(ui, frei); // PLN-08
             }
             ui.add_space(4.);
         }
