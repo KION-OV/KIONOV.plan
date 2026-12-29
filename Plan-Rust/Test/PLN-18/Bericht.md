@@ -1,6 +1,6 @@
 # PLN-18 · Blattaufbau, Legenden und Prüfung vor der Ausgabe
 
-**Stand 29. Dezember 2026:** Die Übersetzung wird gerade geprüft. Kein Test dieses Pakets ist bisher gelaufen, die Prüfbilder sind noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
+**Stand 29. Dezember 2026:** Programm und Tests übersetzen ohne Fehler, geprüft an `037b954b`. Kein Test dieses Pakets ist bisher gelaufen, die Prüfbilder sind noch nicht aufgenommen. Beides folgt im gemeinsamen Lauf des Blocks.
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem Programmcode fest.
 
