@@ -18,6 +18,8 @@ Satteldach 30°, Grundriss 8,00 × 8,08 m, Traufe 3,00 m, First 5,31 m. Elf Spar
 
 Wind an Ort B nach NTC 2018 § 3.3: ca = 1 + 0,40 · (1200 / 1000 − 1) = 1,08, vb = 27 m/s, qr = 0,4556 kN/m². Kategorie IV mit z = 8 m ergibt ce = 1,634.
 
+Zum Vergleich 300 m Meereshöhe im offenen Feld: Kategorie II, z = 5,30 m, qp = 0,767 kN/m².
+
 ## Sparren
 
 | Lastfall | Nachweis | Ort A | Ort B |
