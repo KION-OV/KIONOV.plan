@@ -27,8 +27,14 @@ pub(super) struct Feder {
     /// Lagen, an denen die Zeichnung im Bauteil endet. Dort steht keine
     /// Schnittkante.
     pub enden: Vec<f64>,
-    /// Jede Maßkette mit ihren Stationen in Metern und den Zahlen darauf.
-    pub ketten: Vec<(Vec<f64>, Geschrieben)>,
+    pub ketten: Vec<Gezeichnet>,
+}
+
+/// Eine Maßkette mit den Zahlen, die auf dem Blatt stehen.
+pub(super) struct Gezeichnet {
+    pub kette: Kette,
+    pub lotrecht: bool,
+    pub geschrieben: Geschrieben,
 }
 
 /// Fläche aus Ecken in Metern.
@@ -117,16 +123,16 @@ impl Feder {
     /// Lotrechte Höhenkette. `bis` ist der Weg zum Bauteil auf dem Papier.
     pub fn hoehenkette(&mut self, x: f32, stationen: &[f64], bis: f32, schluessel: &str) {
         let k = Kette::neu(pos2(x, 0.), vec2(0., -1.), stationen, schluessel).hilfslinien(vec![vec2(bis, 0.)]);
-        self.kette(k);
+        self.kette(k, true);
     }
     /// Waagerechte Kette. `bis` zeigt nach oben zum Bauteil.
     pub fn laengskette(&mut self, y: f32, stationen: &[f64], bis: f32, schluessel: &str) {
         let k = Kette::neu(pos2(0., y), vec2(1., 0.), stationen, schluessel).hilfslinien(vec![vec2(0., -bis)]);
-        self.kette(k);
+        self.kette(k, false);
     }
-    fn kette(&mut self, k: Kette) {
-        if let Some(g) = k.zeichnen(&mut self.d, &self.stil) {
-            self.ketten.push((k.stationen().to_vec(), g));
+    fn kette(&mut self, kette: Kette, lotrecht: bool) {
+        if let Some(geschrieben) = kette.zeichnen(&mut self.d, &self.stil) {
+            self.ketten.push(Gezeichnet { kette, lotrecht, geschrieben });
         }
     }
     pub fn detail(&mut self, ort: [f64; 2], bauteil: u32, schnitt: usize) {

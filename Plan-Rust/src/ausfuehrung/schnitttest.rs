@@ -292,7 +292,9 @@ fn ketten_gehen_auf_und_koten_stehen_auf_dem_blatt() {
         assert!(blaetter[2..].iter().all(|f| hat(f, "OK First") && hat(f, "Außenputz")));
         for f in &blaetter {
             assert!(f.ketten.len() >= 4);
-            for (stationen, g) in &f.ketten {
+            assert!(f.ketten.iter().any(|k| k.lotrecht));
+            for k in &f.ketten {
+                let (stationen, g) = (k.kette.stationen(), &k.geschrieben);
                 let summe: i64 = g.zahlen.iter().map(|z| mass::lesen(z, schreibweise).unwrap()).sum();
                 assert_eq!(summe, mass::mm(stationen[stationen.len() - 1] - stationen[0]), "{}", g.schluessel);
             }
