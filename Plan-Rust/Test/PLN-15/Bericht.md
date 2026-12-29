@@ -24,7 +24,7 @@ Die Liste nennt je Aussparung Nummer, Bauteil, Lage ab Rohbaukante, Breite, Höh
 
 ## Bedienung
 
-Die Blätter entstehen mit dem Ausführungssatz aus PLN-18 oder einzeln über die Auswahl im Planbuch. Oberfläche und KI-Agent verwenden denselben Auftrag. Er ist ein Schritt im Verlauf.
+Die Blätter entstehen mit dem Ausführungssatz aus PLN-18 oder einzeln als Ausführungsblatt. Oberfläche und KI-Agent verwenden denselben Auftrag. Er ist ein Schritt im Verlauf.
 
 Vor der Ausgabe meldet die Prüfung aus PLN-18 jede Kante von Fundamenten, tragenden Wänden, Unterzügen, Stützen, Öffnungen und Durchbrüchen, die in keiner Maßkette steht. Fenster, Türen und Wandaufbauten verlangt sie auf einem Rohbauplan nicht.
 
@@ -70,6 +70,7 @@ Ob Beschriftung und Maßketten auf dem Papier frei stehen, zeigen erst die Prüf
 - Der Schalplan zeigt keine Holzbalkendecken und keine Schalung von Wänden, Stützen und Treppen.
 - Absätze und Felder mit eigener Höhe sind gezeichnet und bemaßt. Ihre Mengen stehen nicht in der Tabelle.
 - Durchbrüche in Decken liegen parallel zu X und Y. Bei einem gedrehten Haus folgt die Maßkette der längsten Deckenkante, die Liste nennt X und Y.
+- Durchbrüche sind rechteckig. Runde Kernbohrungen gibt es nur als Rohrdurchführung im Keller.
 - Ein Durchbruch im Unterzug mindert dessen Beton in der Tabelle nicht.
 - Leitungen außerhalb des Hauses stehen in den Außenanlagen, nicht im Fundamentplan.
 - Eine Rohrdurchführung im Keller hat nur ein Rohrmaß. Größe der Aussparung, Gewerk und Zustimmung sind offen.
