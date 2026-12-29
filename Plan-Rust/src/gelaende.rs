@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 mod dialog;
 mod einlesen;
+#[cfg(test)]
+pub(crate) use einlesen::probe as einlesen_probe; // LAND-12
 pub(crate) mod erdarbeit;
 mod freiform;
 pub(crate) mod hauslagen; // LAND-04
@@ -121,6 +123,9 @@ pub struct Site {
     /// ENT-02 · Kataster, Kontext und Lage. Getrennt von der Geländeaufnahme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) grundstueck: Option<Box<crate::grundstueck::Grundstueck>>,
+    /// LAND-12 · Eigene Schnitte, Absteckpunkte und festgehaltene Planstände.
+    #[serde(default, skip_serializing_if = "crate::grundstueck::lageplan::Lageplan::ist_leer")]
+    pub(crate) lageplan: crate::grundstueck::lageplan::Lageplan,
 }
 pub(crate) fn contains_path(ring:&[Pt],path:&[Pt])->bool{
     terrain::enclosed(path,ring)
@@ -147,6 +152,7 @@ impl Site {
             && self.free.is_none()
             && self.generated.is_none()
             && self.grundstueck.is_none()
+            && self.lageplan.ist_leer()
     }
     pub fn validate(&self) -> Result<(), String> {
         if !(-10000.0..=10000.).contains(&self.datum)
@@ -168,6 +174,7 @@ impl Site {
         if let Some(g) = &self.grundstueck {
             g.validate()?;
         }
+        self.lageplan.validate()?; // LAND-12
         let mut seen = HashSet::new();
         for v in &self.variants {
             v.check()?;

@@ -20,7 +20,12 @@ use crate::{ausgabe::Meta, detail::Book, kern::Doc, planblatt::Drawing};
 use eframe::egui::Pos2;
 
 /// Alle weiteren Zeichnungsarten in der Reihenfolge des Plansatzes.
-pub(crate) static BLATTARTEN: &[&Blattart] = &[&super::lageplan::BLATTART];
+pub(crate) static BLATTARTEN: &[&Blattart] = &[
+    &super::lageplan::BLATTART,
+    &crate::grundstueck::lageplan::blatt::AUSSENANLAGEN, // LAND-12
+    &crate::grundstueck::lageplan::blatt::ABSTECKPLAN,   // LAND-12
+    &crate::grundstueck::lageplan::blatt::GELAENDESCHNITT, // LAND-12
+];
 
 /// Eine Zeichnungsart eines Fachmoduls.
 pub(crate) struct Blattart {

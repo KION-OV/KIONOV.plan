@@ -20,6 +20,7 @@ pub(crate) mod dialog;
 pub(crate) mod einlesen;
 pub(crate) mod fachauftrag;
 pub(crate) mod flurstuecke; // LAND-03
+pub(crate) mod lageplan; // LAND-12
 mod pruefung;
 #[cfg(test)]
 mod tests;
