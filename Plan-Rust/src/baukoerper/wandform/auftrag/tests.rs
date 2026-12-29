@@ -55,7 +55,9 @@ fn schichten_ergeben_das_volumen() {
     for (id, tol, soll, e) in [
         (GENEIGT, TOL, 2.532, 1e-7),
         (GEBOGEN, TOL, 4.358258, 1e-4),
-        (GEBOGEN, schichtung::BILD, 4.358258, 5e-4),
+        // Höchstens 1 mm Stich je Sehne: Bei r = 5 m fehlen bis zu 4 s / 3 r des
+        // Volumens, also 0,0012 m³.
+        (GEBOGEN, schichtung::BILD, 4.358258, 4. * schichtung::BILD / 15. * 4.358258),
     ] {
         let (w, h) = (wand(&doc, id), holes(&doc, id));
         let f = form(&doc, &book, id);
@@ -230,11 +232,12 @@ fn offen(groesse: eframe::egui::Vec2, geformt: bool) -> Tisch {
 fn form_loesen_mit_der_maus() {
     let mut t = offen(GROSS, true);
     t.finden("2 Wände mit eigener Form");
+    // Der Klick trifft den untersten sichtbaren Knopf, also die gebogene Wand.
     t.klick("Entfernen …");
-    t.finden("Form der Wand 1 entfernen");
+    t.finden("Form der Wand 2 entfernen");
     assert_eq!(t.p.book.volumes.forms.0.len(), 2, "Die Vorschau ändert das Projekt nicht");
     t.klick("Entfernen");
-    assert!(!t.p.book.volumes.forms.0.contains_key(&GENEIGT));
+    assert!(!t.p.book.volumes.forms.0.contains_key(&GEBOGEN));
     t.taste(Key::Z, STRG);
     assert_eq!(t.p.book.volumes.forms.0.len(), 2);
     assert!(t.p.wandformen.open);

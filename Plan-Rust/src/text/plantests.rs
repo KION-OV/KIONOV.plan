@@ -266,7 +266,7 @@ fn agent_versetzt_ueber_denselben_auftrag() {
         "anker": {"x": 2.0, "y": 8.0}, "ort": {"x": ORT.x, "y": ORT.y}}});
     let auftrag = lage(&format!("mass:{mass}")).to_string();
     let daten: Value = (f.auszug)(&p).unwrap();
-    assert!(daten["grundriss"].as_array().is_some_and(|l| !l.is_empty()), "{daten}");
+    assert!(daten["grundriss"]["eintraege"].as_array().is_some_and(|l| !l.is_empty()), "{daten}");
     let vor = p.book.clone();
     let v = (f.vorschau)(&p, &auftrag).unwrap();
     assert_eq!(v.betroffen, ["4,00"]);
@@ -326,6 +326,8 @@ fn kellertexte_stehen_vollstaendig_im_bild() {
 #[test]
 fn referenzhotel_bleibt_fluessig() {
     let c = Context::default();
+    // Lädt die Schriften in den Bildschirm dieses Tests.
+    drop(Box::new(Plan::new(&c)));
     let mut p = bauen(&LISTE[2]).unwrap();
     p.perspective = false;
     let mut mediane = Vec::new();

@@ -51,6 +51,7 @@ impl Plan {
     /// Lädt den Abnahmefall für Prüfbilder und Tests.
     pub(crate) fn lageplan_beispiel(&mut self, alt: bool) -> R<()> {
         let (d, b) = if alt { veraltet()? } else { projekt(0)? };
-        self.try_commit_all(d, b, false)
+        self.load_project(d, b, "Hanghaus");
+        Ok(())
     }
 }

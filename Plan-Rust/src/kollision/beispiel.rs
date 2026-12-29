@@ -65,7 +65,7 @@ pub(super) fn stuetze(fuss: Pt) -> Stuetze {
         drehung: 0.,
         unten: Kante::GESCHOSS,
         oben: Kante::DECKE,
-        stoff: "stahlbeton".into(),
+        stoff: "B".into(),
         typ: "S-STB30".into(),
     }
 }

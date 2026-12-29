@@ -214,6 +214,8 @@ fn i_hoehe(p: &Plan, id: u32) -> f64 {
 #[test]
 fn auswahl_im_grundriss_markiert_die_zeile_im_fenster() {
     let c = Context::default();
+    // Lädt die Schriften in den Bildschirm dieses Tests.
+    drop(Box::new(Plan::new(&c)));
     let mut p = umbau();
     p.konto.ohne_ki();
     p.entry.open = false;
@@ -272,7 +274,10 @@ fn bauteile_haben_kennung_bezug_und_keine_doppelten_oeffnungen() {
     let marken: BTreeSet<_> = z.iter().map(Zeile::marke).collect();
     assert_eq!(marken.len(), z.len(), "Jede Zeile hat ihre eigene Marke");
     assert!(z.iter().all(|z| !z.schluessel.is_empty()));
-    let waende: Vec<_> = z.iter().filter(|z| z.angaben[&Spalte::Bauteilart] == "Wand").collect();
+    // Der Wandfuß im Bodenaufbau ist eine Menge je Geschoss und liegt am Umriss.
+    let fuss = |z: &&Zeile| z.teil.starts_with("wand/fuss");
+    assert!(z.iter().filter(fuss).all(|z| matches!(z.bezug, Bezug::Flaeche(..))));
+    let waende: Vec<_> = z.iter().filter(|z| z.angaben[&Spalte::Bauteilart] == "Wand" && !fuss(z)).collect();
     assert!(!waende.is_empty() && waende.iter().all(|z| matches!(z.bezug, Bezug::Strecke(..))));
     // Türen und Fenster stehen in ihren eigenen Listen.
     let fremd = |t: &str| t.starts_with("oeffnung/") && !t.starts_with("oeffnung/verschattung");

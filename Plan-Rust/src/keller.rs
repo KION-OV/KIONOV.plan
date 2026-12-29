@@ -19,7 +19,7 @@ pub(crate) mod stand;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use ansicht::{drucken, flaechen, schnitt, tabelle};
+pub(crate) use ansicht::{drucken, flaechen, schnitt, tabelle, umfang};
 pub(crate) use bereich::Bereich;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use stand::{auswerten, Stand};

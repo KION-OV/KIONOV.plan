@@ -122,11 +122,12 @@ fn neu(l: &Lagebild, book: &Book, name: &str, von: Pt, bis: Pt) -> R<Schnitt> {
     let lang = von.dist(bis);
     let bestand = k.profil(Oberflaeche::Bestand, von, bis);
     let planung = l.planung.as_ref().map(|_| k.profil(Oberflaeche::Planung, von, bis));
-    let gebaeude = l
+    let mut gebaeude: Vec<([f64; 2], String)> = l
         .gebaeude
         .iter()
         .flat_map(|g| abschnitte(von, bis, &g.ring).into_iter().map(|a| (a.map(|t| t * lang), g.kennung.clone())))
         .collect();
+    gebaeude.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
     let mut querungen = vec![];
     for z in &l.leitungen {
         for w in z.punkte.windows(2) {

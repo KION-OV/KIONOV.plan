@@ -746,8 +746,10 @@ impl Plan {
         } else if let Some((old, size)) = self.workspace.plan_rect.replace((r, window)) {
             // Der Grundriss bleibt beim Öffnen und Schließen der Eigenschaften
             // unter dem Zeiger. Nur verdeckte Treffer schieben wir ins Sichtfeld.
-            if self.section.panes.enabled
-                && old.size() != r.size()
+            // Erscheint die Kennzahlenleiste, schneidet sie den eingepassten
+            // Plan sonst unten ab. Eine kurze Hinweiszeile ändert nichts.
+            let leiste = old.width() == r.width() && old.height() - r.height() > 40.;
+            if (leiste || self.section.panes.enabled && old.size() != r.size())
                 && self.section.panes.fitted == Some((self.center, self.scale))
                 && self.drag.is_none() && self.anchor.is_none()
             {
@@ -803,6 +805,7 @@ impl Plan {
                 }
             }
             plate.extend(self.achsen_umfang()); // BIM-33
+            plate.extend(crate::keller::umfang(&self.doc, &self.book, self.book.index())); // BIM-37
             // BIM-42: Eine Halle steht auch ohne Wände im Ausschnitt.
             plate.extend(crate::halle::rechtecke(&self.book, self.book.index()).into_iter().flat_map(|(a, b)| [a, b]));
             let (center, w, h) = bounds(&extent, &plate);

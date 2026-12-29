@@ -369,8 +369,11 @@ fn landxml_kommt_als_gelaende_im_selben_bezug_zurueck() {
     assert_eq!((dreiecke.len(), bezug.unwrap().epsg()), (l.planung.as_ref().unwrap().dreiecke.len(), 25832));
     for t in &dreiecke {
         for p in t {
-            let z = l.planung.as_ref().unwrap().hoehe(l.rahmen.lokal([p[0], p[1]]));
-            nahe(z.expect("Punkt im Netz"), p[2], 0.001);
+            // Die Datei rundet auf 0,1 mm. Jede Ecke trifft daher einen Netzpunkt.
+            let q = l.rahmen.lokal([p[0], p[1]]);
+            let netz = &l.planung.as_ref().unwrap().punkte;
+            let trifft = netz.iter().any(|n| q.dist(Pt::new(n[0], n[1])) < 0.00015 && (n[2] - p[2]).abs() < 0.0001);
+            assert!(trifft, "Kein Netzpunkt bei {p:?}");
         }
     }
     // Eine Achse je Weg mit Länge und Höhen an den Enden.
