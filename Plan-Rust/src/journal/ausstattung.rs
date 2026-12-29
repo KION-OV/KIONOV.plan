@@ -98,6 +98,7 @@ fields! {
     Richtpreise(richtpreise : crate::richtpreise::Projektpreise) => "Richtpreise", // KOS-01
     Site(site : crate::gelaende::Site) => "Gelände",
     Sheets(sheets : crate::planbuch::Sheets) => "Planblätter",
+    Ausfuehrung(ausfuehrung : crate::ausfuehrung::Vorgaben) => "Ausführungspläne", // PLN-13
     Network(network : crate::netze::Network) => "Leitungsnetz",
     Elektro(elektro : crate::elektro::Elektro) => "Elektroverteilung", // ELT-04
     Volumes(volumes : crate::baukoerper::Volumes) => "Baukörper",
