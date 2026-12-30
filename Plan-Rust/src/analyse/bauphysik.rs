@@ -15,6 +15,14 @@ pub(super) use fenster::Arbeitsplatz;
 use std::io::Write;
 use std::path::Path;
 
+/// PLAN zeichnet Y nach unten. Beim Einlesen spiegelt der Fachkern Y
+/// einschließlich Schale, Zonen und Öffnungen (bp::plan::apply). Nur beim
+/// Abgleich und für die Koordinatenanzeige in PLAN kehren wir das zurück.
+fn planstrecke(l: &bp::library::joints::Line) -> ([f64; 3], [f64; 3], f64) {
+    let punkt = |[x, y, z]: [f64; 3]| [x, if y == 0. { 0. } else { -y }, z];
+    (punkt(l.a), punkt(l.b), l.metres)
+}
+
 /// Die Richtung einer Linie darf sich beim Neuaufbau ändern. Gleiche
 /// Länge oder gleicher Mittelpunkt allein trennen zwei Laibungen nicht.
 pub(super) fn gleiche_strecke(

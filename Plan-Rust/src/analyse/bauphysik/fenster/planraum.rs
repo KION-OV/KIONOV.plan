@@ -69,7 +69,15 @@ fn sturz_und_laibung_bleiben_getrennt() -> R<()> {
         d.stand.linie[d.studie.selected],
         Some(bp::store::fingerprint(b))
     );
-    assert!((b.a[0] - l.a[0]).abs() < 1e-6 && (b.a[1] - l.a[1]).abs() < 1e-6);
+    // Die Laibung liegt außerhalb der X-Achse. Ein Vergleich im jeweils
+    // lokalen Bezugssystem würde den gespiegelten Punkt statt F13 treffen.
+    assert!(l.a[1].abs() > 1e-6);
+    assert!((b.a[0] - l.a[0]).abs() < 1e-6 && (b.a[1] + l.a[1]).abs() < 1e-6);
+    assert!((b.b[0] - l.b[0]).abs() < 1e-6 && (b.b[1] + l.b[1]).abs() < 1e-6);
+    assert!(!super::super::gleiche_strecke(
+        (l.a, l.b, l.metres),
+        (b.a, b.b, b.metres)
+    ));
     assert!(eingabe::schnittgrenze(b).is_some());
     Ok(())
 }
@@ -136,7 +144,7 @@ impl Arbeitsplatz {
                             .any(|&j| m.zones.get(j).is_some_and(|v| v.id == r.id))
                     })
                 })
-                && super::super::gleiche_strecke((l.a, l.b, l.metres), (b.a, b.b, b.metres))
+                && super::super::gleiche_strecke((l.a, l.b, l.metres), super::super::planstrecke(b))
         });
         let (linie, b) = treffer.next().ok_or(
             "Keine deckungsgleiche Linie in der Bauphysik. Bauteile und Raumaufteilung prüfen.",

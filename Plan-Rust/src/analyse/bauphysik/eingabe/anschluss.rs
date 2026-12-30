@@ -177,10 +177,12 @@ pub(super) fn waehlen(
                 ziel = raumbezug(c, l, z);
             }
         });
+        let (a, b, _) = super::super::planstrecke(l);
         ui.monospace(format!(
             "A  {:.3} / {:.3} / {:.3} m\nB  {:.3} / {:.3} / {:.3} m",
-            l.a[0], l.a[1], l.a[2], l.b[0], l.b[1], l.b[2]
-        ));
+            a[0], a[1], a[2], b[0], b[1], b[2]
+        ))
+        .on_hover_text("Koordinaten in PLAN · X rechts, Y unten, Z oben");
         if let Some(t) = *grenze {
             ui.label(t);
         } else {

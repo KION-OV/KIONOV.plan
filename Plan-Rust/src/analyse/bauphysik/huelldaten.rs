@@ -1,7 +1,7 @@
 //! Kennwerte aus der Gebäudehülle. Ein PLAN-Typ gruppiert nach Konstruktion,
 //! ein Fachtyp zusätzlich nach Materialdaten und Randbedingungen. Deshalb wird
 //! jede einzelne Linie geprüft, bevor ein Typ verknüpft werden kann.
-use super::{gleiche_strecke, Book, Doc};
+use super::{gleiche_strecke, planstrecke, Book, Doc};
 use crate::gebaeudehuelle::{bilanz::Kennwert, stand::auswerten};
 use bp::junctions::{Inventory, Rule};
 use bp::model::Case;
@@ -98,7 +98,11 @@ impl Planwerte {
         stand.text = if s.ansatz.einzeln {
             format!("Gebäudehülle in PLAN · Einzelwerte · {:.4} W/K", s.belegt)
         } else {
-            let quelle = if s.ansatz.zuschlag.annahme { "Annahme" } else { "Eingabe" };
+            let quelle = if s.ansatz.zuschlag.annahme {
+                "Annahme"
+            } else {
+                "Eingabe"
+            };
             format!("Gebäudehülle in PLAN · {quelle} · {:.4} W/(m²K) auf die Hüllfläche · {:.4} W/K. Der Flächenzuschlag wird nicht als Linienwert übernommen.",
                 s.ansatz.zuschlag.wert, s.pauschal)
         };
@@ -138,7 +142,7 @@ impl Planwerte {
                                         })
                                     })
                                 })
-                                && gleiche_strecke((a.a, a.b, a.laenge), (l.a, l.b, l.metres))
+                                && gleiche_strecke((a.a, a.b, a.laenge), planstrecke(l))
                         });
                     let a = treffer.next().ok_or("Mindestens eine Linie hat keine deckungsgleiche, beheizte Entsprechung in PLAN.")?;
                     if treffer.next().is_some() || typ.is_some_and(|id| id != &a.typ) {
