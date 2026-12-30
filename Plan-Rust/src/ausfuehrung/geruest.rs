@@ -76,7 +76,7 @@ pub(super) fn kasten(p: impl Iterator<Item = Pt>) -> Option<[Pt; 2]> {
     })
 }
 /// Geschoss zur dauerhaften Kennung einer Blattart.
-pub(super) fn geschoss(book: &Book, objekt: &str) -> Option<usize> {
+pub(crate) fn geschoss(book: &Book, objekt: &str) -> Option<usize> {
     let n = book.house.as_ref().map_or(1, |h| h.levels.len());
     (0..n).find(|&ix| book.identity.part("storey", ix) == objekt)
 }

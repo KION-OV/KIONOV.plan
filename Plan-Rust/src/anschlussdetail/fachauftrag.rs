@@ -329,7 +329,7 @@ fn ohne_belege(v: &mut Value) {
 }
 
 /// Offene Punkte und Freigabe eines Anschlusses im gespeicherten Stand.
-fn lage(book: &Book, g: &Grundlage, teil: u32, paket: Paket, a: Anschluss) -> (Vec<String>, Freigabestand) {
+pub(crate) fn lage(book: &Book, g: &Grundlage, teil: u32, paket: Paket, a: Anschluss) -> (Vec<String>, Freigabestand) {
     let d = book.anschlussdetails.zu(teil);
     let Detail { abdichtung, befestigung: b, .. } = d.cloned().unwrap_or_default();
     match paket {

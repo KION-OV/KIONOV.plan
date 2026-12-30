@@ -237,6 +237,10 @@ impl Plan {
             if zeile(ui, "Kollisionen & Wartungsräume …", "", self.kollision.open, false) && frei {
                 self.run_entry_action(Action::Kollisionen);
             }
+            // KI-16
+            if zeile(ui, "Offenliste …", "", self.offenliste.open, false) && frei {
+                self.run_entry_action(Action::Offenliste);
+            }
             // BIM-37
             if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {
                 self.run_entry_action(Action::Keller);

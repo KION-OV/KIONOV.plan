@@ -147,6 +147,7 @@ mod stellplatz; // BIM-42
 mod balkon; // BIM-32
 mod aussenleitungen; // LAND-10
 mod kollision; // KOD-05
+mod offenliste; // KI-16
 mod durchbruch; // KOD-06
 mod papierplan; // ENT-04
 mod keller; // BIM-37
