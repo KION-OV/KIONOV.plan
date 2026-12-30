@@ -622,6 +622,9 @@ pub struct Book {
     /// KOD-06: Anfragen für Durchbrüche mit Antwort des Tragwerks.
     #[serde(default, skip_serializing_if = "crate::durchbruch::Anfragen::leer")]
     pub(crate) durchbruchsanfragen: crate::durchbruch::Anfragen,
+    /// PLN-12, KOD-07: Übergabepakete und ihr Register
+    #[serde(default, skip_serializing_if = "crate::uebergabe::Uebergaben::is_empty")]
+    pub(crate) uebergaben: crate::uebergabe::Uebergaben,
     /// KOD-06: Hergestellte Durchbrüche.
     #[serde(default, skip_serializing_if = "crate::durchbruch::Durchbrueche::leer")]
     pub(crate) durchbrueche: crate::durchbruch::Durchbrueche,
@@ -941,6 +944,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.aussenleitungen.pruefe()?; // LAND-10
     book.kollisionen.pruefe()?; // KOD-05
     book.durchbruchsanfragen.pruefe()?; // KOD-06
+    book.uebergaben.pruefe()?; // PLN-12, KOD-07
     book.durchbrueche.pruefe()?; // KOD-06
     book.papierplaene.pruefe()?; // ENT-04
     book.fachbauteile.pruefe()?; // IFC-10

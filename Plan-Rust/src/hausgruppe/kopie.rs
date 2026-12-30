@@ -100,6 +100,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             costs => "Kosten",
             site => "Gelände",
             sheets => "Planblätter",
+            uebergaben => "Übergabepakete",
             phases => "Bauphasen",
             renovation => "Umbaustände",
             abfangungen => "Abfangungen",

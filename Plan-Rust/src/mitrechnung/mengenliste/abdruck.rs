@@ -45,6 +45,7 @@ impl Abdruck {
         rest.field = Default::default();
         rest.agent = Default::default();
         rest.durchbruchsanfragen = Default::default(); // KOD-06
+        rest.uebergaben = Default::default(); // PLN-12, KOD-07
         rest.blender = Default::default();
         rest.history = Vec::new();
         rest.releases = Vec::new();

@@ -204,6 +204,14 @@ fn regelstand_freigeben(p: &mut Plan) {
     p.regelwerk_ausfuehren(&[v]).unwrap();
 }
 
+/// PLN-12: Grundstück mit freigegebener Hauslage A, alles erfunden.
+pub(crate) fn freigegebene_lage() -> Box<Plan> {
+    let mut p = mit_freigegebenem_profil();
+    regelstand_freigeben(&mut p);
+    p.auflagen_freigeben(LAGE_A, "Erika Muster", "Fachplanung", "2026-12-28").unwrap();
+    p
+}
+
 #[test]
 fn belegte_ausnahme_freigabe_und_ihr_verfall() {
     let mut p = mit_freigegebenem_profil();
