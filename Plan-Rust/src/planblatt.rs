@@ -5,6 +5,7 @@ use crate::{
     detail::Book,
     kern::{Doc, Kind, Pt},
     raeume,
+    text::anordnung::Spielraum,
     text::schild::{Abbildung, Ansicht, Hand, Name, Sichtbar},
 };
 use eframe::egui::{
@@ -115,6 +116,8 @@ pub(crate) struct Drawing {
     pub(crate) schilder: Vec<Sichtbar>,
     /// Flächen, die erst später belegt werden, etwa von Verweiszeichen.
     pub(crate) sperren: Vec<Rect>,
+    /// Maßlinien der Ausführungspläne. Texte halten sich davon fern.
+    pub(crate) masslinien: Vec<[Pos2; 2]>,
     pub(crate) geordnet: bool,
 }
 impl Drawing {
@@ -125,6 +128,17 @@ impl Drawing {
     /// Benennt alles ab Marke `von` als eine Beschriftung.
     pub(crate) fn benennen(&mut self, von: usize, schluessel: impl Into<String>, anker: Option<Pos2>) {
         self.namen.push(Name::neu(von, self.marks.len(), schluessel, anker));
+    }
+    /// Wohin die zuletzt benannte Beschriftung auf Ausführungsplänen ausweicht.
+    pub(crate) fn spielraum(&mut self, s: Spielraum) {
+        if let Some(n) = self.namen.last_mut() {
+            n.spiel = s;
+        }
+    }
+    /// Die zuletzt benannte Beschriftung gleitet entlang `u` in einer Strecke
+    /// der Länge `lang`. `breit` ist die Breite des Texts.
+    pub(crate) fn gleiten(&mut self, u: Vec2, lang: f32, breit: f32) {
+        self.spielraum(Spielraum::Schiene(u.normalized(), ((lang - breit) * 0.5 - 0.8).max(0.)));
     }
     /// Texte ab Marke `von` bleiben stehen, andere weichen ihnen aus.
     pub(crate) fn feststellen(&mut self, von: usize) {
@@ -240,8 +254,16 @@ impl Drawing {
                 Mark::Text(p, ..) => *p += d,
             }
         }
-        for a in self.namen.iter_mut().filter_map(|n| n.anker.as_mut()) {
-            *a += d;
+        for n in &mut self.namen {
+            if let Some(a) = n.anker.as_mut() {
+                *a += d;
+            }
+            if let Spielraum::Raum(r) = &mut n.spiel {
+                *r = r.translate(d);
+            }
+        }
+        for p in self.masslinien.iter_mut().flatten() {
+            *p += d;
         }
         for s in &mut self.schilder {
             s.feld.mitte += d;
@@ -602,7 +624,7 @@ fn stairs(d: &mut Drawing, book: &Book, ix: usize, v: &View, avoid: &mut Vec<Rec
     }
 }
 
-fn contains(poly: &[Pos2], p: Pos2) -> bool {
+pub(crate) fn contains(poly: &[Pos2], p: Pos2) -> bool {
     let mut inside = false;
     for (&a, &b) in poly.iter().zip(poly.iter().cycle().skip(1)) {
         if (a.y > p.y) != (b.y > p.y) && a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y) > p.x {

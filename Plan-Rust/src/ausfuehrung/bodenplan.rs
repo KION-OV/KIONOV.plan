@@ -391,13 +391,14 @@ fn verband(v: &Verlegung) -> String {
 /// Fester Block im Raum: Text, darunter Verlegezeichen und Höhen.
 #[allow(clippy::too_many_arguments)]
 fn block(b: &mut Blatt, f: &Flaeche, mitte: Pt, z: &[Zeile], v: Option<&Verlegung>, fertig: Option<f64>, roh: Option<f64>, key: &str) {
-    let text: f32 = z.iter().map(|z| z.groesse * 1.4).sum();
-    let breit = z.iter().map(|z| width(&z.text, z.groesse, z.fett)).fold(26., f32::max);
     let zeichen = v.map_or(0., |v| if v.richtung.is_some() { 11. } else { 4. });
+    // Ohne Verlegezeichen ist die Höhe das breiteste Zeichen.
+    let mindest = if v.is_some() { 26. } else { 16. };
+    let (z, ort, breit) = b.einpassen(f, mitte, z.to_vec(), mindest, zeichen + 8.);
+    let text: f32 = z.iter().map(|z| z.groesse * 1.4).sum();
     let hoch = text + zeichen + 8.;
-    let ort = b.stelle(f, mitte, vec2(breit, hoch));
     let oben = ort.y - hoch * 0.5;
-    b.fest(pos2(ort.x, oben + text * 0.5), z);
+    b.fest(pos2(ort.x, oben + text * 0.5), &z);
     if let Some(v) = v {
         let m = pos2(ort.x, oben + text + zeichen * 0.5);
         let von = b.bild.marks.len();

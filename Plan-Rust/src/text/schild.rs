@@ -2,7 +2,7 @@
 //! mit ihrer Handlage verbinden. Bildschirm ([`super::bildschirm`]) und Papier
 //! ([`super::papierbild`]) liefern dieselben [`Teil`]e und bekommen dieselben
 //! Plätze zurück. Kein Fachmodul braucht eine eigene Platzsuche.
-use super::anordnung::{anordnen, Feld, Platz, Regeln, Schild};
+use super::anordnung::{anordnen, Feld, Linie, Platz, Regeln, Schild, Spielraum};
 use super::Texte;
 use crate::kern::Pt;
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
@@ -94,6 +94,7 @@ pub(crate) struct Name {
     pub fest: bool,
     /// Kein Platz an der Ausgangslage, siehe [`Schild::eng`].
     pub eng: bool,
+    pub spiel: Spielraum,
     /// Eigene Hinweislinie des Zeichners. Sie entfällt, sobald der Text
     /// wandert.
     pub faden: Option<usize>,
@@ -102,7 +103,7 @@ pub(crate) struct Name {
 }
 impl Name {
     pub fn neu(von: usize, bis: usize, schluessel: impl Into<String>, anker: Option<Pos2>) -> Self {
-        Self { von, bis, schluessel: schluessel.into(), anker, fest: false, eng: false, faden: None, fadenteile: 1 }
+        Self { von, bis, schluessel: schluessel.into(), anker, fest: false, eng: false, spiel: Spielraum::Frei, faden: None, fadenteile: 1 }
     }
 }
 
@@ -140,9 +141,12 @@ pub(crate) struct Block<'a> {
     pub feld: Feld,
     pub zeilen: Vec<&'a str>,
     pub schluessel: Option<String>,
+    /// Nummer in der Liste der Namen.
+    pub name: Option<usize>,
     pub anker: Option<Pos2>,
     pub fest: bool,
     pub eng: bool,
+    pub spiel: Spielraum,
     /// Elemente der eigenen Hinweislinie.
     pub faden: std::ops::Range<usize>,
     fs: f32,
@@ -196,7 +200,7 @@ fn rang(b: &Block) -> u8 {
     }
 }
 
-fn vereint(a: &Feld, b: &Feld) -> Feld {
+pub(crate) fn vereint(a: &Feld, b: &Feld) -> Feld {
     if (a.winkel - b.winkel).abs() > 1e-3 {
         let r = a.rahmen().union(b.rahmen());
         return Feld::neu(r.center(), r.size() * 0.5);
@@ -247,9 +251,11 @@ pub(crate) fn bloecke<'a>(teile: &[Teil<'a>], namen: &[Name]) -> Vec<Block<'a>> 
                 feld: Feld::neu(r.center(), r.size() * 0.5),
                 zeilen: Vec::new(),
                 schluessel: None,
+                name: None,
                 anker: None,
                 fest: true,
                 eng: false,
+                spiel: Spielraum::Frei,
                 faden: 0..0,
                 fs: 0.,
             });
@@ -299,9 +305,11 @@ pub(crate) fn bloecke<'a>(teile: &[Teil<'a>], namen: &[Name]) -> Vec<Block<'a>> 
                     feld: *feld,
                     zeilen: vec![text],
                     schluessel: name.filter(|_| !einzeln).map(|n| namen[n].schluessel.clone()).filter(|s| !s.is_empty()),
+                    name: name.filter(|_| !einzeln),
                     anker: name.and_then(|n| namen[n].anker),
                     fest: einzeln || kreis || (name.is_none() && text.trim().chars().count() < 2),
                     eng: name.is_some_and(|n| namen[n].eng),
+                    spiel: name.map_or(Spielraum::Frei, |n| namen[n].spiel),
                     faden: name.and_then(|n| Some(namen[n].faden?..namen[n].faden? + namen[n].fadenteile)).unwrap_or(0..0),
                     fs: *fs,
                 });
@@ -367,7 +375,7 @@ pub(crate) fn ordnen<'a>(
     hand: Option<&Hand>,
     regeln: &Regeln,
     sicht: Option<Rect>,
-    linien: impl FnOnce() -> Vec<[Pos2; 2]>,
+    linien: impl FnOnce() -> Vec<Linie>,
 ) -> Ordnung<'a> {
     let bloecke = bloecke(teile, namen);
     let lagen = zuordnen(&bloecke, hand);
@@ -386,6 +394,7 @@ pub(crate) fn ordnen<'a>(
             rang: rang(b),
             fest: b.fest,
             eng: b.eng,
+            spiel: b.spiel,
         })
         .collect();
     let plaetze = anordnen(&schilder, regeln, linien);

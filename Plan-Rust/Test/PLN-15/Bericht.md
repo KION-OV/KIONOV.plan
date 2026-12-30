@@ -16,7 +16,7 @@ Drei Blattarten im Planbuch, alle in 1:50 oder 1:100.
 
 Die Liste nennt je Aussparung Nummer, Bauteil, Lage ab Rohbaukante, Breite, Höhe, Tiefe, Unterkante über Rohdecke und über ±0,00, Gewerk, Leitung und den Stand der Zustimmung.
 
-**Ein Datenmodell.** Durchbrüche und Zustimmungen kommen aus [KOD-06](../KOD-06/Durchbrueche.md), Rohrdurchführungen aus dem Keller. Gespeichert wird nichts Neues. Eine einzige Funktion rechnet Lage und Größe, alle Blätter und die Liste lesen sie. Der Ausführungsgrundriss kann dieselbe Funktion verwenden.
+**Ein Datenmodell.** Durchbrüche und Zustimmungen kommen aus [KOD-06](../KOD-06/Durchbrueche.md), Rohrdurchführungen aus dem Keller. Gespeichert wird nichts Neues. Eine einzige Funktion rechnet Lage und Größe, alle Blätter und die Liste lesen sie. Auch der Ausführungsgrundriss zeichnet die Durchbrüche damit.
 
 **Rohbaukanten** kommen aus dem gemeinsamen Wandmodell von PLN-13. Maßgebend ist die Tragschicht, Putz und Dämmung zählen nicht.
 
@@ -31,6 +31,7 @@ Vor der Ausgabe meldet die Prüfung aus PLN-18 jede Kante von Fundamenten, trage
 ## Rechenregeln
 
 - **Betonkante:** Im Modell endet eine Platte an der Wandachse, der Beton bis zur Außenseite des Wandkerns gehört dort zur Wand. Schalplan, Fundamentplan und Aussparungsplan zeichnen beides zusammen bis zur wirklichen Betonkante.
+- **Plattenüberstand:** Ragt die Decke bis 1 cm über die Wand darunter, steht das als Hinweis „Deckenrand 0,5 cm vor der Wand“ im Schalplan. Die Maßkette misst dann von Wandkante zu Wandkante. Ein größerer Überstand steht in der Kette.
 - **Beton und Nettofläche** entsprechen der Platte der Mengenliste samt ihrer Zeile „Plattenrand“ oder „Dachrand“. Weicht die gezeichnete Fläche davon ab, nennt das Blatt beide Werte.
 - **Schalfläche** ist die Untersicht ohne Auflager, dazu Deckenrand und Ränder der Öffnungen. Als Auflager zählen belegte tragende Wände, Unterzüge und Stützen, die bis an die Decke reichen. Die Mengenliste führt noch keine Schalfläche.
 - **Eine Wand mit ungeklärter Tragfunktion** ist kein Auflager. Das Blatt zeichnet sie gestrichelt und nennt sie.
@@ -49,7 +50,7 @@ Vor der Ausgabe meldet die Prüfung aus PLN-18 jede Kante von Fundamenten, trage
 | Auflager, Öffnungen und Durchbrüche stehen in einer Maßkette | `auflager_und_aussparungen_sind_bemasst` | bestanden |
 | Fehlende Angaben stehen als offen auf dem Blatt | `offene_angaben_werden_genannt`, `angefragter_durchbruch_bleibt_offen` | bestanden |
 
-Der Vergleich mit dem Ausführungsgrundriss fehlt noch. PLN-13 zeichnet die Durchbrüche dort im zweiten Schritt.
+Dass Ausführungsgrundriss und Aussparungsplan jeden Durchbruch gleich zeigen, prüft `aussparungen_stehen_wie_im_aussparungsplan` in `src/ausfuehrung/grundriss/tests.rs`.
 
 Testfilter: `ausfuehrung::rohbauplan`, `fensterprobe::rohbaubild`. Prüfbilder: `Rohbau-Fundamentplan`, `Rohbau-Schalplan`, `Rohbau-Schalplan-Dachplatte`, `Rohbau-Aussparungsplan`, `Rohbau-Aussparungsplan-angefragt`.
 
@@ -63,7 +64,7 @@ Für Einmessen, Schalen und Aussparen stehen alle Maße auf dem Blatt, die das M
 - **Frostschürze:** Es gibt kein eigenes Bauteil. Ein Streifenfundament zählt, wenn sein Name „Frost“ enthält.
 - **Sauberkeitsschicht und Bodenpressung** sind nicht belegt.
 
-Ob Beschriftung und Maßketten auf dem Papier frei stehen, zeigen erst die Prüfbilder.
+Ob Beschriftung und Maßketten auf dem Papier frei stehen, zählt `…_ist_lesbar` in [`beschriftungstest.rs`](../../src/planbuch/beschriftungstest.rs) auf allen gedruckten Blättern.
 
 ## Grenzen
 

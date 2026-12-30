@@ -215,7 +215,8 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>) -> Result<Blatt, String> {
     f.d.feststellen(von);
 
     // Verweise auf Schnitte und Ansichten außen herum.
-    let mut verweise = crate::planbuch::schnittmarken(&mut f.d, book, &at);
+    let ketten = Some(f.d.bounds()).filter(|r| r.is_finite());
+    let mut verweise = crate::planbuch::schnittmarken(&mut f.d, book, &at, ketten);
     let platz = verweise.iter().fold(f.d.bounds(), |r, v| r.union(Rect::from_center_size(v.ort, vec2(12., 12.)))).expand(8.);
     verweise.extend(crate::planbuch::ansichtsmarken(platz, v.meta.lang));
 
