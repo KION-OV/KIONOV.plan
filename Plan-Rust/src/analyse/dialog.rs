@@ -838,6 +838,7 @@ impl Plan {
         if self.analysis.fach.is_some() {
             self.analysis.open=true;
             self.analysis.tab=BAUPHYSIK;
+            self.analysis.fachansicht.im_plan = false;
         } else if !self.analysis.open {
             *self.analysis = Editor::start(&self.doc, &self.book);
             if let Some(id) = self.sel { self.analysis.am_objekt(id); }
@@ -858,6 +859,7 @@ impl Plan {
         let mut parts = false;
         let mut discard = false;
         let mut apply = false;
+        let mut im_plan = false;
         auswahl::extrafenster(c,&mut e,&self.title);
         let w = crate::bereich::arbeitsbreite(c, 626.);
         let h = crate::bereich::hoehe(c, eframe::egui::Id::new("lokale_studien"), 222., 208.);
@@ -868,6 +870,7 @@ impl Plan {
             } else {
                 ("Analyse", "Energie · Planmodell und Entwurfsrechnung")
             };
+            let zusatz = if e.ist_bauphysik() && w < 805. { "" } else { zusatz };
             crate::rahmen::arbeitsraum::leiste(ui,kopf,zusatz,|ui|{
                 close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();
                 if !c.embed_viewports() && (e.tab<=1 || e.ist_bauphysik()){
@@ -875,6 +878,7 @@ impl Plan {
                 }
                 if e.ist_bauphysik() && e.fach.is_some() {
                     e.fachansicht.schalter(ui, w);
+                    im_plan = e.modellknopf(self, ui);
                 }
             });
             ui.horizontal_wrapped(|ui|{
@@ -1016,6 +1020,9 @@ impl Plan {
             }
         }
         self.analysis = e;
+        if im_plan && !self.bauphysik_im_modell() {
+            self.analysis.error = "Modell und Fachauswahl prüfen. Die Eingaben bleiben erhalten.".into();
+        }
     }
 }
 

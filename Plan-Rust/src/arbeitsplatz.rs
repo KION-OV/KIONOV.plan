@@ -689,7 +689,10 @@ impl Plan {
                         ui.label(txt(revision))
                             .on_hover_text("Zuletzt lokal gesicherter Projektstand");
                         if ui.available_width()>480. {
-                            if self.analysis.pending() {
+                            if self.analysis.fachstand() {
+                                ui.label(txt("Bauphysik · offen").color(WARNUNG))
+                                    .on_hover_text("Entwurf vor dem Speichern in das Modell übernehmen.");
+                            } else if self.analysis.pending() {
                                 ui.label(txt("Analyse · Eingaben offen").color(WARNUNG));
                             } else if self.tragwerk.eingaben() {
                                 ui.label(txt("Tragwerk · Eingaben offen").color(WARNUNG));

@@ -89,7 +89,7 @@ impl Arbeitsplatz {
         self.entwurf.is_some()
     }
 
-    fn sperre(&self) -> Option<&'static str> {
+    pub(in crate::analyse) fn sperre(&self) -> Option<&'static str> {
         if self.lauf.is_some() {
             Some("Vor dem Wechsel die laufende Berechnung abschließen oder abbrechen.")
         } else if self

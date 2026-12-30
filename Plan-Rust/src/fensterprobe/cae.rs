@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 11] = [
+pub(super) const NAMEN: [&str; 12] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -15,6 +15,7 @@ pub(super) const NAMEN: [&str; 11] = [
     "Hotel-Bauphysik",
     "Hotel-Geschosswechsel",
     "Wohnhaus-F13-Bauphysik",
+    "Wohnhaus-F13-Rueckkehr",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
@@ -84,13 +85,19 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
             assert!(p.objekt_zeigen(p.book.index(), Some(13), true));
             p.run_entry_action(crate::einstieg::Action::Bauphysik);
         }
+        11 => assert!(p.bauphysik_im_modell(), "F13 aus der Bauphysik zeigen"),
         _ => return,
     }
     p.notice = None;
 }
 
-pub(super) fn fachbezug(p: &Plan, ix: usize) {
-    if ix == 10 {
+pub(super) fn fachbezug(p: &mut Plan, ix: usize) {
+    if ix == 11 {
+        assert_eq!(p.sel, Some(13));
+        assert!(!p.analysis.open && p.analysis.pending(), "Fachentwurf erhalten");
+        p.run_entry_action(crate::einstieg::Action::Bauphysik);
+    }
+    if matches!(ix, 10 | 11) {
         assert!(p.analysis.ist_bauphysik());
         assert_eq!(p.bauphysik_oeffnung(), Some(13), "F13 im Bauphysikmodell");
         assert!(p.book.bauphysik.is_none(), "Die Auswahl darf keine Studie speichern");
@@ -102,6 +109,14 @@ pub(super) fn fachbezug(p: &Plan, ix: usize) {
         assert!(p.analysis.ist_bauphysik());
         assert_eq!(p.bauphysik_raum(), Some(soll), "Raum in der Fachrechnung");
         assert!(p.book.bauphysik.is_none(), "Der Raumwechsel darf keine Studie speichern");
+        if ix == 9 {
+            let raum = soll.to_owned();
+            assert!(p.bauphysik_im_modell(), "Hotelraum im Plan zeigen");
+            assert_eq!(p.book.index(), 1);
+            assert!(!p.analysis.open && p.analysis.pending());
+            p.run_entry_action(crate::einstieg::Action::Bauphysik);
+            assert_eq!(p.bauphysik_raum(), Some(raum.as_str()));
+        }
     }
 }
 

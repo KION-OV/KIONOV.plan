@@ -1123,6 +1123,7 @@ impl Plan {
         self.bewegung_zeichnen(&p, o, scale); // BAA-01
         let idle = self.drag.is_none() && self.proposal.is_none() && !self.group.previewing();
         if idle {
+            self.bauphysik_markieren(&p, o, scale);
             self.furniture_marks(&p, self.book.index(), o, scale);
         }
         let stair = if idle && inside && self.tool == Tool::Select {

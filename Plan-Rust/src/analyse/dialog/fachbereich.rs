@@ -8,6 +8,7 @@ const GETEILT: f32 = 1320.;
 pub(super) struct Ansicht {
     zu: bool,
     pub(super) solo: bool,
+    pub(super) im_plan: bool,
     anteil: Option<f32>,
 }
 
@@ -34,6 +35,71 @@ impl Plan {
         self.analysis.fach.as_ref()?.oeffnung()
     }
 
+    /// Für den Wechsel in die Zeichnung bleibt der Fachentwurf im selben
+    /// Editor. Ein Geschosswechsel ist keine Änderung des Modells.
+    pub(crate) fn bauphysik_im_modell(&mut self) -> bool {
+        let e = &self.analysis;
+        if !e.ist_bauphysik()
+            || e.fach
+                .as_ref()
+                .is_none_or(|f| f.vorschau() || f.sperre().is_some())
+        {
+            return false;
+        }
+        let Some(z) = e
+            .model
+            .zones
+            .get(e.choice)
+            .filter(|z| Some(z.id.as_str()) == self.bauphysik_raum())
+        else {
+            return false;
+        };
+        let id = self.bauphysik_oeffnung();
+        if let Some(id) = id {
+            let token = self.book.identity.part("item", id);
+            if !e
+                .model
+                .faces
+                .iter()
+                .filter(|f| f.from == e.choice)
+                .any(|f| f.openings.iter().any(|o| o.id == id && o.token == token))
+            {
+                return false;
+            }
+        }
+        let ebene = z.floor;
+        if !self.objekt_zeigen(ebene, id, true) {
+            return false;
+        }
+        if id.is_none() {
+            self.perspective = false;
+            self.fit = true;
+        }
+        self.analysis.open = false;
+        self.analysis.fachansicht.im_plan = true;
+        true
+    }
+
+    /// Markierung nur im aktuellen Grundriss, nie in einer Ausgabe oder in
+    /// einer nachträglich geänderten Revision.
+    pub(crate) fn bauphysik_markieren(&self, p: &Painter, o: Pos2, skala: f32) {
+        let e = &self.analysis;
+        if e.open || !e.fachansicht.im_plan || self.sel.is_some() {
+            return;
+        }
+        let Some(z) = e.model.zones.get(e.choice) else {
+            return;
+        };
+        if z.floor == self.book.index() && self.bauphysik_raum() == Some(z.id.as_str()) {
+            let punkte = z
+                .contour
+                .iter()
+                .map(|q| o + vec2(q.x as f32, q.y as f32) * skala)
+                .collect();
+            p.add(Shape::closed_line(punkte, Stroke::new(2.5, TEAL)));
+        }
+    }
+
     pub(crate) fn open_bauphysik(&mut self) {
         let aus_analyse = self.analysis.open;
         self.open_analysis();
@@ -50,6 +116,24 @@ impl Plan {
 }
 
 impl Editor {
+    pub(crate) fn fachstand(&self) -> bool {
+        self.fach.is_some()
+    }
+
+    pub(super) fn modellknopf(&self, p: &Plan, ui: &mut Ui) -> bool {
+        let Some(f) = &self.fach else { return false };
+        if f.raum(p).is_none() {
+            return false;
+        }
+        let grund = f.sperre().or_else(|| {
+            f.vorschau()
+                .then_some("Die Fenstervorschau zuerst übernehmen oder verwerfen.")
+        });
+        ui.add_enabled(grund.is_none(), Button::new("Im Plan zeigen"))
+            .on_disabled_hover_text(grund.unwrap_or_default())
+            .on_hover_text("Raum oder Öffnung im Modell hervorheben. Die Eingaben bleiben offen. Modelländerungen machen den Entwurf ungültig.")
+            .clicked()
+    }
     pub(crate) fn ist_bauphysik(&self) -> bool {
         self.open && (self.tab == BAUPHYSIK || self.fach.is_some())
     }

@@ -42,7 +42,7 @@ impl Plan {
             1
         }
     }
-    fn fach_wechsel(&mut self, c: &Context, index: usize) {
+    pub(crate) fn fach_wechsel(&mut self, c: &Context, index: usize) {
         if self.proposal.is_some()
             || self.drag.is_some()
             || self.anchor.is_some()

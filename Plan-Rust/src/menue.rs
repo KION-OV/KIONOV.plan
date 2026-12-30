@@ -49,7 +49,9 @@ impl Plan {
                     }
                     ui.label(txt(format!(
                         "{stand}  ·  {}",
-                        if gesichert {
+                        if gesichert && self.analysis.fachstand() {
+                            "Modell gespeichert"
+                        } else if gesichert {
                             "gespeichert"
                         } else if offen || !datei {
                             "nicht gespeichert"
@@ -57,6 +59,18 @@ impl Plan {
                             "ohne Dateirevision"
                         }
                     )));
+                    if self.analysis.fachstand() && !self.analysis.open && !self.tech.open
+                        && !self.tragwerk.open && !self.ng.open && !self.section.open
+                        && !self.out.open && !self.st.open && !crate::bereich::offen(c) {
+                        let hinweis = if self.bauphysik_raum().is_some() {
+                            "Den offenen Entwurf mit seinen Eingaben wieder anzeigen."
+                        } else {
+                            "Modell geändert. Vor der Berechnung den Entwurf prüfen."
+                        };
+                        if ui.small_button("Zur Bauphysik").on_hover_text(hinweis).clicked() {
+                            self.fach_wechsel(c, 2);
+                        }
+                    }
                     self.kennzahlen_schalter(ui); // LIVE-01
                     self.agentenzeile(ui); // KI-15
                     if let Some(fach) = self.files.fachmodell_text() {
