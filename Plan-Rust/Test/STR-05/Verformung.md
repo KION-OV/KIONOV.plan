@@ -32,6 +32,7 @@ Jedes Ergebnis gehört zu einem Projektstand. Nach einer Änderung rechnet PLAN 
 - Ein Kragträger mit nur einem Auflager hat Schnittgrößen, aber keinen Nachweis.
 - Hält die Decke das Geschoss nicht, bleibt der Nachweis der Stützen offen. Das seitliche Ausknicken gehört zu STR-06.
 - Q wirkt überall zugleich. Ungünstige Teilflächen sind nicht untersucht.
+- **Deckenlast neben Auflagern.** Der Überschlag der Decke rechnet mit starren Auflagern in einem festen Raster. Neben einer Stütze entsteht dabei eine nach oben gerichtete Kraft auf den Träger, im Referenzbüro bei 0,50 m. Die Summe stimmt, das Feldmoment kann aber zu klein sein. Die Querkraft zeigt den Sprung, einen eigenen Hinweis gibt es noch nicht. Ein Hinweis beim Träger und eine Glättung im Überschlag von LIVE-05 bleiben offen.
 - Alle Werte beruhen auf Startannahmen und sind kein Nachweis.
 
 ## Prüfstand
