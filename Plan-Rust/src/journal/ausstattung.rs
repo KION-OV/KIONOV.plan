@@ -69,6 +69,7 @@ fields! {
     Aussenleitungen(aussenleitungen : crate::aussenleitungen::Aussenleitungen) => "Leitungen im Außenbereich", // LAND-10
     Kollisionen(kollisionen : crate::kollision::Pruefangaben) => "Kollisionsprüfung", // KOD-05
     Durchbruchsanfragen(durchbruchsanfragen : crate::durchbruch::Anfragen) => "Durchbruchsanfragen", // KOD-06
+    Uebergaben(uebergaben : crate::uebergabe::Uebergaben) => "Übergabepakete", // PLN-12, KOD-07
     Durchbrueche(durchbrueche : crate::durchbruch::Durchbrueche) => "Durchbrüche", // KOD-06
     Papierplaene(papierplaene : crate::papierplan::Register) => "Papierpläne", // ENT-04
     Fachbauteile(fachbauteile : crate::ifc_fach::Fachbauteile) => "Bauteile aus IFC", // IFC-10

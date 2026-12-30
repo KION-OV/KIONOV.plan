@@ -147,6 +147,7 @@ pub struct Plan {
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) tragwerksumbau: Box<crate::tragwerksumbau::Editor>, // STR-09
     pub(crate) hausgruppe: Box<crate::hausgruppe::Editor>, // BIM-40
+    pub(crate) uebergabe: Box<crate::uebergabe::Editor>, // PLN-12, KOD-07
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
     pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
@@ -390,6 +391,7 @@ impl Plan {
             dachsicherheit: Default::default(), // BIM-26
             tragwerksumbau: Default::default(), // STR-09
             hausgruppe: Default::default(), // BIM-40
+            uebergabe: Default::default(), // PLN-12, KOD-07
             erschliessung: Default::default(), // BIM-16
             achsen: Default::default(), // BIM-33
             raumtypen: Default::default(), // BIM-35
@@ -1128,6 +1130,7 @@ impl Plan {
         self.listen = Default::default(); // PLN-08
         self.leistungen = Default::default(); // PLN-09
         self.fortschreibung = Default::default(); // PLN-10
+        self.uebergabe = Default::default(); // PLN-12, KOD-07
         self.fachformate = Default::default(); // IFC-13
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10

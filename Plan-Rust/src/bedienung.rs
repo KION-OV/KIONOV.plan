@@ -201,6 +201,7 @@ impl Plan {
             || self.erschliessung.open // BIM-16
             || self.raumtypen.open // BIM-35
             || self.hausgruppe.open // BIM-40
+            || self.uebergabe.open // PLN-12, KOD-07
             || self.halle.open // BIM-42
             || self.balkone.open // BIM-32
             || self.aussenleitungen.open // LAND-10
@@ -711,6 +712,7 @@ impl Plan {
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
         self.hausgruppe_ui(c); // BIM-40
+        self.uebergabe_ui(c); // PLN-12, KOD-07
         self.halle_ui(c); // BIM-42
         self.balkone_ui(c); // BIM-32
         self.aussenleitungen_ui(c); // LAND-10

@@ -350,6 +350,8 @@ pub(crate) enum Action {
     Leistungen,
     /// PLN-10 · Kostenstände vergleichen, Budget und Kurse.
     Fortschreibung,
+    /// PLN-12, KOD-07
+    Uebergabe,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -1073,6 +1075,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Kostenstände festhalten und vergleichen, Budget und Wechselkurse eintragen"
     ),
     cmd!(
+        Action::Uebergabe,
+        "Übergabepakete",
+        "",
+        "rect",
+        "Pläne, Mengen, Kosten und Freigaben für Genehmigung, Ausführung oder Bestand ausgeben und erhaltene Pakete prüfen"
+    ),
+    cmd!(
         Action::Schedules,
         "Listen und Raumbuch",
         "",
@@ -1608,6 +1617,7 @@ impl Plan {
             Action::Schedules => self.listen_oeffnen(), // PLN-08
             Action::Leistungen => self.leistungen_oeffnen(), // PLN-09
             Action::Fortschreibung => self.fortschreibung_oeffnen(), // PLN-10
+            Action::Uebergabe => self.uebergabe_oeffnen(), // PLN-12, KOD-07
             Action::References => self.open_references(),
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05

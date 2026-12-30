@@ -103,7 +103,8 @@ const FELDER: &[(&str, Fachbereich)] = &[
 /// Schreibrecht und halten keine fremde Veröffentlichung auf.
 // KOD-06: An einer Durchbruchsanfrage schreiben Technik, Tragwerk und
 // Architektur mit. Die Öffnung selbst gehört zur Architektur.
-const BEGLEITEND: [&str; 3] = ["agent", "detailauftraege", "durchbruchsanfragen"];
+// PLN-12: Ein Übergabepaket hält fest, was die Fächer schon veröffentlicht haben.
+const BEGLEITEND: [&str; 4] = ["agent", "detailauftraege", "durchbruchsanfragen", "uebergaben"];
 
 pub fn fuer_feld(feld: &str) -> Fachmodell {
     FELDER

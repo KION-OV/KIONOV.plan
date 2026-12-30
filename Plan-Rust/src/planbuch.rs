@@ -40,6 +40,7 @@ mod revisionsprobe; // PLN-11
 mod schnittlinie; // PLN-05
 mod sprache;
 mod stand; // PLN-05
+pub(crate) mod uebergabe; // PLN-12, KOD-07
 mod uebersicht; // PLN-18
 mod vergleich; // PLN-11
 mod vorpruefung; // PLN-18

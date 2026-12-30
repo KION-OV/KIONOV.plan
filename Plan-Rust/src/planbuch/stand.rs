@@ -66,6 +66,7 @@ fn schlank(b: &Book) -> Book {
     b.agent = Default::default();
     b.results = Default::default();
     b.costs = Default::default();
+    b.uebergaben = Default::default(); // PLN-12, KOD-07
     b.history = Vec::new();
     b.releases = Vec::new();
     b

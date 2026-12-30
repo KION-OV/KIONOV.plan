@@ -351,6 +351,17 @@ pub(super) fn abgleichen(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<Blattabg
     planliste_nachziehen(s, &mut out, bewegt);
     Ok(out)
 }
+/// PLN-12, KOD-07: Bauteile, die seit der letzten Ausgabe neu, geändert oder
+/// entfernt sind, in denselben Worten wie im Änderungsbericht.
+pub(super) fn seit_ausgabe(doc: &Doc, b: &Book, s: &Sheets) -> Vec<String> {
+    let heute = Record { parts: parts(doc, b), ..Default::default() };
+    s.last.as_ref().map_or_else(Vec::new, |last| delta(last, &heute, b))
+}
+/// PLN-12, KOD-07: Ausgegebene Blätter, die das Planbuch nicht mehr enthält.
+pub(super) fn entfallen(s: &Sheets, blaetter: &[Blattabgleich]) -> Vec<String> {
+    let da = |nr: &str| blaetter.iter().any(|a| a.nr == nr);
+    s.last.iter().flat_map(|r| r.pages.keys()).filter(|nr| !da(nr)).cloned().collect()
+}
 /// PLN-18: Ändert sich ein anderes Blatt, bekommt auch die Planliste einen neuen
 /// Index. Nur ihr letzter Stand nennt die gültigen Blätter.
 fn planliste_nachziehen(s: &Sheets, blaetter: &mut [Blattabgleich], bewegt: bool) {
