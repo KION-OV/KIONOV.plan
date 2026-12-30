@@ -6,6 +6,7 @@ use super::super::{
 use super::*;
 use egui::{Color32, Pos2, Rect, Sense};
 use std::sync::Arc;
+mod ausschnitt;
 mod masse;
 mod probe;
 type State = (Sketch, Option<Arc<Photo>>);
@@ -45,6 +46,7 @@ pub(super) struct Pad {
     initialized: bool,
     wishes: String,
     horizontal: bool,
+    blatt: ausschnitt::Ausschnitt,
 }
 impl Pad {
     pub(super) fn geschoss(&self, b: &Book) -> String {
@@ -90,6 +92,7 @@ impl Pad {
     }
 
     fn reset_tool(&mut self, tool: Tool) {
+        self.blatt.werkzeug();
         self.pending.clear();
         self.stroke.clear();
         self.drag = None;
@@ -110,6 +113,9 @@ impl Pad {
             (&mut self.past, &mut self.future)
         };
         if let Some(s) = from.pop() {
+            if !same(&s.1, &self.state.1) {
+                self.blatt = Default::default();
+            }
             to.push(std::mem::replace(&mut self.state, s));
             self.texture = None;
             self.preview = None;
@@ -118,6 +124,7 @@ impl Pad {
         self.reset_tool(Tool::Move);
     }
     fn source(&mut self, img: Option<Arc<Photo>>, ix: usize) {
+        self.blatt = Default::default();
         self.state = (
             Sketch {
                 level: ix,
@@ -556,7 +563,8 @@ impl Pad {
             if self.state.1.is_some() || !self.state.0.stroke.is_empty() {
                 ui.checkbox(&mut self.hidden, "Skizze ausblenden");
             }
-            if live {
+            self.blatt.leiste(ui);
+            if live && self.blatt.zeichnen() {
                 ui.label(match self.tool {
                     Tool::Pen => "Umriss in einem Zug zeichnen und nahe dem Startpunkt schließen.",
                     Tool::Corner => {
@@ -580,8 +588,10 @@ impl Pad {
         let [w, h] = self.size();
         let size = ui.available_size().max(vec2(1., 1.));
         let (r, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
-        let z = (r.width() / w as f32).min(r.height() / h as f32).max(0.001);
-        let rect = Rect::from_center_size(r.center(), vec2(w as f32, h as f32) * z);
+        let (rect, z) = self.blatt.bild(ui, r, &response, vec2(w as f32, h as f32));
+        #[cfg(test)]
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::new("ENT-03.Zeichenfläche"), rect));
         let pos = |a: XY| rect.min + vec2(a[0] as f32, a[1] as f32) * z;
         let pixel = |a: Pos2| {
             let v = (a - rect.min) / z;
@@ -610,7 +620,7 @@ impl Pad {
             }
         }
         let tol = 11. / z as f64;
-        if live {
+        if live && self.blatt.zeichnen() {
             if let Some(q) = response.interact_pointer_pos() {
                 let v = pixel(q);
                 if response.clicked() && rect.contains(q) {
@@ -620,12 +630,12 @@ impl Pad {
                         self.record(before);
                     }
                 }
-                if response.drag_started() {
+                if response.drag_started_by(egui::PointerButton::Primary) {
                     let start = pixel(ui.input(|i| i.pointer.press_origin()).unwrap_or(q));
                     self.drag = Some(start);
                     self.stroke = vec![start];
                 }
-                if response.dragged() && self.drag.is_some() {
+                if response.dragged_by(egui::PointerButton::Primary) && self.drag.is_some() {
                     if self.tool == Tool::Pen {
                         self.stroke.push(v);
                     } else if self.tool == Tool::Move {
@@ -641,7 +651,7 @@ impl Pad {
                     }
                 }
             }
-            if response.drag_stopped() {
+            if response.drag_stopped_by(egui::PointerButton::Primary) {
                 if self.tool == Tool::Pen && self.stroke.len() >= 3 {
                     let stroke = std::mem::take(&mut self.stroke);
                     if dist(stroke[0], *stroke.last().unwrap()) > tol * 2.5 {
