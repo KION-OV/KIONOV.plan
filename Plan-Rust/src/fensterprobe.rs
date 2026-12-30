@@ -738,7 +738,7 @@ impl Plan {
                 cae::masse(self,&r.dir,r.index);
             }
             if r.cae {
-                cae::fachbezug(self, r.index);
+                cae::fachbezug(self, c, r.index);
             }
             let file = std::fs::File::create(r.dir.join(format!("{name}.png"))).unwrap();
             let mut out = png::Encoder::new(
@@ -768,6 +768,7 @@ impl Plan {
             if r.cae {
                 r.awaiting=false;
                 cae::screen(self,r.index,spec.width);
+                if r.index==12 { cae::fachort_laden(self,c); }
                 if r.index==5{assert!(self.stabmodell.sprung_vergleichen(c,3.),"Lastsprung an T-01");}
                 if std::env::args_os().any(|a|a=="--cae-fenster"){
                     self.analysis.liste_frei=r.index==3;

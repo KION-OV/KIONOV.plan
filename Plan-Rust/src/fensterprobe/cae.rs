@@ -103,7 +103,27 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
     p.notice = None;
 }
 
-pub(super) fn fachbezug(p: &mut Plan, ix: usize) {
+/// Das isolierte Prüfhaus wurde gerade neu aufgebaut. Zwischen den
+/// Ansichten gelangt nur der serialisierte Arbeitsplatz in den neuen Editor.
+pub(super) fn fachort_laden(p: &mut Plan, c: &Context) {
+    let vorher = p.analysis.bauphysikansicht(p).expect("F13 im Fachformular");
+    let soll = serde_json::to_value(vorher).unwrap();
+    c.data_mut(|d| d.insert_temp(Id::new("Fensterprobe.Bauphysik"), soll));
+    p.anordnung_merke(c);
+    let bytes = serde_json::to_vec(&p.workspace.anordnung).unwrap();
+    p.analysis = Default::default();
+    p.rahmen.cae = Default::default();
+    p.gebaeudehuelle = Default::default();
+    p.workspace.anordnung = serde_json::from_slice(&bytes).unwrap();
+    p.anordnen(c, false);
+}
+
+pub(super) fn fachbezug(p: &mut Plan, c: &Context, ix: usize) {
+    if ix == 12 {
+        let soll = c.data(|d| d.get_temp::<serde_json::Value>(Id::new("Fensterprobe.Bauphysik"))).unwrap();
+        let ist = p.analysis.bauphysikansicht(p).expect("Fachbereich nach Laden");
+        assert_eq!(serde_json::to_value(ist).unwrap(), soll, "Raum, Öffnung, Linie und Verfahren nach Laden");
+    }
     if ix == 11 {
         assert_eq!(p.sel, Some(13));
         assert!(!p.analysis.open && p.analysis.pending(), "Fachentwurf erhalten");

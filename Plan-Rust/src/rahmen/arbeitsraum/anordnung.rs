@@ -17,6 +17,10 @@ pub(crate) struct Fachstand {
     #[serde(default)]
     objekt: Option<(usize, Option<u32>)>,
     analyse: Option<(usize, Option<String>)>,
+    #[serde(default)]
+    bauphysik: Option<crate::analyse::Bauphysikansicht>,
+    #[serde(default)]
+    fachformular: bool,
     huelle: Option<(usize, Option<String>)>,
     diagramme: bool,
     raeume: bool,
@@ -71,10 +75,18 @@ impl Plan {
             f.diagramme = e.separat;
         }
         if self.analysis.open {
-            f.analyse = Some((self.analysis.tab, self.analysis.raumkennung()));
+            if self.analysis.ist_bauphysik() {
+                f.fachformular = true;
+                f.bauphysik = self.analysis.bauphysikansicht(self);
+            } else {
+                // Der nächste Aufruf aus Energie soll der gerade gewählten Zone folgen.
+                f.fachformular = false;
+                f.analyse = Some((self.analysis.tab, self.analysis.raumkennung()));
+            }
             f.raeume = self.analysis.liste_frei;
         }
         if self.gebaeudehuelle.fenster {
+            f.fachformular = false;
             f.huelle = Some(self.gebaeudehuelle.ansicht());
         }
         f
@@ -156,9 +168,15 @@ impl Plan {
         [e.separat, e.detail_frei] = o.fenster;
         e.fach = o.fach;
         // Ein aktiver Fachbereich schließt über seinen eigenen Rückweg.
-        if o.bereich < 4 && o.bereich != self.fachindex() && (!start || !crate::bereich::offen(c)) {
+        let andere_ansicht =
+            o.bereich == 2 && self.rahmen.cae.fach.fachformular != self.analysis.ist_bauphysik();
+        if o.bereich < 4
+            && (o.bereich != self.fachindex() || andere_ansicht)
+            && (!start || !crate::bereich::offen(c))
+        {
             let ziel = match o.bereich {
                 0 => Action::Stabmodell,
+                2 if self.rahmen.cae.fach.fachformular => Action::Bauphysik,
                 2 => Action::Waermebruecken,
                 3 => Action::Analysis,
                 _ if self.perspective => Action::Model,
@@ -182,7 +200,13 @@ impl Plan {
             self.stabmodell.separat = f.diagramme && self.stabmodell.open;
             return;
         }
-        if self.analysis.open && !self.analysis.pending() {
+        if self.analysis.ist_bauphysik() {
+            if let Some(ort) = f.bauphysik.as_ref().filter(|_| f.fachformular) {
+                self.analysis
+                    .bauphysik_zurueck(ort, (self.book.index(), self.sel));
+            }
+            self.analysis.liste_frei = f.raeume;
+        } else if self.analysis.open && !self.analysis.pending() {
             if let Some((tab, raum)) = &f.analyse {
                 self.analysis.tab = (*tab).min(5);
                 if let Some(id) = raum {
