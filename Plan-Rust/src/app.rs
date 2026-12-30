@@ -146,7 +146,9 @@ pub struct Plan {
     pub(crate) vorbau: Box<crate::vorbau::Editor>, // BIM-38
     pub(crate) dachsicherheit: Box<crate::dachsicherheit::Editor>, // BIM-26
     pub(crate) tragwerksumbau: Box<crate::tragwerksumbau::Editor>, // STR-09
+    pub(crate) stabmodell: Box<crate::stabmodell::Editor>, // STR-02, STR-05
     pub(crate) hausgruppe: Box<crate::hausgruppe::Editor>, // BIM-40
+    pub(crate) uebergabe: Box<crate::uebergabe::Editor>, // PLN-12, KOD-07
     pub(crate) erschliessung: Box<crate::erschliessung::Editor>, // BIM-16
     pub(crate) achsen: crate::achsen::werkzeug::Werkzeug, // BIM-33
     pub(crate) raumtypen: Box<crate::raumtypen::Editor>, // BIM-35
@@ -155,6 +157,7 @@ pub struct Plan {
     pub(crate) aussenleitungen: Box<crate::aussenleitungen::Editor>, // LAND-10
     pub(crate) staende: Box<crate::referenzen::staende::Editor>, // KOD-04
     pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
+    pub(crate) offenliste: Box<crate::offenliste::Offenliste>, // KI-16
     pub(crate) papierplan: Box<crate::papierplan::Editor>, // ENT-04
     pub(crate) textentwurf: Box<crate::textentwurf::Editor>, // KI-08
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
@@ -241,6 +244,7 @@ pub struct Plan {
     pub(crate) tragwerk: Box<crate::tragwerksbereich::Bereich>, // STR-12
     pub(crate) heizlast: crate::heizlast::Fenster, // HEI-01
     pub(crate) mitrechnung: Box<crate::mitrechnung::Mitrechnung>, // LIVE-01
+    pub(crate) agentenlauf: Box<crate::agentenlauf::Agentenlauf>, // KI-15
     pub(crate) entscheidungen: Box<crate::mitrechnung::entscheidung::Entscheidungen>, // LIVE-04
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     pub(crate) anschlussdetail: crate::anschlussdetail::Werkzeug, // DET-03
@@ -251,6 +255,7 @@ pub struct Plan {
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
     pub(crate) zonen: Box<crate::zonen::Werkzeug>, // ENE-01, KUE-01
+    pub(crate) gebaeudehuelle: Box<crate::gebaeudehuelle::Werkzeug>, // ENE-02, ENE-03
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
     pub(crate) fortschreibung: Box<crate::kostenfortschreibung::Werkzeug>, // PLN-10
@@ -390,7 +395,9 @@ impl Plan {
             vorbau: Default::default(), // BIM-38
             dachsicherheit: Default::default(), // BIM-26
             tragwerksumbau: Default::default(), // STR-09
+            stabmodell: Default::default(), // STR-02, STR-05
             hausgruppe: Default::default(), // BIM-40
+            uebergabe: Default::default(), // PLN-12, KOD-07
             erschliessung: Default::default(), // BIM-16
             achsen: Default::default(), // BIM-33
             raumtypen: Default::default(), // BIM-35
@@ -399,6 +406,7 @@ impl Plan {
             aussenleitungen: Default::default(), // LAND-10
             staende: Default::default(), // KOD-04
             kollision: Default::default(), // KOD-05
+            offenliste: Default::default(), // KI-16
             papierplan: Default::default(), // ENT-04
             textentwurf: Default::default(), // KI-08
             keller: Default::default(), // BIM-37
@@ -486,6 +494,7 @@ impl Plan {
             tragwerk: Default::default(), // STR-12
             heizlast: Default::default(), // HEI-01
             mitrechnung: Default::default(), // LIVE-01
+            agentenlauf: Default::default(), // KI-15
             entscheidungen: Default::default(), // LIVE-04
             barrierefrei: Default::default(), // BAA-01
             anschlussdetail: Default::default(), // DET-03
@@ -494,6 +503,7 @@ impl Plan {
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
             zonen: Default::default(), // ENE-01, KUE-01
+            gebaeudehuelle: Default::default(), // ENE-02, ENE-03
             listen: Default::default(), // PLN-08
             leistungen: Default::default(), // PLN-09
             fortschreibung: Default::default(), // PLN-10
@@ -945,6 +955,7 @@ impl Plan {
     ) {
         crate::querschnitt::follow_links(&d, &mut book);
         crate::tragangaben::abgleichen(&mut book); // STR-01
+        crate::stabmodell::abgleichen(&mut book); // STR-02
         book.tech.sync(&d, book.house.as_ref());
         book.types.sync(&d, book.house.as_ref());
         book.types.sync_assemblies(&book.walls);
@@ -1127,9 +1138,11 @@ impl Plan {
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
         self.zonen = Default::default(); // ENE-01, KUE-01
+        self.gebaeudehuelle = Default::default(); // ENE-02, ENE-03
         self.listen = Default::default(); // PLN-08
         self.leistungen = Default::default(); // PLN-09
         self.fortschreibung = Default::default(); // PLN-10
+        self.uebergabe = Default::default(); // PLN-12, KOD-07
         self.fachformate = Default::default(); // IFC-13
         self.anschlussdetail = Default::default(); // DET-03
         self.rahmen.agent.fach_zuruecksetzen(); // KI-10
@@ -1154,6 +1167,7 @@ impl Plan {
         self.vorbau = Default::default(); // BIM-38
         self.dachsicherheit = Default::default(); // BIM-26
         self.tragwerksumbau = Default::default(); // STR-09
+        self.stabmodell = Default::default(); // STR-02, STR-05
         self.erschliessung = Default::default(); // BIM-16
         self.achsen = Default::default(); // BIM-33
         self.raumtypen = Default::default(); // BIM-35
@@ -1162,6 +1176,7 @@ impl Plan {
         self.aussenleitungen = Default::default(); // LAND-10
         self.staende = Default::default(); // KOD-04
         self.kollision = Default::default(); // KOD-05
+        self.offenliste.zuruecksetzen(); // KI-16
         self.papierplan = Default::default(); // ENT-04
         self.textentwurf = Default::default(); // KI-08
         self.keller = Default::default(); // BIM-37
@@ -1179,6 +1194,7 @@ impl Plan {
         self.sources = Default::default();
         self.impact = Default::default();
         self.bestandsluecken = Default::default(); // KI-09
+        self.agentenlauf.zuruecksetzen(); // KI-15
         self.inspections = Default::default();
         self.recordings = Default::default();
         self.camera = Default::default();

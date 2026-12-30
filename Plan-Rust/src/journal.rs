@@ -188,6 +188,46 @@ impl Step {
     }
 }
 impl Plan {
+    /// KI-15: Mehrere Fachoperationen als ein Schritt im Verlauf. `f` arbeitet
+    /// mit den vorhandenen Operationen am Projekt. Scheitert eine davon, gilt
+    /// wieder der Stand davor, samt Verlauf und Wiederholen. `auftrag` steht
+    /// als Herkunft am Schritt.
+    pub(crate) fn gemeinsam<T>(
+        &mut self,
+        auftrag: &str,
+        f: impl FnOnce(&mut Plan) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let (doc, book) = (self.doc.clone(), self.book.clone());
+        let (back, future) = (std::mem::take(&mut self.back), std::mem::take(&mut self.future));
+        let vorher = self.revision.current;
+        let ergebnis = f(self);
+        let geaendert = self.doc != doc || self.book != book;
+        self.back = back;
+        // Die Teilschritte entfallen. Der gemeinsame Schritt trägt die Nummer
+        // des letzten, auf die sich auch das Register der Details bezieht.
+        self.revision.high -= u64::from(self.revision.current != vorher);
+        self.revision.current = vorher;
+        let ergebnis = match ergebnis {
+            Ok(v) if geaendert => {
+                let mut schritt = Step::record(&doc, &book, &self.doc, &self.book, &self.title, &mut self.revision);
+                schritt.agent = Some(auftrag.to_owned());
+                self.back.push(schritt);
+                if self.back.len() > 100 {
+                    self.back.remove(0);
+                }
+                Ok(v)
+            }
+            anders => {
+                (self.doc, self.book, self.future) = (doc, book, future);
+                self.revision.epoch += 1;
+                self.select(self.sel);
+                anders.and_then(|_| Err("An diesem Projektstand ändert sich nichts.".into()))
+            }
+        };
+        self.status_dirty.set(None);
+        self.view.renderer.invalidate();
+        ergebnis
+    }
     pub(crate) fn apply_step(&mut self, redo: bool) -> Result<bool, String> {
         let to = usize::from(redo);
         let src = if redo {

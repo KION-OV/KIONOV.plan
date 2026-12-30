@@ -50,20 +50,20 @@ enum Bereich {
 }
 /// Zahl mit Quelle, bis sie jemand übernimmt.
 #[derive(Default)]
-struct Wertfeld {
-    wert: String,
+pub(crate) struct Wertfeld {
+    pub(crate) wert: String,
     titel: String,
     stand: String,
 }
 impl Wertfeld {
-    fn lesen(&self) -> R<(f64, Quelle)> {
+    pub(crate) fn lesen(&self) -> R<(f64, Quelle)> {
         let wert = self.wert.trim().replace(',', ".").replace('−', "-").parse().map_err(|_| "Eine Zahl eingeben.")?;
         let quelle = Quelle { titel: self.titel.trim().into(), stand: self.stand.trim().into() };
         quelle.pruefe()?;
         Ok((wert, quelle))
     }
     /// Zeile mit Zahl, Quelle und Knopf. `true` nach dem Klick.
-    fn zeile(&mut self, ui: &mut Ui, name: &str, einheit: &str) -> bool {
+    pub(crate) fn zeile(&mut self, ui: &mut Ui, name: &str, einheit: &str) -> bool {
         ui.horizontal(|ui| {
             ui.add_sized([96., 18.], Label::new(txt(name)));
             ui.add(TextEdit::singleline(&mut self.wert).hint_text(einheit).desired_width(52.));
@@ -232,7 +232,7 @@ impl Plan {
     }
 
     /// Führt zur Stelle im Grundriss, auch wenn dort kein Bauteil liegt.
-    pub(super) fn zonen_sprung(&mut self, ziel: Ziel) {
+    pub(crate) fn zonen_sprung(&mut self, ziel: Ziel) {
         let (ix, punkt) = match ziel {
             Ziel::Bauteil { ix, id } => return self.meldung_zeigen(ix, id),
             Ziel::Ort { ix, punkt } => (ix, punkt),

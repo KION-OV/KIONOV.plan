@@ -43,6 +43,8 @@ pub(crate) struct Zonenbasis {
     pub erde: BTreeMap<(usize, String), f64>,
     pub luecken: Vec<Luecke>,
     pub treppen: Vec<Treppenauge>,
+    /// ENE-02, ENE-03: Richtung, Neigung und Anschlusslinien.
+    pub lage: Lage,
 }
 
 impl Raumhuelle {
@@ -79,6 +81,7 @@ impl Raumhuelle {
             erde: BTreeMap::new(),
             luecken,
             treppen: treppen(&m, book),
+            lage: Lage::lesen(&m, doc, book),
             huelle,
         };
         out.gelaende_lesen(&m, book);

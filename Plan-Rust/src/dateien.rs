@@ -301,6 +301,7 @@ impl Plan {
                 self.files.recovery = s.latest();
                 self.workspace.restore(s.root.clone());
                 self.mitrechnung.wiederherstellen(s.root.clone()); // LIVE-01
+                self.agentenlauf.wiederherstellen(&s.root); // KI-15
                 self.files.recent = read(&s.root.join("zuletzt.json"), 65536)
                     .ok()
                     .and_then(|v| serde_json::from_slice::<PathBuf>(&v).ok());
@@ -372,7 +373,9 @@ impl Plan {
             || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
             || self.tragwerksumbau.pending() // STR-09
+            || self.stabmodell.pending() // STR-02, STR-05
             || self.hausgruppe.pending() // BIM-40
+            || self.uebergabe.pending() // PLN-12, KOD-07
             || self.erschliessung.pending() // BIM-16
             || self.raumtypen.pending() // BIM-35
             || self.halle.pending() // BIM-42

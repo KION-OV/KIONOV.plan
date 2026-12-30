@@ -25,6 +25,8 @@ use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 /// Abstand der ersten Maßkette vom Bauteil.
 const ERSTE_KETTE: f32 = 12.;
 const ZEILE: f32 = 3.6;
+/// Bis zu diesem Abstand steht eine Wand noch „am Rand“ der Decke, in Metern.
+pub(super) const KNAPP: f64 = 0.0105;
 /// Zeilen je Tabellenblock. Längere Tabellen laufen daneben weiter.
 const BLOCK: usize = 40;
 
@@ -266,7 +268,10 @@ impl<'a> Blatt<'a> {
             let u = stift::lesbar(vec2(w.u.x as f32, w.u.y as f32));
             let ort = anker + stift::oben(u) * (self.v.mm(w.kerndicke() * 0.5) + 2.2);
             let text = format!("{}  d {}", w.name(), self.kurz(w.kerndicke()));
+            let breit = width(&text, ANGABE, true);
             self.schild(ort, &[text], u.angle(), &format!("wand:{}", w.id), anker);
+            // Vom Drittel der Wand aus bis zum näheren Ende.
+            self.z.bild.gleiten(u, self.v.mm(w.laenge() * 0.7), breit);
         }
     }
 
@@ -341,6 +346,12 @@ impl<'a> Blatt<'a> {
         zeilen.push(("Gesamtmaß".into(), ganz.map(|b| (b, rand, None)).to_vec()));
         let mut geschrieben = Vec::new();
         for (i, (name, s)) in zeilen.into_iter().enumerate() {
+            // Eine Wand knapp hinter dem Deckenrand beginnt ihre Kette selbst. Der
+            // Überstand steht als Angabe auf dem Blatt, nicht als eigener Abschnitt.
+            let mut s = s;
+            let kanten: Vec<f64> = s.iter().filter(|x| x.2.is_some()).map(|x| x.0).collect();
+            let knapp = |b: f64| kanten.iter().any(|k| (0.0006..KNAPP).contains(&(k - b).abs()));
+            s.retain(|x| x.2.is_some() || !knapp(x.0));
             let stationen = mass::ordnen(s.iter().map(|x| x.0).collect());
             if stationen.len() < 2 {
                 continue;

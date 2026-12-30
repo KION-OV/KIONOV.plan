@@ -4,6 +4,7 @@ use super::{
     auftrag::Auftrag,
     berechnen, geld,
     katalog::{self, Katalog, Treffer},
+    luecken::{Agent, Dienst},
     typ, Ansatz, Bauteil, Gebaeudekosten, Herkunft, OhneStufe, Preis,
     Zuordnung,
 };
@@ -60,6 +61,8 @@ pub(crate) struct Uebersicht {
     eigen: Eigen,
     grund: String,
     meldung: String,
+    /// KOS-05 · Füllt Preislücken im Hintergrund.
+    agent: Agent,
 }
 impl Uebersicht {
     pub fn neu(doc: &Doc, book: &Book) -> Self {
@@ -108,13 +111,26 @@ impl Uebersicht {
 
     /// Zeichnet die Übersicht. Die Antwort nennt ein Bauteil, zu dem der Plan
     /// springen soll.
-    pub fn zeigen(&mut self, ui: &mut Ui, c: &mut Costs, book: &Book, w: f32, h: f32) -> Option<(usize, u32)> {
+    pub fn zeigen(
+        &mut self,
+        ui: &mut Ui,
+        c: &mut Costs,
+        book: &Book,
+        d: &mut Dienst,
+        (w, h): (f32, f32),
+    ) -> Option<(usize, u32)> {
         self.katalog = katalog::fuer(book);
         self.hinweis = book.richtpreise.stand().hinweis().map(|(was, hilft)| format!("{was} {hilft}"));
         self.nachrechnen(c);
         let mut tun: Option<Auftrag> = None;
         let mut sprung = None;
         self.kopf(ui, c, &mut tun);
+        // Die Listen geben so viel Höhe ab, wie der Agent braucht.
+        let oben = ui.cursor().min.y;
+        if let Some(a) = self.agent.zeigen(ui, &self.kosten, c, self.katalog.as_ref(), d) {
+            tun = Some(a);
+        }
+        let h = (h - (ui.cursor().min.y - oben)).max(160.);
         ui.separator();
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(vec2(w - 412., h), Layout::top_down(Align::Min), |ui| {
@@ -194,6 +210,10 @@ impl Uebersicht {
             if g.vorschlaege > 0 {
                 ui.label(txt(format!("{} Bauteile mit Preisvorschlag", g.vorschlaege)))
                     .on_hover_text("Einen Vorschlag rechts prüfen und bestätigen oder ändern.");
+            }
+            if g.agent > 0 {
+                ui.label(txt(format!("{} Bauteile mit Preis des KI-Agenten: {}", g.agent, geld(g.agent_cent))))
+                    .on_hover_text(format!("Davon {} geschätzt, ohne amtliche Position.", geld(g.geschaetzt)));
             }
         });
         let a = &c.gebaeude;
@@ -351,7 +371,7 @@ impl Uebersicht {
                     let einheit = format!(" {} je {}", a.einheit.kurz(), a.aus.kurz());
                     if ui.add(DragValue::new(&mut f).range(0.0..=100_000.).speed(0.5).suffix(einheit)).changed() {
                         let mut neu = liste.clone();
-                        neu[i].faktor = Some(f).filter(|f| *f > 0.);
+                        neu[i].eigener_wert(f);
                         *tun = Some(zuordnen(neu));
                     }
                 }
@@ -372,8 +392,19 @@ impl Uebersicht {
                     }
                 }
             }
-            Some(_) => {
-                if button(ui, 220., "Eigene Wahl löschen", false).clicked() {
+            Some(z) => {
+                let vom_agenten = c.gebaeude.agent.get(&bauteiltyp);
+                if let Some(grund) = vom_agenten {
+                    ui.label(bold("Vom KI-Agenten gefüllt. Bitte prüfen.", 13.));
+                    ui.label(txt(grund));
+                    if let Zuordnung::Positionen { liste } = z {
+                        if button(ui, 220., "Preis bestätigen", true).clicked() {
+                            *tun = Some(zuordnen(liste.clone()));
+                        }
+                    }
+                }
+                let loeschen = if vom_agenten.is_some() { "Preis verwerfen" } else { "Eigene Wahl löschen" };
+                if button(ui, 220., loeschen, false).clicked() {
                     *tun = Some(Auftrag::Zuruecksetzen { bauteiltyp: bauteiltyp.clone() });
                 }
             }

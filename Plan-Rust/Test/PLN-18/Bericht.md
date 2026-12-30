@@ -67,9 +67,10 @@ Die offenen Punkte stehen unter der Vorschau und noch einmal vor der Ausgabe. Ei
 | Index der Planliste | `planliste_folgt_jedem_neuen_index` |
 | Papier und Plankopf von Hand und durch den Agenten | `papier_und_plankopf_von_hand_und_vom_agenten` |
 | Entwürfe unverändert | `bestehende_entwurfsblaetter_bleiben_unveraendert` |
+| Texte auf Texten, auf Maßlinien und unter Linien, gezählt auf jedem Blatt der fünf Referenzgebäude und des Prüfhauses für den Rohbau, mit Obergrenze je Gebäude und je Blatt | `…_ist_lesbar` in [`beschriftungstest.rs`](../../src/planbuch/beschriftungstest.rs) |
 | Ausgegebenes Blatt später wieder lesbar | `ausgegebene_ausfuehrungsblaetter_bleiben_lesbar` |
 
-Alle Tests stehen in [`ausfuehrungstest.rs`](../../src/planbuch/ausfuehrungstest.rs). Sie zeichnen mit einer eigenen Probe-Blattart, die es nur im Testlauf gibt. Damit ist die Prüfung selbst abgedeckt, aber noch keines der Blätter aus PLN-13 bis PLN-17 und PLN-19.
+Alle übrigen Tests stehen in [`ausfuehrungstest.rs`](../../src/planbuch/ausfuehrungstest.rs). Sie zeichnen mit einer eigenen Probe-Blattart, die es nur im Testlauf gibt. Damit ist die Prüfung selbst abgedeckt. Die Blätter aus PLN-13 bis PLN-17 und PLN-19 haben eigene Tests.
 
 ## Prüfbilder
 

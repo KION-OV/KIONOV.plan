@@ -20,6 +20,10 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem e
 
 **Schreibweise.** Eine Projektwahl im Planbuch: Meter und Zentimeter mit hochgestellten Millimetern oder durchgehend Millimeter, dazu die Kürzel für Höhen. Von Hand und über den KI-Agenten läuft derselbe Auftrag `ausfuehrungsplaene`, ein Schritt im Verlauf. Ohne Wahl steht nichts in der Projektdatei.
 
+**Durchbrüche.** Aussparungen in Wänden, Unterzügen und der Decke darüber stehen im Ausführungsgrundriss mit Nummer, Größe und Unterkante. Lage und Größe kommen aus derselben Funktion wie im Aussparungsplan (PLN-15).
+
+**Lesbare Texte auf allen Ausführungsplänen.** Die Textanordnung kennt hier auch die Linien der Zeichnung. Ein Text rückt zuerst dorthin, wo ihn keine Maßlinie und keine kräftige Kante schneidet. Maßzahlen gleiten dabei nur entlang ihrer Maßlinie, Wandkürzel entlang ihrer Wand, Raumangaben bleiben im Raum. Findet sich keine freie Stelle, liegt unter jeder Zeile ein weißer Grund. Die Zeichen der Schnittlinien stehen vor der äußersten Maßkette. Entwurfspläne bleiben unverändert.
+
 **Offene Angaben.** Eine Wand ohne Aufbau bleibt ohne Schraffur und wird genannt. Ein unbekannter Baustoff, eine offene lichte Höhe oder ein offener Raumaufbau stehen als „offen“ auf dem Blatt.
 
 ## Dateien
@@ -45,6 +49,8 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie lagen vor dem e
 | Wohnhaus, Umbau und Hotel auf dem fertigen Blatt: keine Überlagerung von Texten, kein offenes Maß | `wohnhaus_…`, `umbau_…`, `hotel_ohne_offene_masse_und_ueberlagerung` |
 | Entwurf unverändert, Satz als ein Schritt | `entwurf_bleibt_ohne_ausfuehrungsgrundriss` |
 | Von Hand versetzte Maßzahl | `versetzte_masszahl_bleibt_an_ihrem_platz` |
+| Durchbrüche in Grundriss und Aussparungsplan gleich | `aussparungen_stehen_wie_im_aussparungsplan` |
+| Alle Blätter der fünf Referenzgebäude und des Prüfhauses für den Rohbau: Texte auf Texten, auf Maßlinien und unter Linien gezählt, Obergrenze je Gebäude und je Blatt | `…_ist_lesbar` in [`beschriftungstest.rs`](../../src/planbuch/beschriftungstest.rs) |
 | Projektwahl als ein Schritt | `schreibweise_ist_ein_schritt_und_gilt_auf_dem_blatt` |
 
 Beim Nachzeichnen liest der Test nur die Zahlen und die Lage der Hilfslinien. Eine Hilfslinie an einer schon bekannten Kante verankert die nächste Kette, so wie man es mit dem Maßstab auf dem Papier tut.
@@ -53,7 +59,7 @@ Prüfbilder: sechs Bilder `Ausfuehrungsgrundriss-…`. Das ganze Blatt des Wohnh
 
 ## Grenzen
 
-- **Durchbrüche fehlen.** Aussparungen in Wand und Decke stehen im Aussparungsplan aus PLN-15. Im Grundriss selbst sind sie noch nicht eingetragen.
+- **Enge Räume.** In Schächten und schmalen Abstellräumen kreuzt eine Maßlinie weiterhin den Raumnamen. Er steht dort auf weißem Grund, die Maßlinie ist an dieser Stelle unterbrochen. Dasselbe gilt für Maßzahlen an sehr kurzen Wandstücken und für den Treppentext über den Stufen.
 - **Installation fehlt.** Leuchten, Dosen und Lüftung stehen auf den Installationsplänen aus PLN-19.
 - **Maße aus dem Entwurf.** Von Hand gesetzte Maße des Entwurfsgrundrisses gehen nicht in das Ausführungsblatt über.
 - **Texte versetzen.** Eine im Grundriss versetzte Beschriftung gilt auch hier, wenn beide Blätter dieselbe Kennung verwenden. Maßzahlen der neuen Ketten lassen sich über den Auftrag versetzen, am Blatt selbst noch nicht ziehen.

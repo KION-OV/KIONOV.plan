@@ -19,6 +19,7 @@ const GREY: u32 = 0x526775;
 const LIGHT: u32 = 0xbdced4;
 const REJECT: u32 = 0xb43d31;
 const NONE: u32 = 0xffffffff;
+pub(super) const SPALTE_VOLL: &str = "Die rechte Spalte fasst Legende und Aufbauten nicht. Bitte ein größeres Blatt wählen.";
 
 pub(super) struct Window {
     pub rect: Rect,
@@ -42,6 +43,8 @@ pub(super) struct Layout {
     pub offen: Vec<Punkt>,
     /// PLN-18: Nur bei Ausführungsplänen.
     pub status: Option<Status>,
+    /// KI-16: Was die Zeichnungen eines Ausführungsplans mitliefern.
+    pub angaben: Vec<Blattangaben>,
 }
 /// PLN-11: Was sich auf einem Blatt seit der letzten Ausgabe geändert hat.
 #[derive(Default)]
@@ -58,6 +61,10 @@ pub(super) enum Marken<'a> {
     Vergleich,
     /// Eine ausgegebene Fassung zeigt die Markierungen von damals.
     Fest(&'a BTreeMap<String, Vec<Bereich>>),
+    /// KI-16: Das Blatt im festgehaltenen Stand, ohne jeden Vergleich.
+    Stand,
+    /// KI-16: Dasselbe Blatt, als wäre es gerade nachgeführt.
+    Heute,
 }
 /// Wie ein Schnitt seine Beschriftungen setzt.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -479,8 +486,10 @@ pub(super) fn detail(
     Ok(d)
 }
 /// PLN-05: Schnittlinien mit Verweis an beiden Enden, für Grundriss und
-/// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei.
-pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
+/// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei. Mit `frei`
+/// rücken die Zeichen in Richtung der Schnittlinie aus diesem Rechteck, etwa
+/// vor die äußerste Maßkette des Ausführungsgrundrisses.
+pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2, frei: Option<Rect>) -> Vec<Verweis> {
     let ebene = b.house.as_ref().map_or(0, |h| h.datum.ground);
     let mut linien = Vec::new();
     if let Some(a) = b.section {
@@ -495,11 +504,17 @@ pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) 
         let (von, bis) = (at(a.a), at(a.b));
         let u = (bis - von).normalized();
         for (p, u) in [(von, u), (bis, -u)] {
+            let p = frei.map_or(p, |r| p - u * hinaus(p, -u, r.expand(12.5)));
             d.line(p + u * 5., p + u * 12., 0.5, BLACK);
             out.push(Verweis { ort: p, ziel: ziel.clone(), marke: Some(marke.clone()) });
         }
     }
     out
+}
+/// Weg von `p` in Richtung `u` bis zum Rand des Rechtecks, außerhalb null.
+fn hinaus(p: Pos2, u: Vec2, r: Rect) -> f32 {
+    let weg = |p: f32, u: f32, von: f32, bis: f32| if u.abs() < 1e-4 { f32::INFINITY } else { ((if u > 0. { bis } else { von }) - p) / u };
+    weg(p.x, u.x, r.left(), r.right()).min(weg(p.y, u.y, r.top(), r.bottom())).max(0.)
 }
 /// Verweise auf die vier Ansichten außen an einem Rechteck.
 pub(crate) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
@@ -516,7 +531,7 @@ pub(crate) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
 fn grundrissverweise(doc: &Doc, b: &Book, ix: usize, m: &Meta, s: &Sheets, d: &mut Drawing) -> Vec<Verweis> {
     let model = b.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
     let at = crate::planblatt::lage(model, m.scale);
-    let mut out = schnittmarken(d, b, &at);
+    let mut out = schnittmarken(d, b, &at, None);
     let r = out.iter().fold(d.bounds(), |r, v| r.union(zeichenplatz(v))).expand(8.);
     out.extend(ansichtsmarken(r, m.lang));
     let platziert = s.pages.iter().flat_map(|p| &p.views).filter_map(|v| match &v.source {
@@ -631,7 +646,12 @@ fn zeichnen(
                 texte: &b.texte,
                 abbildung: g.abbildung,
             });
-            crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None)
+            let ausfuehrung = matches!(&v.source, Source::Fach(art, _) if blattarten::finden(art).is_some_and(|a| a.ausfuehrung));
+            if ausfuehrung {
+                crate::text::papierbild::ordnen_ausfuehrung(&mut d, hand.as_ref())
+            } else {
+                crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None)
+            }
         }
     }
     Ok((d, links, angaben))
@@ -679,6 +699,11 @@ pub(super) fn bedarf(doc: &Doc, b: &Book, v: &View, s: &Sheets) -> Result<(Vec2,
     let (d, pins, angaben) = source(doc, b, v, s, Umfang::Abgeleitet)?;
     let r = umriss(&d, &pins);
     if r.is_finite() { Ok((blattmass(r), angaben)) } else { Err("Keine gültige Ansicht.".into()) }
+}
+/// KI-16: Prüfung einer Zeichnung, die noch auf keinem Blatt liegt.
+pub(super) fn vorschau(doc: &Doc, b: &Book, s: &Sheets, v: &View) -> Result<(Vec<Befund>, Blattangaben), String> {
+    let (d, _, angaben) = source(doc, b, v, s, Umfang::Abgeleitet)?;
+    Ok((vorpruefung::ansicht(doc, b, &v.source, &d, &angaben), angaben))
 }
 fn fingerprint(d: &Drawing) -> String {
     let mut tmp = Vec::new();
@@ -1001,7 +1026,8 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
     // PLN-05: Ein abgeleitetes Blatt zeichnet aus seinem Modellstand.
     let mut veraltet = Vec::new();
     let mut ohne_stand = false;
-    let modell = super::stand::modell(s, sheet, b).unwrap_or_else(|e| {
+    let heute = matches!(marken, Marken::Heute);
+    let modell = if heute { Ok(None) } else { super::stand::modell(s, sheet, b) }.unwrap_or_else(|e| {
         errors.push(e);
         ohne_stand = true;
         None
@@ -1011,7 +1037,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
     // PLN-11: Vergleich mit der letzten Ausgabe.
     let basis = match marken {
         Marken::Vergleich => super::fassung::basis(s, &sheet.nr, b),
-        Marken::Fest(_) => Vorlauf::Keine,
+        _ => Vorlauf::Keine,
     };
     let (paare, entfallen) = match &basis {
         Vorlauf::Blatt { blatt, .. } => vergleich::paare(blatt, sheet),
@@ -1020,7 +1046,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
     let mut abgleich = Abgleich { grob: matches!(basis, Vorlauf::Pruefsummen), ..Default::default() };
     for (i, platz) in sheet.views.iter().enumerate() {
         let im_stand;
-        let v = if modell.is_some() {
+        let v = if modell.is_some() || heute {
             im_stand = super::stand::ansicht(platz, bz);
             &im_stand
         } else {
@@ -1028,7 +1054,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         };
         let label = v.source.label(m, bz);
         let gezeichnet = source(dz, bz, v, s, umfang);
-        if modell.is_some() {
+        if modell.is_some() && !matches!(marken, Marken::Stand) {
             // Verglichen wird die fertige Zeichnung, nicht das ganze Modell.
             let heute = source(doc, b, &super::stand::ansicht(platz, b), s, umfang);
             let gleich = match (&gezeichnet, &heute) {
@@ -1120,6 +1146,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         }
         d.translate(offset);
         drawing.marks.append(&mut d.marks);
+        drawing.masslinien.append(&mut d.masslinien);
         for pin in &mut pins {
             pin.ort += offset;
             if modell.is_some() {
@@ -1234,7 +1261,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
     }
     let (bereiche, zeichen) = match marken {
         Marken::Fest(alle) => (alle.get(&sheet.nr).map_or(&[][..], |v| &v[..]), sheet.index.clone()),
-        Marken::Vergleich => (&abgleich.bereiche[..], super::revision::kuenftig(s, sheet)),
+        _ => (&abgleich.bereiche[..], super::revision::kuenftig(s, sheet)),
     };
     vergleich::markieren(&mut drawing, bereiche, &zeichen, safe);
     let datum = s.dates.unwrap_or(b.meta.lang);
@@ -1256,8 +1283,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         };
         offen.extend(vorpruefung::plankopf(s, m, bz, papier.plankopf(), &rahmen.nur_quellen(), &angaben));
         if !rahmen.spalte_reicht() {
-            let t = "Die rechte Spalte fasst Legende und Aufbauten nicht. Bitte ein größeres Blatt wählen.";
-            offen.push(Punkt::blatt(Befundart::Angabe, t, Some(papier.spalte().center())));
+            offen.push(Punkt::blatt(Befundart::Angabe, SPALTE_VOLL, Some(papier.spalte().center())));
         }
         let mut ansichten: Vec<String> = windows.iter().map(|w| w.stamp.clone()).collect();
         if super::planliste::auf(sheet) {
@@ -1278,6 +1304,7 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         abgleich,
         offen,
         status,
+        angaben,
     })
 }
 pub(super) fn pdf(doc: &Doc, b: &Book, s: &Sheets) -> Result<Vec<u8>, String> {

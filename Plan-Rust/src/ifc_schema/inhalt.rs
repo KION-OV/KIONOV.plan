@@ -197,6 +197,10 @@ fn nutzungseinheiten(_: &Doc, b: &Book) -> usize {
 fn thermische_zonen(_: &Doc, b: &Book) -> usize {
     b.zonen.liste.len()
 }
+/// ENE-03
+fn waermebruecken(_: &Doc, b: &Book) -> usize {
+    b.waermebruecken.kennwerte.len() + usize::from(b.waermebruecken.pauschale.is_some())
+}
 /// BIM-38
 fn vorbauten(_: &Doc, b: &Book) -> usize {
     b.vorbauten.vordaecher.len() + b.vorbauten.wintergaerten.len()
@@ -370,6 +374,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen" }, // BIM-34
     Inhalt { titel: "Thermische Zonen", stand: [N, N], zaehlen: thermische_zonen,
         hinweis: "Zonen, Sollwerte und innere Lasten fehlen, die Räume werden geschrieben" }, // ENE-01, KUE-01
+    Inhalt { titel: "Wärmebrücken", stand: [N, N], zaehlen: waermebruecken,
+        hinweis: "Kennwerte und pauschaler Zuschlag fehlen" }, // ENE-03
     Inhalt { titel: "Gefälledämmung und Notentwässerung", stand: [N, N], zaehlen: flachdaecher,
         hinweis: "Dachkörper mit gleichmäßiger Dicke, Notwege fehlen" }, // BIM-25
     Inhalt { titel: "Bestandsbefund und Schäden", stand: [N, N], zaehlen: bestand,

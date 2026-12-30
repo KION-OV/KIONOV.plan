@@ -23,6 +23,7 @@
 
 mod ablage;
 mod archiv;
+mod beilage; // KOS-04
 pub(crate) mod bestand;
 mod bezug;
 mod einlesen;
@@ -36,6 +37,7 @@ mod preis;
 pub(crate) mod probe;
 mod projekt;
 mod suche;
+pub(crate) mod vorausgabe; // KOS-04
 #[cfg(test)]
 mod tests;
 

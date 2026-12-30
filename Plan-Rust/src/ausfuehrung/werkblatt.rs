@@ -26,7 +26,7 @@ mod schnitt;
 mod tests;
 mod treppendaten;
 mod treppenplan;
-mod typen;
+pub(crate) mod typen; // Fensterblätter in der Offenliste: KI-16
 
 use typen::Art;
 

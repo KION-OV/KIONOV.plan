@@ -4,15 +4,25 @@ use super::Preis;
 use crate::{
     detail::Book,
     mitrechnung::mengenliste::Einheit,
-    richtpreise::{Bezug, Frage, Mass, Position, Sprache},
+    richtpreise::{vorausgabe, Bezug, Frage, KeinPreis, Mass, Position, Sprache},
 };
 use std::sync::Arc;
 
 pub(crate) use crate::richtpreise::Katalog;
 
+/// KI-15 · Eigener Prüfkatalog je Projektkennung. Der gemeinsame Bestand bleibt
+/// für gleichzeitig laufende Tests unverändert.
+#[cfg(test)]
+pub(crate) static PROBE: std::sync::Mutex<std::collections::BTreeMap<String, Arc<Katalog>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
 /// Verzeichnis, mit dem dieses Projekt rechnet. Ohne Verzeichnis bleiben
 /// Preise offen, eigene Preise gelten trotzdem.
 pub(crate) fn fuer(b: &Book) -> Option<Arc<Katalog>> {
+    #[cfg(test)]
+    if let Some(k) = PROBE.lock().unwrap_or_else(|e| e.into_inner()).get(&b.meta.uid) {
+        return Some(k.clone());
+    }
     b.richtpreise.stand().katalog().cloned()
 }
 /// Kurze Quelle am Preis.
@@ -37,14 +47,34 @@ fn satz((was, hilft): (&str, &str)) -> String {
     format!("{was} {hilft}")
 }
 
-/// Euro je `einheit` und ein Hinweis, falls die Position zu prüfen ist.
+/// Euro je Einheit, Quelle und ein Hinweis, falls die Position zu prüfen ist.
+pub(super) struct Amtlich {
+    pub euro: f64,
+    pub quelle: String,
+    pub hinweis: Option<String>,
+}
+/// Preis einer Position. Nennt die Ausgabe keinen, gilt die geladene Vorausgabe
+/// mit dem amtlichen Zuschlag.
+fn einheitspreis(k: &Katalog, p: &Position, einheit: Einheit, dicke: Option<f64>) -> Result<Amtlich, String> {
+    match k.preis(p, einheit, dicke) {
+        Ok(e) => Ok(Amtlich { euro: e.euro, quelle: quelle(k), hinweis: None }),
+        Err(KeinPreis::Fehlt) => vorausgabe::ersatz(k, p, einheit, dicke)
+            .map(|e| Amtlich {
+                euro: e.euro,
+                quelle: format!("{}, Richtpreisverzeichnis {}", k.kopf.herausgeber, e.quelle),
+                hinweis: e.hinweis.map(satz),
+            })
+            .ok_or_else(|| satz(KeinPreis::Fehlt.text())),
+        Err(e) => Err(satz(e.text())),
+    }
+}
 /// `Err` nennt den Grund für einen fehlenden Preis.
 pub(super) fn preis(
     k: &Katalog,
     p: &Preis,
     einheit: Einheit,
     dicke: Option<f64>,
-) -> Result<(f64, Option<String>), String> {
+) -> Result<Amtlich, String> {
     let (position, hinweis) = match p {
         Preis::Kodex(s) => (k.position(s).ok_or_else(|| unbekannt(k, s))?, None),
         Preis::Position(b) => {
@@ -57,8 +87,8 @@ pub(super) fn preis(
         }
         Preis::Eigen(_) => return Err("Ein eigener Preis steht nicht im Verzeichnis.".into()),
     };
-    let e = k.preis(position, einheit, dicke).map_err(|e| satz(e.text()))?;
-    Ok((e.euro, hinweis))
+    let a = einheitspreis(k, position, einheit, dicke)?;
+    Ok(Amtlich { hinweis: hinweis.or(a.hinweis), ..a })
 }
 
 /// Einheit, in der eine Position abgerechnet wird. `None` bei Einheiten, die
@@ -103,7 +133,7 @@ pub(super) fn suche(k: &Katalog, text: &str, fuer: (Einheit, Option<f64>), hoech
             text: k.kurztext(p, Sprache::Deutsch),
             einheit,
             preis: match einheit {
-                Some(e) => k.preis(p, e, fuer.1).map(|e| e.euro).map_err(|e| satz(e.text())),
+                Some(e) => einheitspreis(k, p, e, fuer.1).map(|e| e.euro),
                 None => Err("Diese Einheit lässt sich nicht aus dem Modell ermitteln.".into()),
             },
         }

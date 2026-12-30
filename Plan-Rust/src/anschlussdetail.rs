@@ -48,7 +48,7 @@ mod zeichnung;
 
 pub(crate) use befehl::{Befehl, Paket};
 pub(crate) use eingabe::*;
-pub(crate) use fachauftrag::FACHAUFTRAG;
+pub(crate) use fachauftrag::{lage as anschlusslage, FACHAUFTRAG}; // Lage: KI-16
 pub(crate) use fenster::{merke, Werkzeug};
 pub(crate) use teilfreigabe::{
     lagen as gruppenlagen, Bearbeiten, Gruppe, Gruppenwahl, Wahl, FACHAUFTRAG as SERIENAUFTRAG,
@@ -58,6 +58,7 @@ pub(crate) use zeichnung::zusatz;
 type R<T> = Result<T, String>;
 
 /// Die drei Anschlüsse einer Öffnung.
+pub(crate) const INNENWAND: &str = "Die Öffnung liegt in einer Innenwand. Dort gibt es keinen äußeren Anschluss."; // KI-16
 pub(crate) const ANSCHLUESSE: [Anschluss; 3] = [Anschluss::Fensterbank, Anschluss::Laibung, Anschluss::Sturz];
 
 /// Alles Gespeicherte zu einer Öffnung.
@@ -149,7 +150,7 @@ impl Grundlage {
         .ok_or("Die Bezugswand der Öffnung fehlt.")?;
         let mut spec = book.spec(&basis);
         if spec.partition() {
-            return Err("Die Öffnung liegt in einer Innenwand. Dort gibt es keinen äußeren Anschluss.".into());
+            return Err(INNENWAND.into());
         }
         if tuer {
             // Der Sturz einer Tür folgt der Wandvorgabe, der eines Fensters nicht.
@@ -196,6 +197,35 @@ impl Grundlage {
     pub(crate) fn stand(&self) -> String {
         kurzhash(&format!("{}\n{}", ANSCHLUESSE.map(|a| self.modellstand(a)).join("\n"), self.typstand()))
     }
+}
+
+/// PLN-12: Freigaben von Anschlussdetails, die nach einer Änderung nicht mehr
+/// gelten, mit der Nummer der Öffnung.
+pub(crate) fn veraltete(doc: &Doc, book: &Book) -> Vec<(u32, String)> {
+    let mut out = Vec::new();
+    for (id, d) in &book.anschlussdetails.0 {
+        if d.freigabe_abdichtung.is_empty() && d.freigabe_befestigung.is_empty() {
+            continue;
+        }
+        let g = match Grundlage::neu(doc, book, *id) {
+            Ok(g) => g,
+            Err(e) => {
+                out.push((*id, format!("Öffnung {id:02} · {e}")));
+                continue;
+            }
+        };
+        for a in ANSCHLUESSE {
+            for (was, stand) in [
+                ("Abdichtung", verlauf::ableiten(&g, &d.abdichtung, a).freigabe(Some(d))),
+                ("Befestigung", befestigung::ableiten(&g, &d.abdichtung, &d.befestigung, a).freigabe(Some(d))),
+            ] {
+                if matches!(stand, Freigabestand::Veraltet(_)) {
+                    out.push((*id, format!("{} · {} · Die Freigabe der {was} gilt nach einer Änderung nicht mehr", g.kennung(), g.name(a))));
+                }
+            }
+        }
+    }
+    out
 }
 
 fn kurzhash(text: &str) -> String {

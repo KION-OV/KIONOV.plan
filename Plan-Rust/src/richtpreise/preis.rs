@@ -68,7 +68,8 @@ impl Mass {
     /// Liest die amtliche Bezeichnung in Deutsch oder Italienisch.
     pub fn aus(amtlich: &str) -> Self {
         match amtlich.trim() {
-            "St" | "Nr" | "cad" | "nr" => Self::Stueck,
+            // Eine Anlage ist ein Stück, etwa ein Aufzug.
+            "St" | "Nr" | "cad" | "nr" | "Anlage" => Self::Stueck,
             // „ml“ steht in der Ausgabe 2026 nur bei Rohren: laufender Meter.
             "m" | "ml" => Self::Meter,
             "km" => Self::Kilometer,

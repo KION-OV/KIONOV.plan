@@ -152,6 +152,9 @@ impl Plan {
             if zeile(ui, "Planbuch …", "", self.sheets.open, false) && frei {
                 self.run_entry_action(Action::Sheets);
             }
+            if zeile(ui, "Übergabepakete …", "", self.uebergabe.open, false) && frei {
+                self.run_entry_action(Action::Uebergabe); // PLN-12, KOD-07
+            }
             if zeile(ui, "PDF, IFC und Listen …", "P", false, false) && frei {
                 self.run_entry_action(Action::Output);
             }
@@ -236,6 +239,10 @@ impl Plan {
             // KOD-05
             if zeile(ui, "Kollisionen & Wartungsräume …", "", self.kollision.open, false) && frei {
                 self.run_entry_action(Action::Kollisionen);
+            }
+            // KI-16
+            if zeile(ui, "Offenliste …", "", self.offenliste.open, false) && frei {
+                self.run_entry_action(Action::Offenliste);
             }
             // BIM-37
             if zeile(ui, "Kellerabdichtung …", "", self.keller.open, false) && frei {

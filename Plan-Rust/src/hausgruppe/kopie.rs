@@ -81,6 +81,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             hallenbau => "Hallen und Tiefgaragen",
             balkone => "Balkone, Loggien und Terrassen",
             einheiten => "Wohnungen und Nutzungseinheiten",
+            waermebruecken => "Wärmebrücken",
             zonen => "Thermische Zonen",;
         lassen
             coordinates => "Vermessung",
@@ -99,9 +100,11 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             costs => "Kosten",
             site => "Gelände",
             sheets => "Planblätter",
+            uebergaben => "Übergabepakete",
             phases => "Bauphasen",
             renovation => "Umbaustände",
             abfangungen => "Abfangungen",
+            stabmodell => "Angaben zum Stabmodell",
             references => "Referenzmodelle",
             detailauftraege => "Detailaufträge",
             anschlussdetails => "Anschlussdetails",

@@ -601,6 +601,9 @@ pub struct Book {
     /// STR-09: Abfangungen für den Umbau. Sie stehen nur im Bauzustand.
     #[serde(default, skip_serializing_if = "crate::tragwerksumbau::Abfangungen::is_empty")]
     pub(crate) abfangungen: crate::tragwerksumbau::Abfangungen,
+    /// STR-02: Anschlüsse, seitliche Halterung und Zusatzlasten des Stabmodells.
+    #[serde(default, skip_serializing_if = "crate::stabmodell::Angaben::is_empty")]
+    pub(crate) stabmodell: crate::stabmodell::Angaben,
     /// BIM-33: Gebäudeachsen und die daran gebundenen Bauteile.
     #[serde(default, skip_serializing_if = "crate::achsen::Achsraster::is_empty")]
     pub(crate) achsen: crate::achsen::Achsraster,
@@ -622,6 +625,9 @@ pub struct Book {
     /// KOD-06: Anfragen für Durchbrüche mit Antwort des Tragwerks.
     #[serde(default, skip_serializing_if = "crate::durchbruch::Anfragen::leer")]
     pub(crate) durchbruchsanfragen: crate::durchbruch::Anfragen,
+    /// PLN-12, KOD-07: Übergabepakete und ihr Register
+    #[serde(default, skip_serializing_if = "crate::uebergabe::Uebergaben::is_empty")]
+    pub(crate) uebergaben: crate::uebergabe::Uebergaben,
     /// KOD-06: Hergestellte Durchbrüche.
     #[serde(default, skip_serializing_if = "crate::durchbruch::Durchbrueche::leer")]
     pub(crate) durchbrueche: crate::durchbruch::Durchbrueche,
@@ -652,6 +658,9 @@ pub struct Book {
     // ENE-01, KUE-01: Thermische Zonen für Energie, Heizung und Kühlung.
     #[serde(default, skip_serializing_if = "crate::zonen::Zonen::is_empty")]
     pub(crate) zonen: crate::zonen::Zonen,
+    // ENE-03: Kennwerte und pauschaler Zuschlag für Wärmebrücken.
+    #[serde(default, skip_serializing_if = "crate::gebaeudehuelle::Waermebruecken::is_empty")]
+    pub(crate) waermebruecken: crate::gebaeudehuelle::Waermebruecken,
     // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
     #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
     pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
@@ -938,6 +947,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.aussenleitungen.pruefe()?; // LAND-10
     book.kollisionen.pruefe()?; // KOD-05
     book.durchbruchsanfragen.pruefe()?; // KOD-06
+    book.uebergaben.pruefe()?; // PLN-12, KOD-07
     book.durchbrueche.pruefe()?; // KOD-06
     book.papierplaene.pruefe()?; // ENT-04
     book.fachbauteile.pruefe()?; // IFC-10
@@ -965,11 +975,13 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.vorbauten.pruefe()?; // BIM-38
     book.dachsicherheit.pruefe()?; // BIM-26
     book.abfangungen.pruefe(book.house.as_ref().map_or(1, |h| h.levels.len()))?; // STR-09
+    crate::stabmodell::pruefe(&book.stabmodell, book.house.as_ref().map_or(1, |h| h.levels.len()))?; // STR-02
     book.flachdach.pruefe()?; // BIM-25
     book.heizung.pruefe()?; // HEI-01
     book.brandschutz.pruefe()?; // BRA-01
     book.einheiten.pruefe()?; // BIM-34
     book.zonen.pruefe()?; // ENE-01, KUE-01
+    book.waermebruecken.pruefe()?; // ENE-03
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
     book.tragwerksstand.pruefe()?; // STR-13

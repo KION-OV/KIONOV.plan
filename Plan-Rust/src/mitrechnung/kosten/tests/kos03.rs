@@ -361,11 +361,11 @@ fn vorschlaege_nur_fuer_passende_bauteile() {
     ] {
         assert_eq!(kodex(&p(art, stoff, mm)), soll, "{art} {stoff} {mm}");
     }
-    // Der Querschnitt der Sparren fehlt, deshalb bleibt der Betrag offen.
+    // Ohne Querschnitt im Modell gelten angenommene 8 × 20 cm.
     let Some(Zuordnung::Positionen { liste }) = vorschlag(&p("dach/sparrenholz", "Gratsparren", 0.), false) else {
         panic!("Vorschlag fehlt")
     };
-    assert_eq!((liste[0].faktor, liste[0].einheit, liste[0].aus), (None, Kubikmeter, Meter));
+    assert_eq!((liste[0].faktor, liste[0].einheit, liste[0].aus), (Some(0.08 * 0.20), Kubikmeter, Meter));
 }
 
 /// Ziel aus LIVE-01: Kosten stehen nach einer Änderung in unter 0,3 s.

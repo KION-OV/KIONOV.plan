@@ -2,13 +2,14 @@
 //! ausgezogen, Unterzüge darunter sind gestrichelt. Tragende Wände und Stützen
 //! unter der Decke sind geschnitten.
 use super::aussparung::{aussparungen, Aussparung, Traeger};
-use super::blatt::{hauptrichtung, mitte, wert, wort, Blatt, Kanten, Reihe, Seite};
+use super::blatt::{hauptrichtung, mitte, spanne, wert, wort, Blatt, Kanten, Reihe, Seite, KNAPP};
 use super::decke::{decke, decken, name, Decke};
 use super::rohwand::{dot, quer, Tragend};
 use crate::{
     ausbau::geometrie as flaechen,
     ausfuehrung::{
         hoehe::{self, Angabe},
+        mass,
         schraffur::Baustoff,
         stift::{self, Stift, Strichart},
     },
@@ -106,15 +107,36 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     Ok(b.fertig())
 }
 
+/// Kleine Überstände des Deckenrands über die Wände darunter, in Millimetern.
+fn ueberstaende(d: &Decke) -> Vec<i64> {
+    let u = hauptrichtung(&d.umriss);
+    let mut out = Vec::new();
+    for r in [u, quer(u)] {
+        let rand = spanne(&d.umriss, r);
+        for w in d.waende.iter().filter(|w| w.tragend != Tragend::Nein && !w.kopf.is_empty() && !w.form && dot(w.u, r).abs() < 0.17) {
+            let kante = spanne(&w.feld(0., w.laenge()), r);
+            out.extend([kante[0] - rand[0], rand[1] - kante[1]].into_iter().filter(|x| (0.0006..KNAPP).contains(x)).map(mass::mm));
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 fn beschriften(b: &mut Blatt<'_>, d: &Decke) {
     let anker = b.p(freie_stelle(d));
-    let zeilen = [
+    let mut zeilen = vec![
         d.name.clone(),
         format!("d = {}", b.mass(d.dicke())),
         b.hoehe(Angabe::Rohdecke, d.z[1]),
         b.hoehe(Angabe::RohdeckeUnten, d.z[0]),
         d.beton.clone().unwrap_or_else(|| "Beton offen".into()),
     ];
+    let vor = ueberstaende(d);
+    if let (Some(a), Some(z)) = (vor.first(), vor.last()) {
+        let bis = if a == z { mass::klartext(*a, &b.stil) } else { format!("{} bis {}", mass::klartext(*a, &b.stil), mass::klartext(*z, &b.stil)) };
+        zeilen.push(format!("Deckenrand {bis} vor der Wand"));
+    }
     b.schild(anker, &zeilen, 0., "decke", anker);
     b.wandnamen(&d.waende, |w| &w.kopf);
     for t in &d.unterzuege {

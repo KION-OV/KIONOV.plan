@@ -1,7 +1,7 @@
 //! Bereich „Baukosten“ mit der Übersicht über das ganze Gebäude (KOS-02) und
 //! den Einzelpreisen für Wandmaterial, Öffnungen und Rückbau (MEN-01).
 //! Projektregel zum Übermessen kleiner Öffnungen, kein normativer Rechenansatz.
-use crate::{app::*, ausgabe, detail::Book, detail_ui::button, kern::Doc, kostenfortschreibung, leistungsverzeichnis::Angaben, mitrechnung::kosten::{Ansaetze, Uebersicht}};
+use crate::{app::*, ausgabe, detail::Book, detail_ui::button, kern::Doc, kostenfortschreibung, leistungsverzeichnis::Angaben, mitrechnung::kosten::{Ansaetze, Dienst, Uebersicht}};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -442,6 +442,14 @@ impl Plan {
             ..Default::default()
         };
     }
+    /// KI-15: Öffnet die Baukosten mit einem Entwurf zum Prüfen und Ändern.
+    pub(crate) fn kosten_entwurf(&mut self, f: impl FnOnce(&mut Costs) -> Result<(), String>) -> Result<(), String> {
+        let mut entwurf = self.book.costs.clone();
+        f(&mut entwurf)?;
+        self.open_costs();
+        self.costs.draft = entwurf;
+        Ok(())
+    }
     pub fn sample_costs(&mut self) {
         self.sample_workshop();
         self.open_costs();
@@ -485,7 +493,8 @@ impl Plan {
             });
             ui.separator();
             if e.gebaeude{
-                sprung=e.uebersicht.zeigen(ui,&mut e.draft,&self.book,width,h);
+                let mut dienst=Dienst{konto:&self.konto,server:&mut self.server};
+                sprung=e.uebersicht.zeigen(ui,&mut e.draft,&self.book,&mut dienst,(width,h));
             }else{
             let mut missing=0;let mut totals=BTreeMap::new();
             for row in e.items.iter().filter(|r|r.phase==e.phase){let rate=row.rate(&e.draft);if let Some(value)=row.charge(&rate){*totals.entry(rate.currency).or_insert(0.)+=value;}else{missing+=1;}}

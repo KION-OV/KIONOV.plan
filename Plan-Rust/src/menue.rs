@@ -54,6 +54,7 @@ impl Plan {
                         }
                     )));
                     self.kennzahlen_schalter(ui); // LIVE-01
+                    self.agentenzeile(ui); // KI-15
                     if let Some(fach) = self.files.fachmodell_text() {
                         strich(ui);
                         ui.label(bold(fach, 12.));

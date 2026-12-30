@@ -296,6 +296,7 @@ pub(crate) enum Action {
     Schmutzwasser, // SAN-04
     Strangschema, // SAN-06
     Tragwerkslauf, // STR-10
+    Stabmodell, // STR-02, STR-05
     Kennzahlen, // LIVE-01
     Entscheidungen, // LIVE-04
     Tragwerk,        // STR-12
@@ -316,6 +317,7 @@ pub(crate) enum Action {
     Aussenleitungen, // LAND-10
     Staende, // KOD-04
     Kollisionen, // KOD-05
+    Offenliste, // KI-16
     Papierplan, // ENT-04
     Textentwurf, // KI-08
     Keller, // BIM-37
@@ -324,6 +326,7 @@ pub(crate) enum Action {
     Wandformen, // BIM-46
     Heizlast, // HEI-01
     ThermischeZonen, // ENE-01, KUE-01
+    Waermebruecken, // ENE-02, ENE-03
     Volumes,
     Gable,
     Turns,
@@ -351,6 +354,8 @@ pub(crate) enum Action {
     Leistungen,
     /// PLN-10 · Kostenstände vergleichen, Budget und Kurse.
     Fortschreibung,
+    /// PLN-12, KOD-07
+    Uebergabe,
     References,
     /// IFC-11 · BCF-Pakete öffnen, bearbeiten und speichern.
     Bcf,
@@ -724,6 +729,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "rect",
         "Räume zu beheizten, gekühlten und unbeheizten Zonen zusammenfassen und ihre Grenzflächen prüfen"
     ),
+    // ENE-02, ENE-03
+    cmd!(
+        Action::Waermebruecken,
+        "Hüllflächen und Wärmebrücken",
+        "",
+        "rect",
+        "Hüllflächen mit Richtung und U-Wert, Anschlüsse mit Länge und Kennwert der beheizten Räume prüfen"
+    ),
     cmd!(
         Action::Luftkanaele,
         "Kanäle und Formteile",
@@ -765,6 +778,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Gebäude mit dem Rechenkern aus KIONOV.struct rechnen und Werte am Bauteil zeigen"
+    ),
+    cmd!(
+        Action::Stabmodell,
+        "Stabmodell aus Stützen und Trägern",
+        "",
+        "rect",
+        "Schnittgrößen, Durchbiegung und Auflagerkräfte ansehen, Anschlüsse und Lager angeben"
     ),
     cmd!(
         Action::Trinkwassernetz,
@@ -1074,6 +1094,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Kostenstände festhalten und vergleichen, Budget und Wechselkurse eintragen"
     ),
     cmd!(
+        Action::Uebergabe,
+        "Übergabepakete",
+        "",
+        "rect",
+        "Pläne, Mengen, Kosten und Freigaben für Genehmigung, Ausführung oder Bestand ausgeben und erhaltene Pakete prüfen"
+    ),
+    cmd!(
         Action::Schedules,
         "Listen und Raumbuch",
         "",
@@ -1100,6 +1127,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Überschneidungen, Mindestabstände und Wartungsbereiche der Leitungen prüfen"
+    ),
+    cmd!(
+        Action::Offenliste,
+        "Offenliste",
+        "",
+        "rect",
+        "Was je Bauteil und Blatt bis zum Werkplan fehlt"
     ),
     cmd!(
         Action::Bcf,
@@ -1560,6 +1594,11 @@ impl Plan {
                 self.run_entry_action(Action::Plan);
                 self.tragwerkslauf_oeffnen()
             }
+            Action::Stabmodell => {
+                // STR-02: Das Fenster steht neben dem Grundriss.
+                self.run_entry_action(Action::Plan);
+                self.stabmodell_oeffnen()
+            }
             Action::Trinkwassernetz => {
                 // SAN-01: Der Weg erscheint im Grundriss.
                 self.run_entry_action(Action::Plan);
@@ -1590,6 +1629,7 @@ impl Plan {
             Action::Fussbodenheizung => crate::werkbereich::oeffnen::<crate::fussbodenheizung::Bereich>(self), // HEI-03
             Action::Wandformen => crate::werkbereich::oeffnen::<crate::baukoerper::wandform::auftrag::Bereich>(self), // BIM-46
             Action::ThermischeZonen => self.zonen_oeffnen(None), // ENE-01, KUE-01
+            Action::Waermebruecken => self.huelle_oeffnen(), // ENE-02, ENE-03
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);
@@ -1617,9 +1657,11 @@ impl Plan {
             Action::Schedules => self.listen_oeffnen(), // PLN-08
             Action::Leistungen => self.leistungen_oeffnen(), // PLN-09
             Action::Fortschreibung => self.fortschreibung_oeffnen(), // PLN-10
+            Action::Uebergabe => self.uebergabe_oeffnen(), // PLN-12, KOD-07
             Action::References => self.open_references(),
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
+            Action::Offenliste => self.offenliste_oeffnen(), // KI-16
             Action::Papierplan => self.papierplan_oeffnen(), // ENT-04
             Action::Textentwurf => self.textentwurf_oeffnen(), // KI-08
             Action::Bcf => self.open_bcf(),

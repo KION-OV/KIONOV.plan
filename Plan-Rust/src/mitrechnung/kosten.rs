@@ -9,12 +9,15 @@ mod ansicht;
 pub(crate) mod auftrag;
 mod fachauftrag;
 pub(crate) mod katalog;
+mod luecken;
+pub(crate) mod rolle; // KI-15
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests; // KI-15: Prüfmodell auch für die Agenten
 mod zuordnung;
 
 pub(crate) use ansicht::Uebersicht;
 pub(crate) use fachauftrag::FACHAUFTRAG;
+pub(crate) use luecken::Dienst;
 pub(crate) use zuordnung::{typ, vorschlag, Ansaetze, Ansatz, OhneStufe, Preis, Zuordnung};
 
 use super::{
@@ -27,7 +30,10 @@ use crate::{
 };
 use katalog::Katalog;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::Mutex};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Mutex,
+};
 
 /// Woher der Preis eines Bauteils kommt.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +44,8 @@ pub(crate) enum Herkunft {
     Gewaehlt,
     /// Vorschlag der App, noch nicht bestätigt.
     Vorschlag,
+    /// KOS-05 · Vom KI-Agenten gefüllt, noch nicht bestätigt.
+    Agent,
     Fehlt,
 }
 impl Herkunft {
@@ -46,6 +54,7 @@ impl Herkunft {
             Self::Einzelpreis => "Einzelpreis",
             Self::Gewaehlt => "gewählt",
             Self::Vorschlag => "Vorschlag",
+            Self::Agent => "KI-Agent",
             Self::Fehlt => "offen",
         }
     }
@@ -152,6 +161,11 @@ pub(crate) struct Gebaeudekosten {
     /// Offene Mengen je Einheit.
     pub offene_mengen: BTreeMap<Einheit, f64>,
     pub vorschlaege: usize,
+    /// KOS-05 · Bauteile mit einem unbestätigten Preis des KI-Agenten, ihr
+    /// Betrag und der Teil davon ohne amtliche Position.
+    pub agent: usize,
+    pub agent_cent: i64,
+    pub geschaetzt: i64,
     pub bestand: usize,
     pub ungeklaert: usize,
     /// Bruttogrundfläche in m².
@@ -459,9 +473,10 @@ fn zeile(p: &Posten, a: &Ansatz, k: Option<&Katalog>, kurse: &Kurse) -> Zeile {
             match k {
                 Some(k) => {
                     z.quelle = katalog::quelle(k);
-                    katalog::preis(k, &a.preis, a.einheit, p.dicke).map(|(euro, hinweis)| {
-                        z.hinweis = hinweis;
-                        euro
+                    katalog::preis(k, &a.preis, a.einheit, p.dicke).map(|e| {
+                        z.quelle = e.quelle;
+                        z.hinweis = e.hinweis;
+                        e.euro
                     })
                 }
                 None => Err("Es ist kein Preisverzeichnis geladen.".into()),
@@ -548,6 +563,7 @@ fn bewerten(mut p: Posten, c: &Costs, k: Option<&Katalog>, im_daemmsystem: bool)
         return b;
     }
     let (herkunft, z) = match a.typen.get(&b.typ) {
+        Some(z) if a.agent.contains_key(&b.typ) => (Herkunft::Agent, Some(z.clone())),
         Some(z) => (Herkunft::Gewaehlt, Some(z.clone())),
         None => (Herkunft::Vorschlag, vorschlag(&b.posten, im_daemmsystem)),
     };
@@ -591,6 +607,12 @@ pub(crate) fn berechnen(
         g.offen += usize::from(offen);
         g.ungeklaert += usize::from(b.posten.zustand == Zustand::Ungeklaert);
         g.vorschlaege += usize::from(b.herkunft == Herkunft::Vorschlag && b.ohne.is_none());
+        if b.herkunft == Herkunft::Agent {
+            g.agent += 1;
+            g.agent_cent += betrag;
+            let geschaetzt = b.zeilen.iter().filter(|z| z.quelle.starts_with(luecken::SCHAETZUNG));
+            g.geschaetzt += geschaetzt.filter_map(|z| z.cent).sum::<i64>();
+        }
         if offen && b.posten.offen.is_none() {
             *g.offene_mengen.entry(b.posten.einheit).or_default() += b.posten.menge;
         }
@@ -643,7 +665,7 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
         // Ohne Betrag stünde sonst der offene Anteil in der Leiste.
         s.werte.clear();
         Guete::Offen
-    } else if g.offen > 0 || g.vorschlaege > 0 {
+    } else if g.offen > 0 || g.vorschlaege > 0 || g.agent > 0 {
         Guete::Ueberschlag
     } else {
         Guete::Gerechnet
@@ -651,6 +673,28 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
     if g.vorschlaege > 0 {
         let quelle = g.quelle.as_deref().unwrap_or("ohne Preisverzeichnis");
         s.annahmen.push(format!("{} Bauteile rechnen mit einem Preisvorschlag der App. Quelle: {quelle}.", g.vorschlaege));
+    }
+    if g.agent > 0 {
+        s.annahmen.push(format!(
+            "{} Bauteile mit zusammen {} rechnen mit einem unbestätigten Preis des KI-Agenten. Davon sind {} geschätzt, ohne amtliche Position.",
+            g.agent,
+            geld(g.agent_cent),
+            geld(g.geschaetzt)
+        ));
+    }
+    // KOS-04 · Werte und Ausführungen, die im Modell noch fehlen.
+    let werte: BTreeSet<_> =
+        g.bauteile.iter().flat_map(|b| &b.zeilen).filter_map(|z| zuordnung::annahme(&z.leistung)).collect();
+    if !werte.is_empty() {
+        let liste: Vec<_> = werte.iter().take(6).map(|(name, wert)| format!("{name} {wert}")).collect();
+        let mehr = match werte.len() {
+            0..=6 => String::new(),
+            n => format!(" und {} weitere", n - 6),
+        };
+        s.annahmen.push(format!(
+            "Angenommen, bis Statik und Ausführung feststehen: {}{mehr}. Im Bereich „Baukosten“ prüfen.",
+            liste.join("; ")
+        ));
     }
     if g.quelle.is_none() {
         s.offen.push("Das Richtpreisverzeichnis fehlt auf diesem Rechner. Unter „Richtpreise“ laden. Eigene Preise gelten trotzdem.".into());

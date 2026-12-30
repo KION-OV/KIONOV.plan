@@ -112,6 +112,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::raumtypen::FACHAUFTRAG,               // BIM-35
     &crate::einheiten::FACHAUFTRAG,               // BIM-34
     &crate::zonen::FACHAUFTRAG,                   // ENE-01, KUE-01
+    &crate::gebaeudehuelle::FACHAUFTRAG,          // ENE-02, ENE-03
     &crate::listen::FACHAUFTRAG,                  // PLN-08
     &crate::leistungsverzeichnis::FACHAUFTRAG,    // PLN-09
     &crate::kostenfortschreibung::FACHAUFTRAG,    // PLN-10
@@ -131,6 +132,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::bcf::fenster::FACHAUFTRAG,
     &super::tragwerk::FACHAUFTRAG, // STR-17
     &crate::tragwerksumbau::FACHAUFTRAG, // STR-09
+    &crate::stabmodell::FACHAUFTRAG, // STR-02, STR-05
     &crate::gelaende::erdarbeit::hanghaus::formen::fachauftrag::FACHAUFTRAG, // LAND-02
     &crate::gelaende::erdarbeit::hanghaus::formen::hang::fachauftrag::FACHAUFTRAG, // LAND-05
     &crate::gelaende::erdarbeit::hanghaus::formen::verkehr::fachauftrag::FACHAUFTRAG, // LAND-08
@@ -138,6 +140,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::grundstueck::fachauftrag::AUFLAGEN,    // LAND-04
     &crate::grundstueck::lageplan::fachauftrag::FACHAUFTRAG, // LAND-12
     &crate::grundstueck::fachauftrag::GRUNDLAGEN,  // EUR-08
+    &crate::gelaende::aufnahmen::fachauftrag::FACHAUFTRAG, // LAND-01
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUND,     // LAND-06
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUBE,     // LAND-07
     &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::FREIANLAGEN, // LAND-09
@@ -146,6 +149,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::referenzen::staende::FACHAUFTRAG, // KOD-04
     &crate::kollision::FACHAUFTRAG,       // KOD-05
     &crate::durchbruch::FACHAUFTRAG,      // KOD-06
+    &crate::uebergabe::FACHAUFTRAG,       // PLN-12, KOD-07
     &crate::papierplan::FACHAUFTRAG,      // ENT-04
     &crate::textentwurf::FACHAUFTRAG,     // KI-08
     &crate::gelaende::erdarbeit::hanghaus::formen::wasser::fachauftrag::FACHAUFTRAG, // LAND-11

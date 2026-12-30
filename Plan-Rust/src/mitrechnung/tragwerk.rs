@@ -63,6 +63,9 @@ fn laufen(m: &Modellstand, abbruch: &Abbruch, speicher: Option<&Speicher>) -> Re
     let Some(r) = ergebnis else { return Ok(None) };
     let mut stand = meldungen::stand(m, &plan, &e, &r, speicher.is_some());
     crate::tragwerksumbau::ergaenzen(&mut stand, m, &plan, &e, speicher, stop); // STR-09
+    if speicher.is_some() {
+        crate::stabmodell::ergaenzen(&mut stand, m, &plan, &r, abbruch); // STR-02
+    }
     Ok((!abbruch.gesetzt()).then_some(stand))
 }
 

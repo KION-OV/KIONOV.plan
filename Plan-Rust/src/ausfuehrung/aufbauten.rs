@@ -29,7 +29,7 @@ pub(crate) static BLATTART: Blattart = Blattart {
 /// Ausschnitt des Bauteils, Breite der Schichtliste und Höhe der Spalten.
 const SCHNITT: f32 = 40.;
 const LISTE: f32 = 92.;
-const FELD: f32 = 160.;
+const FELD: f32 = 164.;
 const HOCH: f32 = 240.;
 const SPALTEN: usize = 2;
 const REIHE: f32 = 4.2;
@@ -112,10 +112,10 @@ fn feld(b: &mut Blatt, a: &Aufbau, o: Pos2) {
     b.bild.text(o.x, o.y + RAUMNAME * 0.6, format!("{}  {}", a.kuerzel, a.titel), RAUMNAME, TINTE, true, -1);
     let n = a.bauteile.len();
     let orte = if n == 1 { "1 Bauteil".to_owned() } else { format!("{n} Bauteile") };
-    b.bild.text(o.x, o.y + 6.4, format!("{}, {orte}, Schichten {}", a.art.titel(), a.art.richtung()), ANGABE, TINTE, false, -1);
+    b.bild.text(o.x, o.y + 5.8, format!("{}, {orte}, Schichten {}", a.art.titel(), a.art.richtung()), ANGABE, TINTE, false, -1);
     let liegt = liegend(a.art);
     let ganz = a.dicke() as f32 / 10.;
-    let ecke = pos2(o.x + 12., o.y + 12.);
+    let ecke = pos2(o.x + 12., o.y + 12.6);
     // Lage quer zur Schicht auf dem Papier.
     let mut t = 0f32;
     let mut mitten = Vec::new();
@@ -141,8 +141,8 @@ fn feld(b: &mut Blatt, a: &Aufbau, o: Pos2) {
     }
     gesamtmass(b, a, ecke, liegt);
     seiten(&mut b.bild, a.art, ecke, ganz);
-    // Bei breiten Wänden rückt die Liste nach rechts.
-    let x = ecke.x + if liegt { SCHNITT } else { ganz } + 8.;
+    // Bei breiten Wänden rückt die Liste nach rechts, mit Platz für die Seite.
+    let x = ecke.x + if liegt { SCHNITT + 8. } else { ganz + 11. };
     let reihen = liste(b, a, pos2(x.max(o.x + 60.), ecke.y));
     bezug(b, ecke, &mitten, &reihen, liegt, x.max(o.x + 60.));
 }

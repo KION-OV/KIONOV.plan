@@ -62,6 +62,7 @@ fields! {
     Flachdach(flachdach : crate::flachdach::Flachdaecher) => "Flachdachgefälle", // BIM-25
     Erschliessung(erschliessung : crate::erschliessung::Erschliessung) => "Rampen, Schächte und Aufzüge", // BIM-16
     Abfangungen(abfangungen : crate::tragwerksumbau::Abfangungen) => "Abfangungen", // STR-09
+    Stabmodell(stabmodell : crate::stabmodell::Angaben) => "Stabmodell", // STR-02
     Achsen(achsen : crate::achsen::Achsraster) => "Achsraster", // BIM-33
     Raumtypen(raumtypen : crate::raumtypen::Raumtypen) => "Raum- und Geschosstypen", // BIM-35
     Hallenbau(hallenbau : crate::halle::Hallenbau) => "Hallen und Tiefgaragen", // BIM-42
@@ -69,6 +70,7 @@ fields! {
     Aussenleitungen(aussenleitungen : crate::aussenleitungen::Aussenleitungen) => "Leitungen im Außenbereich", // LAND-10
     Kollisionen(kollisionen : crate::kollision::Pruefangaben) => "Kollisionsprüfung", // KOD-05
     Durchbruchsanfragen(durchbruchsanfragen : crate::durchbruch::Anfragen) => "Durchbruchsanfragen", // KOD-06
+    Uebergaben(uebergaben : crate::uebergabe::Uebergaben) => "Übergabepakete", // PLN-12, KOD-07
     Durchbrueche(durchbrueche : crate::durchbruch::Durchbrueche) => "Durchbrüche", // KOD-06
     Papierplaene(papierplaene : crate::papierplan::Register) => "Papierpläne", // ENT-04
     Fachbauteile(fachbauteile : crate::ifc_fach::Fachbauteile) => "Bauteile aus IFC", // IFC-10
@@ -79,6 +81,7 @@ fields! {
     Brandschutz(brandschutz : crate::brandschutz::Brandschutz) => "Brandabschnitte", // BRA-01
     Einheiten(einheiten : crate::einheiten::Einheiten) => "Nutzungseinheiten", // BIM-34
     Zonen(zonen : crate::zonen::Zonen) => "Thermische Zonen", // ENE-01, KUE-01
+    Waermebruecken(waermebruecken : crate::gebaeudehuelle::Waermebruecken) => "Wärmebrücken", // ENE-03
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Hausgruppe(hausgruppe : crate::hausgruppe::Hausgruppe) => "Häuser", // BIM-40
     Tragangaben(tragangaben : crate::tragangaben::Tragangaben) => "Tragangaben", // STR-01

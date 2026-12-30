@@ -9,6 +9,7 @@ use entwurf::{zahl, Aussenteil, Entwurf, Speicher, Wirkung, MEHR, SPEICHER};
 use std::collections::BTreeMap;
 
 pub(crate) mod annahmen;
+pub(crate) mod bruecken; // ENE-03
 pub(crate) mod entwurf;
 pub(crate) mod messung;
 #[cfg(test)]
@@ -16,9 +17,10 @@ mod tests;
 
 /// So viele Räume stehen in den Einzelheiten, der größte Bedarf zuerst.
 const RAEUME: usize = 12;
-const OHNE_KERN: [&str; 2] = [
+const OHNE_KERN: [&str; 3] = [
     "Heizwärmebedarf im Jahr. PLAN bilanziert noch keine solaren und inneren Gewinne.",
     "Überhitzung im Sommer. Dafür gibt es in PLAN noch keine Berechnung.",
+    "Wärmebrücken in der Heizlast je Raum. Sie zählen bisher nur im Wärmeverlust des Gebäudes.", // ENE-03
 ];
 
 pub(crate) struct Energie;
@@ -83,9 +85,10 @@ fn stand(e: &Entwurf) -> Stand {
         vec![]
     } else {
         vec![
-            kennwert(e, "Wärmeverlust", e.summe()),
+            kennwert(e, "Wärmeverlust", e.gesamt()),
             kennwert(e, "Durch die Hülle", e.huelle),
             kennwert(e, "Durch Lüftung", e.lueftung),
+            kennwert(e, "Durch Wärmebrücken", e.bruecken.verlust), // ENE-03
         ]
     };
     werte.extend(raumwerte(e));
@@ -127,7 +130,7 @@ fn bauteile(e: &Entwurf) -> Vec<Bauteil<'_>> {
     }
     v.into_values().collect()
 }
-fn himmelsrichtung(grad: f64) -> &'static str {
+pub(crate) fn himmelsrichtung(grad: f64) -> &'static str {
     const NAMEN: [&str; 8] = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
     NAMEN[((grad.rem_euclid(360.) + 22.5) / 45.) as usize % 8]
 }
@@ -207,10 +210,11 @@ fn meldungen(e: &Entwurf) -> Vec<Meldung> {
             "{} cm mehr Dämmung {wo} senken den Wärmeverlust um {} auf {}.",
             zahl(MEHR / 10.),
             verlust(e, spart),
-            verlust(e, e.summe() - spart)
+            verlust(e, e.gesamt() - spart)
         );
         m.push(info(format!("{wer} {}.", verlust(e, d.vorher)), Some(rat), None));
     }
+    m.extend(bruecken::meldung(e)); // ENE-03
     let raeume = nach_bedarf(e);
     if let Some(r) = raeume.first().filter(|r| raeume.len() > 1 && r.bedarf > 0.) {
         m.push(info(format!("Der Raum „{}“ braucht am meisten Heizleistung.", r.name), None, None));

@@ -136,7 +136,10 @@ fn abnahmefall_gleicht_der_handrechnung() {
     let s = stand(&e);
     assert_eq!(s.guete, Guete::Ueberschlag);
     assert_eq!(s.werte[0].einheit, "kW");
-    nah(s.werte[0].wert * 1000., "Wärmeverlust Gebäude bei -12 °C");
+    // ENE-03: Der Gesamtwert enthält die pauschalen Wärmebrücken.
+    let pauschal = wert(&s, "Durch Wärmebrücken").wert;
+    nah((s.werte[0].wert - pauschal) * 1000., "Wärmeverlust Gebäude bei -12 °C");
+    assert!(enthaelt(&s.annahmen, "Wärmebrücken pauschal: 0,1 W/(m²K)"));
     // Jede ergänzte Angabe ist sichtbar, die eingetragene nicht.
     for t in ["Außenwand:", "Fenster:", "Dach", "Boden", "ohne Beleg", "20 °C", "Luftwechsel 0,5", "0,34"] {
         assert!(enthaelt(&s.annahmen, t), "{t} fehlt in {:#?}", s.annahmen);
@@ -181,7 +184,7 @@ fn rat_nennt_schwaechstes_bauteil_und_die_wirkung_der_daemmung() {
     assert!(s.meldungen[1].text.starts_with("Das Nordfenster ist die schwächste Stelle"), "{}", s.meldungen[1].text);
     assert_eq!(s.meldungen[1].ort, Some((0, 6)));
     let rat = s.meldungen[2].rat.as_ref().unwrap();
-    assert!(rat.starts_with("4 cm mehr Dämmung an den Außenwänden senken den Wärmeverlust um 82 W auf 1043 W"), "{rat}");
+    assert!(rat.starts_with("4 cm mehr Dämmung an den Außenwänden senken den Wärmeverlust um 82 W auf 1536 W"), "{rat}");
     // Zeigt Nord im Plan nach rechts, liegt dieselbe Wand im Westen.
     let mut b = kalt();
     nordpfeil(&mut b, 90.);
@@ -441,4 +444,58 @@ fn jedes_referenzgebaeude_liefert_einen_ueberschlag() {
         assert!(e.teile.iter().all(|t| t.verlust().is_finite() && t.u > 0.), "{}", g.name);
         assert!(!e.annahmen_waerme.is_empty(), "{}", g.name);
     }
+}
+
+// ---- ENE-03 · Wärmebrücken ----
+
+/// Sollwerte aus `Test/ENE-03`, vor dem ersten Programmwert gerechnet.
+#[track_caller]
+fn nah_ene03(ist: f64, kennung: &str) {
+    let blatt = include_str!("../../../Test/ENE-03/Pruefblatt.csv");
+    let zeile = blatt.lines().find(|z| z.split(';').next() == Some(kennung)).unwrap();
+    let soll: f64 = zeile.split(';').nth(3).unwrap().replace(',', ".").parse().unwrap();
+    assert!((ist - soll).abs() < GENAU, "{kennung}: {ist} statt {soll}");
+}
+
+#[test]
+fn waermebruecken_zaehlen_pauschal_und_nach_kennwerten() {
+    use crate::gebaeudehuelle::{anschluesse::Anschlussart as A, stand::auswerten as huelle, Auftrag as Brueckenauftrag, Bezug as Masse};
+    let mut m = modell(zeichnung(1.5, 0.36), kalt());
+    let e = einmal(&m);
+    let s = stand(&e);
+    nah_ene03(e.bruecken.verlust, "L2");
+    nah_ene03(e.bruecken.flaeche * 0.1, "L1");
+    nah_ene03(s.werte[0].wert * 1000., "L3");
+    // Dieselbe Hüllfläche wie im Fenster „Hüllflächen und Wärmebrücken“.
+    let fenster = huelle(&m.doc, &m.book).unwrap();
+    assert!((fenster.huelle - e.bruecken.flaeche).abs() < 1e-9);
+    let meldung = |s: &Stand| s.meldungen.iter().find(|m| m.text.contains("Wärmebrücken")).unwrap().clone();
+    let t = meldung(&s);
+    assert!(t.text.contains("pauschal angesetzt: 493 W") && t.ort.is_some() && t.rat.is_some(), "{t:?}");
+    let spart = e.daemmung[0].vorher - e.daemmung[0].nachher;
+    nah_ene03(e.gesamt() - spart, "L4");
+
+    // Je Grad ohne Außentemperatur.
+    nah_ene03(einmal(&modell(zeichnung(1.5, 0.36), Book::default())).bruecken.verlust, "L1");
+
+    for t in &fenster.typen {
+        let wert = match t.art {
+            A::Sockel | A::Dachrand => 0.10,
+            A::Aussenecke => -0.05,
+            A::Innenwand => 0.,
+            A::Fenstersturz | A::Fensterbank => 0.05,
+            A::Fensterlaibung => 0.04,
+            a => panic!("{a:?} gehört nicht zum Abnahmefall"),
+        };
+        let quelle = Quelle { titel: "Prüfvorgabe".into(), stand: "Index A".into() };
+        let a = Brueckenauftrag::Kennwert { typ: t.kennung.clone(), wert, bezug: Masse::Plan, quelle };
+        m.book = a.anwenden(&m.doc, &m.book).unwrap().0;
+    }
+    let e = einmal(&m);
+    let s = stand(&e);
+    assert!(e.bruecken.einzeln && !enthaelt(&s.annahmen, "Wärmebrücken pauschal"));
+    nah_ene03(e.bruecken.verlust / 32., "L5");
+    nah_ene03(s.werte[0].wert * 1000., "L6");
+    let t = meldung(&s);
+    assert!(t.text.contains("nach ihren Kennwerten") && t.ort.is_some() && t.rat.is_none(), "{t:?}");
 }

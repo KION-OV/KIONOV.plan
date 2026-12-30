@@ -197,15 +197,18 @@ impl Plan {
             || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
             || self.tragwerksumbau.open // STR-09
+            || self.stabmodell.open // STR-02, STR-05
             || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
             || self.raumtypen.open // BIM-35
             || self.hausgruppe.open // BIM-40
+            || self.uebergabe.open // PLN-12, KOD-07
             || self.halle.open // BIM-42
             || self.balkone.open // BIM-32
             || self.aussenleitungen.open // LAND-10
             || self.staende.open // KOD-04
             || self.kollision.open // KOD-05
+            || self.offenliste.open // KI-16
             || self.papierplan.open // ENT-04
             || self.textentwurf.open // KI-08
             || self.keller.open // BIM-37
@@ -226,6 +229,7 @@ impl Plan {
             || self.sources.open
             || self.impact.open
             || self.bestandsluecken.open // KI-09
+            || self.agentenlauf.offen // KI-15
             || self.journal.open
             || self.files.fachmodelle_offen()
             || self.inspections.open
@@ -597,9 +601,12 @@ impl Plan {
         }
         self.poll(c);
         self.mitrechnung_takt(c); // LIVE-01
+        self.agentenlauf_takt(Some(c)); // KI-15
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
+        self.offenliste_takt(Some(c)); // KI-16
         self.zonen_takt(c); // ENE-01, KUE-01
+        self.huelle_takt(c); // ENE-02, ENE-03
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -708,15 +715,18 @@ impl Plan {
         self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
         self.lastabtrag_ui(c); // STR-09
+        self.stabmodell_ui(c); // STR-02, STR-05
         self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
         self.hausgruppe_ui(c); // BIM-40
+        self.uebergabe_ui(c); // PLN-12, KOD-07
         self.halle_ui(c); // BIM-42
         self.balkone_ui(c); // BIM-32
         self.aussenleitungen_ui(c); // LAND-10
         self.staende_ui(c); // KOD-04
         self.kollision_ui(c); // KOD-05
+        self.offenliste_ui(c); // KI-16
         self.papierplan_ui(c); // ENT-04
         self.textentwurf_ui(c); // KI-08
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
@@ -727,7 +737,9 @@ impl Plan {
             self.costs_ui(c)
         }
         self.richtpreise_ui(c); // KOS-01
-        if self.journal.open {
+        if self.agentenlauf.offen {
+            self.agentenmappe_ui(c) // KI-15
+        } else if self.journal.open {
             self.journal_ui(c)
         } else if self.impact.open {
             self.impact_ui(c)
@@ -857,6 +869,7 @@ impl Plan {
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
             self.zonen_fenster(c); // ENE-01, KUE-01
+            self.huelle_fenster(c); // ENE-02, ENE-03
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10
