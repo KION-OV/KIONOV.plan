@@ -364,10 +364,18 @@ impl Daten {
                 hinweise.push(format!("Raum {raum} fehlt. Zuordnung prüfen."));
             }
         }
-        if let Some((f, o)) = p.sel.and_then(|id| studie.case().model.opening(id)) {
-            let (zone, id) = (f.from, o.id);
-            studie.zone = zone;
-            studie.opening = Some(id);
+        if let Some(id) = p.sel {
+            // Innentüren gehören zu zwei Raumseiten. Bei derselben Öffnung
+            // bleibt die gespeicherte Seite vor der Reihenfolge der Flächen.
+            let token = p.book.identity.part("item", id);
+            let ziel = studie.case().model.openings()
+                .filter(|(_, o)| o.id == id && o.token == token)
+                .min_by_key(|(f, _)| studie.opening != Some(id) || f.from != studie.zone)
+                .map(|(f, _)| f.from);
+            if let Some(zone) = ziel {
+                studie.zone = zone;
+                studie.opening = Some(id);
+            }
         }
         let mut zusatz = std::collections::BTreeMap::new();
         for paket in &stand.zusatz {
@@ -536,8 +544,7 @@ impl Daten {
         let token = self
             .studie
             .opening
-            .and_then(|id| m.opening(id))
-            .filter(|(f, _)| f.from == self.studie.zone)
+            .and_then(|id| m.openings().find(|(f, o)| f.from == self.studie.zone && o.id == id))
             .map(|(_, o)| o.token.clone());
         s.blick = Some((
             self.studie.selected,
@@ -680,6 +687,29 @@ mod tests {
     }
     fn nah(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-5, "{a} statt {b}");
+    }
+
+    #[test]
+    fn innentuer_behaelt_die_raumseite() -> R<()> {
+        let mut p = bauen(&crate::referenzhotel::GEBAEUDE)?;
+        let mut d = Daten::laden(&p)?;
+        let m = &d.studie.case().model;
+        let (f, o) = m.openings()
+            .find(|(f, o)| !o.window() && m.opening(o.id).is_some_and(|(a, _)| a.from != f.from))
+            .expect("Hotel mit Tür zwischen zwei Räumen");
+        let (id, raum) = (o.id, m.zones[f.from].id.clone());
+        d.studie.zone = f.from;
+        d.studie.opening = Some(id);
+        d.stand.quelle[0] = "Referenzhotel".into();
+        d.stand.ausgabe[0] = "Seitenbezug".into();
+        d.speichern(&mut p, None)?;
+        for wahl in [None, Some(id)] {
+            p.sel = wahl;
+            let s = Daten::laden(&p)?.studie;
+            assert_eq!(s.opening, Some(id));
+            assert_eq!(s.case().model.zones[s.zone].id, raum);
+        }
+        Ok(())
     }
 
     #[test]

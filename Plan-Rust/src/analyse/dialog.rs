@@ -524,7 +524,11 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
     let zeiger = response.hover_pos().filter(|_| e.ist_bauphysik());
     let mut treffer = None;
     let mut abstand = 7.;
-    for f in m.faces.iter().filter(|f| m.zones[f.from].floor == e.floor) {
+    // Eine Tür hat zwei Raumseiten. Die gewählte Seite wird zuletzt
+    // gezeichnet, damit der Nachbar ihre Markierung nicht überdeckt.
+    let ebene = m.faces.iter().filter(|f| m.zones[f.from].floor == e.floor);
+    for f in ebene.clone().filter(|f| f.from != e.choice)
+        .chain(ebene.filter(|f| f.from == e.choice)) {
         if f.from == e.choice && (e.tab <= 1 || e.ist_bauphysik()) {
             let offset = vec2(-f.outward.x as f32, -f.outward.y as f32)
                 * (f.thickness as f32 * scale / 2. + 2.);

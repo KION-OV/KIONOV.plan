@@ -103,12 +103,17 @@ impl Plan {
     pub(crate) fn open_bauphysik(&mut self) {
         let aus_analyse = self.analysis.open;
         self.open_analysis();
+        // Bei zwei Seiten einer Innentür entscheidet die gespeicherte
+        // Raumseite, sofern der Benutzer keinen anderen Raum gewählt hat.
         let am_objekt = self.sel.is_some_and(|id| {
-            self.analysis
-                .model
-                .faces
-                .iter()
-                .any(|f| f.wall == id || f.openings.iter().any(|o| o.id == id))
+            let flaechen = &self.analysis.model.faces;
+            flaechen.iter().any(|f| f.wall == id)
+                || flaechen
+                    .iter()
+                    .filter(|f| f.openings.iter().any(|o| o.id == id))
+                    .take(2)
+                    .count()
+                    == 1
         });
         self.analysis
             .fach_oeffnen(aus_analyse || am_objekt, self.sel);
