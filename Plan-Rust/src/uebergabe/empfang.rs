@@ -159,6 +159,10 @@ fn zusammenhang(m: &Manifest, projekt: Option<&[u8]>, planbuch: Option<&str>) ->
             }
         }
     }
+    let entfallen = book.uebergaben.pakete.get(&m.zweck).map(entfall::angaben).unwrap_or_default();
+    if entfallen != m.entfallen {
+        out.push("Die entfallenen Fächer passen nicht zur Projektkopie.".into());
+    }
     let k = book.costs.leistungen.stand(&m.kosten.stand);
     let gleich = k.is_some_and(|s| s.datum == m.kosten.datum && s.kosten.as_ref().is_some_and(|k| k.netto == m.kosten.netto_cent));
     if !gleich {

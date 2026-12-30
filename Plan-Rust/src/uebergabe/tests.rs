@@ -1,6 +1,7 @@
 //! PLN-12, KOD-07 · Abnahme der Übergabepakete. Alle Namen, Maße und Freigaben
 //! sind erfunden. Berichte: `Test/PLN-12/Bericht.md`, `Test/KOD-07/Bericht.md`.
 use super::empfang::Befund;
+use super::entfall::Fach;
 use super::paket::{Manifest, Rolle};
 use super::pruefung::{abweichend, pruefen, Art, Ergebnis, Ort};
 use super::*;
@@ -306,6 +307,89 @@ fn fehlende_fachfreigabe_verhindert_das_ausfuehrungspaket() {
     }
 }
 
+/// PLN-12: Ein Fach, das im Projekt nicht vorkommt, entfällt mit Begründung.
+#[test]
+fn fach_entfaellt_nur_mit_begruendung_einer_person() {
+    const GRUND: &str = "Umbau ohne Eingriff in tragende Bauteile";
+    let o = Ordner::neu();
+    let (mut p, quelle) = fertig(&o, true);
+    let ziel = o.unter("ziel");
+    let klick = Bestaetigung::test;
+    let zweck = Zweck::Ausfuehrung;
+
+    // Es liegt ein Tragwerksstand vor. Dann zählt seine Freigabe, auch wenn sie
+    // veraltet ist.
+    let t = entfall::eintragen(&mut p, zweck, Fach::Tragwerk, GRUND, PERSON, klick()).unwrap_err();
+    assert!(t.contains("Freigabe nötig"), "{t}");
+    dickere_wand(&mut p);
+    let e = ergebnis(&p, zweck);
+    assert!(hat(&e, Art::Freigabe, Ort::Tragwerk, "gilt nicht mehr") && e.punkte.iter().all(|x| x.entfaellt.is_none()));
+    assert!(entfall::eintragen(&mut p, zweck, Fach::Tragwerk, GRUND, PERSON, klick()).is_err());
+    p.history(false);
+    let mit_tragwerk = p.book.tragwerksstand.clone();
+
+    // Ohne Tragwerksstand nennt die Meldung die Begründung als Weg.
+    p.book.tragwerksstand = Default::default();
+    let e = ergebnis(&p, zweck);
+    assert_eq!((e.punkte.len(), e.punkte[0].entfaellt), (1, Some(Fach::Tragwerk)), "{}", e.meldung());
+    assert!(e.meldung().contains("kann eine Person das bei der Prüfung begründen"));
+    let vorher = (p.book.uebergaben.clone(), p.back.len());
+    let lang = "x".repeat(entfall::GRUND + 1);
+    for (grund, name) in [("", PERSON), (" \n ", PERSON), ("--", PERSON), (lang.as_str(), PERSON), (GRUND, ""), (GRUND, "KI-Agent")] {
+        assert!(entfall::eintragen(&mut p, zweck, Fach::Tragwerk, grund, name, klick()).is_err(), "{grund} / {name}");
+    }
+    assert!(entfall::eintragen(&mut p, zweck, Fach::Hauslage, GRUND, PERSON, klick()).unwrap_err().contains("verlangt"));
+    assert!(entfall::eintragen(&mut p, Zweck::Bestand, Fach::Tragwerk, GRUND, PERSON, klick()).unwrap_err().contains("zusammengestellt"));
+    assert_eq!((p.book.uebergaben.clone(), p.back.len()), vorher);
+    // Der KI-Agent hat dafür keinen Auftrag.
+    let auftrag = json!({"vorgang": "entfallen", "zweck": "ausfuehrung", "fach": "tragwerk", "grund": GRUND, "person": PERSON}).to_string();
+    assert!((FACHAUFTRAG.vorschau)(&p, &auftrag).is_err() && (FACHAUFTRAG.ausfuehren)(&mut p, &auftrag).is_err());
+
+    // Eingetragen ist es ein Schritt. Andere Blätter ändern daran nichts, und der
+    // Auszug für den KI-Agenten nennt weder Person noch Begründung.
+    entfall::eintragen(&mut p, zweck, Fach::Tragwerk, " Umbau ohne Eingriff\n in tragende Bauteile ", PERSON, klick()).unwrap();
+    assert_eq!(p.back.len(), vorher.1 + 1);
+    p.history(false);
+    assert_eq!(p.book.uebergaben, vorher.0);
+    p.history(true);
+    let eintrag = p.book.uebergaben.pakete[&zweck].entfallen[&Fach::Tragwerk].clone();
+    assert_eq!((eintrag.grund.as_str(), eintrag.person.as_str()), (GRUND, PERSON));
+    Vorgang::Zusammenstellen { zweck, blaetter: vec!["X-01".into(), "A-01".into()], kostenstand: STAND.into() }.ausfuehren(&mut p).unwrap();
+    assert_eq!(p.book.uebergaben.pakete[&zweck].entfallen[&Fach::Tragwerk], eintrag);
+    p.history(false);
+    let auszug = (FACHAUFTRAG.auszug)(&p).unwrap().to_string();
+    assert!(auszug.contains("Tragwerk") && !auszug.contains(PERSON) && !auszug.contains(GRUND), "{auszug}");
+
+    // Das Paket nennt das Fach, die Begründung und die Person.
+    assert_eq!(ergebnis(&p, zweck).punkte, vec![]);
+    let pfad = ausgeben(&mut p, zweck, &quelle, &ziel).unwrap();
+    let b = empfang::pruefen(&pfad).unwrap();
+    assert_eq!(b.fehler, Vec::<String>::new());
+    let x = &b.manifest.entfallen;
+    assert_eq!((x.len(), x[0].fach, x[0].grund.as_str(), x[0].person.as_str()), (1, Fach::Tragwerk, GRUND, PERSON));
+    assert!(b.manifest.freigaben.iter().all(|f| f.bereich != "Tragwerk"));
+    let text = std::fs::read_to_string(pfad.join("Uebersicht.txt")).unwrap();
+    assert!(text.contains("Entfallene Fächer") && text.contains(GRUND), "{text}");
+    // Wer den Eintrag im Verzeichnis entfernt, widerspricht der Projektkopie.
+    manifest_aendern(&pfad, |v| drop(v.as_object_mut().unwrap().remove("entfallen")));
+    assert_eq!(empfang::pruefen(&pfad).unwrap().fehler, ["Die entfallenen Fächer passen nicht zur Projektkopie."]);
+
+    // Kommt später ein Tragwerksstand dazu, hebt der Eintrag nichts auf.
+    p.book.tragwerksstand = mit_tragwerk;
+    let e = ergebnis(&p, zweck);
+    assert!(hat(&e, Art::Freigabe, Ort::Hier, "Als entfallen eingetragen"), "{}", e.meldung());
+    assert!(ausgeben(&mut p, zweck, &quelle, &ziel).is_err());
+    let schritte = p.back.len();
+    entfall::zuruecknehmen(&mut p, zweck, Fach::Tragwerk, klick()).unwrap();
+    assert_eq!(p.back.len(), schritte + 1);
+    assert_eq!(ergebnis(&p, zweck).punkte, vec![]);
+    assert!(entfall::zuruecknehmen(&mut p, zweck, Fach::Tragwerk, klick()).is_err());
+    // Ein Fach, das nicht zum Zweck gehört, macht die Angaben ungültig.
+    let z = p.book.uebergaben.pakete.get_mut(&zweck).unwrap();
+    z.entfallen.insert(Fach::Hauslage, eintrag);
+    assert!(p.book.uebergaben.pruefe().is_err());
+}
+
 /// Abnahme PLN-12: Das Archiv wird anhand des Verzeichnisses geprüft.
 #[test]
 fn nachtraeglich_veraenderte_dateien_fallen_auf() {
@@ -382,6 +466,10 @@ fn genehmigung_braucht_die_freigegebene_hauslage() {
     let e = ergebnis(&p, Zweck::Genehmigung);
     assert!(hat(&e, Art::Freigabe, Ort::Grundstueck, "Baugrundstück"), "{}", e.meldung());
     assert_eq!(e.punkte.len(), 1, "{}", e.meldung());
+    // Ein Umbau im Bestand kommt mit Begründung ohne Hauslage aus.
+    let grund = "Umbau im Bestand, die Lage bleibt gleich";
+    entfall::eintragen(&mut p, Zweck::Genehmigung, Fach::Hauslage, grund, PERSON, Bestaetigung::test()).unwrap();
+    assert_eq!(ergebnis(&p, Zweck::Genehmigung).punkte, vec![]);
 
     // Erfundenes Grundstück mit freigegebener Lage aus LAND-04.
     // Gezeichnet ist erst eine einzelne Mauer, das Haus steht nur als Studie.

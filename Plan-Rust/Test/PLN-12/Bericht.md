@@ -2,6 +2,8 @@
 
 **Stand 30. Dezember 2026:** Umgesetzt. Die App ist übersetzt. Die 10 neuen Tests und die Tests der berührten Bereiche sind unter Linux bestanden, zusammen 380. Der volle Lauf und ein Windows-Build folgen mit dem gemeinsamen Block. Prüfbilder am laufenden Programm fehlen noch.
 
+**Nachtrag vom selben Tag, noch nicht übersetzt und nicht getestet:** Ein Fach, das im Projekt nicht vorkommt, kann mit Begründung entfallen. Das betrifft `src/uebergabe/entfall.rs`, die Prüfung, das Fenster und das Verzeichnis des Pakets. Dazu kommt ein Test, der noch nicht gelaufen ist. Die Angaben oben gelten für den Stand ohne diesen Nachtrag.
+
 Alle Namen, Maße, Auflagen und Freigaben in den Tests sind erfunden. Aufbau und Prüfung der Dateien beschreibt der [Bericht zu KOD-07](../KOD-07/Bericht.md).
 
 ## Was neu ist
@@ -28,9 +30,22 @@ Im Projekt stehen nur die Zusammenstellung und das Register der ausgegebenen Pak
 | Jede Durchbruchsanfrage zugestimmt und hergestellt | | ja | ja |
 | Keine veraltete Freigabe an Anschlussdetails | | ja | ja |
 
+Kommt ein Fach im Projekt nicht vor, kann es mit Begründung entfallen, siehe unten.
+
 Bei der Genehmigung zählt die Lage des gezeichneten Gebäudes. Gibt es nur Studien, genügt eine freigegebene.
 
 Fehlende Preise verhindern die Ausgabe nicht. Sie stehen als Hinweis in der Übersicht und als „offen“ in der Kostenliste.
+
+## Wenn ein Fach entfällt
+
+Nicht jedes Vorhaben braucht ein Tragwerk oder eine Hauslage. Fehlt der Tragwerksstand oder das Baugrundstück, bietet die Prüfung „Entfällt mit Begründung …“ an. Eine Person trägt den Grund und ihren Namen ein. PLAN setzt das Datum.
+
+- **Nur was fehlt, kann entfallen.** Liegt im Projekt ein Tragwerksstand oder ein Baugrundstück, zählt dessen Freigabe. Eine offene oder veraltete Freigabe lässt sich so nicht umgehen. Durchbruchsanfragen, Ausführungspläne und Anschlussdetails können nicht entfallen.
+- **Je Paket.** Der Eintrag gilt für einen Zweck. Er bleibt, wenn sich nur Blätter oder Kostenstand ändern.
+- **Sichtbar.** Fach, Begründung, Person und Datum stehen im Fenster, in `Uebersicht.txt` und in `Manifest.json`. Wer das Paket öffnet, sieht sie ebenfalls.
+- **Umkehrbar.** Eintragen und „Wieder verlangen“ sind je ein Schritt für Strg+Z. Kommt später ein Tragwerksstand dazu, verhindert der alte Eintrag die Ausgabe, bis das Fach wieder verlangt wird.
+
+Der KI-Agent kann kein Fach entfallen lassen. Er sieht nur, welches Fach entfällt, nicht den Grund oder den Namen.
 
 ## Abnahme
 
@@ -38,6 +53,11 @@ Fehlende Preise verhindern die Ausgabe nicht. Sie stehen als Hinweis in der Übe
 |---|---|
 | X-01 ausgegeben, aber nicht zur Ausführung freigegeben | Genau ein Punkt, der Zielordner bleibt leer |
 | Kein Tragwerksstand, danach Stand ohne Freigabe | Meldung mit dem Weg „Freigaben und Import“ |
+| Kein Tragwerksstand, Entfall mit Begründung und Namen | Paket wird ausgegeben und nennt Fach, Grund, Person und Datum |
+| Entfall ohne Begründung, ohne Namen, mit „KI-Agent“ oder über den Fachauftrag | Abgelehnt, das Projekt bleibt gleich |
+| Entfall bei vorhandenem Tragwerksstand, auch mit veralteter Freigabe | Abgelehnt |
+| Tragwerksstand kommt nach dem Entfall dazu | Gesperrt, bis das Fach wieder verlangt wird |
+| Genehmigung eines Umbaus ohne Baugrundstück | Mit Begründung keine offenen Punkte |
 | Wand nach der Tragwerksfreigabe dicker | Freigabe gilt nicht mehr, Pläne, Mengen und Kosten weichen ab. Nach Strg+Z passt alles wieder |
 | Offene Durchbruchsanfrage | DB-01 mit Zustand und nächstem Schritt |
 | Entwurfsblatt im Ausführungspaket | Abgelehnt, im Bestandspaket zulässig |
@@ -62,6 +82,6 @@ Der Fachauftrag „Übergabepakete“ stellt ein Paket mit derselben Operation z
 - **Alle Blätter zählen.** Auch ein nicht gewähltes Blatt, das vom Planbuch abweicht, verhindert die Ausgabe, denn die beigelegte Projektkopie enthält das ganze Planbuch.
 - **Änderung ohne geändertes Blatt.** Hat sich ein Bauteil geändert, ohne dass ein Blatt es zeigt, muss das Planbuch neu ausgegeben werden. Dafür den Index eines Blatts von Hand weitersetzen.
 - **Elektro.** Freigaben der Elektroplanung haben noch keine Oberfläche. Das Paket verlangt sie deshalb nicht.
-- **Fach entfällt.** Ein Gebäude ohne Tragwerksstand lässt sich nicht als Ausführungspaket ausgeben. Ob ein Fach mit Begründung entfallen darf, ist noch zu entscheiden.
+- **Entfallenes Fach.** PLAN prüft nicht, ob die Begründung stimmt. Sie bleibt eine Entscheidung der Person und gilt auch nach späteren Änderungen am Modell weiter.
 - **Mehrere Häuser.** Ein Paket gilt für das Haus in der Zeichnung.
 - **Bestand.** Das Bestandspaket enthält den Projektstand. Aufmaß und Originalaufnahmen liegen nicht bei.

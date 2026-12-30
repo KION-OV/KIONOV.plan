@@ -5,6 +5,7 @@
 //! Ausgabe des Planbuchs entsprechen, der Kostenstand zum heutigen Modell passt
 //! und die Freigaben der Fächer dafür gelten. Verglichen wird der Inhalt. Ein
 //! anderes Geschoss in der Zeichnung oder eine andere Ansicht zählt nicht.
+use super::entfall::{angaben, Angabe, Fach};
 use super::*;
 use crate::kern::Doc;
 use crate::leistungsverzeichnis::angaben::{grundschluessel, Stand};
@@ -58,6 +59,8 @@ pub(crate) struct Punkt {
     pub art: Art,
     pub text: String,
     pub ort: Ort,
+    /// Dieses Fach darf mit Begründung entfallen, das Projekt enthält dazu nichts.
+    pub entfaellt: Option<Fach>,
 }
 
 /// Gültige Freigabe, wie sie im Paket steht.
@@ -77,10 +80,18 @@ pub(crate) struct Ergebnis {
     /// Letzte Ausgabe, eingeschränkt auf die Blätter des Pakets.
     pub ausgabe: Option<Ausgabestand>,
     pub freigaben: Vec<Fachfreigabe>,
+    pub entfallen: Vec<Angabe>,
 }
 impl Ergebnis {
     fn punkt(&mut self, art: Art, ort: Ort, text: impl Into<String>) {
-        self.punkte.push(Punkt { art, ort, text: text.into() });
+        self.punkte.push(Punkt { art, ort, text: text.into(), entfaellt: None });
+    }
+    /// Im Projekt gibt es zu diesem Fach nichts. Entweder hat eine Person das
+    /// begründet, oder das Fach fehlt.
+    fn fehlt(&mut self, z: &Zusammenstellung, fach: Fach, ort: Ort, text: &str) {
+        if !z.entfallen.contains_key(&fach) {
+            self.punkte.push(Punkt { art: Art::Freigabe, ort, text: text.into(), entfaellt: Some(fach) });
+        }
     }
     /// Alle Punkte als Text, je Ort mit dem Weg dorthin.
     pub fn meldung(&self) -> String {
@@ -94,6 +105,9 @@ impl Ergebnis {
         for o in orte {
             let hier: Vec<&str> = self.punkte.iter().filter(|p| p.ort == o).map(|p| p.text.as_str()).collect();
             out.push_str(&format!("{}. {}\n", hier.join(". "), o.weg()));
+        }
+        for f in self.punkte.iter().filter_map(|p| p.entfaellt) {
+            out.push_str(&format!("Kommt das Fach {} im Projekt nicht vor, kann eine Person das bei der Prüfung begründen.\n", f.titel()));
         }
         out.trim_end().to_owned()
     }
@@ -111,14 +125,20 @@ fn kurz(alle: &[String], zeigen: usize) -> String {
 pub(crate) fn pruefen(doc: &Doc, book: &Book, zweck: Zweck) -> R<Ergebnis> {
     let z = book.uebergaben.pakete.get(&zweck);
     let z = z.ok_or_else(|| format!("Das Paket „{}“ ist noch nicht zusammengestellt.", zweck.titel()))?;
-    let mut e = Ergebnis::default();
+    let mut e = Ergebnis { entfallen: angaben(z), ..Ergebnis::default() };
+    for f in z.entfallen.keys() {
+        if let Some(da) = f.vorhanden(book) {
+            let t = format!("{} · Als entfallen eingetragen, im Projekt liegt aber {da}. Das Fach wieder verlangen", f.titel());
+            e.punkt(Art::Freigabe, Ort::Hier, t);
+        }
+    }
     let stand = plaene(doc, book, z, &mut e);
     kosten(doc, book, &z.kostenstand, &mut e);
     blattfreigaben(zweck, z, &stand, &mut e);
     match zweck {
-        Zweck::Genehmigung => hauslage(doc, book, &mut e),
+        Zweck::Genehmigung => hauslage(doc, book, z, &mut e),
         Zweck::Ausfuehrung | Zweck::Bestand => {
-            tragwerk(doc, book, &mut e);
+            tragwerk(doc, book, z, &mut e);
             durchbrueche(doc, book, &mut e);
             for (id, t) in crate::anschlussdetail::veraltete(doc, book) {
                 e.punkt(Art::Freigabe, Ort::Detail(id), t);
@@ -280,11 +300,11 @@ fn blattfreigaben(zweck: Zweck, z: &Zusammenstellung, stand: &[Blattstand], e: &
     }
 }
 
-fn tragwerk(doc: &Doc, book: &Book, e: &mut Ergebnis) {
+fn tragwerk(doc: &Doc, book: &Book, z: &Zusammenstellung, e: &mut Ergebnis) {
     use crate::tragwerksstand::{modellwert, Geltung};
     let t = &book.tragwerksstand;
     let Some(s) = t.stand.as_ref().filter(|s| !s.faecher.is_empty()) else {
-        return e.punkt(Art::Freigabe, Ort::Tragwerk, "Tragwerk · Im Projekt liegt kein nachgewiesener Tragwerksstand");
+        return e.fehlt(z, Fach::Tragwerk, Ort::Tragwerk, "Tragwerk · Im Projekt liegt kein nachgewiesener Tragwerksstand");
     };
     let modell = modellwert(doc, book, s);
     let modell = || modell.as_deref().map_err(Clone::clone);
@@ -335,10 +355,10 @@ fn durchbrueche(doc: &Doc, book: &Book, e: &mut Ergebnis) {
 
 /// Zur Genehmigung gehört die freigegebene Hauslage. Gibt es ein gezeichnetes
 /// Gebäude, zählt nur dessen Lage, sonst genügt eine der Studien.
-fn hauslage(doc: &Doc, book: &Book, e: &mut Ergebnis) {
+fn hauslage(doc: &Doc, book: &Book, z: &Zusammenstellung, e: &mut Ergebnis) {
     use crate::grundstueck::auflagen::{freigabe, haus, pruefung};
     if book.site.grundstueck.is_none() {
-        return e.punkt(Art::Freigabe, Ort::Grundstueck, "Hauslage · Im Projekt fehlt das geprüfte Baugrundstück");
+        return e.fehlt(z, Fach::Hauslage, Ort::Grundstueck, "Hauslage · Im Projekt fehlt das geprüfte Baugrundstück");
     }
     let mut lagen = haus::hauslagen(doc, book);
     if lagen.iter().any(|h| h.name == haus::BESTAND) {
