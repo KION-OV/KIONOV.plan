@@ -247,9 +247,7 @@ fn holzdecke(p: &mut Plan, ix: usize) -> R<()> {
 }
 
 /// Podesttreppe an der Westseite des Treppenraums `x`.
-fn podesttreppe(lower: usize, x: f64, hoehe: f64) -> R<Stair> {
-    // Rund 18 cm Steigung bei 27 cm Auftritt.
-    let rises = if hoehe / 17. > 0.186 { 18 } else { 17 };
+fn podesttreppe(lower: usize, x: f64, rises: usize) -> R<Stair> {
     // Abstand auch zur dickeren Außenwand des Riegels.
     let start = Pt::new(x + 0.9, 3.66);
     let entwurf = form::Entwurf {
@@ -277,11 +275,15 @@ fn podesttreppe(lower: usize, x: f64, hoehe: f64) -> R<Stair> {
 }
 fn erschliessen(p: &mut Plan, e: &Entwurf) -> R<()> {
     let n = e.geschosse.len();
+    let h = p.book.house.as_ref().ok_or("Das Gebäude fehlt.")?;
+    // Übereinanderliegende Läufe brauchen denselben An- und Austritt. Deshalb
+    // gibt das höchste Geschoss die Zahl der Steigungen für das ganze Haus vor:
+    // rund 18 cm Steigung bei 27 cm Auftritt.
+    let hoechste = (1..n).map(|ix| h.z(ix) - h.z(ix - 1)).fold(0., f64::max);
+    let steigungen = if hoechste / 17. > 0.186 { 18 } else { 17 };
     for lower in 0..n - 1 {
-        let h = p.book.house.as_ref().ok_or("Das Gebäude fehlt.")?;
-        let hoehe = h.z(lower + 1) - h.z(lower);
         for (nr, &x) in e.treppen.iter().enumerate() {
-            let treppe = Stair { nr: nr as _, ..podesttreppe(lower, x, hoehe)? };
+            let treppe = Stair { nr: nr as _, ..podesttreppe(lower, x, steigungen)? };
             treppe::auftrag::Auftrag::Setzen { treppe }
                 .ausfuehren(p)
                 .map_err(|f| format!("Treppe ab {}: {f}", e.geschossname(lower)))?;

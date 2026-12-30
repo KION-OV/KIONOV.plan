@@ -90,7 +90,7 @@ Größte Stützweite: 6,00 m im Treppenraum. Balken 120 × 280 mm alle 0,625 m, 
 - Biegespannung: 15,1 / 1,568 = 9,6 N/mm². Mit 14,8 N/mm² zulässig (C24, mittlere Lastdauer) sind das 65 %.
 - Durchbiegung: 5 × 2,375 × 6,00⁴ / (384 × 11 · 10⁶ × 2,195 · 10⁻⁴) = 0,0166 m, also 1/361 der Stützweite
 
-Mit 240 mm Höhe wären es 1/234. Deshalb gelten 280 mm.
+Mit 240 mm Höhe wären es rund 1/230. Deshalb gelten 280 mm.
 
 ## 6 Zulässige Abweichung
 
