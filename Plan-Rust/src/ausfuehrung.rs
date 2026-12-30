@@ -32,7 +32,7 @@ mod feder; // PLN-14
 pub(crate) mod bodenplan; // PLN-17
 pub(crate) mod dachaufsicht; // PLN-17
 pub(crate) mod deckenplan; // PLN-17
-mod geruest; // PLN-17
+pub(crate) mod geruest; // PLN-17
 pub(crate) mod hoehe;
 pub(crate) mod installation; // PLN-19
 pub(crate) mod kennung;

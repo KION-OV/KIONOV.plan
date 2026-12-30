@@ -48,7 +48,7 @@ mod zeichnung;
 
 pub(crate) use befehl::{Befehl, Paket};
 pub(crate) use eingabe::*;
-pub(crate) use fachauftrag::FACHAUFTRAG;
+pub(crate) use fachauftrag::{lage as anschlusslage, FACHAUFTRAG}; // Lage: KI-16
 pub(crate) use fenster::{merke, Werkzeug};
 pub(crate) use teilfreigabe::{
     lagen as gruppenlagen, Bearbeiten, Gruppe, Gruppenwahl, Wahl, FACHAUFTRAG as SERIENAUFTRAG,
@@ -58,6 +58,7 @@ pub(crate) use zeichnung::zusatz;
 type R<T> = Result<T, String>;
 
 /// Die drei Anschlüsse einer Öffnung.
+pub(crate) const INNENWAND: &str = "Die Öffnung liegt in einer Innenwand. Dort gibt es keinen äußeren Anschluss."; // KI-16
 pub(crate) const ANSCHLUESSE: [Anschluss; 3] = [Anschluss::Fensterbank, Anschluss::Laibung, Anschluss::Sturz];
 
 /// Alles Gespeicherte zu einer Öffnung.
@@ -149,7 +150,7 @@ impl Grundlage {
         .ok_or("Die Bezugswand der Öffnung fehlt.")?;
         let mut spec = book.spec(&basis);
         if spec.partition() {
-            return Err("Die Öffnung liegt in einer Innenwand. Dort gibt es keinen äußeren Anschluss.".into());
+            return Err(INNENWAND.into());
         }
         if tuer {
             // Der Sturz einer Tür folgt der Wandvorgabe, der eines Fensters nicht.

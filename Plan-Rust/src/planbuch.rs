@@ -33,6 +33,7 @@ mod layout;
 pub(crate) use layout::{ansichtsmarken, schnittmarken}; // PLN-13
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08
+pub(crate) mod offenliste; // KI-16
 mod planliste; // PLN-18
 mod punkte; // PLN-18
 mod revision;

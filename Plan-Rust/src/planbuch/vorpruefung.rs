@@ -9,6 +9,17 @@ use crate::ausfuehrung::{kennung::Verzeichnis, mass, oeffnung, rohbau::Rohbau, s
 /// Erlaubte Abweichung in Metern. Geschriebene Maße sind auf 1 mm gerundet.
 const TOLERANZ: f64 = 0.001 + 1e-6;
 
+pub(super) const ENTWURF: &str = "Entwurfszeichnung auf einem Ausführungsblatt. Ihre Maße lassen sich nicht prüfen.";
+/// KI-16: Fehlende Angaben im Plankopf, in der Reihenfolge von [`plankopf`].
+pub(super) const PLANKOPF: [&str; 4] = [
+    "Plankopf: Die Bauherrschaft fehlt.",
+    "Plankopf: „Gezeichnet“ fehlt.",
+    "Plankopf: Die Nordrichtung fehlt.",
+    "Plankopf: Die absolute Höhe von ±0,00 fehlt.",
+];
+/// Ende des Befunds zu einer Öffnung ohne Maß im Modell.
+pub(super) const MASS_OFFEN: &str = "ist im Modell offen";
+
 /// Offener Punkt an seiner Stelle auf dem Blatt.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Punkt {
@@ -44,8 +55,7 @@ fn dot(p: Pt, r: Pt) -> f64 {
 pub(super) fn ansicht(doc: &Doc, b: &Book, q: &Source, d: &Drawing, a: &Blattangaben) -> Vec<Befund> {
     let mut out = a.befunde.clone();
     if !q.ausfuehrung() && !planliste::ohne_massstab(q) {
-        let t = "Entwurfszeichnung auf einem Ausführungsblatt. Ihre Maße lassen sich nicht prüfen.";
-        out.push(Befund::neu(Befundart::Angabe, t, None, None));
+        out.push(Befund::neu(Befundart::Angabe, ENTWURF, None, None));
     } else if a.ketten.is_empty() && !a.ohne_masse && !planliste::ohne_massstab(q) {
         out.push(Befund::neu(Befundart::Mass, "Die Zeichnung enthält keine Maßkette.", None, None));
     }
@@ -198,7 +208,7 @@ fn grundriss(doc: &Doc, b: &Book, g: &Grundriss, a: &Blattangaben, out: &mut Vec
             werte.push(("Brüstung", x.bruestung, soll));
         }
         for (was, ist, soll) in werte {
-            let was_fehlt = if soll[0] <= 1e-6 && was != "Brüstung" { "ist im Modell offen" } else { "fehlt" };
+            let was_fehlt = if soll[0] <= 1e-6 && was != "Brüstung" { MASS_OFFEN } else { "fehlt" };
             match ist {
                 Some(v) if soll[0] > 1e-6 || was == "Brüstung" => {
                     let ab = soll.iter().map(|s| (v - s).abs()).fold(f64::INFINITY, f64::min);
@@ -281,10 +291,10 @@ pub(super) fn plankopf(s: &Sheets, m: &Meta, b: &Book, kopf: Rect, quellen: &[&S
     let nur_listen = quellen.iter().all(|q| planliste::ohne_massstab(q));
     let ohne_nord = aufsicht(quellen, angaben) && b.analysis.nordwinkel().is_none();
     [
-        (s.kopf.bauherrschaft.trim().is_empty(), "Plankopf: Die Bauherrschaft fehlt.", [30., 19.]),
-        (gezeichnet(&s.kopf, m).is_empty(), "Plankopf: „Gezeichnet“ fehlt.", [20., 59.]),
-        (ohne_nord, "Plankopf: Die Nordrichtung fehlt.", [165., 75.]),
-        (!nur_listen && b.site.projektnull().abs() <= 1e-9, "Plankopf: Die absolute Höhe von ±0,00 fehlt.", [60., 79.]),
+        (s.kopf.bauherrschaft.trim().is_empty(), PLANKOPF[0], [30., 19.]),
+        (gezeichnet(&s.kopf, m).is_empty(), PLANKOPF[1], [20., 59.]),
+        (ohne_nord, PLANKOPF[2], [165., 75.]),
+        (!nur_listen && b.site.projektnull().abs() <= 1e-9, PLANKOPF[3], [60., 79.]),
     ]
     .into_iter()
     .filter(|x| x.0)

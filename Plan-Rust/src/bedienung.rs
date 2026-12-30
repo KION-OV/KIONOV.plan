@@ -208,6 +208,7 @@ impl Plan {
             || self.aussenleitungen.open // LAND-10
             || self.staende.open // KOD-04
             || self.kollision.open // KOD-05
+            || self.offenliste.open // KI-16
             || self.papierplan.open // ENT-04
             || self.textentwurf.open // KI-08
             || self.keller.open // BIM-37
@@ -603,6 +604,7 @@ impl Plan {
         self.agentenlauf_takt(Some(c)); // KI-15
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
+        self.offenliste_takt(Some(c)); // KI-16
         self.zonen_takt(c); // ENE-01, KUE-01
         self.huelle_takt(c); // ENE-02, ENE-03
         self.agent_beobachten();
@@ -724,6 +726,7 @@ impl Plan {
         self.aussenleitungen_ui(c); // LAND-10
         self.staende_ui(c); // KOD-04
         self.kollision_ui(c); // KOD-05
+        self.offenliste_ui(c); // KI-16
         self.papierplan_ui(c); // ENT-04
         self.textentwurf_ui(c); // KI-08
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37

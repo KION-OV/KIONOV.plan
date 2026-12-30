@@ -317,6 +317,7 @@ pub(crate) enum Action {
     Aussenleitungen, // LAND-10
     Staende, // KOD-04
     Kollisionen, // KOD-05
+    Offenliste, // KI-16
     Papierplan, // ENT-04
     Textentwurf, // KI-08
     Keller, // BIM-37
@@ -1128,6 +1129,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Überschneidungen, Mindestabstände und Wartungsbereiche der Leitungen prüfen"
     ),
     cmd!(
+        Action::Offenliste,
+        "Offenliste",
+        "",
+        "rect",
+        "Was je Bauteil und Blatt bis zum Werkplan fehlt"
+    ),
+    cmd!(
         Action::Bcf,
         "BCF-Aufgaben",
         "",
@@ -1653,6 +1661,7 @@ impl Plan {
             Action::References => self.open_references(),
             Action::Staende => self.staende_oeffnen(), // KOD-04
             Action::Kollisionen => self.kollision_oeffnen(None), // KOD-05
+            Action::Offenliste => self.offenliste_oeffnen(), // KI-16
             Action::Papierplan => self.papierplan_oeffnen(), // ENT-04
             Action::Textentwurf => self.textentwurf_oeffnen(), // KI-08
             Action::Bcf => self.open_bcf(),

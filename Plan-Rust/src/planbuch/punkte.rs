@@ -214,7 +214,7 @@ pub(super) fn vor_der_ausgabe(ui: &mut Ui, m: &Meta, a: &Blattabgleich, frei: &m
 
 impl Plan {
     /// Öffnet die Stelle eines offenen Punkts im Grundriss.
-    pub(super) fn befund_zeigen(&mut self, ziel: &Ziel) -> Result<(), String> {
+    pub(crate) fn befund_zeigen(&mut self, ziel: &Ziel) -> Result<(), String> {
         if self.proposal.is_some() || self.job.is_some() {
             return Err("Bitte zuerst den offenen Vorschlag abschließen.".into());
         }
