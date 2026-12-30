@@ -1,6 +1,6 @@
 # ENE-02 · Hüllflächen
 
-**Stand 29. Dezember 2026: STATUS**
+**Stand 30. Dezember 2026: Die 17 eigenen Tests zu ENE-02 und ENE-03 bestehen, ebenso die Tests der laufenden Energieanzeige und der betroffenen Bereiche (zusammen 187, einer ausgelassen). Der vollständige Lauf steht noch aus. Die Prüfbilder der Fenster sind noch nicht aufgenommen.**
 
 PLAN bildet aus den thermischen Zonen alle Flächen der Gebäudehülle. Jede Fläche steht einmal, mit Richtung, Neigung, Aufbau, U-Wert und angrenzendem Bereich. Die Anschlüsse dazwischen beschreibt [ENE-03](../ENE-03/Waermebruecken.md).
 
@@ -63,7 +63,7 @@ Die [Handrechnung](Handrechnung.py) entstand vor dem Programm und schreibt das [
 
 **Gedämmtes Satteldach mit 28° über denselben Räumen.** Jede Dachhälfte misst 19,96 m², die Hülle 173,18 m².
 
-Weitere Tests prüfen den Nordwinkel, eindeutige Kennungen, die Übergabe und den Fall, dass ein Fenster gelöscht wird: Die Hülle bleibt gleich groß.
+Alle Programmwerte weichen höchstens 0,001 vom Sollwert ab. Weitere Tests prüfen den Nordwinkel, eindeutige Kennungen, die Übergabe und den Fall, dass ein Fenster gelöscht wird: Die Hülle bleibt gleich groß.
 
 ## Grenzen
 

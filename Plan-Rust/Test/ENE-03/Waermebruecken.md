@@ -1,6 +1,6 @@
 # ENE-03 · Wärmebrücken
 
-**Stand 29. Dezember 2026: STATUS**
+**Stand 30. Dezember 2026: Die 17 eigenen Tests zu ENE-02 und ENE-03 bestehen, ebenso die Tests der laufenden Energieanzeige und der betroffenen Bereiche (zusammen 187, einer ausgelassen). Der vollständige Lauf steht noch aus. Die Prüfbilder der Fenster sind noch nicht aufgenommen.**
 
 PLAN erkennt die Anschlüsse der beheizten Hülle mit ihrer Länge. Jeder Meter zählt einmal. Belegte Kennwerte ψ trägt der Nutzer je Anschlusstyp ein. Bis alle belegt sind, gilt ein pauschaler Ansatz, der als Annahme gekennzeichnet ist.
 
@@ -85,7 +85,7 @@ Die [Handrechnung](Handrechnung.py) entstand vor dem Programm und schreibt das [
 
 **Energieanzeige bei −12 °C:** 1125,0 W ohne Wärmebrücken, 1618,5 W mit Startannahme, 1306,8 W mit belegten Anschlüssen.
 
-Weitere Tests prüfen, dass kein Meter doppelt liegt, dass jeder Auftrag ein Schritt ist und beim Speichern bleibt, dass ein geänderter Aufbau den Kennwert ungültig macht und dass ungültige Angaben den Plan nicht erreichen.
+Alle Programmwerte weichen höchstens 0,001 vom Sollwert ab. Weitere Tests prüfen, dass kein Meter doppelt liegt, dass jeder Auftrag ein Schritt ist und beim Speichern bleibt, dass ein geänderter Aufbau den Kennwert ungültig macht und dass ungültige Angaben den Plan nicht erreichen.
 
 ## Grenzen
 
