@@ -11,6 +11,7 @@ const GOLD: Color32 = Color32::from_rgb(194, 118, 29);
 pub struct Editor {
     pub open: bool,
     pub tab: usize,
+    fach: Option<Box<super::bauphysik::Arbeitsplatz>>,
     base: Option<(Doc, Book)>,
     floor: usize,
     choice: usize,
@@ -27,8 +28,10 @@ pub struct Editor {
 }
 impl Editor {
     pub fn pending(&self) -> bool {
-        self.open
-            && self
+        self.fach.is_some() || (self.open && self.anderungen())
+    }
+    fn anderungen(&self) -> bool {
+        self
                 .base
                 .as_ref()
                 .is_some_and(|(_, b)| self.draft != b.analysis)
@@ -784,7 +787,10 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
 }
 impl Plan {
     pub fn open_analysis(&mut self) {
-        if !self.analysis.open {
+        if self.analysis.fach.is_some() {
+            self.analysis.open=true;
+            self.analysis.tab=6;
+        } else if !self.analysis.open {
             *self.analysis = Editor::start(&self.doc, &self.book);
         }
     }
@@ -809,11 +815,23 @@ impl Plan {
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();});
             });
             ui.horizontal_wrapped(|ui|{
-                for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse"].iter().enumerate(){
-                    if ui.selectable_value(&mut e.tab,i,*t).clicked(){e.error.clear();e.message.clear();}
+                for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse","Bauphysik"].iter().enumerate(){
+                    if ui.add_enabled_ui(e.fach.is_none() || i==6,|ui|ui.selectable_value(&mut e.tab,i,*t)).inner.clicked(){e.error.clear();e.message.clear();}
                 }
             });
             ui.separator();
+            if e.tab==6 {
+                if !e.error.is_empty(){note(ui,&e.error);}
+                if e.anderungen() {
+                    ui.label("Die Analyse enthält noch Änderungen. Zuerst übernehmen oder verwerfen.");
+                    if ui.button("Zurück zu Hülle und Nutzung").clicked(){ e.tab=1; }
+                } else {
+                    let platz=e.fach.get_or_insert_with(Default::default);
+                    if platz.zeigen(self,ui,h) { discard=true; }
+                    if platz.minimieren() { e.open=false; }
+                }
+                return;
+            }
             if e.tab==4||e.review.busy(){e.review.refresh(c,&e.model,&e.draft);}
             ui.horizontal(|ui|{
                 let count=self.book.house.as_ref().map_or(1,|b|b.levels.len());

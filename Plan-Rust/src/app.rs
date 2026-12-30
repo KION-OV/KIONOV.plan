@@ -645,6 +645,7 @@ impl Plan {
             || !self.book.section_links.is_empty()
             || !self.book.constraints.is_empty()
             || self.book.physics.is_some()
+            || self.book.bauphysik.is_some()
             || !self.book.types.is_empty()
             || !self.book.raumtypen.is_empty() // BIM-35
             || !self.book.rooms.is_empty()

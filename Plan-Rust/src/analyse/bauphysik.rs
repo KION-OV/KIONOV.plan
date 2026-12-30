@@ -1,10 +1,25 @@
 //! Read-only projection of a committed Plan revision. No cached results.
 use super::*;
+mod bauteil;
+mod daten;
+mod import;
+mod schnitt;
+mod fenster;
+mod eingabe;
+mod ergebnis;
+pub(crate) use daten::Stand;
+pub(super) use fenster::Arbeitsplatz;
 use std::io::Write;
 use std::path::Path;
 fn snapshot(path: &Path) -> Result<Vec<u8>, String> {
     let (doc, book, revision) = crate::modellkern::load(path)?;
-    let model = Model::from_plan(&doc, &book);
+    projection(&doc, &book, Some(&revision))
+}
+
+/// The CLI and live calculations share a single geometry projection. A draft
+/// never claims the digest of the last saved revision.
+fn projection(doc: &Doc, book: &Book, revision: Option<&crate::modellkern::Revision>) -> Result<Vec<u8>, String> {
+    let model = Model::from_plan(doc, book);
     let mut settings = book.analysis.clone();
     settings.validate()?;
     // Analysis results may predate a geometry edit. Project the saved input
@@ -41,7 +56,7 @@ fn snapshot(path: &Path) -> Result<Vec<u8>, String> {
     }
     data["junctions"] = serde_json::json!(&model.joints);
     // BIM-22: Modulfelder für PV- und Solarthermieertrag.
-    if let Some(solar) = crate::solar::uebergabe(&book) {
+    if let Some(solar) = crate::solar::uebergabe(book) {
         data["solar"] = solar;
     }
     serde_json::to_vec(&data).map_err(|e| e.to_string())

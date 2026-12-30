@@ -84,6 +84,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             waermebruecken => "Wärmebrücken",
             zonen => "Thermische Zonen",;
         lassen
+            bauphysik => "Projektbezogene Bauphysik und Ergebnisse",
             coordinates => "Vermessung",
             cameras => "Kameraprofile",
             scans => "Scanstandorte",

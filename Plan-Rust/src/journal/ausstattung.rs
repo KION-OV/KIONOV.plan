@@ -34,6 +34,7 @@ macro_rules! fields {
     }
 }
 fields! {
+    Bauphysik(bauphysik : Option<Box<crate::analyse::bauphysik::Stand>>) => "Bauphysik",
     Thresholds(thresholds : BTreeMap<u32,crate::platte::boden::schwelle::Record>) => "Türübergänge",
     Decken(decken : crate::platte::decke::Decken) => "Mehrschichtige Decken",
     Ausbau(ausbau : crate::ausbau::Innenausbau) => "Innenausbau", // BIM-17

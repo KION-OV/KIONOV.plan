@@ -407,6 +407,8 @@ impl Basis {
 #[derive(Clone, Serialize, Deserialize, PartialEq, Default, Debug)]
 #[serde(default, deny_unknown_fields)]
 pub struct Book {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bauphysik: Option<Box<crate::analyse::bauphysik::Stand>>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub(crate) physics:Option<crate::library::components::Bindings>,
     #[serde(default, skip_serializing_if = "crate::profil::Registry::is_empty")]

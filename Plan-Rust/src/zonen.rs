@@ -24,7 +24,7 @@ mod nachfuehren;
 pub(crate) mod pruefhaus;
 mod rechnen;
 pub(crate) mod stand;
-mod uebergabe;
+pub(crate) mod uebergabe;
 mod vorschlag;
 #[cfg(test)]
 mod bedientest;
