@@ -144,6 +144,7 @@ fn id() -> egui::Id {
 }
 struct Run {
     cae: bool,
+    aufzug: bool,
     dir: PathBuf,
     index: usize,
     start: Instant,
@@ -305,18 +306,23 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
                 .map_or_else(|| width.to_string(), |s| format!("{width}-{s}")),
         );
     let cae = std::env::args_os().any(|a| a == "--cae-probe");
+    let aufzug = cae && std::env::args_os().any(|a| a == "--cae-kollision");
     let dir = if cae {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/CAE")
             .join(env!("CARGO_PKG_VERSION")).join(dir.file_name().unwrap())
     } else { dir };
+    let dir = if aufzug { dir.join("Aufzug") } else { dir };
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
-    if cae {cae::screen(p,0,width);}
+    if aufzug {
+        kollisionsbild::hotel(p, 0, width, &dir);
+    } else if cae {cae::screen(p,0,width);}
     c.data_mut(|d| {
         d.insert_temp(
             id(),
             Arc::new(Mutex::new(Run {
-                cae,
+                cae: cae && !aufzug,
+                aufzug,
                 dir,
                 index: 0,
                 start: Instant::now(),
@@ -601,7 +607,9 @@ impl Plan {
         names.extend(stabmodellbild::NAMEN); // STR-02, STR-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
-        if r.cae {
+        if r.aufzug {
+            names = kollisionsbild::AUFZUG.to_vec();
+        } else if r.cae {
             names = cae::NAMEN.to_vec();
             if std::env::args_os().any(|a| a == "--cae-kurz") {
                 names.truncate(2);
@@ -763,6 +771,12 @@ impl Plan {
             if r.index>=names.len() {
                 self.allow_exit=true;
                 c.send_viewport_cmd(ViewportCommand::Close);
+                return true;
+            }
+            if r.aufzug {
+                r.awaiting = false;
+                kollisionsbild::hotel(self, r.index, spec.width, &r.dir);
+                r.start = Instant::now();
                 return true;
             }
             if r.cae {

@@ -37,6 +37,80 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     }
 }
 
+pub(super) const AUFZUG: [&str; 3] = [
+    "Hotel-Aufzug-Kollision",
+    "Hotel-Aufzug-Lage",
+    "Hotel-Aufzug-Nebenraum",
+];
+
+/// BIM-28. Der Aufzug reicht von X 15,10 bis 16,90 und von Y 3,90 bis
+/// 5,90 m. Dieselbe Leitung liegt zuerst mittig im Schacht, dann 3 m
+/// weiter westlich im Technikraum. Nur die horizontale Lage ändert sich.
+pub(super) fn hotel(p: &mut Plan, ix: usize, breite: u32, dir: &std::path::Path) {
+    use crate::{kern::Pt, kollision::Art, netze::gesamt::beispielstrecke};
+    use std::time::Duration;
+
+    fn stand(p: &mut Plan, belegt: bool, ort: &std::path::Path, tag: &str) -> Option<String> {
+        p.kollision_abwarten(Duration::from_secs(30));
+        let e = p.kollision.befunde(p.modellrevision()).expect("Aktuelle Kollisionsprüfung");
+        assert_eq!(e.strecken, 1, "Ein Kabelweg");
+        let mut treffer = e.befunde.iter().filter(|b| b.art == Art::Ueberschneidung);
+        let gewaehlt = if belegt {
+            let b = treffer.next().expect("Kabelweg im Personenaufzug");
+            assert!(b.teile[1].0.starts_with("schacht/") && b.zustand.offen());
+            assert_eq!(b.ix, 0);
+            assert!((b.p.x - 16.).abs() < 1e-6 && (b.z - 1.20).abs() < 1e-6);
+            Some(b.schluessel.clone())
+        } else {
+            None
+        };
+        assert!(treffer.next().is_none(), "Unzutreffende oder doppelte Überschneidung");
+        // Bericht mit offenen Mindestabständen. Eine freie Führung ist
+        // keine Bestätigung der Anforderungen an Abstände.
+        let bericht = e.bericht(&p.book);
+        assert!(!e.luecken.is_empty());
+        std::fs::write(ort.join(format!("{tag}.txt")), bericht).unwrap();
+        gewaehlt
+    }
+
+    if ix == 1 {
+        p.kollision.open = false;
+        p.fit = false;
+        p.perspective = false;
+        p.center = Pt::new(16., 4.9);
+        p.scale = (breite as f32 * 0.058).clamp(60., 170.);
+        p.notice = None;
+        return;
+    }
+    if ix == 0 {
+        technikbild::schliessen(p);
+        p.kollision = Default::default();
+        super::hotelbild::screen(p, 3);
+        p.single_plan();
+        assert!(crate::netze::gesamt::strecken(&p.book).0.is_empty());
+    }
+    let mut b = p.book.clone();
+    b.network = Default::default();
+    let x = if ix == 0 { 16. } else { 13. };
+    let punkte = [Pt::new(x, 4.2), Pt::new(x, 5.6)];
+    beispielstrecke(&mut b, "power", 1, 0, punkte, 1.2, [60., 40.])
+        .expect("Prüfleitung im Referenzhotel");
+    p.try_commit_all(p.doc.clone(), b, false).expect("Leitung übernehmen");
+    assert!(p.kollision.befunde(p.modellrevision()).is_none());
+    let wahl = if ix == 0 {
+        stand(p, true, dir, "Schacht")
+    } else {
+        stand(p, false, dir, "Technikraum");
+        p.history(false);
+        stand(p, true, dir, "Ruecknahme");
+        p.history(true);
+        stand(p, false, dir, "Wiederholen")
+    };
+    p.kollision_oeffnen(wahl);
+    assert!(p.kollision.open);
+    p.notice = None;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
