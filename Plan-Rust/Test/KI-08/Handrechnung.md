@@ -1,6 +1,6 @@
 # KI-08 · Handrechnung zu den beiden Gebäuden
 
-Die Sollwerte wurden vor dem ersten Vergleich mit dem Programm festgelegt. Beschreibung und Gebäude sind erfunden.
+Die Sollwerte wurden vor dem ersten Vergleich mit dem Programm festgelegt. Ein Wert wurde danach berichtigt, siehe Abschnitt 3. Beschreibung und Gebäude sind erfunden.
 
 > Mehrfamilienhaus mit sechs Wohnungen, zwei davon barrierefrei, Hanglage, Holzbau
 
@@ -39,6 +39,8 @@ Wanddicken: außen 400 mm, Treppenraum und Wohnungstrennwand 240 mm, tragende In
 | Abstellraum | (1,50 − 0,20 − 0,06) × 1,66 = 1,24 × 1,66 | 2,058 m² |
 | **Wohnung** | | **75,067 m²** |
 
+Alle sechs zusammen: 6 × 75,067 = 450,402 m², das sind 0,402 m² mehr als verlangt.
+
 Bruttofläche: 4 × (18,10 + 0,40) × (11,20 + 0,40) = 4 × 214,60 = 858,40 m².
 
 ## 3 Südriegel mit Flur
@@ -58,6 +60,10 @@ Die Südräume wachsen gleichmäßig von 4,20 + 2,70 + 3,30 = 10,20 m auf 11,30 
 | Bad | (2,60 − 0,12 − 0,06) × 2,21 = 2,42 × 2,21 | 5,348 m² |
 | Abstellraum | (1,70 − 0,06 − 0,12) × 2,21 = 1,52 × 2,21 | 3,359 m² |
 | **Wohnung** | | **75,091 m²** |
+
+Die östliche Wohnung jedes Geschosses grenzt an die 400 mm dicke Außenwand statt an eine 240 mm dicke Trennwand. Abstellraum und Schlafzimmer sind dort 0,08 m schmaler: 0,08 × (2,21 + 4,73) = 0,555 m². Diese Wohnung hat 75,091 − 0,555 = 74,536 m². Alle sechs zusammen: 4 × 75,091 + 2 × 74,536 = 449,436 m², das sind 0,564 m² weniger als verlangt.
+
+**Berichtigung:** In der ersten Fassung galt 75,091 m² für alle Wohnungen des Riegels. Der Vergleich mit dem Programm zeigte 0,555 m² Abweichung bei der östlichen Wohnung. Ursache war die übersehene Außenwand in dieser Rechnung, nicht das Programm.
 
 Bruttofläche: 2 × (39,40 + 0,40) × (9,40 + 0,40) = 2 × 390,04 = 780,08 m².
 

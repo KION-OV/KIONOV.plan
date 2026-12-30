@@ -159,7 +159,8 @@ fn derselbe_text_ergibt_zwei_verschiedene_haeuser() {
         nah(w.ist, 75.067, &w.nummer);
     }
     for w in &b.bilanz.wohnungen {
-        nah(w.ist, 75.091, &w.nummer);
+        // Die östliche Wohnung grenzt an die dickere Außenwand.
+        nah(w.ist, if w.nummer.ends_with(".3") { 74.536 } else { 75.091 }, &w.nummer);
     }
     // Bruttofläche über die Außenkanten, je Geschoss gleich.
     nah(a.bilanz.brutto.unwrap(), 4. * 18.5 * 11.6, "Bruttofläche A");
