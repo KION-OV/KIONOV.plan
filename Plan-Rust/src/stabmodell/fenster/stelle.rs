@@ -96,7 +96,7 @@ pub(super) fn stab(ui: &mut Ui, v: &Verlauf, id: Id, ix: usize, lager: &[f64]) {
 
 impl Editor {
     pub(crate) fn baum(&mut self, ui: &mut Ui, book: &Book, revision: [u64; 2]) {
-        ui.label(bold("Stabmodell", 14.));
+        ui.label(bold("Stabmodell", 14.).color(WHITE));
         if self.ueberholt(revision) {
             ui.label("Aktualisierung läuft …");
             return;
@@ -104,11 +104,18 @@ impl Editor {
         let Some((_, Ok(Some(modelle)))) = &self.stand else {
             return;
         };
-        for (ix, m) in modelle.iter().enumerate() {
-            let teile = m.bauteile();
-            CollapsingHeader::new(book.level_name(m.geschoss))
+        let mut geschosse = BTreeMap::<usize, std::collections::BTreeSet<&str>>::new();
+        for m in modelle {
+            geschosse
+                .entry(m.geschoss)
+                .or_default()
+                .extend(m.bauteile());
+        }
+        for (ix, teile) in geschosse {
+            let aktiv = teile.contains(self.bauteil.as_str());
+            CollapsingHeader::new(format!("{} · {}", book.level_name(ix), teile.len()))
                 .id_salt(("System", ix))
-                .default_open(true)
+                .default_open(aktiv)
                 .show(ui, |ui| {
                     for b in teile {
                         if ui
@@ -239,13 +246,24 @@ pub(super) fn vergleich(ui: &mut Ui, m: &Modell, teil: &str, fall: usize) {
     let key = id(m, teil);
     let ix = index(ui, key, v);
     let s = &v.stationen[ix];
+    let beschriftung = |j: usize| {
+        let x = v.stationen[j].x;
+        let seite = if j > 0 && v.stationen[j - 1].x == x {
+            " · rechts"
+        } else if v.stationen.get(j + 1).is_some_and(|s| s.x == x) {
+            " · links"
+        } else {
+            ""
+        };
+        format!("{} m{seite}", zahl(x, 3))
+    };
     let merk = key.with("Vergleich");
     let alt = ui
         .data(|d| d.get_temp::<(usize, usize)>(merk))
         .filter(|(j, f)| *j < v.stationen.len() && *f < FAELLE.len());
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        ui.label(bold(format!("{} · x = {} m", kennung(teil), zahl(s.x, 3)), 14.).color(TEAL));
+        ui.label(bold(format!("{} · x = {}", kennung(teil), beschriftung(ix)), 14.).color(TEAL));
         if ui.button("Stelle merken").clicked() {
             ui.data_mut(|d| d.insert_temp(merk, (ix, fall)));
         }
@@ -260,9 +278,9 @@ pub(super) fn vergleich(ui: &mut Ui, m: &Modell, teil: &str, fall: usize) {
     )));
     if let Some((j, f)) = alt {
         ui.label(txt(format!(
-            "Gemerkt · {} · x = {} m",
+            "Gemerkt · {} · x = {}",
             FAELLE[f],
-            zahl(v.stationen[j].x, 3)
+            beschriftung(j)
         )));
     }
     Grid::new("Stabvergleich")

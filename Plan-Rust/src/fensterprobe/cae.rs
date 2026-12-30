@@ -65,7 +65,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
                 .iter()
                 .find(|a| a.bauteil().is_some_and(|(_, id)| id == 13))
             {
-                p.gebaeudehuelle.zeigen(1, Some(a.typ.clone()));
+                p.gebaeudehuelle.anschluss_zeigen(a.ix, 13);
             }
         }
         _ => return,
@@ -166,10 +166,21 @@ pub(super) fn fenster(p: &mut Plan, c: &Context, n: usize, dir: &Path) -> bool {
                 "Kamera nach Rückkehr"
             );
             std::fs::write(dir.join("Fenster.txt"),format!("Viewport Immediate · Auswahl per Pfeiltaste · Strg+Enter · F13 · Rückholen und Layout · Kamera {skala} · Dreiteilung {}",p.section.panes.anordnung().1)).unwrap();
+            p.scale = skala * 0.6;
+            p.fit = false;
+        }
+        27 => {
+            masse(p, dir, 2);
+            let (mitte, skala) = c
+                .data(|d| d.get_temp::<(crate::kern::Pt, f32)>(ort))
+                .unwrap();
+            p.center = mitte;
+            p.scale = skala;
+            p.fit = false;
         }
         _ => {}
     }
-    n < 25
+    n < 30
 }
 
 pub(super) fn masse(p: &Plan, dir: &Path, ix: usize) {
