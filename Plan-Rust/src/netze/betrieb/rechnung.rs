@@ -19,6 +19,7 @@ pub struct Betrieb {
     pub wege: BTreeMap<u32, Vec<u32>>,
     pub summe_l_h: f64,
     pub foerderdruck_pa: f64,
+    pub ventilprobe: Result<Option<super::pumpe::Probe>, String>,
 }
 
 pub fn rechnen(
@@ -93,6 +94,7 @@ pub fn rechnen(
         wege: lasten.iter().map(|v| (v.punkt, v.weg.clone())).collect(),
         summe_l_h,
         foerderdruck_pa,
+        ventilprobe: Ok(None),
     })
 }
 
