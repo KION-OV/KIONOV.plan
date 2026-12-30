@@ -49,7 +49,7 @@ impl Support {
             && label(&self.source)
             && (0.0001..=500.).contains(&self.lambda)
     }
-    pub(crate) fn caption(&self, l: Lang) -> String {
+    pub fn caption(&self, l: Lang) -> String {
         let value = self
             .material
             .split_once(" / ")
@@ -70,7 +70,7 @@ impl Spec {
         }
         selected
     }
-    pub(crate) fn selected(&self) -> Option<&Support> {
+    pub fn selected(&self) -> Option<&Support> {
         self.wall_support.as_ref().or(self.door_support.as_ref())
     }
 }

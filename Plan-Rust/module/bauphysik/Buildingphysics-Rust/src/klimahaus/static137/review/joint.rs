@@ -243,7 +243,7 @@ pub struct Link {
     pub detail: String,
     /// Derived navigation for a live run. Never trust a saved route to an assembly.
     #[serde(skip)]
-    pub(crate) slab_key: Option<String>,
+    pub slab_key: Option<String>,
     #[serde(skip)]
     pub(crate) plan_label: String,
     pub token: String,
@@ -263,7 +263,7 @@ pub struct Link {
 }
 impl Link {
     /// Same component marks as the drawing, with raw identifiers retained for search.
-    pub(crate) fn component_marks(&self) -> std::borrow::Cow<'_, str> {
+    pub fn component_marks(&self) -> std::borrow::Cow<'_, str> {
         if self.plan_label.is_empty() {
             self.parts.join(" / ").into()
         } else {

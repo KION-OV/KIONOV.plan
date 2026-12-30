@@ -49,7 +49,7 @@ impl Posting {
     /// Match the correction of one ground row, including its inputs.
     /// A blank cell, a second possible match or a stale assignment
     /// must never look like a checked correction of zero.
-    pub(crate) fn corrected_ground(&self, readings: &[ground::Reading]) -> Option<(usize, f64)> {
+    pub fn corrected_ground(&self, readings: &[ground::Reading]) -> Option<(usize, f64)> {
         if !self.ground || !self.agrees {
             return None;
         }
@@ -71,7 +71,7 @@ impl Posting {
         ))
     }
 
-    pub(crate) fn corrected_label(row: usize, l: Lang) -> String {
+    pub fn corrected_label(row: usize, l: Lang) -> String {
         let q = l.t("Erdreich wirksam", "Terreno corretto");
         format!("{q} · {BRIDGE}!G{row}")
     }

@@ -996,10 +996,10 @@ impl ResultSet {
         "Ponti termici",
         "W/K"
     );
-    pub(crate) fn bridge_conductance(&self) -> Option<f64> {
+    pub fn bridge_conductance(&self) -> Option<f64> {
         self.num(Self::BRIDGES.id).filter(|n| n.is_finite())
     }
-    pub(crate) fn bridge_label(l: Lang) -> String {
+    pub fn bridge_label(l: Lang) -> String {
         format!("{} · {}", l.t("Wirksam", "Effettivo"), Self::BRIDGES.addr())
     }
     /// These checks must be independent of equality: two spreadsheets can

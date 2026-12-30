@@ -129,7 +129,7 @@ impl District {
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Measures {
+pub enum Measures {
     Basic,
     Basement,
     Slab,
@@ -162,7 +162,7 @@ impl Measures {
 }
 
 #[derive(Debug, Serialize)]
-pub(crate) struct Sheet {
+pub struct Sheet {
     pub code: String,
     pub district: String,
     pub zone: &'static str,
@@ -180,7 +180,7 @@ pub(crate) struct Sheet {
     pub blocked: Option<&'static str>,
 }
 impl Sheet {
-    pub(crate) fn new(city: &str, inferred: bool, survey: &Protection, l: Lang) -> Option<Self> {
+    pub fn new(city: &str, inferred: bool, survey: &Protection, l: Lang) -> Option<Self> {
         let site = find(city);
         let d = survey.municipality.and_then(district).or(site)?;
         let mismatch = site.is_some_and(|s| s.0 != d.0);

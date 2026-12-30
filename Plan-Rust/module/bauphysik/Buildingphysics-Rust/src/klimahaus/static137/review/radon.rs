@@ -3,7 +3,7 @@
 use super::*;
 use crate::model::Model;
 use Outcome::{Exception, Failed, Missing, Review as Pending};
-pub(crate) mod kit;
+pub mod kit;
 mod towns;
 pub use towns::TOWNS;
 

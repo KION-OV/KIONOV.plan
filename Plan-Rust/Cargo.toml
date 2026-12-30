@@ -12,6 +12,7 @@ default-members = [".", "Aufmasskern", "Geometriekern", "Bildkern"]
 resolver = "2"
 
 [dependencies]
+bauphysik-formulare = { path = "module/bauphysik-formulare", version = "=0.6.0" }
 bp = { package = "kionov-buildingphysics", path = "module/bauphysik/Buildingphysics-Rust", version = "=0.6.0", default-features = false }
 ansicht3d = { package = "kionov-ansicht3d", path = "module/ansicht3d", version = "=0.2.6", features = ["gpu", "plan"] }
 i_overlay = "=9.3.0"

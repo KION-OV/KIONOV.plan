@@ -572,7 +572,7 @@ pub struct Plan {
     #[serde(skip)]
     pub quantities: economics::Quantities,
     #[serde(skip)]
-    pub(crate) wood_levels: Vec<review::timber::Floor>,
+    pub wood_levels: Vec<review::timber::Floor>,
     pub transfers: Vec<transfer::Link>,
     pub adjacent: Vec<adjacent::Room>,
     pub shafts: Vec<shaft::Projection>,
