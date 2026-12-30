@@ -46,10 +46,16 @@ pub(crate) struct Stand {
     pub(super) fem: [Option<Value>; 2],
     #[serde(default)]
     pub(super) linie: [Option<String>; 2],
+    #[serde(default, skip_serializing_if = "ohne_verknuepfung")]
+    pub(super) plan_psi: [huelldaten::Bindungen; 2],
     #[serde(default)]
     zusatz: Vec<Paket>,
     #[serde(default)]
     pub(super) glaser: [Option<serde_json::Value>; 2],
+}
+
+fn ohne_verknuepfung(links: &[huelldaten::Bindungen; 2]) -> bool {
+    links.iter().all(|l| l.is_empty())
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -276,6 +282,7 @@ impl Stand {
     }
 }
 pub(super) struct Daten {
+    pub planwerte: huelldaten::Planwerte,
     pub historisch: Vec<(Herkunft, Record)>,
     pub studie: Study,
     pub zonen: Option<Uebergabe>,
@@ -326,7 +333,8 @@ impl Daten {
             projekt.site.date = stand.stichtag.clone();
         }
         let basis = eingaben(&projekt);
-        let stand = p
+        let planwerte = huelldaten::Planwerte::aus(&p.doc, &p.book, &projekt.cases[0]);
+        let mut stand = p
             .book
             .bauphysik
             .as_deref()
@@ -351,6 +359,7 @@ impl Daten {
                 klima: Default::default(),
                 fem: Default::default(),
                 linie: Default::default(),
+                plan_psi: Default::default(),
                 zusatz: vec![],
             });
         if stand.schema != VERSION || stand.projekt != projekt.uid {
@@ -406,6 +415,9 @@ impl Daten {
             }
         }
         einsetzen(&mut projekt, v)?;
+        for (c, links) in projekt.cases.iter_mut().zip(&mut stand.plan_psi) {
+            planwerte.abgleichen(c, links, &mut hinweise);
+        }
         if let Some(w) = &stand.wetter {
             match w.lesen() {
                 Ok((daten, ort)) => {
@@ -501,6 +513,7 @@ impl Daten {
             }
         }
         Ok(Self {
+            planwerte,
             studie,
             historisch,
             zusatz,
@@ -618,7 +631,12 @@ impl Daten {
         self.vorher = vorher;
         neu.site.date = self.stand.stichtag.clone();
         let basis = eingaben(&neu);
+        let planwerte = huelldaten::Planwerte::aus(&d, &b, &neu.cases[0]);
         einsetzen(&mut neu, eingaben(alt))?;
+        for (c, links) in neu.cases.iter_mut().zip(&mut self.stand.plan_psi) {
+            planwerte.abgleichen(c, links, &mut self.hinweise);
+        }
+        self.planwerte = planwerte;
         neu.weather = alt.weather.clone();
         neu.weather_site = alt.weather_site.clone();
         self.studie.zone = zielraum;

@@ -4,7 +4,14 @@ use super::*;
 use bp::junctions::{Inventory, Rule};
 use bp::library::joints::{Kind, Line};
 
-pub(super) fn kennwert(ui: &mut Ui, c: &mut Case, inv: &Inventory, k: usize) {
+pub(super) fn kennwert(
+    ui: &mut Ui,
+    c: &mut Case,
+    inv: &Inventory,
+    k: usize,
+    plan: &Planwerte,
+    links: &mut Bindungen,
+) {
     let Some(key) = inv.keys.get(k) else { return };
     let l = &inv.graph.lines[k];
     let anzahl = inv.keys.iter().filter(|v| *v == key).count();
@@ -26,6 +33,32 @@ pub(super) fn kennwert(ui: &mut Ui, c: &mut Case, inv: &Inventory, k: usize) {
         l.label(),
         l.floor
     ));
+    if let Some(typ) = links.get(key) {
+        if let Some(r) = c.bridges.values.get(key) {
+            ui.label(format!(
+                "Aus PLAN · {:.4} W/(mK) · {:.4} W/K",
+                r.psi,
+                r.psi * laenge
+            ));
+            ui.small(&r.source);
+        }
+        ui.small(format!(
+            "Verknüpft mit {typ}. Änderungen der Quelle gelten beim nächsten Laden."
+        ));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Als eigenen Wert bearbeiten").clicked() {
+                links.remove(key);
+                if let Some(r) = c.bridges.values.get_mut(key) {
+                    r.source.clear();
+                }
+            }
+            if ui.button("Zuordnung entfernen").clicked() {
+                c.bridges.values.remove(key);
+                links.remove(key);
+            }
+        });
+        return;
+    }
     if let Some(r) = c.bridges.values.get_mut(key) {
         feld(ui, "ψ [W/(mK)]", &mut r.psi, 0.001);
         ui.label("Quelle und Maßbezug");
@@ -41,8 +74,32 @@ pub(super) fn kennwert(ui: &mut Ui, c: &mut Case, inv: &Inventory, k: usize) {
         if ui.button("Zuordnung entfernen").clicked() {
             c.bridges.values.remove(key);
         }
-    } else if ui.button("ψ für diesen Typ eingeben").clicked() {
-        c.bridges.values.insert(key.clone(), Rule::default());
+    } else {
+        if !plan.text.is_empty() {
+            match plan.angebot(inv, key) {
+                Ok((typ, regel)) => {
+                    ui.label(format!(
+                        "In PLAN belegt · {:.4} W/(mK) · {:.4} W/K",
+                        regel.psi,
+                        laenge * regel.psi
+                    ));
+                    ui.small(&regel.source);
+                    if ui.button("Mit dem PLAN-Kennwert verknüpfen")
+                        .on_hover_text("Gilt für alle genannten Linien in dieser Variante. Beim Öffnen wird die Quelle erneut geprüft.")
+                        .clicked()
+                    {
+                        c.bridges.values.insert(key.clone(), regel.clone());
+                        links.insert(key.clone(), typ.into());
+                    }
+                }
+                Err(grund) => {
+                    ui.small(grund);
+                }
+            }
+        }
+        if !links.contains_key(key) && ui.button("ψ für diesen Typ eingeben").clicked() {
+            c.bridges.values.insert(key.clone(), Rule::default());
+        }
     }
 }
 
@@ -83,6 +140,8 @@ pub(super) fn waehlen(
     sel: &mut Option<String>,
     linie: &mut usize,
     grenze: &mut Option<&'static str>,
+    plan: &Planwerte,
+    links: &mut Bindungen,
 ) -> Option<(usize, Option<u32>)> {
     let inv = c.junctions();
     let liste = &inv.graph.lines;
@@ -127,12 +186,15 @@ pub(super) fn waehlen(
         } else {
             ui.label("Der 2D-Schnitt verwendet die zugeordneten Schichten. Die Rechnung ändert keine Kennwerte der Hülle.");
         }
+        if !plan.text.is_empty() {
+            ui.small(&plan.text);
+        }
         ui.checkbox(
             &mut c.bridges.active,
             "Einzelwerte je Anschlusstyp in dieser Variante verwenden",
         );
         if c.bridges.active {
-            kennwert(ui, c, &inv, k);
+            kennwert(ui, c, &inv, k, plan, links);
         } else {
             ui.small("Aktuell gilt der pauschale Ansatz. Die Umstellung auf Einzelwerte betrifft alle Anschlüsse dieser Variante.");
         }

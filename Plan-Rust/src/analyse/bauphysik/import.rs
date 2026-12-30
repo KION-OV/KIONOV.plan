@@ -118,7 +118,13 @@ impl Import {
         feld!("Indirekte Schallwege", bypasses);
         feld!("Hindernisse und Beleuchtung", scene);
         feld!("Feuchte", moisture);
-        feld!("Wärmebrücken", bridges);
+        let ersetzt_anschluesse = gruppe(ui, "bridges", "Wärmebrücken", json!(k.bridges), json!(aus.bridges));
+        if ersetzt_anschluesse {
+            k.bridges = aus.bridges.clone();
+            if !d.stand.plan_psi[i].is_empty() {
+                ui.label("Die Studie ersetzt die Wärmebrückenwerte und trennt in dieser Variante die Verknüpfungen zur Gebäudehülle.");
+            }
+        }
         feld!("Anschlussfeuchte", ham_details);
         feld!("KlimaHaus-Monatsbilanz", kh);
         if let Some(mut cfg) = aus.kh_static.clone() {
@@ -165,6 +171,11 @@ impl Import {
                 return;
             }
             let bisher = d.stand.herkunft(i);
+            if ersetzt_anschluesse {
+                d.stand.plan_psi[i].clear();
+            } else {
+                d.planwerte.abgleichen(&mut neu.cases[i], &mut d.stand.plan_psi[i], &mut d.hinweise);
+            }
             d.studie.project = neu;
             d.stand.quelle[i] = self.quelle.clone();
             d.stand.ausgabe[i] = format!("{} · {}", s.case().model.revision, s.case().name);

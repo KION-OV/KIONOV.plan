@@ -1,4 +1,5 @@
 use super::daten::Daten;
+use super::huelldaten::{Bindungen, Planwerte};
 mod anschluss;
 pub(super) use anschluss::hinweis as schnittgrenze;
 use bp::{
@@ -508,8 +509,9 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
         }
     });
 }
-fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize) {
+fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize, plan: &Planwerte, links: &mut Bindungen) {
     let inv = c.junctions();
+    if !plan.text.is_empty() { ui.small(&plan.text); }
     ui.checkbox(
         &mut c.bridges.active,
         "Einzelwerte je Anschlusstyp verwenden",
@@ -550,7 +552,7 @@ fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize) {
             }
         });
     if c.bridges.active {
-        anschluss::kennwert(ui, c, &inv, *linie);
+        anschluss::kennwert(ui, c, &inv, *linie, plan, links);
     } else {
         ui.checkbox(&mut c.fabric.edge_auto, "Länge aus Fensterumfang");
         if !c.fabric.edge_auto {
@@ -902,7 +904,7 @@ pub(super) fn formular(
             ],
         );
         ui.collapsing("Anschlüsse und Wärmebrücken", |ui| {
-            anschluesse(ui, c, linie)
+            anschluesse(ui, c, linie, &d.planwerte, &mut d.stand.plan_psi[i])
         });
     }
     if matches!(v, 2 | 3 | 12) {
@@ -1046,7 +1048,8 @@ pub(super) fn formular(
         }
         10 => super::schnitt::formular(ui, c, &mut d.stand.fem[i], fehler),
         11 => {
-            if let Some((raum, objekt)) = anschluss::waehlen(ui, c, z, &mut d.stand.linie[i], linie, &mut auswahl.grenze_2d) {
+            if let Some((raum, objekt)) = anschluss::waehlen(ui, c, z, &mut d.stand.linie[i], linie,
+                &mut auswahl.grenze_2d, &d.planwerte, &mut d.stand.plan_psi[i]) {
                 s.zone = raum;
                 s.opening = objekt;
                 ui.ctx().request_repaint();

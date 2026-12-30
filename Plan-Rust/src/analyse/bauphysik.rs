@@ -3,6 +3,7 @@ use super::*;
 mod bauteil;
 mod land;
 mod daten;
+mod huelldaten;
 mod import;
 mod schnitt;
 mod fenster;
