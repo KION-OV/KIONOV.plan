@@ -66,16 +66,14 @@ pub fn heat(c: &Case) -> Result<Heat> {
     let mut rows = std::collections::BTreeMap::new();
     let mut add = |key: String, area: f64, transmittance: f64| {
         h += area * transmittance;
-        if !c.parts.is_empty() {
-            let row = rows.entry(key.clone()).or_insert(Transmission {
-                key,
-                area: 0.,
-                u: transmittance,
-                h: 0.,
-            });
-            row.area += area;
-            row.h += area * transmittance;
-        }
+        let row = rows.entry(key.clone()).or_insert(Transmission {
+            key,
+            area: 0.,
+            u: transmittance,
+            h: 0.,
+        });
+        row.area += area;
+        row.h += area * transmittance;
     };
     for face in c.model.faces.iter().filter(|x| x.outside()) {
         opaque += face.opaque;

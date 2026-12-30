@@ -42,6 +42,8 @@ pub struct Band {
 pub struct Sound {
     #[serde(default,skip_serializing_if="Vec::is_empty")]
     pub contacts:Vec<Contact>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub pairs:Vec<Pair>,
     pub bands: Vec<Band>,
     pub paths: Vec<Reflection>,
     pub map: Map,
@@ -324,6 +326,7 @@ pub fn calculate(c: &Case, zone: usize, stop: &Cancel) -> Result<Sound> {
         .collect();
     let contacts=assemblies::contacts(c,zone,&room,&bands)?;
     Ok(Sound {
+        pairs: pairs(c,zone,&contacts)?,
         contacts,
         bands,
         paths,
@@ -350,4 +353,62 @@ pub struct Contact {
 }
 pub fn contacts(c:&Case,zone:usize)->Result<Vec<Contact>>{
     assemblies::contacts(c,zone,&Room::new(c,zone)?,&[])
+}
+
+/// Measured or separately calculated L1-L2 for ONE indirect route. Including
+/// the direct component here would count it twice. Direction matters because
+/// the destination room absorption is already included in the supplied D.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Bypass {
+    pub sender: Option<String>,
+    pub receiver: String,
+    pub route: String,
+    pub source: String,
+    pub difference_db: [Option<f64>; 7],
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Pair {
+    pub sender: Option<String>,
+    pub receiver: String,
+    pub indirect: Vec<Bypass>,
+    pub direct_db: [Option<f64>; 7],
+    pub combined_db: [Option<f64>; 7],
+}
+fn pairs(c: &Case, zone: usize, contacts: &[Contact]) -> Result<Vec<Pair>> {
+    use std::collections::BTreeSet;
+    let receiver = &c.model.zones[zone].id;
+    let mut senders: BTreeSet<_> = contacts.iter().map(|q| q.sender.clone()).collect();
+    let mut keys = BTreeSet::new();
+    for q in &c.bypasses {
+        let known = |id: &str| c.model.zones.iter().any(|z| z.id == id);
+        ensure!(known(&q.receiver) && q.sender.as_ref().is_none_or(|id| id != &q.receiver && known(id)),
+                "Schallweg neu zuordnen / Riassegnare percorso");
+        if &q.receiver != receiver { continue; }
+        ensure!(!q.route.trim().is_empty() && !q.source.trim().is_empty()
+            && keys.insert((&q.sender,q.route.trim()))
+            && q.difference_db.iter().flatten().all(|d| (-120.0..=250.).contains(d)),
+            "Schallweg, Quelle oder Spektrum prüfen / Controllare percorso, fonte o spettro");
+        senders.insert(q.sender.clone());
+    }
+    let mut out = Vec::new();
+    for sender in senders {
+        let direct: Vec<_> = contacts.iter().filter(|q| q.sender==sender).collect();
+        let indirect: Vec<_> = c.bypasses.iter().filter(|q| &q.receiver==receiver && q.sender==sender).cloned().collect();
+        let sum = |i:usize, all:bool| -> Option<f64> {
+            let mut power = 0.;
+            for q in &direct {
+                power += ratio(-q.difference_db?[i]);
+            }
+            if all {
+                for q in &indirect {
+                    power += ratio(-q.difference_db[i]?);
+                }
+            }
+            (power > 0.).then(|| -10. * power.log10())
+        };
+        let direct_db = std::array::from_fn(|i| sum(i,false));
+        let combined_db = std::array::from_fn(|i| sum(i,true));
+        out.push(Pair { sender, receiver: receiver.clone(), indirect, direct_db, combined_db });
+    }
+    Ok(out)
 }

@@ -38,11 +38,11 @@ impl Method {
     }
     pub fn version(self) -> &'static str {
         [
-            "HT-1.2",
+            "HT-1.3",
             "FVM-1.3",
             "RC-1.5",
             "DAY-1.2",
-            "AC-1.4",
+            "AC-1.5",
             "HAM-adapter-1.0",
         ][self.index()]
     }
@@ -159,7 +159,7 @@ impl Method {
                     .unwrap_or_else(|| Solver::local().digest),
             )),
         };
-        let content=if self==Self::Sound{fingerprint(&(content,&c.sound_paths))}else{content};
+        let content=if self==Self::Sound{fingerprint(&(content,&c.sound_paths,&c.bypasses))}else{content};
         let content = if matches!(self, Self::Energy | Self::Heat) && c.bridges.active {
             // Slab lengths exclude upper-storey thresholds from this version on.
             let current = fingerprint(&("threshold/2", content, &c.bridges, &c.parts));

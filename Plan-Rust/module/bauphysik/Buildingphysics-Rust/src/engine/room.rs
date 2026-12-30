@@ -37,6 +37,7 @@ impl<'a> Room<'a> {
         let sides: Vec<&Face> = m
             .faces
             .iter()
+            .chain(&m.partitions)
             .filter(|f| f.contains_zone(i))
             .filter(|f| {
                 f.outside()
