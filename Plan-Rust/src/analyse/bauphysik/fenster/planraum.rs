@@ -2,6 +2,13 @@
 //! aktuellen Variante gültig. Auswahl ändert weder Eingaben noch Rechenstände.
 use super::*;
 
+// Der Fachstand wird erst beim Zeichnen geladen. Die Auswahl der Werkplanung
+// muss so lange erhalten bleiben, einschließlich der Identität des Bauteils.
+pub(super) struct Vorwahl {
+    raum: String,
+    oeffnung: Option<(u32, u32, String)>,
+}
+
 pub(in crate::analyse::bauphysik) fn breite_offen(d: &Daten, breite: Option<(u32, f64)>) -> bool {
     breite.is_some_and(|(id, b)| {
         d.studie
@@ -13,6 +20,22 @@ pub(in crate::analyse::bauphysik) fn breite_offen(d: &Daten, breite: Option<(u32
 }
 
 impl Arbeitsplatz {
+    pub(in crate::analyse) fn geladen(&self) -> bool {
+        self.daten.is_some()
+    }
+
+    pub(super) fn vorwahl_anwenden(&mut self) {
+        let Some(v) = self.vorwahl.take() else { return };
+        let wahl = if let Some((wand, id, token)) = v.oeffnung {
+            self.am_plan(&v.raum, wand, id, &token)
+        } else {
+            self.waehlen(&v.raum)
+        };
+        if let Err(grund) = wahl {
+            self.meldung = grund;
+        }
+    }
+
     pub(in crate::analyse) fn raum(&self, p: &Plan) -> Option<&str> {
         let d = self.daten.as_ref()?;
         if d.revision != p.revision.current() || d.stand.projekt != p.book.meta.uid {
@@ -42,10 +65,13 @@ impl Arbeitsplatz {
         if let Some(grund) = self.sperre() {
             return Err(grund.into());
         }
-        let d = self
-            .daten
-            .as_ref()
-            .ok_or("Bitte das Fachmodell neu laden.")?;
+        let Some(d) = self.daten.as_ref() else {
+            self.vorwahl = Some(Vorwahl {
+                raum: raum.to_owned(),
+                oeffnung: Some((wand, id, token.to_owned())),
+            });
+            return Ok(());
+        };
         let m = &d.studie.case().model;
         if !m.openings().any(|(f, o)| {
             f.wall == wand && o.id == id && o.token == token && m.zones[f.from].id == raum
@@ -79,7 +105,10 @@ impl Arbeitsplatz {
 
     pub(in crate::analyse) fn waehlen(&mut self, id: &str) -> R<()> {
         let Some(d) = &self.daten else {
-            self.vorwahl = Some(id.to_owned());
+            self.vorwahl = Some(Vorwahl {
+                raum: id.to_owned(),
+                oeffnung: None,
+            });
             return Ok(());
         };
         let s = &d.studie;

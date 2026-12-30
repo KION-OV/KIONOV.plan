@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 10] = [
+pub(super) const NAMEN: [&str; 11] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -14,6 +14,7 @@ pub(super) const NAMEN: [&str; 10] = [
     "Wohnhaus-Anschluesse",
     "Hotel-Bauphysik",
     "Hotel-Geschosswechsel",
+    "Wohnhaus-F13-Bauphysik",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
@@ -78,12 +79,22 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
                 .find(|(g, _, _)| *g == 1).expect("Hotel · Obergeschoss");
             assert!(p.analysis.raum_waehlen(id));
         }
+        10 => {
+            referenzbild::screen(p, 4);
+            assert!(p.objekt_zeigen(p.book.index(), Some(13), true));
+            p.run_entry_action(crate::einstieg::Action::Bauphysik);
+        }
         _ => return,
     }
     p.notice = None;
 }
 
 pub(super) fn fachbezug(p: &Plan, ix: usize) {
+    if ix == 10 {
+        assert!(p.analysis.ist_bauphysik());
+        assert_eq!(p.bauphysik_oeffnung(), Some(13), "F13 im Bauphysikmodell");
+        assert!(p.book.bauphysik.is_none(), "Die Auswahl darf keine Studie speichern");
+    }
     if matches!(ix, 8 | 9) {
         let (_, soll, _) = p.book.rooms.linked_labels()
             .find(|(g, _, info)| if ix == 8 { info.name.contains("Restaurant") } else { *g == 1 })

@@ -863,8 +863,12 @@ impl Plan {
         let h = crate::bereich::hoehe(c, eframe::egui::Id::new("lokale_studien"), 222., 208.);
         let modal=crate::bereich::show(c, eframe::egui::Id::new("lokale_studien"),|ui|{
             ui.set_width(w);
-            let kopf = if e.ist_bauphysik() { "Bauphysik" } else { "Energie · Analyse" };
-            crate::rahmen::arbeitsraum::leiste(ui,kopf,"Planmodell und Entwurfsrechnung",|ui|{
+            let (kopf, zusatz) = if e.ist_bauphysik() {
+                ("Bauphysik", "Planmodell und Entwurfsrechnung")
+            } else {
+                ("Analyse", "Energie · Planmodell und Entwurfsrechnung")
+            };
+            crate::rahmen::arbeitsraum::leiste(ui,kopf,zusatz,|ui|{
                 close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();
                 if !c.embed_viewports() && (e.tab<=1 || e.ist_bauphysik()){
                     ui.toggle_value(&mut e.liste_frei,"Räume im Zweitfenster");
@@ -882,7 +886,7 @@ impl Plan {
                         e.error.clear();
                         e.message.clear();
                         if i == BAUPHYSIK {
-                            e.fach_oeffnen(true);
+                            e.fach_oeffnen(true, self.sel);
                         } else {
                             e.tab = i;
                         }

@@ -39,7 +39,7 @@ pub(in crate::analyse) struct Arbeitsplatz {
     auswahl: eingabe::Auswahl,
     linie: usize,
     breite: Option<(u32, f64)>,
-    vorwahl: Option<String>,
+    vorwahl: Option<planraum::Vorwahl>,
     schnitt: usize,
     zeit: usize,
     vorlage: Option<std::path::PathBuf>,
@@ -220,7 +220,7 @@ impl Arbeitsplatz {
             if ui.button("Verwerfen und schließen").clicked() {
                 return true;
             }
-            if ui.button("Neu laden").clicked() {
+            if ui.button("Entwurf verwerfen und aktuellen Plan laden").clicked() {
                 *self = Self::default();
             }
             return false;
@@ -258,11 +258,7 @@ impl Arbeitsplatz {
                 self.seite = 2;
             }
         }
-        if let Some(id) = self.vorwahl.take() {
-            if let Err(grund) = self.waehlen(&id) {
-                self.meldung = grund;
-            }
-        }
+        self.vorwahl_anwenden();
         self.raumkopf(ui);
         let d = self.daten.as_mut().unwrap();
         let s = &mut d.studie;
@@ -447,11 +443,13 @@ fn fachformulare() -> R<()> {
     // Nachbarraum landen noch still verloren gehen.
     let s = &a.daten.as_ref().unwrap().studie;
     let m = &s.case().model;
-    let z = m.opening(13).expect("F13").0.from;
-    let raum = m.zones[z].id.clone();
+    let (wand, fenster) = m.opening(13).expect("F13");
+    let raum = m.zones[wand.from].id.clone();
+    let (wand, token) = (wand.wall, fenster.token.clone());
     let anderer = m.zones.iter().find(|r| r.id != raum).unwrap().id.clone();
-    a.waehlen(&raum)?;
-    a.daten.as_mut().unwrap().studie.opening = Some(13);
+    assert!(a.am_plan(&raum, wand, 13, "veraltete Identität").is_err());
+    assert!(a.am_plan(&anderer, wand, 13, &token).is_err());
+    a.am_plan(&raum, wand, 13, &token)?;
     a.breite = Some((13, 3.));
     assert!(a.waehlen(&anderer).is_err());
     assert_eq!(a.raum(&p), Some(raum.as_str()));

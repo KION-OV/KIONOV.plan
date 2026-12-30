@@ -29,6 +29,11 @@ impl Plan {
         self.analysis.fach.as_ref()?.raum(self)
     }
 
+    pub(crate) fn bauphysik_oeffnung(&self) -> Option<u32> {
+        self.bauphysik_raum()?;
+        self.analysis.fach.as_ref()?.oeffnung()
+    }
+
     pub(crate) fn open_bauphysik(&mut self) {
         let aus_analyse = self.analysis.open;
         self.open_analysis();
@@ -39,7 +44,8 @@ impl Plan {
                 .iter()
                 .any(|f| f.wall == id || f.openings.iter().any(|o| o.id == id))
         });
-        self.analysis.fach_oeffnen(aus_analyse || am_objekt);
+        self.analysis
+            .fach_oeffnen(aus_analyse || am_objekt, self.sel);
     }
 }
 
@@ -48,7 +54,7 @@ impl Editor {
         self.open && (self.tab == BAUPHYSIK || self.fach.is_some())
     }
 
-    pub(super) fn fach_oeffnen(&mut self, auswahl: bool) {
+    pub(super) fn fach_oeffnen(&mut self, auswahl: bool, objekt: Option<u32>) {
         if self.anderungen() {
             self.error =
                 "Bitte die Energieeingaben vor dem Wechsel übernehmen oder verwerfen.".into();
@@ -58,8 +64,27 @@ impl Editor {
         if self.fach.is_none() {
             self.fach = Some(Default::default());
             // Ohne explizite Auswahl gilt der zuletzt gespeicherte Fachbezug.
-            if auswahl {
-                self.waehle_zone(self.choice);
+            if auswahl && self.waehle_zone(self.choice) {
+                // Die ausdrückliche Raumwahl hat Vorrang vor der Markierung
+                // eines Fensters in einem anderen Raum oder Geschoss.
+                let oeffnung = self
+                    .model
+                    .faces
+                    .iter()
+                    .filter(|f| f.from == self.choice)
+                    .find_map(|f| {
+                        f.openings
+                            .iter()
+                            .find(|o| Some(o.id) == objekt)
+                            .map(|o| (f.wall, o))
+                    });
+                if let (Some((wand, o)), Some(f)) = (oeffnung, &mut self.fach) {
+                    if let Err(grund) =
+                        f.am_plan(&self.model.zones[self.choice].id, wand, o.id, &o.token)
+                    {
+                        self.error = grund;
+                    }
+                }
             }
         }
     }
@@ -82,7 +107,19 @@ impl Editor {
 
     fn fachformular(&mut self, p: &mut Plan, ui: &mut Ui, h: f32) -> bool {
         let f = self.fach.get_or_insert_with(Default::default);
+        let geladen = f.geladen();
         let ende = f.zeigen(p, ui, h);
+        if geladen && !f.geladen() {
+            // Nach der ausdrücklichen Rücknahme eines veralteten Entwurfs
+            // müssen Baum, Raumliste und Grundriss zur neuen Revision gehören.
+            let mut aktuell = Self::start(&p.doc, &p.book);
+            aktuell.fachansicht = std::mem::take(&mut self.fachansicht);
+            aktuell.liste_frei = self.liste_frei;
+            aktuell.fach_oeffnen(false, None);
+            *self = aktuell;
+            ui.ctx().request_repaint();
+            return false;
+        }
         if f.minimieren() {
             self.open = false;
         }
