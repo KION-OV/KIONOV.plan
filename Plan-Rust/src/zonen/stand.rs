@@ -535,7 +535,7 @@ fn teilen(
         Nach::Zone(j) => {
             let (art, herkunft) = match raeume[j].zone {
                 Some(z) if z == zone => return Vec::new(),
-                Some(z) if zonen[z].konditionierung.beheizt() => (Grenzart::Nachbarzone, format!("Zone „{}“", zonen[z].name)),
+                Some(z) if zonen[z].konditionierung.beheizt() || zonen[z].konditionierung.gekuehlt() => (Grenzart::Nachbarzone, format!("Zone „{}“", zonen[z].name)),
                 Some(z) => (Grenzart::Unbeheizt, format!("Unbeheizte Zone „{}“", zonen[z].name)),
                 None => (Grenzart::Offen, format!("Der Raum {} hat keine Zone", raeume[j].name)),
             };

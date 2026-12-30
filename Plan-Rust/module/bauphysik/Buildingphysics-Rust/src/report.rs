@@ -673,7 +673,11 @@ pub fn export(s: &Study, dir: &Path, l: Lang) -> Result<()> {
     store::write(&path("csv"), &[&[239u8, 187, 191][..], &bytes].concat())?;
     if !summary.components.is_empty() {
         let c = s.case();
-        parts::write(&stage, c, l)?;
+        // The schedule can contain reference U-values without any catalogue
+        // assignments. An empty product list is not a valid library file.
+        if !c.parts.products.is_empty() {
+            parts::write(&stage, c, l)?;
+        }
         let inv = c.model.inventory();
         let mut table = csv::WriterBuilder::new()
             .delimiter(b';')

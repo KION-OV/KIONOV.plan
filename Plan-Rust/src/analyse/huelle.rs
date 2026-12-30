@@ -22,6 +22,8 @@ pub(super) struct Model {
     pub trace: folgen::Trace,
     pub zones: Vec<Zone>,
     pub faces: Vec<Face>,
+    #[serde(skip)]
+    pub(super) teilwaende: Vec<Face>,
     pub horizontal: Vec<Deck>,
     pub gaps: Vec<Gap>,
     /// BIM-38: Zonen unter dem Glasdach eines Wintergartens.
@@ -117,7 +119,43 @@ fn interval(a: f64, b: f64, lo: f64, hi: f64) -> Option<(f64, f64)> {
     (end - start > EPS).then_some((start, end))
 }
 
+/// Only a full-height straight segment with its *entire* open interval
+/// inside one closed room can be a free partition. Reject a crossing,
+/// overlapping boundary or tangency in the interval, even for concave rooms.
+fn innenstueck(a: Pt, b: Pt, polygon: &[Pt]) -> bool {
+    let v=b-a;
+    let mid=(a+b)*0.5;
+    let mut innen=false;
+    for (p,q) in edges(polygon){
+        let e=q-p;
+        let den=cross(v,e);
+        if den.abs()<1e-10 {
+            if cross(v,p-a).abs()<EPS {
+                let t=dot(p-a,v)/dot(v,v);
+                let u=dot(q-a,v)/dot(v,v);
+                if t.min(u)<1.-EPS && t.max(u)>EPS {return false;}
+            }
+        } else {
+            let t=cross(p-a,e)/den;
+            let u=cross(p-a,v)/den;
+            if t>EPS && t<1.-EPS && (-EPS..=1.+EPS).contains(&u){return false;}
+        }
+        if (p.y>mid.y)!=(q.y>mid.y) && mid.x<p.x+(mid.y-p.y)*e.x/e.y {innen=!innen;}
+    }
+    innen
+}
+
 impl Model {
+    /// Preserve the original diagnostics for PLAN's other analyses. The
+    /// physics projection resolves just the two messages for this exact span.
+    pub(super) fn teilwaende_zuordnen(&mut self){
+        self.gaps.retain(|g| !self.teilwaende.iter().any(|f|{
+            g.wall==Some(f.wall) && g.floor==self.zones[f.from].floor &&
+            ((g.reason==WANDSTUECK && g.position.dist((f.a+f.b)*0.5)<EPS) ||
+             (g.reason==WANDENDE && (g.position.dist(f.a)<EPS || g.position.dist(f.b)<EPS)))
+        }));
+    }
+
     pub fn from_plan(doc: &Doc, book: &Book) -> Self {
         let mut d = doc.clone();
         let mut house = book.house.clone();
@@ -339,15 +377,24 @@ impl Model {
         for span in ends.windows(2) {
             let (lo, hi) = (span[0], span[1]);
             let mid = (lo + hi) / 2.;
-            let sides: Vec<_> = owners.iter().filter(|v| v.1 < mid && v.2 > mid).collect();
-            if sides.is_empty() {
+            let mut sides: Vec<_> = owners.iter().filter(|v| v.1 < mid && v.2 > mid).collect();
+            let innen;
+            let teilwand=sides.is_empty();
+            if teilwand {
                 self.gap(
                     ix,
                     Some(w.id),
                     at(mid),
                     WANDSTUECK,
                 );
-                continue;
+                let mut ids=rooms.iter().enumerate().filter(|(_,r)|
+                    r.innen && innenstueck(at(lo),at(hi),&r.achsen)
+                ).map(|(i,_)|start+i);
+                let Some(i)=ids.next() else{continue};
+                if ids.next().is_some() || (self.zones[i].height-w.height).abs()>EPS ||
+                    book.volumes.forms.0.get(&w.id).is_some_and(|p|p.bow!=0. || p.lean!=0. || p.end_depth.is_some() || p.end_height.is_some() || p.head.is_some()) {continue}
+                innen=(i,lo,hi,1.);
+                sides.push(&innen);
             }
             if sides.len() > 2
                 || sides.len() == 2 && (sides[0].3 == sides[1].3 || sides[0].0 == sides[1].0)
@@ -380,11 +427,12 @@ impl Model {
                 if opaque < -EPS {
                     self.gap(ix, Some(w.id), at(mid), "Öffnungen übersteigen Wandfläche.");
                 }
-                self.faces.push(Face {
+                let ziel=if teilwand {&mut self.teilwaende}else{&mut self.faces};
+                ziel.push(Face {
                     wall: w.id,
                     token: book.identity.part("item", w.id),
                     from: *from,
-                    to: sides.iter().find(|s| s.0 != *from).map(|s| s.0),
+                    to: if teilwand {Some(*from)} else {sides.iter().find(|s| s.0 != *from).map(|s| s.0)},
                     a: at(lo),
                     b: at(hi),
                     outward,

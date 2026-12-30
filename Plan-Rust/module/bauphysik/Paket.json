@@ -696,7 +696,7 @@
     "Buildingphysics-Rust/src/pdf/workbook.rs": "c15a97e9f720622e974adce4c807c07477d16fb5375590f39611343949722dcd",
     "Buildingphysics-Rust/src/plan.rs": "3b3c35af9cf6075a229e45e9f36f859018d715be77245224b608c2420660eda4",
     "Buildingphysics-Rust/src/product.rs": "86e07a53d58ed08ee9404819a7b76b4923804f0702325bf0a358034bfc123f81",
-    "Buildingphysics-Rust/src/report.rs": "bf3bb5438718e51f77d6618ac90799a905a55fbbf239828cb8ef6fdbe6b4e085",
+    "Buildingphysics-Rust/src/report.rs": "cca17f37b299b896bba1084c971fe7a1b72501cf5ffd8a39eee61d3959f07411",
     "Buildingphysics-Rust/src/report/parts.rs": "4fb07d99acd192d96780321cef9e6a431a32d043ec91e44f9cce533bfbd426a2",
     "Buildingphysics-Rust/src/rules.rs": "2f98f97c0deed12a951e4b43da902e9ad0bef58d138d0324d27bcf48c5dc31d6",
     "Buildingphysics-Rust/src/store.rs": "f725fdcd17ec49f5465086c3525cd46ec99b0c49ab903ecc1e6365af87902c3e",
@@ -750,6 +750,6 @@
     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
     "THIRD_PARTY_NOTICES.md": "c3d05349a4b51afa8ef61f2c76a3bf80d0014b08ebd6c6a1459762616337801a"
   },
-  "revision": "8005c4b37694c189039b88cb47f8ceabed326846",
+  "revision": "b5d9f5934ea82cac377a4af8ee51c9772e0f7eac",
   "source": "https://github.com/KION-OV/KIONOV.buildingphysics"
 }

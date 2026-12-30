@@ -282,6 +282,11 @@ fn verdeckt(name: &str, p: &Plan) -> bool {
     p.konto.showing() && !matches!(name, "Konto" | ERSTSTART)
 }
 pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
+    if std::env::args_os().any(|a|a=="--bauphysikprobe"){
+        startzustand(p);
+        crate::analyse::bauphysik::probe::anlegen(c);
+        return;
+    }
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("Test/Fenster")
         .join(env!("CARGO_PKG_VERSION"))
@@ -307,6 +312,10 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
 }
 impl Plan {
     pub(crate) fn screen_probe(&mut self, c: &Context) -> bool {
+        if let Some(spec)=Window::settings(){
+            if !spec.check(c){c.request_repaint();return true;}
+            if crate::analyse::bauphysik::probe::bild(self,c){return true;}
+        }
         let Some(run) = c.data(|d| d.get_temp::<State>(id())) else {
             return false;
         };

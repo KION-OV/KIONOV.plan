@@ -9,10 +9,7 @@ use bp::{
 };
 use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use serde_json::Value;
-use std::{
-    collections::BTreeSet,
-    io::Read,
-};
+use std::{collections::BTreeSet, io::Read};
 
 const VERSION: &str = "kionov.plan-bauphysik/1";
 type R<T> = Result<T, String>;
@@ -27,6 +24,12 @@ pub(crate) struct Stand {
     #[serde(default)]
     blick: Option<(usize, String, Option<String>)>,
     stichtag: String,
+    #[serde(default)]
+    pub(super) schutz: [BTreeSet<String>; 2],
+    #[serde(default)]
+    namen: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    flaechen: std::collections::BTreeMap<String, f64>,
     pub(super) quelle: [String; 2],
     pub(super) ausgabe: [String; 2],
     pub(super) annahme: [bool; 2],
@@ -76,7 +79,16 @@ fn vorhanden<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D:
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub(super) struct Paket {
     pub(super) sha256: String,
-    daten: String,
+    #[serde(serialize_with = "text_schreiben", deserialize_with = "text_lesen")]
+    daten: std::sync::Arc<str>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    felder: Vec<Paket>,
+}
+fn text_schreiben<S: serde::Serializer>(v: &str, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(v)
+}
+fn text_lesen<'de, D: serde::Deserializer<'de>>(d: D) -> Result<std::sync::Arc<str>, D::Error> {
+    String::deserialize(d).map(Into::into)
 }
 impl Paket {
     pub(super) fn neu(wert: &impl Serialize) -> R<Self> {
@@ -85,11 +97,84 @@ impl Paket {
         let bytes = z.finish().map_err(fehler)?;
         Ok(Self {
             sha256: crate::referenzen::sha256(&bytes),
-            daten: STANDARD.encode(bytes),
+            daten: STANDARD.encode(bytes).into(),
+            felder: vec![],
         })
     }
+    // Keep individual state fields in independently checked blocks. A clone
+    // of the project history shares their compressed contents. Old monolithic
+    // records remain readable. The enclosing manifest pins order and count.
+    fn ergebnis(q: Option<&Herkunft>, r: &Record) -> R<Self> {
+        if let bp::study::Output::Hygro(h) = &r.result {
+            if h.result
+                .frames
+                .iter()
+                .map(|f| f.fields.len())
+                .sum::<usize>()
+                > 8192
+            {
+                let mut kopf = r.clone();
+                let bp::study::Output::Hygro(v) = &mut kopf.result else {
+                    unreachable!()
+                };
+                let frames = std::mem::take(&mut v.result.frames);
+                let felder = frames.iter().map(Self::neu).collect::<R<Vec<_>>>()?;
+                let liste = felder.iter().map(|f| &f.sha256).collect::<Vec<_>>();
+                let mut paket = Self::neu(&("HAM/1", q, kopf, liste))?;
+                paket.felder = felder;
+                return Ok(paket);
+            }
+        }
+        if let Some(q) = q {
+            Self::neu(&(q, r))
+        } else {
+            Self::neu(r)
+        }
+    }
+    fn laden(&self, alt: bool) -> R<(Option<Herkunft>, Record)> {
+        if self.felder.is_empty() {
+            return if alt {
+                self.lesen::<(Herkunft, Record)>()
+                    .map(|(q, r)| (Some(q), r))
+            } else {
+                self.lesen::<Record>().map(|r| (None, r))
+            };
+        }
+        let (version, q, mut r, liste): (String, Option<Herkunft>, Record, Vec<String>) =
+            self.lesen()?;
+        if version != "HAM/1"
+            || q.is_some() != alt
+            || liste.len() != self.felder.len()
+            || liste.len() > 1001
+        {
+            return Err("Feldverzeichnis unvollständig".into());
+        }
+        let bp::study::Output::Hygro(h) = &mut r.result else {
+            return Err("Unbekanntes Feld".into());
+        };
+        let n = h
+            .result
+            .shape()
+            .into_iter()
+            .try_fold(1usize, |x, y| x.checked_mul(y))
+            .ok_or("Ungültiges Netz")?;
+        if n == 0 || n > 120000 || n * liste.len() > 2_000_000 || !h.result.frames.is_empty() {
+            return Err("Ungültiges Netz".into());
+        }
+        for (teil, hash) in self.felder.iter().zip(liste) {
+            if teil.sha256 != hash || !teil.felder.is_empty() {
+                return Err("Feldzuordnung beschädigt".into());
+            }
+            let f: bp::engine::hygro::Frame = teil.lesen()?;
+            if f.fields.len() != n {
+                return Err("Feldgröße stimmt nicht".into());
+            }
+            h.result.frames.push(f);
+        }
+        Ok((q, r))
+    }
     pub(super) fn lesen<T: serde::de::DeserializeOwned>(&self) -> R<T> {
-        let bytes = STANDARD.decode(&self.daten).map_err(fehler)?;
+        let bytes = STANDARD.decode(self.daten.as_bytes()).map_err(fehler)?;
         if crate::referenzen::sha256(&bytes) != self.sha256 {
             return Err("Prüfsumme stimmt nicht.".into());
         }
@@ -137,6 +222,9 @@ const GRUPPEN: &[&str] = &[
     "name",
     "fabric",
     "usage",
+    "sound_paths",
+    "bypasses",
+    "scene",
     "per_zone",
     "energy_steps",
     "detail",
@@ -196,11 +284,14 @@ pub(super) struct Daten {
     pub stand: Stand,
     pub zusatz: std::collections::BTreeMap<(usize, usize), (String, Value)>,
     pub konflikte: Vec<String>,
+    verwaist: std::collections::BTreeMap<(usize, String), Vec<Wert>>,
+    ziele: std::collections::BTreeMap<(usize, String), BTreeSet<String>>,
     pub vorher: Vec<String>,
     pub revision: u64,
     pub datei: Option<u64>,
     pub gespeichert: Option<String>,
     pub original: Vec<u8>,
+    pub vorlage: Option<std::path::PathBuf>,
     basis: Value,
 }
 impl Daten {
@@ -224,10 +315,6 @@ impl Daten {
                     energie_offen.push("Thermische Zonen zuerst übernehmen.".into());
                 }
                 energie_offen.extend(u.inhalt.offen.clone());
-                if !u.inhalt.luftwege.is_empty() {
-                    energie_offen
-                        .push("Überströmung ist im Stundenverfahren noch nicht abgebildet.".into());
-                }
                 Some(u)
             }
             Err(e) => {
@@ -249,6 +336,9 @@ impl Daten {
                 projekt: projekt.uid.clone(),
                 blick: None,
                 stichtag: projekt.site.date.clone(),
+                schutz: Default::default(),
+                namen: Default::default(),
+                flaechen: Default::default(),
                 quelle: Default::default(),
                 ausgabe: Default::default(),
                 annahme: [true; 2],
@@ -268,7 +358,31 @@ impl Daten {
         }
         let mut v = basis.clone();
         let mut konflikte = vec![];
+        let mut verwaist = std::collections::BTreeMap::<(usize, String), Vec<Wert>>::new();
+        let raeume = &projekt.cases[0].model.zones;
+        let neue_teilung = !stand.flaechen.is_empty()
+            && (raeume.len() != stand.flaechen.len()
+                || raeume.iter().any(|z| !stand.flaechen.contains_key(&z.id)));
         for w in &stand.eingaben {
+            if let [var, gruppe, id, ..] = w.pfad.as_slice() {
+                if gruppe == "per_zone"
+                    && raeume.iter().find(|z| &z.id == id).is_none_or(|z| {
+                        neue_teilung
+                            && stand
+                                .flaechen
+                                .get(id)
+                                .is_some_and(|a| (z.area - a).abs() > 1e-5)
+                    })
+                {
+                    let i = var
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|i| *i < 2)
+                        .ok_or("Ungültige Variante")?;
+                    verwaist.entry((i, id.clone())).or_default().push(w.clone());
+                    continue;
+                }
+            }
             let (k, weg) = w.pfad.split_last().ok_or("Ungültiger Eingabepfad")?;
             let Some(map) = weg
                 .iter()
@@ -321,8 +435,8 @@ impl Daten {
             }
         }
         for b in &stand.befunde {
-            match b.lesen::<Record>() {
-                Ok(r)
+            match b.laden(false) {
+                Ok((None, r))
                     if r.case < 2
                         && r.zone < studie.case().model.zones.len()
                         && r.result.validate().is_ok() =>
@@ -336,8 +450,8 @@ impl Daten {
         }
         let mut historisch = vec![];
         for b in &stand.historisch {
-            match b.lesen::<(Herkunft, Record)>() {
-                Ok((quelle, r)) if r.case < 2 && r.result.validate().is_ok() => {
+            match b.laden(true) {
+                Ok((Some(quelle), r)) if r.case < 2 && r.result.validate().is_ok() => {
                     historisch.push((quelle, r))
                 }
                 _ => hinweise.push("Historisches Ergebnis beschädigt.".into()),
@@ -387,12 +501,15 @@ impl Daten {
             hinweise,
             energie_offen,
             konflikte,
+            verwaist,
+            ziele: Default::default(),
             basis,
             vorher: vec![],
             revision: p.revision.current(),
             datei: rev.map(|r| r.number),
             gespeichert: rev.map(|r| r.digest.clone()),
             original: bytes,
+            vorlage: None,
         })
     }
     pub fn quellwechsel(&mut self, i: usize, bisher: Herkunft) {
@@ -489,7 +606,7 @@ impl Daten {
                 vorher.push(format!("{k}   {a:.4} → {b:.4} m"));
             }
         }
-        let zielraum=nach.from;
+        let zielraum = nach.from;
         self.vorher = vorher;
         neu.site.date = self.stand.stichtag.clone();
         let basis = eingaben(&neu);
@@ -506,13 +623,46 @@ impl Daten {
             self.energie_offen
                 .push("Thermische Zonen zuerst übernehmen.".into());
         }
-        if !zonen.inhalt.luftwege.is_empty() {
-            self.energie_offen.push("Überströmung prüfen.".into());
-        }
         self.zonen = Some(zonen);
         Ok((d, b))
     }
+    pub fn zuordnen(&mut self, ui: &mut eframe::egui::Ui) {
+        for key in self.verwaist.keys().cloned().collect::<Vec<_>>() {
+            let (i, id) = &key;
+            let name = self.stand.namen.get(id).unwrap_or(id);
+            let c = &mut self.studie.project.cases[*i];
+            let schutz = &mut self.stand.schutz[*i];
+            let ziel = self.ziele.entry(key.clone()).or_default();
+            let mut erledigt = false;
+            ui.push_id(&key,|ui|{
+                ui.heading(format!("{} · bisherigen Raum {} neu zuordnen",c.name,name));
+                ui.label("Die Auswahl überträgt nur die eigenen Abweichungen. Bei einer Teilung mehrere Nachfolger markieren. Geschützte Ausnahmen bleiben erhalten.");
+                let werte=&self.verwaist[&key];
+                for w in werte{ui.label(format!("{} · {}",w.pfad[3..].join(" · "),w.wert.as_ref().unwrap_or(&Value::Null)));}
+                eframe::egui::ScrollArea::vertical().max_height(155.).show(ui,|ui|{
+                    for z in &c.model.zones{
+                        let mut an=ziel.contains(&z.id);
+                        if ui.add_enabled(&z.id==id || !schutz.contains(&z.id),eframe::egui::Checkbox::new(&mut an,&z.name)).changed(){
+                            if an{ziel.insert(z.id.clone());}else{ziel.remove(&z.id);}
+                        }
+                    }
+                });
+                if !ziel.is_empty() && ui.button("Auf ausgewählte Räume übertragen").clicked(){
+                    erledigt=profile_zuordnen(c,schutz,id,ziel,werte).is_ok();
+                    if !erledigt{ui.label("Ziel oder Eingabewert prüfen.");}
+                }
+                if ui.button("Bisherige Abweichungen ausdrücklich entfernen").clicked(){schutz.remove(id);erledigt=true;}
+            });
+            if erledigt {
+                self.verwaist.remove(&key);
+                self.ziele.remove(&key);
+            }
+        }
+    }
     pub fn pruefen(&self, i: usize) -> R<()> {
+        if !self.verwaist.is_empty() {
+            return Err("Unter Offene Punkte frühere Räume zuordnen.".into());
+        }
         if self.stand.quelle[i].trim().is_empty() || self.stand.ausgabe[i].trim().is_empty() {
             return Err("Quelle und Ausgabestand der Eingaben ergänzen.".into());
         }
@@ -544,6 +694,12 @@ impl Daten {
             m.zones[self.studie.zone].id.clone(),
             token,
         ));
+        s.flaechen = m.zones.iter().map(|z| (z.id.clone(), z.area)).collect();
+        s.namen = m
+            .zones
+            .iter()
+            .map(|z| (z.id.clone(), z.name.clone()))
+            .collect();
         s.eingaben.clear();
         unterschied(
             &[],
@@ -579,7 +735,11 @@ impl Daten {
             .iter()
             .map(Paket::neu)
             .collect::<R<_>>()?;
-        s.historisch = self.historisch.iter().map(Paket::neu).collect::<R<_>>()?;
+        s.historisch = self
+            .historisch
+            .iter()
+            .map(|(q, r)| Paket::ergebnis(Some(q), r))
+            .collect::<R<_>>()?;
         s.befunde = self
             .studie
             .records
@@ -588,11 +748,130 @@ impl Daten {
                 bp::study::Output::Energy(v) => v.zones.len() == q.cases[r.case].model.zones.len(),
                 _ => true,
             })
-            .map(Paket::neu)
+            .map(|r| Paket::ergebnis(None, r))
             .collect::<R<_>>()?;
         let (doc, mut book) = entwurf.unwrap_or_else(|| (p.doc.clone(), p.book.clone()));
         book.bauphysik = Some(Box::new(s));
         p.try_commit_all(doc, book, false)
+    }
+}
+
+fn profile_zuordnen(
+    c: &mut bp::model::Case,
+    schutz: &mut BTreeSet<String>,
+    id: &str,
+    ziel: &BTreeSet<String>,
+    werte: &[Wert],
+) -> R<()> {
+    if ziel.is_empty() {
+        return Err("Nachfolger wählen".into());
+    }
+    let mut neu = c.per_zone.clone();
+    for k in ziel {
+        if (k != id && schutz.contains(k)) || !c.model.zones.iter().any(|z| &z.id == k) {
+            return Err("Raum fehlt oder ist geschützt".into());
+        }
+        let mut v = serde_json::json!(neu.get(k).unwrap_or(&c.usage));
+        for w in werte {
+            match &w.pfad[3..] {
+                [] => v = w.wert.clone().unwrap_or(Value::Null),
+                [pfad @ .., feld] => {
+                    let obj = pfad
+                        .iter()
+                        .try_fold(&mut v, |a, s| a.get_mut(s))
+                        .and_then(Value::as_object_mut)
+                        .ok_or("Profilstruktur prüfen")?;
+                    if let Some(q) = &w.wert {
+                        obj.insert(feld.clone(), q.clone());
+                    } else {
+                        obj.remove(feld);
+                    }
+                }
+            }
+        }
+        if v.is_null() {
+            neu.remove(k);
+        } else {
+            neu.insert(k.clone(), serde_json::from_value(v).map_err(fehler)?);
+        }
+    }
+    c.per_zone = neu;
+    schutz.remove(id);
+    schutz.extend(ziel.iter().cloned());
+    Ok(())
+}
+
+impl Daten {
+    pub(super) fn teilungsprobe() -> R<()> {
+        use crate::kern::Pt;
+        use crate::referenzgebaeude::{ausfuehren, leer, wand};
+        let g = &crate::referenzwohnhaus::GEBAEUDE;
+        let mut p = leer(g.name);
+        ausfuehren(&mut p, g.neubau)?;
+        let mut d = Self::laden(&p)?;
+        let c = &mut d.studie.project.cases[0];
+        let alt = c
+            .model
+            .zones
+            .iter()
+            .find(|z| z.floor == 2 && (z.area - 18.432).abs() < 0.001)
+            .ok_or("OG vor Umbau fehlt")?;
+        let id = alt.id.clone();
+        let area = alt.area;
+        c.per_zone
+            .entry(id.clone())
+            .or_insert_with(|| c.usage.clone())
+            .start_hour = 3;
+        d.stand.quelle[0] = "Wohnhaus".into();
+        d.stand.ausgabe[0] = "Raumteilung".into();
+        d.speichern(&mut p, None)?;
+        ausfuehren(&mut p, g.umbau)?;
+        crate::referenzgebaeude::geschoss(&mut p, 2)?;
+        let wall = wand(&p, (Pt::new(3., 0.), Pt::new(3., 3.5)))?;
+        let mut d = Self::laden(&p)?;
+        let m = &d.studie.case().model;
+        let f = m
+            .faces
+            .iter()
+            .find(|f| f.wall == wall && f.to.is_some())
+            .ok_or("Trennwand im OG fehlt")?;
+        let j = f.to.ok_or("Nachbar fehlt")?;
+        let ziel = BTreeSet::from([m.zones[f.from].id.clone(), m.zones[j].id.clone()]);
+        let rest = area - m.zones[f.from].area - m.zones[j].area;
+        if (rest - 0.12 * 3.2).abs() > 1e-5 {
+            return Err(format!("Trennwandfläche {rest} m²"));
+        }
+        if d.pruefen(0).is_ok() {
+            return Err("Teilung unbemerkt".into());
+        }
+        let werte = d
+            .verwaist
+            .remove(&(0, id.clone()))
+            .ok_or("Raumprofil verloren")?;
+
+        profile_zuordnen(
+            &mut d.studie.project.cases[0],
+            &mut d.stand.schutz[0],
+            &id,
+            &ziel,
+            &werte,
+        )?;
+        d.speichern(&mut p, None)?;
+        let d = Self::laden(&p)?;
+        d.pruefen(0)?;
+        for k in ziel {
+            if !d.stand.schutz[0].contains(&k)
+                || d.studie
+                    .case()
+                    .per_zone
+                    .get(&k)
+                    .is_none_or(|u| u.start_hour != 3)
+            {
+                return Err("Nachfolger nach Laden ohne Profil".into());
+            }
+        }
+        println!("W{wall} · {area:.3} m² geteilt · {rest:.3} m² Wandfläche · beide Profile zugeordnet, geschützt und geladen");
+        Ok(())
     }
 }
 
@@ -636,12 +915,18 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
         if let Some(t) = &r.heizsoll {
             nutzung.heat = t.wert;
         }
-        if gruppe.konditionierung == Konditionierung::BeheiztGekuehlt {
+        if gruppe.konditionierung == Konditionierung::Gekuehlt {
+            nutzung.max_heat_w = Some(0.);
+        }
+        if gruppe.konditionierung.gekuehlt() {
             nutzung.cool = gruppe
                 .kuehlsoll
                 .as_ref()
                 .ok_or_else(|| format!("{} · Kühlsoll fehlt.", gruppe.name))?
                 .wert;
+            if gruppe.konditionierung == Konditionierung::Gekuehlt {
+                nutzung.heat = nutzung.heat.min(nutzung.cool);
+            }
         } else {
             nutzung.max_cool_w = Some(0.);
         }
@@ -658,7 +943,27 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
     if ids.len() != m.zones.len() {
         return Err("Unvollständige Raumzuordnung.".into());
     }
+    let mut flows = Vec::new();
+    for weg in &u.inhalt.luftwege {
+        let menge = weg
+            .menge
+            .filter(|q| q.is_finite() && *q >= 0.)
+            .ok_or_else(|| format!("{} · Überströmmenge offen", weg.name))?;
+        if weg.von == weg.nach
+            || !profile.contains_key(&weg.von)
+            || !profile.contains_key(&weg.nach)
+        {
+            return Err(format!("{} · Raumbezug prüfen", weg.name));
+        }
+        flows.push(bp::engine::energy::Transfer {
+            from: weg.von.clone(),
+            to: weg.nach.clone(),
+            m3_h: menge,
+            source: format!("{} · {}", weg.name, u.pruefsumme),
+        });
+    }
     for c in &mut p.cases {
+        c.transfers = flows.clone();
         c.per_zone = profile.clone();
     }
     Ok(())
@@ -867,6 +1172,9 @@ mod tests {
                 assert_eq!(angebot["freigabe"], false);
                 assert_eq!(angebot["ergebnisse"][0]["aktuell"], true);
                 assert_eq!(angebot["projekt"], daten.studie.project.uid);
+                let schedule=std::fs::read_to_string(dir.join("Bauteile-DE.csv")).map_err(fehler)?;
+                assert!(schedule.lines().count()>1);
+                assert!(!dir.join("Bauteilbibliothek.json").exists());
                 std::fs::remove_dir_all(&dir).map_err(fehler)?;
             }
             if n == 121 {
@@ -888,7 +1196,16 @@ mod tests {
                     .collect::<Vec<_>>();
                 let vorher = c.per_zone[&ids[2]].start_hour;
                 c.per_zone.get_mut(&c.model.zones[z].id).unwrap().start_hour = 9;
-                super::super::eingabe::profil(c, z, &ids[..2].iter().cloned().collect())?;
+                let schutz = &mut daten.stand.schutz[0];
+                schutz.insert(ids[2].clone());
+                assert!(super::super::eingabe::profil(
+                    c,
+                    z,
+                    &ids.iter().cloned().collect(),
+                    schutz
+                )
+                .is_err());
+                super::super::eingabe::profil(c, z, &ids[..2].iter().cloned().collect(), schutz)?;
                 assert_eq!(c.per_zone[&ids[0]].start_hour, 9);
                 assert_eq!(c.per_zone[&ids[1]].start_hour, 9);
                 assert_eq!(c.per_zone[&ids[2]].start_hour, vorher);

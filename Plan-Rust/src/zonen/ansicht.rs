@@ -9,7 +9,7 @@ use eframe::egui::{epaint::Mesh, vec2, Align2, Color32, FontId, Painter, Pos2, S
 use std::collections::BTreeMap;
 
 pub(super) fn farbe(z: &Zonenwert) -> Color32 {
-    if z.konditionierung.beheizt() {
+    if z.konditionierung.beheizt() || z.konditionierung.gekuehlt() {
         // Der achte Ton ist grau und bleibt den unbeheizten Zonen.
         ton((z.id.max(1) - 1) % 7 + 1)
     } else {

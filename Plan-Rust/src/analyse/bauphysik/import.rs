@@ -93,14 +93,51 @@ impl Import {
         }
         feld!("Detail", detail);
         feld!("Raumnutzung", usage);
-        feld!("Abweichende Raumprofile", per_zone);
+        // Preserve PLAN's explicitly protected profiles and their absence.
+        let mut profile = aus.per_zone.clone();
+        for id in &d.stand.schutz[i] {
+            if let Some(u) = k.per_zone.get(id) {
+                profile.insert(id.clone(), u.clone());
+            } else {
+                profile.remove(id);
+            }
+        }
+        if gruppe(
+            ui,
+            "per_zone",
+            "Raumprofile ohne geschützte Ausnahmen",
+            json!(k.per_zone),
+            json!(profile),
+        ) {
+            k.per_zone = profile;
+        }
         feld!("Zeitschritte", energy_steps);
         feld!("Licht", optics);
         feld!("Schall", sound);
+        feld!("Schallwege", sound_paths);
+        feld!("Indirekte Schallwege", bypasses);
+        feld!("Hindernisse und Beleuchtung", scene);
         feld!("Feuchte", moisture);
         feld!("Wärmebrücken", bridges);
         feld!("Anschlussfeuchte", ham_details);
         feld!("KlimaHaus-Monatsbilanz", kh);
+        if let Some(mut cfg) = aus.kh_static.clone() {
+            let alt = k.kh_static.clone().unwrap_or_default();
+            cfg.example = alt.example;
+            cfg.reference = alt.reference;
+            cfg.audit.evidence = alt.audit.evidence;
+            cfg.cad = alt.cad;
+            cfg.application.form = alt.application.form;
+            if gruppe(
+                ui,
+                "kh_static",
+                "KlimaHaus-Eingaben ohne externe Belege",
+                json!(k.kh_static),
+                json!(cfg),
+            ) {
+                k.kh_static = Some(cfg);
+            }
+        }
         if gruppe(
             ui,
             "wetter",

@@ -224,6 +224,11 @@ fn main() {
         }
         return;
     }
+    if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--bp-feldvergleich")){
+        let lauf=std::thread::Builder::new().stack_size(32*1024*1024).spawn(analyse::bauphysik::probe::feldvergleich).expect("Feldvergleich");
+        if let Err(e)=lauf.join().expect("Feldvergleich"){eprintln!("{e}");std::process::exit(2);}
+        return;
+    }
     if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--bp-components-test")){
         if let Err(e)=analyse::bauphysik::assembly_test(){eprintln!("{e}");std::process::exit(2);}
         return;
