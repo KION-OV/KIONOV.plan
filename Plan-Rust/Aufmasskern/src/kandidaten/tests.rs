@@ -319,3 +319,50 @@ fn eingaben_und_abbruch() {
     assert!(b.kandidaten.is_empty());
     assert_eq!(b.offen.len(), 1);
 }
+
+#[test]
+fn lauf_podest_first_traufen_und_offene_front() {
+    let mut punkte = vec![];
+    let mut faces = vec![];
+    let mut feld = |o: V, u: V, v: V| {
+        let start = punkte.len();
+        for x in 0..=12 {
+            for y in 0..=20 {
+                let p = o + u * (x as f64 / 12.) + v * (y as f64 / 20.);
+                punkte.push(Point {
+                    xyz: p.into(),
+                    row: punkte.len() as u64 + 1,
+                    rgb: None,
+                    scan: 0,
+                });
+            }
+        }
+        let n = start as u64 + 1;
+        faces.push(
+            crate::flaechen::from_three(&punkte[start..], [n, n + 20, n + 252], 0.005).unwrap(),
+        );
+    };
+    for i in 0..5 {
+        feld(
+            V::new(i as f64 * 0.28, 0., (i + 1) as f64 * 0.18),
+            V::x() * if i == 4 { 1.2 } else { 0.28 },
+            V::y(),
+        );
+    }
+    feld(V::new(0., 0., 3.), V::new(3., 0., 2.), V::y() * 8.);
+    feld(V::new(3., 0., 5.), V::new(3., 0., -2.), V::y() * 8.);
+    feld(V::new(2., 4., 0.2), V::x() * 1.25, V::z() * 0.6);
+    let b = suche(&punkte, &faces, 0.005, || Ok(())).unwrap();
+    let t = von(&b, Klasse::Treppe)[0];
+    assert_eq!(t.abschnitte.len(), 5);
+    assert!((t.abschnitte[4].laenge() - 1.2).abs() < 1e-6);
+    assert_eq!(t.punkte.len(), 5 * 273);
+    let d = von(&b, Klasse::Dach)[0];
+    assert!((d.abschnitte[0].bis[2] - 5.).abs() < 1e-6);
+    assert!((d.laenge() - 2. * 13f64.sqrt()).abs() < 1e-6);
+    let f = von(&b, Klasse::Front)[0];
+    assert_eq!(f.alternativen, vec![Klasse::Heizkoerper, Klasse::Sanitaer]);
+    let ohne = suche(&punkte, &faces[..6], 0.005, || Ok(())).unwrap();
+    assert!(von(&ohne, Klasse::Dach).is_empty());
+    assert!(ohne.offen.iter().any(|o| o.grund.contains("First")));
+}
