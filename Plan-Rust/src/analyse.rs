@@ -19,6 +19,32 @@ mod stroemung;
 #[cfg(test)]
 mod tests;
 pub use dialog::Editor;
+
+/// Reine Orientierung für den gespeicherten Arbeitsplatz. Eingaben, Ergebnisse
+/// und nicht übernommene Vorschauen gehören ausschließlich zur Fachstudie.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Bauphysikansicht {
+    projekt: String,
+    modell: String,
+    auswahl: (usize, Option<u32>),
+    raum: String,
+    oeffnung: Option<(u32, u32, String)>,
+    variante: usize,
+    verfahren: String,
+    seite: usize,
+    linie: Option<String>,
+    grundriss: bool,
+    solo: bool,
+    anteil: Option<f32>,
+    lage: Kartenlage,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+enum Kartenlage {
+    Geschoss,
+    Raum,
+    Frei { mitte: [f32; 2], zoom: f32 },
+}
 use huelle::Model;
 use sonne::Sun;
 use stroemung::Flows;

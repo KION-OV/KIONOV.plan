@@ -26,6 +26,34 @@ fn massstab(rahmen: Rect, bereich: Rect) -> f32 {
 }
 
 impl Ausschnitt {
+    pub(super) fn lage(&self) -> Kartenlage {
+        match self.ziel {
+            Ziel::Geschoss => Kartenlage::Geschoss,
+            Ziel::Raum => Kartenlage::Raum,
+            Ziel::Frei => Kartenlage::Frei {
+                mitte: [self.mitte.x, self.mitte.y],
+                zoom: self.zoom,
+            },
+        }
+    }
+
+    pub(super) fn wiederherstellen(&mut self, lage: &Kartenlage, geschoss: usize, raum: usize) {
+        *self = Self::default();
+        self.bezug = Some((geschoss, raum));
+        self.ziel = match lage {
+            Kartenlage::Geschoss => Ziel::Geschoss,
+            Kartenlage::Frei { mitte, zoom }
+                if mitte.iter().all(|v| v.is_finite() && v.abs() < 1e7)
+                    && (1. ..=64.).contains(zoom) =>
+            {
+                self.mitte = pos2(mitte[0], mitte[1]);
+                self.zoom = *zoom;
+                Ziel::Frei
+            }
+            _ => Ziel::Raum,
+        };
+    }
+
     pub(super) fn leiste(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.x = 2.;
         if ui

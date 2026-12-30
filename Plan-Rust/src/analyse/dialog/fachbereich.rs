@@ -122,6 +122,95 @@ impl Plan {
 }
 
 impl Editor {
+    pub(crate) fn bauphysikansicht(&self, p: &Plan) -> Option<Bauphysikansicht> {
+        let f = self.fach.as_deref()?;
+        if !self.ist_bauphysik() || f.vorschau() || f.sperre().is_some() {
+            return None;
+        }
+        let raum = f.raum(p)?.to_owned();
+        if self.model.zones.get(self.choice)?.id != raum {
+            return None;
+        }
+        let oeffnung = if let Some(id) = f.oeffnung() {
+            let (wand, o) = self
+                .model
+                .faces
+                .iter()
+                .filter(|f| f.from == self.choice)
+                .find_map(|f| f.openings.iter().find(|o| o.id == id).map(|o| (f.wall, o)))?;
+            Some((wand, id, o.token.clone()))
+        } else {
+            None
+        };
+        let (variante, verfahren, seite, linie) = f.ort()?;
+        Some(Bauphysikansicht {
+            projekt: p.book.meta.uid.clone(),
+            modell: self.model.fingerprint.clone(),
+            auswahl: (p.book.index(), p.sel),
+            raum,
+            oeffnung,
+            variante,
+            verfahren,
+            seite,
+            linie,
+            grundriss: !self.fachansicht.zu,
+            solo: self.fachansicht.solo,
+            anteil: self.fachansicht.anteil,
+            lage: self.fachansicht.karte.lage(),
+        })
+    }
+
+    pub(crate) fn bauphysik_zurueck(
+        &mut self,
+        ort: &Bauphysikansicht,
+        auswahl: (usize, Option<u32>),
+    ) -> bool {
+        // Nur beim Eintritt in einen neuen Fachbereich. Ein bereits geladener
+        // Entwurf darf auch bei identischem Projekt nicht überschrieben werden.
+        if !self.ist_bauphysik()
+            || self.anderungen()
+            || self.fach.as_ref().is_some_and(|f| f.geladen())
+            || ort.auswahl != auswahl
+            || self
+                .base
+                .as_ref()
+                .is_none_or(|(_, b)| b.meta.uid != ort.projekt)
+            || self.model.fingerprint != ort.modell
+        {
+            return false;
+        }
+        let Some(i) = self.model.zones.iter().position(|z| z.id == ort.raum) else {
+            return false;
+        };
+        if let Some((wand, id, token)) = &ort.oeffnung {
+            if !self
+                .model
+                .faces
+                .iter()
+                .filter(|f| f.from == i && f.wall == *wand)
+                .any(|f| f.openings.iter().any(|o| o.id == *id && &o.token == token))
+            {
+                return false;
+            }
+        }
+        if !self
+            .fach
+            .get_or_insert_with(Default::default)
+            .ort_setzen(ort)
+        {
+            return false;
+        }
+        self.floor = self.model.zones[i].floor;
+        self.choice = i;
+        self.fachansicht.zu = !ort.grundriss;
+        self.fachansicht.solo = ort.solo;
+        self.fachansicht.anteil = ort.anteil.filter(|v| (0.10..=0.75).contains(v));
+        self.fachansicht
+            .karte
+            .wiederherstellen(&ort.lage, self.floor, i);
+        true
+    }
+
     pub(crate) fn fachstand(&self) -> bool {
         self.fach.is_some()
     }

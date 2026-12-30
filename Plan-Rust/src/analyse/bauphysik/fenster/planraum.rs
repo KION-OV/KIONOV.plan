@@ -30,6 +30,29 @@ fn sturz_und_laibung_bleiben_getrennt() -> R<()> {
         "Fachentwurf schützen"
     );
     assert!(p.book.bauphysik.is_none());
+    let vorher = p
+        .analysis
+        .bauphysikansicht(&p)
+        .ok_or("Arbeitsplatz fehlt")?;
+    let bytes = serde_json::to_vec(&vorher).map_err(|e| e.to_string())?;
+    let ort: crate::analyse::Bauphysikansicht =
+        serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    let auswahl = (p.book.index(), p.sel);
+    assert!(
+        !p.analysis.bauphysik_zurueck(&ort, auswahl),
+        "Keinen offenen Entwurf übergehen"
+    );
+    let mut neu = Arbeitsplatz::default();
+    assert!(neu.ort_setzen(&ort));
+    neu.daten = Some(Daten::laden(&p)?);
+    neu.vorwahl_anwenden();
+    assert_eq!(neu.oeffnung(), Some(13));
+    assert_eq!(neu.raum(&p), Some(ids[0]));
+    let (variante, verfahren, seite, linie) = neu.ort().ok_or("Gespeicherte Ansicht fehlt")?;
+    assert_eq!((variante, verfahren.as_str(), seite), (0, NAMEN[11], 1));
+    assert_eq!(linie, ort.linie);
+    assert!(linie.is_some());
+    assert!(p.book.bauphysik.is_none());
     let m = crate::analyse::Model::from_plan(&p.doc, &p.book);
     let l = m
         .joints
@@ -56,6 +79,7 @@ fn sturz_und_laibung_bleiben_getrennt() -> R<()> {
 pub(super) struct Vorwahl {
     raum: String,
     oeffnung: Option<(u32, u32, String)>,
+    ziel: Option<(usize, usize, usize, Option<String>)>,
 }
 
 pub(in crate::analyse::bauphysik) fn breite_offen(d: &Daten, breite: Option<(u32, f64)>) -> bool {
@@ -156,8 +180,41 @@ impl Arbeitsplatz {
         self.daten.is_some()
     }
 
+    pub(in crate::analyse) fn ort(&self) -> Option<(usize, String, usize, Option<String>)> {
+        let d = self.daten.as_ref()?;
+        let i = d.studie.selected;
+        let linie = if self.verfahren == 11 {
+            d.stand.linie[i].clone()
+        } else {
+            None
+        };
+        Some((i, NAMEN.get(self.verfahren)?.to_string(), self.seite, linie))
+    }
+
+    pub(in crate::analyse) fn ort_setzen(
+        &mut self,
+        ort: &crate::analyse::Bauphysikansicht,
+    ) -> bool {
+        if self.geladen() || ort.variante >= 2 || ort.seite > 6 {
+            return false;
+        }
+        let Some(v) = NAMEN.iter().position(|t| *t == ort.verfahren) else {
+            return false;
+        };
+        self.vorwahl = Some(Vorwahl {
+            raum: ort.raum.clone(),
+            oeffnung: ort.oeffnung.clone(),
+            ziel: Some((ort.variante, v, ort.seite, ort.linie.clone())),
+        });
+        true
+    }
+
     pub(super) fn vorwahl_anwenden(&mut self) {
         let Some(v) = self.vorwahl.take() else { return };
+        if let (Some((i, ..)), Some(d)) = (&v.ziel, self.daten.as_mut()) {
+            d.studie.selected = *i;
+        }
+        let ohne_oeffnung = v.oeffnung.is_none();
         let wahl = if let Some((wand, id, token)) = v.oeffnung {
             self.am_plan(&v.raum, wand, id, &token)
         } else {
@@ -165,6 +222,28 @@ impl Arbeitsplatz {
         };
         if let Err(grund) = wahl {
             self.meldung = grund;
+        } else if let (Some((i, verfahren, seite, linie)), Some(d)) = (v.ziel, self.daten.as_mut())
+        {
+            self.verfahren = verfahren;
+            self.seite = seite;
+            if ohne_oeffnung {
+                d.studie.opening = None;
+            }
+            if let Some(id) = linie.filter(|_| verfahren == 11) {
+                let inv = d.studie.case().junctions();
+                if let Some(k) = inv.graph.lines.iter().position(|l| {
+                    l.zones.contains(&d.studie.zone) && bp::store::fingerprint(l) == id
+                }) {
+                    self.linie = k;
+                    d.stand.linie[i] = Some(id);
+                } else {
+                    self.meldung =
+                        "Die gespeicherte Anschlusslinie ist nicht mehr dem Raum zugeordnet."
+                            .into();
+                    self.seite = 1;
+                    d.stand.linie[i] = None;
+                }
+            }
         }
     }
 
@@ -201,6 +280,7 @@ impl Arbeitsplatz {
             self.vorwahl = Some(Vorwahl {
                 raum: raum.to_owned(),
                 oeffnung: Some((wand, id, token.to_owned())),
+                ziel: None,
             });
             return Ok(());
         };
@@ -240,6 +320,7 @@ impl Arbeitsplatz {
             self.vorwahl = Some(Vorwahl {
                 raum: id.to_owned(),
                 oeffnung: None,
+                ziel: None,
             });
             return Ok(());
         };
