@@ -1163,7 +1163,7 @@ mod tests {
     }
     #[test]
     fn gebaeude_und_fachanwendung() -> R<()> {
-        for (g, n, volumen) in [
+        for (g, n, boden_mal_hoehe) in [
             (&crate::referenzbuero::GEBAEUDE, 80, 1855.6958),
             (&crate::referenzmehrfamilienhaus::GEBAEUDE, 68, 590.5318),
             (&crate::referenzhotel::GEBAEUDE, 121, 1441.8301),
@@ -1178,7 +1178,23 @@ mod tests {
                 .filter(|z| z.floor == p.book.index())
                 .map(|z| z.volume)
                 .sum();
-            assert!((sum - volumen).abs() < 0.05, "{} · {sum}", g.name);
+            let netto: f64 = model.zones.iter().filter(|z| z.floor == p.book.index())
+                .map(|z| z.area * z.height).sum();
+            assert!((netto - boden_mal_hoehe).abs() < 0.05, "{} · {netto}", g.name);
+            if n == 68 {
+                // BIM-30, EG. Drei Wohnungen, Treppenraum K8, Aufzug K9.
+                // Öffnung T3 in der Decke über dem Keller. Die 2,73 m lichte
+                // Höhe gilt auch dort, wo im Treppenraum der Boden fehlt.
+                let grund = 91.0888 + 24.8504 + 75.2104 + 5.26 * 5.68 + 1.76 * 1.96;
+                let treppe = 2.60 * 3.14;
+                nah(netto, (grund - treppe) * 2.73);
+                nah(sum, grund * 2.73);
+                nah(sum - netto, treppe * 2.73);
+            } else {
+                // Büro und Hotel haben im Eingangsgeschoss kein Untergeschoss.
+                assert!((sum - boden_mal_hoehe).abs() < 0.05, "{} · {sum}", g.name);
+                nah(sum, netto);
+            }
             let z = d.zonen.as_ref().ok_or("Zonen fehlen")?;
             assert_eq!(z.inhalt.raeume.len(), n);
             assert_eq!(d.studie.case().per_zone.len(), n, "{:?}", d.energie_offen);
